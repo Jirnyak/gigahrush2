@@ -1658,6 +1658,14 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    const std::string uiCfgPathEarly = giga::app::app_paths().ui_config_file();
+    const int savedTexMipSkip = settings_read_tex_mip_skip(uiCfgPathEarly.c_str());
+    if (savedTexMipSkip >= 0) {
+        char skipBuf[8];
+        std::snprintf(skipBuf, sizeof skipBuf, "%d", savedTexMipSkip);
+        SDL_setenv_unsafe("GIGA_TEX_MIP_SKIP", skipBuf, 0);
+    }
+
     gpu::MaterialTextures materialTex;
     if (!materialTex.init(device, lightGrid.descriptor_set_layout(),
                        voxelMirror.shadow_set_layout())) {
@@ -2344,6 +2352,9 @@ int main(int argc, char** argv) {
 
     const std::string uiCfgPath = giga::app::app_paths().ui_config_file();
     bool fullscreenState = false;
+    int texMipSkipState = savedTexMipSkip >= 0
+                              ? savedTexMipSkip
+                              : static_cast<int>(materialTex.mip_skip());
     auto save_ui_cfg = [&, uiCfgPath]() {
         std::FILE* f = giga::app::fopen_utf8(uiCfgPath, "wb");
         if (!f) return;
@@ -2355,6 +2366,11 @@ int main(int argc, char** argv) {
                      static_cast<double>(vrIpd));
         std::fprintf(f, "crt %d\nfullscreen %d\n", renderer.crtEnabled ? 1 : 0,
                      fullscreenState ? 1 : 0);
+        std::fprintf(f, "tex_mip_skip %d\ncrt_scanline %.3f\ncrt_curvature %.4f\ncrt_vignette %.3f\n",
+                     std::clamp(texMipSkipState, 0, 2),
+                     static_cast<double>(renderer.scanlineIntensity),
+                     static_cast<double>(renderer.crtCurvature),
+                     static_cast<double>(renderer.vignettePower));
         const audio::AudioConfig& ac = audioSys.mixer().config();
         std::fprintf(f, "vol_master %.3f\nvol_sfx %.3f\nvol_ambient %.3f\n",
                      static_cast<double>(ac.masterGain),
@@ -2390,6 +2406,14 @@ int main(int argc, char** argv) {
                     if (!cliIpdSet) vrIpd = std::clamp(fv, kMinIpd, kMaxIpd);
                 } else if (std::sscanf(line, "fullscreen %d", &iv) == 1) {
                     fullscreenState = iv != 0;
+                } else if (std::sscanf(line, "tex_mip_skip %d", &iv) == 1) {
+                    texMipSkipState = std::clamp(iv, 0, 2);
+                } else if (std::sscanf(line, "crt_scanline %f", &fv) == 1) {
+                    renderer.scanlineIntensity = std::clamp(fv, 0.0f, 0.70f);
+                } else if (std::sscanf(line, "crt_curvature %f", &fv) == 1) {
+                    renderer.crtCurvature = std::clamp(fv, 0.0f, 0.07f);
+                } else if (std::sscanf(line, "crt_vignette %f", &fv) == 1) {
+                    renderer.vignettePower = std::clamp(fv, 0.0f, 0.80f);
                 } else if (std::sscanf(line, "vol_master %f", &fv) == 1) {
                     audioSys.mixer().config().masterGain = clamp01(fv);
                 } else if (std::sscanf(line, "vol_sfx %f", &fv) == 1) {
@@ -2418,6 +2442,11 @@ int main(int argc, char** argv) {
         sctx.vrIpd = &vrIpd;
         sctx.fullscreen = &fullscreenState;
         sctx.audio = &audioSys.mixer().config();
+        sctx.texMipSkip = &texMipSkipState;
+        sctx.activeTexMipSkip = static_cast<int>(materialTex.mip_skip());
+        sctx.crtScanline = &renderer.scanlineIntensity;
+        sctx.crtCurvature = &renderer.crtCurvature;
+        sctx.crtVignette = &renderer.vignettePower;
         const SettingsRequest sreq =
             settings_ui_draw(sctx, shell.settingsTab);
         shell.settingsTab = nullptr;

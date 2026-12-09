@@ -589,22 +589,25 @@ vec3 apply_glass_surface(vec3 lit, vec3 ro, vec3 rd) {
         vec3 L = toL / max(distL, 1e-3);
         float att = light_attenuation(distL, radius) * spot_factor(lt.dirCone, -L);
         vec3 lCol = lt.colorIntensity.rgb * (lt.colorIntensity.w * att);
-        float ndotl = abs(dot(nG, L));
-        dustDiff += lCol * (ndotl * 0.55);
-        vec3 hv = L + V;
-        float hvLenSq = dot(hv, hv);
-        if (hvLenSq > 1e-8) {
-            vec3 H = hv * inversesqrt(hvLenSq);
-            float ndoth = max(abs(dot(nG, H)), 0.0);
-            specSum += lCol * (pow(ndoth, specPow) * specIntensity);
+        float frontL = max(dot(nG, L), 0.0);
+        float ndotl = frontL + max(-dot(nG, L), 0.0) * 0.16;
+        dustDiff += lCol * (ndotl * 0.22);
+        if (frontL > 0.0) {
+            vec3 hv = L + V;
+            float hvLenSq = dot(hv, hv);
+            if (hvLenSq > 1e-8) {
+                vec3 H = hv * inversesqrt(hvLenSq);
+                float ndoth = max(dot(nG, H), 0.0);
+                specSum += lCol * (pow(ndoth, specPow) * specIntensity * frontL);
+            }
         }
     }
 
     vec3 ambG = hemi_ambient(nG, pc.fog.w);
     vec3 glassTint = pow(max(kMatAlbedo[min(gGlassMat, kMatSurfaceCount - 1u)], vec3(0.0)), vec3(kGamma));
-    vec3 refl = ambG * (F * 3.2) * mix(vec3(1.0), vec3(0.86, 0.96, 0.94), 0.5) +
-                specSum * clamp(F / 0.045, 0.4, 6.0) * (1.0 - dust * 0.5);
-    vec3 grime = glassTint * (ambG + dustDiff) * (dust * 0.45);
+    vec3 refl = ambG * (F * 0.85) * mix(vec3(1.0), vec3(0.86, 0.96, 0.94), 0.5) +
+                specSum * clamp(F / 0.045, 0.4, 5.0) * (1.0 - dust * 0.5);
+    vec3 grime = glassTint * (ambG * 0.16 + dustDiff) * (dust * 0.28);
     float fogG = distance_fog(gGlassT, pc.fog.x, pc.fog.y);
     float transmit = (1.0 - F * 0.45) * (1.0 - dust * 0.30);
     return lit * mix(transmit, 1.0, fogG) + (refl + grime) * (1.0 - fogG);

@@ -17,9 +17,9 @@ namespace giga::game {
 
 using DialogueId = std::uint8_t;
 inline constexpr DialogueId kNoDialogue = 0xFF;
-inline constexpr std::size_t kDialogueCount = 32;
-inline constexpr std::size_t kDialogueNodeRows = 92;
-inline constexpr std::size_t kDialogueAnswerCount = 35;
+inline constexpr std::size_t kDialogueCount = 51;
+inline constexpr std::size_t kDialogueNodeRows = 183;
+inline constexpr std::size_t kDialogueAnswerCount = 64;
 inline constexpr std::size_t kDialogueEntryCount = 1;
 inline constexpr std::size_t kDialogueAnyOf = 2;
 
@@ -49,38 +49,57 @@ struct DialogueEntry {
 };
 
 inline constexpr std::array<DialogueNode, kDialogueCount> kDialogueNodes = {{
-    DialogueNode{0, 7, DialogueShow::Text},  // meeting
-    DialogueNode{0, 7, DialogueShow::Text},  // chat
-    DialogueNode{7, 12, DialogueShow::Fork},  // quest
-    DialogueNode{0, 7, DialogueShow::Text},  // q_silent
-    DialogueNode{19, 2, DialogueShow::Fork},  // q_idle
-    DialogueNode{0, 7, DialogueShow::Text},  // q_nowork
-    DialogueNode{0, 7, DialogueShow::Text},  // q_broke
-    DialogueNode{0, 7, DialogueShow::Text},  // q_ask_heal
-    DialogueNode{0, 7, DialogueShow::Text},  // q_ask_water
-    DialogueNode{0, 7, DialogueShow::Text},  // q_ask_food
-    DialogueNode{0, 7, DialogueShow::Text},  // q_ask_ammo
-    DialogueNode{0, 7, DialogueShow::Text},  // q_ask_gear
-    DialogueNode{0, 7, DialogueShow::Text},  // q_wait
-    DialogueNode{0, 7, DialogueShow::Text},  // q_done
-    DialogueNode{0, 7, DialogueShow::Text},  // q_owed
-    DialogueNode{0, 7, DialogueShow::Text},  // q_rest
-    DialogueNode{0, 7, DialogueShow::Text},  // q_notgiven
-    DialogueNode{21, 3, DialogueShow::Fork},  // dice
-    DialogueNode{0, 7, DialogueShow::Text},  // d_partner
-    DialogueNode{0, 7, DialogueShow::Text},  // d_self
-    DialogueNode{24, 2, DialogueShow::Text},  // d_turn
-    DialogueNode{26, 2, DialogueShow::Fork},  // d_roll
-    DialogueNode{28, 3, DialogueShow::Text},  // d_rolled
-    DialogueNode{0, 7, DialogueShow::Text},  // d_bust
-    DialogueNode{31, 3, DialogueShow::Fork},  // d_hold
-    DialogueNode{0, 7, DialogueShow::Text},  // d_win
-    DialogueNode{0, 7, DialogueShow::Text},  // d_lose
-    DialogueNode{0, 7, DialogueShow::Text},  // d_draw
-    DialogueNode{34, 1, DialogueShow::Fork},  // d_leave
-    DialogueNode{0, 7, DialogueShow::Text},  // d_lost
-    DialogueNode{0, 7, DialogueShow::Text},  // samosbor_warn
-    DialogueNode{0, 7, DialogueShow::Text},  // gasmask_ack
+    DialogueNode{0, 14, DialogueShow::Text},  // meeting
+    DialogueNode{0, 14, DialogueShow::Text},  // chat
+    DialogueNode{14, 12, DialogueShow::Fork},  // quest
+    DialogueNode{0, 14, DialogueShow::Text},  // q_silent
+    DialogueNode{26, 2, DialogueShow::Fork},  // q_idle
+    DialogueNode{0, 14, DialogueShow::Text},  // q_nowork
+    DialogueNode{0, 14, DialogueShow::Text},  // q_broke
+    DialogueNode{0, 14, DialogueShow::Text},  // q_ask_heal
+    DialogueNode{0, 14, DialogueShow::Text},  // q_ask_water
+    DialogueNode{0, 14, DialogueShow::Text},  // q_ask_food
+    DialogueNode{0, 14, DialogueShow::Text},  // q_ask_ammo
+    DialogueNode{0, 14, DialogueShow::Text},  // q_ask_gear
+    DialogueNode{0, 14, DialogueShow::Text},  // q_wait
+    DialogueNode{0, 14, DialogueShow::Text},  // q_done
+    DialogueNode{0, 14, DialogueShow::Text},  // q_owed
+    DialogueNode{0, 14, DialogueShow::Text},  // q_rest
+    DialogueNode{0, 14, DialogueShow::Text},  // q_notgiven
+    DialogueNode{28, 3, DialogueShow::Fork},  // dice
+    DialogueNode{0, 14, DialogueShow::Text},  // d_partner
+    DialogueNode{0, 14, DialogueShow::Text},  // d_self
+    DialogueNode{31, 2, DialogueShow::Text},  // d_turn
+    DialogueNode{33, 2, DialogueShow::Fork},  // d_roll
+    DialogueNode{35, 3, DialogueShow::Text},  // d_rolled
+    DialogueNode{0, 14, DialogueShow::Text},  // d_bust
+    DialogueNode{38, 3, DialogueShow::Fork},  // d_hold
+    DialogueNode{0, 14, DialogueShow::Text},  // d_win
+    DialogueNode{0, 14, DialogueShow::Text},  // d_lose
+    DialogueNode{0, 14, DialogueShow::Text},  // d_draw
+    DialogueNode{41, 1, DialogueShow::Fork},  // d_leave
+    DialogueNode{0, 14, DialogueShow::Text},  // d_lost
+    DialogueNode{0, 14, DialogueShow::Text},  // samosbor_warn
+    DialogueNode{0, 14, DialogueShow::Text},  // gasmask_ack
+    DialogueNode{42, 3, DialogueShow::Fork},  // dice31
+    DialogueNode{45, 2, DialogueShow::Text},  // d31_turn
+    DialogueNode{47, 2, DialogueShow::Fork},  // d31_roll
+    DialogueNode{49, 3, DialogueShow::Text},  // d31_rolled
+    DialogueNode{52, 3, DialogueShow::Fork},  // d31_hold
+    DialogueNode{55, 1, DialogueShow::Fork},  // d31_leave
+    DialogueNode{0, 14, DialogueShow::Text},  // liq_armor_ack
+    DialogueNode{0, 14, DialogueShow::Text},  // hermetic_talk
+    DialogueNode{0, 14, DialogueShow::Text},  // gas_warn
+    DialogueNode{0, 14, DialogueShow::Text},  // smoke_warn
+    DialogueNode{0, 14, DialogueShow::Text},  // flood_warn
+    DialogueNode{56, 8, DialogueShow::Text},  // ask_block
+    DialogueNode{56, 8, DialogueShow::Text},  // lore_floor
+    DialogueNode{56, 8, DialogueShow::Text},  // lore_filters
+    DialogueNode{56, 8, DialogueShow::Text},  // lore_missing
+    DialogueNode{56, 8, DialogueShow::Text},  // lore_samples
+    DialogueNode{56, 8, DialogueShow::Text},  // lore_smuggle
+    DialogueNode{56, 8, DialogueShow::Text},  // lore_hermetic
+    DialogueNode{56, 8, DialogueShow::Text},  // lore_shortcuts
 }};
 
 inline constexpr std::array<const char*, kDialogueCount> kDialogueIds = {{
@@ -116,6 +135,25 @@ inline constexpr std::array<const char*, kDialogueCount> kDialogueIds = {{
     "d_lost",
     "samosbor_warn",
     "gasmask_ack",
+    "dice31",
+    "d31_turn",
+    "d31_roll",
+    "d31_rolled",
+    "d31_hold",
+    "d31_leave",
+    "liq_armor_ack",
+    "hermetic_talk",
+    "gas_warn",
+    "smoke_warn",
+    "flood_warn",
+    "ask_block",
+    "lore_floor",
+    "lore_filters",
+    "lore_missing",
+    "lore_samples",
+    "lore_smuggle",
+    "lore_hermetic",
+    "lore_shortcuts",
 }};
 
 inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = {
@@ -135,31 +173,57 @@ inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = 
     {nullptr, "Принято: {item} ×{n}. На тебе зачёт {debt} ₽ — забирай товаром в торге.", "Принесено: {item} ×{n}. За нами {debt} ₽ — возьми причитающееся в торге.", "Проба принята: {item} ×{n}. Зачтено {debt} ₽ — выбери эквивалент в торге.", "Годно: {item} ×{n}. Вишу тебе {debt} ₽ — бери с полки в торге.", "Выручил — {item} ×{n}. Должен тебе {debt} ₽ — выбирай в торге."},  // q_done
     {nullptr, "За мной ведомость на {debt} ₽ — выбирай со склада в торге.", "За дверью числится {debt} ₽ — бери свою долю в торге.", "Остаток кредита {debt} ₽ — выбери в торге.", "Помню про {debt} ₽ — гляди товар в торге.", "Должен тебе {debt} ₽ — выбирай в торге."},  // q_owed
     {nullptr, "Пост закрыт — пока новых заявок нет.", "Чаша полна, иди с миром.", "Потребность закрыта, ждём следующей смены.", "Хватит пока, сам разберусь.", "Выручил уже — пока ничего не нужно."},  // q_rest
-    {nullptr, nullptr, nullptr, nullptr, nullptr, "Не передать: {item} на тебе, или мне некуда взять."},  // q_notgiven
+    {nullptr, "Сдай вещь из рук или освободи мне сумку — принять по акту некуда.", "{item} ещё на тебе или мешок мой полон. Освободи место и подойди снова.", "Передача невозможна: {item} экипирован либо мой контейнер заполнен.", "Сними {item} с себя или обожди — мне сунуть некуда.", "Не передать: {item} на тебе, или мне некуда взять."},  // q_notgiven
     {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // dice
     {nullptr, nullptr, nullptr, nullptr, nullptr, "Ставить ему нечего — карман пуст."},  // d_partner
     {nullptr, nullptr, nullptr, nullptr, nullptr, "Тебе нечем крыть его ставку."},  // d_self
     {nullptr, nullptr, nullptr, nullptr, nullptr, "Ставка {stake} ₽. До двадцати одного — бросай."},  // d_turn
     {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // d_roll
     {nullptr, nullptr, nullptr, nullptr, nullptr, "Выпало {a}+{b}. У тебя {my}."},  // d_rolled
-    {nullptr, nullptr, nullptr, nullptr, nullptr, "Выпало {a}+{b} — {my}: перебор. Продул {paid} ₽."},  // d_bust
+    {nullptr, "{a}+{b} — всего {my}, перебор. {paid} ₽ уходит в кассу смены.", "Выпало {a}+{b}, итого {my}. Перебор — {paid} ₽ остаются за столом.", "Сумма {my} после {a}+{b} — перебор. Ставка {paid} ₽ списана.", "{a}+{b} и {my} — перебор, брат. Гони {paid} ₽ без разговоров.", "Выпало {a}+{b} — {my}: перебор. Продул {paid} ₽."},  // d_bust
     {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // d_hold
     {nullptr, "{their} против твоих {my}. Ведомость на твоей стороне: +{paid} ₽.", "{their} к {my}. Кости выбрали тебя: +{paid} ₽.", "{their} против {my}. Расчёт сошёлся: +{paid} ₽.", "{their} к {my}. Забирай +{paid} ₽, пока не передумал.", "У него {their}, у тебя {my}. Кости легли за тебя: +{paid} ₽."},  // d_win
     {nullptr, "{their} против {my}. Списано {paid} ₽ в кассу смены.", "{their} к {my}. Отдай {paid} ₽ — долг костям не прощают.", "{their} против {my}. Статистика не в твою пользу: −{paid} ₽.", "{their} к {my}. Выкладывай {paid} ₽ без разговоров.", "У него {their}, у тебя {my}. Продул {paid} ₽. Кости помнят."},  // d_lose
-    {nullptr, nullptr, nullptr, nullptr, nullptr, "{my} на {their} — ничья. Деньги по карманам."},  // d_draw
+    {nullptr, "{my} на {their} — по нулям. Расходимся при своих.", "{my} к {their} — равновесие. Каждый уносит свою долю.", "{my} против {their} — паритет. Ставки возвращены.", "{my} на {their} — ровняк. Ладно, забирай своё обратно.", "{my} на {their} — ничья. Деньги по карманам."},  // d_draw
     {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // d_leave
-    {nullptr, nullptr, nullptr, nullptr, nullptr, "Встал из-за стола. Ставка {paid} ₽ ушла ему."},  // d_lost
+    {nullptr, "Ушёл со стола раньше счёта — {paid} ₽ ушли в штраф.", "Покинул круг до конца — {paid} ₽ остались у стола.", "Досрочный выход из партии. {paid} ₽ списаны по правилам.", "Сбежал с кона? Тогда {paid} ₽ мои, и без обид.", "Встал из-за стола. Ставка {paid} ₽ ушла ему."},  // d_lost
     {nullptr, "Тревога по этажу! В гермоотсек, затворы закрывать немедленно.", "Самосбор стучится в швы. Запри герму и пережди тишину.", "Зафиксирована активная фаза. Немедленная эвакуация в гермозону.", "Слышишь вой? Хватай своё и дуй за гермодверь, если жить хочешь.", "Сирена не шутит — ищи гермодверь, пока туман не прижал."},  // samosbor_warn
     {nullptr, "Уставной ИП-4, порядок. Следи за ресурсом фильтра.", "Дышишь сквозь резину — споры пройдут мимо тебя.", "Изолирующий ИП-4 гасит аэрозоль и хлор. Верный выбор для пролёта.", "С противогазом живётся дольше, но в обмене за него дерут втридорога.", "Хорошая маска — с ИП-4 в спорах и газе не задохнёшься."},  // gasmask_ack
+    {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // dice31
+    {nullptr, "Повышенный кон: {stake} ₽. Играем до тридцати одного — кидай.", "Глубокий счёт — {stake} ₽ на кону. До тридцати одного, твой бросок.", "Расширенная партия до тридцати одного. Ставка {stake} ₽ — ваш ход.", "Игра по-крупному: {stake} ₽ на бетон. До тридцати одного — мечи кость.", "Большой стол: ставка {stake} ₽. До тридцати одного — бросай."},  // d31_turn
+    {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // d31_roll
+    {nullptr, nullptr, nullptr, nullptr, nullptr, "Легло {a}+{b}. У тебя {my} из тридцати одного."},  // d31_rolled
+    {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // d31_hold
+    {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // d31_leave
+    {nullptr, "Уставной комплект ГУСЛ, сидит как надо. Проверь ремни и застёжку под ИП-4.", "Тяжёлая шкура зачистки. Грохочет по бетону — но плита её всё равно слышит.", "Комбинезон с химзащитой и пластинами. Отличный выбор для нижних маршей.", "Ого, жирная шкура на тебе. С такой в тесном падике лучше спину беречь.", "Броня ликвидатора — серьёзная вещь. В такой и кислотный шов не страшен."},  // liq_armor_ack
+    {nullptr, "Гермоотсек держит контур. Проверяй затворы и не открывай на чужой стук.", "Здесь тихо и стены не дышат. Переведём дух, пока за дверью идёт перестановка.", "Гермозона стабильна, но вентиляция на подпоре садится. Следи за датчиком.", "Нормальная нора — железо толстое. Главное, чтобы снаружи не приварили.", "За гермой спокойнее, но уплотнитель старый — долго в темноте не просидишь."},  // hermetic_talk
+    {nullptr, "Загазованность в секторе! Клапан затянуть и выходить к чистому шлюзу.", "Ядовитый дух из нижних труб. Не хватай его ртом — уходи выше по маршу.", "Высокая концентрация токсичного аэрозоля. Без ИП-4 оставаться опасно.", "Тьфу, дышать нечем! Рвём отсюда, пока лёгкие не сгорели.", "Газ стелется по полу! Без фильтра тут глаза выжжет за минуту."},  // gas_warn
+    {nullptr, "Задымление пролёта. Ствол на уровне груди, держимся стены.", "Горький дым прячет чужие шаги. Ступай тихо и слушай трубы.", "Взвесь сажи в воздухе снижает обзор и сбивает прицел. Идём к вытяжке.", "Коптит как в котельной. В такой мути легко нож под ребро поймать.", "Дым валит из щитка или с кухни — видимость на два шага, береги глаза."},  // smoke_warn
+    {nullptr, "Подтопление сектора. Проверяй пол под сапогом — в мутной воде ямы не видно.", "Вода холодная и тяжёлая. Иди ровно, не поднимай лишней волны.", "Уровень стоячей воды критический. Скорость передвижения падает без сноровки.", "Опять болото по колено. Тапки мокрые, да ещё твари в воде прячутся.", "Стояк опять прорвало — вода по пояс. Ноги вязнут, зато огонь не достанет."},  // flood_warn
+    {nullptr, "Вопросы по сектору — коротко и по делу. Смена на посту.", "Спрашивай тихо. Лишнее слово в коридоре живёт дольше человека.", "Если вопрос по делу — слушаю. Журнал сам себя не заполнит.", "Ну, выкладывай, что надо. За просто так много не расскажу.", "Спрашивай, пока тихо. Только без лишней болтовни — стены тут тонкие."},  // ask_block
+    {nullptr, "Щиток искрит, насос на стояке еле тянет. Без изоляции и ключа туда не суйся.", "Вода в трубе поёт не в такт, а лампы моргают. Дом перекладывает провода.", "Скачки напряжения портят приборы, а протечка стояка поднимает влажность в швах.", "Электричество дёргается, пол мокрый — самое время, когда замки на складах глючат.", "Стояк течёт второй день, а на щитке фаза скачет. Электрик пропал — чинить некому."},  // lore_floor
+    {nullptr, "Без свежего фильтра и герметика на обход не выходим. Меняй коробку до тревоги.", "Сухая резина и чистый уголь держат дух Сбора лучше любого приказа сверху.", "Ресурс фильтра ИП-4 падает в споровой взвеси вдвое. Держи запасной в сумке.", "За чистый фильтр перед воем сирены отдадут и пайку, и патроны. Береги свой.", "Перед сиреной чистые фильтры к ИП-4 сметают первыми. Мокрый фильтр в тумане не спасёт."},  // lore_filters
+    {nullptr, "Двое из наряда не вышли на перекличку. В рации один треск — ищи их жетоны по маршам.", "Они постучали в чужую дверь после отбоя. Кто не знает отзыва, назад не приходит.", "Группа сопровождения пропала у нижнего коллектора вместе с контейнером проб.", "Ликвидаторы сгинули в тупике, а их ящик с хабаром теперь бесхозный. Если осмелишься.", "Прошлая смена ушла к дальнему шлюзу — вернулась только пустая каска и сбитый журнал."},  // lore_missing
+    {nullptr, "Слизь жги соляркой или засыпай щёлочью. Образцы в тубусах сдавай только по описи.", "Стеклянные банки НИИ греются в темноте. То, что внутри, не любит чужих рук.", "Нам нужны герметичные пробы слизи и спор без загрязнения. Оплата твёрдая, по акту.", "Умники за свои мутные банки готовы полсклада отдать. Только не разбей по дороге.", "Учёные платят хорошо за свежие пробы слизи и желемыша, но без перчаток не бери."},  // lore_samples
+    {nullptr, "Неучтённый спирт и перебитые патроны — статья ОВБ. Не свети таким перед нарядом.", "В обмене цена честная: вода к воде, хлеб к хлебу. Лишних бумажек мы не любим.", "Спирт идёт на очистку оптики и контактов, так что спрос на него стабильно высокий.", "Спирт, талоны и патроны — твёрдая валюта этажа. Всё остальное только место жрёт.", "Спирт, сухие сигареты и девятка ходят лучше рублей. В торге смотри, что кому горит."},  // lore_smuggle
+    {nullptr, "Петли гермы смазывай и проверяй уплотнитель до сирены. Перекосит створку — конец блоку.", "Тяжёлая створка слушается крепкого плеча. Закрыл засов — молчи до зелёного табло.", "Разгерметизация тамбура за пять секунд впускает аэрозоль. Клин под дверь обязателен.", "Если створка тугая — значит, за ней кто-то сидит со жратвой. Нужен лом или заряд.", "Гермодверь держит, пока резинка не сгнила и клин забит ровно. Проверяй замок заранее."},  // lore_hermetic
+    {nullptr, "Венткороба и приямки не патрулируются — там гнёзда тварей. Без света не лезь.", "Узкие швы между блоками выводят быстрее лестниц, если не боишься тесноты.", "Технические галереи сокращают путь между секциями, но там чаще скапливается газ.", "Верхние трубы и мокрые приямки — наши дороги. Патруль туда в тяжёлой броне не лезет.", "По сухим трубам и техпроходам можно обойти затор, но там темно и легко сорваться."},  // lore_shortcuts
 };
 
 inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswers = {{
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 1},  // meeting
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::Desire, kNoProgram, 0, 2},  // meeting
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::Barter, kNoProgram, 0, kNoDialogue},  // meeting
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 43},  // meeting
     DialogueAnswer{{3, 4}, kDialogueAnyResult, ConvDoor::Program, 0, 0, 17},  // meeting
+    DialogueAnswer{{3, 4}, kDialogueAnyResult, ConvDoor::Program, 1, 0, 32},  // meeting
     DialogueAnswer{{29, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 30},  // meeting
     DialogueAnswer{{21, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 31},  // meeting
+    DialogueAnswer{{22, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 38},  // meeting
+    DialogueAnswer{{28, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 39},  // meeting
+    DialogueAnswer{{24, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 40},  // meeting
+    DialogueAnswer{{26, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 41},  // meeting
+    DialogueAnswer{{19, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 42},  // meeting
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, kNoDialogue},  // meeting
     DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::Silent), ConvDoor::None, kNoProgram, 0, 3},  // quest
     DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::NoNeed), ConvDoor::None, kNoProgram, 0, 4},  // quest
@@ -189,15 +253,44 @@ inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswe
     DialogueAnswer{{kNoCond, kNoCond}, 1, ConvDoor::None, kNoProgram, 0, 26},  // d_hold
     DialogueAnswer{{kNoCond, kNoCond}, 2, ConvDoor::None, kNoProgram, 0, 27},  // d_hold
     DialogueAnswer{{kNoCond, kNoCond}, 0, ConvDoor::None, kNoProgram, 0, 29},  // d_leave
+    DialogueAnswer{{kNoCond, kNoCond}, 0, ConvDoor::None, kNoProgram, 0, 33},  // dice31
+    DialogueAnswer{{kNoCond, kNoCond}, 1, ConvDoor::None, kNoProgram, 0, 18},  // dice31
+    DialogueAnswer{{kNoCond, kNoCond}, 2, ConvDoor::None, kNoProgram, 0, 19},  // dice31
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::Program, 1, 1, 34},  // d31_turn
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::Program, 1, 3, 37},  // d31_turn
+    DialogueAnswer{{kNoCond, kNoCond}, 0, ConvDoor::None, kNoProgram, 0, 35},  // d31_roll
+    DialogueAnswer{{kNoCond, kNoCond}, 1, ConvDoor::None, kNoProgram, 0, 23},  // d31_roll
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::Program, 1, 1, 34},  // d31_rolled
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::Program, 1, 2, 36},  // d31_rolled
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::Program, 1, 3, 37},  // d31_rolled
+    DialogueAnswer{{kNoCond, kNoCond}, 0, ConvDoor::None, kNoProgram, 0, 25},  // d31_hold
+    DialogueAnswer{{kNoCond, kNoCond}, 1, ConvDoor::None, kNoProgram, 0, 26},  // d31_hold
+    DialogueAnswer{{kNoCond, kNoCond}, 2, ConvDoor::None, kNoProgram, 0, 27},  // d31_hold
+    DialogueAnswer{{kNoCond, kNoCond}, 0, ConvDoor::None, kNoProgram, 0, 29},  // d31_leave
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 44},  // ask_block
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 45},  // ask_block
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 46},  // ask_block
+    DialogueAnswer{{11, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 47},  // ask_block
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 48},  // ask_block
+    DialogueAnswer{{8, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 49},  // ask_block
+    DialogueAnswer{{1, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 50},  // ask_block
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 0},  // ask_block
 }};
 
 inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerText = {{
     "РАЗГОВОР",
     "ЗАДАНИЕ",
     "ТОРГ",
+    "РАССПРОСИТЬ",
     "КОСТИ",
+    "КОСТИ 31",
     "САМОСБОР",
     "ХИМЗАЩИТА",
+    "БРОНЯ",
+    "ГЕРМОШЛЮЗ",
+    "ГАЗ",
+    "ДЫМ",
+    "ПОТОП",
     "УЙТИ",
     "",
     "",
@@ -227,6 +320,28 @@ inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerTe
     "",
     "",
     "",
+    "",
+    "",
+    "",
+    "БРОСИТЬ",
+    "СДАТЬСЯ",
+    "",
+    "",
+    "БРОСИТЬ",
+    "ХВАТИТ",
+    "СДАТЬСЯ",
+    "",
+    "",
+    "",
+    "",
+    "ПРО ЭТАЖ",
+    "ПРО ФИЛЬТРЫ",
+    "ПРО ПРОПАВШИХ",
+    "ПРО ПРОБЫ НИИ",
+    "ПРО ОБМЕН",
+    "ПРО ГЕРМУ",
+    "ПРО ЛАЗЫ",
+    "НАЗАД",
 }};
 
 inline constexpr std::array<DialogueEntry, kDialogueEntryCount> kDialogueEntries = {{

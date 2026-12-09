@@ -253,7 +253,15 @@ void sample_plane_pbr(uint t, uint id, uint fam, vec2 uv, vec2 duvX, vec2 duvY,
     vec3 mapN = textureGrad(uNormal, vec3(uvA, layer), gxA, gyA).xyz * 2.0 - 1.0;
     rough = textureGrad(uRoughness, vec3(uvA, layer), gxA, gyA).r;
 
-    bool organicAntiTile = (fam == kFamSmooth || fam == kFamPlaster ||
+    bool structuredSmooth = (id == 17u || id == 52u || // glass_wired_grimy
+                             id == 20u || id == 54u || // door_steel
+                             id == 21u ||              // door_hermetic_bunker
+                             id == 30u || id == 57u || // cloth_vatnik_quilted
+                             id == 31u || id == 58u || // tile_turquoise_soviet
+                             id == 33u || id == 60u || // metal_plate_02
+                             id == 38u || id == 62u);  // rubberized_track
+    bool organicAntiTile = !structuredSmooth &&
+                           (fam == kFamSmooth || fam == kFamPlaster ||
                             fam == kFamRust || fam == kFamRubble ||
                             fam == kFamGeneric);
     if (organicAntiTile) {
@@ -275,8 +283,10 @@ void sample_plane_pbr(uint t, uint id, uint fam, vec2 uv, vec2 duvX, vec2 duvY,
         rough = mix(rough, roughB, w);
     }
 
-    float nStr = (id == 31u || id == 57u) ? 1.55
-               : ((id == 37u || id == 60u) ? 1.45 : 1.35);
+    float nStr = (id == 31u || id == 58u) ? 1.48
+               : ((id == 37u || id == 61u) ? 1.40
+               : ((id == 39u || id == 63u) ? 0.65
+               : ((id == 30u || id == 57u) ? 0.95 : 1.32)));
     mapN.xy *= nStr;
     mapN.z = max(mapN.z, 0.18);
     vec3 wn = T * mapN.x + B * mapN.y + nGeom * mapN.z;
@@ -352,27 +362,36 @@ MatLook material_look(uint mat, vec3 baseDisplay, vec3 P, vec3 nGeom) {
         vec3 baseTint = base / baseLum;
         vec3 meanTint = texMean / texMeanLum;
         vec3 tintRatio = clamp(baseTint / max(meanTint, vec3(0.25)), vec3(0.25), vec3(3.0));
-        vec3 photoAtLum = texRgb * (baseLum / texMeanLum);
+        vec3 texDetail = (id == 30u || id == 57u)
+                             ? mix(texMean, texRgb, 0.72)
+                             : texRgb;
+        vec3 photoAtLum = texDetail * (baseLum / texMeanLum);
         o.albedo = clamp(photoAtLum * mix(vec3(1.0), tintRatio, 0.65) * macroVal * macroTint,
                          vec3(0.0), vec3(0.95));
         o.n = worldN;
 
         rough = clamp(rough + (macroN - 0.5) * 0.14, 0.06, 0.98);
-        if (id == 31u || id == 57u) {
+        if (id == 31u || id == 58u) {
             float groutMask = smoothstep(0.38, 0.66, rough);
             rough = mix(clamp(rough * 0.55, 0.08, 0.22), clamp(rough * 1.25, 0.76, 0.95), groutMask);
-        } else if (id == 37u || id == 60u) {
+        } else if (id == 37u || id == 61u) {
             float wetStreak = vnoise(uv * 3.8 + vec2(4.2, 8.7));
             rough = clamp(rough * mix(0.34, 0.62, wetStreak), 0.08, 0.44);
-        } else if (id == 17u || id == 51u) {
+        } else if (id == 17u || id == 52u) {
             rough = clamp(smoothstep(0.18, 0.82, rough) * 0.85 + 0.06, 0.06, 0.92);
+        } else if (id == 39u || id == 63u) {
+            rough = clamp(mix(0.46, 0.76, rough), 0.44, 0.78);
+        } else if (id == 30u || id == 57u) {
+            rough = clamp(mix(0.80, 0.96, rough), 0.78, 0.97);
+        } else if (id == 19u || id == 53u) {
+            rough = clamp(mix(0.54, 0.92, rough), 0.50, 0.94);
         }
         o.roughness = rough;
         return o;
     }
 #endif
 
-    if (id == 31u || id == 57u) {
+    if (id == 31u || id == 58u) {
         vec2 q = uv * 12.0;
         vec2 e = abs(fract(q) - 0.5);
         float grout = smoothstep(0.43, 0.495, max(e.x, e.y)) * resolved(px, 12.0);
@@ -387,7 +406,7 @@ MatLook material_look(uint mat, vec3 baseDisplay, vec3 P, vec3 nGeom) {
         return o;
     }
 
-    if (id == 37u || id == 60u) {
+    if (id == 37u || id == 61u) {
         vec2 warp = vec2(vnoise(uv * 3.2), vnoise(uv * 3.2 + vec2(17.1, 29.3))) - 0.5;
         vec2 fuv = uv * 5.5 + warp * 1.4;
         float eps = 0.025;
@@ -406,7 +425,7 @@ MatLook material_look(uint mat, vec3 baseDisplay, vec3 P, vec3 nGeom) {
         return o;
     }
 
-    if (id == 17u || id == 51u) {
+    if (id == 17u || id == 52u) {
         float streak = vnoise(vec2(uv.x * 3.5, uv.y * 1.4)) * 0.55 + vnoise(uv * 9.0) * 0.45;
         float dust = smoothstep(0.34, 0.76, streak);
         vec2 wGrad = vec2(vnoise(uv * 4.0 + vec2(0.1, 0.0)) - vnoise(uv * 4.0),
@@ -417,7 +436,7 @@ MatLook material_look(uint mat, vec3 baseDisplay, vec3 P, vec3 nGeom) {
         return o;
     }
 
-    if (id == 20u || id == 21u || id == 53u) {
+    if (id == 20u || id == 21u || id == 54u) {
         float wear = vnoise(uv * 2.2) * 0.6 + vnoise(uv * 8.5) * 0.4;
         float scratch = smoothstep(0.62, 0.82, vnoise(vec2(uv.x * 18.0, uv.y * 2.5)));
         float sSeam = seam(uv);

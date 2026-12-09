@@ -17,11 +17,14 @@
 namespace giga::game {
 
 std::uint16_t shell_impact_power(CellType shell, float speed) {
-    if (shell >= kMatCount || !(speed > 0.0f)) return 0u;
+    if (shell >= kMatCount || !std::isfinite(speed) || !(speed > 0.0f)) return 0u;
     const float atomKg = kMatDensity[shell] * kVoxelSize * kVoxelSize * kVoxelSize;
+    if (!(atomKg > 0.0f)) return 0u;
     const float p = kImpactHpPerJoule * 0.5f * atomKg * speed * speed;
-    if (!std::isfinite(p) || !(p > 0.0f)) return 0u;
-    return p >= 65534.0f ? std::uint16_t{65534} : static_cast<std::uint16_t>(p);
+    if (!(p > 0.0f)) return 0u;
+    return (!std::isfinite(p) || p >= 65534.0f)
+               ? std::uint16_t{65534}
+               : static_cast<std::uint16_t>(p);
 }
 
 bool shell_breaks_on_impact(CellType shell, float speed, std::uint32_t roll) {
@@ -30,7 +33,8 @@ bool shell_breaks_on_impact(CellType shell, float speed, std::uint32_t roll) {
 }
 
 std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
-                                 ParticleBurstQueue* particles) {
+                                 ParticleBurstQueue* particles,
+                                 const GravityField* gravity) {
     std::uint32_t hurt = 0;
     // Collect first: apply_damage mutates component storage (Dead tags) and the
     // reports are removed as consumed — never mutate while iterating a view.
@@ -43,7 +47,7 @@ std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
         // and stack with next tick's.
         reg.remove<Impact>(e);
 
-        if (!std::isfinite(speed)) continue;
+        if (!std::isfinite(speed) || !(speed > 0.0f)) continue;
         if (!reg.any_of<NpcRef, MobRef>(e)) {
             if (const PropOf* po = reg.try_get<PropOf>(e);
                 po && prop_valid(po->id) && !reg.all_of<ChargeArmed>(e)) {
@@ -68,17 +72,18 @@ std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
         const float eff = speed - kImpactFreeSpeed;
         if (!(eff > 0.0f)) continue;
         const Mass* m = reg.try_get<Mass>(e);
-        if (m == nullptr) continue; // massless: no energy, no law
+        if (m == nullptr || !std::isfinite(m->kg) || !(m->kg > 0.0f)) continue; // massless: no energy, no law
 
         const float rawDmg = 0.5f * m->kg * eff * eff * kImpactHpPerJoule + 0.5f;
-        if (!std::isfinite(rawDmg) || !(rawDmg > 0.0f)) continue;
-        const std::int16_t dmg = rawDmg >= 32767.0f
+        if (!(rawDmg > 0.0f)) continue;
+        const std::int16_t dmg = (!std::isfinite(rawDmg) || rawDmg >= 32767.0f)
                                      ? std::int16_t{32767}
                                      : static_cast<std::int16_t>(rawDmg);
         if (dmg <= 0) continue;
-        apply_damage(reg, pool, e, dmg, DamageChannel::Kinetic, kWorldActor,
-                     nullptr, particles);
-        ++hurt;
+        const DamageResult r = apply_damage(
+            reg, pool, e, dmg, DamageChannel::Kinetic, kWorldActor, nullptr,
+            particles, gravity);
+        if (r.hit) ++hurt;
     }
     return hurt;
 }

@@ -189,6 +189,8 @@ private:
     bool fit_pool_(std::size_t want, bool keep);
     void write_shadow_pool_(bool alreadyIdle = false);
     std::uint32_t pool_ceiling_pages_() const;
+    bool ensure_bulk_staging_(std::size_t wantBytes);
+    void release_bulk_staging_();
 
     VulkanDevice* dev_ = nullptr;
     bool ready_ = false;
@@ -205,6 +207,7 @@ private:
     VulkanBuffer staging_[kMaxFramesInFlight];
     // Пул ~1 ГиБ — за ≤ 16 сабмитов; кадровый staging_ не годится: его читает flush в полёте
     static constexpr std::size_t kBulkStagingBytes = 64u * 1024u * 1024u;
+    static constexpr std::size_t kMinBulkStagingBytes = 4u * 1024u * 1024u;
     VulkanBuffer bulkStaging_;
 
     VkCommandPool oneShotPool_ = VK_NULL_HANDLE;

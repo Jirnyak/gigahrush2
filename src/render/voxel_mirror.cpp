@@ -257,10 +257,6 @@ bool VoxelMirror::init(VulkanDevice& dev) {
                                                  VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
                                                  "voxel-mirror staging"))
                 return false;
-        if (!bulkStaging_.create_host_visible(dev, kBulkStagingBytes,
-                                              VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-                                              "voxel-mirror bulk-staging"))
-            return false;
 
         VkCommandPoolCreateInfo pi{};
         pi.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
@@ -417,6 +413,19 @@ void VoxelMirror::destroy() {
     destroy_tallied_buffer(*dev_, pageIdx_, "voxel-mirror page-index");
     destroy_tallied_buffer(*dev_, types_, "voxel-mirror types");
     destroy_tallied_buffer(*dev_, masks_, "voxel-mirror masks");
+    baseChunks_.clear();
+    baseFree_.clear();
+    baseTop_ = 0;
+    remoteCount_ = 0;
+    poolPages_ = 0;
+    poolCap_ = 0;
+    poolGen_ = 0;
+    pageOverflow_ = false;
+    entryPending_ = false;
+    entryPoolOff_ = 0;
+    entryFrames_ = 0;
+    entryStepMs_ = 0.0;
+    held_ = nullptr;
     ready_ = false;
     dev_ = nullptr;
 }
@@ -465,7 +474,9 @@ std::uint32_t VoxelMirror::pool_ceiling_pages_() const {
 }
 
 void VoxelMirror::write_shadow_pool_(bool alreadyIdle) {
-    if (shadowSet_ == VK_NULL_HANDLE) return;
+    if (shadowSet_ == VK_NULL_HANDLE || pagePool_.buffer == VK_NULL_HANDLE ||
+        poolCap_ == 0u)
+        return;
     if (!alreadyIdle) vkDeviceWaitIdle(dev_->device);
     VkDescriptorBufferInfo bi{pagePool_.buffer, 0, pool_bytes()};
     VkWriteDescriptorSet w{};
@@ -478,6 +489,32 @@ void VoxelMirror::write_shadow_pool_(bool alreadyIdle) {
     vkUpdateDescriptorSets(dev_->device, 1, &w, 0, nullptr);
 }
 
+bool VoxelMirror::ensure_bulk_staging_(std::size_t wantBytes) {
+    if (!dev_) return false;
+    if (bulkStaging_.buffer != VK_NULL_HANDLE && bulkStaging_.mapped != nullptr)
+        return true;
+    std::size_t target =
+        wantBytes > kBulkStagingBytes ? kBulkStagingBytes : wantBytes;
+    if (target < 4096u) target = 4096u;
+    const std::size_t minTarget =
+        target < kMinBulkStagingBytes ? target : kMinBulkStagingBytes;
+    while (true) {
+        if (bulkStaging_.create_host_visible(*dev_, target,
+                                             VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                                             "voxel-mirror bulk-staging"))
+            return true;
+        bulkStaging_.destroy(*dev_);
+        if (target <= minTarget) return false;
+        target >>= 1u;
+        if (target < minTarget) target = minTarget;
+    }
+}
+
+void VoxelMirror::release_bulk_staging_() {
+    if (!dev_ || bulkStaging_.buffer == VK_NULL_HANDLE) return;
+    destroy_tallied_buffer(*dev_, bulkStaging_, "voxel-mirror bulk-staging");
+}
+
 // Ёмкость не сжимается: иначе каждый вход на большой этаж заново платил бы аллокацию пула
 bool VoxelMirror::fit_pool_(std::size_t want, bool keep) {
     const std::uint32_t ceil = pool_ceiling_pages_();
@@ -488,7 +525,8 @@ bool VoxelMirror::fit_pool_(std::size_t want, bool keep) {
                      dev_->props.limits.maxStorageBufferRange, kPageBytes);
         return false;
     }
-    std::size_t target = std::bit_ceil(want + 1);
+    const std::size_t clampedWant = want < kPageCap ? want : kPageCap;
+    std::size_t target = std::bit_ceil(clampedWant + 1u);
     if (target > ceil) target = ceil;
     const std::uint32_t cap = static_cast<std::uint32_t>(target);
     if (want > cap && (poolOverflowLogs_++ % 1024u) == 0u)
@@ -506,12 +544,7 @@ bool VoxelMirror::fit_pool_(std::size_t want, bool keep) {
                                      VK_BUFFER_USAGE_TRANSFER_DST_BIT |
                                      VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
     const std::uint32_t oldCap = poolCap_;
-    if (!keep && pagePool_.buffer != VK_NULL_HANDLE) {
-        vkDeviceWaitIdle(dev_->device);
-        destroy_tallied_buffer(*dev_, pagePool_, "voxel-mirror page-pool");
-        poolCap_ = 0;
-        poolPages_ = 0;
-    }
+    const std::uint32_t minNewCap = oldCap > 0u ? oldCap + 1u : 1u;
     std::uint32_t allocCap = cap;
     VulkanBuffer fresh;
     bool allocOk = false;
@@ -526,22 +559,25 @@ bool VoxelMirror::fit_pool_(std::size_t want, bool keep) {
             break;
         }
         fresh.destroy(*dev_);
-        if (keep) break;
-        const std::uint32_t floorCap = oldCap > 0 ? oldCap : 1u;
-        if (allocCap <= floorCap) break;
-        allocCap >>= 1;
-        if (allocCap < floorCap) allocCap = floorCap;
+        if (allocCap <= minNewCap) break;
+        allocCap >>= 1u;
+        if (allocCap < minNewCap) {
+            if (oldCap > 0u) break;
+            allocCap = 1u;
+        }
     }
     if (!allocOk) {
         std::fprintf(stderr,
                      "[mirror] пул страниц: аллокация %u страниц ОТКАЗАНА — "
                      "остаётся %u\n",
                      cap, poolCap_);
-        return poolCap_ > 0;
+        return false;
     }
-    if (keep) {
+    bool deviceAlreadyIdle = false;
+    if (pagePool_.buffer != VK_NULL_HANDLE) {
         vkDeviceWaitIdle(dev_->device);
-        if (pagePool_.buffer != VK_NULL_HANDLE && poolPages_ > 0) {
+        deviceAlreadyIdle = true;
+        if (keep && poolPages_ > 0) {
             bool copied = one_shot_begin();
             if (copied) {
                 VkBufferCopy region{
@@ -556,11 +592,8 @@ bool VoxelMirror::fit_pool_(std::size_t want, bool keep) {
                 return false;
             }
         }
-        if (pagePool_.buffer != VK_NULL_HANDLE)
-            destroy_tallied_buffer(*dev_, pagePool_, "voxel-mirror page-pool");
+        destroy_tallied_buffer(*dev_, pagePool_, "voxel-mirror page-pool");
     }
-    const bool deviceAlreadyIdle =
-        keep || (!keep && oldCap > 0);
     pagePool_ = fresh;
     poolCap_ = allocCap;
     ++poolGen_;
@@ -580,12 +613,15 @@ bool VoxelMirror::fit_pool_(std::size_t want, bool keep) {
 bool VoxelMirror::upload_via_staging(VulkanBuffer& dst, const void* src,
                                      std::size_t bytes, std::size_t dstOff) {
     if (bytes == 0) return true;
+    if (dst.buffer == VK_NULL_HANDLE || src == nullptr) return false;
+    if (!ensure_bulk_staging_(bytes)) return false;
+    const std::size_t chunkCap = static_cast<std::size_t>(bulkStaging_.size);
     // Один буфер на все куски без гонки: one_shot_submit ждёт фенс до memcpy следующего куска
     const std::uint8_t* p = static_cast<const std::uint8_t*>(src);
     std::size_t off = 0;
     while (off < bytes) {
         const std::size_t take =
-            bytes - off < kBulkStagingBytes ? bytes - off : kBulkStagingBytes;
+            bytes - off < chunkCap ? bytes - off : chunkCap;
         std::memcpy(bulkStaging_.mapped, p + off, take);
         if (!one_shot_begin()) return false;
         {
@@ -685,7 +721,16 @@ bool VoxelMirror::upload_wholesale_(World& world, bool darkIdx) {
 
     const std::uint32_t pageCount =
         sub ? static_cast<std::uint32_t>(sub->page_count()) : 0u;
-    fit_pool_(pageCount, /*keep=*/false);
+    const bool fitted = fit_pool_(pageCount, /*keep=*/false);
+    if (pagePool_.buffer == VK_NULL_HANDLE || poolCap_ == 0u) {
+        poolPages_ = 0u;
+        pageOverflow_ = pageCount > 0u;
+        return false;
+    }
+    if (!fitted && pageCount > poolCap_ && (poolOverflowLogs_++ % 1024u) == 0u)
+        std::fprintf(stderr,
+                     "[mirror] upload_wholesale: pool growth OOM, clamped to %u/%u pages\n",
+                     poolCap_, pageCount);
     poolPages_ = pageCount < poolCap_ ? pageCount : poolCap_;
     pageOverflow_ = pageCount > poolCap_;
     idxScratch_.assign(kMacroCells, kNoPage);
@@ -720,6 +765,7 @@ bool VoxelMirror::upload_all(World& world) {
         ok = ok && upload_via_staging(
                        pagePool_, sub->pages_data(),
                        static_cast<std::size_t>(poolPages_) * kPageBytes);
+    release_bulk_staging_();
     std::fprintf(stderr,
                  "[entry] mirror upload_all %.1f ms (%u страниц пула, %.0f МиБ)\n",
                  std::chrono::duration<double, std::milli>(
@@ -737,7 +783,10 @@ bool VoxelMirror::upload_shields(const World& world) {
     shieldOverflowLogged_ = false;
     build_shield_from_masks(world.masks(), shieldScratch_, shieldMergeScratch_,
                             &shieldOverflowLogged_);
-    return upload_via_staging(shield_, shieldScratch_.data(), kShieldTotalBytes);
+    const bool ok =
+        upload_via_staging(shield_, shieldScratch_.data(), kShieldTotalBytes);
+    if (!entryPending_) release_bulk_staging_();
+    return ok;
 }
 
 bool VoxelMirror::upload_entry_begin(World& world) {
@@ -747,6 +796,7 @@ bool VoxelMirror::upload_entry_begin(World& world) {
     const SubField<CellType>* sub =
         world.subfields().find<CellType>(kSubMaterialName);
     entryPending_ = ok && sub && poolPages_ > 0;
+    if (!entryPending_) release_bulk_staging_();
     entryPoolOff_ = 0;
     entryFrames_ = 0;
     entryStepMs_ = 0.0;
@@ -770,6 +820,7 @@ bool VoxelMirror::upload_entry_step(const World& world) {
         world.subfields().find<CellType>(kSubMaterialName);
     if (!sub) { // этаж сменили под хвостом — опт нового входа всё перекроет
         entryPending_ = false;
+        release_bulk_staging_();
         return false;
     }
     // Указатель и размер пула — заново каждый шаг: ensure_page мог переаллоцировать вектор
@@ -777,13 +828,20 @@ bool VoxelMirror::upload_entry_step(const World& world) {
         std::min(static_cast<std::size_t>(poolPages_) * kPageBytes,
                  sub->page_count() * kPageBytes);
     if (entryPoolOff_ < total) {
-        const std::size_t take = std::min(kBulkStagingBytes,
-                                          total - entryPoolOff_);
+        if (!ensure_bulk_staging_(total - entryPoolOff_)) {
+            entryPending_ = false;
+            release_bulk_staging_();
+            return false;
+        }
+        const std::size_t take =
+            std::min(static_cast<std::size_t>(bulkStaging_.size),
+                     total - entryPoolOff_);
         const std::uint8_t* p =
             reinterpret_cast<const std::uint8_t*>(sub->pages_data());
         if (!upload_via_staging(pagePool_, p + entryPoolOff_, take,
                                 /*dstOff=*/entryPoolOff_)) {
             entryPending_ = false;
+            release_bulk_staging_();
             return false;
         }
         entryPoolOff_ += take;
@@ -797,6 +855,7 @@ bool VoxelMirror::upload_entry_step(const World& world) {
         const bool ok =
             upload_via_staging(pageIdx_, idxScratch_.data(), kPageIdxBytes);
         entryPending_ = false;
+        release_bulk_staging_();
         entryStepMs_ += std::chrono::duration<double, std::milli>(
                             std::chrono::steady_clock::now() - t0)
                             .count();
@@ -880,8 +939,11 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
         world.subfields().find<CellType>(kSubMaterialName);
     const std::uint32_t* pageTab = sub ? sub->page_table() : nullptr;
     const CellType* poolData = sub ? sub->pages_data() : nullptr;
-    if (sub && sub->page_count() > poolCap_)
-        fit_pool_(sub->page_count(), /*keep=*/true);
+    if (sub && sub->page_count() > poolCap_) {
+        if (!fit_pool_(sub->page_count(), /*keep=*/true) &&
+            (pagePool_.buffer == VK_NULL_HANDLE || poolCap_ == 0u))
+            return;
+    }
     const std::uint32_t poolCount =
         sub ? (sub->page_count() < poolCap_
                    ? static_cast<std::uint32_t>(sub->page_count())

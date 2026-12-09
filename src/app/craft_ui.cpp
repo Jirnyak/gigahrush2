@@ -77,11 +77,13 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
     if (ImGui::BeginTabBar("CraftingTabs")) {
         if (ImGui::BeginTabItem("Сборка")) {
             ImGui::BeginChild("RecipeListPane", ImVec2(340, 0), true);
-            ImGui::InputText("Фильтр", recipeFilter, sizeof(recipeFilter));
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            ImGui::InputTextWithHint("##filter", "Поиск схемы...", recipeFilter, sizeof(recipeFilter));
             ImGui::Checkbox("Только изученные", &showOnlyKnown);
 
             ImGui::Separator();
             if (ImGui::BeginListBox("##Recipes", ImVec2(-FLT_MIN, -FLT_MIN))) {
+                int shown = 0;
                 for (const game::ItemId id : game::item_rows()) {
                     const bool isKnown = game::craft_known(crafting, id);
                     if (showOnlyKnown && !isKnown) continue;
@@ -102,6 +104,10 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                         selectedRecipeId = static_cast<int>(row);
                     }
                     if (isSelected) ImGui::SetItemDefaultFocus();
+                    ++shown;
+                }
+                if (shown == 0) {
+                    ImGui::TextDisabled(showOnlyKnown ? "Изученных схем нет" : "Схемы не найдены");
                 }
                 ImGui::EndListBox();
             }
@@ -128,7 +134,15 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                 game::craft_cost(id, cost);
 
                 ImGui::Text("Требуемые материалы:");
-                if (ImGui::BeginTable("CompTable", 4, ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_RowBg)) {
+                int matRows = 0;
+                for (std::size_t i = 0; i < game::kCraftMaterials; ++i)
+                    if (cost[i] != 0) ++matRows;
+                if (matRows == 0) {
+                    ImGui::TextDisabled("Узлы не требуются");
+                } else if (ImGui::BeginTable("CompTable", 4,
+                                             ImGuiTableFlags_BordersInnerH |
+                                                 ImGuiTableFlags_RowBg |
+                                                 ImGuiTableFlags_SizingStretchProp)) {
                     ImGui::TableSetupColumn("Узел");
                     ImGui::TableSetupColumn("Надо");
                     ImGui::TableSetupColumn("Есть");
@@ -152,7 +166,9 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                 }
 
                 ImGui::Separator();
+                ImGui::PushItemWidth(180.0f);
                 ImGui::SliderInt("Количество", &craftQty, 1, 10);
+                ImGui::PopItemWidth();
 
                 const bool canCraft = (checkResult == game::CraftFail::None);
                 if (!canCraft) ImGui::BeginDisabled();
@@ -172,6 +188,8 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                     ImGui::TextColored(kRed, "%s", craft_fail_ru(checkResult));
                     ImGui::PopTextWrapPos();
                 }
+            } else {
+                ImGui::TextDisabled("Выберите схему из списка слева.");
             }
             ImGui::EndChild();
 
@@ -185,7 +203,14 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
             }
             ImGui::Separator();
 
-            if (ImGui::BeginTable("DisassemblyTable", 5, ImGuiTableFlags_ScrollY | ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg, ImVec2(0, 0))) {
+            int bagCount = 0;
+            for (int slot = 0; slot < game::kInvSlots; ++slot) {
+                const game::ItemSlot& s = inv.slots[slot];
+                if (game::item_valid(s.item) && s.count > 0) ++bagCount;
+            }
+            if (bagCount == 0) {
+                ImGui::TextDisabled("В сумке нет предметов для разбора.");
+            } else if (ImGui::BeginTable("DisassemblyTable", 5, ImGuiTableFlags_ScrollY | ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg, ImVec2(0, 0))) {
                 ImGui::TableSetupColumn("№", ImGuiTableColumnFlags_WidthFixed, 44.0f);
                 ImGui::TableSetupColumn("Предмет");
                 ImGui::TableSetupColumn("Штук", ImGuiTableColumnFlags_WidthFixed, 64.0f);
@@ -202,7 +227,7 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                                slot == eq->handR);
 
                     ImGui::TableNextRow();
-                    ImGui::TableSetColumnIndex(0); ImGui::Text("#%d", slot);
+                    ImGui::TableSetColumnIndex(0); ImGui::Text("%d", slot + 1);
                     ImGui::TableSetColumnIndex(1);
                     if (isEquipped)
                         ImGui::Text("%s [НАДЕТО]", game::item_name(s.item));
@@ -217,7 +242,8 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
 
                     const bool canDis =
                         game::interact_disassembles(currentStation) &&
-                        !isEquipped;
+                        !isEquipped &&
+                        game::craft_cost_total(s.item) > 0u;
                     if (!canDis) ImGui::BeginDisabled();
 
                     if (ImGui::Button(btnId) &&

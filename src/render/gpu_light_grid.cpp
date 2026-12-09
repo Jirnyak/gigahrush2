@@ -44,34 +44,61 @@ bool read_spv(const char* path, std::vector<char>& out) {
     std::fseek(f, 0, SEEK_END);
     long n = std::ftell(f);
     std::fseek(f, 0, SEEK_SET);
-    if (n <= 0) {
+    if (n <= 0 || (n % 4) != 0) {
         std::fclose(f);
         return false;
     }
     out.resize(static_cast<std::size_t>(n));
-    std::fread(out.data(), 1, static_cast<std::size_t>(n), f);
+    const std::size_t rd =
+        std::fread(out.data(), 1, static_cast<std::size_t>(n), f);
     std::fclose(f);
-    return true;
+    return rd == static_cast<std::size_t>(n);
 }
 
 } // namespace
 
 bool GpuLightGrid::init(VulkanDevice* dev, const char* shaderDir) {
     dev_ = dev;
-    if (!dev_) return false;
+    if (!dev_ || dev_->device == VK_NULL_HANDLE || !shaderDir) {
+        dev_ = nullptr;
+        return false;
+    }
+
+    constexpr VkDeviceSize kLightBufSize =
+        16u + static_cast<VkDeviceSize>(kRootLights) * sizeof(GpuPointLight);
+    constexpr VkDeviceSize kGridBufSize =
+        static_cast<VkDeviceSize>(kTotalGridCells) * sizeof(GpuGridCell);
+    constexpr VkDeviceSize kDynSize =
+        static_cast<VkDeviceSize>(kDynBucketCount) * (1u + kDynBucketSlots) *
+        sizeof(uint32_t);
+    const VkDeviceSize maxRange =
+        static_cast<VkDeviceSize>(dev_->props.limits.maxStorageBufferRange);
+    if (kLightBufSize > maxRange || kGridBufSize > maxRange ||
+        kDynSize > maxRange ||
+        dev_->props.limits.maxPushConstantsSize < sizeof(GridPush) ||
+        dev_->props.limits.maxComputeWorkGroupCount[0] < (kGridDimX / 8u) ||
+        dev_->props.limits.maxComputeWorkGroupCount[1] < (kGridDimY / 4u) ||
+        dev_->props.limits.maxComputeWorkGroupCount[2] < (kGridDimZ / 8u)) {
+        std::fprintf(stderr, "[light-grid] device limits insufficient\n");
+        dev_ = nullptr;
+        return false;
+    }
 
     stagingLights_.resize(kRootLights);
 
     if (!create_buffers()) {
         std::fprintf(stderr, "[light-grid] failed to allocate GPU buffers\n");
+        destroy();
         return false;
     }
     if (!create_descriptor_sets()) {
         std::fprintf(stderr, "[light-grid] failed to create descriptor sets\n");
+        destroy();
         return false;
     }
     if (!create_compute_pipeline(shaderDir)) {
         std::fprintf(stderr, "[light-grid] failed to create compute pipeline\n");
+        destroy();
         return false;
     }
 
@@ -88,7 +115,8 @@ bool GpuLightGrid::init(VulkanDevice* dev, const char* shaderDir) {
 
 bool GpuLightGrid::create_buffers() noexcept {
     // 16 Б — четыре u32 заголовка PointLightBuffer в light_grid.comp и volumetric_fog.glsl
-    constexpr VkDeviceSize kLightBufSize = 16 + kRootLights * sizeof(GpuPointLight);
+    constexpr VkDeviceSize kLightBufSize =
+        16u + static_cast<VkDeviceSize>(kRootLights) * sizeof(GpuPointLight);
     if (!lightBuf_.create_host_visible(*dev_, kLightBufSize,
             VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, "light-point-buf")) {
         return false;
@@ -96,24 +124,29 @@ bool GpuLightGrid::create_buffers() noexcept {
     lightMapped_ = lightBuf_.mapped;
     std::memset(lightMapped_, 0, static_cast<std::size_t>(kLightBufSize));
 
-    constexpr VkDeviceSize kGridBufSize = kTotalGridCells * sizeof(GpuGridCell);
-    std::vector<uint8_t> zeroGrid(static_cast<std::size_t>(kGridBufSize), 0);
-    if (!gridSSBO_.create_device_local(*dev_, zeroGrid.data(), kGridBufSize,
+    constexpr VkDeviceSize kGridBufSize =
+        static_cast<VkDeviceSize>(kTotalGridCells) * sizeof(GpuGridCell);
+    if (!gridSSBO_.create_device_local(*dev_, nullptr, kGridBufSize,
             VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
             "light-grid-ssbo")) {
         return false;
     }
 
-    if (!bakedGrid_.create_device_local(*dev_, zeroGrid.data(), kGridBufSize,
+    if (!bakedGrid_.create_device_local(*dev_, nullptr, kGridBufSize,
             VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
             "light-baked-grid")) {
         return false;
     }
-    if (!bakedStaging_.create_host_visible(*dev_, kGridBufSize,
-            VK_BUFFER_USAGE_TRANSFER_SRC_BIT, "light-baked-staging")) {
-        return false;
+    constexpr VkDeviceSize kPatchBufSize =
+        static_cast<VkDeviceSize>(kPatchMaxCells) * sizeof(GpuGridCell);
+    for (int f = 0; f < kMaxFramesInFlight; ++f) {
+        if (!bakedPatchBuf_[f].create_host_visible(
+                *dev_, kPatchBufSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                "light-baked-patch")) {
+            return false;
+        }
+        bakedPatchMapped_[f] = bakedPatchBuf_[f].mapped;
     }
-    bakedMapped_ = bakedStaging_.mapped;
 
     // Бакеты динамиков (59.14): 4096 × 16 u32 = 256 КиБ, CPU пересплачивает
     // каждый кадр (чистятся только счётчики, слоты дописываются поверх).
@@ -242,6 +275,8 @@ bool GpuLightGrid::create_compute_pipeline(const char* shaderDir) noexcept {
 }
 
 void GpuLightGrid::set_static_table(const GpuPointLight* base, uint32_t n) noexcept {
+    if (stagingLights_.empty()) return;
+    if (n > 0 && base == nullptr) n = 0;
     if (n > kRootLights) {
         std::fprintf(stderr,
                      "[light-grid] STATIC TABLE OVERFLOW: %u lamps > root cap %u"
@@ -250,7 +285,8 @@ void GpuLightGrid::set_static_table(const GpuPointLight* base, uint32_t n) noexc
         n = kRootLights;
     }
     if (n > 0) {
-        std::memcpy(stagingLights_.data(), base, n * sizeof(GpuPointLight));
+        std::memcpy(stagingLights_.data(), base,
+                    static_cast<std::size_t>(n) * sizeof(GpuPointLight));
     }
     staticCount_ = n;
     dynamicCount_ = 0;
@@ -307,7 +343,7 @@ void GpuLightGrid::add_light(const vec3& pos, float radius, const vec3& color, f
 
 void GpuLightGrid::upload_baked_grid(const uint32_t* cells, std::size_t words,
                                      uint32_t bakedGen) noexcept {
-    if (!bakedMapped_ || cells == nullptr) return;
+    if (!dev_ || !ready() || cells == nullptr) return;
     constexpr std::size_t kExpect =
         static_cast<std::size_t>(kTotalGridCells) * (kGridCellSlots + 1);
     if (words != kExpect) {
@@ -319,17 +355,34 @@ void GpuLightGrid::upload_baked_grid(const uint32_t* cells, std::size_t words,
                      words, kExpect);
         return;
     }
-    std::memcpy(bakedMapped_, cells, words * sizeof(uint32_t));
+    constexpr VkDeviceSize kGridBufSize =
+        static_cast<VkDeviceSize>(kTotalGridCells) * sizeof(GpuGridCell);
+    if (bakedFullStaging_.buffer != VK_NULL_HANDLE && bakedFullRetireIn_ > 0u) {
+        vkDeviceWaitIdle(dev_->device);
+        bakedFullRetireIn_ = 0u;
+    }
+    if (bakedFullStaging_.buffer == VK_NULL_HANDLE) {
+        if (!bakedFullStaging_.create_host_visible(
+                *dev_, kGridBufSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                "light-baked-staging")) {
+            std::fprintf(stderr,
+                         "[light-grid] transient baked staging OOM — keeping previous baked grid\n");
+            return;
+        }
+    }
+    std::memcpy(bakedFullStaging_.mapped, cells, words * sizeof(uint32_t));
     bakedGen_ = bakedGen;
     bakedUploadPending_ = true;
+    bakedFullRetireIn_ = 0u;
     bakedRegions_.clear(); // полная копия кроет любые частичные диапазоны
+    patchWriteCells_ = 0u;
 }
 
 void GpuLightGrid::upload_baked_cells(const uint32_t* cells, std::size_t words,
                                       const uint32_t* changed,
                                       std::size_t nChanged,
                                       uint32_t bakedGen) noexcept {
-    if (!bakedMapped_ || cells == nullptr) return;
+    if (!dev_ || !ready() || cells == nullptr) return;
     constexpr std::size_t kExpect =
         static_cast<std::size_t>(kTotalGridCells) * (kGridCellSlots + 1);
     if (words != kExpect) {
@@ -341,23 +394,34 @@ void GpuLightGrid::upload_baked_cells(const uint32_t* cells, std::size_t words,
     }
     bakedGen_ = bakedGen;
     if (bakedUploadPending_) return; // полная заливка того же кадра главнее
+    if (changed == nullptr || nChanged == 0) return;
+    if (static_cast<std::size_t>(patchWriteCells_) + nChanged > kPatchMaxCells ||
+        bakedPatchMapped_[patchSlot_] == nullptr) {
+        upload_baked_grid(cells, words, bakedGen);
+        return;
+    }
     constexpr VkDeviceSize kCellBytes = sizeof(GpuGridCell);
+    char* patchDst = static_cast<char*>(bakedPatchMapped_[patchSlot_]);
     for (std::size_t i = 0; i < nChanged; ++i) {
         const uint32_t cell = changed[i];
         if (cell >= kTotalGridCells) continue;
-        const VkDeviceSize off = static_cast<VkDeviceSize>(cell) * kCellBytes;
-        std::memcpy(static_cast<char*>(bakedMapped_) + off,
+        const VkDeviceSize srcOff =
+            static_cast<VkDeviceSize>(patchWriteCells_) * kCellBytes;
+        const VkDeviceSize dstOff = static_cast<VkDeviceSize>(cell) * kCellBytes;
+        std::memcpy(patchDst + srcOff,
                     cells + static_cast<std::size_t>(cell) *
                                 (kGridCellSlots + 1),
-                    kCellBytes);
+                    static_cast<std::size_t>(kCellBytes));
+        ++patchWriteCells_;
         // Смежные клетки (список отсортирован) склеиваются в один регион.
         if (!bakedRegions_.empty() &&
-            bakedRegions_.back().srcOffset + bakedRegions_.back().size == off) {
+            bakedRegions_.back().srcOffset + bakedRegions_.back().size == srcOff &&
+            bakedRegions_.back().dstOffset + bakedRegions_.back().size == dstOff) {
             bakedRegions_.back().size += kCellBytes;
         } else {
             VkBufferCopy r{};
-            r.srcOffset = off;
-            r.dstOffset = off;
+            r.srcOffset = srcOff;
+            r.dstOffset = dstOff;
             r.size = kCellBytes;
             bakedRegions_.push_back(r);
         }
@@ -367,11 +431,21 @@ void GpuLightGrid::upload_baked_cells(const uint32_t* cells, std::size_t words,
 void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
     if (!ready() || !lightMapped_) return;
 
-    if (bakedUploadPending_) {
+    if (bakedFullRetireIn_ > 0u) {
+        --bakedFullRetireIn_;
+        if (bakedFullRetireIn_ == 0u &&
+            bakedFullStaging_.buffer != VK_NULL_HANDLE) {
+            destroy_tallied_buffer(*dev_, bakedFullStaging_,
+                                   "light-baked-staging");
+        }
+    }
+
+    if (bakedUploadPending_ && bakedFullStaging_.buffer != VK_NULL_HANDLE) {
         bakedUploadPending_ = false;
         VkBufferCopy region{};
         region.size = static_cast<VkDeviceSize>(kTotalGridCells) * sizeof(GpuGridCell);
-        vkCmdCopyBuffer(cmd, bakedStaging_.buffer, bakedGrid_.buffer, 1, &region);
+        vkCmdCopyBuffer(cmd, bakedFullStaging_.buffer, bakedGrid_.buffer, 1, &region);
+        bakedFullRetireIn_ = static_cast<uint32_t>(kMaxFramesInFlight);
         VkBufferMemoryBarrier copyBarrier{};
         copyBarrier.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
         copyBarrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
@@ -387,10 +461,12 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
     } else if (!bakedRegions_.empty()) {
         // Частичный свап (дельта-патч): те же стейджинг и барьер, но копия —
         // только изменённые диапазоны (сотни клеток × 256 Б против 64 МиБ).
-        vkCmdCopyBuffer(cmd, bakedStaging_.buffer, bakedGrid_.buffer,
+        vkCmdCopyBuffer(cmd, bakedPatchBuf_[patchSlot_].buffer, bakedGrid_.buffer,
                         static_cast<uint32_t>(bakedRegions_.size()),
                         bakedRegions_.data());
         bakedRegions_.clear();
+        patchWriteCells_ = 0u;
+        patchSlot_ = (patchSlot_ + 1u) % static_cast<uint32_t>(kMaxFramesInFlight);
         VkBufferMemoryBarrier copyBarrier{};
         copyBarrier.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
         copyBarrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
@@ -420,13 +496,14 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
         const char* e = std::getenv("GIGA_SHADOW_RAYS");
         if (!e) return 0u;
         const long v = std::atol(e);
-        return static_cast<uint32_t>(std::clamp<long>(v, 0, kGridCellSlots));
+        return static_cast<uint32_t>(
+            std::clamp<long>(v, 0L, static_cast<long>(kGridCellSlots)));
     }();
     uint32_t header[4] = {uploadCount, 0, 0, kSurfaceRayOverride};
     std::memcpy(lightMapped_, header, sizeof(header));
     if (uploadCount > 0) {
         std::memcpy(static_cast<char*>(lightMapped_) + 16, stagingLights_.data(),
-                    uploadCount * sizeof(GpuPointLight));
+                    static_cast<std::size_t>(uploadCount) * sizeof(GpuPointLight));
     }
 
     if (dynBucketsMapped_ != nullptr) {
@@ -527,22 +604,34 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
 }
 
 void GpuLightGrid::destroy() noexcept {
-    if (!dev_ || dev_->device == VK_NULL_HANDLE) return;
+    if (!dev_) return;
     VkDevice d = dev_->device;
+    if (d != VK_NULL_HANDLE) {
+        if (computePipeline_) { vkDestroyPipeline(d, computePipeline_, nullptr); computePipeline_ = VK_NULL_HANDLE; }
+        if (pipelineLayout_)  { vkDestroyPipelineLayout(d, pipelineLayout_, nullptr); pipelineLayout_ = VK_NULL_HANDLE; }
+        if (descPool_)        { vkDestroyDescriptorPool(d, descPool_, nullptr); descPool_ = VK_NULL_HANDLE; }
+        if (descriptorSetLayout_) { vkDestroyDescriptorSetLayout(d, descriptorSetLayout_, nullptr); descriptorSetLayout_ = VK_NULL_HANDLE; }
 
-    if (computePipeline_) { vkDestroyPipeline(d, computePipeline_, nullptr); computePipeline_ = VK_NULL_HANDLE; }
-    if (pipelineLayout_)  { vkDestroyPipelineLayout(d, pipelineLayout_, nullptr); pipelineLayout_ = VK_NULL_HANDLE; }
-    if (descPool_)        { vkDestroyDescriptorPool(d, descPool_, nullptr); descPool_ = VK_NULL_HANDLE; }
-    if (descriptorSetLayout_) { vkDestroyDescriptorSetLayout(d, descriptorSetLayout_, nullptr); descriptorSetLayout_ = VK_NULL_HANDLE; }
-
-    destroy_tallied_buffer(*dev_, lightBuf_, "light-point-buf");
-    destroy_tallied_buffer(*dev_, gridSSBO_, "light-grid-ssbo");
-    destroy_tallied_buffer(*dev_, bakedGrid_, "light-baked-grid");
-    destroy_tallied_buffer(*dev_, bakedStaging_, "light-baked-staging");
-    destroy_tallied_buffer(*dev_, dynBuckets_, "light-dyn-buckets");
+        destroy_tallied_buffer(*dev_, lightBuf_, "light-point-buf");
+        destroy_tallied_buffer(*dev_, gridSSBO_, "light-grid-ssbo");
+        destroy_tallied_buffer(*dev_, bakedGrid_, "light-baked-grid");
+        destroy_tallied_buffer(*dev_, bakedFullStaging_, "light-baked-staging");
+        for (int f = 0; f < kMaxFramesInFlight; ++f) {
+            destroy_tallied_buffer(*dev_, bakedPatchBuf_[f], "light-baked-patch");
+            bakedPatchMapped_[f] = nullptr;
+        }
+        destroy_tallied_buffer(*dev_, dynBuckets_, "light-dyn-buckets");
+    }
+    descriptorSet_ = VK_NULL_HANDLE;
     dynBucketsMapped_ = nullptr;
     lightMapped_ = nullptr;
-    bakedMapped_ = nullptr;
+    bakedUploadPending_ = false;
+    bakedFullRetireIn_ = 0;
+    patchSlot_ = 0;
+    patchWriteCells_ = 0;
+    bakedRegions_.clear();
+    staticCount_ = 0;
+    dynamicCount_ = 0;
     dev_ = nullptr;
 }
 

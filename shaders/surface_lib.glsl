@@ -33,9 +33,12 @@ float resolved(float px, float freq) {
 }
 
 vec3 hemi_ambient(vec3 n, float scale) {
-    float hemi = 0.5 + 0.5 * n.z;
-    return scale * mix(vec3(0.025, 0.022, 0.018),
-                       vec3(0.055, 0.048, 0.040), hemi);
+    float hemi = clamp(0.5 + 0.5 * n.z, 0.0, 1.0);
+    // Subtle cross-axis cue preserves 3D corners and normal-mapped PBR relief
+    // inside unlit rooms and shadowed facades without washing out dark moods.
+    float sideCue = clamp(0.88 + 0.16 * (0.65 * n.x + 0.55 * n.y), 0.76, 1.06);
+    return scale * mix(vec3(0.82, 0.78, 0.72),
+                       vec3(1.80, 1.72, 1.58), hemi) * sideCue;
 }
 
 // Вывод спекуляра из шершавости — одна формула на всех (жила 4 копиями).
@@ -68,13 +71,15 @@ vec3 pbr_compose(uint mat, vec3 albedo, vec3 n, vec3 V, float roughness,
     float omv2 = omv * omv;
     float omv5 = omv2 * omv2 * omv;
 
-    bool isFlesh = (mat == 37u || mat == 60u);
-    bool isCeramic = (mat == 31u || mat == 57u);
-    bool isGlass = (mat == 17u || mat == 51u);
-    bool isBareMetal = (mat == 20u || mat == 21u || mat == 53u ||
-                        mat == 12u || mat == 47u || mat == 33u ||
-                        mat == 59u || mat == 15u || mat == 49u);
-    bool isPaintedMetal = (mat == 9u || mat == 44u || mat == 11u || mat == 46u);
+    bool isFlesh = (mat == 37u || mat == 61u);
+    bool isSkin = (mat == 39u || mat == 63u);
+    bool isFabric = (mat == 30u || mat == 57u);
+    bool isCeramic = (mat == 31u || mat == 58u);
+    bool isGlass = (mat == 17u || mat == 52u);
+    bool isBareMetal = (mat == 20u || mat == 21u || mat == 54u ||
+                        mat == 12u || mat == 48u || mat == 33u ||
+                        mat == 60u || mat == 15u || mat == 50u);
+    bool isPaintedMetal = (mat == 9u || mat == 45u || mat == 11u || mat == 47u);
 
     float metal = 0.0;
     if (isBareMetal) {
@@ -83,26 +88,46 @@ vec3 pbr_compose(uint mat, vec3 albedo, vec3 n, vec3 V, float roughness,
         metal = (1.0 - smoothstep(0.28, 0.62, r)) * 0.35;
     }
 
-    float f0Base = isCeramic ? 0.048 : (isFlesh ? 0.032 : (isGlass ? 0.045 : 0.04));
+    float f0Base = isCeramic ? 0.048
+                 : (isGlass ? 0.045
+                 : (isFlesh ? 0.032
+                 : (isSkin ? 0.028
+                 : (isFabric ? 0.025 : 0.04))));
     vec3 f0 = mix(vec3(f0Base), max(albedo, vec3(0.18)), metal);
     vec3 F = f0 + (vec3(1.0) - f0) * omv5;
     vec3 fRough = f0 + (max(vec3(smooth1), f0) - f0) * omv5;
 
-    vec3 specScale = clamp(F / 0.04, vec3(0.4), vec3(8.0));
+    vec3 specScale = clamp(fRough / 0.04, vec3(0.35), vec3(6.0));
+    if (isFabric) specScale *= 0.22;
+    else if (isSkin) specScale *= 0.65;
     vec3 kd = (vec3(1.0) - F) * (1.0 - metal * 0.72);
-    float envGain = isGlass ? 2.6 : (isCeramic ? 1.85 : (isBareMetal ? 1.75 : 1.25));
+    float envGain = isGlass ? 2.4
+                  : (isCeramic ? 1.85
+                  : (isBareMetal ? 1.75
+                  : (isFabric ? 0.28 : 1.15)));
     vec3 envRefl = amb * fRough * (smooth1 * smooth1 * envGain);
+    if (isFabric) {
+        // Soft grazing cloth sheen for vatniks/mattresses without wet gloss.
+        envRefl += albedo * amb * (0.10 * omv2 * omv);
+    }
 
     vec3 sss = vec3(0.0);
     if (isFlesh) {
         float wetF = (0.038 + 0.962 * omv5) * smoothstep(0.54, 0.08, r);
-        envRefl += amb * (wetF * 2.5) * vec3(1.15, 0.88, 0.85);
+        envRefl += amb * (wetF * 2.2) * vec3(1.15, 0.88, 0.85);
         float lumDiff = dot(directDiffuse, vec3(0.2126, 0.7152, 0.0722));
         float wrapZone = smoothstep(0.0, 0.45, lumDiff) * (1.0 - smoothstep(0.35, 1.4, lumDiff));
         float rimSss = pow(omv, 1.6);
         sss = vec3(0.55, 0.035, 0.028) *
-              (directDiffuse * (0.28 + 0.35 * rimSss) + amb * (0.30 * rimSss)) *
+              (directDiffuse * (0.28 + 0.35 * rimSss) + amb * (0.24 * rimSss)) *
               (0.55 + 0.75 * wrapZone);
+    } else if (isSkin) {
+        float lumDiff = dot(directDiffuse, vec3(0.2126, 0.7152, 0.0722));
+        float wrapZone = smoothstep(0.0, 0.55, lumDiff) * (1.0 - smoothstep(0.45, 1.8, lumDiff));
+        float rimSss = pow(omv, 1.8);
+        sss = vec3(0.34, 0.09, 0.05) *
+              (directDiffuse * (0.14 + 0.16 * rimSss) + amb * (0.10 * rimSss)) *
+              (0.45 + 0.65 * wrapZone);
     }
 
     return albedo * kd * (amb * ao + directDiffuse * aoDirect) +
@@ -113,7 +138,9 @@ vec3 pbr_compose(uint mat, vec3 albedo, vec3 n, vec3 V, float roughness,
 
 vec3 aces_filmic(vec3 lit) {
     vec3 x = max(lit, vec3(0.0));
-    return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14),
+    // Softened dark toe (0.10 vs 0.03): preserves f(0) == 0 for black fog/void
+    // while keeping low-luminance PBR shadows legible instead of crushing to #000.
+    return clamp((x * (2.51 * x + 0.10)) / (x * (2.43 * x + 0.59) + 0.14),
                  0.0, 1.0);
 }
 

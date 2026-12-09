@@ -3794,6 +3794,185 @@ void test_solid_transitions(gpu::VulkanDevice& dev) {
     mirror.destroy();
 }
 
+void test_noita_chemistry(gpu::VulkanDevice& dev) {
+    auto wp = std::make_unique<World>();
+    World& w = *wp;
+
+    // 9 изолированных склепов в стенах из инертного стекла (glass не реагирует
+    // ни с огнём, ни с кислотой), по одной клетке между стенами.
+    constexpr int kX0 = 40, kY0 = 40, kZ = 24, kN = 9;
+    for (int x = kX0 - 1; x <= kX0 + 2 * kN - 1; ++x)
+        for (int y = kY0 - 1; y <= kY0 + 1; ++y)
+            for (int z = kZ - 1; z <= kZ + 1; ++z)
+                w.grid().fill_cell(x, y, z, kMatGlass);
+
+    std::uint32_t crypts[kN] = {};
+    for (int i = 0; i < kN; ++i) {
+        const int x = kX0 + 2 * i;
+        w.grid().clear_cell(x, kY0, kZ);
+        crypts[i] = static_cast<std::uint32_t>(macro_index(x, kY0, kZ));
+    }
+
+    auto put_layer = [&](int idx, int z0, int z1, CellType mat) {
+        const int x = kX0 + 2 * idx;
+        for (int sz = z0; sz <= z1; ++sz)
+            for (int sy = 0; sy < 8; ++sy)
+                for (int sx = 0; sx < 8; ++sx)
+                    (void)write_matter_atom(w, x, kY0, kZ, sx, sy, sz, mat,
+                                            MatterWriteMode::Replace, nullptr);
+    };
+
+    // 0: tnt + fire -> быстрая вспышка в огонь и дым
+    put_layer(0, 5, 6, kMatTnt);
+    put_layer(0, 2, 4, kMatFire);
+
+    // 1: flesh + fire -> плоть обугливается в дым
+    put_layer(1, 5, 6, kMatFlesh);
+    put_layer(1, 0, 4, kMatFire);
+
+    // 2: fabric + acid -> кислота разъедает ткань в воздух
+    put_layer(2, 0, 1, kMatFabric);
+    put_layer(2, 2, 3, kMatAcid);
+
+    // 3: acid + fire -> огонь снизу вскипает сквозь кислоту в toxic_gas
+    put_layer(3, 0, 3, kMatFire);
+    put_layer(3, 4, 6, kMatAcid);
+
+    // 4: urine + fire -> моча тушит огонь в дым, сама в основном сохраняется
+    put_layer(4, 0, 1, kMatFire);
+    put_layer(4, 2, 7, kMatUrine);
+
+    // 5: acid (64) + большой объём water (384) -> стехиометрическая нейтрализация
+    put_layer(5, 0, 0, kMatAcid);
+    put_layer(5, 1, 6, kMatWater);
+
+    // 6: большой объём acid (384) + капля water (16) -> вода выкипает, чан кислоты цел
+    put_layer(6, 0, 5, kMatAcid);
+    for (int sy = 2; sy < 6; ++sy)
+        for (int sx = 2; sx < 6; ++sx)
+            (void)write_matter_atom(w, kX0 + 2 * 6, kY0, kZ, sx, sy, 6,
+                                    kMatWater, MatterWriteMode::Replace,
+                                    nullptr);
+
+    // 7: blood + water -> вода смывает/разбавляет кровь в воду
+    put_layer(7, 0, 1, kMatBlood);
+    put_layer(7, 2, 3, kMatWater);
+
+    // 8: ceramic + acid -> контроль (санфаянс кислотостоек)
+    put_layer(8, 0, 1, kMatCeramic);
+    put_layer(8, 2, 3, kMatAcid);
+
+    auto mirrorOwn = std::make_unique<gpu::VoxelMirror>();
+    auto mediumOwn = std::make_unique<gpu::GpuMediumPass>();
+    gpu::VoxelMirror& mirror = *mirrorOwn;
+    gpu::GpuMediumPass& medium = *mediumOwn;
+    CHECK(mirror.init(dev));
+    CHECK(mirror.upload_all(w));
+    CHECK(medium.init(&dev, GIGA_SHADER_DIR, mirror));
+    medium.wake_cells(crypts, static_cast<std::uint32_t>(kN), w, mirror);
+
+    auto count_mat = [&](int idx, CellType mat) {
+        const int x = kX0 + 2 * idx;
+        int n = 0;
+        for (int sz = 0; sz < 8; ++sz)
+            for (int sy = 0; sy < 8; ++sy)
+                for (int sx = 0; sx < 8; ++sx)
+                    if (sub_material_at(w, x, kY0, kZ, sx, sy, sz) == mat) ++n;
+        return n;
+    };
+
+    std::uint64_t substep = 0;
+    bool maskChgSeen[kN] = {};
+    int peakSmoke[kN] = {};
+    int peakGas[kN] = {};
+    std::vector<std::uint32_t> maskChg;
+    for (int b = 0; b < 120; ++b) {
+        CHECK(run_batch(dev, mirror, medium, w, 8, substep));
+        substep += 8;
+        maskChg.clear();
+        medium.apply_readback(w, mirror, &maskChg);
+        for (std::uint32_t ci : maskChg)
+            for (int i = 0; i < kN; ++i)
+                if (ci == crypts[i]) maskChgSeen[i] = true;
+        if (b < 30 || (b % 10) == 0) {
+            peakSmoke[0] = std::max(peakSmoke[0], count_mat(0, kMatSmoke));
+            peakSmoke[1] = std::max(peakSmoke[1], count_mat(1, kMatSmoke));
+            peakGas[3]   = std::max(peakGas[3],   count_mat(3, kMatToxicGas));
+            peakSmoke[4] = std::max(peakSmoke[4], count_mat(4, kMatSmoke));
+        }
+    }
+    drain_seam(dev, mirror, medium, w, substep);
+
+    auto count_mask = [&](int idx) {
+        const SubMask& m = w.grid().masks()[crypts[idx]];
+        int n = 0;
+        for (std::uint64_t wd : m.words) n += std::popcount(wd);
+        return n;
+    };
+
+    const int c0Tnt = count_mat(0, kMatTnt);
+    const int c0Mask = count_mask(0);
+    const int c0Smoke = std::max(peakSmoke[0], count_mat(0, kMatSmoke));
+    const int c1Flesh = count_mat(1, kMatFlesh);
+    const int c1Mask = count_mask(1);
+    const int c1Smoke = std::max(peakSmoke[1], count_mat(1, kMatSmoke));
+    const int c2Fabric = count_mat(2, kMatFabric);
+    const int c2Mask = count_mask(2);
+    const int c3Acid = count_mat(3, kMatAcid);
+    const int c3Gas = std::max(peakGas[3], count_mat(3, kMatToxicGas));
+    const int c4Fire = count_mat(4, kMatFire);
+    const int c4Smoke = std::max(peakSmoke[4], count_mat(4, kMatSmoke));
+    const int c4Urine = count_mat(4, kMatUrine);
+    const int c5Acid = count_mat(5, kMatAcid);
+    const int c5Water = count_mat(5, kMatWater);
+    const int c6Acid = count_mat(6, kMatAcid);
+    const int c6Water = count_mat(6, kMatWater);
+    const int c7Blood = count_mat(7, kMatBlood);
+    const int c7Water = count_mat(7, kMatWater);
+    const int c8Ceramic = count_mat(8, kMatCeramic);
+    const int c8Mask = count_mask(8);
+    const MaskAuditStats ma = audit_mask_law(w);
+
+    std::printf("[medium_test] noita chemistry: tnt+fire %d/128 (peakSmoke %d) | "
+                "flesh+fire %d/128 (peakSmoke %d) | fabric+acid %d/128 | "
+                "acid+fire %d/192 (peakGas %d) | urine+fire f=%d peakS=%d u=%d | "
+                "acid+bigH2O a=%d w=%d | bigAcid+drop a=%d w=%d | "
+                "blood+H2O b=%d w=%d | ceramic+acid %d/128\n",
+                c0Tnt, c0Smoke, c1Flesh, c1Smoke, c2Fabric, c3Acid, c3Gas,
+                c4Fire, c4Smoke, c4Urine, c5Acid, c5Water, c6Acid, c6Water,
+                c7Blood, c7Water, c8Ceramic);
+
+    CHECK(c0Tnt < 128);
+    CHECK(c0Mask < 128);
+    CHECK(c0Smoke > 0);
+    CHECK(maskChgSeen[0]);
+    CHECK(c1Flesh < 128);
+    CHECK(c1Mask < 128);
+    CHECK(c1Smoke > 0);
+    CHECK(maskChgSeen[1]);
+    CHECK(c2Fabric < 128);
+    CHECK(c2Mask < 128);
+    CHECK(maskChgSeen[2]);
+    CHECK(c3Acid < 192);
+    CHECK(c3Gas > 0);
+    CHECK(c4Fire == 0);
+    CHECK(c4Smoke > 0);
+    CHECK(c4Urine > 250);
+    CHECK(c5Acid < 32);
+    CHECK(c5Water > 250);
+    CHECK(c6Water <= 2);
+    CHECK(c6Acid > 250);
+    CHECK(c7Blood < 128);
+    CHECK(c7Water > 128);
+    CHECK(c8Ceramic == 128 && c8Mask == 128);
+    CHECK(ma.ghost_bits == 0u);
+    CHECK(ma.static_unmasked == 0u);
+    CHECK(mirror.verify(w));
+
+    medium.destroy();
+    mirror.destroy();
+}
+
 int main() {
     gpu::VulkanDevice dev;
     CHECK(dev.init_headless(false));
@@ -3826,6 +4005,7 @@ int main() {
         test_move_d_brick_occupancy(dev);
         test_pool_by_demand(dev);
         test_solid_transitions(dev);
+        test_noita_chemistry(dev);
     }
     test_carve_agnostic();
     test_live_matter_writer();

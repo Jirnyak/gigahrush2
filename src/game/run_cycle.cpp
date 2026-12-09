@@ -9,9 +9,17 @@
 #include <vector>
 
 #ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <io.h>
+#include <windows.h>
 #else
 #include <cerrno>
+#include <fcntl.h>
 #include <unistd.h>
 #endif
 
@@ -50,19 +58,37 @@ bool is_regular_noexcept(const fs::path& p) {
     return fs::is_regular_file(p, ec) && !ec;
 }
 
-bool read_raw_file(const fs::path& p, std::vector<std::uint8_t>& out, bool& missing) {
+constexpr std::uintmax_t kMaxRunFileBytes = 1024ull * 1024ull * 1024ull;
+
+bool read_raw_file(const fs::path& p, std::vector<std::uint8_t>& out,
+                   bool& missing, bool& oversized) {
+    oversized = false;
     missing = !is_regular_noexcept(p);
     if (missing) return false;
+    std::error_code szEc;
+    const std::uintmax_t sz = fs::file_size(p, szEc);
+    if (!szEc && sz > kMaxRunFileBytes) {
+        oversized = true;
+        out.clear();
+        return false;
+    }
     std::FILE* f = open_file_native(p, false);
     if (!f) {
         missing = !is_regular_noexcept(p);
         return false;
     }
     out.clear();
+    if (!szEc && sz > 0u) out.reserve(static_cast<std::size_t>(sz));
     std::uint8_t buf[4096];
     for (;;) {
         const std::size_t got = std::fread(buf, 1, sizeof(buf), f);
         if (got == 0) break;
+        if (static_cast<std::uintmax_t>(out.size()) + got > kMaxRunFileBytes) {
+            std::fclose(f);
+            out.clear();
+            oversized = true;
+            return false;
+        }
         out.insert(out.end(), buf, buf + got);
     }
     const bool ioErr = (std::ferror(f) != 0);
@@ -72,6 +98,34 @@ bool read_raw_file(const fs::path& p, std::vector<std::uint8_t>& out, bool& miss
         return false;
     }
     return true;
+}
+
+bool replace_file_atomic(const fs::path& src, const fs::path& dst) {
+#ifdef _WIN32
+    for (int attempt = 0; attempt < 5; ++attempt) {
+        if (MoveFileExW(src.c_str(), dst.c_str(),
+                        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+            return true;
+        const DWORD err = GetLastError();
+        if (err != ERROR_ACCESS_DENIED && err != ERROR_SHARING_VIOLATION)
+            return false;
+        Sleep(10);
+    }
+    return false;
+#else
+    std::error_code ec;
+    fs::rename(src, dst, ec);
+    if (ec) return false;
+    const fs::path parent = dst.parent_path();
+    if (!parent.empty()) {
+        const int dfd = ::open(parent.c_str(), O_RDONLY);
+        if (dfd >= 0) {
+            while (::fsync(dfd) < 0 && errno == EINTR) {}
+            ::close(dfd);
+        }
+    }
+    return true;
+#endif
 }
 
 bool write_raw_flushed(const fs::path& targetPath, const std::vector<std::uint8_t>& bytes) {
@@ -92,11 +146,18 @@ bool write_raw_flushed(const fs::path& targetPath, const std::vector<std::uint8_
 #ifdef _WIN32
         ok = (_commit(_fileno(f)) == 0);
 #else
-        while (::fsync(fileno(f)) < 0) {
-            if (errno == EINTR) continue;
-            if (errno == EINVAL || errno == ENOTSUP) break;
-            ok = false;
-            break;
+        const int fd = fileno(f);
+        bool synced = false;
+#ifdef __APPLE__
+        synced = (::fcntl(fd, F_FULLFSYNC) == 0);
+#endif
+        if (!synced) {
+            while (::fsync(fd) < 0) {
+                if (errno == EINTR) continue;
+                if (errno == EINVAL || errno == ENOTSUP) break;
+                ok = false;
+                break;
+            }
         }
 #endif
     }
@@ -112,9 +173,7 @@ bool write_raw_flushed(const fs::path& targetPath, const std::vector<std::uint8_
 bool atomic_replace_raw(const fs::path& finalPath, const fs::path& tmpPath,
                         const std::vector<std::uint8_t>& bytes) {
     if (!write_raw_flushed(tmpPath, bytes)) return false;
-    std::error_code ec;
-    fs::rename(tmpPath, finalPath, ec);
-    if (ec) {
+    if (!replace_file_atomic(tmpPath, finalPath)) {
         std::error_code rmEc;
         fs::remove(tmpPath, rmEc);
         return false;
@@ -322,9 +381,10 @@ bool run_cycle_slot_write(const char* primaryPath, const SaveState& st) {
     if (!write_raw_flushed(tmp, bytes)) return false;
 
     bool primaryMissing = false;
+    bool primaryOversized = false;
     std::vector<std::uint8_t> prevBytes;
     const bool prevValid =
-        read_raw_file(primary, prevBytes, primaryMissing) &&
+        read_raw_file(primary, prevBytes, primaryMissing, primaryOversized) &&
         validate_raw_save(prevBytes);
 
     bool bakUpdated = false;
@@ -338,9 +398,7 @@ bool run_cycle_slot_write(const char* primaryPath, const SaveState& st) {
         bakUpdated = true;
     }
 
-    std::error_code ec;
-    fs::rename(tmp, primary, ec);
-    if (ec) {
+    if (!replace_file_atomic(tmp, primary)) {
         std::error_code rmEc;
         fs::remove(tmp, rmEc);
         return false;
@@ -348,9 +406,10 @@ bool run_cycle_slot_write(const char* primaryPath, const SaveState& st) {
 
     if (!bakUpdated) {
         bool bakMissing = false;
+        bool bakOversized = false;
         std::vector<std::uint8_t> bakBytes;
         const bool bakAlreadyValid =
-            read_raw_file(bak, bakBytes, bakMissing) &&
+            read_raw_file(bak, bakBytes, bakMissing, bakOversized) &&
             validate_raw_save(bakBytes);
         if (!bakAlreadyValid)
             (void)atomic_replace_raw(bak, bakTmp, bytes);
@@ -369,22 +428,33 @@ SlotReadResult run_cycle_slot_read(const char* primaryPath, SaveState& outState,
 
     const fs::path primary = path_from_utf8(primaryPath);
     std::vector<std::uint8_t> bytes;
-    if (read_raw_file(primary, bytes, res.primaryMissing)) {
-        if (save_read(bytes.data(), bytes.size(), outState, &res.primaryError, hdrOut)) {
+    bool primaryOversized = false;
+    SaveHeader tmpHdr{};
+    if (read_raw_file(primary, bytes, res.primaryMissing, primaryOversized)) {
+        if (save_read(bytes.data(), bytes.size(), outState, &res.primaryError,
+                      &tmpHdr)) {
+            if (hdrOut) *hdrOut = tmpHdr;
             res.ok = true;
             res.source = SlotReadSource::Primary;
             return res;
         }
+    } else if (primaryOversized) {
+        res.primaryError = SaveError::SizeMismatch;
     }
 
     const fs::path bak = sibling_path(primaryPath, ".bak");
     std::vector<std::uint8_t> bakBytes;
-    if (read_raw_file(bak, bakBytes, res.backupMissing)) {
-        if (save_read(bakBytes.data(), bakBytes.size(), outState, &res.backupError, hdrOut)) {
+    bool backupOversized = false;
+    if (read_raw_file(bak, bakBytes, res.backupMissing, backupOversized)) {
+        if (save_read(bakBytes.data(), bakBytes.size(), outState, &res.backupError,
+                      &tmpHdr)) {
+            if (hdrOut) *hdrOut = tmpHdr;
             res.ok = true;
             res.source = SlotReadSource::Backup;
             return res;
         }
+    } else if (backupOversized) {
+        res.backupError = SaveError::SizeMismatch;
     }
 
     return res;
@@ -393,6 +463,28 @@ SlotReadResult run_cycle_slot_read(const char* primaryPath, SaveState& outState,
 bool run_cycle_slot_has_valid(const char* primaryPath) {
     SaveState probe;
     return run_cycle_slot_read(primaryPath, probe).ok;
+}
+
+bool run_cycle_slot_repair_primary(const char* primaryPath) {
+    if (!primaryPath || *primaryPath == '\0') return false;
+    const fs::path primary = path_from_utf8(primaryPath);
+    bool primaryMissing = false;
+    bool primaryOversized = false;
+    std::vector<std::uint8_t> curBytes;
+    if (read_raw_file(primary, curBytes, primaryMissing, primaryOversized) &&
+        validate_raw_save(curBytes)) {
+        return true;
+    }
+    const fs::path bak = sibling_path(primaryPath, ".bak");
+    bool bakMissing = false;
+    bool bakOversized = false;
+    std::vector<std::uint8_t> bakBytes;
+    if (!read_raw_file(bak, bakBytes, bakMissing, bakOversized) ||
+        !validate_raw_save(bakBytes)) {
+        return false;
+    }
+    const fs::path tmp = sibling_path(primaryPath, ".tmp");
+    return atomic_replace_raw(primary, tmp, bakBytes);
 }
 
 bool run_cycle_slot_wipe(const char* primaryPath) {

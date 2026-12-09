@@ -155,25 +155,32 @@ void stamp_lift_protection(World& world) {
     const GravityFrame frame = steer_frame_of(&world.gravity());
     FloorMasks& fm = world.masks();
     fm.clear_all();
+    fm.groups.reserve(static_cast<std::size_t>(kFastHubsPerFloor));
     SubMask full;
-    for (std::size_t wd = 0; wd < kSubMaskWords; ++wd)
-        full.words[wd] = ~0ull;
+    full.set_all();
     for (int node = 0; node < kFastHubsPerFloor; ++node) {
         std::uint8_t ca8 = 0, cb8 = 0;
         fast_hub_cell(node, ca8, cb8);
         MaskGroup g;
         g.props = kMaskShield;
+        g.cells.reserve(static_cast<std::size_t>(kMacroDim) * 9u);
         float ctr[3]{0.0f, 0.0f, 0.0f};
         ctr[frame.tanA] = (static_cast<float>(ca8) + 0.5f) * kCellSize;
         ctr[frame.tanB] = (static_cast<float>(cb8) + 0.5f) * kCellSize;
         ctr[frame.axis] = 0.5f * kWorldExtent;
         g.centre = vec3{ctr[0], ctr[1], ctr[2]};
+        int wa[3], wb[3];
+        for (int d = -1; d <= 1; ++d) {
+            wa[d + 1] = wrap_macro(static_cast<int>(ca8) + d);
+            wb[d + 1] = wrap_macro(static_cast<int>(cb8) + d);
+        }
         for (int h = 0; h < kMacroDim; ++h)
-            for (int db = -1; db <= 1; ++db)
-                for (int da = -1; da <= 1; ++da) {
+            for (int ib = 0; ib < 3; ++ib)
+                for (int ia = 0; ia < 3; ++ia) {
                     int c[3];
-                    frame_cell(frame, static_cast<int>(ca8) + da,
-                               static_cast<int>(cb8) + db, h, c);
+                    c[frame.tanA] = wa[ia];
+                    c[frame.tanB] = wb[ib];
+                    c[frame.axis] = h;
                     g.cells.push_back(MaskCell{
                         static_cast<std::uint32_t>(
                             macro_index(c[0], c[1], c[2])),
@@ -197,6 +204,9 @@ void stamp_hermetic_protection(World& world, const FloorRooms& rooms,
 
     FloorMasks& fm = world.masks();
     const std::size_t before = fm.groups.size();
+    const SubMask* gridMasks = world.grid().masks().data();
+    const bool useRoomAt =
+        !rooms.roomAt.empty() && rooms.overlapCells == 0u;
     for (std::size_t ri = 0; ri < rooms.features.size(); ++ri) {
         if ((rooms.features[ri].tags & kRoomTagHermetic) == 0) continue;
         const RoomId rid = static_cast<RoomId>(ri + 1);
@@ -220,6 +230,7 @@ void stamp_hermetic_protection(World& world, const FloorRooms& rooms,
         g.props = kMaskShield;
         const RoomBox& b0 = rboxes[0];
         float sumX = 0.0f, sumY = 0.0f, sumZ = 0.0f, vol = 0.0f;
+        std::size_t shellEst = 0u;
         for (const RoomBox& b : rboxes) {
             const float w = static_cast<float>(b.sx) * b.sy * b.sz;
             sumX += (static_cast<float>(b0.x) +
@@ -235,6 +246,9 @@ void stamp_hermetic_protection(World& world, const FloorRooms& rooms,
                      0.5f * static_cast<float>(b.sz)) *
                     w;
             vol += w;
+            const std::size_t sx = b.sx, sy = b.sy, sz = b.sz;
+            shellEst += 2u * ((sx + 2u) * (sy + 2u) +
+                              (sx + 2u) * sz + sy * sz);
         }
         if (vol > 0.0f) {
             g.centre = wrap_pos(vec3{(sumX / vol) * kCellSize,
@@ -242,23 +256,27 @@ void stamp_hermetic_protection(World& world, const FloorRooms& rooms,
                                      (sumZ / vol) * kCellSize},
                                 kWorldExtent);
         }
+        g.cells.reserve(shellEst);
 
+        const bool multiBox = rboxes.size() > 1u;
         for (const RoomBox& b : rboxes) {
             const int sx = static_cast<int>(b.sx);
             const int sy = static_cast<int>(b.sy);
             const int sz = static_cast<int>(b.sz);
             for (int dz = -1; dz <= sz; ++dz) {
                 const int wz = wrap_macro(static_cast<int>(b.z) + dz);
+                const bool inZ = dz >= 0 && dz < sz;
                 for (int dy = -1; dy <= sy; ++dy) {
                     const int wy = wrap_macro(static_cast<int>(b.y) + dy);
-                    for (int dx = -1; dx <= sx; ++dx) {
-                        if (dx >= 0 && dx < sx && dy >= 0 && dy < sy &&
-                            dz >= 0 && dz < sz)
-                            continue;
+                    const int stepX = (inZ && dy >= 0 && dy < sy) ? (sx + 1) : 1;
+                    for (int dx = -1; dx <= sx; dx += stepX) {
                         const int wx = wrap_macro(static_cast<int>(b.x) + dx);
-                        if (rboxes.size() > 1 && in_room(wx, wy, wz)) continue;
                         const std::size_t ci = macro_index(wx, wy, wz);
-                        const SubMask& m = world.grid().masks()[ci];
+                        if (multiBox &&
+                            (useRoomAt ? (rooms.roomAt[ci] == rid)
+                                       : in_room(wx, wy, wz)))
+                            continue;
+                        const SubMask& m = gridMasks[ci];
                         if (m.empty()) continue;
                         g.cells.push_back(
                             MaskCell{static_cast<std::uint32_t>(ci), m});
@@ -286,21 +304,23 @@ void stamp_hermetic_protection(World& world, const FloorRooms& rooms,
         if (!herm) continue;
         MaskGroup g;
         g.props = kMaskShield;
-        const int base[3] = {w.cx, w.cy, w.cz};
+        g.cells.reserve(static_cast<std::size_t>(w.h));
+        const int rawBase[3] = {w.cx, w.cy, w.cz};
+        const int base[3] = {wrap_macro(w.cx), wrap_macro(w.cy), wrap_macro(w.cz)};
         float ctr[3] = {(static_cast<float>(w.cx) + 0.5f) * kCellSize,
                         (static_cast<float>(w.cy) + 0.5f) * kCellSize,
                         (static_cast<float>(w.cz) + 0.5f) * kCellSize};
         ctr[frame.axis] =
-            (static_cast<float>(base[frame.axis]) + 0.5f +
+            (static_cast<float>(rawBase[frame.axis]) + 0.5f +
              0.5f * static_cast<float>(static_cast<int>(w.h) - 1) *
                  static_cast<float>(frame.upSign)) *
             kCellSize;
         g.centre = wrap_pos(vec3{ctr[0], ctr[1], ctr[2]}, kWorldExtent);
         for (int dh = 0; dh < static_cast<int>(w.h); ++dh) {
-            int c[3] = {w.cx, w.cy, w.cz};
-            c[frame.axis] = wrap_macro(c[frame.axis] + dh * frame.upSign);
+            int c[3] = {base[0], base[1], base[2]};
+            c[frame.axis] = wrap_macro(base[frame.axis] + dh * frame.upSign);
             const std::uint32_t ci = static_cast<std::uint32_t>(
-                macro_index(wrap_macro(c[0]), wrap_macro(c[1]), wrap_macro(c[2])));
+                macro_index(c[0], c[1], c[2]));
             g.cells.push_back(MaskCell{ci, w.leaf});
         }
         fm.groups.push_back(std::move(g));
@@ -321,27 +341,38 @@ void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,
                         unsigned seed) {
     const GravityFrame frame = steer_frame_of(&world.gravity());
     MacroGrid& g = world.grid();
-    SubField<CellType>& sm =
-        world.subfields().get_or_create<CellType>(kSubMaterialName);
+    SubField<CellType>* sm =
+        world.subfields().find<CellType>(kSubMaterialName);
+    const bool hasPages = sm != nullptr && sm->pages_in_use() > 0u;
+    const bool hasRemote = hasPages && !sm->remote_bits().empty();
     // страница суб-материалов под столбом умирает вместе с узором: иначе тип «бетон», а светит гипсом
     auto restamp_page = [&](int x, int y, int z, CellType t) {
-        const std::size_t ci =
-            macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z));
-        if (CellType* pg = sm.page(ci)) {
+        if (!hasPages) return;
+        const std::size_t ci = macro_index(x, y, z);
+        if (!sm->paged(ci)) return;
+        if (!hasRemote || !sm->remote(ci)) {
+            sm->drop_page(ci);
+        } else if (CellType* pg = sm->page(ci)) {
             for (int b = 0; b < kSubVoxels; ++b) pg[b] = t;
-            sm.collapse_if_uniform(ci, nullptr);
         }
     };
     for (int node = 0; node < kFastHubsPerFloor; ++node) {
         std::uint8_t ca8 = 0, cb8 = 0;
         fast_hub_cell(node, ca8, cb8);
         const int ca = ca8, cb = cb8;
+        int wa[3], wb[3];
+        for (int d = -1; d <= 1; ++d) {
+            wa[d + 1] = wrap_macro(ca + d);
+            wb[d + 1] = wrap_macro(cb + d);
+        }
         for (int h = 0; h < kMacroDim; ++h)
-            for (int db = -1; db <= 1; ++db)
-                for (int da = -1; da <= 1; ++da) {
+            for (int ib = 0; ib < 3; ++ib)
+                for (int ia = 0; ia < 3; ++ia) {
                     int c[3];
-                    frame_cell(frame, ca + da, cb + db, h, c);
-                    if (da == 0 && db == 0) {
+                    c[frame.tanA] = wa[ia];
+                    c[frame.tanB] = wb[ib];
+                    c[frame.axis] = h;
+                    if (ia == 1 && ib == 1) {
                         g.clear_cell(c[0], c[1], c[2]);
                         restamp_page(c[0], c[1], c[2], kCellAir);
                     } else {

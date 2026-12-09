@@ -13,7 +13,7 @@ namespace giga::game {
 
 using PerkId = std::uint8_t;
 inline constexpr PerkId kNoPerk = 0xFF;
-inline constexpr std::size_t kPerkCount = 60;
+inline constexpr std::size_t kPerkCount = 88;
 inline constexpr std::size_t kPerkEffectsMax = 3;
 
 struct PerkDef {
@@ -84,6 +84,34 @@ inline constexpr std::array<PerkDef, kPerkCount> kPerkTable = {{
     PerkDef{{3, 2, kNoEffect}, 56, 2u, 12},  // suppression_line_2: смена рубежа под огнём (разброс -15% и скорость +8%): требует интеллект 4
     PerkDef{{2, 3, kNoEffect}, kNoPerk, 3u, 18},  // breach_point_1: вход в гермопроём первым номером (скорость +8% и разброс -15%): требует силу 3 и интеллект 3
     PerkDef{{2, 3, kNoEffect}, 58, 2u, 10},  // breach_point_2: второй ранг прорыва гермоотсека (скорость +8% и разброс -15%): требует силу 6
+    PerkDef{{33, kNoEffect, kNoEffect}, kNoPerk, 7u, kNoCond},  // chem_walker_1: привычка к резине ИП-4: ровный вдох в противогазе снижает расход воды и еды
+    PerkDef{{33, kNoEffect, kNoEffect}, 60, 4u, 11},  // chem_walker_2: второй ранг работы в противогазе ИП-4 (экономия запасов в споровых пролётах): требует интеллект 2
+    PerkDef{{33, 2, kNoEffect}, 61, 2u, 12},  // chem_walker_3: третий ранг — быстрый ход в ИП-4 без одышки (экономия в маске и скорость +8%): требует интеллект 4
+    PerkDef{{34, kNoEffect, kNoEffect}, kNoPerk, 6u, 8},  // chem_liquidator_1: привычка носить тяжёлый бронекомбинезон ГУСЛ (+15% к силе ног и хвата в химброне): требует силу 2
+    PerkDef{{34, kNoEffect, kNoEffect}, 63, 4u, 9},  // chem_liquidator_2: второй ранг службы в химброне (+15% к силе ног и хвата в броне ликвидатора): требует силу 4
+    PerkDef{{34, 3, kNoEffect}, 64, 2u, 10},  // chem_liquidator_3: третий ранг штурмового звена ГУСЛ (упор химкостюма и разброс -15%): требует силу 6
+    PerkDef{{33, 2, kNoEffect}, kNoPerk, 5u, 1},  // samosbor_vet_1: уход к гермодвери по первому вою сирены (экономия в ИП-4 и скорость +8%): требует ловкость 2
+    PerkDef{{33, 34, kNoEffect}, 66, 3u, 14},  // samosbor_vet_2: полная подгонка комплекта ГУСЛ (экономия в ИП-4 и упор химкостюма): требует силу 2 и ловкость 2
+    PerkDef{{33, 34, 3}, 67, 1u, 15},  // samosbor_vet_3: выживший в запечатанном блоке (экономия в ИП-4; упор химкостюма; разброс -15%): требует силу 4 и ловкость 4
+    PerkDef{{8, 33, kNoEffect}, kNoPerk, 5u, kNoCond},  // plumber_mech_1: работа по пояс в стояке и испарениях (в воде +25% и экономия в ИП-4): доступен при рождении
+    PerkDef{{8, 34, kNoEffect}, 69, 3u, 8},  // plumber_mech_2: второй ранг аварийной бригады ЖЭК (в воде +25% и упор химкостюма): требует силу 2
+    PerkDef{{2, kNoEffect, kNoEffect}, kNoPerk, 6u, kNoCond},  // smuggler_1: знание чёрных лестниц и теневых переходов (скорость +8%): доступен при рождении
+    PerkDef{{2, 33, kNoEffect}, 71, 4u, 16},  // smuggler_2: переброска товара через загазованные швы (скорость +8% и экономия в ИП-4): требует ловкость 2 и интеллект 2
+    PerkDef{{2, 3, kNoEffect}, 72, 2u, 17},  // smuggler_3: уход от досмотра и выстрел на бегу (скорость +8% и разброс -15%): требует ловкость 4 и интеллект 4
+    PerkDef{{3, kNoEffect, kNoEffect}, kNoPerk, 6u, kNoCond},  // quiet_scout_1: выход на линию огня без лишнего шума (разброс -15%): доступен при рождении
+    PerkDef{{3, 2, kNoEffect}, 74, 3u, 6},  // quiet_scout_2: быстрый перехват угла и чистый первый выстрел (разброс -15% и скорость +8%): требует ловкость 4
+    PerkDef{{3, 33, kNoEffect}, 75, 2u, 17},  // quiet_scout_3: дозор в споровом коридоре в ИП-4 (разброс -15% и экономия в маске): требует ловкость 4 и интеллект 4
+    PerkDef{{2, kNoEffect, kNoEffect}, kNoPerk, 6u, kNoCond},  // night_walker_1: привычка держать ровный темп в тёмных секциях (скорость +8%): доступен при рождении
+    PerkDef{{2, 3, kNoEffect}, 77, 3u, 11},  // night_walker_2: ночной обход с фонарём и стволом наизготовку (скорость +8% и разброс -15%): требует интеллект 2
+    PerkDef{{3, kNoEffect, kNoEffect}, kNoPerk, 5u, 11},  // sapper_1: расчёт заряда и жёсткая стойка перед взрывом (разброс -15%): требует интеллект 2
+    PerkDef{{3, 34, kNoEffect}, 79, 2u, 18},  // sapper_2: подрыв гермодвери в защитном комплекте (разброс -15% и упор химкостюма): требует силу 3 и интеллект 3
+    PerkDef{{33, kNoEffect, kNoEffect}, kNoPerk, 5u, kNoCond},  // quartermaster_1: бережливый режим и учёт каждого глотка (экономия запасов в ИП-4): доступен при рождении
+    PerkDef{{33, 2, kNoEffect}, 81, 3u, 12},  // quartermaster_2: быстрая разноска по постам без перерасхода пайка (экономия в ИП-4 и скорость +8%): требует интеллект 4
+    PerkDef{{3, kNoEffect, kNoEffect}, kNoPerk, 6u, kNoCond},  // iron_nerve_1: спокойные руки даже когда мигают лампы (разброс -15%): доступен при рождении
+    PerkDef{{3, 33, kNoEffect}, 83, 3u, 12},  // iron_nerve_2: выдержка в тумане без паники и одышки (разброс -15% и экономия в ИП-4): требует интеллект 4
+    PerkDef{{3, 2, kNoEffect}, 84, 2u, 13},  // iron_nerve_3: стальной расчёт в безнадёжном коридоре (разброс -15% и скорость +8%): требует интеллект 6
+    PerkDef{{8, 2, kNoEffect}, kNoPerk, 4u, 1},  // shaft_digger_1: проход по затопленным приямкам и шахтам (в воде +25% и скорость +8%): требует ловкость 2
+    PerkDef{{8, 2, 33}, 86, 2u, 15},  // shaft_digger_2: глубокий рейд по мокрым коллекторам в ИП-4 (вода +25%; скорость +8%; экономия в маске): требует силу 4 и ловкость 4
 }};
 
 inline constexpr std::array<const char*, kPerkCount> kPerkIds = {{
@@ -147,6 +175,34 @@ inline constexpr std::array<const char*, kPerkCount> kPerkIds = {{
     "suppression_line_2",
     "breach_point_1",
     "breach_point_2",
+    "chem_walker_1",
+    "chem_walker_2",
+    "chem_walker_3",
+    "chem_liquidator_1",
+    "chem_liquidator_2",
+    "chem_liquidator_3",
+    "samosbor_vet_1",
+    "samosbor_vet_2",
+    "samosbor_vet_3",
+    "plumber_mech_1",
+    "plumber_mech_2",
+    "smuggler_1",
+    "smuggler_2",
+    "smuggler_3",
+    "quiet_scout_1",
+    "quiet_scout_2",
+    "quiet_scout_3",
+    "night_walker_1",
+    "night_walker_2",
+    "sapper_1",
+    "sapper_2",
+    "quartermaster_1",
+    "quartermaster_2",
+    "iron_nerve_1",
+    "iron_nerve_2",
+    "iron_nerve_3",
+    "shaft_digger_1",
+    "shaft_digger_2",
 }};
 
 inline constexpr std::array<const char*, kPerkCount> kPerkNames = {{
@@ -210,6 +266,34 @@ inline constexpr std::array<const char*, kPerkCount> kPerkNames = {{
     "Огневой рубеж 2",
     "Первый у гермы 1",
     "Первый у гермы 2",
+    "Дыхание через клапан 1",
+    "Дыхание через клапан 2",
+    "Дыхание через клапан 3",
+    "Выправка ликвидатора 1",
+    "Выправка ликвидатора 2",
+    "Выправка ликвидатора 3",
+    "Ветеран Самосбора 1",
+    "Ветеран Самосбора 2",
+    "Ветеран Самосбора 3",
+    "Слесарь-сантехник 1",
+    "Слесарь-сантехник 2",
+    "Контрабандист пролётов 1",
+    "Контрабандист пролётов 2",
+    "Контрабандист пролётов 3",
+    "Тихий разведчик 1",
+    "Тихий разведчик 2",
+    "Тихий разведчик 3",
+    "Ночной обходчик 1",
+    "Ночной обходчик 2",
+    "Мастер подрыва 1",
+    "Мастер подрыва 2",
+    "Завхоз блока 1",
+    "Завхоз блока 2",
+    "Холодный пульс 1",
+    "Холодный пульс 2",
+    "Холодный пульс 3",
+    "Шахтный обходчик 1",
+    "Шахтный обходчик 2",
 }};
 
 } // namespace giga::game
