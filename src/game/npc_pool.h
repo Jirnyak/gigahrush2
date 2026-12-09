@@ -110,7 +110,6 @@ public:
     void set_recycling(bool on);
     bool recycling() const { return recycle_; }
 
-    // Slots queued for reuse right now (dead, and spawn() will hand them back).
     std::uint32_t free_slots() const { return freeCount_; }
 
     std::uint32_t recycled() const { return recycled_; }
@@ -163,8 +162,6 @@ public:
         return (flags_[id] & NpcAlive) != 0;
     }
 
-    // Copy a name/surname into the fixed-width inline field, truncating and
-    // null-terminating as needed.
     void set_name(NpcId id, const char* first, const char* last);
 
     // Не убывает и не население: число живых — alive()
@@ -242,12 +239,8 @@ public:
 private:
     void grow_live_columns(std::uint32_t rows);
 
-    // Blank every column the pool owns for `id`, so a recycled slot cannot resurrect a
-    // corpse's inventory, clock, name, relationships or floor membership.
     void reset_row(NpcId id);
 
-    // Append / pop the intrusive FIFO free list. Append is kill order, which is what
-    // makes reuse deterministic; pop takes the oldest death.
     void push_free(NpcId id);
     NpcId pop_free();
 

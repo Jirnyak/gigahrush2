@@ -1,6 +1,8 @@
 #include "game/loot.h"
 #include "game/container.h"
 
+#include <cinttypes>
+#include <cmath>
 #include <cstdio>
 #include <vector>
 
@@ -22,7 +24,8 @@ namespace giga::game {
 std::int32_t inventory_value(const Inventory& inv) {
     std::int32_t total = 0;
     for (const ItemSlot& s : inv.slots) {
-        if (s.item == kInvalidItem || !item_valid(s.item)) continue;
+        if (s.item == kInvalidItem || s.count == 0u || !item_valid(s.item))
+            continue;
         total += item_def(s.item).value * static_cast<std::int32_t>(s.count);
     }
     return total;
@@ -55,12 +58,14 @@ ThingCensus thing_census(const Registry& reg, NpcPool& pool, LayerId layer) {
 
 Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
                     std::uint16_t count, std::uint16_t charge, const quat& q) {
+    if (count == 0u) return entt::null;
     if (!item_valid(id)) {
         std::fprintf(stderr,
-                     "[loot] spawn_pickup: предмет %u вне таблицы (1..%u) — "
-                     "пикап не создан; источник — запись снимка этажа\n",
-                     static_cast<unsigned>(item_bits(id)),
-                     static_cast<unsigned>(kItemCount));
+                     "[loot] spawn_pickup: предмет %" PRIu32
+                     " вне таблицы (1..%" PRIu32
+                     ") — пикап не создан; источник — запись снимка этажа\n",
+                     static_cast<std::uint32_t>(item_bits(id)),
+                     static_cast<std::uint32_t>(kItemCount));
         return entt::null;
     }
     // Масса всей стопки, как в inventory_mass_g: на полу и в кармане вес обязан совпадать
@@ -122,7 +127,7 @@ PickupTakeResult pickup_take(Registry& reg, NpcPool& pool, EventBus& bus,
         return r;
 
     const Pickup p = reg.get<Pickup>(pickup);
-    if (!item_valid(p.item)) {
+    if (!item_valid(p.item) || p.count == 0u) {
         reg.destroy(pickup);
         r.destroyed = true;
         return r;
@@ -131,13 +136,12 @@ PickupTakeResult pickup_take(Registry& reg, NpcPool& pool, EventBus& bus,
     Inventory& inv = pool.inventory(to);
     const std::uint16_t unplaced = inventory_give(inv, p.item, p.count, p.charge);
     const std::uint16_t placed = static_cast<std::uint16_t>(p.count - unplaced);
-    if (placed == 0) return r;  // full: it stays where it is, табличка честна
+    if (placed == 0) return r;
 
     publish_item_supply(reg, pickup, p.item, -static_cast<int>(placed));
     r.placed = placed;
     r.gained = item_def(p.item).value * static_cast<std::int32_t>(placed);
 
-    // `a` = from (the world, kInvalidNpc), `b` = to, `c` = item id.
     bus.publish(EventType::ItemTransferred, kInvalidNpc, to, item_bits(p.item), tick);
     if (unplaced == 0) {
         reg.destroy(pickup);
@@ -153,6 +157,7 @@ CorpseLootResult loot_corpse_interact(Registry& reg, NpcPool& pool, EventBus& bu
                                        const vec3& fromPos, float maxReach,
                                        std::uint64_t tick) {
     CorpseLootResult res{};
+    if (!(maxReach > 0.0f) || !std::isfinite(maxReach)) return res;
     Entity targetCorpse = entt::null;
     float minDistSq = maxReach * maxReach;
 
@@ -186,6 +191,8 @@ CorpseLootResult loot_corpse_interact(Registry& reg, NpcPool& pool, EventBus& bu
             const std::uint16_t moved =
                 static_cast<std::uint16_t>(sl.count - unplaced);
             if (moved == 0) continue;
+            publish_item_supply(reg, targetCorpse, sl.item,
+                                -static_cast<int>(moved));
             res.roublesGained +=
                 item_def(sl.item).value * static_cast<std::int32_t>(moved);
             res.itemsTaken++;

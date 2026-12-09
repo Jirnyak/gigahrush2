@@ -44,20 +44,17 @@ inline constexpr std::uint64_t kFactWindowMax = fact_window_max();
 
 struct Fact {
     std::uint64_t tick = 0;     // когда (сим-тик продюсера)
-    std::uint32_t seq = 0;      // порядковый номер факта в мире; закон 4
-    // ЗВЕНО ЦЕПИ КОМНАТЫ: seq СЛЕДУЮЩЕГО звена, то есть факта ПОСТАРШЕ
-    // (цепь идёт от свежего к старому). ПРОИЗВОДНАЯ — в сейв не едет (закон 5).
+    std::uint32_t seq = 0;
     std::uint32_t nextInRoom = kFactNone;
     NpcHandle subject = kInvalidHandle; // хэндл, не номер: слот пула переиспользуется
-    NpcHandle object = kInvalidHandle;  // kInvalidHandle — жертвы нет
-    std::int16_t floor = 0;      // метка этажа (не слой!)
-    RoomId room = kNoRoom;       // комната этажа; kNoRoom — коридор/толща
-    VerbId kind = 0;             // род = глагол деяния (verbs.csv)
-    std::uint8_t pad_[3] = {};   // до 32; пишется нулями, в сейв не едет
+    NpcHandle object = kInvalidHandle;
+    std::int16_t floor = 0;
+    RoomId room = kNoRoom;
+    VerbId kind = 0;
+    std::uint8_t pad_[3] = {};
 };
 
-// Проводная ширина факта: поле-за-полем LE, БЕЗ `nextInRoom` (закон 5) и без
-// паддинга — 8 + 4 + 4 + 4 + 2 + 2 + 1.
+// LE wire width without nextInRoom or padding: 8+4+4+4+2+2+1.
 inline constexpr std::size_t kFactWire = 25;
 
 class Chronicle {
@@ -88,29 +85,20 @@ public:
     bool alive(std::uint32_t seq) const {
         return seq >= first_ && seq < next_;
     }
-    // Факт по seq; nullptr — усечён, не существовал или звена нет.
     const Fact* at(std::uint32_t seq) const {
         return alive(seq) ? &ring_[seq % kCapacity] : nullptr;
     }
 
-    // Голова цепи корзины комнаты — самый свежий факт, который МОГ быть в этой
-    // комнате (корзина — хеш, см. kBuckets: род/этаж/комнату сверяет запрос).
     const Fact* bucket_head(RoomId room) const {
         return room_bucket_valid() ? at(head_[bucket_of(room)]) : nullptr;
     }
-    // Следующее звено той же цепи — факт постарше. nullptr = цепь кончилась
-    // (или усеклась, что для ответа одно и то же: мир дальше не помнит).
     const Fact* chain_next(const Fact& f) const { return at(f.nextInRoom); }
 
-    // Факт по месту в кольце, от старого к свежему: 0 .. live()-1. Для сейва и
-    // для обхода «всё, что помним», где цепь комнаты не нужна.
     const Fact* nth(std::uint32_t i) const {
         if (i >= live()) return nullptr;
         return &ring_[(first_ + i) % kCapacity];
     }
 
-    // --- сейв: едут факты, цепи пересобираются (закон 5) --------------------
-    // Выложить живые факты от СТАРОГО к СВЕЖЕМУ (`out` очищается).
     void save_facts(std::vector<Fact>& out) const;
     bool load_facts(const Fact* facts, std::size_t n);
 

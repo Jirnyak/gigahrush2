@@ -14,21 +14,12 @@
 
 namespace giga::game {
 
-// What a rumour is about. Each kind is backed by a different piece of live state, and
-// each one is worth acting on — that is the selection criterion, not variety.
 enum class RumourKind : std::uint8_t {
-    // "There is a <mob> on this floor." Names a kind that ACTUALLY spawned here, so
-    // it is a threat warning you can verify by walking into it.
     Threat = 0,
-    // "The good stuff down here goes for <N> roubles." The floor's real economy band
-    // cap, which is the single number that decides whether descending is worth it.
     Wealth,
     Fog,
     Territory,
-    // "Deeper than <N> and you do not come back." Names the deepest floor the
-    // speaker's own faction is known to reach; a soft route hint.
     Depth,
-
     Imminent,
     Variant,
     Veteran,
@@ -36,8 +27,6 @@ enum class RumourKind : std::uint8_t {
     Count
 };
 
-// One overheard line. POD, no pointers, no allocation — it is built on demand from
-// world state and thrown away, never stored per NPC.
 struct Rumour {
     RumourKind kind = RumourKind::Threat;
     std::uint16_t subject = 0;

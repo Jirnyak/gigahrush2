@@ -88,6 +88,7 @@ std::int32_t pocket_fill(std::uint16_t faction, int floor, const char* module,
 
 void seed_pocket(NpcPool& pool, NpcId id, int floor, const FloorSpec& spec,
                  std::uint32_t r) {
+    if (!pool.valid(id)) return;
     pool.account(id) = pocket_fill(pool.faction(id), floor, spec.name, r, pool.inventory(id));
 }
 
@@ -118,8 +119,6 @@ void assign_npc_name(NpcPool& pool, NpcId id, std::uint32_t r,
 }
 
 std::uint16_t height_for_age(std::uint8_t age, std::uint32_t jitter) {
-    // Children grow roughly linearly from ~0.5 m (age 1) to adult by ~18; adults
-    // settle around 1.75 m with +/- ~12 cm of deterministic per-record variation.
     constexpr int kAdultAge = 18;
     constexpr int kAdultMm = 1750;
     constexpr int kNewbornMm = 500;
@@ -130,7 +129,6 @@ std::uint16_t height_for_age(std::uint8_t age, std::uint32_t jitter) {
         int a = age < 1 ? 1 : age;
         base = kNewbornMm + (kAdultMm - kNewbornMm) * a / kAdultAge;
     }
-    // Variation only for adults; children's spread stays small via the ramp.
     int spread = age >= kAdultAge ? 240 : 60;
     int delta = static_cast<int>(jitter % static_cast<std::uint32_t>(spread)) -
                 spread / 2;
@@ -142,25 +140,24 @@ std::uint16_t height_for_age(std::uint8_t age, std::uint32_t jitter) {
 
 NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
                            std::uint32_t seed) {
-    NpcId first = kInvalidNpc;
+    NpcId mid = kInvalidNpc;
     NpcId last = kInvalidNpc;
     std::uint32_t placed = 0;
+    const std::uint32_t midIdx = spec.population / 2u;
 
-    // Age window from the spec (guard against an inverted/empty window).
     int ageLo = spec.minAge < 1 ? 1 : spec.minAge;
     int ageHi = spec.maxAge < ageLo ? ageLo : spec.maxAge;
     int ageSpan = ageHi - ageLo + 1;
 
     for (std::uint32_t i = 0; i < spec.population; ++i) {
         NpcId id = pool.spawn();
-        if (id == kInvalidNpc) break; // reserve exhausted
-        if (first == kInvalidNpc) first = id;
+        if (id == kInvalidNpc) break;
+        if (placed == midIdx) mid = id;
         last = id;
 
         std::uint32_t r = hash_u32(seed ^ (i * 0x9e3779b9u));
 
         pool.set_floor(id, static_cast<std::int16_t>(floor));
-        // Demographics: age from the spec window, sex, height from age.
         std::uint8_t age =
             static_cast<std::uint8_t>(ageLo + static_cast<int>(r % static_cast<std::uint32_t>(ageSpan)));
         pool.age(id) = age;
@@ -177,13 +174,11 @@ NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
     }
 
     if (placed == 0) return kInvalidNpc;
-
-    NpcId playerId = first + placed / 2;
-    if (playerId > last) playerId = last;
-    return playerId;
+    return mid != kInvalidNpc ? mid : last;
 }
 
 void give_sheet(NpcPool& pool, NpcId id, const RpgStats& sheet) {
+    if (!pool.valid(id)) return;
     pool.rpg(id) = sheet;
     const std::int16_t hp = static_cast<std::int16_t>(max_hp(sheet));
     pool.max_hp(id) = hp;
@@ -192,8 +187,6 @@ void give_sheet(NpcPool& pool, NpcId id, const RpgStats& sheet) {
 
 NpcId seed_floor_population(NpcPool& pool, int floor, std::uint32_t n,
                             std::uint32_t seed) {
-    // A plain count with no floor character: flat faction mix, full adult age
-    // range. Everything else routes through the spec-driven path.
     FloorSpec uniform{};
     uniform.name = "uniform";
     uniform.population = n;

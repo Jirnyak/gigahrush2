@@ -9,13 +9,18 @@
 #include "game/prop_system.h"
 #include "world/anchor.h"
 #include "world/destruct.h"
-#include "world/surface.h"
 #include "world/medium.h"
+#include "world/stain.h"
+#include "world/subfield.h"
+#include "world/surface.h"
 #include "world/world.h"
 
 namespace giga::game {
 
 namespace {
+
+static_assert(kFastHubsPerFloor == 4,
+              "Doors::lift[4] must match kFastHubsPerFloor");
 
 constexpr float kDoorReachM = 2.6f;
 constexpr float kDoorBinMetres =
@@ -33,23 +38,31 @@ std::size_t door_bin_index(int bx, int by, int bz) {
            static_cast<std::size_t>(bx & m);
 }
 
+bool finite_vec3(const vec3& v) {
+    return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+}
+
 void rebuild_door_bins(Doors& doors) {
     doors.binOffsets.assign(kDoorBinCount + 1u, 0u);
     for (const MaskGroup& g : doors.list) {
-        const int bx = static_cast<int>(std::floor(g.centre.x / kDoorBinMetres));
-        const int by = static_cast<int>(std::floor(g.centre.y / kDoorBinMetres));
-        const int bz = static_cast<int>(std::floor(g.centre.z / kDoorBinMetres));
+        if (!finite_vec3(g.centre)) continue;
+        const vec3 c = wrap_pos(g.centre, kWorldExtent);
+        const int bx = static_cast<int>(std::floor(c.x / kDoorBinMetres));
+        const int by = static_cast<int>(std::floor(c.y / kDoorBinMetres));
+        const int bz = static_cast<int>(std::floor(c.z / kDoorBinMetres));
         ++doors.binOffsets[door_bin_index(bx, by, bz) + 1u];
     }
     for (std::size_t i = 1; i <= kDoorBinCount; ++i)
         doors.binOffsets[i] += doors.binOffsets[i - 1u];
-    doors.binIds.resize(doors.list.size());
+    doors.binIds.resize(doors.binOffsets[kDoorBinCount]);
     std::vector<std::uint32_t> writePos = doors.binOffsets;
     for (std::uint32_t i = 0; i < doors.list.size(); ++i) {
         const MaskGroup& g = doors.list[i];
-        const int bx = static_cast<int>(std::floor(g.centre.x / kDoorBinMetres));
-        const int by = static_cast<int>(std::floor(g.centre.y / kDoorBinMetres));
-        const int bz = static_cast<int>(std::floor(g.centre.z / kDoorBinMetres));
+        if (!finite_vec3(g.centre)) continue;
+        const vec3 c = wrap_pos(g.centre, kWorldExtent);
+        const int bx = static_cast<int>(std::floor(c.x / kDoorBinMetres));
+        const int by = static_cast<int>(std::floor(c.y / kDoorBinMetres));
+        const int bz = static_cast<int>(std::floor(c.z / kDoorBinMetres));
         const std::size_t b = door_bin_index(bx, by, bz);
         doors.binIds[writePos[b]++] = i;
     }
@@ -58,11 +71,13 @@ void rebuild_door_bins(Doors& doors) {
 
 template <class Fn>
 void for_each_door_candidate(const Doors& doors, const vec3& pos, Fn&& fn) {
+    if (!finite_vec3(pos)) return;
     if (doors.indexedCount == doors.list.size() &&
         doors.binOffsets.size() == kDoorBinCount + 1u) {
-        const int bx0 = static_cast<int>(std::floor(pos.x / kDoorBinMetres));
-        const int by0 = static_cast<int>(std::floor(pos.y / kDoorBinMetres));
-        const int bz0 = static_cast<int>(std::floor(pos.z / kDoorBinMetres));
+        const vec3 p = wrap_pos(pos, kWorldExtent);
+        const int bx0 = static_cast<int>(std::floor(p.x / kDoorBinMetres));
+        const int by0 = static_cast<int>(std::floor(p.y / kDoorBinMetres));
+        const int bz0 = static_cast<int>(std::floor(p.z / kDoorBinMetres));
         for (int dz = -1; dz <= 1; ++dz)
             for (int dy = -1; dy <= 1; ++dy)
                 for (int dx = -1; dx <= 1; ++dx) {
@@ -87,7 +102,9 @@ MaskGroup column_group(std::uint8_t cx, std::uint8_t cy, std::uint8_t cz,
     g.mechanism = mechanism;
     const int wx = wrap_macro(cx);
     const int wy = wrap_macro(cy);
-    for (int z = cz; z < cz + h; ++z)
+    const int clampedH =
+        static_cast<int>(h) > kMacroDim ? kMacroDim : static_cast<int>(h);
+    for (int z = cz; z < cz + clampedH; ++z)
         g.cells.push_back(MaskCell{
             static_cast<std::uint32_t>(
                 macro_index(wx, wy, wrap_macro(z))),
@@ -95,7 +112,7 @@ MaskGroup column_group(std::uint8_t cx, std::uint8_t cy, std::uint8_t cz,
     g.centre = wrap_pos(
         vec3{(static_cast<float>(wx) + 0.5f) * kCellSize,
              (static_cast<float>(wy) + 0.5f) * kCellSize,
-             (static_cast<float>(cz) + static_cast<float>(h) * 0.5f) *
+             (static_cast<float>(cz) + static_cast<float>(clampedH) * 0.5f) *
                  kCellSize},
         kWorldExtent);
     return g;
@@ -112,10 +129,13 @@ bool body_in_portal(const MaskGroup& g, const Registry& reg, LayerId layer) {
     auto view = reg.view<const Transform, const AABB>();
     for (auto e : view) {
         const Transform& tr = view.get<const Transform>(e);
-        if (tr.layer != layer) continue;
+        if (tr.layer != layer || !finite_vec3(tr.pos)) continue;
         const vec3 half = view.get<const AABB>(e).half;
+        if (!finite_vec3(half)) continue;
         const float p[3] = {tr.pos.x, tr.pos.y, tr.pos.z};
-        const float h[3] = {half.x, half.y, half.z};
+        const float h[3] = {half.x > 0.0f ? half.x : 0.0f,
+                            half.y > 0.0f ? half.y : 0.0f,
+                            half.z > 0.0f ? half.z : 0.0f};
         for (const MaskCell& mc : g.cells) {
             if (mc.ci >= kMacroCells) continue;
             int c[3] = {0, 0, 0};
@@ -171,12 +191,15 @@ void door_declare(Doors& doors, const FloorRooms& rooms,
             ++shapeless;
             continue;
         }
-        // Стороны проёма поперёк его оси; z — воздух его же яруса.
         const bool herm =
-            w.axis == 0 ? (hermetic_side(w.cx - 1, w.cy, w.cz) ||
-                           hermetic_side(w.cx + 1, w.cy, w.cz))
-                        : (hermetic_side(w.cx, w.cy - 1, w.cz) ||
-                           hermetic_side(w.cx, w.cy + 1, w.cz));
+            w.axis == 0
+                ? (hermetic_side(wrap_macro(w.cx - 1), w.cy, w.cz) ||
+                   hermetic_side(wrap_macro(w.cx + 1), w.cy, w.cz))
+                : (w.axis == 2
+                       ? (hermetic_side(w.cx, w.cy, wrap_macro(w.cz - 1)) ||
+                          hermetic_side(w.cx, w.cy, wrap_macro(w.cz + 1)))
+                       : (hermetic_side(w.cx, wrap_macro(w.cy - 1), w.cz) ||
+                          hermetic_side(w.cx, wrap_macro(w.cy + 1), w.cz)));
         doors.list.push_back(column_group(
             w.cx, w.cy, w.cz, w.h,
             herm ? kMatDoorHermetic : kMatDoorSteel, /*mechanism=*/0,
@@ -192,7 +215,7 @@ void door_declare(Doors& doors, const FloorRooms& rooms,
         int byCz[8] = {0};
         for (const MaskGroup& q : doors.list) {
             const int cz = static_cast<int>(q.centre.z / kCellSize);
-            if (cz >= 0 && cz < 64) ++byCz[cz % 8];
+            if (cz >= 0 && cz < kMacroDim) ++byCz[cz % 8];
         }
         std::fprintf(stderr,
                      "[door] declared %zu portals; cz%%8 histogram: "
@@ -272,12 +295,12 @@ void stamp_group(World& w, const MaskGroup& g,
     }
 }
 
-// Открыть: снять ровно СВОИ биты (форма allow + материал полотна). Выбитое
-// карвом полотно чинить нечем — снимается что осталось.
 void clear_group(World& w, const MaskGroup& g,
                  std::vector<std::uint32_t>& dirty) {
     const SubField<CellType>* f =
         w.subfields().find<CellType>(kSubMaterialName);
+    SubField<StainRGB>* stains =
+        w.subfields().find<StainRGB>(kStainFieldName);
     for (const MaskCell& mc : g.cells) {
         if (mc.ci >= kMacroCells) continue;
         int cx = 0, cy = 0, cz = 0;
@@ -287,19 +310,26 @@ void clear_group(World& w, const MaskGroup& g,
         if (f && f->page(mc.ci)) {
             pg = materialize_sub_page(w, mc.ci);
         } else if (w.grid().types()[mc.ci] == g.mat) {
-            // Однородное полотно без страницы (set_cell при full выше).
             pg = materialize_sub_page(w, mc.ci);
         }
         if (!pg) continue;
+        StainRGB* sp = stains ? stains->page(mc.ci) : nullptr;
         bool wrote = false;
         for (int b = 0; b < kSubVoxels; ++b) {
             if (!mc.allow.test(b)) continue;
             if (!m.test(b) || pg[b] != g.mat) continue;
             m.clear(b);
             pg[b] = kCellAir;
+            if (sp) sp[b] = StainRGB{};
             wrote = true;
         }
         if (wrote) {
+            if (sp && sp[0] == StainRGB{}) {
+                if (stains->collapse_if_uniform(mc.ci, nullptr) &&
+                    stains->pages_in_use() == 0u) {
+                    stains->compact();
+                }
+            }
             if (m.empty() || w.grid().types()[mc.ci] == g.mat)
                 w.grid().set_cell(cx, cy, cz, kCellAir);
             medium_recount(w, mc.ci, pg);

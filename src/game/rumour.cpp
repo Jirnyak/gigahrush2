@@ -36,9 +36,9 @@ std::uint16_t sample_live_mob_kind(const Registry& reg, LayerId layer,
 
 Faction dominant_faction(const NpcPool& pool, int floorNumber) {
     std::uint32_t tally[kFactionCount] = {};
-    for (NpcId id : const_cast<NpcPool&>(pool).floor_bucket(
-             static_cast<std::int16_t>(floorNumber))) {
-        ++tally[body_row(pool, id)];
+    for (NpcId id : pool.floor_bucket(static_cast<std::int16_t>(floorNumber))) {
+        const std::size_t row = body_row(pool, id);
+        if (row < kFactionCount) ++tally[row];
     }
     std::size_t best = 0;
     for (std::size_t i = 1; i < kFactionCount; ++i)
@@ -79,15 +79,11 @@ Rumour rumour_for(const Registry& reg, const NpcPool& pool, NpcId speaker,
     if (sb.phase == static_cast<std::uint8_t>(SamosborPhase::Warning)) {
         r.kind = RumourKind::Imminent;
         r.subject = sb.variant;
-        // Round UP, the same way `samosbor_beat_text` does: a line that says "0 s" for
-        // the last 999 ms is telling the player the window has shut while it is open.
         r.value = static_cast<std::int32_t>((sb.phaseMs + 999u) / 1000u);
         r.valid = true;
         return r;
     }
 
-    // Which kind of thing this person talks about. Not uniform: a threat warning and
-    // the fog schedule are the two most actionable, so they get the larger share.
     const std::uint32_t pick = seed % 100u;
     RumourKind kind;
     if (pick < 30) kind = RumourKind::Threat;
@@ -146,8 +142,6 @@ Rumour rumour_for(const Registry& reg, const NpcPool& pool, NpcId speaker,
         }
         case RumourKind::Fog:
             r.kind = kind;
-            // Per-mille, so the integer keeps a floor's 1.6% distinguishable from
-            // another's 10.0% without carrying a float through a POD.
             r.value = static_cast<std::int32_t>(samosbor_duty01(floorZ) * 1000.0f);
             r.valid = true;
             return r;
@@ -165,8 +159,6 @@ Rumour rumour_for(const Registry& reg, const NpcPool& pool, NpcId speaker,
         case RumourKind::Depth:
         default:
             r.kind = RumourKind::Depth;
-            // The speaker's own read on how deep is survivable, anchored on where the
-            // duty cycle crosses half — which is a real threshold, not a mood.
             r.value = floorZ < 0 ? -34 : 34;
             r.valid = true;
             return r;
@@ -175,7 +167,6 @@ Rumour rumour_for(const Registry& reg, const NpcPool& pool, NpcId speaker,
 
 namespace {
 
-// Never leave a truncated multi-byte UTF-8 sequence when snprintf hits `cap`.
 bool utf8_safe_terminate(char* out, std::size_t cap, int written) {
     if (written < 0) {
         out[0] = '\0';
@@ -186,14 +177,14 @@ bool utf8_safe_terminate(char* out, std::size_t cap, int written) {
 
     std::size_t end = cap - 1u;
     auto byte_at = [&](std::size_t idx) {
-        return static_cast<unsigned char>(out[idx]);
+        return static_cast<std::uint8_t>(out[idx]);
     };
     std::size_t start = end;
     while (start > 0 && (byte_at(start - 1u) & 0xC0u) == 0x80u) --start;
     if (start > 0) --start;
 
     std::size_t expected = 1u;
-    const unsigned char lead = byte_at(start);
+    const std::uint8_t lead = byte_at(start);
     if (lead < 0x80u) expected = 1u;
     else if ((lead & 0xE0u) == 0xC0u) expected = 2u;
     else if ((lead & 0xF0u) == 0xE0u) expected = 3u;
@@ -205,7 +196,7 @@ bool utf8_safe_terminate(char* out, std::size_t cap, int written) {
     return true;
 }
 
-} // namespace
+}
 
 bool rumour_text(const Rumour& r, char* out, std::size_t cap) {
     if (!r.valid || !out || cap < 160) return false;
@@ -221,13 +212,12 @@ bool rumour_text(const Rumour& r, char* out, std::size_t cap) {
                 static_cast<int>(r.value));
             break;
         case RumourKind::Fog: {
-            // Three bands, because the useful information is "often / sometimes /
-            // almost always" rather than a percentage nobody can act on.
+            const int pm = r.value < 0 ? 0 : (r.value > 1000 ? 1000 : r.value);
             const char* how =
-                r.value < 100
-                    ? "\xd1\x80\xd0\xb5\xd0\xb4\xd0\xba\xd0\xbe"          // rarely
-                    : (r.value < 500
-                           ? "\xd1\x87\xd0\xb0\xd1\x81\xd1\x82\xd0\xbe"   // often
+                pm < 100
+                    ? "\xd1\x80\xd0\xb5\xd0\xb4\xd0\xba\xd0\xbe"
+                    : (pm < 500
+                           ? "\xd1\x87\xd0\xb0\xd1\x81\xd1\x82\xd0\xbe"
                            : "\xd0\xbf\xd0\xbe\xd1\x87\xd1\x82\xd0\xb8 "
                              "\xd0\xb2\xd1\x81\xd0\xb5\xd0\xb3\xd0\xb4\xd0\xb0");
             written = std::snprintf(
@@ -235,8 +225,7 @@ bool rumour_text(const Rumour& r, char* out, std::size_t cap) {
                 "\xd0\xa1\xd0\xb0\xd0\xbc\xd0\xbe\xd1\x81\xd0\xb1\xd0\xbe"
                 "\xd1\x80 \xd0\xb7\xd0\xb4\xd0\xb5\xd1\x81\xd1\x8c %s "
                 "(%d.%d%%).",
-                how, static_cast<int>(r.value) / 10,
-                static_cast<int>(r.value) % 10);
+                how, pm / 10, pm % 10);
             break;
         }
         case RumourKind::Wealth:
@@ -286,10 +275,10 @@ bool rumour_text(const Rumour& r, char* out, std::size_t cap) {
                 "\xd0\xb5 %d.",
                 static_cast<int>(r.value), static_cast<int>(r.subject));
             break;
-        case RumourKind::Lull:
+        case RumourKind::Lull: {
+            const int secs = r.value < 0 ? 0 : static_cast<int>(r.value);
             // Порог 90 с, а не 60: под полторы минуты решают секунды; минуты дальше округляются вверх
-            if (r.value < 90)
-                // "Самосбор через %d с. Иди к герме." — 54 B of literal.
+            if (secs < 90)
                 written = std::snprintf(
                     out, cap,
                     "\xd0\xa1\xd0\xb0\xd0\xbc\xd0\xbe\xd1\x81\xd0\xb1"
@@ -297,9 +286,8 @@ bool rumour_text(const Rumour& r, char* out, std::size_t cap) {
                     "\xb5\xd0\xb7 %d \xd1\x81. \xd0\x98\xd0\xb4\xd0"
                     "\xb8 \xd0\xba \xd0\xb3\xd0\xb5\xd1\x80\xd0\xbc"
                     "\xd0\xb5.",
-                    static_cast<int>(r.value));
+                    secs);
             else
-                // "Самосбор через %d мин. Время ещё есть." — 64 B, the ceiling.
                 written = std::snprintf(
                     out, cap,
                     "\xd0\xa1\xd0\xb0\xd0\xbc\xd0\xbe\xd1\x81\xd0\xb1"
@@ -308,8 +296,9 @@ bool rumour_text(const Rumour& r, char* out, std::size_t cap) {
                     "\x92\xd1\x80\xd0\xb5\xd0\xbc\xd1\x8f \xd0\xb5"
                     "\xd1\x89\xd1\x91 \xd0\xb5\xd1\x81\xd1\x82\xd1"
                     "\x8c.",
-                    static_cast<int>((r.value + 59) / 60));
+                    (secs + 59) / 60);
             break;
+        }
         case RumourKind::Depth:
         default:
             written = std::snprintf(

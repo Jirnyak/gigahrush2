@@ -49,12 +49,11 @@ bool Chronicle::record_macro_event(const MacroEvent& e) {
 
 bool Chronicle::file(std::uint64_t tick, VerbId kind, NpcHandle subject,
                      NpcHandle object, std::int16_t floor, RoomId room) {
-    // Мир не помнит рода без цены (закон 1). Отказ, а не молчаливый пропуск.
     if (fact_window_ticks(kind) == 0) return false;
+    if (next_ == kFactNone) return false;
     if (ring_.empty()) init();
 
     const std::uint32_t seq = next_++;
-    // Кольцо полно — старшая граница окна уезжает, и ровно этим мир ЗАБЫВАЕТ.
     if (next_ - first_ > kCapacity) ++first_;
     Fact& f = ring_[seq % kCapacity];
     f.tick = tick;
@@ -81,6 +80,9 @@ void Chronicle::save_facts(std::vector<Fact>& out) const {
 
 bool Chronicle::load_facts(const Fact* facts, std::size_t n) {
     if (n > kCapacity) return false;
+    if (n > 0 && facts == nullptr) return false;
+    if (n > 0 && facts[0].seq > kFactNone - static_cast<std::uint32_t>(n))
+        return false;
     for (std::size_t i = 1; i < n; ++i)
         if (facts[i].seq != facts[i - 1].seq + 1) return false;
 
@@ -92,8 +94,6 @@ bool Chronicle::load_facts(const Fact* facts, std::size_t n) {
     for (std::size_t i = 0; i < n; ++i) {
         Fact f = facts[i];
         const std::uint32_t b = bucket_of(f.room);
-        // ПЕРЕСБОРКА ЦЕПЕЙ тем же проходом, которым они строились: идём от
-        // старого к свежему, каждый становится головой своей корзины.
         f.nextInRoom = head_[b];
         f.pad_[0] = f.pad_[1] = f.pad_[2] = 0;
         ring_[f.seq % kCapacity] = f;
@@ -105,12 +105,13 @@ bool Chronicle::load_facts(const Fact* facts, std::size_t n) {
 namespace {
 
 bool in_window(const Fact& f, std::uint64_t now) {
+    if (now < f.tick) return false;
     const std::uint64_t w = fact_window_ticks(f.kind);
     if (w == 0) return false;
     return (now - f.tick) < w;
 }
 
-} // namespace
+}
 
 std::uint32_t chronicle_near(const Chronicle& ch, std::int16_t floor, RoomId room,
                              std::uint64_t now, const Fact** newest) {
@@ -118,9 +119,8 @@ std::uint32_t chronicle_near(const Chronicle& ch, std::int16_t floor, RoomId roo
     std::uint32_t n = 0;
     for (const Fact* f = ch.bucket_head(room); f != nullptr;
          f = ch.chain_next(*f)) {
+        if (now < f->tick) continue;
         if ((now - f->tick) >= kFactWindowMax) break;
-        // Корзина — хеш (Chronicle::kBuckets): место сверяется у КАЖДОГО
-        // звена, иначе чужая комната или чужой этаж попали бы в ответ.
         if (f->room != room || f->floor != floor) continue;
         if (!in_window(*f, now)) continue;
         if (newest && *newest == nullptr) *newest = f;
@@ -135,14 +135,13 @@ std::uint32_t chronicle_recent(const Chronicle& ch, VerbId kind,
     if (newest) *newest = nullptr;
     const bool anyKind = kind == kVerbCount;
     const std::uint64_t w = anyKind ? kFactWindowMax : fact_window_ticks(kind);
-    if (w == 0) return 0; // мир этого рода не помнит — запрос честно пуст
+    if (w == 0) return 0;
     std::uint32_t n = 0;
-    // Кольцом от свежего к старому: у рода одно окно, поэтому первый
-    // выпавший из него факт закрывает обход целиком.
     const std::uint32_t live = ch.live();
     for (std::uint32_t i = live; i-- > 0;) {
         const Fact* f = ch.nth(i);
         if (f == nullptr) break;
+        if (now < f->tick) continue;
         if ((now - f->tick) >= w) break;
         if (anyKind ? !in_window(*f, now) : f->kind != kind) continue;
         if (who != kInvalidHandle &&
@@ -164,7 +163,8 @@ std::uint32_t chronicle_near_kind(const Chronicle& ch, std::int16_t floor,
     std::uint32_t n = 0;
     for (const Fact* f = ch.bucket_head(room); f != nullptr;
          f = ch.chain_next(*f)) {
-        if ((now - f->tick) >= w) break; // окно рода закрыто
+        if (now < f->tick) continue;
+        if ((now - f->tick) >= w) break;
         if (f->kind != kind) continue;
         if (f->room != room || f->floor != floor) continue;
         if (newest && *newest == nullptr) *newest = f;
@@ -225,8 +225,9 @@ std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
     char whom[80];
     write_who(pool, f.subject, who, sizeof(who));
     write_who(pool, f.object, whom, sizeof(whom));
+    const std::uint64_t age = now >= f.tick ? (now - f.tick) : 0ull;
     const double ago =
-        static_cast<double>(now - f.tick) / static_cast<double>(kSimHz);
+        static_cast<double>(age) / static_cast<double>(kSimHz);
     const char* verb = f.kind < kVerbCount ? kVerbNames[f.kind] : "?";
     int w = 0;
     if (f.object != kInvalidHandle)
@@ -248,6 +249,7 @@ std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
 std::uint32_t chronicle_macro_ingest(Chronicle& ch, const MacroSim& sim) {
     const MacroEvent* ev = sim.last_events();
     const std::uint32_t n = sim.last_event_count();
+    if (ev == nullptr || n == 0u) return 0u;
     std::uint32_t filed = 0;
     for (std::uint32_t i = 0; i < n; ++i) {
         if (ch.record_macro_event(ev[i])) ++filed;

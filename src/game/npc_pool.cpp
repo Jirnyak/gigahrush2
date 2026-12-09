@@ -109,7 +109,7 @@ void NpcPool::rebuild_free_list() {
 void NpcPool::push_free(NpcId id) {
     grow_column(nextFree_, count_ ? count_ : 1u);
     nextFree_[id] = kInvalidNpc;
-    if (freeTail_ == kInvalidNpc) freeHead_ = id;   // list was empty
+    if (freeTail_ == kInvalidNpc) freeHead_ = id;
     else                         nextFree_[freeTail_] = id;
     freeTail_ = id;
     ++freeCount_;
@@ -119,7 +119,7 @@ NpcId NpcPool::pop_free() {
     if (freeCount_ == 0u) return kInvalidNpc;
     const NpcId id = freeHead_;
     freeHead_ = nextFree_[id];
-    if (freeHead_ == kInvalidNpc) freeTail_ = kInvalidNpc;  // list is now empty
+    if (freeHead_ == kInvalidNpc) freeTail_ = kInvalidNpc;
     nextFree_[id] = kInvalidNpc;
     --freeCount_;
     return id;
@@ -129,7 +129,6 @@ void NpcPool::reset_row(NpcId id) {
     if (floor_[id] != kNoFloorLabel) set_floor(id, kNoFloorLabel);
     slotInBucket_[id] = 0u;
 
-    // EAGER columns.
     flags_[id] = 0;
     faction_[id] = 0;
     hp_[id] = 0;
@@ -139,18 +138,13 @@ void NpcPool::reset_row(NpcId id) {
     cz_[id] = 0;
     heightMm_[id] = 0;
     inv_[id] = Inventory{};
-    // Needs{} is NOT all-zero in meaning: `seeded == 0` is "clock never rolled", which is
-    // what a fresh body must read as rather than "starving and dehydrated" ([needs.h]).
     needs_[id] = Needs{};
 
     if (id < age_.size()) age_[id] = 0;
     if (id < sex_.size()) sex_[id] = SexUnset;
-    // Чистый лист — уровень 1, пси 100 (NSDMI): тот же, что даёт рост колонки,
-    // так что хвостовая и переработанная строки читаются одинаково.
     if (id < rpg_.size()) rpg_[id] = RpgStats{};
     if (id < account_.size()) account_[id] = 0;
 
-    // DEMAND columns: only if something materialized them.
     if (id < name_.size()) name_[id].fill('\0');
     if (id < surname_.size()) surname_[id].fill('\0');
     if (id < rel_.size()) {
@@ -159,11 +153,10 @@ void NpcPool::reset_row(NpcId id) {
 }
 
 NpcId NpcPool::spawn() {
+    if (flags_.size() != kNpcPoolSize) init();
     if (recycle_ && freeCount_ != 0u) {
         const NpcId id = pop_free();
         ++recycled_;
-        // Blank every column BEFORE the alive bit goes on, so no reader can ever observe
-        // a live record still carrying the previous occupant's row.
         reset_row(id);
         flags_[id] = NpcAlive;
         ++alive_;
@@ -171,10 +164,9 @@ NpcId NpcPool::spawn() {
         return id;
     }
 
-    if (count_ >= kNpcPoolSize) return kInvalidNpc; // reserve exhausted
+    if (count_ >= kNpcPoolSize) return kInvalidNpc;
     NpcId id = count_++;
     grow_live_columns(count_);
-    // Slot came from the zeroed tail; just light the ALIVE bit.
     flags_[id] = NpcAlive;
     ++alive_;
     // Нулевой хвост читался бы этажом 0 — настоящим; до set_floor() запись ни на каком этаже
@@ -207,13 +199,11 @@ void NpcPool::set_floor(NpcId id, std::int16_t label) {
     const std::int16_t old = floor_[id];
     if (old == label) return;
 
-    // Splice out of the old bucket in O(1): overwrite this id's slot with the bucket's
-    // last id, repoint that id's recorded slot, then pop the tail.
     const std::size_t oldSlot = bucket_slot(old);
     if (oldSlot < kInvalidBucketSlot) {
         std::vector<NpcId>& b = floorBuckets_[oldSlot];
         const std::uint32_t sl = slotInBucket_[id];
-        if (sl < b.size()) {
+        if (sl < b.size() && b[sl] == id) {
             const NpcId moved = b.back();
             b[sl] = moved;
             slotInBucket_[moved] = sl;
@@ -445,7 +435,8 @@ void NpcPool::save_rows(std::vector<std::uint8_t>& out) const {
 
 bool NpcPool::load_rows(const std::uint8_t* bytes, std::size_t n) {
     if (!bytes || n < kPoolHeadWire) return false;
-    if (count_ != 0) return false; // contract: a freshly init()ed pool
+    if (count_ != 0) return false;
+    if (flags_.size() != kNpcPoolSize) init();
     ByteReader r{bytes, n};
     const std::uint32_t count = r.u32();
     const std::uint32_t recycled = r.u32();
@@ -466,8 +457,11 @@ bool NpcPool::load_rows(const std::uint8_t* bytes, std::size_t n) {
     alive_ = 0;
     recycled_ = recycled;
     for (NpcId id = 0; id < count_; ++id) {
+        const std::uint8_t rawFl = r.u8();
         const std::uint8_t fl =
-            r.u8() & static_cast<std::uint8_t>(~NpcEmbodied);
+            (rawFl & static_cast<std::uint8_t>(~NpcEmbodied)) &
+            ((rawFl & NpcAlive) != 0 ? static_cast<std::uint8_t>(0xFFu)
+                                     : static_cast<std::uint8_t>(~NpcPlayer));
         flags_[id] = fl;
         faction_[id] = r.u16();
         hp_[id] = r.i16();
@@ -505,6 +499,8 @@ bool NpcPool::load_rows(const std::uint8_t* bytes, std::size_t n) {
         if (names) {
             for (char& c : name_[id]) c = static_cast<char>(r.u8());
             for (char& c : surname_[id]) c = static_cast<char>(r.u8());
+            name_[id][kNameLen - 1] = '\0';
+            surname_[id][kNameLen - 1] = '\0';
         }
         if (fl & NpcAlive) {
             ++alive_;

@@ -14,7 +14,7 @@ namespace giga {
 
 namespace {
 
-constexpr int kSubGrid = kMacroDim * kSubDim; // 1024, a power of two
+constexpr int kSubGrid = kMacroDim * kSubDim;
 constexpr int kSubGridMask = kSubGrid - 1;
 
 std::uint8_t sat_add(std::uint8_t a, std::uint8_t b) {
@@ -22,11 +22,19 @@ std::uint8_t sat_add(std::uint8_t a, std::uint8_t b) {
     return static_cast<std::uint8_t>(s > 255 ? 255 : s);
 }
 
+std::uint8_t sat_sub(std::uint8_t a, std::uint8_t b) {
+    return a > b ? static_cast<std::uint8_t>(a - b) : std::uint8_t{0};
+}
+
 float u01(std::uint32_t h) {
     return static_cast<float>(h >> 8) * (1.0f / 16777216.0f);
 }
 
-} // namespace
+void push_dirty(std::vector<std::uint32_t>* dirty, std::uint32_t ci) {
+    if (dirty) dirty->push_back(ci);
+}
+
+}
 
 std::uint32_t stain_paint(World& w, int gx, int gy, int gz, StainRGB add) {
     if (add.r == 0 && add.g == 0 && add.b == 0) return UINT32_MAX;
@@ -35,10 +43,14 @@ std::uint32_t stain_paint(World& w, int gx, int gy, int gz, StainRGB add) {
     gz &= kSubGridMask;
     const int cx = gx / kSubDim, cy = gy / kSubDim, cz = gz / kSubDim;
     const int bit = sub_bit(gx % kSubDim, gy % kSubDim, gz % kSubDim);
-    if (!w.grid().mask(cx, cy, cz).test(bit)) return UINT32_MAX; // air holds no paint
+    if (!w.grid().mask(cx, cy, cz).test(bit)) return UINT32_MAX;
 
     auto& field = w.subfields().get_or_create<StainRGB>(kStainFieldName);
     const std::size_t ci = macro_index(cx, cy, cz);
+    if (!field.paged(ci) && field.pages_in_use() >= kStainPageBudget) {
+        (void)stain_reclaim_empty(w);
+        if (field.pages_in_use() >= kStainPageBudget) return UINT32_MAX;
+    }
     StainRGB* page = field.ensure_page(ci, StainRGB{});
     StainRGB& s = page[bit];
     s.r = sat_add(s.r, add.r);
@@ -85,7 +97,6 @@ std::int32_t stain_splat(World& w, vec3 origin, vec3 bias, float reach,
         if (!sub_march(w.grid(), origin, origin + dir * reach, hit,
                        RaySees::Matter))
             continue;
-        // Falloff: full colour up close, fading toward the reach edge.
         const float k = 1.0f - 0.75f * std::clamp(hit.t, 0.0f, 1.0f);
         const StainRGB scaled{
             static_cast<std::uint8_t>(static_cast<float>(colour.r) * k),
@@ -105,4 +116,122 @@ std::int32_t stain_splat(World& w, vec3 origin, vec3 bias, float reach,
     return painted;
 }
 
-} // namespace giga
+std::size_t stain_live_pages(const World& w) {
+    const SubField<StainRGB>* f = w.subfields().find<StainRGB>(kStainFieldName);
+    return f ? f->pages_in_use() : 0u;
+}
+
+std::size_t stain_page_slots(const World& w) {
+    const SubField<StainRGB>* f = w.subfields().find<StainRGB>(kStainFieldName);
+    return f ? f->page_count() : 0u;
+}
+
+bool stain_clear_atom(World& w, int gx, int gy, int gz,
+                      std::vector<std::uint32_t>* dirty) {
+    SubField<StainRGB>* f = w.subfields().find<StainRGB>(kStainFieldName);
+    if (!f || f->pages_in_use() == 0u) return false;
+    gx &= kSubGridMask;
+    gy &= kSubGridMask;
+    gz &= kSubGridMask;
+    const std::size_t ci = macro_index(gx / kSubDim, gy / kSubDim, gz / kSubDim);
+    StainRGB* page = f->page(ci);
+    if (!page) return false;
+    const int bit = sub_bit(gx % kSubDim, gy % kSubDim, gz % kSubDim);
+    if (page[bit] == StainRGB{}) return false;
+    page[bit] = StainRGB{};
+    if (page[0] == StainRGB{} && f->collapse_if_uniform(ci, nullptr) &&
+        f->pages_in_use() == 0u) {
+        f->compact();
+    }
+    push_dirty(dirty, static_cast<std::uint32_t>(ci));
+    return true;
+}
+
+bool stain_clear_cell(World& w, std::uint32_t ci,
+                      std::vector<std::uint32_t>* dirty) {
+    if (ci >= kMacroCells) return false;
+    SubField<StainRGB>* f = w.subfields().find<StainRGB>(kStainFieldName);
+    if (!f || !f->paged(ci)) return false;
+    f->drop_page(ci);
+    if (f->pages_in_use() == 0u) f->compact();
+    push_dirty(dirty, ci);
+    return true;
+}
+
+std::size_t stain_clear_all(World& w, std::vector<std::uint32_t>* dirty) {
+    SubField<StainRGB>* f = w.subfields().find<StainRGB>(kStainFieldName);
+    if (!f) return 0u;
+    const std::size_t live = f->pages_in_use();
+    if (dirty && live > 0u) {
+        const std::uint32_t* tab = f->page_table();
+        for (std::uint32_t ci = 0; ci < kMacroCells; ++ci)
+            if (tab[ci] != SubField<StainRGB>::kNoPage) dirty->push_back(ci);
+    }
+    f->clear();
+    return live;
+}
+
+std::size_t stain_fade(World& w, std::uint8_t delta, std::size_t& cursor,
+                       std::size_t cellsToScan,
+                       std::vector<std::uint32_t>* dirty) {
+    if (delta == 0u || cellsToScan == 0u) return 0u;
+    if (cellsToScan > kMacroCells) cellsToScan = kMacroCells;
+    if (cursor >= kMacroCells) cursor %= kMacroCells;
+
+    SubField<StainRGB>* f = w.subfields().find<StainRGB>(kStainFieldName);
+    if (!f || f->pages_in_use() == 0u) {
+        cursor = (cursor + cellsToScan) % kMacroCells;
+        return 0u;
+    }
+
+    std::size_t reclaimed = 0u;
+    std::size_t ci = cursor;
+    for (std::size_t k = 0; k < cellsToScan; ++k) {
+        if (StainRGB* sp = f->page(ci)) {
+            bool changed = false;
+            bool any = false;
+            for (int b = 0; b < kSubVoxels; ++b) {
+                StainRGB& s = sp[b];
+                if (s.r == 0u && s.g == 0u && s.b == 0u) continue;
+                s.r = sat_sub(s.r, delta);
+                s.g = sat_sub(s.g, delta);
+                s.b = sat_sub(s.b, delta);
+                changed = true;
+                if (s.r != 0u || s.g != 0u || s.b != 0u) any = true;
+            }
+            if (!any) {
+                f->drop_page(ci);
+                ++reclaimed;
+                push_dirty(dirty, static_cast<std::uint32_t>(ci));
+            } else if (changed) {
+                push_dirty(dirty, static_cast<std::uint32_t>(ci));
+            }
+        }
+        if (++ci == kMacroCells) ci = 0u;
+    }
+    cursor = ci;
+    if (reclaimed > 0u && f->pages_in_use() == 0u) f->compact();
+    return reclaimed;
+}
+
+std::size_t stain_reclaim_empty(World& w, std::vector<std::uint32_t>* dirty,
+                                bool compact) {
+    SubField<StainRGB>* f = w.subfields().find<StainRGB>(kStainFieldName);
+    if (!f) return 0u;
+    std::size_t reclaimed = 0u;
+    if (f->pages_in_use() > 0u) {
+        for (std::size_t ci = 0; ci < kMacroCells; ++ci) {
+            const StainRGB* sp = f->page(ci);
+            if (!sp) continue;
+            if (*sp == StainRGB{} && SubField<StainRGB>::is_page_uniform(sp)) {
+                f->drop_page(ci);
+                ++reclaimed;
+                push_dirty(dirty, static_cast<std::uint32_t>(ci));
+            }
+        }
+    }
+    if (compact || f->pages_in_use() == 0u) f->compact();
+    return reclaimed;
+}
+
+}
