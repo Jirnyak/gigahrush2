@@ -85,10 +85,6 @@ float vAo;
 #include "eye_medium.glsl"
 #ifndef GIGA_LIGHT_HALF
 EyeMedium gMedium = EyeMedium(0.0, vec3(0.0), vec3(0.0), false);
-bool gGlassHit = false;
-float gGlassT = 0.0;
-vec3 gGlassN = vec3(0.0, 0.0, 1.0);
-uint gGlassMat = 0u;
 #endif
 
 const int kMacroDim = GIGA_MACRO_DIM;         // -D из CMakeLists <- world/types.h
@@ -260,14 +256,6 @@ bool march_cell(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp, vec3 cellLo,
             uint smi = min(sm, kMatSurfaceCount - 1u);
 #ifndef GIGA_LIGHT_HALF
             if (hasLightPass && !skipMed && eye_medium_glass_mat(smi)) {
-                if (!gGlassHit) {
-                    gGlassHit = true;
-                    gGlassT = t;
-                    gGlassMat = smi;
-                    gGlassN = vec3(0.0);
-                    if (axis >= 0) gGlassN[axis] = -float(stp[axis]);
-                    else gGlassN = -rd;
-                }
                 float tNext = min(min(min(sMax.x, sMax.y), sMax.z), t1);
                 eye_medium_glass(gMedium, smi, tNext - t);
             } else
@@ -526,94 +514,6 @@ float giga_shadow(vec3 p, vec3 dirToLight, float dist) {
     return 1.0;
 }
 
-#ifndef GIGA_LIGHT_HALF
-vec3 apply_glass_surface(vec3 lit, vec3 ro, vec3 rd) {
-    if (!gGlassHit) return lit;
-    vec3 gP = ro + rd * gGlassT;
-    vec3 nGeom = normalize(gGlassN);
-    vec3 aw = abs(nGeom);
-    int domAxis = (aw.z >= aw.x && aw.z >= aw.y) ? 2 : (aw.x >= aw.y ? 0 : 1);
-    vec2 uv, duvX, duvY;
-    vec3 T, B;
-    face_frame(domAxis, gP, nGeom, vec3(0.0), vec3(0.0), uv, duvX, duvY, T, B);
-
-    float rough = 0.20;
-    vec3 nG = nGeom;
-#ifdef GIGA_ALBEDO_ARRAY
-    uint gt = kMatTex[min(gGlassMat, kMatSurfaceCount - 1u)];
-    if (gt != kTexNone) {
-        float tile = kTexTile[gt];
-        float foot = max(gGlassT * 0.0012 * tile, 1e-4);
-        vec3 tuv = vec3(uv * tile, float(gt));
-        vec2 gx = vec2(foot, 0.0);
-        vec2 gy = vec2(0.0, foot);
-        rough = textureGrad(uRoughness, tuv, gx, gy).r;
-        rough = clamp(smoothstep(0.18, 0.82, rough) * 0.85 + 0.06, 0.06, 0.92);
-        vec3 mapN = textureGrad(uNormal, tuv, gx, gy).xyz * 2.0 - 1.0;
-        mapN.xy *= 0.85;
-        mapN.z = max(mapN.z, 0.25);
-        nG = normalize(T * mapN.x + B * mapN.y + nGeom * mapN.z);
-    } else
-#endif
-    {
-        float streak = vnoise(vec2(uv.x * 3.2, uv.y * 1.25)) * 0.55 + vnoise(uv * 8.5) * 0.45;
-        vec2 frameE = abs(fract(uv * 2.0) - 0.5);
-        float edgeDust = smoothstep(0.32, 0.49, max(frameE.x, frameE.y)) * 0.45;
-        rough = clamp(mix(0.07, 0.78, clamp(streak + edgeDust, 0.0, 1.0)), 0.06, 0.90);
-        vec2 wg = vec2(vnoise(uv * 3.8 + vec2(0.08, 0.0)) - vnoise(uv * 3.8),
-                       vnoise(uv * 3.8 + vec2(0.0, 0.08)) - vnoise(uv * 3.8));
-        nG = normalize(nGeom + (-wg.x * T + wg.y * B) * 0.38);
-    }
-
-    vec3 V = -rd;
-    float ndotv = max(dot(nG, V), 0.0);
-    float dust = smoothstep(0.28, 0.80, rough);
-    float F = fresnel_schlick(ndotv, 0.045) * (1.0 - dust * 0.65);
-
-    float specPow, specIntensity;
-    spec_terms(rough, specPow, specIntensity);
-
-    vec3 specSum = vec3(0.0);
-    vec3 dustDiff = vec3(0.0);
-    uint cellIdx = light_cell_index(gP);
-    uint cellCount = min(uGridCells[cellIdx].count, min(kLightCellSlots, 4u));
-    for (uint k = 0u; k < cellCount; ++k) {
-        uint lightIdx = uGridCells[cellIdx].lightIndices[k];
-        if (lightIdx >= uPointLightCount) continue;
-        PointLight lt = uPointLights[lightIdx];
-        vec3 toL = wrap_nearest(lt.posRadius.xyz - gP, pc.torus.x);
-        float dSq = dot(toL, toL);
-        float radius = lt.posRadius.w;
-        if (radius <= 0.0 || dSq >= radius * radius) continue;
-        float distL = sqrt(max(dSq, 1e-6));
-        vec3 L = toL / max(distL, 1e-3);
-        float att = light_attenuation(distL, radius) * spot_factor(lt.dirCone, -L);
-        vec3 lCol = lt.colorIntensity.rgb * (lt.colorIntensity.w * att);
-        float frontL = max(dot(nG, L), 0.0);
-        float ndotl = frontL + max(-dot(nG, L), 0.0) * 0.16;
-        dustDiff += lCol * (ndotl * 0.22);
-        if (frontL > 0.0) {
-            vec3 hv = L + V;
-            float hvLenSq = dot(hv, hv);
-            if (hvLenSq > 1e-8) {
-                vec3 H = hv * inversesqrt(hvLenSq);
-                float ndoth = max(dot(nG, H), 0.0);
-                specSum += lCol * (pow(ndoth, specPow) * specIntensity * frontL);
-            }
-        }
-    }
-
-    vec3 ambG = hemi_ambient(nG, pc.fog.w);
-    vec3 glassTint = pow(max(kMatAlbedo[min(gGlassMat, kMatSurfaceCount - 1u)], vec3(0.0)), vec3(kGamma));
-    vec3 refl = ambG * (F * 0.85) * mix(vec3(1.0), vec3(0.86, 0.96, 0.94), 0.5) +
-                specSum * clamp(F / 0.045, 0.4, 5.0) * (1.0 - dust * 0.5);
-    vec3 grime = glassTint * (ambG * 0.16 + dustDiff) * (dust * 0.28);
-    float fogG = distance_fog(gGlassT, pc.fog.x, pc.fog.y);
-    float transmit = (1.0 - F * 0.45) * (1.0 - dust * 0.30);
-    return lit * mix(transmit, 1.0, fogG) + (refl + grime) * (1.0 - fogG);
-}
-#endif
-
 void main() {
     vec4 p0 = ub.invViewProj * vec4(vNdc, 0.0, 1.0);
     vec4 p1 = ub.invViewProj * vec4(vNdc, 1.0, 1.0);
@@ -637,8 +537,11 @@ void main() {
         vec3 toCam = pc.camPos.xyz - P;
         float d = length(toCam);
         vec3 V = toCam / max(d, 1e-4);
-        float specPow, specIntensity;
-        spec_terms(0.50, specPow, specIntensity);
+        float roughness = 0.50;
+        float specPow = max(
+            2.0 / (roughness * roughness * roughness * roughness + 1e-4) - 2.0,
+            1.0);
+        float specIntensity = (1.0 - roughness) * 0.25;
         vec3 dd, ss;
         surface_light(P, n, V, specPow, specIntensity, pc.torus.x, d, pc.fog.x,
                       dd, ss);
@@ -651,11 +554,8 @@ void main() {
         // и пустоту (взгляд сквозь толщу воды в бездну).
         vec3 miss = vec3(0.0);
         if (gMedium.depth > 0.0)
-            miss = eye_medium_colour(gMedium) * (1.0 - exp(-gMedium.depth));
-        if ((skip_mask() & kSkipRmMed) == 0u)
-            miss = apply_glass_surface(miss, ro, rd);
-        if (gMedium.depth > 0.0 || gGlassHit)
-            miss = display_encode(miss);
+            miss = display_encode(eye_medium_colour(gMedium) *
+                                  (1.0 - exp(-gMedium.depth)));
         outColor = vec4(miss, 1.0);
         gl_FragDepth = 1.0;
         return;
@@ -701,7 +601,7 @@ void main() {
             vec3 tailD, tailS;
             sample_half_light(d, tailD, tailS);
             directDiffuse += tailD;
-            directSpec += tailS * smoothstep(0.95, 0.30, look.roughness);
+            directSpec += tailS;
         }
 #else
         surface_light(vWorldPos, n, V, specPow, specIntensity, pc.torus.x,
@@ -713,8 +613,7 @@ void main() {
 
     float ao = kAoFloor + (1.0 - kAoFloor) * vAo;
     float aoDirect = mix(1.0, ao, pc.torus.y);
-    vec3 lit = pbr_compose(mid, albedo, n, V, look.roughness,
-                           amb, directDiffuse, directSpec, ao, aoDirect);
+    vec3 lit = albedo * (amb * ao + directDiffuse * aoDirect) + directSpec * aoDirect;
 
     lit += albedo * kMatEmissive[mid];
 
@@ -725,10 +624,8 @@ void main() {
         lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y,
                            gl_FragCoord.xy, samosborPulse);
 
-    if ((skip & kSkipRmMed) == 0u) {
+    if ((skip & kSkipRmMed) == 0u)
         lit = eye_medium_apply(lit, gMedium);
-        lit = apply_glass_surface(lit, ro, rd);
-    }
 
     outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y,
                                samosborPulse, timeSec),

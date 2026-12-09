@@ -4,7 +4,6 @@
 #include "render/vk_buffer.h"
 #include "render/vk_common.h"
 #include "render/vk_device.h"
-#include "world/materials.h"
 
 #include <ktx.h>
 
@@ -27,61 +26,7 @@ std::uint32_t find_mem(const VkPhysicalDeviceMemoryProperties& mp,
     return UINT32_MAX;
 }
 
-std::uint8_t resolve_material(const char* primary, const char* secondary,
-                              CellType fallback) {
-    if (primary != nullptr) {
-        const CellType id = material_id_by_name(primary);
-        if (id < kMatCount && id <= 0xFFu) return static_cast<std::uint8_t>(id);
-    }
-    if (secondary != nullptr) {
-        const CellType id = material_id_by_name(secondary);
-        if (id < kMatCount && id <= 0xFFu) return static_cast<std::uint8_t>(id);
-    }
-    return static_cast<std::uint8_t>(fallback < kMatCount ? fallback : 0u);
-}
-
-BodyMaterialIds build_body_material_ids() {
-    BodyMaterialIds m{};
-    m.skin = resolve_material("skin", "human_skin", kMatRubber);
-    m.hair = resolve_material("hair", nullptr, kMatFabric);
-    m.fabric = static_cast<std::uint8_t>(kMatFabric);
-    m.flesh = resolve_material("flesh", nullptr, kMatSoil);
-    m.rubber = static_cast<std::uint8_t>(kMatRubber);
-    m.boot = static_cast<std::uint8_t>(kMatLino);
-    m.armorLight = static_cast<std::uint8_t>(kMatDoorSteel);
-    m.armorHeavy = static_cast<std::uint8_t>(kMatShopShutter);
-    m.metal = resolve_material("tin", nullptr, kMatDoorSteel);
-    m.glass = static_cast<std::uint8_t>(kMatGlass);
-    m.concrete = static_cast<std::uint8_t>(kMatConcrete);
-    return m;
-}
-
 } // namespace
-
-const BodyMaterialIds& body_material_ids() {
-    static const BodyMaterialIds kIds = build_body_material_ids();
-    return kIds;
-}
-
-std::uint8_t body_atlas_slot_material(BodyAtlasSlot slot, std::uint8_t faction,
-                                      bool armored) {
-    const BodyMaterialIds& m = body_material_ids();
-    switch (slot) {
-        case BodyAtlasSlot::Skin:     return m.skin;
-        case BodyAtlasSlot::Hair:     return m.hair;
-        case BodyAtlasSlot::Top:      return armored ? m.armorHeavy : m.fabric;
-        case BodyAtlasSlot::Bottom:   return armored ? m.rubber : m.fabric;
-        case BodyAtlasSlot::Shoes:    return m.boot;
-        case BodyAtlasSlot::Accent:   return m.metal;
-        case BodyAtlasSlot::Eyes:     return m.glass;
-        case BodyAtlasSlot::Headwear:
-            return (armored || faction == 1u) ? m.armorLight : m.fabric;
-        case BodyAtlasSlot::Literal:
-        case BodyAtlasSlot::Count:
-        default:
-            return m.fabric;
-    }
-}
 
 bool BodyAtlas::create_image(std::uint32_t w, std::uint32_t h,
                              std::uint32_t layers) {

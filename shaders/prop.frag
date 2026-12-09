@@ -14,7 +14,6 @@ layout(location = 8) in vec2  vUv;   // атлас части модели (И5�
 layout(location = 9) flat in uint vSeed; // вид: зерно палитры (id записи)
 layout(location = 10) flat in uint vLook; // вид: слой атласа | фракция | возраст
 
-#define GIGA_TEX_SET 0
 #include "material_look.glsl"
 
 #define GIGA_VOLUMETRIC_GRID_BINDINGS
@@ -102,10 +101,9 @@ vec3 look_palette(uint slot, uint seed, uint faction, float age) {
 
 // Перекраска слоя (recolour генератора, дисплейное пространство):
 //     rgb = pal[slot] * luma(атлас) / luma(def[слой][слот]); слот 0 — как есть.
-vec3 look_albedo(uint layer, out uint outSlot) {
+vec3 look_albedo(uint layer) {
     vec4 t = texture(uBodyAtlas, vec3(vUv, float(layer - 1u)));
     uint slot = uint(t.a * 255.0 + 0.5) / 16u;
-    outSlot = slot;
     if (slot == 0u || slot > 8u) return t.rgb;
     const vec3 kLuma = vec3(0.299, 0.587, 0.114);
     vec3 pal = look_palette(slot, vSeed, (vLook >> 16) & 0xFFu,
@@ -113,20 +111,6 @@ vec3 look_albedo(uint layer, out uint outSlot) {
     float ratio = dot(t.rgb, kLuma) /
                   max(dot(kAtlasDef[layer * 9u + slot], kLuma), 1e-3);
     return clamp(pal * ratio, 0.0, 1.0);
-}
-
-uint body_slot_mat(uint baseMat, uint slot, uint faction) {
-    if (slot == 1u) return 39u;
-    if (slot == 2u) return 30u;
-    if (slot == 5u) return 10u;
-    if (slot == 6u) return 33u;
-    if (slot == 7u) return 17u;
-    if (slot == 8u) return faction == 1u ? 20u : 30u;
-    if (slot == 3u || slot == 4u) {
-        if (baseMat == 9u || baseMat == 20u || baseMat == 38u) return baseMat;
-        return 30u;
-    }
-    return baseMat;
 }
 
 const uint kSkipMeshMat = 1u << 6u;
@@ -138,30 +122,19 @@ void main() {
     const uint skip = uint(pc.camPos.w + 0.5);
     float nObjLenSq = dot(vObjNormal, vObjNormal);
     vec3 nObj = nObjLenSq > 1e-12 ? vObjNormal * inversesqrt(nObjLenSq) : vec3(0.0, 0.0, 1.0);
-    vec3 baseDisplay = vColor;
-    uint effMat = vMat;
-    uint lookLayer = vLook & 0xFFFFu;
-    if (lookLayer != 0u && lookLayer <= kAtlasLayers) {
-        uint slot = 0u;
-        baseDisplay = look_albedo(lookLayer, slot);
-        if (lookLayer <= 30u && slot != 0u)
-            effMat = body_slot_mat(vMat, slot, (vLook >> 16) & 0xFFu);
-    }
     MatLook look;
     if ((skip & kSkipMeshMat) != 0u) {
-        look.albedo = pow(max(baseDisplay, vec3(0.0)), vec3(kGamma));
+        look.albedo = pow(max(vColor, vec3(0.0)), vec3(kGamma));
         look.n = nObj;
-        look.roughness = kMatRoughness[min(effMat, kMatSurfaceCount - 1u)];
+        look.roughness = kMatRoughness[min(vMat, kMatSurfaceCount - 1u)];
     } else {
-        vec3 propP = vObjPos;
-        if (vSeed != 0u && lookLayer == 0u) {
-            propP += vec3(look_hash01(vSeed, 1u), look_hash01(vSeed, 2u),
-                          look_hash01(vSeed, 3u)) * 4.0;
-        }
-        look = material_look(effMat, baseDisplay, propP, nObj);
+        look = material_look(vMat, vColor, vObjPos, nObj);
     }
     vec3 n_shading = quat_rotate(vRot, look.n);
     vec3 albedo = look.albedo;
+    uint lookLayer = vLook & 0xFFFFu;
+    if (lookLayer != 0u && lookLayer <= kAtlasLayers)
+        albedo = pow(max(look_albedo(lookLayer), vec3(0.0)), vec3(kGamma));
 
     vec3 toCam = pc.camPos.xyz - vWorldPos;
     float d = length(toCam);
@@ -180,11 +153,7 @@ void main() {
     float ao = kAoFloor + (1.0 - kAoFloor) * vAo;
     float aoDirect = mix(1.0, ao, pc.torus.y);
 
-    uint pbrMat = min(effMat, kMatSurfaceCount - 1u);
-    vec3 lit = pbr_compose(pbrMat, albedo, n_shading, V, look.roughness,
-                           amb, directDiffuse, directSpec, ao, aoDirect);
-    if (lookLayer == 0u)
-        lit += albedo * kMatEmissive[pbrMat];
+    vec3 lit = albedo * (amb * ao + directDiffuse * aoDirect) + directSpec * aoDirect;
 
     float timeSec = pc.torus.w;
     float samosborPulse = clamp(pc.torus.z, 0.0, 1.0);

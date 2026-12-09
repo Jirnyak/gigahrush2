@@ -54,8 +54,7 @@ public:
     // `pipelineLayout` is borrowed from MaterialTextures (same push-constant block).
     // `shaderDir` must contain prop.vert.spv and prop.frag.spv.
     bool init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
-              VkRenderPass renderPass, const char* shaderDir,
-              bool textured = false);
+              VkRenderPass renderPass, const char* shaderDir);
 
     void add_instance(PropShape shape, const PropInstance& inst);
     void clear_instances();
@@ -71,12 +70,10 @@ public:
                 const CubePush& push, MeshSet set,
                 VkDescriptorSet lightGridSet = VK_NULL_HANDLE,
                 VkDescriptorSet shadowSet = VK_NULL_HANDLE,
-                VkDescriptorSet lookSet = VK_NULL_HANDLE,
-                VkDescriptorSet texSet = VK_NULL_HANDLE);
+                VkDescriptorSet lookSet = VK_NULL_HANDLE);
 
     void destroy();
     bool ready() const { return pipeline_ != VK_NULL_HANDLE; }
-    bool textured() const { return textured_; }
 
     uint32_t last_draw_count() const { return lastDrawCount_; }
     uint32_t instance_count(int s) const {
@@ -130,7 +127,7 @@ public:
 
 private:
     bool create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
-                         const char* shaderDir, bool textured);
+                         const char* shaderDir);
     void compute_ranges();
     void cut_set(MeshSet set,
                  const std::array<std::vector<PropInstance>, kMeshCount>& lists,
@@ -168,7 +165,6 @@ private:
 
     uint32_t lastDrawCount_ = 0;
     bool useGpuCulling_ = false;
-    bool textured_ = false;
 };
 
 } // namespace giga::gpu
