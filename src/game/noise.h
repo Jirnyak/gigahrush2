@@ -11,8 +11,6 @@
 
 namespace giga::game {
 
-struct RangedDef;
-
 enum class NoiseSource : std::uint8_t {
     None = 0,
     WeaponFire,
@@ -27,22 +25,20 @@ enum class NoiseSource : std::uint8_t {
     Count
 };
 
-inline constexpr std::uint8_t kNoiseSeverityMax = 5;
-
 // One noise event. POD, exactly 32 bytes, no interior padding, trivially
 // copyable — same stance as MobDef and Event.
 struct Noise {
     float x = 0.0f;              //  0  world metres; x/y/z all wrap toroidally
     float y = 0.0f;              //  4
     float z = 0.0f;              //  8
-    float radius = 0.0f;         // 12  audible where the toroidal distance is <= this
+    float levelDb = 0.0f;        // 12  sound pressure level at 1 m; the judge derives the range
     std::uint32_t id = 0;        // 16  monotonic, never reused; 0 means "empty slot"
     std::uint32_t actor = 0;     // 20
     std::uint16_t ttlMs = 0;     // 24  remaining life — this is the fade
     std::uint16_t lifeMs = 0;    // 26  life at publish, so age = lifeMs - ttlMs
     std::uint8_t layer = 0;      // 28  LayerId, truncated; see kNoiseLayerMax
     std::uint8_t source = 0;     // 29  NoiseSource
-    std::uint8_t severity = 0;   // 30  0..kNoiseSeverityMax
+    std::uint8_t pad_ = 0;       // 30
     std::uint8_t sound = static_cast<std::uint8_t>(SoundRow::Count);   // 31
 };
 static_assert(static_cast<std::size_t>(SoundRow::Count) < 0xFFu,
@@ -54,9 +50,6 @@ static_assert(std::is_trivially_copyable_v<Noise>);
 inline constexpr LayerId kNoiseLayerMax = 255u;
 
 inline constexpr std::size_t kNoiseCap = 64;
-
-inline constexpr float kNoiseRadiusCap = 48.0f;
-inline constexpr float kNoiseRadiusMin = 0.75f;
 
 struct NoiseField {
     std::array<Noise, kNoiseCap> slot{};
@@ -73,9 +66,8 @@ static_assert(sizeof(NoiseField) == kNoiseCap * sizeof(Noise) + 12,
               "NoiseField is a flat POD; a hidden member would break memcpy/serialise");
 
 struct NoiseProfile {
-    float radius = 0.0f;
+    float levelDb = 0.0f;
     std::uint16_t ttlMs = 0;
-    std::uint8_t severity = 0;
     SoundRow sound = SoundRow::Count;
 };
 
@@ -96,13 +88,6 @@ std::uint32_t noise_step(NoiseField& field, std::uint32_t dtMs);
 void noise_clear(NoiseField& field);
 
 NoiseProfile sound_noise(SoundRow r);
-
-NoiseProfile weapon_fire_noise(const RangedDef& d);
-
-NoiseProfile blast_noise(float blastRadiusM);
-
-float noise_score(const Noise& n, float effectiveDistM,
-                  float audibleRadiusM) noexcept;
 
 const char* noise_source_name(NoiseSource s);
 

@@ -64,16 +64,16 @@ inline constexpr std::uint32_t kAnon = 0u;
 
 inline NoiseProfile loud_noise() {
     NoiseProfile p;
-    p.radius = kNoiseRadiusCap;
+    p.levelDb = 100.0f;
     p.ttlMs = 60000;
-    p.severity = 4;
     p.sound = SoundRow::Shot;
     return p;
 }
 
+// above the look threshold at 20 m (62 dB), under it at 32 m (58 dB)
 inline NoiseProfile rifle_noise() {
     NoiseProfile p = loud_noise();
-    p.radius = 24.0f;
+    p.levelDb = 88.0f;
     return p;
 }
 
@@ -501,7 +501,7 @@ static void test_perceive_all() {
         CHECK(w.sen.foe == entt::null);
         // ...зато СЛЫШИТ, и это второй канал того же прохода.
         CHECK(w.sum.heard == 2u);
-        CHECK(w.sen.heardSev == loud_noise().severity);
+        CHECK(w.sen.heardDb > kInvestigateDb);
         CHECK(w.claimed);
         CHECK(w.rank == SteerRank::Noise);
         CHECK(w.target.kind == TargetKind::Dir);
@@ -512,20 +512,19 @@ static void test_perceive_all() {
 
     {
         NoiseField f;
-        NoiseProfile p = rifle_noise();
-        p.radius = 12.0f;
+        const NoiseProfile p = rifle_noise();
         const vec3 src{10.0f, 10.0f, 2.0f};
-        const vec3 ear{20.0f, 10.0f, 2.0f};     // 10 м — внутри 12 м радиуса
+        const vec3 ear{20.0f, 10.0f, 2.0f};
         CHECK(noise_publish(f, 0, src, p, kAnon) != 0u);
         CHECK(f.slot[0].id != 0u);
-        const Noise* deafHeard = sound_loudest_heard(
-            nullptr, grid, nullptr, f, 0, ear, 0.0f, kInvestigateMinSeverity, kAnon);
+        const Noise* deafHeard =
+            sound_loudest_heard(nullptr, grid, nullptr, f, 0, ear, 0.0f, kAnon);
         CHECK(deafHeard == nullptr);
-        const Noise* negHeard = sound_loudest_heard(
-            nullptr, grid, nullptr, f, 0, ear, -1.0f, kInvestigateMinSeverity, kAnon);
+        const Noise* negHeard =
+            sound_loudest_heard(nullptr, grid, nullptr, f, 0, ear, -1.0f, kAnon);
         CHECK(negHeard == nullptr);
-        const Noise* normalHeard = sound_loudest_heard(
-            nullptr, grid, nullptr, f, 0, ear, 1.0f, kInvestigateMinSeverity, kAnon);
+        const Noise* normalHeard =
+            sound_loudest_heard(nullptr, grid, nullptr, f, 0, ear, 1.0f, kAnon);
         CHECK(normalHeard != nullptr);
 
     }
@@ -541,17 +540,18 @@ static void test_perceive_all() {
         const Entity foe = st.resident(Faction::Citizens, foeAt);
         st.aim(obs, vec3{1.0f, 0.0f, 0.0f});
         CHECK(st.publish(noiseAt, rifle_noise()) != 0u);
-        // Предпосылки: шум СЛЫШЕН наблюдателю и НЕ слышен цели.
+        // Предпосылки: наблюдатель идёт на шум, цель его слышит тише порога похода.
         const float mult = perceive_detail::sense_row(SenseClass::Monster).hearingMult;
         SoundEval heardAt{};
         CHECK(sound_loudest_heard(nullptr, grid, nullptr, st.noise, st.layer, obsAt,
-                                  mult, kInvestigateMinSeverity, kAnon,
-                                  &heardAt) != nullptr);
-        CHECK(heardAt.effectiveDistM > kInvestigateArriveRadius);
-        CHECK(sound_loudest_heard(
-                  nullptr, grid, nullptr, st.noise, st.layer, foeAt,
-                  perceive_detail::sense_row(SenseClass::Resident).hearingMult,
-                  kInvestigateMinSeverity, kAnon) == nullptr);
+                                  mult, kAnon, &heardAt) != nullptr);
+        CHECK(heardAt.heardDb > kInvestigateDb);
+        CHECK(heardAt.pathM > kInvestigateArriveRadius);
+        SoundEval foeHeard{};
+        sound_loudest_heard(nullptr, grid, nullptr, st.noise, st.layer, foeAt,
+                            perceive_detail::sense_row(SenseClass::Resident).hearingMult,
+                            kAnon, &foeHeard);
+        CHECK(!(foeHeard.heardDb > kInvestigateDb));
 
         std::uint64_t t0 = 1;
         const Watched sight = st.window(grid, obs, t0);
@@ -562,10 +562,10 @@ static void test_perceive_all() {
         CHECK(sight.target.dir.x > 0.0f);     // НА ВРАГА, а не на шум
         CHECK(sight.sum.claimSight == 1u);
         CHECK(sight.sum.claimNoise == 0u);
-        // Увидевшее тело слух даже не СПРАШИВАЕТ: `heardSev` остаётся нулём, и
+        // Увидевшее тело слух даже не СПРАШИВАЕТ: `heardDb` остаётся нулём, и
         // это наблюдаемая форма «услышанное уже не нужно».
-        CHECK(sight.sen.heardSev == 0u);
-        CHECK(sight.sum.heard == 0u);
+        CHECK(sight.sen.heardDb == 0u);
+        CHECK(sight.sum.heard == 1u);   // цель: выстрел ей тише порога похода
 
         stamp_panel(grid, 18, cy, kEyeCellZ, 0);
         const Watched sound = st.window(grid, obs, t0);
@@ -577,7 +577,7 @@ static void test_perceive_all() {
         CHECK(sound.target.dir.x < 0.0f);     // НА ШУМ, то есть в −x
         CHECK(sound.sum.claimSight == 0u);
         CHECK(sound.sum.claimNoise == 1u);
-        CHECK(sound.sen.heardSev == rifle_noise().severity);
+        CHECK(sound.sen.heardDb > kInvestigateDb);
         CHECK(sight.rank > sound.rank);
         std::printf("[восприятие] арбитраж: вижу врага и слышу выстрел с "
                     "ДРУГОЙ стороны → заявка «%s» на +x; стена перед врагом → "

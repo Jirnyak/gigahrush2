@@ -49,7 +49,7 @@ inline std::uint32_t footstep_period_ticks(float speedMps,
 struct EncumbranceEffect {
     float speedScale = 1.0f;    // multiply into Controller::moveSpeed
     float extraSleepPerSec = 0.0f;
-    float noiseMult = 1.0f;     // multiply into a footstep's radius
+    float noiseMult = 1.0f;     // multiply into a footstep's sound pressure
     bool overloaded = false;
 };
 

@@ -1774,7 +1774,7 @@ static void test_utilai_all() {
             CHECK(reg.get<AiBrain>(liq).currentIntent == IntentPatrol);
         }
 
-        // 17c: Senses::heardSev -> Perception::gunfire (a loud noise alone).
+        // 17c: Senses::heardDb -> Perception::gunfire (a loud noise alone).
         {
             danger.fill(0.0f);
             Registry reg;
@@ -1794,7 +1794,7 @@ static void test_utilai_all() {
 
             // Loud gunshot heard alone (no visible foe, flat danger=0) triggers
             // IntentFlee via Perception::gunfire -> threat_max_pressure(0.75 * 1.0).
-            reg.emplace<Senses>(cit, Senses{entt::null, -1.0f, 0u, kNoiseSeverityMax, 1u});
+            reg.emplace<Senses>(cit, Senses{entt::null, -1.0f, 0u, static_cast<std::uint8_t>(kPainDb), 1u});
             AiConfig cfg;
             cfg.enabled = true;
             cfg.hysteresis = false;

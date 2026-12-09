@@ -28,14 +28,13 @@ inline constexpr std::uint16_t kMaxSoundNodes = 0xFFFEu;
 // 1 subvoxel = 0.25 m opening passes airborne sound; body nav requires 4
 inline constexpr std::uint8_t kAcousticClearanceSub = 1u;
 
-// 0.78 (~ -2.1 dB) per 90-degree diffraction corner
-inline constexpr float kAcousticBendAtten = 0.78f;
-inline constexpr float kAcousticMassCapKgM2 = 5000.0f;
-inline constexpr float kAcousticRefMassKgM2 = 120.0f;
-// the effective distance carries the broadband loss; bands only tilt it, so every band gain is 1 at this bass
-inline constexpr float kAcousticBassHz = 40.0f;
+// SN 2.2.4/2.1.8.562-96: LAeq of a living room at night; quieter sound drowns in the background
+inline constexpr float kHearingFloorDb = 30.0f;
+// bodies hear one band until the judge hands them the sum of bands
+inline constexpr float kBodyBandHz = 500.0f;
+// lowest band of the ear's basis: below the floor here, a wall path is below it everywhere
+inline constexpr float kSoundLowHz = 40.0f;
 inline constexpr float kAcousticLiquidIfaceKgM2 = 650.0f;
-inline constexpr float kAcousticMaxSpreadM = 64.0f;
 
 inline constexpr std::size_t kSoundSpreadNodesCap = 512u;
 inline constexpr std::size_t kSoundSpreadTableCap = 1024u;
@@ -46,13 +45,18 @@ struct SoundMassRay {
     float surfaceMassKgM2 = 0.0f;
     float directDistM = 0.0f;
     float solidMetres = 0.0f;
+    std::uint32_t voxels = 0;
     std::uint8_t hitLiquidBoundary = 0;
 };
 
 struct SoundEval {
     bool audible = false;
     bool viaAir = false;
-    float effectiveDistM = 0.0f;
+    bool airPath = false;
+    bool wallPath = false;
+    float sourceDb = 0.0f;
+    float heardDb = 0.0f;
+    float pathM = 0.0f;
     float directDistM = 0.0f;
     float airDistM = 0.0f;
     float surfaceMassKgM2 = 0.0f;
@@ -93,6 +97,9 @@ struct SoundFieldStats {
     std::uint32_t noiseHits = 0;
     std::uint32_t pointRuns = 0;
     std::uint32_t pointHits = 0;
+    std::uint32_t wallRays = 0;
+    std::uint32_t wallMemoHits = 0;
+    std::uint64_t wallVoxels = 0;
     std::uint64_t evalNs = 0;
 };
 
@@ -133,13 +140,13 @@ struct SoundField {
     std::size_t bytes() const noexcept;
 };
 
-float sound_mass_transmission(float sigmaKgM2) noexcept;
-float sound_band_gain(const SoundEval& ev, float freqHz) noexcept;
+float sound_band_db(const SoundEval& ev, float freqHz) noexcept;
 float sound_material_density(CellType mat, bool sameLiquid) noexcept;
 
 SoundMassRay sound_trace_mass(const MacroGrid& grid,
                               const SubField<CellType>* subMat,
-                              const vec3& from, const vec3& to) noexcept;
+                              const vec3& from, const vec3& to,
+                              float stopKgM2) noexcept;
 
 void bake_sound_field(const FloorRooms& fr, const ClearanceField& clear,
                       const MacroGrid& grid, const MaskGroup* doors,
@@ -168,7 +175,7 @@ SoundEval sound_eval_noise(const SoundField& sf, const MacroGrid& grid,
 SoundEval sound_eval_point(const SoundField* sf, const MacroGrid& grid,
                            const SubField<CellType>* subMat,
                            const vec3& srcPos, const vec3& listenerPos,
-                           float radiusM, float hearingMult);
+                           float levelDb, float hearingMult, float lowHz);
 
 SoundFieldStats sound_field_stats_take(const SoundField& sf);
 
@@ -176,7 +183,6 @@ const Noise* sound_loudest_heard(const SoundField* sf, const MacroGrid& grid,
                                  const SubField<CellType>* subMat,
                                  const NoiseField& field, LayerId layer,
                                  const vec3& pos, float hearingMult,
-                                 std::uint8_t minSeverity,
                                  std::uint32_t ignoreActor,
                                  SoundEval* outEval = nullptr);
 

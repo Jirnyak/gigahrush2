@@ -1,38 +1,10 @@
 #include "game/noise.h"
 
-#include <cmath>
-
-#include "core/wrap.h"
-#include "game/ranged_table.h"
-#include "world/types.h"
-
 namespace giga::game {
-
-namespace {
-
-// Reference constants, cited so they can be checked without reopening the source
-// (../gigahrush/src/systems/noise.ts and src/systems/ai/monster.ts).
-constexpr float kWeaponBaseRadius = 9.0f;     // fallback formula's floor
-constexpr float kWeaponDmgDivisor = 7.0f;
-constexpr float kWeaponPelletCap = 8.0f;
-
-constexpr float kBlastRadiusMult = 4.0f;
-
-constexpr float kScoreSeverity = 10.0f;
-constexpr float kScoreNearness = 8.0f;
-constexpr float kScoreAgePerSec = 0.5f;
-
-std::uint8_t clamp_severity(int s) {
-    if (s < 0) return 0;
-    if (s > static_cast<int>(kNoiseSeverityMax)) return kNoiseSeverityMax;
-    return static_cast<std::uint8_t>(s);
-}
-
-} // namespace
 
 std::uint32_t noise_publish(NoiseField& field, LayerId layer, const vec3& pos,
                             const NoiseProfile& p, std::uint32_t actor) {
-    if (!(p.radius > 0.0f) || p.ttlMs == 0 || p.sound >= SoundRow::Count) {
+    if (!(p.levelDb > 0.0f) || p.ttlMs == 0 || p.sound >= SoundRow::Count) {
         ++field.dropped;
         return 0;
     }
@@ -42,16 +14,9 @@ std::uint32_t noise_publish(NoiseField& field, LayerId layer, const vec3& pos,
         return 0;
     }
 
-    float radius = p.radius;
-    if (radius > kNoiseRadiusCap) radius = kNoiseRadiusCap;
-    if (radius < kNoiseRadiusMin) radius = kNoiseRadiusMin;
-    const std::uint8_t sev = clamp_severity(p.severity);
-
-    // Find a free slot, and while walking remember the weakest live one in case
-    // there is none. One pass, not two.
     std::size_t free = kNoiseCap;
     std::size_t weakest = kNoiseCap;
-    std::uint8_t weakestSev = 0xFFu;
+    float weakestDb = 0.0f;
     std::uint16_t weakestTtl = 0xFFFFu;
     for (std::size_t i = 0; i < kNoiseCap; ++i) {
         const Noise& s = field.slot[i];
@@ -59,11 +24,9 @@ std::uint32_t noise_publish(NoiseField& field, LayerId layer, const vec3& pos,
             if (free == kNoiseCap) free = i;
             continue;
         }
-        // Weakest = lowest severity, then least remaining life. Ties keep the
-        // earlier slot, so eviction is deterministic and a test can pin it.
-        if (s.severity < weakestSev ||
-            (s.severity == weakestSev && s.ttlMs < weakestTtl)) {
-            weakestSev = s.severity;
+        if (weakest == kNoiseCap || s.levelDb < weakestDb ||
+            (s.levelDb == weakestDb && s.ttlMs < weakestTtl)) {
+            weakestDb = s.levelDb;
             weakestTtl = s.ttlMs;
             weakest = i;
         }
@@ -75,8 +38,8 @@ std::uint32_t noise_publish(NoiseField& field, LayerId layer, const vec3& pos,
             ++field.dropped;
             return 0;
         }
-        if (sev < weakestSev ||
-            (sev == weakestSev && p.ttlMs <= weakestTtl)) {
+        if (p.levelDb < weakestDb ||
+            (p.levelDb == weakestDb && p.ttlMs <= weakestTtl)) {
             ++field.dropped;
             return 0;
         }
@@ -91,7 +54,7 @@ std::uint32_t noise_publish(NoiseField& field, LayerId layer, const vec3& pos,
     n.x = pos.x;
     n.y = pos.y;
     n.z = pos.z;
-    n.radius = radius;
+    n.levelDb = p.levelDb;
     n.id = field.nextId++;
     if (field.nextId == 0) field.nextId = 1;
     n.actor = actor;
@@ -99,7 +62,6 @@ std::uint32_t noise_publish(NoiseField& field, LayerId layer, const vec3& pos,
     n.lifeMs = p.ttlMs;
     n.layer = static_cast<std::uint8_t>(layer);
     n.source = snd.kind;
-    n.severity = sev;
     n.sound = static_cast<std::uint8_t>(p.sound);
     ++field.liveCount;
     return n.id;
@@ -134,31 +96,9 @@ void noise_clear(NoiseField& field) {
 NoiseProfile sound_noise(SoundRow r) {
     const SoundDef& snd = sound_def(r);
     NoiseProfile p;
-    p.radius = snd.radius;
+    p.levelDb = snd.levelDb;
     p.ttlMs = snd.lifeMs;
-    p.severity = snd.severity;
     p.sound = r;
-    return p;
-}
-
-NoiseProfile weapon_fire_noise(const RangedDef& d) {
-    NoiseProfile p = sound_noise(SoundRow::Shot);
-    float pellets = static_cast<float>(d.pellets);
-    if (pellets > kWeaponPelletCap) pellets = kWeaponPelletCap;
-    float radius = kWeaponBaseRadius +
-                   static_cast<float>(d.dmg) / kWeaponDmgDivisor + pellets;
-    if (radius > p.radius) radius = p.radius;
-    p.radius = radius;
-    if (radius >= 21.0f) p.severity = 4u;
-    else if (radius >= 13.0f) p.severity = 3u;
-    return p;
-}
-
-NoiseProfile blast_noise(float blastRadiusM) {
-    NoiseProfile p = sound_noise(SoundRow::Blast);
-    float radius = blastRadiusM * kBlastRadiusMult;
-    if (radius > p.radius) radius = p.radius;
-    p.radius = radius;
     return p;
 }
 
@@ -177,15 +117,6 @@ const char* noise_source_name(NoiseSource s) {
         case NoiseSource::Count:      break;
     }
     return "?";
-}
-
-float noise_score(const Noise& n, float effectiveDistM,
-                  float audibleRadiusM) noexcept {
-    const float denom = audibleRadiusM > 0.1f ? audibleRadiusM : 0.1f;
-    const float nearness = 1.0f - effectiveDistM / denom;
-    const float ageSec = static_cast<float>(n.lifeMs - n.ttlMs) * 0.001f;
-    return static_cast<float>(n.severity) * kScoreSeverity +
-           nearness * kScoreNearness - ageSec * kScoreAgePerSec;
 }
 
 } // namespace giga::game

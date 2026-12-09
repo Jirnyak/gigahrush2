@@ -1093,7 +1093,7 @@ bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
         }
     }
     if (noise)
-        noise_publish(*noise, layer, at, blast_noise(R),
+        noise_publish(*noise, layer, at, sound_noise(SoundRow::Blast),
                       noise_actor_token(
                           static_cast<std::uint32_t>(entt::to_integral(source))));
     if (particles) {
@@ -1708,7 +1708,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
 
             // ONE noise per trigger pull, not per pellet. [noise.h]
             if (noise)
-                noise_publish(*noise, layer, tr.pos, weapon_fire_noise(*def),
+                noise_publish(*noise, layer, tr.pos, sound_noise(SoundRow::Shot),
                               noise_actor_token(static_cast<std::uint32_t>(
                                   entt::to_integral(shooter))));
 

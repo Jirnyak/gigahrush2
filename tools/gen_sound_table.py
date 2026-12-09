@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """Generate src/game/sound_table.h from data/sounds.csv.
 
-ЗВУК МИРА — строка таблицы (CANON S35 п.6, core-closure.md §00.3 Р4, шаги ЗВ1–ЗВ2):
-род для слуха тел, радиус, жизнь и тяжесть шума; тембр — синтез строки в кадрах
+ЗВУК МИРА — строка таблицы (CANON S35 п.6, core-closure.md §00.3 Р4, шаги ЗВ1–ЗВ2, ЗВ-Д1):
+род для слуха тел, громкость источника и жизнь шума; тембр — синтез строки в кадрах
 базиса. Событие называет строку (`SoundRow`), запись шума несёт её номер, голос
-звучит по номеру. Событие с выводом (ствол, взрыв, шаг) строит свой радиус от
-радиуса строки: потолок у ствола и взрыва, опора под множитель груза у шага —
-сам вывод живёт у события в коде.
+звучит по номеру. Дальность не пишется: её даёт судья слуха из громкости — 1/r по
+пути, стены, углы, воздух — пока уровень у слушателя выше фона.
 
 Тембр — модальный синтез: обертоны `кратность:вес:спад_мс` от основной частоты
 (вес — амплитуда синуса), у каждого свой спад, общее скольжение частоты за длину
@@ -16,21 +15,21 @@
 Род не копируется сюда списком: генератор читает `enum class NoiseSource` из
 src/game/noise.h; имя в CSV — перечислитель в snake_case, в таблицу идёт его
 номер (таблица не включает noise.h — noise.h включает её). Перестановку
-перечислителей ловит `tables_fresh`. Потолок тяжести — `kNoiseSeverityMax`
-оттуда же.
+перечислителей ловит `tables_fresh`.
 
 Столбцы:
     id        — имя строки, ASCII snake_case; перечислитель `SoundRow`;
     kind      — род шума для слуха тел (NoiseSource без None);
-    radius_m  — радиус, м, > 0;
+    level_db  — уровень звукового давления источника на 1 м, дБ, 0 < L <= 194
+                (194 дБ — предел неискажённой волны в воздухе при 1 атм);
     life_ms   — жизнь шума, мс, 1..65535;
-    severity  — тяжесть, 0..kNoiseSeverityMax;
     file      — дубли звука через пробел, путь от data/sounds/ (`[a-z0-9_]` и `/`,
                 `.wav`), до kSoundTakeMax = 4 (договор сдачи — 2–3 дубля, четвёртый —
                 запас); голос берёт один дубль на раз; пусто —
                 звучит синтез строки; нет файла на диске — отказ генерации;
     f0_hz     — основная частота, Гц, > 0;
-    partials  — обертоны через пробел, `кратность:вес:спад_мс`, до
+    partials  — обертоны через пробел, `кратность:вес:спад_мс` (вес — амплитуда
+                на 1 м в цифровой шкале), до
                 kSoundPartialMax; пусто — звук из одного шума;
     glide     — во сколько раз частота уйдёт к концу звука (1 — стоит), > 0;
     noise     — СКЗ белого шума, >= 0 (0 — без шума);
@@ -50,11 +49,12 @@ CSV_PATH = os.path.join(REPO, "data", "sounds.csv")
 NOISE_H = os.path.join(REPO, "src", "game", "noise.h")
 SOUND_DIR = os.path.join(REPO, "data", "sounds")
 OUT_PATH = os.path.join(REPO, "src", "game", "sound_table.h")
-COLUMNS = ["id", "kind", "radius_m", "life_ms", "severity", "file", "f0_hz", "partials",
+COLUMNS = ["id", "kind", "level_db", "life_ms", "file", "f0_hz", "partials",
            "glide", "noise", "noise_decay_ms", "len_ms", "note"]
 PARTIAL_MAX = 8
 TAKE_MAX = 4
 AUDIBLE_TOP_HZ = 20000.0
+LEVEL_TOP_DB = 194.0
 
 
 def die(msg):
@@ -136,10 +136,6 @@ def parse_takes(rid, text):
 def main():
     text = open(NOISE_H, encoding="utf-8").read()
     kinds = noise_kinds(text)
-    m = re.search(r"kNoiseSeverityMax\s*=\s*(\d+)", text)
-    if not m:
-        die("kNoiseSeverityMax not found in %s" % NOISE_H)
-    sev_max = int(m.group(1))
 
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         reader = csv.DictReader(fh)
@@ -164,17 +160,14 @@ def main():
         if kind not in kinds:
             die("%s: kind %r is not one of %s" % (rid, kind, ", ".join(sorted(kinds))))
         try:
-            radius = float(r["radius_m"])
+            level = float(r["level_db"])
             life = int(r["life_ms"])
-            sev = int(r["severity"])
         except ValueError:
-            die("%s: radius_m, life_ms, severity must be numbers" % rid)
-        if not radius > 0.0:
-            die("%s: radius_m %r must be > 0" % (rid, radius))
+            die("%s: level_db, life_ms must be numbers" % rid)
+        if not 0.0 < level <= LEVEL_TOP_DB:
+            die("%s: level_db %r outside (0, %.0f]" % (rid, level, LEVEL_TOP_DB))
         if not 1 <= life <= 65535:
             die("%s: life_ms %d outside 1..65535 (u16)" % (rid, life))
-        if not 0 <= sev <= sev_max:
-            die("%s: severity %d outside 0..%d" % (rid, sev, sev_max))
         takes = parse_takes(rid, r["file"])
         try:
             f0 = float(r["f0_hz"])
@@ -198,7 +191,7 @@ def main():
         if not partials and noise == 0.0:
             die("%s: no partials and no noise — the row is silent" % rid)
         timbre = (fnum(f0), fnum(glide), fnum(noise), fnum(ndecay), length, partials)
-        out.append((rid, camel(rid), kind, kinds[kind], repr(radius), life, sev,
+        out.append((rid, camel(rid), kind, kinds[kind], repr(level), life,
                     r["note"].strip().replace("*/", "* /"), timbre, takes))
     if len(out) >= 255:
         die("%d rows do not fit the u8 row of Noise (255 is the sentinel)" % len(out))
@@ -233,9 +226,8 @@ struct SoundPartial {
 
 struct SoundDef {
     const char* id;
-    float radius;
+    float levelDb;
     std::uint16_t lifeMs;
-    std::uint8_t severity;
     std::uint8_t kind;
     std::uint8_t takeCount;
     const char* take[kSoundTakeMax];
@@ -250,14 +242,14 @@ struct SoundDef {
 
 inline constexpr SoundDef kSoundDefs[kSoundCount] = {
 """)
-        for (rid, _, kind, kidx, radius, life, sev, note, timbre, takes) in out:
+        for (rid, _, kind, kidx, level, life, note, timbre, takes) in out:
             f0, glide, noise, ndecay, length, partials = timbre
             plist = ", ".join("{%s, %s, %s}" % (fnum(m), fnum(w), fnum(d))
                               for (m, w, d) in partials)
             tlist = ", ".join("\"%s\"" % t for t in takes)
             fh.write("    // %s: %s\n" % (kind, note))
-            fh.write("    {\"%s\", %sf, %du, %du, %du, %du, {%s}, %s, %s, %s, %s, %du, %du, {%s}},\n"
-                     % (rid, radius, life, sev, kidx, len(takes), tlist, f0, glide, noise,
+            fh.write("    {\"%s\", %sf, %du, %du, %du, {%s}, %s, %s, %s, %s, %du, %du, {%s}},\n"
+                     % (rid, level, life, kidx, len(takes), tlist, f0, glide, noise,
                         ndecay, length, len(partials), plist))
         fh.write("""};
 

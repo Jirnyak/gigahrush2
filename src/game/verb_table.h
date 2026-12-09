@@ -15,6 +15,8 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "game/sound_table.h"
+
 namespace giga::game {
 
 // Ordinal into every verb-indexed vector (demand, offer, declared, price).
@@ -251,28 +253,29 @@ inline constexpr std::uint16_t kVerbVictimMultE3[kVerbCount] = {
     1000,  // fulfil
 };
 
-inline constexpr std::uint8_t kVerbHearM[kVerbCount] = {
-    0,  // sleep
-    0,  // eat
-    0,  // drink
-    0,  // toilet
-    0,  // work
-    0,  // heal
-    0,  // trade
-    0,  // store
-    0,  // social
-    0,  // shelter
-    0,  // patrol
-    0,  // wander
-    0,  // nest
-    0,  // hunt
-    0,  // haul
-    0,  // profit
-    10,  // strike
-    12,  // kill
-    4,  // rob
-    0,  // craft
-    0,  // fulfil
+// ЗВУК ДЕЯНИЯ — колонка sound: строка sounds.csv по имени; Count — деяние беззвучно.
+inline constexpr SoundRow kVerbSound[kVerbCount] = {
+    SoundRow::Count,  // sleep
+    SoundRow::Count,  // eat
+    SoundRow::Count,  // drink
+    SoundRow::Count,  // toilet
+    SoundRow::Count,  // work
+    SoundRow::Count,  // heal
+    SoundRow::Count,  // trade
+    SoundRow::Count,  // store
+    SoundRow::Count,  // social
+    SoundRow::Count,  // shelter
+    SoundRow::Count,  // patrol
+    SoundRow::Count,  // wander
+    SoundRow::Count,  // nest
+    SoundRow::Count,  // hunt
+    SoundRow::Count,  // haul
+    SoundRow::Count,  // profit
+    SoundRow::Strike,  // strike
+    SoundRow::Scream,  // kill
+    SoundRow::CorpseSearch,  // rob
+    SoundRow::Count,  // craft
+    SoundRow::Count,  // fulfil
 };
 
 // ЦЕНА ОПЫТА деяния (markoaudit/plans/verbs-xp.md О1) — колонка xp. База до

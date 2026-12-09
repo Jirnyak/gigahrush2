@@ -36,29 +36,4 @@ void spatial_pan_gain(const vec3& listenerPos, const CameraBasis& basis,
     outGainR = std::sin(angle) * gain01;
 }
 
-void spatial_evaluate_geom(const vec3& listenerPos, const CameraBasis& basis,
-                           const vec3& emitterPos, float refDist, float maxDist,
-                           float& outGainL, float& outGainR, float& outDist) {
-    const vec3 delta = wrap_delta3(listenerPos, emitterPos, kWorldExtent);
-    const float dist = std::sqrt(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
-    outDist = dist;
-    spatial_pan_gain(listenerPos, basis, emitterPos,
-                     spatial_distance_gain(dist, refDist, maxDist), outGainL,
-                     outGainR);
-}
-
-float spatial_distance_gain(float dist, float refDist, float maxDist) {
-    const float ref = std::max(refDist, 0.1f);
-    const float maxD = std::max(maxDist, ref + 0.1f);
-    const float fadeStart = maxD * (38.0f / 48.0f);
-    if (!(dist < maxD)) return 0.0f;
-    if (dist <= ref) return 1.0f;
-    float g = ref / dist;
-    if (dist > fadeStart) {
-        const float t = std::clamp((dist - fadeStart) / (maxD - fadeStart), 0.0f, 1.0f);
-        g *= 1.0f - (t * t * (3.0f - 2.0f * t));
-    }
-    return g;
-}
-
 } // namespace giga::audio

@@ -79,19 +79,19 @@ static void test_sound_mass_law_and_materials() {
     const vec3 dst{27.0f, 21.0f, 3.0f};
 
     w.grid().fill_cell(12, 10, 1, kMatConcrete);
+    constexpr float kWholeRay = 1.0e9f;
+    constexpr float kSourceDb = 110.0f;
     const SoundMassRay rayConcrete =
-        sound_trace_mass(w.grid(), nullptr, src, dst);
+        sound_trace_mass(w.grid(), nullptr, src, dst, kWholeRay);
     CHECK(near_eq(rayConcrete.directDistM, 4.0f, 1e-2f));
     CHECK(near_eq(rayConcrete.solidMetres, 2.0f, 1e-2f));
-    CHECK(rayConcrete.surfaceMassKgM2 > 4700.0f &&
-          rayConcrete.surfaceMassKgM2 <= kAcousticMassCapKgM2);
+    CHECK(rayConcrete.surfaceMassKgM2 > 4700.0f && rayConcrete.surfaceMassKgM2 < 5000.0f);
     CHECK(rayConcrete.hitLiquidBoundary == 0u);
 
-    const SoundEval evConcrete =
-        sound_eval_point(&emptySf, w.grid(), nullptr, src, dst, 24.0f, 1.0f);
+    const SoundEval evConcrete = sound_eval_point(&emptySf, w.grid(), nullptr, src, dst,
+                                                  kSourceDb, 1.0f, kBodyBandHz);
     CHECK(!evConcrete.audible);
     CHECK(!evConcrete.viaAir);
-    CHECK(evConcrete.effectiveDistM > 24.0f);
 
     w.grid().clear_cell(12, 10, 1);
     for (int sz = 0; sz < kSubDim; ++sz)
@@ -105,17 +105,19 @@ static void test_sound_mass_law_and_materials() {
     CHECK(kMatLightPass[kMatGlass] != 0);
 
     const SoundMassRay rayGlass =
-        sound_trace_mass(w.grid(), subMat, src, dst);
+        sound_trace_mass(w.grid(), subMat, src, dst, kWholeRay);
     CHECK(near_eq(rayGlass.solidMetres, 0.25f, 1e-2f));
     CHECK(rayGlass.surfaceMassKgM2 > 210.0f &&
           rayGlass.surfaceMassKgM2 < 230.0f);
     CHECK(rayGlass.surfaceMassKgM2 < rayConcrete.surfaceMassKgM2);
 
-    const SoundEval evGlass =
-        sound_eval_point(&emptySf, w.grid(), subMat, src, dst, 24.0f, 1.0f);
+    const SoundEval evGlass = sound_eval_point(&emptySf, w.grid(), subMat, src, dst,
+                                               kSourceDb, 1.0f, kSoundLowHz);
     CHECK(evGlass.audible);
-    CHECK(sound_band_gain(evGlass, 4000.0f) < sound_band_gain(evGlass, 125.0f));
-    CHECK(near_eq(sound_band_gain(evGlass, kAcousticBassHz), 1.0f, 1e-2f));
+    CHECK(evGlass.wallPath && !evGlass.viaAir);
+    // mass law: 6 dB per octave, 125 Hz to 4 kHz is five octaves (air takes 0.1 dB of it over 4 m)
+    CHECK(near_eq(sound_band_db(evGlass, 125.0f) - sound_band_db(evGlass, 4000.0f), 30.1f, 0.3f));
+    CHECK(sound_band_db(evGlass, 125.0f) < kSourceDb - 20.0f * std::log10(4.0f));
 
     w.grid().set_cell(20, 10, 1, kMatWater);
     const vec3 airA{39.0f, 21.0f, 3.0f};
@@ -124,19 +126,19 @@ static void test_sound_mass_law_and_materials() {
     const vec3 airD{43.0f, 21.0f, 3.0f};
 
     const SoundMassRay airToWater =
-        sound_trace_mass(w.grid(), subMat, airA, watB);
+        sound_trace_mass(w.grid(), subMat, airA, watB, kWholeRay);
     CHECK(airToWater.hitLiquidBoundary == 1u);
     CHECK(airToWater.surfaceMassKgM2 >= kAcousticLiquidIfaceKgM2);
     CHECK(airToWater.surfaceMassKgM2 < kAcousticLiquidIfaceKgM2 + 150.0f);
 
     const SoundMassRay waterToAir =
-        sound_trace_mass(w.grid(), subMat, watC, airD);
+        sound_trace_mass(w.grid(), subMat, watC, airD, kWholeRay);
     CHECK(waterToAir.hitLiquidBoundary == 1u);
     CHECK(waterToAir.surfaceMassKgM2 >= kAcousticLiquidIfaceKgM2);
     CHECK(waterToAir.surfaceMassKgM2 < kAcousticLiquidIfaceKgM2 + 50.0f);
 
     const SoundMassRay inWater = sound_trace_mass(
-        w.grid(), subMat, vec3{40.25f, 21.0f, 3.0f}, vec3{41.25f, 21.0f, 3.0f});
+        w.grid(), subMat, vec3{40.25f, 21.0f, 3.0f}, vec3{41.25f, 21.0f, 3.0f}, kWholeRay);
     CHECK(inWater.hitLiquidBoundary == 0u);
     CHECK(inWater.surfaceMassKgM2 > 45.0f && inWater.surfaceMassKgM2 < 55.0f);
 }
@@ -147,8 +149,9 @@ static void test_sound_door_and_breach_portal() {
     TwoRoomScene s;
     build_two_room_scene(s);
 
+    constexpr float kSourceDb = 100.0f;
     const SoundEval evClosed = sound_eval_point(
-        &s.sf, s.w.grid(), s.subMat, s.srcPos, s.dstPos, 24.0f, 1.0f);
+        &s.sf, s.w.grid(), s.subMat, s.srcPos, s.dstPos, kSourceDb, 1.0f, kBodyBandHz);
     CHECK(!evClosed.viaAir);
     CHECK(!evClosed.audible);
 
@@ -158,7 +161,7 @@ static void test_sound_door_and_breach_portal() {
     CHECK(sound_field_sync_doors(s.sf, s.w.grid(), s.subMat, &s.door, 1) > 0u);
 
     const SoundEval evOpen = sound_eval_point(
-        &s.sf, s.w.grid(), s.subMat, s.srcPos, s.dstPos, 24.0f, 1.0f);
+        &s.sf, s.w.grid(), s.subMat, s.srcPos, s.dstPos, kSourceDb, 1.0f, kBodyBandHz);
     CHECK(evOpen.audible);
     CHECK(evOpen.viaAir);
     CHECK(near_eq(evOpen.apparentPos.x, s.doorCentre.x, 1e-3f));
@@ -174,11 +177,12 @@ static void test_sound_door_and_breach_portal() {
     CHECK(s.sf.dynamicCount > 0u);
 
     const SoundEval evBreach = sound_eval_point(
-        &s.sf, s.w.grid(), s.subMat, s.srcPos, s.dstPos, 24.0f, 1.0f);
+        &s.sf, s.w.grid(), s.subMat, s.srcPos, s.dstPos, kSourceDb, 1.0f, kBodyBandHz);
     CHECK(evBreach.audible);
     CHECK(evBreach.viaAir);
-    CHECK(evBreach.effectiveDistM < evOpen.effectiveDistM);
-    CHECK(evBreach.effectiveDistM < 9.0f);
+    CHECK(evBreach.heardDb > evOpen.heardDb);
+    CHECK(evBreach.pathM < evOpen.pathM);
+    CHECK(evBreach.pathM < 9.0f);
 }
 
 static void test_sound_perceive_steers_to_portal() {
@@ -266,7 +270,7 @@ static void test_sound_perceive_steers_to_portal() {
             CHECK(sen != nullptr);
             if (sen != nullptr) {
                 CHECK(sen->foe == entt::null);
-                CHECK(sen->heardSev >= kInvestigateMinSeverity);
+                CHECK(sen->heardDb > kInvestigateDb);
             }
             const Steer* st = reg.try_get<Steer>(mob);
             CHECK(st != nullptr);
@@ -433,9 +437,8 @@ static void test_noise_field_bounds() {
     CHECK(f.dropped == 0);
 
     NoiseProfile p;
-    p.radius = 10.0f;
+    p.levelDb = 100.0f;
     p.ttlMs = 1000;
-    p.severity = 3;
     p.sound = SoundRow::Shot;
 
     const std::uint32_t id = noise_publish(f, 0, vec3{10, 10, 2}, p, 7u);
@@ -445,11 +448,11 @@ static void test_noise_field_bounds() {
 
     // A degenerate profile is REFUSED, not clamped up into something audible.
     NoiseProfile bad;
-    bad.radius = 0.0f;
+    bad.levelDb = 0.0f;
     bad.ttlMs = 1000;
     bad.sound = SoundRow::Door;
     CHECK(noise_publish(f, 0, vec3{0, 0, 0}, bad, 0) == 0);
-    bad.radius = 5.0f;
+    bad.levelDb = 60.0f;
     bad.ttlMs = 0;
     CHECK(noise_publish(f, 0, vec3{0, 0, 0}, bad, 0) == 0);
     bad.ttlMs = 500;
@@ -462,26 +465,13 @@ static void test_noise_field_bounds() {
     // gunshot must never become audible on a different floor.
     CHECK(noise_publish(f, 300u, vec3{0, 0, 0}, p, 0) == 0);
     CHECK(noise_publish(f, kNoiseLayerMax, vec3{0, 0, 0}, p, 0) != 0);
-
-    // Radius is capped, so no data error can make one event audible across a torus
-    // whose half-period is the maximum meaningful distance.
-    NoiseProfile huge = p;
-    huge.radius = 4000.0f;
-    const std::uint32_t hid = noise_publish(f, 0, vec3{0, 0, 0}, huge, 0);
-    CHECK(hid != 0);
-    const Noise* found = nullptr;
-    for (const Noise& s : f.slot)
-        if (s.id == hid) found = &s;
-    CHECK(found != nullptr);
-    if (found) CHECK(found->radius == kNoiseRadiusCap);
 }
 
-static void test_noise_fades(MacroGrid& grid) {
+static void test_noise_fades() {
     NoiseField f;
     NoiseProfile p;
-    p.radius = 12.0f;
+    p.levelDb = 100.0f;
     p.ttlMs = 100;
-    p.severity = 3;
     p.sound = SoundRow::Shot;
     CHECK(noise_publish(f, 0, vec3{20, 20, 2}, p, 0) != 0);
 
@@ -496,20 +486,6 @@ static void test_noise_fades(MacroGrid& grid) {
     // Sweeping a quiet field is free and must not underflow the counter.
     CHECK(noise_step(f, 1000) == 0);
     CHECK(f.live() == 0);
-
-    // Age enters the score, so a stale loud noise can lose to a fresh quiet one.
-    // Two severity-3 records at the same distance, one 2 s older: the fresh one wins.
-    NoiseField g;
-    NoiseProfile old = p;
-    old.ttlMs = 4000;
-    const std::uint32_t oldId = noise_publish(g, 0, vec3{10, 10, 0}, old, 0);
-    noise_step(g, 2000);
-    const std::uint32_t newId = noise_publish(g, 0, vec3{10, 10, 0}, old, 0);
-    CHECK(oldId != 0 && newId != 0);
-    const Noise* best =
-        sound_loudest_heard(nullptr, grid, nullptr, g, 0, vec3{10, 10, 0}, 1.0f, 0, 0);
-    CHECK(best != nullptr);
-    if (best) CHECK(best->id == newId);
 }
 
 static void test_noise_overflow_keeps_the_gunshot(MacroGrid& grid) {
@@ -517,9 +493,8 @@ static void test_noise_overflow_keeps_the_gunshot(MacroGrid& grid) {
     // of quiet events must not be able to swallow a gunshot.
     NoiseField f;
     NoiseProfile quietOne;
-    quietOne.radius = 3.0f;
+    quietOne.levelDb = 60.0f;
     quietOne.ttlMs = 5000;
-    quietOne.severity = 1;
     quietOne.sound = SoundRow::Step;
 
     for (std::size_t i = 0; i < kNoiseCap; ++i)
@@ -527,26 +502,24 @@ static void test_noise_overflow_keeps_the_gunshot(MacroGrid& grid) {
     CHECK(f.live() == kNoiseCap);
     CHECK(f.dropped == 0);
 
-    // The field is full of severity-1 footsteps. A rifle still gets in.
+    // The field is full of footsteps. A louder gunshot still gets in.
     NoiseProfile shot;
-    shot.radius = 24.0f;
+    shot.levelDb = 125.0f;
     shot.ttlMs = 2800;
-    shot.severity = 4;
     shot.sound = SoundRow::Shot;
     const std::uint32_t sid = noise_publish(f, 0, vec3{50, 50, 2}, shot, 0);
     CHECK(sid != 0);
     CHECK(f.live() == kNoiseCap);   // it replaced a slot, it did not grow the field
     CHECK(f.dropped == 0);
 
-    // ...and it is the one a listener now hears from 30 m, where no footstep reaches.
+    // ...and it is the one a listener hears 20 m away, where no footstep 55 m off reaches.
     SoundEval ev{};
     const Noise* best = sound_loudest_heard(nullptr, grid, nullptr, f, 0,
-                                            vec3{50, 30, 2}, 1.0f, 2, 0, &ev);
+                                            vec3{50, 30, 2}, 1.0f, 0, &ev);
     CHECK(best != nullptr);
     if (best) {
         CHECK(best->id == sid);
-        CHECK(best->severity == 4);
-        CHECK(ev.effectiveDistM > 19.0f && ev.effectiveDistM < 21.0f);
+        CHECK(ev.pathM > 19.0f && ev.pathM < 21.0f);
     }
 
     // Now fill the rest with rifles and try to squeeze a footstep in: THAT is refused,
@@ -559,11 +532,11 @@ static void test_noise_overflow_keeps_the_gunshot(MacroGrid& grid) {
 }
 
 static void test_noise_hearing_geometry(MacroGrid& grid) {
+    // 50 dB at 1 m falls to the 30 dB floor at 10 m in free field
     NoiseField f;
     NoiseProfile p;
-    p.radius = 10.0f;
+    p.levelDb = kHearingFloorDb + 20.0f;
     p.ttlMs = 2000;
-    p.severity = 3;
     p.sound = SoundRow::Shot;
 
     CHECK(noise_publish(f, 0, vec3{2.0f, 10.0f, 4.0f}, p, 0) != 0);
@@ -572,82 +545,59 @@ static void test_noise_hearing_geometry(MacroGrid& grid) {
     const vec3 src{n.x, n.y, n.z};
     const float across = sound_eval_point(nullptr, grid, nullptr, src,
                                           vec3{kWorldExtent - 2.0f, 10.0f, 4.0f},
-                                          n.radius, 1.0f)
+                                          n.levelDb, 1.0f, kBodyBandHz)
                              .directDistM;
     CHECK(across > 3.9f && across < 4.1f);
     // Source z=4, ear z=254: raw delta 250, through the seam 6 — same rule as x.
     const float upSeam = sound_eval_point(nullptr, grid, nullptr, src,
                                           vec3{2.0f, 10.0f, kWorldExtent - 2.0f},
-                                          n.radius, 1.0f)
+                                          n.levelDb, 1.0f, kBodyBandHz)
                              .directDistM;
     CHECK(upSeam > 5.9f && upSeam < 6.1f);
 
-    // hearingMult scales the radius — the reference's whole model of a sharp-eared
-    // kind. At 11 m a radius-10 noise is inaudible flat and audible at 1.12x.
+    // hearingMult is a pressure ratio: a sharper ear hears 1/r that much farther.
     const vec3 ear{13.0f, 10.0f, 4.0f};   // 11 m away
-    CHECK(!sound_eval_point(nullptr, grid, nullptr, src, ear, n.radius, 1.0f).audible);
-    CHECK(sound_eval_point(nullptr, grid, nullptr, src, ear, n.radius,
-                           kInvestigateHearing)
+    CHECK(!sound_eval_point(nullptr, grid, nullptr, src, ear, n.levelDb, 1.0f, kBodyBandHz)
+               .audible);
+    CHECK(sound_eval_point(nullptr, grid, nullptr, src, ear, n.levelDb, 1.2f, kBodyBandHz)
               .audible);
 
     // Layer scoping: the same position on another layer hears nothing at all.
     const vec3 at{2, 10, 4};
-    CHECK(sound_loudest_heard(nullptr, grid, nullptr, f, 0, at, 1.0f, 0, 0) != nullptr);
-    CHECK(sound_loudest_heard(nullptr, grid, nullptr, f, 1, at, 1.0f, 0, 0) == nullptr);
+    CHECK(sound_loudest_heard(nullptr, grid, nullptr, f, 0, at, 1.0f, 0) != nullptr);
+    CHECK(sound_loudest_heard(nullptr, grid, nullptr, f, 1, at, 1.0f, 0) == nullptr);
 
-    // Severity gate, and the self-filter. A monster must not investigate its own
-    // muzzle: 13 of the 69 kinds shoot.
-    CHECK(sound_loudest_heard(nullptr, grid, nullptr, f, 0, at, 1.0f, 4, 0) == nullptr);
+    // The self-filter. A monster must not investigate its own muzzle.
     NoiseField g;
     CHECK(noise_publish(g, 0, at, p, 99u) != 0);
-    CHECK(sound_loudest_heard(nullptr, grid, nullptr, g, 0, at, 1.0f, 0, 99u) == nullptr);
-    CHECK(sound_loudest_heard(nullptr, grid, nullptr, g, 0, at, 1.0f, 0, 98u) != nullptr);
+    CHECK(sound_loudest_heard(nullptr, grid, nullptr, g, 0, at, 1.0f, 99u) == nullptr);
+    CHECK(sound_loudest_heard(nullptr, grid, nullptr, g, 0, at, 1.0f, 98u) != nullptr);
 
-    // Louder wins over nearer. A severity-4 rifle at the edge of its radius beats a
-    // severity-2 crate underfoot: severity*10 dominates nearness*8 by construction.
+    // Loudest AT THE LISTENER wins: a 125 dB shot 22 m off arrives at 98 dB and beats a
+    // 65 dB crate underfoot; a 70 dB crate 22 m off loses to the same crate underfoot.
     NoiseField h;
-    NoiseProfile crate = sound_noise(SoundRow::CrateOpen);
-    NoiseProfile rifle;
-    rifle.radius = 24.0f;
-    rifle.ttlMs = 2800;
-    rifle.severity = 4;
-    rifle.sound = SoundRow::Shot;
+    NoiseProfile crate = p;
+    crate.levelDb = 65.0f;
+    NoiseProfile rifle = p;
+    rifle.levelDb = 125.0f;
     const std::uint32_t crateId = noise_publish(h, 0, vec3{40, 40, 2}, crate, 0);
     const std::uint32_t rifleId = noise_publish(h, 0, vec3{62, 40, 2}, rifle, 0);
     CHECK(crateId != 0 && rifleId != 0);
+    SoundEval pickEv{};
     const Noise* pick =
-        sound_loudest_heard(nullptr, grid, nullptr, h, 0, vec3{40, 40, 2}, 1.0f, 2, 0);
+        sound_loudest_heard(nullptr, grid, nullptr, h, 0, vec3{40, 40, 2}, 1.0f, 0, &pickEv);
     CHECK(pick != nullptr);
     if (pick) CHECK(pick->id == rifleId);
-}
-
-static void test_noise_weapon_profiles() {
-    int loudEnoughToBeatSight = 0, badNoise = 0;
-    float minR = 1e9f, maxR = -1e9f;
-    for (std::size_t i = 0; i < kRangedCount; ++i) {
-        const NoiseProfile p = weapon_fire_noise(kRangedTable[i]);
-        CHECK_LOOP(badNoise, p.sound == SoundRow::Shot);
-        CHECK_LOOP(badNoise, p.ttlMs == sound_def(SoundRow::Shot).lifeMs);
-        CHECK_LOOP(badNoise, p.radius >= 9.0f && p.radius <= sound_def(SoundRow::Shot).radius);
-        CHECK_LOOP(badNoise, p.severity >= 2 && p.severity <= 4);
-        // The banding must agree with the radius it was derived from.
-        if (p.radius >= 21.0f) CHECK_LOOP(badNoise, p.severity == 4);
-        else if (p.radius >= 13.0f) CHECK_LOOP(badNoise, p.severity == 3);
-        else CHECK_LOOP(badNoise, p.severity == 2);
-        if (p.radius < minR) minR = p.radius;
-        if (p.radius > maxR) maxR = p.radius;
-        // Audible beyond the 20 m sight radius once the investigation bonus applies:
-        // that band is the ONLY place "heard but not seen" can happen.
-        if (p.radius * kInvestigateHearing > kAggroRadius) ++loudEnoughToBeatSight;
-    }
-    CHECK(badNoise == 0);
-    std::printf("noise: %zu guns, radius %.1f..%.1f m, %d of %zu audible past the "
-                "%.0f m sight radius\n", kRangedCount, minR, maxR,
-                loudEnoughToBeatSight, kRangedCount, kAggroRadius);
-    // At least the heavy rifles must clear it, or the primitive cannot be shown to do
-    // anything sight does not already do.
-    CHECK(loudEnoughToBeatSight > 0);
-
+    CHECK(std::fabs(pickEv.heardDb - (125.0f - 20.0f * std::log10(22.0f))) < 0.1f);
+    NoiseField q;
+    NoiseProfile farCrate = p;
+    farCrate.levelDb = 70.0f;
+    const std::uint32_t nearId = noise_publish(q, 0, vec3{40, 40, 2}, crate, 0);
+    CHECK(noise_publish(q, 0, vec3{62, 40, 2}, farCrate, 0) != 0);
+    const Noise* nearPick =
+        sound_loudest_heard(nullptr, grid, nullptr, q, 0, vec3{40, 40, 2}, 1.0f, 0);
+    CHECK(nearPick != nullptr);
+    if (nearPick) CHECK(nearPick->id == nearId);
 }
 
 namespace noise_detail {
@@ -728,11 +678,10 @@ inline Entity spawn_person(Registry& reg, NpcPool& pool, LayerId layer,
     return e;
 }
 
-inline NoiseProfile loud_profile(float radius) {
+inline NoiseProfile loud_profile() {
     NoiseProfile p;
-    p.radius = radius;
+    p.levelDb = 100.0f;
     p.ttlMs = 60000;
-    p.severity = 4;
     p.sound = SoundRow::Shot;
     return p;
 }
@@ -856,7 +805,7 @@ static void test_noise_reaches_velocity_through_the_writer(MacroGrid& grid) {
         CHECK(v.z == sentinel.z);
     }
 
-    const NoiseProfile loud = loud_profile(30.0f);
+    const NoiseProfile loud = loud_profile();
     CHECK(noise_publish(f, 0, vec3{at.x - 10.0f, at.y, at.z}, loud, 0) != 0);
     PerceiveSum sum;
     const std::uint64_t t0 = 4u * kPerceivePeriod;
@@ -876,7 +825,7 @@ static void test_noise_reaches_velocity_through_the_writer(MacroGrid& grid) {
     CHECK(sum.claimSight == 0u);
     const Senses* sen = reg.try_get<Senses>(m);
     CHECK(sen != nullptr);
-    if (sen != nullptr) CHECK(sen->heardSev == 4u);
+    if (sen != nullptr) CHECK(sen->heardDb > kInvestigateDb);
 
     const std::uint64_t t1 = t0 + 4u * kPerceivePeriod;
     bool wrote = false;
@@ -920,7 +869,7 @@ static void test_noise_passes_the_wall_that_stops_sight(MacroGrid& grid) {
     const Entity prey = spawn_person(reg, pool, 0, preyAt);
     CHECK(prey != entt::null);
 
-    CHECK(noise_publish(f, 0, preyAt, loud_profile(30.0f), 0) != 0);
+    CHECK(noise_publish(f, 0, preyAt, loud_profile(), 0) != 0);
 
     const GravityFrame gf0 = steer_frame_of(nullptr);
     const AABB* mBox = reg.valid(m) ? reg.try_get<AABB>(m) : nullptr;
@@ -959,7 +908,7 @@ static void test_noise_passes_the_wall_that_stops_sight(MacroGrid& grid) {
             CHECK(sen->foe == entt::null);
             CHECK(sen->foeDist < 0.0f);
             CHECK(sen->visible == 0u);
-            CHECK(sen->heardSev == 4u);
+            CHECK(sen->heardDb > kInvestigateDb);
         }
         CHECK(sum.heard >= 1u);
         CHECK(sum.claimNoise >= 1u);
@@ -985,7 +934,7 @@ static void test_noise_passes_the_wall_that_stops_sight(MacroGrid& grid) {
             CHECK(sen->foe == prey);
             CHECK(sen->foeDist > 11.9f && sen->foeDist < 12.1f);
             CHECK(sen->visible == 1u);
-            CHECK(sen->heardSev == 0u);
+            CHECK(sen->heardDb == 0u);
         }
         CHECK(reg.get<const Velocity>(m).v.x > 0.0f);
     }
@@ -1217,7 +1166,7 @@ static void test_noise_pass_cost(MacroGrid& grid) {
     std::printf("[noise] цена: визитов %u, из них слепых %u, маршей %u\n",
                 quietSum.bodies, quietSum.blind, quietSum.rays);
 
-    const NoiseProfile p = loud_profile(48.0f);
+    const NoiseProfile p = loud_profile();
     for (std::size_t i = 0; i < kNoiseCap; ++i)
         noise_publish(f, 0, vec3{static_cast<float>(i * 3), 60.0f, 3.0f}, p, 0);
     CHECK(f.live() == kNoiseCap);
@@ -1255,10 +1204,9 @@ static void test_noise_pass_cost(MacroGrid& grid) {
 
 static void test_noise_all() {
     test_noise_field_bounds();
-    test_noise_weapon_profiles();
+    test_noise_fades();
     {
         MacroGrid grid;
-        test_noise_fades(grid);
         test_noise_overflow_keeps_the_gunshot(grid);
         test_noise_hearing_geometry(grid);
         test_noise_stagger_matches_wander(grid);

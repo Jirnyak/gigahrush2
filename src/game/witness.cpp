@@ -1,5 +1,7 @@
 #include "game/witness.h"
 
+#include <cmath>
+
 #include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
@@ -99,9 +101,10 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         // матрицы — толпа одной фракции гнёт пару один раз за деяние.
         bool rowSeen[kRelFactionCount] = {};
         bool anyWitness = false;
-        const float hearM = static_cast<float>(kVerbHearM[verb]);
-        const float hearCap = hearM < kNoiseRadiusCap ? hearM : kNoiseRadiusCap;
-        const float hearR2 = hearCap * hearCap;
+        const SoundRow deedSound = kVerbSound[verb];
+        const float deedDb = deedSound < SoundRow::Count ? sound_def(deedSound).levelDb : 0.0f;
+        const float hearM = deedDb > 0.0f ? std::pow(10.0f, (deedDb - kHearingFloorDb) / 20.0f) : 0.0f;
+        const float hearR2 = hearM * hearM;
         const float sightR2 = kWitnessSightM * kWitnessSightM;
         auto view = reg.view<const NpcRef, const Transform>();
         for (auto w : view) {
@@ -120,9 +123,9 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
             if (dist2 > hearR2 && dist2 > sightR2) continue;
 
             bool perceived = false;
-            if (hearCap > 0.0f && dist2 <= hearR2)
+            if (hearM > 0.0f && dist2 <= hearR2)
                 perceived = sound_eval_point(sound, world.grid(), subMat, deedPos,
-                                             tr.pos, hearCap, 1.0f)
+                                             tr.pos, deedDb, 1.0f, kBodyBandHz)
                                 .audible;
             if (!perceived && dist2 <= sightR2) {
                 // Глаз свидетеля — один на движок (`body_eye`, Ш2б).

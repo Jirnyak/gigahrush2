@@ -146,6 +146,10 @@ static void test_faction2_all() {
         }
 
         {
+            // крик в голом воздухе слышен через весь тор: вне восприятия его держит бетон
+            for (int y = 0; y < kMacroDim; ++y)
+                for (int z = 0; z < kMacroDim; ++z)
+                    w.grid().fill_cell(35, y, z, kMatConcrete);
             const std::int8_t before = rel.at(kPly, kCit);
             NpcId victim = 0;
             Entity v = make_body(reg, pool, Faction::Citizens, home, 100, victim);
@@ -162,6 +166,9 @@ static void test_faction2_all() {
             CHECK(wt.filed == 0);
             CHECK(chron.live() == 1);
             bus.clear();
+            for (int y = 0; y < kMacroDim; ++y)
+                for (int z = 0; z < kMacroDim; ++z)
+                    w.grid().clear_cell(35, y, z);
         }
 
         {
@@ -323,7 +330,10 @@ static void test_faction2_all() {
         }
 
         {
-            const vec3 deed1{40.0f, 40.0f, 68.0f};   // 64 м от кольца — вне всего
+            const vec3 deed1{40.0f, 40.0f, 68.0f};   // 64 м от кольца и за бетонной плитой
+            for (int x = 0; x < kMacroDim; ++x)
+                for (int y = 0; y < kMacroDim; ++y)
+                    w.grid().fill_cell(x, y, 18, kMatConcrete);
             NpcId ownEye = 0;
             make_body(reg, pool, Faction::Liquidators,
                       vec3{deed1.x + 2.0f, deed1.y, deed1.z}, 100, ownEye);
@@ -340,6 +350,9 @@ static void test_faction2_all() {
             CHECK(wt.changes == 0);
             CHECK(rel.at(kLiq, kCit) == before);
             bus.clear();
+            for (int x = 0; x < kMacroDim; ++x)
+                for (int y = 0; y < kMacroDim; ++y)
+                    w.grid().clear_cell(x, y, 18);
         }
 
         {

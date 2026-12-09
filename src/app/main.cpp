@@ -3836,10 +3836,13 @@ int main(int argc, char** argv) {
                 game::sound_field_stats_take(nav.sound_field());
             std::fprintf(stderr,
                          "[звук] t=%llu за 10 с: оценок слуха %u, %.2f мс; "
-                         "Дейкстра шумов %u (из кеша %u), точек %u (из кеша %u)\n",
+                         "Дейкстра шумов %u (из кеша %u), точек %u (из кеша %u); "
+                         "лучей стен %u (%.0f вокселей на луч), из памяти %u\n",
                          static_cast<unsigned long long>(simTick), ss.evals,
                          static_cast<double>(ss.evalNs) * 1.0e-6, ss.noiseRuns,
-                         ss.noiseHits, ss.pointRuns, ss.pointHits);
+                         ss.noiseHits, ss.pointRuns, ss.pointHits, ss.wallRays,
+                         ss.wallRays ? static_cast<double>(ss.wallVoxels) / ss.wallRays : 0.0,
+                         ss.wallMemoHits);
         }
 
         const auto profNavT0 = prof_now();
@@ -8480,16 +8483,15 @@ int main(int argc, char** argv) {
                               stack.layer(activeLayer).subfields().find<CellType>(
                                   kSubMaterialName),
                               noiseField, activeLayer, reg.get<Transform>(player).pos,
-                              1.0f, 0, game::kNoiseAnonActor, &hudEar)
+                              1.0f, game::kNoiseAnonActor, &hudEar)
                         : nullptr;
-                const float nd = hudEar.effectiveDistM;
                 if (ln)
                     ImGui::TextColored(ImVec4(0.98f, 0.79f, 0.55f, 1.0f),
-                                       "NOISE %s sev%u  %.1f m of %.0f  %.2f s left"
+                                       "NOISE %s %.0f dB  %.1f m, here %.0f dB  %.2f s left"
                                        "  | %u live, %u investigating",
                                        game::noise_source_name(
                                            static_cast<game::NoiseSource>(ln->source)),
-                                       ln->severity, nd, ln->radius,
+                                       ln->levelDb, hudEar.pathM, hudEar.heardDb,
                                        ln->ttlMs * 0.001f,
                                        static_cast<unsigned>(noiseField.live()),
                                        heardMobs);

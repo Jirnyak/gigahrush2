@@ -104,8 +104,7 @@ int AudioMixer::active_voice_count() const {
 }
 
 int AudioMixer::play_spatial_sound(std::uint8_t row, const vec3& pos, float gain,
-                                   float level, float refDist, float maxDist,
-                                   std::uint32_t noiseId) {
+                                   float level, float sourceDb, std::uint32_t noiseId) {
     if (row >= game::kSoundCount || !(gain > 1e-4f)) return -1;
 
     int bestSlot = -1;
@@ -131,8 +130,7 @@ int AudioMixer::play_spatial_sound(std::uint8_t row, const vec3& pos, float gain
     v.pos = pos;
     v.gain = gain;
     v.level = level;
-    v.refDist = refDist;
-    v.maxDist = maxDist;
+    v.sourceDb = sourceDb;
     v.noiseId = noiseId;
     v.row = row;
     v.active = true;
@@ -360,20 +358,10 @@ void AudioMixer::mix_frames(float* outStereo, int numFrames,
     for (int vIdx = 0; vIdx < kMaxSpatialVoices; ++vIdx) {
         SpatialVoice& v = voices_[vIdx];
         if (!v.active) continue;
-        if (v.acoustic.valid) {
-            spatial_pan_gain(listenerPos, basis, v.acoustic.apparentPos,
-                             v.acoustic.audible
-                                 ? spatial_distance_gain(v.acoustic.distM, v.refDist,
-                                                         v.acoustic.rangeM)
-                                 : 0.0f,
-                             v.gainL, v.gainR);
-            std::copy(std::begin(v.acoustic.band), std::end(v.acoustic.band), v.band);
-        } else {
-            float dist = 0.0f;
-            spatial_evaluate_geom(listenerPos, basis, v.pos, v.refDist, v.maxDist, v.gainL,
-                                  v.gainR, dist);
-            std::fill(std::begin(v.band), std::end(v.band), 1.0f);
-        }
+        spatial_pan_gain(listenerPos, basis, v.acoustic.apparentPos,
+                         v.acoustic.valid && v.acoustic.audible ? 1.0f : 0.0f, v.gainL,
+                         v.gainR);
+        std::copy(std::begin(v.acoustic.band), std::end(v.acoustic.band), v.band);
     }
 
     int done = 0;

@@ -177,7 +177,7 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
                     std::sqrt(v2), pool.height_mm(id), dt);
                 if ((tick + hash_u32(id)) % period < kEncumbrancePeriod) {
                     NoiseProfile np = sound_noise(SoundRow::Step);
-                    np.radius *= eff.noiseMult;
+                    np.levelDb += 20.0f * std::log10(eff.noiseMult);
                     noise_publish(*noiseField, layer,
                                   view.get<const Transform>(e).pos, np,
                                   noise_actor_token(

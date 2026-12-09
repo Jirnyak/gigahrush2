@@ -11,8 +11,6 @@ inline constexpr float kAudioSampleRate = 48000.0f;
 inline constexpr int kAudioChannels = 2;
 inline constexpr int kAudioBlockFrames = 512;
 inline constexpr int kMaxSpatialVoices = 32;
-inline constexpr float kMaxAudibleDistM = 48.0f;
-inline constexpr float kRefDistanceM = 1.5f;
 
 // 256 samples = 5.33 ms at 48 kHz: the frame of the basis probes the owner judged by ear
 inline constexpr int kBasisHop = 256;
@@ -32,8 +30,6 @@ inline constexpr std::uint32_t kNoClip = 0xFFFFFFFFu;
 
 struct AcousticEval {
     vec3 apparentPos{0.0f, 0.0f, 0.0f};
-    float distM = 0.0f;
-    float rangeM = 0.0f;
     float band[kBasisBands]{};
     bool audible = false;
     bool valid = false;
@@ -43,8 +39,7 @@ struct SpatialVoice {
     vec3 pos{0.0f, 0.0f, 0.0f};
     float gain = 1.0f;
     float level = 0.0f;
-    float refDist = kRefDistanceM;
-    float maxDist = kMaxAudibleDistM;
+    float sourceDb = 0.0f;
     AcousticEval acoustic{};
     std::uint32_t noiseId = 0;
     std::uint32_t serial = 0;

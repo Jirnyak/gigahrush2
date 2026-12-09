@@ -3135,13 +3135,12 @@ static void test_grenade() {
         CHECK(reg.get<Dead>(mob).killer == me);
         CHECK(pool.hp(tid) < myHp0);                 // ...and it cost him too
         CHECK(reg.get<PlayerMelee>(me).kills == 1);  // credited on the one counter
-        // The floor HEARD it: severity 5, the loudest source in the game and the
-        // first thing in the tree to use the top of the band.
+        // The floor HEARD it: one record, named by the blast row.
         CHECK(noise.liveCount == 1);
         int blasts = 0;
         for (const Noise& n : noise.slot)
             if (n.id && static_cast<NoiseSource>(n.source) == NoiseSource::Explosion) {
-                CHECK(n.severity == kNoiseSeverityMax);
+                CHECK(n.sound == static_cast<std::uint8_t>(SoundRow::Blast));
                 ++blasts;
             }
         CHECK(blasts == 1);

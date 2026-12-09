@@ -341,11 +341,11 @@ inline void sight_probe_pass(Registry& reg, const MacroGrid& grid,
         const Transform& tr = reg.get<const Transform>(e);
         if (tr.layer != layer) continue;
         ++p.earsTotal;
+        SoundEval se;
         const Noise* n = sound_loudest_heard(
             sound, grid, subMat, noise, layer, tr.pos, kInvestigateHearing,
-            kInvestigateMinSeverity,
-            noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(e))));
-        if (n == nullptr) continue;
+            noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(e))), &se);
+        if (n == nullptr || !(se.heardDb > kInvestigateDb)) continue;
         ++p.heard;
         const AABB* box = reg.try_get<const AABB>(e);
         const vec3 ear = box != nullptr ? body_eye(tr.pos, box->half, gf) : tr.pos;

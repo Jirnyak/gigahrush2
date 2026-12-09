@@ -1,5 +1,6 @@
 #include "game/perceive.h"
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -144,7 +145,7 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         sen.foe = entt::null;
         sen.foeDist = -1.0f;
         sen.visible = 0;
-        sen.heardSev = 0;
+        sen.heardDb = 0;
         sen.tick = stamp;
 
         Entity offender = entt::null;
@@ -244,25 +245,18 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
 
         const float hearMult = row.hearingMult;
         if (hearMult <= 0.0f) continue;
-        float dist = 0.0f;
-        vec3 apparentPos{0.0f, 0.0f, 0.0f};
-        const Noise* n = nullptr;
         const std::uint32_t listenerActor =
             noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(e)));
-        {
-            SoundEval se;
-            n = sound_loudest_heard(
-                sound, grid, subMat, noise, layer, pos, hearMult,
-                kInvestigateMinSeverity, listenerActor, &se);
-            if (n != nullptr) {
-                dist = se.effectiveDistM;
-                apparentPos = se.apparentPos;
-            }
-        }
+        SoundEval se;
+        const Noise* n = sound_loudest_heard(sound, grid, subMat, noise, layer, pos,
+                                             hearMult, listenerActor, &se);
         if (n == nullptr) continue;
         ++out.heard;
-        sen.heardSev = n->severity;
+        sen.heardDb = static_cast<std::uint8_t>(std::clamp(std::lround(se.heardDb), 1L, 255L));
         if (immobile || human) continue;
+        if (!(se.heardDb > kInvestigateDb)) continue;
+        const float dist = se.pathM;
+        const vec3 apparentPos = se.apparentPos;
         if (dist <= kInvestigateArriveRadius) {
             if (steer_claim(reg, e, tick, SteerRank::Noise, target_hold()))
                 ++out.claimNoise;

@@ -32,11 +32,12 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VERBS_CSV = os.path.join(REPO, "data", "verbs.csv")
+SOUNDS_CSV = os.path.join(REPO, "data", "sounds.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "verb_table.h")
 
 EXPECTED_COLS = ["id", "name", "patience_e3", "need", "demand_weight_e3",
                  "demand_floor_e3", "rel_delta", "rep_delta", "turf_mult_e3",
-                 "victim_mult_e3", "hear_m", "xp", "note"]
+                 "victim_mult_e3", "sound", "xp", "note"]
 
 # Битовая маска нужд (lockstep с NeedBit в src/game/needs.h — place.cpp
 # проверяет совпадение static_assert'ами).
@@ -75,7 +76,13 @@ def camel(ident):
     return "".join(p.capitalize() for p in ident.split("_"))
 
 
+def sound_rows():
+    with open(SOUNDS_CSV, newline="", encoding="utf-8") as f:
+        return [(r["id"] or "").strip() for r in csv.DictReader(f)]
+
+
 def main():
+    sounds = sound_rows()
     with open(VERBS_CSV, newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         if reader.fieldnames != EXPECTED_COLS:
@@ -104,6 +111,11 @@ def main():
         # СПРОС ОТ НУЖД (У1.9): маска NeedBit, вес (x1000) и пол спроса.
         # Новая строка глагола с нуждой получает спрос без правки C++.
         row["_need_mask"] = parse_need_mask(vid, row["need"])
+        # ЗВУК ДЕЯНИЯ: имя строки sounds.csv; свидетель слышит её судьёй слуха. Пусто — деяние беззвучно.
+        snd = (row["sound"] or "").strip()
+        if snd and snd not in sounds:
+            die("%r: sound %r is not a row of sounds.csv" % (vid, snd))
+        row["_sound"] = "SoundRow::%s" % camel(snd) if snd else "SoundRow::Count"
         # ЦЕНЫ ДЕЯНИЙ (S19.2): новая механика с ценой = правка данных,
         # ноль веток. Диапазоны — узкие рамки от здравого смысла матрицы
         # (int8 в faction_relations) и репутации комнаты (int16).
@@ -113,7 +125,6 @@ def main():
                             ("rep_delta", -1000, 1000),
                             ("turf_mult_e3", 0, 4000),
                             ("victim_mult_e3", 0, 4000),
-                            ("hear_m", 0, 48),
                             # ЦЕНА ОПЫТА деяния (verbs-xp.md О1): u16, 0 = за
                             # глагол опыта не дают.
                             ("xp", 0, 65535)):
@@ -142,6 +153,8 @@ def main():
     w("")
     w("#include <cstddef>")
     w("#include <cstdint>")
+    w("")
+    w("#include \"game/sound_table.h\"")
     w("")
     w("namespace giga::game {")
     w("")
@@ -209,9 +222,10 @@ def main():
         w("    %s,  // %s" % (row["victim_mult_e3"].strip(), row["id"].strip()))
     w("};")
     w("")
-    w("inline constexpr std::uint8_t kVerbHearM[kVerbCount] = {")
+    w("// ЗВУК ДЕЯНИЯ — колонка sound: строка sounds.csv по имени; Count — деяние беззвучно.")
+    w("inline constexpr SoundRow kVerbSound[kVerbCount] = {")
     for row in rows:
-        w("    %s,  // %s" % (row["hear_m"].strip(), row["id"].strip()))
+        w("    %s,  // %s" % (row["_sound"], row["id"].strip()))
     w("};")
     w("")
     w("// ЦЕНА ОПЫТА деяния (markoaudit/plans/verbs-xp.md О1) — колонка xp. База до")

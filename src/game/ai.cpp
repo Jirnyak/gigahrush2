@@ -15,6 +15,7 @@
 #include "game/needs.h"
 #include "game/combat.h"
 #include "game/equip.h"
+#include "game/investigate.h"
 #include "game/noise.h"
 #include "game/patrol.h"
 #include "game/perceive.h"
@@ -507,11 +508,9 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
             if (const Senses* sen = reg.try_get<Senses>(e)) {
                 p.visibleHostiles = static_cast<float>(sen->visible);
                 p.threatDistance = sen->foeDist;
-                if (sen->heardSev > 0u) {
-                    const float heard = static_cast<float>(sen->heardSev) /
-                                        static_cast<float>(kNoiseSeverityMax);
-                    p.gunfire = heard > 1.0f ? 1.0f : heard;
-                }
+                if (sen->heardDb > 0u)
+                    p.gunfire = giga::clamp01((static_cast<float>(sen->heardDb) - kInvestigateDb) /
+                                              (kPainDb - kInvestigateDb));
                 if (sen->foe != entt::null && reg.valid(sen->foe) &&
                     !reg.any_of<Dead, Corpse>(sen->foe)) {
                     foeEnt = sen->foe;
