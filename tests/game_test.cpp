@@ -199,7 +199,6 @@ inline std::uint32_t swing_hand(Registry& reg, NpcPool& pool, LayerId layer,
 #include "suite_run_cycle.inl"
 #include "suite_session.inl"
 #include "suite_controller_pose.inl"
-#include "suite_effects_ops.inl"
 #include "suite_isotropy.inl"
 #include "suite_floor_modules.inl"
 static void test_inventory() {
@@ -4662,7 +4661,6 @@ int main() {
     test_run_cycle_all();
     test_session_all();
     test_controller_pose_all();
-    test_effects_ops_all();
     test_isotropy_all();
     test_floor_modules_all();
 

@@ -1,6 +1,5 @@
 #pragma once
 
-#include <bit>
 #include <cstdint>
 
 #include "core/math.h"
@@ -23,25 +22,6 @@ inline void deed_publish(EventBus& bus, VerbId verb, Entity actor, NpcHandle vic
     deed_publish(bus, verb, actor, victim, pos, tick, kVerbXp[verb]);
 }
 
-inline constexpr std::uint32_t kDeedValuedXpCap = 25u;
-
-inline std::uint32_t deed_xp_from_value(std::uint32_t valueRub) {
-    if (valueRub == 0u) return 0u;
-    const std::uint32_t raw = static_cast<std::uint32_t>(std::bit_width(valueRub));
-    return raw > kDeedValuedXpCap ? kDeedValuedXpCap : raw;
-}
-
-inline void deed_publish_valued(EventBus& bus, VerbId verb, Entity actor, NpcHandle victim,
-                                const vec3& pos, std::uint64_t tick, std::uint32_t valueRub) {
-    if (verb >= kVerbCount) return;
-    const std::uint32_t base = kVerbXp[verb];
-    const std::uint32_t xp = base > 0u ? base : deed_xp_from_value(valueRub);
-    deed_publish(bus, verb, actor, victim, pos, tick, xp);
-}
-
-inline bool deed_has_verb(const Event& ev, VerbId verb) {
-    return ev.type == EventType::Deed && static_cast<std::uint8_t>(ev.c >> 24) == verb;
-}
 
 // Декодер слова `c` — глагол и макро-клетка места.
 inline std::uint8_t deed_verb(std::uint32_t c) {

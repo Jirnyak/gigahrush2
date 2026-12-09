@@ -24,12 +24,6 @@ std::uint32_t scale_deed_xp(std::uint32_t base, float mult) {
 
 } // namespace
 
-std::uint32_t deed_xp_preview(const Registry& reg, Entity actor, std::uint32_t baseXp,
-                              std::uint64_t tick) {
-    if (baseXp == 0u || actor == entt::null || !reg.valid(actor)) return 0u;
-    const float total = body_quantity_total(reg, actor, Quantity::Xp, tick);
-    return scale_deed_xp(baseXp, total);
-}
 
 XpTick deed_xp_step(Registry& reg, NpcPool& pool, const EventBus& bus) {
     XpTick out;

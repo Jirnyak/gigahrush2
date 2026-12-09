@@ -137,26 +137,5 @@ int equipped_intact_index(const Inventory& inv, const Equipped& eq, EquipSlot sl
     return slot_is_ruined(inv.slots[idx]) ? -1 : idx;
 }
 
-bool recharge_slot(ItemSlot& s, std::uint16_t amount) {
-    if (!item_valid(s.item) || s.count == 0 || amount == 0) return false;
-    const std::uint16_t cap = item_charge_max(s.item);
-    if (cap == 0) return false;
-    const std::uint16_t cur = charge_of(s);
-    if (cur >= cap) return false;
-    const std::uint32_t next = static_cast<std::uint32_t>(cur) + static_cast<std::uint32_t>(amount);
-    s.charge = static_cast<std::uint16_t>(next > cap ? cap : next);
-    return true;
-}
-
-std::int8_t equipped_channel_resist(const Inventory& inv, const Equipped& eq,
-                                    std::uint8_t channel) {
-    if (channel >= kItemResistChannels) return 0;
-    const int idx = equipped_index(inv, eq, EquipSlot::Armor);
-    if (idx < 0) return 0;
-    const ItemSlot& s = inv.slots[idx];
-    const std::int8_t base = item_def(s.item).resist[channel];
-    if (base == 0) return 0;
-    return wear_resist_scale(base, wear255(s.item, s.charge));
-}
 
 } // namespace giga::game

@@ -100,7 +100,6 @@ guide_step          L7   # писатель guide_step (S33 п.4)
 impact              L7   # потребитель факта Impact
 inventory_give      L7
 investigate         L7
-item_ops            L7   # операции предмета ПР2: grant/transform/recharge
 look                L7
 look_step           L7   # проход look_step (S33 п.4)
 loot                L7

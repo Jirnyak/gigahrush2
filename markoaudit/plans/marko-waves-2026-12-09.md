@@ -232,7 +232,8 @@
 | стекло в полупроходе света `84f5c588` (ВЫСОКАЯ) | А | обёртки `#ifndef GIGA_LIGHT_HALF` у среды глаза, прохода стекла и газа сняты: полупроход снова идёт сквозь стекло; полный кадр SPIR-V байт в байт; на улице этажа 6 меняются только окна (52 504 пикселя) |
 | В-1 | В | код К3–К5 и `desire_on_death` снесены; 33 строки перков — спорное |
 | В-2 | В | модуль очередей К7 снесён (очереди, `economy_drain_queues`, `CraftInvLookup`, `barter_terms_adjusted`, литералы износа, их тесты); четыре операции — заявками оболочки в сим-тике прямыми дверями; износ как множитель стоимости — следующий шаг |
-| В-3 … В-6 | В | открыт |
+| В-6 `f8ef2fe6` | В | снесены `item_ops` (ПР2 своей формой, 0 вызовов, recharge — дубль `act_fill`), `effect_remove`/`effect_clear_quantity`/`effect_eval`/`effect_active`/`effect_mitigated`/`effect_remaining_ticks`/`effect_by_string`/`body_quantity_total`, `deed_xp_preview`, `deed_has_verb`, опыт из цены (`deed_publish_valued`), `recharge_slot`, `equipped_channel_resist`, тест `suite_effects_ops.inl`; оставлены свёртка надетого в `body_quantity`, «надето = целая вещь», множитель опыта, граница `deed_publish`, строки CSV |
+| В-3 … В-6 (прочее) | В | открыт |
 | `bbcb1988` печь `home` | В | копия `bake_zone_nav_cancelable` без `bake_zone_home` снята, оба пути перепечки снова зовут `bake_zone_nav` (откат `d4d98811` в игре устранён); остальное `bbcb1988` — линии А |
 | Б-1 | Б | снесено: модуль, генератор, `networks.csv`, проводка, тесты и проба `net` |
 | Б-2 … Б-8 | Б | открыт |

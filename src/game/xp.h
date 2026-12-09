@@ -23,8 +23,6 @@ struct XpTick {
 // строке пула, поэтому рост максимума при уровне кладётся туда же.
 XpTick deed_xp_step(Registry& reg, NpcPool& pool, const EventBus& bus);
 
-std::uint32_t deed_xp_preview(const Registry& reg, Entity actor, std::uint32_t baseXp,
-                              std::uint64_t tick);
 
 inline constexpr std::size_t kRankTop = 5;
 struct RankEntry {

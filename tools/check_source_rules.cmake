@@ -1931,7 +1931,7 @@ set(GIGA_TEST_FILES
     suite_budgets.inl suite_chronicle.inl suite_clearance.inl
     suite_climb.inl suite_content.inl suite_controller_pose.inl suite_craft.inl suite_deathcause.inl
     suite_destruct.inl suite_diffusion.inl suite_doors.inl
-    suite_economy.inl suite_effects_ops.inl suite_eventsweb.inl suite_faction2.inl suite_floor_modules.inl suite_floorcatalog.inl
+    suite_economy.inl suite_eventsweb.inl suite_faction2.inl suite_floor_modules.inl suite_floorcatalog.inl
     suite_geomwriter.inl suite_gravity_regimes.inl suite_isotropy.inl suite_keybind.inl
     suite_kray.inl suite_lightbake.inl suite_lightvis.inl suite_loottable.inl
     suite_macrosim.inl suite_needs.inl suite_noise.inl
