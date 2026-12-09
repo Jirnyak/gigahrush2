@@ -2668,13 +2668,8 @@ int main(int argc, char** argv) {
     };
     // Половина «покинуть этаж» — общая для синхронной поездки (do_ride) и
     // лифтовой машины (elevators-2x2.md): записи мира, файл этажа, AIMEM.
-    auto leave_current_floor = [&]() {
+    auto leave_current_floor = [&](LayerId leaveLayer) {
         land_armed_autosave();
-        const LayerId leaveLayer =
-            reg.valid(player)
-                ? reg.get<Transform>(player).layer
-                : (activeLayer != kInvalidLayer ? activeLayer
-                                                : static_cast<LayerId>(0));
         sync_seam(leaveLayer, false);
         {
             game::FloorEntityState ents;
@@ -2818,12 +2813,53 @@ int main(int argc, char** argv) {
     int liftDst = 0;
     int liftHub = -1;
     std::uint64_t liftT0 = 0; // сим-тик старта: строка [lift] ride + иллюзия
-    auto arrive_after_ride = [&](game::RideResult ride, int landHub) -> bool {
+    auto lift_cabin_coord = [&](int floorNo, int hub) -> std::uint8_t {
+        const game::FloorSpec* sp = spec_for_floor(floorNo);
+        if (hub < 0 || sp == nullptr) return game::kArrivalCoord;
+        return static_cast<std::uint8_t>(
+            game::lift_entrance(sp->kind, floorNo, hub,
+                                streamer.floor_seed_of(registry, floorNo))
+                .h);
+    };
+    // порядок — ловушка: этаж отправления пишется после ухода груза кабины и до переобъявления комнат, назначение готовится до прибытия груза
+    auto lift_swap = [&](int dst, int hub) -> game::RideResult {
+        const int fromFloor = currentFloor;
+        const LayerId fromLayer = activeLayer;
+        const LayerId dstLayer = registry.layer_at(dst);
+        game::RideResult ride;
+        ride.player = player;
+        ride.floor = fromFloor;
+        ride.layer = fromLayer;
+        static game::CabinCargo cargo;
+        if (dstLayer == kInvalidLayer || dstLayer == fromLayer ||
+            !streamer.cabin_depart(stack, registry, reg, pool, player,
+                                   fromFloor, hub,
+                                   lift_cabin_coord(fromFloor, hub), cargo))
+            return ride;
+        leave_current_floor(fromLayer);
+        const game::FloorSpec* fromSpec = currentSpec;
+        currentFloor = dst;
+        currentSpec = spec_for_floor(dst);
+        arrive_refresh(dstLayer);
+        currentFloor = fromFloor;
+        currentSpec = fromSpec;
+        ride = streamer.cabin_arrive(stack, registry, reg, pool, cargo, dst,
+                                     hub, lift_cabin_coord(dst, hub));
+        streamer.keep_only(stack, registry, reg, pool, dst);
+        std::fprintf(stderr,
+                     "[lift] кабина %d -> %d (хаб %d): груз %zu (тел %u, прочего "
+                     "%u); этаж %d записан со своего слоя %u\n",
+                     fromFloor, dst, hub, cargo.e.size(), ride.movedBodies,
+                     ride.movedOther, fromFloor, static_cast<unsigned>(fromLayer));
+        return ride;
+    };
+    auto arrive_after_ride = [&](game::RideResult ride, int landHub,
+                                 bool refreshed = false) -> bool {
         const auto t0 = std::chrono::steady_clock::now();
         const LayerId nl = arrive_head(ride, landHub);
         if (nl == kInvalidLayer) return false;
         const auto t1 = std::chrono::steady_clock::now();
-        arrive_refresh(nl);
+        if (!refreshed) arrive_refresh(nl);
         const auto t2 = std::chrono::steady_clock::now();
         arrive_doors_nav(nl);
         const auto t3 = std::chrono::steady_clock::now();
@@ -2866,11 +2902,13 @@ int main(int argc, char** argv) {
         // instead of spawning a second player.
         game::NpcId pid = reg.valid(player) ? reg.get<game::NpcRef>(player).id
                                             : game::kInvalidNpc;
-        leave_current_floor();
-        game::RideResult ride =
-            streamer.teleport(stack, registry, reg, pool, player, currentFloor,
-                              target, game::kArrivalCoord, pid, landHub);
-        return arrive_after_ride(ride, landHub);
+        streamer.ensure_loaded(stack, registry, reg, pool, target, pid);
+        const game::RideResult ride = lift_swap(target, landHub);
+        if (!ride.moved) {
+            streamer.keep_only(stack, registry, reg, pool, currentFloor);
+            return false;
+        }
+        return arrive_after_ride(ride, landHub, /*refreshed=*/true);
     };
 
     LayerId liftSwapLayer = kInvalidLayer; // слой шагов посадки (5d)
@@ -4006,22 +4044,18 @@ int main(int argc, char** argv) {
             }
         } else if (liftRide == LiftRide::SwapRefresh) {
             const auto tS = std::chrono::steady_clock::now();
-            const int prevFloor = currentFloor;
-            currentFloor = liftDst;
-            arrive_refresh(liftSwapLayer);
-            currentFloor = prevFloor;
-            const game::FloorSpec* dspec = spec_for_floor(liftDst);
-            const int arriveH =
-                dspec ? game::lift_entrance(
-                            dspec->kind, liftDst, liftHub,
-                            streamer.floor_seed_of(registry, liftDst))
-                            .h
-                      : game::kArrivalCoord;
-            game::RideResult ride = streamer.ride_cabin(
-                stack, registry, reg, pool, player, prevFloor, liftDst,
-                static_cast<std::uint8_t>(arriveH), liftHub);
-            leave_current_floor();
-            streamer.keep_only(stack, registry, reg, pool, liftDst);
+            const game::RideResult ride = lift_swap(liftDst, liftHub);
+            if (!ride.moved) {
+                streamer.keep_only(stack, registry, reg, pool, currentFloor);
+                if (liftHub >= 0 && liftHub < 4 &&
+                    doors.lift[liftHub] != game::kNoPortal)
+                    game::door_open(stack.layer(activeLayer),
+                                    doors.list[doors.lift[liftHub]], doorDirty);
+                std::fprintf(stderr,
+                             "[lift] отказ поездки %d -> %d: ездок не уехал, "
+                             "этаж назначения выгружен\n",
+                             currentFloor, liftDst);
+            }
             liftSwapLayer = arrive_head(ride, liftHub);
             std::fprintf(stderr,
                          "[lift] swap: refresh+cabin %.0f ms (moved %u)\n",
@@ -10427,7 +10461,7 @@ int main(int argc, char** argv) {
                     game::NpcId pid = reg.valid(player)
                                           ? reg.get<game::NpcRef>(player).id
                                           : game::kInvalidNpc;
-                    leave_current_floor();
+                    leave_current_floor(activeLayer);
                     game::RideResult r = streamer.travel(
                         stack, registry, reg, pool, player, currentFloor, -1,
                         game::kArrivalCoord, pid);

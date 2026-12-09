@@ -5,6 +5,7 @@
 #include <type_traits>
 
 #include "game/floor_registry.h"
+#include "world/gravity.h"
 #include "world/lattice.h"
 #include "world/types.h"
 #include "core/wrap.h"
@@ -65,6 +66,23 @@ inline void fast_hub_cell(int hub, std::uint8_t& cx, std::uint8_t& cy) {
     const int iy = (hub / kLiftGridDim) * 2;
     cx = static_cast<std::uint8_t>(lattice_coord(ix));
     cy = static_cast<std::uint8_t>(lattice_coord(iy));
+}
+
+struct CabinCell {
+    std::uint8_t cx = 0;
+    std::uint8_t cy = 0;
+    std::uint8_t cz = 0;
+};
+
+inline CabinCell lift_cabin_cell(const GravityFrame& f, int hub, int coord) {
+    std::uint8_t a = 0, b = 0;
+    fast_hub_cell(hub, a, b);
+    int c[3] = {0, 0, 0};
+    c[f.tanA] = a;
+    c[f.tanB] = b;
+    c[f.axis] = wrapi(coord, kMacroDim);
+    return CabinCell{static_cast<std::uint8_t>(c[0]), static_cast<std::uint8_t>(c[1]),
+                     static_cast<std::uint8_t>(c[2])};
 }
 
 struct FastTravelState {

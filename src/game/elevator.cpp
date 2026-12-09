@@ -98,30 +98,60 @@ quat cabin_frame_rotation(const GravityFrame& fromFrame,
     return quat_normalize(quat_mul(qDst, qFromInv));
 }
 
-RideResult ride_elevator_cabin(Registry& reg, NpcPool& pool,
-                               const FloorRegistry& registry,
-                               int fromFloor, int dstFloor,
-                               CabinCell fromCabin, CabinCell dstCabin,
-                               const GravityFrame& fromFrame,
-                               const GravityFrame& dstFrame,
-                               Entity* outMovedBodies,
-                               std::uint32_t outMovedCap,
-                               std::uint32_t* outMovedWritten) {
-    RideResult r;
-    r.floor = fromFloor;
-    if (outMovedWritten) *outMovedWritten = 0u;
+CabinCell ride_from_cell(const Registry& reg, Entity rider, int hub,
+                         std::uint8_t coord, const GravityFrame& frame) {
+    if (hub >= 0 && hub < kFastHubsPerFloor)
+        return lift_cabin_cell(frame, hub, coord);
+    CabinCell c{};
+    if (const Transform* tr = reg.try_get<const Transform>(rider)) {
+        c.cx = cell_of_body(tr->pos.x);
+        c.cy = cell_of_body(tr->pos.y);
+        c.cz = cell_of_body(tr->pos.z);
+    }
+    return c;
+}
 
-    const LayerId fromLayer = registry.layer_at(fromFloor);
-    const LayerId dstLayer = registry.layer_at(dstFloor);
-    r.layer = fromLayer;
-    if (dstFloor == fromFloor) return r;
-    if (fromLayer == kInvalidLayer || dstLayer == kInvalidLayer) return r;
-    if (fromLayer == dstLayer) return r;
+CabinCell ride_to_cell(CabinCell from, int hub, std::uint8_t coord,
+                       const GravityFrame& frame) {
+    if (hub >= 0 && hub < kFastHubsPerFloor)
+        return lift_cabin_cell(frame, hub, coord);
+    set_cell_axis(from, frame.axis, coord);
+    return from;
+}
 
-    const vec3 fromCentre = cabin_centre(fromCabin);
-    const vec3 dstCentre = cabin_centre(dstCabin);
-    const bool sameFrame = same_gravity_frame(fromFrame, dstFrame);
-    const quat qDelta = cabin_frame_rotation(fromFrame, dstFrame);
+bool cabin_depart(Registry& reg, const NpcPool& pool, LayerId fromLayer,
+                  CabinCell from, const GravityFrame& fromFrame, bool sweep,
+                  Entity rider, CabinCargo& out) {
+    out.e.clear();
+    out.clampToCabin.clear();
+    out.from = from;
+    out.frame = fromFrame;
+    out.rider = entt::null;
+    if (fromLayer == kInvalidLayer) return false;
+    if (rider != entt::null) {
+        if (!reg.valid(rider)) return false;
+        const Transform* tr = reg.try_get<const Transform>(rider);
+        if (tr == nullptr || tr->layer != fromLayer) return false;
+        if (const NpcRef* ref = reg.try_get<const NpcRef>(rider))
+            if (ref->id == kInvalidNpc || !npc_ref_current(pool, *ref))
+                return false;
+    }
+    const auto anchored = [&](Entity e) {
+        return reg.any_of<StaticPropTag, AnchorCarrierTag>(e);
+    };
+    const auto take = [&](Entity e, bool root) {
+        reg.get<Transform>(e).layer = kInvalidLayer;
+        out.e.push_back(e);
+        out.clampToCabin.push_back(root ? 1u : 0u);
+    };
+
+    for (auto e : reg.view<Transform>()) {
+        if (anchored(e) || reg.any_of<CarriedBy, BodySegment>(e)) continue;
+        const Transform& tr = reg.get<const Transform>(e);
+        if (tr.layer != fromLayer) continue;
+        if (e == rider || (sweep && in_cabin(tr.pos, from))) take(e, true);
+    }
+    out.rider = rider;
 
     // Мировой якорь связи (jl.b == null) держит геометрию покинутого этажа — рвём до переноса
     for (;;) {
@@ -131,8 +161,7 @@ RideResult ride_elevator_cabin(Registry& reg, NpcPool& pool,
             const JointLink& jl = reg.get<const JointLink>(link);
             if (jl.b != entt::null || !reg.valid(jl.a)) continue;
             const Transform* tr = reg.try_get<const Transform>(jl.a);
-            if (!tr || tr->layer != fromLayer || !in_cabin(tr->pos, fromCabin))
-                continue;
+            if (!tr || tr->layer != kInvalidLayer) continue;
             staleLinks[staleN++] = link;
             if (staleN == 32u) break;
         }
@@ -140,6 +169,51 @@ RideResult ride_elevator_cabin(Registry& reg, NpcPool& pool,
             if (reg.valid(staleLinks[i])) reg.destroy(staleLinks[i]);
         if (staleN < 32u) break;
     }
+
+    for (auto e : reg.view<const CarriedBy, Transform>()) {
+        if (anchored(e)) continue;
+        const Transform& tr = reg.get<const Transform>(e);
+        if (tr.layer != fromLayer) continue;
+        const CarriedBy& cb = reg.get<const CarriedBy>(e);
+        bool follow = false;
+        if (cb.carrier != entt::null && reg.valid(cb.carrier)) {
+            const Transform* ct = reg.try_get<const Transform>(cb.carrier);
+            follow = ct != nullptr && ct->layer == kInvalidLayer;
+        } else {
+            follow = sweep && in_cabin(tr.pos, from);
+        }
+        if (follow) take(e, false);
+    }
+
+    for (auto e : reg.view<const BodySegment, Transform>()) {
+        if (anchored(e)) continue;
+        const Transform& tr = reg.get<const Transform>(e);
+        if (tr.layer != fromLayer) continue;
+        const BodySegment& bs = reg.get<const BodySegment>(e);
+        if (bs.root == entt::null || !reg.valid(bs.root)) continue;
+        const Transform* rt = reg.try_get<const Transform>(bs.root);
+        if (rt != nullptr && rt->layer == kInvalidLayer) take(e, false);
+    }
+    return true;
+}
+
+RideResult cabin_arrive(Registry& reg, NpcPool& pool, const CabinCargo& cargo,
+                        int dstFloor, LayerId dstLayer, CabinCell dst,
+                        const GravityFrame& dstFrame, Entity* outMovedBodies,
+                        std::uint32_t outMovedCap,
+                        std::uint32_t* outMovedWritten) {
+    RideResult r;
+    r.player = cargo.rider;
+    r.floor = dstFloor;
+    r.layer = dstLayer;
+    if (outMovedWritten) *outMovedWritten = 0u;
+    if (dstLayer == kInvalidLayer) return r;
+
+    const GravityFrame& fromFrame = cargo.frame;
+    const vec3 fromCentre = cabin_centre(cargo.from);
+    const vec3 dstCentre = cabin_centre(dst);
+    const bool sameFrame = same_gravity_frame(fromFrame, dstFrame);
+    const quat qDelta = cabin_frame_rotation(fromFrame, dstFrame);
 
     std::uint32_t written = 0u;
     auto map_point = [&](const vec3& pos, bool clampLocal) -> vec3 {
@@ -153,9 +227,11 @@ RideResult ride_elevator_cabin(Registry& reg, NpcPool& pool,
         return wrap_pos(dstCentre + rotated, kWorldExtent);
     };
 
-    auto transfer_entity = [&](Entity e, bool clampLocal) {
+    for (std::size_t i = 0; i < cargo.e.size(); ++i) {
+        const Entity e = cargo.e[i];
+        if (!reg.valid(e)) continue;
         Transform& tr = reg.get<Transform>(e);
-        tr.pos = map_point(tr.pos, clampLocal);
+        tr.pos = map_point(tr.pos, cargo.clampToCabin[i] != 0u);
         tr.layer = dstLayer;
 
         if (Velocity* v = reg.try_get<Velocity>(e)) *v = Velocity{};
@@ -180,11 +256,11 @@ RideResult ride_elevator_cabin(Registry& reg, NpcPool& pool,
         if (GravityAffected* ga = reg.try_get<GravityAffected>(e))
             ga->grounded = false;
         if (BodyParts* bp = reg.try_get<BodyParts>(e)) {
-            for (std::uint8_t i = 0u; i < bp->count; ++i) {
-                bp->part[i].pos = map_point(bp->part[i].pos, false);
+            for (std::uint8_t k = 0u; k < bp->count; ++k) {
+                bp->part[k].pos = map_point(bp->part[k].pos, false);
                 if (!sameFrame)
-                    bp->part[i].q =
-                        quat_normalize(quat_mul(qDelta, bp->part[i].q));
+                    bp->part[k].q =
+                        quat_normalize(quat_mul(qDelta, bp->part[k].q));
             }
         }
         reg.remove<Impact>(e);
@@ -203,47 +279,39 @@ RideResult ride_elevator_cabin(Registry& reg, NpcPool& pool,
             ++r.movedOther;
         }
         ++r.movedTotal;
-    };
-
-    for (auto e : reg.view<Transform>()) {
-        if (reg.all_of<StaticPropTag>(e)) continue;
-        if (reg.any_of<CarriedBy, BodySegment>(e)) continue;
-        const Transform& tr = reg.get<const Transform>(e);
-        if (tr.layer != fromLayer) continue;
-        if (!in_cabin(tr.pos, fromCabin)) continue;
-        transfer_entity(e, true);
-    }
-
-    for (auto e : reg.view<const CarriedBy, Transform>()) {
-        if (reg.all_of<StaticPropTag>(e)) continue;
-        const Transform& tr = reg.get<const Transform>(e);
-        if (tr.layer != fromLayer) continue;
-        const CarriedBy& cb = reg.get<const CarriedBy>(e);
-        bool follow = false;
-        if (cb.carrier != entt::null && reg.valid(cb.carrier)) {
-            const Transform* ct = reg.try_get<const Transform>(cb.carrier);
-            follow = ct != nullptr && ct->layer == dstLayer;
-        } else {
-            follow = in_cabin(tr.pos, fromCabin);
-        }
-        if (follow) transfer_entity(e, false);
-    }
-
-    for (auto e : reg.view<const BodySegment, Transform>()) {
-        if (reg.all_of<StaticPropTag>(e)) continue;
-        const Transform& tr = reg.get<const Transform>(e);
-        if (tr.layer != fromLayer) continue;
-        const BodySegment& bs = reg.get<const BodySegment>(e);
-        if (bs.root == entt::null || !reg.valid(bs.root)) continue;
-        const Transform* rt = reg.try_get<const Transform>(bs.root);
-        if (rt != nullptr && rt->layer == dstLayer) transfer_entity(e, false);
     }
 
     if (outMovedWritten) *outMovedWritten = written;
-    r.layer = dstLayer;
-    r.floor = dstFloor;
     r.moved = true;
     return r;
+}
+
+RideResult ride_elevator_cabin(Registry& reg, NpcPool& pool,
+                               const FloorRegistry& registry,
+                               int fromFloor, int dstFloor,
+                               CabinCell fromCabin, CabinCell dstCabin,
+                               const GravityFrame& fromFrame,
+                               const GravityFrame& dstFrame,
+                               Entity* outMovedBodies,
+                               std::uint32_t outMovedCap,
+                               std::uint32_t* outMovedWritten) {
+    RideResult r;
+    r.floor = fromFloor;
+    if (outMovedWritten) *outMovedWritten = 0u;
+    const LayerId fromLayer = registry.layer_at(fromFloor);
+    const LayerId dstLayer = registry.layer_at(dstFloor);
+    r.layer = fromLayer;
+    if (dstFloor == fromFloor) return r;
+    if (fromLayer == kInvalidLayer || dstLayer == kInvalidLayer) return r;
+    if (fromLayer == dstLayer) return r;
+
+    CabinCargo cargo;
+    if (!cabin_depart(reg, pool, fromLayer, fromCabin, fromFrame, true,
+                      entt::null, cargo))
+        return r;
+    return cabin_arrive(reg, pool, cargo, dstFloor, dstLayer, dstCabin,
+                        dstFrame, outMovedBodies, outMovedCap,
+                        outMovedWritten);
 }
 
 RideResult ride_elevator(Registry& reg, NpcPool& pool,
@@ -262,31 +330,23 @@ RideResult ride_elevator(Registry& reg, NpcPool& pool,
     if (!tr) return r;
     r.layer = tr->layer;
 
-    if (const NpcRef* ref = reg.try_get<const NpcRef>(rider)) {
-        if (ref->id == kInvalidNpc || !npc_ref_current(pool, *ref)) return r;
-    }
-
     const int dstFloor = fromFloor + dir;
-    if (registry.layer_at(dstFloor) == kInvalidLayer) return r;
+    const LayerId fromLayer = registry.layer_at(fromFloor);
+    const LayerId dstLayer = registry.layer_at(dstFloor);
+    if (dstFloor == fromFloor || dstLayer == kInvalidLayer ||
+        fromLayer == kInvalidLayer || fromLayer == dstLayer)
+        return r;
 
-    const CabinCell fromCabin{
-        cell_of_body(tr->pos.x),
-        cell_of_body(tr->pos.y),
-        cell_of_body(tr->pos.z),
-    };
-    CabinCell dstCabin = fromCabin;
-    set_cell_axis(dstCabin, dstFrame.axis, arrivalCoord);
-    if (landHub >= 0 && landHub < kFastHubsPerFloor) {
-        std::uint8_t hx = 0u, hy = 0u;
-        fast_hub_cell(landHub, hx, hy);
-        set_cell_axis(dstCabin, dstFrame.tanA, hx);
-        set_cell_axis(dstCabin, dstFrame.tanB, hy);
-    }
-
-    RideResult out = ride_elevator_cabin(reg, pool, registry, fromFloor,
-                                         dstFloor, fromCabin, dstCabin,
-                                         fromFrame, dstFrame, outMovedBodies,
-                                         outMovedCap, outMovedWritten);
+    const CabinCell fromCabin =
+        ride_from_cell(reg, rider, landHub, arrivalCoord, fromFrame);
+    CabinCargo cargo;
+    if (!cabin_depart(reg, pool, fromLayer, fromCabin, fromFrame,
+                      landHub >= 0, rider, cargo))
+        return r;
+    RideResult out = cabin_arrive(
+        reg, pool, cargo, dstFloor, dstLayer,
+        ride_to_cell(fromCabin, landHub, arrivalCoord, dstFrame), dstFrame,
+        outMovedBodies, outMovedCap, outMovedWritten);
     out.player = rider;
     return out;
 }

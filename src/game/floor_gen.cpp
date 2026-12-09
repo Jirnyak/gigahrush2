@@ -356,15 +356,13 @@ void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,
         g.clear_cell(ent[0], ent[1], ent[2]);
         restamp_page(ent[0], ent[1], ent[2], kCellAir);
 
-        int floorCell[3];
-        frame_cell(frame, ca, cb, e.h - frame.upSign, floorCell);
-        g.fill_cell(floorCell[0], floorCell[1], floorCell[2], kMatConcrete);
-        restamp_page(floorCell[0], floorCell[1], floorCell[2], kMatConcrete);
-
-        int ceilCell[3];
-        frame_cell(frame, ca, cb, e.h + frame.upSign, ceilCell);
-        g.fill_cell(ceilCell[0], ceilCell[1], ceilCell[2], kMatConcrete);
-        restamp_page(ceilCell[0], ceilCell[1], ceilCell[2], kMatConcrete);
+        const CabinCell cab = lift_cabin_cell(frame, node, e.h);
+        for (const int side : {-frame.upSign, frame.upSign}) {
+            int c[3] = {cab.cx, cab.cy, cab.cz};
+            c[frame.axis] = wrap_macro(c[frame.axis] + side);
+            g.fill_cell(c[0], c[1], c[2], kMatConcrete);
+            restamp_page(c[0], c[1], c[2], kMatConcrete);
+        }
     }
 }
 

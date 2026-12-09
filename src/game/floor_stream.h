@@ -81,6 +81,15 @@ public:
                       NpcPool& pool, Entity player, int fromFloor, int dir,
                       std::uint8_t arrivalCoord, NpcId& playerId);
 
+    bool cabin_depart(LevelStack& stack, const FloorRegistry& reg,
+                      Registry& ecs, const NpcPool& pool, Entity rider,
+                      int fromFloor, int hub, std::uint8_t cabinCoord,
+                      CabinCargo& out) const;
+    RideResult cabin_arrive(LevelStack& stack, const FloorRegistry& reg,
+                            Registry& ecs, NpcPool& pool,
+                            const CabinCargo& cargo, int toFloor, int hub,
+                            std::uint8_t cabinCoord);
+
     RideResult ride_cabin(LevelStack& stack, const FloorRegistry& reg,
                           Registry& ecs, NpcPool& pool, Entity rider,
                           int fromFloor, int toFloor, std::uint8_t arrivalCoord,

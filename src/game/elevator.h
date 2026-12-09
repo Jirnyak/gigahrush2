@@ -4,18 +4,15 @@
 
 #include "core/math.h"
 #include "ecs/registry.h"
+#include <vector>
+
+#include "game/fast_travel.h"
 #include "game/floor_registry.h"
 #include "game/npc_pool.h"
 #include "world/gravity.h"
 #include "world/level_stack.h"
 
 namespace giga::game {
-
-struct CabinCell {
-    std::uint8_t cx = 0;
-    std::uint8_t cy = 0;
-    std::uint8_t cz = 0;
-};
 
 struct RideResult {
     Entity player = entt::null;
@@ -34,6 +31,30 @@ std::uint32_t elevator_ride_ticks(int fromFloor, int toFloor);
 bool in_cabin(const vec3& pos, const CabinCell& cabin);
 quat cabin_frame_rotation(const GravityFrame& fromFrame,
                           const GravityFrame& dstFrame);
+
+struct CabinCargo {
+    std::vector<Entity> e;
+    std::vector<std::uint8_t> clampToCabin;
+    CabinCell from{};
+    GravityFrame frame{};
+    Entity rider = entt::null;
+};
+
+CabinCell ride_from_cell(const Registry& reg, Entity rider, int hub,
+                         std::uint8_t coord, const GravityFrame& frame);
+CabinCell ride_to_cell(CabinCell from, int hub, std::uint8_t coord,
+                       const GravityFrame& frame);
+
+// Груз уходит со слоя (layer = kInvalidLayer) до cabin_arrive: этаж отправления пишется без него, назначения готовится до него
+bool cabin_depart(Registry& reg, const NpcPool& pool, LayerId fromLayer,
+                  CabinCell from, const GravityFrame& fromFrame, bool sweep,
+                  Entity rider, CabinCargo& out);
+RideResult cabin_arrive(Registry& reg, NpcPool& pool, const CabinCargo& cargo,
+                        int dstFloor, LayerId dstLayer, CabinCell dst,
+                        const GravityFrame& dstFrame,
+                        Entity* outMovedBodies = nullptr,
+                        std::uint32_t outMovedCap = 0,
+                        std::uint32_t* outMovedWritten = nullptr);
 
 RideResult ride_elevator_cabin(Registry& reg, NpcPool& pool,
                                const FloorRegistry& registry,
