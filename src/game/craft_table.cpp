@@ -4,7 +4,7 @@
 //
 // 443 recipes, one per item id, carrying 5590 authored composition units in total.
 //
-// 10 knowledge sources teaching 35 recipes between them.
+// 16 knowledge sources teaching 60 recipes between them.
 //
 // This file carries Cyrillic string literals (the source flavour text), which is
 // what makes /utf-8 load-bearing on MSVC rather than merely defensive — the same
@@ -1409,6 +1409,24 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     // [9] item_relay_diagram  kind Item  teaches 2
     CraftSource{ {ItemId{316u}, ItemId{330u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  ItemId{330u}, 2, 1 },
+    // [10] item_hermodoor_journal  kind Item  teaches 4
+    CraftSource{ {ItemId{183u}, ItemId{36u}, ItemId{48u}, ItemId{110u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{184u}, 4, 0 },
+    // [11] item_pressure_logbook  kind Item  teaches 3
+    CraftSource{ {ItemId{227u}, ItemId{159u}, ItemId{196u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{282u}, 3, 0 },
+    // [12] item_siren_instruction  kind Item  teaches 4
+    CraftSource{ {ItemId{408u}, ItemId{195u}, ItemId{393u}, ItemId{67u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{364u}, 4, 0 },
+    // [13] item_fibrous_capsule_cut  kind Item  teaches 4
+    CraftSource{ {ItemId{24u}, ItemId{25u}, ItemId{349u}, ItemId{28u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{134u}, 4, 1 },
+    // [14] item_chernobog_liquidator_memo  kind Item  teaches 7
+    CraftSource{ {ItemId{33u}, ItemId{35u}, ItemId{23u}, ItemId{10u}, ItemId{9u}, ItemId{8u}, ItemId{366u}, kInvalidItem, kInvalidItem},
+                 ItemId{82u}, 7, 0 },
+    // [15] item_lift_scheme  kind Item  teaches 3
+    CraftSource{ {ItemId{21u}, ItemId{17u}, ItemId{32u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{212u}, 3, 0 },
 }};
 
 const std::array<const char*, kCraftSourceCount> kCraftSourceIds = {{
@@ -1422,6 +1440,12 @@ const std::array<const char*, kCraftSourceCount> kCraftSourceIds = {{
     "item_frozen_item_shard",
     "item_junior_tech_case",
     "item_relay_diagram",
+    "item_hermodoor_journal",
+    "item_pressure_logbook",
+    "item_siren_instruction",
+    "item_fibrous_capsule_cut",
+    "item_chernobog_liquidator_memo",
+    "item_lift_scheme",
 }};
 
 const std::array<const char*, kCraftSourceCount> kCraftSourceText = {{
@@ -1435,6 +1459,12 @@ const std::array<const char*, kCraftSourceCount> kCraftSourceText = {{
     "Осколок оттаял в схему: холодная проба и фазовый след.",
     "Корпус показывает куда ставить пищалку и глушилку.",
     "Схема реле: провод сигнальная лампа и порядок контактов.",
+    "Журнал гермодверей: прокладки, асбест, укрепитель проёма и лом обходчика.",
+    "Вахтенный журнал давления: манометр, сухой фильтр и сборка маски ИП-4.",
+    "Памятка при сирене: жгут, йод, стерильный бинт и противоожоговый гель.",
+    "Вскрытый срез капсулы: ингалятор от спор, антибиотик, мазь и саннабор.",
+    "Директива группы Ч: бронежилеты, дробь, пули 12к, 7.62 и кувалда пролома.",
+    "Синька лифтовых шахт: гвозди, канистра топлива и щитки тяжёлой брони.",
 }};
 
 } // namespace giga::game

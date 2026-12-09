@@ -159,8 +159,8 @@ static void test_craft_all() {
     CHECK(chalk != kInvalidItem);
     std::fprintf(stderr,
                  "[craft] subjects: knife=%u bandage=%u ammo_9mm=%u chalk=%u\n",
-                 static_cast<unsigned>(knife), static_cast<unsigned>(bandage),
-                 static_cast<unsigned>(round9mm), static_cast<unsigned>(chalk));
+                 static_cast<std::uint32_t>(knife), static_cast<std::uint32_t>(bandage),
+                 static_cast<std::uint32_t>(round9mm), static_cast<std::uint32_t>(chalk));
 
     { // ---- 3. a real recipe crafts from real inputs --------------------------
         // The knife: 1 mechanics + 2 metal, at a lathe. Funded to the exact cost, so
@@ -284,7 +284,7 @@ static void test_craft_all() {
             std::fprintf(stderr,
                          "[craft] lottery: id %u axis %zu, %u units over %u rolls "
                          "(law %.1f)\n",
-                         static_cast<unsigned>(single), ax, units, kDraws, expect);
+                         static_cast<std::uint32_t>(single), ax, units, kDraws, expect);
         }
     }
 
@@ -335,7 +335,7 @@ static void test_craft_all() {
         CHECK(bank_total(st) < before);
         std::fprintf(stderr,
                      "[craft] round trip on id %u: %u units in, %u unit out\n",
-                     static_cast<unsigned>(knife), before, bank_total(st));
+                     static_cast<std::uint32_t>(knife), before, bank_total(st));
     }
 
     { // ---- 9. atomicity: a full bag cannot eat the materials ----------------
@@ -756,6 +756,130 @@ static void test_craft_all() {
         const RepairResult no3 = craft_repair_item(rb, ri, 1, stn);
         CHECK(!no3.ok);
         CHECK(no3.fail == CraftFail::NotRepairable);
+    }
+
+    {
+        Registry qreg;
+        NpcPool qpool;
+        qpool.init();
+        EventBus qbus;
+        qbus.init();
+        const NpcId playerNpc = qpool.spawn();
+        const NpcId workerNpc = qpool.spawn();
+        const Entity playerEnt = qreg.create();
+        qreg.emplace<CameraTag>(playerEnt);
+        const Entity workerEnt = qreg.create();
+        auto poolInv = [](void* u, std::uint32_t id) -> Inventory* {
+            NpcPool* p = static_cast<NpcPool*>(u);
+            return p != nullptr && p->alive(id) ? &p->inventory(id) : nullptr;
+        };
+
+        CraftingState stP{}, stN{};
+        craft_init(stP);
+        craft_init(stN);
+        std::uint32_t kcost[kCraftMaterials]{};
+        craft_cost(knife, kcost);
+        for (std::size_t i = 0; i < kCraftMaterials; ++i) {
+            stP.mat[i] = kcost[i] * 2u;
+            stN.mat[i] = kcost[i] * 2u;
+        }
+        CraftRequestQueue qP{}, qN{};
+        CraftRequest reqP{};
+        reqP.kind = CraftReqKind::Craft;
+        reqP.count = 2;
+        reqP.item = knife;
+        reqP.station = InteractId::Lathe;
+        reqP.actorId = playerNpc;
+        reqP.actor = playerEnt;
+        CraftRequest reqN = reqP;
+        reqN.actorId = workerNpc;
+        reqN.actor = workerEnt;
+        CHECK(craft_request_push(qP, reqP));
+        CHECK(craft_request_push(qN, reqN));
+        CraftOutcome outP{}, outN{};
+        (void)craft_queue_step(qP, stP, poolInv, &qpool, &qbus, 100u, &outP, 1);
+        (void)craft_queue_step(qN, stN, poolInv, &qpool, &qbus, 100u, &outN, 1);
+        CHECK(outP.ok == 1u && outP.doneCount == 2u && outP.fail == CraftFail::None);
+        CHECK(outN.ok == 1u && outN.doneCount == 2u && outN.fail == CraftFail::None);
+        CHECK(held(qpool.inventory(playerNpc), knife) == 2u);
+        CHECK(held(qpool.inventory(workerNpc), knife) == 2u);
+        CHECK(std::memcmp(&stP, &stN, sizeof(CraftingState)) == 0);
+        CHECK(std::memcmp(&qpool.inventory(playerNpc), &qpool.inventory(workerNpc), sizeof(Inventory)) == 0);
+        CHECK(qbus.cycle_count(EventType::Deed) == 2u);
+        CHECK(deed_verb(qbus.events()[0].c) == kVerbCraft && deed_verb(qbus.events()[1].c) == kVerbCraft);
+
+        qbus.clear();
+        const CraftingState stN0 = stN;
+        const Inventory invN0 = qpool.inventory(workerNpc);
+        (void)craft_request_push(qN, reqN);
+        CraftOutcome outFail{};
+        (void)craft_queue_step(qN, stN, poolInv, &qpool, &qbus, 101u, &outFail, 1);
+        CHECK(outFail.ok == 0u && outFail.fail == CraftFail::InsufficientMaterials);
+        CHECK(std::memcmp(&stN, &stN0, sizeof(CraftingState)) == 0);
+        CHECK(std::memcmp(&qpool.inventory(workerNpc), &invN0, sizeof(Inventory)) == 0);
+        CHECK(qbus.size() == 0u);
+
+        qpool.inventory(workerNpc).clear();
+        qpool.inventory(workerNpc).slots[2] = ItemSlot{knife, 1};
+        CraftRequest disReq{};
+        disReq.kind = CraftReqKind::Disassemble;
+        disReq.slot = 2;
+        disReq.count = 1;
+        disReq.station = InteractId::Workbench;
+        disReq.actorId = workerNpc;
+        disReq.actor = workerEnt;
+        disReq.equippedMask = 1ull << 2;
+        (void)craft_request_push(qN, disReq);
+        CraftOutcome outEq{};
+        (void)craft_queue_step(qN, stN, poolInv, &qpool, &qbus, 102u, &outEq, 1);
+        CHECK(outEq.ok == 0u && outEq.fail == CraftFail::NoComposition);
+        CHECK(held(qpool.inventory(workerNpc), knife) == 1u);
+        CHECK(qbus.size() == 0u);
+
+        disReq.equippedMask = 0;
+        (void)craft_request_push(qN, disReq);
+        CraftOutcome outDis{};
+        (void)craft_queue_step(qN, stN, poolInv, &qpool, &qbus, 103u, &outDis, 1);
+        CHECK(outDis.ok == 1u && outDis.doneCount == 1u);
+        CHECK(held(qpool.inventory(workerNpc), knife) == 0u);
+        CHECK(qbus.cycle_count(EventType::Deed) == 1u);
+
+        const ItemId hJournal = item_by_string("hermodoor_journal");
+        CHECK(hJournal != kInvalidItem);
+        qpool.inventory(workerNpc).slots[4] = ItemSlot{hJournal, 1};
+        CraftRequest learnReq{};
+        learnReq.kind = CraftReqKind::Learn;
+        learnReq.slot = 4;
+        learnReq.actorId = workerNpc;
+        learnReq.actor = workerEnt;
+        (void)craft_request_push(qN, learnReq);
+        CraftOutcome outLearn{};
+        (void)craft_queue_step(qN, stN, poolInv, &qpool, &qbus, 104u, &outLearn, 1);
+        CHECK(outLearn.ok == 1u && outLearn.learned >= 4u && outLearn.consumed == 0u);
+        CHECK(craft_known(stN, item_by_string("hermo_gasket")));
+
+        const ItemId crow = item_by_string("crowbar");
+        qpool.inventory(workerNpc).slots[5] = ItemSlot{crow, 1, 0};
+        fund_exactly(stN, crow);
+        CraftRequest repReq{};
+        repReq.kind = CraftReqKind::Repair;
+        repReq.slot = 5;
+        repReq.station = craft_recipe(crow).station;
+        repReq.actorId = workerNpc;
+        repReq.actor = workerEnt;
+        (void)craft_request_push(qN, repReq);
+        CraftOutcome outRep{};
+        (void)craft_queue_step(qN, stN, poolInv, &qpool, &qbus, 105u, &outRep, 1);
+        CHECK(outRep.ok == 1u && outRep.chargeBefore == 0u && outRep.chargeMax > 0u);
+        CHECK(qpool.inventory(workerNpc).slots[5].charge == outRep.chargeMax);
+
+        CraftRequestQueue qFull{};
+        int pushOk = 0;
+        for (std::size_t i = 0; i < kCraftQueueCap + 1; ++i)
+            if (craft_request_push(qFull, reqN)) ++pushOk;
+        CHECK(pushOk == static_cast<int>(kCraftQueueCap));
+        CHECK(qFull.dropped == 1u);
+        CHECK(!craft_request_push(qFull, CraftRequest{}));
     }
 
     // Work counts, printed. Counts and not seconds: the same run does the same
