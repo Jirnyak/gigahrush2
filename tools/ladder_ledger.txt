@@ -29,13 +29,9 @@
 # === cycle: МОДУЛИ В ЦИКЛЕ ВКЛЮЧЕНИЙ (перепись: 42 из 104) ====================================
 cycle ai
 cycle combat
-cycle embody
 cycle mob_spawn
-cycle needs
 cycle perceive
 cycle place
-cycle serve
-cycle settle
 cycle wander
 
 # === faction: СОСТОЯНИЕ СТУПЕНИ ФРАКЦИЙ СНИЗУ (матрица отношений) ====================

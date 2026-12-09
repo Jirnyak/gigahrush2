@@ -5,11 +5,12 @@
 
 #include "core/math.h"
 #include "ecs/registry.h"
-#include "game/npc_pool.h"
-#include "game/place.h"
+#include "game/demand.h"
 #include "game/item_table.h"
+#include "game/npc_pool.h"
 #include "game/prop_table.h"
 #include "game/room.h"
+#include "world/level_stack.h"
 
 namespace giga {
 class World;
@@ -72,14 +73,12 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
 
 VerbId serve_item_verb(ItemId item);
 
-bool serve_busy(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
-                LayerId layer, ServeTick& out);
+float serve_flow_total(Registry& reg, const FloorRooms& fr, RoomId room,
+                       LayerId layer, VerbId verb);
 
 bool serve_begin(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
                  ServeTick& out);
 
 bool serve_holding(const Registry& reg, Entity e, std::uint64_t tick);
-
-void serve_step(const ServeCtx& ctx, LayerId layer, ServeTick& out);
 
 } // namespace giga::game

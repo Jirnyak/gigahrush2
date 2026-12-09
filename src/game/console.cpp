@@ -15,6 +15,7 @@
 #include "game/elevator.h"
 #include "game/macro_sim.h"
 #include "game/needs.h"
+#include "game/needs_step.h"
 #include "game/network.h"
 #include "game/faction.h"
 #include "game/floor_catalog.h"

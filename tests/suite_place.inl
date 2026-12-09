@@ -5,6 +5,7 @@
 #include "game/guide.h"
 #include "game/place.h"
 #include "game/serve.h"
+#include "game/serve_step.h"
 #include "game/settle.h"
 #include "game/interact_table.h"
 #include "game/prop_table.h"

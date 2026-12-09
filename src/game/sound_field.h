@@ -159,6 +159,8 @@ struct SoundField {
     std::size_t bytes() const noexcept;
 };
 
+float sound_free_range_m(float sourceDb) noexcept;
+
 float sound_band_db(const SoundEval& ev, float freqHz) noexcept;
 
 SoundMassRay sound_trace_mass(const MacroGrid& grid,

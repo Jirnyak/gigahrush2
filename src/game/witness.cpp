@@ -1,7 +1,5 @@
 #include "game/witness.h"
 
-#include <cmath>
-
 #include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
@@ -103,7 +101,7 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         bool anyWitness = false;
         const SoundRow deedSound = kVerbSound[verb];
         const float deedDb = deedSound < SoundRow::Count ? sound_def(deedSound).levelDb : 0.0f;
-        const float hearM = deedDb > 0.0f ? std::pow(10.0f, (deedDb - kHearingFloorDb) / 20.0f) : 0.0f;
+        const float hearM = sound_free_range_m(deedDb);
         const float hearR2 = hearM * hearM;
         const float sightR2 = kWitnessSightM * kWitnessSightM;
         auto view = reg.view<const NpcRef, const Transform>();

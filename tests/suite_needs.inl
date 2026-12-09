@@ -1,6 +1,7 @@
 #include "core/rng.h"
 #include "core/tick.h"
 #include "game/needs.h"
+#include "game/needs_step.h"
 #include "game/elevator.h"
 #include "game/floor_registry.h"
 #include "game/population.h"
@@ -500,7 +501,7 @@ void involuntary_relief_is_a_deed() {
     rig.build(100);
     rig.needs().pee = kNeedMax; // давление на капе — этот же тик сольёт
     std::size_t before = rig.bus.size();
-    needs_step(rig.reg, rig.pool, 0, kSimStep, nullptr, 0.0, &rig.bus, 777u);
+    needs_step(rig.reg, rig.pool, 0, kSimStep, &rig.bus, 777u);
     int deeds = 0;
     for (std::size_t i = before; i < rig.bus.size(); ++i) {
         const Event& ev = rig.bus.events()[i];
@@ -513,7 +514,7 @@ void involuntary_relief_is_a_deed() {
     CHECK(deeds == 1);
     // Обратная полярность: без давления деяния нет.
     before = rig.bus.size();
-    needs_step(rig.reg, rig.pool, 0, kSimStep, nullptr, 0.0, &rig.bus, 778u);
+    needs_step(rig.reg, rig.pool, 0, kSimStep, &rig.bus, 778u);
     deeds = 0;
     for (std::size_t i = before; i < rig.bus.size(); ++i)
         if (rig.bus.events()[i].type == EventType::Deed) ++deeds;
@@ -531,8 +532,8 @@ void involuntary_relief_is_a_deed() {
     rig.pool.needs(rid) = full_clock();
     rig.pool.needs(rid).pee = kNeedMax;
     std::vector<std::uint32_t> dirty;
-    const NeedsTick puddle = needs_step(rig.reg, rig.pool, 0, kSimStep, nullptr,
-                                        0.0, &rig.bus, 779u, &w, &dirty);
+    const NeedsTick puddle = needs_step(rig.reg, rig.pool, 0, kSimStep,
+                                        &rig.bus, 779u, &w, &dirty);
     CHECK(puddle.puddles == static_cast<std::uint32_t>(kReliefUrineAtoms));
     CHECK(dirty.size() == 1u);
     CHECK(sub_material_at(w, 1, 1, 1, 4, 4, 1) == kMatUrine);
@@ -544,8 +545,8 @@ void involuntary_relief_is_a_deed() {
                                              1 + dz) == kMatUrine;
     CHECK(urineNear == kReliefUrineAtoms);
     dirty.clear();
-    const NeedsTick calm = needs_step(rig.reg, rig.pool, 0, kSimStep, nullptr,
-                                      0.0, &rig.bus, 780u, &w, &dirty);
+    const NeedsTick calm = needs_step(rig.reg, rig.pool, 0, kSimStep,
+                                      &rig.bus, 780u, &w, &dirty);
     CHECK(calm.puddles == 0);
     CHECK(dirty.empty());
 }

@@ -380,7 +380,7 @@ float spreading_db(float pathM) noexcept {
 }
 
 float spread_budget_m(float sourceDb) noexcept {
-    return std::pow(10.0f, (sourceDb - kHearingFloorDb) / 20.0f);
+    return sound_free_range_m(sourceDb);
 }
 
 float body_bend_db() noexcept {
@@ -851,6 +851,11 @@ std::size_t SoundField::bytes() const noexcept {
            dynamicPortalIdx.capacity() * sizeof(std::uint16_t) +
            dynamicNext.capacity() * sizeof(std::uint16_t) +
            (cache ? cache->bytes() : 0u);
+}
+
+float sound_free_range_m(float sourceDb) noexcept {
+    if (!(sourceDb > kHearingFloorDb)) return 0.0f;
+    return std::pow(10.0f, (sourceDb - kHearingFloorDb) / 20.0f);
 }
 
 float sound_band_db(const SoundEval& ev, float freqHz) noexcept {

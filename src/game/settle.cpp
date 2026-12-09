@@ -6,7 +6,6 @@
 #include <cstdlib>
 
 #include "core/rng.h"
-#include "ecs/components.h"
 #include "game/embody.h"
 #include "game/prop_system.h"
 #include "sim/physics.h"
@@ -544,23 +543,6 @@ bool settle_spot(Settlement& s, std::uint32_t key, vec3 half,
 
 bool settle_spot(Settlement& s, std::uint32_t key, vec3 half, vec3& centreOut) {
     return settle_spot(s, key, half, kNoFaction, centreOut);
-}
-
-Entity embody_settled(Registry& reg, NpcPool& pool, NpcId id, LayerId layer,
-                      Settlement& s, std::uint32_t floorSeed, bool asPlayer) {
-    if (!pool.valid(id)) return entt::null;
-    // Габарит — тот же, что поставит `embody` ([embody.cpp]): рост записи.
-    const vec3 half{kBodyHalfWidth, kBodyHalfWidth,
-                    body_half_height(pool.height_mm(id))};
-    const std::uint32_t key =
-        static_cast<std::uint32_t>(id) * 0x9E3779B9u ^ floorSeed;
-    vec3 centre{};
-    if (!settle_spot(s, key, half, pool.faction(id), centre)) return entt::null;
-    const Entity e = asPlayer ? embody_as_player(reg, pool, id, layer)
-                              : embody(reg, pool, id, layer);
-    if (e == entt::null) return e;
-    reg.get<Transform>(e).pos = centre;
-    return e;
 }
 
 } // namespace giga::game

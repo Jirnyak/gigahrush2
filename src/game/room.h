@@ -18,7 +18,7 @@ struct Doorway {
     std::uint8_t cy = 0;   // opening cell, Y
     std::uint8_t cz = 0;   // BOTTOM cell of the opening
     std::uint8_t h = 0;    // opening height in cells, >= 1
-    std::uint8_t axis = 0; // which wall line holds it (see above)
+    std::uint8_t axis = 0; // 0 = X, 1 = Y, 2 = Z
     // Сечение стены в проёме задаёт модуль: из мира его не вывести, когда косяки выбиты карвом
     SubMask leaf;
 };

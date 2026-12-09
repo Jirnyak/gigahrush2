@@ -1,20 +1,14 @@
 #include "game/serve.h"
 
-#include "core/rng.h"
 #include "ecs/components.h"
 #include "game/action.h"
 #include "game/action_table.h"
-#include "game/ai.h"
-#include "game/combat.h"
 #include "game/container.h"
-#include "game/embody.h"
+#include "game/deed.h"
 #include "game/event_bus.h"
-#include "game/guide.h"
 #include "game/item_table.h"
 #include "game/needs.h"
 #include "game/room_supply.h"
-#include "game/deed.h"
-#include "sim/controller.h"
 
 namespace giga::game {
 
@@ -116,68 +110,18 @@ std::int32_t place_points(Registry& reg, const FloorRooms& fr, RoomId room,
     return offer - pickup_offer(reg, fr, room, layer, verb);
 }
 
-// МОЧА — `relief_urine@game/needs.h`: один дом на оба канала облегчения
-// (невольный слив клока и осознанное облегчение двери), материя мира.
-
-float flow_total(Registry& reg, const FloorRooms& fr, RoomId room,
-                 LayerId layer, VerbId verb) {
-    const float body = needs_body_total(verb);
-    if (body > 0.0f) return body;
-    const std::int32_t pts = place_points(reg, fr, room, layer, verb);
-    return pts > 0 ? static_cast<float>(pts) : 0.0f;
-}
-
-float flow_effect(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
-                  LayerId layer, VerbId verb, ItemId item, std::uint32_t ticks,
-                  std::uint32_t dur, std::uint32_t done, std::uint64_t lastTick,
-                  ServeTick& out) {
-    if (ticks == 0 || dur == 0) return 0.0f;
-    if (verb == kVerbHeal) {
-        if (item == kInvalidItem) return 0.0f;
-        const std::int64_t a = item_verbs(item)[kVerbHeal];
-        const std::int64_t got = a * done / dur - a * (done - ticks) / dur;
-        (void)apply_heal(ctx.reg, ctx.pool, e, static_cast<std::int16_t>(got));
-        return 0.0f;
-    }
-    Needs& n = ctx.pool.needs(id);
-    const float share = static_cast<float>(ticks) / static_cast<float>(dur);
-    if (item != kInvalidItem) {
-        const SatisfyResult sat =
-            needs_satisfy(n, verb, static_cast<float>(item_verbs(item)[verb]) * share);
-        return sat.served ? sat.gained : 0.0f;
-    }
-    const RoomId room = room_at_pos(ctx.fr, pos);
-    const float total = flow_total(ctx.reg, ctx.fr, room, layer, verb);
-    const SatisfyResult sat = needs_satisfy(n, verb, total * share);
-    if (needs_body_total(verb) > 0.0f && !room_offers(ctx.fr, room, verb) &&
-        ctx.world != nullptr && ctx.excreted != nullptr) {
-        const float p = static_cast<float>(kReliefUrineAtoms) /
-                        static_cast<float>(dur);
-        for (std::uint32_t i = 0; i < ticks; ++i) {
-            const std::uint32_t h = giga::hash2(
-                static_cast<std::uint32_t>(entt::to_integral(e)),
-                static_cast<std::uint32_t>(lastTick - i));
-            if (giga::rand01(h) >= p) continue;
-            out.puddles += static_cast<std::uint32_t>(
-                relief_urine(*ctx.world, pos, 1, *ctx.excreted));
+void bag_carried_offer(const Inventory& inv, std::int32_t out[kVerbCount]) {
+    for (std::size_t v = 0; v < kVerbCount; ++v) out[v] = 0;
+    for (int i = 0; i < kInvSlots; ++i) {
+        const ItemSlot& sl = inv.slots[i];
+        if (sl.item == kInvalidItem || sl.count == 0 || !item_valid(sl.item))
+            continue;
+        for (std::size_t v = 0; v < kVerbCount; ++v) {
+            if (kVerbAction[v] >= kActionCount) continue;
+            const std::int32_t amt = item_verbs(sl.item)[v];
+            if (amt > out[v]) out[v] = amt;
         }
     }
-    return sat.served ? sat.gained : 0.0f;
-}
-
-bool body_left(const Registry& reg, Entity e, std::uint64_t tick) {
-    switch (decider_of(reg, e)) {
-        case Decider::Resident:
-            return steer_claimed_by_stronger(reg, e, SteerRank::Errand, tick);
-        case Decider::Human: {
-            const Controller* c = reg.try_get<Controller>(e);
-            return c != nullptr && length(c->wishDir) > kWishMinLen;
-        }
-        case Decider::Monster:
-        case Decider::None:
-            return false; // окон деяния у них не бывает (нет `NpcRef`/мёртв)
-    }
-    return false;
 }
 
 float would_gain(const Needs& row, VerbId verb, float amount) {
@@ -187,6 +131,14 @@ float would_gain(const Needs& row, VerbId verb, float amount) {
 }
 
 } // namespace
+
+float serve_flow_total(Registry& reg, const FloorRooms& fr, RoomId room,
+                       LayerId layer, VerbId verb) {
+    const float body = needs_body_total(verb);
+    if (body > 0.0f) return body;
+    const std::int32_t pts = place_points(reg, fr, room, layer, verb);
+    return pts > 0 ? static_cast<float>(pts) : 0.0f;
+}
 
 ServePick serve_pick(const Room& r, const DemandE3 demand[kVerbCount]) {
     std::int32_t offer[kVerbCount];
@@ -266,7 +218,7 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
     } else {
         if (would_gain(row, verb, kNeedMax) <= 0.0f) return ServeRefusal::Full;
         if (would_gain(row, verb,
-                       flow_total(ctx.reg, ctx.fr, room, layer, verb)) <= 0.0f)
+                       serve_flow_total(ctx.reg, ctx.fr, room, layer, verb)) <= 0.0f)
             return ServeRefusal::NoPlace;
     }
 
@@ -290,8 +242,29 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
         } else {
             ++out.bag;
         }
-        for (const EffectId fx : item_effects(item))
-            (void)effect_land(ctx.reg, ctx.pool, e, id, fx, ctx.tick);
+        for (const EffectId fx : item_effects(item)) {
+            std::int16_t hpDelta = 0;
+            if (!effect_land_needs(ctx.reg, ctx.pool, e, id, fx, ctx.tick, &hpDelta))
+                continue;
+            if (hpDelta > 0) {
+                std::int16_t& hp = ctx.pool.hp(id);
+                const std::int16_t cap = ctx.pool.max_hp(id);
+                if (hp < cap) {
+                    const std::int16_t roomHp = static_cast<std::int16_t>(cap - hp);
+                    hp = static_cast<std::int16_t>(hp + (hpDelta < roomHp ? hpDelta : roomHp));
+                }
+            } else if (hpDelta < 0) {
+                const std::int16_t dmg = static_cast<std::int16_t>(-hpDelta);
+                std::int16_t& hp = ctx.pool.hp(id);
+                if (hp > dmg) {
+                    hp = static_cast<std::int16_t>(hp - dmg);
+                } else if (hp > 0) {
+                    const std::int16_t cut = static_cast<std::int16_t>(hp - 1);
+                    hp = 1;
+                    ctx.pool.needs(id).hpDebt += static_cast<float>(dmg - cut);
+                }
+            }
+        }
         if (ctx.bus != nullptr)
             ctx.bus->publish(EventType::ItemTransferred, id, kInvalidNpc, item_bits(item),
                              ctx.tick);
@@ -303,25 +276,6 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
     return ServeRefusal::None;
 }
 
-bool serve_busy(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
-                LayerId layer, ServeTick& out) {
-    Acting* act = ctx.reg.try_get<Acting>(e);
-    if (act == nullptr) return false;
-    ActWindow& w = act_slot(*act, ActSlot::Body);
-    const VerbId mine = window_verb(w);
-    if (mine >= kVerbCount) return false; // пустой слот или боевое окно
-    const bool wasDone = w.applied != 0;
-    const std::uint32_t ticks = acting_take_flow(*act, ActSlot::Body, ctx.tick);
-    if (ticks > 0)
-        out.reliefSum += flow_effect(ctx, e, id, pos, layer, mine, w.item, ticks,
-                                     w.durTicks, w.applyTicks, w.startTick + w.applyTicks,
-                                     out);
-    if (!wasDone && w.applied != 0) ++out.applied; // окно отдало всё
-    if (!act_busy(w, ctx.tick)) return false; // окно закрылось — тело вольно
-    ++out.holding;
-    return true;
-}
-
 bool serve_begin(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
                  ServeTick& out) {
     if (const Acting* act = ctx.reg.try_get<Acting>(e);
@@ -331,7 +285,7 @@ bool serve_begin(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
     const RoomId room = room_at_pos(ctx.fr, pos);
     const bool hasRoom = (room != kNoRoom && room <= ctx.fr.features.size());
     std::int32_t carried[kVerbCount];
-    carried_offer(ctx.pool.inventory(id), carried);
+    bag_carried_offer(ctx.pool.inventory(id), carried);
     bool anyCarried = false;
     for (std::size_t v = 0; v < kVerbCount; ++v) anyCarried |= carried[v] > 0;
     if (!hasRoom && !anyCarried) {
@@ -383,28 +337,6 @@ bool serve_holding(const Registry& reg, Entity e, std::uint64_t tick) {
     const ActWindow& w = act_slot(*act, ActSlot::Body);
     if (window_verb(w) >= kVerbCount) return false;
     return act_open(w, tick);
-}
-
-void serve_step(const ServeCtx& ctx, LayerId layer, ServeTick& out) {
-    (void)ctx.reg.storage<Dead>();
-    auto view = ctx.reg.view<Acting, const NpcRef, const Transform>();
-    for (auto e : view) {
-        const Transform& tr = view.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        Acting& act = view.get<Acting>(e);
-        ActWindow& w = act_slot(act, ActSlot::Body);
-        if (window_verb(w) >= kVerbCount) continue; // не деяние нужды
-        if (!act_open(w, ctx.tick)) continue;
-        const NpcId id = view.get<const NpcRef>(e).id;
-        if (!ctx.pool.valid(id)) continue;
-        if (body_left(ctx.reg, e, ctx.tick)) {
-            if (break_action(act, ActSlot::Body, kBreakLeave, ctx.tick).broken)
-                ++out.broke;
-            continue;
-        }
-        // (2)+(3) контакт и «держит ли» — один опрос на тело.
-        serve_busy(ctx, e, id, tr.pos, layer, out);
-    }
 }
 
 } // namespace giga::game

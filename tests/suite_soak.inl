@@ -10,6 +10,7 @@
 #include "game/floor_gen.h"
 #include "game/guide.h"
 #include "game/needs.h"
+#include "game/needs_step.h"
 #include "game/population.h"
 #include "game/room.h"
 #include "game/samosbor.h"
@@ -131,8 +132,7 @@ static void run_soak_3000_ticks_with_save_cycle() {
             physics_step(curReg, curStack, kSimDt);
 
             excreted.clear();
-            (void)needs_step(curReg, curPool, curLayer, kSimDt, nullptr,
-                             static_cast<double>(tick) * kSimDt, &bus, tick,
+            (void)needs_step(curReg, curPool, curLayer, kSimDt, &bus, tick,
                              &curW, &excreted);
 
             (void)finalize_deaths(curReg, curStack, curPool, bus, tick);

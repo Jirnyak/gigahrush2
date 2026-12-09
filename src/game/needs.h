@@ -6,9 +6,8 @@
 #include "core/math.h"
 #include "core/watch.h"
 #include "ecs/registry.h"
-#include "game/combat.h"
+#include "game/damage_channel.h"
 #include "game/demand.h"
-#include "game/event_bus.h"
 #include "game/item_table.h"
 #include "game/npc_pool.h"
 #include "game/verb_table.h"
@@ -123,19 +122,14 @@ float needs_seconds_to_damage(const Needs& n, float upkeep);
 
 float needs_speed_scale(const Needs& n);
 
-NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
-                     class AiMemory* mem = nullptr, double now = 0.0,
-                     EventBus* bus = nullptr, std::uint64_t tick = 0,
-                     World* world = nullptr,
-                     std::vector<std::uint32_t>* excreted = nullptr);
-
 int relief_urine(World& w, const vec3& pos, int count,
                  std::vector<std::uint32_t>& cells);
 
 inline constexpr int kReliefUrineAtoms = 4;
 
-bool effect_land(Registry& reg, NpcPool& pool, Entity e, NpcId id, EffectId fx,
-                 std::uint64_t tick);
+bool effect_land_needs(Registry& reg, NpcPool& pool, Entity e, NpcId id,
+                       EffectId fx, std::uint64_t tick,
+                       std::int16_t* hpDeltaOut = nullptr);
 
 // Осознанное опорожнение (ReliefResult объявлен у needs_advance выше).
 ReliefResult relieve_needs(Needs& n, float peeAmount, float pooAmount);

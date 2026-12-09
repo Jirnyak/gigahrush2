@@ -218,6 +218,7 @@ NPC/мобы, фракции (макропоп — отдельный разго
     остаток `wall=0 up=8 cycle=25 faction=14`.)*
     *(Сверка по живому дереву 2026-12-06: **`GIGA_LADDER=PASS files=366 modules=142 wall=0 up=0 cycle=19 faction=0 hcycle=0 scycle=0`** — ведомость `tools/ladder_ledger.txt:19-50`: `up=0`, `faction=0`, цикл сократился `25 → 19` модулей L7; `tools/ladder_rungs.txt:66` добавил `sound_field L6`, `Pickup` переехал в `item_table.h:168`, `BodySegment`/`carry_nearest_body`/`drop_carried` — в `body_pose.{h,cpp}`.)*
     *(Срез 2026-12-09 (Волна 2): вынесены `body_const.h` и драйверы `look_step.h`, `body_pose_step.{h,cpp}`, `guide_step.{h,cpp}`, снят мёртвый `#include "game/loot.h"` в `serve.cpp`, разорваны циклические включения `samosbor.cpp`; из цикла L7 вышли 8 модулей (`patrol`, `encumbrance`, `impact`, `look`, `body_pose`, `guide`, `loot`, `samosbor`) → **`GIGA_LADDER=PASS files=398 modules=163 wall=0 up=0 cycle=10 faction=0 hcycle=0 scycle=0`**.)*
+    *(Срез 2026-12-09 (Волна 4 / Neon-19): вынесены L7-модули `embody_player.{h,cpp}`, `needs_step.{h,cpp}`, `serve_step.{h,cpp}`, сняты `serve.h → place.h`, `needs.h → combat.h`, `embody.cpp → combat.h`; из цикла L7 вышли все 4 свободных модуля (`embody`, `needs`, `serve`, `settle`) → **`GIGA_LADDER=PASS files=408 modules=168 wall=0 up=0 cycle=6 faction=0 hcycle=0 scycle=0`**, `deferred 3 → 2`; в цикле остались только 6 модулей Линии В: `ai`, `combat`, `mob_spawn`, `perceive`, `place`, `wander`.)*
 
 ## 4. Метод timaert — отчёт целиком (для обоих проектов)
 

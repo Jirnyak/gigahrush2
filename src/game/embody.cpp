@@ -3,16 +3,12 @@
 #include <cmath>
 
 #include "game/appearance.h"
+#include "game/body_const.h"
 #include "game/body_pose.h"
-#include "game/equip.h"
-#include "game/guide.h"
 #include "world/gravity.h"
 #include "game/faction.h"
 #include "game/prop_system.h"
 #include "game/rpg.h"
-#include "game/combat.h"
-// NOTE: #include "game/ai.h" (AiBrain) goes back here when the utility AI is
-// adapted to main mob_table -- see tools/branch_port_pending/README.md
 
 
 namespace giga::game {
@@ -99,28 +95,6 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
 
     pool.set_embodied(id, true);
     return e;
-}
-
-Entity embody_as_player(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
-    Entity e = embody(reg, pool, id, layer);
-    if (e == entt::null) return e;
-
-    take_camera(reg, pool, e, id);
-
-    reg.emplace_or_replace<Equipped>(e, Equipped{});
-    return e;
-}
-
-void take_camera(Registry& reg, NpcPool& pool, Entity e, NpcId id) {
-    // The camera sits at THIS body's eye height, so swapping into a shorter or
-    // taller record immediately views from its stature.
-    CameraTag cam;
-    cam.eyeOffset = vec3{0.0f, 0.0f, body_eye_height(pool.height_mm(id))};
-    reg.emplace_or_replace<CameraTag>(e, cam);
-    reg.emplace_or_replace<Controller>(e,
-                                       Controller{kWalkSpeedMps, {0, 0, 0}, false});
-    (void)reg.get_or_emplace<PlayerMelee>(e);
-    pool.set_player(id, true);
 }
 
 void sheets_to_rows(const Registry& reg, NpcPool& pool) {

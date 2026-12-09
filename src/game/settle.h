@@ -5,11 +5,8 @@
 #include <vector>
 
 #include "core/math.h"
-#include "ecs/registry.h"
 #include "game/faction.h"
-#include "game/npc_pool.h"
 #include "game/room.h"
-#include "world/level_stack.h"
 
 namespace giga {
 class MacroGrid;
@@ -83,9 +80,5 @@ bool settle_spot(Settlement& s, std::uint32_t key, vec3 half, vec3& centreOut);
 // Вариант с приоритетом хозяина земли (`faction == kNoFaction` -> общий поиск).
 bool settle_spot(Settlement& s, std::uint32_t key, vec3 half,
                  std::uint16_t faction, vec3& centreOut);
-
-Entity embody_settled(Registry& reg, NpcPool& pool, NpcId id, LayerId layer,
-                      Settlement& s, std::uint32_t floorSeed,
-                      bool asPlayer = false);
 
 } // namespace giga::game

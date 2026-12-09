@@ -58,12 +58,6 @@ float body_reach(std::uint16_t height_mm);
 
 Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer);
 
-// Embody `id` and hand it the camera through `take_camera`. This is the ONLY
-// thing that makes a record "the player" — there is no separate player object.
-Entity embody_as_player(Registry& reg, NpcPool& pool, NpcId id, LayerId layer);
-
-void take_camera(Registry& reg, NpcPool& pool, Entity e, NpcId id);
-
 void fold_back(Registry& reg, NpcPool& pool, const NpcRef& ref, Entity e);
 
 void sheets_to_rows(const Registry& reg, NpcPool& pool);
