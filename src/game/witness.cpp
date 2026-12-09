@@ -84,6 +84,7 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         const NpcHandle victimHandle = ev.b;
         const NpcId victim = npc_handle_id(victimHandle);
         const bool hasVictim = victimHandle != kInvalidHandle && pool.valid(victim);
+        const bool overSelf = hasVictim && victimHandle == npc_handle(actorId, actorRef.gen);
         const std::uint8_t rowV = hasVictim ? rel_row(pool, victim) : 0;
 
         const RoomId rid = room_at(rooms, dx, dy, dz);
@@ -137,6 +138,7 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
             }
             if (!perceived) continue;
             anyWitness = true;
+            if (overSelf) break;
 
             if (rowW == rowA) continue;      // свои — преступление, не дипломатия
             if (rowSeen[rowW]) continue;     // эта фракция уже отреагировала
@@ -163,7 +165,7 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
 
         if (anyWitness) {
             ++out.witnessed;
-            if (rec != nullptr) {
+            if (rec != nullptr && !overSelf) {
                 const int nr = rec->rep + kVerbRepDelta[verb];
                 rec->rep = static_cast<std::int16_t>(
                     nr < -32000 ? -32000 : (nr > 32000 ? 32000 : nr));

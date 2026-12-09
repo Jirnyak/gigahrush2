@@ -258,9 +258,11 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
     }
 
     ConsumeResult price{}; // цена предмета целиком — платится здесь, один раз
+    NpcHandle whom = kInvalidHandle;
     if (verb == kVerbHeal) {
         if (item == kInvalidItem) return ServeRefusal::NoPlace;
         if (ctx.pool.hp(id) >= ctx.pool.max_hp(id)) return ServeRefusal::Full;
+        whom = ctx.pool.handle(id);
     } else if (item != kInvalidItem) {
         Needs probe = row;
         price = apply_consumable(probe, item, ctx.pool.hp(id));
@@ -301,7 +303,7 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
                              ctx.tick);
     }
     if (ctx.bus != nullptr)
-        deed_publish(*ctx.bus, verb, e, kInvalidHandle, pos, ctx.tick);
+        deed_publish(*ctx.bus, verb, e, whom, pos, ctx.tick);
     ++out.began;
     ++out.byVerb[verb];
     return ServeRefusal::None;
