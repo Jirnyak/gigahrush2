@@ -97,7 +97,38 @@ struct PlaceTick {
     std::uint32_t bins = 0;
     std::uint32_t zoneDistSum = 0;
     std::uint32_t zoneDistBodies = 0;        // Σ осмотренных бинов
+    std::uint32_t noCell = 0;
+    std::uint32_t noRoute = 0;
+    std::uint32_t stepUp = 0;
+    std::uint32_t stalled = 0;
+    std::uint32_t stallNear = 0;
+    std::uint32_t stallTight = 0;
+    std::uint32_t pickedTight = 0;
+    std::uint32_t stallFar = 0;
+    std::uint32_t stallCorridor = 0;
+    std::uint32_t stallCrowd = 0;
 };
+
+struct PlaceWindow {
+    std::uint64_t ticks = 0;
+    std::uint64_t picked = 0;
+    std::uint64_t arrived = 0;
+    std::uint64_t unreachable = 0;
+    std::uint64_t noCell = 0;
+    std::uint64_t noRoute = 0;
+    std::uint64_t edge = 0;
+    std::uint64_t stepUp = 0;
+    std::uint64_t stalled = 0;
+    std::uint64_t stallNear = 0;
+    std::uint64_t stallTight = 0;
+    std::uint64_t pickedTight = 0;
+    std::uint64_t stallFar = 0;
+    std::uint64_t stallCorridor = 0;
+    std::uint64_t stallCrowd = 0;
+};
+
+void place_window_add(PlaceWindow& w, const PlaceTick& t);
+void place_window_print(const PlaceWindow& w, std::uint64_t tick, int floor);
 
 PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
                             LayerId layer, double now, std::uint64_t tick,

@@ -493,6 +493,7 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
                 goalValid = false;
             } else if (!haveTarget) {
                 ++out.unreachable;
+                ++out.noCell;
                 room_occupant_add(fr, plan.room, -1);
                 plan.room = kNoRoom;
                 plan.verb = static_cast<VerbId>(kVerbCount);
@@ -525,6 +526,7 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
                     plan.verb = pick.verb;  // ярлык пары — ЗАЧЕМ тело идёт
                     ++plan.picks;
                     ++out.picked;
+                    if (fr.room_cells(pick.room) <= 2u) ++out.pickedTight;
                     goalValid = (plan.room <= fr.features.size());
                     if (pick.room != room_at(fr, cx, cy, cz))
                         room_occupant_add(fr, pick.room, +1);
@@ -573,6 +575,21 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
             st.fail == SteerFail::StepUp ||
             steer_stalled(reg, e, plan.room)) {
             if (st.fail == SteerFail::Edge) ++out.edge;
+            else if (st.fail == SteerFail::NoRoute) ++out.noRoute;
+            else if (st.fail == SteerFail::StepUp) ++out.stepUp;
+            else {
+                ++out.stalled;
+                if (zd <= 1u) ++out.stallNear;
+                if (zd >= 5u && zd != kZoneUnreachable) ++out.stallFar;
+                if (fr.room_cells(plan.room) <= 2u) ++out.stallTight;
+                if (room_at(fr, cx, cy, cz) == kNoRoom) ++out.stallCorridor;
+                for (auto [o, onr, ot] : reg.view<const NpcRef, const Transform>().each())
+                    if (o != e && onr.id != id && ot.layer == layer &&
+                        wrap_dist2(ot.pos, tr.pos, kWorldExtent) < 1.0f) {
+                        ++out.stallCrowd;
+                        break;
+                    }
+            }
             ++out.unreachable;
             if (plan.room != room_at(fr, cx, cy, cz))
                 room_occupant_add(fr, plan.room, -1);
@@ -592,6 +609,41 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
                     target_zone(plan.room, kErrandSpeed));
     }
     return out;
+}
+
+void place_window_add(PlaceWindow& w, const PlaceTick& t) {
+    ++w.ticks;
+    w.picked += t.picked;
+    w.arrived += t.arrived;
+    w.unreachable += t.unreachable;
+    w.noCell += t.noCell;
+    w.noRoute += t.noRoute;
+    w.edge += t.edge;
+    w.stepUp += t.stepUp;
+    w.stalled += t.stalled;
+    w.stallNear += t.stallNear;
+    w.stallTight += t.stallTight;
+    w.pickedTight += t.pickedTight;
+    w.stallFar += t.stallFar;
+    w.stallCorridor += t.stallCorridor;
+    w.stallCrowd += t.stallCrowd;
+}
+
+void place_window_print(const PlaceWindow& w, std::uint64_t tick, int floor) {
+    const auto ull = [](std::uint64_t v) { return static_cast<unsigned long long>(v); };
+    std::fprintf(stderr,
+                 "[hod] tick=%llu этаж=%d за %llu тиков | выбрано %llu (в 1–2 клетки %llu), "
+                 "дошло %llu (%.1f%%), брошено %llu: нет клетки цели %llu, нет пути %llu, "
+                 "край %llu, ступень %llu, застрял %llu (в соседней зоне цели %llu, за 5+ зон "
+                 "%llu, цель в 1–2 клетки %llu, в коридоре %llu, тело ближе 1 м %llu)\n",
+                 ull(tick), floor, ull(w.ticks), ull(w.picked), ull(w.pickedTight),
+                 ull(w.arrived),
+                 w.picked > 0 ? 100.0 * static_cast<double>(w.arrived) /
+                                    static_cast<double>(w.picked)
+                              : 0.0,
+                 ull(w.unreachable), ull(w.noCell), ull(w.noRoute), ull(w.edge),
+                 ull(w.stepUp), ull(w.stalled), ull(w.stallNear), ull(w.stallFar),
+                 ull(w.stallTight), ull(w.stallCorridor), ull(w.stallCrowd));
 }
 
 } // namespace giga::game

@@ -1780,6 +1780,7 @@ int main(int argc, char** argv) {
     game::FactionRelations factionRel = game::kBaseFactionMatrix;
     game::RelationTick relTick{};   // last drain's tallies, for the HUD
     game::BoiTally boiWindow{};
+    game::PlaceWindow hodWindow{};
     game::EventBus& bus = reg.ctx().emplace<game::EventBus>();
     bus.init();
     std::uint64_t supplyAuditAt = 0;
@@ -6365,6 +6366,7 @@ int main(int argc, char** argv) {
                     reg, pool, floorRooms, activeLayer,
                     simNow, simTick, &activeWorld.gravity(), &nav.zones(),
                     &serveTick, &bus, &activeWorld.grid());
+                game::place_window_add(hodWindow, placeTick);
                 prof_add(kProfPlace, profPlaceT0);
                 if (steerProbeOn)
                     game::steer_probe_after(reg, game::SteerLink::Errand, steerProbe);
@@ -7963,6 +7965,8 @@ int main(int argc, char** argv) {
                                  boiWindow.turned);
                     game::boi_channel_print(boiWindow, simTick, currentFloor);
                     boiWindow = game::BoiTally{};
+                    game::place_window_print(hodWindow, simTick, currentFloor);
+                    hodWindow = game::PlaceWindow{};
                 }
                 if (!reg.valid(player) || !reg.all_of<CameraTag>(player)) {
                     ++playerDeaths;
