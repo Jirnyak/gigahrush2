@@ -37,4 +37,8 @@ inline std::uint8_t wear255(ItemId id, std::uint16_t raw) {
     return static_cast<std::uint8_t>((c < m ? c : m) * 255u / m);
 }
 
+inline std::int64_t worn_value(ItemId id, std::uint16_t raw, std::int64_t face) {
+    return face * wear255(id, raw) / 255;
+}
+
 } // namespace giga::game

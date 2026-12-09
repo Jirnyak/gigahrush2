@@ -2,6 +2,7 @@
 
 #include <limits>
 
+#include "game/item_charge.h"
 #include "game/vendor.h"
 
 namespace giga::game {
@@ -23,11 +24,12 @@ std::int64_t sat_add_i64(std::int64_t a, std::int64_t b) {
     return a + b;
 }
 
-std::int64_t lot_value(ItemId item, std::uint16_t n, std::uint16_t multE3) {
-    if (!item_valid(item) || n == 0) return 0;
-    const ItemDef& d = item_def(item);
+std::int64_t lot_value(const ItemSlot& s, std::uint16_t n, std::uint16_t multE3) {
+    if (!item_valid(s.item) || n == 0) return 0;
+    const ItemDef& d = item_def(s.item);
     if (d.value <= 0) return 0;
-    const std::int64_t face = static_cast<std::int64_t>(d.value) * static_cast<std::int64_t>(n);
+    const std::int64_t face = worn_value(
+        s.item, s.charge, static_cast<std::int64_t>(d.value) * static_cast<std::int64_t>(n));
     const std::int64_t par = d.parPct > 100u ? 100 : static_cast<std::int64_t>(d.parPct);
     const std::int64_t w = par * 1000 + (100 - par) * static_cast<std::int64_t>(multE3);
     return (face / 100000) * w + ((face % 100000) * w) / 100000;
@@ -116,12 +118,12 @@ BarterPreview barter_preview(const Inventory& own, const Equipped* ownEq,
         if (const std::uint16_t n = barter_offered(offer, BarterSide::Their, their, theirEq, i)) {
             p.anyMarked = true;
             p.takeCost =
-                sat_add_i64(p.takeCost, lot_value(their.slots[i].item, n, terms.chargeMultE3));
+                sat_add_i64(p.takeCost, lot_value(their.slots[i], n, terms.chargeMultE3));
         }
         if (const std::uint16_t n = barter_offered(offer, BarterSide::Own, own, ownEq, i)) {
             p.anyMarked = true;
             p.givePay =
-                sat_add_i64(p.givePay, lot_value(own.slots[i].item, n, terms.payMultE3));
+                sat_add_i64(p.givePay, lot_value(own.slots[i], n, terms.payMultE3));
         }
     }
     p.cash = p.takeCost - p.givePay;
