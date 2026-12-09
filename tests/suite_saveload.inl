@@ -2912,7 +2912,6 @@ void rebake_cancel_and_light_bake_cancel_gates() {
         CHECK(!sched.baking());
         CHECK(!sched.ready());
         CHECK(!sched.sound_ready());
-        CHECK(!sched.network_ready());
         CHECK(!sched.take_light_swap());
         CHECK(!sched.light_vis().valid());
         CHECK(sched.light_full_bakes() == 0u);

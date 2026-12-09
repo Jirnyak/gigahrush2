@@ -16,7 +16,6 @@
 #include "game/macro_sim.h"
 #include "game/needs.h"
 #include "game/needs_step.h"
-#include "game/network.h"
 #include "game/faction.h"
 #include "game/floor_catalog.h"
 #include "game/floor_stream.h"
@@ -2078,76 +2077,6 @@ bool cmd_anomaly(ConsoleContext& ctx, int argc, const char* const* argv, char* o
     return true;
 }
 
-bool cmd_net(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
-             std::size_t cap) {
-    if (argc >= 2) {
-        const NetworkDomain d = network_id_by_name(argv[1]);
-        if (!network_valid(d)) {
-            if (out && cap)
-                std::snprintf(out, cap,
-                              "net: unknown domain '%s' — Tab lists data/networks.csv ids",
-                              argv[1]);
-            return false;
-        }
-        const std::size_t idx = static_cast<std::size_t>(d);
-        const NetworkDef& def = network_def(d);
-        if (!out || cap == 0) return true;
-        int at = std::snprintf(out, cap,
-                               "net %s: hops=%u nom=%u mode=%u leak=%u/s phases=%u",
-                               kNetworkIds[idx], static_cast<std::uint32_t>(def.maxHops),
-                               static_cast<std::uint32_t>(def.nominalLevel),
-                               static_cast<std::uint32_t>(def.breachMode),
-                               static_cast<std::uint32_t>(def.leakAtomsPerSec),
-                               static_cast<std::uint32_t>(def.usesPhases));
-        if (ctx.network != nullptr && ctx.network->built() && at > 0 &&
-            static_cast<std::size_t>(at) < cap) {
-            at += std::snprintf(out + at, cap - static_cast<std::size_t>(at),
-                                " | energized=%zu epoch=%" PRIu64 " breaches=%" PRIu32
-                                " outages=%" PRIu32,
-                                ctx.network->energizedCount[idx], ctx.network->epoch,
-                                ctx.network->totalBreaches, ctx.network->totalOutages);
-            if (has_player(ctx) && at > 0 && static_cast<std::size_t>(at) < cap) {
-                const std::uint8_t lvl = network_pos_level(
-                    *ctx.network, d, ctx.ecs->get<Transform>(ctx.player).pos, ctx.tick);
-                std::snprintf(out + at, cap - static_cast<std::size_t>(at), " at_player=%u",
-                              static_cast<std::uint32_t>(lvl));
-            }
-        }
-        return true;
-    }
-    if (!out || cap == 0) return true;
-    if (ctx.network != nullptr && ctx.network->built()) {
-        int at = std::snprintf(out, cap,
-                               "net: epoch=%" PRIu64 " nodes=%zu routes=%zu breaches=%" PRIu32
-                               " outages=%" PRIu32 " |",
-                               ctx.network->epoch, ctx.network->nodes.size(),
-                               ctx.network->routes.size(), ctx.network->totalBreaches,
-                               ctx.network->totalOutages);
-        for (std::size_t i = 0;
-             i < kNetworkCount && at > 0 && static_cast<std::size_t>(at) < cap; ++i)
-            at += std::snprintf(out + at, cap - static_cast<std::size_t>(at), " %s=%zu",
-                                kNetworkIds[i], ctx.network->energizedCount[i]);
-        return true;
-    }
-    int at = std::snprintf(out, cap, "net (table):");
-    for (std::size_t i = 0;
-         i < kNetworkCount && at > 0 && static_cast<std::size_t>(at) < cap; ++i)
-        at += std::snprintf(out + at, cap - static_cast<std::size_t>(at),
-                            " %s(hops=%u,nom=%u)", kNetworkIds[i],
-                            static_cast<std::uint32_t>(kNetworkTable[i].maxHops),
-                            static_cast<std::uint32_t>(kNetworkTable[i].nominalLevel));
-    return true;
-}
-
-std::uint32_t complete_net(const ConsoleContext&, int argIndex, const char* prefix,
-                           const char** out, std::uint32_t cap) {
-    if (argIndex != 1 || !out || cap == 0) return 0;
-    std::uint32_t n = 0;
-    for (std::size_t i = 0; i < kNetworkCount && n < cap; ++i)
-        if (text_starts(kNetworkIds[i], prefix)) out[n++] = kNetworkIds[i];
-    return n;
-}
-
 bool cmd_lift_time(ConsoleContext&, int argc, const char* const* argv, char* out,
                    std::size_t cap) {
     int from = 0;
@@ -2439,9 +2368,6 @@ bool console_register_defaults(Console& con) {
     ok &= con.add({"anomaly", "anomaly [floor] [sim_tick] [seed]",
                    "sample deterministic slab_train trajectory for floor and tick",
                    cmd_anomaly, nullptr});
-    ok &= con.add({"net", "net [power|water|gas|vent]",
-                   "inspect data/networks.csv domains and live NetworkField state",
-                   cmd_net, complete_net});
     ok &= con.add({"lift_time", "lift_time <from> <to>",
                    "print elevator ride duration in ms and sim ticks between floors",
                    cmd_lift_time, complete_lift_time});

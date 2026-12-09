@@ -444,8 +444,6 @@ _giga_csv_vs_header("data/sound_cues.csv" "src/game/sound_cue_table.h"
     "kSoundCueCount[ \t]*=[ \t]*([0-9]+)" "sound cue")
 _giga_csv_vs_header("data/anomalies.csv" "src/game/anomaly_table.h"
     "kSamosborVariantCount[ \t]*=[ \t]*([0-9]+)u" "anomaly")
-_giga_csv_vs_header("data/networks.csv" "src/game/network_table.h"
-    "kNetworkCount[ \t]*=[ \t]*([0-9]+)u" "network")
 # Materials — tools/gen_material_table.py, ONE ROW PER CellType in
 # data/materials.csv driving four generated artifacts (materials.h,
 # material_props.h, material_table.h, material_surface.glsl). The GLSL carries

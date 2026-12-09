@@ -50,7 +50,6 @@
 | `look <yaw> <pitch>`, `look npc\|mob\|<моб>` | запись взгляда тела с камерой; цель — ближайшее живое тело слоя | `mobs.csv` | есть (2026-12-05); нужен перед `interact` — фокус берёт цель только под прицелом |
 | `macro [sim_tick]` | `calendar_at` + `macro_collect_demographics` / `macro_format_summary` | — (`WorldCalendar`, `MacroSim`) | есть; без аргумента при подключённых `macro`+`pool` печатает полную демографию |
 | `anomaly [floor] [sim_tick] [seed]` | `slab_train_sample` + `slab_train_cell_at` | — (`anomaly_runner`) | есть; воспроизводимая проба траектории по сиду этажа и кадру гравитации |
-| `net [power\|water\|gas\|vent]` | `network_table` + `NetworkField` / `network_pos_level` | `networks.csv` | есть; Tab дополняет домены, при живом `NetworkField` печатает `epoch`, `energized` и уровень у игрока |
 | `lift_time <from> <to>` | `elevator_ride_ms` + `elevator_ride_ticks` | `floors.csv` | есть; Tab дополняет зарегистрированные этажи по обоим аргументам |
 
 Tab дополняет имена строк у `prop`, `crate`, `give`, `drop`, `use`, `spawn`, `equip`, `perk`, `goto`,

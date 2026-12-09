@@ -9,7 +9,6 @@
 
 #include "game/door.h"
 #include "game/floor_spec.h"
-#include "game/network.h"
 #include "game/sound_field.h"
 #include "game/zone_nav.h"
 #include "game/light_vis_bake.h"
@@ -61,11 +60,7 @@ public:
                      const FloorRooms* rooms = nullptr,
                      GravityRegime gravity = GravityRegime::Zero,
                      bool lightAsync = false,
-                     const Doors* doors = nullptr,
-                     const NetworkTopology* network = nullptr);
-
-    void set_network_topology(const NetworkTopology& topo);
-    bool set_network_node_enabled(std::uint16_t nodeId, bool enabled);
+                     const Doors* doors = nullptr);
 
     void cancel();
     const std::atomic<bool>& cancel_flag() const noexcept { return cancel_; }
@@ -92,22 +87,17 @@ public:
     bool baking() const { return running_; }
     bool ready() const { return zones_.built(); }
     bool sound_ready() const { return soundField_.built(); }
-    bool network_ready() const { return networkField_.built(); }
 
     void forget_live_graph() {
         if (running_ && mode_ != Mode::Prebuild) cancel();
         zones_ = ZoneNav{};
         soundField_ = SoundField{};
-        networkField_ = NetworkField{};
         liveDoors_ = nullptr;
         liveSubMat_ = nullptr;
     }
 
     const game::ZoneNav& zones() const { return zones_; }
     const game::SoundField& sound_field() const { return soundField_; }
-    const game::NetworkField& network_field() const { return networkField_; }
-    game::NetworkField& network_field_mut() { return networkField_; }
-    std::uint64_t network_gen() const { return networkGen_; }
 
     const LightVisBake& light_vis() const { return lightVis_; }
     std::uint64_t light_gen() const { return lightGen_; }
@@ -133,12 +123,10 @@ public:
 
     float last_zones_ms() const { return zonesMs_; }
     float last_sound_ms() const { return soundMs_; }
-    float last_network_ms() const { return networkMs_; }
 
     std::size_t resident_bytes() const {
         return zones_.bytes() + zonesPending_.bytes() +
                soundField_.bytes() + soundFieldPending_.bytes() +
-               networkField_.bytes() + networkFieldPending_.bytes() +
                (navClear_.vals.capacity() + snapClear_.vals.capacity()) *
                    sizeof(std::uint16_t) +
                (shadowGrid_ ? shadowGrid_->masks().capacity() * sizeof(SubMask) +
@@ -196,13 +184,6 @@ private:
     game::ZoneNav zonesPending_;
     game::SoundField soundField_;
     game::SoundField soundFieldPending_;
-    game::NetworkField networkField_;
-    game::NetworkField networkFieldPending_;
-    game::NetworkTopology networkTopoSnap_;
-    game::NetworkTopology networkTopoWorkerSnap_;
-    bool haveNetwork_ = false;
-    std::uint64_t networkGen_ = 0;
-    std::uint64_t lastSimTick_ = 0;
     Doors doorsSnap_;
     const Doors* liveDoors_ = nullptr;
     const SubField<CellType>* liveSubMat_ = nullptr;
@@ -242,10 +223,8 @@ private:
 
     float zonesMs_ = 0.0f;
     float soundMs_ = 0.0f;
-    float networkMs_ = 0.0f;
     float pendingZonesMs_ = 0.0f;
     float pendingSoundMs_ = 0.0f;
-    float pendingNetworkMs_ = 0.0f;
     float snapCopyMs_ = 0.0f; // O(1)-долив тени на главном потоке (59.21)
 };
 

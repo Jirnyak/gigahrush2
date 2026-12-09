@@ -7,7 +7,6 @@
 #include "ecs/registry.h"
 #include "game/light_table.h"
 #include "game/light_vis_bake.h"
-#include "game/network.h"
 #include "game/prop_system.h"
 #include "world/level_stack.h"
 
@@ -26,7 +25,6 @@ struct PropLight {
     std::uint8_t coneDeg = 0; // полуугол, 0 = омни
     std::uint8_t flicker = 0; // FlickerProfile ordinal
     std::uint16_t lightId = kNoLightId;
-    std::uint8_t networkDomain = kNoNetworkDomain;
 };
 
 struct LightCensus {
@@ -53,9 +51,7 @@ Entity attach_prop_light(Registry& reg, Entity prop, LightId id);
 
 vec3 lamp_point(const Registry& reg, Entity e, const vec3& pos, const PropLight& pl);
 
-void lamp_levels_step(const Registry& reg, LayerId layer, LampTable& t,
-                      const NetworkField* net = nullptr,
-                      std::uint64_t simTick = 0u);
+void lamp_levels_step(const Registry& reg, LayerId layer, LampTable& t);
 
 std::uint32_t collect_static_prop_mesh_instances(const Registry& reg, LayerId layer,
                                                  std::vector<PropMeshInstance>& out);

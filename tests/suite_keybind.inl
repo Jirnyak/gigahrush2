@@ -5,7 +5,6 @@
 #include "game/gamepad.h"
 #include "game/keybind.h"
 #include "game/macro_sim.h"
-#include "game/network.h"
 
 static void test_keybind_registry_rules() {
     KeybindTable t;
@@ -181,7 +180,6 @@ static void test_console_probes() {
     CHECK(console_register_defaults(con));
     CHECK(con.find("macro") != nullptr);
     CHECK(con.find("anomaly") != nullptr);
-    CHECK(con.find("net") != nullptr);
     CHECK(con.find("lift_time") != nullptr);
 
     ConsoleContext ctx{};
@@ -214,30 +212,7 @@ static void test_console_probes() {
     CHECK(std::strstr(out, expectedHead) != nullptr);
     CHECK(!con.exec(ctx, "anomaly bad", out, sizeof out));
 
-    CHECK(con.exec(ctx, "net", out, sizeof out));
-    CHECK(std::strstr(out, "power(") != nullptr && std::strstr(out, "vent(") != nullptr);
-    CHECK(con.exec(ctx, "net water", out, sizeof out));
-    CHECK(std::strstr(out, "net water:") != nullptr);
-    CHECK(!con.exec(ctx, "net bogus", out, sizeof out));
     const char* comps[8] = {};
-    CHECK(con.complete(ctx, "net p", comps, 8) == 1 &&
-          std::strcmp(comps[0], "power") == 0);
-
-    MacroGrid grid;
-    grid.fill_cell(4, 4, 4, network_domain_route_mat(NetworkDomain::Power));
-    NetworkTopology topo;
-    network_add_route_cell(topo, NetworkDomain::Power, 4, 4, 4);
-    (void)network_add_source(topo, NetworkDomain::Power, 4, 4, 4);
-    NetworkField nf;
-    bake_network_field(topo, grid, nf);
-    ctx.network = &nf;
-    CHECK(con.exec(ctx, "net", out, sizeof out));
-    char expectedEpoch[32];
-    std::snprintf(expectedEpoch, sizeof expectedEpoch, "epoch=%llu",
-                  static_cast<unsigned long long>(nf.epoch));
-    CHECK(nf.epoch >= 1u && std::strstr(out, expectedEpoch) != nullptr &&
-          std::strstr(out, "power=1") != nullptr);
-
     FloorRegistry freg;
     freg.assign(0, 1);
     freg.assign(5, 2);

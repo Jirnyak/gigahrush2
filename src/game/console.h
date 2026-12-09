@@ -21,7 +21,6 @@ struct FastTravelState;
 struct ItemInstances;
 struct CondView;
 class MacroSim;
-struct NetworkField;
 
 enum class ConsoleRequest : std::uint32_t {
     Menu,
@@ -72,7 +71,6 @@ struct ConsoleContext {
     ItemInstances* instances = nullptr;
 
     const MacroSim* macro = nullptr;
-    const NetworkField* network = nullptr;
 
     // Reset to kNoRequest by the app once handled.
     int requestFloor = kNoRequest;

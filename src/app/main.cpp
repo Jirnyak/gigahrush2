@@ -289,9 +289,7 @@ static float march_fog_mul() {
 }
 
 static void rebuild_static_light_table(Registry& reg, LayerId layer,
-                                       bool reset,
-                                       const game::NetworkField* net = nullptr,
-                                       std::uint64_t simTick = 0u) {
+                                       bool reset) {
     static const std::uint32_t kBudget = [] {
         const char* e = std::getenv("GIGA_LIGHT_BUDGET");
         const long v = e ? std::atol(e) : 0;
@@ -404,7 +402,7 @@ static void rebuild_static_light_table(Registry& reg, LayerId layer,
               g_lampTable.lamps.size(), g_bakedLightSlots.size(),
               g_staticTableGen + 1, g_lightVisTableGen);
     ++g_staticTableGen;
-    game::lamp_levels_step(reg, layer, g_lampTable, net, simTick);
+    game::lamp_levels_step(reg, layer, g_lampTable);
 }
 
 // Кольцо wall-clock кадров для перф-свода --shot (пишется в топе кадра).
@@ -2488,7 +2486,6 @@ int main(int argc, char** argv) {
         consoleCtx.instances = &g_itemInstances;
         consoleCtx.streamer = &streamer;
         consoleCtx.macro = &macroSim;
-        consoleCtx.network = &nav.network_field();
     };
     auto conv_ctx = [&]() {
         game::ConvContext c;
@@ -3424,8 +3421,7 @@ int main(int argc, char** argv) {
                                           cells.size())) {
                 g_bakedFloorLights = game::bake_material_lights(
                     w, g_emitterField, g_emitterClusters);
-                rebuild_static_light_table(reg, layer, /*reset=*/false,
-                                           &nav.network_field(), simTick);
+                rebuild_static_light_table(reg, layer, /*reset=*/false);
                 nav.set_light_table(g_lampTable.lamps.data(), g_lampTable.lamps.size(),
                                     gpu::kGridCellSlots, g_staticTableGen);
             }
@@ -4552,7 +4548,7 @@ int main(int argc, char** argv) {
                     giga::camera_eyes(reg, eyes, giga::kMaxPresenceCenters);
                 giga::presence_set_centers(eyes, nEyes);
             }
-            game::lamp_levels_step(reg, activeLayer, g_lampTable, &nav.network_field(), simTick);
+            game::lamp_levels_step(reg, activeLayer, g_lampTable);
             int guard = 0;
             const auto profTickT0 = prof_now();
             while (simAccum >= kSimDt && guard++ < 8) {
@@ -6153,7 +6149,7 @@ int main(int argc, char** argv) {
                                 game::lamp_light_at(g_lampTable.lamps[near], keepLevel, under) * 100.0f;
                             g_lampTable.level[near] = 0.0f;
                             (void)game::body_answer(condView.body, la, player, game::kInvalidItem, dark);
-                            game::lamp_levels_step(reg, activeLayer, g_lampTable, &nav.network_field(), simTick);
+                            game::lamp_levels_step(reg, activeLayer, g_lampTable);
                             (void)game::body_answer(condView.body, la, player, game::kInvalidItem, back);
                             ptr.pos = keepPos;
                             std::fprintf(stderr,
