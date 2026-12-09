@@ -204,6 +204,17 @@ void GpuCullPass::record_cull(VkCommandBuffer cmd,
     const uint32_t groupX = (instanceCount + 63u) / 64u;
     if (rangeBytes > static_cast<VkDeviceSize>(dev_->props.limits.maxStorageBufferRange) ||
         groupX > dev_->props.limits.maxComputeWorkGroupCount[0]) {
+        vkCmdFillBuffer(cmd, outIndirectBuf,
+                        offsetof(GpuDrawIndexedIndirectCommand, instanceCount),
+                        sizeof(uint32_t), 0);
+        VkMemoryBarrier mbZero{};
+        mbZero.sType         = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+        mbZero.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        mbZero.dstAccessMask = VK_ACCESS_INDIRECT_COMMAND_READ_BIT | VK_ACCESS_HOST_READ_BIT;
+        vkCmdPipelineBarrier(cmd,
+                             VK_PIPELINE_STAGE_TRANSFER_BIT,
+                             VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_HOST_BIT,
+                             0, 1, &mbZero, 0, nullptr, 0, nullptr);
         static bool limitLogged = false;
         if (!limitLogged) {
             limitLogged = true;

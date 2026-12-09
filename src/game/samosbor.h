@@ -55,10 +55,12 @@ struct SamosborRng {
 };
 
 inline const SamosborVariantDef& samosbor_variant_def(SamosborVariant v) {
-    return kSamosborVariants[static_cast<std::size_t>(v)];
+    const std::size_t i = static_cast<std::size_t>(v);
+    return kSamosborVariants[i < kSamosborVariantCount ? i : 0u];
 }
 inline const char* samosbor_variant_name(SamosborVariant v) {
-    return kSamosborVariantNames[static_cast<std::size_t>(v)];
+    const std::size_t i = static_cast<std::size_t>(v);
+    return kSamosborVariantNames[i < kSamosborVariantCount ? i : 0u];
 }
 
 inline const char* samosbor_variant_name_ru(SamosborVariant v) {

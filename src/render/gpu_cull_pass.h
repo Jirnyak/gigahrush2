@@ -2,8 +2,10 @@
 
 #include <vulkan/vulkan.h>
 #include <array>
-#include <vector>
+#include <cstddef>
 #include <cstdint>
+#include <type_traits>
+#include <vector>
 #include "core/math.h"
 #include "render/prop_mesh.h"
 #include "render/vk_buffer.h"
@@ -19,7 +21,16 @@ struct GpuDrawIndexedIndirectCommand {
     int32_t  vertexOffset  = 0;
     uint32_t firstInstance = 0;
 };
-static_assert(sizeof(GpuDrawIndexedIndirectCommand) == 20, "GpuDrawIndexedIndirectCommand layout must be 20 bytes");
+static_assert(sizeof(GpuDrawIndexedIndirectCommand) == 20 &&
+              sizeof(GpuDrawIndexedIndirectCommand) == sizeof(VkDrawIndexedIndirectCommand) &&
+              std::is_trivially_copyable_v<GpuDrawIndexedIndirectCommand>,
+              "GpuDrawIndexedIndirectCommand layout must be 20 bytes");
+static_assert(offsetof(GpuDrawIndexedIndirectCommand, indexCount) == 0 &&
+              offsetof(GpuDrawIndexedIndirectCommand, instanceCount) == 4 &&
+              offsetof(GpuDrawIndexedIndirectCommand, firstIndex) == 8 &&
+              offsetof(GpuDrawIndexedIndirectCommand, vertexOffset) == 12 &&
+              offsetof(GpuDrawIndexedIndirectCommand, firstInstance) == 16,
+              "GpuDrawIndexedIndirectCommand field offsets must match cull.comp");
 
 struct alignas(16) CullPush {
     mat4     viewProj;      // 64B: View-Projection matrix
@@ -33,7 +44,20 @@ struct alignas(16) CullPush {
     uint32_t firstIndex;    //  4B: first index offset
     uint32_t firstInstance; //  4B: base instance offset
 };
-static_assert(sizeof(CullPush) == 128, "CullPush layout must match cull.comp");
+static_assert(sizeof(CullPush) == 128 && alignof(CullPush) == 16 &&
+              std::is_trivially_copyable_v<CullPush>,
+              "CullPush layout must match cull.comp");
+static_assert(sizeof(mat4) == 64 && sizeof(vec4) == 16 &&
+              offsetof(CullPush, viewProj) == 0 &&
+              offsetof(CullPush, camPos) == 64 &&
+              offsetof(CullPush, boundLo) == 80 &&
+              offsetof(CullPush, boundHi) == 96 &&
+              offsetof(CullPush, objectCount) == 112 &&
+              offsetof(CullPush, indexCount) == 116 &&
+              offsetof(CullPush, firstIndex) == 120 &&
+              offsetof(CullPush, firstInstance) == 124,
+              "CullPush field offsets must match cull.comp");
+static_assert(sizeof(PropInstance) == 64, "PropInstance SSBO stride must match cull.comp");
 
 class GpuCullPass {
 public:

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <type_traits>
 #include <vector>
 #include <vulkan/vulkan.h>
 #include "core/math.h"
@@ -32,6 +33,21 @@ static constexpr uint32_t kFullResLights = 4;
 // Зеркало литерала kTombstone в shaders/light_grid.comp — менять оба
 static constexpr float kTombstoneIntensity = 0.001f;
 
+struct alignas(16) GpuPointLightHeader {
+    uint32_t pointLightCount = 0;
+    uint32_t cellOverflow = 0;
+    uint32_t reserved1 = 0;
+    uint32_t shadowRayOverride = 0;
+};
+static_assert(sizeof(GpuPointLightHeader) == 16 && alignof(GpuPointLightHeader) == 16 &&
+              std::is_trivially_copyable_v<GpuPointLightHeader>,
+              "GpuPointLightHeader std430 layout must be 16 bytes");
+static_assert(offsetof(GpuPointLightHeader, pointLightCount) == 0 &&
+              offsetof(GpuPointLightHeader, cellOverflow) == 4 &&
+              offsetof(GpuPointLightHeader, reserved1) == 8 &&
+              offsetof(GpuPointLightHeader, shadowRayOverride) == 12,
+              "GpuPointLightHeader offsets must match PointLightBuffer");
+
 // Matches PointLight in shaders/light_grid.comp and shaders/volumetric_fog.glsl (std430)
 struct alignas(16) GpuPointLight {
     vec4 posRadius;      // xyz = world pos (m), w = radius (m)
@@ -39,7 +55,14 @@ struct alignas(16) GpuPointLight {
     vec4 dirCone;        // xyz = spot direction, w = cos(outer half-angle); w <= -1.5 — омни
                          // w <= -1.5 — сентинель «омни» (см. add_light)
 };
-static_assert(sizeof(GpuPointLight) == 48, "GpuPointLight std430 layout must be 48 bytes");
+static_assert(sizeof(GpuPointLight) == 48 && alignof(GpuPointLight) == 16 &&
+              std::is_trivially_copyable_v<GpuPointLight>,
+              "GpuPointLight std430 layout must be 48 bytes");
+static_assert(sizeof(vec4) == 16 &&
+              offsetof(GpuPointLight, posRadius) == 0 &&
+              offsetof(GpuPointLight, colorIntensity) == 16 &&
+              offsetof(GpuPointLight, dirCone) == 32,
+              "GpuPointLight field offsets must match PointLight std430");
 
 static constexpr uint32_t kGridCellBytes = 256;
 static constexpr uint32_t kGridCellSlots =
@@ -48,8 +71,12 @@ struct alignas(16) GpuGridCell {
     uint32_t count = 0;
     uint32_t lightIndices[kGridCellSlots]{};
 };
-static_assert(sizeof(GpuGridCell) == kGridCellBytes,
+static_assert(sizeof(GpuGridCell) == kGridCellBytes && alignof(GpuGridCell) == 16 &&
+              std::is_trivially_copyable_v<GpuGridCell>,
               "GpuGridCell std430 layout must equal kGridCellBytes");
+static_assert(offsetof(GpuGridCell, count) == 0 &&
+              offsetof(GpuGridCell, lightIndices) == 4,
+              "GpuGridCell field offsets must match LightGridCell std430");
 
 static constexpr uint32_t kDynBucketDim = 16;
 static constexpr uint32_t kDynBucketCount =
@@ -64,8 +91,19 @@ struct alignas(16) GridPush {
     uint32_t genStaticCount = 0; // граница секций: [0..S) статики, [S..N) динамики
     uint32_t dynBucketDim = 0;   // решётка бакетов динамиков (= kDynBucketDim)
     uint32_t dynBucketSlots = 0; // слотов на бакет (= kDynBucketSlots)
+    uint32_t pad = 0;
 };
-static_assert(sizeof(GridPush) == 64, "GridPush layout must be 64 bytes");
+static_assert(sizeof(GridPush) == 64 && alignof(GridPush) == 16 &&
+              std::is_trivially_copyable_v<GridPush>,
+              "GridPush layout must be 64 bytes");
+static_assert(offsetof(GridPush, gridMin) == 0 &&
+              offsetof(GridPush, gridExt) == 16 &&
+              offsetof(GridPush, params) == 32 &&
+              offsetof(GridPush, genStaticCount) == 48 &&
+              offsetof(GridPush, dynBucketDim) == 52 &&
+              offsetof(GridPush, dynBucketSlots) == 56 &&
+              offsetof(GridPush, pad) == 60,
+              "GridPush field offsets must match light_grid.comp");
 
 class GpuLightGrid {
 public:

@@ -1,3 +1,5 @@
+#include <limits>
+
 #include "world/matter_stamp.h"
 
 namespace {
@@ -313,11 +315,183 @@ static void test_isotropy_guarded_matter_write_and_settle() {
     }
 }
 
+static void test_isotropy_rigid_six_axes() {
+    const GravityRegime regimes[6] = {
+        GravityRegime::NegX, GravityRegime::PosX, GravityRegime::NegY,
+        GravityRegime::PosY, GravityRegime::NegZ, GravityRegime::PosZ,
+    };
+
+    for (GravityRegime r : regimes) {
+        LevelStack stack;
+        const LayerId layer = stack.push_layer();
+        World& w = stack.layer(layer);
+        isotropy_set_regime(w, r);
+        const GravityFrame f = steer_frame_of(&w.gravity());
+        const vec3 up = w.gravity().up_vector();
+
+        for (int tb = 18; tb <= 22; ++tb) {
+            for (int ta = 18; ta <= 22; ++ta) {
+                int c[3];
+                isotropy_frame_cell(f, ta, tb, 20, c);
+                w.grid().fill_cell(c[0], c[1], c[2], kMatConcrete);
+            }
+        }
+
+        float refArr[3] = {0.0f, 0.0f, 0.0f};
+        refArr[f.tanA] = 20.5f * kCellSize;
+        refArr[f.tanB] = 20.5f * kCellSize;
+        refArr[f.axis] = (f.upSign > 0 ? 21.0f : 20.0f) * kCellSize;
+        const vec3 slabRef{refArr[0], refArr[1], refArr[2]};
+
+        Registry reg;
+        const Entity ball = reg.create();
+        reg.emplace<Transform>(ball, Transform{slabRef + up * 1.2f, layer});
+        reg.emplace<Velocity>(ball);
+        rigid_attach_sphere(reg, ball, 0.25f, 8.0f, 0.25f, 0.6f);
+
+        for (int t = 0; t < 3 * kSimHz; ++t)
+            rigid_body_step(reg, stack, kSimDt);
+
+        CHECK(reg.get<RigidBody>(ball).asleep);
+        const float hAbove = dot(
+            wrap_delta3(slabRef, reg.get<Transform>(ball).pos, kWorldExtent),
+            up);
+        CHECK(hAbove > 0.20f && hAbove < 0.30f);
+    }
+}
+
+static void test_isotropy_rigid_nan_inf_and_dt() {
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    const float inf = std::numeric_limits<float>::infinity();
+
+    LevelStack stack;
+    const LayerId layer = stack.push_layer();
+    Registry reg;
+
+    const Entity a = reg.create();
+    reg.emplace<Transform>(a, Transform{vec3{10.0f, 10.0f, 10.0f}, layer});
+    reg.emplace<Velocity>(a);
+    rigid_attach_sphere(reg, a, nan, -5.0f, inf, nan);
+    const RigidBody& rba = reg.get<RigidBody>(a);
+    CHECK(std::isfinite(rba.radius) && rba.radius > 0.0f &&
+          std::isfinite(rba.invMass) && rba.invMass > 0.0f &&
+          std::isfinite(rba.invInertia) && rba.invInertia >= 0.0f &&
+          rba.restitution >= 0.0f && rba.restitution <= 1.0f &&
+          rba.friction >= 0.0f);
+
+    const Entity b = reg.create();
+    reg.emplace<Transform>(b, Transform{vec3{inf, nan, 10.0f}, layer});
+    reg.emplace<Velocity>(b, Velocity{vec3{1e30f, -inf, 0.0f}});
+    rigid_attach_box(reg, b, vec3{0.25f, 0.25f, 0.25f}, 5.0f, 0.2f, 0.5f);
+    {
+        RigidBody& rbb = reg.get<RigidBody>(b);
+        rbb.w = vec3{1e30f, nan, 0.0f};
+        rbb.q = quat{0.0f, 0.0f, 0.0f, 0.0f};
+        rbb.invMass = -2.0f;
+        rbb.invInertia = nan;
+    }
+
+    rigid_body_step(reg, stack, -1.0f);
+    rigid_body_step(reg, stack, nan);
+    rigid_body_step(reg, stack, inf);
+    rigid_body_step(reg, stack, 1e12f);
+
+    const RigidStats* rs = reg.ctx().find<RigidStats>();
+    CHECK(rs != nullptr && rs->nonFinite >= 1u);
+    const Transform& trb = reg.get<Transform>(b);
+    const Velocity& velb = reg.get<Velocity>(b);
+    const RigidBody& rbb = reg.get<RigidBody>(b);
+    CHECK(std::isfinite(trb.pos.x) && std::isfinite(trb.pos.y) &&
+          std::isfinite(trb.pos.z) && std::isfinite(velb.v.x) &&
+          std::isfinite(velb.v.y) && std::isfinite(velb.v.z));
+    CHECK(std::isfinite(rbb.w.x) && std::isfinite(rbb.w.y) &&
+          std::isfinite(rbb.w.z) && std::isfinite(rbb.q.x) &&
+          std::isfinite(rbb.q.y) && std::isfinite(rbb.q.z) &&
+          std::isfinite(rbb.q.w));
+    const float q2 = rbb.q.x * rbb.q.x + rbb.q.y * rbb.q.y +
+                     rbb.q.z * rbb.q.z + rbb.q.w * rbb.q.w;
+    CHECK(std::fabs(q2 - 1.0f) < 1e-3f);
+    CHECK(std::isfinite(pair_restitution(inf, 0.5f)) &&
+          pair_restitution(inf, 0.5f) <= 1.0f &&
+          std::isfinite(pair_friction(nan, inf)));
+    CHECK(std::isfinite(restitution_from_hardness(nan)) &&
+          std::isfinite(friction_from_hardness(nan)));
+
+    const Entity c = reg.create();
+    const vec3 anchorPos{20.0f, 20.0f, 20.0f};
+    reg.emplace<Transform>(c, Transform{anchorPos, layer});
+    reg.emplace<Velocity>(c);
+    RigidBody staticRb;
+    staticRb.radius = 0.3f;
+    staticRb.invMass = 0.0f;
+    staticRb.invInertia = 0.0f;
+    reg.emplace<RigidBody>(c, staticRb);
+    reg.emplace<SelfIntegrating>(c);
+    for (int i = 0; i < 10; ++i) rigid_body_step(reg, stack, kSimDt);
+    CHECK(wrap_dist2(reg.get<Transform>(c).pos, anchorPos, kWorldExtent) < 1e-6f);
+}
+
+static void test_isotropy_rigid_no_tunnel_and_torus_seam() {
+    LevelStack stack;
+    const LayerId layer = stack.push_layer();
+    World& w = stack.layer(layer);
+    w.gravity().regime = GravityRegime::Zero;
+    w.gravity().global = vec3{0.0f, 0.0f, 0.0f};
+
+    for (int cz = 19; cz <= 21; ++cz)
+        for (int cy = 19; cy <= 21; ++cy)
+            for (int sz = 0; sz < kSubDim; ++sz)
+                for (int sy = 0; sy < kSubDim; ++sy)
+                    put_atom(w, 20, cy, cz, 0, sy, sz, kMatConcrete);
+
+    Registry reg;
+    const Entity fast = reg.create();
+    reg.emplace<Transform>(fast, Transform{vec3{39.5f, 41.0f, 41.0f}, layer});
+    reg.emplace<Velocity>(fast, Velocity{vec3{140.0f, 0.0f, 0.0f}});
+    rigid_attach_sphere(reg, fast, 0.08f, 0.5f, 0.6f, 0.3f);
+
+    float maxX = 0.0f;
+    for (int i = 0; i < 10; ++i) {
+        rigid_body_step(reg, stack, kSimDt);
+        const float px = reg.get<Transform>(fast).pos.x;
+        if (px > maxX) maxX = px;
+    }
+    CHECK(maxX < 40.0f);
+    CHECK(reg.get<Velocity>(fast).v.x < -10.0f);
+
+    const Entity seamBall = reg.create();
+    reg.emplace<Transform>(seamBall, Transform{vec3{255.8f, 10.0f, 10.0f}, layer});
+    reg.emplace<Velocity>(seamBall, Velocity{vec3{20.0f, 0.0f, 0.0f}});
+    rigid_attach_sphere(reg, seamBall, 0.25f, 5.0f, 0.3f, 0.4f);
+    for (int i = 0; i < 4; ++i) rigid_body_step(reg, stack, kSimDt);
+    const float sx = reg.get<Transform>(seamBall).pos.x;
+    CHECK(sx > 0.05f && sx < 1.5f);
+    CHECK(std::isfinite(sx) && std::isfinite(reg.get<Velocity>(seamBall).v.x));
+
+    const Entity pA = reg.create();
+    reg.emplace<Transform>(pA, Transform{vec3{255.90f, 80.0f, 80.0f}, layer});
+    reg.emplace<Velocity>(pA, Velocity{vec3{4.0f, 0.0f, 0.0f}});
+    rigid_attach_sphere(reg, pA, 0.30f, 5.0f, 0.8f, 0.2f);
+
+    const Entity pB = reg.create();
+    reg.emplace<Transform>(pB, Transform{vec3{0.10f, 80.0f, 80.0f}, layer});
+    reg.emplace<Velocity>(pB, Velocity{vec3{-4.0f, 0.0f, 0.0f}});
+    rigid_attach_sphere(reg, pB, 0.30f, 5.0f, 0.8f, 0.2f);
+
+    for (int i = 0; i < 2; ++i) rigid_body_step(reg, stack, kSimDt);
+    CHECK(reg.get<Velocity>(pA).v.x < 0.0f && reg.get<Velocity>(pB).v.x > 0.0f);
+    CHECK(wrap_dist(reg.get<Transform>(pA).pos, reg.get<Transform>(pB).pos,
+                    kWorldExtent) >= 0.55f);
+}
+
 static void test_isotropy_all() {
     test_isotropy_lift_pillars_and_protection_six_axes();
     test_isotropy_hermetic_doorway_six_axes();
     test_isotropy_surface_and_floor_standable_six_axes();
     test_isotropy_guarded_matter_write_and_settle();
+    test_isotropy_rigid_six_axes();
+    test_isotropy_rigid_nan_inf_and_dt();
+    test_isotropy_rigid_no_tunnel_and_torus_seam();
 }
 
 }

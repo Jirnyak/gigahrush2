@@ -337,21 +337,61 @@ bool VoxelMirror::init(VulkanDevice& dev) {
     }
 
     dirtyBits_.assign((kMacroCells + 63u) / 64u, 0u);
+    dirty_.clear();
     dirty_.reserve(4096);
     idxDirtyBits_.assign((kMacroCells + 63u) / 64u, 0u);
+    idxDirty_.clear();
     idxDirty_.reserve(8192);
+    lastFillCells_.clear();
     lastFillCells_.reserve(8192);
+    lastOccPatches_.clear();
     lastOccPatches_.reserve(4096);
+    lastAtomPatches_.clear();
+    maskCopies_.clear();
+    typeCopies_.clear();
+    idxCopies_.clear();
+    poolCopies_.clear();
+    classCopies_.clear();
+    stainIdxCopies_.clear();
+    stainPoolCopies_.clear();
     shieldScratch_.resize(kShieldTotalWords, 0u);
     shieldMergeScratch_.reserve(256);
+    shieldOverflowLogged_ = false;
     markGen_.assign(kMacroCells, 0u);
     uploadGen_.assign(kMacroCells, 0u);
     baseOf_.assign(kMacroCells, kNoPage);
+    flushGen_ = 1u;
+    lastFlushCells_ = 0;
+    lastFlushBytes_ = 0;
+    poolOverflowLogs_ = 0;
+    overflowEvents_ = 0;
     ready_ = true;
     return true;
 }
 
+void VoxelMirror::clear_dirty_() {
+    dirty_.clear();
+    std::fill(dirtyBits_.begin(), dirtyBits_.end(), 0u);
+    idxDirty_.clear();
+    std::fill(idxDirtyBits_.begin(), idxDirtyBits_.end(), 0u);
+    std::fill(markGen_.begin(), markGen_.end(), 0u);
+    std::fill(uploadGen_.begin(), uploadGen_.end(), 0u);
+    lastFillCells_.clear();
+    lastOccPatches_.clear();
+    lastAtomPatches_.clear();
+    maskCopies_.clear();
+    typeCopies_.clear();
+    idxCopies_.clear();
+    poolCopies_.clear();
+    classCopies_.clear();
+    stainIdxCopies_.clear();
+    stainPoolCopies_.clear();
+    lastFlushCells_ = 0;
+    lastFlushBytes_ = 0;
+}
+
 void VoxelMirror::base_release_(std::uint32_t ci) {
+    if (ci >= baseOf_.size()) return;
     const std::uint32_t b = baseOf_[ci];
     if (b == kNoPage) return;
     baseFree_.push_back(b);
@@ -360,8 +400,9 @@ void VoxelMirror::base_release_(std::uint32_t ci) {
 }
 
 void VoxelMirror::remote_begin(World& world, std::uint32_t ci) {
+    if (!ready_ || ci >= kMacroCells || ci >= baseOf_.size()) return;
     SubField<CellType>* sub = world.subfields().find<CellType>(kSubMaterialName);
-    if (!ready_ || !sub || sub->remote(ci)) return;
+    if (!sub || sub->remote(ci)) return;
     const CellType* pg = sub->page(ci);
     if (!pg) return;
     sub->set_remote(ci, true);
@@ -382,6 +423,7 @@ void VoxelMirror::remote_begin(World& world, std::uint32_t ci) {
 }
 
 void VoxelMirror::remote_end(World& world, std::uint32_t ci) {
+    if (ci >= kMacroCells) return;
     if (SubField<CellType>* sub =
             world.subfields().find<CellType>(kSubMaterialName))
         sub->set_remote(ci, false);
@@ -413,13 +455,23 @@ void VoxelMirror::destroy() {
     destroy_tallied_buffer(*dev_, pageIdx_, "voxel-mirror page-index");
     destroy_tallied_buffer(*dev_, types_, "voxel-mirror types");
     destroy_tallied_buffer(*dev_, masks_, "voxel-mirror masks");
+    clear_dirty_();
+    dirtyBits_.clear();
+    idxDirtyBits_.clear();
+    markGen_.clear();
+    uploadGen_.clear();
+    baseOf_.clear();
     baseChunks_.clear();
     baseFree_.clear();
     baseTop_ = 0;
     remoteCount_ = 0;
+    flushGen_ = 1u;
     poolPages_ = 0;
     poolCap_ = 0;
     poolGen_ = 0;
+    poolOverflowLogs_ = 0;
+    overflowEvents_ = 0;
+    shieldOverflowLogged_ = false;
     pageOverflow_ = false;
     entryPending_ = false;
     entryPoolOff_ = 0;
@@ -651,20 +703,19 @@ bool VoxelMirror::upload_via_staging(VulkanBuffer& dst, const void* src,
 bool VoxelMirror::upload_wholesale_(World& world, bool darkIdx) {
     if (!ready_) return false;
 
-    dirty_.clear();
-    std::fill(dirtyBits_.begin(), dirtyBits_.end(), 0u);
-    idxDirty_.clear();
-    std::fill(idxDirtyBits_.begin(), idxDirtyBits_.end(), 0u);
-    std::fill(markGen_.begin(), markGen_.end(), 0u);
-    std::fill(uploadGen_.begin(), uploadGen_.end(), 0u);
-    lastFillCells_.clear();
-    lastOccPatches_.clear();
-    lastAtomPatches_.clear();
+    clear_dirty_();
+    entryPending_ = false;
+    entryPoolOff_ = 0;
+    entryFrames_ = 0;
+    entryStepMs_ = 0.0;
+    poolOverflowLogs_ = 0;
+    overflowEvents_ = 0;
     if (remoteCount_ != 0 && held_ != &world)
         std::fprintf(stderr,
                      "[mirror] ПОТЕРЯ: %u страниц у автомата ушли со сменой "
                      "мира без сбора (pull_remote)\n",
                      remoteCount_);
+    held_ = nullptr;
     std::fill(baseOf_.begin(), baseOf_.end(), kNoPage);
     baseTop_ = 0;
     baseFree_.clear();
@@ -672,7 +723,6 @@ bool VoxelMirror::upload_wholesale_(World& world, bool darkIdx) {
     if (SubField<CellType>* own =
             world.subfields().find<CellType>(kSubMaterialName))
         own->clear_remote();
-    held_ = &world;
 
     const MacroGrid& g = world.grid();
     const SubField<CellType>* sub =
@@ -744,13 +794,15 @@ bool VoxelMirror::upload_wholesale_(World& world, bool darkIdx) {
     // Индекс пятен не оставлять сырым: sub_stain разыменует его на каждом пикселе попадания
     idxScratch_.assign(kMacroCells, kNoPage);
     ok = ok && upload_via_staging(stainIdx_, idxScratch_.data(), kStainIdxBytes);
+    if (!ok) return false;
+    held_ = &world;
     if (const SubField<StainRGB>* stainF =
             world.subfields().find<StainRGB>(kStainFieldName)) {
         const std::uint32_t* tab = stainF->page_table();
         for (std::uint32_t ci = 0; ci < kMacroCells; ++ci)
             if (tab[ci] != kNoPage) mark_dirty(&ci, 1);
     }
-    return ok;
+    return true;
 }
 
 bool VoxelMirror::upload_all(World& world) {
@@ -761,10 +813,14 @@ bool VoxelMirror::upload_all(World& world) {
     bool ok = upload_wholesale_(world, /*darkIdx=*/false);
     const SubField<CellType>* sub =
         world.subfields().find<CellType>(kSubMaterialName);
-    if (sub && poolPages_ > 0)
-        ok = ok && upload_via_staging(
-                       pagePool_, sub->pages_data(),
-                       static_cast<std::size_t>(poolPages_) * kPageBytes);
+    if (ok && sub && poolPages_ > 0)
+        ok = upload_via_staging(
+            pagePool_, sub->pages_data(),
+            static_cast<std::size_t>(poolPages_) * kPageBytes);
+    if (!ok) {
+        held_ = nullptr;
+        clear_dirty_();
+    }
     release_bulk_staging_();
     std::fprintf(stderr,
                  "[entry] mirror upload_all %.1f ms (%u страниц пула, %.0f МиБ)\n",
@@ -818,8 +874,11 @@ bool VoxelMirror::upload_entry_step(const World& world) {
     const auto t0 = std::chrono::steady_clock::now();
     const SubField<CellType>* sub =
         world.subfields().find<CellType>(kSubMaterialName);
-    if (!sub) { // этаж сменили под хвостом — опт нового входа всё перекроет
+    if (!sub || held_ != &world) { // этаж сменили под хвостом — опт нового входа всё перекроет
         entryPending_ = false;
+        entryPoolOff_ = 0;
+        held_ = nullptr;
+        clear_dirty_();
         release_bulk_staging_();
         return false;
     }
@@ -830,6 +889,9 @@ bool VoxelMirror::upload_entry_step(const World& world) {
     if (entryPoolOff_ < total) {
         if (!ensure_bulk_staging_(total - entryPoolOff_)) {
             entryPending_ = false;
+            entryPoolOff_ = 0;
+            held_ = nullptr;
+            clear_dirty_();
             release_bulk_staging_();
             return false;
         }
@@ -841,6 +903,9 @@ bool VoxelMirror::upload_entry_step(const World& world) {
         if (!upload_via_staging(pagePool_, p + entryPoolOff_, take,
                                 /*dstOff=*/entryPoolOff_)) {
             entryPending_ = false;
+            entryPoolOff_ = 0;
+            held_ = nullptr;
+            clear_dirty_();
             release_bulk_staging_();
             return false;
         }
@@ -848,13 +913,22 @@ bool VoxelMirror::upload_entry_step(const World& world) {
         ++entryFrames_;
     }
     if (entryPoolOff_ >= total) {
+        const std::uint32_t uploadedPages =
+            static_cast<std::uint32_t>(total / kPageBytes);
+        poolPages_ = uploadedPages;
+        pageOverflow_ = sub->page_count() > poolCap_;
         idxScratch_.assign(kMacroCells, kNoPage);
         const std::uint32_t* tab = sub->page_table();
         for (std::size_t i = 0; i < kMacroCells; ++i)
-            idxScratch_[i] = tab[i] < poolPages_ ? tab[i] : kNoPage;
+            idxScratch_[i] = tab[i] < uploadedPages ? tab[i] : kNoPage;
         const bool ok =
             upload_via_staging(pageIdx_, idxScratch_.data(), kPageIdxBytes);
         entryPending_ = false;
+        entryPoolOff_ = 0;
+        if (!ok) {
+            held_ = nullptr;
+            clear_dirty_();
+        }
         release_bulk_staging_();
         entryStepMs_ += std::chrono::duration<double, std::milli>(
                             std::chrono::steady_clock::now() - t0)
@@ -913,7 +987,7 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
     // Клок кадров тикает КАЖДЫЙ флеш, включая пустые — поколения доставки
     // сравнимы со счётчиком паков автомата (оба 1/кадр, флеш до пака).
     const std::uint32_t thisFlush = flushGen_++;
-    if (!ready_) return;
+    if (!ready_ || entryPending_ || held_ != &world) return;
     if (dirty_.empty() && idxDirty_.empty()) return;
 
     // Отфильтровываем из лёгкой очереди клетки, уже забранные полным mark_dirty,
@@ -967,7 +1041,8 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
     while (take < dirty_.size() && take < kMaxOccPatchPerFlush) {
         const std::uint32_t ci = dirty_[take];
         const bool remote =
-            sub && sub->remote(ci) && baseOf_[ci] != kNoPage;
+            sub && sub->remote(ci) && baseOf_[ci] != kNoPage &&
+            sub->page(ci) != nullptr;
         if (!remote && baseOf_[ci] != kNoPage) base_release_(ci);
         std::size_t c = kMaskBytesPerCell + sizeof(CellType) +
                         sizeof(std::uint32_t) * 2 + 1 /* class byte */ +

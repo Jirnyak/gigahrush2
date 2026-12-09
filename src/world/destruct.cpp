@@ -419,7 +419,7 @@ bool flood_nodes(const World& w, const SubField<CellType>* mats,
         {
             const std::uint64_t* src =
                 &s.compWords[(s.partFirst[e] + (node & 255u)) * 8];
-            for (int w = 0; w < 8; ++w) cw[w] = src[w];
+            for (int k = 0; k < 8; ++k) cw[k] = src[k];
         }
         if (w.masks().shielded_cell(ci) &&
             w.masks().shield_overlap(ci, cw)) {
@@ -446,8 +446,8 @@ bool flood_nodes(const World& w, const SubField<CellType>* mats,
             for (std::uint16_t j = 0; j < s.partCount[ne]; ++j) {
                 const std::uint64_t* jw = &s.compWords[(nfirst + j) * 8];
                 bool touch = false;
-                for (int w = 0; w < 8 && !touch; ++w)
-                    touch = (jw[w] & nb[w]) != 0;
+                for (int k = 0; k < 8 && !touch; ++k)
+                    touch = (jw[k] & nb[k]) != 0;
                 if (!touch) continue;
                 const std::uint32_t nk =
                     (static_cast<std::uint32_t>(nci) << 8) | j;

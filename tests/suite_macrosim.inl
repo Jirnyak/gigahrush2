@@ -1,16 +1,23 @@
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 
 #include "core/rng.h"
 #include "core/tick.h"
 #include "game/chronicle.h"
+#include "game/condition.h"
+#include "game/conversation.h"
+#include "game/desire.h"
 #include "game/faction.h"
 #include "game/floor_registry.h"
 #include "game/floor_spec.h"
 #include "game/macro_sim.h"
 #include "game/npc_pool.h"
 #include "game/population.h"
+#include "game/session.h"
+#include "game/witness.h"
 
 static void test_macrosim_all() {
     static_assert(kSimHz == 125, "the sim is 125 Hz; 120 is the stale figure");
@@ -527,5 +534,396 @@ static void test_macrosim_all() {
             (void)simB.step_world(poolB, curTick, p);
         }
         CHECK(digest(poolA, simA) == digest(poolB, simB));
+    }
+
+    {
+        NpcPool emptyPool;
+        emptyPool.init();
+        MacroSim emptySim;
+        emptySim.init();
+        MacroParams pNan{};
+        pNan.growthRatePerYear = std::numeric_limits<float>::quiet_NaN();
+        pNan.recoverGainPerYear = std::numeric_limits<float>::infinity();
+        pNan.maxGrowthPerYear = std::numeric_limits<float>::quiet_NaN();
+        pNan.travelBaseDays = std::numeric_limits<float>::quiet_NaN();
+        pNan.travelPerFloorDays = std::numeric_limits<float>::infinity();
+        pNan.liveXpPerYear = std::numeric_limits<float>::infinity();
+        const MacroStats stEmpty = emptySim.step(emptyPool, pNan);
+        CHECK(stEmpty.living == 0u && stEmpty.births == 0u && stEmpty.deaths == 0u &&
+              stEmpty.inTransit == 0u);
+        const MacroDemographics dEmpty = macro_collect_demographics(emptyPool, emptySim);
+        CHECK(dEmpty.living == 0u && dEmpty.avgAge == 0.0f && dEmpty.birthRatePer1kYear == 0.0f &&
+              dEmpty.deathRatePer1kYear == 0.0f);
+
+        NpcPool poolChunk;
+        poolChunk.init();
+        seed_floor_population(poolChunk, 0, kNpcLazyChunk - 6u, 777u);
+        MacroSim simChunk;
+        simChunk.init();
+        MacroParams pChunk{};
+        pChunk.targetPopulation = kNpcLazyChunk + 100u;
+        pChunk.reserveFloor = 0u;
+        pChunk.recoverGainPerYear = 5.0f;
+        pChunk.maxGrowthPerYear = 2.0f;
+        pChunk.daysPerTick = 30;
+        (void)simChunk.step(poolChunk, pChunk);
+        CHECK(poolChunk.count() > kNpcLazyChunk &&
+              poolChunk.surname(poolChunk.count() - 1u)[0] != '\0');
+
+        NpcPool poolSat;
+        poolSat.init();
+        const NpcId storyNpc = poolSat.spawn();
+        poolSat.age(storyNpc) = 20u;
+        poolSat.set_story(storyNpc, true);
+        MacroSim simSat;
+        simSat.init();
+        MacroParams pSat{};
+        pSat.stepTicks = std::numeric_limits<std::uint64_t>::max() - 10ull;
+        (void)simSat.step(poolSat, pSat);
+        (void)simSat.step(poolSat, pSat);
+        CHECK(simSat.world_clock() == std::numeric_limits<std::uint64_t>::max());
+
+        MacroSim simHugeDays;
+        simHugeDays.init();
+        MacroParams pHugeDays{};
+        pHugeDays.stepTicks = 0ull;
+        pHugeDays.daysPerTick = std::numeric_limits<std::int32_t>::max();
+        pHugeDays.maxAge = 100u;
+        (void)simHugeDays.step(poolSat, pHugeDays);
+        CHECK(poolSat.alive(storyNpc) && poolSat.age(storyNpc) == 100u);
+
+        NpcPool poolTrA;
+        poolTrA.init();
+        seed_floor_population(poolTrA, 0, 200u, 321u);
+        const std::int16_t kPair[2] = {0, 6};
+        MacroSim simTrA;
+        simTrA.init();
+        simTrA.set_floors(kPair, 2u);
+        MacroParams pTr{};
+        pTr.maxAge = 255u;
+        pTr.mortalityPeak = 0.0f;
+        pTr.accidentRatePerYear = 0.0f;
+        pTr.familyRatePerYear = 0.0f;
+        pTr.migrateRatePerYear = 80.0f;
+        pTr.migrateRecordsPerTick = 200u;
+        pTr.travelBaseDays = 20.0f;
+        pTr.travelPerFloorDays = 0.0f;
+        pTr.daysPerTick = 1;
+        (void)simTrA.step(poolTrA, pTr);
+
+        std::vector<std::uint8_t> trPoolBlob;
+        std::vector<std::uint8_t> trSimBlob;
+        poolTrA.save_rows(trPoolBlob);
+        simTrA.save_state(trSimBlob);
+
+        std::vector<std::uint8_t> badRows(116u, 0u);
+        badRows[0] = 0x32u;
+        badRows[1] = 0x43u;
+        badRows[2] = 0x53u;
+        badRows[3] = 0x4Du;
+        badRows[108] = static_cast<std::uint8_t>(kNpcPoolSize & 0xFFu);
+        badRows[109] = static_cast<std::uint8_t>((kNpcPoolSize >> 8) & 0xFFu);
+        badRows[110] = static_cast<std::uint8_t>((kNpcPoolSize >> 16) & 0xFFu);
+        badRows[111] = static_cast<std::uint8_t>((kNpcPoolSize >> 24) & 0xFFu);
+        MacroSim simBad;
+        simBad.init();
+        CHECK(!simBad.load_state(badRows.data(), badRows.size()));
+
+        std::vector<std::uint8_t> badFloor = trSimBlob;
+        if (badFloor.size() >= 20u) {
+            badFloor[badFloor.size() - 20u] = 0x00u;
+            badFloor[badFloor.size() - 19u] = 0x80u;
+        }
+        CHECK(!simBad.load_state(badFloor.data(), badFloor.size()));
+
+        NpcPool poolTrB;
+        poolTrB.init();
+        (void)poolTrB.load_rows(trPoolBlob.data(), trPoolBlob.size());
+        MacroSim simTrB;
+        simTrB.init();
+        (void)simTrB.load_state(trSimBlob.data(), trSimBlob.size());
+        simTrB.set_floors(kPair, 2u);
+        CHECK(simTrA.in_transit() > 0u && simTrB.in_transit() == simTrA.in_transit());
+
+        pTr.migrateRatePerYear = 0.0f;
+        pTr.daysPerTick = 60;
+        (void)simTrB.step(poolTrB, pTr);
+        CHECK(simTrB.in_transit() == 0u);
+        CHECK(simTrB.cum_arrivals() > 0ull);
+    }
+
+    {
+        Registry reg;
+        NpcPool pool;
+        pool.init();
+        EventBus bus;
+        bus.init();
+        World world;
+        FloorRooms rooms;
+        Chronicle chron;
+        chron.init();
+        FactionRelations rel{};
+        rel.reset();
+
+        const std::uint8_t kOwn = static_cast<std::uint8_t>(Faction::Own);
+        const std::uint8_t kCit = static_cast<std::uint8_t>(Faction::Citizens);
+
+        const NpcId actorId = pool.spawn();
+        pool.faction(actorId) = static_cast<std::uint16_t>(Faction::Own);
+        pool.hp(actorId) = 100;
+        pool.max_hp(actorId) = 100;
+        const Entity actor = embody_as_player(reg, pool, actorId, 0);
+        reg.get<Transform>(actor).pos = vec3{1.0f, 40.0f, 4.0f};
+
+        const NpcId witId = pool.spawn();
+        pool.faction(witId) = static_cast<std::uint16_t>(Faction::Citizens);
+        pool.hp(witId) = 100;
+        pool.max_hp(witId) = 100;
+        const Entity wit = embody(reg, pool, witId, 0);
+        reg.get<Transform>(wit).pos = vec3{kWorldExtent - 1.0f, 40.0f, 4.0f};
+
+        const NpcId vic1 = pool.spawn();
+        pool.faction(vic1) = static_cast<std::uint16_t>(Faction::Citizens);
+        const NpcHandle vic1H = pool.handle(vic1);
+        pool.kill(vic1);
+
+        const std::int8_t beforeWrap = rel.at(kOwn, kCit);
+        deed_publish(bus, kVerbKill, actor, vic1H, vec3{1.0f, 40.0f, 4.0f}, 10u);
+        const WitnessTick wtWrap = witness_step(reg, pool, rel, bus, rooms, chron, world, 0, 0, 10u);
+        CHECK(wtWrap.witnessed == 1u && wtWrap.changes == 1u);
+        CHECK(rel.at(kOwn, kCit) == beforeWrap - 15);
+        bus.clear();
+
+        const std::uint32_t chronBeforeDup = chron.live();
+        deed_publish(bus, kVerbKill, actor, vic1H, vec3{1.0f, 40.0f, 4.0f}, 20u);
+        deed_publish(bus, kVerbKill, actor, vic1H, vec3{1.0f, 40.0f, 4.0f}, 20u);
+        const WitnessTick wtDup = witness_step(reg, pool, rel, bus, rooms, chron, world, 0, 0, 20u);
+        CHECK(wtDup.deeds == 1u && wtDup.witnessed == 1u && wtDup.changes == 1u);
+        CHECK(chron.live() == chronBeforeDup + 1u);
+        bus.clear();
+
+        const float qNan = std::numeric_limits<float>::quiet_NaN();
+        reg.get<Transform>(wit).pos = vec3{qNan, 40.0f, 4.0f};
+        deed_publish(bus, kVerbKill, actor, vic1H, vec3{1.0f, 40.0f, 4.0f}, 21u);
+        const WitnessTick wtNan = witness_step(reg, pool, rel, bus, rooms, chron, world, 0, 0, 21u);
+        CHECK(wtNan.witnessed == 0u && wtNan.changes == 0u);
+        bus.clear();
+
+        reg.get<Transform>(wit).pos = vec3{kWorldExtent - 1.0f, 40.0f, 4.0f};
+        if (auto* box = reg.try_get<AABB>(wit)) box->half = vec3{qNan, qNan, qNan};
+        deed_publish(bus, kVerbKill, actor, vic1H, vec3{1.0f, 40.0f, 4.0f}, 22u);
+        const WitnessTick wtNanBox =
+            witness_step(reg, pool, rel, bus, rooms, chron, world, 0, 0, 22u);
+        CHECK(wtNanBox.witnessed == 1u);
+        if (auto* box = reg.try_get<AABB>(wit)) box->half = vec3{0.4f, 0.4f, 0.9f};
+        bus.clear();
+
+        deed_publish(bus, kVerbKill, entt::null, vic1H, vec3{1.0f, 40.0f, 4.0f}, 23u);
+        const WitnessTick wtNull = witness_step(reg, pool, rel, bus, rooms, chron, world, 0, 0, 23u);
+        CHECK(wtNull.witnessed == 0u && wtNull.changes == 0u);
+        bus.clear();
+
+        pool.set_recycling(true);
+        pool.kill(witId);
+        for (int tries = 0; tries < 4 && !pool.alive(witId); ++tries) {
+            const NpcId r = pool.spawn();
+            pool.faction(r) = static_cast<std::uint16_t>(Faction::Citizens);
+        }
+        deed_publish(bus, kVerbKill, actor, vic1H, vec3{1.0f, 40.0f, 4.0f}, 24u);
+        const WitnessTick wtStaleWit =
+            witness_step(reg, pool, rel, bus, rooms, chron, world, 0, 0, 24u);
+        CHECK(wtStaleWit.witnessed == 0u && wtStaleWit.changes == 0u);
+        bus.clear();
+
+        const NpcId freshWitId = pool.spawn();
+        pool.faction(freshWitId) = static_cast<std::uint16_t>(Faction::Citizens);
+        pool.hp(freshWitId) = 100;
+        pool.max_hp(freshWitId) = 100;
+        const Entity freshWit = embody(reg, pool, freshWitId, 0);
+        reg.get<Transform>(freshWit).pos = vec3{3.0f, 40.0f, 4.0f};
+
+        const NpcId vic2 = pool.spawn();
+        pool.faction(vic2) = static_cast<std::uint16_t>(Faction::Citizens);
+        const NpcHandle staleVicH = pool.handle(vic2);
+        pool.kill(vic2);
+        for (int tries = 0; tries < 4 && !pool.alive(vic2); ++tries) {
+            const NpcId r = pool.spawn();
+            pool.faction(r) = static_cast<std::uint16_t>(Faction::Citizens);
+        }
+        rel.reset();
+        const std::int8_t beforeRecVic = rel.at(kOwn, kCit);
+        deed_publish(bus, kVerbKill, actor, staleVicH, vec3{1.0f, 40.0f, 4.0f}, 25u);
+        const WitnessTick wtRecVic =
+            witness_step(reg, pool, rel, bus, rooms, chron, world, 0, 0, 25u);
+        CHECK(wtRecVic.witnessed == 1u && rel.at(kOwn, kCit) == beforeRecVic - 10);
+        bus.clear();
+    }
+
+    {
+        Registry reg;
+        NpcPool pool;
+        pool.init();
+        EventBus bus;
+        bus.init();
+        Desires desires;
+        std::uint64_t tick = 1000u;
+
+        const NpcId pid = pool.spawn();
+        pool.hp(pid) = 100;
+        pool.max_hp(pid) = 100;
+        const Entity pBody = embody_as_player(reg, pool, pid, 0);
+
+        const NpcId cid = pool.spawn();
+        pool.max_hp(cid) = 100;
+        pool.hp(cid) = 30;
+        pool.set_floor(cid, 0);
+        (void)embody(reg, pool, cid, 0);
+
+        CondView cv{};
+        cv.body.reg = &reg;
+        cv.body.pool = &pool;
+        cv.body.tick = &tick;
+
+        const NeedAsk ask = desire_need(pool, cid, 77u);
+        CHECK(ask.need == Urgent::Wounded && item_valid(ask.target) && ask.amount > 0u);
+
+        DesireCtx dc{&cv, &reg, &pool, &desires, &bus, pBody, cid, tick};
+        const DesireTalk tAsk = desire_talk(dc);
+        CHECK(tAsk.outcome == DesireOutcome::Asked && item_valid(tAsk.target) && tAsk.amount > 0u);
+
+        (void)inventory_give(pool.inventory(pid), tAsk.target, tAsk.amount);
+        const DesireTalk tDone = desire_talk(dc);
+        CHECK(tDone.outcome == DesireOutcome::Done && tDone.debt > 0u);
+
+        const NpcHandle custH = pool.handle(cid);
+        const NpcHandle execH = pool.handle(pid);
+        desire_settle(desires, custH, execH, -50);
+        CHECK(desire_debt(desires, custH, execH) == tDone.debt);
+        CHECK(desire_debt(desires, custH, kInvalidHandle) == 0);
+        desire_settle(desires, custH, execH, static_cast<std::int64_t>(tDone.debt));
+        CHECK(desire_debt(desires, custH, execH) == 0);
+
+        desire_sweep(desires, pool, 500u);
+        dc.tick = 500u;
+        const bool markedEarly = desire_marked(dc);
+        CHECK(desires.rows.size() == 1u && !markedEarly);
+
+        Desire corrupt{};
+        corrupt.since = 1000u;
+        corrupt.customer = custH;
+        corrupt.executor = execH;
+        corrupt.target = ObjectRef{ObjectKind::Item, 0, 0, 0u};
+        corrupt.amount = 1u;
+        corrupt.quest = kNoQuest;
+        desires.rows.push_back(corrupt);
+        desire_sweep(desires, pool, 1001u);
+        const std::size_t afterCorruptSweep = desires.rows.size();
+        pool.kill(cid);
+        desire_sweep(desires, pool, 1002u);
+        CHECK(afterCorruptSweep == 1u && desires.rows.empty());
+    }
+
+    {
+        Registry reg;
+        NpcPool pool;
+        pool.init();
+        EventBus bus;
+        bus.init();
+        Desires desires;
+        SpeechMemory speech{};
+        std::uint64_t tick = 2000u;
+
+        const NpcId pid = pool.spawn();
+        const NpcId nid = pool.spawn();
+        pool.hp(pid) = 100;
+        pool.max_hp(pid) = 100;
+        pool.hp(nid) = 100;
+        pool.max_hp(nid) = 100;
+        const ItemId rub = money_unit();
+        if (rub != kInvalidItem) {
+            (void)inventory_give(pool.inventory(pid), rub, 500u);
+            (void)inventory_give(pool.inventory(nid), rub, 500u);
+        }
+        const ItemId diceItem = item_of_row(kCondTable[3].atoms[0].obj.id);
+        if (item_valid(diceItem)) (void)inventory_give(pool.inventory(pid), diceItem, 1u);
+
+        const Entity pBody = embody_as_player(reg, pool, pid, 0);
+        const Entity nBody = embody(reg, pool, nid, 0);
+
+        CondView cv{};
+        cv.body.reg = &reg;
+        cv.body.pool = &pool;
+        cv.body.tick = &tick;
+
+        char line[256] = {};
+        ConvContext cc{&cv, &reg, &pool, pBody, nBody, nid, &speech, 42u, &desires, &bus, tick,
+                       line, sizeof(line)};
+        ConvState st{};
+
+        const bool entered = conv_enter(cc, kVerbSocial, st);
+        const DialogueId startNode = st.node;
+        CHECK(entered && st.node < kDialogueCount);
+        CHECK(conv_options(cc, st, nullptr, kConvMaxOptions) == 0u);
+
+        ConvOption opts[kConvMaxOptions]{};
+        const std::size_t nOpts = conv_options(cc, st, opts, kConvMaxOptions);
+        CHECK(nOpts > 0u && nOpts <= kConvMaxOptions);
+
+        std::size_t subIdx = nOpts;
+        {
+            const DialogueNode& mn = kDialogueNodes[startNode];
+            for (std::size_t i = 0, seen = 0; i < mn.answerCount; ++i) {
+                const DialogueAnswer& a = kDialogueAnswers[mn.firstAnswer + i];
+                bool open = true;
+                bool named = false;
+                CondCtx cctx{&cv, pBody, nBody, kInvalidItem, 0};
+                for (const CondId cid : a.anyOf) {
+                    if (cid == kNoCond) continue;
+                    named = true;
+                    if (cond_eval(cctx, cid)) {
+                        open = true;
+                        break;
+                    }
+                    open = false;
+                }
+                if (!named) open = true;
+                if (!open) continue;
+                if (a.door == ConvDoor::None && a.next < kDialogueCount &&
+                    kDialogueNodes[a.next].firstAnswer != mn.firstAnswer) {
+                    subIdx = seen;
+                    break;
+                }
+                ++seen;
+            }
+        }
+        if (subIdx < nOpts) (void)conv_choose(cc, st, subIdx);
+        ConvOption subOpts[kConvMaxOptions]{};
+        const std::size_t nSub = conv_options(cc, st, subOpts, kConvMaxOptions);
+        CHECK(subIdx < nOpts && nSub > 0u && nSub <= kConvMaxOptions && line[0] != '\0');
+
+        if (nSub > 0u) (void)conv_choose(cc, st, nSub - 1u);
+        CHECK(st.node == startNode);
+
+        const std::size_t nBack = conv_options(cc, st, opts, kConvMaxOptions);
+        std::size_t dice31Idx = nBack;
+        for (std::size_t i = 0; i < nBack; ++i) {
+            if (opts[i].door == ConvDoor::Program) dice31Idx = i;
+        }
+        const ConvStep diceStep =
+            dice31Idx < nBack ? conv_choose(cc, st, dice31Idx) : ConvStep{};
+        CHECK(dice31Idx < nBack && diceStep.chosen && diceStep.door == ConvDoor::Program &&
+              st.session != entt::null && session_live(reg, st.session));
+
+        const Entity liveSess = st.session;
+        pool.kill(nid);
+        CHECK(conv_options(cc, st, opts, kConvMaxOptions) == 0u);
+
+        const ConvStep deadStep = conv_choose(cc, st, 0u);
+        CHECK(!deadStep.chosen && st.node == kNoDialogue && st.session == entt::null &&
+              !reg.valid(liveSess) && line[0] == '\0');
+
+        st.node = 200u;
+        const ConvStep oobStep = conv_choose(cc, st, 0u);
+        CHECK(!oobStep.chosen && st.node == kNoDialogue);
     }
 }

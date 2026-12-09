@@ -15,6 +15,17 @@ layout(push_constant) uniform PostPush {
     vec4 resolution;
 } pc;
 
+float sanitize_param(float v, float lo, float hi) {
+    return (isnan(v) || isinf(v)) ? 0.0 : clamp(v, lo, hi);
+}
+
+vec3 sanitize_color(vec3 c) {
+    bvec3 bad = bvec3(isnan(c.r) || isinf(c.r),
+                      isnan(c.g) || isinf(c.g),
+                      isnan(c.b) || isinf(c.b));
+    return clamp(mix(c, vec3(0.0), bad), vec3(0.0), vec3(64.0));
+}
+
 void main() {
     vec2 uv = vUv;
     bool crtOn = (pc.params0.z > 0.5);
@@ -23,7 +34,7 @@ void main() {
     vec2 cc = uv * 2.0 - 1.0;
     float edgeMask = 1.0;
     if (crtOn) {
-        float k = pc.params1.x * 0.50;
+        float k = sanitize_param(pc.params1.x, 0.0, 1.0) * 0.50;
         float dist = dot(cc, cc);
         cc = cc * (1.0 + k * dist) / (1.0 + k);
         uv = (cc + 1.0) * 0.5;
@@ -35,25 +46,31 @@ void main() {
 
     // 2. Radial Chromatic Aberration
     vec3 color;
-    if (crtOn && pc.params0.w > 0.0) {
+    float caStrength = sanitize_param(pc.params0.w, 0.0, 0.25);
+    if (crtOn && caStrength > 0.0) {
         vec2 uvCenter = vec2(0.5);
         vec2 toCenter = uv - uvCenter;
         float caDist = dot(toCenter, toCenter);
-        float caOffset = pc.params0.w * caDist;
+        float caOffset = caStrength * caDist;
 
-        color.r = texture(sSceneColor, uv + toCenter * caOffset).r;
+        vec2 uvR = clamp(uv + toCenter * caOffset, vec2(0.001), vec2(0.999));
+        vec2 uvB = clamp(uv - toCenter * caOffset, vec2(0.001), vec2(0.999));
+        color.r = texture(sSceneColor, uvR).r;
         color.g = texture(sSceneColor, uv).g;
-        color.b = texture(sSceneColor, uv - toCenter * caOffset).b;
+        color.b = texture(sSceneColor, uvB).b;
     } else {
         color = texture(sSceneColor, uv).rgb;
     }
-    color = max(color, vec3(0.0));
+    color = sanitize_color(color);
 
     // 3. High-Energy Phosphor Bloom / Halation on Lamps & Hot Highlights
     vec3 bloom = vec3(0.0);
     if (crtOn) {
         vec2 invRes = pc.resolution.zw;
-        if (invRes.x <= 0.0 || invRes.y <= 0.0) invRes = vec2(1.0 / 1920.0, 1.0 / 1080.0);
+        if (isnan(invRes.x) || isinf(invRes.x) || isnan(invRes.y) || isinf(invRes.y) ||
+            invRes.x <= 0.0 || invRes.y <= 0.0) {
+            invRes = vec2(1.0 / 1920.0, 1.0 / 1080.0);
+        }
 
         vec2 bOffsets[8] = vec2[](
             vec2(-2.0, -2.0), vec2(2.0, -2.0), vec2(-2.0, 2.0), vec2(2.0, 2.0),
@@ -65,21 +82,23 @@ void main() {
         );
 
         for (int i = 0; i < 8; ++i) {
-            vec3 s = max(texture(sSceneColor, uv + bOffsets[i] * invRes).rgb, vec3(0.0));
+            vec2 tapUv = clamp(uv + bOffsets[i] * invRes, vec2(0.001), vec2(0.999));
+            vec3 s = sanitize_color(texture(sSceneColor, tapUv).rgb);
             float sLum = dot(s, vec3(0.2126, 0.7152, 0.0722));
             float sBright = max(sLum - 0.45, 0.0) * 1.5;
             bloom += s * sBright * bWeights[i];
         }
     }
 
-    vec3 col = color + bloom * 0.25;
+    vec3 col = sanitize_color(color + bloom * 0.25);
 
     // 5. Soviet CRT Phosphor Response & Scanlines
     float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
 
     if (crtOn) {
         // Dynamic Scanlines: crisp, subtle scanlines without crushing dark shadows
-        float scanlineDepth = pc.params1.y * clamp(1.0 - lum * 0.65, 0.08, 0.30);
+        float scanParam = sanitize_param(pc.params1.y, 0.0, 1.0);
+        float scanlineDepth = scanParam * clamp(1.0 - lum * 0.65, 0.08, 0.30);
         float scan = 1.0 - scanlineDepth * (0.5 + 0.5 * sin(gl_FragCoord.y * 3.14159265));
         col *= scan;
 
@@ -89,7 +108,7 @@ void main() {
         col *= triadMask;
 
         // Smooth Elliptical Tube Vignette (frames edges gently, never clips to black)
-        float vigStrength = clamp(pc.params1.z * 0.70, 0.0, 0.45);
+        float vigStrength = clamp(sanitize_param(pc.params1.z, 0.0, 1.0) * 0.70, 0.0, 0.45);
         float r2 = dot(cc, cc) * 0.5;
         float vig = 1.0 - vigStrength * smoothstep(0.22, 1.15, r2);
         col *= vig * edgeMask;
@@ -98,8 +117,9 @@ void main() {
         vec3 phosphorTint = vec3(0.349, 0.949, 0.400);
         float washLum = clamp(lum, 0.0, 1.0);
         float washFactor = (washLum > 1e-6) ? pow(washLum, 0.8) : 0.0;
-        col += phosphorTint * (pc.params1.w * washFactor * 0.5) * edgeMask;
+        float washParam = sanitize_param(pc.params1.w, 0.0, 1.0);
+        col += phosphorTint * (washParam * washFactor * 0.5) * edgeMask;
     }
 
-    outColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    outColor = vec4(clamp(sanitize_color(col), 0.0, 1.0), 1.0);
 }

@@ -2,6 +2,8 @@
 
 #include <bit>
 #include <cmath>
+#include <cstddef>
+#include <limits>
 #include <vector>
 
 #include "ecs/components.h"
@@ -16,14 +18,32 @@
 
 namespace giga::game {
 
+namespace {
+
+constexpr std::uint16_t kMaxShellImpactPower =
+    static_cast<std::uint16_t>(kHardnessUnbreakable - 1u);
+constexpr std::int16_t kMaxImpactDamage =
+    std::numeric_limits<std::int16_t>::max();
+
+constexpr bool all_material_densities_positive() {
+    for (std::size_t i = 0; i < kMatCount; ++i)
+        if (!(kMatDensity[i] > 0.0f)) return false;
+    return true;
+}
+static_assert(all_material_densities_positive(),
+              "kMatDensity must be strictly positive for every material");
+
+}
+
 std::uint16_t shell_impact_power(CellType shell, float speed) {
     if (shell >= kMatCount || !std::isfinite(speed) || !(speed > 0.0f)) return 0u;
     const float atomKg = kMatDensity[shell] * kVoxelSize * kVoxelSize * kVoxelSize;
-    if (!(atomKg > 0.0f)) return 0u;
+    if (!std::isfinite(atomKg) || !(atomKg > 0.0f)) return 0u;
     const float p = kImpactHpPerJoule * 0.5f * atomKg * speed * speed;
     if (!(p > 0.0f)) return 0u;
-    return (!std::isfinite(p) || p >= 65534.0f)
-               ? std::uint16_t{65534}
+    constexpr float kMaxPowerF = static_cast<float>(kMaxShellImpactPower);
+    return (!std::isfinite(p) || p >= kMaxPowerF)
+               ? kMaxShellImpactPower
                : static_cast<std::uint16_t>(p);
 }
 
@@ -76,8 +96,9 @@ std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
 
         const float rawDmg = 0.5f * m->kg * eff * eff * kImpactHpPerJoule + 0.5f;
         if (!(rawDmg > 0.0f)) continue;
-        const std::int16_t dmg = (!std::isfinite(rawDmg) || rawDmg >= 32767.0f)
-                                     ? std::int16_t{32767}
+        constexpr float kMaxDmgF = static_cast<float>(kMaxImpactDamage);
+        const std::int16_t dmg = (!std::isfinite(rawDmg) || rawDmg >= kMaxDmgF)
+                                     ? kMaxImpactDamage
                                      : static_cast<std::int16_t>(rawDmg);
         if (dmg <= 0) continue;
         const DamageResult r = apply_damage(

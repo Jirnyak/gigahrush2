@@ -25,6 +25,40 @@ int floor_div(float v, float s) {
     return static_cast<int>(std::floor(v / s));
 }
 
+constexpr float kMaxLinSpeed = 2000.0f;
+constexpr float kMaxAngSpeed = 500.0f;
+constexpr float kMaxBodyRadius = 0.25f * kWorldExtent;
+
+bool finite_vec3(const vec3& v) {
+    return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+}
+
+bool finite_quat(const quat& q) {
+    return std::isfinite(q.x) && std::isfinite(q.y) && std::isfinite(q.z) &&
+           std::isfinite(q.w);
+}
+
+float quat_norm2(const quat& q) {
+    return q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w;
+}
+
+vec3 clamp_vec_mag(vec3 v, float maxMag) {
+    if (!finite_vec3(v)) return vec3{0.0f, 0.0f, 0.0f};
+    const float m = std::max({std::fabs(v.x), std::fabs(v.y), std::fabs(v.z)});
+    if (m <= 0.0f) return v;
+    if (m > maxMag) v = v * (maxMag / m);
+    const float l2 = dot(v, v);
+    if (l2 > maxMag * maxMag) v = v * (maxMag / std::sqrt(l2));
+    return v;
+}
+
+vec3 safe_wrap_pos(const vec3& p) {
+    return vec3{
+        std::isfinite(p.x) ? wrapf(p.x, kWorldExtent) : 0.0f,
+        std::isfinite(p.y) ? wrapf(p.y, kWorldExtent) : 0.0f,
+        std::isfinite(p.z) ? wrapf(p.z, kWorldExtent) : 0.0f};
+}
+
 struct SphereContact {
     vec3 n{0.0f, 0.0f, 1.0f};
     float depth = -1.0f;
@@ -33,6 +67,11 @@ struct SphereContact {
 
 SphereContact sphere_deepest_contact(const World& world, vec3 pos, float r) {
     SphereContact best;
+    if (!finite_vec3(pos) || !std::isfinite(r) || r <= 0.0f) return best;
+    if (r > kMaxBodyRadius) r = kMaxBodyRadius;
+    if (std::fabs(pos.x) > 1e5f) pos.x = wrapf(pos.x, kWorldExtent);
+    if (std::fabs(pos.y) > 1e5f) pos.y = wrapf(pos.y, kWorldExtent);
+    if (std::fabs(pos.z) > 1e5f) pos.z = wrapf(pos.z, kWorldExtent);
     int bestCx = 0, bestCy = 0, bestCz = 0;
     int bestSx = 0, bestSy = 0, bestSz = 0;
 
@@ -90,7 +129,14 @@ SphereContact sphere_deepest_contact(const World& world, vec3 pos, float r) {
                                   bz0 + 0.5f * kVoxelSize};
                     const vec3 dc = pos - vc;
                     const float dcl = length(dc);
-                    if (dcl > 1e-5f) best.n = dc * (1.0f / dcl);
+                    if (dcl > 1e-5f) {
+                        best.n = dc * (1.0f / dcl);
+                    } else {
+                        const vec3 up = world.gravity().up_vector();
+                        best.n = (finite_vec3(up) && dot(up, up) > 1e-6f)
+                                     ? up
+                                     : vec3{0.0f, 0.0f, 1.0f};
+                    }
                 }
                 best.depth = depth;
                 bestCx = wrap_macro(cx);
@@ -168,10 +214,15 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     }
 
     // На терминальных 55.5 м/с не пролететь атом 0.25 м: 0.25/55.5 = 4.5 мс → 4 мс, два подшага
+    constexpr float kMaxDt = 0.1f;
+    const float clampedDt = dt > kMaxDt ? kMaxDt : dt;
     constexpr float kMaxStep = 0.004f;
-    const int steps = std::clamp(
-        static_cast<int>(std::ceil(dt / kMaxStep)), 1, 4);
-    const float h = dt / static_cast<float>(steps);
+    constexpr int kMaxSteps = 8;
+    const float rawSteps = std::ceil(clampedDt / kMaxStep);
+    const int steps = (rawSteps >= static_cast<float>(kMaxSteps))
+                          ? kMaxSteps
+                          : std::max(1, static_cast<int>(rawSteps));
+    const float h = clampedDt / static_cast<float>(steps);
 
     auto view = reg.view<RigidBody, Transform, Velocity>();
     auto links = reg.view<JointLink>();
@@ -202,7 +253,11 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             rbB = &reg.get<RigidBody>(jl.b);
             tb = &reg.get<Transform>(jl.b);
             vb = &reg.get<Velocity>(jl.b);
+            if (ta.layer != tb->layer) return;
         }
+        if (!finite_vec3(jl.anchorA) || !finite_vec3(jl.anchorB) ||
+            !std::isfinite(jl.restLen))
+            return;
         if (wakePass) {
             const bool aAsleep = ra.asleep || ra.suspended;
             const bool bAsleep = rbB ? (rbB->asleep || rbB->suspended) : true;
@@ -337,6 +392,9 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         if (!reg.valid(jl.a) || !reg.valid(jl.b) ||
             !reg.all_of<RigidBody>(jl.a) || !reg.all_of<RigidBody>(jl.b))
             return;
+        if (reg.all_of<Transform>(jl.a) && reg.all_of<Transform>(jl.b) &&
+            reg.get<Transform>(jl.a).layer != reg.get<Transform>(jl.b).layer)
+            return;
         auto& ra = reg.get<RigidBody>(jl.a);
         auto& rb = reg.get<RigidBody>(jl.b);
         const float iiA =
@@ -427,8 +485,12 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         auto& vB = view.get<Velocity>(eb);
         const ContactForm* fA = reg.try_get<ContactForm>(ea);
         const ContactForm* fB = reg.try_get<ContactForm>(eb);
-        const int nA = (fA && fA->count) ? fA->count : 1;
-        const int nB = (fB && fB->count) ? fB->count : 1;
+        const int nA = (fA && fA->count)
+                           ? std::min<int>(fA->count, kMaxContactSpheres)
+                           : 1;
+        const int nB = (fB && fB->count)
+                           ? std::min<int>(fB->count, kMaxContactSpheres)
+                           : 1;
         for (int i = 0; i < nA; ++i) {
             vec3 offA{0.0f, 0.0f, 0.0f};
             float rA = rbA.radius;
@@ -525,6 +587,10 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         auto& trG = reg.get<Transform>(eg);
         auto& vG = reg.get<Velocity>(eg);
         const vec3 halfG = reg.get<AABB>(eg).half;
+        if (!finite_vec3(trG.pos) || !finite_vec3(vG.v) ||
+            !finite_vec3(halfG) || halfG.x <= 0.0f || halfG.y <= 0.0f ||
+            halfG.z <= 0.0f)
+            return;
         const World* wG = stack.valid(trG.layer) ? &stack.layer(trG.layer) : nullptr;
         const AgentForm ag = agent_form(halfG);
         const vec3 dPG = wrap_delta3(trP.pos, trG.pos, kWorldExtent);
@@ -543,7 +609,9 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             (std::isfinite(agMassRaw) && agMassRaw > 1.0f) ? agMassRaw : 1.0f;
         const float invMassG = 1.0f / agMass;
         const ContactForm* form = reg.try_get<ContactForm>(ep);
-        const int nSph = (form && form->count) ? form->count : 1;
+        const int nSph = (form && form->count)
+                             ? std::min<int>(form->count, kMaxContactSpheres)
+                             : 1;
         bool moved = false;
         for (int i = 0; i < nSph; ++i) {
             vec3 offP{0.0f, 0.0f, 0.0f};
@@ -605,7 +673,9 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                         : 0.0f;
                 const vec3 rxP = cross(rcP, n);
                 const float kP = rb.invMass + rb.invInertia * dot(rxP, rxP);
-                const float jn = -(1.0f + e_) * vn / (kP + invMassG);
+                const float denom = kP + invMassG;
+                if (denom < 1e-9f) continue;
+                const float jn = -(1.0f + e_) * vn / denom;
                 vP.v += n * (-jn * rb.invMass);
                 rb.w += cross(rcP, n * (-jn)) * rb.invInertia;
                 vG.v += n * (jn * invMassG);
@@ -623,16 +693,20 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             if (jl.a == entt::null || !reg.valid(jl.a) ||
                 !reg.all_of<RigidBody, Transform>(jl.a))
                 continue;
+            if (!finite_vec3(jl.anchorA) || !finite_vec3(jl.anchorB) ||
+                !std::isfinite(jl.restLen))
+                continue;
             const auto& ra = reg.get<RigidBody>(jl.a);
-            const vec3 pa =
-                reg.get<Transform>(jl.a).pos + quat_rotate(ra.q, jl.anchorA);
+            const auto& ta = reg.get<Transform>(jl.a);
+            const vec3 pa = ta.pos + quat_rotate(ra.q, jl.anchorA);
             vec3 pb;
             if (jl.b != entt::null) {
                 if (!reg.valid(jl.b) || !reg.all_of<RigidBody, Transform>(jl.b))
                     continue;
+                const auto& tb = reg.get<Transform>(jl.b);
+                if (ta.layer != tb.layer) continue;
                 const auto& rb2 = reg.get<RigidBody>(jl.b);
-                pb = reg.get<Transform>(jl.b).pos +
-                     quat_rotate(rb2.q, jl.anchorB);
+                pb = tb.pos + quat_rotate(rb2.q, jl.anchorB);
             } else {
                 pb = jl.anchorB;
             }
@@ -654,24 +728,52 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         auto& tr0 = view.get<Transform>(e);
         auto& vel0 = view.get<Velocity>(e);
         // SelfIntegrating идёт мимо physics_step: NaN до cell_coord/свипа дал бы UB float→int
-        if (!(std::isfinite(tr0.pos.x) && std::isfinite(tr0.pos.y) &&
-              std::isfinite(tr0.pos.z) && std::isfinite(vel0.v.x) &&
-              std::isfinite(vel0.v.y) && std::isfinite(vel0.v.z) &&
-              std::isfinite(rb.w.x) && std::isfinite(rb.w.y) &&
-              std::isfinite(rb.w.z) && std::isfinite(rb.q.x) &&
-              std::isfinite(rb.q.y) && std::isfinite(rb.q.z) &&
-              std::isfinite(rb.q.w) && std::isfinite(rb.radius) &&
-              rb.radius > 0.0f)) {
+        const float q2 = finite_quat(rb.q) ? quat_norm2(rb.q) : 0.0f;
+        if (!(finite_vec3(tr0.pos) && finite_vec3(vel0.v) &&
+              finite_vec3(rb.w) && finite_quat(rb.q) && std::isfinite(q2) &&
+              q2 >= 1e-12f && std::isfinite(rb.radius) && rb.radius > 0.0f &&
+              rb.radius <= kMaxBodyRadius && std::isfinite(rb.invMass) &&
+              rb.invMass >= 0.0f && std::isfinite(rb.invInertia) &&
+              rb.invInertia >= 0.0f && std::isfinite(rb.restitution) &&
+              std::isfinite(rb.friction))) {
             ++stats.nonFinite;
             if (stats.nonFinite == 1u)
                 std::fprintf(stderr,
                              "[rigid] non-finite body state (entity=%u) — reset\n",
                              static_cast<unsigned>(entt::to_integral(e)));
-            tr0.pos = wrap_pos(tr0.pos, kWorldExtent);
+            tr0.pos = safe_wrap_pos(tr0.pos);
             vel0.v = vec3{0.0f, 0.0f, 0.0f};
             rb.w = vec3{0.0f, 0.0f, 0.0f};
             rb.q = quat{};
-            if (!std::isfinite(rb.radius) || rb.radius <= 0.0f) rb.radius = 0.1f;
+            if (!std::isfinite(rb.radius) || rb.radius <= 0.0f)
+                rb.radius = 0.1f;
+            else if (rb.radius > kMaxBodyRadius)
+                rb.radius = kMaxBodyRadius;
+            if (!std::isfinite(rb.invMass) || rb.invMass < 0.0f)
+                rb.invMass = 1.0f;
+            if (!std::isfinite(rb.invInertia) || rb.invInertia < 0.0f)
+                rb.invInertia = 1.0f;
+            rb.restitution = (std::isfinite(rb.restitution) && rb.restitution > 0.0f)
+                                 ? (rb.restitution > 1.0f ? 1.0f : rb.restitution)
+                                 : 0.0f;
+            rb.friction = (std::isfinite(rb.friction) && rb.friction > 0.0f)
+                              ? (rb.friction > 10.0f ? 10.0f : rb.friction)
+                              : 0.5f;
+        } else if (std::fabs(q2 - 1.0f) > 1e-3f) {
+            rb.q = quat_normalize(rb.q);
+        }
+        vel0.v = clamp_vec_mag(vel0.v, kMaxLinSpeed);
+        rb.w = clamp_vec_mag(rb.w, kMaxAngSpeed);
+        if (ContactForm* cf = reg.try_get<ContactForm>(e)) {
+            if (cf->count > static_cast<std::uint8_t>(kMaxContactSpheres))
+                cf->count = static_cast<std::uint8_t>(kMaxContactSpheres);
+            for (int ci = 0; ci < static_cast<int>(cf->count); ++ci) {
+                if (!finite_vec3(cf->off[ci]) || !std::isfinite(cf->r[ci]) ||
+                    cf->r[ci] <= 0.0f || cf->r[ci] > kMaxBodyRadius) {
+                    cf->off[ci] = vec3{0.0f, 0.0f, 0.0f};
+                    cf->r[ci] = std::min(rb.radius, 0.1f);
+                }
+            }
         }
         rb.touchedTick = false;
         rb.chain = 0u;
@@ -711,15 +813,16 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             auto& rb = carriedView.get<RigidBody>(e);
             auto& vel = carriedView.get<Velocity>(e);
             const auto& ctr = reg.get<Transform>(cb.carrier);
-            tr.pos = ctr.pos + quat_rotate(cb.frame, cb.local);
-            tr.pos.x = wrapf(tr.pos.x, kWorldExtent);
-            tr.pos.y = wrapf(tr.pos.y, kWorldExtent);
-            tr.pos.z = wrapf(tr.pos.z, kWorldExtent);
+            const quat frameQ = finite_quat(cb.frame) ? quat_normalize(cb.frame) : quat{};
+            const quat localQ = finite_quat(cb.localQ) ? quat_normalize(cb.localQ) : quat{};
+            const vec3 localOff = finite_vec3(cb.local) ? cb.local : vec3{0.0f, 0.0f, 0.0f};
+            tr.pos = safe_wrap_pos(safe_wrap_pos(ctr.pos) + quat_rotate(frameQ, localOff));
             tr.layer = ctr.layer;
-            vel.v = reg.all_of<Velocity>(cb.carrier)
-                        ? reg.get<Velocity>(cb.carrier).v
-                        : vec3{0.0f, 0.0f, 0.0f};
-            rb.q = quat_mul(cb.frame, cb.localQ);
+            const vec3 cv = reg.all_of<Velocity>(cb.carrier)
+                                ? reg.get<Velocity>(cb.carrier).v
+                                : vec3{0.0f, 0.0f, 0.0f};
+            vel.v = clamp_vec_mag(cv, kMaxLinSpeed);
+            rb.q = quat_normalize(quat_mul(frameQ, localQ));
             rb.w = vec3{0.0f, 0.0f, 0.0f}; // в руках не крутится
             rb.asleep = false; // кинематика жива для линков
             rb.sleepTicks = 0;
@@ -1153,7 +1256,11 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 return;
             rbB = &reg.get<RigidBody>(jl.b);
             tb = &reg.get<Transform>(jl.b);
+            if (ta.layer != tb->layer) return;
         }
+        if (!finite_vec3(jl.anchorA) || !finite_vec3(jl.anchorB) ||
+            !std::isfinite(jl.restLen))
+            return;
         const bool aFixed =
             ra.asleep || ra.suspended || reg.all_of<CarriedBy>(jl.a);
         const bool bFixed = !rbB || rbB->asleep || rbB->suspended ||
@@ -1210,111 +1317,137 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             if (!stack.valid(tr.layer)) continue;
             World& w = stack.layer(tr.layer);
 
-            vel.v += w.gravity().at(tr.pos) * h;
-            // Тот же квадратичный закон воздуха, что у всех тел ([sim/drag.h]).
-            const float mass = 1.0f / std::max(rb.invMass, 1e-6f);
-            air_drag_step(vel.v,
-                          drag_q(vec3{rb.radius, rb.radius, rb.radius}, mass),
-                          h);
-            tr.pos += vel.v * h;
+            const vec3 gRaw = w.gravity().at(tr.pos);
+            const vec3 gVec = finite_vec3(gRaw) ? gRaw : vec3{0.0f, 0.0f, 0.0f};
+            const float mass =
+                rb.invMass > 0.0f ? (1.0f / std::max(rb.invMass, 1e-6f)) : 0.0f;
+            if (rb.invMass > 0.0f) {
+                vel.v += gVec * h;
+                // Тот же квадратичный закон воздуха, что у всех тел ([sim/drag.h]).
+                air_drag_step(vel.v,
+                              drag_q(vec3{rb.radius, rb.radius, rb.radius}, mass),
+                              h);
+            }
+            vel.v = clamp_vec_mag(vel.v, kMaxLinSpeed);
+            rb.w = clamp_vec_mag(rb.w, kMaxAngSpeed);
 
             const ContactForm* form = reg.try_get<ContactForm>(e);
-            const int nSph = (form && form->count) ? form->count : 1;
+            const int nSph = (form && form->count)
+                                 ? std::min<int>(form->count, kMaxContactSpheres)
+                                 : 1;
 
-            bool contactThisStep = false;
-            vec3 contactN{0.0f, 0.0f, 0.0f};
-            vec3 sumN{0.0f, 0.0f, 0.0f};
-            float jnWorldSum = 0.0f;
-            float muWorldSum = 0.0f;
-            int worldContacts = 0;
-
-            for (int i = 0; i < nSph; ++i) {
-                vec3 off{0.0f, 0.0f, 0.0f};
-                float sr = rb.radius;
-                if (form && form->count) {
-                    off = quat_rotate(rb.q, form->off[i]);
-                    sr = form->r[i];
-                }
-                const SphereContact c =
-                    sphere_deepest_contact(w, tr.pos + off, sr);
-                if (c.depth < 0.0f) continue;
-                rb.touchedTick = true;
-                contactThisStep = true;
-                contactN = c.n;
-                sumN += c.n;
-                ++worldContacts;
-                contact_project(nullptr, nullptr, vec3{0.0f, 0.0f, 0.0f}, &tr,
-                                &rb, off + c.n * (-sr), c.n, c.depth);
-
-                const vec3 rc = off + c.n * (-sr);
-                const vec3 vp = vel.v + cross(rb.w, rc);
-                const float vn = dot(vp, c.n);
-
-                const float surfH =
-                    static_cast<float>(material_hardness(c.mat));
-                const float muPair = pair_friction(
-                    rb.friction, friction_from_hardness(surfH));
-                muWorldSum += muPair;
-                if (rb.chain != 0u)
-                    chainContacts.push_back(ChainContact{
-                        entt::null, e, vec3{0.0f, 0.0f, 0.0f}, 0.0f,
-                        (form && form->count) ? form->off[i]
-                                              : vec3{0.0f, 0.0f, 0.0f},
-                        sr, c.n, muPair});
-                if (vn >= 0.0f) continue;
-                if (-vn > 4.0f) {
-                    Impact& im = reg.get_or_emplace<Impact>(e);
-                    if (-vn > im.speed) im.speed = -vn;
-                }
-
-                const float ePair = pair_restitution(
-                    rb.restitution, restitution_from_hardness(surfH));
-                const float e_ = (-vn > kBounceMinV) ? ePair : 0.0f;
-                jnWorldSum += contact_impulse(
-                    nullptr, nullptr, vec3{0.0f, 0.0f, 0.0f}, vel.v, rb, rc,
-                    c.n, muPair, e_);
+            constexpr float kSweepMaxStep = 0.4f * kVoxelSize;
+            constexpr int kMaxSweepSteps = 128;
+            const float dispLen = length(vel.v) * h;
+            int sweepSteps = 1;
+            if (dispLen > kSweepMaxStep) {
+                const float rawSw = std::ceil(dispLen / kSweepMaxStep);
+                sweepSteps = (rawSw >= static_cast<float>(kMaxSweepSteps))
+                                 ? kMaxSweepSteps
+                                 : std::max(1, static_cast<int>(rawSw));
             }
+            const float stepH = h / static_cast<float>(sweepSteps);
+            bool chainRecorded = false;
 
-            if (contactThisStep) {
-                const vec3 gVec = w.gravity().at(tr.pos);
-                const bool flatSupport =
-                    form && form->count && worldContacts >= 2;
-                if (flatSupport) {
+            for (int sw = 0; sw < sweepSteps; ++sw) {
+                tr.pos += vel.v * stepH;
+
+                bool contactThisStep = false;
+                vec3 contactN{0.0f, 0.0f, 0.0f};
+                vec3 sumN{0.0f, 0.0f, 0.0f};
+                float jnWorldSum = 0.0f;
+                float muWorldSum = 0.0f;
+                int worldContacts = 0;
+
+                for (int i = 0; i < nSph; ++i) {
+                    vec3 off{0.0f, 0.0f, 0.0f};
+                    float sr = rb.radius;
+                    if (form && form->count) {
+                        off = quat_rotate(rb.q, form->off[i]);
+                        sr = form->r[i];
+                    }
+                    const SphereContact c =
+                        sphere_deepest_contact(w, tr.pos + off, sr);
+                    if (c.depth < 0.0f) continue;
+                    rb.touchedTick = true;
+                    contactThisStep = true;
+                    contactN = c.n;
+                    sumN += c.n;
+                    ++worldContacts;
+                    contact_project(nullptr, nullptr, vec3{0.0f, 0.0f, 0.0f}, &tr,
+                                    &rb, off + c.n * (-sr), c.n, c.depth);
+
+                    const vec3 rc = off + c.n * (-sr);
+                    const vec3 vp = vel.v + cross(rb.w, rc);
+                    const float vn = dot(vp, c.n);
+
+                    const float surfH =
+                        static_cast<float>(material_hardness(c.mat));
+                    const float muPair = pair_friction(
+                        rb.friction, friction_from_hardness(surfH));
+                    muWorldSum += muPair;
+                    if (rb.chain != 0u && !chainRecorded)
+                        chainContacts.push_back(ChainContact{
+                            entt::null, e, vec3{0.0f, 0.0f, 0.0f}, 0.0f,
+                            (form && form->count) ? form->off[i]
+                                                  : vec3{0.0f, 0.0f, 0.0f},
+                            sr, c.n, muPair});
+                    if (vn >= 0.0f) continue;
+                    if (-vn > 4.0f) {
+                        Impact& im = reg.get_or_emplace<Impact>(e);
+                        if (-vn > im.speed) im.speed = -vn;
+                    }
+
+                    const float ePair = pair_restitution(
+                        rb.restitution, restitution_from_hardness(surfH));
+                    const float e_ = (-vn > kBounceMinV) ? ePair : 0.0f;
+                    jnWorldSum += contact_impulse(
+                        nullptr, nullptr, vec3{0.0f, 0.0f, 0.0f}, vel.v, rb, rc,
+                        c.n, muPair, e_);
+                }
+
+                if (contactThisStep) {
+                    chainRecorded = true;
+                    const vec3 gHereRaw = w.gravity().at(tr.pos);
+                    const vec3 gHere =
+                        finite_vec3(gHereRaw) ? gHereRaw : vec3{0.0f, 0.0f, 0.0f};
                     const float nLen = length(sumN);
-                    if (nLen > 1e-5f) {
-                        const vec3 avgN = sumN * (1.0f / nLen);
-                        const float gn = -dot(gVec, avgN);
-                        const float jnDeficit =
-                            gn > 0.0f ? (mass * gn * h - jnWorldSum) : 0.0f;
-                        if (jnDeficit > 0.0f) {
-                            const float muAvg =
-                                muWorldSum / static_cast<float>(worldContacts);
-                            const vec3 vt = vel.v - avgN * dot(vel.v, avgN);
-                            const float vtLen = length(vt);
-                            if (vtLen > 1e-6f) {
-                                const float dv = std::min(
-                                    vtLen, muAvg * jnDeficit * rb.invMass);
-                                vel.v += vt * (-dv / vtLen);
+                    const vec3 spinN =
+                        nLen > 1e-5f ? (sumN * (1.0f / nLen)) : contactN;
+                    const bool flatSupport =
+                        form && form->count && worldContacts >= 2;
+                    if (flatSupport) {
+                        if (nLen > 1e-5f) {
+                            const float gn = -dot(gHere, spinN);
+                            const float jnDeficit =
+                                gn > 0.0f ? (mass * gn * stepH - jnWorldSum) : 0.0f;
+                            if (jnDeficit > 0.0f) {
+                                const float muAvg =
+                                    muWorldSum / static_cast<float>(worldContacts);
+                                const vec3 vt = vel.v - spinN * dot(vel.v, spinN);
+                                const float vtLen = length(vt);
+                                if (vtLen > 1e-6f) {
+                                    const float dv = std::min(
+                                        vtLen, muAvg * jnDeficit * rb.invMass);
+                                    vel.v += vt * (-dv / vtLen);
+                                }
                             }
                         }
+                    } else if (rb.invMass > 0.0f) {
+                        const float g = length(gHere);
+                        const float vLen = length(vel.v);
+                        if (vLen > 1e-5f) {
+                            const float dv = std::min(vLen, kRollCrr * g * stepH);
+                            vel.v += vel.v * (-dv / vLen);
+                        }
                     }
-                } else {
-                    const float g = length(gVec);
-                    const float vLen = length(vel.v);
-                    if (vLen > 1e-5f) {
-                        const float dv = std::min(vLen, kRollCrr * g * h);
-                        vel.v += vel.v * (-dv / vLen);
-                    }
+                    const float wn = dot(rb.w, spinN);
+                    rb.w += spinN * (wn * (std::exp(-kSpinDamp * stepH) - 1.0f));
                 }
-                const float wn = dot(rb.w, contactN);
-                rb.w += contactN * (wn * (std::exp(-kSpinDamp * h) - 1.0f));
+
+                rb.q = quat_integrate(rb.q, rb.w, stepH);
+                tr.pos = safe_wrap_pos(tr.pos);
             }
-
-            rb.q = quat_integrate(rb.q, rb.w, h);
-
-            tr.pos.x = wrapf(tr.pos.x, kWorldExtent);
-            tr.pos.y = wrapf(tr.pos.y, kWorldExtent);
-            tr.pos.z = wrapf(tr.pos.z, kWorldExtent);
         }
 
         // Фаза пар: готовый список пар клеток (построен раз на тик выше) +
@@ -1426,7 +1559,16 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     for (auto e : view) {
         auto& rb = view.get<RigidBody>(e);
         if (rb.asleep || rb.suspended || reg.all_of<CarriedBy>(e)) continue;
+        auto& tr = view.get<Transform>(e);
         auto& vel = view.get<Velocity>(e);
+        if (!finite_vec3(tr.pos) || !finite_vec3(vel.v) || !finite_vec3(rb.w) ||
+            !finite_quat(rb.q) || quat_norm2(rb.q) < 1e-12f) {
+            ++stats.nonFinite;
+            tr.pos = safe_wrap_pos(tr.pos);
+            vel.v = vec3{0.0f, 0.0f, 0.0f};
+            rb.w = vec3{0.0f, 0.0f, 0.0f};
+            rb.q = quat{};
+        }
         const float wr2 = dot(rb.w, rb.w) * rb.radius * rb.radius;
         const float v2 = dot(vel.v, vel.v);
         const bool quiet = v2 < kSleepV2 && wr2 < kSleepV2;
@@ -1457,6 +1599,15 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
 }
 
 float form_from_box(vec3 half, ContactForm& out) {
+    half.x = (std::isfinite(half.x) && half.x > 1e-4f)
+                 ? std::min(half.x, kMaxBodyRadius)
+                 : 1e-4f;
+    half.y = (std::isfinite(half.y) && half.y > 1e-4f)
+                 ? std::min(half.y, kMaxBodyRadius)
+                 : 1e-4f;
+    half.z = (std::isfinite(half.z) && half.z > 1e-4f)
+                 ? std::min(half.z, kMaxBodyRadius)
+                 : 1e-4f;
     const float r = 0.5f * std::min({half.x, half.y, half.z});
     int n = 0;
     // 8 углов — момент и кувырок.
@@ -1500,14 +1651,22 @@ void rigid_attach_sphere(Registry& reg, Entity e, float radius, float massKg,
     }
     const float m =
         (std::isfinite(massKg) && massKg > 0.001f) ? massKg : 0.001f;
-    const float r =
-        (std::isfinite(radius) && radius > 1e-4f) ? radius : 1e-4f;
+    const float r = (std::isfinite(radius) && radius > 1e-4f)
+                        ? std::min(radius, kMaxBodyRadius)
+                        : 1e-4f;
     RigidBody rb;
     rb.radius = r;
     rb.invMass = 1.0f / m;
-    rb.invInertia = 1.0f / (0.4f * m * r * r);
-    rb.restitution = restitution;
-    rb.friction = friction;
+    const float inertia = 0.4f * m * r * r;
+    rb.invInertia = (std::isfinite(inertia) && inertia > 1e-12f)
+                        ? (1.0f / inertia)
+                        : 0.0f;
+    rb.restitution = (std::isfinite(restitution) && restitution > 0.0f)
+                         ? (restitution > 1.0f ? 1.0f : restitution)
+                         : 0.0f;
+    rb.friction = (std::isfinite(friction) && friction > 0.0f)
+                      ? (friction > 10.0f ? 10.0f : friction)
+                      : 0.0f;
     reg.emplace_or_replace<RigidBody>(e, rb);
     if (reg.all_of<ContactForm>(e)) reg.remove<ContactForm>(e);
     if (!reg.all_of<SelfIntegrating>(e)) reg.emplace<SelfIntegrating>(e);
@@ -1526,21 +1685,33 @@ void rigid_attach_box(Registry& reg, Entity e, vec3 half, float massKg,
     const float m =
         (std::isfinite(massKg) && massKg > 0.001f) ? massKg : 0.001f;
     const vec3 safeHalf{
-        (std::isfinite(half.x) && half.x > 1e-4f) ? half.x : 1e-4f,
-        (std::isfinite(half.y) && half.y > 1e-4f) ? half.y : 1e-4f,
-        (std::isfinite(half.z) && half.z > 1e-4f) ? half.z : 1e-4f};
+        (std::isfinite(half.x) && half.x > 1e-4f)
+            ? std::min(half.x, kMaxBodyRadius)
+            : 1e-4f,
+        (std::isfinite(half.y) && half.y > 1e-4f)
+            ? std::min(half.y, kMaxBodyRadius)
+            : 1e-4f,
+        (std::isfinite(half.z) && half.z > 1e-4f)
+            ? std::min(half.z, kMaxBodyRadius)
+            : 1e-4f};
     ContactForm form;
     const float bound = form_from_box(safeHalf, form);
     const float dx = safeHalf.x * 2.0f;
     const float dy = safeHalf.y * 2.0f;
     const float dz = safeHalf.z * 2.0f;
     RigidBody rb;
-    rb.radius = bound; // ограничивающая сфера — брод-фаза
+    rb.radius = std::min(bound, kMaxBodyRadius); // ограничивающая сфера — брод-фаза
     rb.invMass = 1.0f / m;
-    rb.invInertia =
-        18.0f / std::max(m * (dx * dx + dy * dy + dz * dz), 1e-8f);
-    rb.restitution = restitution;
-    rb.friction = friction;
+    const float boxDenom = m * (dx * dx + dy * dy + dz * dz);
+    rb.invInertia = (std::isfinite(boxDenom) && boxDenom > 1e-8f)
+                        ? (18.0f / boxDenom)
+                        : 0.0f;
+    rb.restitution = (std::isfinite(restitution) && restitution > 0.0f)
+                         ? (restitution > 1.0f ? 1.0f : restitution)
+                         : 0.0f;
+    rb.friction = (std::isfinite(friction) && friction > 0.0f)
+                      ? (friction > 10.0f ? 10.0f : friction)
+                      : 0.0f;
     reg.emplace_or_replace<RigidBody>(e, rb);
     reg.emplace_or_replace<ContactForm>(e, form);
     if (!reg.all_of<SelfIntegrating>(e)) reg.emplace<SelfIntegrating>(e);

@@ -17,6 +17,21 @@ namespace giga::game {
 namespace {
 
 constexpr std::uint64_t kIdleLookbackSlots = 16ull;
+constexpr std::uint64_t kMaxSamosborSlot =
+    (~std::uint64_t{0}) >> kSamosborSlotShift;
+constexpr std::uint64_t kMaxTicksForU32Ms =
+    0xFFFFFFFFull / static_cast<std::uint64_t>(kSimStepMs);
+
+float safe_depth01(int floorZ) {
+    if (floorZ <= -kFloorZSpan || floorZ >= kFloorZSpan) return 1.0f;
+    return clamp01(mob_depth01(floorZ));
+}
+
+std::uint32_t ticks_to_ms_sat(std::uint64_t ticks) {
+    if (ticks >= kMaxTicksForU32Ms) return 0xFFFFFFFFu;
+    return static_cast<std::uint32_t>(
+        ticks * static_cast<std::uint64_t>(kSimStepMs));
+}
 
 struct SlotWave {
     std::uint64_t waveStartTick = 0;
@@ -50,12 +65,14 @@ float jitter_mult(SamosborRng& rng) {
 
 std::uint32_t scale_ms(std::uint32_t base, float mult, std::uint32_t floorMs) {
     const double v = static_cast<double>(base) * static_cast<double>(mult);
+    if (!(v > 0.0)) return floorMs;
     const std::uint32_t r = static_cast<std::uint32_t>(v + 0.5);
     return r < floorMs ? floorMs : r;
 }
 
 SlotWave slot_wave(std::uint32_t floorSeed, int floorZ, std::uint64_t slot) {
     SlotWave w;
+    if (slot >= kMaxSamosborSlot) return w;
     const std::uint32_t sLo = static_cast<std::uint32_t>(slot);
     const std::uint32_t sHi = static_cast<std::uint32_t>(slot >> 32);
     const std::uint32_t zU = static_cast<std::uint32_t>(floorZ);
@@ -132,10 +149,14 @@ std::uint64_t find_prev_cycle_end(std::uint32_t floorSeed, int floorZ,
 
 std::uint64_t find_next_wave_start(std::uint32_t floorSeed, int floorZ,
                                    std::uint64_t startSlot) {
+    if (startSlot >= kMaxSamosborSlot) return ~std::uint64_t{0};
     for (std::uint64_t i = 0; i < kIdleLookbackSlots; ++i) {
+        if (i >= kMaxSamosborSlot - startSlot) return ~std::uint64_t{0};
         const SlotWave w = slot_wave(floorSeed, floorZ, startSlot + i);
         if (w.hasWave) return w.waveStartTick;
     }
+    if (kIdleLookbackSlots >= kMaxSamosborSlot - startSlot)
+        return ~std::uint64_t{0};
     return (startSlot + kIdleLookbackSlots) << kSamosborSlotShift;
 }
 
@@ -143,7 +164,9 @@ void cell_coords(std::uint32_t ci, int& x, int& y, int& z) {
     x = static_cast<int>(ci % static_cast<std::uint32_t>(kMacroDim));
     y = static_cast<int>((ci / static_cast<std::uint32_t>(kMacroDim)) %
                          static_cast<std::uint32_t>(kMacroDim));
-    z = static_cast<int>(ci / static_cast<std::uint32_t>(kMacroDim * kMacroDim));
+    z = static_cast<int>(
+        (ci / static_cast<std::uint32_t>(kMacroDim * kMacroDim)) %
+        static_cast<std::uint32_t>(kMacroDim));
 }
 
 bool door_touches_room(const FloorRooms& rooms, const MaskGroup& g, RoomId rid) {
@@ -152,6 +175,7 @@ bool door_touches_room(const FloorRooms& rooms, const MaskGroup& g, RoomId rid) 
         {0, -1, 0}, {0, 0, 1},  {0, 0, -1},
     };
     for (const MaskCell& mc : g.cells) {
+        if (mc.ci >= kMacroCells) continue;
         int cx = 0;
         int cy = 0;
         int cz = 0;
@@ -179,13 +203,13 @@ SamosborVariant samosbor_pick_variant(SamosborRng& rng) {
 std::uint32_t samosbor_duration_mean_ms(int floorZ) {
     return std::max(kSamosborDurationFloorMs,
                     lerp_ms(kSamosborDurationAtSurfaceMs, kSamosborDurationAtDepthMs,
-                            mob_depth01(floorZ)));
+                            safe_depth01(floorZ)));
 }
 
 std::uint32_t samosbor_cooldown_mean_ms(int floorZ) {
     return std::max(kSamosborCooldownFloorMs,
                     lerp_ms(kSamosborCooldownAtSurfaceMs, kSamosborCooldownAtDepthMs,
-                            mob_depth01(floorZ)));
+                            safe_depth01(floorZ)));
 }
 
 float samosbor_duty01(int floorZ) {
@@ -271,17 +295,10 @@ void samosbor_project(SamosborState& st, const SamosborScheduleSample& s,
         s.phaseEndTick > simTick ? (s.phaseEndTick - simTick) : 0ull;
     const std::uint64_t totTicks =
         s.phaseEndTick > s.phaseStartTick ? (s.phaseEndTick - s.phaseStartTick) : 1ull;
-    const std::uint64_t remMs =
-        remTicks * static_cast<std::uint64_t>(kSimStepMs);
-    const std::uint64_t totMs =
-        totTicks * static_cast<std::uint64_t>(kSimStepMs);
-    st.phaseMs = static_cast<std::uint32_t>(std::min<std::uint64_t>(remMs, 0xFFFFFFFFull));
-    st.phaseTotalMs =
-        static_cast<std::uint32_t>(std::min<std::uint64_t>(totMs, 0xFFFFFFFFull));
+    st.phaseMs = ticks_to_ms_sat(remTicks);
+    st.phaseTotalMs = ticks_to_ms_sat(totTicks);
     st.activeMs = (s.hasWave && s.activeEndTick > s.activeStartTick)
-                      ? static_cast<std::uint32_t>(
-                            (s.activeEndTick - s.activeStartTick) *
-                            static_cast<std::uint64_t>(kSimStepMs))
+                      ? ticks_to_ms_sat(s.activeEndTick - s.activeStartTick)
                       : 0u;
 }
 
@@ -300,7 +317,7 @@ SamosborTransition samosbor_step_floor(SamosborState& st, std::uint32_t floorSee
     const SamosborScheduleSample cur = samosbor_sample_at(floorSeed, floorZ, simTick);
     if (simTick <= prevTick) {
         samosbor_project(st, cur, simTick);
-        if (simTick < prevTick)
+        if (simTick < prevTick || cur.phase != SamosborPhase::Active)
             st.sealed = (cur.phase == SamosborPhase::Active) ? cur.sealPassed : false;
         out.to = st.phase;
         out.variant = st.variant;
@@ -338,10 +355,7 @@ SamosborTransition samosbor_step_floor(SamosborState& st, std::uint32_t floorSee
     }
 
     samosbor_project(st, cur, simTick);
-    if (cur.phase != SamosborPhase::Active)
-        st.sealed = false;
-    else if (cur.sealPassed)
-        st.sealed = true;
+    st.sealed = (cur.phase == SamosborPhase::Active) ? cur.sealPassed : false;
     out.to = st.phase;
     out.variant = st.variant;
     out.changed = out.steps != 0;
@@ -356,8 +370,9 @@ std::uint32_t samosbor_seal_before_end_ms(SamosborVariant variant) {
 
 float samosbor_phase01(const SamosborState& st) {
     if (st.phaseTotalMs == 0) return 1.0f;
-    const float used = static_cast<float>(st.phaseTotalMs - st.phaseMs);
-    return clamp01(used / static_cast<float>(st.phaseTotalMs));
+    const std::uint32_t used =
+        st.phaseTotalMs > st.phaseMs ? (st.phaseTotalMs - st.phaseMs) : 0u;
+    return clamp01(static_cast<float>(used) / static_cast<float>(st.phaseTotalMs));
 }
 
 SamosborBeat samosbor_beat(const SamosborState& st) {
@@ -396,7 +411,8 @@ bool samosbor_beat_text(const SamosborState& st, char* out, std::size_t cap) {
 
     switch (samosbor_beat(st)) {
         case SamosborBeat::Warning: {
-            const int secs = static_cast<int>((st.phaseMs + 999u) / 1000u);
+            const int secs = static_cast<int>(
+                (st.phaseMs / 1000u) + ((st.phaseMs % 1000u) != 0u ? 1u : 0u));
             // !! САМОСБОР ЧЕРЕЗ %d С: %s | УКРОЙСЯ | пережито %u
             std::snprintf(out, cap,
                           "!! \xd0\xa1\xd0\x90\xd0\x9c\xd0\x9e\xd0\xa1\xd0\x91\xd0"
@@ -492,28 +508,35 @@ bool body_is_sheltered(const World& w, const FloorRooms& rooms,
                        std::span<const std::uint32_t> liftPortals,
                        SamosborDoorClosedFn doorClosed, const vec3& pos) {
     if (doorClosed == nullptr) return false;
-    const int cx = cell_of_metres(pos.x);
-    const int cy = cell_of_metres(pos.y);
-    const int cz = cell_of_metres(pos.z);
+    if (!std::isfinite(pos.x) || !std::isfinite(pos.y) || !std::isfinite(pos.z))
+        return false;
+    const vec3 wp = wrap_pos(pos, kWorldExtent);
+    const int cx = cell_of_metres(wp.x);
+    const int cy = cell_of_metres(wp.y);
+    const int cz = cell_of_metres(wp.z);
 
     const RoomId rid = room_at(rooms, cx, cy, cz);
     if (rid != kNoRoom && (rooms.room_tags(rid) & kRoomTagHermetic) != 0u)
         return room_hermetic_sealed(w, rooms, doors, doorClosed, rid);
 
-    const int nearHub = fast_hub_near(cx, cy);
+    const GravityFrame frame = steer_frame_of(&w.gravity());
+    const int c[3] = {cx, cy, cz};
+    const int ca = c[frame.tanA];
+    const int cb = c[frame.tanB];
+    const int ch = c[frame.axis];
+    const int nearHub = fast_hub_near(ca, cb);
     if (nearHub >= 0) {
-        if (fast_hub_at(cx, cy) == nearHub &&
+        if (fast_hub_at(ca, cb) == nearHub &&
             static_cast<std::size_t>(nearHub) < liftPortals.size()) {
             const std::uint32_t portal =
                 liftPortals[static_cast<std::size_t>(nearHub)];
             if (portal < doors.size()) {
                 const MaskGroup& lg = doors[portal];
                 for (const MaskCell& mc : lg.cells) {
-                    int lx = 0;
-                    int ly = 0;
-                    int lz = 0;
-                    cell_coords(mc.ci, lx, ly, lz);
-                    if (cz == lz) return doorClosed(w, lg);
+                    if (mc.ci >= kMacroCells) continue;
+                    int l[3] = {0, 0, 0};
+                    cell_coords(mc.ci, l[0], l[1], l[2]);
+                    if (ch == l[frame.axis]) return doorClosed(w, lg);
                 }
             }
         }
@@ -528,11 +551,12 @@ bool body_is_sheltered(const World& w, const FloorRooms& rooms,
             kSubDim - 1);
     };
     const std::size_t ci = macro_index(cx, cy, cz);
-    const int sb = sub_bit(sub_coord(pos.x), sub_coord(pos.y), sub_coord(pos.z));
+    const int sb = sub_bit(sub_coord(wp.x), sub_coord(wp.y), sub_coord(wp.z));
     if (w.masks().shielded(ci, sb)) {
         for (const MaskGroup& g : doors) {
             if (g.mechanism != 0u) continue;
             for (const MaskCell& mc : g.cells) {
+                if (mc.ci >= kMacroCells) continue;
                 int gx = 0;
                 int gy = 0;
                 int gz = 0;
@@ -608,7 +632,7 @@ std::uint8_t samosbor_threat_target(int floorZ, SamosborVariant variant,
                                     bool highRisk) {
     const float base = lerp(static_cast<float>(kThreatPressureMin),
                             static_cast<float>(kThreatPressureMax),
-                            mob_depth01(floorZ));
+                            safe_depth01(floorZ));
     const float spawnMult =
         static_cast<float>(samosbor_variant_def(variant).spawnMultX100) * 0.01f;
     const int cap = highRisk ? kThreatSpikeMax : kThreatPressureMax;
@@ -618,19 +642,24 @@ std::uint8_t samosbor_threat_target(int floorZ, SamosborVariant variant,
 
 void samosbor_census_add(ThreatCensus& out, vec3 around, vec3 target,
                          const MacroGrid* grid) {
+    if (!std::isfinite(around.x) || !std::isfinite(around.y) ||
+        !std::isfinite(around.z) || !std::isfinite(target.x) ||
+        !std::isfinite(target.y) || !std::isfinite(target.z))
+        return;
     const float nearR2 = kThreatNearRadiusM * kThreatNearRadiusM;
     const float outerR2 = kThreatOuterRadiusM * kThreatOuterRadiusM;
     const float dx = wrap_delta_f(around.x, target.x, kWorldExtent);
     const float dy = wrap_delta_f(around.y, target.y, kWorldExtent);
     const float dz = wrap_delta_f(around.z, target.z, kWorldExtent);
     const float d2 = dx * dx + dy * dy + dz * dz;
-    if (d2 > outerR2) return;
+    if (!(d2 <= outerR2)) return;
     if (out.withinOuter < 0xFFu) ++out.withinOuter;
     if (d2 <= nearR2 && out.withinNear < 0xFFu) ++out.withinNear;
     if (grid != nullptr) {
-        const vec3 end{around.x + dx, around.y + dy, around.z + dz};
+        const vec3 start = wrap_pos(around, kWorldExtent);
+        const vec3 end{start.x + dx, start.y + dy, start.z + dz};
         SubRayHit hit;
-        if (!sub_march(*grid, around, end, hit))
+        if (!sub_march(*grid, start, end, hit))
             if (out.withLos < 0xFFu) ++out.withLos;
     }
 }

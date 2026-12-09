@@ -1198,6 +1198,216 @@ static void test_blast_chain_material_props() {
     CHECK(audit_mask_law(w).ghost_bits == 0u);
 }
 
+static void test_floor_open_frontier_axes_and_bulk_parity() {
+    constexpr int R = kFrontierRadius;
+    World wSmall;
+    wSmall.grid().set_cell(0, 0, 0, kMatWater);
+    wSmall.grid().fill_cell(64, 64, 64, kMatRubble);
+    wSmall.grid().fill_cell(2, 0, 0, kMatConcrete);
+    (void)floor_awaken(wSmall);
+    const FloorFrontierStats stSmall = floor_open_frontier(wSmall);
+
+    World wBulk;
+    wBulk.grid().set_cell(0, 0, 0, kMatWater);
+    wBulk.grid().fill_cell(64, 64, 64, kMatRubble);
+    wBulk.grid().fill_cell(2, 0, 0, kMatConcrete);
+    for (int z = 30; z < 62; ++z)
+        wBulk.grid().set_cell(30, 30, z, kMatWater);
+    (void)floor_awaken(wBulk);
+    const FloorFrontierStats stBulk = floor_open_frontier(wBulk);
+
+    CHECK(stSmall.sources == 2u && stBulk.sources == 34u);
+    CHECK(stSmall.pages > 0u && stBulk.pages > stSmall.pages);
+
+    const auto* fSmall = wSmall.subfields().find<CellType>(kSubMaterialName);
+    const auto* fBulk = wBulk.subfields().find<CellType>(kSubMaterialName);
+    int seamMismatch = 0;
+    for (int dz = -R - 1; dz <= R + 1; ++dz)
+        for (int dy = -R - 1; dy <= R + 1; ++dy)
+            for (int dx = -R - 1; dx <= R + 1; ++dx) {
+                const auto ci = static_cast<std::uint32_t>(macro_index(
+                    wrap_macro(dx), wrap_macro(dy), wrap_macro(dz)));
+                const bool inCube =
+                    dx >= -R && dx <= R && dy >= -R && dy <= R &&
+                    dz >= -R && dz <= R;
+                const bool expect = inCube && !cell_full_static(wSmall, ci);
+                if (!fSmall || !fBulk || fSmall->paged(ci) != expect ||
+                    fBulk->paged(ci) != expect)
+                    ++seamMismatch;
+            }
+    CHECK(seamMismatch == 0);
+
+    int midMismatch = 0;
+    for (int dz = -R - 1; dz <= R + 1; ++dz)
+        for (int dy = -R - 1; dy <= R + 1; ++dy)
+            for (int dx = -R - 1; dx <= R + 1; ++dx) {
+                const auto ci = static_cast<std::uint32_t>(
+                    macro_index(64 + dx, 64 + dy, 64 + dz));
+                const bool inCube =
+                    dx >= -R && dx <= R && dy >= -R && dy <= R &&
+                    dz >= -R && dz <= R;
+                if (!fSmall || !fBulk || fSmall->paged(ci) != inCube ||
+                    fBulk->paged(ci) != inCube)
+                    ++midMismatch;
+            }
+    CHECK(midMismatch == 0);
+
+    const std::size_t staticCi = macro_index(2, 0, 0);
+    CHECK(fSmall && fBulk && !fSmall->paged(staticCi) &&
+          !fBulk->paged(staticCi));
+    CHECK(floor_open_frontier(wBulk).pages == 0u);
+}
+
+static void test_collapse_uniform_cursor_hardening() {
+    {
+        World w;
+        SubField<CellType>& mats =
+            w.subfields().get_or_create<CellType>(kSubMaterialName);
+        SubField<StainRGB>& stains =
+            w.subfields().get_or_create<StainRGB>(kStainFieldName);
+
+        w.grid().fill_cell(5, 0, 0, kMatConcrete);
+        mats.ensure_page(5u, kMatPlaster);
+
+        w.grid().set_cell(6, 0, 0, kMatConcrete);
+        mats.ensure_page(6u, kCellAir);
+
+        w.grid().fill_cell(7, 0, 0, kMatConcrete);
+        mats.ensure_page(7u, kMatPlaster);
+        mats.set_remote(7u, true);
+
+        w.grid().fill_cell(8, 0, 0, kMatConcrete);
+        mats.ensure_page(8u, kMatPlaster);
+
+        stains.ensure_page(9u, StainRGB{});
+
+        w.grid().set_cell(16, 0, 0, kMatConcrete);
+        w.grid().mask(16, 0, 0).set(sub_bit(0, 0, 0));
+        mats.ensure_page(16u, kMatConcrete);
+
+        w.grid().fill_cell(17, 0, 0, kMatConcrete);
+        CellType* mixPg = mats.ensure_page(17u, kMatConcrete);
+        mixPg[0] = kMatPlaster;
+
+        StainRGB* bloodPg = stains.ensure_page(18u, StainRGB{});
+        bloodPg[0] = kStainBlood;
+
+        std::vector<std::uint8_t> holdGrid(kHoldGridCells, 0u);
+        holdGrid[hold_block_of_cell(8u)] = 1u;
+        std::vector<std::uint64_t> fdBits(kMacroCells / 64u, 0ull);
+        fdBits[0] = (1ull << 5u) | (1ull << 8u) | (1ull << 16u);
+        std::vector<std::uint32_t> collapsed;
+        std::size_t cursor = 5u;
+
+        const PageCollapseStats st = collapse_uniform_cursor_step(
+            w, cursor, 19u, holdGrid.data(), &fdBits, collapsed);
+
+        CHECK(st.scanned == 19u);
+        CHECK(st.heldSkipped == 8u);
+        CHECK(st.matCollapsed == 2u);
+        CHECK(st.stainCollapsed == 1u);
+        CHECK(cursor == 24u);
+        CHECK(collapsed.size() == 3u && collapsed[0] == 5u &&
+              collapsed[1] == 6u && collapsed[2] == 9u);
+        CHECK(!mats.paged(5u) && w.grid().cell(5, 0, 0) == kMatPlaster &&
+              sub_material_at(w, 5, 0, 0, 4, 4, 4) == kMatPlaster);
+        CHECK(!mats.paged(6u) && w.grid().cell(6, 0, 0) == kCellAir &&
+              sub_material_at(w, 6, 0, 0, 4, 4, 4) == kCellAir);
+        CHECK(mats.paged(7u) && mats.paged(8u) && mats.paged(16u) &&
+              mats.paged(17u));
+        CHECK(!stains.paged(9u) && stains.paged(18u));
+        CHECK(((fdBits[0] >> 5u) & 1ull) == 0ull &&
+              ((fdBits[0] >> 8u) & 1ull) == 1ull &&
+              ((fdBits[0] >> 16u) & 1ull) == 0ull);
+    }
+
+    {
+        World wA;
+        SubField<CellType>& matsA =
+            wA.subfields().get_or_create<CellType>(kSubMaterialName);
+        wA.grid().fill_cell(127, 127, 127, kMatConcrete);
+        matsA.ensure_page(kMacroCells - 1u, kMatPlaster);
+        wA.grid().fill_cell(0, 0, 0, kMatConcrete);
+        matsA.ensure_page(0u, kMatPlaster);
+        wA.grid().fill_cell(8, 0, 0, kMatConcrete);
+        matsA.ensure_page(8u, kMatPlaster);
+
+        std::vector<std::uint8_t> holdA(kHoldGridCells, 0u);
+        holdA[hold_block_of_cell(kMacroCells - 1u)] = 1u;
+        holdA[hold_block_of_cell(8u)] = 1u;
+        std::vector<std::uint32_t> outA;
+        std::size_t cursorA = kMacroCells - 5u;
+        const PageCollapseStats stA = collapse_uniform_cursor_step(
+            wA, cursorA, 16u, holdA.data(), nullptr, outA);
+        CHECK(stA.scanned == 16u && stA.heldSkipped == 8u &&
+              stA.matCollapsed == 1u && cursorA == 11u);
+        CHECK(matsA.paged(kMacroCells - 1u) && !matsA.paged(0u) &&
+              matsA.paged(8u) && wA.grid().cell(0, 0, 0) == kMatPlaster);
+    }
+
+    {
+        World wB;
+        SubField<CellType>& matsB =
+            wB.subfields().get_or_create<CellType>(kSubMaterialName);
+        wB.grid().fill_cell(127, 127, 127, kMatConcrete);
+        matsB.ensure_page(kMacroCells - 1u, kMatPlaster);
+        wB.grid().fill_cell(0, 0, 0, kMatConcrete);
+        matsB.ensure_page(0u, kMatPlaster);
+
+        std::vector<std::uint8_t> holdB(kHoldGridCells, 0u);
+        holdB[hold_block_of_cell(0u)] = 1u;
+        std::vector<std::uint32_t> outB;
+        std::size_t cursorB = kMacroCells - 3u;
+        const PageCollapseStats stB = collapse_uniform_cursor_step(
+            wB, cursorB, 6u, holdB.data(), nullptr, outB);
+        CHECK(stB.scanned == 6u && stB.heldSkipped == 3u &&
+              stB.matCollapsed == 1u && cursorB == 3u);
+        CHECK(!matsB.paged(kMacroCells - 1u) && matsB.paged(0u) &&
+              wB.grid().cell(127, 127, 127) == kMatPlaster);
+
+        std::vector<std::uint8_t> holdStamp(kHoldGridCells, 0u);
+        std::vector<std::uint64_t> stampedBits(kHoldGridCells / 64u, 0ull);
+        stamp_hold_block_27(holdStamp.data(), stampedBits.data(), 0u, 5u);
+        CHECK(holdStamp[hold_block_of_cell(kMacroCells - 1u)] == 5u &&
+              holdStamp[hold_block_of_cell(0u)] == 5u &&
+              holdStamp[hold_block_of_cell(16u)] == 0u);
+    }
+
+    {
+        World wE;
+        std::vector<std::uint8_t> holdE(kHoldGridCells, 0u);
+        holdE[hold_block_of_cell(0u)] = 1u;
+        std::vector<std::uint64_t> fdE(kMacroCells / 64u, 0ull);
+        fdE[0] = (1ull << 0u) | (1ull << 8u);
+        std::vector<std::uint32_t> outE;
+        std::size_t cursorE = 0u;
+        const PageCollapseStats stE = collapse_uniform_cursor_step(
+            wE, cursorE, 16u, holdE.data(), &fdE, outE);
+        CHECK(stE.scanned == 16u && stE.heldSkipped == 8u &&
+              stE.matCollapsed == 0u && cursorE == 16u);
+        CHECK(((fdE[0] >> 0u) & 1ull) == 1ull &&
+              ((fdE[0] >> 8u) & 1ull) == 0ull);
+    }
+
+    {
+        World wS;
+        SubField<CellType>& matsS =
+            wS.subfields().get_or_create<CellType>(kSubMaterialName);
+        const std::size_t ci0 = macro_index(10, 10, 10);
+        const std::size_t ci1 = macro_index(11, 10, 10);
+        wS.grid().fill_cell(10, 10, 10, kMatConcrete);
+        matsS.ensure_page(ci0, kMatPlaster);
+        wS.grid().fill_cell(11, 10, 10, kMatConcrete);
+        matsS.ensure_page(ci1, kMatPlaster);
+        matsS.set_remote(ci1, true);
+        const std::size_t settled = settle_uniform_pages(wS);
+        CHECK(settled == 1u && !matsS.paged(ci0) &&
+              wS.grid().cell(10, 10, 10) == kMatPlaster &&
+              sub_material_at(wS, 10, 10, 10, 2, 2, 2) == kMatPlaster &&
+              matsS.paged(ci1));
+    }
+}
+
 static void test_destruct_all() {
     test_subfield();
     test_carve_roll();
@@ -1218,4 +1428,6 @@ static void test_destruct_all() {
     test_canister_spills_and_medium_door();
     test_torus_seam_and_edge_guards();
     test_blast_chain_material_props();
+    test_floor_open_frontier_axes_and_bulk_parity();
+    test_collapse_uniform_cursor_hardening();
 }

@@ -1,7 +1,11 @@
 #include <cstring>
+#include <limits>
 
+#include "game/equip.h"
 #include "game/floor_gen.h"
 #include "game/floor_spec.h"
+#include "game/hand_light.h"
+#include "game/light_bake.h"
 #include "game/light_vis_bake.h"
 #include "world/macro_grid.h"
 #include "world/types.h"
@@ -643,6 +647,213 @@ void cache_roundtrip_key_and_corruption() {
     CHECK(reject.slots == 77u);
 }
 
+void light_ray_and_vis_hardening() {
+    World w;
+    MacroGrid& g = w.grid();
+    for (int x = 6; x <= 11; ++x) g.fill_cell(x, 5, 5, kMatGlass);
+    g.fill_cell(12, 5, 5, kMatConcrete);
+    CHECK(giga::game::light_ray_passes(g, vec3{10.5f, 10.5f, 10.5f},
+                                       vec3{23.5f, 10.5f, 10.5f}));
+    CHECK(!giga::game::light_ray_passes(g, vec3{10.5f, 10.5f, 10.5f},
+                                        vec3{26.5f, 10.5f, 10.5f}));
+
+    g.fill_cell(0, 10, 10, kMatConcrete);
+    for (int sx = 0; sx < kSubDim; ++sx)
+        g.mask(0, 10, 10).clear(sub_bit(sx, 3, 3));
+    CHECK(giga::game::light_ray_passes(g, vec3{255.0f, 20.875f, 20.875f},
+                                       vec3{259.0f, 20.875f, 20.875f}));
+    g.fill_cell(0, 10, 10, kMatConcrete);
+    CHECK(!giga::game::light_ray_passes(g, vec3{255.0f, 20.875f, 20.875f},
+                                        vec3{259.0f, 20.875f, 20.875f}));
+
+    const float qnan = std::numeric_limits<float>::quiet_NaN();
+    const float inf = std::numeric_limits<float>::infinity();
+    CHECK(!giga::game::light_ray_passes(g, vec3{qnan, 1.0f, 1.0f},
+                                        vec3{5.0f, 1.0f, 1.0f}));
+    CHECK(giga::game::light_cell_score(vec3{qnan, 0.0f, 0.0f}, 10.0f, 0, 0, 0) >
+          1.0f);
+    CHECK(giga::game::light_cell_score(vec3{10.0f, 10.0f, 10.0f}, inf, 0, 0, 0) >
+          1.0f);
+    CHECK(giga::game::lamp_light_at(
+              LightVisLamp{vec3{10.0f, 10.0f, 10.0f}, 10.0f}, -5.0f,
+              vec3{11.0f, 10.0f, 10.0f}) == 0.0f);
+    CHECK(giga::game::hand_lamp_light_at(
+              giga::game::HandLamp{vec3{10.0f, 10.0f, 10.0f},
+                                   vec3{qnan, 0.0f, 0.0f},
+                                   vec3{1.0f, 1.0f, 1.0f}, 10.0f, 2.0f, 0.8f,
+                                   0u},
+              vec3{12.0f, 10.0f, 10.0f}) == 0.0f);
+
+    World empty;
+    const LightVisLamp hugeLamp{vec3{2.0f, 2.0f, 2.0f}, 140.0f};
+    LightVisBake hugeBake;
+    giga::game::bake_light_visibility(empty.grid(), &hugeLamp, 1u, 4u, hugeBake,
+                                      2);
+    CHECK(hugeBake.valid() && hugeBake.maxPerCell == 1u);
+
+    const LightVisLamp stacked[4] = {
+        {vec3{10.0f, 10.0f, 10.0f}, 12.0f},
+        {vec3{10.2f, 10.0f, 10.0f}, 12.0f},
+        {vec3{10.4f, 10.0f, 10.0f}, 12.0f},
+        {vec3{10.6f, 10.0f, 10.0f}, 12.0f},
+    };
+    LightVisBake overBake;
+    giga::game::bake_light_visibility(empty.grid(), stacked, 4u, 2u, overBake,
+                                      2);
+    const std::size_t baseCell = giga::game::light_vis_index(2, 2, 2);
+    CHECK(overBake.overflowCells > 0u && overBake.maxPerCell == 4u &&
+          overBake.cells[baseCell * 3u] == 2u);
+
+    std::atomic<bool> cancelNow{true};
+    overBake.meanPerCell = 9.0f;
+    giga::game::bake_light_visibility(empty.grid(), stacked, 4u, 2u, overBake,
+                                      2, &cancelNow);
+    CHECK(!overBake.valid() && overBake.litCells == 0u &&
+          overBake.meanPerCell == 0.0f);
+}
+
+void light_bake_seam_and_hardening() {
+    World seamW;
+    seamW.grid().fill_cell(126, 8, 8, kMatNeonTube);
+    seamW.grid().fill_cell(127, 8, 8, kMatNeonTube);
+    seamW.grid().fill_cell(0, 8, 8, kMatNeonTube);
+    giga::game::EmitterField seamF;
+    giga::game::EmitterClusters seamC;
+    giga::game::rebuild_emitter_field(seamW, seamF);
+    const auto seamL = giga::game::bake_material_lights(seamW, seamF, seamC);
+    CHECK(seamL.size() == 1u && seamL[0].pos.x >= 0.0f &&
+          seamL[0].pos.x < kWorldExtent &&
+          std::fabs(seamL[0].pos.x - 255.0f) < 1e-3f);
+
+    World ghostW;
+    ghostW.grid().mask(10, 10, 10).set(sub_bit(2, 2, 2));
+    set_sub_material(ghostW, 10, 10, 10, 2, 2, 2, kMatNeonTube);
+    ghostW.grid().mask(10, 10, 10).clear(sub_bit(2, 2, 2));
+    giga::game::EmitterField ghostF;
+    giga::game::rebuild_emitter_field(ghostW, ghostF);
+    CHECK(ghostF.cells.empty());
+    CHECK(!giga::game::patch_emitter_field(ghostW, ghostF, nullptr, 4u));
+
+    World multiW;
+    for (int i = 0; i < 3; ++i) multiW.grid().fill_cell(10 + i, 5, 5, kMatNeonTube);
+    for (int i = 0; i < 3; ++i) multiW.grid().fill_cell(30 + i, 5, 5, kMatNeonTube);
+    multiW.grid().fill_cell(50, 5, 5, kMatNeonTube);
+    giga::game::EmitterField multiF;
+    giga::game::EmitterClusters multiC;
+    giga::game::rebuild_emitter_field(multiW, multiF);
+    const auto b1 = giga::game::bake_material_lights(multiW, multiF, multiC);
+    std::uint32_t id0 = 0xFFFFFFFFu, id1 = 0xFFFFFFFFu, id2 = 0xFFFFFFFFu;
+    for (const auto& l : b1) {
+        if (l.pos.x < 40.0f) id0 = l.id;
+        else if (l.pos.x < 80.0f) id1 = l.id;
+        else id2 = l.id;
+    }
+    multiW.grid().clear_cell(12, 5, 5);
+    multiW.grid().clear_cell(31, 5, 5);
+    const std::uint32_t dCells[2] = {
+        static_cast<std::uint32_t>(macro_index(12, 5, 5)),
+        static_cast<std::uint32_t>(macro_index(31, 5, 5))};
+    (void)giga::game::patch_emitter_field(multiW, multiF, dCells, 2u);
+    const auto b2 = giga::game::bake_material_lights(multiW, multiF, multiC);
+    bool kept0 = false, kept1 = false, kept2 = false, splitFresh = false;
+    for (const auto& l : b2) {
+        if (l.id == id0) kept0 = true;
+        else if (l.id == id1) kept1 = true;
+        else if (l.id == id2) kept2 = true;
+        else splitFresh = true;
+    }
+    CHECK(b2.size() == 4u && kept0 && kept1 && kept2 && splitFresh);
+
+    World mobW;
+    mobW.grid().set_cell(15, 15, 15, kMatFire);
+    giga::game::MobileEmitterField mobF;
+    giga::game::rebuild_mobile_emitter_field(mobW, mobF);
+    std::vector<giga::game::BakedLight> mobOut;
+    const float qnan = std::numeric_limits<float>::quiet_NaN();
+    giga::game::collect_mobile_emitter_lights(mobF, vec3{qnan, 30.0f, 30.0f},
+                                              20.0f, mobOut);
+    CHECK(mobOut.empty());
+    giga::game::collect_mobile_emitter_lights(mobF, vec3{31.0f, 31.0f, 31.0f},
+                                              20.0f, mobOut);
+    CHECK(mobOut.size() == 1u && std::isfinite(mobOut[0].intensity) &&
+          mobOut[0].intensity > 0.0f);
+}
+
+void hand_light_six_axis_battery_and_nan() {
+    const giga::game::ItemId uvItem =
+        giga::game::item_by_string("uv_spotlight");
+    Registry reg;
+    giga::game::NpcPool pool;
+    pool.init();
+    const giga::game::NpcId nid = pool.spawn();
+    giga::game::Inventory& inv = pool.inventory(nid);
+    inv.slots[0] = giga::game::ItemSlot{uvItem, 1u};
+    const Entity e = reg.create();
+    reg.emplace<Transform>(e, Transform{vec3{20.0f, 20.0f, 20.0f}, 0});
+    reg.emplace<AABB>(e, AABB{vec3{0.3f, 0.3f, 0.85f}});
+    reg.emplace<giga::game::NpcRef>(
+        e, giga::game::NpcRef{nid, pool.generation(nid)});
+    giga::game::Equipped eq;
+    (void)giga::game::equip_hand(inv, eq, 0u, true);
+    reg.emplace<giga::game::Equipped>(e, eq);
+
+    const GravityRegime regimes[6] = {
+        GravityRegime::NegX, GravityRegime::PosX, GravityRegime::NegY,
+        GravityRegime::PosY, GravityRegime::NegZ, GravityRegime::PosZ};
+    std::vector<giga::game::HandLamp> hands;
+    bool sixAxisOk = giga::game::item_lights(uvItem);
+    for (int i = 0; i < 6; ++i) {
+        const GravityFrame gf = regime_frame(regimes[i]);
+        const vec3 up = regime_up(regimes[i]);
+        giga::game::hand_lamps_step(reg, pool, 0, gf, hands);
+        if (hands.size() != 1u) {
+            sixAxisOk = false;
+            break;
+        }
+        const giga::game::HandLamp& h = hands[0];
+        const float dirLen = length(h.dir);
+        const float ortho = std::fabs(dot(h.dir, up));
+        if (!std::isfinite(h.pos.x) || !std::isfinite(h.pos.y) ||
+            !std::isfinite(h.pos.z) || std::fabs(dirLen - 1.0f) > 1e-3f ||
+            ortho > 1e-3f || !(h.cosOuter > 0.5f))
+            sixAxisOk = false;
+    }
+    CHECK(sixAxisOk);
+
+    giga::game::hand_lamps_step(reg, pool, 0, regime_frame(GravityRegime::NegZ),
+                                hands);
+    const bool coneOk =
+        !hands.empty() &&
+        giga::game::hand_lamp_light_at(
+            hands[0], hands[0].pos + hands[0].dir * 3.0f) > 0.0f &&
+        giga::game::hand_lamp_light_at(
+            hands[0], hands[0].pos - hands[0].dir * 3.0f) == 0.0f;
+    CHECK(coneOk);
+
+    inv.slots[0].charge = 0u;
+    giga::game::hand_lamps_step(reg, pool, 0, regime_frame(GravityRegime::NegZ),
+                                hands);
+    CHECK(hands.empty());
+
+    inv.slots[0].charge = 5u;
+    giga::game::hand_lamps_step(reg, pool, 0, regime_frame(GravityRegime::NegZ),
+                                hands);
+    CHECK(hands.size() == 1u);
+
+    const float qnan = std::numeric_limits<float>::quiet_NaN();
+    const float inf = std::numeric_limits<float>::infinity();
+    reg.emplace<giga::game::Look>(e, giga::game::Look{vec3{qnan, inf, 0.0f}});
+    giga::game::hand_lamps_step(reg, pool, 0, regime_frame(GravityRegime::NegZ),
+                                hands);
+    CHECK(hands.size() == 1u && std::isfinite(hands[0].dir.x) &&
+          std::isfinite(hands[0].pos.x));
+
+    reg.get<Transform>(e).pos = vec3{qnan, 20.0f, 20.0f};
+    giga::game::hand_lamps_step(reg, pool, 0, regime_frame(GravityRegime::NegZ),
+                                hands);
+    CHECK(hands.empty());
+}
+
 } // namespace lightvis_test
 
 void test_lightvis_all() {
@@ -652,4 +863,7 @@ void test_lightvis_all() {
     lightvis_test::carve_expands_same_call();
     lightvis_test::delta_lamp_patch();
     lightvis_test::cache_roundtrip_key_and_corruption();
+    lightvis_test::light_ray_and_vis_hardening();
+    lightvis_test::light_bake_seam_and_hardening();
+    lightvis_test::hand_light_six_axis_battery_and_nan();
 }

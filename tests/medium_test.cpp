@@ -3794,6 +3794,180 @@ void test_solid_transitions(gpu::VulkanDevice& dev) {
     mirror.destroy();
 }
 
+void test_medium_cpu_edges() {
+    CHECK(medium_harm_pack(0u, 0u) == 0u);
+    CHECK(medium_harm_pack(1000u,
+                           static_cast<std::uint8_t>(kMediumHarmChannels)) ==
+          0u);
+    const std::uint32_t sat = medium_harm_pack(0x2000000u, 2u);
+    CHECK((sat >> 8) == 0xFFFFFFu && medium_harm_channel(sat) == 2u);
+    CHECK(medium_harm_channel(0u) == kNoMatDamageChannel &&
+          medium_harm_dose(0u) == 0.0f);
+
+    const MediumDigest dpNull = medium_digest_page(nullptr);
+    CHECK(dpNull.liq == 0u && dpNull.gas == 0u && !dpNull.mobile &&
+          dpNull.harm == 0u);
+    const MediumDigest duAir = medium_digest_uniform(kCellAir, SubMask{});
+    CHECK(duAir.liq == 0u && duAir.gas == 0u && !duAir.mobile &&
+          duAir.harm == 0u);
+    const MediumDigest duAcid = medium_digest_uniform(kMatAcid, SubMask{});
+    CHECK(duAcid.liq == static_cast<std::uint32_t>(kSubVoxels) &&
+          duAcid.gas == 0u && duAcid.mobile && duAcid.harm != 0u);
+    SubMask fullM;
+    fullM.set_all();
+    const MediumDigest duConc = medium_digest_uniform(kMatConcrete, fullM);
+    CHECK(duConc.liq == 0u && duConc.gas == 0u && !duConc.mobile &&
+          duConc.harm == 0u);
+
+    auto wp = std::make_unique<World>();
+    World& w = *wp;
+    CHECK(medium_level_at(w, kMacroCells) == 0u);
+    const std::size_t ci = macro_index(5, 5, 5);
+    medium_recount_if_present(w, ci);
+    CHECK(medium_level_data(w) == nullptr);
+    w.grid().set_cell(5, 5, 5, kMatWater);
+    (void)medium_fields(w);
+    medium_recount_if_present(w, ci);
+    CHECK((medium_level_at(w, ci) & 0xFFFFu) ==
+              static_cast<std::uint32_t>(kSubVoxels) &&
+          std::fabs(liquid_frac_at(w, ci) - 1.0f) < 1e-5f);
+}
+
+void test_medium_reactions_and_stratification(gpu::VulkanDevice& dev) {
+    auto wp = std::make_unique<World>();
+    World& w = *wp;
+    SubField<CellType>& f =
+        w.subfields().get_or_create<CellType>(kSubMaterialName);
+
+    constexpr int kX0 = 20, kY0 = 40, kZ = 24, kN = 6;
+    for (int x = kX0 - 1; x <= kX0 + 2 * kN - 1; ++x)
+        for (int y = kY0 - 1; y <= kY0 + 1; ++y)
+            for (int z = kZ - 1; z <= kZ + 1; ++z)
+                w.grid().fill_cell(x, y, z, kMatGlass);
+
+    std::uint32_t crypts[kN] = {};
+    for (int i = 0; i < kN; ++i) {
+        const int x = kX0 + 2 * i;
+        w.grid().clear_cell(x, kY0, kZ);
+        crypts[i] = static_cast<std::uint32_t>(macro_index(x, kY0, kZ));
+    }
+
+    auto fill_layers = [&](int idx, int z0, int z1, CellType mat) {
+        CellType* pg = f.ensure_page(crypts[idx], kCellAir);
+        for (int sz = z0; sz <= z1; ++sz)
+            for (int sy = 0; sy < 8; ++sy)
+                for (int sx = 0; sx < 8; ++sx)
+                    pg[sub_bit(sx, sy, sz)] = mat;
+    };
+
+    fill_layers(0, 0, 0, kMatFire);
+    fill_layers(0, 1, 7, kMatMethane);
+    fill_layers(1, 0, 7, kMatMethane);
+    fill_layers(2, 0, 3, kMatBlood);
+    fill_layers(2, 4, 7, kMatAcid);
+    fill_layers(3, 0, 5, kMatWater);
+    fill_layers(3, 6, 7, kMatAcid);
+    fill_layers(4, 0, 5, kMatWater);
+    fill_layers(4, 6, 7, kMatBlood);
+    fill_layers(5, 0, 7, kMatUrine);
+    f.page(crypts[5])[sub_bit(3, 3, 0)] = kMatFire;
+
+    auto mirrorOwn = std::make_unique<gpu::VoxelMirror>();
+    auto mediumOwn = std::make_unique<gpu::GpuMediumPass>();
+    gpu::VoxelMirror& mirror = *mirrorOwn;
+    gpu::GpuMediumPass& medium = *mediumOwn;
+    CHECK(mirror.init(dev));
+    CHECK(mirror.upload_all(w));
+    CHECK(medium.init(&dev, GIGA_SHADER_DIR, mirror));
+    medium.wake_cells(crypts, static_cast<std::uint32_t>(kN), w, mirror);
+
+    std::uint64_t substep = 0;
+    bool batchesOk = true;
+    for (int b = 0; b < 80; ++b) {
+        batchesOk = batchesOk && run_batch(dev, mirror, medium, w, 8, substep);
+        substep += 8;
+        medium.apply_readback(w, mirror);
+    }
+    CHECK(batchesOk);
+    bool seamOk = true;
+    for (std::uint32_t t = 0; t < gpu::GpuMediumPass::kRbRegions + 1; ++t) {
+        seamOk = seamOk && run_batch(dev, mirror, medium, w, 0, substep);
+        medium.apply_readback(w, mirror);
+    }
+    CHECK(seamOk);
+    CHECK(medium.sync_world(w, mirror));
+
+    auto count_mat = [&](int idx, CellType mat, int z0, int z1) {
+        const CellType* pg = f.page(crypts[idx]);
+        if (!pg) {
+            if (w.grid().masks()[crypts[idx]].empty() &&
+                w.grid().types()[crypts[idx]] == mat)
+                return (z1 - z0 + 1) * 64;
+            return 0;
+        }
+        int n = 0;
+        for (int sz = z0; sz <= z1; ++sz)
+            for (int sy = 0; sy < 8; ++sy)
+                for (int sx = 0; sx < 8; ++sx)
+                    if (pg[sub_bit(sx, sy, sz)] == mat) ++n;
+        return n;
+    };
+
+    const int c0Fire = count_mat(0, kMatFire, 0, 7);
+    const int c0Methane = count_mat(0, kMatMethane, 0, 7);
+    const int c0Smoke = count_mat(0, kMatSmoke, 0, 7);
+    const int c1Methane = count_mat(1, kMatMethane, 0, 7);
+    const int c2Blood = count_mat(2, kMatBlood, 0, 7);
+    const int c2Toxic = count_mat(2, kMatToxicGas, 0, 7);
+    const int c2Acid = count_mat(2, kMatAcid, 0, 7);
+    const int c3Acid = count_mat(3, kMatAcid, 0, 7);
+    const int c3Water = count_mat(3, kMatWater, 0, 7);
+    const int c3AcidLow = count_mat(3, kMatAcid, 0, 3);
+    const int c3AcidHigh = count_mat(3, kMatAcid, 4, 7);
+    const int c4Blood = count_mat(4, kMatBlood, 0, 7);
+    const int c4Water = count_mat(4, kMatWater, 0, 7);
+    const int c5Fire = count_mat(5, kMatFire, 0, 7);
+    const int c5Urine = count_mat(5, kMatUrine, 0, 7);
+
+    int totalAtoms = 0;
+    for (int i = 0; i < kN; ++i) {
+        const CellType* pg = f.page(crypts[i]);
+        if (!pg) {
+            if (w.grid().masks()[crypts[i]].empty() &&
+                w.grid().types()[crypts[i]] != kCellAir)
+                totalAtoms += kSubVoxels;
+            continue;
+        }
+        for (int b = 0; b < kSubVoxels; ++b)
+            if (pg[b] != kCellAir) ++totalAtoms;
+    }
+    const MaskAuditStats ma = audit_mask_law(w);
+
+    std::printf("[medium_test] reactions: ch4=%d smoke=%d | ctrl=%d | "
+                "blood+acid=%d tox=%d acid=%d | acid+h2o=%d/%d (lo=%d hi=%d) | "
+                "blood+h2o=%d/%d | urine+fire=%d/%d | mass=%d+%u\n",
+                c0Methane, c0Smoke, c1Methane, c2Blood, c2Toxic, c2Acid,
+                c3Acid, c3Water, c3AcidLow, c3AcidHigh, c4Blood, c4Water,
+                c5Urine, c5Fire, totalAtoms, medium.fade_total());
+
+    CHECK(c0Fire == 0);
+    CHECK(c0Methane < 448 && c0Smoke > 0);
+    CHECK(c1Methane > 400 && c1Methane > c0Methane + 300);
+    CHECK(c2Blood < 256 && c2Toxic > 0);
+    CHECK(c2Acid > 200);
+    CHECK(c3Acid > 100 && c3Water > 350);
+    CHECK(c3AcidLow > c3AcidHigh);
+    CHECK(c4Blood < 128 && c4Water > 384);
+    CHECK(c5Fire == 0 && c5Urine >= 500);
+    CHECK(totalAtoms + static_cast<int>(medium.fade_total()) ==
+          kN * kSubVoxels);
+    CHECK(ma.ghost_bits == 0u && ma.static_unmasked == 0u);
+    CHECK(mirror.verify(w));
+
+    medium.destroy();
+    mirror.destroy();
+}
+
 int main() {
     gpu::VulkanDevice dev;
     CHECK(dev.init_headless(false));
@@ -3826,9 +4000,11 @@ int main() {
         test_move_d_brick_occupancy(dev);
         test_pool_by_demand(dev);
         test_solid_transitions(dev);
+        test_medium_reactions_and_stratification(dev);
     }
     test_carve_agnostic();
     test_live_matter_writer();
+    test_medium_cpu_edges();
     dev.destroy();
 
     std::printf("%d/%d checks passed\n", g_checks - g_fails, g_checks);

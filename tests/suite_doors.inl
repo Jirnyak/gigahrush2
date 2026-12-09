@@ -1,3 +1,5 @@
+#include <limits>
+
 #include "game/door.h"
 #include "game/door_crowd.h"
 #include "game/focus.h"
@@ -6,6 +8,7 @@
 #include "game/floor_spec.h"
 #include "game/save.h"
 #include "sim/physics.h"
+#include "world/stain.h"
 #include "world/world.h"
 
 namespace doors_test {
@@ -391,6 +394,149 @@ void crowd_opens_doors() {
     CHECK(door_closed(w, p));
 }
 
+void invalid_ids_nonfinite_and_torus_query() {
+    World w;
+    FloorRooms fr;
+    rooms_reset(fr);
+    const RoomBox hbox{20, 20, 10, 2, 2, 2};
+    (void)room_declare(fr, &hbox, 1, kRoomTagHermetic, 0);
+
+    SubMask leaf;
+    for (int sz = 0; sz < kSubDim; ++sz)
+        for (int sy = 0; sy < kSubDim; ++sy) {
+            leaf.set(sub_bit(3, sy, sz));
+            leaf.set(sub_bit(4, sy, sz));
+        }
+
+    std::vector<Doorway> ways;
+    ways.push_back(Doorway{0, 10, 10, 1, 0, leaf});
+    ways.push_back(Doorway{5, 10, 10, 1, 0, SubMask{}});
+    ways.push_back(Doorway{6, 10, 10, 0, 0, leaf});
+    ways.push_back(Doorway{22, 20, 10, 1, 0, leaf});
+    ways.push_back(Doorway{20, 22, 10, 1, 1, leaf});
+    ways.push_back(Doorway{20, 20, 12, 1, 2, leaf});
+    LiftEntrances noLifts;
+    for (auto& le : noLifts) le = LiftEntrance{0, -1};
+
+    Doors d;
+    door_declare(d, fr, ways, noLifts);
+    CHECK(d.list.size() == 4u);
+    CHECK(d.list[0].mat == kMatDoorSteel);
+    CHECK(d.list[1].mat == kMatDoorHermetic &&
+          d.list[2].mat == kMatDoorHermetic &&
+          d.list[3].mat == kMatDoorHermetic);
+    CHECK(d.lift[0] == kNoPortal && d.lift[3] == kNoPortal);
+
+    Registry reg;
+    std::vector<std::uint32_t> dirty;
+    CHECK(!door_toggle_at(w, d, kNoPortal, reg, 0, dirty));
+    CHECK(!door_toggle_at(w, d, static_cast<std::uint32_t>(d.list.size()),
+                          reg, 0, dirty));
+    d.list[0].mechanism = 1;
+    CHECK(!door_toggle_at(w, d, 0u, reg, 0, dirty));
+    d.list[0].mechanism = 0;
+
+    const float qnan = std::numeric_limits<float>::quiet_NaN();
+    const float inf = std::numeric_limits<float>::infinity();
+    CHECK(door_query_near(d, vec3{qnan, 0.0f, 0.0f}) == kNoPortal);
+    CHECK(door_query_near_closed(w, d, vec3{inf, 0.0f, 0.0f}) == kNoPortal);
+
+    const vec3 seamPos{kWorldExtent - 0.5f, 10.5f * kCellSize,
+                       10.5f * kCellSize};
+    CHECK(door_query_near(d, seamPos) == 0u);
+    CHECK(door_query_near_closed(w, d, seamPos) == kNoPortal);
+    CHECK(door_toggle_near(w, d, reg, 0, seamPos, dirty) == 0u);
+    CHECK(door_query_near_closed(w, d, seamPos) == 0u);
+
+    d.indexedCount = 0;
+    CHECK(door_query_near(d, seamPos) == 0u);
+}
+
+void stamp_preserves_foreign_matter_and_clears_stains() {
+    World w;
+    MaskGroup g;
+    g.props = kMaskDoor;
+    g.mat = kMatDoorSteel;
+    SubMask plate;
+    for (int sz = 0; sz < kSubDim; ++sz)
+        for (int sy = 0; sy < kSubDim; ++sy)
+            plate.set(sub_bit(3, sy, sz));
+    const std::uint32_t ci =
+        static_cast<std::uint32_t>(macro_index(15, 15, 15));
+    g.cells.push_back(MaskCell{ci, plate});
+    g.centre = vec3{15.5f * kCellSize, 15.5f * kCellSize, 15.5f * kCellSize};
+
+    CellType* pg = materialize_sub_page(w, ci);
+    pg[sub_bit(3, 0, 0)] = kMatConcrete;
+    w.grid().mask(15, 15, 15).set(sub_bit(3, 0, 0));
+    pg[sub_bit(3, 1, 0)] = kMatWater;
+
+    Registry reg;
+    std::vector<std::uint32_t> dirty;
+    const vec3 probe{15.0f * kCellSize + 3.5f * kVoxelSize,
+                     15.5f * kCellSize, 15.5f * kCellSize};
+    const vec3 probeHalf{0.1f, 0.1f, 0.1f};
+
+    CHECK(door_close(w, g, reg, 0, dirty));
+    CHECK(door_closed(w, g));
+    CHECK(sub_material_at(w, 15, 15, 15, 3, 0, 0) == kMatConcrete);
+    CHECK(w.grid().mask(15, 15, 15).test(sub_bit(3, 0, 0)));
+    CHECK(sub_material_at(w, 15, 15, 15, 3, 1, 0) == kMatWater);
+    CHECK(!w.grid().mask(15, 15, 15).test(sub_bit(3, 1, 0)));
+    CHECK(sub_material_at(w, 15, 15, 15, 3, 4, 4) == kMatDoorSteel);
+    CHECK(aabb_overlaps_solid(w, probe, probeHalf));
+
+    CHECK(stain_paint(w, 15 * 8 + 3, 15 * 8 + 4, 15 * 8 + 4, kStainBlood) > 0u);
+    CHECK(stain_live_pages(w) == 1u);
+
+    dirty.clear();
+    door_open(w, g, dirty);
+    CHECK(!door_closed(w, g));
+    CHECK(stain_live_pages(w) == 0u);
+    CHECK(sub_material_at(w, 15, 15, 15, 3, 0, 0) == kMatConcrete &&
+          sub_material_at(w, 15, 15, 15, 3, 1, 0) == kMatWater);
+    CHECK(!aabb_overlaps_solid(w, probe, probeHalf));
+}
+
+void door_close_respects_layers_and_nonfinite_bodies() {
+    World w;
+    MaskGroup g;
+    g.props = kMaskDoor;
+    g.mat = kMatDoorSteel;
+    SubMask plate;
+    for (int sz = 0; sz < kSubDim; ++sz)
+        for (int sy = 0; sy < kSubDim; ++sy)
+            plate.set(sub_bit(3, sy, sz));
+    const std::uint32_t ci =
+        static_cast<std::uint32_t>(macro_index(25, 25, 25));
+    g.cells.push_back(MaskCell{ci, plate});
+    g.centre = vec3{25.5f * kCellSize, 25.5f * kCellSize, 25.5f * kCellSize};
+
+    Registry reg;
+    std::vector<std::uint32_t> dirty;
+    const Entity blocker = reg.create();
+    reg.emplace<Transform>(blocker, Transform{g.centre, 2});
+    reg.emplace<AABB>(blocker, AABB{vec3{0.4f, 0.4f, 0.9f}});
+
+    CHECK(door_close(w, g, reg, 0, dirty));
+    CHECK(door_closed(w, g));
+
+    door_open(w, g, dirty);
+    reg.get<Transform>(blocker).layer = 0;
+    CHECK(!door_close(w, g, reg, 0, dirty));
+    CHECK(!door_closed(w, g));
+    reg.destroy(blocker);
+
+    const float qnan = std::numeric_limits<float>::quiet_NaN();
+    const Entity badPos = reg.create();
+    reg.emplace<Transform>(badPos, Transform{vec3{qnan, g.centre.y, g.centre.z}, 0});
+    reg.emplace<AABB>(badPos, AABB{vec3{0.4f, 0.4f, 0.9f}});
+    const Entity badHalf = reg.create();
+    reg.emplace<Transform>(badHalf, Transform{g.centre, 0});
+    reg.emplace<AABB>(badHalf, AABB{vec3{qnan, 0.4f, 0.9f}});
+    CHECK(door_close(w, g, reg, 0, dirty));
+}
+
 } // namespace doors_test
 
 static void test_doors_all() {
@@ -401,5 +547,8 @@ static void test_doors_all() {
     doors_test::arbitrary_shape_door();
     doors_test::lift_dressing_and_reference();
     doors_test::crowd_opens_doors();
+    doors_test::invalid_ids_nonfinite_and_torus_query();
+    doors_test::stamp_preserves_foreign_matter_and_clears_stains();
+    doors_test::door_close_respects_layers_and_nonfinite_bodies();
     std::printf("doors suite done (материя, не состояние)\n");
 }

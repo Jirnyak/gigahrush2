@@ -6,6 +6,7 @@
 #include "ecs/components.h"
 #include "game/combat.h"
 #include "game/effect.h"
+#include "game/fast_travel.h"
 #include "game/mob_spawn.h"
 #include "game/npc_pool.h"
 #include "game/npc_ref.h"
@@ -17,10 +18,26 @@ namespace {
 
 constexpr std::uint32_t kSlabTrainSalt = 0x51AB7A1Eu;
 constexpr std::uint32_t kSlabTrainPhaseSalt = 0x51AB0F57u;
-constexpr int kFastHubCellA = 32;
-constexpr int kFastHubCellB = 96;
 
-int abs_floor_z(int floorZ) { return floorZ < 0 ? -floorZ : floorZ; }
+bool finite_vec3(const vec3& v) {
+    return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+}
+
+std::uint32_t abs_floor_z(int floorZ) {
+    const std::int64_t z64 = static_cast<std::int64_t>(floorZ);
+    return static_cast<std::uint32_t>(z64 < 0 ? -z64 : z64);
+}
+
+bool valid_axis_triple(int a, int b, int c) {
+    return a >= 0 && a <= 2 && b >= 0 && b <= 2 && c >= 0 && c <= 2 &&
+           a != b && a != c && b != c;
+}
+
+GravityFrame sanitize_frame(const GravityFrame& frame) {
+    if (valid_axis_triple(frame.axis, frame.tanA, frame.tanB)) return frame;
+    const int axis = (frame.axis >= 0 && frame.axis <= 2) ? frame.axis : 2;
+    return axis_frame(axis, frame.upSign < 0 ? -1 : 1, frame.pull);
+}
 
 float& axis_comp(vec3& v, int axis) {
     if (axis == 0) return v.x;
@@ -42,13 +59,19 @@ void note_geom_write(GeomWriteStats* stats, std::uint64_t writtenCells) {
 }
 
 int sub_slice_at_tick(std::uint32_t subTick, std::uint32_t ticksPerCell) {
-    return static_cast<int>((subTick * static_cast<std::uint32_t>(kSubDim)) /
-                            ticksPerCell);
+    if (ticksPerCell == 0u) return 0;
+    const std::uint64_t s =
+        (static_cast<std::uint64_t>(subTick) *
+         static_cast<std::uint64_t>(kSubDim)) /
+        static_cast<std::uint64_t>(ticksPerCell);
+    return s >= static_cast<std::uint64_t>(kSubDim) ? (kSubDim - 1)
+                                                    : static_cast<int>(s);
 }
 
 void write_or_carve_slice(AnomalyContext& ctx, const SlabTrainRoute& route,
                           int travelCell, int slice, bool stamp,
                           std::uint32_t& budgetLeft, AnomalyApplyReport& rep) {
+    if (slice < 0 || slice >= kSubDim) return;
     int cx = 0;
     int cy = 0;
     int cz = 0;
@@ -99,7 +122,7 @@ void write_or_carve_slice(AnomalyContext& ctx, const SlabTrainRoute& route,
 
 bool anomaly_pos_sheltered(const AnomalyContext& ctx, const vec3& pos) {
     if (ctx.world == nullptr || ctx.rooms == nullptr ||
-        ctx.doorClosed == nullptr)
+        ctx.doorClosed == nullptr || !finite_vec3(pos))
         return false;
     return body_is_sheltered(*ctx.world, *ctx.rooms, ctx.doors, ctx.liftPortals,
                              ctx.doorClosed, anomaly_wrap_pos(pos));
@@ -129,7 +152,8 @@ MatterWriteResult anomaly_stamp_sphere(AnomalyContext& ctx, const vec3& centre,
                                        float radius, CellType mat,
                                        std::uint32_t maxAtoms,
                                        MatterWriteMode mode) {
-    if (ctx.world == nullptr || ctx.dirtyCells == nullptr)
+    if (ctx.world == nullptr || ctx.dirtyCells == nullptr ||
+        !finite_vec3(centre) || !std::isfinite(radius) || radius <= 0.0f)
         return MatterWriteResult{};
     const std::size_t before = ctx.dirtyCells->size();
     const MatterWriteResult r = write_matter_sphere(
@@ -142,7 +166,9 @@ MatterWriteResult anomaly_stamp_sphere(AnomalyContext& ctx, const vec3& centre,
 
 std::uint32_t anomaly_emit_noise(AnomalyContext& ctx, const vec3& pos,
                                  SoundRow sound) {
-    if (ctx.noise == nullptr) return 0u;
+    if (ctx.noise == nullptr || !finite_vec3(pos) ||
+        static_cast<std::size_t>(sound) >= kSoundCount)
+        return 0u;
     return noise_publish(*ctx.noise, ctx.layer, anomaly_wrap_pos(pos),
                          sound_noise(sound), kNoiseAnonActor);
 }
@@ -155,18 +181,42 @@ AnomalyHitReport anomaly_damage_bodies_in_radius(AnomalyContext& ctx,
                                                  bool respectShelter) {
     AnomalyHitReport rep{};
     if (ctx.reg == nullptr || ctx.pool == nullptr || ctx.world == nullptr ||
-        radiusM <= 0.0f || rawDamage <= 0)
+        !finite_vec3(centre) || !std::isfinite(radiusM) || radiusM <= 0.0f ||
+        rawDamage <= 0)
         return rep;
 
     const vec3 wrappedCentre = anomaly_wrap_pos(centre);
     const float r2 = radiusM * radiusM;
+    std::vector<Entity> targets;
 
-    auto hit_one = [&](Entity e, const vec3& pos) {
-        if (wrap_dist2(wrappedCentre, pos, kWorldExtent) > r2) return;
+    for (auto e : ctx.reg->view<const NpcRef, const Transform>()) {
+        if (ctx.reg->any_of<Dead, Corpse, MobRef>(e)) continue;
+        const NpcRef& nr = ctx.reg->get<const NpcRef>(e);
+        if (!ctx.pool->valid(nr.id) || ctx.pool->hp(nr.id) <= 0) continue;
+        const Transform& tr = ctx.reg->get<const Transform>(e);
+        if (tr.layer != ctx.layer || !finite_vec3(tr.pos)) continue;
+        if (!(wrap_dist2(wrappedCentre, tr.pos, kWorldExtent) <= r2)) continue;
+        targets.push_back(e);
+    }
+    for (auto e : ctx.reg->view<const MobRef, const Transform>()) {
+        if (ctx.reg->any_of<Dead, Corpse>(e)) continue;
+        const MobRef& mr = ctx.reg->get<const MobRef>(e);
+        if (mr.hp <= 0) continue;
+        const Transform& tr = ctx.reg->get<const Transform>(e);
+        if (tr.layer != ctx.layer || !finite_vec3(tr.pos)) continue;
+        if (!(wrap_dist2(wrappedCentre, tr.pos, kWorldExtent) <= r2)) continue;
+        targets.push_back(e);
+    }
+
+    for (Entity e : targets) {
+        if (!ctx.reg->valid(e) || ctx.reg->any_of<Dead, Corpse>(e)) continue;
+        const Transform* tr = ctx.reg->try_get<const Transform>(e);
+        if (tr == nullptr || tr->layer != ctx.layer || !finite_vec3(tr->pos))
+            continue;
         ++rep.tested;
-        if (respectShelter && anomaly_pos_sheltered(ctx, pos)) {
+        if (respectShelter && anomaly_pos_sheltered(ctx, tr->pos)) {
             ++rep.sheltered;
-            return;
+            continue;
         }
         const DamageResult dr = apply_damage(
             *ctx.reg, *ctx.pool, e, rawDamage, channel, kWorldActor,
@@ -176,19 +226,6 @@ AnomalyHitReport anomaly_damage_bodies_in_radius(AnomalyContext& ctx,
             ++rep.hit;
             rep.damageTotal += static_cast<std::int32_t>(dr.applied);
         }
-    };
-
-    for (auto e : ctx.reg->view<const NpcRef, const Transform>()) {
-        if (ctx.reg->any_of<Dead, Corpse, MobRef>(e)) continue;
-        const Transform& tr = ctx.reg->get<const Transform>(e);
-        if (tr.layer != ctx.layer) continue;
-        hit_one(e, tr.pos);
-    }
-    for (auto e : ctx.reg->view<const MobRef, const Transform>()) {
-        if (ctx.reg->any_of<Dead, Corpse>(e)) continue;
-        const Transform& tr = ctx.reg->get<const Transform>(e);
-        if (tr.layer != ctx.layer) continue;
-        hit_one(e, tr.pos);
     }
     return rep;
 }
@@ -197,29 +234,42 @@ std::uint32_t anomaly_apply_effect_in_radius(AnomalyContext& ctx,
                                              const vec3& centre, float radiusM,
                                              EffectId effectId,
                                              bool respectShelter) {
-    if (ctx.reg == nullptr || radiusM <= 0.0f || effectId >= kEffectCount)
+    if (ctx.reg == nullptr || !finite_vec3(centre) || !std::isfinite(radiusM) ||
+        radiusM <= 0.0f || effectId >= kEffectCount)
         return 0u;
     const vec3 wrappedCentre = anomaly_wrap_pos(centre);
     const float r2 = radiusM * radiusM;
-    std::uint32_t applied = 0u;
-
-    auto apply_one = [&](Entity e, const vec3& pos) {
-        if (wrap_dist2(wrappedCentre, pos, kWorldExtent) > r2) return;
-        if (respectShelter && anomaly_pos_sheltered(ctx, pos)) return;
-        if (effect_apply(*ctx.reg, e, effectId, ctx.simTick)) ++applied;
-    };
+    std::vector<Entity> targets;
 
     for (auto e : ctx.reg->view<const NpcRef, const Transform>()) {
         if (ctx.reg->any_of<Dead, Corpse, MobRef>(e)) continue;
+        if (ctx.pool != nullptr) {
+            const NpcRef& nr = ctx.reg->get<const NpcRef>(e);
+            if (!ctx.pool->valid(nr.id) || ctx.pool->hp(nr.id) <= 0) continue;
+        }
         const Transform& tr = ctx.reg->get<const Transform>(e);
-        if (tr.layer != ctx.layer) continue;
-        apply_one(e, tr.pos);
+        if (tr.layer != ctx.layer || !finite_vec3(tr.pos)) continue;
+        if (!(wrap_dist2(wrappedCentre, tr.pos, kWorldExtent) <= r2)) continue;
+        targets.push_back(e);
     }
     for (auto e : ctx.reg->view<const MobRef, const Transform>()) {
         if (ctx.reg->any_of<Dead, Corpse>(e)) continue;
+        const MobRef& mr = ctx.reg->get<const MobRef>(e);
+        if (mr.hp <= 0) continue;
         const Transform& tr = ctx.reg->get<const Transform>(e);
-        if (tr.layer != ctx.layer) continue;
-        apply_one(e, tr.pos);
+        if (tr.layer != ctx.layer || !finite_vec3(tr.pos)) continue;
+        if (!(wrap_dist2(wrappedCentre, tr.pos, kWorldExtent) <= r2)) continue;
+        targets.push_back(e);
+    }
+
+    std::uint32_t applied = 0u;
+    for (Entity e : targets) {
+        if (!ctx.reg->valid(e) || ctx.reg->any_of<Dead, Corpse>(e)) continue;
+        const Transform* tr = ctx.reg->try_get<const Transform>(e);
+        if (tr == nullptr || tr->layer != ctx.layer || !finite_vec3(tr->pos))
+            continue;
+        if (respectShelter && anomaly_pos_sheltered(ctx, tr->pos)) continue;
+        if (effect_apply(*ctx.reg, e, effectId, ctx.simTick)) ++applied;
     }
     return applied;
 }
@@ -237,25 +287,42 @@ Entity anomaly_spawn_mob(AnomalyContext& ctx, MobKind kind, std::uint8_t level,
 
 SlabTrainRoute slab_train_route(std::uint32_t floorSeed, int floorZ,
                                 const GravityFrame& frame) {
+    const GravityFrame safeFrame = sanitize_frame(frame);
     SlabTrainRoute r{};
     const std::uint32_t h =
         hash3(floorSeed, static_cast<std::uint32_t>(floorZ), kSlabTrainSalt);
     const bool useB = (h & 1u) != 0u;
-    r.travelAxis = useB ? frame.tanB : frame.tanA;
-    r.crossAxis = useB ? frame.tanA : frame.tanB;
-    r.upAxis = frame.axis;
-    r.upSign = frame.upSign < 0 ? -1 : 1;
+    r.travelAxis = useB ? safeFrame.tanB : safeFrame.tanA;
+    r.crossAxis = useB ? safeFrame.tanA : safeFrame.tanB;
+    r.upAxis = safeFrame.axis;
+    r.upSign = safeFrame.upSign < 0 ? -1 : 1;
     r.dir = (h & 2u) != 0u ? 1 : -1;
 
     int cross = wrap_macro(8 + static_cast<int>((h >> 4) & 63u) * 2);
-    if (cross == kFastHubCellA || cross == kFastHubCellB)
+    for (int guard = 0; guard < kMacroDim; ++guard) {
+        bool hitsHub = false;
+        for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+            std::uint8_t ha = 0;
+            std::uint8_t hb = 0;
+            fast_hub_cell(hub, ha, hb);
+            const int da = wrap_delta(static_cast<int>(ha), cross, kMacroDim);
+            const int db = wrap_delta(static_cast<int>(hb), cross, kMacroDim);
+            if ((da < 0 ? -da : da) <= kFastShaftR ||
+                (db < 0 ? -db : db) <= kFastShaftR) {
+                hitsHub = true;
+                break;
+            }
+        }
+        if (!hitsHub) break;
         cross = wrap_macro(cross + 2);
+    }
     r.crossCell = cross;
     r.upCell = wrap_macro(static_cast<int>((h >> 12) & 0x7Fu));
 
-    r.ticksPerCell = abs_floor_z(floorZ) >= kSlabTrainDeepFloorZ
-                         ? kSlabTrainDeepTicksPerCell
-                         : kSlabTrainSurfaceTicksPerCell;
+    r.ticksPerCell =
+        abs_floor_z(floorZ) >= static_cast<std::uint32_t>(kSlabTrainDeepFloorZ)
+            ? kSlabTrainDeepTicksPerCell
+            : kSlabTrainSurfaceTicksPerCell;
     r.lapTicks = static_cast<std::uint64_t>(kMacroDim) * r.ticksPerCell;
     r.phaseOffsetTicks =
         static_cast<std::uint64_t>(hash2(h, kSlabTrainPhaseSalt)) % r.lapTicks;
@@ -267,9 +334,21 @@ void slab_train_cell_at(const SlabTrainRoute& route, int travelCell, int& cx,
     cx = 0;
     cy = 0;
     cz = 0;
-    axis_comp_i(cx, cy, cz, route.travelAxis) = wrap_macro(travelCell);
-    axis_comp_i(cx, cy, cz, route.crossAxis) = wrap_macro(route.crossCell);
-    axis_comp_i(cx, cy, cz, route.upAxis) = wrap_macro(route.upCell);
+    const int travelAxis =
+        valid_axis_triple(route.travelAxis, route.crossAxis, route.upAxis)
+            ? route.travelAxis
+            : 0;
+    const int crossAxis =
+        valid_axis_triple(route.travelAxis, route.crossAxis, route.upAxis)
+            ? route.crossAxis
+            : 1;
+    const int upAxis =
+        valid_axis_triple(route.travelAxis, route.crossAxis, route.upAxis)
+            ? route.upAxis
+            : 2;
+    axis_comp_i(cx, cy, cz, travelAxis) = wrap_macro(travelCell);
+    axis_comp_i(cx, cy, cz, crossAxis) = wrap_macro(route.crossCell);
+    axis_comp_i(cx, cy, cz, upAxis) = wrap_macro(route.upCell);
 }
 
 bool slab_train_car_cell_occupied(std::uint32_t offsetFromHead) {
@@ -285,7 +364,9 @@ SlabTrainSample slab_train_sample(std::uint32_t floorSeed, int floorZ,
                                   const GravityFrame& frame) {
     SlabTrainSample s{};
     s.route = slab_train_route(floorSeed, floorZ, frame);
-    s.cycleTick = (simTick + s.route.phaseOffsetTicks) % s.route.lapTicks;
+    s.cycleTick =
+        ((simTick % s.route.lapTicks) + s.route.phaseOffsetTicks) %
+        s.route.lapTicks;
 
     const std::uint32_t stepCell =
         static_cast<std::uint32_t>(s.cycleTick / s.route.ticksPerCell);

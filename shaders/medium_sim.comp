@@ -213,6 +213,7 @@ Sub load_sub(ivec3 g) {
 
 void store_atom(Sub s, uint mat) {
     uint pg = uPageIdx[s.ci];
+    if (pg == kNoPage) return;
     uint word = pg * 256u + (s.bit >> 1);
     uint shift = (s.bit & 1u) != 0u ? 16u : 0u;
     atomicAnd(uPagePool[word], ~(0xFFFFu << shift));
@@ -294,7 +295,7 @@ void run_move(uint slot, uint threadId) {
         int up = downPos ? a : b;   // «выше» = дальше от направления вниз
         int dn = downPos ? b : a;
         if (mats[up] >= kMatSurfaceCount || mats[dn] >= kMatSurfaceCount ||
-            kMatDensity[mats[up]] <= kMatDensity[mats[dn]]) continue;
+            !(kMatDensity[mats[up]] > kMatDensity[mats[dn]])) continue;
         if (can_swap(sv[up], mats[up], sv[dn], mats[dn])) {
             uint t = mats[up]; mats[up] = mats[dn]; mats[dn] = t;
         } else {
@@ -323,7 +324,7 @@ void run_move(uint slot, uint threadId) {
                 int oUp = dir == 0 ? qUp : pUp;
                 int oLo = dir == 0 ? qLow : pLow;
                 if (mats[up] == 0u || mats[up] >= kMatSurfaceCount ||
-                    kMatMedium[mats[up]].x <= 0.0 ||
+                    !(kMatMedium[mats[up]].x > 0.0) ||
                     mats[oUp] != 0u || mats[oLo] != 0u)
                     continue;
                 if (!can_swap(sv[up], mats[up], sv[oLo], mats[oLo])) {
@@ -347,12 +348,12 @@ void run_move(uint slot, uint threadId) {
             uint mv = 0u; int dst = -1;
             if (mats[a] != 0u && mats[b] == 0u) { mv = mats[a]; dst = b; }
             else if (mats[b] != 0u && mats[a] == 0u) { mv = mats[b]; dst = a; }
-            if (mv == 0u || mv >= kMatSurfaceCount || kMatMedium[mv].y <= 0.0) continue;
+            if (mv == 0u || mv >= kMatSurfaceCount || !(kMatMedium[mv].y > 0.0)) continue;
             if (hasGrav && ax == downAxis) {
                 // Ход «вверх» (против гравитации; a < b всегда): плотное над
                 // лёгким не поднимаем — то же следствие закона плотности.
                 bool movesUp = downPos ? (dst == a) : (dst == b);
-                if (movesUp && kMatDensity[mv] > kMatDensity[0u]) continue;
+                if (movesUp && !(kMatDensity[mv] <= kMatDensity[0u])) continue;
             }
             // can_swap — после закона плотности: иначе просили бы страницу под ход, который тот запрещает
             if (!can_swap(sv[a], mats[a], sv[b], mats[b])) {
@@ -375,6 +376,7 @@ void run_move(uint slot, uint threadId) {
         uint rn = kTrCount[mv];
         for (uint k = 0u; k < rn; ++k) {
             uint r = r0 + k;
+            if (r >= uint(kTrKind.length())) break;
             uint kind = kTrKind[r];
             if (kind != kTrAlways) {
                 uint want = kind == kTrLone ? mv : kTrBy[r];

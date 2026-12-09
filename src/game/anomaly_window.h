@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -68,6 +69,9 @@ inline GravityFrame anomaly_gravity_frame(const AnomalyContext& ctx) {
 inline bool anomaly_gravity_shift(AnomalyContext& ctx, vec3 g,
                                   GravityRegime regime) {
     if (ctx.world == nullptr) return false;
+    if (static_cast<std::uint8_t>(regime) >
+        static_cast<std::uint8_t>(GravityRegime::Custom))
+        return false;
     if (!std::isfinite(g.x) || !std::isfinite(g.y) || !std::isfinite(g.z))
         return false;
     ctx.world->gravity().global = g;
@@ -80,6 +84,10 @@ inline vec3 anomaly_wrap_pos(const vec3& pos) {
 }
 
 inline vec3 anomaly_wrap_delta(const vec3& from, const vec3& to) {
+    if (!std::isfinite(from.x) || !std::isfinite(from.y) ||
+        !std::isfinite(from.z) || !std::isfinite(to.x) ||
+        !std::isfinite(to.y) || !std::isfinite(to.z))
+        return vec3{0.0f, 0.0f, 0.0f};
     return wrap_delta3(from, to, kWorldExtent);
 }
 

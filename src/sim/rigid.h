@@ -63,18 +63,28 @@ void rigid_attach_box(Registry& reg, Entity e, vec3 half, float massKg,
                       float restitution, float friction);
 
 inline float restitution_from_hardness(float h) {
-    return h < 0.0f ? 0.0f : (h > 460.8f ? 0.9f : h / 512.0f);
+    if (!std::isfinite(h) || h < 0.0f) return 0.0f;
+    return h > 460.8f ? 0.9f : h / 512.0f;
 }
 inline float friction_from_hardness(float h) {
+    if (!std::isfinite(h)) return 0.5f;
     const float mu = 1.0f - h / 1024.0f;
     return mu < 0.2f ? 0.2f : (mu > 0.9f ? 0.9f : mu);
 }
 
 inline float pair_restitution(float a, float b) {
-    return std::sqrt(std::max(0.0f, a) * std::max(0.0f, b));
+    const float ca =
+        (std::isfinite(a) && a > 0.0f) ? (a > 1.0f ? 1.0f : a) : 0.0f;
+    const float cb =
+        (std::isfinite(b) && b > 0.0f) ? (b > 1.0f ? 1.0f : b) : 0.0f;
+    return std::sqrt(ca * cb);
 }
 inline float pair_friction(float a, float b) {
-    return std::sqrt(std::max(0.0f, a) * std::max(0.0f, b));
+    const float ca =
+        (std::isfinite(a) && a > 0.0f) ? (a > 10.0f ? 10.0f : a) : 0.0f;
+    const float cb =
+        (std::isfinite(b) && b > 0.0f) ? (b > 10.0f ? 10.0f : b) : 0.0f;
+    return std::sqrt(ca * cb);
 }
 
 } // namespace giga

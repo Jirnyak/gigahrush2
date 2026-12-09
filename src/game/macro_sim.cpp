@@ -1,6 +1,7 @@
 #include "game/macro_sim.h"
 
 #include <cinttypes>
+#include <cmath>
 #include <cstdio>
 #include <limits>
 
@@ -47,11 +48,31 @@ float year_death_prob(int age, const MacroParams& p) {
     return p.mortalityPeak * t * t;
 }
 
+std::uint64_t sat_add_u64(std::uint64_t a, std::uint64_t b) {
+    const std::uint64_t lim = std::numeric_limits<std::uint64_t>::max();
+    return a > lim - b ? lim : a + b;
+}
+
+std::uint32_t ticks_to_step_units(std::uint64_t deltaTicks) {
+    const std::uint64_t whole = deltaTicks >> kMacroStepShift;
+    const std::uint64_t roundUp =
+        (deltaTicks & (kMacroStepTicks - 1ull)) >= (kMacroStepTicks >> 1) ? 1ull : 0ull;
+    const std::uint64_t units64 = sat_add_u64(whole, roundUp);
+    constexpr std::uint64_t kMaxU32 =
+        static_cast<std::uint64_t>(std::numeric_limits<std::uint32_t>::max());
+    if (units64 == 0ull) return 1u;
+    return static_cast<std::uint32_t>(units64 > kMaxU32 ? kMaxU32 : units64);
+}
+
 std::uint32_t stochastic_round(float expected, std::uint32_t h) {
-    if (!(expected > 0.0f)) return 0u;
+    if (!std::isfinite(expected) || !(expected > 0.0f)) return 0u;
+    constexpr float kMaxU32F = 4294967040.0f;
+    if (expected >= kMaxU32F) return std::numeric_limits<std::uint32_t>::max();
     const std::uint32_t whole = static_cast<std::uint32_t>(expected);
     const float frac = expected - static_cast<float>(whole);
-    return whole + (rand01(h) < frac ? 1u : 0u);
+    const std::uint32_t add =
+        (whole < std::numeric_limits<std::uint32_t>::max() && rand01(h) < frac) ? 1u : 0u;
+    return whole + add;
 }
 
 std::uint32_t grant_cold_xp(NpcPool& pool, NpcId id, std::uint32_t xpAmount,
@@ -81,8 +102,9 @@ void link_newborn_family(NpcPool& pool, NpcId baby, NpcId parent, NpcId spouse) 
     }
     const auto* row = pool.relations_if_present(parent);
     if (!row) return;
+    const std::array<Relationship, kRelSlots> parentRels = *row;
     int linkedSibs = 0;
-    for (const Relationship& r : *row) {
+    for (const Relationship& r : parentRels) {
         if (r.target == kInvalidNpc || r.target == baby) continue;
         if (r.kind != RelKind::Child || !pool.alive(r.target)) continue;
         pool.set_relation(baby, r.target, kRelFriendly / 2, RelKind::Sibling);
@@ -238,12 +260,10 @@ int MacroSim::floor_index(std::int16_t label) const {
 MacroStats MacroSim::step(NpcPool& pool, const MacroParams& params) {
     if (params.stepTicks > 0ull) {
         const std::uint64_t deltaTicks = params.stepTicks;
-        const std::uint64_t units64 =
-            (deltaTicks + (kMacroStepTicks >> 1)) >> kMacroStepShift;
-        const std::uint32_t stepUnits =
-            units64 == 0ull ? 1u : static_cast<std::uint32_t>(units64);
+        const std::uint32_t stepUnits = ticks_to_step_units(deltaTicks);
         const std::uint64_t beforeTenths = calendar_day_tenths(worldTick_);
-        const std::uint64_t afterTenths = calendar_day_tenths(worldTick_ + deltaTicks);
+        const std::uint64_t afterTenths =
+            calendar_day_tenths(sat_add_u64(worldTick_, deltaTicks));
         const std::uint64_t tenthsAdv =
             afterTenths >= beforeTenths ? (afterTenths - beforeTenths) : 0ull;
         return step_impl(pool, params, deltaTicks, stepUnits, tenthsAdv,
@@ -253,17 +273,21 @@ MacroStats MacroSim::step(NpcPool& pool, const MacroParams& params) {
     const int days = params.daysPerTick > 0 ? params.daysPerTick : 1;
     const float yearFrac =
         static_cast<float>(days) / static_cast<float>(kDaysPerYear);
-    const std::uint32_t stepUnits = static_cast<std::uint32_t>(
+    const std::uint64_t units64 =
         (static_cast<std::uint64_t>(days) * kMacroAgeUnitsPerYear +
          kDaysPerYear / 2u) /
-        kDaysPerYear);
+        kDaysPerYear;
+    constexpr std::uint64_t kMaxU32 =
+        static_cast<std::uint64_t>(std::numeric_limits<std::uint32_t>::max());
+    const std::uint32_t stepUnits =
+        units64 == 0ull ? 1u
+                        : static_cast<std::uint32_t>(units64 > kMaxU32 ? kMaxU32 : units64);
     const std::uint64_t deltaTicks =
         (static_cast<std::uint64_t>(days) * kYearTicks + kDaysPerYear / 2u) /
         kDaysPerYear;
     const std::uint64_t tenthsAdv =
         static_cast<std::uint64_t>(days) * kTenthsPerDay;
-    return step_impl(pool, params, deltaTicks, stepUnits > 0u ? stepUnits : 1u,
-                     tenthsAdv, yearFrac, false);
+    return step_impl(pool, params, deltaTicks, stepUnits, tenthsAdv, yearFrac, false);
 }
 
 MacroStats MacroSim::step_world(NpcPool& pool, std::uint64_t simTick,
@@ -275,13 +299,10 @@ MacroStats MacroSim::step_world(NpcPool& pool, std::uint64_t simTick,
     }
     const std::uint64_t deltaTicks =
         simTick > worldTick_ ? (simTick - worldTick_) : kMacroStepTicks;
-    const std::uint64_t units64 =
-        (deltaTicks + (kMacroStepTicks >> 1)) >> kMacroStepShift;
-    const std::uint32_t stepUnits =
-        units64 == 0ull ? 1u : static_cast<std::uint32_t>(units64);
+    const std::uint32_t stepUnits = ticks_to_step_units(deltaTicks);
     const std::uint64_t beforeTenths = calendar_day_tenths(worldTick_);
     const std::uint64_t targetTick =
-        simTick > worldTick_ ? simTick : (worldTick_ + deltaTicks);
+        simTick > worldTick_ ? simTick : sat_add_u64(worldTick_, deltaTicks);
     const std::uint64_t afterTenths = calendar_day_tenths(targetTick);
     const std::uint64_t tenthsAdv =
         afterTenths >= beforeTenths ? (afterTenths - beforeTenths) : 0ull;
@@ -302,7 +323,7 @@ MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
     stepEventCount_ = 0;
 
     const std::uint64_t prevWorldTick = worldTick_;
-    const std::uint64_t nextWorldTick = worldTick_ + deltaTicks;
+    const std::uint64_t nextWorldTick = sat_add_u64(worldTick_, deltaTicks);
     const std::uint32_t nextClockUnits = clockUnits_ + stepUnits;
     const std::uint32_t t32 = static_cast<std::uint32_t>(tick_);
 
@@ -370,13 +391,22 @@ MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
 
         const int oldAge = static_cast<int>(pool.age(id));
         const int maxAge = static_cast<int>(params.maxAge);
-        std::uint32_t u = static_cast<std::uint32_t>(ageUnits_[id]) + deltaUnits;
+        std::uint64_t u =
+            static_cast<std::uint64_t>(ageUnits_[id]) + static_cast<std::uint64_t>(deltaUnits);
         int age = oldAge;
-        while (u >= kMacroAgeUnitsPerYear && age < maxAge) {
-            u -= kMacroAgeUnitsPerYear;
-            ++age;
+        if (age < maxAge) {
+            const std::uint64_t addYears = u / kMacroAgeUnitsPerYear;
+            const std::uint64_t roomYears = static_cast<std::uint64_t>(maxAge - age);
+            if (addYears >= roomYears) {
+                age = maxAge;
+                u = kMacroAgeUnitsPerYear - 1u;
+            } else {
+                age += static_cast<int>(addYears);
+                u %= kMacroAgeUnitsPerYear;
+            }
+        } else {
+            u = kMacroAgeUnitsPerYear - 1u;
         }
-        if (age >= maxAge) u = kMacroAgeUnitsPerYear - 1u;
         ageUnits_[id] = static_cast<std::uint16_t>(u);
         pool.age(id) = static_cast<std::uint8_t>(age);
 
@@ -478,7 +508,7 @@ MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
             if (params.familyRatePerYear > 0.0f &&
                 pool.find_relation(id, RelKind::Spouse, true) == kInvalidNpc) {
                 if (singleCount < kSingleReservoir) {
-                    singles[singleCount++] = id;
+                    singles[singleCount] = id;
                 } else {
                     const std::uint32_t j =
                         hash3(id, t32, sFamily) %
@@ -486,15 +516,18 @@ MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
                     if (j < static_cast<std::uint32_t>(kSingleReservoir))
                         singles[j] = id;
                 }
+                ++singleCount;
             }
         }
     }
     if (n > 0u) demoCursor_ = scanId;
 
-    if (params.familyRatePerYear > 0.0f && singleCount >= 2) {
+    const int nSingles =
+        singleCount < kSingleReservoir ? singleCount : kSingleReservoir;
+    if (params.familyRatePerYear > 0.0f && nSingles >= 2) {
         const float pairProb = params.familyRatePerYear * stepYearFrac;
         bool paired[kSingleReservoir] = {};
-        for (int i = 0; i < singleCount; ++i) {
+        for (int i = 0; i < nSingles; ++i) {
             if (paired[i]) continue;
             const NpcId a = singles[i];
             if (!pool.alive(a) || pool.embodied(a)) continue;
@@ -502,7 +535,7 @@ MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
             const std::int16_t flA = pool.floor(a);
             const std::uint8_t sexA = pool.sex(a);
             int partnerIdx = -1;
-            for (int j = i + 1; j < singleCount; ++j) {
+            for (int j = i + 1; j < nSingles; ++j) {
                 if (paired[j]) continue;
                 const NpcId b = singles[j];
                 if (!pool.alive(b) || pool.embodied(b)) continue;
@@ -543,7 +576,8 @@ MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
         const float ceiling =
             static_cast<float>(deaths) +
             static_cast<float>(living) * params.maxGrowthPerYear * stepYearFrac;
-        if (expected > ceiling) expected = ceiling;
+        if (!std::isfinite(expected)) expected = 0.0f;
+        if (std::isfinite(ceiling) && expected > ceiling) expected = ceiling;
         if (expected < 0.0f) expected = 0.0f;
 
         std::uint32_t whole =
@@ -564,7 +598,10 @@ MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
             const NpcId spouse =
                 pool.find_relation(parent, RelKind::Spouse, true);
             const NpcId baby = pool.spawn();
-            if (baby == kInvalidNpc) break;
+            if (baby == kInvalidNpc) {
+                blocked += whole - k;
+                break;
+            }
             ensure_rows(baby + 1u);
 
             ageUnits_[baby] = 0;
@@ -583,8 +620,8 @@ MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
             pool.faction(baby) = pool.faction(parent);
             give_sheet(pool, baby, random_rpg(1, baby));
             if (assignNames) {
-                const char* parentSur = pool.surname(parent).data();
-                assign_npc_name(pool, baby, babyRoll, parentSur);
+                const std::array<char, kNameLen> parentSur = pool.surname(parent);
+                assign_npc_name(pool, baby, babyRoll, parentSur.data());
             }
             if (params.familyRatePerYear > 0.0f) {
                 link_newborn_family(pool, baby, parent, spouse);
@@ -597,7 +634,7 @@ MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
         living = pool.alive();
     }
 
-    const std::uint64_t afterTenths = dayTenths_ + tenthsAdvance;
+    const std::uint64_t afterTenths = sat_add_u64(dayTenths_, tenthsAdvance);
     std::uint32_t departures = 0;
     std::uint32_t arrivals = 0;
 
@@ -703,7 +740,8 @@ MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
                                     params.travelPerFloorDays *
                                         static_cast<float>(dz)) *
                                    jitter;
-                if (travelDays < 0.0f) travelDays = 0.0f;
+                if (!std::isfinite(travelDays) || travelDays < 0.0f) travelDays = 0.0f;
+                if (travelDays > 36500.0f) travelDays = 36500.0f;
                 std::uint64_t travelTenths = static_cast<std::uint64_t>(
                     travelDays * static_cast<float>(kTenthsPerDay) + 0.5f);
                 if (travelTenths == 0ull) travelTenths = 1ull;
@@ -718,8 +756,8 @@ MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
                 j.id = id;
                 j.toFloor = dst;
                 j.gen = pool.generation(id);
-                j.etaTenths = afterTenths + travelTenths;
-                j.etaWorldTick = nextWorldTick + travelWorldTicks;
+                j.etaTenths = sat_add_u64(afterTenths, travelTenths);
+                j.etaWorldTick = sat_add_u64(nextWorldTick, travelWorldTicks);
                 journeys_.emplace_back(j);
                 traveling_[id] = 1;
                 ++departures;
@@ -733,7 +771,7 @@ MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
             static_cast<std::uint32_t>(calendar_year(nextWorldTick));
         emit_event(MacroEvent{nextWorldTick, kInvalidHandle, kInvalidHandle,
                               kNoFloorLabel, kNoFloorLabel,
-                              static_cast<std::uint16_t>(newYear),
+                              static_cast<std::uint16_t>(newYear > 65535u ? 65535u : newYear),
                               MacroEventKind::YearTurned, 0});
     }
 
@@ -741,7 +779,8 @@ MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
     worldTick_ = nextWorldTick;
     clockUnits_ = nextClockUnits;
     dayTenths_ = afterTenths;
-    elapsedYearUnits_ += static_cast<std::uint64_t>(stepUnits);
+    elapsedYearUnits_ =
+        sat_add_u64(elapsedYearUnits_, static_cast<std::uint64_t>(stepUnits));
 
     cumBirths_ += births;
     cumDeaths_ += deaths;
@@ -837,6 +876,8 @@ bool MacroSim::load_state(const std::uint8_t* bytes, std::size_t n) {
 
     const std::uint32_t rows = r.u32();
     if (!r.ok || rows > kNpcPoolSize) return false;
+    const std::size_t rowBytes = static_cast<std::size_t>(rows) * 9u;
+    if (n - r.at < rowBytes + 4u) return false;
     std::vector<std::uint16_t> ageUnits(rows);
     for (std::uint32_t i = 0; i < rows; ++i) ageUnits[i] = r.u16();
     std::vector<std::uint32_t> lastVisit(rows);
@@ -844,11 +885,13 @@ bool MacroSim::load_state(const std::uint8_t* bytes, std::size_t n) {
     std::vector<std::uint16_t> seenGen(rows);
     for (std::uint32_t i = 0; i < rows; ++i) seenGen[i] = r.u16();
     std::vector<std::uint8_t> traveling(rows);
-    for (std::uint32_t i = 0; i < rows; ++i) traveling[i] = r.u8();
+    for (std::uint32_t i = 0; i < rows; ++i) traveling[i] = r.u8() ? 1u : 0u;
     if (!r.ok) return false;
 
     const std::uint32_t jn = r.u32();
     if (!r.ok || jn > kNpcPoolSize) return false;
+    const std::size_t journeyBytes = static_cast<std::size_t>(jn) * 24u;
+    if (n - r.at != journeyBytes) return false;
     std::vector<Journey> journeys(jn);
     for (std::uint32_t i = 0; i < jn; ++i) {
         journeys[i].id = r.u32();
@@ -856,7 +899,9 @@ bool MacroSim::load_state(const std::uint8_t* bytes, std::size_t n) {
         journeys[i].gen = r.u16();
         journeys[i].etaTenths = r.u64();
         journeys[i].etaWorldTick = r.u64();
-        if (journeys[i].id >= rows) return false;
+        if (journeys[i].id >= rows || journeys[i].toFloor < kMinFloor ||
+            journeys[i].toFloor > kMaxFloor)
+            return false;
     }
     if (!r.ok || r.at != n) return false;
 

@@ -30,6 +30,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 namespace {
@@ -2535,7 +2536,320 @@ static void test_floor_stations_stand_on_floor() {
     CHECK(stations == static_cast<int>(n));
 }
 
+static void test_prop_invalid_args_and_detach_verbs() {
+    Registry reg;
+    World world;
+    EventBus bus;
+    bus.init();
+    world.grid().fill_cell(10, 10, 10, kMatConcrete);
+
+    const float qnan = std::numeric_limits<float>::quiet_NaN();
+    const game::SubVoxelAnchor good{10, 10, 10, 4, 4, 7,
+                                    anchor_face_pack(2, 1)};
+    const vec3 pos{21.0f, 21.0f, 22.2f};
+
+    CHECK(game::spawn_prop(reg, world, vec3{qnan, 0.0f, 0.0f}, good,
+                           game::Interactable::Kind::Count,
+                           game::PropFallMode::SimpleFall, 0u, 0) ==
+          entt::null);
+    CHECK(game::spawn_prop(reg, world, pos, good,
+                           game::Interactable::Kind::Count,
+                           game::PropFallMode::SimpleFall, 0u, 0, qnan) ==
+          entt::null);
+    game::SubVoxelAnchor badFace = good;
+    badFace.face = 6;
+    CHECK(game::spawn_prop(reg, world, pos, badFace,
+                           game::Interactable::Kind::Count,
+                           game::PropFallMode::SimpleFall, 0u, 0) ==
+          entt::null);
+    game::SubVoxelAnchor badSub = good;
+    badSub.subX = kSubDim;
+    CHECK(game::spawn_prop(reg, world, pos, badSub,
+                           game::Interactable::Kind::Count,
+                           game::PropFallMode::SimpleFall, 0u, 0) ==
+          entt::null);
+    const game::SubVoxelAnchor airAnc{30, 30, 30, 4, 4, 7,
+                                      anchor_face_pack(2, 1)};
+    CHECK(game::spawn_prop(reg, world, pos, airAnc,
+                           game::Interactable::Kind::Count,
+                           game::PropFallMode::SimpleFall, 0u, 0, 0.0f, 0, 0,
+                           true) == entt::null);
+    const Entity ungated = game::spawn_prop(
+        reg, world, pos, airAnc, game::Interactable::Kind::Count,
+        game::PropFallMode::SimpleFall, 0u, 0, 0.0f, 0, 0, false);
+    CHECK(reg.valid(ungated));
+    CHECK(game::spawn_prop_from_id(reg, world, pos, good,
+                                   static_cast<game::PropId>(0xFFFFu), 0) ==
+          entt::null);
+    CHECK(game::spawn_prop_body(reg, 0, vec3{qnan, 0.0f, 0.0f}, vec3{},
+                                quat{}, game::PropId::WoodBox, 10.0f) ==
+          entt::null);
+    CHECK(game::spawn_prop_body(reg, 0, pos, vec3{}, quat{},
+                                static_cast<game::PropId>(0xFFFFu), 10.0f) ==
+          entt::null);
+
+    const Entity dynBody = game::spawn_prop_body(
+        reg, 2, pos, vec3{qnan, 1.0f, 0.0f}, quat{}, game::PropId::WoodBox,
+        12.0f);
+    CHECK(reg.valid(dynBody) && reg.all_of<RigidBody>(dynBody) &&
+          reg.all_of<AABB>(dynBody));
+    CHECK(reg.get<Velocity>(dynBody).v.x == 0.0f &&
+          reg.get<Velocity>(dynBody).v.y == 0.0f &&
+          reg.get<Velocity>(dynBody).v.z == 0.0f);
+    CHECK(std::fabs(reg.get<RigidBody>(dynBody).invMass - (1.0f / 12.0f)) <
+          1e-5f);
+
+    game::prop_detach(reg, entt::null, bus);
+    CHECK(bus.cycle_count(EventType::PropDetached) == 0u);
+    game::prop_detach(reg, ungated, bus);
+    CHECK(!reg.all_of<game::StaticPropTag>(ungated) &&
+          reg.all_of<game::DynamicBodyTag>(ungated) &&
+          reg.all_of<RigidBody>(ungated));
+
+    const Entity dynSrc = game::spawn_prop_from_id(
+        reg, world, pos, good, game::PropId::WoodBox, 0);
+    CHECK(reg.valid(dynSrc));
+    game::prop_make_dynamic(reg, dynSrc, bus);
+    CHECK(!reg.all_of<game::StaticPropTag>(dynSrc) &&
+          reg.all_of<game::DynamicBodyTag>(dynSrc));
+
+    CHECK(game::attach_prop_interact(reg, entt::null,
+                                     game::InteractId::Terminal) == entt::null);
+    CHECK(game::attach_prop_interact(reg, dynBody,
+                                     game::InteractId::Terminal) == dynBody &&
+          reg.all_of<game::Interactable>(dynBody));
+    CHECK(game::attach_prop_interact(reg, dynBody, game::kNoInteract) ==
+              dynBody &&
+          !reg.all_of<game::Interactable>(dynBody));
+
+    CHECK(game::link_attach_world(reg, entt::null, vec3{}, good, 1.0f, true) ==
+          entt::null);
+    CHECK(game::link_attach_world(reg, dynBody, vec3{}, badFace, 1.0f, true) ==
+          entt::null);
+    CHECK(game::link_attach(reg, dynBody, entt::null, vec3{}, vec3{}, 1.0f,
+                            true) == entt::null);
+    CHECK(game::link_attach(reg, dynBody, dynBody, vec3{}, vec3{}, qnan,
+                            true) == entt::null);
+    CHECK(!game::prop_shot(reg, entt::null, vec3{1.0f, 0.0f, 0.0f}, bus) &&
+          !game::prop_shot(reg, dynSrc, vec3{1.0f, 0.0f, 0.0f}, bus));
+}
+
+static void test_prop_shot_explosive_and_filling_pour() {
+    Registry reg;
+    World world;
+    world.subfields().get_or_create<std::uint32_t>(kSubMediumName);
+    EventBus bus;
+    bus.init();
+    world.grid().fill_cell(12, 12, 10, kMatConcrete);
+    const game::SubVoxelAnchor anc{12, 12, 10, 4, 4, 7,
+                                   anchor_face_pack(2, 1)};
+    const vec3 pos{12.5f * kCellSize, 12.5f * kCellSize, 11.5f * kCellSize};
+    game::ParticleBurstQueue bursts;
+    std::vector<std::uint32_t> dirty;
+
+    const Entity barrel = game::spawn_prop_from_id(
+        reg, world, pos, anc, game::PropId::FuelBarrel, 0);
+    CHECK(reg.valid(barrel));
+    Entity burstProp = entt::null;
+    CHECK(game::prop_shot(reg, barrel, vec3{10.0f, 0.0f, 0.0f}, bus, &bursts,
+                          11u, &world, &dirty, &burstProp));
+    CHECK(burstProp == barrel && reg.valid(barrel));
+
+    const Entity acidCan = game::spawn_prop_from_id(
+        reg, world, pos, anc, game::PropId::AcidCanister, 0);
+    CHECK(reg.valid(acidCan));
+    dirty.clear();
+    CHECK(game::prop_shot(reg, acidCan, vec3{10.0f, 0.0f, 0.0f}, bus, &bursts,
+                          13u, &world, &dirty));
+    CHECK(!reg.valid(acidCan));
+    CHECK(bursts.count >= 2u);
+    CHECK(!dirty.empty());
+    CHECK((medium_level_at(world, macro_index(12, 12, 11)) & 0xFFFFu) > 0u);
+
+    const Entity box = game::spawn_prop_from_id(
+        reg, world, pos, anc, game::PropId::WoodBox, 0);
+    CHECK(game::prop_shot(
+        reg, box, vec3{std::numeric_limits<float>::quiet_NaN(), 0.0f, 0.0f},
+        bus, nullptr, 17u, &world));
+    const vec3 v = reg.get<Velocity>(box).v;
+    CHECK(std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z));
+}
+
+static void test_prop_pins_and_solid_march() {
+    LevelStack stack;
+    const LayerId layer = stack.push_layer();
+    World& world = stack.layer(layer);
+    world.grid().fill_cell(20, 20, 10, kMatConcrete);
+    world.grid().fill_cell(22, 20, 11, kMatConcrete);
+
+    Registry reg;
+    const game::SubVoxelAnchor anc{20, 20, 10, 4, 4, 7,
+                                   anchor_face_pack(2, 1)};
+    const vec3 propPos{20.5f * kCellSize, 20.5f * kCellSize,
+                       11.25f * kCellSize};
+    const Entity bed = game::spawn_prop_from_id(
+        reg, world, propPos, anc, game::PropId::BedCot, layer);
+
+    const game::PinTally t1 = game::prop_pins_sync(reg, stack);
+    CHECK(t1.added == 1u && t1.removed == 0u && t1.props == 1u &&
+          t1.atoms > 0u);
+    CHECK(reg.all_of<game::PropPin>(bed));
+    CHECK(game::pinned_prop_at(reg, world.grid(), layer, propPos) == bed);
+    CHECK(game::pinned_prop_at(reg, world.grid(), layer,
+                               vec3{4.0f, 4.0f, 4.0f}) == entt::null);
+
+    const vec3 rayA{19.0f * kCellSize, 20.5f * kCellSize, 11.25f * kCellSize};
+    const vec3 rayB{22.8f * kCellSize, 20.5f * kCellSize, 11.25f * kCellSize};
+    SubRayHit hit{};
+    Entity hitProp = entt::null;
+    CHECK(game::solid_march(reg, world.grid(), layer, rayA, rayB, hit,
+                            hitProp));
+    CHECK(hit.pinned && hitProp == bed);
+    CHECK(game::pin_owner(reg, layer, hit) == bed);
+
+    SubRayHit hit2{};
+    Entity hitProp2 = entt::null;
+    CHECK(game::solid_march(reg, world.grid(), layer, rayA, rayB, hit2,
+                            hitProp2, bed));
+    CHECK(!hit2.pinned && hitProp2 == entt::null && hit2.cx == 22 &&
+          hit2.cy == 20 && hit2.cz == 11);
+
+    EventBus bus;
+    bus.init();
+    game::prop_detach(reg, bed, bus);
+    const game::PinTally t2 = game::prop_pins_sync(reg, stack);
+    CHECK(t2.removed == 1u && t2.props == 0u && t2.atoms == 0u);
+    CHECK(game::pinned_prop_at(reg, world.grid(), layer, propPos) ==
+          entt::null);
+
+    SubRayHit hit3{};
+    Entity hitProp3 = entt::null;
+    CHECK(game::solid_march(reg, world.grid(), layer, rayA, rayB, hit3,
+                            hitProp3) &&
+          !hit3.pinned && hitProp3 == entt::null && hit3.cx == 22);
+}
+
+static void test_prop_placement_verbs_six_axes() {
+    bool allOrientOk = true;
+    for (std::uint8_t f = 0; f < 6; ++f) {
+        const quat q = game::prop_orient_on_face(f, 0.5f);
+        const vec3 got = quat_rotate(q, vec3{0.0f, 0.0f, 1.0f});
+        const int ax = anchor_face_axis(f);
+        const float dir = static_cast<float>(anchor_face_dir(f));
+        const vec3 want{ax == 0 ? dir : 0.0f, ax == 1 ? dir : 0.0f,
+                        ax == 2 ? dir : 0.0f};
+        if (length(got - want) > 1e-4f) allOrientOk = false;
+    }
+    CHECK(allOrientOk);
+    const quat qBad = game::prop_orient_on_face(6, 0.0f);
+    CHECK(qBad.x == 0.0f && qBad.y == 0.0f && qBad.z == 0.0f &&
+          qBad.w == 1.0f);
+    const quat qNan = game::prop_orient_on_face(
+        0, std::numeric_limits<float>::quiet_NaN());
+    CHECK(qNan.w == 1.0f);
+
+    const GravityRegime regimes[6] = {
+        GravityRegime::NegZ, GravityRegime::PosZ, GravityRegime::NegX,
+        GravityRegime::PosX, GravityRegime::NegY, GravityRegime::PosY};
+    int placedOk = 0;
+    for (const GravityRegime r : regimes) {
+        World w;
+        w.gravity().regime = r;
+        const GravityFrame gf = steer_frame_of(&w.gravity());
+        const game::SeedCell fl =
+            game::seed_step(30, 30, 30, gf.axis, -gf.upSign);
+        const game::SeedCell cl =
+            game::seed_step(30, 30, 30, gf.axis, gf.upSign);
+        const game::SeedCell wl = game::seed_step(30, 30, 30, gf.tanA, -1);
+        w.grid().fill_cell(fl.x, fl.y, fl.z, kMatConcrete);
+        w.grid().fill_cell(cl.x, cl.y, cl.z, kMatConcrete);
+        w.grid().fill_cell(wl.x, wl.y, wl.z, kMatConcrete);
+
+        const std::uint8_t floorFace = anchor_face_pack(gf.axis, gf.upSign);
+        const std::uint8_t ceilFace = anchor_face_pack(gf.axis, -gf.upSign);
+        const std::uint8_t backFace = anchor_face_pack(gf.tanA, 1);
+
+        Registry reg;
+        if (reg.valid(game::place_prop_standing(reg, w, 0, fl.x, fl.y, fl.z,
+                                                floorFace, backFace,
+                                                game::PropId::KitchenTable)))
+            ++placedOk;
+        if (reg.valid(game::place_prop_on_wall(reg, w, 0, wl.x, wl.y, wl.z,
+                                               backFace,
+                                               game::PropId::Terminal)))
+            ++placedOk;
+        if (reg.valid(game::place_prop_hanging(reg, w, 0, cl.x, cl.y, cl.z,
+                                               ceilFace,
+                                               game::PropId::BareBulb, 0.2f)))
+            ++placedOk;
+        const game::PropPlace at{fl.x, fl.y, fl.z, floorFace, 4, 4,
+                                 game::prop_orient_on_face(floorFace, 0.0f)};
+        if (reg.valid(game::place_prop_at(reg, w, 0, at,
+                                          game::PropId::WoodBox)))
+            ++placedOk;
+    }
+    CHECK(placedOk == 24);
+
+    World w0;
+    Registry reg;
+    w0.grid().fill_cell(10, 10, 10, kMatConcrete);
+    CHECK(game::place_prop_on_wall(reg, w0, 0, 50, 50, 50, 0,
+                                   game::PropId::Terminal) == entt::null);
+    CHECK(game::place_prop_on_wall(reg, w0, 0, 10, 10, 10, 6,
+                                   game::PropId::Terminal) == entt::null);
+    CHECK(game::place_prop_standing(reg, w0, 0, 10, 10, 10,
+                                    anchor_face_pack(2, 1),
+                                    anchor_face_pack(2, -1),
+                                    game::PropId::Lathe) == entt::null);
+    CHECK(game::place_prop_standing(reg, w0, 0, 10, 10, 10,
+                                    anchor_face_pack(2, 1),
+                                    anchor_face_pack(0, 1),
+                                    game::PropId::Lathe) == entt::null);
+    CHECK(game::place_prop_hanging(reg, w0, 0, 10, 10, 10,
+                                   anchor_face_pack(2, -1),
+                                   game::PropId::BareBulb,
+                                   std::numeric_limits<float>::quiet_NaN()) ==
+          entt::null);
+    CHECK(game::place_prop_hanging(reg, w0, 0, 50, 50, 50,
+                                   anchor_face_pack(2, -1),
+                                   game::PropId::BareBulb, 0.2f) == entt::null);
+    w0.grid().fill_cell(10, 10, 11, kMatConcrete);
+    const game::PropPlace blocked{10, 10, 10, anchor_face_pack(2, 1), 4, 4,
+                                  quat{}};
+    CHECK(game::place_prop_at(reg, w0, 0, blocked, game::PropId::WoodBox) ==
+          entt::null);
+    const game::PropPlace badQ{
+        10, 10, 10, anchor_face_pack(2, 1), 4, 4,
+        quat{std::numeric_limits<float>::quiet_NaN(), 0.0f, 0.0f, 1.0f}};
+    CHECK(game::place_prop_at(reg, w0, 0, badQ, game::PropId::WoodBox) ==
+          entt::null);
+
+    for (int y = 20; y < 23; ++y) {
+        w0.grid().fill_cell(19, y, 11, kMatConcrete);
+        for (int x = 20; x < 23; ++x)
+            w0.grid().fill_cell(x, y, 10, kMatConcrete);
+    }
+    game::FloorRooms fr;
+    game::rooms_reset(fr);
+    const game::RoomBox rb{20, 20, 11, 3, 3, 1};
+    const game::RoomId rid = game::room_declare(fr, &rb, 1, 0, 0);
+    game::StandSpot spots[game::kMaxStandSpots];
+    CHECK(game::room_stand_spots(w0, fr, rid, 1u, nullptr, 4) == 0);
+    CHECK(game::room_stand_spots(w0, fr, rid, 1u, spots, 0) == 0);
+    const int nSpots =
+        game::room_stand_spots(w0, fr, rid, 42u, spots, game::kMaxStandSpots);
+    CHECK(nSpots > 0);
+    const Entity stood = game::place_prop_standing(
+        reg, w0, 0, spots[0].cx, spots[0].cy, spots[0].cz, spots[0].floorFace,
+        spots[0].backFace, game::PropId::KitchenTable);
+    CHECK(reg.valid(stood));
+}
+
 void test_props_game_all() {
+    test_prop_invalid_args_and_detach_verbs();
+    test_prop_shot_explosive_and_filling_pour();
+    test_prop_pins_and_solid_march();
+    test_prop_placement_verbs_six_axes();
     test_craft_hang_live_path();
     test_e_ladder_targets_by_aim();
     test_floor_stations_stand_on_floor();

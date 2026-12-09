@@ -1,6 +1,7 @@
 #include "game/light_bake.h"
 
 #include <algorithm>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -61,12 +62,12 @@ struct SubLookup {
 
     CellType emitting_scan(std::uint32_t idx, SubMask* out) const {
         const SubMask& occ = masks[idx];
+        if (occ.empty()) return 0;
         const std::uint32_t pg =
             pageTab ? pageTab[idx] : SubField<CellType>::kNoPage;
         if (pg == SubField<CellType>::kNoPage) {
             const CellType t = types[idx];
             if (!material_emits_light(t) || kMatPhase[t] != 0u) return 0;
-            if (occ.empty()) return 0;
             if (out) *out = occ;
             return t;
         }
@@ -74,11 +75,17 @@ struct SubLookup {
             pages + static_cast<std::size_t>(pg) * kSubVoxels;
         CellType first = 0;
         SubMask m;
-        for (int b = 0; b < kSubVoxels; ++b) {
-            const CellType a = atoms[b];
-            if (!material_emits_light(a) || kMatPhase[a] != 0u) continue;
-            m.set(b);
-            if (first == 0) first = a;
+        for (int w = 0; w < kSubMaskWords; ++w) {
+            std::uint64_t bits = occ.words[w];
+            while (bits != 0ull) {
+                const int tz = std::countr_zero(bits);
+                bits &= bits - 1ull;
+                const int b = (w << 6) + tz;
+                const CellType a = atoms[b];
+                if (!material_emits_light(a) || kMatPhase[a] != 0u) continue;
+                m.words[w] |= 1ull << tz;
+                if (first == 0) first = a;
+            }
         }
         if (first != 0 && out) *out = m;
         return first;
@@ -174,17 +181,20 @@ BakedLight make_cluster_light(CellType mat, std::uint32_t atomCount,
                               std::int64_t sumX, std::int64_t sumY,
                               std::int64_t sumZ, int loX, int loY, int loZ,
                               int hiX, int hiY, int hiZ, std::uint32_t id) {
-    if (atomCount == 0u) return BakedLight{};
+    if (atomCount == 0u || !material_emits_light(mat)) return BakedLight{};
     const float invN = 1.0f / static_cast<float>(atomCount);
     BakedLight l;
-    l.pos = vec3{
-        (static_cast<float>(sumX) * invN + 0.5f) * kVoxelSize,
-        (static_cast<float>(sumY) * invN + 0.5f) * kVoxelSize,
-        (static_cast<float>(sumZ) * invN + 0.5f) * kVoxelSize};
-    const vec3 half{
-        (static_cast<float>(hiX - loX) + 1.0f) * 0.5f * kVoxelSize,
-        (static_cast<float>(hiY - loY) + 1.0f) * 0.5f * kVoxelSize,
-        (static_cast<float>(hiZ - loZ) + 1.0f) * 0.5f * kVoxelSize};
+    l.pos = wrap_pos(
+        vec3{(static_cast<float>(sumX) * invN + 0.5f) * kVoxelSize,
+             (static_cast<float>(sumY) * invN + 0.5f) * kVoxelSize,
+             (static_cast<float>(sumZ) * invN + 0.5f) * kVoxelSize},
+        kWorldExtent);
+    const int spanX = std::clamp(hiX - loX + 1, 1, kSubGridDim);
+    const int spanY = std::clamp(hiY - loY + 1, 1, kSubGridDim);
+    const int spanZ = std::clamp(hiZ - loZ + 1, 1, kSubGridDim);
+    const vec3 half{static_cast<float>(spanX) * 0.5f * kVoxelSize,
+                    static_cast<float>(spanY) * 0.5f * kVoxelSize,
+                    static_cast<float>(spanZ) * 0.5f * kVoxelSize};
     const float halfDiag =
         std::sqrt(half.x * half.x + half.y * half.y + half.z * half.z);
     const float tableR =
@@ -259,7 +269,9 @@ bool patch_emitter_field(const World& world, EmitterField& f,
                          const std::uint32_t* dirty, std::size_t n) {
     // Поле обязано быть построено входом этажа (rebuild_emitter_field);
     // латать пустоту нечего — как и до постройки нечему светить.
-    if (f.mat.size() != kMacroCells) return false;
+    if (f.mat.size() != kMacroCells || f.emitMask.size() != f.cells.size() ||
+        dirty == nullptr || n == 0u)
+        return false;
     const SubLookup sub(world);
     bool changed = false;
     for (std::size_t i = 0; i < n; ++i) {
@@ -305,13 +317,15 @@ std::vector<BakedLight> bake_material_lights(
     std::vector<BakedLight> out;
     if (cancel != nullptr && cancel->load(std::memory_order_relaxed))
         return out;
-    if (f.cells.empty()) {
+    if (f.cells.empty() || f.emitMask.size() != f.cells.size()) {
         c.atomOwner.clear();
         return out;
     }
     const SubLookup sub(world);
+    const bool haveMatIndex = f.mat.size() == kMacroCells;
 
-    const auto cell_pos = [&f](std::uint32_t idx) -> std::ptrdiff_t {
+    const auto cell_pos = [&f, haveMatIndex](std::uint32_t idx) -> std::ptrdiff_t {
+        if (haveMatIndex && f.mat[idx] == 0) return -1;
         const auto it = std::lower_bound(f.cells.begin(), f.cells.end(), idx);
         if (it == f.cells.end() || *it != idx) return -1;
         return it - f.cells.begin();
@@ -324,70 +338,90 @@ std::vector<BakedLight> bake_material_lights(
         ivec3 lo{0, 0, 0}, hi{0, 0, 0};
         std::uint32_t id = 0;
     };
+    struct OpenNode {
+        ivec3 pos;
+        std::uint32_t cellIdx;
+        std::uint32_t cellSlot;
+    };
     std::vector<Comp> comps;
     std::vector<SubMask> visited(f.cells.size());
-    std::vector<ivec3> open;
+    std::vector<OpenNode> open;
 
     for (std::size_t k = 0; k < f.cells.size(); ++k) {
         if (cancel != nullptr && cancel->load(std::memory_order_relaxed))
             return out;
         const std::uint32_t idx = f.cells[k];
+        if (idx >= kMacroCells) continue;
         const int cx = static_cast<int>(idx & static_cast<std::uint32_t>(kMacroDim - 1));
         const int cy = static_cast<int>((idx >> 7) & static_cast<std::uint32_t>(kMacroDim - 1));
         const int cz = static_cast<int>(idx >> 14);
-        for (int bit = 0; bit < kSubVoxels; ++bit) {
-            if (!f.emitMask[k].test(bit)) continue;
-            if (visited[k].test(bit)) continue;
-            const int ax = cx * kSubDim + (bit & (kSubDim - 1));
-            const int ay = cy * kSubDim + ((bit / kSubDim) & (kSubDim - 1));
-            const int az = cz * kSubDim + bit / (kSubDim * kSubDim);
-
-            Comp comp;
-            comp.t = sub.emitting_atom_mat(idx, bit);
-            visited[k].set(bit);
-            comp.atoms.push_back(atom_index(ax, ay, az));
-            comp.sx = ax; comp.sy = ay; comp.sz = az;
-            comp.lo = ivec3{ax, ay, az};
-            comp.hi = ivec3{ax, ay, az};
-            open.clear();
-            open.push_back(ivec3{ax, ay, az});
-
-            while (!open.empty()) {
-                const ivec3 a = open.back();
-                open.pop_back();
-                static constexpr int kD[6][3] = {
-                    {1, 0, 0}, {-1, 0, 0}, {0, 1, 0},
-                    {0, -1, 0}, {0, 0, 1}, {0, 0, -1},
-                };
-                for (const auto& d : kD) {
-                    const ivec3 nb{a.x + d[0], a.y + d[1], a.z + d[2]};
-                    const int wx = nb.x & kSubGridMask;
-                    const int wy = nb.y & kSubGridMask;
-                    const int wz = nb.z & kSubGridMask;
-                    const std::uint32_t nIdx = cell_index(
-                        wx / kSubDim, wy / kSubDim, wz / kSubDim);
-                    const std::ptrdiff_t np = cell_pos(nIdx);
-                    if (np < 0) continue;
-                    const std::size_t npu = static_cast<std::size_t>(np);
-                    const int nBit = sub_bit(wx & (kSubDim - 1),
-                                             wy & (kSubDim - 1),
-                                             wz & (kSubDim - 1));
-                    if (!f.emitMask[npu].test(nBit)) continue;
-                    if (visited[npu].test(nBit)) continue;
-                    if (sub.emitting_atom_mat(nIdx, nBit) != comp.t) continue;
-                    visited[npu].set(nBit);
-                    open.push_back(nb);
-                    comp.atoms.push_back(atom_index(wx, wy, wz));
-                    comp.sx += nb.x; comp.sy += nb.y; comp.sz += nb.z;
-                    comp.lo.x = nb.x < comp.lo.x ? nb.x : comp.lo.x;
-                    comp.lo.y = nb.y < comp.lo.y ? nb.y : comp.lo.y;
-                    comp.lo.z = nb.z < comp.lo.z ? nb.z : comp.lo.z;
-                    comp.hi.x = nb.x > comp.hi.x ? nb.x : comp.hi.x;
-                    comp.hi.y = nb.y > comp.hi.y ? nb.y : comp.hi.y;
-                    comp.hi.z = nb.z > comp.hi.z ? nb.z : comp.hi.z;
+        for (int w = 0; w < kSubMaskWords; ++w) {
+            std::uint64_t rem = f.emitMask[k].words[w] & ~visited[k].words[w];
+            while (rem != 0ull) {
+                const int tz = std::countr_zero(rem);
+                const int bit = (w << 6) + tz;
+                if (visited[k].test(bit)) {
+                    rem &= rem - 1ull;
+                    continue;
                 }
+                const int ax = cx * kSubDim + (bit & (kSubDim - 1));
+                const int ay = cy * kSubDim + ((bit / kSubDim) & (kSubDim - 1));
+                const int az = cz * kSubDim + bit / (kSubDim * kSubDim);
+
+                Comp comp;
+                comp.t = sub.emitting_atom_mat(idx, bit);
+                visited[k].set(bit);
+                comp.atoms.push_back(atom_index(ax, ay, az));
+                comp.sx = ax; comp.sy = ay; comp.sz = az;
+                comp.lo = ivec3{ax, ay, az};
+                comp.hi = ivec3{ax, ay, az};
+                open.clear();
+                open.push_back(OpenNode{ivec3{ax, ay, az}, idx,
+                                        static_cast<std::uint32_t>(k)});
+
+                while (!open.empty()) {
+                    const OpenNode cur = open.back();
+                    open.pop_back();
+                    const ivec3 a = cur.pos;
+                    static constexpr int kD[6][3] = {
+                        {1, 0, 0}, {-1, 0, 0}, {0, 1, 0},
+                        {0, -1, 0}, {0, 0, 1}, {0, 0, -1},
+                    };
+                    for (const auto& d : kD) {
+                        const ivec3 nb{a.x + d[0], a.y + d[1], a.z + d[2]};
+                        const int wx = nb.x & kSubGridMask;
+                        const int wy = nb.y & kSubGridMask;
+                        const int wz = nb.z & kSubGridMask;
+                        const std::uint32_t nIdx = cell_index(
+                            wx >> 3, wy >> 3, wz >> 3);
+                        std::size_t npu = cur.cellSlot;
+                        if (nIdx != cur.cellIdx) {
+                            const std::ptrdiff_t np = cell_pos(nIdx);
+                            if (np < 0) continue;
+                            npu = static_cast<std::size_t>(np);
+                        }
+                        const int nBit = sub_bit(wx & (kSubDim - 1),
+                                                 wy & (kSubDim - 1),
+                                                 wz & (kSubDim - 1));
+                        if (!f.emitMask[npu].test(nBit)) continue;
+                        if (visited[npu].test(nBit)) continue;
+                        if (sub.emitting_atom_mat(nIdx, nBit) != comp.t) continue;
+                        visited[npu].set(nBit);
+                        open.push_back(OpenNode{nb, nIdx,
+                                                static_cast<std::uint32_t>(npu)});
+                        comp.atoms.push_back(atom_index(wx, wy, wz));
+                        comp.sx += nb.x; comp.sy += nb.y; comp.sz += nb.z;
+                        comp.lo.x = nb.x < comp.lo.x ? nb.x : comp.lo.x;
+                        comp.lo.y = nb.y < comp.lo.y ? nb.y : comp.lo.y;
+                        comp.lo.z = nb.z < comp.lo.z ? nb.z : comp.lo.z;
+                        comp.hi.x = nb.x > comp.hi.x ? nb.x : comp.hi.x;
+                        comp.hi.y = nb.y > comp.hi.y ? nb.y : comp.hi.y;
+                        comp.hi.z = nb.z > comp.hi.z ? nb.z : comp.hi.z;
+                    }
+                }
+                comps.push_back(std::move(comp));
+                rem = f.emitMask[k].words[w] & ~visited[k].words[w];
             }
-            comps.push_back(std::move(comp));
         }
     }
     if (cancel != nullptr && cancel->load(std::memory_order_relaxed))
@@ -396,34 +430,66 @@ std::vector<BakedLight> bake_material_lights(
     // НАСЛЕДОВАНИЕ ID ЧЕРЕЗ СВЯЗНОСТЬ. Все светящиеся атомы нового бейка,
     // отсортированные для поиска.
     std::vector<std::pair<std::uint32_t, std::uint32_t>> newAtoms; // атом→комп
+    std::size_t totalNewAtoms = 0;
+    for (const Comp& comp : comps) totalNewAtoms += comp.atoms.size();
+    newAtoms.reserve(totalNewAtoms);
     for (std::size_t i = 0; i < comps.size(); ++i)
         for (const std::uint32_t a : comps[i].atoms)
             newAtoms.emplace_back(a, static_cast<std::uint32_t>(i));
     std::sort(newAtoms.begin(), newAtoms.end());
 
-    std::vector<std::pair<std::uint32_t, std::uint32_t>> heirs; // прошлый id→комп
+    std::uint32_t maxOldId = 0u;
+    for (const auto& [atom, oldId] : c.atomOwner)
+        if (oldId > maxOldId) maxOldId = oldId;
+    const std::size_t claimCap =
+        maxOldId < (1u << 18) ? static_cast<std::size_t>(maxOldId) + 1u : 0u;
+    std::vector<std::uint8_t> oldClaimed(claimCap, 0u);
+    std::vector<std::uint32_t> overflowClaimed;
+    std::vector<std::uint32_t> compMinId(comps.size(), 0u);
+    std::vector<std::uint8_t> compInherited(comps.size(), 0u);
+
+    const bool oldSorted = std::is_sorted(
+        c.atomOwner.begin(), c.atomOwner.end(),
+        [](const auto& a, const auto& b) { return a.first < b.first; });
+    std::size_t ni = 0u;
     for (const auto& [atom, oldId] : c.atomOwner) {
-        bool seen = false;
-        for (const auto& h : heirs)
-            if (h.first == oldId) { seen = true; break; }
-        if (seen) continue;
-        const auto it = std::lower_bound(
-            newAtoms.begin(), newAtoms.end(),
-            std::pair<std::uint32_t, std::uint32_t>{atom, 0u});
-        if (it != newAtoms.end() && it->first == atom)
-            heirs.emplace_back(oldId, it->second);
-    }
-    for (std::size_t i = 0; i < comps.size(); ++i) {
-        std::uint32_t id = 0;
-        bool inherited = false;
-        for (const auto& h : heirs)
-            if (h.second == i && (!inherited || h.first < id)) {
-                id = h.first;
-                inherited = true;
+        if (oldId < claimCap) {
+            if (oldClaimed[oldId] != 0u) continue;
+        } else if (std::find(overflowClaimed.begin(), overflowClaimed.end(),
+                             oldId) != overflowClaimed.end()) {
+            continue;
+        }
+        std::uint32_t compIdx = 0u;
+        bool matched = false;
+        if (oldSorted) {
+            while (ni < newAtoms.size() && newAtoms[ni].first < atom) ++ni;
+            if (ni < newAtoms.size() && newAtoms[ni].first == atom) {
+                compIdx = newAtoms[ni].second;
+                matched = true;
             }
-        comps[i].id = inherited ? id : c.nextId++;
+        } else {
+            const auto it = std::lower_bound(
+                newAtoms.begin(), newAtoms.end(),
+                std::pair<std::uint32_t, std::uint32_t>{atom, 0u});
+            if (it != newAtoms.end() && it->first == atom) {
+                compIdx = it->second;
+                matched = true;
+            }
+        }
+        if (!matched) continue;
+        if (oldId < claimCap) oldClaimed[oldId] = 1u;
+        else overflowClaimed.push_back(oldId);
+        if (compInherited[compIdx] == 0u || oldId < compMinId[compIdx]) {
+            compMinId[compIdx] = oldId;
+            compInherited[compIdx] = 1u;
+        }
     }
+    if (cancel != nullptr && cancel->load(std::memory_order_relaxed))
+        return out;
+    for (std::size_t i = 0; i < comps.size(); ++i)
+        comps[i].id = compInherited[i] != 0u ? compMinId[i] : c.nextId++;
     c.atomOwner.clear();
+    c.atomOwner.reserve(totalNewAtoms);
     for (const Comp& comp : comps)
         for (const std::uint32_t a : comp.atoms)
             c.atomOwner.emplace_back(a, comp.id);
@@ -496,7 +562,8 @@ void rebuild_mobile_emitter_field(const World& world, MobileEmitterField& f,
 void patch_mobile_emitter_field(const World& world, MobileEmitterField& f,
                                 const std::uint32_t* dirty, std::size_t n) {
     if (f.mat.size() != kMacroCells ||
-        f.slotOf.size() != kMacroCells)
+        f.slotOf.size() != kMacroCells ||
+        dirty == nullptr || n == 0u)
         return;
     const SubLookup sub(world);
     for (std::size_t i = 0; i < n; ++i) {
@@ -507,7 +574,7 @@ void patch_mobile_emitter_field(const World& world, MobileEmitterField& f,
         if (matNow == 0) {
             if (f.mat[idx] == 0) continue;
             const std::uint32_t slot = f.slotOf[idx];
-            if (slot != MobileEmitterField::kNoSlot) {
+            if (slot != MobileEmitterField::kNoSlot && slot < f.cells.size()) {
                 const std::uint32_t last =
                     static_cast<std::uint32_t>(f.cells.size() - 1);
                 if (slot != last) {
@@ -516,14 +583,14 @@ void patch_mobile_emitter_field(const World& world, MobileEmitterField& f,
                     f.slotOf[moved.cell] = slot;
                 }
                 f.cells.pop_back();
-                f.slotOf[idx] = MobileEmitterField::kNoSlot;
             }
+            f.slotOf[idx] = MobileEmitterField::kNoSlot;
             f.mat[idx] = 0;
             continue;
         }
         f.mat[idx] = matNow;
         const std::uint32_t slot = f.slotOf[idx];
-        if (slot == MobileEmitterField::kNoSlot) {
+        if (slot == MobileEmitterField::kNoSlot || slot >= f.cells.size()) {
             f.slotOf[idx] = static_cast<std::uint32_t>(f.cells.size());
             f.cells.push_back(info);
         } else {
@@ -538,6 +605,10 @@ void collect_mobile_emitter_lights(const MobileEmitterField& f,
                                    std::size_t maxLights) {
     out.clear();
     if (f.cells.empty() || maxLights == 0) return;
+    if (cullRadiusM > 0.0f &&
+        (!std::isfinite(cullCenter.x) || !std::isfinite(cullCenter.y) ||
+         !std::isfinite(cullCenter.z) || !std::isfinite(cullRadiusM)))
+        return;
 
     constexpr std::size_t kCap = kMaxMobileLightClusters;
     constexpr std::size_t kHashSize = 1024;
@@ -548,9 +619,9 @@ void collect_mobile_emitter_lights(const MobileEmitterField& f,
         std::uint64_t key = 0;
         CellType mat = 0;
         std::uint32_t atoms = 0;
-        std::int32_t sumX = 0;
-        std::int32_t sumY = 0;
-        std::int32_t sumZ = 0;
+        std::int64_t sumX = 0;
+        std::int64_t sumY = 0;
+        std::int64_t sumZ = 0;
         std::uint16_t loX = 0, loY = 0, loZ = 0;
         std::uint16_t hiX = 0, hiY = 0, hiZ = 0;
     };
@@ -561,7 +632,9 @@ void collect_mobile_emitter_lights(const MobileEmitterField& f,
     std::size_t accCount = 0;
 
     for (const MobileEmitterCell& e : f.cells) {
-        if (e.atoms == 0 || e.mat == 0) continue;
+        if (e.atoms == 0 || !material_emits_light(e.mat) ||
+            e.cell >= kMacroCells)
+            continue;
         const int cx = static_cast<int>(e.cell & (kMacroDim - 1));
         const int cy = static_cast<int>((e.cell >> 7) & (kMacroDim - 1));
         const int cz = static_cast<int>(e.cell >> 14);

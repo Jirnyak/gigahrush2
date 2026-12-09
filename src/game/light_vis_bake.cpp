@@ -7,11 +7,14 @@
 #include <thread>
 
 #include "core/jobs.h"
-#include "world/los.h"
 
 namespace giga::game {
 
 namespace {
+
+inline bool vec3_finite(const vec3& v) {
+    return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+}
 
 // Та же формула, что wrap_delta в light_grid.comp: оракул обязан мерить мир шейдера
 inline float shader_wrap_delta(float a, float b, float L) {
@@ -30,38 +33,133 @@ struct LampCellHit {
 struct RayScratch {
     std::vector<std::uint8_t> reached; // бокс клеток светосетки: прямая видимость
     std::vector<std::uint8_t> corner;  // мемо углов: 0 не считан / 1 чист / 2 блок
+    std::vector<float> d2x;
+    std::vector<float> d2y;
+    std::vector<float> d2z;
 };
 
 } // namespace
 
 bool light_ray_passes(const MacroGrid& grid, const vec3& from, const vec3& to,
                       float stopShortM) {
-    vec3 rd{to.x - from.x, to.y - from.y, to.z - from.z};
+    if (!vec3_finite(from) || !vec3_finite(to) || !std::isfinite(stopShortM))
+        return false;
+    const vec3 rd{to.x - from.x, to.y - from.y, to.z - from.z};
     const float len = std::sqrt(rd.x * rd.x + rd.y * rd.y + rd.z * rd.z);
+    if (!std::isfinite(len)) return false;
+    if (!(len > 1e-6f)) return true;
     const float dist = len - stopShortM;
-    if (!(len > 1e-6f) || dist <= 1e-6f) return true;
-    const vec3 dir{rd.x / len, rd.y / len, rd.z / len};
-    const vec3 end{from.x + dir.x * dist, from.y + dir.y * dist,
-                   from.z + dir.z * dist};
-    const int lampC[3] = {wrap_macro(static_cast<int>(std::floor(from.x / kCellSize))),
-                          wrap_macro(static_cast<int>(std::floor(from.y / kCellSize))),
-                          wrap_macro(static_cast<int>(std::floor(from.z / kCellSize)))};
-    vec3 a = from;
-    for (int guard = 0; guard < 64; ++guard) {
-        SubRayHit hit;
-        if (!sub_march(grid, a, end, hit, RaySees::Matter)) return true;
+    if (dist <= 1e-6f) return true;
+    const float scale = dist / len;
+    const float d[3] = {rd.x * scale, rd.y * scale, rd.z * scale};
+    const vec3 wf = wrap_pos(from, kWorldExtent);
+    const float orig[3] = {wf.x, wf.y, wf.z};
+
+    int mc[3] = {static_cast<int>(std::floor(orig[0] / kCellSize)),
+                 static_cast<int>(std::floor(orig[1] / kCellSize)),
+                 static_cast<int>(std::floor(orig[2] / kCellSize))};
+    const int lampC[3] = {wrap_macro(mc[0]), wrap_macro(mc[1]),
+                          wrap_macro(mc[2])};
+
+    constexpr float kNever = 3.0e30f;
+    int stepDir[3] = {0, 0, 0};
+    float tMax[3] = {kNever, kNever, kNever};
+    float tDelta[3] = {kNever, kNever, kNever};
+    for (int a = 0; a < 3; ++a) {
+        if (d[a] > -1e-9f && d[a] < 1e-9f) continue;
+        const int s = d[a] > 0.0f ? 1 : -1;
+        stepDir[a] = s;
+        const float boundary = static_cast<float>(s > 0 ? mc[a] + 1 : mc[a]) * kCellSize;
+        tMax[a] = (boundary - orig[a]) / d[a];
+        tDelta[a] = kCellSize / std::fabs(d[a]);
+    }
+
+    const SubMask* masks = grid.masks().data();
+    const CellType* types = grid.types().data();
+    if (grid.masks().size() < kMacroCells || grid.types().size() < kMacroCells)
+        return true;
+
+    const float stepsEst =
+        std::ceil(std::fabs(d[0]) / kCellSize) +
+        std::ceil(std::fabs(d[1]) / kCellSize) +
+        std::ceil(std::fabs(d[2]) / kCellSize) + 8.0f;
+    const int maxSteps =
+        stepsEst > 4096.0f ? 4096 : static_cast<int>(stepsEst);
+
+    float tEnter = 0.0f;
+    int entryAxis = -1;
+    for (int step = 0; step < maxSteps; ++step) {
+        int nextAxis = 0;
+        float tExit = tMax[0];
+        if (tMax[1] < tExit) {
+            tExit = tMax[1];
+            nextAxis = 1;
+        }
+        if (tMax[2] < tExit) {
+            tExit = tMax[2];
+            nextAxis = 2;
+        }
+
+        const int wcx = wrap_macro(mc[0]);
+        const int wcy = wrap_macro(mc[1]);
+        const int wcz = wrap_macro(mc[2]);
         const bool ownCell =
-            hit.cx == lampC[0] && hit.cy == lampC[1] && hit.cz == lampC[2];
-        if (!ownCell &&
-            !material_passes_light(grid.cell(hit.cx, hit.cy, hit.cz)))
-            return false;
-        const vec3 seg{end.x - a.x, end.y - a.y, end.z - a.z};
-        const float curLen =
-            std::sqrt(seg.x * seg.x + seg.y * seg.y + seg.z * seg.z);
-        if (curLen <= 1e-4f) return true;
-        const float adv = hit.t + 0.125f / curLen;
-        if (adv >= 1.0f) return true;
-        a = vec3{a.x + seg.x * adv, a.y + seg.y * adv, a.z + seg.z * adv};
+            wcx == lampC[0] && wcy == lampC[1] && wcz == lampC[2];
+        if (!ownCell) {
+            const std::size_t ci = macro_index(wcx, wcy, wcz);
+            const SubMask& m = masks[ci];
+            if (!m.empty() && !material_passes_light(types[ci])) {
+                if (m.full()) return false;
+                const float tEnd = tExit < 1.0f ? tExit : 1.0f;
+                int sv[3];
+                float subTMax[3] = {kNever, kNever, kNever};
+                float subTDelta[3] = {kNever, kNever, kNever};
+                for (int a = 0; a < 3; ++a) {
+                    if (a == entryAxis) {
+                        sv[a] = stepDir[a] > 0 ? 0 : (kSubDim - 1);
+                    } else {
+                        const float posA = orig[a] + d[a] * tEnter;
+                        int v = static_cast<int>(std::floor(posA / kVoxelSize)) -
+                                mc[a] * kSubDim;
+                        if (v < 0) v = 0;
+                        else if (v >= kSubDim) v = kSubDim - 1;
+                        sv[a] = v;
+                    }
+                    if (stepDir[a] != 0) {
+                        const int nextSub =
+                            mc[a] * kSubDim + (stepDir[a] > 0 ? sv[a] + 1 : sv[a]);
+                        subTMax[a] =
+                            (static_cast<float>(nextSub) * kVoxelSize - orig[a]) /
+                            d[a];
+                        subTDelta[a] = tDelta[a] * (1.0f / static_cast<float>(kSubDim));
+                    }
+                }
+                if (m.test(sub_bit(sv[0], sv[1], sv[2]))) return false;
+                for (int subStep = 0; subStep < 3 * kSubDim; ++subStep) {
+                    int sa = 0;
+                    float best = subTMax[0];
+                    if (subTMax[1] < best) {
+                        best = subTMax[1];
+                        sa = 1;
+                    }
+                    if (subTMax[2] < best) {
+                        best = subTMax[2];
+                        sa = 2;
+                    }
+                    if (best > tEnd) break;
+                    sv[sa] += stepDir[sa];
+                    if (sv[sa] < 0 || sv[sa] >= kSubDim) break;
+                    subTMax[sa] += subTDelta[sa];
+                    if (m.test(sub_bit(sv[0], sv[1], sv[2]))) return false;
+                }
+            }
+        }
+
+        if (tExit > 1.0f) break;
+        mc[nextAxis] += stepDir[nextAxis];
+        tEnter = tExit;
+        tMax[nextAxis] += tDelta[nextAxis];
+        entryAxis = nextAxis;
     }
     return true;
 }
@@ -73,84 +171,158 @@ void rays_one_lamp(const MacroGrid& grid, const LightVisLamp& lamp,
                    std::vector<LampCellHit>& out,
                    const std::atomic<bool>* cancel = nullptr) {
     const float R = lamp.radiusM;
-    if (!(R > 0.0f)) return;
+    if (!std::isfinite(R) || !(R > 0.0f) || !vec3_finite(lamp.pos)) return;
     if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) return;
 
+    const vec3 lpos = wrap_pos(lamp.pos, kWorldExtent);
     const int lc[3] = {
-        static_cast<int>(std::floor(lamp.pos.x / kLightVisCellM)),
-        static_cast<int>(std::floor(lamp.pos.y / kLightVisCellM)),
-        static_cast<int>(std::floor(lamp.pos.z / kLightVisCellM))};
-    const int br = static_cast<int>(std::ceil(R / kLightVisCellM)) + 1;
-    const int side = 2 * br + 1;
+        static_cast<int>(std::floor(lpos.x / kLightVisCellM)),
+        static_cast<int>(std::floor(lpos.y / kLightVisCellM)),
+        static_cast<int>(std::floor(lpos.z / kLightVisCellM))};
+    const float maxBoxR = static_cast<float>(kLightVisDim / 2) * kLightVisCellM;
+    const float clampedR = R > maxBoxR ? maxBoxR : R;
+    const int br = static_cast<int>(std::ceil(clampedR / kLightVisCellM)) + 1;
+    const int loD = br >= (kLightVisDim / 2) ? -(kLightVisDim / 2) : -br;
+    const int hiD = br >= (kLightVisDim / 2) ? (kLightVisDim / 2 - 1) : br;
+    const int side = hiD - loD + 1;
     const int cside = side + 1;
+    const bool fullWrap = (side == kLightVisDim);
     sc.reached.assign(static_cast<std::size_t>(side) * side * side, 0);
     sc.corner.assign(static_cast<std::size_t>(cside) * cside * cside, 0);
+    sc.d2x.resize(static_cast<std::size_t>(side));
+    sc.d2y.resize(static_cast<std::size_t>(side));
+    sc.d2z.resize(static_cast<std::size_t>(side));
 
-    auto cell_index = [side, br](int dx, int dy, int dz) {
-        return static_cast<std::size_t>(dx + br) +
-               static_cast<std::size_t>(dy + br) * side +
-               static_cast<std::size_t>(dz + br) * side * side;
+    const float halfCell = kLightVisCellM * 0.5f;
+    const auto fill_d2 = [halfCell](std::vector<float>& dst, int base, int lo,
+                                    int count, float lp) {
+        for (int i = 0; i < count; ++i) {
+            const float centre =
+                static_cast<float>(base + lo + i) * kLightVisCellM + halfCell;
+            const float d =
+                std::fabs(shader_wrap_delta(centre, lp, kWorldExtent)) - halfCell;
+            dst[static_cast<std::size_t>(i)] = d > 0.0f ? d * d : 0.0f;
+        }
+    };
+    fill_d2(sc.d2x, lc[0], loD, side, lpos.x);
+    fill_d2(sc.d2y, lc[1], loD, side, lpos.y);
+    fill_d2(sc.d2z, lc[2], loD, side, lpos.z);
+    const float r2 = R * R;
+
+    auto cell_index = [side, loD](int dx, int dy, int dz) {
+        return static_cast<std::size_t>(dx - loD) +
+               static_cast<std::size_t>(dy - loD) * side +
+               static_cast<std::size_t>(dz - loD) * side * side;
     };
     auto corner_clear = [&](int gx, int gy, int gz) {
         const std::size_t gi = static_cast<std::size_t>(gx) +
                                static_cast<std::size_t>(gy) * cside +
                                static_cast<std::size_t>(gz) * cside * cside;
         if (sc.corner[gi] == 0) {
-            const vec3 p{static_cast<float>(lc[0] - br + gx) * kLightVisCellM,
-                         static_cast<float>(lc[1] - br + gy) * kLightVisCellM,
-                         static_cast<float>(lc[2] - br + gz) * kLightVisCellM};
+            const vec3 p{static_cast<float>(lc[0] + loD + gx) * kLightVisCellM,
+                         static_cast<float>(lc[1] + loD + gy) * kLightVisCellM,
+                         static_cast<float>(lc[2] + loD + gz) * kLightVisCellM};
             sc.corner[gi] =
-                light_ray_passes(grid, lamp.pos, p, 0.05f) ? 1 : 2;
+                light_ray_passes(grid, lpos, p, 0.05f) ? 1 : 2;
         }
         return sc.corner[gi] == 1;
     };
 
-    for (int dz = -br; dz <= br; ++dz) {
+    std::size_t reachedCount = 0;
+    for (int iz = 0; iz < side; ++iz) {
         if (cancel != nullptr && cancel->load(std::memory_order_relaxed))
             return;
-        for (int dy = -br; dy <= br; ++dy)
-            for (int dx = -br; dx <= br; ++dx) {
-                const int cx = lc[0] + dx, cy = lc[1] + dy, cz = lc[2] + dz;
-                if (light_cell_score(lamp.pos, R, cx, cy, cz) > 1.0f)
-                    continue;
+        const float dz2 = sc.d2z[static_cast<std::size_t>(iz)];
+        if (dz2 > r2) continue;
+        const int dz = loD + iz;
+        const int cz = lc[2] + dz;
+        for (int iy = 0; iy < side; ++iy) {
+            const float dyz2 = sc.d2y[static_cast<std::size_t>(iy)] + dz2;
+            if (dyz2 > r2) continue;
+            const int dy = loD + iy;
+            const int cy = lc[1] + dy;
+            for (int ix = 0; ix < side; ++ix) {
+                const float d2 =
+                    (sc.d2x[static_cast<std::size_t>(ix)] +
+                     sc.d2y[static_cast<std::size_t>(iy)]) +
+                    dz2;
+                if (d2 / r2 > 1.0f) continue;
+                const int dx = loD + ix;
+                const int cx = lc[0] + dx;
                 const vec3 cpt{(static_cast<float>(cx) + 0.5f) * kLightVisCellM,
                                (static_cast<float>(cy) + 0.5f) * kLightVisCellM,
                                (static_cast<float>(cz) + 0.5f) * kLightVisCellM};
-                bool ok = light_ray_passes(grid, lamp.pos, cpt, 0.0f);
+                bool ok = light_ray_passes(grid, lpos, cpt, 0.0f);
                 for (int k = 0; k < 8 && !ok; ++k) {
-                    ok = corner_clear(dx + br + (k & 1),
-                                      dy + br + ((k >> 1) & 1),
-                                      dz + br + ((k >> 2) & 1));
+                    ok = corner_clear(ix + (k & 1),
+                                      iy + ((k >> 1) & 1),
+                                      iz + ((k >> 2) & 1));
                 }
-                if (ok) sc.reached[cell_index(dx, dy, dz)] = 1;
+                if (ok) {
+                    sc.reached[cell_index(dx, dy, dz)] = 1;
+                    ++reachedCount;
+                }
             }
+        }
     }
+    if (reachedCount == 0u) return;
 
-    for (int dz = -br; dz <= br; ++dz) {
+    for (int iz = 0; iz < side; ++iz) {
         if (cancel != nullptr && cancel->load(std::memory_order_relaxed))
             return;
-        for (int dy = -br; dy <= br; ++dy)
-            for (int dx = -br; dx <= br; ++dx) {
-                const int cx = lc[0] + dx, cy = lc[1] + dy, cz = lc[2] + dz;
-                const float s = light_cell_score(lamp.pos, R, cx, cy, cz);
+        const float dz2 = sc.d2z[static_cast<std::size_t>(iz)];
+        if (dz2 > r2) continue;
+        const int dz = loD + iz;
+        const int cz = lc[2] + dz;
+        for (int iy = 0; iy < side; ++iy) {
+            const float dyz2 = sc.d2y[static_cast<std::size_t>(iy)] + dz2;
+            if (dyz2 > r2) continue;
+            const int dy = loD + iy;
+            const int cy = lc[1] + dy;
+            for (int ix = 0; ix < side; ++ix) {
+                const float d2 =
+                    (sc.d2x[static_cast<std::size_t>(ix)] +
+                     sc.d2y[static_cast<std::size_t>(iy)]) +
+                    dz2;
+                const float s = d2 / r2;
                 if (s > 1.0f) continue;
-                bool lit = false;
-                for (int nz = -1; nz <= 1 && !lit; ++nz)
-                    for (int ny = -1; ny <= 1 && !lit; ++ny)
-                        for (int nx = -1; nx <= 1 && !lit; ++nx) {
-                            const int ax = dx + nx, ay = dy + ny, az = dz + nz;
-                            if (ax < -br || ax > br || ay < -br || ay > br ||
-                                az < -br || az > br)
-                                continue;
-                            lit = sc.reached[cell_index(ax, ay, az)] != 0;
-                        }
-                if (!lit) continue;
+                const int dx = loD + ix;
+                const int cx = lc[0] + dx;
                 const bool direct = sc.reached[cell_index(dx, dy, dz)] != 0;
+                bool lit = direct;
+                for (int nz = -1; nz <= 1 && !lit; ++nz) {
+                    int az = iz + nz;
+                    if (az < 0 || az >= side) {
+                        if (!fullWrap) continue;
+                        az = (az + side) & (kLightVisDim - 1);
+                    }
+                    for (int ny = -1; ny <= 1 && !lit; ++ny) {
+                        int ay = iy + ny;
+                        if (ay < 0 || ay >= side) {
+                            if (!fullWrap) continue;
+                            ay = (ay + side) & (kLightVisDim - 1);
+                        }
+                        for (int nx = -1; nx <= 1 && !lit; ++nx) {
+                            int ax = ix + nx;
+                            if (ax < 0 || ax >= side) {
+                                if (!fullWrap) continue;
+                                ax = (ax + side) & (kLightVisDim - 1);
+                            }
+                            const std::size_t ni =
+                                static_cast<std::size_t>(ax) +
+                                static_cast<std::size_t>(ay) * side +
+                                static_cast<std::size_t>(az) * side * side;
+                            lit = sc.reached[ni] != 0;
+                        }
+                    }
+                }
+                if (!lit) continue;
                 out.push_back(LampCellHit{
                     static_cast<std::uint32_t>(light_vis_index(cx, cy, cz)),
                     direct ? lampId : (lampId | kLampDilatedBit),
                     direct ? s : s + 1.0f});
             }
+        }
     }
 }
 
@@ -158,7 +330,8 @@ void rays_one_lamp(const MacroGrid& grid, const LightVisLamp& lamp,
 
 float light_cell_score(const vec3& lampPos, float radiusM, int cx, int cy,
                        int cz) {
-    if (!(radiusM > 0.0f)) return 1e30f;
+    if (!std::isfinite(radiusM) || !(radiusM > 0.0f) || !vec3_finite(lampPos))
+        return 1e30f;
     const float mn[3] = {static_cast<float>(cx) * kLightVisCellM,
                          static_cast<float>(cy) * kLightVisCellM,
                          static_cast<float>(cz) * kLightVisCellM};
@@ -180,7 +353,12 @@ float point_light_at(const vec3& pos, float R, const vec3& color, float level,
                      const vec3& p, vec3& toL, float& d) {
     // Rec.709 — та же яркость цвета, что в post_pass.frag
     constexpr float kLumaR = 0.2126f, kLumaG = 0.7152f, kLumaB = 0.0722f;
-    if (!(R > 0.0f)) return 0.0f;
+    if (!std::isfinite(R) || !(R > 0.0f) ||
+        !std::isfinite(level) || !(level > 0.0f) ||
+        !vec3_finite(pos) || !vec3_finite(p) || !vec3_finite(color))
+        return 0.0f;
+    const float luma = kLumaR * color.x + kLumaG * color.y + kLumaB * color.z;
+    if (!(luma > 0.0f)) return 0.0f;
     toL = vec3{shader_wrap_delta(p.x, pos.x, kWorldExtent),
                shader_wrap_delta(p.y, pos.y, kWorldExtent),
                shader_wrap_delta(p.z, pos.z, kWorldExtent)};
@@ -188,7 +366,7 @@ float point_light_at(const vec3& pos, float R, const vec3& color, float level,
     if (dSq >= R * R) return 0.0f;
     d = std::sqrt(dSq);
     const float a = 1.0f - d / R;
-    return level * a * a * (kLumaR * color.x + kLumaG * color.y + kLumaB * color.z);
+    return level * a * a * luma;
 }
 
 } // namespace
@@ -203,9 +381,15 @@ float hand_lamp_light_at(const HandLamp& h, const vec3& p) {
     vec3 toL;
     float d = 0.0f;
     const float part = point_light_at(h.pos, h.radiusM, h.color, h.level, p, toL, d);
-    if (!(part > 0.0f) || h.cosOuter <= -1.5f) return part;
+    if (!(part > 0.0f)) return 0.0f;
+    if (!std::isfinite(h.cosOuter)) return 0.0f;
+    if (h.cosOuter <= -1.5f) return part;
+    if (!vec3_finite(h.dir)) return 0.0f;
+    const float dirLenSq =
+        h.dir.x * h.dir.x + h.dir.y * h.dir.y + h.dir.z * h.dir.z;
+    if (!(dirLenSq > 1e-12f) || !std::isfinite(dirLenSq)) return 0.0f;
     // spot_factor шейдера: внутренний конус на 0,4 пути от внешнего к оси, между ними smoothstep
-    const float inv = 1.0f / std::max(d, 1e-3f);
+    const float inv = 1.0f / (std::max(d, 1e-3f) * std::sqrt(dirLenSq));
     const float cosA = -(h.dir.x * toL.x + h.dir.y * toL.y + h.dir.z * toL.z) * inv;
     const float cosInner = h.cosOuter + 0.4f * (1.0f - h.cosOuter);
     if (cosInner <= h.cosOuter) return cosA >= h.cosOuter ? part : 0.0f;
@@ -215,19 +399,22 @@ float hand_lamp_light_at(const HandLamp& h, const vec3& p) {
 
 float light_at(const LightVisBake& vis, const LampTable& t, const MacroGrid& grid,
                const vec3& p) {
+    if (!vec3_finite(p)) return 0.0f;
     float sum = 0.0f;
     for (const HandLamp& h : t.hands) {
         const float part = hand_lamp_light_at(h, p);
         if (part > 0.0f && light_ray_passes(grid, h.pos, h.pos + wrap_delta3(h.pos, p, kWorldExtent)))
             sum += part;
     }
-    if (!vis.valid()) return sum;
+    if (!vis.valid() || vis.slots == 0u) return sum;
     const std::size_t stride = 1 + vis.slots;
+    if (vis.cells.size() < kLightVisCells * stride) return sum;
+    const vec3 wp = wrap_pos(p, kWorldExtent);
     const std::uint32_t* c =
         vis.cells.data() +
-        light_vis_index(static_cast<int>(std::floor(p.x / kLightVisCellM)),
-                        static_cast<int>(std::floor(p.y / kLightVisCellM)),
-                        static_cast<int>(std::floor(p.z / kLightVisCellM))) *
+        light_vis_index(static_cast<int>(std::floor(wp.x / kLightVisCellM)),
+                        static_cast<int>(std::floor(wp.y / kLightVisCellM)),
+                        static_cast<int>(std::floor(wp.z / kLightVisCellM))) *
             stride;
     const std::uint32_t n = std::min(c[0], vis.slots);
     const std::size_t lamps = std::min(t.lamps.size(), t.level.size());
@@ -256,12 +443,17 @@ void bake_light_visibility(const MacroGrid& grid, const LightVisLamp* lamps,
     out.litCells = 0;
     out.overflowCells = 0;
     out.maxPerCell = 0;
+    out.meanPerCell = 0.0f;
+    out.packedMeanPerCell = 0.0f;
+    out.bakeMs = 0.0f;
     if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) {
         out.cells.clear();
         return;
     }
     for (std::size_t i = 0; i < lampCount; ++i)
-        out.rMaxM = std::max(out.rMaxM, lamps[i].radiusM);
+        if (std::isfinite(lamps[i].radiusM) && lamps[i].radiusM > 0.0f &&
+            vec3_finite(lamps[i].pos))
+            out.rMaxM = std::max(out.rMaxM, lamps[i].radiusM);
 
     int hw = static_cast<int>(std::thread::hardware_concurrency());
     if (hw < 1) hw = 1;
@@ -349,12 +541,14 @@ void bake_light_visibility(const MacroGrid& grid, const LightVisLamp* lamps,
                 ++myLit;
                 myMax = std::max(myMax, n);
                 IdScore* s = csr.data() + b;
-                std::sort(s, s + n, [](const IdScore& a, const IdScore& r) {
+                const std::uint32_t keep = std::min(n, slots);
+                const auto cmp = [](const IdScore& a, const IdScore& r) {
                     return a.score != r.score ? a.score < r.score
                                               : a.id < r.id;
-                });
+                };
+                if (keep < n) std::partial_sort(s, s + keep, s + n, cmp);
+                else std::sort(s, s + n, cmp);
                 std::uint32_t* dst = out.cells.data() + c * stride;
-                const std::uint32_t keep = std::min(n, slots);
                 if (n > slots) ++myOver;
                 dst[0] = keep;
                 for (std::uint32_t k = 0; k < keep; ++k)
@@ -445,7 +639,7 @@ std::uint64_t mix_lanes(std::uint64_t seed, const void* data,
 
 // Версия формата кэша: менять при ЛЮБОЙ правке алгоритма бейка или кодека —
 // ключ включает её, значит старые файлы просто перестают находиться.
-constexpr std::uint32_t kLightVisCacheVersion = 2; // v2: + хэш нагрузки
+constexpr std::uint32_t kLightVisCacheVersion = 3; // v2: + хэш нагрузки
 constexpr std::uint32_t kLightVisCacheMagic = 0x3143564Cu; // "LVC1" LE
 
 void put_u32(std::vector<std::uint8_t>& v, std::uint32_t x) {
@@ -509,6 +703,7 @@ std::uint64_t light_vis_cache_key(const MacroGrid& grid,
                   grid.types().size() * sizeof(CellType));
     h = mix_lanes(h, grid.masks().data(),
                   grid.masks().size() * sizeof(SubMask));
+    if (lamps == nullptr) lampCount = 0u;
     if (lampCount > 0)
         h = mix_lanes(h, lamps, lampCount * sizeof(LightVisLamp));
     h = (h ^ slots) * 0x9E3779B97F4A7C15ull;
@@ -521,8 +716,9 @@ void light_vis_cache_encode(const LightVisBake& b, std::uint64_t key,
     out.clear();
     const std::size_t stride = static_cast<std::size_t>(1u) + b.slots;
     if (b.slots == 0u || b.cells.size() < kLightVisCells * stride) return;
+    const std::uint32_t reservePer = std::min(b.maxPerCell, b.slots);
     out.reserve(64 + static_cast<std::size_t>(b.litCells) *
-                         (2 + b.maxPerCell) * 4);
+                         (2 + reservePer) * 4);
     put_u32(out, kLightVisCacheMagic);
     put_u64(out, key);
     const std::size_t hashAt = out.size();
@@ -540,7 +736,7 @@ void light_vis_cache_encode(const LightVisBake& b, std::uint64_t key,
     put_u32(out, 0);
     for (std::size_t c = 0; c < kLightVisCells; ++c) {
         const std::uint32_t* src = b.cells.data() + c * stride;
-        const std::uint32_t n = src[0];
+        const std::uint32_t n = std::min(src[0], b.slots);
         if (n == 0) continue;
         put_u32(out, static_cast<std::uint32_t>(c));
         put_u32(out, n);
@@ -583,6 +779,7 @@ bool light_vis_cache_decode(const std::uint8_t* bytes, std::size_t len,
         if (!r.ok || c >= kLightVisCells || n == 0 || n > slots)
             return false;
         std::uint32_t* dst = cells.data() + static_cast<std::size_t>(c) * stride;
+        if (dst[0] != 0u) return false;
         dst[0] = n;
         for (std::uint32_t k = 0; k < n; ++k) dst[1 + k] = r.u32();
     }
@@ -616,29 +813,32 @@ void bake_light_visibility_patch(const MacroGrid& grid,
         return;
     if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) return;
 
+    std::vector<vec3> carvedPos;
+    carvedPos.reserve(nCarved);
+    for (std::size_t j = 0; j < nCarved; ++j) {
+        const std::uint32_t idx = carvedCells[j];
+        if (idx >= kMacroCells) continue;
+        carvedPos.push_back(vec3{
+            (static_cast<float>(idx & (kMacroDim - 1)) + 0.5f) * kCellSize,
+            (static_cast<float>((idx >> 7) & (kMacroDim - 1)) + 0.5f) * kCellSize,
+            (static_cast<float>(idx >> 14) + 0.5f) * kCellSize});
+    }
+    if (carvedPos.empty()) return;
+
     const float kHalfDiag = 0.8660254f * kCellSize;
     std::vector<std::uint32_t> affected;
     for (std::size_t i = 0; i < lampCount; ++i) {
         if (cancel != nullptr && cancel->load(std::memory_order_relaxed))
             return;
         const float R = lamps[i].radiusM;
-        if (!(R > 0.0f)) continue;
+        if (!std::isfinite(R) || !(R > 0.0f) || !vec3_finite(lamps[i].pos))
+            continue;
         const float reach = R + kHalfDiag;
         const float reach2 = reach * reach;
-        for (std::size_t j = 0; j < nCarved; ++j) {
-            const std::uint32_t idx = carvedCells[j];
-            if (idx >= kMacroCells) continue;
-            const float cx =
-                (static_cast<float>(idx % kMacroDim) + 0.5f) * kCellSize;
-            const float cy =
-                (static_cast<float>((idx / kMacroDim) % kMacroDim) + 0.5f) *
-                kCellSize;
-            const float cz =
-                (static_cast<float>(idx / (kMacroDim * kMacroDim)) + 0.5f) *
-                kCellSize;
-            const float dx = shader_wrap_delta(lamps[i].pos.x, cx, kWorldExtent);
-            const float dy = shader_wrap_delta(lamps[i].pos.y, cy, kWorldExtent);
-            const float dz = shader_wrap_delta(lamps[i].pos.z, cz, kWorldExtent);
+        for (const vec3& cp : carvedPos) {
+            const float dx = shader_wrap_delta(lamps[i].pos.x, cp.x, kWorldExtent);
+            const float dy = shader_wrap_delta(lamps[i].pos.y, cp.y, kWorldExtent);
+            const float dz = shader_wrap_delta(lamps[i].pos.z, cp.z, kWorldExtent);
             if (dx * dx + dy * dy + dz * dz <= reach2) {
                 affected.push_back(static_cast<std::uint32_t>(i));
                 break;
@@ -705,8 +905,10 @@ std::size_t light_vis_apply_patch(LightVisBake& live,
                                   std::size_t lampCount,
                                   std::vector<std::uint32_t>* changedCells) {
     if (changedCells) changedCells->clear();
-    if (!live.valid() || patch.hits.empty()) return 0;
+    if (!live.valid() || live.slots == 0u || patch.hits.empty()) return 0;
     const std::size_t stride = static_cast<std::size_t>(1u) + live.slots;
+    if (live.cells.size() < kLightVisCells * stride) return 0;
+    if (lamps == nullptr) lampCount = 0u;
     std::size_t changed = 0;
 
     std::size_t i = 0;
@@ -715,10 +917,11 @@ std::size_t light_vis_apply_patch(LightVisBake& live,
         if (cell >= kLightVisCells) { ++i; continue; }
         std::uint32_t* dst =
             live.cells.data() + static_cast<std::size_t>(cell) * stride;
-        std::uint32_t count = dst[0];
+        std::uint32_t count = std::min(dst[0], live.slots);
         const std::uint32_t wasCount = count;
         bool cellChanged = false;
         for (; i < patch.hits.size() && patch.hits[i].cell == cell; ++i) {
+            if (!std::isfinite(patch.hits[i].score)) continue;
             const std::uint32_t id = patch.hits[i].lamp;
             bool present = false;
             for (std::uint32_t k = 0; k < count && !present; ++k) {

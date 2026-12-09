@@ -17,8 +17,9 @@ std::int64_t bundle_cost(const LootQuery& q, ItemId id) {
     if (rd == nullptr || ranged_is_thrown(id) || !item_valid(rd->ammo) ||
         q.magsPerGun == 0)
         return v;
-    return v + static_cast<std::int64_t>(rd->magazine) * q.magsPerGun *
-                   item_def(rd->ammo).value;
+    const std::int64_t av = item_def(rd->ammo).value;
+    if (av <= 0) return v;
+    return v + static_cast<std::int64_t>(rd->magazine) * q.magsPerGun * av;
 }
 
 std::uint64_t roll_weight(const LootQuery& q, ItemId id, std::int32_t left) {
@@ -39,6 +40,7 @@ std::uint64_t roll_weight(const LootQuery& q, ItemId id, std::int32_t left) {
 
 LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
     LootOut out;
+    if (q.budget < 0) return out;
     std::int32_t left = q.budget;
     const std::uint8_t cashPct = q.cashPct > 100u ? 100u : q.cashPct;
     const std::uint8_t bankPct = q.bankPct > 100u ? 100u : q.bankPct;
@@ -105,7 +107,8 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
         ++out.items;
 
         if (gunWithAmmo) {
-            if (out.gun == kInvalidItem) out.gun = it;
+            const bool firstGun = (out.gun == kInvalidItem);
+            if (firstGun) out.gun = it;
             std::uint32_t want = static_cast<std::uint32_t>(rd->magazine) * q.magsPerGun;
             const std::int32_t av = item_def(rd->ammo).value;
             if (av > 0) {
@@ -122,7 +125,7 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
                     av > 0 ? static_cast<std::int64_t>(av) * ag : 0;
                 left -= static_cast<std::int32_t>(ammoCost);
                 out.spent += static_cast<std::int32_t>(ammoCost);
-                if (it == out.gun) out.ammo = ag;   // прибор: патроны первого ствола
+                if (firstGun) out.ammo = ag;   // прибор: патроны первого ствола
             }
         }
     }
@@ -159,8 +162,12 @@ std::int32_t record_wealth(std::int32_t mean, std::uint32_t r) {
 
 LootQuery loot_query_of(const LootProfile& def, int floor) {
     LootQuery q;
+    const int safeFloor =
+        floor == std::numeric_limits<int>::min()
+            ? std::numeric_limits<int>::max()
+            : floor;
     const std::int64_t rawBudget =
-        static_cast<std::int64_t>(kLootValueCap[economy_band(floor)]) *
+        static_cast<std::int64_t>(kLootValueCap[economy_band(safeFloor)]) *
         def.budgetPct / 100;
     const std::int64_t maxBudget = std::numeric_limits<std::int32_t>::max();
     q.budget = static_cast<std::int32_t>(

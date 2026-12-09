@@ -149,9 +149,12 @@ public:
 
     std::uint32_t flush_gen() const { return flushGen_; }
     bool write_pending(std::uint32_t ci) const {
-        return markGen_[ci] > uploadGen_[ci];
+        return ci < markGen_.size() && ci < uploadGen_.size() &&
+               markGen_[ci] > uploadGen_[ci];
     }
-    std::uint32_t upload_gen(std::uint32_t ci) const { return uploadGen_[ci]; }
+    std::uint32_t upload_gen(std::uint32_t ci) const {
+        return ci < uploadGen_.size() ? uploadGen_[ci] : 0u;
+    }
     std::uint32_t last_flush_bytes() const { return lastFlushBytes_; }
     std::uint32_t dirty_backlog() const { return static_cast<std::uint32_t>(dirty_.size()); }
     std::uint32_t idx_dirty_backlog() const { return static_cast<std::uint32_t>(idxDirty_.size()); }
@@ -191,6 +194,7 @@ private:
     std::uint32_t pool_ceiling_pages_() const;
     bool ensure_bulk_staging_(std::size_t wantBytes);
     void release_bulk_staging_();
+    void clear_dirty_();
 
     VulkanDevice* dev_ = nullptr;
     bool ready_ = false;

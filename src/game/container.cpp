@@ -37,6 +37,8 @@ std::uint16_t transfer_slot(Registry& reg, Entity box, ItemSlot& src,
                             Inventory& dst, std::uint16_t want,
                             std::int32_t sign, EventBus* bus) {
     if (!item_valid(src.item) || src.count == 0 || want == 0) return 0;
+    for (const ItemSlot& s : dst.slots)
+        if (&src == &s) return 0;
     const std::uint16_t n = want < src.count ? want : src.count;
     const std::uint16_t moved = static_cast<std::uint16_t>(
         n - inventory_give(dst, src.item, n, src.charge));
@@ -53,7 +55,7 @@ std::uint16_t transfer_slot(Registry& reg, Entity box, ItemSlot& src,
 
 void publish_item_supply(Registry& reg, Entity holder, ItemId item,
                          std::int32_t delta, EventBus* bus) {
-    if (delta == 0 || !reg.valid(holder)) return;
+    if (delta == 0 || !item_valid(item) || !reg.valid(holder)) return;
     std::uint32_t cell = 0;
     if (const SupplyCell* sc = reg.try_get<SupplyCell>(holder)) {
         cell = sc->cell;
