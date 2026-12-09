@@ -80,13 +80,13 @@
 ### 5. RPG & 8-Attribute System ($2^3$ Power-of-Two Storage)
 - **Baseline (Level 0):** 8 attribute points, 1 perk point. Base HP = 100, Base Psi = 100 (`kBaseHp`/`kBasePsi`, [src/game/rpg.h](src/game/rpg.h) — the pool is symmetric with HP).
 - **Leveling:** Each level grants +1 Attribute Point. Every 2nd level grants +1 Perk Point.
-- **8 Attributes** — built 2026-12-05: `enum class Attr { Str, Agi, Int, Cha, Wil, End, Vit, Spd }`, `RpgStats.attr[8]` (one u64 word; the sheet is 32 B, both held by `GIGA_PO2` in [src/game/rpg.h](src/game/rpg.h)), stored in `NpcPool::rpg_`; console `attr [name]`. Laws live in [src/game/rpg.cpp](src/game/rpg.cpp):
-  1. **Strength (Сила):** melee damage +1%, heavy-weapon speed, body force (legs/grip, 1 + str/16).
+- **8 Attributes** — built 2026-12-05: `enum class Attr { Str, Agi, Int, Cha, Wil, End, Vit, Spd }`, `RpgStats.attr[8]` (one u64 word; the sheet is 32 B, both held by `GIGA_PO2` in [src/game/rpg.h](src/game/rpg.h)), stored in `NpcPool::rpg_`; console `attr [name]`. Laws are rows of [data/effects.csv](data/effects.csv) with a `per` attribute (×(1 + v·points) or ×1/(1 + v·points)), folded by `sheet_quantity` in [src/game/rpg.cpp](src/game/rpg.cpp); the `[законы]` log line prints them per attribute:
+  1. **Strength (Сила):** melee damage +1%, heavy-weapon speed, body force (legs/grip, 1 + str/16), carry weight +4 kg.
   2. **Agility (Ловкость):** attack cooldown, ranged spread.
-  3. **Intelligence (Интеллект):** XP bonus (asymptotic); psi damage when psi damage exists.
+  3. **Intelligence (Интеллект):** XP gain +8%; psi damage when psi damage exists.
   4. **Charisma (Харизма):** trading, relationships, stakes — no reader yet (first: dice stake).
   5. **Willpower (Сила воли):** max psi +1%.
-  6. **Endurance (Выносливость):** carry weight +4 kg.
+  6. **Endurance (Выносливость):** food and water spending (rest and running) ÷(1 + 1%).
   7. **Vitality (Живучесть):** max HP +1%.
   8. **Speed (Скорость):** movement pace +3%.
 - **Needs & Survival:** HP, Psi (mana), Food, Water, Sleep, Pee, Poo — one resource system ([markoaudit/plans/resources.md](markoaudit/plans/resources.md)): spent water fills the bladder, spent food the bowel; no passive HP regen.
@@ -97,7 +97,7 @@
 - **Probabilistic Voxel Erosion:** Material table maps damage types to destruction probability (zero-alloc, no per-voxel HP). Auto bursts on walls chip sub-voxel paint.
 
 ### 7. Inventory Grid & Equipment
-- **Grid Layout:** Fixed $8 \times 8$ inventory grid + carry weight — **64 kg + 4 kg per point of Strength** ([rpg.h](src/game/rpg.h) `carry_capacity_g`; both constants are powers of two in kg, so a capacity is always even). Every item carries `mass_g` in whole grams, the same unit and column name props and mobs use. Overload costs pace, sleep and stealth — and, because the load joins the body's `Mass`, it also makes falls hurt and knockback shift you less, through laws that did not change ([items.md](items.md), [encumbrance.h](src/game/encumbrance.h)).
+- **Grid Layout:** Fixed $8 \times 8$ inventory grid + carry weight — **64 kg + 4 kg per point of Strength** ([rpg.cpp](src/game/rpg.cpp) `carry_capacity_g`, row `str_carry` of `data/effects.csv`). Every item carries `mass_g` in whole grams, the same unit and column name props and mobs use. Overload costs pace, sleep and stealth — and, because the load joins the body's `Mass`, it also makes falls hurt and knockback shift you less, through laws that did not change ([items.md](items.md), [encumbrance.h](src/game/encumbrance.h)).
 - **Slots:** `handL` (LMB), `handR` (RMB), `armor` ([src/game/equip.h](src/game/equip.h) — two universal hand slots replaced the old Weapon/Tool split; `off` bitmask toggles active items in hands such as flashlights).
 - **Death Drops:** Dead NPCs drop inventory into floor cell containers ($128^3$).
 

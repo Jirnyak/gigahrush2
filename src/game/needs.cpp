@@ -5,6 +5,7 @@
 #include "core/rng.h"
 #include "ecs/components.h"
 #include "game/effect.h"
+#include "game/rpg.h"
 #include "game/embody.h"
 #include "game/inventory.h"
 #include "game/deed.h"
@@ -79,10 +80,16 @@ Needs needs_roll_resident(std::uint32_t seed) {
     return n;
 }
 
-void needs_advance(Needs& n, float dt, ReliefResult* voided) {
+float body_upkeep(const Registry& reg, Entity e, std::uint64_t tick) {
+    const RpgStats* rs = reg.try_get<const RpgStats>(e);
+    const float sheet = rs != nullptr ? sheet_quantity(*rs, Quantity::Upkeep) : 1.0f;
+    return sheet * body_quantity(reg, e, Quantity::Upkeep, tick);
+}
+
+void needs_advance(Needs& n, float dt, float upkeep, ReliefResult* voided) {
     if (dt <= 0.0f) return;
-    const float eat = kFoodDrainPerSec * dt;
-    const float drink = kWaterDrainPerSec * dt;
+    const float eat = kFoodDrainPerSec * upkeep * dt;
+    const float drink = kWaterDrainPerSec * upkeep * dt;
     const float ate = spend(n.food, eat);
     const float drank = spend(n.water, drink);
     n.poo = clamp_need(n.poo + ate);
@@ -119,18 +126,18 @@ std::uint8_t needs_warn_mask(const Needs& n) {
     return m;
 }
 
-float needs_hp_rate(const Needs& n) {
+float needs_hp_rate(const Needs& n, float upkeep) {
     float rate = 0.0f;
-    if (n.food <= 0.0f) rate += kFoodDrainPerSec;
-    if (n.water <= 0.0f) rate += kWaterDrainPerSec;
+    if (n.food <= 0.0f) rate += kFoodDrainPerSec * upkeep;
+    if (n.water <= 0.0f) rate += kWaterDrainPerSec * upkeep;
     return rate;
 }
 
-float needs_seconds_to_damage(const Needs& n) {
-    if (needs_hp_rate(n) > 0.0f) return 0.0f;
+float needs_seconds_to_damage(const Needs& n, float upkeep) {
+    if (needs_hp_rate(n, upkeep) > 0.0f) return 0.0f;
 
-    float soonest = n.food / kFoodDrainPerSec;
-    const float water = n.water / kWaterDrainPerSec;
+    float soonest = n.food / (kFoodDrainPerSec * upkeep);
+    const float water = n.water / (kWaterDrainPerSec * upkeep);
     if (water < soonest) soonest = water;
     return soonest;
 }
@@ -164,7 +171,8 @@ NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
         if (n.seeded == 0) n = needs_roll_resident(giga::hash_u32(id + 1u));
 
         ReliefResult voided;
-        needs_advance(n, dt, &voided);
+        const float upkeep = body_upkeep(reg, e, tick);
+        needs_advance(n, dt, upkeep, &voided);
         if (bus != nullptr && (voided.pee > 0.0f || voided.poo > 0.0f))
             deed_publish(*bus, kVerbToilet, e, kInvalidHandle, tr.pos, tick);
         if (voided.pee > 0.0f && world != nullptr && excreted != nullptr)
@@ -177,7 +185,7 @@ NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
             out.failed = needs_failed_mask(n);
             out.warned = needs_warn_mask(n);
             out.speedScale = needs_speed_scale(n);
-            out.secondsToDamage = needs_seconds_to_damage(n);
+            out.secondsToDamage = needs_seconds_to_damage(n, upkeep);
         }
 
         if (n.hpDebt < 1.0f) continue;
@@ -227,6 +235,15 @@ bool effect_land(Registry& reg, NpcPool& pool, Entity e, NpcId id, EffectId fx,
             return true;
         case Quantity::Speed:
         case Quantity::Spread:
+        case Quantity::Hpmax:
+        case Quantity::Psimax:
+        case Quantity::Melee:
+        case Quantity::Cooldown:
+        case Quantity::Heavycooldown:
+        case Quantity::Force:
+        case Quantity::Carry:
+        case Quantity::Xp:
+        case Quantity::Upkeep:
         case Quantity::Count:
             return false;
     }

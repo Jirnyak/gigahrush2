@@ -1,6 +1,7 @@
 #include "game/rpg.h"
 
 #include <cmath>
+#include <cstdio>
 
 #include "core/rng.h"
 #include "game/verb_table.h"
@@ -8,18 +9,20 @@
 namespace giga::game {
 namespace {
 
-// Reference constants, `systems/rpg.ts:33-56`. Named exactly as there so a diff
-// against the reference is mechanical.
-constexpr float kVitHpPerPoint = 0.01f;
-constexpr float kStrMeleeDamagePerPoint = 0.01f;
-constexpr float kStrHeavyWeaponSpeedPerPoint = 0.05f;
-// 0.03: при 0.01 скорость в походке не видна; 9 очков к 10-му уровню дают +27 %
-constexpr float kSpdMoveSpeedPerPoint = 0.03f;
-constexpr float kAgiAttackCooldownPerPoint = 0.02f;
-constexpr float kAgiSpreadPerPoint = 0.12f;
-constexpr float kWilPsiPerPoint = 0.01f;
-constexpr float kIntXpBonusPerPoint = 0.08f;
-constexpr float kIntXpBonusAsymptote = 1.0f;
+consteval bool sheet_laws_lawful() {
+    for (const EffectDef& d : kEffectTable)
+        if (d.per != kPerNone &&
+            (d.per >= kAttrCount || d.durTicks != 0 || d.when != kNoCond ||
+             (d.op != EffectOp::Pct && d.op != EffectOp::Inv) || quantity_is_bar(d.quantity)))
+            return false;
+    for (const PerkDef& p : kPerkTable)
+        for (const EffectId id : p.effects)
+            if (id < kEffectCount && kEffectTable[id].per != kPerNone) return false;
+    return true;
+}
+static_assert(sheet_laws_lawful(),
+              "effects.csv: закон листа (per) — pct или inv в множитель, навсегда, без условия; "
+              "перк его не называет, носитель — лист");
 
 // Зажим в u16, а не перенос: переполненный множитель читался бы как дебафф
 std::uint16_t to_e3(float mult) {
@@ -27,25 +30,6 @@ std::uint16_t to_e3(float mult) {
     if (!(scaled > 0.0f)) return 0;              // also catches NaN
     const int r = static_cast<int>(scaled + 0.5f);
     return static_cast<std::uint16_t>(r > 65535 ? 65535 : r);
-}
-
-// The reference's three multiplier shapes (`rpg.ts:114-125`).
-float linear_mult(std::uint8_t points, float perPoint) {
-    return 1.0f + static_cast<float>(points) * perPoint;
-}
-
-float inverse_mult(std::uint8_t points, float perPoint) {
-    return 1.0f / (1.0f + static_cast<float>(points) * perPoint);
-}
-
-float asymptotic_bonus(std::uint8_t points, float perPoint, float asymptote) {
-    if (points == 0 || perPoint <= 0.0f || asymptote <= 0.0f) return 0.0f;
-    const float p = static_cast<float>(points);
-    return asymptote * (1.0f - std::exp(-(p * perPoint) / asymptote));
-}
-
-std::uint8_t attr_of(const RpgStats& r, Attr a) {
-    return r.attr[static_cast<std::size_t>(a)];
 }
 
 // Round-half-up into u16, the same shape `mob_table.cpp` uses.
@@ -105,14 +89,31 @@ std::uint16_t level_psi(std::uint8_t level) {
     return static_cast<std::uint16_t>(kBasePsi + kPsiPerLevel * (lv - 1));
 }
 
+float sheet_quantity(const RpgStats& r, Quantity q) {
+    float k = 1.0f;
+    for (const EffectDef& d : kEffectTable)
+        if (d.per < kAttrCount && d.quantity == q)
+            k *= op_factor(d.op, d.value, static_cast<float>(r.attr[d.per]));
+    return k;
+}
+
+std::uint16_t sheet_e3(const RpgStats& r, Quantity q) {
+    return to_e3(sheet_quantity(r, q));
+}
+
+std::uint32_t carry_capacity_g(const RpgStats& r) {
+    const float g = static_cast<float>(kCarryBaseG) * sheet_quantity(r, Quantity::Carry);
+    return g > 0.0f ? static_cast<std::uint32_t>(g + 0.5f) : 0u;
+}
+
 std::uint16_t max_hp(const RpgStats& r) {
     return round_u16(static_cast<float>(level_hp(r.level)) *
-                     linear_mult(attr_of(r, Attr::Vit), kVitHpPerPoint));
+                     sheet_quantity(r, Quantity::Hpmax));
 }
 
 std::uint16_t max_psi(const RpgStats& r) {
     return round_u16(static_cast<float>(level_psi(r.level)) *
-                     linear_mult(attr_of(r, Attr::Wil), kWilPsiPerPoint));
+                     sheet_quantity(r, Quantity::Psimax));
 }
 
 RpgStats fresh_rpg(std::uint8_t level) {
@@ -198,33 +199,9 @@ void npc_spend_perks(RpgStats& r, std::uint32_t seed, const PerkMask& allowed) {
             break;
 }
 
-std::uint16_t str_melee_dmg_mult_e3(const RpgStats& r) {
-    return to_e3(linear_mult(attr_of(r, Attr::Str), kStrMeleeDamagePerPoint));
-}
-
-std::uint16_t spd_move_speed_mult_e3(const RpgStats& r) {
-    return to_e3(linear_mult(attr_of(r, Attr::Spd), kSpdMoveSpeedPerPoint));
-}
-
-std::uint16_t agi_attack_speed_mult_e3(const RpgStats& r) {
-    return to_e3(inverse_mult(attr_of(r, Attr::Agi), kAgiAttackCooldownPerPoint));
-}
-
-std::uint16_t agi_ranged_spread_mult_e3(const RpgStats& r) {
-    return to_e3(inverse_mult(attr_of(r, Attr::Agi), kAgiSpreadPerPoint));
-}
-
-std::uint16_t int_xp_mult_e3(const RpgStats& r) {
-    return to_e3(1.0f + asymptotic_bonus(attr_of(r, Attr::Int),
-                                         kIntXpBonusPerPoint,
-                                         kIntXpBonusAsymptote));
-}
-
-
-std::uint16_t str_heavy_weapon_speed_mult_e3(const RpgStats& r,
-                                            std::uint16_t baseCooldownMs) {
+std::uint16_t heavy_cooldown_e3(const RpgStats& r, std::uint16_t baseCooldownMs) {
     if (baseCooldownMs < kHeavyWeaponCooldownMs) return 1000;
-    return to_e3(inverse_mult(attr_of(r, Attr::Str), kStrHeavyWeaponSpeedPerPoint));
+    return sheet_e3(r, Quantity::Heavycooldown);
 }
 
 std::int16_t melee_damage(const RpgStats& r, ItemId weaponId,
@@ -241,7 +218,7 @@ std::int16_t melee_damage(const RpgStats& r, ItemId weaponId,
     }
     const std::uint16_t capE3 = capability_e3(&r, kVerbStrike);
     const float scaled = static_cast<float>(base) *
-                         (static_cast<float>(str_melee_dmg_mult_e3(r)) / 1000.0f) *
+                         (static_cast<float>(sheet_e3(r, Quantity::Melee)) / 1000.0f) *
                          (static_cast<float>(capE3) / 1000.0f);
     const int out = static_cast<int>(scaled + 0.5f);
     return static_cast<std::int16_t>(out > 32767 ? 32767 : (out < 0 ? 0 : out));
@@ -272,7 +249,7 @@ XpAward award_xp(RpgStats& r, std::uint32_t amount,
     // The INT bonus applies HERE and only here, so no caller can double it.
     const std::uint64_t adjusted =
         (static_cast<std::uint64_t>(amount) *
-         static_cast<std::uint64_t>(int_xp_mult_e3(r)) + 500ull) / 1000ull;
+         static_cast<std::uint64_t>(sheet_e3(r, Quantity::Xp)) + 500ull) / 1000ull;
     out.newLevel = r.level;
     if (adjusted == 0) return out;
 
@@ -332,6 +309,32 @@ std::uint16_t capability_e3(const RpgStats* stats, std::uint8_t verbId) noexcept
 
 float capability(const RpgStats* stats, std::uint8_t verbId) noexcept {
     return static_cast<float>(capability_e3(stats, verbId)) / 1000.0f;
+}
+
+void sheet_laws_print(const double attrSum[kAttrCount], double bodies, std::uint64_t tick,
+                      int floor) {
+    char row[1536];
+    std::size_t at = 0;
+    const auto put = [&](const char* fmt, auto... args) {
+        if (at >= sizeof(row)) return;
+        const int n = std::snprintf(row + at, sizeof(row) - at, fmt, args...);
+        if (n > 0) at += static_cast<std::size_t>(n);
+    };
+    put("[законы] tick=%llu этаж=%d", static_cast<unsigned long long>(tick), floor);
+    for (std::size_t a = 0; a < kAttrCount; ++a) {
+        const double mean = bodies > 0.0 ? attrSum[a] / bodies : 0.0;
+        unsigned laws = 0;
+        for (const EffectDef& d : kEffectTable) laws += d.per == a ? 1u : 0u;
+        put(" | %s %.2f: законов %u", kAttrTag[a], mean, laws);
+        for (std::size_t i = 0; i < kEffectCount; ++i) {
+            const EffectDef& d = kEffectTable[i];
+            if (d.per != a) continue;
+            put(" %s %s%.2f%%/оч ×%.3f", kEffectIds[i], d.op == EffectOp::Inv ? "÷" : "+",
+                static_cast<double>(d.value) * 100.0,
+                static_cast<double>(op_factor(d.op, d.value, static_cast<float>(mean))));
+        }
+    }
+    std::fprintf(stderr, "%s\n", row);
 }
 
 } // namespace giga::game

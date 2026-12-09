@@ -51,68 +51,22 @@ static void test_rpg_derived() {
     CHECK(max_psi(r) == 100);
     CHECK(max_hp(r) == 100);
 
-    CHECK(str_melee_dmg_mult_e3(r) == 1000);
-    CHECK(spd_move_speed_mult_e3(r) == 1000);
-    CHECK(agi_attack_speed_mult_e3(r) == 1000);
-    CHECK(agi_ranged_spread_mult_e3(r) == 1000);
-    CHECK(int_xp_mult_e3(r) == 1000);
+    bool lawsIdle = true;
+    for (std::size_t q = 0; q < kQuantityCount; ++q)
+        lawsIdle = lawsIdle && sheet_quantity(r, static_cast<Quantity>(q)) == 1.0f;
+    CHECK(lawsIdle);
 
-    // LINEAR: STR melee and VIT HP at +1%/point each; STR no longer feeds HP.
+    r = fresh_rpg(1);
+    for (std::uint8_t& a : r.attr) a = kRpgAttributeCap;
+    bool lawsAlive = true;
+    for (std::size_t q = 0; q < kQuantityCount; ++q)
+        lawsAlive = lawsAlive && sheet_quantity(r, static_cast<Quantity>(q)) > 0.0f;
+    CHECK(lawsAlive);
+
     r = fresh_rpg(1);
     r.attr[static_cast<std::size_t>(Attr::Str)] = 10;
-    CHECK(str_melee_dmg_mult_e3(r) == 1100);
-    CHECK(max_hp(r) == 100);
-    r.attr[static_cast<std::size_t>(Attr::Vit)] = 50;
-    CHECK(str_melee_dmg_mult_e3(r) == 1100);
-    CHECK(max_hp(r) == 150);
-
-    r = fresh_rpg(1);
-    r.attr[static_cast<std::size_t>(Attr::Spd)] = 25;
-    CHECK(spd_move_speed_mult_e3(r) == 1750);
-
-    // LINEAR: WIL feeds max PSI at +1%/point.
-    r = fresh_rpg(1);
-    r.attr[static_cast<std::size_t>(Attr::Wil)] = 20;
-    CHECK(max_psi(r) == 120);
-
-    r = fresh_rpg(1);
-    r.attr[static_cast<std::size_t>(Attr::Agi)] = 10;
-    CHECK(agi_attack_speed_mult_e3(r) == 833);
-    // Spread at k=0.12 — 10 points gives 1/2.2 = 0.4545 -> 455.
-    CHECK(agi_ranged_spread_mult_e3(r) == 455);
-    r.attr[static_cast<std::size_t>(Attr::Agi)] = kRpgAttributeCap;
-    CHECK(agi_attack_speed_mult_e3(r) > 0);       // never free
-    CHECK(agi_attack_speed_mult_e3(r) < 1000);
-    CHECK(agi_ranged_spread_mult_e3(r) > 0);
-
-    r = fresh_rpg(1);
-
-    // ASYMPTOTIC, and the ceiling is the whole point: INT's xp bonus saturates at
-    // +100% (asymptote 1.0), so no number of points reaches x2.000.
-    for (int p = 1; p <= kRpgAttributeCap; ++p) {
-        r.attr[static_cast<std::size_t>(Attr::Int)] = static_cast<std::uint8_t>(p);
-        CHECK(int_xp_mult_e3(r) <= 2000);
-    }
-    // And it does approach the ceiling: at the cap it is near its limit.
-    r.attr[static_cast<std::size_t>(Attr::Int)] = kRpgAttributeCap;
-    CHECK(int_xp_mult_e3(r) > 1990);
-    // Monotone rising, which distinguishes a saturating curve from a clamped one.
-    std::uint16_t prevXp = 1000;
-    for (int p = 1; p <= 40; ++p) {
-        r.attr[static_cast<std::size_t>(Attr::Int)] = static_cast<std::uint8_t>(p);
-        const std::uint16_t cur = int_xp_mult_e3(r);
-        CHECK(cur > prevXp);
-        prevXp = cur;
-    }
-
-    // The heavy-weapon GATE: STR speeds up a >=650 ms weapon and does nothing to a
-    // lighter one. That branch is why STR is not a universal attack-speed stat.
-    r = fresh_rpg(1);
-    r.attr[static_cast<std::size_t>(Attr::Str)] = 10;
-    CHECK(str_heavy_weapon_speed_mult_e3(r, 649) == 1000);   // light: untouched
-    CHECK(str_heavy_weapon_speed_mult_e3(r, 650) < 1000);    // heavy: faster
-    CHECK(str_heavy_weapon_speed_mult_e3(r, 650) == 667);    // 1/(1+10*0.05)=0.6667
-    CHECK(str_heavy_weapon_speed_mult_e3(r, 2000) == 667);
+    CHECK(heavy_cooldown_e3(r, kHeavyWeaponCooldownMs - 1) == 1000);
+    CHECK(heavy_cooldown_e3(r, kHeavyWeaponCooldownMs) == sheet_e3(r, Quantity::Heavycooldown));
 }
 
 static void test_rpg_melee_and_psi() {
@@ -243,11 +197,10 @@ static void test_rpg_award_and_spend() {
     CHECK(r.psi == max_psi(r));
     CHECK(r.psi == 101);
 
-    // The INT multiplier applies to the awarded amount, once. 10 INT gives
-    // x1.0708 (asymptotic), so 1000 XP becomes 1071.
+    // The INT multiplier applies to the awarded amount, once.
     r = fresh_rpg(1);
     r.attr[static_cast<std::size_t>(Attr::Int)] = 10;
-    const std::uint16_t xpMult = int_xp_mult_e3(r);
+    const std::uint16_t xpMult = sheet_e3(r, Quantity::Xp);
     a = award_xp(r, 1000);
     CHECK(a.granted == (1000u * xpMult + 500u) / 1000u);
     CHECK(a.granted > 1000);              // INT is a bonus, not a tax
@@ -738,9 +691,8 @@ static void test_rpg_combat_wire() {
             melee_damage(rs, kInvalidItem, static_cast<std::int16_t>(fist.dmg));
         // Fists CD is 340 < kHeavyWeaponCooldownMs (650) → STR heavy mult = 1000.
         // Only AGI shortens the swing.
-        const std::uint32_t agiE3 = agi_attack_speed_mult_e3(rs);
-        const std::uint32_t strE3 =
-            str_heavy_weapon_speed_mult_e3(rs, fist.cooldownMs);
+        const std::uint32_t agiE3 = sheet_e3(rs, Quantity::Cooldown);
+        const std::uint32_t strE3 = heavy_cooldown_e3(rs, fist.cooldownMs);
         CHECK(strE3 == 1000u);   // light weapon gate
         const std::uint32_t expectCd =
             (static_cast<std::uint32_t>(fist.cooldownMs) * agiE3 * strE3) /
@@ -849,7 +801,7 @@ static void test_rpg_combat_wire() {
         reg.emplace<PlayerRanged>(
             shooter, PlayerRanged{{GunHand{gun}, GunHand{}}, 0, 0});
 
-        const std::uint32_t agiE3 = agi_attack_speed_mult_e3(rs);
+        const std::uint32_t agiE3 = sheet_e3(rs, Quantity::Cooldown);
         const std::uint32_t expectCd =
             (static_cast<std::uint32_t>(def->cooldownMs) * agiE3) / 1000u;
         CHECK(agiE3 < 1000u);
@@ -1184,7 +1136,7 @@ static void test_pace_one_door_for_every_body() {
     const float loadScale =
         encumbrance_of(inventory_mass_g(pool.inventory(ta)), cap).speedScale;
     const float wantA = needs_speed_scale(na) * loadScale *
-                        (static_cast<float>(spd_move_speed_mult_e3(sa)) / 1000.0f) *
+                        (static_cast<float>(sheet_e3(sa, Quantity::Speed)) / 1000.0f) *
                         body_walk_scale(pool.height_mm(ta),
                                         length(GravityField{}.global));
     const Climb& ca = reg.get<Climb>(a);

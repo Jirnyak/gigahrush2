@@ -13,7 +13,8 @@ namespace giga::game {
 
 using EffectId = std::uint8_t;
 inline constexpr EffectId kNoEffect = 0xFF;
-inline constexpr std::size_t kEffectCount = 14;
+inline constexpr std::uint8_t kPerNone = 0xFF;
+inline constexpr std::size_t kEffectCount = 25;
 
 struct EffectDef {
     Quantity quantity;
@@ -21,23 +22,35 @@ struct EffectDef {
     float value;
     std::uint32_t durTicks;
     CondId when;
+    std::uint8_t per;
 };
 
 inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
-    EffectDef{Quantity::Count, EffectOp::Root, 0.0f, 82u, kNoCond},  // web_root: первые 0.65 с тело в паутине не ходит
-    EffectDef{Quantity::Speed, EffectOp::Pct, -0.46f, 525u, kNoCond},  // web: бег 6.12 × 0.54 = 3.30 м/с < паупсины 4.0 — не уйдёшь
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.08f, 0u, kNoCond},  // fleet: перк: ранги перемножаются
-    EffectDef{Quantity::Spread, EffectOp::Pct, -0.15f, 0u, kNoCond},  // steady_aim: перк
-    EffectDef{Quantity::Speed, EffectOp::Pct, -0.35f, 325u, kNoCond},  // black_slime: бег 6.12 × 0.65 = 3.98 м/с > слизня 1.0 (шаг 3.06 → 1.99 м/с); 2.6 с < цикла 3.1+0.55 с
-    EffectDef{Quantity::Spread, EffectOp::Pct, 0.55f, 350u, kNoCond},  // clause_scatter: разброс ×1.55 (АК 0.090 → 0.140 ≈ ППШ 0.150); 2.8 с < цикла 2.35+0.80 с
-    EffectDef{Quantity::Speed, EffectOp::Pct, -0.25f, 375u, kNoCond},  // idol_burden: бег 6.12 × 0.75 = 4.59 м/с (рывок в мёртвую зону < 4.7 м режется на четверть); 3.0 с < 2.9+1.12 с
-    EffectDef{Quantity::Spread, EffectOp::Pct, 0.8f, 375u, kNoCond},  // idol_tremor: разброс ×1.80 (АК 0.090 → 0.162 > ППШ 0.150) при замахе 1.12 с; 3.0 с < цикла 4.02 с
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19},  // swim: перк: в воде по пояс и глубже шаг на четверть быстрее
-    EffectDef{Quantity::Hp, EffectOp::Bar, -6.0f, 0u, kNoCond},  // toxin: испорченная еда: урон при употреблении дверью apply_damage
-    EffectDef{Quantity::Sleep, EffectOp::Bar, 10.0f, 0u, kNoCond},  // stim_wake: энергетик: сна прибавляется сразу
-    EffectDef{Quantity::Water, EffectOp::Bar, -16.0f, 0u, kNoCond},  // pill_thirst: снотворное сушит
-    EffectDef{Quantity::Food, EffectOp::Bar, -8.0f, 0u, kNoCond},  // pill_hunger: снотворное перебивает сытость
-    EffectDef{Quantity::Hp, EffectOp::Bar, -4.0f, 0u, kNoCond},  // pill_toxin: снотворное бьёт по здоровью дверью apply_damage
+    EffectDef{Quantity::Count, EffectOp::Root, 0.0f, 82u, kNoCond, kPerNone},  // web_root: первые 0.65 с тело в паутине не ходит
+    EffectDef{Quantity::Speed, EffectOp::Pct, -0.46f, 525u, kNoCond, kPerNone},  // web: бег 6.12 × 0.54 = 3.30 м/с < паупсины 4.0 — не уйдёшь
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // fleet: перк: ранги перемножаются
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.15f, 0u, kNoCond, kPerNone},  // steady_aim: перк
+    EffectDef{Quantity::Speed, EffectOp::Pct, -0.35f, 325u, kNoCond, kPerNone},  // black_slime: бег 6.12 × 0.65 = 3.98 м/с > слизня 1.0 (шаг 3.06 → 1.99 м/с); 2.6 с < цикла 3.1+0.55 с
+    EffectDef{Quantity::Spread, EffectOp::Pct, 0.55f, 350u, kNoCond, kPerNone},  // clause_scatter: разброс ×1.55 (АК 0.090 → 0.140 ≈ ППШ 0.150); 2.8 с < цикла 2.35+0.80 с
+    EffectDef{Quantity::Speed, EffectOp::Pct, -0.25f, 375u, kNoCond, kPerNone},  // idol_burden: бег 6.12 × 0.75 = 4.59 м/с (рывок в мёртвую зону < 4.7 м режется на четверть); 3.0 с < 2.9+1.12 с
+    EffectDef{Quantity::Spread, EffectOp::Pct, 0.8f, 375u, kNoCond, kPerNone},  // idol_tremor: разброс ×1.80 (АК 0.090 → 0.162 > ППШ 0.150) при замахе 1.12 с; 3.0 с < цикла 4.02 с
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // swim: перк: в воде по пояс и глубже шаг на четверть быстрее
+    EffectDef{Quantity::Hp, EffectOp::Bar, -6.0f, 0u, kNoCond, kPerNone},  // toxin: испорченная еда: урон при употреблении дверью apply_damage
+    EffectDef{Quantity::Sleep, EffectOp::Bar, 10.0f, 0u, kNoCond, kPerNone},  // stim_wake: энергетик: сна прибавляется сразу
+    EffectDef{Quantity::Water, EffectOp::Bar, -16.0f, 0u, kNoCond, kPerNone},  // pill_thirst: снотворное сушит
+    EffectDef{Quantity::Food, EffectOp::Bar, -8.0f, 0u, kNoCond, kPerNone},  // pill_hunger: снотворное перебивает сытость
+    EffectDef{Quantity::Hp, EffectOp::Bar, -4.0f, 0u, kNoCond, kPerNone},  // pill_toxin: снотворное бьёт по здоровью дверью apply_damage
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.01f, 0u, kNoCond, 6},  // vit_hpmax
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.01f, 0u, kNoCond, 4},  // wil_psimax
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.01f, 0u, kNoCond, 0},  // str_melee
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.05f, 0u, kNoCond, 0},  // str_heavy: читатель берёт только откат от kHeavyWeaponCooldownMs
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.0625f, 0u, kNoCond, 0},  // str_force: 1 + сила/16
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.0625f, 0u, kNoCond, 0},  // str_carry: 64 кг × (1 + сила/16) = 4 кг за очко
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.02f, 0u, kNoCond, 1},  // agi_cooldown
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.12f, 0u, kNoCond, 1},  // agi_spread
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.08f, 0u, kNoCond, 2},  // int_xp
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.01f, 0u, kNoCond, 5},  // end_upkeep: весь поток трат запасов и бег
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.03f, 0u, kNoCond, 7},  // spd_speed: 0.03: при 0.01 скорость в походке не видна
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
@@ -55,6 +68,17 @@ inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
     "pill_thirst",
     "pill_hunger",
     "pill_toxin",
+    "vit_hpmax",
+    "wil_psimax",
+    "str_melee",
+    "str_heavy",
+    "str_force",
+    "str_carry",
+    "agi_cooldown",
+    "agi_spread",
+    "int_xp",
+    "end_upkeep",
+    "spd_speed",
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
@@ -72,6 +96,17 @@ inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
     "Сухость во рту",
     "Пустой желудок",
     "Тяжёлая голова",
+    "Живучесть: запас здоровья",
+    "Воля: запас пси",
+    "Сила: урон замаха",
+    "Сила: откат тяжёлого замаха",
+    "Сила: ноги и хват",
+    "Сила: ноша",
+    "Ловкость: откат удара и выстрела",
+    "Ловкость: разброс",
+    "Интеллект: прирост опыта",
+    "Выносливость: трата еды и воды",
+    "Скорость: ход",
 }};
 
 } // namespace giga::game

@@ -19,6 +19,10 @@ CSV — правда, сгенерированный заголовок комм
 (величина-бар, значение в единицах бара): срока у неё нет, в слот она не ложится,
 её исполняет дверь `effect_land@src/game/needs.h` в момент наложения. Вид величины
 (бар или множитель) судит компилятор: стена `effect_rows_lawful@src/game/effect.cpp`.
+Столбец `per` — атрибут листа (перечислитель `Attr` из rpg.h в нижнем регистре):
+строка с ним — закон листа «за очко», множитель op(значение × очки); носитель —
+сам лист (`sheet_quantity@src/game/rpg.cpp`), другой носитель её не называет.
+Операция `inv` — делитель 1/(1 + значение): убывающий закон не доходит до нуля.
 
 Номер строки — производное порядка CSV; ссылаются на строку по `id`
 (`hit_effects`/`aura_effects` в data/mobs.csv, `effects` в data/perks.csv). Номер
@@ -40,7 +44,8 @@ CSV_PATH = os.path.join(REPO, "data", "effects.csv")
 QUANTITY_H = os.path.join(REPO, "src", "game", "quantity.h")
 OUT_PATH = os.path.join(REPO, "src", "game", "effect_table.h")
 
-EXPECTED_COLS = ["id", "name", "quantity", "op", "value", "dur_ms", "when", "note"]
+EXPECTED_COLS = ["id", "name", "quantity", "op", "value", "dur_ms", "when", "per",
+                 "note"]
 
 TICK_HZ = int(re.search(r"kSimHz\s*=\s*(\d+)",
                         open(os.path.join(REPO, "src", "core", "tick.h"),
@@ -73,6 +78,8 @@ def main():
 
     try:
         conds, _, _ = cond_rows.load()
+        attrs = {a.lower(): i for i, a in enumerate(cond_rows.enum_members(
+            open(cond_rows.RPG_H, encoding="utf-8").read(), "Attr"))}
     except cond_rows.CondError as e:
         die("conditions: %s" % e)
 
@@ -123,6 +130,9 @@ def main():
             if op_name == "pct" and value <= -1.0:
                 die("%s: pct %r stops the body — a stop is root, a pct factor "
                     "stays above zero" % (eid, value_text))
+            if op_name == "inv" and value <= 0.0:
+                die("%s: inv %r — a divisor 1/(1+v) lowers by a positive v; a rise "
+                    "is pct" % (eid, value_text))
             q_cpp = quantities[q_name]
         dur_text = (r["dur_ms"] or "").strip()
         if op_name == "bar" and dur_text:
@@ -152,9 +162,23 @@ def main():
         if why:
             die("%s: when %s" % (eid, why))
         when_cpp = str(conds[when].index) if when else "kNoCond"
+        per = (r["per"] or "").strip()
+        if per:
+            if per not in attrs:
+                die("%s: per %r is not in Attr (%s)" % (eid, per, ", ".join(attrs)))
+            if op_name not in ("pct", "inv"):
+                die("%s: a sheet law scales a factor, op must be pct or inv, got %r"
+                    % (eid, op_name))
+            if op_name == "pct" and value < 0.0:
+                die("%s: falling sheet law %r — pct per point reaches zero, write inv"
+                    % (eid, value_text))
+            if dur_text or when:
+                die("%s: the sheet holds its laws for good, dur_ms and when must be "
+                    "empty" % eid)
+        per_cpp = str(attrs[per]) if per else "kPerNone"
         note = (r["note"] or "").strip()
-        defs.append("    EffectDef{Quantity::%s, EffectOp::%s, %rf, %du, %s},  // %s%s"
-                    % (q_cpp, ops[op_name], value, dur_ticks, when_cpp, eid,
+        defs.append("    EffectDef{Quantity::%s, EffectOp::%s, %rf, %du, %s, %s},  // %s%s"
+                    % (q_cpp, ops[op_name], value, dur_ticks, when_cpp, per_cpp, eid,
                        (": " + note) if note else ""))
         ids.append("    %s," % cpp_string(eid))
         names.append("    %s," % cpp_string(name))
@@ -177,6 +201,7 @@ def main():
             "\n"
             "using EffectId = std::uint8_t;\n"
             "inline constexpr EffectId kNoEffect = 0xFF;\n"
+            "inline constexpr std::uint8_t kPerNone = 0xFF;\n"
             "inline constexpr std::size_t kEffectCount = %d;\n"
             "\n"
             "struct EffectDef {\n"
@@ -185,6 +210,7 @@ def main():
             "    float value;\n"
             "    std::uint32_t durTicks;\n"
             "    CondId when;\n"
+            "    std::uint8_t per;\n"
             "};\n"
             "\n"
             "inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{\n"

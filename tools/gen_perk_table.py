@@ -49,6 +49,7 @@ def main():
     effect_index = {r["id"].strip(): i for i, r in enumerate(effects)}
     standing = {r["id"].strip() for r in effects if not (r["dur_ms"] or "").strip()}
     landing = {r["id"].strip() for r in effects if (r["op"] or "").strip() == "bar"}
+    sheet = {r["id"].strip() for r in effects if (r["per"] or "").strip()}
     try:
         conds, _, _ = cond_rows.load()
     except cond_rows.CondError as e:
@@ -89,6 +90,9 @@ def main():
             if t in landing:
                 die("%s: effect %r lands once into a bar; a perk holds its effects, "
                     "name a folded row" % (pid, t))
+            if t in sheet:
+                die("%s: effect %r is a law of the sheet (per); the sheet carries it, "
+                    "a perk names its own row" % (pid, t))
             if t not in standing:
                 die("%s: effect %r has a window; a perk holds its effects, "
                     "dur_ms must be empty" % (pid, t))

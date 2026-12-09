@@ -66,13 +66,13 @@ void npc_spend_attrs(RpgStats& r, std::uint32_t seed, std::int16_t* hp = nullptr
 void npc_spend_perks(RpgStats& r, std::uint32_t seed, const PerkMask& allowed);
 static_assert(std::is_trivially_copyable_v<RpgStats>);
 
-inline constexpr std::uint32_t kCarryBaseG = 64000;
-inline constexpr std::uint32_t kCarryPerEndG = 4000;
+static_assert(kPerNone >= kAttrCount);
 
-inline constexpr std::uint32_t carry_capacity_g(const RpgStats& r) {
-    return kCarryBaseG +
-           kCarryPerEndG * static_cast<std::uint32_t>(r.attr[static_cast<std::size_t>(Attr::End)]);
-}
+float sheet_quantity(const RpgStats& r, Quantity q);
+std::uint16_t sheet_e3(const RpgStats& r, Quantity q);
+
+inline constexpr std::uint32_t kCarryBaseG = 64000;
+std::uint32_t carry_capacity_g(const RpgStats& r);
 
 // Base + per-level linear growth, straight from the reference constants.
 inline constexpr std::uint16_t kBaseHp = 100;
@@ -93,15 +93,8 @@ std::uint64_t xp_total(const RpgStats& r);
 
 RpgStats random_rpg(std::uint8_t level, std::uint32_t seed);
 
-std::uint16_t str_melee_dmg_mult_e3(const RpgStats& r);
-std::uint16_t spd_move_speed_mult_e3(const RpgStats& r);
-std::uint16_t agi_attack_speed_mult_e3(const RpgStats& r);   // <1000 = faster
-std::uint16_t agi_ranged_spread_mult_e3(const RpgStats& r);  // <1000 = tighter
-std::uint16_t int_xp_mult_e3(const RpgStats& r);
-
 inline constexpr std::uint16_t kHeavyWeaponCooldownMs = 650;
-std::uint16_t str_heavy_weapon_speed_mult_e3(const RpgStats& r,
-                                            std::uint16_t baseCooldownMs);
+std::uint16_t heavy_cooldown_e3(const RpgStats& r, std::uint16_t baseCooldownMs);
 
 std::int16_t melee_damage(const RpgStats& r, ItemId weaponId,
                           std::int16_t weaponDamage);
@@ -123,6 +116,9 @@ XpAward award_xp(RpgStats& r, std::uint32_t amount,
 
 bool spend_attr_point(RpgStats& r, Attr a,
                       std::int16_t* hp = nullptr, std::int16_t* maxHp = nullptr);
+
+void sheet_laws_print(const double attrSum[kAttrCount], double bodies, std::uint64_t tick,
+                      int floor);
 
 [[nodiscard]] std::uint16_t capability_e3(const RpgStats* stats,
                                           std::uint8_t verbId) noexcept;

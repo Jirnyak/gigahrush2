@@ -95,14 +95,16 @@ struct ReliefResult {
     float poo = 0.0f;
 };
 
-void needs_advance(Needs& n, float dt, ReliefResult* voided = nullptr);
+float body_upkeep(const Registry& reg, Entity e, std::uint64_t tick);
+
+void needs_advance(Needs& n, float dt, float upkeep, ReliefResult* voided = nullptr);
 
 std::uint8_t needs_failed_mask(const Needs& n);
 std::uint8_t needs_warn_mask(const Needs& n);
 
-float needs_hp_rate(const Needs& n);
+float needs_hp_rate(const Needs& n, float upkeep);
 
-float needs_seconds_to_damage(const Needs& n);
+float needs_seconds_to_damage(const Needs& n, float upkeep);
 
 float needs_speed_scale(const Needs& n);
 

@@ -1657,7 +1657,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
 
             float spread = static_cast<float>(def->spreadE4) * 1e-4f;
             if (const RpgStats* rs = reg.try_get<RpgStats>(shooter))
-                spread *= static_cast<float>(agi_ranged_spread_mult_e3(*rs)) / 1000.0f;
+                spread *= static_cast<float>(sheet_e3(*rs, Quantity::Spread)) / 1000.0f;
             spread *= body_quantity(reg, shooter, Quantity::Spread, tick);
             vec3 up = (fwd.z > 0.9f || fwd.z < -0.9f) ? vec3{1, 0, 0}
                                                       : vec3{0, 0, 1};
@@ -1673,7 +1673,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
             if (const RpgStats* rs = reg.try_get<RpgStats>(shooter)) {
                 const std::uint32_t cd =
                     (static_cast<std::uint32_t>(def->cooldownMs) *
-                     agi_attack_speed_mult_e3(*rs)) / 1000u;
+                     sheet_e3(*rs, Quantity::Cooldown)) / 1000u;
                 rcd = static_cast<std::uint16_t>(
                     cd > 65535u ? 65535u : (cd < 1u ? 1u : cd));
             }
@@ -1876,10 +1876,10 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
             std::uint16_t swingCd = wp->cooldownMs;
             if (rs != nullptr) {
                 swingDmg = melee_damage(*rs, heldWeapon, static_cast<std::int16_t>(wp->dmg));
-                const std::uint32_t agiE3 = agi_attack_speed_mult_e3(*rs);
-                const std::uint32_t strE3 = str_heavy_weapon_speed_mult_e3(*rs, wp->cooldownMs);
+                const std::uint32_t allE3 = sheet_e3(*rs, Quantity::Cooldown);
+                const std::uint32_t heavyE3 = heavy_cooldown_e3(*rs, wp->cooldownMs);
                 const std::uint32_t cd =
-                    (static_cast<std::uint32_t>(wp->cooldownMs) * agiE3 * strE3) / 1000000u;
+                    (static_cast<std::uint32_t>(wp->cooldownMs) * allE3 * heavyE3) / 1000000u;
                 swingCd = static_cast<std::uint16_t>(cd > 65535u ? 65535u : (cd < 1u ? 1u : cd));
             }
             swingDmg = wear_damage_scale(swingDmg, weaponCond);

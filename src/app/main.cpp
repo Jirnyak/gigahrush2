@@ -6117,7 +6117,8 @@ int main(int argc, char** argv) {
                             if (!pool.valid(nr.id)) continue;
                             game::Needs& row = pool.needs(nr.id);
                             if (row.seeded == 0) continue;
-                            game::needs_advance(row, 300.0f);
+                            game::needs_advance(row, 300.0f,
+                                                game::body_upkeep(reg, e, simTick));
                             ++aged;
                         }
                         std::fprintf(stderr,
@@ -6503,6 +6504,7 @@ int main(int argc, char** argv) {
                                      static_cast<unsigned long long>(simTick), currentFloor,
                                      bodies, attrRow, hpSum / n, psiSum / n, carrySum / n,
                                      forceSum / n);
+                        game::sheet_laws_print(attrSum, n, simTick, currentFloor);
                     }
                     // ВЕЩИ (items-as-props П0): лежащие телом и записи в руке —
                     // цена «лежащее = твердотело» (П1) и «вещь в гнезде» (П2).
@@ -6705,7 +6707,7 @@ int main(int argc, char** argv) {
                         stderr,
                         "[shag] t=%llu хотел %u/%d тиков %s | v факт %.2f (мин %.2f) / "
                         "замысел %.2f м/с | подъём %u, удар %u тиков | темп %.2f = "
-                        "нужды×%.2f · ноша×%.2f · рост·ловкость×%.2f | эфф×%.2f, доля "
+                        "нужды×%.2f · ноша×%.2f · рост·скорость×%.2f | эфф×%.2f, доля "
                         "бега %.2f | сон %.0f вода %.0f еда %.0f | груз %.1f/%.1f кг\n",
                         static_cast<unsigned long long>(simTick), shag.wish, kSimHz,
                         sc != nullptr && sc->run ? "бег" : "шаг", shag.vSum / n,
@@ -8341,12 +8343,12 @@ int main(int argc, char** argv) {
                             const game::EncumbranceEffect& ee =
                                 encumbrance.playerEffect;
                             ImGui::Text(
-                                "weight %.1f / %.0f kg (64 + 4 x END %u) | "
+                                "weight %.1f / %.0f kg (64 + 4 x STR %u) | "
                                 "pace x%.2f | noise x%.2f%s",
                                 static_cast<double>(heldG) / 1000.0,
                                 static_cast<double>(capG) / 1000.0,
                                 static_cast<unsigned>(
-                                    rs.attr[static_cast<std::size_t>(game::Attr::End)]),
+                                    rs.attr[static_cast<std::size_t>(game::Attr::Str)]),
                                 static_cast<double>(ee.speedScale),
                                 static_cast<double>(ee.noiseMult),
                                 ee.overloaded ? "  OVERLOADED" : "");
@@ -8550,7 +8552,7 @@ int main(int argc, char** argv) {
                 }();
                 // Minutes, not percent: the decision this clock exists to force is
                 // "do I have time for one more floor", and that is asked in minutes.
-                const float toDmg = game::needs_seconds_to_damage(nd);
+                const float toDmg = needs.secondsToDamage;
                 const bool warn = needs.warned != 0 || needs.failed != 0;
                 if (warn)
                     ImGui::TextColored(ImVec4(0.90f, 0.31f, 0.36f, 1.0f),

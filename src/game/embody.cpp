@@ -19,9 +19,6 @@ namespace giga::game {
 
 namespace {
 
-// 1/16 на очко: прежняя мера силы тела, 4 кг на очко из 64 кг базовой ноши
-constexpr float kStrForcePerPoint = 1.0f / 16.0f;
-
 // Resolve a record's stature to millimetres, substituting a default adult
 // height for an unset/blank (zeroed reserve) record so it still embodies sanely.
 std::uint16_t resolved_height_mm(std::uint16_t stored) {
@@ -57,8 +54,7 @@ float body_walk_scale(std::uint16_t height_mm, float gravityMps2) {
 }
 
 float body_strength(const RpgStats& sheet) {
-    return 1.0f + kStrForcePerPoint *
-                      static_cast<float>(sheet.attr[static_cast<std::size_t>(Attr::Str)]);
+    return sheet_quantity(sheet, Quantity::Force);
 }
 
 void body_forces(Climb& c, float bodyKg, const RpgStats& sheet) {

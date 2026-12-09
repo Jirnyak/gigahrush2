@@ -54,7 +54,7 @@ constexpr float kSimStep = kSimDt;    // the real sim tick itself ([core/tick.h]
 float minutes_until_failed(Needs n, std::uint8_t bit) {
     float t = 0.0f;
     for (int i = 0; i < 1440000 && (needs_failed_mask(n) & bit) == 0; ++i) {
-        needs_advance(n, kRefPeriod);
+        needs_advance(n, kRefPeriod, 1.0f);
         t += kRefPeriod;
     }
     return t / 60.0f;
@@ -62,8 +62,8 @@ float minutes_until_failed(Needs n, std::uint8_t bit) {
 
 float seconds_until_hurting(Needs n) {
     float t = 0.0f;
-    for (int i = 0; i < 1440000 && needs_hp_rate(n) <= 0.0f; ++i) {
-        needs_advance(n, kRefPeriod);
+    for (int i = 0; i < 1440000 && needs_hp_rate(n, 1.0f) <= 0.0f; ++i) {
+        needs_advance(n, kRefPeriod, 1.0f);
         t += kRefPeriod;
     }
     return t;
@@ -156,8 +156,8 @@ void survival_window() {
 
     Needs a = full_clock();
     Needs b = full_clock();
-    for (int i = 0; i < kSimHz * 60; ++i) needs_advance(a, kSimStep);
-    for (int i = 0; i < 4 * 60; ++i) needs_advance(b, kRefPeriod);
+    for (int i = 0; i < kSimHz * 60; ++i) needs_advance(a, kSimStep, 1.0f);
+    for (int i = 0; i < 4 * 60; ++i) needs_advance(b, kRefPeriod, 1.0f);
     CHECK(approx(a.water, b.water, 0.05f));
     CHECK(approx(a.food, b.food, 0.05f));
     CHECK(approx(a.water, kNeedMax - 60.0f * kWaterDrainPerSec, 0.05f));
@@ -199,13 +199,13 @@ void warning_lead() {
     CHECK((needs_warn_mask(at) & NeedFood) != 0);
     // A warning is not a failure. That gap is the point.
     CHECK(needs_failed_mask(at) == 0);
-    CHECK(needs_hp_rate(at) == 0.0f);
+    CHECK(needs_hp_rate(at, 1.0f) == 0.0f);
 
     Needs s = full_clock();
     s.water = kWaterWarnAt;
-    CHECK(approx(needs_seconds_to_damage(s), kNeedWarnLeadSec, 0.01f));
+    CHECK(approx(needs_seconds_to_damage(s, 1.0f), kNeedWarnLeadSec, 0.01f));
     s.water = 0.0f;
-    CHECK(needs_seconds_to_damage(s) == 0.0f);   // already paying
+    CHECK(needs_seconds_to_damage(s, 1.0f) == 0.0f);   // already paying
 }
 
 void attrition() {
@@ -213,19 +213,19 @@ void attrition() {
     deathStack.push_layer();
     // The damage table, as a pure query. Additive, not exclusive.
     Needs n = full_clock();
-    CHECK(needs_hp_rate(n) == 0.0f);
+    CHECK(needs_hp_rate(n, 1.0f) == 0.0f);
     n.water = 0.0f;
-    CHECK(approx(needs_hp_rate(n), kWaterDrainPerSec, 1e-6f));
+    CHECK(approx(needs_hp_rate(n, 1.0f), kWaterDrainPerSec, 1e-6f));
     n.food = 0.0f;
-    CHECK(approx(needs_hp_rate(n), kWaterDrainPerSec + kFoodDrainPerSec, 1e-6f));
+    CHECK(approx(needs_hp_rate(n, 1.0f), kWaterDrainPerSec + kFoodDrainPerSec, 1e-6f));
     n.pee = kNeedMax;
     n.poo = kNeedMax;
-    CHECK(approx(needs_hp_rate(n), kWaterDrainPerSec + kFoodDrainPerSec, 1e-6f));
+    CHECK(approx(needs_hp_rate(n, 1.0f), kWaterDrainPerSec + kFoodDrainPerSec, 1e-6f));
 
     // Sleep at zero adds NOTHING to that rate — the no-death-spiral rule.
     Needs sleepy = full_clock();
     sleepy.sleep = 0.0f;
-    CHECK(needs_hp_rate(sleepy) == 0.0f);
+    CHECK(needs_hp_rate(sleepy, 1.0f) == 0.0f);
     CHECK((needs_failed_mask(sleepy) & NeedSleep) != 0);   // still reported
 
     // One rig, re-armed between cases — see Rig::reset. The death case comes last
@@ -347,23 +347,23 @@ void pressure() {
     idle.water = 0.0f;
     idle.pee = 40.0f;
     idle.poo = 20.0f;
-    for (int i = 0; i < 4 * 3600; ++i) needs_advance(idle, kRefPeriod);
+    for (int i = 0; i < 4 * 3600; ++i) needs_advance(idle, kRefPeriod, 1.0f);
     CHECK(idle.pee == 40.0f && idle.poo == 20.0f);
     CHECK((needs_failed_mask(idle) & (NeedPee | NeedPoo)) == 0);
 
     Needs n = full_clock();
-    needs_advance(n, 10.0f);
+    needs_advance(n, 10.0f, 1.0f);
     CHECK(approx(n.pee, kNeedMax - n.water, 1e-4f));
     CHECK(approx(n.poo, kNeedMax - n.food, 1e-4f));
 
     Needs over = full_clock();
     over.pee = 99.0f;
     ReliefResult voided;
-    needs_advance(over, 100.0f, &voided);
+    needs_advance(over, 100.0f, 1.0f, &voided);
     CHECK(approx(voided.pee, kNeedMax, 1e-3f)); // слило полный пузырь
     CHECK(over.pee < kNeedMax);                  // и бар пошёл заново
     CHECK((needs_failed_mask(over) & NeedPee) == 0);
-    CHECK(needs_hp_rate(over) == 0.0f);
+    CHECK(needs_hp_rate(over, 1.0f) == 0.0f);
 
     constexpr float kPartPee = 70.0f, kPartPoo = 65.0f;
     over.pee = kNeedMax - 1.0f; // рукой: осознанный канал до слива
@@ -372,7 +372,7 @@ void pressure() {
     CHECK(approx(r.pee, kPartPee, 1e-4f));
     CHECK(r.poo == 0.0f);          // there was nothing to relieve
     CHECK(approx(over.pee, kNeedMax - 1.0f - kPartPee, 1e-4f));
-    CHECK(needs_hp_rate(over) == 0.0f && over.pee > 0.0f);
+    CHECK(needs_hp_rate(over, 1.0f) == 0.0f && over.pee > 0.0f);
     const ReliefResult again = relieve_needs(over, 1000.0f, 0.0f);
     CHECK(approx(again.pee, kNeedMax - 1.0f - kPartPee, 1e-4f)); // clamped, honest
     CHECK(over.pee == 0.0f);
@@ -381,7 +381,7 @@ void pressure() {
     Needs chug = full_clock();
     chug.pee = kStartPeeHi;
     ReliefResult leaked;
-    for (int i = 0; i < 4 * 3600; ++i) needs_advance(chug, kRefPeriod, &leaked);
+    for (int i = 0; i < 4 * 3600; ++i) needs_advance(chug, kRefPeriod, 1.0f, &leaked);
     CHECK(chug.water == 0.0f);
     CHECK(chug.pee < kNeedMax);
     // Резервы за 4 часа честно иссякли (их урон — не предмет этого блока);

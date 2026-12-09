@@ -18,7 +18,8 @@ consteval bool effect_rows_lawful() {
         if (d.op == EffectOp::Bar &&
             (!quantity_is_bar(d.quantity) || d.durTicks != 0 || d.when != kNoCond))
             return false;
-        if (d.op == EffectOp::Pct && quantity_is_bar(d.quantity)) return false;
+        if ((d.op == EffectOp::Pct || d.op == EffectOp::Inv) && quantity_is_bar(d.quantity))
+            return false;
         if (d.op == EffectOp::Bar && d.quantity == Quantity::Hp &&
             (d.value < -32767.0f || d.value > 32767.0f ||
              d.value != static_cast<float>(static_cast<int>(d.value))))
@@ -28,7 +29,7 @@ consteval bool effect_rows_lawful() {
 }
 static_assert(effect_rows_lawful(),
               "effects.csv: bar — только в величину-бар, мгновенно, без условия, HP целым в int16; "
-              "pct — только в множитель");
+              "pct и inv — только в множитель");
 
 } // namespace
 
@@ -59,20 +60,15 @@ void effect_restore(Registry& reg, Entity e, const EffectSlots& slots,
 
 namespace {
 
-float pct_of(EffectId id, Quantity q) {
-    if (id >= kEffectCount) return 0.0f;
+float fold_factor(EffectId id, Quantity q, const BodyView* view, Entity e) {
+    if (id >= kEffectCount) return 1.0f;
     const EffectDef& d = kEffectTable[id];
-    if (d.op != EffectOp::Pct || d.quantity != q || !std::isfinite(d.value))
-        return 0.0f;
-    return d.value;
-}
-
-float step_mult(EffectId id, Quantity q, const BodyView* view, Entity e) {
-    const float pct = pct_of(id, q);
-    if (pct == 0.0f) return 1.0f;
-    const CondId when = kEffectTable[id].when;
-    if (when != kNoCond && (view == nullptr || !cond_holds_body(*view, when, e))) return 1.0f;
-    const float f = 1.0f + pct;
+    if ((d.op != EffectOp::Pct && d.op != EffectOp::Inv) || d.quantity != q ||
+        d.per != kPerNone || !std::isfinite(d.value))
+        return 1.0f;
+    if (d.when != kNoCond && (view == nullptr || !cond_holds_body(*view, d.when, e)))
+        return 1.0f;
+    const float f = op_factor(d.op, d.value, 1.0f);
     return f > 0.0f ? f : 0.0f;
 }
 
@@ -84,14 +80,14 @@ float body_quantity(const Registry& reg, Entity e, Quantity q, std::uint64_t tic
     const BodyView* view = body_view_of(reg);
     if (const EffectSlots* s = reg.try_get<const EffectSlots>(e))
         for (std::size_t i = 0; i < kEffectCount; ++i)
-            if (tick < s->until[i]) k *= step_mult(static_cast<EffectId>(i), q, view, e);
+            if (tick < s->until[i]) k *= fold_factor(static_cast<EffectId>(i), q, view, e);
     if (const RpgStats* rs = reg.try_get<const RpgStats>(e))
         for (std::size_t w = 0; w < kPerkWords; ++w)
             for (std::uint32_t bits = rs->perks[w]; bits != 0; bits &= bits - 1u) {
                 const std::size_t p =
                     w * 32u + static_cast<std::size_t>(std::countr_zero(bits));
                 if (p >= kPerkCount) break;
-                for (const EffectId id : kPerkTable[p].effects) k *= step_mult(id, q, view, e);
+                for (const EffectId id : kPerkTable[p].effects) k *= fold_factor(id, q, view, e);
             }
     return std::isfinite(k) && k >= 0.0f ? k : 1.0f;
 }
