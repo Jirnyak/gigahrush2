@@ -21,6 +21,9 @@ struct DiceState {
     std::int32_t score[kProgramSeats]{};
     std::uint8_t last[kProgramSeats][2]{};
     std::uint8_t rolls[kProgramSeats]{};
+    std::uint8_t held[kProgramSeats]{};
+    std::uint8_t winner = kNoSeat;
+    std::uint8_t settled = 0;
 };
 
 std::uint8_t dice_start(Registry& reg, NpcPool& pool, Entity session);
@@ -28,5 +31,7 @@ std::uint8_t dice_move(Registry& reg, NpcPool& pool, Entity session, std::uint8_
                        std::uint8_t move);
 std::int32_t dice_slot(const Registry& reg, Entity session, std::uint8_t seat,
                        std::uint8_t slot);
+std::uint8_t dice_ai_move(const Registry& reg, const NpcPool& pool, Entity session,
+                          std::uint8_t seat);
 
 } // namespace giga::game

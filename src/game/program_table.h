@@ -13,24 +13,28 @@ using ProgramId = std::uint8_t;
 inline constexpr ProgramId kNoProgram = 0xFF;
 inline constexpr std::uint8_t kProgramNoSaid = 0xFF;
 inline constexpr std::uint8_t kProgramStartMove = 0;
-inline constexpr std::size_t kProgramCount = 1;
+inline constexpr std::size_t kProgramCount = 2;
 inline constexpr std::size_t kProgramModuleCount = 1;
 inline constexpr std::uint8_t kProgramSeats = 2;
 
 inline constexpr std::array<const char*, kProgramCount> kProgramIds = {{
     "dice",
+    "dice_31",
 }};
 
 inline constexpr std::array<std::uint8_t, kProgramCount> kProgramModule = {{
     0,  // dice
+    0,  // dice_31
 }};
 
 inline constexpr std::array<std::uint8_t, kProgramCount> kProgramSeatCount = {{
     2,  // dice
+    2,  // dice_31
 }};
 
 inline constexpr std::array<std::uint8_t, kProgramCount> kProgramRow = {{
     0,  // dice
+    1,  // dice_31
 }};
 
 inline constexpr std::array<const char*, kProgramModuleCount> kProgramModuleIds = {{
@@ -63,8 +67,9 @@ struct ProgramDiceRow {
     std::int32_t stake_div;
 };
 
-inline constexpr std::array<ProgramDiceRow, 1> kProgramDiceRows = {{
+inline constexpr std::array<ProgramDiceRow, 2> kProgramDiceRows = {{
     ProgramDiceRow{2, 6, 21, 16, 8, 10},
+    ProgramDiceRow{2, 6, 31, 24, 10, 8},
 }};
 
 inline const char* program_move_name(ProgramId p, std::uint8_t move) {
