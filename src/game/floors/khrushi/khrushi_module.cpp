@@ -115,14 +115,14 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
         if (n == 0) ++noSpot;
         int si = 0;
         for (const FurniturePair& f : kKhrushiFurniture) {
-            if (si >= 2 * n) break; // мест меньше, чем вещей: вторая вещь места — к другой стене той же клетки
+            if (si >= 2 * n) break; // вторая вещь места — к соседней стене, углом: напротив проход 2 м − две глубины уже тела
             if (!interact_fits_room(f.interact, declared)) continue;
             const StandSpot& s = spots[si % n];
             const int wa = anchor_face_axis(s.backFace);
             const int side = 3 - wa - anchor_face_axis(s.floorFace);
             const std::uint8_t backs[3] = {
-                anchor_face_pack(wa, -anchor_face_dir(s.backFace)),
-                anchor_face_pack(side, 1), anchor_face_pack(side, -1)};
+                anchor_face_pack(side, 1), anchor_face_pack(side, -1),
+                anchor_face_pack(wa, -anchor_face_dir(s.backFace))};
             Entity ef = entt::null;
             for (int b = 0; b < (si < n ? 1 : 3) && ef == entt::null; ++b)
                 ef = place_prop_standing(reg, world, layer, s.cx, s.cy, s.cz,
