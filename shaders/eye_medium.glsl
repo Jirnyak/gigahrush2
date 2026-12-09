@@ -35,14 +35,15 @@ void eye_medium_glass(inout EyeMedium m, uint smi, float len) {
 }
 
 void eye_medium_matter(inout EyeMedium m, uint mm, float len) {
-    float k = kMatPhase[mm] == 1u ? kAbsorbLiquid : kAbsorbGas;
+    uint mmi = min(mm, kMatSurfaceCount - 1u);
+    uint phase = kMatPhase[mmi];
+    float k = phase == 1u ? kAbsorbLiquid : kAbsorbGas;
     float wgt = k * max(len, 0.0);
-    if (kMatPhase[mm] == 1u && !m.liquidEntered) {
+    if (phase == 1u && !m.liquidEntered) {
         m.liquidEntered = true;
-        wgt += kLiquidSurface; // плёнка границы фаз
+        wgt += kLiquidSurface;
     }
     m.depth += wgt;
-    uint mmi = min(mm, kMatSurfaceCount - 1u);
     m.tint += kMatAlbedo[mmi] * wgt;
     m.glow += kMatAlbedo[mmi] * kMatEmissive[mmi] * wgt;
 }

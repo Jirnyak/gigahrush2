@@ -1,5 +1,6 @@
 #include "render/conversation_ui.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -8,10 +9,8 @@
 namespace giga {
 
 namespace {
-// Единая палитра CRT-аппаратуры ([AGENTS.md], [hud_ui.cpp]): фосфор, янтарь,
-// приглушённый фосфор для подсказок.
-constexpr ImVec4 kPhosphor{0.349f, 0.949f, 0.400f, 1.0f}; // #59F266
-constexpr ImVec4 kAmber{0.949f, 0.780f, 0.251f, 1.0f};    // #F2C740
+constexpr ImVec4 kPhosphor{0.349f, 0.949f, 0.400f, 1.0f};
+constexpr ImVec4 kAmber{0.949f, 0.780f, 0.251f, 1.0f};
 constexpr ImVec4 kDim{0.349f, 0.949f, 0.400f, 0.55f};
 
 bool crt_button(const char* label, const ImVec4& accent,
@@ -37,27 +36,29 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
     if (st.sel < 0) st.sel = 0;
 
     const ImGuiViewport* vp = ImGui::GetMainViewport();
-    const float winW = 460.0f;
+    const float winW =
+        std::min(460.0f, std::max(280.0f, vp->WorkSize.x - 32.0f));
     ImGui::SetNextWindowPos(ImVec2(vp->WorkPos.x + vp->WorkSize.x * 0.5f,
                                    vp->WorkPos.y + vp->WorkSize.y * 0.6f),
                             ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(winW, 0.0f), ImGuiCond_Always);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 2.0f);
     ImGui::Begin("##conversation", nullptr,
                  ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                      ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |
                      ImGuiWindowFlags_NoTitleBar);
 
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + winW - 24.0f);
     ImGui::TextColored(kPhosphor, "%s", header ? header : "");
     ImGui::Separator();
 
-    // Последняя реплика — то, что собеседник только что сказал.
     if (line && line[0]) {
-        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + winW - 24.0f);
         ImGui::TextColored(kPhosphor, "%s", line);
-        ImGui::PopTextWrapPos();
     } else {
         ImGui::TextColored(kDim, "(молчит)");
     }
+    ImGui::PopTextWrapPos();
     ImGui::Separator();
 
     if (ImGui::IsKeyPressed(ImGuiKey_UpArrow) && st.sel > 0) --st.sel;
@@ -67,7 +68,8 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
     for (std::size_t i = 0; i < n; ++i) {
         const bool selected = static_cast<int>(i) == st.sel;
         char label[160];
-        std::snprintf(label, sizeof label, "%s%s##answer%zu", options[i].label,
+        const char* optText = options[i].label ? options[i].label : "";
+        std::snprintf(label, sizeof label, "%s%s##answer%zu", optText,
                       options[i].marked ? " !" : "", i);
         ImGui::PushStyleColor(ImGuiCol_Text, options[i].marked ? kAmber : kPhosphor);
         if (ImGui::Selectable(label, selected)) {
@@ -76,11 +78,14 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
         }
         ImGui::PopStyleColor();
     }
-    if (ImGui::IsKeyPressed(ImGuiKey_Enter, false)) req.option = st.sel;
+    if (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
+        ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false))
+        req.option = st.sel;
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) req.wantClose = true;
 
     ImGui::TextColored(kDim, "стрелки | Enter | Esc");
     ImGui::End();
+    ImGui::PopStyleVar(2);
     return req;
 }
 
@@ -88,11 +93,14 @@ TellerUiRequest teller_ui_draw(std::int64_t banked, std::int64_t cash,
                                const char* header) {
     TellerUiRequest req;
     const ImGuiViewport* vp = ImGui::GetMainViewport();
-    const float winW = 480.0f;
+    const float winW =
+        std::min(480.0f, std::max(300.0f, vp->WorkSize.x - 32.0f));
     ImGui::SetNextWindowPos(ImVec2(vp->WorkPos.x + vp->WorkSize.x * 0.5f,
                                    vp->WorkPos.y + vp->WorkSize.y * 0.6f),
                             ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(winW, 0.0f), ImGuiCond_Always);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 2.0f);
     ImGui::Begin("##teller", nullptr,
                  ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                      ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |
@@ -141,13 +149,16 @@ TellerUiRequest teller_ui_draw(std::int64_t banked, std::int64_t cash,
 
     ImGui::Separator();
     ImGui::TextColored(kDim, "Enter внести всё | T снять 1000 | Esc уйти");
-    if (ImGui::IsKeyPressed(ImGuiKey_Enter, false)) req.depositAll = true;
-    if (ImGui::IsKeyPressed(ImGuiKey_T, false)) {
+    if (cash > 0 && (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
+                     ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false)))
+        req.depositAll = true;
+    if (banked > 0 && ImGui::IsKeyPressed(ImGuiKey_T, false)) {
         req.withdraw = true;
         req.withdrawAmount = 1000;
     }
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) req.close = true;
     ImGui::End();
+    ImGui::PopStyleVar(2);
     return req;
 }
 

@@ -106,25 +106,20 @@ void repack_stain_page(const StainRGB* src, std::uint8_t* dst) {
 
 void build_occ_from_classes(const std::vector<std::uint8_t>& classes,
                             std::vector<std::uint32_t>& out) {
+    static_assert(kMacroDim == 128 && VoxelMirror::kBrickDim == 8 &&
+                      VoxelMirror::kBrickGridDim == 16,
+                  "bit-shift indexing assumes 128^3 macro grid and 8^3 bricks");
     out.assign(VoxelMirror::kOccTotalBytes / sizeof(std::uint32_t), 0u);
     for (std::size_t ci = 0; ci < kMacroCells; ++ci) {
         if ((classes[ci] & VoxelMirror::kClassBaseMask) == 0u) continue;
-        const std::size_t cx = ci % static_cast<std::size_t>(kMacroDim);
-        const std::size_t cy =
-            (ci / static_cast<std::size_t>(kMacroDim)) %
-            static_cast<std::size_t>(kMacroDim);
-        const std::size_t cz =
-            ci / (static_cast<std::size_t>(kMacroDim) *
-                  static_cast<std::size_t>(kMacroDim));
-        const std::size_t bx = cx / VoxelMirror::kBrickDim;
-        const std::size_t by = cy / VoxelMirror::kBrickDim;
-        const std::size_t bz = cz / VoxelMirror::kBrickDim;
+        const std::size_t cx = ci & 127u;
+        const std::size_t cy = (ci >> 7u) & 127u;
+        const std::size_t cz = ci >> 14u;
         const std::size_t brickIdx =
-            bx + by * VoxelMirror::kBrickGridDim +
-            bz * VoxelMirror::kBrickGridDim * VoxelMirror::kBrickGridDim;
+            (cx >> 3u) | ((cy >> 3u) << 4u) | ((cz >> 3u) << 8u);
         const std::size_t localIdx =
             (cx & 7u) | ((cy & 7u) << 3u) | ((cz & 7u) << 6u);
-        out[brickIdx * VoxelMirror::kBrickWords + (localIdx >> 5u)] |=
+        out[(brickIdx << 4u) + (localIdx >> 5u)] |=
             std::uint32_t{1} << (localIdx & 31u);
         out[VoxelMirror::kOccSummaryWordOffset + (brickIdx >> 5u)] |=
             std::uint32_t{1} << (brickIdx & 31u);

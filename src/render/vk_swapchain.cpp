@@ -89,7 +89,9 @@ bool VulkanSwapchain::create(const VulkanDevice& d, int fbWidth, int fbHeight) {
         imageCount = caps.maxImageCount;
 
     VkImageUsageFlags usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-    if ((caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0) {
+    supportsTransferSrc =
+        (caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0;
+    if (supportsTransferSrc) {
         usage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
     } else {
         std::fprintf(stderr,
@@ -178,6 +180,7 @@ void VulkanSwapchain::destroy(const VulkanDevice& d) {
     images.clear();
     format = VK_FORMAT_UNDEFINED;
     extent = {};
+    supportsTransferSrc = false;
 }
 
 } // namespace giga::gpu

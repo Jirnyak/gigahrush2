@@ -32,10 +32,9 @@ layout(set = 0, binding = 8, std430) readonly buffer StainPool { uint uStainPool
 
 layout(push_constant) uniform Push {
     mat4 viewProj;
-    vec4 camPos;   // xyz = camera world position, w = МЁРТВАЯ ЛЕЙНА (нуль)
-    vec4 fog;      // x = fog start, y = fog end, z = МЁРТВАЯ ЛЕЙНА, w = ambient
-    vec4 torus;    // x = wrap period; y = AO direct share
-                   // w = uTime
+    vec4 camPos;   // xyz = camera world position, w = unused (0)
+    vec4 fog;      // x = fog start, y = fog end, z = marchMode (0 play, 1 opaque), w = ambient
+    vec4 torus;    // x = wrap period, y = AO direct share, w = uTime
 } pc;
 
 #ifdef GIGA_LIGHT_SAMPLED
@@ -84,7 +83,9 @@ vec3 vWorldPos;
 float vAo;
 
 #include "eye_medium.glsl"
+#ifndef GIGA_LIGHT_HALF
 EyeMedium gMedium = EyeMedium(0.0, vec3(0.0), vec3(0.0), false);
+#endif
 
 const int kMacroDim = GIGA_MACRO_DIM;         // -D из CMakeLists <- world/types.h
 const uint kMacroDimU = uint(kMacroDim);
@@ -129,14 +130,15 @@ bool sub_solid(uint ci, ivec3 s) {
     return ((uMasks[ci * 16u + (bit >> 5)] >> (bit & 31u)) & 1u) != 0u;
 }
 
-// Material of one sub-voxel: the sub_material page when the cell is mixed,
-// else its uniform CellType — sub_material_at(), the world/destruct.h contract.
-uint sub_mat(uint ci, ivec3 s) {
-    uint pg = uPageIdx[ci];
+uint sub_mat_pg(uint ci, uint pg, ivec3 s) {
     if (pg == 0xFFFFFFFFu) return cell_type(ci);
     uint bit = uint(s.x) | (uint(s.y) << 3) | (uint(s.z) << 6);
     uint w = uPagePool[pg * 256u + (bit >> 1)];
     return (bit & 1u) != 0u ? (w >> 16) & 0xFFFFu : w & 0xFFFFu;
+}
+
+uint sub_mat(uint ci, ivec3 s) {
+    return sub_mat_pg(ci, uPageIdx[ci], s);
 }
 
 // The stain of one sub-voxel ([world/stain.h]): additive RGB painted by
@@ -187,8 +189,42 @@ uint skip_mask() {
 const float kMarchPlay = 0.0;
 const float kMarchOpaque = 1.0;
 
+bool march_cell_solid(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp,
+                      vec3 cellLo, float t0, float t1, int axisIn, out Hit h) {
+    vec3 e = ro + rd * (t0 + 1e-5);
+    ivec3 s = clamp(ivec3(floor((e - cellLo) / kVoxel)), ivec3(0), ivec3(7));
+    vec3 bound = cellLo + (vec3(s) + max(vec3(stp), vec3(0.0))) * kVoxel;
+    vec3 sMax = (bound - ro) * rinv;
+    vec3 sDelta = vec3(kVoxel) * abs(rinv);
+    float t = t0;
+    int axis = axisIn;
+    for (int i = 0; i < 32; ++i) {
+        if (sub_solid(ci, s)) {
+            h.t = t;
+            h.n = vec3(0.0);
+            if (axis >= 0) h.n[axis] = -float(stp[axis]);
+            else h.n = -rd;
+            h.mat = sub_mat(ci, s);
+            h.ci = ci;
+            h.sub = s;
+            h.ok = true;
+            return true;
+        }
+        axis = sMax.x < sMax.y ? (sMax.x < sMax.z ? 0 : 2)
+                               : (sMax.y < sMax.z ? 1 : 2);
+        t = sMax[axis];
+        if (t > t1) return false;
+        s[axis] += stp[axis];
+        if (s[axis] < 0 || s[axis] > 7) return false;
+        sMax[axis] += sDelta[axis];
+    }
+    return false;
+}
+
 bool march_cell(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp, vec3 cellLo,
-                float t0, float t1, int axisIn, bool matter, out Hit h) {
+                float t0, float t1, int axisIn, bool matter, bool hasLightPass,
+                bool skipMed, out Hit h) {
+    uint pg = uPageIdx[ci];
     vec3 e = ro + rd * (t0 + 1e-5);
     ivec3 s = clamp(ivec3(floor((e - cellLo) / kVoxel)), ivec3(0), ivec3(7));
     vec3 bound = cellLo + (vec3(s) + max(vec3(stp), vec3(0.0))) * kVoxel;
@@ -198,24 +234,33 @@ bool march_cell(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp, vec3 cellLo,
     int axis = axisIn;
     for (int i = 0; i < 32; ++i) {
         bool solid = sub_solid(ci, s);
+        uint sm = 0u;
+        bool hasSm = false;
         if (matter && !solid) {
-            // Твёрдое без бита (летит, не улеглось) глаз рисует твёрдым: иначе осыпь шла бы дымкой
-            uint mm = sub_mat(ci, s);
-            if (mm != 0u && kMatPhase[mm] == 0u) {
+            uint mm = sub_mat_pg(ci, pg, s);
+            uint mmi = min(mm, kMatSurfaceCount - 1u);
+            if (mm != 0u && kMatPhase[mmi] == 0u) {
                 solid = true;
-            } else if (mm != 0u) {
-                float tNext =
-                    min(min(min(sMax.x, sMax.y), sMax.z), t1);
+                sm = mm;
+                hasSm = true;
+            }
+#ifndef GIGA_LIGHT_HALF
+            else if (mm != 0u) {
+                float tNext = min(min(min(sMax.x, sMax.y), sMax.z), t1);
                 eye_medium_matter(gMedium, mm, tNext - t);
             }
+#endif
         }
         if (solid) {
-            uint sm = sub_mat(ci, s);
+            if (!hasSm) sm = sub_mat_pg(ci, pg, s);
             uint smi = min(sm, kMatSurfaceCount - 1u);
-            if ((skip_mask() & kSkipRmMed) == 0u && eye_medium_glass_mat(smi)) {
+#ifndef GIGA_LIGHT_HALF
+            if (hasLightPass && !skipMed && eye_medium_glass_mat(smi)) {
                 float tNext = min(min(min(sMax.x, sMax.y), sMax.z), t1);
                 eye_medium_glass(gMedium, smi, tNext - t);
-            } else {
+            } else
+#endif
+            {
                 h.t = t;
                 h.n = vec3(0.0);
                 if (axis >= 0) h.n[axis] = -float(stp[axis]);
@@ -289,7 +334,8 @@ Hit march(vec3 ro, vec3 rd, float tCap) {
         }
         if (cell_occupied(wc, bi)) {
             uint ci = uint(wc.x) | (uint(wc.y) << 7) | (uint(wc.z) << 14);
-            uint cls = cell_class(ci) & kClassBaseMask;
+            uint clsRaw = cell_class(ci);
+            uint cls = clsRaw & kClassBaseMask;
             if (cls != 0u) {
                 if (opaqueMode) {
                     h.t = t;
@@ -302,6 +348,7 @@ Hit march(vec3 ro, vec3 rd, float tCap) {
                     h.ok = true;
                     return h;
                 }
+                bool hasLightPass = (clsRaw & kClassLightPass) != 0u;
                 float tExit = min(min(tMax.x, tMax.y), tMax.z);
                 bool glassEntry = false;
                 if (cls == 1u) {
@@ -310,7 +357,9 @@ Hit march(vec3 ro, vec3 rd, float tCap) {
                                     ivec3(0), ivec3(7));
                     uint em = sub_mat(ci, s);
                     uint emi = min(em, kMatSurfaceCount - 1u);
-                    glassEntry = !skipMed && eye_medium_glass_mat(emi);
+#ifndef GIGA_LIGHT_HALF
+                    glassEntry = hasLightPass && !skipMed && eye_medium_glass_mat(emi);
+#endif
                     if (!glassEntry) {
                         h.t = t;
                         h.n = vec3(0.0);
@@ -323,10 +372,19 @@ Hit march(vec3 ro, vec3 rd, float tCap) {
                         return h;
                     }
                 }
-                if (march_cell(ci, ro, rd, rinv, stp, vec3(c) * kCell, t,
-                               min(tExit, tCap), axis, cls == 3u && !skipMed, h))
-                    return h;
+                if (cls == 2u && !hasLightPass) {
+                    if (march_cell_solid(ci, ro, rd, rinv, stp, vec3(c) * kCell,
+                                         t, min(tExit, tCap), axis, h))
+                        return h;
+                } else {
+                    if (march_cell(ci, ro, rd, rinv, stp, vec3(c) * kCell, t,
+                                   min(tExit, tCap), axis, cls == 3u && !skipMed,
+                                   hasLightPass, skipMed, h))
+                        return h;
+                }
+#ifndef GIGA_LIGHT_HALF
                 if (!skipMed && gMedium.depth > kMediumOpaque) break;
+#endif
             }
         }
         axis = tMax.x < tMax.y ? (tMax.x < tMax.z ? 0 : 2)
@@ -459,8 +517,12 @@ float giga_shadow(vec3 p, vec3 dirToLight, float dist) {
 void main() {
     vec4 p0 = ub.invViewProj * vec4(vNdc, 0.0, 1.0);
     vec4 p1 = ub.invViewProj * vec4(vNdc, 1.0, 1.0);
+    float w0 = abs(p0.w) > 1e-6 ? p0.w : (p0.w < 0.0 ? -1e-6 : 1e-6);
+    float w1 = abs(p1.w) > 1e-6 ? p1.w : (p1.w < 0.0 ? -1e-6 : 1e-6);
     vec3 ro = pc.camPos.xyz;
-    vec3 rd = normalize(p1.xyz / p1.w - p0.xyz / p0.w);
+    vec3 rayVec = p1.xyz / w1 - p0.xyz / w0;
+    float rayLenSq = dot(rayVec, rayVec);
+    vec3 rd = rayLenSq > 1e-12 ? rayVec * inversesqrt(rayLenSq) : vec3(0.0, 1.0, 0.0);
 
     Hit h = march(ro, rd, pc.fog.y);
 #ifdef GIGA_LIGHT_HALF
@@ -510,11 +572,11 @@ void main() {
     vAo = (skip & kSkipRmAo) != 0u ? 1.0 : voxel_ao(vWorldPos, h.n);
 
     vec4 clip = pc.viewProj * vec4(vWorldPos, 1.0);
-    gl_FragDepth = clamp(clip.z / clip.w, 0.0, 1.0);
+    gl_FragDepth = abs(clip.w) > 1e-6 ? clamp(clip.z / clip.w, 0.0, 1.0) : 1.0;
 
     MatLook look;
     if ((skip & kSkipRmMat) != 0u) {
-        look.albedo = pow(baseColor, vec3(kGamma));
+        look.albedo = pow(max(baseColor, vec3(0.0)), vec3(kGamma));
         look.n = normalize(h.n);
         look.roughness = kMatRoughness[mid];
     } else {

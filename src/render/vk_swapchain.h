@@ -13,11 +13,10 @@ struct VulkanSwapchain {
     VkSwapchainKHR handle = VK_NULL_HANDLE;
     VkFormat format = VK_FORMAT_UNDEFINED;
     VkExtent2D extent{};
+    bool supportsTransferSrc = false;
     std::vector<VkImage> images;
     std::vector<VkImageView> views;
 
-    // fbWidth/fbHeight = drawable size in pixels, used only when the surface
-    // reports no fixed extent. Returns false if the drawable is zero-sized.
     bool create(const VulkanDevice& dev, int fbWidth, int fbHeight);
     void destroy(const VulkanDevice& dev);
 };

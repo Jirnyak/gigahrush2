@@ -60,7 +60,9 @@ public:
     void clear_instances();
 
     bool add_dynamic(std::uint16_t mesh, const PropInstance& inst);
+    void note_dynamic_overflow(std::uint32_t count);
     void clear_dynamic();
+    bool dynamic_full() const { return dynTotal_ >= kMaxBodies; }
 
     void upload_instances(uint32_t frameIndex);
 
@@ -79,15 +81,15 @@ public:
     }
     uint32_t total_instance_count() const { return totalInst_; }
     uint32_t dynamic_count() const { return dynTotal_; }
-    // Instances of `set` that survived the GPU cull, read back from the
-    // indirect commands kMaxFramesInFlight frames late (0 on the CPU path).
+    uint32_t static_overflow_dropped() const { return overflowDropped_; }
+    uint32_t dynamic_overflow_dropped() const { return dynOverflowDropped_; }
+    uint32_t dynamic_overflow_peak() const { return dynOverflowPeak_; }
+    uint32_t range_truncated_count() const { return rangeTruncated_; }
     uint32_t culled_count(MeshSet set) const {
         return lastCulled_[static_cast<int>(set)];
     }
     const PropMesh& mesh(int s) const { return meshes_[s]; }
 
-    // Ranges over the shared buffers, valid after upload_instances(). `r` is a
-    // range number (mesh_range); for the static set it equals the mesh.
     uint32_t     range_count(int r) const {
         return (r >= 0 && r < kMeshRangeCount) ? rangeCount_[r] : 0u;
     }
@@ -126,9 +128,7 @@ public:
 private:
     bool create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
                          const char* shaderDir);
-    // Recompute rangeBase_/rangeCount_ of both sets from their CPU lists.
     void compute_ranges();
-    // Cut one set's ranges inside its own region [regionBase, +cap).
     void cut_set(MeshSet set,
                  const std::array<std::vector<PropInstance>, kMeshCount>& lists,
                  uint32_t regionBase);
@@ -137,7 +137,6 @@ private:
     VkPipelineLayout layout_ = VK_NULL_HANDLE;
     VkPipeline       pipeline_ = VK_NULL_HANDLE;
 
-    // The whole mesh catalog, by number ([ecs/mesh_catalog.h]).
     std::array<PropMesh, kMeshCount> meshes_;
 
     std::array<std::vector<PropInstance>, kMeshCount> cpuInst_;
@@ -145,18 +144,18 @@ private:
     uint32_t overflowDropped_ = 0;
     bool overflowReported_ = false;
 
-    // DYNAMIC set: per-shape lists refilled every frame, its own count and
-    // its own shout; drawn with the same pipeline as the static set.
     std::array<std::vector<PropInstance>, kMeshCount> dynInst_;
     uint32_t dynTotal_ = 0;
+    uint32_t dynOverflowDropped_ = 0;
+    uint32_t dynOverflowPeak_ = 0;
     bool dynOverflowWarned_ = false;
+    uint32_t rangeTruncated_ = 0;
+    bool rangeTruncWarned_ = false;
 
     std::array<uint32_t, kMeshRangeCount> rangeBase_{};
     std::array<uint32_t, kMeshRangeCount> rangeCount_{};
     uint32_t alignInstances_ = 1;
 
-    // ONE shared instance buffer per frame in flight (src + culled), sized by
-    // the two articles together. Per range only the indirect command remains.
     std::array<VulkanBuffer, kMaxFramesInFlight> instBuf_;
     std::array<VulkanBuffer, kMaxFramesInFlight> culledInstBuf_;
     std::array<std::array<VulkanBuffer, kMaxFramesInFlight>, kMeshRangeCount> indirectCmdBufs_;

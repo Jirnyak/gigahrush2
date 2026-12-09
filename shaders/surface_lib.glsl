@@ -53,7 +53,7 @@ vec3 aces_filmic(vec3 lit) {
 }
 
 vec3 display_encode(vec3 lit) {
-    return pow(aces_filmic(lit), vec3(1.0 / kGamma));
+    return pow(max(aces_filmic(lit), vec3(0.0)), vec3(1.0 / kGamma));
 }
 
 float emissive_of_byte(float b) {

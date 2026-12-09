@@ -60,8 +60,7 @@ bool sm_solid(uint ci, ivec3 s) {
     return ((sMasks[ci * 16u + (bit >> 5)] >> (bit & 31u)) & 1u) != 0u;
 }
 
-uint sm_sub_mat(uint ci, ivec3 s) {
-    uint pg = sPageIdx[ci];
+uint sm_sub_mat_pg(uint ci, uint pg, ivec3 s) {
     if (pg == 0xFFFFFFFFu) {
         uint t = sTypes[ci >> 1];
         return (ci & 1u) != 0u ? (t >> 16) & 0xFFFFu : t & 0xFFFFu;
@@ -71,8 +70,13 @@ uint sm_sub_mat(uint ci, ivec3 s) {
     return (bit & 1u) != 0u ? (w >> 16) & 0xFFFFu : w & 0xFFFFu;
 }
 
+uint sm_sub_mat(uint ci, ivec3 s) {
+    return sm_sub_mat_pg(ci, sPageIdx[ci], s);
+}
+
 void sm_cell_medium(inout EyeMedium m, uint ci, vec3 ro, vec3 rd, vec3 rinv,
                     ivec3 stp, vec3 cellLo, float t0, float t1, bool matter) {
+    uint pg = sPageIdx[ci];
     vec3 e = ro + rd * (t0 + 1e-5);
     ivec3 s = clamp(ivec3(floor((e - cellLo) / kSmVoxel)), ivec3(0), ivec3(7));
     vec3 bound = cellLo + (vec3(s) + max(vec3(stp), vec3(0.0))) * kSmVoxel;
@@ -82,15 +86,22 @@ void sm_cell_medium(inout EyeMedium m, uint ci, vec3 ro, vec3 rd, vec3 rinv,
     for (int i = 0; i < 32; ++i) {
         float tNext = min(min(min(sMax.x, sMax.y), sMax.z), t1);
         bool solid = sm_solid(ci, s);
+        uint sm = 0u;
+        bool hasSm = false;
         if (matter && !solid) {
-            uint mm = sm_sub_mat(ci, s);
-            if (mm != 0u && kMatPhase[mm] == 0u)
+            uint mm = sm_sub_mat_pg(ci, pg, s);
+            uint mmi = min(mm, kMatSurfaceCount - 1u);
+            if (mm != 0u && kMatPhase[mmi] == 0u) {
                 solid = true;
-            else if (mm != 0u)
+                sm = mm;
+                hasSm = true;
+            } else if (mm != 0u) {
                 eye_medium_matter(m, mm, tNext - t);
+            }
         }
         if (solid) {
-            uint smi = min(sm_sub_mat(ci, s), kMatSurfaceCount - 1u);
+            if (!hasSm) sm = sm_sub_mat_pg(ci, pg, s);
+            uint smi = min(sm, kMatSurfaceCount - 1u);
             if (eye_medium_glass_mat(smi)) eye_medium_glass(m, smi, tNext - t);
         }
         int axis = sMax.x < sMax.y ? (sMax.x < sMax.z ? 0 : 2)
@@ -103,9 +114,9 @@ void sm_cell_medium(inout EyeMedium m, uint ci, vec3 ro, vec3 rd, vec3 rinv,
     }
 }
 
-// Суб-воксельный DDA внутри одной частичной клетки, t0..t1.
 bool sm_cell_blocked(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp,
                      vec3 cellLo, float t0, float t1, bool hasLightPass) {
+    uint pg = hasLightPass ? sPageIdx[ci] : 0xFFFFFFFFu;
     vec3 e = ro + rd * (t0 + 1e-5);
     ivec3 s = clamp(ivec3(floor((e - cellLo) / kSmVoxel)), ivec3(0), ivec3(7));
     vec3 bound = cellLo + (vec3(s) + max(vec3(stp), vec3(0.0))) * kSmVoxel;
@@ -114,7 +125,7 @@ bool sm_cell_blocked(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp,
     for (int i = 0; i < 32; ++i) {
         if (sm_solid(ci, s) &&
             (!hasLightPass ||
-             kMatLightPass[min(sm_sub_mat(ci, s), kMatSurfaceCount - 1u)] == 0u))
+             kMatLightPass[min(sm_sub_mat_pg(ci, pg, s), kMatSurfaceCount - 1u)] == 0u))
             return true;
         int axis = sMax.x < sMax.y ? (sMax.x < sMax.z ? 0 : 2)
                                    : (sMax.y < sMax.z ? 1 : 2);

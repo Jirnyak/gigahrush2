@@ -59,11 +59,9 @@ std::uint32_t find_mem_type(const VulkanDevice& d, std::uint32_t typeBits,
         if ((typeBits & (1u << i))
             && (mp.memoryTypes[i].propertyFlags & props) == props)
             return i;
-    return 0;
+    return UINT32_MAX;
 }
 
-// SDL3 renamed the SDL2 SDL_Vulkan_GetDrawableSize to the generic
-// SDL_GetWindowSizeInPixels, which reports the true backing-store pixel size.
 void drawable_size(SDL_Window* w, int* pw, int* ph) {
     SDL_GetWindowSizeInPixels(w, pw, ph);
 }
@@ -129,19 +127,22 @@ bool VulkanRenderer::create_render_pass() {
     sub.pDepthStencilAttachment = &depthRef;
 
     VkSubpassDependency deps[2]{};
-    // FRAGMENT_SHADER в src: HDR-таргет один на все кадры, прошлый кадр ещё читает его в пост-пасе
+    // hdrImage и depthImage одни на kMaxFramesInFlight: ждём запись глубины и чтение пост-паса прошлого кадра
     deps[0].srcSubpass = VK_SUBPASS_EXTERNAL;
     deps[0].dstSubpass = 0;
     deps[0].srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
                            | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT
+                           | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT
                            | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
     deps[0].dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
-                           | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
-    deps[0].srcAccessMask = 0;
+                           | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT
+                           | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+    deps[0].srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT
+                            | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT
+                            | VK_ACCESS_SHADER_READ_BIT;
     deps[0].dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT
                             | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
 
-    // Scene -> EXTERNAL: запись цвета видна семплеру пост-паса этого же кадра.
     deps[1].srcSubpass = 0;
     deps[1].dstSubpass = VK_SUBPASS_EXTERNAL;
     deps[1].srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
@@ -219,11 +220,17 @@ bool VulkanRenderer::create_hdr_target() {
 
     VkMemoryRequirements req{};
     vkGetImageMemoryRequirements(dev->device, hdrImage, &req);
+    const std::uint32_t memType = find_mem_type(*dev, req.memoryTypeBits,
+                                                VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    if (memType == UINT32_MAX) {
+        std::fprintf(stderr, "[vk] no DEVICE_LOCAL memory type for HDR target\n");
+        destroy_hdr_target();
+        return false;
+    }
     VkMemoryAllocateInfo ai{};
     ai.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     ai.allocationSize = req.size;
-    ai.memoryTypeIndex = find_mem_type(*dev, req.memoryTypeBits,
-                                       VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    ai.memoryTypeIndex = memType;
     VK_TRY(vkAllocateMemory(dev->device, &ai, nullptr, &hdrMemory));
     hdrTalliedBytes_ = req.size;
     mem_tally("кадр HDR (swapchain-sized)", hdrTalliedBytes_);
@@ -283,11 +290,17 @@ bool VulkanRenderer::create_depth() {
 
     VkMemoryRequirements req{};
     vkGetImageMemoryRequirements(dev->device, depthImage, &req);
+    const std::uint32_t memType = find_mem_type(*dev, req.memoryTypeBits,
+                                                VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    if (memType == UINT32_MAX) {
+        std::fprintf(stderr, "[vk] no DEVICE_LOCAL memory type for depth target\n");
+        destroy_depth();
+        return false;
+    }
     VkMemoryAllocateInfo ai{};
     ai.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     ai.allocationSize = req.size;
-    ai.memoryTypeIndex = find_mem_type(*dev, req.memoryTypeBits,
-                                       VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    ai.memoryTypeIndex = memType;
     VK_TRY(vkAllocateMemory(dev->device, &ai, nullptr, &depthMemory));
     depthTalliedBytes_ = req.size;
     mem_tally("буфер глубины", depthTalliedBytes_);
@@ -557,7 +570,12 @@ bool frame_ok(VkResult r, bool& lost, const char* what) {
 }
 
 bool VulkanRenderer::acquire_frame(SDL_Window* window) {
-    if (imagesInFlight.empty()) {
+    if (deviceLost) return false;
+    int w = 0, h = 0;
+    drawable_size(window, &w, &h);
+    if (w <= 0 || h <= 0) return false;
+
+    if (imagesInFlight.empty() || swapchain_->handle == VK_NULL_HANDLE) {
         if (!recreate(window))
             std::fprintf(stderr, "[vk] пересоздание свапчейна отказало — кадр "
                                  "пропущен, попытка повторится\n");
@@ -579,7 +597,11 @@ bool VulkanRenderer::acquire_frame(SDL_Window* window) {
                                  "(OUT_OF_DATE на acquire)\n");
         return false;
     }
-    if (acq != VK_SUBOPTIMAL_KHR && !frame_ok(acq, deviceLost, "acquire")) return false;
+    if (acq == VK_SUBOPTIMAL_KHR) {
+        framebufferResized = true;
+    } else if (!frame_ok(acq, deviceLost, "acquire")) {
+        return false;
+    }
 
     if (imagesInFlight[currentImageIndex] != VK_NULL_HANDLE)
         if (!frame_ok(vkWaitForFences(dev->device, 1,
@@ -796,9 +818,22 @@ bool VulkanRenderer::end_frame(SDL_Window* window) {
 }
 
 bool VulkanRenderer::recreate(SDL_Window* window) {
+    if (deviceLost) return false;
     int w = 0, h = 0;
     drawable_size(window, &w, &h);
-    if (w == 0 || h == 0) return true; // minimized: retry next frame
+    if (w <= 0 || h <= 0) return true;
+
+    // Проверяем живой extent поверхности ДО сноса старого свапчейна (Alt-Tab / 0x0 на Windows)
+    VkSurfaceCapabilitiesKHR caps{};
+    const VkResult cr =
+        vkGetPhysicalDeviceSurfaceCapabilitiesKHR(dev->physical, dev->surface, &caps);
+    if (cr != VK_SUCCESS) {
+        if (cr == VK_ERROR_DEVICE_LOST) deviceLost = true;
+        return false;
+    }
+    if (caps.currentExtent.width != UINT32_MAX &&
+        (caps.currentExtent.width == 0 || caps.currentExtent.height == 0))
+        return true;
 
     vkDeviceWaitIdle(dev->device);
     destroy_present_semaphores();
@@ -811,7 +846,6 @@ bool VulkanRenderer::recreate(SDL_Window* window) {
     if (!create_depth()) return false;
     if (!create_framebuffers()) return false;
     if (!create_present_semaphores()) return false;
-    // Новый hdrView — дескриптор пост-паса обязан смотреть на него.
     write_post_descriptor();
     currentFrame = 0;
     return true;

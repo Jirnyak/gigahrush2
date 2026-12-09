@@ -125,6 +125,10 @@ QueueFamilies find_queues(VkPhysicalDevice dev, VkSurfaceKHR surface) {
 }
 
 int score_device(const VkPhysicalDeviceProperties& p) {
+    // CullPush = 128 B; raymarch.frag + light grid require >= 12 per-stage SSBOs
+    if (p.limits.maxPushConstantsSize < 128u ||
+        p.limits.maxPerStageDescriptorStorageBuffers < 12u)
+        return -1;
     int s = 0;
     if (p.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) s += 1000;
     else if (p.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU) s += 500;

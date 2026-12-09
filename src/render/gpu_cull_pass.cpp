@@ -190,12 +190,10 @@ void GpuCullPass::record_cull(VkCommandBuffer cmd,
                               VkBuffer outCulledInstanceBuf,
                               VkDeviceSize dstOffsetBytes,
                               VkBuffer outIndirectBuf) noexcept {
-    if (!pipeline_ || instanceCount == 0) return;
+    if (!pipeline_ || instanceCount == 0 || instanceCount >= kCullPassThroughBit) return;
 
-    // 1. Reset instanceCount field (offset 4, 4 bytes) in the indirect command buffer to 0
     vkCmdFillBuffer(cmd, outIndirectBuf, offsetof(GpuDrawIndexedIndirectCommand, instanceCount), sizeof(uint32_t), 0);
 
-    // Barrier: Transfer write -> Compute shader read/write
     VkMemoryBarrier mb1{};
     mb1.sType         = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
     mb1.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
@@ -205,7 +203,6 @@ void GpuCullPass::record_cull(VkCommandBuffer cmd,
                          VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
                          0, 1, &mb1, 0, nullptr, 0, nullptr);
 
-    // 2. Bind compute pipeline and update/bind descriptor set
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline_);
 
     VkDescriptorSet set = descSets_[setHead_ % descSets_.size()];
@@ -249,7 +246,6 @@ void GpuCullPass::record_cull(VkCommandBuffer cmd,
 
     vkCmdPushConstants(cmd, pipelineLayout_, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(CullPush), &push);
 
-    // 4. Dispatch compute kernel
     uint32_t groupX = (instanceCount + 63u) / 64u;
     vkCmdDispatch(cmd, groupX, 1, 1);
 

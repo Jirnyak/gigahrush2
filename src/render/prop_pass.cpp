@@ -317,17 +317,24 @@ void PropPass::clear_instances() {
     for (auto& v : cpuInst_) v.clear();
 }
 
+void PropPass::note_dynamic_overflow(std::uint32_t count) {
+    if (count == 0u) return;
+    dynOverflowDropped_ += count;
+    if (!dynOverflowWarned_) {
+        dynOverflowWarned_ = true;
+        std::fprintf(stderr,
+                     "[prop] DYNAMIC INSTANCE CAP FULL: cap=%u (actor contract=%u, "
+                     "corpse ceiling=%u, parts/body=%u) — excess instances dropped\n",
+                     kMaxBodies, kActorContract, kFrozenCorpseCeiling,
+                     kPartsPerBody);
+    }
+}
+
 bool PropPass::add_dynamic(std::uint16_t mesh, const PropInstance& inst) {
     const int s = static_cast<int>(mesh);
-    if (s >= kMeshCount) return true; // not a catalog mesh: skip
+    if (s >= kMeshCount) return true;
     if (dynTotal_ >= kMaxBodies) {
-        if (!dynOverflowWarned_) {
-            dynOverflowWarned_ = true;
-            std::fprintf(stderr,
-                         "[body] INSTANCE CAP: %u тел не влезли, хвост "
-                         "не рисуется (kMaxBodies)\n",
-                         kMaxBodies);
-        }
+        note_dynamic_overflow(1u);
         return false;
     }
     dynInst_[s].push_back(inst);
@@ -336,6 +343,15 @@ bool PropPass::add_dynamic(std::uint16_t mesh, const PropInstance& inst) {
 }
 
 void PropPass::clear_dynamic() {
+    if (dynOverflowDropped_ > dynOverflowPeak_) {
+        dynOverflowPeak_ = dynOverflowDropped_;
+        std::fprintf(stderr,
+                     "[prop] dynamic cap overflow: dropped %u of %u submitted "
+                     "instances (cap %u)\n",
+                     dynOverflowDropped_, dynTotal_ + dynOverflowDropped_,
+                     kMaxBodies);
+    }
+    dynOverflowDropped_ = 0u;
     dynTotal_ = 0u;
     for (auto& v : dynInst_) v.clear();
 }
@@ -349,12 +365,18 @@ void PropPass::cut_set(MeshSet set,
         base = (base + alignInstances_ - 1u) / alignInstances_ * alignInstances_;
         uint32_t n = static_cast<uint32_t>(lists[s].size());
         if (base > cap) base = cap;
-        if (base + n > cap) {
-            std::fprintf(stderr,
-                         "[prop] set %d mesh %d range truncated %u -> %u by "
-                         "alignment padding at the article cap (%u)\n",
-                         static_cast<int>(set), s, n, cap - base, cap);
-            n = cap - base;
+        const uint32_t avail = cap - base;
+        if (n > avail) {
+            const uint32_t dropped = n - avail;
+            rangeTruncated_ += dropped;
+            if (!rangeTruncWarned_) {
+                rangeTruncWarned_ = true;
+                std::fprintf(stderr,
+                             "[prop] set %d mesh %d range truncated %u -> %u by "
+                             "alignment padding at the article cap (%u)\n",
+                             static_cast<int>(set), s, n, avail, cap);
+            }
+            n = avail;
         }
         const int r = mesh_range(set, s);
         rangeBase_[r]  = regionBase + base;
@@ -364,8 +386,6 @@ void PropPass::cut_set(MeshSet set,
 }
 
 void PropPass::compute_ranges() {
-    // First frame after an overflowing rebuild: report the final numbers ONCE
-    // (add_instance already shouted when the cap was first hit).
     if (overflowDropped_ > 0u && !overflowReported_) {
         std::fprintf(stderr,
                      "[prop] root cap overflow: dropped %u of %u submitted "
@@ -374,6 +394,15 @@ void PropPass::compute_ranges() {
                      kRootPropInstances);
         overflowReported_ = true;
     }
+    if (dynOverflowDropped_ > dynOverflowPeak_) {
+        dynOverflowPeak_ = dynOverflowDropped_;
+        std::fprintf(stderr,
+                     "[prop] dynamic cap overflow: dropped %u of %u submitted "
+                     "instances (cap %u)\n",
+                     dynOverflowDropped_, dynTotal_ + dynOverflowDropped_,
+                     kMaxBodies);
+    }
+    rangeTruncated_ = 0u;
     cut_set(MeshSet::Static, cpuInst_, 0u);
     cut_set(MeshSet::Dynamic, dynInst_, kRootPropInstances);
 }

@@ -1,11 +1,13 @@
 #include "render/imgui_layer.h"
 
+#include "render/render_io.h"
 #include "render/vk_common.h"
 #include "render/vk_device.h"
 
 #include <SDL3/SDL.h>
 #include <cstdio>
 #include <filesystem>
+#include <string>
 #include <system_error>
 
 #include <imgui.h>
@@ -42,6 +44,7 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
         st.GrabRounding = 0.0f;
         st.TabRounding = 0.0f;
         st.WindowBorderSize = 2.0f;
+        st.ChildBorderSize = 1.0f;
         st.FrameBorderSize = 1.0f;
         st.PopupBorderSize = 1.0f;
         st.WindowPadding = ImVec2(10.0f, 8.0f);
@@ -133,6 +136,49 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
         static ImVector<ImWchar> glyphRanges;
         glyphRanges.clear();
         builder.BuildRanges(&glyphRanges);
+        bool fontLoaded = false;
+        auto try_load_font_utf8 = [&](const std::string& utf8Path) -> bool {
+            std::FILE* fp = fopen_utf8(utf8Path, "rb");
+            if (!fp) return false;
+            std::fseek(fp, 0, SEEK_END);
+            const long sz = std::ftell(fp);
+            std::fseek(fp, 0, SEEK_SET);
+            if (sz <= 0 || sz > 32 * 1024 * 1024) {
+                std::fclose(fp);
+                return false;
+            }
+            void* buf = ImGui::MemAlloc(static_cast<std::size_t>(sz));
+            if (!buf) {
+                std::fclose(fp);
+                return false;
+            }
+            const std::size_t rd =
+                std::fread(buf, 1, static_cast<std::size_t>(sz), fp);
+            std::fclose(fp);
+            if (rd != static_cast<std::size_t>(sz)) {
+                ImGui::MemFree(buf);
+                return false;
+            }
+            ImFontConfig cfg{};
+            cfg.FontDataOwnedByAtlas = true;
+            return io.Fonts->AddFontFromMemoryTTF(
+                       buf, static_cast<int>(sz), 15.0f, &cfg,
+                       glyphRanges.Data) != nullptr;
+        };
+        if (const char* base = SDL_GetBasePath(); base && *base != '\0') {
+            std::string root(base);
+            if (root.back() != '/' && root.back() != '\\') root.push_back('/');
+            const char* bundled[] = {
+                "assets/fonts/JetBrainsMono-Regular.ttf",
+                "../Resources/assets/fonts/JetBrainsMono-Regular.ttf",
+            };
+            for (const char* rel : bundled) {
+                if (try_load_font_utf8(root + rel)) {
+                    fontLoaded = true;
+                    break;
+                }
+            }
+        }
         const char* candidates[] = {
             "C:/Windows/Fonts/consola.ttf",
             "C:/Windows/Fonts/tahoma.ttf",
@@ -145,13 +191,14 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
             "/usr/share/fonts/TTF/DejaVuSansMono.ttf",
             "/usr/share/fonts/liberation/LiberationMono-Regular.ttf",
         };
-        bool fontLoaded = false;
-        for (const char* path : candidates) {
-            std::error_code ec;
-            if (std::filesystem::exists(path, ec)) {
-                if (io.Fonts->AddFontFromFileTTF(path, 15.0f, nullptr, glyphRanges.Data)) {
-                    fontLoaded = true;
-                    break;
+        if (!fontLoaded) {
+            for (const char* path : candidates) {
+                std::error_code ec;
+                if (std::filesystem::exists(path, ec)) {
+                    if (io.Fonts->AddFontFromFileTTF(path, 15.0f, nullptr, glyphRanges.Data)) {
+                        fontLoaded = true;
+                        break;
+                    }
                 }
             }
         }
@@ -204,7 +251,8 @@ void ImGuiLayer::begin_frame() {
 void ImGuiLayer::render(VkCommandBuffer cmd) {
     if (!ready_) return;
     ImGui::Render();
-    ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), cmd);
+    if (ImDrawData* dd = ImGui::GetDrawData())
+        ImGui_ImplVulkan_RenderDrawData(dd, cmd);
 }
 
 void ImGuiLayer::destroy() {

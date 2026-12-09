@@ -1,5 +1,6 @@
 #pragma once
 
+#include <climits>
 #include <cstdio>
 #include <filesystem>
 #include <string>
@@ -18,13 +19,15 @@ namespace giga::gpu {
 
 #ifdef _WIN32
 inline std::wstring utf8_to_wide(const std::string& utf8) {
-    if (utf8.empty()) return {};
+    if (utf8.empty() || utf8.size() > static_cast<std::size_t>(INT_MAX))
+        return {};
+    const int srcLen = static_cast<int>(utf8.size());
     const int wlen = MultiByteToWideChar(
-        CP_UTF8, 0, utf8.c_str(), static_cast<int>(utf8.size()), nullptr, 0);
+        CP_UTF8, 0, utf8.c_str(), srcLen, nullptr, 0);
     if (wlen <= 0) return {};
     std::wstring wide(static_cast<std::size_t>(wlen), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(),
-                        static_cast<int>(utf8.size()), wide.data(), wlen);
+    if (MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), srcLen, wide.data(), wlen) <= 0)
+        return {};
     return wide;
 }
 #endif

@@ -50,8 +50,10 @@ void main() {
     vec3 world = nearest_image(inOrigin, pc.camPos.xyz, pc.torus.x) + localPos;
     gl_Position = pc.viewProj * vec4(world, 1.0);
 
-    // Non-uniform scale bends normals by the INVERSE scale (then renormalise).
-    vObjNormal = normalize(inNormal / max(inScale, vec3(1e-4)));
+    vec3 safeScale = mix(inScale, vec3(1e-4), lessThan(abs(inScale), vec3(1e-4)));
+    vec3 nScaled = inNormal / safeScale;
+    float nLenSq = dot(nScaled, nScaled);
+    vObjNormal = nLenSq > 1e-12 ? nScaled * inversesqrt(nLenSq) : vec3(0.0, 0.0, 1.0);
     vObjPos    = objPos;
     vRot       = inRot;
     vColor     = inColor;

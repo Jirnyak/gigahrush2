@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "render/mem_tally.h"
 #include "render/render_io.h"
 #include "render/vk_device.h"
 #include "world/material_props.h"
@@ -16,6 +17,16 @@
 namespace giga::gpu {
 
 namespace {
+
+void destroy_tallied_buffer(const VulkanDevice& dev, VulkanBuffer& buf,
+                            const char* label) {
+    if (buf.buffer != VK_NULL_HANDLE && buf.memory != VK_NULL_HANDLE) {
+        VkMemoryRequirements req{};
+        vkGetBufferMemoryRequirements(dev.device, buf.buffer, &req);
+        mem_untally(label, req.size);
+    }
+    buf.destroy(dev);
+}
 
 bool read_file(const std::string& path, std::vector<char>& out) {
     std::FILE* f = fopen_utf8(path, "rb");
@@ -94,7 +105,7 @@ int particle_pin_sims() {
 }
 
 std::uint64_t fnv1a(const void* data, std::size_t bytes, std::uint64_t h) {
-    const auto* p = static_cast<const unsigned char*>(data);
+    const auto* p = static_cast<const std::uint8_t*>(data);
     for (std::size_t i = 0; i < bytes; ++i) {
         h ^= p[i];
         h *= 1099511628211ull;
@@ -123,17 +134,23 @@ bool VerletPass::init(VulkanDevice* dev, VkRenderPass renderPass,
     if (!elems_.create_host_visible(*dev_,
                                     sizeof(VerletElem) * kMaxAntourageElems,
                                     VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
-                                    "verlet-elems"))
+                                    "verlet-elems")) {
+        destroy();
         return false;
+    }
     if (!bodies_.create_host_visible(*dev_, sizeof(vec4) * kMaxPushBodies,
                                      VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
-                                     "verlet-bodies"))
+                                     "verlet-bodies")) {
+        destroy();
         return false;
+    }
     if (!aux_.create_host_visible(*dev_,
                                   sizeof(VerletParticleAux) * kRootParticles,
                                   VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
-                                  "verlet-particle-aux"))
+                                  "verlet-particle-aux")) {
+        destroy();
         return false;
+    }
 
     VkDescriptorSetLayoutBinding b[6]{};
     b[0].binding = 0; // the point pool (banks back to back)
@@ -934,10 +951,10 @@ void VerletPass::destroy() {
     if (simLayout_) vkDestroyPipelineLayout(d, simLayout_, nullptr);
     if (pool_) vkDestroyDescriptorPool(d, pool_, nullptr);
     if (setLayout_) vkDestroyDescriptorSetLayout(d, setLayout_, nullptr);
-    points_.destroy(*dev_);
-    elems_.destroy(*dev_);
-    bodies_.destroy(*dev_);
-    aux_.destroy(*dev_);
+    destroy_tallied_buffer(*dev_, points_, "verlet-points");
+    destroy_tallied_buffer(*dev_, elems_, "verlet-elems");
+    destroy_tallied_buffer(*dev_, bodies_, "verlet-bodies");
+    destroy_tallied_buffer(*dev_, aux_, "verlet-particle-aux");
     wireDrawPipeline_ = VK_NULL_HANDLE;
     clothDrawPipeline_ = VK_NULL_HANDLE;
     particleDrawPipeline_ = VK_NULL_HANDLE;

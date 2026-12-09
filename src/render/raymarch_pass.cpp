@@ -3,6 +3,7 @@
 #include "render/mem_tally.h"
 #include "render/vk_buffer.h"
 
+#include <cmath>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -81,7 +82,7 @@ mat4 mat4_inverse(const mat4& m) {
 
     float det = a[0] * inv[0] + a[1] * inv[4] + a[2] * inv[8] + a[3] * inv[12];
     mat4 r{};
-    if (det == 0.0f) return mat4_identity(); // degenerate: never with a live camera
+    if (!(std::fabs(det) > 1e-12f)) return mat4_identity();
     det = 1.0f / det;
     for (int i = 0; i < 16; ++i) r.m[i] = inv[i] * det;
     return r;
@@ -615,10 +616,9 @@ void RaymarchPass::record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
                                 VkExtent2D fullExtent) {
     if (!ready() || halfPipeline_ == VK_NULL_HANDLE) return;
     if (eyeCount == 0 || eyeCount > static_cast<std::uint32_t>(kStereoEyes)) return;
+    if (fullExtent.width == 0 || fullExtent.height == 0) return;
     sync_pool_binding();
-    // Полразрешения ВЫВОДИТСЯ из кадра (настройки графики меняют разрешение —
-    // цели следуют за ним; смена редка, waitIdle честнее пула в полёте).
-    const VkExtent2D he{(fullExtent.width + 1) / 2, (fullExtent.height + 1) / 2};
+    const VkExtent2D he{(fullExtent.width + 1u) / 2u, (fullExtent.height + 1u) / 2u};
     if (he.width != halfExtent_.width || he.height != halfExtent_.height) {
         vkDeviceWaitIdle(dev_->device);
         destroy_half_targets();
@@ -649,6 +649,7 @@ void RaymarchPass::record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
 
     for (std::uint32_t e = 0; e < eyeCount; ++e) {
         MarchUbo* u = static_cast<MarchUbo*>(ubo_[f][e].mapped);
+        if (!u) continue;
         u->invViewProj = mat4_inverse(pushes[e].viewProj);
         u->timeParams = vec4{pushes[e].torus.w, pushes[e].torus.z,
                              static_cast<float>(skipMask), 0.0f};
@@ -687,6 +688,7 @@ void RaymarchPass::record(VkCommandBuffer cmd, std::uint32_t frameIndex,
         eye < static_cast<std::uint32_t>(kStereoEyes) ? eye : 0u;
 
     MarchUbo* u = static_cast<MarchUbo*>(ubo_[f][e].mapped);
+    if (!u) return;
     u->invViewProj = mat4_inverse(push.viewProj);
     u->timeParams = vec4{push.torus.w, push.torus.z,
                          static_cast<float>(raster_skip_mask()), 0.0f};

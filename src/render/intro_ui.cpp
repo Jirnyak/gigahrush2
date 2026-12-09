@@ -120,7 +120,7 @@ static void collide(IntroFx& s, float w, float h) {
     const int gw = static_cast<int>((w + off * 2.0f) * inv) + 2;
     const int gh = static_cast<int>((h + off * 2.0f) * inv) + 2;
     if (gw < 1 || gh < 1) return;
-    s.gridHead.assign(static_cast<std::size_t>(gw) * gh, -1);
+    s.gridHead.assign(static_cast<std::size_t>(gw) * static_cast<std::size_t>(gh), -1);
     s.gridNext.assign(s.cells.size(), -1);
     s.hot.assign(s.cells.size(), 0);
 
@@ -141,7 +141,9 @@ static void collide(IntroFx& s, float w, float h) {
             static_cast<int>((s.cells[i].x + off) * inv), 0, gw - 1);
         const int gy = std::clamp(
             static_cast<int>((s.cells[i].y + off) * inv), 0, gh - 1);
-        const std::size_t b = static_cast<std::size_t>(gy) * gw + gx;
+        const std::size_t b =
+            static_cast<std::size_t>(gy) * static_cast<std::size_t>(gw) +
+            static_cast<std::size_t>(gx);
         s.gridNext[i] = s.gridHead[b];
         s.gridHead[b] = static_cast<int>(i);
     }
@@ -159,7 +161,9 @@ static void collide(IntroFx& s, float w, float h) {
             for (int ox = -1; ox <= 1; ++ox) {
                 const int nx = gx + ox;
                 if (nx < 0 || nx >= gw) continue;
-                for (int j = s.gridHead[static_cast<std::size_t>(ny) * gw + nx];
+                for (int j = s.gridHead[static_cast<std::size_t>(ny) *
+                                            static_cast<std::size_t>(gw) +
+                                        static_cast<std::size_t>(nx)];
                      j >= 0; j = s.gridNext[static_cast<std::size_t>(j)]) {
                     if (j <= static_cast<int>(i)) continue;  // пара один раз
                     if (!s.hot[i] && !s.hot[static_cast<std::size_t>(j)])
@@ -246,12 +250,12 @@ static void step_scatter(IntroFx& s, float w, float h) {
 
     s.tape.resize(static_cast<std::size_t>(s.tapeSteps + 1) *
                   s.cells.size() * 2);
-    short* row = &s.tape[static_cast<std::size_t>(s.tapeSteps) *
-                         s.cells.size() * 2];
+    std::int16_t* row = &s.tape[static_cast<std::size_t>(s.tapeSteps) *
+                                s.cells.size() * 2];
     for (std::size_t i = 0; i < s.cells.size(); ++i) {
-        row[i * 2 + 0] = static_cast<short>(
+        row[i * 2 + 0] = static_cast<std::int16_t>(
             std::clamp(s.cells[i].x, -3000.0f, 3000.0f));
-        row[i * 2 + 1] = static_cast<short>(
+        row[i * 2 + 1] = static_cast<std::int16_t>(
             std::clamp(s.cells[i].y, -3000.0f, 3000.0f));
     }
     ++s.tapeSteps;
@@ -296,8 +300,8 @@ void IntroFx::build_logo(float w, float h) {
     }
 
     for (int i = 0; i < kScatterSteps; ++i) step_scatter(*this, w, h);
-    const short* row = &tape[static_cast<std::size_t>(tapeSteps - 1) *
-                             cells.size() * 2];
+    const std::int16_t* row = &tape[static_cast<std::size_t>(tapeSteps - 1) *
+                                    cells.size() * 2];
     for (std::size_t i = 0; i < cells.size(); ++i) {
         cells[i].x = static_cast<float>(row[i * 2 + 0]);
         cells[i].y = static_cast<float>(row[i * 2 + 1]);
@@ -353,6 +357,7 @@ void IntroFx::retarget_title(float w, float h) {
 }
 
 bool IntroFx::step_draw(ImDrawList* dl, float w, float h, float dt) {
+    if (!dl || w < 1.0f || h < 1.0f) return false;
     if (!builtLogo) build_logo(w, h);
     if (lastW > 0.0f && (std::abs(w - lastW) > 0.5f ||
                          std::abs(h - lastH) > 0.5f)) {
@@ -360,7 +365,7 @@ bool IntroFx::step_draw(ImDrawList* dl, float w, float h, float dt) {
         else build_logo(w, h);
     }
     lastW = w; lastH = h;
-    if (dt > 0.05f) dt = 0.05f;
+    dt = std::clamp(dt, 0.0f, 0.05f);
     phaseTime += dt;
     drawPx += (targetPx - drawPx) * std::min(1.0f, dt * 4.0f);
 
@@ -425,15 +430,17 @@ bool IntroFx::step_draw(ImDrawList* dl, float w, float h, float dt) {
                     continue;
                 }
                 onTape = true;
-                // Позиция ИНТЕРПОЛИРУЕТСЯ между кадрами ленты: целочисленный
-                // индекс при дробной скорости отмотки давал рывки.
                 const int f0 = static_cast<int>(c.cur);
                 const int f1 = std::min(tapeSteps - 1, f0 + 1);
                 const float t = c.cur - static_cast<float>(f0);
-                const short* a = &tape[static_cast<std::size_t>(f0) * n * 2];
-                const short* b = &tape[static_cast<std::size_t>(f1) * n * 2];
-                c.x = a[i * 2 + 0] * (1.0f - t) + b[i * 2 + 0] * t;
-                c.y = a[i * 2 + 1] * (1.0f - t) + b[i * 2 + 1] * t;
+                const std::int16_t* a =
+                    &tape[static_cast<std::size_t>(f0) * n * 2];
+                const std::int16_t* b =
+                    &tape[static_cast<std::size_t>(f1) * n * 2];
+                c.x = static_cast<float>(a[i * 2 + 0]) * (1.0f - t) +
+                      static_cast<float>(b[i * 2 + 0]) * t;
+                c.y = static_cast<float>(a[i * 2 + 1]) * (1.0f - t) +
+                      static_cast<float>(b[i * 2 + 1]) * t;
                 c.vx = c.vy = 0.0f;
             }
         }
@@ -452,9 +459,9 @@ bool IntroFx::step_draw(ImDrawList* dl, float w, float h, float dt) {
         float lit = 1.0f - std::min(1.0f, std::sqrt(dist2) / 190.0f);
         ImU32 base = c.word == 1 ? kColBottom : kColTop;
         if (c.word == 2) { base = kColDrift; lit = 0.22f; }
-        const int br = (base >> IM_COL32_R_SHIFT) & 0xFF;
-        const int bg = (base >> IM_COL32_G_SHIFT) & 0xFF;
-        const int bb = (base >> IM_COL32_B_SHIFT) & 0xFF;
+        const int br = static_cast<int>((base >> IM_COL32_R_SHIFT) & 0xFFu);
+        const int bg = static_cast<int>((base >> IM_COL32_G_SHIFT) & 0xFFu);
+        const int bb = static_cast<int>((base >> IM_COL32_B_SHIFT) & 0xFFu);
         const int rr = 52 + static_cast<int>((br - 52) * lit);
         const int gg = 40 + static_cast<int>((bg - 40) * lit);
         const int bl = 36 + static_cast<int>((bb - 36) * lit);

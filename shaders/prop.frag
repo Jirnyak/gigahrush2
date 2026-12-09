@@ -120,10 +120,11 @@ const uint kSkipMeshMed = 1u << 9u;
 
 void main() {
     const uint skip = uint(pc.camPos.w + 0.5);
-    vec3 nObj = normalize(vObjNormal);
+    float nObjLenSq = dot(vObjNormal, vObjNormal);
+    vec3 nObj = nObjLenSq > 1e-12 ? vObjNormal * inversesqrt(nObjLenSq) : vec3(0.0, 0.0, 1.0);
     MatLook look;
     if ((skip & kSkipMeshMat) != 0u) {
-        look.albedo = pow(vColor, vec3(kGamma));
+        look.albedo = pow(max(vColor, vec3(0.0)), vec3(kGamma));
         look.n = nObj;
         look.roughness = kMatRoughness[min(vMat, kMatSurfaceCount - 1u)];
     } else {
@@ -133,7 +134,7 @@ void main() {
     vec3 albedo = look.albedo;
     uint lookLayer = vLook & 0xFFFFu;
     if (lookLayer != 0u && lookLayer <= kAtlasLayers)
-        albedo = pow(look_albedo(lookLayer), vec3(kGamma));
+        albedo = pow(max(look_albedo(lookLayer), vec3(0.0)), vec3(kGamma));
 
     vec3 toCam = pc.camPos.xyz - vWorldPos;
     float d = length(toCam);

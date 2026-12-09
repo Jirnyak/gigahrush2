@@ -228,7 +228,7 @@ MatLook material_look(uint mat, vec3 baseDisplay, vec3 P, vec3 nGeom) {
     MatLook o;
     o.n = nGeom;
     o.roughness = clamp(kMatRoughness[id] + (g - 0.5) * kRoughGrain, 0.05, 0.98);
-    vec3 base = pow(baseDisplay, vec3(kGamma));
+    vec3 base = pow(max(baseDisplay, vec3(0.0)), vec3(kGamma));
 
 #ifdef GIGA_ALBEDO_ARRAY
     uint t = kMatTex[id];
@@ -237,14 +237,16 @@ MatLook material_look(uint mat, vec3 baseDisplay, vec3 P, vec3 nGeom) {
         vec3 tuv = vec3(uv * tile, float(t));
         vec2 gx = duvX * tile;
         vec2 gy = duvY * tile;
-        o.albedo = base * textureGrad(uAlbedo, tuv, gx, gy).rgb / kTexMeanLin[t];
+        o.albedo = base * textureGrad(uAlbedo, tuv, gx, gy).rgb / max(kTexMeanLin[t], 1e-4);
         vec3 mapN = textureGrad(uNormal, tuv, gx, gy).xyz * 2.0 - 1.0;
         vec3 dp2perp = cross(dpY, nGeom);
         vec3 dp1perp = cross(nGeom, dpX);
         vec3 T = dp2perp * gx.x + dp1perp * gy.x;
         vec3 B = dp2perp * gx.y + dp1perp * gy.y;
         float invmax = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-8));
-        o.n = normalize(mat3(T * invmax, B * invmax, nGeom) * mapN);
+        vec3 worldN = mat3(T * invmax, B * invmax, nGeom) * mapN;
+        float wnLenSq = dot(worldN, worldN);
+        o.n = wnLenSq > 1e-12 ? worldN * inversesqrt(wnLenSq) : nGeom;
         o.roughness = textureGrad(uRoughness, tuv, gx, gy).r;
         return o;
     }

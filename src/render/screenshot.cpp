@@ -4,6 +4,7 @@
 #include <cstring>
 #include <vector>
 
+#include "render/mem_tally.h"
 #include "render/render_io.h"
 #include "render/vk_device.h"
 #include "render/vk_renderer.h"
@@ -14,8 +15,6 @@ namespace giga::gpu {
 namespace {
 
 std::uint32_t crc32_of(const std::uint8_t* p, std::size_t n, std::uint32_t crc) {
-    // Table-free CRC-32. Eight shifts per byte is slower than a table and this runs
-    // once per screenshot, so the table would be 1 KB of static data for nothing.
     crc = ~crc;
     for (std::size_t i = 0; i < n; ++i) {
         crc ^= p[i];
@@ -76,25 +75,25 @@ std::vector<std::uint8_t> zlib_stored(const std::vector<std::uint8_t>& raw) {
 
 bool write_png(const char* path, std::uint32_t w, std::uint32_t h,
                const std::vector<std::uint8_t>& rgb) {
-    // PNG scanlines are prefixed with a filter byte; 0 means "none".
+    if (!path || !*path) return false;
     std::vector<std::uint8_t> raw;
-    raw.reserve(static_cast<std::size_t>(h) * (1 + 3 * w));
+    raw.reserve(static_cast<std::size_t>(h) * (1 + 3 * static_cast<std::size_t>(w)));
     for (std::uint32_t y = 0; y < h; ++y) {
         raw.push_back(0);
         const std::size_t row = static_cast<std::size_t>(y) * w * 3;
         raw.insert(raw.end(), rgb.begin() + static_cast<std::ptrdiff_t>(row),
-                   rgb.begin() + static_cast<std::ptrdiff_t>(row + w * 3));
+                   rgb.begin() + static_cast<std::ptrdiff_t>(row + static_cast<std::size_t>(w) * 3));
     }
 
     std::vector<std::uint8_t> png = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
     std::vector<std::uint8_t> ihdr;
     be32(ihdr, w);
     be32(ihdr, h);
-    ihdr.push_back(8);   // bit depth
-    ihdr.push_back(2);   // colour type 2 = truecolour RGB
-    ihdr.push_back(0);   // deflate
-    ihdr.push_back(0);   // no filter
-    ihdr.push_back(0);   // no interlace
+    ihdr.push_back(8);
+    ihdr.push_back(2);
+    ihdr.push_back(0);
+    ihdr.push_back(0);
+    ihdr.push_back(0);
     chunk(png, "IHDR", ihdr);
     chunk(png, "IDAT", zlib_stored(raw));
     chunk(png, "IEND", {});
@@ -102,8 +101,21 @@ bool write_png(const char* path, std::uint32_t w, std::uint32_t h,
     std::FILE* fh = fopen_utf8(path, "wb");
     if (!fh) return false;
     const std::size_t wrote = std::fwrite(png.data(), 1, png.size(), fh);
-    std::fclose(fh);
-    return wrote == png.size();
+    const bool closed = std::fclose(fh) == 0;
+    return wrote == png.size() && closed;
+}
+
+void release_capture(const VulkanDevice& dev, Capture& cap) {
+    if (dev.device != VK_NULL_HANDLE) {
+        if (cap.memory != VK_NULL_HANDLE) {
+            if (cap.allocBytes != 0)
+                mem_untally("screenshot staging", cap.allocBytes);
+            vkFreeMemory(dev.device, cap.memory, nullptr);
+        }
+        if (cap.buffer != VK_NULL_HANDLE)
+            vkDestroyBuffer(dev.device, cap.buffer, nullptr);
+    }
+    cap = Capture{};
 }
 
 std::uint32_t find_memory(const VulkanDevice& dev, std::uint32_t typeBits,
@@ -120,11 +132,23 @@ std::uint32_t find_memory(const VulkanDevice& dev, std::uint32_t typeBits,
 } // namespace
 
 bool capture_request(VulkanDevice& dev, VulkanRenderer& ren, Capture& cap) {
+    if (dev.device == VK_NULL_HANDLE) return false;
+    if (cap.buffer != VK_NULL_HANDLE || cap.memory != VK_NULL_HANDLE) {
+        ren.clear_capture();
+        release_capture(dev, cap);
+    }
     const VulkanSwapchain& sc = ren.swap();
-    if (sc.images.empty()) return false;
+    if (sc.images.empty() || !sc.supportsTransferSrc) {
+        if (!sc.images.empty() && !sc.supportsTransferSrc)
+            std::fprintf(stderr, "screenshot: swapchain lacks TRANSFER_SRC_BIT\n");
+        return false;
+    }
     cap.width = sc.extent.width;
     cap.height = sc.extent.height;
-    if (cap.width == 0 || cap.height == 0) return false;
+    if (cap.width == 0 || cap.height == 0) {
+        cap = Capture{};
+        return false;
+    }
 
     switch (sc.format) {
         case VK_FORMAT_B8G8R8A8_UNORM:
@@ -134,6 +158,7 @@ bool capture_request(VulkanDevice& dev, VulkanRenderer& ren, Capture& cap) {
         default:
             std::fprintf(stderr, "screenshot: unsupported swapchain format %d\n",
                          static_cast<int>(sc.format));
+            cap = Capture{};
             return false;
     }
 
@@ -143,8 +168,10 @@ bool capture_request(VulkanDevice& dev, VulkanRenderer& ren, Capture& cap) {
     bci.size = bytes;
     bci.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
     bci.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-    if (vkCreateBuffer(dev.device, &bci, nullptr, &cap.buffer) != VK_SUCCESS)
+    if (vkCreateBuffer(dev.device, &bci, nullptr, &cap.buffer) != VK_SUCCESS) {
+        cap = Capture{};
         return false;
+    }
 
     VkMemoryRequirements mr{};
     vkGetBufferMemoryRequirements(dev.device, cap.buffer, &mr);
@@ -153,8 +180,7 @@ bool capture_request(VulkanDevice& dev, VulkanRenderer& ren, Capture& cap) {
                     VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
                         VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
     if (type == UINT32_MAX) {
-        vkDestroyBuffer(dev.device, cap.buffer, nullptr);
-        cap.buffer = VK_NULL_HANDLE;
+        release_capture(dev, cap);
         return false;
     }
     VkMemoryAllocateInfo mai{};
@@ -162,11 +188,15 @@ bool capture_request(VulkanDevice& dev, VulkanRenderer& ren, Capture& cap) {
     mai.allocationSize = mr.size;
     mai.memoryTypeIndex = type;
     if (vkAllocateMemory(dev.device, &mai, nullptr, &cap.memory) != VK_SUCCESS) {
-        vkDestroyBuffer(dev.device, cap.buffer, nullptr);
-        cap.buffer = VK_NULL_HANDLE;
+        release_capture(dev, cap);
         return false;
     }
-    vkBindBufferMemory(dev.device, cap.buffer, cap.memory, 0);
+    cap.allocBytes = mr.size;
+    mem_tally("screenshot staging", cap.allocBytes);
+    if (vkBindBufferMemory(dev.device, cap.buffer, cap.memory, 0) != VK_SUCCESS) {
+        release_capture(dev, cap);
+        return false;
+    }
     ren.request_capture(cap.buffer, sc.extent);
     return true;
 }
@@ -175,8 +205,6 @@ bool capture_save(VulkanDevice& dev, VulkanRenderer& ren, Capture& cap,
                   const char* path) {
     bool ok = false;
     if (cap.buffer != VK_NULL_HANDLE && ren.capture_done()) {
-        // vkDeviceWaitIdle rather than a fence: this runs once per process, and
-        // threading a fence handle out through the renderer's API buys nothing.
         vkDeviceWaitIdle(dev.device);
         const VkDeviceSize bytes =
             static_cast<VkDeviceSize>(cap.width) * cap.height * 4;
@@ -200,9 +228,7 @@ bool capture_save(VulkanDevice& dev, VulkanRenderer& ren, Capture& cap,
         }
     }
     ren.clear_capture();
-    if (cap.memory) vkFreeMemory(dev.device, cap.memory, nullptr);
-    if (cap.buffer) vkDestroyBuffer(dev.device, cap.buffer, nullptr);
-    cap = Capture{};
+    release_capture(dev, cap);
     return ok;
 }
 

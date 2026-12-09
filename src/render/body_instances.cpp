@@ -5,11 +5,15 @@
 
 #include "core/wrap.h"
 #include "ecs/components.h"
+#include "game/mob_table.h"
 #include "game/prop_system.h"
 #include "render/prop_pass.h"
 #include "world/types.h"
 
 namespace giga::gpu {
+
+static_assert(kActorContract == static_cast<std::uint32_t>(game::kMobBudgetCap),
+              "render kActorContract must stay locked to sim kMobBudgetCap");
 
 namespace {
 
@@ -36,10 +40,7 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
 
     auto view = reg.view<const Transform, const AABB, const Renderable>();
     for (auto e : view) {
-        // Don't draw the viewer's own body: it would fill the first-person view.
         if (reg.all_of<CameraTag>(e)) continue;
-        // Static furniture is the static set's ([jirnyak.md] section 18).
-        // Detached props drop StaticPropTag for DynamicBodyTag and land here.
         if (reg.all_of<StaticPropTag>(e)) continue;
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
@@ -55,13 +56,22 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
             const float lim = fogEnd + std::fabs(half.x) + std::fabs(half.y) + std::fabs(half.z) + 0.1f;
             if (!(distSq <= lim * lim)) continue;
         }
+
+        const auto* bp = reg.try_get<BodyParts>(e);
+        const bool hasParts = bp != nullptr && bp->count != 0;
+        if (out.dynamic_full()) {
+            const std::uint32_t needed =
+                hasParts ? static_cast<std::uint32_t>(std::min(bp->count, kMaxBodyParts))
+                         : 1u;
+            out.note_dynamic_overflow(needed);
+            continue;
+        }
         ++bodies;
 
         PropInstance inst{};
         inst.color = view.get<const Renderable>(e).color;
 
-        if (const auto* bp = reg.try_get<BodyParts>(e);
-            bp != nullptr && bp->count != 0) {
+        if (hasParts) {
             const vec3 shift = c - tr.pos;
             const Appearance* ap = reg.try_get<Appearance>(e);
             const std::uint8_t partCount = std::min(bp->count, kMaxBodyParts);
@@ -70,9 +80,13 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
                 stamp_look(inst, ap, p.layer);
                 inst.origin = p.pos + shift;
                 inst.rot = p.q;
-                inst.scale = p.half * 2.0f; // the unit mesh spans +-0.5
-                if (!out.add_dynamic(p.mesh, inst))
-                    return bodies;
+                inst.scale = p.half * 2.0f;
+                if (!out.add_dynamic(p.mesh, inst)) {
+                    const std::uint32_t rem =
+                        static_cast<std::uint32_t>(partCount - i - 1u);
+                    out.note_dynamic_overflow(rem);
+                    break;
+                }
             }
             continue;
         }
@@ -84,8 +98,6 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
             inst.rot = rb->q;
             isSphere = !reg.all_of<ContactForm>(e);
         }
-        // The mesh the birth door named (И5б-3: the prop's row, the plan's
-        // segment); none — the form of the physics, as before.
         const Renderable& rr = view.get<const Renderable>(e);
         const std::uint16_t named = rr.mesh;
         stamp_look(inst, reg.try_get<Appearance>(e), rr.layer);
@@ -95,8 +107,7 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
         }
         const std::uint16_t mesh =
             named != kMeshNone ? named : (isSphere ? kMeshSphere : kMeshBox);
-        if (!out.add_dynamic(mesh, inst))
-            return bodies;
+        out.add_dynamic(mesh, inst);
     }
     return bodies;
 }

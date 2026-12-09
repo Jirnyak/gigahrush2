@@ -138,7 +138,8 @@ void surface_light(vec3 P, vec3 N, vec3 viewDir, float specPow,
         if (hvLenSq > 1e-8) {
             vec3 H = hv * inversesqrt(hvLenSq);
             float ndoth = max(dot(N, H), 0.0);
-            outSpecular += lightCol * (pow(ndoth, specPow) * specIntensity);
+            if (ndoth > 0.0)
+                outSpecular += lightCol * (pow(ndoth, specPow) * specIntensity);
         }
     }
 }

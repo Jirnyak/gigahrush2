@@ -12,13 +12,12 @@ struct VulkanRenderer;
 struct Capture {
     VkBuffer buffer = VK_NULL_HANDLE;
     VkDeviceMemory memory = VK_NULL_HANDLE;
+    VkDeviceSize allocBytes = 0;
     std::uint32_t width = 0;
     std::uint32_t height = 0;
     bool bgr = false;
 };
 
-// Allocate a host-visible staging buffer and ask the renderer to fill it on its next
-// end_frame. Returns false and touches nothing on failure.
 bool capture_request(VulkanDevice& dev, VulkanRenderer& ren, Capture& cap);
 
 bool capture_save(VulkanDevice& dev, VulkanRenderer& ren, Capture& cap,
