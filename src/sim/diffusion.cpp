@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -49,7 +50,17 @@ inline bool face_open(const MacroGrid& g, int x, int y, int z, int axis) {
 }
 
 inline int cell_of(float coord) {
-    return wrap_macro(static_cast<int>(coord / kCellSize));
+    if (!std::isfinite(coord)) return 0;
+    if (std::fabs(coord) > 1e8f) coord = wrapf(coord, kWorldExtent);
+    return wrap_macro(static_cast<int>(std::floor(coord / kCellSize)));
+}
+
+inline void set_bit(std::vector<std::uint64_t>& words, std::size_t i, bool on) {
+    const std::uint64_t bit = 1ull << (i & 63);
+    if (on)
+        words[i >> 6] |= bit;
+    else
+        words[i >> 6] &= ~bit;
 }
 
 template <class FaceFn>
@@ -108,16 +119,25 @@ void diffusion_refresh_walkable(const MacroGrid& grid, DiffusionScratch& scratch
 
 void diffusion_mark_cell(const MacroGrid& grid, DiffusionScratch& scratch, int x, int y,
                          int z) {
-    if (scratch.open.empty()) return; // nothing built yet — nothing to patch
+    if (!scratch.walkable_ready()) return;
     const int cx = wrap_macro(x);
     const int cy = wrap_macro(y);
     const int cz = wrap_macro(z);
     const std::size_t i = macro_index(cx, cy, cz);
-    const std::uint64_t bit = 1ull << (i & 63);
-    if (cell_open(grid, cx, cy, cz))
-        scratch.open[i >> 6] |= bit;
-    else
-        scratch.open[i >> 6] &= ~bit;
+    const bool isOpen = cell_open(grid, cx, cy, cz);
+    set_bit(scratch.open, i, isOpen);
+    set_bit(scratch.faceX, i, isOpen && face_open(grid, cx, cy, cz, 0));
+    set_bit(scratch.faceY, i, isOpen && face_open(grid, cx, cy, cz, 1));
+    set_bit(scratch.faceZ, i, isOpen && face_open(grid, cx, cy, cz, 2));
+    const int mx = wrap_macro(cx - 1);
+    const int my = wrap_macro(cy - 1);
+    const int mz = wrap_macro(cz - 1);
+    set_bit(scratch.faceX, macro_index(mx, cy, cz),
+            cell_open(grid, mx, cy, cz) && face_open(grid, mx, cy, cz, 0));
+    set_bit(scratch.faceY, macro_index(cx, my, cz),
+            cell_open(grid, cx, my, cz) && face_open(grid, cx, my, cz, 1));
+    set_bit(scratch.faceZ, macro_index(cx, cy, mz),
+            cell_open(grid, cx, cy, mz) && face_open(grid, cx, cy, mz, 2));
 }
 
 void diffusion_on_floor_built(World& world, DiffusionScratch& scratch,
@@ -129,6 +149,7 @@ void diffusion_on_floor_built(World& world, DiffusionScratch& scratch,
 
 float diffusion_add(World& world, int x, int y, int z, float amount,
                     const std::string& field) {
+    if (!std::isfinite(amount)) return 0.0f;
     const int cx = wrap_macro(x);
     const int cy = wrap_macro(y);
     const int cz = wrap_macro(z);
@@ -137,12 +158,14 @@ float diffusion_add(World& world, int x, int y, int z, float amount,
     Field<float>& f = world.fields().get_or_create<float>(field, 0.0f);
     float& cell = f.at(cx, cy, cz);
     cell += amount;
-    if (cell < 0.0f) cell = 0.0f; // a negative level has no meaning for any consumer
+    if (!std::isfinite(cell) || cell < 0.0f) cell = 0.0f;
     return cell;
 }
 
 float diffusion_add_at(World& world, vec3 pos, float amount,
                        const std::string& field) {
+    if (!std::isfinite(pos.x) || !std::isfinite(pos.y) || !std::isfinite(pos.z))
+        return 0.0f;
     return diffusion_add(world, cell_of(pos.x), cell_of(pos.y), cell_of(pos.z), amount,
                          field);
 }
@@ -168,9 +191,12 @@ DiffusionStep diffusion_step(World& world, DiffusionScratch& scratch,
     const std::uint64_t* __restrict faceYp = scratch.faceY.data();
     const std::uint64_t* __restrict faceZp = scratch.faceZ.data();
 
-    const float rate = std::clamp(params.rate, 0.0f, kDiffusionMaxRate);
-    const float keep = 1.0f - std::clamp(params.decay, 0.0f, 1.0f);
-    const float minLevel = params.minLevel;
+    const float rate = std::isfinite(params.rate)
+        ? std::clamp(params.rate, 0.0f, kDiffusionMaxRate) : 0.0f;
+    const float keep = 1.0f - (std::isfinite(params.decay)
+        ? std::clamp(params.decay, 0.0f, 1.0f) : 0.0f);
+    const float minLevel = (std::isfinite(params.minLevel) && params.minLevel > 0.0f)
+        ? params.minLevel : 0.0f;
 
     // Пропуск честен, пока стенсил читает лишь группу и 6 соседних: все нули ⇒ ровно +0.0f
     std::uint64_t* __restrict hot = scratch.hotGroups.data();
@@ -227,7 +253,7 @@ DiffusionStep diffusion_step(World& world, DiffusionScratch& scratch,
                 if (bit_open(faceZp, i + zm)) acc += rzm[x] - c;
                 if (bit_open(faceZp, i)) acc += rzp[x] - c;
                 float next = (c + rate * acc) * keep;
-                if (next < minLevel) next = 0.0f;
+                if (!(next >= minLevel) || !std::isfinite(next)) next = 0.0f;
                 rd[x] = next;
                 total += static_cast<double>(next);
                 if (next > 0.0f) ++live;
@@ -265,7 +291,7 @@ DiffusionStep diffusion_step(World& world, DiffusionScratch& scratch,
                     if ((fzm >> b) & 1ull) acc += rzm[x] - c;
                     if ((fzp >> b) & 1ull) acc += rzp[x] - c;
                     float next = (c + rate * acc) * keep;
-                    if (next < minLevel) next = 0.0f;
+                    if (!(next >= minLevel) || !std::isfinite(next)) next = 0.0f;
                     rd[x] = next;
                     total += static_cast<double>(next);
                     // next is either exactly 0 or >= minLevel after the clamp above, so
@@ -340,8 +366,8 @@ float diffusion_driver_add(DiffusionDriver& driver, World& world, int x, int y, 
 
 float diffusion_driver_add_at(DiffusionDriver& driver, World& world, vec3 pos,
                               float amount, const std::string& field) {
-    // Through diffusion_driver_add rather than beside it, so the arming rule above has
-    // one implementation and the two entry points cannot drift on it.
+    if (!std::isfinite(pos.x) || !std::isfinite(pos.y) || !std::isfinite(pos.z))
+        return 0.0f;
     return diffusion_driver_add(driver, world, cell_of(pos.x), cell_of(pos.y),
                                 cell_of(pos.z), amount, field);
 }

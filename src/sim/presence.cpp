@@ -1,5 +1,6 @@
 #include "sim/presence.h"
 
+#include <cmath>
 #include <cstdio>
 #include <limits>
 
@@ -53,6 +54,11 @@ void presence_set_centers(const vec3* centers, std::uint32_t n) {
     g_centerCount = 0;
     if (!centers) return;
     for (std::uint32_t i = 0; i < n; ++i) {
+        if (!std::isfinite(centers[i].x) || !std::isfinite(centers[i].y) ||
+            !std::isfinite(centers[i].z)) {
+            ++g_centersDropped;
+            continue;
+        }
         if (g_centerCount >= kMaxPresenceCenters) {
             ++g_centersDropped; // печатается presence_report — молча не режем
             continue;
@@ -71,13 +77,20 @@ PresenceId presence_register(const PresenceRegistration& reg) {
                      "отчёте и есть доказательство, что регистрация законна.\n");
         return kInvalidPresenceId;
     }
-    if (!(reg.cost_per_item_us > 0.0f)) {
+    if (!(reg.cost_per_item_us > 0.0f) || !std::isfinite(reg.cost_per_item_us)) {
         std::fprintf(stderr,
                      "[presence] ОТКАЗ '%s': cost_per_item_us = %.3f. Цена "
                      "штуки обязана быть ЗАМЕРОМ: ноль даёт N = ∞, то есть "
                      "'бюджета нет', одетое в язык бюджета. Померь свой проход "
                      "и назови сцену.\n",
                      reg.name, static_cast<double>(reg.cost_per_item_us));
+        return kInvalidPresenceId;
+    }
+    if (!(reg.budget_ms >= 0.0f) || !std::isfinite(reg.budget_ms)) {
+        std::fprintf(stderr,
+                     "[presence] ОТКАЗ '%s': budget_ms = %.3f — бюджет обязан "
+                     "быть конечным и неотрицательным.\n",
+                     reg.name, static_cast<double>(reg.budget_ms));
         return kInvalidPresenceId;
     }
     if (reg.cost_source == nullptr || *reg.cost_source == '\0') {
@@ -105,7 +118,12 @@ PresenceId presence_register(const PresenceRegistration& reg) {
     c.cls = reg.cls;
     c.budgetMs = reg.budget_ms;
     c.costUs = reg.cost_per_item_us;
-    c.n = static_cast<std::uint32_t>(c.budgetMs * 1000.0f / c.costUs);
+    const double rawN =
+        static_cast<double>(c.budgetMs) * 1000.0 / static_cast<double>(c.costUs);
+    const double maxN =
+        static_cast<double>(std::numeric_limits<std::uint32_t>::max());
+    c.n = rawN >= maxN ? std::numeric_limits<std::uint32_t>::max()
+                       : static_cast<std::uint32_t>(rawN);
 
     std::fprintf(stderr,
                  "[presence] register '%s': level=%s (R=%.1f м) class=%s | "
@@ -231,7 +249,7 @@ void presence_reset() {
     g_centerCount = 0;
     g_centersDropped = 0;
     g_forceInfinite = false;
-    ++g_generation; // кэшированные id потребителей стали ложью — см. шапку
+    ++g_generation; // кэшированные id потребителей стали ложью
 }
 
 } // namespace giga

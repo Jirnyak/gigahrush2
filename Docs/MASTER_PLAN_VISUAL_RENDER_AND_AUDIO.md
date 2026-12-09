@@ -96,7 +96,7 @@
 | 6 | `World` *(в `Raster`)* | `RaymarchPass::record` (`raymarch.frag` `-DGIGA_LIGHT_SAMPLED`, опц. `-DGIGA_ALBEDO_ARRAY`) | Fullscreen-треугольник: двухуровневый DDA → `voxel_ao` → топ-4 ламп полнорезно + билатеральный `sample_half_light` → `march_volumetric_fog` → `gMediaGlow` → **ACES + sRGB (без дизеринга)** → честный `gl_FragDepth` | Set 0: Mirror+UBO; Set 1: LightGrid; Set 2: `uAlbedo/uNormal/uRoughness`; Set 3 (или 2): `uHalfDiffuse/uHalfSpec` |
 | 7–8 | `Bodies` + `Props` *(в `Raster`)* | `PropPass::record` (`prop.vert` + единый `prop.frag`) | И статика (`kRootPropInstances = 131 072`), и динамика (`kMaxBodies = 131 072`) идут одним пайплайном: процедурный bump + `look_albedo`/`look_palette` по `uBodyAtlas` + теневой DDA мира + **ACES + sRGB (без дизеринга)** | Set 1: LightGrid; Set 2: `VoxelMirror::shadow_set()`; Set 3: `BodyAtlas` |
 | 9 | `DrawPhysics` *(в `Raster`)* | `VerletPass` (`wire`/`cloth`/`shard`/`particle` `.vert+.frag`) | Провода, ткани, осколки, альфа-частицы с `dressing_light()`, пишут **чистый линейный RGB (без ACES и без sRGB!)** в ту же цель `RGBA16F` | Set 1: LightGrid |
-| 10 | `Hud` *(в `postRenderPass`)* | `VulkanRenderer::begin_post_pass` (`post_pass.frag`) + `ImGuiLayer` | CRT-постпроцесс (кривизна, ХА, 8-тап крестовой блум **в sRGB**, скан-линии, триада, виньетка, фосфор; без дизеринга) + ImGui HUD **+ дублирующий CPU `draw_crt_overlay()` поверх (а на `RunOver` ещё и 3-й слой скан-линий!)** | `sSceneColor` (`R16G16B16A16_SFLOAT`) → swapchain `B8G8R8A8_UNORM` |
+| 10 | `Hud` *(в `postRenderPass`)* | `VulkanRenderer::begin_post_pass` (`post_pass.frag`) + `ImGuiLayer` | CRT-постпроцесс (кривизна, ХА, 8-тап крестовой блум **в sRGB**, скан-линии, триада, виньетка, фосфор; без дизеринга) + ImGui HUD *(дублирующий CPU `draw_crt_overlay()` уже снесён на `HEAD`)* | `sSceneColor` (`R16G16B16A16_SFLOAT`) → swapchain `B8G8R8A8_UNORM` |
 
 #### Контракт Push Constants и UBO на `ecedd1e4`
 
@@ -134,7 +134,7 @@
 | **V-08** | **Тела и пропы не отбрасывают теней на мир** | `ddalight.md`, `bodies.md:292-295` | Жители и монстры принимают тени стен (`shadow_march.glsl`), но сами тень на пол и стену не бросают — в луче фонарика фигуры слегка «парят». |
 | **V-09** | **Двойной первичный DDA в `GIGA_LIGHT_HALF` с плоской нормалью** | `raymarch_pass.cpp:595-660`, `raymarch.frag:739-761` | Гибридный полурез (`kFullResLights = 4`) остаётся принятым дефолтом, но сейчас он повторяет тяжёлый цикл `march()` на 1/4 пикселей (лечится общим слимом `march()` §3.6) и считает хвост ламп с `roughness = 0.50`. |
 | **V-10** | **Дублируемый сброс `StainRGB` и слепой `VoxelMirror::verify()`** | `khrushi_gen.cpp`, `padic_gen.cpp`, `blame_gen.cpp`, `voxel_mirror.cpp` | Очистку `st->clear()` стоит свести в одну точку `floor_gen.cpp`, а `verify()` научить проверять буферы пятен. *(Сжатие пула страниц вокселей за сессию НЕ трогаем — прямо запрещено владельцем.)* |
-| **V-11** | **ЖИВОЙ БАГ ДВОЙНОГО (И ТРОЙНОГО!) CRT-ОВЕРЛЕЯ** | `main.cpp:1932, 1967, 8758-8761, 8836, 9320`, `imgui_layer.cpp:181-230` | Поверх GPU-шейдера `post_pass.frag` в каждом кадре безусловно зовётся CPU-метод `ImGuiLayer::draw_crt_overlay()`, который жжёт 720–960 `AddLine`, кладёт вторую виньетку, второй зелёный тинт и **нагло игнорирует `--no-crt` и `renderer.crtEnabled`**! А экран `RunOver` (`main.cpp:8758-8761`) дорисовывает ещё и **третий** слой скан-линий! Немедленный `[DELETE]`. |
+| **V-11** | ~~**ЖИВОЙ БАГ ДВОЙНОГО (И ТРОЙНОГО!) CRT-ОВЕРЛЕЯ**~~ | **ЗАКРЫТО на `HEAD` (`code-revision #57`)** | CPU-метод `ImGuiLayer::draw_crt_overlay()` полностью снесён (0 вхождений в `src/`); остаётся лишь аудит настенных часов в `PostPush.params0[0]`. |
 
 ---
 
@@ -153,7 +153,7 @@
 ### 1.5. Аудит HUD, КИПиА, экранов S34 и шрифтов (`HEAD ecedd1e4`)
 
 Проверено по `src/app/hud_ui.cpp` (361 стр.), `src/render/imgui_layer.cpp` (253 стр.), `src/render/inventory_ui.cpp` (543 стр.), `src/render/conversation_ui.cpp` (221 стр.), `src/app/ui_shell.h` (45 стр.) и `src/app/main.cpp:8519-8836`:
-1. **Двойной/тройной CRT (`V-11`) и настенные часы:** `draw_crt_overlay()` (`main.cpp:1967, 8836`) и лишние скан-линии `RunOver` (`main.cpp:8758`) под снос; `vk_renderer.cpp:648` всё ещё кормит `PostPush.params0[0]` настенным `SDL_GetTicks()` вместо `simTick * kSimDt`, что портит воспроизводимость `--shot`.
+1. **Настенные часы (`V-11`):** *(CPU-дубль `draw_crt_overlay()` уже снесён на `HEAD`, `code-revision #57`)* `vk_renderer.cpp` стоит перевести `PostPush.params0[0]` с настенного `SDL_GetTicks()` на `simTick * kSimDt` ради воспроизводимости `--shot`.
 2. **Мохибейк кириллицы на Linux / Steam Deck (блокер D12):** `imgui_layer.cpp:132-148` ищет шрифты только в системных папках Windows/macOS/Linux; встроенного шрифта в репо нет.
 3. **Плоские текстовые полоски вместо строгих приборов КИПиА:** `hud_ui.cpp` уже переведён на `EffectSlots` (З4), но рисует голый текст и стандартный `ImGui::ProgressBar`. При переходе к приборам держим жёсткий курс на **функциональную советскую служебную аппаратуру (`taste.md`) — ноль бутафории (без рисованных винтиков и фальшивых бликов стекла!)**.
 4. **Незакрытые экраны Базиса S34 (`core-closure.md`):**
@@ -168,7 +168,7 @@
 ### 1.6. Аудит процедурной аудио-физики (`HEAD ecedd1e4`)
 
 Сверено построчно по `src/audio/{audio_types.h,audio_system.cpp,audio_mixer.cpp,spatial_audio.cpp,dsp_math.h,synth_ambient.cpp,synth_siren.cpp,synth_geiger.cpp}` и `src/game/noise.h`:
-1. **Крепкое zero-alloc ядро:** `giga_audio` чист от SDL и кучи; в `dsp_math.h` уже есть `OnePoleLp`, 2nd-order Simper `StateVariableFilter` (LP/BP/HP/Notch), `splitmix32_fsym`, `fast_tanh`, `master_limiter`; работают 32 голоса и 4 синтезатора (`GeigerSynth`, `SirenSynth`, `AmbientDroneSynth`, `UiSynth`).
+1. **Крепкое zero-alloc ядро:** `giga_audio` чист от SDL и кучи; в `dsp_math.h` уже есть `OnePoleLp`, 2nd-order Simper `StateVariableFilter` (LP/BP/HP/Notch), `splitmix32_fsym`, `fast_tanh`, `master_limiter`; работают 32 голоса, `SoundField@src/game/sound_field.{h,cpp}` и 3 синтезатора (`GeigerSynth`, `SirenSynth`, `AmbientDroneSynth`; прежний `UiSynth` / `synth_ui.*` снесён на `HEAD`).
 2. **Живые дыры, подтверждённые кодом и аудитом (пункт «ЦЕННОЕ» №9):**
    - **4 недостижимых голоса (`audio_system.cpp:79-105`, `audio_mixer.cpp:114-215`):** `MonsterGrowl`, `ElectricSpark` и `ItemPickup` вообще не стоят в `switch` `process_noise_events()`, а `MeleeHit` привязан к `NoiseSource::Melee`, который никто в игре не публикует!
    - **Write-only дистанции (`audio_mixer.cpp:62-64` vs `spatial_audio.cpp:39-49, 93`):** при старте голоса в `SpatialVoice` честно записываются `refDist`, `maxDist` и `rolloff`, но `spatial_evaluate_geom()` их **вообще не читает**, подставляя жёсткие `kRefDistanceM = 1.5 м`, `kMaxAudibleDistM = 48.0 м`, `rolloff = 1.0` — шаг в 6 м и взрыв в 45 м затухают по одному закону!
@@ -602,7 +602,7 @@ vec3 march_spot_dust_cone(
             if (vis <= 0.0) continue;
 
             float att = light_attenuation(d, radius);
-            float phase = henyey_greenstein_phase(dot(rd, -L), 0.62);
+            float phase = hg_phase(dot(rd, -L), 0.62); // определить рядом: прежняя henyey_greenstein_phase снесена 24955e7f
             stepLight += lt.colorIntensity.rgb * (lt.colorIntensity.w * att * spot * phase);
         }
 
@@ -673,7 +673,7 @@ vec3 march_spot_dust_cone(
 | `World` (`raymarch.frag` + **Bevel + MCAO + Wear**) | ~7.62 мс *(~84% от `raster`)* | Слим `march()` §3.6 vs `≤ +0.35 мс` (bevel + MCAO + wear) | **≤ 7.00 мс** *(или не хуже базы 7.62 мс)* |
 | `Bodies` + `Props` (единый `PropPass` + фоторобот И5) | ~0.18 мс | `≤ +0.28 мс` (штампы лица, PS1-квантование, 1-е лицо) | **≤ 0.46 мс** |
 | `DrawPhysics` (`VerletPass`) | ~0.05 мс | `≤ +0.05 мс` (искры рикошетов) | **≤ 0.10 мс** |
-| `Hud` (`post_pass.frag` HDR + Soft Bloom + CRT + R2 + КИПиА) | ~0.03 мс *(GPU)* | `≤ +0.32 мс` GPU (при полном сносе CPU `draw_crt_overlay`!) | **≤ 0.35 мс** |
+| `Hud` (`post_pass.frag` HDR + Soft Bloom + CRT + R2 + КИПиА) | ~0.03 мс *(GPU)* | `≤ +0.32 мс` GPU *(CPU-дубль `draw_crt_overlay` уже снесён на `HEAD`)* | **≤ 0.35 мс** |
 | **ИТОГО GPU-КАДР** | **~9.8–10.1 мс** (`raster = 72.9%`) | **Жёсткий порог: кадр остаётся `≤ 10.5 мс` на M2 Pro 720p (> 6 мс запаса до 60 fps)** | **≤ 10.5 мс** |
 
 ---
@@ -928,9 +928,8 @@ struct GaitState {
 
 ### 5.1. Чистая служебная аппаратура по `taste.md` + снос двойного/тройного CRT + встроенный шрифт (D12)
 
-1. **Немедленный снос двойного и тройного CRT (`V-11`, `[DELETE]`):**
-   - Удаляем `ImGuiLayer::draw_crt_overlay()` целиком ([`src/render/imgui_layer.cpp:181-230`](../src/render/imgui_layer.cpp#L181-L230)) и оба его вызова в [`src/app/main.cpp:1967, 8836`](../src/app/main.cpp). Сразу пропадают двойной муар, двойная виньетка, 960 лишних CPU `AddLine` на кадр и баг игнорирования `--no-crt`.
-   - Заодно сносим **третий** слой ручных скан-линий на экране смерти `AppScreen::RunOver` (`src/app/main.cpp:8758-8761`). Весь ЭЛТ-эффект живёт строго в одном месте — GPU-шейдере `shaders/post_pass.frag` (§5.4).
+1. ~~**Немедленный снос двойного и тройного CRT (`V-11`, `[DELETE]`):**~~ **ЗАКРЫТО на `HEAD` (`code-revision #57`):**
+   - `ImGuiLayer::draw_crt_overlay()` полностью снесён (0 вхождений в `src/`); весь ЭЛТ-эффект живёт строго в одном месте — GPU-шейдере `shaders/post_pass.frag` (§5.4).
 2. **Фикс релизного блокера D12 (`[MODIFY]` [`src/render/imgui_layer.cpp:132-148`](../src/render/imgui_layer.cpp#L132-L148)):**
    - Сейчас игра ищет кириллические шрифты по жёстким системным путям ОС — на Linux и Steam Deck русский текст легко превращается в `????`.
    - Кладём в репозиторий моноширинный кириллический шрифт под свободной лицензией SIL OFL (`assets/fonts/gost_mono.ttf`, например `PT Mono` / `IBM Plex Mono` / `JetBrains Mono` с полным набором `А–Я, ё, —–«»№…•†→←↑↓`) и грузим его либо из `dist/data/fonts/` (через `SDL_GetBasePath()`), либо прямо из сжатого C++-массива (`AddFontFromMemoryCompressedTTF`). Кириллица работает из коробки на 100% систем.
@@ -1566,7 +1565,7 @@ inline float synth_carve_crack(SpatialVoice& v, float t) noexcept {
    - Читает только физическое состояние поездки (`liftActive`, `liftSpeed01`, `liftArrivalBump` — строго `sim → audio`, 0 звуков из кликов по кнопкам UI):
    - Лебёдка (`48 Гц → 118 Гц` через резонансный SVF `380 Гц, Q=3.0`), металлический стон натянутых тросов (`210 Гц ± 14 Гц` FM + ритмичный стук стыков направляющих каждые `0.42 с`), и гидравлический удар стопа через `NoiseSource::LiftMove`.
 2. **Подключаем `AmbientDroneSynth::set_grid_intensity()` (`[MODIFY]` [`src/audio/audio_system.cpp:148`](../src/audio/audio_system.cpp#L148), `src/audio/synth_ambient.cpp`):**
-   - Сейчас метод `set_grid_intensity()` мёртвый — сетевой гул дросселей ЛБ-40 застыл на `0.8f`. Скармливаем ему реальную долю горящих ламп ближайшего щитка (`ShieldProgram`): когда щиток обесточен, 100 Гц гул проваливается до `0.15`, а в фазе пред-Самосбора дроссели трещат вчетверо чаще.
+   - Сейчас метод `set_grid_intensity()` мёртвый — сетевой гул дросселей ЛБ-40 застыл на `0.8f`. Скармливаем ему реальную долю питания текущей ветки `NetworkField@src/game/network.h` *(прежний `ShieldProgram` вырезан `6e359f3c`)*: когда сеть обесточена, 100 Гц гул проваливается до `0.15`, а в фазе пред-Самосбора дроссели трещат вчетверо чаще.
    - Добавляем вход `set_samosbor_pressure(float pulse01, bool sheltered)`: ещё за 30 секунд до сирены в сабвуфере/наушниках начинает нарастать тревожный инфразвук (`18.5 Гц + 27.3 Гц` биения) и тихая дрожь арматуры.
 3. **Укрытие на сирене С-40 (`[MODIFY]` [`src/audio/audio_system.cpp:138-145`](../src/audio/audio_system.cpp#L138-L145), `src/audio/synth_siren.cpp`):**
    - Сейчас сирена орёт одинаково и на улице, и за закрытой гермодверью. Вешаем на выход `SirenSynth` 2-полюсный SVF-фильтр `shelterFilter_`, управляемый единым **эффектом укрытия зоны (З9)** (`sheltered` из `EffectSlots` / зоны): снаружи срез `18 000 Гц` (пронзительный рёв рупора), внутри закрытого укрытия плавно падает к **`240 Гц`**, уровень `0.38` — через толщу стали доносится глухой утробный вой.
@@ -1685,7 +1684,7 @@ private:
 
 > **Принцип S11 + S17 (подтверждено владельцем 2026-12-02):** закрытая дверь в `door.cpp` буквально заполняет проём субвокселями материала (`door_hermetic` #21, `door_steel` #20 и т.д.). Поэтому нам **не нужна никакая отдельная «гермодверная ветка»** — приглушение звука рождается одной общей физикой плотности на луче!
 
-В [`src/audio/spatial_audio.cpp:105`](../src/audio/spatial_audio.cpp#L105) расширяем `sub_thickness_cells` в единый интегратор поверхностной массы по лучу (в кг/м² через уже существующую таблицу плотностей `kMatDensity[mid]`):
+В `SoundField@src/game/sound_field.{h,cpp}` *(прежний `sub_thickness_cells` в `spatial_audio.cpp` снесён `code-revision #51`)* окклюзия стен уже опирается на геометрию мира; при дальнейшей детализации её можно откалибровать по поверхностной массе `kMatDensity[mid]`:
 - **Деревянная перегородка / стекло** (`dens ~ 600–1200`): мягкое затухание, `fc ≈ 900–1400 Гц`.
 - **Бетонная стена 0.25 м** (`dens = 2400`): `fc ≈ 420 Гц`, `-5.6 дБ`.
 - **Толстая сталь / закрытая гермодверь** (`dens ≥ 7500` в `materials.csv`): та же самая формула массы автоматически роняет срез 2-полюсного SVF (`-12 дБ/октава`) до **`~185 Гц`** и `-11 дБ`, оставляя узкий пропуск низких `90–140 Гц` — удары и выстрелы снаружи звучат как леденящий глухой стук по ту сторону стали. Открыл дверь (субвоксели исчезли по S17) — в тот же тик масса на луче стала `0`, и вся стена звука коридора обрушилась на игрока без единого `if (isHermeticDoor)`!
@@ -1846,7 +1845,7 @@ struct CamRig {
 
 | Статус | ID | Наряд, S34 / Линия Б, точные файлы и суть правки | Бюджет и живая приёмка (§90.1) |
 |---|---|---|---|
-| `[ ]` | **T-01** | **Снос двойного/тройного CRT + сим-время в `PostPush`** (`V-11`)<br>**Файлы:** `[MODIFY]` `src/render/imgui_layer.h/.cpp:181-230`, `src/app/main.cpp:1967, 8758-8761, 8836`, `src/render/vk_renderer.cpp:648`.<br>**Суть:** удалить `ImGuiLayer::draw_crt_overlay()` и оба его вызова; убрать 3-й слой ручных скан-линий на экране `RunOver`; заменить настенные `SDL_GetTicks()` в `PostPush.params0[0]` на `simTick * kSimDt`. | **Выигрыш CPU:** −960 `AddLine`/кадр.<br>**Приёмка:** `--no-crt` даёт 100% чистую картинку без скан-линий и двойной виньетки; два запуска `--shot` на одном тике идентичны. |
+| `[ ]` | **T-01** | **Сим-время в `PostPush`** (`V-11`) *(CPU-дубль `ImGuiLayer::draw_crt_overlay()` уже снесён на `HEAD`, `code-revision #57`)*<br>**Файлы:** `[MODIFY]` `src/render/vk_renderer.cpp`.<br>**Суть:** заменить настенные `SDL_GetTicks()` в `PostPush.params0[0]` на `simTick * kSimDt`. | **Приёмка:** два запуска `--shot` на одном тике идентичны. |
 | `[ ]` | **T-02** | **Упаковка `MaterialTextures` (−624 МиБ VRAM) + страховка `kMatCount <= 64`** (`V-06`, Ц4)<br>**Файлы:** `[MODIFY]` `src/render/material_textures.h/.cpp:112-137`, `src/render/raymarch_pass.h/.cpp:26-36`, `shaders/raymarch.frag`.<br>**Суть:** дедуплицировать KTX2-наборы (`45 → uniqueCount = 6` слоёв в 3 массивах 2048²), добавить `uvec4 matLayer[4]` (+64 Б, `sizeof(MarchUbo) == 1200`) и `mat_tex_layer(mid)`, поставить `static_assert(kMatCount <= 64)` в `raymarch_pass.cpp:28`. | **Выигрыш VRAM:** **−624 МиБ** (~720 → ~96 МиБ).<br>**Приёмка:** строка `[vk-mem]` на этажах 4/5/6 подтверждает падение VRAM; `--shot` текстурированных стен и рубла бит-в-бит без съехавших слоёв. |
 | `[ ]` | **T-03** | **Починка утечек `mem_tally`/`mem_untally` и 2× пика `fit_pool_`** (`V-06`, Ц4)<br>**Файлы:** `[MODIFY]` `src/render/vk_renderer.cpp:225, 281`, `src/render/raymarch_pass.cpp:603`, `src/render/vk_texture.cpp:271, 378`, `src/render/body_atlas.cpp:60`, `src/render/voxel_mirror.cpp:322`.<br>**Суть:** поставить парный `mem_untally(...)` в деструкторы/пересоздание HDR, глубины, полуреза, текстур и `BodyAtlas`; в `fit_pool_` освобождать старый буфер пула до аллокации нового после `vkDeviceWaitIdle`. | **Бюджет:** 0 мс.<br>**Приёмка:** 10 ресайзов окна подряд не увеличивают `[vk-mem] used`; вход на этаж #4 не создаёт двойной пик VRAM. |
 | `[ ]` | **T-04** | **Встроенный кириллический шрифт SIL OFL (блокер D12)**<br>**Файлы:** `[NEW]` `assets/fonts/gost_mono.ttf` (или `src/render/font_gost_compressed.inl`), `[MODIFY]` `src/render/imgui_layer.cpp:132-148`, `CMakeLists.txt`.<br>**Суть:** убрать хрупкую зависимость от системных шрифтов ОС; грузить встроенный моноширинный шрифт с полной кириллицей и символами `—–«»№…•†→←↑↓`. | **Бюджет:** ≤ 250 КиБ в бинарнике/дистрибутиве.<br>**Приёмка:** 100% кириллица без `????` при пустом системном каталоге шрифтов (проверка на Linux/Steam Deck / изолированном запуске). |

@@ -202,7 +202,7 @@ flowchart BT
 
 **Мины, которые сегодня замыкают 21 модуль в один клубок, и как они режутся в 2 коммита (после согласования с Линией Б после её Ш3):**
 1. **`body_id.h` `[NEW]` (`L7a`):** вынести `NpcRef`, `MobRef`, `Dead`, `Corpse`, `kWorldActor`, `entity_health`, `Decider`/`decider_of` и `kImpactFreeSpeed` в крошечный чистый заголовок без включений `L7`. Это сразу обрывает 15+ рёбер назад в `combat.h`, `embody.h`, `mob_spawn.h` и `ai.h` (включая ветку `CameraTag` в `look_step`, о которой писала Линия Б!).
-2. **`damage_door` (`apply_damage` / `apply_heal`):** вынести чистую дверь изменения HP из гигантского `combat.cpp` в отдельный низкоуровневый лист `L7a` (`damage.h` или рядом с `effect.h`). Тогда `needs`, `impact`, `monster_traits`, `samosbor`, `serve` перестают включать `combat.h`!
+2. **`damage_door` (`apply_damage` / `apply_heal`):** вынести чистую дверь изменения HP из гигантского `combat.cpp` в отдельный низкоуровневый лист `L7a` (`damage.h` или рядом с `effect.h`). Тогда `needs`, `impact`, `samosbor`, `serve` перестают включать `combat.h`! *(Старый `monster_traits.*` уже снесён `57f2eec9`.)*
 3. **Ребро `combat → ai/place/wander/patrol`:** `finalize_deaths` не лезет руками в планы ИИ — оно ставит `Dead` и кидает `NpcDied`/`Deed` в `EventBus`. Все проходы ИИ уже фильтруют `!any_of<Dead, Corpse>`.
 4. **Пары `samosbor ↔ mob_spawn` и `place ↔ serve`:** `samosbor` вызывает `mob_spawn` (а не наоборот — скаляр интенсивности передаётся аргументом); `place` и `serve` проверяют занятость напрямую через `Acting@src/game/action.h`, который лежит ниже обоих.
 
@@ -225,7 +225,7 @@ flowchart BT
 | **M1** | `save_io.{h,cpp}` | Пути слотов, `write_run`/`read_run`, `write_items`/`read_items` (`items.sav`), фоновая запись `floor_*.sav` + переиспользуемый `baselineScratch` | Разблокирует **З10** (4 точки автосейва + чистый выход) и убирает хитч F5 (перегенерация baseline `World`) |
 | **M2** | `floor_arrival.{h,cpp}` | **Единая дверь сборки прибытия** вместо 4 копий (`arrive_refresh`, `arrive_upload`, `rooms_declare`, `stamp_shield_programs`, `add_body`) | Разблокирует **З11** (слоты манекена), чинит расхождения `load_run` vs `ride_elevator` vs `--shot` |
 | **M3** | `lift_machine.{h,cpp}` | Автомат `LiftRide` (`Idle/Prebuilding/WaitFresh/Stalled`), `start_lift_ride`, `step_lift_ride`, стыковка с `CabinManifest` | Убирает дубль `shotRide`, даёт чистое место под проезд попутчиков и груза 2×2 |
-| **M4** | `audio_bridge.{h,cpp}` | Дренаж `EventBus`/`NoiseField`/`PowerGridState` в `AudioSystem` | Чисто подключает 4 мёртвых голоса (`MonsterGrowl`, `ElectricSpark`, `ItemPickup`, `MeleeHit`), `set_grid_intensity` и приглушение дверью без нарушения стены `game → audio` |
+| **M4** | `audio_bridge.{h,cpp}` | Дренаж `EventBus`/`NoiseField`/`NetworkField` (`src/game/network.h`; прежний `PowerGridState` снесён `6e359f3c`) в `AudioSystem` | Чисто подключает 4 мёртвых голоса (`MonsterGrowl`, `ElectricSpark`, `ItemPickup`, `MeleeHit`), `set_grid_intensity` и приглушение через `SoundField` без нарушения стены `game → audio` |
 | **M5** | `ui_screens.{h,cpp}` | Главное меню, меню паузы с кнопкой «В главное меню», экран смерти (`З10`), журнал желаний `(J)` (`З7`), панель диалога узлов (`З8`) | Вынимает весь ImGui-поток экранов из главного цикла; обнуляет `static`-залипания между забегами |
 | **M6** | `sim_loop.{h,cpp}` | Тело фиксированного подшага 125 Гц (`step_sim_tick`) с явным `SimCtx&` | Делает порядок проходов (`samosbor → perceive → ai → combat → physics → finalize_deaths → witness → deed_xp → growth`) читаемым на одном экране! |
 
@@ -543,7 +543,7 @@ UX в `src/render/inventory_ui.h`: **ЛКМ = `+1`**, **ПКМ = `-1`**, **Shift
    - 7 зашитых вариантов `kSamosborVariants` из `samosbor.cpp` переезжают в `data/samosbor.csv`: `id,name_ru,weight,dur_mult_e3,seal_before_end_ms,fog_mul_e3,hp_dmg,psi_dmg,pour_mat,pour_rate,corrode_hardness,shield_kill_pct,effect_id`.
    - В `FloorSpec` (`src/game/floor_spec.h`) добавляются поля реакции этажа: множитель интенсивности, маска допустимых видов волн, флаг сирен. Туманный спавн читает ростер из **`MobBand` модуля** (а не из номера этажа!).
 3. **Рантайм-штамп материи с долгом: `GeomWriter::Samosbor` (`src/game/geom_writer.h`, `L1`):**
-   - `put_atom@src/world/matter_stamp.h` остаётся чистым глаголом генератора. Для рантайм-эффектов волны (пролив воды/кислоты/крови в `Wet`/`Meat`, разъедание слабых перегородок с `hardness < corrode_hardness` в `Veretar`, удар по щиткам `PowerGridState` в `Electric`) добавляем новую строку **`GeomWriter::Samosbor`** в `kGeomWriterRows@src/game/geom_writer.h`.
+   - `put_atom@src/world/matter_stamp.h` остаётся чистым глаголом генератора. Для рантайм-эффектов волны (пролив воды/кислоты/крови в `Wet`/`Meat`, разъедание слабых перегородок с `hardness < corrode_hardness` в `Veretar`, пробой электросети `NetworkField@src/game/network.h` в `Electric`; прежний `PowerGridState` вырезан `6e359f3c`) добавляем новую строку **`GeomWriter::Samosbor`** в `kGeomWriterRows@src/game/geom_writer.h`.
    - Писатель отдаёт грязные клетки наверх тем же единым долгом мира S20.4 (зеркало, будильник автомата, якоря, допекание), что и карв боя.
    - **Обязательная поправка щита гермы (`ProtectMask`):** сегодня щит (`stamp_lift_protection@floor_gen.cpp`) блокирует только *снятие* атомов. Расширяем его до единого закона S27.9: **под битом `ProtectMask` ни один писатель не имеет права ни удалить, ни ДОБАВИТЬ атом**. Гермокомната и шахта лифта физически непроницаемы для волн Самосбора.
 4. **Укрытие = стоячий эффект зоны (`S29 Ш3`) и Печать всем от `kWorldActor`:**
@@ -638,7 +638,7 @@ UX в `src/render/inventory_ui.h`: **ЛКМ = `+1`**, **ПКМ = `-1`**, **Shift
 
 Вместо второго решателя поверх `place_pick` (старые 13 полиномов `score_intents` в `ai.cpp` подлежат сносу!) профессия/социальная роль становится **ИИ-модулем в реестре** (номер модуля — 1-байтная колонка в `NpcPool`, +1 МиБ на миллион):
 - Модуль — это чистая функция-источник: читает свою запись + контекст мира и докладывает **слагаемые спроса в `demand[kVerbCount]`** (20 реальных глаголов `data/verbs.csv`) + называет свой профиль выдачи (`loot_profiles.csv`) и строки действий (`actions.csv`).
-- **6 стартовых модулей:** *Обыватель* (1:1 сегодняшний житель на закладке!), *Медик* (`+heal` раненых союзников через `Д6` → деяние `kVerbHeal` → рост отношений при свидетелях!), *Ликвидатор* (`+patrol`, стягивание на `NoiseField`), *Торговец* (`+trade`, использует уже живой `vendor_kind_for@vendor.h:57`), *Мародёр* (`+profit`, обыск свежих трупов, игнорирует отрицательную `RoomRecord::rep`), *Техник* (`+work`, `+craft`, ремонт выбитого щитка `PowerGridState::repair_shield`).
+- **6 стартовых модулей:** *Обыватель* (1:1 сегодняшний житель на закладке!), *Медик* (`+heal` раненых союзников через `Д6` → деяние `kVerbHeal` → рост отношений при свидетелях!), *Ликвидатор* (`+patrol`, стягивание на `NoiseField`), *Торговец* (`+trade`, использует уже живой `vendor_kind_for@vendor.h:57`), *Мародёр* (`+profit`, обыск свежих трупов, игнорирует отрицательную `RoomRecord::rep`), *Техник* (`+work`, `+craft`, ремонт узлов электросети через `NetworkField@src/game/network.h`; прежний `PowerGridState` вырезан `6e359f3c`).
 - **Дожим 6 слагаемых комнаты (`RoomRecord@src/game/room.h`, 8 Б → 16 Б):** добавляем живые байты среды/формы/народа (`light01`, `hazard01`, `panic01` с анти-лавинным $\alpha = 0.65 < 1$, `hostileMask`, `doorCount`/`doorClosed`), включаем чтение **`RoomRecord::rep`** в `place_cost` (мирные обходят кровавые комнаты, мародёры туда тянутся!).
 - **Чистота шума и тора:** 4-байтный `ActorKey` (`T`) снимает коллизию `NpcId` vs `entt::entity` в `Noise::actor`; в `room_at_pos@room_supply.cpp` заменяем целочисленное усечение на `std::floor` + `wrap_macro`.
 
@@ -658,7 +658,7 @@ UX в `src/render/inventory_ui.h`: **ЛКМ = `+1`**, **ПКМ = `-1`**, **Shift
    - Сейчас на каждого жителя (1/16 стаггер) делается `door_query_near` (линейный скан ВСЕХ дверей этажа!), а для закрытой двери — `door_toggle_near` (**ВТОРОЙ** линейный скан всех дверей!).
    - **Фикс:** `door_toggle_at(w, doors, id, ...)` (мгновенно режет работу вдвое) + плоский пространственный индекс **`DoorBins`** (32³ корзины по `(cx>>2, cy>>2, cz>>2)` с wrap `& 31` на шве тора, строится один раз при `door_declare`). `kProfDoors` рухнет с 28% до `< 1%`!
 3. **Готовые чистки `zone_nav` и `save.cpp`:**
-   - Снести отвергнутый §89.4 потолок `kZoneFlowMaxPlanes = 16u` и **7 векторов `overflow*`** в `src/game/zone_nav.h:144-188` → плоское $O(1)$ чтение `dir[slot * kMacroCells + cell]`!
+   - ~~Снести отвергнутый §89.4 потолок `kZoneFlowMaxPlanes = 16u` и 7 векторов `overflow*`~~ — **уже закрыто на `HEAD`** (`ZoneFlow::planes@src/game/zone_nav.h:155-157` выделяет плоскости по максимальной степени зоны).
    - Пробросить `const std::atomic<bool>* cancel = nullptr` из `bake_zone_nav@src/game/zone_nav.cpp:980` в `bake_zone_dist` (`zone_nav.cpp:985`), `bake_zone_partition` и `bake_zone_flow` (переезды лифтом перестанут ждать старый бейк).
    - Убрать перегенерацию базового `World` на каждом сохранении этажа (`save.cpp` — передавать переиспользуемый `World* baselineScratch` фонового потока записи!).
    - Поставить **`static_assert(kMatCount <= 64)`** на шве с UBO рендера (`albedo[64]` при живых `45` материалах!), проверить граничный баг округления **`wrapf(-1e-9f, 256.0f) == 256.0f`** в `src/core/wrap.h` (на пересмотрение 2026-12-02), и подключить 4 недостижимых голоса аудио (`MonsterGrowl`, `ElectricSpark`, `ItemPickup`, `MeleeHit` + чтение `refDist`/`maxDist`/`rolloff` + `set_grid_intensity` через шов `M4` `audio_bridge`).
@@ -682,7 +682,7 @@ UX в `src/render/inventory_ui.h`: **ЛКМ = `+1`**, **ПКМ = `-1`**, **Shift
 5. **Хрупкое братство в `Faction::Own` (`S19` + `LastAttacker` + `CabinManifest`):** ты вылечил раненого ликвидатора (`Д6` `heal` при свидетелях), нанял его в «Свои» (`Faction::Own`), вы вдвоём едете в тесной кабине 2×2 (`CabinManifest`), в которую в последний момент залетает мутант. В панике ты задеваешь напарника очередью — `LastAttacker` (S27.17 п.4) в упор превращает товарища во врага в четырёх квадратных метрах железа!
 6. **Живой подпольный социум (`З7` + `З8` + `З12` + `Б19`):** пока ты спускался на `-26` и поднимался обратно, холодный макросим (`З12` О3) прокачал твоего старого знакомого торговца на 6-м этаже, он пережил 3 волны Самосбора, купил новую броню, а его срочная нужда `UrgentNeed` сменилась на нехватку фильтров или патронов — и в узлах диалога `З8` он сам даёт новое желание `З7`, которое закрывается честной передачей 5 штук товара в бартере `З7б`.
 7. **Честная цена риска (`З10`):** смерть не стирает забег на первом этаже и не перебрасывает тебя в случайного прохожего — ты возвращаешься к последнему автосейву (лифт или конец Самосбора), чувствуя реальный вес каждой вылазки в глубину.
-8. **Советский сюрреализм быта (`S19` + `Chronicle` + `RoomRecord::rep`):** житель без туалета проливает `kMatUrine` в коридоре на глазах свидетелей, роняет репутацию комнаты, в соседнем подъезде уже травят слухи (`rumour.h`), а ты в это время выигрываешь в кости последние рубли у техника, который должен был чинить выбитый тобой же щиток (`PowerGridState`)!
+8. **Советский сюрреализм быта (`S19` + `Chronicle` + `RoomRecord::rep`):** житель без туалета проливает `kMatUrine` в коридоре на глазах свидетелей, роняет репутацию комнаты, в соседнем подъезде уже травят слухи (`rumour.h`), а ты в это время выигрываешь в кости (`src/game/programs/dice.{h,cpp}`) последние рубли у техника, который должен был чинить выбитый тобой же узел электросети (`NetworkField`)!
 
 ---
 
@@ -717,7 +717,7 @@ UX в `src/render/inventory_ui.h`: **ЛКМ = `+1`**, **ПКМ = `-1`**, **Shift
 - **Ловушки:** Тороидальный wrap координат корзин `& 31` на шве `0/127`! Нажатие `E` игроком обязано находить ровно ту же дверь, что линейный скан.
 - **Живой пруф:** `--shot --frames 400` на этажах 4 и 6: `[prof] doors` падает более чем в 10×, число открытий совпадает с эталоном до правки; `ctest 11/11`.
 
-##### `T-03` — Снос отвергнутого капа `kZoneFlowMaxPlanes = 16u` и 7 векторов `overflow*` (`src/game/zone_nav.h:144-188`)
+##### ~~`T-03` — Снос отвергнутого капа `kZoneFlowMaxPlanes = 16u` и 7 векторов `overflow*`~~ *(ЗАКРЫТО на `HEAD`: `ZoneFlow::planes@src/game/zone_nav.h`)*
 - **Базис:** `Б1` | **Линия:** А | **Depends:** —
 - **Суть:** Убрать отклонённый владельцем потолок плоскостей (`§89.4`) и `std::lower_bound` в `ZoneFlow::at`, вернув плоское $O(1)$ чтение `dir[slot * kMacroCells + ci]`.
 - **Файлы:** `[MODIFY] src/game/zone_nav.{h,cpp}`.
@@ -743,7 +743,7 @@ UX в `src/render/inventory_ui.h`: **ЛКМ = `+1`**, **ПКМ = `-1`**, **Shift
 
 ##### `T-06` — Шов `M4` (`src/app/audio_bridge.{h,cpp}`): 4 недостижимых голоса + `refDist/maxDist` + `set_grid_intensity`
 - **Базис:** `Б1` | **Линия:** А | **Depends:** —
-- **Суть:** Вынести аудио-мост из `main.cpp`, оживить 4 готовых, но невызываемых голоса (`MonsterGrowl`, `ElectricSpark`, `ItemPickup`, `MeleeHit`), включить реальное чтение `refDist/maxDist/rolloff` в `audio_system.cpp` (вместо 48 м у всех!) и подключить `set_grid_intensity` к `PowerGridState`.
+- **Суть:** Вынести аудио-мост из `main.cpp`, оживить 4 готовых, но невызываемых голоса (`MonsterGrowl`, `ElectricSpark`, `ItemPickup`, `MeleeHit`) и подключить `set_grid_intensity` к `NetworkField@src/game/network.h` *(чтение `refDist/maxDist` уже на `HEAD`, прежний `PowerGridState` вырезан `6e359f3c`)*.
 - **Файлы:** `[NEW] src/app/audio_bridge.{h,cpp}`, `[MODIFY] src/app/main.cpp`, `src/audio/audio_system.cpp`, `CMakeLists.txt`.
 - **Ступень S33:** Стена `game → audio` остаётся строго **0** (всё через `EventBus`/`NoiseField` в `app`!).
 - **Ловушки:** Звук — строго производная физики мира, не клавиш ввода; закрытая дверь глушит звук автоматически через субвоксельный трассёр `MacroGrid`, никаких спец-веток «гермо-lowpass» (решение владельца 2026-12-02).
@@ -938,10 +938,10 @@ UX в `src/render/inventory_ui.h`: **ЛКМ = `+1`**, **ПКМ = `-1`**, **Shift
 - **Ловушки:** Житель в герме при открытой гермодвери НЕ укрыт — закрыл дверь → укрыт; проверять это и для жителя, и для носителя камеры.
 - **Живой пруф:** `--shot` этажа 6 с форсированной волной Самосбора: жители вне гермы получают Печать от `kWorldActor`, в закрытой герме — 0 урона; попытка пролить материю внутрь `ProtectMask` отвергается; `ctest 11/11`.
 
-##### `T-28` — `З9в`: `GeomWriter::Samosbor` (`L1`), 7 видов волн по данным, `PowerGridState` + живой LOS-гейт `samosbor_census`
+##### `T-28` — `З9в`: `GeomWriter::Samosbor` (`L1`), 7 видов волн по данным, `NetworkField` + живой LOS-гейт `samosbor_census`
 - **Базис:** `Б15` | **Линия:** А | **Depends:** `T-27`
-- **Суть:** Добавить строку `GeomWriter::Samosbor` в `kGeomWriterRows@src/game/geom_writer.h` (рантайм-штамп/пролив/коррозия волны с долгом мира S20.4, строго обходя `ProtectMask`), оживить 7 вариантов `data/samosbor.csv` (`Wet`, `Electric` с `PowerGridState`, `Meat`, `Maronary`, `Istotit`, `Veretar`), добавить `PowerGridState::repair_shield` и пробудить спящий LOS-гейт в `samosbor_census@samosbor.h:269` через `sub_march@world/los.h`.
-- **Файлы:** `[MODIFY] src/game/geom_writer.h`, `src/game/samosbor.{h,cpp}`, `src/game/combat.h` (`PowerGridState`), `src/app/main.cpp`.
+- **Суть:** Добавить строку `GeomWriter::Samosbor` в `kGeomWriterRows@src/game/geom_writer.h` (рантайм-штамп/пролив/коррозия волны с долгом мира S20.4, строго обходя `ProtectMask`), оживить 7 вариантов `data/samosbor.csv` (`Wet`, `Electric` через `NetworkField@src/game/network.h`, `Meat`, `Maronary`, `Istotit`, `Veretar`; старый `PowerGridState` вырезан `6e359f3c`) и пробудить спящий LOS-гейт в `samosbor_census@samosbor.h:269` через `sub_march@world/los.h`.
+- **Файлы:** `[MODIFY] src/game/geom_writer.h`, `src/game/samosbor.{h,cpp}`, `src/game/network.{h,cpp}`, `src/app/main.cpp`.
 - **Ступень S33:** `geom_writer` (`L1`), `samosbor` (`L7`), дельта `0/0/0/0`.
 - **Ловушки:** Не звать `samosbor_fog_tick` под `if (samosbor_active(st))` (классическая ловушка утечки ~470 голов при `activeEnded`!); `sub_march` в `samosbor_census` только для уже отфильтрованных `withinOuter`.
 - **Живой пруф:** Прогон `Wet` / `Electric` / `Veretar` волн: в `[fog]` `withLos > 0` работает, в `Wet` льются лужи, в `Electric` гаснут щитки, гермокомната нетронута; `ctest 11/11`.
@@ -951,7 +951,7 @@ UX в `src/render/inventory_ui.h`: **ЛКМ = `+1`**, **ПКМ = `-1`**, **Shift
 - **Суть:** Посадить 4 автосейва (`save_run_now` + `flush_floor_write()` + `items.sav`): (1) старт нового забега, (2) прибытие лифтом, (3) окончание волны Самосбора, (4) чистый выход из окна и новая кнопка «В главное меню» в паузе. **Никогда не сохранять на смерти!** При смерти по умолчанию открывать экран смерти (причина, такты, место в `[rank]`) → «Продолжить с автосейва» / «В главное меню» (вселение — отдельный режим). Закрыть с владельцем коллизию `F9` + уникальные ключи `Б20` (сейф как разрушимая материя ИЛИ транзакционный `pending_floors/`).
 - **Файлы:** `[MODIFY] src/app/save_io.{h,cpp}`, `src/app/ui_screens.{h,cpp}`, `src/app/main.cpp`.
 - **Ступень S33:** `src/app` (`S`), дельта `0/0/0/0`.
-- **Ловушки:** После «В главное меню» → «Новая игра» ни одна переменная прежнего забега (желания, `items.sav`, таймеры, `PowerGridState`) не должна протечь в новый слот!
+- **Ловушки:** После «В главное меню» → «Новая игра» ни одна переменная прежнего забега (желания, таймеры, `NetworkField`) не должна протечь в новый слот!
 - **Живой пруф:** Начать забег → пройти 20 м (без лифта!) → погибнуть → нажать «Продолжить» → забег жив со стартового автосейва; закрыть окно крестиком → перезапустить → позиция и сумка сохранены; `ctest 11/11`.
 
 ##### `T-30` — Поатомный слой тел `BodyAtomLayer` (STRICTLY CANON S31 — без OBB/AABB-костылей!)
@@ -1044,7 +1044,7 @@ UX в `src/render/inventory_ui.h`: **ЛКМ = `+1`**, **ПКМ = `-1`**, **Shift
 ##### `T-40` — Распил внутреннего цикла `L7` (`ladder.md` §3 п.16) → **`GIGA_LADDER=PASS wall=0 up=0 cycle=0 faction=0`**!
 - **Базис:** `Б1` | **Линия:** А+Б (после `T-17` и `T-39`) | **Depends:** `T-17`, `T-34`, `T-39`
 - **Суть:** Закрепить внутренний порядок ступени тел (Тело `body_id.h` + `damage_door` → Восприятие → Решение → Действие → Вид): вынести общие POD-теги `NpcRef/MobRef/Dead/Corpse/kWorldActor/entity_health/Decider/kImpactFreeSpeed` в `body_id.h`, отделить чистую дверь `apply_damage/apply_heal`, развязать `samosbor ↔ mob_spawn`, `place ↔ serve` (через `Acting`) и вырезать обратные вызовы ИИ из `combat.cpp`. **Обнулить `tools/ladder_ledger.txt` до `0/0/0/0`!**
-- **Файлы:** `[NEW] src/game/body_id.h`, `[MODIFY] src/game/{combat,embody,mob_spawn,ai,guide,impact,monster_traits,samosbor,place,serve,look,needs,encumbrance,perceive,settle,loot,wander,patrol,hunt}.{h,cpp}`, `tools/ladder_rungs.txt`, `tools/ladder_ledger.txt`.
+- **Файлы:** `[NEW] src/game/body_id.h`, `[MODIFY] src/game/{combat,embody,mob_spawn,ai,guide,impact,samosbor,place,serve,look,needs,encumbrance,perceive,settle,loot,wander,patrol,hunt}.{h,cpp}`, `tools/ladder_rungs.txt`, `tools/ladder_ledger.txt`.
 - **Ступень S33:** **`wall=0 up=0 cycle=0 faction=0`** — пустая ведомость становится вечной стеной на все будущие коммиты!
 - **Живой пруф:** 60-секундный `--shot` Хрущи + Блейм: все счётчики `[rpg]`, `[темп]`, `[smert]`, `[вещь]` совпадают с базой; `ctest 11/11`.
 

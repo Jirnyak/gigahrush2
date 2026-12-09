@@ -89,7 +89,7 @@
 | **A1** | Скриншоты `--shot` | **РАБОТАЕТ:** PNG корректный, ввод заморожен, печатает `[shot-scene]` и `[gpu-shot]`, игнорирует `fullscreen` из `.ui` | `src/render/screenshot.cpp`, `src/app/main.cpp` | Проверить в alien-dir smoke test (B1) |
 | **A2.1** | Кровь с чужого этажа (`StainRGB`) | **ЗАКРЫТО:** реюз очищает `StainRGB`, карв сдаёт пустую страницу | `src/world/subfield.h`, `src/game/floor_stream.cpp` | Подтвердить в 1-часовом живом `--soak` |
 | **A2.2** | Тумблер полурезного света | **СНЯТО ВЛАДЕЛЬЦЕМ (`ddalight.md`):** гибридный свет — канон, ручку в настройках НЕ делать | `ddalight.md`, `master-plans-audit:33–34` | Ничего не трогать |
-| **A2.3** | **Двойной CRT-оверлей** | **ОТКРЫТО (P0/P1, 30 минут работы):** `hud.draw_crt_overlay()` вызывается безусловно (`main.cpp:1967, 8836`), плюя на `--no-crt` и рисуя вторые сканлайны через сотни `AddLine` поверх `post_pass.frag` | `src/app/main.cpp:1967, 8836`, `src/render/imgui_layer.cpp` | Привязать к `crtIntensity` и перенести весь CRT в единый `post_pass.frag` |
+| **A2.3** | ~~**Двойной CRT-оверлей**~~ | **ЗАКРЫТО на `HEAD` (`code-revision #57`):** CPU-дубль `ImGuiLayer::draw_crt_overlay()` полностью снесён (0 вхождений в `src/`); весь CRT живёт в едином `shaders/post_pass.frag` | `shaders/post_pass.frag` | Закрыто в `HEAD` |
 | **A3** | Трейлер | **ВНЕ ЯДРА:** снимается через OBS + `noclip`/`--orbit` | `steam-readiness.md §A3` | Не писать катсцен-движок; снять 60–90 с живого геймплея |
 | **A4** | Бренд-минимум (имя, версия, иконка) | **ОТКРЫТО (P0):** заголовок окна всё ещё `"gigahrush2 — voxel core"` (`main.cpp:1779`); нет `.ico`/`.rc`, `.icns`/`.app`, вшитого `GIGA_VERSION` + `GIGA_GIT_HASH` | `src/app/main.cpp:1779`, `CMakeLists.txt` | `"GIGAHRUSH 2"`, `configure_file` версии/хеша, `.ico` + `version.rc`, `.icns` + `Info.plist`, `SDL_SetWindowIcon` |
 | **A5** | Системные требования в Steam | **ОТКРЫТО (строго после живых прогонов!):** гадать с потолка запрещено | `problems.md §90.1`, `master-plans-audit:59–60` | Замерить готовый билд после B5/B6 на Win NVIDIA/AMD, Mac, Linux/Steam Deck → владелец утверждает цифры |
@@ -98,7 +98,7 @@
 
 | Код | Что болело | Факт на `ecedd1e4` (2026-12-04) | Где в коде | Что добить до Steam |
 |---|---|---|---|---|
-| **B1** | Абсолютные пути ассетов / cwd | **80% ГОТОВО:** `resolve_shader_dir()`, `resolve_texture_dir()`, `ensure_moltenvk_icd()` уже используют `SDL_GetBasePath()`. **Не хватает:** `../Resources/` для `.app` в шейдерах/текстурах/атласе тел, встроенного шрифта (D12) и `SDL_ShowSimpleMessageBox` при потере ассетов или Vulkan | `src/app/main.cpp`, `material_textures.cpp`, `body_atlas.cpp`, `vk_device.cpp` | Докрутить `../Resources/` (включая `body_atlas.ktx2`!), подключить шрифт от `SDL_GetBasePath()`, прогнать alien-dir smoke |
+| **B1** | Абсолютные пути ассетов / cwd | **ЧАСТИЧНО ЗАКРЫТО на `HEAD` (`code-revision #58`):** единая дверь `giga::app::resolve_resource_dir@src/app/app_paths.{h,cpp}` (с UTF-8 env и `../Resources/` для macOS `.app`) уже подключена в `resolve_shader_dir@src/app/main.cpp`. **Остаток:** перевести `resolve_texture_dir@material_textures.cpp`, `resolve_sound_dir@audio_system.cpp`, `body_atlas.cpp`, встроить шрифт (D12) и диалоги `SDL_ShowSimpleMessageBox` | `src/app/app_paths.{h,cpp}`, `src/app/main.cpp`, `material_textures.cpp`, `audio_system.cpp`, `body_atlas.cpp`, `vk_device.cpp` | Перевести оставшиеся резолверы на `resolve_resource_dir`, подключить шрифт от `SDL_GetBasePath()`, прогнать alien-dir smoke |
 | **B2** | Windows-пакет, консоль, `CPack` | **НАПОЛОВИНУ:** плоский `install()` есть, но **нет `WIN32_EXECUTABLE`** (при запуске из Steam висит чёрная консоль с логами), нет `version.rc`, нет `install()` шрифта и `body_atlas.ktx2`, нет `CPack` | `CMakeLists.txt` | `GIGA_RELEASE_BUILD`: `WIN32_EXECUTABLE TRUE` + `/ENTRY:mainCRTStartup`, редирект `stderr` в ротируемый `gigahrush2.log`, `.rc`, `CPack`, шрифт |
 | **B3** | macOS бинарь завязан на `/opt/homebrew` | **ОТКРЫТО В `CMakeLists.txt`:** `install()` плоский, нет `GigaHrush2.app`, dylib (`libSDL3`, `libvulkan`, `libMoltenVK`) и `MoltenVK_icd.json` пакуются только в старом `.github/workflows/mac-build.yml` | `CMakeLists.txt`, `.github/workflows/mac-build.yml` | Полноценный `MACOSX_BUNDLE` + вынести скрипт `install_name_tool`/`otool -L` в `tools/mac/bundle_and_verify.py` + подпись/нотаризация |
 | **B4** | Лимит пула зеркала и учёт VRAM | **ГРАНИЦА ЗАКРЫТА, НО ОСТАЛИСЬ 2 БАГА:** `fit_pool_` уложил пул в `maxStorageBufferRange` и 4/5 VRAM (без сжатия за сессию!). **Баги:** (1) при `keep=false` сначала аллоцируется `fresh`, и лишь потом сносится старый `pagePool_` → ложный OOM; (2) **5 точек `mem_tally` без парного `mem_untally`** (добавилась `body_atlas.cpp:60`!) | `voxel_mirror.cpp`, `vk_renderer.cpp:225,281`, `raymarch_pass.cpp:603`, `vk_texture.cpp:271,378`, `body_atlas.cpp:60` | Освобождать старый пул ДО аллокации `fresh` при `keep=false`; парные `mem_untally` во всех 5 местах; расследовать дрейф VRAM в `medium_test` |
@@ -189,7 +189,7 @@
 | `simphys` (`medium_sim` + `verlet_sim`) | **0.30–0.36 мс** | **~3%** | Compute на GPU дёшев; болит не он, а CPU-шов возврата (§2.2) |
 | `PropPass` (единый `prop.frag` после сноса `BodyPass` и `cube.frag` в `2в`) + верле | **0.23–0.46 мс** | **~2–4%** | Тела (с `body_atlas.ktx2`) и пропы в одном линейном HDR-тракте |
 | `cull` (`cull.comp`) | **0.022–0.025 мс** | **< 0.3%** | Контрольный «термометр» стабильности частот GPU при любых A/B |
-| `post + CRT + HUD` | **0.03 мс** | **< 0.3%** | Убрать лишний `ImGuiLayer::draw_crt_overlay()` (A2.3) |
+| `post + CRT + HUD` | **0.03 мс** | **< 0.3%** | Единый GPU CRT в `post_pass.frag` (CPU-дубль `draw_crt_overlay` уже снесён на `HEAD`, A2.3 ✓) |
 
 **Измеренные рычаги цены марша (§85.4):**
 - `fog.y` (`tCap`): `128 м` = `11.74 мс` → `96 м` = `10.60 мс` (−10%) → `64 м` = `8.11 мс` (**−31%**) → `32 м` = `5.83 мс` (−50%).
@@ -784,7 +784,7 @@ GitHub Actions стоит на паузе по биллингу, поэтому 
 | Код | Пункт | Статус на `ecedd1e4` | Что делаем строго по канону |
 |---|---|---|---|
 | **A4** | Бренд: имя, версия, иконка | **ОТКРЫТО (P0)** | `main.cpp:1779` всё ещё ставит `"gigahrush2 — voxel core"`. Меняем на `"GIGAHRUSH 2"` (в dev: `"GIGAHRUSH 2 [dev " GIGA_GIT_HASH "]"`), ставим `.ico`/`.icns` + `SDL_SetWindowIcon`, тихую строку `v0.1.0 (<hash>)` в углу Главного меню. |
-| **A2.3** | **Двойной CRT-оверлей** | **ОТКРЫТО (P0)** | `hud.draw_crt_overlay()` вызывается безусловно (`main.cpp:1967, 8836`) и рисует ~300 линий через `ImDrawList::AddLine()` поверх `post_pass.frag`. Убираем дубль: весь CRT (сканлайны + виньетка) считается в 3 строках `post_pass.frag` от `uCrtIntensity` (`0.0..1.0`), уважает `--no-crt` и стоит < 0.02 мс. |
+| **A2.3** | ~~**Двойной CRT-оверлей**~~ | **ЗАКРЫТО на `HEAD` (`code-revision #57`)** | CPU-дубль `ImGuiLayer::draw_crt_overlay()` снесён (0 вхождений в `src/`); весь CRT работает в едином `shaders/post_pass.frag`. |
 | **D1** | Еда и питьё из UI | **90% ЗАКРЫТО (P1)** | Кнопка «Использовать [U]» через единую дверь `Acting` (S27.1) работает. Добавить тихую подсказку `[I -> U]` в HUD при красном голоде/жажде. |
 | **D2** | Летопись / ориентир вне F1 | **ОТКРЫТО (P1)** | Старых квестов нет и не будет. Компактный CRT-экран на `J`: последние 20 фактов `Chronicle`, сводка `RunLedger` и последние слухи NPC. |
 | **D3** | **Цикл смерти (З10 / S27.2 / S27.17 п.2)** | **ОТКРЫТО (P0!)** | **Убрать тихую пересадку `possess_a_survivor()` по умолчанию!** По канону смерть игрока = **экран смерти** (`AppScreen::RunOver` с причиной смерти и сводкой забега) → **«В главное меню»** / **«Продолжить с последнего автосейва»** (теряется только прогресс после последнего автосейва; возрождения у лифта НЕТ, вселение/айрон-мод — отдельные режимы позже). |
@@ -910,11 +910,11 @@ flowchart LR
   - **Работа:** `MACOSX_BUNDLE` под `APPLE AND GIGA_RELEASE_BUILD`, раскладка `Frameworks/` + `Resources/` (`shaders`, `data/textures` с `body_atlas.ktx2`, `assets/fonts`, `vulkan/icd.d/MoltenVK_icd.json`), вынос скрипта `install_name_tool` + жёсткая проверка 0 внешних путей + ad-hoc/Developer ID подпись.
   - **Живой DoD:** `GigaHrush2.app` запускается двойным кликом из `/tmp`, `bundle_and_verify.py` = PASS, `ctest 11/11`.
 
-- **[ ] `Т11` — Бренд-минимум A4 + устранение двойного CRT-оверлея A2.3** *(Визуал / Бренд)*
-  - **Шаг 0:** снять `--shot` с CRT и `--no-crt`, убедиться, что `hud.draw_crt_overlay()` рисует сканлайны даже при `--no-crt`.
-  - **Файлы:** `src/app/main.cpp:1779, 1967, 8836`, `src/render/imgui_layer.cpp`, `shaders/post_pass.frag`, `assets/win/gigahrush2.ico`, `assets/mac/gigahrush2.icns`.
-  - **Работа:** (1) окно `"GIGAHRUSH 2"`, `SDL_SetWindowIcon`, версия `v0.1.0 (<hash>)` в углу меню; (2) удалить дублирующие `AddLine` сканлайны из `imgui_layer.cpp` и перенести весь CRT в `post_pass.frag` от `uCrtIntensity`, соблюдая `--no-crt`.
-  - **Живой DoD:** `--no-crt` даёт идеально чистую картинку, с CRT виден один аккуратный слой без муара, окно с иконкой и названием; `ctest 11/11`.
+- **[ ] `Т11` — Бренд-минимум A4 *(двойной CRT-оверлей A2.3 уже закрыт на `HEAD`: `draw_crt_overlay` снесён)* ** *(Визуал / Бренд)*
+  - **Шаг 0:** проверить заголовок окна и иконку в релизе (`--no-crt` уже чист на `HEAD`).
+  - **Файлы:** `src/app/main.cpp`, `shaders/post_pass.frag`, `assets/win/gigahrush2.ico`, `assets/mac/gigahrush2.icns`.
+  - **Работа:** окно `"GIGAHRUSH 2"`, `SDL_SetWindowIcon`, версия `v0.1.0 (<hash>)` в углу меню.
+  - **Живой DoD:** `--no-crt` даёт чистую картинку, с CRT один аккуратный слой без муара, окно с иконкой и названием; `ctest` зелёный.
 
 - **[ ] `Т12` — Крашлогер до стандарта Steam: `.dmp`, `GIGA_GIT_HASH`, буфер крошек, кнопка логов (C7)** *(Надёжность)*
   - **Шаг 0:** проверить текущий `crash.log` при принудительном тесте падения — нет `.dmp` и хеша.

@@ -28,7 +28,12 @@ bool aabb_overlaps_solid(const World& world, vec3 pos, vec3 half) {
 }
 
 bool aabb_overlaps_solid(const MacroGrid& grid, vec3 pos, vec3 half) {
-    // Voxel range the box covers on each axis.
+    if (!std::isfinite(pos.x) || !std::isfinite(pos.y) || !std::isfinite(pos.z) ||
+        !std::isfinite(half.x) || !std::isfinite(half.y) || !std::isfinite(half.z))
+        return false;
+    if (std::fabs(pos.x) > 1e5f) pos.x = wrapf(pos.x, kWorldExtent);
+    if (std::fabs(pos.y) > 1e5f) pos.y = wrapf(pos.y, kWorldExtent);
+    if (std::fabs(pos.z) > 1e5f) pos.z = wrapf(pos.z, kWorldExtent);
     const int x0 = floor_div(pos.x - half.x, kVoxelSize);
     const int x1 = floor_div(pos.x + half.x, kVoxelSize);
     const int y0 = floor_div(pos.y - half.y, kVoxelSize);
@@ -132,7 +137,9 @@ vec3 stand_centre(const World& world, vec3 foot, vec3 half) {
 int support_gap_sub(const MacroGrid& grid, CellStep down, vec3 centre,
                     vec3 half, int maxLayers) {
     if (!frame_has_down(down)) return 0; // падать некуда
-    for (int gap = 0; gap <= maxLayers; ++gap)
+    constexpr int kAxisSub = kMacroDim * kSubDim;
+    const int limit = std::min(maxLayers, kAxisSub - 1);
+    for (int gap = 0; gap <= limit; ++gap)
         if (foot_slab_solid(grid, centre, half, down, gap)) return gap;
     return kNoSupportSub;
 }
@@ -146,14 +153,17 @@ int support_gap_sub(const World& world, vec3 centre, vec3 half) {
 namespace {
 
 bool sweep_axis(const World& w, vec3& pos, vec3 half, int comp, float delta) {
-    if (delta == 0.0f) return false;
+    if (!std::isfinite(delta) || delta == 0.0f) return false;
     float* p = (comp == 0) ? &pos.x : (comp == 1) ? &pos.y : &pos.z;
     const float old = *p;
     const float dist = std::fabs(delta);
 
+    constexpr int kMaxAxisSteps = kMacroDim * kSubDim;
     const int numSteps = (dist <= kVoxelSize)
         ? 1
-        : std::max(1, static_cast<int>(std::ceil(dist / kVoxelSize)));
+        : (dist >= kWorldExtent
+               ? kMaxAxisSteps
+               : std::max(1, static_cast<int>(std::ceil(dist / kVoxelSize))));
     const float stepDelta = delta / static_cast<float>(numSteps);
 
     for (int step = 1; step <= numSteps; ++step) {
@@ -271,6 +281,10 @@ float exit_along(const World& w, const vec3& pos, const vec3& half, int comp,
 
 bool solid_exit(const World& w, const vec3& pos, const vec3& half, const vec3& up,
                 vec3& exitPos) {
+    if (!std::isfinite(pos.x) || !std::isfinite(pos.y) || !std::isfinite(pos.z) ||
+        !std::isfinite(half.x) || !std::isfinite(half.y) || !std::isfinite(half.z) ||
+        !std::isfinite(up.x) || !std::isfinite(up.y) || !std::isfinite(up.z))
+        return false;
     int upComp = 0;
     for (int c = 1; c < 3; ++c)
         if (std::fabs(axis_of(up, c)) > std::fabs(axis_of(up, upComp))) upComp = c;
@@ -299,9 +313,14 @@ bool solid_exit(const World& w, const vec3& pos, const vec3& half, const vec3& u
 std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                            const PhysicsParams& params) {
     std::uint32_t nonFinite = 0;
-    if (dt <= 0.0f) return nonFinite;
-    int steps = std::clamp(
-        static_cast<int>(std::ceil(dt / params.maxStep)), 1, params.maxSubsteps);
+    if (!(dt > 0.0f) || !std::isfinite(dt)) return nonFinite;
+    const int maxSub = std::max(1, params.maxSubsteps);
+    const float maxStep =
+        (params.maxStep > 0.0f && std::isfinite(params.maxStep)) ? params.maxStep : kSimDt;
+    const float rawSteps = std::ceil(dt / maxStep);
+    const int steps = (rawSteps >= static_cast<float>(maxSub))
+        ? maxSub
+        : std::max(1, static_cast<int>(rawSteps));
     float h = dt / static_cast<float>(steps);
 
     auto view = reg.view<Transform, Velocity>(entt::exclude<SelfIntegrating>);
@@ -311,9 +330,9 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
             auto& vel = view.get<Velocity>(e);
             if (!stack.valid(tr.layer)) continue;
             // NaN, пропущенный сюда, кастуется во float→int вокселя (UB) и тихо застревает в свипе
-            if (s == 0 && !(std::isfinite(tr.pos.x) && std::isfinite(tr.pos.y) &&
-                            std::isfinite(tr.pos.z) && std::isfinite(vel.v.x) &&
-                            std::isfinite(vel.v.y) && std::isfinite(vel.v.z))) {
+            if (!(std::isfinite(tr.pos.x) && std::isfinite(tr.pos.y) &&
+                  std::isfinite(tr.pos.z) && std::isfinite(vel.v.x) &&
+                  std::isfinite(vel.v.y) && std::isfinite(vel.v.z))) {
                 ++nonFinite;
                 tr.pos = wrap_pos(tr.pos, kWorldExtent);
                 vel.v = vec3{0.0f, 0.0f, 0.0f};
@@ -332,35 +351,39 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
 
             vec3 half = reg.all_of<AABB>(e) ? reg.get<AABB>(e).half
                                             : vec3{0.4f, 0.4f, 0.4f};
+            if (!std::isfinite(half.x) || !std::isfinite(half.y) || !std::isfinite(half.z))
+                half = vec3{0.4f, 0.4f, 0.4f};
 
             if (s == 0 && aabb_overlaps_solid(w, tr.pos, half)) {
                 const vec3 gHere = w.gravity().at(tr.pos);
                 const float g2 = dot(gHere, gHere);
-                const vec3 upHere = g2 > 1e-8f ? gHere * (-1.0f / std::sqrt(g2))
-                                               : vec3{0.0f, 0.0f, 1.0f};
+                const vec3 upHere = (std::isfinite(g2) && g2 > 1e-8f)
+                                        ? gHere * (-1.0f / std::sqrt(g2))
+                                        : vec3{0.0f, 0.0f, 1.0f};
                 vec3 exit;
                 if (solid_exit(w, tr.pos, half, upHere, exit)) {
                     const vec3 d = exit - tr.pos;
                     const float t = std::fabs(d.x) + std::fabs(d.y) + std::fabs(d.z);
-                    tr.pos += d * (std::min(t, kVoxelSize) / t);
+                    if (t > 0.0f) tr.pos += d * (std::min(t, kVoxelSize) / t);
                 }
                 tr.pos = wrap_pos(tr.pos, kWorldExtent);
                 vel.v = vec3{0.0f, 0.0f, 0.0f}; // в тверди падение копилось бы и выстрелило телом на выходе
                 continue;
             }
 
-            // Gravity + jump (only if the entity opts in).
             vec3 up{0, 0, 1};
             bool hasGravity = false;
             float gMag = 0.0f; // |g| тела — знаменатель веса в законе подъёма
             if (auto* g = reg.try_get<GravityAffected>(e)) {
-                vec3 accel = w.gravity().at(tr.pos) * g->scale;
-                hasGravity = dot(accel, accel) > 1e-8f;
+                const float gScale = std::isfinite(g->scale) ? g->scale : 1.0f;
+                vec3 accel = w.gravity().at(tr.pos) * gScale;
+                const float a2 = dot(accel, accel);
+                hasGravity = std::isfinite(a2) && a2 > 1e-8f;
                 if (hasGravity) {
-                    up = normalize(accel * -1.0f);
-                    gMag = std::sqrt(dot(accel, accel));
+                    gMag = std::sqrt(a2);
+                    up = accel * (-1.0f / gMag);
+                    vel.v += accel * h;
                 }
-                vel.v += accel * h;
 
                 const float frac = liquid_frac_at(
                     w, macro_index(
@@ -373,13 +396,13 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                 if (frac > 0.0f) {
                     constexpr float kBuoyancy = 1000.0f / 985.0f;
                     constexpr float kWaterDrag = 4.9f;
-                    vel.v = vel.v - accel * (frac * kBuoyancy * h);
+                    if (hasGravity) vel.v = vel.v - accel * (frac * kBuoyancy * h);
                     const float damp = frac * kWaterDrag * h;
                     vel.v = vel.v * (damp < 1.0f ? 1.0f - damp : 0.0f);
                 }
 
                 if (auto* j = reg.try_get<Jump>(e)) {
-                    if (j->wants_jump && g->grounded) {
+                    if (j->wants_jump && g->grounded && std::isfinite(j->impulse)) {
                         vel.v += up * j->impulse;
                         g->grounded = false;
                     }
@@ -440,14 +463,20 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
             const vec3 posBefore = tr.pos;
             const vec3 wishTan = (vel.v - up * dot(vel.v, up)) * h;
 
-            // Integrate + collide, one axis at a time; grounded walkers step
-            // over single sub-voxel atoms instead of snagging on them.
-            bool hitX = sweep_axis_walk(w, tr.pos, half, 0, vel.v.x * h,
-                                        canStep, upComp, upSign);
-            bool hitY = sweep_axis_walk(w, tr.pos, half, 1, vel.v.y * h,
-                                        canStep, upComp, upSign);
-            bool hitZ = sweep_axis_walk(w, tr.pos, half, 2, vel.v.z * h,
-                                        canStep, upComp, upSign);
+            // Касательные оси первыми, ось тяжести последней — одинаково для всех 6 GravityFrame
+            const int tanA = (upComp == 0) ? 1 : 0;
+            const int tanB = (upComp == 2) ? 1 : 2;
+            const int order[3] = {tanA, tanB, upComp};
+            bool hitAxis[3] = {false, false, false};
+            for (int k = 0; k < 3; ++k) {
+                const int comp = order[k];
+                hitAxis[comp] = sweep_axis_walk(w, tr.pos, half, comp,
+                                                axis_of(vel.v, comp) * h,
+                                                canStep, upComp, upSign);
+            }
+            const bool hitX = hitAxis[0];
+            const bool hitY = hitAxis[1];
+            const bool hitZ = hitAxis[2];
             {
                 const float kx = hitX ? vel.v.x : 0.0f;
                 const float ky = hitY ? vel.v.y : 0.0f;

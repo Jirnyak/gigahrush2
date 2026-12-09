@@ -103,8 +103,7 @@ struct DiffusionDriver {
 float diffusion_driver_add(DiffusionDriver& driver, World& world, int x, int y, int z,
                            float amount, const std::string& field = kDangerField);
 
-// Same, from a world-space position in metres. This is the overload a producer holding
-// a Transform wants; the cell conversion is the engine-wide truncate-then-wrap.
+// Позиция в метрах; перевод в макроклетку — floor + wrap по тору.
 float diffusion_driver_add_at(DiffusionDriver& driver, World& world, vec3 pos,
                               float amount,
                               const std::string& field = kDangerField);

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 #include "core/math.h"
@@ -21,6 +22,8 @@ inline std::uint64_t cell_bin_key(std::uint32_t layer, int cx, int cy, int cz) {
 // Макроклетка непрерывной координаты. std::floor, не int-каст: позиция чуть
 // ниже нуля обязана уйти в клетку −1 (и завернуться), а не обрезаться к 0.
 inline int cell_coord(float v) {
+    if (!std::isfinite(v)) return 0;
+    if (std::fabs(v) > 1e8f) v = wrapf(v, kWorldExtent);
     return static_cast<int>(std::floor(v / kCellSize));
 }
 
@@ -102,7 +105,10 @@ struct CellBins {
                                     std::uint32_t outCap,
                                     std::uint32_t* outEligible = nullptr) const {
         if (outEligible) *outEligible = 0;
-        if (nCenters == 0 || centers == nullptr) return 0;
+        if (nCenters == 0 || centers == nullptr || !(radius >= 0.0f) ||
+            !(period > 0.0f) || !std::isfinite(period))
+            return 0;
+        const std::uint32_t cap = (out != nullptr) ? outCap : 0u;
         const float r2 = radius * radius;
         auto closer = [](const Near& a, const Near& b) {
             return a.d2 != b.d2 ? a.d2 < b.d2 : a.e < b.e;
@@ -111,16 +117,16 @@ struct CellBins {
         std::uint32_t eligible = 0;
         for (const Entry& en : entries) {
             const vec3 p = pos(en.e);
-            float best = wrap_dist2(centers[0], p, period);
-            for (std::uint32_t c = 1; c < nCenters; ++c) {
+            float best = std::numeric_limits<float>::infinity();
+            for (std::uint32_t c = 0; c < nCenters; ++c) {
                 const float d2 = wrap_dist2(centers[c], p, period);
                 if (d2 < best) best = d2;
             }
-            if (!(best <= r2)) continue; // NaN позиция тоже не проходит
+            if (!std::isfinite(best) || !(best <= r2)) continue; // NaN позиция или центры не проходят
             ++eligible;
-            if (outCap == 0) continue;
+            if (cap == 0) continue;
             const Near cand{best, en.e};
-            if (n < outCap) {
+            if (n < cap) {
                 out[n++] = cand;
                 std::push_heap(out, out + n, closer);
             } else if (closer(cand, out[0])) {
