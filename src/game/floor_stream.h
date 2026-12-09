@@ -75,6 +75,11 @@ public:
                       NpcPool& pool, Entity player, int fromFloor, int dir,
                       std::uint8_t arrivalCoord, NpcId& playerId);
 
+    RideResult ride_cabin(LevelStack& stack, const FloorRegistry& reg,
+                          Registry& ecs, NpcPool& pool, Entity rider,
+                          int fromFloor, int toFloor, std::uint8_t arrivalCoord,
+                          int landHub = -1);
+
     RideResult teleport(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
                         NpcPool& pool, Entity player, int fromFloor, int toFloor,
                         std::uint8_t arrivalCoord, NpcId& playerId,

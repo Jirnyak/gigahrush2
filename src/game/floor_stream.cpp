@@ -431,6 +431,45 @@ RideResult FloorStreamer::travel(LevelStack& stack, FloorRegistry& reg,
                     playerId);
 }
 
+RideResult FloorStreamer::ride_cabin(LevelStack& stack,
+                                     const FloorRegistry& reg, Registry& ecs,
+                                     NpcPool& pool, Entity rider, int fromFloor,
+                                     int toFloor, std::uint8_t arrivalCoord,
+                                     int landHub) {
+    RideResult r;
+    r.player = rider;
+    r.floor = fromFloor;
+    if (auto* tr = ecs.try_get<Transform>(rider)) r.layer = tr->layer;
+
+    if (toFloor == fromFloor) return r;
+    const LayerId fromLayer = reg.layer_at(fromFloor);
+    const LayerId dstLayer = reg.layer_at(toFloor);
+    if (fromLayer == kInvalidLayer || dstLayer == kInvalidLayer) return r;
+
+    const GravityFrame fromFrame =
+        steer_frame_of(&stack.layer(fromLayer).gravity());
+    const GravityFrame dstFrame =
+        steer_frame_of(&stack.layer(dstLayer).gravity());
+
+    constexpr std::uint32_t kMovedBufCap = 64u;
+    Entity movedBodies[kMovedBufCap];
+    std::uint32_t movedWritten = 0u;
+    RideResult ride = ride_elevator(ecs, pool, reg, rider, fromFloor,
+                                    toFloor - fromFloor, arrivalCoord, landHub,
+                                    fromFrame, dstFrame, movedBodies,
+                                    kMovedBufCap, &movedWritten);
+    if (!ride.moved) return ride;
+
+    bool riderListed = false;
+    for (std::uint32_t i = 0u; i < movedWritten; ++i) {
+        add_body(reg, toFloor, movedBodies[i]);
+        if (movedBodies[i] == ride.player) riderListed = true;
+    }
+    if (!riderListed && ride.player != entt::null)
+        add_body(reg, toFloor, ride.player);
+    return ride;
+}
+
 RideResult FloorStreamer::teleport(LevelStack& stack, FloorRegistry& reg,
                                    Registry& ecs, NpcPool& pool, Entity player,
                                    int fromFloor, int toFloor,
@@ -441,16 +480,14 @@ RideResult FloorStreamer::teleport(LevelStack& stack, FloorRegistry& reg,
     r.floor = fromFloor;
     if (auto* tr = ecs.try_get<Transform>(player)) r.layer = tr->layer;
 
-    if (toFloor == fromFloor) return r;                     // already there
-    if (reg.module_at(toFloor) == kInvalidModule) return r; // no such floor -> no-op
+    if (toFloor == fromFloor) return r;
+    if (reg.module_at(toFloor) == kInvalidModule) return r;
 
     ensure_loaded(stack, reg, ecs, pool, toFloor, playerId);
-    RideResult ride = ride_elevator(ecs, pool, reg, player, fromFloor,
-                                    toFloor - fromFloor, arrivalCoord, landHub);
+    RideResult ride = ride_cabin(stack, reg, ecs, pool, player, fromFloor,
+                                 toFloor, arrivalCoord, landHub);
     if (!ride.moved) return ride;
 
-
-    add_body(reg, toFloor, ride.player);
     keep_only(stack, reg, ecs, pool, toFloor);
     return ride;
 }
