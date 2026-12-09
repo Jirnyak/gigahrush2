@@ -25,8 +25,6 @@ enum class NoiseSource : std::uint8_t {
     Count
 };
 
-// One noise event. POD, exactly 32 bytes, no interior padding, trivially
-// copyable — same stance as MobDef and Event.
 struct Noise {
     float x = 0.0f;              //  0  world metres; x/y/z all wrap toroidally
     float y = 0.0f;              //  4

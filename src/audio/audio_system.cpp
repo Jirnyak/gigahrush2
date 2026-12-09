@@ -31,18 +31,22 @@ struct Heard {
     float peak;
 };
 
-float ear_band_gain(const game::SoundEval& ev, float freqHz) {
-    const float db = game::sound_band_db(ev, freqHz);
-    if (!(db > game::kHearingFloorDb)) return 0.0f;
-    const float aboveFloor = 1.0f - std::pow(10.0f, (game::kHearingFloorDb - db) / 10.0f);
-    return std::pow(10.0f, (db - ev.sourceDb) / 20.0f) * std::sqrt(aboveFloor);
-}
+// a shot's 95 dB from its level down to the floor must fit the ~32 dB heard between -8 and -40 dBFS
+constexpr float kEarLossShare = 0.34f;
 
 void hear(const AudioMixer& m, const game::SoundEval& ev, Heard& out) {
     out.ev = ev;
     out.peak = 0.0f;
+    float db[kBasisBands];
+    for (int b = 0; b < kBasisBands; ++b) db[b] = game::sound_band_db(ev, m.band_centre_hz(b));
+    const float eventDb = std::max(game::sound_band_db(ev, game::kBodyBandHz), game::kHearingFloorDb);
+    const float liftDb = (1.0f - kEarLossShare) * (ev.sourceDb - eventDb);
     for (int b = 0; b < kBasisBands; ++b) {
-        out.band[b] = ear_band_gain(ev, m.band_centre_hz(b));
+        out.band[b] = 0.0f;
+        if (!(db[b] > game::kHearingFloorDb)) continue;
+        const float aboveFloor = 1.0f - std::pow(10.0f, (game::kHearingFloorDb - db[b]) / 10.0f);
+        out.band[b] =
+            std::pow(10.0f, (db[b] - ev.sourceDb + liftDb) / 20.0f) * std::sqrt(aboveFloor);
         out.peak = std::max(out.peak, out.band[b]);
     }
 }
