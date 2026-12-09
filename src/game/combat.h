@@ -11,6 +11,7 @@
 #include "game/charge.h"
 #include "game/damage_channel.h"
 #include "game/event_bus.h"
+#include "game/light_table.h"
 #include "game/equip.h"
 #include "game/inventory.h"
 #include "game/item_table.h"
@@ -72,6 +73,7 @@ struct Projectile {
     std::uint16_t ttlMs = 0;      // hard bound, so a stray shot cannot live forever
     std::uint8_t proj = 0;
     ActionId action = static_cast<ActionId>(kActionCount);
+    LightId light = kNoLight;
 };
 
 // body_mass_kg взрослого 1.75 м: 22 · 1.75² = 67.4 кг
@@ -268,7 +270,8 @@ void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
 
 void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
                           const vec3& dir, std::int16_t dmg,
-                          float speedMps, Entity source, ActionId action);
+                          float speedMps, Entity source, ActionId action,
+                          LightId light = kNoLight);
 
 Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
                      const vec3& dir, PropId prop,

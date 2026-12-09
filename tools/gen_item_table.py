@@ -210,6 +210,7 @@ def main():
     lights = load_lights()
     verb_vecs = []
     use_mss = []
+    flight_lights = []
     is_doc = []
     for i, r in enumerate(rows):
         if r["id"] in seen:
@@ -313,6 +314,11 @@ def main():
         if use_ms > 0 and act is None:
             die("row %d (%s): use_ms у предмета без action" % (i, r["id"]))
         use_mss.append(use_ms)
+        fl_tok = (r.get("flight_light") or "").strip()
+        if fl_tok and fl_tok not in lights:
+            die("row %d (%s): unknown flight_light %r (want %s)"
+                % (i, r["id"], fl_tok, ", ".join(sorted(lights))))
+        flight_lights.append(lights[fl_tok] if fl_tok else 0xFFFF)
         # ДОКУМЕНТ — тег `document` столбца tags_all (теги через «|»): карточка
         # инвентаря рисует его архивной рамкой. Признак из данных, а не из
         # формы текста (переводов строки в описании).
@@ -387,6 +393,11 @@ def main():
         fh.write("const std::array<std::uint32_t, kItemCount> kItemUseMs = {{\n")
         for iid, ms in zip(ids, use_mss):
             fh.write("    %d,  // %s\n" % (ms, iid))
+        fh.write("}};\n\n")
+        fh.write("// Свет летящего снаряда этого патрона (колонка flight_light; 0xFFFF — не светится).\n")
+        fh.write("const std::array<std::uint16_t, kItemCount> kItemFlightLight = {{\n")
+        for iid, fl in zip(ids, flight_lights):
+            fh.write("    %d,  // %s\n" % (fl, iid))
         fh.write("}};\n\n")
         fh.write("// Документ (тег `document` в tags_all) — архивная рамка карточки.\n")
         fh.write("const std::array<std::uint8_t, kItemCount> kItemIsDocument = {{\n")

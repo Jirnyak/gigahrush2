@@ -64,6 +64,7 @@ extern const std::array<std::array<std::int16_t, kVerbCount>, kItemCount>
     kItemVerbs;
 
 extern const std::array<std::uint32_t, kItemCount> kItemUseMs;
+extern const std::array<std::uint16_t, kItemCount> kItemFlightLight;
 
 inline constexpr std::size_t kItemEffectsMax = 3;
 extern const std::array<std::array<EffectId, kItemEffectsMax>, kItemCount> kItemEffects;
@@ -98,6 +99,9 @@ inline const std::array<std::int16_t, kVerbCount>& item_verbs(ItemId id) {
 }
 inline std::uint32_t item_use_ms(ItemId id) {
     return kItemUseMs[static_cast<std::size_t>(item_row(id)) - 1];
+}
+inline std::uint16_t item_flight_light(ItemId id) {
+    return item_valid(id) ? kItemFlightLight[static_cast<std::size_t>(item_row(id)) - 1] : 0xFFFFu;
 }
 inline ActionId item_action(ItemId id) {
     return item_valid(id) ? item_def(id).useAction : static_cast<ActionId>(kActionCount);

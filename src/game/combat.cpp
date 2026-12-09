@@ -796,7 +796,8 @@ void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
 
 void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
                           const vec3& dir, std::int16_t dmg,
-                          float speedMps, Entity source, ActionId action) {
+                          float speedMps, Entity source, ActionId action,
+                          LightId light) {
     if (action >= kActionCount) return;
     float speed = speedMps >= 1.0f ? speedMps : 12.0f;
     const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
@@ -823,7 +824,7 @@ void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
     reg.emplace<Renderable>(e, Renderable{vec3{1.00f, 0.95f, 0.70f}});
     reg.emplace<Projectile>(
         e, Projectile{source, dmg, kProjTtlMs,
-                      static_cast<std::uint8_t>(ProjType::Bullet), action});
+                      static_cast<std::uint8_t>(ProjType::Bullet), action, light});
 }
 
 Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
@@ -1569,6 +1570,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
         std::int16_t dmg;
         float speedMps;
         ActionId action;
+        LightId light;
     };
     static thread_local std::vector<Shot> shots;
     shots.clear();
@@ -1700,7 +1702,8 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                                fwd.z + rt.z * ox + ud.z * oy};
                 shots.push_back(Shot{shooter, eye, dir,
                                      static_cast<std::int16_t>(def->dmg),
-                                     proj_speed_mps(def->projSpeedDmps), def->action});
+                                     proj_speed_mps(def->projSpeedDmps), def->action,
+                                     static_cast<LightId>(item_flight_light(def->ammo))});
             }
 
             // ONE noise per trigger pull, not per pellet. [noise.h]
@@ -1717,7 +1720,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
     // Фаза 2 — вид закрыт, рождать можно.
     for (const Shot& sh : shots)
         spawn_projectile_dir(reg, layer, sh.eye, sh.dir, sh.dmg, sh.speedMps,
-                             sh.shooter, sh.action);
+                             sh.shooter, sh.action, sh.light);
     return fired;
 }
 

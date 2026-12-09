@@ -641,17 +641,19 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
         return in;
     };
 
-    // 5. Flying Tracer & Plasma Projectile Light Emitters
     for (auto e : reg.view<const game::Projectile, const Transform>()) {
         const Transform& tr = reg.get<const Transform>(e);
         if (tr.layer != activeLayer) continue;
         const game::Projectile& proj = reg.get<const game::Projectile>(e);
-        if (proj.ttlMs == 0) continue;
-
-        if (light_reaches_view(tr.pos, 10.0f)) {
-            vec3 pcol = vec3{1.0f, 0.85f, 0.40f};
-            grid.add_light(tr.pos, 10.0f, pcol, 2.5f);
-        }
+        if (proj.ttlMs == 0 || !game::light_valid(proj.light)) continue;
+        const game::LightDef& ld = game::light_def(proj.light);
+        const float radiusM = static_cast<float>(ld.radiusMm) * 0.001f;
+        if (light_reaches_view(tr.pos, radiusM))
+            grid.add_light(tr.pos, radiusM, game::light_color(ld),
+                           static_cast<float>(ld.intensityE3) * 0.001f *
+                               game::flicker_factor(
+                                   static_cast<game::FlickerProfile>(ld.flicker),
+                                   tr.pos, timeSec));
     }
 
     std::uint32_t dbgTotal = 0, dbgLit = 0, dbgInactive = 0, dbgCulled = 0;
