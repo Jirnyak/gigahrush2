@@ -1121,15 +1121,6 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
     const MacroGrid& grid = stack.layer(layer).grid();
     StainSink stainSink{&stack.layer(layer), stainDirty};
     const StainSink* stainOf = stainDirty != nullptr ? &stainSink : nullptr;
-    Entity victim = entt::null;
-    vec3 victimPos{0, 0, 0};
-    for (auto e : reg.view<const CameraTag, const Transform>()) {
-        const Transform& t = reg.get<const Transform>(e);
-        if (t.layer != layer) continue;
-        victim = e;
-        victimPos = t.pos;
-        break;
-    }
 
     const std::uint16_t elapsedMs =
         static_cast<std::uint16_t>(dt * 1000.0f + 0.5f);
@@ -1140,7 +1131,6 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         Entity proj;
         std::int16_t dmg;
         Entity source;
-        bool onVictim;
         Entity other = entt::null;
         std::uint8_t projType = 0;
         ActionId action = static_cast<ActionId>(kActionCount);
@@ -1165,7 +1155,6 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                          m);
         }
         for (auto b : reg.view<const NpcRef, const Transform>()) {
-            if (b == victim) continue; // проверен выше, в приоритете
             const Transform& bt = reg.get<const Transform>(b);
             if (bt.layer != layer) continue;
             bodyBins.add(cell_bin_key(layer, cell_coord(bt.pos.x),
@@ -1221,7 +1210,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             // TTL is a backstop: reaching it means the shot is spent — dmg 0,
             // nothing happens, the entity goes away.
             resolved.push_back(
-                Hit{e, static_cast<std::int16_t>(0), p.source, false});
+                Hit{e, static_cast<std::int16_t>(0), p.source});
             continue;
         }
 
@@ -1263,18 +1252,6 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             return true;
         };
 
-        if (!inSolidStart && victim != entt::null) {
-            vec3 hitPos{};
-            float dummyD2 = 0.0f;
-            if (body_hit_test(victimPos, hitPos, dummyD2)) {
-                Hit h{e, p.dmg, p.source, true, entt::null, p.proj, p.action};
-                h.impactPos = hitPos;
-                resolved.push_back(h);
-                continue;
-            }
-        }
-
-        // EVERYTHING ELSE IN THE AIR, with no memory of who fired it.
         if (!inSolidStart) {
             Entity best = entt::null;
             float bestD2 = kProjHitRadius * kProjHitRadius;
@@ -1324,11 +1301,11 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                                                 DamageChannel::Kinetic)});
                         }
                         resolved.push_back(
-                            Hit{e, static_cast<std::int16_t>(0), p.source, false});
+                            Hit{e, static_cast<std::int16_t>(0), p.source});
                         continue;
                     }
                 }
-                Hit h{e, p.dmg, p.source, false, best, p.proj, p.action};
+                Hit h{e, p.dmg, p.source, best, p.proj, p.action};
                 h.impactPos = bestImpactPos;
                 resolved.push_back(h);
                 continue;
@@ -1340,7 +1317,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             tr.pos.x = wrapf(stopP.x, kWorldExtent);
             tr.pos.y = wrapf(stopP.y, kWorldExtent);
             tr.pos.z = wrapf(stopP.z, kWorldExtent);
-            Hit h{e, p.dmg, p.source, false, pinProp, p.proj, p.action};
+            Hit h{e, p.dmg, p.source, pinProp, p.proj, p.action};
             h.onPin = true;
             h.impactPos = tr.pos;
             h.vel = v.v;
@@ -1406,7 +1383,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             tr.pos.x = wrapf(stopP.x, kWorldExtent);
             tr.pos.y = wrapf(stopP.y, kWorldExtent);
             tr.pos.z = wrapf(stopP.z, kWorldExtent);
-            Hit h{e, p.dmg, p.source, false};
+            Hit h{e, p.dmg, p.source};
             h.onWall = true;
             h.impactPos = vec3{
                 (static_cast<float>(sub.cx * kSubDim + sub.sx) + 0.5f) *
@@ -1454,10 +1431,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         const LandCtx land{&grid, particles, &stack.layer(layer).gravity(), stainOf, tick, boi,
                            &bus, h.impactPos};
 
-        if (h.onVictim && victim != entt::null) {
-            const Landing l = act_land(reg, pool, h.action, victim, h.dmg, h.source, land);
-            landed = l.effects || l.dmg.hit;
-        } else if (h.other != entt::null && reg.valid(h.other)) {
+        if (h.other != entt::null && reg.valid(h.other)) {
             if (const PropOf* po = reg.try_get<PropOf>(h.other);
                 po && prop_valid(po->id) && !reg.any_of<MobRef, NpcRef>(h.other)) {
                 // Черепки — против гравитации слоя, не по своей оси ([AGENTS.md]:
