@@ -769,10 +769,7 @@ void aim_player(Registry& reg, Entity player) {
     auto& cam = reg.get<CameraTag>(player);
     cam.yaw = 0.8f;
     cam.pitch = -0.5f;
-    auto& initCtl = reg.get<Controller>(player);
-    initCtl.fly = false;
-    initCtl.yaw = cam.yaw;
-    initCtl.pitch = cam.pitch;
+    reg.get<Controller>(player).fly = false;
 }
 
 const game::FloorSpec* spec_for_floor(int number) {
@@ -4634,8 +4631,6 @@ int main(int argc, char** argv) {
                         cam.pitch = 0.0f;
                         if (auto* ctl = reg.try_get<Controller>(player)) {
                             ctl->fly = false;
-                            ctl->yaw = cam.yaw;
-                            ctl->pitch = cam.pitch;
                             // Always walk forward while out of unarmed reach
                             // (~1.9 m). wishDir.x is camera-local forward.
                             if (bestD2 > 1.2f * 1.2f)
@@ -4677,8 +4672,6 @@ int main(int argc, char** argv) {
                         ccam.pitch = std::atan2(
                             cdz, std::sqrt(cdx * cdx + cdy * cdy));
                         if (auto* ctl = reg.try_get<Controller>(player)) {
-                            ctl->yaw = ccam.yaw;
-                            ctl->pitch = ccam.pitch;
                             ctl->wishDir = vec3{0.0f, 0.0f, 0.0f};
                         }
                     } else {
@@ -4710,8 +4703,6 @@ int main(int argc, char** argv) {
                             if (auto* ctl =
                                     reg.try_get<Controller>(player)) {
                                 ctl->fly = false;
-                                ctl->yaw = cam.yaw;
-                                ctl->pitch = cam.pitch;
                                 if (bestD2 > 1.5f * 1.5f)
                                     ctl->wishDir = {1.0f, 0.0f, 0.0f};
                             }

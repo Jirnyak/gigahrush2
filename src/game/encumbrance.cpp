@@ -152,21 +152,14 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         if (ex.run > 0.0f) ++out.running;
 
         Gait& gt = reg.get_or_emplace<Gait>(e);
-        gt.strideScale = step_stride_scale(eff.overload);
-
         if (noiseField && grounded && grounded->grounded && vt2 > 0.25f) {
-            if (gt.driven == 0u) {
-                gt.metres += std::sqrt(vt2) * dt *
-                             static_cast<float>(kEncumbrancePeriod);
-            }
             if (gt.stepAtMetres > gt.metres) gt.stepAtMetres = gt.metres;
-            const float stride = step_stride_m(
-                static_cast<float>(pool.height_mm(id)) * 0.001f, eff.overload);
+            const float stride =
+                step_stride_m(static_cast<float>(pool.height_mm(id)) * 0.001f);
             if (stride > 0.0f && gt.metres - gt.stepAtMetres >= stride) {
                 const float stepsPassed =
                     std::floor((gt.metres - gt.stepAtMetres) / stride);
                 gt.stepAtMetres += stepsPassed * stride;
-                gt.stepCount += static_cast<std::uint32_t>(stepsPassed);
                 ++out.footsteps;
                 NoiseProfile np = sound_noise(SoundRow::Step);
                 np.levelDb += 20.0f * std::log10(eff.noiseMult);

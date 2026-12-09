@@ -73,8 +73,6 @@ struct Controller {
     vec3 wishDir{0, 0, 0};
     bool fly = false;
     bool run = false;
-    float yaw = 0.0f;
-    float pitch = 0.0f;
 };
 
 struct SelfIntegrating {};

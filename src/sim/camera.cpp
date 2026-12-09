@@ -173,10 +173,4 @@ StereoCameraMatrices compute_stereo_camera(Registry& reg, float eyeAspect,
     return compute_stereo_with(reg, eyeAspect, ipd, frame_from_up(up), up);
 }
 
-StereoCameraMatrices compute_stereo_camera(Registry& reg, float eyeAspect,
-                                           float ipd,
-                                           const GravityFrame& frame) {
-    return compute_stereo_with(reg, eyeAspect, ipd, frame, frame_up(frame));
-}
-
 } // namespace giga

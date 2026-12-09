@@ -198,7 +198,6 @@ inline std::uint32_t swing_hand(Registry& reg, NpcPool& pool, LayerId layer,
 #include "suite_soak.inl"
 #include "suite_run_cycle.inl"
 #include "suite_session.inl"
-#include "suite_controller_pose.inl"
 #include "suite_isotropy.inl"
 #include "suite_floor_modules.inl"
 static void test_inventory() {
@@ -2551,6 +2550,8 @@ static void test_footsteps_from_physics() {
     NpcPool pool;
     pool.init();
     Registry reg;
+    LevelStack stack;
+    const LayerId layer = stack.push_layer();
     seed_floor_population(pool, /*floor=*/0, /*n=*/4, /*seed=*/3u);
     NoiseField nf;
     Entity bodies[4];
@@ -2574,8 +2575,10 @@ static void test_footsteps_from_physics() {
         return n;
     };
     auto run = [&](std::uint64_t t0) {
-        for (std::uint64_t t = 0; t < 64; ++t)
-            encumbrance_step(reg, pool, 0, kSimDt, t0 + t, &nf);
+        for (std::uint64_t t = 0; t < 64; ++t) {
+            gait_step(reg, stack, layer, kSimDt);
+            encumbrance_step(reg, pool, layer, kSimDt, t0 + t, &nf);
+        }
     };
 
     run(0);
@@ -2600,11 +2603,9 @@ static void test_footsteps_from_physics() {
     CHECK(nf.live() == 0);
 
     {
-        const float normal = step_stride_m(1.75f, 0.0f);
+        const float normal = step_stride_m(1.75f);
         CHECK(normal > 0.44f && normal < 0.47f);
-        CHECK(step_stride_m(1.30f, 0.0f) < normal);
-        CHECK(step_stride_m(1.75f, 1.0f) < normal);
-        CHECK(step_stride_scale(100.0f) == kStepOverloadMinFrac);
+        CHECK(step_stride_m(1.30f) < normal);
     }
     // И через реальный паблишер: то же тело втрое быстрее — заметно чаще.
     noise_clear(nf);
@@ -4660,7 +4661,6 @@ int main() {
     test_soak_all();
     test_run_cycle_all();
     test_session_all();
-    test_controller_pose_all();
     test_isotropy_all();
     test_floor_modules_all();
 

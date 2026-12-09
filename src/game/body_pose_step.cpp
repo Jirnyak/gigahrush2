@@ -29,9 +29,7 @@ std::uint32_t gait_step(Registry& reg, const LevelStack& stack, LayerId layer,
         const vec3 t = steer_tangent(gf, v.x, v.y, v.z);
         const float speed = length(t);
         if (speed <= 0.0f) continue;
-        Gait& gt = reg.get_or_emplace<Gait>(e);
-        gt.metres += speed * dt;
-        gt.driven = 1u;
+        reg.get_or_emplace<Gait>(e).metres += speed * dt;
         ++walked;
     }
     return walked;
@@ -55,8 +53,7 @@ BodyPoseTick body_parts_step(Registry& reg, const LevelStack& stack,
         const BodyScale scale = body_scale(gf, view.get<const AABB>(e).half);
         GaitState gs;
         if (const Gait* gt = reg.try_get<const Gait>(e)) {
-            const float strideScale = gt->strideScale > 0.0f ? gt->strideScale : 1.0f;
-            const float stride = kStepStrideOfHeight * scale.H * strideScale;
+            const float stride = kStepStrideOfHeight * scale.H;
             if (stride > 0.0f) {
                 const float cycles = gt->metres / (2.0f * stride);
                 gs.phase = cycles - std::floor(cycles);

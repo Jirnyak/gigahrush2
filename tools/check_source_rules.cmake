@@ -1929,7 +1929,7 @@ set(GIGA_TEST_FILES
     game_test.cpp macro_bench.cpp medium_test.cpp perceive_bench.cpp rigid_bench.cpp
     sim_bench.cpp suite_action.inl suite_anomaly.inl suite_antourage.inl suite_barter.inl
     suite_budgets.inl suite_chronicle.inl suite_clearance.inl
-    suite_climb.inl suite_content.inl suite_controller_pose.inl suite_craft.inl suite_deathcause.inl
+    suite_climb.inl suite_content.inl suite_craft.inl suite_deathcause.inl
     suite_destruct.inl suite_diffusion.inl suite_doors.inl
     suite_economy.inl suite_eventsweb.inl suite_faction2.inl suite_floor_modules.inl suite_floorcatalog.inl
     suite_geomwriter.inl suite_gravity_regimes.inl suite_isotropy.inl suite_keybind.inl
