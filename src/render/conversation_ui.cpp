@@ -1,4 +1,5 @@
 #include "render/conversation_ui.h"
+#include "render/crt_style.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -9,10 +10,6 @@
 namespace giga {
 
 namespace {
-constexpr ImVec4 kPhosphor{0.349f, 0.949f, 0.400f, 1.0f};
-constexpr ImVec4 kAmber{0.949f, 0.780f, 0.251f, 1.0f};
-constexpr ImVec4 kDim{0.349f, 0.949f, 0.400f, 0.55f};
-
 bool crt_button(const char* label, const ImVec4& accent,
                 const ImVec2& size = ImVec2(0.0f, 0.0f)) {
     ImGui::PushStyleColor(ImGuiCol_Border, accent);
@@ -42,21 +39,19 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
                                    vp->WorkPos.y + vp->WorkSize.y * 0.6f),
                             ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(winW, 0.0f), ImGuiCond_Always);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 2.0f);
     ImGui::Begin("##conversation", nullptr,
                  ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                      ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |
                      ImGuiWindowFlags_NoTitleBar);
 
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + winW - 24.0f);
-    ImGui::TextColored(kPhosphor, "%s", header ? header : "");
+    ImGui::TextColored(crt::kPhosphor, "%s", header ? header : "");
     ImGui::Separator();
 
     if (line && line[0]) {
-        ImGui::TextColored(kPhosphor, "%s", line);
+        ImGui::TextColored(crt::kPhosphor, "%s", line);
     } else {
-        ImGui::TextColored(kDim, "(молчит)");
+        ImGui::TextColored(crt::kPhosphorDim, "(молчит)");
     }
     ImGui::PopTextWrapPos();
     ImGui::Separator();
@@ -71,7 +66,7 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
         const char* optText = options[i].label ? options[i].label : "";
         std::snprintf(label, sizeof label, "%s%s##answer%zu", optText,
                       options[i].marked ? " !" : "", i);
-        ImGui::PushStyleColor(ImGuiCol_Text, options[i].marked ? kAmber : kPhosphor);
+        ImGui::PushStyleColor(ImGuiCol_Text, options[i].marked ? crt::kAmber : crt::kPhosphor);
         if (ImGui::Selectable(label, selected)) {
             st.sel = static_cast<int>(i);
             req.option = static_cast<int>(i);
@@ -83,9 +78,8 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
         req.option = st.sel;
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) req.wantClose = true;
 
-    ImGui::TextColored(kDim, "стрелки | Enter | Esc");
+    ImGui::TextColored(crt::kPhosphorDim, "стрелки | Enter | Esc");
     ImGui::End();
-    ImGui::PopStyleVar(2);
     return req;
 }
 
@@ -99,28 +93,26 @@ TellerUiRequest teller_ui_draw(std::int64_t banked, std::int64_t cash,
                                    vp->WorkPos.y + vp->WorkSize.y * 0.6f),
                             ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(winW, 0.0f), ImGuiCond_Always);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 2.0f);
     ImGui::Begin("##teller", nullptr,
                  ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                      ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |
                      ImGuiWindowFlags_NoTitleBar);
-    ImGui::TextColored(kAmber, "КАССА | %s", header ? header : "");
+    ImGui::TextColored(crt::kAmber, "КАССА | %s", header ? header : "");
     ImGui::Separator();
-    ImGui::TextColored(kPhosphor, "СЧЁТ:    %lld руб",
+    ImGui::TextColored(crt::kPhosphor, "СЧЁТ:    %lld руб",
                        static_cast<long long>(banked));
-    ImGui::TextColored(kPhosphor, "НАЛИЧКА: %lld руб",
+    ImGui::TextColored(crt::kPhosphor, "НАЛИЧКА: %lld руб",
                        static_cast<long long>(cash));
     ImGui::Separator();
 
     ImGui::BeginDisabled(cash <= 0);
-    if (crt_button("Внести всё [Enter]", kPhosphor)) req.depositAll = true;
+    if (crt_button("Внести всё [Enter]", crt::kPhosphor)) req.depositAll = true;
     ImGui::EndDisabled();
     ImGui::SameLine();
-    if (crt_button("Уйти [Esc]", kDim)) req.close = true;
+    if (crt_button("Уйти [Esc]", crt::kPhosphorDim)) req.close = true;
 
     ImGui::Spacing();
-    ImGui::TextColored(kDim, "Снять наличкой:");
+    ImGui::TextColored(crt::kPhosphorDim, "Снять наличкой:");
     ImGui::BeginDisabled(banked <= 0);
     struct Preset {
         const char* label;
@@ -140,7 +132,7 @@ TellerUiRequest teller_ui_draw(std::int64_t banked, std::int64_t cash,
         if (i > 0) ImGui::SameLine();
         char btnId[32];
         std::snprintf(btnId, sizeof btnId, "%s##wd_%zu", kPresets[i].label, i);
-        if (crt_button(btnId, kAmber)) {
+        if (crt_button(btnId, crt::kAmber)) {
             req.withdraw = true;
             req.withdrawAmount = kPresets[i].amount;
         }
@@ -148,7 +140,7 @@ TellerUiRequest teller_ui_draw(std::int64_t banked, std::int64_t cash,
     ImGui::EndDisabled();
 
     ImGui::Separator();
-    ImGui::TextColored(kDim, "Enter внести всё | T снять 1000 | Esc уйти");
+    ImGui::TextColored(crt::kPhosphorDim, "Enter внести всё | T снять 1000 | Esc уйти");
     if (cash > 0 && (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
                      ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false)))
         req.depositAll = true;
@@ -158,7 +150,6 @@ TellerUiRequest teller_ui_draw(std::int64_t banked, std::int64_t cash,
     }
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) req.close = true;
     ImGui::End();
-    ImGui::PopStyleVar(2);
     return req;
 }
 

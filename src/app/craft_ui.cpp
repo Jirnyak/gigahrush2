@@ -1,6 +1,7 @@
 #include "app/craft_ui.h"
 #include "core/text.h"
 #include "game/item_table.h"
+#include "render/crt_style.h"
 #include <imgui.h>
 #include <cfloat>
 #include <cinttypes>
@@ -9,10 +10,6 @@
 namespace giga {
 
 namespace {
-
-constexpr ImVec4 kPhosphor{0.349f, 0.949f, 0.400f, 1.0f};
-constexpr ImVec4 kAmber{0.949f, 0.780f, 0.251f, 1.0f};
-constexpr ImVec4 kRed{0.902f, 0.310f, 0.361f, 1.0f};
 
 const char* station_name(game::InteractId st) {
     return st == game::kNoInteract ? "Голыми руками" : game::interact_def(st).prompt;
@@ -46,12 +43,9 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
     CraftUiRequest req;
     if (!p_open || !*p_open) return req;
 
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0f);
     ImGui::SetNextWindowSize(ImVec2(820, 560), ImGuiCond_FirstUseEver);
     if (!ImGui::Begin("ВЕРСТАК И СБОРКА", p_open)) {
         ImGui::End();
-        ImGui::PopStyleVar(2);
         return req;
     }
 
@@ -60,7 +54,7 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
     static char recipeFilter[64] = "";
     static bool showOnlyKnown = false;
 
-    ImGui::TextColored(kAmber, "Станция: %s", station_name(currentStation));
+    ImGui::TextColored(crt::kAmber, "Станция: %s", station_name(currentStation));
     ImGui::Separator();
 
     ImGui::Text("Запас узлов:");
@@ -123,7 +117,7 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                 const bool known = game::craft_known(crafting, id);
                 const game::CraftFail checkResult = game::craft_check(crafting, inv, id, currentStation);
 
-                ImGui::TextColored(kAmber, "%s", itemName);
+                ImGui::TextColored(crt::kAmber, "%s", itemName);
                 ImGui::Text("Станция: %s", station_name(rec.station));
                 ImGui::Text("Схема: %s", known ? "Изучена" : "Не изучена");
                 ImGui::Separator();
@@ -157,9 +151,9 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                         ImGui::TableSetColumnIndex(2); ImGui::Text("%u", crafting.mat[i]);
                         ImGui::TableSetColumnIndex(3);
                         if (missing[i] > 0) {
-                            ImGui::TextColored(kRed, "-%u", missing[i]);
+                            ImGui::TextColored(crt::kDanger, "-%u", missing[i]);
                         } else {
-                            ImGui::TextColored(kPhosphor, "Хватает");
+                            ImGui::TextColored(crt::kPhosphor, "Хватает");
                         }
                     }
                     ImGui::EndTable();
@@ -185,7 +179,7 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                     ImGui::EndDisabled();
                     ImGui::SameLine();
                     ImGui::PushTextWrapPos(0.0f);
-                    ImGui::TextColored(kRed, "%s", craft_fail_ru(checkResult));
+                    ImGui::TextColored(crt::kDanger, "%s", craft_fail_ru(checkResult));
                     ImGui::PopTextWrapPos();
                 }
             } else {
@@ -199,7 +193,7 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
         if (ImGui::BeginTabItem("Разбор")) {
             ImGui::Text("Разбор предметов из сумки на базовые узлы.");
             if (!game::interact_disassembles(currentStation)) {
-                ImGui::TextColored(kRed, "ОТКАЗ: эта станция не разбирает");
+                ImGui::TextColored(crt::kDanger, "ОТКАЗ: эта станция не разбирает");
             }
             ImGui::Separator();
 
@@ -264,7 +258,6 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
     }
 
     ImGui::End();
-    ImGui::PopStyleVar(2);
     return req;
 }
 

@@ -1,25 +1,36 @@
 #!/usr/bin/env python3
-"""Pack AI-generated PBR sheets (2x2) or single Albedo PNGs into GigaHrush 2 KTX2 sets.
+"""Pack PBR sheets (2x2) or standalone maps into GigaHrush 2 KTX2 material sets.
 
 Turns either a 2x2 PBR quadrant sheet (TL=Albedo, TR=Normal, BL=Roughness, BR=Height)
-or a full-resolution 1:1 Albedo PNG into a validated 3-file KTX2 material pack
-(`<id>.ktx2`, `<id>_normal.ktx2`, `<id>_roughness.ktx2`) matching the engine's
-`VulkanTextureArray` / `MaterialTextures` contract (2048x2048, 12 mips, sRGB Albedo +
-linear OpenGL +Y Normal + linear Roughness) and emits a ready-to-commit `data/textures.csv`
-row measured identically to `tools/measure_materials.py`.
+or a full-resolution 1:1 Albedo PNG (optionally paired with `--roughness` / `--height`)
+into a validated 3-file KTX2 material pack (`<id>.ktx2`, `<id>_normal.ktx2`,
+`<id>_roughness.ktx2`) matching the engine's `VulkanTextureArray` / `MaterialTextures`
+contract (2048x2048, 12 mips, sRGB Albedo + linear OpenGL +Y Normal + linear Roughness)
+and emits a ready-to-commit `data/textures.csv` row measured identically to
+`tools/measure_materials.py`.
+
+Single source of truth (`data/materials.csv`):
+  Base roughness and relief scale are read directly from `data/materials.csv` via
+  `--material <name|id>` or automatic reverse lookup from `--id <texture_id>`
+  (falling back to a neutral 0.50 default for unbound textures). Roughness maps are
+  normalized as multiplicative detail (`detail = raw / mean(raw)`, mean 1.0) scaled
+  around the material row's roughness — matching `shaders/material_look.glsl` today
+  and staying scale-invariant for `kMatRoughness[id] * tex / mean(tex)`.
 
 Examples:
     python tools/pack_pbr_texture.py --list-tools
-    python tools/pack_pbr_texture.py --sheet sheet.png --id soviet_panel --preset concrete
-    python tools/pack_pbr_texture.py --sheet sheet.png --id cracked_plaster --derive-normal --crop-margin 0.02
-    python tools/pack_pbr_texture.py --albedo tile.png --id kitchen_tile --preset tile --save-png ./preview
-    python tools/pack_pbr_texture.py --albedo wall.png --id test_wall --dry-run
+    python tools/pack_pbr_texture.py --list-materials
+    python tools/pack_pbr_texture.py --sheet sheet.png --id concrete_panel_soviet
+    python tools/pack_pbr_texture.py --sheet sheet.png --id cracked_plaster --material plaster --derive-normal
+    python tools/pack_pbr_texture.py --albedo tile.png --roughness tile_r.png --id tile_turquoise_soviet --material ceramic
+    python tools/pack_pbr_texture.py --albedo wall.png --id test_wall --material concrete --dry-run
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+from dataclasses import dataclass
 import io
 import math
 import os
@@ -47,7 +58,16 @@ except ImportError:
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_OUT_DIR = os.path.join(REPO_ROOT, "data", "textures")
+MATERIALS_CSV = os.path.join(REPO_ROOT, "data", "materials.csv")
 TEXTURES_CSV = os.path.join(REPO_ROOT, "data", "textures.csv")
+
+# Physical roughness bounds matching tools/gen_material_table.py and shaders/material_look.glsl
+ROUGHNESS_MIN = 0.05
+ROUGHNESS_MAX = 0.98
+DEFAULT_NEUTRAL_ROUGHNESS = 0.50
+DETAIL_ROUGHNESS_CENTER = 0.50
+DEFAULT_NORMAL_STRENGTH = 2.0
+DEFAULT_ROUGHNESS_DETAIL_SIGMA = 0.15
 
 DEFAULT_PROVIDER = "AI-Generated (Internal ImageGen)"
 DEFAULT_LICENSE = "CC0-1.0 / Studio Original"
@@ -113,144 +133,188 @@ BC7_WEIGHTS_4 = np.array(
 )
 BC7_WEIGHTS_4_I32 = BC7_WEIGHTS_4.astype(np.int32)
 
-# Material presets for single-albedo roughness calibration & multi-scale normal strength
-PRESETS: Dict[str, Dict[str, float]] = {
-    "concrete": {
-        "r_min": 0.70,
-        "r_max": 0.96,
-        "r_mean": 0.85,
-        "crevice_boost": 0.14,
-        "detail_weight": 0.10,
-        "chroma_rough": 0.04,
-        "normal_strength": 2.2,
-    },
-    "plaster": {
-        "r_min": 0.66,
-        "r_max": 0.95,
-        "r_mean": 0.82,
-        "crevice_boost": 0.16,
-        "detail_weight": 0.12,
-        "chroma_rough": 0.05,
-        "normal_strength": 1.9,
-    },
-    "tile": {
-        "r_min": 0.16,
-        "r_max": 0.88,
-        "r_mean": 0.36,
-        "crevice_boost": 0.42,
-        "detail_weight": 0.08,
-        "chroma_rough": 0.03,
-        "normal_strength": 2.4,
-    },
-    "wood": {
-        "r_min": 0.46,
-        "r_max": 0.88,
-        "r_mean": 0.68,
-        "crevice_boost": 0.20,
-        "detail_weight": 0.12,
-        "chroma_rough": 0.04,
-        "normal_strength": 2.0,
-    },
-    "brick": {
-        "r_min": 0.68,
-        "r_max": 0.96,
-        "r_mean": 0.84,
-        "crevice_boost": 0.18,
-        "detail_weight": 0.12,
-        "chroma_rough": 0.05,
-        "normal_strength": 2.6,
-    },
-    "metal": {
-        "r_min": 0.20,
-        "r_max": 0.86,
-        "r_mean": 0.46,
-        "crevice_boost": 0.22,
-        "detail_weight": 0.14,
-        "chroma_rough": 0.28,
-        "normal_strength": 1.8,
-    },
-    "fabric": {
-        "r_min": 0.80,
-        "r_max": 0.98,
-        "r_mean": 0.90,
-        "crevice_boost": 0.08,
-        "detail_weight": 0.10,
-        "chroma_rough": 0.02,
-        "normal_strength": 1.5,
-    },
-    "linoleum": {
-        "r_min": 0.26,
-        "r_max": 0.72,
-        "r_mean": 0.44,
-        "crevice_boost": 0.24,
-        "detail_weight": 0.12,
-        "chroma_rough": 0.06,
-        "normal_strength": 1.2,
-    },
-    "flesh": {
-        "r_min": 0.18,
-        "r_max": 0.48,
-        "r_mean": 0.31,
-        "crevice_boost": 0.12,
-        "detail_weight": 0.14,
-        "chroma_rough": 0.08,
-        "normal_strength": 2.5,
-    },
-    "skin": {
-        "r_min": 0.42,
-        "r_max": 0.65,
-        "r_mean": 0.52,
-        "crevice_boost": 0.08,
-        "detail_weight": 0.08,
-        "chroma_rough": 0.04,
-        "normal_strength": 1.15,
-    },
-    "glass": {
-        "r_min": 0.12,
-        "r_max": 0.66,
-        "r_mean": 0.30,
-        "crevice_boost": 0.30,
-        "detail_weight": 0.14,
-        "chroma_rough": 0.16,
-        "normal_strength": 1.6,
-    },
-    "asphalt": {
-        "r_min": 0.72,
-        "r_max": 0.96,
-        "r_mean": 0.86,
-        "crevice_boost": 0.12,
-        "detail_weight": 0.14,
-        "chroma_rough": 0.04,
-        "normal_strength": 2.3,
-    },
-    "soil": {
-        "r_min": 0.68,
-        "r_max": 0.96,
-        "r_mean": 0.84,
-        "crevice_boost": 0.14,
-        "detail_weight": 0.14,
-        "chroma_rough": 0.06,
-        "normal_strength": 2.5,
-    },
-    "rubber": {
-        "r_min": 0.52,
-        "r_max": 0.84,
-        "r_mean": 0.68,
-        "crevice_boost": 0.16,
-        "detail_weight": 0.10,
-        "chroma_rough": 0.04,
-        "normal_strength": 1.5,
-    },
-    "steel": {
-        "r_min": 0.22,
-        "r_max": 0.78,
-        "r_mean": 0.44,
-        "crevice_boost": 0.22,
-        "detail_weight": 0.14,
-        "chroma_rough": 0.26,
-        "normal_strength": 1.7,
-    },
-}
+# -------------------------------------------------- data-driven material catalog (SSOT)
+
+
+@dataclass(frozen=True)
+class MaterialSpec:
+    """Material parameters loaded directly from data/materials.csv (no hardcoded presets)."""
+
+    mat_id: Optional[int]
+    name: Optional[str]
+    cpp_name: str
+    roughness: float
+    bump_scale: float
+    family: str
+    texture_id: str
+    note: str
+    source: str
+
+
+def load_materials_catalog(csv_path: str) -> List[MaterialSpec]:
+    """Read material rows from data/materials.csv (single source of truth)."""
+    if not os.path.isfile(csv_path):
+        raise FileNotFoundError(f"materials catalog not found: {csv_path}")
+    specs: List[MaterialSpec] = []
+    with open(csv_path, encoding="utf-8", newline="") as fh:
+        for row_idx, row in enumerate(csv.DictReader(fh), start=2):
+            raw_id = (row.get("id") or "").strip()
+            name = (row.get("name") or "").strip()
+            if not raw_id or not name:
+                raise ValueError(f"{csv_path}:{row_idx}: missing id or name")
+            mat_id = int(raw_id)
+            roughness = float(row["roughness"])
+            if not (ROUGHNESS_MIN <= roughness <= ROUGHNESS_MAX):
+                raise ValueError(
+                    f"{csv_path}:{row_idx} ({name}): roughness {roughness} outside "
+                    f"[{ROUGHNESS_MIN}, {ROUGHNESS_MAX}]"
+                )
+            bump_scale = float(row["bump_scale"])
+            if bump_scale < 0.0:
+                raise ValueError(f"{csv_path}:{row_idx} ({name}): negative bump_scale {bump_scale}")
+            specs.append(
+                MaterialSpec(
+                    mat_id=mat_id,
+                    name=name,
+                    cpp_name=(row.get("cpp_name") or "").strip(),
+                    roughness=roughness,
+                    bump_scale=bump_scale,
+                    family=(row.get("family") or "").strip(),
+                    texture_id=(row.get("texture_id") or "").strip(),
+                    note=(row.get("note") or "").strip(),
+                    source=f"materials.csv ({name}, id={mat_id})",
+                )
+            )
+    return specs
+
+
+def load_textures_catalog(csv_path: str) -> Dict[str, Dict[str, str]]:
+    """Read existing rows from data/textures.csv keyed by texture id."""
+    if not os.path.isfile(csv_path):
+        return {}
+    with open(csv_path, encoding="utf-8", newline="") as fh:
+        return {(row.get("id") or "").strip(): row for row in csv.DictReader(fh) if (row.get("id") or "").strip()}
+
+
+def resolve_material_spec(
+    material_arg: Optional[str],
+    tex_id: str,
+    materials_csv: str,
+    textures_csv: str,
+) -> Tuple[MaterialSpec, Optional[Dict[str, str]], List[str]]:
+    """Resolve material base roughness & relief from data/materials.csv.
+
+    Lookup priority:
+      1. Explicit `--material <name|id|cpp_name>` -> exact match in `data/materials.csv` (hard error if missing).
+      2. Reverse lookup in `data/materials.csv` where `texture_id == tex_id`.
+      3. Clean neutral default (`roughness=0.50`) when packing a brand-new / unbound texture.
+    """
+    materials = load_materials_catalog(materials_csv)
+    textures = load_textures_catalog(textures_csv)
+    existing_tex = textures.get(tex_id)
+    notes: List[str] = []
+
+    if material_arg is not None and material_arg.strip():
+        needle = material_arg.strip()
+        needle_l = needle.lower()
+        matched: Optional[MaterialSpec] = None
+        for m in materials:
+            if m.name and m.name.lower() == needle_l:
+                matched = m
+                break
+        if matched is None and needle.isdigit():
+            want_id = int(needle)
+            for m in materials:
+                if m.mat_id == want_id:
+                    matched = m
+                    break
+        if matched is None:
+            for m in materials:
+                if m.cpp_name and m.cpp_name.lower() == needle_l:
+                    matched = m
+                    break
+        if matched is None:
+            valid = ", ".join(m.name for m in materials if m.name)
+            raise ValueError(
+                f"unknown --material {needle!r} in {materials_csv}.\n"
+                f"Available materials: {valid}"
+            )
+        spec = MaterialSpec(
+            mat_id=matched.mat_id,
+            name=matched.name,
+            cpp_name=matched.cpp_name,
+            roughness=matched.roughness,
+            bump_scale=matched.bump_scale,
+            family=matched.family,
+            texture_id=matched.texture_id,
+            note=matched.note,
+            source=f"materials.csv (--material {matched.name}, id={matched.mat_id})",
+        )
+        return spec, existing_tex, notes
+
+    # Reverse lookup by texture_id in data/materials.csv
+    bound = [m for m in materials if m.texture_id == tex_id]
+    if bound:
+        chosen = bound[0]
+        if len(bound) > 1:
+            names = ", ".join(f"{m.name}(r={m.roughness:.2f})" for m in bound)
+            notes.append(
+                f"texture_id={tex_id!r} is referenced by multiple materials.csv rows ({names}); "
+                f"using {chosen.name}. Pass --material <name> to select explicitly."
+            )
+        spec = MaterialSpec(
+            mat_id=chosen.mat_id,
+            name=chosen.name,
+            cpp_name=chosen.cpp_name,
+            roughness=chosen.roughness,
+            bump_scale=chosen.bump_scale,
+            family=chosen.family,
+            texture_id=chosen.texture_id,
+            note=chosen.note,
+            source=f"materials.csv (reverse lookup texture_id={tex_id} -> {chosen.name}, id={chosen.mat_id})",
+        )
+        return spec, existing_tex, notes
+
+    if existing_tex is not None:
+        notes.append(
+            f"texture_id={tex_id!r} exists in {os.path.basename(textures_csv)} but is not bound by any "
+            f"materials.csv row; using neutral roughness={DEFAULT_NEUTRAL_ROUGHNESS:.2f}. "
+            "Pass --material <name> to calibrate against a material row."
+        )
+    spec = MaterialSpec(
+        mat_id=None,
+        name=None,
+        cpp_name="",
+        roughness=DEFAULT_NEUTRAL_ROUGHNESS,
+        bump_scale=0.0,
+        family="",
+        texture_id="",
+        note="",
+        source=f"neutral default (unbound texture; roughness={DEFAULT_NEUTRAL_ROUGHNESS:.2f})",
+    )
+    return spec, existing_tex, notes
+
+
+def default_normal_strength_for_material(spec: MaterialSpec) -> Tuple[float, str]:
+    """Derive default Scharr normal strength directly from materials.csv bump_scale."""
+    if spec.name and spec.bump_scale > 0.0:
+        val = round(1.5 + min(spec.bump_scale, 0.5) * 2.5, 2)
+        return val, f"materials.csv {spec.name}.bump_scale={spec.bump_scale:g}"
+    return DEFAULT_NORMAL_STRENGTH, "default"
+
+
+def print_materials_report(materials_csv: str) -> None:
+    """Print material table loaded straight from data/materials.csv."""
+    specs = load_materials_catalog(materials_csv)
+    print(f"Materials loaded from {materials_csv} ({len(specs)} rows):")
+    print(f"  {'id':>3s}  {'name':<16s}  {'rough':>5s}  {'bump':>5s}  {'family':<8s}  texture_id")
+    print("  " + "-" * 72)
+    for m in specs:
+        tex_disp = m.texture_id or "-"
+        print(
+            f"  {m.mat_id:3d}  {m.name:<16s}  {m.roughness:5.2f}  {m.bump_scale:5.2f}  "
+            f"{m.family:<8s}  {tex_disp}"
+        )
 
 WINDOWS_KTX_INSTALL_CMD = (
     'curl.exe -L -o "$env:TEMP\\ktx-setup.exe" '
@@ -709,70 +773,100 @@ def audit_sheet_normal(
     }
 
 
-def synthesize_roughness_from_albedo(albedo_srgb: np.ndarray, preset_name: str) -> np.ndarray:
-    """Build calibrated linear roughness map [0..1] from albedo using physical material preset."""
-    p = PRESETS[preset_name]
-    alb_lin = srgb_to_linear(albedo_srgb)
-    lum = linear_luminance(alb_lin)
-
-    dim = float(min(lum.shape[0], lum.shape[1]))
-    res_scale = dim / 1024.0
-
-    # Multi-scale structure: dark crevices/grout/pores -> rougher; bright worn flats -> smoother
-    lum_macro = gaussian_wrap(lum, 14.0 * res_scale)
-    lum_mid = gaussian_wrap(lum, 3.0 * res_scale)
-    crevice = np.clip((lum_macro - lum) * 3.5, 0.0, 1.0)
-    high_freq = np.abs(lum - lum_mid)
-    hf_p95 = max(float(np.percentile(high_freq, 95.0)), 1e-4)
-    detail_n = np.clip(high_freq / hf_p95, 0.0, 1.0)
-
-    # Normalized luminance tone (0 = darkest, 1 = brightest)
-    lo, hi = np.percentile(lum, [3.0, 97.0])
-    lum_n = np.clip((lum - float(lo)) / max(float(hi - lo), 0.05), 0.0, 1.0)
-
-    # Saturation / rust cue (for metal: warm saturated rust patches are much rougher than bare steel)
-    cmax = alb_lin.max(axis=2)
-    cmin = alb_lin.min(axis=2)
-    sat = (cmax - cmin) / np.maximum(cmax, 1e-4)
-    if preset_name in ("metal", "steel"):
-        # Warm orange/brown oxide tint boosts roughness strongly
-        warmth = np.clip((alb_lin[..., 0] - alb_lin[..., 2]) / np.maximum(cmax, 1e-4), 0.0, 1.0)
-        chroma_term = sat * (0.4 + 0.6 * warmth)
-    elif preset_name == "glass":
-        # Grimy/warm dirt patches and dark wire grid are significantly rougher than clean glass panes
-        warmth = np.clip((alb_lin[..., 0] - alb_lin[..., 2]) / np.maximum(cmax, 1e-4), 0.0, 1.0)
-        chroma_term = sat * (0.5 + 0.5 * warmth)
-    else:
-        chroma_term = sat
-
-    # Combine physical roughness drivers around preset target mean
-    raw = (
-        p["r_mean"]
-        + (0.5 - lum_n) * (p["r_max"] - p["r_min"]) * 0.45
-        + crevice * p["crevice_boost"]
-        + (detail_n - 0.35) * p["detail_weight"]
-        + (chroma_term - float(chroma_term.mean())) * p["chroma_rough"]
-    )
-
-    # Recenter mean gently onto preset target while respecting [r_min, r_max]
-    raw = raw + (p["r_mean"] - float(raw.mean())) * 0.55
-    return np.clip(raw, p["r_min"], p["r_max"]).astype(np.float32)
-
-
-def calibrate_sheet_roughness(raw_rough_u8: np.ndarray, preset_name: Optional[str]) -> np.ndarray:
-    """Convert sheet roughness quadrant to linear [0.05..0.98] scalar, optionally clamped gently."""
+def extract_linear_roughness(raw_rough_u8: np.ndarray) -> np.ndarray:
+    """Decode uint8 roughness image to linear scalar in [ROUGHNESS_MIN, ROUGHNESS_MAX]."""
     r = raw_rough_u8.astype(np.float32) / 255.0
     if r.ndim == 3:
         r = r[..., 0] * LUM_WEIGHTS[0] + r[..., 1] * LUM_WEIGHTS[1] + r[..., 2] * LUM_WEIGHTS[2]
-    # Guard against uncalibrated pure-0 mirror or pure-1 chalk from AI sheets
-    r = np.clip(r, 0.05, 0.98)
-    if preset_name and preset_name in PRESETS:
-        p = PRESETS[preset_name]
-        # Keep AI spatial variation intact, only pull extreme out-of-range values gently into preset floor/ceil
-        lo = max(0.05, p["r_min"] - 0.12)
-        hi = min(0.98, p["r_max"] + 0.08)
-        r = np.clip(r, lo, hi)
-    return r.astype(np.float32)
+    # Guard against uncalibrated pure-0 mirror or pure-1 chalk pixels
+    return np.clip(r, ROUGHNESS_MIN, ROUGHNESS_MAX).astype(np.float32)
+
+
+def normalize_roughness_detail(
+    raw_rough_lin: np.ndarray,
+    target_roughness: float,
+    contrast: float = 1.0,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Normalize a real roughness map as mean-1 multiplicative detail around target_roughness.
+
+    Follows the exact same multiplicative detail principle as albedo in shaders/material_look.glsl
+    (`albedo * photo / mean(photo)`):
+        detail = raw / mean(raw)                (strictly mean 1.0)
+        packed = clamp(target_roughness * detail, 0.05, 0.98)
+
+    Matches `o.roughness = textureGrad(uRoughness, ...).r` in shaders/material_look.glsl today
+    (mean == materials.csv `roughness`) AND remains scale-invariant when the shader divides by
+    texture mean (`kMatRoughness[id] * tex / mean(tex)`).
+    """
+    r_safe = np.clip(np.asarray(raw_rough_lin, dtype=np.float32), ROUGHNESS_MIN, ROUGHNESS_MAX)
+    raw_mean = float(r_safe.mean())
+    if raw_mean <= 1e-6 or float(r_safe.std()) < 1e-5 or contrast <= 1e-6:
+        detail = np.ones_like(r_safe, dtype=np.float32)
+    else:
+        detail = (r_safe / raw_mean).astype(np.float32)
+        if abs(contrast - 1.0) > 1e-6:
+            detail = np.maximum(1.0 + (detail - 1.0) * float(contrast), 0.05).astype(np.float32)
+            detail = (detail / max(float(detail.mean()), 1e-6)).astype(np.float32)
+
+    packed = np.clip(float(target_roughness) * detail, ROUGHNESS_MIN, ROUGHNESS_MAX).astype(np.float32)
+    return packed, detail
+
+
+def derive_roughness_detail_from_relief(
+    normal_vec: np.ndarray,
+    target_roughness: float,
+    height_lin: Optional[np.ndarray] = None,
+    detail_sigma: float = DEFAULT_ROUGHNESS_DETAIL_SIGMA,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Derive material-agnostic mean-1 roughness micro-detail from geometric relief only.
+
+    Unlike legacy albedo-brightness/hue heuristics, this reads ONLY tangent-space surface slope
+    (and optional height micro-cavity) — invariant to overall albedo brightness, colour, or
+    material name. Emits a strictly positive lognormal detail factor of exact mean 1.0
+    (matching the mean-preserving mottle law in shaders/material_look.glsl) scaled by
+    `target_roughness` from data/materials.csv.
+    """
+    slope = np.hypot(normal_vec[..., 0], normal_vec[..., 1]).astype(np.float32)
+    if height_lin is not None:
+        dim = float(min(height_lin.shape[0], height_lin.shape[1]))
+        res_scale = max(0.25, dim / 1024.0)
+        cavity = np.clip(gaussian_wrap(height_lin, 4.0 * res_scale) - height_lin, 0.0, 1.0).astype(np.float32)
+        relief = (slope + 0.5 * cavity).astype(np.float32)
+    else:
+        relief = slope
+
+    sigma = max(0.0, float(detail_sigma))
+    r_std = float(relief.std())
+    if sigma <= 1e-5 or r_std < 1e-6:
+        detail = np.ones_like(relief, dtype=np.float32)
+    else:
+        z = np.clip((relief - float(relief.mean())) / r_std, -3.0, 3.0).astype(np.float32)
+        raw_detail = np.exp(sigma * z - 0.5 * sigma * sigma).astype(np.float32)
+        detail = (raw_detail / max(float(raw_detail.mean()), 1e-6)).astype(np.float32)
+
+    packed = np.clip(float(target_roughness) * detail, ROUGHNESS_MIN, ROUGHNESS_MAX).astype(np.float32)
+    return packed, detail
+
+
+def measure_roughness_stats(
+    rough_u8: np.ndarray,
+    detail: np.ndarray,
+    target_roughness: float,
+) -> Dict[str, float]:
+    """Measure packed linear roughness (after 8-bit quantization) and mean-1 detail stats."""
+    r = rough_u8.astype(np.float32) / 255.0
+    d = detail.astype(np.float32, copy=False)
+    return {
+        "target": float(target_roughness),
+        "mean": float(r.mean()),
+        "std": float(r.std()),
+        "min": float(r.min()),
+        "max": float(r.max()),
+        "detail_mean": float(d.mean()),
+        "detail_std": float(d.std()),
+        "detail_min": float(d.min()),
+        "detail_max": float(d.max()),
+    }
 
 
 # --------------------------------------------------------------- sheet splitting & mips
@@ -1440,8 +1534,8 @@ def encode_map_ktx2(
                 )
 
     info, verr = validate_ktx2_structure(out_path, dim, expect_unorm=is_unorm, expect_uastc=use_uastc)
-    if verr:
-        raise RuntimeError(f"KTX2 structural check failed for {out_path}: {verr}")
+    if verr or info is None:
+        raise RuntimeError(f"KTX2 structural check failed for {out_path}: {verr or 'missing info'}")
 
     return {
         "path": out_path,
@@ -1557,20 +1651,58 @@ def print_tool_report(tools: Dict[str, Optional[str]]) -> None:
 
 def build_arg_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
-        description="Pack 2x2 PBR sheets or single Albedo PNGs into GigaHrush 2 KTX2 sets + textures.csv row."
+        description=(
+            "Pack 2x2 PBR sheets or standalone Albedo (+ optional Roughness/Height) PNGs into "
+            "GigaHrush 2 KTX2 sets + textures.csv row, calibrated directly from data/materials.csv."
+        )
     )
     src = ap.add_mutually_exclusive_group()
     src.add_argument("--sheet", help="2x2 PBR sheet PNG/JPG (TL=Albedo, TR=Normal, BL=Roughness, BR=Height)")
-    src.add_argument("--albedo", help="Single full-res Albedo PNG/JPG (auto-synthesizes Normal + Roughness)")
+    src.add_argument("--albedo", help="Single full-res Albedo PNG/JPG (pair with --roughness / --height or derive detail)")
 
+    ap.add_argument("--roughness", help="Optional standalone linear Roughness map PNG/JPG (use with --albedo)")
+    ap.add_argument("--height", help="Optional standalone Height/Displacement map PNG/JPG (use with --albedo)")
     ap.add_argument("--id", dest="tex_id", help="Catalog texture_id (default: sanitized input filename stem)")
-    ap.add_argument("--dim", type=int, default=2048, help="Output square dimension, power of 2 (default: 2048)")
+    ap.add_argument(
+        "--material",
+        default=None,
+        help=(
+            "Material name, id, or cpp_name from data/materials.csv (SSOT for base roughness and bump scale). "
+            "If omitted, reverse-looks up `--id` in data/materials.csv `texture_id` or uses neutral 0.50."
+        ),
+    )
     ap.add_argument(
         "--preset",
-        choices=sorted(PRESETS),
-        default="concrete",
-        help="Physical roughness/normal preset for --albedo (and gentle calibration for --sheet)",
+        dest="legacy_preset",
+        default=None,
+        help="[Deprecated alias for --material] Resolves directly against data/materials.csv (no hardcoded presets).",
     )
+    ap.add_argument(
+        "--roughness-mode",
+        choices=("material", "detail"),
+        default="material",
+        help=(
+            "Roughness packing target: `material` (default) scales mean-1 detail by materials.csv `roughness` "
+            "(matches shaders/material_look.glsl directly and stays invariant under tex/mean(tex)); "
+            "`detail` scales mean-1 detail around neutral 0.50."
+        ),
+    )
+    ap.add_argument(
+        "--roughness-contrast",
+        type=float,
+        default=1.0,
+        help="Detail contrast around 1.0 when normalizing a supplied roughness map (default: 1.0; 0.0 = flat)",
+    )
+    ap.add_argument(
+        "--roughness-detail-sigma",
+        type=float,
+        default=DEFAULT_ROUGHNESS_DETAIL_SIGMA,
+        help=(
+            "Lognormal micro-relief roughness detail amplitude when no roughness map is supplied "
+            f"(default: {DEFAULT_ROUGHNESS_DETAIL_SIGMA}; 0.0 = uniform base roughness)"
+        ),
+    )
+    ap.add_argument("--dim", type=int, default=2048, help="Output square dimension, power of 2 (default: 2048)")
     ap.add_argument(
         "--crop-margin",
         type=float,
@@ -1613,6 +1745,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--license", dest="lic", default=DEFAULT_LICENSE)
     ap.add_argument("--source", default=DEFAULT_SOURCE)
 
+    ap.add_argument("--materials-csv", default=MATERIALS_CSV, help="Path to data/materials.csv (SSOT)")
+    ap.add_argument("--textures-csv", default=TEXTURES_CSV, help="Path to data/textures.csv catalog")
     ap.add_argument("--out-dir", default=DEFAULT_OUT_DIR, help="Output directory for .ktx2 files")
     ap.add_argument("--save-png", default=None, help="Optional directory to write processed 2K preview PNGs")
     ap.add_argument("--albedo-format", choices=("auto", "uastc", "bc7"), default="auto")
@@ -1627,6 +1761,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--append-csv", action="store_true", help="Upsert the generated row into data/textures.csv")
     ap.add_argument("--dry-run", action="store_true", help="Process maps, measure metrics & CSV without writing .ktx2")
     ap.add_argument("--list-tools", action="store_true", help="Inspect installed Python libraries and KTX2 encoders")
+    ap.add_argument("--list-materials", action="store_true", help="List materials and roughness rows from data/materials.csv")
     ap.add_argument("-v", "--verbose", action="store_true")
     return ap
 
@@ -1640,8 +1775,30 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print_tool_report(tools)
         return 0
 
+    if args.list_materials:
+        try:
+            print_materials_report(args.materials_csv)
+        except (OSError, ValueError) as exc:
+            sys.stderr.write(f"pack_pbr_texture: {exc}\n")
+            return 2
+        return 0
+
     if not args.sheet and not args.albedo:
-        ap.error("provide either --sheet <png> or --albedo <png> (or --list-tools)")
+        ap.error("provide either --sheet <png> or --albedo <png> (or --list-tools / --list-materials)")
+
+    if args.sheet and (args.roughness or args.height):
+        ap.error("--roughness and --height can only be used with --albedo (--sheet already contains all 4 quadrants)")
+
+    if args.material and args.legacy_preset:
+        ap.error("pass only --material (do not combine with deprecated --preset)")
+
+    material_arg = args.material
+    if args.legacy_preset is not None:
+        sys.stderr.write(
+            f"[warn] --preset is deprecated (hardcoded PRESETS removed); resolving {args.legacy_preset!r} "
+            "via --material against data/materials.csv.\n"
+        )
+        material_arg = args.legacy_preset
 
     dim = args.dim
     if dim < 4 or (dim & (dim - 1)) != 0:
@@ -1652,20 +1809,78 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         sys.stderr.write(f"pack_pbr_texture: --delight {args.delight} must be in [0.0, 1.0]\n")
         return 2
 
+    if args.roughness_contrast < 0.0:
+        sys.stderr.write(f"pack_pbr_texture: --roughness-contrast {args.roughness_contrast} must be >= 0.0\n")
+        return 2
+
+    if not (0.0 <= args.roughness_detail_sigma <= 0.5):
+        sys.stderr.write(
+            f"pack_pbr_texture: --roughness-detail-sigma {args.roughness_detail_sigma} must be in [0.0, 0.5]\n"
+        )
+        return 2
+
+    if args.tile_scale <= 0.0:
+        sys.stderr.write(f"pack_pbr_texture: --tile-scale {args.tile_scale} must be > 0\n")
+        return 2
+
+    if args.normal_strength is not None and args.normal_strength <= 0.0:
+        sys.stderr.write(f"pack_pbr_texture: --normal-strength {args.normal_strength} must be > 0\n")
+        return 2
+
     in_path = args.sheet or args.albedo
     if not os.path.isfile(in_path):
         sys.stderr.write(f"pack_pbr_texture: input file not found: {in_path}\n")
         return 2
+    if args.roughness and not os.path.isfile(args.roughness):
+        sys.stderr.write(f"pack_pbr_texture: roughness file not found: {args.roughness}\n")
+        return 2
+    if args.height and not os.path.isfile(args.height):
+        sys.stderr.write(f"pack_pbr_texture: height file not found: {args.height}\n")
+        return 2
 
-    tex_id = sanitize_tex_id(args.tex_id or os.path.splitext(os.path.basename(in_path))[0])
-    provider = validate_csv_field_no_comma("provider", args.provider)
-    lic = validate_csv_field_no_comma("license", args.lic)
-    source = validate_csv_field_no_comma("source", args.source)
-    strength = args.normal_strength if args.normal_strength is not None else PRESETS[args.preset]["normal_strength"]
-    role = args.role.strip() or f"{args.preset} surface texture ({tex_id})"
+    try:
+        tex_id = sanitize_tex_id(args.tex_id or os.path.splitext(os.path.basename(in_path))[0])
+        provider = validate_csv_field_no_comma("provider", args.provider)
+        lic = validate_csv_field_no_comma("license", args.lic)
+        source = validate_csv_field_no_comma("source", args.source)
+        mat_spec, existing_tex, mat_notes = resolve_material_spec(
+            material_arg, tex_id, args.materials_csv, args.textures_csv
+        )
+    except (OSError, ValueError) as exc:
+        sys.stderr.write(f"pack_pbr_texture: {exc}\n")
+        return 2
+
+    if args.normal_strength is not None:
+        strength = args.normal_strength
+        strength_src = "cli"
+    else:
+        strength, strength_src = default_normal_strength_for_material(mat_spec)
+
+    target_roughness = (
+        mat_spec.roughness if args.roughness_mode == "material" else DETAIL_ROUGHNESS_CENTER
+    )
+
+    if args.role.strip():
+        role = args.role.strip()
+    elif existing_tex and existing_tex.get("role", "").strip():
+        role = existing_tex["role"].strip()
+    elif mat_spec.name:
+        role = f"{mat_spec.name} surface texture ({tex_id})"
+    else:
+        role = f"surface texture ({tex_id})"
 
     im_src = Image.open(in_path).convert("RGB")
-    print(f"[pbr] input={in_path} ({im_src.width}x{im_src.height}) id={tex_id} dim={dim} preset={args.preset}")
+    mat_label = mat_spec.name or "unbound"
+    print(
+        f"[pbr] input={in_path} ({im_src.width}x{im_src.height}) id={tex_id} dim={dim} "
+        f"material={mat_label} roughness_mode={args.roughness_mode}"
+    )
+    print(
+        f"[material] source={mat_spec.source} | base_roughness={mat_spec.roughness:.2f} "
+        f"target_roughness={target_roughness:.2f} | normal_strength={strength:.2f} ({strength_src})"
+    )
+    for note in mat_notes:
+        print(f"[material] note: {note}")
 
     if args.sheet:
         q_alb, q_norm, q_rough, q_height = split_pbr_sheet(im_src, args.crop_margin)
@@ -1680,7 +1895,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
         alb_srgb = np.asarray(alb_im, dtype=np.float32) / 255.0
         sheet_norm_vec, n_stats = normalize_normal_map(np.asarray(norm_im, dtype=np.uint8))
-        rough_lin = calibrate_sheet_roughness(np.asarray(rough_im, dtype=np.uint8), args.preset)
+        rough_raw_lin = extract_linear_roughness(np.asarray(rough_im, dtype=np.uint8))
         height_arr = np.asarray(height_im, dtype=np.float32) / 255.0
         height_lin = (
             height_arr[..., 0] * LUM_WEIGHTS[0]
@@ -1689,22 +1904,29 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         ).astype(np.float32)
 
         seam_before = measure_seam_metric(alb_srgb)
-        alb_srgb, sheet_norm_vec, rough_lin, height_lin = make_seamless_coupled(
+        alb_srgb, sheet_norm_vec, rough_raw_lin, height_lin = make_seamless_coupled(
             alb_srgb,
             args.seamless_blend,
             normal_vec=sheet_norm_vec,
-            roughness_lin=rough_lin,
+            roughness_lin=rough_raw_lin,
             height_lin=height_lin,
         )
         if args.delight > 0.0:
             alb_srgb = delight_albedo(alb_srgb, args.delight)
             print(f"[delight] applied soft de-lighting strength={args.delight:.2f}")
         if args.quiet_edge and args.seamless_blend > 0.0:
-            alb_srgb, sheet_norm_vec, rough_lin, height_lin, qshift = roll_to_quiet_edge_coupled(
-                alb_srgb, sheet_norm_vec, rough_lin, height_lin
+            alb_srgb, sheet_norm_vec, rough_raw_lin, height_lin, qshift = roll_to_quiet_edge_coupled(
+                alb_srgb, sheet_norm_vec, rough_raw_lin, height_lin
             )
             print(f"[quiet-edge] lossless toroidal roll (dy={qshift[0]}, dx={qshift[1]})px")
         seam_after = measure_seam_metric(alb_srgb)
+
+        # Normalize sheet roughness as multiplicative detail (mean 1.0) around target_roughness
+        assert rough_raw_lin is not None
+        rough_lin, rough_detail = normalize_roughness_detail(
+            rough_raw_lin, target_roughness, contrast=args.roughness_contrast
+        )
+        rough_source = "sheet-bl(detail-normalized)"
 
         # Build Scharr reference normal from Height + Albedo luminance (now seamlessly tiled)
         alb_lum = linear_luminance(srgb_to_linear(alb_srgb))
@@ -1752,24 +1974,64 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     else:
         alb_im = im_src.resize((dim, dim), Image.LANCZOS)
         alb_srgb = np.asarray(alb_im, dtype=np.float32) / 255.0
+
+        rough_raw_lin: Optional[np.ndarray] = None
+        if args.roughness:
+            r_im = Image.open(args.roughness).convert("RGB").resize((dim, dim), Image.LANCZOS)
+            rough_raw_lin = extract_linear_roughness(np.asarray(r_im, dtype=np.uint8))
+
+        height_lin: Optional[np.ndarray] = None
+        if args.height:
+            h_im = Image.open(args.height).convert("RGB").resize((dim, dim), Image.LANCZOS)
+            h_arr = np.asarray(h_im, dtype=np.float32) / 255.0
+            height_lin = (
+                h_arr[..., 0] * LUM_WEIGHTS[0]
+                + h_arr[..., 1] * LUM_WEIGHTS[1]
+                + h_arr[..., 2] * LUM_WEIGHTS[2]
+            ).astype(np.float32)
+
         seam_before = measure_seam_metric(alb_srgb)
-        alb_srgb, _, _, _ = make_seamless_coupled(alb_srgb, args.seamless_blend)
+        alb_srgb, _, rough_raw_lin, height_lin = make_seamless_coupled(
+            alb_srgb,
+            args.seamless_blend,
+            roughness_lin=rough_raw_lin,
+            height_lin=height_lin,
+        )
         if args.delight > 0.0:
             alb_srgb = delight_albedo(alb_srgb, args.delight)
             print(f"[delight] applied soft de-lighting strength={args.delight:.2f}")
         if args.quiet_edge and args.seamless_blend > 0.0:
-            alb_srgb, _, _, _, qshift = roll_to_quiet_edge_coupled(alb_srgb)
+            alb_srgb, _, rough_raw_lin, height_lin, qshift = roll_to_quiet_edge_coupled(
+                alb_srgb, roughness_lin=rough_raw_lin, height_lin=height_lin
+            )
             print(f"[quiet-edge] lossless toroidal roll (dy={qshift[0]}, dx={qshift[1]})px")
         seam_after = measure_seam_metric(alb_srgb)
 
         alb_lum = linear_luminance(srgb_to_linear(alb_srgb))
-        final_norm_vec = derive_multiscale_normal(alb_lum, strength=strength)
-        rough_lin = synthesize_roughness_from_albedo(alb_srgb, args.preset)
-        print(
-            f"[albedo-synth] derived multi-scale Scharr normal (strength={strength:.2f}) + "
-            f"preset={args.preset} roughness (mean={float(rough_lin.mean()):.3f}, "
-            f"range=[{float(rough_lin.min()):.3f}, {float(rough_lin.max()):.3f}])"
-        )
+        if height_lin is not None:
+            final_norm_vec = derive_multiscale_normal(
+                height_lin, strength=strength, detail_lum=alb_lum, detail_ratio=0.30
+            )
+            print(f"[normal] derived multi-scale Scharr normal from --height + albedo (strength={strength:.2f})")
+        else:
+            final_norm_vec = derive_multiscale_normal(alb_lum, strength=strength)
+            print(f"[normal] derived multi-scale Scharr normal from albedo relief (strength={strength:.2f})")
+
+        if rough_raw_lin is not None:
+            rough_lin, rough_detail = normalize_roughness_detail(
+                rough_raw_lin, target_roughness, contrast=args.roughness_contrast
+            )
+            rough_source = f"file:{os.path.basename(args.roughness)}(detail-normalized)"
+        else:
+            rough_lin, rough_detail = derive_roughness_detail_from_relief(
+                final_norm_vec,
+                target_roughness,
+                height_lin=height_lin,
+                detail_sigma=args.roughness_detail_sigma,
+            )
+            rough_source = (
+                "derived-relief(height+normal)" if height_lin is not None else "derived-relief(normal)"
+            )
 
     print(
         f"[seam] blend={args.seamless_blend:.3f} | "
@@ -1794,11 +2056,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         Image.fromarray(rough_rgb_u8, "RGB").save(os.path.join(args.save_png, f"{tex_id}_roughness.png"))
         print(f"[png] exported previews to {args.save_png}")
 
-    # Measure exact linear stats (1:1 with tools/measure_materials.py)
+    # Measure exact linear albedo stats (1:1 with tools/measure_materials.py)
     stats = measure_albedo_stats(Image.fromarray(alb_u8, "RGB"))
     print(
         f"[stats] lin_r={stats['lin_r']:.4f} lin_g={stats['lin_g']:.4f} "
         f"lin_b={stats['lin_b']:.4f} lum_std={stats['lum_std']:.4f}"
+    )
+
+    # Measure packed linear roughness & mean-1 multiplicative detail stats
+    r_stats = measure_roughness_stats(rough_u8, rough_detail, target_roughness)
+    print(
+        f"[roughness] mode={args.roughness_mode} source={rough_source} target={r_stats['target']:.4f} | "
+        f"packed: mean={r_stats['mean']:.4f} std={r_stats['std']:.4f} "
+        f"min={r_stats['min']:.4f} max={r_stats['max']:.4f} | "
+        f"detail(mean=1): mean={r_stats['detail_mean']:.4f} std={r_stats['detail_std']:.4f} "
+        f"min={r_stats['detail_min']:.4f} max={r_stats['detail_max']:.4f}"
     )
 
     albedo_file = f"{tex_id}.ktx2"
@@ -1866,8 +2138,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             )
 
     if args.append_csv and not args.dry_run:
-        action = upsert_textures_csv(TEXTURES_CSV, row_dict)
-        print(f"[csv] {action} row `{tex_id}` in {TEXTURES_CSV}")
+        action = upsert_textures_csv(args.textures_csv, row_dict)
+        print(f"[csv] {action} row `{tex_id}` in {args.textures_csv}")
 
     print("\nReady data/textures.csv row:")
     print(csv_line)

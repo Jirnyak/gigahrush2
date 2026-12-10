@@ -1,4 +1,5 @@
 #include "render/intro_ui.h"
+#include "render/crt_style.h"
 
 #include <algorithm>
 #include <cmath>
@@ -61,10 +62,6 @@ constexpr float kPushDrag = 4.5f;      // доля скорости курсор
 constexpr float kPushHeldGain = 2.1f;  // с зажатой ЛКМ давит сильнее
 constexpr float kPunchRadius = 240.0f; // щелчок — «разбить», не «смести»
 constexpr float kPunchImpulse = 1900.0f;
-
-constexpr ImU32 kColTop = IM_COL32(242, 70, 56, 255);     // красный
-constexpr ImU32 kColBottom = IM_COL32(242, 166, 89, 255); // оранжевый
-constexpr ImU32 kColDrift = IM_COL32(140, 62, 48, 255);   // кирпичный дрейф
 
 std::uint32_t rnd(std::uint32_t& s) {
     s ^= s << 13; s ^= s >> 17; s ^= s << 5;
@@ -457,8 +454,8 @@ bool IntroFx::step_draw(ImDrawList* dl, float w, float h, float dt) {
         const float dist2 = dx * dx + dy * dy;
         // Яркость — функция расстояния до слота: поле само «конденсируется».
         float lit = 1.0f - std::min(1.0f, std::sqrt(dist2) / 190.0f);
-        ImU32 base = c.word == 1 ? kColBottom : kColTop;
-        if (c.word == 2) { base = kColDrift; lit = 0.22f; }
+        ImU32 base = c.word == 1 ? crt::kIntroBottomU32 : crt::kIntroTopU32;
+        if (c.word == 2) { base = crt::kIntroDriftU32; lit = 0.22f; }
         const int br = static_cast<int>((base >> IM_COL32_R_SHIFT) & 0xFFu);
         const int bg = static_cast<int>((base >> IM_COL32_G_SHIFT) & 0xFFu);
         const int bb = static_cast<int>((base >> IM_COL32_B_SHIFT) & 0xFFu);

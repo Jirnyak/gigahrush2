@@ -17,16 +17,12 @@
 #include "game/ranged_table.h"
 #include "game/rpg.h"
 #include "game/samosbor.h"
+#include "render/crt_style.h"
 #include "world/types.h"
 
 namespace giga {
 
 namespace {
-
-constexpr ImVec4 kPhosphor{0.349f, 0.949f, 0.400f, 1.0f};
-constexpr ImVec4 kAmber{0.949f, 0.780f, 0.251f, 1.0f};
-constexpr ImVec4 kDanger{0.902f, 0.310f, 0.361f, 1.0f};
-constexpr ImVec4 kDim{0.349f, 0.949f, 0.400f, 0.55f};
 
 const game::NpcRef* live_ref(const HudContext& c) {
     if (!c.reg || !c.pool || c.player == entt::null || !c.reg->valid(c.player))
@@ -39,7 +35,7 @@ void draw_crosshair(const HudContext&) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const ImVec2 c{ImGui::GetIO().DisplaySize.x * 0.5f,
                    ImGui::GetIO().DisplaySize.y * 0.5f};
-    ImVec4 colV = kPhosphor;
+    ImVec4 colV = crt::kPhosphor;
     colV.w = 0.85f;
     const ImU32 col = ImGui::GetColorU32(colV);
     constexpr float kGap = 3.0f, kLen = 7.0f;
@@ -57,17 +53,17 @@ void draw_health(const HudContext& c) {
     const float frac = mx > 0 ? static_cast<float>(hp > 0 ? hp : 0) /
                                     static_cast<float>(mx)
                               : 0.0f;
-    const ImVec4 barCol = hp <= 0        ? kDanger
-                        : frac <= 0.25f ? kAmber
-                                        : kPhosphor;
+    const ImVec4 barCol = hp <= 0        ? crt::kDanger
+                        : frac <= 0.25f ? crt::kAmber
+                                        : crt::kPhosphor;
     ImGui::PushStyleColor(ImGuiCol_PlotHistogram, barCol);
     ImGui::ProgressBar(frac, ImVec2(160.0f, 12.0f), "");
     ImGui::PopStyleColor();
     ImGui::SameLine();
     if (hp <= 0)
-        ImGui::TextColored(kDanger, "МЁРТВ");
+        ImGui::TextColored(crt::kDanger, "МЁРТВ");
     else
-        ImGui::TextColored(frac <= 0.25f ? kAmber : kPhosphor, "ЗДР %d/%d",
+        ImGui::TextColored(frac <= 0.25f ? crt::kAmber : crt::kPhosphor, "ЗДР %d/%d",
                            hp, mx);
 }
 
@@ -76,10 +72,10 @@ void draw_needs(const HudContext& c) {
     if (!nr) return;
     const game::Needs& nd = c.pool->needs(nr->id);
     auto reserveCol = [&](float v, float warnAt) -> ImVec4 {
-        if (nd.seeded == 0) return kDim;
-        if (v <= 0.0f) return kDanger;
-        if (v <= warnAt) return kAmber;
-        return kDim;
+        if (nd.seeded == 0) return crt::kPhosphorDim;
+        if (v <= 0.0f) return crt::kDanger;
+        if (v <= warnAt) return crt::kAmber;
+        return crt::kPhosphorDim;
     };
     ImGui::TextColored(reserveCol(nd.food, game::kFoodWarnAt), "ЕДА %.0f",
                        static_cast<double>(nd.food));
@@ -93,12 +89,12 @@ void draw_needs(const HudContext& c) {
         (nd.pee >= game::kPeeWarnAt || nd.poo >= game::kPooWarnAt)) {
         const bool full = nd.pee >= game::kNeedMax || nd.poo >= game::kNeedMax;
         ImGui::SameLine();
-        ImGui::TextColored(full ? kDanger : kAmber, " ТУАЛЕТ");
+        ImGui::TextColored(full ? crt::kDanger : crt::kAmber, " ТУАЛЕТ");
     }
 }
 
 void draw_time(const HudContext& c) {
-    ImGui::TextColored(kDim, "ВАХТА %llu.%d.%d",
+    ImGui::TextColored(crt::kPhosphorDim, "ВАХТА %llu.%d.%d",
                        static_cast<unsigned long long>(watch_cycle(c.tick)),
                        watch_watch_digit(c.tick), watch_tact_digit(c.tick));
 }
@@ -107,7 +103,7 @@ void draw_psi(const HudContext& c) {
     if (!c.reg || c.player == entt::null || !c.reg->valid(c.player)) return;
     const auto* rs = c.reg->try_get<game::RpgStats>(c.player);
     if (!rs) return;
-    ImGui::TextColored(kDim, "ПСИ %u/%u", rs->psi, game::max_psi(*rs));
+    ImGui::TextColored(crt::kPhosphorDim, "ПСИ %u/%u", rs->psi, game::max_psi(*rs));
 }
 
 void draw_hands(const HudContext& c) {
@@ -133,21 +129,21 @@ void draw_hands(const HudContext& c) {
                 const std::uint64_t el = game::act_elapsed(rw, c.tick);
                 const std::uint64_t rem = el < rw.durTicks ? rw.durTicks - el : 0u;
                 ImGui::TextColored(
-                    kAmber, "%s: %s  %s %.1fс", tag,
+                    crt::kAmber, "%s: %s  %s %.1fс", tag,
                     game::item_name(hi),
                     game::kActionNames[game::kActReload],
                     static_cast<double>(rem) *
                         static_cast<double>(giga::kSimStepMs) * 0.001);
             } else {
                 const std::uint32_t mag = at >= 0 ? game::charge_of(inv.slots[at]) : 0u;
-                ImGui::TextColored(mag == 0u ? kAmber : kPhosphor,
+                ImGui::TextColored(mag == 0u ? crt::kAmber : crt::kPhosphor,
                                    "%s: %s  %u/%u", tag, game::item_name(hi),
                                    mag, rd->magazine);
             }
         } else if (rd) {
-            ImGui::TextColored(kPhosphor, "%s: %s", tag, game::item_name(hi));
+            ImGui::TextColored(crt::kPhosphor, "%s: %s", tag, game::item_name(hi));
         } else {
-            ImGui::TextColored(kDim, "%s: %s", tag,
+            ImGui::TextColored(crt::kPhosphorDim, "%s: %s", tag,
                                hi == game::kInvalidItem ? "кулаки"
                                                         : game::item_name(hi));
         }
@@ -175,7 +171,7 @@ void draw_status(const HudContext& c) {
             if (c.tick >= fx->until[i]) continue;
             const std::uint64_t sec =
                 (fx->until[i] - c.tick + kSimHz - 1) / static_cast<std::uint64_t>(kSimHz);
-            ImGui::TextColored(kAmber, "%s %lluс", game::kEffectNames[i],
+            ImGui::TextColored(crt::kAmber, "%s %lluс", game::kEffectNames[i],
                                static_cast<unsigned long long>(sec));
         }
     }
@@ -184,12 +180,12 @@ void draw_status(const HudContext& c) {
         if (c.gas.gas > 0) {
             const std::uint32_t gasPct = std::min<std::uint32_t>(
                 100u, (static_cast<std::uint32_t>(c.gas.gas) * 100u + kSubs - 1u) / kSubs);
-            ImGui::TextColored(kDanger, "ГАЗ %u%%", gasPct);
+            ImGui::TextColored(crt::kDanger, "ГАЗ %u%%", gasPct);
         }
         if (c.gas.water >= kWaterWarnSubs) {
             const std::uint32_t waterPct = std::min<std::uint32_t>(
                 100u, (static_cast<std::uint32_t>(c.gas.water) * 100u) / kSubs);
-            ImGui::TextColored(kAmber, "ВОДА %u%%", waterPct);
+            ImGui::TextColored(crt::kAmber, "ВОДА %u%%", waterPct);
         }
     }
 }
@@ -201,7 +197,7 @@ bool interact_live(const HudContext& c) {
 void draw_interact(const HudContext& c) {
     const float maxW = std::max(200.0f, ImGui::GetIO().DisplaySize.x * 0.55f);
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::min(520.0f, maxW));
-    ImGui::TextColored(kAmber, "%s", c.interactPrompt);
+    ImGui::TextColored(crt::kAmber, "%s", c.interactPrompt);
     ImGui::PopTextWrapPos();
 }
 
@@ -230,19 +226,19 @@ void draw_deed(const HudContext& c) {
                                ? static_cast<float>(el) /
                                      static_cast<float>(w->durTicks)
                                : 0.0f;
-        ImGui::PushStyleColor(ImGuiCol_PlotHistogram, kAmber);
+        ImGui::PushStyleColor(ImGuiCol_PlotHistogram, crt::kAmber);
         ImGui::ProgressBar(frac, ImVec2(160.0f, 12.0f), "");
         ImGui::PopStyleColor();
         ImGui::SameLine();
         ImGui::TextColored(
-            kAmber, "%s %.1fс", game::kActionNames[w->action],
+            crt::kAmber, "%s %.1fс", game::kActionNames[w->action],
             static_cast<double>(rem) *
                 static_cast<double>(giga::kSimStepMs) * 0.001);
     }
     if (c.deedNote && c.deedNote[0]) {
         const float maxW = std::min(520.0f, std::max(200.0f, ImGui::GetIO().DisplaySize.x * 0.55f));
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + maxW);
-        ImGui::TextColored(kDim, "%s", c.deedNote);
+        ImGui::TextColored(crt::kPhosphorDim, "%s", c.deedNote);
         ImGui::PopTextWrapPos();
     }
 }
@@ -259,13 +255,13 @@ void draw_alerts(const HudContext& c) {
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + maxAlertW);
     if (c.samosbor) {
         if (const game::SamosborAlarm a = game::samosbor_alarm(*c.samosbor); a.on) {
-            ImVec4 col = kDanger;
+            ImVec4 col = crt::kDanger;
             col.w = 0.55f + 0.45f * a.pulse;
             ImGui::TextColored(col, "%s", a.text);
         }
     }
     if (c.needsTick && c.needsTick->failed != 0)
-        ImGui::TextColored(kDanger, "ИСТОЩЕНИЕ: ПОТЕРЯ ЗДОРОВЬЯ");
+        ImGui::TextColored(crt::kDanger, "ИСТОЩЕНИЕ: ПОТЕРЯ ЗДОРОВЬЯ");
     ImGui::PopTextWrapPos();
 }
 
@@ -277,7 +273,7 @@ void draw_rumour(const HudContext& c) {
     const float wrapW =
         std::min(420.0f, std::max(180.0f, ImGui::GetIO().DisplaySize.x * 0.42f));
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrapW);
-    ImGui::TextColored(kAmber, "\"%s\"", c.rumourLine);
+    ImGui::TextColored(crt::kAmber, "\"%s\"", c.rumourLine);
     ImGui::PopTextWrapPos();
 }
 
@@ -290,9 +286,9 @@ void draw_speech(const HudContext& c) {
         std::min(420.0f, std::max(180.0f, ImGui::GetIO().DisplaySize.x * 0.42f));
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrapW);
     if (c.speechSit && c.speechSit[0])
-        ImGui::TextColored(kDim, "[%s] %s", c.speechSit, c.speechLine);
+        ImGui::TextColored(crt::kPhosphorDim, "[%s] %s", c.speechSit, c.speechLine);
     else
-        ImGui::TextColored(kDim, "%s", c.speechLine);
+        ImGui::TextColored(crt::kPhosphorDim, "%s", c.speechLine);
     ImGui::PopTextWrapPos();
 }
 
@@ -328,10 +324,8 @@ void begin_slot_window(HudSlot slot) {
         pos = {ds.x * 0.5f, ds.y * 0.5f + 48.0f}; pivot = {0.5f, 0}; id = "##hud_c";
         break;
     }
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0f);
     ImGui::SetNextWindowPos(pos, ImGuiCond_Always, pivot);
-    ImGui::SetNextWindowBgAlpha(0.35f);
+    ImGui::SetNextWindowBgAlpha(crt::kHudBgAlpha);
     ImGui::Begin(id, nullptr,
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs |
                      ImGuiWindowFlags_AlwaysAutoResize |
@@ -362,7 +356,6 @@ void hud_ui_draw(const HudContext& ctx) {
         }
         if (opened) {
             ImGui::End();
-            ImGui::PopStyleVar(2);
         }
     }
 }

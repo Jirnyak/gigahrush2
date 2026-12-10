@@ -1,5 +1,6 @@
 #include "app/console_ui.h"
 #include "core/text.h"
+#include "render/crt_style.h"
 #include <imgui.h>
 #include <cfloat>
 #include <cstddef>
@@ -12,7 +13,6 @@ namespace {
 
 constexpr std::size_t kMaxConsoleLog = 512;
 constexpr std::size_t kMaxConsoleHistory = 128;
-constexpr ImVec4 kAmber{0.949f, 0.780f, 0.251f, 1.0f};
 
 void push_capped(std::vector<std::string>& v, std::string s, std::size_t cap) {
     if (cap == 0) return;
@@ -91,16 +91,12 @@ void draw_console_ui(bool* p_open,
 {
     if (!p_open || !*p_open || !inputBuf || inputCap == 0) return;
     const ImGuiIO& io = ImGui::GetIO();
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0f);
     ImGui::SetNextWindowPos(ImVec2(0, 0));
     ImGui::SetNextWindowSize(ImVec2(io.DisplaySize.x, io.DisplaySize.y * 0.45f));
-    ImGui::SetNextWindowBgAlpha(0.92f);
     if (!ImGui::Begin("КОНСОЛЬ", p_open,
                       ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
                           ImGuiWindowFlags_NoCollapse)) {
         ImGui::End();
-        ImGui::PopStyleVar(2);
         return;
     }
     const float footer =
@@ -112,7 +108,7 @@ void draw_console_ui(bool* p_open,
     } else {
         for (const std::string& s : log) {
             if (s.size() >= 2 && s[0] == '>' && s[1] == ' ')
-                ImGui::TextColored(kAmber, "%s", s.c_str());
+                ImGui::TextColored(crt::kAmber, "%s", s.c_str());
             else
                 ImGui::TextUnformatted(s.c_str());
         }
@@ -156,7 +152,6 @@ void draw_console_ui(bool* p_open,
         if (p_focus) *p_focus = true;
     }
     ImGui::End();
-    ImGui::PopStyleVar(2);
 }
 
 }

@@ -8,6 +8,7 @@
 #include <cstring>
 #include <vector>
 
+#include "render/crt_style.h"
 #include "render/gpu_timer.h"
 #include "render/vk_common.h"
 
@@ -97,11 +98,11 @@ struct VulkanRenderer {
 
     bool crtEnabled = true;
     bool stereo3d = false;
-    float chromaticAberration = 0.003f;
-    float crtCurvature = 0.035f;
-    float scanlineIntensity = 0.35f;
-    float vignettePower = 0.40f;
-    float phosphorWash = 0.04f;
+    float chromaticAberration = crt::CrtConfigLimits::kChromaticAberrationDef;
+    float crtCurvature = crt::CrtConfigLimits::kCurvatureDef;
+    float scanlineIntensity = crt::CrtConfigLimits::kScanlineDef;
+    float vignettePower = crt::CrtConfigLimits::kVignetteDef;
+    float phosphorWash = crt::CrtConfigLimits::kPhosphorWashDef;
 
     VkCommandPool cmdPool = VK_NULL_HANDLE;
     VkCommandBuffer cmd[kMaxFramesInFlight] = {};

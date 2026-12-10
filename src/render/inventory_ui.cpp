@@ -1,4 +1,5 @@
 #include "render/inventory_ui.h"
+#include "render/crt_style.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -25,22 +26,6 @@ using game::ItemSlot;
 using game::kInvalidItem;
 using game::kInvCols;
 using game::kInvSlots;
-
-// Палитра CRT-аппаратуры ([AGENTS.md], [conversation_ui.cpp], [hud_ui.cpp]):
-// фосфор, янтарь, красный опасности, приглушённый фосфор.
-constexpr ImVec4 kPhosphor{0.349f, 0.949f, 0.400f, 1.0f}; // #59F266
-constexpr ImVec4 kAmber{0.949f, 0.780f, 0.251f, 1.0f};    // #F2C740
-constexpr ImVec4 kDanger{0.902f, 0.310f, 0.361f, 1.0f};
-constexpr ImVec4 kDim{0.349f, 0.949f, 0.400f, 0.55f};
-
-// ImU32-производные для ImDrawList: те же тона кинескопа без скруглений.
-constexpr ImU32 kPhosphorU32 = IM_COL32(89, 242, 102, 255);
-constexpr ImU32 kPhosphorDimU32 = IM_COL32(60, 140, 66, 255);
-constexpr ImU32 kCellBg = IM_COL32(8, 20, 10, 200);
-constexpr ImU32 kCellEdge = IM_COL32(26, 72, 30, 255);
-constexpr ImU32 kScanline = IM_COL32(0, 0, 0, 38);
-constexpr ImU32 kDangerU32 = IM_COL32(230, 79, 92, 255);
-constexpr ImU32 kAmberU32 = IM_COL32(242, 199, 64, 255);
 
 void draw_item_glyph(ImDrawList* dl, ImVec2 a, ImVec2 b, ItemId id,
                      std::uint8_t category, ImU32 col) {
@@ -146,16 +131,16 @@ void draw_cells(ImDrawList* dl, ImVec2 g0, float cell, const ItemSlot* slots,
             s.item != kInvalidItem && s.count > 0 && game::item_valid(s.item);
         const bool selected = focused && (i == *sel);
 
-        dl->AddRectFilled(a, b, kCellBg);
+        dl->AddRectFilled(a, b, crt::kCellBgU32);
         // VHS-сканлайны клетки, как в референсе.
         for (float y = a.y + 3.0f; y < b.y; y += 4.0f)
-            dl->AddRectFilled(ImVec2(a.x, y), ImVec2(b.x, y + 1.0f), kScanline);
-        dl->AddRect(a, b, selected ? kPhosphorU32 : kCellEdge, 0.0f, 0,
+            dl->AddRectFilled(ImVec2(a.x, y), ImVec2(b.x, y + 1.0f), crt::kScanlineU32);
+        dl->AddRect(a, b, selected ? crt::kPhosphorU32 : crt::kCellEdgeU32, 0.0f, 0,
                     selected ? 2.0f : 1.0f);
         const std::uint16_t onScales = qty != nullptr ? qty[i] : 0;
         if (onScales > 0)
             dl->AddRect(ImVec2(a.x - 1, a.y - 1), ImVec2(b.x + 1, b.y + 1),
-                        kAmberU32, 0.0f, 0, 2.0f);
+                        crt::kAmberU32, 0.0f, 0, 2.0f);
 
         // Мышь: клик выбирает клетку И перетягивает фокус на её сторону.
         ImGui::SetCursorScreenPos(a);
@@ -174,7 +159,7 @@ void draw_cells(ImDrawList* dl, ImVec2 g0, float cell, const ItemSlot* slots,
         if (!filled) continue;
         const game::ItemDef& d = game::item_def(s.item);
         draw_item_glyph(dl, ImVec2(a.x + 4, a.y + 4), ImVec2(b.x - 4, b.y - 8),
-                        s.item, d.category, selected ? kPhosphorU32 : kPhosphorDimU32);
+                        s.item, d.category, selected ? crt::kPhosphorU32 : crt::kPhosphorDimU32);
         if (s.count > 1 || onScales > 0) {
             char cnt[16];
             if (onScales > 0)
@@ -184,12 +169,12 @@ void draw_cells(ImDrawList* dl, ImVec2 g0, float cell, const ItemSlot* slots,
             const ImVec2 sz = ImGui::CalcTextSize(cnt);
             const float tx = std::max(a.x + 2.0f, b.x - sz.x - 2.0f);
             const float ty = b.y - sz.y - 3.0f;
-            dl->AddText(ImVec2(tx, ty), onScales > 0 ? kAmberU32 : kPhosphorU32, cnt);
+            dl->AddText(ImVec2(tx, ty), onScales > 0 ? crt::kAmberU32 : crt::kPhosphorU32, cnt);
         }
         if (const std::uint8_t w = game::wear255(s.item, s.charge);
             game::item_durability(s.item) > 0 && w < 255) {
             const float fx = static_cast<float>(w) / 255.0f;
-            const ImU32 wc = w < 64 ? kDangerU32 : kPhosphorDimU32;
+            const ImU32 wc = w < 64 ? crt::kDangerU32 : crt::kPhosphorDimU32;
             dl->AddRectFilled(ImVec2(a.x + 2, b.y - 4.0f),
                               ImVec2(a.x + 2 + (cell - 8.0f) * fx, b.y - 2.0f), wc);
         }
@@ -197,10 +182,10 @@ void draw_cells(ImDrawList* dl, ImVec2 g0, float cell, const ItemSlot* slots,
         const bool decided =
             eq && (eq->handL == i || eq->armor == i || eq->handR == i);
         if (decided) {
-            dl->AddLine(ImVec2(a.x + 1, a.y + 7), ImVec2(a.x + 1, a.y + 1), kPhosphorU32, 2.0f);
-            dl->AddLine(ImVec2(a.x + 1, a.y + 1), ImVec2(a.x + 7, a.y + 1), kPhosphorU32, 2.0f);
-            dl->AddLine(ImVec2(b.x - 7, b.y - 1), ImVec2(b.x - 1, b.y - 1), kPhosphorU32, 2.0f);
-            dl->AddLine(ImVec2(b.x - 1, b.y - 1), ImVec2(b.x - 1, b.y - 7), kPhosphorU32, 2.0f);
+            dl->AddLine(ImVec2(a.x + 1, a.y + 7), ImVec2(a.x + 1, a.y + 1), crt::kPhosphorU32, 2.0f);
+            dl->AddLine(ImVec2(a.x + 1, a.y + 1), ImVec2(a.x + 7, a.y + 1), crt::kPhosphorU32, 2.0f);
+            dl->AddLine(ImVec2(b.x - 7, b.y - 1), ImVec2(b.x - 1, b.y - 1), crt::kPhosphorU32, 2.0f);
+            dl->AddLine(ImVec2(b.x - 1, b.y - 1), ImVec2(b.x - 1, b.y - 7), crt::kPhosphorU32, 2.0f);
         }
     }
 }
@@ -247,10 +232,6 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
     const float otherW = twoSided ? gridW + pad : 0.0f;
     const float winW = otherW + gridW + cardW + pad * 3;
     const float winH = cell * kInvCols + 116.0f;
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarRounding, 0.0f);
     ImGui::SetNextWindowPos(ImVec2(vp->WorkPos.x + (vp->WorkSize.x - winW) * 0.5f,
                                    vp->WorkPos.y + (vp->WorkSize.y - winH) * 0.5f),
                             ImGuiCond_Always);
@@ -260,7 +241,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
                      ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar |
                      ImGuiWindowFlags_NoTitleBar);
 
-    ImGui::TextColored(kPhosphor, "%s", policy.title);
+    ImGui::TextColored(crt::kPhosphor, "%s", policy.title);
     // Вес-бар с бюджетом тела (идея из окна форка, наши пороги тревоги):
     // перегруз — красный, подступ к нему — янтарь, иначе тихий фосфор.
     if (capacityG > 0) {
@@ -273,15 +254,15 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
                       static_cast<double>(capacityG) / 1000.0);
         ImGui::PushStyleColor(
             ImGuiCol_PlotHistogram,
-            frac > 1.0f   ? kDanger
-            : frac > 0.8f ? kAmber
-                          : kDim);
+            frac > 1.0f   ? crt::kDanger
+            : frac > 0.8f ? crt::kAmber
+                          : crt::kPhosphorDim);
         ImGui::ProgressBar(frac > 1.0f ? 1.0f : frac, ImVec2(200.0f, 14.0f),
                            wbuf);
         ImGui::PopStyleColor();
     } else {
         ImGui::SameLine(winW - 180.0f);
-        ImGui::TextColored(kDim, "%.1f кг", static_cast<double>(carriedG) / 1000.0);
+        ImGui::TextColored(crt::kPhosphorDim, "%.1f кг", static_cast<double>(carriedG) / 1000.0);
     }
     ImGui::Separator();
 
@@ -289,7 +270,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
     const ImVec2 top = ImGui::GetCursorScreenPos();
     bool clickOther = false, clickOwn = false;
     if (twoSided) {
-        dl->AddText(ImVec2(top.x, top.y), st.focusOther ? kPhosphorU32 : kPhosphorDimU32,
+        dl->AddText(ImVec2(top.x, top.y), st.focusOther ? crt::kPhosphorU32 : crt::kPhosphorDimU32,
                     other->title);
         draw_cells(dl, ImVec2(top.x, top.y + 18.0f), cell, other->slots,
                    other->count, &st.selOther, st.focusOther, &clickOther,
@@ -297,7 +278,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
     }
     const ImVec2 g0(top.x + otherW, top.y + (twoSided ? 18.0f : 0.0f));
     if (twoSided)
-        dl->AddText(ImVec2(g0.x, top.y), st.focusOther ? kPhosphorDimU32 : kPhosphorU32,
+        dl->AddText(ImVec2(g0.x, top.y), st.focusOther ? crt::kPhosphorDimU32 : crt::kPhosphorU32,
                     "СВОЁ");
     // ПКМ-клик по своей клетке = решение ПКМ-руки (зеркало рук, ниже).
     int rmbCell = -1;
@@ -346,27 +327,27 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
     if (sel.item != kInvalidItem && sel.count > 0 && game::item_valid(sel.item)) {
         const game::ItemDef& d = game::item_def(sel.item);
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + cardInnerW);
-        ImGui::TextColored(kPhosphor, "%s", game::item_name(sel.item));
+        ImGui::TextColored(crt::kPhosphor, "%s", game::item_name(sel.item));
         if (game::item_inst(sel.item) != 0) {
             const game::ItemInstance* in =
                 policy.instances != nullptr
                     ? game::item_instance_of(*policy.instances, sel.item)
                     : nullptr;
             if (in != nullptr && in->bound.kind == game::ObjectKind::Room)
-                ImGui::TextColored(kAmber, "№ %u · этаж %d",
+                ImGui::TextColored(crt::kAmber, "№ %u · этаж %d",
                                    static_cast<std::uint32_t>(game::item_inst(sel.item)),
                                    static_cast<int>(in->bound.floor));
             else
-                ImGui::TextColored(kAmber, "№ %u",
+                ImGui::TextColored(crt::kAmber, "№ %u",
                                    static_cast<std::uint32_t>(game::item_inst(sel.item)));
         }
-        ImGui::TextColored(kDim, "%u г | %d руб.%s", d.massG, d.value,
+        ImGui::TextColored(crt::kPhosphorDim, "%u г | %d руб.%s", d.massG, d.value,
                            d.stackMax > 1 ? " | стек" : "");
         char combat[96];
         card_combat_line(sel.item, combat, sizeof combat);
         if (combat[0]) ImGui::TextUnformatted(combat);
         if (game::item_durability(sel.item) > 0)
-            ImGui::TextColored(game::wear255(sel.item, sel.charge) < 64 ? kDanger : kDim,
+            ImGui::TextColored(game::wear255(sel.item, sel.charge) < 64 ? crt::kDanger : crt::kPhosphorDim,
                                "состояние %u/%u", game::charge_of(sel),
                                game::item_charge_max(sel.item));
         ImGui::PopTextWrapPos();
@@ -376,16 +357,15 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
             d.category == static_cast<std::uint8_t>(game::ItemCategory::Note);
         const bool isDoc = isNote || game::item_is_document(sel.item);
         if (isDoc) {
-            ImGui::TextColored(kAmber, "%s",
+            ImGui::TextColored(crt::kAmber, "%s",
                                isNote ? "[АРХИВ // ЗАПИСКА]"
                                       : "[АРХИВ // ПРОТОКОЛ]");
         }
-        ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, isDoc ? 2.0f : 1.0f);
+        ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, isDoc ? crt::kWindowBorder : crt::kChildBorder);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 8.0f));
         if (isDoc) {
-            ImGui::PushStyleColor(ImGuiCol_Border, kAmber);
-            ImGui::PushStyleColor(ImGuiCol_ChildBg,
-                                  ImVec4(0.02f, 0.05f, 0.02f, 0.94f));
+            ImGui::PushStyleColor(ImGuiCol_Border, crt::kAmber);
+            ImGui::PushStyleColor(ImGuiCol_ChildBg, crt::kDocBg);
         }
         ImGui::BeginChild("##itemdoc",
                           ImVec2(cardInnerW, isDoc ? 168.0f : 178.0f), true);
@@ -395,7 +375,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
         if (desc && desc[0]) {
             const char* nl = isDoc ? std::strchr(desc, '\n') : nullptr;
             if (nl) {
-                ImGui::PushStyleColor(ImGuiCol_Text, kPhosphor);
+                ImGui::PushStyleColor(ImGuiCol_Text, crt::kPhosphor);
                 ImGui::TextUnformatted(desc, nl);
                 ImGui::PopStyleColor();
                 ImGui::Separator();
@@ -403,7 +383,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
                 while (*body == '\n' || *body == '\r') ++body;
                 if (*body) ImGui::TextUnformatted(body);
             } else {
-                if (isDoc) ImGui::PushStyleColor(ImGuiCol_Text, kPhosphor);
+                if (isDoc) ImGui::PushStyleColor(ImGuiCol_Text, crt::kPhosphor);
                 ImGui::TextUnformatted(desc);
                 if (isDoc) ImGui::PopStyleColor();
             }
@@ -437,9 +417,9 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
             const std::uint16_t* c = st.focusOther ? policy.otherCap : policy.ownCap;
             const std::uint16_t onScales = q != nullptr ? q[at8] : 0;
             const std::uint16_t cap = c != nullptr ? c[at8] : sel.count;
-            ImGui::TextColored(onScales > 0 ? kAmber : kDim, "на весах %u из %u",
+            ImGui::TextColored(onScales > 0 ? crt::kAmber : crt::kPhosphorDim, "на весах %u из %u",
                                onScales, cap);
-            if (cap < sel.count) ImGui::TextColored(kDim, "надетое в сделку не идёт");
+            if (cap < sel.count) ImGui::TextColored(crt::kPhosphorDim, "надетое в сделку не идёт");
             auto offer = [&](std::int32_t n) {
                 req = {InvUiRequest::Kind::Offer, at8, EquipSlot::None, st.focusOther, n};
             };
@@ -531,7 +511,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
             }
         }
     } else {
-        ImGui::TextColored(kDim, "пустая ячейка");
+        ImGui::TextColored(crt::kPhosphorDim, "пустая ячейка");
     }
     ImGui::EndGroup();
     ImGui::SetCursorScreenPos(ImVec2(g0.x, g0.y + cell * kInvCols + 6.0f));
@@ -539,19 +519,18 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
         // Баланс сделки — строку даёт app (цены считает game-слой, [barter.h]);
         // амбер = подписуемо, тускло = чего-то не хватает (строка говорит чего).
         if (policy.dealLine) {
-            ImGui::TextColored(policy.dealOk ? kAmber : kDim, "%s",
+            ImGui::TextColored(policy.dealOk ? crt::kAmber : crt::kPhosphorDim, "%s",
                                policy.dealLine);
         }
-        ImGui::TextColored(kDim, "Enter +1 | Backspace -1 | Shift — весь стек | Tab "
+        ImGui::TextColored(crt::kPhosphorDim, "Enter +1 | Backspace -1 | Shift — весь стек | Tab "
                                  "сторона | T СДЕЛКА | Esc закрыть");
     } else if (twoSided)
-        ImGui::TextColored(kDim, "Enter 1 | Shift+Enter стек | Tab сторона | T всё | "
+        ImGui::TextColored(crt::kPhosphorDim, "Enter 1 | Shift+Enter стек | Tab сторона | T всё | "
                                  "I/Esc закрыть");
     else
-        ImGui::TextColored(kDim, "I/Esc закрыть");
+        ImGui::TextColored(crt::kPhosphorDim, "I/Esc закрыть");
 
     ImGui::End();
-    ImGui::PopStyleVar(4);
     return req;
 }
 

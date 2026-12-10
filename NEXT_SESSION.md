@@ -24,6 +24,8 @@
 >
 > Полный текст, разбор харденинга, сети и текстур — раздел «Ответ Jirnyak» в
 > [markoaudit/plans/marko-waves-2026-12-09.md](markoaudit/plans/marko-waves-2026-12-09.md).
+>
+> **Принято (marko1olo, 2026-12-10):** односторонний стоп-гейт снят из `AGENTS.md` до общего протокола на троих; починены 2 `-Wsign-compare` в `src/game/light_bake.cpp:78,358`. В зоне ассетов/оболочки/выпуска закрыты все 4 задачи `cbede9d1` (шрифт `assets/fonts/JetBrainsMono-Regular.ttf` + `LICENSE.txt`, единая палитра `src/render/crt_style.h` + единый парсер `ui.cfg`, `tools/pack_pbr_texture.py` без `PRESETS`, честный Steam AI Disclosure + 33/33 PBR-набора с 0 сирот и 0 несоответствий) + оболочка цикла забега (`src/app/save_slot.*`, CRT-экран смерти `src/app/ui_shell.*`). Ядро `src/game/` не трогаем.
 
 > **РЕЕСТР ВОЗМОЖНЫХ КОСЯКОВ 2026-12-09** — [markoaudit/plans/risk-register-2026-12-09.md](markoaudit/plans/risk-register-2026-12-09.md): ~55 гипотез по сейвам, миру, рендеру, таблицам, тестам и процессу после `f43cd53d`. Сборка/ctest не прогонялись; пин `game_test` (165208) — оценка руками.
 

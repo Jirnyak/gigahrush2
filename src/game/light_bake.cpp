@@ -75,12 +75,12 @@ struct SubLookup {
             pages + static_cast<std::size_t>(pg) * kSubVoxels;
         CellType first = 0;
         SubMask m;
-        for (int w = 0; w < kSubMaskWords; ++w) {
+        for (std::size_t w = 0; w < kSubMaskWords; ++w) {
             std::uint64_t bits = occ.words[w];
             while (bits != 0ull) {
                 const int tz = std::countr_zero(bits);
                 bits &= bits - 1ull;
-                const int b = (w << 6) + tz;
+                const int b = static_cast<int>(w << 6) + tz;
                 const CellType a = atoms[b];
                 if (!material_emits_light(a) || kMatPhase[a] != 0u) continue;
                 m.words[w] |= 1ull << tz;
@@ -355,11 +355,11 @@ std::vector<BakedLight> bake_material_lights(
         const int cx = static_cast<int>(idx & static_cast<std::uint32_t>(kMacroDim - 1));
         const int cy = static_cast<int>((idx >> 7) & static_cast<std::uint32_t>(kMacroDim - 1));
         const int cz = static_cast<int>(idx >> 14);
-        for (int w = 0; w < kSubMaskWords; ++w) {
+        for (std::size_t w = 0; w < kSubMaskWords; ++w) {
             std::uint64_t rem = f.emitMask[k].words[w] & ~visited[k].words[w];
             while (rem != 0ull) {
                 const int tz = std::countr_zero(rem);
-                const int bit = (w << 6) + tz;
+                const int bit = static_cast<int>(w << 6) + tz;
                 if (visited[k].test(bit)) {
                     rem &= rem - 1ull;
                     continue;

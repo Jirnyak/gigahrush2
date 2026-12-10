@@ -1632,10 +1632,11 @@ int main(int argc, char** argv) {
     }
 
     const std::string uiCfgPathEarly = giga::app::app_paths().ui_config_file();
-    const int savedTexMipSkip = settings_read_tex_mip_skip(uiCfgPathEarly.c_str());
-    if (savedTexMipSkip >= 0) {
+    UiConfig uiCfg{};
+    const bool uiCfgLoaded = ui_cfg_load(uiCfgPathEarly.c_str(), uiCfg, true);
+    if (uiCfg.hasTexMipSkip) {
         char skipBuf[8];
-        std::snprintf(skipBuf, sizeof skipBuf, "%d", savedTexMipSkip);
+        std::snprintf(skipBuf, sizeof skipBuf, "%d", uiCfg.texMipSkip);
         SDL_setenv_unsafe("GIGA_TEX_MIP_SKIP", skipBuf, 0);
     }
 
@@ -2141,6 +2142,10 @@ int main(int argc, char** argv) {
     bool wireClockReset = false;
     bool clothClockReset = false;
     std::uint32_t playerDeaths = 0;
+    DeathScreenCause lastPlayerDeathCause = DeathScreenCause::Unknown;
+    bool runStartAutosaveWanted = false;
+    bool samosborAutosaveWanted = false;
+    bool pauseMenuReturnWanted = false;
     UiShell shell;
     shell.screen = autoStand ? AppScreen::Playing : AppScreen::Intro;
     IntroFx introFx;  // пиксельная сборка TENEVIK GAMES -> титул [intro_ui.h]
@@ -2315,87 +2320,45 @@ int main(int argc, char** argv) {
     // for a key, -1 when idle. Page index lives in UiShell::menuPage.
     int rebindCapture = -1;
 
-    const std::string uiCfgPath = giga::app::app_paths().ui_config_file();
+    const std::string uiCfgPath = uiCfgPathEarly;
     bool fullscreenState = false;
-    int texMipSkipState = savedTexMipSkip >= 0
-                              ? savedTexMipSkip
+    int texMipSkipState = uiCfg.hasTexMipSkip
+                              ? uiCfg.texMipSkip
                               : static_cast<int>(materialTex.mip_skip());
     auto save_ui_cfg = [&, uiCfgPath]() {
-        std::FILE* f = giga::app::fopen_utf8(uiCfgPath, "wb");
-        if (!f) return;
-        std::size_t hn = 0;
-        HudElement* els = hud_elements(hn);
-        for (std::size_t i = 0; i < hn; ++i)
-            std::fprintf(f, "hud %s %d\n", els[i].id, els[i].on ? 1 : 0);
-        std::fprintf(f, "vr %d\nipd %.4f\n", vrMode ? 1 : 0,
-                     static_cast<double>(vrIpd));
-        std::fprintf(f, "crt %d\nfullscreen %d\n", renderer.crtEnabled ? 1 : 0,
-                     fullscreenState ? 1 : 0);
-        std::fprintf(f, "tex_mip_skip %d\ncrt_scanline %.3f\ncrt_curvature %.4f\ncrt_vignette %.3f\n",
-                     std::clamp(texMipSkipState, 0, 2),
-                     static_cast<double>(renderer.scanlineIntensity),
-                     static_cast<double>(renderer.crtCurvature),
-                     static_cast<double>(renderer.vignettePower));
+        UiConfig out{};
+        out.vrMode = vrMode;
+        out.vrIpd = vrIpd;
+        out.crtEnabled = renderer.crtEnabled;
+        out.fullscreen = fullscreenState;
+        out.texMipSkip = texMipSkipState;
+        out.crtScanline = renderer.scanlineIntensity;
+        out.crtCurvature = renderer.crtCurvature;
+        out.crtVignette = renderer.vignettePower;
         const audio::AudioConfig& ac = audioSys.mixer().config();
-        std::fprintf(f, "vol_master %.3f\nvol_sfx %.3f\nvol_ambient %.3f\n",
-                     static_cast<double>(ac.masterGain),
-                     static_cast<double>(ac.sfxGain),
-                     static_cast<double>(ac.ambientGain));
-        std::fclose(f);
+        out.volMaster = ac.masterGain;
+        out.volSfx = ac.sfxGain;
+        out.volAmbient = ac.ambientGain;
+        (void)ui_cfg_save(uiCfgPath.c_str(), out);
     };
-    {
-        std::FILE* f = giga::app::fopen_utf8(uiCfgPath, "rb");
-        if (f) {
-            char line[128];
-            auto clamp01 = [](float v) {
-                return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v;
-            };
-            while (std::fgets(line, sizeof line, f)) {
-                char id[32];
-                int iv = 0;
-                float fv = 0.0f;
-                if (std::sscanf(line, "hud %31s %d", id, &iv) == 2) {
-                    std::size_t hn = 0;
-                    HudElement* els = hud_elements(hn);
-                    for (std::size_t i = 0; i < hn; ++i)
-                        if (std::strcmp(els[i].id, id) == 0)
-                            els[i].on = iv != 0;
-                } else if (std::sscanf(line, "crt %d", &iv) == 1) {
-                    // --no-crt — диагностический CLI-override и он сильнее
-                    // сохранённого предпочтения: флаг просят на ОДИН запуск.
-                    if (!noCrt) renderer.crtEnabled = iv != 0;
-                } else if (std::sscanf(line, "vr %d", &iv) == 1) {
-                    // --vr — разовый CLI-override, он сильнее файла.
-                    if (!cliVrSet) vrMode = iv != 0;
-                } else if (std::sscanf(line, "ipd %f", &fv) == 1) {
-                    if (!cliIpdSet) vrIpd = std::clamp(fv, kMinIpd, kMaxIpd);
-                } else if (std::sscanf(line, "fullscreen %d", &iv) == 1) {
-                    fullscreenState = iv != 0;
-                } else if (std::sscanf(line, "tex_mip_skip %d", &iv) == 1) {
-                    texMipSkipState = std::clamp(iv, 0, 2);
-                } else if (std::sscanf(line, "crt_scanline %f", &fv) == 1) {
-                    renderer.scanlineIntensity = std::clamp(fv, 0.0f, 0.70f);
-                } else if (std::sscanf(line, "crt_curvature %f", &fv) == 1) {
-                    renderer.crtCurvature = std::clamp(fv, 0.0f, 0.07f);
-                } else if (std::sscanf(line, "crt_vignette %f", &fv) == 1) {
-                    renderer.vignettePower = std::clamp(fv, 0.0f, 0.80f);
-                } else if (std::sscanf(line, "vol_master %f", &fv) == 1) {
-                    audioSys.mixer().config().masterGain = clamp01(fv);
-                } else if (std::sscanf(line, "vol_sfx %f", &fv) == 1) {
-                    audioSys.mixer().config().sfxGain = clamp01(fv);
-                } else if (std::sscanf(line, "vol_ambient %f", &fv) == 1) {
-                    audioSys.mixer().config().ambientGain = clamp01(fv);
-                }
-            }
-            std::fclose(f);
-            if (fullscreenState && shotPath) {
-                std::fprintf(stderr,
-                             "[shot] fullscreen из gigahrush2.ui ОТКЛОНЁН — "
-                             "замер держит окно %dx%d\n",
-                             kWinW, kWinH);
-            } else if (fullscreenState) {
-                SDL_SetWindowFullscreen(window, true);
-            }
+    if (uiCfgLoaded) {
+        if (uiCfg.hasCrt && !noCrt) renderer.crtEnabled = uiCfg.crtEnabled;
+        if (uiCfg.hasVr && !cliVrSet) vrMode = uiCfg.vrMode;
+        if (uiCfg.hasIpd && !cliIpdSet) vrIpd = uiCfg.vrIpd;
+        if (uiCfg.hasFullscreen) fullscreenState = uiCfg.fullscreen;
+        renderer.scanlineIntensity = uiCfg.crtScanline;
+        renderer.crtCurvature = uiCfg.crtCurvature;
+        renderer.vignettePower = uiCfg.crtVignette;
+        if (uiCfg.hasVolMaster) audioSys.mixer().config().masterGain = uiCfg.volMaster;
+        if (uiCfg.hasVolSfx) audioSys.mixer().config().sfxGain = uiCfg.volSfx;
+        if (uiCfg.hasVolAmbient) audioSys.mixer().config().ambientGain = uiCfg.volAmbient;
+        if (fullscreenState && shotPath) {
+            std::fprintf(stderr,
+                         "[shot] fullscreen из gigahrush2.ui ОТКЛОНЁН — "
+                         "замер держит окно %dx%d\n",
+                         kWinW, kWinH);
+        } else if (fullscreenState) {
+            SDL_SetWindowFullscreen(window, true);
         }
     }
     auto draw_settings_page = [&]() {
@@ -2600,7 +2563,8 @@ int main(int argc, char** argv) {
             seamSyncPages.clear();
         }
     };
-    auto save_run_now = [&]() -> bool {
+    auto save_run_now = [&](giga::app::AutosaveReason reason =
+                                giga::app::AutosaveReason::Manual) -> bool {
         rideAutosaveArmed = false;
         const auto tFill0 = std::chrono::steady_clock::now();
         if (!fill_run_state()) return false;
@@ -2625,7 +2589,9 @@ int main(int argc, char** argv) {
                 return false;
         }
         const bool ok = commit_run(runState);
-        if (ok) giga::app::crash_log_breadcrumb("save", "run");
+        if (ok)
+            giga::app::crash_log_breadcrumb(
+                "save", giga::app::autosave_reason_tag(reason));
         return ok;
     };
     auto schedule_ride_autosave = [&]() {
@@ -3007,6 +2973,10 @@ int main(int argc, char** argv) {
         kills = 0;
         deaths = 0;
         playerDeaths = 0;
+        lastPlayerDeathCause = DeathScreenCause::Unknown;
+        runStartAutosaveWanted = false;
+        samosborAutosaveWanted = false;
+        pauseMenuReturnWanted = false;
         activeLayer = kInvalidLayer;
         floorNetwork.clear();
         nav.set_network_topology(nullptr);
@@ -3076,6 +3046,7 @@ int main(int argc, char** argv) {
         lastCamMat = CameraMatrices{};
         if (enterPlaying) {
             menu_start_playing();
+            if (!autoStand && !shotPath) runStartAutosaveWanted = true;
         } else {
             shell.screen = AppScreen::Menu;
             shell.menuPage = 0;
@@ -3917,6 +3888,28 @@ int main(int argc, char** argv) {
         }
         if (loadWanted) {
             perform_load_run();
+        }
+        if (pauseMenuReturnWanted && liftRide == LiftRide::Idle) {
+            pauseMenuReturnWanted = false;
+            if (!autoStand && !shotPath && reg.valid(player) &&
+                reg.all_of<CameraTag>(player))
+                (void)save_run_now(giga::app::AutosaveReason::CleanExit);
+            newRunWanted = true;
+            newRunWipeSlot = false;
+            newRunEnterPlaying = false;
+            newRunRetargetIntro = true;
+        }
+        if (runStartAutosaveWanted && liftRide == LiftRide::Idle &&
+            shell.playing() && reg.valid(player) &&
+            reg.all_of<CameraTag>(player)) {
+            runStartAutosaveWanted = false;
+            (void)save_run_now(giga::app::AutosaveReason::RunStart);
+        }
+        if (samosborAutosaveWanted && liftRide == LiftRide::Idle &&
+            shell.playing() && reg.valid(player) &&
+            reg.all_of<CameraTag>(player)) {
+            samosborAutosaveWanted = false;
+            (void)save_run_now(giga::app::AutosaveReason::SamosborEnd);
         }
 
         // Переход — здесь, в начале кадра, а не в колбэке консоли: посреди отрисовки слой и камера заданы
@@ -5030,6 +5023,10 @@ int main(int argc, char** argv) {
                             samosbor,
                             streamer.floor_seed_of(registry, currentFloor),
                             currentFloor, simTick, simTick + 1ull);
+                    if (tr_.activeEnded && !autoStand && !shotPath &&
+                        reg.valid(player) && reg.all_of<CameraTag>(player)) {
+                        samosborAutosaveWanted = true;
+                    }
                     if (tr_.cycleEnded) {
                         ++samosborCycles;
                     }
@@ -8423,6 +8420,36 @@ int main(int argc, char** argv) {
                                      static_cast<std::uint32_t>(simTick));
                 // ONE death point per tick, after everything that can deal damage
                 // (combat.h). Nothing else in the tree destroys a damaged entity.
+                if (reg.valid(player) && reg.all_of<game::Dead>(player)) {
+                    const game::DeathCause dc = game::death_cause(
+                        reg, player, reg.get<const game::Dead>(player));
+                    if (dc == game::DeathCause::World &&
+                        game::samosbor_active(samosbor)) {
+                        lastPlayerDeathCause = DeathScreenCause::Samosbor;
+                    } else {
+                        switch (dc) {
+                        case game::DeathCause::Attrition:
+                            lastPlayerDeathCause = DeathScreenCause::Attrition;
+                            break;
+                        case game::DeathCause::World:
+                            lastPlayerDeathCause = DeathScreenCause::World;
+                            break;
+                        case game::DeathCause::Monster:
+                            lastPlayerDeathCause = DeathScreenCause::Monster;
+                            break;
+                        case game::DeathCause::Human:
+                            lastPlayerDeathCause = DeathScreenCause::Human;
+                            break;
+                        case game::DeathCause::Resident:
+                            lastPlayerDeathCause = DeathScreenCause::Resident;
+                            break;
+                        case game::DeathCause::Unknown:
+                        case game::DeathCause::Count:
+                            lastPlayerDeathCause = DeathScreenCause::Unknown;
+                            break;
+                        }
+                    }
+                }
                 deaths += game::finalize_deaths(reg, stack, pool, bus, simTick,
                                                 &noiseField, &g_deathCauses);
                 if (simTick % 250u == 0u) {
@@ -8500,8 +8527,20 @@ int main(int argc, char** argv) {
                             std::lock_guard<std::mutex> lk(g_restoreMx);
                             g_pendingRestore.clear();
                         }
-                        shell.screen = AppScreen::RunOver;
-                        shell.close_window();
+                        samosborAutosaveWanted = false;
+                        runStartAutosaveWanted = false;
+                        DeathSummary ds{};
+                        ds.cause = lastPlayerDeathCause;
+                        ds.floor = currentFloor;
+                        ds.deepestFloor = ledger.deepestFloor;
+                        ds.deepestBand = ledger.deepestBand;
+                        ds.accountRub = camera_account();
+                        ds.kills = kills;
+                        ds.playerDeaths = playerDeaths;
+                        ds.containerTake = containerTake;
+                        ds.survivedTicks = simTick;
+                        ds.hasSavedRun = slot_occupied(g_saveSlot);
+                        shell.enter_death_screen(ds);
                         showConsole = false;
                         attackHeld = false;
                         rmbHeld = false;
@@ -9899,6 +9938,8 @@ int main(int argc, char** argv) {
                     shell.settingsTab = nullptr;
                 }
                 ImGui::Spacing();
+                if (ImGui::Button("В главное меню", btn))
+                    pauseMenuReturnWanted = true;
                 if (ImGui::Button("Выйти", btn)) exec_command("quit");
             } else {
                 ImGui::TextUnformatted("НАСТРОЙКИ");
@@ -9916,80 +9957,21 @@ int main(int argc, char** argv) {
 
         // U2.3: экран «РАН ОКОНЧЕН» со сводкой RunLedger и кнопками перезапуска.
         if (shell.screen == AppScreen::RunOver) {
-            ImGuiIO& io = ImGui::GetIO();
-            ImDrawList* rdl = ImGui::GetBackgroundDrawList();
-            rdl->AddRectFilled(ImVec2(0, 0), io.DisplaySize,
-                               IM_COL32(2, 8, 3, 210));
-            ImGui::SetNextWindowPos(
-                ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
-                ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-            ImGui::Begin("##runover", nullptr,
-                         ImGuiWindowFlags_AlwaysAutoResize |
-                             ImGuiWindowFlags_NoCollapse |
-                             ImGuiWindowFlags_NoMove |
-                             ImGuiWindowFlags_NoTitleBar |
-                             ImGuiWindowFlags_NoSavedSettings);
-            ImGui::TextColored(ImVec4(0.902f, 0.310f, 0.361f, 1.0f),
-                               "РАН ОКОНЧЕН // СВОДКА ПРОТОКОЛА");
-            ImGui::TextColored(ImVec4(0.949f, 0.780f, 0.251f, 1.0f),
-                               "В СЕКТОРЕ НЕ ОСТАЛОСЬ ЖИВЫХ НОСИТЕЛЕЙ");
-            ImGui::Separator();
-            if (ImGui::BeginTable("##runover_ledger", 2,
-                                  ImGuiTableFlags_BordersInnerH |
-                                      ImGuiTableFlags_RowBg)) {
-                ImGui::TableSetupColumn("##k", ImGuiTableColumnFlags_WidthFixed,
-                                        200.0f);
-                ImGui::TableSetupColumn("##v", ImGuiTableColumnFlags_WidthFixed,
-                                        180.0f);
-                auto row_str = [](const char* k, const char* v) {
-                    ImGui::TableNextRow();
-                    ImGui::TableSetColumnIndex(0);
-                    ImGui::TextUnformatted(k);
-                    ImGui::TableSetColumnIndex(1);
-                    ImGui::TextColored(
-                        ImVec4(0.349f, 0.949f, 0.400f, 1.0f), "%s", v);
-                };
-                char valBuf[64];
-                std::snprintf(valBuf, sizeof valBuf, "%d руб", camera_account());
-                row_str("Счёт", valBuf);
-                std::snprintf(valBuf, sizeof valBuf, "этаж %d (E%u)",
-                              ledger.deepestFloor, ledger.deepestBand);
-                row_str("Макс. глубина", valBuf);
-                std::snprintf(valBuf, sizeof valBuf, "%u", kills);
-                row_str("Убито", valBuf);
-                std::snprintf(valBuf, sizeof valBuf, "%u", playerDeaths);
-                row_str("Смертей носителей", valBuf);
-                std::snprintf(valBuf, sizeof valBuf, "%d руб", containerTake);
-                row_str("Взято из ящиков", valBuf);
-                const std::uint64_t totalSec =
-                    (simTick * static_cast<std::uint64_t>(giga::kSimStepMs)) /
-                    1000ull;
-                std::snprintf(valBuf, sizeof valBuf, "%llu:%02llu (%llu тик.)",
-                              static_cast<unsigned long long>(totalSec / 60ull),
-                              static_cast<unsigned long long>(totalSec % 60ull),
-                              static_cast<unsigned long long>(simTick));
-                row_str("Время выживания", valBuf);
-                ImGui::EndTable();
-            }
-            ImGui::Separator();
-            const ImVec2 btn(240.0f, 0.0f);
-            if (ImGui::Button("Загрузить слот", btn)) {
+            shell.death.hasSavedRun = slot_occupied(g_saveSlot);
+            const DeathScreenAction da = draw_death_screen_ui(shell, saveLine);
+            if (da == DeathScreenAction::ContinueFromSave) {
                 loadWanted = true;
-            }
-            if (ImGui::Button("Новый забег", btn)) {
+            } else if (da == DeathScreenAction::NewRun) {
                 newRunWanted = true;
                 newRunWipeSlot = true;
                 newRunEnterPlaying = true;
                 newRunRetargetIntro = false;
-            }
-            if (ImGui::Button("В главное меню", btn)) {
+            } else if (da == DeathScreenAction::MainMenu) {
                 newRunWanted = true;
                 newRunWipeSlot = false;
                 newRunEnterPlaying = false;
                 newRunRetargetIntro = true;
             }
-            if (ImGui::Button("Выход", btn)) running = false;
-            ImGui::End();
         }
 
         if (!doorDirty.empty()) {
@@ -10769,6 +10751,13 @@ int main(int argc, char** argv) {
     }
     (void)nav.take_prebuilt();
     streamer.prebuild_cancel();
+    if (!autoStand && !shotPath &&
+        (shell.screen == AppScreen::Playing ||
+         shell.screen == AppScreen::Pause) &&
+        liftRide == LiftRide::Idle && reg.valid(player) &&
+        reg.all_of<CameraTag>(player)) {
+        (void)save_run_now(giga::app::AutosaveReason::CleanExit);
+    }
     land_armed_autosave();
     flush_floor_write();
     flush_light_vis_store();

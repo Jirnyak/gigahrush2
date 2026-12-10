@@ -147,7 +147,8 @@ if(TARGET gigahrush2)
             FILES_MATCHING
                 PATTERN "*.ttf"
                 PATTERN "*.otf"
-                PATTERN "*.ttc")
+                PATTERN "*.ttc"
+                PATTERN "LICENSE.txt")
     endif()
 
     if(WIN32)
