@@ -2637,7 +2637,7 @@ static void test_prop_invalid_args_and_detach_verbs() {
 static void test_prop_shot_explosive_and_filling_pour() {
     Registry reg;
     World world;
-    world.subfields().get_or_create<std::uint32_t>(kSubMediumName);
+    medium_level_field(world);
     EventBus bus;
     bus.init();
     world.grid().fill_cell(12, 12, 10, kMatConcrete);

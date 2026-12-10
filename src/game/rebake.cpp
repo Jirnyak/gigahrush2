@@ -20,6 +20,37 @@ inline float ms_between(std::chrono::steady_clock::time_point a,
     return std::chrono::duration<float, std::milli>(b - a).count();
 }
 
+void release_network_field(NetworkField& f) {
+    NetworkField empty{};
+    std::swap(f, empty);
+}
+
+void release_network_topology(NetworkTopology& t) {
+    NetworkTopology empty{};
+    std::swap(t, empty);
+}
+
+void preserve_network_facts(const NetworkField& from, NetworkField& to) {
+    to.breaches = from.breaches;
+    to.breachCount = from.breachCount;
+    to.totalBreaches = from.totalBreaches;
+    to.outages = from.outages;
+    to.outageCount = from.outageCount;
+    to.totalOutages = from.totalOutages;
+}
+
+void sync_network_node_states(const NetworkTopology& liveTopo,
+                              NetworkField& target, std::uint64_t simTick) {
+    const std::size_t n =
+        liveTopo.nodes.size() < target.nodes.size() ? liveTopo.nodes.size()
+                                                    : target.nodes.size();
+    for (std::size_t i = 0; i < n; ++i) {
+        if (target.nodes[i].enabled != liveTopo.nodes[i].enabled)
+            network_set_node_enabled(target, static_cast<std::uint16_t>(i),
+                                     liveTopo.nodes[i].enabled != 0u, simTick);
+    }
+}
+
 } // namespace
 
 RebakeScheduler::RebakeScheduler() {
@@ -97,9 +128,39 @@ void RebakeScheduler::start_light_patch() {
     });
 }
 
+void RebakeScheduler::start_network_bake() {
+    cancel_.store(true, std::memory_order_relaxed);
+    join_worker();
+    discard_pending();
+    cancel_.store(false, std::memory_order_relaxed);
+
+    sync_shadow();
+    networkTopoWorkerSnap_ = networkTopo_;
+    haveNetworkSnap_ = haveNetwork_;
+    networkTopoGenSnap_ = networkTopoGen_;
+
+    running_ = true;
+    mode_ = Mode::NetworkBake;
+    worker_ = std::thread([this]() {
+        using clock = std::chrono::steady_clock;
+        const auto tn0 = clock::now();
+        if (haveNetworkSnap_ && !cancel_.load(std::memory_order_relaxed) &&
+            shadowGrid_ != nullptr)
+            game::bake_network_field(networkTopoWorkerSnap_, *shadowGrid_,
+                                     pendingNetwork_);
+        const auto tn1 = clock::now();
+        if (!cancel_.load(std::memory_order_relaxed))
+            pendingNetworkMs_ = ms_between(tn0, tn1);
+        exited_.store(true, std::memory_order_release);
+    });
+}
+
 void RebakeScheduler::discard_pending() {
     zonesPending_ = ZoneNav{};
     soundFieldPending_ = SoundField{};
+    release_network_field(pendingNetwork_);
+    release_network_topology(networkTopoWorkerSnap_);
+    haveNetworkSnap_ = false;
     pendingLight_ = LightVisBake{};
     pendingPatch_ = LightVisPatch{};
     // Карвы отменённого цикла — назад в живой список: выброс оставил бы их
@@ -115,6 +176,48 @@ void RebakeScheduler::discard_pending() {
     freshLightBaked_ = false;
     pendingZonesMs_ = 0.0f;
     pendingSoundMs_ = 0.0f;
+    pendingNetworkMs_ = 0.0f;
+}
+
+void RebakeScheduler::set_network_topology(const NetworkTopology* topo) {
+    if (topo == nullptr || topo->empty()) {
+        release_network_topology(networkTopo_);
+        haveNetwork_ = false;
+        ++networkTopoGen_;
+        networkTopoBakedGen_ = networkTopoGen_;
+        release_network_field(network_);
+        ++networkGen_;
+        return;
+    }
+    networkTopo_ = *topo;
+    haveNetwork_ = true;
+    ++networkTopoGen_;
+    if (!running_ && shadowGrid_ != nullptr)
+        start_network_bake();
+}
+
+std::uint64_t RebakeScheduler::patch_network_cells(const MacroGrid& grid,
+                                                   const std::uint32_t* cells,
+                                                   std::size_t n,
+                                                   std::uint64_t simTick) {
+    if (!network_.built()) return 0ull;
+    const std::uint64_t dirty =
+        game::network_patch_cells(network_, grid, cells, n, simTick);
+    if (dirty != 0ull) ++networkGen_;
+    return dirty;
+}
+
+bool RebakeScheduler::set_network_node_enabled(std::uint16_t nodeId,
+                                               bool enabled,
+                                               std::uint64_t simTick) {
+    if (nodeId < networkTopo_.nodes.size())
+        networkTopo_.nodes[nodeId].enabled = enabled ? 1u : 0u;
+    if (!network_.built()) return false;
+    if (game::network_set_node_enabled(network_, nodeId, enabled, simTick)) {
+        ++networkGen_;
+        return true;
+    }
+    return false;
 }
 
 void RebakeScheduler::cancel() {
@@ -124,7 +227,8 @@ void RebakeScheduler::cancel() {
 void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
                                   int floorNumber, const FloorRooms* rooms,
                                   GravityRegime gravity, bool lightAsync,
-                                  const Doors* doors) {
+                                  const Doors* doors,
+                                  const NetworkTopology* network) {
     const auto tJoin = std::chrono::steady_clock::now();
     cancel_.store(true, std::memory_order_relaxed);
     join_worker();
@@ -243,7 +347,26 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
     liveSubMat_ = nullptr;
     if (doors != nullptr) doorsSnap_ = *doors;
     else doorsSnap_ = Doors{};
+    if (network != nullptr && !network->empty()) {
+        networkTopo_ = *network;
+        haveNetwork_ = true;
+        ++networkTopoGen_;
+        networkTopoWorkerSnap_ = networkTopo_;
+        haveNetworkSnap_ = true;
+        networkTopoGenSnap_ = networkTopoGen_;
+    } else {
+        release_network_topology(networkTopo_);
+        release_network_topology(networkTopoWorkerSnap_);
+        release_network_field(network_);
+        release_network_field(pendingNetwork_);
+        haveNetwork_ = false;
+        haveNetworkSnap_ = false;
+        ++networkTopoGen_;
+        networkTopoBakedGen_ = networkTopoGen_;
+        networkTopoGenSnap_ = networkTopoGen_;
+    }
     soundMs_ = 0.0f;
+    networkMs_ = 0.0f;
     snapGen_ = worldGen_;
     bakedGen_ = worldGen_;
     lastSeenGen_ = worldGen_;
@@ -321,6 +444,14 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
         const auto ts1 = clock::now();
         if (!cancel_.load(std::memory_order_relaxed))
             pendingSoundMs_ = ms_between(ts0, ts1);
+        const auto tn0 = clock::now();
+        if (!cancel_.load(std::memory_order_relaxed) && haveNetworkSnap_ &&
+            shadowGrid_ != nullptr)
+            game::bake_network_field(networkTopoWorkerSnap_, *shadowGrid_,
+                                     pendingNetwork_);
+        const auto tn1 = clock::now();
+        if (!cancel_.load(std::memory_order_relaxed))
+            pendingNetworkMs_ = ms_between(tn0, tn1);
         exited_.store(true, std::memory_order_release);
     });
 }
@@ -349,6 +480,15 @@ void RebakeScheduler::start_rebake(std::uint64_t simTick) {
     snapClear_.vals = navClear_.vals;
     if (liveDoors_ != nullptr) doorsSnap_ = *liveDoors_;
     else doorsSnap_ = Doors{};
+    if (haveNetwork_) {
+        networkTopoWorkerSnap_ = networkTopo_;
+        haveNetworkSnap_ = true;
+        networkTopoGenSnap_ = networkTopoGen_;
+    } else {
+        release_network_topology(networkTopoWorkerSnap_);
+        haveNetworkSnap_ = false;
+        networkTopoGenSnap_ = networkTopoGen_;
+    }
     const auto tSnap = std::chrono::steady_clock::now();
     sync_shadow();
     snapCopyMs_ = ms_between(tSnap, std::chrono::steady_clock::now());
@@ -424,11 +564,20 @@ void RebakeScheduler::start_rebake(std::uint64_t simTick) {
         const auto ts1 = clock::now();
         if (!cancel_.load(std::memory_order_relaxed))
             pendingSoundMs_ = ms_between(ts0, ts1);
+        const auto tn0 = clock::now();
+        if (!cancel_.load(std::memory_order_relaxed) && haveNetworkSnap_ &&
+            shadowGrid_ != nullptr)
+            game::bake_network_field(networkTopoWorkerSnap_, *shadowGrid_,
+                                     pendingNetwork_);
+        const auto tn1 = clock::now();
+        if (!cancel_.load(std::memory_order_relaxed))
+            pendingNetworkMs_ = ms_between(tn0, tn1);
         exited_.store(true, std::memory_order_release);
     });
 }
 
 bool RebakeScheduler::step(std::uint64_t simTick) {
+    lastSimTick_ = simTick;
     // 1. Летопись мутаций: дебаунс меряется от ПОСЛЕДНЕЙ, дедлайн — от ПЕРВОЙ
     // незапечённой.
     if (worldGen_ != lastSeenGen_) {
@@ -464,8 +613,25 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
                 }
                 if (haveZones_) zones_ = std::move(zonesPending_);
                 soundField_ = std::move(soundFieldPending_);
+                if (haveNetworkSnap_ && haveNetwork_ &&
+                    networkTopoGenSnap_ == networkTopoGen_) {
+                    if (pendingNetwork_.epoch <= network_.epoch)
+                        pendingNetwork_.epoch = network_.epoch + 1u;
+                    network_ = std::move(pendingNetwork_);
+                    release_network_field(pendingNetwork_);
+                    sync_network_node_states(networkTopo_, network_, simTick);
+                    networkTopoBakedGen_ = networkTopoGenSnap_;
+                    ++networkGen_;
+                } else {
+                    release_network_field(pendingNetwork_);
+                    if (!haveNetwork_) {
+                        release_network_field(network_);
+                        networkTopoBakedGen_ = networkTopoGen_;
+                    }
+                }
                 zonesMs_ = pendingZonesMs_;
                 soundMs_ = pendingSoundMs_;
+                networkMs_ = pendingNetworkMs_;
                 if (liveGrid_ != nullptr && liveDoors_ != nullptr)
                     game::sound_field_sync_doors(
                         soundField_, *liveGrid_, liveSubMat_,
@@ -508,6 +674,24 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
                 pendingPatch_ = LightVisPatch{};
                 mode_ = Mode::Idle;
             }
+        } else if (mode_ == Mode::NetworkBake) {
+            if (exited_.load(std::memory_order_acquire)) {
+                join_worker();
+                if (haveNetworkSnap_ && haveNetwork_ &&
+                    networkTopoGenSnap_ == networkTopoGen_) {
+                    if (pendingNetwork_.epoch <= network_.epoch)
+                        pendingNetwork_.epoch = network_.epoch + 1u;
+                    network_ = std::move(pendingNetwork_);
+                    release_network_field(pendingNetwork_);
+                    sync_network_node_states(networkTopo_, network_, simTick);
+                    networkTopoBakedGen_ = networkTopoGenSnap_;
+                    networkMs_ = pendingNetworkMs_;
+                    ++networkGen_;
+                } else {
+                    release_network_field(pendingNetwork_);
+                }
+                mode_ = Mode::Idle;
+            }
         } else { // Mode::Rebake — посекционно: свет -> зоны
             if (!lightSwapped_ &&
                 lightDone_.load(std::memory_order_acquire)) {
@@ -543,8 +727,23 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
                 join_worker();
                 if (haveZones_) zones_ = std::move(zonesPending_);
                 soundField_ = std::move(soundFieldPending_);
+                if (haveNetworkSnap_ && haveNetwork_ &&
+                    networkTopoGenSnap_ == networkTopoGen_) {
+                    sync_network_node_states(networkTopo_, pendingNetwork_,
+                                             simTick);
+                    preserve_network_facts(network_, pendingNetwork_);
+                    if (pendingNetwork_.epoch <= network_.epoch)
+                        pendingNetwork_.epoch = network_.epoch + 1u;
+                    network_ = std::move(pendingNetwork_);
+                    release_network_field(pendingNetwork_);
+                    networkTopoBakedGen_ = networkTopoGenSnap_;
+                    ++networkGen_;
+                } else {
+                    release_network_field(pendingNetwork_);
+                }
                 zonesMs_ = pendingZonesMs_;
                 soundMs_ = pendingSoundMs_;
+                networkMs_ = pendingNetworkMs_;
                 if (liveGrid_ != nullptr && liveDoors_ != nullptr)
                     game::sound_field_sync_doors(
                         soundField_, *liveGrid_, liveSubMat_,
@@ -573,6 +772,11 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
     }
 
     // 3. Планировщик старта фонового цикла.
+    if (haveNetwork_ && networkTopoGen_ != networkTopoBakedGen_ &&
+        shadowGrid_ != nullptr) {
+        start_network_bake();
+        return false;
+    }
     if (!ready()) return false; // нет живого графа — Fresh ещё не свапнулся
     if (!navClear_.built()) return false;
     if (bakedGen_ == worldGen_) return false; // запечённое актуально
@@ -620,6 +824,8 @@ void RebakeScheduler::patch_carved_cells(const MacroGrid& grid,
             soundField_, grid, navClear_, cells, n,
             liveDoors_ != nullptr ? liveDoors_->list.data() : nullptr,
             liveDoors_ != nullptr ? liveDoors_->list.size() : 0u, liveSubMat_);
+    if (network_.built())
+        patch_network_cells(grid, cells, n, lastSimTick_);
     // Долг — только клетки, разошедшиеся с тенью: иначе каждый вход на этаж давал бы холостой цикл
     for (std::size_t i = 0; i < n; ++i) {
         const std::uint32_t idx = cells[i];

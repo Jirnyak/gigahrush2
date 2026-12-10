@@ -1,5 +1,6 @@
 #include "game/prop_light.h"
 
+#include <cmath>
 #include <cstring>
 
 #include "ecs/components.h"
@@ -21,6 +22,34 @@ inline void fnv_f(std::uint64_t& h, float v) {
     std::uint32_t u;
     std::memcpy(&u, &v, sizeof u);
     fnv_bytes(h, &u, sizeof u);
+}
+
+float lamp_network_level_01(const NetworkField& network, NetworkDomain dom,
+                            const vec3& pos, const SubVoxelAnchor* anchor,
+                            std::uint64_t simTick) {
+    static constexpr int kOff[7][3] = {
+        {0, 0, 0},
+        {1, 0, 0}, {-1, 0, 0},
+        {0, 1, 0}, {0, -1, 0},
+        {0, 0, 1}, {0, 0, -1},
+    };
+    std::uint8_t best = 0u;
+    if (std::isfinite(pos.x) && std::isfinite(pos.y) && std::isfinite(pos.z)) {
+        const int cx = cell_of_metres(pos.x);
+        const int cy = cell_of_metres(pos.y);
+        const int cz = cell_of_metres(pos.z);
+        for (const auto& d : kOff) {
+            const std::uint8_t lv = network_cell_level(
+                network, dom, cx + d[0], cy + d[1], cz + d[2], simTick);
+            if (lv > best) best = lv;
+        }
+    }
+    if (anchor != nullptr) {
+        const std::uint8_t lv = network_cell_level(
+            network, dom, anchor->cx, anchor->cy, anchor->cz, simTick);
+        if (lv > best) best = lv;
+    }
+    return static_cast<float>(best) * (1.0f / 255.0f);
 }
 
 } // namespace
@@ -70,6 +99,10 @@ Entity attach_prop_light(Registry& reg, Entity prop, LightId id) {
     pl.coneDeg   = ld.coneDeg;
     pl.flicker   = ld.flicker;
     pl.lightId   = static_cast<std::uint16_t>(id);
+    const auto fl = static_cast<FlickerProfile>(ld.flicker);
+    if (fl == FlickerProfile::Mains || fl == FlickerProfile::Crt ||
+        fl == FlickerProfile::Arc)
+        pl.networkDomain = static_cast<std::uint8_t>(NetworkDomain::Power);
     if (auto* pm = reg.try_get<PropMesh>(prop)) {
         pl.dropM = pm->scale.z * 0.5f;
         pm->flags = static_cast<std::uint8_t>((pm->flags & ~0x07u) |
@@ -87,15 +120,26 @@ vec3 lamp_point(const Registry& reg, Entity e, const vec3& pos, const PropLight&
     return pos + quat_rotate(q, vec3{0.0f, 0.0f, -pl.dropM});
 }
 
-void lamp_levels_step(const Registry& reg, LayerId layer, LampTable& t) {
+void lamp_levels_step(const Registry& reg, LayerId layer, LampTable& t,
+                      const NetworkField* network, std::uint64_t simTick) {
     t.level.assign(t.base.begin(), t.base.end());
     t.level.resize(t.lamps.size(), 0.0f);
     auto view = reg.view<const Transform, const PropLight, const StaticPropTag>();
     for (auto e : view) {
+        const Transform& tr = view.get<const Transform>(e);
         const PropLight& pl = view.get<const PropLight>(e);
-        if (view.get<const Transform>(e).layer != layer || pl.slot >= t.level.size()) continue;
+        if (tr.layer != layer || pl.slot >= t.level.size()) continue;
         const Interactable* ia = reg.try_get<const Interactable>(e);
-        t.level[pl.slot] = ia != nullptr && !ia->active ? 0.0f : pl.intensity;
+        float level = ia != nullptr && !ia->active ? 0.0f : pl.intensity;
+        if (level > 0.0f && network != nullptr && network->built() &&
+            pl.networkDomain < kNetworkCount) {
+            const auto dom = static_cast<NetworkDomain>(pl.networkDomain);
+            if (network->has_domain(dom)) {
+                const SubVoxelAnchor* anc = reg.try_get<const SubVoxelAnchor>(e);
+                level *= lamp_network_level_01(*network, dom, tr.pos, anc, simTick);
+            }
+        }
+        t.level[pl.slot] = level;
     }
 }
 

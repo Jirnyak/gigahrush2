@@ -16,6 +16,7 @@ std::uint16_t floor_room_owner(const FloorSpec* spec, unsigned seed, int number,
                                std::uint32_t roomIdx, std::uint16_t tags);
 
 struct FloorRooms;
+struct NetworkTopology;
 struct FloorPlaceCtx {
     Registry& reg;
     const World& world;
@@ -25,6 +26,7 @@ struct FloorPlaceCtx {
     int number;              // внутриигровой номер этажа
     unsigned seed;           // сид ЭТОГО этажа (тот же, что у его геометрии)
     std::uint64_t tick;
+    NetworkTopology* network = nullptr;
 };
 
 } // namespace giga::game

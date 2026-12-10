@@ -89,6 +89,28 @@ bool in_cabin(const vec3& pos, const CabinCell& cabin) {
            cell_of_metres(pos.z) == wrap_macro(cabin.cz);
 }
 
+bool elevator_cabin_powered(const NetworkField* network, const CabinCell& cabin,
+                            std::uint64_t simTick) {
+    if (network == nullptr || !network->built() ||
+        !network->has_domain(NetworkDomain::Power))
+        return true;
+    static constexpr int kOff[7][3] = {
+        {0, 0, 0},
+        {1, 0, 0}, {-1, 0, 0},
+        {0, 1, 0}, {0, -1, 0},
+        {0, 0, 1}, {0, 0, -1},
+    };
+    const int cx = static_cast<int>(cabin.cx);
+    const int cy = static_cast<int>(cabin.cy);
+    const int cz = static_cast<int>(cabin.cz);
+    for (const auto& d : kOff) {
+        if (network_cell_powered(*network, NetworkDomain::Power,
+                                 cx + d[0], cy + d[1], cz + d[2], simTick))
+            return true;
+    }
+    return false;
+}
+
 quat cabin_frame_rotation(const GravityFrame& fromFrame,
                           const GravityFrame& dstFrame) {
     if (same_gravity_frame(fromFrame, dstFrame)) return quat{};
@@ -294,7 +316,9 @@ RideResult ride_elevator_cabin(Registry& reg, NpcPool& pool,
                                const GravityFrame& dstFrame,
                                Entity* outMovedBodies,
                                std::uint32_t outMovedCap,
-                               std::uint32_t* outMovedWritten) {
+                               std::uint32_t* outMovedWritten,
+                               const NetworkField* network,
+                               std::uint64_t simTick) {
     RideResult r;
     r.floor = fromFloor;
     if (outMovedWritten) *outMovedWritten = 0u;
@@ -304,6 +328,7 @@ RideResult ride_elevator_cabin(Registry& reg, NpcPool& pool,
     if (dstFloor == fromFloor) return r;
     if (fromLayer == kInvalidLayer || dstLayer == kInvalidLayer) return r;
     if (fromLayer == dstLayer) return r;
+    if (!elevator_cabin_powered(network, fromCabin, simTick)) return r;
 
     CabinCargo cargo;
     if (!cabin_depart(reg, pool, fromLayer, fromCabin, fromFrame, true,
@@ -320,7 +345,9 @@ RideResult ride_elevator(Registry& reg, NpcPool& pool,
                          int landHub, const GravityFrame& fromFrame,
                          const GravityFrame& dstFrame,
                          Entity* outMovedBodies, std::uint32_t outMovedCap,
-                         std::uint32_t* outMovedWritten) {
+                         std::uint32_t* outMovedWritten,
+                         const NetworkField* network,
+                         std::uint64_t simTick) {
     RideResult r;
     r.player = rider;
     r.floor = fromFloor;
@@ -339,6 +366,7 @@ RideResult ride_elevator(Registry& reg, NpcPool& pool,
 
     const CabinCell fromCabin =
         ride_from_cell(reg, rider, landHub, arrivalCoord, fromFrame);
+    if (!elevator_cabin_powered(network, fromCabin, simTick)) return r;
     CabinCargo cargo;
     if (!cabin_depart(reg, pool, fromLayer, fromCabin, fromFrame,
                       landHub >= 0, rider, cargo))

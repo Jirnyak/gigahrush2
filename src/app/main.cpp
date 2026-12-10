@@ -77,6 +77,7 @@
 #include "game/mob_spawn.h"
 #include "game/needs.h"
 #include "game/needs_step.h"
+#include "game/network.h"
 #include "game/rumour.h"
 #include "game/speech.h"
 #include "game/samosbor.h"
@@ -288,7 +289,9 @@ static float march_fog_mul() {
 }
 
 static void rebuild_static_light_table(Registry& reg, LayerId layer,
-                                       bool reset) {
+                                       bool reset,
+                                       const game::NetworkField* net = nullptr,
+                                       std::uint64_t simTick = 0u) {
     static const std::uint32_t kBudget = [] {
         const char* e = std::getenv("GIGA_LIGHT_BUDGET");
         const long v = e ? std::atol(e) : 0;
@@ -401,7 +404,7 @@ static void rebuild_static_light_table(Registry& reg, LayerId layer,
               g_lampTable.lamps.size(), g_bakedLightSlots.size(),
               g_staticTableGen + 1, g_lightVisTableGen);
     ++g_staticTableGen;
-    game::lamp_levels_step(reg, layer, g_lampTable);
+    game::lamp_levels_step(reg, layer, g_lampTable, net, simTick);
 }
 
 // Кольцо wall-clock кадров для перф-свода --shot (пишется в топе кадра).
@@ -1039,7 +1042,8 @@ std::uint32_t seed_floor_props(Registry& reg, const World& world,
                                int floorNumber, LayerId layer,
                                unsigned padicSeed,
                                const game::FloorRooms& rooms,
-                               std::uint64_t tick) {
+                               std::uint64_t tick,
+                               game::NetworkTopology* network = nullptr) {
     const std::uint32_t wallSeed =
         1337u ^ (static_cast<std::uint32_t>(floorNumber) * 0x9e3779b9u);
     const game::FloorSpec* spec = spec_for_floor(floorNumber);
@@ -1061,7 +1065,7 @@ std::uint32_t seed_floor_props(Registry& reg, const World& world,
     count += nLamps;
     std::fprintf(stderr, "[props] ceiling lamps seeded: %u\n", nLamps);
     count += game::floor_place_content(game::FloorPlaceCtx{
-        reg, world, rooms, *spec, layer, floorNumber, padicSeed, tick});
+        reg, world, rooms, *spec, layer, floorNumber, padicSeed, tick, network});
     return count;
 }
 
@@ -1356,13 +1360,16 @@ void begin_floor_nav(const World& world, int floorNumber,
                      game::RebakeScheduler& bake,
                      const game::FloorRooms* rooms = nullptr,
                      const game::Doors* doors = nullptr,
-                     bool lightAsync = false) {
+                     bool lightAsync = false,
+                     const game::NetworkTopology* network = nullptr) {
     const game::FloorKind kind = kind_for_floor(floorNumber);
     g_frameMark.floorEntry = true;
     bake.set_light_table(g_lampTable.lamps.data(), g_lampTable.lamps.size(),
                          gpu::kGridCellSlots, g_staticTableGen);
-    bake.start_fresh(world.grid(), kind, floorNumber, rooms,
-                     world.gravity().regime, lightAsync, doors);
+    bake.start_fresh(
+        world.grid(), kind, floorNumber, rooms, world.gravity().regime,
+        lightAsync, doors,
+        (network != nullptr && !network->empty()) ? network : nullptr);
     if (doors != nullptr) bake.sync_sound_doors(world, *doors);
     std::fprintf(stderr, "[nav] bake begins: nav holds %.1f MiB\n",
                  static_cast<double>(bake.resident_bytes()) / (1024.0 * 1024.0));
@@ -1425,6 +1432,9 @@ int main(int argc, char** argv) {
     const char* execScript = nullptr;
     std::uint64_t execResumeTick = 0;
     bool shotLetopisPrinted = false; // --action letopis: ответ печатается раз
+    bool shotNetDone = false;
+    std::uint32_t shotNetWaitTicks = 0u;
+    int exitCode = 0;
     Entity shotPerkiBody[2] = {entt::null, entt::null};
     std::uint8_t shotPerkiLevel[2] = {0, 0};
     std::uint64_t shotZhelanieXp0 = 0;
@@ -1500,6 +1510,10 @@ int main(int argc, char** argv) {
             saveDirCli = argv[++i];
         }
     }
+    if (!shotFloorWanted && shotAction == "net" && floor_catalog().claimed(6)) {
+        shotFloor = 6;
+        shotFloorWanted = true;
+    }
     if (shotFloorWanted && !floor_catalog().claimed(shotFloor)) {
         std::fprintf(stderr,
                      "[floors] --floor %d: этаж не заявлен ни одним модулем; "
@@ -1510,9 +1524,10 @@ int main(int argc, char** argv) {
     const int startFloor =
         shotFloorWanted ? shotFloor : game::start_floor_number();
     shotFloorWanted = false;
+    const bool autoStand = (shotPath != nullptr) || (shotAction == "net");
 
     // прибор --shot пишет рядом с собой: в каталоге пользователя он затёр бы слот игрока и гонялся бы с другой линией
-    char* const sdlPref = shotPath ? nullptr : SDL_GetPrefPath("TenevikGames", "gigahrush2");
+    char* const sdlPref = autoStand ? nullptr : SDL_GetPrefPath("TenevikGames", "gigahrush2");
     const giga::app::AppPaths paths = giga::app::init_app_paths(saveDirCli, sdlPref);
     SDL_free(sdlPref);
 
@@ -1563,7 +1578,7 @@ int main(int argc, char** argv) {
     const std::string shaderDir = resolve_shader_dir();
     std::fprintf(stderr, "[build] шейдеры: %s\n", shaderDir.c_str());
 
-    const bool windowAside = shotPath && !windowFront;
+    const bool windowAside = autoStand && !windowFront;
     SDL_WindowFlags winFlags = SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE;
     if (windowAside) winFlags |= SDL_WINDOW_NOT_FOCUSABLE;
     SDL_Window* window =
@@ -1722,7 +1737,7 @@ int main(int argc, char** argv) {
     // U2.1: живой CRT-кадр загрузки в swapchain без 3D-сцены, чтобы вместо
     // чёрного зависшего окна игрок видел прогресс инициализации / поездки.
     auto draw_loading_frame = [&](const char* statusText, float progress) {
-        if (shotPath) return;
+        if (autoStand) return;
         SDL_PumpEvents();
         if (!renderer.begin_frame(window, 0.0f, 0.0f, 0.0f)) return;
         VkCommandBuffer lcmd = renderer.current_cmd();
@@ -1833,6 +1848,7 @@ int main(int argc, char** argv) {
     std::vector<std::uint32_t> doorDirtyBuilt;
     LayerId doorDirtyBuiltLayer = kInvalidLayer;
     game::FloorRooms& floorRooms = reg.ctx().emplace<game::FloorRooms>();
+    game::NetworkTopology floorNetwork;
     game::Focus g_focus;            // цель под прицелом этого кадра ([focus.h])
     auto craft_station_under_aim = [&]() -> game::InteractId {
         if (g_focus.what == game::Focus::What::Entity)
@@ -1865,6 +1881,7 @@ int main(int argc, char** argv) {
                                  std::uint64_t tick) -> bool {
         game::FloorEntityState ents;
         const bool restored = take_pending_restore(floorNo, ents);
+        floorNetwork.clear();
         game::clear_layer_props(reg, nl);
         if (restored) {
             const std::size_t np = game::spawn_prop_records(
@@ -1878,6 +1895,9 @@ int main(int argc, char** argv) {
             game::spawn_debris_records(reg, nl, floorNo, ents.debris.data(),
                                        ents.debris.size());
             game::restore_room_deltas(floorRooms, ents.roomDeltas);
+            (void)game::floor_dress_network(
+                reg, stack.layer(nl), floorRooms, nl, floorNo,
+                streamer.floor_seed_of(registry, floorNo), floorNetwork);
             std::fprintf(stderr,
                          "[persist] floor %d entities RESTORED: %zu props, "
                          "%zu corpses, %zu pickups, %zu debris, "
@@ -1889,7 +1909,7 @@ int main(int argc, char** argv) {
             refresh_floor_containers(reg, stack.layer(nl), floorNo, nl);
             seed_floor_props(reg, stack.layer(nl), floorNo, nl,
                              streamer.floor_seed_of(registry, floorNo),
-                             floorRooms, tick);
+                             floorRooms, tick, &floorNetwork);
         }
         const game::PinTally pins = game::prop_pins_sync(reg, stack);
         const game::BodiesPlaced bodies = game::place_bodies_safely(reg, stack.layer(nl), nl);
@@ -2005,7 +2025,8 @@ int main(int argc, char** argv) {
                                *spec_for_floor(currentFloor),
                                streamer.floor_seed_of(registry, currentFloor));
             if (!arrivedRestored) dress_lift_portals(l0);
-            begin_floor_nav(stack.layer(l0), currentFloor, nav, &floorRooms, &doors);
+            begin_floor_nav(stack.layer(l0), currentFloor, nav, &floorRooms, &doors,
+                            false, floorNetwork.empty() ? nullptr : &floorNetwork);
             game::ai_init(reg, l0);
             if (propPass.ready()) {
                 merge_ecs_prop_meshes(reg, l0, propPass,
@@ -2045,7 +2066,7 @@ int main(int argc, char** argv) {
     InputState input;
     input.set_mouselook(true);
     // --shot — прибор: физический ввод заколочен целиком ([input.h] set_pinned).
-    if (shotPath) {
+    if (autoStand) {
         input.set_pinned(true);
         std::fprintf(stderr,
                      "[shot] ввод заколочен — мышь/стик/клавиши до камеры не "
@@ -2131,7 +2152,7 @@ int main(int argc, char** argv) {
     bool clothClockReset = false;
     std::uint32_t playerDeaths = 0;
     UiShell shell;
-    shell.screen = shotPath ? AppScreen::Playing : AppScreen::Intro;
+    shell.screen = autoStand ? AppScreen::Playing : AppScreen::Intro;
     IntroFx introFx;  // пиксельная сборка TENEVIK GAMES -> титул [intro_ui.h]
     if (shell.sim_frozen()) {
         input.set_mouselook(false);
@@ -2243,7 +2264,7 @@ int main(int argc, char** argv) {
     if (!game::console_register_defaults(console))
         std::fprintf(stderr, "[console] duplicate default command REFUSED\n");
     audio::AudioSystem audioSys;
-    const bool soundOn = cliSoundSet ? cliSound : shotPath == nullptr;
+    const bool soundOn = cliSoundSet ? cliSound : !autoStand;
     if (soundOn)
         audioSys.init();
     else
@@ -2443,6 +2464,7 @@ int main(int argc, char** argv) {
         consoleCtx.instances = &g_itemInstances;
         consoleCtx.streamer = &streamer;
         consoleCtx.macro = &macroSim;
+        consoleCtx.network = nav.network();
     };
     auto conv_ctx = [&]() {
         game::ConvContext c;
@@ -2683,6 +2705,7 @@ int main(int argc, char** argv) {
         refresh_floor_mobs(reg, stack.layer(nl), currentFloor, nl, simTick);
         const auto tR2 = std::chrono::steady_clock::now();
         arrivedRestored = floor_entity_half(nl, currentFloor, simTick);
+        nav.set_network_topology(floorNetwork.empty() ? nullptr : &floorNetwork);
         game::PersistentAnomalyKind pKind =
             game::PersistentAnomalyKind::SlabTrain;
         if (!arrivedRestored && currentSpec != nullptr &&
@@ -2730,7 +2753,8 @@ int main(int argc, char** argv) {
         if (!arrivedRestored) dress_lift_portals(nl);
         const auto tD3 = std::chrono::steady_clock::now();
         begin_floor_nav(stack.layer(nl), currentFloor, nav, &floorRooms,
-                        &doors, /*lightAsync=*/machine);
+                        &doors, /*lightAsync=*/machine,
+                        floorNetwork.empty() ? nullptr : &floorNetwork);
         const auto tD4 = std::chrono::steady_clock::now();
         const auto ms = [](std::chrono::steady_clock::time_point a,
                            std::chrono::steady_clock::time_point b) {
@@ -2801,6 +2825,23 @@ int main(int argc, char** argv) {
         ride.floor = fromFloor;
         ride.layer = fromLayer;
         static game::CabinCargo cargo;
+        if (hub >= 0 && fromLayer != kInvalidLayer && reg.valid(player)) {
+            const game::CabinCell fromCabin = game::ride_from_cell(
+                reg, player, hub, lift_cabin_coord(fromFloor, hub),
+                steer_frame_of(&stack.layer(fromLayer).gravity()));
+            if (!game::elevator_cabin_powered(nav.network(), fromCabin, simTick)) {
+                std::snprintf(deedNote, sizeof deedNote,
+                              "Лифт обесточен — проверьте щиток");
+                deedNoteAt = simTick;
+                std::snprintf(elevDiagLine, sizeof elevDiagLine,
+                              "Лифт обесточен — проверьте щиток");
+                elevDiagAt = simTick;
+                std::fprintf(stderr,
+                             "[lift] отказ %d -> %d (хаб %d): кабина обесточена\n",
+                             fromFloor, dst, hub);
+                return ride;
+            }
+        }
         if (dstLayer == kInvalidLayer || dstLayer == fromLayer ||
             !streamer.cabin_depart(stack, registry, reg, pool, player,
                                    fromFloor, hub,
@@ -2885,6 +2926,23 @@ int main(int argc, char** argv) {
     auto start_lift_ride = [&](int dst, int hub,
                                bool deferFallback = false) -> bool {
         if (liftRide != LiftRide::Idle) return false;
+        if (hub >= 0 && activeLayer != kInvalidLayer && reg.valid(player)) {
+            const game::CabinCell fromCabin = game::ride_from_cell(
+                reg, player, hub, lift_cabin_coord(currentFloor, hub),
+                steer_frame_of(&stack.layer(activeLayer).gravity()));
+            if (!game::elevator_cabin_powered(nav.network(), fromCabin, simTick)) {
+                std::snprintf(deedNote, sizeof deedNote,
+                              "Лифт обесточен — проверьте щиток");
+                deedNoteAt = simTick;
+                std::snprintf(elevDiagLine, sizeof elevDiagLine,
+                              "Лифт обесточен — проверьте щиток");
+                elevDiagAt = simTick;
+                std::fprintf(stderr,
+                             "[lift] отказ %d -> %d (хаб %d): кабина обесточена\n",
+                             currentFloor, dst, hub);
+                return false;
+            }
+        }
         std::function<void()> job;
         if (!streamer.prebuild_begin(stack, registry, dst, job)) {
             if (deferFallback) {
@@ -2984,6 +3042,8 @@ int main(int argc, char** argv) {
         deaths = 0;
         playerDeaths = 0;
         activeLayer = kInvalidLayer;
+        floorNetwork.clear();
+        nav.set_network_topology(nullptr);
         doorDirty.clear();
         doorDirtyBuilt.clear();
         doorDirtyBuiltLayer = kInvalidLayer;
@@ -3250,6 +3310,7 @@ int main(int argc, char** argv) {
         game::rooms_bake_anchors(floorRooms, stack.layer(nl));
         refresh_floor_mobs(reg, stack.layer(nl), currentFloor, nl, simTick);
         arrivedRestored = floor_entity_half(nl, currentFloor, simTick);
+        nav.set_network_topology(floorNetwork.empty() ? nullptr : &floorNetwork);
         diffusion_driver_on_floor_built(diffusionDriver, stack.layer(nl), nl);
         game::rooms_supply_rebuild(floorRooms, reg, nl);
         report_floor_places(reg, floorRooms, nl, currentFloor);
@@ -3258,7 +3319,8 @@ int main(int argc, char** argv) {
                            streamer.floor_seed_of(registry, currentFloor));
         if (!arrivedRestored) dress_lift_portals(nl);
         draw_loading_frame("ЗАГРУЗКА СОХРАНЕНИЯ: НАВИГАЦИЯ И СВЕТ...", 0.60f);
-        begin_floor_nav(stack.layer(nl), currentFloor, nav, &floorRooms, &doors);
+        begin_floor_nav(stack.layer(nl), currentFloor, nav, &floorRooms, &doors,
+                        false, floorNetwork.empty() ? nullptr : &floorNetwork);
         draw_loading_frame("ЗАГРУЗКА СОХРАНЕНИЯ: ЗЕРКАЛО ВОКСЕЛЕЙ...", 0.85f);
         if (propPass.ready()) {
             merge_ecs_prop_meshes(reg, nl, propPass,
@@ -3359,7 +3421,8 @@ int main(int argc, char** argv) {
                                           cells.size())) {
                 g_bakedFloorLights = game::bake_material_lights(
                     w, g_emitterField, g_emitterClusters);
-                rebuild_static_light_table(reg, layer, /*reset=*/false);
+                rebuild_static_light_table(reg, layer, /*reset=*/false,
+                                           nav.network(), simTick);
                 nav.set_light_table(g_lampTable.lamps.data(), g_lampTable.lamps.size(),
                                     gpu::kGridCellSlots, g_staticTableGen);
             }
@@ -3382,8 +3445,12 @@ int main(int argc, char** argv) {
             lap(&CarveTiming::diffMs);
             // Сток допекания: O(1) на клетку патч клиренса, долг света и
             // поколение мира — всё внутри, снаружи поднимать нечего.
-            if ((debt & game::kDebtRebake) != 0)
+            if ((debt & game::kDebtRebake) != 0) {
                 nav.patch_carved_cells(w.grid(), cells.data(), cells.size());
+                if (live)
+                    (void)nav.patch_network_cells(w.grid(), cells.data(),
+                                                  cells.size(), simTick);
+            }
             lap(&CarveTiming::patchMs);
             if (live && (debt & game::kDebtAnchors) != 0 &&
                 game::anchor_validate_step(reg, w, layer, bus, cells,
@@ -4464,7 +4531,8 @@ int main(int argc, char** argv) {
                     giga::camera_eyes(reg, eyes, giga::kMaxPresenceCenters);
                 giga::presence_set_centers(eyes, nEyes);
             }
-            game::lamp_levels_step(reg, activeLayer, g_lampTable);
+            game::lamp_levels_step(reg, activeLayer, g_lampTable,
+                                   nav.network(), simTick);
             int guard = 0;
             const auto profTickT0 = prof_now();
             while (simAccum >= kSimDt && guard++ < 8) {
@@ -4489,6 +4557,34 @@ int main(int argc, char** argv) {
                                          activeLayer, bigDirty, 0x5EEDBEEFu);
                     }
                     prof_add(kProfBigDebt, profBigDebtT0);
+                }
+                if (game::NetworkField* nf = nav.network_mut();
+                    nf != nullptr && nf->built()) {
+                    game::NetworkBreach breaches[16]{};
+                    const std::size_t nBreaches =
+                        game::network_take_breaches(*nf, breaches, 16u);
+                    int atomBudget = 128;
+                    for (std::size_t bi = 0; bi < nBreaches && atomBudget > 0; ++bi) {
+                        const game::NetworkBreach& b = breaches[bi];
+                        if (b.breachMode !=
+                                static_cast<std::uint8_t>(game::NetworkBreachMode::Leak) ||
+                            b.material == kCellAir || b.material >= kMatCount ||
+                            b.atomsPerSec == 0u)
+                            continue;
+                        int bx = 0;
+                        int by = 0;
+                        int bz = 0;
+                        game::network_cell_coords(b.ci, bx, by, bz);
+                        const vec3 cellCenter{
+                            (static_cast<float>(bx) + 0.5f) * kCellSize,
+                            (static_cast<float>(by) + 0.5f) * kCellSize,
+                            (static_cast<float>(bz) + 0.5f) * kCellSize};
+                        const int want =
+                            std::min(static_cast<int>(b.atomsPerSec), atomBudget);
+                        const int poured = giga::pour_matter(
+                            activeWorld, cellCenter, b.material, want, excretedCells);
+                        if (poured > 0) atomBudget -= poured;
+                    }
                 }
                 if (showConsole || shell.window != UiWindow::None) {
                     if (reg.valid(player))
@@ -5158,6 +5254,156 @@ int main(int argc, char** argv) {
                                      vN ? vSum / vN : 0.0);
                     }
                     fxCensusLive = fxAny;
+                }
+                if (shotAction == "net" && !shotNetDone && reg.valid(player)) {
+                    const game::NetworkField* nf = nav.network();
+                    if (nav.ready() && nf != nullptr && nf->built()) {
+                        auto count_powered_lamps = [&]() -> std::uint32_t {
+                            std::uint32_t lit = 0u;
+                            for (auto le : reg.view<const Transform, const game::PropLight,
+                                                    const game::StaticPropTag>()) {
+                                const game::PropLight& pl =
+                                    reg.get<const game::PropLight>(le);
+                                if (reg.get<const Transform>(le).layer != activeLayer ||
+                                    pl.slot >= g_lampTable.level.size())
+                                    continue;
+                                if (g_lampTable.level[pl.slot] > 0.0f) ++lit;
+                            }
+                            return lit;
+                        };
+                        const std::uint32_t sources =
+                            static_cast<std::uint32_t>(nf->sourceCount);
+                        game::lamp_levels_step(reg, activeLayer, g_lampTable, nf, simTick);
+                        const std::uint32_t lamps0 = count_powered_lamps();
+                        const bool step1 = sources > 0u && lamps0 > 0u;
+
+                        std::uint16_t testedSw = game::kNoNetworkNode;
+                        std::uint32_t lampsOff = lamps0;
+                        std::uint32_t lampsBack = 0u;
+                        bool step2 = false;
+                        bool step3 = false;
+                        for (std::size_t ni = 0; ni < nf->nodes.size(); ++ni) {
+                            const game::NetworkNode& nd = nf->nodes[ni];
+                            if (nd.domain !=
+                                    static_cast<std::uint8_t>(game::NetworkDomain::Power) ||
+                                nd.kind !=
+                                    static_cast<std::uint8_t>(game::NetworkNodeKind::Switch) ||
+                                nd.enabled == 0u)
+                                continue;
+                            const auto swId = static_cast<std::uint16_t>(ni);
+                            if (!nav.set_network_node_enabled(swId, false, simTick)) continue;
+                            game::lamp_levels_step(reg, activeLayer, g_lampTable,
+                                                   nav.network(), simTick);
+                            const std::uint32_t offCnt = count_powered_lamps();
+                            (void)nav.set_network_node_enabled(swId, true, simTick);
+                            game::lamp_levels_step(reg, activeLayer, g_lampTable,
+                                                   nav.network(), simTick);
+                            const std::uint32_t backCnt = count_powered_lamps();
+                            testedSw = swId;
+                            lampsOff = offCnt;
+                            lampsBack = backCnt;
+                            if (offCnt < lamps0 && backCnt > offCnt) {
+                                step2 = true;
+                                step3 = backCnt == lamps0;
+                                break;
+                            }
+                        }
+
+                        std::uint32_t waterCi = static_cast<std::uint32_t>(kMacroCells);
+                        const std::size_t wDomIdx =
+                            static_cast<std::size_t>(game::NetworkDomain::Water);
+                        if (nf->has_domain(game::NetworkDomain::Water)) {
+                            for (const game::NetworkRouteCell& rc : nf->routes) {
+                                if (rc.domain != static_cast<std::uint8_t>(
+                                                     game::NetworkDomain::Water) ||
+                                    rc.broken != 0u || rc.ci >= kMacroCells ||
+                                    activeWorld.masks().shielded_cell(rc.ci) ||
+                                    activeWorld.grid().masks()[rc.ci].empty() ||
+                                    nf->cellSource[wDomIdx][rc.ci] ==
+                                        game::kNoNetworkSource)
+                                    continue;
+                                waterCi = rc.ci;
+                                break;
+                            }
+                        }
+                        std::size_t nBreach = 0u;
+                        int waterPoured = 0;
+                        std::uint32_t waterBefore = 0u;
+                        std::uint32_t waterAfter = 0u;
+                        if (waterCi < kMacroCells) {
+                            int wx = 0;
+                            int wy = 0;
+                            int wz = 0;
+                            game::network_cell_coords(waterCi, wx, wy, wz);
+                            waterBefore = medium_level_at(activeWorld, waterCi) & 0xFFFFu;
+                            if (SubField<CellType>* sm =
+                                    activeWorld.subfields().find<CellType>(kSubMaterialName);
+                                sm != nullptr && sm->paged(waterCi))
+                                sm->drop_page(waterCi);
+                            activeWorld.grid().clear_cell(wx, wy, wz);
+                            medium_recount_if_present(activeWorld, waterCi);
+                            std::vector<std::uint32_t> netDirty{waterCi};
+                            geometry_changed(game::GeomWriter::Carve, activeLayer,
+                                             netDirty, 0x4E4554u);
+                            if (game::NetworkField* nfMut = nav.network_mut();
+                                nfMut != nullptr && nfMut->built()) {
+                                game::NetworkBreach bBuf[16]{};
+                                nBreach = game::network_take_breaches(*nfMut, bBuf, 16u);
+                                int budget = 128;
+                                for (std::size_t bi = 0; bi < nBreach && budget > 0; ++bi) {
+                                    const game::NetworkBreach& b = bBuf[bi];
+                                    if (b.breachMode !=
+                                            static_cast<std::uint8_t>(
+                                                game::NetworkBreachMode::Leak) ||
+                                        b.material == kCellAir || b.material >= kMatCount ||
+                                        b.atomsPerSec == 0u)
+                                        continue;
+                                    int bx = 0;
+                                    int by = 0;
+                                    int bz = 0;
+                                    game::network_cell_coords(b.ci, bx, by, bz);
+                                    const vec3 leakPos{
+                                        (static_cast<float>(bx) + 0.5f) * kCellSize,
+                                        (static_cast<float>(by) + 0.5f) * kCellSize,
+                                        (static_cast<float>(bz) + 0.5f) * kCellSize};
+                                    const int want = std::min(
+                                        static_cast<int>(b.atomsPerSec), budget);
+                                    const int poured = giga::pour_matter(
+                                        activeWorld, leakPos, b.material, want,
+                                        excretedCells);
+                                    if (poured > 0) {
+                                        waterPoured += poured;
+                                        budget -= poured;
+                                    }
+                                }
+                            }
+                            waterAfter = medium_level_at(activeWorld, waterCi) & 0xFFFFu;
+                        }
+                        const bool step4 =
+                            nBreach > 0u && waterPoured > 0 && waterAfter > waterBefore;
+                        const bool allOk = step1 && step2 && step3 && step4;
+                        std::fprintf(
+                            stderr,
+                            "[net] floor=%d sources=%u lamps=%u->%u->%u switch=%u "
+                            "water_cell=%u breaches=%zu poured=%d water_quanta=%u->%u\n",
+                            currentFloor, sources, lamps0, lampsOff, lampsBack,
+                            static_cast<unsigned>(testedSw), waterCi, nBreach,
+                            waterPoured, waterBefore, waterAfter);
+                        std::fprintf(stderr, "[net] %s\n",
+                                     allOk ? "PROOF=GREEN" : "PROOF=RED");
+                        if (!allOk) exitCode = 1;
+                        shotNetDone = true;
+                        if (!shotPath) running = false;
+                    } else if (++shotNetWaitTicks >= 1200u) {
+                        std::fprintf(stderr,
+                                     "[net] TIMEOUT floor=%d nav_ready=%d net_built=%d\n",
+                                     currentFloor, nav.ready() ? 1 : 0,
+                                     (nf != nullptr && nf->built()) ? 1 : 0);
+                        std::fprintf(stderr, "[net] PROOF=RED\n");
+                        exitCode = 1;
+                        shotNetDone = true;
+                        if (!shotPath) running = false;
+                    }
                 }
                 if (shotPath) {
                     if (shotOrbit && reg.valid(player)) {
@@ -6055,7 +6301,8 @@ int main(int argc, char** argv) {
                                 game::lamp_light_at(g_lampTable.lamps[near], keepLevel, under) * 100.0f;
                             g_lampTable.level[near] = 0.0f;
                             (void)game::body_answer(condView.body, la, player, game::kInvalidItem, dark);
-                            game::lamp_levels_step(reg, activeLayer, g_lampTable);
+                            game::lamp_levels_step(reg, activeLayer, g_lampTable,
+                                                   nav.network(), simTick);
                             (void)game::body_answer(condView.body, la, player, game::kInvalidItem, back);
                             ptr.pos = keepPos;
                             std::fprintf(stderr,
@@ -6953,16 +7200,9 @@ int main(int argc, char** argv) {
                         g_focus.what == game::Focus::What::Portal &&
                         g_focus.portal < doors.list.size()) {
                         const MaskGroup& fp = doors.list[g_focus.portal];
-                        const bool wasClosed =
-                            game::door_closed(stack.layer(activeLayer), fp);
-                        bool toggled = true;
-                        if (wasClosed)
-                            game::door_open(stack.layer(activeLayer), fp,
-                                            doorDirty);
-                        else
-                            toggled = game::door_close(
-                                stack.layer(activeLayer), fp, reg, activeLayer,
-                                doorDirty);
+                        const bool toggled = game::door_toggle_at(
+                            stack.layer(activeLayer), doors, g_focus.portal,
+                            reg, activeLayer, doorDirty, nav.network(), simTick);
                         if (toggled) {
                             game::noise_publish(
                                 noiseField, activeLayer, fp.centre,
@@ -6970,6 +7210,11 @@ int main(int argc, char** argv) {
                                 game::noise_actor_token(
                                     static_cast<std::uint32_t>(
                                         entt::to_integral(player))));
+                        } else if (fp.mat == kMatDoorHermetic &&
+                                   game::door_closed(stack.layer(activeLayer), fp)) {
+                            std::snprintf(deedNote, sizeof deedNote,
+                                          "Гермодверь обесточена — проверьте щиток");
+                            deedNoteAt = simTick;
                         }
                     }
                 }
@@ -7608,6 +7853,33 @@ int main(int argc, char** argv) {
                                              sc, player, nrF->id, ppos, v,
                                              game::kInvalidItem, serveTick),
                                          v);
+                            }
+                        }
+                        if (!handled && activeLayer != kInvalidLayer) {
+                            if (const game::NetworkField* nf = nav.network();
+                                nf != nullptr && nf->built()) {
+                                const std::uint16_t swId =
+                                    game::network_find_switch_near(
+                                        *nf, ppos, 2.5f, game::NetworkDomain::Power);
+                                if (swId != game::kNoNetworkNode &&
+                                    swId < nf->nodes.size()) {
+                                    const bool wasEnabled = nf->nodes[swId].enabled != 0u;
+                                    if (nav.set_network_node_enabled(
+                                            swId, !wasEnabled, simTick)) {
+                                        handled = true;
+                                        std::snprintf(
+                                            deedNote, sizeof deedNote, "%s",
+                                            wasEnabled ? "Щиток: линия обесточена"
+                                                       : "Щиток: питание подано");
+                                        deedNoteAt = simTick;
+                                        game::lamp_levels_step(
+                                            reg, activeLayer, g_lampTable,
+                                            nav.network(), simTick);
+                                        game::noise_publish(
+                                            noiseField, activeLayer, ppos,
+                                            game::sound_noise(game::SoundRow::Door), 0);
+                                    }
+                                }
                             }
                         }
                     }
@@ -8391,6 +8663,20 @@ int main(int argc, char** argv) {
                         std::snprintf(interactBuf, sizeof interactBuf, "[%s]  %s",
                                       bind_key("interact"), what);
                     hctx.interactPrompt = interactBuf;
+                } else if (const game::NetworkField* nf = nav.network();
+                           nf != nullptr && nf->built()) {
+                    const std::uint16_t swId = game::network_find_switch_near(
+                        *nf, reg.get<Transform>(player).pos, 2.5f,
+                        game::NetworkDomain::Power);
+                    if (swId != game::kNoNetworkNode && swId < nf->nodes.size()) {
+                        std::snprintf(
+                            interactBuf, sizeof interactBuf, "[%s]  %s",
+                            bind_key("interact"),
+                            nf->nodes[swId].enabled != 0u
+                                ? "Щиток: обесточить линию"
+                                : "Щиток: подать питание");
+                        hctx.interactPrompt = interactBuf;
+                    }
                 }
             }
             // Слово после деяния (отказ или обрыв) — две секунды сим-времени.
@@ -9324,9 +9610,21 @@ int main(int argc, char** argv) {
                             "[ПРОЁМ ЗАНЯТ] войдите в кабину — двери не "
                             "закроются");
                     if (cabin >= 0) fastTravel.unlock(currentFloor);
+                    bool cabinPower = true;
+                    if (cabin >= 0 && activeLayer != kInvalidLayer) {
+                        const game::CabinCell curCabin = game::ride_from_cell(
+                            reg, player, cabin, lift_cabin_coord(currentFloor, cabin),
+                            steer_frame_of(&stack.layer(activeLayer).gravity()));
+                        cabinPower = game::elevator_cabin_powered(
+                            nav.network(), curCabin, simTick);
+                        if (!cabinPower)
+                            ImGui::TextColored(
+                                ImVec4(0.95f, 0.35f, 0.30f, 1.0f),
+                                "Лифт обесточен — проверьте щиток");
+                    }
                     ImGui::Separator();
                     refresh_console_ctx();
-                    ImGui::BeginDisabled(cabin < 0);
+                    ImGui::BeginDisabled(cabin < 0 || !cabinPower);
                     if (ImGui::Button("ВНИЗ", ImVec2(-FLT_MIN, 0))) {
                         const int dst =
                             game::next_labelled_floor(registry, currentFloor, -1);
@@ -10479,6 +10777,10 @@ int main(int argc, char** argv) {
                         else
                             std::fprintf(stderr, "[mag] PROOF=RED\n");
                     }
+                    if (shotAction == "net" && !shotNetDone) {
+                        std::fprintf(stderr, "[net] PROOF=RED\n");
+                        exitCode = 1;
+                    }
                     std::fprintf(stderr,
                                  "[mesh] тела: %u тел -> %u экземпляров, после "
                                  "отсечения %u | пропы: %u, после отсечения %u\n",
@@ -10558,5 +10860,5 @@ int main(int argc, char** argv) {
     audioSys.shutdown();
     SDL_DestroyWindow(window);
     SDL_Quit();
-    return 0;
+    return exitCode;
 }

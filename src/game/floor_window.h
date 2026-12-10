@@ -7,6 +7,7 @@
 #include "game/interact_table.h"
 #include "game/light_table.h"
 #include "game/mob_spawn.h"
+#include "game/network.h"
 #include "game/prop_light.h"
 #include "game/prop_system.h"
 #include "game/room.h"

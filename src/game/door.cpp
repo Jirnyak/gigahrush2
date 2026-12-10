@@ -173,6 +173,23 @@ float group_dist2(const MaskGroup& g, const vec3& pos) {
     return dx * dx + dy * dy + dz * dz;
 }
 
+bool cell_or_neighbor_powered(const NetworkField& network,
+                              int cx, int cy, int cz,
+                              std::uint64_t simTick) {
+    static constexpr int kOff[7][3] = {
+        {0, 0, 0},
+        {1, 0, 0}, {-1, 0, 0},
+        {0, 1, 0}, {0, -1, 0},
+        {0, 0, 1}, {0, 0, -1},
+    };
+    for (const auto& d : kOff) {
+        if (network_cell_powered(network, NetworkDomain::Power,
+                                 cx + d[0], cy + d[1], cz + d[2], simTick))
+            return true;
+    }
+    return false;
+}
+
 } // namespace
 
 void door_declare(Doors& doors, const FloorRooms& rooms,
@@ -369,12 +386,54 @@ std::uint32_t door_query_near_closed(const World& w, const Doors& doors,
     return best;
 }
 
+bool door_powered(const NetworkField* network, const MaskGroup& g,
+                  std::uint64_t simTick) {
+    if (g.mat != kMatDoorHermetic) return true;
+    if (network == nullptr || !network->built() ||
+        !network->has_domain(NetworkDomain::Power))
+        return true;
+    for (const MaskCell& mc : g.cells) {
+        if (mc.ci >= kMacroCells) continue;
+        int cx = 0, cy = 0, cz = 0;
+        cell_coords(mc.ci, cx, cy, cz);
+        if (cell_or_neighbor_powered(*network, cx, cy, cz, simTick))
+            return true;
+    }
+    if (g.cells.empty() && finite_vec3(g.centre)) {
+        if (cell_or_neighbor_powered(*network, cell_of_metres(g.centre.x),
+                                     cell_of_metres(g.centre.y),
+                                     cell_of_metres(g.centre.z), simTick))
+            return true;
+    }
+    return false;
+}
+
+bool door_powered(const NetworkField* network, const Doorway& dw,
+                  std::uint64_t simTick) {
+    if (network == nullptr || !network->built() ||
+        !network->has_domain(NetworkDomain::Power))
+        return true;
+    const int h = dw.h == 0u
+        ? 1
+        : (static_cast<int>(dw.h) > kMacroDim ? kMacroDim
+                                              : static_cast<int>(dw.h));
+    for (int dz = 0; dz < h; ++dz) {
+        if (cell_or_neighbor_powered(*network, static_cast<int>(dw.cx),
+                                     static_cast<int>(dw.cy),
+                                     static_cast<int>(dw.cz) + dz, simTick))
+            return true;
+    }
+    return false;
+}
+
 bool door_toggle_at(World& w, Doors& doors, std::uint32_t id,
                     const Registry& reg, LayerId layer,
-                    std::vector<std::uint32_t>& dirty) {
+                    std::vector<std::uint32_t>& dirty,
+                    const NetworkField* network, std::uint64_t simTick) {
     if (id >= doors.list.size()) return false;
     const MaskGroup& g = doors.list[id];
     if (g.mechanism) return false;
+    if (!door_powered(network, g, simTick)) return false;
     if (door_closed(w, g)) {
         clear_group(w, g, dirty);
         return true;
@@ -386,9 +445,13 @@ bool door_toggle_at(World& w, Doors& doors, std::uint32_t id,
 
 std::uint32_t door_toggle_near(World& w, Doors& doors, const Registry& reg,
                                LayerId layer, const vec3& pos,
-                               std::vector<std::uint32_t>& dirty) {
+                               std::vector<std::uint32_t>& dirty,
+                               const NetworkField* network,
+                               std::uint64_t simTick) {
     const std::uint32_t id = door_query_near(doors, pos);
-    return door_toggle_at(w, doors, id, reg, layer, dirty) ? id : kNoPortal;
+    return door_toggle_at(w, doors, id, reg, layer, dirty, network, simTick)
+               ? id
+               : kNoPortal;
 }
 
 bool door_close(World& w, const MaskGroup& g, const Registry& reg,

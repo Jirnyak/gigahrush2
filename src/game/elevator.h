@@ -8,6 +8,7 @@
 
 #include "game/fast_travel.h"
 #include "game/floor_registry.h"
+#include "game/network.h"
 #include "game/npc_pool.h"
 #include "world/gravity.h"
 #include "world/level_stack.h"
@@ -29,6 +30,8 @@ std::uint32_t elevator_ride_ms(int fromFloor, int toFloor);
 std::uint32_t elevator_ride_ticks(int fromFloor, int toFloor);
 
 bool in_cabin(const vec3& pos, const CabinCell& cabin);
+bool elevator_cabin_powered(const NetworkField* network, const CabinCell& cabin,
+                            std::uint64_t simTick = 0u);
 quat cabin_frame_rotation(const GravityFrame& fromFrame,
                           const GravityFrame& dstFrame);
 
@@ -64,7 +67,9 @@ RideResult ride_elevator_cabin(Registry& reg, NpcPool& pool,
                                const GravityFrame& dstFrame = regime_frame(GravityRegime::NegZ),
                                Entity* outMovedBodies = nullptr,
                                std::uint32_t outMovedCap = 0,
-                               std::uint32_t* outMovedWritten = nullptr);
+                               std::uint32_t* outMovedWritten = nullptr,
+                               const NetworkField* network = nullptr,
+                               std::uint64_t simTick = 0u);
 
 RideResult ride_elevator(Registry& reg, NpcPool& pool,
                          const FloorRegistry& registry, Entity rider,
@@ -74,6 +79,8 @@ RideResult ride_elevator(Registry& reg, NpcPool& pool,
                          const GravityFrame& dstFrame = regime_frame(GravityRegime::NegZ),
                          Entity* outMovedBodies = nullptr,
                          std::uint32_t outMovedCap = 0,
-                         std::uint32_t* outMovedWritten = nullptr);
+                         std::uint32_t* outMovedWritten = nullptr,
+                         const NetworkField* network = nullptr,
+                         std::uint64_t simTick = 0u);
 
 } // namespace giga::game

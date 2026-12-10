@@ -12,6 +12,7 @@
 #include "game/floor_modules.h"
 #include "game/door.h"
 #include "game/fast_travel.h"
+#include "game/floor_dress.h"
 #include "game/room.h"
 #include "world/destruct.h"
 #include "world/macro_grid.h"
@@ -405,6 +406,9 @@ void floor_apply_rules(World& world, int number, const FloorSpec& spec,
 std::uint32_t floor_place_content(const FloorPlaceCtx& ctx) {
     const auto t0 = std::chrono::steady_clock::now();
     const std::uint32_t n = kFloorModules[kind_row(ctx.spec)].place(ctx);
+    if (ctx.network != nullptr)
+        (void)floor_dress_network(ctx.reg, ctx.world, ctx.rooms, ctx.layer,
+                                  ctx.number, ctx.seed, *ctx.network);
     const float ms = std::chrono::duration<float, std::milli>(
                          std::chrono::steady_clock::now() - t0)
                          .count();

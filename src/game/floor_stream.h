@@ -10,6 +10,7 @@
 #include "game/elevator.h"
 #include "game/floor_registry.h"
 #include "game/floor_spec.h"
+#include "game/network.h"
 #include "game/npc_pool.h"
 #include "game/room.h"
 #include "world/level_stack.h"
@@ -128,6 +129,14 @@ public:
     const AntourageBake* antourage_at_layer(const FloorRegistry& reg,
                                             LayerId layer) const;
 
+    const NetworkTopology* network_at(const FloorRegistry& reg,
+                                      int number) const;
+    const NetworkTopology* network_at_layer(const FloorRegistry& reg,
+                                            LayerId layer) const;
+    NetworkTopology* network_mut_at(const FloorRegistry& reg, int number);
+    NetworkTopology* network_mut_at_layer(const FloorRegistry& reg,
+                                          LayerId layer);
+
     int keep_radius() const { return keepRadius_; }
 
     const StreamerDiagnostics& diagnostics() const { return diag_; }
@@ -154,12 +163,14 @@ private:
 
     FloorModule modules_[kMaxModules];
     std::unique_ptr<AntourageBake> antourage_[kMaxModules];
+    std::unique_ptr<NetworkTopology> network_[kMaxModules];
     ModuleId next_ = 0;
     std::vector<LayerId> freeSlots_;
     ModuleId prebuildModule_ = kInvalidModule;
     LayerId prebuildSlot_ = kInvalidLayer;
     std::unique_ptr<AntourageBake> prebuildBake_;
     std::unique_ptr<FloorRooms> prebuildZones_;
+    std::unique_ptr<NetworkTopology> prebuildNetwork_;
     float prebuildWorldMs_ = 0.0f;
     int keepRadius_ = 0;
     StreamerDiagnostics diag_{};

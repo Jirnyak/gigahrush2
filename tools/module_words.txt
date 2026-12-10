@@ -19,7 +19,9 @@ kWirePoints                  # khrushi
 ContainerKind                # blame,khrushi,padic
 
 # --- game/fast_travel.h
+fast_hub_cell                # blame,khrushi,padic
 fast_hub_near                # padic
+kFastHubsPerFloor            # blame,khrushi,padic
 kFastLobbyR                  # blame,khrushi
 kFastShaftR                  # blame,padic
 
@@ -46,7 +48,20 @@ MobKind                      # khrushi
 # --- game/mob_spawn.h
 spawn_mob_at                 # khrushi
 
+# --- game/network.h
+NetworkTopology              # blame,khrushi,padic
+kNoNetworkNode               # blame,khrushi,padic
+network_add_consumer         # blame,khrushi,padic
+network_add_route_cell       # blame,khrushi,padic
+network_add_source           # blame,khrushi,padic
+network_add_switch           # blame,khrushi,padic
+network_set_source_phases    # blame,khrushi,padic
+
+# --- game/network_table.h
+NetworkDomain                # blame,khrushi,padic
+
 # --- game/prop_light.h
+PropLight                    # blame,khrushi,padic
 attach_prop_light            # khrushi,padic
 
 # --- game/prop_system.h

@@ -6,6 +6,7 @@
 #include "core/math.h"
 #include "ecs/registry.h"
 #include "game/fast_travel.h"
+#include "game/network.h"
 #include "game/room.h"
 #include "world/level_stack.h"
 #include "world/macro_grid.h"
@@ -48,12 +49,21 @@ std::uint32_t door_query_near(const Doors& doors, const vec3& pos);
 std::uint32_t door_query_near_closed(const World& w, const Doors& doors,
                                      const vec3& pos);
 
+bool door_powered(const NetworkField* network, const MaskGroup& g,
+                  std::uint64_t simTick = 0u);
+bool door_powered(const NetworkField* network, const Doorway& dw,
+                  std::uint64_t simTick = 0u);
+
 bool door_toggle_at(World& w, Doors& doors, std::uint32_t id,
                     const Registry& reg, LayerId layer,
-                    std::vector<std::uint32_t>& dirty);
+                    std::vector<std::uint32_t>& dirty,
+                    const NetworkField* network = nullptr,
+                    std::uint64_t simTick = 0u);
 std::uint32_t door_toggle_near(World& w, Doors& doors, const Registry& reg,
                                LayerId layer, const vec3& pos,
-                               std::vector<std::uint32_t>& dirty);
+                               std::vector<std::uint32_t>& dirty,
+                               const NetworkField* network = nullptr,
+                               std::uint64_t simTick = 0u);
 
 // Механизм-API (лифт): прямое закрытие/открытие группы.
 // door_close отказывает (false), если в проёме тело.

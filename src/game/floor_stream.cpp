@@ -39,6 +39,8 @@ void FloorStreamer::init(LevelStack& stack, int keepRadius) {
     const int slots = 2 * keepRadius_ + 2;
     prebuildBake_.reset();
     prebuildZones_.reset();
+    prebuildNetwork_.reset();
+    for (auto& net : network_) net.reset();
     prebuildModule_ = kInvalidModule;
     prebuildSlot_ = kInvalidLayer;
     prebuildWorldMs_ = 0.0f;
@@ -290,6 +292,7 @@ LoadResult FloorStreamer::ensure_loaded(LevelStack& stack, FloorRegistry& reg,
         return out;
     }
     antourage_[m] = build_world_half(stack.layer(slot), fm.number, fm.kind, fm.seed);
+    network_[m] = std::make_unique<NetworkTopology>();
     reg.set_resident(m, slot);
 
     fm.bodies.clear();
@@ -322,6 +325,7 @@ bool FloorStreamer::prebuild_begin(LevelStack& stack, const FloorRegistry& reg,
     prebuildSlot_ = slot;
     prebuildBake_.reset();
     prebuildZones_.reset();
+    prebuildNetwork_.reset();
     prebuildWorldMs_ = 0.0f;
 
     World& w = stack.layer(slot);
@@ -332,12 +336,14 @@ bool FloorStreamer::prebuild_begin(LevelStack& stack, const FloorRegistry& reg,
         const auto t0 = std::chrono::steady_clock::now();
         auto bake = build_world_half(w, num, kind, seed);
         auto zones = declare_zones(num, kind, seed);
+        auto net = std::make_unique<NetworkTopology>();
         stamp_hermetic_protection(w, *zones, num, floor_spec(kind), seed);
         prebuildWorldMs_ = std::chrono::duration<float, std::milli>(
                                std::chrono::steady_clock::now() - t0)
                                .count();
         prebuildBake_ = std::move(bake);
         prebuildZones_ = std::move(zones);
+        prebuildNetwork_ = std::move(net);
     };
     return true;
 }
@@ -356,6 +362,7 @@ LoadResult FloorStreamer::prebuild_finish(LevelStack& stack, FloorRegistry& reg,
         free_slot(slot);
         prebuildBake_.reset();
         prebuildZones_.reset();
+        prebuildNetwork_.reset();
         prebuildModule_ = kInvalidModule;
         prebuildSlot_ = kInvalidLayer;
         out.layer = existing;
@@ -364,6 +371,8 @@ LoadResult FloorStreamer::prebuild_finish(LevelStack& stack, FloorRegistry& reg,
 
     seed_module_once(pool, fm);
     antourage_[m] = std::move(prebuildBake_);
+    network_[m] = prebuildNetwork_ ? std::move(prebuildNetwork_)
+                                   : std::make_unique<NetworkTopology>();
     reg.set_resident(m, slot);
     fm.bodies.clear();
     // Зоны построил воркер вместе с миром; голый стек без воркера строит их
@@ -399,6 +408,7 @@ void FloorStreamer::prebuild_cancel() {
     free_slot(prebuildSlot_);
     prebuildBake_.reset();
     prebuildZones_.reset();
+    prebuildNetwork_.reset();
     prebuildModule_ = kInvalidModule;
     prebuildSlot_ = kInvalidLayer;
 }
@@ -422,6 +432,7 @@ void FloorStreamer::unload(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
     fm.bodies.clear();
 
     antourage_[m].reset();
+    network_[m].reset();
 
     // всё прочее на слое тоже снести: слот уйдёт в переработку, сироты с этим layer жили бы вечно
     auto onLayer = ecs.view<const Transform>();
@@ -458,6 +469,36 @@ const AntourageBake* FloorStreamer::antourage_at_layer(const FloorRegistry& reg,
     const ModuleId m = reg.module_on_layer(layer);
     if (m == kInvalidModule) return nullptr;
     return antourage_[m].get();
+}
+
+const NetworkTopology* FloorStreamer::network_at(const FloorRegistry& reg,
+                                                 int number) const {
+    const ModuleId m = reg.module_at(number);
+    if (m == kInvalidModule) return nullptr;
+    return network_[m].get();
+}
+
+const NetworkTopology* FloorStreamer::network_at_layer(const FloorRegistry& reg,
+                                                       LayerId layer) const {
+    const ModuleId m = reg.module_on_layer(layer);
+    if (m == kInvalidModule) return nullptr;
+    return network_[m].get();
+}
+
+NetworkTopology* FloorStreamer::network_mut_at(const FloorRegistry& reg,
+                                               int number) {
+    const ModuleId m = reg.module_at(number);
+    if (m == kInvalidModule) return nullptr;
+    if (!network_[m]) network_[m] = std::make_unique<NetworkTopology>();
+    return network_[m].get();
+}
+
+NetworkTopology* FloorStreamer::network_mut_at_layer(const FloorRegistry& reg,
+                                                     LayerId layer) {
+    const ModuleId m = reg.module_on_layer(layer);
+    if (m == kInvalidModule) return nullptr;
+    if (!network_[m]) network_[m] = std::make_unique<NetworkTopology>();
+    return network_[m].get();
 }
 
 void FloorStreamer::keep_only(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
