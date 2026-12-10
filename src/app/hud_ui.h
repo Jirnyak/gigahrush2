@@ -27,6 +27,7 @@ struct HudContext {
     HudGas gas;
     // В 3D плоский HUD рвёт стереопару — снимается целиком.
     bool stereo3d = false;
+    bool hideCrosshair = false;
     std::uint64_t tick = 0;
     const char* interactPrompt = nullptr;
     const char* deedNote = nullptr;

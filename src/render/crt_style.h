@@ -12,7 +12,7 @@ inline constexpr float kChildBorder = 1.0f;
 inline constexpr float kFrameBorder = 1.0f;
 inline constexpr float kPopupBorder = 1.0f;
 inline constexpr float kWindowBgAlpha = 0.88f;
-inline constexpr float kHudBgAlpha = 0.35f;
+inline constexpr float kHudBgAlpha = 0.78f;
 
 struct CrtConfigLimits {
     static constexpr float kScanlineMin = 0.0f;
@@ -71,7 +71,7 @@ inline constexpr ImVec4 kEdge{0.10f, 0.28f, 0.10f, 1.00f};
 inline constexpr ImVec4 kFrameActive{0.12f, 0.35f, 0.12f, 1.00f};
 inline constexpr ImVec4 kControlActive{0.15f, 0.40f, 0.15f, 1.00f};
 inline constexpr ImVec4 kPhosphor{0.349f, 0.949f, 0.400f, 1.00f};
-inline constexpr ImVec4 kPhosphorDim{0.349f, 0.949f, 0.400f, 0.55f};
+inline constexpr ImVec4 kPhosphorDim{0.349f, 0.949f, 0.400f, 0.80f};
 inline constexpr ImVec4 kAmber{0.949f, 0.780f, 0.251f, 1.00f};
 inline constexpr ImVec4 kDanger{0.902f, 0.310f, 0.361f, 1.00f};
 inline constexpr ImVec4 kMuted{0.20f, 0.45f, 0.22f, 1.00f};

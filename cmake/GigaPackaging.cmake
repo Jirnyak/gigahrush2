@@ -151,6 +151,13 @@ if(TARGET gigahrush2)
                 PATTERN "LICENSE.txt")
     endif()
 
+    if(IS_DIRECTORY "${CMAKE_SOURCE_DIR}/assets/lore")
+        install(DIRECTORY "${CMAKE_SOURCE_DIR}/assets/lore/"
+            DESTINATION "${_giga_res_prefix}assets/lore"
+            FILES_MATCHING
+                PATTERN "*.tsv")
+    endif()
+
     if(WIN32)
         install(FILES $<TARGET_RUNTIME_DLLS:gigahrush2>
             DESTINATION .)

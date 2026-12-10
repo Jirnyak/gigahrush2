@@ -350,7 +350,10 @@ void hud_ui_draw(const HudContext& ctx) {
         for (const HudElement& el : g_elements) {
             if (el.slot != slot || !el.on) continue;
             if (el.live && !el.live(ctx)) continue;
-            if (el.draw == draw_crosshair) { el.draw(ctx); continue; }
+            if (el.draw == draw_crosshair) {
+                if (!ctx.hideCrosshair) el.draw(ctx);
+                continue;
+            }
             if (!opened) { begin_slot_window(slot); opened = true; }
             el.draw(ctx);
         }

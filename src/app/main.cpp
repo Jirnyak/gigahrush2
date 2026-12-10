@@ -24,6 +24,7 @@
 #include <imgui_impl_sdl3.h>
 
 #include "app/app_paths.h"
+#include "app/bloknet_ui.h"
 #include "app/console_ui.h"
 #include "app/cpuid_guard.h"
 #include "app/craft_ui.h"
@@ -140,6 +141,7 @@
 #include "render/gpu_cull_pass.h"
 #include "app/ui_shell.h"
 #include "audio/audio_system.h"
+#include "render/crt_style.h"
 #include "render/imgui_layer.h"
 #include "render/intro_ui.h"
 #include "render/conversation_ui.h"
@@ -1262,15 +1264,15 @@ void spawn_carve_particles(gpu::VerletPass& pass, const CarveResult& res,
 
 } // namespace
 
-static std::vector<std::pair<std::uint8_t, gpu::PropInstance>>
+static std::vector<std::pair<std::uint16_t, gpu::PropInstance>>
     g_propMergeCache;
 
 static void emit_prop_instances(
     gpu::PropPass& propPass,
     const std::vector<game::DetachedPiece>* falling) {
     propPass.clear_instances();
-    for (const auto& [shape, pi] : g_propMergeCache)
-        propPass.add_instance(static_cast<gpu::PropShape>(shape), pi);
+    for (const auto& [mesh, pi] : g_propMergeCache)
+        propPass.add_mesh_instance(mesh, pi);
     if (falling != nullptr) {
         for (const game::DetachedPiece& d : *falling) {
             gpu::PropInstance pi{};
@@ -1294,14 +1296,29 @@ static void merge_ecs_prop_meshes(const Registry& reg, LayerId layer,
                                   const std::vector<game::DetachedPiece>* falling =
                                       nullptr) {
     g_propMergeCache.clear();
-    auto cache_instance = [](std::uint8_t shape, const gpu::PropInstance& pi) {
-        g_propMergeCache.emplace_back(shape, pi);
+    auto cache_instance = [](std::uint16_t mesh, const gpu::PropInstance& pi) {
+        g_propMergeCache.emplace_back(mesh, pi);
     };
     static std::vector<game::PropMeshInstance> insts;
     insts.clear();
     game::collect_static_prop_mesh_instances(reg, layer, insts);
-    for (const auto& m : insts) {
-        if (m.shape >= static_cast<std::uint8_t>(gpu::kPropShapeCount)) continue;
+    auto view = reg.view<const Transform, const game::PropMesh, const game::StaticPropTag>();
+    std::size_t idx = 0;
+    for (auto e : view) {
+        if (view.get<const Transform>(e).layer != layer) continue;
+        if (idx >= insts.size()) break;
+        const auto& m = insts[idx++];
+        std::uint16_t meshIdx = m.shape;
+        std::uint32_t lookLayer = 0u;
+        if (const auto* po = reg.try_get<const game::PropOf>(e);
+            po != nullptr && game::prop_valid(po->id)) {
+            const game::PropDef& pd = game::prop_def(po->id);
+            if (pd.model < game::kPropModelCount) {
+                meshIdx = game::prop_mesh(pd);
+                lookLayer = game::prop_layer(pd);
+            }
+        }
+        if (meshIdx >= kMeshCount) continue;
         gpu::PropInstance pi{};
         pi.origin    = m.origin;
         pi.rot       = m.rot;
@@ -1309,10 +1326,11 @@ static void merge_ecs_prop_meshes(const Registry& reg, LayerId layer,
         pi.scale     = m.scale;
         pi.matId     = m.matId;
         pi.flags     = m.flags;
+        pi.look      = lookLayer;
         pi.lightSlot = m.lightSlot < gpu::kNoGlowSlot
                            ? static_cast<std::uint16_t>(m.lightSlot)
                            : gpu::kNoGlowSlot;
-        cache_instance(m.shape, pi);
+        cache_instance(meshIdx, pi);
     }
     if (ab == nullptr) {
         emit_prop_instances(propPass, falling);
@@ -1670,7 +1688,10 @@ int main(int argc, char** argv) {
 
     gpu::PropPass propPass;
     if (!propPass.init(&device, materialTex.pipeline_layout(),
-                       renderer.renderPass, shaderDir.c_str())) {
+                       renderer.renderPass, shaderDir.c_str(),
+                       materialTex.textured()
+                           ? materialTex.texture_descriptor_set()
+                           : VK_NULL_HANDLE)) {
         std::fprintf(stderr, "Mesh pass (props + bodies) init failed\n");
         propPass.destroy();
         raymarchPass.destroy();
@@ -1744,7 +1765,7 @@ int main(int argc, char** argv) {
             const ImGuiIO& io = ImGui::GetIO();
             ImDrawList* bdl = ImGui::GetBackgroundDrawList();
             bdl->AddRectFilled(ImVec2(0, 0), io.DisplaySize,
-                               IM_COL32(2, 8, 3, 255));
+                               crt::kBackdropU32);
             ImGui::SetNextWindowPos(
                 ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
                 ImGuiCond_Always, ImVec2(0.5f, 0.5f));
@@ -1755,16 +1776,15 @@ int main(int argc, char** argv) {
                              ImGuiWindowFlags_NoTitleBar |
                              ImGuiWindowFlags_NoSavedSettings |
                              ImGuiWindowFlags_NoInputs);
-            ImGui::TextColored(ImVec4(0.349f, 0.949f, 0.400f, 1.0f),
+            ImGui::TextColored(crt::kPhosphor,
                                "ГИГАХРУЩ 2 // ИНИЦИАЛИЗАЦИЯ СЕКТОРА");
             ImGui::Separator();
-            ImGui::TextColored(ImVec4(0.949f, 0.780f, 0.251f, 1.0f), "%s",
+            ImGui::TextColored(crt::kAmber, "%s",
                                statusText ? statusText : "ЗАГРУЗКА...");
             ImGui::Spacing();
             const float p =
                 progress < 0.0f ? 0.0f : (progress > 1.0f ? 1.0f : progress);
-            ImGui::PushStyleColor(ImGuiCol_PlotHistogram,
-                                  ImVec4(0.349f, 0.949f, 0.400f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_PlotHistogram, crt::kPhosphor);
             ImGui::ProgressBar(p, ImVec2(380.0f, 14.0f), "");
             ImGui::PopStyleColor();
             ImGui::End();
@@ -2257,6 +2277,21 @@ int main(int argc, char** argv) {
     game::Console console;
     if (!game::console_register_defaults(console))
         std::fprintf(stderr, "[console] duplicate default command REFUSED\n");
+    static bool s_bloknetToggle = false;
+    console.add({
+        "bloknet",
+        "bloknet",
+        "открыть/закрыть локальную борду Хрущнет",
+        [](game::ConsoleContext&, int, const char* const*, char* out, std::size_t cap) -> bool {
+            s_bloknetToggle = true;
+            std::snprintf(out, cap, "ХРУЩНЕТ: переключение терминала борды");
+            return true;
+        },
+        nullptr
+    });
+    BloknetUiState bloknetUi{};
+    bool showBloknet = false;
+    int terminalTab = 0;
     audio::AudioSystem audioSys;
     const bool soundOn = cliSoundSet ? cliSound : !autoStand;
     if (soundOn)
@@ -4281,10 +4316,13 @@ int main(int argc, char** argv) {
                         shell.screen == AppScreen::Pause)) {
                 if (shell.playing() && showConsole) {
                     showConsole = false;
-                    sync_mouse_capture(shell.window == UiWindow::None);
+                    sync_mouse_capture(shell.window == UiWindow::None && !showBloknet);
+                } else if (shell.playing() && showBloknet) {
+                    showBloknet = false;
+                    sync_mouse_capture(shell.window == UiWindow::None && !showConsole);
                 } else if (shell.playing() && shell.window != UiWindow::None) {
                     shell.close_window();
-                    sync_mouse_capture(!showConsole);
+                    sync_mouse_capture(!showConsole && !showBloknet);
                 } else {
                     shell.screen = shell.screen == AppScreen::Pause
                                        ? AppScreen::Playing
@@ -4294,7 +4332,7 @@ int main(int argc, char** argv) {
                     if (shell.playing()) rebindCapture = -1;
                     sync_mouse_capture(shell.playing() &&
                                        shell.window == UiWindow::None &&
-                                       !showConsole);
+                                       !showConsole && !showBloknet);
                 }
             }
             if (has(ConsoleRequest::Hud)) showHud = !showHud;
@@ -4303,7 +4341,8 @@ int main(int argc, char** argv) {
                 consoleFocus = showConsole;
                 if (showConsole) {
                     sync_mouse_capture(false);
-                } else if (shell.playing() && shell.window == UiWindow::None) {
+                } else if (shell.playing() && shell.window == UiWindow::None &&
+                           !showBloknet) {
                     sync_mouse_capture(true);
                 }
             }
@@ -8613,6 +8652,7 @@ int main(int argc, char** argv) {
             hctx.samosbor = &samosbor;
             hctx.needsTick = &needs;
             hctx.stereo3d = stereoFrame;
+            hctx.hideCrosshair = showBloknet || showConsole || shell.window != UiWindow::None || !shell.playing();
             hctx.tick = simTick;
             if (shell.playing() && reg.valid(player) &&
                 activeLayer != kInvalidLayer) {
@@ -8669,7 +8709,7 @@ int main(int argc, char** argv) {
                 hctx.gas.gas = static_cast<std::uint16_t>(lvl >> 16);
                 hctx.gas.valid = true;
             }
-            hud_ui_draw(hctx);
+            if (!showBloknet) hud_ui_draw(hctx);
         }
         if (showHud && (shell.screen == AppScreen::Playing ||
                         shell.screen == AppScreen::Pause))
@@ -8682,7 +8722,7 @@ int main(int argc, char** argv) {
 #ifndef NDEBUG
             // A slow frame must never be mistaken for a code regression when it
             // is really an unoptimized tree (see the [build] line at launch).
-            ImGui::TextColored(ImVec4(0.95f, 0.78f, 0.25f, 1.0f), "%s", kBuildKind);
+            ImGui::TextColored(crt::kAmber, "%s", kBuildKind);
 #endif
             ImGui::Text("cpu record: cube %.2f ms | body %.2f ms", cubeMs, bodyMs);
             ImGui::Text("mirror: dirty %u | up %u cells %.1f KiB | pages %u%s",
@@ -8750,13 +8790,13 @@ int main(int argc, char** argv) {
                                        static_cast<float>(pmax);
                     if (php <= 0)
                         ImGui::PushStyleColor(ImGuiCol_PlotHistogram,
-                            ImVec4(0.30f, 0.05f, 0.05f, 1.00f)); // dead
+                            crt::kDanger);
                     else if (frac <= 0.25f)
                         ImGui::PushStyleColor(ImGuiCol_PlotHistogram,
-                            ImVec4(0.95f, 0.78f, 0.25f, 1.00f)); // critical amber
+                            crt::kAmber);
                     else
                         ImGui::PushStyleColor(ImGuiCol_PlotHistogram,
-                            ImVec4(0.349f, 0.949f, 0.400f, 1.00f)); // phosphor
+                            crt::kPhosphor);
                     ImGui::ProgressBar(frac, ImVec2(220.0f, 14.0f), "");
                     ImGui::PopStyleColor();
                     ImGui::SameLine();
@@ -8871,7 +8911,7 @@ int main(int argc, char** argv) {
                     if (game::mob_hostile_to(pool, nr->id))
                         ImGui::Text("body: %s  (hunted)", game::faction_name(f));
                     else
-                        ImGui::TextColored(ImVec4(0.29f, 0.75f, 0.57f, 1.0f),
+                        ImGui::TextColored(crt::kPhosphor,
                                            "body: %s  (monsters ignore you)",
                                            game::faction_name(f));
                 }
@@ -9048,7 +9088,7 @@ int main(int argc, char** argv) {
                               1.0f, game::kNoiseAnonActor, &hudEar)
                         : nullptr;
                 if (ln)
-                    ImGui::TextColored(ImVec4(0.98f, 0.79f, 0.55f, 1.0f),
+                    ImGui::TextColored(crt::kAmber,
                                        "NOISE %s %.0f dB  %.1f m, here %.0f dB  %.2f s left"
                                        "  | %u live, %u investigating",
                                        game::noise_source_name(
@@ -9069,7 +9109,7 @@ int main(int argc, char** argv) {
                     ph == game::SamosborPhase::Warning ||
                     ph == game::SamosborPhase::Active;
                 if (danger)
-                    ImGui::TextColored(ImVec4(0.90f, 0.31f, 0.36f, 1.0f),
+                    ImGui::TextColored(crt::kDanger,
                                        "SAMOSBOR %s  %s  %.0f%%  (%.1f s left)",
                                        game::samosbor_phase_name(ph),
                                        game::samosbor_variant_name(
@@ -9087,7 +9127,7 @@ int main(int argc, char** argv) {
                             game::samosbor_duty01(currentFloor) * 100.0f,
                             samosborCycles, fogScale, samosborDamage);
                 if (elevDiagLine[0] && simTick - elevDiagAt < 8u * kSimHz)
-                    ImGui::TextColored(ImVec4(0.35f, 0.85f, 1.0f, 1.0f), "%s", elevDiagLine);
+                    ImGui::TextColored(crt::kPhosphor, "%s", elevDiagLine);
                 if (reg.valid(player) && activeLayer != kInvalidLayer) {
                     const vec3& gp = reg.get<Transform>(player).pos;
                     const std::uint32_t lvl = medium_level_at(
@@ -9115,7 +9155,7 @@ int main(int argc, char** argv) {
                 const float toDmg = needs.secondsToDamage;
                 const bool warn = needs.warned != 0 || needs.failed != 0;
                 if (warn)
-                    ImGui::TextColored(ImVec4(0.90f, 0.31f, 0.36f, 1.0f),
+                    ImGui::TextColored(crt::kDanger,
                                        "NEEDS food %.0f water %.0f sleep %.0f"
                                        "  | %.1f min to damage%s",
                                        nd.food, nd.water, nd.sleep, toDmg / 60.0f,
@@ -9128,10 +9168,10 @@ int main(int argc, char** argv) {
                             nd.pee, nd.poo, needs.speedScale, needsHpLost);
             }
             if (rumourLine[0])
-                ImGui::TextColored(ImVec4(0.40f, 0.85f, 0.91f, 1.0f), "\"%s\"",
+                ImGui::TextColored(crt::kPhosphor, "\"%s\"",
                                    rumourLine);
             if (speechLine != nullptr)
-                ImGui::TextColored(ImVec4(0.80f, 0.80f, 0.67f, 1.0f), "[%s] %s",
+                ImGui::TextColored(crt::kAmber, "[%s] %s",
                                    game::speech_situation_name(speechSit), speechLine);
             ImGui::Text("nav: %s  (last zone bake %.0f ms, async)",
                         nav.baking() ? "BAKING - crowd idle"
@@ -9166,6 +9206,42 @@ int main(int argc, char** argv) {
             ImGui::End();
         }
 
+        auto make_bloknet_snap = [&]() -> BloknetLiveSnap {
+            BloknetLiveSnap sn{};
+            sn.floor = currentFloor;
+            sn.simTick = simTick;
+            const auto ph = static_cast<game::SamosborPhase>(samosbor.phase);
+            sn.samosborWarning = (ph == game::SamosborPhase::Warning);
+            sn.samosborActive = (ph == game::SamosborPhase::Active);
+            sn.samosborAftermath = (ph == game::SamosborPhase::Aftermath);
+            sn.samosborCount = samosbor.count;
+            const game::SamosborAlarm al = game::samosbor_alarm(samosbor);
+            if (al.on && al.text[0] != '\0') sn.samosborAlarmText = al.text;
+            if (const game::NetworkField* nf = nav.network(); nf != nullptr && nf->built()) {
+                for (std::uint16_t i = 0; i < nf->outageCount; ++i) {
+                    if (nf->outages[i].domain == static_cast<std::uint8_t>(game::NetworkDomain::Power))
+                        ++sn.powerOutages;
+                }
+                for (std::uint16_t i = 0; i < nf->breachCount; ++i) {
+                    if (nf->breaches[i].domain == static_cast<std::uint8_t>(game::NetworkDomain::Water))
+                        ++sn.waterBreaches;
+                }
+            }
+            const std::uint32_t live = chron.live();
+            const std::uint32_t take = live < BloknetLiveSnap::kMaxChronicleLines
+                                           ? live
+                                           : static_cast<std::uint32_t>(BloknetLiveSnap::kMaxChronicleLines);
+            for (std::uint32_t i = 0; i < take; ++i) {
+                if (const game::Fact* f = chron.nth(live - 1u - i)) {
+                    char line[192] = {};
+                    if (game::fact_line(*f, pool, simTick, line, sizeof line) > 0) {
+                        sn.chronicleLines[sn.chronicleCount++] = line;
+                    }
+                }
+            }
+            return sn;
+        };
+
         if (showConsole) {
             const bool wasOpen = showConsole;
             refresh_console_ctx();
@@ -9173,7 +9249,26 @@ int main(int argc, char** argv) {
                             sizeof consoleInput, console, consoleCtx, consoleLog,
                             consoleHistory, consoleHistPos);
             if (wasOpen && !showConsole && shell.playing() &&
-                shell.window == UiWindow::None)
+                shell.window == UiWindow::None && !showBloknet)
+                sync_mouse_capture(true);
+        }
+
+        if (s_bloknetToggle) {
+            s_bloknetToggle = false;
+            showBloknet = !showBloknet;
+            if (showBloknet) {
+                showConsole = false;
+                sync_mouse_capture(false);
+            } else if (shell.playing() && shell.window == UiWindow::None) {
+                sync_mouse_capture(true);
+            }
+        }
+        if (showBloknet) {
+            const bool wasOpen = showBloknet;
+            const BloknetLiveSnap bsnap = make_bloknet_snap();
+            draw_bloknet_ui(&showBloknet, bloknetUi, bsnap);
+            if (wasOpen && !showBloknet && shell.playing() &&
+                shell.window == UiWindow::None && !showConsole)
                 sync_mouse_capture(true);
         }
 
@@ -9504,20 +9599,40 @@ int main(int argc, char** argv) {
 
         if ((shell.window == UiWindow::Craft) && reg.valid(player)) {
             const game::InteractId bench = craft_station_under_aim();
+            if (bench == game::InteractId::Terminal) {
+                ImGui::SetNextWindowPos(ImVec2(14.0f, 14.0f), ImGuiCond_Always);
+                ImGui::Begin("##term_mode", nullptr,
+                             ImGuiWindowFlags_NoTitleBar |
+                                 ImGuiWindowFlags_AlwaysAutoResize |
+                                 ImGuiWindowFlags_NoSavedSettings);
+                if (ImGui::Button(terminalTab == 0 ? "[ СБОРКА ]" : "  СБОРКА  "))
+                    terminalTab = 0;
+                ImGui::SameLine();
+                if (ImGui::Button(terminalTab == 1 ? "[ ХРУЩНЕТ ]" : "  ХРУЩНЕТ  "))
+                    terminalTab = 1;
+                ImGui::End();
+            } else {
+                terminalTab = 0;
+            }
 
             if (const auto* nrk = reg.try_get<game::NpcRef>(player)) {
                 if (pool.valid(nrk->id)) {
-                    bool craftOpen = true;  // мост к bool* закрывашки окна
-                    const game::Equipped* ceq = reg.try_get<game::Equipped>(player);
-                    const CraftUiRequest crq = draw_crafting_window_ui(
-                        &craftOpen, crafting, pool.inventory(nrk->id), ceq, bench);
-                    if (crq.kind != CraftUiRequest::Kind::None &&
-                        pendingCraftReq.kind == CraftUiRequest::Kind::None) {
-                        pendingCraftReq = crq;
+                    bool craftOpen = true;
+                    if (bench == game::InteractId::Terminal && terminalTab == 1) {
+                        const BloknetLiveSnap bsnap = make_bloknet_snap();
+                        draw_bloknet_ui(&craftOpen, bloknetUi, bsnap);
+                    } else {
+                        const game::Equipped* ceq = reg.try_get<game::Equipped>(player);
+                        const CraftUiRequest crq = draw_crafting_window_ui(
+                            &craftOpen, crafting, pool.inventory(nrk->id), ceq, bench);
+                        if (crq.kind != CraftUiRequest::Kind::None &&
+                            pendingCraftReq.kind == CraftUiRequest::Kind::None) {
+                            pendingCraftReq = crq;
+                        }
                     }
                     if (!craftOpen) {
                         shell.close_window();
-                        if (shell.playing() && !showConsole)
+                        if (shell.playing() && !showConsole && !showBloknet)
                             sync_mouse_capture(true);
                     }
                 }
@@ -9562,7 +9677,7 @@ int main(int argc, char** argv) {
             bool elevOpen = true;  // мост к bool* закрывашки окна
             if (ImGui::Begin("ЛИФТ", &elevOpen)) {
                 if (shaft < 0) {
-                    ImGui::TextColored(ImVec4(0.95f, 0.35f, 0.30f, 1.0f),
+                    ImGui::TextColored(crt::kDanger,
                                        "[ВНЕ КАБИНЫ ЛИФТА]");
                     ImGui::TextWrapped(
                         "Встаньте в кабину лифта — 4 лифта на узлах 2x2 "
@@ -9573,7 +9688,7 @@ int main(int argc, char** argv) {
                     const int cabin = game::fast_hub_at(ecx, ecy);
                     if (cabin < 0)
                         ImGui::TextColored(
-                            ImVec4(0.95f, 0.78f, 0.25f, 1.0f),
+                            crt::kAmber,
                             "[ПРОЁМ ЗАНЯТ] войдите в кабину — двери не "
                             "закроются");
                     if (cabin >= 0) fastTravel.unlock(currentFloor);
@@ -9586,7 +9701,7 @@ int main(int argc, char** argv) {
                             nav.network(), curCabin, simTick);
                         if (!cabinPower)
                             ImGui::TextColored(
-                                ImVec4(0.95f, 0.35f, 0.30f, 1.0f),
+                                crt::kDanger,
                                 "Лифт обесточен — проверьте щиток");
                     }
                     ImGui::Separator();
@@ -9736,7 +9851,7 @@ int main(int argc, char** argv) {
                              ImGuiWindowFlags_NoInputs);
             ImDrawList* idl = ImGui::GetWindowDrawList();
             idl->AddRectFilled(ImVec2(0, 0), io.DisplaySize,
-                               IM_COL32(2, 8, 3, 255));
+                               crt::kBackdropU32);
             // Пиксельная сборка «TENEVIK GAMES» ([intro_ui.h]) — палитра
             // красный/оранжевый/зелёный, у каждой клетки свой темп.
             const bool assembled = introFx.step_draw(
@@ -9746,14 +9861,14 @@ int main(int argc, char** argv) {
                 const char* sub = "экспериментальные независимые игры";
                 const ImVec2 ss = ImGui::CalcTextSize(sub);
                 idl->AddText(ImVec2(cx - ss.x * 0.5f, io.DisplaySize.y * 0.68f),
-                             IM_COL32(60, 140, 66, 255), sub);
+                             crt::kPhosphorDimU32, sub);
                 static std::uint32_t introBlink = 0;
                 if (((introBlink++) / 45u) % 2u == 0u) {
                     const char* hint = "[ нажмите любую клавишу ]";
                     const ImVec2 hs = ImGui::CalcTextSize(hint);
                     idl->AddText(
                         ImVec2(cx - hs.x * 0.5f, io.DisplaySize.y * 0.74f),
-                        IM_COL32(89, 242, 102, 220), hint);
+                        crt::kPhosphorHintU32, hint);
                 }
             }
             ImGui::End();
@@ -9762,7 +9877,7 @@ int main(int argc, char** argv) {
             ImGuiIO& io = ImGui::GetIO();
             ImDrawList* mdl = ImGui::GetBackgroundDrawList();
             mdl->AddRectFilled(ImVec2(0, 0), io.DisplaySize,
-                               IM_COL32(2, 8, 3, 255));
+                               crt::kBackdropU32);
             introFx.step_draw(mdl, io.DisplaySize.x, io.DisplaySize.y,
                               io.DeltaTime);
             ImGui::SetNextWindowPos(
@@ -9809,7 +9924,7 @@ int main(int argc, char** argv) {
                 }
                 if (!any) ImGui::TextUnformatted("(сейвов пока нет)");
                 if (saveLine[0])
-                    ImGui::TextColored(ImVec4(0.95f, 0.35f, 0.30f, 1.0f), "%s",
+                    ImGui::TextColored(crt::kDanger, "%s",
                                        saveLine);
                 ImGui::Spacing();
                 if (ImGui::Button("Назад", btn)) shell.menuPage = 0;
@@ -9857,7 +9972,7 @@ int main(int argc, char** argv) {
                                  ImGuiWindowFlags_NoTitleBar |
                                  ImGuiWindowFlags_NoSavedSettings |
                                  ImGuiWindowFlags_NoInputs);
-                ImGui::TextColored(ImVec4(0.349f, 0.949f, 0.400f, 1.0f),
+                ImGui::TextColored(crt::kPhosphor,
                                    "ПАМЯТКА ОПЕРАТОРА // ПЕРВЫЕ ДЕЙСТВИЯ");
                 ImGui::Separator();
                 if (ImGui::BeginTable("##hint_rows", 2,
@@ -9865,8 +9980,7 @@ int main(int argc, char** argv) {
                     auto hint_row = [](const char* keys, const char* desc) {
                         ImGui::TableNextRow();
                         ImGui::TableSetColumnIndex(0);
-                        ImGui::TextColored(
-                            ImVec4(0.949f, 0.780f, 0.251f, 1.0f), "%s", keys);
+                        ImGui::TextColored(crt::kAmber, "%s", keys);
                         ImGui::TableSetColumnIndex(1);
                         ImGui::TextUnformatted(desc);
                     };
@@ -10431,7 +10545,10 @@ int main(int argc, char** argv) {
                                     gpu::MeshSet::Dynamic,
                                     lightGrid.descriptor_set(),
                                     voxelMirror.shadow_set(),
-                                    materialTex.body_atlas_set());
+                                    materialTex.body_atlas_set(),
+                                    materialTex.textured()
+                                        ? materialTex.texture_descriptor_set()
+                                        : VK_NULL_HANDLE);
                 }
             }
             renderer.timer.pass_end(cmd, gpu::GpuPass::Bodies);
@@ -10444,7 +10561,10 @@ int main(int argc, char** argv) {
                                     gpu::MeshSet::Static,
                                     lightGrid.descriptor_set(),
                                     voxelMirror.shadow_set(),
-                                    materialTex.body_atlas_set());
+                                    materialTex.body_atlas_set(),
+                                    materialTex.textured()
+                                        ? materialTex.texture_descriptor_set()
+                                        : VK_NULL_HANDLE);
                 }
             renderer.timer.pass_end(cmd, gpu::GpuPass::Props);
 
