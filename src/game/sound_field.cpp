@@ -1100,7 +1100,14 @@ SoundMassRay sound_trace_mass(const MacroGrid& grid,
 void bake_sound_field(const FloorRooms& fr, const ClearanceField& clear,
                       const MacroGrid& grid, const MaskGroup* doors,
                       std::size_t doorCount, SoundField& out,
-                      const SubField<CellType>* subMat) {
+                      const SubField<CellType>* subMat,
+                      const std::atomic<bool>* cancel) {
+    const auto stop = [&]() {
+        if (cancel == nullptr || !cancel->load(std::memory_order_relaxed)) return false;
+        out.nodes.clear();
+        out.cellNode.clear();
+        return true;
+    };
     out.nodes.clear();
     out.portals.clear();
     out.edgeOffset.clear();
@@ -1170,6 +1177,7 @@ void bake_sound_field(const FloorRooms& fr, const ClearanceField& clear,
         }
     }
 
+    if (stop()) return;
     // 8^3 bin connected components for kNoRoom corridors/shafts
     constexpr int kBinEdge = kRoomBinEdge;
     constexpr int kBinDim = kRoomBinDim;
@@ -1305,6 +1313,7 @@ void bake_sound_field(const FloorRooms& fr, const ClearanceField& clear,
     };
 
     for (int z = 0; z < kMacroDim; ++z) {
+        if (stop()) return;
         for (int y = 0; y < kMacroDim; ++y) {
             for (int x = 0; x < kMacroDim; ++x) {
                 const std::uint32_t ci = static_cast<std::uint32_t>(macro_index(x, y, z));
@@ -1370,6 +1379,7 @@ void bake_sound_field(const FloorRooms& fr, const ClearanceField& clear,
         }
     }
 
+    if (stop()) return;
     std::sort(raw.begin(), raw.end(),
               [](const RawPortal& a, const RawPortal& b) {
                   if (a.nA != b.nA) return a.nA < b.nA;

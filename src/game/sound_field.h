@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -171,7 +172,8 @@ SoundMassRay sound_trace_mass(const MacroGrid& grid,
 void bake_sound_field(const FloorRooms& fr, const ClearanceField& clear,
                       const MacroGrid& grid, const MaskGroup* doors,
                       std::size_t doorCount, SoundField& out,
-                      const SubField<CellType>* subMat = nullptr);
+                      const SubField<CellType>* subMat = nullptr,
+                      const std::atomic<bool>* cancel = nullptr);
 
 std::size_t sound_field_sync_doors(SoundField& sf, const MacroGrid& grid,
                                    const SubField<CellType>* subMat,

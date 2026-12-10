@@ -154,7 +154,7 @@ struct RebakeSection {
         if (!s.haveZones_ || cancelled(s)) return;
         const auto t0 = Clock::now();
         bake_zone_nav(s.snapRooms_, s.snapClear_, kBodyClearanceSub, s.snapGravity_,
-                      s.zonesPending_, threads);
+                      s.zonesPending_, threads, &s.cancel_);
         if (s.mode_ == Self::Mode::Cycle && !cancelled(s))
             std::fprintf(stderr,
                          "[rebake] floor %d gen %llu baked: zones %.0f ms @ %d threads "
@@ -176,7 +176,8 @@ struct RebakeSection {
         if (s.shadowGrid_ == nullptr || cancelled(s)) return;
         bake_sound_field(s.snapRooms_, s.snapClear_, *s.shadowGrid_,
                          s.doorsSnap_.list.empty() ? nullptr : s.doorsSnap_.list.data(),
-                         s.doorsSnap_.list.size(), s.soundFieldPending_, nullptr);
+                         s.doorsSnap_.list.size(), s.soundFieldPending_, nullptr,
+                         &s.cancel_);
     }
 
     static void swap_sound(Self& s, std::uint64_t) {
@@ -205,7 +206,8 @@ struct RebakeSection {
 
     static void bake_network(Self& s, int) {
         if (!s.haveNetwork_ || s.shadowGrid_ == nullptr || cancelled(s)) return;
-        bake_network_field(s.networkTopoSnap_, *s.shadowGrid_, s.pendingNetwork_);
+        bake_network_field(s.networkTopoSnap_, *s.shadowGrid_, s.pendingNetwork_,
+                           &s.cancel_);
     }
 
     static void swap_network(Self& s, std::uint64_t) {
@@ -424,9 +426,11 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
     snapClear_.vals = navClear_.vals;
     std::uint8_t sections = static_cast<std::uint8_t>((1u << kSecCount) - 1u);
     if (!lightAsync) {
+        const auto tLight = Clock::now();
         RebakeSection::snap_light(*this);
         RebakeSection::bake_light(*this, 0);
         RebakeSection::swap_light(*this, 0);
+        sectionMs_[kSecLight] = ms_between(tLight, Clock::now());
         sections = static_cast<std::uint8_t>(sections & ~bit(kSecLight));
     }
     for (const RebakeSection::Row& row : RebakeSection::kRows)
@@ -472,7 +476,10 @@ void RebakeScheduler::start_cycle(std::uint8_t sections, bool lightFull,
         sections = static_cast<std::uint8_t>(sections & ~bit(kSecLight));
     if ((sections & (bit(kSecZones) | bit(kSecSound))) != 0u)
         snapClear_.vals = navClear_.vals;
-    if ((sections & bit(kSecZones)) != 0u) lastStartTick_ = simTick;
+    if ((sections & bit(kSecZones)) != 0u) {
+        lastStartTick_ = simTick;
+        for (float& ms : sectionMs_) ms = 0.0f;
+    }
     snapGen_ = worldGen_;
 
     mode_ = Mode::Cycle;
@@ -528,15 +535,19 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
         exited_.store(false, std::memory_order_relaxed);
         if (!full) return false;
         bakedGen_ = snapGen_;
-        if (!fresh) {
-            lastRebakeDurTicks_ = simTick - lastStartTick_;
-            std::fprintf(stderr,
-                         "[rebake] swap: floor %d gen %llu live | %llu ticks "
-                         "start->swap | resident %.1f MiB\n",
-                         floorNumber_, static_cast<unsigned long long>(bakedGen_),
-                         static_cast<unsigned long long>(lastRebakeDurTicks_),
-                         static_cast<double>(resident_bytes()) / (1024.0 * 1024.0));
-        }
+        if (!fresh) lastRebakeDurTicks_ = simTick - lastStartTick_;
+        std::fprintf(stderr,
+                     "[rebake] swap %s: floor %d gen %llu live | %llu ticks "
+                     "start->swap | печь: свет %.0f зоны %.0f звук %.0f сеть %.0f мс | "
+                     "resident %.1f MiB\n",
+                     fresh ? "fresh" : "cycle", floorNumber_,
+                     static_cast<unsigned long long>(bakedGen_),
+                     static_cast<unsigned long long>(lastRebakeDurTicks_),
+                     static_cast<double>(sectionMs_[kSecLight]),
+                     static_cast<double>(sectionMs_[kSecZones]),
+                     static_cast<double>(sectionMs_[kSecSound]),
+                     static_cast<double>(sectionMs_[kSecNetwork]),
+                     static_cast<double>(resident_bytes()) / (1024.0 * 1024.0));
         if (bakedGen_ == lastSeenGen_) {
             haveDirty_ = false;
         } else {

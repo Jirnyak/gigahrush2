@@ -338,7 +338,7 @@ void network_set_source_phases(NetworkTopology& topo, std::uint16_t nodeId,
 }
 
 void bake_network_field(const NetworkTopology& topo, const MacroGrid& grid,
-                        NetworkField& out) {
+                        NetworkField& out, const std::atomic<bool>* cancel) {
     out.breachCount = 0u;
     out.totalBreaches = 0u;
     out.outageCount = 0u;
@@ -457,6 +457,7 @@ void bake_network_field(const NetworkTopology& topo, const MacroGrid& grid,
 
     ++out.epoch;
     for (std::size_t d = 0; d < kNetworkCount; ++d) {
+        if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) return;
         if ((activeMask & (1ull << d)) != 0ull)
             rebuild_domain_bfs(out, static_cast<std::uint8_t>(d), false, 0u);
     }

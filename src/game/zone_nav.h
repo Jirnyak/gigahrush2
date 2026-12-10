@@ -196,7 +196,7 @@ struct ZoneFlow {
 
 void bake_zone_flow(const ZonePartition& part, const ZoneGraph& g,
                     const ClearanceField& oracle, int size, GravityRegime gravity,
-                    ZoneFlow& out);
+                    ZoneFlow& out, const std::atomic<bool>* cancel = nullptr);
 
 struct ZoneNav {
     ZonePartition part;
@@ -216,7 +216,8 @@ struct ZoneNav {
 };
 
 void bake_zone_nav(const FloorRooms& fr, const ClearanceField& oracle, int size,
-                   GravityRegime gravity, ZoneNav& out, int threads = 0);
+                   GravityRegime gravity, ZoneNav& out, int threads = 0,
+                   const std::atomic<bool>* cancel = nullptr);
 
 std::uint8_t zone_walk_dir(const ZoneNav& zn, RoomId myZone, RoomId target,
                            int cx, int cy, int cz, int gravityAxis);

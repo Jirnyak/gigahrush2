@@ -1084,7 +1084,7 @@ int zone_nbr_slot(const ZoneGraph& g, RoomId zone, RoomId nbr) {
 
 void bake_zone_flow(const ZonePartition& part, const ZoneGraph& g,
                     const ClearanceField& oracle, int size, GravityRegime gravity,
-                    ZoneFlow& out) {
+                    ZoneFlow& out, const std::atomic<bool>* cancel) {
     out = ZoneFlow{};
     if (!part.built() || !g.built() || !oracle.built() || size <= 0 ||
         part.at.size() < kMacroCells || part.zones != g.zones)
@@ -1124,6 +1124,10 @@ void bake_zone_flow(const ZonePartition& part, const ZoneGraph& g,
     q.reserve(1u << 12);
     next.reserve(1u << 12);
     for (std::uint32_t z = 0; z < Z; ++z) {
+        if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) {
+            out = ZoneFlow{};
+            return;
+        }
         const std::uint32_t deg = g.degree(z);
         for (std::uint32_t k = 0; k < deg; ++k) {
             const RoomId target = g.nbr[g.offset[z] + k];
@@ -1174,13 +1178,24 @@ void bake_zone_flow(const ZonePartition& part, const ZoneGraph& g,
 }
 
 void bake_zone_nav(const FloorRooms& fr, const ClearanceField& oracle, int size,
-                   GravityRegime gravity, ZoneNav& out, int threads) {
+                   GravityRegime gravity, ZoneNav& out, int threads,
+                   const std::atomic<bool>* cancel) {
+    const auto stop = [&]() {
+        if (cancel == nullptr || !cancel->load(std::memory_order_relaxed)) return false;
+        out = ZoneNav{};
+        return true;
+    };
     out = ZoneNav{};
     bake_zone_partition(fr, oracle, size, gravity, out.part);
+    if (stop()) return;
     bake_zone_graph(out.part, oracle, size, out.graph, gravity);
-    bake_zone_dist(out.graph, out.dist, threads);
-    bake_zone_flow(out.part, out.graph, oracle, size, gravity, out.flow);
+    if (stop()) return;
+    bake_zone_dist(out.graph, out.dist, threads, cancel);
+    if (stop()) return;
+    bake_zone_flow(out.part, out.graph, oracle, size, gravity, out.flow, cancel);
+    if (stop()) return;
     bake_zone_home(fr, out.part, oracle, size, gravity, out.flow);
+    if (stop()) return;
 
     if (out.part.built()) {
         const std::size_t owned = out.part.cells;

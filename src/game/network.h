@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
@@ -154,7 +155,8 @@ void network_set_source_phases(NetworkTopology& topo, std::uint16_t nodeId,
                                std::uint8_t phaseOffset = 0u);
 
 void bake_network_field(const NetworkTopology& topo, const MacroGrid& grid,
-                        NetworkField& out);
+                        NetworkField& out,
+                        const std::atomic<bool>* cancel = nullptr);
 
 std::uint64_t network_patch_cells(NetworkField& field, const MacroGrid& grid,
                                   const std::uint32_t* cells, std::size_t n,
