@@ -186,3 +186,78 @@ uint mat = (word >> ((sub & 3u) * 8u)) & 0xFFu;
    - Каждая мутация мира (`carve`, `put_bits`, `pour_matter`, `stain`) кодируется компактной записью `{ uint32_t ci; uint64_t maskXor[8]; uint8_t matId; }` + `LZ4`-сжатие пакета — одиночный выстрел в стену весит **`~24 байта`** по сети!
    - При подключении нового клиента на уже частично разрушенный этаж хост отправляет только дельту `dirtyFromGen` (`W12`!) поверх того же детерминированного сида генератора — подключение к этажу занимает **`< 300 мс` и `< 150 КБ` трафика**!
 3. **Предсказание и компенсация лага:** клиент локально предсказывает своё движение (`controller`), поворот и отдачу `ViewmodelPass`; сервер сверяет `inputSeq` и плавно (за `80 мс`) корректирует дрейф `> 0.08 м`.
+
+
+---
+
+## 7. КОНТРАКТ `half-res GasPass` (`W11`: `21 ms → <= 2.5 ms`) И BILATERAL COMPOSITE
+
+### 7.1. Разделение масок занятости (`uSolidOcc` vs `uGasOcc`) и октантный `uGasSummary`
+Главная причина просадки кадра до `21 ms` на `F4 Padic` при утечке газа — единая маска `uOcc`, в которой 1 молекула газа сбрасывала brick-skipping `8×8×8` для твёрдых лучей `raymarch.comp` и `shadow_march.glsl`.
+```cpp
+// В src/render/voxel_mirror.h — раздельные битовые маски бриков 16^3:
+struct BrickOccupancyBuffers {
+    VkBuffer solid_occ;    // бит = 1 только если в брике есть непрозрачный твёрдый субвоксель
+    VkBuffer gas_occ;      // бит = 1 если в брике есть дым/газ/пар/огонь/туман Самосбора
+    VkBuffer gas_summary;  // 8 байт на макроклетку (8 октантов 4x4x4 по 1 байту: плотность + тип)
+};
+```
+- `raymarch.comp` и `shadow_march.glsl` читают **исключительно `uSolidOcc`** и проверяют 5 бит `uClass` — чистый газ пропускается за `0` лишних чтений `uPagePool`, возвращая мгновенный brick-skipping!
+- Новый `GasPass` запускается на текстуре половинного разрешения `(W/2) × (H/2)` (`VK_FORMAT_R16G16B16A16_SFLOAT`, RGB = рассеянный свет, A = пропускание `transmittance`):
+  1. Читает `half_depth = max(d00, d10, d01, d11)` (консервативный min/max глубины из `Raymarch + PropPass`, так чтобы NPC и 3D-пропы корректно обрывали луч газа и **честно тонули в тумане**!).
+  2. Марширует только по брикам, где `uGasOcc == 1`, делая шаг по октантам `uGasSummary` (в 8× меньше чтений SSBO!).
+  3. Проход `gas_composite.frag` на полном разрешении делает depth-aware bilateral upsample по 4 соседям `half-res` (веса `exp(-abs(z_full - z_half) * kDepthSharpness)`), исключая светлые ореолы вокруг рук `ViewmodelPass` и силуэтов NPC.
+
+---
+
+## 8. КОНТРАКТ ЛОКАЛЬНОГО ПАТЧА `LightGrid` ПРИ `CARVE` (`<= 0.8 ms`) И `OOM-Shield` (`W08`, `W12`)
+
+### 8.1. Инкрементальное обновление света вокруг пролома стены
+```cpp
+struct DirtyLightBox {
+    int32_t min_cx, min_cy, min_cz; // границы в чанках (обычно +-1 чанк от точки carve)
+    int32_t max_cx, max_cy, max_cz;
+    uint32_t priority;              // 0 = вокруг камеры/взрыва (текущий кадр), 1 = фон
+};
+```
+- При взрыве или вырезании проёма `carve()` в `World` очередь `DirtyLightQueue` получает бокс `3×3×3` чанка (`24×24×24` макровокселей).
+- `light_bake_incremental()` пересчитывает только затронутый бокс за `<= 0.8 ms` и заливает 1 компактный `vkCmdCopyBuffer` регион в `LightGrid` SSBO (`~48 КБ`), без сброса всего этажа.
+- Свет от горящего огня/кислоты и выстрелов НЕ триггерит `light_bake` вообще — они идут через отдельный 4-метровый динамический кластерный массив `uDynLights[64]` (`4 КБ` в UBO/SSBO, обновляется за `0.02 ms` каждый кадр!).
+
+### 8.2. Контракт `OOM-Shield` и `VkPipelineCache` (`W08`, `W10`)
+- При старте: проверка `VK_EXT_memory_budget` (`VkPhysicalDeviceMemoryBudgetPropertiesEXT`):
+  - `avail_mib = sum(heapBudget - heapUsage)` по `DEVICE_LOCAL` хипам;
+  - `avail_mib >= 5200` → `tex_mip_skip = 0` (`2K`);
+  - `2400 <= avail_mib < 5200` → `tex_mip_skip = 1` (`1K`);
+  - `avail_mib < 2400` → `tex_mip_skip = 2` (`512`).
+- Любая аллокация текстурного массива или `uPagePool` оборачивается в retry-контур: при получении `VK_ERROR_OUT_OF_DEVICE_MEMORY` или `VK_ERROR_OUT_OF_HOST_MEMORY` вызывается `vkDeviceWaitIdle()`, `MaterialTextures::reload_with_mip_skip(min(current + 1, 2))`, `StainPool::shrink_to_minimum()`, повторная аллокация и вывод неблокирующего предупреждения в CRT-лог.
+- `VkPipelineCache` сериализуется в `%PREF%/cache/vk_pipelines_<vendor>_<device>_<driver>.bin` (ключ включает `pipelineCacheUUID[16]` из `VkPhysicalDeviceProperties` — при обновлении драйвера NVIDIA/AMD кэш безопасно пересобирается без крашей!).
+
+---
+
+## 9. КОНТРАКТ БИНАРНОГО СЕЙВА TLV + SLICING-BY-8 CRC32 (`run.sav v48+`, `W12`, `W19`)
+
+```cpp
+// Заголовок файла сохранения (32 байта, строго little-endian, packed):
+struct SaveHeader {
+    char     magic[4];       // "GH2S" для run.sav, "GH2F" для floor_*.sav
+    uint32_t format_version; // >= 48 (поддерживает обратное чтение v46/v47)
+    uint32_t flags;          // bit 0: compressed_lz4, bit 1: hardcore_ironman
+    uint32_t section_count;  // число TLV-секций ниже
+    uint64_t sim_tick;       // точный simTick момента записи
+    uint32_t payload_bytes;  // длина всех секций после заголовка
+    uint32_t payload_crc32;  // Slicing-by-8 IEEE CRC32 по всем payload_bytes
+};
+static_assert(sizeof(SaveHeader) == 32, "SaveHeader ABI locked");
+
+// Заголовок каждой TLV-секции (16 байт):
+struct SaveSectionHeader {
+    char     tag[4];         // "DICT", "TIME", "BODY", "ITEM", "DESR", "CHRN", "FACT", "NETW", "LIMB", "MODS"
+    uint32_t version;        // версия конкретной секции
+    uint32_t byte_length;    // неизвестный tag безопасно пропускается через fseek(byte_length)!
+    uint32_t reserved;
+};
+static_assert(sizeof(SaveSectionHeader) == 16, "SaveSectionHeader ABI locked");
+```
+- **Секция `"DICT"` (всегда первая):** хранит маппинг `uint16_t local_idx → ASCII string id` для всех таблиц (`items`, `perks`, `effects`, `quests`, `mobs`, `factions`, `floors`). При загрузке любой старый или моддированный сейв перемапивается за `O(N)` в текущие ID таблиц без потери единого предмета.
+- **Атомарность:** запись строго в `.tmp` → `fsync/FlushFileBuffers` → переименование старого в `.bak` → атомарный `rename(.tmp → .sav)`.

@@ -77,3 +77,55 @@
 4. **Стена Данных (`csv_columns` + `row_law` + `wired`):** ни одной мёртвой колонки в `data/*.csv`, ни одного битого `id`-ссылочного ключа между таблицами (`items`/`quests`/`dialogues`/`loot_profiles`/`networks`), `0` незадействованных `*_step`/`*_tick`.
 5. **Стена Визуала (`capture_showcase.py` + 2 Критика):** любые правки в `shaders/`, `src/render/`, `assets/`, `src/game/floors/` и UI обязаны проходить захват витрины и независимую оценку глазами до коммита.
 6. **Стена Упаковки (`release_gate`):** перед каждым майлстоуном (`Demo`, `EA`, `1.0`) прогоняется чистая сборка из пустого каталога на целевых ОС с проверкой отсутствия внешних DLL/dylib/шрифтов, запуска в `Program Files` Read-Only и корректной генерации `.dmp`.
+
+
+---
+
+## ЧАСТЬ IV. БОЕВАЯ ШПАРГАЛКА ПРОФИЛИРОВАНИЯ, ОТЛАДКИ VULKAN И `release_gate` CI (`W07–W12`, `W34`, `W41`)
+
+### 4.1. Точные команды снятия замеров (единый стандарт доказательств в коммите)
+
+Никаких «на глаз стало быстрее» — каждый перф-коммит прикладывает вывод реальных приборов:
+```powershell
+# 1. Полный 12-кадровый витринный захват + авто-анализ VRAM/GPU/экспозиции:
+python tools/capture_showcase.py --exe build-win/Release/gigahrush2.exe --out _tmp_qa
+
+# 2. Сравнение 3 профилей VRAM (2K / 1K / 512) на проблемном этаже F4 Padic:
+$env:GIGA_TEX_MIP_SKIP=0; .\build-win\Release\gigahrush2.exe --floor padic --shot _tmp_qa/f4_2k.png
+$env:GIGA_TEX_MIP_SKIP=1; .\build-win\Release\gigahrush2.exe --floor padic --shot _tmp_qa/f4_1k.png
+$env:GIGA_TEX_MIP_SKIP=2; .\build-win\Release\gigahrush2.exe --floor padic --shot _tmp_qa/f4_512.png
+
+# 3. Прогон Vulkan Validation + Synchronization Validation (0 errors обязательны перед Demo/EA/1.0):
+$env:VK_INSTANCE_LAYERS="VK_LAYER_KHRONOS_validation"
+$env:VK_LAYER_VALIDATE_SYNC="true"
+.\build-win\Release\gigahrush2.exe --floor padic --soak 60
+
+# 4. Проверка Steam Deck 800p + EN-локализации (0 клиппинга текста):
+.\build-win\Release\gigahrush2.exe --profile deck --lang en --shot _tmp_qa/deck_en_ui.png
+
+# 5. Полный 1-часовой Soak-тест утечек VRAM/RAM с CSV-телеметрией:
+.\build-win\Release\gigahrush2.exe --soak 3600 --telemetry-csv _tmp_qa/soak_1h.csv
+```
+
+### 4.2. Протокол разбора редких GPU-крашей (`VK_ERROR_DEVICE_LOST` / TDR Timeout)
+
+Когда Windows TDR (2 секунды таймаут видеодрайвера) или `VK_ERROR_DEVICE_LOST` случается на чужой видеокарте, разработчик НЕ гадает вслепую — используется 4-шаговая локализация:
+1. **Хлебные крошки GPU (`VK_NV_device_diagnostic_checkpoints` / `VK_AMD_buffer_marker` / fallback-счётчик проходов):** перед каждым из 8 проходов кадра (`MediumSim` → `Raymarch` → `ShadowMarch` → `PropPass` → `ViewmodelPass` → `GasPass` → `PostPass` → `ImGui`) в host-visible кольцевой буфер пишется номер текущего прохода — при падении `tail_log.txt` точно называет зависший шейдер!
+2. **Защита циклов в GLSL:** каждый `while`/`for` в `raymarch.comp`, `shadow_march.glsl`, `gas_pass.comp` и `medium_sim.comp` обязан иметь **жёсткий компилируемый верхний предел итераций** (`MAX_STEPS <= 256`, `MAX_GAS_STEPS <= 64`) — бесконечный цикл от деления на `0` (`NaN` в направлении луча!) математически невозможен!
+3. **Защита от `NaN/Inf` на входе шейдера:** любая нормаль, направление луча, цвет света и позиция пропа санитизируются (`clamp` / проверка `isfinite`), а в `post_pass.frag` стоит предохранитель `if (any(isnan(col)) || any(isinf(col))) col = vec3(0.0);` (никогда не допускать чёрно-белого «расползающегося квадрата NaN» от Bloom!).
+4. **Восстановление swapchain без вылета:** на `VK_ERROR_OUT_OF_DATE_KHR` / `VK_SUBOPTIMAL_KHR` при ресайзе, `Alt+Tab`, переключении мониторов или пробуждении Steam Deck из сна рендерер ждёт ненулевых размеров окна (`w > 0 && h > 0`), пересоздаёт `VkSwapchainKHR` + зависимые `half-res GasPass` / depth-цели и продолжает кадр без потери контекста!
+
+### 4.3. Автоматический чеклист `release_gate` (10 обязательных зелёных галочек перед публикацией в Steam)
+
+| # | Проверка `release_gate` | Инструмент / Метод | Порог `PASS` |
+|---|---|---|---|
+| **01** | Чистая сборка Release (Win / macOS / Linux) | `cmake --build --config Release` | `0` ошибок, `0` новых warning `/W4` |
+| **02** | Все гейты ядра и таблиц | `ctest --no-tests=error` | `100% PASS`, `wall=0`, `hcycle=0`, `scycle=0` |
+| **03** | Витрина Visual QA + 2 Слепых Критика | `tools/capture_showcase.py` | `12/12` (или `24/24` на `1.0`) `>= 8/10`, `0 Sev-1/Sev-2` |
+| **04** | Потолок памяти VRAM (все этажи!) | `[report]` на `2K/1K/512` | `1K <= 620 MiB`, `512 <= 480 MiB`, `page-pool <= 192 MiB` |
+| **05** | Потолок времени кадра GPU и CPU | `[gpu-shot]` / `[cpu-shot]` | RTX 3060 `<= 7 ms`, 1050 Ti / Deck `<= 16.2 ms`, старт `<= 25 ms` |
+| **06** | Валидация Vulkan и Синхронизация | `VK_LAYER_KHRONOS_validation` | `0` errors, `0` data-hazard barriers |
+| **07** | Устойчивость к Chaos-Инквизиции (9 атак) | `tools/chaos_inquisition.py` | `9/9 PASS` (лифты, битые сейвы, OOM, кириллица, 0×0 ресайз) |
+| **08** | 1-Часовой автономный Soak-тест | `--soak 3600` | `0` крашей, прирост VRAM `<= 1.0 MiB/час`, RAM плоский |
+| **09** | Обратная совместимость сейвов + `RU/EN` | Банк золотых сейвов + `--lang en` | `100%` загрузка старых сейвов, `0` обрезаний в `RU` и `EN` |
+| **10** | Автономность упаковки (чистая ВМ без SDK) | `dumpbin` / `otool -L` / `ldd` + запуск | `0` внешних SDK DLL/dylib/шрифтов, `0` записи рядом с exe, `.dmp` работает |
