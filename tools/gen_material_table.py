@@ -44,8 +44,6 @@ OUT_PROPS_H = os.path.join(REPO, "src", "world", "material_props.h")
 OUT_RENDER_H = os.path.join(REPO, "src", "render", "material_table.h")
 OUT_GLSL = os.path.join(REPO, "shaders", "material_surface.glsl")
 
-UNBREAKABLE = 65535
-
 # ПОДТИК АВТОМАТА МАТЕРИИ: каждый 4-й сим-тик (kSimHz 125, [core/tick.h];
 # каденс — [render/gpu_medium_pass.h]) = 31.25 Гц. Одна правда для всех
 # выведенных шансов на подтик (истаивание одиночек, таблица переходов).
@@ -291,8 +289,7 @@ def main():
     rubbleOf = {m["id"]: m["id"] for m in mats}  # дефолт: сам себя
     derived = []
     for m in list(mats):
-        if (m["phase"] != "solid" or m["hardness"] >= 65535 or
-                m["flow"] > 0.0 or m["id"] == 0):
+        if (m["phase"] != "solid" or m["flow"] > 0.0 or m["id"] == 0):
             continue
         d = dict(m)
         d["id"] = csvN + len(derived)
@@ -431,9 +428,7 @@ inline CellType material_id_by_name(const char* name) {
 // ([destruct.h]): power == hardness removes the sub-voxel with certainty,
 // power == hardness/2 with probability 1/2, down to hardness/4; below that
 // nothing (endurance threshold, kCarveEnduranceInv). 0 = removed by any
-// touch; kHardnessUnbreakable = infrastructure protected as DATA (doors carry
-// their own HP machine, the hub/extract pads are the nav lattice's ground
-// truth) — rows, not special cases in the carve loop.
+// touch. No value is special: protection is a zone (shield), not a number.
 #pragma once
 #include <cstdint>
 
@@ -441,13 +436,10 @@ inline CellType material_id_by_name(const char* name) {
 
 namespace giga {
 
-inline constexpr std::uint16_t kHardnessUnbreakable = 0xFFFF;
-
 // Indexed by CellType. Scale anchored on concrete = 256 ([jirnyak.md] §1).
 inline constexpr std::uint16_t kMatHardness[kMatCount] = {
 """)
-        vals = [("kHardnessUnbreakable" if m["hardness"] == UNBREAKABLE
-                 else "%d" % m["hardness"]) for m in mats]
+        vals = ["%d" % m["hardness"] for m in mats]
         fh.write(elements(mats, vals, names))
         fh.write("""};
 
@@ -455,7 +447,7 @@ static_assert(sizeof(kMatHardness) / sizeof(kMatHardness[0]) == kMatCount,
               "every material needs a hardness row");
 
 inline std::uint16_t material_hardness(CellType t) {
-    return t < kMatCount ? kMatHardness[t] : kHardnessUnbreakable;
+    return t < kMatCount ? kMatHardness[t] : std::uint16_t{0xFFFF};
 }
 
 // Density in kg/m^3 — THE universal mass context ([jirnyak, 2026-08-02]): the
@@ -849,8 +841,8 @@ const uint kMaterialCsvRows = %du;
         # строка from, to, when (always | touch), by, time_s — среднее время τ,
         # шанс на подтик p = 1 − exp(−1/(τ·SUBSTEP_HZ)). Допускаются как текучие,
         # так и рушимые твёрдые в `from` (при when=touch: горение дерева/ткани,
-        # кислота по штукатурке/бетону/стали); неразрушимые (UNBREAKABLE) и air
-        # в `from`, а также when=always для неподвижного твёрдого запрещены.
+        # кислота по штукатурке/бетону/стали); air в `from`, а также
+        # when=always для неподвижного твёрдого запрещены.
         # Продукт `to` обязан быть air или подвижным (текучее/газ/rubble_*),
         # т.к. store_atom снимает бит SubMask, а run_settle возвращает его
         # только подвижному твёрдому. Рыхлый двойник rubble_<from> наследует
@@ -883,9 +875,6 @@ const uint kMaterialCsvRows = %du;
             if src["id"] == 0:
                 die("transitions.csv:%d: air не может быть источником перехода"
                     % line)
-            if src["hardness"] >= UNBREAKABLE:
-                die("transitions.csv:%d: %s неразрушим (hardness=%d) — "
-                    "переходы запрещены" % (line, fr, src["hardness"]))
             if not mobile(src) and when == "always":
                 die("transitions.csv:%d: неподвижный %s не может иметь "
                     "when=always (статика не заснёт) — используй touch"

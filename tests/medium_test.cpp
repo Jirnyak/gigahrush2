@@ -775,7 +775,7 @@ void test_carve_agnostic() {
 
     CHECK(kMatRubbleOf[kMatConcrete] == kMatRubbleConcrete);
     CHECK(kMatRubbleOf[kMatWater] == kMatWater);
-    CHECK(kMatRubbleOf[kMatDoor] == kMatDoor);
+    CHECK(kMatRubbleOf[kMatDoor] == kMatRubbleDoor);
     CHECK(material_is_medium(kMatRubbleConcrete)); // двойник движется строкой
 
     const int fx = cx + 8;

@@ -58,7 +58,6 @@ static void test_carve_roll() {
         CHECK(carve_roll(h, 256, 256));   // power == hardness: certain
         CHECK(carve_roll(h, 300, 256));   // power > hardness: certain
         CHECK(!carve_roll(h, 0, 256));    // no power: never
-        CHECK(!carve_roll(h, 0xFFFF, kHardnessUnbreakable)); // never, ever
         CHECK(carve_roll(h, 1, 0));       // hardness 0: any touch
     }
 
@@ -84,13 +83,7 @@ static void test_carve_roll() {
     CHECK(belowQuarter == 0);
     CHECK(softBelow == n);
 
-    // Hardness rows: air never rolls (0), infrastructure is data-protected,
-    // out-of-table ids read unbreakable rather than garbage.
     CHECK(kMatHardness[kCellAir] == 0);
-    CHECK(kMatHardness[kMatDoor] == kHardnessUnbreakable);
-    CHECK(kMatHardness[kMatHubPad] == kHardnessUnbreakable);
-    CHECK(kMatHardness[kMatHubPad] == kHardnessUnbreakable);
-    CHECK(material_hardness(kMatCount) == kHardnessUnbreakable);
     CHECK(material_hardness(kMatConcrete) == 256);
 }
 
@@ -173,15 +166,6 @@ static void test_carve_at() {
         CHECK(w.grid().mask(40, 40, 40).full()); // опора цела и бетонна
         CHECK(sub_material_at(w, 40, 40, 40, 4, 4, 4) == kMatConcrete);
         CHECK(sub_material_at(w, 40, 21, 21, 4, 4, 4) == kMatConcrete);
-    }
-
-    // Unbreakable rows really are: full power, no removal, no dirt.
-    {
-        World w;
-        w.grid().fill_cell(40, 40, 40, kMatHubPad);
-        CHECK(!carve_at(w, 40, 40, 40, 3, 3, 3, 0xFFFF, 9, scratch, res));
-        CHECK(w.grid().mask(40, 40, 40).full());
-        CHECK(res.destroyed.empty() && res.dirtyCells.empty());
     }
 }
 
@@ -820,32 +804,6 @@ static void test_breach_vs_unbreakable() {
         CHECK(!wg.grid().mask(20, 20, 20).test(sub_bit(4, 4, 4)));
     }
 
-    {
-        CHECK(material_hardness(kMatDoorHermetic) == kHardnessUnbreakable);
-        World wh;
-        wh.grid().fill_cell(20, 20, 20, kMatDoorHermetic);
-        CarveOp hop;
-        hop.x = 20.5f * kCellSize;
-        hop.y = 20.5f * kCellSize;
-        hop.z = 20.5f * kCellSize;
-        hop.radius = 2.107f;
-        hop.power = 0xFFFF;
-        hop.seed = 4504u;
-        CHECK(carve_sphere(wh, hop, scratch, res) == 0);
-        CHECK(res.destroyed.empty() && res.detached.empty() &&
-              res.dirtyCells.empty());
-        CHECK(wh.grid().mask(20, 20, 20).full());
-        const std::uint32_t hci =
-            static_cast<std::uint32_t>(macro_index(20, 20, 20));
-        CHECK(detach_judge_cells(wh, &hci, 1, scratch, res) == 0);
-        CHECK(res.detached.empty() && res.dirtyCells.empty());
-
-        World wp;
-        wp.grid().fill_cell(20, 20, 20, kMatHubPad);
-        CHECK(carve_sphere(wp, hop, scratch, res) == 0);
-        CHECK(res.destroyed.empty() && res.dirtyCells.empty());
-        CHECK(wp.grid().mask(20, 20, 20).full());
-    }
 
     {
         World wm;

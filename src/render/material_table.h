@@ -59,27 +59,30 @@ inline constexpr vec3 kMaterial[kMatCount] = {
     {0.255f, 0.255f, 0.238f},  // 40 rubble_concrete
     {0.204f, 0.306f, 0.153f},  // 41 rubble_soil
     {0.306f, 0.255f, 0.187f},  // 42 rubble_slab_tan
-    {0.408f, 0.374f, 0.323f},  // 43 rubble_plaster
-    {0.272f, 0.170f, 0.085f},  // 44 rubble_parquet
-    {0.273f, 0.287f, 0.299f},  // 45 rubble_shop_shutter
-    {0.067f, 0.055f, 0.053f},  // 46 rubble_lino
-    {0.165f, 0.228f, 0.132f},  // 47 rubble_factory_wall
-    {0.279f, 0.147f, 0.076f},  // 48 rubble_tread
-    {0.292f, 0.141f, 0.030f},  // 49 rubble_rust
-    {0.196f, 0.238f, 0.212f},  // 50 rubble_pipe_metal
-    {0.212f, 0.807f, 0.722f},  // 51 rubble_neon_tube
-    {0.527f, 0.595f, 0.612f},  // 52 rubble_glass
-    {0.076f, 0.076f, 0.085f},  // 53 rubble_asphalt
-    {0.289f, 0.306f, 0.323f},  // 54 rubble_door_steel
-    {0.238f, 0.255f, 0.136f},  // 55 rubble_tnt
-    {0.306f, 0.204f, 0.119f},  // 56 rubble_wood
-    {0.289f, 0.255f, 0.221f},  // 57 rubble_fabric
-    {0.697f, 0.697f, 0.663f},  // 58 rubble_ceramic
-    {0.391f, 0.374f, 0.323f},  // 59 rubble_plastic
-    {0.340f, 0.357f, 0.357f},  // 60 rubble_tin
-    {0.357f, 0.034f, 0.034f},  // 61 rubble_flesh
-    {0.136f, 0.119f, 0.102f},  // 62 rubble_rubber
-    {0.663f, 0.510f, 0.408f}   // 63 rubble_skin
+    {0.136f, 0.204f, 0.357f},  // 43 rubble_door
+    {0.000f, 0.680f, 0.807f},  // 44 rubble_hub_pad
+    {0.408f, 0.374f, 0.323f},  // 45 rubble_plaster
+    {0.272f, 0.170f, 0.085f},  // 46 rubble_parquet
+    {0.273f, 0.287f, 0.299f},  // 47 rubble_shop_shutter
+    {0.067f, 0.055f, 0.053f},  // 48 rubble_lino
+    {0.165f, 0.228f, 0.132f},  // 49 rubble_factory_wall
+    {0.279f, 0.147f, 0.076f},  // 50 rubble_tread
+    {0.292f, 0.141f, 0.030f},  // 51 rubble_rust
+    {0.196f, 0.238f, 0.212f},  // 52 rubble_pipe_metal
+    {0.212f, 0.807f, 0.722f},  // 53 rubble_neon_tube
+    {0.527f, 0.595f, 0.612f},  // 54 rubble_glass
+    {0.076f, 0.076f, 0.085f},  // 55 rubble_asphalt
+    {0.289f, 0.306f, 0.323f},  // 56 rubble_door_steel
+    {0.255f, 0.281f, 0.264f},  // 57 rubble_door_hermetic
+    {0.238f, 0.255f, 0.136f},  // 58 rubble_tnt
+    {0.306f, 0.204f, 0.119f},  // 59 rubble_wood
+    {0.289f, 0.255f, 0.221f},  // 60 rubble_fabric
+    {0.697f, 0.697f, 0.663f},  // 61 rubble_ceramic
+    {0.391f, 0.374f, 0.323f},  // 62 rubble_plastic
+    {0.340f, 0.357f, 0.357f},  // 63 rubble_tin
+    {0.357f, 0.034f, 0.034f},  // 64 rubble_flesh
+    {0.136f, 0.119f, 0.102f},  // 65 rubble_rubber
+    {0.663f, 0.510f, 0.408f}   // 66 rubble_skin
 };
 static_assert(sizeof(kMaterial) / sizeof(kMaterial[0]) == kMatCount,
               "one albedo row per material id");

@@ -21,7 +21,7 @@ namespace giga::game {
 namespace {
 
 constexpr std::uint16_t kMaxShellImpactPower =
-    static_cast<std::uint16_t>(kHardnessUnbreakable - 1u);
+    std::numeric_limits<std::uint16_t>::max();
 constexpr std::int16_t kMaxImpactDamage =
     std::numeric_limits<std::int16_t>::max();
 

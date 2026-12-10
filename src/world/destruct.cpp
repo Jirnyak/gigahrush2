@@ -607,7 +607,7 @@ std::uint32_t carve_hash(std::uint32_t seed, std::uint32_t cell,
 }
 
 bool carve_roll(std::uint32_t h, std::uint16_t power, std::uint16_t hardness) {
-    if (hardness == kHardnessUnbreakable || power == 0) return false;
+    if (power == 0) return false;
     if (hardness == 0) return true;
     // Ниже предела выносливости — ничего (вывод доли у kCarveEnduranceInv).
     if (static_cast<std::uint32_t>(power) * kCarveEnduranceInv < hardness)
@@ -1051,7 +1051,6 @@ std::int32_t carve_sphere(World& w, const CarveOp& op, CarveScratch& scratch,
                 if (!atom_exists(w, mats, key)) continue;
                 const CellType mat = mat_key(w, mats, key);
                 const std::uint16_t hardness = material_hardness(mat);
-                if (hardness == kHardnessUnbreakable) continue;
                 // Quadratic falloff: full power at the centre, zero at the
                 // rim. Stays within uint16 because the scale factor is <= 1.
                 const std::uint16_t peff = static_cast<std::uint16_t>(

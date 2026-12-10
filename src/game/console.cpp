@@ -2197,7 +2197,7 @@ std::uint32_t complete_lift_time(const ConsoleContext& ctx, int argIndex,
 }
 
 constexpr const char* kMatFilterTokens[] = {
-    "solid", "liquid", "gas", "emit", "transp", "hazard", "blast", "unbrk",
+    "solid", "liquid", "gas", "emit", "transp", "hazard", "blast",
 };
 
 const char* mat_phase_name(MatPhase p) {
@@ -2217,7 +2217,6 @@ bool mat_matches_filter(CellType i, const char* filter) {
     if (text_eq(filter, "transp")) return material_passes_light(i);
     if (text_eq(filter, "hazard")) return kMatDamageHps[i] > 0.0f;
     if (text_eq(filter, "blast"))  return kMatBlastGPerKg[i] > 0.0f;
-    if (text_eq(filter, "unbrk"))  return kMatHardness[i] == kHardnessUnbreakable;
     return false;
 }
 
@@ -2254,7 +2253,7 @@ bool cmd_materials(ConsoleContext&, int argc, const char* const* argv,
         std::uint32_t baseN = 0, rubbleN = 0;
         std::uint32_t solidN = 0, liquidN = 0, gasN = 0;
         std::uint32_t mediumN = 0, emitN = 0, transpN = 0;
-        std::uint32_t dmgN = 0, blastN = 0, unbrkN = 0;
+        std::uint32_t dmgN = 0, blastN = 0;
         for (CellType i = 0; i < kMatCount; ++i) {
             if (text_starts(kMatNames[i], "rubble_")) ++rubbleN;
             else ++baseN;
@@ -2267,15 +2266,14 @@ bool cmd_materials(ConsoleContext&, int argc, const char* const* argv,
             if (material_passes_light(i)) ++transpN;
             if (kMatDamageHps[i] > 0.0f) ++dmgN;
             if (kMatBlastGPerKg[i] > 0.0f) ++blastN;
-            if (kMatHardness[i] == kHardnessUnbreakable) ++unbrkN;
         }
         if (out && cap)
             std::snprintf(out, cap,
                           "materials: %u total (%u base, %u rubble) | solid=%u liquid=%u gas=%u | "
-                          "medium=%u emit=%u transp=%u dmg=%u blast=%u unbrk=%u | Tab: <name|id|filter>",
+                          "medium=%u emit=%u transp=%u dmg=%u blast=%u | Tab: <name|id|filter>",
                           static_cast<std::uint32_t>(kMatCount), baseN, rubbleN,
                           solidN, liquidN, gasN, mediumN, emitN, transpN, dmgN,
-                          blastN, unbrkN);
+                          blastN);
         return true;
     }
 
@@ -2308,10 +2306,7 @@ bool cmd_materials(ConsoleContext&, int argc, const char* const* argv,
     }
     if (!out || cap == 0) return true;
     char hardBuf[16];
-    if (kMatHardness[id] == kHardnessUnbreakable)
-        std::snprintf(hardBuf, sizeof hardBuf, "unbrk");
-    else
-        std::snprintf(hardBuf, sizeof hardBuf, "%u",
+    std::snprintf(hardBuf, sizeof hardBuf, "%u",
                       static_cast<std::uint32_t>(kMatHardness[id]));
     int at = std::snprintf(
         out, cap,
