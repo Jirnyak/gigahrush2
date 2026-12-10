@@ -1,37 +1,38 @@
 # data/textures — PBR Material Texture Catalog (KTX2)
 
-> **Single source of truth:** [`../textures.csv`](../textures.csv) (33 texture sets,
-> 99 `.ktx2` files) and [`../materials.csv`](../materials.csv) (48 CSV material rows,
-> 83 runtime IDs including derived `rubble_*` twins). The `source_rules` gate enforces
+> **Single source of truth:** [`../textures.csv`](../textures.csv) (37 texture sets,
+> 111 `.ktx2` files) and [`../materials.csv`](../materials.csv) (51 CSV material rows,
+> 89 runtime IDs including derived `rubble_*` twins). The `source_rules` gate enforces
 > a strict 1:1 match between `data/textures.csv` + `body_atlas.ktx2` and every `.ktx2`
 > file on disk, and requires non-empty `provider`, `license`, and `source` on every row.
 
 ## Provenance & Licence Summary
 
-This directory holds **100 `.ktx2` files** on disk:
-- **99 catalog PBR maps** (`33` sets × `3` maps: `<id>.ktx2` albedo, `<id>_normal.ktx2`,
-  `<id>_roughness.ktx2`) totalling **527,677,198 B (503.23 MiB)** on disk;
+This directory holds **112 `.ktx2` files** on disk:
+- **111 catalog PBR maps** (`37` sets × `3` maps: `<id>.ktx2` albedo, `<id>_normal.ktx2`,
+  `<id>_roughness.ktx2`) totalling **589,742,072 B (562.42 MiB)** on disk;
 - **1 generated character look atlas** (`body_atlas.ktx2`, **10,223,824 B / 9.75 MiB**),
   built by `tools/gen_mesh_pack.py` from `assets/models/`.
 
-Every one of the **33 catalog texture sets** falls into one of two provenance groups:
+Every one of the **37 catalog texture sets** falls into one of two provenance groups:
 
 | Group | Sets | Files (`.ktx2`) | Provider | Licence / Rights | Albedo Encoding |
 |---|---:|---:|---|---|---|
-| **Poly Haven CC0** (original 6 + expanded 15) | **21** | 63 | [Poly Haven](https://polyhaven.com) | **CC0 1.0** (public domain dedication; no attribution required) | 8 × UASTC+zstd (`VK_FORMAT_UNDEFINED`, `sc=2`) + 13 × BC7 sRGB (`VK_FORMAT_BC7_SRGB_BLOCK`) |
-| **Studio AI-Generated** (`2e662d68` + 2026-12-10) | **12** | 36 | **Google Gemini Imagen** (Antigravity `image-generator` / Nano Banana) | **AI-Generated Studio Asset** (commercial game use; Steam Pre-Generated AI Disclosure) | 12 × UASTC+zstd (`VK_FORMAT_UNDEFINED`, `sc=2`) |
-| **Total catalog** | **33** | **99** | — | 21 CC0 + 12 AI-Generated | 20 UASTC+zstd + 13 BC7 sRGB (all 33 normal & roughness maps are linear BC7 UNORM) |
+| **Poly Haven CC0** (original 6 + expanded 18) | **24** | 72 | [Poly Haven](https://polyhaven.com) | **CC0 1.0** (public domain dedication; no attribution required) | 11 × UASTC+zstd (`VK_FORMAT_UNDEFINED`, `sc=2`) + 13 × BC7 sRGB (`VK_FORMAT_BC7_SRGB_BLOCK`) |
+| **Studio AI-Generated** (`2e662d68` + 2026-12-10) | **13** | 39 | **Google Gemini Imagen** (Antigravity `image-generator` / Nano Banana) | **AI-Generated Studio Asset** (commercial game use; Steam Pre-Generated AI Disclosure) | 13 × UASTC+zstd (`VK_FORMAT_UNDEFINED`, `sc=2`) |
+| **Total catalog** | **37** | **111** | — | 24 CC0 + 13 AI-Generated | 24 UASTC+zstd + 13 BC7 sRGB (all 37 normal & roughness maps are linear BC7 UNORM) |
 
 ### Steam AI Content Disclosure (Pre-Generated AI Assets)
 
-For Valve's Steam AI Content Disclosure questionnaire, **12 of the 33** material texture
-sets in `data/textures.csv` (layers `6..15`, `29..30`) are **Pre-Generated AI Content**:
+For Valve's Steam AI Content Disclosure questionnaire, **13 of the 37** material texture
+sets in `data/textures.csv` (layers `6..15`, `29..30`, `33`) are **Pre-Generated AI Content**:
 
 - **Sets (2026-12-09, `2e662d68`):** `concrete_panel_soviet`, `plaster_peeling_soviet`,
   `tile_turquoise_soviet`, `floorboards_ochre_soviet`, `brick_soviet_red`,
   `glass_wired_grimy`, `door_hermetic_bunker`, `cloth_vatnik_quilted`,
   `flesh_samosbor_meat`, `human_skin_pale`.
-- **Sets (2026-12-10):** `porcelain_soviet_cracked`, `plastic_bakelite_soviet`.
+- **Sets (2026-12-10):** `porcelain_soviet_cracked`, `plastic_bakelite_soviet`,
+  `tnt_wax_paper_block`.
 - **Service / Model:** Google Gemini Imagen accessed via Antigravity `image-generator`
   (Nano Banana).
 - **Author & Generation Dates:** `marko1olo`, `2026-12-09` (`2e662d68`) and `2026-12-10`.
@@ -40,10 +41,10 @@ sets in `data/textures.csv` (layers `6..15`, `29..30`) are **Pre-Generated AI Co
   linear-light 12-level mip chain, UASTC+zstd / BC7 KTX2 encoding).
 - **Rights & Disclosure:** Studio-authored pre-generated assets used under the service's
   commercial-use terms; **not** third-party CC0 and **not** live/runtime AI generation.
-  All 12 rows carry explicit provenance in `data/textures.csv` (`provider`, `license`,
+  All 13 rows carry explicit provenance in `data/textures.csv` (`provider`, `license`,
   `source`).
 
-The remaining **21** catalog sets (layers `0..5`, `16..28`, `31..32`) are **100% photographic
+The remaining **24** catalog sets (layers `0..5`, `16..28`, `31..32`, `34..36`) are **100% photographic
 CC0 1.0** assets from [Poly Haven](https://polyhaven.com), with direct per-asset URLs in
 the `source` column of `data/textures.csv`.
 
@@ -82,12 +83,12 @@ budget check and automatic `mipSkip=0 -> mipSkip=1` retry path.
 
 ---
 
-## Catalog, Provenance & Material Bindings (33/33 Bound, 0 Orphans)
+## Catalog, Provenance & Material Bindings (37/37 Bound, 0 Orphans)
 
 Every row in `data/textures.csv` maps 1:1 to a physically matching material row in
-`data/materials.csv` (33 CSV rows + 32 derived `rubble_*` twins = **65 textured IDs**
-out of `kMatCount = 83`; `14 rubble` already has `flow = 1.0` so it has no rubble twin).
-All non-textured rows (`air`, fluids/gases, `hub_pad`, `neon_tube`, `tnt`, and their
+`data/materials.csv` (37 CSV rows + 36 derived `rubble_*` twins = **73 textured IDs**
+out of `kMatCount = 89`; `14 rubble` already has `flow = 1.0` so it has no rubble twin).
+All non-textured rows (`air`, fluids/gases, `hub_pad`, `neon_tube`, and their
 rubble twins where solid) render procedurally through `material_look()`.
 
 | Layer | `textures.csv` id | Provenance | Albedo Format | Albedo B | Normal B (BC7) | Roughness B (BC7) | Bound `materials.csv` row |
@@ -125,7 +126,11 @@ rubble twins where solid) render procedurally through `material_look()`.
 | 30 | `plastic_bakelite_soviet` | AI — Google Gemini Imagen (`2026-12-10`) | UASTC+zstd | 4,291,022 | 5,592,928 | 5,592,928 | `32` (`plastic`) |
 | 31 | `rusty_metal_sheet` | [Poly Haven](https://polyhaven.com/a/rusty_metal_sheet) (CC0) | UASTC+zstd | 4,573,759 | 5,592,928 | 5,592,928 | `5` (`door`) |
 | 32 | `old_linoleum_flooring_01` | [Poly Haven](https://polyhaven.com/a/old_linoleum_flooring_01) (CC0) | UASTC+zstd | 4,572,249 | 5,592,928 | 5,592,928 | `10` (`lino`) |
-| **Total** | **33 sets (99 files)** | **21 Poly Haven CC0 + 12 AI** | 20 UASTC + 13 BC7 | **158,543,950** | **184,566,624** | **184,566,624** | **33 CSV rows (+32 `rubble_*`)** |
+| 33 | `tnt_wax_paper_block` | AI — Google Gemini Imagen (`2026-12-10`) | UASTC+zstd | 4,227,480 | 5,592,928 | 5,592,928 | `28` (`tnt`) |
+| 34 | `asbestos_sheet_02` | [Poly Haven](https://polyhaven.com/a/asbestos_sheet_02) (CC0) | UASTC+zstd | 4,212,802 | 5,592,928 | 5,592,928 | `48` (`asbestos_slate`) |
+| 35 | `long_white_tiles` | [Poly Haven](https://polyhaven.com/a/long_white_tiles) (CC0) | UASTC+zstd | 4,288,385 | 5,592,928 | 5,592,928 | `49` (`white_ceramic_tile`) |
+| 36 | `decrepit_wallpaper` | [Poly Haven](https://polyhaven.com/a/decrepit_wallpaper) (CC0) | UASTC+zstd | 4,592,783 | 5,592,928 | 5,592,928 | `50` (`wallpaper`) |
+| **Total** | **37 sets (111 files)** | **24 Poly Haven CC0 + 13 AI** | 24 UASTC + 13 BC7 | **175,865,400** | **206,938,336** | **206,938,336** | **37 CSV rows (+36 `rubble_*`)** |
 
 ---
 

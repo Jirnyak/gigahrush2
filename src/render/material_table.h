@@ -64,41 +64,47 @@ inline constexpr vec3 kMaterial[kMatCount] = {
     {0.340f, 0.330f, 0.300f},  // 45 painted_concrete
     {0.300f, 0.270f, 0.240f},  // 46 painted_wood
     {0.079f, 0.065f, 0.062f},  // 47 rubber_floor
-    {0.255f, 0.255f, 0.238f},  // 48 rubble_concrete
-    {0.204f, 0.306f, 0.153f},  // 49 rubble_soil
-    {0.306f, 0.255f, 0.187f},  // 50 rubble_slab_tan
-    {0.136f, 0.204f, 0.357f},  // 51 rubble_door
-    {0.000f, 0.680f, 0.807f},  // 52 rubble_hub_pad
-    {0.408f, 0.374f, 0.323f},  // 53 rubble_plaster
-    {0.272f, 0.170f, 0.085f},  // 54 rubble_parquet
-    {0.273f, 0.287f, 0.299f},  // 55 rubble_shop_shutter
-    {0.374f, 0.204f, 0.076f},  // 56 rubble_lino
-    {0.165f, 0.228f, 0.132f},  // 57 rubble_factory_wall
-    {0.279f, 0.147f, 0.076f},  // 58 rubble_tread
-    {0.292f, 0.141f, 0.030f},  // 59 rubble_rust
-    {0.196f, 0.238f, 0.212f},  // 60 rubble_pipe_metal
-    {0.212f, 0.807f, 0.722f},  // 61 rubble_neon_tube
-    {0.527f, 0.595f, 0.612f},  // 62 rubble_glass
-    {0.076f, 0.076f, 0.085f},  // 63 rubble_asphalt
-    {0.289f, 0.306f, 0.323f},  // 64 rubble_door_steel
-    {0.255f, 0.281f, 0.264f},  // 65 rubble_door_hermetic
-    {0.238f, 0.255f, 0.136f},  // 66 rubble_tnt
-    {0.306f, 0.204f, 0.119f},  // 67 rubble_wood
-    {0.289f, 0.255f, 0.221f},  // 68 rubble_fabric
-    {0.697f, 0.697f, 0.663f},  // 69 rubble_ceramic
-    {0.391f, 0.374f, 0.323f},  // 70 rubble_plastic
-    {0.340f, 0.357f, 0.357f},  // 71 rubble_tin
-    {0.357f, 0.034f, 0.034f},  // 72 rubble_flesh
-    {0.136f, 0.119f, 0.102f},  // 73 rubble_rubber
-    {0.663f, 0.510f, 0.408f},  // 74 rubble_skin
-    {0.374f, 0.212f, 0.162f},  // 75 rubble_brick
-    {0.357f, 0.289f, 0.238f},  // 76 rubble_terrazzo
-    {0.272f, 0.255f, 0.221f},  // 77 rubble_dirty_concrete
-    {0.306f, 0.425f, 0.391f},  // 78 rubble_ceramic_tile
-    {0.357f, 0.297f, 0.204f},  // 79 rubble_burlap
-    {0.289f, 0.281f, 0.255f},  // 80 rubble_painted_concrete
-    {0.255f, 0.230f, 0.204f},  // 81 rubble_painted_wood
-    {0.067f, 0.055f, 0.053f}   // 82 rubble_rubber_floor
+    {0.450f, 0.420f, 0.390f},  // 48 asbestos_slate
+    {0.810f, 0.780f, 0.720f},  // 49 white_ceramic_tile
+    {0.470f, 0.420f, 0.370f},  // 50 wallpaper
+    {0.255f, 0.255f, 0.238f},  // 51 rubble_concrete
+    {0.204f, 0.306f, 0.153f},  // 52 rubble_soil
+    {0.306f, 0.255f, 0.187f},  // 53 rubble_slab_tan
+    {0.136f, 0.204f, 0.357f},  // 54 rubble_door
+    {0.000f, 0.680f, 0.807f},  // 55 rubble_hub_pad
+    {0.408f, 0.374f, 0.323f},  // 56 rubble_plaster
+    {0.272f, 0.170f, 0.085f},  // 57 rubble_parquet
+    {0.273f, 0.287f, 0.299f},  // 58 rubble_shop_shutter
+    {0.374f, 0.204f, 0.076f},  // 59 rubble_lino
+    {0.165f, 0.228f, 0.132f},  // 60 rubble_factory_wall
+    {0.279f, 0.147f, 0.076f},  // 61 rubble_tread
+    {0.292f, 0.141f, 0.030f},  // 62 rubble_rust
+    {0.196f, 0.238f, 0.212f},  // 63 rubble_pipe_metal
+    {0.212f, 0.807f, 0.722f},  // 64 rubble_neon_tube
+    {0.527f, 0.595f, 0.612f},  // 65 rubble_glass
+    {0.076f, 0.076f, 0.085f},  // 66 rubble_asphalt
+    {0.289f, 0.306f, 0.323f},  // 67 rubble_door_steel
+    {0.255f, 0.281f, 0.264f},  // 68 rubble_door_hermetic
+    {0.238f, 0.255f, 0.136f},  // 69 rubble_tnt
+    {0.306f, 0.204f, 0.119f},  // 70 rubble_wood
+    {0.289f, 0.255f, 0.221f},  // 71 rubble_fabric
+    {0.697f, 0.697f, 0.663f},  // 72 rubble_ceramic
+    {0.391f, 0.374f, 0.323f},  // 73 rubble_plastic
+    {0.340f, 0.357f, 0.357f},  // 74 rubble_tin
+    {0.357f, 0.034f, 0.034f},  // 75 rubble_flesh
+    {0.136f, 0.119f, 0.102f},  // 76 rubble_rubber
+    {0.663f, 0.510f, 0.408f},  // 77 rubble_skin
+    {0.374f, 0.212f, 0.162f},  // 78 rubble_brick
+    {0.357f, 0.289f, 0.238f},  // 79 rubble_terrazzo
+    {0.272f, 0.255f, 0.221f},  // 80 rubble_dirty_concrete
+    {0.306f, 0.425f, 0.391f},  // 81 rubble_ceramic_tile
+    {0.357f, 0.297f, 0.204f},  // 82 rubble_burlap
+    {0.289f, 0.281f, 0.255f},  // 83 rubble_painted_concrete
+    {0.255f, 0.230f, 0.204f},  // 84 rubble_painted_wood
+    {0.067f, 0.055f, 0.053f},  // 85 rubble_rubber_floor
+    {0.383f, 0.357f, 0.332f},  // 86 rubble_asbestos_slate
+    {0.689f, 0.663f, 0.612f},  // 87 rubble_white_ceramic_tile
+    {0.399f, 0.357f, 0.315f}   // 88 rubble_wallpaper
 };
 static_assert(sizeof(kMaterial) / sizeof(kMaterial[0]) == kMatCount,
               "one albedo row per material id");
@@ -143,8 +149,12 @@ inline constexpr TextureSet kTextureSets[] = {
     {"porcelain_soviet_cracked.ktx2", "porcelain_soviet_cracked_normal.ktx2", "porcelain_soviet_cracked_roughness.ktx2"}            ,  // 29 porcelain_soviet_cracked
     {"plastic_bakelite_soviet.ktx2", "plastic_bakelite_soviet_normal.ktx2", "plastic_bakelite_soviet_roughness.ktx2"}               ,  // 30 plastic_bakelite_soviet
     {"rusty_metal_sheet.ktx2", "rusty_metal_sheet_normal.ktx2", "rusty_metal_sheet_roughness.ktx2"}                                 ,  // 31 rusty_metal_sheet
-    {"old_linoleum_flooring_01.ktx2", "old_linoleum_flooring_01_normal.ktx2", "old_linoleum_flooring_01_roughness.ktx2"}               // 32 old_linoleum_flooring_01
+    {"old_linoleum_flooring_01.ktx2", "old_linoleum_flooring_01_normal.ktx2", "old_linoleum_flooring_01_roughness.ktx2"}            ,  // 32 old_linoleum_flooring_01
+    {"tnt_wax_paper_block.ktx2", "tnt_wax_paper_block_normal.ktx2", "tnt_wax_paper_block_roughness.ktx2"}                           ,  // 33 tnt_wax_paper_block
+    {"asbestos_sheet_02.ktx2", "asbestos_sheet_02_normal.ktx2", "asbestos_sheet_02_roughness.ktx2"}                                 ,  // 34 asbestos_sheet_02
+    {"long_white_tiles.ktx2", "long_white_tiles_normal.ktx2", "long_white_tiles_roughness.ktx2"}                                    ,  // 35 long_white_tiles
+    {"decrepit_wallpaper.ktx2", "decrepit_wallpaper_normal.ktx2", "decrepit_wallpaper_roughness.ktx2"}                                 // 36 decrepit_wallpaper
 };
-inline constexpr int kTextureSetCount = 33;
+inline constexpr int kTextureSetCount = 37;
 
 } // namespace giga

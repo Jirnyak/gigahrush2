@@ -56,125 +56,131 @@ inline constexpr CellType kMatNapalm = 36;         // напалм (загущё
 inline constexpr CellType kMatFlesh = 37;          // плоть (сгусток, потом тела): мягкие ткани режутся легче пластика 32 и де
 inline constexpr CellType kMatRubber = 38;         // резина шланговая кабельная (оболочка кабеля, шланг): режется как резинов
 inline constexpr CellType kMatSkin = 39;           // человеческая кожа тел (human_skin_pale): мягкие ткани, тон задаёт look_p
-inline constexpr CellType kMatRubbleConcrete = 48; // ВЫВЕДЕННЫЙ рыхлый двойник строки concrete — детач меняет строку, автомат
-inline constexpr CellType kMatRubbleSoil = 49;     // ВЫВЕДЕННЫЙ рыхлый двойник строки soil — детач меняет строку, автомат рон
-inline constexpr CellType kMatRubbleSlabTan = 50;  // ВЫВЕДЕННЫЙ рыхлый двойник строки slab_tan — детач меняет строку, автомат
-inline constexpr CellType kMatRubbleDoor = 51;     // ВЫВЕДЕННЫЙ рыхлый двойник строки door — детач меняет строку, автомат рон
-inline constexpr CellType kMatRubbleHubPad = 52;   // ВЫВЕДЕННЫЙ рыхлый двойник строки hub_pad — детач меняет строку, автомат 
-inline constexpr CellType kMatRubblePlaster = 53;  // ВЫВЕДЕННЫЙ рыхлый двойник строки plaster — детач меняет строку, автомат 
-inline constexpr CellType kMatRubbleParquet = 54;  // ВЫВЕДЕННЫЙ рыхлый двойник строки parquet — детач меняет строку, автомат 
-inline constexpr CellType kMatRubbleShopShutter = 55; // ВЫВЕДЕННЫЙ рыхлый двойник строки shop_shutter — детач меняет строку, авт
-inline constexpr CellType kMatRubbleLino = 56;     // ВЫВЕДЕННЫЙ рыхлый двойник строки lino — детач меняет строку, автомат рон
-inline constexpr CellType kMatRubbleFactoryWall = 57; // ВЫВЕДЕННЫЙ рыхлый двойник строки factory_wall — детач меняет строку, авт
-inline constexpr CellType kMatRubbleTread = 58;    // ВЫВЕДЕННЫЙ рыхлый двойник строки tread — детач меняет строку, автомат ро
-inline constexpr CellType kMatRubbleRust = 59;     // ВЫВЕДЕННЫЙ рыхлый двойник строки rust — детач меняет строку, автомат рон
-inline constexpr CellType kMatRubblePipeMetal = 60; // ВЫВЕДЕННЫЙ рыхлый двойник строки pipe_metal — детач меняет строку, автом
-inline constexpr CellType kMatRubbleNeonTube = 61; // ВЫВЕДЕННЫЙ рыхлый двойник строки neon_tube — детач меняет строку, автома
-inline constexpr CellType kMatRubbleGlass = 62;    // ВЫВЕДЕННЫЙ рыхлый двойник строки glass — детач меняет строку, автомат ро
-inline constexpr CellType kMatRubbleAsphalt = 63;  // ВЫВЕДЕННЫЙ рыхлый двойник строки asphalt — детач меняет строку, автомат 
-inline constexpr CellType kMatRubbleDoorSteel = 64; // ВЫВЕДЕННЫЙ рыхлый двойник строки door_steel — детач меняет строку, автом
-inline constexpr CellType kMatRubbleDoorHermetic = 65; // ВЫВЕДЕННЫЙ рыхлый двойник строки door_hermetic — детач меняет строку, ав
-inline constexpr CellType kMatRubbleTnt = 66;      // ВЫВЕДЕННЫЙ рыхлый двойник строки tnt — детач меняет строку, автомат роня
-inline constexpr CellType kMatRubbleWood = 67;     // ВЫВЕДЕННЫЙ рыхлый двойник строки wood — детач меняет строку, автомат рон
-inline constexpr CellType kMatRubbleFabric = 68;   // ВЫВЕДЕННЫЙ рыхлый двойник строки fabric — детач меняет строку, автомат р
-inline constexpr CellType kMatRubbleCeramic = 69;  // ВЫВЕДЕННЫЙ рыхлый двойник строки ceramic — детач меняет строку, автомат 
-inline constexpr CellType kMatRubblePlastic = 70;  // ВЫВЕДЕННЫЙ рыхлый двойник строки plastic — детач меняет строку, автомат 
-inline constexpr CellType kMatRubbleTin = 71;      // ВЫВЕДЕННЫЙ рыхлый двойник строки tin — детач меняет строку, автомат роня
-inline constexpr CellType kMatRubbleFlesh = 72;    // ВЫВЕДЕННЫЙ рыхлый двойник строки flesh — детач меняет строку, автомат ро
-inline constexpr CellType kMatRubbleRubber = 73;   // ВЫВЕДЕННЫЙ рыхлый двойник строки rubber — детач меняет строку, автомат р
-inline constexpr CellType kMatRubbleSkin = 74;     // ВЫВЕДЕННЫЙ рыхлый двойник строки skin — детач меняет строку, автомат рон
+inline constexpr CellType kMatRubbleConcrete = 51; // ВЫВЕДЕННЫЙ рыхлый двойник строки concrete — детач меняет строку, автомат
+inline constexpr CellType kMatRubbleSoil = 52;     // ВЫВЕДЕННЫЙ рыхлый двойник строки soil — детач меняет строку, автомат рон
+inline constexpr CellType kMatRubbleSlabTan = 53;  // ВЫВЕДЕННЫЙ рыхлый двойник строки slab_tan — детач меняет строку, автомат
+inline constexpr CellType kMatRubbleDoor = 54;     // ВЫВЕДЕННЫЙ рыхлый двойник строки door — детач меняет строку, автомат рон
+inline constexpr CellType kMatRubbleHubPad = 55;   // ВЫВЕДЕННЫЙ рыхлый двойник строки hub_pad — детач меняет строку, автомат 
+inline constexpr CellType kMatRubblePlaster = 56;  // ВЫВЕДЕННЫЙ рыхлый двойник строки plaster — детач меняет строку, автомат 
+inline constexpr CellType kMatRubbleParquet = 57;  // ВЫВЕДЕННЫЙ рыхлый двойник строки parquet — детач меняет строку, автомат 
+inline constexpr CellType kMatRubbleShopShutter = 58; // ВЫВЕДЕННЫЙ рыхлый двойник строки shop_shutter — детач меняет строку, авт
+inline constexpr CellType kMatRubbleLino = 59;     // ВЫВЕДЕННЫЙ рыхлый двойник строки lino — детач меняет строку, автомат рон
+inline constexpr CellType kMatRubbleFactoryWall = 60; // ВЫВЕДЕННЫЙ рыхлый двойник строки factory_wall — детач меняет строку, авт
+inline constexpr CellType kMatRubbleTread = 61;    // ВЫВЕДЕННЫЙ рыхлый двойник строки tread — детач меняет строку, автомат ро
+inline constexpr CellType kMatRubbleRust = 62;     // ВЫВЕДЕННЫЙ рыхлый двойник строки rust — детач меняет строку, автомат рон
+inline constexpr CellType kMatRubblePipeMetal = 63; // ВЫВЕДЕННЫЙ рыхлый двойник строки pipe_metal — детач меняет строку, автом
+inline constexpr CellType kMatRubbleNeonTube = 64; // ВЫВЕДЕННЫЙ рыхлый двойник строки neon_tube — детач меняет строку, автома
+inline constexpr CellType kMatRubbleGlass = 65;    // ВЫВЕДЕННЫЙ рыхлый двойник строки glass — детач меняет строку, автомат ро
+inline constexpr CellType kMatRubbleAsphalt = 66;  // ВЫВЕДЕННЫЙ рыхлый двойник строки asphalt — детач меняет строку, автомат 
+inline constexpr CellType kMatRubbleDoorSteel = 67; // ВЫВЕДЕННЫЙ рыхлый двойник строки door_steel — детач меняет строку, автом
+inline constexpr CellType kMatRubbleDoorHermetic = 68; // ВЫВЕДЕННЫЙ рыхлый двойник строки door_hermetic — детач меняет строку, ав
+inline constexpr CellType kMatRubbleTnt = 69;      // ВЫВЕДЕННЫЙ рыхлый двойник строки tnt — детач меняет строку, автомат роня
+inline constexpr CellType kMatRubbleWood = 70;     // ВЫВЕДЕННЫЙ рыхлый двойник строки wood — детач меняет строку, автомат рон
+inline constexpr CellType kMatRubbleFabric = 71;   // ВЫВЕДЕННЫЙ рыхлый двойник строки fabric — детач меняет строку, автомат р
+inline constexpr CellType kMatRubbleCeramic = 72;  // ВЫВЕДЕННЫЙ рыхлый двойник строки ceramic — детач меняет строку, автомат 
+inline constexpr CellType kMatRubblePlastic = 73;  // ВЫВЕДЕННЫЙ рыхлый двойник строки plastic — детач меняет строку, автомат 
+inline constexpr CellType kMatRubbleTin = 74;      // ВЫВЕДЕННЫЙ рыхлый двойник строки tin — детач меняет строку, автомат роня
+inline constexpr CellType kMatRubbleFlesh = 75;    // ВЫВЕДЕННЫЙ рыхлый двойник строки flesh — детач меняет строку, автомат ро
+inline constexpr CellType kMatRubbleRubber = 76;   // ВЫВЕДЕННЫЙ рыхлый двойник строки rubber — детач меняет строку, автомат р
+inline constexpr CellType kMatRubbleSkin = 77;     // ВЫВЕДЕННЫЙ рыхлый двойник строки skin — детач меняет строку, автомат рон
 
 // One past the last id in use. Every generated sibling table is sized from the
 // same CSV, so a row added without regenerating fails the source_rules gate
 // rather than rendering as an unremarkable default.
-inline constexpr CellType kMatCount = 83;
+inline constexpr CellType kMatCount = 89;
 
 // CSV-имена строк по id — словарь команд и логов (консоль `sphere <имя>`
 // говорит на языке таблицы, не констант). Указатели на литералы, без аллокаций.
 inline constexpr const char* kMatNames[kMatCount] = {
-    "air"                    ,  //  0 air
-    "concrete"               ,  //  1 concrete
-    "soil"                   ,  //  2 soil
-    "water"                  ,  //  3 water
-    "slab_tan"               ,  //  4 slab_tan
-    "door"                   ,  //  5 door
-    "hub_pad"                ,  //  6 hub_pad
-    "plaster"                ,  //  7 plaster
-    "parquet"                ,  //  8 parquet
-    "shop_shutter"           ,  //  9 shop_shutter
-    "lino"                   ,  // 10 lino
-    "factory_wall"           ,  // 11 factory_wall
-    "tread"                  ,  // 12 tread
-    "rust"                   ,  // 13 rust
-    "rubble"                 ,  // 14 rubble
-    "pipe_metal"             ,  // 15 pipe_metal
-    "neon_tube"              ,  // 16 neon_tube
-    "glass"                  ,  // 17 glass
-    "toxic_gas"              ,  // 18 toxic_gas
-    "asphalt"                ,  // 19 asphalt
-    "door_steel"             ,  // 20 door_steel
-    "door_hermetic"          ,  // 21 door_hermetic
-    "urine"                  ,  // 22 urine
-    "acid"                   ,  // 23 acid
-    "smoke"                  ,  // 24 smoke
-    "blood"                  ,  // 25 blood
-    "fire"                   ,  // 26 fire
-    "fuel"                   ,  // 27 fuel
-    "tnt"                    ,  // 28 tnt
-    "wood"                   ,  // 29 wood
-    "fabric"                 ,  // 30 fabric
-    "ceramic"                ,  // 31 ceramic
-    "plastic"                ,  // 32 plastic
-    "tin"                    ,  // 33 tin
-    "methane"                ,  // 34 methane
-    "alcohol"                ,  // 35 alcohol
-    "napalm"                 ,  // 36 napalm
-    "flesh"                  ,  // 37 flesh
-    "rubber"                 ,  // 38 rubber
-    "skin"                   ,  // 39 skin
-    "brick"                  ,  // 40 brick
-    "terrazzo"               ,  // 41 terrazzo
-    "dirty_concrete"         ,  // 42 dirty_concrete
-    "ceramic_tile"           ,  // 43 ceramic_tile
-    "burlap"                 ,  // 44 burlap
-    "painted_concrete"       ,  // 45 painted_concrete
-    "painted_wood"           ,  // 46 painted_wood
-    "rubber_floor"           ,  // 47 rubber_floor
-    "rubble_concrete"        ,  // 48 rubble_concrete
-    "rubble_soil"            ,  // 49 rubble_soil
-    "rubble_slab_tan"        ,  // 50 rubble_slab_tan
-    "rubble_door"            ,  // 51 rubble_door
-    "rubble_hub_pad"         ,  // 52 rubble_hub_pad
-    "rubble_plaster"         ,  // 53 rubble_plaster
-    "rubble_parquet"         ,  // 54 rubble_parquet
-    "rubble_shop_shutter"    ,  // 55 rubble_shop_shutter
-    "rubble_lino"            ,  // 56 rubble_lino
-    "rubble_factory_wall"    ,  // 57 rubble_factory_wall
-    "rubble_tread"           ,  // 58 rubble_tread
-    "rubble_rust"            ,  // 59 rubble_rust
-    "rubble_pipe_metal"      ,  // 60 rubble_pipe_metal
-    "rubble_neon_tube"       ,  // 61 rubble_neon_tube
-    "rubble_glass"           ,  // 62 rubble_glass
-    "rubble_asphalt"         ,  // 63 rubble_asphalt
-    "rubble_door_steel"      ,  // 64 rubble_door_steel
-    "rubble_door_hermetic"   ,  // 65 rubble_door_hermetic
-    "rubble_tnt"             ,  // 66 rubble_tnt
-    "rubble_wood"            ,  // 67 rubble_wood
-    "rubble_fabric"          ,  // 68 rubble_fabric
-    "rubble_ceramic"         ,  // 69 rubble_ceramic
-    "rubble_plastic"         ,  // 70 rubble_plastic
-    "rubble_tin"             ,  // 71 rubble_tin
-    "rubble_flesh"           ,  // 72 rubble_flesh
-    "rubble_rubber"          ,  // 73 rubble_rubber
-    "rubble_skin"            ,  // 74 rubble_skin
-    "rubble_brick"           ,  // 75 rubble_brick
-    "rubble_terrazzo"        ,  // 76 rubble_terrazzo
-    "rubble_dirty_concrete"  ,  // 77 rubble_dirty_concrete
-    "rubble_ceramic_tile"    ,  // 78 rubble_ceramic_tile
-    "rubble_burlap"          ,  // 79 rubble_burlap
-    "rubble_painted_concrete",  // 80 rubble_painted_concrete
-    "rubble_painted_wood"    ,  // 81 rubble_painted_wood
-    "rubble_rubber_floor"       // 82 rubble_rubber_floor
+    "air"                      ,  //  0 air
+    "concrete"                 ,  //  1 concrete
+    "soil"                     ,  //  2 soil
+    "water"                    ,  //  3 water
+    "slab_tan"                 ,  //  4 slab_tan
+    "door"                     ,  //  5 door
+    "hub_pad"                  ,  //  6 hub_pad
+    "plaster"                  ,  //  7 plaster
+    "parquet"                  ,  //  8 parquet
+    "shop_shutter"             ,  //  9 shop_shutter
+    "lino"                     ,  // 10 lino
+    "factory_wall"             ,  // 11 factory_wall
+    "tread"                    ,  // 12 tread
+    "rust"                     ,  // 13 rust
+    "rubble"                   ,  // 14 rubble
+    "pipe_metal"               ,  // 15 pipe_metal
+    "neon_tube"                ,  // 16 neon_tube
+    "glass"                    ,  // 17 glass
+    "toxic_gas"                ,  // 18 toxic_gas
+    "asphalt"                  ,  // 19 asphalt
+    "door_steel"               ,  // 20 door_steel
+    "door_hermetic"            ,  // 21 door_hermetic
+    "urine"                    ,  // 22 urine
+    "acid"                     ,  // 23 acid
+    "smoke"                    ,  // 24 smoke
+    "blood"                    ,  // 25 blood
+    "fire"                     ,  // 26 fire
+    "fuel"                     ,  // 27 fuel
+    "tnt"                      ,  // 28 tnt
+    "wood"                     ,  // 29 wood
+    "fabric"                   ,  // 30 fabric
+    "ceramic"                  ,  // 31 ceramic
+    "plastic"                  ,  // 32 plastic
+    "tin"                      ,  // 33 tin
+    "methane"                  ,  // 34 methane
+    "alcohol"                  ,  // 35 alcohol
+    "napalm"                   ,  // 36 napalm
+    "flesh"                    ,  // 37 flesh
+    "rubber"                   ,  // 38 rubber
+    "skin"                     ,  // 39 skin
+    "brick"                    ,  // 40 brick
+    "terrazzo"                 ,  // 41 terrazzo
+    "dirty_concrete"           ,  // 42 dirty_concrete
+    "ceramic_tile"             ,  // 43 ceramic_tile
+    "burlap"                   ,  // 44 burlap
+    "painted_concrete"         ,  // 45 painted_concrete
+    "painted_wood"             ,  // 46 painted_wood
+    "rubber_floor"             ,  // 47 rubber_floor
+    "asbestos_slate"           ,  // 48 asbestos_slate
+    "white_ceramic_tile"       ,  // 49 white_ceramic_tile
+    "wallpaper"                ,  // 50 wallpaper
+    "rubble_concrete"          ,  // 51 rubble_concrete
+    "rubble_soil"              ,  // 52 rubble_soil
+    "rubble_slab_tan"          ,  // 53 rubble_slab_tan
+    "rubble_door"              ,  // 54 rubble_door
+    "rubble_hub_pad"           ,  // 55 rubble_hub_pad
+    "rubble_plaster"           ,  // 56 rubble_plaster
+    "rubble_parquet"           ,  // 57 rubble_parquet
+    "rubble_shop_shutter"      ,  // 58 rubble_shop_shutter
+    "rubble_lino"              ,  // 59 rubble_lino
+    "rubble_factory_wall"      ,  // 60 rubble_factory_wall
+    "rubble_tread"             ,  // 61 rubble_tread
+    "rubble_rust"              ,  // 62 rubble_rust
+    "rubble_pipe_metal"        ,  // 63 rubble_pipe_metal
+    "rubble_neon_tube"         ,  // 64 rubble_neon_tube
+    "rubble_glass"             ,  // 65 rubble_glass
+    "rubble_asphalt"           ,  // 66 rubble_asphalt
+    "rubble_door_steel"        ,  // 67 rubble_door_steel
+    "rubble_door_hermetic"     ,  // 68 rubble_door_hermetic
+    "rubble_tnt"               ,  // 69 rubble_tnt
+    "rubble_wood"              ,  // 70 rubble_wood
+    "rubble_fabric"            ,  // 71 rubble_fabric
+    "rubble_ceramic"           ,  // 72 rubble_ceramic
+    "rubble_plastic"           ,  // 73 rubble_plastic
+    "rubble_tin"               ,  // 74 rubble_tin
+    "rubble_flesh"             ,  // 75 rubble_flesh
+    "rubble_rubber"            ,  // 76 rubble_rubber
+    "rubble_skin"              ,  // 77 rubble_skin
+    "rubble_brick"             ,  // 78 rubble_brick
+    "rubble_terrazzo"          ,  // 79 rubble_terrazzo
+    "rubble_dirty_concrete"    ,  // 80 rubble_dirty_concrete
+    "rubble_ceramic_tile"      ,  // 81 rubble_ceramic_tile
+    "rubble_burlap"            ,  // 82 rubble_burlap
+    "rubble_painted_concrete"  ,  // 83 rubble_painted_concrete
+    "rubble_painted_wood"      ,  // 84 rubble_painted_wood
+    "rubble_rubber_floor"      ,  // 85 rubble_rubber_floor
+    "rubble_asbestos_slate"    ,  // 86 rubble_asbestos_slate
+    "rubble_white_ceramic_tile",  // 87 rubble_white_ceramic_tile
+    "rubble_wallpaper"            // 88 rubble_wallpaper
 };
 
 // id по CSV-имени (линейный скан таблицы — она мала, зов из консоли).
