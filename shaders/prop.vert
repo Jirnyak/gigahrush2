@@ -7,11 +7,11 @@ layout(location = 1) in vec3  inNormal;    // per-vertex, prop-local space
 layout(location = 2) in vec3  inOrigin;    // per-instance world base
 layout(location = 3) in vec4  inRot;       // per-instance orientation quat xyzw
 layout(location = 4) in vec3  inColor;     // per-instance base colour
-layout(location = 5) in uint  inMat;       // per-instance material id (0-30)
+layout(location = 5) in uint  inMat;       // per-instance material id
 layout(location = 6) in uint  inLightSlot; // слот статик-таблицы света навеса; 0xFFFF — нет
 layout(location = 7) in uint  inFlags;     // per-instance flags bitfield
 layout(location = 9) in vec3  inScale;     // per-instance local scale (before inRot)
-layout(location = 10) in vec2 inUv;        // per-vertex atlas uv (models; 0 on procedural shapes)
+layout(location = 10) in vec2 inUv;        // per-vertex atlas uv (models and procedural shapes)
 layout(location = 11) in uint inSeed;      // per-instance: зерно палитры вида (id записи)
 layout(location = 12) in uint inLook;      // per-instance: слой атласа | фракция | возраст
 
