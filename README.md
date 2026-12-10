@@ -20,7 +20,7 @@
 ## 🏛️ Architectural Manifesto (Klaus Schwab / Graf Irnyak Directives)
 
 ### Core Operational Principles
-1. **Feature without live gameplay proof = DECLINED.** Padic preferred proof floor when geometry stress matters. Regular pull-push-commit on `main`. Never stage `shaders/**` without explicit reason.
+1. Regular pull-push-commit on `main`. Never stage `shaders/**` without explicit reason.
 2. **Feature not based on any fundamental core system = DECLINED.** Every mechanic must be an emergent layer over core engines (voxel, physics, ECS, macropopulation, attributes).
 3. **All Content is Data-Driven.** Attributes, item drops, loot tables, mob traits, floor modules are loaded from CSV/tables (`data/items.csv`, `data/mobs.csv`), never hardcoded `if`-chains in C++.
 4. **Ruthless Purge Policy ("Нещадная чистка"):** Cut and delete legacy meshing hacks, multi-colored striping, hardcoded keybindings, and random isolated mechanics. Core simplicity outranks secondary fluff.
