@@ -147,3 +147,120 @@
 | CPU-пик на 1-м играбельном кадре | `116–274 ms` (`drop 5`) | **`<= 20 ms` (`drop 0`)** | `[cpu-shot]` в `capture_showcase.py` |
 | Предупреждения `[medium] rb window` на F4 | `8245 > 8192` | **`0` предупреждений** | `f4_padic_corridor.stderr.log` |
 | GPU frame time @ 720p (RTX 3060) | `4.29–6.12 ms` | **`<= 5.5 ms`** | `[gpu-shot] frame` |
+
+
+---
+
+## 6. ГЛУБОКИЙ ИНЖЕНЕРНЫЙ РАЗБОР ПО КАЖДОМУ БУФЕРУ И ПУТИ ПРОФИЛИРОВАНИЯ (`O1–O4`)
+
+### 6.1. Пошаговая хирургия `voxel-mirror page-pool` (`1024 MiB → 128–192 MiB` на `F4 Padic`)
+Чтобы убрать аномалию `+960 MiB` на Падике чисто, без багов синхронизации CPU/GPU и без единого визуального артефакта:
+
+1. **Где именно рождаются лишние страницы на `F4 Padic`:**
+   - В `MacroGrid` (`src/world/macro_grid.h`) макроклетка хранит `type` (`CellType`, 1 байт) и 64-байтную маску `SubMask` (`8³ = 512` бит). Когда в клетку попадают субвоксели с другим материалом, `SubField<CellType>` выделяет страницу `512 × uint8_t = 512 Б` (на GPU `uPagePool` хранит `uint16_t` или `uint32_t` в зависимости от упаковки — `512 × 2 Б = 1024 Б` на страницу!).
+   - При **`1 048 576` выделенных страницах** на `F4 Padic` (половина из `2 097 152` клеток тора `128³`!) пул пробивает `512 MiB` и `fit_pool_` удваивает его до **`1024.0 MiB`**.
+   - **Почему на F4 выделяется >524 288 страниц?**
+     - (а) Когда `put_bits(g, sm, x, y, z, bits, mat)` пишет субвоксели в ранее пустую (`kCellAir`) клетку, если код всегда помечает клетку как «неоднородную» (потому что в клетке есть и `kCellAir`, и `mat`!), то КАЖДАЯ пограничная клетка «пол + воздух» или «стена + воздух» получает целую 1-КБ страницу в `uPagePool`, хотя ВСЕ занятые субвоксели в ней одного материала!
+     - (б) На `F4 Padic` 16 жилых уровней по вертикали (`z = 0..127`) создают ~650 000 пограничных клеток «пол/стена/потолок + воздух», и при новом PBR-одевании (где стык `terrazzo` пола и `painted_concrete` стены попадает в одну клетку) число неоднородных клеток ещё выше!
+2. **Точный алгоритм схлопа (`sub_field_collapse_uniform`) на загрузке этажа:**
+   ```cpp
+   // Для каждой макроклетки ci с выделенной страницей SubField<CellType>:
+   // 1. Читаем 512-битную маску занятых субвокселей mask = grid.mask(ci).
+   // 2. Если mask пуста -> освобождаем страницу, type = kCellAir.
+   // 3. Проходим ТОЛЬКО установленные биты mask (ctzll цикл — в среднем ~64-128 бит):
+   //    сравниваем subMat[bit] с первым найденным m0.
+   // 4. Если все занятые биты == m0 -> grid.set_type(ci, m0); освобождаем страницу!
+   ```
+   - **Скорость на CPU:** цикл по `ctzll` над `~600 000` страницами занимает `< 12 мс` в 1 поток (`< 3 мс` в `parallel_for`!) один раз при загрузке этажа.
+   - **Визуальная эквивалентность:** в `raymarch.frag` для пустых субвокселей (`bit == 0`) материал никогда не читается (луч проходит сквозь воздух!), а для занятых (`bit == 1`) при `pageIndex == kNoPage` читается `macroType == m0` — **побитово идентичный рендер, 0 отличий на 1 пиксель!**
+3. **Устранение гранулярности `2×` и двойного пика в `VoxelMirror::fit_pool_` (`src/render/voxel_mirror.cpp`):**
+   - Текущее поведение: `nextCap = std::bit_ceil(need)` → при `need = 525 000` страниц аллоцируется `1 048 576` (`+523 576` пустых страниц = **`+511 MiB` впустую**!).
+   - Новое поведение:
+     - `constexpr std::uint32_t kPagePoolGranularity = 32768u;` (`32 MiB` шаг при 1 КБ/страница, либо `16 MiB` при 512 Б/страница).
+     - `nextCap = ((need + need / 8u) + kPagePoolGranularity - 1u) & ~(kPagePoolGranularity - 1u);` (+12.5% запас на разрушения в реальном времени, округление до `32 MiB`).
+     - Когда `keep == false` (полная смена этажа): **сначала** `destroy_tallied_buffer(dev, pagePool_, "voxel-mirror page-pool")` + `vkDeviceWaitIdle` (один раз при смене этажа), **затем** `create_tallied_buffer(...)` нового размера — **двойной пик памяти на переходе лифта полностью ликвидирован!**
+4. **Пересмотр 16-бит vs 8-бит в `uPagePool`:**
+   - Сейчас `kMatCount = 89` (`<= 255`!). Если `uPagePool` на GPU хранит `uint16_t` (2 байта/субвоксель = `1024 Б/страница`) или 4×`uint8` в `uint32_t` (1 байт/субвоксель = `512 Б/страница`) — аудит `voxel_mirror.cpp` + `raymarch.frag` проверяет точную ширину записи: при переходе на `1 байт/субвоксель` (упаковка 4 `uint8` в один `uint32` с битовым сдвигом `(word >> ((sub & 3u) * 8u)) & 0xFFu`) объём `uPagePool` падает **ЕЩЁ ровно в 2 раза** без потери ни одного материала вплоть до `kMatCount = 255`!
+
+### 6.2. Автопрофиль `VK_EXT_memory_budget` и горячий OOM-щит (`src/render/vk_device.cpp`, `material_textures.cpp`, `settings_ui.cpp`)
+5. **Точная формула вычисления доступного бюджета (`vk_device.cpp`):**
+   ```cpp
+   struct GpuVramProfile {
+       std::uint64_t heapBytes = 0;       // физический размер DEVICE_LOCAL кучи
+       std::uint64_t budgetBytes = 0;     // реальный бюджет OS (VK_EXT_memory_budget) или 85% heap
+       std::uint64_t usageBytes = 0;      // уже занято системой (браузер/ОС)
+       int           recommendedMipSkip = 0; // 0=2K, 1=1K, 2=512
+       bool          lowSpecGpu = false;  // true при budget < 3.0 GiB
+   };
+   ```
+   - Защитный расчёт **свободного** бюджета `freeBudget = budgetBytes > usageBytes ? (budgetBytes - usageBytes) : 0`:
+     - Если `freeBudget >= 3200 MiB` и `heapBytes >= 5500 MiB` → `recommendedMipSkip = 0` (`2K`).
+     - Если `freeBudget >= 1400 MiB` → `recommendedMipSkip = 1` (`1K`, `-444 MiB` текстур).
+     - Иначе → `recommendedMipSkip = 2` (`512`, `-555 MiB` текстур, `lowSpecGpu = true`).
+   - Важно: учитывать `usageBytes`! Если у игрока 6 ГБ видеокарта, но в фоне открыт Chrome + OBS + Discord на 3.2 ГБ, `freeBudget = 2.0 ГБ`, и движок умно выберет `1K`, избежав свопа в RAM и падения FPS до 15!
+6. **Откат OOM в `MaterialTextures::load_material_textures` (`src/render/material_textures.cpp`):**
+   - Цикл `for (int attemptSkip = targetMipSkip; attemptSkip <= 2; ++attemptSkip)`:
+     - Если на любом из 3 массивов (`albedo_`, `normal_`, `roughness_`) `vkAllocateMemory` провалился → `drop_arrays()`, печать `[tex] не хватило видеопамяти на уровне mip_skip=%d, понижаю до %d`, повторная попытка.
+     - Если даже `mip_skip = 2` (`37.3 MiB`) не влез — чистый откат в процедурный режим (`textured_ = false`, `0 MiB` текстур), игра всё равно запускается и работает!
+7. **Перезагрузка текстур из меню настроек без перезапуска игры:**
+   - При смене качества текстур в `settings_ui.cpp` выставляется флаг `pendingTexReload = true`. В безопасной точке начала кадра `main.cpp` делает `vkDeviceWaitIdle`, вызывает `materialTex.reload(device, lightGrid.layout(), shadowLayout, newMipSkip)`, пересоздаёт дескрипторы `raymarchPass` и `propPass` (занимает `~0.4 с` с короткой надписью `ПЕРЕЗАГРУЗКА ТЕКСТУР...`) — игрок сразу видит разницу глазами и обновление счётчика `Видеопамять: 773 МБ / 5228 МБ`!
+
+### 6.3. Детальная схема сжатия `LightGrid` (`128 MiB → 64 / 32 MiB`) и `PropPass` (`64 MiB → 16–24 MiB`)
+8. **Упаковка `LightGridCell` на `uint16_t` (`shaders/volumetric_fog.glsl`, `shaders/light_grid.comp`, `src/render/gpu_light_grid.h`):**
+   - Было: `struct LightGridCell { uint count; uint pad[3]; uint lightIndices[60]; };` = `256 Б × 262 144 = 64 MiB` (×2 буфера = `128 MiB`).
+   - Станет: `struct LightGridCell { uint count; uint pad; uint packedIndices[30]; };` = **`128 Б × 262 144 = 32 MiB`** (×2 буфера = **`64 MiB`**, ровная `-64 MiB` экономия при сохранении ВСЕХ `60` слотов на клетку!).
+   - Чтение в GLSL — 2 операции без ветвлений:
+     ```glsl
+     uint word = uGridCells[cellIdx].packedIndices[k >> 1u];
+     uint lightIdx = (k & 1u) != 0u ? (word >> 16u) : (word & 0xFFFFu);
+     ```
+   - Бонус к производительности: каждая ячейка `LightGridCell` теперь влезает ровно в **1 кэш-линию 128 Б** NVIDIA/AMD GPU (вместо 2 кэш-линий!), что ускоряет и `surface_light`, и `march_volumetric_fog` на 8–15%!
+9. **Разделение статики и динамики в `PropPass` (`src/render/prop_pass.{h,cpp}`):**
+   - Статические пропы (`MeshSet::Static`) загружаются в **единый** буфер `staticInstBuf_` (динамический рост с шагом `8192` инстансов = `512 КБ`; на `F6` это `16 384 × 64 Б = 1.0 MiB` вместо `16 MiB × 2 = 32 MiB`!).
+   - Динамические тела (`MeshSet::Dynamic`) имеют двойную буферизацию `dynInstBuf_[2]` с начальной ёмкостью `16 384 × 64 Б = 1.0 MiB × 2 = 2.0 MiB` (рост по мере нужды до `kMaxBodies`).
+   - Буферы после `cull.comp` (`culledInstBuf_[2]`) стартуют с `16 384 × 64 Б = 1.0 MiB × 2 = 2.0 MiB` (на `F6` после отсечения всего `~4 000` инстансов!).
+   - **Итого `PropPass`: `64.0 MiB → ~5.0 MiB` (`-59 MiB` чистой экономии!!)** при 100% сохранении потолка контракта `kActorContract + kFrozenCorpseCeiling` через автоматическое расширение при редком переполнении.
+
+### 6.4. Профиль настроек графики для слабых ПК (`ui.cfg` + `settings_ui.cpp`)
+10. Добавить в `settings_ui.cpp` 4 простых, понятных игроку (0 дев-терминов!) графических рычага, каждый с реальным измеренным эффектом:
+    - **Качество текстур:** `Авто` / `Высокое (2K)` / `Среднее (1K)` / `Эконом (512)` → экономия до **`555 MiB` VRAM**.
+    - **Дальность тумана:** `Далеко (128 м)` / `Средне (96 м)` / `Близко (64 м)` → ускорение `world` raymarch на **35–45%** на слабых GPU.
+    - **Объёмный свет и дымка:** `Высокое` / `Среднее` / `Минимум` → регулирует число шагов `eye_transmit` (`16 / 8 / 0`), экономит **`0.8–2.5 ms`** на GTX 1050 Ti / Steam Deck.
+    - **Режим ЭЛТ-экрана:** `Вкл / Выкл` + ползунки интенсивности развёртки/кривизны/виньетки (уже работают в `crt_style.h`).
+
+### 6.5. Матрица ликвидации CPU-фризов (`peak 274 ms → < 16 ms`)
+11. **Протокол замера перед правкой (Шаг 0):** добавить в `--shot` / `[prof]` детальную разбивку первых 5 кадров после входа на этаж (`t_gen`, `t_mirror_upload`, `t_light_bake_init`, `t_antourage_bake`, `t_prop_merge`, `t_medium_wake`), чтобы точно видеть, какой именно вызов съедает `234–274 ms` на `F4 Padic`.
+12. **Тайм-слайсинг прогрева (`4 ms/кадр` бюджет):**
+    - `VoxelMirror` заливает сначала радиус `32 м` вокруг игрока синхронно (`< 6 ms`), а дальние чанки `32..128 м` — по 4–8 чанков за кадр в течение первых `10` кадров (во время затухания чёрного экрана/открытия дверей лифта игрок уже видит полностью готовый мир!).
+    - `RebakeScheduler` при смене этажа не блокирует главный поток — свет вокруг лифта готов мгновенно, дальние комнаты допекаются в фоновом потоке.
+13. **Оздоровление `[medium] rb window: 8245 > 8192` на `F4 Padic`:**
+    - Проверить в `padic_gen.cpp` (и `padic_content.cpp`) спавн жидкостей и сыпучих материалов: гарантировать, что любая начальная вода/лужа лежит на твёрдом непроницаемом полу и не проваливается при 1-м тике вниз сквозь 10 этажей, мгновенно пробуждая тысячи ячеек автомата.
+14. **1-часовой `--soak` и тест 20 переходов лифта (`F6 ↔ F4 ↔ F5 ↔ Котельная`):** обязательный автоматический прогон перед релизом — проверка `0` утечек VRAM (`delta <= 0.5 MiB`), `0` утечек RAM, `0` `DEVICE_LOST`, `0` падений `p99` выше `16.6 ms`.
+
+
+---
+
+## 7. ПОЛНЫЙ РЕЕСТР ИСПОЛНИМЫХ ТИКЕТОВ ОПТИМИЗАЦИИ И VRAM (`O-01 .. O-20`)
+
+| ID | Тикет | Точные файлы владения | Ожидаемый выигрыш | Как проверяется |
+|---|---|---|---|---|
+| **O-01** | Прибор-счётчик структуры `uPagePool` на загрузке этажа (`uniform`, `airOnly`, `twoMat`, `multiMat`) | `src/render/voxel_mirror.cpp` | 100% видимость корня `+960 MiB` на F4 | Вывод `[mirror] pages: used=... uniform=...` в `--shot` логе |
+| **O-02** | Автоматический схлоп однородных занятых страниц (`collapse_uniform`) ДО загрузки на GPU | `src/render/voxel_mirror.cpp` (или запрос-хук `SubField` с владельцем) | **`-600..-800 MiB`** на `F4 Padic`, 0 визуальных отличий | Побитовое сравнение `--shot` ДО/ПОСЛЕ + `[report]` VRAM |
+| **O-03** | Выравнивание границ материалов в `padic_gen.cpp` (уменьшение дробления макроклеток на стыках) | `src/game/floors/padic/padic_gen.cpp` | Доп. **`-100..-200 MiB`** на `F4 Padic` | `[report]` VRAM F4 `<= 1000 MiB` на 2K |
+| **O-04** | Плавный шаг роста `fit_pool_` (`32 MiB` вместо `2×`) + `vkFreeMemory` ДО новой аллокации при `keep=false` | `src/render/voxel_mirror.cpp` | Снос двойного пика `512+1024 MiB` на переходе этажа | `[report]` и тест 10 поездок на лифте без скачков кучи 0 |
+| **O-05** | Аудит и перевод `uPagePool` на упаковку `1 байт/субвоксель` (4×`uint8` в `uint32`, `512 Б/стр.`) | `src/render/voxel_mirror.cpp`, `shaders/raymarch.frag` | Ещё **`2×` сжатие** `page-pool` на всех этажах | `medium_test` + `world_test` + `--shot` паритет |
+| **O-06** | Автопрофиль `GpuVramProfile` на `VK_EXT_memory_budget` с учётом уже занятой ОС памяти `usageBytes` | `src/render/vk_device.{h,cpp}`, `src/app/main.cpp` | Автовыбор `1K` на 4 ГБ GPU и `512` на 2 ГБ GPU | Лог `[gpu] budget=... free=... -> auto tex_mip_skip=...` |
+| **O-07** | Каскадный OOM-откат в `MaterialTextures::load_material_textures` (`2K → 1K → 512 → proc`) | `src/render/material_textures.cpp` | `0` крашей на нехватке VRAM | Искусственный лимит в тесте/инъекции OOM → плавный откат |
+| **O-08** | Горячая перезагрузка текстур `materialTex.reload(newMipSkip)` из меню настроек без рестарта игры | `src/render/material_textures.{h,cpp}`, `src/app/settings_ui.cpp`, `src/app/main.cpp` | Переключение `2K/1K/512` за `< 0.5 с` на лету | Переключение туда-обратно 5 раз: `0` утечек в `[report]` |
+| **O-09** | Человекопонятный индикатор видеопамяти в `settings_ui.cpp` (`Авто / 2K / 1K / 512` + `Занято X из Y МБ`) | `src/app/settings_ui.cpp`, `src/app/ui_cfg.*` | 0 дев-жаргона, наглядный контроль VRAM | Скриншот меню настроек |
+| **O-10** | Упаковка `LightGridCell` на `uint16_t` (`256 Б → 128 Б`, 1 кэш-линия GPU) | `src/render/gpu_light_grid.{h,cpp}`, `shaders/light_grid.comp`, `shaders/volumetric_fog.glsl` | **`-64 MiB` VRAM** + **`+8..15%`** скорость света | `[report]` `light-grid-ssbo=32 MiB`, `[gpu-shot]` |
+| **O-11** | Разделение `staticInstBuf_` и `dynInstBuf_[2]` + динамический рост `culledInstBuf_[2]` в `PropPass` | `src/render/prop_pass.{h,cpp}`, `src/render/gpu_cull_pass.*` | **`-55..59 MiB` VRAM** (`64 → ~5 MiB`) | `[report]` на F4/F5/F6 + проверка переполнения |
+| **O-12** | Ленивый рост `stain-pool` с `2 MiB` (шаг `4 MiB`) вместо фиксированных `32 MiB` | `src/render/voxel_mirror.{h,cpp}` | **`-30 MiB` VRAM** на старте | `[report]` + боевой тест с 500 пятнами крови/грязи |
+| **O-13** | Временный большой `staging` на загрузке этажа + постоянный `2 MiB` в бою | `src/render/voxel_mirror.{h,cpp}` | **`-22 MiB` VRAM** постоянно | `[report]` + проверка `carve`/разрушения стен |
+| **O-14** | Генерация мип-цепочки в `BodyAtlas` (убирает шиммер трафаретов на ящиках/одежде вдали) | `src/render/body_atlas.cpp` | Выше чёткость вдали, `< +3 MiB` | Сравнение `f4_padic_room_items` и `f6_weapons_gear` вдали |
+| **O-15** | Аудит `mem_tally`/`mem_untally` на 10 ресайзах окна + 10 поездках лифта | `src/render/vk_renderer.cpp`, `src/render/mem_tally.cpp` | `delta <= 0.5 MiB` (0 утечек) | Лог `[report]` до и после 10 циклов |
+| **O-16** | Детальный профайл первых 5 кадров этажа (`[prof]` разбивка 116–274 мс пика) | `src/app/main.cpp` | Точное имя функции-виновника фриза | Вывод `[floor-load]` в stderr |
+| **O-17** | Тайм-слайсинг первичного прогрева `VoxelMirror` (32 м сразу, остальное за 10 кадров) + экран лифта | `src/render/voxel_mirror.cpp`, `src/app/main.cpp` | Пик `274 ms → <= 20 ms`, `drop 5 → 0` | `[cpu-shot]` в `capture_showcase.py` |
+| **O-18** | Устранение `[medium] rb window: 8245 > 8192` в `padic_gen.cpp` (выравнивание спавна воды/осыпи) | `src/game/floors/padic/padic_gen.cpp` | `0` предупреждений `[medium]` на F4 | `f4_padic_corridor.stderr.log` |
+| **O-19** | Настройки «Дальность тумана» (`64/96/128 м`) и «Объёмный свет» (`Выс/Сред/Мин`) | `src/app/settings_ui.cpp`, `src/app/main.cpp`, `shaders/volumetric_fog.glsl` | `+35–45%` FPS на GTX 1050 Ti / Steam Deck | Замер `[gpu-shot] world` на 64/96/128 м |
+| **O-20** | Автоматический `soak`-прогон: 20 переходов лифта + 30 мин непрерывной симуляции | `tools/capture_showcase.py` (`--soak-lifts`) | 0 крашей, 0 утечек VRAM/RAM, `p99 < 16 ms` | Итоговый отчёт в коммите релиза |
