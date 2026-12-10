@@ -23,7 +23,7 @@ struct ZonePartition {
     std::vector<RoomId> at;      // kMacroCells, u16; kNoRoom = толща
     std::uint32_t cells = 0;
 
-    bool built() const { return zones != 0 && !at.empty(); }
+    bool built() const { return zones != 0 && at.size() >= kMacroCells; }
     RoomId cell(int x, int y, int z) const;
 };
 
@@ -37,7 +37,11 @@ struct ZoneGraph {
     std::vector<RoomId> nbr;            // offset[Z] элементов, RoomId как есть
     std::vector<std::uint16_t> cost;    // offset[Z] весов ребра (>= 1); пуст -> 1
 
-    bool built() const { return zones != 0 && offset.size() == zones + 1u; }
+    bool built() const {
+        return zones != 0 &&
+               offset.size() == static_cast<std::size_t>(zones) + 1u &&
+               offset[zones] <= nbr.size();
+    }
 
     // Соседки зоны `z` (нулевой индекс) — непрерывный диапазон.
     const RoomId* begin(std::uint32_t z) const {
@@ -48,6 +52,9 @@ struct ZoneGraph {
         return offset[z + 1] - offset[z];
     }
     std::uint16_t edge_cost(std::uint32_t z, std::uint32_t slot) const {
+        if (z >= zones || offset.size() <= static_cast<std::size_t>(z) + 1u ||
+            slot >= offset[z + 1u] - offset[z])
+            return 1u;
         const std::size_t idx = static_cast<std::size_t>(offset[z]) + slot;
         return idx < cost.size() ? cost[idx] : 1u;
     }
@@ -89,23 +96,35 @@ struct ZoneDist {
                sectorPortal.size() == sectorOffset[sectors];
     }
     std::uint16_t sector_dist(std::uint16_t sA, std::uint16_t sB) const {
+        if (sA >= sectors || sB >= sectors || sectorDistId.size() != sectors)
+            return kZoneUnreachable;
         if (sA == sB) return 0u;
         const std::uint16_t dA = sectorDistId[sA];
         const std::uint16_t dB = sectorDistId[sB];
-        if (dA == kZoneUnreachable || dB == kZoneUnreachable)
+        if (dA == kZoneUnreachable || dB == kZoneUnreachable ||
+            dA >= distSectors || dB >= distSectors)
             return kZoneUnreachable;
-        return sectorDist[static_cast<std::size_t>(dA) * distSectors + dB];
+        const std::size_t idx = static_cast<std::size_t>(dA) * distSectors + dB;
+        return idx < sectorDist.size() ? sectorDist[idx] : kZoneUnreachable;
     }
     std::uint16_t at(std::uint32_t from, std::uint32_t to) const {
+        if (from >= zones || to >= zones || sectorOf.size() != zones)
+            return kZoneUnreachable;
         if (from == to) return 0u;
         const std::uint16_t sA = sectorOf[from];
         const std::uint16_t sB = sectorOf[to];
+        if (sA >= sectors || sB >= sectors) return kZoneUnreachable;
         if (sA == sB) {
+            if (sA >= sectorSize.size() || sA >= intraOffset.size() ||
+                localIdx.size() != zones)
+                return kZoneUnreachable;
             const std::uint32_t sz = sectorSize[sA];
-            const std::uint32_t off = intraOffset[sA];
-            return intraDist[off + static_cast<std::size_t>(localIdx[from]) * sz +
-                             localIdx[to]];
+            const std::size_t idx =
+                static_cast<std::size_t>(intraOffset[sA]) +
+                static_cast<std::size_t>(localIdx[from]) * sz + localIdx[to];
+            return idx < intraDist.size() ? intraDist[idx] : kZoneUnreachable;
         }
+        if (borderDist.size() != zones) return kZoneUnreachable;
         const std::uint16_t sd = sector_dist(sA, sB);
         if (sd == kZoneUnreachable) return kZoneUnreachable;
         const std::uint32_t est = static_cast<std::uint32_t>(borderDist[from]) +
@@ -158,12 +177,16 @@ struct ZoneFlow {
     std::vector<std::uint8_t> dir; // planes × kMacroCells
     std::vector<std::uint8_t> home; // kMacroCells или пусто = шага к комнате нет
 
-    bool built() const { return planes != 0 && !dir.empty(); }
+    bool built() const {
+        return planes != 0 &&
+               dir.size() >= static_cast<std::size_t>(planes) * kMacroCells;
+    }
     std::uint8_t at(int slot, std::size_t cell) const {
         if (slot < 0 || static_cast<std::uint32_t>(slot) >= planes ||
             cell >= kMacroCells)
             return kZoneFlowNone;
-        return dir[static_cast<std::size_t>(slot) * kMacroCells + cell];
+        const std::size_t idx = static_cast<std::size_t>(slot) * kMacroCells + cell;
+        return idx < dir.size() ? dir[idx] : kZoneFlowNone;
     }
     std::uint8_t home_at(std::size_t cell) const {
         return cell < home.size() ? home[cell] : kZoneFlowNone;

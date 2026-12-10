@@ -104,7 +104,9 @@ bool sector_connected_without(const ZoneGraph& g,
     for (std::size_t h = 0; h < bfsQ.size(); ++h) {
         const std::uint32_t u = bfsQ[h];
         for (const RoomId* it = g.begin(u); it != g.end(u); ++it) {
-            const std::uint32_t v = static_cast<std::uint32_t>(*it) - 1u;
+            const RoomId nb = *it;
+            if (nb == kNoRoom || nb > g.zones) continue;
+            const std::uint32_t v = static_cast<std::uint32_t>(nb) - 1u;
             if (v == dropV || secId[v] != t || stamp[v] == curStamp) continue;
             stamp[v] = curStamp;
             bfsQ.push_back(v);
@@ -151,7 +153,9 @@ std::uint32_t partition_zone_graph(const ZoneGraph& g,
         for (std::size_t h = 0; h < comp.size(); ++h) {
             const std::uint32_t u = comp[h];
             for (const RoomId* it = g.begin(u); it != g.end(u); ++it) {
-                const std::uint32_t v = static_cast<std::uint32_t>(*it) - 1u;
+                const RoomId nb = *it;
+                if (nb == kNoRoom || nb > Z) continue;
+                const std::uint32_t v = static_cast<std::uint32_t>(nb) - 1u;
                 if (!compVisited[v]) {
                     compVisited[v] = 1u;
                     comp.push_back(v);
@@ -202,7 +206,9 @@ std::uint32_t partition_zone_graph(const ZoneGraph& g,
                 ++checked;
                 std::uint32_t freeDeg = 0;
                 for (const RoomId* it = g.begin(cand); it != g.end(cand); ++it) {
-                    if (secId[static_cast<std::uint32_t>(*it) - 1u] == UINT32_MAX)
+                    const RoomId nb = *it;
+                    if (nb == kNoRoom || nb > Z) continue;
+                    if (secId[static_cast<std::uint32_t>(nb) - 1u] == UINT32_MAX)
                         ++freeDeg;
                 }
                 if (freeDeg < bestDeg) {
@@ -231,8 +237,9 @@ std::uint32_t partition_zone_graph(const ZoneGraph& g,
                 const std::uint32_t deg = g.degree(u);
                 for (std::uint32_t slot = 0; slot < deg; ++slot) {
                     if (safeOnly && g.edge_cost(u, slot) > 1u) continue;
-                    const std::uint32_t v =
-                        static_cast<std::uint32_t>(g.begin(u)[slot]) - 1u;
+                    const RoomId nb = g.begin(u)[slot];
+                    if (nb == kNoRoom || nb > Z) continue;
+                    const std::uint32_t v = static_cast<std::uint32_t>(nb) - 1u;
                     if (secId[v] != UINT32_MAX) continue;
                     secId[v] = sid;
                     sq.push_back(v);
@@ -241,7 +248,9 @@ std::uint32_t partition_zone_graph(const ZoneGraph& g,
             }
             for (std::uint32_t u : sq) {
                 for (const RoomId* it = g.begin(u); it != g.end(u); ++it) {
-                    const std::uint32_t v = static_cast<std::uint32_t>(*it) - 1u;
+                    const RoomId nb = *it;
+                    if (nb == kNoRoom || nb > Z) continue;
+                    const std::uint32_t v = static_cast<std::uint32_t>(nb) - 1u;
                     if (secId[v] == UINT32_MAX && !inFrontier[v]) {
                         inFrontier[v] = 1u;
                         frontier.push_back(v);
@@ -268,8 +277,10 @@ std::uint32_t partition_zone_graph(const ZoneGraph& g,
                 for (std::uint32_t u : secVerts[s]) {
                     const std::uint32_t deg = g.degree(u);
                     for (std::uint32_t slot = 0; slot < deg; ++slot) {
+                        const RoomId nb = g.begin(u)[slot];
+                        if (nb == kNoRoom || nb > Z) continue;
                         const std::uint32_t t =
-                            secId[static_cast<std::uint32_t>(g.begin(u)[slot]) - 1u];
+                            secId[static_cast<std::uint32_t>(nb) - 1u];
                         if (t == s || t < firstSec || t >= endSec) continue;
                         const std::size_t tz = secVerts[t].size();
                         if (tz == 0u || sz + tz > maxK) continue;
@@ -303,7 +314,9 @@ std::uint32_t partition_zone_graph(const ZoneGraph& g,
                 std::size_t bestTSize = secVerts[s].size() + 1u;
                 for (std::uint32_t u : secVerts[s]) {
                     for (const RoomId* it = g.begin(u); it != g.end(u); ++it) {
-                        const std::uint32_t v = static_cast<std::uint32_t>(*it) - 1u;
+                        const RoomId nb = *it;
+                        if (nb == kNoRoom || nb > Z) continue;
+                        const std::uint32_t v = static_cast<std::uint32_t>(nb) - 1u;
                         const std::uint32_t t = secId[v];
                         if (t == s || t < firstSec || t >= endSec) continue;
                         const std::size_t tz = secVerts[t].size();
@@ -339,7 +352,7 @@ std::uint32_t partition_zone_graph(const ZoneGraph& g,
     const std::uint32_t totalS = static_cast<std::uint32_t>(secVerts.size());
     std::vector<std::uint8_t> secBusy;
     struct MergeCand {
-        std::uint32_t prod;
+        std::uint64_t prod;
         std::uint32_t sum;
         std::uint32_t a;
         std::uint32_t b;
@@ -359,14 +372,18 @@ std::uint32_t partition_zone_graph(const ZoneGraph& g,
                 if (sz == 0u) continue;
                 for (std::uint32_t u : secVerts[s]) {
                     for (const RoomId* it = g.begin(u); it != g.end(u); ++it) {
+                        const RoomId nb = *it;
+                        if (nb == kNoRoom || nb > Z) continue;
                         const std::uint32_t t =
-                            secId[static_cast<std::uint32_t>(*it) - 1u];
+                            secId[static_cast<std::uint32_t>(nb) - 1u];
                         if (t <= s || secIsIsolated[t]) continue;
                         const std::uint32_t tz =
                             static_cast<std::uint32_t>(secVerts[t].size());
                         if (tz == 0u || sz + tz > capSum) continue;
-                        if (2u * sz * tz >= 2u * liveSec - 1u) continue;
-                        cands.push_back(MergeCand{sz * tz, sz + tz, s, t});
+                        const std::uint64_t prod =
+                            static_cast<std::uint64_t>(sz) * tz;
+                        if (2ull * prod >= 2ull * liveSec - 1ull) continue;
+                        cands.push_back(MergeCand{prod, sz + tz, s, t});
                     }
                 }
             }
@@ -388,7 +405,9 @@ std::uint32_t partition_zone_graph(const ZoneGraph& g,
                 const std::uint32_t tz =
                     static_cast<std::uint32_t>(secVerts[c.b].size());
                 if (sz + tz > capSum) continue;
-                if (2u * sz * tz >= 2u * liveSec - 1u) continue;
+                if (2ull * static_cast<std::uint64_t>(sz) * tz >=
+                    2ull * liveSec - 1ull)
+                    continue;
                 std::uint32_t keep = c.a;
                 std::uint32_t drop = c.b;
                 if (tz > sz) std::swap(keep, drop);
@@ -420,8 +439,10 @@ std::uint32_t partition_zone_graph(const ZoneGraph& g,
                 std::size_t bestTSize = secVerts[s].size() + 2u;
                 for (std::uint32_t u : secVerts[s]) {
                     for (const RoomId* it = g.begin(u); it != g.end(u); ++it) {
+                        const RoomId nb = *it;
+                        if (nb == kNoRoom || nb > Z) continue;
                         const std::uint32_t v =
-                            static_cast<std::uint32_t>(*it) - 1u;
+                            static_cast<std::uint32_t>(nb) - 1u;
                         const std::uint32_t t = secId[v];
                         if (t == s) continue;
                         const std::size_t tz = secVerts[t].size();
@@ -506,7 +527,9 @@ void bake_zone_home(const FloorRooms& fr, const ZonePartition& part,
                     const ClearanceField& oracle, int size, GravityRegime gravity,
                     ZoneFlow& out) {
     out.home.clear();
-    if (!part.built() || fr.roomAt.size() != part.at.size()) return;
+    if (!part.built() || !oracle.built() || size <= 0 ||
+        fr.roomAt.size() < kMacroCells || part.at.size() < kMacroCells)
+        return;
     out.home.assign(kMacroCells, kZoneFlowNone);
     std::vector<std::uint32_t> q, next;
     q.reserve(1u << 16);
@@ -530,6 +553,7 @@ void bake_zone_home(const FloorRooms& fr, const ZonePartition& part,
 } // namespace
 
 RoomId ZonePartition::cell(int x, int y, int z) const {
+    if (at.size() < kMacroCells) return kNoRoom;
     return at[macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z))];
 }
 
@@ -537,24 +561,30 @@ void bake_zone_partition(const FloorRooms& fr, const ClearanceField& oracle, int
                          GravityRegime gravity, ZonePartition& out) {
     (void)gravity; // раздутие о гравитации не знает: касание её не спрашивает
     out = ZonePartition{};
-    if (fr.roomAt.empty() || fr.empty()) return;
+    if (!oracle.built() || size <= 0 || fr.roomAt.size() < kMacroCells ||
+        fr.empty() || fr.size() >= kZoneUnreachable)
+        return;
     out.zones = static_cast<std::uint32_t>(fr.size());
     out.at.assign(kMacroCells, kNoRoom);
     RoomId* at = out.at.data();
 
     std::vector<std::uint32_t> q;
-    q.reserve(kMacroCells);
+    q.reserve(1u << 16);
     // Семена тоже проходят касание: объявленная клетка посреди воздуха — не место, тело из неё упадёт
     for (std::size_t i = 0; i < kMacroCells; ++i) {
-        if (fr.roomAt[i] == kNoRoom) continue;
+        const RoomId rid = fr.roomAt[i];
+        if (rid == kNoRoom || rid > out.zones) continue;
         const int x = static_cast<int>(i % kMacroDim);
         const int y = static_cast<int>((i / kMacroDim) % kMacroDim);
         const int z = static_cast<int>(i / (kMacroDim * kMacroDim));
         if (!oracle.touching(x, y, z, size)) continue;
-        at[i] = fr.roomAt[i];
+        at[i] = rid;
         q.push_back(static_cast<std::uint32_t>(i));
     }
-    if (q.empty()) return;
+    if (q.empty()) {
+        out = ZonePartition{};
+        return;
+    }
 
     const int W = kMacroDim;
     for (std::size_t head = 0; head < q.size(); ++head) {
@@ -582,7 +612,9 @@ void bake_zone_graph(const ZonePartition& part, const ClearanceField& oracle, in
                      ZoneGraph& out, GravityRegime gravity) {
     out = ZoneGraph{};
     const std::size_t zones = part.zones;
-    if (!part.built()) return;
+    if (!part.built() || !oracle.built() || size <= 0 ||
+        part.at.size() < kMacroCells)
+        return;
     // Кап u16 как у RoomId: зона 65536 молча свернулась бы в 0 = kNoRoom
     if (zones >= kZoneUnreachable) return; // не бейкуем ложь; вызывающий увидит !built()
     out.zones = static_cast<std::uint32_t>(zones);
@@ -594,13 +626,13 @@ void bake_zone_graph(const ZonePartition& part, const ClearanceField& oracle, in
         for (int y = 0; y < kMacroDim; ++y)
             for (int x = 0; x < kMacroDim; ++x) {
                 const RoomId a = zoneOf[macro_index(x, y, z)];
-                if (a == kNoRoom) continue;
+                if (a == kNoRoom || a > zones) continue;
                 for (int axis = 0; axis < 3; ++axis) {
                     const int nx = axis == 0 ? wrap_macro(x + 1) : x;
                     const int ny = axis == 1 ? wrap_macro(y + 1) : y;
                     const int nz = axis == 2 ? wrap_macro(z + 1) : z;
                     const RoomId b = zoneOf[macro_index(nx, ny, nz)];
-                    if (b == kNoRoom || b == a) continue;
+                    if (b == kNoRoom || b == a || b > zones) continue;
                     if (oracle.at(x, y, z, 2 * axis + 1) < size) continue;
                     const std::uint16_t edgeCost = face_transition_cost(
                         oracle, x, y, z, nx, ny, nz, size, gravity);
@@ -670,8 +702,15 @@ void bake_zone_dist(const ZoneGraph& g, ZoneDist& out, int threads,
     out.intraOffset.assign(S + 1u, 0u);
     for (std::uint32_t s = 0; s < S; ++s) {
         const std::uint32_t sz = out.sectorSize[s];
+        const std::uint64_t nextIntra =
+            static_cast<std::uint64_t>(out.intraOffset[s]) +
+            static_cast<std::uint64_t>(sz) * sz;
+        if (nextIntra > UINT32_MAX) {
+            out = ZoneDist{};
+            return;
+        }
         secVertOff[s + 1u] = secVertOff[s] + sz;
-        out.intraOffset[s + 1u] = out.intraOffset[s] + sz * sz;
+        out.intraOffset[s + 1u] = static_cast<std::uint32_t>(nextIntra);
     }
     std::vector<std::uint32_t> secVerts(Z, 0u);
     for (std::uint32_t z = 0; z < Z; ++z) {
@@ -687,13 +726,14 @@ void bake_zone_dist(const ZoneGraph& g, ZoneDist& out, int threads,
         const std::uint16_t sU = out.sectorOf[u];
         const std::uint32_t deg = g.degree(u);
         for (std::uint32_t slot = 0; slot < deg; ++slot) {
-            const std::uint32_t v =
-                static_cast<std::uint32_t>(g.begin(u)[slot]) - 1u;
+            const RoomId nb = g.begin(u)[slot];
+            if (nb == kNoRoom || nb > Z) continue;
+            const std::uint32_t v = static_cast<std::uint32_t>(nb) - 1u;
             const std::uint16_t sV = out.sectorOf[v];
             if (sU == sV) continue;
             isBorder[u] = 1u;
-            edges.push_back(SectorEdge{sU, sV, g.edge_cost(u, slot),
-                                       static_cast<RoomId>(u + 1u)});
+            const std::uint16_t ec = std::max<std::uint16_t>(1u, g.edge_cost(u, slot));
+            edges.push_back(SectorEdge{sU, sV, ec, static_cast<RoomId>(u + 1u)});
         }
     }
     std::sort(edges.begin(), edges.end(),
@@ -729,7 +769,7 @@ void bake_zone_dist(const ZoneGraph& g, ZoneDist& out, int threads,
     out.borderDist.assign(Z, 0u);
     parallel_for(
         static_cast<int>(S),
-        [&g, &out, &secVertOff, &secVerts, &isBorder, cancel](int si) {
+        [&g, &out, &secVertOff, &secVerts, &isBorder, cancel, Z](int si) {
             if (cancel != nullptr && cancel->load(std::memory_order_relaxed))
                 return;
             const std::uint32_t s = static_cast<std::uint32_t>(si);
@@ -753,12 +793,12 @@ void bake_zone_dist(const ZoneGraph& g, ZoneDist& out, int threads,
                     if (cur.dist > row[out.localIdx[cur.node]]) continue;
                     const std::uint32_t deg = g.degree(cur.node);
                     for (std::uint32_t slot = 0; slot < deg; ++slot) {
-                        const std::uint32_t v =
-                            static_cast<std::uint32_t>(g.begin(cur.node)[slot]) -
-                            1u;
+                        const RoomId nb = g.begin(cur.node)[slot];
+                        if (nb == kNoRoom || nb > Z) continue;
+                        const std::uint32_t v = static_cast<std::uint32_t>(nb) - 1u;
                         if (out.sectorOf[v] != s) continue;
                         const std::uint32_t raw =
-                            cur.dist + g.edge_cost(cur.node, slot);
+                            cur.dist + std::max<std::uint16_t>(1u, g.edge_cost(cur.node, slot));
                         const std::uint16_t nd =
                             raw >= kZoneUnreachable
                                 ? static_cast<std::uint16_t>(kZoneUnreachable - 1u)
@@ -798,11 +838,12 @@ void bake_zone_dist(const ZoneGraph& g, ZoneDist& out, int threads,
                 if (cur.dist > out.borderDist[cur.node]) continue;
                 const std::uint32_t deg = g.degree(cur.node);
                 for (std::uint32_t slot = 0; slot < deg; ++slot) {
-                    const std::uint32_t v =
-                        static_cast<std::uint32_t>(g.begin(cur.node)[slot]) - 1u;
+                    const RoomId nb = g.begin(cur.node)[slot];
+                    if (nb == kNoRoom || nb > Z) continue;
+                    const std::uint32_t v = static_cast<std::uint32_t>(nb) - 1u;
                     if (out.sectorOf[v] != s) continue;
                     const std::uint32_t raw =
-                        cur.dist + g.edge_cost(cur.node, slot);
+                        cur.dist + std::max<std::uint16_t>(1u, g.edge_cost(cur.node, slot));
                     const std::uint16_t nd =
                         raw >= kZoneUnreachable
                             ? static_cast<std::uint16_t>(kZoneUnreachable - 1u)
@@ -816,6 +857,10 @@ void bake_zone_dist(const ZoneGraph& g, ZoneDist& out, int threads,
             }
         },
         threads);
+    if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) {
+        out = ZoneDist{};
+        return;
+    }
 
     out.sectorDistId.assign(S, kZoneUnreachable);
     std::vector<std::uint16_t> connSectors;
@@ -872,6 +917,10 @@ void bake_zone_dist(const ZoneGraph& g, ZoneDist& out, int threads,
                 }
             },
             threads);
+        if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) {
+            out = ZoneDist{};
+            return;
+        }
     }
 }
 
@@ -902,6 +951,7 @@ RoomId zone_next(const ZoneGraph& g, const ZoneDist& dist, RoomId from,
         const std::uint32_t deg = g.degree(f);
         for (std::uint32_t slot = 0; slot < deg; ++slot) {
             const RoomId nb = g.begin(f)[slot];
+            if (nb == kNoRoom || nb > g.zones || nb > dist.zones) continue;
             const std::uint32_t n = static_cast<std::uint32_t>(nb) - 1u;
             if (dist.sectorOf[n] != sA) continue;
             const std::uint16_t d =
@@ -933,6 +983,7 @@ RoomId zone_next(const ZoneGraph& g, const ZoneDist& dist, RoomId from,
         const std::uint32_t deg = g.degree(f);
         for (std::uint32_t slot = 0; slot < deg; ++slot) {
             const RoomId nb = g.begin(f)[slot];
+            if (nb == kNoRoom || nb > g.zones || nb > dist.zones) continue;
             const std::uint32_t n = static_cast<std::uint32_t>(nb) - 1u;
             const std::uint16_t sN = dist.sectorOf[n];
             if (sN == sA) continue;
@@ -953,6 +1004,7 @@ RoomId zone_next(const ZoneGraph& g, const ZoneDist& dist, RoomId from,
     // 2б. Иначе идём внутри sA к каноническому порталу portal(sA, sNext),
     //     где sectorEdgeCost + sectorDist == sd.
     RoomId portal = kNoRoom;
+    std::uint16_t portalNextSec = kZoneUnreachable;
     const std::uint32_t eBeg = dist.sectorOffset[sA];
     const std::uint32_t eEnd = dist.sectorOffset[sA + 1u];
     for (std::uint32_t e = eBeg; e < eEnd; ++e) {
@@ -963,12 +1015,30 @@ RoomId zone_next(const ZoneGraph& g, const ZoneDist& dist, RoomId from,
                 kZoneUnreachable - 1u,
                 static_cast<std::uint32_t>(nsd) + dist.sectorEdgeCost[e]) == sd) {
             portal = dist.sectorPortal[e];
+            portalNextSec = sN;
             break;
         }
     }
-    if (portal == kNoRoom) return kNoRoom;
+    if (portal == kNoRoom || portal > dist.zones) return kNoRoom;
 
     const std::uint32_t p = static_cast<std::uint32_t>(portal) - 1u;
+    if (p == f && portalNextSec != kZoneUnreachable) {
+        RoomId bestExit = kNoRoom;
+        std::uint16_t bestCost = UINT16_MAX;
+        const std::uint32_t deg = g.degree(f);
+        for (std::uint32_t slot = 0; slot < deg; ++slot) {
+            const RoomId nb = g.begin(f)[slot];
+            if (nb == kNoRoom || nb > g.zones || nb > dist.zones) continue;
+            const std::uint32_t n = static_cast<std::uint32_t>(nb) - 1u;
+            if (dist.sectorOf[n] != portalNextSec) continue;
+            const std::uint16_t ec = g.edge_cost(f, slot);
+            if (bestExit == kNoRoom || ec < bestCost) {
+                bestCost = ec;
+                bestExit = nb;
+            }
+        }
+        return bestExit;
+    }
     const std::uint32_t sz = dist.sectorSize[sA];
     const std::uint32_t off = dist.intraOffset[sA];
     const std::uint16_t locP = dist.localIdx[p];
@@ -982,6 +1052,7 @@ RoomId zone_next(const ZoneGraph& g, const ZoneDist& dist, RoomId from,
     const std::uint32_t deg = g.degree(f);
     for (std::uint32_t slot = 0; slot < deg; ++slot) {
         const RoomId nb = g.begin(f)[slot];
+        if (nb == kNoRoom || nb > g.zones || nb > dist.zones) continue;
         const std::uint32_t n = static_cast<std::uint32_t>(nb) - 1u;
         if (dist.sectorOf[n] != sA) continue;
         const std::uint16_t d =
@@ -1015,7 +1086,9 @@ void bake_zone_flow(const ZonePartition& part, const ZoneGraph& g,
                     const ClearanceField& oracle, int size, GravityRegime gravity,
                     ZoneFlow& out) {
     out = ZoneFlow{};
-    if (!part.built() || !g.built()) return;
+    if (!part.built() || !g.built() || !oracle.built() || size <= 0 ||
+        part.at.size() < kMacroCells || part.zones != g.zones)
+        return;
     const std::uint32_t Z = g.zones;
 
     // Плоскостей — ровно максимальная степень зоны (k-е поля разных зон не пересекаются).
@@ -1029,18 +1102,24 @@ void bake_zone_flow(const ZonePartition& part, const ZoneGraph& g,
     // Клетки по зонам, CSR: обход зоны обязан стоить размер ЗОНЫ, а не размер
     // тора, — иначе бейк стал бы Z × 2M и съел бы весь смысл обрезки.
     std::vector<std::uint32_t> cellOff(Z + 1, 0);
-    for (std::size_t i = 0; i < kMacroCells; ++i)
-        if (part.at[i] != kNoRoom) ++cellOff[part.at[i] - 1 + 1];
+    for (std::size_t i = 0; i < kMacroCells; ++i) {
+        const RoomId rid = part.at[i];
+        if (rid != kNoRoom && rid <= Z) ++cellOff[rid];
+    }
     for (std::uint32_t z = 1; z <= Z; ++z) cellOff[z] += cellOff[z - 1];
     std::vector<std::uint32_t> cellsOf(cellOff[Z]);
     {
         std::vector<std::uint32_t> cur(cellOff.begin(), cellOff.end() - 1);
-        for (std::size_t i = 0; i < kMacroCells; ++i)
-            if (part.at[i] != kNoRoom)
-                cellsOf[cur[part.at[i] - 1]++] = static_cast<std::uint32_t>(i);
+        for (std::size_t i = 0; i < kMacroCells; ++i) {
+            const RoomId rid = part.at[i];
+            if (rid != kNoRoom && rid <= Z)
+                cellsOf[cur[rid - 1u]++] = static_cast<std::uint32_t>(i);
+        }
     }
 
     const int W = kMacroDim;
+    const GravityFrame gf = regime_frame(gravity);
+    const int gravAxis = gf.pull ? gf.axis : -1;
     std::vector<std::uint32_t> q, next;
     q.reserve(1u << 12);
     next.reserve(1u << 12);
@@ -1057,6 +1136,9 @@ void bake_zone_flow(const ZonePartition& part, const ZoneGraph& g,
                 const int cz = static_cast<int>(c) / (W * W);
                 const int cy = (static_cast<int>(c) / W) % W;
                 const int cx = static_cast<int>(c) % W;
+                int bestD = -1;
+                std::uint16_t bestCost = UINT16_MAX;
+                bool bestVert = true;
                 for (int d = 0; d < 6; ++d) {
                     const int nx = wrap_macro(cx + nav::kNavDir[d][0]);
                     const int ny = wrap_macro(cy + nav::kNavDir[d][1]);
@@ -1065,15 +1147,25 @@ void bake_zone_flow(const ZonePartition& part, const ZoneGraph& g,
                     if (part.at[ni] != target) continue;
                     const std::uint8_t cl = oracle.at(cx, cy, cz, d);
                     if (cl < size) continue;
+                    const std::uint16_t fc = face_transition_cost(
+                        oracle, cx, cy, cz, nx, ny, nz, size, gravity);
+                    const bool vert = (gravAxis >= 0 && (d >> 1) == gravAxis);
+                    if (bestD < 0 || fc < bestCost ||
+                        (fc == bestCost && bestVert && !vert)) {
+                        bestD = d;
+                        bestCost = fc;
+                        bestVert = vert;
+                    }
+                }
+                if (bestD >= 0) {
                     // Направление ПЕРЕХОДА, а не отметка: из этой клетки шаг `d`
                     // уже выводит в целевую зону.
-                    plane[c] = static_cast<std::uint8_t>(d);
+                    plane[c] = static_cast<std::uint8_t>(bestD);
                     // Семя ложится в слой по своей цене — опёртое в текущий, висящее в следующий: иначе порядок ломается
                     if (oracle.supported(cx, cy, cz, size, gravity))
                         q.push_back(c);
                     else
                         next.push_back(c);
-                    break;
                 }
             }
             flood_toward(plane, q, next, part.at.data(), oracle, size, gravity);
@@ -1170,7 +1262,9 @@ float zone_span_m(const ZonePartition& part) {
 
 std::uint16_t zone_hops_for_metres(const ZonePartition& part, float metres) {
     const float span = zone_span_m(part);
-    if (span <= 0.0f || metres <= 0.0f) return 1;
+    if (!std::isfinite(span) || span <= 0.0f || !std::isfinite(metres) ||
+        metres <= 0.0f)
+        return 1;
     const double hops = static_cast<double>(metres) / static_cast<double>(span);
     // Вверх, а не вниз: бюджет есть ПОТОЛОК времени, и нога чуть длиннее
     // бюджета честнее ноги в ноль прыжков (та была бы «цель — своя зона»).
@@ -1195,7 +1289,10 @@ RoomId zone_pick_near(const ZoneNav& zn, RoomId from, std::uint32_t salt,
         // Шаг зависит от НОМЕРА ШАГА, а не только от соли: иначе блуждание из
         // одной зоны с одной солью топталось бы по одному ребру туда-обратно.
         const std::uint32_t h = hash3(salt, step, kZoneWalkSalt);
-        at = zn.graph.begin(idx)[h % deg];
+        const RoomId nextAt = zn.graph.begin(idx)[h % deg];
+        if (nextAt == kNoRoom || static_cast<std::uint32_t>(nextAt) > zn.graph.zones)
+            break;
+        at = nextAt;
         if (at != from) last = at;
     }
     // Вернулись в себя — отдаём последнюю чужую зону пути. Цель «сам в себе»
@@ -1206,7 +1303,9 @@ RoomId zone_pick_near(const ZoneNav& zn, RoomId from, std::uint32_t salt,
 
 std::uint8_t zone_walk_dir(const ZoneNav& zn, RoomId myZone, RoomId target,
                            int cx, int cy, int cz, int gravityAxis) {
-    if (!zn.built() || myZone == kNoRoom || target == kNoRoom) return kZoneFlowNone;
+    if (!zn.built() || myZone == kNoRoom || target == kNoRoom ||
+        myZone > zn.graph.zones || target > zn.graph.zones)
+        return kZoneFlowNone;
     RoomId curZone = myZone;
     int slot = -1;
     const auto aim = [&]() {
@@ -1227,12 +1326,12 @@ std::uint8_t zone_walk_dir(const ZoneNav& zn, RoomId myZone, RoomId target,
     // перестаёт быть ступенькой, и честнее отказать, чем вести тело в уступ.
     for (int guard = 0; guard <= kSubDim; ++guard) {
         if (d >= kZoneFlowHome) return kZoneFlowNone;
-        if (gravityAxis < 0 || (d >> 1) != gravityAxis) return d; // ходьба тратит
+        if (gravityAxis < 0 || gravityAxis > 2 || (d >> 1) != gravityAxis) return d; // ходьба тратит
         x = wrap_macro(x + nav::kNavDir[d][0]);
         y = wrap_macro(y + nav::kNavDir[d][1]);
         z = wrap_macro(z + nav::kNavDir[d][2]);
         const RoomId steppedZone = zn.part.cell(x, y, z);
-        if (steppedZone == kNoRoom) return d;
+        if (steppedZone == kNoRoom || steppedZone > zn.graph.zones) return d;
         if (steppedZone != curZone) {
             curZone = steppedZone;
             if (!aim()) return d;

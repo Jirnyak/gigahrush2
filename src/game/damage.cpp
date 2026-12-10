@@ -1,6 +1,7 @@
 #include "game/damage.h"
 
 #include <cmath>
+#include <limits>
 
 #include "core/wrap.h"
 #include "ecs/components.h"
@@ -26,16 +27,23 @@ int clamp_resist(std::int8_t resistPct) {
     return r;
 }
 
+bool vec3_finite(const vec3& v) {
+    return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+}
+
 std::int16_t mitigate(std::int16_t raw, std::int8_t resistPct) {
     const int r = clamp_resist(resistPct);
     int out = raw - (raw * r) / 100;
     if (out < 0) out = 0;
+    const int kMax = std::numeric_limits<std::int16_t>::max();
+    if (out > kMax) out = kMax;
     return static_cast<std::int16_t>(out);
 }
 
 } // namespace
 
 float armour_keep(const Registry& reg, Entity target, DamageChannel ch) {
+    if (!reg.valid(target)) return 1.0f;
     const Armour* a = reg.try_get<Armour>(target);
     const std::size_t i = static_cast<std::size_t>(ch);
     if (a == nullptr || i >= kDamageChannels) return 1.0f;
@@ -49,8 +57,21 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                           const StainSink* stain, std::uint64_t tick) {
     DamageResult out;
     if (!reg.valid(target) || raw <= 0) return out;
-    if (reg.all_of<Dead>(target)) return out;  // already scheduled to die
-    if (reg.all_of<GodMode>(target)) return out; // console god mode: untouchable
+    if (reg.any_of<Dead, Corpse, GodMode>(target)) return out;
+
+    // Where the HP lives depends on what the target is, and that is the only
+    // branch: everything above and below is common.
+    std::int16_t* hp = nullptr;
+    NpcId aliveNpc = kInvalidNpc;
+    if (MobRef* m = reg.try_get<MobRef>(target)) {
+        hp = &m->hp;
+    } else if (NpcRef* n = reg.try_get<NpcRef>(target)) {
+        if (npc_ref_current(pool, *n) && pool.alive(n->id)) {
+            hp = &pool.hp(n->id);
+            aliveNpc = n->id;
+        }
+    }
+    if (!hp) return out;  // nothing to damage; `hit` stays false
 
     // Mitigation happens exactly once, here. Nothing downstream sees `raw`.
     std::int16_t dmg = raw;
@@ -63,59 +84,55 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
 
     out.blocked = static_cast<std::int16_t>(raw - dmg);
 
-    if (out.blocked > 0)
-        if (const NpcRef* tn = reg.try_get<NpcRef>(target))
-            if (pool.valid(tn->id))
-                if (const Equipped* teq = reg.try_get<Equipped>(target)) {
-                    if (wear_equipped(pool.inventory(tn->id), *teq, EquipSlot::Armor))
-                        sync_armour(reg, pool, target);
-                }
-
-    // Where the HP lives depends on what the target is, and that is the only
-    // branch: everything above and below is common.
-    std::int16_t* hp = nullptr;
-    if (MobRef* m = reg.try_get<MobRef>(target)) {
-        hp = &m->hp;
-    } else if (NpcRef* n = reg.try_get<NpcRef>(target)) {
-        if (pool.valid(n->id)) hp = &pool.hp(n->id);
-    }
-    if (!hp) return out;  // nothing to damage; `hit` stays false
+    if (out.blocked > 0 && aliveNpc != kInvalidNpc)
+        if (const Equipped* teq = reg.try_get<Equipped>(target)) {
+            if (wear_equipped(pool.inventory(aliveNpc), *teq, EquipSlot::Armor))
+                sync_armour(reg, pool, target);
+        }
 
     out.hit = true;
     const std::int16_t before = *hp;
-    std::int16_t after = static_cast<std::int16_t>(before - dmg);
-    if (after < 0) after = 0;
+    const int afterInt = static_cast<int>(before) - static_cast<int>(dmg);
+    const std::int16_t after =
+        afterInt > 0 ? static_cast<std::int16_t>(afterInt) : std::int16_t{0};
     *hp = after;
 
-    out.applied = static_cast<std::int16_t>(before - after);
+    out.applied = before > after ? static_cast<std::int16_t>(before - after)
+                                 : std::int16_t{0};
 
     if (out.applied > 0 && reg.all_of<Velocity, Transform>(target)) {
         if (reg.valid(source) && reg.all_of<Transform>(source)) {
-            const vec3& srcPos = reg.get<Transform>(source).pos;
-            const vec3& tgtPos = reg.get<Transform>(target).pos;
-            // Toroidal on every axis — the world wraps in z exactly as in x/y
-            // ([AGENTS.md]), and a knockback across the seam must not reverse.
-            vec3 d{wrap_delta_f(srcPos.x, tgtPos.x, kWorldExtent),
-                   wrap_delta_f(srcPos.y, tgtPos.y, kWorldExtent),
-                   wrap_delta_f(srcPos.z, tgtPos.z, kWorldExtent)};
-            if (gravity) {
-                const vec3 g = gravity->at(tgtPos);
-                const float gLen = length(g);
-                if (gLen > 1e-6f) {
-                    // Strip the component along gravity: what is left is the floor plane.
-                    const vec3 up = g * (-1.0f / gLen);
-                    d = d - up * dot(d, up);
+            const Transform& srcTr = reg.get<Transform>(source);
+            const Transform& tgtTr = reg.get<Transform>(target);
+            const vec3& srcPos = srcTr.pos;
+            const vec3& tgtPos = tgtTr.pos;
+            if (srcTr.layer == tgtTr.layer && vec3_finite(srcPos) && vec3_finite(tgtPos)) {
+                // Toroidal on every axis — the world wraps in z exactly as in x/y
+                // ([AGENTS.md]), and a knockback across the seam must not reverse.
+                vec3 d{wrap_delta_f(srcPos.x, tgtPos.x, kWorldExtent),
+                       wrap_delta_f(srcPos.y, tgtPos.y, kWorldExtent),
+                       wrap_delta_f(srcPos.z, tgtPos.z, kWorldExtent)};
+                if (gravity) {
+                    const vec3 g = gravity->at(tgtPos);
+                    const float gLen = length(g);
+                    if (std::isfinite(gLen) && gLen > 1e-6f) {
+                        // Strip the component along gravity: what is left is the floor plane.
+                        const vec3 up = g * (-1.0f / gLen);
+                        d = d - up * dot(d, up);
+                    }
                 }
-            }
-            const float lenSq = dot(d, d);
-            if (lenSq > 0.001f) {
-                const Mass* km = reg.try_get<Mass>(target);
-                const float kmass = km != nullptr && km->kg > 1.0f
-                                        ? km->kg
-                                        : kKnockbackRefMassKg;
-                const float impulse = 2.5f * (kKnockbackRefMassKg / kmass);
-                auto& vel = reg.get<Velocity>(target);
-                vel.v = vel.v + d * (impulse / std::sqrt(lenSq));
+                const float lenSq = dot(d, d);
+                if (std::isfinite(lenSq) && lenSq > 0.001f) {
+                    const Mass* km = reg.try_get<Mass>(target);
+                    const float kmass =
+                        km != nullptr && std::isfinite(km->kg) && km->kg > 1.0f
+                            ? km->kg
+                            : kKnockbackRefMassKg;
+                    const float impulse = 2.5f * (kKnockbackRefMassKg / kmass);
+                    auto& vel = reg.get<Velocity>(target);
+                    if (vec3_finite(vel.v))
+                        vel.v = vel.v + d * (impulse / std::sqrt(lenSq));
+                }
             }
         }
     }
@@ -123,27 +140,30 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
 
     if (tick != kNoTick && out.applied > 0 && source != target && reg.valid(source) &&
         reg.any_of<NpcRef, MobRef>(source))
-        if (const Transform* st = reg.try_get<Transform>(source))
+        if (const Transform* st = reg.try_get<Transform>(source);
+            st != nullptr && vec3_finite(st->pos))
             reg.emplace_or_replace<Offence>(target, Offence{source, st->pos, tick});
 
     const bool bleeds = stain != nullptr && stain->world != nullptr && stain->dirty != nullptr;
     if ((particles || bleeds) && out.applied > 0 && ch != DamageChannel::Psi) {
-        if (const Transform* tt = reg.try_get<Transform>(target)) {
+        if (const Transform* tt = reg.try_get<Transform>(target);
+            tt != nullptr && vec3_finite(tt->pos)) {
             vec3 up{0.0f, 0.0f, 1.0f};
             if (gravity) {
                 const vec3 g = gravity->at(tt->pos);
                 const float gLen = length(g);
-                if (gLen > 1e-6f) up = g * (-1.0f / gLen);
+                if (std::isfinite(gLen) && gLen > 1e-6f) up = g * (-1.0f / gLen);
             }
             vec3 dir = up * 0.45f;
             if (reg.valid(source)) {
-                if (const Transform* st = reg.try_get<Transform>(source)) {
+                if (const Transform* st = reg.try_get<Transform>(source);
+                    st != nullptr && vec3_finite(st->pos)) {
                     vec3 away{wrap_delta_f(st->pos.x, tt->pos.x, kWorldExtent),
                               wrap_delta_f(st->pos.y, tt->pos.y, kWorldExtent),
                               wrap_delta_f(st->pos.z, tt->pos.z, kWorldExtent)};
                     away = away - up * dot(away, up);  // drop the vertical part
                     const float len = length(away);
-                    if (len > 1e-3f) dir = dir + away * (0.8f / len);
+                    if (std::isfinite(len) && len > 1e-3f) dir = dir + away * (0.8f / len);
                 }
             }
             const int n = 2 + out.applied / 3;
@@ -184,16 +204,16 @@ std::int16_t apply_heal(Registry& reg, NpcPool& pool, Entity target, std::int16_
         hp = &m->hp;
         cap = m->maxHp;
     } else if (NpcRef* n = reg.try_get<NpcRef>(target)) {
-        if (pool.valid(n->id)) {
+        if (npc_ref_current(pool, *n) && pool.alive(n->id)) {
             hp = &pool.hp(n->id);
             cap = pool.max_hp(n->id);
         }
     }
     if (hp == nullptr || *hp >= cap) return 0;
-    const std::int16_t room = static_cast<std::int16_t>(cap - *hp);
-    const std::int16_t got = amount < room ? amount : room;
-    *hp = static_cast<std::int16_t>(*hp + got);
-    return got;
+    const int room = static_cast<int>(cap) - static_cast<int>(*hp);
+    const int got = static_cast<int>(amount) < room ? static_cast<int>(amount) : room;
+    *hp = static_cast<std::int16_t>(static_cast<int>(*hp) + got);
+    return static_cast<std::int16_t>(got);
 }
 
 ItemId equipped_armour(const Inventory& inv, const Equipped* eq) {
@@ -215,7 +235,7 @@ ItemId equipped_armour(const Inventory& inv, const Equipped* eq) {
 void sync_armour(Registry& reg, const NpcPool& pool, Entity e) {
     if (!reg.valid(e)) return;
     const NpcRef* n = reg.try_get<NpcRef>(e);
-    if (!n || !pool.valid(n->id)) return;
+    if (!n || !npc_ref_current(pool, *n) || !pool.alive(n->id)) return;
 
     const Equipped* eq = reg.try_get<Equipped>(e);
     const Inventory& inv = pool.inventory(n->id);

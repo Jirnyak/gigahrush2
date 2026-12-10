@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <vector>
 
 #include "core/math.h"
@@ -56,6 +57,10 @@ namespace {
 
 inline float& axis(vec3& v, int a) { return a == 0 ? v.x : (a == 1 ? v.y : v.z); }
 
+inline bool vec3_finite(const vec3& v) {
+    return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+}
+
 vec3 muzzle_point(const vec3& from, const vec3& unitDir, const vec3& sourcePos) {
     // Clearance, not just contact: the hit test is `<=`, and the shot's own first
     // integration step must not walk it back in.
@@ -85,14 +90,14 @@ inline GravityRegime resolve_regime(const GravityField& gf) {
 
 bool entity_health(const Registry& reg, const NpcPool& pool, Entity e,
                    std::int16_t& hp, std::int16_t& maxHp) {
-    if (!reg.valid(e)) return false;
+    if (!reg.valid(e) || reg.all_of<Corpse>(e)) return false;
     if (const MobRef* m = reg.try_get<MobRef>(e)) {
         hp = m->hp;
         maxHp = m->maxHp;
         return true;
     }
     if (const NpcRef* n = reg.try_get<NpcRef>(e)) {
-        if (!pool.valid(n->id)) return false;
+        if (!npc_ref_current(pool, *n)) return false;
         // const_cast: NpcPool's accessors are non-const by design (it is an SoA
         // table meant to be written through), but reading is genuinely const here.
         NpcPool& p = const_cast<NpcPool&>(pool);
@@ -107,13 +112,19 @@ Landing act_land(Registry& reg, NpcPool& pool, ActionId action, Entity target,
                  std::int16_t raw, Entity source, const LandCtx& c) {
     Landing out;
     if (action >= kActionCount) return out;
-    if (target != entt::null && reg.valid(target) && reg.any_of<NpcRef, MobRef>(target) &&
-        !reg.any_of<Dead, Corpse>(target))
-        for (const EffectId id : act_effects(action))
-            if (effect_apply(reg, target, id, c.tick)) {
-                out.effects = true;
-                if (c.boi != nullptr) ++c.boi->effects;
-            }
+    if (target != entt::null && reg.valid(target) &&
+        !reg.any_of<Dead, Corpse, GodMode>(target)) {
+        const bool liveMob = reg.all_of<MobRef>(target);
+        const NpcRef* tn = reg.try_get<const NpcRef>(target);
+        const bool liveNpc =
+            tn != nullptr && npc_ref_current(pool, *tn) && pool.alive(tn->id);
+        if (liveMob || liveNpc)
+            for (const EffectId id : act_effects(action))
+                if (effect_apply(reg, target, id, c.tick)) {
+                    out.effects = true;
+                    if (c.boi != nullptr) ++c.boi->effects;
+                }
+    }
     const DamageChannel ch = kActionChannel[action];
     if (ch >= DamageChannel::Count) return out;
     out.dmg = apply_damage(reg, pool, target, raw, ch, source, c.grid, c.particles, c.gravity,
@@ -139,7 +150,8 @@ Landing act_land(Registry& reg, NpcPool& pool, ActionId action, Entity target,
     if (out.dmg.lethal) {
         if (PlayerMelee* pm = reg.try_get<PlayerMelee>(source)) ++pm->kills;
     } else if (c.bus != nullptr) {
-        if (const NpcRef* v = reg.try_get<const NpcRef>(target); v != nullptr && pool.valid(v->id))
+        if (const NpcRef* v = reg.try_get<const NpcRef>(target);
+            v != nullptr && npc_ref_current(pool, *v) && pool.alive(v->id))
             deed_publish(*c.bus, kVerbStrike, source, npc_handle(v->id, v->gen), c.at, c.tick);
     }
     return out;
@@ -201,15 +213,12 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
         std::uint32_t kind = 0xFFu;
         Inventory spilledInv{};
         if (const NpcRef* n = reg.try_get<NpcRef>(e)) {
-            victim = n->id;
-            if (pool.valid(n->id)) victimHandle = npc_handle(n->id, n->gen);
-            if (pool.valid(n->id)) {
+            if (npc_ref_current(pool, *n) && pool.alive(n->id)) {
+                victim = n->id;
+                victimHandle = npc_handle(n->id, n->gen);
                 Inventory& live = pool.inventory(n->id);
                 spilledInv = live;
-                for (ItemSlot& s : live.slots) {
-                    s.item = kInvalidItem;
-                    s.count = 0;
-                }
+                for (ItemSlot& s : live.slots) s = ItemSlot{};
                 pool.kill(n->id);
             }
         }
@@ -289,10 +298,9 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                 const Transform* bodyTr = reg.try_get<const Transform>(e);
                 const LayerId bodyLayer = bodyTr ? bodyTr->layer : LayerId{0};
                 const vec3 bodyPos = bodyTr ? bodyTr->pos : vec3{0.0f, 0.0f, 0.0f};
-                const float cs = static_cast<float>(kCellSize);
-                const int bx = wrap_macro(static_cast<int>(std::floor(bodyPos.x / cs)));
-                const int by = wrap_macro(static_cast<int>(std::floor(bodyPos.y / cs)));
-                const int bz = wrap_macro(static_cast<int>(std::floor(bodyPos.z / cs)));
+                const int bx = wrap_macro(cell_coord(bodyPos.x));
+                const int by = wrap_macro(cell_coord(bodyPos.y));
+                const int bz = wrap_macro(cell_coord(bodyPos.z));
 
                 auto push_corpse = [&](ItemId id, std::uint16_t count,
                                        std::uint16_t cond) -> std::uint16_t {
@@ -313,9 +321,9 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                         const Transform& ct = reg.get<const Transform>(ce);
                         if (ct.layer != bodyLayer || container_lock(reg, ce) != kNoCond)
                             continue;
-                        const int cx = wrap_macro(static_cast<int>(std::floor(ct.pos.x / cs)));
-                        const int cy = wrap_macro(static_cast<int>(std::floor(ct.pos.y / cs)));
-                        const int cz = wrap_macro(static_cast<int>(std::floor(ct.pos.z / cs)));
+                        const int cx = wrap_macro(cell_coord(ct.pos.x));
+                        const int cy = wrap_macro(cell_coord(ct.pos.y));
+                        const int cz = wrap_macro(cell_coord(ct.pos.z));
                         if (cx != bx || cy != by || cz != bz) continue;
                         Container& c = reg.get<Container>(ce);
                         const std::uint16_t before = left;
@@ -336,7 +344,7 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
             }
 
 
-            reg.emplace<Corpse>(e, corpse);
+            reg.emplace_or_replace<Corpse>(e, corpse);
             reg.emplace_or_replace<Interactable>(
                 e, Interactable{Interactable::Kind::Corpse, true});
 
@@ -371,6 +379,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
     queued.clear();
 
     for (auto e : reg.view<const MobRef, const Transform, Acting>()) {
+        if (reg.any_of<Dead, Corpse>(e)) continue;
         Acting& act = reg.get<Acting>(e);
 
         const Transform& tr = reg.get<const Transform>(e);
@@ -403,19 +412,28 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         const Entity victim = sen->foe;
         if (victim == entt::null || !reg.valid(victim) || reg.any_of<Dead, Corpse>(victim))
             continue;
+        if (const NpcRef* vn = reg.try_get<const NpcRef>(victim);
+            vn != nullptr && !reg.all_of<MobRef>(victim) &&
+            (!npc_ref_current(pool, *vn) || !pool.alive(vn->id)))
+            continue;
         const Transform* vt = reg.try_get<const Transform>(victim);
         if (vt == nullptr || vt->layer != layer) continue;
         const vec3 victimPos = vt->pos;
+        if (!vec3_finite(tr.pos) || !vec3_finite(victimPos)) continue;
 
         // Distances are toroidal.
         const float dx = wrap_delta_f(tr.pos.x, victimPos.x, kWorldExtent);
         const float dy = wrap_delta_f(tr.pos.y, victimPos.y, kWorldExtent);
         const float dz = wrap_delta_f(tr.pos.z, victimPos.z, kWorldExtent);
         const float d2 = dx * dx + dy * dy + dz * dz;
+        if (!std::isfinite(d2)) continue;
 
+        const std::uint16_t scaledDmg =
+            def.dmg == 0 ? std::uint16_t{0} : mob_hp_at_level(def.dmg, mr.level);
         const std::int16_t raw =
-            def.dmg == 0 ? std::int16_t{0}
-                         : static_cast<std::int16_t>(mob_hp_at_level(def.dmg, mr.level));
+            scaledDmg > static_cast<std::uint16_t>(std::numeric_limits<std::int16_t>::max())
+                ? std::numeric_limits<std::int16_t>::max()
+                : static_cast<std::int16_t>(scaledDmg);
 
         // raw > 0 стережёт ветку: удар в 0 apply_damage отвергнет, темп не встанет — очередь каждый тик
         const float reach = static_cast<float>(def.meleeReachMm) * 0.001f;
@@ -455,6 +473,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
 
     std::uint32_t swings = 0;
     for (const Swing& s : queued) {
+        if (!reg.valid(s.mob) || reg.any_of<Dead, Corpse>(s.mob)) continue;
         if (s.ranged) {
             // `gravity` forwarded, the same pointer this pass already hands
             // apply_damage: the lob is solved in the layer's frame, not in Z.
@@ -523,8 +542,8 @@ void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
                       const vec3& to, std::int16_t dmg,
                       float speedMps, Entity source, ActionId action,
                       std::uint8_t projType, const GravityField* gravity) {
-    if (action >= kActionCount) return;
-    float speed = speedMps >= 1.0f ? speedMps : 12.0f;
+    if (action >= kActionCount || !vec3_finite(from) || !vec3_finite(to)) return;
+    float speed = (std::isfinite(speedMps) && speedMps >= 1.0f) ? speedMps : 12.0f;
 
     vec3 up{0.0f, 0.0f, 1.0f};
     // Дефолт для null-поля совпадает с NegZ из GravityField{}: 9.81 м/с^2
@@ -532,7 +551,7 @@ void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
     if (gravity) {
         const vec3 g = gravity->at(from);
         const float gLen = length(g);
-        if (gLen > 1e-6f) {
+        if (std::isfinite(gLen) && gLen > 1e-6f) {
             up = g * (-1.0f / gLen);
             gMag = gLen;
         } else {
@@ -560,6 +579,8 @@ void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
     const float vHoriz = steep ? (flat / tof) : speed;
     // The compensation, now on the axis that actually has the acceleration.
     const float vUp = dUp / tof + 0.5f * gMag * tof;
+    const vec3 v0 = fwd * vHoriz + up * vUp;
+    if (!vec3_finite(v0)) return;
 
     Entity e = reg.create();
     Transform tr;
@@ -567,7 +588,7 @@ void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
     tr.layer = layer;
     reg.emplace<Transform>(e, tr);
     // v0 = fwd*vHoriz + up*vUp — expressed in the layer's gravity frame.
-    reg.emplace<Velocity>(e, Velocity{fwd * vHoriz + up * vUp});
+    reg.emplace<Velocity>(e, Velocity{v0});
     reg.emplace<AABB>(e, AABB{vec3{0.10f, 0.10f, 0.10f}});
     // projectile_step owns this entity's motion; keep physics_step off it.
     reg.emplace<SelfIntegrating>(e);
@@ -581,10 +602,10 @@ void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
                           const vec3& dir, std::int16_t dmg,
                           float speedMps, Entity source, ActionId action,
                           LightId light) {
-    if (action >= kActionCount) return;
-    float speed = speedMps >= 1.0f ? speedMps : 12.0f;
+    if (action >= kActionCount || !vec3_finite(from) || !vec3_finite(dir)) return;
+    float speed = (std::isfinite(speedMps) && speedMps >= 1.0f) ? speedMps : 12.0f;
     const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
-    if (len < 1e-4f) return;
+    if (!std::isfinite(len) || len < 1e-4f) return;
     const float inv = 1.0f / len;
 
     Entity e = reg.create();
@@ -592,10 +613,12 @@ void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
     const vec3 u{dir.x * inv, dir.y * inv, dir.z * inv};
     const Transform* stf = reg.valid(source) ? reg.try_get<Transform>(source)
                                              : nullptr;
-    tr.pos = stf ? muzzle_point(from, u, stf->pos)
-                 : vec3{from.x + u.x * kMuzzleForward,
-                        from.y + u.y * kMuzzleForward,
-                        from.z + u.z * kMuzzleForward};
+    tr.pos = (stf != nullptr && vec3_finite(stf->pos))
+                 ? muzzle_point(from, u, stf->pos)
+                 : wrap_pos(vec3{from.x + u.x * kMuzzleForward,
+                                 from.y + u.y * kMuzzleForward,
+                                 from.z + u.z * kMuzzleForward},
+                            kWorldExtent);
     tr.layer = layer;
     reg.emplace<Transform>(e, tr);
     reg.emplace<Velocity>(e, Velocity{vec3{dir.x * inv * speed,
@@ -615,11 +638,11 @@ Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
                      float speedMps, Entity source,
                      std::uint16_t fuseMs, std::uint64_t tick,
                      std::uint8_t channel) {
-    if (!prop_valid(prop)) return entt::null;
+    if (!prop_valid(prop) || !vec3_finite(from) || !vec3_finite(dir)) return entt::null;
     const PropDef& def = prop_def(prop);
-    float speed = speedMps >= 1.0f ? speedMps : 12.0f;
+    float speed = (std::isfinite(speedMps) && speedMps >= 1.0f) ? speedMps : 12.0f;
     const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
-    if (len < 1e-4f) return entt::null;
+    if (!std::isfinite(len) || len < 1e-4f) return entt::null;
     const float inv = 1.0f / len;
 
     Entity e = reg.create();
@@ -627,10 +650,12 @@ Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
     const vec3 u{dir.x * inv, dir.y * inv, dir.z * inv};
     const Transform* stf = reg.valid(source) ? reg.try_get<Transform>(source)
                                              : nullptr;
-    tr.pos = stf ? muzzle_point(from, u, stf->pos)
-                 : vec3{from.x + u.x * kMuzzleForward,
-                        from.y + u.y * kMuzzleForward,
-                        from.z + u.z * kMuzzleForward};
+    tr.pos = (stf != nullptr && vec3_finite(stf->pos))
+                 ? muzzle_point(from, u, stf->pos)
+                 : wrap_pos(vec3{from.x + u.x * kMuzzleForward,
+                                 from.y + u.y * kMuzzleForward,
+                                 from.z + u.z * kMuzzleForward},
+                            kWorldExtent);
     tr.layer = layer;
     reg.emplace<Transform>(e, tr);
     reg.emplace<Velocity>(e, Velocity{vec3{dir.x * inv * speed,
@@ -657,8 +682,11 @@ Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
     // сим-тик, взводит бросающий (мс → тики, вверх: фитиль не короче авторского).
     const std::uint64_t fuseTicks =
         (static_cast<std::uint64_t>(fuseMs) * kSimHz + 999u) / 1000u;
+    const std::uint64_t maxTick = std::numeric_limits<std::uint64_t>::max();
+    const std::uint64_t atTick =
+        fuseTicks > maxTick - tick ? maxTick : tick + fuseTicks;
     reg.emplace<PropOf>(e, PropOf{prop});
-    reg.emplace<ChargeArmed>(e, ChargeArmed{tick + fuseTicks, source, channel});
+    reg.emplace<ChargeArmed>(e, ChargeArmed{atTick, source, channel});
     return e;
 }
 

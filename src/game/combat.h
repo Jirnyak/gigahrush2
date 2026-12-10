@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -89,6 +90,7 @@ struct HandTrigger {
 
 inline void hand_trigger(Registry& reg, Entity e, std::uint64_t tick,
                          std::uint8_t sockets) {
+    if (!reg.valid(e)) return;
     const auto t = static_cast<std::uint32_t>(tick);
     const HandTrigger* old = reg.try_get<HandTrigger>(e);
     const std::uint8_t held =
@@ -98,6 +100,7 @@ inline void hand_trigger(Registry& reg, Entity e, std::uint64_t tick,
 
 inline bool hand_triggered(const Registry& reg, Entity e, std::uint64_t tick,
                            int socket) {
+    if (!reg.valid(e) || socket < 0 || socket >= 8) return false;
     const HandTrigger* t = reg.try_get<HandTrigger>(e);
     return t != nullptr && t->tick == static_cast<std::uint32_t>(tick) &&
            (t->sockets & (1u << socket)) != 0;
@@ -249,7 +252,8 @@ struct CarveProposalQueue {
             ++droppedFull;
             return false;
         }
-        if (radius <= 0.0f || power == 0) {
+        if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z) ||
+            !std::isfinite(radius) || radius <= 0.0f || power == 0) {
             ++droppedDegenerate;
             return false;
         }

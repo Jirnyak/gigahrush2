@@ -6,6 +6,7 @@
 
 #include "ecs/components.h"
 #include "game/condition_body.h"
+#include "game/damage.h"
 #include "game/equip.h"
 #include "game/item_table.h"
 #include "game/npc_pool.h"
@@ -38,10 +39,19 @@ static_assert(effect_rows_lawful(),
 } // namespace
 
 bool effect_apply(Registry& reg, Entity e, EffectId id, std::uint64_t tick) {
-    if (id >= kEffectCount || !reg.valid(e)) return false;
+    const std::uint64_t maxTick = std::numeric_limits<std::uint64_t>::max();
+    if (id >= kEffectCount || !reg.valid(e) || tick == maxTick ||
+        reg.any_of<Dead, Corpse>(e))
+        return false;
+    if (const BodyView* view = body_view_of(reg);
+        view != nullptr && view->pool != nullptr) {
+        if (const NpcRef* ref = reg.try_get<const NpcRef>(e);
+            ref != nullptr &&
+            (!npc_ref_current(*view->pool, *ref) || !view->pool->alive(ref->id)))
+            return false;
+    }
     const EffectDef& d = kEffectTable[id];
     if (d.durTicks == 0) return false;
-    const std::uint64_t maxTick = std::numeric_limits<std::uint64_t>::max();
     const std::uint64_t until =
         d.durTicks > maxTick - tick ? maxTick : tick + d.durTicks;
     if (d.op == EffectOp::Root) lock_until<MoveLock>(reg, e, until);
@@ -52,7 +62,7 @@ bool effect_apply(Registry& reg, Entity e, EffectId id, std::uint64_t tick) {
 
 void effect_restore(Registry& reg, Entity e, const EffectSlots& slots,
                     std::uint64_t tick) {
-    if (!reg.valid(e)) return;
+    if (!reg.valid(e) || reg.any_of<Dead, Corpse>(e)) return;
     EffectSlots clean = slots;
     for (std::size_t i = 0; i < kEffectCount; ++i) {
         if (kEffectTable[i].durTicks == 0) clean.until[i] = 0;
@@ -73,6 +83,7 @@ float fold_factor(EffectId id, Quantity q, const BodyView* view, Entity e) {
     if (d.when != kNoCond && (view == nullptr || !cond_holds_body(*view, d.when, e)))
         return 1.0f;
     const float f = op_factor(d.op, d.value, 1.0f);
+    if (!std::isfinite(f)) return 1.0f;
     return f > 0.0f ? f : 0.0f;
 }
 
@@ -96,7 +107,8 @@ float body_quantity(const Registry& reg, Entity e, Quantity q, std::uint64_t tic
     if (view != nullptr && view->pool != nullptr) {
         const NpcRef* ref = reg.try_get<const NpcRef>(e);
         const Equipped* eq = reg.try_get<const Equipped>(e);
-        if (ref != nullptr && eq != nullptr && npc_ref_current(*view->pool, *ref)) {
+        if (ref != nullptr && eq != nullptr && npc_ref_current(*view->pool, *ref) &&
+            view->pool->alive(ref->id)) {
             const Inventory& inv = view->pool->inventory(ref->id);
             for (const EquipSlot slot : {EquipSlot::Weapon, EquipSlot::Armor, EquipSlot::Tool}) {
                 const int idx = equipped_intact_index(inv, *eq, slot);

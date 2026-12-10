@@ -42,8 +42,9 @@ ItemId equipped_throwable(const Inventory& inv) {
         if (!d || !ranged_is_explosive(*d)) continue;
         // Тот же предикат, что у equipped_ranged, наоборот: иначе оружие невыбираемо или выбрано дважды
         if (!ranged_is_thrown(sl.item)) continue;
-        const float score = static_cast<float>(
-            prop_blast_eq_g(prop_def(static_cast<PropId>(d->thrownPropId))));
+        const PropId pid = static_cast<PropId>(d->thrownPropId);
+        if (!prop_valid(pid)) continue;
+        const float score = static_cast<float>(prop_blast_eq_g(prop_def(pid)));
         if (score > bestScore) {
             bestScore = score;
             best = sl.item;
