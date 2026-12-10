@@ -258,8 +258,6 @@ std::unique_ptr<AntourageBake> FloorStreamer::build_world_half(
                      number, frontier.ms, frontier.pages, frontier.sources);
     }
 
-    stamp_lift_protection(w);
-
     auto ab = std::make_unique<AntourageBake>();
     bake_antourage(w, number, seed, *ab);
     floor_antourage_extra(w, number, floor_spec(kind), seed, *ab);
@@ -298,8 +296,8 @@ LoadResult FloorStreamer::ensure_loaded(LevelStack& stack, FloorRegistry& reg,
     fm.bodies.clear();
     const std::unique_ptr<FloorRooms> zones =
         declare_zones(fm.number, fm.kind, fm.seed);
-    stamp_hermetic_protection(stack.layer(slot), *zones, fm.number,
-                              floor_spec(fm.kind), fm.seed);
+    stamp_protection(stack.layer(slot), *zones, fm.number, floor_spec(fm.kind),
+                     fm.seed);
     embody_crowd(ecs, pool, stack.layer(slot), *zones, fm, slot, playerId,
                  out.player);
     out.layer = slot;
@@ -337,7 +335,7 @@ bool FloorStreamer::prebuild_begin(LevelStack& stack, const FloorRegistry& reg,
         auto bake = build_world_half(w, num, kind, seed);
         auto zones = declare_zones(num, kind, seed);
         auto net = std::make_unique<NetworkTopology>();
-        stamp_hermetic_protection(w, *zones, num, floor_spec(kind), seed);
+        stamp_protection(w, *zones, num, floor_spec(kind), seed);
         prebuildWorldMs_ = std::chrono::duration<float, std::milli>(
                                std::chrono::steady_clock::now() - t0)
                                .count();
@@ -380,8 +378,8 @@ LoadResult FloorStreamer::prebuild_finish(LevelStack& stack, FloorRegistry& reg,
     std::unique_ptr<FloorRooms> zones = std::move(prebuildZones_);
     if (!zones) {
         zones = declare_zones(fm.number, fm.kind, fm.seed);
-        stamp_hermetic_protection(stack.layer(slot), *zones, fm.number,
-                                  floor_spec(fm.kind), fm.seed);
+        stamp_protection(stack.layer(slot), *zones, fm.number, floor_spec(fm.kind),
+                         fm.seed);
     }
     prebuildZones_.reset();
     embody_crowd(ecs, pool, stack.layer(slot), *zones, fm, slot, playerId,

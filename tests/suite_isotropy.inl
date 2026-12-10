@@ -37,7 +37,7 @@ static void test_isotropy_lift_pillars_and_protection_six_axes() {
         const GravityFrame f = steer_frame_of(&w.gravity());
         const FloorSpec& spec = floor_spec(FloorKind::Padic);
         stamp_lift_pillars(w, 0, spec, 4242u);
-        stamp_lift_protection(w);
+        stamp_protection(w, FloorRooms{}, std::vector<Doorway>{});
 
         const MacroGrid& g = w.grid();
         CHECK(w.masks().groups.size() ==
@@ -124,7 +124,7 @@ static void test_isotropy_lift_pillars_and_protection_six_axes() {
     {
         World wDef;
         stamp_lift_pillars(wDef, 0, floor_spec(FloorKind::Padic), 4242u);
-        stamp_lift_protection(wDef);
+        stamp_protection(wDef, FloorRooms{}, std::vector<Doorway>{});
         std::uint8_t cx = 0, cy = 0;
         fast_hub_cell(0, cx, cy);
         const LiftEntrance e = lift_entrance(FloorKind::Padic, 0, 0, 4242u);
@@ -179,7 +179,7 @@ static void test_isotropy_hermetic_doorway_six_axes() {
         }
 
         std::vector<Doorway> ways{dw};
-        stamp_hermetic_protection(w, rooms, ways);
+        stamp_protection(w, rooms, ways);
 
         for (int dh = 0; dh < 2; ++dh) {
             int c[3] = {dwPos[0], dwPos[1], dwPos[2]};

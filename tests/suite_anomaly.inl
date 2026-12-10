@@ -379,7 +379,7 @@ static void test_anomaly_all() {
             isoW.gravity().global = vec3{static_cast<float>(d.x) * 9.81f,
                                          static_cast<float>(d.y) * 9.81f,
                                          static_cast<float>(d.z) * 9.81f};
-            stamp_lift_protection(isoW);
+            stamp_protection(isoW, FloorRooms{}, std::vector<Doorway>{});
             FloorRooms isoRooms;
             rooms_reset(isoRooms);
             Registry isoReg;

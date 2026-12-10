@@ -6,7 +6,7 @@
 > planar lift cabins** (`kLiftGridDim = 2`, `kFastHubsPerFloor = 4`, centers
 > `{16, 80}²`, [markoaudit/plans/elevators-2x2.md](markoaudit/plans/elevators-2x2.md):
 > 4×4 was too dense; the other 12 columns stay plain shafts without cabins)
-> — stamped with `stamp_lift_pillars` + `stamp_lift_protection`, with
+> — stamped with `stamp_lift_pillars` + `stamp_protection`, with
 > `LiftButton` / `LiftPanel` portals (`dress_lift_portals`), discovery-unlock,
 > async Prebuild + `LiftRide::WaitFresh` (cabin doors open when `nav.ready()`,
 > `!mediumPass.wakes_pending()`, and `!voxelMirror.entry_upload_pending()`).
@@ -77,7 +77,7 @@ columns per floor module (`kLatticeDim = 4`, spacing 32, centres
 `{16, 48, 80, 112}`), while **active lift cabins** sit on its **2×2 subset**
 (`kLiftGridDim = 2`, `kFastHubsPerFloor = 4`, centres `{16, 80}²`,
 [src/game/fast_travel.h](src/game/fast_travel.h)). `stamp_lift_pillars` and
-`stamp_lift_protection` (`floor_gen.cpp`) stamp and shield all 4 lift shafts
+`stamp_protection` (`floor_gen.cpp`) stamp and shield all 4 lift shafts
 across Z with an opening and cabin floor/ceiling at `kFloorArrivalCoord = 3`.
 (Note: the old 4×4×4 = 64-node `FloorNav` / `route_step` lattice bake was deleted
 on 2026-10-12 and replaced by `ZoneNav` in [zone_nav.h](src/game/zone_nav.h)

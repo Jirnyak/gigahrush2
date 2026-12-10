@@ -862,7 +862,7 @@ static void test_fast_travel() {
             }
         CHECK(pitWater > 0);
 
-        stamp_lift_protection(shaftWorld);
+        stamp_protection(shaftWorld, FloorRooms{}, std::vector<Doorway>{});
         std::uint8_t pcx = 0, pcy = 0;
         fast_hub_cell(0, pcx, pcy);
         const LiftEntrance pe =

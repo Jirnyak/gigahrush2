@@ -81,7 +81,7 @@ face/deck) — стадию можно тюнить, не перекатывая
    - `stamp_lattice_markers` — финальная зачистка 3×3 колодцев стволов (прежняя
      перекраска `hub-pad` и угловые столбы снесены с бескабинным телепортом;
      2×2 лифтовые столбы и щит поверх модуля ставят `stamp_lift_pillars` /
-     `stamp_lift_protection` в `floor_gen.cpp`).
+     `stamp_protection` в `floor_gen.cpp`).
 
 `blame_declare_rules` = регистр суб-материалов + гравитация `kBlameGravity` (`NegZ`);
 `blame_apply_rules` = пустой no-op (поля воды и газа снесены, вода — материя автомата).

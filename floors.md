@@ -275,8 +275,9 @@ in the `NpcPool` ([npcs.md](npcs.md)).
   record with the floor's number (into `pool.floor_bucket(number)`); a free
   slot is allocated; `build_world_half` brings up the world (laws →
   restore-or-generate → rules → `floor_awaken` + `floor_open_frontier` →
-  `stamp_lift_protection` → `bake_antourage` + `floor_antourage_extra`);
-  `declare_zones` (`rooms_build`) declares `FloorRooms`; and `embody_crowd`
+  `bake_antourage` + `floor_antourage_extra`); `declare_zones` (`rooms_build`)
+  declares `FloorRooms`; `stamp_protection` shields lift shafts and hermetic zones
+  with their doorways in one pass; and `embody_crowd`
   materializes whoever is currently in `pool.floor_bucket(number)` through
   **settlement** (`settle_begin` + `embody_settled` in [settle.h](src/game/settle.h),
   using `FloorRooms` & live geometry rather than cold coordinates). Records

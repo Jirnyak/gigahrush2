@@ -45,12 +45,10 @@ LiftEntrance lift_entrance(FloorKind kind, int number, int node, unsigned seed);
 void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,
                         unsigned seed);
 
-void stamp_lift_protection(World& world);
-void stamp_hermetic_protection(World& world, const FloorRooms& rooms,
-                               const std::vector<Doorway>& ways);
-void stamp_hermetic_protection(World& world, const FloorRooms& rooms,
-                               int number, const FloorSpec& spec,
-                               unsigned seed);
+void stamp_protection(World& world, const FloorRooms& rooms,
+                      const std::vector<Doorway>& ways);
+void stamp_protection(World& world, const FloorRooms& rooms, int number,
+                      const FloorSpec& spec, unsigned seed);
 
 GravityRegime floor_gravity_regime(FloorKind kind);
 

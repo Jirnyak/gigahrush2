@@ -691,7 +691,7 @@ static void test_samosbor2_all() {
             static_cast<std::uint32_t>(macro_index(40, 22, kTestGroundZ)),
             full});
         w.masks().clear_all();
-        stamp_lift_protection(w);
+        stamp_protection(w, FloorRooms{}, std::vector<Doorway>{});
         w.masks().groups.push_back(shieldVol);
         w.masks().rebuild_shield_cache();
         CHECK(body_is_sheltered(w, rooms, doors, {}, &door_closed,

@@ -152,11 +152,12 @@ inline void frame_cell(const GravityFrame& f, int a, int b, int h, int out[3]) {
     out[f.axis] = wrap_macro(h);
 }
 
-void stamp_lift_protection(World& world) {
+namespace {
+
+void shield_lift_shafts(World& world) {
     const GravityFrame frame = steer_frame_of(&world.gravity());
     FloorMasks& fm = world.masks();
-    fm.clear_all();
-    fm.groups.reserve(static_cast<std::size_t>(kFastHubsPerFloor));
+    fm.groups.reserve(fm.groups.size() + static_cast<std::size_t>(kFastHubsPerFloor));
     SubMask full;
     full.set_all();
     for (int node = 0; node < kFastHubsPerFloor; ++node) {
@@ -189,11 +190,10 @@ void stamp_lift_protection(World& world) {
                 }
         fm.groups.push_back(std::move(g));
     }
-    fm.rebuild_shield_cache();
 }
 
-void stamp_hermetic_protection(World& world, const FloorRooms& rooms,
-                               const std::vector<Doorway>& ways) {
+void shield_hermetic_zones(World& world, const FloorRooms& rooms,
+                           const std::vector<Doorway>& ways) {
     bool anyHermetic = false;
     for (const RoomFeature& feat : rooms.features) {
         if ((feat.tags & kRoomTagHermetic) != 0) {
@@ -204,7 +204,6 @@ void stamp_hermetic_protection(World& world, const FloorRooms& rooms,
     if (!anyHermetic) return;
 
     FloorMasks& fm = world.masks();
-    const std::size_t before = fm.groups.size();
     const SubMask* gridMasks = world.grid().masks().data();
     const bool useRoomAt =
         !rooms.roomAt.empty() && rooms.overlapCells == 0u;
@@ -326,16 +325,28 @@ void stamp_hermetic_protection(World& world, const FloorRooms& rooms,
         }
         fm.groups.push_back(std::move(g));
     }
-
-    if (fm.groups.size() > before) fm.rebuild_shield_cache();
 }
 
-void stamp_hermetic_protection(World& world, const FloorRooms& rooms,
-                               int number, const FloorSpec& spec,
-                               unsigned seed) {
+} // namespace
+
+void stamp_protection(World& world, const FloorRooms& rooms,
+                      const std::vector<Doorway>& ways) {
+    world.masks().clear_all();
+    shield_lift_shafts(world);
+    const std::size_t shafts = world.masks().groups.size();
+    shield_hermetic_zones(world, rooms, ways);
+    world.masks().rebuild_shield_cache();
+    std::size_t cells = 0;
+    for (const MaskGroup& g : world.masks().groups) cells += g.cells.size();
+    std::fprintf(stderr, "[щит] гермозон %zu (шахт %zu), клеток %zu\n",
+                 world.masks().groups.size(), shafts, cells);
+}
+
+void stamp_protection(World& world, const FloorRooms& rooms, int number,
+                      const FloorSpec& spec, unsigned seed) {
     std::vector<Doorway> ways;
     floor_doorways(number, spec, seed, ways);
-    stamp_hermetic_protection(world, rooms, ways);
+    stamp_protection(world, rooms, ways);
 }
 
 void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,

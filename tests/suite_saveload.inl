@@ -2083,7 +2083,7 @@ static void floor_delta_persistence_gates() {
     floor_apply_rules(live, rtFloor, floor_spec(rtKind), rtSeed);
     giga::floor_awaken(live);
     giga::floor_open_frontier(live);
-    stamp_lift_protection(live);
+    stamp_protection(live, FloorRooms{}, std::vector<Doorway>{});
 
     // Находим реальную непустую твёрдую клетку (не под щитом лифта) и карвим её:
     // на Residential стены и перекрытия тонкие (частичная маска), сплошные — под щитом.
