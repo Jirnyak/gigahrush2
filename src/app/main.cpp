@@ -8189,7 +8189,8 @@ int main(int argc, char** argv) {
                                   &boiWindow);
                 game::hand_switch_step(reg, pool, simTick);
                 game::player_throw_step(reg, pool, activeLayer, throwHandL,
-                                        throwHandR, throwWanted, simTick);
+                                        throwHandR, throwWanted, simTick,
+                                        &stack.layer(activeLayer).gravity());
                 throwWanted = false;
                 const auto profCombatT0 = prof_now();
                 const game::StainSink woundStain{&stack.layer(activeLayer), &stainDirty};

@@ -215,7 +215,7 @@ Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
 
 std::uint32_t player_throw_step(Registry& reg, NpcPool& pool, LayerId layer,
                                 bool wantL, bool wantR, bool wantBag,
-                                std::uint64_t tick);
+                                std::uint64_t tick, const GravityField* gravity = nullptr);
 
 inline constexpr std::size_t kMaxCarveProposals = 128;
 

@@ -1376,7 +1376,6 @@ ItemId loaded_gun(const Inventory& inv, const Equipped* eq) {
 std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                           float dt, std::uint64_t tick, NoiseField* noise,
                           const GravityField* gravity, BoiTally* boi) {
-    // Фрейм — для глаза тела без камеры: «вверх» берётся у гравитации, не у Z.
     const GravityFrame gf = steer_frame_of(gravity);
     struct Shot {
         Entity shooter;
@@ -1459,15 +1458,8 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
 
             const Look* look = reg.try_get<Look>(shooter);
             if (look == nullptr) continue;
-            vec3 eye = tr.pos;
-            if (const CameraTag* cam = reg.try_get<CameraTag>(shooter)) {
-                eye = eye + cam->eyeOffset;
-            } else {
-                const float lift = body_eye_height(pool.height_mm(nr.id));
-                if (gf.axis == 0) eye.x += gf.upSign * lift;
-                else if (gf.axis == 1) eye.y += gf.upSign * lift;
-                else eye.z += gf.upSign * lift;
-            }
+            const AABB* box = reg.try_get<const AABB>(shooter);
+            const vec3 eye = box != nullptr ? body_eye(tr.pos, box->half, gf) : tr.pos;
             const vec3 fwd = look->dir;
 
             float spread = static_cast<float>(def->spreadE4) * 1e-4f;
@@ -1536,7 +1528,8 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
 
 std::uint32_t player_throw_step(Registry& reg, NpcPool& pool, LayerId layer,
                                 bool wantL, bool wantR, bool wantBag,
-                                std::uint64_t tick) {
+                                std::uint64_t tick, const GravityField* gravity) {
+    const GravityFrame gf = steer_frame_of(gravity);
     Entity thrower = entt::null;
     for (auto e : reg.view<const CameraTag, const Transform>()) {
         if (reg.get<const Transform>(e).layer != layer) continue;
@@ -1589,10 +1582,9 @@ std::uint32_t player_throw_step(Registry& reg, NpcPool& pool, LayerId layer,
                        tick, ActPurse{.carrier = from, .bag = &inv}))
             continue;
 
-        const CameraTag& cam = reg.get<const CameraTag>(thrower);
         const Transform& tr = reg.get<const Transform>(thrower);
-        const vec3 eye{tr.pos.x + cam.eyeOffset.x, tr.pos.y + cam.eyeOffset.y,
-                       tr.pos.z + cam.eyeOffset.z};
+        const AABB* box = reg.try_get<const AABB>(thrower);
+        const vec3 eye = box != nullptr ? body_eye(tr.pos, box->half, gf) : tr.pos;
         const vec3 dir = look->dir;
         // Заряд-проп рагдолл-ядра, авторский фитиль; атрибуция броска.
         // Тихо: этаж слышит детонацию (charge_step), не бросок.

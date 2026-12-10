@@ -45,6 +45,7 @@ Entity armed_resident(Registry& reg, NpcPool& pool, ItemId gun,
     const Entity e = reg.create();
     reg.emplace<Transform>(e, Transform{vec3{40.0f, 40.0f, 40.0f}, 0u});
     reg.emplace<Velocity>(e);
+    reg.emplace<AABB>(e, AABB{vec3{kBodyHalfWidth, kBodyHalfWidth, body_half_height(1750)}});
     reg.emplace<NpcRef>(e, NpcRef{id, pool.generation(id)});
     Equipped eq;
     CHECK(equip_hand(inv, eq, 0u, /*right=*/false));
