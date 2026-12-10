@@ -18,21 +18,14 @@
 #include "app/app_paths.h"
 #include "app/hud_ui.h"
 #include "audio/audio_types.h"
+#include "render/crt_style.h"
 #include "sim/camera.h"
 
 namespace giga {
 
 namespace {
 
-constexpr ImVec4 kAmber{0.949f, 0.780f, 0.251f, 1.0f};
-constexpr ImVec4 kDanger{0.902f, 0.310f, 0.361f, 1.0f};
 constexpr float kBtnW = 240.0f;
-constexpr float kCrtScanlineMax = 0.70f;
-constexpr float kCrtCurvatureMax = 0.07f;
-constexpr float kCrtVignetteMax = 0.80f;
-constexpr float kCrtScanlineDef = 0.35f;
-constexpr float kCrtCurvatureDef = 0.035f;
-constexpr float kCrtVignetteDef = 0.40f;
 
 // Только для показа; в конфиге и KeybindTable сохраняется ASCII-ключ b.action.
 struct BindLabelRow {
@@ -115,14 +108,14 @@ void tab_controls(SettingsCtx& c, SettingsRequest& req) {
             ImGui::TextUnformatted(bind_action_label(b.action));
             ImGui::TableSetColumnIndex(1);
             if (*c.rebindCapture == static_cast<int>(i)) {
-                ImGui::TextColored(kAmber, "Нажмите клавишу...");
+                ImGui::TextColored(crt::kAmber, "Нажмите клавишу...");
             } else {
                 const char* keyName = SDL_GetScancodeName(
                     static_cast<SDL_Scancode>(b.scancode));
                 ImGui::Text("%s", (keyName && *keyName) ? keyName : "—");
                 if (c.binds->conflicts(b.action) > 0) {
                     ImGui::SameLine();
-                    ImGui::TextColored(kDanger, "(конфликт)");
+                    ImGui::TextColored(crt::kDanger, "(конфликт)");
                 }
             }
             ImGui::TableSetColumnIndex(2);
@@ -184,24 +177,19 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
         return;
     }
     if (c.texMipSkip) {
-        int q = std::clamp(*c.texMipSkip, 0, 2);
-        ImGui::TextUnformatted("Качество текстур:");
-        if (ImGui::RadioButton("Высокое##tq", &q, 0) && *c.texMipSkip != 0) {
-            *c.texMipSkip = 0;
-            req.uiChanged = true;
+        static constexpr const char* kTexQualityLabels[] = {"2K", "1K", "512"};
+        int q = crt::CrtConfigLimits::clamp_tex_mip_skip(*c.texMipSkip);
+        ImGui::PushItemWidth(220.0f);
+        if (ImGui::Combo("Качество текстур", &q, kTexQualityLabels, 3)) {
+            const int clamped = crt::CrtConfigLimits::clamp_tex_mip_skip(q);
+            if (*c.texMipSkip != clamped) {
+                *c.texMipSkip = clamped;
+                req.uiChanged = true;
+            }
         }
-        ImGui::SameLine();
-        if (ImGui::RadioButton("Среднее##tq", &q, 1) && *c.texMipSkip != 1) {
-            *c.texMipSkip = 1;
-            req.uiChanged = true;
-        }
-        ImGui::SameLine();
-        if (ImGui::RadioButton("Низкое##tq", &q, 2) && *c.texMipSkip != 2) {
-            *c.texMipSkip = 2;
-            req.uiChanged = true;
-        }
+        ImGui::PopItemWidth();
         if (c.activeTexMipSkip >= 0 && c.activeTexMipSkip != q) {
-            ImGui::TextColored(kAmber, "Изменение применится после перезапуска.");
+            ImGui::TextColored(crt::kAmber, "Изменение применится после перезапуска.");
         } else {
             ImGui::TextDisabled("Применяется при перезапуске. Снижение экономит видеопамять.");
         }
@@ -214,11 +202,14 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
         (!c.crtEnabled || *c.crtEnabled) && (!c.vrMode || !*c.vrMode);
     if (crtSlidersActive && (c.crtScanline || c.crtVignette || c.crtCurvature)) {
         ImGui::PushItemWidth(220.0f);
-        if (slider_pct("Развёртка", c.crtScanline, kCrtScanlineMax, kCrtScanlineDef))
+        if (slider_pct("Развёртка", c.crtScanline, crt::CrtConfigLimits::kScanlineMax,
+                       crt::CrtConfigLimits::kScanlineDef))
             req.uiChanged = true;
-        if (slider_pct("Затемнение краёв", c.crtVignette, kCrtVignetteMax, kCrtVignetteDef))
+        if (slider_pct("Затемнение краёв", c.crtVignette, crt::CrtConfigLimits::kVignetteMax,
+                       crt::CrtConfigLimits::kVignetteDef))
             req.uiChanged = true;
-        if (slider_pct("Выпуклость экрана", c.crtCurvature, kCrtCurvatureMax, kCrtCurvatureDef))
+        if (slider_pct("Выпуклость экрана", c.crtCurvature, crt::CrtConfigLimits::kCurvatureMax,
+                       crt::CrtConfigLimits::kCurvatureDef))
             req.uiChanged = true;
         ImGui::PopItemWidth();
     }
@@ -250,10 +241,10 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
         if (c.fullscreen) *c.fullscreen = false;
         if (c.vrMode) *c.vrMode = false;
         if (c.vrIpd) *c.vrIpd = kDefaultIpd;
-        if (c.texMipSkip) *c.texMipSkip = 0;
-        if (c.crtScanline) *c.crtScanline = kCrtScanlineDef;
-        if (c.crtCurvature) *c.crtCurvature = kCrtCurvatureDef;
-        if (c.crtVignette) *c.crtVignette = kCrtVignetteDef;
+        if (c.texMipSkip) *c.texMipSkip = crt::CrtConfigLimits::kTexMipSkipDef;
+        if (c.crtScanline) *c.crtScanline = crt::CrtConfigLimits::kScanlineDef;
+        if (c.crtCurvature) *c.crtCurvature = crt::CrtConfigLimits::kCurvatureDef;
+        if (c.crtVignette) *c.crtVignette = crt::CrtConfigLimits::kVignetteDef;
         req.uiChanged = true;
     }
 }
@@ -291,43 +282,165 @@ constexpr SettingsTab kTabs[] = {
     {"audio",     "Звук",       tab_audio},
 };
 
+const char* skip_ws(const char* p) {
+    while (*p == ' ' || *p == '\t') ++p;
+    return p;
 }
 
-int settings_read_tex_mip_skip(const char* uiCfgPath) {
-    if (!uiCfgPath || !*uiCfgPath) return -1;
+bool match_key(const char* p, const char* key, const char*& rest) {
+    const std::size_t keyLen = std::strlen(key);
+    if (std::strncmp(p, key, keyLen) != 0) return false;
+    p += keyLen;
+    if (*p != ' ' && *p != '\t') return false;
+    p = skip_ws(p);
+    if (*p == '\0' || *p == '\r' || *p == '\n') return false;
+    rest = p;
+    return true;
+}
+
+bool parse_int_clamped(const char* p, int lo, int hi, int& out) {
+    errno = 0;
+    char* end = nullptr;
+    const long lv = std::strtol(p, &end, 10);
+    if (end == p) return false;
+    while (*end == ' ' || *end == '\t' || *end == '\r' || *end == '\n') ++end;
+    if (*end != '\0') return false;
+    if (errno == ERANGE) {
+        out = lv < 0 ? lo : hi;
+    } else {
+        out = static_cast<int>(std::clamp<long>(lv, lo, hi));
+    }
+    return true;
+}
+
+bool parse_bool_flag(const char* p, bool& out) {
+    int iv = 0;
+    if (!parse_int_clamped(p, -1, 1, iv)) return false;
+    out = iv != 0;
+    return true;
+}
+
+bool parse_float_finite(const char* p, float& out) {
+    errno = 0;
+    char* end = nullptr;
+    const float fv = std::strtof(p, &end);
+    if (end == p) return false;
+    while (*end == ' ' || *end == '\t' || *end == '\r' || *end == '\n') ++end;
+    if (*end != '\0' || !std::isfinite(fv)) return false;
+    out = fv;
+    return true;
+}
+
+}
+
+bool ui_cfg_load(const char* uiCfgPath, UiConfig& out, bool applyHud) {
+    if (!uiCfgPath || !*uiCfgPath) return false;
     std::FILE* f = app::fopen_utf8(uiCfgPath, "rb");
-    if (!f) return -1;
-    int result = -1;
-    char line[128];
+    if (!f) return false;
+    char line[256];
     while (std::fgets(line, sizeof line, f)) {
         const std::size_t len = std::strlen(line);
         if (len == sizeof(line) - 1 && line[len - 1] != '\n') {
             int ch = 0;
             while ((ch = std::fgetc(f)) != EOF && ch != '\n') {}
         }
-        const char* p = line;
-        while (*p == ' ' || *p == '\t') ++p;
-        static constexpr char kKey[] = "tex_mip_skip";
-        static constexpr std::size_t kKeyLen = sizeof(kKey) - 1;
-        if (std::strncmp(p, kKey, kKeyLen) != 0) continue;
-        p += kKeyLen;
-        if (*p != ' ' && *p != '\t') continue;
-        while (*p == ' ' || *p == '\t') ++p;
-        if (*p == '\0' || *p == '\r' || *p == '\n') continue;
-        errno = 0;
-        char* end = nullptr;
-        const long lv = std::strtol(p, &end, 10);
-        if (end == p) continue;
-        while (*end == ' ' || *end == '\t' || *end == '\r' || *end == '\n') ++end;
-        if (*end != '\0') continue;
-        if (errno == ERANGE) {
-            result = lv < 0 ? 0 : 2;
-        } else {
-            result = static_cast<int>(std::clamp<long>(lv, 0L, 2L));
+        const char* p = skip_ws(line);
+        const char* rest = nullptr;
+        bool bv = false;
+        int iv = 0;
+        float fv = 0.0f;
+        if (match_key(p, "hud", rest)) {
+            char id[32];
+            std::size_t n = 0;
+            while (rest[n] && rest[n] != ' ' && rest[n] != '\t' &&
+                   rest[n] != '\r' && rest[n] != '\n' && n + 1 < sizeof id) {
+                id[n] = rest[n];
+                ++n;
+            }
+            id[n] = '\0';
+            if (n > 0 && (rest[n] == ' ' || rest[n] == '\t') &&
+                parse_bool_flag(skip_ws(rest + n), bv) && applyHud) {
+                std::size_t hn = 0;
+                HudElement* els = hud_elements(hn);
+                for (std::size_t i = 0; i < hn; ++i)
+                    if (std::strcmp(els[i].id, id) == 0) els[i].on = bv;
+            }
+        } else if (match_key(p, "crt", rest) && parse_bool_flag(rest, bv)) {
+            out.crtEnabled = bv;
+            out.hasCrt = true;
+        } else if (match_key(p, "vr", rest) && parse_bool_flag(rest, bv)) {
+            out.vrMode = bv;
+            out.hasVr = true;
+        } else if (match_key(p, "ipd", rest) && parse_float_finite(rest, fv)) {
+            out.vrIpd = std::clamp(fv, kMinIpd, kMaxIpd);
+            out.hasIpd = true;
+        } else if (match_key(p, "fullscreen", rest) && parse_bool_flag(rest, bv)) {
+            out.fullscreen = bv;
+            out.hasFullscreen = true;
+        } else if (match_key(p, "tex_mip_skip", rest) &&
+                   parse_int_clamped(rest, crt::CrtConfigLimits::kTexMipSkipMin,
+                                     crt::CrtConfigLimits::kTexMipSkipMax, iv)) {
+            out.texMipSkip = iv;
+            out.hasTexMipSkip = true;
+        } else if (match_key(p, "crt_scanline", rest) && parse_float_finite(rest, fv)) {
+            out.crtScanline = crt::CrtConfigLimits::clamp_scanline(fv);
+        } else if (match_key(p, "crt_curvature", rest) && parse_float_finite(rest, fv)) {
+            out.crtCurvature = crt::CrtConfigLimits::clamp_curvature(fv);
+        } else if (match_key(p, "crt_vignette", rest) && parse_float_finite(rest, fv)) {
+            out.crtVignette = crt::CrtConfigLimits::clamp_vignette(fv);
+        } else if (match_key(p, "vol_master", rest) && parse_float_finite(rest, fv)) {
+            out.volMaster = std::clamp(fv, 0.0f, 1.0f);
+            out.hasVolMaster = true;
+        } else if (match_key(p, "vol_sfx", rest) && parse_float_finite(rest, fv)) {
+            out.volSfx = std::clamp(fv, 0.0f, 1.0f);
+            out.hasVolSfx = true;
+        } else if (match_key(p, "vol_ambient", rest) && parse_float_finite(rest, fv)) {
+            out.volAmbient = std::clamp(fv, 0.0f, 1.0f);
+            out.hasVolAmbient = true;
         }
     }
     std::fclose(f);
-    return result;
+    return true;
+}
+
+bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg) {
+    if (!uiCfgPath || !*uiCfgPath) return false;
+    std::FILE* f = app::fopen_utf8(uiCfgPath, "wb");
+    if (!f) return false;
+    std::size_t hn = 0;
+    HudElement* els = hud_elements(hn);
+    for (std::size_t i = 0; i < hn; ++i)
+        std::fprintf(f, "hud %s %d\n", els[i].id, els[i].on ? 1 : 0);
+    const float ipd = std::isfinite(cfg.vrIpd)
+                          ? std::clamp(cfg.vrIpd, kMinIpd, kMaxIpd)
+                          : kDefaultIpd;
+    std::fprintf(f, "vr %d\nipd %.4f\n", cfg.vrMode ? 1 : 0,
+                 static_cast<double>(ipd));
+    std::fprintf(f, "crt %d\nfullscreen %d\n", cfg.crtEnabled ? 1 : 0,
+                 cfg.fullscreen ? 1 : 0);
+    std::fprintf(
+        f,
+        "tex_mip_skip %d\ncrt_scanline %.3f\ncrt_curvature %.4f\ncrt_vignette %.3f\n",
+        crt::CrtConfigLimits::clamp_tex_mip_skip(cfg.texMipSkip),
+        static_cast<double>(crt::CrtConfigLimits::clamp_scanline(cfg.crtScanline)),
+        static_cast<double>(crt::CrtConfigLimits::clamp_curvature(cfg.crtCurvature)),
+        static_cast<double>(crt::CrtConfigLimits::clamp_vignette(cfg.crtVignette)));
+    const audio::AudioConfig defAudio{};
+    const auto clamp01 = [](float v, float def) {
+        return std::isfinite(v) ? std::clamp(v, 0.0f, 1.0f) : def;
+    };
+    std::fprintf(f, "vol_master %.3f\nvol_sfx %.3f\nvol_ambient %.3f\n",
+                 static_cast<double>(clamp01(cfg.volMaster, defAudio.masterGain)),
+                 static_cast<double>(clamp01(cfg.volSfx, defAudio.sfxGain)),
+                 static_cast<double>(clamp01(cfg.volAmbient, defAudio.ambientGain)));
+    std::fclose(f);
+    return true;
+}
+
+int settings_read_tex_mip_skip(const char* uiCfgPath) {
+    UiConfig cfg{};
+    if (!ui_cfg_load(uiCfgPath, cfg, false) || !cfg.hasTexMipSkip) return -1;
+    return cfg.texMipSkip;
 }
 
 SettingsRequest settings_ui_draw(SettingsCtx& ctx, const char* selectTab) {

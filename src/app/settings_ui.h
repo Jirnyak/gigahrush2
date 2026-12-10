@@ -1,10 +1,34 @@
 #pragma once
 
 #include "game/keybind.h"
+#include "render/crt_style.h"
+#include "sim/camera.h"
 
 namespace giga {
 
 namespace audio { struct AudioConfig; }
+
+struct UiConfig {
+    bool crtEnabled = true;
+    bool vrMode = false;
+    float vrIpd = kDefaultIpd;
+    bool fullscreen = false;
+    int texMipSkip = crt::CrtConfigLimits::kTexMipSkipDef;
+    float crtScanline = crt::CrtConfigLimits::kScanlineDef;
+    float crtCurvature = crt::CrtConfigLimits::kCurvatureDef;
+    float crtVignette = crt::CrtConfigLimits::kVignetteDef;
+    float volMaster = 0.8f;
+    float volSfx = 1.0f;
+    float volAmbient = 0.6f;
+    bool hasCrt = false;
+    bool hasVr = false;
+    bool hasIpd = false;
+    bool hasFullscreen = false;
+    bool hasTexMipSkip = false;
+    bool hasVolMaster = false;
+    bool hasVolSfx = false;
+    bool hasVolAmbient = false;
+};
 
 struct SettingsCtx {
     game::KeybindTable* binds = nullptr;
@@ -28,6 +52,8 @@ struct SettingsRequest {
     bool uiChanged = false;
 };
 
+bool ui_cfg_load(const char* uiCfgPath, UiConfig& out, bool applyHud = true);
+bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg);
 int settings_read_tex_mip_skip(const char* uiCfgPath);
 
 SettingsRequest settings_ui_draw(SettingsCtx& ctx,

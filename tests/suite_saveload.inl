@@ -15,6 +15,8 @@
 #include <utility>
 #include <vector>
 
+#include "app/save_slot.h"
+#include "app/ui_shell.h"
 #include "core/tick.h"
 #include "game/action_table.h"
 #include "game/body_pose.h"
@@ -2965,6 +2967,212 @@ void rebake_cancel_and_light_bake_cancel_gates() {
     }
 }
 
+void slot_commit_atomic_and_recovery_gates() {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path root =
+        fs::temp_directory_path(ec) / "giga_z10_slot_atomic_test";
+    CHECK(!ec);
+    fs::remove_all(root, ec);
+    ec.clear();
+    fs::create_directories(root, ec);
+    CHECK(!ec);
+    const fs::path slotDir = root / "slot1";
+
+    SaveState s1 = busy_run();
+    s1.simTick = 1000ull;
+    s1.player.floorNumber = 0;
+    s1.player.hp = 90;
+    std::vector<std::uint8_t> bytes1;
+    save_write(s1, bytes1);
+
+    SaveState s2 = busy_run();
+    s2.simTick = 9000ull;
+    s2.player.floorNumber = -4;
+    s2.player.hp = 45;
+    std::vector<std::uint8_t> bytes2;
+    save_write(s2, bytes2);
+
+    std::vector<std::uint8_t> emptyBytes;
+    std::vector<std::uint8_t> shortBytes(16u, 0x41u);
+    std::vector<std::uint8_t> badMagic(128u, 0x5Au);
+
+    CHECK(giga::app::slot_valid_run_bytes(bytes1));
+    CHECK(!giga::app::slot_valid_run_bytes(emptyBytes));
+    CHECK(!giga::app::slot_valid_run_bytes(shortBytes));
+    CHECK(!giga::app::slot_valid_run_bytes(badMagic));
+    CHECK(!giga::app::slot_occupied_dir(slotDir));
+
+    CHECK(giga::app::slot_write_bytes_portable(shortBytes, slotDir / "run.sav.tmp"));
+    CHECK(!giga::app::slot_occupied_dir(slotDir));
+    CHECK(!giga::app::slot_commit_dir(slotDir, emptyBytes));
+    CHECK(!giga::app::slot_commit_dir(slotDir, badMagic));
+    CHECK(!giga::app::slot_occupied_dir(slotDir));
+
+    const std::vector<std::uint8_t> floorT1 = {0x11u, 0x22u, 0x33u, 0x44u};
+    CHECK(giga::app::slot_write_bytes_portable(
+        floorT1, slotDir / "draft" / "floor_0.sav"));
+    std::size_t moved1 = 0u;
+    std::size_t dropped1 = 0u;
+    CHECK(giga::app::slot_commit_dir(slotDir, bytes1, nullptr, &moved1, &dropped1));
+    CHECK(moved1 == 1u);
+    CHECK(dropped1 == 0u);
+    CHECK(giga::app::slot_occupied_dir(slotDir));
+    CHECK(fs::is_regular_file(slotDir / "run.sav", ec));
+    CHECK(fs::is_regular_file(slotDir / "floor_0.sav", ec));
+    CHECK(!fs::exists(slotDir / "draft", ec));
+    CHECK(!fs::exists(slotDir / "run.sav.tmp", ec));
+    CHECK(!fs::exists(slotDir / "run.sav.bak", ec));
+    CHECK(giga::app::slot_purge_stale_tmp(slotDir) == 0u);
+
+    auto read_all = [](const fs::path& p, std::vector<std::uint8_t>& out) -> bool {
+        out.clear();
+        std::ifstream in(p, std::ios::binary);
+        if (!in.is_open()) return false;
+        in.seekg(0, std::ios::end);
+        const std::streamoff sz = in.tellg();
+        if (sz < 0) return false;
+        in.seekg(0, std::ios::beg);
+        out.resize(static_cast<std::size_t>(sz));
+        if (sz > 0)
+            in.read(reinterpret_cast<char*>(out.data()), sz);
+        return in.good() || in.eof();
+    };
+
+    CHECK(!giga::app::slot_commit_dir(slotDir, emptyBytes));
+    CHECK(!giga::app::slot_commit_dir(slotDir, badMagic));
+    std::vector<std::uint8_t> diskRun;
+    CHECK(read_all(slotDir / "run.sav", diskRun));
+    SaveState loaded1;
+    SaveError err = SaveError::Count;
+    CHECK(save_read(diskRun.data(), diskRun.size(), loaded1, &err));
+    CHECK(err == SaveError::None);
+    CHECK(loaded1.simTick == 1000ull);
+    CHECK(loaded1.player.hp == 90);
+
+    const std::vector<std::uint8_t> floorT2Draft = {0x99u, 0x88u, 0x77u, 0x66u};
+    CHECK(giga::app::slot_write_bytes_portable(
+        shortBytes, slotDir / "run.sav.tmp"));
+    CHECK(giga::app::slot_write_bytes_portable(
+        shortBytes, slotDir / "draft" / "run.sav.tmp"));
+    CHECK(giga::app::slot_write_bytes_portable(
+        floorT2Draft, slotDir / "draft" / "floor_0.sav"));
+    CHECK(giga::app::slot_recover_dir(slotDir));
+    CHECK(!fs::exists(slotDir / "run.sav.tmp", ec));
+    CHECK(!fs::exists(slotDir / "draft" / "run.sav.tmp", ec));
+    CHECK(giga::app::slot_continue_dir(slotDir));
+    CHECK(!fs::exists(slotDir / "draft", ec));
+
+    CHECK(read_all(slotDir / "run.sav", diskRun));
+    SaveState stillT1;
+    CHECK(save_read(diskRun.data(), diskRun.size(), stillT1, &err));
+    CHECK(stillT1.simTick == 1000ull);
+    std::vector<std::uint8_t> diskFloor0;
+    CHECK(read_all(slotDir / "floor_0.sav", diskFloor0));
+    CHECK(diskFloor0 == floorT1);
+
+    const std::vector<std::uint8_t> floorM4 = {0xAAu, 0xBBu, 0xCCu};
+    CHECK(giga::app::slot_write_bytes_portable(
+        floorM4, slotDir / "draft" / "floor_-4.sav"));
+    std::size_t moved2 = 0u;
+    CHECK(giga::app::slot_commit_dir(slotDir, bytes2, nullptr, &moved2, nullptr));
+    CHECK(moved2 == 1u);
+    CHECK(fs::is_regular_file(slotDir / "floor_-4.sav", ec));
+    CHECK(!fs::exists(slotDir / "run.sav.bak", ec));
+    CHECK(read_all(slotDir / "run.sav", diskRun));
+    SaveState loaded2;
+    CHECK(save_read(diskRun.data(), diskRun.size(), loaded2, &err));
+    CHECK(loaded2.simTick == 9000ull);
+    CHECK(loaded2.player.floorNumber == -4);
+    CHECK(loaded2.player.hp == 45);
+
+    CHECK(giga::app::slot_new_run_dir(slotDir));
+    std::size_t droppedNew = 0u;
+    CHECK(giga::app::slot_commit_dir(slotDir, bytes1, nullptr, nullptr, &droppedNew));
+    CHECK(droppedNew >= 3u);
+    CHECK(!fs::exists(slotDir / "floor_-4.sav", ec));
+    CHECK(fs::is_regular_file(slotDir / "run.sav", ec));
+
+    CHECK(std::strcmp(giga::app::autosave_reason_tag(giga::app::AutosaveReason::RunStart), "run_start") == 0);
+    CHECK(std::strcmp(giga::app::autosave_reason_tag(giga::app::AutosaveReason::LiftArrival), "lift_arrival") == 0);
+    CHECK(std::strcmp(giga::app::autosave_reason_tag(giga::app::AutosaveReason::SamosborEnd), "samosbor_end") == 0);
+    CHECK(std::strcmp(giga::app::autosave_reason_tag(giga::app::AutosaveReason::CleanExit), "clean_exit") == 0);
+
+    fs::remove_all(root, ec);
+}
+
+void ui_shell_death_screen_transitions() {
+    giga::UiShell shell;
+    CHECK(shell.screen == giga::AppScreen::Intro);
+    CHECK(shell.sim_frozen());
+    CHECK(shell.ui_owns_input());
+
+    shell.enter_playing();
+    CHECK(shell.playing());
+    CHECK(!shell.sim_frozen());
+    CHECK(!shell.ui_owns_input());
+    CHECK(shell.resolve_death_action(giga::DeathScreenAction::MainMenu) ==
+          giga::DeathScreenAction::None);
+
+    shell.toggle(giga::UiWindow::Inventory);
+    CHECK(shell.window == giga::UiWindow::Inventory);
+    CHECK(shell.ui_owns_input());
+
+    giga::DeathSummary noSave{};
+    noSave.cause = giga::DeathScreenCause::Samosbor;
+    noSave.floor = -7;
+    noSave.deepestFloor = -7;
+    noSave.survivedTicks = 12500ull;
+    noSave.hasSavedRun = false;
+    shell.enter_death_screen(noSave);
+    CHECK(shell.screen == giga::AppScreen::RunOver);
+    CHECK(shell.window == giga::UiWindow::None);
+    CHECK(shell.sim_frozen());
+    CHECK(shell.ui_owns_input());
+    CHECK(shell.death.cause == giga::DeathScreenCause::Samosbor);
+    CHECK(shell.death.floor == -7);
+    CHECK(shell.death.survivedTicks == 12500ull);
+    CHECK(shell.resolve_death_action(giga::DeathScreenAction::ContinueFromSave) ==
+          giga::DeathScreenAction::None);
+    CHECK(shell.screen == giga::AppScreen::RunOver);
+    CHECK(shell.resolve_death_action(giga::DeathScreenAction::NewRun) ==
+          giga::DeathScreenAction::NewRun);
+
+    giga::DeathSummary withSave = noSave;
+    withSave.cause = giga::DeathScreenCause::Monster;
+    withSave.floor = -3;
+    withSave.hasSavedRun = true;
+    shell.enter_death_screen(withSave);
+    CHECK(shell.death.hasSavedRun);
+    CHECK(shell.resolve_death_action(giga::DeathScreenAction::ContinueFromSave) ==
+          giga::DeathScreenAction::ContinueFromSave);
+    shell.enter_playing();
+    CHECK(shell.playing());
+
+    shell.enter_death_screen(withSave);
+    CHECK(shell.resolve_death_action(giga::DeathScreenAction::MainMenu) ==
+          giga::DeathScreenAction::MainMenu);
+    CHECK(shell.screen == giga::AppScreen::Menu);
+    CHECK(shell.menuPage == 0);
+    CHECK(shell.sim_frozen());
+
+    const giga::DeathScreenCause causes[] = {
+        giga::DeathScreenCause::Unknown,
+        giga::DeathScreenCause::Attrition,
+        giga::DeathScreenCause::World,
+        giga::DeathScreenCause::Monster,
+        giga::DeathScreenCause::Human,
+        giga::DeathScreenCause::Resident,
+        giga::DeathScreenCause::Samosbor,
+    };
+    for (std::size_t i = 0; i < 7u; ++i) {
+        const char* li = giga::death_cause_label_ru(causes[i]);
+        CHECK(li != nullptr && li[0] != '\0');
+        for (std::size_t j = i + 1u; j < 7u; ++j)
+            CHECK(std::strcmp(li, giga::death_cause_label_ru(causes[j])) != 0);
+    }
+}
+
 } // namespace saveload_test
 
 static void test_saveload_all() {
@@ -2997,4 +3205,6 @@ static void test_saveload_all() {
     saveload_test::support_gap_follows_the_gravity_frame();
     saveload_test::snapshot_restores_the_row_not_the_body();
     saveload_test::candidate_slot_recycled();
+    saveload_test::slot_commit_atomic_and_recovery_gates();
+    saveload_test::ui_shell_death_screen_transitions();
 }
