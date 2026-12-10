@@ -2695,7 +2695,6 @@ int main(int argc, char** argv) {
         refresh_floor_mobs(reg, stack.layer(nl), currentFloor, nl, simTick);
         const auto tR2 = std::chrono::steady_clock::now();
         arrivedRestored = floor_entity_half(nl, currentFloor, simTick);
-        nav.set_network_topology(floorNetwork.empty() ? nullptr : &floorNetwork);
         const auto tR3 = std::chrono::steady_clock::now();
         const auto ms = [](std::chrono::steady_clock::time_point a,
                            std::chrono::steady_clock::time_point b) {
@@ -3014,7 +3013,6 @@ int main(int argc, char** argv) {
         pauseMenuReturnWanted = false;
         activeLayer = kInvalidLayer;
         floorNetwork.clear();
-        nav.set_network_topology(nullptr);
         doorDirty.clear();
         doorDirtyBuilt.clear();
         doorDirtyBuiltLayer = kInvalidLayer;
@@ -3280,7 +3278,6 @@ int main(int argc, char** argv) {
         game::rooms_bake_anchors(floorRooms, stack.layer(nl));
         refresh_floor_mobs(reg, stack.layer(nl), currentFloor, nl, simTick);
         arrivedRestored = floor_entity_half(nl, currentFloor, simTick);
-        nav.set_network_topology(floorNetwork.empty() ? nullptr : &floorNetwork);
         diffusion_driver_on_floor_built(diffusionDriver, stack.layer(nl), nl);
         game::rooms_supply_rebuild(floorRooms, reg, nl);
         report_floor_places(reg, floorRooms, nl, currentFloor);
@@ -3415,12 +3412,9 @@ int main(int argc, char** argv) {
             lap(&CarveTiming::diffMs);
             // Сток допекания: O(1) на клетку патч клиренса, долг света и
             // поколение мира — всё внутри, снаружи поднимать нечего.
-            if ((debt & game::kDebtRebake) != 0) {
-                nav.patch_carved_cells(w.grid(), cells.data(), cells.size());
-                if (live)
-                    (void)nav.patch_network_cells(w.grid(), cells.data(),
-                                                  cells.size(), simTick);
-            }
+            if ((debt & game::kDebtRebake) != 0)
+                nav.patch_carved_cells(w.grid(), cells.data(), cells.size(),
+                                       simTick);
             lap(&CarveTiming::patchMs);
             if (live && (debt & game::kDebtAnchors) != 0 &&
                 game::anchor_validate_step(reg, w, layer, bus, cells,
@@ -10090,8 +10084,7 @@ int main(int argc, char** argv) {
             geometry_changed(game::GeomWriter::Door, activeLayer, doorDirty,
                              0xD00Du);
             if (activeLayer != kInvalidLayer)
-                nav.sync_sound_doors(stack.layer(activeLayer), doors,
-                                     doorDirty.data(), doorDirty.size());
+                nav.sync_sound_doors(stack.layer(activeLayer), doors);
             doorDirty.clear();
         }
         if (!doorDirtyBuilt.empty()) {
@@ -10099,9 +10092,7 @@ int main(int argc, char** argv) {
                              doorDirtyBuilt, 0xD00Du);
             if (doorDirtyBuiltLayer == activeLayer &&
                 activeLayer != kInvalidLayer)
-                nav.sync_sound_doors(stack.layer(activeLayer), doors,
-                                     doorDirtyBuilt.data(),
-                                     doorDirtyBuilt.size());
+                nav.sync_sound_doors(stack.layer(activeLayer), doors);
             doorDirtyBuilt.clear();
         }
 

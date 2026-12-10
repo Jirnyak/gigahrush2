@@ -23,6 +23,8 @@ class World;
 
 namespace giga::game {
 
+struct RebakeSection;
+
 class RebakeScheduler {
 public:
 
@@ -65,10 +67,6 @@ public:
                      const Doors* doors = nullptr,
                      const NetworkTopology* network = nullptr);
 
-    void set_network_topology(const NetworkTopology* topo);
-    std::uint64_t patch_network_cells(const MacroGrid& grid,
-                                      const std::uint32_t* cells, std::size_t n,
-                                      std::uint64_t simTick = 0u);
     bool set_network_node_enabled(std::uint16_t nodeId, bool enabled,
                                   std::uint64_t simTick = 0u);
 
@@ -85,11 +83,9 @@ public:
     bool step(std::uint64_t simTick);
 
     void patch_carved_cells(const MacroGrid& grid, const std::uint32_t* cells,
-                            std::size_t n);
+                            std::size_t n, std::uint64_t simTick);
 
-    void sync_sound_doors(const World& world, const Doors& doors,
-                          const std::uint32_t* dirtyCells = nullptr,
-                          std::size_t n = 0);
+    void sync_sound_doors(const World& world, const Doors& doors);
 
     void set_rebake_threads(int t) { rebakeThreads_ = t; }
     int rebake_threads() const { return rebakeThreads_; }
@@ -97,7 +93,6 @@ public:
     bool baking() const { return running_; }
     bool ready() const { return zones_.built(); }
     bool sound_ready() const { return soundField_.built(); }
-    bool network_ready() const { return network_.built(); }
 
     void forget_live_graph() {
         if (running_ && mode_ != Mode::Prebuild) cancel();
@@ -119,9 +114,6 @@ public:
     game::NetworkField* network_mut() {
         return network_.built() ? &network_ : nullptr;
     }
-    const game::NetworkField& network_field() const { return network_; }
-    game::NetworkField& network_field_mut() { return network_; }
-    std::uint64_t network_gen() const { return networkGen_; }
 
     const LightVisBake& light_vis() const { return lightVis_; }
     std::uint64_t light_gen() const { return lightGen_; }
@@ -145,14 +137,14 @@ public:
     std::uint64_t world_gen() const { return worldGen_; }
     std::uint32_t light_full_bakes() const { return lightFullBakes_; }
 
-    float last_zones_ms() const { return zonesMs_; }
-    float last_sound_ms() const { return soundMs_; }
-    float last_network_ms() const { return networkMs_; }
+    float last_zones_ms() const { return sectionMs_[kSecZones]; }
 
     std::size_t resident_bytes() const {
         return zones_.bytes() + zonesPending_.bytes() +
                soundField_.bytes() + soundFieldPending_.bytes() +
                network_.bytes() + pendingNetwork_.bytes() +
+               (networkTopo_.routes.capacity() + networkTopoSnap_.routes.capacity()) *
+                   sizeof(NetworkRouteCell) +
                (navClear_.vals.capacity() + snapClear_.vals.capacity()) *
                    sizeof(std::uint16_t) +
                (shadowGrid_ ? shadowGrid_->masks().capacity() * sizeof(SubMask) +
@@ -170,13 +162,15 @@ public:
     }
 
 private:
-    enum class Mode : std::uint8_t { Idle, Fresh, Rebake, LightPatch, NetworkBake, Prebuild };
+    friend struct RebakeSection;
+    enum Section : std::uint8_t { kSecLight, kSecZones, kSecSound, kSecNetwork, kSecCount };
+    enum class Mode : std::uint8_t { Idle, Fresh, Cycle, Prebuild };
 
     void join_worker();
     void discard_pending();
-    void start_rebake(std::uint64_t simTick);
-    void start_light_patch();
-    void start_network_bake();
+    void start_cycle(std::uint8_t sections, bool lightFull, std::uint64_t simTick);
+    void start_worker(int threads);
+    void swap_sections(std::uint8_t sections, std::uint64_t simTick);
     void sync_shadow(); // O(1)-долив карвнутых клеток в теневую сетку
 
     ClearanceField navClear_;
@@ -197,7 +191,8 @@ private:
     std::uint32_t lightTableTag_ = 0;
     std::uint32_t lightTableTagSnap_ = 0;
     std::uint32_t lightTableBakedTag_ = 0;
-    bool cycleLightFull_ = false; // свет этого Rebake-цикла: полный или патч
+    bool cycleLightFull_ = false;
+    bool lightBaked_ = false;
     std::uint32_t lightFullBakes_ = 0; // счётчик полных бейков (тест #1)
     std::vector<std::uint32_t> patchChangedCells_; // выход последнего патча
     std::vector<std::uint32_t> carvedSinceLight_;
@@ -214,14 +209,8 @@ private:
     game::NetworkField network_;
     game::NetworkField pendingNetwork_;
     game::NetworkTopology networkTopo_;
-    game::NetworkTopology networkTopoWorkerSnap_;
+    game::NetworkTopology networkTopoSnap_;
     bool haveNetwork_ = false;
-    bool haveNetworkSnap_ = false;
-    std::uint64_t networkTopoGen_ = 0;
-    std::uint64_t networkTopoBakedGen_ = 0;
-    std::uint64_t networkTopoGenSnap_ = 0;
-    std::uint64_t networkGen_ = 0;
-    std::uint64_t lastSimTick_ = 0;
     Doors doorsSnap_;
     const Doors* liveDoors_ = nullptr;
     const SubField<CellType>* liveSubMat_ = nullptr;
@@ -235,18 +224,13 @@ private:
     std::thread worker_;
     std::atomic<bool> cancel_{false};
     // release-store воркера / acquire-load step() — посекционная передача.
-    std::atomic<bool> lightDone_{false};
+    std::atomic<std::uint8_t> doneMask_{0};
     std::atomic<bool> exited_{false};
     bool running_ = false;
     Mode mode_ = Mode::Idle;
     bool prebuiltPending_ = false; // см. take_prebuilt
-    bool lightSwapped_ = false;
-    // Свет ЭТОГО Fresh-полёта печёт воркер (машинный путь, вывод у
-    // start_fresh); свап кладёт pendingLight_ в живое на кадре Fresh-свапа.
-    bool freshLightAsync_ = false;
-    // Воркер честно ПЁК (не кэш-HIT) — на свапе двигается lightFullBakes_.
-    // Пишет воркер до release exited_, читает step() после acquire.
-    bool freshLightBaked_ = false;
+    std::uint8_t workMask_ = 0;
+    std::uint8_t swappedMask_ = 0;
 
     std::uint64_t worldGen_ = 0;    // поколение мутаций мира (ведёт сам)
     std::uint64_t bakedGen_ = 0;    // что отражает живой граф
@@ -259,12 +243,8 @@ private:
     std::uint64_t lastRebakeDurTicks_ = 0; // замер = мин-интервал
     int rebakeThreads_;
 
-    float zonesMs_ = 0.0f;
-    float soundMs_ = 0.0f;
-    float networkMs_ = 0.0f;
-    float pendingZonesMs_ = 0.0f;
-    float pendingSoundMs_ = 0.0f;
-    float pendingNetworkMs_ = 0.0f;
+    float sectionMs_[kSecCount] = {};
+    float pendingMs_[kSecCount] = {};
     float snapCopyMs_ = 0.0f; // O(1)-долив тени на главном потоке (59.21)
 };
 

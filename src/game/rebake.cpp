@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/table_guard.h"
 #include "game/embody.h"
 #include "world/destruct.h"
 #include "world/macro_grid.h"
@@ -15,8 +16,9 @@
 namespace giga::game {
 
 namespace {
-inline float ms_between(std::chrono::steady_clock::time_point a,
-                        std::chrono::steady_clock::time_point b) {
+using Clock = std::chrono::steady_clock;
+
+inline float ms_between(Clock::time_point a, Clock::time_point b) {
     return std::chrono::duration<float, std::milli>(b - a).count();
 }
 
@@ -39,19 +41,218 @@ void preserve_network_facts(const NetworkField& from, NetworkField& to) {
     to.totalOutages = from.totalOutages;
 }
 
-void sync_network_node_states(const NetworkTopology& liveTopo,
-                              NetworkField& target, std::uint64_t simTick) {
-    const std::size_t n =
-        liveTopo.nodes.size() < target.nodes.size() ? liveTopo.nodes.size()
-                                                    : target.nodes.size();
-    for (std::size_t i = 0; i < n; ++i) {
-        if (target.nodes[i].enabled != liveTopo.nodes[i].enabled)
-            network_set_node_enabled(target, static_cast<std::uint16_t>(i),
-                                     liveTopo.nodes[i].enabled != 0u, simTick);
-    }
+constexpr std::uint8_t bit(std::uint8_t s) {
+    return static_cast<std::uint8_t>(1u << s);
 }
 
 } // namespace
+
+struct RebakeSection {
+    using Self = RebakeScheduler;
+
+    static bool cancelled(const Self& s) {
+        return s.cancel_.load(std::memory_order_relaxed);
+    }
+
+    static void snap_light(Self& s) {
+        s.lampsSnap_ = s.lampsLive_;
+        s.lightSlotsSnap_ = s.lightSlots_;
+        s.lightTableGenSnap_ = s.lightTableGen_;
+        s.lightTableTagSnap_ = s.lightTableTag_;
+        s.lightBaked_ = false;
+    }
+
+    static void bake_light(Self& s, int threads) {
+        if (s.shadowGrid_ == nullptr || cancelled(s)) return;
+        if (!s.cycleLightFull_) {
+            bake_light_visibility_patch(*s.shadowGrid_, s.lampsSnap_.data(),
+                                        s.lampsSnap_.size(), s.carvedSnap_.data(),
+                                        s.carvedSnap_.size(), s.pendingPatch_,
+                                        threads, &s.cancel_);
+            return;
+        }
+        const bool fresh = s.mode_ == Self::Mode::Fresh;
+        std::uint64_t cacheKey = 0;
+        double keyMs = 0.0;
+        bool cached = false;
+        if (fresh && (s.lightCacheLoad_ || s.lightCacheStore_)) {
+            const auto tKey = Clock::now();
+            cacheKey = light_vis_cache_key(*s.shadowGrid_, s.lampsSnap_.data(),
+                                           s.lampsSnap_.size(), s.lightSlotsSnap_);
+            keyMs = ms_between(tKey, Clock::now());
+        }
+        if (fresh && s.lightCacheLoad_ && !cancelled(s)) {
+            const auto tLoad = Clock::now();
+            cached = s.lightCacheLoad_(cacheKey, s.pendingLight_);
+            if (cached && !cancelled(s))
+                std::fprintf(stderr,
+                             "[lightvis] floor %d CACHED: %u lamps -> %u lit cells, "
+                             "R_max %.1f m, key %.1f + load %.1f ms (bake skipped)\n",
+                             s.floorNumber_, s.pendingLight_.lampCount,
+                             s.pendingLight_.litCells, s.pendingLight_.rMaxM, keyMs,
+                             ms_between(tLoad, Clock::now()));
+        }
+        if (!cached && !cancelled(s)) {
+            bake_light_visibility(*s.shadowGrid_, s.lampsSnap_.data(),
+                                  s.lampsSnap_.size(), s.lightSlotsSnap_,
+                                  s.pendingLight_, threads, &s.cancel_);
+            if (!cancelled(s)) {
+                s.lightBaked_ = true;
+                if (fresh && s.lightCacheStore_)
+                    s.lightCacheStore_(cacheKey, s.pendingLight_);
+                std::fprintf(stderr,
+                             "[lightvis] floor %d gen %llu %s: %u lamps -> %u lit "
+                             "cells (mean %.1f packed %.1f max %u/cell, overflow %u), "
+                             "R_max %.1f m, %.0f ms @ %d threads\n",
+                             s.floorNumber_,
+                             static_cast<unsigned long long>(s.snapGen_),
+                             fresh ? "FRESH" : "rebaked FULL",
+                             s.pendingLight_.lampCount, s.pendingLight_.litCells,
+                             s.pendingLight_.meanPerCell,
+                             s.pendingLight_.packedMeanPerCell,
+                             s.pendingLight_.maxPerCell,
+                             s.pendingLight_.overflowCells, s.pendingLight_.rMaxM,
+                             s.pendingLight_.bakeMs, threads);
+            }
+        }
+        static const bool kPin = std::getenv("GIGA_LIGHT_VIS_PIN") != nullptr;
+        if (fresh && kPin && !cancelled(s))
+            std::fprintf(stderr, "[lightvis-pin] floor %d fnv=%016llx\n",
+                         s.floorNumber_,
+                         static_cast<unsigned long long>(
+                             light_vis_fnv(s.pendingLight_)));
+    }
+
+    static void swap_light(Self& s, std::uint64_t) {
+        if (s.cycleLightFull_) {
+            s.lightVis_ = std::move(s.pendingLight_);
+            s.pendingLight_ = LightVisBake{};
+            s.lightSwapPending_ = true;
+            s.lightTableBakedGen_ = s.lightTableGenSnap_;
+            s.lightTableBakedTag_ = s.lightTableTagSnap_;
+            if (s.lightBaked_) ++s.lightFullBakes_;
+        } else {
+            const std::size_t changed = light_vis_apply_patch(
+                s.lightVis_, s.pendingPatch_, s.lampsSnap_.data(),
+                s.lampsSnap_.size(), &s.patchChangedCells_);
+            s.lightPatchPending_ = true;
+            std::fprintf(stderr,
+                         "[lightvis] floor %d gen %llu patch: %u lamps affected -> "
+                         "%zu cells changed in %.1f ms | shadow sync %.2f ms MAIN\n",
+                         s.floorNumber_, static_cast<unsigned long long>(s.snapGen_),
+                         s.pendingPatch_.affectedLamps, changed,
+                         s.pendingPatch_.bakeMs, s.snapCopyMs_);
+            s.pendingPatch_ = LightVisPatch{};
+        }
+        s.lightGen_ = s.snapGen_;
+        s.carvedSnap_.clear();
+    }
+
+    static void snap_zones(Self&) {}
+
+    static void bake_zones(Self& s, int threads) {
+        if (!s.haveZones_ || cancelled(s)) return;
+        const auto t0 = Clock::now();
+        bake_zone_nav(s.snapRooms_, s.snapClear_, kBodyClearanceSub, s.snapGravity_,
+                      s.zonesPending_, threads);
+        if (s.mode_ == Self::Mode::Cycle && !cancelled(s))
+            std::fprintf(stderr,
+                         "[rebake] floor %d gen %llu baked: zones %.0f ms @ %d threads "
+                         "| shadow sync %.2f ms MAIN\n",
+                         s.floorNumber_, static_cast<unsigned long long>(s.snapGen_),
+                         ms_between(t0, Clock::now()), threads, s.snapCopyMs_);
+    }
+
+    static void swap_zones(Self& s, std::uint64_t) {
+        if (s.haveZones_) s.zones_ = std::move(s.zonesPending_);
+    }
+
+    static void snap_sound(Self& s) {
+        if (s.liveDoors_ != nullptr) s.doorsSnap_ = *s.liveDoors_;
+        else s.doorsSnap_ = Doors{};
+    }
+
+    static void bake_sound(Self& s, int) {
+        if (s.shadowGrid_ == nullptr || cancelled(s)) return;
+        bake_sound_field(s.snapRooms_, s.snapClear_, *s.shadowGrid_,
+                         s.doorsSnap_.list.empty() ? nullptr : s.doorsSnap_.list.data(),
+                         s.doorsSnap_.list.size(), s.soundFieldPending_, nullptr);
+    }
+
+    static void swap_sound(Self& s, std::uint64_t) {
+        s.soundField_ = std::move(s.soundFieldPending_);
+    }
+
+    static void patch_sound(Self& s, const std::uint32_t* cells, std::size_t n,
+                            std::uint64_t, bool replay) {
+        if (!s.soundField_.built() || s.liveGrid_ == nullptr) return;
+        const MaskGroup* doors =
+            s.liveDoors_ != nullptr ? s.liveDoors_->list.data() : nullptr;
+        const std::size_t doorCount =
+            s.liveDoors_ != nullptr ? s.liveDoors_->list.size() : 0u;
+        if (n != 0u)
+            sound_field_patch_cells(s.soundField_, *s.liveGrid_, s.navClear_, cells,
+                                    n, doors, doorCount, s.liveSubMat_);
+        if (replay && doors != nullptr)
+            sound_field_sync_doors(s.soundField_, *s.liveGrid_, s.liveSubMat_, doors,
+                                   doorCount);
+    }
+
+    static void snap_network(Self& s) {
+        if (s.haveNetwork_) s.networkTopoSnap_ = s.networkTopo_;
+        else release_network_topology(s.networkTopoSnap_);
+    }
+
+    static void bake_network(Self& s, int) {
+        if (!s.haveNetwork_ || s.shadowGrid_ == nullptr || cancelled(s)) return;
+        bake_network_field(s.networkTopoSnap_, *s.shadowGrid_, s.pendingNetwork_);
+    }
+
+    static void swap_network(Self& s, std::uint64_t) {
+        if (!s.haveNetwork_ || !s.pendingNetwork_.built()) {
+            release_network_field(s.pendingNetwork_);
+            if (!s.haveNetwork_) release_network_field(s.network_);
+            return;
+        }
+        network_sync_nodes(s.pendingNetwork_, s.networkTopo_);
+        preserve_network_facts(s.network_, s.pendingNetwork_);
+        if (s.pendingNetwork_.epoch <= s.network_.epoch)
+            s.pendingNetwork_.epoch = s.network_.epoch + 1u;
+        s.network_ = std::move(s.pendingNetwork_);
+        release_network_field(s.pendingNetwork_);
+    }
+
+    static void patch_network(Self& s, const std::uint32_t* cells, std::size_t n,
+                              std::uint64_t simTick, bool replay) {
+        if (!s.network_.built() || s.liveGrid_ == nullptr || n == 0u) return;
+        const auto t0 = Clock::now();
+        const std::uint64_t dirty =
+            network_patch_cells(s.network_, *s.liveGrid_, cells, n, simTick, !replay);
+        if (dirty != 0u)
+            std::fprintf(stderr,
+                         "[сеть] %s: клеток %zu, доменов-маска %llx, ветка %.3f мс MAIN\n",
+                         replay ? "повтор после подмены" : "живой патч", n,
+                         static_cast<unsigned long long>(dirty),
+                         ms_between(t0, Clock::now()));
+    }
+
+    struct Row {
+        Self::Section id;
+        void (*snap)(Self&);
+        void (*bake)(Self&, int threads);
+        void (*swap)(Self&, std::uint64_t simTick);
+        void (*patch)(Self&, const std::uint32_t* cells, std::size_t n,
+                      std::uint64_t simTick, bool replay);
+    };
+
+    static constexpr Row kRows[] = {
+        {Self::kSecLight, &snap_light, &bake_light, &swap_light, nullptr},
+        {Self::kSecZones, &snap_zones, &bake_zones, &swap_zones, nullptr},
+        {Self::kSecSound, &snap_sound, &bake_sound, &swap_sound, &patch_sound},
+        {Self::kSecNetwork, &snap_network, &bake_network, &swap_network, &patch_network},
+    };
+    GIGA_TABLE_BY_ENUM(kRows, &Row::id, Self::kSecCount);
+};
 
 RebakeScheduler::RebakeScheduler() {
     // max(2, hw/2) — вывод в заголовке у set_rebake_threads.
@@ -76,11 +277,8 @@ void RebakeScheduler::set_light_table(const LightVisLamp* lamps, std::size_t n,
     lampsLive_.assign(lamps, lamps + n);
     lightSlots_ = slots;
     lightTableTag_ = tableGen;
-    // Состав таблицы изменился (рождение/смерть лампы) — следующий
-    // Rebake-цикл обязан печь свет ПОЛНОСТЬЮ (форма: слоты).
     ++lightTableGen_;
-    // ...и этот цикл обязан СЛУЧИТЬСЯ: таблица ламп — такой же вход бейка,
-    // как клетки, поэтому её смена поднимает поколение мира сама.
+    // таблица ламп — вход печи, как клетки: без подъёма поколения полная печь света не случится
     ++worldGen_;
 }
 
@@ -97,114 +295,53 @@ void RebakeScheduler::sync_shadow() {
     }
 }
 
-void RebakeScheduler::start_light_patch() {
-    cancel_.store(true, std::memory_order_relaxed);
-    join_worker();
-    discard_pending();
-    cancel_.store(false, std::memory_order_relaxed);
-
-    const auto tSnap = std::chrono::steady_clock::now();
-    sync_shadow();
-    snapCopyMs_ = ms_between(tSnap, std::chrono::steady_clock::now());
-    carvedSnap_ = std::move(carvedSinceLight_);
-    carvedSinceLight_.clear();
-    std::sort(carvedSnap_.begin(), carvedSnap_.end());
-    carvedSnap_.erase(std::unique(carvedSnap_.begin(), carvedSnap_.end()),
-                      carvedSnap_.end());
-    lampsSnap_ = lampsLive_;
-    lightSlotsSnap_ = lightSlots_;
-    snapGen_ = worldGen_;
-
-    running_ = true;
-    mode_ = Mode::LightPatch;
-    const int threads = rebakeThreads_;
-    worker_ = std::thread([this, threads]() {
-        if (shadowGrid_ != nullptr && !cancel_.load(std::memory_order_relaxed))
-            bake_light_visibility_patch(*shadowGrid_, lampsSnap_.data(),
-                                        lampsSnap_.size(), carvedSnap_.data(),
-                                        carvedSnap_.size(), pendingPatch_,
-                                        threads, &cancel_);
-        exited_.store(true, std::memory_order_release);
-    });
-}
-
-void RebakeScheduler::start_network_bake() {
-    cancel_.store(true, std::memory_order_relaxed);
-    join_worker();
-    discard_pending();
-    cancel_.store(false, std::memory_order_relaxed);
-
-    sync_shadow();
-    networkTopoWorkerSnap_ = networkTopo_;
-    haveNetworkSnap_ = haveNetwork_;
-    networkTopoGenSnap_ = networkTopoGen_;
-
-    running_ = true;
-    mode_ = Mode::NetworkBake;
-    worker_ = std::thread([this]() {
-        using clock = std::chrono::steady_clock;
-        const auto tn0 = clock::now();
-        if (haveNetworkSnap_ && !cancel_.load(std::memory_order_relaxed) &&
-            shadowGrid_ != nullptr)
-            game::bake_network_field(networkTopoWorkerSnap_, *shadowGrid_,
-                                     pendingNetwork_);
-        const auto tn1 = clock::now();
-        if (!cancel_.load(std::memory_order_relaxed))
-            pendingNetworkMs_ = ms_between(tn0, tn1);
-        exited_.store(true, std::memory_order_release);
-    });
-}
-
 void RebakeScheduler::discard_pending() {
     zonesPending_ = ZoneNav{};
     soundFieldPending_ = SoundField{};
     release_network_field(pendingNetwork_);
-    release_network_topology(networkTopoWorkerSnap_);
-    haveNetworkSnap_ = false;
+    release_network_topology(networkTopoSnap_);
     pendingLight_ = LightVisBake{};
     pendingPatch_ = LightVisPatch{};
-    // Карвы отменённого цикла — назад в живой список: выброс оставил бы их
-    // клетки навсегда непокрытыми патчем (карв-долг обязан быть допечён).
+    // карвы отменённого цикла — назад в долг: выброс оставил бы их клетки навсегда без патча света
     carvedSinceLight_.insert(carvedSinceLight_.end(), carvedSnap_.begin(),
                              carvedSnap_.end());
     carvedSnap_.clear();
-    // shadowGrid_ НЕ трогаем: тень — резидент этажа, воркер её только читал.
-    lightDone_.store(false, std::memory_order_relaxed);
+    doneMask_.store(0u, std::memory_order_relaxed);
     exited_.store(false, std::memory_order_relaxed);
-    lightSwapped_ = false;
-    freshLightAsync_ = false; // отменённый машинный Fresh свет не свапает
-    freshLightBaked_ = false;
-    pendingZonesMs_ = 0.0f;
-    pendingSoundMs_ = 0.0f;
-    pendingNetworkMs_ = 0.0f;
+    workMask_ = 0u;
+    swappedMask_ = 0u;
+    lightBaked_ = false;
+    for (float& ms : pendingMs_) ms = 0.0f;
 }
 
-void RebakeScheduler::set_network_topology(const NetworkTopology* topo) {
-    if (topo == nullptr || topo->empty()) {
-        release_network_topology(networkTopo_);
-        haveNetwork_ = false;
-        ++networkTopoGen_;
-        networkTopoBakedGen_ = networkTopoGen_;
-        release_network_field(network_);
-        ++networkGen_;
-        return;
+void RebakeScheduler::start_worker(int threads) {
+    running_ = true;
+    worker_ = std::thread([this, threads]() {
+        for (const RebakeSection::Row& row : RebakeSection::kRows) {
+            const std::uint8_t b = bit(row.id);
+            if ((workMask_ & b) == 0u) continue;
+            if (cancel_.load(std::memory_order_relaxed)) break;
+            const auto t0 = Clock::now();
+            row.bake(*this, threads);
+            if (cancel_.load(std::memory_order_relaxed)) break;
+            pendingMs_[row.id] = ms_between(t0, Clock::now());
+            doneMask_.fetch_or(b, std::memory_order_release);
+        }
+        exited_.store(true, std::memory_order_release);
+    });
+}
+
+void RebakeScheduler::swap_sections(std::uint8_t sections, std::uint64_t simTick) {
+    for (const RebakeSection::Row& row : RebakeSection::kRows) {
+        const std::uint8_t b = bit(row.id);
+        if ((sections & b) == 0u || (swappedMask_ & b) != 0u) continue;
+        row.swap(*this, simTick);
+        if (row.patch != nullptr)
+            row.patch(*this, carvedSinceLight_.data(), carvedSinceLight_.size(),
+                      simTick, true);
+        sectionMs_[row.id] = pendingMs_[row.id];
+        swappedMask_ = static_cast<std::uint8_t>(swappedMask_ | b);
     }
-    networkTopo_ = *topo;
-    haveNetwork_ = true;
-    ++networkTopoGen_;
-    if (!running_ && shadowGrid_ != nullptr)
-        start_network_bake();
-}
-
-std::uint64_t RebakeScheduler::patch_network_cells(const MacroGrid& grid,
-                                                   const std::uint32_t* cells,
-                                                   std::size_t n,
-                                                   std::uint64_t simTick) {
-    if (!network_.built()) return 0ull;
-    const std::uint64_t dirty =
-        game::network_patch_cells(network_, grid, cells, n, simTick);
-    if (dirty != 0ull) ++networkGen_;
-    return dirty;
 }
 
 bool RebakeScheduler::set_network_node_enabled(std::uint16_t nodeId,
@@ -213,11 +350,12 @@ bool RebakeScheduler::set_network_node_enabled(std::uint16_t nodeId,
     if (nodeId < networkTopo_.nodes.size())
         networkTopo_.nodes[nodeId].enabled = enabled ? 1u : 0u;
     if (!network_.built()) return false;
-    if (game::network_set_node_enabled(network_, nodeId, enabled, simTick)) {
-        ++networkGen_;
-        return true;
-    }
-    return false;
+    const auto t0 = Clock::now();
+    if (!network_set_node_enabled(network_, nodeId, enabled, simTick)) return false;
+    std::fprintf(stderr, "[сеть] рубильник %u: %s, ветка %.3f мс MAIN\n",
+                 static_cast<unsigned>(nodeId), enabled ? "вкл" : "выкл",
+                 ms_between(t0, Clock::now()));
+    return true;
 }
 
 void RebakeScheduler::cancel() {
@@ -229,112 +367,36 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
                                   GravityRegime gravity, bool lightAsync,
                                   const Doors* doors,
                                   const NetworkTopology* network) {
-    const auto tJoin = std::chrono::steady_clock::now();
+    const auto tJoin = Clock::now();
     cancel_.store(true, std::memory_order_relaxed);
     join_worker();
-    const double joinMs = std::chrono::duration<double, std::milli>(
-                              std::chrono::steady_clock::now() - tJoin)
-                              .count();
+    const float joinMs = ms_between(tJoin, Clock::now());
     cancel_.store(false, std::memory_order_relaxed);
     discard_pending();
-    // Карв-долг света — прошлого этажа: Fresh печёт текущую геометрию с нуля.
     carvedSinceLight_.clear();
     carvedSnap_.clear();
     patchChangedCells_.clear();
     lightPatchPending_ = false;
 
-    (void)kind; // вид этажа печь не читает — поле kind_ было write-only
+    (void)kind;
     floorNumber_ = floorNumber;
 
-    const auto tClear = std::chrono::steady_clock::now();
+    const auto tClear = Clock::now();
     navClear_.build(grid);
-    const double clearMs = std::chrono::duration<double, std::milli>(
-                               std::chrono::steady_clock::now() - tClear)
-                               .count();
+    const float clearMs = ms_between(tClear, Clock::now());
     liveGrid_ = &grid;
-    const auto tShadow = std::chrono::steady_clock::now();
+    const auto tShadow = Clock::now();
     shadowGrid_ = std::make_unique<MacroGrid>(grid);
-    const double shadowMs = std::chrono::duration<double, std::milli>(
-                                std::chrono::steady_clock::now() - tShadow)
-                                .count();
-    // ПРИБОР ВХОДА: джойн чужого бейка + два полных обхода объёма подряд.
+    const float shadowMs = ms_between(tShadow, Clock::now());
     std::fprintf(stderr,
                  "[entry] prior bake join %.1f ms | clearance build %.1f ms | "
                  "shadow grid copy %.1f ms\n",
-                 joinMs, clearMs, shadowMs);
+                 static_cast<double>(joinMs), static_cast<double>(clearMs),
+                 static_cast<double>(shadowMs));
 
-    freshLightAsync_ = lightAsync;
-    freshLightBaked_ = false;
-    if (lightAsync) {
-        // Снапшоты для воркера — ровно те, которыми живёт Rebake-цикл:
-        // лампы по значению, теги состава на старте полёта.
-        lampsSnap_ = lampsLive_;
-        lightSlotsSnap_ = lightSlots_;
-        lightTableGenSnap_ = lightTableGen_;
-        lightTableTagSnap_ = lightTableTag_;
-    } else {
-        std::uint64_t cacheKey = 0;
-        double keyMs = 0.0;
-        bool cached = false;
-        if (lightCacheLoad_ || lightCacheStore_) {
-            const auto tKey = std::chrono::steady_clock::now();
-            cacheKey = light_vis_cache_key(grid, lampsLive_.data(),
-                                           lampsLive_.size(), lightSlots_);
-            keyMs = std::chrono::duration<double, std::milli>(
-                        std::chrono::steady_clock::now() - tKey)
-                        .count();
-        }
-        if (lightCacheLoad_) {
-            const auto tLoad = std::chrono::steady_clock::now();
-            cached = lightCacheLoad_(cacheKey, lightVis_);
-            if (cached)
-                std::fprintf(
-                    stderr,
-                    "[lightvis] floor %d CACHED: %u lamps -> %u lit cells "
-                    "(mean %.1f packed %.1f max %u/cell, overflow %u), "
-                    "R_max %.1f m, key %.1f + load %.1f ms (bake skipped)\n",
-                    floorNumber, lightVis_.lampCount, lightVis_.litCells,
-                    lightVis_.meanPerCell, lightVis_.packedMeanPerCell,
-                    lightVis_.maxPerCell, lightVis_.overflowCells,
-                    lightVis_.rMaxM, keyMs,
-                    std::chrono::duration<double, std::milli>(
-                        std::chrono::steady_clock::now() - tLoad)
-                        .count());
-        }
-        if (!cached) {
-            bake_light_visibility(grid, lampsLive_.data(), lampsLive_.size(),
-                                  lightSlots_, lightVis_, /*threads=*/0,
-                                  nullptr);
-            ++lightFullBakes_;
-            if (lightCacheStore_) lightCacheStore_(cacheKey, lightVis_);
-            std::fprintf(stderr,
-                         "[lightvis] floor %d FRESH: %u lamps -> %u lit cells "
-                         "(mean %.1f packed %.1f max %u/cell, overflow %u), "
-                         "R_max %.1f m, "
-                         "%.0f ms sync (key %.1f ms)\n",
-                         floorNumber, lightVis_.lampCount, lightVis_.litCells,
-                         lightVis_.meanPerCell, lightVis_.packedMeanPerCell,
-                         lightVis_.maxPerCell, lightVis_.overflowCells,
-                         lightVis_.rMaxM, lightVis_.bakeMs, keyMs);
-        }
-        lightGen_ = worldGen_;
-        lightSwapPending_ = true;
-        lightTableBakedGen_ = lightTableGen_; // Fresh = полный бейк состава
-        lightTableBakedTag_ = lightTableTag_; // синхронно с живой таблицы
-        static const bool kPin = std::getenv("GIGA_LIGHT_VIS_PIN") != nullptr;
-        if (kPin)
-            std::fprintf(stderr, "[lightvis-pin] floor %d fnv=%016llx\n",
-                         floorNumber,
-                         static_cast<unsigned long long>(
-                             light_vis_fnv(lightVis_)));
-    }
-
-    // Живой nav-граф освободить сразу: до свапа ready() == false и толпа
-    // стоит, а не ходит по геометрии чужого этажа (семантика AsyncBake).
+    // живой граф освободить сразу: до свапа ready() == false и толпа стоит, а не ходит по чужому этажу
     forget_live_graph();
 
-    // Снапшот по значению — воркер не знает про World вообще.
-    snapClear_.vals = navClear_.vals;
     haveZones_ = rooms != nullptr && !rooms->roomAt.empty();
     if (haveZones_) {
         snapRooms_.roomAt = rooms->roomAt;
@@ -345,28 +407,11 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
     }
     liveDoors_ = doors;
     liveSubMat_ = nullptr;
-    if (doors != nullptr) doorsSnap_ = *doors;
-    else doorsSnap_ = Doors{};
-    if (network != nullptr && !network->empty()) {
-        networkTopo_ = *network;
-        haveNetwork_ = true;
-        ++networkTopoGen_;
-        networkTopoWorkerSnap_ = networkTopo_;
-        haveNetworkSnap_ = true;
-        networkTopoGenSnap_ = networkTopoGen_;
-    } else {
-        release_network_topology(networkTopo_);
-        release_network_topology(networkTopoWorkerSnap_);
-        release_network_field(network_);
-        release_network_field(pendingNetwork_);
-        haveNetwork_ = false;
-        haveNetworkSnap_ = false;
-        ++networkTopoGen_;
-        networkTopoBakedGen_ = networkTopoGen_;
-        networkTopoGenSnap_ = networkTopoGen_;
-    }
-    soundMs_ = 0.0f;
-    networkMs_ = 0.0f;
+    haveNetwork_ = network != nullptr && !network->empty();
+    if (haveNetwork_) networkTopo_ = *network;
+    else release_network_topology(networkTopo_);
+
+    for (float& ms : sectionMs_) ms = 0.0f;
     snapGen_ = worldGen_;
     bakedGen_ = worldGen_;
     lastSeenGen_ = worldGen_;
@@ -374,86 +419,21 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
     lastRebakeDurTicks_ = 0;
     lastStartTick_ = 0;
 
-    running_ = true;
     mode_ = Mode::Fresh;
-    worker_ = std::thread([this]() {
-        using clock = std::chrono::steady_clock;
-        if (freshLightAsync_ && shadowGrid_ != nullptr &&
-            !cancel_.load(std::memory_order_relaxed)) {
-            std::uint64_t cacheKey = 0;
-            double keyMs = 0.0;
-            bool cached = false;
-            if (lightCacheLoad_ || lightCacheStore_) {
-                const auto tKey = clock::now();
-                cacheKey = light_vis_cache_key(*shadowGrid_, lampsSnap_.data(),
-                                               lampsSnap_.size(), lightSlotsSnap_);
-                keyMs = ms_between(tKey, clock::now());
-            }
-            if (lightCacheLoad_ && !cancel_.load(std::memory_order_relaxed)) {
-                const auto tLoad = clock::now();
-                cached = lightCacheLoad_(cacheKey, pendingLight_);
-                if (cached && !cancel_.load(std::memory_order_relaxed))
-                    std::fprintf(
-                        stderr,
-                        "[lightvis] floor %d CACHED worker: %u lamps -> %u "
-                        "lit cells, R_max %.1f m, key %.1f + load %.1f ms "
-                        "(bake skipped)\n",
-                        floorNumber_, pendingLight_.lampCount,
-                        pendingLight_.litCells, pendingLight_.rMaxM, keyMs,
-                        ms_between(tLoad, clock::now()));
-            }
-            if (!cached && !cancel_.load(std::memory_order_relaxed)) {
-                bake_light_visibility(*shadowGrid_, lampsSnap_.data(),
-                                      lampsSnap_.size(), lightSlotsSnap_,
-                                      pendingLight_, /*threads=*/0, &cancel_);
-                if (!cancel_.load(std::memory_order_relaxed)) {
-                    freshLightBaked_ = true;
-                    if (lightCacheStore_)
-                        lightCacheStore_(cacheKey, pendingLight_);
-                    std::fprintf(
-                        stderr,
-                        "[lightvis] floor %d FRESH worker: %u lamps -> %u lit "
-                        "cells (overflow %u), R_max %.1f m, %.0f ms async "
-                        "(key %.1f ms)\n",
-                        floorNumber_, pendingLight_.lampCount,
-                        pendingLight_.litCells, pendingLight_.overflowCells,
-                        pendingLight_.rMaxM, pendingLight_.bakeMs, keyMs);
-                }
-            }
-            static const bool kPinW =
-                std::getenv("GIGA_LIGHT_VIS_PIN") != nullptr;
-            if (kPinW && !cancel_.load(std::memory_order_relaxed))
-                std::fprintf(stderr, "[lightvis-pin] floor %d fnv=%016llx\n",
-                             floorNumber_,
-                             static_cast<unsigned long long>(
-                                 light_vis_fnv(pendingLight_)));
-        }
-        const auto t0 = clock::now();
-        if (haveZones_ && !cancel_.load(std::memory_order_relaxed))
-            game::bake_zone_nav(snapRooms_, snapClear_, kBodyClearanceSub,
-                                snapGravity_, zonesPending_, /*threads=*/0);
-        const auto t1 = clock::now();
-        if (!cancel_.load(std::memory_order_relaxed))
-            pendingZonesMs_ = ms_between(t0, t1);
-        const auto ts0 = clock::now();
-        if (!cancel_.load(std::memory_order_relaxed) && shadowGrid_ != nullptr)
-            game::bake_sound_field(
-                snapRooms_, snapClear_, *shadowGrid_,
-                doorsSnap_.list.empty() ? nullptr : doorsSnap_.list.data(),
-                doorsSnap_.list.size(), soundFieldPending_, nullptr);
-        const auto ts1 = clock::now();
-        if (!cancel_.load(std::memory_order_relaxed))
-            pendingSoundMs_ = ms_between(ts0, ts1);
-        const auto tn0 = clock::now();
-        if (!cancel_.load(std::memory_order_relaxed) && haveNetworkSnap_ &&
-            shadowGrid_ != nullptr)
-            game::bake_network_field(networkTopoWorkerSnap_, *shadowGrid_,
-                                     pendingNetwork_);
-        const auto tn1 = clock::now();
-        if (!cancel_.load(std::memory_order_relaxed))
-            pendingNetworkMs_ = ms_between(tn0, tn1);
-        exited_.store(true, std::memory_order_release);
-    });
+    cycleLightFull_ = true;
+    snapClear_.vals = navClear_.vals;
+    std::uint8_t sections = static_cast<std::uint8_t>((1u << kSecCount) - 1u);
+    if (!lightAsync) {
+        RebakeSection::snap_light(*this);
+        RebakeSection::bake_light(*this, 0);
+        RebakeSection::swap_light(*this, 0);
+        sections = static_cast<std::uint8_t>(sections & ~bit(kSecLight));
+    }
+    for (const RebakeSection::Row& row : RebakeSection::kRows)
+        if ((sections & bit(row.id)) != 0u) row.snap(*this);
+    workMask_ = sections;
+    swappedMask_ = 0u;
+    start_worker(0);
 }
 
 void RebakeScheduler::start_prebuild(std::function<void()> job) {
@@ -471,115 +451,40 @@ void RebakeScheduler::start_prebuild(std::function<void()> job) {
     });
 }
 
-void RebakeScheduler::start_rebake(std::uint64_t simTick) {
+void RebakeScheduler::start_cycle(std::uint8_t sections, bool lightFull,
+                                  std::uint64_t simTick) {
     cancel_.store(true, std::memory_order_relaxed);
     join_worker();
     discard_pending();
     cancel_.store(false, std::memory_order_relaxed);
 
-    snapClear_.vals = navClear_.vals;
-    if (liveDoors_ != nullptr) doorsSnap_ = *liveDoors_;
-    else doorsSnap_ = Doors{};
-    if (haveNetwork_) {
-        networkTopoWorkerSnap_ = networkTopo_;
-        haveNetworkSnap_ = true;
-        networkTopoGenSnap_ = networkTopoGen_;
-    } else {
-        release_network_topology(networkTopoWorkerSnap_);
-        haveNetworkSnap_ = false;
-        networkTopoGenSnap_ = networkTopoGen_;
-    }
-    const auto tSnap = std::chrono::steady_clock::now();
+    const auto tSnap = Clock::now();
     sync_shadow();
-    snapCopyMs_ = ms_between(tSnap, std::chrono::steady_clock::now());
-    lampsSnap_ = lampsLive_;
-    lightSlotsSnap_ = lightSlots_;
+    snapCopyMs_ = ms_between(tSnap, Clock::now());
     carvedSnap_.insert(carvedSnap_.end(), carvedSinceLight_.begin(),
                        carvedSinceLight_.end());
     carvedSinceLight_.clear();
     std::sort(carvedSnap_.begin(), carvedSnap_.end());
     carvedSnap_.erase(std::unique(carvedSnap_.begin(), carvedSnap_.end()),
                       carvedSnap_.end());
-    const bool overdue =
-        haveDirty_ && simTick - firstDirtyTick_ >= kRebakeDeadlineTicks;
-    cycleLightFull_ = (lightTableGen_ != lightTableBakedGen_) || overdue;
-    lightTableGenSnap_ = lightTableGen_;
-    lightTableTagSnap_ = lightTableTag_;
-    if (!cycleLightFull_ && carvedSnap_.empty())
-        lightSwapped_ = true;
+    cycleLightFull_ = lightFull;
+    if (!lightFull && carvedSnap_.empty())
+        sections = static_cast<std::uint8_t>(sections & ~bit(kSecLight));
+    if ((sections & (bit(kSecZones) | bit(kSecSound))) != 0u)
+        snapClear_.vals = navClear_.vals;
+    if ((sections & bit(kSecZones)) != 0u) lastStartTick_ = simTick;
     snapGen_ = worldGen_;
-    lastStartTick_ = simTick;
 
-    running_ = true;
-    mode_ = Mode::Rebake;
-    const int threads = rebakeThreads_;
-    const int number = floorNumber_;
-    worker_ = std::thread([this, threads, number]() {
-        using clock = std::chrono::steady_clock;
-        if (shadowGrid_ != nullptr && !cancel_.load(std::memory_order_relaxed)) {
-            if (cycleLightFull_) {
-                bake_light_visibility(*shadowGrid_, lampsSnap_.data(),
-                                      lampsSnap_.size(), lightSlotsSnap_,
-                                      pendingLight_, threads, &cancel_);
-                if (!cancel_.load(std::memory_order_relaxed)) {
-                    std::fprintf(
-                        stderr,
-                        "[lightvis] floor %d gen %llu rebaked FULL: %u lamps -> "
-                        "%u lit cells (overflow %u) in %.0f ms @ %d threads\n",
-                        number, static_cast<unsigned long long>(snapGen_),
-                        pendingLight_.lampCount, pendingLight_.litCells,
-                        pendingLight_.overflowCells, pendingLight_.bakeMs,
-                        threads);
-                    lightDone_.store(true, std::memory_order_release);
-                }
-            } else if (!carvedSnap_.empty()) {
-                bake_light_visibility_patch(*shadowGrid_, lampsSnap_.data(),
-                                            lampsSnap_.size(), carvedSnap_.data(),
-                                            carvedSnap_.size(), pendingPatch_,
-                                            threads, &cancel_);
-                if (!cancel_.load(std::memory_order_relaxed))
-                    lightDone_.store(true, std::memory_order_release);
-            }
-        }
-        const auto t0 = clock::now();
-        if (haveZones_ && !cancel_.load(std::memory_order_relaxed))
-            game::bake_zone_nav(snapRooms_, snapClear_, kBodyClearanceSub,
-                                snapGravity_, zonesPending_, threads);
-        const auto t1 = clock::now();
-        if (!cancel_.load(std::memory_order_relaxed)) {
-            pendingZonesMs_ = ms_between(t0, t1);
-            std::fprintf(stderr,
-                         "[rebake] floor %d gen %llu baked: zones %.0f ms "
-                         "= %.1f s @ %d threads | shadow sync %.2f ms MAIN\n",
-                         number, static_cast<unsigned long long>(snapGen_),
-                         pendingZonesMs_, ms_between(t0, t1) / 1000.0f, threads,
-                         snapCopyMs_);
-        }
-        const auto ts0 = clock::now();
-        if (!cancel_.load(std::memory_order_relaxed) && shadowGrid_ != nullptr)
-            game::bake_sound_field(
-                snapRooms_, snapClear_, *shadowGrid_,
-                doorsSnap_.list.empty() ? nullptr : doorsSnap_.list.data(),
-                doorsSnap_.list.size(), soundFieldPending_, nullptr);
-        const auto ts1 = clock::now();
-        if (!cancel_.load(std::memory_order_relaxed))
-            pendingSoundMs_ = ms_between(ts0, ts1);
-        const auto tn0 = clock::now();
-        if (!cancel_.load(std::memory_order_relaxed) && haveNetworkSnap_ &&
-            shadowGrid_ != nullptr)
-            game::bake_network_field(networkTopoWorkerSnap_, *shadowGrid_,
-                                     pendingNetwork_);
-        const auto tn1 = clock::now();
-        if (!cancel_.load(std::memory_order_relaxed))
-            pendingNetworkMs_ = ms_between(tn0, tn1);
-        exited_.store(true, std::memory_order_release);
-    });
+    mode_ = Mode::Cycle;
+    for (const RebakeSection::Row& row : RebakeSection::kRows)
+        if ((sections & bit(row.id)) != 0u) row.snap(*this);
+    workMask_ = sections;
+    swappedMask_ = 0u;
+    start_worker(rebakeThreads_);
 }
 
 bool RebakeScheduler::step(std::uint64_t simTick) {
-    lastSimTick_ = simTick;
-    // 1. Летопись мутаций: дебаунс меряется от ПОСЛЕДНЕЙ, дедлайн — от ПЕРВОЙ
-    // незапечённой.
+    // дебаунс меряется от ПОСЛЕДНЕЙ мутации, дедлайн — от ПЕРВОЙ незапечённой
     if (worldGen_ != lastSeenGen_) {
         lastSeenGen_ = worldGen_;
         lastMutTick_ = simTick;
@@ -589,7 +494,6 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
         }
     }
 
-    // 2. Свап готовых секций — единственная точка записи живых структур.
     if (running_) {
         if (cancel_.load(std::memory_order_relaxed)) {
             if (exited_.load(std::memory_order_acquire)) {
@@ -598,211 +502,77 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
                 cancel_.store(false, std::memory_order_relaxed);
                 mode_ = Mode::Idle;
             }
-        } else if (mode_ == Mode::Fresh) {
-            if (exited_.load(std::memory_order_acquire)) {
-                join_worker();
-                if (freshLightAsync_) {
-                    lightVis_ = std::move(pendingLight_);
-                    pendingLight_ = LightVisBake{};
-                    lightGen_ = snapGen_;
-                    lightSwapPending_ = true; // вызывающий перезальёт GPU
-                    lightTableBakedGen_ = lightTableGenSnap_;
-                    lightTableBakedTag_ = lightTableTagSnap_;
-                    if (freshLightBaked_) ++lightFullBakes_;
-                    freshLightAsync_ = false;
-                }
-                if (haveZones_) zones_ = std::move(zonesPending_);
-                soundField_ = std::move(soundFieldPending_);
-                if (haveNetworkSnap_ && haveNetwork_ &&
-                    networkTopoGenSnap_ == networkTopoGen_) {
-                    if (pendingNetwork_.epoch <= network_.epoch)
-                        pendingNetwork_.epoch = network_.epoch + 1u;
-                    network_ = std::move(pendingNetwork_);
-                    release_network_field(pendingNetwork_);
-                    sync_network_node_states(networkTopo_, network_, simTick);
-                    networkTopoBakedGen_ = networkTopoGenSnap_;
-                    ++networkGen_;
-                } else {
-                    release_network_field(pendingNetwork_);
-                    if (!haveNetwork_) {
-                        release_network_field(network_);
-                        networkTopoBakedGen_ = networkTopoGen_;
-                    }
-                }
-                zonesMs_ = pendingZonesMs_;
-                soundMs_ = pendingSoundMs_;
-                networkMs_ = pendingNetworkMs_;
-                if (liveGrid_ != nullptr && liveDoors_ != nullptr)
-                    game::sound_field_sync_doors(
-                        soundField_, *liveGrid_, liveSubMat_,
-                        liveDoors_->list.data(), liveDoors_->list.size());
-                bakedGen_ = snapGen_;
-                if (bakedGen_ == lastSeenGen_) {
-                    haveDirty_ = false;
-                } else {
-                    // Мутации пришли во время входного бейка: дедлайн-часы
-                    // перезапускаются от свапа — цикл догонит сам.
-                    haveDirty_ = true;
-                    firstDirtyTick_ = simTick;
-                }
-                mode_ = Mode::Idle;
-                return true; // вызывающий делает finish_floor_nav
-            }
-        } else if (mode_ == Mode::Prebuild) {
+            return false;
+        }
+        if (mode_ == Mode::Prebuild) {
             if (exited_.load(std::memory_order_acquire)) {
                 join_worker();
                 mode_ = Mode::Idle;
                 prebuiltPending_ = true;
             }
-        } else if (mode_ == Mode::LightPatch) {
-            if (exited_.load(std::memory_order_acquire)) {
-                join_worker();
-                const std::size_t changed = light_vis_apply_patch(
-                    lightVis_, pendingPatch_, lampsSnap_.data(),
-                    lampsSnap_.size(), &patchChangedCells_);
-                lightGen_ = snapGen_;
-                lightPatchPending_ = true; // вызывающий зальёт клетки на GPU
-                std::fprintf(
-                    stderr,
-                    "[lightvis] floor %d gen %llu patch: %u lamps affected -> "
-                    "%zu cells changed in %.1f ms @ %d threads | shadow sync "
-                    "%.2f ms MAIN\n",
-                    floorNumber_, static_cast<unsigned long long>(snapGen_),
-                    pendingPatch_.affectedLamps, changed,
-                    pendingPatch_.bakeMs, rebakeThreads_, snapCopyMs_);
-                carvedSnap_.clear(); // допечены
-                pendingPatch_ = LightVisPatch{};
-                mode_ = Mode::Idle;
-            }
-        } else if (mode_ == Mode::NetworkBake) {
-            if (exited_.load(std::memory_order_acquire)) {
-                join_worker();
-                if (haveNetworkSnap_ && haveNetwork_ &&
-                    networkTopoGenSnap_ == networkTopoGen_) {
-                    if (pendingNetwork_.epoch <= network_.epoch)
-                        pendingNetwork_.epoch = network_.epoch + 1u;
-                    network_ = std::move(pendingNetwork_);
-                    release_network_field(pendingNetwork_);
-                    sync_network_node_states(networkTopo_, network_, simTick);
-                    networkTopoBakedGen_ = networkTopoGenSnap_;
-                    networkMs_ = pendingNetworkMs_;
-                    ++networkGen_;
-                } else {
-                    release_network_field(pendingNetwork_);
-                }
-                mode_ = Mode::Idle;
-            }
-        } else { // Mode::Rebake — посекционно: свет -> зоны
-            if (!lightSwapped_ &&
-                lightDone_.load(std::memory_order_acquire)) {
-                if (cycleLightFull_) {
-                    lightVis_ = std::move(pendingLight_);
-                    pendingLight_ = LightVisBake{};
-                    lightSwapPending_ = true; // перезалить GPU-грид целиком
-                    lightTableBakedGen_ = lightTableGenSnap_;
-                    lightTableBakedTag_ = lightTableTagSnap_;
-                    ++lightFullBakes_;
-                } else {
-                    // Свет цикла — патчем: те же добавки в живые списки и
-                    // частичная заливка, что у одиночного LightPatch.
-                    const std::size_t changed = light_vis_apply_patch(
-                        lightVis_, pendingPatch_, lampsSnap_.data(),
-                        lampsSnap_.size(), &patchChangedCells_);
-                    lightPatchPending_ = true;
-                    std::fprintf(
-                        stderr,
-                        "[lightvis] floor %d gen %llu patch-in-cycle: %u "
-                        "lamps affected -> %zu cells changed in %.1f ms\n",
-                        floorNumber_,
-                        static_cast<unsigned long long>(snapGen_),
-                        pendingPatch_.affectedLamps, changed,
-                        pendingPatch_.bakeMs);
-                    pendingPatch_ = LightVisPatch{};
-                }
-                lightGen_ = snapGen_;
-                lightSwapped_ = true;
-                carvedSnap_.clear(); // долг покрыт (полным или патчем)
-            }
-            if (exited_.load(std::memory_order_acquire)) {
-                join_worker();
-                if (haveZones_) zones_ = std::move(zonesPending_);
-                soundField_ = std::move(soundFieldPending_);
-                if (haveNetworkSnap_ && haveNetwork_ &&
-                    networkTopoGenSnap_ == networkTopoGen_) {
-                    sync_network_node_states(networkTopo_, pendingNetwork_,
-                                             simTick);
-                    preserve_network_facts(network_, pendingNetwork_);
-                    if (pendingNetwork_.epoch <= network_.epoch)
-                        pendingNetwork_.epoch = network_.epoch + 1u;
-                    network_ = std::move(pendingNetwork_);
-                    release_network_field(pendingNetwork_);
-                    networkTopoBakedGen_ = networkTopoGenSnap_;
-                    ++networkGen_;
-                } else {
-                    release_network_field(pendingNetwork_);
-                }
-                zonesMs_ = pendingZonesMs_;
-                soundMs_ = pendingSoundMs_;
-                networkMs_ = pendingNetworkMs_;
-                if (liveGrid_ != nullptr && liveDoors_ != nullptr)
-                    game::sound_field_sync_doors(
-                        soundField_, *liveGrid_, liveSubMat_,
-                        liveDoors_->list.data(), liveDoors_->list.size());
-                bakedGen_ = snapGen_;
-                lastRebakeDurTicks_ = simTick - lastStartTick_;
-                mode_ = Mode::Idle;
-                std::fprintf(
-                    stderr,
-                    "[rebake] swap: floor %d gen %llu live | %llu ticks "
-                    "start->swap | resident %.1f MiB\n",
-                    floorNumber_,
-                    static_cast<unsigned long long>(bakedGen_),
-                    static_cast<unsigned long long>(lastRebakeDurTicks_),
-                    static_cast<double>(resident_bytes()) /
-                        (1024.0 * 1024.0));
-                if (bakedGen_ == lastSeenGen_) {
-                    haveDirty_ = false;
-                } else {
-                    haveDirty_ = true;
-                    firstDirtyTick_ = simTick; // цикл перезапустится сам
-                }
-            }
+            return false;
         }
-        return false;
+        if (mode_ == Mode::Cycle)
+            swap_sections(doneMask_.load(std::memory_order_acquire), simTick);
+        if (!exited_.load(std::memory_order_acquire)) return false;
+        join_worker();
+        swap_sections(doneMask_.load(std::memory_order_acquire), simTick);
+        const bool fresh = mode_ == Mode::Fresh;
+        const std::uint8_t derived = static_cast<std::uint8_t>(
+            bit(kSecZones) | bit(kSecSound) | bit(kSecNetwork));
+        const bool full = (workMask_ & derived) == derived;
+        mode_ = Mode::Idle;
+        workMask_ = 0u;
+        swappedMask_ = 0u;
+        doneMask_.store(0u, std::memory_order_relaxed);
+        exited_.store(false, std::memory_order_relaxed);
+        if (!full) return false;
+        bakedGen_ = snapGen_;
+        if (!fresh) {
+            lastRebakeDurTicks_ = simTick - lastStartTick_;
+            std::fprintf(stderr,
+                         "[rebake] swap: floor %d gen %llu live | %llu ticks "
+                         "start->swap | resident %.1f MiB\n",
+                         floorNumber_, static_cast<unsigned long long>(bakedGen_),
+                         static_cast<unsigned long long>(lastRebakeDurTicks_),
+                         static_cast<double>(resident_bytes()) / (1024.0 * 1024.0));
+        }
+        if (bakedGen_ == lastSeenGen_) {
+            haveDirty_ = false;
+        } else {
+            haveDirty_ = true;
+            firstDirtyTick_ = simTick;
+        }
+        return fresh;
     }
 
-    // 3. Планировщик старта фонового цикла.
-    if (haveNetwork_ && networkTopoGen_ != networkTopoBakedGen_ &&
-        shadowGrid_ != nullptr) {
-        start_network_bake();
-        return false;
-    }
-    if (!ready()) return false; // нет живого графа — Fresh ещё не свапнулся
+    if (!ready()) return false;
     if (!navClear_.built()) return false;
-    if (bakedGen_ == worldGen_) return false; // запечённое актуально
+    if (bakedGen_ == worldGen_) return false;
     const bool quiet = simTick - lastMutTick_ >= kRebakeQuietTicks;
     const bool overdue =
         haveDirty_ && simTick - firstDirtyTick_ >= kRebakeDeadlineTicks;
     const bool fullDue = (quiet || overdue) &&
                          simTick - lastStartTick_ >= lastRebakeDurTicks_;
-    if (!fullDue && lightVis_.valid() && !carvedSinceLight_.empty() &&
-        simTick - lastMutTick_ >= kLightPatchQuietTicks) {
-        start_light_patch();
+    if (!fullDue) {
+        if (lightVis_.valid() && !carvedSinceLight_.empty() &&
+            simTick - lastMutTick_ >= kLightPatchQuietTicks)
+            start_cycle(bit(kSecLight), false, simTick);
         return false;
     }
-    if (!fullDue) return false;
-    start_rebake(simTick);
+    start_cycle(static_cast<std::uint8_t>((1u << kSecCount) - 1u),
+                lightTableGen_ != lightTableBakedGen_ || overdue, simTick);
     return false;
 }
 
 void RebakeScheduler::patch_carved_cells(const MacroGrid& grid,
                                          const std::uint32_t* cells,
-                                         std::size_t n) {
+                                         std::size_t n, std::uint64_t simTick) {
     if (!navClear_.built() || cells == nullptr || n == 0u) return;
     if (&grid != liveGrid_) return;
     const std::vector<CellType>& types = grid.types();
     const std::vector<SubMask>& masks = grid.masks();
-    std::size_t aged = 0;  // клеток, РАЗОШЕДШИХСЯ с тем, что видел бейк
+    std::size_t aged = 0;
     for (std::size_t i = 0; i < n; ++i) {
         const std::size_t idx = cells[i];
         if (idx >= kMacroCells) continue;
@@ -819,14 +589,9 @@ void RebakeScheduler::patch_carved_cells(const MacroGrid& grid,
                                face_clearance_at(grid, mx, my, mz, axis));
         }
     }
-    if (soundField_.built())
-        game::sound_field_patch_cells(
-            soundField_, grid, navClear_, cells, n,
-            liveDoors_ != nullptr ? liveDoors_->list.data() : nullptr,
-            liveDoors_ != nullptr ? liveDoors_->list.size() : 0u, liveSubMat_);
-    if (network_.built())
-        patch_network_cells(grid, cells, n, lastSimTick_);
-    // Долг — только клетки, разошедшиеся с тенью: иначе каждый вход на этаж давал бы холостой цикл
+    for (const RebakeSection::Row& row : RebakeSection::kRows)
+        if (row.patch != nullptr) row.patch(*this, cells, n, simTick, false);
+    // долг — только клетки, разошедшиеся с тенью: иначе каждый вход на этаж давал бы холостой цикл
     for (std::size_t i = 0; i < n; ++i) {
         const std::uint32_t idx = cells[i];
         if (idx >= kMacroCells) continue;
@@ -843,23 +608,15 @@ void RebakeScheduler::patch_carved_cells(const MacroGrid& grid,
         carvedSinceLight_.push_back(idx);
         ++aged;
     }
-    // Поколение поднимает сам сток (довод в заголовке) — и только если хоть
-    // одна клетка действительно состарила запечённое.
     if (aged != 0) ++worldGen_;
 }
 
-void RebakeScheduler::sync_sound_doors(const World& world, const Doors& doors,
-                                       const std::uint32_t* dirtyCells,
-                                       std::size_t n) {
+void RebakeScheduler::sync_sound_doors(const World& world, const Doors& doors) {
     liveDoors_ = &doors;
     liveSubMat_ = world.subfields().find<CellType>(kSubMaterialName);
     if (!soundField_.built()) return;
-    if (dirtyCells != nullptr && n > 0u)
-        game::sound_field_patch_cells(
-            soundField_, world.grid(), navClear_, dirtyCells, n,
-            doors.list.data(), doors.list.size(), liveSubMat_);
-    game::sound_field_sync_doors(soundField_, world.grid(), liveSubMat_,
-                                 doors.list.data(), doors.list.size());
+    sound_field_sync_doors(soundField_, world.grid(), liveSubMat_,
+                           doors.list.data(), doors.list.size());
 }
 
 } // namespace giga::game

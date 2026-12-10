@@ -158,7 +158,9 @@ void bake_network_field(const NetworkTopology& topo, const MacroGrid& grid,
 
 std::uint64_t network_patch_cells(NetworkField& field, const MacroGrid& grid,
                                   const std::uint32_t* cells, std::size_t n,
-                                  std::uint64_t simTick = 0u);
+                                  std::uint64_t simTick, bool events);
+
+void network_sync_nodes(NetworkField& field, const NetworkTopology& topo);
 
 bool network_set_node_enabled(NetworkField& field, std::uint16_t nodeId,
                               bool enabled, std::uint64_t simTick = 0u);

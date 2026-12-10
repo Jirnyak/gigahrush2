@@ -102,19 +102,19 @@ void sla_holds_on_a_real_floor() {
 
     {
         const auto foreign = std::make_unique<MacroGrid>();
-        s.patch_carved_cells(*foreign, dirty, 1);
+        s.patch_carved_cells(*foreign, dirty, 1, clock.now());
         CHECK(s.world_gen() == genBefore);
     }
     {
         const std::uint32_t untouched[] = {static_cast<std::uint32_t>(
             macro_index(nbx, nby, nbz))};
-        s.patch_carved_cells(w.grid(), untouched, 1);
+        s.patch_carved_cells(w.grid(), untouched, 1, clock.now());
         CHECK(s.world_gen() == genBefore);
     }
-    s.patch_carved_cells(w.grid(), dirty, 1);
+    s.patch_carved_cells(w.grid(), dirty, 1, clock.now());
     CHECK(s.world_gen() == genBefore + 1);
     // Пустой список поколения не двигает: запись без клеток ничего не старит.
-    s.patch_carved_cells(w.grid(), dirty, 0);
+    s.patch_carved_cells(w.grid(), dirty, 0, clock.now());
     CHECK(s.world_gen() == genBefore + 1);
     const std::uint64_t carveTick = clock.now();
 
@@ -183,7 +183,7 @@ void sla_holds_on_a_real_floor() {
                             (target2 / kMacroDim) % kMacroDim,
                             target2 / (kMacroDim * kMacroDim));
         const std::uint32_t dirty2[] = {static_cast<std::uint32_t>(target2)};
-        s.patch_carved_cells(w.grid(), dirty2, 1);
+        s.patch_carved_cells(w.grid(), dirty2, 1, clock.now());
         const std::uint64_t carve2 = clock.now();
 
         // Патч обязан свапнуться ДО того, как полный цикл вообще стартует
@@ -233,7 +233,7 @@ void sla_holds_on_a_real_floor() {
                             (target3 / kMacroDim) % kMacroDim,
                             target3 / (kMacroDim * kMacroDim));
         const std::uint32_t dirty3[] = {static_cast<std::uint32_t>(target3)};
-        s.patch_carved_cells(w.grid(), dirty3, 1);
+        s.patch_carved_cells(w.grid(), dirty3, 1, clock.now());
         const std::uint64_t carve3 = clock.now();
         for (;;) {
             const std::uint64_t t = clock.now();
@@ -651,14 +651,14 @@ void network_system_end_to_end() {
     const std::uint32_t unrelatedCi =
         static_cast<std::uint32_t>(macro_index(11, 11, 5));
     w.grid().clear_cell(11, 11, 5);
-    CHECK(s.patch_network_cells(w.grid(), &unrelatedCi, 1u, tick0) == 0ull);
+    s.patch_carved_cells(w.grid(), &unrelatedCi, 1u, tick0);
     CHECK(s.network()->epoch == ep2);
     CHECK(network_cell_powered(*s.network(), NetworkDomain::Power, 13, 10, 5, tick0));
 
     const std::uint32_t cutCi =
         static_cast<std::uint32_t>(macro_index(11, 10, 5));
     w.grid().clear_cell(11, 10, 5);
-    CHECK(s.patch_network_cells(w.grid(), &cutCi, 1u, tick0) != 0ull);
+    s.patch_carved_cells(w.grid(), &cutCi, 1u, tick0);
     const std::uint64_t ep3 = s.network()->epoch;
     CHECK(ep3 > ep2);
     CHECK(network_cell_powered(*s.network(), NetworkDomain::Power, 10, 10, 5, tick0));
@@ -683,7 +683,7 @@ void network_system_end_to_end() {
         static_cast<std::uint32_t>(macro_index(21, 20, 5));
     const std::uint32_t waterBefore = medium_level_at(w, pipeCi) & 0xFFFFu;
     w.grid().clear_cell(21, 20, 5);
-    CHECK(s.patch_network_cells(w.grid(), &pipeCi, 1u, tick0) != 0ull);
+    s.patch_carved_cells(w.grid(), &pipeCi, 1u, tick0);
     const std::uint64_t ep4 = s.network()->epoch;
     CHECK(ep4 > ep3);
     CHECK(!network_cell_powered(*s.network(), NetworkDomain::Water, 22, 20, 5, tick0));
@@ -715,7 +715,7 @@ void network_system_end_to_end() {
     const std::uint32_t rebakeCi =
         static_cast<std::uint32_t>(macro_index(12, 11, 5));
     w.grid().clear_cell(12, 11, 5);
-    s.patch_carved_cells(w.grid(), &rebakeCi, 1u);
+    s.patch_carved_cells(w.grid(), &rebakeCi, 1u, clock.now());
     const std::uint64_t rbStart = clock.now();
     for (;;) {
         const std::uint64_t t = clock.now();
@@ -727,7 +727,6 @@ void network_system_end_to_end() {
     CHECK(s.baked_gen() == s.world_gen());
     CHECK(s.network() != nullptr && s.network()->built());
 
-    s.set_network_topology(nullptr);
     s.start_fresh(w.grid(), FloorKind::Padic, 0, nullptr, w.gravity().regime);
     bool freshSwap2 = false;
     const std::uint64_t clrStart = clock.now();

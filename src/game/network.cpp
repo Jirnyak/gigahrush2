@@ -464,7 +464,7 @@ void bake_network_field(const NetworkTopology& topo, const MacroGrid& grid,
 
 std::uint64_t network_patch_cells(NetworkField& field, const MacroGrid& grid,
                                   const std::uint32_t* cells, std::size_t n,
-                                  std::uint64_t simTick) {
+                                  std::uint64_t simTick, bool events) {
     if (!field.built() || cells == nullptr || n == 0u || field.routes.empty() ||
         grid.masks().size() != kMacroCells)
         return 0ull;
@@ -485,7 +485,7 @@ std::uint64_t network_patch_cells(NetworkField& field, const MacroGrid& grid,
             rc.broken = nowBroken;
             dirtyDomains |= 1ull << rc.domain;
 
-            if (nowBroken != 0u) {
+            if (events && nowBroken != 0u) {
                 const auto& plane = field.cellSource[rc.domain];
                 const std::uint8_t prevTag =
                     plane.size() == kMacroCells ? plane[ci] : kNoNetworkSource;
@@ -527,10 +527,26 @@ std::uint64_t network_patch_cells(NetworkField& field, const MacroGrid& grid,
     if (dirtyDomains == 0ull) return 0ull;
     for (std::size_t d = 0; d < kNetworkCount; ++d) {
         if ((dirtyDomains & (1ull << d)) != 0ull)
-            rebuild_domain_bfs(field, static_cast<std::uint8_t>(d), true,
+            rebuild_domain_bfs(field, static_cast<std::uint8_t>(d), events,
                                simTick);
     }
     return dirtyDomains;
+}
+
+void network_sync_nodes(NetworkField& field, const NetworkTopology& topo) {
+    if (!field.built()) return;
+    const std::size_t n = std::min(field.nodes.size(), topo.nodes.size());
+    std::uint64_t dirtyDomains = 0ull;
+    for (std::size_t i = 0; i < n; ++i) {
+        NetworkNode& nd = field.nodes[i];
+        if (nd.enabled == topo.nodes[i].enabled) continue;
+        nd.enabled = topo.nodes[i].enabled;
+        dirtyDomains |= 1ull << nd.domain;
+    }
+    for (std::size_t d = 0; d < kNetworkCount; ++d) {
+        if ((dirtyDomains & (1ull << d)) != 0ull)
+            rebuild_domain_bfs(field, static_cast<std::uint8_t>(d), false, 0u);
+    }
 }
 
 bool network_set_node_enabled(NetworkField& field, std::uint16_t nodeId,
