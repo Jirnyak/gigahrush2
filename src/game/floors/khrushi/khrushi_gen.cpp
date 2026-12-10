@@ -19,6 +19,34 @@ namespace giga::game {
 
 namespace {
 
+struct KhrushiMats {
+    CellType asphalt;
+    CellType concrete;
+    CellType glass;
+    CellType hub_pad;
+    CellType lino;
+    CellType parquet;
+    CellType pipe_metal;
+    CellType plaster;
+    CellType rubber;
+    CellType shop_shutter;
+    CellType slab_tan;
+    CellType soil;
+};
+
+CellType material_row(const char* name) {
+    const CellType id = material_id_by_name(name);
+    if (id < kMatCount) return id;
+    std::fprintf(stderr, "[khrushi] ДЕФЕКТ МОДУЛЯ: нет строки материала «%s» в data/materials.csv\n", name);
+    return kCellAir;
+}
+
+const KhrushiMats& mats() {
+    static const KhrushiMats m{material_row("asphalt"), material_row("concrete"), material_row("glass"), material_row("hub_pad"), material_row("lino"), material_row("parquet"), material_row("pipe_metal"), material_row("plaster"), material_row("rubber"), material_row("shop_shutter"), material_row("slab_tan"), material_row("soil")};
+    return m;
+}
+
+
 inline constexpr int kRoadHalfLo = -2; // road cells rc-2 .. rc+1 (4 wide)
 inline constexpr int kRoadHalfHi = 1;
 inline constexpr int kWalkW = 2;       // sidewalk band beyond the road edge
@@ -228,12 +256,12 @@ void build_city_plan(CityPlan& p, std::uint32_t seed, int number) {
 // Materials the surface course stamps, per SurfKind.
 inline CellType surf_mat(std::uint8_t s) {
     switch (s) {
-        case kSurfRoad: return kMatAsphalt;
-        case kSurfWalk: return kMatSlabTan;
-        case kSurfPark: return kMatSoil;
-        case kSurfPath: return kMatSlabTan;
-        case kSurfYard: return kMatSoil;
-        default: return kMatHubPad;
+        case kSurfRoad: return mats().asphalt;
+        case kSurfWalk: return mats().slab_tan;
+        case kSurfPark: return mats().soil;
+        case kSurfPath: return mats().slab_tan;
+        case kSurfYard: return mats().soil;
+        default: return mats().hub_pad;
     }
 }
 
@@ -303,7 +331,7 @@ void stamp_section_flats(MacroGrid& g, SubField<CellType>& sm,
             if (hs >= 10) continue;
             std::uint64_t bits = band;
             if (door && hs < 9) bits &= ~door;
-            put_hlayer(g, sm, x, y, H, bits, kMatPlaster);
+            put_hlayer(g, sm, x, y, H, bits, mats().plaster);
         }
     };
 
@@ -336,11 +364,11 @@ void stamp_section_flats(MacroGrid& g, SubField<CellType>& sm,
                            mat);
         };
         for (int j = 3; j <= 5; ++j) {
-            floor_over(F(0), DC(j), kMatLino);
-            floor_over(F(1), DC(j), kMatLino);
+            floor_over(F(0), DC(j), mats().lino);
+            floor_over(F(1), DC(j), mats().lino);
         }
         for (int j = 0; j <= 2; ++j)
-            for (int f = 0; f <= 2; ++f) floor_over(F(f), DC(j), kMatParquet);
+            for (int f = 0; f <= 2; ++f) floor_over(F(f), DC(j), mats().parquet);
     }
 
     // flat A | flat B divider across the street strip (one wall, not two)
@@ -364,12 +392,12 @@ void stamp_pole(MacroGrid& g, SubField<CellType>& sm, const KhrushiPole& p) {
     const int px = p.dx ? cx0 + (p.dx > 0 ? 4 : 3) : cx0 + kAcross;
     const int py = p.dy ? cy0 + (p.dy > 0 ? 4 : 3) : cy0 + kAcross;
     for (int H = 0; H < kKhrushiPoleTopH; ++H)
-        put_sub(g, sm, bx, by, kKhrushiGroundCoord, px, py, H, kMatPipeMetal);
+        put_sub(g, sm, bx, by, kKhrushiGroundCoord, px, py, H, mats().pipe_metal);
     const int H = kKhrushiPoleTopH - 1;
     for (int i = 0; i < 8; ++i) {
         const int ox = p.dx ? cx0 + (p.dx > 0 ? 5 + i : 2 - i) : px;
         const int oy = p.dy ? cy0 + (p.dy > 0 ? 5 + i : 2 - i) : py;
-        put_sub(g, sm, bx, by, kKhrushiGroundCoord, ox, oy, H, kMatPipeMetal);
+        put_sub(g, sm, bx, by, kKhrushiGroundCoord, ox, oy, H, mats().pipe_metal);
     }
 }
 
@@ -392,7 +420,7 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b) {
     for (int fa = 0; fa < La; ++fa)
         for (int dc = 0; dc < kBldgDepth; ++dc)
             put_bits(g, sm, cellx(fa, dc), celly(fa, dc), kKhrushiSlabZ,
-                     kSubDim - 1, ~std::uint64_t{0}, kMatParquet);
+                     kSubDim - 1, ~std::uint64_t{0}, mats().parquet);
 
     // Long facades: panel with a window per bay per storey; the подъезд bay on
     // the courtyard side is an opening at street level instead.
@@ -410,23 +438,23 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b) {
             for (int H = 0; H < kBldgTopH; ++H) {
                 if (entrance && H < 9) continue; // подъездный проём, 2.25 м
                 if (H < 2) {
-                    put_hlayer(g, sm, x, y, H, band, kMatConcrete);
+                    put_hlayer(g, sm, x, y, H, band, mats().concrete);
                     continue;
                 }
                 const int hs = H % kStoreyRise;
                 if (groundShutter && H < kStoreyRise && H <= 8) {
-                    put_hlayer(g, sm, x, y, H, band & ~win, kMatSlabTan);
-                    put_hlayer(g, sm, x, y, H, band & win, kMatShopShutter);
+                    put_hlayer(g, sm, x, y, H, band & ~win, mats().slab_tan);
+                    put_hlayer(g, sm, x, y, H, band & win, mats().shop_shutter);
                 } else if (hs >= 3 && hs <= 8) { // window rows: sill 0.75 m, 1.5 m tall
-                    put_hlayer(g, sm, x, y, H, band & ~win, kMatSlabTan);
-                    put_hlayer(g, sm, x, y, H, band & win, kMatGlass);
+                    put_hlayer(g, sm, x, y, H, band & ~win, mats().slab_tan);
+                    put_hlayer(g, sm, x, y, H, band & win, mats().glass);
                 } else {
-                    put_hlayer(g, sm, x, y, H, band, kMatSlabTan);
+                    put_hlayer(g, sm, x, y, H, band, mats().slab_tan);
                 }
             }
             // Parapet continues the panel two sub-voxels above the roof.
             for (int H = kBldgTopH; H < kBldgTopH + 2; ++H)
-                put_hlayer(g, sm, x, y, H, band, kMatConcrete);
+                put_hlayer(g, sm, x, y, H, band, mats().concrete);
         }
 
     // Gable ends: blank panel, the хрущёвка way — concrete plinth at base.
@@ -437,9 +465,9 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b) {
             const std::uint64_t band = end ? bandFHi : bandFLo;
             for (int H = 0; H < kBldgTopH; ++H)
                 put_hlayer(g, sm, x, y, H, band,
-                           H < 2 ? kMatConcrete : kMatSlabTan);
+                           H < 2 ? mats().concrete : mats().slab_tan);
             for (int H = kBldgTopH; H < kBldgTopH + 2; ++H)
-                put_hlayer(g, sm, x, y, H, band, kMatConcrete);
+                put_hlayer(g, sm, x, y, H, band, mats().concrete);
         }
 
     // Storey slabs (s == kStoreys is the roof, covering the stair wells too).
@@ -450,7 +478,7 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b) {
                 for (int H = s * kStoreyRise - kSlabThick; H < s * kStoreyRise;
                      ++H)
                     put_hlayer(g, sm, cellx(fa, dc), celly(fa, dc), H,
-                               ~std::uint64_t{0}, kMatConcrete);
+                               ~std::uint64_t{0}, mats().concrete);
             }
 
     const int coreDc0 = b.courtSign > 0 ? kBldgDepth - 3 : 0;
@@ -471,15 +499,15 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b) {
                     for (int th = 0; th < kSlabThick; ++th) {
                         for (int av = 0; av < 8; ++av) // flight A
                             stair_sub(av, 8 + 2 * k + t, base + k - 1 + th,
-                                      kMatConcrete);
+                                      mats().concrete);
                         for (int av = 8; av < 16; ++av) // flight B
                             stair_sub(av, 18 - 2 * k + t, base + 5 + k + th,
-                                      kMatConcrete);
+                                      mats().concrete);
                     }
             for (int du = 20; du < 24; ++du) // midlanding at base + 6
                 for (int av = 0; av < 16; ++av)
                     for (int th = 0; th < kSlabThick; ++th)
-                        stair_sub(av, du, base + 4 + th, kMatConcrete);
+                        stair_sub(av, du, base + 4 + th, mats().concrete);
         }
 
         const int cf0 = sec * kSectionLen + 2, cf1 = cf0 + 1;
@@ -491,9 +519,9 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b) {
                 // Landing cell: door-height opening each storey, both sides.
                 if (landing && H % kStoreyRise < 9) continue;
                 put_hlayer(g, sm, cellx(cf0, dc), celly(cf0, dc), H, bandFLo,
-                           kMatPlaster);
+                           mats().plaster);
                 put_hlayer(g, sm, cellx(cf1, dc), celly(cf1, dc), H, bandFHi,
-                           kMatPlaster);
+                           mats().plaster);
             }
         }
         const int dcStreet = b.courtSign > 0 ? coreDc0 : 2;
@@ -501,7 +529,7 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b) {
         for (int H = 0; H < kBldgTopH; ++H)
             for (int cf : {cf0, cf1})
                 put_hlayer(g, sm, cellx(cf, dcStreet), celly(cf, dcStreet), H,
-                           bandS, kMatPlaster);
+                           bandS, mats().plaster);
 
         stamp_section_flats(g, sm, b, sec);
     }
@@ -567,7 +595,7 @@ void khrushi_bake_antourage(const World& /*world*/, int number, std::uint32_t se
                 c.a1 = anchor_centre(pb.x, pb.y, az, hangFace);
             }
             c.pinMask = 0x81; // both ends at the elbows
-            c.matId = kMatRubber;
+            c.matId = mats().rubber;
             out.wires.push_back(c);
             ++strung;
         }
@@ -654,12 +682,12 @@ void generate_khrushi_floor(World& world, int number, const FloorSpec& /*spec*/,
         for (int x = 0; x < kMacroDim; ++x) {
             const std::uint8_t s = plan.surf[p2(x, y)];
             if (s == kSurfPad) {
-                put_cell(g, sm, x, y, kKhrushiSlabZ, kMatHubPad);
+                put_cell(g, sm, x, y, kKhrushiSlabZ, mats().hub_pad);
                 continue;
             }
             for (int wz = 0; wz < kSubDim - 1; ++wz)
                 put_bits(g, sm, x, y, kKhrushiSlabZ, wz, ~std::uint64_t{0},
-                         kMatConcrete);
+                         mats().concrete);
             put_bits(g, sm, x, y, kKhrushiSlabZ, kSubDim - 1, ~std::uint64_t{0},
                      surf_mat(s));
         }
@@ -676,7 +704,7 @@ void generate_khrushi_floor(World& world, int number, const FloorSpec& /*spec*/,
             for (int sy = -1; sy <= 1; sy += 2)
                 for (int sx = -1; sx <= 1; sx += 2)
                     put_cell(g, sm, cx + sx * kFastLobbyR, cy + sy * kFastLobbyR,
-                             kKhrushiGroundCoord, kMatHubPad);
+                             kKhrushiGroundCoord, mats().hub_pad);
         }
 }
 

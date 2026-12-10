@@ -4,6 +4,8 @@
 #include "world/destruct.h"
 #include "world/lattice.h"
 #include "world/materials.h"
+
+#include <cstdio>
 #include "world/stain.h"
 #include "world/subfield.h"
 #include "world/matter_stamp.h"
@@ -18,6 +20,29 @@
 namespace giga::game {
 
 namespace {
+
+struct PadicMats {
+    CellType concrete;
+    CellType lino;
+    CellType parquet;
+    CellType plaster;
+    CellType rubble;
+    CellType tread;
+    CellType water;
+};
+
+CellType material_row(const char* name) {
+    const CellType id = material_id_by_name(name);
+    if (id < kMatCount) return id;
+    std::fprintf(stderr, "[padic] ДЕФЕКТ МОДУЛЯ: нет строки материала «%s» в data/materials.csv\n", name);
+    return kCellAir;
+}
+
+const PadicMats& mats() {
+    static const PadicMats m{material_row("concrete"), material_row("lino"), material_row("parquet"), material_row("plaster"), material_row("rubble"), material_row("tread"), material_row("water")};
+    return m;
+}
+
 
 inline constexpr int kStorey = 3;      // cells per storey
 inline constexpr int kLastBase = 123;  // storeys at b = 0,3,...,123; 126..127 attic
@@ -146,7 +171,7 @@ void furnish_apartment(Plan& p, std::uint32_t& rng, const Rect& apt,
                                    (rooms[i].y1 - rooms[i].y0);
             if (a < bestArea) { bestArea = a; best = i; }
         }
-        fill_mat(p, rooms[best], kMatLino, /*interiorOnly=*/true);
+        fill_mat(p, rooms[best], mats().lino, /*interiorOnly=*/true);
         p.rooms.push_back({rooms[best],
                            pass == 0 ? kLeafToilet : kLeafKitchen});
         rooms.erase(rooms.begin() + static_cast<std::ptrdiff_t>(best));
@@ -167,7 +192,7 @@ void furnish_apartment(Plan& p, std::uint32_t& rng, const Rect& apt,
 }
 
 void build_plan(Plan& p, std::uint32_t seed, int number) {
-    p.floorMat.assign(static_cast<std::size_t>(kMacroDim) * kMacroDim, kMatLino);
+    p.floorMat.assign(static_cast<std::size_t>(kMacroDim) * kMacroDim, mats().lino);
     p.grate.assign(p.floorMat.size(), 0);
     p.opening.assign(p.floorMat.size(), 0);
     p.blockOf.assign(p.floorMat.size(), 0xFF);
@@ -198,7 +223,7 @@ void build_plan(Plan& p, std::uint32_t seed, int number) {
                 static_cast<std::uint8_t>(bj * kLatticeDim + bi);
             for (int y = block.y0; y <= block.y1; ++y)
                 for (int x = block.x0; x <= block.x1; ++x) {
-                    p.floorMat[p2(x, y)] = kMatParquet;
+                    p.floorMat[p2(x, y)] = mats().parquet;
                     p.blockOf[p2(x, y)] = bIdx;
                 }
             // Perimeter walls.
@@ -229,7 +254,7 @@ void build_plan(Plan& p, std::uint32_t seed, int number) {
                 for (const Rect& s : strip) {
                     const int at = rnd(rng, s.x0 + 1, s.x1 - 1);
                     add_door(p, at, by, 1); // each opens onto the corridor
-                    fill_mat(p, s, kMatLino, /*interiorOnly=*/true);
+                    fill_mat(p, s, mats().lino, /*interiorOnly=*/true);
                     p.rooms.push_back({s, kLeafStrip});
                 }
                 main.y0 = by + 3;
@@ -252,12 +277,12 @@ void stamp_sandwich(MacroGrid& g, SubField<CellType>& sm, const Plan& p,
             const std::uint8_t mat = p.floorMat[i2];
             if (mat == 0) continue; // stair shaft: open, landings stamped there
             if (p.grate[i2]) {
-                put_bits(g, sm, x, y, zc, kFloorW, kGrateBars, kMatTread);
+                put_bits(g, sm, x, y, zc, kFloorW, kGrateBars, mats().tread);
                 continue;
             }
             put_bits(g, sm, x, y, zc, kFloorW, kAllBits,
                      static_cast<CellType>(mat));
-            put_bits(g, sm, x, y, zc, kCeilW, kAllBits, kMatPlaster);
+            put_bits(g, sm, x, y, zc, kCeilW, kAllBits, mats().plaster);
         }
     }
 }
@@ -273,12 +298,12 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b) {
             const bool gap = p.opening[p2(x, y)] != 0;
             if (!gap) {
                 for (int wz = 0; wz < 8; ++wz) {
-                    put_bits(g, sm, x, y, b, wz, pat, kMatPlaster);
-                    put_bits(g, sm, x, y, b + 1, wz, pat, kMatPlaster);
+                    put_bits(g, sm, x, y, b, wz, pat, mats().plaster);
+                    put_bits(g, sm, x, y, b + 1, wz, pat, mats().plaster);
                 }
             }
             for (int wz = 0; wz < 6; ++wz)
-                put_bits(g, sm, x, y, b + 2, wz, pat, kMatPlaster);
+                put_bits(g, sm, x, y, b + 2, wz, pat, mats().plaster);
         }
     }
 }
@@ -292,26 +317,26 @@ void stamp_stair(MacroGrid& g, SubField<CellType>& sm, const PlanStair& st,
             const int SX = 5 + 2 * (i - 1) + dx;
             for (int SY = 0; SY < 8; ++SY)
                 for (int L = i - 2; L < i; ++L)
-                    put_sub(g, sm, X, Y, b, SX, SY, L, kMatConcrete);
+                    put_sub(g, sm, X, Y, b, SX, SY, L, mats().concrete);
         }
     }
     // Mid landing: both rows, level 12 top, 2/8 thick.
     for (int SX = 27; SX < 32; ++SX)
         for (int SY = 0; SY < 16; ++SY)
             for (int L = 10; L < 12; ++L)
-                put_sub(g, sm, X, Y, b, SX, SY, L, kMatConcrete);
+                put_sub(g, sm, X, Y, b, SX, SY, L, mats().concrete);
     // Flight B (row Y+1, sub rows 8..15), rising -x from the mid landing.
     for (int k = 1; k <= 11; ++k) {
         for (int dx = 0; dx < 2; ++dx) {
             const int SX = 27 - 2 * k + dx;
             for (int SY = 8; SY < 16; ++SY)
                 for (int L = 10 + k; L < 12 + k; ++L)
-                    put_sub(g, sm, X, Y, b, SX, SY, L, kMatConcrete);
+                    put_sub(g, sm, X, Y, b, SX, SY, L, mats().concrete);
         }
     }
     for (int row = 0; row < 2; ++row) {
-        put_bits(g, sm, X, Y + row, b + 2, kCeilW, kEntryX04, kMatConcrete);
-        put_bits(g, sm, X, Y + row, b + 2, kFloorW, kEntryX04, kMatConcrete);
+        put_bits(g, sm, X, Y + row, b + 2, kCeilW, kEntryX04, mats().concrete);
+        put_bits(g, sm, X, Y + row, b + 2, kFloorW, kEntryX04, mats().concrete);
     }
     // Procedural blockage: ~1 flight in 7 is buried. A 2 m stepped rubble mound
     // over the middle steps — impassable without carving through it.
@@ -324,7 +349,7 @@ void stamp_stair(MacroGrid& g, SubField<CellType>& sm, const PlanStair& st,
                 const int Lb = onA ? i : 12 + i;
                 for (int SY = SY0; SY < SY0 + 8; ++SY)
                     for (int L = Lb; L < Lb + 8; ++L)
-                        put_sub(g, sm, X, Y, b, SX, SY, L, kMatRubble);
+                        put_sub(g, sm, X, Y, b, SX, SY, L, mats().rubble);
             }
         }
     }
@@ -435,7 +460,7 @@ void padic_apply_rules(World& world, int number, const FloorSpec& /*spec*/,
             if (m.test(b)) continue;
             if (const CellType* pg = subMat.page(ci); pg && pg[b] != kCellAir)
                 continue;
-            put_atom(world, cx, cy, cz, b & 7, (b >> 3) & 7, b >> 6, kMatWater);
+            put_atom(world, cx, cy, cz, b & 7, (b >> 3) & 7, b >> 6, mats().water);
             --quanta;
         }
     };
@@ -491,9 +516,9 @@ void generate_padic_floor(World& world, int number, const FloorSpec& /*spec*/,
     for (const PlanStair& st : p.stairs)
         for (int row = 0; row < 2; ++row) {
             put_bits(g, sm, st.x, st.y + row, kMacroDim - 1, kCeilW, kEntryX04,
-                     kMatConcrete);
+                     mats().concrete);
             put_bits(g, sm, st.x, st.y + row, kMacroDim - 1, kFloorW, kEntryX04,
-                     kMatConcrete);
+                     mats().concrete);
         }
 
     stamp_lattice(g, sm);

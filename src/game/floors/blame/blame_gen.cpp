@@ -5,6 +5,8 @@
 #include "world/stain.h"
 #include "world/lattice.h"
 #include "world/materials.h"
+
+#include <cstdio>
 #include "world/subfield.h"
 #include "world/matter_stamp.h"
 #include "world/types.h"
@@ -16,6 +18,29 @@
 namespace giga::game {
 
 namespace {
+
+struct BlameMats {
+    CellType concrete;
+    CellType factory_wall;
+    CellType pipe_metal;
+    CellType rubble;
+    CellType shop_shutter;
+    CellType slab_tan;
+    CellType tread;
+};
+
+CellType material_row(const char* name) {
+    const CellType id = material_id_by_name(name);
+    if (id < kMatCount) return id;
+    std::fprintf(stderr, "[blame] ДЕФЕКТ МОДУЛЯ: нет строки материала «%s» в data/materials.csv\n", name);
+    return kCellAir;
+}
+
+const BlameMats& mats() {
+    static const BlameMats m{material_row("concrete"), material_row("factory_wall"), material_row("pipe_metal"), material_row("rubble"), material_row("shop_shutter"), material_row("slab_tan"), material_row("tread")};
+    return m;
+}
+
 
 inline constexpr int kDim = kMacroDim; // 128 on every axis, wrapped
 
@@ -101,15 +126,15 @@ void build_plan(Plan& p, std::uint32_t seed, int number) {
 void sculpt_masses(Sculpt& s, const Plan& p) {
     const int r = p.rot;
     // The two great walls: full-torus rings along y, full height.
-    s.box(r, r + p.tA, 0, kDim, 0, kDim, kMatConcrete);
-    s.box(r + p.tA + p.gap, r + p.pSlit0, 0, kDim, 0, kDim, kMatConcrete);
-    s.box(0, kDim, p.yc1, p.yc1 + p.tc1, 0, kDim, kMatConcrete);
-    s.box(0, kDim, p.yc2, p.yc2 + p.tc2, p.zc2, kDim, kMatConcrete);
+    s.box(r, r + p.tA, 0, kDim, 0, kDim, mats().concrete);
+    s.box(r + p.tA + p.gap, r + p.pSlit0, 0, kDim, 0, kDim, mats().concrete);
+    s.box(0, kDim, p.yc1, p.yc1 + p.tc1, 0, kDim, mats().concrete);
+    s.box(0, kDim, p.yc2, p.yc2 + p.tc2, p.zc2, kDim, mats().concrete);
     // Platform mass: the back canyon's floor, a town's worth of ground. Top
     // layer reads as street slab, not raw pour.
-    s.box(r + p.pPlat0, r + kDim, 0, kDim, 0, p.zPlat, kMatConcrete);
-    s.box(r + p.pPlat0, r + kDim, 0, kDim, p.zPlat - 1, p.zPlat, kMatSlabTan);
-    s.box(r + p.xc, r + p.xc + p.tC, 0, kDim, 0, kDim, kMatConcrete);
+    s.box(r + p.pPlat0, r + kDim, 0, kDim, 0, p.zPlat, mats().concrete);
+    s.box(r + p.pPlat0, r + kDim, 0, kDim, p.zPlat - 1, p.zPlat, mats().slab_tan);
+    s.box(r + p.xc, r + p.xc + p.tC, 0, kDim, 0, kDim, mats().concrete);
 }
 
 void carve_voids(Sculpt& s, const Plan& p) {
@@ -149,7 +174,7 @@ void sculpt_pipes(Sculpt& s, const Plan& p, std::uint32_t& rng) {
         const int y = rnd(rng, 0, kDim - 4);
         const int z = rnd(rng, 12, kDim - 16);
         s.box(r + p.tA - 2, r + p.tA + p.gap + 2, y, y + 3, z, z + 3,
-              kMatPipeMetal);
+              mats().pipe_metal);
         s.box(r + p.tA - 2, r + p.tA + p.gap + 2, y + 1, y + 2, z + 1, z + 2,
               kCellAir);
     }
@@ -190,11 +215,11 @@ void sculpt_town(Sculpt& s, const Plan& p, std::uint32_t& rng,
                         const bool edgeX = (x == gx || x == gx + w - 1);
                         const bool edgeY = (y == gy || y == gy + d - 1);
                         if (!edgeX && !edgeY) continue;
-                        CellType mat = kMatSlabTan;
+                        CellType mat = mats().slab_tan;
                         if (industrial) {
                             const bool corner = edgeX && edgeY;
-                            mat = (z == p.zPlat && !corner) ? kMatShopShutter
-                                                            : kMatFactoryWall;
+                            mat = (z == p.zPlat && !corner) ? mats().shop_shutter
+                                                            : mats().factory_wall;
                         }
                         s.at(r + x, y, z) = mat;
                     }
@@ -335,7 +360,7 @@ void carve_arrival_drifts(Sculpt& s, const std::vector<std::uint8_t>& extAir,
                 const int py = oy + uy * d;
                 s.at(px, py, 3) = kCellAir;
                 s.at(px, py, 4) = kCellAir;
-                if (!s.solid(px, py, 2)) s.at(px, py, 2) = kMatConcrete;
+                if (!s.solid(px, py, 2)) s.at(px, py, 2) = mats().concrete;
             }
             drifts.push_back(ArrivalDrift{wrap_macro(ox + ux * bestDist),
                                           wrap_macro(oy + uy * bestDist),
@@ -367,7 +392,7 @@ void stamp_drift_catwalks(MacroGrid& g, SubField<CellType>& sm, Sculpt& s,
             const int px = dr.mx + dr.ux * d;
             const int py = dr.my + dr.uy * d;
             if (s.solid(px, py, 2)) break;
-            put_bits(g, sm, px, py, 2, 7, kGrateBars, kMatTread);
+            put_bits(g, sm, px, py, 2, 7, kGrateBars, mats().tread);
         }
     }
 }
@@ -390,7 +415,7 @@ void sculpt_lattice(Sculpt& s, const Plan& /*p*/, NodeInfo (&nodes)[kLatticeDim]
                                 const bool outerShell =
                                     (dx == -3 || dx == 3 || dy == -3 || dy == 3);
                                 s.at(cx + dx, cy + dy, z) =
-                                    outerShell ? kMatFactoryWall : kMatConcrete;
+                                    outerShell ? mats().factory_wall : mats().concrete;
                             }
             }
             for (int k = 0; k < 16; ++k) {
@@ -404,7 +429,7 @@ void sculpt_lattice(Sculpt& s, const Plan& /*p*/, NodeInfo (&nodes)[kLatticeDim]
                 for (int dy = -kFastLobbyR; dy <= kFastLobbyR; ++dy)
                     for (int dx = -kFastLobbyR; dx <= kFastLobbyR; ++dx)
                         if (!s.solid(cx + dx, cy + dy, zb))
-                            s.at(cx + dx, cy + dy, zb) = kMatConcrete;
+                            s.at(cx + dx, cy + dy, zb) = mats().concrete;
                 // Pylon doorways toward the facing walls, every other band.
                 if (pylon && (k & 1) == 0) {
                     for (int dx : {-3, -2, 2, 3})
@@ -437,7 +462,7 @@ void stamp_deck_row(MacroGrid& g, SubField<CellType>& sm, int x0, int x1,
                     int y, int rows, int walkZ) {
     for (int row = 0; row < rows; ++row)
         for (int x = x0; x < x1; ++x)
-            put_bits(g, sm, x, y + row, walkZ - 1, 7, kGrateBars, kMatTread);
+            put_bits(g, sm, x, y + row, walkZ - 1, 7, kGrateBars, mats().tread);
 }
 
 void stamp_bridges(MacroGrid& g, SubField<CellType>& sm, Sculpt& s,
@@ -478,9 +503,9 @@ void stamp_bridges(MacroGrid& g, SubField<CellType>& sm, Sculpt& s,
                                 sm.drop_page(macro_index(wx, wy, z - 1));
                             }
                             put_bits(g, sm, bx - 1, y + row, z - 1, 7,
-                                     0x8080808080808080ull, kMatRubble);
+                                     0x8080808080808080ull, mats().rubble);
                             put_bits(g, sm, bx + 1, y + row, z - 1, 7,
-                                     0x0101010101010101ull, kMatRubble);
+                                     0x0101010101010101ull, mats().rubble);
                         }
                     }
                 }
@@ -525,12 +550,12 @@ void stamp_serpentine(MacroGrid& g, SubField<CellType>& sm, int cx0, int y0,
         const bool lowSide = (l % 2) == 0;
         const int ly = lowSide ? y0 : y0 + 8;
         for (int row = 0; row < 2; ++row) {
-            put_bits(g, sm, cx0, ly + row, lvl - 1, 6, kAllBits, kMatConcrete);
-            put_bits(g, sm, cx0, ly + row, lvl - 1, 7, kAllBits, kMatConcrete);
+            put_bits(g, sm, cx0, ly + row, lvl - 1, 6, kAllBits, mats().concrete);
+            put_bits(g, sm, cx0, ly + row, lvl - 1, 7, kAllBits, mats().concrete);
             put_bits(g, sm, cx0 + 1, ly + row, lvl - 1, 6, kAllBits,
-                     kMatConcrete);
+                     mats().concrete);
             put_bits(g, sm, cx0 + 1, ly + row, lvl - 1, 7, kAllBits,
-                     kMatConcrete);
+                     mats().concrete);
         }
         if (l == legs) break;
         // The leg from landing l (walk level `lvl`) down to landing l+1, in
@@ -543,7 +568,7 @@ void stamp_serpentine(MacroGrid& g, SubField<CellType>& sm, int cx0, int y0,
                                        : 16 + 2 * (i - 1) + pair;
                 for (int SX = lane; SX < lane + 8; ++SX)
                     for (int L = i - 2; L < i; ++L)
-                        put_sub(g, sm, cx0, y0, baseZ, SX, sy, L, kMatConcrete);
+                        put_sub(g, sm, cx0, y0, baseZ, SX, sy, L, mats().concrete);
             }
         }
     }
@@ -553,8 +578,8 @@ void stamp_serpentine(MacroGrid& g, SubField<CellType>& sm, int cx0, int y0,
 void stamp_cornice(MacroGrid& g, SubField<CellType>& sm, int faceAirX, int y0,
                    int len, int walkZ) {
     for (int y = y0; y < y0 + len; ++y) {
-        put_bits(g, sm, faceAirX, y, walkZ - 1, 6, kAllBits, kMatConcrete);
-        put_bits(g, sm, faceAirX, y, walkZ - 1, 7, kAllBits, kMatConcrete);
+        put_bits(g, sm, faceAirX, y, walkZ - 1, 6, kAllBits, mats().concrete);
+        put_bits(g, sm, faceAirX, y, walkZ - 1, 7, kAllBits, mats().concrete);
     }
 }
 
@@ -589,8 +614,8 @@ void stamp_roofs(MacroGrid& g, SubField<CellType>& sm,
     for (const Roof& rf : roofs)
         for (int y = rf.y + 1; y < rf.y + rf.d - 1; ++y)
             for (int x = rf.x + 1; x < rf.x + rf.w - 1; ++x) {
-                put_bits(g, sm, x, y, rf.z - 1, 6, kAllBits, kMatSlabTan);
-                put_bits(g, sm, x, y, rf.z - 1, 7, kAllBits, kMatSlabTan);
+                put_bits(g, sm, x, y, rf.z - 1, 6, kAllBits, mats().slab_tan);
+                put_bits(g, sm, x, y, rf.z - 1, 7, kAllBits, mats().slab_tan);
             }
 }
 
