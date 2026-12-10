@@ -59,8 +59,8 @@ std::uint32_t floor_doorways(int number, const FloorSpec& spec, unsigned seed,
 
 struct Doors;
 LiftEntrances floor_lift_entrances(FloorKind kind, int number, unsigned seed);
-void floor_declare_doors(Doors& doors, const FloorRooms& rooms, int number,
-                         const FloorSpec& spec, unsigned seed);
+void floor_declare_doors(Doors& doors, int number, const FloorSpec& spec,
+                         unsigned seed);
 void floor_dress_lift_portals(Registry& reg, World& w, const Doors& doors,
                               int number, const FloorSpec& spec, unsigned seed,
                               LayerId layer, std::vector<std::uint32_t>& dirty);

@@ -2021,7 +2021,7 @@ int main(int argc, char** argv) {
             arrivedRestored = floor_entity_half(l0, currentFloor, /*tick*/ 0);
             game::rooms_supply_rebuild(floorRooms, reg, l0);
             report_floor_places(reg, floorRooms, l0, currentFloor);
-            game::floor_declare_doors(doors, floorRooms, currentFloor,
+            game::floor_declare_doors(doors, currentFloor,
                                *spec_for_floor(currentFloor),
                                streamer.floor_seed_of(registry, currentFloor));
             if (!arrivedRestored) dress_lift_portals(l0);
@@ -2746,7 +2746,7 @@ int main(int argc, char** argv) {
         game::rooms_supply_rebuild(floorRooms, reg, nl);
         report_floor_places(reg, floorRooms, nl, currentFloor);
         const auto tD1 = std::chrono::steady_clock::now();
-        game::floor_declare_doors(doors, floorRooms, currentFloor,
+        game::floor_declare_doors(doors, currentFloor,
                            *spec_for_floor(currentFloor),
                            streamer.floor_seed_of(registry, currentFloor));
         const auto tD2 = std::chrono::steady_clock::now();
@@ -3314,7 +3314,7 @@ int main(int argc, char** argv) {
         diffusion_driver_on_floor_built(diffusionDriver, stack.layer(nl), nl);
         game::rooms_supply_rebuild(floorRooms, reg, nl);
         report_floor_places(reg, floorRooms, nl, currentFloor);
-        game::floor_declare_doors(doors, floorRooms, currentFloor,
+        game::floor_declare_doors(doors, currentFloor,
                            *spec_for_floor(currentFloor),
                            streamer.floor_seed_of(registry, currentFloor));
         if (!arrivedRestored) dress_lift_portals(nl);
@@ -7210,7 +7210,7 @@ int main(int argc, char** argv) {
                                 game::noise_actor_token(
                                     static_cast<std::uint32_t>(
                                         entt::to_integral(player))));
-                        } else if (fp.mat == kMatDoorHermetic &&
+                        } else if (game::door_in_hermetic_zone(stack.layer(activeLayer), fp) &&
                                    game::door_closed(stack.layer(activeLayer), fp)) {
                             std::snprintf(deedNote, sizeof deedNote,
                                           "Гермодверь обесточена — проверьте щиток");

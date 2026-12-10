@@ -317,6 +317,7 @@ set(GIGA_CSV_COLUMNS
     "floors.csv:module:LIVE:kFloorKindNames"
     "floors.csv:start:LIVE:start_floor_number"
     "floors.csv:ride_ms:LIVE:kFloorRideMs"
+    "floors.csv:door:LIVE:doorMaterial"
     "floors.csv:note:GEN:довод строки — остаётся в таблице"
     "dialogue_answers.csv:next:LIVE:settle"
     "dialogue_answers.csv:note:GEN:довод строки — остаётся в таблице"

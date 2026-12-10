@@ -3,7 +3,9 @@
 
 РЕЕСТР ЭТАЖЕЙ (core-closure §00, шаг Э1; CANON S35 п.2 — строка реестра вместо правок ядра).
 
-data/floors.csv — строка «этаж N → модуль M»: `number`, `module`, `start`, `ride_ms`, `note`.
+data/floors.csv — строка «этаж N → модуль M»: `number`, `module`, `start`, `ride_ms`, `door`, `note`.
+  `door` — материал дверей этажа (полотна проёмов и створок лифта) по имени строки
+  data/materials.csv: ядро не называет строк контента (core-closure Р14).
   `module` — папка src/game/floors/<module>/ с манифестом <module>.h; `ride_ms` — время перегона
   лифта по шахте этого этажа в мс (физический вывод в `note`). `start` = 1 ровно у одной строки — этаж старта новой игры.
 
@@ -29,7 +31,8 @@ FLOORS_CSV = os.path.join(REPO, "data", "floors.csv")
 FLOORS_DIR = os.path.join(REPO, "src", "game", "floors")
 KIND_H = os.path.join(REPO, "src", "game", "floor_kind.h")
 MODULES_H = os.path.join(REPO, "src", "game", "floor_modules.h")
-EXPECTED_COLS = ["number", "module", "start", "ride_ms", "note"]
+EXPECTED_COLS = ["number", "module", "start", "ride_ms", "door", "note"]
+MATERIALS_CSV = os.path.join(REPO, "data", "materials.csv")
 
 
 def die(msg):
@@ -57,7 +60,10 @@ def main():
     if not rows:
         die("data/floors.csv: ни одной строки")
 
-    numbers, modules, starts, claims = set(), [], [], []
+    with open(MATERIALS_CSV, encoding="utf-8", newline="") as f:
+        solids = {r["name"] for r in csv.DictReader(f) if r["phase"].strip() == "solid"}
+
+    numbers, modules, starts, claims, doors = set(), [], [], [], {}
     for i, r in enumerate(rows, start=2):
         try:
             n = int(r["number"])
@@ -81,6 +87,11 @@ def main():
             die("строка %d: ride_ms %r не целое" % (i, r["ride_ms"]))
         if ride_ms <= 0 or ride_ms > 60000:
             die("строка %d: ride_ms %d вне диапазона 1..60000 мс" % (i, ride_ms))
+        door = r["door"].strip()
+        if door not in solids:
+            die("строка %d: door %r — нет твёрдой строки с таким именем в data/materials.csv"
+                % (i, door))
+        doors[m] = door
         if not r["note"].strip():
             die("строка %d: пустой note — запиши физический вывод ride_ms и описание этажа" % i)
         if m in modules:
@@ -140,9 +151,10 @@ def main():
         mrows += ("    FloorModuleRow{FloorKind::%s, generate_%s_floor, %s_declare_rules,\n"
                   "                   %s_apply_rules, %s_rooms, %s_doorways, %s_place,\n"
                   "                   %s, k%sGravity, k%sGenVersion, k%sGroundCoord,\n"
-                  "                   &k%sRules},\n"
+                  "                   &k%sRules, \"%s\"},\n"
                   % (M, m, m, m, m, m, m,
-                     ("%s_bake_antourage" % m) if antourage[m] else "nullptr", M, M, M, M))
+                     ("%s_bake_antourage" % m) if antourage[m] else "nullptr", M, M, M, M,
+                     doors[m]))
     modules_h = (hdr + "#pragma once\n\n"
                  "#if !defined(GIGA_FLOOR_SEAM)\n"
                  "#error \"floor_modules.h — шов регистрации модулей этажей, его включает только шов\"\n"
@@ -168,6 +180,7 @@ def main():
                  "    std::uint32_t genVersion;\n"
                  "    int groundCoord;\n"
                  "    const FloorSpec* rules;\n"
+                 "    const char* doorMaterial;\n"
                  "};\n\n"
                  "inline constexpr FloorModuleRow kFloorModules[] = {\n" + mrows + "};\n"
                  "GIGA_TABLE_BY_ENUM(kFloorModules, &FloorModuleRow::kind, FloorKind::Count);\n\n"

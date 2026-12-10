@@ -37,21 +37,22 @@ struct FloorModuleRow {
     std::uint32_t genVersion;
     int groundCoord;
     const FloorSpec* rules;
+    const char* doorMaterial;
 };
 
 inline constexpr FloorModuleRow kFloorModules[] = {
     FloorModuleRow{FloorKind::Padic, generate_padic_floor, padic_declare_rules,
                    padic_apply_rules, padic_rooms, padic_doorways, padic_place,
                    nullptr, kPadicGravity, kPadicGenVersion, kPadicGroundCoord,
-                   &kPadicRules},
+                   &kPadicRules, "door_steel"},
     FloorModuleRow{FloorKind::Blame, generate_blame_floor, blame_declare_rules,
                    blame_apply_rules, blame_rooms, blame_doorways, blame_place,
                    nullptr, kBlameGravity, kBlameGenVersion, kBlameGroundCoord,
-                   &kBlameRules},
+                   &kBlameRules, "door_steel"},
     FloorModuleRow{FloorKind::Khrushi, generate_khrushi_floor, khrushi_declare_rules,
                    khrushi_apply_rules, khrushi_rooms, khrushi_doorways, khrushi_place,
                    khrushi_bake_antourage, kKhrushiGravity, kKhrushiGenVersion, kKhrushiGroundCoord,
-                   &kKhrushiRules},
+                   &kKhrushiRules, "door_steel"},
 };
 GIGA_TABLE_BY_ENUM(kFloorModules, &FloorModuleRow::kind, FloorKind::Count);
 

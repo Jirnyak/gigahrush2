@@ -192,14 +192,17 @@ bool cell_or_neighbor_powered(const NetworkField& network,
 
 } // namespace
 
-void door_declare(Doors& doors, const FloorRooms& rooms,
-                  const std::vector<Doorway>& ways, const LiftEntrances& lifts) {
+void door_declare(Doors& doors, const std::vector<Doorway>& ways,
+                  const LiftEntrances& lifts, CellType leafMat) {
     doors.list.clear();
     for (auto& l : doors.lift) l = kNoPortal;
-    auto hermetic_side = [&](int cx, int cy, int cz) {
-        const RoomId rid = room_at(rooms, cx, cy, cz);
-        return (rooms.room_tags(rid) & kRoomTagHermetic) != 0;
-    };
+    if (leafMat >= kMatCount) {
+        std::fprintf(stderr,
+                     "[door] ДЕФЕКТ МОДУЛЯ: материал дверей этажа не найден в "
+                     "materials.csv — двери не стоят\n");
+        rebuild_door_bins(doors);
+        return;
+    }
 
     std::uint32_t shapeless = 0;
     for (const Doorway& w : ways) {
@@ -207,19 +210,8 @@ void door_declare(Doors& doors, const FloorRooms& rooms,
             ++shapeless;
             continue;
         }
-        const bool herm =
-            w.axis == 0
-                ? (hermetic_side(wrap_macro(w.cx - 1), w.cy, w.cz) ||
-                   hermetic_side(wrap_macro(w.cx + 1), w.cy, w.cz))
-                : (w.axis == 2
-                       ? (hermetic_side(w.cx, w.cy, wrap_macro(w.cz - 1)) ||
-                          hermetic_side(w.cx, w.cy, wrap_macro(w.cz + 1)))
-                       : (hermetic_side(w.cx, wrap_macro(w.cy - 1), w.cz) ||
-                          hermetic_side(w.cx, wrap_macro(w.cy + 1), w.cz)));
-        doors.list.push_back(column_group(
-            w.cx, w.cy, w.cz, w.h,
-            herm ? kMatDoorHermetic : kMatDoorSteel, /*mechanism=*/0,
-            w.leaf));
+        doors.list.push_back(column_group(w.cx, w.cy, w.cz, w.h, leafMat,
+                                          /*mechanism=*/0, w.leaf));
     }
     if (shapeless != 0)
         std::fprintf(stderr,
@@ -253,7 +245,7 @@ void door_declare(Doors& doors, const FloorRooms& rooms,
         doors.list.push_back(column_group(
             static_cast<std::uint8_t>(wrap_macro(hcx + dx)),
             static_cast<std::uint8_t>(wrap_macro(hcy + dy)),
-            static_cast<std::uint8_t>(wrap_macro(e.h)), /*h=*/1, kMatDoorSteel,
+            static_cast<std::uint8_t>(wrap_macro(e.h)), /*h=*/1, leafMat,
             /*mechanism=*/1, shaftWall));
     }
     rebuild_door_bins(doors);
@@ -386,9 +378,15 @@ std::uint32_t door_query_near_closed(const World& w, const Doors& doors,
     return best;
 }
 
-bool door_powered(const NetworkField* network, const MaskGroup& g,
+bool door_in_hermetic_zone(const World& w, const MaskGroup& g) {
+    for (const MaskCell& mc : g.cells)
+        if (w.masks().shielded_cell(mc.ci)) return true;
+    return false;
+}
+
+bool door_powered(const World& w, const NetworkField* network, const MaskGroup& g,
                   std::uint64_t simTick) {
-    if (g.mat != kMatDoorHermetic) return true;
+    if (!door_in_hermetic_zone(w, g)) return true;
     if (network == nullptr || !network->built() ||
         !network->has_domain(NetworkDomain::Power))
         return true;
@@ -408,24 +406,6 @@ bool door_powered(const NetworkField* network, const MaskGroup& g,
     return false;
 }
 
-bool door_powered(const NetworkField* network, const Doorway& dw,
-                  std::uint64_t simTick) {
-    if (network == nullptr || !network->built() ||
-        !network->has_domain(NetworkDomain::Power))
-        return true;
-    const int h = dw.h == 0u
-        ? 1
-        : (static_cast<int>(dw.h) > kMacroDim ? kMacroDim
-                                              : static_cast<int>(dw.h));
-    for (int dz = 0; dz < h; ++dz) {
-        if (cell_or_neighbor_powered(*network, static_cast<int>(dw.cx),
-                                     static_cast<int>(dw.cy),
-                                     static_cast<int>(dw.cz) + dz, simTick))
-            return true;
-    }
-    return false;
-}
-
 bool door_toggle_at(World& w, Doors& doors, std::uint32_t id,
                     const Registry& reg, LayerId layer,
                     std::vector<std::uint32_t>& dirty,
@@ -433,7 +413,7 @@ bool door_toggle_at(World& w, Doors& doors, std::uint32_t id,
     if (id >= doors.list.size()) return false;
     const MaskGroup& g = doors.list[id];
     if (g.mechanism) return false;
-    if (!door_powered(network, g, simTick)) return false;
+    if (!door_powered(w, network, g, simTick)) return false;
     if (door_closed(w, g)) {
         clear_group(w, g, dirty);
         return true;

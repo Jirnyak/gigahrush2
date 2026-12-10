@@ -37,8 +37,8 @@ struct DoorRef {
     std::uint32_t group = kNoPortal; // индекс в Doors.list этого этажа
 };
 
-void door_declare(Doors& doors, const FloorRooms& rooms,
-                  const std::vector<Doorway>& ways, const LiftEntrances& lifts);
+void door_declare(Doors& doors, const std::vector<Doorway>& ways,
+                  const LiftEntrances& lifts, CellType leafMat);
 
 // «Закрыта» — вопрос к миру (закон 2): в allow-битах группы есть
 // субвоксели её материала.
@@ -49,9 +49,8 @@ std::uint32_t door_query_near(const Doors& doors, const vec3& pos);
 std::uint32_t door_query_near_closed(const World& w, const Doors& doors,
                                      const vec3& pos);
 
-bool door_powered(const NetworkField* network, const MaskGroup& g,
-                  std::uint64_t simTick = 0u);
-bool door_powered(const NetworkField* network, const Doorway& dw,
+bool door_in_hermetic_zone(const World& w, const MaskGroup& g);
+bool door_powered(const World& w, const NetworkField* network, const MaskGroup& g,
                   std::uint64_t simTick = 0u);
 
 bool door_toggle_at(World& w, Doors& doors, std::uint32_t id,

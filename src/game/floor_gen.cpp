@@ -76,11 +76,12 @@ LiftEntrances floor_lift_entrances(FloorKind kind, int number, unsigned seed) {
     return out;
 }
 
-void floor_declare_doors(Doors& doors, const FloorRooms& rooms, int number,
-                         const FloorSpec& spec, unsigned seed) {
+void floor_declare_doors(Doors& doors, int number, const FloorSpec& spec,
+                         unsigned seed) {
     std::vector<Doorway> ways;
     floor_doorways(number, spec, seed, ways);
-    door_declare(doors, rooms, ways, floor_lift_entrances(spec.kind, number, seed));
+    door_declare(doors, ways, floor_lift_entrances(spec.kind, number, seed),
+                 material_id_by_name(kFloorModules[kind_row(spec)].doorMaterial));
 }
 
 void floor_dress_lift_portals(Registry& reg, World& w, const Doors& doors,

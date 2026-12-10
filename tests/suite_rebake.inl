@@ -603,7 +603,7 @@ void network_system_end_to_end() {
     Doors testDoors;
     MaskGroup hermDoor;
     hermDoor.props = kMaskDoor;
-    hermDoor.mat = kMatDoorHermetic;
+    hermDoor.mat = kMatDoorSteel;
     hermDoor.mechanism = 0u;
     SubMask leaf{};
     leaf.set(sub_bit(0, 2, 2));
@@ -611,6 +611,12 @@ void network_system_end_to_end() {
         MaskCell{static_cast<std::uint32_t>(macro_index(14, 10, 5)), leaf});
     hermDoor.centre = vec3{14.5f * kCellSize, 10.5f * kCellSize, 5.5f * kCellSize};
     testDoors.list.push_back(hermDoor);
+    MaskGroup hermZone;
+    hermZone.props = kMaskShield;
+    hermZone.cells.push_back(
+        MaskCell{static_cast<std::uint32_t>(macro_index(14, 10, 5)), leaf});
+    w.masks().groups.push_back(hermZone);
+    w.masks().rebuild_shield_cache();
     std::vector<std::uint32_t> doorDirtyTest;
     door_close(w, testDoors.list[0], reg, layer, doorDirtyTest);
 
