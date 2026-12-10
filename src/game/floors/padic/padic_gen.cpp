@@ -109,10 +109,10 @@ struct Rect {
     int x0, x1, y0, y1;
 };
 enum : std::uint8_t {
-    kLeafDwelling = 0, // жилая комната квартиры (паркет)
-    kLeafToilet = 1,   // самый малый лист квартиры — санузел (лино)
-    kLeafKitchen = 2,  // второй малый — кухонная ниша (лино)
-    kLeafStrip = 3,    // кладовки/консьержки лестничной полосы (лино)
+    kLeafDwelling = 0,
+    kLeafToilet = 1,
+    kLeafKitchen = 2,
+    kLeafStrip = 3,
 };
 struct PlanRoom {
     Rect r;

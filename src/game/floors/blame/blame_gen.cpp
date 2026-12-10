@@ -165,8 +165,6 @@ void sculpt_masses(Sculpt& s, const Plan& p) {
     wall_box(r + p.tA + p.gap, r + p.pSlit0, 1);
     rib_box(p.yc1, p.yc1 + p.tc1, 0, kDim);
     rib_box(p.yc2, p.yc2 + p.tc2, p.zc2, kDim);
-    // Platform mass: the back canyon's floor, a town's worth of ground. Top
-    // layer reads as street slab, not raw pour.
     s.box(r + p.pPlat0, r + kDim, 0, kDim, 0, p.zPlat, mats().dirty_concrete);
     s.box(r + p.pPlat0, r + kDim, 0, kDim, p.zPlat - 1, p.zPlat, mats().concrete);
     wall_box(r + p.xc, r + p.xc + p.tC, 2);
@@ -241,8 +239,6 @@ void sculpt_town(Sculpt& s, const Plan& p, std::uint32_t& rng,
                            !s.solid(r + x, y, p.zPlat) &&
                            !s.solid(r + x, y, p.zPlat + hc);
             if (!fits) continue;
-            // Perimeter walls, hollow interior: mix corrugated industrial sheds
-            // (green corrugated metal + ground-level roller shutters) with tan slabs.
             const int style = (gx + gy) & 3;
             for (int z = p.zPlat; z < p.zPlat + hc; ++z)
                 for (int y = gy; y < gy + d; ++y)

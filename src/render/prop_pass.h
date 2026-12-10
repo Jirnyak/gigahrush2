@@ -52,7 +52,6 @@ public:
     PropPass& operator=(const PropPass&) = delete;
 
     // `pipelineLayout` is borrowed from MaterialTextures (same push-constant block).
-    // `shaderDir` must contain prop.vert.spv and prop.frag.spv.
     bool init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
               VkRenderPass renderPass, const char* shaderDir,
               VkDescriptorSet materialTexSet = VK_NULL_HANDLE);

@@ -557,22 +557,7 @@ add_custom_command(
     COMMENT "glslc cull.comp -> cull.comp.spv")
 list(APPEND _giga_spv_files ${_giga_spv_dir}/cull.comp.spv)
 
-# prop_tex.frag УДАЛЁН 2026-08-17: компилировался каждый билд, но НИ ОДИН
-# пасс его не загружал (grep prop_tex по src/ пуст) — сирота marko-эпохи и
-# последний носитель выпиленного аналитического налобника. Текстурные пропсы,
-# когда понадобятся, — вариант prop.frag через -D, как cube_tex ниже.
-
-# cube_tex.frag.spv (cube.frag + -DGIGA_ALBEDO_ARRAY) УДАЛЁН аудитом
-# 2026-08-25 (К1-15): компилировался каждый билд, но ни один пасс его не
-# загружал (grep cube_tex по src/ пуст), а комментарий обещал «cube_pass
-# fails LOUDLY if missing» — контракта в коде не существовало. Тот же класс
-# сироты, что prop_tex.frag выше. Текстурный вариант мира живёт в
-# raymarch.frag (сэмплеры под GIGA_ALBEDO_ARRAY). cube.frag тел снесён шагом
-# 2в «Одной системы мешей» (2026-12-01): тела шейдит prop.frag.
-
-# raymarch.frag compiled a SECOND time, same scheme and same reason as
-# cube_tex.frag.spv above: the textured module statically uses the sampler
-# arrays, the procedural fallback must not declare them.
+# Текстурный вариант (-DGIGA_ALBEDO_ARRAY) — отдельный SPIR-V: он статически берёт массивы сэмплеров, процедурный объявлять их не должен.
 add_custom_command(
     OUTPUT ${_giga_spv_dir}/raymarch_tex.frag.spv
     COMMAND ${Vulkan_GLSLC_EXECUTABLE} -O -DGIGA_ALBEDO_ARRAY -DGIGA_LIGHT_SAMPLED

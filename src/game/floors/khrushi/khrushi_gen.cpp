@@ -366,8 +366,6 @@ void stamp_section_flats(MacroGrid& g, SubField<CellType>& sm,
                             0x9E3779B9u);
     };
 
-    // A plaster partition band in one cell, full building height, storey air
-    // only (the slabs are their own layer); optional 1.5 m door opening.
     auto wall = [&](int fa, int dc, std::uint64_t band, std::uint64_t door,
                     int side, int role) {
         const int x = bcellx(b, fa, dc), y = bcelly(b, fa, dc);
@@ -495,7 +493,6 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b) {
                                          ? mats().dirty_concrete
                                          : mats().slab_tan);
 
-    // Ground floor gets a parquet wearing course over the street slab.
     for (int fa = 0; fa < La; ++fa)
         for (int dc = 0; dc < kBldgDepth; ++dc) {
             const int secBay = fa % kSectionLen;
@@ -506,8 +503,6 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b) {
                      inCore ? mats().terrazzo : mats().parquet);
         }
 
-    // Long facades: panel with a window per bay per storey; the подъезд bay on
-    // the courtyard side is an opening at street level instead.
     for (int fa = 0; fa < La; ++fa)
         for (int side = 0; side < 2; ++side) {
             const int dc = side ? kBldgDepth - 1 : 0;
@@ -542,14 +537,12 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b) {
                     put_hlayer(g, sm, x, y, H, band, faceMat);
                 }
             }
-            // Parapet continues the panel two sub-voxels above the roof.
             for (int H = kBldgTopH; H < kBldgTopH + 2; ++H)
                 put_hlayer(g, sm, x, y, H, band,
                            H == kBldgTopH ? mats().brick
                                           : mats().asbestos_slate);
         }
 
-    // Gable ends: blank panel, the хрущёвка way — concrete plinth at base.
     for (int dc = 0; dc < kBldgDepth; ++dc)
         for (int end = 0; end < 2; ++end) {
             const int fa = end ? La - 1 : 0;
