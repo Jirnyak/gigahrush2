@@ -526,11 +526,8 @@ void main() {
         vec3 toCam = pc.camPos.xyz - P;
         float d = length(toCam);
         vec3 V = toCam / max(d, 1e-4);
-        float roughness = 0.50;
-        float specPow = max(
-            2.0 / (roughness * roughness * roughness * roughness + 1e-4) - 2.0,
-            1.0);
-        float specIntensity = (1.0 - roughness) * 0.25;
+        float specPow, specIntensity;
+        spec_terms(0.50, specPow, specIntensity);
         vec3 dd, ss;
         surface_light(P, n, V, specPow, specIntensity, pc.torus.x, d, pc.fog.x,
                       dd, ss);
@@ -598,7 +595,8 @@ void main() {
 #endif
     }
 
-    vec3 amb = hemi_ambient(n, pc.fog.w);
+    vec3 amb = (skip & kSkipRmLit) == 0u ? bounce_light(vWorldPos, n, albedo, pc.torus.x)
+                                         : vec3(0.0);
 
     float ao = kAoFloor + (1.0 - kAoFloor) * vAo;
     float aoDirect = mix(1.0, ao, pc.torus.y);

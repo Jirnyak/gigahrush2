@@ -51,18 +51,16 @@ vec3 safe_pow3(vec3 x, float e) {
                greaterThan(c, vec3(0.0)));
 }
 
-vec3 hemi_ambient(vec3 n, float scale) {
-    float hemi = 0.5 + 0.5 * n.z;
-    return scale * mix(vec3(0.025, 0.022, 0.018),
-                       vec3(0.055, 0.048, 0.040), hemi);
-}
+const float kIorDielectric = 1.5;
+const float kSpecF0 = ((kIorDielectric - 1.0) / (kIorDielectric + 1.0)) *
+                      ((kIorDielectric - 1.0) / (kIorDielectric + 1.0));
 
-// Вывод спекуляра из шершавости — одна формула на всех (жила 4 копиями).
 void spec_terms(float roughness, out float specPow, out float specIntensity) {
     specPow = max(2.0 / (roughness * roughness * roughness * roughness + 1e-4)
                       - 2.0,
                   1.0);
-    specIntensity = (1.0 - roughness) * 0.25;
+    // нормировка лобуса Блинна (p+8)/(8π); π уже в единицах диффуза (albedo·E без 1/π)
+    specIntensity = kSpecF0 * (specPow + 8.0) / 8.0;
 }
 
 vec3 aces_filmic(vec3 lit) {

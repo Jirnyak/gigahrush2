@@ -139,9 +139,33 @@ void surface_light(vec3 P, vec3 N, vec3 viewDir, float specPow,
             vec3 H = hv * inversesqrt(hvLenSq);
             float ndoth = max(dot(N, H), 0.0);
             if (ndoth > 0.0)
-                outSpecular += lightCol * (pow(ndoth, specPow) * specIntensity);
+                outSpecular += lightCol * (ndotl * pow(ndoth, specPow) * specIntensity);
         }
     }
+}
+
+float spot_flux_fraction(vec4 dirCone) {
+    return dirCone.w <= -1.5 ? 1.0 : 0.5 * (1.0 - dirCone.w);
+}
+
+vec3 bounce_light(vec3 P, vec3 N, vec3 albedo, float wrapPeriod) {
+    bool faced = dot(N, N) > 0.25;
+    uint cellIdx = light_cell_index(P);
+    uint n = min(uGridCells[cellIdx].count, kLightCellSlots);
+    vec3 sum = vec3(0.0);
+    for (uint k = 0u; k < n; ++k) {
+        uint lightIdx = uGridCells[cellIdx].lightIndices[k];
+        if (lightIdx >= uPointLightCount) continue;
+        PointLight lt = uPointLights[lightIdx];
+        vec3 toL = wrap_nearest(lt.posRadius.xyz - P, wrapPeriod);
+        float dSq = dot(toL, toL);
+        float radius = lt.posRadius.w;
+        if (radius <= 0.0 || dSq >= radius * radius) continue;
+        if (faced && dot(N, toL) <= 0.0) continue;
+        float att = light_attenuation(sqrt(dSq), radius) * spot_flux_fraction(lt.dirCone);
+        sum += lt.colorIntensity.rgb * (lt.colorIntensity.w * att);
+    }
+    return albedo * sum;
 }
 
 vec3 dressing_light(vec3 P, vec3 N, float nWeight, float wrapPeriod) {

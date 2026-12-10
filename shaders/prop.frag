@@ -150,7 +150,8 @@ void main() {
         surface_light(vWorldPos, n_shading, V, specPow, specIntensity, pc.torus.x,
                       d, pc.fog.x, directDiffuse, directSpec);
 
-    vec3 amb = hemi_ambient(n_shading, pc.fog.w);
+    vec3 amb = (skip & kSkipMeshLit) == 0u ? bounce_light(vWorldPos, n_shading, albedo, pc.torus.x)
+                                           : vec3(0.0);
 
     float ao = kAoFloor + (1.0 - kAoFloor) * vAo;
     float aoDirect = mix(1.0, ao, pc.torus.y);

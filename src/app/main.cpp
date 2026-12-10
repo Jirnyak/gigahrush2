@@ -180,7 +180,6 @@ constexpr const char* kBuildKind = "DEBUG — NO OPTIMIZATION, ~10x slower sim";
 constexpr int kWinW = 1280;
 constexpr int kWinH = 720;
 
-constexpr float kAmbient = 0.06f;       // fog.w, scales the atmospheric hemispheric term
 // Доля AO на прямом свете (ambient затеняется весь); 0.65 — контактная тень, но не пещера
 constexpr float kAoDirect = 0.65f;
 // Самосбор сжимает дальность тумана, а не красит его: туман в чёрное прячет шов тора
@@ -10466,7 +10465,7 @@ int main(int argc, char** argv) {
             const float samosborPulse = std::clamp((1.0f - fogScale) / (1.0f - kSamosborFogSqueeze), 0.0f, 1.0f);
             push.fog = vec4{kWorldExtent * kFogStartFrac * fogScale * march_fog_mul(),
                             kWorldExtent * kFogEndFrac * fogScale * march_fog_mul(),
-                            march_measure_mode(), kAmbient};
+                            march_measure_mode(), 0.0f};
             push.torus = vec4{kWorldExtent, kAoDirect, samosborPulse, currentTimeSec};
 
             const std::uint32_t eyeCount =
