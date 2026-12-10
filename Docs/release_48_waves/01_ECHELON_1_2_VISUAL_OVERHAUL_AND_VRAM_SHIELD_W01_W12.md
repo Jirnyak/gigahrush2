@@ -5,12 +5,12 @@
 
 ---
 
-## ЭШЕЛОН I — ВИЗУАЛЬНЫЙ ПРОРЫВ (`W01–W06`, Зона `marko1olo`)
+## ЭШЕЛОН I — ВИЗУАЛЬНЫЙ ПРОРЫВ (`W01–W06` (Трек A · Рендер & 3D))
 
 ---
 
 ### `W01` · 1st-Person Viewmodel Rig: Живые Руки, Оружие и Фонарик (`ViewmodelPass`)
-- **Приоритет:** 🔴 P0 | **Владелец:** `marko1olo` | **Класс:** `shell`
+- **Приоритет:** 🔴 P0 | **Трек пула:** Общий пул | **Класс:** `shell`
 - **Файлы владения:** `src/render/viewmodel_pass.{h,cpp}`, `src/render/vk_renderer.{h,cpp}`, `src/app/main.cpp` (только проброс снимка `ViewmodelFrameInput` и вызов пасса), `shaders/prop.frag` (эмиссив линзы/вспышки).
 
 #### I. Контекст и диагноз сырости
@@ -38,7 +38,7 @@
 ---
 
 ### `W02` · 3D-Пак Советской Квартирной Мебели (Батч A: 6 Моделей `.glb`)
-- **Приоритет:** 🔴 P0 | **Владелец:** `marko1olo` | **Класс:** `open`
+- **Приоритет:** 🔴 P0 | **Трек пула:** Общий пул | **Класс:** `open`
 - **Файлы владения:** `assets/models/props/{bed_cot,kitchen_table,kitchen_stove,sofa,bench,workbench}.{glb,_atlas.png}`, `data/props.csv` + регенерация `gen_mesh_pack.py` и `gen_prop_table.py`.
 
 #### I. Контекст и диагноз сырости
@@ -63,7 +63,7 @@
 ---
 
 ### `W03` · 3D-Пак Сантехники, Щитков, Ламп и Станков (Батчи B + C: 12 Моделей `.glb`)
-- **Приоритет:** 🔴 P0 | **Владелец:** `marko1olo` | **Класс:** `open`
+- **Приоритет:** 🔴 P0 | **Трек пула:** Общий пул | **Класс:** `open`
 - **Файлы владения:** `assets/models/props/{toilet_pan,sink,radiator,electrical_shield,water_valve,medicine_cabinet,street_lamp,bare_bulb,padic_stair_bulb,flood_lamp,lathe,lab_bench,notice_board,drinking_fountain}.{glb,_atlas.png}`, `data/props.csv` + генераторы.
 
 #### I. Контекст и диагноз сырости
@@ -86,7 +86,7 @@
 ---
 
 ### `W04` · 3D-Пак Бочек, Баллонов, Тушёнки ГОСТ и Взрывчатки (Батч D: 7 Моделей `.glb`)
-- **Приоритет:** 🔴 P0 | **Владелец:** `marko1olo` | **Класс:** `open`
+- **Приоритет:** 🔴 P0 | **Трек пула:** Общий пул | **Класс:** `open`
 - **Файлы владения:** `assets/models/props/{fuel_barrel,acid_barrel,water_barrel,gas_cylinder,tin_can,wood_box,grenade,breach_charge}.{glb,_atlas.png}`, `data/props.csv`, `data/items.csv` (привязка `canned` → `tin_can` в `prop_id`!) + генераторы.
 
 #### I. Контекст и диагноз сырости
@@ -109,7 +109,7 @@
 ---
 
 ### `W05` · Окна с Рамами/Френелем, Двухцветные Подъезды и Циклопический `F5 Blame`
-- **Приоритет:** 🔴 P0 | **Владелец:** `marko1olo` | **Класс:** `open` + `shell`
+- **Приоритет:** 🔴 P0 | **Трек пула:** Общий пул | **Класс:** `open` + `shell`
 - **Файлы владения:** `shaders/surface_lib.glsl`, `shaders/volumetric_fog.glsl`, `shaders/raymarch.frag`, `shaders/prop.frag`, `src/game/floors/khrushi/khrushi_gen.cpp`, `src/game/floors/padic/padic_gen.cpp`, `src/game/floors/blame/blame_gen.cpp`.
 
 #### I. Контекст и диагноз сырости
@@ -134,7 +134,7 @@
 ---
 
 ### `W06` · Экологический Сторителлинг (`Stain`, Вывески, Провода) + 12-Shot Visual QA Gate
-- **Приоритет:** 🟠 P1 | **Владелец:** `marko1olo` | **Класс:** `open` + `shell`
+- **Приоритет:** 🟠 P1 | **Трек пула:** Общий пул | **Класс:** `open` + `shell`
 - **Файлы владения:** `data/materials.csv` (`asphalt` relief + `soil` сдержанный тон), `assets/models/props/sign_*.{glb,_atlas.png}`, `src/game/floors/{khrushi,padic,blame}/*`, `tools/capture_showcase.py`, `Docs/VISUAL_QA_SHOWCASE_PROTOCOL.md`.
 
 #### I. Контекст и диагноз сырости
@@ -162,8 +162,8 @@
 ---
 
 ### `W07` · Снос Аномалии `+960 MiB` `voxel-mirror page-pool` на `F4 Padic` (`1024 → <= 192 MiB`)
-- **Приоритет:** 🔴 P0 | **Владелец:** **`Jirnyak`** (ядро `SubField`) + **`marko1olo`** (`VoxelMirror` + `padic_gen.cpp`) | **Класс:** `core` + `shell` + `open`
-- **Файлы владения:** `src/render/voxel_mirror.{h,cpp}`, `src/world/subfield.h` (стык с `Jirnyak`), `shaders/raymarch.frag`, `src/game/floors/padic/padic_gen.cpp`.
+- **Приоритет:** 🔴 P0 | **Трек пула:** Общий пул | **Класс:** `core` + `shell` + `open`
+- **Файлы владения:** `src/render/voxel_mirror.{h,cpp}`, `src/world/subfield.h` (стык с ядром `world`), `shaders/raymarch.frag`, `src/game/floors/padic/padic_gen.cpp`.
 
 #### I. Контекст и диагноз сырости
 Живой замер `[report]` на `HEAD`: `F6 Khrushi` занимает `64 MiB` в `voxel-mirror page-pool` (итого `1217 MiB`), а `F4 Padic` — **`1024 MiB`** (итого **`2177 MiB`** — на 1 ГБ больше!). На 4-гиговых картах переход на F4 вышибает память в системную RAM с падением FPS в 5 раз.
@@ -186,7 +186,7 @@
 ---
 
 ### `W08` · Автопрофиль `tex_mip_skip` (`VK_EXT_memory_budget`), Каскадный OOM-Щит и Hot-Reload
-- **Приоритет:** 🔴 P0 | **Владелец:** `marko1olo` | **Класс:** `shell`
+- **Приоритет:** 🔴 P0 | **Трек пула:** Общий пул | **Класс:** `shell`
 - **Файлы владения:** `src/render/vk_device.{h,cpp}`, `src/render/material_textures.{h,cpp}`, `src/app/settings_ui.cpp`, `src/app/ui_cfg.{h,cpp}`, `src/app/main.cpp`.
 
 #### I. Контекст и диагноз сырости
@@ -209,7 +209,7 @@
 ---
 
 ### `W09` · Сжатие Буферов: `LightGrid` `uint16`, Сплит `PropPass`, Ленивый `Stain`/`Staging`
-- **Приоритет:** 🔴 P0 | **Владелец:** `marko1olo` | **Класс:** `shell`
+- **Приоритет:** 🔴 P0 | **Трек пула:** Общий пул | **Класс:** `shell`
 - **Файлы владения:** `src/render/gpu_light_grid.{h,cpp}`, `shaders/light_grid.comp`, `shaders/volumetric_fog.glsl`, `src/render/prop_pass.{h,cpp}`, `src/render/voxel_mirror.{h,cpp}`, `src/render/body_atlas.cpp`.
 
 #### I. Контекст и диагноз сырости
@@ -232,7 +232,7 @@
 ---
 
 ### `W10` · Снятие Стартовых CPU-Фризов (`274 → <= 20 ms`), `[medium] rb window` и Настройки Дальности
-- **Приоритет:** 🟠 P1 | **Владелец:** `marko1olo` + `Jirnyak` (консультация по `medium`) | **Класс:** `shell` + `open`
+- **Приоритет:** 🟠 P1 | **Трек пула:** Общий пул | **Класс:** `shell` + `open`
 - **Файлы владения:** `src/app/main.cpp`, `src/app/settings_ui.cpp`, `src/render/voxel_mirror.cpp`, `src/game/floors/padic/padic_gen.cpp`, `shaders/volumetric_fog.glsl`.
 
 #### I. Контекст и диагноз сырости
@@ -255,7 +255,7 @@
 ---
 
 ### `W11` · GPU-Прорыв №1: `half-res GasPass` + `uSolidOcc`/`uGasOcc` (`21 ms → < 7 ms` с Облаком Газа)
-- **Приоритет:** 🔴 P0 | **Владелец:** **`Jirnyak`** (по `Docs/MASTER_PLAN_GAS_VOLUMETRICS_AND_GPU_NEXT.md` `G-01..G-12`) | **Класс:** `core` + `shell`
+- **Приоритет:** 🔴 P0 | **Трек пула:** Общий пул | **Класс:** `core` + `shell`
 - **Файлы владения:** `src/render/gas_pass.{h,cpp}`, `shaders/{raymarch,shadow_march,gas_*}.*`, `src/render/voxel_mirror.cpp`.
 
 #### I. Контекст и диагноз сырости
@@ -277,7 +277,7 @@
 ---
 
 ### `W12` · Мгновенный `F5`-Сейв (`< 5 ms`), Кластеризация Света Огня и Аудит `0` Утечек VRAM
-- **Приоритет:** 🟠 P1 | **Владелец:** **`Jirnyak`** (ядро сейва/кластеризации) + `marko1olo` (`mem_tally` аудит) | **Класс:** `core` + `shell`
+- **Приоритет:** 🟠 P1 | **Трек пула:** Общий пул | **Класс:** `core` + `shell`
 - **Файлы владения:** `src/game/save.*`, `src/game/light_bake.*`, `src/render/mem_tally.cpp`, `src/render/vk_renderer.cpp`.
 
 #### I. Контекст и диагноз сырости
