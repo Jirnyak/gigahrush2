@@ -57,6 +57,15 @@ namespace {
 
 inline float& axis(vec3& v, int a) { return a == 0 ? v.x : (a == 1 ? v.y : v.z); }
 
+constexpr std::uint16_t kRicochetMinHardness = 128; // лист ставня: мягче пуля входит, а не скользит
+constexpr float kRicochetStoneDensity = 2400.0f;    // бетон, кг/м³: край «камень»
+constexpr float kRicochetSteelDensity = 7800.0f;    // сталь, кг/м³: край «металл»
+
+float ricochet_steel(CellType mat) {
+    return clamp01((kMatDensity[mat] - kRicochetStoneDensity) /
+                   (kRicochetSteelDensity - kRicochetStoneDensity));
+}
+
 inline bool vec3_finite(const vec3& v) {
     return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
 }
@@ -1149,20 +1158,14 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                 const vec3 dir = v.v * (1.0f / spd);
                 vec3 n{0.0f, 0.0f, 0.0f};
                 axis(n, sub.axis) = sub.sign;
-                const float cosInc = -dot(dir, n); // ~0 — касание вскользь
-                const bool isSteel =
-                    mat == kMatTread ||
-                    mat == kMatPipeMetal || mat == kMatDoor ||
-                    mat == kMatShopShutter;
-                const bool isConcrete = mat == kMatConcrete ||
-                                        mat == kMatFactoryWall ||
-                                        mat == kMatSlabTan;
-                const bool isHard = material_hardness(mat) >= 180 ||
-                                    isSteel || isConcrete;
-                const float maxCos = isSteel ? 0.55f : 0.40f;
+                const float cosInc = -dot(dir, n);
+                const bool isHard =
+                    mat < kMatCount && material_hardness(mat) >= kRicochetMinHardness;
+                const float steel = isHard ? ricochet_steel(mat) : 0.0f;
+                const float maxCos = lerp(0.40f, 0.55f, steel);
                 if (isHard && cosInc > 0.01f && cosInc < maxCos) {
-                    const float eRest = isSteel ? 0.55f : 0.40f;
-                    const float fFric = isSteel ? 0.85f : 0.70f;
+                    const float eRest = lerp(0.40f, 0.55f, steel);
+                    const float fFric = lerp(0.70f, 0.85f, steel);
                     const vec3 vn = n * dot(v.v, n);
                     const vec3 vt = v.v - vn;
                     v.v = vt * fFric - vn * eRest;
@@ -1173,8 +1176,8 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                     tr.pos.x = wrapf(hitP.x, kWorldExtent);
                     tr.pos.y = wrapf(hitP.y, kWorldExtent);
                     tr.pos.z = wrapf(hitP.z, kWorldExtent);
-                    p.dmg = static_cast<std::int16_t>(
-                        (p.dmg * (isSteel ? 65 : 50) + 50) / 100);
+                    const int keepPct = 50 + static_cast<int>(std::lround(15.0f * steel));
+                    p.dmg = static_cast<std::int16_t>((p.dmg * keepPct + 50) / 100);
                     const std::uint32_t rseed =
                         static_cast<std::uint32_t>(tick) ^
                         static_cast<std::uint32_t>(entt::to_integral(e));
@@ -1185,8 +1188,9 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                     if (particles)
                         particles->push(tr.pos, n * 0.5f - dir * 0.5f,
                                         ParticleKind::Spark,
-                                        isSteel ? 12 : 6, mat, rseed);
-                    continue; // пуля жива и летит дальше
+                                        static_cast<std::uint8_t>(6 + std::lround(6.0f * steel)),
+                                        mat, rseed);
+                    continue;
                 }
             }
             // Пуля гибнет о материю — В ТОЧКЕ КОНТАКТА, не в конце шага: и
