@@ -14,6 +14,9 @@ layout(location = 8) in vec2  vUv;   // атлас части модели (И5�
 layout(location = 9) flat in uint vSeed; // вид: зерно палитры (id записи)
 layout(location = 10) flat in uint vLook; // вид: слой атласа | фракция | возраст
 
+#ifndef GIGA_TEX_SET
+#define GIGA_TEX_SET 0
+#endif
 #include "material_look.glsl"
 
 #define GIGA_VOLUMETRIC_GRID_BINDINGS
@@ -120,21 +123,20 @@ const uint kSkipMeshMed = 1u << 9u;
 
 void main() {
     const uint skip = uint(pc.camPos.w + 0.5);
-    float nObjLenSq = dot(vObjNormal, vObjNormal);
-    vec3 nObj = nObjLenSq > 1e-12 ? vObjNormal * inversesqrt(nObjLenSq) : vec3(0.0, 0.0, 1.0);
+    vec3 nObj = safe_normalize(vObjNormal, vec3(0.0, 0.0, 1.0));
     MatLook look;
     if ((skip & kSkipMeshMat) != 0u) {
-        look.albedo = pow(max(vColor, vec3(0.0)), vec3(kGamma));
+        look.albedo = safe_pow3(vColor, kGamma);
         look.n = nObj;
         look.roughness = kMatRoughness[min(vMat, kMatSurfaceCount - 1u)];
     } else {
         look = material_look(vMat, vColor, vObjPos, nObj);
     }
-    vec3 n_shading = quat_rotate(vRot, look.n);
+    vec3 n_shading = safe_normalize(quat_rotate(vRot, look.n), vec3(0.0, 0.0, 1.0));
     vec3 albedo = look.albedo;
     uint lookLayer = vLook & 0xFFFFu;
     if (lookLayer != 0u && lookLayer <= kAtlasLayers)
-        albedo = pow(max(look_albedo(lookLayer), vec3(0.0)), vec3(kGamma));
+        albedo = safe_pow3(look_albedo(lookLayer), kGamma);
 
     vec3 toCam = pc.camPos.xyz - vWorldPos;
     float d = length(toCam);

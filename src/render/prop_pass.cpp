@@ -63,9 +63,12 @@ bool make_module(VkDevice dev, const std::vector<char>& spv, VkShaderModule* m) 
 } // namespace
 
 bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
-                    VkRenderPass renderPass, const char* shaderDir) {
+                    VkRenderPass renderPass, const char* shaderDir,
+                    VkDescriptorSet materialTexSet) {
     dev_ = dev;
     layout_ = pipelineLayout;
+    materialTexSet_ = materialTexSet;
+    textured_ = (materialTexSet != VK_NULL_HANDLE);
 
     // Build and upload the whole mesh catalog: procedural shapes, then the
     // model parts of the pack (И5, tools/gen_mesh_pack.py).
@@ -120,9 +123,10 @@ bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
         return false;
 
     std::fprintf(stderr,
-                 "[prop] pass ready: %d meshes x %d sets as ranges of one "
+                 "[prop] pass ready (%s): %d meshes x %d sets as ranges of one "
                  "buffer (static %u + dynamic %u instances, %llu MiB x %d "
                  "frames, range align %u inst), visibility = GpuCullPass\n",
+                 textured_ ? "textured" : "procedural-only",
                  kMeshCount, kMeshSetCount, kRootPropInstances, kMaxBodies,
                  static_cast<unsigned long long>(kInstBufBytes >> 20),
                  kMaxFramesInFlight, alignInstances_);
@@ -134,7 +138,8 @@ bool PropPass::create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
     std::vector<char> vsrc, fsrc;
     if (!read_file(join(shaderDir, "prop.vert.spv"), vsrc)) return false;
 
-    if (!read_file(join(shaderDir, "prop.frag.spv"), fsrc)) return false;
+    const char* fragSpv = textured_ ? "prop_tex.frag.spv" : "prop.frag.spv";
+    if (!read_file(join(shaderDir, fragSpv), fsrc)) return false;
 
     VkShaderModule vs = VK_NULL_HANDLE, fs = VK_NULL_HANDLE;
     if (!make_module(dev_->device, vsrc, &vs)) return false;
@@ -283,12 +288,20 @@ void PropPass::destroy() {
         pipeline_ = VK_NULL_HANDLE;
     }
     layout_ = VK_NULL_HANDLE;
+    materialTexSet_ = VK_NULL_HANDLE;
+    textured_ = false;
     dev_ = nullptr;
 }
 
 void PropPass::add_instance(PropShape shape, const PropInstance& inst) {
     int s = static_cast<int>(shape);
     if (s < 0 || s >= kPropShapeCount) return;
+    add_mesh_instance(static_cast<std::uint16_t>(s), inst);
+}
+
+void PropPass::add_mesh_instance(std::uint16_t mesh, const PropInstance& inst) {
+    const int s = static_cast<int>(mesh);
+    if (s < 0 || s >= kMeshCount) return;
     if (totalInst_ >= kRootPropInstances) {
         if (++overflowDropped_ == 1u)
             std::fprintf(stderr,
@@ -436,13 +449,18 @@ void PropPass::upload_instances(uint32_t frameIndex) {
 void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
                       const CubePush& push, MeshSet set,
                       VkDescriptorSet lightGridSet, VkDescriptorSet shadowSet,
-                      VkDescriptorSet lookSet) {
+                      VkDescriptorSet lookSet, VkDescriptorSet materialTexSet) {
     if (!pipeline_ || frameIndex >= kMaxFramesInFlight) return;
     const int r0 = mesh_range(set, 0);
     const auto& lists = set == MeshSet::Static ? cpuInst_ : dynInst_;
 
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_);
     if (layout_ != VK_NULL_HANDLE) {
+        const VkDescriptorSet texSet =
+            materialTexSet != VK_NULL_HANDLE ? materialTexSet : materialTexSet_;
+        if (textured_ && texSet != VK_NULL_HANDLE) {
+            vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 0, 1, &texSet, 0, nullptr);
+        }
         if (lightGridSet != VK_NULL_HANDLE) {
             vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 1, 1, &lightGridSet, 0, nullptr);
         }

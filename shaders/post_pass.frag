@@ -15,6 +15,8 @@ layout(push_constant) uniform PostPush {
     vec4 resolution;
 } pc;
 
+const vec3 kCrtPhosphor = vec3(0.349, 0.949, 0.400);
+
 float sanitize_param(float v, float lo, float hi) {
     return (isnan(v) || isinf(v)) ? 0.0 : clamp(v, lo, hi);
 }
@@ -73,8 +75,8 @@ void main() {
         }
 
         vec2 bOffsets[8] = vec2[](
-            vec2(-2.0, -2.0), vec2(2.0, -2.0), vec2(-2.0, 2.0), vec2(2.0, 2.0),
-            vec2(-3.5, 0.0),  vec2(3.5, 0.0),  vec2(0.0, -3.5), vec2(0.0, 3.5)
+            vec2(-2.5, -2.5), vec2(2.5, -2.5), vec2(-2.5, 2.5), vec2(2.5, 2.5),
+            vec2(-5.5, 0.0),  vec2(5.5, 0.0),  vec2(0.0, -5.5), vec2(0.0, 5.5)
         );
         float bWeights[8] = float[](
             0.10, 0.10, 0.10, 0.10,
@@ -85,40 +87,45 @@ void main() {
             vec2 tapUv = clamp(uv + bOffsets[i] * invRes, vec2(0.001), vec2(0.999));
             vec3 s = sanitize_color(texture(sSceneColor, tapUv).rgb);
             float sLum = dot(s, vec3(0.2126, 0.7152, 0.0722));
-            float sBright = max(sLum - 0.45, 0.0) * 1.5;
+            float sBright = max(sLum - 0.38, 0.0) * 1.6;
             bloom += s * sBright * bWeights[i];
         }
     }
 
-    vec3 col = sanitize_color(color + bloom * 0.25);
+    vec3 col = sanitize_color(color + bloom * 0.34);
 
     // 5. Soviet CRT Phosphor Response & Scanlines
     float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
 
     if (crtOn) {
+        float toeLift = smoothstep(0.0, 0.035, lum) * (1.0 - smoothstep(0.04, 0.22, lum));
+        col *= 1.0 + toeLift * 0.24;
+
         // Dynamic Scanlines: crisp, subtle scanlines without crushing dark shadows
         float scanParam = sanitize_param(pc.params1.y, 0.0, 1.0);
-        float scanlineDepth = scanParam * clamp(1.0 - lum * 0.65, 0.08, 0.30);
+        float scanShadowGuard = mix(0.45, 1.0, smoothstep(0.0, 0.12, lum));
+        float scanlineDepth = scanParam * clamp(1.0 - lum * 0.80, 0.03, 0.14) * scanShadowGuard;
         float scan = 1.0 - scanlineDepth * (0.5 + 0.5 * sin(gl_FragCoord.y * 3.14159265));
         col *= scan;
 
         // Subpixel RGB Phosphor Triad Mask
         float triadX = mod(gl_FragCoord.x, 3.0);
-        vec3 triadMask = (triadX < 1.0) ? vec3(1.03, 0.98, 0.98) : ((triadX < 2.0) ? vec3(0.98, 1.03, 0.98) : vec3(0.98, 0.98, 1.03));
+        vec3 triadMask = (triadX < 1.0) ? vec3(1.008, 0.996, 0.996) : ((triadX < 2.0) ? vec3(0.996, 1.008, 0.996) : vec3(0.996, 0.996, 1.008));
         col *= triadMask;
 
         // Smooth Elliptical Tube Vignette (frames edges gently, never clips to black)
         float vigStrength = clamp(sanitize_param(pc.params1.z, 0.0, 1.0) * 0.70, 0.0, 0.45);
+        float vigLumGuard = mix(0.55, 1.0, smoothstep(0.01, 0.18, lum));
         float r2 = dot(cc, cc) * 0.5;
-        float vig = 1.0 - vigStrength * smoothstep(0.22, 1.15, r2);
+        float vig = 1.0 - vigStrength * vigLumGuard * smoothstep(0.25, 1.18, r2);
         col *= vig * edgeMask;
 
         // Luminance-Modulated Phosphor Green Wash (preserves pitch black in shadows)
-        vec3 phosphorTint = vec3(0.349, 0.949, 0.400);
         float washLum = clamp(lum, 0.0, 1.0);
-        float washFactor = (washLum > 1e-6) ? pow(washLum, 0.8) : 0.0;
+        float washFactor = (washLum > 1e-6) ? pow(washLum, 0.72) : 0.0;
+        float shadowHalo = smoothstep(0.002, 0.05, washLum) * (1.0 - smoothstep(0.05, 0.24, washLum));
         float washParam = sanitize_param(pc.params1.w, 0.0, 1.0);
-        col += phosphorTint * (washParam * washFactor * 0.5) * edgeMask;
+        col += kCrtPhosphor * (washParam * (washFactor * 0.5 + shadowHalo * 0.18)) * edgeMask;
     }
 
     outColor = vec4(clamp(sanitize_color(col), 0.0, 1.0), 1.0);

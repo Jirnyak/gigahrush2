@@ -583,6 +583,16 @@ add_custom_command(
     COMMENT "glslc raymarch.frag -DGIGA_ALBEDO_ARRAY -> raymarch_tex.frag.spv")
 list(APPEND _giga_spv_files ${_giga_spv_dir}/raymarch_tex.frag.spv)
 
+add_custom_command(
+    OUTPUT ${_giga_spv_dir}/prop_tex.frag.spv
+    COMMAND ${Vulkan_GLSLC_EXECUTABLE} -O -DGIGA_ALBEDO_ARRAY -DGIGA_TEX_SET=0
+        ${_giga_shader_defs}
+        ${CMAKE_SOURCE_DIR}/shaders/prop.frag
+        -o ${_giga_spv_dir}/prop_tex.frag.spv
+    DEPENDS ${CMAKE_SOURCE_DIR}/shaders/prop.frag ${_giga_glsl_includes}
+    COMMENT "glslc prop.frag -DGIGA_ALBEDO_ARRAY -DGIGA_TEX_SET=0 -> prop_tex.frag.spv")
+list(APPEND _giga_spv_files ${_giga_spv_dir}/prop_tex.frag.spv)
+
 
 add_custom_target(giga_shaders DEPENDS ${_giga_spv_files})
 

@@ -41,7 +41,7 @@ const uint kMaterialCsvRows = 51u;
 //   5 door                 generic  rusty_metal_sheet        CV 0.1024
 //     полотно и рама двери; 65535 — просто число, защита — щит гермозоны
 //     (stamp_protection)
-//   6 hub_pad              smooth   authored                 CV 0.0300
+//   6 hub_pad              tile     terrazzo_tiles           CV 0.1360
 //     метка холла лифта (Хрущи): только вид, системы её не читают; 65535 —
 //     просто число, защита — щит гермозоны
 //   7 plaster              plaster  plaster_peeling_soviet   CV 0.2649
@@ -245,7 +245,7 @@ const uint kMaterialCsvRows = 51u;
 //  54 rubble_door          generic  rusty_metal_sheet        CV 0.1024
 //     ВЫВЕДЕННЫЙ рыхлый двойник строки door — детач меняет строку, автомат
 //     роняет; вид исходника
-//  55 rubble_hub_pad       smooth   authored                 CV 0.0300
+//  55 rubble_hub_pad       tile     terrazzo_tiles           CV 0.1360
 //     ВЫВЕДЕННЫЙ рыхлый двойник строки hub_pad — детач меняет строку,
 //     автомат роняет; вид исходника
 //  56 rubble_plaster       plaster  plaster_peeling_soviet   CV 0.2649
@@ -371,7 +371,7 @@ const vec3 kMatAlbedo[89] = vec3[89](
     vec3(0.180, 0.280, 0.550),  //  3 water
     vec3(0.360, 0.300, 0.220),  //  4 slab_tan
     vec3(0.160, 0.240, 0.420),  //  5 door
-    vec3(0.000, 0.800, 0.950),  //  6 hub_pad
+    vec3(0.240, 0.340, 0.350),  //  6 hub_pad
     vec3(0.480, 0.440, 0.380),  //  7 plaster
     vec3(0.320, 0.200, 0.100),  //  8 parquet
     vec3(0.321, 0.338, 0.352),  //  9 shop_shutter
@@ -420,7 +420,7 @@ const vec3 kMatAlbedo[89] = vec3[89](
     vec3(0.204, 0.306, 0.153),  // 52 rubble_soil
     vec3(0.306, 0.255, 0.187),  // 53 rubble_slab_tan
     vec3(0.136, 0.204, 0.357),  // 54 rubble_door
-    vec3(0.000, 0.680, 0.807),  // 55 rubble_hub_pad
+    vec3(0.204, 0.289, 0.297),  // 55 rubble_hub_pad
     vec3(0.408, 0.374, 0.323),  // 56 rubble_plaster
     vec3(0.272, 0.170, 0.085),  // 57 rubble_parquet
     vec3(0.273, 0.287, 0.299),  // 58 rubble_shop_shutter
@@ -463,7 +463,7 @@ const float kMatRoughness[89] = float[89](
     0.50,  //  3 water
     0.50,  //  4 slab_tan
     0.50,  //  5 door
-    0.50,  //  6 hub_pad
+    0.42,  //  6 hub_pad
     0.50,  //  7 plaster
     0.50,  //  8 parquet
     0.50,  //  9 shop_shutter
@@ -512,7 +512,7 @@ const float kMatRoughness[89] = float[89](
     0.55,  // 52 rubble_soil
     0.50,  // 53 rubble_slab_tan
     0.50,  // 54 rubble_door
-    0.50,  // 55 rubble_hub_pad
+    0.42,  // 55 rubble_hub_pad
     0.50,  // 56 rubble_plaster
     0.50,  // 57 rubble_parquet
     0.50,  // 58 rubble_shop_shutter
@@ -558,7 +558,7 @@ const uint kMatTex[89] = uint[89](
     kTexNone,  //  3 water
     18u     ,  //  4 slab_tan
     31u     ,  //  5 door
-    kTexNone,  //  6 hub_pad
+    27u     ,  //  6 hub_pad
     7u      ,  //  7 plaster
     9u      ,  //  8 parquet
     2u      ,  //  9 shop_shutter
@@ -607,7 +607,7 @@ const uint kMatTex[89] = uint[89](
     17u     ,  // 52 rubble_soil
     18u     ,  // 53 rubble_slab_tan
     31u     ,  // 54 rubble_door
-    kTexNone,  // 55 rubble_hub_pad
+    27u     ,  // 55 rubble_hub_pad
     7u      ,  // 56 rubble_plaster
     9u      ,  // 57 rubble_parquet
     2u      ,  // 58 rubble_shop_shutter
@@ -732,7 +732,7 @@ const uint kMatFamily[89] = uint[89](
     0u,  //  3 water
     8u,  //  4 slab_tan
     0u,  //  5 door
-    8u,  //  6 hub_pad
+    3u,  //  6 hub_pad
     1u,  //  7 plaster
     2u,  //  8 parquet
     4u,  //  9 shop_shutter
@@ -781,7 +781,7 @@ const uint kMatFamily[89] = uint[89](
     8u,  // 52 rubble_soil
     8u,  // 53 rubble_slab_tan
     0u,  // 54 rubble_door
-    8u,  // 55 rubble_hub_pad
+    3u,  // 55 rubble_hub_pad
     1u,  // 56 rubble_plaster
     2u,  // 57 rubble_parquet
     4u,  // 58 rubble_shop_shutter
@@ -826,9 +826,9 @@ const vec4 kMatSurface[89] = vec4[89](
     vec4(0.10374,   1.00, 0.03000, 0.04000),  //  1 concrete
     vec4(0.35864,   0.80, 0.12000, 0.10000),  //  2 soil
     vec4(0.00000,   0.00, 0.00000, 0.00000),  //  3 water
-    vec4(0.04901,   1.00, 0.04000, 0.03000),  //  4 slab_tan
+    vec4(0.04901,   1.00, 0.04000, 0.08000),  //  4 slab_tan
     vec4(0.10212,   0.00, 0.00000, 0.00000),  //  5 door
-    vec4(0.02999,   0.00, 0.00000, 0.02000),  //  6 hub_pad
+    vec4(0.13543,   4.00, 0.05000, 0.06000),  //  6 hub_pad
     vec4(0.26042,   0.70, 0.08000, 0.12000),  //  7 plaster
     vec4(0.16559,  20.00, 0.07000, 0.18000),  //  8 parquet
     vec4(0.15105,  28.00, 0.05000, 0.40000),  //  9 shop_shutter
@@ -875,9 +875,9 @@ const vec4 kMatSurface[89] = vec4[89](
     vec4(0.11304,   1.00, 0.06000, 0.08000),  // 50 wallpaper
     vec4(0.10374,   1.00, 0.03000, 0.04000),  // 51 rubble_concrete
     vec4(0.35864,   0.80, 0.12000, 0.10000),  // 52 rubble_soil
-    vec4(0.04901,   1.00, 0.04000, 0.03000),  // 53 rubble_slab_tan
+    vec4(0.04901,   1.00, 0.04000, 0.08000),  // 53 rubble_slab_tan
     vec4(0.10212,   0.00, 0.00000, 0.00000),  // 54 rubble_door
-    vec4(0.02999,   0.00, 0.00000, 0.02000),  // 55 rubble_hub_pad
+    vec4(0.13543,   4.00, 0.05000, 0.06000),  // 55 rubble_hub_pad
     vec4(0.26042,   0.70, 0.08000, 0.12000),  // 56 rubble_plaster
     vec4(0.16559,  20.00, 0.07000, 0.18000),  // 57 rubble_parquet
     vec4(0.15105,  28.00, 0.05000, 0.40000),  // 58 rubble_shop_shutter
@@ -921,7 +921,7 @@ const vec3 kMatChromaAxis[89] = vec3[89](
     vec3(1.00000, 1.00000, 1.00000),  //  3 water
     vec3(1.05000, 0.95000, 0.85000),  //  4 slab_tan
     vec3(1.00000, 1.00000, 1.00000),  //  5 door
-    vec3(1.00000, 1.00000, 1.00000),  //  6 hub_pad
+    vec3(0.88000, 1.02000, 1.05000),  //  6 hub_pad
     vec3(1.10000, 1.00000, 0.70000),  //  7 plaster
     vec3(1.15000, 0.95000, 0.75000),  //  8 parquet
     vec3(0.90000, 0.95000, 1.10000),  //  9 shop_shutter
@@ -970,7 +970,7 @@ const vec3 kMatChromaAxis[89] = vec3[89](
     vec3(1.15000, 0.90000, 0.65000),  // 52 rubble_soil
     vec3(1.05000, 0.95000, 0.85000),  // 53 rubble_slab_tan
     vec3(1.00000, 1.00000, 1.00000),  // 54 rubble_door
-    vec3(1.00000, 1.00000, 1.00000),  // 55 rubble_hub_pad
+    vec3(0.88000, 1.02000, 1.05000),  // 55 rubble_hub_pad
     vec3(1.10000, 1.00000, 0.70000),  // 56 rubble_plaster
     vec3(1.15000, 0.95000, 0.75000),  // 57 rubble_parquet
     vec3(0.90000, 0.95000, 1.10000),  // 58 rubble_shop_shutter

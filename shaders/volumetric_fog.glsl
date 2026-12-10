@@ -68,9 +68,10 @@ float spot_factor(vec4 dirCone, vec3 toPoint) {
     if (dirCone.w <= -1.5) return 1.0;
     float cosA = dot(dirCone.xyz, toPoint);
     float cosOuter = dirCone.w;
-    float cosInner = mix(cosOuter, 1.0, 0.4);
+    float cosInner = mix(cosOuter, 1.0, 0.65);
     if (cosInner <= cosOuter) return cosA >= cosOuter ? 1.0 : 0.0;
-    return smoothstep(cosOuter, cosInner, cosA);
+    float s = smoothstep(cosOuter, cosInner, cosA);
+    return s * s;
 }
 
 #ifdef GIGA_VOLUMETRIC_GRID_BINDINGS

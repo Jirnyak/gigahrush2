@@ -106,8 +106,8 @@ struct PropModelDef {
     float point[3][3];       // по PropPoint, от хвата
 };
 
-inline constexpr std::uint16_t kAtlasLayers = 39;
-inline constexpr std::uint16_t kPropModelCount = 9;
+inline constexpr std::uint16_t kAtlasLayers = 41;
+inline constexpr std::uint16_t kPropModelCount = 11;
 inline constexpr PropModelDef kPropModels[kPropModelCount] = {
     {"ak47", 21, 31, {0.1685f, -0.006f, -0.015269f}, {0.447f, 0.028f, 0.157269f}, 3, {{0.6155f, 0.0f, 0.085f}, {0.3345f, 0.0f, 0.072f}, {0.0f, 0.0f, 0.0f}}},
     {"axe", 22, 32, {0.146f, 0.0f, -0.0075f}, {0.221f, 0.015f, 0.1255f}, 0, {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}}},
@@ -117,7 +117,9 @@ inline constexpr PropModelDef kPropModels[kPropModelCount] = {
     {"knife", 26, 36, {0.087f, 0.0f, -0.005f}, {0.147f, 0.0085f, 0.015f}, 0, {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}}},
     {"makarov", 27, 37, {0.05f, 0.0f, 0.023f}, {0.086f, 0.0158f, 0.071f}, 1, {{0.136f, 0.0f, 0.074f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}}},
     {"rebar", 28, 38, {0.32f, -0.00392f, 0.007641f}, {0.45f, 0.045155f, 0.039359f}, 0, {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}}},
-    {"wrench", 29, 39, {0.034033f, 0.0f, 3.8e-05f}, {0.136408f, 0.0058f, 0.025255f}, 0, {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}}},
+    {"supply_crate", 29, 39, {0.0f, 0.0f, 0.0f}, {0.54f, 0.54f, 0.44f}, 0, {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}}},
+    {"terminal", 30, 40, {0.0f, 0.0f, 0.0f}, {0.44f, 0.24f, 0.69f}, 0, {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}}},
+    {"wrench", 31, 41, {0.034033f, 0.0f, 3.8e-05f}, {0.136408f, 0.0058f, 0.025255f}, 0, {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}}},
 };
 
 } // namespace giga::game

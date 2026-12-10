@@ -54,9 +54,11 @@ public:
     // `pipelineLayout` is borrowed from MaterialTextures (same push-constant block).
     // `shaderDir` must contain prop.vert.spv and prop.frag.spv.
     bool init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
-              VkRenderPass renderPass, const char* shaderDir);
+              VkRenderPass renderPass, const char* shaderDir,
+              VkDescriptorSet materialTexSet = VK_NULL_HANDLE);
 
     void add_instance(PropShape shape, const PropInstance& inst);
+    void add_mesh_instance(std::uint16_t mesh, const PropInstance& inst);
     void clear_instances();
 
     bool add_dynamic(std::uint16_t mesh, const PropInstance& inst);
@@ -70,7 +72,8 @@ public:
                 const CubePush& push, MeshSet set,
                 VkDescriptorSet lightGridSet = VK_NULL_HANDLE,
                 VkDescriptorSet shadowSet = VK_NULL_HANDLE,
-                VkDescriptorSet lookSet = VK_NULL_HANDLE);
+                VkDescriptorSet lookSet = VK_NULL_HANDLE,
+                VkDescriptorSet materialTexSet = VK_NULL_HANDLE);
 
     void destroy();
     bool ready() const { return pipeline_ != VK_NULL_HANDLE; }
@@ -136,6 +139,8 @@ private:
     VulkanDevice*    dev_ = nullptr;
     VkPipelineLayout layout_ = VK_NULL_HANDLE;
     VkPipeline       pipeline_ = VK_NULL_HANDLE;
+    VkDescriptorSet  materialTexSet_ = VK_NULL_HANDLE;
+    bool             textured_ = false;
 
     std::array<PropMesh, kMeshCount> meshes_;
 

@@ -6,7 +6,7 @@ namespace giga::game {
 
 const std::array<PropDef, kPropCount> kPropTable = {{
     // [0] terminal
-    PropDef{ 45000, 0, 0, 0, 32, 0, 900, 450, 1400, 255, 0 },
+    PropDef{ 45000, 0, 0, 0, 32, 0, 880, 480, 1380, 9, 0 },
     // [1] electrical_shield
     PropDef{ 25000, 0, 0, 0, 33, 0, 600, 220, 900, 255, 0 },
     // [2] bare_bulb
@@ -24,7 +24,7 @@ const std::array<PropDef, kPropCount> kPropTable = {{
     // [8] bed_cot
     PropDef{ 40000, 0, 0, 0, 33, 0, 1900, 850, 500, 255, 0 },
     // [9] supply_crate
-    PropDef{ 30000, 0, 0, 0, 29, 0, 1100, 1100, 900, 255, 0 },
+    PropDef{ 30000, 0, 0, 0, 29, 0, 1080, 1080, 880, 8, 0 },
     // [10] grenade
     PropDef{ 600, 60, 3, 1, 15, 28, 60, 60, 120, 255, 0 },
     // [11] fuel_barrel
@@ -64,7 +64,7 @@ const std::array<PropDef, kPropCount> kPropTable = {{
     // [28] hammer
     PropDef{ 900, 0, 0, 1, 15, 0, 322, 28, 126, 4, 0 },
     // [29] wrench
-    PropDef{ 1100, 0, 0, 1, 15, 0, 273, 12, 51, 8, 0 },
+    PropDef{ 1100, 0, 0, 1, 15, 0, 273, 12, 51, 10, 0 },
     // [30] rebar
     PropDef{ 2000, 0, 0, 1, 13, 0, 900, 90, 79, 7, 0 },
     // [31] bundle

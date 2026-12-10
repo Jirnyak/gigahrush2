@@ -54,8 +54,8 @@ vec3 safe_pow3(vec3 x, float e) {
 vec3 hemi_ambient(vec3 n, float scale) {
     float nz = isnan(n.z) ? 0.0 : n.z;
     float hemi = clamp(0.5 + 0.5 * nz, 0.0, 1.0);
-    return max(scale, 0.0) * mix(vec3(0.025, 0.022, 0.018),
-                                 vec3(0.055, 0.048, 0.040), hemi);
+    return max(scale, 0.0) * mix(vec3(0.11, 0.115, 0.125),
+                                 vec3(0.22, 0.215, 0.200), hemi);
 }
 
 // Вывод спекуляра из шершавости — одна формула на всех (жила 4 копиями).

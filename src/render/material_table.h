@@ -22,7 +22,7 @@ inline constexpr vec3 kMaterial[kMatCount] = {
     {0.180f, 0.280f, 0.550f},  //  3 water
     {0.360f, 0.300f, 0.220f},  //  4 slab_tan
     {0.160f, 0.240f, 0.420f},  //  5 door
-    {0.000f, 0.800f, 0.950f},  //  6 hub_pad
+    {0.240f, 0.340f, 0.350f},  //  6 hub_pad
     {0.480f, 0.440f, 0.380f},  //  7 plaster
     {0.320f, 0.200f, 0.100f},  //  8 parquet
     {0.321f, 0.338f, 0.352f},  //  9 shop_shutter
@@ -71,7 +71,7 @@ inline constexpr vec3 kMaterial[kMatCount] = {
     {0.204f, 0.306f, 0.153f},  // 52 rubble_soil
     {0.306f, 0.255f, 0.187f},  // 53 rubble_slab_tan
     {0.136f, 0.204f, 0.357f},  // 54 rubble_door
-    {0.000f, 0.680f, 0.807f},  // 55 rubble_hub_pad
+    {0.204f, 0.289f, 0.297f},  // 55 rubble_hub_pad
     {0.408f, 0.374f, 0.323f},  // 56 rubble_plaster
     {0.272f, 0.170f, 0.085f},  // 57 rubble_parquet
     {0.273f, 0.287f, 0.299f},  // 58 rubble_shop_shutter
