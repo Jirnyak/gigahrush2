@@ -1816,6 +1816,94 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 95, 1150, 500, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(28) },
+    // [449] id 450  voltage_tester  (90 g)
+    ItemDef{ 65, 90, 700, 1, 120, 65535,
+             u8(ItemCategory::Tool), u8(EquipSlot::Tool),
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
+    // [450] id 451  soldering_iron  (420 g)
+    ItemDef{ 145, 420, 420, 1, 90, 65535,
+             u8(ItemCategory::Tool), u8(EquipSlot::Tool),
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
+    // [451] id 452  pipe_cutter_manual  (1350 g)
+    ItemDef{ 190, 1350, 380, 1, 85, 65535,
+             u8(ItemCategory::Tool), u8(EquipSlot::Tool),
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(29) },
+    // [452] id 453  bunker_hand_lantern  (950 g)
+    ItemDef{ 290, 950, 280, 1, 180, 9,
+             u8(ItemCategory::Tool), u8(EquipSlot::Tool),
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(24) },
+    // [453] id 454  insulated_gloves  (320 g)
+    ItemDef{ 78, 320, 520, 2, 0, 65535,
+             u8(ItemCategory::Misc), u8(EquipSlot::None),
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
+    // [454] id 455  copper_wire_coil  (380 g)
+    ItemDef{ 26, 380, 850, 8, 0, 65535,
+             u8(ItemCategory::Misc), u8(EquipSlot::None),
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
+    // [455] id 456  ceramic_fuse_pack  (260 g)
+    ItemDef{ 42, 260, 680, 6, 0, 65535,
+             u8(ItemCategory::Misc), u8(EquipSlot::None),
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
+    // [456] id 457  magnetic_starter_coil  (650 g)
+    ItemDef{ 88, 650, 360, 3, 0, 65535,
+             u8(ItemCategory::Misc), u8(EquipSlot::None),
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
+    // [457] id 458  plumbing_tow_hank  (150 g)
+    ItemDef{ 14, 150, 900, 8, 0, 65535,
+             u8(ItemCategory::Misc), u8(EquipSlot::None),
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
+    // [458] id 459  graphited_grease_tin  (350 g)
+    ItemDef{ 32, 350, 720, 6, 0, 65535,
+             u8(ItemCategory::Misc), u8(EquipSlot::None),
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
+    // [459] id 460  epoxy_resin_kit  (320 g)
+    ItemDef{ 56, 320, 500, 4, 0, 65535,
+             u8(ItemCategory::Misc), u8(EquipSlot::None),
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
+    // [460] id 461  condensed_milk_can  (420 g)
+    ItemDef{ 24, 420, 480, 255, 0, 65535,
+             u8(ItemCategory::Food), u8(EquipSlot::None),
+             7, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
+    // [461] id 462  army_rusk_pack  (300 g)
+    ItemDef{ 9, 300, 850, 255, 0, 65535,
+             u8(ItemCategory::Food), u8(EquipSlot::None),
+             7, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
+    // [462] id 463  pickled_sprats_can  (340 g)
+    ItemDef{ 14, 340, 780, 255, 0, 65535,
+             u8(ItemCategory::Food), u8(EquipSlot::None),
+             7, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
+    // [463] id 464  chicory_thermos  (750 g)
+    ItemDef{ 19, 750, 620, 255, 0, 65535,
+             u8(ItemCategory::Drink), u8(EquipSlot::None),
+             8, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
+    // [464] id 465  ai2_medkit  (180 g)
+    ItemDef{ 125, 180, 340, 255, 0, 65535,
+             u8(ItemCategory::Medicine), u8(EquipSlot::None),
+             17, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
+    // [465] id 466  ammonia_ampoules  (90 g)
+    ItemDef{ 32, 90, 650, 255, 0, 65535,
+             u8(ItemCategory::Medicine), u8(EquipSlot::None),
+             17, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
+    // [466] id 467  zelenka_vial  (80 g)
+    ItemDef{ 18, 80, 820, 255, 0, 65535,
+             u8(ItemCategory::Medicine), u8(EquipSlot::None),
+             17, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
+    // [467] id 468  activated_charcoal_pack  (70 g)
+    ItemDef{ 22, 70, 760, 255, 0, 65535,
+             u8(ItemCategory::Medicine), u8(EquipSlot::None),
+             17, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
+    // [468] id 469  electrician_manual  (25 g)
+    ItemDef{ 48, 25, 320, 1, 0, 65535,
+             u8(ItemCategory::Note), u8(EquipSlot::None),
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
+    // [469] id 470  plumber_manual  (25 g)
+    ItemDef{ 46, 25, 340, 1, 0, 65535,
+             u8(ItemCategory::Note), u8(EquipSlot::None),
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
+    // [470] id 471  feldsher_handbook  (25 g)
+    ItemDef{ 62, 25, 280, 1, 0, 65535,
+             u8(ItemCategory::Note), u8(EquipSlot::None),
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
 }};
 
 const std::array<const char*, kItemCount> kItemNames = {{
@@ -2268,6 +2356,28 @@ const std::array<const char*, kItemCount> kItemNames = {{
     "Заточенный напильник",
     "Аварийный болторез",
     "Молоток сварщика",
+    "Индикаторная отвёртка",
+    "Паяльник ЭПСН-40",
+    "Труборез слесарный",
+    "Аккумуляторный фонарь ФОС",
+    "Диэлектрические перчатки",
+    "Моток медного провода",
+    "Коробка пробок-автоматов",
+    "Пускатель ПМЕ-211",
+    "Моток сантехнической пакли",
+    "Банка графитной смазки",
+    "Комплект эпоксидки ЭДП",
+    "Банка сгущёнки",
+    "Галеты «Армейские»",
+    "Килька в томате",
+    "Термос с цикорием",
+    "Аптечка АИ-2",
+    "Ампулы нашатыря",
+    "Флакон зелёнки",
+    "Активированный уголь",
+    "Памятка электромонтёра ЖЭК",
+    "Справочник слесаря-сантехника",
+    "Памятка фельдшера санпоста",
 }};
 
 const std::array<const char*, kItemCount> kItemDescs = {{
@@ -2720,6 +2830,28 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "Обломок трёхгранного напильника, обмотанный синей изолентой. Урон 11. Быстрый колющий удар в тесном коридоре. Прочность 45.",
     "Длиннорукий болторез аварийной бригады. Урон 30. Рубит навесные замки и пробивает плотную корку. Прочность 95.",
     "Шлакоотбойный молоток с пружинной рукояткой и острым зубилом на обухе. Урон 16. Быстрее лома, надёжнее бытового молотка. Прочность 90.",
+    "Прозрачная бакелитовая ручка с неоновой лампочкой внутри. Показывает живую фазу в сыром щитке раньше, чем запахнет горелой резиной.",
+    "Советский паяльник со смотанным синей изолентой шнуром и обгоревшим медным жалом. Чинит платы, реле и скрутки на верстаке.",
+    "Чугунный роликовый труборез ЖЭК с винтовой подачей. Режет прикипевшие муфты, стояки и ржавые хомуты без искры и лишнего шума.",
+    "Тяжёлый янтарный фонарь обходчика в ребристом бакелитовом корпусе на ремне. Держит ровный тёплый свет в затопленных коридорах и шахтах.",
+    "Толстые резиновые перчатки с фиолетовым штампом поверки до прошлого года. Без них к мокрому рубильнику лезут только новички.",
+    "Эмалированная медная жила, смотанная со сгоревшего пускателя. Годится для времянок, перемотки катушек и тихого обмена у электрика.",
+    "Картонная пачка фарфоровых пробок с белой кнопкой возврата. После скачка фазы в подъезде уходят быстрее тушёнки.",
+    "Тяжёлый электромагнитный пускатель из лифтовой или насосной с подпалёнными медными контактами. Сердце любого силового щитка.",
+    "Льняная прядь с резким запахом сурика и машинного масла. Подмотка на резьбу стояка, когда из задвижки хлещет кипяток.",
+    "Жестянка густой чёрной смазки для тугих петель гермодверей, редукторов и замков. Смазанный засов закрывается без визга на весь блок.",
+    "Коробка со смолой и маленьким пузырьком отвердителя. Намертво клеит треснувшие корпуса приборов, фланцы и разбитые пробки.",
+    "Бело-синяя жестянка из неприкосновенного запаса убежища. Густая сладость: быстро поднимает силы и на минуту прогоняет тяжесть в голове.",
+    "Плотная пачка сухих галет в вощёной бумаге из пайка ГО. Не боятся плесени и лет, но без глотка кипятка скрипят на зубах как мел.",
+    "Плоская жестянка с помятым ободком и бурым томатным соусом. Пахнет столовой, насыщает крепко и всегда ходит на мелкий обмен.",
+    "Потёртый металлический термос с горьким тёплым цикорием. Утоляет жажду и не даёт уронить голову на ночном дежурстве у щитка.",
+    "Оранжевая пластмассовая коробочка ГО с цветными пеналами внутри. Штатная укладка для прорыва, ранения и спокойной руки в горячем секторе.",
+    "Запаянные стеклянные ампулы с ватной оплёткой и едким нашатырём. Один резкий вдох пробивает туман в голове и ускоряет шаг.",
+    "Маленький пузырёк с тугой пробкой, пачкающий пальцы на неделю вперёд. Дешёвая защита от мелких порезов и грязного бетона.",
+    "Бумажная конвалюта чёрных таблеток из медшкафа санпоста. Снимает тяжесть после ржавой воды и прочищает дыхание от споровой пыли.",
+    "БРОШЮРА ПО ОБСЛУЖИВАНИЮ ЩИТОВЫХ И ПУСКАТЕЛЕЙ ЖЭК-14 (изд. 1981 г.).\nСодержит схемы подключения пробок-автоматов, пайки реле ПМЕ-211 и ухода за фонарём ФОС. На полях вписано: «Сначала индикатор, потом рука».",
+    "ЗАСАЛЕННАЯ КНИЖКА СЛЕСАРЯ-САНТЕХНИКА ПО СТОЯКАМ И ЗАДВИЖКАМ.\nПодробно расписаны набивка пакли с суриком, резка труб роликом, смазка затворов графиткой и заделка трещин эпоксидкой ЭДП.",
+    "КАРМАННЫЙ СПРАВОЧНИК ДЕЖУРНОГО ФЕЛЬДШЕРА САНПОСТА (типография МСЧ-9).\nТаблицы комплектации аптечки АИ-2, применения нашатыря, обработки ран зелёнкой и вывода угольным сорбентом после споровой пыли.",
 }};
 
 // CSV id strings, parallel to kItemTable — the console's `give`
@@ -3174,6 +3306,28 @@ const std::array<const char*, kItemCount> kItemIdStrs = {{
     "sharpened_file",
     "heavy_bolt_cutter",
     "welding_slag_hammer",
+    "voltage_tester",
+    "soldering_iron",
+    "pipe_cutter_manual",
+    "bunker_hand_lantern",
+    "insulated_gloves",
+    "copper_wire_coil",
+    "ceramic_fuse_pack",
+    "magnetic_starter_coil",
+    "plumbing_tow_hank",
+    "graphited_grease_tin",
+    "epoxy_resin_kit",
+    "condensed_milk_can",
+    "army_rusk_pack",
+    "pickled_sprats_can",
+    "chicory_thermos",
+    "ai2_medkit",
+    "ammonia_ampoules",
+    "zelenka_vial",
+    "activated_charcoal_pack",
+    "electrician_manual",
+    "plumber_manual",
+    "feldsher_handbook",
 }};
 
 // Глаголы предмета (S12.3: что УТОЛЯЕТ; ресурс, тратится).
@@ -3631,6 +3785,28 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // sharpened_file
     0,  // heavy_bolt_cutter
     0,  // welding_slag_hammer
+    0,  // voltage_tester
+    0,  // soldering_iron
+    0,  // pipe_cutter_manual
+    0,  // bunker_hand_lantern
+    0,  // insulated_gloves
+    0,  // copper_wire_coil
+    0,  // ceramic_fuse_pack
+    0,  // magnetic_starter_coil
+    0,  // plumbing_tow_hank
+    0,  // graphited_grease_tin
+    0,  // epoxy_resin_kit
+    18000,  // condensed_milk_can
+    14250,  // army_rusk_pack
+    16500,  // pickled_sprats_can
+    7800,  // chicory_thermos
+    3500,  // ai2_medkit
+    3000,  // ammonia_ampoules
+    3000,  // zelenka_vial
+    3000,  // activated_charcoal_pack
+    0,  // electrician_manual
+    0,  // plumber_manual
+    0,  // feldsher_handbook
 }};
 
 // Свет летящего снаряда этого патрона (колонка flight_light; 0xFFFF — не светится).
@@ -4084,6 +4260,28 @@ const std::array<std::uint16_t, kItemCount> kItemFlightLight = {{
     65535,  // sharpened_file
     65535,  // heavy_bolt_cutter
     65535,  // welding_slag_hammer
+    65535,  // voltage_tester
+    65535,  // soldering_iron
+    65535,  // pipe_cutter_manual
+    65535,  // bunker_hand_lantern
+    65535,  // insulated_gloves
+    65535,  // copper_wire_coil
+    65535,  // ceramic_fuse_pack
+    65535,  // magnetic_starter_coil
+    65535,  // plumbing_tow_hank
+    65535,  // graphited_grease_tin
+    65535,  // epoxy_resin_kit
+    65535,  // condensed_milk_can
+    65535,  // army_rusk_pack
+    65535,  // pickled_sprats_can
+    65535,  // chicory_thermos
+    65535,  // ai2_medkit
+    65535,  // ammonia_ampoules
+    65535,  // zelenka_vial
+    65535,  // activated_charcoal_pack
+    65535,  // electrician_manual
+    65535,  // plumber_manual
+    65535,  // feldsher_handbook
 }};
 
 // Документ (тег `document` в tags_all) — архивная рамка карточки.
@@ -4537,6 +4735,28 @@ const std::array<std::uint8_t, kItemCount> kItemIsDocument = {{
     0,  // sharpened_file
     0,  // heavy_bolt_cutter
     0,  // welding_slag_hammer
+    0,  // voltage_tester
+    0,  // soldering_iron
+    0,  // pipe_cutter_manual
+    0,  // bunker_hand_lantern
+    0,  // insulated_gloves
+    0,  // copper_wire_coil
+    0,  // ceramic_fuse_pack
+    0,  // magnetic_starter_coil
+    0,  // plumbing_tow_hank
+    0,  // graphited_grease_tin
+    0,  // epoxy_resin_kit
+    0,  // condensed_milk_can
+    0,  // army_rusk_pack
+    0,  // pickled_sprats_can
+    0,  // chicory_thermos
+    0,  // ai2_medkit
+    0,  // ammonia_ampoules
+    0,  // zelenka_vial
+    0,  // activated_charcoal_pack
+    1,  // electrician_manual
+    1,  // plumber_manual
+    1,  // feldsher_handbook
 }};
 
 static_assert(kItemEffectsMax == 3, "gen_item_table.py EFFECTS_MAX");
@@ -4990,6 +5210,28 @@ const std::array<std::array<EffectId, kItemEffectsMax>, kItemCount> kItemEffects
     {{kNoEffect, kNoEffect, kNoEffect}},  // sharpened_file
     {{kNoEffect, kNoEffect, kNoEffect}},  // heavy_bolt_cutter
     {{kNoEffect, kNoEffect, kNoEffect}},  // welding_slag_hammer
+    {{kNoEffect, kNoEffect, kNoEffect}},  // voltage_tester
+    {{kNoEffect, kNoEffect, kNoEffect}},  // soldering_iron
+    {{kNoEffect, kNoEffect, kNoEffect}},  // pipe_cutter_manual
+    {{kNoEffect, kNoEffect, kNoEffect}},  // bunker_hand_lantern
+    {{kNoEffect, kNoEffect, kNoEffect}},  // insulated_gloves
+    {{kNoEffect, kNoEffect, kNoEffect}},  // copper_wire_coil
+    {{kNoEffect, kNoEffect, kNoEffect}},  // ceramic_fuse_pack
+    {{kNoEffect, kNoEffect, kNoEffect}},  // magnetic_starter_coil
+    {{kNoEffect, kNoEffect, kNoEffect}},  // plumbing_tow_hank
+    {{kNoEffect, kNoEffect, kNoEffect}},  // graphited_grease_tin
+    {{kNoEffect, kNoEffect, kNoEffect}},  // epoxy_resin_kit
+    {{25, kNoEffect, kNoEffect}},  // condensed_milk_can: psi_calm
+    {{kNoEffect, kNoEffect, kNoEffect}},  // army_rusk_pack
+    {{kNoEffect, kNoEffect, kNoEffect}},  // pickled_sprats_can
+    {{10, kNoEffect, kNoEffect}},  // chicory_thermos: stim_wake
+    {{36, kNoEffect, kNoEffect}},  // ai2_medkit: stim_focus
+    {{37, kNoEffect, kNoEffect}},  // ammonia_ampoules: stim_rush
+    {{kNoEffect, kNoEffect, kNoEffect}},  // zelenka_vial
+    {{35, kNoEffect, kNoEffect}},  // activated_charcoal_pack: antispore_clear
+    {{kNoEffect, kNoEffect, kNoEffect}},  // electrician_manual
+    {{kNoEffect, kNoEffect, kNoEffect}},  // plumber_manual
+    {{kNoEffect, kNoEffect, kNoEffect}},  // feldsher_handbook
 }};
 
 const std::array<std::array<std::int16_t, kVerbCount>, kItemCount> kItemVerbs = {{
@@ -5442,6 +5684,28 @@ const std::array<std::array<std::int16_t, kVerbCount>, kItemCount> kItemVerbs = 
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 40, 0, 0, 0, 0, 0}},  // sharpened_file
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 280, 0, 0, 0, 0, 0}},  // heavy_bolt_cutter
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 95, 0, 0, 0, 0, 0}},  // welding_slag_hammer
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 65, 0, 0, 0, 0, 0}},  // voltage_tester
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 145, 0, 0, 0, 0, 0}},  // soldering_iron
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 190, 0, 0, 0, 0, 0}},  // pipe_cutter_manual
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 290, 0, 0, 0, 0, 0}},  // bunker_hand_lantern
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 78, 0, 0, 0, 0, 0}},  // insulated_gloves
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 26, 0, 0, 0, 0, 0}},  // copper_wire_coil
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 42, 0, 0, 0, 0, 0}},  // ceramic_fuse_pack
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 88, 0, 0, 0, 0, 0}},  // magnetic_starter_coil
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 14, 0, 0, 0, 0, 0}},  // plumbing_tow_hank
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0, 0, 0, 0}},  // graphited_grease_tin
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 56, 0, 0, 0, 0, 0}},  // epoxy_resin_kit
+    {{0, 26, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 24, 0, 0, 0, 0, 0}},  // condensed_milk_can
+    {{0, 19, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0}},  // army_rusk_pack
+    {{0, 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 14, 0, 0, 0, 0, 0}},  // pickled_sprats_can
+    {{0, 0, 28, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 19, 0, 0, 0, 0, 0}},  // chicory_thermos
+    {{0, 0, 0, 0, 0, 42, 0, 0, 0, 0, 0, 0, 0, 0, 0, 125, 0, 0, 0, 0, 0}},  // ai2_medkit
+    {{0, 0, 0, 0, 0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0, 0, 0, 0}},  // ammonia_ampoules
+    {{0, 0, 0, 0, 0, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 18, 0, 0, 0, 0, 0}},  // zelenka_vial
+    {{0, 0, 0, 0, 0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 22, 0, 0, 0, 0, 0}},  // activated_charcoal_pack
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 48, 0, 0, 0, 0, 0}},  // electrician_manual
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 46, 0, 0, 0, 0, 0}},  // plumber_manual
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 62, 0, 0, 0, 0, 0}},  // feldsher_handbook
 }};
 
 // --- Depth gating ---------------------------------------------------------

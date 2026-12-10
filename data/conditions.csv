@@ -29,3 +29,15 @@ in_smoke,medium:self:smoke:1,хотя бы одна из трёх выборок
 in_smoke_unmasked,medium:self:smoke:1|!worn:self:ip4_gasmask:1,тело в дыму без противогаза ИП-4
 in_hermetic,room:self:hermetic:1,тело находится в гермозоне
 samosbor_active,samosbor:self:active:1,на этаже идёт активная фаза самосбора
+enduring_2,attr:self:end:2,выносливость не ниже 2
+enduring_4,attr:self:end:4,выносливость не ниже 4
+vital_2,attr:self:vit:2,живучесть не ниже 2
+vital_4,attr:self:vit:4,живучесть не ниже 4
+willful_2,attr:self:wil:2,воля не ниже 2
+willful_4,attr:self:wil:4,воля не ниже 4
+samosbor_warning,samosbor:self:warning:1,на этаже воет сирена предупреждения самосбора
+holding_flashlight,worn:self:flashlight:1,в слоте инструмента держится фонарик
+holding_wrench,worn:self:wrench:1,в руках гаечный ключ слесаря
+holding_crowbar,worn:self:crowbar:1,в руках тяжёлый лом
+in_workshop,offers:self:craft:1,тело находится в комнате с верстаком или мастерской
+in_medbay,offers:self:heal:1,тело находится в комнате медпоста или санитарного пункта

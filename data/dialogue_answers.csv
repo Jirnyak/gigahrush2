@@ -62,4 +62,22 @@ ask_block,ПРО ПРОБЫ НИИ,smart_2,,,,lore_samples,пробы слизи
 ask_block,ПРО ОБМЕН,,,,,lore_smuggle,контрабанда спирта и патронов
 ask_block,ПРО ГЕРМУ,strong_2,,,,lore_hermetic,проверка гермошлюзов и уплотнителей
 ask_block,ПРО ЛАЗЫ,agile,,,,lore_shortcuts,обходные проходы по трубам и приямкам
+ask_block,ПРО ДРУГИЕ ЭТАЖИ,,,,,ask_floors,расспросы про Падик Хрущи и Блейм
+ask_block,ПРО КОММУНИКАЦИИ,,,,,ask_infra,расспросы про щитки котельную и воду
+ask_block,ПРО ВЫЖИВАНИЕ,,,,,ask_survival,расспросы про медицину бартер и крафт
 ask_block,НАЗАД,,,,,meeting,вернуться в корень разговора
+ask_floors,ПРО ПАДИК,,,,,lore_padic,устройство ярусов Падика
+ask_floors,ПРО ХРУЩИ,,,,,lore_khrushi,открытый микрорайон Хрущи
+ask_floors,ПРО БЛЕЙМ,,,,,lore_blame,мегаструктура Блейм
+ask_floors,ПРО ЛИФТЫ,smart_2,,,,lore_lifts,лифтовые шахты и лишние кнопки
+ask_floors,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
+ask_infra,ПРО ЩИТКИ И СВЕТ,,,,,lore_power,электросеть и блэкауты
+ask_infra,ПРО СТОЯКИ И ВОДУ,,,,,lore_pipes,котельная и прорывы труб
+ask_infra,ПРО ВЕНТИЛЯЦИЮ,str_int_3,,,,lore_vent,работа ФВУ и тяга
+ask_infra,ПРО УБЕЖИЩЕ,,,,,lore_bunker,порядок за гермодверью
+ask_infra,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
+ask_survival,ПРО САНПОСТ,,,,,lore_medpost,усталость врачей и нехватка бинтов
+ask_survival,ПРО БАРТЕР,,,,,lore_barter_prices,жалобы на обмен и цены
+ask_survival,ПРО ВЕРСТАКИ,smart_2,,,,lore_craft_benches,ремонт и разборка хлама
+ask_survival,ПРО ПРИМЕТЫ СБОРА,agile,,,,lore_samosbor_signs,признаки скорого Самосбора
+ask_survival,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке

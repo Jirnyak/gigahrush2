@@ -13,7 +13,7 @@ namespace giga::game {
 
 using PerkId = std::uint8_t;
 inline constexpr PerkId kNoPerk = 0xFF;
-inline constexpr std::size_t kPerkCount = 88;
+inline constexpr std::size_t kPerkCount = 115;
 inline constexpr std::size_t kPerkEffectsMax = 3;
 
 struct PerkDef {
@@ -112,6 +112,33 @@ inline constexpr std::array<PerkDef, kPerkCount> kPerkTable = {{
     PerkDef{{3, 2, kNoEffect}, 84, 2u, 13},  // iron_nerve_3: стальной расчёт в безнадёжном коридоре (разброс -15% и скорость +8%): требует интеллект 6
     PerkDef{{8, 2, kNoEffect}, kNoPerk, 4u, 1},  // shaft_digger_1: проход по затопленным приямкам и шахтам (в воде +25% и скорость +8%): требует ловкость 2
     PerkDef{{8, 2, 33}, 86, 2u, 15},  // shaft_digger_2: глубокий рейд по мокрым коллекторам в ИП-4 (вода +25%; скорость +8%; экономия в маске): требует силу 4 и ловкость 4
+    PerkDef{{54, kNoEffect, kNoEffect}, kNoPerk, 5u, 11},  // duty_electrician_1: привычка к щиткам и паяльнику (+10% к опыту в комнате мастерской): требует интеллект 2
+    PerkDef{{56, 47, kNoEffect}, 88, 3u, 16},  // duty_electrician_2: быстрый обход щитовых с фонариком и сноровка в пальцах (+7% скорости с фонарём и ускорение отката действий): требует ловкость 2 и интеллект 2
+    PerkDef{{54, 42, kNoEffect}, 89, 2u, 12},  // duty_electrician_3: старший электромонтёр секции (+10% к опыту в мастерской и +8% к запасу ПСИ): требует интеллект 4
+    PerkDef{{44, kNoEffect, kNoEffect}, kNoPerk, 5u, 8},  // pipefitter_1: поставленный удар гаечным ключом (+12% урона в ближнем бою с ключом в руках): требует силу 2
+    PerkDef{{50, 52, kNoEffect}, 91, 3u, 30},  // pipefitter_2: крепкие руки на задвижках и бережный расход сил (+8% силы хвата и экономия еды и воды): требует выносливость 2
+    PerkDef{{44, 46, kNoEffect}, 92, 2u, 9},  // pipefitter_3: мастер стояков ЖЭК (+12% урона гаечным ключом и ускоренный откат тяжёлого замаха): требует силу 4
+    PerkDef{{57, kNoEffect, kNoEffect}, kNoPerk, 5u, 30},  // samosbor_responder_1: сбор и выход на пост по первому вою тревоги (+10% скорости при предупреждении самосбора): требует выносливость 2
+    PerkDef{{43, 59, kNoEffect}, 94, 3u, 34},  // samosbor_responder_2: выдержка в тумане и экономное дыхание в газе (+12% запаса ПСИ при активном самосборе и экономия в газе): требует волю 2
+    PerkDef{{43, 34, kNoEffect}, 95, 2u, 35},  // samosbor_responder_3: командир звена ликвидации (+12% запаса ПСИ во время самосбора и +15% силы в броне ликвидатора): требует волю 4
+    PerkDef{{49, kNoEffect, kNoEffect}, kNoPerk, 6u, 8},  // hoarder_keeper_1: умелая укладка вещмешка и тары (+8% к переносимому весу): требует силу 2
+    PerkDef{{49, 52, kNoEffect}, 97, 3u, 30},  // hoarder_keeper_2: привычка к тяжёлым ходкам и строгому учёту пайка (+8% ноши и экономия еды и воды): требует выносливость 2
+    PerkDef{{49, 55, kNoEffect}, 98, 2u, 31},  // hoarder_keeper_3: матёрый кладовщик яруса (+8% переносимого веса и +6% опыта за деяния): требует выносливость 4
+    PerkDef{{56, kNoEffect, kNoEffect}, kNoPerk, 5u, 1},  // lantern_patrol_1: уверенный шаг по лучу карманного фонаря (+7% скорости с фонариком в слоте инструмента): требует ловкость 2
+    PerkDef{{58, 42, kNoEffect}, 100, 3u, 34},  // lantern_patrol_2: спокойный прицел в задымлённых пролётах (снижение разброса в дыму и +8% запаса ПСИ): требует волю 2
+    PerkDef{{56, 58, kNoEffect}, 101, 2u, 17},  // lantern_patrol_3: старший ночной дозорный (+7% скорости с фонариком и снижение разброса в дыму): требует ловкость 4 и интеллект 4
+    PerkDef{{47, kNoEffect, kNoEffect}, kNoPerk, 5u, 1},  // guard_marksman_1: отработанная перезарядка и спуск (ускорение отката удара и выстрела): требует ловкость 2
+    PerkDef{{48, 58, kNoEffect}, 103, 3u, 14},  // guard_marksman_2: уставная оборона гермопоста (быстрее откат в гермозоне и ниже разброс в дыму): требует силу 2 и ловкость 2
+    PerkDef{{47, 48, kNoEffect}, 104, 2u, 6},  // guard_marksman_3: караульный инструктор сектора (ускоренный темп огня вообще и на гермопосту): требует ловкость 4
+    PerkDef{{53, kNoEffect, kNoEffect}, kNoPerk, 5u, 11},  // field_paramedic_1: знание распорядка медпоста (экономия еды и воды в санитарных комнатах): требует интеллект 2
+    PerkDef{{55, 42, kNoEffect}, 106, 3u, 34},  // field_paramedic_2: клинические записи и хладнокровие при перевязке (+6% опыта и +8% запаса ПСИ): требует волю 2
+    PerkDef{{53, 40, kNoEffect}, 107, 2u, 32},  // field_paramedic_3: дежурный фельдшер блока (экономия запасов в медпункте и +6% максимума здоровья): требует живучесть 2
+    PerkDef{{45, kNoEffect, kNoEffect}, kNoPerk, 5u, 8},  // mine_digger_1: работа тяжёлым ломом на излом (+12% урона в ближнем бою с ломом в руках): требует силу 2
+    PerkDef{{51, 59, kNoEffect}, 109, 3u, 30},  // mine_digger_2: упор ломом на завале и задержка дыхания в шахтном газе (+12% силы хвата с ломом и экономия в газе): требует выносливость 2
+    PerkDef{{46, 49, kNoEffect}, 110, 2u, 9},  // mine_digger_3: проходчик нижних ярусов (быстрее откат тяжёлого замаха и +8% переносимого веса): требует силу 4
+    PerkDef{{40, kNoEffect, kNoEffect}, kNoPerk, 6u, 32},  // resilient_tenant_1: привычка к сырости панелей и перебоям тепла (+6% к максимуму здоровья): требует живучесть 2
+    PerkDef{{41, 52, kNoEffect}, 112, 3u, 30},  // resilient_tenant_2: жизнь в укрытии на малом пайке (+8% запаса здоровья в гермозоне и экономия еды и воды): требует выносливость 2
+    PerkDef{{40, 42, kNoEffect}, 113, 2u, 33},  // resilient_tenant_3: старожил блока (+6% к максимуму здоровья и +8% к запасу ПСИ): требует живучесть 4
 }};
 
 inline constexpr std::array<const char*, kPerkCount> kPerkIds = {{
@@ -203,6 +230,33 @@ inline constexpr std::array<const char*, kPerkCount> kPerkIds = {{
     "iron_nerve_3",
     "shaft_digger_1",
     "shaft_digger_2",
+    "duty_electrician_1",
+    "duty_electrician_2",
+    "duty_electrician_3",
+    "pipefitter_1",
+    "pipefitter_2",
+    "pipefitter_3",
+    "samosbor_responder_1",
+    "samosbor_responder_2",
+    "samosbor_responder_3",
+    "hoarder_keeper_1",
+    "hoarder_keeper_2",
+    "hoarder_keeper_3",
+    "lantern_patrol_1",
+    "lantern_patrol_2",
+    "lantern_patrol_3",
+    "guard_marksman_1",
+    "guard_marksman_2",
+    "guard_marksman_3",
+    "field_paramedic_1",
+    "field_paramedic_2",
+    "field_paramedic_3",
+    "mine_digger_1",
+    "mine_digger_2",
+    "mine_digger_3",
+    "resilient_tenant_1",
+    "resilient_tenant_2",
+    "resilient_tenant_3",
 }};
 
 inline constexpr std::array<const char*, kPerkCount> kPerkNames = {{
@@ -294,6 +348,33 @@ inline constexpr std::array<const char*, kPerkCount> kPerkNames = {{
     "Холодный пульс 3",
     "Шахтный обходчик 1",
     "Шахтный обходчик 2",
+    "Дежурный электрик 1",
+    "Дежурный электрик 2",
+    "Дежурный электрик 3",
+    "Слесарь аварийки 1",
+    "Слесарь аварийки 2",
+    "Слесарь аварийки 3",
+    "Ликвидатор Самосбора 1",
+    "Ликвидатор Самосбора 2",
+    "Ликвидатор Самосбора 3",
+    "Барахольщик-кладовщик 1",
+    "Барахольщик-кладовщик 2",
+    "Барахольщик-кладовщик 3",
+    "Фонарный обходчик 1",
+    "Фонарный обходчик 2",
+    "Фонарный обходчик 3",
+    "Стрелок-охранник 1",
+    "Стрелок-охранник 2",
+    "Стрелок-охранник 3",
+    "Врач-фельдшер 1",
+    "Врач-фельдшер 2",
+    "Врач-фельдшер 3",
+    "Диггер шахт 1",
+    "Диггер шахт 2",
+    "Диггер шахт 3",
+    "Стойкий жилец 1",
+    "Стойкий жилец 2",
+    "Стойкий жилец 3",
 }};
 
 } // namespace giga::game

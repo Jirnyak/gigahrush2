@@ -14,7 +14,7 @@ namespace giga::game {
 using EffectId = std::uint8_t;
 inline constexpr EffectId kNoEffect = 0xFF;
 inline constexpr std::uint8_t kPerNone = 0xFF;
-inline constexpr std::size_t kEffectCount = 40;
+inline constexpr std::size_t kEffectCount = 60;
 
 struct EffectDef {
     Quantity quantity;
@@ -66,6 +66,26 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.15f, 1875u, kNoCond, kPerNone},  // stim_rush: ускорение хода на +15% на 15 с
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.2f, 1500u, kNoCond, kPerNone},  // adrenaline_melee: усиленный замах +20% на 12 с
     EffectDef{Quantity::Xp, EffectOp::Pct, 0.25f, 2500u, kNoCond, kPerNone},  // field_insight: +25% к опыту за деяния на 20 с (читает deed_xp_step через body_quantity)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.06f, 0u, kNoCond, kPerNone},  // iron_constitution: перк: +6% к максимуму здоровья
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.08f, 0u, 28, kPerNone},  // hermetic_fortitude: перк: +8% к запасу здоровья внутри гермозоны
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // cold_mind: перк: +8% к запасу ПСИ
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.12f, 0u, 29, kPerNone},  // siren_composure: перк: +12% к запасу ПСИ во время активного самосбора
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.12f, 0u, 38, kPerNone},  // wrench_swing: перк: +12% урона в ближнем бою с гаечным ключом в руках
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.12f, 0u, 39, kPerNone},  // crowbar_leverage: перк: +12% урона в ближнем бою с ломом в руках
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.1f, 0u, kNoCond, kPerNone},  // heavy_blow_rhythm: перк: ускорение отката тяжёлого оружия (1/1.10)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.06f, 0u, kNoCond, kPerNone},  // quick_hands: перк: ускорение отката удара и выстрела (1/1.06)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.08f, 0u, 28, kPerNone},  // guard_cadence: перк: ускорение темпа удара и огня в гермозоне (1/1.08)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // pack_mule: перк: +8% к переносимому весу
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // siphon_grip: перк: +8% к силе ног и хвата
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.12f, 0u, 39, kPerNone},  // crowbar_brace: перк: +12% к силе хвата и толчка с ломом в руках
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.07f, 0u, kNoCond, kPerNone},  // ration_discipline: перк: снижение расхода еды и воды (1/1.07)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.12f, 0u, 41, kPerNone},  // medbay_care: перк: снижение расхода запасов в комнате медпоста (1/1.12)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.1f, 0u, 40, kPerNone},  // workshop_knack: перк: +10% к опыту в комнате мастерской или у станка
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.06f, 0u, kNoCond, kPerNone},  // field_study: перк: +6% к опыту за деяния
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.07f, 0u, 37, kPerNone},  // lantern_step: перк: +7% к скорости хода с фонариком в слоте инструмента
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.1f, 0u, 36, kPerNone},  // siren_sprint: перк: +10% к скорости хода при предупреждении самосбора
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.12f, 0u, 26, kPerNone},  // smoke_aim: перк: снижение разброса в дыму (1/1.12)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.14f, 0u, 24, kPerNone},  // gas_endurance: перк: снижение расхода запасов в удушливом газе (1/1.14)
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
@@ -109,6 +129,26 @@ inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
     "stim_rush",
     "adrenaline_melee",
     "field_insight",
+    "iron_constitution",
+    "hermetic_fortitude",
+    "cold_mind",
+    "siren_composure",
+    "wrench_swing",
+    "crowbar_leverage",
+    "heavy_blow_rhythm",
+    "quick_hands",
+    "guard_cadence",
+    "pack_mule",
+    "siphon_grip",
+    "crowbar_brace",
+    "ration_discipline",
+    "medbay_care",
+    "workshop_knack",
+    "field_study",
+    "lantern_step",
+    "siren_sprint",
+    "smoke_aim",
+    "gas_endurance",
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
@@ -152,6 +192,26 @@ inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
     "Стимулятор: рывок",
     "Прилив сил",
     "Полевой навык",
+    "Крепкая закалка",
+    "Покой за гермой",
+    "Трезвый рассудок",
+    "Выдержка под сиреной",
+    "Удар ключом",
+    "Рычаг лома",
+    "Ритм тяжёлого удара",
+    "Ловкие руки",
+    "Строевая отсечка",
+    "Привычная ноша",
+    "Хват слесаря",
+    "Упор проходчика",
+    "Берёженый паёк",
+    "Медпунктная экономия",
+    "Сметка мастера",
+    "Записная книжка",
+    "Шаг по лучу",
+    "Рывок по сирене",
+    "Прицел сквозь дым",
+    "Задержка в газе",
 }};
 
 } // namespace giga::game

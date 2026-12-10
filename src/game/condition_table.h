@@ -12,7 +12,7 @@ namespace giga::game {
 
 using CondId = std::uint8_t;
 inline constexpr CondId kNoCond = 0xFF;
-inline constexpr std::size_t kCondCount = 30;
+inline constexpr std::size_t kCondCount = 42;
 
 inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::CtxItem, 0, 0, 0u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // own_item: предмет этого навеса (ключ своего замка) в сумке у открывающего
@@ -45,6 +45,18 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 24, 1, ObjectRef{}}, CondAtom{CondAtomKind::Worn, CondRole::Self, true, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 196u}}, CondAtom{}, CondAtom{}}},  // in_smoke_unmasked: тело в дыму без противогаза ИП-4
     CondDef{{CondAtom{CondAtomKind::Room, CondRole::Self, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_hermetic: тело находится в гермозоне
     CondDef{{CondAtom{CondAtomKind::Samosbor, CondRole::Self, false, 2, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // samosbor_active: на этаже идёт активная фаза самосбора
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 5, 2, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // enduring_2: выносливость не ниже 2
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 5, 4, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // enduring_4: выносливость не ниже 4
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 6, 2, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // vital_2: живучесть не ниже 2
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 6, 4, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // vital_4: живучесть не ниже 4
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 4, 2, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // willful_2: воля не ниже 2
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 4, 4, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // willful_4: воля не ниже 4
+    CondDef{{CondAtom{CondAtomKind::Samosbor, CondRole::Self, false, 1, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // samosbor_warning: на этаже воет сирена предупреждения самосбора
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 142u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_flashlight: в слоте инструмента держится фонарик
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 434u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_wrench: в руках гаечный ключ слесаря
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 110u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_crowbar: в руках тяжёлый лом
+    CondDef{{CondAtom{CondAtomKind::Offers, CondRole::Self, false, 19, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_workshop: тело находится в комнате с верстаком или мастерской
+    CondDef{{CondAtom{CondAtomKind::Offers, CondRole::Self, false, 5, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_medbay: тело находится в комнате медпоста или санитарного пункта
 }};
 
 inline constexpr std::array<const char*, kCondCount> kCondIds = {{
@@ -78,6 +90,18 @@ inline constexpr std::array<const char*, kCondCount> kCondIds = {{
     "in_smoke_unmasked",
     "in_hermetic",
     "samosbor_active",
+    "enduring_2",
+    "enduring_4",
+    "vital_2",
+    "vital_4",
+    "willful_2",
+    "willful_4",
+    "samosbor_warning",
+    "holding_flashlight",
+    "holding_wrench",
+    "holding_crowbar",
+    "in_workshop",
+    "in_medbay",
 }};
 
 } // namespace giga::game
