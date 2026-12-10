@@ -98,9 +98,6 @@ void main() {
     float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
 
     if (crtOn) {
-        float toeLift = smoothstep(0.0, 0.035, lum) * (1.0 - smoothstep(0.04, 0.22, lum));
-        col *= 1.0 + toeLift * 0.24;
-
         // Dynamic Scanlines: crisp, subtle scanlines without crushing dark shadows
         float scanParam = sanitize_param(pc.params1.y, 0.0, 1.0);
         float scanShadowGuard = mix(0.45, 1.0, smoothstep(0.0, 0.12, lum));
@@ -123,9 +120,8 @@ void main() {
         // Luminance-Modulated Phosphor Green Wash (preserves pitch black in shadows)
         float washLum = clamp(lum, 0.0, 1.0);
         float washFactor = (washLum > 1e-6) ? pow(washLum, 0.72) : 0.0;
-        float shadowHalo = smoothstep(0.002, 0.05, washLum) * (1.0 - smoothstep(0.05, 0.24, washLum));
         float washParam = sanitize_param(pc.params1.w, 0.0, 1.0);
-        col += kCrtPhosphor * (washParam * (washFactor * 0.5 + shadowHalo * 0.18)) * edgeMask;
+        col += kCrtPhosphor * (washParam * washFactor * 0.5) * edgeMask;
     }
 
     outColor = vec4(clamp(sanitize_color(col), 0.0, 1.0), 1.0);

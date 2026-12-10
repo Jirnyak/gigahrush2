@@ -541,9 +541,10 @@ void main() {
     if (!h.ok) {
         // Past the fog radius everything is black — but среды на луче красят
         // и пустоту (взгляд сквозь толщу воды в бездну).
-        float skyT = clamp(rd.z * 0.8 + 0.15, 0.0, 1.0);
-        vec3 skyLin = mix(vec3(0.020, 0.026, 0.030), vec3(0.006, 0.009, 0.014), skyT);
-        vec3 miss = display_encode(eye_medium_apply(skyLin, gMedium));
+        vec3 miss = vec3(0.0);
+        if (gMedium.depth > 0.0)
+            miss = display_encode(eye_medium_colour(gMedium) *
+                                  (1.0 - exp(-gMedium.depth)));
         outColor = vec4(miss, 1.0);
         gl_FragDepth = 1.0;
         return;

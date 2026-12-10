@@ -52,19 +52,17 @@ vec3 safe_pow3(vec3 x, float e) {
 }
 
 vec3 hemi_ambient(vec3 n, float scale) {
-    float nz = isnan(n.z) ? 0.0 : n.z;
-    float hemi = clamp(0.5 + 0.5 * nz, 0.0, 1.0);
-    return max(scale, 0.0) * mix(vec3(0.11, 0.115, 0.125),
-                                 vec3(0.22, 0.215, 0.200), hemi);
+    float hemi = 0.5 + 0.5 * n.z;
+    return scale * mix(vec3(0.025, 0.022, 0.018),
+                       vec3(0.055, 0.048, 0.040), hemi);
 }
 
 // Вывод спекуляра из шершавости — одна формула на всех (жила 4 копиями).
 void spec_terms(float roughness, out float specPow, out float specIntensity) {
-    float r = clamp(isnan(roughness) ? 0.50 : roughness, 0.06, 0.98);
-    float r2 = r * r;
-    float a2 = r2 * r2;
-    specPow = clamp(2.0 / max(a2, 1e-4) - 2.0, 1.0, 512.0);
-    specIntensity = clamp(0.045 * (specPow + 8.0) / 25.1327412, 0.015, 0.65);
+    specPow = max(2.0 / (roughness * roughness * roughness * roughness + 1e-4)
+                      - 2.0,
+                  1.0);
+    specIntensity = (1.0 - roughness) * 0.25;
 }
 
 vec3 aces_filmic(vec3 lit) {
