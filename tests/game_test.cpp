@@ -158,7 +158,6 @@ inline std::uint32_t swing_hand(Registry& reg, NpcPool& pool, LayerId layer,
 #include "suite_barter.inl"
 #include "suite_npcpool.inl"
 #include "suite_samosbor2.inl"
-#include "suite_anomaly.inl"
 #include "suite_faction2.inl"
 #include "suite_chronicle.inl"
 #include "suite_action.inl"
@@ -4613,7 +4612,6 @@ int main() {
     test_barter_all();
     test_npcpool_all();
     test_samosbor2_all();
-    test_anomaly_all();
     test_faction2_all();
     test_chronicle_all();
     test_action_all();

@@ -81,7 +81,6 @@
 #include "game/rumour.h"
 #include "game/speech.h"
 #include "game/samosbor.h"
-#include "game/anomaly_runner.h"
 #include "game/barter.h"
 #include "game/conversation.h"
 #include "game/desire.h"
@@ -788,15 +787,6 @@ game::FloorKind kind_for_floor(int number) {
         std::abort();
     }
     return def->kind;
-}
-
-bool floor_has_persistent_anomaly(game::FloorKind kind,
-                                  game::PersistentAnomalyKind& outKind) {
-    if (kind == game::FloorKind::Blame) {
-        outKind = game::PersistentAnomalyKind::SlabTrain;
-        return true;
-    }
-    return false;
 }
 
 constexpr std::uint32_t kMobSpawnCap = 600;
@@ -2187,7 +2177,6 @@ int main(int argc, char** argv) {
     // same debt CarveResult::dirtyCells carries, drained into the mirror below.
     std::vector<std::uint32_t> stainDirty;
     std::vector<std::uint32_t> excretedCells;
-    std::vector<std::uint32_t> anomalyDirty;
     // Combat → geometry seam ([combat.h]): bullets/melee propose, sim disposes
     // below on the sim clock, through the same path as the console carve row.
     game::CarveProposalQueue combatCarves;
@@ -2706,29 +2695,6 @@ int main(int argc, char** argv) {
         const auto tR2 = std::chrono::steady_clock::now();
         arrivedRestored = floor_entity_half(nl, currentFloor, simTick);
         nav.set_network_topology(floorNetwork.empty() ? nullptr : &floorNetwork);
-        game::PersistentAnomalyKind pKind =
-            game::PersistentAnomalyKind::SlabTrain;
-        if (!arrivedRestored && currentSpec != nullptr &&
-            floor_has_persistent_anomaly(currentSpec->kind, pKind) &&
-            pKind == game::PersistentAnomalyKind::SlabTrain) {
-            anomalyDirty.clear();
-            game::AnomalyContext actx{};
-            actx.world = &stack.layer(nl);
-            actx.reg = &reg;
-            actx.pool = &pool;
-            actx.rooms = &floorRooms;
-            actx.doors = doors.list;
-            actx.liftPortals = doors.lift;
-            actx.doorClosed = &game::door_closed;
-            actx.noise = &noiseField;
-            actx.dirtyCells = &anomalyDirty;
-            actx.layer = nl;
-            actx.simTick = simTick;
-            (void)game::slab_train_materialize(
-                actx, streamer.floor_seed_of(registry, currentFloor),
-                currentFloor, 4096u);
-            anomalyDirty.clear();
-        }
         const auto tR3 = std::chrono::steady_clock::now();
         const auto ms = [](std::chrono::steady_clock::time_point a,
                            std::chrono::steady_clock::time_point b) {
@@ -3089,7 +3055,6 @@ int main(int argc, char** argv) {
         pendingBarter = BarterUiPending{};
         pendingRepairSlot = -1;
         pendingTeller = TellerUiRequest{};
-        anomalyDirty.clear();
         throwWanted = false;
         saveWanted = false;
         loadWanted = false;
@@ -3195,7 +3160,6 @@ int main(int argc, char** argv) {
         pendingBarter = BarterUiPending{};
         pendingRepairSlot = -1;
         pendingTeller = TellerUiRequest{};
-        anomalyDirty.clear();
         throwWanted = false;
         saveWanted = false;
         rideAutosaveArmed = false;
@@ -5163,42 +5127,6 @@ int main(int argc, char** argv) {
                         }
                         samosborDamage = static_cast<std::int16_t>(
                             samosborDamage + sctx.observedDmg);
-                    }
-                }
-                {
-                    game::PersistentAnomalyKind pKind =
-                        game::PersistentAnomalyKind::SlabTrain;
-                    if (currentSpec != nullptr && activeLayer != kInvalidLayer &&
-                        floor_has_persistent_anomaly(currentSpec->kind, pKind)) {
-                        anomalyDirty.clear();
-                        game::AnomalyContext actx{};
-                        actx.world = &activeWorld;
-                        actx.reg = &reg;
-                        actx.pool = &pool;
-                        actx.rooms = &floorRooms;
-                        actx.doors = doors.list;
-                        actx.liftPortals = doors.lift;
-                        actx.doorClosed = &game::door_closed;
-                        actx.noise = &noiseField;
-                        actx.dirtyCells = &anomalyDirty;
-                        actx.layer = activeLayer;
-                        actx.simTick = simTick;
-                        (void)game::anomaly_run_persistent(
-                            actx, pKind,
-                            streamer.floor_seed_of(registry, currentFloor),
-                            currentFloor, game::kSlabTrainDefaultAtomBudget);
-                        if (!anomalyDirty.empty()) {
-                            std::sort(anomalyDirty.begin(), anomalyDirty.end());
-                            anomalyDirty.erase(
-                                std::unique(anomalyDirty.begin(),
-                                            anomalyDirty.end()),
-                                anomalyDirty.end());
-                            geometry_changed(
-                                game::GeomWriter::Samosbor, activeLayer,
-                                anomalyDirty,
-                                static_cast<std::uint32_t>(simTick));
-                            anomalyDirty.clear();
-                        }
                     }
                 }
                 if (reg.valid(player)) {

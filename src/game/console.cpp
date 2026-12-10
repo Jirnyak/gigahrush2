@@ -9,7 +9,6 @@
 #include <cstring>
 
 #include "ecs/components.h"
-#include "game/anomaly_runner.h"
 #include "game/combat.h"
 #include "game/effect.h"
 #include "game/elevator.h"
@@ -2038,46 +2037,6 @@ bool cmd_macro(ConsoleContext& ctx, int argc, const char* const* argv, char* out
     return true;
 }
 
-bool cmd_anomaly(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
-                 std::size_t cap) {
-    int floor = ctx.currentFloor;
-    std::uint64_t t = ctx.tick;
-    if (argc >= 2 && !parse_i32(argv[1], floor)) {
-        put(out, cap, "usage: anomaly [floor] [sim_tick] [seed]");
-        return false;
-    }
-    if (argc >= 3 && !parse_u64(argv[2], t)) {
-        put(out, cap, "usage: anomaly [floor] [sim_tick] [seed]");
-        return false;
-    }
-    std::uint32_t seed =
-        ctx.streamer != nullptr && ctx.floors != nullptr
-            ? ctx.streamer->floor_seed_of(*ctx.floors, floor)
-            : 0u;
-    if (argc >= 4 && !parse_u32(argv[3], seed)) {
-        put(out, cap, "usage: anomaly [floor] [sim_tick] [seed]");
-        return false;
-    }
-    GravityFrame gf = regime_frame(GravityRegime::NegZ);
-    if (has_player(ctx) && ctx.stack != nullptr) {
-        const LayerId layer = ctx.ecs->get<Transform>(ctx.player).layer;
-        if (ctx.stack->valid(layer)) gf = steer_frame_of(&ctx.stack->layer(layer).gravity());
-    }
-    const SlabTrainSample s = slab_train_sample(seed, floor, t, gf);
-    int hx = 0, hy = 0, hz = 0;
-    slab_train_cell_at(s.route, s.headCell, hx, hy, hz);
-    if (out && cap)
-        std::snprintf(out, cap,
-                      "anomaly slab_train: f=%d t=%" PRIu64 " seed=%" PRIu32
-                      " axis=%d dir=%+d head=(%d,%d,%d) slice=%d pos=(%.1f,%.1f,%.1f)"
-                      " lap=%" PRIu64 " bell=%u",
-                      floor, t, seed, s.route.travelAxis, s.route.dir, hx, hy, hz,
-                      s.subSlice, static_cast<double>(s.headPos.x),
-                      static_cast<double>(s.headPos.y), static_cast<double>(s.headPos.z),
-                      s.route.lapTicks, s.bellDue ? 1u : 0u);
-    return true;
-}
-
 bool cmd_net(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
              std::size_t cap) {
     if (argc >= 2) {
@@ -2456,9 +2415,6 @@ bool console_register_defaults(Console& con) {
     ok &= con.add({"macro", "macro [sim_tick]",
                    "print WorldCalendar and MacroSim demographics summary",
                    cmd_macro, nullptr});
-    ok &= con.add({"anomaly", "anomaly [floor] [sim_tick] [seed]",
-                   "sample deterministic slab_train trajectory for floor and tick",
-                   cmd_anomaly, nullptr});
     ok &= con.add({"net", "net [power|water|gas|vent]",
                    "inspect data/networks.csv domains and live NetworkField state",
                    cmd_net, complete_net});

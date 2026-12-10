@@ -1,4 +1,3 @@
-#include "game/anomaly_runner.h"
 #include "game/console.h"
 #include "game/elevator.h"
 #include "game/fast_travel.h"
@@ -179,14 +178,12 @@ static void test_console_probes() {
     Console con;
     CHECK(console_register_defaults(con));
     CHECK(con.find("macro") != nullptr);
-    CHECK(con.find("anomaly") != nullptr);
     CHECK(con.find("lift_time") != nullptr);
 
     ConsoleContext ctx{};
     ctx.currentFloor = 5;
     ctx.tick = 100;
     char out[512] = {};
-    char out2[512] = {};
 
     CHECK(con.exec(ctx, "macro 4194304", out, sizeof out));
     CHECK(std::strstr(out, "yr=1") != nullptr);
@@ -199,18 +196,6 @@ static void test_console_probes() {
     ctx.macro = &msim;
     CHECK(con.exec(ctx, "macro", out, sizeof out));
     CHECK(std::strstr(out, "[macro] cal=Y") != nullptr);
-
-    CHECK(con.exec(ctx, "anomaly 5 100 42", out, sizeof out));
-    CHECK(con.exec(ctx, "anomaly 5 100 42", out2, sizeof out2));
-    CHECK(std::strcmp(out, out2) == 0);
-    const SlabTrainSample sample =
-        slab_train_sample(42u, 5, 100u, regime_frame(GravityRegime::NegZ));
-    int hx = 0, hy = 0, hz = 0;
-    slab_train_cell_at(sample.route, sample.headCell, hx, hy, hz);
-    char expectedHead[48];
-    std::snprintf(expectedHead, sizeof expectedHead, "head=(%d,%d,%d)", hx, hy, hz);
-    CHECK(std::strstr(out, expectedHead) != nullptr);
-    CHECK(!con.exec(ctx, "anomaly bad", out, sizeof out));
 
     const char* comps[8] = {};
     FloorRegistry freg;

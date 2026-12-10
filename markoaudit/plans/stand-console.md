@@ -49,7 +49,6 @@
 | `find <текст>` | перебор названий и id `items.csv` | `items.csv` | есть (2026-12-05); по названию из реплики даёт id для `give` |
 | `look <yaw> <pitch>`, `look npc\|mob\|<моб>` | запись взгляда тела с камерой; цель — ближайшее живое тело слоя | `mobs.csv` | есть (2026-12-05); нужен перед `interact` — фокус берёт цель только под прицелом |
 | `macro [sim_tick]` | `calendar_at` + `macro_collect_demographics` / `macro_format_summary` | — (`WorldCalendar`, `MacroSim`) | есть; без аргумента при подключённых `macro`+`pool` печатает полную демографию |
-| `anomaly [floor] [sim_tick] [seed]` | `slab_train_sample` + `slab_train_cell_at` | — (`anomaly_runner`) | есть; воспроизводимая проба траектории по сиду этажа и кадру гравитации |
 | `lift_time <from> <to>` | `elevator_ride_ms` + `elevator_ride_ticks` | `floors.csv` | есть; Tab дополняет зарегистрированные этажи по обоим аргументам |
 | `net [status\|<domain>\|toggle <id>\|on <id>\|off <id>]` | `RebakeScheduler::network` / `set_network_node_enabled` | `networks.csv` | есть (2026-12-10, С-1..С-4); инспекция живых доменов (`power`/`water`/`gas`/`vent`), переключение узлов и автономный стенд `--action net` |
 

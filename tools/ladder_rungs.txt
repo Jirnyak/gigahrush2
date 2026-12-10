@@ -74,8 +74,6 @@ condition_body      L7   # ответы ступени тел на вопрос�
 ai                  L7
 appearance          L7   # вид тела — функция записи (S28.8, И5б-2)
 barter              L7
-anomaly_runner      L7   # постоянные аномалии f(seed, floorZ, simTick) (СБ6–СБ7)
-anomaly_window      L7   # окно модуля аномалии (СБ5)
 body_const          L7   # листовые постоянные походки, удара и проекции гравитации
 body_pose           L7
 body_pose_step      L7   # проходы gait_step и body_parts_step (S33 п.4)

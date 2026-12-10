@@ -1929,7 +1929,7 @@ message("GIGA_CONTENT_WALL ledger=${_giga_cl_n} names_in_code=${_giga_cl_hits}")
 # обсуждения с владельцем. Снос вычёркивает строку тем же коммитом; список тает.
 set(GIGA_TEST_FILES
     game_test.cpp macro_bench.cpp medium_test.cpp perceive_bench.cpp rigid_bench.cpp
-    sim_bench.cpp suite_action.inl suite_anomaly.inl suite_antourage.inl suite_barter.inl
+    sim_bench.cpp suite_action.inl suite_antourage.inl suite_barter.inl
     suite_budgets.inl suite_chronicle.inl suite_clearance.inl
     suite_climb.inl suite_content.inl suite_craft.inl suite_deathcause.inl
     suite_destruct.inl suite_diffusion.inl suite_doors.inl
