@@ -4784,7 +4784,7 @@ const std::array<std::array<EffectId, kItemEffectsMax>, kItemCount> kItemEffects
     {{kNoEffect, kNoEffect, kNoEffect}},  // ammo_nails
     {{kNoEffect, kNoEffect, kNoEffect}},  // ammo_rifle_coupon
     {{kNoEffect, kNoEffect, kNoEffect}},  // ammo_shells
-    {{35, kNoEffect, kNoEffect}},  // anti_spore_inhaler: antispore_clear
+    {{45, kNoEffect, kNoEffect}},  // anti_spore_inhaler: antispore_clear
     {{kNoEffect, kNoEffect, kNoEffect}},  // antibiotic
     {{kNoEffect, kNoEffect, kNoEffect}},  // antidep
     {{kNoEffect, kNoEffect, kNoEffect}},  // antiemetic
@@ -4794,7 +4794,7 @@ const std::array<std::array<EffectId, kItemEffectsMax>, kItemCount> kItemEffects
     {{kNoEffect, kNoEffect, kNoEffect}},  // armor_cultist
     {{kNoEffect, kNoEffect, kNoEffect}},  // armor_heavy
     {{kNoEffect, kNoEffect, kNoEffect}},  // armor_light
-    {{34, kNoEffect, kNoEffect}},  // armor_liquidator: chem_suit_brace
+    {{42, kNoEffect, kNoEffect}},  // armor_liquidator: chem_suit_brace
     {{kNoEffect, kNoEffect, kNoEffect}},  // armor_medium
     {{kNoEffect, kNoEffect, kNoEffect}},  // asbestos_cord
     {{kNoEffect, kNoEffect, kNoEffect}},  // ato41_atomic_flamer
@@ -4882,7 +4882,7 @@ const std::array<std::array<EffectId, kItemEffectsMax>, kItemCount> kItemEffects
     {{kNoEffect, kNoEffect, kNoEffect}},  // domino_box
     {{kNoEffect, kNoEffect, kNoEffect}},  // door_kit
     {{kNoEffect, kNoEffect, kNoEffect}},  // duct_tape
-    {{25, kNoEffect, kNoEffect}},  // easter_egg: psi_calm
+    {{31, kNoEffect, kNoEffect}},  // easter_egg: psi_calm
     {{kNoEffect, kNoEffect, kNoEffect}},  // electrode_pack
     {{kNoEffect, kNoEffect, kNoEffect}},  // elevator_access_order
     {{kNoEffect, kNoEffect, kNoEffect}},  // elevator_override_form
@@ -4891,7 +4891,7 @@ const std::array<std::array<EffectId, kItemEffectsMax>, kItemCount> kItemEffects
     {{kNoEffect, kNoEffect, kNoEffect}},  // empty_sample_jar
     {{kNoEffect, kNoEffect, kNoEffect}},  // entrenching_spade
     {{kNoEffect, kNoEffect, kNoEffect}},  // eralashnikov_auto
-    {{9, kNoEffect, kNoEffect}},  // experimental_concentrate: toxin
+    {{15, kNoEffect, kNoEffect}},  // experimental_concentrate: toxin
     {{kNoEffect, kNoEffect, kNoEffect}},  // fake_pass
     {{kNoEffect, kNoEffect, kNoEffect}},  // felt_door_pad
     {{kNoEffect, kNoEffect, kNoEffect}},  // fibrous_capsule_cut
@@ -4945,18 +4945,18 @@ const std::array<std::array<EffectId, kItemEffectsMax>, kItemCount> kItemEffects
     {{kNoEffect, kNoEffect, kNoEffect}},  // hermetic_tape
     {{kNoEffect, kNoEffect, kNoEffect}},  // hermo_gasket
     {{kNoEffect, kNoEffect, kNoEffect}},  // hermodoor_journal
-    {{26, kNoEffect, kNoEffect}},  // holy_water: psi_holy
+    {{32, kNoEffect, kNoEffect}},  // holy_water: psi_holy
     {{kNoEffect, kNoEffect, kNoEffect}},  // homemade_9mm
     {{kNoEffect, kNoEffect, kNoEffect}},  // homemade_ammo_instruction
     {{kNoEffect, kNoEffect, kNoEffect}},  // homemade_pistol
     {{kNoEffect, kNoEffect, kNoEffect}},  // idol_chernobog
     {{kNoEffect, kNoEffect, kNoEffect}},  // import_toiletpaper
-    {{9, kNoEffect, kNoEffect}},  // infected_mushroom: toxin
+    {{15, kNoEffect, kNoEffect}},  // infected_mushroom: toxin
     {{kNoEffect, kNoEffect, kNoEffect}},  // ink_bottle
     {{kNoEffect, kNoEffect, kNoEffect}},  // inspection_mirror
     {{kNoEffect, kNoEffect, kNoEffect}},  // instant_coffee
     {{kNoEffect, kNoEffect, kNoEffect}},  // iodine
-    {{33, kNoEffect, kNoEffect}},  // ip4_gasmask: gasmask_seal
+    {{39, kNoEffect, kNoEffect}},  // ip4_gasmask: gasmask_seal
     {{kNoEffect, kNoEffect, kNoEffect}},  // istotit_candle
     {{kNoEffect, kNoEffect, kNoEffect}},  // jackhammer
     {{kNoEffect, kNoEffect, kNoEffect}},  // junior_tech_case
@@ -5033,7 +5033,7 @@ const std::array<std::array<EffectId, kItemEffectsMax>, kItemCount> kItemEffects
     {{kNoEffect, kNoEffect, kNoEffect}},  // permanent_pass
     {{kNoEffect, kNoEffect, kNoEffect}},  // permanganate_vial
     {{kNoEffect, kNoEffect, kNoEffect}},  // personal_file_copy
-    {{25, kNoEffect, kNoEffect}},  // pills: psi_calm
+    {{31, kNoEffect, kNoEffect}},  // pills: psi_calm
     {{kNoEffect, kNoEffect, kNoEffect}},  // pistol_grenade_launcher
     {{kNoEffect, kNoEffect, kNoEffect}},  // plasma
     {{kNoEffect, kNoEffect, kNoEffect}},  // plastic_sheet
@@ -5108,7 +5108,7 @@ const std::array<std::array<EffectId, kItemEffectsMax>, kItemCount> kItemEffects
     {{kNoEffect, kNoEffect, kNoEffect}},  // samosbor_tally
     {{kNoEffect, kNoEffect, kNoEffect}},  // sample_chain_form
     {{kNoEffect, kNoEffect, kNoEffect}},  // sample_cork_seal
-    {{9, kNoEffect, kNoEffect}},  // sand_spoiled_ration: toxin
+    {{15, kNoEffect, kNoEffect}},  // sand_spoiled_ration: toxin
     {{kNoEffect, kNoEffect, kNoEffect}},  // sanitary_kit
     {{kNoEffect, kNoEffect, kNoEffect}},  // screen_unit
     {{kNoEffect, kNoEffect, kNoEffect}},  // scrubbed_weapon_tag
@@ -5123,11 +5123,11 @@ const std::array<std::array<EffectId, kItemEffectsMax>, kItemCount> kItemEffects
     {{kNoEffect, kNoEffect, kNoEffect}},  // shmk_disposable
     {{kNoEffect, kNoEffect, kNoEffect}},  // shock_baton
     {{kNoEffect, kNoEffect, kNoEffect}},  // shotgun
-    {{10, kNoEffect, kNoEffect}},  // siren_energy: stim_wake
+    {{16, kNoEffect, kNoEffect}},  // siren_energy: stim_wake
     {{kNoEffect, kNoEffect, kNoEffect}},  // siren_instruction
     {{kNoEffect, kNoEffect, kNoEffect}},  // siren_shard
     {{kNoEffect, kNoEffect, kNoEffect}},  // sledgehammer
-    {{11, 12, 13}},  // sleeping_pills: pill_thirst, pill_hunger, pill_toxin
+    {{17, 18, 19}},  // sleeping_pills: pill_thirst, pill_hunger, pill_toxin
     {{kNoEffect, kNoEffect, kNoEffect}},  // slime_age_label_brown
     {{kNoEffect, kNoEffect, kNoEffect}},  // slime_age_label_orange
     {{kNoEffect, kNoEffect, kNoEffect}},  // slime_age_label_violet
@@ -5200,7 +5200,7 @@ const std::array<std::array<EffectId, kItemEffectsMax>, kItemCount> kItemEffects
     {{kNoEffect, kNoEffect, kNoEffect}},  // zhek_seal
     {{kNoEffect, kNoEffect, kNoEffect}},  // zhelemish_boiled
     {{kNoEffect, kNoEffect, kNoEffect}},  // zhelemish_dried
-    {{9, kNoEffect, kNoEffect}},  // zhelemish_raw: toxin
+    {{15, kNoEffect, kNoEffect}},  // zhelemish_raw: toxin
     {{kNoEffect, kNoEffect, kNoEffect}},  // zhelemish_sample_contaminated
     {{kNoEffect, kNoEffect, kNoEffect}},  // zhelemish_sample_sealed
     {{kNoEffect, kNoEffect, kNoEffect}},  // zinc_slime_bucket
@@ -5221,14 +5221,14 @@ const std::array<std::array<EffectId, kItemEffectsMax>, kItemCount> kItemEffects
     {{kNoEffect, kNoEffect, kNoEffect}},  // plumbing_tow_hank
     {{kNoEffect, kNoEffect, kNoEffect}},  // graphited_grease_tin
     {{kNoEffect, kNoEffect, kNoEffect}},  // epoxy_resin_kit
-    {{25, kNoEffect, kNoEffect}},  // condensed_milk_can: psi_calm
+    {{31, kNoEffect, kNoEffect}},  // condensed_milk_can: psi_calm
     {{kNoEffect, kNoEffect, kNoEffect}},  // army_rusk_pack
     {{kNoEffect, kNoEffect, kNoEffect}},  // pickled_sprats_can
-    {{10, kNoEffect, kNoEffect}},  // chicory_thermos: stim_wake
-    {{36, kNoEffect, kNoEffect}},  // ai2_medkit: stim_focus
-    {{37, kNoEffect, kNoEffect}},  // ammonia_ampoules: stim_rush
+    {{16, kNoEffect, kNoEffect}},  // chicory_thermos: stim_wake
+    {{46, kNoEffect, kNoEffect}},  // ai2_medkit: stim_focus
+    {{47, kNoEffect, kNoEffect}},  // ammonia_ampoules: stim_rush
     {{kNoEffect, kNoEffect, kNoEffect}},  // zelenka_vial
-    {{35, kNoEffect, kNoEffect}},  // activated_charcoal_pack: antispore_clear
+    {{45, kNoEffect, kNoEffect}},  // activated_charcoal_pack: antispore_clear
     {{kNoEffect, kNoEffect, kNoEffect}},  // electrician_manual
     {{kNoEffect, kNoEffect, kNoEffect}},  // plumber_manual
     {{kNoEffect, kNoEffect, kNoEffect}},  // feldsher_handbook

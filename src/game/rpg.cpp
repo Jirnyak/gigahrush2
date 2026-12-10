@@ -1,5 +1,6 @@
 #include "game/rpg.h"
 
+#include <bit>
 #include <cmath>
 #include <cstdio>
 
@@ -24,14 +25,6 @@ static_assert(sheet_laws_lawful(),
               "effects.csv: закон листа (per) — pct или inv в множитель, навсегда, без условия; "
               "перк его не называет, носитель — лист");
 
-// Зажим в u16, а не перенос: переполненный множитель читался бы как дебафф
-std::uint16_t to_e3(float mult) {
-    const float scaled = mult * 1000.0f;
-    if (!(scaled > 0.0f)) return 0;              // also catches NaN
-    const int r = static_cast<int>(scaled + 0.5f);
-    return static_cast<std::uint16_t>(r > 65535 ? 65535 : r);
-}
-
 // Round-half-up into u16, the same shape `mob_table.cpp` uses.
 std::uint16_t round_u16(float v) {
     if (!(v > 0.0f)) return 0;
@@ -48,15 +41,16 @@ std::uint32_t scale_kill_xp(std::uint32_t base, std::uint8_t level) {
     return r > 4294967040.0f ? 4294967040u : static_cast<std::uint32_t>(r);
 }
 
-void credit_max_hp_gain(const RpgStats& r, std::int16_t* hp, std::int16_t* maxHp) {
+// прирост листа, а не «потолок := лист»: потолок тела несёт ещё и эффекты места, их сводит визит тела
+void credit_max_hp_gain(const RpgStats& r, std::uint16_t sheetBefore, std::int16_t* hp,
+                        std::int16_t* maxHp) {
     if (maxHp == nullptr) return;
-    const std::int16_t newMax = static_cast<std::int16_t>(max_hp(r));
-    const int diff = static_cast<int>(newMax) - static_cast<int>(*maxHp);
-    *maxHp = newMax;
+    const int gain = static_cast<int>(max_hp(r)) - static_cast<int>(sheetBefore);
+    const int raisedMax = static_cast<int>(*maxHp) + gain;
+    *maxHp = static_cast<std::int16_t>(raisedMax > 32767 ? 32767 : (raisedMax < 1 ? 1 : raisedMax));
     if (hp == nullptr) return;
-    const int gain = diff > 0 ? diff : 0;
-    const int raised = static_cast<int>(*hp) + gain;
-    *hp = static_cast<std::int16_t>(raised > newMax ? newMax : raised);
+    const int raised = static_cast<int>(*hp) + (gain > 0 ? gain : 0);
+    *hp = static_cast<std::int16_t>(raised > *maxHp ? *maxHp : raised);
 }
 
 } // namespace
@@ -89,7 +83,27 @@ std::uint16_t level_psi(std::uint8_t level) {
     return static_cast<std::uint16_t>(kBasePsi + kPsiPerLevel * (lv - 1));
 }
 
-float sheet_quantity(const RpgStats& r, Quantity q) {
+void perk_effects(const RpgStats& r, EffectMask& m) {
+    for (std::size_t w = 0; w < kPerkWords; ++w)
+        for (std::uint32_t bits = r.perks[w]; bits != 0; bits &= bits - 1u) {
+            const std::size_t p = w * 32u + static_cast<std::size_t>(std::countr_zero(bits));
+            if (p >= kPerkCount) return;
+            for (const EffectId id : kPerkTable[p].effects) effect_mask_add(m, id);
+        }
+}
+
+float effect_factor(EffectId id, Quantity q) {
+    if (id >= kEffectCount) return 1.0f;
+    const EffectDef& d = kEffectTable[id];
+    if ((d.op != EffectOp::Pct && d.op != EffectOp::Inv) || d.quantity != q ||
+        d.per != kPerNone || !std::isfinite(d.value))
+        return 1.0f;
+    const float f = op_factor(d.op, d.value, 1.0f);
+    if (!std::isfinite(f)) return 1.0f;
+    return f > 0.0f ? f : 0.0f;
+}
+
+float sheet_laws(const RpgStats& r, Quantity q) {
     float k = 1.0f;
     for (const EffectDef& d : kEffectTable)
         if (d.per < kAttrCount && d.quantity == q)
@@ -97,29 +111,60 @@ float sheet_quantity(const RpgStats& r, Quantity q) {
     return k;
 }
 
-std::uint16_t sheet_e3(const RpgStats& r, Quantity q) {
-    return to_e3(sheet_quantity(r, q));
+float sheet_quantity(const RpgStats& r, Quantity q) {
+    float k = sheet_laws(r, q);
+    EffectMask held;
+    perk_effects(r, held);
+    for (std::size_t w = 0; w < std::size(held.bits); ++w)
+        for (std::uint64_t bits = held.bits[w]; bits != 0; bits &= bits - 1u) {
+            const EffectId id =
+                static_cast<EffectId>(w * 64u + static_cast<std::size_t>(std::countr_zero(bits)));
+            if (kEffectTable[id].when == kNoCond) k *= effect_factor(id, q);
+        }
+    return std::isfinite(k) && k >= 0.0f ? k : 1.0f;
 }
 
-std::uint32_t carry_capacity_g(const RpgStats& r) {
-    const float g = static_cast<float>(kCarryBaseG) * sheet_quantity(r, Quantity::Carry);
+// Зажим в u16, а не перенос: переполненный множитель читался бы как дебафф
+std::uint16_t quantity_e3(float k) {
+    const float scaled = k * 1000.0f;
+    if (!(scaled > 0.0f)) return 0;              // also catches NaN
+    const int r = static_cast<int>(scaled + 0.5f);
+    return static_cast<std::uint16_t>(r > 65535 ? 65535 : r);
+}
+
+std::uint16_t sheet_e3(const RpgStats& r, Quantity q) {
+    return quantity_e3(sheet_quantity(r, q));
+}
+
+std::uint32_t carry_capacity_g(float carryQ) {
+    const float g = static_cast<float>(kCarryBaseG) * carryQ;
     return g > 0.0f ? static_cast<std::uint32_t>(g + 0.5f) : 0u;
 }
 
+std::uint32_t carry_capacity_g(const RpgStats& r) {
+    return carry_capacity_g(sheet_quantity(r, Quantity::Carry));
+}
+
+std::uint16_t hp_ceiling(std::uint8_t level, float hpmaxQ) {
+    return round_u16(static_cast<float>(level_hp(level)) * hpmaxQ);
+}
+
+std::uint16_t psi_ceiling(std::uint8_t level, float psimaxQ) {
+    return round_u16(static_cast<float>(level_psi(level)) * psimaxQ);
+}
+
 std::uint16_t max_hp(const RpgStats& r) {
-    return round_u16(static_cast<float>(level_hp(r.level)) *
-                     sheet_quantity(r, Quantity::Hpmax));
+    return hp_ceiling(r.level, sheet_quantity(r, Quantity::Hpmax));
 }
 
 std::uint16_t max_psi(const RpgStats& r) {
-    return round_u16(static_cast<float>(level_psi(r.level)) *
-                     sheet_quantity(r, Quantity::Psimax));
+    return psi_ceiling(r.level, sheet_quantity(r, Quantity::Psimax));
 }
 
-void psi_add(RpgStats& r, int delta) {
-    const int cap = static_cast<int>(max_psi(r));
+void psi_add(RpgStats& r, int delta, std::uint16_t cap) {
     const int v = static_cast<int>(r.psi) + delta;
-    r.psi = static_cast<std::uint16_t>(v < 0 ? 0 : (v > cap ? cap : v));
+    const int c = static_cast<int>(cap);
+    r.psi = static_cast<std::uint16_t>(v < 0 ? 0 : (v > c ? c : v));
 }
 
 RpgStats fresh_rpg(std::uint8_t level) {
@@ -205,13 +250,12 @@ void npc_spend_perks(RpgStats& r, std::uint32_t seed, const PerkMask& allowed) {
             break;
 }
 
-std::uint16_t heavy_cooldown_e3(const RpgStats& r, std::uint16_t baseCooldownMs) {
-    if (baseCooldownMs < kHeavyWeaponCooldownMs) return 1000;
-    return sheet_e3(r, Quantity::Heavycooldown);
+std::uint16_t heavy_cooldown_e3(std::uint16_t heavyE3, std::uint16_t baseCooldownMs) {
+    return baseCooldownMs < kHeavyWeaponCooldownMs ? std::uint16_t{1000} : heavyE3;
 }
 
 std::int16_t melee_damage(const RpgStats& r, ItemId weaponId,
-                          std::int16_t weaponDamage) {
+                          std::int16_t weaponDamage, std::uint16_t meleeE3) {
     const int levelBonus = static_cast<int>(r.level) - 1;
     int base;
     if (weaponId != kInvalidItem) {
@@ -224,7 +268,7 @@ std::int16_t melee_damage(const RpgStats& r, ItemId weaponId,
     }
     const std::uint16_t capE3 = capability_e3(&r, kVerbStrike);
     const float scaled = static_cast<float>(base) *
-                         (static_cast<float>(sheet_e3(r, Quantity::Melee)) / 1000.0f) *
+                         (static_cast<float>(meleeE3) / 1000.0f) *
                          (static_cast<float>(capE3) / 1000.0f);
     const int out = static_cast<int>(scaled + 0.5f);
     return static_cast<std::int16_t>(out > 32767 ? 32767 : (out < 0 ? 0 : out));
@@ -240,6 +284,17 @@ std::uint32_t xp_for_npc_kill(std::uint8_t npcLevel) {
 
 XpAward award_xp(RpgStats& r, std::uint32_t amount,
                  std::int16_t* hp, std::int16_t* maxHp) {
+    const std::uint64_t adjusted =
+        (static_cast<std::uint64_t>(amount) *
+         static_cast<std::uint64_t>(sheet_e3(r, Quantity::Xp)) + 500ull) / 1000ull;
+    return award_granted(r,
+                         adjusted > 0xFFFFFFFFull ? 0xFFFFFFFFu
+                                                  : static_cast<std::uint32_t>(adjusted),
+                         hp, maxHp);
+}
+
+XpAward award_granted(RpgStats& r, std::uint32_t granted,
+                      std::int16_t* hp, std::int16_t* maxHp) {
     XpAward out;
     r.level = clamp_rpg_level(r.level);
 
@@ -252,15 +307,10 @@ XpAward award_xp(RpgStats& r, std::uint32_t amount,
         return out;
     }
 
-    // The INT bonus applies HERE and only here, so no caller can double it.
-    const std::uint64_t adjusted =
-        (static_cast<std::uint64_t>(amount) *
-         static_cast<std::uint64_t>(sheet_e3(r, Quantity::Xp)) + 500ull) / 1000ull;
     out.newLevel = r.level;
-    if (adjusted == 0) return out;
+    if (granted == 0) return out;
 
-    out.granted = adjusted > 0xFFFFFFFFull ? 0xFFFFFFFFu
-                                           : static_cast<std::uint32_t>(adjusted);
+    out.granted = granted;
     // Saturate rather than wrap: xp is spent down by every level-up below, so this
     // only bites for an absurd single award.
     const std::uint64_t pooled =
@@ -272,10 +322,11 @@ XpAward award_xp(RpgStats& r, std::uint32_t amount,
         const std::uint32_t need = xp_for_level(static_cast<std::uint8_t>(r.level + 1));
         if (r.xp < need) break;
         r.xp -= need;
+        const std::uint16_t hpBefore = max_hp(r);
         ++r.level;
         if (r.attrPoints < 255) ++r.attrPoints;
         r.psi = max_psi(r);   // full PSI on level up
-        credit_max_hp_gain(r, hp, maxHp);
+        credit_max_hp_gain(r, hpBefore, hp, maxHp);
         ++out.levelsGained;
     }
 
@@ -294,10 +345,11 @@ bool spend_attr_point(RpgStats& r, Attr a, std::int16_t* hp, std::int16_t* maxHp
     if (r.attr[slot] >= kRpgAttributeCap) return false;
 
     const std::uint16_t oldPsiMax = max_psi(r);
+    const std::uint16_t oldHpMax = max_hp(r);
     --r.attrPoints;
     ++r.attr[slot];
 
-    if (a == Attr::Vit) credit_max_hp_gain(r, hp, maxHp);
+    if (a == Attr::Vit) credit_max_hp_gain(r, oldHpMax, hp, maxHp);
     if (a == Attr::Wil) {
         const std::uint16_t newMax = max_psi(r);
         const int gain = static_cast<int>(newMax) - static_cast<int>(oldPsiMax);

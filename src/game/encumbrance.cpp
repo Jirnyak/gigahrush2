@@ -12,6 +12,7 @@
 #include "game/needs.h"
 #include "game/noise.h"
 #include "game/combat.h"
+#include "game/effect.h"
 #include "game/rpg.h"
 
 namespace giga::game {
@@ -38,12 +39,9 @@ EncumbranceEffect encumbrance_of(std::uint32_t carriedG, std::uint32_t capacityG
     return out;
 }
 
-float body_pace(const Needs& needs, const EncumbranceEffect& load,
-                const RpgStats& sheet, float walkScale) {
+float body_pace(const Needs& needs, const EncumbranceEffect& load, float walkScale) {
     const float hunger = needs.seeded != 0 ? needs_speed_scale(needs) : 1.0f;
-    return hunger * load.speedScale *
-           (static_cast<float>(sheet_e3(sheet, Quantity::Speed)) / 1000.0f) *
-           walkScale;
+    return hunger * load.speedScale * walkScale;
 }
 
 float body_run_share(const Needs& needs) {
@@ -100,9 +98,8 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         if (!pool.valid(id) || !pool.alive(id)) continue;
         if (hash_u32(id) % kEncumbrancePeriod != phase) continue;
         const std::uint32_t carriedG = inventory_mass_g(pool.inventory(id));
-        const RpgStats* rs = reg.try_get<RpgStats>(e);
         const std::uint32_t capacityG =
-            carry_capacity_g(rs != nullptr ? *rs : RpgStats{});
+            carry_capacity_g(body_quantity(reg, e, Quantity::Carry, tick));
         const EncumbranceEffect eff = encumbrance_of(carriedG, capacityG);
 
         // MASS = BODY + LOAD. This is the whole "no new mechanic" half: from here
@@ -111,8 +108,8 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         view.get<Mass>(e).kg = bodyKg + static_cast<float>(carriedG) * 0.001f;
 
         Climb* climb = reg.try_get<Climb>(e);
+        float paceAll = 1.0f;
         if (climb != nullptr) {
-            const RpgStats sheet = rs != nullptr ? *rs : RpgStats{};
             // Живая тяжесть у тела; без поля (стенды) — стандартная, мерило
             // мира, как у сил хода (`body_forces`).
             const vec3 gHere =
@@ -120,11 +117,13 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
                     ? gravity->at(view.get<const Transform>(e).pos)
                     : GravityField{}.global;
             climb->pace = body_pace(
-                pool.needs(id), eff, sheet,
+                pool.needs(id), eff,
                 body_walk_scale(pool.height_mm(id), length(gHere)));
             climb->run = body_run_share(pool.needs(id));
-            body_forces(*climb, bodyKg, sheet);
+            body_forces(*climb, bodyKg, body_quantity(reg, e, Quantity::Force, tick));
+            paceAll = climb->pace * body_quantity(reg, e, Quantity::Speed, tick);
         }
+        body_ceilings(reg, pool, e, id, tick);
         const auto* grounded = reg.try_get<GravityAffected>(e);
         const auto* vel = reg.try_get<Velocity>(e);
         const float v2 = vel ? dot(vel->v, vel->v) : 0.0f;
@@ -147,7 +146,7 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         Exertion& ex = reg.get_or_emplace<Exertion>(e);
         ex.overload = eff.overload;
         ex.run = climb != nullptr && grounded != nullptr && grounded->grounded
-                     ? run_load(std::sqrt(vt2), climb->pace)
+                     ? run_load(std::sqrt(vt2), paceAll)
                      : 0.0f;
         if (ex.run > 0.0f) ++out.running;
 

@@ -403,7 +403,7 @@ bool cmd_attr(ConsoleContext& ctx, int argc, const char* const* argv,
     std::snprintf(out, cap, "attr %s: %s, теперь %u, очков %u, HP %u, пси %u/%u", kAttrTag[a],
                   ok ? "+1" : "отказ: очков нет или потолок", rs->attr[a], rs->attrPoints,
                   maxHp != nullptr && *maxHp > 0 ? static_cast<std::uint32_t>(*maxHp) : 0u,
-                  rs->psi, max_psi(*rs));
+                  rs->psi, body_max_psi(*ctx.ecs, ctx.player, ctx.tick));
     return ok;
 }
 

@@ -103,7 +103,8 @@ void draw_psi(const HudContext& c) {
     if (!c.reg || c.player == entt::null || !c.reg->valid(c.player)) return;
     const auto* rs = c.reg->try_get<game::RpgStats>(c.player);
     if (!rs) return;
-    ImGui::TextColored(crt::kPhosphorDim, "ПСИ %u/%u", rs->psi, game::max_psi(*rs));
+    ImGui::TextColored(crt::kPhosphorDim, "ПСИ %u/%u", rs->psi,
+                       game::body_max_psi(*c.reg, c.player, c.tick));
 }
 
 void draw_hands(const HudContext& c) {

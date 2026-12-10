@@ -40,7 +40,7 @@ class EventBus; // spawn_prop_records публикует PropDetached (зако�
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
 inline constexpr std::uint32_t kSaveVersionPrev = 46u;
-inline constexpr std::uint32_t kSaveVersion = 47u;
+inline constexpr std::uint32_t kSaveVersion = 48u;
 
 std::size_t item_dict_wire_bytes();
 

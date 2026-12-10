@@ -257,9 +257,9 @@ set(GIGA_CSV_COLUMNS
     # --- data/actions.csv: 12 столбцов (CANON S22 + S24, дверь Д1, М3: цена, поза, доставка, канал, эффекты)
     "effects.csv:id:LIVE:kEffectIds"
     "effects.csv:name:LIVE:kEffectNames"
-    "effects.csv:quantity:LIVE:fold_factor"
-    "effects.csv:op:LIVE:fold_factor"
-    "effects.csv:value:LIVE:fold_factor"
+    "effects.csv:quantity:LIVE:effect_factor"
+    "effects.csv:op:LIVE:effect_factor"
+    "effects.csv:value:LIVE:effect_factor"
     "effects.csv:dur_ms:LIVE:effect_apply"
     "effects.csv:when:LIVE:cond_holds_body"
     "effects.csv:per:LIVE:sheet_quantity"

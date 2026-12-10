@@ -72,38 +72,15 @@ void effect_restore(Registry& reg, Entity e, const EffectSlots& slots,
     reg.emplace_or_replace<EffectSlots>(e, clean);
 }
 
-namespace {
-
-float fold_factor(EffectId id, Quantity q, const BodyView* view, Entity e) {
-    if (id >= kEffectCount) return 1.0f;
-    const EffectDef& d = kEffectTable[id];
-    if ((d.op != EffectOp::Pct && d.op != EffectOp::Inv) || d.quantity != q ||
-        d.per != kPerNone || !std::isfinite(d.value))
-        return 1.0f;
-    if (d.when != kNoCond && (view == nullptr || !cond_holds_body(*view, d.when, e)))
-        return 1.0f;
-    const float f = op_factor(d.op, d.value, 1.0f);
-    if (!std::isfinite(f)) return 1.0f;
-    return f > 0.0f ? f : 0.0f;
-}
-
-} // namespace
-
 float body_quantity(const Registry& reg, Entity e, Quantity q, std::uint64_t tick) {
     if (q >= Quantity::Count || !reg.valid(e)) return 1.0f;
-    float k = 1.0f;
-    const BodyView* view = body_view_of(reg);
+    EffectMask held;
+    const RpgStats* rs = reg.try_get<const RpgStats>(e);
+    if (rs != nullptr) perk_effects(*rs, held);
     if (const EffectSlots* s = reg.try_get<const EffectSlots>(e))
         for (std::size_t i = 0; i < kEffectCount; ++i)
-            if (tick < s->until[i]) k *= fold_factor(static_cast<EffectId>(i), q, view, e);
-    if (const RpgStats* rs = reg.try_get<const RpgStats>(e))
-        for (std::size_t w = 0; w < kPerkWords; ++w)
-            for (std::uint32_t bits = rs->perks[w]; bits != 0; bits &= bits - 1u) {
-                const std::size_t p =
-                    w * 32u + static_cast<std::size_t>(std::countr_zero(bits));
-                if (p >= kPerkCount) break;
-                for (const EffectId id : kPerkTable[p].effects) k *= fold_factor(id, q, view, e);
-            }
+            if (tick < s->until[i]) effect_mask_add(held, static_cast<EffectId>(i));
+    const BodyView* view = body_view_of(reg);
     if (view != nullptr && view->pool != nullptr) {
         const NpcRef* ref = reg.try_get<const NpcRef>(e);
         const Equipped* eq = reg.try_get<const Equipped>(e);
@@ -115,13 +92,40 @@ float body_quantity(const Registry& reg, Entity e, Quantity q, std::uint64_t tic
                 if (idx < 0) continue;
                 for (const EffectId id : item_effects(inv.slots[idx].item))
                     if (id < kEffectCount && kEffectTable[id].durTicks == 0)
-                        k *= fold_factor(id, q, view, e);
+                        effect_mask_add(held, id);
             }
         }
     }
+    float k = rs != nullptr ? sheet_laws(*rs, q) : 1.0f;
+    for (std::size_t w = 0; w < std::size(held.bits); ++w)
+        for (std::uint64_t bits = held.bits[w]; bits != 0; bits &= bits - 1u) {
+            const EffectId id =
+                static_cast<EffectId>(w * 64u + static_cast<std::size_t>(std::countr_zero(bits)));
+            const float f = effect_factor(id, q);
+            if (f == 1.0f) continue;
+            const CondId when = kEffectTable[id].when;
+            if (when != kNoCond && (view == nullptr || !cond_holds_body(*view, when, e)))
+                continue;
+            k *= f;
+        }
     return std::isfinite(k) && k >= 0.0f ? k : 1.0f;
 }
 
+std::uint16_t body_e3(const Registry& reg, Entity e, Quantity q, std::uint64_t tick) {
+    return quantity_e3(body_quantity(reg, e, q, tick));
+}
+
+std::uint16_t body_max_hp(const Registry& reg, Entity e, std::uint64_t tick) {
+    const RpgStats* rs = reg.valid(e) ? reg.try_get<const RpgStats>(e) : nullptr;
+    return hp_ceiling(rs != nullptr ? rs->level : std::uint8_t{1},
+                      body_quantity(reg, e, Quantity::Hpmax, tick));
+}
+
+std::uint16_t body_max_psi(const Registry& reg, Entity e, std::uint64_t tick) {
+    const RpgStats* rs = reg.valid(e) ? reg.try_get<const RpgStats>(e) : nullptr;
+    return psi_ceiling(rs != nullptr ? rs->level : std::uint8_t{1},
+                       body_quantity(reg, e, Quantity::Psimax, tick));
+}
 
 bool effects_any(const EffectSlots& s, std::uint64_t tick) {
     for (std::size_t i = 0; i < kEffectCount; ++i)

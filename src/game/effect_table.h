@@ -14,7 +14,7 @@ namespace giga::game {
 using EffectId = std::uint8_t;
 inline constexpr EffectId kNoEffect = 0xFF;
 inline constexpr std::uint8_t kPerNone = 0xFF;
-inline constexpr std::size_t kEffectCount = 60;
+inline constexpr std::size_t kEffectCount = 81;
 
 struct EffectDef {
     Quantity quantity;
@@ -28,13 +28,19 @@ struct EffectDef {
 inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Count, EffectOp::Root, 0.0f, 82u, kNoCond, kPerNone},  // web_root: первые 0.65 с тело в паутине не ходит
     EffectDef{Quantity::Speed, EffectOp::Pct, -0.46f, 525u, kNoCond, kPerNone},  // web: бег 6.12 × 0.54 = 3.30 м/с < паупсины 4.0 — не уйдёшь
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // fleet: перк: ранги перемножаются
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // fleet: перк
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // fleet_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // fleet_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.15f, 0u, kNoCond, kPerNone},  // steady_aim: перк
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.15f, 0u, kNoCond, kPerNone},  // steady_aim_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.15f, 0u, kNoCond, kPerNone},  // steady_aim_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
     EffectDef{Quantity::Speed, EffectOp::Pct, -0.35f, 325u, kNoCond, kPerNone},  // black_slime: бег 6.12 × 0.65 = 3.98 м/с > слизня 1.0 (шаг 3.06 → 1.99 м/с); 2.6 с < цикла 3.1+0.55 с
     EffectDef{Quantity::Spread, EffectOp::Pct, 0.55f, 350u, kNoCond, kPerNone},  // clause_scatter: разброс ×1.55 (АК 0.090 → 0.140 ≈ ППШ 0.150); 2.8 с < цикла 2.35+0.80 с
     EffectDef{Quantity::Speed, EffectOp::Pct, -0.25f, 375u, kNoCond, kPerNone},  // idol_burden: бег 6.12 × 0.75 = 4.59 м/с (рывок в мёртвую зону < 4.7 м режется на четверть); 3.0 с < 2.9+1.12 с
     EffectDef{Quantity::Spread, EffectOp::Pct, 0.8f, 375u, kNoCond, kPerNone},  // idol_tremor: разброс ×1.80 (АК 0.090 → 0.162 > ППШ 0.150) при замахе 1.12 с; 3.0 с < цикла 4.02 с
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // swim: перк: в воде по пояс и глубже шаг на четверть быстрее
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // swim_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // swim_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
     EffectDef{Quantity::Hp, EffectOp::Bar, -6.0f, 0u, kNoCond, kPerNone},  // toxin: испорченная еда: урон при употреблении дверью apply_damage
     EffectDef{Quantity::Sleep, EffectOp::Bar, 10.0f, 0u, kNoCond, kPerNone},  // stim_wake: энергетик: сна прибавляется сразу
     EffectDef{Quantity::Water, EffectOp::Bar, -16.0f, 0u, kNoCond, kPerNone},  // pill_thirst: снотворное сушит
@@ -60,31 +66,46 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Spread, EffectOp::Pct, 0.75f, 625u, 20, kPerNone},  // gas_blur: газ сбивает прицел на +75% телу без противогаза ИП-4
     EffectDef{Quantity::Spread, EffectOp::Pct, 0.35f, 500u, 20, kPerNone},  // smoke_cough: дым мешает целиться (+35% разброса) без противогаза ИП-4
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.12f, 0u, 21, kPerNone},  // gasmask_seal: стоячий эффект надетого противогаза ИП-4: ровное дыхание снижает расход запасов
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.12f, 0u, 21, kPerNone},  // gasmask_seal_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.12f, 0u, 21, kPerNone},  // gasmask_seal_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
     EffectDef{Quantity::Force, EffectOp::Pct, 0.15f, 0u, 22, kPerNone},  // chem_suit_brace: стоячий эффект брони ликвидатора: +15% к силе ног и хвата
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.15f, 0u, 22, kPerNone},  // chem_suit_brace_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.15f, 0u, 22, kPerNone},  // chem_suit_brace_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.1f, 1250u, kNoCond, kPerNone},  // antispore_clear: противоспоровый ингалятор: +10% скорости хода на 10 с
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 1875u, kNoCond, kPerNone},  // stim_focus: боевой фокус на 15 с: -20% разброса
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.15f, 1875u, kNoCond, kPerNone},  // stim_rush: ускорение хода на +15% на 15 с
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.2f, 1500u, kNoCond, kPerNone},  // adrenaline_melee: усиленный замах +20% на 12 с
     EffectDef{Quantity::Xp, EffectOp::Pct, 0.25f, 2500u, kNoCond, kPerNone},  // field_insight: +25% к опыту за деяния на 20 с (читает deed_xp_step через body_quantity)
     EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.06f, 0u, kNoCond, kPerNone},  // iron_constitution: перк: +6% к максимуму здоровья
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.06f, 0u, kNoCond, kPerNone},  // iron_constitution_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.08f, 0u, 28, kPerNone},  // hermetic_fortitude: перк: +8% к запасу здоровья внутри гермозоны
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // cold_mind: перк: +8% к запасу ПСИ
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.12f, 0u, 29, kPerNone},  // siren_composure: перк: +12% к запасу ПСИ во время активного самосбора
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.12f, 0u, 29, kPerNone},  // siren_composure_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.12f, 0u, 38, kPerNone},  // wrench_swing: перк: +12% урона в ближнем бою с гаечным ключом в руках
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.12f, 0u, 38, kPerNone},  // wrench_swing_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.12f, 0u, 39, kPerNone},  // crowbar_leverage: перк: +12% урона в ближнем бою с ломом в руках
     EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.1f, 0u, kNoCond, kPerNone},  // heavy_blow_rhythm: перк: ускорение отката тяжёлого оружия (1/1.10)
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.06f, 0u, kNoCond, kPerNone},  // quick_hands: перк: ускорение отката удара и выстрела (1/1.06)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.06f, 0u, kNoCond, kPerNone},  // quick_hands_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.08f, 0u, 28, kPerNone},  // guard_cadence: перк: ускорение темпа удара и огня в гермозоне (1/1.08)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.08f, 0u, 28, kPerNone},  // guard_cadence_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // pack_mule: перк: +8% к переносимому весу
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // pack_mule_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // pack_mule_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
     EffectDef{Quantity::Force, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // siphon_grip: перк: +8% к силе ног и хвата
     EffectDef{Quantity::Force, EffectOp::Pct, 0.12f, 0u, 39, kPerNone},  // crowbar_brace: перк: +12% к силе хвата и толчка с ломом в руках
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.07f, 0u, kNoCond, kPerNone},  // ration_discipline: перк: снижение расхода еды и воды (1/1.07)
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.12f, 0u, 41, kPerNone},  // medbay_care: перк: снижение расхода запасов в комнате медпоста (1/1.12)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.12f, 0u, 41, kPerNone},  // medbay_care_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Xp, EffectOp::Pct, 0.1f, 0u, 40, kPerNone},  // workshop_knack: перк: +10% к опыту в комнате мастерской или у станка
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.1f, 0u, 40, kPerNone},  // workshop_knack_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Xp, EffectOp::Pct, 0.06f, 0u, kNoCond, kPerNone},  // field_study: перк: +6% к опыту за деяния
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.07f, 0u, 37, kPerNone},  // lantern_step: перк: +7% к скорости хода с фонариком в слоте инструмента
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.07f, 0u, 37, kPerNone},  // lantern_step_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.1f, 0u, 36, kPerNone},  // siren_sprint: перк: +10% к скорости хода при предупреждении самосбора
     EffectDef{Quantity::Spread, EffectOp::Inv, 0.12f, 0u, 26, kPerNone},  // smoke_aim: перк: снижение разброса в дыму (1/1.12)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.12f, 0u, 26, kPerNone},  // smoke_aim_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.14f, 0u, 24, kPerNone},  // gas_endurance: перк: снижение расхода запасов в удушливом газе (1/1.14)
 }};
 
@@ -92,12 +113,18 @@ inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
     "web_root",
     "web",
     "fleet",
+    "fleet_2",
+    "fleet_3",
     "steady_aim",
+    "steady_aim_2",
+    "steady_aim_3",
     "black_slime",
     "clause_scatter",
     "idol_burden",
     "idol_tremor",
     "swim",
+    "swim_2",
+    "swim_3",
     "toxin",
     "stim_wake",
     "pill_thirst",
@@ -123,31 +150,46 @@ inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
     "gas_blur",
     "smoke_cough",
     "gasmask_seal",
+    "gasmask_seal_2",
+    "gasmask_seal_3",
     "chem_suit_brace",
+    "chem_suit_brace_2",
+    "chem_suit_brace_3",
     "antispore_clear",
     "stim_focus",
     "stim_rush",
     "adrenaline_melee",
     "field_insight",
     "iron_constitution",
+    "iron_constitution_2",
     "hermetic_fortitude",
     "cold_mind",
     "siren_composure",
+    "siren_composure_2",
     "wrench_swing",
+    "wrench_swing_2",
     "crowbar_leverage",
     "heavy_blow_rhythm",
     "quick_hands",
+    "quick_hands_2",
     "guard_cadence",
+    "guard_cadence_2",
     "pack_mule",
+    "pack_mule_2",
+    "pack_mule_3",
     "siphon_grip",
     "crowbar_brace",
     "ration_discipline",
     "medbay_care",
+    "medbay_care_2",
     "workshop_knack",
+    "workshop_knack_2",
     "field_study",
     "lantern_step",
+    "lantern_step_2",
     "siren_sprint",
     "smoke_aim",
+    "smoke_aim_2",
     "gas_endurance",
 }};
 
@@ -155,12 +197,18 @@ inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
     "Паутина: корень",
     "Паутина",
     "Быстрые ноги",
+    "Быстрые ноги 2",
+    "Быстрые ноги 3",
     "Твёрдая рука",
+    "Твёрдая рука 2",
+    "Твёрдая рука 3",
     "Вязкая слизь",
     "Сбой параграфа",
     "Казённое оцепенение",
     "Канцелярский сбой",
     "Пловец",
+    "Пловец 2",
+    "Пловец 3",
     "Отравление",
     "Бодрость",
     "Сухость во рту",
@@ -186,31 +234,46 @@ inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
     "Резь в глазах",
     "Задымление",
     "Изоляция ИП-4",
+    "Изоляция ИП-4 2",
+    "Изоляция ИП-4 3",
     "Упор химкостюма",
+    "Упор химкостюма 2",
+    "Упор химкостюма 3",
     "Чистые лёгкие",
     "Стимулятор: фокус",
     "Стимулятор: рывок",
     "Прилив сил",
     "Полевой навык",
     "Крепкая закалка",
+    "Крепкая закалка 2",
     "Покой за гермой",
     "Трезвый рассудок",
     "Выдержка под сиреной",
+    "Выдержка под сиреной 2",
     "Удар ключом",
+    "Удар ключом 2",
     "Рычаг лома",
     "Ритм тяжёлого удара",
     "Ловкие руки",
+    "Ловкие руки 2",
     "Строевая отсечка",
+    "Строевая отсечка 2",
     "Привычная ноша",
+    "Привычная ноша 2",
+    "Привычная ноша 3",
     "Хват слесаря",
     "Упор проходчика",
     "Берёженый паёк",
     "Медпунктная экономия",
+    "Медпунктная экономия 2",
     "Сметка мастера",
+    "Сметка мастера 2",
     "Записная книжка",
     "Шаг по лучу",
+    "Шаг по лучу 2",
     "Рывок по сирене",
     "Прицел сквозь дым",
+    "Прицел сквозь дым 2",
     "Задержка в газе",
 }};
 

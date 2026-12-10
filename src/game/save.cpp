@@ -615,8 +615,8 @@ constexpr std::size_t kPoolRpgRowWire =
 constexpr std::size_t kPoolNeedsOff = 18u + kPoolRpgRowWire + 4u;
 constexpr std::size_t kPoolInvOff = kPoolNeedsOff + kNeedsWire;
 constexpr std::size_t kPoolRowWire = kPoolInvOff + kInventoryWire;
-static_assert(kPoolNeedsOff == 54u && kPoolInvOff == 79u &&
-              kPoolRowWire == 591u);
+static_assert(kPoolNeedsOff == 86u && kPoolInvOff == 111u &&
+              kPoolRowWire == 623u);
 
 bool parse_pool_blob_header(const std::vector<std::uint8_t>& blob,
                             std::uint32_t& countOut, std::size_t& strideOut) {

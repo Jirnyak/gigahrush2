@@ -2706,7 +2706,7 @@ void fuzz_corruption_and_truncation_gates() {
             err != SaveError::BadMagic)
             ++runHdrFails;
     }
-    const std::uint32_t badVers[] = {0u, 45u, 48u, 0xFFFFFFFFu};
+    const std::uint32_t badVers[] = {0u, 45u, kSaveVersion + 1u, 0xFFFFFFFFu};
     for (std::uint32_t v : badVers) {
         std::vector<std::uint8_t> bad = raw;
         poke_u32(bad, kOffVersion, v);

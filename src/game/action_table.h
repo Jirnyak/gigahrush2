@@ -294,12 +294,12 @@ inline constexpr EffectId kActionEffects[kActionCount][kActionEffectsMax] = {
     {kNoEffect, kNoEffect, kNoEffect},  // sip: —
     {kNoEffect, kNoEffect, kNoEffect},  // relief: —
     {0, 1, kNoEffect},  // spit_web: web_root, web
-    {4, kNoEffect, kNoEffect},  // spit_slime: black_slime
-    {5, kNoEffect, kNoEffect},  // shot_clause: clause_scatter
-    {6, 7, kNoEffect},  // shot_idol: idol_burden, idol_tremor
-    {4, kNoEffect, kNoEffect},  // maul_slime: black_slime
-    {5, kNoEffect, kNoEffect},  // maul_clause: clause_scatter
-    {6, 7, kNoEffect},  // maul_idol: idol_burden, idol_tremor
+    {8, kNoEffect, kNoEffect},  // spit_slime: black_slime
+    {9, kNoEffect, kNoEffect},  // shot_clause: clause_scatter
+    {10, 11, kNoEffect},  // shot_idol: idol_burden, idol_tremor
+    {8, kNoEffect, kNoEffect},  // maul_slime: black_slime
+    {9, kNoEffect, kNoEffect},  // maul_clause: clause_scatter
+    {10, 11, kNoEffect},  // maul_idol: idol_burden, idol_tremor
     {kNoEffect, kNoEffect, kNoEffect},  // heal: —
 };
 

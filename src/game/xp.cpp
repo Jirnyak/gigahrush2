@@ -43,9 +43,9 @@ XpTick deed_xp_step(Registry& reg, NpcPool& pool, const EventBus& bus) {
         if (effectiveBase == 0u) continue;
         const NpcRef* ref = reg.try_get<NpcRef>(actor);
         const bool row = ref != nullptr && pool.valid(ref->id);
-        const XpAward a = row ? award_xp(*sheet, effectiveBase, &pool.hp(ref->id),
-                                         &pool.max_hp(ref->id))
-                              : award_xp(*sheet, effectiveBase);
+        const XpAward a = row ? award_granted(*sheet, effectiveBase, &pool.hp(ref->id),
+                                              &pool.max_hp(ref->id))
+                              : award_granted(*sheet, effectiveBase);
         ++out.awarded;
         out.xp += effectiveBase;
         out.levels += a.levelsGained;

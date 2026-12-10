@@ -6901,10 +6901,13 @@ int main(int argc, char** argv) {
                             ++bodies;
                             for (std::size_t a = 0; a < game::kAttrCount; ++a)
                                 attrSum[a] += rs.attr[a];
-                            hpSum += game::max_hp(rs);
-                            psiSum += game::max_psi(rs);
-                            carrySum += game::carry_capacity_g(rs) / 1000.0;
-                            forceSum += game::body_strength(rs);
+                            hpSum += game::body_max_hp(reg, pe, simTick);
+                            psiSum += game::body_max_psi(reg, pe, simTick);
+                            carrySum += game::carry_capacity_g(game::body_quantity(
+                                            reg, pe, game::Quantity::Carry, simTick)) /
+                                        1000.0;
+                            forceSum += game::body_quantity(reg, pe, game::Quantity::Force,
+                                                            simTick);
                         }
                         const double n = bodies ? static_cast<double>(bodies) : 1.0;
                         char attrRow[160];
@@ -7108,11 +7111,10 @@ int main(int argc, char** argv) {
                         sleep = nd.sleep;
                         water = nd.water;
                         food = nd.food;
-                        const game::RpgStats* rs = reg.try_get<game::RpgStats>(player);
                         const std::uint32_t carriedG =
                             game::inventory_mass_g(pool.inventory(snr->id));
-                        const std::uint32_t capG =
-                            game::carry_capacity_g(rs != nullptr ? *rs : game::RpgStats{});
+                        const std::uint32_t capG = game::carry_capacity_g(
+                            game::body_quantity(reg, player, game::Quantity::Carry, simTick));
                         loadX = game::encumbrance_of(carriedG, capG).speedScale;
                         carriedKg = static_cast<float>(carriedG) * 0.001f;
                         capKg = static_cast<float>(capG) * 0.001f;
@@ -7124,7 +7126,7 @@ int main(int argc, char** argv) {
                         stderr,
                         "[shag] t=%llu хотел %u/%d тиков %s | v факт %.2f (мин %.2f) / "
                         "замысел %.2f м/с | подъём %u, удар %u тиков | темп %.2f = "
-                        "нужды×%.2f · ноша×%.2f · рост·скорость×%.2f | эфф×%.2f, доля "
+                        "нужды×%.2f · ноша×%.2f · рост×%.2f | лист·эфф×%.2f, доля "
                         "бега %.2f | сон %.0f вода %.0f еда %.0f | груз %.1f/%.1f кг\n",
                         static_cast<unsigned long long>(simTick), shag.wish, kSimHz,
                         sc != nullptr && sc->run ? "бег" : "шаг", shag.vSum / n,
@@ -8836,7 +8838,7 @@ int main(int argc, char** argv) {
                                             rs->attr[a]);
                     ImGui::Text("%s%s", sheetRow,
                                 rs->attrPoints > 0 ? "   [+pts: console attr]" : "");
-                    ImGui::Text("PSI %u / %u", rs->psi, game::max_psi(*rs));
+                    ImGui::Text("PSI %u / %u", rs->psi, game::body_max_psi(reg, player, simTick));
                     ImGui::Text("PERKS %u%s", game::perks_taken(*rs),
                                 game::perk_points(*rs) > 0 ? "   [+perk: console perk]" : "");
                 }
@@ -8883,8 +8885,8 @@ int main(int argc, char** argv) {
                         if (const auto* rsHud =
                                 reg.try_get<game::RpgStats>(player)) {
                             const std::int16_t scaled = game::melee_damage(
-                                *rsHud, wpn,
-                                static_cast<std::int16_t>(md->dmg));
+                                *rsHud, wpn, static_cast<std::int16_t>(md->dmg),
+                                game::body_e3(reg, player, game::Quantity::Melee, simTick));
                             shownDmg = static_cast<std::uint16_t>(
                                 scaled > 1 ? scaled : std::int16_t{1});
                         }
@@ -8933,7 +8935,8 @@ int main(int argc, char** argv) {
                                 reg.all_of<game::RpgStats>(player)
                                     ? reg.get<game::RpgStats>(player)
                                     : game::RpgStats{};
-                            const std::uint32_t capG = game::carry_capacity_g(rs);
+                            const std::uint32_t capG = game::carry_capacity_g(
+                                game::body_quantity(reg, player, game::Quantity::Carry, simTick));
                             const game::EncumbranceEffect ee =
                                 game::encumbrance_of(heldG, capG);
                             ImGui::Text(
@@ -9432,9 +9435,7 @@ int main(int argc, char** argv) {
                     invUi, policy, pinv, &peq,
                     game::inventory_mass_g(pinv),
                     game::carry_capacity_g(
-                        reg.all_of<game::RpgStats>(player)
-                            ? reg.get<game::RpgStats>(player)
-                            : game::RpgStats{}),
+                        game::body_quantity(reg, player, game::Quantity::Carry, simTick)),
                     twoSided ? &side : nullptr);
                 if (lootIsBarter && npcInv && consoleCtx.dealVerb != game::DealVerb::None) {
                     const game::DealVerb dv = consoleCtx.dealVerb;

@@ -80,7 +80,7 @@
 ### 5. RPG & 8-Attribute System ($2^3$ Power-of-Two Storage)
 - **Baseline (Level 0):** 8 attribute points, 1 perk point. Base HP = 100, Base Psi = 100 (`kBaseHp`/`kBasePsi`, [src/game/rpg.h](src/game/rpg.h) — the pool is symmetric with HP).
 - **Leveling:** Each level grants +1 Attribute Point. Every 2nd level grants +1 Perk Point.
-- **8 Attributes** — built 2026-12-05: `enum class Attr { Str, Agi, Int, Cha, Wil, End, Vit, Spd }`, `RpgStats.attr[8]` (one u64 word; the sheet is 32 B, both held by `GIGA_PO2` in [src/game/rpg.h](src/game/rpg.h)), stored in `NpcPool::rpg_`; console `attr [name]`. Laws are rows of [data/effects.csv](data/effects.csv) with a `per` attribute (×(1 + v·points) or ×1/(1 + v·points)), folded by `sheet_quantity` in [src/game/rpg.cpp](src/game/rpg.cpp); the `[законы]` log line prints them per attribute:
+- **8 Attributes** — built 2026-12-05: `enum class Attr { Str, Agi, Int, Cha, Wil, End, Vit, Spd }`, `RpgStats.attr[8]` (one u64 word; the sheet is 64 B with a 384-bit perk mask, both held by `GIGA_PO2` in [src/game/rpg.h](src/game/rpg.h)), stored in `NpcPool::rpg_`; console `attr [name]`. Laws are rows of [data/effects.csv](data/effects.csv) with a `per` attribute (×(1 + v·points) or ×1/(1 + v·points)), folded by `sheet_laws` in [src/game/rpg.cpp](src/game/rpg.cpp); a body reads every quantity as laws × its effects through one door `body_quantity` ([src/game/effect.cpp](src/game/effect.cpp)), each effect once; the `[законы]` log line prints them per attribute:
   1. **Strength (Сила):** melee damage +1%, heavy-weapon speed, body force (legs/grip, 1 + str/16), carry weight +4 kg.
   2. **Agility (Ловкость):** attack cooldown, ranged spread.
   3. **Intelligence (Интеллект):** XP gain +8%; psi damage when psi damage exists.

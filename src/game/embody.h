@@ -46,9 +46,8 @@ float body_mass_kg(std::uint16_t height_mm);
 
 float body_walk_scale(std::uint16_t height_mm, float gravityMps2);
 
-float body_strength(const RpgStats& sheet);
 
-void body_forces(Climb& c, float bodyKg, const RpgStats& sheet);
+void body_forces(Climb& c, float bodyKg, float strength);
 
 // The eye height for a body of this stature (world units above Transform::pos).
 // Eyes sit a little below the crown; whoever holds the camera sees from here.

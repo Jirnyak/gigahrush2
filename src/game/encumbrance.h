@@ -30,8 +30,7 @@ struct EncumbranceEffect {
 EncumbranceEffect encumbrance_of(std::uint32_t carriedG, std::uint32_t capacityG);
 
 // незасеянная строка нужд — темп 1: иначе её нули читались бы голодом, жаждой и изнеможением сразу
-float body_pace(const Needs& needs, const EncumbranceEffect& load,
-                const RpgStats& sheet, float walkScale);
+float body_pace(const Needs& needs, const EncumbranceEffect& load, float walkScale);
 
 float body_run_share(const Needs& needs);
 

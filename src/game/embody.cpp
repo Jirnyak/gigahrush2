@@ -49,15 +49,10 @@ float body_walk_scale(std::uint16_t height_mm, float gravityMps2) {
                      static_cast<float>(kDefaultHeightMm) * (gravityMps2 / g0));
 }
 
-float body_strength(const RpgStats& sheet) {
-    return sheet_quantity(sheet, Quantity::Force);
-}
-
-void body_forces(Climb& c, float bodyKg, const RpgStats& sheet) {
+void body_forces(Climb& c, float bodyKg, float strength) {
     const float weight0 = bodyKg * length(GravityField{}.global);
-    const float str = body_strength(sheet);
-    c.legs = kHumanLegsOfWeight * weight0 * str;
-    c.grip = kHumanGripOfWeight * weight0 * str;
+    c.legs = kHumanLegsOfWeight * weight0 * strength;
+    c.grip = kHumanGripOfWeight * weight0 * strength;
 }
 
 Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
@@ -80,7 +75,8 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     reg.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
     reg.emplace<Jump>(e, Jump{});
     Climb climb;
-    body_forces(climb, body_mass_kg(pool.height_mm(id)), pool.rpg(id));
+    body_forces(climb, body_mass_kg(pool.height_mm(id)),
+                sheet_quantity(pool.rpg(id), Quantity::Force));
     reg.emplace<Climb>(e, climb);
 
     reg.emplace<RpgStats>(e, pool.rpg(id));
@@ -133,8 +129,11 @@ void fold_back(Registry& reg, NpcPool& pool, const NpcRef& ref, Entity e) {
             pool.cy(id) = cell_of_body(tr->pos.y);
             pool.cz(id) = cell_of_body(tr->pos.z);
         }
-        if (const RpgStats* rs = reg.try_get<const RpgStats>(e))
+        if (const RpgStats* rs = reg.try_get<const RpgStats>(e)) {
             pool.rpg(id) = *rs;
+            pool.max_hp(id) = static_cast<std::int16_t>(max_hp(*rs));
+            if (pool.hp(id) > pool.max_hp(id)) pool.hp(id) = pool.max_hp(id);
+        }
         pool.set_embodied(id, false);
         pool.set_player(id, false);
     }

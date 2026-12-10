@@ -65,27 +65,28 @@ static void test_rpg_derived() {
 
     r = fresh_rpg(1);
     r.attr[static_cast<std::size_t>(Attr::Str)] = 10;
-    CHECK(heavy_cooldown_e3(r, kHeavyWeaponCooldownMs - 1) == 1000);
-    CHECK(heavy_cooldown_e3(r, kHeavyWeaponCooldownMs) == sheet_e3(r, Quantity::Heavycooldown));
+    const std::uint16_t heavyE3 = sheet_e3(r, Quantity::Heavycooldown);
+    CHECK(heavy_cooldown_e3(heavyE3, kHeavyWeaponCooldownMs - 1) == 1000);
+    CHECK(heavy_cooldown_e3(heavyE3, kHeavyWeaponCooldownMs) == heavyE3);
 }
 
 static void test_rpg_melee_and_psi() {
     RpgStats r = fresh_rpg(1);
-    CHECK(melee_damage(r, kInvalidItem, 999) == 1);      // bare hands at level 1: 1, not 999
-    CHECK(melee_damage(r, item_of_row(1), 25) == 25);      // armed at level 1: no level bonus
+    CHECK(melee_damage(r, kInvalidItem, 999, sheet_e3(r, Quantity::Melee)) == 1);      // bare hands at level 1: 1, not 999
+    CHECK(melee_damage(r, item_of_row(1), 25, sheet_e3(r, Quantity::Melee)) == 25);      // armed at level 1: no level bonus
 
     r = fresh_rpg(10);
-    CHECK(melee_damage(r, kInvalidItem, 999) == 10);     // bare hands: the level
-    CHECK(melee_damage(r, item_of_row(1), 25) == 34);      // 25 + 9
+    CHECK(melee_damage(r, kInvalidItem, 999, sheet_e3(r, Quantity::Melee)) == 10);     // bare hands: the level
+    CHECK(melee_damage(r, item_of_row(1), 25, sheet_e3(r, Quantity::Melee)) == 34);      // 25 + 9
 
     // STR then multiplies whichever branch produced the base.
     r.attr[static_cast<std::size_t>(Attr::Str)] = 20;   // x1.20
-    CHECK(melee_damage(r, item_of_row(1), 25) == 41);      // round(34 * 1.20) = 40.8 -> 41
-    CHECK(melee_damage(r, kInvalidItem, 0) == 12);       // round(10 * 1.20)
+    CHECK(melee_damage(r, item_of_row(1), 25, sheet_e3(r, Quantity::Melee)) == 41);      // round(34 * 1.20) = 40.8 -> 41
+    CHECK(melee_damage(r, kInvalidItem, 0, sheet_e3(r, Quantity::Melee)) == 12);       // round(10 * 1.20)
 
     // A zero-damage weapon still gets the level bonus, and never goes negative.
     r = fresh_rpg(5);
-    CHECK(melee_damage(r, item_of_row(1), 0) == 4);
+    CHECK(melee_damage(r, item_of_row(1), 0, sheet_e3(r, Quantity::Melee)) == 4);
 
 }
 
@@ -688,11 +689,13 @@ static void test_rpg_combat_wire() {
         const MeleeDef& fist = unarmed_melee();
         // weaponId 0 = bare hands sentinel — same as combat.cpp heldWeapon default.
         const std::int16_t expectDmg =
-            melee_damage(rs, kInvalidItem, static_cast<std::int16_t>(fist.dmg));
+            melee_damage(rs, kInvalidItem, static_cast<std::int16_t>(fist.dmg),
+                         sheet_e3(rs, Quantity::Melee));
         // Fists CD is 340 < kHeavyWeaponCooldownMs (650) → STR heavy mult = 1000.
         // Only AGI shortens the swing.
         const std::uint32_t agiE3 = sheet_e3(rs, Quantity::Cooldown);
-        const std::uint32_t strE3 = heavy_cooldown_e3(rs, fist.cooldownMs);
+        const std::uint32_t strE3 =
+            heavy_cooldown_e3(sheet_e3(rs, Quantity::Heavycooldown), fist.cooldownMs);
         CHECK(strE3 == 1000u);   // light weapon gate
         const std::uint32_t expectCd =
             (static_cast<std::uint32_t>(fist.cooldownMs) * agiE3 * strE3) /
@@ -1138,14 +1141,13 @@ static void test_pace_one_door_for_every_body() {
     const float loadScale =
         encumbrance_of(inventory_mass_g(pool.inventory(ta)), cap).speedScale;
     const float wantA = needs_speed_scale(na) * loadScale *
-                        (static_cast<float>(sheet_e3(sa, Quantity::Speed)) / 1000.0f) *
                         body_walk_scale(pool.height_mm(ta),
                                         length(GravityField{}.global));
     const Climb& ca = reg.get<Climb>(a);
     const Climb& cb = reg.get<Climb>(b);
     CHECK(loadScale < 1.0f);                       // перегруз и правда режет
     CHECK(std::fabs(ca.pace - wantA) < 1e-5f);
-    CHECK(ca.pace < 0.5f);                         // сон ×0.5 × ноша × 1.10
+    CHECK(ca.pace < 0.5f);                         // сон ×0.5 × ноша
     CHECK(cb.pace == 1.0f);                        // незасеянная строка — норма
     // Сила 16 — вдвое сильнее ноги и хват (на кг тела); ношу несёт выносливость.
     const float g0 = length(GravityField{}.global);
@@ -1164,9 +1166,10 @@ static void test_pace_one_door_for_every_body() {
     (void)guide_step(reg, ZoneNav{}, 0, tick, nullptr, nullptr);
     const float va = length(reg.get<Velocity>(a).v);
     const float vb = length(reg.get<Velocity>(b).v);
-    CHECK(std::fabs(va - kWalkSpeedMps * ca.pace) < 1e-4f);
+    CHECK(std::fabs(va - kWalkSpeedMps * ca.pace * sheet_quantity(sa, Quantity::Speed)) < 1e-4f);
     CHECK(std::fabs(vb - kWalkSpeedMps) < 1e-4f);
-    CHECK(std::fabs(reg.get<Climb>(a).drive - kWalkSpeedMps * ca.pace) < 1e-4f);
+    CHECK(std::fabs(reg.get<Climb>(a).drive -
+                    kWalkSpeedMps * ca.pace * sheet_quantity(sa, Quantity::Speed)) < 1e-4f);
 
     PerkId fast = kNoPerk;
     for (PerkId p = 0; p < kPerkCount && fast == kNoPerk; ++p)
@@ -1176,7 +1179,7 @@ static void test_pace_one_door_for_every_body() {
                 fast = p;
     CHECK(fast != kNoPerk);
     if (fast != kNoPerk) {
-        float want = 1.0f;
+        float want = sheet_quantity(sa, Quantity::Speed);
         for (const EffectId id : kPerkTable[fast].effects)
             if (id < kEffectCount && kEffectTable[id].quantity == Quantity::Speed)
                 want *= 1.0f + kEffectTable[id].value;

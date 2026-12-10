@@ -39,8 +39,8 @@ std::uint32_t xp_for_level(std::uint8_t level);
 
 std::uint8_t clamp_rpg_level(int level);
 
-// 128 бит: десятки перков с рангами по 2–3 — 60–120 строк perks.csv
-inline constexpr std::size_t kPerkWords = 4;
+// 12 слов: лист ровно 64 Б (16 Б шапки + 48 Б маски) — степень двойки без пустых байт
+inline constexpr std::size_t kPerkWords = 12;
 
 struct RpgStats {
     std::uint32_t xp = 0;          // 0  toward the NEXT level, not cumulative
@@ -50,7 +50,7 @@ struct RpgStats {
     std::uint8_t attr[kAttrCount] = {};  // 8  восемь байт со смещения 8 — одно слово u64
     std::uint32_t perks[kPerkWords] = {};
 };
-static_assert(sizeof(RpgStats) == 32, "RpgStats must stay a tight POD");
+static_assert(sizeof(RpgStats) == 64, "RpgStats must stay a tight POD");
 GIGA_PO2(sizeof(RpgStats));
 static_assert(kPerkCount <= kPerkWords * 32);
 
@@ -82,10 +82,22 @@ static_assert(std::is_trivially_copyable_v<RpgStats>);
 
 static_assert(kPerNone >= kAttrCount);
 
+struct EffectMask {
+    std::uint64_t bits[(kEffectCount + 63) / 64] = {};
+};
+inline void effect_mask_add(EffectMask& m, EffectId id) {
+    if (id < kEffectCount) m.bits[id >> 6] |= std::uint64_t{1} << (id & 63u);
+}
+void perk_effects(const RpgStats& r, EffectMask& m);
+float effect_factor(EffectId id, Quantity q);
+
+float sheet_laws(const RpgStats& r, Quantity q);
 float sheet_quantity(const RpgStats& r, Quantity q);
+std::uint16_t quantity_e3(float k);
 std::uint16_t sheet_e3(const RpgStats& r, Quantity q);
 
 inline constexpr std::uint32_t kCarryBaseG = 64000;
+std::uint32_t carry_capacity_g(float carryQ);
 std::uint32_t carry_capacity_g(const RpgStats& r);
 
 // Base + per-level linear growth, straight from the reference constants.
@@ -98,9 +110,11 @@ inline constexpr std::uint16_t kPsiPerLevel = 1;
 std::uint16_t level_hp(std::uint8_t level);
 std::uint16_t level_psi(std::uint8_t level);
 
+std::uint16_t hp_ceiling(std::uint8_t level, float hpmaxQ);
+std::uint16_t psi_ceiling(std::uint8_t level, float psimaxQ);
 std::uint16_t max_hp(const RpgStats& r);
 std::uint16_t max_psi(const RpgStats& r);
-void psi_add(RpgStats& r, int delta);
+void psi_add(RpgStats& r, int delta, std::uint16_t cap);
 
 RpgStats fresh_rpg(std::uint8_t level = 1);
 
@@ -109,10 +123,10 @@ std::uint64_t xp_total(const RpgStats& r);
 RpgStats random_rpg(std::uint8_t level, std::uint32_t seed);
 
 inline constexpr std::uint16_t kHeavyWeaponCooldownMs = 650;
-std::uint16_t heavy_cooldown_e3(const RpgStats& r, std::uint16_t baseCooldownMs);
+std::uint16_t heavy_cooldown_e3(std::uint16_t heavyE3, std::uint16_t baseCooldownMs);
 
 std::int16_t melee_damage(const RpgStats& r, ItemId weaponId,
-                          std::int16_t weaponDamage);
+                          std::int16_t weaponDamage, std::uint16_t meleeE3);
 
 std::uint32_t xp_for_monster_kill(MobKind kind, std::uint8_t monsterLevel);
 std::uint32_t xp_for_npc_kill(std::uint8_t npcLevel);
@@ -128,6 +142,8 @@ struct XpAward {
 
 XpAward award_xp(RpgStats& r, std::uint32_t amount,
                  std::int16_t* hp = nullptr, std::int16_t* maxHp = nullptr);
+XpAward award_granted(RpgStats& r, std::uint32_t granted,
+                      std::int16_t* hp = nullptr, std::int16_t* maxHp = nullptr);
 
 bool spend_attr_point(RpgStats& r, Attr a,
                       std::int16_t* hp = nullptr, std::int16_t* maxHp = nullptr);
