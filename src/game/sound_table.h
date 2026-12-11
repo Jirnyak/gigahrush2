@@ -8,12 +8,16 @@
 
 namespace giga::game {
 
-inline constexpr std::uint8_t kSoundCount = 13u;
+inline constexpr std::uint8_t kSoundCount = 17u;
 inline constexpr std::uint8_t kSoundPartialMax = 8u;
-inline constexpr std::uint8_t kSoundTakeMax = 4u;
+inline constexpr std::uint8_t kSoundTakeMax = 7u;
 
 enum class SoundRow : std::uint8_t {
     Shot,
+    Shot762x39,
+    Shot762x54r,
+    ShotShell,
+    ShotDoublebarrel,
     Blast,
     Step,
     Door,
@@ -53,7 +57,15 @@ struct SoundDef {
 
 inline constexpr SoundDef kSoundDefs[kSoundCount] = {
     // weapon_fire: выстрел ПМ 9×18: пик 158–159 дБ на 1 м сбоку от дульного среза (два замера), энергия за 100 мс ≈ пик − 33 дБА; калибры — своими строками
-    {"shot", 125.0f, 2800u, 1u, 0u, {}, 90.0f, 1.0f, 0.174f, 40.0f, 180u, 2u, {{1.0f, 0.24f, 80.0f}, {2.0f, 0.36f, 3.0f}}},
+    {"shot", 125.0f, 2800u, 1u, 4u, {"shots/9x18_01.wav", "shots/9x18_02.wav", "shots/9x18_03.wav", "shots/9x18_04.wav"}, 90.0f, 1.0f, 0.174f, 40.0f, 180u, 2u, {{1.0f, 0.24f, 80.0f}, {2.0f, 0.36f, 3.0f}}},
+    // weapon_fire: выстрел 7.62×39 (АК): заряд пороха 1.6 г против 0.25 г у ПМ — энергия дульной волны пропорциональна заряду, 125 + 10·lg(1.6/0.25) = 133 дБ
+    {"shot_762x39", 133.0f, 2800u, 1u, 7u, {"shots/762x39_01.wav", "shots/762x39_02.wav", "shots/762x39_03.wav", "shots/762x39_04.wav", "shots/762x39_05.wav", "shots/762x39_06.wav", "shots/762x39_07.wav"}, 90.0f, 1.0f, 0.174f, 40.0f, 180u, 2u, {{1.0f, 0.24f, 80.0f}, {2.0f, 0.36f, 3.0f}}},
+    // weapon_fire: выстрел 7.62×54R (винтовка): заряд 3.1 г — 125 + 10·lg(3.1/0.25) = 136 дБ
+    {"shot_762x54r", 136.0f, 2800u, 1u, 3u, {"shots/762x54r_01.wav", "shots/762x54r_02.wav", "shots/762x54r_03.wav"}, 90.0f, 1.0f, 0.174f, 40.0f, 180u, 2u, {{1.0f, 0.24f, 80.0f}, {2.0f, 0.36f, 3.0f}}},
+    // weapon_fire: выстрел дробью 12/70 из одного ствола: заряд пороха 2.0 г — 125 + 10·lg(2.0/0.25) = 134 дБ
+    {"shot_shell", 134.0f, 2800u, 1u, 2u, {"shots/shell_one_01.wav", "shots/shell_one_02.wav"}, 90.0f, 1.0f, 0.174f, 40.0f, 180u, 2u, {{1.0f, 0.24f, 80.0f}, {2.0f, 0.36f, 3.0f}}},
+    // weapon_fire: выстрел двустволки, один ствол за спуск (в файле один удар): тот же патрон 12/70 — 134 дБ
+    {"shot_doublebarrel", 134.0f, 2800u, 1u, 2u, {"shots/shell_double_01.wav", "shots/shell_double_02.wav"}, 90.0f, 1.0f, 0.174f, 40.0f, 180u, 2u, {{1.0f, 0.24f, 80.0f}, {2.0f, 0.36f, 3.0f}}},
     // explosion: РГД-5 (110 г ТНТ): 174 дБ пика на 5 м по Кинни — Грэму, энергия за 100 мс назад к 1 м по 1/r (ударная волна у заряда не 1/r)
     {"blast", 158.0f, 4000u, 8u, 0u, {}, 80.0f, 0.44f, 0.35f, 180.0f, 550u, 1u, {{1.0f, 0.7f, 250.0f}}},
     // footstep: шаг в обуви по бетону: оценка 50–70 дБА на 1 м, крадучись ~45, бег ~70; груз тела растит давление множителем

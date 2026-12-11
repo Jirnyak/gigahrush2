@@ -11,6 +11,7 @@
 #include "ecs/registry.h"
 #include "game/barter.h"
 #include "game/conversation.h"
+#include "game/sound_cue.h"
 #include "game/vendor.h"
 #include "game/container.h"
 #include "game/floor_crates.h"
@@ -131,7 +132,9 @@ inline std::uint32_t fire_hands(Registry& reg, NpcPool& pool, LayerId layer,
                              static_cast<std::uint8_t>((wantL ? 1u : 0u) |
                                                        (wantR ? 2u : 0u)));
     (void)look_step(reg, layer, steer_frame_of(nullptr), 0);
-    return ranged_step(reg, pool, layer, dt, tick, noise);
+    const std::uint32_t fired = ranged_step(reg, pool, layer, dt, tick);
+    if (noise != nullptr) (void)sound_cue_step(reg, layer, tick + 1u, *noise);
+    return fired;
 }
 
 inline std::uint32_t swing_hand(Registry& reg, NpcPool& pool, LayerId layer,

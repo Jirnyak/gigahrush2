@@ -12,7 +12,7 @@
 
 namespace giga::game {
 
-inline constexpr std::size_t kSoundCueCount = 8u;
+inline constexpr std::size_t kSoundCueCount = 21u;
 
 enum class CueFrom : std::uint8_t { Start, End };
 
@@ -26,9 +26,35 @@ struct SoundCue {
 inline constexpr std::size_t kSoundCueActions = 2u;
 static_assert(kSoundCueActions <= kActionCount, "sound_cue_table.h is stale against actions.csv");
 
-inline constexpr std::array<std::uint16_t, kSoundCueActions + 1> kSoundCueBegin = {0u, 2u, 8u};
+inline constexpr std::array<std::uint16_t, kSoundCueActions + 1> kSoundCueBegin = {0u, 15u, 21u};
 
 inline constexpr std::array<SoundCue, kSoundCueCount> kSoundCues = {{
+    // shoot *: выстрел — первый тик окна спуска; ствол без своих строк звучит ПМ
+    {0u, 0u, SoundRow::Shot, CueFrom::Start},
+    // shoot ak47: патрон 7.62×39
+    {4u, 0u, SoundRow::Shot762x39, CueFrom::Start},
+    // shoot eralashnikov_auto: патрон 7.62×39
+    {130u, 0u, SoundRow::Shot762x39, CueFrom::Start},
+    // shoot nosin_rifle: патрон 7.62×54R
+    {253u, 0u, SoundRow::Shot762x54r, CueFrom::Start},
+    // shoot moskvin_rifle: патрон 7.62×54R
+    {240u, 0u, SoundRow::Shot762x54r, CueFrom::Start},
+    // shoot tanev_svt40: патрон 7.62×54R
+    {402u, 0u, SoundRow::Shot762x54r, CueFrom::Start},
+    // shoot shotgun: дробь 12/70
+    {362u, 0u, SoundRow::ShotShell, CueFrom::Start},
+    // shoot toz_shotgun: дробь 12/70
+    {409u, 0u, SoundRow::ShotShell, CueFrom::Start},
+    // shoot chizh3_shotgun: дробь 12/70
+    {87u, 0u, SoundRow::ShotShell, CueFrom::Start},
+    // shoot rb91_auto_shotgun: дробь 12/70
+    {325u, 0u, SoundRow::ShotShell, CueFrom::Start},
+    // shoot granit4u_belt_shotgun: дробь 12/70
+    {169u, 0u, SoundRow::ShotShell, CueFrom::Start},
+    // shoot pushkin_shotgun: дробь 12/70
+    {309u, 0u, SoundRow::ShotShell, CueFrom::Start},
+    // shoot conscripts_doublebarrel: двустволка — один ствол за спуск
+    {100u, 0u, SoundRow::ShotDoublebarrel, CueFrom::Start},
     // shoot nosin_rifle: болтовая винтовка: стебель затвора назад после выстрела
     {253u, 450u, SoundRow::Bolt, CueFrom::Start},
     // shoot nosin_rifle: и вперёд — патрон дослан

@@ -1374,7 +1374,7 @@ ItemId loaded_gun(const Inventory& inv, const Equipped* eq) {
 }
 
 std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
-                          float dt, std::uint64_t tick, NoiseField* noise,
+                          float dt, std::uint64_t tick,
                           const GravityField* gravity, BoiTally* boi) {
     const GravityFrame gf = steer_frame_of(gravity);
     struct Shot {
@@ -1507,12 +1507,6 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                                      proj_speed_mps(def->projSpeedDmps), def->action,
                                      static_cast<LightId>(item_flight_light(def->ammo))});
             }
-
-            // ONE noise per trigger pull, not per pellet. [noise.h]
-            if (noise)
-                noise_publish(*noise, layer, tr.pos, sound_noise(SoundRow::Shot),
-                              noise_actor_token(static_cast<std::uint32_t>(
-                                  entt::to_integral(shooter))));
 
             ++pr.shots;
             ++fired;

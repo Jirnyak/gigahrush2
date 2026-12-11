@@ -2,6 +2,19 @@ action,item,sound,from,at_ms,note
 reload,,mag_out,start,150,любой ствол без своих строк: магазин вынут
 reload,,mag_in,end,300,"магазин вставлен — до контакта, который его набивает"
 reload,,bolt,end,0,затвор дослан — тик контакта окна
+shoot,,shot,start,0,"выстрел — первый тик окна спуска; ствол без своих строк звучит ПМ"
+shoot,ak47,shot_762x39,start,0,патрон 7.62×39
+shoot,eralashnikov_auto,shot_762x39,start,0,патрон 7.62×39
+shoot,nosin_rifle,shot_762x54r,start,0,патрон 7.62×54R
+shoot,moskvin_rifle,shot_762x54r,start,0,патрон 7.62×54R
+shoot,tanev_svt40,shot_762x54r,start,0,патрон 7.62×54R
+shoot,shotgun,shot_shell,start,0,дробь 12/70
+shoot,toz_shotgun,shot_shell,start,0,дробь 12/70
+shoot,chizh3_shotgun,shot_shell,start,0,дробь 12/70
+shoot,rb91_auto_shotgun,shot_shell,start,0,дробь 12/70
+shoot,granit4u_belt_shotgun,shot_shell,start,0,дробь 12/70
+shoot,pushkin_shotgun,shot_shell,start,0,дробь 12/70
+shoot,conscripts_doublebarrel,shot_doublebarrel,start,0,двустволка — один ствол за спуск
 shoot,nosin_rifle,bolt,start,450,болтовая винтовка: стебель затвора назад после выстрела
 shoot,nosin_rifle,bolt,start,700,и вперёд — патрон дослан
 reload,nosin_rifle,bolt,start,100,болтовая: затвор открыт под обойму

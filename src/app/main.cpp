@@ -8184,7 +8184,6 @@ int main(int argc, char** argv) {
                         static_cast<std::uint8_t>((handL ? 1u : 0u) |
                                                   (handR ? 2u : 0u)));
                 game::ranged_step(reg, pool, activeLayer, kSimDt, simTick,
-                                  &noiseField,
                                   &stack.layer(activeLayer).gravity(),
                                   &boiWindow);
                 game::hand_switch_step(reg, pool, simTick);

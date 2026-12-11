@@ -315,7 +315,6 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
 
 std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                           float dt, std::uint64_t tick,
-                          NoiseField* noise = nullptr,
                           const GravityField* gravity = nullptr,
                           BoiTally* boi = nullptr);
 
