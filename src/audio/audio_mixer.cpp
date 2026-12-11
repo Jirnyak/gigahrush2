@@ -91,8 +91,6 @@ void AudioMixer::clear_spatial_voices() {
 
 void AudioMixer::reset() {
     clear_spatial_voices();
-    geiger_.reset();
-    ambient_.reset();
 }
 
 int AudioMixer::active_voice_count() const {
@@ -373,18 +371,13 @@ void AudioMixer::mix_frames(float* outStereo, int numFrames,
     int done = 0;
     while (done < numFrames) {
         const int chunk = std::min(numFrames - done, kAudioBlockFrames);
-        geiger_.generate(geigerBuf_, chunk);
-        ambient_.generate(ambientBuf_, chunk);
         for (int n = 0; n < chunk; ++n) {
             if (hopPos_ == kBasisHop) {
                 render_hop();
                 hopPos_ = 0;
             }
-            const float centre = (geigerBuf_[n] * live_.geigerGain +
-                                  ambientBuf_[n] * live_.ambientGain) *
-                                 0.707f;
-            const float sumL = centre + hopL_[hopPos_] * live_.sfxGain;
-            const float sumR = centre + hopR_[hopPos_] * live_.sfxGain;
+            const float sumL = hopL_[hopPos_] * live_.sfxGain;
+            const float sumR = hopR_[hopPos_] * live_.sfxGain;
             ++hopPos_;
             outStereo[(done + n) * 2 + 0] = master_limiter(sumL * live_.masterGain);
             outStereo[(done + n) * 2 + 1] = master_limiter(sumR * live_.masterGain);

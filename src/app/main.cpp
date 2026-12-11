@@ -10601,12 +10601,6 @@ int main(int argc, char** argv) {
                     reg.valid(player);
                 if (!worldAudioLive) audioSys.stop_spatial();
                 static const game::NoiseField kSilentNoise{};
-                const Field<float>* adanger =
-                    worldAudioLive
-                        ? stack.layer(activeLayer)
-                              .fields()
-                              .find<float>(kDangerField)
-                        : nullptr;
                 const World& aworld = stack.layer(
                     activeLayer != kInvalidLayer ? activeLayer : 0u);
                 const MacroGrid& agrid = aworld.grid();
@@ -10617,9 +10611,7 @@ int main(int argc, char** argv) {
                 const GravityFrame agravity = steer_frame_of(&aworld.gravity());
                 audioSys.update(
                     frameDt, lastAudioPos, lastAudioYaw, lastAudioPitch, agrid,
-                    adanger,
                     worldAudioLive ? noiseField : kSilentNoise,
-                    worldAudioLive ? 1.0f : 0.0f,
                     activeLayer != kInvalidLayer ? activeLayer : LayerId{0},
                     worldAudioLive ? &nav.sound_field() : nullptr, asubMat,
                     &agravity);

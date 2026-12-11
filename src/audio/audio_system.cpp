@@ -2,7 +2,6 @@
 #include "core/wrap.h"
 #include "game/noise.h"
 #include "game/sound_field.h"
-#include "world/field.h"
 #include "world/gravity.h"
 #include "world/macro_grid.h"
 #include "world/subfield.h"
@@ -206,22 +205,13 @@ void AudioSystem::stop_spatial() {
 }
 
 void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, float listenerPitch,
-                         const MacroGrid& grid, const Field<float>* dangerField,
-                         const game::NoiseField& noiseField, float hudBrightness,
+                         const MacroGrid& grid, const game::NoiseField& noiseField,
                          LayerId activeLayer,
                          const game::SoundField* soundField,
                          const SubField<CellType>* subMat,
                          const GravityFrame* gravityFrame) {
     (void)dt;
     if (!stream_ || !deviceOpen_) return;
-
-    float dangerSample = 0.0f;
-    if (dangerField) {
-        int cx = wrap_macro(static_cast<int>(std::floor(listenerPos.x / kCellSize)));
-        int cy = wrap_macro(static_cast<int>(std::floor(listenerPos.y / kCellSize)));
-        int cz = wrap_macro(static_cast<int>(std::floor(listenerPos.z / kCellSize)));
-        dangerSample = dangerField->at(cx, cy, cz);
-    }
 
     static const game::SoundField kEmptySoundField{};
     const game::SoundField& sf = soundField ? *soundField : kEmptySoundField;
@@ -338,8 +328,6 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
                                                    fresh[k].delaySamples, n.id);
         if (slot >= 0) apply_eval(mixer_.voice(slot), fresh[k].heard);
     }
-    mixer_.geiger().set_radiation(dangerSample, 0.0f);
-    mixer_.ambient().set_hud_brightness(hudBrightness);
     mixer_.latch_config();
     listenerPos_ = listenerPos;
     listenerBasis_ = basis;

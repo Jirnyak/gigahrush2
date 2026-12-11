@@ -12,7 +12,6 @@
 struct SDL_AudioStream;
 
 namespace giga {
-template <class T> class Field;
 template <class T> class SubField;
 struct GravityFrame;
 }
@@ -34,8 +33,7 @@ public:
     bool init();
 
     void update(float dt, const vec3& listenerPos, float listenerYaw, float listenerPitch,
-                const MacroGrid& grid, const Field<float>* dangerField,
-                const game::NoiseField& noiseField, float hudBrightness = 1.0f,
+                const MacroGrid& grid, const game::NoiseField& noiseField,
                 LayerId activeLayer = 0,
                 const game::SoundField* soundField = nullptr,
                 const SubField<CellType>* subMat = nullptr,

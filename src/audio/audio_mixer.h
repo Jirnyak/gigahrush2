@@ -3,8 +3,6 @@
 #include "audio/audio_types.h"
 #include "audio/basis_transcode.h"
 #include "audio/dsp_math.h"
-#include "audio/synth_geiger.h"
-#include "audio/synth_ambient.h"
 #include <memory>
 
 namespace giga {
@@ -23,8 +21,6 @@ public:
     int play_spatial_sound(std::uint8_t row, const vec3& pos, float gain, float level,
                            float sourceDb, std::uint32_t delaySamples, std::uint32_t noiseId);
 
-    GeigerSynth& geiger() { return geiger_; }
-    AmbientDroneSynth& ambient() { return ambient_; }
     AudioConfig& config() { return config_; }
 
     const AudioConfig& config() const { return config_; }
@@ -57,8 +53,6 @@ private:
     std::uint32_t serial_ = 0;
     std::unique_ptr<SpatialVoice[]> voices_;
 
-    GeigerSynth geiger_;
-    AmbientDroneSynth ambient_;
 
     std::uint32_t noiseRng_ = 0x543210feu;
 
@@ -84,8 +78,6 @@ private:
     float hopR_[kBasisHop]{};
     int hopPos_ = kBasisHop;
 
-    float geigerBuf_[kAudioBlockFrames]{};
-    float ambientBuf_[kAudioBlockFrames]{};
 
     void init_bands();
     float band_gain_at(const float* band, float freqHz) const;

@@ -61,7 +61,6 @@ struct AudioConfig {
     float masterGain = 0.8f;
     float sfxGain = 1.0f;
     float ambientGain = 0.6f;
-    float geigerGain = 0.75f;
     bool enabled = true;
 };
 
