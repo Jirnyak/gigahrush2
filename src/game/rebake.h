@@ -71,7 +71,6 @@ public:
                                   std::uint64_t simTick = 0u);
 
     void cancel();
-    const std::atomic<bool>& cancel_flag() const noexcept { return cancel_; }
 
     void start_prebuild(std::function<void()> job);
     bool take_prebuilt() {

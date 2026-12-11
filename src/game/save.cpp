@@ -946,20 +946,11 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     if (hdrOut) *hdrOut = h;
 
     if (h.magic != kSaveMagic) return fail(SaveError::BadMagic);
-    if (h.version != kSaveVersion && h.version != kSaveVersionPrev)
-        return fail(SaveError::BadVersion);
-    const bool hasDict = (h.version == kSaveVersion);
-
-    if (!hasDict) {
-        if (h.itemCount != static_cast<std::uint32_t>(kItemCount))
-            return fail(SaveError::ItemCountMismatch);
-    } else if (h.itemCount == 0u || h.itemCount > 0xFFFFu) {
+    if (h.version != kSaveVersion) return fail(SaveError::BadVersion);
+    if (h.itemCount == 0u || h.itemCount > 0xFFFFu)
         return fail(SaveError::ItemCountMismatch);
-    }
     if (h.mobKindCount != static_cast<std::uint32_t>(kMobKindCount))
         return fail(SaveError::MobCountMismatch);
-    if (!hasDict && h.itemFingerprint != item_table_fingerprint())
-        return fail(SaveError::ItemTableChanged);
     if (h.mobFingerprint != mob_table_fingerprint())
         return fail(SaveError::MobTableChanged);
     if (h.rowFingerprint != row_table_fingerprint())
@@ -980,8 +971,7 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     const std::size_t savedCraftKnownWords =
         (static_cast<std::size_t>(h.itemCount) + 63u) / 64u;
     const std::size_t savedCraftWire =
-        hasDict ? (savedCraftKnownWords * 8u + kCraftMaterials * 4u)
-                : kCraftingWire;
+        savedCraftKnownWords * 8u + kCraftMaterials * 4u;
     const std::size_t baseFixed =
         (kSaveFixedWire - kCraftingWire) + savedCraftWire + kFactionWire +
         static_cast<std::size_t>(h.poolBytes) +
@@ -989,12 +979,8 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
         static_cast<std::size_t>(h.factCount) * kFactWire +
         static_cast<std::size_t>(h.instanceCount) * kItemInstanceWire +
         static_cast<std::size_t>(h.desireCount) * kDesireWire;
-    if (!hasDict) {
-        if (static_cast<std::size_t>(h.payloadBytes) != baseFixed)
-            return fail(SaveError::SizeMismatch);
-    } else if (static_cast<std::size_t>(h.payloadBytes) < baseFixed) {
+    if (static_cast<std::size_t>(h.payloadBytes) < baseFixed)
         return fail(SaveError::SizeMismatch);
-    }
     if (n - kSaveHeaderWire < static_cast<std::size_t>(h.payloadBytes))
         return fail(SaveError::TooShort);
     if (n - kSaveHeaderWire != static_cast<std::size_t>(h.payloadBytes))
@@ -1004,7 +990,7 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
 
     std::vector<std::uint16_t> itemRemap;
     bool needRemap = false;
-    if (hasDict) {
+    {
         SaveError dictErr = SaveError::None;
         if (!read_item_dict(bytes + kSaveHeaderWire + baseFixed,
                             static_cast<std::size_t>(h.payloadBytes) - baseFixed,
@@ -1018,7 +1004,7 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     r.u64(tmp.simTick);
     visit_ledger(r, tmp.ledger);
     visit_player(r, tmp.player);
-    if (!hasDict || (!needRemap && savedCraftKnownWords == kCraftKnownWords)) {
+    if (!needRemap && savedCraftKnownWords == kCraftKnownWords) {
         const std::size_t pos = r.at();
         if (baseFixed < pos + kCraftingWire) return fail(SaveError::TooShort);
         if (!craft_read(bytes + kSaveHeaderWire + pos, kCraftingWire, tmp.craft))
