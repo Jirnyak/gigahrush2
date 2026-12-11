@@ -5893,8 +5893,7 @@ int main(int argc, char** argv) {
                                     if (sl.count == 0 || !game::item_valid(sl.item) ||
                                         game::item_def(sl.item).parPct != 0)
                                         continue;
-                                    if (aEq != nullptr && (aEq->handL == i || aEq->handR == i ||
-                                                           aEq->armor == i))
+                                    if (aEq != nullptr && game::equip_holds(*aEq, i))
                                         continue;
                                     const auto price = [&](int k) {
                                         return game::item_def(aInv.slots[k].item).value *
@@ -7972,10 +7971,7 @@ int main(int argc, char** argv) {
                         } else if (creq.kind == CraftUiRequest::Kind::Disassemble &&
                                    creq.slot < game::kInvSlots) {
                             const game::Equipped* ceq = reg.try_get<game::Equipped>(player);
-                            const bool isEquipped =
-                                ceq && (creq.slot == ceq->handL ||
-                                        creq.slot == ceq->armor ||
-                                        creq.slot == ceq->handR);
+                            const bool isEquipped = ceq && game::equip_holds(*ceq, creq.slot);
                             const game::ItemId scrapItem = cinv.slots[creq.slot].item;
                             if (!isEquipped && game::item_valid(scrapItem)) {
                                 const game::DisassembleResult dres = game::craft_disassemble(

@@ -11,6 +11,7 @@
 
 #include "game/action_table.h"
 #include "game/effect_table.h"
+#include "game/equip_slot_table.h"
 #include "game/inventory.h"
 #include "game/prop_table.h"
 #include "game/verb_table.h"
@@ -29,8 +30,6 @@ enum class ItemCategory : std::uint8_t {
     Note,       //   2
     Count
 };
-
-enum class EquipSlot : std::uint8_t { None = 0, Weapon, Armor, Tool, Count };
 
 inline constexpr std::size_t kItemResistChannels = 6;
 

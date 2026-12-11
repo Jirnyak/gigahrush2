@@ -37,7 +37,7 @@ std::int64_t lot_value(const ItemSlot& s, std::uint16_t n, std::uint16_t multE3)
 
 bool slot_equipped(const Equipped* eq, int idx) {
     if (!eq) return false;
-    return eq->handL == idx || eq->armor == idx || eq->handR == idx;
+    return idx >= 0 && equip_holds(*eq, static_cast<std::size_t>(idx));
 }
 
 int take_offered(Inventory& from, const Equipped* eq, const BarterOffer& o, BarterSide side,

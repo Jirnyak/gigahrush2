@@ -59,8 +59,18 @@ def load_lights():
     with open(LIGHTS_CSV, encoding="utf-8", newline="") as fh:
         return {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
 
-EQUIP = {"None": "None", "": "None", "Weapon": "Weapon", "Armor": "Armor",
-         "Tool": "Tool"}
+EQUIP_SLOTS_CSV = os.path.join(REPO, "data", "equip_slots.csv")
+
+
+def load_equip_slots():
+    """Слоты снаряжения ([data/equip_slots.csv]): id -> перечислитель EquipSlot; пусто — не носится."""
+    with open(EQUIP_SLOTS_CSV, encoding="utf-8", newline="") as fh:
+        out = {"": "None"}
+        for r in csv.DictReader(fh):
+            sid = r["id"].strip()
+            out[sid] = "".join(p.capitalize() for p in sid.split("_"))
+        return out
+
 EFFECTS_CSV = os.path.join(REPO, "data", "effects.csv")
 
 
@@ -227,6 +237,7 @@ def main():
     verbs = load_verbs()
     lights = load_lights()
     props = load_props()
+    equip_slots = load_equip_slots()
     verb_vecs = []
     use_mss = []
     flight_lights = []
@@ -239,7 +250,11 @@ def main():
             die("row %d (%s) has no name" % (i, r["id"]))
 
         cat = pick(CATEGORY, r, "category", i, "category")
-        eq = pick(EQUIP, r, "equip_slot", i, "equip slot")
+        eq_tok = (r.get("equip_slot") or "").strip()
+        if eq_tok not in equip_slots:
+            die("row %d (%s): equip_slot %r is not a row of data/equip_slots.csv"
+                % (i, r["id"], eq_tok))
+        eq = equip_slots[eq_tok]
         act, act_verb = use_action(r, i, action_index)
         use_a = num(r, "use_a", i, -32768, 32767)
         if act is not None and use_a <= 0:

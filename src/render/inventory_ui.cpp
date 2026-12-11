@@ -179,8 +179,7 @@ void draw_cells(ImDrawList* dl, ImVec2 g0, float cell, const ItemSlot* slots,
                               ImVec2(a.x + 2 + (cell - 8.0f) * fx, b.y - 2.0f), wc);
         }
         // Метка РЕШЕНИЯ ([equip.h]): скобки-уголки на экипированной клетке.
-        const bool decided =
-            eq && (eq->handL == i || eq->armor == i || eq->handR == i);
+        const bool decided = eq && game::equip_holds(*eq, i);
         if (decided) {
             dl->AddLine(ImVec2(a.x + 1, a.y + 7), ImVec2(a.x + 1, a.y + 1), crt::kPhosphorU32, 2.0f);
             dl->AddLine(ImVec2(a.x + 1, a.y + 1), ImVec2(a.x + 7, a.y + 1), crt::kPhosphorU32, 2.0f);
@@ -294,7 +293,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
             game::hand_accepts(static_cast<game::EquipSlot>(
                 game::item_def(rs.item).equipSlot))) {
             const bool inR =
-                eq && eq->handR == static_cast<std::uint8_t>(rmbCell);
+                eq && game::equip_cell(*eq, game::hand_slot(true)) == rmbCell;
             req = {inR ? InvUiRequest::Kind::Unequip
                        : InvUiRequest::Kind::Equip,
                    static_cast<std::uint8_t>(rmbCell), EquipSlot::Tool};
@@ -443,8 +442,8 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
             const bool wearable = es != EquipSlot::None;
             if (policy.allowEquip && wearable) {
                 if (game::hand_accepts(es)) {
-                    const bool inL = eq && eq->handL == st.sel;
-                    const bool inR = eq && eq->handR == st.sel;
+                    const bool inL = eq && game::equip_cell(*eq, game::hand_slot(false)) == st.sel;
+                    const bool inR = eq && game::equip_cell(*eq, game::hand_slot(true)) == st.sel;
                     if (inL) {
                         if (place_btn("Снять ЛКМ [E]") ||
                             ImGui::IsKeyPressed(ImGuiKey_E, false))
@@ -468,7 +467,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
                                    EquipSlot::Tool};
                     }
                 } else {
-                    const bool decidedHere = eq && eq->armor == st.sel;
+                    const bool decidedHere = eq && game::equip_cell(*eq, es) == st.sel;
                     if (decidedHere) {
                         if (place_btn("Снять [E]") ||
                             ImGui::IsKeyPressed(ImGuiKey_E, false))

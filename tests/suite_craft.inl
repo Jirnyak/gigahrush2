@@ -564,14 +564,14 @@ static void test_craft_all() {
         Equipped eh{};
         CHECK(equip_hand(bag3, eh, 0, false));
         CHECK(equip_hand(bag3, eh, 0, true));
-        CHECK(eh.handR == 0 && eh.handL == kEquipNone);
+        CHECK(equip_cell(eh, hand_slot(true)) == 0 && equip_cell(eh, hand_slot(false)) == kEquipNone);
         CHECK(equipped_hand(bag3, eh, true) == gun);
         CHECK(equipped_hand(bag3, eh, false) == kInvalidItem);
         const bool defRight =
             item_def(gun).equipSlot == static_cast<std::uint8_t>(EquipSlot::Tool);
         CHECK(equip_item(bag3, eh, 0));
-        CHECK((defRight ? eh.handR : eh.handL) == 0);
-        CHECK((defRight ? eh.handL : eh.handR) == kEquipNone);
+        CHECK(equip_cell(eh, hand_slot(defRight)) == 0);
+        CHECK(equip_cell(eh, hand_slot(!defRight)) == kEquipNone);
     }
 
     { // ---- wear: the durability column IS the lifetime ([equip.h]) ----------

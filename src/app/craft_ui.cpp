@@ -216,9 +216,7 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                     const game::ItemSlot& s = inv.slots[slot];
                     if (!game::item_valid(s.item) || s.count == 0) continue;
 
-                    const bool isEquipped =
-                        eq && (slot == eq->handL || slot == eq->armor ||
-                               slot == eq->handR);
+                    const bool isEquipped = eq && game::equip_holds(*eq, slot);
 
                     ImGui::TableNextRow();
                     ImGui::TableSetColumnIndex(0); ImGui::Text("%d", slot + 1);

@@ -6,75 +6,46 @@
 
 namespace giga::game {
 
-namespace {
-
-std::uint8_t* eq_cell(Equipped& eq, EquipSlot slot) {
-    switch (slot) {
-        case EquipSlot::Weapon: return &eq.handL;
-        case EquipSlot::Armor:  return &eq.armor;
-        case EquipSlot::Tool:   return &eq.handR;
-        default:                return nullptr;
-    }
+bool equip_to(const Inventory& inv, Equipped& eq, std::uint8_t slotIdx, EquipSlot slot) {
+    if (!equip_slot_valid(slot) || slotIdx >= kInvSlots) return false;
+    const ItemSlot& s = inv.slots[slotIdx];
+    if (s.item == kInvalidItem || s.count == 0 || !item_valid(s.item)) return false;
+    if (!slots_share_anchor(slot, static_cast<EquipSlot>(item_def(s.item).equipSlot)))
+        return false;
+    const std::size_t row = slot_row(slot);
+    for (std::size_t r = 0; r < kEquipSlotCount; ++r)
+        if (r != row && eq.at[r] == slotIdx) eq.at[r] = kEquipNone;
+    if (eq.at[row] != slotIdx) eq.off &= static_cast<std::uint8_t>(~slot_bit(slot));
+    eq.at[row] = slotIdx;
+    return true;
 }
-
-const std::uint8_t* eq_cell(const Equipped& eq, EquipSlot slot) {
-    return eq_cell(const_cast<Equipped&>(eq), slot);
-}
-
-} // namespace
 
 bool equip_item(const Inventory& inv, Equipped& eq, std::uint8_t slotIdx) {
     if (slotIdx >= kInvSlots) return false;
     const ItemSlot& s = inv.slots[slotIdx];
     if (s.item == kInvalidItem || s.count == 0 || !item_valid(s.item)) return false;
-    const EquipSlot target = static_cast<EquipSlot>(item_def(s.item).equipSlot);
-    // Руки — одной дверью: hand-предмет идёт через equip_hand (там закон
-    // «один слот — одна рука»), def лишь называет руку по умолчанию.
-    if (hand_accepts(target))
-        return equip_hand(inv, eq, slotIdx, target == EquipSlot::Tool);
-    std::uint8_t* cell = eq_cell(eq, target);
-    if (!cell) return false; // equip_slot=None: предмет не носится
-    *cell = slotIdx;
-    return true;
+    return equip_to(inv, eq, slotIdx, static_cast<EquipSlot>(item_def(s.item).equipSlot));
 }
 
 bool unequip_slot(Equipped& eq, EquipSlot slot) {
-    std::uint8_t* cell = eq_cell(eq, slot);
-    if (!cell) return false;
-    *cell = kEquipNone;
+    if (!equip_slot_valid(slot)) return false;
+    eq.at[slot_row(slot)] = kEquipNone;
     return true;
 }
 
 int equipped_index(const Inventory& inv, const Equipped& eq, EquipSlot slot) {
-    const std::uint8_t* cell = eq_cell(eq, slot);
-    if (!cell || *cell >= kInvSlots) return -1;
-    const ItemSlot& s = inv.slots[*cell];
-    // Протухший индекс — не ошибка, а «решения больше нет»: инвентарь мутировал
-    // после записи (продажа, разлив, банк). Валидация по данным, не по памяти.
+    const std::uint8_t cell = equip_cell(eq, slot);
+    if (cell >= kInvSlots) return -1;
+    const ItemSlot& s = inv.slots[cell];
     if (s.item == kInvalidItem || s.count == 0 || !item_valid(s.item)) return -1;
-    const auto ds = static_cast<EquipSlot>(item_def(s.item).equipSlot);
-    // Рука принимает ОБЕ hand-категории (пистолет и лом в любой руке);
-    // строгое равенство остаётся у брони.
-    if (hand_accepts(slot) ? !hand_accepts(ds) : ds != slot) return -1;
-    return static_cast<int>(*cell);
+    if (!slots_share_anchor(slot, static_cast<EquipSlot>(item_def(s.item).equipSlot)))
+        return -1;
+    return static_cast<int>(cell);
 }
 
 bool equip_hand(const Inventory& inv, Equipped& eq, std::uint8_t slotIdx,
                 bool right) {
-    if (slotIdx >= kInvSlots) return false;
-    const ItemSlot& s = inv.slots[slotIdx];
-    if (s.item == kInvalidItem || s.count == 0 || !item_valid(s.item))
-        return false;
-    if (!hand_accepts(static_cast<EquipSlot>(item_def(s.item).equipSlot)))
-        return false;
-    std::uint8_t& other = right ? eq.handL : eq.handR;
-    if (other == slotIdx) other = kEquipNone;
-    std::uint8_t& cell = right ? eq.handR : eq.handL;
-    // Новый предмет в руке — включён. Тот же слот повторно (решатель ИИ
-    // подтверждает решение каждые 2 с) — выключатель не трогается.
-    if (cell != slotIdx) eq.off &= static_cast<std::uint8_t>(~hand_bit(right));
-    cell = slotIdx;
-    return true;
+    return equip_to(inv, eq, slotIdx, hand_slot(right));
 }
 
 ItemId equipped_hand(const Inventory& inv, const Equipped& eq, bool right) {
@@ -88,10 +59,14 @@ HandVerb hand_verb(ItemId id) {
     return HandVerb::Swing;
 }
 
-ItemId hand_lit(const Inventory& inv, const Equipped& eq, bool right) {
-    if ((eq.off & hand_bit(right)) != 0) return kInvalidItem;
-    const ItemId it = equipped_hand(inv, eq, right);
+ItemId slot_lit(const Inventory& inv, const Equipped& eq, EquipSlot slot) {
+    if (!equip_slot_valid(slot) || (eq.off & slot_bit(slot)) != 0) return kInvalidItem;
+    const ItemId it = equipped_item(inv, eq, slot);
     return item_lights(it) ? it : kInvalidItem;
+}
+
+ItemId hand_lit(const Inventory& inv, const Equipped& eq, bool right) {
+    return slot_lit(inv, eq, hand_slot(right));
 }
 
 ItemId equipped_item(const Inventory& inv, const Equipped& eq, EquipSlot slot) {
@@ -100,13 +75,10 @@ ItemId equipped_item(const Inventory& inv, const Equipped& eq, EquipSlot slot) {
 }
 
 bool equip_forget_stale(const Inventory& inv, Equipped& eq) {
-    constexpr EquipSlot kCells[] = {EquipSlot::Weapon, EquipSlot::Tool,
-                                    EquipSlot::Armor};
     bool forgot = false;
-    for (const EquipSlot s : kCells) {
-        std::uint8_t* cell = eq_cell(eq, s);
-        if (*cell != kEquipNone && equipped_index(inv, eq, s) < 0) {
-            *cell = kEquipNone;
+    for (std::size_t r = 0; r < kEquipSlotCount; ++r) {
+        if (eq.at[r] != kEquipNone && equipped_index(inv, eq, slot_of_row(r)) < 0) {
+            eq.at[r] = kEquipNone;
             forgot = true;
         }
     }

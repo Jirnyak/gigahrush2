@@ -629,9 +629,9 @@ static void test_elevator() {
     reg.emplace<RideWitness>(p, RideWitness{0xC0FFEEu});
     {
         Equipped& eq = reg.get_or_emplace<Equipped>(p);
-        eq.handL = 3;
-        eq.handR = 5;
-        eq.armor = 7;
+        eq.at[slot_row(EquipSlot::Weapon)] = 3;
+        eq.at[slot_row(EquipSlot::Tool)] = 5;
+        eq.at[slot_row(EquipSlot::Armor)] = 7;
     }
     auto membership = [&](Entity e) {
         std::vector<entt::id_type> ids;
@@ -652,8 +652,9 @@ static void test_elevator() {
     CHECK(reg.valid(p));
     CHECK(membership(p) == bodyBefore); // ни один компонент не пропал и не вырос
     CHECK(reg.all_of<RideWitness>(p) && reg.get<RideWitness>(p).v == 0xC0FFEEu);
-    CHECK(reg.get<Equipped>(p).handL == 3 && reg.get<Equipped>(p).handR == 5 &&
-          reg.get<Equipped>(p).armor == 7); // руки и броня на месте
+    CHECK(equip_cell(reg.get<Equipped>(p), EquipSlot::Weapon) == 3 &&
+          equip_cell(reg.get<Equipped>(p), EquipSlot::Tool) == 5 &&
+          equip_cell(reg.get<Equipped>(p), EquipSlot::Armor) == 7);
     p = up.player;
     CHECK(reg.get<NpcRef>(p).id == id);       // it is the very same record
     CHECK(reg.get<Transform>(p).layer == l1); // now on the destination layer

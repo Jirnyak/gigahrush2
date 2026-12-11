@@ -99,7 +99,7 @@ inline constexpr std::size_t kNeedsWire = 25;        // 6 floats + seeded
 inline constexpr std::size_t kItemSlotWire = 4 + 2 + 2;
 inline constexpr std::size_t kInventoryWire = static_cast<std::size_t>(kInvSlots) * kItemSlotWire;
 inline constexpr std::size_t kPlayerWire =
-    kNeedsWire + kInventoryWire + 4 + 4 + 4 + 3 + 4;  // +4: Equipped cells (v13)
+    kNeedsWire + kInventoryWire + 4 + 4 + 4 + 3 + sizeof(Equipped);
 inline constexpr std::size_t kRangedWire =
     2 * 4 + 4 + 4;  // hand[2] = weapon; + shots, hits = 16
 static_assert(kRangedWire == 16);

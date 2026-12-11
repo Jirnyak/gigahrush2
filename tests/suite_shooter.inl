@@ -351,7 +351,8 @@ void picked_up_item_lands_in_the_bag_not_the_hand() {
     inv.slots[0] = ItemSlot{};
     inv.slots[1] = ItemSlot{};
     CHECK(equip_forget_step(reg, pool) == 1u);  // тик: одно тело забыло
-    CHECK(eq.handR == kEquipNone && eq.armor == kEquipNone);
+    CHECK(equip_cell(eq, hand_slot(true)) == kEquipNone &&
+          equip_cell(eq, EquipSlot::Armor) == kEquipNone);
 
     const PickupTakeResult got = pickup_take(reg, pool, bus, drop, id, 2u);
     CHECK(got.placed == 1u);

@@ -62,7 +62,7 @@ ItemId pick_anywhere(RowTest test, std::int16_t floor, std::uint32_t seed) {
 std::uint64_t hand_over_skip(const Inventory& inv, const Equipped* eq, ItemId item) {
     std::uint64_t m = 0;
     if (eq != nullptr)
-        for (const std::uint8_t i : {eq->handL, eq->armor, eq->handR})
+        for (const std::uint8_t i : eq->at)
             if (i < kInvSlots) m |= 1ull << i;
     for (int i = 0; i < kInvSlots; ++i)
         if (inv.slots[i].item == item && slot_broken(inv.slots[i])) m |= 1ull << i;

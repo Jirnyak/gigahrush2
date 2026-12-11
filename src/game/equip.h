@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 
 #include "game/inventory.h"
@@ -10,26 +12,65 @@ namespace giga::game {
 
 inline constexpr std::uint8_t kEquipNone = 0xFFu;
 
+inline constexpr std::array<std::uint8_t, kEquipSlotCount> equip_cells_none() {
+    std::array<std::uint8_t, kEquipSlotCount> a{};
+    for (std::uint8_t& c : a) c = kEquipNone;
+    return a;
+}
+
 struct Equipped {
-    std::uint8_t handL = kEquipNone; // рука ЛКМ: индекс слота 0..63
-    std::uint8_t armor = kEquipNone;
-    std::uint8_t handR = kEquipNone;
-    // бит hand_bit руки: 1 — предмет в ней погашен, 0 — горит
+    std::array<std::uint8_t, kEquipSlotCount> at = equip_cells_none();
+    // бит slot_bit: 1 — вещь слота погашена, 0 — горит
     std::uint8_t off = 0;
 };
-static_assert(sizeof(Equipped) == 4, "Equipped must stay 4 bytes POD");
+static_assert(kEquipSlotCount <= 8, "Equipped::off — бит на строку equip_slots.csv");
+static_assert(sizeof(Equipped) == kEquipSlotCount + 1, "Equipped must stay a tight POD");
 
-inline constexpr std::uint8_t hand_bit(bool right) { return right ? 2u : 1u; }
+inline constexpr bool equip_slot_valid(EquipSlot s) {
+    return s != EquipSlot::None && s < EquipSlot::Count;
+}
+inline constexpr std::size_t slot_row(EquipSlot s) {
+    return static_cast<std::size_t>(s) - 1u;
+}
+inline constexpr EquipSlot slot_of_row(std::size_t r) {
+    return static_cast<EquipSlot>(r + 1u);
+}
+inline constexpr std::uint8_t slot_bit(EquipSlot s) {
+    return static_cast<std::uint8_t>(1u << slot_row(s));
+}
 
 inline constexpr EquipSlot hand_slot(bool right) {
-    return right ? EquipSlot::Tool : EquipSlot::Weapon;
+    const std::uint8_t socket = right ? 1u : 0u;
+    for (std::size_t r = 0; r < kEquipSlotCount; ++r)
+        if (kEquipSlotDefs[r].role == FormRole::Arm && kEquipSlotDefs[r].socket == socket)
+            return slot_of_row(r);
+    return EquipSlot::None;
+}
+static_assert(equip_slot_valid(hand_slot(false)) && equip_slot_valid(hand_slot(true)),
+              "у тела два хвата: строки equip_slots.csv с role=arm и socket 0 и 1");
+
+inline constexpr std::uint8_t hand_bit(bool right) { return slot_bit(hand_slot(right)); }
+
+inline constexpr bool slots_share_anchor(EquipSlot a, EquipSlot b) {
+    return equip_slot_valid(a) && equip_slot_valid(b) &&
+           kEquipSlotDefs[slot_row(a)].role == kEquipSlotDefs[slot_row(b)].role;
 }
 
-// Категория предмета принимается РУКОЙ? (адресация руки — выбор игрока,
-// не def: пистолет кладётся в любую из двух).
 inline bool hand_accepts(EquipSlot s) {
-    return s == EquipSlot::Weapon || s == EquipSlot::Tool;
+    return slots_share_anchor(s, hand_slot(false));
 }
+
+inline std::uint8_t equip_cell(const Equipped& eq, EquipSlot s) {
+    return equip_slot_valid(s) ? eq.at[slot_row(s)] : kEquipNone;
+}
+
+inline bool equip_holds(const Equipped& eq, std::size_t invSlot) {
+    for (const std::uint8_t c : eq.at)
+        if (c != kEquipNone && static_cast<std::size_t>(c) == invSlot) return true;
+    return false;
+}
+
+bool equip_to(const Inventory& inv, Equipped& eq, std::uint8_t slotIdx, EquipSlot slot);
 
 bool equip_item(const Inventory& inv, Equipped& eq, std::uint8_t slotIdx);
 
@@ -61,8 +102,7 @@ inline bool item_lights(ItemId id) {
     return light_valid(static_cast<LightId>(item_def(id).light));
 }
 
-// Светящий предмет в руке, и его выключатель включён: ItemId или kInvalidItem.
-// Один ответ для излучателя и для любого будущего читателя «у тела свет».
+ItemId slot_lit(const Inventory& inv, const Equipped& eq, EquipSlot slot);
 ItemId hand_lit(const Inventory& inv, const Equipped& eq, bool right);
 
 enum class HandVerb : std::uint8_t { Swing, Shoot, Throw, Switch };

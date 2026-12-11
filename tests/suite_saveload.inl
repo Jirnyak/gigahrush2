@@ -557,10 +557,11 @@ void weak_check_vs_strong_check() {
     for (std::size_t i = 0; i < kCraftMaterials; ++i) rowNames.push_back(kCraftAxisIds[i]);
     for (std::size_t i = 0; i < kActionCount; ++i) rowNames.push_back(kActionIds[i]);
     for (std::size_t i = 0; i < kVerbCount; ++i) rowNames.push_back(kVerbIds[i]);
+    for (std::size_t i = 0; i < kEquipSlotCount; ++i) rowNames.push_back(kEquipSlotIds[i]);
     const std::uint32_t rowFp = row_table_fingerprint();
     CHECK(fnv_names(rowNames.data(), rowNames.size()) == rowFp);
     std::vector<const char*> rowVerbShifted = rowNames;
-    rowVerbShifted.back() = "renamed_verb";
+    rowVerbShifted.back() = "renamed_slot";
     CHECK(fnv_names(rowVerbShifted.data(), rowVerbShifted.size()) != rowFp);
 
     const std::uint32_t real = item_table_fingerprint();
@@ -2288,8 +2289,8 @@ void hardening_rejects_and_fallbacks() {
         SaveState dirty = busy_run();
         dirty.player.clock.food = nan;
         dirty.player.inv.slots[1] = ItemSlot{badItem, 2u, 100u};
-        dirty.player.eq.handL = 1u;
-        dirty.player.eq.armor = 200u;
+        dirty.player.eq.at[slot_row(EquipSlot::Weapon)] = 1u;
+        dirty.player.eq.at[slot_row(EquipSlot::Armor)] = 200u;
         dirty.player.eq.off = 0xFFu;
         dirty.player.cx = 200u;
         dirty.ranged.hand[0] = GunHand{badItem};
@@ -2316,9 +2317,9 @@ void hardening_rejects_and_fallbacks() {
         CHECK(cleaned.player.clock.food == 0.0f);
         CHECK(cleaned.player.inv.slots[1].item == kInvalidItem);
         CHECK(cleaned.player.inv.slots[1].count == 0u);
-        CHECK(cleaned.player.eq.handL == kEquipNone);
-        CHECK(cleaned.player.eq.armor == kEquipNone);
-        CHECK(cleaned.player.eq.off == 0x3u);
+        CHECK(equip_cell(cleaned.player.eq, EquipSlot::Weapon) == kEquipNone);
+        CHECK(equip_cell(cleaned.player.eq, EquipSlot::Armor) == kEquipNone);
+        CHECK(cleaned.player.eq.off == (1u << kEquipSlotCount) - 1u);
         CHECK(cleaned.player.cx < giga::kMacroDim);
         CHECK(cleaned.ranged.hand[0].weapon == kInvalidItem);
         CHECK(cleaned.acting.slot[0].durTicks == 0u);
@@ -2520,8 +2521,8 @@ void item_table_remap_on_growth_and_reorder() {
     st.player.inv.slots[2] = ItemSlot{
         static_cast<ItemId>((1u << kItemRowBits) | oldRowC), 1u, 99u};
     st.player.inv.slots[3] = ItemSlot{item_of_row(oldDeletedRow), 2u, 10u};
-    st.player.eq.handL = 1u;
-    st.player.eq.handR = 3u;
+    st.player.eq.at[slot_row(EquipSlot::Weapon)] = 1u;
+    st.player.eq.at[slot_row(EquipSlot::Tool)] = 3u;
     st.hasRanged = 1u;
     st.ranged.hand[0].weapon = item_of_row(oldRowB);
     st.ranged.hand[1].weapon = item_of_row(oldDeletedRow);
@@ -2611,8 +2612,8 @@ void item_table_remap_on_growth_and_reorder() {
           item_inst(loaded.player.inv.slots[2].item) == 1u);
     CHECK(loaded.player.inv.slots[3].item == kInvalidItem &&
           loaded.player.inv.slots[3].count == 0u);
-    CHECK(loaded.player.eq.handL == 1u);
-    CHECK(loaded.player.eq.handR == kEquipNone);
+    CHECK(equip_cell(loaded.player.eq, EquipSlot::Weapon) == 1u);
+    CHECK(equip_cell(loaded.player.eq, EquipSlot::Tool) == kEquipNone);
     CHECK(craft_known(loaded.craft, curA));
     CHECK(craft_known(loaded.craft, curC));
     CHECK(!craft_known(loaded.craft, curB));

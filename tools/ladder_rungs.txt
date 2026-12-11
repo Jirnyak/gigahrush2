@@ -161,6 +161,7 @@ loot_profile_table  T
 mob_table           T
 mob_kind            T    # кодоген: перечисление видов = строки mobs.csv (S34, З1)
 network_table       T    # кодоген gen_network_table: домены сетей networks.csv (S34 Б24)
+equip_slot_table    T    # кодоген gen_equip_slot_table: слоты снаряжения equip_slots.csv — водитель и гнездо якоря (Р17 п. 8)
 item_count          T    # кодоген: число строк items.csv (S34, З1)
 craft_count         T    # кодоген: число строк craft_recipes.csv (S34, З1)
 ranged_count        T    # кодоген: число строк weapons_ranged.csv (S34, З1)

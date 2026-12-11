@@ -168,6 +168,7 @@ set(GIGA_CSV_COVERED
     "sound_cues.csv"
     "anomalies.csv"
     "networks.csv"
+    "equip_slots.csv"
 )
 set(GIGA_CSV_UNCOVERED
     "craft_recipes.csv"
@@ -476,6 +477,10 @@ set(GIGA_CSV_COLUMNS
     "networks.csv:max_hops:LIVE:.maxHops"
     "networks.csv:name_ru:LIVE:kNetworkNamesRu"
     "networks.csv:note:GEN:вывод параметров домена — комментарий строки в заголовке"
+    "equip_slots.csv:id:GEN:ключ слота — перечислитель EquipSlot и kEquipSlotIds (отпечаток сейва)"
+    "equip_slots.csv:role:LIVE:.role"
+    "equip_slots.csv:socket:LIVE:.socket"
+    "equip_slots.csv:note:GEN:провенанс строки — комментарий в заголовке"
 )
 
 # Разбиение строк, переживающее `;` И `[ ]`. Перенесено из check_source_rules.cmake,

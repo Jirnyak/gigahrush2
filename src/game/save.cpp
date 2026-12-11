@@ -233,9 +233,7 @@ void visit_player(Ar& ar, P& p) {
     ar.u8(p.cx);
     ar.u8(p.cy);
     ar.u8(p.cz);
-    ar.u8(p.eq.handL);
-    ar.u8(p.eq.armor);
-    ar.u8(p.eq.handR);
+    for (auto& c : p.eq.at) ar.u8(c);
     ar.u8(p.eq.off);
 }
 
@@ -483,10 +481,8 @@ void sanitize_equipped(Equipped& eq, const Inventory& inv) {
         if (inv.slots[idx].item == kInvalidItem || inv.slots[idx].count == 0u)
             idx = kEquipNone;
     };
-    fix(eq.handL, "handL");
-    fix(eq.armor, "armor");
-    fix(eq.handR, "handR");
-    eq.off &= 0x3u;
+    for (std::size_t r = 0; r < kEquipSlotCount; ++r) fix(eq.at[r], kEquipSlotIds[r]);
+    eq.off &= static_cast<std::uint8_t>((1u << kEquipSlotCount) - 1u);
 }
 
 void sanitize_needs(Needs& n) {
@@ -797,6 +793,7 @@ std::uint32_t row_table_fingerprint() {
     for (std::size_t i = 0; i < kCraftMaterials; ++i) h = fnv1a_cstr(h, kCraftAxisIds[i]);
     for (std::size_t i = 0; i < kActionCount; ++i) h = fnv1a_cstr(h, kActionIds[i]);
     for (std::size_t i = 0; i < kVerbCount; ++i) h = fnv1a_cstr(h, kVerbIds[i]);
+    for (std::size_t i = 0; i < kEquipSlotCount; ++i) h = fnv1a_cstr(h, kEquipSlotIds[i]);
     return h;
 }
 

@@ -28,6 +28,7 @@ enum class FormRole : std::uint8_t {
 
 // Индекс родителя внутри формы; 0xFF — корень (носитель сам).
 inline constexpr std::uint8_t kFormNoParent = 0xFFu;
+inline constexpr std::uint8_t kFormNoSocket = 0xFFu;
 
 struct FormSegDef {
     const char* seg;        // CSV slug, для диагностики
