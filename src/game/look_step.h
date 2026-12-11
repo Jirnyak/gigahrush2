@@ -44,8 +44,8 @@ inline LookTick look_step(Registry& reg, LayerId layer, const GravityFrame& gf,
             ++out.born;
         }
         if (human) {
-            const CameraTag& cam = reg.get<const CameraTag>(e);
-            look->dir = camera_forward(cam.yaw, cam.pitch, gf);
+            const Controller& ctl = reg.get<const Controller>(e);
+            look->dir = camera_forward(ctl.yaw, ctl.pitch, gf);
             ++out.human;
             return;
         }
@@ -73,16 +73,16 @@ inline LookTick look_step(Registry& reg, LayerId layer, const GravityFrame& gf,
     };
     auto mobs = reg.view<const Transform, const MobRef>();
     for (auto e : mobs)
-        visit(e, mobs.get<const Transform>(e), reg.all_of<CameraTag>(e));
+        visit(e, mobs.get<const Transform>(e), reg.all_of<Controller>(e));
     auto npcs = reg.view<const Transform, const NpcRef>();
     for (auto e : npcs) {
         if (reg.all_of<MobRef>(e)) continue;
-        visit(e, npcs.get<const Transform>(e), reg.all_of<CameraTag>(e));
+        visit(e, npcs.get<const Transform>(e), reg.all_of<Controller>(e));
     }
-    auto cams = reg.view<const Transform, const CameraTag>();
-    for (auto e : cams) {
+    auto pults = reg.view<const Transform, const Controller>();
+    for (auto e : pults) {
         if (reg.any_of<MobRef, NpcRef>(e)) continue;
-        visit(e, cams.get<const Transform>(e), true);
+        visit(e, pults.get<const Transform>(e), true);
     }
     return out;
 }

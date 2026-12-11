@@ -48,7 +48,7 @@ static void test_deathcause_all() {
 
     const Entity monster = mob(vec3{10, 10, 10});
     const Entity human = resident(vec3{12, 10, 10});
-    reg.emplace<CameraTag>(human);
+    reg.emplace<Controller>(human);
     const Entity brawler = resident(vec3{14, 10, 10});
     const Entity gone = reg.create();   // убийца, которого уже нет
     reg.destroy(gone);

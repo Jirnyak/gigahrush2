@@ -842,7 +842,7 @@ void hand_light_six_axis_battery_and_nan() {
 
     const float qnan = std::numeric_limits<float>::quiet_NaN();
     const float inf = std::numeric_limits<float>::infinity();
-    reg.emplace<giga::game::Look>(e, giga::game::Look{vec3{qnan, inf, 0.0f}});
+    reg.emplace<giga::Look>(e, giga::Look{vec3{qnan, inf, 0.0f}});
     giga::game::hand_lamps_step(reg, pool, 0, regime_frame(GravityRegime::NegZ),
                                 hands);
     CHECK(hands.size() == 1u && std::isfinite(hands[0].dir.x) &&

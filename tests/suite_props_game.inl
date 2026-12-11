@@ -692,7 +692,7 @@ static void test_living_body_poses_in_parts() {
         reg.emplace<Transform>(body, Transform{c, g});
         reg.emplace<Velocity>(body);
         reg.emplace<AABB>(body, AABB{half});
-        reg.emplace<game::Look>(body, game::Look{look});
+        reg.emplace<Look>(body, Look{look});
         reg.emplace<game::BodyPlan>(body);
         // Носитель камеры с тем же планом тоже получает позу.
         Entity viewer = reg.create();
@@ -1009,7 +1009,7 @@ static void test_gait_swings_limbs() {
         reg.emplace<Transform>(body, Transform{c, g});
         reg.emplace<Velocity>(body);
         reg.emplace<AABB>(body, AABB{half});
-        reg.emplace<game::Look>(body, game::Look{look});
+        reg.emplace<Look>(body, Look{look});
         reg.emplace<game::BodyPlan>(body);
         reg.emplace<GravityAffected>(body, GravityAffected{1.0f, true});
         const float stride = game::kStepStrideOfHeight * scale.H;
@@ -1238,7 +1238,7 @@ static void test_acting_verb_poses() {
                 const Entity e = reg.create();
                 reg.emplace<Transform>(e, Transform{pos, g});
                 reg.emplace<AABB>(e, AABB{half});
-                reg.emplace<game::Look>(e, game::Look{look});
+                reg.emplace<Look>(e, Look{look});
                 reg.emplace<game::BodyPlan>(e);
                 reg.emplace<game::Acting>(e);
                 return e;

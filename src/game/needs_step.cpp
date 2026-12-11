@@ -25,7 +25,7 @@ NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
         const NpcId id = view.get<const NpcRef>(e).id;
         if (!pool.valid(id) || !pool.alive(id)) continue;
 
-        const bool camera = reg.all_of<CameraTag>(e);
+        const bool camera = reg.all_of<Controller>(e);
         Needs& n = pool.needs(id);
         if (n.seeded == 0) n = needs_roll_resident(giga::hash_u32(id + 1u));
 

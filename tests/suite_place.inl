@@ -948,7 +948,7 @@ static void test_place_errand_walks() {
 
     const std::uint64_t kHumanTick = 10u + static_cast<std::uint64_t>(dur) * 5u;
     reg.get<ErrandPlan>(e).nextPickAt = 0.0f;
-    reg.emplace<CameraTag>(e);
+    reg.emplace<Controller>(e);
     reg.get<Velocity>(e).v = vec3{kSentX, kSentY, 0.0f};
     const PlaceTick human =
         place_errand_step(reg, pool, fr, kLayer, 0.0, kHumanTick,
@@ -964,7 +964,7 @@ static void test_place_errand_walks() {
     CHECK(guide_writes(humanGuide) == 0);
     CHECK(reg.get<Velocity>(e).v.x == kSentX); // ввод человека не тронут
     CHECK(reg.get<Velocity>(e).v.y == kSentY);
-    reg.remove<CameraTag>(e);
+    reg.remove<Controller>(e);
 }
 
 static void test_place_one_velocity_write_per_tick() {

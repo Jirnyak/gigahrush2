@@ -626,10 +626,10 @@ static void test_rpg_combat_wire() {
         st.layer = layer;
         reg.emplace<Transform>(self, st);
         reg.emplace<NpcRef>(self, NpcRef{sid});
-        CameraTag cam{};
+        Controller cam{};
         cam.yaw = 0.0f;    // face +X
         cam.pitch = 0.0f;
-        reg.emplace<CameraTag>(self, cam);
+        reg.emplace<Controller>(self, cam);
 
         // 1 m down the look axis — inside bare reach (0.5 cell * 2 m + slack).
         const Entity mob = reg.create();
@@ -669,10 +669,10 @@ static void test_rpg_combat_wire() {
         st.layer = layer;
         reg.emplace<Transform>(self, st);
         reg.emplace<NpcRef>(self, NpcRef{sid});
-        CameraTag cam{};
+        Controller cam{};
         cam.yaw = 0.0f;
         cam.pitch = 0.0f;
-        reg.emplace<CameraTag>(self, cam);
+        reg.emplace<Controller>(self, cam);
 
         RpgStats rs = fresh_rpg(10);
         rs.attr[static_cast<std::size_t>(Attr::Str)] = 20;
@@ -745,10 +745,10 @@ static void test_rpg_combat_wire() {
         st.layer = layer;
         reg.emplace<Transform>(shooter, st);
         reg.emplace<NpcRef>(shooter, NpcRef{sid});
-        CameraTag cam{};
+        Controller cam{};
         cam.yaw = 0.0f;
         cam.pitch = 0.0f;
-        reg.emplace<CameraTag>(shooter, cam);
+        reg.emplace<Controller>(shooter, cam);
         // Pre-armed: skip the gun-swap + reload branches so tick 0 fires.
         reg.emplace<PlayerRanged>(
             shooter, PlayerRanged{{GunHand{gun}, GunHand{}}, 0, 0});
@@ -792,10 +792,10 @@ static void test_rpg_combat_wire() {
         st.layer = layer;
         reg.emplace<Transform>(shooter, st);
         reg.emplace<NpcRef>(shooter, NpcRef{sid});
-        CameraTag cam{};
+        Controller cam{};
         cam.yaw = 0.0f;
         cam.pitch = 0.0f;
-        reg.emplace<CameraTag>(shooter, cam);
+        reg.emplace<Controller>(shooter, cam);
 
         RpgStats rs = fresh_rpg(10);
         rs.attr[static_cast<std::size_t>(Attr::Agi)] = 20;

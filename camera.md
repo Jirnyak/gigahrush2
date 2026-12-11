@@ -20,8 +20,11 @@ eye, forward, valid }`:
   so the view sits at that body's stature — switching into a shorter or taller
   character (or respawning into a new body) immediately looks from the new eye
   height.
-- `forward = camera_forward(yaw, pitch)` — the shared yaw/pitch → direction
-  function, so mouselook, movement, and rendering agree.
+- `forward` = the anchored body's gaze `Look.dir` ([src/ecs/components.h](src/ecs/components.h)).
+  The camera holds no orientation of its own (Р17, 2026-12-11): the input pult
+  `Controller{yaw, pitch}` is turned into `Look` by `look_step` with the shared
+  `camera_forward`, so mouselook, movement, gaze and rendering agree; a body
+  without `Look` is viewed along the frame's forward.
 - `view = lookAt(eye, eye + forward, up)`; `proj = perspective(fovY, aspect,
   0.05f, kWorldExtent)` with **Y flipped** (`proj.m[5] = -proj.m[5]`) for
   Vulkan's +Y-down clip space.

@@ -125,7 +125,7 @@ inline std::uint32_t fire_hands(Registry& reg, NpcPool& pool, LayerId layer,
                                 bool wantL, bool wantR, float dt,
                                 std::uint64_t tick, NoiseField* noise = nullptr) {
     if (wantL || wantR)
-        for (auto e : reg.view<const CameraTag, const Transform>())
+        for (auto e : reg.view<const Controller, const Transform>())
             if (reg.get<const Transform>(e).layer == layer)
                 hand_trigger(reg, e, tick,
                              static_cast<std::uint8_t>((wantL ? 1u : 0u) |
@@ -137,7 +137,7 @@ inline std::uint32_t fire_hands(Registry& reg, NpcPool& pool, LayerId layer,
 inline std::uint32_t swing_hand(Registry& reg, NpcPool& pool, LayerId layer,
                                 std::uint64_t tick, const MacroGrid* grid = nullptr,
                                 CarveProposalQueue* carves = nullptr) {
-    for (auto e : reg.view<const CameraTag, const Transform>())
+    for (auto e : reg.view<const Controller, const Transform>())
         if (reg.get<const Transform>(e).layer == layer) hand_trigger(reg, e, tick, 1u);
     (void)look_step(reg, layer, steer_frame_of(nullptr), 0);
     return swing_step(reg, pool, nullptr, layer, tick, grid, carves);
@@ -593,8 +593,8 @@ static void test_elevator() {
     CHECK(p != entt::null);
     CHECK(pool.is_player(id));
     // Give the camera a recognizable pose + fly on, to prove they survive a ride.
-    reg.get<CameraTag>(p).yaw = 1.234f;
-    reg.get<CameraTag>(p).pitch = -0.321f;
+    reg.get<Controller>(p).yaw = 1.234f;
+    reg.get<Controller>(p).pitch = -0.321f;
     reg.get<Controller>(p).fly = true;
 
     CHECK(!reg.all_of<PlayerRanged>(p));
@@ -663,8 +663,8 @@ static void test_elevator() {
     // View + movement mode preserved across the swap.
     CHECK(reg.get<Controller>(p).fly == true);
     auto approx = [](float a, float b) { return (a - b) * (a - b) < 1e-8f; };
-    CHECK(approx(reg.get<CameraTag>(p).yaw, 1.234f));
-    CHECK(approx(reg.get<CameraTag>(p).pitch, -0.321f));
+    CHECK(approx(reg.get<Controller>(p).yaw, 1.234f));
+    CHECK(approx(reg.get<Controller>(p).pitch, -0.321f));
     // Combat state must survive the body swap (FOR1 pin).
     CHECK(reg.all_of<PlayerRanged>(p));
     CHECK(pool.inventory(reg.get<NpcRef>(p).id).slots[kInvSlots - 1].charge == 12);
@@ -2561,7 +2561,7 @@ static void test_footsteps_from_physics() {
                                          Velocity{vec3{2.0f, 0.0f, 0.0f}});
     }
     // Камера на первом теле: игрок обязан быть слышен ТЕМ ЖЕ законом.
-    reg.emplace<CameraTag>(bodies[0]);
+    reg.emplace<Controller>(bodies[0]);
 
     auto steps_of = [&](std::uint32_t actor) {
         int n = 0;
@@ -2693,10 +2693,10 @@ static void test_player_shoots() {
     st.layer = layer;
     reg.emplace<Transform>(shooter, st);
     reg.emplace<NpcRef>(shooter, NpcRef{sid});
-    CameraTag cam;
+    Controller cam;
     cam.yaw = 0.0f;          // face +X, straight down the hollowed lane
     cam.pitch = 0.0f;
-    reg.emplace<CameraTag>(shooter, cam);
+    reg.emplace<Controller>(shooter, cam);
 
     // A monster 12 m down the lane, with enough HP to survive one hit so the test can
     // tell "damaged" from "deleted".
@@ -3316,7 +3316,7 @@ static void test_grenade() {
         Entity me = embody_as_player(reg, pool, tid, layer);
         Transform& mt = reg.get<Transform>(me);
         mt.pos = vec3{44.0f, 41.0f, 42.0f};
-        CameraTag& cam = reg.get<CameraTag>(me);
+        Controller& cam = reg.get<Controller>(me);
         cam.yaw = 0.0f;
         cam.pitch = -1.5707f;
         (void)look_step(reg, layer, steer_frame_of(&stack.layer(layer).gravity()), 40u);
@@ -4341,7 +4341,7 @@ static void test_wave3a_regressions() {
               reg.get<RigidBody>(b).quietTicks == 0);
     }
 
-    // 5. Dying CameraTag player strips camera/controller and becomes lootable Corpse.
+    // 5. Dying player loses the pult (Controller) and becomes lootable Corpse.
     {
         LevelStack st;
         (void)st.push_layer();
@@ -4361,7 +4361,7 @@ static void test_wave3a_regressions() {
         CHECK(ecs.all_of<Dead>(pEnt));
         CHECK(finalize_deaths(ecs, st, pool, bus, 20u) == 1u);
         CHECK(ecs.valid(pEnt));
-        CHECK(!ecs.all_of<CameraTag>(pEnt));
+        CHECK(!ecs.all_of<Controller>(pEnt));
         CHECK(ecs.all_of<Corpse>(pEnt));
         CHECK(ecs.all_of<Container>(pEnt));
         int totalItem1 = 0;

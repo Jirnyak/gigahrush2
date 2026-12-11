@@ -72,7 +72,7 @@ struct AiBrain {
 static_assert(sizeof(AiBrain) == 16, "the whole brain is 16 bytes per body");
 
 enum class Decider : std::uint8_t {
-    Human,    // носитель камеры: решает человек; автомату делать нечего
+    Human,    // пульт ввода (Controller): решает человек; автомату делать нечего
     Resident,
     Monster,  // моб: собственное поведение (wander/investigate)
     None,     // труп ИЛИ ВЕЩЬ: решателя НЕТ — занятию тут нечего
@@ -80,7 +80,7 @@ enum class Decider : std::uint8_t {
 
 inline Decider decider_of(const Registry& reg, Entity e) {
     if (reg.all_of<Corpse>(e)) return Decider::None;
-    if (reg.all_of<CameraTag>(e)) return Decider::Human;
+    if (reg.all_of<Controller>(e)) return Decider::Human;
     if (reg.all_of<MobRef>(e)) return Decider::Monster;
     if (reg.all_of<NpcRef>(e)) return Decider::Resident;
     return Decider::None;

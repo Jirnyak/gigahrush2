@@ -32,6 +32,7 @@
 #include "game/mob_spawn.h"
 #include "game/mob_table.h"
 #include "game/npc_pool.h"
+#include "game/body_frame.h"
 #include "game/body_pose.h"
 #include "game/prop_system.h"
 #include "game/prop_table.h"
@@ -665,7 +666,7 @@ bool cmd_spawn_ball(ConsoleContext& ctx, int argc, const char* const* argv,
     // the player's own AABB instead of embedding in a wall at the feet.
     vec3 offset{2.0f, 0.0f, 0.8f};
     vec3 fwd{1.0f, 0.0f, 0.0f};
-    if (const auto* cam = ctx.ecs->try_get<CameraTag>(ctx.player)) {
+    if (const auto* cam = ctx.ecs->try_get<Controller>(ctx.player)) {
         const float c = std::cos(cam->yaw);
         const float s = std::sin(cam->yaw);
         offset = vec3{c * 2.0f, s * 2.0f, 0.8f};
@@ -725,7 +726,7 @@ bool cmd_spawn_box(ConsoleContext& ctx, int argc, const char* const* argv,
     }
     vec3 offset{2.0f, 0.0f, 0.8f};
     vec3 fwd{1.0f, 0.0f, 0.0f};
-    if (const auto* cam = ctx.ecs->try_get<CameraTag>(ctx.player)) {
+    if (const auto* cam = ctx.ecs->try_get<Controller>(ctx.player)) {
         const float c = std::cos(cam->yaw);
         const float s = std::sin(cam->yaw);
         offset = vec3{c * 2.0f, s * 2.0f, 0.8f};
@@ -784,7 +785,7 @@ bool cmd_spawn_chain(ConsoleContext& ctx, int argc, const char* const* argv,
     }
 
     vec3 fwd{1.0f, 0.0f, 0.0f};
-    if (const auto* cam = ctx.ecs->try_get<CameraTag>(ctx.player)) {
+    if (const auto* cam = ctx.ecs->try_get<Controller>(ctx.player)) {
         fwd = vec3{std::cos(cam->yaw), std::sin(cam->yaw), 0.0f};
     }
 
@@ -1180,7 +1181,7 @@ Entity place_ahead(ConsoleContext& ctx, PropId id, const char* who, char* out,
         if (out && cap) std::snprintf(out, cap, "%s: player layer not loaded", who);
         return entt::null;
     }
-    const CameraTag* cam = ctx.ecs->try_get<CameraTag>(ctx.player);
+    const Controller* cam = ctx.ecs->try_get<Controller>(ctx.player);
     const World& w = ctx.stack->layer(tr.layer);
     const GravityFrame gf = steer_frame_of(&w.gravity());
     const std::uint8_t face = anchor_face_pack(gf.axis, gf.upSign);
@@ -1357,7 +1358,7 @@ bool cmd_drop(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     long count = 1;
     if (!item_args("drop", argc, argv, out, cap, &item, &count)) return false;
     const Transform& tr = ctx.ecs->get<Transform>(ctx.player);
-    const CameraTag* cam = ctx.ecs->try_get<CameraTag>(ctx.player);
+    const Controller* cam = ctx.ecs->try_get<Controller>(ctx.player);
     const GravityFrame gf = ctx.stack != nullptr && ctx.stack->valid(tr.layer)
                                 ? steer_frame_of(&ctx.stack->layer(tr.layer).gravity())
                                 : GravityFrame{};
@@ -1735,12 +1736,12 @@ bool cmd_look(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
         put(out, cap, "usage: look <yaw> <pitch> (радианы) | look npc|mob|<mob>");
         return false;
     }
-    if (!has_player(ctx) || !ctx.ecs->all_of<CameraTag>(ctx.player)) {
-        put(out, cap, "look: no live camera body");
+    if (!has_player(ctx) || !ctx.ecs->all_of<Controller>(ctx.player)) {
+        put(out, cap, "look: no live body with a pult");
         return false;
     }
     Registry& reg = *ctx.ecs;
-    CameraTag& cam = reg.get<CameraTag>(ctx.player);
+    Controller& cam = reg.get<Controller>(ctx.player);
     if (argc >= 3) {
         char* end1 = nullptr;
         char* end2 = nullptr;
@@ -1768,9 +1769,13 @@ bool cmd_look(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     }
     const Transform& me = reg.get<Transform>(ctx.player);
     const Transform& it = reg.get<Transform>(target);
-    const vec3 d{wrap_delta_f(me.pos.x + cam.eyeOffset.x, it.pos.x, kWorldExtent),
-                 wrap_delta_f(me.pos.y + cam.eyeOffset.y, it.pos.y, kWorldExtent),
-                 wrap_delta_f(me.pos.z + cam.eyeOffset.z, it.pos.z, kWorldExtent)};
+    const AABB* box = reg.try_get<const AABB>(ctx.player);
+    const vec3 eye = box != nullptr
+                         ? body_eye(me.pos, box->half, regime_frame(GravityRegime::NegZ))
+                         : me.pos;
+    const vec3 d{wrap_delta_f(eye.x, it.pos.x, kWorldExtent),
+                 wrap_delta_f(eye.y, it.pos.y, kWorldExtent),
+                 wrap_delta_f(eye.z, it.pos.z, kWorldExtent)};
     cam.yaw = std::atan2(d.y, d.x);
     cam.pitch = std::atan2(d.z, std::sqrt(d.x * d.x + d.y * d.y));
     char who[48];
@@ -1950,7 +1955,7 @@ bool cmd_npc(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     Registry& reg = *ctx.ecs;
     const Transform& me = reg.get<Transform>(ctx.player);
     const LayerId layer = me.layer;
-    const CameraTag* cam = reg.try_get<CameraTag>(ctx.player);
+    const Controller* cam = reg.try_get<Controller>(ctx.player);
     const vec3 fwd =
         cam != nullptr
             ? camera_forward(cam->yaw, 0.0f,

@@ -1558,8 +1558,9 @@ static void test_six_axis_isotropy() {
         const Entity ce = camReg.create();
         camReg.emplace<Transform>(ce, Transform{vec3{20.0f, 20.0f, 20.0f}, 0});
         camReg.emplace<Velocity>(ce);
-        camReg.emplace<CameraTag>(ce, CameraTag{0.0f, 0.6f, 1.2f, vec3{0.0f, 0.0f, 0.7f}});
-        camReg.emplace<Controller>(ce, Controller{4.0f, vec3{1.0f, 0.0f, 0.0f}, false, false});
+        camReg.emplace<CameraTag>(ce, CameraTag{1.2f, vec3{0.0f, 0.0f, 0.7f}});
+        camReg.emplace<Controller>(ce, Controller{4.0f, vec3{1.0f, 0.0f, 0.0f}, false, false,
+                                                  0.0f, 0.6f});
         const CameraMatrices cm = compute_camera(camReg, 1.5f, f);
         CHECK(cm.valid);
         const vec3 eyeDelta = wrap_delta3(vec3{20.0f, 20.0f, 20.0f}, cm.eye, kWorldExtent);
@@ -1578,7 +1579,7 @@ static void test_six_axis_isotropy() {
         ctl.fly = true;
         ctl.moveSpeed = 5.0f;
         ctl.wishDir = vec3{0.0f, 0.0f, 1.0f};
-        camReg.get<CameraTag>(ce).pitch = 0.0f;
+        ctl.pitch = 0.0f;
         controller_step(camReg, kSimDt, &gf);
         CHECK_NEAR(dot(camReg.get<Velocity>(ce).v, up), 5.0f, 1e-4f);
 

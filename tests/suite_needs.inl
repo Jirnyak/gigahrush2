@@ -301,7 +301,7 @@ void attrition() {
     CHECK(finalize_deaths(rig.reg, deathStack, rig.pool, rig.bus, 7u) == 1);
     CHECK(!rig.pool.alive(rig.id));
     CHECK(rig.reg.all_of<Corpse>(rig.body));
-    CHECK(!rig.reg.all_of<CameraTag>(rig.body));
+    CHECK(!rig.reg.all_of<Controller>(rig.body));
     // Два события: бухгалтерия смерти и деяние «убить», чей актор — МИР
     // (verbs-xp О2: каждая смерть — деяние её убийцы; голод — это мир).
     CHECK(rig.bus.size() == 2);

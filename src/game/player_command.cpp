@@ -16,12 +16,11 @@ void apply_player_command(Registry& reg, Entity avatar, const PlayerCommand& cmd
                           float /*dt*/) {
     if (!reg.valid(avatar)) return;
     auto* ctl = reg.try_get<Controller>(avatar);
-    auto* cam = reg.try_get<CameraTag>(avatar);
-    if (!cam || !ctl) return;
+    if (!ctl) return;
 
     constexpr float kPitchLimit = 1.5533f;
-    cam->yaw = cmd.yaw;
-    cam->pitch = std::clamp(cmd.pitch, -kPitchLimit, kPitchLimit);
+    ctl->yaw = cmd.yaw;
+    ctl->pitch = std::clamp(cmd.pitch, -kPitchLimit, kPitchLimit);
 
     if (has_button(cmd.buttons, Button::FlyToggle)) ctl->fly = !ctl->fly;
 

@@ -820,8 +820,8 @@ static void test_perceive_all() {
         CHECK(human != entt::null);
         reg.get<Transform>(human).pos = vec3{200.0f, 216.0f, 2.0f};
         reg.emplace_or_replace<Velocity>(human, Velocity{vec3{0.0f, -5.0f, 0.0f}});
-        reg.get<CameraTag>(human).yaw = 0.0f;     // камера смотрит в +x
-        reg.get<CameraTag>(human).pitch = 0.0f;
+        reg.get<Controller>(human).yaw = 0.0f;     // камера смотрит в +x
+        reg.get<Controller>(human).pitch = 0.0f;
 
         const LookTick born = look_step(reg, layer, gf, 0);
         CHECK(born.bodies == 3u);                 // walker, stander, human
@@ -863,14 +863,14 @@ static void test_perceive_all() {
         // --- D. КАМЕРА СТАРШЕ ХОДА -----------------------------------------
         // Тело едет в −y, камера глядит в +x: взгляд обязан быть камерным.
         const vec3 hd = reg.get<const Look>(human).dir;
-        const vec3 cam = camera_forward(reg.get<const CameraTag>(human).yaw,
-                                        reg.get<const CameraTag>(human).pitch, gf);
+        const vec3 cam = camera_forward(reg.get<const Controller>(human).yaw,
+                                        reg.get<const Controller>(human).pitch, gf);
         CHECK(near_eq(hd.x, cam.x));
         CHECK(near_eq(hd.y, cam.y));
         CHECK(near_eq(hd.z, cam.z));
         CHECK(near_eq(hd.x, 1.0f));
         CHECK(near_eq(hd.y, 0.0f));          // НЕ −1: ход не победил камеру
-        reg.get<CameraTag>(human).yaw = 1.5707963f;    // +y
+        reg.get<Controller>(human).yaw = 1.5707963f;    // +y
         look_step(reg, layer, gf, 0);
         CHECK(near_eq(reg.get<const Look>(human).dir.y, 1.0f));
         CHECK(near_eq(reg.get<const Look>(human).dir.x, 0.0f));
@@ -971,7 +971,7 @@ static void test_perceive_all() {
         const Entity man = embody_as_player(st.reg, st.pool, pid, st.layer);
         CHECK(man != entt::null);
         st.reg.get<Transform>(man).pos = manAt;
-        st.reg.get<CameraTag>(man).yaw = 0.0f;              // глядит в +x
+        st.reg.get<Controller>(man).yaw = 0.0f;              // глядит в +x
         const Entity mob = st.mob(MobKind::Zombie, mobAt);
         look_step(st.reg, st.layer, steer_frame_of(nullptr), 0);
         CHECK(near_eq(st.reg.get<const Look>(man).dir.x, 1.0f));

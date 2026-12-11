@@ -768,7 +768,7 @@ float samosbor_fog_scale(const game::SamosborState& st) {
 }
 
 void aim_player(Registry& reg, Entity player) {
-    auto& cam = reg.get<CameraTag>(player);
+    auto& cam = reg.get<Controller>(player);
     cam.yaw = 0.8f;
     cam.pitch = -0.5f;
     reg.get<Controller>(player).fly = false;
@@ -2018,7 +2018,7 @@ int main(int argc, char** argv) {
             aim_player(reg, player);
             if (applyCliPose && hasCustomPos) reg.get<Transform>(player).pos = customPos;
             if (applyCliPose && hasCustomAng) {
-                auto& cam = reg.get<CameraTag>(player);
+                auto& cam = reg.get<Controller>(player);
                 cam.yaw = customYaw;
                 cam.pitch = customPitch;
             }
@@ -3920,7 +3920,7 @@ int main(int argc, char** argv) {
         if (pauseMenuReturnWanted && liftRide == LiftRide::Idle) {
             pauseMenuReturnWanted = false;
             if (!autoStand && !shotPath && reg.valid(player) &&
-                reg.all_of<CameraTag>(player))
+                reg.all_of<Controller>(player))
                 (void)save_run_now(giga::app::AutosaveReason::CleanExit);
             newRunWanted = true;
             newRunWipeSlot = false;
@@ -3929,13 +3929,13 @@ int main(int argc, char** argv) {
         }
         if (runStartAutosaveWanted && liftRide == LiftRide::Idle &&
             shell.playing() && reg.valid(player) &&
-            reg.all_of<CameraTag>(player)) {
+            reg.all_of<Controller>(player)) {
             runStartAutosaveWanted = false;
             (void)save_run_now(giga::app::AutosaveReason::RunStart);
         }
         if (samosborAutosaveWanted && liftRide == LiftRide::Idle &&
             shell.playing() && reg.valid(player) &&
-            reg.all_of<CameraTag>(player)) {
+            reg.all_of<Controller>(player)) {
             samosborAutosaveWanted = false;
             (void)save_run_now(giga::app::AutosaveReason::SamosborEnd);
         }
@@ -3951,7 +3951,7 @@ int main(int argc, char** argv) {
             if (shotPath && reg.valid(player)) {
                 if (hasCustomPos) reg.get<Transform>(player).pos = customPos;
                 if (hasCustomAng) {
-                    auto& cam = reg.get<CameraTag>(player);
+                    auto& cam = reg.get<Controller>(player);
                     cam.yaw = customYaw;
                     cam.pitch = customPitch;
                 }
@@ -4137,7 +4137,7 @@ int main(int argc, char** argv) {
             ltr.pos.y = (static_cast<float>(ccy) + 0.5f) * kCellSize;
         }
         if (reg.valid(player) && activeLayer != kInvalidLayer) {
-            const auto& camF = reg.get<CameraTag>(player);
+            const auto& camF = reg.get<Controller>(player);
             const vec3 aimF = camera_forward(
                 camF.yaw, camF.pitch,
                 steer_frame_of(&stack.layer(reg.get<Transform>(player).layer).gravity()));
@@ -4630,7 +4630,7 @@ int main(int argc, char** argv) {
                         }
                     }
                     if (bestD2 < 1.0e12f) {
-                        auto& cam = reg.get<CameraTag>(player);
+                        auto& cam = reg.get<Controller>(player);
                         // camera_forward / walk fwd: yaw=atan2(dy,dx) (Z-up).
                         cam.yaw = std::atan2(bestDy, bestDx);
                         cam.pitch = 0.0f;
@@ -4662,7 +4662,7 @@ int main(int argc, char** argv) {
                     if (corpseEnt != entt::null) {
                         // Труп рядом: НАВЕСТИСЬ (ветка E — по прицелу; Z-up:
                         // yaw=atan2(dy,dx), pitch вниз к телу под ногами).
-                        auto& ccam = reg.get<CameraTag>(player);
+                        auto& ccam = reg.get<Controller>(player);
                         const vec3& cps =
                             reg.get<const Transform>(corpseEnt).pos;
                         const float cdx =
@@ -4698,7 +4698,7 @@ int main(int argc, char** argv) {
                             }
                         }
                         if (bestMob != entt::null) {
-                            auto& cam = reg.get<CameraTag>(player);
+                            auto& cam = reg.get<Controller>(player);
                             const float dx = wrap_delta_f(
                                 ppos.x, bestPos.x, kWorldExtent);
                             const float dy = wrap_delta_f(
@@ -5056,7 +5056,7 @@ int main(int argc, char** argv) {
                             streamer.floor_seed_of(registry, currentFloor),
                             currentFloor, simTick, simTick + 1ull);
                     if (tr_.activeEnded && !autoStand && !shotPath &&
-                        reg.valid(player) && reg.all_of<CameraTag>(player)) {
+                        reg.valid(player) && reg.all_of<Controller>(player)) {
                         samosborAutosaveWanted = true;
                     }
                     if (tr_.cycleEnded) {
@@ -5182,7 +5182,7 @@ int main(int argc, char** argv) {
                         if (!rooted &&
                             !game::effects_any(reg.get<game::EffectSlots>(fe), simTick))
                             continue;
-                        if (reg.all_of<CameraTag>(fe)) ++fxCam;
+                        if (reg.all_of<Controller>(fe)) ++fxCam;
                         else if (reg.all_of<game::MobRef>(fe)) ++fxMob;
                         else if (reg.all_of<game::NpcRef>(fe)) ++fxRes;
                         else continue;
@@ -5197,7 +5197,7 @@ int main(int argc, char** argv) {
                         std::uint32_t vN = 0;
                         for (auto re : reg.view<game::NpcRef, Transform, Velocity>()) {
                             if (reg.get<Transform>(re).layer != activeLayer) continue;
-                            if (reg.all_of<CameraTag>(re)) continue;
+                            if (reg.all_of<Controller>(re)) continue;
                             const vec3& v = reg.get<Velocity>(re).v;
                             vSum += std::sqrt(static_cast<double>(v.x * v.x + v.y * v.y));
                             ++vN;
@@ -5364,7 +5364,7 @@ int main(int argc, char** argv) {
                 }
                 if (shotPath) {
                     if (shotOrbit && reg.valid(player)) {
-                        auto& cam = reg.get<CameraTag>(player);
+                        auto& cam = reg.get<Controller>(player);
                         cam.yaw += 0.015f;
                     }
                     if (shotAction == "rpgcmbt" && reg.valid(player)) {
@@ -5525,7 +5525,7 @@ int main(int argc, char** argv) {
                         }
                         if (grenForced && !grenThrown) {
                             // Look down. "Кидай и прячься" without the second half.
-                            auto& gcam = reg.get<CameraTag>(player);
+                            auto& gcam = reg.get<Controller>(player);
                             gcam.pitch = -1.5f;
                             std::int16_t mx = 0;
                             game::entity_health(reg, pool, player, grenHpBefore, mx);
@@ -6279,11 +6279,11 @@ int main(int argc, char** argv) {
                             if (pe != player && reg.get<Transform>(pe).layer == activeLayer) { mate = pe; break; }
                         const game::NpcRef* pref = reg.try_get<game::NpcRef>(player);
                         if (torch != game::kInvalidItem && mate != entt::null && pref != nullptr &&
-                            reg.all_of<game::Equipped, game::Look>(player)) {
+                            reg.all_of<game::Equipped, Look>(player)) {
                             const GravityFrame gfH = steer_frame_of(&activeWorld.gravity());
                             game::Inventory& inv = pool.inventory(pref->id);
                             game::Equipped& eq = reg.get<game::Equipped>(player);
-                            game::Look& look = reg.get<game::Look>(player);
+                            Look& look = reg.get<Look>(player);
                             Transform& mtr = reg.get<Transform>(mate);
                             const game::Inventory keepInv = inv;
                             const game::Equipped keepEq = eq;
@@ -7414,7 +7414,7 @@ int main(int argc, char** argv) {
                     const CellType paintMat = consoleCtx.paintMat;
                     consoleCtx.paintRadius = 0.0f;
                     const vec3 ppos = reg.get<Transform>(player).pos;
-                    const auto& camTag = reg.get<CameraTag>(player);
+                    const auto& camTag = reg.get<Controller>(player);
                     const vec3 fwd = camera_forward(
                         camTag.yaw, camTag.pitch,
                         steer_frame_of(&stack.layer(reg.get<Transform>(player).layer)
@@ -7605,7 +7605,7 @@ int main(int argc, char** argv) {
                 }
                 if (consoleCtx.carveRadius > 0.0f && reg.valid(player)) {
                     const vec3 ppos = reg.get<Transform>(player).pos;
-                    const auto& camTag = reg.get<CameraTag>(player);
+                    const auto& camTag = reg.get<Controller>(player);
                     const vec3 fwd = camera_forward(
                         camTag.yaw, camTag.pitch,
                         steer_frame_of(&stack.layer(reg.get<Transform>(player).layer)
@@ -8233,7 +8233,7 @@ int main(int argc, char** argv) {
                     prevRmb = handR;
                     if (shell.playing() && (carriedL || carriedR) &&
                         reg.valid(player)) {
-                        const auto& pcam = reg.get<CameraTag>(player);
+                        const auto& pcam = reg.get<Controller>(player);
                         const vec3 pfwd = camera_forward(
                             pcam.yaw, pcam.pitch,
                             steer_frame_of(
@@ -8336,7 +8336,7 @@ int main(int argc, char** argv) {
                     int dk = std::atoi(particleDbg);
                     if (dk < 0 || dk >= game::kParticleKindCount)
                         dk = static_cast<int>(game::ParticleKind::Spark);
-                    const auto& camT = reg.get<CameraTag>(player);
+                    const auto& camT = reg.get<Controller>(player);
                     const vec3 fw = camera_forward(
                         camT.yaw, camT.pitch,
                         steer_frame_of(&stack.layer(reg.get<Transform>(player).layer)
@@ -8538,8 +8538,9 @@ int main(int argc, char** argv) {
                     game::place_window_print(hodWindow, simTick, currentFloor);
                     hodWindow = game::PlaceWindow{};
                 }
-                if (!reg.valid(player) || !reg.all_of<CameraTag>(player)) {
+                if (!reg.valid(player) || !reg.all_of<Controller>(player)) {
                     ++playerDeaths;
+                    if (reg.valid(player)) reg.remove<CameraTag>(player);
                     player = entt::null;
                     giga::app::crash_log_breadcrumb("run", "player_death");
                     soak_log("[soak] EVENT run-over: тело камеры погибло на слое %u, "
@@ -10591,7 +10592,7 @@ int main(int argc, char** argv) {
                 static float lastAudioPitch = 0.0f;
                 if (reg.valid(player)) {
                     lastAudioPos = reg.get<Transform>(player).pos;
-                    if (const CameraTag* acam = reg.try_get<CameraTag>(player)) {
+                    if (const Controller* acam = reg.try_get<Controller>(player)) {
                         lastAudioYaw = acam->yaw;
                         lastAudioPitch = acam->pitch;
                     }
@@ -10746,7 +10747,7 @@ int main(int argc, char** argv) {
                     }
                     if (reg.valid(player)) {
                         const Transform& tr = reg.get<Transform>(player);
-                        const CameraTag& pc = reg.get<CameraTag>(player);
+                        const Controller& pc = reg.get<Controller>(player);
                         std::fprintf(stderr,
                                      "[shot-scene] floor %d  pos %.2f %.2f %.2f"
                                      "  yaw %.3f  pitch %.3f  ввод=%s"
@@ -10865,7 +10866,7 @@ int main(int argc, char** argv) {
         (shell.screen == AppScreen::Playing ||
          shell.screen == AppScreen::Pause) &&
         liftRide == LiftRide::Idle && reg.valid(player) &&
-        reg.all_of<CameraTag>(player)) {
+        reg.all_of<Controller>(player)) {
         (void)save_run_now(giga::app::AutosaveReason::CleanExit);
     }
     land_armed_autosave();

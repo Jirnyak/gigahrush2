@@ -123,15 +123,16 @@ game::PlayerCommand InputState::build_command(Registry& reg, Entity avatar,
 
     // Фронт полёта без гейта mouselook_: его ставит консольный `fly`, а при консоли mouselook снят
     bool willFly = false;
-    if (const auto* ctl = reg.try_get<Controller>(avatar)) willFly = ctl->fly;
+    const auto* ctl = reg.try_get<Controller>(avatar);
+    if (ctl != nullptr) willFly = ctl->fly;
     if (toggleFlyEdge_) {
         cmd.buttons |= game::bit(game::Button::FlyToggle);
         willFly = !willFly;
     }
 
-    if (const auto* cam = reg.try_get<CameraTag>(avatar)) {
-        cmd.yaw = cam->yaw;
-        cmd.pitch = cam->pitch;
+    if (ctl != nullptr) {
+        cmd.yaw = ctl->yaw;
+        cmd.pitch = ctl->pitch;
     }
     const game::GamepadIntent pad =
         game::gamepad_fold(gamepadAxes_, willFly, lookSpeed_, dt);
@@ -171,7 +172,7 @@ void InputState::apply(Registry& reg, float dt) {
     gamepadAxes_ = poll_gamepad();
 
     Entity avatar = entt::null;
-    auto view = reg.view<CameraTag, Controller>();
+    auto view = reg.view<Controller>();
     for (auto ent : view) { avatar = ent; break; }
 
     if (avatar != entt::null) {

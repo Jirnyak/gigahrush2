@@ -225,7 +225,7 @@ inline void sight_probe_pass(Registry& reg, const MacroGrid& grid,
                                cell_air_pockets(eyeCell) >= 2;
             p.census.push_back(SightProbe::Seen{e, tr.pos,
                                                 reg.try_get<MobRef>(e),
-                                                reg.all_of<CameraTag>(e),
+                                                reg.all_of<Controller>(e),
                                                 split, eye});
         };
         auto mobs = reg.view<const Transform, const MobRef>();
@@ -233,10 +233,6 @@ inline void sight_probe_pass(Registry& reg, const MacroGrid& grid,
         auto npcs = reg.view<const Transform, const NpcRef>();
         for (auto e : npcs)
             if (!reg.all_of<MobRef>(e)) add(e, npcs.get<const Transform>(e));
-        auto cams = reg.view<const Transform, const CameraTag>();
-        for (auto e : cams)
-            if (!reg.any_of<MobRef, NpcRef>(e))
-                add(e, cams.get<const Transform>(e));
     }
 
     const auto t0 = std::chrono::steady_clock::now();
@@ -254,9 +250,8 @@ inline void sight_probe_pass(Registry& reg, const MacroGrid& grid,
 
         vec3 fwd{0, 0, 0};
         bool haveDir = false;
-        if (human) {
-            const CameraTag& cam = reg.get<const CameraTag>(e);
-            fwd = camera_forward(cam.yaw, cam.pitch, gf);
+        if (const Look* look = human ? reg.try_get<const Look>(e) : nullptr) {
+            fwd = look->dir;
             haveDir = true;
         } else if (const Velocity* vel = reg.try_get<Velocity>(e)) {
             const vec3 tan = steer_tangent(gf, vel->v.x, vel->v.y, vel->v.z);

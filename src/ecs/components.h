@@ -59,13 +59,13 @@ struct Climb {
     float run = 1.0f;
 };
 
-// Attach to the entity that should drive the view. Only one is expected to be
-// active; the camera system picks the first it finds.
 struct CameraTag {
-    float yaw = 0.0f;    // radians, around world +Z (up)
-    float pitch = 0.0f;  // radians, clamped to +/- ~89 deg
     float fovY = 1.2f;   // radians
     vec3 eyeOffset{0, 0, 0.7f}; // eye relative to Transform::pos
+};
+
+struct Look {
+    vec3 dir{1.0f, 0.0f, 0.0f};
 };
 
 struct Controller {
@@ -73,6 +73,8 @@ struct Controller {
     vec3 wishDir{0, 0, 0};
     bool fly = false;
     bool run = false;
+    float yaw = 0.0f;    // radians, around the gravity frame's up
+    float pitch = 0.0f;  // radians, clamped to +/- ~89 deg
 };
 
 struct SelfIntegrating {};
@@ -206,6 +208,8 @@ GIGA_ROW(giga::GravityAffected);
 GIGA_ROW(giga::Jump);
 GIGA_ROW(giga::Climb);
 GIGA_ROW(giga::CameraTag);
+GIGA_ROW(giga::Look);
+GIGA_ROW_BYTES(giga::Look, 12);
 GIGA_ROW(giga::Controller);
 GIGA_ROW(giga::SelfIntegrating);
 GIGA_ROW(giga::NoClip);

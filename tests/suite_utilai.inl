@@ -639,7 +639,6 @@ static void test_utilai_all() {
                 nullptr, nullptr, nullptr, 3);
         CHECK(claim_rank(reg, e, 3) == SteerRank::Flee);
 
-        reg.emplace<CameraTag>(e, CameraTag{});
         reg.emplace<Controller>(e, Controller{7.0f, {0, 0, 0}, false});
         now += static_cast<double>(kSimDt);
         reg.get<Velocity>(e).v = vec3{kSentX, kSentY, 0.0f};
@@ -655,7 +654,6 @@ static void test_utilai_all() {
         CHECK(gHuman.foreign == 1u);
         CHECK(is_sentinel(reg.get<Velocity>(e)));
 
-        reg.remove<CameraTag>(e);
         reg.remove<Controller>(e);
         reg.emplace<Corpse>(e, Corpse{});
         CHECK(steer_claim(reg, e, 6, SteerRank::Flee,
@@ -1569,14 +1567,14 @@ static void test_utilai_all() {
         CHECK(reg.get<PatrolPlan>(e).zoneTo == kNoRoom);
         CHECK(claim_rank(reg, e, 8) == SteerRank::None); // заявки нет — ведёт прогулка
 
-        reg.emplace<CameraTag>(e, CameraTag{});
+        reg.emplace<Controller>(e, Controller{});
         brain.currentIntent = IntentPatrol;
         vel.v = vec3{0.0f, 7.0f, 0.0f};
         const PatrolTick t8 = ai_patrol_step(reg, zn, kLayer, nullptr, 9);
         CHECK(vel.v.y == 7.0f);      // ввод человека не тронут
         CHECK(t8.considered == 0u);  // тело человека в знаменатель не входит
         CHECK(claim_rank(reg, e, 9) == SteerRank::None); // и заявки на него нет
-        reg.remove<CameraTag>(e);
+        reg.remove<Controller>(e);
     }
 
     {

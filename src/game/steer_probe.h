@@ -95,7 +95,7 @@ inline void steer_probe_begin(Registry& reg, LayerId layer,
         r.before = vel.v;
         r.dec = static_cast<std::uint8_t>(decider_of(reg, e));
         r.agent = reg.all_of<NpcRef>(e) || reg.all_of<MobRef>(e) ||
-                  reg.all_of<CameraTag>(e);
+                  reg.all_of<Controller>(e);
         p.rows.push_back(r);
         steer_axis_set(vel.v, gf.tanA, sa);
         steer_axis_set(vel.v, gf.tanB, sb);

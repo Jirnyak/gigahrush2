@@ -443,7 +443,7 @@ static void test_samosborhud_all() {
         Entity player = reg.create();
         reg.emplace<Transform>(player, at);
         reg.emplace<NpcRef>(player, NpcRef{me});
-        reg.emplace<CameraTag>(player, CameraTag{});
+        reg.emplace<Controller>(player, Controller{});
 
         Entity mob = reg.create();
         reg.emplace<Transform>(mob, at);

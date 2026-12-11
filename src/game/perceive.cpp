@@ -122,7 +122,7 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         const vec3& pos = self.pos;
         const MobRef* mr = self.mr;
         const NpcRef* nr = self.nr;
-        const bool human = reg.all_of<CameraTag>(e);
+        const bool human = reg.all_of<Controller>(e);
         if (hash_u32(static_cast<std::uint32_t>(entt::to_integral(e))) %
                 kPerceivePeriod !=
             phase)

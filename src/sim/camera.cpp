@@ -43,6 +43,19 @@ vec3 camera_eye_of(const Transform& tr, const CameraTag& cam,
     return wrap_pos(tr.pos + off, kWorldExtent);
 }
 
+inline vec3 anchor_forward(const Registry& reg, Entity e, const GravityFrame& frame) {
+    if (const Look* look = reg.try_get<const Look>(e); look != nullptr) {
+        const vec3 d = look->dir;
+        if (dot(d, d) > 1e-8f) return normalize(d);
+    }
+    return camera_forward(0.0f, 0.0f, frame);
+}
+
+inline float anchor_yaw(vec3 fwd, const GravityFrame& frame) {
+    const float p = static_cast<float>(frame_parity(frame));
+    return std::atan2(axis_comp(fwd, frame.tanB) * p, axis_comp(fwd, frame.tanA));
+}
+
 inline vec3 resolve_up(vec3 up, vec3 fwd, float yaw, const GravityFrame& frame) {
     vec3 safeUp = dot(up, up) > 1e-8f ? up : frame_up(frame);
     const vec3 c = cross(fwd, safeUp);
@@ -83,8 +96,8 @@ CameraMatrices compute_camera_with(Registry& reg, float aspect,
     for (auto e : view) {
         auto& tr = view.get<Transform>(e);
         auto& cam = view.get<CameraTag>(e);
-        const vec3 fwd = camera_forward(cam.yaw, cam.pitch, frame);
-        const vec3 safeUp = resolve_up(up, fwd, cam.yaw, frame);
+        const vec3 fwd = anchor_forward(reg, e, frame);
+        const vec3 safeUp = resolve_up(up, fwd, anchor_yaw(fwd, frame), frame);
         out = camera_matrices(camera_eye_of(tr, cam, frame), fwd, safeUp,
                               cam.fovY, aspect);
         break; // first camera wins
@@ -103,9 +116,10 @@ StereoCameraMatrices compute_stereo_with(Registry& reg, float eyeAspect,
         auto& cam = view.get<CameraTag>(e);
 
         const vec3 eye = camera_eye_of(tr, cam, frame);
-        const vec3 fwd = camera_forward(cam.yaw, cam.pitch, frame);
-        const vec3 safeUp = resolve_up(up, fwd, cam.yaw, frame);
-        const vec3 right = stereo_right(fwd, safeUp, cam.yaw, frame);
+        const vec3 fwd = anchor_forward(reg, e, frame);
+        const float yaw = anchor_yaw(fwd, frame);
+        const vec3 safeUp = resolve_up(up, fwd, yaw, frame);
+        const vec3 right = stereo_right(fwd, safeUp, yaw, frame);
         const vec3 half = right * (ipd * 0.5f);
 
         out.left = camera_matrices(wrap_pos(eye - half, kWorldExtent), fwd,

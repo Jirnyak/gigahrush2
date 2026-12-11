@@ -6,15 +6,12 @@
 #include "core/math.h"
 #include "core/rng.h"
 #include "core/row_law.h"
+#include "ecs/components.h"
 #include "world/gravity.h"
 
 namespace giga::game {
 
 inline constexpr float kLookMovingFrac = 0.01f;
-
-struct Look {
-    vec3 dir{1.0f, 0.0f, 0.0f};
-};
 
 struct Aim {
     vec3 point{0.0f, 0.0f, 0.0f};
@@ -46,7 +43,5 @@ inline bool looking_at(const vec3& fwd, float dx, float dy, float dz,
 
 }
 
-GIGA_ROW(giga::game::Look);
-GIGA_ROW_BYTES(giga::game::Look, 12);
 GIGA_ROW(giga::game::Aim);
 GIGA_ROW_BYTES(giga::game::Aim, 16);
