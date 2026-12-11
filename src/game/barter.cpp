@@ -113,7 +113,6 @@ BarterPreview barter_preview(const Inventory& own, const Equipped* ownEq,
                              const BarterOffer& offer, const BarterTerms& terms,
                              std::int64_t credit) {
     BarterPreview p;
-    if (&own == &their) return p;
     for (int i = 0; i < kInvSlots; ++i) {
         if (const std::uint16_t n = barter_offered(offer, BarterSide::Their, their, theirEq, i)) {
             p.anyMarked = true;
@@ -140,12 +139,15 @@ BarterPreview barter_commit(Inventory& own, const Equipped* ownEq,
                             Inventory& their, const Equipped* theirEq,
                             const BarterOffer& offer, const BarterTerms& terms,
                             std::int64_t credit) {
-    if (&own == &their) return {};
     BarterPreview p = barter_preview(own, ownEq, their, theirEq, offer, terms, credit);
     if (!p.ok) return p;
 
+    // копия на держателя: одна сумка по обе стороны весов — одна копия, две копии удваивали вещи
+    const bool oneHolder = &own == &their;
     Inventory ownStage = own;
-    Inventory theirStage = their;
+    Inventory theirCopy;
+    if (!oneHolder) theirCopy = their;
+    Inventory& theirStage = oneHolder ? ownStage : theirCopy;
 
     // обе стороны сперва вынимаются, потом кладутся: на полной сумке 64/64 обмен освобождает место встречному
     ItemSlot ownOffer[kInvSlots]{};
@@ -162,7 +164,7 @@ BarterPreview barter_commit(Inventory& own, const Equipped* ownEq,
     }
 
     own = ownStage;
-    their = theirStage;
+    if (!oneHolder) their = theirCopy;
     return p;
 }
 

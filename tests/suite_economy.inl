@@ -110,9 +110,9 @@ static void test_economy_all() {
         BarterOffer selfOffer{};
         CHECK(barter_offer_step(selfOffer, BarterSide::Own, selfBag, nullptr, 0, 1000) == 1000);
         CHECK(barter_offer_step(selfOffer, BarterSide::Their, selfBag, nullptr, 1, 10) == 10);
-        CHECK(!barter_preview(selfBag, nullptr, selfBag, nullptr, selfOffer, terms).ok);
-        CHECK(!barter_commit(selfBag, nullptr, selfBag, nullptr, selfOffer, terms).ok);
-        CHECK(std::memcmp(&selfBag, &selfSnap, sizeof(Inventory)) == 0);
+        CHECK(barter_preview(selfBag, nullptr, selfBag, nullptr, selfOffer, terms).ok);
+        CHECK(barter_commit(selfBag, nullptr, selfBag, nullptr, selfOffer, terms).ok);
+        CHECK(inventory_money(selfBag) == inventory_money(selfSnap));
 
         Inventory stepBag{};
         stepBag.slots[0] = ItemSlot{rub, 50};
