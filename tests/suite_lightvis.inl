@@ -796,6 +796,10 @@ void hand_light_six_axis_battery_and_nan() {
     giga::game::Equipped eq;
     (void)giga::game::equip_hand(inv, eq, 0u, true);
     reg.emplace<giga::game::Equipped>(e, eq);
+    reg.emplace<giga::game::BodyPlan>(e);
+    LevelStack poseStack;
+    (void)poseStack.push_layer();
+    (void)giga::game::body_parts_step(reg, poseStack, 0, 0);
 
     const GravityRegime regimes[6] = {
         GravityRegime::NegX, GravityRegime::PosX, GravityRegime::NegY,

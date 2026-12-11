@@ -540,6 +540,27 @@ BodyFrame carrier_frame(const Registry& reg, Entity carrier,
     return body_frame(gf, lk ? lk->dir : vec3{0.0f, 0.0f, 0.0f});
 }
 
+bool body_hand_point(const Registry& reg, Entity e, const GravityFrame& gf, bool right,
+                     vec3& out) {
+    const BodyPlan* plan = reg.try_get<const BodyPlan>(e);
+    const BodyParts* parts = reg.try_get<const BodyParts>(e);
+    const AABB* box = reg.try_get<const AABB>(e);
+    if (plan == nullptr || parts == nullptr || box == nullptr) return false;
+    const FormDef& def = form_def(plan->form);
+    const BodyScale scale = body_scale(gf, box->half);
+    const std::uint16_t n = def.count < parts->count ? def.count : parts->count;
+    for (std::uint16_t i = 0; i < n; ++i) {
+        const FormSegDef& sd = kFormSegs[def.first + i];
+        if (sd.partRole != FormRole::Arm || sd.jy == 0.0f || (sd.jy < 0.0f) != right)
+            continue;
+        const BodyPart& p = parts->part[i];
+        out = wrap_pos(p.pos - quat_rotate(p.q, form_part_joint(plan->form, scale, i).inPart),
+                       kWorldExtent);
+        return true;
+    }
+    return false;
+}
+
 std::uint32_t carry_frame_step(Registry& reg, const LevelStack& stack) {
     std::uint32_t n = 0;
     auto view = reg.view<CarriedBy>();

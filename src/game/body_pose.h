@@ -135,6 +135,9 @@ void destroy_body_segments(Registry& reg, const std::vector<Entity>& roots);
 BodyFrame carrier_frame(const Registry& reg, Entity carrier,
                         const GravityFrame& gf);
 
+bool body_hand_point(const Registry& reg, Entity e, const GravityFrame& gf, bool right,
+                     vec3& out);
+
 std::uint32_t carry_frame_step(Registry& reg, const LevelStack& stack);
 
 Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
