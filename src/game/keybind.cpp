@@ -10,9 +10,7 @@ bool KeybindTable::add(const KeyBind& b) {
     if (b.scancode >= kScancodeCount) return false;
     if (count_ >= kMaxBinds) return false;
     if (find(b.action)) return false;
-    KeyBind row = b;
-    if (!row.command) row.command = "";
-    binds_[count_++] = row;
+    binds_[count_++] = b;
     return true;
 }
 

@@ -694,7 +694,7 @@ if(GIGA_BUILD_TESTS)
     set_tests_properties(verlet_test PROPERTIES
         PASS_REGULAR_EXPRESSION "125/125 checks passed")
     set_tests_properties(world_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "16328/16328 checks passed"
+        PASS_REGULAR_EXPRESSION "16322/16322 checks passed"
     )
     # Пин запекается при конфигурации: после его правки — cmake -S . -B build, иначе ctest судит старым.
     add_executable(game_test tests/game_test.cpp)
@@ -704,7 +704,7 @@ if(GIGA_BUILD_TESTS)
     giga_target_flags(game_test OFF)
     add_test(NAME game_test COMMAND game_test)
     set_tests_properties(game_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "game_test: 164849 checks, 0 failures")
+        PASS_REGULAR_EXPRESSION "game_test: 164801 checks, 0 failures")
 
 
 

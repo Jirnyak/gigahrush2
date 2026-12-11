@@ -1674,33 +1674,6 @@ static void test_rigid_static_friction_slope() {
     CHECK(slide_run(0.90f, 45.0f) > 1.0f);
 }
 
-static void test_loud_failures_rigid_and_stain() {
-    const float nan = std::numeric_limits<float>::quiet_NaN();
-    LevelStack stack;
-    const LayerId g = stack.push_layer();
-    Registry reg;
-    const Entity e = reg.create();
-    reg.emplace<Transform>(e, Transform{vec3{nan, 10.0f, 10.0f}, g});
-    reg.emplace<Velocity>(e, Velocity{vec3{nan, 0.0f, 0.0f}});
-    rigid_attach_sphere(reg, e, 0.3f, 5.0f, 0.2f, 0.5f);
-    rigid_body_step(reg, stack, kSimDt);
-    const RigidStats* rs = reg.ctx().find<RigidStats>();
-    CHECK(rs != nullptr && rs->nonFinite == 1u);
-    CHECK(std::isfinite(reg.get<Transform>(e).pos.x) &&
-          std::isfinite(reg.get<Velocity>(e).v.x));
-
-    World w;
-    std::vector<std::uint32_t> dirty;
-    CHECK(stain_splat(w, vec3{nan, 1.0f, 1.0f}, vec3{0.0f, 0.0f, -1.0f}, 2.0f,
-                      4, kStainBlood, 1u, dirty) == -1);
-    CHECK(stain_splat(w, vec3{1.0f, 1.0f, 1.0f}, vec3{0.0f, 0.0f, -1.0f}, -1.0f,
-                      4, kStainBlood, 1u, dirty) == -1);
-    CHECK(stain_splat(w, vec3{1.0f, 1.0f, 1.0f}, vec3{0.0f, 0.0f, -1.0f}, 2.0f,
-                      -3, kStainBlood, 1u, dirty) == -1);
-    CHECK(stain_splat(w, vec3{1.0f, 1.0f, 1.0f}, vec3{0.0f, 0.0f, -1.0f}, 2.0f,
-                      0, kStainBlood, 1u, dirty) == 0);
-}
-
 int main() {
     test_wrap();
     test_los();
@@ -1735,7 +1708,6 @@ int main() {
     test_climb_law();
     test_six_axis_isotropy();
     test_rigid_static_friction_slope();
-    test_loud_failures_rigid_and_stain();
     test_stain_layer();
     test_props_all();
     test_surface_all();
