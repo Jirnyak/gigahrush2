@@ -7,7 +7,7 @@
 #include "game/npc_pool.h"
 #include "world/level_stack.h"
 
-namespace giga { struct GravityField; }
+namespace giga { class World; }
 
 namespace giga::game {
 
@@ -59,6 +59,6 @@ struct NoiseField;
 EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
                                  float dt, std::uint64_t tick,
                                  NoiseField* noiseField = nullptr,
-                                 const GravityField* gravity = nullptr);
+                                 const World* world = nullptr);
 
 } // namespace giga::game

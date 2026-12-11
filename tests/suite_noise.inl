@@ -498,7 +498,7 @@ static void test_noise_overflow_keeps_the_gunshot(MacroGrid& grid) {
     NoiseProfile quietOne;
     quietOne.levelDb = 60.0f;
     quietOne.ttlMs = 5000;
-    quietOne.sound = SoundRow::Step;
+    quietOne.sound = SoundRow::StepConcrete;
 
     for (std::size_t i = 0; i < kNoiseCap; ++i)
         CHECK(noise_publish(f, 0, vec3{1, 1, 0}, quietOne, 0) != 0);

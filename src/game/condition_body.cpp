@@ -46,15 +46,6 @@ const FloorRooms* live_rooms(const BodyView& v, Entity who) {
     return on_live_layer(v, who) ? v.reg->ctx().find<FloorRooms>() : nullptr;
 }
 
-int sub_of_metres(float m) {
-    return static_cast<int>(std::floor(m / kVoxelSize)) & (kSubDim - 1);
-}
-
-CellType atom_at(const World& w, const vec3& p) {
-    return sub_material_at(w, cell_of_metres(p.x), cell_of_metres(p.y), cell_of_metres(p.z),
-                           sub_of_metres(p.x), sub_of_metres(p.y), sub_of_metres(p.z));
-}
-
 std::int32_t medium_points(const World& w, const vec3& pos, const vec3& half, CellType mat) {
     const GravityFrame gf = steer_frame_of(&w.gravity());
     const float h = gf.axis == 0 ? half.x : gf.axis == 1 ? half.y : half.z;

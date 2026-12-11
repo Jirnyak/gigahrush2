@@ -618,6 +618,14 @@ bool carve_roll(std::uint32_t h, std::uint16_t power, std::uint16_t hardness) {
            (static_cast<std::uint64_t>(power) << 16);
 }
 
+CellType atom_at(const World& w, const vec3& p) {
+    const auto sub = [](float m) {
+        return static_cast<int>(std::floor(m / kVoxelSize)) & (kSubDim - 1);
+    };
+    return sub_material_at(w, cell_of_metres(p.x), cell_of_metres(p.y), cell_of_metres(p.z),
+                           sub(p.x), sub(p.y), sub(p.z));
+}
+
 CellType sub_material_at(const World& w, int cx, int cy, int cz, int sx,
                          int sy, int sz) {
     if (sx < 0 || sx >= kSubDim || sy < 0 || sy >= kSubDim || sz < 0 ||

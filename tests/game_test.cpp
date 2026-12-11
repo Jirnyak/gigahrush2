@@ -2562,6 +2562,12 @@ static void test_footsteps_from_physics() {
         reg.get<GravityAffected>(bodies[i]).grounded = true;
         reg.emplace_or_replace<Velocity>(bodies[i],
                                          Velocity{vec3{2.0f, 0.0f, 0.0f}});
+        const vec3 p = reg.get<Transform>(bodies[i]).pos;
+        const vec3 h = reg.get<AABB>(bodies[i]).half;
+        for (int dx = -1; dx <= 1; ++dx)
+            stack.layer(layer).grid().fill_cell(cell_of_metres(p.x) + dx, cell_of_metres(p.y),
+                                                cell_of_metres(p.z - h.z - 0.5f * kVoxelSize),
+                                                kMatConcrete);
     }
     // Камера на первом теле: игрок обязан быть слышен ТЕМ ЖЕ законом.
     reg.emplace<Controller>(bodies[0]);
@@ -2578,7 +2584,7 @@ static void test_footsteps_from_physics() {
     auto run = [&](std::uint64_t t0) {
         for (std::uint64_t t = 0; t < 64; ++t) {
             gait_step(reg, stack, layer, kSimDt);
-            encumbrance_step(reg, pool, layer, kSimDt, t0 + t, &nf);
+            encumbrance_step(reg, pool, layer, kSimDt, t0 + t, &nf, &stack.layer(layer));
         }
     };
 

@@ -256,7 +256,7 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
                                  ? static_cast<std::uint32_t>(flightS * kAudioSampleRate)
                                  : 0u;
             if (f.level > 0.0f) ++freshCount;
-            if (f.level > 0.0f && n.sound != static_cast<std::uint8_t>(game::SoundRow::Step))
+            if (f.level > 0.0f && n.source != static_cast<std::uint8_t>(game::NoiseSource::Footstep))
                 std::fprintf(stderr,
                              "[ухо] %s: прямо %.1f м, путь %.1f м (%s), источник %.0f дБ, "
                              "у уха 100 Гц %.0f, 500 Гц %.0f, 1 кГц %.0f, 8 кГц %.0f дБ, "

@@ -8409,7 +8409,7 @@ int main(int argc, char** argv) {
                 const auto profNeedsT0 = prof_now();
                 encumbrance = game::encumbrance_step(reg, pool, activeLayer, kSimDt,
                                                      simTick, &noiseField,
-                                                     &activeWorld.gravity());
+                                                     &activeWorld);
                 runPaidVisits += encumbrance.running;
                 needs = game::needs_step(reg, pool, activeLayer, kSimDt,
                                          &bus, simTick,

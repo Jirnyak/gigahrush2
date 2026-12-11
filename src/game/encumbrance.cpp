@@ -14,8 +14,34 @@
 #include "game/combat.h"
 #include "game/effect.h"
 #include "game/rpg.h"
+#include "world/destruct.h"
+#include "world/materials.h"
+#include "world/world.h"
 
 namespace giga::game {
+
+static_assert(kMaterialStepCount == kMatCount, "шаг называет каждое вещество — таблица шага по materials.csv");
+
+namespace {
+
+SoundRow sole_step(const World& w, const vec3& pos, const vec3& half) {
+    const vec3 up = w.gravity().up_vector();
+    const vec3 u{std::fabs(up.x), std::fabs(up.y), std::fabs(up.z)};
+    if (!(u.x + u.y + u.z > 0.0f)) return SoundRow::Count;
+    const float in = 0.5f * kVoxelSize;
+    const vec3 sole = pos - up * (u.x * half.x + u.y * half.y + u.z * half.z + in);
+    const vec3 e{(half.x - in) * (1.0f - u.x), (half.y - in) * (1.0f - u.y),
+                 (half.z - in) * (1.0f - u.z)};
+    const vec3 sign[5] = {{0, 0, 0}, {1, 1, 1}, {1, -1, -1}, {-1, 1, -1}, {-1, -1, 1}};
+    for (const vec3& k : sign) {
+        const CellType mat = atom_at(w, sole + vec3{k.x * e.x, k.y * e.y, k.z * e.z});
+        if (mat < kMaterialStepCount && kMaterialStep[mat] != SoundRow::Count)
+            return kMaterialStep[mat];
+    }
+    return SoundRow::Count;
+}
+
+}
 
 static_assert(kGaitRefHeightMm == kDefaultHeightMm,
               "опорный рост походки обязан совпадать с kDefaultHeightMm");
@@ -84,7 +110,8 @@ PaceCensus pace_census(const Registry& reg, LayerId layer) {
 EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
                                  float dt, std::uint64_t tick,
                                  NoiseField* noiseField,
-                                 const GravityField* gravity) {
+                                 const World* world) {
+    const GravityField* gravity = world != nullptr ? &world->gravity() : nullptr;
     EncumbranceTick out;
     if (dt <= 0.0f) return out;
 
@@ -160,12 +187,18 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
                     std::floor((gt.metres - gt.stepAtMetres) / stride);
                 gt.stepAtMetres += stepsPassed * stride;
                 ++out.footsteps;
-                NoiseProfile np = sound_noise(SoundRow::Step);
-                np.levelDb += 20.0f * std::log10(eff.noiseMult);
-                noise_publish(*noiseField, layer,
-                              view.get<const Transform>(e).pos, np,
-                              noise_actor_token(
-                                  static_cast<std::uint32_t>(entt::to_integral(e))));
+                const vec3& pos = view.get<const Transform>(e).pos;
+                const AABB* box = reg.try_get<const AABB>(e);
+                const SoundRow step = world != nullptr && box != nullptr
+                                          ? sole_step(*world, pos, box->half)
+                                          : SoundRow::Count;
+                if (step != SoundRow::Count) {
+                    NoiseProfile np = sound_noise(step);
+                    np.levelDb += 20.0f * std::log10(eff.noiseMult);
+                    noise_publish(*noiseField, layer, pos, np,
+                                  noise_actor_token(
+                                      static_cast<std::uint32_t>(entt::to_integral(e))));
+                }
             }
         }
     }

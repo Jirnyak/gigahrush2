@@ -79,6 +79,7 @@ bool carve_roll(std::uint32_t h, std::uint16_t power, std::uint16_t hardness);
 // the cell's uniform CellType.
 CellType sub_material_at(const World& w, int cx, int cy, int cz, int sx,
                          int sy, int sz);
+CellType atom_at(const World& w, const vec3& p);
 
 CellType* materialize_sub_page(World& w, std::size_t ci);
 
