@@ -153,7 +153,7 @@ WalkCell face_anchor(const WalkCell& c, int face) {
 // соединяет (D.1); прямой кусок передаёт одну пару дважды.
 void push_box(AntourageBake& out, vec3 pos, vec3 scale, std::uint8_t face0,
               const WalkCell& anchor0, std::uint8_t face1,
-              const WalkCell& anchor1, CellType mat = kMatPipeMetal) {
+              const WalkCell& anchor1, CellType mat = material_row("pipe_metal")) {
     AntourageInstance b{};
     b.pos = pos;
     b.scale = scale;
@@ -354,7 +354,7 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
             inst.shape = static_cast<std::uint8_t>(
                 axis == 0 ? kShapeCylinderX : axis == 1 ? kShapeCylinderY
                                                         : kShapeCylinderZ);
-            inst.matId = static_cast<std::uint8_t>(kMatPipeMetal);
+            inst.matId = static_cast<std::uint8_t>(material_row("pipe_metal"));
             inst.a0 = inst.a1 = anchor_centre(
                 an.x, an.y, an.z, static_cast<std::uint8_t>(face));
             out.instances.push_back(inst);
@@ -402,7 +402,7 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
             push_box(out, a, vec3{hub, hub, hub},
                      static_cast<std::uint8_t>(face), an,
                      static_cast<std::uint8_t>(face), an,
-                     links >= 2 ? kMatPipeMetal : kMatRust);
+                     links >= 2 ? material_row("pipe_metal") : material_row("rust"));
             sinceBracket = 0;
             continue;
         }
@@ -415,7 +415,7 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
             push_box(out, clamp, vec3{1.5f * kPipeRadius, 1.5f * kPipeRadius,
                                       1.5f * kPipeRadius},
                      static_cast<std::uint8_t>(face), an,
-                     static_cast<std::uint8_t>(face), an, kMatRust);
+                     static_cast<std::uint8_t>(face), an, material_row("rust"));
         }
     }
 }
@@ -485,7 +485,7 @@ void bake_wires(const World& w, const GravityFrame& f, std::uint32_t fseed,
         }
         c.restLen = (f.pull ? spanM * 1.02f : spanM) /
                     static_cast<float>(kWirePoints - 1);
-        c.matId = static_cast<std::uint8_t>(kMatRubber);
+        c.matId = static_cast<std::uint8_t>(material_row("rubber"));
         out.wires.push_back(c);
     }
 }
@@ -545,7 +545,7 @@ void bake_cloths(const World& w, const GravityFrame& f, std::uint32_t fseed,
                 s.p[r * kClothW + c] = p;
             }
         s.pinMask = 0xFFu; // the top row
-        s.matId = static_cast<std::uint8_t>(kMatFabric);
+        s.matId = static_cast<std::uint8_t>(material_row("fabric"));
         out.cloths.push_back(s);
     }
 }

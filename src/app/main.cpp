@@ -1340,7 +1340,7 @@ static void merge_ecs_prop_meshes(const Registry& reg, LayerId layer,
     if (dripEmitters) dripEmitters->clear();
     for (const game::AntourageInstance& it : ab->instances) {
         if (!game::antourage_alive(world, it)) {
-            if (dripEmitters && it.matId == kMatPipeMetal &&
+            if (dripEmitters && it.matId == material_row("pipe_metal") &&
                 dripEmitters->size() < 96)
                 dripEmitters->push_back(it.pos);
             continue;
@@ -6093,8 +6093,9 @@ int main(int argc, char** argv) {
                             std::fprintf(stderr, " %s %u/%u", game::kVerbIds[kDeedVerbs[d]],
                                          deedBodies[d], deedSum[d]);
                         std::fprintf(stderr, " (мир помнит %u фактов)\n", chron.live());
-                        constexpr CellType kMediumMats[] = {kMatWater, kMatUrine, kMatBlood,
-                                                            kMatAcid, kMatSmoke, kMatToxicGas};
+                        constexpr CellType kMediumMats[] = {
+                            material_row("water"), material_row("urine"), material_row("blood"),
+                            material_row("acid"),  material_row("smoke"), material_row("toxic_gas")};
                         std::uint32_t touch[6] = {}, whole[6] = {};
                         for (auto pe : reg.view<game::NpcRef, Transform>()) {
                             if (reg.get<Transform>(pe).layer != activeLayer) continue;
@@ -6120,7 +6121,7 @@ int main(int argc, char** argv) {
                         if (swim != game::kNoPerk && prs != nullptr) {
                             game::CondAtom wa;
                             wa.kind = CondAtomKind::Medium;
-                            wa.arg = static_cast<std::uint8_t>(kMatWater);
+                            wa.arg = static_cast<std::uint8_t>(material_row("water"));
                             const game::RpgStats keep = *prs;
                             prs->perks[swim >> 5] |= 1u << (swim & 31u);
                             std::int32_t dry = 0, wet = 0;
@@ -6136,7 +6137,7 @@ int main(int argc, char** argv) {
                                 if (gfUp.axis == 0) p.x += d;
                                 else if (gfUp.axis == 1) p.y += d;
                                 else p.z += d;
-                                poured += giga::pour_matter(activeWorld, p, kMatWater, 512, dirty);
+                                poured += giga::pour_matter(activeWorld, p, material_row("water"), 512, dirty);
                             }
                             (void)game::body_answer(condView.body, wa, player, game::kInvalidItem, wet);
                             const float vWet = game::body_quantity(reg, player, game::Quantity::Speed, simTick);
@@ -6629,7 +6630,7 @@ int main(int argc, char** argv) {
                                                     const int sx = b % kSubDim;
                                                     const int sy = (b / kSubDim) % kSubDim;
                                                     const int sz = b / (kSubDim * kSubDim);
-                                                    if (sub_material_at(uw, cx, cy, cz, sx, sy, sz) != kMatUrine)
+                                                    if (sub_material_at(uw, cx, cy, cz, sx, sy, sz) != material_row("urine"))
                                                         continue;
                                                     ++atoms;
                                                     if (uz + dz < lowZ) lowZ = uz + dz;
@@ -7183,7 +7184,7 @@ int main(int argc, char** argv) {
                         const float pr =
                             static_cast<float>(std::atof(kPourEnv));
                         consoleCtx.paintRadius = pr > 0.0f ? pr : 1.0f;
-                        consoleCtx.paintMat = kMatWater;
+                        consoleCtx.paintMat = material_row("water");
                         static const char* kPourMatEnv =
                             std::getenv("GIGA_POUR_MAT");
                         if (kPourMatEnv) {
@@ -7376,7 +7377,7 @@ int main(int argc, char** argv) {
                                                     ? sub_bit(plane, u, v)
                                                     : sub_bit(u, plane, v);
                                             if (wpg &&
-                                                wpg[b2] == kMatWater)
+                                                wpg[b2] == material_row("water"))
                                                 ++fw;
                                             if (wm.test(b2)) ++fs;
                                         }
@@ -8342,7 +8343,7 @@ int main(int argc, char** argv) {
                              pp.z + 1.2f + fw.z * 3.0f},
                         vec3{0.0f, 0.0f, 1.0f},
                         static_cast<game::ParticleKind>(dk), 12,
-                        kMatRust,
+                        material_row("rust"),
                         static_cast<std::uint32_t>(simTick));
                 }
                 if (gpu::particle_pin_active())
@@ -8361,7 +8362,7 @@ int main(int argc, char** argv) {
                     pack_particles(pinTmp,
                                    vec3{pp.x, pp.y, pp.z + 1.2f},
                                    vec3{0.0f, 0.0f, 1.0f}, def,
-                                   kMaterial[kMatRust], 64,
+                                   kMaterial[material_row("rust")], 64,
                                    0xC0FFEEu);
                     verletPass.spawn_particles(pinTmp.data(),
                                        static_cast<std::uint32_t>(

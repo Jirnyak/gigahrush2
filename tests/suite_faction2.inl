@@ -149,7 +149,7 @@ static void test_faction2_all() {
             // крик в голом воздухе слышен через весь тор: вне восприятия его держит бетон
             for (int y = 0; y < kMacroDim; ++y)
                 for (int z = 0; z < kMacroDim; ++z)
-                    w.grid().fill_cell(35, y, z, kMatConcrete);
+                    w.grid().fill_cell(35, y, z, material_row("concrete"));
             const std::int8_t before = rel.at(kPly, kCit);
             NpcId victim = 0;
             Entity v = make_body(reg, pool, Faction::Citizens, home, 100, victim);
@@ -174,7 +174,7 @@ static void test_faction2_all() {
         {
             for (int y = 0; y < kMacroDim; ++y)
                 for (int z = 0; z < kMacroDim; ++z)
-                    w.grid().fill_cell(15, y, z, kMatConcrete);
+                    w.grid().fill_cell(15, y, z, material_row("concrete"));
             const std::int8_t before = rel.at(kPly, kCit);
             NpcId victim = 0;
             Entity v = make_body(reg, pool, Faction::Citizens, home, 100, victim);
@@ -333,7 +333,7 @@ static void test_faction2_all() {
             const vec3 deed1{40.0f, 40.0f, 68.0f};   // 64 м от кольца и за бетонной плитой
             for (int x = 0; x < kMacroDim; ++x)
                 for (int y = 0; y < kMacroDim; ++y)
-                    w.grid().fill_cell(x, y, 18, kMatConcrete);
+                    w.grid().fill_cell(x, y, 18, material_row("concrete"));
             NpcId ownEye = 0;
             make_body(reg, pool, Faction::Liquidators,
                       vec3{deed1.x + 2.0f, deed1.y, deed1.z}, 100, ownEye);
@@ -360,7 +360,7 @@ static void test_faction2_all() {
             const vec3 deed2{21.0f, 41.0f, 133.0f};  // центр клетки x=10
             for (int y = 19; y <= 21; ++y)           // заслон 3x3 клетки на луче
                 for (int z = 65; z <= 67; ++z)
-                    w.grid().fill_cell(12, y, z, kMatConcrete);
+                    w.grid().fill_cell(12, y, z, material_row("concrete"));
             ClearanceField clear;
             clear.build(w.grid());
             SoundField sf;

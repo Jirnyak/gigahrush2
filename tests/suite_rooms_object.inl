@@ -560,7 +560,7 @@ static void test_rooms_supply_event_bus() {
     bus.clear();
     CHECK(fr.room_supply(room)[kVerbSleep] == 0);
 
-    w.grid().fill_cell(12, 12, 9, kMatConcrete);
+    w.grid().fill_cell(12, 12, 9, material_row("concrete"));
     SubVoxelAnchor anc{};
     anc.cx = 12;
     anc.cy = 12;

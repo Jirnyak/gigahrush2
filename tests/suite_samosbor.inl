@@ -440,7 +440,7 @@ static void test_samosbor_all() {
         CHECK(clearC.withinNear == 2);
         CHECK(clearC.withinOuter == 3);
         CHECK(clearC.withLos == 3);
-        losGrid.fill_cell(7, 5, 5, kMatConcrete);
+        losGrid.fill_cell(7, 5, 5, material_row("concrete"));
         const ThreatCensus blockedC =
             samosbor_census_points(losPts, losOrigin, &losGrid);
         CHECK(blockedC.withinOuter == 3);

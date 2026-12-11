@@ -17,46 +17,6 @@
 
 namespace giga {
 
-inline constexpr CellType kMatConcrete = 1;       // aged Soviet panel concrete; poured smooth, no panel seams
-inline constexpr CellType kMatSoil = 2;           // organic earth / soil mottle
-inline constexpr CellType kMatWater = 3;          // вода — настоящая материя автомата (S16); референс текучести: flow 1.0 пр
-inline constexpr CellType kMatSlabTan = 4;        // muted tan concrete slab
-inline constexpr CellType kMatDoor = 5;           // полотно и рама двери; 65535 — просто число, защита — щит гермозоны (stam
-inline constexpr CellType kMatHubPad = 6;         // метка холла лифта (Хрущи): только вид, системы её не читают; 65535 — про
-inline constexpr CellType kMatPlaster = 7;        // AUTHORED: dirty whitewash over precast panel; broad stains ~2.9 m
-inline constexpr CellType kMatParquet = 8;        // AUTHORED: varnished oak, board-to-board tone; 10 cm boards
-inline constexpr CellType kMatShopShutter = 9;    // roller-shutter slats, 7 cm
-inline constexpr CellType kMatLino = 10;           // worn Soviet ochre octagonal linoleum flooring; 50 cm tiles
-inline constexpr CellType kMatFactoryWall = 11;    // green corrugated factory metal, 15 cm corrugation
-inline constexpr CellType kMatTread = 12;          // walkway grate, 25 cm studs
-inline constexpr CellType kMatRust = 13;           // thresholded low-frequency patches ~1.5 m; corroded, weaker than fresh st
-inline constexpr CellType kMatRubble = 14;         // chunk plateaus at 33 cm; already broken once; рыхлое: flow 1.0 — осыпь л
-inline constexpr CellType kMatPipeMetal = 15;      // AUTHORED: baked wall-pipe runs (antourage) — painted steel conduit, dent
-inline constexpr CellType kMatNeonTube = 16;       // неоновая трубка — светоматериал: лепи вывески/лампы вокселями, бейк клас
-inline constexpr CellType kMatGlass = 17;          // стекло — первый потребитель колонки прозрачности: свет проходит (light_t
-inline constexpr CellType kMatToxicGas = 18;       // удушливый газ шахт — МАТЕРИЯ автомата (S16): плотность хлора ~3 кг/м³ пр
-inline constexpr CellType kMatAsphalt = 19;        // AUTHORED: дорожное полотно хрущей — тёмный асфальт с широкими латками; т
-inline constexpr CellType kMatDoorSteel = 20;      // НОВАЯ ДВЕРЬ 2026-08-28: стальное полотно квартирной двери — настоящая ма
-inline constexpr CellType kMatDoorHermetic = 21;   // гермополотно; 65535 — просто число: гермодверь бережёт щит гермозоны над
-inline constexpr CellType kMatUrine = 22;          // моча — жидкость автомата, как вода (решение владельца 2026-11-14: облегч
-inline constexpr CellType kMatAcid = 23;           // кислота — светящаяся жидкость автомата (владелец 2026-12-01: «всё — мате
-inline constexpr CellType kMatSmoke = 24;          // дым — горячий газ автомата: плотность ~0.6 кг/м³ (воздух 1.204 при ~300°
-inline constexpr CellType kMatBlood = 25;          // кровь — жидкость автомата (контент; кто её льёт — отдельный разговор, за
-inline constexpr CellType kMatFire = 26;           // огонь — материал автомата, не спецсистема (CANON S16, владелец: «огонь —
-inline constexpr CellType kMatFuel = 27;           // топливо — горючая жидкость автомата (керосин/солярка): плотность ~800 кг
-inline constexpr CellType kMatTnt = 28;            // взрывчатка (тротил) — твёрдое наполнение зарядов (ВСЁ — МАТЕРИЯ, blast_g
-inline constexpr CellType kMatWood = 29;           // мебельная доска и брус (сосна): твёрдость ниже паркета-дуба 48 — сосна м
-inline constexpr CellType kMatFabric = 30;         // обивка и ватный матрас: режется втрое легче гипса 32; плотность ватного 
-inline constexpr CellType kMatCeramic = 31;        // санфаянс (унитаз, раковина): хрупче стекла 96; плотность фаянса 2300–240
-inline constexpr CellType kMatPlastic = 32;        // корпус прибора (карболит, полиэтилен): режется как гипс 32; плотность 10
-inline constexpr CellType kMatTin = 33;            // листовая сталь (бочка, щиток, плита, корпус фонаря): между ставнем 128 и
-inline constexpr CellType kMatMethane = 34;        // метан (CH4) — горючий газ автомата (CANON S16): плотность 1.204*(16.04/2
-inline constexpr CellType kMatAlcohol = 35;        // технический спирт (этанол C2H5OH) — летучая горючая жидкость автомата: п
-inline constexpr CellType kMatNapalm = 36;         // напалм (загущённый бензин/керосин) — вязкая горючая жижа автомата: плотн
-inline constexpr CellType kMatFlesh = 37;          // плоть (сгусток, потом тела): мягкие ткани режутся легче пластика 32 и де
-inline constexpr CellType kMatRubber = 38;         // резина шланговая кабельная (оболочка кабеля, шланг): режется как резинов
-inline constexpr CellType kMatSkin = 39;           // человеческая кожа тел (human_skin_pale): мягкие ткани, тон задаёт look_p
-
 // One past the last id in use. Every generated sibling table is sized from the
 // same CSV, so a row added without regenerating fails the source_rules gate
 // rather than rendering as an unremarkable default.
@@ -158,7 +118,7 @@ inline constexpr const char* kMatNames[kMatCount] = {
 
 // id по CSV-имени (линейный скан таблицы — она мала, зов из консоли).
 // kMatCount = «нет такого материала».
-inline CellType material_id_by_name(const char* name) {
+constexpr CellType material_id_by_name(const char* name) {
     for (CellType i = 0; i < kMatCount; ++i) {
         const char* a = kMatNames[i];
         const char* b = name;
@@ -166,6 +126,15 @@ inline CellType material_id_by_name(const char* name) {
         if (*a == 0 && *b == 0) return i;
     }
     return kMatCount;
+}
+
+// Код называет строку только её CSV-именем: имя без строки — ошибка компиляции
+// (зов не-constexpr функции в consteval), а не воздух при запуске.
+void no_such_material_row();
+consteval CellType material_row(const char* name) {
+    const CellType id = material_id_by_name(name);
+    if (id == kMatCount) no_such_material_row();
+    return id;
 }
 
 } // namespace giga

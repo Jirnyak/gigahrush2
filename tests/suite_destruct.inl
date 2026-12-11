@@ -84,7 +84,7 @@ static void test_carve_roll() {
     CHECK(softBelow == n);
 
     CHECK(kMatHardness[kCellAir] == 0);
-    CHECK(material_hardness(kMatConcrete) == 256);
+    CHECK(material_hardness(material_row("concrete")) == 256);
 }
 
 static void test_carve_at() {
@@ -93,19 +93,19 @@ static void test_carve_at() {
 
     {
         World w;
-        w.grid().set_cell(10, 10, 10, kMatConcrete);
+        w.grid().set_cell(10, 10, 10, material_row("concrete"));
         w.grid().mask(10, 10, 10).set(sub_bit(4, 4, 4));
         w.grid().mask(10, 10, 10).set(sub_bit(5, 4, 4));
         CHECK(carve_at(w, 10, 10, 10, 4, 4, 4, /*power=*/256, /*seed=*/1,
                        scratch, res));
         CHECK(res.destroyed.size() == 1);
-        CHECK(res.destroyed[0].mat == kMatConcrete);
+        CHECK(res.destroyed[0].mat == material_row("concrete"));
         CHECK(res.detached.size() == 1); // the orphan — теперь материя автомата
         CHECK(res.detached[0].bit == sub_bit(5, 4, 4));
-        CHECK(res.detached[0].mat == kMatConcrete);
+        CHECK(res.detached[0].mat == material_row("concrete"));
         CHECK(!w.grid().mask(10, 10, 10).empty());
         CHECK(w.grid().mask(10, 10, 10).test(sub_bit(5, 4, 4)));
-        CHECK(sub_material_at(w, 10, 10, 10, 5, 4, 4) == material_detach_product(kMatConcrete));
+        CHECK(sub_material_at(w, 10, 10, 10, 5, 4, 4) == material_detach_product(material_row("concrete")));
         CHECK(res.dirtyCells.size() == 1);
         CHECK(res.dirtyCells[0] == macro_index(10, 10, 10));
         // Second swing at the same spot: nothing there any more.
@@ -114,40 +114,40 @@ static void test_carve_at() {
 
     {
         World w;
-        w.grid().fill_cell(20, 20, 20, kMatConcrete);
+        w.grid().fill_cell(20, 20, 20, material_row("concrete"));
         CHECK(carve_at(w, 20, 20, 20, 0, 0, 0, 256, 5, scratch, res));
         CHECK(res.destroyed.size() == 1);
         CHECK(res.detached.size() == 511);
         CHECK(!w.grid().mask(20, 20, 20).test(sub_bit(0, 0, 0)));
         CHECK(w.grid().mask(20, 20, 20).test(sub_bit(1, 0, 0)));
-        CHECK(sub_material_at(w, 20, 20, 20, 1, 0, 0) == material_detach_product(kMatConcrete));
+        CHECK(sub_material_at(w, 20, 20, 20, 1, 0, 0) == material_detach_product(material_row("concrete")));
     }
 
     for (int axis = 0; axis < 3; ++axis) {
         World w;
         const int nx = 30 + (axis == 0), ny = 30 + (axis == 1),
                   nz = 30 + (axis == 2);
-        w.grid().fill_cell(30, 30, 30, kMatConcrete);
-        w.grid().fill_cell(nx, ny, nz, kMatConcrete);
+        w.grid().fill_cell(30, 30, 30, material_row("concrete"));
+        w.grid().fill_cell(nx, ny, nz, material_row("concrete"));
         CHECK(carve_at(w, 30, 30, 30, 0, 0, 0, 256, 5, scratch, res));
         CHECK(res.destroyed.size() == 1);
         CHECK(res.detached.size() == 1023); // ОБЕ клетки, шов не спасает
         CHECK(w.grid().mask(nx, ny, nz).full()); // маска стоит — атомы на месте
         CHECK(!w.grid().mask(30, 30, 30).full());
-        CHECK(sub_material_at(w, nx, ny, nz, 4, 4, 4) == material_detach_product(kMatConcrete));
-        CHECK(sub_material_at(w, 30, 30, 30, 4, 4, 4) == material_detach_product(kMatConcrete));
+        CHECK(sub_material_at(w, nx, ny, nz, 4, 4, 4) == material_detach_product(material_row("concrete")));
+        CHECK(sub_material_at(w, 30, 30, 30, 4, 4, 4) == material_detach_product(material_row("concrete")));
     }
 
     {
         World w;
         for (int y = 20; y <= 45; ++y)                // опорная плита x=40
             for (int z = 20; z <= 45; ++z)
-                w.grid().fill_cell(40, y, z, kMatConcrete);
+                w.grid().fill_cell(40, y, z, material_row("concrete"));
         for (int ax = 41 * 8; ax < 46 * 8; ++ax)      // балка по x через швы
             for (int sy = 2; sy <= 5; ++sy)
                 for (int sz = 2; sz <= 5; ++sz) {
                     const int cx = ax / 8;
-                    w.grid().set_cell(cx, 40, 40, kMatConcrete);
+                    w.grid().set_cell(cx, 40, 40, material_row("concrete"));
                     w.grid().mask(cx, 40, 40).set(sub_bit(ax % 8, sy, sz));
                 }
         // Срубить первый слой балки (ax=328, все 16 атомов сечения). Пока
@@ -160,12 +160,12 @@ static void test_carve_at() {
             }
         // Последний удар оставил висеть 39 слоёв × 16 = 624 атома через
         // четыре шва — все конвертированы (маски стоят, материал рыхлый).
-        CHECK(sub_material_at(w, 41, 40, 40, 1, 4, 4) == material_detach_product(kMatConcrete));
-        CHECK(sub_material_at(w, 43, 40, 40, 4, 4, 4) == material_detach_product(kMatConcrete));
-        CHECK(sub_material_at(w, 45, 40, 40, 7, 5, 5) == material_detach_product(kMatConcrete));
+        CHECK(sub_material_at(w, 41, 40, 40, 1, 4, 4) == material_detach_product(material_row("concrete")));
+        CHECK(sub_material_at(w, 43, 40, 40, 4, 4, 4) == material_detach_product(material_row("concrete")));
+        CHECK(sub_material_at(w, 45, 40, 40, 7, 5, 5) == material_detach_product(material_row("concrete")));
         CHECK(w.grid().mask(40, 40, 40).full()); // опора цела и бетонна
-        CHECK(sub_material_at(w, 40, 40, 40, 4, 4, 4) == kMatConcrete);
-        CHECK(sub_material_at(w, 40, 21, 21, 4, 4, 4) == kMatConcrete);
+        CHECK(sub_material_at(w, 40, 40, 40, 4, 4, 4) == material_row("concrete"));
+        CHECK(sub_material_at(w, 40, 21, 21, 4, 4, 4) == material_row("concrete"));
     }
 }
 
@@ -173,17 +173,17 @@ static void test_carve_layers() {
     World w;
     for (int y = 37; y <= 62; ++y)
         for (int z = 37; z <= 62; ++z)
-            w.grid().fill_cell(53, y, z, kMatConcrete);
-    w.grid().fill_cell(50, 50, 50, kMatConcrete);
-    w.grid().fill_cell(51, 50, 50, kMatConcrete);
-    w.grid().fill_cell(52, 50, 50, kMatConcrete);
+            w.grid().fill_cell(53, y, z, material_row("concrete"));
+    w.grid().fill_cell(50, 50, 50, material_row("concrete"));
+    w.grid().fill_cell(51, 50, 50, material_row("concrete"));
+    w.grid().fill_cell(52, 50, 50, material_row("concrete"));
     // Paint the -x face shell (8x8 sub-voxels) plaster.
     for (int sz = 0; sz < kSubDim; ++sz)
         for (int sy = 0; sy < kSubDim; ++sy)
-            set_sub_material(w, 50, 50, 50, 0, sy, sz, kMatPlaster);
+            set_sub_material(w, 50, 50, 50, 0, sy, sz, material_row("plaster"));
 
-    CHECK(sub_material_at(w, 50, 50, 50, 0, 3, 3) == kMatPlaster);
-    CHECK(sub_material_at(w, 50, 50, 50, 1, 3, 3) == kMatConcrete);
+    CHECK(sub_material_at(w, 50, 50, 50, 0, 3, 3) == material_row("plaster"));
+    CHECK(sub_material_at(w, 50, 50, 50, 1, 3, 3) == material_row("concrete"));
     auto* mats = w.subfields().find<CellType>(kSubMaterialName);
     CHECK(mats != nullptr && mats->pages_in_use() == 1);
 
@@ -192,23 +192,23 @@ static void test_carve_layers() {
     CarveResult res;
     CHECK(carve_at(w, 50, 50, 50, 0, 3, 3, /*power=*/32, /*seed=*/7, scratch,
                    res));
-    CHECK(res.destroyed.size() == 1 && res.destroyed[0].mat == kMatPlaster);
+    CHECK(res.destroyed.size() == 1 && res.destroyed[0].mat == material_row("plaster"));
     // ...the coat voxel is gone, and what now faces the hole one step deeper
     // is the concrete beneath: the coat stripped, the core revealed.
     CHECK(!w.grid().mask(50, 50, 50).test(sub_bit(0, 3, 3)));
-    CHECK(sub_material_at(w, 50, 50, 50, 1, 3, 3) == kMatConcrete);
+    CHECK(sub_material_at(w, 50, 50, 50, 1, 3, 3) == material_row("concrete"));
     // The cell stays mixed (paged) while any plaster remains on the face.
     CHECK(mats->pages_in_use() == 1);
 
     // Painting a cell uniformly folds back into the plain cell type: the page
     // is shed and the uniform layer carries the material.
     World v;
-    v.grid().fill_cell(60, 60, 60, kMatConcrete);
+    v.grid().fill_cell(60, 60, 60, material_row("concrete"));
     for (int sz = 0; sz < kSubDim; ++sz)
         for (int sy = 0; sy < kSubDim; ++sy)
             for (int sx = 0; sx < kSubDim; ++sx)
-                set_sub_material(v, 60, 60, 60, sx, sy, sz, kMatPlaster);
-    CHECK(v.grid().cell(60, 60, 60) == kMatPlaster);
+                set_sub_material(v, 60, 60, 60, sx, sy, sz, material_row("plaster"));
+    CHECK(v.grid().cell(60, 60, 60) == material_row("plaster"));
     auto* vm = v.subfields().find<CellType>(kSubMaterialName);
     CHECK(vm != nullptr && vm->pages_in_use() == 0);
     // And painting the base value onto a uniform cell never pages at all.
@@ -222,13 +222,13 @@ static void test_carve_sphere() {
     auto build = [](World& w) {
         for (int y = 0; y <= 25; ++y)
             for (int z = 0; z <= 25; ++z)
-                w.grid().fill_cell(9, y, z, kMatConcrete);
-        w.grid().fill_cell(10, 10, 10, kMatConcrete); // anchor
-        w.grid().fill_cell(11, 10, 10, kMatConcrete);
-        w.grid().set_cell(12, 10, 10, kMatConcrete);  // arm cell, 8 voxels
+                w.grid().fill_cell(9, y, z, material_row("concrete"));
+        w.grid().fill_cell(10, 10, 10, material_row("concrete")); // anchor
+        w.grid().fill_cell(11, 10, 10, material_row("concrete"));
+        w.grid().set_cell(12, 10, 10, material_row("concrete"));  // arm cell, 8 voxels
         for (int sx = 0; sx < kSubDim; ++sx)
             w.grid().mask(12, 10, 10).set(sub_bit(sx, 4, 4));
-        w.grid().fill_cell(13, 10, 10, kMatConcrete); // blob
+        w.grid().fill_cell(13, 10, 10, material_row("concrete")); // blob
     };
     CarveOp op;
     // Arm sub-voxel ax=100 (cell 12, sx=4), centre of that voxel in metres.
@@ -252,8 +252,8 @@ static void test_carve_sphere() {
     CHECK(w.grid().mask(12, 10, 10).test(sub_bit(0, 4, 4))); // ...stub too
     CHECK(w.grid().mask(12, 10, 10).test(sub_bit(2, 4, 4)));
     CHECK(w.grid().mask(13, 10, 10).full());
-    CHECK(sub_material_at(w, 13, 10, 10, 0, 0, 0) == material_detach_product(kMatConcrete));
-    for (const auto& d : res.detached) CHECK(d.mat == kMatConcrete);
+    CHECK(sub_material_at(w, 13, 10, 10, 0, 0, 0) == material_detach_product(material_row("concrete")));
+    for (const auto& d : res.detached) CHECK(d.mat == material_row("concrete"));
     // Dirty list is deduped, sorted, and covers exactly the touched cells.
     CHECK(res.dirtyCells.size() == 2);
     CHECK(res.dirtyCells[0] == macro_index(12, 10, 10));
@@ -285,8 +285,8 @@ static void test_carve_sphere() {
     World s;
     for (int y = 0; y <= 25; ++y)
         for (int z = 0; z <= 25; ++z)
-            s.grid().fill_cell(125, y, z, kMatConcrete);
-    for (int x : {126, 127, 0, 1}) s.grid().fill_cell(x, 5, 5, kMatConcrete);
+            s.grid().fill_cell(125, y, z, material_row("concrete"));
+    for (int x : {126, 127, 0, 1}) s.grid().fill_cell(x, 5, 5, material_row("concrete"));
     CarveOp seam;
     seam.x = 0.0f;
     seam.y = (44.0f + 0.5f) * kVoxelSize;
@@ -321,7 +321,7 @@ static void test_carve_endurance_at_atom() {
     // судьи), кратер внутри неё не отвязывает ничего.
     for (int y = 0; y <= 25; ++y)
         for (int z = 0; z <= 25; ++z)
-            w.grid().fill_cell(9, y, z, kMatConcrete);
+            w.grid().fill_cell(9, y, z, material_row("concrete"));
     CarveOp op;
     op.x = (76.0f + 0.5f) * kVoxelSize; // ax 76 — середина клетки 9
     op.y = (84.0f + 0.5f) * kVoxelSize;
@@ -369,7 +369,7 @@ static void test_detach_face_alignment() {
                 sv[axis] = a;
                 sv[tan] = t;
                 sv[oth] = o;
-                g.set_cell(cxx, cyy, czz, kMatConcrete);
+                g.set_cell(cxx, cyy, czz, material_row("concrete"));
                 g.mask(cxx, cyy, czz).set(sub_bit(sv[0], sv[1], sv[2]));
             };
             // Плита-«дом» (676 полных клеток) за клеткой-мостом.
@@ -379,7 +379,7 @@ static void test_detach_face_alignment() {
                     c[axis] = 30 + 2 * dir;
                     c[tan] = u;
                     c[oth] = v;
-                    w.grid().fill_cell(c[0], c[1], c[2], kMatConcrete);
+                    w.grid().fill_cell(c[0], c[1], c[2], material_row("concrete"));
                 }
             for (int t = 0; t < 4; ++t)
                 put(w.grid(), 30, 30, 30, side == 0 ? 4 + t : 3 - t, 4, 4);
@@ -399,7 +399,7 @@ static void test_detach_face_alignment() {
             sv[tan] = 4;
             sv[oth] = 4;
             CHECK(sub_material_at(w, 30, 30, 30, sv[0], sv[1], sv[2]) ==
-                  kMatConcrete);
+                  material_row("concrete"));
         }
 }
 
@@ -407,15 +407,15 @@ static void test_detach_judge() {
     static World w;
     // Опора: полная клетка. Мостик B и висюк A — атомы в соседней клетке:
     // A связан с миром ТОЛЬКО через B.
-    w.grid().fill_cell(20, 20, 20, kMatConcrete);
+    w.grid().fill_cell(20, 20, 20, material_row("concrete"));
     const int cx = 21, cy = 20, cz = 20;
     const std::size_t ci = macro_index(cx, cy, cz);
     CellType* pg = materialize_sub_page(w, ci);
     // B у грани опоры (sx=0), A следом (sx=1).
     const int bB = sub_bit(0, 4, 4);
     const int bA = sub_bit(1, 4, 4);
-    pg[bB] = kMatRubble;   // мостик — крошка (подвижная, уедет автоматом)
-    pg[bA] = kMatParquet;  // висюк — твёрдый исходник
+    pg[bB] = material_row("rubble");   // мостик — крошка (подвижная, уедет автоматом)
+    pg[bA] = material_row("parquet");  // висюк — твёрдый исходник
     w.grid().mask(cx, cy, cz).set(bB);
     w.grid().mask(cx, cy, cz).set(bA);
 
@@ -431,17 +431,17 @@ static void test_detach_judge() {
         detach_judge_cells(w, &cell32, 1, scratch, res);
     CHECK(judged == 1); // ровно висюк A
     CHECK(sub_material_at(w, cx, cy, cz, 1, 4, 4) ==
-          material_detach_product(kMatParquet));
+          material_detach_product(material_row("parquet")));
     // Опора цела: полная клетка не тронута (большой компонент = опёрт).
     CHECK(w.grid().mask(20, 20, 20).full());
-    CHECK(sub_material_at(w, 20, 20, 20, 4, 4, 4) == kMatConcrete);
+    CHECK(sub_material_at(w, 20, 20, 20, 4, 4, 4) == material_row("concrete"));
 }
 
 static void test_support_law() {
-    CHECK(material_bears_load(kMatConcrete));
-    CHECK(!material_bears_load(kMatRubble));
-    CHECK(!material_bears_load(material_detach_product(kMatConcrete)));
-    CHECK(!material_bears_load(kMatWater));
+    CHECK(material_bears_load(material_row("concrete")));
+    CHECK(!material_bears_load(material_row("rubble")));
+    CHECK(!material_bears_load(material_detach_product(material_row("concrete"))));
+    CHECK(!material_bears_load(material_row("water")));
     CHECK(!material_bears_load(kCellAir));
 
     // Плита-«дом» (676 полных клеток > бюджет 512 узлов) — честная опора
@@ -449,7 +449,7 @@ static void test_support_law() {
     static World w;
     for (int x = 20; x <= 45; ++x)
         for (int y = 20; y <= 45; ++y)
-            w.grid().fill_cell(x, y, 39, kMatConcrete);
+            w.grid().fill_cell(x, y, 39, material_row("concrete"));
     const int cx = 30, cy = 30, cz = 40;
     const std::size_t ci = macro_index(cx, cy, cz);
     const int bB = sub_bit(4, 4, 0); // мост у грани плиты
@@ -462,21 +462,21 @@ static void test_support_law() {
     // бюджет зовёт его домом, суд молчит.
     {
         CellType* pg = materialize_sub_page(w, ci);
-        pg[bB] = kMatConcrete;
-        pg[bA] = kMatParquet;
+        pg[bB] = material_row("concrete");
+        pg[bA] = material_row("parquet");
         w.grid().mask(cx, cy, cz).set(bB);
         w.grid().mask(cx, cy, cz).set(bA);
         CHECK(detach_judge_cells(w, &cell32, 1, scratch, res) == 0);
-        CHECK(sub_material_at(w, cx, cy, cz, 4, 4, 1) == kMatParquet);
+        CHECK(sub_material_at(w, cx, cy, cz, 4, 4, 1) == material_row("parquet"));
     }
 
     {
         CellType* pg = materialize_sub_page(w, ci);
-        pg[bB] = kMatRubble;
+        pg[bB] = material_row("rubble");
         CHECK(detach_judge_cells(w, &cell32, 1, scratch, res) == 1);
         CHECK(sub_material_at(w, cx, cy, cz, 4, 4, 1) ==
-              material_detach_product(kMatParquet));
-        CHECK(sub_material_at(w, cx, cy, cz, 4, 4, 0) == kMatRubble);
+              material_detach_product(material_row("parquet")));
+        CHECK(sub_material_at(w, cx, cy, cz, 4, 4, 0) == material_row("rubble"));
         CHECK(w.grid().mask(cx, cy, cz).test(bB));
         CHECK(w.grid().mask(30, 30, 39).full());
         // Повторный суд той же клетки — НОЛЬ: всё оставшееся подвижно,
@@ -492,8 +492,8 @@ static void test_support_law() {
         const int bD = sub_bit(6, 6, 0); // крошка
         const int bC = sub_bit(6, 6, 1); // висюк
         CellType* pg = materialize_sub_page(w, ci);
-        pg[bD] = kMatRubble;
-        pg[bC] = kMatParquet;
+        pg[bD] = material_row("rubble");
+        pg[bC] = material_row("parquet");
         w.grid().mask(cx, cy, cz).set(bD);
         w.grid().mask(cx, cy, cz).set(bC);
         std::vector<std::uint32_t> domain;
@@ -510,7 +510,7 @@ static void test_support_law() {
         CHECK(detach_judge_cells(w, domain.data(), domain.size(), scratch,
                                  res) == 1);
         CHECK(sub_material_at(w, cx, cy, cz, 6, 6, 1) ==
-              material_detach_product(kMatParquet));
+              material_detach_product(material_row("parquet")));
         // Идемпотентность входа: повторная развёртка — ноль конверсий.
         collect_mobile_support_cells(w, domain);
         CHECK(detach_judge_cells(w, domain.data(), domain.size(), scratch,
@@ -525,17 +525,17 @@ static void test_support_law() {
         // Страничная клетка: единственный атом окна — рыхлый → мёртв...
         CellType* pg = materialize_sub_page(wa, aci);
         const int bit = sub_bit(3, 3, 0);
-        pg[bit] = kMatRubble;
+        pg[bit] = material_row("rubble");
         wa.grid().mask(ax, ay, az).set(bit);
-        wa.grid().set_cell(ax, ay, az, kMatConcrete); // тип-кэш непуст
+        wa.grid().set_cell(ax, ay, az, material_row("concrete")); // тип-кэш непуст
         CHECK(anchor_alive(wa.grid(), ax, ay, az, face)); // маска: жив
         CHECK(!anchor_alive(wa, ax, ay, az, face));       // закон: мёртв
         // ...бетонный — жив обеими пробами.
-        pg[bit] = kMatConcrete;
+        pg[bit] = material_row("concrete");
         CHECK(anchor_alive(wa, ax, ay, az, face));
         // Бесстраничная клетка целиком из рыхлого: тип решает за всех.
         static World wb;
-        wb.grid().fill_cell(ax, ay, az, material_detach_product(kMatConcrete));
+        wb.grid().fill_cell(ax, ay, az, material_detach_product(material_row("concrete")));
         CHECK(anchor_alive(wb.grid(), ax, ay, az, face));
         CHECK(!anchor_alive(wb, ax, ay, az, face));
     }
@@ -543,7 +543,7 @@ static void test_support_law() {
 
 static void test_carve_shield_honesty() {
     static World w;
-    w.grid().fill_cell(70, 70, 70, kMatConcrete);
+    w.grid().fill_cell(70, 70, 70, material_row("concrete"));
     const std::size_t ci = macro_index(70, 70, 70);
     MaskGroup g;
     g.props = kMaskShield;
@@ -576,7 +576,7 @@ static void test_carve_shield_honesty() {
 
 static void test_carve_clears_stain() {
     static World w;
-    w.grid().fill_cell(75, 75, 75, kMatConcrete);
+    w.grid().fill_cell(75, 75, 75, material_row("concrete"));
     const int gx = 75 * kSubDim + 4, gy = 75 * kSubDim + 4,
               gz = 75 * kSubDim + 7;
     CHECK(stain_paint(w, gx, gy, gz, kStainBlood) != UINT32_MAX);
@@ -604,8 +604,8 @@ static void test_judge_shield_is_ground() {
     static World w;
     // Отдельно стоящий столбик: 2 полные клетки = 2 узла < бюджета — без
     // щита судья честно объявляет его рыхлым.
-    w.grid().fill_cell(80, 80, 80, kMatConcrete);
-    w.grid().fill_cell(80, 80, 81, kMatConcrete);
+    w.grid().fill_cell(80, 80, 80, material_row("concrete"));
+    w.grid().fill_cell(80, 80, 81, material_row("concrete"));
     CarveScratch scratch;
     CarveResult res;
     const std::uint32_t cell32 =
@@ -620,12 +620,12 @@ static void test_judge_shield_is_ground() {
     w.masks().groups.push_back(g);
     w.masks().rebuild_shield_cache();
     CHECK(detach_judge_cells(w, &cell32, 1, scratch, res) == 0);
-    CHECK(sub_material_at(w, 80, 80, 81, 4, 4, 4) == kMatConcrete);
+    CHECK(sub_material_at(w, 80, 80, 81, 4, 4, 4) == material_row("concrete"));
     // Обратная полярность: щит снят — столбик рыхлеет целиком (1024 атома).
     w.masks().clear_all();
     CHECK(detach_judge_cells(w, &cell32, 1, scratch, res) == 1024);
     CHECK(sub_material_at(w, 80, 80, 81, 4, 4, 4) ==
-          material_detach_product(kMatConcrete));
+          material_detach_product(material_row("concrete")));
 }
 
 static void test_judge_escalation_is_asked_once() {
@@ -635,7 +635,7 @@ static void test_judge_escalation_is_asked_once() {
     for (int z = 0; z < 8; ++z)
         for (int y = 0; y < 16; ++y)
             for (int x = 0; x < 16; ++x)
-                w.grid().fill_cell(40 + x, 40 + y, 40 + z, kMatConcrete);
+                w.grid().fill_cell(40 + x, 40 + y, 40 + z, material_row("concrete"));
     CHECK(kDetachNodeBudget < 2048); // сцена обязана быть больше бюджета
 
     std::vector<std::uint32_t> seeds;
@@ -658,8 +658,8 @@ static void test_judge_escalation_is_asked_once() {
     CHECK(caps <= 2);              // на одном компоненте — один вопрос
 
     // Мир не тронут: суд ничего не доказал про опору и ничего не конвертировал.
-    CHECK(sub_material_at(w, 48, 48, 44, 4, 4, 4) == kMatConcrete);
-    CHECK(sub_material_at(w, 46, 46, 43, 0, 0, 0) == kMatConcrete);
+    CHECK(sub_material_at(w, 48, 48, 44, 4, 4, 4) == material_row("concrete"));
+    CHECK(sub_material_at(w, 46, 46, 43, 0, 0, 0) == material_row("concrete"));
     big_judge_reset();
 }
 
@@ -681,14 +681,14 @@ static void test_big_judge() {
         World w;
         big_judge_reset();
         for (int x = 0; x < kMacroDim; ++x)
-            w.grid().fill_cell(x, 60, 60, kMatConcrete);
+            w.grid().fill_cell(x, 60, 60, material_row("concrete"));
         big_judge_enqueue(
             static_cast<std::uint32_t>(macro_index(5, 60, 60)));
         big_judge_run_to_idle(w);
         const BigCourtStatus st = big_judge_status();
         CHECK(st.verdictsSupported == 1);
         CHECK(st.verdictsLoose == 0);
-        CHECK(sub_material_at(w, 5, 60, 60, 0, 0, 0) == kMatConcrete);
+        CHECK(sub_material_at(w, 5, 60, 60, 0, 0, 0) == material_row("concrete"));
     }
 
     { // (2) висячий ящик 9x9x9 = 729 клеток > 512 узлов малого бюджета:
@@ -698,7 +698,7 @@ static void test_big_judge() {
         for (int x = 40; x < 49; ++x)
             for (int y = 40; y < 49; ++y)
                 for (int z = 40; z < 49; ++z)
-                    w.grid().fill_cell(x, y, z, kMatConcrete);
+                    w.grid().fill_cell(x, y, z, material_row("concrete"));
         big_judge_enqueue(
             static_cast<std::uint32_t>(macro_index(44, 44, 44)));
         big_judge_run_to_idle(w);
@@ -706,9 +706,9 @@ static void test_big_judge() {
         CHECK(st.verdictsLoose == 1);
         CHECK(st.verdictsSupported == 0);
         // Угол и центр — рыхлый двойник; маска полна (масса на месте).
-        CHECK(sub_material_at(w, 40, 40, 40, 0, 0, 0) == material_detach_product(kMatConcrete));
-        CHECK(sub_material_at(w, 44, 44, 44, 4, 4, 4) == material_detach_product(kMatConcrete));
-        CHECK(sub_material_at(w, 48, 48, 48, 7, 7, 7) == material_detach_product(kMatConcrete));
+        CHECK(sub_material_at(w, 40, 40, 40, 0, 0, 0) == material_detach_product(material_row("concrete")));
+        CHECK(sub_material_at(w, 44, 44, 44, 4, 4, 4) == material_detach_product(material_row("concrete")));
+        CHECK(sub_material_at(w, 48, 48, 48, 7, 7, 7) == material_detach_product(material_row("concrete")));
         CHECK(w.grid().mask(44, 44, 44).full());
         CHECK(w.grid().mask(40, 40, 40).full());
     }
@@ -719,18 +719,18 @@ static void test_big_judge() {
         big_judge_reset();
         for (int x = 0; x < kMacroDim; ++x)
             for (int y = 0; y < kMacroDim; ++y)
-                w.grid().fill_cell(x, y, 4, kMatConcrete);
+                w.grid().fill_cell(x, y, 4, material_row("concrete"));
         for (int x = 60; x < 63; ++x)
             for (int y = 60; y < 63; ++y)
                 for (int z = 5; z < 30; ++z)
-                    w.grid().fill_cell(x, y, z, kMatConcrete);
+                    w.grid().fill_cell(x, y, z, material_row("concrete"));
         big_judge_enqueue(
             static_cast<std::uint32_t>(macro_index(61, 61, 25)));
         big_judge_run_to_idle(w);
         const BigCourtStatus st = big_judge_status();
         CHECK(st.verdictsSupported == 1);
         CHECK(st.verdictsLoose == 0);
-        CHECK(sub_material_at(w, 61, 61, 25, 0, 0, 0) == kMatConcrete);
+        CHECK(sub_material_at(w, 61, 61, 25, 0, 0, 0) == material_row("concrete"));
     }
 
     { // (4) грязь: запись статики ПОСЛЕ первой порции флуда — пересуд
@@ -739,19 +739,19 @@ static void test_big_judge() {
         for (int x = 40; x < 49; ++x)
             for (int y = 40; y < 49; ++y)
                 for (int z = 40; z < 49; ++z)
-                    w.grid().fill_cell(x, y, z, kMatConcrete);
+                    w.grid().fill_cell(x, y, z, material_row("concrete"));
         big_judge_enqueue(
             static_cast<std::uint32_t>(macro_index(44, 44, 44)));
         std::vector<std::uint32_t> dirty;
         big_judge_step(w, dirty); // первая порция (64 узла из 729)
         CHECK(big_judge_status().phase == 1);
         // Писатель статики вдалеке — ген уехал, дело обязано пересудиться.
-        set_sub_material(w, 100, 100, 100, 0, 0, 0, kMatConcrete);
+        set_sub_material(w, 100, 100, 100, 0, 0, 0, material_row("concrete"));
         big_judge_run_to_idle(w);
         const BigCourtStatus st = big_judge_status();
         CHECK(st.retries >= 1);
         CHECK(st.verdictsLoose == 1);
-        CHECK(sub_material_at(w, 44, 44, 44, 4, 4, 4) == material_detach_product(kMatConcrete));
+        CHECK(sub_material_at(w, 44, 44, 44, 4, 4, 4) == material_detach_product(material_row("concrete")));
     }
 
     big_judge_reset();
@@ -765,7 +765,7 @@ static void test_breach_vs_unbreakable() {
         World w;
         for (int y = 18; y <= 22; ++y)
             for (int z = 18; z <= 22; ++z)
-                w.grid().fill_cell(20, y, z, kMatConcrete);
+                w.grid().fill_cell(20, y, z, material_row("concrete"));
         CarveOp op;
         op.x = 20.5f * kCellSize;
         op.y = 20.5f * kCellSize;
@@ -779,9 +779,9 @@ static void test_breach_vs_unbreakable() {
     }
 
     {
-        CHECK(material_hardness(kMatDoorSteel) == 384);
+        CHECK(material_hardness(material_row("door_steel")) == 384);
         World ws;
-        ws.grid().fill_cell(20, 20, 20, kMatDoorSteel);
+        ws.grid().fill_cell(20, 20, 20, material_row("door_steel"));
         CarveOp breachOp;
         breachOp.x = 20.5f * kCellSize;
         breachOp.y = 20.5f * kCellSize;
@@ -794,7 +794,7 @@ static void test_breach_vs_unbreakable() {
         CHECK(!ws.grid().mask(20, 20, 20).test(sub_bit(4, 4, 4)));
 
         World wg;
-        wg.grid().fill_cell(20, 20, 20, kMatDoorSteel);
+        wg.grid().fill_cell(20, 20, 20, material_row("door_steel"));
         CarveOp breakerOp = breachOp;
         breakerOp.radius = 1.89f;
         breakerOp.power = 452;
@@ -807,10 +807,10 @@ static void test_breach_vs_unbreakable() {
 
     {
         World wm;
-        wm.grid().set_cell(20, 20, 20, kMatToxicGas);
+        wm.grid().set_cell(20, 20, 20, material_row("toxic_gas"));
         CHECK(!carve_roll(0u, 0, 0));
         CHECK(!carve_at(wm, 20, 20, 20, 3, 3, 3, 0, 1u, scratch, res));
-        CHECK(sub_material_at(wm, 20, 20, 20, 3, 3, 3) == kMatToxicGas);
+        CHECK(sub_material_at(wm, 20, 20, 20, 3, 3, 3) == material_row("toxic_gas"));
     }
 }
 
@@ -832,7 +832,7 @@ static void test_blast_isotropy_6axes() {
                 int c[3] = {30, 30, 30};
                 c[gf.tanA] += a;
                 c[gf.tanB] += b;
-                w.grid().fill_cell(c[0], c[1], c[2], kMatConcrete);
+                w.grid().fill_cell(c[0], c[1], c[2], material_row("concrete"));
             }
         float p[3] = {30.5f * kCellSize, 30.5f * kCellSize, 30.5f * kCellSize};
         p[gf.axis] += static_cast<float>(gf.upSign) * (0.5f * kCellSize + 0.25f);
@@ -857,12 +857,12 @@ static void test_blast_isotropy_6axes() {
                 int c[3] = {30, 30, 30};
                 c[gf.tanA] += a;
                 c[gf.tanB] += b;
-                wp.grid().fill_cell(c[0], c[1], c[2], kMatConcrete);
+                wp.grid().fill_cell(c[0], c[1], c[2], material_row("concrete"));
             }
         float sp[3] = {30.5f * kCellSize, 30.5f * kCellSize, 30.5f * kCellSize};
         sp[gf.axis] += static_cast<float>(gf.upSign) * (0.5f * kCellSize + 0.5f);
         std::vector<std::uint32_t> pDirty;
-        if (pour_matter(wp, vec3{sp[0], sp[1], sp[2]}, kMatAcid, 13, pDirty) != 13 ||
+        if (pour_matter(wp, vec3{sp[0], sp[1], sp[2]}, material_row("acid"), 13, pDirty) != 13 ||
             audit_mask_law(wp).ghost_bits != 0u)
             ++pourFail;
     }
@@ -871,8 +871,8 @@ static void test_blast_isotropy_6axes() {
     CHECK(pourFail == 0);
 
     World wd;
-    wd.grid().fill_cell(30, 30, 30, kMatConcrete);
-    wd.grid().fill_cell(31, 30, 30, kMatConcrete);
+    wd.grid().fill_cell(30, 30, 30, material_row("concrete"));
+    wd.grid().fill_cell(31, 30, 30, material_row("concrete"));
     (void)floor_awaken(wd);
     const std::size_t ciDet = macro_index(31, 30, 30);
     CHECK(medium_mobile_data(wd) != nullptr);
@@ -887,7 +887,7 @@ static void test_blast_isotropy_6axes() {
     dop.seed = 4510u;
     carve_sphere(wd, dop, scratch, dRes);
     CHECK(dRes.detached.size() > 0u);
-    CHECK(sub_material_at(wd, 31, 30, 30, 4, 4, 4) == material_detach_product(kMatConcrete));
+    CHECK(sub_material_at(wd, 31, 30, 30, 4, 4, 4) == material_detach_product(material_row("concrete")));
     CHECK(medium_mobile_data(wd)[ciDet] == 1u);
 
     World wb;
@@ -896,7 +896,7 @@ static void test_blast_isotropy_6axes() {
     for (int x = 40; x < 49; ++x)
         for (int y = 40; y < 49; ++y)
             for (int z = 40; z < 49; ++z)
-                wb.grid().fill_cell(x, y, z, kMatConcrete);
+                wb.grid().fill_cell(x, y, z, material_row("concrete"));
     (void)floor_awaken(wb);
     const std::size_t ciBig = macro_index(44, 44, 44);
     CHECK(medium_mobile_data(wb) != nullptr);
@@ -904,7 +904,7 @@ static void test_blast_isotropy_6axes() {
     big_judge_enqueue(static_cast<std::uint32_t>(ciBig));
     big_judge_run_to_idle(wb);
     CHECK(big_judge_status().verdictsLoose == 1u);
-    CHECK(sub_material_at(wb, 44, 44, 44, 4, 4, 4) == material_detach_product(kMatConcrete));
+    CHECK(sub_material_at(wb, 44, 44, 44, 4, 4, 4) == material_detach_product(material_row("concrete")));
     CHECK(medium_mobile_data(wb)[ciBig] == 1u);
     big_judge_reset();
 
@@ -919,38 +919,38 @@ static void test_canister_spills_and_medium_door() {
 
     const vec3 posAcid{10.5f * kCellSize, 10.5f * kCellSize, 10.5f * kCellSize};
     const std::size_t ciAcid = macro_index(10, 10, 10);
-    CHECK(pour_matter(w, posAcid, kMatAcid, 13, dirty) == 13);
+    CHECK(pour_matter(w, posAcid, material_row("acid"), 13, dirty) == 13);
     CHECK((medium_level_at(w, ciAcid) & 0xFFFFu) == 13u);
     CHECK(medium_mobile_data(w)[ciAcid] == 1u &&
           medium_harm_data(w)[ciAcid] != 0u);
 
     const vec3 posFuel{14.5f * kCellSize, 10.5f * kCellSize, 10.5f * kCellSize};
     const std::size_t ciFuel = macro_index(14, 10, 10);
-    CHECK(pour_matter(w, posFuel, kMatFuel, 13, dirty) == 13);
+    CHECK(pour_matter(w, posFuel, material_row("fuel"), 13, dirty) == 13);
     CHECK((medium_level_at(w, ciFuel) & 0xFFFFu) == 13u &&
           medium_mobile_data(w)[ciFuel] == 1u);
 
     const vec3 posNapalm{18.5f * kCellSize, 10.5f * kCellSize, 10.5f * kCellSize};
     const std::size_t ciNapalm = macro_index(18, 10, 10);
-    CHECK(pour_matter(w, posNapalm, kMatNapalm, 2, dirty) == 2);
+    CHECK(pour_matter(w, posNapalm, material_row("napalm"), 2, dirty) == 2);
     CHECK((medium_level_at(w, ciNapalm) & 0xFFFFu) == 2u &&
           medium_mobile_data(w)[ciNapalm] == 1u);
 
     const vec3 posToxic{22.5f * kCellSize, 10.5f * kCellSize, 10.5f * kCellSize};
     const std::size_t ciToxic = macro_index(22, 10, 10);
-    CHECK(pour_matter(w, posToxic, kMatToxicGas, 32, dirty) == 32);
+    CHECK(pour_matter(w, posToxic, material_row("toxic_gas"), 32, dirty) == 32);
     CHECK((medium_level_at(w, ciToxic) >> 16) == 32u &&
           medium_harm_data(w)[ciToxic] != 0u);
 
     const vec3 posWater{26.5f * kCellSize, 10.5f * kCellSize, 10.5f * kCellSize};
     const std::size_t ciWater = macro_index(26, 10, 10);
-    CHECK(pour_matter(w, posWater, kMatWater, 13, dirty) == 13);
+    CHECK(pour_matter(w, posWater, material_row("water"), 13, dirty) == 13);
     CHECK((medium_level_at(w, ciWater) & 0xFFFFu) == 13u &&
           medium_harm_data(w)[ciWater] == 0u);
 
     const vec3 posMeth{30.5f * kCellSize, 10.5f * kCellSize, 10.5f * kCellSize};
     const std::size_t ciMeth = macro_index(30, 10, 10);
-    CHECK(pour_matter(w, posMeth, kMatMethane, 32, dirty) == 32);
+    CHECK(pour_matter(w, posMeth, material_row("methane"), 32, dirty) == 32);
     CHECK((medium_level_at(w, ciMeth) >> 16) == 32u &&
           medium_mobile_data(w)[ciMeth] == 1u);
 
@@ -958,36 +958,36 @@ static void test_canister_spills_and_medium_door() {
         for (int y = 49; y <= 51; ++y)
             for (int x = 49; x <= 51; ++x)
                 if (x == 49 || y == 49 || z == 49)
-                    w.grid().fill_cell(x, y, z, kMatConcrete);
+                    w.grid().fill_cell(x, y, z, material_row("concrete"));
     const vec3 cornerPos{50.0f * kCellSize + 0.125f, 50.0f * kCellSize + 0.125f,
                          50.0f * kCellSize + 0.125f};
     std::vector<std::uint32_t> cornerDirty;
-    CHECK(pour_matter(w, cornerPos, kMatAcid, 13, cornerDirty) == 13);
+    CHECK(pour_matter(w, cornerPos, material_row("acid"), 13, cornerDirty) == 13);
 
-    w.grid().fill_cell(55, 55, 55, kMatConcrete);
+    w.grid().fill_cell(55, 55, 55, material_row("concrete"));
     const vec3 buriedPos{55.5f * kCellSize, 55.5f * kCellSize, 55.5f * kCellSize};
     std::vector<std::uint32_t> buriedDirty;
-    CHECK(pour_matter(w, buriedPos, kMatAcid, 30, buriedDirty) == 0 &&
+    CHECK(pour_matter(w, buriedPos, material_row("acid"), 30, buriedDirty) == 0 &&
           buriedDirty.empty());
 
     World wu;
-    wu.grid().set_cell(10, 10, 10, kMatAcid);
+    wu.grid().set_cell(10, 10, 10, material_row("acid"));
     CarveScratch scratch;
     CarveResult uRes;
     CHECK(carve_at(wu, 10, 10, 10, 0, 0, 0, 256, 7u, scratch, uRes));
     CHECK(sub_material_at(wu, 10, 10, 10, 0, 0, 0) == kCellAir);
-    CHECK(sub_material_at(wu, 10, 10, 10, 7, 7, 7) == kMatAcid);
+    CHECK(sub_material_at(wu, 10, 10, 10, 7, 7, 7) == material_row("acid"));
 
-    CHECK(write_matter_bits(w, 60, 60, 60, 0, 0xFFull, kMatAcid, &dirty) == 0u);
-    CHECK(write_matter_bits(w, 60, 60, 60, 0, 0xFFull, kMatToxicGas, &dirty) == 0u);
-    CHECK(write_matter_bits(w, 60, 60, 60, 0, 0xFFull, kMatConcrete, &dirty) == 8u);
+    CHECK(write_matter_bits(w, 60, 60, 60, 0, 0xFFull, material_row("acid"), &dirty) == 0u);
+    CHECK(write_matter_bits(w, 60, 60, 60, 0, 0xFFull, material_row("toxic_gas"), &dirty) == 0u);
+    CHECK(write_matter_bits(w, 60, 60, 60, 0, 0xFFull, material_row("concrete"), &dirty) == 8u);
 
     World ws;
-    ws.grid().fill_cell(12, 12, 12, kMatConcrete);
+    ws.grid().fill_cell(12, 12, 12, material_row("concrete"));
     (void)stain_paint(ws, 12 * kSubDim + 2, 12 * kSubDim + 2, 12 * kSubDim + 2,
                       kStainBlood);
     std::vector<std::uint32_t> sDirty;
-    CHECK(write_matter_atom(ws, 12, 12, 12, 2, 2, 2, kMatAcid,
+    CHECK(write_matter_atom(ws, 12, 12, 12, 2, 2, 2, material_row("acid"),
                             MatterWriteMode::Replace, &sDirty) ==
           MatterAtomStatus::Written);
     auto* stSf = ws.subfields().find<StainRGB>(kStainFieldName);
@@ -1006,7 +1006,7 @@ static void test_torus_seam_and_edge_guards() {
         for (int zi = 0; zi < 2; ++zi)
             for (int yi = 0; yi < 2; ++yi)
                 for (int xi = 0; xi < 2; ++xi)
-                    w.grid().fill_cell(cs[xi], cs[yi], cs[zi], kMatConcrete);
+                    w.grid().fill_cell(cs[xi], cs[yi], cs[zi], material_row("concrete"));
     };
 
     World w0;
@@ -1049,7 +1049,7 @@ static void test_torus_seam_and_edge_guards() {
 
     World wp;
     std::vector<std::uint32_t> pDirty;
-    CHECK(pour_matter(wp, vec3{0.0f, 0.0f, 0.0f}, kMatAcid, 16, pDirty) == 16);
+    CHECK(pour_matter(wp, vec3{0.0f, 0.0f, 0.0f}, material_row("acid"), 16, pDirty) == 16);
     bool pSaw127 = false, pSaw0 = false;
     for (const std::uint32_t ci : pDirty) {
         if ((ci & 127u) == 127u) pSaw127 = true;
@@ -1059,7 +1059,7 @@ static void test_torus_seam_and_edge_guards() {
     CHECK(audit_mask_law(wp).ghost_bits == 0u);
 
     World we;
-    we.grid().fill_cell(4, 4, 4, kMatConcrete);
+    we.grid().fill_cell(4, 4, 4, material_row("concrete"));
     const float qnan = std::numeric_limits<float>::quiet_NaN();
     const float pinf = std::numeric_limits<float>::infinity();
     const std::uint64_t invBefore = carve_diag_counters().invalidCalls;
@@ -1090,29 +1090,29 @@ static void test_torus_seam_and_edge_guards() {
     CHECK(carve_diag_counters().invalidCalls >= invBefore + 5u);
 
     std::vector<std::uint32_t> eDirty;
-    CHECK(pour_matter(we, vec3{qnan, 0.0f, 0.0f}, kMatAcid, 8, eDirty) == 0);
-    CHECK(write_matter_sphere(we, vec3{4.0f, 4.0f, 4.0f}, qnan, kMatAcid, 8u,
+    CHECK(pour_matter(we, vec3{qnan, 0.0f, 0.0f}, material_row("acid"), 8, eDirty) == 0);
+    CHECK(write_matter_sphere(we, vec3{4.0f, 4.0f, 4.0f}, qnan, material_row("acid"), 8u,
                               MatterWriteMode::AirOnly, eDirty)
               .written == 0u);
     CHECK(detach_judge_cells(we, nullptr, 1, scratch, eRes) == 0);
 }
 
 static void test_blast_chain_material_props() {
-    CHECK(material_blast_g_per_kg(kMatTnt) > 0.0f &&
-          material_blast_product(kMatTnt) == kMatSmoke);
-    CHECK(material_blast_g_per_kg(kMatFuel) > 0.0f &&
-          material_blast_product(kMatFuel) == kMatFire);
-    CHECK(material_blast_g_per_kg(kMatMethane) > 0.0f &&
-          material_blast_product(kMatMethane) == kMatFire);
-    CHECK(material_blast_g_per_kg(kMatAcid) == 0.0f &&
-          material_blast_g_per_kg(kMatNapalm) == 0.0f);
-    CHECK(material_blast_g_per_kg(kMatToxicGas) == 0.0f &&
-          material_blast_g_per_kg(kMatWater) == 0.0f);
+    CHECK(material_blast_g_per_kg(material_row("tnt")) > 0.0f &&
+          material_blast_product(material_row("tnt")) == material_row("smoke"));
+    CHECK(material_blast_g_per_kg(material_row("fuel")) > 0.0f &&
+          material_blast_product(material_row("fuel")) == material_row("fire"));
+    CHECK(material_blast_g_per_kg(material_row("methane")) > 0.0f &&
+          material_blast_product(material_row("methane")) == material_row("fire"));
+    CHECK(material_blast_g_per_kg(material_row("acid")) == 0.0f &&
+          material_blast_g_per_kg(material_row("napalm")) == 0.0f);
+    CHECK(material_blast_g_per_kg(material_row("toxic_gas")) == 0.0f &&
+          material_blast_g_per_kg(material_row("water")) == 0.0f);
 
     World w;
-    w.grid().fill_cell(127, 10, 10, kMatConcrete);
-    w.grid().fill_cell(0, 10, 10, kMatDoorSteel);
-    w.grid().fill_cell(1, 10, 10, kMatConcrete);
+    w.grid().fill_cell(127, 10, 10, material_row("concrete"));
+    w.grid().fill_cell(0, 10, 10, material_row("door_steel"));
+    w.grid().fill_cell(1, 10, 10, material_row("concrete"));
     (void)floor_awaken(w);
 
     CarveScratch scratch;
@@ -1130,7 +1130,7 @@ static void test_blast_chain_material_props() {
     const std::int32_t stage0Removed = carve_sphere(w, op0, scratch, res);
     const int stage0Poured =
         pour_matter(w, vec3{op0.x, op0.y, op0.z},
-                    material_blast_product(kMatTnt), 1, dirty);
+                    material_blast_product(material_row("tnt")), 1, dirty);
     CHECK(stage0Removed > 0 && stage0Poured == 1);
 
     CarveOp op1 = op0;
@@ -1139,7 +1139,7 @@ static void test_blast_chain_material_props() {
     const std::int32_t stage1Removed = carve_sphere(w, op1, scratch, res);
     const int stage1Poured =
         pour_matter(w, vec3{op1.x, op1.y, op1.z},
-                    material_blast_product(kMatFuel), 13, dirty);
+                    material_blast_product(material_row("fuel")), 13, dirty);
     CHECK(stage1Removed > 0 && stage1Poured == 13);
 
     CarveOp op2 = op0;
@@ -1148,7 +1148,7 @@ static void test_blast_chain_material_props() {
     const std::int32_t stage2Removed = carve_sphere(w, op2, scratch, res);
     const int stage2Poured =
         pour_matter(w, vec3{op2.x, op2.y, op2.z},
-                    material_blast_product(kMatMethane), 64, dirty);
+                    material_blast_product(material_row("methane")), 64, dirty);
     CHECK(stage2Removed > 0 && stage2Poured == 64);
 
     CHECK((medium_level_at(w, macro_index(0, 10, 10)) >> 16) > 0u);
@@ -1159,18 +1159,18 @@ static void test_blast_chain_material_props() {
 static void test_floor_open_frontier_axes_and_bulk_parity() {
     constexpr int R = kFrontierRadius;
     World wSmall;
-    wSmall.grid().set_cell(0, 0, 0, kMatWater);
-    wSmall.grid().fill_cell(64, 64, 64, kMatRubble);
-    wSmall.grid().fill_cell(2, 0, 0, kMatConcrete);
+    wSmall.grid().set_cell(0, 0, 0, material_row("water"));
+    wSmall.grid().fill_cell(64, 64, 64, material_row("rubble"));
+    wSmall.grid().fill_cell(2, 0, 0, material_row("concrete"));
     (void)floor_awaken(wSmall);
     const FloorFrontierStats stSmall = floor_open_frontier(wSmall);
 
     World wBulk;
-    wBulk.grid().set_cell(0, 0, 0, kMatWater);
-    wBulk.grid().fill_cell(64, 64, 64, kMatRubble);
-    wBulk.grid().fill_cell(2, 0, 0, kMatConcrete);
+    wBulk.grid().set_cell(0, 0, 0, material_row("water"));
+    wBulk.grid().fill_cell(64, 64, 64, material_row("rubble"));
+    wBulk.grid().fill_cell(2, 0, 0, material_row("concrete"));
     for (int z = 30; z < 62; ++z)
-        wBulk.grid().set_cell(30, 30, z, kMatWater);
+        wBulk.grid().set_cell(30, 30, z, material_row("water"));
     (void)floor_awaken(wBulk);
     const FloorFrontierStats stBulk = floor_open_frontier(wBulk);
 
@@ -1224,28 +1224,28 @@ static void test_collapse_uniform_cursor_hardening() {
         SubField<StainRGB>& stains =
             w.subfields().get_or_create<StainRGB>(kStainFieldName);
 
-        w.grid().fill_cell(5, 0, 0, kMatConcrete);
-        mats.ensure_page(5u, kMatPlaster);
+        w.grid().fill_cell(5, 0, 0, material_row("concrete"));
+        mats.ensure_page(5u, material_row("plaster"));
 
-        w.grid().set_cell(6, 0, 0, kMatConcrete);
+        w.grid().set_cell(6, 0, 0, material_row("concrete"));
         mats.ensure_page(6u, kCellAir);
 
-        w.grid().fill_cell(7, 0, 0, kMatConcrete);
-        mats.ensure_page(7u, kMatPlaster);
+        w.grid().fill_cell(7, 0, 0, material_row("concrete"));
+        mats.ensure_page(7u, material_row("plaster"));
         mats.set_remote(7u, true);
 
-        w.grid().fill_cell(8, 0, 0, kMatConcrete);
-        mats.ensure_page(8u, kMatPlaster);
+        w.grid().fill_cell(8, 0, 0, material_row("concrete"));
+        mats.ensure_page(8u, material_row("plaster"));
 
         stains.ensure_page(9u, StainRGB{});
 
-        w.grid().set_cell(16, 0, 0, kMatConcrete);
+        w.grid().set_cell(16, 0, 0, material_row("concrete"));
         w.grid().mask(16, 0, 0).set(sub_bit(0, 0, 0));
-        mats.ensure_page(16u, kMatConcrete);
+        mats.ensure_page(16u, material_row("concrete"));
 
-        w.grid().fill_cell(17, 0, 0, kMatConcrete);
-        CellType* mixPg = mats.ensure_page(17u, kMatConcrete);
-        mixPg[0] = kMatPlaster;
+        w.grid().fill_cell(17, 0, 0, material_row("concrete"));
+        CellType* mixPg = mats.ensure_page(17u, material_row("concrete"));
+        mixPg[0] = material_row("plaster");
 
         StainRGB* bloodPg = stains.ensure_page(18u, StainRGB{});
         bloodPg[0] = kStainBlood;
@@ -1267,8 +1267,8 @@ static void test_collapse_uniform_cursor_hardening() {
         CHECK(cursor == 24u);
         CHECK(collapsed.size() == 3u && collapsed[0] == 5u &&
               collapsed[1] == 6u && collapsed[2] == 9u);
-        CHECK(!mats.paged(5u) && w.grid().cell(5, 0, 0) == kMatPlaster &&
-              sub_material_at(w, 5, 0, 0, 4, 4, 4) == kMatPlaster);
+        CHECK(!mats.paged(5u) && w.grid().cell(5, 0, 0) == material_row("plaster") &&
+              sub_material_at(w, 5, 0, 0, 4, 4, 4) == material_row("plaster"));
         CHECK(!mats.paged(6u) && w.grid().cell(6, 0, 0) == kCellAir &&
               sub_material_at(w, 6, 0, 0, 4, 4, 4) == kCellAir);
         CHECK(mats.paged(7u) && mats.paged(8u) && mats.paged(16u) &&
@@ -1283,12 +1283,12 @@ static void test_collapse_uniform_cursor_hardening() {
         World wA;
         SubField<CellType>& matsA =
             wA.subfields().get_or_create<CellType>(kSubMaterialName);
-        wA.grid().fill_cell(127, 127, 127, kMatConcrete);
-        matsA.ensure_page(kMacroCells - 1u, kMatPlaster);
-        wA.grid().fill_cell(0, 0, 0, kMatConcrete);
-        matsA.ensure_page(0u, kMatPlaster);
-        wA.grid().fill_cell(8, 0, 0, kMatConcrete);
-        matsA.ensure_page(8u, kMatPlaster);
+        wA.grid().fill_cell(127, 127, 127, material_row("concrete"));
+        matsA.ensure_page(kMacroCells - 1u, material_row("plaster"));
+        wA.grid().fill_cell(0, 0, 0, material_row("concrete"));
+        matsA.ensure_page(0u, material_row("plaster"));
+        wA.grid().fill_cell(8, 0, 0, material_row("concrete"));
+        matsA.ensure_page(8u, material_row("plaster"));
 
         std::vector<std::uint8_t> holdA(kHoldGridCells, 0u);
         holdA[hold_block_of_cell(kMacroCells - 1u)] = 1u;
@@ -1300,17 +1300,17 @@ static void test_collapse_uniform_cursor_hardening() {
         CHECK(stA.scanned == 16u && stA.heldSkipped == 8u &&
               stA.matCollapsed == 1u && cursorA == 11u);
         CHECK(matsA.paged(kMacroCells - 1u) && !matsA.paged(0u) &&
-              matsA.paged(8u) && wA.grid().cell(0, 0, 0) == kMatPlaster);
+              matsA.paged(8u) && wA.grid().cell(0, 0, 0) == material_row("plaster"));
     }
 
     {
         World wB;
         SubField<CellType>& matsB =
             wB.subfields().get_or_create<CellType>(kSubMaterialName);
-        wB.grid().fill_cell(127, 127, 127, kMatConcrete);
-        matsB.ensure_page(kMacroCells - 1u, kMatPlaster);
-        wB.grid().fill_cell(0, 0, 0, kMatConcrete);
-        matsB.ensure_page(0u, kMatPlaster);
+        wB.grid().fill_cell(127, 127, 127, material_row("concrete"));
+        matsB.ensure_page(kMacroCells - 1u, material_row("plaster"));
+        wB.grid().fill_cell(0, 0, 0, material_row("concrete"));
+        matsB.ensure_page(0u, material_row("plaster"));
 
         std::vector<std::uint8_t> holdB(kHoldGridCells, 0u);
         holdB[hold_block_of_cell(0u)] = 1u;
@@ -1321,7 +1321,7 @@ static void test_collapse_uniform_cursor_hardening() {
         CHECK(stB.scanned == 6u && stB.heldSkipped == 3u &&
               stB.matCollapsed == 1u && cursorB == 3u);
         CHECK(!matsB.paged(kMacroCells - 1u) && matsB.paged(0u) &&
-              wB.grid().cell(127, 127, 127) == kMatPlaster);
+              wB.grid().cell(127, 127, 127) == material_row("plaster"));
 
         std::vector<std::uint8_t> holdStamp(kHoldGridCells, 0u);
         std::vector<std::uint64_t> stampedBits(kHoldGridCells / 64u, 0ull);
@@ -1353,15 +1353,15 @@ static void test_collapse_uniform_cursor_hardening() {
             wS.subfields().get_or_create<CellType>(kSubMaterialName);
         const std::size_t ci0 = macro_index(10, 10, 10);
         const std::size_t ci1 = macro_index(11, 10, 10);
-        wS.grid().fill_cell(10, 10, 10, kMatConcrete);
-        matsS.ensure_page(ci0, kMatPlaster);
-        wS.grid().fill_cell(11, 10, 10, kMatConcrete);
-        matsS.ensure_page(ci1, kMatPlaster);
+        wS.grid().fill_cell(10, 10, 10, material_row("concrete"));
+        matsS.ensure_page(ci0, material_row("plaster"));
+        wS.grid().fill_cell(11, 10, 10, material_row("concrete"));
+        matsS.ensure_page(ci1, material_row("plaster"));
         matsS.set_remote(ci1, true);
         const std::size_t settled = settle_uniform_pages(wS);
         CHECK(settled == 1u && !matsS.paged(ci0) &&
-              wS.grid().cell(10, 10, 10) == kMatPlaster &&
-              sub_material_at(wS, 10, 10, 10, 2, 2, 2) == kMatPlaster &&
+              wS.grid().cell(10, 10, 10) == material_row("plaster") &&
+              sub_material_at(wS, 10, 10, 10, 2, 2, 2) == material_row("plaster") &&
               matsS.paged(ci1));
     }
 }

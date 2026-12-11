@@ -1175,9 +1175,9 @@ static void test_place_target_anchor_support_and_isotropy() {
     World w;
     for (int y = 30; y < 35; ++y)
         for (int x = 30; x < 35; ++x)
-            w.grid().fill_cell(x, y, 9, kMatConcrete);
+            w.grid().fill_cell(x, y, 9, material_row("concrete"));
     w.grid().clear_cell(32, 32, 9);                // дыра ровно в центре бокса
-    w.grid().fill_cell(33, 32, 10, kMatConcrete);  // колонна в (33,32,10)
+    w.grid().fill_cell(33, 32, 10, material_row("concrete"));  // колонна в (33,32,10)
 
     FloorRooms fr;
     rooms_reset(fr);
@@ -1214,7 +1214,7 @@ static void test_place_target_anchor_support_and_isotropy() {
 
     ZoneNav zones;
     arm_zones_errand(zones, 30, static_cast<RoomId>(2), home);
-    w.grid().fill_cell(29, 32, 9, kMatConcrete);
+    w.grid().fill_cell(29, 32, 9, material_row("concrete"));
     w.grid().clear_cell(tx, ty, 9); // карв вынес опору прямо под якорем!
     const PlaceTick pt1 = place_errand_step(
         reg, pool, fr, kLayer, 0.0, /*tick=*/1, &w.gravity(), &zones, nullptr,
@@ -1251,7 +1251,7 @@ static void test_place_target_anchor_support_and_isotropy() {
     inv.gravity().regime = GravityRegime::PosZ;
     for (int y = 60; y < 64; ++y)
         for (int x = 60; x < 64; ++x)
-            inv.grid().fill_cell(x, y, 13, kMatConcrete);
+            inv.grid().fill_cell(x, y, 13, material_row("concrete"));
     FloorRooms invFr;
     rooms_reset(invFr);
     const RoomBox invBox{60, 60, 10, 4, 4, 3};

@@ -28,8 +28,8 @@ void declaration_and_toggle() {
     }
     bool sawSteel = false, sawHermetic = false;
     for (const MaskGroup& p : d.list) {
-        if (p.mat == kMatDoorSteel) sawSteel = true;
-        if (p.mat == kMatDoorHermetic) sawHermetic = true;
+        if (p.mat == material_row("door_steel")) sawSteel = true;
+        if (p.mat == material_row("door_hermetic")) sawHermetic = true;
     }
     CHECK(sawSteel);
     CHECK(!sawHermetic);
@@ -189,7 +189,7 @@ void arbitrary_shape_door() {
     Doors d;
     MaskGroup g;
     g.props = kMaskDoor;
-    g.mat = kMatDoorSteel;
+    g.mat = material_row("door_steel");
     SubMask plate; // стенка sx==0: 8×8 = 64 атома, толщина 0.25 м
     for (int sz = 0; sz < kSubDim; ++sz)
         for (int sy = 0; sy < kSubDim; ++sy)
@@ -419,12 +419,12 @@ void invalid_ids_nonfinite_and_torus_query() {
     for (auto& le : noLifts) le = LiftEntrance{0, -1};
 
     Doors d;
-    door_declare(d, ways, noLifts, kMatDoorSteel);
+    door_declare(d, ways, noLifts, material_row("door_steel"));
     CHECK(d.list.size() == 4u);
-    CHECK(d.list[0].mat == kMatDoorSteel);
-    CHECK(d.list[1].mat == kMatDoorSteel &&
-          d.list[2].mat == kMatDoorSteel &&
-          d.list[3].mat == kMatDoorSteel);
+    CHECK(d.list[0].mat == material_row("door_steel"));
+    CHECK(d.list[1].mat == material_row("door_steel") &&
+          d.list[2].mat == material_row("door_steel") &&
+          d.list[3].mat == material_row("door_steel"));
     CHECK(d.lift[0] == kNoPortal && d.lift[3] == kNoPortal);
 
     Registry reg;
@@ -456,7 +456,7 @@ void stamp_preserves_foreign_matter_and_clears_stains() {
     World w;
     MaskGroup g;
     g.props = kMaskDoor;
-    g.mat = kMatDoorSteel;
+    g.mat = material_row("door_steel");
     SubMask plate;
     for (int sz = 0; sz < kSubDim; ++sz)
         for (int sy = 0; sy < kSubDim; ++sy)
@@ -467,9 +467,9 @@ void stamp_preserves_foreign_matter_and_clears_stains() {
     g.centre = vec3{15.5f * kCellSize, 15.5f * kCellSize, 15.5f * kCellSize};
 
     CellType* pg = materialize_sub_page(w, ci);
-    pg[sub_bit(3, 0, 0)] = kMatConcrete;
+    pg[sub_bit(3, 0, 0)] = material_row("concrete");
     w.grid().mask(15, 15, 15).set(sub_bit(3, 0, 0));
-    pg[sub_bit(3, 1, 0)] = kMatWater;
+    pg[sub_bit(3, 1, 0)] = material_row("water");
 
     Registry reg;
     std::vector<std::uint32_t> dirty;
@@ -479,11 +479,11 @@ void stamp_preserves_foreign_matter_and_clears_stains() {
 
     CHECK(door_close(w, g, reg, 0, dirty));
     CHECK(door_closed(w, g));
-    CHECK(sub_material_at(w, 15, 15, 15, 3, 0, 0) == kMatConcrete);
+    CHECK(sub_material_at(w, 15, 15, 15, 3, 0, 0) == material_row("concrete"));
     CHECK(w.grid().mask(15, 15, 15).test(sub_bit(3, 0, 0)));
-    CHECK(sub_material_at(w, 15, 15, 15, 3, 1, 0) == kMatWater);
+    CHECK(sub_material_at(w, 15, 15, 15, 3, 1, 0) == material_row("water"));
     CHECK(!w.grid().mask(15, 15, 15).test(sub_bit(3, 1, 0)));
-    CHECK(sub_material_at(w, 15, 15, 15, 3, 4, 4) == kMatDoorSteel);
+    CHECK(sub_material_at(w, 15, 15, 15, 3, 4, 4) == material_row("door_steel"));
     CHECK(aabb_overlaps_solid(w, probe, probeHalf));
 
     CHECK(stain_paint(w, 15 * 8 + 3, 15 * 8 + 4, 15 * 8 + 4, kStainBlood) > 0u);
@@ -494,8 +494,8 @@ void stamp_preserves_foreign_matter_and_clears_stains() {
     door_open(w, g, dirty);
     CHECK(!door_closed(w, g));
     CHECK(stains->pages_in_use() == 0u);
-    CHECK(sub_material_at(w, 15, 15, 15, 3, 0, 0) == kMatConcrete &&
-          sub_material_at(w, 15, 15, 15, 3, 1, 0) == kMatWater);
+    CHECK(sub_material_at(w, 15, 15, 15, 3, 0, 0) == material_row("concrete") &&
+          sub_material_at(w, 15, 15, 15, 3, 1, 0) == material_row("water"));
     CHECK(!aabb_overlaps_solid(w, probe, probeHalf));
 }
 
@@ -503,7 +503,7 @@ void door_close_respects_layers_and_nonfinite_bodies() {
     World w;
     MaskGroup g;
     g.props = kMaskDoor;
-    g.mat = kMatDoorSteel;
+    g.mat = material_row("door_steel");
     SubMask plate;
     for (int sz = 0; sz < kSubDim; ++sz)
         for (int sy = 0; sy < kSubDim; ++sy)

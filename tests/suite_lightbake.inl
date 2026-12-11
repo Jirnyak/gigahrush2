@@ -19,12 +19,12 @@ static void test_light_bake_clusters() {
     // Полоса неона 5 ячеек вдоль x: (10..14, 20, 30). fill_cell, не set_cell:
     // светят АТОМЫ, атом обязан существовать в маске присутствия.
     auto& g = w.grid();
-    for (int i = 0; i < 5; ++i) g.fill_cell(10 + i, 20, 30, kMatNeonTube);
+    for (int i = 0; i < 5; ++i) g.fill_cell(10 + i, 20, 30, material_row("neon_tube"));
     game::rebuild_emitter_field(w, field);
     CHECK(field.cells.size() == 5);
     CHECK(std::is_sorted(field.cells.begin(), field.cells.end()));
     CHECK(field.emitMask.size() == field.cells.size());
-    for (std::uint32_t c : field.cells) CHECK(field.mat[c] == kMatNeonTube);
+    for (std::uint32_t c : field.cells) CHECK(field.mat[c] == material_row("neon_tube"));
     auto lights = game::bake_material_lights(w, field, clusters);
     CHECK(lights.size() == 1);
     const std::uint32_t stripId = lights[0].id;
@@ -35,10 +35,10 @@ static void test_light_bake_clusters() {
     // Радиус = табличный + полудиагональ экстента (40 x 8 x 8 атомов = 5,1,1 м
     // полуразмеры): выведено, не подобрано.
     const float tableR =
-        static_cast<float>(kMatLightRadiusMm[kMatNeonTube]) * 0.001f;
+        static_cast<float>(kMatLightRadiusMm[material_row("neon_tube")]) * 0.001f;
     CHECK(std::fabs(lights[0].radiusM - (tableR + std::sqrt(27.0f))) < 1e-3f);
     const float tableI =
-        static_cast<float>(kMatLightIntensityE3[kMatNeonTube]) * 0.001f;
+        static_cast<float>(kMatLightIntensityE3[material_row("neon_tube")]) * 0.001f;
     const float r1 = tableR + std::sqrt(3.0f);
     {
         const float rr = r1 / (tableR + std::sqrt(27.0f));
@@ -47,11 +47,11 @@ static void test_light_bake_clusters() {
     }
     // Цвет источника = альбедо материала, переведённое в линейный.
     CHECK(std::fabs(lights[0].color.y -
-                    display_to_linear(vec3{kMatAlbedoR[kMatNeonTube], kMatAlbedoG[kMatNeonTube],
-                                           kMatAlbedoB[kMatNeonTube]}).y) < 1e-4f);
+                    display_to_linear(vec3{kMatAlbedoR[material_row("neon_tube")], kMatAlbedoG[material_row("neon_tube")],
+                                           kMatAlbedoB[material_row("neon_tube")]}).y) < 1e-4f);
 
     // Отдельное пятно в другом углу — второй кластер, не слившийся, с НОВЫМ id.
-    g.fill_cell(60, 60, 60, kMatNeonTube);
+    g.fill_cell(60, 60, 60, material_row("neon_tube"));
     game::rebuild_emitter_field(w, field);
     lights = game::bake_material_lights(w, field, clusters);
     CHECK(lights.size() == 2);
@@ -60,7 +60,7 @@ static void test_light_bake_clusters() {
     CHECK(spotId != stripId);
 
     g.clear_cell(14, 20, 30);
-    g.fill_cell(61, 60, 60, kMatNeonTube); // пятно подросло
+    g.fill_cell(61, 60, 60, material_row("neon_tube")); // пятно подросло
     const std::uint32_t dirty[] = {
         static_cast<std::uint32_t>(macro_index(14, 20, 30)),
         static_cast<std::uint32_t>(macro_index(61, 60, 60)),
@@ -100,7 +100,7 @@ static void test_light_bake_clusters() {
     CHECK(rightId != stripId && rightId != spotId);
 
     // СЛИЯНИЕ: вернули середину — части срослись, выжил младший id (stripId).
-    g.fill_cell(12, 20, 30, kMatNeonTube);
+    g.fill_cell(12, 20, 30, material_row("neon_tube"));
     {
         const std::uint32_t d[] = {
             static_cast<std::uint32_t>(macro_index(12, 20, 30))};
@@ -117,7 +117,7 @@ static void test_light_bake_clusters() {
     CHECK(!sawDead);
 
     {
-        g.fill_cell(70, 70, 70, kMatNeonTube);
+        g.fill_cell(70, 70, 70, material_row("neon_tube"));
         const std::uint32_t d[] = {
             static_cast<std::uint32_t>(macro_index(70, 70, 70))};
         CHECK(game::patch_emitter_field(w, field, d, 1));
@@ -161,9 +161,9 @@ static void test_light_bake_clusters() {
 
     {
         g.mask(90, 90, 90).set(sub_bit(7, 0, 0));
-        set_sub_material(w, 90, 90, 90, 7, 0, 0, kMatNeonTube);
+        set_sub_material(w, 90, 90, 90, 7, 0, 0, material_row("neon_tube"));
         g.mask(91, 90, 90).set(sub_bit(1, 0, 0));
-        set_sub_material(w, 91, 90, 90, 1, 0, 0, kMatNeonTube);
+        set_sub_material(w, 91, 90, 90, 1, 0, 0, material_row("neon_tube"));
         const std::uint32_t d[] = {
             static_cast<std::uint32_t>(macro_index(90, 90, 90)),
             static_cast<std::uint32_t>(macro_index(91, 90, 90))};
@@ -176,7 +176,7 @@ static void test_light_bake_clusters() {
     // (x = 0 м), а не размазанный на полмира.
     World w2;
     auto& g2 = w2.grid();
-    for (int i = -2; i < 2; ++i) g2.fill_cell(i, 5, 5, kMatNeonTube);
+    for (int i = -2; i < 2; ++i) g2.fill_cell(i, 5, 5, material_row("neon_tube"));
     game::EmitterField f2;
     game::EmitterClusters c2;
     game::rebuild_emitter_field(w2, f2);

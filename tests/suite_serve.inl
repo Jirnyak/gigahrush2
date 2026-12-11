@@ -1038,9 +1038,9 @@ static void test_serve_relief_anywhere_puddle_by_place() {
         for (int dy = -1; dy <= 1; ++dy)
             for (int dx = -1; dx <= 1; ++dx)
                 urineNear += sub_material_at(w, 34, 34, 10, 4 + dx, 4 + dy,
-                                             4 + dz) == kMatUrine;
+                                             4 + dz) == material_row("urine");
     CHECK(urineNear == static_cast<int>(land.puddles));
-    CHECK(material_phase(kMatUrine) == MatPhase::Liquid);
+    CHECK(material_phase(material_row("urine")) == MatPhase::Liquid);
     CHECK(bus.cycle_count(EventType::Deed) == 1);
 
     // В САНУЗЛЕ — то же опорожнение, но лужи НЕТ: место даёт сортир (тот же

@@ -8,8 +8,8 @@ using namespace giga::game;
 // Воздушная клетка (cx,cy,cz) с полной твердью под ней и полной твердью со
 // стороны +Y — ровно то, что просит `place_prop_standing` (пол + стена).
 static void box_with_floor_and_wall(World& w, int cx, int cy, int cz) {
-    w.grid().fill_cell(cx, cy, cz - 1, kMatConcrete); // пол
-    w.grid().fill_cell(cx, cy + 1, cz, kMatConcrete); // стена за спиной
+    w.grid().fill_cell(cx, cy, cz - 1, material_row("concrete")); // пол
+    w.grid().fill_cell(cx, cy + 1, cz, material_row("concrete")); // стена за спиной
 }
 
 static int layer_props(const Registry& reg, LayerId layer) {
@@ -33,7 +33,7 @@ static void test_content_refuses_without_support() {
 
     // ПОЛЯРНОСТЬ А': пол есть, стены нет — всё равно отказ. Стена за спиной
     // обязательна по контракту, и это названное решение, не упущение.
-    world.grid().fill_cell(10, 10, 9, kMatConcrete);
+    world.grid().fill_cell(10, 10, 9, material_row("concrete"));
     CHECK(place_prop_standing(reg, world, layer, 10, 10, 9, up, back,
                               PropId::BedCot) == entt::null);
     CHECK(layer_props(reg, layer) == 0);
@@ -42,7 +42,7 @@ static void test_content_refuses_without_support() {
     // пустом мире его отказ неотличим от отказа стены. Стена есть, опоры нет.
     {
         World noFloor;
-        noFloor.grid().fill_cell(10, 11, 10, kMatConcrete); // только стена
+        noFloor.grid().fill_cell(10, 11, 10, material_row("concrete")); // только стена
         CHECK(place_prop_standing(reg, noFloor, layer, 10, 10, 9, up, back,
                                   PropId::BedCot) == entt::null);
         CHECK(layer_props(reg, layer) == 0);
@@ -50,20 +50,20 @@ static void test_content_refuses_without_support() {
 
     {
         World sealed;
-        sealed.grid().fill_cell(10, 10, 9, kMatConcrete);  // опора
-        sealed.grid().fill_cell(10, 10, 10, kMatConcrete); // и клетка вещи
+        sealed.grid().fill_cell(10, 10, 9, material_row("concrete"));  // опора
+        sealed.grid().fill_cell(10, 10, 10, material_row("concrete")); // и клетка вещи
         SubMask& w2 = sealed.grid().mask(10, 11, 10);
         for (int sz = 0; sz < kSubDim; ++sz)
             for (int sy = kSubDim / 2; sy < kSubDim; ++sy)
                 for (int sx = 0; sx < kSubDim; ++sx) w2.set(sub_bit(sx, sy, sz));
-        sealed.grid().set_cell(10, 11, 10, kMatConcrete);
+        sealed.grid().set_cell(10, 11, 10, material_row("concrete"));
         CHECK(place_prop_standing(reg, sealed, layer, 10, 10, 9, up, back,
                                   PropId::BedCot) == entt::null);
         CHECK(layer_props(reg, layer) == 0);
     }
 
     // ПОЛЯРНОСТЬ Б: появилась стена — вещь родилась.
-    world.grid().fill_cell(10, 11, 10, kMatConcrete);
+    world.grid().fill_cell(10, 11, 10, material_row("concrete"));
     const Entity bed = place_prop_standing(reg, world, layer, 10, 10, 9, up,
                                            back, PropId::BedCot);
     CHECK(bed != entt::null);
@@ -91,7 +91,7 @@ static void test_content_wall_and_hang_anchor_their_support() {
 
     // Стена в (20,21,22) — ТРИ РАЗНЫЕ координаты намеренно: на (20,20,20)
     // перестановка осей в `anchor_from_surface` неотличима от тождества.
-    world.grid().fill_cell(20, 21, 22, kMatConcrete);
+    world.grid().fill_cell(20, 21, 22, material_row("concrete"));
     const std::uint8_t wallFace = anchor_face_pack(1, -1); // нормаль на вещь
     const Entity panel = place_prop_on_wall(reg, world, layer, 20, 21, 22,
                                             wallFace, PropId::Terminal);
@@ -120,7 +120,7 @@ static void test_content_wall_and_hang_anchor_their_support() {
     CHECK(layer_props(reg, layer) == 1); // панель одна, воздух не родил вторую
 
     // Потолок в (30,31,32) — снова три разные координаты.
-    world.grid().fill_cell(30, 31, 32, kMatConcrete);
+    world.grid().fill_cell(30, 31, 32, material_row("concrete"));
     const std::uint8_t hang = anchor_face_pack(2, -1);
     const Entity bulb = place_prop_hanging(reg, world, layer, 30, 31, 32, hang,
                                            PropId::BareBulb, /*dropM=*/0.45f);
@@ -138,8 +138,8 @@ static void test_content_wall_and_hang_anchor_their_support() {
     // Пустая клетка опоры — отказ, а не парящая лампа.
     CHECK(place_prop_hanging(reg, world, layer, 40, 40, 40, hang,
                              PropId::BareBulb, 0.45f) == entt::null);
-    world.grid().fill_cell(35, 35, 35, kMatConcrete);
-    world.grid().fill_cell(35, 35, 34, kMatConcrete); // шов, а не грань
+    world.grid().fill_cell(35, 35, 35, material_row("concrete"));
+    world.grid().fill_cell(35, 35, 34, material_row("concrete")); // шов, а не грань
     CHECK(place_prop_hanging(reg, world, layer, 35, 35, 35, hang,
                              PropId::BareBulb, 0.45f) == entt::null);
     CHECK(layer_props(reg, layer) == 2); // панель и лампа, третьей нет
@@ -256,7 +256,7 @@ static void test_spot_asks_atoms_not_cell_type() {
     SubMask& m = world.grid().mask(90, 90, 30);
     for (int sz = 0; sz < kSubDim; ++sz)
         for (int sy = 0; sy < kSubDim; ++sy) m.set(sub_bit(0, sy, sz));
-    world.grid().set_cell(90, 90, 30, kMatPlaster);
+    world.grid().set_cell(90, 90, 30, material_row("plaster"));
     CHECK(world.grid().cell(90, 90, 30) != kCellAir); // по типу — «не воздух»
     CHECK(!world.grid().mask(90, 90, 30).full());     // по атомам — есть место
 
@@ -281,17 +281,17 @@ static void test_spot_asks_atoms_not_cell_type() {
     for (int sz = 0; sz < kSubDim / 2; ++sz)
         for (int sy = 0; sy < kSubDim; ++sy)
             for (int sx = 0; sx < kSubDim; ++sx) floorM.set(sub_bit(sx, sy, sz));
-    rock.grid().set_cell(100, 100, 39, kMatConcrete);
+    rock.grid().set_cell(100, 100, 39, material_row("concrete"));
     // Стена +Y: материя в ДАЛЬНЕЙ от комнаты половине, воздух в ближней —
     // ближняя грань тоже экспонирована внутри своей клетки.
     SubMask& wallM = rock.grid().mask(100, 101, 40);
     for (int sz = 0; sz < kSubDim; ++sz)
         for (int sy = kSubDim / 2; sy < kSubDim; ++sy)
             for (int sx = 0; sx < kSubDim; ++sx) wallM.set(sub_bit(sx, sy, sz));
-    rock.grid().set_cell(100, 101, 40, kMatConcrete);
+    rock.grid().set_cell(100, 101, 40, material_row("concrete"));
     // Сама клетка комнаты — КАМЕНЬ ЦЕЛИКОМ.
     rock.grid().mask(100, 100, 40).set_all();
-    rock.grid().set_cell(100, 100, 40, kMatConcrete);
+    rock.grid().set_cell(100, 100, 40, material_row("concrete"));
     CHECK(room_stand_spots(rock, sculpt, sid, 7u, spots, kMaxStandSpots) == 0);
 }
 
@@ -460,8 +460,8 @@ static void test_place_at_universal_verb() {
     const std::uint8_t up = anchor_face_pack(2, +1);
     // Пол-плита клеток x,y 10..20 на z = 9 и стена x = 21 на z = 10.
     for (int y = 10; y <= 20; ++y) {
-        for (int x = 10; x <= 20; ++x) world.grid().fill_cell(x, y, 9, kMatConcrete);
-        world.grid().fill_cell(21, y, 10, kMatConcrete);
+        for (int x = 10; x <= 20; ++x) world.grid().fill_cell(x, y, 9, material_row("concrete"));
+        world.grid().fill_cell(21, y, 10, material_row("concrete"));
     }
     const float floorTop = 10.0f * kCellSize;
     const PropDef& td = prop_def(PropId::KitchenTable);

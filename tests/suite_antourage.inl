@@ -162,7 +162,7 @@ static void test_antourage_isotropy() {
         for (int z = 0; z < kMacroDim; ++z)
             for (int y = 0; y < kMacroDim; ++y)
                 for (int x = 0; x < kMacroDim; ++x)
-                    if (w.grid().cell(x, y, z) == kMatPipeMetal) ++pipeMatCells;
+                    if (w.grid().cell(x, y, z) == material_row("pipe_metal")) ++pipeMatCells;
         CHECK(pipeMatCells == 0);
 
         // Determinism survives the generalisation: (grid, number, seed) -> the
@@ -577,7 +577,7 @@ static void test_antourage_all() {
     for (int z = 0; z < kMacroDim; ++z)
         for (int y = 0; y < kMacroDim; ++y)
             for (int x = 0; x < kMacroDim; ++x)
-                if (w.grid().cell(x, y, z) == kMatPipeMetal) ++pipeMatCells;
+                if (w.grid().cell(x, y, z) == material_row("pipe_metal")) ++pipeMatCells;
     CHECK(pipeMatCells == 0);
 
     // GHOST: every wire hangs from real ceilings over clear air, and its rest

@@ -15,7 +15,7 @@ namespace persist_test {
 void build_slab(World& w) {
     for (int x = 8; x < 16; ++x)
         for (int y = 8; y < 16; ++y)
-            w.grid().fill_cell(x, y, 10, kMatConcrete);
+            w.grid().fill_cell(x, y, 10, material_row("concrete"));
 }
 
 SubVoxelAnchor top_anchor(int cx, int cy, int cz) {
@@ -326,12 +326,12 @@ void module_key_gates() {
 
     auto refuse = [&](const FloorModuleKey& expect, SaveError want) {
         World fresh;
-        fresh.grid().fill_cell(1, 1, 1, kMatConcrete); // сторожевой узор
+        fresh.grid().fill_cell(1, 1, 1, material_row("concrete")); // сторожевой узор
         SaveError err = SaveError::None;
         CHECK(!floor_file_read(file.data(), file.size(), fresh, nullptr, &err,
                                &expect, nullptr));
         CHECK(err == want);
-        CHECK(fresh.grid().cell(1, 1, 1) == kMatConcrete);
+        CHECK(fresh.grid().cell(1, 1, 1) == material_row("concrete"));
         CHECK(fresh.grid().cell(9, 9, 10) == kCellAir);
     };
     FloorModuleKey badGen = key;
@@ -351,7 +351,7 @@ void module_key_gates() {
         CHECK(floor_file_read(file.data(), file.size(), fresh, nullptr, &err,
                               &key, nullptr));
         CHECK(err == SaveError::None);
-        CHECK(fresh.grid().cell(9, 9, 10) == kMatConcrete);
+        CHECK(fresh.grid().cell(9, 9, 10) == material_row("concrete"));
     }
 
     {

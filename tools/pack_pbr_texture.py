@@ -142,7 +142,6 @@ class MaterialSpec:
 
     mat_id: Optional[int]
     name: Optional[str]
-    cpp_name: str
     roughness: float
     bump_scale: float
     family: str
@@ -176,7 +175,6 @@ def load_materials_catalog(csv_path: str) -> List[MaterialSpec]:
                 MaterialSpec(
                     mat_id=mat_id,
                     name=name,
-                    cpp_name=(row.get("cpp_name") or "").strip(),
                     roughness=roughness,
                     bump_scale=bump_scale,
                     family=(row.get("family") or "").strip(),
@@ -205,7 +203,7 @@ def resolve_material_spec(
     """Resolve material base roughness & relief from data/materials.csv.
 
     Lookup priority:
-      1. Explicit `--material <name|id|cpp_name>` -> exact match in `data/materials.csv` (hard error if missing).
+      1. Explicit `--material <name|id>` -> exact match in `data/materials.csv` (hard error if missing).
       2. Reverse lookup in `data/materials.csv` where `texture_id == tex_id`.
       3. Clean neutral default (`roughness=0.50`) when packing a brand-new / unbound texture.
     """
@@ -229,11 +227,6 @@ def resolve_material_spec(
                     matched = m
                     break
         if matched is None:
-            for m in materials:
-                if m.cpp_name and m.cpp_name.lower() == needle_l:
-                    matched = m
-                    break
-        if matched is None:
             valid = ", ".join(m.name for m in materials if m.name)
             raise ValueError(
                 f"unknown --material {needle!r} in {materials_csv}.\n"
@@ -242,7 +235,6 @@ def resolve_material_spec(
         spec = MaterialSpec(
             mat_id=matched.mat_id,
             name=matched.name,
-            cpp_name=matched.cpp_name,
             roughness=matched.roughness,
             bump_scale=matched.bump_scale,
             family=matched.family,
@@ -265,7 +257,6 @@ def resolve_material_spec(
         spec = MaterialSpec(
             mat_id=chosen.mat_id,
             name=chosen.name,
-            cpp_name=chosen.cpp_name,
             roughness=chosen.roughness,
             bump_scale=chosen.bump_scale,
             family=chosen.family,
@@ -284,7 +275,6 @@ def resolve_material_spec(
     spec = MaterialSpec(
         mat_id=None,
         name=None,
-        cpp_name="",
         roughness=DEFAULT_NEUTRAL_ROUGHNESS,
         bump_scale=0.0,
         family="",
@@ -1667,7 +1657,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--material",
         default=None,
         help=(
-            "Material name, id, or cpp_name from data/materials.csv (SSOT for base roughness and bump scale). "
+            "Material name or id from data/materials.csv (SSOT for base roughness and bump scale). "
             "If omitted, reverse-looks up `--id` in data/materials.csv `texture_id` or uses neutral 0.50."
         ),
     )

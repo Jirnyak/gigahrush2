@@ -39,10 +39,10 @@ static void paint_floor_band(World& world, int x0, int x1, int zFloor, int y0, i
     const int zAir = zFloor + 1;
     for (int y = y0; y < y1; ++y) {
         for (int x = x0; x < x1; ++x) {
-            world.grid().fill_cell(x, y, zFloor, kMatConcrete); // floor (Z-up)
+            world.grid().fill_cell(x, y, zFloor, material_row("concrete")); // floor (Z-up)
             // Even offset from x0 -> wall column; odd -> air corridor cell.
             if (((x - x0) & 1) == 0)
-                world.grid().fill_cell(x, y, zAir, kMatConcrete);
+                world.grid().fill_cell(x, y, zAir, material_row("concrete"));
         }
     }
 }
@@ -50,7 +50,7 @@ static void paint_floor_band(World& world, int x0, int x1, int zFloor, int y0, i
 static void paint_slab(World& world, int x0, int x1, int z, int y0, int y1) {
     for (int y = y0; y < y1; ++y)
         for (int x = x0; x < x1; ++x)
-            world.grid().fill_cell(x, y, z, kMatConcrete);
+            world.grid().fill_cell(x, y, z, material_row("concrete"));
 }
 
 constexpr game::DeviceBand kLegacyWallBands[] = {
@@ -110,7 +110,7 @@ static void paint_ceiling_band(World& world, int x0, int x1, int zAir, int y0, i
     const int zCeil = zAir + 1;
     for (int y = y0; y < y1; ++y) {
         for (int x = x0; x < x1; ++x) {
-            world.grid().fill_cell(x, y, zCeil, kMatConcrete);
+            world.grid().fill_cell(x, y, zCeil, material_row("concrete"));
         }
     }
 }
@@ -326,7 +326,7 @@ static void test_ceiling_lights_hang_from_a_sandwich_slab() {
             SubMask& m = world.grid().mask(x, y, zCeil);
             m.words[6] = ~std::uint64_t{0};
             m.words[7] = ~std::uint64_t{0};
-            world.grid().set_cell(x, y, zCeil, kMatConcrete);
+            world.grid().set_cell(x, y, zCeil, material_row("concrete"));
         }
 
     const std::uint32_t n = game::seed_ceiling_lights(
@@ -418,7 +418,7 @@ static void test_spawn_prop_anchor_and_detach_on_air() {
     const LayerId layer = 2;
 
     // Solid support cell the prop is anchored to.
-    world.grid().fill_cell(10, 4, 10, kMatConcrete);
+    world.grid().fill_cell(10, 4, 10, material_row("concrete"));
 
     game::SubVoxelAnchor anchor{};
     anchor.cx = 10;
@@ -481,7 +481,7 @@ static void test_world_anchored_link_severed_by_carve() {
     const LayerId layer = 2; // слой шара — валидатор фильтрует по нему
 
     // Потолок и шар на подвесе под ним.
-    world.grid().fill_cell(10, 4, 10, kMatConcrete);
+    world.grid().fill_cell(10, 4, 10, material_row("concrete"));
     Entity ball = reg.create();
     reg.emplace<Transform>(ball, Transform{vec3{21.0f, 9.0f, 18.5f}, 2});
     reg.emplace<Velocity>(ball);
@@ -526,7 +526,7 @@ static void test_anchor_column_probe_both_polarities() {
 
     // Полная бетонная клетка потолка; лампа висит под нижней гранью, точка
     // крепления — центр (4,4), как её пишет seed_ceiling_lights.
-    world.grid().fill_cell(10, 4, 10, kMatConcrete);
+    world.grid().fill_cell(10, 4, 10, material_row("concrete"));
     game::SubVoxelAnchor anchor{};
     anchor.cx = 10;
     anchor.cy = 4;
@@ -571,7 +571,7 @@ static void test_anchor_validate_skips_solid_support() {
     bus.init();
     const LayerId layer = 1;
 
-    world.grid().fill_cell(3, 2, 3, kMatConcrete);
+    world.grid().fill_cell(3, 2, 3, material_row("concrete"));
 
     game::SubVoxelAnchor anchor{};
     anchor.cx = 3;
@@ -879,7 +879,7 @@ static void test_renderable_mesh_bridge() {
     {
         Registry reg;
         World world;
-        world.grid().fill_cell(14, 6, 14, kMatConcrete);
+        world.grid().fill_cell(14, 6, 14, material_row("concrete"));
         game::SubVoxelAnchor anchor{};
         anchor.cx = 14; anchor.cy = 6; anchor.cz = 14;
         anchor.subX = 4; anchor.subY = 4; anchor.subZ = 4;
@@ -1294,7 +1294,7 @@ static void test_humanoid_segments_fall_and_cleanup() {
     World& w = stack.layer(g);
     for (int y = 0; y < 20; ++y)
         for (int x = 0; x < 20; ++x)
-            w.grid().fill_cell(x, y, 4, kMatConcrete);
+            w.grid().fill_cell(x, y, 4, material_row("concrete"));
 
     Registry reg;
     const float floorTop = 5.0f * kCellSize;
@@ -1438,7 +1438,7 @@ static void test_humanoid_reaches_sleep() {
     World& w = stack.layer(g);
     for (int y = 0; y < 20; ++y)
         for (int x = 0; x < 20; ++x)
-            w.grid().fill_cell(x, y, 4, kMatConcrete);
+            w.grid().fill_cell(x, y, 4, material_row("concrete"));
 
     Registry reg;
     const float floorTop = 5.0f * kCellSize;
@@ -1507,7 +1507,7 @@ static void test_corpse_pile_reaches_sleep() {
     // падение вместо сна (поймано прогоном стенда — maxV 38 м/с).
     for (int y = 0; y < 14; ++y)
         for (int x = 0; x < 14; ++x)
-            w.grid().fill_cell(x, y, 4, kMatConcrete);
+            w.grid().fill_cell(x, y, 4, material_row("concrete"));
 
     Registry reg;
     const float floorTop = 5.0f * kCellSize;
@@ -1589,7 +1589,7 @@ static void test_carry_follows_and_throw_inherits() {
     World& w = stack.layer(g);
     for (int y = 0; y < 20; ++y)
         for (int x = 0; x < 20; ++x)
-            w.grid().fill_cell(x, y, 4, kMatConcrete);
+            w.grid().fill_cell(x, y, 4, material_row("concrete"));
 
     Registry reg;
     const float floorTop = 5.0f * kCellSize;
@@ -1653,7 +1653,7 @@ static void test_detached_prop_is_rigid_body() {
     bus.init();
     const LayerId layer = 1;
 
-    world.grid().fill_cell(7, 3, 7, kMatConcrete);
+    world.grid().fill_cell(7, 3, 7, material_row("concrete"));
     game::SubVoxelAnchor anchor{};
     anchor.cx = 7;
     anchor.cy = 3;
@@ -1922,7 +1922,7 @@ static void test_gpu_handoff_destroys_parent_without_cpu_debris() {
     bus.init();
     const LayerId layer = 11;
 
-    world.grid().fill_cell(14, 6, 14, kMatConcrete);
+    world.grid().fill_cell(14, 6, 14, material_row("concrete"));
 
     game::SubVoxelAnchor anchor{};
     anchor.cx = 14;
@@ -1996,7 +1996,7 @@ static void test_clear_layer_props_spares_containers() {
     CHECK(made > 4u);
 
     // One roster prop through the spawn_prop route (StaticPropTag attached).
-    w.grid().fill_cell(14, 6, 14, kMatConcrete);
+    w.grid().fill_cell(14, 6, 14, material_row("concrete"));
     game::SubVoxelAnchor anchor{};
     anchor.cx = 14; anchor.cy = 6; anchor.cz = 14;
     anchor.subX = 4; anchor.subY = 4; anchor.subZ = 4;
@@ -2037,7 +2037,7 @@ static void test_furniture_is_not_a_terminal() {
 
     Registry reg;
     World world;
-    world.grid().fill_cell(14, 6, 14, kMatConcrete);
+    world.grid().fill_cell(14, 6, 14, material_row("concrete"));
     game::SubVoxelAnchor anchor{};
     anchor.cx = 14; anchor.cy = 6; anchor.cz = 14;
     anchor.subX = 4; anchor.subY = 4; anchor.subZ = 4;
@@ -2087,7 +2087,7 @@ static void test_light_is_a_hang_not_a_model() {
     Registry reg;
     World world;
     const LayerId layer = 7;
-    world.grid().fill_cell(14, 6, 14, kMatConcrete);
+    world.grid().fill_cell(14, 6, 14, material_row("concrete"));
     game::SubVoxelAnchor anchor{};
     anchor.cx = 14;
     anchor.cy = 6;
@@ -2158,7 +2158,7 @@ static void test_projectile_shatters_lamp_and_light_dies() {
     bus.init();
     const LayerId layer = 13;
 
-    world.grid().fill_cell(14, 6, 14, kMatConcrete);
+    world.grid().fill_cell(14, 6, 14, material_row("concrete"));
     game::SubVoxelAnchor anchor{};
     anchor.cx = 14;
     anchor.cy = 6;
@@ -2216,7 +2216,7 @@ static void test_anchor_validate_layer_filter() {
     EventBus bus;
     bus.init();
     const LayerId layer = 2;
-    world.grid().fill_cell(12, 5, 12, kMatConcrete);
+    world.grid().fill_cell(12, 5, 12, material_row("concrete"));
     game::SubVoxelAnchor a{};
     a.cx = 12; a.cy = 5; a.cz = 12;
     a.subX = 4; a.subY = 4; a.subZ = 7;
@@ -2293,7 +2293,7 @@ static void test_attachment_reaper_and_verbs() {
     CHECK(!reg.valid(seg));
 
     World w;
-    w.grid().fill_cell(5, 5, 5, kMatConcrete);
+    w.grid().fill_cell(5, 5, 5, material_row("concrete"));
     game::SubVoxelAnchor sva{};
     sva.cx = 5; sva.cy = 5; sva.cz = 5;
     sva.subX = 3; sva.subY = 3; sva.subZ = 0;
@@ -2322,7 +2322,7 @@ static void test_craft_hang_live_path() {
     const LayerId layer = 2;
 
     // Клетка якоря — сплошная: гейт спавна задаёт вопрос колонкой у грани.
-    world.grid().fill_cell(10, 4, 10, kMatConcrete);
+    world.grid().fill_cell(10, 4, 10, material_row("concrete"));
     game::SubVoxelAnchor anchor{};
     anchor.cx = 10;
     anchor.cy = 4;
@@ -2346,7 +2346,7 @@ static void test_craft_hang_live_path() {
     CHECK(game::focus_prompt(f, world, noDoors) != nullptr);
 
     {
-        world.grid().fill_cell(10, 8, 10, kMatConcrete);
+        world.grid().fill_cell(10, 8, 10, material_row("concrete"));
         game::SubVoxelAnchor bedAnchor{};
         bedAnchor.cx = 10;
         bedAnchor.cy = 8;
@@ -2541,7 +2541,7 @@ static void test_prop_invalid_args_and_detach_verbs() {
     World world;
     EventBus bus;
     bus.init();
-    world.grid().fill_cell(10, 10, 10, kMatConcrete);
+    world.grid().fill_cell(10, 10, 10, material_row("concrete"));
 
     const float qnan = std::numeric_limits<float>::quiet_NaN();
     const game::SubVoxelAnchor good{10, 10, 10, 4, 4, 7,
@@ -2640,7 +2640,7 @@ static void test_prop_shot_explosive_and_filling_pour() {
     medium_level_field(world);
     EventBus bus;
     bus.init();
-    world.grid().fill_cell(12, 12, 10, kMatConcrete);
+    world.grid().fill_cell(12, 12, 10, material_row("concrete"));
     const game::SubVoxelAnchor anc{12, 12, 10, 4, 4, 7,
                                    anchor_face_pack(2, 1)};
     const vec3 pos{12.5f * kCellSize, 12.5f * kCellSize, 11.5f * kCellSize};
@@ -2679,8 +2679,8 @@ static void test_prop_pins_and_solid_march() {
     LevelStack stack;
     const LayerId layer = stack.push_layer();
     World& world = stack.layer(layer);
-    world.grid().fill_cell(20, 20, 10, kMatConcrete);
-    world.grid().fill_cell(22, 20, 11, kMatConcrete);
+    world.grid().fill_cell(20, 20, 10, material_row("concrete"));
+    world.grid().fill_cell(22, 20, 11, material_row("concrete"));
 
     Registry reg;
     const game::SubVoxelAnchor anc{20, 20, 10, 4, 4, 7,
@@ -2761,9 +2761,9 @@ static void test_prop_placement_verbs_six_axes() {
         const game::SeedCell cl =
             game::seed_step(30, 30, 30, gf.axis, gf.upSign);
         const game::SeedCell wl = game::seed_step(30, 30, 30, gf.tanA, -1);
-        w.grid().fill_cell(fl.x, fl.y, fl.z, kMatConcrete);
-        w.grid().fill_cell(cl.x, cl.y, cl.z, kMatConcrete);
-        w.grid().fill_cell(wl.x, wl.y, wl.z, kMatConcrete);
+        w.grid().fill_cell(fl.x, fl.y, fl.z, material_row("concrete"));
+        w.grid().fill_cell(cl.x, cl.y, cl.z, material_row("concrete"));
+        w.grid().fill_cell(wl.x, wl.y, wl.z, material_row("concrete"));
 
         const std::uint8_t floorFace = anchor_face_pack(gf.axis, gf.upSign);
         const std::uint8_t ceilFace = anchor_face_pack(gf.axis, -gf.upSign);
@@ -2792,7 +2792,7 @@ static void test_prop_placement_verbs_six_axes() {
 
     World w0;
     Registry reg;
-    w0.grid().fill_cell(10, 10, 10, kMatConcrete);
+    w0.grid().fill_cell(10, 10, 10, material_row("concrete"));
     CHECK(game::place_prop_on_wall(reg, w0, 0, 50, 50, 50, 0,
                                    game::PropId::Terminal) == entt::null);
     CHECK(game::place_prop_on_wall(reg, w0, 0, 10, 10, 10, 6,
@@ -2813,7 +2813,7 @@ static void test_prop_placement_verbs_six_axes() {
     CHECK(game::place_prop_hanging(reg, w0, 0, 50, 50, 50,
                                    anchor_face_pack(2, -1),
                                    game::PropId::BareBulb, 0.2f) == entt::null);
-    w0.grid().fill_cell(10, 10, 11, kMatConcrete);
+    w0.grid().fill_cell(10, 10, 11, material_row("concrete"));
     const game::PropPlace blocked{10, 10, 10, anchor_face_pack(2, 1), 4, 4,
                                   quat{}};
     CHECK(game::place_prop_at(reg, w0, 0, blocked, game::PropId::WoodBox) ==
@@ -2825,9 +2825,9 @@ static void test_prop_placement_verbs_six_axes() {
           entt::null);
 
     for (int y = 20; y < 23; ++y) {
-        w0.grid().fill_cell(19, y, 11, kMatConcrete);
+        w0.grid().fill_cell(19, y, 11, material_row("concrete"));
         for (int x = 20; x < 23; ++x)
-            w0.grid().fill_cell(x, y, 10, kMatConcrete);
+            w0.grid().fill_cell(x, y, 10, material_row("concrete"));
     }
     game::FloorRooms fr;
     game::rooms_reset(fr);

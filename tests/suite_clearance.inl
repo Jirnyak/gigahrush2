@@ -96,15 +96,15 @@ static void test_clearance_field_patch_is_rebuild() {
     MacroGrid g;
     // Пол-плита на слое субвокселей sz=7 клетки (40,40,39) — потолок под
     // клеткой (40,40,40); стенка посреди клетки (41,40,40).
-    g.set_cell(40, 40, 39, kMatConcrete);
+    g.set_cell(40, 40, 39, material_row("concrete"));
     for (int sy = 0; sy < 8; ++sy)
         for (int sx = 0; sx < 8; ++sx) vox(g.mask(40, 40, 39), sx, sy, 7);
-    g.set_cell(41, 40, 40, kMatConcrete);
+    g.set_cell(41, 40, 40, material_row("concrete"));
     for (int sz = 0; sz < 8; ++sz)
         for (int sy = 0; sy < 8; ++sy) vox(g.mask(41, 40, 40), 2, sy, sz);
     // И материя на шве тора: ЗАПАДНАЯ половина клетки x=0 — ближняя половина
     // перехода 127→0, он обязан её видеть.
-    g.set_cell(0, 50, 50, kMatConcrete);
+    g.set_cell(0, 50, 50, material_row("concrete"));
     for (int sz = 0; sz < 8; ++sz)
         for (int sy = 0; sy < 8; ++sy)
             for (int sx = 0; sx < 4; ++sx) vox(g.mask(0, 50, 50), sx, sy, sz);
@@ -131,7 +131,7 @@ static void test_clearance_field_patch_is_rebuild() {
     CHECK(f.at(40, 40, 40, 1) == 4); // сосед узнал: его +x нибл жил в (40,..)
 
     // Полярность «налив закрывает»: заливаем клетку (40,40,40) целиком.
-    g.fill_cell(40, 40, 40, kMatConcrete);
+    g.fill_cell(40, 40, 40, material_row("concrete"));
     f.patch(g, 40, 40, 40);
     CHECK(f.at(40, 40, 40, 1) == 0);
     CHECK(f.at(40, 40, 40, 5) == 0);

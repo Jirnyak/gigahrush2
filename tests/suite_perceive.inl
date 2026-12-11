@@ -382,7 +382,7 @@ static void test_perceive_all() {
         CHECK(slit.sen.visible == 1u);
         CHECK(near_eq(slit.sen.foeDist, want));
 
-        grid.fill_cell(wallCx, cy, kEyeCellZ, kMatConcrete);
+        grid.fill_cell(wallCx, cy, kEyeCellZ, material_row("concrete"));
         CHECK(grid.cell(wallCx, cy, kEyeCellZ) != kCellAir);
         CHECK(sight_blocked(grid, eye, at));
         const Watched solid = st.window(grid, obs, t0);
@@ -715,7 +715,7 @@ static void test_perceive_all() {
         const int farCx = 64;                    // 128..130 м — середина ДЛИННОЙ дороги
         CHECK(static_cast<float>(farCx) * kCellSize > obsAt.x + want);
         CHECK(static_cast<float>(farCx) * kCellSize < foeAt.x - want);
-        grid.fill_cell(farCx, cyS, kEyeCellZ, kMatConcrete);
+        grid.fill_cell(farCx, cyS, kEyeCellZ, material_row("concrete"));
         const Watched blocked = st.window(grid, obs, t0);
         wipe_cell(grid, farCx, cyS, kEyeCellZ);
         CHECK(blocked.visits == 1u);

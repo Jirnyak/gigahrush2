@@ -196,7 +196,7 @@ def main():
         if not (0.0 <= sigma < 1.0):
             die("row %d (%s): sigma %.4f outside [0, 1)" % (i, r["name"], sigma))
         mats.append({
-            "id": i, "name": r["name"], "cpp": r["cpp_name"].strip(),
+            "id": i, "name": r["name"],
             "hardness": int(r["hardness"]),
             "albedo": (fnum(r, "albedo_r", i, 0, 1), fnum(r, "albedo_g", i, 0, 1),
                        fnum(r, "albedo_b", i, 0, 1)),
@@ -271,10 +271,6 @@ def main():
                 % (i, r["name"]))
     n = len(mats)
     names = [m["name"] for m in mats]
-
-    cpps = [m["cpp"] for m in mats if m["cpp"]]
-    if len(set(cpps)) != len(cpps):
-        die("duplicate cpp_name")
 
     # --- ПРОДУКТ ВЗРЫВА: строки when=blast data/transitions.csv (владелец
     # 2026-12-01, «всё — материя»: взрыв горючего — строка перехода, пролив
@@ -369,14 +365,7 @@ def main():
 namespace giga {
 
 """)
-        for m in mats:
-            if not m["cpp"]:
-                continue
-            fh.write("inline constexpr CellType kMat%s = %d;%s// %s\n"
-                     % (m["cpp"], m["id"], " " * max(1, 15 - len(m["cpp"])),
-                        m["note"][:72]))
-        fh.write("""
-// One past the last id in use. Every generated sibling table is sized from the
+        fh.write("""// One past the last id in use. Every generated sibling table is sized from the
 // same CSV, so a row added without regenerating fails the source_rules gate
 // rather than rendering as an unremarkable default.
 inline constexpr CellType kMatCount = %d;
@@ -388,7 +377,7 @@ inline constexpr const char* kMatNames[kMatCount] = {
 
 // id по CSV-имени (линейный скан таблицы — она мала, зов из консоли).
 // kMatCount = «нет такого материала».
-inline CellType material_id_by_name(const char* name) {
+constexpr CellType material_id_by_name(const char* name) {
     for (CellType i = 0; i < kMatCount; ++i) {
         const char* a = kMatNames[i];
         const char* b = name;
@@ -396,6 +385,15 @@ inline CellType material_id_by_name(const char* name) {
         if (*a == 0 && *b == 0) return i;
     }
     return kMatCount;
+}
+
+// Код называет строку только её CSV-именем: имя без строки — ошибка компиляции
+// (зов не-constexpr функции в consteval), а не воздух при запуске.
+void no_such_material_row();
+consteval CellType material_row(const char* name) {
+    const CellType id = material_id_by_name(name);
+    if (id == kMatCount) no_such_material_row();
+    return id;
 }
 
 } // namespace giga

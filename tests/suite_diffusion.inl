@@ -150,12 +150,12 @@ static void test_diffusion_all() {
         World w;
         // Seal (64,64,64) behind its six faces. 2 m per cell ([world/types.h]), so this
         // is a person-sized void with 2 m of rock on every side.
-        w.grid().fill_cell(63, 64, 64, kMatConcrete);
-        w.grid().fill_cell(65, 64, 64, kMatConcrete);
-        w.grid().fill_cell(64, 63, 64, kMatConcrete);
-        w.grid().fill_cell(64, 65, 64, kMatConcrete);
-        w.grid().fill_cell(64, 64, 63, kMatConcrete);
-        w.grid().fill_cell(64, 64, 65, kMatConcrete);
+        w.grid().fill_cell(63, 64, 64, material_row("concrete"));
+        w.grid().fill_cell(65, 64, 64, material_row("concrete"));
+        w.grid().fill_cell(64, 63, 64, material_row("concrete"));
+        w.grid().fill_cell(64, 65, 64, material_row("concrete"));
+        w.grid().fill_cell(64, 64, 63, material_row("concrete"));
+        w.grid().fill_cell(64, 64, 65, material_row("concrete"));
         DiffusionScratch sc;
         diffusion_refresh_walkable(w.grid(), sc);
         // Six cells were filled, so exactly six bits are clear.
@@ -195,8 +195,8 @@ static void test_diffusion_all() {
         World w;
         for (int z = 0; z < kMacroDim; ++z)
             for (int y = 0; y < kMacroDim; ++y) {
-                w.grid().fill_cell(0, y, z, kMatConcrete);
-                w.grid().fill_cell(64, y, z, kMatConcrete);
+                w.grid().fill_cell(0, y, z, material_row("concrete"));
+                w.grid().fill_cell(64, y, z, material_row("concrete"));
             }
         w.grid().clear_cell(64, 64, 64); // the doorway
         DiffusionScratch sc;
@@ -242,7 +242,7 @@ static void test_diffusion_all() {
 
     { // ---- the gradient: direction, one-sided at a wall, and both overloads agree ----
         World w;
-        w.grid().fill_cell(66, 64, 64, kMatConcrete); // a wall +x of cell 65
+        w.grid().fill_cell(66, 64, 64, material_row("concrete")); // a wall +x of cell 65
         DiffusionScratch sc;
         diffusion_refresh_walkable(w.grid(), sc);
         diffusion_add(w, 64, 64, 64, 1.0f);
@@ -322,7 +322,7 @@ static void test_diffusion_all() {
         World w;
         DiffusionScratch sc;
         diffusion_refresh_walkable(w.grid(), sc);      // all air
-        w.grid().fill_cell(65, 64, 64, kMatConcrete);  // a wall appears, bitset NOT told
+        w.grid().fill_cell(65, 64, 64, material_row("concrete"));  // a wall appears, bitset NOT told
         diffusion_add(w, 64, 64, 64, 1.0f);
         diffusion_step(w, sc);
         Field<float>* fp = w.fields().find<float>(kDangerField);
@@ -341,7 +341,7 @@ static void test_diffusion_all() {
         DiffusionScratch sc;
         diffusion_refresh_walkable(w.grid(), sc);
         CHECK(diffusion_open_count(sc) == kMacroCells);
-        w.grid().fill_cell(65, 64, 64, kMatConcrete);
+        w.grid().fill_cell(65, 64, 64, material_row("concrete"));
         diffusion_mark_cell(w.grid(), sc, 65, 64, 64);
         CHECK(diffusion_open_count(sc) == kMacroCells - 1u); // one bit, no full rebuild
         diffusion_add(w, 64, 64, 64, 1.0f);
@@ -355,7 +355,7 @@ static void test_diffusion_all() {
         diffusion_step(w, sc);
         CHECK(diffusion_at(w, 65, 64, 64) > 0.0f);
         // Wrapped coordinates, because a door column can straddle the z seam.
-        w.grid().fill_cell(0, 0, 0, kMatConcrete);
+        w.grid().fill_cell(0, 0, 0, material_row("concrete"));
         diffusion_mark_cell(w.grid(), sc, -128, 256, 0);
         CHECK(diffusion_open_count(sc) == kMacroCells - 1u);
 
@@ -373,7 +373,7 @@ static void test_diffusion_all() {
         CHECK(diffusion_add_at(w, vec3{256.0f, 0.0f, 0.0f}, 2.0f) == 2.0f);
         CHECK(diffusion_at(w, 0, 0, 0) == 2.0f);
         // A source in rock is refused through this entry point too.
-        w.grid().fill_cell(10, 10, 10, kMatConcrete);
+        w.grid().fill_cell(10, 10, 10, material_row("concrete"));
         CHECK(diffusion_add_at(w, vec3{21.0f, 21.0f, 21.0f}, 5.0f) == 0.0f);
         CHECK(diffusion_at(w, 10, 10, 10) == 0.0f);
     }
@@ -424,7 +424,7 @@ static void test_diffusion_all() {
         CHECK(a.fields().find<float>(kDangerField) == nullptr); // and created nothing
 
         // A source inside rock arms nothing, because it stored nothing.
-        a.grid().fill_cell(30, 30, 30, kMatConcrete);
+        a.grid().fill_cell(30, 30, 30, material_row("concrete"));
         diffusion_mark_cell(a.grid(), drv.scratch, 30, 30, 30);
         CHECK(diffusion_driver_add(drv, a, 30, 30, 30, kDangerUnit) == 0.0f);
         CHECK(!drv.hot);
@@ -435,7 +435,7 @@ static void test_diffusion_all() {
         { // A deposit that TOOK arms it, and the driver then adds a cadence and nothing
             World b;
             DiffusionScratch sc;
-            b.grid().fill_cell(30, 30, 30, kMatConcrete); // same geometry as `a`
+            b.grid().fill_cell(30, 30, 30, material_row("concrete")); // same geometry as `a`
             diffusion_refresh_walkable(b.grid(), sc);
 
             CHECK(diffusion_driver_add(drv, a, 64, 64, 64, kDangerUnit) == kDangerUnit);
@@ -503,7 +503,7 @@ static void test_diffusion_all() {
           // floor `a`; sweeping floor `c` against it would diffuse through walls that
           // exist. Made visible by giving `c` different geometry and reading the count.
             World c;
-            for (int i = 0; i < 5; ++i) c.grid().fill_cell(20, 20, 20 + i, kMatConcrete);
+            for (int i = 0; i < 5; ++i) c.grid().fill_cell(20, 20, 20 + i, material_row("concrete"));
             constexpr LayerId kLayerC = 9u;
             CHECK(diffusion_tick(drv, c, kLayerC, 950u));
             CHECK(drv.layer == kLayerC);

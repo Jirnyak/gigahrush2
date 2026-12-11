@@ -7,7 +7,7 @@ static void test_shot_carves_updown() {
     // Сэндвич-клетка (20,20,10): мир z в [20,22), материя в [21.5,22).
     const int CX = 20, CY = 20, CZ = 10;
     auto build_sandwich = [&] {
-        g.fill_cell(CX, CY, CZ, kMatConcrete);
+        g.fill_cell(CX, CY, CZ, material_row("concrete"));
         SubMask& m = g.mask(CX, CY, CZ);
         for (int wz = 0; wz < 6; ++wz) m.words[wz] = 0;   // sz=0..5 — воздух
     };

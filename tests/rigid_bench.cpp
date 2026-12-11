@@ -19,10 +19,10 @@ using namespace giga;
 static void bench_single_body_to_rest(int seconds) {
     struct Mat { const char* name; CellType mat; };
     const Mat mats[] = {
-        {"щебень µ0.90", material_detach_product(kMatSoil)},
-        {"бетон   µ0.75", kMatConcrete},
-        {"сталь   µ0.63", kMatDoorSteel},
-        {"скольз. µ0.20", kMatHubPad},
+        {"щебень µ0.90", material_detach_product(material_row("soil"))},
+        {"бетон   µ0.75", material_row("concrete")},
+        {"сталь   µ0.63", material_row("door_steel")},
+        {"скольз. µ0.20", material_row("hub_pad")},
     };
     struct Case { const char* name; bool box; float v0; float tiltDeg; };
     const Case cases[] = {
@@ -107,7 +107,7 @@ int main(int argc, char** argv) {
     const int side = static_cast<int>(std::ceil(std::sqrt(double(corpses))));
     const int pad = static_cast<int>(std::ceil(float(side) * step * 0.5f)) + 8;
     for (int y = 0; y < pad; ++y)
-        for (int x = 0; x < pad; ++x) w.grid().fill_cell(x, y, 4, kMatConcrete);
+        for (int x = 0; x < pad; ++x) w.grid().fill_cell(x, y, 4, material_row("concrete"));
 
     Registry reg;
     const float floorTop = 5.0f * kCellSize;

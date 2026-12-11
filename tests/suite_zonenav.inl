@@ -915,11 +915,11 @@ void cliff_cost_routes_around_drop() {
     {
         World w;
         MacroGrid& mg = w.grid();
-        for (int x = 10; x <= 12; ++x) mg.fill_cell(x, 10, 9, kMatConcrete);
-        mg.fill_cell(13, 10, 8, kMatConcrete);
-        mg.fill_cell(14, 10, 7, kMatConcrete);
-        mg.fill_cell(14, 11, 6, kMatConcrete);
-        for (int x = 10; x <= 14; ++x) mg.fill_cell(x, 11, 5, kMatConcrete);
+        for (int x = 10; x <= 12; ++x) mg.fill_cell(x, 10, 9, material_row("concrete"));
+        mg.fill_cell(13, 10, 8, material_row("concrete"));
+        mg.fill_cell(14, 10, 7, material_row("concrete"));
+        mg.fill_cell(14, 11, 6, material_row("concrete"));
+        for (int x = 10; x <= 14; ++x) mg.fill_cell(x, 11, 5, material_row("concrete"));
         ClearanceField oracle;
         oracle.build(mg);
 

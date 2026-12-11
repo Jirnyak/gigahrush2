@@ -179,11 +179,11 @@ void solidity_law() {
     CHECK(giga::game::light_ray_passes(g, from, to));
     // Полный неон (материал светит) — эмиттер не окклюдер своего света.
     // ИМЯ, А НЕ ЧИСЛО — см. разбор в suite_console.inl у `sphere`.
-    const CellType neon = kMatNeonTube;
+    const CellType neon = material_row("neon_tube");
     CHECK(material_emits_light(neon)); // предпосылка закона, не вера
     g.fill_cell(8, 5, 5, neon);
     CHECK(giga::game::light_ray_passes(g, from, to));
-    const CellType glass = kMatGlass;
+    const CellType glass = material_row("glass");
     CHECK(!material_emits_light(glass)); // предпосылка: не эмиттер
     CHECK(material_passes_light(glass)); // но прозрачен — из колонки
     g.fill_cell(8, 5, 5, glass);
@@ -650,19 +650,19 @@ void cache_roundtrip_key_and_corruption() {
 void light_ray_and_vis_hardening() {
     World w;
     MacroGrid& g = w.grid();
-    for (int x = 6; x <= 11; ++x) g.fill_cell(x, 5, 5, kMatGlass);
-    g.fill_cell(12, 5, 5, kMatConcrete);
+    for (int x = 6; x <= 11; ++x) g.fill_cell(x, 5, 5, material_row("glass"));
+    g.fill_cell(12, 5, 5, material_row("concrete"));
     CHECK(giga::game::light_ray_passes(g, vec3{10.5f, 10.5f, 10.5f},
                                        vec3{23.5f, 10.5f, 10.5f}));
     CHECK(!giga::game::light_ray_passes(g, vec3{10.5f, 10.5f, 10.5f},
                                         vec3{26.5f, 10.5f, 10.5f}));
 
-    g.fill_cell(0, 10, 10, kMatConcrete);
+    g.fill_cell(0, 10, 10, material_row("concrete"));
     for (int sx = 0; sx < kSubDim; ++sx)
         g.mask(0, 10, 10).clear(sub_bit(sx, 3, 3));
     CHECK(giga::game::light_ray_passes(g, vec3{255.0f, 20.875f, 20.875f},
                                        vec3{259.0f, 20.875f, 20.875f}));
-    g.fill_cell(0, 10, 10, kMatConcrete);
+    g.fill_cell(0, 10, 10, material_row("concrete"));
     CHECK(!giga::game::light_ray_passes(g, vec3{255.0f, 20.875f, 20.875f},
                                         vec3{259.0f, 20.875f, 20.875f}));
 
@@ -714,9 +714,9 @@ void light_ray_and_vis_hardening() {
 
 void light_bake_seam_and_hardening() {
     World seamW;
-    seamW.grid().fill_cell(126, 8, 8, kMatNeonTube);
-    seamW.grid().fill_cell(127, 8, 8, kMatNeonTube);
-    seamW.grid().fill_cell(0, 8, 8, kMatNeonTube);
+    seamW.grid().fill_cell(126, 8, 8, material_row("neon_tube"));
+    seamW.grid().fill_cell(127, 8, 8, material_row("neon_tube"));
+    seamW.grid().fill_cell(0, 8, 8, material_row("neon_tube"));
     giga::game::EmitterField seamF;
     giga::game::EmitterClusters seamC;
     giga::game::rebuild_emitter_field(seamW, seamF);
@@ -727,7 +727,7 @@ void light_bake_seam_and_hardening() {
 
     World ghostW;
     ghostW.grid().mask(10, 10, 10).set(sub_bit(2, 2, 2));
-    set_sub_material(ghostW, 10, 10, 10, 2, 2, 2, kMatNeonTube);
+    set_sub_material(ghostW, 10, 10, 10, 2, 2, 2, material_row("neon_tube"));
     ghostW.grid().mask(10, 10, 10).clear(sub_bit(2, 2, 2));
     giga::game::EmitterField ghostF;
     giga::game::rebuild_emitter_field(ghostW, ghostF);
@@ -735,9 +735,9 @@ void light_bake_seam_and_hardening() {
     CHECK(!giga::game::patch_emitter_field(ghostW, ghostF, nullptr, 4u));
 
     World multiW;
-    for (int i = 0; i < 3; ++i) multiW.grid().fill_cell(10 + i, 5, 5, kMatNeonTube);
-    for (int i = 0; i < 3; ++i) multiW.grid().fill_cell(30 + i, 5, 5, kMatNeonTube);
-    multiW.grid().fill_cell(50, 5, 5, kMatNeonTube);
+    for (int i = 0; i < 3; ++i) multiW.grid().fill_cell(10 + i, 5, 5, material_row("neon_tube"));
+    for (int i = 0; i < 3; ++i) multiW.grid().fill_cell(30 + i, 5, 5, material_row("neon_tube"));
+    multiW.grid().fill_cell(50, 5, 5, material_row("neon_tube"));
     giga::game::EmitterField multiF;
     giga::game::EmitterClusters multiC;
     giga::game::rebuild_emitter_field(multiW, multiF);
@@ -765,7 +765,7 @@ void light_bake_seam_and_hardening() {
     CHECK(b2.size() == 4u && kept0 && kept1 && kept2 && splitFresh);
 
     World mobW;
-    mobW.grid().set_cell(15, 15, 15, kMatFire);
+    mobW.grid().set_cell(15, 15, 15, material_row("fire"));
     giga::game::MobileEmitterField mobF;
     giga::game::rebuild_mobile_emitter_field(mobW, mobF);
     std::vector<giga::game::BakedLight> mobOut;

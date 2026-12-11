@@ -31,7 +31,7 @@ inline constexpr StainRGB stain_of(CellType mat, std::uint8_t deposit) {
                     static_cast<std::uint8_t>(b * k + 0.5f)};
 }
 
-inline constexpr StainRGB kStainBlood = stain_of(kMatBlood, 150);
+inline constexpr StainRGB kStainBlood = stain_of(material_row("blood"), 150);
 
 std::uint32_t stain_paint(World& w, int gx, int gy, int gz, StainRGB add);
 

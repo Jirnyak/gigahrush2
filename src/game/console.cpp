@@ -657,7 +657,7 @@ bool cmd_spawn_ball(ConsoleContext& ctx, int argc, const char* const* argv,
         radius = std::clamp(static_cast<float>(std::atof(argv[1])),
                             kVoxelSize * 0.5f, 1.0f);
     }
-    float density = kMatDensity[kMatPipeMetal];
+    float density = kMatDensity[material_row("pipe_metal")];
     if (argc >= 3) {
         density = std::clamp(static_cast<float>(std::atof(argv[2])),
                              10.0f, 20000.0f);
@@ -679,7 +679,7 @@ bool cmd_spawn_ball(ConsoleContext& ctx, int argc, const char* const* argv,
     const float mass =
         density * (4.0f / 3.0f) * 3.14159265f * radius * radius * radius;
     const float hardness =
-        static_cast<float>(kMatHardness[kMatPipeMetal]);           // 180
+        static_cast<float>(kMatHardness[material_row("pipe_metal")]);           // 180
 
     Entity ball = ctx.ecs->create();
     ctx.ecs->emplace<Transform>(ball, Transform{spawnPos, tr->layer});
@@ -734,10 +734,10 @@ bool cmd_spawn_box(ConsoleContext& ctx, int argc, const char* const* argv,
     }
     const vec3 spawnPos = tr->pos + offset;
 
-    const float density = kMatDensity[kMatParquet]; // 700 кг/м³, дерево
+    const float density = kMatDensity[material_row("parquet")]; // 700 кг/м³, дерево
     const float dx = half.x * 2.0f, dy = half.y * 2.0f, dz = half.z * 2.0f;
     const float mass = density * dx * dy * dz;
-    const float hardness = static_cast<float>(kMatHardness[kMatParquet]);
+    const float hardness = static_cast<float>(kMatHardness[material_row("parquet")]);
 
     Entity box = ctx.ecs->create();
     ctx.ecs->emplace<Transform>(box, Transform{spawnPos, tr->layer});
@@ -832,10 +832,10 @@ bool cmd_spawn_chain(ConsoleContext& ctx, int argc, const char* const* argv,
 
     const float radius = 0.15f;
     const float restLen = 3.0f * radius;
-    const float density = kMatDensity[kMatPipeMetal];
+    const float density = kMatDensity[material_row("pipe_metal")];
     const float mass =
         density * (4.0f / 3.0f) * 3.14159265f * radius * radius * radius;
-    const float hardness = static_cast<float>(kMatHardness[kMatPipeMetal]);
+    const float hardness = static_cast<float>(kMatHardness[material_row("pipe_metal")]);
 
     Entity prev = entt::null;
     for (int i = 0; i < n; ++i) {

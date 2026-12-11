@@ -389,8 +389,8 @@ void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,
                         g.clear_cell(c[0], c[1], c[2]);
                         restamp_page(c[0], c[1], c[2], kCellAir);
                     } else {
-                        g.fill_cell(c[0], c[1], c[2], kMatConcrete);
-                        restamp_page(c[0], c[1], c[2], kMatConcrete);
+                        g.fill_cell(c[0], c[1], c[2], material_row("concrete"));
+                        restamp_page(c[0], c[1], c[2], material_row("concrete"));
                     }
                 }
         const LiftEntrance e = lift_entrance(spec.kind, number, node, seed);
@@ -404,8 +404,8 @@ void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,
         for (const int side : {-frame.upSign, frame.upSign}) {
             int c[3] = {cab.cx, cab.cy, cab.cz};
             c[frame.axis] = wrap_macro(c[frame.axis] + side);
-            g.fill_cell(c[0], c[1], c[2], kMatConcrete);
-            restamp_page(c[0], c[1], c[2], kMatConcrete);
+            g.fill_cell(c[0], c[1], c[2], material_row("concrete"));
+            restamp_page(c[0], c[1], c[2], material_row("concrete"));
         }
     }
 }

@@ -41,7 +41,7 @@ void stand_point_is_frame_agnostic() {
         { // пол — целая клетка под клеткой тела (перекрытие на границе)
             World w;
             w.gravity().regime = r;
-            w.grid().fill_cell(kC + d.x, kC + d.y, kC + d.z, kMatConcrete);
+            w.grid().fill_cell(kC + d.x, kC + d.y, kC + d.z, material_row("concrete"));
             vec3 c{};
             CHECK(stand_point_in_cell(w, cube, kC, kC, kC, c));
             CHECK(stands(w, c, cube));
@@ -63,7 +63,7 @@ void stand_point_is_frame_agnostic() {
             World w;
             w.gravity().regime = r;
             // Заполнить целиком и вырезать верхнюю (против низа) половину.
-            w.grid().fill_cell(kC, kC, kC, kMatConcrete);
+            w.grid().fill_cell(kC, kC, kC, material_row("concrete"));
             SubMask& half = w.grid().mask(kC, kC, kC);
             for (int sz = 0; sz < kSubDim; ++sz)
                 for (int sy = 0; sy < kSubDim; ++sy)
@@ -84,7 +84,7 @@ void stand_point_is_frame_agnostic() {
     zero.gravity().regime = GravityRegime::Zero;
     vec3 c{};
     CHECK(stand_point_in_cell(zero, cube, kC, kC, kC, c));
-    zero.grid().fill_cell(kC, kC, kC, kMatConcrete);
+    zero.grid().fill_cell(kC, kC, kC, material_row("concrete"));
     CHECK(!stand_point_in_cell(zero, cube, kC, kC, kC, c));
 }
 
@@ -96,7 +96,7 @@ struct Scene {
     Scene() {
         for (int y = kY; y < kY + kS; ++y)
             for (int x = kX; x < kX + kS; ++x)
-                w.grid().fill_cell(x, y, kZ - 1, kMatConcrete);
+                w.grid().fill_cell(x, y, kZ - 1, material_row("concrete"));
         rooms_reset(rooms);
         const RoomBox box{static_cast<std::uint8_t>(kX),
                           static_cast<std::uint8_t>(kY),
@@ -169,7 +169,7 @@ void settle_law() {
         // Плита z = 30 на весь тор: стоять можно в любой клетке z = 31.
         for (int y = 0; y < kMacroDim; ++y)
             for (int x = 0; x < kMacroDim; ++x)
-                w.grid().fill_cell(x, y, 30, kMatConcrete);
+                w.grid().fill_cell(x, y, 30, material_row("concrete"));
         FloorRooms none;
         rooms_reset(none);
         Settlement s;
@@ -383,11 +383,11 @@ void faction_owner_and_support_across_floor_kinds() {
 void dead_and_hostile_slot_regression_gate() {
     { // 1) Запертый 1x1 карман: на 4 стороны бетон -> не сажаем тело в ловушку
         World w;
-        w.grid().fill_cell(30, 30, 9, kMatConcrete);
-        w.grid().fill_cell(29, 30, 10, kMatConcrete);
-        w.grid().fill_cell(31, 30, 10, kMatConcrete);
-        w.grid().fill_cell(30, 29, 10, kMatConcrete);
-        w.grid().fill_cell(30, 31, 10, kMatConcrete);
+        w.grid().fill_cell(30, 30, 9, material_row("concrete"));
+        w.grid().fill_cell(29, 30, 10, material_row("concrete"));
+        w.grid().fill_cell(31, 30, 10, material_row("concrete"));
+        w.grid().fill_cell(30, 29, 10, material_row("concrete"));
+        w.grid().fill_cell(30, 31, 10, material_row("concrete"));
         FloorRooms rooms;
         rooms_reset(rooms);
         const RoomBox sealed{30, 30, 10, 1, 1, 1};
@@ -406,12 +406,12 @@ void dead_and_hostile_slot_regression_gate() {
         World w;
         for (int y = 20; y < 24; ++y)
             for (int x = 20; x < 24; ++x)
-                w.grid().fill_cell(x, y, 9, kMatConcrete);
+                w.grid().fill_cell(x, y, 9, material_row("concrete"));
         w.grid().clear_cell(21, 21, 9);
         w.grid().clear_cell(22, 21, 9);
         for (int y = 40; y < 44; ++y)
             for (int x = 40; x < 44; ++x)
-                w.grid().fill_cell(x, y, 9, kMatConcrete);
+                w.grid().fill_cell(x, y, 9, material_row("concrete"));
 
         FloorRooms rooms;
         rooms_reset(rooms);

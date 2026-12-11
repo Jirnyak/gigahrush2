@@ -584,7 +584,7 @@ static void test_samosbor2_all() {
         for (int b = 0; b < kSubVoxels; ++b) full.set(b);
         MaskGroup door;
         door.props = kMaskDoor;
-        door.mat = kMatDoorSteel;
+        door.mat = material_row("door_steel");
         door.mechanism = 0u;
         door.cells.push_back(MaskCell{
             static_cast<std::uint32_t>(macro_index(19, 22, kTestGroundZ)),
@@ -704,7 +704,7 @@ static void test_samosbor2_all() {
         fast_hub_cell(0, hcx, hcy);
         MaskGroup liftDoor;
         liftDoor.props = kMaskDoor;
-        liftDoor.mat = kMatDoorSteel;
+        liftDoor.mat = material_row("door_steel");
         liftDoor.mechanism = 1u;
         liftDoor.cells.push_back(MaskCell{
             static_cast<std::uint32_t>(

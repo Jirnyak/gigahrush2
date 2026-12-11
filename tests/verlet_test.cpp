@@ -72,7 +72,7 @@ bool run_sims(gpu::VulkanDevice& dev, gpu::VerletPass& pass, int n,
 gpu::GpuWireChain make_chain(const vec3* pts, const bool* pinned,
                              float restX) {
     gpu::GpuWireChain c{};
-    c.meta = vec4{restX, 1.0f, 0.0f, static_cast<float>(kMatRubber)};
+    c.meta = vec4{restX, 1.0f, 0.0f, static_cast<float>(material_row("rubber"))};
     for (int i = 0; i < gpu::kWireChainPoints; ++i) {
         c.cur[i] = vec4{pts[i].x, pts[i].y, pts[i].z, pinned[i] ? 0.0f : 1.0f};
         c.prev[i] = vec4{pts[i].x, pts[i].y, pts[i].z, 0.0f};
@@ -190,7 +190,7 @@ void test_isotropy_landing(gpu::VulkanDevice& dev, gpu::VerletPass& pass) {
 void test_cloth_hangs(gpu::VulkanDevice& dev, gpu::VerletPass& pass) {
     gpu::GpuClothSheet s{};
     const float restX = 0.25f, restY = 0.25f;
-    s.meta = vec4{restX, 1.0f, restY, static_cast<float>(kMatFabric)};
+    s.meta = vec4{restX, 1.0f, restY, static_cast<float>(material_row("fabric"))};
     for (int r = 0; r < gpu::kClothGridH; ++r)
         for (int c = 0; c < gpu::kClothGridW; ++c) {
             const int i = r * gpu::kClothGridW + c;
@@ -425,16 +425,16 @@ int main() {
         // опоры для посадки и изотропии. Остальное — воздух.
         static World w;
         for (int x = 4; x < 8; ++x)
-            for (int y = 4; y < 8; ++y) w.grid().fill_cell(x, y, 4, kMatConcrete);
+            for (int y = 4; y < 8; ++y) w.grid().fill_cell(x, y, 4, material_row("concrete"));
         for (int y = 37; y < 43; ++y)
             for (int z = 37; z < 43; ++z)
-                w.grid().fill_cell(40, y, z, kMatConcrete);
+                w.grid().fill_cell(40, y, z, material_row("concrete"));
         // Водяной блок для test_medium_damps: ТИП без маски — среда есть,
         // коллизии нет (вода не твёрдое; solid_at читает маски).
         for (int x = 29; x < 34; ++x)
             for (int y = 29; y < 34; ++y)
                 for (int z = 15; z < 20; ++z)
-                    w.grid().set_cell(x, y, z, kMatWater);
+                    w.grid().set_cell(x, y, z, material_row("water"));
 
         gWorld = &w;
         static gpu::VoxelMirror mirror;

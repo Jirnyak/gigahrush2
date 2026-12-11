@@ -32,7 +32,7 @@ inline void build_two_room_scene(TwoRoomScene& s) {
     for (int z = 9; z <= 12; ++z)
         for (int y = 19; y <= 25; ++y)
             for (int x = 21; x <= 29; ++x)
-                s.w.grid().fill_cell(x, y, z, kMatConcrete);
+                s.w.grid().fill_cell(x, y, z, material_row("concrete"));
 
     for (int z = 10; z <= 11; ++z)
         for (int y = 20; y <= 24; ++y) {
@@ -53,7 +53,7 @@ inline void build_two_room_scene(TwoRoomScene& s) {
             leaf.set(sub_bit(4, sy, sz));
         }
     s.door.props = kMaskDoor;
-    s.door.mat = kMatDoorSteel;
+    s.door.mat = material_row("door_steel");
     s.door.cells.push_back(
         MaskCell{static_cast<std::uint32_t>(macro_index(25, 23, 10)), leaf});
     s.door.centre = s.doorCentre;
@@ -81,7 +81,7 @@ static void test_sound_mass_law_and_materials() {
     const vec3 src{23.0f, 21.0f, 3.0f};
     const vec3 dst{27.0f, 21.0f, 3.0f};
 
-    w.grid().fill_cell(12, 10, 1, kMatConcrete);
+    w.grid().fill_cell(12, 10, 1, material_row("concrete"));
     constexpr float kWholeRay = 1.0e9f;
     constexpr float kSourceDb = 110.0f;
     const SoundMassRay rayConcrete =
@@ -100,17 +100,17 @@ static void test_sound_mass_law_and_materials() {
     for (int sz = 0; sz < kSubDim; ++sz)
         for (int sy = 0; sy < kSubDim; ++sy) {
             w.grid().mask(12, 10, 1).set(sub_bit(3, sy, sz));
-            set_sub_material(w, 12, 10, 1, 3, sy, sz, kMatGlass);
+            set_sub_material(w, 12, 10, 1, 3, sy, sz, material_row("glass"));
         }
     const SubField<CellType>* subMat =
         w.subfields().find<CellType>(kSubMaterialName);
     CHECK(subMat != nullptr);
-    CHECK(kMatLightPass[kMatGlass] != 0);
+    CHECK(kMatLightPass[material_row("glass")] != 0);
 
     const SoundMassRay rayGlass =
         sound_trace_mass(w.grid(), subMat, src, dst, kWholeRay, kSoundLowHz);
     CHECK(near_eq(rayGlass.solidMetres, 0.25f, 1e-2f));
-    CHECK(near_eq(rayGlass.surfaceMassKgM2, kMatDensity[kMatGlass] * kVoxelSize, 1.0f));
+    CHECK(near_eq(rayGlass.surfaceMassKgM2, kMatDensity[material_row("glass")] * kVoxelSize, 1.0f));
     CHECK(rayGlass.surfaceMassKgM2 < rayConcrete.surfaceMassKgM2);
 
     const SoundEval evGlass = sound_eval_point(&emptySf, w.grid(), subMat, src, dst,
@@ -122,7 +122,7 @@ static void test_sound_mass_law_and_materials() {
     CHECK(glassFiveOctavesDb > 30.6f && glassFiveOctavesDb < 45.5f);
     CHECK(sound_band_db(evGlass, 125.0f) < kSourceDb - 20.0f * std::log10(4.0f));
 
-    w.grid().set_cell(20, 10, 1, kMatWater);
+    w.grid().set_cell(20, 10, 1, material_row("water"));
     const vec3 airA{39.0f, 21.0f, 3.0f};
     const vec3 watB{40.1f, 21.0f, 3.0f};
     const vec3 watC{41.9f, 21.0f, 3.0f};
@@ -890,7 +890,7 @@ static void test_noise_passes_the_wall_that_stops_sight(MacroGrid& grid) {
     // ДВЕРЬ ПИНИТСЯ ДО ПРОХОДА: если фикстура промахнулась мимо луча, падёт
     // ЭТА строка, а не пять ниже — отказ назван там, где он произошёл.
     CHECK(!sight_blocked(grid, eye, target));
-    grid.fill_cell(wallX, wallY, wallZ, kMatConcrete);
+    grid.fill_cell(wallX, wallY, wallZ, material_row("concrete"));
     CHECK(grid.cell(wallX, wallY, wallZ) != kCellAir);
     CHECK(sight_blocked(grid, eye, target));
 

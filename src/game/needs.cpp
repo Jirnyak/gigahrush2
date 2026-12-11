@@ -152,7 +152,7 @@ float needs_speed_scale(const Needs& n) {
 
 int relief_urine(World& w, const vec3& pos, int count,
                  std::vector<std::uint32_t>& cells) {
-    return pour_matter(w, pos, kMatUrine, count, cells);
+    return pour_matter(w, pos, material_row("urine"), count, cells);
 }
 
 bool effect_land_needs(Registry& reg, NpcPool& pool, Entity e, NpcId id,

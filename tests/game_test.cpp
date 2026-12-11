@@ -567,8 +567,8 @@ static void test_floor_gen() {
                     else
                         CHECK(g.cell(cx, cy, z) == kCellAir); // shaft is air
                 }
-                CHECK(g.cell(cx + 2, cy + 2, 0) != kMatHubPad);
-                CHECK(g.cell(cx + 2, cy + 2, kMacroDim - 1) != kMatHubPad);
+                CHECK(g.cell(cx + 2, cy + 2, 0) != material_row("hub_pad"));
+                CHECK(g.cell(cx + 2, cy + 2, kMacroDim - 1) != material_row("hub_pad"));
             }
     }
 }
@@ -843,11 +843,11 @@ static void test_fast_travel() {
             std::uint8_t wx = 0, wy = 0;
             fast_hub_cell(hub, wx, wy);
             for (int z = 0; z <= 2; ++z) {
-                if (g.cell(wx, wy, z) == kMatWater) ++hubWater;
+                if (g.cell(wx, wy, z) == material_row("water")) ++hubWater;
                 const std::size_t ci = macro_index(wx, wy, z);
                 if (const CellType* pg = shaftMats->page(ci))
                     for (int b = 0; b < kSubVoxels; ++b)
-                        if (pg[b] == kMatWater) { ++hubWater; break; }
+                        if (pg[b] == material_row("water")) { ++hubWater; break; }
             }
         }
         CHECK(hubWater == 0);
@@ -860,7 +860,7 @@ static void test_fast_travel() {
                     const std::size_t ci = macro_index(lx, ly, z);
                     if (const CellType* pg = shaftMats->page(ci))
                         for (int b = 0; b < kSubVoxels; ++b)
-                            if (pg[b] == kMatWater) { ++pitWater; break; }
+                            if (pg[b] == material_row("water")) { ++pitWater; break; }
                 }
             }
         CHECK(pitWater > 0);
@@ -908,7 +908,7 @@ static void test_fast_travel() {
         }
         {
             const int hx2 = wallX + 6, hy2 = wallY, hz2 = wrap_macro(pe.h + 44);
-            shaftWorld.grid().fill_cell(hx2, hy2, hz2, kMatConcrete);
+            shaftWorld.grid().fill_cell(hx2, hy2, hz2, material_row("concrete"));
             SubMask lowHalf;
             for (int b = 0; b < kSubVoxels; ++b)
                 if ((b / (kSubDim * kSubDim)) < kSubDim / 2) lowHalf.set(b);
@@ -2568,7 +2568,7 @@ static void test_footsteps_from_physics() {
         for (int dx = -1; dx <= 1; ++dx)
             stack.layer(layer).grid().fill_cell(cell_of_metres(p.x) + dx, cell_of_metres(p.y),
                                                 cell_of_metres(p.z - h.z - 0.5f * kVoxelSize),
-                                                kMatConcrete);
+                                                material_row("concrete"));
     }
     // Камера на первом теле: игрок обязан быть слышен ТЕМ ЖЕ законом.
     reg.emplace<Controller>(bodies[0]);
@@ -3074,7 +3074,7 @@ static void test_grenade() {
                 stack.layer(layer).grid().clear_cell(x, y, z);
     for (int y = 16; y <= 24; ++y)
         for (int x = 16; x <= 30; ++x)
-            stack.layer(layer).grid().fill_cell(x, y, 19, kMatConcrete);
+            stack.layer(layer).grid().fill_cell(x, y, 19, material_row("concrete"));
     const float dt = kSimDt;
 
     auto plant = [&](Registry& r, const vec3& at, Entity src,
@@ -3182,7 +3182,7 @@ static void test_grenade() {
                     for (int dz = -1; dz <= 1; ++dz)
                         stack.layer(layer).grid().fill_cell(
                             solid[a][0] + dx, solid[a][1] + dy, solid[a][2] + dz,
-                            kMatConcrete);
+                            material_row("concrete"));
         }
         for (int a = 0; a < 3; ++a) {
             Registry reg;
@@ -3503,7 +3503,7 @@ static void test_grenade() {
             for (int wy = 19; wy <= 21; ++wy)
                 for (int wz = 20; wz <= 22; ++wz) {
                     if (withWall)
-                        stack.layer(layer).grid().fill_cell(21, wy, wz, kMatConcrete);
+                        stack.layer(layer).grid().fill_cell(21, wy, wz, material_row("concrete"));
                     else
                         stack.layer(layer).grid().clear_cell(21, wy, wz);
                 }
@@ -3545,7 +3545,7 @@ static void test_grenade() {
         {
             for (int wy = 19; wy <= 21; ++wy)
                 for (int wz = 20; wz <= 22; ++wz)
-                    stack.layer(layer).grid().fill_cell(21, wy, wz, kMatConcrete);
+                    stack.layer(layer).grid().fill_cell(21, wy, wz, material_row("concrete"));
             Registry reg;
             NpcPool pool;
             pool.init();
@@ -3655,7 +3655,7 @@ static void test_grenade() {
                                             acy + dy, acz + dz, b % kSubDim,
                                             (b / kSubDim) % kSubDim,
                                             b / (kSubDim * kSubDim)) ==
-                            kMatAcid)
+                            material_row("acid"))
                             ++acidCount;
         CHECK(acidCount == static_cast<int>(prop_fill_atoms(prop_def(acidBarrelId))));
         CHECK(prop_fill_atoms(prop_def(acidBarrelId)) == 13);
@@ -3699,8 +3699,8 @@ static void test_grenade() {
         Entity crashBlob = spawn_prop_from_id(reg, stack.layer(layer),
                                               vec3{51.0f, 41.0f, 40.5f},
                                               anchor, bloodBlobId, layer);
-        CHECK(shell_impact_power(kMatSoil, 5.0f) * 4u < kMatHardness[kMatSoil]);
-        CHECK(shell_impact_power(kMatSoil, 10.2f) >= kMatHardness[kMatSoil]);
+        CHECK(shell_impact_power(material_row("soil"), 5.0f) * 4u < kMatHardness[material_row("soil")]);
+        CHECK(shell_impact_power(material_row("soil"), 10.2f) >= kMatHardness[material_row("soil")]);
         CHECK(!shell_breaks_on_impact(static_cast<CellType>(kMatCount), 1000.0f,
                                       0u));       // неизвестный — несокрушим
         reg.emplace<Impact>(crashBlob, Impact{5.0f});
@@ -3719,10 +3719,10 @@ static void test_grenade() {
                          "[удар] порог оболочки, м/с (мин/верно): грунт "
                          "%.1f/%.1f, асфальт %.1f/%.1f, стекло %.1f/%.1f, "
                          "pipe_metal %.1f/%.1f\n",
-                         vmin(kMatSoil), 2.0f * vmin(kMatSoil),
-                         vmin(kMatAsphalt), 2.0f * vmin(kMatAsphalt),
-                         vmin(kMatGlass), 2.0f * vmin(kMatGlass),
-                         vmin(kMatPipeMetal), 2.0f * vmin(kMatPipeMetal));
+                         vmin(material_row("soil")), 2.0f * vmin(material_row("soil")),
+                         vmin(material_row("asphalt")), 2.0f * vmin(material_row("asphalt")),
+                         vmin(material_row("glass")), 2.0f * vmin(material_row("glass")),
+                         vmin(material_row("pipe_metal")), 2.0f * vmin(material_row("pipe_metal")));
         }
         std::vector<std::uint32_t> crashDirty;
         CHECK(charge_step(reg, pool, stack, layer, 972u, nullptr, nullptr,
@@ -3738,8 +3738,8 @@ static void test_grenade() {
             CHECK_LOOP(badBlastMat, prod == kCellAir || material_phase(prod) != MatPhase::Solid);
         }
         CHECK(badBlastMat == 0);
-        CHECK(material_blast_product(kMatFuel) == kMatFire);
-        CHECK(material_blast_product(kMatTnt) == kMatSmoke);
+        CHECK(material_blast_product(material_row("fuel")) == material_row("fire"));
+        CHECK(material_blast_product(material_row("tnt")) == material_row("smoke"));
 
         auto count_near = [&](const vec3& p, CellType mat) {
             int n = 0;
@@ -3765,7 +3765,7 @@ static void test_grenade() {
             Entity torn = spawn_prop_from_id(reg, stack.layer(layer), tornPos,
                                              tornAnchor, bloodBlobId, layer);
             CHECK(reg.valid(torn));
-            const int bloodBefore = count_near(tornPos, kMatBlood);
+            const int bloodBefore = count_near(tornPos, material_row("blood"));
             stack.layer(layer).grid().clear_cell(tornAnchor.cx, tornAnchor.cy,
                                                  tornAnchor.cz);
             const std::vector<std::uint32_t> support{static_cast<std::uint32_t>(
@@ -3776,7 +3776,7 @@ static void test_grenade() {
                                        &tornDirty) == 1u);
             CHECK(!reg.valid(torn));
             CHECK(!tornDirty.empty());
-            const int bloodGain = count_near(tornPos, kMatBlood) - bloodBefore;
+            const int bloodGain = count_near(tornPos, material_row("blood")) - bloodBefore;
             CHECK(bloodGain ==
                   static_cast<int>(prop_fill_atoms(prop_def(bloodBlobId))));
             std::fprintf(stderr,
@@ -3788,13 +3788,13 @@ static void test_grenade() {
             // Пол на место: дальше в блоке опора этой клетки никому не нужна,
             // но мир теста — общий.
             stack.layer(layer).grid().fill_cell(tornAnchor.cx, tornAnchor.cy,
-                                                tornAnchor.cz, kMatConcrete);
+                                                tornAnchor.cz, material_row("concrete"));
         }
 
         {
             const vec3 deep{35.0f, 47.0f, 39.0f};  // клетка пола (17,23,19), атом (4,4,4)
             std::vector<std::uint32_t> deepDirty;
-            CHECK(pour_matter(stack.layer(layer), deep, kMatAcid, 30,
+            CHECK(pour_matter(stack.layer(layer), deep, material_row("acid"), 30,
                               deepDirty) == 0);
             CHECK(deepDirty.empty());
         }
@@ -3810,17 +3810,17 @@ static void test_grenade() {
             boomBarrel, ChargeArmed{980u, shooter,
                                     static_cast<std::uint8_t>(
                                         DamageChannel::Kinetic)});
-        const int fireBefore = count_near(boomPos, kMatFire);
+        const int fireBefore = count_near(boomPos, material_row("fire"));
         CarveProposalQueue boomCarves;
         std::vector<std::uint32_t> boomDirty;
         CHECK(charge_step(reg, pool, stack, layer, 980u, &boomCarves, nullptr,
                           nullptr, &bus, &boomDirty) == 1u);
         CHECK(!reg.valid(boomBarrel));
         CHECK(boomCarves.count == 1);
-        CHECK(boomCarves.items[0].pourMat == kMatFire);
+        CHECK(boomCarves.items[0].pourMat == material_row("fire"));
         CHECK(boomCarves.items[0].pourAtoms == prop_fill_atoms(bd));
         // До слива материи нет: продукт едет в предложении, а не в мире.
-        CHECK(count_near(boomPos, kMatFire) == fireBefore);
+        CHECK(count_near(boomPos, material_row("fire")) == fireBefore);
         CarveScratch boomScratch;
         CarveResult boomRes;
         const CarveApplied ap = apply_carve_proposal(
@@ -3828,20 +3828,20 @@ static void test_grenade() {
             boomDirty);
         CHECK(ap.removed > 0);                       // воронка есть
         CHECK(ap.poured == static_cast<int>(prop_fill_atoms(bd)));
-        const int fireAfter = count_near(boomPos, kMatFire);
+        const int fireAfter = count_near(boomPos, material_row("fire"));
         CHECK(fireAfter - fireBefore == static_cast<int>(prop_fill_atoms(bd)));
 
         const vec3 oldPos{60.0f, 41.0f, 40.5f};
-        const int oldBefore = count_near(oldPos, kMatFire);
+        const int oldBefore = count_near(oldPos, material_row("fire"));
         std::vector<std::uint32_t> oldDirty;
-        CHECK(pour_matter(stack.layer(layer), oldPos, kMatFire, 25, oldDirty) > 0);
+        CHECK(pour_matter(stack.layer(layer), oldPos, material_row("fire"), 25, oldDirty) > 0);
         CarveOp oldOp;
         oldOp.x = oldPos.x; oldOp.y = oldPos.y; oldOp.z = oldPos.z;
         oldOp.radius = boomCarves.items[0].radius;
         oldOp.power = boomCarves.items[0].power;
         oldOp.seed = 7u;
         (void)carve_sphere(stack.layer(layer), oldOp, boomScratch, boomRes);
-        const int oldAfter = count_near(oldPos, kMatFire);
+        const int oldAfter = count_near(oldPos, material_row("fire"));
         std::fprintf(stderr,
                      "[grenade] blast product: poured %d fire after carve "
                      "(survive %d); old order pour-then-carve survives %d\n",
@@ -3889,7 +3889,7 @@ static void test_ricochet() {
                 stack.layer(layer).grid().clear_cell(x, y, z);
     for (int y = 16; y <= 24; ++y)
         for (int x = 16; x <= 30; ++x)
-            stack.layer(layer).grid().fill_cell(x, y, 19, kMatConcrete);
+            stack.layer(layer).grid().fill_cell(x, y, 19, material_row("concrete"));
 
     auto shoot = [&](Registry& r, const vec3& at, const vec3& vel,
                      std::int16_t dmg) {
@@ -4189,7 +4189,7 @@ static void test_wave3a_regressions() {
         World w;
         floor_declare_rules(w, 6, floor_spec(FloorKind::Khrushi), 1337u);
         generate_floor(w, 6, floor_spec(FloorKind::Khrushi), 1337u);
-        w.grid().fill_cell(1, 1, 1, kMatConcrete);
+        w.grid().fill_cell(1, 1, 1, material_row("concrete"));
         const std::uint32_t painted =
             stain_paint(w, kSubDim, kSubDim, kSubDim, kStainBlood);
         CHECK(painted != UINT32_MAX);
@@ -4294,11 +4294,11 @@ static void test_wave3a_regressions() {
         }
 
         // door_crowd_step ignores Corpse across all stagger ticks.
-        w.grid().set_cell(127, 127, 3, kMatDoorSteel);
+        w.grid().set_cell(127, 127, 3, material_row("door_steel"));
         Doors fd;
         MaskGroup dg{};
         dg.props = kMaskDoor;
-        dg.mat = kMatDoorSteel;
+        dg.mat = material_row("door_steel");
         dg.centre = vec3{255.0f, 255.0f, 7.0f};
         SubMask dm{};
         for (int z = 0; z < kSubDim; ++z) dm.words[z] = ~std::uint64_t{0};
@@ -4383,7 +4383,7 @@ static void test_wave3a_regressions() {
     // 6. Opened Container state persists across floor_file round-trip.
     {
         World w;
-        w.grid().set_cell(4, 4, 4, kMatConcrete);
+        w.grid().set_cell(4, 4, 4, material_row("concrete"));
         Registry srcReg;
         PropId boxId = PropId::SupplyCrate;
         SubVoxelAnchor anc{};
@@ -4419,13 +4419,13 @@ static void test_wave3a_regressions() {
 
     // 7. Data-driven material damage from materials.csv + Chemistry armour resist.
     {
-        static_assert(kMatDamageChannel[kMatAcid] ==
+        static_assert(kMatDamageChannel[material_row("acid")] ==
                           static_cast<std::uint8_t>(DamageChannel::Chemistry),
                       "materials.csv acid dmg_channel must match DamageChannel::Chemistry");
-        static_assert(kMatDamageChannel[kMatFire] ==
+        static_assert(kMatDamageChannel[material_row("fire")] ==
                           static_cast<std::uint8_t>(DamageChannel::Fire),
                       "materials.csv fire dmg_channel must match DamageChannel::Fire");
-        static_assert(kMatDamageChannel[kMatToxicGas] ==
+        static_assert(kMatDamageChannel[material_row("toxic_gas")] ==
                           static_cast<std::uint8_t>(DamageChannel::Chemistry),
                       "materials.csv toxic_gas dmg_channel must match DamageChannel::Chemistry");
 
@@ -4438,23 +4438,23 @@ static void test_wave3a_regressions() {
                                  (b / kSubDim) % kSubDim,
                                  b / (kSubDim * kSubDim), m);
         };
-        fill_cell(6, 6, 4, kMatAcid, kSubVoxels);       // кислота целиком
-        fill_cell(12, 6, 4, kMatWater, kSubVoxels);     // вода целиком
-        fill_cell(18, 6, 4, kMatFire, kSubVoxels);      // огонь целиком
-        fill_cell(24, 6, 4, kMatToxicGas, kSubVoxels);  // газ целиком
-        fill_cell(30, 6, 4, kMatAcid, 1);               // ОДИН атом кислоты
-        fill_cell(36, 6, 4, kMatAcid, kSubDim * kSubDim); // слой у пола: 1/8
+        fill_cell(6, 6, 4, material_row("acid"), kSubVoxels);       // кислота целиком
+        fill_cell(12, 6, 4, material_row("water"), kSubVoxels);     // вода целиком
+        fill_cell(18, 6, 4, material_row("fire"), kSubVoxels);      // огонь целиком
+        fill_cell(24, 6, 4, material_row("toxic_gas"), kSubVoxels);  // газ целиком
+        fill_cell(30, 6, 4, material_row("acid"), 1);               // ОДИН атом кислоты
+        fill_cell(36, 6, 4, material_row("acid"), kSubDim * kSubDim); // слой у пола: 1/8
         (void)floor_awaken(w);
         const std::uint32_t* harmF = medium_harm_data(w);
         CHECK(harmF != nullptr);
         if (harmF == nullptr) return;
         CHECK(std::fabs(medium_harm_dose(harmF[macro_index(6, 6, 4)]) -
-                        material_damage_hps(kMatAcid)) < 1e-3f);
+                        material_damage_hps(material_row("acid"))) < 1e-3f);
         CHECK(medium_harm_channel(harmF[macro_index(6, 6, 4)]) ==
               static_cast<std::uint8_t>(DamageChannel::Chemistry));
         CHECK(harmF[macro_index(12, 6, 4)] == 0u);   // вода безвредна
         CHECK(std::fabs(medium_harm_dose(harmF[macro_index(36, 6, 4)]) -
-                        material_damage_hps(kMatAcid) / 8.0f) < 1e-3f);
+                        material_damage_hps(material_row("acid")) / 8.0f) < 1e-3f);
 
         Registry ecs;
         NpcPool pool;
@@ -4515,8 +4515,8 @@ static void test_wave3a_regressions() {
             (void)material_damage_step(ecs, pool, st, lid, kSimDt);
         const auto loss = [&](NpcId id) { return 1000 - pool.hp(id); };
         const float T = 4.0f;
-        const float acid = material_damage_hps(kMatAcid);
-        const float tox = material_damage_hps(kMatToxicGas);
+        const float acid = material_damage_hps(material_row("acid"));
+        const float tox = material_damage_hps(material_row("toxic_gas"));
         // Голое тело в кислоте: доза × время, недобор — не больше импульса.
         CHECK(loss(bareId) <= static_cast<int>(acid * T));
         CHECK(loss(bareId) >= static_cast<int>(acid * (T - 0.26f)) - 1);

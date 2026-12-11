@@ -237,16 +237,16 @@ static void test_put_atom_verb() {
             w.subfields().get_or_create<CellType>(kSubMaterialName).page(ci);
         return pg ? pg[sub_bit(sx, sy, sz)] : w.grid().cell(5, 5, 5);
     };
-    put_atom(w, 5, 5, 5, 1, 2, 3, kMatConcrete);           // твердь
+    put_atom(w, 5, 5, 5, 1, 2, 3, material_row("concrete"));           // твердь
     CHECK(m.test(sub_bit(1, 2, 3)));
-    CHECK(mat_at(1, 2, 3) == kMatConcrete);
-    put_atom(w, 5, 5, 5, 1, 2, 4, kMatAcid);               // жидкость
+    CHECK(mat_at(1, 2, 3) == material_row("concrete"));
+    put_atom(w, 5, 5, 5, 1, 2, 4, material_row("acid"));               // жидкость
     CHECK(!m.test(sub_bit(1, 2, 4)));
-    CHECK(mat_at(1, 2, 4) == kMatAcid);
-    CHECK(mat_at(1, 2, 3) == kMatConcrete);                // твердь не тронута
-    put_atom(w, 5, 5, 5, 1, 2, 3, kMatAcid);               // жидкость ПОВЕРХ тверди
+    CHECK(mat_at(1, 2, 4) == material_row("acid"));
+    CHECK(mat_at(1, 2, 3) == material_row("concrete"));                // твердь не тронута
+    put_atom(w, 5, 5, 5, 1, 2, 3, material_row("acid"));               // жидкость ПОВЕРХ тверди
     CHECK(!m.test(sub_bit(1, 2, 3)));                       // бит снят
-    CHECK(mat_at(1, 2, 3) == kMatAcid);
+    CHECK(mat_at(1, 2, 3) == material_row("acid"));
     put_atom(w, 5, 5, 5, 1, 2, 4, kCellAir);               // воздух пустит
     CHECK(!m.test(sub_bit(1, 2, 4)));
     CHECK(mat_at(1, 2, 4) == kCellAir);
@@ -846,8 +846,8 @@ static void test_rigid_material_pair_bounce() {
         return apex;
     };
 
-    const float onConcrete = rebound_apex(kMatConcrete); // hardness 256
-    const float onRubble = rebound_apex(kMatRubble);     // щебень, hardness 24
+    const float onConcrete = rebound_apex(material_row("concrete")); // hardness 256
+    const float onRubble = rebound_apex(material_row("rubble"));     // щебень, hardness 24
     CHECK(onConcrete > 0.03f);                // на бетоне реально отскочил
     CHECK(onConcrete > onRubble + 0.05f);     // на щебне заметно глуше
 }
@@ -1181,7 +1181,7 @@ static void test_stain_layer() {
 
     // Paint one solid atom twice: channels ADD with saturation.
     const int g = 10 * kSubDim; // the cell's first atom, global sub coords
-    const StainRGB urine = stain_of(kMatUrine, 140);
+    const StainRGB urine = stain_of(material_row("urine"), 140);
     const std::uint32_t ci = stain_paint(w, g, g, g, kStainBlood);
     CHECK(ci == macro_index(10, 10, 10));
     CHECK(stain_paint(w, g, g, g, urine) == ci);
@@ -1360,7 +1360,7 @@ static void test_nav_subvoxel_wall() {
     MacroGrid g;
     for (int z = 0; z < kMacroDim; ++z)
         for (int y = 0; y < kMacroDim; ++y) {
-            g.set_cell(32, y, z, kMatConcrete);
+            g.set_cell(32, y, z, material_row("concrete"));
             SubMask& m = g.mask(32, y, z);
             for (int sz = 0; sz < kSubDim; ++sz)
                 for (int sy = 0; sy < kSubDim; ++sy)
@@ -1485,7 +1485,7 @@ static void test_los() {
         lo[a] = 8;
         hi[a] = 12;
         wall[a] = 10;
-        w.fill_cell(wall[0], wall[1], wall[2], kMatConcrete);
+        w.fill_cell(wall[0], wall[1], wall[2], material_row("concrete"));
         const vec3 A = mid(lo[0], lo[1], lo[2]);
         const vec3 B = mid(hi[0], hi[1], hi[2]);
         CHECK(sub_march(w, A, B, hit));
@@ -1497,7 +1497,7 @@ static void test_los() {
 
     {
         MacroGrid w;
-        w.fill_cell(10, 10, 10, kMatConcrete);
+        w.fill_cell(10, 10, 10, material_row("concrete"));
         CHECK(sub_march(w, mid(10, 10, 10), mid(14, 10, 10), hit));
         CHECK(hit.t == 0.0f);
         CHECK(hit.axis == -1);
@@ -1519,19 +1519,19 @@ static void test_los() {
         Bnear.z += wrap_delta_f(A.z, Bfar.z, kWorldExtent);
         MacroGrid w;
         CHECK(!sub_march(w, A, Bnear, hit));
-        w.fill_cell(wall[0], wall[1], wall[2], kMatConcrete);
+        w.fill_cell(wall[0], wall[1], wall[2], material_row("concrete"));
         CHECK(sub_march(w, A, Bnear, hit));
         MacroGrid w2;
         int far3[3] = {10, 10, 10};
         far3[a] = 64;
-        w2.fill_cell(far3[0], far3[1], far3[2], kMatConcrete);
+        w2.fill_cell(far3[0], far3[1], far3[2], material_row("concrete"));
         CHECK(!sub_march(w2, A, Bnear, hit));
     }
 
     {
         MacroGrid w;
-        w.fill_cell(11, 10, 10, kMatConcrete);
-        w.fill_cell(10, 11, 10, kMatConcrete);
+        w.fill_cell(11, 10, 10, material_row("concrete"));
+        w.fill_cell(10, 11, 10, material_row("concrete"));
         CHECK(sub_march(w, mid(10, 10, 10), mid(11, 11, 10), hit));
     }
     std::printf("[los] sub_march: 3 оси, старт-в-материи, шов, диагональ\n");
@@ -1593,7 +1593,7 @@ static void test_six_axis_isotropy() {
                 c[f.axis] = 10;
                 c[f.tanA] = ta;
                 c[f.tanB] = tb;
-                w.grid().fill_cell(c[0], c[1], c[2], kMatConcrete);
+                w.grid().fill_cell(c[0], c[1], c[2], material_row("concrete"));
             }
         }
         auto make_pos = [&](int ta, int tb, float hAboveCell) {
@@ -1645,7 +1645,7 @@ static void test_rigid_static_friction_slope() {
         World& w = stack.layer(g);
         for (int y = 4; y < 24; ++y)
             for (int x = 4; x < 36; ++x)
-                w.grid().fill_cell(x, y, 4, kMatConcrete);
+                w.grid().fill_cell(x, y, 4, material_row("concrete"));
 
         Registry reg;
         const float floorTop = 5.0f * kCellSize;

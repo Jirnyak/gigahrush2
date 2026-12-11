@@ -35,7 +35,7 @@ void fill_at(MacroGrid& g, int axis, int a, int b, int depth) {
     const int cx = axis == 0 ? depth : a;
     const int cy = axis == 1 ? depth : (axis == 0 ? a : b);
     const int cz = axis == 2 ? depth : b;
-    g.fill_cell(cx, cy, cz, kMatConcrete);
+    g.fill_cell(cx, cy, cz, material_row("concrete"));
 }
 
 void drop_height_is_derived() {
@@ -143,7 +143,7 @@ struct Walk {
         layer = stack.push_layer();
         MacroGrid& g = stack.layer(layer).grid();
         for (int y = 10; y <= 12; ++y)
-            for (int x = 10; x <= 14; ++x) g.fill_cell(x, y, 9, kMatConcrete);
+            for (int x = 10; x <= 14; ++x) g.fill_cell(x, y, 9, material_row("concrete"));
         pool.init();
         const NpcId id = pool.spawn();
         pool.hp(id) = 100;

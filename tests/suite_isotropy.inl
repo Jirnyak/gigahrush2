@@ -65,9 +65,9 @@ static void test_isotropy_lift_pillars_and_protection_six_axes() {
 
             CHECK(g.cell(cabin[0], cabin[1], cabin[2]) == kCellAir);
             CHECK(floor_standable(w, cabin[0], cabin[1], cabin[2]));
-            CHECK(g.cell(floorC[0], floorC[1], floorC[2]) == kMatConcrete);
+            CHECK(g.cell(floorC[0], floorC[1], floorC[2]) == material_row("concrete"));
             CHECK(g.mask(floorC[0], floorC[1], floorC[2]).full());
-            CHECK(g.cell(ceilC[0], ceilC[1], ceilC[2]) == kMatConcrete);
+            CHECK(g.cell(ceilC[0], ceilC[1], ceilC[2]) == material_row("concrete"));
             CHECK(g.mask(ceilC[0], ceilC[1], ceilC[2]).full());
             CHECK(g.cell(ent[0], ent[1], ent[2]) == kCellAir);
 
@@ -93,7 +93,7 @@ static void test_isotropy_lift_pillars_and_protection_six_axes() {
                     if (da == 0 && db == 0) continue;
                     int rc[3];
                     isotropy_frame_cell(f, ca + da, cb + db, hAway, rc);
-                    if (g.cell(rc[0], rc[1], rc[2]) == kMatConcrete)
+                    if (g.cell(rc[0], rc[1], rc[2]) == material_row("concrete"))
                         ++solidAway;
                 }
             }
@@ -129,8 +129,8 @@ static void test_isotropy_lift_pillars_and_protection_six_axes() {
         fast_hub_cell(0, cx, cy);
         const LiftEntrance e = lift_entrance(FloorKind::Padic, 0, 0, 4242u);
         CHECK(wDef.grid().cell(cx, cy, e.h) == kCellAir);
-        CHECK(wDef.grid().cell(cx, cy, e.h - 1) == kMatConcrete);
-        CHECK(wDef.grid().cell(cx, cy, e.h + 1) == kMatConcrete);
+        CHECK(wDef.grid().cell(cx, cy, e.h - 1) == material_row("concrete"));
+        CHECK(wDef.grid().cell(cx, cy, e.h + 1) == material_row("concrete"));
         CHECK(wDef.masks().shielded(
             macro_index(wrap_macro(static_cast<int>(cx) + 1), cy,
                         wrap_macro(e.h + 40)),
@@ -175,7 +175,7 @@ static void test_isotropy_hermetic_doorway_six_axes() {
         for (int dh = 0; dh < 2; ++dh) {
             int c[3] = {dwPos[0], dwPos[1], dwPos[2]};
             c[f.axis] = wrap_macro(c[f.axis] + dh * f.upSign);
-            w.grid().fill_cell(c[0], c[1], c[2], kMatConcrete);
+            w.grid().fill_cell(c[0], c[1], c[2], material_row("concrete"));
         }
 
         std::vector<Doorway> ways{dw};
@@ -209,7 +209,7 @@ static void test_isotropy_surface_and_floor_standable_six_axes() {
         const GravityFrame f = steer_frame_of(&w.gravity());
 
         const int s[3] = {30, 30, 30};
-        w.grid().fill_cell(s[0], s[1], s[2], kMatConcrete);
+        w.grid().fill_cell(s[0], s[1], s[2], material_row("concrete"));
 
         const std::uint8_t upFace = anchor_face_pack(f.axis, f.upSign);
         const SurfaceFace sf = surface_face_at(w, s[0], s[1], s[2], upFace);
@@ -229,7 +229,7 @@ static void test_isotropy_surface_and_floor_standable_six_axes() {
     {
         World wc;
         isotropy_set_regime(wc, GravityRegime::Custom, vec3{-9.0f, 1.2f, -2.0f});
-        wc.grid().fill_cell(40, 40, 40, kMatConcrete);
+        wc.grid().fill_cell(40, 40, 40, material_row("concrete"));
         CHECK(floor_standable(wc, 41, 40, 40));
         CHECK(!floor_standable(wc, 39, 40, 40));
         CHECK(!floor_standable(wc, 40, 40, 41));
@@ -246,39 +246,39 @@ static void test_isotropy_guarded_matter_write_and_settle() {
         const std::size_t ci = macro_index(12, 13, 14);
         CellType* pg = materialize_sub_page(w, ci);
         CHECK(pg != nullptr);
-        for (int b = 0; b < kSubVoxels; ++b) pg[b] = kMatConcrete;
+        for (int b = 0; b < kSubVoxels; ++b) pg[b] = material_row("concrete");
         w.grid().mask(12, 13, 14).set_all();
         CHECK(settle_sub_page(w, ci));
-        CHECK(w.grid().cell(12, 13, 14) == kMatConcrete);
+        CHECK(w.grid().cell(12, 13, 14) == material_row("concrete"));
         const SubField<CellType>* sf =
             w.subfields().find<CellType>(kSubMaterialName);
         CHECK(sf != nullptr && !sf->paged(ci));
-        CHECK(sub_material_at(w, 12, 13, 14, 7, 7, 7) == kMatConcrete);
+        CHECK(sub_material_at(w, 12, 13, 14, 7, 7, 7) == material_row("concrete"));
     }
 
     {
         std::vector<std::uint32_t> dirty;
-        CHECK(write_matter_bits(w, 5, 5, 5, -1, 1ull, kMatConcrete, &dirty) == 0u);
-        CHECK(write_matter_bits(w, 5, 5, 5, kSubDim, 1ull, kMatConcrete, &dirty) == 0u);
+        CHECK(write_matter_bits(w, 5, 5, 5, -1, 1ull, material_row("concrete"), &dirty) == 0u);
+        CHECK(write_matter_bits(w, 5, 5, 5, kSubDim, 1ull, material_row("concrete"), &dirty) == 0u);
         CHECK(write_matter_bits(w, 5, 5, 5, 0, 1ull, kCellAir, &dirty) == 0u);
-        CHECK(write_matter_bits(w, 5, 5, 5, 0, 1ull, kMatWater, &dirty) == 0u);
+        CHECK(write_matter_bits(w, 5, 5, 5, 0, 1ull, material_row("water"), &dirty) == 0u);
         CHECK(write_matter_bits(w, 5, 5, 5, 0, 1ull, kMatCount, &dirty) == 0u);
         CHECK(dirty.empty());
 
         const std::uint32_t wrapped =
-            write_matter_bits(w, -1, kMacroDim, -1, 2, 0x0Full, kMatConcrete, &dirty);
+            write_matter_bits(w, -1, kMacroDim, -1, 2, 0x0Full, material_row("concrete"), &dirty);
         CHECK(wrapped == 4u);
         CHECK(dirty.size() == 1u);
         CHECK(dirty[0] == static_cast<std::uint32_t>(macro_index(127, 0, 127)));
         CHECK(w.grid().mask(127, 0, 127).words[2] == 0x0Full);
-        CHECK(sub_material_at(w, 127, 0, 127, 0, 0, 2) == kMatConcrete);
+        CHECK(sub_material_at(w, 127, 0, 127, 0, 0, 2) == material_row("concrete"));
         CHECK(sub_material_at(w, 127, 0, 127, 7, 7, 7) == kCellAir);
 
         const std::uint32_t mixed =
-            write_matter_bits(w, 127, 0, 127, 2, 0xF0ull, kMatPlaster, &dirty);
+            write_matter_bits(w, 127, 0, 127, 2, 0xF0ull, material_row("plaster"), &dirty);
         CHECK(mixed == 4u);
-        CHECK(sub_material_at(w, 127, 0, 127, 0, 0, 2) == kMatConcrete);
-        CHECK(sub_material_at(w, 127, 0, 127, 4, 0, 2) == kMatPlaster);
+        CHECK(sub_material_at(w, 127, 0, 127, 0, 0, 2) == material_row("concrete"));
+        CHECK(sub_material_at(w, 127, 0, 127, 4, 0, 2) == material_row("plaster"));
     }
 
     {
@@ -293,7 +293,7 @@ static void test_isotropy_guarded_matter_write_and_settle() {
 
         std::vector<std::uint32_t> dirty;
         const std::uint32_t n =
-            write_matter_bits(w, 20, 20, 20, 0, ~std::uint64_t{0}, kMatConcrete,
+            write_matter_bits(w, 20, 20, 20, 0, ~std::uint64_t{0}, material_row("concrete"),
                               &dirty);
         CHECK(n == 32u);
         CHECK(dirty.size() == 1u);
@@ -303,15 +303,15 @@ static void test_isotropy_guarded_matter_write_and_settle() {
 
         dirty.clear();
         CHECK(write_matter_bits(w, 20, 20, 20, 0, 0x00000000FFFFFFFFull,
-                                kMatConcrete, &dirty) == 0u);
+                                material_row("concrete"), &dirty) == 0u);
         CHECK(dirty.empty());
 
-        put_atom(w, 20, 20, 20, 0, 0, 0, kMatConcrete);
+        put_atom(w, 20, 20, 20, 0, 0, 0, material_row("concrete"));
         CHECK(!w.grid().mask(20, 20, 20).test(sub_bit(0, 0, 0)));
 
-        put_atom(w, 15, 16, -1, 1, 2, 3, kMatConcrete);
+        put_atom(w, 15, 16, -1, 1, 2, 3, material_row("concrete"));
         CHECK(w.grid().mask(15, 16, 127).test(sub_bit(1, 2, 3)));
-        CHECK(sub_material_at(w, 15, 16, 127, 1, 2, 3) == kMatConcrete);
+        CHECK(sub_material_at(w, 15, 16, 127, 1, 2, 3) == material_row("concrete"));
     }
 }
 
@@ -333,7 +333,7 @@ static void test_isotropy_rigid_six_axes() {
             for (int ta = 18; ta <= 22; ++ta) {
                 int c[3];
                 isotropy_frame_cell(f, ta, tb, 20, c);
-                w.grid().fill_cell(c[0], c[1], c[2], kMatConcrete);
+                w.grid().fill_cell(c[0], c[1], c[2], material_row("concrete"));
             }
         }
 
@@ -442,7 +442,7 @@ static void test_isotropy_rigid_no_tunnel_and_torus_seam() {
         for (int cy = 19; cy <= 21; ++cy)
             for (int sz = 0; sz < kSubDim; ++sz)
                 for (int sy = 0; sy < kSubDim; ++sy)
-                    put_atom(w, 20, cy, cz, 0, sy, sz, kMatConcrete);
+                    put_atom(w, 20, cy, cz, 0, sy, sz, material_row("concrete"));
 
     Registry reg;
     const Entity fast = reg.create();

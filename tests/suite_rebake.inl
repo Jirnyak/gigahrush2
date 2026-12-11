@@ -489,17 +489,17 @@ void light_cache_miss_hit_and_invalidation() {
 
 void network_system_end_to_end() {
     World w;
-    for (int x = 10; x <= 13; ++x) w.grid().fill_cell(x, 10, 5, kMatConcrete);
-    w.grid().fill_cell(11, 11, 5, kMatConcrete);
-    w.grid().fill_cell(12, 11, 5, kMatConcrete);
+    for (int x = 10; x <= 13; ++x) w.grid().fill_cell(x, 10, 5, material_row("concrete"));
+    w.grid().fill_cell(11, 11, 5, material_row("concrete"));
+    w.grid().fill_cell(12, 11, 5, material_row("concrete"));
 
     SubMask pipeMask{};
     for (int sz = 3; sz <= 6; ++sz) pipeMask.set(sub_bit(3, 3, sz));
-    for (int x = 20; x <= 22; ++x) w.grid().fill_cell(x, 20, 5, kMatPipeMetal);
-    w.grid().fill_cell(127, 30, 5, kMatPipeMetal);
-    w.grid().fill_cell(0, 30, 5, kMatPipeMetal);
-    w.grid().fill_cell(40, 40, 5, kMatConcrete);
-    w.grid().fill_cell(41, 40, 5, kMatConcrete);
+    for (int x = 20; x <= 22; ++x) w.grid().fill_cell(x, 20, 5, material_row("pipe_metal"));
+    w.grid().fill_cell(127, 30, 5, material_row("pipe_metal"));
+    w.grid().fill_cell(0, 30, 5, material_row("pipe_metal"));
+    w.grid().fill_cell(40, 40, 5, material_row("concrete"));
+    w.grid().fill_cell(41, 40, 5, material_row("concrete"));
 
     NetworkTopology topo;
     for (int x = 10; x <= 13; ++x)
@@ -603,7 +603,7 @@ void network_system_end_to_end() {
     Doors testDoors;
     MaskGroup hermDoor;
     hermDoor.props = kMaskDoor;
-    hermDoor.mat = kMatDoorSteel;
+    hermDoor.mat = material_row("door_steel");
     hermDoor.mechanism = 0u;
     SubMask leaf{};
     leaf.set(sub_bit(0, 2, 2));
@@ -694,7 +694,7 @@ void network_system_end_to_end() {
     CHECK(breaches[0].domain == static_cast<std::uint8_t>(NetworkDomain::Water));
     CHECK(breaches[0].breachMode ==
           static_cast<std::uint8_t>(NetworkBreachMode::Leak));
-    CHECK(breaches[0].material == kMatWater);
+    CHECK(breaches[0].material == material_row("water"));
     CHECK(breaches[0].atomsPerSec > 0u);
 
     int bx = 0;

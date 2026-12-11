@@ -185,7 +185,7 @@ static void test_wander_isotropy_all_gravity_regimes() {
                     const int cx = ax == 0 ? slab : a;
                     const int cy = ax == 1 ? slab : (ax == 0 ? a : b);
                     const int cz = ax == 2 ? slab : b;
-                    grid.fill_cell(cx, cy, cz, giga::kMatConcrete);
+                    grid.fill_cell(cx, cy, cz, giga::material_row("concrete"));
                 }
         }
 
