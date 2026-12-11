@@ -493,7 +493,7 @@ void convert_nodes(World& w, SubField<CellType>*& mats, CarveScratch& s,
                     continue;
                 const std::uint32_t k = pack_key(ci, bit);
                 const CellType src = mat_key(w, mats, k);
-                const CellType dst = material_rubble_of(src);
+                const CellType dst = material_detach_product(src);
                 if (dst == src) continue;
                 wrote = true;
                 out.detached.push_back(
@@ -1568,7 +1568,7 @@ void big_judge_step(World& w, std::vector<std::uint32_t>& dirtyOut) {
                     continue;
                 const std::uint32_t k = pack_key(ci, bit);
                 const CellType src = mat_key(w, mats, k);
-                const CellType dst = material_rubble_of(src);
+                const CellType dst = material_detach_product(src);
                 if (dst == src) continue; // уже рыхлое/не конвертируемо
                 CellType* pg = materialize_sub_page(w, ci);
                 if (!mats) mats = w.subfields().find<CellType>(kSubMaterialName);

@@ -269,52 +269,6 @@ def main():
         if m["phase"] == "gas" and m["diffusion"] <= 0.0:
             die("row %d (%s): a gas that cannot diffuse — label/params disagree"
                 % (i, r["name"]))
-    # --- РЫХЛЫЕ ДВОЙНИКИ СТРОК (решение владельца 2026-08-24; эстафета
-    # п.15: «rubble_* на исходный материал, никаких флажков»). Каждой
-    # РУШИМОЙ твёрдой строке (solid, бьётся, flow==0) порождается двойник
-    # rubble_<имя>: отвязанный детачем кусок меняет строку и падает
-    # автоматом, ВЫГЛЯДЯ исходником — альбедо чуть темнее (0.85, читаемость
-    # обвала), текстура/зерно наследуются. Всё выведено: плотность насыпная
-    # 0.75x (упаковка случайной засыпки), flow 1.0 (осыпь ЛАВИННА на
-    # масштабе подтика — решение владельца 2026-09-01: прежние 0.1
-    # кодировали угол откоса в ВЕРОЯТНОСТЬ, а угол держит сама геометрия
-    # ската Марголуса; вероятность лишь растягивала осадку в «плач»
-    # редкими каплями и не давала куче заснуть),
-    # твёрдость /8 (дробить дроблёное легче), света нет
-    # (обломок неона не запитан), прозрачности нет (щебень стекла не лист).
-    # Двойники — ВЫВЕДЕННЫЕ данные, в CSV НЕ пишутся: kMaterialCsvRows
-    # остаётся счётом CSV (гейт Rule 7), kMatCount покрывает всех; сейвы
-    # хранят id — двойники аппендятся ПОСЛЕ CSV-строк, порядок стабилен.
-    csvN = len(mats)
-    rubbleOf = {m["id"]: m["id"] for m in mats}  # дефолт: сам себя
-    derived = []
-    for m in list(mats):
-        if (m["phase"] != "solid" or m["flow"] > 0.0 or m["id"] == 0):
-            continue
-        d = dict(m)
-        d["id"] = csvN + len(derived)
-        d["name"] = "rubble_" + m["name"]
-        d["cpp"] = ("Rubble" + m["cpp"]) if m["cpp"] else ""
-        d["hardness"] = max(8, m["hardness"] // 8)
-        d["albedo"] = tuple(a * 0.85 for a in m["albedo"])
-        d["density"] = m["density"] * 0.75
-        d["flow"] = 1.0
-        d["diffusion"] = 0.0
-        d["emissive_e3"] = 0
-        d["light_radius_mm"] = 0
-        d["light_intensity_e3"] = 0
-        d["light_transparent"] = 0
-        d["light_pass"] = 0
-        # куча кусков изгиба не держит: η = 1 — стена закона массы без провала
-        d["loss_e3"] = 1000
-        d["note"] = ("ВЫВЕДЕННЫЙ рыхлый двойник строки %s — детач меняет "
-                     "строку, автомат роняет; вид исходника" % m["name"])
-        rubbleOf[m["id"]] = d["id"]
-        derived.append(d)
-    for d in derived:
-        rubbleOf[d["id"]] = d["id"]  # двойник двойника — сам он
-    mats.extend(derived)
-
     n = len(mats)
     names = [m["name"] for m in mats]
 
@@ -330,8 +284,8 @@ def main():
     # (blast_g_per_kg > 0) обязан иметь ровно одну строку blast — энергия без
     # продукта не определена; строка у материала без энергии мертва.
     # Продукт — воздух или текучее: пролив пишет атомы без маски, а твёрдое
-    # без маски ломает инвариант геометрии. Рыхлый двойник наследует строку
-    # исходника. Времени у взрыва нет (мгновенно) — time_s и by пусты.
+    # без маски ломает инвариант геометрии. Времени у взрыва нет (мгновенно) —
+    # time_s и by пусты.
     id_by_name = {m["name"]: m["id"] for m in mats}
     def is_mobile(m):
         return m["id"] != 0 and (m["flow"] > 0.0 or m["diffusion"] > 0.0)
@@ -360,12 +314,40 @@ def main():
         if blastTo[src["id"]] != src["id"]:
             die("transitions.csv:%d: у %s вторая строка blast" % (line, fr))
         blastTo[src["id"]] = dst["id"]
-        blastTo[rubbleOf[src["id"]]] = dst["id"]  # двойник — как исходник
     for m in mats:
         if m["blast_g_per_kg"] > 0 and blastTo[m["id"]] == m["id"]:
             die("material %s: blast_g_per_kg = %g без строки blast в "
                 "transitions.csv — продукт взрыва не определён"
                 % (m["name"], m["blast_g_per_kg"]))
+
+    detachTo = {m["id"]: m["id"] for m in mats}
+    for k, r in enumerate(trRows):
+        if r["when"].strip() != "detach":
+            continue
+        line = k + 2
+        fr, to = r["from"].strip(), r["to"].strip()
+        for col, v in (("from", fr), ("to", to)):
+            if v not in id_by_name:
+                die("transitions.csv:%d: %s %r — нет такой строки "
+                    "materials.csv" % (line, col, v))
+        if r["by"].strip() or r["time_s"].strip():
+            die("transitions.csv:%d: detach мгновенен и без условия — by и "
+                "time_s пусты" % line)
+        src, dst = mats[id_by_name[fr]], mats[id_by_name[to]]
+        if src["phase"] != "solid" or is_mobile(src):
+            die("transitions.csv:%d: отрывается только неподвижное твёрдое, %s "
+                "не такое" % (line, fr))
+        if dst["phase"] != "solid" or not is_mobile(dst):
+            die("transitions.csv:%d: продукт отрыва %s обязан быть подвижным "
+                "твёрдым — кусок падает автоматом" % (line, to))
+        if detachTo[src["id"]] != src["id"]:
+            die("transitions.csv:%d: у %s вторая строка detach" % (line, fr))
+        detachTo[src["id"]] = dst["id"]
+    for m in mats:
+        if (m["id"] != 0 and m["phase"] == "solid" and not is_mobile(m)
+                and detachTo[m["id"]] == m["id"]):
+            die("material %s: неподвижное твёрдое без строки detach в "
+                "transitions.csv — продукт отрыва не определён" % m["name"])
 
     # --- src/world/materials.h ---------------------------------------------
     with open_out(OUT_MATERIALS_H) as fh:
@@ -516,14 +498,11 @@ inline bool material_bears_load(CellType t) {
     return t != 0 && t < kMatCount && !material_is_medium(t);
 }
 
-// РЫХЛЫЙ ДВОЙНИК строки (решение владельца 2026-08-24): детач меняет строку
-// куска на двойника — тот выглядит исходником (альбедо/текстура
-// наследуются) и падает автоматом. Не-рушимое и среды — сами себя.
-inline constexpr CellType kMatRubbleOf[kMatCount] = {
-%(rubble_of)s};
+inline constexpr CellType kMatDetachProduct[kMatCount] = {
+%(detach_product)s};
 
-inline CellType material_rubble_of(CellType t) {
-    return t < kMatCount ? kMatRubbleOf[t] : t;
+inline CellType material_detach_product(CellType t) {
+    return t < kMatCount ? kMatDetachProduct[t] : t;
 }
 
 // СВЕТОМАТЕРИАЛЫ ([ddalight.md]): light_radius_mm != 0 — ячейки этого
@@ -645,7 +624,7 @@ inline constexpr float kMatLossFactor[kMatCount] = {
             "albedo_r": elements(mats, ["%.3ff" % m["albedo"][0] for m in mats], names),
             "albedo_g": elements(mats, ["%.3ff" % m["albedo"][1] for m in mats], names),
             "albedo_b": elements(mats, ["%.3ff" % m["albedo"][2] for m in mats], names),
-            "rubble_of": elements(mats, ["%d" % rubbleOf[m["id"]] for m in mats], names),
+            "detach_product": elements(mats, ["%d" % detachTo[m["id"]] for m in mats], names),
         })
 
     # --- src/render/material_table.h ---------------------------------------
@@ -711,11 +690,10 @@ inline constexpr int kTextureSetCount = %d;
 // authored per family in material_look.glsl (the CSV measured colour, not depth).
 
 // Rows read from data/materials.csv. The `source_rules` ctest compares it
-// against the CSV's data-row count; derived rubble twins live PAST this count
-// (kMatCount covers all, see materials.h).
+// against the CSV's data-row count.
 const uint kMaterialCsvRows = %du;
 
-""" % csvN)
+""" % n)
         fh.write("// Family per material id — the kFam* constants below.\n")
         for m in mats:
             fh.write("//  %2d %-20s %-8s %-24s CV %.4f\n"
@@ -845,8 +823,7 @@ const uint kMaterialCsvRows = %du;
         # when=always для неподвижного твёрдого запрещены.
         # Продукт `to` обязан быть air или подвижным (текучее/газ/rubble_*),
         # т.к. store_atom снимает бит SubMask, а run_settle возвращает его
-        # только подвижному твёрдому. Рыхлый двойник rubble_<from> наследует
-        # правила исходника (если rubble != to и нет своей строки на ту же пару).
+        # только подвижному твёрдому.
         TR_LONE, TR_ALWAYS, TR_TOUCH = 0, 1, 2
         TR_NO_BY = 65535
         when_of = {"always": TR_ALWAYS, "touch": TR_TOUCH}
@@ -854,8 +831,8 @@ const uint kMaterialCsvRows = %du;
         explicit = {m["id"]: [] for m in mats}
         for k, r in enumerate(trRows):
             line = k + 2
-            if r["when"].strip() == "blast":
-                continue  # событие CPU (kMatBlastProduct), не правило автомата
+            if r["when"].strip() in ("blast", "detach"):
+                continue  # события CPU (kMatBlastProduct, kMatDetachProduct), не правила автомата
             fr, to, by = (r["from"].strip(), r["to"].strip(),
                           r["by"].strip())
             for col, v in (("from", fr), ("to", to), ("by", by)):
@@ -866,7 +843,7 @@ const uint kMaterialCsvRows = %du;
                 die("transitions.csv:%d: from и to обязательны" % line)
             when = r["when"].strip()
             if when not in when_of:
-                die("transitions.csv:%d: when %r (always | touch | blast)"
+                die("transitions.csv:%d: when %r (always | touch | blast | detach)"
                     % (line, when))
             if (when == "touch") != bool(by):
                 die("transitions.csv:%d: touch требует by, always — без by"
@@ -896,21 +873,6 @@ const uint kMaterialCsvRows = %du;
                 (kind_id, dst["id"], by_id,
                  "%.9g" % p, "%s>%s %s%s" % (fr, to, when,
                                              (" " + by) if by else "")))
-        for m in mats[:csvN]:
-            rb = rubbleOf[m["id"]]
-            if rb == m["id"]:
-                continue
-            for kind_id, dst_id, by_id, p_str, _ in explicit[m["id"]]:
-                if dst_id == rb:
-                    continue
-                if any(x[0] == kind_id and x[2] == by_id for x in explicit[rb]):
-                    continue
-                when_name = "always" if kind_id == TR_ALWAYS else "touch"
-                by_name = (" " + mats[by_id]["name"]) if by_id != TR_NO_BY else ""
-                explicit[rb].append(
-                    (kind_id, dst_id, by_id, p_str,
-                     "%s>%s %s%s" % (mats[rb]["name"], mats[dst_id]["name"],
-                                     when_name, by_name)))
         rules, tr_first, tr_count, restless = [], [], [], []
         for i, m in enumerate(mats):
             tr_first.append(len(rules))

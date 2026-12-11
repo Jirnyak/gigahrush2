@@ -105,7 +105,7 @@ static void test_carve_at() {
         CHECK(res.detached[0].mat == kMatConcrete);
         CHECK(!w.grid().mask(10, 10, 10).empty());
         CHECK(w.grid().mask(10, 10, 10).test(sub_bit(5, 4, 4)));
-        CHECK(sub_material_at(w, 10, 10, 10, 5, 4, 4) == kMatRubbleConcrete);
+        CHECK(sub_material_at(w, 10, 10, 10, 5, 4, 4) == material_detach_product(kMatConcrete));
         CHECK(res.dirtyCells.size() == 1);
         CHECK(res.dirtyCells[0] == macro_index(10, 10, 10));
         // Second swing at the same spot: nothing there any more.
@@ -120,7 +120,7 @@ static void test_carve_at() {
         CHECK(res.detached.size() == 511);
         CHECK(!w.grid().mask(20, 20, 20).test(sub_bit(0, 0, 0)));
         CHECK(w.grid().mask(20, 20, 20).test(sub_bit(1, 0, 0)));
-        CHECK(sub_material_at(w, 20, 20, 20, 1, 0, 0) == kMatRubbleConcrete);
+        CHECK(sub_material_at(w, 20, 20, 20, 1, 0, 0) == material_detach_product(kMatConcrete));
     }
 
     for (int axis = 0; axis < 3; ++axis) {
@@ -134,8 +134,8 @@ static void test_carve_at() {
         CHECK(res.detached.size() == 1023); // ОБЕ клетки, шов не спасает
         CHECK(w.grid().mask(nx, ny, nz).full()); // маска стоит — атомы на месте
         CHECK(!w.grid().mask(30, 30, 30).full());
-        CHECK(sub_material_at(w, nx, ny, nz, 4, 4, 4) == kMatRubbleConcrete);
-        CHECK(sub_material_at(w, 30, 30, 30, 4, 4, 4) == kMatRubbleConcrete);
+        CHECK(sub_material_at(w, nx, ny, nz, 4, 4, 4) == material_detach_product(kMatConcrete));
+        CHECK(sub_material_at(w, 30, 30, 30, 4, 4, 4) == material_detach_product(kMatConcrete));
     }
 
     {
@@ -160,9 +160,9 @@ static void test_carve_at() {
             }
         // Последний удар оставил висеть 39 слоёв × 16 = 624 атома через
         // четыре шва — все конвертированы (маски стоят, материал рыхлый).
-        CHECK(sub_material_at(w, 41, 40, 40, 1, 4, 4) == kMatRubbleConcrete);
-        CHECK(sub_material_at(w, 43, 40, 40, 4, 4, 4) == kMatRubbleConcrete);
-        CHECK(sub_material_at(w, 45, 40, 40, 7, 5, 5) == kMatRubbleConcrete);
+        CHECK(sub_material_at(w, 41, 40, 40, 1, 4, 4) == material_detach_product(kMatConcrete));
+        CHECK(sub_material_at(w, 43, 40, 40, 4, 4, 4) == material_detach_product(kMatConcrete));
+        CHECK(sub_material_at(w, 45, 40, 40, 7, 5, 5) == material_detach_product(kMatConcrete));
         CHECK(w.grid().mask(40, 40, 40).full()); // опора цела и бетонна
         CHECK(sub_material_at(w, 40, 40, 40, 4, 4, 4) == kMatConcrete);
         CHECK(sub_material_at(w, 40, 21, 21, 4, 4, 4) == kMatConcrete);
@@ -252,7 +252,7 @@ static void test_carve_sphere() {
     CHECK(w.grid().mask(12, 10, 10).test(sub_bit(0, 4, 4))); // ...stub too
     CHECK(w.grid().mask(12, 10, 10).test(sub_bit(2, 4, 4)));
     CHECK(w.grid().mask(13, 10, 10).full());
-    CHECK(sub_material_at(w, 13, 10, 10, 0, 0, 0) == kMatRubbleConcrete);
+    CHECK(sub_material_at(w, 13, 10, 10, 0, 0, 0) == material_detach_product(kMatConcrete));
     for (const auto& d : res.detached) CHECK(d.mat == kMatConcrete);
     // Dirty list is deduped, sorted, and covers exactly the touched cells.
     CHECK(res.dirtyCells.size() == 2);
@@ -431,7 +431,7 @@ static void test_detach_judge() {
         detach_judge_cells(w, &cell32, 1, scratch, res);
     CHECK(judged == 1); // ровно висюк A
     CHECK(sub_material_at(w, cx, cy, cz, 1, 4, 4) ==
-          material_rubble_of(kMatParquet));
+          material_detach_product(kMatParquet));
     // Опора цела: полная клетка не тронута (большой компонент = опёрт).
     CHECK(w.grid().mask(20, 20, 20).full());
     CHECK(sub_material_at(w, 20, 20, 20, 4, 4, 4) == kMatConcrete);
@@ -440,7 +440,7 @@ static void test_detach_judge() {
 static void test_support_law() {
     CHECK(material_bears_load(kMatConcrete));
     CHECK(!material_bears_load(kMatRubble));
-    CHECK(!material_bears_load(material_rubble_of(kMatConcrete)));
+    CHECK(!material_bears_load(material_detach_product(kMatConcrete)));
     CHECK(!material_bears_load(kMatWater));
     CHECK(!material_bears_load(kCellAir));
 
@@ -475,7 +475,7 @@ static void test_support_law() {
         pg[bB] = kMatRubble;
         CHECK(detach_judge_cells(w, &cell32, 1, scratch, res) == 1);
         CHECK(sub_material_at(w, cx, cy, cz, 4, 4, 1) ==
-              material_rubble_of(kMatParquet));
+              material_detach_product(kMatParquet));
         CHECK(sub_material_at(w, cx, cy, cz, 4, 4, 0) == kMatRubble);
         CHECK(w.grid().mask(cx, cy, cz).test(bB));
         CHECK(w.grid().mask(30, 30, 39).full());
@@ -510,7 +510,7 @@ static void test_support_law() {
         CHECK(detach_judge_cells(w, domain.data(), domain.size(), scratch,
                                  res) == 1);
         CHECK(sub_material_at(w, cx, cy, cz, 6, 6, 1) ==
-              material_rubble_of(kMatParquet));
+              material_detach_product(kMatParquet));
         // Идемпотентность входа: повторная развёртка — ноль конверсий.
         collect_mobile_support_cells(w, domain);
         CHECK(detach_judge_cells(w, domain.data(), domain.size(), scratch,
@@ -535,7 +535,7 @@ static void test_support_law() {
         CHECK(anchor_alive(wa, ax, ay, az, face));
         // Бесстраничная клетка целиком из рыхлого: тип решает за всех.
         static World wb;
-        wb.grid().fill_cell(ax, ay, az, material_rubble_of(kMatConcrete));
+        wb.grid().fill_cell(ax, ay, az, material_detach_product(kMatConcrete));
         CHECK(anchor_alive(wb.grid(), ax, ay, az, face));
         CHECK(!anchor_alive(wb, ax, ay, az, face));
     }
@@ -625,7 +625,7 @@ static void test_judge_shield_is_ground() {
     w.masks().clear_all();
     CHECK(detach_judge_cells(w, &cell32, 1, scratch, res) == 1024);
     CHECK(sub_material_at(w, 80, 80, 81, 4, 4, 4) ==
-          material_rubble_of(kMatConcrete));
+          material_detach_product(kMatConcrete));
 }
 
 static void test_judge_escalation_is_asked_once() {
@@ -706,9 +706,9 @@ static void test_big_judge() {
         CHECK(st.verdictsLoose == 1);
         CHECK(st.verdictsSupported == 0);
         // Угол и центр — рыхлый двойник; маска полна (масса на месте).
-        CHECK(sub_material_at(w, 40, 40, 40, 0, 0, 0) == kMatRubbleConcrete);
-        CHECK(sub_material_at(w, 44, 44, 44, 4, 4, 4) == kMatRubbleConcrete);
-        CHECK(sub_material_at(w, 48, 48, 48, 7, 7, 7) == kMatRubbleConcrete);
+        CHECK(sub_material_at(w, 40, 40, 40, 0, 0, 0) == material_detach_product(kMatConcrete));
+        CHECK(sub_material_at(w, 44, 44, 44, 4, 4, 4) == material_detach_product(kMatConcrete));
+        CHECK(sub_material_at(w, 48, 48, 48, 7, 7, 7) == material_detach_product(kMatConcrete));
         CHECK(w.grid().mask(44, 44, 44).full());
         CHECK(w.grid().mask(40, 40, 40).full());
     }
@@ -751,7 +751,7 @@ static void test_big_judge() {
         const BigCourtStatus st = big_judge_status();
         CHECK(st.retries >= 1);
         CHECK(st.verdictsLoose == 1);
-        CHECK(sub_material_at(w, 44, 44, 44, 4, 4, 4) == kMatRubbleConcrete);
+        CHECK(sub_material_at(w, 44, 44, 44, 4, 4, 4) == material_detach_product(kMatConcrete));
     }
 
     big_judge_reset();
@@ -887,7 +887,7 @@ static void test_blast_isotropy_6axes() {
     dop.seed = 4510u;
     carve_sphere(wd, dop, scratch, dRes);
     CHECK(dRes.detached.size() > 0u);
-    CHECK(sub_material_at(wd, 31, 30, 30, 4, 4, 4) == kMatRubbleConcrete);
+    CHECK(sub_material_at(wd, 31, 30, 30, 4, 4, 4) == material_detach_product(kMatConcrete));
     CHECK(medium_mobile_data(wd)[ciDet] == 1u);
 
     World wb;
@@ -904,7 +904,7 @@ static void test_blast_isotropy_6axes() {
     big_judge_enqueue(static_cast<std::uint32_t>(ciBig));
     big_judge_run_to_idle(wb);
     CHECK(big_judge_status().verdictsLoose == 1u);
-    CHECK(sub_material_at(wb, 44, 44, 44, 4, 4, 4) == kMatRubbleConcrete);
+    CHECK(sub_material_at(wb, 44, 44, 44, 4, 4, 4) == material_detach_product(kMatConcrete));
     CHECK(medium_mobile_data(wb)[ciBig] == 1u);
     big_judge_reset();
 

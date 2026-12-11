@@ -534,10 +534,7 @@ inline bool material_bears_load(CellType t) {
     return t != 0 && t < kMatCount && !material_is_medium(t);
 }
 
-// РЫХЛЫЙ ДВОЙНИК строки (решение владельца 2026-08-24): детач меняет строку
-// куска на двойника — тот выглядит исходником (альбедо/текстура
-// наследуются) и падает автоматом. Не-рушимое и среды — сами себя.
-inline constexpr CellType kMatRubbleOf[kMatCount] = {
+inline constexpr CellType kMatDetachProduct[kMatCount] = {
     0 ,  //  0 air
     51,  //  1 concrete
     52,  //  2 soil
@@ -629,8 +626,8 @@ inline constexpr CellType kMatRubbleOf[kMatCount] = {
     88   // 88 rubble_wallpaper
 };
 
-inline CellType material_rubble_of(CellType t) {
-    return t < kMatCount ? kMatRubbleOf[t] : t;
+inline CellType material_detach_product(CellType t) {
+    return t < kMatCount ? kMatDetachProduct[t] : t;
 }
 
 // СВЕТОМАТЕРИАЛЫ ([ddalight.md]): light_radius_mm != 0 — ячейки этого

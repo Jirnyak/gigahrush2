@@ -19,7 +19,7 @@ using namespace giga;
 static void bench_single_body_to_rest(int seconds) {
     struct Mat { const char* name; CellType mat; };
     const Mat mats[] = {
-        {"щебень µ0.90", kMatRubbleSoil},
+        {"щебень µ0.90", material_detach_product(kMatSoil)},
         {"бетон   µ0.75", kMatConcrete},
         {"сталь   µ0.63", kMatDoorSteel},
         {"скольз. µ0.20", kMatHubPad},

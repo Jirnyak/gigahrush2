@@ -56,33 +56,6 @@ inline constexpr CellType kMatNapalm = 36;         // напалм (загущё
 inline constexpr CellType kMatFlesh = 37;          // плоть (сгусток, потом тела): мягкие ткани режутся легче пластика 32 и де
 inline constexpr CellType kMatRubber = 38;         // резина шланговая кабельная (оболочка кабеля, шланг): режется как резинов
 inline constexpr CellType kMatSkin = 39;           // человеческая кожа тел (human_skin_pale): мягкие ткани, тон задаёт look_p
-inline constexpr CellType kMatRubbleConcrete = 51; // ВЫВЕДЕННЫЙ рыхлый двойник строки concrete — детач меняет строку, автомат
-inline constexpr CellType kMatRubbleSoil = 52;     // ВЫВЕДЕННЫЙ рыхлый двойник строки soil — детач меняет строку, автомат рон
-inline constexpr CellType kMatRubbleSlabTan = 53;  // ВЫВЕДЕННЫЙ рыхлый двойник строки slab_tan — детач меняет строку, автомат
-inline constexpr CellType kMatRubbleDoor = 54;     // ВЫВЕДЕННЫЙ рыхлый двойник строки door — детач меняет строку, автомат рон
-inline constexpr CellType kMatRubbleHubPad = 55;   // ВЫВЕДЕННЫЙ рыхлый двойник строки hub_pad — детач меняет строку, автомат 
-inline constexpr CellType kMatRubblePlaster = 56;  // ВЫВЕДЕННЫЙ рыхлый двойник строки plaster — детач меняет строку, автомат 
-inline constexpr CellType kMatRubbleParquet = 57;  // ВЫВЕДЕННЫЙ рыхлый двойник строки parquet — детач меняет строку, автомат 
-inline constexpr CellType kMatRubbleShopShutter = 58; // ВЫВЕДЕННЫЙ рыхлый двойник строки shop_shutter — детач меняет строку, авт
-inline constexpr CellType kMatRubbleLino = 59;     // ВЫВЕДЕННЫЙ рыхлый двойник строки lino — детач меняет строку, автомат рон
-inline constexpr CellType kMatRubbleFactoryWall = 60; // ВЫВЕДЕННЫЙ рыхлый двойник строки factory_wall — детач меняет строку, авт
-inline constexpr CellType kMatRubbleTread = 61;    // ВЫВЕДЕННЫЙ рыхлый двойник строки tread — детач меняет строку, автомат ро
-inline constexpr CellType kMatRubbleRust = 62;     // ВЫВЕДЕННЫЙ рыхлый двойник строки rust — детач меняет строку, автомат рон
-inline constexpr CellType kMatRubblePipeMetal = 63; // ВЫВЕДЕННЫЙ рыхлый двойник строки pipe_metal — детач меняет строку, автом
-inline constexpr CellType kMatRubbleNeonTube = 64; // ВЫВЕДЕННЫЙ рыхлый двойник строки neon_tube — детач меняет строку, автома
-inline constexpr CellType kMatRubbleGlass = 65;    // ВЫВЕДЕННЫЙ рыхлый двойник строки glass — детач меняет строку, автомат ро
-inline constexpr CellType kMatRubbleAsphalt = 66;  // ВЫВЕДЕННЫЙ рыхлый двойник строки asphalt — детач меняет строку, автомат 
-inline constexpr CellType kMatRubbleDoorSteel = 67; // ВЫВЕДЕННЫЙ рыхлый двойник строки door_steel — детач меняет строку, автом
-inline constexpr CellType kMatRubbleDoorHermetic = 68; // ВЫВЕДЕННЫЙ рыхлый двойник строки door_hermetic — детач меняет строку, ав
-inline constexpr CellType kMatRubbleTnt = 69;      // ВЫВЕДЕННЫЙ рыхлый двойник строки tnt — детач меняет строку, автомат роня
-inline constexpr CellType kMatRubbleWood = 70;     // ВЫВЕДЕННЫЙ рыхлый двойник строки wood — детач меняет строку, автомат рон
-inline constexpr CellType kMatRubbleFabric = 71;   // ВЫВЕДЕННЫЙ рыхлый двойник строки fabric — детач меняет строку, автомат р
-inline constexpr CellType kMatRubbleCeramic = 72;  // ВЫВЕДЕННЫЙ рыхлый двойник строки ceramic — детач меняет строку, автомат 
-inline constexpr CellType kMatRubblePlastic = 73;  // ВЫВЕДЕННЫЙ рыхлый двойник строки plastic — детач меняет строку, автомат 
-inline constexpr CellType kMatRubbleTin = 74;      // ВЫВЕДЕННЫЙ рыхлый двойник строки tin — детач меняет строку, автомат роня
-inline constexpr CellType kMatRubbleFlesh = 75;    // ВЫВЕДЕННЫЙ рыхлый двойник строки flesh — детач меняет строку, автомат ро
-inline constexpr CellType kMatRubbleRubber = 76;   // ВЫВЕДЕННЫЙ рыхлый двойник строки rubber — детач меняет строку, автомат р
-inline constexpr CellType kMatRubbleSkin = 77;     // ВЫВЕДЕННЫЙ рыхлый двойник строки skin — детач меняет строку, автомат рон
 
 // One past the last id in use. Every generated sibling table is sized from the
 // same CSV, so a row added without regenerating fails the source_rules gate

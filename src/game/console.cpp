@@ -2301,9 +2301,9 @@ bool cmd_materials(ConsoleContext&, int argc, const char* const* argv,
                             " blast=%.1fg/kg->%s",
                             static_cast<double>(kMatBlastGPerKg[id]),
                             kMatNames[material_blast_product(id)]);
-    if (kMatRubbleOf[id] != id && at > 0 && static_cast<std::size_t>(at) < cap)
+    if (kMatDetachProduct[id] != id && at > 0 && static_cast<std::size_t>(at) < cap)
         std::snprintf(out + at, cap - static_cast<std::size_t>(at),
-                      " rubble=%s", kMatNames[kMatRubbleOf[id]]);
+                      " detach=%s", kMatNames[kMatDetachProduct[id]]);
     return true;
 }
 

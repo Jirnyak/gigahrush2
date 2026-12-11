@@ -547,7 +547,7 @@ void test_automaton_water(gpu::VulkanDevice& dev) {
         CHECK(carve_at(w, 80, 80, 5, 4, 4, 0, 60000, 77, scratch, res));
         CHECK(res.detached.size() == 6);
         // Конверсия НА МЕСТЕ: те же атомы, материал rubble, маска стоит.
-        CHECK(sub_material_at(w, 80, 80, 5, 4, 4, 3) == kMatRubbleConcrete);
+        CHECK(sub_material_at(w, 80, 80, 5, 4, 4, 3) == material_detach_product(kMatConcrete));
         CHECK(w.grid().mask(80, 80, 5).test(sub_bit(5, 4, 3)));
 
         mirror.mark_dirty(res.dirtyCells.data(), res.dirtyCells.size());
@@ -566,7 +566,7 @@ void test_automaton_water(gpu::VulkanDevice& dev) {
                 for (int sz = 0; sz < 8; ++sz)
                     for (int cxx = 79; cxx <= 81; ++cxx) {
                         if (sub_material_at(w, cxx, 80, 5, sx, sy, sz) !=
-                            kMatRubbleConcrete)
+                            material_detach_product(kMatConcrete))
                             continue;
                         ++fell;
                         if (sz >= 3) ++still;
@@ -773,10 +773,10 @@ void test_carve_agnostic() {
     CHECK(sub_material_at(w, lx2, cy, cz, 5, 5, 5) == kCellAir); // НЕ база!
     CHECK(w.grid().cell(lx2, cy, cz) == kCellAir); // схлопнулась в воздух
 
-    CHECK(kMatRubbleOf[kMatConcrete] == kMatRubbleConcrete);
-    CHECK(kMatRubbleOf[kMatWater] == kMatWater);
-    CHECK(kMatRubbleOf[kMatDoor] == kMatRubbleDoor);
-    CHECK(material_is_medium(kMatRubbleConcrete)); // двойник движется строкой
+    CHECK(kMatDetachProduct[kMatConcrete] == material_id_by_name("rubble_concrete"));
+    CHECK(kMatDetachProduct[kMatWater] == kMatWater);
+    CHECK(kMatDetachProduct[kMatDoor] == material_id_by_name("rubble_door"));
+    CHECK(material_is_medium(material_detach_product(kMatConcrete)));
 
     const int fx = cx + 8;
     CellType* fp = materialize_sub_page(w, macro_index(fx, cy, cz));
@@ -787,7 +787,7 @@ void test_carve_agnostic() {
                 w.grid().mask(fx, cy, cz).set(sub_bit(sx2, sy2, sz2));
             }
     CHECK(detach_scan(w, fx, cy, cz, 3, 3, 3, scratch, res) == 27);
-    CHECK(sub_material_at(w, fx, cy, cz, 2, 2, 2) == kMatRubbleConcrete);
+    CHECK(sub_material_at(w, fx, cy, cz, 2, 2, 2) == material_detach_product(kMatConcrete));
     CHECK(w.grid().mask(fx, cy, cz).test(sub_bit(2, 2, 2)));
 }
 
@@ -874,7 +874,7 @@ void test_long_fall(gpu::VulkanDevice& dev) {
             for (int sx = 0; sx < 8; ++sx)
                 for (int sy = 0; sy < 8; ++sy)
                     for (int sz = 0; sz < 2; ++sz)
-                        pg[sub_bit(sx, sy, sz)] = kMatRubbleConcrete;
+                        pg[sub_bit(sx, sy, sz)] = material_detach_product(kMatConcrete);
             seeds.push_back(ci);
         }
 
@@ -893,7 +893,7 @@ void test_long_fall(gpu::VulkanDevice& dev) {
             if (!p) continue;
             int q = 0;
             for (int b = 0; b < kSubVoxels; ++b)
-                if (p[b] == kMatRubbleConcrete) ++q;
+                if (p[b] == material_detach_product(kMatConcrete)) ++q;
             if (q) out += std::to_string(z) + ":" + std::to_string(q) + " ";
         }
         return out;
@@ -921,7 +921,7 @@ void test_long_fall(gpu::VulkanDevice& dev) {
                 if (!p) continue;
                 int q = 0;
                 for (int b2 = 0; b2 < kSubVoxels; ++b2)
-                    if (p[b2] == kMatRubbleConcrete) ++q;
+                    if (p[b2] == material_detach_product(kMatConcrete)) ++q;
                 if (q) { ++stuck; stuckQ += q; }
             }
             std::printf("[medium_test] long fall b=%d живых=%u квантов=%u | "
@@ -981,7 +981,7 @@ void test_rubble_through_aperture(gpu::VulkanDevice& dev) {
             for (int sx = 0; sx < 8; ++sx)
                 for (int sy = 0; sy < 8; ++sy)
                     for (int sz = 0; sz < 4; ++sz) {
-                        pg[sub_bit(sx, sy, sz)] = kMatRubbleConcrete;
+                        pg[sub_bit(sx, sy, sz)] = material_detach_product(kMatConcrete);
                         ++poured;
                     }
         }
@@ -1022,7 +1022,7 @@ void test_rubble_through_aperture(gpu::VulkanDevice& dev) {
                 if (!p) continue;
                 int n = 0;
                 for (int b = 0; b < kSubVoxels; ++b)
-                    if (p[b] == kMatRubbleConcrete) ++n;
+                    if (p[b] == material_detach_product(kMatConcrete)) ++n;
                 if (n) { ++cells; q += n; }
             }
         return std::pair<int, int>{cells, q};
@@ -2017,7 +2017,7 @@ void test_page_request_channel(gpu::VulkanDevice& dev) {
             for (int sz = 0; sz < 4; ++sz)
                 for (int sy = 0; sy < 8; ++sy)
                     for (int sx = 0; sx < 8; ++sx) {
-                        pg[sub_bit(sx, sy, sz)] = kMatRubbleConcrete;
+                        pg[sub_bit(sx, sy, sz)] = material_detach_product(kMatConcrete);
                         ++poured;
                     }
             fallSeeds.push_back(ci);
@@ -2058,7 +2058,7 @@ void test_page_request_channel(gpu::VulkanDevice& dev) {
                         macro_index(x, y, z)));
                     if (!p) continue;
                     for (int b2 = 0; b2 < kSubVoxels; ++b2)
-                        if (p[b2] == kMatRubbleConcrete) {
+                        if (p[b2] == material_detach_product(kMatConcrete)) {
                             ++fallQuanta;
                             if (z < minZ) minZ = z;
                         }
@@ -2101,7 +2101,7 @@ void test_page_request_channel(gpu::VulkanDevice& dev) {
     for (std::uint32_t ci : fallSeeds)
         if (const CellType* p = f.page(ci))
             for (int b2 = 0; b2 < kSubVoxels; ++b2)
-                if (p[b2] == kMatRubbleConcrete) ++startQ;
+                if (p[b2] == material_detach_product(kMatConcrete)) ++startQ;
 
     const std::uint32_t cap = gpu::GpuMediumPass::kRbSlotCap;
     std::printf("[medium_test] page-req: список %u (пик %u, chunks %u), "
@@ -3760,8 +3760,8 @@ void test_solid_transitions(gpu::VulkanDevice& dev) {
     const int cPlaster = count_mat(2, kMatPlaster, 0, 7);
     const int cMask = count_mask(2);
     const int dConcrete = count_mat(3, kMatConcrete, 0, 7);
-    const int dRubble = count_mat(3, kMatRubbleConcrete, 0, 7);
-    const int dRubbleLow = count_mat(3, kMatRubbleConcrete, 0, 1);
+    const int dRubble = count_mat(3, material_detach_product(kMatConcrete), 0, 7);
+    const int dRubbleLow = count_mat(3, material_detach_product(kMatConcrete), 0, 1);
     const int eGlass = count_mat(4, kMatGlass, 0, 7);
     const int eMask = count_mask(4);
     const MaskAuditStats ma = audit_mask_law(w);
