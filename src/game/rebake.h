@@ -117,8 +117,6 @@ public:
 
     const LightVisBake& light_vis() const { return lightVis_; }
     std::uint64_t light_gen() const { return lightGen_; }
-    // true один раз после каждого свапа секции света (Fresh или Rebake) —
-    // сигнал вызывающему перезалить bakedGrid на GPU.
     bool take_light_swap() {
         const bool f = lightSwapPending_;
         lightSwapPending_ = false;
@@ -131,8 +129,6 @@ public:
         *cells = &patchChangedCells_;
         return true;
     }
-    // Поколение мира, которое отражает живой граф. bakedGen != worldGen —
-    // запечённое устарело, планировщик сам доведёт (SLA-тест ассертит это).
     std::uint64_t baked_gen() const { return bakedGen_; }
     std::uint64_t world_gen() const { return worldGen_; }
     std::uint32_t light_full_bakes() const { return lightFullBakes_; }
@@ -171,13 +167,12 @@ private:
     void start_cycle(std::uint8_t sections, bool lightFull, std::uint64_t simTick);
     void start_worker(int threads);
     void swap_sections(std::uint8_t sections, std::uint64_t simTick);
-    void sync_shadow(); // O(1)-долив карвнутых клеток в теневую сетку
+    void sync_shadow();
 
     ClearanceField navClear_;
     const MacroGrid* liveGrid_ = nullptr;
-    LightVisBake lightVis_; // живой запечённый грид видимости
-    std::vector<LightVisLamp> lampsLive_; // статик-таблица (индекс = слот id)
-    // Ход H: хуки дискового кэша Fresh-бейка (контракт у set_light_cache).
+    LightVisBake lightVis_;
+    std::vector<LightVisLamp> lampsLive_;
     std::function<bool(std::uint64_t, LightVisBake&)> lightCacheLoad_;
     std::function<void(std::uint64_t, const LightVisBake&)> lightCacheStore_;
     std::uint32_t lightSlots_ = 0;
@@ -187,21 +182,20 @@ private:
     bool lightPatchPending_ = false;
     std::uint64_t lightTableGen_ = 1;
     std::uint64_t lightTableBakedGen_ = 0;
-    std::uint64_t lightTableGenSnap_ = 0; // состав на старте цикла
+    std::uint64_t lightTableGenSnap_ = 0;
     std::uint32_t lightTableTag_ = 0;
     std::uint32_t lightTableTagSnap_ = 0;
     std::uint32_t lightTableBakedTag_ = 0;
     bool cycleLightFull_ = false;
     bool lightBaked_ = false;
-    std::uint32_t lightFullBakes_ = 0; // счётчик полных бейков (тест #1)
-    std::vector<std::uint32_t> patchChangedCells_; // выход последнего патча
+    std::uint32_t lightFullBakes_ = 0;
+    std::vector<std::uint32_t> patchChangedCells_;
     std::vector<std::uint32_t> carvedSinceLight_;
     std::vector<std::uint32_t> carvedSnap_;
     int floorNumber_ = 0;
 
     LightVisBake pendingLight_{};
     ClearanceField snapClear_; // снапшот по значению (4 МиБ, доли мс)
-    // НАВ ПО ЗОНАМ: живой + свежепечёный, и снапшот его входа по значению.
     game::ZoneNav zones_;
     game::ZoneNav zonesPending_;
     game::SoundField soundField_;
@@ -219,7 +213,7 @@ private:
     bool haveZones_ = false;
     std::unique_ptr<MacroGrid> shadowGrid_;
     std::vector<LightVisLamp> lampsSnap_;
-    LightVisPatch pendingPatch_; // выход воркера дельта-патча
+    LightVisPatch pendingPatch_;
 
     std::thread worker_;
     std::atomic<bool> cancel_{false};
@@ -228,24 +222,24 @@ private:
     std::atomic<bool> exited_{false};
     bool running_ = false;
     Mode mode_ = Mode::Idle;
-    bool prebuiltPending_ = false; // см. take_prebuilt
+    bool prebuiltPending_ = false;
     std::uint8_t workMask_ = 0;
     std::uint8_t swappedMask_ = 0;
 
-    std::uint64_t worldGen_ = 0;    // поколение мутаций мира (ведёт сам)
-    std::uint64_t bakedGen_ = 0;    // что отражает живой граф
-    std::uint64_t snapGen_ = 0;     // что отражает снапшот в полёте
-    std::uint64_t lastSeenGen_ = 0; // летопись мутаций
+    std::uint64_t worldGen_ = 0;
+    std::uint64_t bakedGen_ = 0;
+    std::uint64_t snapGen_ = 0;
+    std::uint64_t lastSeenGen_ = 0;
     std::uint64_t lastMutTick_ = 0;
     std::uint64_t firstDirtyTick_ = 0;
     bool haveDirty_ = false;
     std::uint64_t lastStartTick_ = 0;
-    std::uint64_t lastRebakeDurTicks_ = 0; // замер = мин-интервал
+    std::uint64_t lastRebakeDurTicks_ = 0;
     int rebakeThreads_;
 
     float sectionMs_[kSecCount] = {};
     float pendingMs_[kSecCount] = {};
-    float snapCopyMs_ = 0.0f; // O(1)-долив тени на главном потоке (59.21)
+    float snapCopyMs_ = 0.0f;
 };
 
 } // namespace giga::game
