@@ -1002,6 +1002,14 @@ bool equip_ctx(ConsoleContext& ctx, const char* who, char* out, std::size_t cap,
     return true;
 }
 
+EquipSlot slot_word(const char* w) {
+    if (text_eq(w, "lmb")) return hand_slot(false);
+    if (text_eq(w, "rmb")) return hand_slot(true);
+    for (std::size_t r = 0; r < kEquipSlotCount; ++r)
+        if (text_eq(w, kEquipSlotIds[r])) return slot_of_row(r);
+    return EquipSlot::None;
+}
+
 bool cmd_equip(ConsoleContext& ctx, int argc, const char* const* argv,
                char* out, std::size_t cap) {
     NpcId id{};
@@ -1036,25 +1044,30 @@ bool cmd_equip(ConsoleContext& ctx, int argc, const char* const* argv,
             std::snprintf(out, cap, "equip: '%s' is not a slot 0..63", argv[1]);
         return false;
     }
+    const EquipSlot to = argc >= 3 ? slot_word(argv[2]) : EquipSlot::None;
+    if (argc >= 3 && to == EquipSlot::None) {
+        if (out && cap)
+            std::snprintf(out, cap, "equip: '%s' is not lmb|rmb|<data/equip_slots.csv id>",
+                          argv[2]);
+        return false;
+    }
     Equipped& eq = ctx.ecs->get_or_emplace<Equipped>(ctx.player);
-    // `equip <слот|имя> [rmb]` — рука адресуется словом (two-hands.md);
-    // без слова hand-предмет идёт в ЛКМ (маршрут equip_item по def).
-    const bool toR = argc >= 3 && text_eq(argv[2], "rmb");
-    const bool okEq =
-        toR ? equip_hand(inv, eq, static_cast<std::uint8_t>(idx), true)
-            : equip_item(inv, eq, static_cast<std::uint8_t>(idx));
+    const auto cell = static_cast<std::uint8_t>(idx);
+    const bool okEq = to != EquipSlot::None ? equip_to(inv, eq, cell, to)
+                                            : equip_item(inv, eq, cell);
     if (!okEq) {
         if (out && cap)
-            std::snprintf(out, cap, "equip: slot %ld is empty or not wearable",
+            std::snprintf(out, cap, "equip: slot %ld is empty or not wearable there",
                           idx);
         return false;
     }
-    // A changed choice of ARMOUR must reach the Armour component now, same
-    // contract as every inventory mutation site. [combat.h] sync_armour
     sync_armour(*ctx.ecs, *ctx.pool, ctx.player);
+    const char* row = "?";
+    for (std::size_t r = 0; r < kEquipSlotCount; ++r)
+        if (eq.at[r] == cell) row = kEquipSlotIds[r];
     if (out && cap)
-        std::snprintf(out, cap, "equipped: %s (slot %ld)",
-                      item_name(inv.slots[idx].item), idx);
+        std::snprintf(out, cap, "equipped: %s (slot %ld) -> %s",
+                      item_name(inv.slots[idx].item), idx, row);
     return true;
 }
 
@@ -1062,18 +1075,9 @@ bool cmd_unequip(ConsoleContext& ctx, int argc, const char* const* argv,
                  char* out, std::size_t cap) {
     NpcId id{};
     if (!equip_ctx(ctx, "unequip", out, cap, &id)) return false;
-    EquipSlot slot = EquipSlot::None;
-    if (argc >= 2) {
-        // lmb/rmb — имена рук (two-hands.md); weapon/tool — легаси-алиасы
-        // тех же адресов (Tool-СЛОТ убит, байт стал ПКМ-рукой).
-        if (text_eq(argv[1], "weapon") || text_eq(argv[1], "lmb"))
-            slot = EquipSlot::Weapon;
-        else if (text_eq(argv[1], "armor")) slot = EquipSlot::Armor;
-        else if (text_eq(argv[1], "tool") || text_eq(argv[1], "rmb"))
-            slot = EquipSlot::Tool;
-    }
+    const EquipSlot slot = argc >= 2 ? slot_word(argv[1]) : EquipSlot::None;
     if (slot == EquipSlot::None) {
-        put(out, cap, "usage: unequip <lmb|rmb|armor>");
+        put(out, cap, "usage: unequip <lmb|rmb|data/equip_slots.csv id>");
         return false;
     }
     Equipped& eq = ctx.ecs->get_or_emplace<Equipped>(ctx.player);
@@ -1468,13 +1472,19 @@ bool cmd_gear(ConsoleContext& ctx, int, const char* const*, char* out,
     const Equipped* eq = ctx.ecs->try_get<Equipped>(ctx.player);
     const Equipped none{};
     if (!eq) eq = &none;
-    const ItemId w = equipped_item(inv, *eq, EquipSlot::Weapon);
-    const ItemId a = equipped_item(inv, *eq, EquipSlot::Armor);
-    // One line of decisions, then every wearable slot — the number printed in
-    // brackets is exactly the argument `equip` takes.
-    int n = std::snprintf(out, cap, "weapon: %s | armor: %s |",
-                          w != kInvalidItem ? item_name(w) : "fists",
-                          a != kInvalidItem ? item_name(a) : "none");
+    int n = 0;
+    for (std::size_t r = 0; r < kEquipSlotCount && n >= 0 && static_cast<std::size_t>(n) < cap;
+         ++r) {
+        const EquipSlot slot = slot_of_row(r);
+        const ItemId it = equipped_item(inv, *eq, slot);
+        const char* lamp = !item_lights(it)                          ? ""
+                           : (eq->off & slot_bit(slot)) != 0          ? " (погашен)"
+                           : equipped_intact_index(inv, *eq, slot) < 0 ? " (разбит)"
+                                                                       : " (горит)";
+        const char* empty = kEquipSlotDefs[r].role == FormRole::Arm ? "fists" : "none";
+        n += std::snprintf(out + n, cap - static_cast<std::size_t>(n), "%s: %s%s | ",
+                           kEquipSlotIds[r], it != kInvalidItem ? item_name(it) : empty, lamp);
+    }
     for (int i = 0; i < kInvSlots && n > 0 && static_cast<std::size_t>(n) < cap;
          ++i) {
         const ItemSlot& s = inv.slots[i];
@@ -1482,7 +1492,7 @@ bool cmd_gear(ConsoleContext& ctx, int, const char* const*, char* out,
         if (item_def(s.item).equipSlot ==
             static_cast<std::uint8_t>(EquipSlot::None)) continue;
         n += std::snprintf(out + n, cap - static_cast<std::size_t>(n),
-                           " [%d]=%s", i, item_name(s.item));
+                           "[%d]=%s ", i, item_name(s.item));
     }
     return true;
 }
@@ -2378,10 +2388,10 @@ bool console_register_defaults(Console& con) {
     ok &= con.add({"gear", "gear",
                    "show equipped decisions and wearable inventory slots",
                    cmd_gear, nullptr});
-    ok &= con.add({"equip", "equip <item id|slot 0..63> [rmb]",
+    ok &= con.add({"equip", "equip <item id|slot 0..63> [lmb|rmb|<equip_slots.csv id>]",
                    "equip an item by id or inventory slot (see `gear`)",
                    cmd_equip, complete_item});
-    ok &= con.add({"unequip", "unequip <lmb|rmb|armor>",
+    ok &= con.add({"unequip", "unequip <lmb|rmb|<equip_slots.csv id>>",
                    "clear an equip decision back to fists/none",
                    cmd_unequip, nullptr});
     ok &= con.add({"spawn_test_ball", "spawn_test_ball",
