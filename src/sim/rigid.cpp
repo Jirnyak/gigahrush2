@@ -162,9 +162,6 @@ constexpr float kWakeV2 = (2.0f * kSleepV) * (2.0f * kSleepV);
 
 constexpr int kSuspendQuietTicks = kSleepAfter;
 
-// На порядок выше прироста падения за тик (9.8·0.008 ≈ 0.08 м/с): гасит дребезг, не удары
-constexpr float kBounceMinV = 0.8f;
-
 constexpr float kRollCrr = 0.03f;
 
 constexpr float kSpinDamp = 3.0f; // 1/с
@@ -555,7 +552,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                                           : vec3{0.0f, 0.0f, 0.0f},
                         rB, n, mu});
                 if (vn >= 0.0f) continue;
-                if (-vn > 4.0f) {
+                if (-vn > kBounceMinV) {
                     Impact& imA = reg.get_or_emplace<Impact>(ea);
                     if (-vn > imA.speed) imA.speed = -vn;
                     Impact& imB = reg.get_or_emplace<Impact>(eb);
@@ -658,7 +655,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 const vec3 vpP = vP.v + cross(rb.w, rcP);
                 const float vn = dot(vG.v - vpP, n);
                 if (vn >= 0.0f) continue;
-                if (-vn > 4.0f) {
+                if (-vn > kBounceMinV) {
                     Impact& imP = reg.get_or_emplace<Impact>(ep);
                     if (-vn > imP.speed) imP.speed = -vn;
                     Impact& imG = reg.get_or_emplace<Impact>(eg);
@@ -1393,7 +1390,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                                                   : vec3{0.0f, 0.0f, 0.0f},
                             sr, c.n, muPair});
                     if (vn >= 0.0f) continue;
-                    if (-vn > 4.0f) {
+                    if (-vn > kBounceMinV) {
                         Impact& im = reg.get_or_emplace<Impact>(e);
                         if (-vn > im.speed) im.speed = -vn;
                     }

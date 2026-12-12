@@ -32,6 +32,11 @@ struct Impact {
     float speed = 0.0f;
 };
 
+// Удар меряется ею, а не Velocity: ведение переписывает Velocity каждый тик, и упор в стену читался бы ударом
+struct CarriedVelocity {
+    vec3 v{0, 0, 0};
+};
+
 // Marks an entity as subject to the layer's gravity field.
 struct GravityAffected {
     float scale = 1.0f;   // multiplier on the gravity vector
@@ -204,6 +209,7 @@ GIGA_ROW(giga::Velocity);
 GIGA_ROW(giga::AABB);
 GIGA_ROW(giga::Mass);
 GIGA_ROW(giga::Impact);
+GIGA_ROW(giga::CarriedVelocity);
 GIGA_ROW(giga::GravityAffected);
 GIGA_ROW(giga::Jump);
 GIGA_ROW(giga::Climb);

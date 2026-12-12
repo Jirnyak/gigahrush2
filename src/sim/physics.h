@@ -33,6 +33,9 @@ bool solid_exit(const class World& world, const vec3& pos, const vec3& half,
 // Скин 1 см: свип после ступени проходит её верх, а тело на грани атома не тонет на волос
 inline constexpr float kContactSkin = 0.01f;
 
+// На порядок выше прироста падения за тик (9.8·0.008 ≈ 0.08 м/с): гасит дребезг, не удары
+inline constexpr float kBounceMinV = 0.8f;
+
 vec3 stand_centre(const class World& world, vec3 foot, vec3 half);
 
 inline constexpr int kNoSupportSub = -1;

@@ -338,6 +338,7 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                 vel.v = vec3{0.0f, 0.0f, 0.0f};
             }
             World& w = stack.layer(tr.layer);
+            CarriedVelocity& carried = reg.get_or_emplace<CarriedVelocity>(e);
 
             if (reg.all_of<NoClip>(e)) {
                 if (auto* g = reg.try_get<GravityAffected>(e))
@@ -346,6 +347,7 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                 tr.pos.x = wrapf(tr.pos.x, kWorldExtent);
                 tr.pos.y = wrapf(tr.pos.y, kWorldExtent);
                 tr.pos.z = wrapf(tr.pos.z, kWorldExtent);
+                carried.v = vel.v;
                 continue;
             }
 
@@ -368,6 +370,7 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                 }
                 tr.pos = wrap_pos(tr.pos, kWorldExtent);
                 vel.v = vec3{0.0f, 0.0f, 0.0f}; // в тверди падение копилось бы и выстрелило телом на выходе
+                carried.v = vel.v;
                 continue;
             }
 
@@ -478,11 +481,17 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
             const bool hitY = hitAxis[1];
             const bool hitZ = hitAxis[2];
             {
-                const float kx = hitX ? vel.v.x : 0.0f;
-                const float ky = hitY ? vel.v.y : 0.0f;
-                const float kz = hitZ ? vel.v.z : 0.0f;
-                const float killed = std::sqrt(kx * kx + ky * ky + kz * kz);
-                if (killed > 4.0f) {
+                float killed2 = 0.0f;
+                for (int c = 0; c < 3; ++c) {
+                    if (!hitAxis[c]) continue;
+                    const float now = axis_of(vel.v, c);
+                    const float was = axis_of(carried.v, c);
+                    if (!(now * was > 0.0f)) continue;
+                    const float k = std::min(std::fabs(now), std::fabs(was));
+                    killed2 += k * k;
+                }
+                const float killed = std::sqrt(killed2);
+                if (killed > kBounceMinV) {
                     Impact& im = reg.get_or_emplace<Impact>(e);
                     if (killed > im.speed) im.speed = killed;
                 }
@@ -527,7 +536,7 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
             tr.pos.x = wrapf(tr.pos.x, kWorldExtent);
             tr.pos.y = wrapf(tr.pos.y, kWorldExtent);
             tr.pos.z = wrapf(tr.pos.z, kWorldExtent);
-
+            carried.v = vel.v;
         }
     }
     return nonFinite;
