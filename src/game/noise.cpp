@@ -1,5 +1,7 @@
 #include "game/noise.h"
 
+#include <cmath>
+
 namespace giga::game {
 
 std::uint32_t noise_publish(NoiseField& field, LayerId layer, const vec3& pos,
@@ -97,6 +99,14 @@ NoiseProfile sound_noise(SoundRow r) {
     p.levelDb = snd.levelDb;
     p.ttlMs = snd.lifeMs;
     p.sound = r;
+    return p;
+}
+
+NoiseProfile sound_noise_energy(SoundRow r, float joules) {
+    NoiseProfile p = sound_noise(r);
+    const float refJ = sound_def(r).refJ;
+    p.levelDb = refJ > 0.0f && joules > 0.0f ? p.levelDb + 10.0f * std::log10(joules / refJ)
+                                             : 0.0f;
     return p;
 }
 

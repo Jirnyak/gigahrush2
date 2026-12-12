@@ -760,7 +760,14 @@ std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
             detonate(reg, pool, stack, layer, b.at, charge_dmg(b.explosiveG),
                      charge_radius_m(b.explosiveG), b.src,
                      static_cast<DamageChannel>(b.ch), tick, seed, carves,
-                     particles, noise);
+                     particles);
+            if (noise != nullptr && b.fillMatId < kMaterialStepCount)
+                noise_publish(*noise, layer, b.at,
+                              sound_noise_energy(kMaterialBlast[b.fillMatId],
+                                                 static_cast<float>(b.explosiveG) *
+                                                     kTntJoulePerGram),
+                              noise_actor_token(
+                                  static_cast<std::uint32_t>(entt::to_integral(b.src))));
             const CellType prod =
                 b.fillAtoms > 0 && b.fillMatId != 0
                     ? material_blast_product(b.fillMatId)
@@ -795,7 +802,7 @@ bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
               const vec3& at, std::int16_t dmg, float radiusM, Entity source,
               DamageChannel channel, std::uint64_t tick,
               std::uint32_t seedSalt, CarveProposalQueue* carves,
-              ParticleBurstQueue* particles, NoiseField* noise) {
+              ParticleBurstQueue* particles) {
     if (!stack.valid(layer) || radiusM <= 0.0f) return false;
     const MacroGrid& grid = stack.layer(layer).grid();
     const float R = radiusM;
@@ -905,10 +912,6 @@ bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
             landed = true;
         }
     }
-    if (noise)
-        noise_publish(*noise, layer, at, sound_noise(SoundRow::Blast),
-                      noise_actor_token(
-                          static_cast<std::uint32_t>(entt::to_integral(source))));
     if (particles) {
         const std::uint32_t pseed =
             static_cast<std::uint32_t>(tick) ^ seedSalt;

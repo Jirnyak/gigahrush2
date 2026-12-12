@@ -78,8 +78,8 @@ inline constexpr SoundDef kSoundDefs[kSoundCount] = {
     {"shot_shell", 134.0f, 2800u, 1u, 2u, {"shots/shell_one_01.wav", "shots/shell_one_02.wav"}, 90.0f, 1.0f, 0.174f, 40.0f, 180u, 0.0f, 0.0f, 0.0f, 2u, {{1.0f, 0.24f, 80.0f}, {2.0f, 0.36f, 3.0f}}},
     // weapon_fire: залп двух стволов 12/70 разом (в файле два удара): два заряда по 2.0 г — 125 + 10·lg(4.0/0.25) = 137 дБ; механики залпа нет, строка впрок
     {"shot_doublebarrel", 137.0f, 2800u, 1u, 2u, {"shots/shell_double_01.wav", "shots/shell_double_02.wav"}, 90.0f, 1.0f, 0.174f, 40.0f, 180u, 0.0f, 0.0f, 0.0f, 2u, {{1.0f, 0.24f, 80.0f}, {2.0f, 0.36f, 3.0f}}},
-    // explosion: РГД-5 (110 г ТНТ): 174 дБ пика на 5 м по Кинни — Грэму, энергия за 100 мс назад к 1 м по 1/r (ударная волна у заряда не 1/r)
-    {"blast", 158.0f, 4000u, 8u, 0u, {}, 80.0f, 0.44f, 0.35f, 180.0f, 550u, 0.0f, 0.0f, 0.0f, 1u, {{1.0f, 0.7f, 250.0f}}},
+    // explosion: РГД-5 (110 г ТНТ): 174 дБ пика на 5 м по Кинни — Грэму, энергия за 100 мс назад к 1 м по 1/r (ударная волна у заряда не 1/r); ref_j — энергия 110 г ТНТ, 110 · 4184 Дж/г; другой заряд — 10·lg энергии, как выстрел от пороха
+    {"blast", 158.0f, 4000u, 8u, 0u, {}, 80.0f, 0.44f, 0.35f, 180.0f, 550u, 0.0f, 0.0f, 460240.0f, 1u, {{1.0f, 0.7f, 250.0f}}},
     // footstep: шаг в обуви по бетону: оценка 50–70 дБА на 1 м, крадучись ~45, бег ~70; груз тела растит давление множителем
     {"step_concrete", 60.0f, 400u, 3u, 12u, {"steps/concrete_01.wav", "steps/concrete_02.wav", "steps/concrete_03.wav", "steps/concrete_04.wav", "steps/concrete_05.wav", "steps/concrete_06.wav", "steps/concrete_07.wav", "steps/concrete_08.wav", "steps/concrete_09.wav", "steps/concrete_10.wav", "steps/concrete_11.wav", "steps/concrete_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 0.0f, 1u, {{1.0f, 0.1f, 8.0f}}},
     // footstep: шаг в обуви по асфальту: та же оценка 50–70 дБА на 1 м, что у бетона; покрытие звучит файлом
@@ -312,6 +312,98 @@ inline constexpr SoundRow kMaterialImpact[kMaterialStepCount] = {
     SoundRow::BodyFall,  // rubble_asbestos_slate
     SoundRow::BodyFall,  // rubble_white_ceramic_tile
     SoundRow::BodyFall,  // rubble_wallpaper
+};
+
+inline constexpr SoundRow kMaterialBlast[kMaterialStepCount] = {
+    SoundRow::Count,  // air
+    SoundRow::Count,  // concrete
+    SoundRow::Count,  // soil
+    SoundRow::Count,  // water
+    SoundRow::Count,  // slab_tan
+    SoundRow::Count,  // door
+    SoundRow::Count,  // hub_pad
+    SoundRow::Count,  // plaster
+    SoundRow::Count,  // parquet
+    SoundRow::Count,  // shop_shutter
+    SoundRow::Count,  // lino
+    SoundRow::Count,  // factory_wall
+    SoundRow::Count,  // tread
+    SoundRow::Count,  // rust
+    SoundRow::Count,  // rubble
+    SoundRow::Count,  // pipe_metal
+    SoundRow::Count,  // neon_tube
+    SoundRow::Count,  // glass
+    SoundRow::Count,  // toxic_gas
+    SoundRow::Count,  // asphalt
+    SoundRow::Count,  // door_steel
+    SoundRow::Count,  // door_hermetic
+    SoundRow::Count,  // urine
+    SoundRow::Count,  // acid
+    SoundRow::Count,  // smoke
+    SoundRow::Count,  // blood
+    SoundRow::Count,  // fire
+    SoundRow::Blast,  // fuel
+    SoundRow::Blast,  // tnt
+    SoundRow::Count,  // wood
+    SoundRow::Count,  // fabric
+    SoundRow::Count,  // ceramic
+    SoundRow::Count,  // plastic
+    SoundRow::Count,  // tin
+    SoundRow::Blast,  // methane
+    SoundRow::Count,  // alcohol
+    SoundRow::Count,  // napalm
+    SoundRow::Count,  // flesh
+    SoundRow::Count,  // rubber
+    SoundRow::Count,  // skin
+    SoundRow::Count,  // brick
+    SoundRow::Count,  // terrazzo
+    SoundRow::Count,  // dirty_concrete
+    SoundRow::Count,  // ceramic_tile
+    SoundRow::Count,  // burlap
+    SoundRow::Count,  // painted_concrete
+    SoundRow::Count,  // painted_wood
+    SoundRow::Count,  // rubber_floor
+    SoundRow::Count,  // asbestos_slate
+    SoundRow::Count,  // white_ceramic_tile
+    SoundRow::Count,  // wallpaper
+    SoundRow::Count,  // rubble_concrete
+    SoundRow::Count,  // rubble_soil
+    SoundRow::Count,  // rubble_slab_tan
+    SoundRow::Count,  // rubble_door
+    SoundRow::Count,  // rubble_hub_pad
+    SoundRow::Count,  // rubble_plaster
+    SoundRow::Count,  // rubble_parquet
+    SoundRow::Count,  // rubble_shop_shutter
+    SoundRow::Count,  // rubble_lino
+    SoundRow::Count,  // rubble_factory_wall
+    SoundRow::Count,  // rubble_tread
+    SoundRow::Count,  // rubble_rust
+    SoundRow::Count,  // rubble_pipe_metal
+    SoundRow::Count,  // rubble_neon_tube
+    SoundRow::Count,  // rubble_glass
+    SoundRow::Count,  // rubble_asphalt
+    SoundRow::Count,  // rubble_door_steel
+    SoundRow::Count,  // rubble_door_hermetic
+    SoundRow::Blast,  // rubble_tnt
+    SoundRow::Count,  // rubble_wood
+    SoundRow::Count,  // rubble_fabric
+    SoundRow::Count,  // rubble_ceramic
+    SoundRow::Count,  // rubble_plastic
+    SoundRow::Count,  // rubble_tin
+    SoundRow::Count,  // rubble_flesh
+    SoundRow::Count,  // rubble_rubber
+    SoundRow::Count,  // rubble_skin
+    SoundRow::Count,  // rubble_brick
+    SoundRow::Count,  // rubble_terrazzo
+    SoundRow::Count,  // rubble_dirty_concrete
+    SoundRow::Count,  // rubble_ceramic_tile
+    SoundRow::Count,  // rubble_burlap
+    SoundRow::Count,  // rubble_painted_concrete
+    SoundRow::Count,  // rubble_painted_wood
+    SoundRow::Count,  // rubble_rubber_floor
+    SoundRow::Count,  // rubble_asbestos_slate
+    SoundRow::Count,  // rubble_white_ceramic_tile
+    SoundRow::Count,  // rubble_wallpaper
 };
 
 } // namespace giga::game

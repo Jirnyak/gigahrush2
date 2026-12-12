@@ -292,8 +292,7 @@ bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
               const vec3& at, std::int16_t dmg, float radiusM, Entity source,
               DamageChannel channel, std::uint64_t tick,
               std::uint32_t seedSalt, CarveProposalQueue* carves = nullptr,
-              ParticleBurstQueue* particles = nullptr,
-              NoiseField* noise = nullptr);
+              ParticleBurstQueue* particles = nullptr);
 
 std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
                           LayerId layer, std::uint64_t tick,

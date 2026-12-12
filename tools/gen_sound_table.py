@@ -53,6 +53,9 @@ footstep. У каждого твёрдого вещества он обязан 
 имя строки с `ref_j`. У твёрдого обязателен, у текучего пуст (сквозь текучее тело не
 бьётся). Генератор пишет `kMaterialImpact` так же, как `kMaterialStep`.
 
+Взрыв называет вещество-наполнитель: столбец `blast_sound` — имя строки с `ref_j`. У
+вещества с `blast_g_per_kg` > 0 обязателен, у прочих пуст. Таблица — `kMaterialBlast`.
+
     python tools/gen_sound_table.py
 """
 import csv
@@ -234,6 +237,7 @@ def main():
         mats = list(csv.DictReader(fh))
     steps = []
     impacts = []
+    blasts = []
     for i, m in enumerate(mats):
         name = m["name"].strip()
         if int(m["id"]) != i:
@@ -241,6 +245,23 @@ def main():
                 % (i, name, m["id"]))
         step = (m.get("step") or "").strip()
         impact = (m.get("impact") or "").strip()
+        blast = (m.get("blast_sound") or "").strip()
+        try:
+            explosive = float(m["blast_g_per_kg"] or 0) > 0.0
+        except ValueError:
+            die("materials.csv %s: blast_g_per_kg must be a number" % name)
+        if not explosive:
+            if blast:
+                die("materials.csv %s: blast_sound %r without blast_g_per_kg — нечему взрываться"
+                    % (name, blast))
+            blasts.append((name, None))
+        else:
+            if blast not in row_of:
+                die("materials.csv %s: explosive needs blast_sound — the name of a sounds.csv row, got %r"
+                    % (name, blast))
+            if row_of[blast][9] <= 0.0:
+                die("materials.csv %s: blast_sound %r has no ref_j" % (name, blast))
+            blasts.append((name, row_of[blast][1]))
         if m["phase"].strip() != "solid":
             if step:
                 die("materials.csv %s: phase %s names step %r — подошве не на что встать"
@@ -340,6 +361,10 @@ inline const SoundDef& sound_def(SoundRow r) {
         fh.write("};\n\n")
         fh.write("inline constexpr SoundRow kMaterialImpact[kMaterialStepCount] = {\n")
         for name, enum in impacts:
+            fh.write("    SoundRow::%s,  // %s\n" % (enum or "Count", name))
+        fh.write("};\n\n")
+        fh.write("inline constexpr SoundRow kMaterialBlast[kMaterialStepCount] = {\n")
+        for name, enum in blasts:
             fh.write("    SoundRow::%s,  // %s\n" % (enum or "Count", name))
         fh.write("""};
 

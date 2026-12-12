@@ -87,11 +87,7 @@ std::uint32_t impact_sound(Registry& reg, NoiseField& noise,
         }
         if (loudest == entt::null) continue;
         const Impact& im = reg.get<const Impact>(loudest);
-        const SoundRow row = kMaterialImpact[im.mat];
-        const SoundDef& def = sound_def(row);
-        if (!(def.refJ > 0.0f)) continue;
-        NoiseProfile np = sound_noise(row);
-        np.levelDb = def.levelDb + 10.0f * std::log10(energy / def.refJ);
+        const NoiseProfile np = sound_noise_energy(kMaterialImpact[im.mat], energy);
         if (!(np.levelDb > kHearingFloorDb)) continue;
         const Transform* tr = reg.try_get<const Transform>(loudest);
         if (tr == nullptr) continue;

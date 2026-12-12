@@ -281,9 +281,11 @@
 >         внесённой скорости (`CarriedVelocity`), `kBounceMinV` в `sim/physics.h` вместо голых 4 м/с;
 >         этаж 6 — отчёты тел > 4 м/с 78–84 тыс. → 2.4–2.6 тыс. за 2500 тиков. ✓ (в): удар звучит
 >         строкой вещества (`materials.csv:impact`, `sounds.csv:ref_j`), живое тело — энергией урона
->         (сверх `kImpactFreeSpeed`), `BodyFall` при смерти снят; этаж 6 — ~16 звуков/с. Осталось:
->         (г) `blast_sound` и Кинни — Грэм. Замерные патчи вне дерева — `/tmp/gh2-bmeasure/measure.py
->         <дерево>` (`[mera]`) и `zvudar.py <дерево>` (`[zvudar]`);
+>         (сверх `kImpactFreeSpeed`), `BodyFall` при смерти снят; этаж 6 — ~16 звуков/с. ✓ (г): взрыв
+>         называет строку веществом-наполнителем (`materials.csv:blast_sound`), громкость из энергии
+>         заряда той же дверью `sound_noise_energy`. Из шести мест ЗВ-Н в коде остались `Door`,
+>         `CrateOpen`, `CorpseSearch` — ждут носителя окна (п.2). Замерные патчи вне дерева —
+>         `/tmp/gh2-bmeasure/measure.py <дерево>` (`[mera]`) и `zvudar.py <дерево>` (`[zvudar]`);
 >      2. носитель окна вместо `item` в `sound_cues.csv` (п.2) — стык с В (`action.h` — её файл);
 >      3. ЗВ5б–в — хвост по узлу `SoundField`, Сэбин, `absorb_e3` вместе с 38 строками `rubble_*`
 >         (п.3; до правки `materials.csv` — сообщение линии А);

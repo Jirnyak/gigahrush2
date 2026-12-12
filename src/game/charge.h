@@ -12,6 +12,9 @@ namespace giga::game {
 inline constexpr float kChargeDmgPerGram = 90.0f / 60.0f;
 inline constexpr float kChargeRadiusMPerSqrtG = 5.0f / 7.7459667f; // 5 м/√60 г
 
+// тонна ТНТ по определению — 4.184 ГДж
+inline constexpr float kTntJoulePerGram = 4184.0f;
+
 inline std::int16_t charge_dmg(std::uint16_t explosiveG) {
     const float raw =
         static_cast<float>(explosiveG) * kChargeDmgPerGram + 0.5f;
