@@ -62,63 +62,64 @@ struct SoundDef {
     std::uint16_t lenMs;
     float pitchVar;
     float levelVarDb;
+    float refJ;
     std::uint8_t partialCount;
     SoundPartial partial[kSoundPartialMax];
 };
 
 inline constexpr SoundDef kSoundDefs[kSoundCount] = {
     // weapon_fire: выстрел ПМ 9×18: пик 158–159 дБ на 1 м сбоку от дульного среза (два замера), энергия за 100 мс ≈ пик − 33 дБА; калибры — своими строками
-    {"shot", 125.0f, 2800u, 1u, 4u, {"shots/9x18_01.wav", "shots/9x18_02.wav", "shots/9x18_03.wav", "shots/9x18_04.wav"}, 90.0f, 1.0f, 0.174f, 40.0f, 180u, 0.0f, 0.0f, 2u, {{1.0f, 0.24f, 80.0f}, {2.0f, 0.36f, 3.0f}}},
+    {"shot", 125.0f, 2800u, 1u, 4u, {"shots/9x18_01.wav", "shots/9x18_02.wav", "shots/9x18_03.wav", "shots/9x18_04.wav"}, 90.0f, 1.0f, 0.174f, 40.0f, 180u, 0.0f, 0.0f, 0.0f, 2u, {{1.0f, 0.24f, 80.0f}, {2.0f, 0.36f, 3.0f}}},
     // weapon_fire: выстрел 7.62×39 (АК): заряд пороха 1.6 г против 0.25 г у ПМ — энергия дульной волны пропорциональна заряду, 125 + 10·lg(1.6/0.25) = 133 дБ
-    {"shot_762x39", 133.0f, 2800u, 1u, 7u, {"shots/762x39_01.wav", "shots/762x39_02.wav", "shots/762x39_03.wav", "shots/762x39_04.wav", "shots/762x39_05.wav", "shots/762x39_06.wav", "shots/762x39_07.wav"}, 90.0f, 1.0f, 0.174f, 40.0f, 180u, 0.0f, 0.0f, 2u, {{1.0f, 0.24f, 80.0f}, {2.0f, 0.36f, 3.0f}}},
+    {"shot_762x39", 133.0f, 2800u, 1u, 7u, {"shots/762x39_01.wav", "shots/762x39_02.wav", "shots/762x39_03.wav", "shots/762x39_04.wav", "shots/762x39_05.wav", "shots/762x39_06.wav", "shots/762x39_07.wav"}, 90.0f, 1.0f, 0.174f, 40.0f, 180u, 0.0f, 0.0f, 0.0f, 2u, {{1.0f, 0.24f, 80.0f}, {2.0f, 0.36f, 3.0f}}},
     // weapon_fire: выстрел 7.62×54R (винтовка): заряд 3.1 г — 125 + 10·lg(3.1/0.25) = 136 дБ
-    {"shot_762x54r", 136.0f, 2800u, 1u, 3u, {"shots/762x54r_01.wav", "shots/762x54r_02.wav", "shots/762x54r_03.wav"}, 90.0f, 1.0f, 0.174f, 40.0f, 180u, 0.0f, 0.0f, 2u, {{1.0f, 0.24f, 80.0f}, {2.0f, 0.36f, 3.0f}}},
+    {"shot_762x54r", 136.0f, 2800u, 1u, 3u, {"shots/762x54r_01.wav", "shots/762x54r_02.wav", "shots/762x54r_03.wav"}, 90.0f, 1.0f, 0.174f, 40.0f, 180u, 0.0f, 0.0f, 0.0f, 2u, {{1.0f, 0.24f, 80.0f}, {2.0f, 0.36f, 3.0f}}},
     // weapon_fire: выстрел дробью 12/70 из одного ствола: заряд пороха 2.0 г — 125 + 10·lg(2.0/0.25) = 134 дБ
-    {"shot_shell", 134.0f, 2800u, 1u, 2u, {"shots/shell_one_01.wav", "shots/shell_one_02.wav"}, 90.0f, 1.0f, 0.174f, 40.0f, 180u, 0.0f, 0.0f, 2u, {{1.0f, 0.24f, 80.0f}, {2.0f, 0.36f, 3.0f}}},
+    {"shot_shell", 134.0f, 2800u, 1u, 2u, {"shots/shell_one_01.wav", "shots/shell_one_02.wav"}, 90.0f, 1.0f, 0.174f, 40.0f, 180u, 0.0f, 0.0f, 0.0f, 2u, {{1.0f, 0.24f, 80.0f}, {2.0f, 0.36f, 3.0f}}},
     // weapon_fire: залп двух стволов 12/70 разом (в файле два удара): два заряда по 2.0 г — 125 + 10·lg(4.0/0.25) = 137 дБ; механики залпа нет, строка впрок
-    {"shot_doublebarrel", 137.0f, 2800u, 1u, 2u, {"shots/shell_double_01.wav", "shots/shell_double_02.wav"}, 90.0f, 1.0f, 0.174f, 40.0f, 180u, 0.0f, 0.0f, 2u, {{1.0f, 0.24f, 80.0f}, {2.0f, 0.36f, 3.0f}}},
+    {"shot_doublebarrel", 137.0f, 2800u, 1u, 2u, {"shots/shell_double_01.wav", "shots/shell_double_02.wav"}, 90.0f, 1.0f, 0.174f, 40.0f, 180u, 0.0f, 0.0f, 0.0f, 2u, {{1.0f, 0.24f, 80.0f}, {2.0f, 0.36f, 3.0f}}},
     // explosion: РГД-5 (110 г ТНТ): 174 дБ пика на 5 м по Кинни — Грэму, энергия за 100 мс назад к 1 м по 1/r (ударная волна у заряда не 1/r)
-    {"blast", 158.0f, 4000u, 8u, 0u, {}, 80.0f, 0.44f, 0.35f, 180.0f, 550u, 0.0f, 0.0f, 1u, {{1.0f, 0.7f, 250.0f}}},
+    {"blast", 158.0f, 4000u, 8u, 0u, {}, 80.0f, 0.44f, 0.35f, 180.0f, 550u, 0.0f, 0.0f, 0.0f, 1u, {{1.0f, 0.7f, 250.0f}}},
     // footstep: шаг в обуви по бетону: оценка 50–70 дБА на 1 м, крадучись ~45, бег ~70; груз тела растит давление множителем
-    {"step_concrete", 60.0f, 400u, 3u, 12u, {"steps/concrete_01.wav", "steps/concrete_02.wav", "steps/concrete_03.wav", "steps/concrete_04.wav", "steps/concrete_05.wav", "steps/concrete_06.wav", "steps/concrete_07.wav", "steps/concrete_08.wav", "steps/concrete_09.wav", "steps/concrete_10.wav", "steps/concrete_11.wav", "steps/concrete_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 1u, {{1.0f, 0.1f, 8.0f}}},
+    {"step_concrete", 60.0f, 400u, 3u, 12u, {"steps/concrete_01.wav", "steps/concrete_02.wav", "steps/concrete_03.wav", "steps/concrete_04.wav", "steps/concrete_05.wav", "steps/concrete_06.wav", "steps/concrete_07.wav", "steps/concrete_08.wav", "steps/concrete_09.wav", "steps/concrete_10.wav", "steps/concrete_11.wav", "steps/concrete_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 0.0f, 1u, {{1.0f, 0.1f, 8.0f}}},
     // footstep: шаг в обуви по асфальту: та же оценка 50–70 дБА на 1 м, что у бетона; покрытие звучит файлом
-    {"step_asphalt", 60.0f, 400u, 3u, 12u, {"steps/asphalt_01.wav", "steps/asphalt_02.wav", "steps/asphalt_03.wav", "steps/asphalt_04.wav", "steps/asphalt_05.wav", "steps/asphalt_06.wav", "steps/asphalt_07.wav", "steps/asphalt_08.wav", "steps/asphalt_09.wav", "steps/asphalt_10.wav", "steps/asphalt_11.wav", "steps/asphalt_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 1u, {{1.0f, 0.1f, 8.0f}}},
+    {"step_asphalt", 60.0f, 400u, 3u, 12u, {"steps/asphalt_01.wav", "steps/asphalt_02.wav", "steps/asphalt_03.wav", "steps/asphalt_04.wav", "steps/asphalt_05.wav", "steps/asphalt_06.wav", "steps/asphalt_07.wav", "steps/asphalt_08.wav", "steps/asphalt_09.wav", "steps/asphalt_10.wav", "steps/asphalt_11.wav", "steps/asphalt_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 0.0f, 1u, {{1.0f, 0.1f, 8.0f}}},
     // footstep: шаг в обуви по паркету: та же оценка 50–70 дБА на 1 м, что у бетона; покрытие звучит файлом
-    {"step_parquet", 60.0f, 400u, 3u, 12u, {"steps/parquet_01.wav", "steps/parquet_02.wav", "steps/parquet_03.wav", "steps/parquet_04.wav", "steps/parquet_05.wav", "steps/parquet_06.wav", "steps/parquet_07.wav", "steps/parquet_08.wav", "steps/parquet_09.wav", "steps/parquet_10.wav", "steps/parquet_11.wav", "steps/parquet_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 1u, {{1.0f, 0.1f, 8.0f}}},
+    {"step_parquet", 60.0f, 400u, 3u, 12u, {"steps/parquet_01.wav", "steps/parquet_02.wav", "steps/parquet_03.wav", "steps/parquet_04.wav", "steps/parquet_05.wav", "steps/parquet_06.wav", "steps/parquet_07.wav", "steps/parquet_08.wav", "steps/parquet_09.wav", "steps/parquet_10.wav", "steps/parquet_11.wav", "steps/parquet_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 0.0f, 1u, {{1.0f, 0.1f, 8.0f}}},
     // footstep: шаг в обуви по доскам: та же оценка 50–70 дБА на 1 м, что у бетона; покрытие звучит файлом
-    {"step_wood", 60.0f, 400u, 3u, 12u, {"steps/wood_01.wav", "steps/wood_02.wav", "steps/wood_03.wav", "steps/wood_04.wav", "steps/wood_05.wav", "steps/wood_06.wav", "steps/wood_07.wav", "steps/wood_08.wav", "steps/wood_09.wav", "steps/wood_10.wav", "steps/wood_11.wav", "steps/wood_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 1u, {{1.0f, 0.1f, 8.0f}}},
+    {"step_wood", 60.0f, 400u, 3u, 12u, {"steps/wood_01.wav", "steps/wood_02.wav", "steps/wood_03.wav", "steps/wood_04.wav", "steps/wood_05.wav", "steps/wood_06.wav", "steps/wood_07.wav", "steps/wood_08.wav", "steps/wood_09.wav", "steps/wood_10.wav", "steps/wood_11.wav", "steps/wood_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 0.0f, 1u, {{1.0f, 0.1f, 8.0f}}},
     // footstep: шаг по линолеуму и резине: 12 дублей в data/sounds/steps/
-    {"step_lino", 60.0f, 400u, 3u, 12u, {"steps/lino_01.wav", "steps/lino_02.wav", "steps/lino_03.wav", "steps/lino_04.wav", "steps/lino_05.wav", "steps/lino_06.wav", "steps/lino_07.wav", "steps/lino_08.wav", "steps/lino_09.wav", "steps/lino_10.wav", "steps/lino_11.wav", "steps/lino_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 1u, {{1.0f, 0.1f, 8.0f}}},
+    {"step_lino", 60.0f, 400u, 3u, 12u, {"steps/lino_01.wav", "steps/lino_02.wav", "steps/lino_03.wav", "steps/lino_04.wav", "steps/lino_05.wav", "steps/lino_06.wav", "steps/lino_07.wav", "steps/lino_08.wav", "steps/lino_09.wav", "steps/lino_10.wav", "steps/lino_11.wav", "steps/lino_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 0.0f, 1u, {{1.0f, 0.1f, 8.0f}}},
     // footstep: шаг по металлическому настилу и стали: 12 дублей в data/sounds/steps/
-    {"step_tread", 60.0f, 400u, 3u, 12u, {"steps/tread_01.wav", "steps/tread_02.wav", "steps/tread_03.wav", "steps/tread_04.wav", "steps/tread_05.wav", "steps/tread_06.wav", "steps/tread_07.wav", "steps/tread_08.wav", "steps/tread_09.wav", "steps/tread_10.wav", "steps/tread_11.wav", "steps/tread_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 1u, {{1.0f, 0.1f, 8.0f}}},
+    {"step_tread", 60.0f, 400u, 3u, 12u, {"steps/tread_01.wav", "steps/tread_02.wav", "steps/tread_03.wav", "steps/tread_04.wav", "steps/tread_05.wav", "steps/tread_06.wav", "steps/tread_07.wav", "steps/tread_08.wav", "steps/tread_09.wav", "steps/tread_10.wav", "steps/tread_11.wav", "steps/tread_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 0.0f, 1u, {{1.0f, 0.1f, 8.0f}}},
     // footstep: шаг по грунту и земле: 12 дублей в data/sounds/steps/
-    {"step_soil", 60.0f, 400u, 3u, 12u, {"steps/soil_01.wav", "steps/soil_02.wav", "steps/soil_03.wav", "steps/soil_04.wav", "steps/soil_05.wav", "steps/soil_06.wav", "steps/soil_07.wav", "steps/soil_08.wav", "steps/soil_09.wav", "steps/soil_10.wav", "steps/soil_11.wav", "steps/soil_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 1u, {{1.0f, 0.1f, 8.0f}}},
+    {"step_soil", 60.0f, 400u, 3u, 12u, {"steps/soil_01.wav", "steps/soil_02.wav", "steps/soil_03.wav", "steps/soil_04.wav", "steps/soil_05.wav", "steps/soil_06.wav", "steps/soil_07.wav", "steps/soil_08.wav", "steps/soil_09.wav", "steps/soil_10.wav", "steps/soil_11.wav", "steps/soil_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 0.0f, 1u, {{1.0f, 0.1f, 8.0f}}},
     // footstep: шаг по завалу и битому мусору: 12 дублей в data/sounds/steps/
-    {"step_rubble", 60.0f, 400u, 3u, 12u, {"steps/rubble_01.wav", "steps/rubble_02.wav", "steps/rubble_03.wav", "steps/rubble_04.wav", "steps/rubble_05.wav", "steps/rubble_06.wav", "steps/rubble_07.wav", "steps/rubble_08.wav", "steps/rubble_09.wav", "steps/rubble_10.wav", "steps/rubble_11.wav", "steps/rubble_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 1u, {{1.0f, 0.1f, 8.0f}}},
+    {"step_rubble", 60.0f, 400u, 3u, 12u, {"steps/rubble_01.wav", "steps/rubble_02.wav", "steps/rubble_03.wav", "steps/rubble_04.wav", "steps/rubble_05.wav", "steps/rubble_06.wav", "steps/rubble_07.wav", "steps/rubble_08.wav", "steps/rubble_09.wav", "steps/rubble_10.wav", "steps/rubble_11.wav", "steps/rubble_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 0.0f, 1u, {{1.0f, 0.1f, 8.0f}}},
     // footstep: шаг по стеклу: 12 дублей в data/sounds/steps/
-    {"step_glass", 60.0f, 400u, 3u, 12u, {"steps/glass_01.wav", "steps/glass_02.wav", "steps/glass_03.wav", "steps/glass_04.wav", "steps/glass_05.wav", "steps/glass_06.wav", "steps/glass_07.wav", "steps/glass_08.wav", "steps/glass_09.wav", "steps/glass_10.wav", "steps/glass_11.wav", "steps/glass_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 1u, {{1.0f, 0.1f, 8.0f}}},
+    {"step_glass", 60.0f, 400u, 3u, 12u, {"steps/glass_01.wav", "steps/glass_02.wav", "steps/glass_03.wav", "steps/glass_04.wav", "steps/glass_05.wav", "steps/glass_06.wav", "steps/glass_07.wav", "steps/glass_08.wav", "steps/glass_09.wav", "steps/glass_10.wav", "steps/glass_11.wav", "steps/glass_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 0.0f, 1u, {{1.0f, 0.1f, 8.0f}}},
     // footstep: шаг по воде / луже: 12 дублей в data/sounds/steps/ (жидкость пока не биндится в materials.csv)
-    {"step_water", 60.0f, 400u, 3u, 12u, {"steps/water_01.wav", "steps/water_02.wav", "steps/water_03.wav", "steps/water_04.wav", "steps/water_05.wav", "steps/water_06.wav", "steps/water_07.wav", "steps/water_08.wav", "steps/water_09.wav", "steps/water_10.wav", "steps/water_11.wav", "steps/water_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 1u, {{1.0f, 0.1f, 8.0f}}},
+    {"step_water", 60.0f, 400u, 3u, 12u, {"steps/water_01.wav", "steps/water_02.wav", "steps/water_03.wav", "steps/water_04.wav", "steps/water_05.wav", "steps/water_06.wav", "steps/water_07.wav", "steps/water_08.wav", "steps/water_09.wav", "steps/water_10.wav", "steps/water_11.wav", "steps/water_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 0.0f, 1u, {{1.0f, 0.1f, 8.0f}}},
     // door: дверь квартиры закрыли обычной рукой: оценка 77 дБА на 1 м (открыть ~60, хлопнуть ~90); рука тела или толпа
-    {"door", 77.0f, 1200u, 4u, 0u, {}, 780.0f, 1.0f, 0.088f, 150.0f, 280u, 0.0f, 0.0f, 1u, {{1.0f, 0.168f, 8.0f}}},
+    {"door", 77.0f, 1200u, 4u, 0u, {}, 780.0f, 1.0f, 0.088f, 150.0f, 280u, 0.0f, 0.0f, 0.0f, 1u, {{1.0f, 0.168f, 8.0f}}},
     // container: крышку ящика открыли: оценка 65 дБА на 1 м (уронить металлическую ~75)
-    {"crate_open", 65.0f, 2200u, 5u, 0u, {}, 400.0f, 2.5f, 0.0f, 0.0f, 160u, 0.0f, 0.0f, 2u, {{1.0f, 0.12f, 70.0f}, {3.5f, 0.24f, 6.0f}}},
-    // body: тело упало на бетон: оценка 75–95 дБА на 1 м по падению гири 40 кг (96–97 дБА на 2.5–3 м) — плоть излучает слабее стали
-    {"body_fall", 85.0f, 1600u, 6u, 0u, {}, 65.0f, 1.0f, 0.08f, 30.0f, 140u, 0.0f, 0.0f, 1u, {{1.0f, 0.26f, 45.0f}}},
+    {"crate_open", 65.0f, 2200u, 5u, 0u, {}, 400.0f, 2.5f, 0.0f, 0.0f, 160u, 0.0f, 0.0f, 0.0f, 2u, {{1.0f, 0.12f, 70.0f}, {3.5f, 0.24f, 6.0f}}},
+    // body: тело 70 кг оседает: центр масс падает на 1 м, E = 70·9.81·1 ≈ 690 Дж; на бетон 85 дБ на 1 м — оценка 75–95 дБА по падению гири 40 кг (96–97 дБА на 2.5–3 м), плоть излучает слабее стали
+    {"body_fall", 85.0f, 1600u, 6u, 0u, {}, 65.0f, 1.0f, 0.08f, 30.0f, 140u, 0.0f, 0.0f, 690.0f, 1u, {{1.0f, 0.26f, 45.0f}}},
     // body: ворошат одежду и сумку — обыск трупа и кража: оценка 40–55 дБА на 1 м
-    {"corpse_search", 45.0f, 600u, 6u, 0u, {}, 65.0f, 1.0f, 0.04f, 30.0f, 140u, 0.0f, 0.0f, 1u, {{1.0f, 0.13f, 45.0f}}},
+    {"corpse_search", 45.0f, 600u, 6u, 0u, {}, 65.0f, 1.0f, 0.04f, 30.0f, 140u, 0.0f, 0.0f, 0.0f, 1u, {{1.0f, 0.13f, 45.0f}}},
     // explosion: вырез сферы консолью — подрыв меньше гранаты
-    {"carve", 140.0f, 2200u, 8u, 0u, {}, 80.0f, 0.44f, 0.28f, 180.0f, 550u, 0.0f, 0.0f, 1u, {{1.0f, 0.56f, 250.0f}}},
+    {"carve", 140.0f, 2200u, 8u, 0u, {}, 80.0f, 0.44f, 0.28f, 180.0f, 550u, 0.0f, 0.0f, 0.0f, 1u, {{1.0f, 0.56f, 250.0f}}},
     // melee: магазин вынут — механика ствола по моменту окна (sound_cues.csv): оценка 55–75 дБА на 1 м
-    {"mag_out", 65.0f, 600u, 2u, 0u, {}, 1100.0f, 1.0f, 0.036f, 6.0f, 50u, 0.0f, 0.0f, 3u, {{1.0f, 0.07f, 9.0f}, {2.76f, 0.06f, 5.0f}, {5.4f, 0.03f, 3.0f}}},
+    {"mag_out", 65.0f, 600u, 2u, 0u, {}, 1100.0f, 1.0f, 0.036f, 6.0f, 50u, 0.0f, 0.0f, 0.0f, 3u, {{1.0f, 0.07f, 9.0f}, {2.76f, 0.06f, 5.0f}, {5.4f, 0.03f, 3.0f}}},
     // melee: магазин вставлен — глухой удар и защёлка: оценка 55–75 дБА на 1 м
-    {"mag_in", 65.0f, 600u, 2u, 0u, {}, 420.0f, 1.0f, 0.05f, 5.0f, 70u, 0.0f, 0.0f, 3u, {{1.0f, 0.09f, 18.0f}, {2.3f, 0.07f, 9.0f}, {4.1f, 0.04f, 4.0f}}},
+    {"mag_in", 65.0f, 600u, 2u, 0u, {}, 420.0f, 1.0f, 0.05f, 5.0f, 70u, 0.0f, 0.0f, 0.0f, 3u, {{1.0f, 0.09f, 18.0f}, {2.3f, 0.07f, 9.0f}, {4.1f, 0.04f, 4.0f}}},
     // melee: затвор — рукоять назад или вперёд: оценка 65–85 дБА на 1 м
-    {"bolt", 75.0f, 600u, 2u, 0u, {}, 650.0f, 0.92f, 0.06f, 12.0f, 110u, 0.0f, 0.0f, 3u, {{1.0f, 0.08f, 28.0f}, {1.9f, 0.07f, 14.0f}, {3.7f, 0.05f, 7.0f}}},
+    {"bolt", 75.0f, 600u, 2u, 0u, {}, 650.0f, 0.92f, 0.06f, 12.0f, 110u, 0.0f, 0.0f, 0.0f, 3u, {{1.0f, 0.08f, 28.0f}, {1.9f, 0.07f, 14.0f}, {3.7f, 0.05f, 7.0f}}},
     // melee: удар по телу кулаком или дубинкой — звук деяния для свидетеля: оценка 70–90 дБА на 1 м
-    {"strike", 80.0f, 600u, 2u, 0u, {}, 110.0f, 0.85f, 0.12f, 25.0f, 140u, 0.0f, 0.0f, 2u, {{1.0f, 0.3f, 30.0f}, {2.3f, 0.15f, 12.0f}}},
+    {"strike", 80.0f, 600u, 2u, 0u, {}, 110.0f, 0.85f, 0.12f, 25.0f, 140u, 0.0f, 0.0f, 0.0f, 2u, {{1.0f, 0.3f, 30.0f}, {2.3f, 0.15f, 12.0f}}},
     // body: крик убиваемого — звук деяния для свидетеля: 105–110 дБА на 1 м (Begault 2008: в среднем 114, предел 126)
-    {"scream", 105.0f, 1500u, 6u, 0u, {}, 620.0f, 0.8f, 0.05f, 300.0f, 700u, 0.0f, 0.0f, 4u, {{1.0f, 0.3f, 400.0f}, {2.0f, 0.2f, 350.0f}, {3.0f, 0.12f, 300.0f}, {4.0f, 0.06f, 250.0f}}},
+    {"scream", 105.0f, 1500u, 6u, 0u, {}, 620.0f, 0.8f, 0.05f, 300.0f, 700u, 0.0f, 0.0f, 0.0f, 4u, {{1.0f, 0.3f, 400.0f}, {2.0f, 0.2f, 350.0f}, {3.0f, 0.12f, 300.0f}, {4.0f, 0.06f, 250.0f}}},
 };
 
 inline const SoundDef& sound_def(SoundRow r) {
@@ -219,6 +220,98 @@ inline constexpr SoundRow kMaterialStep[kMaterialStepCount] = {
     SoundRow::StepRubble,  // rubble_asbestos_slate
     SoundRow::StepRubble,  // rubble_white_ceramic_tile
     SoundRow::StepRubble,  // rubble_wallpaper
+};
+
+inline constexpr SoundRow kMaterialImpact[kMaterialStepCount] = {
+    SoundRow::Count,  // air
+    SoundRow::BodyFall,  // concrete
+    SoundRow::BodyFall,  // soil
+    SoundRow::Count,  // water
+    SoundRow::BodyFall,  // slab_tan
+    SoundRow::BodyFall,  // door
+    SoundRow::BodyFall,  // hub_pad
+    SoundRow::BodyFall,  // plaster
+    SoundRow::BodyFall,  // parquet
+    SoundRow::BodyFall,  // shop_shutter
+    SoundRow::BodyFall,  // lino
+    SoundRow::BodyFall,  // factory_wall
+    SoundRow::BodyFall,  // tread
+    SoundRow::BodyFall,  // rust
+    SoundRow::BodyFall,  // rubble
+    SoundRow::BodyFall,  // pipe_metal
+    SoundRow::BodyFall,  // neon_tube
+    SoundRow::BodyFall,  // glass
+    SoundRow::Count,  // toxic_gas
+    SoundRow::BodyFall,  // asphalt
+    SoundRow::BodyFall,  // door_steel
+    SoundRow::BodyFall,  // door_hermetic
+    SoundRow::Count,  // urine
+    SoundRow::Count,  // acid
+    SoundRow::Count,  // smoke
+    SoundRow::Count,  // blood
+    SoundRow::Count,  // fire
+    SoundRow::Count,  // fuel
+    SoundRow::BodyFall,  // tnt
+    SoundRow::BodyFall,  // wood
+    SoundRow::BodyFall,  // fabric
+    SoundRow::BodyFall,  // ceramic
+    SoundRow::BodyFall,  // plastic
+    SoundRow::BodyFall,  // tin
+    SoundRow::Count,  // methane
+    SoundRow::Count,  // alcohol
+    SoundRow::Count,  // napalm
+    SoundRow::BodyFall,  // flesh
+    SoundRow::BodyFall,  // rubber
+    SoundRow::BodyFall,  // skin
+    SoundRow::BodyFall,  // brick
+    SoundRow::BodyFall,  // terrazzo
+    SoundRow::BodyFall,  // dirty_concrete
+    SoundRow::BodyFall,  // ceramic_tile
+    SoundRow::BodyFall,  // burlap
+    SoundRow::BodyFall,  // painted_concrete
+    SoundRow::BodyFall,  // painted_wood
+    SoundRow::BodyFall,  // rubber_floor
+    SoundRow::BodyFall,  // asbestos_slate
+    SoundRow::BodyFall,  // white_ceramic_tile
+    SoundRow::BodyFall,  // wallpaper
+    SoundRow::BodyFall,  // rubble_concrete
+    SoundRow::BodyFall,  // rubble_soil
+    SoundRow::BodyFall,  // rubble_slab_tan
+    SoundRow::BodyFall,  // rubble_door
+    SoundRow::BodyFall,  // rubble_hub_pad
+    SoundRow::BodyFall,  // rubble_plaster
+    SoundRow::BodyFall,  // rubble_parquet
+    SoundRow::BodyFall,  // rubble_shop_shutter
+    SoundRow::BodyFall,  // rubble_lino
+    SoundRow::BodyFall,  // rubble_factory_wall
+    SoundRow::BodyFall,  // rubble_tread
+    SoundRow::BodyFall,  // rubble_rust
+    SoundRow::BodyFall,  // rubble_pipe_metal
+    SoundRow::BodyFall,  // rubble_neon_tube
+    SoundRow::BodyFall,  // rubble_glass
+    SoundRow::BodyFall,  // rubble_asphalt
+    SoundRow::BodyFall,  // rubble_door_steel
+    SoundRow::BodyFall,  // rubble_door_hermetic
+    SoundRow::BodyFall,  // rubble_tnt
+    SoundRow::BodyFall,  // rubble_wood
+    SoundRow::BodyFall,  // rubble_fabric
+    SoundRow::BodyFall,  // rubble_ceramic
+    SoundRow::BodyFall,  // rubble_plastic
+    SoundRow::BodyFall,  // rubble_tin
+    SoundRow::BodyFall,  // rubble_flesh
+    SoundRow::BodyFall,  // rubble_rubber
+    SoundRow::BodyFall,  // rubble_skin
+    SoundRow::BodyFall,  // rubble_brick
+    SoundRow::BodyFall,  // rubble_terrazzo
+    SoundRow::BodyFall,  // rubble_dirty_concrete
+    SoundRow::BodyFall,  // rubble_ceramic_tile
+    SoundRow::BodyFall,  // rubble_burlap
+    SoundRow::BodyFall,  // rubble_painted_concrete
+    SoundRow::BodyFall,  // rubble_painted_wood
+    SoundRow::BodyFall,  // rubble_rubber_floor
+    SoundRow::BodyFall,  // rubble_asbestos_slate
+    SoundRow::BodyFall,  // rubble_white_ceramic_tile
+    SoundRow::BodyFall,  // rubble_wallpaper
 };
 
 } // namespace giga::game

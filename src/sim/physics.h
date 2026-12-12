@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ecs/components.h"
 #include "ecs/registry.h"
 #include "core/tick.h"
 #include "world/gravity.h"
@@ -37,6 +38,22 @@ inline constexpr float kContactSkin = 0.01f;
 
 // На порядок выше прироста падения за тик (9.8·0.008 ≈ 0.08 м/с): гасит дребезг, не удары
 inline constexpr float kBounceMinV = 0.8f;
+
+inline void impact_note(Registry& reg, Entity e, float speed) {
+    Impact& im = reg.get_or_emplace<Impact>(e);
+    if (speed > im.speed) im.speed = speed;
+}
+
+inline void impact_note_matter(Registry& reg, Entity e, float speed, CellType mat,
+                               const vec3& at) {
+    Impact& im = reg.get_or_emplace<Impact>(e);
+    if (speed > im.speed) im.speed = speed;
+    if (speed > im.matSpeed) {
+        im.matSpeed = speed;
+        im.mat = mat;
+        im.at = at;
+    }
+}
 
 vec3 stand_centre(const class World& world, vec3 foot, vec3 half);
 

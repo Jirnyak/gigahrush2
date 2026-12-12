@@ -87,7 +87,7 @@ static void test_deathcause_all() {
 
     DeathCauses causes{};
     const std::uint32_t finalized =
-        finalize_deaths(reg, deathStack, pool, bus, 7u, nullptr, &causes);
+        finalize_deaths(reg, deathStack, pool, bus, 7u, &causes);
     CHECK(finalized == 5u);
     const auto at = [](DeathCause c) { return static_cast<std::size_t>(c); };
     CHECK(causes.resident[at(DeathCause::Attrition)] == 1u);
@@ -136,7 +136,7 @@ static void test_deathcause_world_actor() {
     CHECK(byWorld);
 
     DeathCauses causes{};
-    CHECK(finalize_deaths(reg, stack, pool, bus, 1u, nullptr, &causes) == 1u);
+    CHECK(finalize_deaths(reg, stack, pool, bus, 1u, &causes) == 1u);
     CHECK(causes.resident[static_cast<std::size_t>(DeathCause::World)] == 1u);
     std::uint32_t selfDeeds = 0;
     for (std::size_t i = 0; i < bus.size(); ++i) {

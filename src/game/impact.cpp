@@ -1,5 +1,6 @@
 #include "game/impact.h"
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstddef>
@@ -7,12 +8,16 @@
 #include <vector>
 
 #include "ecs/components.h"
+#include "game/body_pose.h"
 #include "game/charge.h"
 #include "game/combat.h"
 #include "game/mob_spawn.h"
+#include "game/noise.h"
 #include "game/npc_ref.h"
 #include "game/prop_system.h"
 #include "game/prop_table.h"
+#include "game/sound_field.h"
+#include "game/sound_table.h"
 #include "world/destruct.h"
 #include "world/material_props.h"
 
@@ -32,6 +37,70 @@ constexpr bool all_material_densities_positive() {
 }
 static_assert(all_material_densities_positive(),
               "kMatDensity must be strictly positive for every material");
+
+static_assert(kMaterialStepCount == kMatCount, "удар называет каждое вещество — таблица удара по materials.csv");
+
+Entity impact_root(const Registry& reg, Entity e) {
+    const BodySegment* s = reg.try_get<const BodySegment>(e);
+    return s != nullptr && s->root != entt::null ? s->root : e;
+}
+
+float impact_kg(const Registry& reg, Entity e) {
+    if (const Mass* m = reg.try_get<const Mass>(e)) return m->kg;
+    if (const RigidBody* rb = reg.try_get<const RigidBody>(e))
+        return rb->invMass > 0.0f ? 1.0f / rb->invMass : 0.0f;
+    return 0.0f;
+}
+
+// Живое тело звучит той же энергией, что и ранит: без даровой скорости ведение без инерции стучало бы о каждый угол
+float impact_energy(const Registry& reg, Entity e) {
+    const Impact& im = reg.get<const Impact>(e);
+    if (im.mat >= kMaterialStepCount || kMaterialImpact[im.mat] == SoundRow::Count) return 0.0f;
+    const float kg = impact_kg(reg, e);
+    if (!(kg > 0.0f)) return 0.0f;
+    const float v = reg.any_of<NpcRef, MobRef>(e)
+                        ? std::max(0.0f, im.matSpeed - kImpactFreeSpeed)
+                        : im.matSpeed;
+    return 0.5f * kg * v * v;
+}
+
+std::uint32_t impact_sound(Registry& reg, NoiseField& noise,
+                           const std::vector<Entity>& reports) {
+    std::uint32_t sounded = 0;
+    for (std::size_t i = 0; i < reports.size(); ++i) {
+        const Entity root = impact_root(reg, reports[i]);
+        bool first = true;
+        for (std::size_t j = 0; j < i && first; ++j)
+            if (impact_root(reg, reports[j]) == root) first = false;
+        if (!first) continue;
+        float energy = 0.0f;
+        float best = 0.0f;
+        Entity loudest = entt::null;
+        for (std::size_t j = i; j < reports.size(); ++j) {
+            if (impact_root(reg, reports[j]) != root) continue;
+            const float e = impact_energy(reg, reports[j]);
+            energy += e;
+            if (e > best) {
+                best = e;
+                loudest = reports[j];
+            }
+        }
+        if (loudest == entt::null) continue;
+        const Impact& im = reg.get<const Impact>(loudest);
+        const SoundRow row = kMaterialImpact[im.mat];
+        const SoundDef& def = sound_def(row);
+        if (!(def.refJ > 0.0f)) continue;
+        NoiseProfile np = sound_noise(row);
+        np.levelDb = def.levelDb + 10.0f * std::log10(energy / def.refJ);
+        if (!(np.levelDb > kHearingFloorDb)) continue;
+        const Transform* tr = reg.try_get<const Transform>(loudest);
+        if (tr == nullptr) continue;
+        noise_publish(noise, tr->layer, im.at, np,
+                      noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(root))));
+        ++sounded;
+    }
+    return sounded;
+}
 
 }
 
@@ -54,12 +123,14 @@ bool shell_breaks_on_impact(CellType shell, float speed, std::uint32_t roll) {
 
 std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
                                  ParticleBurstQueue* particles,
-                                 const GravityField* gravity) {
+                                 const GravityField* gravity,
+                                 NoiseField* noise) {
     std::uint32_t hurt = 0;
     // Collect first: apply_damage mutates component storage (Dead tags) and the
     // reports are removed as consumed — never mutate while iterating a view.
     std::vector<Entity> reports;
     for (auto e : reg.view<const Impact>()) reports.push_back(e);
+    if (noise != nullptr) (void)impact_sound(reg, *noise, reports);
 
     for (Entity e : reports) {
         const float speed = reg.get<const Impact>(e).speed;

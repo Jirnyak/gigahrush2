@@ -8,6 +8,7 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "sim/drag.h"
+#include "world/destruct.h"
 #include "world/medium.h"
 #include "world/world.h"
 
@@ -191,6 +192,35 @@ bool sweep_axis(const World& w, vec3& pos, vec3 half, int comp, float delta) {
 
 float axis_of(const vec3& v, int comp) {
     return comp == 0 ? v.x : comp == 1 ? v.y : v.z;
+}
+
+void axis_set(vec3& v, int comp, float value) {
+    (comp == 0 ? v.x : comp == 1 ? v.y : v.z) = value;
+}
+
+// Атом за гранью: центр грани, затем четыре угла внутрь на пол-атома — стену касается и край тела
+CellType struck_atom(const World& w, const vec3& pos, const vec3& half, int comp,
+                     float sgn, vec3& at) {
+    const float in = 0.5f * kVoxelSize;
+    const int a = (comp + 1) % 3;
+    const int b = (comp + 2) % 3;
+    const float ea = axis_of(half, a) - in;
+    const float eb = axis_of(half, b) - in;
+    const float corner[5][2] = {{0, 0}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+    for (const auto& k : corner) {
+        vec3 face = pos;
+        axis_set(face, comp, axis_of(pos, comp) + sgn * axis_of(half, comp));
+        axis_set(face, a, axis_of(pos, a) + k[0] * ea);
+        axis_set(face, b, axis_of(pos, b) + k[1] * eb);
+        vec3 probe = face;
+        axis_set(probe, comp, axis_of(face, comp) + sgn * in);
+        const CellType m = atom_at(w, probe);
+        if (m != kCellAir) {
+            at = face;
+            return m;
+        }
+    }
+    return kCellAir;
 }
 
 // Атом ступени + скин: повторный свип обязан пройти верх ступени, а не упереться в её кромку
@@ -484,6 +514,9 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
             const bool hitZ = hitAxis[2];
             {
                 float killed2 = 0.0f;
+                float strongest = 0.0f;
+                int struckAxis = -1;
+                float struckSign = 0.0f;
                 for (int c = 0; c < 3; ++c) {
                     if (!hitAxis[c]) continue;
                     const float now = axis_of(vel.v, c);
@@ -491,11 +524,18 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                     if (!(now * was > 0.0f)) continue;
                     const float k = std::min(std::fabs(now), std::fabs(was));
                     killed2 += k * k;
+                    if (k > strongest) {
+                        strongest = k;
+                        struckAxis = c;
+                        struckSign = now > 0.0f ? 1.0f : -1.0f;
+                    }
                 }
                 const float killed = std::sqrt(killed2);
                 if (killed > kBounceMinV) {
-                    Impact& im = reg.get_or_emplace<Impact>(e);
-                    if (killed > im.speed) im.speed = killed;
+                    vec3 at = tr.pos;
+                    const CellType mat =
+                        struck_atom(w, tr.pos, half, struckAxis, struckSign, at);
+                    impact_note_matter(reg, e, killed, mat, at);
                 }
             }
             if (hitX) vel.v.x = 0.0f;

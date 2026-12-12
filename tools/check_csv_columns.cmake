@@ -246,6 +246,7 @@ set(GIGA_CSV_COLUMNS
     "sounds.csv:len_ms:LIVE:snd.lenMs"
     "sounds.csv:pitch_var_pct:LIVE:snd.pitchVar"
     "sounds.csv:level_var_db:LIVE:snd.levelVarDb"
+    "sounds.csv:ref_j:LIVE:def.refJ"
     "sounds.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
     "sound_cues.csv:action:LIVE:kSoundCueBegin"
     "sound_cues.csv:item:LIVE:cue.itemRow"

@@ -159,7 +159,7 @@ void boi_channel_print(const BoiTally& b, std::uint64_t tick, int floor);
 
 std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                               NpcPool& pool, EventBus& bus,
-                              std::uint64_t tick, NoiseField* noise = nullptr,
+                              std::uint64_t tick,
                               struct DeathCauses* causes = nullptr);
 
 enum class DeathCause : std::uint8_t {

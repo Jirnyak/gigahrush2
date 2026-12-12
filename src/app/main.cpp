@@ -7147,7 +7147,7 @@ int main(int argc, char** argv) {
                 prof_add(kProfRigid, profRigidT0);
                 const auto profImpactT0 = prof_now();
                 game::attachment_reaper_step(reg);
-                game::impact_damage_step(reg, pool, &particleBursts);
+                game::impact_damage_step(reg, pool, &particleBursts, nullptr, &noiseField);
                 // Контакт с опасной материей (кислота, огонь, газ из
                 // materials.csv) — один закон на все тела без спец-кода.
                 game::material_damage_step(reg, pool, stack, activeLayer,
@@ -8484,7 +8484,7 @@ int main(int argc, char** argv) {
                     }
                 }
                 deaths += game::finalize_deaths(reg, stack, pool, bus, simTick,
-                                                &noiseField, &g_deathCauses);
+                                                &g_deathCauses);
                 if (simTick % 250u == 0u) {
                     std::uint32_t total = 0;
                     for (std::size_t i = 0; i < game::kDeathCauseCount; ++i)

@@ -40,12 +40,18 @@ src/game/noise.h; имя в CSV — перечислитель в snake_case, в
                 Найквиста 24 кГц;
     level_var_db  — разброс громкости голоса, ± дБ, 0..LEVEL_VAR_TOP. Разброс —
                 шкура уха: судья слуха тел слышит level_db без него;
+    ref_j     — энергия удара, Дж, при которой строка звучит level_db; пусто — строка
+                не звук удара. Удар энергии E звучит level_db + 10·lg(E / ref_j);
     note      — довод строки (не читается).
 
 Шаг называет вещество: столбец `step` в data/materials.csv — имя строки рода
 footstep. У каждого твёрдого вещества он обязан быть, у текучего — пуст (подошве не
 на что встать). Генератор пишет `kMaterialStep` по номеру вещества; у текучего —
 `SoundRow::Count`.
+
+Удар называет вещество, о которое ударились: столбец `impact` в data/materials.csv —
+имя строки с `ref_j`. У твёрдого обязателен, у текучего пуст (сквозь текучее тело не
+бьётся). Генератор пишет `kMaterialImpact` так же, как `kMaterialStep`.
 
     python tools/gen_sound_table.py
 """
@@ -62,7 +68,7 @@ SOUND_DIR = os.path.join(REPO, "data", "sounds")
 OUT_PATH = os.path.join(REPO, "src", "game", "sound_table.h")
 COLUMNS = ["id", "kind", "level_db", "life_ms", "file", "f0_hz", "partials",
            "glide", "noise", "noise_decay_ms", "len_ms", "pitch_var_pct",
-           "level_var_db", "note"]
+           "level_var_db", "ref_j", "note"]
 PARTIAL_MAX = 8
 AUDIBLE_TOP_HZ = 20000.0
 LEVEL_TOP_DB = 194.0
@@ -203,8 +209,11 @@ def main():
         try:
             pvar = float(r["pitch_var_pct"])
             lvar = float(r["level_var_db"])
+            refj = float(r["ref_j"]) if r["ref_j"].strip() else 0.0
         except ValueError:
-            die("%s: pitch_var_pct, level_var_db must be numbers" % rid)
+            die("%s: pitch_var_pct, level_var_db, ref_j must be numbers" % rid)
+        if r["ref_j"].strip() and not refj > 0.0:
+            die("%s: ref_j %r must be > 0 J or empty" % (rid, refj))
         if not 0.0 <= pvar <= PITCH_VAR_TOP:
             die("%s: pitch_var_pct %r outside 0..%.0f" % (rid, pvar, PITCH_VAR_TOP))
         if not 0.0 <= lvar <= LEVEL_VAR_TOP:
@@ -213,9 +222,9 @@ def main():
         if not partials and noise == 0.0:
             die("%s: no partials and no noise — the row is silent" % rid)
         timbre = (fnum(f0), fnum(glide), fnum(noise), fnum(ndecay), length, partials,
-                  fnum(pvar / 100.0), fnum(lvar))
+                  fnum(pvar / 100.0), fnum(lvar), fnum(refj))
         out.append((rid, camel(rid), kind, kinds[kind], repr(level), life,
-                    r["note"].strip().replace("*/", "* /"), timbre, takes))
+                    r["note"].strip().replace("*/", "* /"), timbre, takes, refj))
     if len(out) >= 255:
         die("%d rows do not fit the u8 row of Noise (255 is the sentinel)" % len(out))
     take_max = max(1, max(len(o[8]) for o in out))
@@ -224,18 +233,31 @@ def main():
     with open(MATERIALS_CSV, encoding="utf-8", newline="") as fh:
         mats = list(csv.DictReader(fh))
     steps = []
+    impacts = []
     for i, m in enumerate(mats):
         name = m["name"].strip()
         if int(m["id"]) != i:
             die("materials.csv: row %d (%s) has id %s — the step table is indexed by id"
                 % (i, name, m["id"]))
         step = (m.get("step") or "").strip()
+        impact = (m.get("impact") or "").strip()
         if m["phase"].strip() != "solid":
             if step:
                 die("materials.csv %s: phase %s names step %r — подошве не на что встать"
                     % (name, m["phase"].strip(), step))
+            if impact:
+                die("materials.csv %s: phase %s names impact %r — сквозь текучее тело не бьётся"
+                    % (name, m["phase"].strip(), impact))
             steps.append((name, None))
+            impacts.append((name, None))
             continue
+        if impact not in row_of:
+            die("materials.csv %s: solid needs impact — the name of a sounds.csv row, got %r"
+                % (name, impact))
+        if row_of[impact][9] <= 0.0:
+            die("materials.csv %s: impact %r has no ref_j — not an impact sound"
+                % (name, impact))
+        impacts.append((name, row_of[impact][1]))
         if step not in row_of:
             die("materials.csv %s: solid needs step — the name of a sounds.csv row, got %r"
                 % (name, step))
@@ -286,21 +308,22 @@ struct SoundDef {
     std::uint16_t lenMs;
     float pitchVar;
     float levelVarDb;
+    float refJ;
     std::uint8_t partialCount;
     SoundPartial partial[kSoundPartialMax];
 };
 
 inline constexpr SoundDef kSoundDefs[kSoundCount] = {
 """)
-        for (rid, _, kind, kidx, level, life, note, timbre, takes) in out:
-            f0, glide, noise, ndecay, length, partials, pvar, lvar = timbre
+        for (rid, _, kind, kidx, level, life, note, timbre, takes, _) in out:
+            f0, glide, noise, ndecay, length, partials, pvar, lvar, refj = timbre
             plist = ", ".join("{%s, %s, %s}" % (fnum(m), fnum(w), fnum(d))
                               for (m, w, d) in partials)
             tlist = ", ".join("\"%s\"" % t for t in takes)
             fh.write("    // %s: %s\n" % (kind, note))
-            fh.write("    {\"%s\", %sf, %du, %du, %du, {%s}, %s, %s, %s, %s, %du, %s, %s, %du, {%s}},\n"
+            fh.write("    {\"%s\", %sf, %du, %du, %du, {%s}, %s, %s, %s, %s, %du, %s, %s, %s, %du, {%s}},\n"
                      % (rid, level, life, kidx, len(takes), tlist, f0, glide, noise,
-                        ndecay, length, pvar, lvar, len(partials), plist))
+                        ndecay, length, pvar, lvar, refj, len(partials), plist))
         fh.write("""};
 
 inline const SoundDef& sound_def(SoundRow r) {
@@ -313,6 +336,10 @@ inline const SoundDef& sound_def(SoundRow r) {
         fh.write("inline constexpr std::uint16_t kMaterialStepCount = %du;\n\n" % len(steps))
         fh.write("inline constexpr SoundRow kMaterialStep[kMaterialStepCount] = {\n")
         for name, enum in steps:
+            fh.write("    SoundRow::%s,  // %s\n" % (enum or "Count", name))
+        fh.write("};\n\n")
+        fh.write("inline constexpr SoundRow kMaterialImpact[kMaterialStepCount] = {\n")
+        for name, enum in impacts:
             fh.write("    SoundRow::%s,  // %s\n" % (enum or "Count", name))
         fh.write("""};
 

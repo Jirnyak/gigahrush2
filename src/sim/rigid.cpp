@@ -553,10 +553,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                         rB, n, mu});
                 if (vn >= 0.0f) continue;
                 if (-vn > kBounceMinV) {
-                    Impact& imA = reg.get_or_emplace<Impact>(ea);
-                    if (-vn > imA.speed) imA.speed = -vn;
-                    Impact& imB = reg.get_or_emplace<Impact>(eb);
-                    if (-vn > imB.speed) imB.speed = -vn;
+                    impact_note(reg, ea, -vn);
+                    impact_note(reg, eb, -vn);
                 }
                 const float e_ =
                     (-vn > kBounceMinV)
@@ -656,10 +654,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 const float vn = dot(vG.v - vpP, n);
                 if (vn >= 0.0f) continue;
                 if (-vn > kBounceMinV) {
-                    Impact& imP = reg.get_or_emplace<Impact>(ep);
-                    if (-vn > imP.speed) imP.speed = -vn;
-                    Impact& imG = reg.get_or_emplace<Impact>(eg);
-                    if (-vn > imG.speed) imG.speed = -vn;
+                    impact_note(reg, ep, -vn);
+                    impact_note(reg, eg, -vn);
                 }
                 // Плоть агента: мягкая (почти не отдаёт) и цепкая. Вывод: у
                 // мяса нет упругого звона, а хват — это одежда и кожа.
@@ -1390,10 +1386,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                                                   : vec3{0.0f, 0.0f, 0.0f},
                             sr, c.n, muPair});
                     if (vn >= 0.0f) continue;
-                    if (-vn > kBounceMinV) {
-                        Impact& im = reg.get_or_emplace<Impact>(e);
-                        if (-vn > im.speed) im.speed = -vn;
-                    }
+                    if (-vn > kBounceMinV)
+                        impact_note_matter(reg, e, -vn, c.mat, tr.pos + rc);
 
                     const float ePair = pair_restitution(
                         rb.restitution, restitution_from_hardness(surfH));

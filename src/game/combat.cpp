@@ -188,7 +188,7 @@ DeathCause death_cause(const Registry& reg, Entity victim, const Dead& d) {
 
 std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                               NpcPool& pool, EventBus& bus,
-                              std::uint64_t tick, NoiseField* noise,
+                              std::uint64_t tick,
                               DeathCauses* causes) {
     // Collect before destroying: mutating while iterating a view invalidates it.
     static thread_local std::vector<Entity> doomed;
@@ -209,13 +209,6 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
 
     for (Entity e : doomed) {
         const Dead& d = reg.get<const Dead>(e);
-
-        // актор шума — жертва, а не убийца: иначе моб-убийца отбросил бы этот шум как свой
-        if (noise)
-            if (const Transform* tr = reg.try_get<Transform>(e))
-                noise_publish(*noise, tr->layer, tr->pos, sound_noise(SoundRow::BodyFall),
-                              noise_actor_token(
-                                  static_cast<std::uint32_t>(entt::to_integral(e))));
 
         std::uint32_t victim = kInvalidNpc;
         NpcHandle victimHandle = kDeedNotPerson;
