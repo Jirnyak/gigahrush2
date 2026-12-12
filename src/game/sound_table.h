@@ -8,7 +8,7 @@
 
 namespace giga::game {
 
-inline constexpr std::uint8_t kSoundCount = 20u;
+inline constexpr std::uint8_t kSoundCount = 26u;
 inline constexpr std::uint8_t kSoundPartialMax = 8u;
 inline constexpr std::uint8_t kSoundTakeMax = 12u;
 
@@ -23,6 +23,12 @@ enum class SoundRow : std::uint8_t {
     StepAsphalt,
     StepParquet,
     StepWood,
+    StepLino,
+    StepTread,
+    StepSoil,
+    StepRubble,
+    StepGlass,
+    StepWater,
     Door,
     CrateOpen,
     BodyFall,
@@ -81,6 +87,18 @@ inline constexpr SoundDef kSoundDefs[kSoundCount] = {
     {"step_parquet", 60.0f, 400u, 3u, 12u, {"steps/parquet_01.wav", "steps/parquet_02.wav", "steps/parquet_03.wav", "steps/parquet_04.wav", "steps/parquet_05.wav", "steps/parquet_06.wav", "steps/parquet_07.wav", "steps/parquet_08.wav", "steps/parquet_09.wav", "steps/parquet_10.wav", "steps/parquet_11.wav", "steps/parquet_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 1u, {{1.0f, 0.1f, 8.0f}}},
     // footstep: шаг в обуви по доскам: та же оценка 50–70 дБА на 1 м, что у бетона; покрытие звучит файлом
     {"step_wood", 60.0f, 400u, 3u, 12u, {"steps/wood_01.wav", "steps/wood_02.wav", "steps/wood_03.wav", "steps/wood_04.wav", "steps/wood_05.wav", "steps/wood_06.wav", "steps/wood_07.wav", "steps/wood_08.wav", "steps/wood_09.wav", "steps/wood_10.wav", "steps/wood_11.wav", "steps/wood_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 1u, {{1.0f, 0.1f, 8.0f}}},
+    // footstep: шаг по линолеуму и резине: 12 дублей в data/sounds/steps/
+    {"step_lino", 60.0f, 400u, 3u, 12u, {"steps/lino_01.wav", "steps/lino_02.wav", "steps/lino_03.wav", "steps/lino_04.wav", "steps/lino_05.wav", "steps/lino_06.wav", "steps/lino_07.wav", "steps/lino_08.wav", "steps/lino_09.wav", "steps/lino_10.wav", "steps/lino_11.wav", "steps/lino_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 1u, {{1.0f, 0.1f, 8.0f}}},
+    // footstep: шаг по металлическому настилу и стали: 12 дублей в data/sounds/steps/
+    {"step_tread", 60.0f, 400u, 3u, 12u, {"steps/tread_01.wav", "steps/tread_02.wav", "steps/tread_03.wav", "steps/tread_04.wav", "steps/tread_05.wav", "steps/tread_06.wav", "steps/tread_07.wav", "steps/tread_08.wav", "steps/tread_09.wav", "steps/tread_10.wav", "steps/tread_11.wav", "steps/tread_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 1u, {{1.0f, 0.1f, 8.0f}}},
+    // footstep: шаг по грунту и земле: 12 дублей в data/sounds/steps/
+    {"step_soil", 60.0f, 400u, 3u, 12u, {"steps/soil_01.wav", "steps/soil_02.wav", "steps/soil_03.wav", "steps/soil_04.wav", "steps/soil_05.wav", "steps/soil_06.wav", "steps/soil_07.wav", "steps/soil_08.wav", "steps/soil_09.wav", "steps/soil_10.wav", "steps/soil_11.wav", "steps/soil_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 1u, {{1.0f, 0.1f, 8.0f}}},
+    // footstep: шаг по завалу и битому мусору: 12 дублей в data/sounds/steps/
+    {"step_rubble", 60.0f, 400u, 3u, 12u, {"steps/rubble_01.wav", "steps/rubble_02.wav", "steps/rubble_03.wav", "steps/rubble_04.wav", "steps/rubble_05.wav", "steps/rubble_06.wav", "steps/rubble_07.wav", "steps/rubble_08.wav", "steps/rubble_09.wav", "steps/rubble_10.wav", "steps/rubble_11.wav", "steps/rubble_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 1u, {{1.0f, 0.1f, 8.0f}}},
+    // footstep: шаг по стеклу: 12 дублей в data/sounds/steps/
+    {"step_glass", 60.0f, 400u, 3u, 12u, {"steps/glass_01.wav", "steps/glass_02.wav", "steps/glass_03.wav", "steps/glass_04.wav", "steps/glass_05.wav", "steps/glass_06.wav", "steps/glass_07.wav", "steps/glass_08.wav", "steps/glass_09.wav", "steps/glass_10.wav", "steps/glass_11.wav", "steps/glass_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 1u, {{1.0f, 0.1f, 8.0f}}},
+    // footstep: шаг по воде / луже: 12 дублей в data/sounds/steps/ (жидкость пока не биндится в materials.csv)
+    {"step_water", 60.0f, 400u, 3u, 12u, {"steps/water_01.wav", "steps/water_02.wav", "steps/water_03.wav", "steps/water_04.wav", "steps/water_05.wav", "steps/water_06.wav", "steps/water_07.wav", "steps/water_08.wav", "steps/water_09.wav", "steps/water_10.wav", "steps/water_11.wav", "steps/water_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 1u, {{1.0f, 0.1f, 8.0f}}},
     // door: дверь квартиры закрыли обычной рукой: оценка 77 дБА на 1 м (открыть ~60, хлопнуть ~90); рука тела или толпа
     {"door", 77.0f, 1200u, 4u, 0u, {}, 780.0f, 1.0f, 0.088f, 150.0f, 280u, 0.0f, 0.0f, 1u, {{1.0f, 0.168f, 8.0f}}},
     // container: крышку ящика открыли: оценка 65 дБА на 1 м (уронить металлическую ~75)
@@ -114,26 +132,26 @@ inline constexpr std::uint16_t kMaterialStepCount = 89u;
 inline constexpr SoundRow kMaterialStep[kMaterialStepCount] = {
     SoundRow::Count,  // air
     SoundRow::StepConcrete,  // concrete
-    SoundRow::StepAsphalt,  // soil
+    SoundRow::StepSoil,  // soil
     SoundRow::Count,  // water
     SoundRow::StepConcrete,  // slab_tan
     SoundRow::StepWood,  // door
     SoundRow::StepConcrete,  // hub_pad
     SoundRow::StepConcrete,  // plaster
     SoundRow::StepParquet,  // parquet
-    SoundRow::StepConcrete,  // shop_shutter
-    SoundRow::StepParquet,  // lino
-    SoundRow::StepConcrete,  // factory_wall
-    SoundRow::StepConcrete,  // tread
-    SoundRow::StepConcrete,  // rust
-    SoundRow::StepAsphalt,  // rubble
-    SoundRow::StepConcrete,  // pipe_metal
-    SoundRow::StepConcrete,  // neon_tube
-    SoundRow::StepConcrete,  // glass
+    SoundRow::StepTread,  // shop_shutter
+    SoundRow::StepLino,  // lino
+    SoundRow::StepTread,  // factory_wall
+    SoundRow::StepTread,  // tread
+    SoundRow::StepTread,  // rust
+    SoundRow::StepRubble,  // rubble
+    SoundRow::StepTread,  // pipe_metal
+    SoundRow::StepGlass,  // neon_tube
+    SoundRow::StepGlass,  // glass
     SoundRow::Count,  // toxic_gas
     SoundRow::StepAsphalt,  // asphalt
-    SoundRow::StepConcrete,  // door_steel
-    SoundRow::StepConcrete,  // door_hermetic
+    SoundRow::StepTread,  // door_steel
+    SoundRow::StepTread,  // door_hermetic
     SoundRow::Count,  // urine
     SoundRow::Count,  // acid
     SoundRow::Count,  // smoke
@@ -145,12 +163,12 @@ inline constexpr SoundRow kMaterialStep[kMaterialStepCount] = {
     SoundRow::StepParquet,  // fabric
     SoundRow::StepConcrete,  // ceramic
     SoundRow::StepConcrete,  // plastic
-    SoundRow::StepConcrete,  // tin
+    SoundRow::StepTread,  // tin
     SoundRow::Count,  // methane
     SoundRow::Count,  // alcohol
     SoundRow::Count,  // napalm
     SoundRow::StepParquet,  // flesh
-    SoundRow::StepParquet,  // rubber
+    SoundRow::StepLino,  // rubber
     SoundRow::StepParquet,  // skin
     SoundRow::StepConcrete,  // brick
     SoundRow::StepConcrete,  // terrazzo
@@ -159,48 +177,48 @@ inline constexpr SoundRow kMaterialStep[kMaterialStepCount] = {
     SoundRow::StepParquet,  // burlap
     SoundRow::StepConcrete,  // painted_concrete
     SoundRow::StepWood,  // painted_wood
-    SoundRow::StepParquet,  // rubber_floor
+    SoundRow::StepLino,  // rubber_floor
     SoundRow::StepConcrete,  // asbestos_slate
     SoundRow::StepConcrete,  // white_ceramic_tile
     SoundRow::StepConcrete,  // wallpaper
-    SoundRow::StepAsphalt,  // rubble_concrete
-    SoundRow::StepAsphalt,  // rubble_soil
-    SoundRow::StepAsphalt,  // rubble_slab_tan
-    SoundRow::StepAsphalt,  // rubble_door
-    SoundRow::StepAsphalt,  // rubble_hub_pad
-    SoundRow::StepAsphalt,  // rubble_plaster
-    SoundRow::StepAsphalt,  // rubble_parquet
-    SoundRow::StepAsphalt,  // rubble_shop_shutter
-    SoundRow::StepAsphalt,  // rubble_lino
-    SoundRow::StepAsphalt,  // rubble_factory_wall
-    SoundRow::StepAsphalt,  // rubble_tread
-    SoundRow::StepAsphalt,  // rubble_rust
-    SoundRow::StepAsphalt,  // rubble_pipe_metal
-    SoundRow::StepAsphalt,  // rubble_neon_tube
-    SoundRow::StepAsphalt,  // rubble_glass
-    SoundRow::StepAsphalt,  // rubble_asphalt
-    SoundRow::StepAsphalt,  // rubble_door_steel
-    SoundRow::StepAsphalt,  // rubble_door_hermetic
-    SoundRow::StepAsphalt,  // rubble_tnt
-    SoundRow::StepAsphalt,  // rubble_wood
-    SoundRow::StepAsphalt,  // rubble_fabric
-    SoundRow::StepAsphalt,  // rubble_ceramic
-    SoundRow::StepAsphalt,  // rubble_plastic
-    SoundRow::StepAsphalt,  // rubble_tin
-    SoundRow::StepAsphalt,  // rubble_flesh
-    SoundRow::StepAsphalt,  // rubble_rubber
-    SoundRow::StepAsphalt,  // rubble_skin
-    SoundRow::StepAsphalt,  // rubble_brick
-    SoundRow::StepAsphalt,  // rubble_terrazzo
-    SoundRow::StepAsphalt,  // rubble_dirty_concrete
-    SoundRow::StepAsphalt,  // rubble_ceramic_tile
-    SoundRow::StepAsphalt,  // rubble_burlap
-    SoundRow::StepAsphalt,  // rubble_painted_concrete
-    SoundRow::StepAsphalt,  // rubble_painted_wood
-    SoundRow::StepAsphalt,  // rubble_rubber_floor
-    SoundRow::StepAsphalt,  // rubble_asbestos_slate
-    SoundRow::StepAsphalt,  // rubble_white_ceramic_tile
-    SoundRow::StepAsphalt,  // rubble_wallpaper
+    SoundRow::StepRubble,  // rubble_concrete
+    SoundRow::StepSoil,  // rubble_soil
+    SoundRow::StepRubble,  // rubble_slab_tan
+    SoundRow::StepRubble,  // rubble_door
+    SoundRow::StepRubble,  // rubble_hub_pad
+    SoundRow::StepRubble,  // rubble_plaster
+    SoundRow::StepRubble,  // rubble_parquet
+    SoundRow::StepRubble,  // rubble_shop_shutter
+    SoundRow::StepRubble,  // rubble_lino
+    SoundRow::StepRubble,  // rubble_factory_wall
+    SoundRow::StepRubble,  // rubble_tread
+    SoundRow::StepRubble,  // rubble_rust
+    SoundRow::StepRubble,  // rubble_pipe_metal
+    SoundRow::StepRubble,  // rubble_neon_tube
+    SoundRow::StepGlass,  // rubble_glass
+    SoundRow::StepRubble,  // rubble_asphalt
+    SoundRow::StepRubble,  // rubble_door_steel
+    SoundRow::StepRubble,  // rubble_door_hermetic
+    SoundRow::StepRubble,  // rubble_tnt
+    SoundRow::StepRubble,  // rubble_wood
+    SoundRow::StepRubble,  // rubble_fabric
+    SoundRow::StepRubble,  // rubble_ceramic
+    SoundRow::StepRubble,  // rubble_plastic
+    SoundRow::StepRubble,  // rubble_tin
+    SoundRow::StepRubble,  // rubble_flesh
+    SoundRow::StepRubble,  // rubble_rubber
+    SoundRow::StepRubble,  // rubble_skin
+    SoundRow::StepRubble,  // rubble_brick
+    SoundRow::StepRubble,  // rubble_terrazzo
+    SoundRow::StepRubble,  // rubble_dirty_concrete
+    SoundRow::StepRubble,  // rubble_ceramic_tile
+    SoundRow::StepRubble,  // rubble_burlap
+    SoundRow::StepRubble,  // rubble_painted_concrete
+    SoundRow::StepRubble,  // rubble_painted_wood
+    SoundRow::StepRubble,  // rubble_rubber_floor
+    SoundRow::StepRubble,  // rubble_asbestos_slate
+    SoundRow::StepRubble,  // rubble_white_ceramic_tile
+    SoundRow::StepRubble,  // rubble_wallpaper
 };
 
 } // namespace giga::game
