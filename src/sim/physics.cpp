@@ -115,14 +115,16 @@ CellStep world_down(const World& world, vec3 pos) {
 
 } // namespace
 
-StandProbe stand_probe(const World& world, vec3 centre, vec3 half) {
+StandProbe stand_probe(const MacroGrid& grid, CellStep down, vec3 centre, vec3 half) {
     StandProbe out;
-    out.fits = !aabb_overlaps_solid(world, centre, half);
+    out.fits = !aabb_overlaps_solid(grid, centre, half);
     if (!out.fits) return out;
-    const CellStep d = world_down(world, centre);
-    out.supported =
-        !frame_has_down(d) || foot_slab_solid(world.grid(), centre, half, d, 0);
+    out.supported = !frame_has_down(down) || foot_slab_solid(grid, centre, half, down, 0);
     return out;
+}
+
+StandProbe stand_probe(const World& world, vec3 centre, vec3 half) {
+    return stand_probe(world.grid(), world_down(world, centre), centre, half);
 }
 
 vec3 stand_centre(const World& world, vec3 foot, vec3 half) {

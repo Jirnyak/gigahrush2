@@ -7,8 +7,10 @@
 #include <utility>
 #include <vector>
 
+#include "core/rng.h"
 #include "core/table_guard.h"
 #include "game/embody.h"
+#include "sim/physics.h"
 #include "world/destruct.h"
 #include "world/macro_grid.h"
 #include "world/world.h"
@@ -43,6 +45,76 @@ void preserve_network_facts(const NetworkField& from, NetworkField& to) {
 
 constexpr std::uint8_t bit(std::uint8_t s) {
     return static_cast<std::uint8_t>(1u << s);
+}
+
+vec3 stand_body_half() {
+    return vec3{kBodyHalfWidth, kBodyHalfWidth, body_half_height(kDefaultHeightMm)};
+}
+
+vec3 stand_centre_of(vec3 half, const int (&p)[3]) {
+    return vec3{static_cast<float>(p[0]) * kVoxelSize + kContactSkin + half.x,
+                static_cast<float>(p[1]) * kVoxelSize + kContactSkin + half.y,
+                static_cast<float>(p[2]) * kVoxelSize + kContactSkin + half.z};
+}
+
+struct StandAudit {
+    std::uint32_t cells = 0;
+    std::uint64_t atoms = 0;
+    std::uint64_t atomMiss = 0;
+    std::uint32_t faces = 0;
+    std::uint32_t faceMiss = 0;
+};
+
+void audit_stand_cell(const MacroGrid& g, const StandField& f, vec3 half, int x, int y,
+                      int z, StandAudit& out) {
+    SubMask fit, st;
+    if (!stand_cell_masks(g, f.box, f.regime, x, y, z, fit, st)) return;
+    const CellStep down = regime_down(f.regime);
+    const GravityFrame gf = regime_frame(f.regime);
+    const int A[3] = {x, y, z};
+    ++out.cells;
+    for (int b = 0; b < kSubVoxels; ++b) {
+        const int p[3] = {kSubDim * x + (b & 7), kSubDim * y + ((b >> 3) & 7),
+                          kSubDim * z + (b >> 6)};
+        const StandProbe sp = stand_probe(g, down, stand_centre_of(half, p), half);
+        ++out.atoms;
+        if (fit.test(b) != sp.fits || st.test(b) != (sp.fits && sp.supported)) ++out.atomMiss;
+    }
+    for (int a = 0; a < 3; ++a) {
+        const int t[2] = {a == 0 ? 1 : 0, a == 2 ? 1 : 2};
+        const bool needStand = gf.pull && a != gf.axis;
+        int off[3], lo[3], hi[3];
+        for (int e = 0; e < 3; ++e) {
+            const int n = f.box.n[e];
+            off[e] = (gf.pull && e == gf.axis) ? (gf.upSign > 0 ? 0 : n - 1) : n / 2;
+            lo[e] = kSubDim * A[e] - off[e];
+            hi[e] = kSubDim * A[e] + kSubDim - off[e];
+        }
+        const int plane = kSubDim * (A[a] + 1);
+        lo[a] = plane - (f.box.n[a] + 1) / 2;
+        hi[a] = plane - f.box.n[a] / 2 + 1;
+        const auto q = [&](const int (&p)[3]) {
+            const StandProbe sp = stand_probe(g, down, stand_centre_of(half, p), half);
+            return sp.fits && (!needStand || sp.supported);
+        };
+        bool physOpen = false;
+        int p[3];
+        for (p[2] = lo[2]; p[2] < hi[2] && !physOpen; ++p[2])
+            for (p[1] = lo[1]; p[1] < hi[1] && !physOpen; ++p[1])
+                for (p[0] = lo[0]; p[0] < hi[0] && !physOpen; ++p[0])
+                    physOpen = q(p);
+        const StandWindow w = f.window(x, y, z, 2 * a + 1);
+        ++out.faces;
+        bool ok = physOpen == w.open;
+        if (ok && w.open) {
+            p[t[0]] = kSubDim * A[t[0]] + w.u - off[t[0]];
+            p[t[1]] = kSubDim * A[t[1]] + w.v - off[t[1]];
+            bool any = false;
+            for (p[a] = lo[a]; p[a] < hi[a] && !any; ++p[a]) any = q(p);
+            ok = any;
+        }
+        if (!ok) ++out.faceMiss;
+    }
 }
 
 } // namespace
@@ -155,6 +227,7 @@ struct RebakeSection {
         const auto t0 = Clock::now();
         bake_zone_nav(s.snapRooms_, s.snapClear_, kBodyClearanceSub, s.snapGravity_,
                       s.zonesPending_, threads, &s.cancel_);
+        bake_stand(s, threads);
         if (s.mode_ == Self::Mode::Cycle && !cancelled(s))
             std::fprintf(stderr,
                          "[rebake] floor %d gen %llu baked: zones %.0f ms @ %d threads "
@@ -163,8 +236,123 @@ struct RebakeSection {
                          ms_between(t0, Clock::now()), threads, s.snapCopyMs_);
     }
 
+    static void bake_stand(Self& s, int threads) {
+        if (s.shadowGrid_ == nullptr || cancelled(s)) return;
+        const MacroGrid& g = *s.shadowGrid_;
+        const vec3 half = stand_body_half();
+        const auto t0 = Clock::now();
+        if (!s.standPending_.build(g, stand_box(half), s.snapGravity_, threads)) {
+            std::fprintf(stderr, "[stoyanie] этаж %d: коробка тела больше клетки — поля нет\n",
+                         s.floorNumber_);
+            return;
+        }
+        const float buildMs = ms_between(t0, Clock::now());
+        if (cancelled(s)) return;
+        const StandField& f = s.standPending_;
+        const GravityFrame gf = regime_frame(f.regime);
+        std::uint32_t restCells = 0, zoneCells = 0, zoneNoRest = 0;
+        std::uint32_t open[2] = {}, promised[2] = {}, closedWin[2] = {};
+        const RoomId* part = s.zonesPending_.part.built() ? s.zonesPending_.part.at.data()
+                                                          : nullptr;
+        for (int z = 0; z < kMacroDim; ++z)
+            for (int y = 0; y < kMacroDim; ++y)
+                for (int x = 0; x < kMacroDim; ++x) {
+                    const bool rest = f.rest(x, y, z);
+                    if (rest) ++restCells;
+                    if (part == nullptr || part[macro_index(x, y, z)] == kNoRoom) continue;
+                    const bool navGround =
+                        s.snapClear_.supported(x, y, z, kBodyClearanceSub, f.regime);
+                    if (navGround) {
+                        ++zoneCells;
+                        if (!rest) ++zoneNoRest;
+                    }
+                    for (int a = 0; a < 3; ++a) {
+                        const std::size_t nb = macro_index(a == 0 ? wrap_macro(x + 1) : x,
+                                                           a == 1 ? wrap_macro(y + 1) : y,
+                                                           a == 2 ? wrap_macro(z + 1) : z);
+                        if (part[nb] == kNoRoom) continue;
+                        const int v = (gf.pull && a == gf.axis) ? 1 : 0;
+                        if (v == 0 && (!navGround ||
+                                       !s.snapClear_.supported(a == 0 ? x + 1 : x,
+                                                               a == 1 ? y + 1 : y,
+                                                               a == 2 ? z + 1 : z,
+                                                               kBodyClearanceSub, f.regime)))
+                            continue;
+                        const bool navOpen = s.snapClear_.at(x, y, z, 2 * a + 1) >= kBodyClearanceSub;
+                        const bool win = f.window(x, y, z, 2 * a + 1).open;
+                        if (navOpen) {
+                            ++open[v];
+                            if (!win) ++promised[v];
+                        } else if (win) {
+                            ++closedWin[v];
+                        }
+                    }
+                }
+        StandAudit au;
+        float auditMs = 0.0f;
+        if (s.mode_ == Self::Mode::Fresh) {
+            const auto ta = Clock::now();
+            constexpr std::uint32_t kRoomCells = 512;
+            constexpr std::uint32_t kPinCells = 512;
+            std::uint32_t rooms = 0, pins = 0;
+            const std::vector<RoomId>& roomAt = s.snapRooms_.roomAt;
+            for (int z = 0; z < kMacroDim && !cancelled(s); ++z)
+                for (int y = 0; y < kMacroDim; ++y)
+                    for (int x = 0; x < kMacroDim; ++x) {
+                        const std::size_t ci = macro_index(x, y, z);
+                        const std::uint32_t h = hash3(static_cast<std::uint32_t>(x),
+                                                      static_cast<std::uint32_t>(y),
+                                                      static_cast<std::uint32_t>(z));
+                        const bool room = roomAt.size() == kMacroCells && roomAt[ci] != kNoRoom;
+                        const bool pin = g.pinned(ci) != nullptr;
+                        if (room && rooms < kRoomCells && (h & 63u) == 0u) {
+                            ++rooms;
+                            audit_stand_cell(g, f, half, x, y, z, au);
+                        } else if (pin && pins < kPinCells && (h & 15u) == 0u) {
+                            ++pins;
+                            audit_stand_cell(g, f, half, x, y, z, au);
+                        }
+                    }
+            auditMs = ms_between(ta, Clock::now());
+        }
+        const auto pct = [](std::uint32_t a, std::uint32_t b) {
+            return b != 0u ? 100.0 * static_cast<double>(a) / static_cast<double>(b) : 0.0;
+        };
+        char audit[192] = "сверка с физикой — на входе этажа";
+        if (s.mode_ == Self::Mode::Fresh)
+            std::snprintf(audit, sizeof(audit),
+                          "сверка с физикой: клеток %u, позиций %llu, расхождений %llu; "
+                          "граней %u, расхождений %u (%.0f мс)",
+                          au.cells, static_cast<unsigned long long>(au.atoms),
+                          static_cast<unsigned long long>(au.atomMiss), au.faces, au.faceMiss,
+                          static_cast<double>(auditMs));
+        std::fprintf(stderr,
+                     "[stoyanie] этаж %d: коробка %u×%u×%u атомов, сборка %.0f мс, %.1f МиБ | "
+                     "клеток с местом покоя %u | клеток зон с опорой по наву %u, без места покоя %u | "
+                     "нав по полу между опорами: открыто %u, окна для тела нет %u (%.1f%%), закрыто при окне %u | "
+                     "по вертикали: открыто %u, окна нет %u, закрыто при окне %u | %s\n",
+                     s.floorNumber_, f.box.n[0], f.box.n[1], f.box.n[2],
+                     static_cast<double>(buildMs),
+                     static_cast<double>(f.bytes()) / (1024.0 * 1024.0), restCells, zoneCells,
+                     zoneNoRest, open[0], promised[0], pct(promised[0], open[0]), closedWin[0],
+                     open[1], promised[1], closedWin[1], audit);
+    }
+
     static void swap_zones(Self& s, std::uint64_t) {
         if (s.haveZones_) s.zones_ = std::move(s.zonesPending_);
+        if (s.standPending_.built()) s.stand_ = std::move(s.standPending_);
+    }
+
+    static void patch_zones(Self& s, const std::uint32_t* cells, std::size_t n,
+                            std::uint64_t, bool) {
+        if (!s.stand_.built() || s.liveGrid_ == nullptr) return;
+        for (std::size_t i = 0; i < n; ++i) {
+            const std::uint32_t idx = cells[i];
+            if (idx >= kMacroCells) continue;
+            s.stand_.patch(*s.liveGrid_, static_cast<int>(idx % kMacroDim),
+                           static_cast<int>((idx / kMacroDim) % kMacroDim),
+                           static_cast<int>(idx / (kMacroDim * kMacroDim)));
+        }
     }
 
     static void snap_sound(Self& s) {
@@ -249,7 +437,7 @@ struct RebakeSection {
 
     static constexpr Row kRows[] = {
         {Self::kSecLight, &snap_light, &bake_light, &swap_light, nullptr},
-        {Self::kSecZones, &snap_zones, &bake_zones, &swap_zones, nullptr},
+        {Self::kSecZones, &snap_zones, &bake_zones, &swap_zones, &patch_zones},
         {Self::kSecSound, &snap_sound, &bake_sound, &swap_sound, &patch_sound},
         {Self::kSecNetwork, &snap_network, &bake_network, &swap_network, &patch_network},
     };
@@ -299,6 +487,7 @@ void RebakeScheduler::sync_shadow() {
 
 void RebakeScheduler::discard_pending() {
     zonesPending_ = ZoneNav{};
+    standPending_ = StandField{};
     soundFieldPending_ = SoundField{};
     release_network_field(pendingNetwork_);
     release_network_topology(networkTopoSnap_);

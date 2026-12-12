@@ -26,6 +26,8 @@ struct StandProbe {
     bool supported = false;
 };
 StandProbe stand_probe(const class World& world, vec3 centre, vec3 half);
+StandProbe stand_probe(const class MacroGrid& grid, CellStep down, vec3 centre,
+                       vec3 half);
 
 bool solid_exit(const class World& world, const vec3& pos, const vec3& half,
                 const vec3& up, vec3& exitPos);

@@ -16,6 +16,7 @@
 #include "game/light_vis_bake.h"
 #include "world/macro_grid.h"
 #include "world/clearance.h"
+#include "world/stand.h"
 
 namespace giga {
 class World;
@@ -96,6 +97,7 @@ public:
     void forget_live_graph() {
         if (running_ && mode_ != Mode::Prebuild) cancel();
         zones_ = ZoneNav{};
+        stand_ = StandField{};
         soundField_ = SoundField{};
         {
             NetworkField emptyNet{};
@@ -106,6 +108,7 @@ public:
     }
 
     const game::ZoneNav& zones() const { return zones_; }
+    const StandField& stand() const { return stand_; }
     const game::SoundField& sound_field() const { return soundField_; }
     const game::NetworkField* network() const {
         return network_.built() ? &network_ : nullptr;
@@ -135,7 +138,8 @@ public:
     float last_zones_ms() const { return sectionMs_[kSecZones]; }
 
     std::size_t resident_bytes() const {
-        return zones_.bytes() + zonesPending_.bytes() +
+        return zones_.bytes() + zonesPending_.bytes() + stand_.bytes() +
+               standPending_.bytes() +
                soundField_.bytes() + soundFieldPending_.bytes() +
                network_.bytes() + pendingNetwork_.bytes() +
                (networkTopo_.routes.capacity() + networkTopoSnap_.routes.capacity()) *
@@ -197,6 +201,8 @@ private:
     ClearanceField snapClear_; // снапшот по значению (4 МиБ, доли мс)
     game::ZoneNav zones_;
     game::ZoneNav zonesPending_;
+    StandField stand_;
+    StandField standPending_;
     game::SoundField soundField_;
     game::SoundField soundFieldPending_;
     game::NetworkField network_;
