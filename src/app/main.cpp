@@ -9591,7 +9591,7 @@ int main(int argc, char** argv) {
 
         if ((shell.window == UiWindow::Craft) && reg.valid(player)) {
             const game::InteractId bench = craft_station_under_aim();
-            if (bench == game::InteractId::Terminal) {
+            if (bench == game::interact_row("terminal")) {
                 ImGui::SetNextWindowPos(ImVec2(14.0f, 14.0f), ImGuiCond_Always);
                 ImGui::Begin("##term_mode", nullptr,
                              ImGuiWindowFlags_NoTitleBar |
@@ -9610,7 +9610,7 @@ int main(int argc, char** argv) {
             if (const auto* nrk = reg.try_get<game::NpcRef>(player)) {
                 if (pool.valid(nrk->id)) {
                     bool craftOpen = true;
-                    if (bench == game::InteractId::Terminal && terminalTab == 1) {
+                    if (bench == game::interact_row("terminal") && terminalTab == 1) {
                         const BloknetLiveSnap bsnap = make_bloknet_snap();
                         draw_bloknet_ui(&craftOpen, bloknetUi, bsnap);
                     } else {

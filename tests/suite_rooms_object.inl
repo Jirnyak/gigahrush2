@@ -231,7 +231,7 @@ static void test_rooms_supply_oracle() {
         reg.emplace<Container>(e, c);
     }
     // Навес-койка (bed_cot — строка interactables.csv со спать 17).
-    InteractId bed = InteractId::BedCot;
+    InteractId bed = interact_row("bed_cot");
     for (std::size_t i = 0; i < kInteractCount; ++i)
         if (kInteractVerbs[i][kVerbSleep] > 0) bed = static_cast<InteractId>(i);
     {
@@ -529,7 +529,7 @@ static void test_rooms_supply_event_bus() {
     bus.clear();
     CHECK(fr.room_supply(room)[kVerbEat] == 0);
 
-    const InteractId bed = InteractId::BedCot;
+    const InteractId bed = interact_row("bed_cot");
     const std::int32_t bedSleep =
         kInteractVerbs[static_cast<std::size_t>(bed)][kVerbSleep];
     CHECK(bedSleep > 0);
@@ -739,8 +739,8 @@ static void test_rooms_supply_movable_holders() {
     const Entity safe = reg.create();
     reg.emplace<Transform>(safe, posA1, layer);
     reg.emplace<Interactable>(
-        safe, Interactable{interact_def(InteractId::Safe).kind, true,
-                           InteractId::Safe});
+        safe, Interactable{interact_def(interact_row("safe")).kind, true,
+                           interact_row("safe")});
     {
         Container locked{};
         locked.inv.slots[0] = ItemSlot{bread, 4};

@@ -40,7 +40,8 @@
 `kNoNetworkNode`, `network_add_route_cell`/`network_add_route_mask`/`network_add_source`/`network_add_switch`/`network_add_consumer`,
 `network_set_source_phases`, `fast_hub_cell`/`kFastHubsPerFloor`, `PropLight`). Карта слов по заголовкам — сам манифест.
 2026-12-12 (Р14 шаг 4): строку таблицы модуль называет только её CSV-именем — `material_row("…")`,
-`light_row("…")` (consteval: имя без строки не собирается); слово `LightId` в языке заменено `light_row`.
+`light_row("…")`, `interact_row("…")` (consteval: имя без строки не собирается); слова `LightId` и
+`InteractId` в языке заменены `light_row` и `interact_row`.
 
 | # | Элемент | Глагол модуля | Статус |
 |---|---|---|---|

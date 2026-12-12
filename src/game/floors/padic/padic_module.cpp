@@ -25,11 +25,11 @@ struct FurniturePair {
     InteractId interact;
 };
 constexpr FurniturePair kPadicFurniture[] = {
-    {PropId::BedCot, InteractId::BedCot},
-    {PropId::ToiletPan, InteractId::ToiletPan},
-    {PropId::KitchenStove, InteractId::KitchenStove},
-    {PropId::Sink, InteractId::Sink},
-    {PropId::KitchenTable, InteractId::KitchenTable},
+    {PropId::BedCot, interact_row("bed_cot")},
+    {PropId::ToiletPan, interact_row("toilet_pan")},
+    {PropId::KitchenStove, interact_row("kitchen_stove")},
+    {PropId::Sink, interact_row("sink")},
+    {PropId::KitchenTable, interact_row("kitchen_table")},
 };
 static_assert(std::size(kPadicFurniture) <= kMaxStandSpots,
               "строк мебели больше, чем мест отдаёт room_stand_spots за один "

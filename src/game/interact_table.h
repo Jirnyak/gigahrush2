@@ -6,7 +6,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 
 #include "game/condition_table.h"
 #include "game/verb_table.h"  // kVerbCount
@@ -35,33 +34,7 @@ enum class InteractKind : std::uint8_t {
 inline constexpr std::uint8_t kInteractKindCount = 13u;
 
 // Meaning rows — GENERATED in CSV order.
-enum class InteractId : std::uint16_t {
-    Terminal = 0,
-    LightBulb = 1,
-    Corpse = 2,
-    Loot = 3,
-    Npc = 4,
-    Crate = 5,
-    LiftCall = 6,
-    LiftPanel = 7,
-    Workbench = 8,
-    Lathe = 9,
-    LabBench = 10,
-    Serve = 11,
-    KitchenStove = 12,
-    KitchenTable = 13,
-    ToiletPan = 14,
-    BedCot = 15,
-    Sofa = 16,
-    Sink = 17,
-    Safe = 18,
-    CashDesk = 19,
-    DrinkingFountain = 20,
-    Bench = 21,
-    MedicineCabinet = 22,
-    LockedLocker = 23,
-    Count
-};
+enum class InteractId : std::uint16_t {};
 
 inline constexpr std::uint16_t kInteractCount = 24u;
 inline constexpr std::uint16_t kNoInteractId = 0xFFFFu;
@@ -78,7 +51,32 @@ struct InteractDef {
 };
 
 extern const std::array<InteractDef, kInteractCount> kInteractTable;
-extern const std::array<const char*, kInteractCount> kInteractIds;
+inline constexpr std::array<const char*, kInteractCount> kInteractIds = {{
+    "terminal",
+    "light_bulb",
+    "corpse",
+    "loot",
+    "npc",
+    "crate",
+    "lift_call",
+    "lift_panel",
+    "workbench",
+    "lathe",
+    "lab_bench",
+    "serve",
+    "kitchen_stove",
+    "kitchen_table",
+    "toilet_pan",
+    "bed_cot",
+    "sofa",
+    "sink",
+    "safe",
+    "cash_desk",
+    "drinking_fountain",
+    "bench",
+    "medicine_cabinet",
+    "locked_locker",
+}};
 extern const std::array<std::array<std::int16_t, kVerbCount>, kInteractCount>
     kInteractVerbs;
 extern const std::array<std::uint16_t, kInteractKindCount> kInteractKindDefaultRow;
@@ -108,13 +106,23 @@ inline const char* interact_id_str(InteractId id) {
     return interact_valid(id) ? kInteractIds[static_cast<std::size_t>(id)] : "";
 }
 
-inline InteractId interact_id_by_string(const char* id) {
+constexpr InteractId interact_id_by_string(const char* id) {
     if (!id || !*id) return kNoInteract;
     for (std::size_t i = 0; i < kInteractCount; ++i) {
-        if (std::strcmp(kInteractIds[i], id) == 0)
-            return static_cast<InteractId>(i);
+        const char* a = kInteractIds[i];
+        const char* b = id;
+        while (*a && *a == *b) { ++a; ++b; }
+        if (*a == 0 && *b == 0) return static_cast<InteractId>(i);
     }
     return kNoInteract;
+}
+
+// имя без строки interactables.csv — ошибка компиляции
+void no_such_interact_row();
+consteval InteractId interact_row(const char* id) {
+    const InteractId r = interact_id_by_string(id);
+    if (r == kNoInteract) no_such_interact_row();
+    return r;
 }
 
 } // namespace giga::game

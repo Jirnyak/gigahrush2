@@ -136,7 +136,7 @@ def read_stations():
         for r in csv.DictReader(fh):
             sid = (r.get("id") or "").strip()
             if parse_verbs(sid, r.get("verbs"), verbs)[craft_k] > 0:
-                out[sid] = "InteractId::" + (r.get("cpp_name") or "").strip()
+                out[sid] = 'interact_row("%s")' % sid
     return out
 
 

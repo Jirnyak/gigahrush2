@@ -108,10 +108,10 @@ static void test_content_wall_and_hang_anchor_their_support() {
     CHECK(std::fabs(pp.x - (static_cast<float>(20) + 0.5f) * kCellSize) < 1e-4f);
     CHECK(std::fabs(pp.z - (static_cast<float>(22) + 0.5f) * kCellSize) < 1e-4f);
     CHECK(!reg.all_of<Interactable>(panel));
-    CHECK(attach_prop_interact(reg, panel, InteractId::Terminal) == panel);
+    CHECK(attach_prop_interact(reg, panel, interact_row("terminal")) == panel);
     CHECK(reg.all_of<Interactable>(panel) &&
           reg.get<Interactable>(panel).kind == InteractKind::Terminal &&
-          reg.get<Interactable>(panel).row == InteractId::Terminal);
+          reg.get<Interactable>(panel).row == interact_row("terminal"));
 
     // ПОЛЯРНОСТЬ ОТКАЗА У ПАНЕЛИ — её не было вовсе, хотя шапка сьюта
     // объявляет отказ обязательным для всех трёх глаголов.
@@ -149,7 +149,7 @@ static void test_prop_fits_room_threshold_both_ways() {
     // Числа берутся из ЖИВОЙ таблицы интеракторов, не выписаны тестом: порог
     // ВЫВЕДЕН — комната годится, когда объявила глагол не слабее навеса.
     const std::int16_t bedSleep =
-        kInteractVerbs[static_cast<std::size_t>(InteractId::BedCot)][kVerbSleep];
+        kInteractVerbs[static_cast<std::size_t>(interact_row("bed_cot"))][kVerbSleep];
     CHECK(bedSleep > 1);
 
     Room lives{}; // спальня: ЖИВЁТ «спать»
@@ -160,21 +160,21 @@ static void test_prop_fits_room_threshold_both_ways() {
     exact.declared[kVerbSleep] = bedSleep;
     Room mute{}; // не объявила ничего
 
-    CHECK(interact_fits_room(InteractId::BedCot, lives));
-    CHECK(interact_fits_room(InteractId::BedCot, exact));
-    CHECK(!interact_fits_room(InteractId::BedCot, allows)); // ВТОРАЯ ПОЛЯРНОСТЬ
-    CHECK(!interact_fits_room(InteractId::BedCot, mute));
+    CHECK(interact_fits_room(interact_row("bed_cot"), lives));
+    CHECK(interact_fits_room(interact_row("bed_cot"), exact));
+    CHECK(!interact_fits_room(interact_row("bed_cot"), allows)); // ВТОРАЯ ПОЛЯРНОСТЬ
+    CHECK(!interact_fits_room(interact_row("bed_cot"), mute));
 
     const std::array<std::int16_t, kVerbCount>& tableV =
-        kInteractVerbs[static_cast<std::size_t>(InteractId::KitchenTable)];
+        kInteractVerbs[static_cast<std::size_t>(interact_row("kitchen_table"))];
     CHECK(tableV[kVerbEat] > 0 && tableV[kVerbSocial] > 0); // посылка стенда
     Room hall{};
     hall.declared[kVerbSocial] = tableV[kVerbSocial];
-    CHECK(interact_fits_room(InteractId::KitchenTable, hall));
-    CHECK(!interact_fits_room(InteractId::ToiletPan, hall));
+    CHECK(interact_fits_room(interact_row("kitchen_table"), hall));
+    CHECK(!interact_fits_room(interact_row("toilet_pan"), hall));
     Room kitchen{};
     kitchen.declared[kVerbEat] = tableV[kVerbEat];
-    CHECK(interact_fits_room(InteractId::KitchenTable, kitchen));
+    CHECK(interact_fits_room(interact_row("kitchen_table"), kitchen));
 }
 
 static void test_room_stand_spots_respect_ownership() {
@@ -302,9 +302,9 @@ static void test_module_furnishes_by_declared_verb() {
     rooms_reset(fr);
 
     const std::int16_t bedS =
-        kInteractVerbs[static_cast<std::size_t>(InteractId::BedCot)][kVerbSleep];
+        kInteractVerbs[static_cast<std::size_t>(interact_row("bed_cot"))][kVerbSleep];
     const std::int16_t panT =
-        kInteractVerbs[static_cast<std::size_t>(InteractId::ToiletPan)]
+        kInteractVerbs[static_cast<std::size_t>(interact_row("toilet_pan"))]
                       [kVerbToilet];
     CHECK(bedS > 1 && panT > 0); // посылки стенда, не гейты
     struct Zone { std::uint8_t x; std::size_t verb; std::int16_t value; };
@@ -357,8 +357,8 @@ static void test_module_furnishes_by_declared_verb() {
     CHECK(!has(bath, PropId::BedCot)); // санузел «спать» не объявлял вовсе
     CHECK(!has(closet, PropId::BedCot));
     CHECK(has(closet, PropId::Sofa));
-    CHECK(kInteractVerbs[static_cast<std::size_t>(InteractId::Sofa)][kVerbSleep] <
-          kInteractVerbs[static_cast<std::size_t>(InteractId::BedCot)]
+    CHECK(kInteractVerbs[static_cast<std::size_t>(interact_row("sofa"))][kVerbSleep] <
+          kInteractVerbs[static_cast<std::size_t>(interact_row("bed_cot"))]
                         [kVerbSleep]);
 }
 

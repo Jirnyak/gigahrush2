@@ -142,7 +142,7 @@ static void test_craft_all() {
     // on ambiguity, so a content edit that breaks uniqueness fails here loudly.
     const ItemId knife = only_item([](ItemId id) {
         return default_known(id) && cat_of(id) == ItemCategory::Weapon &&
-               station_of(id) == InteractId::Lathe;
+               station_of(id) == interact_row("lathe");
     });
     const ItemId bandage = only_item([](ItemId id) {
         return default_known(id) && cat_of(id) == ItemCategory::Medicine;
@@ -174,7 +174,7 @@ static void test_craft_all() {
 
         Inventory inv{};
         // Wrong bench first, because a success that was never gated proves nothing.
-        CHECK(craft_check(st, inv, knife, InteractId::LabBench) ==
+        CHECK(craft_check(st, inv, knife, interact_row("lab_bench")) ==
               CraftFail::StationMismatch);
         CHECK(craft_check(st, inv, knife, kNoInteract) ==
               CraftFail::StationMismatch);
@@ -182,7 +182,7 @@ static void test_craft_all() {
         CHECK(held(inv, knife) == 0u);
         CHECK(bank_total(st) == cost);       // a refusal spends nothing
 
-        const CraftResult res = craft_item(st, inv, knife, InteractId::Lathe);
+        const CraftResult res = craft_item(st, inv, knife, interact_row("lathe"));
         ++craftsRun;
         CHECK(res.fail == CraftFail::None);
         CHECK(res.item == knife);
@@ -191,7 +191,7 @@ static void test_craft_all() {
         CHECK(bank_total(st) == 0u);         // spent to the last unit
         // ...and having spent it, the same craft now fails on materials rather than
         // succeeding a second time for free.
-        CHECK(craft_check(st, inv, knife, InteractId::Lathe) ==
+        CHECK(craft_check(st, inv, knife, interact_row("lathe")) ==
               CraftFail::InsufficientMaterials);
         ++checksRun;
 
@@ -203,9 +203,9 @@ static void test_craft_all() {
         ++craftsRun;
         CHECK(held(inv, bandage) == 1u);
         CHECK(craft_station_ok(kNoInteract, kNoInteract));
-        CHECK(craft_station_ok(kNoInteract, InteractId::Lathe));
-        CHECK(!craft_station_ok(InteractId::Lathe, kNoInteract));
-        CHECK(!craft_station_ok(InteractId::LabBench, InteractId::Workbench));
+        CHECK(craft_station_ok(kNoInteract, interact_row("lathe")));
+        CHECK(!craft_station_ok(interact_row("lathe"), kNoInteract));
+        CHECK(!craft_station_ok(interact_row("lab_bench"), interact_row("workbench")));
     }
 
     { // ---- 4. every failure reason has its own text -------------------------
@@ -231,7 +231,7 @@ static void test_craft_all() {
                 Inventory inv{};
                 inv.slots[0] = ItemSlot{id, 1};
                 const DisassembleResult d = craft_disassemble(
-                    st, inv, 0, InteractId::Workbench, k * 2654435761u + item_bits(id));
+                    st, inv, 0, interact_row("workbench"), k * 2654435761u + item_bits(id));
                 ++disassembliesRun;
                 CHECK_LOOP(badDisassemble, d.fail == CraftFail::None);
                 CHECK_LOOP(badDisassemble, d.item == id);
@@ -274,7 +274,7 @@ static void test_craft_all() {
                 Inventory inv{};
                 inv.slots[0] = ItemSlot{single, 1};
                 const DisassembleResult d = craft_disassemble(
-                    st, inv, 0, InteractId::Workbench, k * 0x9e3779b9u + 17u);
+                    st, inv, 0, interact_row("workbench"), k * 0x9e3779b9u + 17u);
                 ++disassembliesRun;
                 units += d.yield[ax];
             }
@@ -309,11 +309,11 @@ static void test_craft_all() {
         CraftingState st{};
         craft_init(st);
         Inventory inv{};
-        CHECK(craft_disassemble(st, inv, 0, InteractId::Workbench, 1u).fail ==
+        CHECK(craft_disassemble(st, inv, 0, interact_row("workbench"), 1u).fail ==
               CraftFail::EmptySlot);
-        CHECK(craft_disassemble(st, inv, -1, InteractId::Workbench, 1u).fail ==
+        CHECK(craft_disassemble(st, inv, -1, interact_row("workbench"), 1u).fail ==
               CraftFail::EmptySlot);
-        CHECK(craft_disassemble(st, inv, kInvSlots, InteractId::Workbench, 1u)
+        CHECK(craft_disassemble(st, inv, kInvSlots, interact_row("workbench"), 1u)
                   .fail == CraftFail::EmptySlot);
     }
 
@@ -323,12 +323,12 @@ static void test_craft_all() {
         fund_exactly(st, knife);
         Inventory inv{};
         const std::uint32_t before = bank_total(st);
-        CHECK(craft_item(st, inv, knife, InteractId::Lathe).fail ==
+        CHECK(craft_item(st, inv, knife, interact_row("lathe")).fail ==
               CraftFail::None);
         ++craftsRun;
         CHECK(bank_total(st) == 0u);
         const DisassembleResult d =
-            craft_disassemble(st, inv, 0, InteractId::Workbench, 4242u);
+            craft_disassemble(st, inv, 0, interact_row("workbench"), 4242u);
         ++disassembliesRun;
         CHECK(d.fail == CraftFail::None);
         CHECK(bank_total(st) == d.total);
@@ -353,7 +353,7 @@ static void test_craft_all() {
         CHECK(inv.first_free() < 0);
 
         const std::uint32_t funded = bank_total(st);
-        const CraftResult res = craft_item(st, inv, knife, InteractId::Lathe);
+        const CraftResult res = craft_item(st, inv, knife, interact_row("lathe"));
         CHECK(res.fail == CraftFail::InventoryFull);
         CHECK(res.spent == 0u);
         CHECK(bank_total(st) == funded);     // NOT debited
@@ -362,7 +362,7 @@ static void test_craft_all() {
         // Free one slot and the same call succeeds, which proves the refusal was
         // about room and not about anything else in the state.
         inv.slots[7] = ItemSlot{};
-        const CraftResult ok = craft_item(st, inv, knife, InteractId::Lathe);
+        const CraftResult ok = craft_item(st, inv, knife, interact_row("lathe"));
         ++craftsRun;
         CHECK(ok.fail == CraftFail::None);
         CHECK(inv.slots[7].item == knife);

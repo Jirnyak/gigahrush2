@@ -35,7 +35,7 @@ FloorSpec                    # blame,khrushi,padic
 floor_mob_tier               # khrushi
 
 # --- game/interact_table.h
-InteractId                   # blame,khrushi,padic
+interact_row                 # blame,khrushi,padic
 kNoInteract                  # blame,khrushi,padic
 
 # --- game/light_table.h

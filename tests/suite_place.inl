@@ -372,7 +372,7 @@ static void test_place_canon_s13_3_example() {
     using namespace place_suite;
     // «Койка 17» — не литерал теста, а строка таблицы интеракторов.
     const std::int16_t cotSleep =
-        kInteractVerbs[static_cast<std::size_t>(InteractId::BedCot)][kVerbSleep];
+        kInteractVerbs[static_cast<std::size_t>(interact_row("bed_cot"))][kVerbSleep];
     CHECK(cotSleep == 17);
     // «Объявлено 30» — то, что объявляет модуль хрущей своей спальне.
     constexpr std::int16_t kDeclaredBed = 30;
@@ -383,13 +383,13 @@ static void test_place_canon_s13_3_example() {
     const int bx = 40, by = 40, bz = 40;
     const RoomId home = declare_cube(fr, bx + 8, by, bz, 1, kVerbSleep, kDeclaredBed);
     CHECK(home != kNoRoom);
-    supply_add_interact(fr, home, InteractId::BedCot, +1);
+    supply_add_interact(fr, home, interact_row("bed_cot"), +1);
     CHECK(fr.room_supply(home)[kVerbSleep] == cotSleep);
 
     // Одинокая койка в одной клетке от тела: предложения объявлено ноль.
     const RoomId lone = declare_cube(fr, bx + 1, by, bz, 1, kVerbSleep, 0);
     CHECK(lone != kNoRoom);
-    supply_add_interact(fr, lone, InteractId::BedCot, +1);
+    supply_add_interact(fr, lone, interact_row("bed_cot"), +1);
 
     DemandE3 d[kVerbCount] = {};
     d[kVerbSleep] = kDemandFull; // «хочу спать» на всю тысячу
@@ -407,8 +407,8 @@ static void test_place_canon_s13_3_example() {
 
     // «КОЙКУ ВЫНЕСЛИ → спит у себя без кровати» — та же шкала, без ветки:
     // 30 − 8 = 22 всё ещё больше, чем 0 − 1.
-    supply_add_interact(fr, home, InteractId::BedCot, -1);
-    supply_add_interact(fr, lone, InteractId::BedCot, -1);
+    supply_add_interact(fr, home, interact_row("bed_cot"), -1);
+    supply_add_interact(fr, lone, interact_row("bed_cot"), -1);
     const PlacePick after = place_pick(fr, d, bx, by, bz);
     CHECK(after.room == home);
     CHECK(after.score == kDeclaredBed - 8);

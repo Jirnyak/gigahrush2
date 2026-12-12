@@ -53,7 +53,7 @@ def main():
         die("no rows")
     interact = {}
     for r in rows_of(INTERACT_CSV):
-        interact[(r["id"] or "").strip()] = (r["cpp_name"] or "").strip()
+        interact[(r["id"] or "").strip()] = (r["id"] or "").strip()
     profile = {}
     for i, r in enumerate(rows_of(PROFILE_CSV)):
         profile[(r["id"] or "").strip()] = i
@@ -115,7 +115,7 @@ inline constexpr ContainerDef kContainerDefs[kContainerKindCount] = {
 """)
         for (rid, name, it, pr, title, note) in out:
             fh.write("    // %s\n" % note)
-            fh.write("    {\"%s\", InteractId::%s, %d, \"%s\"},\n" % (rid, it, pr, title))
+            fh.write("    {\"%s\", interact_row(\"%s\"), %d, \"%s\"},\n" % (rid, it, pr, title))
         fh.write("""};
 
 inline const ContainerDef& container_def(ContainerKind k) {

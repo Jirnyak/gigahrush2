@@ -79,7 +79,7 @@ void full_round_trip() {
         reg, w, vec3{8.5f * kCellSize, 9.5f * kCellSize, 11.0f * kCellSize},
         top_anchor(8, 9, 10), PropId::Terminal, layer);
     CHECK(offTerm != entt::null);
-    CHECK(attach_prop_interact(reg, offTerm, InteractId::Terminal) == offTerm);
+    CHECK(attach_prop_interact(reg, offTerm, interact_row("terminal")) == offTerm);
     CHECK(attach_prop_light(reg, offTerm, light_row("terminal")) == offTerm);
     reg.get<Interactable>(offTerm).active = false;
 
@@ -88,7 +88,7 @@ void full_round_trip() {
         reg, w, vec3{10.5f * kCellSize, 9.5f * kCellSize, 11.0f * kCellSize},
         top_anchor(10, 9, 10), PropId::SupplyCrate, layer);
     CHECK(crate != entt::null);
-    CHECK(attach_prop_interact(reg, crate, InteractId::Crate) == crate);
+    CHECK(attach_prop_interact(reg, crate, interact_row("crate")) == crate);
     {
         Container box{};
         box.kind = 2;
@@ -104,14 +104,14 @@ void full_round_trip() {
         reg, w, vec3{11.5f * kCellSize, 9.5f * kCellSize, 11.0f * kCellSize},
         top_anchor(11, 9, 10), PropId::LiftButton, layer);
     CHECK(btn != entt::null);
-    CHECK(attach_prop_interact(reg, btn, InteractId::LiftCall) == btn);
+    CHECK(attach_prop_interact(reg, btn, interact_row("lift_call")) == btn);
     reg.emplace_or_replace<DoorRef>(btn, DoorRef{5});
 
     Entity torn = spawn_prop_from_id(
         reg, w, vec3{12.5f * kCellSize, 9.5f * kCellSize, 11.0f * kCellSize},
         top_anchor(12, 9, 10), PropId::Terminal, layer);
     CHECK(torn != entt::null);
-    CHECK(attach_prop_interact(reg, torn, InteractId::Terminal) == torn);
+    CHECK(attach_prop_interact(reg, torn, interact_row("terminal")) == torn);
     // Сорванный светящийся — навес едет с ним (динамический хвост света).
     CHECK(attach_prop_light(reg, torn, light_row("terminal")) == torn);
     prop_detach(reg, torn, bus);
@@ -294,7 +294,7 @@ void full_round_trip() {
         if (const Interactable* ia = reg2.try_get<Interactable>(e)) {
             if (!ia->active) ++inactive;
             if (reg2.get<const PropOf>(e).id == PropId::SupplyCrate)
-                CHECK(ia->row == InteractId::Crate);
+                CHECK(ia->row == interact_row("crate"));
         }
         if (const DoorRef* dr = reg2.try_get<DoorRef>(e)) {
             ++doorRefs;

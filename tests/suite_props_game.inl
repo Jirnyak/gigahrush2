@@ -56,7 +56,7 @@ static void paint_slab(World& world, int x0, int x1, int z, int y0, int y1) {
 constexpr game::DeviceBand kLegacyWallBands[] = {
     {game::PropId::ElectricalShield, 7, game::kNoLight, game::kNoInteract},
     {game::PropId::Terminal, 4, game::light_row("terminal"),
-     game::InteractId::Terminal},
+     game::interact_row("terminal")},
 };
 constexpr std::size_t kLegacyWallBandCount = 2;
 
@@ -132,7 +132,7 @@ static void test_wall_interactables_seed_and_collect() {
         // ...полоса из одних нулевых весов — тоже ноль (слоты пропускаются)...
         constexpr game::DeviceBand zero[] = {
             {game::PropId::Terminal, 0, game::light_row("terminal"),
-             game::InteractId::Terminal}};
+             game::interact_row("terminal")}};
         CHECK(game::seed_wall_interactables(reg, world, layer, seed, zero, 1) == 0);
     }
     // ...а строка каталога этажа несёт РОВНО легаси-полосы: перенос принят
@@ -2024,15 +2024,15 @@ static void test_clear_layer_props_spares_containers() {
 
 
 static void test_furniture_is_not_a_terminal() {
-    CHECK(game::interact_def(game::InteractId::KitchenStove).kind ==
+    CHECK(game::interact_def(game::interact_row("kitchen_stove")).kind ==
           game::InteractKind::Serve);
-    CHECK(game::interact_def(game::InteractId::KitchenTable).kind ==
+    CHECK(game::interact_def(game::interact_row("kitchen_table")).kind ==
           game::InteractKind::Serve);
-    CHECK(game::interact_def(game::InteractId::ToiletPan).kind ==
+    CHECK(game::interact_def(game::interact_row("toilet_pan")).kind ==
           game::InteractKind::Serve);
-    CHECK(game::interact_def(game::InteractId::BedCot).kind ==
+    CHECK(game::interact_def(game::interact_row("bed_cot")).kind ==
           game::InteractKind::Serve);
-    CHECK(game::interact_def(game::InteractId::Crate).kind ==
+    CHECK(game::interact_def(game::interact_row("crate")).kind ==
           game::InteractKind::Crate);
 
     Registry reg;
@@ -2047,10 +2047,10 @@ static void test_furniture_is_not_a_terminal() {
     CHECK(reg.valid(e));
     // Модель чиста — интерактора нет до явного attach_prop_interact.
     CHECK(!reg.all_of<game::Interactable>(e));
-    CHECK(game::attach_prop_interact(reg, e, game::InteractId::ToiletPan) == e);
+    CHECK(game::attach_prop_interact(reg, e, game::interact_row("toilet_pan")) == e);
     CHECK(reg.all_of<game::Interactable>(e) &&
           reg.get<game::Interactable>(e).kind == game::InteractKind::Serve &&
-          reg.get<game::Interactable>(e).row == game::InteractId::ToiletPan);
+          reg.get<game::Interactable>(e).row == game::interact_row("toilet_pan"));
     printf("[props] furniture model spawns bare, deed hook attaches (Serve)\n");
 
     const auto bare = game::spawn_prop(reg, world, pos, anchor,
@@ -2064,7 +2064,7 @@ static void test_furniture_is_not_a_terminal() {
     CHECK(reg.valid(nakedCarrier));
     CHECK(!reg.all_of<game::PropMeshTag>(nakedCarrier));
     CHECK(!reg.all_of<game::PropOf>(nakedCarrier));
-    CHECK(game::attach_prop_interact(reg, nakedCarrier, game::InteractId::Terminal) ==
+    CHECK(game::attach_prop_interact(reg, nakedCarrier, game::interact_row("terminal")) ==
           nakedCarrier);
     CHECK(reg.all_of<game::Interactable>(nakedCarrier));
 }
@@ -2333,7 +2333,7 @@ static void test_craft_hang_live_path() {
                                                   game::PropId::Lathe, layer);
     CHECK(reg.valid(lathe));
     CHECK(reg.all_of<game::PropOf>(lathe));
-    CHECK(game::attach_prop_interact(reg, lathe, game::InteractId::Lathe) == lathe);
+    CHECK(game::attach_prop_interact(reg, lathe, game::interact_row("lathe")) == lathe);
 
     const game::Doors noDoors;
     const vec3 eye{9.0f, 5.25f, 10.5f};
@@ -2355,7 +2355,7 @@ static void test_craft_hang_live_path() {
             reg, world, vec3{10.5f, 17.25f, 10.5f}, bedAnchor,
             game::PropId::BedCot, layer);
         CHECK(reg.valid(bed));
-        CHECK(game::attach_prop_interact(reg, bed, game::InteractId::BedCot) == bed);
+        CHECK(game::attach_prop_interact(reg, bed, game::interact_row("bed_cot")) == bed);
         game::Focus fb;
         fb.what = game::Focus::What::Entity;
         fb.entity = bed;
@@ -2372,13 +2372,13 @@ static void test_craft_hang_live_path() {
     // несёт станцию навеса.
     const auto* ia = reg.try_get<game::Interactable>(f.entity);
     CHECK(ia != nullptr);
-    CHECK(ia->row == game::InteractId::Lathe);
-    CHECK(game::interact_craft_station(ia->row) == game::InteractId::Lathe);
+    CHECK(ia->row == game::interact_row("lathe"));
+    CHECK(game::interact_craft_station(ia->row) == game::interact_row("lathe"));
 
     game::ItemId rid = game::kInvalidItem;
     for (std::size_t i = 0; i < game::kCraftRecipeCount; ++i) {
         const game::CraftRecipe& r = game::kCraftTable[i];
-        if (r.station == game::InteractId::Lathe) {
+        if (r.station == game::interact_row("lathe")) {
             rid = static_cast<game::ItemId>(i + 1);
             break;
         }
@@ -2396,16 +2396,16 @@ static void test_craft_hang_live_path() {
     CHECK(built.item == rid);
 
     // ОБРАТНАЯ ПОЛЯРНОСТЬ ВХОДА: у стола навеса крафта нет — E окно не откроет...
-    CHECK(game::interact_craft_station(game::InteractId::KitchenTable) ==
+    CHECK(game::interact_craft_station(game::interact_row("kitchen_table")) ==
           game::kNoInteract);
     // ...и мимо станции рецепт отказывает СЛОВОМ про станцию.
     st.mat[0] = 65535u; // банк не пуст — отказ обязан быть станцией, не нищетой
-    CHECK(game::craft_item(st, inv, rid, game::InteractId::Terminal).fail ==
+    CHECK(game::craft_item(st, inv, rid, game::interact_row("terminal")).fail ==
           game::CraftFail::StationMismatch);
 
-    CHECK(game::kInteractVerbs[static_cast<std::size_t>(game::InteractId::Terminal)]
+    CHECK(game::kInteractVerbs[static_cast<std::size_t>(game::interact_row("terminal"))]
                               [game::kVerbWork] == 15);
-    CHECK(game::kInteractVerbs[static_cast<std::size_t>(game::InteractId::Terminal)]
+    CHECK(game::kInteractVerbs[static_cast<std::size_t>(game::interact_row("terminal"))]
                               [game::kVerbCraft] == 2);
 }
 
@@ -2509,7 +2509,7 @@ static void test_floor_stations_stand_on_floor() {
                                             nullptr, 0) == 0);
 
     constexpr game::DeviceBand fat[] = {
-        {game::PropId::Lathe, 200, game::kNoLight, game::InteractId::Lathe}};
+        {game::PropId::Lathe, 200, game::kNoLight, game::interact_row("lathe")}};
     const std::uint32_t n = game::seed_floor_standing_devices(
         reg, world, layer, seed, fat, 1);
     CHECK(n > 0);
@@ -2531,7 +2531,7 @@ static void test_floor_stations_stand_on_floor() {
         // Станция достижима живым путём: навес интерактора на сущности.
         const auto* ia = reg.try_get<game::Interactable>(e);
         CHECK(ia != nullptr &&
-              game::interact_craft_station(ia->row) == game::InteractId::Lathe);
+              game::interact_craft_station(ia->row) == game::interact_row("lathe"));
     }
     CHECK(stations == static_cast<int>(n));
 }
@@ -2614,9 +2614,9 @@ static void test_prop_invalid_args_and_detach_verbs() {
           reg.all_of<game::DynamicBodyTag>(dynSrc));
 
     CHECK(game::attach_prop_interact(reg, entt::null,
-                                     game::InteractId::Terminal) == entt::null);
+                                     game::interact_row("terminal")) == entt::null);
     CHECK(game::attach_prop_interact(reg, dynBody,
-                                     game::InteractId::Terminal) == dynBody &&
+                                     game::interact_row("terminal")) == dynBody &&
           reg.all_of<game::Interactable>(dynBody));
     CHECK(game::attach_prop_interact(reg, dynBody, game::kNoInteract) ==
               dynBody &&

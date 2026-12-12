@@ -28,13 +28,13 @@ struct ContainerDef {
 
 inline constexpr ContainerDef kContainerDefs[kContainerKindCount] = {
     // общий ящик коридора: еда, вода, лекарства — подспорье, не клад
-    {"public_box", InteractId::Crate, 11, "ЯЩИК"},
+    {"public_box", interact_row("crate"), 11, "ЯЩИК"},
     // тайник в комнате: обычная находка и основа того, что даёт этаж
-    {"room_stash", InteractId::Crate, 12, "ТАЙНИК"},
+    {"room_stash", interact_row("crate"), 12, "ТАЙНИК"},
     // сейф под замком своего ключа: здесь глубина и бьёт
-    {"safe", InteractId::Safe, 13, "СЕЙФ"},
+    {"safe", interact_row("safe"), 13, "СЕЙФ"},
     // оружейный ящик: стволы с магазинами к ним, какой этаж его ставит — данные модуля
-    {"weapon_crate", InteractId::Crate, 14, "АРСЕНАЛ"},
+    {"weapon_crate", interact_row("crate"), 14, "АРСЕНАЛ"},
 };
 
 inline const ContainerDef& container_def(ContainerKind k) {

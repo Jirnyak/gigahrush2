@@ -447,9 +447,8 @@ set(GIGA_CSV_COLUMNS
     "lights.csv:cone_deg:LIVE:.coneDeg"
     "lights.csv:flicker:LIVE:.flicker"
     "lights.csv:note:GEN:комментарий у строки таблицы lights.csv"
-    # --- data/interactables.csv: 10 столбцов (CANON S32 П4б, S34 Б10, Б20) ----
+    # --- data/interactables.csv: 9 столбцов (CANON S32 П4б, S34 Б10, Б20) ----
     "interactables.csv:id:GEN:ключ строки смысла interactables.csv"
-    "interactables.csv:cpp_name:GEN:имя константы перечисления InteractId"
     "interactables.csv:kind:GEN:вид поведения из закрытого словаря InteractKind"
     "interactables.csv:prompt:LIVE:.prompt"
     "interactables.csv:verbs:LIVE:kInteractVerbs"

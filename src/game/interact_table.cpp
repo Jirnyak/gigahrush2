@@ -55,33 +55,6 @@ const std::array<InteractDef, kInteractCount> kInteractTable = {{
     InteractDef{"locked_locker", "ОТКРЫТЬ ШКАФ", "", InteractKind::Crate, 0u, 0, 202u},
 }};
 
-const std::array<const char*, kInteractCount> kInteractIds = {{
-    "terminal",
-    "light_bulb",
-    "corpse",
-    "loot",
-    "npc",
-    "crate",
-    "lift_call",
-    "lift_panel",
-    "workbench",
-    "lathe",
-    "lab_bench",
-    "serve",
-    "kitchen_stove",
-    "kitchen_table",
-    "toilet_pan",
-    "bed_cot",
-    "sofa",
-    "sink",
-    "safe",
-    "cash_desk",
-    "drinking_fountain",
-    "bench",
-    "medicine_cabinet",
-    "locked_locker",
-}};
-
 const std::array<std::array<std::int16_t, kVerbCount>, kInteractCount> kInteractVerbs = {{
     {{0, 0, 0, 0, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0}},  // terminal
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // light_bulb

@@ -492,7 +492,7 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
                     reg, w, bp, a, PropId::LiftButton, layer,
                     prop_wall_yaw(a.face));
                 if (btn != entt::null) {
-                    attach_prop_interact(reg, btn, InteractId::LiftCall);
+                    attach_prop_interact(reg, btn, interact_row("lift_call"));
                     reg.emplace_or_replace<DoorRef>(btn,
                                                     DoorRef{doors.lift[hub]});
                 }
@@ -523,7 +523,7 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
                     reg, w, pp, a, PropId::LiftPanel, layer,
                     prop_wall_yaw(a.face));
                 if (pnl != entt::null)
-                    attach_prop_interact(reg, pnl, InteractId::LiftPanel);
+                    attach_prop_interact(reg, pnl, interact_row("lift_panel"));
             } else {
                 std::fprintf(stderr,
                              "[lift] hub %d: у стены кабины нет открытой "

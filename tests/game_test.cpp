@@ -4391,7 +4391,7 @@ static void test_wave3a_regressions() {
         Entity boxEnt = spawn_prop_from_id(srcReg, w, vec3{9.0f, 9.0f, 9.0f}, anc,
                                            boxId, 0, 0.0f, 0, false);
         CHECK(boxEnt != entt::null);
-        CHECK(attach_prop_interact(srcReg, boxEnt, InteractId::Crate) == boxEnt);
+        CHECK(attach_prop_interact(srcReg, boxEnt, interact_row("crate")) == boxEnt);
         srcReg.emplace_or_replace<Container>(boxEnt).opened = true;
 
         FloorEntityState outEnts;

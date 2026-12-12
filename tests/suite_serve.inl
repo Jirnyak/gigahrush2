@@ -553,7 +553,7 @@ static void test_serve_one_door_resident_and_human() {
     const ServeCtx ctx{reg, pool, fr, nullptr, kT0};
     CHECK(serve_begin(ctx, res, rid, inside, t));
     // Человек выбирает ПРИЦЕЛОМ: F на раковине — глагол её интерактора.
-    const VerbId hv = serve_interact_verb(InteractId::Sink);
+    const VerbId hv = serve_interact_verb(interact_row("sink"));
     CHECK(hv == kVerbDrink);
     CHECK(serve_start(ctx, hum, hid, inside, hv, kInvalidItem, t) ==
           ServeRefusal::None);
@@ -1062,17 +1062,17 @@ static void test_serve_relief_anywhere_puddle_by_place() {
     CHECK(dirty.empty());
     CHECK(bus.cycle_count(EventType::Deed) == 2);
 
-    CHECK(serve_interact_verb(InteractId::BedCot) == kVerbSleep);
-    CHECK(serve_interact_verb(InteractId::Sofa) == kVerbSleep);
-    CHECK(serve_interact_verb(InteractId::KitchenStove) == kVerbEat);
-    CHECK(serve_interact_verb(InteractId::KitchenTable) == kVerbEat);
-    CHECK(serve_interact_verb(InteractId::Sink) == kVerbDrink);
-    CHECK(serve_interact_verb(InteractId::ToiletPan) == kVerbToilet);
-    CHECK(serve_interact_verb(InteractId::Terminal) >= kVerbCount);
+    CHECK(serve_interact_verb(interact_row("bed_cot")) == kVerbSleep);
+    CHECK(serve_interact_verb(interact_row("sofa")) == kVerbSleep);
+    CHECK(serve_interact_verb(interact_row("kitchen_stove")) == kVerbEat);
+    CHECK(serve_interact_verb(interact_row("kitchen_table")) == kVerbEat);
+    CHECK(serve_interact_verb(interact_row("sink")) == kVerbDrink);
+    CHECK(serve_interact_verb(interact_row("toilet_pan")) == kVerbToilet);
+    CHECK(serve_interact_verb(interact_row("terminal")) >= kVerbCount);
     std::uint32_t serveRows = 0, mismatched = 0;
     for (std::size_t i = 0; i < kInteractCount; ++i) {
         const InteractId iid = static_cast<InteractId>(i);
-        if (iid == InteractId::Serve) continue; // базовый вид без мебели
+        if (iid == interact_row("serve")) continue; // базовый вид без мебели
         const bool deed = serve_interact_verb(iid) < kVerbCount;
         const bool hook = kInteractTable[i].kind == InteractKind::Serve;
         serveRows += hook ? 1u : 0u;

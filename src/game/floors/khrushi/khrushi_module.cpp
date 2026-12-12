@@ -32,12 +32,12 @@ struct FurniturePair {
     InteractId interact;
 };
 constexpr FurniturePair kKhrushiFurniture[] = {
-    {PropId::BedCot, InteractId::BedCot},         // койка — спальня
-    {PropId::ToiletPan, InteractId::ToiletPan},   // унитаз — санузел
-    {PropId::KitchenStove, InteractId::KitchenStove}, // плита — кухня
-    {PropId::Sink, InteractId::Sink},
-    {PropId::Sofa, InteractId::Sofa},             // диван — зал (sleep 10 ровно по объявлению зала)
-    {PropId::KitchenTable, InteractId::KitchenTable}, // стол — кухня и зал
+    {PropId::BedCot, interact_row("bed_cot")},         // койка — спальня
+    {PropId::ToiletPan, interact_row("toilet_pan")},   // унитаз — санузел
+    {PropId::KitchenStove, interact_row("kitchen_stove")}, // плита — кухня
+    {PropId::Sink, interact_row("sink")},
+    {PropId::Sofa, interact_row("sofa")},             // диван — зал (sleep 10 ровно по объявлению зала)
+    {PropId::KitchenTable, interact_row("kitchen_table")}, // стол — кухня и зал
 };
 static_assert(std::size(kKhrushiFurniture) <= kMaxStandSpots,
               "строк мебели больше, чем мест отдаёт room_stand_spots за один "
