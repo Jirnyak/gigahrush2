@@ -1,4 +1,4 @@
-#include "game/hand_light.h"
+#include "game/equip_light.h"
 
 #include <cmath>
 
@@ -16,8 +16,8 @@
 
 namespace giga::game {
 
-void hand_lamps_step(const Registry& reg, const NpcPool& pool, LayerId layer,
-                     const GravityFrame& gf, std::vector<HandLamp>& out) {
+void equip_lamps_step(const Registry& reg, const NpcPool& pool, LayerId layer,
+                      const GravityFrame& gf, std::vector<HandLamp>& out) {
     out.clear();
     const int upAxis = (gf.axis >= 0 && gf.axis <= 2) ? gf.axis : 2;
     const int tanA = (gf.tanA >= 0 && gf.tanA <= 2 && gf.tanA != upAxis)
@@ -53,19 +53,18 @@ void hand_lamps_step(const Registry& reg, const NpcPool& pool, LayerId layer,
         const Look* lk = reg.try_get<const Look>(e);
         const vec3 fwd = lk ? safe_unit(lk->dir, tanAxis) : tanAxis;
         const Inventory& inv = pool.inventory(nr.id);
-        for (int hIdx = 0; hIdx < 2; ++hIdx) {
-            const bool isRight = hIdx == 1;
-            const ItemId tool = hand_lit(inv, eq, isRight);
-            if (tool == kInvalidItem) continue;
-            if (equipped_intact_index(inv, eq, hand_slot(isRight)) < 0)
-                continue;
-            const LightId lid = static_cast<LightId>(item_def(tool).light);
+        for (std::size_t r = 0; r < kEquipSlotCount; ++r) {
+            const EquipSlot slot = slot_of_row(r);
+            const ItemId lit = slot_lit(inv, eq, slot);
+            if (lit == kInvalidItem) continue;
+            if (equipped_intact_index(inv, eq, slot) < 0) continue;
+            const LightId lid = static_cast<LightId>(item_def(lit).light);
             if (!light_valid(lid)) continue;
             const LightDef& ld = light_def(lid);
-            vec3 hand{0.0f, 0.0f, 0.0f};
-            if (!body_hand_point(reg, e, gf, isRight, hand) || !finite_v3(hand)) continue;
+            vec3 at{0.0f, 0.0f, 0.0f};
+            if (!body_slot_point(reg, e, gf, slot, at) || !finite_v3(at)) continue;
             HandLamp h;
-            h.pos = hand;
+            h.pos = at;
             h.dir = fwd;
             h.color = light_color(ld);
             h.radiusM = static_cast<float>(ld.radiusMm) * 0.001f;

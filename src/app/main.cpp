@@ -104,7 +104,7 @@
 #include "game/weapon_table.h"
 #include "game/event_bus.h"
 #include "game/flicker.h"
-#include "game/hand_light.h"
+#include "game/equip_light.h"
 #include "game/light_bake.h"
 #include "game/interactor.h"
 #include "game/prop_system.h"
@@ -6312,7 +6312,7 @@ int main(int argc, char** argv) {
                                 const std::size_t handsBefore = g_lampTable.hands.size();
                                 g_lampTable.hands.clear();
                                 (void)game::body_answer(condView.body, la, mate, game::kInvalidItem, dark);
-                                game::hand_lamps_step(reg, pool, activeLayer, gfH, g_lampTable.hands);
+                                game::equip_lamps_step(reg, pool, activeLayer, gfH, g_lampTable.hands);
                                 float share = 0.0f;
                                 for (const game::HandLamp& h : g_lampTable.hands)
                                     share += game::hand_lamp_light_at(h, mtr.pos);
@@ -6320,11 +6320,11 @@ int main(int argc, char** argv) {
                                 (void)game::body_answer(condView.body, la, mate, game::kInvalidItem, lit);
                                 (void)game::body_answer(condView.body, la, player, game::kInvalidItem, self);
                                 eq.off = game::hand_bit(true);
-                                game::hand_lamps_step(reg, pool, activeLayer, gfH, g_lampTable.hands);
+                                game::equip_lamps_step(reg, pool, activeLayer, gfH, g_lampTable.hands);
                                 (void)game::body_answer(condView.body, la, mate, game::kInvalidItem, off);
                                 eq.off = 0;
                                 look.dir = dir * -1.0f;
-                                game::hand_lamps_step(reg, pool, activeLayer, gfH, g_lampTable.hands);
+                                game::equip_lamps_step(reg, pool, activeLayer, gfH, g_lampTable.hands);
                                 (void)game::body_answer(condView.body, la, mate, game::kInvalidItem, away);
                                 std::fprintf(stderr,
                                              "[атомы] СТЕНД фонарь: тело в 3 м перед носителем (в руке %d, "
@@ -6338,7 +6338,7 @@ int main(int argc, char** argv) {
                             eq = keepEq;
                             look.dir = keepLook;
                             mtr.pos = keepMate;
-                            game::hand_lamps_step(reg, pool, activeLayer, gfH, g_lampTable.hands);
+                            game::equip_lamps_step(reg, pool, activeLayer, gfH, g_lampTable.hands);
                         }
                     } else if (shotAction == "perki" && shotFramesSeen >= 450) {
                         const game::PerkId mark = [] {
@@ -8610,9 +8610,9 @@ int main(int argc, char** argv) {
             prof_add(kProfTick, profTickT0);
         }
         if (activeLayer != kInvalidLayer)
-            game::hand_lamps_step(reg, pool, activeLayer,
-                                  steer_frame_of(&stack.layer(activeLayer).gravity()),
-                                  g_lampTable.hands);
+            game::equip_lamps_step(reg, pool, activeLayer,
+                                   steer_frame_of(&stack.layer(activeLayer).gravity()),
+                                   g_lampTable.hands);
 
         int fbw = 0, fbh = 0;
         SDL_GetWindowSizeInPixels(window, &fbw, &fbh);

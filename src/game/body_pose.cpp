@@ -243,26 +243,23 @@ std::uint16_t build_form_pose(FormId form, BodyScale s, const BodyFrame& f,
             case FormRole::Leg:
                 pitch = side * swing + pa.legPitch * standBlend;
                 break;
-            case FormRole::Arm:
-                if (side > 0.0f) {
-                    if (hasArmL) {
-                        pitch = pa.armPitchL;
-                        yaw = pa.armYawL;
-                    } else {
-                        pitch = -side * swing;
-                    }
-                } else if (side < 0.0f) {
-                    if (hasArmR) {
-                        pitch = pa.armPitchR;
-                        yaw = pa.armYawR;
-                    } else {
-                        pitch = -side * swing;
-                    }
+            case FormRole::Arm: {
+                const bool armL = sd.socket == 0u;
+                const bool armR = sd.socket == 1u;
+                if (armL && hasArmL) {
+                    pitch = pa.armPitchL;
+                    yaw = pa.armYawL;
+                } else if (armR && hasArmR) {
+                    pitch = pa.armPitchR;
+                    yaw = pa.armYawR;
+                } else if (armL || armR) {
+                    pitch = -side * swing;
                 } else {
                     pitch = pa.armPitchR;
                     yaw = pa.armYawR;
                 }
                 break;
+            }
             case FormRole::Root:
             case FormRole::Chain:
             case FormRole::Count:
@@ -540,8 +537,10 @@ BodyFrame carrier_frame(const Registry& reg, Entity carrier,
     return body_frame(gf, lk ? lk->dir : vec3{0.0f, 0.0f, 0.0f});
 }
 
-bool body_hand_point(const Registry& reg, Entity e, const GravityFrame& gf, bool right,
+bool body_slot_point(const Registry& reg, Entity e, const GravityFrame& gf, EquipSlot slot,
                      vec3& out) {
+    if (!equip_slot_valid(slot)) return false;
+    const EquipSlotDef& want = kEquipSlotDefs[slot_row(slot)];
     const BodyPlan* plan = reg.try_get<const BodyPlan>(e);
     const BodyParts* parts = reg.try_get<const BodyParts>(e);
     const AABB* box = reg.try_get<const AABB>(e);
@@ -551,8 +550,7 @@ bool body_hand_point(const Registry& reg, Entity e, const GravityFrame& gf, bool
     const std::uint16_t n = def.count < parts->count ? def.count : parts->count;
     for (std::uint16_t i = 0; i < n; ++i) {
         const FormSegDef& sd = kFormSegs[def.first + i];
-        if (sd.partRole != FormRole::Arm || sd.jy == 0.0f || (sd.jy < 0.0f) != right)
-            continue;
+        if (sd.partRole != want.role || sd.socket != want.socket) continue;
         const BodyPart& p = parts->part[i];
         out = wrap_pos(p.pos - quat_rotate(p.q, form_part_joint(plan->form, scale, i).inPart),
                        kWorldExtent);

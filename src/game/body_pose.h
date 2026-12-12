@@ -6,6 +6,7 @@
 #include "core/math.h"
 #include "ecs/registry.h"
 #include "game/action.h"
+#include "game/equip_slot_table.h"
 #include "game/prop_form_table.h"
 #include "world/gravity.h"
 #include "world/level_stack.h"
@@ -135,7 +136,7 @@ void destroy_body_segments(Registry& reg, const std::vector<Entity>& roots);
 BodyFrame carrier_frame(const Registry& reg, Entity carrier,
                         const GravityFrame& gf);
 
-bool body_hand_point(const Registry& reg, Entity e, const GravityFrame& gf, bool right,
+bool body_slot_point(const Registry& reg, Entity e, const GravityFrame& gf, EquipSlot slot,
                      vec3& out);
 
 std::uint32_t carry_frame_step(Registry& reg, const LevelStack& stack);

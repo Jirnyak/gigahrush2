@@ -4,7 +4,7 @@
 #include "game/equip.h"
 #include "game/floor_gen.h"
 #include "game/floor_spec.h"
-#include "game/hand_light.h"
+#include "game/equip_light.h"
 #include "game/light_bake.h"
 #include "game/light_vis_bake.h"
 #include "world/macro_grid.h"
@@ -809,7 +809,7 @@ void hand_light_six_axis_battery_and_nan() {
     for (int i = 0; i < 6; ++i) {
         const GravityFrame gf = regime_frame(regimes[i]);
         const vec3 up = regime_up(regimes[i]);
-        giga::game::hand_lamps_step(reg, pool, 0, gf, hands);
+        giga::game::equip_lamps_step(reg, pool, 0, gf, hands);
         if (hands.size() != 1u) {
             sixAxisOk = false;
             break;
@@ -824,8 +824,8 @@ void hand_light_six_axis_battery_and_nan() {
     }
     CHECK(sixAxisOk);
 
-    giga::game::hand_lamps_step(reg, pool, 0, regime_frame(GravityRegime::NegZ),
-                                hands);
+    giga::game::equip_lamps_step(reg, pool, 0, regime_frame(GravityRegime::NegZ),
+                                 hands);
     const bool coneOk =
         !hands.empty() &&
         giga::game::hand_lamp_light_at(
@@ -835,26 +835,26 @@ void hand_light_six_axis_battery_and_nan() {
     CHECK(coneOk);
 
     inv.slots[0].charge = 0u;
-    giga::game::hand_lamps_step(reg, pool, 0, regime_frame(GravityRegime::NegZ),
-                                hands);
+    giga::game::equip_lamps_step(reg, pool, 0, regime_frame(GravityRegime::NegZ),
+                                 hands);
     CHECK(hands.empty());
 
     inv.slots[0].charge = 5u;
-    giga::game::hand_lamps_step(reg, pool, 0, regime_frame(GravityRegime::NegZ),
-                                hands);
+    giga::game::equip_lamps_step(reg, pool, 0, regime_frame(GravityRegime::NegZ),
+                                 hands);
     CHECK(hands.size() == 1u);
 
     const float qnan = std::numeric_limits<float>::quiet_NaN();
     const float inf = std::numeric_limits<float>::infinity();
     reg.emplace<giga::Look>(e, giga::Look{vec3{qnan, inf, 0.0f}});
-    giga::game::hand_lamps_step(reg, pool, 0, regime_frame(GravityRegime::NegZ),
-                                hands);
+    giga::game::equip_lamps_step(reg, pool, 0, regime_frame(GravityRegime::NegZ),
+                                 hands);
     CHECK(hands.size() == 1u && std::isfinite(hands[0].dir.x) &&
           std::isfinite(hands[0].pos.x));
 
     reg.get<Transform>(e).pos = vec3{qnan, 20.0f, 20.0f};
-    giga::game::hand_lamps_step(reg, pool, 0, regime_frame(GravityRegime::NegZ),
-                                hands);
+    giga::game::equip_lamps_step(reg, pool, 0, regime_frame(GravityRegime::NegZ),
+                                 hands);
     CHECK(hands.empty());
 }
 

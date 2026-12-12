@@ -13,6 +13,7 @@ bool equip_to(const Inventory& inv, Equipped& eq, std::uint8_t slotIdx, EquipSlo
     if (!slots_share_anchor(slot, static_cast<EquipSlot>(item_def(s.item).equipSlot)))
         return false;
     const std::size_t row = slot_row(slot);
+    // ячейку цели не снимать: повтор того же слота (ИИ раз в 2 с) не трогает выключатель
     for (std::size_t r = 0; r < kEquipSlotCount; ++r)
         if (r != row && eq.at[r] == slotIdx) eq.at[r] = kEquipNone;
     if (eq.at[row] != slotIdx) eq.off &= static_cast<std::uint8_t>(~slot_bit(slot));

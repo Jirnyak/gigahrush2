@@ -26,15 +26,6 @@ struct Equipped {
 static_assert(kEquipSlotCount <= 8, "Equipped::off — бит на строку equip_slots.csv");
 static_assert(sizeof(Equipped) == kEquipSlotCount + 1, "Equipped must stay a tight POD");
 
-inline constexpr bool equip_slot_valid(EquipSlot s) {
-    return s != EquipSlot::None && s < EquipSlot::Count;
-}
-inline constexpr std::size_t slot_row(EquipSlot s) {
-    return static_cast<std::size_t>(s) - 1u;
-}
-inline constexpr EquipSlot slot_of_row(std::size_t r) {
-    return static_cast<EquipSlot>(r + 1u);
-}
 inline constexpr std::uint8_t slot_bit(EquipSlot s) {
     return static_cast<std::uint8_t>(1u << slot_row(s));
 }

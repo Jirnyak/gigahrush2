@@ -11,7 +11,7 @@ namespace giga::game {
 class NpcPool;
 struct HandLamp;
 
-void hand_lamps_step(const Registry& reg, const NpcPool& pool, LayerId layer,
-                     const GravityFrame& gf, std::vector<HandLamp>& out);
+void equip_lamps_step(const Registry& reg, const NpcPool& pool, LayerId layer,
+                      const GravityFrame& gf, std::vector<HandLamp>& out);
 
 }

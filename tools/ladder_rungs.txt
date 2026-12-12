@@ -94,7 +94,7 @@ embody              L7   # мост запись ↔ тело
 embody_player       L7   # take_camera / embody_as_player / embody_settled (S33 п.4)
 encumbrance         L7
 equip               L7
-hand_light          L7   # лампа в руке тела: строка света предмета в руке → лампа таблицы
+equip_light         L7   # лампы снаряжения: строка света вещи слота → лампа на якоре слота (Р17 п. 8)
 guide               L7
 guide_step          L7   # писатель guide_step (S33 п.4)
 impact              L7   # потребитель факта Impact

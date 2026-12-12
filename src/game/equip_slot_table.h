@@ -21,6 +21,16 @@ enum class EquipSlot : std::uint8_t {
 
 inline constexpr std::size_t kEquipSlotCount = 3u;
 
+inline constexpr bool equip_slot_valid(EquipSlot s) {
+    return s != EquipSlot::None && s < EquipSlot::Count;
+}
+inline constexpr std::size_t slot_row(EquipSlot s) {
+    return static_cast<std::size_t>(s) - 1u;
+}
+inline constexpr EquipSlot slot_of_row(std::size_t r) {
+    return static_cast<EquipSlot>(r + 1u);
+}
+
 struct EquipSlotDef {
     FormRole role;
     std::uint8_t socket;

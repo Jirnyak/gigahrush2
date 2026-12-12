@@ -68,6 +68,7 @@ def main():
     # that does not exist yet.
     for name, segs in forms:
         seen = {}
+        sockets = set()
         for i, r in enumerate(segs):
             seg = r["seg"].strip()
             if seg in seen:
@@ -86,6 +87,15 @@ def main():
             if role not in ROLES:
                 die("form %s: segment %s has unknown role %s"
                     % (name, seg, role))
+            sock = r["socket"].strip()
+            if sock:
+                if not sock.isdigit() or int(sock) > 254:
+                    die("form %s: segment %s socket %r is not 0..254"
+                        % (name, seg, sock))
+                if (role, int(sock)) in sockets:
+                    die("form %s: two segments on %s socket %s"
+                        % (name, role, sock))
+                sockets.add((role, int(sock)))
             # Корень — ровно первая строка формы: на нём лут и сейв, и
             # водитель позы держит его капсулой тела.
             if (i == 0) != (role == "root"):
@@ -153,6 +163,7 @@ struct FormSegDef {
     std::uint8_t parent;    // индекс сегмента-родителя, kFormNoParent у корня
     FormPrim prim;
     FormRole partRole;      // роль части — её читает водитель позы (И2)
+    std::uint8_t socket;    // гнездо части (S28.7), kFormNoSocket — нет; по нему якорится слот
     float ox, oy, oz;       // офсет от КОРНЯ в долях (W, W, H), кадр тела
     float jx, jy, jz;       // точка сустава с родителем, те же доли; корень — 0
     float sx, sy, sz;       // полугабарит в долях (W, W, H); сфера — sx от H
@@ -194,12 +205,14 @@ struct FormDef {
                 pidx = "kFormNoParent" if not parent else str(seen[parent])
                 seen[r["seg"].strip()] = i
                 role = r["role"].strip()
-                fh.write('    {"%s", %s, FormPrim::%s, FormRole::%s, '
+                sock = r["socket"].strip()
+                fh.write('    {"%s", %s, FormPrim::%s, FormRole::%s, %s, '
                          '%s, %s, %s, %s, %s, %s, '
                          '%s, %s, %s, %s, %s},  // %s\n'
                          % (r["seg"].strip(), pidx,
                             "Sphere" if r["prim"].strip() == "sphere" else "Box",
                             role[0].upper() + role[1:],
+                            (sock + "u") if sock else "kFormNoSocket",
                             flt(r["ox"]), flt(r["oy"]), flt(r["oz"]),
                             flt(r["jx"] or "0"), flt(r["jy"] or "0"),
                             flt(r["jz"] or "0"),
