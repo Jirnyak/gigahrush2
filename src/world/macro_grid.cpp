@@ -41,6 +41,16 @@ void MacroGrid::pin_add(std::size_t ci, int bit) {
     if (pg.count[bit] < 0xFFu) ++pg.count[bit];
 }
 
+void MacroGrid::pin_assign(std::size_t ci, const SubMask* bits) {
+    if (!pinOf_.empty() && pinOf_[ci] != kNoPin) {
+        pinFree_.push_back(pinOf_[ci]);
+        pinOf_[ci] = kNoPin;
+    }
+    if (bits == nullptr) return;
+    for (int bit = 0; bit < kSubVoxels; ++bit)
+        if (bits->test(bit)) pin_add(ci, bit);
+}
+
 void MacroGrid::pin_remove(std::size_t ci, int bit) {
     if (pinOf_.empty() || pinOf_[ci] == kNoPin) return;
     const std::uint32_t p = pinOf_[ci];

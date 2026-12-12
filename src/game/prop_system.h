@@ -215,7 +215,8 @@ struct PinTally {
     std::uint64_t atoms = 0;
 };
 
-PinTally prop_pins_sync(Registry& reg, LevelStack& stack);
+PinTally prop_pins_sync(Registry& reg, LevelStack& stack, LayerId watch = kInvalidLayer,
+                        std::vector<std::uint32_t>* cells = nullptr);
 
 Entity pin_owner(const Registry& reg, LayerId layer, const SubRayHit& hit);
 

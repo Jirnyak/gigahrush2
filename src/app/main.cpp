@@ -7064,8 +7064,14 @@ int main(int argc, char** argv) {
                     }
                 }
                 const auto profPhysT0 = prof_now();
-                if (const game::PinTally pins = game::prop_pins_sync(reg, stack);
-                    pins.added != 0 || pins.removed != 0)
+                static std::vector<std::uint32_t> pinCells;
+                pinCells.clear();
+                const game::PinTally pins =
+                    game::prop_pins_sync(reg, stack, activeLayer, &pinCells);
+                if (!pinCells.empty())
+                    (void)geometry_changed(game::GeomWriter::Pin, activeLayer, pinCells,
+                                           0x9123A000u);
+                if (pins.added != 0 || pins.removed != 0)
                     std::fprintf(stderr,
                                  "[твердь] t=%llu пропы на якоре: +%u −%u, "
                                  "закреплено %u, атомов %llu\n",

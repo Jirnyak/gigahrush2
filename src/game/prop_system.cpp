@@ -539,7 +539,8 @@ std::uint32_t for_each_pin_atom(const PropPin& p, F&& f) {
 
 } // namespace
 
-PinTally prop_pins_sync(Registry& reg, LevelStack& stack) {
+PinTally prop_pins_sync(Registry& reg, LevelStack& stack, LayerId watch,
+                        std::vector<std::uint32_t>* cells) {
     PinQueue* q = reg.ctx().find<PinQueue>();
     if (q == nullptr) {
         q = &reg.ctx().emplace<PinQueue>();
@@ -552,8 +553,11 @@ PinTally prop_pins_sync(Registry& reg, LevelStack& stack) {
         std::uint32_t n = 0;
         if (stack.valid(p.layer)) {
             MacroGrid& g = stack.layer(p.layer).grid();
-            n = for_each_pin_atom(
-                p, [&](std::size_t ci, int bit) { g.pin_remove(ci, bit); });
+            const bool tell = cells != nullptr && p.layer == watch;
+            n = for_each_pin_atom(p, [&](std::size_t ci, int bit) {
+                g.pin_remove(ci, bit);
+                if (tell) cells->push_back(static_cast<std::uint32_t>(ci));
+            });
         }
         ++t.removed;
         if (q->props > 0) --q->props;
@@ -572,8 +576,11 @@ PinTally prop_pins_sync(Registry& reg, LevelStack& stack) {
             !(p.half.y > 0.0f) || !(p.half.z > 0.0f))
             continue;
         MacroGrid& g = stack.layer(p.layer).grid();
-        const std::uint32_t n = for_each_pin_atom(
-            p, [&](std::size_t ci, int bit) { g.pin_add(ci, bit); });
+        const bool tell = cells != nullptr && p.layer == watch;
+        const std::uint32_t n = for_each_pin_atom(p, [&](std::size_t ci, int bit) {
+            g.pin_add(ci, bit);
+            if (tell) cells->push_back(static_cast<std::uint32_t>(ci));
+        });
         reg.emplace<PropPin>(e, p);
         ++t.added;
         ++q->props;
@@ -591,6 +598,10 @@ PinTally prop_pins_sync(Registry& reg, LevelStack& stack) {
     }
     t.props = q->props;
     t.atoms = q->atoms;
+    if (cells != nullptr) {
+        std::sort(cells->begin(), cells->end());
+        cells->erase(std::unique(cells->begin(), cells->end()), cells->end());
+    }
     return t;
 }
 

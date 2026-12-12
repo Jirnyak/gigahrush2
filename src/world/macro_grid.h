@@ -135,6 +135,7 @@ public:
     }
     void pin_add(std::size_t ci, int bit);
     void pin_remove(std::size_t ci, int bit);
+    void pin_assign(std::size_t ci, const SubMask* bits);
     std::size_t pinned_cells() const { return pins_.size() - pinFree_.size(); }
 
 private:

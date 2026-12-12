@@ -28,6 +28,7 @@ enum class GeomWriter : std::uint8_t {
     Excretion,
     MediumMatter,
     Samosbor,
+    Pin,
     Count
 };
 inline constexpr std::size_t kGeomWriterCount =
@@ -52,24 +53,27 @@ struct GeomWriterRow {
     bool statics;
     bool fromGpu;
     bool matter;
+    bool bodySolid;
 };
 
 inline constexpr GeomWriterRow kGeomWriterRows[] = {
-    {GeomWriter::Carve, "карв", true, true, false, true},
-    {GeomWriter::Door, "дверь", true, true, false, true},
-    {GeomWriter::Brush, "кисть", true, true, false, true},
-    {GeomWriter::Medium, "автомат", true, false, true, true},
-    {GeomWriter::JudgeEntry, "суд входа", false, true, false, true},
-    {GeomWriter::JudgeBig, "большой суд", false, true, false, true},
-    {GeomWriter::Stain, "грязь", false, false, false, false},
-    {GeomWriter::Excretion, "выделение", false, false, false, true},
-    {GeomWriter::MediumMatter, "автомат: ход текучего", false, false, true, true},
-    {GeomWriter::Samosbor, "самосбор", true, true, false, true},
+    {GeomWriter::Carve, "карв", true, true, false, true, false},
+    {GeomWriter::Door, "дверь", true, true, false, true, false},
+    {GeomWriter::Brush, "кисть", true, true, false, true, false},
+    {GeomWriter::Medium, "автомат", true, false, true, true, false},
+    {GeomWriter::JudgeEntry, "суд входа", false, true, false, true, false},
+    {GeomWriter::JudgeBig, "большой суд", false, true, false, true, false},
+    {GeomWriter::Stain, "грязь", false, false, false, false, false},
+    {GeomWriter::Excretion, "выделение", false, false, false, true, false},
+    {GeomWriter::MediumMatter, "автомат: ход текучего", false, false, true, true, false},
+    {GeomWriter::Samosbor, "самосбор", true, true, false, true, false},
+    {GeomWriter::Pin, "закрепление", false, false, false, false, true},
 };
 GIGA_TABLE_BY_ENUM(kGeomWriterRows, &GeomWriterRow::who, kGeomWriterCount);
 
 constexpr std::uint16_t geom_debt(const GeomWriterRow& r) {
     std::uint16_t d = 0;
+    if (r.bodySolid) return kDebtRebake | kDebtBodies;
     if (!r.fromGpu) d |= kDebtMirror | kDebtMedium;
     if (r.mask) d |= kDebtRebake | kDebtDiffusion;
     if (r.statics) d |= kDebtEmitters | kDebtAnchors | kDebtAntourage;

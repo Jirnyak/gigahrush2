@@ -111,6 +111,7 @@ static void test_geomwriter_all() {
         // Ход текучего: маска стоит, материал сдвинулся — в динамический свет, не в ребейк.
         {GeomWriter::MediumMatter, 0},
         {GeomWriter::Samosbor, kFull},
+        {GeomWriter::Pin, static_cast<std::uint16_t>(kDebtRebake | kDebtBodies)},
     };
     static_assert(sizeof(want) / sizeof(want[0]) == kGeomWriterCount,
                   "у каждого писателя — своя строка ожидания; новый писатель "
@@ -121,6 +122,10 @@ static void test_geomwriter_all() {
         const GeomWriterRow& r = kGeomWriterRows[i];
         const std::uint16_t d = geom_debt(r);
         CHECK(r.name != nullptr);
+        if (r.bodySolid) {
+            CHECK(d == (kDebtRebake | kDebtBodies));
+            continue;
+        }
         // ЛЕЧЕНИЕ, РАДИ КОТОРОГО ТАБЛИЦА: сменил маску — разбудил допекание.
         // Мутация: снять `mask` у двери — и свет снова не узнаёт о ней.
         CHECK(((d & kDebtRebake) != 0) == r.mask);

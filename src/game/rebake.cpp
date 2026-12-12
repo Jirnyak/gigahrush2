@@ -482,6 +482,7 @@ void RebakeScheduler::sync_shadow() {
         const int z = static_cast<int>(idx / (kMacroDim * kMacroDim));
         shadowGrid_->mask(x, y, z) = masks[idx];
         shadowGrid_->set_cell(x, y, z, types[idx]);
+        shadowGrid_->pin_assign(idx, liveGrid_->pinned(idx));
     }
 }
 
@@ -803,6 +804,11 @@ void RebakeScheduler::patch_carved_cells(const MacroGrid& grid,
             bool same = shadowGrid_->cell(x, y, z) == types[idx];
             for (std::size_t wd = 0; same && wd < kSubMaskWords; ++wd)
                 same = was.words[wd] == masks[idx].words[wd];
+            const SubMask* pinWas = shadowGrid_->pinned(idx);
+            const SubMask* pinNow = grid.pinned(idx);
+            if (same && (pinWas == nullptr) != (pinNow == nullptr)) same = false;
+            for (std::size_t wd = 0; same && pinNow != nullptr && wd < kSubMaskWords; ++wd)
+                same = pinWas->words[wd] == pinNow->words[wd];
             if (same) continue;
         }
         carvedSinceLight_.push_back(idx);
