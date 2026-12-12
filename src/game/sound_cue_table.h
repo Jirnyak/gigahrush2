@@ -54,7 +54,7 @@ inline constexpr std::array<SoundCue, kSoundCueCount> kSoundCues = {{
     // shoot pushkin_shotgun: дробь 12/70
     {309u, 0u, SoundRow::ShotShell, CueFrom::Start},
     // shoot conscripts_doublebarrel: двустволка — один ствол за спуск
-    {100u, 0u, SoundRow::ShotDoublebarrel, CueFrom::Start},
+    {100u, 0u, SoundRow::ShotShell, CueFrom::Start},
     // shoot nosin_rifle: болтовая винтовка: стебель затвора назад после выстрела
     {253u, 450u, SoundRow::Bolt, CueFrom::Start},
     // shoot nosin_rifle: и вперёд — патрон дослан
