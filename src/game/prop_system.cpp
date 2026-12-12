@@ -83,9 +83,9 @@ static void destroy_prop_at(Registry& reg, World* world, Entity prop,
         const vec3 dir = (std::isfinite(iLen) && iLen > 1e-6f)
                              ? impulse * (0.35f / iLen)
                              : gravity_up_or_z(world) * 0.35f;
-        bursts->push(pos, dir, ParticleKind::Shard, 5,
+        bursts->push(pos, dir, particle_row("shard"), 5,
                      matId, seed ^ 0xD3B15u);
-        bursts->push(pos, dir, ParticleKind::Dust, 3,
+        bursts->push(pos, dir, particle_row("dust"), 3,
                      matId, seed ^ 0xD157u);
     }
     if (world != nullptr && dirtyCells != nullptr) {

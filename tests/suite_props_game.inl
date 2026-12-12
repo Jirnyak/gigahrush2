@@ -1954,9 +1954,9 @@ static void test_gpu_handoff_destroys_parent_without_cpu_debris() {
     CHECK(bursts.count == 2u);
     CHECK(bursts.items[0].count > 0u);
     CHECK(bursts.items[0].kind ==
-          static_cast<std::uint8_t>(game::ParticleKind::Shard));
+          static_cast<std::uint8_t>(game::particle_row("shard")));
     CHECK(bursts.items[1].kind ==
-          static_cast<std::uint8_t>(game::ParticleKind::Dust));
+          static_cast<std::uint8_t>(game::particle_row("dust")));
     CHECK(bursts.items[0].pos.x == pos.x && bursts.items[0].pos.z == pos.z);
     // ...and the queue stays untouched when the caller does not offer one
     // (headless sim, tests, a server with no renderer).
@@ -2191,10 +2191,10 @@ static void test_projectile_shatters_lamp_and_light_dies() {
     CHECK(bursts.count > 1u);
     CHECK(bursts.items[0].count > 0u);
     CHECK(bursts.items[0].kind ==
-          static_cast<std::uint8_t>(game::ParticleKind::Shard));
+          static_cast<std::uint8_t>(game::particle_row("shard")));
     CHECK(bursts.items[0].matId == game::prop_def(game::PropId::BareBulb).matId);
     CHECK(bursts.items[1].kind ==
-          static_cast<std::uint8_t>(game::ParticleKind::Dust));
+          static_cast<std::uint8_t>(game::particle_row("dust")));
 
     // Сущность унесена целиком (GpuHandoff: ноль CPU-обломков)...
     CHECK(!reg.valid(lamp));

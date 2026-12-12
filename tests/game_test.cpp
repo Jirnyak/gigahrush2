@@ -3254,12 +3254,12 @@ static void test_grenade() {
         int kSpark = 0, kDebris = 0, kShard = 0, kDust = 0;
         for (std::uint16_t bi = 0; bi < bursts.count; ++bi) {
             const auto k = static_cast<ParticleKind>(bursts.items[bi].kind);
-            kSpark += k == ParticleKind::Spark;
-            kDebris += k == ParticleKind::Debris;
-            kShard += k == ParticleKind::Shard;
-            kDust += k == ParticleKind::Dust;
+            kSpark += k == particle_row("spark");
+            kDebris += k == particle_row("debris");
+            kShard += k == particle_row("shard");
+            kDust += k == particle_row("dust");
             // Черепки красит оболочка из строки модели, не air (0).
-            if (k == ParticleKind::Shard) CHECK(bursts.items[bi].matId == gprop.matId);
+            if (k == particle_row("shard")) CHECK(bursts.items[bi].matId == gprop.matId);
         }
         CHECK(kSpark == 1 && kDebris == 1 && kShard == 1 && kDust == 1);
 

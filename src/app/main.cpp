@@ -1205,7 +1205,7 @@ void drain_particle_bursts(gpu::VerletPass& pass,
         const vec3 tint = def.colorFromMaterial
                               ? kMaterial[b.matId < kMatCount ? b.matId : 0]
                               : vec3{def.r, def.g, def.b};
-        if (b.kind == static_cast<std::uint8_t>(game::ParticleKind::Shard)) {
+        if (b.kind == static_cast<std::uint8_t>(game::particle_row("shard"))) {
             // Черепки — свой банк пула: спавн-POD тот же, разворот в пары
             // делает пасс (ось/кувырок из сида — bit-identical).
             static std::vector<gpu::GpuParticle> shardTmp;
@@ -1238,7 +1238,7 @@ void spawn_carve_particles(gpu::VerletPass& pass, const CarveResult& res,
                     (static_cast<float>(cz * 8 + sz) + 0.5f) * kVoxelSize};
     };
     const game::ParticleDef& dust =
-        game::particle_def(game::ParticleKind::Dust);
+        game::particle_def(game::particle_row("dust"));
     const std::size_t nd = res.destroyed.size();
     const std::size_t sd = nd > 48 ? nd / 48 : 1;
     for (std::size_t i = 0; i < nd; i += sd) {
@@ -1248,7 +1248,7 @@ void spawn_carve_particles(gpu::VerletPass& pass, const CarveResult& res,
                        1, seed ^ static_cast<std::uint32_t>(i));
     }
     const game::ParticleDef& debris =
-        game::particle_def(game::ParticleKind::Debris);
+        game::particle_def(game::particle_row("debris"));
     const std::size_t nt = res.detached.size();
     const std::size_t st = nt > 24 ? nt / 24 : 1;
     for (std::size_t i = 0; i < nt; i += st) {
@@ -8314,7 +8314,7 @@ int main(int argc, char** argv) {
                     static std::vector<gpu::GpuParticle> dripTmp;
                     dripTmp.clear();
                     const game::ParticleDef& dripDef =
-                        game::particle_def(game::ParticleKind::Drip);
+                        game::particle_def(game::particle_row("drip"));
                     for (std::size_t i = 0; i < dripEmitters.size(); ++i)
                         pack_particles(dripTmp, dripEmitters[i],
                                        vec3{0.0f, 0.0f, -0.2f}, dripDef,
@@ -8331,7 +8331,7 @@ int main(int argc, char** argv) {
                     reg.valid(player)) {
                     int dk = std::atoi(particleDbg);
                     if (dk < 0 || dk >= game::kParticleKindCount)
-                        dk = static_cast<int>(game::ParticleKind::Spark);
+                        dk = static_cast<int>(game::particle_row("spark"));
                     const auto& camT = reg.get<Controller>(player);
                     const vec3 fw = camera_forward(
                         camT.yaw, camT.pitch,
@@ -8358,7 +8358,7 @@ int main(int argc, char** argv) {
                     pinTmp.clear();
                     const vec3 pp = reg.get<Transform>(player).pos;
                     const auto& def = game::kParticleTable[static_cast<int>(
-                        game::ParticleKind::Debris)];
+                        game::particle_row("debris"))];
                     pack_particles(pinTmp,
                                    vec3{pp.x, pp.y, pp.z + 1.2f},
                                    vec3{0.0f, 0.0f, 1.0f}, def,

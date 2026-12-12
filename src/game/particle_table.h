@@ -17,13 +17,7 @@ namespace giga::game {
 // Row ordinals — GENERATED, in CSV order (append-only: ParticleBurst stores
 // this ordinal).
 enum class ParticleKind : std::uint8_t {
-    Dust = 0,
-    Debris = 1,
-    Blood = 2,
-    Spark = 3,
-    Drip = 4,
-    Shard = 5,
-    Count
+    Count = 6u
 };
 
 inline constexpr std::uint8_t kParticleKindCount = 6u;
@@ -53,6 +47,24 @@ inline constexpr ParticleDef kParticleTable[kParticleKindCount] = {
 inline const ParticleDef& particle_def(ParticleKind k) {
     const std::uint8_t i = static_cast<std::uint8_t>(k);
     return kParticleTable[i < kParticleKindCount ? i : 0];
+}
+
+constexpr ParticleKind particle_id_by_name(const char* name) {
+    for (std::uint8_t i = 0; i < kParticleKindCount; ++i) {
+        const char* x = kParticleTable[i].id;
+        const char* y = name;
+        while (*x && *x == *y) { ++x; ++y; }
+        if (*x == 0 && *y == 0) return static_cast<ParticleKind>(i);
+    }
+    return ParticleKind::Count;
+}
+
+// имя без строки particles.csv — ошибка компиляции
+void no_such_particle_row();
+consteval ParticleKind particle_row(const char* name) {
+    const ParticleKind k = particle_id_by_name(name);
+    if (k == ParticleKind::Count) no_such_particle_row();
+    return k;
 }
 
 } // namespace giga::game

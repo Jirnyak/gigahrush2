@@ -33,9 +33,9 @@ def main():
         rows = list(csv.DictReader(fh))
     if not rows:
         die("no rows")
-    names = [r["cpp_name"].strip() for r in rows]
-    if len(set(names)) != len(names):
-        die("duplicate cpp_name")
+    ids = [r["id"].strip() for r in rows]
+    if any(not x for x in ids) or len(set(ids)) != len(ids):
+        die("missing or duplicate id")
     for r in rows:
         if r["color_mode"].strip() not in ("fixed", "material"):
             die("row %s: color_mode must be fixed|material" % r["id"])
@@ -60,10 +60,7 @@ namespace giga::game {
 // Row ordinals — GENERATED, in CSV order (append-only: ParticleBurst stores
 // this ordinal).
 enum class ParticleKind : std::uint8_t {
-""")
-        for i, n in enumerate(names):
-            fh.write("    %s = %d,\n" % (n, i))
-        fh.write("""    Count
+    Count = %du
 };
 
 inline constexpr std::uint8_t kParticleKindCount = %du;
@@ -82,7 +79,7 @@ struct ParticleDef {
 };
 
 inline constexpr ParticleDef kParticleTable[kParticleKindCount] = {
-""" % len(rows))
+""" % (len(rows), len(rows)))
         for r in rows:
             fh.write("    {\"%s\", %s, %sf, %sf, %sf, %s, %sf, %sf, %sf, %sf, %sf, %sf},\n"
                      % (r["id"].strip(),
@@ -97,6 +94,24 @@ inline constexpr ParticleDef kParticleTable[kParticleKindCount] = {
 inline const ParticleDef& particle_def(ParticleKind k) {
     const std::uint8_t i = static_cast<std::uint8_t>(k);
     return kParticleTable[i < kParticleKindCount ? i : 0];
+}
+
+constexpr ParticleKind particle_id_by_name(const char* name) {
+    for (std::uint8_t i = 0; i < kParticleKindCount; ++i) {
+        const char* x = kParticleTable[i].id;
+        const char* y = name;
+        while (*x && *x == *y) { ++x; ++y; }
+        if (*x == 0 && *y == 0) return static_cast<ParticleKind>(i);
+    }
+    return ParticleKind::Count;
+}
+
+// имя без строки particles.csv — ошибка компиляции
+void no_such_particle_row();
+consteval ParticleKind particle_row(const char* name) {
+    const ParticleKind k = particle_id_by_name(name);
+    if (k == ParticleKind::Count) no_such_particle_row();
+    return k;
 }
 
 } // namespace giga::game

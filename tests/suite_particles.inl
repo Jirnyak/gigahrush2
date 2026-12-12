@@ -20,10 +20,10 @@ static void test_particle_table_rows() {
     }
     // The rows every writer names must exist under their authored slugs —
     // renaming a row is an ABI change, this pins it.
-    CHECK(std::strcmp(particle_def(ParticleKind::Dust).id, "dust") == 0);
-    CHECK(std::strcmp(particle_def(ParticleKind::Blood).id, "blood") == 0);
-    CHECK(std::strcmp(particle_def(ParticleKind::Spark).id, "spark") == 0);
-    CHECK(std::strcmp(particle_def(ParticleKind::Drip).id, "drip") == 0);
+    CHECK(std::strcmp(particle_def(particle_row("dust")).id, "dust") == 0);
+    CHECK(std::strcmp(particle_def(particle_row("blood")).id, "blood") == 0);
+    CHECK(std::strcmp(particle_def(particle_row("spark")).id, "spark") == 0);
+    CHECK(std::strcmp(particle_def(particle_row("drip")).id, "drip") == 0);
     // Out-of-range lookup degrades to row 0, never reads past the table.
     CHECK(&particle_def(static_cast<ParticleKind>(200)) == &kParticleTable[0]);
 }
@@ -31,22 +31,22 @@ static void test_particle_table_rows() {
 static void test_particle_queue_ring() {
     ParticleBurstQueue q;
     CHECK(q.count == 0);
-    CHECK(q.push(vec3{1, 2, 3}, vec3{0, 0, 1}, ParticleKind::Spark, 5, 7, 42));
+    CHECK(q.push(vec3{1, 2, 3}, vec3{0, 0, 1}, particle_row("spark"), 5, 7, 42));
     CHECK(q.count == 1);
-    CHECK(q.items[0].kind == static_cast<std::uint8_t>(ParticleKind::Spark));
+    CHECK(q.items[0].kind == static_cast<std::uint8_t>(particle_row("spark")));
     CHECK(q.items[0].count == 5);
     CHECK(q.items[0].matId == 7);
     CHECK(q.items[0].seed == 42);
     // Refusals: zero particles, out-of-table kind.
-    CHECK(!q.push(vec3{}, vec3{}, ParticleKind::Dust, 0, 0, 0));
+    CHECK(!q.push(vec3{}, vec3{}, particle_row("dust"), 0, 0, 0));
     CHECK(!q.push(vec3{}, vec3{}, static_cast<ParticleKind>(250), 3, 0, 0));
     CHECK(q.count == 1);
     // Overflow drops, loudly-by-return, never writes past the ring.
     for (std::size_t i = 1; i < kMaxParticleBursts; ++i)
-        CHECK(q.push(vec3{}, vec3{0, 0, 1}, ParticleKind::Dust, 1, 0,
+        CHECK(q.push(vec3{}, vec3{0, 0, 1}, particle_row("dust"), 1, 0,
                      static_cast<std::uint32_t>(i)));
     CHECK(q.count == kMaxParticleBursts);
-    CHECK(!q.push(vec3{}, vec3{0, 0, 1}, ParticleKind::Dust, 1, 0, 999));
+    CHECK(!q.push(vec3{}, vec3{0, 0, 1}, particle_row("dust"), 1, 0, 999));
     q.clear();
     CHECK(q.count == 0);
 }
@@ -66,7 +66,7 @@ static void test_particle_blood_from_damage() {
     CHECK(r.hit);
     CHECK(r.applied > 0);
     CHECK(q.count == 1);
-    CHECK(q.items[0].kind == static_cast<std::uint8_t>(ParticleKind::Blood));
+    CHECK(q.items[0].kind == static_cast<std::uint8_t>(particle_row("blood")));
     CHECK(q.items[0].count >= 2);
     // The burst sits ON the body (chest height above the transform).
     CHECK(q.items[0].pos.x == 10.0f);

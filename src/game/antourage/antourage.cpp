@@ -682,7 +682,7 @@ std::uint32_t antourage_carve_step(const World& w, const AntourageBake& bake,
         if (!pair_died(w, dirtyCells, dirtyCount, it.a0, it.a1))
             continue;
         ++dead;
-        bursts.push(it.pos, fall(it.pos), ParticleKind::Debris, 4, it.matId,
+        bursts.push(it.pos, fall(it.pos), particle_row("debris"), 4, it.matId,
                     seed ^ static_cast<std::uint32_t>(i) * 0x9E3779B9u);
         // ...and the leg itself does not blink out: it drops, tumbles and lies
         // there for as long as a severed chain does ([antourage.h] FallClock).
@@ -713,7 +713,7 @@ std::uint32_t antourage_carve_step(const World& w, const AntourageBake& bake,
         if (!cut || antourage_alive(w, c)) continue;
         ++dead;
         const vec3 mid = c.p[kWirePoints / 2];
-        bursts.push(mid, fall(mid), ParticleKind::Debris, 3,
+        bursts.push(mid, fall(mid), particle_row("debris"), 3,
                     c.matId, seed ^ 0x5A303B0Du ^
                                  static_cast<std::uint32_t>(i) * 0x9E3779B9u);
     }
@@ -726,7 +726,7 @@ std::uint32_t antourage_carve_step(const World& w, const AntourageBake& bake,
         ++dead;
         // Canvas tears into dust, not chunks.
         const vec3 mid = s.p[kClothPoints / 2];
-        bursts.push(mid, fall(mid), ParticleKind::Dust, 4, s.matId,
+        bursts.push(mid, fall(mid), particle_row("dust"), 4, s.matId,
                     seed ^ 0x7C0FFEE1u ^
                         static_cast<std::uint32_t>(i) * 0x9E3779B9u);
     }

@@ -922,8 +922,8 @@ bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
         const GravityRegime gr = resolve_regime(stack.layer(layer).gravity());
         const vec3 up = gr == GravityRegime::Zero ? vec3{0.0f, 0.0f, 0.0f}
                                                   : regime_up(gr);
-        particles->push(at, up, ParticleKind::Spark, 24, 0, pseed);
-        particles->push(at, up * 0.5f, ParticleKind::Debris, 18,
+        particles->push(at, up, particle_row("spark"), 24, 0, pseed);
+        particles->push(at, up * 0.5f, particle_row("debris"), 18,
                         0, pseed ^ 0x5bf03635u);
     }
     return landed;
@@ -1187,7 +1187,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                                      carve_power_from_dmg(p.dmg), rseed);
                     if (particles)
                         particles->push(tr.pos, n * 0.5f - dir * 0.5f,
-                                        ParticleKind::Spark,
+                                        particle_row("spark"),
                                         static_cast<std::uint8_t>(6 + std::lround(6.0f * steel)),
                                         mat, rseed);
                     continue;
@@ -1282,7 +1282,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                 const vec3 sparkUp = ggLen > 1e-6f ? gg * (-0.6f / ggLen)
                                                    : vec3{0.0f, 0.0f, 0.6f};
                 particles->push(h.impactPos, sparkUp,
-                                ParticleKind::Spark,
+                                particle_row("spark"),
                                 static_cast<std::uint8_t>(n > 12 ? 12 : n), 0,
                                 static_cast<std::uint32_t>(tick) ^
                                     static_cast<std::uint32_t>(
