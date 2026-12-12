@@ -47,6 +47,7 @@ AudioMixer::AudioMixer()
       picked_(std::make_unique<bool[]>(kCandidates)),
       order_(std::make_unique<std::uint16_t[]>(kCandidates)) {
     init_bands();
+    std::fill(std::begin(lastTake_), std::end(lastTake_), game::kSoundTakeMax);
     reset();
 }
 
@@ -135,17 +136,38 @@ int AudioMixer::play_spatial_sound(std::uint8_t row, const vec3& pos, float gain
     v.row = row;
     v.active = true;
     v.serial = ++serial_;
+    const game::SoundDef& snd = game::kSoundDefs[row];
+    std::uint32_t pick = v.serial;
+    v.pitch = 1.0f + snd.pitchVar * (2.0f * splitmix32_f01(pick) - 1.0f);
+    const float varDb = snd.levelVarDb * (2.0f * splitmix32_f01(pick) - 1.0f);
+    v.gain *= std::pow(10.0f, varDb / 20.0f);
+    takeStats_.pitchLo = std::min(takeStats_.pitchLo, v.pitch);
+    takeStats_.pitchHi = std::max(takeStats_.pitchHi, v.pitch);
+    takeStats_.varDbLo = std::min(takeStats_.varDbLo, varDb);
+    takeStats_.varDbHi = std::max(takeStats_.varDbHi, varDb);
     if (takeCount_[row] > 0) {
-        std::uint32_t pick = v.serial;
-        const BasisClip& c = take_[row][splitmix32(pick) % takeCount_[row]];
+        const std::uint8_t n = takeCount_[row];
+        const std::uint8_t last = lastTake_[row];
+        const bool avoid = n > 1 && last < n;
+        std::uint8_t t = static_cast<std::uint8_t>(splitmix32(pick) % (avoid ? n - 1u : n));
+        if (avoid && t >= last) ++t;
+        ++takeStats_.picks;
+        if (t == last) ++takeStats_.repeats;
+        lastTake_[row] = t;
+        const BasisClip& c = take_[row][t];
         v.clip = c.first;
         v.totalSamples = (c.frames - 1) * kBasisHop;
     } else {
-        const game::SoundDef& snd = game::kSoundDefs[row];
         v.totalSamples = static_cast<std::uint32_t>(snd.lenMs) *
                          static_cast<std::uint32_t>(kAudioSampleRate / 1000.0f);
     }
     return bestSlot;
+}
+
+AudioMixer::TakeStats AudioMixer::take_stats_take() {
+    const TakeStats out = takeStats_;
+    takeStats_ = {};
+    return out;
 }
 
 BasisTranscodeStats AudioMixer::load_take(std::uint8_t row, const float* pcm,
@@ -206,7 +228,7 @@ void AudioMixer::render_hop() {
             for (int s = 0; s < kClipSlots; ++s) {
                 const int ci = i * kVoiceSlots + s;
                 Candidate& c = cand_[ci];
-                c.freq = to.freq[s];
+                c.freq = to.freq[s] * v.pitch;
                 const float a1 = to.amp[s];
                 const float a0 = first ? from.amp[s] : 0.0f;
                 if (!(a1 > 0.0f || a0 > 0.0f)) {
@@ -235,7 +257,7 @@ void AudioMixer::render_hop() {
         for (int p = 0; p < snd.partialCount; ++p) {
             const game::SoundPartial& sp = snd.partial[p];
             Candidate& c = cand_[i * kVoiceSlots + p];
-            c.freq = snd.f0Hz * sp.mult * glide;
+            c.freq = snd.f0Hz * sp.mult * glide * v.pitch;
             const float amp = sp.weight * v.gain * band_gain_at(v.band, c.freq);
             const float end = last ? 0.0f : amp * std::exp(-tEnd * 1000.0f / sp.decayMs);
             c.aL = end * v.gainL;

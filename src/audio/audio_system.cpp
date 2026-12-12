@@ -176,7 +176,23 @@ void AudioSystem::load_sound_files() {
                  static_cast<unsigned long long>(dropped), ms);
 }
 
+void AudioSystem::print_take_stats() {
+    const AudioMixer::TakeStats ts = mixer_.take_stats_take();
+    if (ts.picks == 0) {
+        takeStatS_ = 0.0f;
+        return;
+    }
+    std::fprintf(stderr,
+                 "[дубли] за %.0f с: голосов из файлов %u, тот же дубль подряд %u; "
+                 "высота ×%.3f…×%.3f, громкость %+.1f…%+.1f дБ\n",
+                 static_cast<double>(takeStatS_), ts.picks, ts.repeats,
+                 static_cast<double>(ts.pitchLo), static_cast<double>(ts.pitchHi),
+                 static_cast<double>(ts.varDbLo), static_cast<double>(ts.varDbHi));
+    takeStatS_ = 0.0f;
+}
+
 void AudioSystem::shutdown() {
+    if (deviceOpen_) print_take_stats();
     if (stream_) {
         SDL_DestroyAudioStream(stream_);
         stream_ = nullptr;
@@ -210,8 +226,9 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
                          const game::SoundField* soundField,
                          const SubField<CellType>* subMat,
                          const GravityFrame* gravityFrame) {
-    (void)dt;
     if (!stream_ || !deviceOpen_) return;
+    takeStatS_ += dt;
+    if (takeStatS_ >= 10.0f) print_take_stats();
 
     static const game::SoundField kEmptySoundField{};
     const game::SoundField& sf = soundField ? *soundField : kEmptySoundField;

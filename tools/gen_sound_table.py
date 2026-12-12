@@ -35,6 +35,11 @@ src/game/noise.h; имя в CSV — перечислитель в snake_case, в
     noise     — СКЗ белого шума, >= 0 (0 — без шума);
     noise_decay_ms — спад шума, мс, > 0 при noise > 0;
     len_ms    — длина звука, мс, 1..65535;
+    pitch_var_pct — разброс высоты голоса, ± %, 0..PITCH_VAR_TOP (0 — без разброса);
+                потолок: верхняя частота базиса 20 кГц × 1.1 = 22 кГц ниже
+                Найквиста 24 кГц;
+    level_var_db  — разброс громкости голоса, ± дБ, 0..LEVEL_VAR_TOP. Разброс —
+                шкура уха: судья слуха тел слышит level_db без него;
     note      — довод строки (не читается).
 
 Шаг называет вещество: столбец `step` в data/materials.csv — имя строки рода
@@ -56,10 +61,13 @@ NOISE_H = os.path.join(REPO, "src", "game", "noise.h")
 SOUND_DIR = os.path.join(REPO, "data", "sounds")
 OUT_PATH = os.path.join(REPO, "src", "game", "sound_table.h")
 COLUMNS = ["id", "kind", "level_db", "life_ms", "file", "f0_hz", "partials",
-           "glide", "noise", "noise_decay_ms", "len_ms", "note"]
+           "glide", "noise", "noise_decay_ms", "len_ms", "pitch_var_pct",
+           "level_var_db", "note"]
 PARTIAL_MAX = 8
 AUDIBLE_TOP_HZ = 20000.0
 LEVEL_TOP_DB = 194.0
+PITCH_VAR_TOP = 10.0
+LEVEL_VAR_TOP = 12.0
 
 
 def die(msg):
@@ -192,10 +200,20 @@ def main():
             die("%s: noise_decay_ms must be > 0 when noise > 0" % rid)
         if not 1 <= length <= 65535:
             die("%s: len_ms %d outside 1..65535 (u16)" % (rid, length))
+        try:
+            pvar = float(r["pitch_var_pct"])
+            lvar = float(r["level_var_db"])
+        except ValueError:
+            die("%s: pitch_var_pct, level_var_db must be numbers" % rid)
+        if not 0.0 <= pvar <= PITCH_VAR_TOP:
+            die("%s: pitch_var_pct %r outside 0..%.0f" % (rid, pvar, PITCH_VAR_TOP))
+        if not 0.0 <= lvar <= LEVEL_VAR_TOP:
+            die("%s: level_var_db %r outside 0..%.0f" % (rid, lvar, LEVEL_VAR_TOP))
         partials = parse_partials(rid, r["partials"], f0, glide)
         if not partials and noise == 0.0:
             die("%s: no partials and no noise — the row is silent" % rid)
-        timbre = (fnum(f0), fnum(glide), fnum(noise), fnum(ndecay), length, partials)
+        timbre = (fnum(f0), fnum(glide), fnum(noise), fnum(ndecay), length, partials,
+                  fnum(pvar / 100.0), fnum(lvar))
         out.append((rid, camel(rid), kind, kinds[kind], repr(level), life,
                     r["note"].strip().replace("*/", "* /"), timbre, takes))
     if len(out) >= 255:
@@ -266,6 +284,8 @@ struct SoundDef {
     float noiseRms;
     float noiseDecayMs;
     std::uint16_t lenMs;
+    float pitchVar;
+    float levelVarDb;
     std::uint8_t partialCount;
     SoundPartial partial[kSoundPartialMax];
 };
@@ -273,14 +293,14 @@ struct SoundDef {
 inline constexpr SoundDef kSoundDefs[kSoundCount] = {
 """)
         for (rid, _, kind, kidx, level, life, note, timbre, takes) in out:
-            f0, glide, noise, ndecay, length, partials = timbre
+            f0, glide, noise, ndecay, length, partials, pvar, lvar = timbre
             plist = ", ".join("{%s, %s, %s}" % (fnum(m), fnum(w), fnum(d))
                               for (m, w, d) in partials)
             tlist = ", ".join("\"%s\"" % t for t in takes)
             fh.write("    // %s: %s\n" % (kind, note))
-            fh.write("    {\"%s\", %sf, %du, %du, %du, {%s}, %s, %s, %s, %s, %du, %du, {%s}},\n"
+            fh.write("    {\"%s\", %sf, %du, %du, %du, {%s}, %s, %s, %s, %s, %du, %s, %s, %du, {%s}},\n"
                      % (rid, level, life, kidx, len(takes), tlist, f0, glide, noise,
-                        ndecay, length, len(partials), plist))
+                        ndecay, length, pvar, lvar, len(partials), plist))
         fh.write("""};
 
 inline const SoundDef& sound_def(SoundRow r) {

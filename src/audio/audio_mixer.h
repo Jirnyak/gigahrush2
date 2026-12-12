@@ -37,6 +37,15 @@ public:
 
     BasisTranscodeStats load_take(std::uint8_t row, const float* pcm, std::size_t samples);
     std::uint8_t take_count(std::uint8_t row) const { return takeCount_[row]; }
+    struct TakeStats {
+        std::uint32_t picks = 0;
+        std::uint32_t repeats = 0;
+        float pitchLo = 1.0f;
+        float pitchHi = 1.0f;
+        float varDbLo = 0.0f;
+        float varDbHi = 0.0f;
+    };
+    TakeStats take_stats_take();
     std::size_t bank_frames() const { return bank_.size(); }
 
 private:
@@ -68,6 +77,8 @@ private:
     std::vector<BasisFrame> bank_;
     BasisClip take_[game::kSoundCount][game::kSoundTakeMax]{};
     std::uint8_t takeCount_[game::kSoundCount]{};
+    std::uint8_t lastTake_[game::kSoundCount]{};
+    TakeStats takeStats_{};
 
     static constexpr int kCandidates = kMaxSpatialVoices * kVoiceSlots;
     std::unique_ptr<Candidate[]> cand_;

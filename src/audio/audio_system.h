@@ -51,12 +51,14 @@ public:
 
 private:
     void load_sound_files();
+    void print_take_stats();
 
     AudioMixer mixer_;
     SDL_AudioStream* stream_ = nullptr;
     bool deviceOpen_ = false;
     bool resumed_ = false;
     std::uint32_t lastProcessedNoiseId_ = 0;
+    float takeStatS_ = 0.0f;
     vec3 listenerPos_{0.0f, 0.0f, 0.0f};
     CameraBasis listenerBasis_{};
 

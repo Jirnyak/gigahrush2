@@ -47,6 +47,7 @@ struct SpatialVoice {
     std::uint32_t ageSamples = 0;
     std::uint32_t totalSamples = 0;
     std::uint32_t clip = kNoClip;
+    float pitch = 1.0f;
     std::uint8_t row = kNoSound;
     bool active = false;
     float gainL = 0.0f;
