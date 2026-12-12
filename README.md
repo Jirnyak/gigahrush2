@@ -55,7 +55,6 @@
 |  SYMMETRICAL ENTITY & PLAYER PARADIGM                                   |
 |  - Player = NPC model with a CameraTag + Controller attached to head     |
 |  - 100% Symmetrical combat, ballistics, damage, armor, and inventory    |
-|  - Possess / Psi-Control allows switching control across any NPC/mob    |
 +-------------------------------------------------------------------------+
 ```
 
@@ -75,7 +74,6 @@
 
 ### 4. Symmetrical Entity & Player Paradigm
 - **Player is an NPC:** The player is simply an NPC model with a `CameraTag` and `Controller` attached to its head.
-- **Possess Ability:** Psi-control (`possess`) allows switching control to any NPC or mob.
 
 ### 5. RPG & 8-Attribute System ($2^3$ Power-of-Two Storage)
 - **Baseline (Level 0):** 8 attribute points, 1 perk point. Base HP = 100, Base Psi = 100 (`kBaseHp`/`kBasePsi`, [src/game/rpg.h](src/game/rpg.h) — the pool is symmetric with HP).
