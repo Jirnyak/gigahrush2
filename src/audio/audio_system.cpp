@@ -30,8 +30,8 @@ struct Heard {
     float peak;
 };
 
-// a shot's 95 dB from its level down to the floor must fit the ~32 dB heard between -8 and -40 dBFS
-constexpr float kEarLossShare = 0.34f;
+// слышно между −8 и −40 dBFS: путь источника до порога слуха сжимается в это окно, а короче окна — нет
+constexpr float kEarWindowDb = 40.0f - 8.0f;
 
 void hear(const AudioMixer& m, const game::SoundEval& ev, Heard& out) {
     out.ev = ev;
@@ -39,7 +39,9 @@ void hear(const AudioMixer& m, const game::SoundEval& ev, Heard& out) {
     float db[kBasisBands];
     for (int b = 0; b < kBasisBands; ++b) db[b] = game::sound_band_db(ev, m.band_centre_hz(b));
     const float eventDb = std::max(game::sound_band_db(ev, game::kBodyBandHz), game::kHearingFloorDb);
-    const float liftDb = (1.0f - kEarLossShare) * (ev.sourceDb - eventDb);
+    const float span = ev.sourceDb - game::kHearingFloorDb;
+    const float share = span > kEarWindowDb ? kEarWindowDb / span : 1.0f;
+    const float liftDb = (1.0f - share) * (ev.sourceDb - eventDb);
     for (int b = 0; b < kBasisBands; ++b) {
         out.band[b] = 0.0f;
         if (!(db[b] > game::kHearingFloorDb)) continue;
