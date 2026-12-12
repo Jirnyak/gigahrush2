@@ -81,7 +81,7 @@ void floor_declare_doors(Doors& doors, int number, const FloorSpec& spec,
     std::vector<Doorway> ways;
     floor_doorways(number, spec, seed, ways);
     door_declare(doors, ways, floor_lift_entrances(spec.kind, number, seed),
-                 material_id_by_name(kFloorModules[kind_row(spec)].doorMaterial));
+                 kFloorModules[kind_row(spec)].doorMaterial);
 }
 
 void floor_dress_lift_portals(Registry& reg, World& w, const Doors& doors,
@@ -354,6 +354,7 @@ void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,
                         unsigned seed) {
     const GravityFrame frame = steer_frame_of(&world.gravity());
     MacroGrid& g = world.grid();
+    const CellType shaft = kFloorModules[kind_row(spec)].shaftMaterial;
     SubField<CellType>* sm =
         world.subfields().find<CellType>(kSubMaterialName);
     const bool hasPages = sm != nullptr && sm->pages_in_use() > 0u;
@@ -389,8 +390,8 @@ void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,
                         g.clear_cell(c[0], c[1], c[2]);
                         restamp_page(c[0], c[1], c[2], kCellAir);
                     } else {
-                        g.fill_cell(c[0], c[1], c[2], material_row("concrete"));
-                        restamp_page(c[0], c[1], c[2], material_row("concrete"));
+                        g.fill_cell(c[0], c[1], c[2], shaft);
+                        restamp_page(c[0], c[1], c[2], shaft);
                     }
                 }
         const LiftEntrance e = lift_entrance(spec.kind, number, node, seed);
@@ -404,8 +405,8 @@ void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,
         for (const int side : {-frame.upSign, frame.upSign}) {
             int c[3] = {cab.cx, cab.cy, cab.cz};
             c[frame.axis] = wrap_macro(c[frame.axis] + side);
-            g.fill_cell(c[0], c[1], c[2], material_row("concrete"));
-            restamp_page(c[0], c[1], c[2], material_row("concrete"));
+            g.fill_cell(c[0], c[1], c[2], shaft);
+            restamp_page(c[0], c[1], c[2], shaft);
         }
     }
 }

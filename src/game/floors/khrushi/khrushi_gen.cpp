@@ -43,13 +43,6 @@ struct KhrushiMats {
     CellType white_ceramic_tile;
 };
 
-CellType material_row(const char* name) {
-    const CellType id = material_id_by_name(name);
-    if (id < kMatCount) return id;
-    std::fprintf(stderr, "[khrushi] ДЕФЕКТ МОДУЛЯ: нет строки материала «%s» в data/materials.csv\n", name);
-    return kCellAir;
-}
-
 const KhrushiMats& mats() {
     static const KhrushiMats m{
         material_row("asbestos_slate"),

@@ -40,13 +40,6 @@ struct PadicMats {
     CellType white_ceramic_tile;
 };
 
-CellType material_row(const char* name) {
-    const CellType id = material_id_by_name(name);
-    if (id < kMatCount) return id;
-    std::fprintf(stderr, "[padic] ДЕФЕКТ МОДУЛЯ: нет строки материала «%s» в data/materials.csv\n", name);
-    return kCellAir;
-}
-
 const PadicMats& mats() {
     static const PadicMats m{
         material_row("brick"),
