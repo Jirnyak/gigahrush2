@@ -956,14 +956,6 @@ static void test_place_errand_walks() {
     CHECK(human.considered == 0);
     CHECK(live_claim(reg, e, kHumanTick) == nullptr);
     CHECK(reg.get<Velocity>(e).v.x == kSentX);
-
-    CHECK(steer_claim(reg, e, kHumanTick, SteerRank::Errand,
-                      target_zone(home, kErrandSpeed)));
-    const GuideTick humanGuide = guide_step(reg, zones, kLayer, kHumanTick, nullptr, nullptr);
-    CHECK(humanGuide.foreign == 1);
-    CHECK(guide_writes(humanGuide) == 0);
-    CHECK(reg.get<Velocity>(e).v.x == kSentX); // ввод человека не тронут
-    CHECK(reg.get<Velocity>(e).v.y == kSentY);
     reg.remove<Controller>(e);
 }
 

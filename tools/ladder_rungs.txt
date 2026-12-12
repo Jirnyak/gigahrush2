@@ -97,6 +97,7 @@ equip               L7
 equip_light         L7   # лампы снаряжения: строка света вещи слота → лампа на якоре слота (Р17 п. 8)
 guide               L7
 guide_step          L7   # писатель guide_step (S33 п.4)
+input_steer         L7   # мозг «ввод»: пульт заявляет ход заявкой Steer (Р17 п. 4)
 impact              L7   # потребитель факта Impact
 inventory_give      L7
 investigate         L7

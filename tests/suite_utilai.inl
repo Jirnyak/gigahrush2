@@ -648,12 +648,6 @@ static void test_utilai_all() {
         CHECK(t3.considered == 0);   // out of scope entirely once possessed
         CHECK(is_sentinel(reg.get<Velocity>(e)));
 
-        CHECK(steer_claim(reg, e, 5, SteerRank::Flee,
-                          target_dir(vec3{-1.0f, 0.0f, 0.0f}, kFleeSpeed)));
-        const GuideTick gHuman = guide_step(reg, zn, kLayer, 5, nullptr, nullptr);
-        CHECK(gHuman.foreign == 1u);
-        CHECK(is_sentinel(reg.get<Velocity>(e)));
-
         reg.remove<Controller>(e);
         reg.emplace<Corpse>(e, Corpse{});
         CHECK(steer_claim(reg, e, 6, SteerRank::Flee,

@@ -27,20 +27,21 @@ SteerGround steer_ground_of(const MacroGrid* grid,
 }
 
 bool steer_off_edge(const SteerGround& ground, const vec3& pos,
-                    const vec3& half, const vec3& dir) {
-    if (ground.grid == nullptr) return false;
+                    const vec3& half, const vec3& dir, std::uint8_t drop) {
+    if (ground.grid == nullptr || drop == kDropAny) return false;
+    const int layers = drop == kDropSafe ? ground.dropLayers : static_cast<int>(drop);
     const float wa = ground.down.x != 0 ? half.y : half.x;
     const float wb = ground.down.z != 0 ? half.y : half.z;
     const float width = 2.0f * (wa > wb ? wa : wb);
     const vec3 ahead = pos + dir * (width + kEdgeReachM);
-    return support_gap_sub(*ground.grid, ground.down, ahead, half,
-                           ground.dropLayers) == kNoSupportSub;
+    return support_gap_sub(*ground.grid, ground.down, ahead, half, layers) ==
+           kNoSupportSub;
 }
 
 SteerStep steer_to_zone(const ZoneNav& zones, const GravityFrame& gf,
                         const SteerGround& ground, const vec3& pos,
                         const vec3& half, int cx, int cy, int cz, RoomId from,
-                        RoomId target, bool climbs) {
+                        RoomId target, bool climbs, std::uint8_t drop) {
     SteerStep out;
     const std::uint8_t d =
         zone_walk_dir(zones, from, target, cx, cy, cz, gf.pull ? gf.axis : -1);
@@ -75,7 +76,7 @@ SteerStep steer_to_zone(const ZoneNav& zones, const GravityFrame& gf,
         return out;
     }
     out.dir = dir * (1.0f / std::sqrt(d2));
-    if (steer_off_edge(ground, pos, half, out.dir)) {
+    if (steer_off_edge(ground, pos, half, out.dir, drop)) {
         out.dir = vec3{0.0f, 0.0f, 0.0f};
         out.fail = SteerFail::Edge;
     }

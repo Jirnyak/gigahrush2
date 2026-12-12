@@ -69,9 +69,7 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
         // Замок — до свежести заявки: тело без свежей заявки иначе катилось бы на прошлой скорости
-        const Decider lockDec = decider_of(reg, e);
-        if (locked_now<MoveLock>(reg, e, tick) &&
-            (lockDec == Decider::Resident || lockDec == Decider::Monster)) {
+        if (locked_now<MoveLock>(reg, e, tick) && decider_of(reg, e) != Decider::None) {
             watch_off(e);
             steer_stop(gf, view.get<Velocity>(e));
             ++out.held;
@@ -88,8 +86,7 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
             ++out.stale;
             continue;
         }
-        const Decider dec = decider_of(reg, e);
-        if (dec == Decider::Human || dec == Decider::None) {
+        if (decider_of(reg, e) == Decider::None) {
             ++out.foreign;
             continue;
         }
@@ -126,7 +123,7 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
                 continue;
             }
             const vec3 unit = d * (1.0f / std::sqrt(d2));
-            if (steer_off_edge(ground, tr.pos, half_of(e), unit)) {
+            if (steer_off_edge(ground, tr.pos, half_of(e), unit, s.target.drop)) {
                 watch_off(e);
                 steer_stop(gf, vel);
                 ++out.edge;
@@ -149,7 +146,8 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
             from == kNoRoom
                 ? SteerStep{vec3{0.0f, 0.0f, 0.0f}, SteerFail::NoRoute}
                 : steer_to_zone(zones, gf, ground, tr.pos, half_of(e), cx, cy,
-                                cz, from, s.target.zone, steer_climbs(reg, e));
+                                cz, from, s.target.zone, steer_climbs(reg, e),
+                                s.target.drop);
         if (st.fail == SteerFail::Edge) {
             steer_stop(gf, vel);
             ++out.edge;

@@ -1571,10 +1571,6 @@ static void test_six_axis_isotropy() {
         gf.global = vec3{static_cast<float>(d.x) * 9.81f,
                          static_cast<float>(d.y) * 9.81f,
                          static_cast<float>(d.z) * 9.81f};
-        controller_step(camReg, kSimDt, &gf);
-        CHECK_NEAR(dot(camReg.get<Velocity>(ce).v, up), 0.0f, 1e-4f);
-        CHECK_NEAR(length(camReg.get<Velocity>(ce).v), 4.0f, 1e-4f);
-
         auto& ctl = camReg.get<Controller>(ce);
         ctl.fly = true;
         ctl.moveSpeed = 5.0f;

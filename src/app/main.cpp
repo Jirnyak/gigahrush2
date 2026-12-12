@@ -105,6 +105,7 @@
 #include "game/event_bus.h"
 #include "game/flicker.h"
 #include "game/equip_light.h"
+#include "game/input_steer.h"
 #include "game/light_bake.h"
 #include "game/interactor.h"
 #include "game/prop_system.h"
@@ -5045,6 +5046,7 @@ int main(int argc, char** argv) {
                 }
                 const auto profCtlT0 = prof_now();
                 controller_step(reg, kSimDt, &activeWorld.gravity());
+                (void)game::input_steer_step(reg, activeLayer, &activeWorld.gravity(), simTick);
                 prof_add(kProfController, profCtlT0);
                 if (steerProbeOn)
                     game::steer_probe_after(reg, game::SteerLink::Player, steerProbe);
