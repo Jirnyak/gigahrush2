@@ -591,7 +591,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                                             downFace, PropId::PadicStairBulb,
                                             /*dropM=*/0.45f);
         if (b == entt::null) return false;
-        attach_prop_light(reg, b, LightId::PadicStairBulb);
+        attach_prop_light(reg, b, light_row("padic_stair_bulb"));
         return true;
     };
 

@@ -55,14 +55,14 @@ static void paint_slab(World& world, int x0, int x1, int z, int y0, int y1) {
 
 constexpr game::DeviceBand kLegacyWallBands[] = {
     {game::PropId::ElectricalShield, 7, game::kNoLight, game::kNoInteract},
-    {game::PropId::Terminal, 4, game::LightId::Terminal,
+    {game::PropId::Terminal, 4, game::light_row("terminal"),
      game::InteractId::Terminal},
 };
 constexpr std::size_t kLegacyWallBandCount = 2;
 
 constexpr game::DeviceBand kLegacyLampMix[] = {
-    {game::PropId::FloodLamp, 1, game::LightId::FloodLamp, game::kNoInteract},
-    {game::PropId::BareBulb, 1, game::LightId::BareBulb, game::kNoInteract},
+    {game::PropId::FloodLamp, 1, game::light_row("flood_lamp"), game::kNoInteract},
+    {game::PropId::BareBulb, 1, game::light_row("bare_bulb"), game::kNoInteract},
 };
 constexpr std::size_t kLegacyLampMixCount = 2;
 
@@ -131,7 +131,7 @@ static void test_wall_interactables_seed_and_collect() {
     {
         // ...полоса из одних нулевых весов — тоже ноль (слоты пропускаются)...
         constexpr game::DeviceBand zero[] = {
-            {game::PropId::Terminal, 0, game::LightId::Terminal,
+            {game::PropId::Terminal, 0, game::light_row("terminal"),
              game::InteractId::Terminal}};
         CHECK(game::seed_wall_interactables(reg, world, layer, seed, zero, 1) == 0);
     }
@@ -165,7 +165,7 @@ static void test_wall_interactables_seed_and_collect() {
             if (pl == nullptr) continue;
             const auto k = reg.get<const game::Interactable>(e2).kind;
             if (k == game::Interactable::Kind::Terminal &&
-                pl->lightId == static_cast<std::uint16_t>(game::LightId::Terminal))
+                pl->lightId == static_cast<std::uint16_t>(game::light_row("terminal")))
                 ++litTerms;
         }
         CHECK(litTerms == terms);
@@ -225,7 +225,7 @@ static void test_ceiling_lights_seed_and_collect() {
     CHECK(game::seed_ceiling_lights(reg, world, layer, seed, nullptr, 0) == 0);
     {
         constexpr game::DeviceBand zero[] = {
-            {game::PropId::BareBulb, 0, game::LightId::BareBulb,
+            {game::PropId::BareBulb, 0, game::light_row("bare_bulb"),
              game::kNoInteract}};
         CHECK(game::seed_ceiling_lights(reg, world, layer, seed, zero, 1) ==
               0);
@@ -261,8 +261,8 @@ static void test_ceiling_lights_seed_and_collect() {
             else if (id == game::PropId::FloodLamp) ++nFlood;
             const game::PropLight* pl = reg.try_get<const game::PropLight>(e2);
             const game::LightId want = id == game::PropId::BareBulb
-                                           ? game::LightId::BareBulb
-                                           : game::LightId::FloodLamp;
+                                           ? game::light_row("bare_bulb")
+                                           : game::light_row("flood_lamp");
             if (pl != nullptr &&
                 pl->lightId == static_cast<std::uint16_t>(want))
                 ++paired;
@@ -2111,10 +2111,10 @@ static void test_light_is_a_hang_not_a_model() {
     CHECK(!reg.all_of<game::PropLight>(bulb));
 
     // Пара: числа — строки bare_bulb, подвес — полвысоты модели (0.22 м / 2).
-    CHECK(game::attach_prop_light(reg, bulb, game::LightId::BareBulb) == bulb);
+    CHECK(game::attach_prop_light(reg, bulb, game::light_row("bare_bulb")) == bulb);
     const game::PropLight& pl = reg.get<game::PropLight>(bulb);
-    const game::LightDef& d = game::light_def(game::LightId::BareBulb);
-    CHECK(pl.lightId == static_cast<std::uint16_t>(game::LightId::BareBulb));
+    const game::LightDef& d = game::light_def(game::light_row("bare_bulb"));
+    CHECK(pl.lightId == static_cast<std::uint16_t>(game::light_row("bare_bulb")));
     CHECK(pl.radiusM == static_cast<float>(d.radiusMm) * 0.001f);
     CHECK(pl.intensity == static_cast<float>(d.intensityE3) * 0.001f);
     CHECK(pl.color.y == game::light_color(d).y);
@@ -2126,7 +2126,7 @@ static void test_light_is_a_hang_not_a_model() {
 
     const Entity bare = reg.create();
     reg.emplace<Transform>(bare, vec3{pos.x + 4.0f, pos.y, pos.z}, layer);
-    CHECK(game::attach_prop_light(reg, bare, game::LightId::StreetLamp) == bare);
+    CHECK(game::attach_prop_light(reg, bare, game::light_row("street_lamp")) == bare);
     CHECK(reg.get<game::PropLight>(bare).dropM == 0.0f);
 
     const game::LightCensus lc = game::light_census(reg, layer);
@@ -2134,15 +2134,15 @@ static void test_light_is_a_hang_not_a_model() {
     CHECK(lc.mains == 2u);
     CHECK(lc.print != 0u);
     // Отпечаток видит числа навеса: подмена строки меняет его.
-    CHECK(game::attach_prop_light(reg, bare, game::LightId::FloodLamp) == bare);
+    CHECK(game::attach_prop_light(reg, bare, game::light_row("flood_lamp")) == bare);
     CHECK(game::light_census(reg, layer).print != lc.print);
 
     // Предмет светит строкой той же таблицы: фонарь — конус 30°, белый.
     const game::ItemId torch = game::item_by_string("flashlight");
     CHECK(game::item_lights(torch));
     CHECK(game::item_def(torch).light ==
-          static_cast<std::uint16_t>(game::LightId::Flashlight));
-    CHECK(game::light_def(game::LightId::Flashlight).coneDeg == 30u);
+          static_cast<std::uint16_t>(game::light_row("flashlight")));
+    CHECK(game::light_def(game::light_row("flashlight")).coneDeg == 30u);
     CHECK(!game::item_lights(game::item_by_string("acid_bottle")));
     std::printf("[props] навес света: модель тёмная, пара светит строкой "
                 "(r=%.1f м, подвес %.2f м), голый якорь подвес 0, фонарь "
@@ -2175,7 +2175,7 @@ static void test_projectile_shatters_lamp_and_light_dies() {
     // Модель props.csv сама по себе без света; навес света (L5) вешает
     // PropLight из data/lights.csv ([game/prop_light.h] attach_prop_light).
     CHECK(!reg.all_of<game::PropLight>(lamp));
-    CHECK(game::attach_prop_light(reg, lamp, game::LightId::BareBulb) == lamp);
+    CHECK(game::attach_prop_light(reg, lamp, game::light_row("bare_bulb")) == lamp);
     // Строка светит (12000 мм / 1800 e3) — свет обязан гореть ДО выстрела,
     // иначе «погас» ниже не проверяет ничего.
     CHECK(reg.all_of<game::PropLight>(lamp));

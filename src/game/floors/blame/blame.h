@@ -23,13 +23,13 @@ inline constexpr int kBlameGroundCoord = 3;
 inline constexpr FloorSpec kBlameRules{
     FloorKind::Blame, "Blame", 24, {1, 1, 2, 1, 5}, 0.80f, 16, 70,
     {{PropId::ElectricalShield, 7, kNoLight, kNoInteract},
-     {PropId::Terminal, 4, LightId::Terminal, InteractId::Terminal},
-     {PropId::Terminal, 1, LightId::Terminal, InteractId::CashDesk}},
+     {PropId::Terminal, 4, light_row("terminal"), InteractId::Terminal},
+     {PropId::Terminal, 1, light_row("terminal"), InteractId::CashDesk}},
     {{PropId::Workbench, 1, kNoLight, InteractId::Workbench},
      {PropId::Lathe, 1, kNoLight, InteractId::Lathe},
      {PropId::LabBench, 1, kNoLight, InteractId::LabBench}},
-    {{PropId::FloodLamp, 1, LightId::FloodLamp, kNoInteract},
-     {PropId::BareBulb, 1, LightId::BareBulb, kNoInteract}},
+    {{PropId::FloodLamp, 1, light_row("flood_lamp"), kNoInteract},
+     {PropId::BareBulb, 1, light_row("bare_bulb"), kNoInteract}},
     {{ContainerKind::PublicBox, 30}, {ContainerKind::RoomStash, 55},
      {ContainerKind::Safe, 15}},
 };

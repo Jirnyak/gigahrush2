@@ -70,7 +70,7 @@ void full_round_trip() {
         top_anchor(9, 9, 10), PropId::BareBulb, layer, 1.5707964f,
         /*flags*/ 0);
     CHECK(lamp != entt::null);
-    CHECK(attach_prop_light(reg, lamp, LightId::BareBulb) == lamp);
+    CHECK(attach_prop_light(reg, lamp, light_row("bare_bulb")) == lamp);
     // ОРИЕНТАЦИЯ СТАТИКИ — кватернион (v15, «модуль = редактор»): лампа наклонена
     // «из стены» с поворотом — сейв обязан вернуть поворот бит-в-бит, не рысканье.
     const quat kTilt = prop_orient_on_face(anchor_face_pack(0, +1), 0.3f);
@@ -80,7 +80,7 @@ void full_round_trip() {
         top_anchor(8, 9, 10), PropId::Terminal, layer);
     CHECK(offTerm != entt::null);
     CHECK(attach_prop_interact(reg, offTerm, InteractId::Terminal) == offTerm);
-    CHECK(attach_prop_light(reg, offTerm, LightId::Terminal) == offTerm);
+    CHECK(attach_prop_light(reg, offTerm, light_row("terminal")) == offTerm);
     reg.get<Interactable>(offTerm).active = false;
 
     // Ящик-проп с НЕтривиальным инвентарём (бит-в-бит — главный гейт).
@@ -113,7 +113,7 @@ void full_round_trip() {
     CHECK(torn != entt::null);
     CHECK(attach_prop_interact(reg, torn, InteractId::Terminal) == torn);
     // Сорванный светящийся — навес едет с ним (динамический хвост света).
-    CHECK(attach_prop_light(reg, torn, LightId::Terminal) == torn);
+    CHECK(attach_prop_light(reg, torn, light_row("terminal")) == torn);
     prop_detach(reg, torn, bus);
     CHECK(!reg.all_of<StaticPropTag>(torn));
     reg.get<RigidBody>(torn).q = quat{0.5f, 0.5f, 0.5f, 0.5f};
@@ -210,17 +210,17 @@ void full_round_trip() {
         for (auto le : reg2.view<const PropOf, const Transform>()) {
             if (reg2.get<const Transform>(le).layer != layer) continue;
             if (const PropLight* pl = reg2.try_get<PropLight>(le)) {
-                if (pl->lightId == static_cast<std::uint16_t>(LightId::BareBulb)) {
+                if (pl->lightId == static_cast<std::uint16_t>(light_row("bare_bulb"))) {
                     ++bulbLights;
                     CHECK(pl->radiusM ==
                           static_cast<float>(
-                              light_def(LightId::BareBulb).radiusMm) * 0.001f);
+                              light_def(light_row("bare_bulb")).radiusMm) * 0.001f);
                     CHECK(pl->dropM == reg2.get<PropMesh>(le).scale.z * 0.5f);
                     const quat rq = reg2.get<PropMesh>(le).q;
                     CHECK(rq.x == kTilt.x && rq.y == kTilt.y && rq.z == kTilt.z &&
                           rq.w == kTilt.w);
                 }
-                if (pl->lightId == static_cast<std::uint16_t>(LightId::Terminal))
+                if (pl->lightId == static_cast<std::uint16_t>(light_row("terminal")))
                     ++crtLights;
             } else if (reg2.all_of<Container>(le)) {
                 ++darkCrates;

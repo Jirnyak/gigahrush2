@@ -607,7 +607,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 reg, world, layer, p.x + p.dx, p.y + p.dy, hookZ, downFace,
                 PropId::StreetLamp, /*dropM=*/0.2f);
             sl != entt::null) {
-            attach_prop_light(reg, sl, LightId::StreetLamp);
+            attach_prop_light(reg, sl, light_row("street_lamp"));
             ++count;
         }
 
@@ -621,7 +621,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                     reg, world, layer, e.x, e.y, cz, downFace, PropId::BareBulb,
                     /*dropM=*/0.45f);
                 sb != entt::null) {
-                attach_prop_light(reg, sb, LightId::BareBulb);
+                attach_prop_light(reg, sb, light_row("bare_bulb"));
                 ++count;
             }
         }
@@ -642,7 +642,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 reg, world, pos, anchor_from_surface(sf), PropId::BareBulb,
                 layer, 0.0f);
             eb != entt::null) {
-            attach_prop_light(reg, eb, LightId::BareBulb);
+            attach_prop_light(reg, eb, light_row("bare_bulb"));
             ++count;
         }
     }

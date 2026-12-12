@@ -437,9 +437,8 @@ set(GIGA_CSV_COLUMNS
     "items.csv:light:LIVE:.light"
     "items.csv:flight_light:LIVE:item_flight_light"
     "items.csv:prop:LIVE:.prop"
-    # --- data/lights.csv: 10 столбцов (CANON S32 П4а 2026-12-01) -----------
+    # --- data/lights.csv: 9 столбцов (CANON S32 П4а 2026-12-01) -----------
     "lights.csv:id:GEN:slug строки lights.csv — ключ LightId"
-    "lights.csv:cpp_name:GEN:имя константы перечисления LightId"
     "lights.csv:color_r_e3:LIVE:light_color"
     "lights.csv:color_g_e3:LIVE:light_color"
     "lights.csv:color_b_e3:LIVE:light_color"

@@ -39,8 +39,8 @@ InteractId                   # blame,khrushi,padic
 kNoInteract                  # blame,khrushi,padic
 
 # --- game/light_table.h
-LightId                      # blame,khrushi,padic
 kNoLight                     # blame,khrushi,padic
+light_row                    # blame,khrushi,padic
 
 # --- game/mob_kind.h
 MobKind                      # khrushi

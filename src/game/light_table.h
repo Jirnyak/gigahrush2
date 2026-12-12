@@ -10,7 +10,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <type_traits>
 
 #include "core/colour.h"
@@ -18,24 +17,7 @@
 
 namespace giga::game {
 
-enum class LightId : std::uint16_t {
-    Terminal = 0,
-    BareBulb = 1,
-    FloodLamp = 2,
-    PadicStairBulb = 3,
-    StreetLamp = 4,
-    Flashlight = 5,
-    PlasmaBolt = 6,
-    DrlFluorescent = 7,
-    EmergencyRedPlafon = 8,
-    DutyLantern = 9,
-    QuartzUvLamp = 10,
-    WeldingFloodlight = 11,
-    SodiumDepotLamp = 12,
-    BunkerCageLamp = 13,
-    UvHandSpotlight = 14,
-    Count
-};
+enum class LightId : std::uint16_t {};
 
 inline constexpr std::uint16_t kNoLightId = 0xFFFFu;
 inline constexpr LightId kNoLight = static_cast<LightId>(kNoLightId);
@@ -120,12 +102,23 @@ inline vec3 light_color(const LightDef& d) {
                                   static_cast<float>(d.colorBE3) * 0.001f});
 }
 
-inline LightId light_id_by_name(const char* name) {
+constexpr LightId light_id_by_name(const char* name) {
     if (!name || !*name) return kNoLight;
-    for (std::uint16_t i = 0; i < kLightCount; ++i)
-        if (std::strcmp(kLightIds[i], name) == 0)
-            return static_cast<LightId>(i);
+    for (std::uint16_t i = 0; i < kLightCount; ++i) {
+        const char* a = kLightIds[i];
+        const char* b = name;
+        while (*a && *a == *b) { ++a; ++b; }
+        if (*a == 0 && *b == 0) return static_cast<LightId>(i);
+    }
     return kNoLight;
+}
+
+// имя без строки lights.csv — ошибка компиляции, а не kNoLight при запуске
+void no_such_light_row();
+consteval LightId light_row(const char* name) {
+    const LightId id = light_id_by_name(name);
+    if (id == kNoLight) no_such_light_row();
+    return id;
 }
 
 } // namespace giga::game

@@ -25,12 +25,12 @@ inline constexpr int kKhrushiGroundCoord = 3;
 inline constexpr FloorSpec kKhrushiRules{
     FloorKind::Khrushi, "Khrushi", 380, {7, 1, 1, 0, 1}, 0.10f, 1, 90,
     {{PropId::ElectricalShield, 7, kNoLight, kNoInteract},
-     {PropId::Terminal, 4, LightId::Terminal, InteractId::Terminal},
-     {PropId::Terminal, 1, LightId::Terminal, InteractId::CashDesk}},
+     {PropId::Terminal, 4, light_row("terminal"), InteractId::Terminal},
+     {PropId::Terminal, 1, light_row("terminal"), InteractId::CashDesk}},
     {{PropId::Workbench, 2, kNoLight, InteractId::Workbench},
      {PropId::Lathe, 1, kNoLight, InteractId::Lathe}},
-    {{PropId::FloodLamp, 1, LightId::FloodLamp, kNoInteract},
-     {PropId::BareBulb, 1, LightId::BareBulb, kNoInteract}},
+    {{PropId::FloodLamp, 1, light_row("flood_lamp"), kNoInteract},
+     {PropId::BareBulb, 1, light_row("bare_bulb"), kNoInteract}},
     {{ContainerKind::PublicBox, 30}, {ContainerKind::RoomStash, 55},
      {ContainerKind::Safe, 15}},
 };

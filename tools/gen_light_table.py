@@ -64,18 +64,13 @@ def main():
         die("too many light rows (%d >= 65535)" % len(rows))
 
     ids = [r["id"].strip() for r in rows]
-    cpps = [r["cpp_name"].strip() for r in rows]
     if any(not x for x in ids) or len(set(ids)) != len(ids):
         die("missing or duplicate id in %s" % CSV_PATH)
-    if any(not x for x in cpps) or len(set(cpps)) != len(cpps):
-        die("missing or duplicate cpp_name in %s" % CSV_PATH)
 
-    enum_lines = []
     defs = []
     id_strs = []
     for i, r in enumerate(rows):
         sid = r["id"].strip()
-        cpp = r["cpp_name"].strip()
         cr = num(r, "color_r_e3", i, 0, 2000)
         cg = num(r, "color_g_e3", i, 0, 2000)
         cb = num(r, "color_b_e3", i, 0, 2000)
@@ -87,7 +82,6 @@ def main():
             die("row %d (%s): unknown flicker %r (want %s)"
                 % (i, sid, fl, ", ".join(sorted(FLICKER))))
         _note = (r.get("note") or "").strip()
-        enum_lines.append("    %s = %d," % (cpp, i))
         defs.append(
             "    // [%d] %s\n"
             "    LightDef{ %d, %d, %d, %d, %d, %d, %d },"
@@ -107,7 +101,6 @@ def main():
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <type_traits>
 
 #include "core/colour.h"
@@ -115,11 +108,7 @@ def main():
 
 namespace giga::game {
 
-enum class LightId : std::uint16_t {
-""")
-        fh.write("\n".join(enum_lines) + "\n")
-        fh.write("""    Count
-};
+enum class LightId : std::uint16_t {};
 
 inline constexpr std::uint16_t kNoLightId = 0xFFFFu;
 inline constexpr LightId kNoLight = static_cast<LightId>(kNoLightId);
@@ -163,12 +152,23 @@ inline vec3 light_color(const LightDef& d) {
                                   static_cast<float>(d.colorBE3) * 0.001f});
 }
 
-inline LightId light_id_by_name(const char* name) {
+constexpr LightId light_id_by_name(const char* name) {
     if (!name || !*name) return kNoLight;
-    for (std::uint16_t i = 0; i < kLightCount; ++i)
-        if (std::strcmp(kLightIds[i], name) == 0)
-            return static_cast<LightId>(i);
+    for (std::uint16_t i = 0; i < kLightCount; ++i) {
+        const char* a = kLightIds[i];
+        const char* b = name;
+        while (*a && *a == *b) { ++a; ++b; }
+        if (*a == 0 && *b == 0) return static_cast<LightId>(i);
+    }
     return kNoLight;
+}
+
+// имя без строки lights.csv — ошибка компиляции, а не kNoLight при запуске
+void no_such_light_row();
+consteval LightId light_row(const char* name) {
+    const LightId id = light_id_by_name(name);
+    if (id == kNoLight) no_such_light_row();
+    return id;
 }
 
 } // namespace giga::game

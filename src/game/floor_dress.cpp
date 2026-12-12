@@ -33,7 +33,7 @@ constexpr std::uint32_t kSaltLight = 0x44444444u;
 constexpr std::uint32_t kSaltFloorDevice = 0x55555555u;
 
 int lamp_light_radius_cells() {
-    const int r = static_cast<int>(light_def(LightId::BareBulb).radiusMm /
+    const int r = static_cast<int>(light_def(light_row("bare_bulb")).radiusMm /
                                    1000u / static_cast<std::uint32_t>(kCellSize));
     return r > 0 ? r : 1;
 }

@@ -576,7 +576,7 @@ void network_system_end_to_end() {
                                           5.5f * kCellSize},
                                      layer});
     reg.emplace<StaticPropTag>(lampEnt);
-    attach_prop_light(reg, lampEnt, LightId::BareBulb);
+    attach_prop_light(reg, lampEnt, light_row("bare_bulb"));
     reg.get<PropLight>(lampEnt).slot = 0u;
 
     LampTable lampTable;
