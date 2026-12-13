@@ -1,4 +1,5 @@
 #include "game/floors/padic/padic.h"
+#include "core/rng.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "world/anchor.h"
@@ -26,6 +27,7 @@ struct FurniturePair {
 };
 constexpr FurniturePair kPadicFurniture[] = {
     {PropId::BedCot, interact_row("bed_cot")},
+    {PropId::Sofa, interact_row("sofa")},
     {PropId::ToiletPan, interact_row("toilet_pan")},
     {PropId::KitchenStove, interact_row("kitchen_stove")},
     {PropId::Sink, interact_row("sink")},
@@ -34,6 +36,34 @@ constexpr FurniturePair kPadicFurniture[] = {
 static_assert(std::size(kPadicFurniture) <= kMaxStandSpots,
               "строк мебели больше, чем мест отдаёт room_stand_spots за один "
               "обход комнаты: либо режь список, либо поднимай kMaxStandSpots");
+
+bool spot_near_doorway(const MacroGrid& grid, const StandSpot& s) {
+    const int upAxis = anchor_face_axis(s.floorFace);
+    const int upDir = anchor_face_dir(s.floorFace);
+    if (upAxis != 2 || upDir <= 0) return false;
+    const int airZ = wrap_macro(static_cast<int>(s.cz) + upDir);
+    const int lintelZ = wrap_macro(airZ + 2);
+    static constexpr int kDir[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    for (int d = 0; d < 4; ++d) {
+        const int nx = static_cast<int>(s.cx) + kDir[d][0];
+        const int ny = static_cast<int>(s.cy) + kDir[d][1];
+        if (grid.mask(nx, ny, airZ).empty() &&
+            grid.mask(nx, ny, lintelZ).words[0] != 0ull)
+            return true;
+    }
+    return false;
+}
+
+int pick_clear_spots(const MacroGrid& grid, StandSpot* spots, int n) {
+    int clear = 0;
+    for (int i = 0; i < n; ++i) {
+        if (!spot_near_doorway(grid, spots[i])) {
+            if (i != clear) std::swap(spots[clear], spots[i]);
+            ++clear;
+        }
+    }
+    return clear;
+}
 
 inline constexpr int kPadicNetDir[6][3] = {
     { 1,  0,  0}, {-1,  0,  0},
@@ -612,34 +642,92 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
         }
     }
 
-    const std::uint32_t salt = ctx.seed ^ 0x70616469u; // 'padi'
+    const std::uint32_t salt = ctx.seed ^ 0x70616469u;
     StandSpot spots[kMaxStandSpots];
     std::uint32_t furnished = 0;
     std::uint32_t noSpot = 0, wanted = 0;
     for (std::size_t i = 0; i < ctx.rooms.size(); ++i) {
-        const RoomId id = static_cast<RoomId>(i + 1); // RoomId = индекс + 1
+        const RoomId id = static_cast<RoomId>(i + 1);
         const auto declared = ctx.rooms.room_declared(id);
         int want = 0;
         for (const FurniturePair& f : kPadicFurniture)
             if (interact_fits_room(f.interact, declared)) ++want;
-        if (want == 0) continue;
-        wanted += static_cast<std::uint32_t>(want);
-        const int n = room_stand_spots(world, ctx.rooms, id, salt, spots, want);
-        if (n == 0) ++noSpot;
-        int si = 0;
-        for (const FurniturePair& f : kPadicFurniture) {
-            if (si >= n) break; // мест меньше, чем вещей — честно, не падение
-            if (!interact_fits_room(f.interact, declared)) continue;
+        if (want > 0) {
+            wanted += static_cast<std::uint32_t>(want);
+            const int n = room_stand_spots(world, ctx.rooms, id, salt, spots,
+                                           kMaxStandSpots);
+            (void)pick_clear_spots(grid, spots, n);
+            if (n == 0) ++noSpot;
+            int si = 0;
+            for (const FurniturePair& f : kPadicFurniture) {
+                if (si >= n) break;
+                if (!interact_fits_room(f.interact, declared)) continue;
+                const StandSpot& s = spots[si];
+                if (const Entity ef = place_prop_standing(
+                        reg, world, layer, s.cx, s.cy, s.cz, s.floorFace,
+                        s.backFace, f.prop);
+                    ef != entt::null) {
+                    attach_prop_interact(reg, ef, f.interact);
+                    ++count;
+                    ++furnished;
+                }
+                ++si;
+            }
+            continue;
+        }
+        if (declared[kVerbStore] <= 0) continue;
+        const std::uint32_t rh = hash_u32(
+            salt ^ (static_cast<std::uint32_t>(id) * 0x9E3779B9u));
+        const int wantStrip = (rh & 8u) == 0u ? 2 : 1;
+        wanted += static_cast<std::uint32_t>(wantStrip);
+        const int n = room_stand_spots(world, ctx.rooms, id,
+                                       salt ^ 0x53544F52u, spots,
+                                       kMaxStandSpots);
+        const int clear = pick_clear_spots(grid, spots, n);
+        if (clear == 0) {
+            ++noSpot;
+            continue;
+        }
+        static constexpr PropId kBarrels[3] = {
+            PropId::WaterBarrel, PropId::FuelBarrel, PropId::AcidBarrel};
+        static constexpr PropId kCanisters[4] = {
+            PropId::FuelCanister, PropId::AcidCanister,
+            PropId::NapalmCanister, PropId::WoodBox};
+        FurniturePair primary{PropId::WoodBox, kNoInteract};
+        switch (rh & 3u) {
+            case 0u:
+                primary = (rh & 4u) == 0u
+                    ? FurniturePair{PropId::Workbench, interact_row("workbench")}
+                    : FurniturePair{PropId::LabBench, interact_row("lab_bench")};
+                break;
+            case 1u:
+                primary = (rh & 4u) == 0u
+                    ? FurniturePair{PropId::Sofa, interact_row("sofa")}
+                    : FurniturePair{PropId::Bench, interact_row("bench")};
+                break;
+            case 2u:
+                primary = FurniturePair{PropId::WoodBox, kNoInteract};
+                break;
+            default:
+                primary = FurniturePair{kBarrels[(rh >> 4) % 3u], kNoInteract};
+                break;
+        }
+        const FurniturePair stripItems[2] = {
+            primary,
+            FurniturePair{kCanisters[(rh >> 8) & 3u], kNoInteract},
+        };
+        const int limit = std::min(wantStrip, clear);
+        for (int si = 0; si < limit; ++si) {
             const StandSpot& s = spots[si];
             if (const Entity ef = place_prop_standing(
                     reg, world, layer, s.cx, s.cy, s.cz, s.floorFace,
-                    s.backFace, f.prop);
+                    s.backFace, stripItems[si].prop);
                 ef != entt::null) {
-                attach_prop_interact(reg, ef, f.interact);
+                if (stripItems[si].interact != kNoInteract)
+                    attach_prop_interact(reg, ef, stripItems[si].interact);
                 ++count;
                 ++furnished;
             }
-            ++si;
         }
     }
     std::printf("[padic] мебель: %u вещей из %u заказанных, зон %zu, из них "

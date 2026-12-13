@@ -1,15 +1,18 @@
 #include "game/floors/blame/blame.h"
 
+#include "core/rng.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "world/anchor.h"
 #include "world/gravity.h"
 #include "world/lattice.h"
+#include "world/surface.h"
 #include "world/types.h"
 #include "world/world.h"
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdlib>
 #include <utility>
@@ -561,11 +564,720 @@ void blame_build_networks(const FloorPlaceCtx& ctx) {
     wire_shelter_domain(NetworkDomain::Gas, 2, -2);
 }
 
+bool bl_in_lattice_box(int x, int y, int radius) {
+    const int wx = wrap_macro(x);
+    const int wy = wrap_macro(y);
+    const int lx = lattice_coord(lattice_axis_of(wx));
+    const int ly = lattice_coord(lattice_axis_of(wy));
+    const int dx = wrap_delta(lx, wx, kMacroDim);
+    const int dy = wrap_delta(ly, wy, kMacroDim);
+    return std::abs(dx) <= radius && std::abs(dy) <= radius;
+}
+
+bool bl_on_artery(int x, int y, int z) {
+    const int wz = wrap_macro(z);
+    if (((wz - kBlameGroundCoord) & 31) != 0) return false;
+    const int wx = wrap_macro(x);
+    const int wy = wrap_macro(y);
+    const int lx = lattice_coord(lattice_axis_of(wx));
+    const int ly = lattice_coord(lattice_axis_of(wy));
+    return wrap_delta(ly, wy, kMacroDim) == 2 || wrap_delta(lx, wx, kMacroDim) == -2;
+}
+
+bool bl_cell_has_doorway(const MacroGrid& grid, int cx, int cy, int cz) {
+    if (!grid.mask(cx + 1, cy, cz).empty() &&
+        !grid.mask(cx - 1, cy, cz).empty())
+        return true;
+    if (!grid.mask(cx, cy + 1, cz).empty() &&
+        !grid.mask(cx, cy - 1, cz).empty())
+        return true;
+    static constexpr int kDir[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    for (int d = 0; d < 4; ++d) {
+        const int nx = cx + kDir[d][0];
+        const int ny = cy + kDir[d][1];
+        if (!grid.mask(nx, ny, cz).empty()) continue;
+        const int px = kDir[d][1];
+        const int py = kDir[d][0];
+        if (!grid.mask(nx + px, ny + py, cz).empty() &&
+            !grid.mask(nx - px, ny - py, cz).empty())
+            return true;
+    }
+    return false;
+}
+
+bool bl_cell_headroom_clear(const MacroGrid& grid, int x, int y, int z) {
+    const SubMask& up = grid.mask(wrap_macro(x), wrap_macro(y), wrap_macro(z + 1));
+    return (up.words[0] | up.words[1] | up.words[2] | up.words[3]) == 0ull;
+}
+
+Entity bl_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
+                             int wx, int wy, int wz, std::uint8_t wallFace,
+                             PropId pid, float depthM, float heightShiftM) {
+    const MacroGrid& grid = world.grid();
+    const SurfaceFace sf = surface_face_at(grid, wx, wy, wz, wallFace);
+    if (sf.columns == 0) return entt::null;
+    const int ax = anchor_face_axis(wallFace);
+    const int dir = anchor_face_dir(wallFace);
+    const int rx = wrap_macro(wx + (ax == 0 ? dir : 0));
+    const int ry = wrap_macro(wy + (ax == 1 ? dir : 0));
+    const int rz = wrap_macro(wz + (ax == 2 ? dir : 0));
+    if (!grid.mask(rx, ry, rz).empty()) return entt::null;
+    const float recess =
+        static_cast<float>(dir > 0 ? kSubDim - 1 - sf.layer : sf.layer) *
+        kVoxelSize;
+    const float slide = 0.5f * kCellSize - (0.5f * depthM + 0.02f);
+    vec3 pos{
+        (static_cast<float>(rx) + 0.5f) * kCellSize,
+        (static_cast<float>(ry) + 0.5f) * kCellSize,
+        (static_cast<float>(rz) + 0.5f) * kCellSize + heightShiftM,
+    };
+    if (ax == 0) pos.x += static_cast<float>(-dir) * (slide + recess);
+    else if (ax == 1) pos.y += static_cast<float>(-dir) * (slide + recess);
+    else pos.z += static_cast<float>(-dir) * (slide + recess);
+    const float yaw = ax == 0 ? 1.5707963267948966f : 0.0f;
+    return spawn_prop_from_id(reg, world, pos, anchor_from_surface(sf), pid,
+                              layer, yaw);
+}
+
+bool bl_try_hang_light(Registry& reg, const World& world, LayerId layer,
+                       std::vector<std::uint64_t>& occupied,
+                       int supX, int supY, int supZ, std::uint8_t hangFace,
+                       PropId pid, LightId lid, float dropM, float yaw) {
+    const int ax = anchor_face_axis(hangFace);
+    const int dir = anchor_face_dir(hangFace);
+    const int wx = wrap_macro(supX);
+    const int wy = wrap_macro(supY);
+    const int wz = wrap_macro(supZ);
+    const int airX = wrap_macro(wx + (ax == 0 ? dir : 0));
+    const int airY = wrap_macro(wy + (ax == 1 ? dir : 0));
+    const int airZ = wrap_macro(wz + (ax == 2 ? dir : 0));
+    const std::uint32_t ci = bl_ci(airX, airY, airZ);
+    if (bl_bit_get(occupied, ci)) return false;
+    const MacroGrid& grid = world.grid();
+    if (!grid.mask(airX, airY, airZ).empty()) return false;
+    const SurfaceFace sf = surface_face_at(grid, wx, wy, wz, hangFace);
+    if (sf.columns < 16) return false;
+    if (ax == 2 && dir < 0 && sf.layer < 4 && !grid.mask(airX, airY, wrap_macro(airZ - 1)).empty())
+        return false;
+    const Entity e = place_prop_hanging(reg, world, layer, wx, wy, wz, hangFace,
+                                        pid, dropM, yaw);
+    if (e == entt::null) return false;
+    attach_prop_light(reg, e, lid);
+    bl_bit_set(occupied, ci);
+    return true;
+}
+
+bool bl_try_stand_prop(Registry& reg, const World& world, LayerId layer,
+                       std::vector<std::uint64_t>& occupied,
+                       int floorX, int floorY, int floorZ,
+                       std::uint8_t floorFace, std::uint8_t backFace,
+                       PropId pid, InteractId iid, LightId lid) {
+    const int ax = anchor_face_axis(floorFace);
+    const int dir = anchor_face_dir(floorFace);
+    const int airX = wrap_macro(floorX + (ax == 0 ? dir : 0));
+    const int airY = wrap_macro(floorY + (ax == 1 ? dir : 0));
+    const int airZ = wrap_macro(floorZ + (ax == 2 ? dir : 0));
+    const std::uint32_t ci = bl_ci(airX, airY, airZ);
+    if (bl_bit_get(occupied, ci)) return false;
+    const Entity e = place_prop_standing(reg, world, layer, floorX, floorY,
+                                         floorZ, floorFace, backFace, pid);
+    if (e == entt::null) return false;
+    if (iid != kNoInteract) attach_prop_interact(reg, e, iid);
+    if (lid != kNoLight) attach_prop_light(reg, e, lid);
+    bl_bit_set(occupied, ci);
+    return true;
+}
+
+std::size_t bl_bin4_idx(int x, int y, int z) {
+    const int bx = wrap_macro(x) >> 2;
+    const int by = wrap_macro(y) >> 2;
+    const int bz = wrap_macro(z) >> 2;
+    return (static_cast<std::size_t>(bz) * 32u + static_cast<std::size_t>(by)) *
+               32u +
+           static_cast<std::size_t>(bx);
+}
+
+std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
+    Registry& reg = ctx.reg;
+    const World& world = ctx.world;
+    const MacroGrid& grid = world.grid();
+    const LayerId layer = ctx.layer;
+    const std::uint32_t salt =
+        hash_u32(ctx.seed ^ (static_cast<std::uint32_t>(ctx.number) * 0x9E3779B9u) ^
+                 0xB1A3ED5u);
+
+    std::vector<std::uint64_t> occupied(kMacroCells / 64u, 0ull);
+    std::vector<std::uint8_t> lightBins(32u * 32u * 32u, 0u);
+    std::vector<std::uint8_t> standBins(32u * 32u * 32u, 0u);
+
+    auto existingView = reg.view<const Transform, const SubVoxelAnchor>();
+    for (auto e : existingView) {
+        const Transform& tr = existingView.get<const Transform>(e);
+        if (tr.layer != layer) continue;
+        const int px = cell_of_metres(tr.pos.x);
+        const int py = cell_of_metres(tr.pos.y);
+        const int pz = cell_of_metres(tr.pos.z);
+        bl_bit_set(occupied, bl_ci(px, py, pz));
+        if (reg.all_of<PropLight>(e)) lightBins[bl_bin4_idx(px, py, pz)] = 1u;
+    }
+
+    const GravityFrame gf = steer_frame_of(&world.gravity());
+    const std::uint8_t upFace = anchor_face_pack(gf.axis, gf.upSign);
+    const std::uint8_t downFace = anchor_face_pack(gf.axis, -gf.upSign);
+    constexpr float kHalfPi = 1.5707963267948966f;
+    std::uint32_t placed = 0u;
+
+    struct WallFixtureSpec {
+        PropId pid;
+        float depthM;
+        float heightShiftM;
+    };
+    static constexpr WallFixtureSpec kWallFixtures[5] = {
+        {PropId::ElectricalShield, 0.279f, 0.22f},
+        {PropId::NoticeBoard, 0.080f, 0.26f},
+        {PropId::WaterValve, 0.177f, 0.18f},
+        {PropId::Radiator, 0.160f, -0.30f},
+        {PropId::MedicineCabinet, 0.159f, 0.28f},
+    };
+
+    for (std::size_t ri = 0u; ri < ctx.rooms.size(); ++ri) {
+        const RoomId id = static_cast<RoomId>(ri + 1u);
+        if ((ctx.rooms.room_tags(id) & kRoomTagHermetic) == 0u) continue;
+        const auto rboxes = ctx.rooms.room_boxes(id);
+        if (rboxes.empty()) continue;
+        const RoomBox& bx = rboxes[0];
+        if (bx.sx < 3 || bx.sy < 3 || bx.sz < 2) continue;
+
+        const int cx = static_cast<int>(bx.x) + static_cast<int>(bx.sx) / 2;
+        const int cy = static_cast<int>(bx.y) + static_cast<int>(bx.sy) / 2;
+        const int cz = static_cast<int>(bx.z);
+        const int floorCz = cz - 1;
+        const int ceilCz = cz + static_cast<int>(bx.sz);
+        if (surface_face_at(grid, wrap_macro(cx + 2), wrap_macro(cy - 2),
+                            wrap_macro(floorCz), upFace)
+                .columns == 0)
+            continue;
+
+        const std::uint32_t rh =
+            hash_u32(salt ^ (static_cast<std::uint32_t>(id) * 0x85EBCA6Bu));
+        const int band = (cz - kBlameGroundCoord) / 8;
+        const LightId mainLid = (rh & 7u) == 0u
+            ? light_row("emergency_red_plafon")
+            : ((band & 3) == 0 ? light_row("sodium_depot_lamp")
+                               : light_row("drl_fluorescent"));
+        const float yaw = static_cast<float>(rh & 3u) * kHalfPi;
+
+        if (bl_try_hang_light(reg, world, layer, occupied, cx + 2, cy - 2,
+                              ceilCz, downFace, PropId::FloodLamp, mainLid,
+                              0.14f, yaw)) {
+            lightBins[bl_bin4_idx(cx + 2, cy - 2, ceilCz - 1)] = 1u;
+            ++placed;
+        } else if (bl_try_hang_light(reg, world, layer, occupied, cx + 1, cy - 1,
+                                     cz + 1, anchor_face_pack(1, -1),
+                                     PropId::BareBulb, light_row("duty_lantern"),
+                                     0.16f, 0.0f)) {
+            lightBins[bl_bin4_idx(cx + 1, cy - 2, cz + 1)] = 1u;
+            ++placed;
+        }
+
+        if (bl_try_hang_light(reg, world, layer, occupied, cx - 2, cy + 2,
+                              ceilCz, downFace, PropId::BareBulb,
+                              light_row("duty_lantern"), 0.14f, 0.0f)) {
+            lightBins[bl_bin4_idx(cx - 2, cy + 2, ceilCz - 1)] = 1u;
+            ++placed;
+        }
+
+        struct ShaftSlot {
+            int wx;
+            int wy;
+            int ax;
+            int ay;
+            std::uint8_t face;
+        };
+        const ShaftSlot slots[4] = {
+            {cx + 1, cy - 1, cx + 1, cy - 2, anchor_face_pack(1, -1)},
+            {cx - 1, cy - 1, cx - 1, cy - 2, anchor_face_pack(1, -1)},
+            {cx + 1, cy - 1, cx + 2, cy - 1, anchor_face_pack(0, +1)},
+            {cx + 1, cy + 1, cx + 2, cy + 1, anchor_face_pack(0, +1)},
+        };
+
+        const ShaftSlot& wslot = slots[(rh >> 4) & 3u];
+        const std::uint32_t wci = bl_ci(wslot.ax, wslot.ay, cz);
+        if (!bl_bit_get(occupied, wci) &&
+            surface_face_at(grid, wrap_macro(wslot.ax), wrap_macro(wslot.ay),
+                            wrap_macro(floorCz), upFace)
+                    .columns > 0) {
+            const WallFixtureSpec& wf = kWallFixtures[(rh >> 6) % 5u];
+            if (bl_place_wall_fixture(reg, world, layer, wrap_macro(wslot.wx),
+                                      wrap_macro(wslot.wy), wrap_macro(cz),
+                                      wslot.face, wf.pid, wf.depthM,
+                                      wf.heightShiftM) != entt::null) {
+                bl_bit_set(occupied, wci);
+                ++placed;
+            }
+        }
+
+        if ((band & 1) == 0) {
+            const ShaftSlot& sslot = slots[((rh >> 4) + 1u) & 3u];
+            if (surface_face_at(grid, wrap_macro(sslot.ax), wrap_macro(sslot.ay),
+                                wrap_macro(floorCz), upFace)
+                        .columns >= 48 &&
+                !bl_cell_has_doorway(grid, sslot.ax, sslot.ay, cz)) {
+                PropId pid = PropId::Terminal;
+                InteractId iid = interact_row("terminal");
+                LightId lid = light_row("terminal");
+                switch ((rh >> 9) % 5u) {
+                    case 0u:
+                        pid = PropId::Terminal;
+                        iid = (rh & 8u) != 0u && band == 0
+                            ? interact_row("cash_desk")
+                            : interact_row("terminal");
+                        lid = light_row("terminal");
+                        break;
+                    case 1u:
+                        pid = PropId::DrinkingFountain;
+                        iid = interact_row("drinking_fountain");
+                        lid = kNoLight;
+                        break;
+                    case 2u:
+                        pid = PropId::WaterBarrel;
+                        iid = kNoInteract;
+                        lid = kNoLight;
+                        break;
+                    case 3u:
+                        pid = PropId::GasCylinder;
+                        iid = kNoInteract;
+                        lid = kNoLight;
+                        break;
+                    default:
+                        pid = PropId::WoodBox;
+                        iid = kNoInteract;
+                        lid = kNoLight;
+                        break;
+                }
+                if (bl_try_stand_prop(reg, world, layer, occupied,
+                                      wrap_macro(sslot.ax), wrap_macro(sslot.ay),
+                                      wrap_macro(floorCz), upFace, sslot.face,
+                                      pid, iid, lid)) {
+                    standBins[bl_bin4_idx(sslot.ax, sslot.ay, cz)] = 1u;
+                    ++placed;
+                }
+            }
+        }
+    }
+
+    static constexpr int kArteryHorizons[4] = {0, 4, 8, 12};
+    for (int k : kArteryHorizons) {
+        const int walkZ = 8 * k + kBlameGroundCoord;
+        const int floorZ = walkZ - 1;
+        const int ceilZ = walkZ + 3;
+        for (int row = 0; row < kLatticeDim; ++row) {
+            const int ay = lattice_coord(row) + 2;
+            bool prevSolidWall = false;
+            for (int x = 0; x < kMacroDim; ++x) {
+                if (bl_in_lattice_box(x, ay, kFastLobbyR)) {
+                    prevSolidWall = true;
+                    continue;
+                }
+                const bool hasFloor = !grid.mask(x, ay, floorZ).empty();
+                const bool airHere = grid.mask(x, ay, walkZ).empty();
+                const bool wallLo = !grid.mask(x, ay - 1, walkZ + 1).empty();
+                const bool wallHi = !grid.mask(x, ay + 1, walkZ + 1).empty();
+                const bool hasWall = wallLo || wallHi;
+                const bool portalMouth =
+                    hasFloor && airHere && (hasWall != prevSolidWall);
+                prevSolidWall = hasWall;
+
+                if (!hasFloor || !airHere) continue;
+                const bool cadence = (x % 8) == 0;
+                if (!cadence && !portalMouth) continue;
+
+                const std::uint32_t ah =
+                    spatial_hash(x, ay, walkZ, salt ^ 0xA47E41u);
+                bool litHere = false;
+                if (grid.mask(x, ay, walkZ + 1).empty() &&
+                    grid.mask(x, ay, walkZ + 2).empty() &&
+                    surface_face_at(grid, x, ay, ceilZ, downFace).columns >= 32) {
+                    const LightId lid = portalMouth
+                        ? light_row("sodium_depot_lamp")
+                        : ((ah & 3u) == 0u ? light_row("drl_fluorescent")
+                                           : light_row("sodium_depot_lamp"));
+                    litHere = bl_try_hang_light(reg, world, layer, occupied, x, ay,
+                                                ceilZ, downFace, PropId::FloodLamp,
+                                                lid, 0.20f, 0.0f);
+                    if (litHere) {
+                        lightBins[bl_bin4_idx(x, ay, walkZ + 2)] = 1u;
+                        ++placed;
+                    }
+                }
+                if (!litHere && hasWall) {
+                    const int wy = wallLo ? ay - 1 : ay + 1;
+                    const std::uint8_t wface =
+                        anchor_face_pack(1, wallLo ? +1 : -1);
+                    const PropId pid =
+                        portalMouth ? PropId::FloodLamp : PropId::BareBulb;
+                    const LightId lid = portalMouth
+                        ? light_row("sodium_depot_lamp")
+                        : light_row("duty_lantern");
+                    if (bl_try_hang_light(reg, world, layer, occupied, x, wy,
+                                          walkZ + 1, wface, pid, lid, 0.16f,
+                                          0.0f)) {
+                        lightBins[bl_bin4_idx(x, ay, walkZ + 1)] = 1u;
+                        ++placed;
+                    }
+                }
+                if (cadence && (ah & 1u) == 0u && hasWall &&
+                    !bl_bit_get(occupied, bl_ci(x, ay, walkZ))) {
+                    const int wy = wallLo ? ay - 1 : ay + 1;
+                    const std::uint8_t wface =
+                        anchor_face_pack(1, wallLo ? +1 : -1);
+                    const WallFixtureSpec& wf = kWallFixtures[(ah >> 2) % 3u];
+                    if (bl_place_wall_fixture(reg, world, layer, x, wy, walkZ,
+                                              wface, wf.pid, wf.depthM,
+                                              wf.heightShiftM) != entt::null) {
+                        bl_bit_set(occupied, bl_ci(x, ay, walkZ));
+                        ++placed;
+                    }
+                }
+            }
+        }
+        for (int col = 0; col < kLatticeDim; ++col) {
+            const int ax = lattice_coord(col) - 2;
+            bool prevSolidWall = false;
+            for (int y = 0; y < kMacroDim; ++y) {
+                if (bl_in_lattice_box(ax, y, kFastLobbyR)) {
+                    prevSolidWall = true;
+                    continue;
+                }
+                const bool hasFloor = !grid.mask(ax, y, floorZ).empty();
+                const bool airHere = grid.mask(ax, y, walkZ).empty();
+                const bool wallLo = !grid.mask(ax - 1, y, walkZ + 1).empty();
+                const bool wallHi = !grid.mask(ax + 1, y, walkZ + 1).empty();
+                const bool hasWall = wallLo || wallHi;
+                const bool portalMouth =
+                    hasFloor && airHere && (hasWall != prevSolidWall);
+                prevSolidWall = hasWall;
+
+                if (!hasFloor || !airHere) continue;
+                const bool cadence = (y % 8) == 0;
+                if (!cadence && !portalMouth) continue;
+
+                const std::uint32_t ah =
+                    spatial_hash(ax, y, walkZ, salt ^ 0xA47E42u);
+                bool litHere = false;
+                if (grid.mask(ax, y, walkZ + 1).empty() &&
+                    grid.mask(ax, y, walkZ + 2).empty() &&
+                    surface_face_at(grid, ax, y, ceilZ, downFace).columns >= 32) {
+                    const LightId lid = portalMouth
+                        ? light_row("sodium_depot_lamp")
+                        : ((ah & 3u) == 0u ? light_row("drl_fluorescent")
+                                           : light_row("sodium_depot_lamp"));
+                    litHere = bl_try_hang_light(reg, world, layer, occupied, ax, y,
+                                                ceilZ, downFace, PropId::FloodLamp,
+                                                lid, 0.20f, kHalfPi);
+                    if (litHere) {
+                        lightBins[bl_bin4_idx(ax, y, walkZ + 2)] = 1u;
+                        ++placed;
+                    }
+                }
+                if (!litHere && hasWall) {
+                    const int wx = wallLo ? ax - 1 : ax + 1;
+                    const std::uint8_t wface =
+                        anchor_face_pack(0, wallLo ? +1 : -1);
+                    const PropId pid =
+                        portalMouth ? PropId::FloodLamp : PropId::BareBulb;
+                    const LightId lid = portalMouth
+                        ? light_row("sodium_depot_lamp")
+                        : light_row("duty_lantern");
+                    if (bl_try_hang_light(reg, world, layer, occupied, wx, y,
+                                          walkZ + 1, wface, pid, lid, 0.16f,
+                                          0.0f)) {
+                        lightBins[bl_bin4_idx(ax, y, walkZ + 1)] = 1u;
+                        ++placed;
+                    }
+                }
+                if (cadence && (ah & 1u) == 0u && hasWall &&
+                    !bl_bit_get(occupied, bl_ci(ax, y, walkZ))) {
+                    const int wx = wallLo ? ax - 1 : ax + 1;
+                    const std::uint8_t wface =
+                        anchor_face_pack(0, wallLo ? +1 : -1);
+                    const WallFixtureSpec& wf = kWallFixtures[(ah >> 2) % 3u];
+                    if (bl_place_wall_fixture(reg, world, layer, wx, y, walkZ,
+                                              wface, wf.pid, wf.depthM,
+                                              wf.heightShiftM) != entt::null) {
+                        bl_bit_set(occupied, bl_ci(ax, y, walkZ));
+                        ++placed;
+                    }
+                }
+            }
+        }
+    }
+
+    for (int ny = 0; ny < kLatticeDim; ++ny) {
+        for (int nx = 0; nx < kLatticeDim; ++nx) {
+            const int cx = lattice_coord(nx);
+            const int cy = lattice_coord(ny);
+            for (int k = 0; k < 16; k += 2) {
+                const int walkZ = 8 * k + kBlameGroundCoord;
+                struct SpiralLamp {
+                    int wx, wy, wz;
+                    int ax, ay;
+                    std::uint8_t face;
+                };
+                const SpiralLamp sp[2] = {
+                    {cx + 3, cy - 3, walkZ + 3, cx + 4, cy - 3, anchor_face_pack(0, +1)},
+                    {cx - 3, cy + 3, walkZ + 7, cx - 4, cy + 3, anchor_face_pack(0, -1)},
+                };
+                for (const SpiralLamp& s : sp) {
+                    const int wz = wrap_macro(s.wz);
+                    if (!grid.mask(s.ax, s.ay, wz - 1).empty()) continue;
+                    if (bl_try_hang_light(reg, world, layer, occupied, s.wx, s.wy,
+                                          wz, s.face, PropId::BareBulb,
+                                          light_row("duty_lantern"), 0.18f, 0.0f)) {
+                        lightBins[bl_bin4_idx(s.ax, s.ay, wz)] = 1u;
+                        ++placed;
+                    }
+                }
+            }
+        }
+    }
+
+    static constexpr int kHorizDir[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    constexpr std::uint32_t kStrata = 8u;
+    constexpr std::uint32_t kStratumPropsCap = 36u;
+    constexpr std::uint32_t kStratumLightsCap = 48u;
+
+    for (std::uint32_t stratum = 0u; stratum < kStrata; ++stratum) {
+        const int zLo = stratum == 0u ? 2 : static_cast<int>(stratum * 16u);
+        const int zHi = stratum + 1u == kStrata
+            ? (kMacroDim - 3)
+            : static_cast<int>((stratum + 1u) * 16u);
+        std::uint32_t stratumProps = 0u;
+        std::uint32_t stratumLights = 0u;
+
+        for (int z = zLo; z < zHi; ++z) {
+            for (int y = 0; y < kMacroDim; ++y) {
+                for (int x = 0; x < kMacroDim; ++x) {
+                    if (bl_in_lattice_box(x, y, 4) || bl_on_artery(x, y, z))
+                        continue;
+                    if (!grid.mask(x, y, z).empty()) continue;
+                    const SurfaceFace floorSf =
+                        surface_face_at(grid, x, y, z - 1, upFace);
+                    if (floorSf.columns < 48) continue;
+
+                    const std::uint32_t h =
+                        spatial_hash(x, y, z, salt ^ 0x57A4D1u);
+                    const std::size_t b4 = bl_bin4_idx(x, y, z);
+
+                    if (stratumLights < kStratumLightsCap &&
+                        lightBins[b4] == 0u && (h % 7u) == 0u) {
+                        bool hasCeil = false;
+                        int ceilZ = 0;
+                        if (grid.mask(x, y, z + 1).empty() &&
+                            surface_face_at(grid, x, y, z + 2, downFace).columns >=
+                                32) {
+                            hasCeil = true;
+                            ceilZ = z + 2;
+                        } else if (grid.mask(x, y, z + 1).empty() &&
+                                   grid.mask(x, y, z + 2).empty() &&
+                                   surface_face_at(grid, x, y, z + 3, downFace)
+                                           .columns >= 32) {
+                            hasCeil = true;
+                            ceilZ = z + 3;
+                        } else {
+                            const SurfaceFace lowCeil =
+                                surface_face_at(grid, x, y, z + 1, downFace);
+                            if (lowCeil.columns >= 32 && lowCeil.layer >= 4) {
+                                hasCeil = true;
+                                ceilZ = z + 1;
+                            }
+                        }
+                        if (hasCeil) {
+                            const PropId lampProp = (h & 8u) != 0u
+                                ? PropId::BareBulb
+                                : PropId::FloodLamp;
+                            const LightId lid = (h & 8u) != 0u
+                                ? light_row("bunker_cage_lamp")
+                                : ((h & 16u) != 0u
+                                       ? light_row("drl_fluorescent")
+                                       : light_row("bare_bulb"));
+                            if (bl_try_hang_light(reg, world, layer, occupied,
+                                                  x, y, ceilZ, downFace, lampProp,
+                                                  lid, 0.14f, 0.0f)) {
+                                lightBins[b4] = 1u;
+                                ++stratumLights;
+                                ++placed;
+                            }
+                        }
+                    }
+
+                    if (floorSf.columns < 64) continue;
+                    if (!bl_cell_headroom_clear(grid, x, y, z)) continue;
+                    if (bl_cell_has_doorway(grid, x, y, z)) continue;
+
+                    bool hasBack = false;
+                    int backDir = 0;
+                    for (int d = 0; d < 4; ++d) {
+                        const int wx = wrap_macro(x + kHorizDir[d][0]);
+                        const int wy = wrap_macro(y + kHorizDir[d][1]);
+                        const std::uint8_t bf = anchor_face_pack(
+                            d < 2 ? 0 : 1, -kHorizDir[d][d < 2 ? 0 : 1]);
+                        if (surface_face_at(grid, wx, wy, z, bf).columns < 48)
+                            continue;
+                        const int fx = wrap_macro(x - kHorizDir[d][0]);
+                        const int fy = wrap_macro(y - kHorizDir[d][1]);
+                        if (!grid.mask(fx, fy, z).empty() ||
+                            !bl_cell_headroom_clear(grid, fx, fy, z))
+                            continue;
+                        if (surface_face_at(grid, fx, fy, z - 1, upFace)
+                                .columns < 48)
+                            continue;
+                        hasBack = true;
+                        backDir = d;
+                        break;
+                    }
+                    if (!hasBack) continue;
+
+                    const std::uint8_t backFace = anchor_face_pack(
+                        backDir < 2 ? 0 : 1,
+                        -kHorizDir[backDir][backDir < 2 ? 0 : 1]);
+
+                    const bool covered = !grid.mask(x, y, z + 1).empty() ||
+                                         !grid.mask(x, y, z + 2).empty() ||
+                                         !grid.mask(x, y, z + 3).empty();
+
+                    if (stratumLights < kStratumLightsCap && !covered &&
+                        lightBins[b4] == 0u && (h % 11u) == 0u) {
+                        const int wx = wrap_macro(x + kHorizDir[backDir][0]);
+                        const int wy = wrap_macro(y + kHorizDir[backDir][1]);
+                        if (bl_try_hang_light(reg, world, layer, occupied, wx,
+                                              wy, z + 1, backFace,
+                                              PropId::StreetLamp,
+                                              light_row("sodium_depot_lamp"),
+                                              0.22f, 0.0f)) {
+                            lightBins[b4] = 1u;
+                            ++stratumLights;
+                            ++placed;
+                        }
+                    }
+
+                    if (stratumProps >= kStratumPropsCap ||
+                        standBins[b4] != 0u)
+                        continue;
+                    if ((h % 13u) != 0u) continue;
+
+                    PropId pid = PropId::WoodBox;
+                    InteractId iid = kNoInteract;
+                    LightId lid = kNoLight;
+                    if (covered) {
+                        switch ((h >> 5) % 12u) {
+                            case 0u:
+                                pid = PropId::Workbench;
+                                iid = interact_row("workbench");
+                                break;
+                            case 1u:
+                                pid = PropId::Lathe;
+                                iid = interact_row("lathe");
+                                break;
+                            case 2u:
+                                pid = PropId::LabBench;
+                                iid = interact_row("lab_bench");
+                                break;
+                            case 3u:
+                                pid = PropId::BedCot;
+                                iid = interact_row("bed_cot");
+                                break;
+                            case 4u:
+                                pid = PropId::Sofa;
+                                iid = interact_row("sofa");
+                                break;
+                            case 5u:
+                                pid = PropId::KitchenTable;
+                                iid = interact_row("kitchen_table");
+                                break;
+                            case 6u:
+                                pid = PropId::KitchenStove;
+                                iid = interact_row("kitchen_stove");
+                                break;
+                            case 7u:
+                                pid = PropId::Sink;
+                                iid = interact_row("sink");
+                                break;
+                            case 8u:
+                                pid = PropId::Terminal;
+                                iid = interact_row("terminal");
+                                lid = light_row("terminal");
+                                break;
+                            case 9u:
+                                pid = PropId::FuelBarrel;
+                                break;
+                            case 10u:
+                                pid = PropId::AcidBarrel;
+                                break;
+                            default:
+                                pid = PropId::WoodBox;
+                                break;
+                        }
+                    } else {
+                        switch ((h >> 5) % 10u) {
+                            case 0u:
+                                pid = PropId::Workbench;
+                                iid = interact_row("workbench");
+                                break;
+                            case 1u:
+                                pid = PropId::Bench;
+                                iid = interact_row("bench");
+                                break;
+                            case 2u:
+                                pid = PropId::DrinkingFountain;
+                                iid = interact_row("drinking_fountain");
+                                break;
+                            case 3u:
+                                pid = PropId::Terminal;
+                                iid = interact_row("terminal");
+                                lid = light_row("terminal");
+                                break;
+                            case 4u:
+                                pid = PropId::FuelBarrel;
+                                break;
+                            case 5u:
+                                pid = PropId::AcidBarrel;
+                                break;
+                            case 6u:
+                                pid = PropId::WaterBarrel;
+                                break;
+                            case 7u:
+                                pid = PropId::GasCylinder;
+                                break;
+                            case 8u:
+                                pid = PropId::NapalmCanister;
+                                break;
+                            default:
+                                pid = PropId::WoodBox;
+                                break;
+                        }
+                    }
+                    if (bl_try_stand_prop(reg, world, layer, occupied, x, y,
+                                          z - 1, upFace, backFace, pid, iid,
+                                          lid)) {
+                        standBins[b4] = 1u;
+                        ++stratumProps;
+                        ++placed;
+                    }
+                }
+            }
+        }
+    }
+
+    return placed;
+}
+
 }
 
 std::uint32_t blame_place(const FloorPlaceCtx& ctx) {
+    const std::uint32_t placed = bl_dress_props_and_lights(ctx);
     blame_build_networks(ctx);
-    return 0;
+    return placed;
 }
 
 } // namespace giga::game

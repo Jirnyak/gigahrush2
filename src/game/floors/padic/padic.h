@@ -25,12 +25,13 @@ inline constexpr FloorSpec kPadicRules{
     FloorKind::Padic, "Padic", 10, {0, 0, 1, 0, 9}, 1.00f, 20, 80,
     {{PropId::ElectricalShield, 7, kNoLight, kNoInteract},
      {PropId::Terminal, 4, light_row("terminal"), interact_row("terminal")},
-     {PropId::Terminal, 1, light_row("terminal"), interact_row("cash_desk")}},
+     {PropId::Terminal, 1, light_row("terminal"), interact_row("cash_desk")},
+     {PropId::Radiator, 3, kNoLight, kNoInteract}},
     {},
     {{PropId::FloodLamp, 1, light_row("flood_lamp"), kNoInteract},
      {PropId::BareBulb, 1, light_row("bare_bulb"), kNoInteract}},
-    {{ContainerKind::PublicBox, 30}, {ContainerKind::RoomStash, 55},
-     {ContainerKind::Safe, 15}},
+    {{ContainerKind::TenantPantry, 40}, {ContainerKind::PlumberCloset, 25},
+     {ContainerKind::SwitchboardBox, 20}, {ContainerKind::GuardLocker, 15}},
 };
 
 // поднимать рукой при правке выхода генератора или каркаса: иначе снимок ляжет на чужую геометрию

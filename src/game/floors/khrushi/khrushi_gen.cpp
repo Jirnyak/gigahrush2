@@ -385,8 +385,6 @@ void stamp_section_flats(MacroGrid& g, SubField<CellType>& sm,
         auto F = [&](int f) { return base + (side ? kSectionLen - 1 - f : f); };
         const std::uint64_t bandWet = side ? bandFHi : bandFLo;
         const std::uint64_t doorWet = side ? doorFHi : doorFLo;
-        const std::uint64_t bandBed = side ? bandFLo : bandFHi;
-        const std::uint64_t doorBed = side ? doorFLo : doorFHi;
 
         // corridor|wet-cells wall, a door onto each wet cell
         for (int j = 3; j <= 5; ++j)
@@ -398,9 +396,9 @@ void stamp_section_flats(MacroGrid& g, SubField<CellType>& sm,
         // corridor meets the hall (the core cells already carry their wall)
         wall(F(0), DC(3), toStreet, 0, side, 0);
         wall(F(1), DC(3), toStreet, doorStreet, side, 0);
-        // bedroom|hall wall with its door by the entrance corner
+        // bedroom|hall wall sits on F(1) so gable-end bedrooms keep 1.5 m clear width
         for (int j = 0; j <= 2; ++j)
-            wall(F(0), DC(j), bandBed, j == 2 ? doorBed : 0, side, 0);
+            wall(F(1), DC(j), bandWet, j == 2 ? doorWet : 0, side, 0);
 
         auto floor_over = [&](int fa, int dc, int kind) {
             const int x = bcellx(b, fa, dc), y = bcelly(b, fa, dc);

@@ -52,7 +52,6 @@ const BlameMats& mats() {
 
 inline constexpr int kDim = kMacroDim; // 128 on every axis, wrapped
 
-// One sz layer of a SubMask is one 64-bit word (padic_gen.cpp states the law).
 inline constexpr std::uint64_t kAllBits = ~std::uint64_t{0};
 // Grate bars: sx even, every sy row — merges to 4 boxes a cell ([voxels.md]).
 inline constexpr std::uint64_t kGrateBars = 0x5555555555555555ull;
@@ -468,6 +467,14 @@ void sculpt_lattice(Sculpt& s, const Plan& /*p*/, NodeInfo (&nodes)[kLatticeDim]
                         for (int dz = 1; dz <= 2; ++dz)
                             s.at(cx + dx, cy, zb + dz) = kCellAir;
                 }
+                // Spiral and transit artery portals on every band k.
+                static constexpr int kPortal[4][2] = {{3, 2}, {-3, 2}, {-2, 3}, {-2, -3}};
+                for (const auto& pt : kPortal) {
+                    for (int dz = 1; dz <= 3; ++dz)
+                        s.at(cx + pt[0], cy + pt[1], zb + dz) = kCellAir;
+                    if (!s.solid(cx + pt[0], cy + pt[1], zb))
+                        s.at(cx + pt[0], cy + pt[1], zb) = mats().rubber_floor;
+                }
             }
             // The shaft itself: 3x3 air through every z, carved LAST so no
             // stage above can seal it.
@@ -667,6 +674,109 @@ void stamp_roofs(MacroGrid& g, SubField<CellType>& sm,
             }
 }
 
+void stamp_lattice_spirals(MacroGrid& g, SubField<CellType>& sm) {
+    auto clear_w = [&](int x, int y, int z) {
+        const int wx = wrap_macro(x), wy = wrap_macro(y), wz = wrap_macro(z);
+        g.clear_cell(wx, wy, wz);
+        sm.drop_page(macro_index(wx, wy, wz));
+    };
+    // Z-crossing step profile: 4-atom sz=3 landing keeps win+Z open while 1:1 ramp reaches sz=7
+    static constexpr int kStepH[32] = {
+        0, 0, 1, 1, 2, 2, 3, 3,
+        3, 3, 3, 3, 4, 5, 6, 7,
+        8, 8, 9, 9, 10, 10, 11, 11,
+        11, 11, 11, 11, 12, 13, 14, 15,
+    };
+    struct FlatPt { int dx, dy, dz; };
+    static constexpr FlatPt kFlats[] = {
+        { 4,  2, 0},
+        { 4, -3, 2}, { 4, -4, 2}, { 3, -4, 2},
+        {-2, -4, 4}, {-3, -4, 4}, {-4, -4, 4}, {-4, -3, 4},
+        {-4,  2, 6}, {-4,  3, 6}, {-4,  4, 6}, {-3,  4, 6},
+        { 2,  4, 8}, { 3,  4, 8}, { 4,  4, 8}, { 4,  3, 8},
+    };
+    struct Flight { int dx0, dy0, ux, uy, dz; };
+    static constexpr Flight kFlights[4] = {
+        { 4,  1,  0, -1, 0},
+        { 2, -4, -1,  0, 2},
+        {-4, -2,  0,  1, 4},
+        {-2,  4,  1,  0, 6},
+    };
+
+    for (int ny = 0; ny < kLatticeDim; ++ny) {
+        for (int nx = 0; nx < kLatticeDim; ++nx) {
+            const int cx = lattice_coord(nx), cy = lattice_coord(ny);
+            for (int k = 0; k < 16; ++k) {
+                const int walkZ = 8 * k + 3;
+                for (const FlatPt& fp : kFlats) {
+                    const int wz = walkZ + fp.dz;
+                    for (int hz = 0; hz < 3; ++hz) clear_w(cx + fp.dx, cy + fp.dy, wz + hz);
+                    const int fz = wrap_macro(wz - 1);
+                    put_bits(g, sm, cx + fp.dx, cy + fp.dy, fz, 6, kAllBits, mats().dirty_concrete);
+                    put_bits(g, sm, cx + fp.dx, cy + fp.dy, fz, 7, kAllBits, mats().tread);
+                }
+                for (const Flight& fl : kFlights) {
+                    const int wz = walkZ + fl.dz;
+                    for (int cs = 0; cs < 4; ++cs) {
+                        const int fx = cx + fl.dx0 + fl.ux * cs;
+                        const int fy = cy + fl.dy0 + fl.uy * cs;
+                        for (int hz = 0; hz < 4; ++hz) clear_w(fx, fy, wz + hz);
+                    }
+                    for (int t = 0; t < 32; ++t) {
+                        const int topH = wz * kSubDim + kStepH[t];
+                        const int cs = t >> 3;
+                        const int inC = t & 7;
+                        const int fx = cx + fl.dx0 + fl.ux * cs;
+                        const int fy = cy + fl.dy0 + fl.uy * cs;
+                        const int linePos = (fl.ux < 0 || fl.uy < 0) ? (7 - inC) : inC;
+                        std::uint64_t rowMask = 0ull;
+                        for (int w = 0; w < kSubDim; ++w) {
+                            const int sx = fl.ux != 0 ? linePos : w;
+                            const int sy = fl.uy != 0 ? linePos : w;
+                            rowMask |= std::uint64_t{1} << (sy * kSubDim + sx);
+                        }
+                        for (int th = topH - 1; th <= topH; ++th) {
+                            const CellType mat = th == topH ? mats().tread : mats().dirty_concrete;
+                            put_bits(g, sm, fx, fy, wrap_macro(th >> 3), th & 7, rowMask, mat);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+void stamp_lattice_arteries(MacroGrid& g, SubField<CellType>& sm, Sculpt& s) {
+    auto clear_w = [&](int x, int y, int z) {
+        const int wx = wrap_macro(x), wy = wrap_macro(y), wz = wrap_macro(z);
+        g.clear_cell(wx, wy, wz);
+        sm.drop_page(macro_index(wx, wy, wz));
+    };
+    static constexpr int kHorizons[] = {0, 4, 8, 12};
+    for (int k : kHorizons) {
+        const int walkZ = 8 * k + 3;
+        const int fz = wrap_macro(walkZ - 1);
+        for (int ny = 0; ny < kLatticeDim; ++ny) {
+            const int ay = lattice_coord(ny) + 2;
+            for (int x = 0; x < kDim; ++x) {
+                for (int hz = 0; hz < 3; ++hz) clear_w(x, ay, walkZ + hz);
+                const bool wasSolid = s.solid(x, ay, fz);
+                put_bits(g, sm, x, ay, fz, 7, wasSolid ? kAllBits : kGrateBars,
+                         wasSolid ? mats().rubber_floor : mats().tread);
+            }
+        }
+        for (int nx = 0; nx < kLatticeDim; ++nx) {
+            const int ax = lattice_coord(nx) - 2;
+            for (int y = 0; y < kDim; ++y) {
+                for (int hz = 0; hz < 3; ++hz) clear_w(ax, y, walkZ + hz);
+                const bool wasSolid = s.solid(ax, y, fz);
+                put_bits(g, sm, ax, y, fz, 7, wasSolid ? kAllBits : kGrateBars,
+                         wasSolid ? mats().rubber_floor : mats().tread);
+            }
+        }
+    }
+}
+
 void stamp_lattice_markers(MacroGrid& g, SubField<CellType>& sm) {
     for (int ny = 0; ny < kLatticeDim; ++ny) {
         for (int nx = 0; nx < kLatticeDim; ++nx) {
@@ -743,6 +853,8 @@ void generate_blame_floor(World& world, int number, const FloorSpec& /*spec*/,
     stamp_faces(g, sm, p, faceRng);
     stamp_roofs(g, sm, roofs);
     stamp_drift_catwalks(g, sm, s, drifts);
+    stamp_lattice_spirals(g, sm);
+    stamp_lattice_arteries(g, sm, s);
     stamp_lattice_markers(g, sm);
 }
 

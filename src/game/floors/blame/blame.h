@@ -30,12 +30,14 @@ inline constexpr FloorSpec kBlameRules{
      {PropId::LabBench, 1, kNoLight, interact_row("lab_bench")}},
     {{PropId::FloodLamp, 1, light_row("flood_lamp"), kNoInteract},
      {PropId::BareBulb, 1, light_row("bare_bulb"), kNoInteract}},
-    {{ContainerKind::PublicBox, 30}, {ContainerKind::RoomStash, 55},
-     {ContainerKind::Safe, 15}},
+    {{ContainerKind::WorkshopCabinet, 35},
+     {ContainerKind::SwitchboardBox, 25},
+     {ContainerKind::NiiLocker, 20},
+     {ContainerKind::BoilerBox, 20}},
 };
 
 // поднимать рукой при правке выхода генератора или каркаса: иначе снимок ляжет на чужую геометрию
-inline constexpr std::uint32_t kBlameGenVersion = 5;
+inline constexpr std::uint32_t kBlameGenVersion = 6;
 
 void blame_declare_rules(World& world, int number, const FloorSpec& spec,
                          std::uint32_t seed);

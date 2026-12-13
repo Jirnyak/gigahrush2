@@ -31,12 +31,14 @@ inline constexpr FloorSpec kKhrushiRules{
      {PropId::Lathe, 1, kNoLight, interact_row("lathe")}},
     {{PropId::FloodLamp, 1, light_row("flood_lamp"), kNoInteract},
      {PropId::BareBulb, 1, light_row("bare_bulb"), kNoInteract}},
-    {{ContainerKind::PublicBox, 30}, {ContainerKind::RoomStash, 55},
-     {ContainerKind::Safe, 15}},
+    {{ContainerKind::ResidentialCloset, 35},
+     {ContainerKind::KitchenCupboard, 30},
+     {ContainerKind::TenantPantry, 20},
+     {ContainerKind::MedCabinet, 15}},
 };
 
 // поднимать рукой при правке выхода генератора или каркаса: иначе снимок ляжет на чужую геометрию
-inline constexpr std::uint32_t kKhrushiGenVersion = 4;
+inline constexpr std::uint32_t kKhrushiGenVersion = 5;
 
 // The street slab cell (one FULL cell of concrete, both faces real surfaces —
 // the top is the street, the bottom is the "sky" of the wrapped torus).
