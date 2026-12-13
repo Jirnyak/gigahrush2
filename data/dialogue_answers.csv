@@ -11,6 +11,9 @@ meeting,ГЕРМОШЛЮЗ,in_hermetic,,,,hermetic_talk,разговор вну�
 meeting,ГАЗ,in_toxic_gas,,,,gas_warn,говорящий стоит в удушливом газе
 meeting,ДЫМ,in_smoke,,,,smoke_warn,говорящий стоит в дыму
 meeting,ПОТОП,in_water,,,,flood_warn,говорящий стоит по пояс в воде
+meeting,СИРЕНА СБОРА,samosbor_warning,,,,samosbor_warn_talk,на этаже воет сирена предупреждения о скором самосборе
+meeting,БЕЗ ПРОТИВОГАЗА,in_toxic_gas_unmasked|in_smoke_unmasked,,,,unmasked_fork,говорящий в газе или дыму без надетого ИП-4
+meeting,МЕСТНЫЙ ПОСТ,in_workshop|in_medbay,,,,station_fork,разговор идёт у верстака или на медпосту
 meeting,УЙТИ,,,,,,
 quest,,,silent,,,q_silent,
 quest,,,no_need,,,q_idle,
@@ -67,19 +70,47 @@ ask_block,ПРО ЛАЗЫ,agile,,,,lore_shortcuts,обходные проход�
 ask_block,ПРО ДРУГИЕ ЭТАЖИ,,,,,ask_floors,расспросы про Падик Хрущи и Блейм
 ask_block,ПРО КОММУНИКАЦИИ,,,,,ask_infra,расспросы про щитки котельную и воду
 ask_block,ПРО ВЫЖИВАНИЕ,,,,,ask_survival,расспросы про медицину бартер и крафт
+ask_block,ПРО ФОНАРЬ И ТЬМУ,holding_flashlight,,,,lore_flashlight,приметы про свет в тёмном коридоре
+ask_block,ПРО ИНСТРУМЕНТ,holding_wrench|holding_crowbar,,,,tools_fork,разговор про слесарный ключ или тяжёлый лом в руках
+ask_block,ПРО СНАРЯГУ И ХОД,str_agi_2|agi_int_2,,,,rig_fork,про снаряжение на вылазке и разведку пролётов
+ask_block,ПРО ГЛУБИНУ И ПСИ,willful_2|enduring_2,,,,ask_deep,подменю про выдержку волю и дальние ярусы
 ask_block,НАЗАД,,,,,meeting,вернуться в корень разговора
 ask_floors,ПРО ПАДИК,,,,,lore_padic,устройство ярусов Падика
 ask_floors,ПРО ХРУЩИ,,,,,lore_khrushi,открытый микрорайон Хрущи
 ask_floors,ПРО БЛЕЙМ,,,,,lore_blame,мегаструктура Блейм
 ask_floors,ПРО ЛИФТЫ,smart_2,,,,lore_lifts,лифтовые шахты и лишние кнопки
+ask_floors,ПРО ВЕРХНИЕ БАЛКИ,agile_4,,,,lore_upper_beams,переходы по узким балкам и перилам
+ask_floors,ПРО ПРЫЖКИ В ШАХТАХ,agile_6,,,,lore_shaft_jumps,рискованные прыжки через провалы и колодцы
+ask_floors,ПРО ПРОРЫВ ЗАВАЛОВ,strong_4|str_agi_4,,,,breach_fork,разбор тяжёлых завалов и выбивание дверей
 ask_floors,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
 ask_infra,ПРО ЩИТКИ И СВЕТ,,,,,lore_power,электросеть и блэкауты
 ask_infra,ПРО СТОЯКИ И ВОДУ,,,,,lore_pipes,котельная и прорывы труб
 ask_infra,ПРО ВЕНТИЛЯЦИЮ,str_int_3,,,,lore_vent,работа ФВУ и тяга
 ask_infra,ПРО УБЕЖИЩЕ,,,,,lore_bunker,порядок за гермодверью
+ask_infra,ПРО КЛИН ГЕРМОЗАТВОРА,strong_6,,,,lore_heavy_seal,аварийное расклинивание перекошенной створки
 ask_infra,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
 ask_survival,ПРО САНПОСТ,,,,,lore_medpost,усталость врачей и нехватка бинтов
 ask_survival,ПРО БАРТЕР,,,,,lore_barter_prices,жалобы на обмен и цены
 ask_survival,ПРО ВЕРСТАКИ,smart_2,,,,lore_craft_benches,ремонт и разборка хлама
 ask_survival,ПРО ПРИМЕТЫ СБОРА,agile,,,,lore_samosbor_signs,признаки скорого Самосбора
+ask_survival,ПРО ВЫХОД БЕЗ МАСКИ,no_gasmask,,,,lore_no_gasmask,чем грозит вылазка без противогаза ИП-4
+ask_survival,ПРО ОДЕЖДУ ПРОТИВ ХИМИИ,no_chem_gear,,,,lore_no_chem_gear,что делать без противогаза и химзащиты
 ask_survival,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
+unmasked_fork,,in_toxic_gas_unmasked,,,,gas_unmasked_warn,удушливый газ без ИП-4
+unmasked_fork,,,,,,smoke_unmasked_warn,дым без ИП-4
+station_fork,,in_workshop,,,,workshop_talk,комната с верстаком или мастерской
+station_fork,,,,,,medbay_talk,комната медпоста или санитарного пункта
+tools_fork,,holding_wrench,,,,lore_wrench,в руках гаечный ключ слесаря
+tools_fork,,,,,,lore_crowbar,в руках тяжёлый лом
+rig_fork,,agi_int_2,,,,lore_scout_rig,ловкость и интеллект не ниже двух
+rig_fork,,,,,,lore_heavy_rig,сила и ловкость не ниже двух
+breach_fork,,str_agi_4,,,,lore_breach_agility,сила и ловкость не ниже четырёх
+breach_fork,,,,,,lore_breach_force,сила не ниже четырёх
+ask_deep,ПРО ШОВ И ГОЛОСА,willful_4,,,,lore_will_seam,стойкость воли у старых швов и аномалий
+ask_deep,ПРО ЧУЖИЕ СИГНАЛЫ,smart_4,,,,lore_signals,чтение раций датчиков и помех на пролётах
+ask_deep,ПРО СХЕМЫ БЛЕЙМА,smart_6,,,,lore_blame_core,высокий расчёт по переходам мегаструктуры
+ask_deep,ПРО ДОЛГИЕ МАРШИ,enduring_4,,,,lore_endurance,выносливость при длинных переходах без отдыха
+ask_deep,ПРО СТАРЫЕ РАНЫ,vital_2,,,,lore_vitality,живучесть при перевязке и потерях крови
+ask_deep,ПРО ЗАПАС ЖИЗНИ В ТУМАНЕ,vital_4,,,,lore_survivor,высокая живучесть в плотной заразе
+ask_deep,ПРО ОСТРОЕ ЧУТЬЁ,agi_int_4,,,,lore_instinct,высокая ловкость и расчёт в засаде
+ask_deep,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке

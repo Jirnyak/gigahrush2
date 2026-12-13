@@ -101,7 +101,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30) | u8(FloorBit::ZPlus14) | u8(FloorBit::Z0) | u8(FloorBit::ZMinus36) | u8(FloorBit::ZMinus50)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             70, 85000, 7,
+             70, 85000, 52,
              {4, kNoMobAct, kNoMobAct} },
     // [8] REBAR
     MobDef{ 0u,
@@ -112,7 +112,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              5, static_cast<std::uint8_t>(u8(FloorBit::Z0) | u8(FloorBit::ZMinus26) | u8(FloorBit::ZMinus36) | u8(FloorBit::ZMinus50)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             110, 400000, 9,
+             110, 400000, 51,
              {4, kNoMobAct, kNoMobAct} },
     // [9] MATKA
     MobDef{ 0u,
@@ -134,7 +134,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              3, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30) | u8(FloorBit::Z0) | u8(FloorBit::ZMinus36) | u8(FloorBit::ZMinus50)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             20, 220000, 8,
+             20, 220000, 53,
              {4, 5, kNoMobAct} },
     // [11] JIRNYAK
     MobDef{ f(AiFlag::Ranged),
@@ -156,7 +156,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              5, static_cast<std::uint8_t>(u8(FloorBit::ZMinus36)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             360, 900000, 10,
+             360, 900000, 54,
              {4, 5, kNoMobAct} },
     // [13] CREATOR
     MobDef{ f(AiFlag::Ranged),
@@ -167,7 +167,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              99, static_cast<std::uint8_t>(u8(FloorBit::ZMinus50)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10000, 900000, 10,
+             10000, 900000, 54,
              {4, 5, kNoMobAct} },
     // [14] SPIRIT
     MobDef{ 0u,
@@ -178,7 +178,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              4, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30) | u8(FloorBit::ZMinus36) | u8(FloorBit::ZMinus50)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             80, 85000, 7,
+             80, 85000, 52,
              {4, kNoMobAct, kNoMobAct} },
     // [15] ROBOT
     MobDef{ f(AiFlag::Ranged),
@@ -189,7 +189,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              3, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30) | u8(FloorBit::ZMinus26)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             70, 220000, 8,
+             70, 220000, 50,
              {4, 5, kNoMobAct} },
     // [16] SHOVNIK
     MobDef{ 0u,
@@ -200,7 +200,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30) | u8(FloorBit::ZPlus14) | u8(FloorBit::Z0)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             64, 85000, 7,
+             64, 85000, 49,
              {4, kNoMobAct, kNoMobAct} },
     // [17] LAMPOVY
     MobDef{ 0u,
@@ -211,7 +211,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30) | u8(FloorBit::ZPlus14) | u8(FloorBit::Z0) | u8(FloorBit::ZMinus26)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             56, 85000, 7,
+             56, 85000, 49,
              {4, kNoMobAct, kNoMobAct} },
     // [18] PECHATEED
     MobDef{ 0u,
@@ -222,7 +222,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30) | u8(FloorBit::ZPlus14) | u8(FloorBit::Z0)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             76, 85000, 7,
+             76, 85000, 38,
              {4, kNoMobAct, kNoMobAct} },
     // [19] PARAGRAPH
     MobDef{ f(AiFlag::Ranged),
@@ -233,7 +233,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              3, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30) | u8(FloorBit::ZMinus50)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             90, 85000, 7,
+             90, 85000, 38,
              {15, 12, kNoMobAct} },
     // [20] NELYUD
     MobDef{ 0u,
@@ -266,7 +266,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              6, static_cast<std::uint8_t>(u8(FloorBit::ZMinus26) | u8(FloorBit::ZMinus36)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             190, 400000, 9,
+             190, 400000, 51,
              {4, kNoMobAct, kNoMobAct} },
     // [23] SAFEGUARD
     MobDef{ 0u,
@@ -277,7 +277,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              7, static_cast<std::uint8_t>(u8(FloorBit::ZMinus26) | u8(FloorBit::ZMinus50)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             250, 400000, 9,
+             250, 400000, 41,
              {4, kNoMobAct, kNoMobAct} },
     // [24] BLACK_LIQUIDATOR
     MobDef{ 0u,
@@ -288,7 +288,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              3, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30) | u8(FloorBit::ZPlus14) | u8(FloorBit::Z0)),
              u8(MobPackMode::Roamer), 2, 3, 8,
-             10, 220000, 8,
+             120, 220000, 40,
              {4, kNoMobAct, kNoMobAct} },
     // [25] KHOROVAYA_MATKA
     MobDef{ 0u,
@@ -310,7 +310,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              1, static_cast<std::uint8_t>(u8(FloorBit::Z0) | u8(FloorBit::ZMinus26)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 40000, 6,
+             12, 40000, 42,
              {4, kNoMobAct, kNoMobAct} },
     // [27] SOBRANNYY
     MobDef{ 0u,
@@ -332,7 +332,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::ZPlus14) | u8(FloorBit::Z0) | u8(FloorBit::ZMinus36)),
              u8(MobPackMode::Territorial), 2, 4, 4,
-             10, 220000, 8,
+             130, 220000, 45,
              {4, kNoMobAct, kNoMobAct} },
     // [29] BEZEKHIY
     MobDef{ 0u,
@@ -343,7 +343,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::Z0) | u8(FloorBit::ZPlus14) | u8(FloorBit::ZPlus30)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 85000, 7,
+             48, 85000, 52,
              {4, kNoMobAct, kNoMobAct} },
     // [30] PSEUDOLIFT
     MobDef{ 0u,
@@ -354,7 +354,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              1, static_cast<std::uint8_t>(u8(FloorBit::Z0) | u8(FloorBit::ZMinus26) | u8(FloorBit::ZMinus36)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 400000, 9,
+             160, 400000, 41,
              {4, kNoMobAct, kNoMobAct} },
     // [31] SLEPOGLAZ
     MobDef{ 0u,
@@ -365,7 +365,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              3, static_cast<std::uint8_t>(u8(FloorBit::ZMinus26) | u8(FloorBit::ZMinus36)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 85000, 7,
+             62, 85000, 7,
              {4, kNoMobAct, kNoMobAct} },
     // [32] OLGOY
     MobDef{ 0u,
@@ -376,7 +376,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::ZMinus26) | u8(FloorBit::ZMinus36)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             170, 220000, 8,
+             170, 220000, 45,
              {4, kNoMobAct, kNoMobAct} },
     // [33] VODYANOY_KOSHMAR
     MobDef{ 0u,
@@ -387,7 +387,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::ZMinus26)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 220000, 8,
+             85, 220000, 44,
              {4, kNoMobAct, kNoMobAct} },
     // [34] LAMPOGLAZ
     MobDef{ f(AiFlag::Ranged),
@@ -398,7 +398,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::Z0) | u8(FloorBit::ZPlus30)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             84, 85000, 7,
+             84, 85000, 49,
              {4, 5, kNoMobAct} },
     // [35] TUMANNIK
     MobDef{ 0u,
@@ -409,7 +409,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::Z0) | u8(FloorBit::ZMinus36)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 220000, 8,
+             90, 220000, 44,
              {4, kNoMobAct, kNoMobAct} },
     // [36] CHERNOSLIZ
     MobDef{ f(AiFlag::Ranged),
@@ -420,7 +420,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::ZMinus26)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 40000, 6,
+             32, 40000, 42,
              {14, 11, kNoMobAct} },
     // [37] RZHAVNIK
     MobDef{ 0u,
@@ -431,7 +431,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::Z0) | u8(FloorBit::ZMinus26)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             70, 220000, 8,
+             70, 220000, 50,
              {4, kNoMobAct, kNoMobAct} },
     // [38] BETONOED
     MobDef{ 0u,
@@ -453,7 +453,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::ZPlus14) | u8(FloorBit::Z0) | u8(FloorBit::ZMinus26)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 220000, 8,
+             10, 220000, 50,
              {4, kNoMobAct, kNoMobAct} },
     // [40] PAUPSINA
     MobDef{ f(AiFlag::Ranged),
@@ -475,7 +475,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::Z0) | u8(FloorBit::ZMinus26)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 220000, 8,
+             55, 220000, 45,
              {4, kNoMobAct, kNoMobAct} },
     // [42] OBZHIVALSHCHIK
     MobDef{ 0u,
@@ -486,7 +486,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              1, static_cast<std::uint8_t>(u8(FloorBit::ZPlus14) | u8(FloorBit::Z0)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 220000, 8,
+             92, 220000, 47,
              {4, kNoMobAct, kNoMobAct} },
     // [43] HEAD_SLUG
     MobDef{ 0u,
@@ -497,7 +497,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::Z0) | u8(FloorBit::ZPlus14) | u8(FloorBit::ZPlus30) | u8(FloorBit::ZMinus26)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 85000, 7,
+             42, 85000, 43,
              {4, kNoMobAct, kNoMobAct} },
     // [44] PROTOKOLNIK
     MobDef{ 0u,
@@ -508,7 +508,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              3, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 220000, 8,
+             80, 220000, 39,
              {4, kNoMobAct, kNoMobAct} },
     // [45] DIKIY_MERTVYAK
     MobDef{ 0u,
@@ -530,7 +530,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30) | u8(FloorBit::Z0)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 220000, 8,
+             72, 220000, 47,
              {4, kNoMobAct, kNoMobAct} },
     // [47] TONKAYA_TEN
     MobDef{ 0u,
@@ -541,7 +541,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30) | u8(FloorBit::Z0) | u8(FloorBit::ZMinus50)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             58, 85000, 7,
+             58, 85000, 52,
              {4, kNoMobAct, kNoMobAct} },
     // [48] KANTSELYARSKIY_IDOL
     MobDef{ f(AiFlag::Ranged) | f(AiFlag::Immobile),
@@ -552,7 +552,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 220000, 8,
+             95, 220000, 39,
              {16, 13, kNoMobAct} },
     // [49] LOZHNYY_DUKH
     MobDef{ 0u,
@@ -563,7 +563,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              3, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30) | u8(FloorBit::Z0) | u8(FloorBit::ZMinus50)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             95, 85000, 7,
+             95, 85000, 52,
              {4, kNoMobAct, kNoMobAct} },
     // [50] CHERVIE_AVATAR
     MobDef{ f(AiFlag::Ranged),
@@ -574,7 +574,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              4, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30) | u8(FloorBit::ZMinus26) | u8(FloorBit::ZMinus50)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 220000, 8,
+             145, 220000, 53,
              {4, 5, kNoMobAct} },
     // [51] POMOYNY_ROY
     MobDef{ 0u,
@@ -585,7 +585,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              1, static_cast<std::uint8_t>(u8(FloorBit::ZPlus14) | u8(FloorBit::Z0) | u8(FloorBit::ZMinus26)),
              u8(MobPackMode::Crowd), 8, 16, 5,
-             10, 85000, 7,
+             44, 85000, 46,
              {4, kNoMobAct, kNoMobAct} },
     // [52] SCULPTURE
     MobDef{ 0u,
@@ -596,7 +596,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::ZMinus26) | u8(FloorBit::ZMinus36) | u8(FloorBit::ZMinus50)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 400000, 9,
+             280, 400000, 9,
              {4, kNoMobAct, kNoMobAct} },
     // [53] TRUBNYY_AVTOMAT
     MobDef{ f(AiFlag::Ranged),
@@ -607,7 +607,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::ZMinus26)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             150, 400000, 9,
+             150, 400000, 41,
              {4, 5, kNoMobAct} },
     // [54] LOTOCHNIK
     MobDef{ 0u,
@@ -618,7 +618,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::ZMinus26) | u8(FloorBit::Z0)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 220000, 8,
+             78, 220000, 47,
              {4, kNoMobAct, kNoMobAct} },
     // [55] TRESKOTNIK
     MobDef{ 0u,
@@ -629,7 +629,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              1, static_cast<std::uint8_t>(u8(FloorBit::ZPlus14) | u8(FloorBit::Z0) | u8(FloorBit::ZMinus36)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 40000, 6,
+             28, 40000, 6,
              {4, kNoMobAct, kNoMobAct} },
     // [56] ZAKALENNAYA_ARMATURA
     MobDef{ 0u,
@@ -640,7 +640,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              5, static_cast<std::uint8_t>(u8(FloorBit::ZMinus26) | u8(FloorBit::ZMinus36)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 400000, 9,
+             230, 400000, 51,
              {4, kNoMobAct, kNoMobAct} },
     // [57] GLUBINNAYA_TEN
     MobDef{ 0u,
@@ -651,7 +651,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              3, static_cast<std::uint8_t>(u8(FloorBit::ZMinus36) | u8(FloorBit::ZMinus50)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 220000, 8,
+             125, 220000, 44,
              {4, kNoMobAct, kNoMobAct} },
     // [58] GREEN_DOG
     MobDef{ 0u,
@@ -662,7 +662,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              1, static_cast<std::uint8_t>(u8(FloorBit::ZPlus14) | u8(FloorBit::Z0) | u8(FloorBit::ZMinus26)),
              u8(MobPackMode::Crowd), 3, 6, 6,
-             72, 85000, 7,
+             72, 85000, 46,
              {4, kNoMobAct, kNoMobAct} },
     // [59] SLIME_WOMAN
     MobDef{ 0u,
@@ -673,7 +673,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              3, static_cast<std::uint8_t>(u8(FloorBit::ZMinus26) | u8(FloorBit::Z0)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 220000, 8,
+             135, 220000, 44,
              {4, kNoMobAct, kNoMobAct} },
     // [60] GNILUSHKA
     MobDef{ 0u,
@@ -684,7 +684,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::Z0) | u8(FloorBit::ZPlus14)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 220000, 8,
+             110, 220000, 44,
              {4, kNoMobAct, kNoMobAct} },
     // [61] MUKHOZHUK_HOST
     MobDef{ 0u,
@@ -695,7 +695,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              4, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30) | u8(FloorBit::ZMinus26)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 220000, 8,
+             115, 220000, 44,
              {4, kNoMobAct, kNoMobAct} },
     // [62] FOG_SHARK
     MobDef{ 0u,
@@ -706,7 +706,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::Z0) | u8(FloorBit::ZMinus26) | u8(FloorBit::ZMinus36)),
              u8(MobPackMode::Roamer), 2, 4, 10,
-             10, 40000, 6,
+             30, 40000, 6,
              {4, kNoMobAct, kNoMobAct} },
     // [63] BLOOD_PLANT
     MobDef{ f(AiFlag::Immobile),
@@ -717,7 +717,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              4, static_cast<std::uint8_t>(u8(FloorBit::Z0) | u8(FloorBit::ZMinus26) | u8(FloorBit::ZMinus36)),
              u8(MobPackMode::Territorial), 1, 3, 3,
-             10, 220000, 8,
+             75, 220000, 45,
              {4, kNoMobAct, kNoMobAct} },
     // [64] SWARM
     MobDef{ 0u,
@@ -728,7 +728,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::ZMinus26) | u8(FloorBit::ZMinus36)),
              u8(MobPackMode::Crowd), 8, 16, 5,
-             10, 12000, 5,
+             8, 12000, 5,
              {4, kNoMobAct, kNoMobAct} },
     // [65] SPORE_CARPET
     MobDef{ 0u,
@@ -739,7 +739,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              1, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30) | u8(FloorBit::ZPlus14) | u8(FloorBit::Z0) | u8(FloorBit::ZMinus26)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 40000, 6,
+             18, 40000, 42,
              {4, kNoMobAct, kNoMobAct} },
     // [66] LISHENNYY
     MobDef{ 0u,
@@ -750,7 +750,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              4, static_cast<std::uint8_t>(u8(FloorBit::ZMinus36) | u8(FloorBit::ZMinus50)),
              u8(MobPackMode::Loner), 1, 1, 0,
-             10, 220000, 8,
+             105, 220000, 53,
              {4, kNoMobAct, kNoMobAct} },
     // [67] GNOME
     MobDef{ 0u,
@@ -761,7 +761,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              u8(ProjType::Bullet),
              1, static_cast<std::uint8_t>(u8(FloorBit::ZMinus26) | u8(FloorBit::ZPlus14) | u8(FloorBit::Z0)),
              u8(MobPackMode::Crowd), 3, 6, 6,
-             10, 40000, 6,
+             24, 40000, 48,
              {4, kNoMobAct, kNoMobAct} },
 }};
 

@@ -9,13 +9,28 @@
 
 namespace giga::game {
 
-inline constexpr std::uint8_t kContainerKindCount = 4u;
+inline constexpr std::uint8_t kContainerKindCount = 19u;
 
 enum class ContainerKind : std::uint8_t {
     PublicBox,
     RoomStash,
     Safe,
     WeaponCrate,
+    MedicalCrate,
+    TechnicalCloset,
+    MilitaryLocker,
+    ResidentialCloset,
+    NiiLocker,
+    ShelterReserve,
+    ContrabandStash,
+    KitchenCupboard,
+    SwitchboardBox,
+    BoilerBox,
+    PlumberCloset,
+    MedCabinet,
+    TenantPantry,
+    GuardLocker,
+    WorkshopCabinet,
     Count
 };
 
@@ -35,6 +50,36 @@ inline constexpr ContainerDef kContainerDefs[kContainerKindCount] = {
     {"safe", interact_row("safe"), 13, "СЕЙФ"},
     // оружейный ящик: стволы с магазинами к ним, какой этаж его ставит — данные модуля
     {"weapon_crate", interact_row("crate"), 14, "АРСЕНАЛ"},
+    // медшкаф санпоста: перевязка, антибиотики, ингаляторы и аптечная вода
+    {"medical_crate", interact_row("medicine_cabinet"), 19, "МЕДШКАФ"},
+    // техническая кладовка ЖЭК: инструмент, герметик, прокладки и провода
+    {"technical_closet", interact_row("crate"), 20, "ТЕХКЛАДОВКА"},
+    // оружейный шкаф ликвидации: стволы с магазинами, броня, гранаты и полевая аптека
+    {"military_locker", interact_row("locked_locker"), 21, "ШКАФ ЛИКВИДАЦИИ"},
+    // жилая кладовка: паёк, вода, бытовые мелочи, записки и мелкие наличные
+    {"residential_closet", interact_row("crate"), 22, "ЖИЛАЯ КЛАДОВКА"},
+    // лабораторный шкаф НИИ ОВС: реагенты, тара проб, детекторы и спецмедицина
+    {"nii_locker", interact_row("locked_locker"), 23, "ШКАФ НИИ ОВС"},
+    // неприкосновенный запас гермоубежища ГО: вода, консервы, фильтры и аптечки
+    {"shelter_reserve", interact_row("crate"), 24, "ЗАПАС ГО"},
+    // подпольный схрон рынка: контрабанда, подделки, кустарный ствол и наличные
+    {"contraband_stash", interact_row("crate"), 25, "СХРОН РЫНКА"},
+    // шкаф пищеблока и общей кухни: концентрат, крупы, кипяток, чай и нож
+    {"kitchen_cupboard", interact_row("crate"), 26, "ПИЩЕБЛОК"},
+    // щитовая блока: пробки-автоматы, медный провод, пускатели и паяльники
+    {"switchboard_box", interact_row("crate"), 31, "ЩИТОВАЯ"},
+    // ящик котельной и теплоузла: слесарный инструмент, пакля, манометры и термосы
+    {"boiler_box", interact_row("crate"), 32, "КОТЕЛЬНАЯ"},
+    // подсобка сантехника: труборез, трубные ключи, пакля, эпоксидка и прокладки
+    {"plumber_closet", interact_row("crate"), 33, "САНТЕХНИКА"},
+    // шкаф медкабинета и санчасти: аптечки АИ-2, бинты, зелёнка, нашатырь и уголь
+    {"med_cabinet", interact_row("medicine_cabinet"), 34, "МЕДКАБИНЕТ"},
+    // кладовка жильца: сгущёнка, галеты, килька, цикорий, записки и наличные
+    {"tenant_pantry", interact_row("crate"), 35, "КЛАДОВКА ЖИЛЬЦА"},
+    // шкаф дежурки и поста ГО: фонарь ФОС, рация, ствол, аптечка и пропуска
+    {"guard_locker", interact_row("locked_locker"), 36, "ДЕЖУРКА"},
+    // инструментальный шкаф цеха: паяльники, труборезы, электроды, смазка и запчасти
+    {"workshop_cabinet", interact_row("crate"), 37, "ШКАФ ЦЕХА"},
 };
 
 inline const ContainerDef& container_def(ContainerKind k) {
