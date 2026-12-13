@@ -23,11 +23,15 @@
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
 
+#include "app/app_cli.h"
 #include "app/app_floor_io.h"
+#include "app/app_floor_setup.h"
 #include "app/app_light_bridge.h"
 #include "app/app_particle_bridge.h"
 #include "app/app_paths.h"
 #include "app/app_prof_stats.h"
+#include "app/app_telemetry.h"
+#include "app/app_ui_dispatch.h"
 #include "app/bloknet_ui.h"
 #include "app/console_ui.h"
 #include "app/cpuid_guard.h"
@@ -187,8 +191,7 @@ constexpr int kWinH = 720;
 
 // Доля AO на прямом свете (ambient затеняется весь); 0.65 — контактная тень, но не пещера
 constexpr float kAoDirect = 0.65f;
-// Самосбор сжимает дальность тумана, а не красит его: туман в чёрное прячет шов тора
-constexpr float kSamosborFogSqueeze = 0.34f;
+using giga::app::kSamosborFogSqueeze;
 
 using giga::app::CarveTiming;
 using giga::app::FrameMark;
@@ -290,50 +293,13 @@ static void mark_diffusion_dirty(DiffusionDriver& driver, const MacroGrid& grid,
 
 
 
-const game::FloorCatalog& floor_catalog() {
-    static game::FloorCatalog cat;
-    static const bool ok = [] {
-        const bool good = game::build_default_floor_catalog(cat);
-        if (!good)
-            std::fprintf(stderr,
-                         "[floors] catalog claim REFUSED: %d conflicts, first at "
-                         "floor %d — two modules on one number\n",
-                         cat.conflicts(), cat.first_conflict());
-        return good;
-    }();
-    (void)ok;
-    return cat;
-}
-
-float samosbor_fog_scale(const game::SamosborState& st) {
-    const float p = game::samosbor_phase01(st);
-    if (st.phase == static_cast<std::uint8_t>(game::SamosborPhase::Active)) {
-        const float in_ = p < 0.2f ? p / 0.2f : 1.0f;
-        return 1.0f - (1.0f - kSamosborFogSqueeze) * in_;
-    }
-    if (st.phase == static_cast<std::uint8_t>(game::SamosborPhase::Aftermath))
-        return kSamosborFogSqueeze + (1.0f - kSamosborFogSqueeze) * p;
-    return 1.0f;
-}
-
-const game::FloorSpec* spec_for_floor(int number) {
-    const game::FloorDef* def = floor_catalog().claimed(number);
-    return def ? &game::floor_spec(def->kind) : nullptr;
-}
-game::FloorKind kind_for_floor(int number) {
-    const game::FloorDef* def = floor_catalog().claimed(number);
-    if (!def) {
-        std::fprintf(stderr,
-                     "[floors] FATAL: этаж %d не заявлен ни одним модулем — "
-                     "вид спрошен у несуществующего этажа\n",
-                     number);
-        std::abort();
-    }
-    return def->kind;
-}
-
-constexpr std::uint32_t kMobSpawnCap = 600;
-
+using giga::app::floor_catalog;
+using giga::app::samosbor_fog_scale;
+using giga::app::spec_for_floor;
+using giga::app::kind_for_floor;
+using giga::app::npc_title;
+using giga::app::report_floor_places;
+using giga::app::finish_floor_nav;
 using giga::app::kMaxSaveSlots;
 using giga::app::read_bytes_file;
 using giga::app::slot_occupied;
@@ -342,116 +308,26 @@ using giga::app::write_bytes_file;
 game::ItemInstances g_itemInstances;
 game::Desires g_desires;
 
-void npc_title(const game::NpcPool& pool, game::NpcId id, char* out, std::size_t cap) {
-    const char* fac = game::faction_name(
-        static_cast<game::Faction>(pool.faction(id) % game::kFactionCount));
-    const char* first = pool.name(id).data();
-    const char* last = pool.surname(id).data();
-    const bool hasFirst = first && first[0] != '\0';
-    const bool hasLast = last && last[0] != '\0';
-    if (hasFirst && hasLast)
-        std::snprintf(out, cap, "%s %s · %s", first, last, fac);
-    else if (hasFirst || hasLast)
-        std::snprintf(out, cap, "%s · %s", hasFirst ? first : last, fac);
-    else
-        std::snprintf(out, cap, "%s", fac);
-}
-
-
-
 std::uint32_t refresh_floor_containers(Registry& reg, const World& world,
-                                      int floorNumber, LayerId layer) {
-    // Clear whatever the previous occupant of this layer slot left behind.
-    std::vector<Entity> old_;
-    for (auto e : reg.view<const game::Container, const Transform>())
-        if (reg.get<const Transform>(e).layer == layer) old_.push_back(e);
-    for (Entity e : old_) reg.destroy(e);
-
-    return game::spawn_floor_containers(
-        reg, world, floorNumber, game::floor_spec(kind_for_floor(floorNumber)), layer,
-        /*seed=*/0xC0FFEEu ^ static_cast<std::uint32_t>(floorNumber) * 0x9e3779b9u,
-        /*cap=*/64, &g_itemInstances);
+                                       int floorNumber, LayerId layer) {
+    return giga::app::refresh_floor_containers(reg, world, floorNumber, layer,
+                                               g_itemInstances);
 }
 
-std::uint32_t refresh_floor_mobs(Registry& reg, const World& world, int floorNumber,
-                                 LayerId layer, std::uint64_t tick) {
-    game::despawn_layer_mobs(reg, layer);
-    const game::FloorKind kind = kind_for_floor(floorNumber);
-    const game::FloorSpec& spec = game::floor_spec(kind);
-    std::uint32_t count = game::spawn_floor_mobs(
-        reg, world, floorNumber, game::danger_for_hostility(spec.hostility),
-        layer,
-        /*seed=*/0xB0B5EEDu ^ static_cast<std::uint32_t>(floorNumber) * 0x9e3779b9u,
-        tick, kMobSpawnCap);
-
-    {
-        std::uint32_t heads = 0, standing = 0, inSolid = 0, inAir = 0;
-        for (auto e : reg.view<const game::MobRef, const Transform, const AABB>()) {
-            const Transform& tr = reg.get<const Transform>(e);
-            if (tr.layer != layer) continue;
-            ++heads;
-            const StandProbe p =
-                stand_probe(world, tr.pos, reg.get<const AABB>(e).half);
-            if (!p.fits) ++inSolid;
-            else if (!p.supported) ++inAir;
-            else ++standing;
-        }
-        std::fprintf(stderr,
-                     "[mobs] этаж %d: голов %u, стоят %u, в тверди %u, в "
-                     "воздухе %u\n",
-                     floorNumber, heads, standing, inSolid, inAir);
-    }
-    return count;
+std::uint32_t refresh_floor_mobs(Registry& reg, const World& world,
+                                 int floorNumber, LayerId layer,
+                                 std::uint64_t tick) {
+    return giga::app::refresh_floor_mobs(reg, world, floorNumber, layer, tick);
 }
 
 std::uint32_t seed_floor_props(Registry& reg, const World& world,
                                int floorNumber, LayerId layer,
-                               unsigned padicSeed,
+                               std::uint32_t padicSeed,
                                const game::FloorRooms& rooms,
                                std::uint64_t tick,
                                game::NetworkTopology* network = nullptr) {
-    const std::uint32_t wallSeed =
-        1337u ^ (static_cast<std::uint32_t>(floorNumber) * 0x9e3779b9u);
-    const game::FloorSpec* spec = spec_for_floor(floorNumber);
-    std::uint32_t count = game::seed_wall_interactables(
-        reg, world, layer, wallSeed, spec->wallDevices,
-        game::kMaxDeviceBands);
-    std::fprintf(stderr, "[props] wall devices seeded: %u\n", count);
-    // Напольные станции крафта — та же строка этажа (floorDevices): станок
-    // достижим прицелом, 167 рецептов живут в мире, не только в таблицах.
-    const std::uint32_t nStations = game::seed_floor_standing_devices(
-        reg, world, layer, wallSeed, spec->floorDevices,
-        game::kMaxDeviceBands);
-    count += nStations;
-    std::fprintf(stderr, "[props] floor stations seeded: %u\n", nStations);
-
-    const std::uint32_t nLamps = game::seed_ceiling_lights(
-        reg, world, layer, wallSeed, spec->ceilingLights,
-        game::kMaxDeviceBands);
-    count += nLamps;
-    std::fprintf(stderr, "[props] ceiling lamps seeded: %u\n", nLamps);
-    count += game::floor_place_content(game::FloorPlaceCtx{
-        reg, world, rooms, *spec, layer, floorNumber, padicSeed, tick, network});
-    return count;
-}
-
-
-
-
-
-static void report_floor_places(const Registry& reg,
-                                const game::FloorRooms& rooms, LayerId layer,
-                                int floorNumber) {
-    const game::InteractorCensus ic = game::interactor_census(reg, layer);
-    std::uint32_t supplied = 0;
-    const std::uint64_t sp = game::rooms_supply_print(rooms, supplied);
-    std::fprintf(stderr,
-                 "[место] этаж %d: интеракторов на пропах %u (деяние %u), "
-                 "отпечаток %016llx; [запас] комнат с предложением %u, "
-                 "отпечаток %016llx\n",
-                 floorNumber, ic.hangs, ic.serve,
-                 static_cast<unsigned long long>(ic.print), supplied,
-                 static_cast<unsigned long long>(sp));
+    return giga::app::seed_floor_props(reg, world, floorNumber, layer,
+                                       padicSeed, rooms, tick, network);
 }
 
 void begin_floor_nav(const World& world, int floorNumber,
@@ -460,32 +336,8 @@ void begin_floor_nav(const World& world, int floorNumber,
                      const game::Doors* doors = nullptr,
                      bool lightAsync = false,
                      const game::NetworkTopology* network = nullptr) {
-    const game::FloorKind kind = kind_for_floor(floorNumber);
-    g_frameMark.floorEntry = true;
-    bake.set_light_table(g_lightBridge.lampTable.lamps.data(),
-                         g_lightBridge.lampTable.lamps.size(),
-                         gpu::kGridCellSlots, g_lightBridge.staticTableGen);
-    bake.start_fresh(
-        world.grid(), kind, floorNumber, rooms, world.gravity().regime,
-        lightAsync, doors,
-        (network != nullptr && !network->empty()) ? network : nullptr);
-    if (doors != nullptr) bake.sync_sound_doors(world, *doors);
-    std::fprintf(stderr, "[nav] bake begins: nav holds %.1f MiB\n",
-                 static_cast<double>(bake.resident_bytes()) / (1024.0 * 1024.0));
-}
-
-std::uint32_t finish_floor_nav(Registry& reg, LayerId layer,
-                               const game::RebakeScheduler& bake) {
-    std::uint32_t n = game::wander_init(reg, layer);
-    std::uint32_t aiCount = game::ai_init(reg, layer);
-    std::fprintf(stderr,
-                 "[nav] bake zones %.0f ms | resident %.1f MiB | "
-                 "%u residents given legs | %u AI brains attached "
-                 "(async, off the main thread)\n",
-                 bake.last_zones_ms(),
-                 static_cast<double>(bake.resident_bytes()) / (1024.0 * 1024.0),
-                 n, aiCount);
-    return n;
+    giga::app::begin_floor_nav(world, floorNumber, bake, g_lightBridge,
+                               g_frameMark, rooms, doors, lightAsync, network);
 }
 
 static std::string resolve_shader_dir() {
@@ -509,28 +361,29 @@ int main(int argc, char** argv) {
                  "user-interactive (%s)\n",
                  qosRc == 0 ? "принят" : "ОТКАЗ");
 #endif
-    const char* shotPath = nullptr;
-    int shotFrames = 600;    // ~10 s at 60 Hz: long enough for the first nav bake
-    int shotRide = 0;        // floors to descend before capturing
-    int shotFloor = 0;
-    bool shotFloorWanted = false;
+    std::string shotAction;
+    giga::app::CliOptions cli =
+        giga::app::parse_cli_args(argc, argv, shotAction);
+    const char* shotPath = cli.shotPath;
+    int shotFrames = cli.shotFrames;
+    int shotRide = cli.shotRide;
     int shotFramesSeen = 0;
     int shotRideDone = 0;
-    int shotLift = 0;
-    bool shotLiftWanted = false;
-    int shotLiftLeg = 0; // 0: туда, 1: домой, 2: готово
+    int shotLift = cli.shotLift;
+    bool shotLiftWanted = cli.shotLiftWanted;
+    int shotLiftLeg = 0;
     int shotLiftHome = 0;
     gpu::Capture shotCap{};
-    bool hasCustomPos = false;
-    vec3 customPos{89.0f, 71.0f, 2.9f};
-    bool hasCustomAng = false;
-    float customYaw = 0.8f, customPitch = -0.5f;
-    bool shotOrbit = false;
-    std::string shotAction;
-    bool shotActionConsumed = false; // one-shot save/load; attack stays held
-    const char* execScript = nullptr;
+    const bool hasCustomPos = cli.hasCustomPos;
+    const vec3 customPos = cli.customPos;
+    const bool hasCustomAng = cli.hasCustomAng;
+    const float customYaw = cli.customYaw;
+    const float customPitch = cli.customPitch;
+    const bool shotOrbit = cli.shotOrbit;
+    bool shotActionConsumed = false;
+    const char* execScript = cli.execScript;
     std::uint64_t execResumeTick = 0;
-    bool shotLetopisPrinted = false; // --action letopis: ответ печатается раз
+    bool shotLetopisPrinted = false;
     bool shotNetDone = false;
     std::uint32_t shotNetWaitTicks = 0u;
     int exitCode = 0;
@@ -539,90 +392,25 @@ int main(int argc, char** argv) {
     std::uint64_t shotZhelanieXp0 = 0;
     std::uint32_t shotZhelanieXpWant = 0;
     bool shotZhelaniePending = false;
-    bool showHud = false;
-    // --no-crt: сырой кадр без пост-обработки (диагностика, пиксель-точные
-    // сравнения скриншотов). Сама трубка — vk_renderer.h.
-    bool noCrt = false;
-    bool vrMode = false;
-    float vrIpd = kDefaultIpd; // база стерео, метры ([sim/camera.h] — вывод там)
-    // CLI сильнее сохранённого предпочтения: флаг просят на ОДИН запуск —
-    // тот же закон, что у --no-crt.
-    bool cliVrSet = false;
-    bool cliIpdSet = false;
-    bool mirrorVerify = false;
-    bool profWanted = false;
-    const char* profPath = nullptr;
-    const char* saveDirCli = nullptr;
-    bool windowFront = false;
-    bool cliSoundSet = false;
-    bool cliSound = false;
+    bool showHud = cli.showHud;
+    const bool noCrt = cli.noCrt;
+    bool vrMode = cli.vrMode;
+    float vrIpd = cli.vrIpd;
+    const bool cliVrSet = cli.cliVrSet;
+    const bool cliIpdSet = cli.cliIpdSet;
+    const bool mirrorVerify = cli.mirrorVerify;
+    const char* saveDirCli = cli.saveDirCli;
+    const bool windowFront = cli.windowFront;
+    const bool cliSoundSet = cli.cliSoundSet;
+    const bool cliSound = cli.cliSound;
     std::uint32_t mirrorFrame = 0;
 
-    for (int i = 1; i < argc; ++i) {
-        std::string a = argv[i];
-        if (a == "--shot" && i + 1 < argc) shotPath = argv[++i];
-        else if (a == "--frames" && i + 1 < argc) shotFrames = std::atoi(argv[++i]);
-        else if (a == "--ride" && i + 1 < argc) shotRide = std::atoi(argv[++i]);
-        else if (a == "--floor" && i + 1 < argc) {
-            shotFloor = std::atoi(argv[++i]);
-            shotFloorWanted = true;
-        }
-        else if (a == "--lift" && i + 1 < argc) {
-            shotLift = std::atoi(argv[++i]);
-            shotLiftWanted = true;
-        }
-        else if (a == "--no-hud" || a == "--nohud") showHud = false;
-        else if (a == "--no-crt" || a == "--nocrt") noCrt = true;
-        else if (a == "--window-front") windowFront = true;
-        else if (a == "--sound") { cliSound = true; cliSoundSet = true; }
-        else if (a == "--no-sound" || a == "--nosound") { cliSound = false; cliSoundSet = true; }
-        else if (a == "--vr" || a == "--sbs") { vrMode = true; cliVrSet = true; }
-        else if (a == "--ipd" && i + 1 < argc) {
-            const float ipd = static_cast<float>(std::atof(argv[++i]));
-            if (std::isfinite(ipd)) {
-                vrIpd = std::clamp(ipd, kMinIpd, kMaxIpd);
-                cliIpdSet = true;
-            }
-        }
-        else if (a == "--mirror-verify") mirrorVerify = true;
-        else if (a == "--prof") {
-            profWanted = true;
-            if (i + 1 < argc && argv[i + 1][0] != '-') profPath = argv[++i];
-        }
-        else if (a == "--pos" && i + 3 < argc) {
-            customPos.x = static_cast<float>(std::atof(argv[++i]));
-            customPos.y = static_cast<float>(std::atof(argv[++i]));
-            customPos.z = static_cast<float>(std::atof(argv[++i]));
-            hasCustomPos = true;
-        }
-        else if ((a == "--yaw" || a == "--pitch") && i + 1 < argc) {
-            const float v = static_cast<float>(std::atof(argv[++i]));
-            if (std::isfinite(v)) {
-                (a == "--yaw" ? customYaw : customPitch) = v;
-                hasCustomAng = true;
-            }
-        }
-        else if (a == "--orbit") { shotOrbit = true; }
-        else if (a == "--action" && i + 1 < argc) { shotAction = argv[++i]; }
-        else if (a == "--exec" && i + 1 < argc) { execScript = argv[++i]; }
-        else if ((a == "--save-dir" || a == "--pref-dir") && i + 1 < argc) {
-            saveDirCli = argv[++i];
-        }
-    }
-    if (!shotFloorWanted && shotAction == "net" && floor_catalog().claimed(6)) {
-        shotFloor = 6;
-        shotFloorWanted = true;
-    }
-    if (shotFloorWanted && !floor_catalog().claimed(shotFloor)) {
-        std::fprintf(stderr,
-                     "[floors] --floor %d: этаж не заявлен ни одним модулем; "
-                     "старт на этаже %d\n",
-                     shotFloor, game::start_floor_number());
-        shotFloorWanted = false;
+    if (!cli.shotFloorWanted && shotAction == "net" && floor_catalog().claimed(6)) {
+        cli.shotFloor = 6;
+        cli.shotFloorWanted = true;
     }
     const int startFloor =
-        shotFloorWanted ? shotFloor : game::start_floor_number();
-    shotFloorWanted = false;
+        giga::app::resolve_start_floor(cli.shotFloorWanted, cli.shotFloor);
     const bool autoStand = (shotPath != nullptr) || (shotAction == "net");
 
     // прибор --shot пишет рядом с собой: в каталоге пользователя он затёр бы слот игрока и гонялся бы с другой линией
@@ -632,35 +420,14 @@ int main(int argc, char** argv) {
 
     giga::app::FloorIoState floorIo;
     giga::app::ParticleBridgeState particleBridge;
+    giga::app::TelemetryState telemetry;
     giga::app::CrashBuildInfo crashBuild{};
     crashBuild.buildKind = kBuildKind;
     giga::app::crash_log_install(paths.crash_log_file().c_str(), crashBuild);
     giga::app::crash_log_set_context(0, 0, floorIo.saveSlot,
                                      shotPath ? "shot_init" : "startup");
 
-    if (profWanted) {
-        const std::string defaultProf = paths.prof_log_file();
-        const char* path = profPath ? profPath : defaultProf.c_str();
-        std::printf("[prof] профиль пишется в %s\n", path);
-        std::fflush(stdout);
-        std::FILE* redirected = nullptr;
-#ifdef _WIN32
-        redirected =
-            _wfreopen(giga::app::fs_path_from_utf8(path).c_str(), L"w", stderr);
-#else
-        redirected = std::freopen(path, "w", stderr);
-#endif
-        if (redirected == nullptr) {
-            std::printf("[prof] НЕ УДАЛОСЬ открыть %s — профиль остаётся в stderr\n",
-                        path);
-        } else {
-            // _IONBF, не _IOLBF: CRT MSVC считает _IOLBF полной буферизацией, и убитый процесс теряет профиль
-            std::setvbuf(stderr, nullptr, _IONBF, 0);
-            g_profOn = true;
-            std::fprintf(stderr, "[build] gigahrush2 собран %s %s\n", __DATE__,
-                         __TIME__);
-        }
-    }
+    giga::app::redirect_prof_log(cli, paths, g_profOn, __DATE__, __TIME__);
 
     std::fprintf(stderr, "[build] %s\n", kBuildKind);
     std::fprintf(stderr, "[paths] pref=%s (%s) save=%s writable=%s\n",
@@ -839,53 +606,9 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    // U2.1: живой CRT-кадр загрузки в swapchain без 3D-сцены, чтобы вместо
-    // чёрного зависшего окна игрок видел прогресс инициализации / поездки.
     auto draw_loading_frame = [&](const char* statusText, float progress) {
-        if (autoStand) return;
-        SDL_PumpEvents();
-        if (!renderer.begin_frame(window, 0.0f, 0.0f, 0.0f)) return;
-        VkCommandBuffer lcmd = renderer.current_cmd();
-        for (std::uint32_t p = 0; p < gpu::kGpuPassCount; ++p) {
-            const auto gp = static_cast<gpu::GpuPass>(p);
-            if (gp == gpu::GpuPass::Hud) continue;
-            renderer.timer.pass_begin(lcmd, gp);
-            renderer.timer.pass_end(lcmd, gp);
-        }
-        renderer.begin_post_pass();
-        hud.begin_frame();
-        {
-            const ImGuiIO& io = ImGui::GetIO();
-            ImDrawList* bdl = ImGui::GetBackgroundDrawList();
-            bdl->AddRectFilled(ImVec2(0, 0), io.DisplaySize,
-                               crt::kBackdropU32);
-            ImGui::SetNextWindowPos(
-                ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
-                ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-            ImGui::Begin("##loading", nullptr,
-                         ImGuiWindowFlags_AlwaysAutoResize |
-                             ImGuiWindowFlags_NoCollapse |
-                             ImGuiWindowFlags_NoMove |
-                             ImGuiWindowFlags_NoTitleBar |
-                             ImGuiWindowFlags_NoSavedSettings |
-                             ImGuiWindowFlags_NoInputs);
-            ImGui::TextColored(crt::kPhosphor,
-                               "ГИГАХРУЩ 2 // ИНИЦИАЛИЗАЦИЯ СЕКТОРА");
-            ImGui::Separator();
-            ImGui::TextColored(crt::kAmber, "%s",
-                               statusText ? statusText : "ЗАГРУЗКА...");
-            ImGui::Spacing();
-            const float p =
-                progress < 0.0f ? 0.0f : (progress > 1.0f ? 1.0f : progress);
-            ImGui::PushStyleColor(ImGuiCol_PlotHistogram, crt::kPhosphor);
-            ImGui::ProgressBar(p, ImVec2(380.0f, 14.0f), "");
-            ImGui::PopStyleColor();
-            ImGui::End();
-        }
-        renderer.timer.pass_begin(lcmd, gpu::GpuPass::Hud);
-        hud.render(lcmd);
-        renderer.timer.pass_end(lcmd, gpu::GpuPass::Hud);
-        renderer.end_frame(window);
+        giga::app::draw_loading_frame(renderer, hud, window, autoStand,
+                                      statusText, progress);
     };
     draw_loading_frame("ИНИЦИАЛИЗАЦИЯ СЛУЖЕБНЫХ СЕКТОРОВ...", 0.15f);
 
@@ -1052,40 +775,7 @@ int main(int argc, char** argv) {
         const std::uint32_t seeded = streamer.seed_all_modules(pool);
         std::fprintf(stderr, "[pop] seeded %u cold records across %u registered floors\n",
                      seeded, macroSim.floor_count());
-        {
-            std::uint32_t armed[game::kFactionCount] = {};
-            std::uint32_t loaded[game::kFactionCount] = {};
-            std::uint32_t all[game::kFactionCount] = {};
-            for (game::NpcId id = 0; id < pool.count(); ++id) {
-                if (!pool.alive(id)) continue;
-                const std::uint16_t f = pool.faction(id);
-                if (f >= game::kFactionCount) continue;
-                ++all[f];
-                game::ItemId gun = game::kInvalidItem;
-                const game::Inventory& inv = pool.inventory(id);
-                for (const game::ItemSlot& sl : inv.slots)
-                    if (game::ranged_for_item(sl.item) &&
-                        !game::ranged_is_thrown(sl.item)) {
-                        gun = sl.item;
-                        break;
-                    }
-                if (gun == game::kInvalidItem) continue;
-                ++armed[f];
-                const game::ItemId ammo = game::ranged_for_item(gun)->ammo;
-                for (const game::ItemSlot& sl : inv.slots)
-                    if (sl.item == ammo && sl.count > 0) {
-                        ++loaded[f];
-                        break;
-                    }
-            }
-            std::fprintf(stderr,
-                         "[pop] снаряжение (ствол/с патронами/всего): горожане "
-                         "%u/%u/%u ликвидаторы %u/%u/%u культисты %u/%u/%u "
-                         "учёные %u/%u/%u дикие %u/%u/%u\n",
-                         armed[0], loaded[0], all[0], armed[1], loaded[1], all[1],
-                         armed[2], loaded[2], all[2], armed[3], loaded[3], all[3],
-                         armed[4], loaded[4], all[4]);
-        }
+        giga::app::log_population_armament(pool);
     };
 
     auto load_floor_initial = [&](int floorNo, bool applyCliPose) {
@@ -1221,14 +911,8 @@ int main(int argc, char** argv) {
     std::uint64_t speechAt = 0;
     game::NeedsTick needs{};   // last step's report, for the HUD
     game::EncumbranceTick encumbrance{};
-    // Прибор закона походки: визитов, оплаченных бегом, за окно строки `[темп]`.
     std::uint64_t runPaidVisits = 0;
-    struct ShagWindow {
-        std::uint32_t wish = 0, rising = 0, hit = 0;
-        double vSum = 0.0, wantSum = 0.0;
-        float vMin = 1e9f;
-    } shag;
-    int needsHpLost = 0;       // running total, so the HUD is not one tick
+    int needsHpLost = 0;
     game::RunLedger& ledger = runState.ledger;
     game::record_floor(ledger, currentFloor);
     auto camera_account = [&]() -> std::int32_t {
@@ -1250,7 +934,8 @@ int main(int argc, char** argv) {
     bool pauseMenuReturnWanted = false;
     UiShell shell;
     shell.screen = autoStand ? AppScreen::Playing : AppScreen::Intro;
-    IntroFx introFx;  // пиксельная сборка TENEVIK GAMES -> титул [intro_ui.h]
+    IntroFx introFx;
+    std::uint32_t introBlink = 0;
     if (shell.sim_frozen()) {
         input.set_mouselook(false);
         SDL_SetWindowRelativeMouseMode(window, false);
@@ -1294,14 +979,7 @@ int main(int argc, char** argv) {
     bool reliefWanted = false;    // P — облегчение на месте, окном
     game::ItemId useItemWanted = game::kInvalidItem; // «Использовать» в инвентаре
     CraftUiRequest pendingCraftReq{};
-    struct BarterUiPending {
-        game::BarterOffer offer{};
-        game::BarterTerms terms{};
-        std::int64_t credit = 0;
-        Entity partner = entt::null;
-        game::NpcId theirId = game::kInvalidNpc;
-        bool armed = false;
-    };
+    using giga::app::BarterUiPending;
     BarterUiPending pendingBarter{};
     int pendingRepairSlot = -1;
     game::InteractId pendingRepairStation = game::kNoInteract;
@@ -1524,15 +1202,6 @@ int main(int argc, char** argv) {
             SDL_SetWindowFullscreen(window, fullscreenState);
             save_ui_cfg();
         }
-    };
-    // The display name of an action's current key, for menu rows and HUD
-    // prompts — so a rebind renames every hint with no further edit.
-    auto bind_key = [&](const char* action) -> const char* {
-        const game::KeyBind* kb = binds.find(action);
-        const char* name =
-            kb ? SDL_GetScancodeName(static_cast<SDL_Scancode>(kb->scancode))
-               : "";
-        return (name && *name) ? name : "?";
     };
     bool godWanted = false;
     auto refresh_console_ctx = [&]() {
@@ -2538,437 +2207,13 @@ int main(int argc, char** argv) {
         std::uint64_t now = SDL_GetPerformanceCounter();
         float frameDt = static_cast<float>((now - prevTicks) / freq);
         prevTicks = now;
-        {
-            static float wallRing[256];
-            static unsigned wallHead = 0;
-            if (g_wallFirstMs < 0.0f) {
-                g_wallFirstMs = frameDt * 1000.0f;
-            } else {
-                wallRing[wallHead & 255u] = frameDt * 1000.0f;
-                ++wallHead;
-            }
-            g_wallRing = wallRing;
-            g_wallSeen = wallHead;
-        }
-
-        {
-            static const float hitchMs = [] {
-                const char* e = std::getenv("GIGA_HITCH_MS");
-                return e != nullptr ? static_cast<float>(std::atof(e)) : 50.0f;
-            }();
-            const float wallMs = frameDt * 1000.0f;
-            if (wallMs > hitchMs && g_wallSeen > 1) {
-                const auto& gt = renderer.timer;
-                std::fprintf(
-                    stderr,
-                    "[hitch] frame %.0f ms | cpu sim %.1f render %.1f "
-                    "other %.1f | carve %.2f, light_swap %.2f, "
-                    "prop_skin %.2f, entry %d | gpu peak %.1f ms: lgrid %.1f, "
-                    "vflush %.1f, cull %.1f, simphys %.1f, world %.1f, "
-                    "bodies %.1f, props %.1f, drawphys %.1f, hud %.1f "
-                    "(dropped %u)\n",
-                    static_cast<double>(wallMs),
-                    static_cast<double>(g_frameMark.simMs),
-                    static_cast<double>(g_frameMark.renderMs),
-                    static_cast<double>(wallMs - g_frameMark.simMs -
-                                        g_frameMark.renderMs),
-                    static_cast<double>(g_frameMark.carveMs),
-                    static_cast<double>(g_frameMark.lightSwapMs),
-                    static_cast<double>(g_frameMark.propSkinMs),
-                    g_frameMark.floorEntry ? 1 : 0,
-                    static_cast<double>(gt.frame_ms_max()),
-                    static_cast<double>(gt.pass_ms_max(gpu::GpuPass::LightGrid)),
-                    static_cast<double>(gt.pass_ms_max(gpu::GpuPass::VoxelFlush)),
-                    static_cast<double>(gt.pass_ms_max(gpu::GpuPass::Cull)),
-                    static_cast<double>(gt.pass_ms_max(gpu::GpuPass::SimPhysics)),
-                    static_cast<double>(gt.pass_ms_max(gpu::GpuPass::World)),
-                    static_cast<double>(gt.pass_ms_max(gpu::GpuPass::Bodies)),
-                    static_cast<double>(gt.pass_ms_max(gpu::GpuPass::Props)),
-                    static_cast<double>(gt.pass_ms_max(gpu::GpuPass::DrawPhysics)),
-                    static_cast<double>(gt.pass_ms_max(gpu::GpuPass::Hud)),
-                    gt.dropped());
-                // Разбор — до сброса меток в блоке [prof] ниже: только здесь он принадлежит провалившемуся кадру
-                if (!g_profOn) {
-                    std::fprintf(stderr,
-                                 "[hitch-cpu] разбор недоступен — нужен "
-                                 "GIGA_PROF=1 (или --prof)\n");
-                } else {
-                    char cpu[768];
-                    int n = 0;
-                    const auto put = [&](const char* nm, float ms) {
-                        if (ms < 0.1f) return;
-                        const int left = static_cast<int>(sizeof cpu) - n;
-                        if (left > 48)
-                            n += std::snprintf(cpu + n, static_cast<size_t>(left),
-                                               " %s %.1f", nm, ms);
-                    };
-                    // `big_judge` живёт ВНУТРИ тика (см. его объявление), и
-                    // потому считается ребёнком `tick`, а не слагаемым кадра.
-                    float inTick = g_profFrameMs[kProfBigJudge] +
-                                   g_profFrameMs[kProfBigDebt];
-                    for (unsigned s = kProfNoise; s <= kProfNeeds; ++s)
-                        inTick += g_profFrameMs[s];
-                    float perFrame = 0.0f;
-                    for (unsigned s = kProfFocus; s <= kProfNav; ++s)
-                        perFrame += g_profFrameMs[s];
-                    const float named = g_profFrameMs[kProfTick] + perFrame +
-                                        g_mediumApplyMs + g_frameMark.carveMs +
-                                        g_frameMark.lightSwapMs +
-                                        g_frameMark.propSkinMs;
-                    put("tick", g_profFrameMs[kProfTick]);
-                    for (unsigned s = kProfFocus; s <= kProfNav; ++s)
-                        put(prof_name(s), g_profFrameMs[s]);
-                    put("med_apply", g_mediumApplyMs);
-                    put("carve", g_frameMark.carveMs);
-                    put("light_swap", g_frameMark.lightSwapMs);
-                    put("prop_skin", g_frameMark.propSkinMs);
-                    std::fprintf(stderr,
-                                 "[hitch-cpu] окон %u | sim %.1f =%s | НЕ "
-                                 "НАЗВАНО %.1f\n",
-                                 g_profSpans,
-                                 static_cast<double>(g_frameMark.simMs),
-                                 n > 0 ? cpu : " —",
-                                 static_cast<double>(g_frameMark.simMs - named));
-                    n = 0;
-                    put("big_judge", g_profFrameMs[kProfBigJudge]);
-                    put("big_debt", g_profFrameMs[kProfBigDebt]);
-                    for (unsigned s = kProfNoise; s <= kProfNeeds; ++s)
-                        put(prof_name(s), g_profFrameMs[s]);
-                    std::fprintf(stderr,
-                                 "[hitch-cpu]   в тике %.1f =%s | прочее тика "
-                                 "%.1f\n",
-                                 static_cast<double>(g_profFrameMs[kProfTick]),
-                                 n > 0 ? cpu : " —",
-                                 static_cast<double>(g_profFrameMs[kProfTick] -
-                                                     inTick));
-                    const giga::BigJudgeCounters bj = giga::big_judge_counters();
-                    std::fprintf(
-                        stderr,
-                        "[hitch-cpu]   суд: тиков %llu, дел взято %llu "
-                        "(открыто %llu), узлов флуда %llu при бюджете "
-                        "%u/тик\n",
-                        static_cast<unsigned long long>(bj.steps - g_bjBase.steps),
-                        static_cast<unsigned long long>(bj.cases - g_bjBase.cases),
-                        static_cast<unsigned long long>(bj.opens - g_bjBase.opens),
-                        static_cast<unsigned long long>(bj.floodNodes -
-                                                        g_bjBase.floodNodes),
-                        giga::big_judge_flood_budget());
-                }
-            }
-            if (g_profOn && g_wallSeen > 1) {
-                static giga::prof::Ring profWall, profSim, profRender,
-                    profCarve, profLightSwap, profPropSkin, profMedApply,
-                    profMedRec, profMedLoop, profMedFrontier, profMedCarried;
-                profMedLoop.push(mediumPass.apply_loop_ms());
-                profMedFrontier.push(mediumPass.apply_frontier_ms());
-                {
-                    static std::uint32_t lastApplySeq = 0;
-                    if (mediumPass.apply_seq() != lastApplySeq) {
-                        lastApplySeq = mediumPass.apply_seq();
-                        profMedCarried.push(
-                            static_cast<float>(mediumPass.apply_carried()));
-                    }
-                }
-                profWall.push(wallMs);
-                profSim.push(g_frameMark.simMs);
-                profRender.push(g_frameMark.renderMs);
-                profCarve.push(g_frameMark.carveMs);
-                profLightSwap.push(g_frameMark.lightSwapMs);
-                profPropSkin.push(g_frameMark.propSkinMs);
-                profMedApply.push(g_mediumApplyMs);
-                profMedRec.push(g_mediumRecMs);
-                for (unsigned s = 0; s < kProfCount; ++s) {
-                    g_profRing[s].push(g_profFrameMs[s]);
-                    g_profFrameMs[s] = 0.0f;
-                }
-                g_profSpans = 0;  // сторож однокадровости — рядом со сбросом сумм
-                g_bjBase = giga::big_judge_counters();  // база разности суда
-                static unsigned profFrames = 0;
-                if ((++profFrames & 255u) == 0u) {
-                    const giga::prof::Stats w = giga::prof::ring_stats(profWall);
-                    std::fprintf(stderr,
-                                 "[prof] ===== %u кадров | wall med %.2f p90 "
-                                 "%.2f peak %.2f мс | medium live %u quanta %u "
-                                 "| bodies %u =====\n",
-                                 profFrames, static_cast<double>(w.median),
-                                 static_cast<double>(w.p90),
-                                 static_cast<double>(w.peak),
-                                 mediumPass.live_count(),
-                                 mediumPass.live_quanta(),
-                                 propPass.dynamic_count());
-                    const auto line = [](const char* name,
-                                         const giga::prof::Ring& r) {
-                        const giga::prof::Stats st = giga::prof::ring_stats(r);
-                        std::fprintf(stderr,
-                                     "[prof] %-11s med %8.3f  p90 %8.3f  peak "
-                                     "%8.3f\n",
-                                     name, static_cast<double>(st.median),
-                                     static_cast<double>(st.p90),
-                                     static_cast<double>(st.peak));
-                    };
-                    line("sim", profSim);
-                    line("render", profRender);
-                    for (unsigned s = 0; s < kProfCount; ++s)
-                        line(prof_name(s), g_profRing[s]);
-                    line("carve", profCarve);
-                    line("light_swap", profLightSwap);
-                    line("prop_skin", profPropSkin);
-                    line("med_apply", profMedApply);
-                    line("med_record", profMedRec);
-                    line("med_loop", profMedLoop);
-                    line("med_frontier", profMedFrontier);
-                    line("med_carried", profMedCarried);
-                    // Состав окна последнего применения: cmp-only = чистая
-                    // цена memcmp неизменённых, copied = memcpy+recount.
-                    std::fprintf(stderr,
-                                 "[prof] med-apply-mix window %u carried %u "
-                                 "cmp-only %u copied %u lazy %u skip-fresh "
-                                 "%u\n",
-                                 mediumPass.apply_window(),
-                                 mediumPass.apply_carried(),
-                                 mediumPass.apply_cmp_only(),
-                                 mediumPass.apply_copied(),
-                                 mediumPass.apply_lazy(),
-                                 mediumPass.apply_skip_fresh());
-                    {
-                        const BigCourtStatus bj = big_judge_status();
-                        std::fprintf(stderr,
-                                     "[prof] big-judge pending %u phase %u "
-                                     "case %u conv-left %u | loose %u "
-                                     "supported %u retries %u\n",
-                                     bj.pending, bj.phase, bj.caseNodes,
-                                     bj.convertLeft, bj.verdictsLoose,
-                                     bj.verdictsSupported, bj.retries);
-                    }
-                    if (const RigidStats* rs = reg.ctx().find<RigidStats>())
-                        std::fprintf(stderr,
-                                     "[prof] rigid-stats bodies %u awake %u "
-                                     "agents %u links %u | noisy %u "
-                                     "(лин %u вращ %u maxV %.3f) "
-                                     "quiet-no-touch %u | будят: линк %u "
-                                     "пара %u агент %u извне %u | суставы выше "
-                                     "порога %u maxC %.4f м решений %u | "
-                                     "ПУЗЫРЬ: цепей %u в пузыре %u застыло %u "
-                                     "| не застыло: шумных %u одиночек %u в "
-                                     "руках %u | ожило: пузырь %u извне %u "
-                                     "агент %u пара %u сустав %u руки %u | "
-                                     "bins %.3f ms presence %.3f ms "
-                                     "solve %.3f ms (последний тик) | "
-                                     "medium-wakes %llu (всего)\n",
-                                     rs->bodies, rs->awake, rs->agents,
-                                     rs->links, rs->noisyBodies,
-                                     rs->noisyLinear, rs->noisySpin,
-                                     static_cast<double>(rs->noisyMaxV),
-                                     rs->quietNoTouch, rs->wokeLink,
-                                     rs->wokePair, rs->wokeAgent,
-                                     rs->wokeExtern, rs->linksBeyondSlop,
-                                     static_cast<double>(rs->linkMaxAbsC),
-                                     rs->linksSolved,
-                                     rs->chains, rs->chainsInBubble,
-                                     rs->suspended, rs->notSuspendedNoisy,
-                                     rs->notSuspendedLoose,
-                                     rs->notSuspendedCarried,
-                                     rs->unsuspBubble, rs->unsuspExtern,
-                                     rs->unsuspAgent, rs->unsuspPair,
-                                     rs->unsuspLink, rs->unsuspCarry,
-                                     static_cast<double>(rs->binsMs),
-                                     static_cast<double>(rs->presenceMs),
-                                     static_cast<double>(rs->solveMs),
-                                     static_cast<unsigned long long>(
-                                         g_profMediumRigidWakes));
-                    if (renderer.timer.supported()) {
-                        const auto& gt = renderer.timer;
-                        std::fprintf(
-                            stderr,
-                            "[prof] gpu lgrid %.2f vflush %.2f cull %.2f "
-                            "simphys %.2f world %.2f bodies %.2f props %.2f "
-                            "drawphys %.2f hud %.2f light %.2f raster %.2f medium %.2f | "
-                            "frame %.2f peak %.2f (dropped %u)\n",
-                            static_cast<double>(
-                                gt.pass_ms(gpu::GpuPass::LightGrid)),
-                            static_cast<double>(
-                                gt.pass_ms(gpu::GpuPass::VoxelFlush)),
-                            static_cast<double>(gt.pass_ms(gpu::GpuPass::Cull)),
-                            static_cast<double>(
-                                gt.pass_ms(gpu::GpuPass::SimPhysics)),
-                            static_cast<double>(gt.pass_ms(gpu::GpuPass::World)),
-                            static_cast<double>(
-                                gt.pass_ms(gpu::GpuPass::Bodies)),
-                            static_cast<double>(gt.pass_ms(gpu::GpuPass::Props)),
-                            static_cast<double>(
-                                gt.pass_ms(gpu::GpuPass::DrawPhysics)),
-                            static_cast<double>(gt.pass_ms(gpu::GpuPass::Hud)),
-                            static_cast<double>(gt.pass_ms(gpu::GpuPass::Light)),
-                            static_cast<double>(
-                                gt.pass_ms(gpu::GpuPass::Raster)),
-                            static_cast<double>(gt.pass_ms(gpu::GpuPass::Medium)),
-                            static_cast<double>(gt.frame_ms()),
-                            static_cast<double>(gt.frame_ms_max()),
-                            gt.dropped());
-                    }
-                }
-            }
-            {
-                static auto soakT0 = std::chrono::steady_clock::now();
-                static auto soakLast = soakT0;
-                static giga::prof::Ring soakFrame;
-                static unsigned soakFrames = 0, soakHitches = 0;
-                static float soakWorst = 0.0f;
-                static bool soakHeader = false;
-
-                if (!soakHeader) {
-                    soakHeader = true;
-                    int sw = 0, sh = 0;
-                    SDL_GetWindowSizeInPixels(window, &sw, &sh);
-                    soak_log("\n[soak] ===== НОВЫЙ ПРОГОН | сборка %s %s (%s) "
-                             "| окно %dx%d =====\n",
-                             __DATE__, __TIME__, kBuildKind, sw, sh);
-                }
-
-                soakFrame.push(wallMs);
-                ++soakFrames;
-                if (wallMs > soakWorst) soakWorst = wallMs;
-
-                {
-                    static vec3 stuckLastPos{0, 0, 0};
-                    static double stuckSince = 0.0;
-                    static bool stuckArmed = false;
-                    static double stuckLastReport = -1e9;
-                    const double nowSec =
-                        std::chrono::duration<double>(
-                            std::chrono::steady_clock::now() - soakT0)
-                            .count();
-                    if (reg.valid(player)) {
-                        const vec3 p = reg.get<Transform>(player).pos;
-                        const Controller* ctl = reg.try_get<Controller>(player);
-                        const float wish =
-                            ctl != nullptr
-                                ? std::fabs(ctl->wishDir.x) +
-                                      std::fabs(ctl->wishDir.y) +
-                                      std::fabs(ctl->wishDir.z)
-                                : 0.0f;
-                        const vec3 d = p - stuckLastPos;
-                        const float moved =
-                            std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
-                        if (wish > 0.1f && moved < 0.05f) {
-                            if (!stuckArmed) { stuckArmed = true; stuckSince = nowSec; }
-                        } else {
-                            stuckArmed = false;
-                        }
-                        if (stuckArmed && nowSec - stuckSince > 1.0 &&
-                            nowSec - stuckLastReport > 3.0) {
-                            stuckLastReport = nowSec;
-                            const World& w = stack.layer(activeLayer);
-                            const int cx = static_cast<int>(p.x / kCellSize);
-                            const int cy = static_cast<int>(p.y / kCellSize);
-                            const int cz = static_cast<int>(p.z / kCellSize);
-                            const vec3 g = w.gravity().at(p);
-                            soak_log(
-                                "[soak] EVENT stuck: %.1f с | поз %.2f %.2f %.2f "
-                                "клетка %d %d %d | хочет %.2f сдвинулся %.3f м | "
-                                "noclip=%d fly=%d | standable=%d | "
-                                "грав %.2f %.2f %.2f | долг_шага %.1f мс | "
-                                "этаж=%d слой=%u\n",
-                                nowSec - stuckSince, static_cast<double>(p.x),
-                                static_cast<double>(p.y), static_cast<double>(p.z),
-                                cx, cy, cz, static_cast<double>(wish),
-                                static_cast<double>(moved),
-                                reg.all_of<NoClip>(player) ? 1 : 0,
-                                ctl != nullptr && ctl->fly ? 1 : 0,
-                                floor_standable(w, cx, cy, cz) ? 1 : 0,
-                                static_cast<double>(g.x), static_cast<double>(g.y),
-                                static_cast<double>(g.z),
-                                static_cast<double>(simAccum * 1000.0f),
-                                currentFloor, static_cast<unsigned>(activeLayer));
-                        }
-                        stuckLastPos = p;
-                    }
-                }
-
-                if (g_frameMark.floorEntry) {
-                    soak_log("[soak] EVENT floor-entry: кадр %.0f мс "
-                             "(sim %.1f render %.1f) слой %u\n",
-                             static_cast<double>(wallMs),
-                             static_cast<double>(g_frameMark.simMs),
-                             static_cast<double>(g_frameMark.renderMs),
-                             static_cast<unsigned>(activeLayer));
-                } else if (wallMs > kSoakBigFrameMs && soakFrames > 1) {
-                    ++soakHitches;
-                    soak_log("[soak] EVENT big-frame: %.0f мс (sim %.1f "
-                             "render %.1f carve %.2f light_swap %.2f)\n",
-                             static_cast<double>(wallMs),
-                             static_cast<double>(g_frameMark.simMs),
-                             static_cast<double>(g_frameMark.renderMs),
-                             static_cast<double>(g_frameMark.carveMs),
-                             static_cast<double>(g_frameMark.lightSwapMs));
-                }
-
-                const auto soakNow = std::chrono::steady_clock::now();
-                const double sinceLast =
-                    std::chrono::duration<double>(soakNow - soakLast).count();
-                if (sinceLast >= kSoakPeriodSec && soakFrames > 1) {
-                    const giga::prof::Stats fs =
-                        giga::prof::ring_stats(soakFrame);
-                    const RigidStats* rs = reg.ctx().find<RigidStats>();
-                    const auto corpses =
-                        reg.view<const game::Corpse>().size();
-                    long stainPages = -1, stainUsed = -1;
-                    if (const SubField<StainRGB>* sf =
-                            stack.layer(activeLayer)
-                                .subfields()
-                                .find<StainRGB>(kStainFieldName)) {
-                        stainPages = static_cast<long>(sf->page_count());
-                        stainUsed = static_cast<long>(sf->pages_in_use());
-                    }
-                    // Клок носителя камеры: вопрос «успевает ли человек
-                    // поесть» решается наклоном food/water, а не ощущением.
-                    float pFood = -1.0f, pWater = -1.0f, pSleep = -1.0f;
-                    int pHp = -1;
-                    if (reg.valid(player))
-                        if (const auto* nrs = reg.try_get<game::NpcRef>(player))
-                            if (pool.valid(nrs->id)) {
-                                const game::Needs& nd = pool.needs(nrs->id);
-                                pFood = nd.food;
-                                pWater = nd.water;
-                                pSleep = nd.sleep;
-                                pHp = pool.hp(nrs->id);
-                            }
-                    soak_log(
-                        "[soak] t=%.0fс этаж=%d слой=%u | fps=%.1f кадр "
-                        "med=%.1f p90=%.1f peak=%.1f мс | gpu=%.1f/%.1f | "
-                        "тела=%u rigid=%u/%u линки=%u трупы=%u | "
-                        "стр_зеркала=%u стр_пятен=%ld/%ld | среда=%u/%u | "
-                        "толпа_мертвых=%u макро_живых=%u | "
-                        "игрок hp=%d еда=%.1f вода=%.1f сон=%.1f | "
-                        "длинных_кадров=%u худший=%.0f мс\n",
-                        std::chrono::duration<double>(soakNow - soakT0).count(),
-                        currentFloor, static_cast<unsigned>(activeLayer),
-                        static_cast<double>(soakFrames) / sinceLast,
-                        static_cast<double>(fs.median),
-                        static_cast<double>(fs.p90),
-                        static_cast<double>(fs.peak),
-                        static_cast<double>(renderer.timer.frame_ms()),
-                        static_cast<double>(renderer.timer.frame_ms_max()),
-                        propPass.dynamic_count(),
-                        rs != nullptr ? rs->bodies : 0u,
-                        rs != nullptr ? rs->awake : 0u,
-                        rs != nullptr ? rs->links : 0u,
-                        static_cast<unsigned>(corpses),
-                        voxelMirror.pages_in_pool(), stainPages, stainUsed,
-                        mediumPass.live_count(), mediumPass.live_quanta(),
-                        crowdDead, macroStats.living, pHp,
-                        static_cast<double>(pFood), static_cast<double>(pWater),
-                        static_cast<double>(pSleep), soakHitches,
-                        static_cast<double>(soakWorst));
-                    soakLast = soakNow;
-                    soakFrames = 0;
-                    soakHitches = 0;
-                    soakWorst = 0.0f;
-                }
-            }
-            g_frameMark = FrameMark{};
-            g_frameT0 = std::chrono::steady_clock::now();
-        }
+        giga::app::telemetry_frame_step(
+            telemetry,
+            giga::app::FrameTelemetryCtx{
+                g_prof, renderer.timer, mediumPass, propPass, voxelMirror, reg,
+                pool, stack, window, player, activeLayer, currentFloor, frameDt,
+                simAccum, crowdDead, macroStats, kBuildKind, __DATE__,
+                __TIME__});
 
         (void)game::deed_xp_step(reg, pool, bus);
         game::growth_step(reg, pool, bus, condView);
@@ -5923,158 +5168,9 @@ int main(int argc, char** argv) {
                     g_pelengStalled[r] += guideTick.stalledByRank[r];
                 }
                 if (simTick % 1250u == 0u) {
-                    const game::SteerCensus cen =
-                        game::steer_census(reg, activeLayer, simTick);
-                    char row[768];
-                    int at = 0;
-                    for (std::size_t r = 1; r < game::kSteerRankCount; ++r) {
-                        if (cen.led[r] == 0 && g_pelengClaims[r] == 0) continue;
-                        at += std::snprintf(
-                            row + at, sizeof(row) - static_cast<std::size_t>(at),
-                            " | %s %u/%u (пеленг %u/%u) заявок %llu/%llu (пеленг %llu)",
-                            game::kSteerRankRows[r].name, cen.stalled[r],
-                            cen.led[r], cen.stalledPeleng[r], cen.peleng[r],
-                            static_cast<unsigned long long>(g_pelengStalled[r]),
-                            static_cast<unsigned long long>(g_pelengClaims[r]),
-                            static_cast<unsigned long long>(g_pelengDir[r]));
-                        if (at >= static_cast<int>(sizeof(row)) - 1) break;
-                    }
-                    for (std::size_t r = 0; r < game::kSteerRankCount; ++r)
-                        g_pelengClaims[r] = g_pelengDir[r] = g_pelengStalled[r] = 0;
-                    std::fprintf(stderr, "[peleng] tick=%llu этаж=%d стоит/ведёт%s\n",
-                                 static_cast<unsigned long long>(simTick),
-                                 currentFloor, at > 0 ? row : " нет");
-                    const game::SheetCensus sc =
-                        game::sheet_census(reg, pool, activeLayer);
-                    std::fprintf(stderr,
-                                 "[rpg] tick=%llu этаж=%d листов %u | нажили "
-                                 "опыт %u, уровней +%u, высший ур. %u\n",
-                                 static_cast<unsigned long long>(simTick),
-                                 currentFloor, sc.bodies, sc.grown, sc.levels,
-                                 static_cast<unsigned>(sc.top));
-                    const game::PaceCensus pc = game::pace_census(reg, activeLayer);
-                    std::fprintf(stderr,
-                                 "[темп] tick=%llu этаж=%d тел %u | медленнее "
-                                 "нормы %u (мин. %.2f), быстрее %u, средний %.3f | "
-                                 "доля бега (вода) средняя %.2f, ниже половины у %u, "
-                                 "визитов бега за окно %llu\n",
-                                 static_cast<unsigned long long>(simTick),
-                                 currentFloor, pc.bodies, pc.slower,
-                                 static_cast<double>(pc.slowest), pc.faster,
-                                 static_cast<double>(pc.mean),
-                                 static_cast<double>(pc.runMean), pc.halfRun,
-                                 static_cast<unsigned long long>(runPaidVisits));
-                    runPaidVisits = 0;
-                    {
-                        std::uint32_t bodies = 0, withPerks = 0, taken = 0, owed = 0,
-                                      attrOwed = 0, gated = 0, gatedHolds = 0;
-                        double speedSum = 0.0;
-                        for (auto pe : reg.view<game::NpcRef, game::RpgStats, Transform>()) {
-                            if (reg.get<Transform>(pe).layer != activeLayer) continue;
-                            if (reg.any_of<game::Dead, game::Corpse>(pe)) continue;
-                            const game::RpgStats& rs = reg.get<game::RpgStats>(pe);
-                            ++bodies;
-                            const std::uint32_t n = game::perks_taken(rs);
-                            if (n != 0) ++withPerks;
-                            taken += n;
-                            owed += game::perk_points(rs);
-                            attrOwed += rs.attrPoints;
-                            for (game::PerkId p = 0; p < game::kPerkCount; ++p) {
-                                const game::CondId need = game::kPerkTable[p].need;
-                                if (!game::has_perk(rs, p) || need == game::kNoCond) continue;
-                                ++gated;
-                                gatedHolds +=
-                                    game::cond_eval({.view = &condView, .self = pe}, need) ? 1u : 0u;
-                            }
-                            speedSum += game::body_quantity(reg, pe, game::Quantity::Speed,
-                                                            simTick);
-                        }
-                        std::fprintf(stderr,
-                                     "[перки] tick=%llu этаж=%d тел %u, с перками %u, "
-                                     "взято %u, очков не потрачено %u (атрибутов %u), "
-                                     "перков с условием %u, условие истинно у %u | "
-                                     "средний множитель скорости %.3f\n",
-                                     static_cast<unsigned long long>(simTick), currentFloor,
-                                     bodies, withPerks, taken, owed, attrOwed, gated,
-                                     gatedHolds, bodies ? speedSum / bodies : 1.0);
-                    }
-                    {
-                        std::uint32_t bodies = 0;
-                        double attrSum[game::kAttrCount] = {};
-                        double hpSum = 0.0, psiSum = 0.0, carrySum = 0.0, forceSum = 0.0;
-                        for (auto pe : reg.view<game::NpcRef, game::RpgStats, Transform>()) {
-                            if (reg.get<Transform>(pe).layer != activeLayer) continue;
-                            if (reg.any_of<game::Dead, game::Corpse>(pe)) continue;
-                            const game::RpgStats& rs = reg.get<game::RpgStats>(pe);
-                            ++bodies;
-                            for (std::size_t a = 0; a < game::kAttrCount; ++a)
-                                attrSum[a] += rs.attr[a];
-                            hpSum += game::body_max_hp(reg, pe, simTick);
-                            psiSum += game::body_max_psi(reg, pe, simTick);
-                            carrySum += game::carry_capacity_g(game::body_quantity(
-                                            reg, pe, game::Quantity::Carry, simTick)) /
-                                        1000.0;
-                            forceSum += game::body_quantity(reg, pe, game::Quantity::Force,
-                                                            simTick);
-                        }
-                        const double n = bodies ? static_cast<double>(bodies) : 1.0;
-                        char attrRow[160];
-                        int attrAt = 0;
-                        for (std::size_t a = 0; a < game::kAttrCount && attrAt >= 0 &&
-                                                attrAt < static_cast<int>(sizeof(attrRow));
-                             ++a)
-                            attrAt += std::snprintf(attrRow + attrAt,
-                                                    sizeof(attrRow) - static_cast<std::size_t>(attrAt),
-                                                    " %s %.2f", game::kAttrTag[a], attrSum[a] / n);
-                        std::fprintf(stderr,
-                                     "[лист] tick=%llu этаж=%d тел %u |%s | HP %.1f пси %.1f "
-                                     "ноша %.1f кг сила тела %.3f\n",
-                                     static_cast<unsigned long long>(simTick), currentFloor,
-                                     bodies, attrRow, hpSum / n, psiSum / n, carrySum / n,
-                                     forceSum / n);
-                        game::sheet_laws_print(attrSum, n, simTick, currentFloor);
-                    }
-                    // ВЕЩИ (items-as-props П0): лежащие телом и записи в руке —
-                    // цена «лежащее = твердотело» (П1) и «вещь в гнезде» (П2).
-                    const game::ThingCensus tc =
-                        game::thing_census(reg, pool, activeLayer);
-                    std::fprintf(stderr,
-                                 "[вещь] tick=%llu этаж=%d лежит тел %u (предметов "
-                                 "%u) | тел %u, с вещью в руке %u (рук %u) | "
-                                 "пропов в руках %u\n",
-                                 static_cast<unsigned long long>(simTick),
-                                 currentFloor, tc.lying, tc.lyingItems, tc.bodies,
-                                 tc.armed, tc.hands, tc.carried);
-                    // РАНГ — перепись всего пула (verbs-xp О5): опыт + стоимость.
-                    const game::NpcRef* pref =
-                        reg.valid(player) ? reg.try_get<const game::NpcRef>(player)
-                                          : nullptr;
-                    const game::RankCensus rc = game::rank_census(
-                        reg, pool, pref != nullptr ? pref->id : game::kInvalidNpc);
-                    char rankRow[640];
-                    int rat = 0;
-                    for (std::size_t i = 0; i < game::kRankTop; ++i) {
-                        const game::RankEntry& r = rc.top[i];
-                        if (r.id == game::kInvalidNpc) break;
-                        rat += std::snprintf(
-                            rankRow + rat, sizeof(rankRow) - static_cast<std::size_t>(rat),
-                            " %zu.#%u %s ур.%u опыт %llu ₽%lld", i + 1,
-                            static_cast<unsigned>(r.id),
-                            game::faction_name(static_cast<game::Faction>(
-                                pool.faction(r.id))),
-                            static_cast<unsigned>(r.level),
-                            static_cast<unsigned long long>(r.xp),
-                            static_cast<long long>(r.value));
-                        if (rat >= static_cast<int>(sizeof(rankRow)) - 1) break;
-                    }
-                    std::fprintf(stderr,
-                                 "[rank] tick=%llu записей %u |%s | игрок %u-й "
-                                 "(ур.%u опыт %llu ₽%lld)\n",
-                                 static_cast<unsigned long long>(simTick),
-                                 rc.records, rat > 0 ? rankRow : " нет", rc.place,
-                                 static_cast<unsigned>(rc.who.level),
-                                 static_cast<unsigned long long>(rc.who.xp),
-                                 static_cast<long long>(rc.who.value));
+                    giga::app::telemetry_sim_1250_census(
+                        g_prof, reg, pool, condView, player, activeLayer,
+                        currentFloor, simTick, runPaidVisits);
                 }
                 if (steerProbeOn)
                     game::steer_probe_after(reg, game::SteerLink::Guide, steerProbe);
@@ -6100,75 +5196,8 @@ int main(int argc, char** argv) {
                     game::steer_probe_after(reg, game::SteerLink::Noise, steerProbe);
 
                 if (steerProbeOn) {
-                    game::steer_probe_end(reg, steerProbe);
-                    if (steerProbe.ticks - steerProbeLastPrint >= 250) {
-                        steerProbeLastPrint = steerProbe.ticks;
-                        const double t = static_cast<double>(steerProbe.ticks);
-                        char links[512];
-                        int at = 0;
-                        for (std::size_t i = 0; i < game::kSteerLinkCount; ++i) {
-                            at += std::snprintf(
-                                links + at, sizeof(links) - static_cast<std::size_t>(at),
-                                " %s=%.1f", game::kSteerLinkRows[i].name,
-                                static_cast<double>(steerProbe.wrote[i]) / t);
-                            if (at >= static_cast<int>(sizeof(links)) - 1) break;
-                        }
-                        std::fprintf(stderr,
-                                     "[vedenie] floor=%d окно=%llu тиков тел/тик=%.1f "
-                                     "(из них с тождеством=%.1f) записей/тик:%s\n",
-                                     currentFloor,
-                                     static_cast<unsigned long long>(steerProbe.ticks),
-                                     static_cast<double>(steerProbe.bodies) / t,
-                                     static_cast<double>(steerProbe.agents) / t, links);
-                        char stolen[512];
-                        at = 0;
-                        for (std::size_t i = 0; i < game::kSteerLinkCount; ++i) {
-                            if (steerProbe.stole[i] == 0) continue;
-                            at += std::snprintf(
-                                stolen + at, sizeof(stolen) - static_cast<std::size_t>(at),
-                                " %s=%llu", game::kSteerLinkRows[i].name,
-                                static_cast<unsigned long long>(steerProbe.stole[i]));
-                            if (at >= static_cast<int>(sizeof(stolen)) - 1) break;
-                        }
-                        if (at == 0) std::snprintf(stolen, sizeof(stolen), " нет");
-                        std::fprintf(
-                            stderr,
-                            "[vedenie] ДВОЙНЫХ ЗАПИСЕЙ тел=%llu (%.2f/тик, %.3f%% тел) "
-                            "| перебил чужую запись:%s | рулевой написал проп=%llu\n",
-                            static_cast<unsigned long long>(steerProbe.twice),
-                            static_cast<double>(steerProbe.twice) / t,
-                            steerProbe.agents != 0
-                                ? 100.0 * static_cast<double>(steerProbe.twice) /
-                                      static_cast<double>(steerProbe.agents)
-                                : 0.0,
-                            stolen,
-                            static_cast<unsigned long long>(steerProbe.otherWritten));
-                        std::fprintf(
-                            stderr,
-                            "[vedenie] БЕЗ ПИСАТЕЛЯ тел=%llu (%.1f%% тождеств) по "
-                            "решателю: человек=%llu житель=%llu монстр=%llu труп=%llu\n",
-                            static_cast<unsigned long long>(steerProbe.never),
-                            steerProbe.agents != 0
-                                ? 100.0 * static_cast<double>(steerProbe.never) /
-                                      static_cast<double>(steerProbe.agents)
-                                : 0.0,
-                            static_cast<unsigned long long>(steerProbe.neverByDec[0]),
-                            static_cast<unsigned long long>(steerProbe.neverByDec[1]),
-                            static_cast<unsigned long long>(steerProbe.neverByDec[2]),
-                            static_cast<unsigned long long>(steerProbe.neverByDec[3]));
-                        char hist[256];
-                        at = 0;
-                        for (std::size_t i = 0; i <= game::kSteerLinkCount; ++i) {
-                            if (steerProbe.writersHist[i] == 0) continue;
-                            at += std::snprintf(
-                                hist + at, sizeof(hist) - static_cast<std::size_t>(at),
-                                " %zu=%llu", i,
-                                static_cast<unsigned long long>(
-                                    steerProbe.writersHist[i]));
-                            if (at >= static_cast<int>(sizeof(hist)) - 1) break;
-                        }
-                        std::fprintf(stderr, "[vedenie] писателей на тело:%s\n", hist);
-                    }
+                    giga::app::telemetry_steer_probe_report(
+                        reg, steerProbe, steerProbeLastPrint, currentFloor);
                 }
                 const auto profPhysT0 = prof_now();
                 static std::vector<std::uint32_t> pinCells;
@@ -6192,69 +5221,8 @@ int main(int argc, char** argv) {
                                  static_cast<unsigned long long>(simTick), bad);
                 prof_add(kProfPhysics, profPhysT0);
                 game::gait_step(reg, stack, activeLayer, kSimDt);
-                if (reg.valid(player)) {
-                    const Controller* sc = reg.try_get<const Controller>(player);
-                    const Velocity* sv = reg.try_get<const Velocity>(player);
-                    if (sc != nullptr && sv != nullptr && !sc->fly &&
-                        (sc->wishDir.x != 0.0f || sc->wishDir.y != 0.0f)) {
-                        const vec3 g = activeWorld.gravity().at(
-                            reg.get<Transform>(player).pos);
-                        const float gl2 = dot(g, g);
-                        const vec3 vt =
-                            gl2 > 0.0f ? sv->v - g * (dot(sv->v, g) / gl2) : sv->v;
-                        const float v = length(vt);
-                        ++shag.wish;
-                        shag.vSum += static_cast<double>(v);
-                        shag.wantSum += static_cast<double>(sc->moveSpeed);
-                        if (v < shag.vMin) shag.vMin = v;
-                        if (const Climb* scl = reg.try_get<const Climb>(player)) {
-                            shag.rising += scl->rising ? 1u : 0u;
-                            shag.hit += scl->hit ? 1u : 0u;
-                        }
-                    }
-                }
-                if (simTick % static_cast<std::uint64_t>(kSimHz) == 0u && shag.wish > 0u) {
-                    const game::NpcRef* snr = reg.try_get<game::NpcRef>(player);
-                    const Climb* scl = reg.try_get<const Climb>(player);
-                    const Controller* sc = reg.try_get<const Controller>(player);
-                    float sleep = -1.0f, water = -1.0f, food = -1.0f;
-                    float needsX = 1.0f, loadX = 1.0f, carriedKg = 0.0f, capKg = 0.0f;
-                    if (snr != nullptr && pool.valid(snr->id)) {
-                        const game::Needs& nd = pool.needs(snr->id);
-                        if (nd.seeded != 0) needsX = game::needs_speed_scale(nd);
-                        sleep = nd.sleep;
-                        water = nd.water;
-                        food = nd.food;
-                        const std::uint32_t carriedG =
-                            game::inventory_mass_g(pool.inventory(snr->id));
-                        const std::uint32_t capG = game::carry_capacity_g(
-                            game::body_quantity(reg, player, game::Quantity::Carry, simTick));
-                        loadX = game::encumbrance_of(carriedG, capG).speedScale;
-                        carriedKg = static_cast<float>(carriedG) * 0.001f;
-                        capKg = static_cast<float>(capG) * 0.001f;
-                    }
-                    const float pace = scl != nullptr ? scl->pace : 1.0f;
-                    const float rest = needsX * loadX > 0.0f ? pace / (needsX * loadX) : 0.0f;
-                    const double n = static_cast<double>(shag.wish);
-                    std::fprintf(
-                        stderr,
-                        "[shag] t=%llu хотел %u/%d тиков %s | v факт %.2f (мин %.2f) / "
-                        "замысел %.2f м/с | подъём %u, удар %u тиков | темп %.2f = "
-                        "нужды×%.2f · ноша×%.2f · рост×%.2f | лист·эфф×%.2f, доля "
-                        "бега %.2f | сон %.0f вода %.0f еда %.0f | груз %.1f/%.1f кг\n",
-                        static_cast<unsigned long long>(simTick), shag.wish, kSimHz,
-                        sc != nullptr && sc->run ? "бег" : "шаг", shag.vSum / n,
-                        static_cast<double>(shag.vMin), shag.wantSum / n, shag.rising,
-                        shag.hit, static_cast<double>(pace), static_cast<double>(needsX),
-                        static_cast<double>(loadX), static_cast<double>(rest),
-                        static_cast<double>(game::body_quantity(
-                            reg, player, game::Quantity::Speed, simTick)),
-                        static_cast<double>(scl != nullptr ? scl->run : 1.0f),
-                        static_cast<double>(sleep), static_cast<double>(water),
-                        static_cast<double>(food), static_cast<double>(carriedKg),
-                        static_cast<double>(capKg));
-                    shag = {};
-                }
+                giga::app::telemetry_shag_step(telemetry.shag, reg, pool,
+                                               activeWorld, player, simTick);
                 const auto profRigidT0 = prof_now();
                 rigid_body_step(reg, stack, kSimDt);
                 prof_add(kProfRigid, profRigidT0);
@@ -6293,237 +5261,9 @@ int main(int argc, char** argv) {
                     }
                 }
 
-                static const char* kPourEnv = std::getenv("GIGA_POUR");
-                if (kPourEnv) {
-                    if (simTick == 200 && reg.valid(player)) {
-                        const float pr =
-                            static_cast<float>(std::atof(kPourEnv));
-                        consoleCtx.paintRadius = pr > 0.0f ? pr : 1.0f;
-                        consoleCtx.paintMat = material_row("water");
-                        static const char* kPourMatEnv =
-                            std::getenv("GIGA_POUR_MAT");
-                        if (kPourMatEnv) {
-                            const CellType pm = material_id_by_name(kPourMatEnv);
-                            if (pm < kMatCount)
-                                consoleCtx.paintMat = pm;
-                            else
-                                std::fprintf(stderr,
-                                             "[pour-probe] unknown material "
-                                             "'%s', water used\n",
-                                             kPourMatEnv);
-                        }
-                        std::fprintf(stderr, "[pour-probe] pouring at tick 200\n");
-                    }
-                    if ((simTick == 600 || simTick == 1200 ||
-                         simTick == 1800) && reg.valid(player)) {
-                        const CellType pourMat = consoleCtx.paintMat;
-                        constexpr float kSubSize = kCellSize / 8.0f;
-                        constexpr int kSubSpan = kMacroDim * 8;
-                        const vec3 pp = reg.get<Transform>(player).pos;
-                        const int psx = static_cast<int>(
-                            std::floor(pp.x / kSubSize));
-                        const int psy = static_cast<int>(
-                            std::floor(pp.y / kSubSize));
-                        const int pcx = wrap_macro(static_cast<int>(
-                            std::floor(pp.x / kCellSize)));
-                        const int pcy = wrap_macro(static_cast<int>(
-                            std::floor(pp.y / kCellSize)));
-                        const int pcz = wrap_macro(static_cast<int>(
-                            std::floor(pp.z / kCellSize)));
-                        World& pw = stack.layer(activeLayer);
-                        const SubField<CellType>* pf =
-                            pw.subfields().find<CellType>(kSubMaterialName);
-                        auto sdiff = [](int a, int b) {
-                            int d = (a - b) % kSubSpan;
-                            if (d > kSubSpan / 2) d -= kSubSpan;
-                            if (d < -kSubSpan / 2) d += kSubSpan;
-                            return d;
-                        };
-                        long qXp = 0, qXn = 0, qYp = 0, qYn = 0;
-                        int rXp = 0, rXn = 0, rYp = 0, rYn = 0;
-                        for (int dz = -3; dz <= 3; ++dz)
-                            for (int dy = -8; dy <= 8; ++dy)
-                                for (int dx = -8; dx <= 8; ++dx) {
-                                    const int cx = wrap_macro(pcx + dx);
-                                    const int cy = wrap_macro(pcy + dy);
-                                    const std::size_t ci = macro_index(
-                                        cx, cy, wrap_macro(pcz + dz));
-                                    const CellType* pg =
-                                        pf ? pf->page(ci) : nullptr;
-                                    if (!pg) continue;
-                                    for (int b = 0; b < kSubVoxels; ++b) {
-                                        if (pg[b] != pourMat) continue;
-                                        const int sx = sdiff(
-                                            cx * 8 + (b & 7), psx);
-                                        const int sy = sdiff(
-                                            cy * 8 + ((b >> 3) & 7), psy);
-                                        if (sx > 0) { qXp++; rXp = std::max(rXp, sx); }
-                                        if (sx < 0) { qXn++; rXn = std::max(rXn, -sx); }
-                                        if (sy > 0) { qYp++; rYp = std::max(rYp, sy); }
-                                        if (sy < 0) { qYn++; rYn = std::max(rYn, -sy); }
-                                    }
-                                }
-                        std::fprintf(
-                            stderr,
-                            "[pour-probe] tick %llu: quanta +x %ld -x %ld "
-                            "+y %ld -y %ld | reach +x %d -x %d +y %d -y %d\n",
-                            static_cast<unsigned long long>(simTick), qXp, qXn,
-                            qYp, qYn, rXp, rXn, rYp, rYn);
-                        int zHist[9] = {};
-                        for (int dz = -5; dz <= 3; ++dz)
-                            for (int dy = -8; dy <= 8; ++dy)
-                                for (int dx = -8; dx <= 8; ++dx) {
-                                    const std::size_t ci = macro_index(
-                                        wrap_macro(pcx + dx),
-                                        wrap_macro(pcy + dy),
-                                        wrap_macro(pcz + dz));
-                                    const CellType* pg =
-                                        pf ? pf->page(ci) : nullptr;
-                                    if (!pg) continue;
-                                    for (int b = 0; b < kSubVoxels; ++b)
-                                        if (pg[b] == pourMat)
-                                            ++zHist[dz + 5];
-                                }
-                        int poolDz = 0;
-                        for (int z = 0; z < 9; ++z)
-                            if (zHist[z] > zHist[poolDz + 5]) poolDz = z - 5;
-                        const int poolCz = wrap_macro(pcz + poolDz);
-                        std::fprintf(stderr, "[pour-map] pool plane dz %+d (%d quanta)\n",
-                                     poolDz, zHist[poolDz + 5]);
-                        int wq[17][17] = {};
-                        for (int dy = -8; dy <= 8; ++dy)
-                            for (int dx = -8; dx <= 8; ++dx) {
-                                const std::size_t ci = macro_index(
-                                    wrap_macro(pcx + dx),
-                                    wrap_macro(pcy + dy), poolCz);
-                                const CellType* pg =
-                                    pf ? pf->page(ci) : nullptr;
-                                if (!pg) continue;
-                                for (int b = 0; b < kSubVoxels; ++b)
-                                    if (pg[b] == pourMat)
-                                        ++wq[dy + 8][dx + 8];
-                            }
-                        for (int dy = 8; dy >= -8; --dy) {
-                            char row[18];
-                            for (int dx = -8; dx <= 8; ++dx) {
-                                const int q = wq[dy + 8][dx + 8];
-                                row[dx + 8] = q == 0 ? '.'
-                                              : q < 10 ? char('0' + q)
-                                              : q < 100 ? 'x' : 'X';
-                            }
-                            row[17] = 0;
-                            std::fprintf(stderr, "[pour-map] %s\n", row);
-                        }
-                        int printed = 0;
-                        for (int dy = -8; dy <= 8 && printed < 10; ++dy)
-                            for (int dx = -8; dx <= 8 && printed < 10; ++dx) {
-                                if (wq[dy + 8][dx + 8] != 0) continue;
-                                bool frontier = false;
-                                for (int k = 0; k < 4; ++k) {
-                                    const int nx = dx + (k == 0) - (k == 1);
-                                    const int ny = dy + (k == 2) - (k == 3);
-                                    if (nx < -8 || nx > 8 || ny < -8 ||
-                                        ny > 8)
-                                        continue;
-                                    if (wq[ny + 8][nx + 8] >= 8)
-                                        frontier = true;
-                                }
-                                if (!frontier) continue;
-                                const int cx = wrap_macro(pcx + dx);
-                                const int cy = wrap_macro(pcy + dy);
-                                const std::size_t ci =
-                                    macro_index(cx, cy, poolCz);
-                                const CellType base =
-                                    pw.grid().cell(cx, cy, poolCz);
-                                const SubMask& mk = pw.grid().masks()[ci];
-                                int mbits = 0;
-                                for (int wI = 0; wI < int(kSubMaskWords); ++wI)
-                                    mbits += std::popcount(mk.words[wI]);
-                                const CellType* pg =
-                                    pf ? pf->page(ci) : nullptr;
-                                int hist[4] = {};
-                                CellType top[4] = {};
-                                int nAtoms = 0;
-                                if (pg)
-                                    for (int b = 0; b < kSubVoxels; ++b) {
-                                        if (pg[b] == kCellAir) continue;
-                                        ++nAtoms;
-                                        for (int h = 0; h < 4; ++h) {
-                                            if (top[h] == pg[b]) {
-                                                ++hist[h];
-                                                break;
-                                            }
-                                            if (hist[h] == 0) {
-                                                top[h] = pg[b];
-                                                hist[h] = 1;
-                                                break;
-                                            }
-                                        }
-                                    }
-                                int fw = 0, fs = 0;
-                                {
-                                    int bdx = 0, bdy = 0;
-                                    for (int k = 0; k < 4; ++k) {
-                                        const int nx = dx + (k == 0) - (k == 1);
-                                        const int ny = dy + (k == 2) - (k == 3);
-                                        if (nx < -8 || nx > 8 || ny < -8 ||
-                                            ny > 8)
-                                            continue;
-                                        if (wq[ny + 8][nx + 8] >= 8) {
-                                            bdx = nx; bdy = ny; break;
-                                        }
-                                    }
-                                    const int wcx = wrap_macro(pcx + bdx);
-                                    const int wcy = wrap_macro(pcy + bdy);
-                                    const std::size_t wci =
-                                        macro_index(wcx, wcy, poolCz);
-                                    const CellType* wpg =
-                                        pf ? pf->page(wci) : nullptr;
-                                    const SubMask& wm =
-                                        pw.grid().masks()[wci];
-                                    const int ax = bdx != dx ? 0 : 1;
-                                    const int plane =
-                                        (ax == 0 ? bdx < dx : bdy < dy)
-                                            ? 7 : 0;
-                                    for (int u = 0; u < 8; ++u)
-                                        for (int v = 0; v < 8; ++v) {
-                                            const int b2 =
-                                                ax == 0
-                                                    ? sub_bit(plane, u, v)
-                                                    : sub_bit(u, plane, v);
-                                            if (wpg &&
-                                                wpg[b2] == material_row("water"))
-                                                ++fw;
-                                            if (wm.test(b2)) ++fs;
-                                        }
-                                }
-                                std::fprintf(
-                                    stderr,
-                                    "[pour-dry] d(%+d,%+d) base %s mask %d "
-                                    "page %s atoms %d top %s:%d %s:%d | "
-                                    "liq %.2f gas %.2f | seam seen %d lazy "
-                                    "%d | wet-face water %d solid %d\n",
-                                    dx, dy,
-                                    kMatNames[static_cast<int>(base)], mbits,
-                                    pg ? "yes" : "NO", nAtoms,
-                                    hist[0] ? kMatNames[static_cast<int>(
-                                                  top[0])]
-                                            : "-",
-                                    hist[0],
-                                    hist[1] ? kMatNames[static_cast<int>(
-                                                  top[1])]
-                                            : "-",
-                                    hist[1], liquid_frac_at(pw, ci),
-                                    gas_frac_at(pw, ci),
-                                    int(mediumPass.seam_seen(
-                                        static_cast<std::uint32_t>(ci))),
-                                    int(mediumPass.seam_lazy(
-                                        static_cast<std::uint32_t>(ci))),
-                                    fw, fs);
-                                ++printed;
-                            }
-                    }
-                }
+                giga::app::telemetry_pour_probe(
+                    reg, stack, mediumPass, consoleCtx, player, activeLayer,
+                    simTick);
                 if (consoleCtx.paintRadius > 0.0f && reg.valid(player)) {
                     const float r = consoleCtx.paintRadius;
                     const CellType paintMat = consoleCtx.paintMat;
@@ -7596,55 +6336,9 @@ int main(int argc, char** argv) {
                 deaths += game::finalize_deaths(reg, stack, pool, bus, simTick,
                                                 &g_deathCauses);
                 if (simTick % 250u == 0u) {
-                    std::uint32_t total = 0;
-                    for (std::size_t i = 0; i < game::kDeathCauseCount; ++i)
-                        total += g_deathCauses.resident[i] +
-                                 g_deathCauses.mob[i];
-                    if (total != g_deathCausesPrinted) {
-                        g_deathCausesPrinted = total;
-                        std::fprintf(stderr, "[smert] tick=%llu этаж=%d |",
-                                     static_cast<unsigned long long>(simTick),
-                                     currentFloor);
-                        std::fprintf(stderr, " ЖИТЕЛИ:");
-                        for (std::size_t i = 0; i < game::kDeathCauseCount; ++i)
-                            std::fprintf(stderr, " %s=%u",
-                                         game::kDeathCauseRows[i].name,
-                                         g_deathCauses.resident[i]);
-                        std::fprintf(stderr, " | МОНСТРЫ:");
-                        for (std::size_t i = 0; i < game::kDeathCauseCount; ++i)
-                            std::fprintf(stderr, " %s=%u",
-                                         game::kDeathCauseRows[i].name,
-                                         g_deathCauses.mob[i]);
-                        std::fprintf(stderr, "\n");
-                    }
-                    const game::BoiCensus bc =
-                        game::boi_census(reg, pool, activeLayer);
-                    std::uint32_t feudPairs = 0, feudPairsBase = 0;
-                    for (std::uint8_t a = 0; a < game::kRelFactionCount; ++a)
-                        for (std::uint8_t b = a + 1; b < game::kRelFactionCount; ++b) {
-                            feudPairs += factionRel.hostile(a, b) ? 1u : 0u;
-                            feudPairsBase +=
-                                game::kBaseFactionMatrix.hostile(a, b) ? 1u : 0u;
-                        }
-                    std::fprintf(stderr,
-                                 "[boi] tick=%llu этаж=%d жителей %u | видят врага "
-                                 "%u, решили бой %u | ствол с патронами %u, пустой "
-                                 "%u, клинок %u | за окно: выстрелов %u, попаданий "
-                                 "%u (по монстрам %u), пуль в пропы %u, ударов %u | враждуют пар "
-                                 "фракций %u (исходно %u) | с обидчиком %u, враг — "
-                                 "обидчик %u, повернулись к обидчику %u\n",
-                                 static_cast<unsigned long long>(simTick),
-                                 currentFloor, bc.bodies, bc.seeFoe, bc.fight,
-                                 bc.gunLoaded, bc.gunEmpty, bc.blade,
-                                 boiWindow.shots, boiWindow.hits,
-                                 boiWindow.hitsMob, boiWindow.hitsProp,
-                                 boiWindow.swings, feudPairs,
-                                 feudPairsBase, bc.offended, bc.foeIsOffender,
-                                 boiWindow.turned);
-                    game::boi_channel_print(boiWindow, simTick, currentFloor);
-                    boiWindow = game::BoiTally{};
-                    game::place_window_print(hodWindow, simTick, currentFloor);
-                    hodWindow = game::PlaceWindow{};
+                    giga::app::telemetry_sim_250_census(
+                        g_prof, reg, pool, factionRel, boiWindow, hodWindow,
+                        activeLayer, currentFloor, simTick);
                 }
                 if (!reg.valid(player) || !reg.all_of<Controller>(player)) {
                     ++playerDeaths;
@@ -7747,1444 +6441,44 @@ int main(int argc, char** argv) {
         renderer.stereo3d = stereoFrame;
 
         hud.begin_frame();
-        char interactBuf[96];
-        if (shell.screen == AppScreen::Playing) {
-            HudContext hctx;
-            hctx.reg = &reg;
-            hctx.pool = &pool;
-            hctx.player = player;
-            hctx.samosbor = &samosbor;
-            hctx.needsTick = &needs;
-            hctx.stereo3d = stereoFrame;
-            hctx.hideCrosshair = showBloknet || showConsole || shell.window != UiWindow::None || !shell.playing();
-            hctx.tick = simTick;
-            if (shell.playing() && reg.valid(player) &&
-                activeLayer != kInvalidLayer) {
-                if (const char* what = game::focus_prompt(
-                        g_focus, stack.layer(activeLayer), doors, &reg)) {
-                    const game::ItemId need =
-                        g_focus.what == game::Focus::What::Entity
-                            ? game::need_item_of(reg, g_focus.entity)
-                            : game::kInvalidItem;
-                    if (need != game::kInvalidItem)
-                        std::snprintf(interactBuf, sizeof interactBuf, "[%s]  %s № %u",
-                                      bind_key("interact"), what,
-                                      static_cast<unsigned>(game::item_inst(need)));
-                    else
-                        std::snprintf(interactBuf, sizeof interactBuf, "[%s]  %s",
-                                      bind_key("interact"), what);
-                    hctx.interactPrompt = interactBuf;
-                } else if (const game::NetworkField* nf = nav.network();
-                           nf != nullptr && nf->built()) {
-                    const std::uint16_t swId = game::network_find_switch_near(
-                        *nf, reg.get<Transform>(player).pos, 2.5f,
-                        game::NetworkDomain::Power);
-                    if (swId != game::kNoNetworkNode && swId < nf->nodes.size()) {
-                        std::snprintf(
-                            interactBuf, sizeof interactBuf, "[%s]  %s",
-                            bind_key("interact"),
-                            nf->nodes[swId].enabled != 0u
-                                ? "Щиток: обесточить линию"
-                                : "Щиток: подать питание");
-                        hctx.interactPrompt = interactBuf;
-                    }
-                }
-            }
-            // Слово после деяния (отказ или обрыв) — две секунды сим-времени.
-            if (deedNote[0] != '\0' &&
-                simTick - deedNoteAt < static_cast<std::uint64_t>(2 * kSimHz))
-                hctx.deedNote = deedNote;
-            if (rumourLine[0] != '\0') hctx.rumourLine = rumourLine;
-            if (speechLine != nullptr && speechLine[0] != '\0') {
-                hctx.speechLine = speechLine;
-                hctx.speechSit = game::speech_situation_name(speechSit);
-            }
-            if (reg.valid(player) && activeLayer != kInvalidLayer) {
-                const vec3& gp = reg.get<Transform>(player).pos;
-                const std::uint32_t lvl = medium_level_at(
-                    stack.layer(activeLayer),
-                    macro_index(wrap_macro(static_cast<int>(
-                                    std::floor(gp.x / kCellSize))),
-                                wrap_macro(static_cast<int>(
-                                    std::floor(gp.y / kCellSize))),
-                                wrap_macro(static_cast<int>(
-                                    std::floor(gp.z / kCellSize)))));
-                hctx.gas.water = static_cast<std::uint16_t>(lvl & 0xFFFFu);
-                hctx.gas.gas = static_cast<std::uint16_t>(lvl >> 16);
-                hctx.gas.valid = true;
-            }
-            if (!showBloknet) hud_ui_draw(hctx);
-        }
-        if (showHud && (shell.screen == AppScreen::Playing ||
-                        shell.screen == AppScreen::Pause))
         {
-            ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_FirstUseEver);
-            ImGui::Begin("gigahrush2");
-            ImGui::Text("%.1f FPS (%.2f ms) @ %dx%d (%.1f Mpx)",
-                        frameDt > 0 ? 1.0f / frameDt : 0.0f, frameDt * 1000.0f,
-                        fbw, fbh, static_cast<float>(fbw) * fbh * 1e-6f);
-#ifndef NDEBUG
-            // A slow frame must never be mistaken for a code regression when it
-            // is really an unoptimized tree (see the [build] line at launch).
-            ImGui::TextColored(crt::kAmber, "%s", kBuildKind);
-#endif
-            ImGui::Text("cpu record: cube %.2f ms | body %.2f ms", cubeMs, bodyMs);
-            ImGui::Text("mirror: dirty %u | up %u cells %.1f KiB | pages %u%s",
-                        voxelMirror.dirty_backlog(),
-                        voxelMirror.last_flush_cells(),
-                        static_cast<double>(voxelMirror.last_flush_bytes()) /
-                            1024.0,
-                        voxelMirror.pages_in_pool(),
-                        voxelMirror.page_overflowed() ? " OVERFLOW" : "");
-            if (renderer.timer.supported()) {
-                ImGui::Text("gpu: world %.3f | bodies %.3f | props %.3f | "
-                            "sim %.3f | hud %.3f | frame %.3f ms",
-                            renderer.timer.pass_ms(gpu::GpuPass::World),
-                            renderer.timer.pass_ms(gpu::GpuPass::Bodies),
-                            renderer.timer.pass_ms(gpu::GpuPass::Props),
-                            renderer.timer.pass_ms(gpu::GpuPass::SimPhysics),
-                            renderer.timer.pass_ms(gpu::GpuPass::Hud),
-                            renderer.timer.frame_ms());
-                ImGui::Text("gpu peak: world %.3f | bodies %.3f | props %.3f | "
-                            "sim %.3f | hud %.3f | frame %.3f ms | drop %u",
-                            renderer.timer.pass_ms_max(gpu::GpuPass::World),
-                            renderer.timer.pass_ms_max(gpu::GpuPass::Bodies),
-                            renderer.timer.pass_ms_max(gpu::GpuPass::Props),
-                            renderer.timer.pass_ms_max(gpu::GpuPass::SimPhysics),
-                            renderer.timer.pass_ms_max(gpu::GpuPass::Hud),
-                            renderer.timer.frame_ms_max(), renderer.timer.dropped());
-            } else {
-                ImGui::TextUnformatted(
-                    "gpu: n/a (no timestamps, or GIGA_GPU_TIMER=0)");
-            }
-            if (reg.valid(player)) {
-                const auto& tr = reg.get<Transform>(player);
-                const auto& ctl = reg.get<Controller>(player);
-                const auto& ga = reg.get<GravityAffected>(player);
-                ImGui::Text("pos  %.1f %.1f %.1f (layer %u)", tr.pos.x, tr.pos.y,
-                            tr.pos.z, tr.layer);
-                ImGui::Text("mode %s%s", ctl.fly ? "fly" : "walk",
-                            ga.grounded ? " (grounded)" : "");
-            } else {
-                ImGui::TextUnformatted("pos  -- (no body: run over)");
-                ImGui::TextUnformatted("mode --");
-            }
-            ImGui::Text("props %u | cull %s",
-                        propPass.last_draw_count(),
-                        cullPass.ready() ? "GPU-ready" : "off");
-            {
-                const game::AntourageBake* hudAb =
-                    streamer.antourage_at_layer(registry, activeLayer);
-                ImGui::Text("antourage: %zu instances | %zu wires (gpu %u) | "
-                            "%zu cloths (gpu %u)",
-                            hudAb ? hudAb->instances.size() : 0,
-                            hudAb ? hudAb->wires.size() : 0,
-                            verletPass.chain_count(),
-                            hudAb ? hudAb->cloths.size() : 0,
-                            verletPass.sheet_count());
-                ImGui::Text("particles: %u alive / %u spawned | %zu drip emitters",
-                            verletPass.particle_alive_count(),
-                            verletPass.particle_spawned_total(),
-                            dripEmitters.size());
-            }
-            std::int16_t php = 0, pmax = 0;
-            if (game::entity_health(reg, pool, player, php, pmax))
-                if (pmax > 0) {
-                    const float frac = static_cast<float>(php) /
-                                       static_cast<float>(pmax);
-                    if (php <= 0)
-                        ImGui::PushStyleColor(ImGuiCol_PlotHistogram,
-                            crt::kDanger);
-                    else if (frac <= 0.25f)
-                        ImGui::PushStyleColor(ImGuiCol_PlotHistogram,
-                            crt::kAmber);
-                    else
-                        ImGui::PushStyleColor(ImGuiCol_PlotHistogram,
-                            crt::kPhosphor);
-                    ImGui::ProgressBar(frac, ImVec2(220.0f, 14.0f), "");
-                    ImGui::PopStyleColor();
-                    ImGui::SameLine();
-                    ImGui::Text("HP %d / %d%s", php, pmax, php <= 0 ? "  DEAD" : "");
-                }
-            if (reg.valid(player)) {
-                const float mv = game::body_quantity(reg, player, game::Quantity::Speed,
-                                                     simTick);
-                const float sp = game::body_quantity(reg, player, game::Quantity::Spread,
-                                                     simTick);
-                const bool rooted = locked_now<MoveLock>(reg, player, simTick);
-                if (mv != 1.0f || sp != 1.0f || rooted)
-                    ImGui::Text("эффекты: скорость x%.2f разброс x%.2f корень=%d",
-                                static_cast<double>(mv), static_cast<double>(sp),
-                                rooted ? 1 : 0);
-            }
-            if (reg.valid(player))
-                if (const auto* pm = reg.try_get<game::PlayerMelee>(player))
-                    kills = pm->kills;
-            ImGui::Text("hits taken: %u | deaths: %u | kills: %u", meleeHits,
-                        deaths, kills);
-            // Character sheet. ASCII only, like every other printf/ImGui string in
-            // this file — the Windows console is CP1251 and Cyrillic here mojibakes.
-            if (reg.valid(player))
-                if (const auto* rs = reg.try_get<game::RpgStats>(player)) {
-                    const std::uint32_t need =
-                        rs->level < game::kRpgLevelCap
-                            ? game::xp_for_level(
-                                  static_cast<std::uint8_t>(rs->level + 1))
-                            : 0u;
-                    if (need > 0)
-                        ImGui::Text("LVL %u  XP %u / %u", rs->level, rs->xp, need);
-                    else
-                        ImGui::Text("LVL %u  (MAX)", rs->level);
-                    char sheetRow[96];
-                    int at = 0;
-                    for (std::size_t a = 0; a < game::kAttrCount && at >= 0 &&
-                                            at < static_cast<int>(sizeof(sheetRow));
-                         ++a)
-                        at += std::snprintf(sheetRow + at,
-                                            sizeof(sheetRow) - static_cast<std::size_t>(at),
-                                            "%s%s %u", a ? "  " : "", game::kAttrTag[a],
-                                            rs->attr[a]);
-                    ImGui::Text("%s%s", sheetRow,
-                                rs->attrPoints > 0 ? "   [+pts: console attr]" : "");
-                    ImGui::Text("PSI %u / %u", rs->psi, game::body_max_psi(reg, player, simTick));
-                    ImGui::Text("PERKS %u%s", game::perks_taken(*rs),
-                                game::perk_points(*rs) > 0 ? "   [+perk: console perk]" : "");
-                }
-            {
-                std::int32_t carried = 0;
-                int slots = 0;
-                const game::NpcRef* nr = reg.valid(player)
-                                             ? reg.try_get<game::NpcRef>(player)
-                                             : nullptr;
-                if (nr && pool.valid(nr->id)) {
-                    const game::Inventory& inv = pool.inventory(nr->id);
-                    carried = game::inventory_value(inv);
-                    for (const auto& sl : inv.slots)
-                        if (sl.item != game::kInvalidItem) ++slots;
-
-                    // The player's HUD shows the player's DECISION, not a scan:
-                    // fists until `equip` says otherwise. [equip.h]
-                    const game::Equipped* peq =
-                        reg.try_get<game::Equipped>(player);
-                    const game::ItemId wpn = game::equipped_melee(inv, peq);
-                    const game::ItemId arm = game::equipped_armour(inv, peq);
-                    const game::MeleeDef* md = game::melee_for_item(wpn);
-                    if (!md) md = &game::unarmed_melee();
-                    if (const game::ItemId g_ = game::equipped_ranged(inv, peq);
-                        g_ != game::kInvalidItem) {
-                        const game::RangedDef* rd = game::ranged_for_item(g_);
-                        const auto* prs = reg.try_get<game::PlayerRanged>(player);
-                        if (rd)
-                            ImGui::Text("gun: %s  %u x%u dmg  %u/%u mag  "
-                                        "%u shots %u hits",
-                                        game::item_name(g_), rd->dmg, rd->pellets,
-                                        [&] {
-                                            for (const game::ItemSlot& sl : inv.slots)
-                                                if (sl.item == g_) return game::charge_of(sl);
-                                            return std::uint16_t{0};
-                                        }(),
-                                        rd->magazine,
-                                        prs ? prs->shots : 0, prs ? prs->hits : 0);
-                    }
-                    {
-                        // rs above is scoped to the character-sheet if; re-fetch
-                        // here so melee HUD shows RPG-scaled damage (RPGCMBT).
-                        std::uint16_t shownDmg = md->dmg;
-                        if (const auto* rsHud =
-                                reg.try_get<game::RpgStats>(player)) {
-                            const std::int16_t scaled = game::melee_damage(
-                                *rsHud, wpn, static_cast<std::int16_t>(md->dmg),
-                                game::body_e3(reg, player, game::Quantity::Melee, simTick));
-                            shownDmg = static_cast<std::uint16_t>(
-                                scaled > 1 ? scaled : std::int16_t{1});
-                        }
-                        ImGui::Text("weapon: %s (%u dmg) | armour: %s",
-                                    wpn == game::kInvalidItem ? "fists"
-                                                              : game::item_name(wpn),
-                                    shownDmg,
-                                arm == game::kInvalidItem ? "none"
-                                                          : game::item_name(arm));
-                    }
-                }
-                ImGui::Text("ACCOUNT %d rub | deepest %d (E%u)",
-                            camera_account(),
-                            ledger.deepestFloor, ledger.deepestBand);
-                if (nr && pool.valid(nr->id)) {
-                    const auto f = static_cast<game::Faction>(
-                        pool.faction(nr->id) % game::kFactionCount);
-                    if (game::mob_hostile_to(pool, nr->id))
-                        ImGui::Text("body: %s  (hunted)", game::faction_name(f));
-                    else
-                        ImGui::TextColored(crt::kPhosphor,
-                                           "body: %s  (monsters ignore you)",
-                                           game::faction_name(f));
-                }
-                {
-                    int shut = 0, open = 0;
-                    for (auto ce : reg.view<const game::Container, const Transform>()) {
-                        if (reg.get<const Transform>(ce).layer != activeLayer) continue;
-                        if (reg.get<const game::Container>(ce).opened) ++open;
-                        else ++shut;
-                    }
-                    ImGui::Text("crates %d unopened / %d emptied | took %d rub",
-                                shut, open, containerTake);
-                }
-                if (saveLine[0] && simTick - saveLineAt < 6u * kSimHz)
-                    ImGui::TextUnformatted(saveLine);
-                ImGui::Text("loot %d rub (%d/%d slots) | band E%u",
-                            carried, slots, game::kInvSlots,
-                            game::economy_band(currentFloor));
-                if (reg.valid(player)) {
-                    if (const auto* nrW = reg.try_get<game::NpcRef>(player)) {
-                        if (pool.valid(nrW->id)) {
-                            const std::uint32_t heldG =
-                                game::inventory_mass_g(pool.inventory(nrW->id));
-                            const game::RpgStats rs =
-                                reg.all_of<game::RpgStats>(player)
-                                    ? reg.get<game::RpgStats>(player)
-                                    : game::RpgStats{};
-                            const std::uint32_t capG = game::carry_capacity_g(
-                                game::body_quantity(reg, player, game::Quantity::Carry, simTick));
-                            const game::EncumbranceEffect ee =
-                                game::encumbrance_of(heldG, capG);
-                            ImGui::Text(
-                                "weight %.1f / %.0f kg (64 + 4 x STR %u) | "
-                                "pace x%.2f | noise x%.2f%s",
-                                static_cast<double>(heldG) / 1000.0,
-                                static_cast<double>(capG) / 1000.0,
-                                static_cast<unsigned>(
-                                    rs.attr[static_cast<std::size_t>(game::Attr::Str)]),
-                                static_cast<double>(ee.speedScale),
-                                static_cast<double>(ee.noiseMult),
-                                ee.overloaded ? "  OVERLOADED" : "");
-                        }
-                    }
-                }
-                std::uint32_t bankTotal = 0;
-                for (std::size_t mi = 0; mi < game::kCraftMaterials; ++mi)
-                    bankTotal += crafting.mat[mi];
-                ImGui::Text("craft %u made / %u stripped / %u learned | %u units "
-                            "banked",
-                            crafted, scrapped, recipesLearned, bankTotal);
-                ImGui::Text("society %u alive | +%u births / -%u deaths | %u in transit"
-                            "%s",
-                            macroStats.living, macroStats.births, macroStats.deaths,
-                            macroStats.inTransit,
-                            macroStats.birthsBlocked != 0
-                                ? "  (RESERVE FLOOR: births refused)"
-                                : "");
-                ImGui::Text("day %.1f | macro tick %llu | "
-                            "relations %u kills / %u shifts",
-                            macroSim.day(),
-                            static_cast<unsigned long long>(macroStats.tick),
-                            relTick.kills, relTick.changes);
-                {
-                    game::RoomId prid = game::kNoRoom;
-                    if (reg.valid(player)) {
-                        const vec3 pp = reg.get<Transform>(player).pos;
-                        prid = game::room_at(
-                            floorRooms, static_cast<int>(pp.x / kCellSize),
-                            static_cast<int>(pp.y / kCellSize),
-                            static_cast<int>(pp.z / kCellSize));
-                    }
-                    const game::Fact* newest = nullptr;
-                    const std::uint32_t near_ = game::chronicle_near(
-                        chron, static_cast<std::int16_t>(currentFloor), prid,
-                        simTick, &newest);
-                    const std::uint32_t nearKill = game::chronicle_near_kind(
-                        chron, static_cast<std::int16_t>(currentFloor), prid,
-                        game::kVerbKill, simTick);
-                    const std::uint32_t worldKill = game::chronicle_recent(
-                        chron, game::kVerbKill, simTick);
-                    char line[160] = {};
-                    if (newest != nullptr)
-                        game::fact_line(*newest, pool, simTick, line,
-                                        sizeof(line));
-                    ImGui::Text("летопись | %u фактов / %u забыто | здесь %u "
-                                "(убийств %u) | в мире %u | %s",
-                                chron.live(), chron.forgotten(), near_,
-                                nearKill, worldKill,
-                                newest != nullptr ? line : "мир пока ничего не помнит");
-                    if (const auto* mref =
-                            reg.valid(player) ? reg.try_get<game::NpcRef>(player) : nullptr) {
-                        const game::Fact* mine = nullptr;
-                        const std::uint32_t myN = game::chronicle_recent(
-                            chron, game::kVerbCount, simTick, &mine,
-                            game::npc_handle(mref->id, mref->gen));
-                        char myLine[160] = "мир не помнит о тебе ничего";
-                        if (mine != nullptr)
-                            game::fact_line(*mine, pool, simTick, myLine, sizeof(myLine));
-                        ImGui::Text("летопись о тебе | %u | %s", myN, myLine);
-                    }
-                }
-                ImGui::Text("ai ON | %u seen / %u replan / %u switch | own ai %u / wander %u"
-                            " | mem %u recall / %u filed / %u fled",
-                            aiTick.considered,
-                            aiTick.replanned, aiTick.switches, aiTick.aiOwned,
-                            aiTick.wanderOwned, aiTick.recalled, aiTick.remembered,
-                            aiTick.memoryFled);
-                ImGui::Text("дело | %u seen / %u pick / %u walk / %u arrive"
-                            " | %u unreach / %u offnav / %u idle | %u judged",
-                            placeTick.considered, placeTick.picked,
-                            placeTick.walking, placeTick.arrived,
-                            placeTick.unreachable, placeTick.offnav,
-                            placeTick.idle, placeTick.judged);
-                {
-                    std::uint8_t top[3] = {0, 0, 0};
-                    std::uint32_t cnt[3] = {0, 0, 0};
-                    for (std::uint8_t v = 0; v < game::kVerbCount; ++v) {
-                        const std::uint32_t n = placeTick.byVerb[v];
-                        if (n == 0) continue;
-                        for (int s_ = 0; s_ < 3; ++s_)
-                            if (n > cnt[s_]) {
-                                for (int t = 2; t > s_; --t) {
-                                    cnt[t] = cnt[t - 1];
-                                    top[t] = top[t - 1];
-                                }
-                                cnt[s_] = n;
-                                top[s_] = v;
-                                break;
-                            }
-                    }
-                    ImGui::Text("зачем | %s %u / %s %u / %s %u",
-                                game::kVerbNames[top[0]], cnt[0],
-                                game::kVerbNames[top[1]], cnt[1],
-                                game::kVerbNames[top[2]], cnt[2]);
-                }
-            }
-            // Nearest monster, by name. Doubles as the proof that the Cyrillic font
-            // actually loaded: every one of the 69 names is Russian.
-            {
-                const char* threat = nullptr;
-                float bestD2 = 1e30f;
-                std::int16_t thp = 0, tmax = 0;
-                if (reg.valid(player)) {
-                    const vec3 me = reg.get<Transform>(player).pos;
-                    for (auto me_ : reg.view<const game::MobRef, const Transform>()) {
-                        const Transform& t = reg.get<const Transform>(me_);
-                        if (t.layer != activeLayer) continue;
-                        const float dx = wrap_delta_f(me.x, t.pos.x, kWorldExtent);
-                        const float dy = wrap_delta_f(me.y, t.pos.y, kWorldExtent);
-                        const float dz = wrap_delta_f(me.z, t.pos.z, kWorldExtent);
-                        const float d2 = dx * dx + dy * dy + dz * dz;
-                        if (d2 >= bestD2) continue;
-                        bestD2 = d2;
-                        const game::MobRef& m = reg.get<const game::MobRef>(me_);
-                        threat = game::mob_name(static_cast<game::MobKind>(m.kind));
-                        thp = m.hp;
-                        tmax = m.maxHp;
-                    }
-                }
-                if (threat)
-                    ImGui::Text("nearest: %s  %d/%d hp  %.1f m", threat, thp, tmax,
-                                std::sqrt(bestD2));
-                else
-                    ImGui::TextUnformatted("nearest: -");
-            }
-            {
-                game::SoundEval hudEar{};
-                const game::Noise* ln =
-                    reg.valid(player) && stack.valid(activeLayer)
-                        ? game::sound_loudest_heard(
-                              &nav.sound_field(), stack.layer(activeLayer).grid(),
-                              stack.layer(activeLayer).subfields().find<CellType>(
-                                  kSubMaterialName),
-                              noiseField, activeLayer, reg.get<Transform>(player).pos,
-                              1.0f, game::kNoiseAnonActor, &hudEar)
-                        : nullptr;
-                if (ln)
-                    ImGui::TextColored(crt::kAmber,
-                                       "NOISE %s %.0f dB  %.1f m, here %.0f dB  %.2f s left"
-                                       "  | %u live, %u investigating",
-                                       game::noise_source_name(
-                                           static_cast<game::NoiseSource>(ln->source)),
-                                       ln->levelDb, hudEar.pathM, hudEar.heardDb,
-                                       ln->ttlMs * 0.001f,
-                                       static_cast<unsigned>(noiseField.live()),
-                                       heardMobs);
-                else
-                    ImGui::Text("noise: - (%u live, %u dropped)",
-                                static_cast<unsigned>(noiseField.live()),
-                                noiseField.dropped);
-            }
-            {
-                const auto ph = static_cast<game::SamosborPhase>(samosbor.phase);
-                const float fogScale = samosbor_fog_scale(samosbor);
-                const bool danger =
-                    ph == game::SamosborPhase::Warning ||
-                    ph == game::SamosborPhase::Active;
-                if (danger)
-                    ImGui::TextColored(crt::kDanger,
-                                       "SAMOSBOR %s  %s  %.0f%%  (%.1f s left)",
-                                       game::samosbor_phase_name(ph),
-                                       game::samosbor_variant_name(
-                                           static_cast<game::SamosborVariant>(
-                                               samosbor.variant)),
-                                       game::samosbor_phase01(samosbor) * 100.0f,
-                                       samosbor.phaseMs * 0.001f);
-                else
-                    ImGui::Text("samosbor %s  (%.0f s %s)",
-                                game::samosbor_phase_name(ph),
-                                samosbor.phaseMs * 0.001f,
-                                ph == game::SamosborPhase::Idle ? "to warning"
-                                                                : "left");
-                ImGui::Text("duty here %.1f%% | cycles %u | fog x%.2f | took %d hp",
-                            game::samosbor_duty01(currentFloor) * 100.0f,
-                            samosborCycles, fogScale, samosborDamage);
-                if (elevDiagLine[0] && simTick - elevDiagAt < 8u * kSimHz)
-                    ImGui::TextColored(crt::kPhosphor, "%s", elevDiagLine);
-                if (reg.valid(player) && activeLayer != kInvalidLayer) {
-                    const vec3& gp = reg.get<Transform>(player).pos;
-                    const std::uint32_t lvl = medium_level_at(
-                        stack.layer(activeLayer),
-                        macro_index(wrap_macro(static_cast<int>(
-                                        std::floor(gp.x / kCellSize))),
-                                    wrap_macro(static_cast<int>(
-                                        std::floor(gp.y / kCellSize))),
-                                    wrap_macro(static_cast<int>(
-                                        std::floor(gp.z / kCellSize)))));
-                    ImGui::Text("medium: water %u gas %u (кванты клетки)",
-                                lvl & 0xFFFFu, lvl >> 16);
-                }
-            }
-            {
-                const game::Needs& nd = [&]() -> const game::Needs& {
-                    static game::Needs blank{};
-                    if (reg.valid(player))
-                        if (const auto* nr_ = reg.try_get<game::NpcRef>(player))
-                            if (pool.valid(nr_->id)) return pool.needs(nr_->id);
-                    return blank;
-                }();
-                // Minutes, not percent: the decision this clock exists to force is
-                // "do I have time for one more floor", and that is asked in minutes.
-                const float toDmg = needs.secondsToDamage;
-                const bool warn = needs.warned != 0 || needs.failed != 0;
-                if (warn)
-                    ImGui::TextColored(crt::kDanger,
-                                       "NEEDS food %.0f water %.0f sleep %.0f"
-                                       "  | %.1f min to damage%s",
-                                       nd.food, nd.water, nd.sleep, toDmg / 60.0f,
-                                       needs.failed ? "  BLEEDING" : "");
-                else
-                    ImGui::Text("needs food %.0f water %.0f sleep %.0f"
-                                "  | %.1f min to damage",
-                                nd.food, nd.water, nd.sleep, toDmg / 60.0f);
-                ImGui::Text("pressure pee %.0f poo %.0f | speed x%.2f | starved %d hp",
-                            nd.pee, nd.poo, needs.speedScale, needsHpLost);
-            }
-            if (rumourLine[0])
-                ImGui::TextColored(crt::kPhosphor, "\"%s\"",
-                                   rumourLine);
-            if (speechLine != nullptr)
-                ImGui::TextColored(crt::kAmber, "[%s] %s",
-                                   game::speech_situation_name(speechSit), speechLine);
-            ImGui::Text("nav: %s  (last zone bake %.0f ms, async)",
-                        nav.baking() ? "BAKING - crowd idle"
-                                     : (nav.ready() ? "ready" : "none"),
-                        nav.last_zones_ms());
-            ImGui::Text("mobs: %u live on this floor",
-                        game::count_layer_mobs(reg, activeLayer));
-            ImGui::Text("body parts: %u, %u past the cull  (pop %u alive / %u ever / %u slots)",
-                        propPass.dynamic_count(),
-                        propPass.culled_count(gpu::MeshSet::Dynamic),
-                        pool.alive(), pool.count(),
-                        pool.capacity());
-            ImGui::Text("floor %d: %s (target pop %u)", currentFloor,
-                        currentSpec ? currentSpec->name : "?",
-                        currentSpec ? currentSpec->population : 64u);
-            {
-                if (macroSim.tick() == 0)
-                    ImGui::Text("society: warming up (first macro tick at %.1f s)",
-                                static_cast<float>(game::kMacroPeriodTicks) *
-                                    kSimDt);
-                else
-                    ImGui::Text("society: %u living  +%u/-%u  %u in transit  "
-                                "| reserve %u  (t%llu, day %.1f)",
-                                macroStats.living, macroStats.births,
-                                macroStats.deaths, macroStats.inTransit,
-                                macroStats.reserveRemaining,
-                                static_cast<unsigned long long>(macroStats.tick),
-                                macroSim.day());
-            }
-            ImGui::TextUnformatted(
-                "WASD ход | мышь обзор | Tab курсор | Space прыжок | F дело/взять/дверь | P нужда | I сумка | L лифт | ЛКМ/ПКМ руки | ~ консоль (fly/heal/grenade/ft) | F5/F9 | Esc");
-            ImGui::End();
-        }
-
-        auto make_bloknet_snap = [&]() -> BloknetLiveSnap {
-            BloknetLiveSnap sn{};
-            sn.floor = currentFloor;
-            sn.simTick = simTick;
-            const auto ph = static_cast<game::SamosborPhase>(samosbor.phase);
-            sn.samosborWarning = (ph == game::SamosborPhase::Warning);
-            sn.samosborActive = (ph == game::SamosborPhase::Active);
-            sn.samosborAftermath = (ph == game::SamosborPhase::Aftermath);
-            sn.samosborCount = samosbor.count;
-            const game::SamosborAlarm al = game::samosbor_alarm(samosbor);
-            if (al.on && al.text[0] != '\0') sn.samosborAlarmText = al.text;
-            if (const game::NetworkField* nf = nav.network(); nf != nullptr && nf->built()) {
-                for (std::uint16_t i = 0; i < nf->outageCount; ++i) {
-                    if (nf->outages[i].domain == static_cast<std::uint8_t>(game::NetworkDomain::Power))
-                        ++sn.powerOutages;
-                }
-                for (std::uint16_t i = 0; i < nf->breachCount; ++i) {
-                    if (nf->breaches[i].domain == static_cast<std::uint8_t>(game::NetworkDomain::Water))
-                        ++sn.waterBreaches;
-                }
-            }
-            const std::uint32_t live = chron.live();
-            const std::uint32_t take = live < BloknetLiveSnap::kMaxChronicleLines
-                                           ? live
-                                           : static_cast<std::uint32_t>(BloknetLiveSnap::kMaxChronicleLines);
-            for (std::uint32_t i = 0; i < take; ++i) {
-                if (const game::Fact* f = chron.nth(live - 1u - i)) {
-                    char line[192] = {};
-                    if (game::fact_line(*f, pool, simTick, line, sizeof line) > 0) {
-                        sn.chronicleLines[sn.chronicleCount++] = line;
-                    }
-                }
-            }
-            return sn;
-        };
-
-        if (showConsole) {
-            const bool wasOpen = showConsole;
-            refresh_console_ctx();
-            draw_console_ui(&showConsole, &consoleFocus, consoleInput,
-                            sizeof consoleInput, console, consoleCtx, consoleLog,
-                            consoleHistory, consoleHistPos);
-            if (wasOpen && !showConsole && shell.playing() &&
-                shell.window == UiWindow::None && !showBloknet)
-                sync_mouse_capture(true);
-        }
-
-        if (s_bloknetToggle) {
-            s_bloknetToggle = false;
-            showBloknet = !showBloknet;
-            if (showBloknet) {
-                showConsole = false;
-                sync_mouse_capture(false);
-            } else if (shell.playing() && shell.window == UiWindow::None) {
-                sync_mouse_capture(true);
-            }
-        }
-        if (showBloknet) {
-            const bool wasOpen = showBloknet;
-            const BloknetLiveSnap bsnap = make_bloknet_snap();
-            draw_bloknet_ui(&showBloknet, bloknetUi, bsnap);
-            if (wasOpen && !showBloknet && shell.playing() &&
-                shell.window == UiWindow::None && !showConsole)
-                sync_mouse_capture(true);
-        }
-
-        if (shell.window != UiWindow::Inventory || !reg.valid(lootEntity)) {
-            lootEntity = entt::null;
-            lootIsBarter = false;
-        }
-        // Партнёр сделки обязан оставаться жив: труп торговца — уже труп,
-        // его обыскивают, а не торгуются ([conversation.md]).
-        if (lootIsBarter && (!pool.valid(convNpc) || !pool.alive(convNpc))) {
-            lootEntity = entt::null;
-            lootIsBarter = false;
-        }
-        if ((shell.window == UiWindow::Inventory) && reg.valid(player)) {
-            if (const auto* nrInv = reg.try_get<game::NpcRef>(player);
-                nrInv && pool.valid(nrInv->id)) {
-                game::Inventory& pinv = pool.inventory(nrInv->id);
-                game::Equipped& peq =
-                    reg.get_or_emplace<game::Equipped>(player);
-                InvUiPolicy policy{};  // self-режим: см. [inventory.md]
-                policy.instances = &g_itemInstances;
-                policy.allowUse = true;
-
-                game::Container* boxC = nullptr;
-                game::Corpse* corpseC = nullptr;
-                game::Inventory* npcInv = nullptr;
-                InvUiSide side{};
-                game::BarterPreview bpv{};
-                std::uint16_t ownQty[game::kInvSlots]{};
-                std::uint16_t otherQty[game::kInvSlots]{};
-                std::uint16_t ownCap[game::kInvSlots]{};
-                std::uint16_t otherCap[game::kInvSlots]{};
-                game::BarterTerms bterms{};
-                std::int64_t barterCredit = 0;
-                game::NpcHandle barterMe = game::kInvalidHandle;
-                const game::Equipped* npcEq = nullptr;
-                if (lootEntity != entt::null && lootIsBarter) {
-                    // Сделка ([conversation.md]): вторая сетка — ПУЛ-СТРОКА
-                    // собеседника (его настоящая сумка), политика — deal.
-                    npcInv = &pool.inventory(convNpc);
-                    npcEq = reg.try_get<game::Equipped>(lootEntity);
-                    side.title = "БАРТЕР";
-                    side.slots = npcInv->slots;
-                    side.count = game::kInvSlots;
-                    bterms = game::barter_terms_for(
-                        static_cast<game::Faction>(pool.faction(convNpc)));
-                    if (const auto* nrb = reg.try_get<game::NpcRef>(player);
-                        nrb != nullptr && game::npc_ref_current(pool, *nrb))
-                        barterMe = game::npc_handle(nrb->id, nrb->gen);
-                    barterCredit = game::desire_debt(g_desires, pool.handle(convNpc), barterMe);
-                    bpv = game::barter_preview(pinv, &peq, *npcInv, npcEq, barterOffer,
-                                               bterms, barterCredit);
-                    for (int i = 0; i < game::kInvSlots; ++i) {
-                        ownQty[i] = game::barter_offered(barterOffer, game::BarterSide::Own,
-                                                         pinv, &peq, i);
-                        otherQty[i] = game::barter_offered(barterOffer, game::BarterSide::Their,
-                                                           *npcInv, npcEq, i);
-                        ownCap[i] = game::barter_cap(pinv, &peq, i);
-                        otherCap[i] = game::barter_cap(*npcInv, npcEq, i);
-                    }
-                    if (!bpv.anyMarked && barterCredit > 0) {
-                        std::snprintf(dealLine, sizeof dealLine,
-                                      "должен тебе %lld руб — отметь, что берёшь в счёт долга",
-                                      static_cast<long long>(barterCredit));
-                    } else if (!bpv.anyMarked) {
-                        std::snprintf(dealLine, sizeof dealLine,
-                                      "отметь, что берёшь и что даёшь");
-                    } else if (!bpv.covered) {
-                        std::snprintf(
-                            dealLine, sizeof dealLine,
-                            "ВЗЯТЬ %lld | ДАТЬ %lld | не хватает %lld руб — добавь на весы",
-                            static_cast<long long>(bpv.takeCost),
-                            static_cast<long long>(bpv.givePay),
-                            static_cast<long long>(bpv.cash));
-                    } else if (bpv.creditUsed > 0) {
-                        std::snprintf(
-                            dealLine, sizeof dealLine,
-                            "ВЗЯТЬ %lld | ДАТЬ %lld | в счёт долга %lld из %lld — "
-                            "T подписать",
-                            static_cast<long long>(bpv.takeCost),
-                            static_cast<long long>(bpv.givePay),
-                            static_cast<long long>(bpv.creditUsed),
-                            static_cast<long long>(barterCredit));
-                    } else if (bpv.cash < 0) {
-                        std::snprintf(
-                            dealLine, sizeof dealLine,
-                            "ВЗЯТЬ %lld | ДАТЬ %lld | переплата %lld руб, сдачи нет — "
-                            "T подписать",
-                            static_cast<long long>(bpv.takeCost),
-                            static_cast<long long>(bpv.givePay),
-                            static_cast<long long>(-bpv.cash));
-                    } else {
-                        std::snprintf(
-                            dealLine, sizeof dealLine,
-                            "ВЗЯТЬ %lld | ДАТЬ %lld — T подписать",
-                            static_cast<long long>(bpv.takeCost),
-                            static_cast<long long>(bpv.givePay));
-                    }
-                    policy.deal = true;
-                    policy.ownQty = ownQty;
-                    policy.otherQty = otherQty;
-                    policy.ownCap = ownCap;
-                    policy.otherCap = otherCap;
-                    policy.dealLine = dealLine;
-                    policy.dealOk = bpv.ok;
-                } else if (lootEntity != entt::null) {
-                    if (lootIsCorpse) {
-                        corpseC = reg.try_get<game::Corpse>(lootEntity);
-                        boxC = reg.try_get<game::Container>(lootEntity);
-                        if (boxC) {
-                            side.title = "ТРУП";
-                            side.slots = boxC->inv.slots;
-                            side.count = game::kInvSlots;
-                        }
-                    } else {
-                        boxC = reg.try_get<game::Container>(lootEntity);
-                        if (boxC) {
-                            side.title = game::container_def(
-                                static_cast<game::ContainerKind>(boxC->kind)).title;
-                            side.slots = boxC->inv.slots;
-                            side.count = game::kInvSlots;
-                        }
-                    }
-                }
-                const bool twoSided = side.slots != nullptr;
-                if (twoSided) policy.title = lootIsBarter ? "СДЕЛКА" : "ОБЫСК";
-
-                auto take_box_slot = [&](int i, std::int32_t want) {
-                    if (!boxC || want <= 0) return;
-                    const game::ItemId it = boxC->inv.slots[i].item;
-                    if (!game::item_valid(it)) return;
-                    const std::uint16_t moved = game::container_take_slot(
-                        reg, lootEntity, pinv, i,
-                        static_cast<std::uint16_t>(want < kWholeStack ? want : kWholeStack),
-                        &bus);
-                    // Ценность руками считает carried (живой инвентарь).
-                    containerTake += game::item_def(it).value * moved;
-                };
-                auto publish_rob_if_owned = [&](std::int32_t takenBefore) {
-                    if (containerTake == takenBefore) return; // ничего не взято
-                    if (!reg.valid(player)) return;
-                    const vec3 pp = reg.get<Transform>(player).pos;
-                    const game::RoomId rid = game::room_at(
-                        floorRooms, static_cast<int>(pp.x / kCellSize),
-                        static_cast<int>(pp.y / kCellSize),
-                        static_cast<int>(pp.z / kCellSize));
-                    const std::uint16_t roomOwner = floorRooms.room_owner(rid);
-                    if (roomOwner == 0) return; // ничья
-                    if (const auto* pref = reg.try_get<game::NpcRef>(player);
-                        pref != nullptr && pool.valid(pref->id) &&
-                        roomOwner <= game::kSocietyCount &&
-                        pool.faction(pref->id) + 1u == roomOwner)
-                        return;
-                    game::deed_publish(bus, game::kVerbRob, player,
-                                       game::kInvalidHandle, pp, simTick);
-                };
-                // Пустая цель помечается ПОСЛЕ мутаций: opened — память карты
-                // «здесь уже был» ([container.h]), searched — её труп-близнец.
-                auto mark_if_empty = [&]() {
-                    if (boxC && boxC->inv.empty()) {
-                        if (corpseC) corpseC->searched = true;
-                        else boxC->opened = true;
-                    }
-                };
-
-                InvUiRequest r = inventory_ui_draw(
-                    invUi, policy, pinv, &peq,
-                    game::inventory_mass_g(pinv),
-                    game::carry_capacity_g(
-                        game::body_quantity(reg, player, game::Quantity::Carry, simTick)),
-                    twoSided ? &side : nullptr);
-                if (lootIsBarter && npcInv && consoleCtx.dealVerb != game::DealVerb::None) {
-                    const game::DealVerb dv = consoleCtx.dealVerb;
-                    consoleCtx.dealVerb = game::DealVerb::None;
-                    if (dv == game::DealVerb::Sign) {
-                        r = {InvUiRequest::Kind::Commit};
-                    } else {
-                        const bool their = dv == game::DealVerb::Take;
-                        const game::BarterSide sd =
-                            their ? game::BarterSide::Their : game::BarterSide::Own;
-                        const game::Inventory& from = their ? *npcInv : pinv;
-                        const game::Equipped* fromEq = their ? npcEq : &peq;
-                        std::int32_t left = consoleCtx.dealN;
-                        for (int k = 0; k < game::kInvSlots && left != 0; ++k) {
-                            const int i = left > 0 ? k : game::kInvSlots - 1 - k;
-                            if (!game::item_valid(from.slots[i].item) ||
-                                game::item_row(from.slots[i].item) !=
-                                    game::item_row(consoleCtx.dealItem))
-                                continue;
-                            const std::int32_t was =
-                                game::barter_offered(barterOffer, sd, from, fromEq, i);
-                            left -= game::barter_offer_step(barterOffer, sd, from, fromEq, i,
-                                                            left) -
-                                    was;
-                        }
-                        std::fprintf(stderr, "[торг] t=%llu весы консолью: %s %s %+d, сдвинуто %+d\n",
-                                     static_cast<unsigned long long>(simTick),
-                                     their ? "его" : "своё",
-                                     game::item_name(consoleCtx.dealItem), consoleCtx.dealN,
-                                     consoleCtx.dealN - left);
-                    }
-                }
-                switch (r.kind) {
-                    case InvUiRequest::Kind::Offer: {
-                        if (!lootIsBarter || !npcInv || r.slot >= game::kInvSlots) break;
-                        const game::BarterSide sd =
-                            r.other ? game::BarterSide::Their : game::BarterSide::Own;
-                        const game::Inventory& from = r.other ? *npcInv : pinv;
-                        const game::Equipped* fromEq = r.other ? npcEq : &peq;
-                        const std::uint16_t n =
-                            game::barter_offer_step(barterOffer, sd, from, fromEq, r.slot, r.n);
-                        const std::uint16_t cap = game::barter_cap(from, fromEq, r.slot);
-                        std::fprintf(stderr, "[торг] t=%llu весы: %s %s %u/%u%s\n",
-                                     static_cast<unsigned long long>(simTick),
-                                     r.other ? "его" : "своё",
-                                     game::item_valid(from.slots[r.slot].item)
-                                         ? game::item_name(from.slots[r.slot].item)
-                                         : "пусто",
-                                     n, cap,
-                                     cap < from.slots[r.slot].count ? ", надетое не идёт" : "");
-                        break;
-                    }
-                    case InvUiRequest::Kind::Commit: {
-                        if (!lootIsBarter || !npcInv) break;
-                        pendingBarter.offer = barterOffer;
-                        pendingBarter.terms = bterms;
-                        pendingBarter.credit = barterCredit;
-                        pendingBarter.partner = lootEntity;
-                        pendingBarter.theirId = convNpc;
-                        pendingBarter.armed = true;
-                        break;
-                    }
-                    case InvUiRequest::Kind::Take: {
-                        const std::int32_t before = containerTake;
-                        if (boxC && r.slot < game::kInvSlots)
-                            take_box_slot(r.slot, r.n);
-                        publish_rob_if_owned(before);
-                        mark_if_empty();
-                        game::sync_armour(reg, pool, player);
-                        break;
-                    }
-                    case InvUiRequest::Kind::TakeAll: {
-                        const std::int32_t before = containerTake;
-                        for (int i = 0; i < game::kInvSlots; ++i)
-                            take_box_slot(i, kWholeStack);
-                        publish_rob_if_owned(before);
-                        mark_if_empty();
-                        game::sync_armour(reg, pool, player);
-                        break;
-                    }
-                    case InvUiRequest::Kind::Give: {
-                        game::ItemSlot& s = pinv.slots[r.slot];
-                        if (!game::item_valid(s.item) || s.count == 0) break;
-                        if (boxC && r.n > 0 &&
-                            game::container_put(reg, lootEntity, s,
-                                                static_cast<std::uint16_t>(
-                                                    r.n < kWholeStack ? r.n : kWholeStack),
-                                                &bus) > 0)
-                            game::sync_armour(reg, pool, player);
-                        break;
-                    }
-                    case InvUiRequest::Kind::Equip: {
-                        bool handBusy = false;
-                        if (game::hand_accepts(r.eqSlot)) {
-                            const std::uint8_t h =
-                                r.eqSlot == game::hand_slot(true) ? 1u : 0u;
-                            for (auto ce : reg.view<CarriedBy>()) {
-                                const auto& cb = reg.get<CarriedBy>(ce);
-                                if (cb.carrier == player && cb.hand == h)
-                                    handBusy = true;
-                            }
-                        }
-                        if (!handBusy &&
-                            (game::hand_accepts(r.eqSlot)
-                                 ? game::equip_hand(
-                                       pinv, peq, r.slot,
-                                       r.eqSlot == game::hand_slot(true))
-                                 : game::equip_item(pinv, peq, r.slot)))
-                            game::sync_armour(reg, pool, player);
-                        break;
-                    }
-                    case InvUiRequest::Kind::Unequip:
-                        game::unequip_slot(peq, r.eqSlot);
-                        game::sync_armour(reg, pool, player);
-                        break;
-                    case InvUiRequest::Kind::Drop: {
-                        game::ItemSlot& s = pinv.slots[r.slot];
-                        if (s.item != game::kInvalidItem && s.count > 0) {
-                            const vec3 at = reg.get<Transform>(player).pos;
-                            game::spawn_pickup(reg, activeLayer, at, s.item, 1,
-                                               s.charge);
-                            if (--s.count == 0) s = game::ItemSlot{};
-                            game::sync_armour(reg, pool, player);
-                        }
-                        break;
-                    }
-                    case InvUiRequest::Kind::Repair: {
-                        pendingRepairSlot = r.slot;
-                        pendingRepairStation = craft_station_under_aim();
-                        break;
-                    }
-                    case InvUiRequest::Kind::Use:
-                        if (r.slot < game::kInvSlots &&
-                            pinv.slots[r.slot].item != game::kInvalidItem)
-                            useItemWanted = pinv.slots[r.slot].item;
-                        break;
-                    default:
-                        break;
-                }
-            }
-        }
-
-        if (consoleCtx.dealVerb != game::DealVerb::None) {
-            consoleCtx.dealVerb = game::DealVerb::None;
-            std::fprintf(stderr, "[торг] t=%llu deal: окно сделки не открыто — заявка снята\n",
-                         static_cast<unsigned long long>(simTick));
-        }
-        if (consoleCtx.requestFloor != game::ConsoleContext::kNoRequest) {
-            pendingTeleport = consoleCtx.requestFloor;
-            pendingLandHub = consoleCtx.requestLandHub;
-            consoleCtx.requestFloor = game::ConsoleContext::kNoRequest;
-            consoleCtx.requestLandHub = -1;
-        }
-
-        if ((shell.window == UiWindow::Craft) && reg.valid(player)) {
-            const game::InteractId bench = craft_station_under_aim();
-            if (bench == game::interact_row("terminal")) {
-                ImGui::SetNextWindowPos(ImVec2(14.0f, 14.0f), ImGuiCond_Always);
-                ImGui::Begin("##term_mode", nullptr,
-                             ImGuiWindowFlags_NoTitleBar |
-                                 ImGuiWindowFlags_AlwaysAutoResize |
-                                 ImGuiWindowFlags_NoSavedSettings);
-                if (ImGui::Button(terminalTab == 0 ? "[ СБОРКА ]" : "  СБОРКА  "))
-                    terminalTab = 0;
-                ImGui::SameLine();
-                if (ImGui::Button(terminalTab == 1 ? "[ ХРУЩНЕТ ]" : "  ХРУЩНЕТ  "))
-                    terminalTab = 1;
-                ImGui::End();
-            } else {
-                terminalTab = 0;
-            }
-
-            if (const auto* nrk = reg.try_get<game::NpcRef>(player)) {
-                if (pool.valid(nrk->id)) {
-                    bool craftOpen = true;
-                    if (bench == game::interact_row("terminal") && terminalTab == 1) {
-                        const BloknetLiveSnap bsnap = make_bloknet_snap();
-                        draw_bloknet_ui(&craftOpen, bloknetUi, bsnap);
-                    } else {
-                        const game::Equipped* ceq = reg.try_get<game::Equipped>(player);
-                        const CraftUiRequest crq = draw_crafting_window_ui(
-                            &craftOpen, crafting, pool.inventory(nrk->id), ceq, bench);
-                        if (crq.kind != CraftUiRequest::Kind::None &&
-                            pendingCraftReq.kind == CraftUiRequest::Kind::None) {
-                            pendingCraftReq = crq;
-                        }
-                    }
-                    if (!craftOpen) {
-                        shell.close_window();
-                        if (shell.playing() && !showConsole && !showBloknet)
-                            sync_mouse_capture(true);
-                    }
-                }
-            }
-        }
-
-        if (shell.window == UiWindow::Journal && reg.valid(player)) {
-            journalRows.clear();
-            const auto* nrj = reg.try_get<game::NpcRef>(player);
-            if (nrj != nullptr && game::npc_ref_current(pool, *nrj)) {
-                const game::NpcHandle me = game::npc_handle(nrj->id, nrj->gen);
-                for (const game::Desire& d : g_desires.rows) {
-                    if (d.executor != me || (d.amount == 0 && d.debt == 0) ||
-                        !pool.handle_valid(d.customer))
-                        continue;
-                    const game::NpcId cid = game::npc_handle_id(d.customer);
-                    const game::ItemId want = game::item_of_row(d.target.id);
-                    JournalRow r;
-                    npc_title(pool, cid, r.who, sizeof r.who);
-                    r.want = game::item_name(want);
-                    r.floor = pool.floor(cid);
-                    r.ageMin = static_cast<std::uint32_t>(
-                        (simTick - d.since) / (static_cast<std::uint64_t>(kSimHz) * 60u));
-                    r.have = game::inventory_count(pool.inventory(nrj->id), want);
-                    r.amount = d.amount;
-                    r.debt = d.debt;
-                    journalRows.push_back(r);
-                }
-            }
-            if (!journal_ui_draw(journalRows.data(), journalRows.size())) {
-                shell.close_window();
-                if (shell.playing() && !showConsole) sync_mouse_capture(true);
-            }
-        }
-
-        if ((shell.window == UiWindow::Elevator) && reg.valid(player)) {
-            const Transform& et = reg.get<Transform>(player);
-            const int ecx = wrap_macro(static_cast<int>(et.pos.x / kCellSize));
-            const int ecy = wrap_macro(static_cast<int>(et.pos.y / kCellSize));
-            const int shaft = game::fast_hub_near(ecx, ecy);
-            ImGui::SetNextWindowSize(ImVec2(360, 0), ImGuiCond_FirstUseEver);
-            bool elevOpen = true;  // мост к bool* закрывашки окна
-            if (ImGui::Begin("ЛИФТ", &elevOpen)) {
-                if (shaft < 0) {
-                    ImGui::TextColored(crt::kDanger,
-                                       "[ВНЕ КАБИНЫ ЛИФТА]");
-                    ImGui::TextWrapped(
-                        "Встаньте в кабину лифта — 4 лифта на узлах 2x2 "
-                        "(каждый второй узел решётки), одинаково на каждом "
-                        "этаже.");
-                } else {
-                    ImGui::Text("ЛИФТ %d  |  ЭТАЖ %d", shaft, currentFloor);
-                    const int cabin = game::fast_hub_at(ecx, ecy);
-                    if (cabin < 0)
-                        ImGui::TextColored(
-                            crt::kAmber,
-                            "[ПРОЁМ ЗАНЯТ] войдите в кабину — двери не "
-                            "закроются");
-                    if (cabin >= 0) fastTravel.unlock(currentFloor);
-                    bool cabinPower = true;
-                    if (cabin >= 0 && activeLayer != kInvalidLayer) {
-                        const game::CabinCell curCabin = game::ride_from_cell(
-                            reg, player, cabin, lift_cabin_coord(currentFloor, cabin),
-                            steer_frame_of(&stack.layer(activeLayer).gravity()));
-                        cabinPower = game::elevator_cabin_powered(
-                            nav.network(), curCabin, simTick);
-                        if (!cabinPower)
-                            ImGui::TextColored(
-                                crt::kDanger,
-                                "Лифт обесточен — проверьте щиток");
-                    }
-                    ImGui::Separator();
-                    refresh_console_ctx();
-                    ImGui::BeginDisabled(cabin < 0 || !cabinPower);
-                    if (ImGui::Button("ВНИЗ", ImVec2(-FLT_MIN, 0))) {
-                        const int dst =
-                            game::next_labelled_floor(registry, currentFloor, -1);
-                        if (cabin >= 0 && dst != currentFloor) {
-                            if (start_lift_ride(dst, cabin, /*deferFallback=*/true)) {
-                                shell.close_window();
-                                if (shell.playing() && !showConsole)
-                                    sync_mouse_capture(true);
-                            }
-                        }
-                    }
-                    if (ImGui::Button("ВВЕРХ", ImVec2(-FLT_MIN, 0))) {
-                        const int dst =
-                            game::next_labelled_floor(registry, currentFloor, +1);
-                        if (cabin >= 0 && dst != currentFloor) {
-                            if (start_lift_ride(dst, cabin, /*deferFallback=*/true)) {
-                                shell.close_window();
-                                if (shell.playing() && !showConsole)
-                                    sync_mouse_capture(true);
-                            }
-                        }
-                    }
-                    ImGui::EndDisabled();
-                    ImGui::Separator();
-                    ImGui::TextUnformatted("БЫСТРЫЙ ПЕРЕХОД");
-                    int offered = 0;
-                    for (int f = game::kMinFloor; f <= game::kMaxFloor; ++f) {
-                        if (f == currentFloor) continue;
-                        if (!fastTravel.unlocked(f)) continue;
-                        if (registry.module_at(f) == game::kInvalidModule) continue;
-                        char row[64];
-                        std::snprintf(row, sizeof row, "ЭТАЖ %d##ft%d", f, f);
-                        if (ImGui::Button(row, ImVec2(-FLT_MIN, 0))) {
-                            int hub = -1;
-                            if (game::fast_travel_gate(fastTravel, registry,
-                                                       currentFloor, f, ecx,
-                                                       ecy, &hub) ==
-                                game::FastTravelGate::Ok) {
-                                fastTravel.unlock(currentFloor);
-                                if (start_lift_ride(f, hub, /*deferFallback=*/true)) {
-                                    shell.close_window();
-                                    if (shell.playing() && !showConsole)
-                                        sync_mouse_capture(true);
-                                }
-                            }
-                        }
-                        ++offered;
-                    }
-                    if (offered == 0)
-                        ImGui::TextDisabled("нет открытых этажей — доберитесь пешком");
-                }
-            }
-            ImGui::End();
-            if (!elevOpen) {
-                shell.close_window();
-                if (shell.playing() && !showConsole)
-                    sync_mouse_capture(true);
-            }
-        }
-
-        if (shell.window == UiWindow::Teller) {
-            const auto* nrb = reg.valid(player) ? reg.try_get<game::NpcRef>(player)
-                                                : nullptr;
-            bool tellerValid = reg.valid(tellerEntity) && nrb != nullptr &&
-                               pool.valid(nrb->id) &&
-                               reg.all_of<Transform>(tellerEntity);
-            if (tellerValid) {
-                const vec3 pp = reg.get<Transform>(player).pos;
-                const vec3 tp = reg.get<Transform>(tellerEntity).pos;
-                const float dx = wrap_delta_f(pp.x, tp.x, kWorldExtent);
-                const float dy = wrap_delta_f(pp.y, tp.y, kWorldExtent);
-                const float dz = wrap_delta_f(pp.z, tp.z, kWorldExtent);
-                const float reach = game::body_reach(pool.height_mm(nrb->id)) + 1.0f;
-                tellerValid = dx * dx + dy * dy + dz * dz <= reach * reach;
-            }
-            if (!tellerValid) {
-                tellerEntity = entt::null;
-                shell.close_window();
-                sync_mouse_capture(shell.playing() && !showConsole);
-            } else {
-                game::Inventory& binv = pool.inventory(nrb->id);
-                std::int32_t& account = pool.account(nrb->id);
-                const std::int64_t cash = game::inventory_money(binv);
-                const auto* ia = reg.try_get<game::Interactable>(tellerEntity);
-                const TellerUiRequest br = teller_ui_draw(
-                    account, cash,
-                    ia != nullptr ? game::interact_def(ia->row).prompt : "");
-                if (br.depositAll || br.withdraw) pendingTeller = br;
-                if (br.close) {
-                    tellerEntity = entt::null;
-                    shell.close_window();
-                    sync_mouse_capture(shell.playing() && !showConsole);
-                }
-            }
-        }
-
-        if (shell.window == UiWindow::Conversation) {
-            // Собеседник обязан быть жив, телесен и в досягаемости — каждый
-            // кадр, не только при открытии: он может умереть или уйти.
-            bool convValid = reg.valid(convEntity) && pool.valid(convNpc) &&
-                             pool.alive(convNpc) && reg.valid(player);
-            if (convValid) {
-                const vec3 pp = reg.get<Transform>(player).pos;
-                const vec3 np = reg.get<Transform>(convEntity).pos;
-                const float dx = wrap_delta_f(pp.x, np.x, kWorldExtent);
-                const float dy = wrap_delta_f(pp.y, np.y, kWorldExtent);
-                const float dz = wrap_delta_f(pp.z, np.z, kWorldExtent);
-                const auto* convNr = reg.try_get<game::NpcRef>(player);
-                const float reach =
-                    game::body_reach(convNr ? pool.height_mm(convNr->id) : 0) +
-                    1.0f;
-                convValid = dx * dx + dy * dy + dz * dz <= reach * reach;
-            }
-            if (!convValid) {
-                shell.close_window();
-                sync_mouse_capture(shell.playing() && !showConsole);
-            } else {
-                const game::ConvContext cctx = conv_ctx();
-                game::ConvOption opts[game::kConvMaxOptions];
-                const std::size_t nOpts =
-                    game::conv_options(cctx, convState, opts, game::kConvMaxOptions);
-                char header[128];
-                npc_title(pool, convNpc, header, sizeof header);
-                const ConvUiRequest cr = conversation_ui_draw(
-                    convUi, header, convLine[0] ? convLine : nullptr, opts,
-                    nOpts);
-                if (cr.option >= 0) convAnswerWanted = cr.option;
-                if (cr.wantClose) {
-                    shell.close_window();
-                    sync_mouse_capture(shell.playing() && !showConsole);
-                }
-            }
-        }
-
-        if (shell.screen == AppScreen::Intro) {
-            ImGuiIO& io = ImGui::GetIO();
-            ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
-            ImGui::SetNextWindowSize(io.DisplaySize, ImGuiCond_Always);
-            ImGui::Begin("##intro", nullptr,
-                         ImGuiWindowFlags_NoDecoration |
-                             ImGuiWindowFlags_NoBackground |
-                             ImGuiWindowFlags_NoInputs);
-            ImDrawList* idl = ImGui::GetWindowDrawList();
-            idl->AddRectFilled(ImVec2(0, 0), io.DisplaySize,
-                               crt::kBackdropU32);
-            // Пиксельная сборка «TENEVIK GAMES» ([intro_ui.h]) — палитра
-            // красный/оранжевый/зелёный, у каждой клетки свой темп.
-            const bool assembled = introFx.step_draw(
-                idl, io.DisplaySize.x, io.DisplaySize.y, io.DeltaTime);
-            const float cx = io.DisplaySize.x * 0.5f;
-            if (assembled) {
-                const char* sub = "экспериментальные независимые игры";
-                const ImVec2 ss = ImGui::CalcTextSize(sub);
-                idl->AddText(ImVec2(cx - ss.x * 0.5f, io.DisplaySize.y * 0.68f),
-                             crt::kPhosphorDimU32, sub);
-                static std::uint32_t introBlink = 0;
-                if (((introBlink++) / 45u) % 2u == 0u) {
-                    const char* hint = "[ нажмите любую клавишу ]";
-                    const ImVec2 hs = ImGui::CalcTextSize(hint);
-                    idl->AddText(
-                        ImVec2(cx - hs.x * 0.5f, io.DisplaySize.y * 0.74f),
-                        crt::kPhosphorHintU32, hint);
-                }
-            }
-            ImGui::End();
-        }
-        if (shell.screen == AppScreen::Menu) {
-            ImGuiIO& io = ImGui::GetIO();
-            ImDrawList* mdl = ImGui::GetBackgroundDrawList();
-            mdl->AddRectFilled(ImVec2(0, 0), io.DisplaySize,
-                               crt::kBackdropU32);
-            introFx.step_draw(mdl, io.DisplaySize.x, io.DisplaySize.y,
-                              io.DeltaTime);
-            ImGui::SetNextWindowPos(
-                ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
-                ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-            ImGui::Begin("##mainmenu", nullptr,
-                         ImGuiWindowFlags_AlwaysAutoResize |
-                             ImGuiWindowFlags_NoCollapse |
-                             ImGuiWindowFlags_NoMove |
-                             ImGuiWindowFlags_NoTitleBar |
-                             ImGuiWindowFlags_NoSavedSettings);
-            const ImVec2 btn(240.0f, 0.0f);
-            if (shell.menuPage == 0) {
-                // Титул теперь пиксельный, из клеток заставки ([intro_ui.h])
-                // — ASCII-дубль в окне меню снят.
-                ImGui::Separator();
-                if (ImGui::Button("Новая игра", btn)) shell.menuPage = 2;
-                if (ImGui::Button("Загрузить", btn)) shell.menuPage = 1;
-                if (ImGui::Button("Управление", btn)) {
-                    shell.menuPage = 3;
-                    shell.settingsTab = "controls";
-                }
-                if (ImGui::Button("Настройки", btn)) {
-                    shell.menuPage = 3;
-                    shell.settingsTab = nullptr;
-                }
-                ImGui::Spacing();
-                if (ImGui::Button("Выход", btn)) running = false;
-            } else if (shell.menuPage == 1) {
-                ImGui::TextUnformatted("Загрузить");
-                ImGui::Separator();
-                bool any = false;
-                for (int s = 1; s <= kMaxSaveSlots; ++s) {
-                    if (!slot_occupied(s)) continue;
-                    any = true;
-                    char label[32];
-                    std::snprintf(label, sizeof label, "Слот %d", s);
-                    if (ImGui::Button(label, btn)) {
-                        floorIo.saveSlot = s;
-                        loadWanted = true;
-                    }
-                }
-                if (!any) ImGui::TextUnformatted("(сейвов пока нет)");
-                if (saveLine[0])
-                    ImGui::TextColored(crt::kDanger, "%s",
-                                       saveLine);
-                ImGui::Spacing();
-                if (ImGui::Button("Назад", btn)) shell.menuPage = 0;
-            } else if (shell.menuPage == 2) {
-                ImGui::TextUnformatted("Новая игра — выбери слот");
-                ImGui::Separator();
-                for (int s = 1; s <= kMaxSaveSlots; ++s) {
-                    char label[64];
-                    std::snprintf(label, sizeof label, "Слот %d%s", s,
-                                  slot_occupied(s) ? "  (перезапись)" : "");
-                    if (ImGui::Button(label, btn)) {
-                        floorIo.saveSlot = s;
-                        newRunWanted = true;
-                        newRunWipeSlot = true;
-                        newRunEnterPlaying = true;
-                        newRunRetargetIntro = false;
-                    }
-                }
-                ImGui::Spacing();
-                if (ImGui::Button("Назад", btn)) shell.menuPage = 0;
-            } else {
-                ImGui::TextUnformatted("НАСТРОЙКИ");
-                ImGui::Separator();
-                // ТО ЖЕ окно вкладок, что в паузе ([settings_ui.h]) — один
-                // код, два входа; заглушка «settings придут» снята.
-                draw_settings_page();
-                ImGui::Spacing();
-                if (ImGui::Button("Назад", btn)) {
-                    shell.menuPage = 0;
-                    shell.settingsTab = nullptr;
-                    rebindCapture = -1;
-                }
-            }
-            ImGui::End();
-
-            // U2.2: компактная CRT-памятка первых действий под главным меню.
-            if (shell.menuPage == 0 && io.DisplaySize.y >= 580.0f) {
-                ImGui::SetNextWindowPos(
-                    ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y - 20.0f),
-                    ImGuiCond_Always, ImVec2(0.5f, 1.0f));
-                ImGui::Begin("##menu_hints", nullptr,
-                             ImGuiWindowFlags_AlwaysAutoResize |
-                                 ImGuiWindowFlags_NoCollapse |
-                                 ImGuiWindowFlags_NoMove |
-                                 ImGuiWindowFlags_NoTitleBar |
-                                 ImGuiWindowFlags_NoSavedSettings |
-                                 ImGuiWindowFlags_NoInputs);
-                ImGui::TextColored(crt::kPhosphor,
-                                   "ПАМЯТКА ОПЕРАТОРА // ПЕРВЫЕ ДЕЙСТВИЯ");
-                ImGui::Separator();
-                if (ImGui::BeginTable("##hint_rows", 2,
-                                      ImGuiTableFlags_SizingFixedFit)) {
-                    auto hint_row = [](const char* keys, const char* desc) {
-                        ImGui::TableNextRow();
-                        ImGui::TableSetColumnIndex(0);
-                        ImGui::TextColored(crt::kAmber, "%s", keys);
-                        ImGui::TableSetColumnIndex(1);
-                        ImGui::TextUnformatted(desc);
-                    };
-                    char moveBuf[64], lookBuf[48], actBuf[48], invBuf[48],
-                        conBuf[48], saveBuf[48];
-                    std::snprintf(moveBuf, sizeof moveBuf, "[%s/%s/%s/%s] + [%s]",
-                                  bind_key("move_fwd"), bind_key("move_left"),
-                                  bind_key("move_back"), bind_key("move_right"),
-                                  bind_key("jump"));
-                    std::snprintf(lookBuf, sizeof lookBuf, "Мышь / [%s]",
-                                  bind_key("mouselook"));
-                    std::snprintf(actBuf, sizeof actBuf, "[%s]",
-                                  bind_key("interact"));
-                    std::snprintf(invBuf, sizeof invBuf, "[%s] / [%s]",
-                                  bind_key("inventory"), bind_key("relief"));
-                    std::snprintf(conBuf, sizeof conBuf, "[%s]",
-                                  bind_key("console"));
-                    std::snprintf(saveBuf, sizeof saveBuf, "[%s] / [%s] / [%s]",
-                                  bind_key("save"), bind_key("load"),
-                                  bind_key("menu"));
-                    hint_row(moveBuf, "Движение и прыжок");
-                    hint_row(lookBuf, "Обзор / переключение курсора");
-                    hint_row(actBuf,
-                             "Взаимодействие (двери, ящики, NPC, мебель, лифт)");
-                    hint_row(invBuf, "Инвентарь / облегчение");
-                    hint_row("Лифт 2x2",
-                             "Зайдите в кабину и нажмите действие на панели "
-                             "(или ft в консоли)");
-                    hint_row(conBuf, "Служебная консоль (команды help, fly, ft)");
-                    hint_row(saveBuf, "Сохранение / загрузка / пауза");
-                    ImGui::EndTable();
-                }
-                ImGui::End();
-            }
-        }
-
-        if (shell.screen == AppScreen::Pause) {
-            ImGuiIO& io = ImGui::GetIO();
-            ImGui::SetNextWindowPos(
-                ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
-                ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-            ImGui::Begin("Menu", nullptr,
-                         ImGuiWindowFlags_AlwaysAutoResize |
-                             ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove |
-                             ImGuiWindowFlags_NoTitleBar |
-                             ImGuiWindowFlags_NoSavedSettings);
-            const ImVec2 btn(220.0f, 0.0f);
-            if (shell.menuPage == 0) {
-                ImGui::TextUnformatted("ПАУЗА");
-                ImGui::Separator();
-                struct MenuItem {
-                    const char* label;
-                    const char* command; // a console row — the menu adds nothing
-                };
-                static constexpr MenuItem kItems[] = {
-                    {"Продолжить", "menu"},
-                    {"Сохранить", "save"},
-                    {"Загрузить", "load"},
-                };
-                refresh_console_ctx();
-                for (const MenuItem& item : kItems)
-                    if (ImGui::Button(item.label, btn)) exec_command(item.command);
-                if (ImGui::Button("Управление", btn)) {
-                    shell.menuPage = 3;
-                    shell.settingsTab = "controls";
-                }
-                if (ImGui::Button("Настройки", btn)) {
-                    shell.menuPage = 3;
-                    shell.settingsTab = nullptr;
-                }
-                ImGui::Spacing();
-                if (ImGui::Button("В главное меню", btn))
-                    pauseMenuReturnWanted = true;
-                if (ImGui::Button("Выйти", btn)) exec_command("quit");
-            } else {
-                ImGui::TextUnformatted("НАСТРОЙКИ");
-                ImGui::Separator();
-                draw_settings_page();
-                ImGui::Spacing();
-                if (ImGui::Button("Назад", btn)) {
-                    shell.menuPage = 0;
-                    shell.settingsTab = nullptr;
-                    rebindCapture = -1;
-                }
-            }
-            ImGui::End();
-        }
-
-        // U2.3: экран «РАН ОКОНЧЕН» со сводкой RunLedger и кнопками перезапуска.
-        if (shell.screen == AppScreen::RunOver) {
-            shell.death.hasSavedRun = slot_occupied(floorIo.saveSlot);
-            const DeathScreenAction da = draw_death_screen_ui(shell, saveLine);
-            if (da == DeathScreenAction::ContinueFromSave) {
-                loadWanted = true;
-            } else if (da == DeathScreenAction::NewRun) {
-                newRunWanted = true;
-                newRunWipeSlot = true;
-                newRunEnterPlaying = true;
-                newRunRetargetIntro = false;
-            } else if (da == DeathScreenAction::MainMenu) {
-                newRunWanted = true;
-                newRunWipeSlot = false;
-                newRunEnterPlaying = false;
-                newRunRetargetIntro = true;
-            }
+            struct UiDispatchCb {
+                decltype(refresh_console_ctx)& refreshConsole;
+                decltype(start_lift_ride)& startLift;
+                decltype(draw_settings_page)& drawSettings;
+            } uiCb{refresh_console_ctx, start_lift_ride, draw_settings_page};
+            giga::app::GameUiDispatchCtx uiCtx{
+                reg, pool, stack, player, activeLayer, currentFloor,
+                currentSpec, simTick, frameDt, fbw, fbh, cubeMs, bodyMs,
+                kBuildKind, stereoFrame, showHud, shell, introFx, input,
+                window, running, renderer, voxelMirror, propPass, cullPass,
+                verletPass, dripEmitters, streamer, registry, nav, doors,
+                floorRooms, g_focus, samosbor, samosborCycles, samosborDamage,
+                needs, needsHpLost, meleeHits, deaths, kills, heardMobs,
+                ledger, containerTake, crafting, crafted, scrapped,
+                recipesLearned, macroSim, macroStats, relTick, chron, aiTick,
+                placeTick, noiseField, binds, rebindCapture, condView, bus,
+                g_itemInstances, g_desires, fastTravel, console, consoleCtx,
+                showConsole, consoleFocus, consoleInput, sizeof consoleInput,
+                consoleLog, consoleHistory, consoleHistPos, s_bloknetToggle,
+                showBloknet, bloknetUi, terminalTab, invUi, lootEntity,
+                lootIsCorpse, lootIsBarter, convNpc, convEntity, convLine,
+                sizeof convLine, convState, convAnswerWanted, convUi,
+                speechMem, journalRows, barterOffer, dealLine, sizeof dealLine,
+                tellerEntity, deedNote, deedNoteAt, rumourLine, speechLine,
+                speechSit, saveLine, saveLineAt, elevDiagLine, elevDiagAt,
+                pendingTeleport, pendingLandHub, useItemWanted,
+                pendingCraftReq, pendingBarter, pendingRepairSlot,
+                pendingRepairStation, pendingTeller, floorIo.saveSlot,
+                loadWanted, newRunWanted, newRunWipeSlot, newRunEnterPlaying,
+                newRunRetargetIntro, pauseMenuReturnWanted, introBlink, &uiCb,
+                [](void* u) { static_cast<UiDispatchCb*>(u)->refreshConsole(); },
+                [](void* u, int dst, int hub, bool deferFallback) -> bool {
+                    return static_cast<UiDispatchCb*>(u)->startLift(
+                        dst, hub, deferFallback);
+                },
+                [](void* u) { static_cast<UiDispatchCb*>(u)->drawSettings(); }};
+            giga::app::draw_game_ui_dispatch(uiCtx);
         }
 
         if (!doorDirty.empty()) {
@@ -9816,70 +7110,9 @@ int main(int argc, char** argv) {
                     std::fprintf(stderr, "shot: %s -> %s (floor %d, %d frames)\n",
                                  ok ? "saved" : "FAILED", shotPath, currentFloor,
                                  shotFramesSeen);
-                    if (renderer.timer.supported()) {
-                        // На тайлере (Apple) фрагменты исполняются на vkCmdEndRenderPass: скобки внутри пасса меряют пустоту
-                        constexpr bool kTiler =
-#ifdef __APPLE__
-                            true;
-#else
-                            false;
-#endif
-                        for (std::uint32_t p = 0; p < gpu::kGpuPassCount; ++p) {
-                            char mark[96] = "";
-                            if constexpr (kTiler) {
-                                if (gpu::kGpuPassRows[p].insideRenderPass)
-                                    std::snprintf(
-                                        mark, sizeof(mark),
-                                        "  [in-pass: цена = дельта raster при "
-                                        "GIGA_SKIP=%s]",
-                                        gpu::kGpuPassRows[p].skipName);
-                            }
-                            std::fprintf(
-                                stderr, "[gpu-shot] %-10s %8.3f ms  peak %8.3f%s\n",
-                                gpu::kGpuPassRows[p].name,
-                                renderer.timer.pass_ms(
-                                    static_cast<gpu::GpuPass>(p)),
-                                renderer.timer.pass_ms_max(
-                                    static_cast<gpu::GpuPass>(p)),
-                                mark);
-                        }
-                        std::fprintf(stderr,
-                                     "[gpu-shot] frame      %8.3f ms  peak %8.3f"
-                                     "  drop %u\n",
-                                     renderer.timer.frame_ms(),
-                                     renderer.timer.frame_ms_max(),
-                                     renderer.timer.dropped());
-                    }
-                    if (reg.valid(player)) {
-                        const Transform& tr = reg.get<Transform>(player);
-                        const Controller& pc = reg.get<Controller>(player);
-                        std::fprintf(stderr,
-                                     "[shot-scene] floor %d  pos %.2f %.2f %.2f"
-                                     "  yaw %.3f  pitch %.3f  ввод=%s"
-                                     "  пиксели %ux%u  vr=%d crt=%d звук=%d\n",
-                                     currentFloor, tr.pos.x, tr.pos.y, tr.pos.z,
-                                     pc.yaw, pc.pitch,
-                                     input.pinned() ? "заколочен" : "ЖИВОЙ",
-                                     renderer.swap().extent.width,
-                                     renderer.swap().extent.height,
-                                     vrMode ? 1 : 0,
-                                     renderer.crtEnabled ? 1 : 0,
-                                     // Микшер синтезирует на главном потоке:
-                                     // открытое устройство — тоже условие замера.
-                                     audioSys.is_device_open() ? 1 : 0);
-                    }
-                    if (g_wallRing && g_wallSeen >= 64) {
-                        float tmp[256];
-                        const unsigned n = g_wallSeen < 256u ? g_wallSeen : 256u;
-                        for (unsigned i = 0; i < n; ++i) tmp[i] = g_wallRing[i];
-                        std::sort(tmp, tmp + n);
-                        std::fprintf(stderr,
-                                     "[cpu-shot] wall frame median %.3f ms  p90 "
-                                     "%.3f  peak %.3f (over %u frames, "
-                                     "first frame %.1f ms excluded)\n",
-                                     tmp[n / 2], tmp[(n * 9) / 10], tmp[n - 1],
-                                     n, g_wallFirstMs);
-                    }
+                    giga::app::telemetry_shot_pre_action_report(
+                        g_prof, renderer, reg, player, input, currentFloor,
+                        vrMode, audioSys.is_device_open());
                     if (shotAction == "mag" && reg.valid(player)) {
                         const game::PlayerRanged* pr =
                             reg.try_get<game::PlayerRanged>(player);
@@ -9907,55 +7140,15 @@ int main(int argc, char** argv) {
                         std::fprintf(stderr, "[net] PROOF=RED\n");
                         exitCode = 1;
                     }
-                    std::fprintf(stderr,
-                                 "[mesh] тела: %u тел -> %u экземпляров, после "
-                                 "отсечения %u | пропы: %u, после отсечения %u\n",
-                                 bodiesCollected, propPass.dynamic_count(),
-                                 propPass.culled_count(gpu::MeshSet::Dynamic),
-                                 propPass.total_instance_count(),
-                                 propPass.culled_count(gpu::MeshSet::Static));
-                    if (renderer.timer.supported())
-                        std::fprintf(stderr,
-                                     "gpu-ms: world %.3f bodies %.3f props %.3f "
-                                     "sim %.3f hud %.3f frame %.3f  (bodies %u)\n",
-                                     renderer.timer.pass_ms(gpu::GpuPass::World),
-                                     renderer.timer.pass_ms(gpu::GpuPass::Bodies),
-                                     renderer.timer.pass_ms(gpu::GpuPass::Props),
-                                     renderer.timer.pass_ms(gpu::GpuPass::SimPhysics),
-                                     renderer.timer.pass_ms(gpu::GpuPass::Hud),
-                                     renderer.timer.frame_ms(),
-                                     propPass.dynamic_count());
-                    if (renderer.timer.supported())
-                        std::fprintf(stderr,
-                                     "gpu-ms-peak: world %.3f bodies %.3f props %.3f "
-                                     "sim %.3f hud %.3f frame %.3f  (dropped %u)\n",
-                                     renderer.timer.pass_ms_max(gpu::GpuPass::World),
-                                     renderer.timer.pass_ms_max(gpu::GpuPass::Bodies),
-                                     renderer.timer.pass_ms_max(gpu::GpuPass::Props),
-                                     renderer.timer.pass_ms_max(gpu::GpuPass::SimPhysics),
-                                     renderer.timer.pass_ms_max(gpu::GpuPass::Hud),
-                                     renderer.timer.frame_ms_max(),
-                                     renderer.timer.dropped());
-                    if (!renderer.timer.supported())
-                        std::fprintf(stderr,
-                                     "gpu-ms: n/a (no timestamps, or "
-                                     "GIGA_GPU_TIMER=0)\n");
+                    giga::app::telemetry_shot_post_action_report(
+                        renderer, propPass, bodiesCollected);
                     running = false;
                 }
             }
         }
     }
 
-    for (std::size_t i = 0; i < game::kGeomWriterCount; ++i)
-        if (g_geomStats.calls[i] != 0)
-            std::fprintf(stderr,
-                         "[geom] %s: записей %llu, клеток %llu, в неактивный "
-                         "слой %llu\n",
-                         game::kGeomWriterRows[i].name,
-                         static_cast<unsigned long long>(g_geomStats.calls[i]),
-                         static_cast<unsigned long long>(g_geomStats.cells[i]),
-                         static_cast<unsigned long long>(
-                             g_geomStats.foreign[i]));
+    giga::app::telemetry_report_geom_exit(g_prof);
     mask_churn_report(g_maskChurnFloor);
     gpu::write_device_report(device, "на выходе");
 
