@@ -43,37 +43,38 @@
 +-------------------------------------------------------------------------+
 |  ACTIVE FLOOR (128x128x128 Cells / 1024x1024x1024 Sub-Voxel Atoms)     |
 |  - Toroidal 3D wrapping on X/Y/Z axes                                   |
-|  - Destructible materials via probabilistic damage penetration          |
-|  - Samosbor waves & real-time floor geometry baking                     |
-|  - 4 elevator shafts (2x2 lattice), one ride mode: the lift             |
-|  - Floor modules under src/game/floors/ (padic #4, blame #5, khrushi #6)|
-|    declare rooms/zones via verbs & tags                                |
+|  - Destructible materials & 99 transitions (burn, acid, detach/rubble)  |
+|  - 4 live engineering domains (power / water / gas / vent via networks) |
+|  - Samosbor waves, StandField/ZoneNav baking & 4 elevator shafts (2x2)  |
+|  - Floor modules under src/game/floors/ (padic #4 [stairwell], blame #5,|
+|    khrushi #6) declare rooms/zones via tools/module_words.txt (48 words)|
 +-------------------------------------------------------------------------+
                                     | EnTT ECS Views / Zero-Alloc Ticks
                                     v
 +-------------------------------------------------------------------------+
-|  SYMMETRICAL ENTITY & PLAYER PARADIGM                                   |
-|  - Player = NPC model with a CameraTag + Controller attached to head     |
-|  - 100% Symmetrical combat, ballistics, damage, armor, and inventory    |
+|  SYMMETRICAL ENTITY & BODY-CENTRIC PARADIGM                             |
+|  - "Nothing waits for the player" — NPCs & player share the same laws   |
+|  - CameraTag = pure view anchor {fovY, eyeOffset}; Controller = 1 brain |
+|  - Symmetrical ballistics, SoundField dB/bands, body-segment equipment  |
 +-------------------------------------------------------------------------+
 ```
 
 ### 1. Active Floor Topology & Torus
 - **128³ Cell Grid:** Active floor is a $128 \times 128 \times 128$ toroidal world. `kMacroDim = 128` cells at `kCellSize = 2.0` m, so **`kWorldExtent = 256` m** — the wrap period is the METRE extent, never the cell count. (Writing 128 here is the half-period mistake `problems.md` §7 cost a month to find.)
-- **1024³ Sub-Voxel Atoms:** Each cell contains $8 \times 8 \times 8$ sub-voxel material atoms ($1024^3$ total sub-voxels per floor).
+- **1024³ Sub-Voxel Atoms:** Each cell contains $8 \times 8 \times 8$ sub-voxel material atoms ($1024^3$ total sub-voxels per floor), backed by 89 materials (`data/materials.csv`, including honest `rubble_*` variants) and 99 transitions (`data/transitions.csv`).
+- **4 Engineering Domains (`data/networks.csv`):** `power`, `water`, `gas`, and `vent` route through floors with switches, breaches, and fluid discharge (`pour_matter`).
 - **Toroidal Wrapping:** X, Y, and Z axes wrap seamlessly (`wrap_macro` / `wrap_delta`). Falling off any face re-enters from the opposite side. Level stack (W axis) does not wrap.
 
 ### 2. Macropopulation — Cold Society Simulation (Single Source of Truth)
-- **1,000,000 Cold Society NPCs:** Tracks the entire population of the Gigahrush tower (names, `RpgStats` sheet with `Str`/`Agi`/`Int` + `level`/`xp`/`psi`, inventory, relationships, home floor; perks deferred).
-- **Embodiment Sync:** When a floor loads, up to 16,000 NPCs are contextually embodied into active floor ECS entities. Upon floor transition/save, embodied state syncs back to the cold macropopulation.
+- **Up to 1,000,000 ($2^{20}$) Cold Society NPCs:** Tracks the population of the Gigahrush tower (names, `RpgStats` sheet with `Str`/`Agi`/`Int` + `level`/`xp`/`psi` + perk mask, inventory, 6-faction matrix `FactionRelations`, home floor, calendar `WorldCalendar`).
+- **Embodiment Sync:** When a floor loads, active floor NPCs are embodied into ECS entities (`BodyParts` / `Appearance` silhouettes) and synced back on save/elevator transition (`kSaveVersion = 50`, `kFloorFileVersion = 26`).
 
 ### 3. Samosbor Dynamics & Real-Time Reconfiguration
-- **Alarm & Purple Fog:** Samosbor triggers warning sirens, purple fog, and voxel transformation waves that erode geometry at sub-voxel level.
-- **Hermetic Rooms:** NPCs flee to nearest sealed living quarters.
-- **Post-Samosbor Re-Bake:** Floor geometry & $O(1)/O(N)$ navmaps are dynamically re-baked post-wave seamlessly.
+- **Alarm & Crimson/Purple Fog:** `data/anomalies.csv` drives 7 deterministic Samosbor wave kinds keyed by seed, floor, and `simTick`; sealed rooms are judged symmetrically for all bodies.
+- **StandField & ZoneNav Re-Bake:** Asynchronous `RebakeScheduler` updates voxel mirrors, light visibility, `SoundField` room tails (`absorb_e3`), `StandField`, and `ZoneNav::stand` after geometry/furniture pinning and destruction.
 
-### 4. Symmetrical Entity & Player Paradigm
-- **Player is an NPC:** The player is simply an NPC model with a `CameraTag` and `Controller` attached to its head.
+### 4. Symmetrical Entity & Camera Anchor Paradigm
+- **Camera Is Pure View, Not a Special Body (`R17`):** `CameraTag` (`{fovY, eyeOffset}` in [src/ecs/components.h](src/ecs/components.h)) is only a visual anchor attached to a body's head or flying freely. Physics, combat, sound hearing, needs, and movement treat the player body identically to any NPC; `Controller` submits `Steer` velocity requests just like AI brains.
 
 ### 5. RPG & 8-Attribute System ($2^3$ Power-of-Two Storage)
 - **Baseline (Level 0):** 8 attribute points, 1 perk point. Base HP = 100, Base Psi = 100 (`kBaseHp`/`kBasePsi`, [src/game/rpg.h](src/game/rpg.h) — the pool is symmetric with HP).
@@ -94,33 +95,32 @@
 - **Damage Types:** Piercing, Bludgeoning, Psi, Fire, Energy.
 - **Probabilistic Voxel Erosion:** Material table maps damage types to destruction probability (zero-alloc, no per-voxel HP). Auto bursts on walls chip sub-voxel paint.
 
-### 7. Inventory Grid & Equipment
-- **Grid Layout:** Fixed $8 \times 8$ inventory grid + carry weight — **64 kg + 4 kg per point of Strength** ([rpg.cpp](src/game/rpg.cpp) `carry_capacity_g`, row `str_carry` of `data/effects.csv`). Every item carries `mass_g` in whole grams, the same unit and column name props and mobs use. Overload costs pace, sleep and stealth — and, because the load joins the body's `Mass`, it also makes falls hurt and knockback shift you less, through laws that did not change ([items.md](items.md), [encumbrance.h](src/game/encumbrance.h)).
-- **Slots:** `handL` (LMB), `handR` (RMB), `armor` ([src/game/equip.h](src/game/equip.h) — two universal hand slots replaced the old Weapon/Tool split; `off` bitmask toggles active items in hands such as flashlights).
-- **Death Drops:** Dead NPCs drop inventory into floor cell containers ($128^3$).
+### 7. Inventory Grid, Craft & Body-Segment Equipment
+- **Grid & 8-Axis Craft:** Fixed $8 \times 8$ inventory grid over 471 items (`data/items.csv`), 42 craft recipes (`data/craft_recipes.csv`), 8 Qud-style material axes (`data/craft_axes.csv`), and carry weight — **64 kg + 4 kg per point of Strength** ([rpg.cpp](src/game/rpg.cpp) `carry_capacity_g`, row `str_carry` of `data/effects.csv`). Every item carries `mass_g` in whole grams, the same unit and column name props and mobs use. Overload costs pace, sleep and stealth — and, because the load joins the body's `Mass`, it also makes falls hurt and knockback shift you less ([items.md](items.md), [encumbrance.h](src/game/encumbrance.h)).
+- **Body-Segment Slots:** Equipment slots map directly to body segments in `data/prop_forms.csv` (`arm_l` / `arm_r` / `torso` … in [src/game/equip.h](src/game/equip.h); `off` bitmask toggles active items on any equipped segment such as hand lamps).
+- **Death Drops:** Dead NPCs drop inventory into floor cell containers ($128^3$) with zero item respawn.
+
+### 8. Render, 3D Assets, Acoustics & Visual QA
+- **Vulkan / MoltenVK Renderer & PBR Materials:** 37 2K PBR material sets (`data/textures.csv`, `tex_mip_skip` support for 2K/1K/512 VRAM profiles), 11 `.glb` prop/weapon models + modular humanoid segment `.glb` meshes (`assets/models/`), Soviet CRT UI (`src/render/crt_style.h`, `assets/fonts/JetBrainsMono-Regular.ttf`), and in-world terminal network **ХРУЩНЕТ // БЛОК-БОРДА** (`assets/lore/bloknet_board.tsv`).
+- **Acoustics (`SoundField` & Data-Driven Cues):** 158 audio assets (`data/sounds/` — 138 WAV world cues + 20 OGG soundscapes) routed through `data/sounds.csv`, `data/sound_cues.csv`, per-material footsteps/impacts (`materials.csv`), speed-of-sound delay, wall/corner dB attenuation, and `absorb_e3` acoustic node decay.
+- **Automated Visual QA:** Multi-scene Vulkan showcase & telemetry harness (`tools/capture_showcase.py`, see [Docs/VISUAL_QA_SHOWCASE_PROTOCOL.md](Docs/VISUAL_QA_SHOWCASE_PROTOCOL.md)).
 
 ---
 
 ## 📚 Documentation Map
 
-`AGENTS.md` states that this README orchestrates the
-per-system docs; until 2026-08-09 no such index existed here. This is it.
+`AGENTS.md` states that this README orchestrates the per-system docs.
 
-**Authority, in order.** [AGENTS.md](AGENTS.md) (hard rules, working method) →
-[CANON.md](CANON.md) (**эталон замысла, S1–S33** — всё судится относительно него, включая **S33 Лестница**: ациклический граф ступеней ядра и `src/game/` от каркаса `L0` к фракциям `L8` под гейтом `ctest ladder`)
-→ the code map `python3 tools/code_map.py` (code as it IS, derived from the include graph, never stored) → the
-per-system files below. "What's next" lives in
-[markoaudit/plans/INDEX.md](markoaudit/plans/INDEX.md),
-[NEXT_SESSION.md](NEXT_SESSION.md) and [CONTINUE.md](CONTINUE.md);
-[problems.md](problems.md) is the defect registry (§1–§90; §90 fixes the
-release-stage workflow and partner roles) and outranks any doc that disagrees
-with a measured finding — but trust its body, not its stale summary.
-(`master_prompt.md` and `Docs/MASTER_ROADMAP.md` deleted 2026-08-23 —
-superseded by CANON + plans.)
+**Authority, in order.** [AGENTS.md](AGENTS.md) (hard rules, working method, `tools/core_boundary.txt` & `tools/core_lock.txt`) →
+[CANON.md](CANON.md) (**эталон замысла, S1–S35** — всё судится относительно него, включая **S33 Лестница**: ациклический граф ступеней ядра и `src/game/` от каркаса `L0` к фракциям `L8` под гейтом `ctest ladder`, **S34 Базис**, **S35 Замок**)
+→ the live code map `python3 tools/code_map.py` (code as it IS, derived from the include graph, never stored) →
+[markoaudit/plans/core-closure.md](markoaudit/plans/core-closure.md) (the single live core queue & status tracker), [NEXT_SESSION.md](NEXT_SESSION.md), [markoaudit/plans/INDEX.md](markoaudit/plans/INDEX.md), and [CONTINUE.md](CONTINUE.md).
+[problems.md](problems.md) is the defect registry (§1–§90; §90 fixes the release-stage workflow and partner roles: Jirnyak — core, marko — release/content/assets/QA, Kodoku — audio/music).
 
-**Floor modules (`src/game/floors/`):** 3 isolated modules today — `padic` (floor #4), `blame` (floor #5), `khrushi` (floor #6, start floor), compiled behind the `GIGA_FLOOR_SELF_<name>` / `GIGA_FLOOR_SEAM` wall ([floors.md](floors.md)).
+**Floor modules (`src/game/floors/`):** 3 isolated modules today — `padic` (floor #4, stairwell / подъезд — NOT p-adic geometry), `blame` (floor #5), `khrushi` (floor #6, start floor), compiled behind `tools/module_words.txt` (`source_rules` gate `е2`).
 
-**Design specs & roadmap** — the forward-looking layer, added 2026-08-09:
+**Historical design snapshot (`2026-08-09`, ARCHIVED — DO NOT treat as current code):**
+These 20 early August files predate S33–S35, `save v50`, `networks.csv`, `StandField`, `SoundField`, and removal of `possess` — always verify claims against `src/`, `data/*.csv`, `tools/code_map.py`, and `markoaudit/plans/core-closure.md`:
 
 | Document | Scope |
 |---|---|
