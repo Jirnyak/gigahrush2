@@ -39,19 +39,34 @@ static_assert(kMaxBodies == (1u << 17) && kPropReserve == 52224,
               "правили одно число из трёх, и проза вывода выше стала ложью "
               "(CANON S11)");
 
-// Ёмкость статьи набора — по номеру набора.
 constexpr uint32_t mesh_set_cap(MeshSet set) {
     return set == MeshSet::Static ? kRootPropInstances : kMaxBodies;
 }
 
 class PropPass {
 public:
+    struct CullSpan {
+        uint32_t offset = 0;
+        uint32_t count  = 0;
+    };
+    static constexpr uint32_t kMaxCullSpans = 8u;
+
+    struct CullQuery {
+        vec4  planes[6]{};
+        vec4  absPlanes[6]{};
+        vec3  camPos{0.0f, 0.0f, 0.0f};
+        vec3  camWrapped{0.0f, 0.0f, 0.0f};
+        float fogEnd = 0.0f;
+        float period = 0.0f;
+        bool  passThrough = false;
+        bool  torusValid  = false;
+    };
+
     PropPass()  = default;
     ~PropPass() { destroy(); }
     PropPass(const PropPass&)            = delete;
     PropPass& operator=(const PropPass&) = delete;
 
-    // `pipelineLayout` is borrowed from MaterialTextures (same push-constant block).
     bool init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
               VkRenderPass renderPass, const char* shaderDir,
               VkDescriptorSet materialTexSet = VK_NULL_HANDLE);
@@ -115,6 +130,27 @@ public:
     void set_use_gpu_culling(bool enable) { useGpuCulling_ = enable; }
     bool use_gpu_culling() const { return useGpuCulling_; }
 
+    static CullQuery make_cull_query(const mat4& viewProj, const vec3& camPos,
+                                     float fogEnd, float torusPeriod,
+                                     bool passThrough) noexcept;
+    uint32_t collect_visible_spans(int range, const CullQuery& q,
+                                   CullSpan* outSpans,
+                                   uint32_t maxSpans) const noexcept;
+    static PropPass* find_for_frame(VkBuffer instBuf, VkBuffer culledBuf,
+                                    uint32_t& outFrame) noexcept;
+    int find_range_for_indirect(uint32_t frameIndex,
+                                VkBuffer indirectBuf) const noexcept;
+    int first_active_range(uint32_t frameIndex) const noexcept {
+        return frameIndex < kMaxFramesInFlight ? firstActiveRange_[frameIndex] : -1;
+    }
+    int last_active_range(uint32_t frameIndex) const noexcept {
+        return frameIndex < kMaxFramesInFlight ? lastActiveRange_[frameIndex] : -1;
+    }
+    void mark_range_culled_empty(uint32_t frameIndex, int range) noexcept {
+        if (frameIndex < kMaxFramesInFlight && range >= 0 && range < kMeshRangeCount)
+            rangeCulledEmpty_[frameIndex][static_cast<std::size_t>(range)] = 1u;
+    }
+
     std::vector<vec3> get_prop_positions(PropShape shape) const {
         std::vector<vec3> positions;
         const int s = static_cast<int>(shape);
@@ -136,6 +172,20 @@ private:
         bool     alwaysVisible = false;
     };
 
+    struct alignas(16) BrickPacket4 {
+        uint32_t offset[4]{};
+        uint32_t count[4]{};
+        float    cx[4]{};
+        float    cy[4]{};
+        float    cz[4]{};
+        float    hx[4]{};
+        float    hy[4]{};
+        float    hz[4]{};
+        uint32_t alwaysMask = 0u;
+        uint32_t validCount = 0u;
+        uint32_t pad[2]{};
+    };
+
     bool create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
                          const char* shaderDir);
     void rebuild_static_spatial();
@@ -155,7 +205,7 @@ private:
     std::array<PropMesh, kMeshCount> meshes_;
 
     std::array<std::vector<PropInstance>, kMeshCount> cpuInst_;
-    std::array<std::vector<SpatialBrick>, kMeshCount> staticBricks_;
+    std::array<std::vector<BrickPacket4>, kMeshCount> staticBricks_;
     std::vector<PropInstance> sortScratch_;
     uint32_t totalInst_ = 0;
     uint32_t overflowDropped_ = 0;
@@ -180,6 +230,9 @@ private:
     std::array<uint32_t, kMeshRangeCount> rangeCount_{};
     std::array<std::array<uint16_t, kMeshCount>, kMeshSetCount> activeRanges_{};
     std::array<uint32_t, kMeshSetCount> activeRangeCount_{};
+    std::array<int, kMaxFramesInFlight> firstActiveRange_{};
+    std::array<int, kMaxFramesInFlight> lastActiveRange_{};
+    std::array<std::array<uint8_t, kMeshRangeCount>, kMaxFramesInFlight> rangeCulledEmpty_{};
     uint32_t alignInstances_ = 1;
 
     std::array<VulkanBuffer, kMaxFramesInFlight> instBuf_;

@@ -13,7 +13,8 @@
 
 namespace giga::gpu {
 
-// Matches VkDrawIndexedIndirectCommand in Vulkan API & GLSL std430 (20 bytes)
+class PropPass;
+
 struct GpuDrawIndexedIndirectCommand {
     uint32_t indexCount    = 0;
     uint32_t instanceCount = 0;
@@ -33,16 +34,14 @@ static_assert(offsetof(GpuDrawIndexedIndirectCommand, indexCount) == 0 &&
               "GpuDrawIndexedIndirectCommand field offsets must match cull.comp");
 
 struct alignas(16) CullPush {
-    mat4     viewProj;      // 64B: View-Projection matrix
-    vec4     camPos;        // 16B: xyz = camera position, w = fogEnd radius
-    // Bounds of the range's MESH in its unit space (И5: a model part may
-    // stick out of its segment box; a procedural shape is exactly +-0.5).
-    vec4     boundLo;       // 16B: xyz = mesh lo, w = torusPeriod
-    vec4     boundHi;       // 16B: xyz = mesh hi, w = float(vertexOffset)
-    uint32_t objectCount;   //  4B: total input instance count
-    uint32_t indexCount;    //  4B: index count for draw command
-    uint32_t firstIndex;    //  4B: first index offset
-    uint32_t firstInstance; //  4B: base instance offset
+    mat4     viewProj;
+    vec4     camPos;
+    vec4     boundCenter;
+    vec4     boundHalf;
+    uint32_t objectCount;
+    uint32_t srcStart;
+    float    nearBias;
+    uint32_t reserved;
 };
 static_assert(sizeof(CullPush) == 128 && alignof(CullPush) == 16 &&
               std::is_trivially_copyable_v<CullPush>,
@@ -50,12 +49,12 @@ static_assert(sizeof(CullPush) == 128 && alignof(CullPush) == 16 &&
 static_assert(sizeof(mat4) == 64 && sizeof(vec4) == 16 &&
               offsetof(CullPush, viewProj) == 0 &&
               offsetof(CullPush, camPos) == 64 &&
-              offsetof(CullPush, boundLo) == 80 &&
-              offsetof(CullPush, boundHi) == 96 &&
+              offsetof(CullPush, boundCenter) == 80 &&
+              offsetof(CullPush, boundHalf) == 96 &&
               offsetof(CullPush, objectCount) == 112 &&
-              offsetof(CullPush, indexCount) == 116 &&
-              offsetof(CullPush, firstIndex) == 120 &&
-              offsetof(CullPush, firstInstance) == 124,
+              offsetof(CullPush, srcStart) == 116 &&
+              offsetof(CullPush, nearBias) == 120 &&
+              offsetof(CullPush, reserved) == 124,
               "CullPush field offsets must match cull.comp");
 static_assert(sizeof(PropInstance) == 64, "PropInstance SSBO stride must match cull.comp");
 
@@ -67,9 +66,11 @@ public:
     GpuCullPass(const GpuCullPass&)            = delete;
     GpuCullPass& operator=(const GpuCullPass&) = delete;
 
-    // Create descriptor set layout and compute pipeline
     bool init(VulkanDevice* dev, const char* shaderDir) noexcept;
     void destroy() noexcept;
+
+    void begin_batch() noexcept;
+    void flush_batch(VkCommandBuffer cmd) noexcept;
 
     // srcOffsetBytes/dstOffsetBytes обязаны быть кратны minStorageBufferOffsetAlignment
     void record_cull(VkCommandBuffer cmd,
@@ -90,7 +91,6 @@ public:
                      VkDeviceSize dstOffsetBytes,
                      VkBuffer outIndirectBuf) noexcept;
 
-
     bool ready() const noexcept { return pipeline_ != VK_NULL_HANDLE; }
     VkPipelineLayout pipeline_layout() const noexcept { return pipelineLayout_; }
 
@@ -107,6 +107,28 @@ private:
         uint64_t        lastUsedSeq = 0;
     };
 
+    struct PendingCull {
+        mat4         viewProj{};
+        vec3         camPos{};
+        float        fogEnd = 0.0f;
+        float        torusPeriod = 0.0f;
+        VkBuffer     srcInstanceBuf = VK_NULL_HANDLE;
+        VkDeviceSize srcOffsetBytes = 0;
+        uint32_t     instanceCount = 0;
+        vec3         meshLo{};
+        vec3         meshHi{};
+        uint32_t     indexCount = 0;
+        uint32_t     firstIndex = 0;
+        int32_t      vertexOffset = 0;
+        uint32_t     firstInstance = 0;
+        VkBuffer     outCulledInstanceBuf = VK_NULL_HANDLE;
+        VkDeviceSize dstOffsetBytes = 0;
+        VkBuffer     outIndirectBuf = VK_NULL_HANDLE;
+        PropPass*    owner = nullptr;
+        uint32_t     frameIndex = 0;
+        int          range = -1;
+    };
+
     bool create_descriptor_set_layout() noexcept;
     bool create_compute_pipeline(const char* shaderDir) noexcept;
     VkDescriptorSet acquire_descriptor_set(VkBuffer srcBuf,
@@ -115,6 +137,9 @@ private:
                                            VkBuffer dstBuf,
                                            VkDeviceSize dstOff,
                                            VkBuffer indirectBuf) noexcept;
+    void flush_items(VkCommandBuffer cmd, const PendingCull* items,
+                     uint32_t count) noexcept;
+    void reset_batch_state() noexcept;
 
     VulkanDevice* dev_ = nullptr;
 
@@ -126,6 +151,14 @@ private:
     std::array<uint32_t, kDescHintSize> descHint_{};
     uint32_t              setHead_        = 0;
     uint64_t              dispatchSeq_    = 0;
+
+    std::vector<PendingCull> pending_;
+    VkCommandBuffer          batchCmd_       = VK_NULL_HANDLE;
+    PropPass*                batchOwner_     = nullptr;
+    uint32_t                 batchFrame_     = 0;
+    int                      batchLastRange_ = -1;
+    bool                     batchActive_    = false;
+    bool                     batchAuto_      = false;
 };
 
 } // namespace giga::gpu

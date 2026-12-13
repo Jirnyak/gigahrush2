@@ -12,6 +12,13 @@
 #include <string>
 #include <vector>
 
+#if defined(__SSE2__) || defined(_M_X64) || defined(_M_AMD64)
+#include <emmintrin.h>
+#define GIGA_PROP_SSE2 1
+#else
+#define GIGA_PROP_SSE2 0
+#endif
+
 #include "core/math.h"
 #include "core/wrap.h"
 
@@ -25,47 +32,27 @@ constexpr float    kBrickSize        = 32.0f;
 constexpr uint32_t kBrickDim         = 8u;
 constexpr uint32_t kBrickCount       = kBrickDim * kBrickDim * kBrickDim;
 constexpr float    kBrickFogSlack    = 0.25f;
+constexpr uint32_t kSpanMergeGap     = 128u; // 2 compute workgroups of 64 threads
+constexpr uint32_t kMaxLivePasses    = 8u;
 
-struct FrustumPlanes {
-    vec4 planes[6]{};
-};
+PropPass* gLivePropPasses[kMaxLivePasses]{};
 
-FrustumPlanes extract_frustum_planes(const mat4& vp) noexcept {
-    const vec4 r0{vp.m[0], vp.m[4], vp.m[8], vp.m[12]};
-    const vec4 r1{vp.m[1], vp.m[5], vp.m[9], vp.m[13]};
-    const vec4 r2{vp.m[2], vp.m[6], vp.m[10], vp.m[14]};
-    const vec4 r3{vp.m[3], vp.m[7], vp.m[11], vp.m[15]};
-    FrustumPlanes out{};
-    out.planes[0] = {r3.x + r0.x, r3.y + r0.y, r3.z + r0.z, r3.w + r0.w};
-    out.planes[1] = {r3.x - r0.x, r3.y - r0.y, r3.z - r0.z, r3.w - r0.w};
-    out.planes[2] = {r3.x + r1.x, r3.y + r1.y, r3.z + r1.z, r3.w + r1.w};
-    out.planes[3] = {r3.x - r1.x, r3.y - r1.y, r3.z - r1.z, r3.w - r1.w};
-    out.planes[4] = r2;
-    out.planes[5] = {r3.x - r2.x, r3.y - r2.y, r3.z - r2.z, r3.w - r2.w};
-    for (vec4& p : out.planes) {
-        const float len = std::sqrt(p.x * p.x + p.y * p.y + p.z * p.z);
-        if (len > 0.0f) {
-            const float inv = 1.0f / len;
-            p.x *= inv;
-            p.y *= inv;
-            p.z *= inv;
-            p.w *= inv;
+void register_prop_pass(PropPass* p) noexcept {
+    for (PropPass* slot : gLivePropPasses) {
+        if (slot == p) return;
+    }
+    for (PropPass*& slot : gLivePropPasses) {
+        if (slot == nullptr) {
+            slot = p;
+            return;
         }
     }
-    return out;
 }
 
-bool aabb_in_frustum(const vec3& center, const vec3& half,
-                     const FrustumPlanes& frustum) noexcept {
-    for (const vec4& p : frustum.planes) {
-        if (p.x == 0.0f && p.y == 0.0f && p.z == 0.0f) continue;
-        const float radius = half.x * std::fabs(p.x) +
-                             half.y * std::fabs(p.y) +
-                             half.z * std::fabs(p.z);
-        const float dist = p.x * center.x + p.y * center.y + p.z * center.z + p.w;
-        if (!(dist + radius >= 0.0f)) return false;
+void unregister_prop_pass(PropPass* p) noexcept {
+    for (PropPass*& slot : gLivePropPasses) {
+        if (slot == p) slot = nullptr;
     }
-    return true;
 }
 
 float wrap_unit_torus(float v) noexcept {
@@ -96,40 +83,181 @@ bool instance_finite_and_unit(const PropInstance& inst) noexcept {
     return q2 <= 1e-6f || std::fabs(q2 - 1.0f) <= 0.05f;
 }
 
+bool aabb_in_query(const vec3& center, const vec3& half,
+                   const PropPass::CullQuery& q) noexcept {
+    for (int i = 0; i < 6; ++i) {
+        if (q.absPlanes[i].w == 0.0f) continue;
+        const vec4& p  = q.planes[i];
+        const vec4& ap = q.absPlanes[i];
+        const float radius = half.x * ap.x + half.y * ap.y + half.z * ap.z;
+        const float dist   = p.x * center.x + p.y * center.y + p.z * center.z + p.w;
+        if (!(dist + radius >= 0.0f)) return false;
+    }
+    return true;
+}
+
 bool brick_visible_fog(const vec3& center, const vec3& half, bool alwaysVisible,
-                       const vec3& camPos, float fogEnd, float period) noexcept {
-    if (alwaysVisible) return true;
-    if (period <= 0.0f || std::fabs(period - kBrickWorldExtent) > 0.5f) return true;
-    if (fogEnd <= 0.0f) return true;
-    const vec3 d = wrap_delta3(camPos, center, period);
+                       const PropPass::CullQuery& q) noexcept {
+    if (alwaysVisible || q.passThrough || !q.torusValid || q.fogEnd <= 0.0f) return true;
+    const vec3 d = wrap_delta3(q.camPos, center, q.period);
     const float mx = std::max(0.0f, std::fabs(d.x) - half.x);
     const float my = std::max(0.0f, std::fabs(d.y) - half.y);
     const float mz = std::max(0.0f, std::fabs(d.z) - half.z);
-    const float lim = fogEnd + kBrickFogSlack;
+    const float lim = q.fogEnd + kBrickFogSlack;
     return mx * mx + my * my + mz * mz <= lim * lim;
 }
 
-bool brick_visible(const vec3& center, const vec3& half, bool alwaysVisible,
-                   const vec3& camPos, float fogEnd, float period,
-                   const FrustumPlanes& frustum) noexcept {
-    if (alwaysVisible) return true;
-    if (period <= 0.0f || std::fabs(period - kBrickWorldExtent) > 0.5f) return true;
-    const vec3 d = wrap_delta3(camPos, center, period);
+bool brick_visible_query(const vec3& center, const vec3& half, bool alwaysVisible,
+                         const PropPass::CullQuery& q) noexcept {
+    if (alwaysVisible || q.passThrough || !q.torusValid) return true;
+    const vec3 d = wrap_delta3(q.camPos, center, q.period);
     const float ax = std::fabs(d.x);
     const float ay = std::fabs(d.y);
     const float az = std::fabs(d.z);
-    if (fogEnd > 0.0f) {
+    if (q.fogEnd > 0.0f) {
         const float mx = std::max(0.0f, ax - half.x);
         const float my = std::max(0.0f, ay - half.y);
         const float mz = std::max(0.0f, az - half.z);
-        const float lim = fogEnd + kBrickFogSlack;
+        const float lim = q.fogEnd + kBrickFogSlack;
         if (!(mx * mx + my * my + mz * mz <= lim * lim)) return false;
     }
-    const float halfPeriod = period * 0.5f;
+    const float halfPeriod = q.period * 0.5f;
     if (ax + half.x >= halfPeriod || ay + half.y >= halfPeriod || az + half.z >= halfPeriod) {
         return true;
     }
-    return aabb_in_frustum(camPos + d, half, frustum);
+    return aabb_in_query(q.camPos + d, half, q);
+}
+
+template <typename Packet>
+uint32_t brick_packet_visible_mask(const Packet& pkt,
+                                   const PropPass::CullQuery& q) noexcept {
+    const uint32_t validMask = (pkt.validCount >= 4u) ? 0xFu : ((1u << pkt.validCount) - 1u);
+    if (validMask == 0u) return 0u;
+    if (q.passThrough || !q.torusValid) return validMask;
+
+#if GIGA_PROP_SSE2
+    const __m128 vPeriod   = _mm_set1_ps(q.period);
+    const __m128 vHalf     = _mm_set1_ps(q.period * 0.5f);
+    const __m128 vNegHalf  = _mm_set1_ps(-q.period * 0.5f);
+    const __m128 vSignMask = _mm_set1_ps(-0.0f);
+    const __m128 vZero     = _mm_setzero_ps();
+
+    auto wrap_axis = [&](const float* cPtr, float camW) noexcept -> __m128 {
+        __m128 d = _mm_sub_ps(_mm_load_ps(cPtr), _mm_set1_ps(camW));
+        d = _mm_sub_ps(d, _mm_and_ps(_mm_cmpgt_ps(d, vHalf), vPeriod));
+        d = _mm_add_ps(d, _mm_and_ps(_mm_cmplt_ps(d, vNegHalf), vPeriod));
+        return d;
+    };
+
+    const __m128 dx = wrap_axis(pkt.cx, q.camWrapped.x);
+    const __m128 dy = wrap_axis(pkt.cy, q.camWrapped.y);
+    const __m128 dz = wrap_axis(pkt.cz, q.camWrapped.z);
+
+    const __m128 ax = _mm_andnot_ps(vSignMask, dx);
+    const __m128 ay = _mm_andnot_ps(vSignMask, dy);
+    const __m128 az = _mm_andnot_ps(vSignMask, dz);
+
+    const __m128 hx = _mm_load_ps(pkt.hx);
+    const __m128 hy = _mm_load_ps(pkt.hy);
+    const __m128 hz = _mm_load_ps(pkt.hz);
+
+    uint32_t fogMask = 0xFu;
+    if (q.fogEnd > 0.0f) {
+        const float lim = q.fogEnd + kBrickFogSlack;
+        const __m128 vLimSq = _mm_set1_ps(lim * lim);
+        const __m128 mx = _mm_max_ps(vZero, _mm_sub_ps(ax, hx));
+        const __m128 my = _mm_max_ps(vZero, _mm_sub_ps(ay, hy));
+        const __m128 mz = _mm_max_ps(vZero, _mm_sub_ps(az, hz));
+        const __m128 d2 = _mm_add_ps(_mm_mul_ps(mx, mx),
+                                     _mm_add_ps(_mm_mul_ps(my, my), _mm_mul_ps(mz, mz)));
+        fogMask = static_cast<uint32_t>(_mm_movemask_ps(_mm_cmple_ps(d2, vLimSq)));
+        if (((fogMask | pkt.alwaysMask) & validMask) == 0u) return 0u;
+    }
+
+    const __m128 wrapSafe = _mm_or_ps(
+        _mm_cmpge_ps(_mm_add_ps(ax, hx), vHalf),
+        _mm_or_ps(_mm_cmpge_ps(_mm_add_ps(ay, hy), vHalf),
+                  _mm_cmpge_ps(_mm_add_ps(az, hz), vHalf)));
+    const uint32_t wrapMask = static_cast<uint32_t>(_mm_movemask_ps(wrapSafe));
+
+    const uint32_t needFrustum = (fogMask & ~wrapMask & ~pkt.alwaysMask) & validMask;
+    uint32_t frustumMask = 0u;
+    if (needFrustum != 0u) {
+        const __m128 wx = _mm_add_ps(_mm_set1_ps(q.camPos.x), dx);
+        const __m128 wy = _mm_add_ps(_mm_set1_ps(q.camPos.y), dy);
+        const __m128 wz = _mm_add_ps(_mm_set1_ps(q.camPos.z), dz);
+        __m128 ok = _mm_cmpeq_ps(vZero, vZero);
+        for (int i = 0; i < 6; ++i) {
+            if (q.absPlanes[i].w == 0.0f) continue;
+            const vec4& p  = q.planes[i];
+            const vec4& ap = q.absPlanes[i];
+            const __m128 rad = _mm_add_ps(
+                _mm_mul_ps(hx, _mm_set1_ps(ap.x)),
+                _mm_add_ps(_mm_mul_ps(hy, _mm_set1_ps(ap.y)),
+                           _mm_mul_ps(hz, _mm_set1_ps(ap.z))));
+            const __m128 dist = _mm_add_ps(
+                _mm_mul_ps(wx, _mm_set1_ps(p.x)),
+                _mm_add_ps(_mm_mul_ps(wy, _mm_set1_ps(p.y)),
+                           _mm_add_ps(_mm_mul_ps(wz, _mm_set1_ps(p.z)),
+                                      _mm_set1_ps(p.w))));
+            ok = _mm_and_ps(ok, _mm_cmpge_ps(_mm_add_ps(dist, rad), vZero));
+        }
+        frustumMask = static_cast<uint32_t>(_mm_movemask_ps(ok));
+    }
+
+    return ((fogMask & (wrapMask | frustumMask)) | pkt.alwaysMask) & validMask;
+#else
+    uint32_t mask = 0u;
+    for (uint32_t i = 0; i < pkt.validCount; ++i) {
+        const bool always = ((pkt.alwaysMask >> i) & 1u) != 0u;
+        const vec3 c{pkt.cx[i], pkt.cy[i], pkt.cz[i]};
+        const vec3 h{pkt.hx[i], pkt.hy[i], pkt.hz[i]};
+        if (brick_visible_query(c, h, always, q)) mask |= (1u << i);
+    }
+    return mask;
+#endif
+}
+
+template <typename Packet>
+uint32_t brick_packet_fog_mask(const Packet& pkt,
+                               const PropPass::CullQuery& q) noexcept {
+    const uint32_t validMask = (pkt.validCount >= 4u) ? 0xFu : ((1u << pkt.validCount) - 1u);
+    if (validMask == 0u) return 0u;
+    if (q.passThrough || !q.torusValid || q.fogEnd <= 0.0f) return validMask;
+
+#if GIGA_PROP_SSE2
+    const __m128 vPeriod   = _mm_set1_ps(q.period);
+    const __m128 vHalf     = _mm_set1_ps(q.period * 0.5f);
+    const __m128 vNegHalf  = _mm_set1_ps(-q.period * 0.5f);
+    const __m128 vSignMask = _mm_set1_ps(-0.0f);
+    const __m128 vZero     = _mm_setzero_ps();
+    auto wrap_axis = [&](const float* cPtr, float camW) noexcept -> __m128 {
+        __m128 d = _mm_sub_ps(_mm_load_ps(cPtr), _mm_set1_ps(camW));
+        d = _mm_sub_ps(d, _mm_and_ps(_mm_cmpgt_ps(d, vHalf), vPeriod));
+        d = _mm_add_ps(d, _mm_and_ps(_mm_cmplt_ps(d, vNegHalf), vPeriod));
+        return d;
+    };
+    const __m128 ax = _mm_andnot_ps(vSignMask, wrap_axis(pkt.cx, q.camWrapped.x));
+    const __m128 ay = _mm_andnot_ps(vSignMask, wrap_axis(pkt.cy, q.camWrapped.y));
+    const __m128 az = _mm_andnot_ps(vSignMask, wrap_axis(pkt.cz, q.camWrapped.z));
+    const __m128 mx = _mm_max_ps(vZero, _mm_sub_ps(ax, _mm_load_ps(pkt.hx)));
+    const __m128 my = _mm_max_ps(vZero, _mm_sub_ps(ay, _mm_load_ps(pkt.hy)));
+    const __m128 mz = _mm_max_ps(vZero, _mm_sub_ps(az, _mm_load_ps(pkt.hz)));
+    const float lim = q.fogEnd + kBrickFogSlack;
+    const __m128 d2 = _mm_add_ps(_mm_mul_ps(mx, mx),
+                                 _mm_add_ps(_mm_mul_ps(my, my), _mm_mul_ps(mz, mz)));
+    const uint32_t fogMask = static_cast<uint32_t>(_mm_movemask_ps(_mm_cmple_ps(d2, _mm_set1_ps(lim * lim))));
+    return (fogMask | pkt.alwaysMask) & validMask;
+#else
+    uint32_t mask = 0u;
+    for (uint32_t i = 0; i < pkt.validCount; ++i) {
+        const bool always = ((pkt.alwaysMask >> i) & 1u) != 0u;
+        const vec3 c{pkt.cx[i], pkt.cy[i], pkt.cz[i]};
+        const vec3 h{pkt.hx[i], pkt.hy[i], pkt.hz[i]};
+        if (brick_visible_fog(c, h, always, q)) mask |= (1u << i);
+    }
+    return mask;
+#endif
 }
 
 void destroy_tallied_buffer(const VulkanDevice& dev, VulkanBuffer& buf,
@@ -175,6 +303,147 @@ bool make_module(VkDevice dev, const std::vector<char>& spv, VkShaderModule* m) 
 
 } // namespace
 
+PropPass::CullQuery PropPass::make_cull_query(const mat4& vp, const vec3& camPos,
+                                              float fogEnd, float torusPeriod,
+                                              bool passThrough) noexcept {
+    CullQuery q{};
+    q.camPos      = camPos;
+    q.camWrapped  = {wrap_unit_torus(camPos.x), wrap_unit_torus(camPos.y), wrap_unit_torus(camPos.z)};
+    q.fogEnd      = fogEnd;
+    q.period      = torusPeriod;
+    q.passThrough = passThrough;
+    q.torusValid  = (torusPeriod > 0.0f) && (std::fabs(torusPeriod - kBrickWorldExtent) <= 0.5f);
+
+    const vec4 r0{vp.m[0], vp.m[4], vp.m[8],  vp.m[12]};
+    const vec4 r1{vp.m[1], vp.m[5], vp.m[9],  vp.m[13]};
+    const vec4 r2{vp.m[2], vp.m[6], vp.m[10], vp.m[14]};
+    const vec4 r3{vp.m[3], vp.m[7], vp.m[11], vp.m[15]};
+    q.planes[0] = {r3.x + r0.x, r3.y + r0.y, r3.z + r0.z, r3.w + r0.w};
+    q.planes[1] = {r3.x - r0.x, r3.y - r0.y, r3.z - r0.z, r3.w - r0.w};
+    q.planes[2] = {r3.x + r1.x, r3.y + r1.y, r3.z + r1.z, r3.w + r1.w};
+    q.planes[3] = {r3.x - r1.x, r3.y - r1.y, r3.z - r1.z, r3.w - r1.w};
+    q.planes[4] = r2;
+    q.planes[5] = {r3.x - r2.x, r3.y - r2.y, r3.z - r2.z, r3.w - r2.w};
+    for (int i = 0; i < 6; ++i) {
+        vec4& p = q.planes[i];
+        const float len = std::sqrt(p.x * p.x + p.y * p.y + p.z * p.z);
+        if (len > 0.0f) {
+            const float inv = 1.0f / len;
+            p.x *= inv;
+            p.y *= inv;
+            p.z *= inv;
+            p.w *= inv;
+            q.absPlanes[i] = {std::fabs(p.x), std::fabs(p.y), std::fabs(p.z), 1.0f};
+        } else {
+            q.absPlanes[i] = {0.0f, 0.0f, 0.0f, 0.0f};
+        }
+    }
+    return q;
+}
+
+uint32_t PropPass::collect_visible_spans(int range, const CullQuery& q,
+                                         CullSpan* outSpans,
+                                         uint32_t maxSpans) const noexcept {
+    if (range < 0 || range >= kMeshRangeCount || outSpans == nullptr || maxSpans == 0u) {
+        return 0u;
+    }
+    const uint32_t limit = rangeCount_[static_cast<std::size_t>(range)];
+    if (limit == 0u) return 0u;
+    if (q.passThrough || !q.torusValid) {
+        outSpans[0] = CullSpan{0u, limit};
+        return 1u;
+    }
+
+    const int s = range_mesh(range);
+    if (range_set(range) == static_cast<int>(MeshSet::Dynamic)) {
+        const SpatialBrick& b = dynBounds_[static_cast<std::size_t>(s)];
+        if (!brick_visible_query(b.center, b.half, b.alwaysVisible, q)) return 0u;
+        outSpans[0] = CullSpan{0u, limit};
+        return 1u;
+    }
+
+    const auto& packets = staticBricks_[static_cast<std::size_t>(s)];
+    if (packets.empty()) {
+        outSpans[0] = CullSpan{0u, limit};
+        return 1u;
+    }
+
+    std::array<CullSpan, kBrickCount> runs{};
+    uint32_t runN = 0u;
+    for (const BrickPacket4& pkt : packets) {
+        if (pkt.offset[0] >= limit) break;
+        const uint32_t mask = brick_packet_visible_mask(pkt, q);
+        if (mask == 0u) continue;
+        for (uint32_t lane = 0u; lane < pkt.validCount; ++lane) {
+            if (((mask >> lane) & 1u) == 0u) continue;
+            const uint32_t start = pkt.offset[lane];
+            if (start >= limit) break;
+            const uint32_t end = std::min(start + pkt.count[lane], limit);
+            if (end <= start) continue;
+            if (runN > 0u) {
+                CullSpan& prev = runs[runN - 1u];
+                if (start <= prev.offset + prev.count + kSpanMergeGap) {
+                    prev.count = end - prev.offset;
+                    continue;
+                }
+            }
+            runs[runN++] = CullSpan{start, end - start};
+        }
+    }
+
+    if (runN == 0u) return 0u;
+
+    while (runN > maxSpans) {
+        uint32_t bestIdx = 0u;
+        uint32_t bestGap = UINT32_MAX;
+        for (uint32_t i = 0u; i + 1u < runN; ++i) {
+            const uint32_t prevEnd = runs[i].offset + runs[i].count;
+            const uint32_t gap = (runs[i + 1u].offset > prevEnd)
+                                     ? (runs[i + 1u].offset - prevEnd)
+                                     : 0u;
+            if (gap < bestGap) {
+                bestGap = gap;
+                bestIdx = i;
+            }
+        }
+        const uint32_t mergedEnd = runs[bestIdx + 1u].offset + runs[bestIdx + 1u].count;
+        runs[bestIdx].count = mergedEnd - runs[bestIdx].offset;
+        for (uint32_t i = bestIdx + 1u; i + 1u < runN; ++i) {
+            runs[i] = runs[i + 1u];
+        }
+        --runN;
+    }
+
+    for (uint32_t i = 0u; i < runN; ++i) outSpans[i] = runs[i];
+    return runN;
+}
+
+PropPass* PropPass::find_for_frame(VkBuffer instBuf, VkBuffer culledBuf,
+                                   uint32_t& outFrame) noexcept {
+    if (instBuf == VK_NULL_HANDLE || culledBuf == VK_NULL_HANDLE) return nullptr;
+    for (PropPass* p : gLivePropPasses) {
+        if (p == nullptr) continue;
+        for (uint32_t f = 0u; f < kMaxFramesInFlight; ++f) {
+            if (p->instBuf_[f].buffer == instBuf && p->culledInstBuf_[f].buffer == culledBuf) {
+                outFrame = f;
+                return p;
+            }
+        }
+    }
+    return nullptr;
+}
+
+int PropPass::find_range_for_indirect(uint32_t frameIndex,
+                                      VkBuffer indirectBuf) const noexcept {
+    if (frameIndex >= kMaxFramesInFlight || indirectBuf == VK_NULL_HANDLE) return -1;
+    for (int r = 0; r < kMeshRangeCount; ++r) {
+        if (indirectCmdBufs_[static_cast<std::size_t>(r)][frameIndex] == indirectBuf) {
+            return r;
+        }
+    }
+    return -1;
+}
+
 bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
                     VkRenderPass renderPass, const char* shaderDir,
                     VkDescriptorSet materialTexSet) {
@@ -183,8 +452,6 @@ bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
     materialTexSet_ = materialTexSet;
     textured_ = (materialTexSet != VK_NULL_HANDLE);
 
-    // Build and upload the whole mesh catalog: procedural shapes, then the
-    // model parts of the pack (И5, tools/gen_mesh_pack.py).
     for (int m = 0; m < kMeshCount; ++m) {
         if (!build_catalog_mesh(static_cast<std::uint16_t>(m), *dev_, meshes_[m])) {
             std::fprintf(stderr, "[prop] mesh build failed for mesh %d\n", m);
@@ -199,12 +466,10 @@ bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
         const VkDeviceSize stride = sizeof(PropInstance); // 64
         VkDeviceSize alignBytes = stride;
         while (alignBytes % (minAlign > 0 ? minAlign : 1) != 0)
-            alignBytes += stride; // lcm(stride, minAlign) by walking multiples
+            alignBytes += stride; // lcm(stride, minAlign)
         alignInstances_ = static_cast<uint32_t>(alignBytes / stride);
     }
 
-    // The dynamic region starts at kRootPropInstances: a power of two times
-    // 64 B, so its start is aligned for any device limit up to 8 MiB.
     constexpr VkDeviceSize kInstBufBytes =
         static_cast<VkDeviceSize>(kRootPropInstances + kMaxBodies) *
         sizeof(PropInstance);
@@ -311,6 +576,10 @@ bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
     staticRangesGen_ = 0u;
     staticUploadedGen_ = {};
     activeRangeCount_ = {};
+    firstActiveRange_.fill(-1);
+    lastActiveRange_.fill(-1);
+    for (auto& arr : rangeCulledEmpty_) arr.fill(0u);
+    register_prop_pass(this);
 
     std::fprintf(stderr,
                  "[prop] pass ready (%s): %d meshes x %d sets as ranges of one "
@@ -348,8 +617,6 @@ bool PropPass::create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
     stages[1].module = fs;
     stages[1].pName  = "main";
 
-    // Binding 0: per-vertex PropVertex  (VK_VERTEX_INPUT_RATE_VERTEX)
-    // Binding 1: per-instance PropInstance (VK_VERTEX_INPUT_RATE_INSTANCE)
     VkVertexInputBindingDescription bindings[2]{};
     bindings[0].binding   = 0;
     bindings[0].stride    = sizeof(PropVertex);
@@ -445,6 +712,7 @@ bool PropPass::create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
 }
 
 void PropPass::destroy() {
+    unregister_prop_pass(this);
     if (!dev_) return;
     for (int s = 0; s < kMeshCount; ++s) {
         if (meshes_[s].vertexBuffer != VK_NULL_HANDLE &&
@@ -500,6 +768,9 @@ void PropPass::destroy() {
     staticRangesGen_ = 0u;
     staticUploadedGen_ = {};
     activeRangeCount_ = {};
+    firstActiveRange_.fill(-1);
+    lastActiveRange_.fill(-1);
+    for (auto& arr : rangeCulledEmpty_) arr.fill(0u);
     dev_ = nullptr;
 }
 
@@ -585,10 +856,11 @@ void PropPass::rebuild_static_spatial() {
     std::array<uint32_t, kBrickCount> counts{};
     std::array<uint32_t, kBrickCount> cursor{};
     std::array<uint16_t, kBrickCount> brickMap{};
+    std::array<SpatialBrick, kBrickCount> tempBricks{};
 
     for (int s = 0; s < kMeshCount; ++s) {
-        auto& bricks = staticBricks_[s];
-        bricks.clear();
+        auto& packets = staticBricks_[s];
+        packets.clear();
         auto& list = cpuInst_[s];
         if (list.empty()) continue;
 
@@ -603,10 +875,15 @@ void PropPass::rebuild_static_spatial() {
         for (uint32_t b = 0; b < kBrickCount; ++b) {
             if (counts[b] != 0u) ++nonEmpty;
         }
-        bricks.resize(nonEmpty);
-        std::vector<vec3> bMin(nonEmpty, vec3{kBrickWorldExtent, kBrickWorldExtent, kBrickWorldExtent});
-        std::vector<vec3> bMax(nonEmpty, vec3{0.0f, 0.0f, 0.0f});
-        std::vector<float> bPad(nonEmpty, 0.0f);
+        std::array<vec3, kBrickCount> bMin{};
+        std::array<vec3, kBrickCount> bMax{};
+        std::array<float, kBrickCount> bPad{};
+        for (uint32_t bi = 0; bi < nonEmpty; ++bi) {
+            tempBricks[bi] = SpatialBrick{};
+            bMin[bi] = vec3{kBrickWorldExtent, kBrickWorldExtent, kBrickWorldExtent};
+            bMax[bi] = vec3{0.0f, 0.0f, 0.0f};
+            bPad[bi] = 0.0f;
+        }
 
         uint32_t run = 0u;
         uint32_t slot = 0u;
@@ -614,8 +891,8 @@ void PropPass::rebuild_static_spatial() {
             cursor[b] = run;
             if (counts[b] != 0u) {
                 brickMap[b] = static_cast<uint16_t>(slot);
-                bricks[slot].offset = run;
-                bricks[slot].count  = counts[b];
+                tempBricks[slot].offset = run;
+                tempBricks[slot].count  = counts[b];
                 ++slot;
             }
             run += counts[b];
@@ -627,7 +904,7 @@ void PropPass::rebuild_static_spatial() {
             sortScratch_[cursor[b]++] = inst;
             const uint32_t bi = brickMap[b];
             if (!instance_finite_and_unit(inst)) {
-                bricks[bi].alwaysVisible = true;
+                tempBricks[bi].alwaysVisible = true;
                 continue;
             }
             const vec3 wp{wrap_unit_torus(inst.origin.x),
@@ -646,12 +923,32 @@ void PropPass::rebuild_static_spatial() {
         }
         list.swap(sortScratch_);
 
-        for (uint32_t bi = 0; bi < nonEmpty; ++bi) {
-            if (bricks[bi].alwaysVisible) continue;
-            bricks[bi].center = (bMin[bi] + bMax[bi]) * 0.5f;
-            const vec3 ext = (bMax[bi] - bMin[bi]) * 0.5f;
-            const float pad = bPad[bi];
-            bricks[bi].half = {ext.x + pad, ext.y + pad, ext.z + pad};
+        const uint32_t pktCount = (nonEmpty + 3u) / 4u;
+        packets.resize(pktCount);
+        for (uint32_t p = 0u; p < pktCount; ++p) {
+            BrickPacket4 pkt{};
+            const uint32_t baseBi = p * 4u;
+            const uint32_t lanes = std::min(4u, nonEmpty - baseBi);
+            pkt.validCount = lanes;
+            for (uint32_t l = 0u; l < lanes; ++l) {
+                const uint32_t bi = baseBi + l;
+                pkt.offset[l] = tempBricks[bi].offset;
+                pkt.count[l]  = tempBricks[bi].count;
+                if (tempBricks[bi].alwaysVisible) {
+                    pkt.alwaysMask |= (1u << l);
+                    continue;
+                }
+                const vec3 center = (bMin[bi] + bMax[bi]) * 0.5f;
+                const vec3 ext = (bMax[bi] - bMin[bi]) * 0.5f;
+                const float pad = bPad[bi];
+                pkt.cx[l] = center.x;
+                pkt.cy[l] = center.y;
+                pkt.cz[l] = center.z;
+                pkt.hx[l] = ext.x + pad;
+                pkt.hy[l] = ext.y + pad;
+                pkt.hz[l] = ext.z + pad;
+            }
+            packets[p] = pkt;
         }
     }
     staticBuiltGen_ = staticGen_;
@@ -787,6 +1084,17 @@ void PropPass::upload_instances(uint32_t frameIndex) {
     compute_ranges();
     rebuild_dynamic_bounds();
     cutCount_[frameIndex] = rangeCount_;
+    rangeCulledEmpty_[frameIndex].fill(0u);
+    int firstR = -1;
+    int lastR  = -1;
+    for (int r = 0; r < kMeshRangeCount; ++r) {
+        if (rangeCount_[static_cast<std::size_t>(r)] == 0u) continue;
+        if (firstR < 0) firstR = r;
+        lastR = r;
+    }
+    firstActiveRange_[frameIndex] = firstR;
+    lastActiveRange_[frameIndex]  = lastR;
+
     auto* dst = static_cast<PropInstance*>(instBuf_[frameIndex].mapped);
     if (dst == nullptr) return;
 
@@ -869,7 +1177,7 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
     uint32_t drawn = 0;
 
     if (useGpuCulling_) {
-        const FrustumPlanes frustum = extract_frustum_planes(push.viewProj);
+        const CullQuery query = make_cull_query(push.viewProj, camPos, fogEnd, period, passThrough);
         std::array<uint16_t, kMeshCount> drawMeshes{};
         uint32_t drawMeshN = 0u;
         for (uint32_t i = 0; i < activeN; ++i) {
@@ -877,19 +1185,18 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
             const int r = r0 + s;
             if (rangeCount_[r] == 0u || !meshes_[s].valid()) continue;
             if (!passThrough) {
+                if (rangeCulledEmpty_[frameIndex][static_cast<std::size_t>(r)] != 0u) continue;
                 bool anyVisible = false;
                 if (set == MeshSet::Static) {
-                    for (const auto& b : staticBricks_[s]) {
-                        if (brick_visible(b.center, b.half, b.alwaysVisible,
-                                          camPos, fogEnd, period, frustum)) {
+                    for (const BrickPacket4& pkt : staticBricks_[s]) {
+                        if (brick_packet_visible_mask(pkt, query) != 0u) {
                             anyVisible = true;
                             break;
                         }
                     }
                 } else {
                     const auto& b = dynBounds_[s];
-                    anyVisible = brick_visible(b.center, b.half, b.alwaysVisible,
-                                               camPos, fogEnd, period, frustum);
+                    anyVisible = brick_visible_query(b.center, b.half, b.alwaysVisible, query);
                 }
                 if (!anyVisible) continue;
             }
@@ -918,6 +1225,7 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
     staticUploadedGen_[frameIndex] = 0u;
     auto* dstBase = static_cast<PropInstance*>(instBuf_[frameIndex].mapped);
     if (dstBase == nullptr) return;
+    const CullQuery fogQuery = make_cull_query(push.viewProj, camPos, fogEnd, period, passThrough);
     bool stateBound = false;
 
     for (uint32_t i = 0; i < activeN; ++i) {
@@ -929,9 +1237,7 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
 
         if (!passThrough && set == MeshSet::Dynamic) {
             const auto& b = dynBounds_[s];
-            if (!brick_visible_fog(b.center, b.half, b.alwaysVisible,
-                                   camPos, fogEnd, period))
-                continue;
+            if (!brick_visible_fog(b.center, b.half, b.alwaysVisible, fogQuery)) continue;
         }
 
         const vec3 bc = (meshes_[s].lo + meshes_[s].hi) * 0.5f;
@@ -969,12 +1275,15 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
         };
 
         if (set == MeshSet::Static && !passThrough) {
-            for (const auto& b : staticBricks_[s]) {
+            for (const BrickPacket4& pkt : staticBricks_[s]) {
                 if (count >= limit) break;
-                if (!brick_visible_fog(b.center, b.half, b.alwaysVisible,
-                                       camPos, fogEnd, period))
-                    continue;
-                filter_span(b.offset, b.count);
+                const uint32_t mask = brick_packet_fog_mask(pkt, fogQuery);
+                if (mask == 0u) continue;
+                for (uint32_t lane = 0u; lane < pkt.validCount; ++lane) {
+                    if (((mask >> lane) & 1u) == 0u) continue;
+                    filter_span(pkt.offset[lane], pkt.count[lane]);
+                    if (count >= limit) break;
+                }
             }
         } else {
             filter_span(0u, static_cast<uint32_t>(src.size()));
@@ -983,14 +1292,15 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
         if (count == 0u) continue;
         if (!stateBound) {
             bind_pass_state();
+            const VkDeviceSize zeroOff = 0ull;
+            vkCmdBindVertexBuffers(cmd, 1, 1, &instBuf_[frameIndex].buffer, &zeroOff);
             stateBound = true;
         }
-        VkBuffer     bufs[2] = {meshes_[s].vertexBuffer, instBuf_[frameIndex].buffer};
-        VkDeviceSize offs[2] = {0, range_offset_bytes(r)};
-        vkCmdBindVertexBuffers(cmd, 0, 2, bufs, offs);
+        const VkDeviceSize zeroOff = 0ull;
+        vkCmdBindVertexBuffers(cmd, 0, 1, &meshes_[s].vertexBuffer, &zeroOff);
         vkCmdBindIndexBuffer(cmd, meshes_[s].indexBuffer, 0,
                              VK_INDEX_TYPE_UINT32);
-        vkCmdDrawIndexed(cmd, meshes_[s].indexCount, count, 0, 0, 0);
+        vkCmdDrawIndexed(cmd, meshes_[s].indexCount, count, 0, 0, rangeBase_[r]);
         drawn += count;
     }
     if (set == MeshSet::Static) lastDrawCount_ = drawn;

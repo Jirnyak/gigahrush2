@@ -1,21 +1,18 @@
 #version 450
-#extension GL_GOOGLE_include_directive : require
-#include "surface_lib.glsl"
 
 layout (local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
 // Зеркало PropInstance из render/prop_mesh.h (64 Б, std430): менять парой, иначе экземпляры поедут
 struct PropInstance {
-    vec3  origin;      // World position / centre (12 B)
-    uint  seed;        // вид тела: зерно палитры (4 B) — копируется как есть
-    vec4  rot;         // Orientation quaternion xyzw (16 B)
-    vec3  color;       // RGB albedo multiplier (12 B)
-    uint  packedFlags; // matId(8), flags(8), lightSlot(16) (4 B)
-    vec3  scale;       // per-axis local scale (12 B)
-    uint  look;        // вид тела: слой атласа | фракция | возраст (4 B)
+    vec3  origin;
+    uint  seed;
+    vec4  rot;
+    vec3  color;
+    uint  packedFlags;
+    vec3  scale;
+    uint  look;
 };
 
-// VkDrawIndexedIndirectCommand layout (20 B)
 struct VkDrawIndexedIndirectCommand {
     uint indexCount;
     uint instanceCount;
@@ -24,16 +21,16 @@ struct VkDrawIndexedIndirectCommand {
     uint firstInstance;
 };
 
-// Push constants layout (128 bytes guaranteed Vulkan maximum — full)
+// 128 Б — гарантированный максимум Vulkan 1.0 push constants
 layout(push_constant) uniform CullPush {
-    mat4  viewProj;      // 64B: View-Projection matrix
-    vec4  camPos;        // 16B: xyz = camera pos, w = fogEnd radius
-    vec4  boundLo;       // 16B: xyz = mesh lo, w = torusPeriod
-    vec4  boundHi;       // 16B: xyz = mesh hi, w = float(vertexOffset)
-    uint  objectCount;   //  4B: total input instances
-    uint  indexCount;    //  4B: index count for mesh
-    uint  firstIndex;    //  4B: first index offset
-    uint  firstInstance; //  4B: base instance offset
+    mat4  viewProj;
+    vec4  camPos;
+    vec4  boundCenter;
+    vec4  boundHalf;
+    uint  objectCount;
+    uint  srcStart;
+    float nearBias;
+    uint  reserved;
 } push;
 
 layout(std430, binding = 0) readonly buffer InputInstances {
@@ -55,22 +52,13 @@ const uint  kNoLightSlot        = 0xFFFFu;
 const float kSubPixelNdcMin     = 0.00055; // <0.5 px radius @ 1440p
 const float kSubPixelMinDepth   = 4.0;
 
-shared vec4  sPlanes[6];
-shared vec4  sClipW;
-shared float sProjScale;
-shared uint  sWgCount;
-shared uint  sWgBase;
+shared vec4 sPlanes[6];
+shared uint sWgCount;
+shared uint sWgBase;
 
 void main() {
     uint gID = gl_GlobalInvocationID.x;
     uint lID = gl_LocalInvocationIndex;
-
-    if (gID == 0u) {
-        outCmd.cmd.indexCount    = push.indexCount;
-        outCmd.cmd.firstIndex    = push.firstIndex;
-        outCmd.cmd.vertexOffset  = int(push.boundHi.w);
-        outCmd.cmd.firstInstance = push.firstInstance;
-    }
 
     if ((push.objectCount & kCullDropAllBit) != 0u) return;
 
@@ -93,10 +81,6 @@ void main() {
         if (lID == 0u) {
             sWgCount = 0u;
             sWgBase  = 0u;
-            sClipW   = r3;
-            vec3 r0xyz = vec3(push.viewProj[0][0], push.viewProj[1][0], push.viewProj[2][0]);
-            vec3 r1xyz = vec3(push.viewProj[0][1], push.viewProj[1][1], push.viewProj[2][1]);
-            sProjScale = max(length(r0xyz), length(r1xyz));
         }
     }
     memoryBarrierShared();
@@ -108,13 +92,13 @@ void main() {
     vec3 worldPos = vec3(0.0);
 
     if (gID < objCount) {
-        inst = inInst.instances[gID];
+        inst = inInst.instances[push.srcStart + gID];
         float finiteCheck = dot(abs(inst.origin) + abs(inst.scale), vec3(1.0)) +
                             dot(abs(inst.rot), vec4(1.0));
         if (!isnan(finiteCheck) && !isinf(finiteCheck)) {
             vec3 camPos = push.camPos.xyz;
             vec3 relPos = inst.origin - camPos;
-            float period = push.boundLo.w;
+            float period = push.boundCenter.w;
             if (period > 0.0) {
                 relPos -= period * floor(relPos / period + 0.5);
             }
@@ -123,57 +107,93 @@ void main() {
             if ((push.objectCount & kCullPassThroughBit) != 0u) {
                 visible = true;
             } else {
-                vec4 q  = inst.rot;
-                vec3 q2 = q.xyz + q.xyz;
-                float xx = q.x * q2.x;
-                float yy = q.y * q2.y;
-                float zz = q.z * q2.z;
-                float xy = q.x * q2.y;
-                float xz = q.x * q2.z;
-                float yz = q.y * q2.z;
-                float wx = q.w * q2.x;
-                float wy = q.w * q2.y;
-                float wz = q.w * q2.z;
-                vec3 rx = vec3(1.0 - (yy + zz), xy + wz, xz - wy);
-                vec3 ry = vec3(xy - wz, 1.0 - (xx + zz), yz + wx);
-                vec3 rz = vec3(xz + wy, yz - wx, 1.0 - (xx + yy));
-
-                vec3 bc = 0.5 * (push.boundLo.xyz + push.boundHi.xyz);
-                vec3 bh = 0.5 * (push.boundHi.xyz - push.boundLo.xyz);
-                vec3 sc = inst.scale * bc;
-                vec3 cOff = rx * sc.x + ry * sc.y + rz * sc.z;
-                vec3 scaledHalf = inst.scale * bh;
+                vec3 scaledHalf = inst.scale * push.boundHalf.xyz;
                 float meshR = length(scaledHalf);
+                vec3 sc = inst.scale * push.boundCenter.xyz;
+                float centerR = length(sc);
                 float boundR = meshR + 0.1;
+                float sphereR = boundR + centerR;
                 float fogEnd = push.camPos.w;
-                vec3 centerRel = relPos + cOff;
+                float relLenSq = dot(relPos, relPos);
+                float qLenSq = dot(inst.rot, inst.rot);
+                bool unitRot = (qLenSq <= 1e-6) || (abs(qLenSq - 1.0) <= 0.005);
 
-                if (!(fogEnd > 0.0) || (length(centerRel) - boundR <= fogEnd)) {
-                    vec3 center = camPos + centerRel;
-                    vec3 he = abs(scaledHalf);
-                    vec3 extents = abs(rx) * he.x + abs(ry) * he.y + abs(rz) * he.z + vec3(0.1);
+                bool inFrustum = true;
+                bool needExact = !unitRot;
+                float nearDist = 0.0;
 
-                    bool inFrustum = true;
-                    for (int i = 0; i < 6; ++i) {
-                        vec4 pl = sPlanes[i];
-                        float radius = dot(extents, abs(pl.xyz));
-                        float dist = dot(pl.xyz, center) + pl.w;
-                        if (!(dist + radius >= 0.0)) {
-                            inFrustum = false;
-                            break;
+                if (unitRot) {
+                    float fogLim = fogEnd + sphereR;
+                    if (fogEnd > 0.0 && !(relLenSq <= fogLim * fogLim)) {
+                        inFrustum = false;
+                    } else {
+                        for (int i = 0; i < 6; ++i) {
+                            vec4 pl = sPlanes[i];
+                            float dist = dot(pl.xyz, worldPos) + pl.w;
+                            if (i == 4) nearDist = dist;
+                            if (!(dist + sphereR >= 0.0)) {
+                                inFrustum = false;
+                                break;
+                            }
+                            if (dist < sphereR) needExact = true;
+                        }
+                        if (inFrustum && !needExact && centerR > 0.0 && fogEnd > 0.0) {
+                            float innerFog = max(fogEnd + boundR - centerR, 0.0);
+                            if (relLenSq > innerFog * innerFog) needExact = true;
                         }
                     }
+                }
 
-                    if (inFrustum) {
-                        uint lightSlot = inst.packedFlags >> 16u;
-                        if (lightSlot != kNoLightSlot || sProjScale <= 0.0) {
-                            visible = true;
-                        } else {
-                            float wClip = dot(sClipW.xyz, center) + sClipW.w;
-                            float safeDepth = max(wClip - 0.5, 0.0);
-                            visible = (wClip <= kSubPixelMinDepth) ||
-                                      (meshR * sProjScale >= kSubPixelNdcMin * safeDepth);
+                bool usedExactCenter = false;
+                if (inFrustum && needExact) {
+                    usedExactCenter = true;
+                    vec4 q  = inst.rot;
+                    vec3 q2 = q.xyz + q.xyz;
+                    float xx = q.x * q2.x;
+                    float yy = q.y * q2.y;
+                    float zz = q.z * q2.z;
+                    float xy = q.x * q2.y;
+                    float xz = q.x * q2.z;
+                    float yz = q.y * q2.z;
+                    float wx = q.w * q2.x;
+                    float wy = q.w * q2.y;
+                    float wz = q.w * q2.z;
+                    vec3 rx = vec3(1.0 - (yy + zz), xy + wz, xz - wy);
+                    vec3 ry = vec3(xy - wz, 1.0 - (xx + zz), yz + wx);
+                    vec3 rz = vec3(xz + wy, yz - wx, 1.0 - (xx + yy));
+
+                    vec3 cOff = rx * sc.x + ry * sc.y + rz * sc.z;
+                    vec3 centerRel = relPos + cOff;
+                    float exactFogLim = fogEnd + boundR;
+                    if (fogEnd > 0.0 && !(dot(centerRel, centerRel) <= exactFogLim * exactFogLim)) {
+                        inFrustum = false;
+                    } else {
+                        vec3 center = camPos + centerRel;
+                        vec3 he = abs(scaledHalf);
+                        vec3 extents = abs(rx) * he.x + abs(ry) * he.y + abs(rz) * he.z + vec3(0.1);
+                        for (int i = 0; i < 6; ++i) {
+                            vec4 pl = sPlanes[i];
+                            float radius = dot(extents, abs(pl.xyz));
+                            float dist = dot(pl.xyz, center) + pl.w;
+                            if (i == 4) nearDist = dist;
+                            if (!(dist + radius >= 0.0)) {
+                                inFrustum = false;
+                                break;
+                            }
                         }
+                    }
+                }
+
+                if (inFrustum) {
+                    uint lightSlot = inst.packedFlags >> 16u;
+                    float projScale = push.boundHalf.w;
+                    if (lightSlot != kNoLightSlot || projScale <= 0.0) {
+                        visible = true;
+                    } else {
+                        float wClip = nearDist + push.nearBias;
+                        float safeDepth = max(wClip - 0.5 - (usedExactCenter ? 0.0 : centerR), 0.0);
+                        visible = (wClip <= kSubPixelMinDepth) ||
+                                  (meshR * projScale >= kSubPixelNdcMin * safeDepth);
                     }
                 }
             }
