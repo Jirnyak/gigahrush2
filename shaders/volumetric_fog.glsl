@@ -34,9 +34,40 @@ layout(set = 1, binding = 1, std430) readonly buffer LightGridBuffer {
 };
 #endif
 
-// Interleaved Gradient Noise for screen-space ray jittering (prevents banding with 8-16 steps).
 float ign_jitter(vec2 fragCoord) {
     return fract(52.9829189 * fract(dot(fragCoord, vec2(0.06711056, 0.00583715))));
+}
+
+float halton_radinv2(uint n) {
+    n = (n << 16u) | (n >> 16u);
+    n = ((n & 0x55555555u) << 1u) | ((n & 0xAAAAAAAAu) >> 1u);
+    n = ((n & 0x33333333u) << 2u) | ((n & 0xCCCCCCCCu) >> 2u);
+    n = ((n & 0x0F0F0F0Fu) << 4u) | ((n & 0xF0F0F0F0u) >> 4u);
+    n = ((n & 0x00FF00FFu) << 8u) | ((n & 0xFF00FF00u) >> 8u);
+    return float(n) * 2.3283064365386963e-10;
+}
+
+float halton_radinv3(uint n) {
+    float f = 1.0 / 3.0;
+    float r = 0.0;
+    for (int i = 0; i < 6; ++i) {
+        if (n == 0u) break;
+        uint q = n / 3u;
+        r += f * float(n - q * 3u);
+        n = q;
+        f *= (1.0 / 3.0);
+    }
+    return r;
+}
+
+vec2 temporal_halton23(uint frameIdx) {
+    uint idx = (frameIdx & 63u) + 1u;
+    return vec2(halton_radinv2(idx), halton_radinv3(idx));
+}
+
+float temporal_ign_jitter(vec2 fragCoord, uint frameIdx) {
+    vec2 h = temporal_halton23(frameIdx);
+    return fract(ign_jitter(fragCoord + h * 16.0) + h.x);
 }
 
 float distance_fog(float dist, float fogStart, float fogEnd) {
@@ -210,6 +241,35 @@ float sample_volumetric_fog_density(vec3 pos) {
     return baseDensity * (0.85 + 0.30 * mistNoise);
 }
 
+float volumetric_fog_fast(float maxDist, float samosborPulse) {
+    if (maxDist <= 0.0) return 1.0;
+    float kAbsorption = 0.035 * (1.0 + clamp(samosborPulse, 0.0, 1.0) * 3.5);
+    return exp(-kFogBaseDensity * kAbsorption * maxDist);
+}
+
+float march_volumetric_fog_steps(
+    vec3 rayOrigin,
+    vec3 rayDir,
+    float maxDist,
+    float jitter,
+    float samosborPulse,
+    int numSteps
+) {
+    if (maxDist <= 0.0) return 1.0;
+    float stepSize = maxDist / float(numSteps);
+    float kAbsorption = 0.035 * (1.0 + clamp(samosborPulse, 0.0, 1.0) * 3.5);
+    float scale = kAbsorption * stepSize;
+    float opticalDepth = 0.0;
+
+    for (int i = 0; i < numSteps; ++i) {
+        float t = (float(i) + jitter) * stepSize;
+        if (t >= maxDist) break;
+        opticalDepth += sample_volumetric_fog_density(rayOrigin + rayDir * t) * scale;
+        if (opticalDepth >= 4.6) return 0.01;
+    }
+    return exp(-opticalDepth);
+}
+
 float march_volumetric_fog(
     vec3 rayOrigin,
     vec3 rayDir,
@@ -217,23 +277,21 @@ float march_volumetric_fog(
     vec2 fragCoord,
     float samosborPulse
 ) {
-    if (maxDist <= 0.0) return 1.0;
-    const int kNumSteps = 12;
-    float jitter = ign_jitter(fragCoord);
-    float stepSize = maxDist / float(kNumSteps);
+    return march_volumetric_fog_steps(rayOrigin, rayDir, maxDist,
+                                      ign_jitter(fragCoord), samosborPulse, 8);
+}
 
-    float transmittance = 1.0;
-    // Dynamic extinction scaling when Samosbor hazard strikes (samosbor.pulse)
-    float kAbsorption = 0.035 * (1.0 + clamp(samosborPulse, 0.0, 1.0) * 3.5);
-
-    for (int i = 0; i < kNumSteps; ++i) {
-        float t = (float(i) + jitter) * stepSize;
-        if (t >= maxDist) break;
-        float density = sample_volumetric_fog_density(rayOrigin + rayDir * t);
-        transmittance *= exp(-density * kAbsorption * stepSize);
-        if (transmittance < 0.01) break; // Early ray termination
-    }
-    return transmittance;
+float march_volumetric_fog_temporal(
+    vec3 rayOrigin,
+    vec3 rayDir,
+    float maxDist,
+    vec2 fragCoord,
+    float samosborPulse,
+    uint frameIdx
+) {
+    return march_volumetric_fog_steps(rayOrigin, rayDir, maxDist,
+                                      temporal_ign_jitter(fragCoord, frameIdx),
+                                      samosborPulse, 6);
 }
 
 vec3 eye_transmit(vec3 lit, vec3 P, vec3 camPos, float fogEnd, vec2 fragCoord,

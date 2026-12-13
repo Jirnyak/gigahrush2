@@ -6,7 +6,7 @@ const float kAbsorbGas = 0.35;
 // exp(−0.6·0.5) ≈ 74%: стекло в 0.5 м читается тоном, а квартиры за ним видны
 const float kAbsorbGlass = 0.6;
 const float kLiquidSurface = 0.5;
-const float kMediumOpaque = 5.6;
+const float kMediumOpaque = 4.6;
 
 struct EyeMedium {
     float depth;
@@ -56,6 +56,16 @@ vec3 eye_medium_colour(EyeMedium m) {
 vec3 eye_medium_apply(vec3 lit, EyeMedium m) {
     if (m.depth <= 0.0) return lit;
     return mix(eye_medium_colour(m), lit, exp(-m.depth));
+}
+
+vec4 eye_medium_pack(EyeMedium m, float fogT) {
+    if (m.depth <= 0.0) return vec4(0.0, 0.0, 0.0, fogT);
+    float medT = exp(-m.depth);
+    return vec4(eye_medium_colour(m) * (1.0 - medT), fogT * medT);
+}
+
+vec3 eye_medium_apply_packed(vec3 lit, vec4 vol) {
+    return lit * vol.a + vol.rgb;
 }
 
 #endif

@@ -51,6 +51,46 @@ bool sm_cell_occupied(ivec3 wc, uint brickIdx) {
     return ((sOcc[brickIdx * 16u + (local >> 5u)] >> (local & 31u)) & 1u) != 0u;
 }
 
+uint sm_occ_word(ivec3 wc, uint brickIdx, out uint bitShift) {
+    uint local = uint(wc.x & 7) | (uint(wc.y & 7) << 3u) | (uint(wc.z & 7) << 6u);
+    bitShift = local & 31u;
+    return sOcc[brickIdx * 16u + (local >> 5u)];
+}
+
+bool sm_mask_non_empty(uint ci) {
+    uint b = ci * 16u;
+    uint m = (sMasks[b] | sMasks[b + 1u] | sMasks[b + 2u] | sMasks[b + 3u])
+           | (sMasks[b + 4u] | sMasks[b + 5u] | sMasks[b + 6u] | sMasks[b + 7u])
+           | (sMasks[b + 8u] | sMasks[b + 9u] | sMasks[b + 10u] | sMasks[b + 11u])
+           | (sMasks[b + 12u] | sMasks[b + 13u] | sMasks[b + 14u] | sMasks[b + 15u]);
+    return m != 0u;
+}
+
+bool sm_skip_box(inout ivec3 c, inout vec3 tMax, inout float t,
+                 vec3 tDelta, vec3 invDelta, ivec3 stp,
+                 ivec3 rem, ivec3 boxMask, float dist) {
+    vec3 bMax = tMax + vec3(rem - 1) * tDelta;
+    int axis = bMax.x < bMax.y ? (bMax.x < bMax.z ? 0 : 2)
+                               : (bMax.y < bMax.z ? 1 : 2);
+    t = bMax[axis];
+    if (t > dist) return true;
+    ivec3 lo = c & ~boxMask;
+    ivec3 hi = lo + boxMask;
+    for (int k = 0; k < 3; ++k) {
+        if (k == axis) {
+            c[k] += stp[k] * rem[k];
+            tMax[k] = bMax[k] + tDelta[k];
+        } else if (t >= tMax[k]) {
+            int steps = int(floor((t - tMax[k]) * invDelta[k])) + 1;
+            int maxS = stp[k] > 0 ? (hi[k] - c[k]) : (c[k] - lo[k]);
+            steps = clamp(steps, 0, maxS);
+            c[k] += stp[k] * steps;
+            tMax[k] += float(steps) * tDelta[k];
+        }
+    }
+    return false;
+}
+
 uint sm_class(uint ci) {
     return (sClass[ci >> 2] >> ((ci & 3u) * 8u)) & 0xFFu;
 }
@@ -75,8 +115,19 @@ uint sm_sub_mat(uint ci, ivec3 s) {
 }
 
 void sm_cell_medium(inout EyeMedium m, uint ci, vec3 ro, vec3 rd, vec3 rinv,
-                    ivec3 stp, vec3 cellLo, float t0, float t1, bool matter) {
+                    ivec3 stp, vec3 cellLo, float t0, float t1, bool matter,
+                    bool hasLightPass) {
     uint pg = sPageIdx[ci];
+    bool hasMask = hasLightPass || sm_mask_non_empty(ci);
+    if (matter && !hasMask && pg == 0xFFFFFFFFu) {
+        uint tw = sTypes[ci >> 1];
+        uint mm = (ci & 1u) != 0u ? (tw >> 16) & 0xFFFFu : tw & 0xFFFFu;
+        if (mm != 0u) {
+            uint mmi = min(mm, kMatSurfaceCount - 1u);
+            if (kMatPhase[mmi] != 0u) eye_medium_matter(m, mm, t1 - t0);
+        }
+        return;
+    }
     vec3 e = ro + rd * (t0 + 1e-5);
     ivec3 s = clamp(ivec3(floor((e - cellLo) / kSmVoxel)), ivec3(0), ivec3(7));
     vec3 bound = cellLo + (vec3(s) + max(vec3(stp), vec3(0.0))) * kSmVoxel;
@@ -85,7 +136,7 @@ void sm_cell_medium(inout EyeMedium m, uint ci, vec3 ro, vec3 rd, vec3 rinv,
     float t = t0;
     for (int i = 0; i < 32; ++i) {
         float tNext = min(min(min(sMax.x, sMax.y), sMax.z), t1);
-        bool solid = sm_solid(ci, s);
+        bool solid = hasMask && sm_solid(ci, s);
         uint sm = 0u;
         bool hasSm = false;
         if (matter && !solid) {
@@ -99,7 +150,7 @@ void sm_cell_medium(inout EyeMedium m, uint ci, vec3 ro, vec3 rd, vec3 rinv,
                 eye_medium_matter(m, mm, tNext - t);
             }
         }
-        if (solid) {
+        if (solid && hasLightPass) {
             if (!hasSm) sm = sm_sub_mat_pg(ci, pg, s);
             uint smi = min(sm, kMatSurfaceCount - 1u);
             if (eye_medium_glass_mat(smi)) eye_medium_glass(m, smi, tNext - t);
@@ -117,6 +168,12 @@ void sm_cell_medium(inout EyeMedium m, uint ci, vec3 ro, vec3 rd, vec3 rinv,
 bool sm_cell_blocked(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp,
                      vec3 cellLo, float t0, float t1, bool hasLightPass) {
     uint pg = hasLightPass ? sPageIdx[ci] : 0xFFFFFFFFu;
+    if (hasLightPass && pg == 0xFFFFFFFFu) {
+        uint tw = sTypes[ci >> 1];
+        uint mt = (ci & 1u) != 0u ? (tw >> 16) & 0xFFFFu : tw & 0xFFFFu;
+        if (kMatLightPass[min(mt, kMatSurfaceCount - 1u)] != 0u) return false;
+        hasLightPass = false;
+    }
     vec3 e = ro + rd * (t0 + 1e-5);
     ivec3 s = clamp(ivec3(floor((e - cellLo) / kSmVoxel)), ivec3(0), ivec3(7));
     vec3 bound = cellLo + (vec3(s) + max(vec3(stp), vec3(0.0))) * kSmVoxel;
@@ -138,8 +195,6 @@ bool sm_cell_blocked(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp,
     return false;
 }
 
-// 1.0 = свет виден, 0.0 = перекрыт. Смещения старта/финиша — у вызывающего
-// (surface_light, единые для всех реализаций).
 float giga_shadow(vec3 ro, vec3 rd, float dist) {
     if (dist <= 0.0) return 1.0;
 
@@ -153,47 +208,48 @@ float giga_shadow(vec3 ro, vec3 rd, float dist) {
     vec3 bound = (vec3(c) + max(vec3(stp), vec3(0.0))) * kSmCell;
     vec3 tMax = (bound - ro) * rinv;
     vec3 tDelta = vec3(kSmCell) * abs(rinv);
+    vec3 invDelta = abs(rd) * (1.0 / kSmCell);
     float t = 0.0;
+    uint lastBi = 0xFFFFFFFFu;
 
-    // Радиус света <= 48 м = 24 клетки; sqrt(3)-диагональ и запас держат цикл.
     for (int i = 0; i < 96; ++i) {
         ivec3 wc = c & (kSmMacroDim - 1);
         uint bi = sm_brick_index_wrapped(wc);
-        if (!sm_brick_non_empty(bi)) {
-            ivec3 bc = ivec3(c.x >> 3, c.y >> 3, c.z >> 3);
+        if (bi != lastBi) {
+            if (!sm_brick_non_empty(bi)) {
+                ivec3 rem = ivec3(
+                    stp.x > 0 ? (8 - (c.x & 7)) : ((c.x & 7) + 1),
+                    stp.y > 0 ? (8 - (c.y & 7)) : ((c.y & 7) + 1),
+                    stp.z > 0 ? (8 - (c.z & 7)) : ((c.z & 7) + 1));
+                if (sm_skip_box(c, tMax, t, tDelta, invDelta, stp, rem, ivec3(7), dist))
+                    return 1.0;
+                continue;
+            }
+            lastBi = bi;
+        }
+        uint bitShift;
+        uint occW = sm_occ_word(wc, bi, bitShift);
+        if (occW == 0u) {
             ivec3 rem = ivec3(
                 stp.x > 0 ? (8 - (c.x & 7)) : ((c.x & 7) + 1),
-                stp.y > 0 ? (8 - (c.y & 7)) : ((c.y & 7) + 1),
-                stp.z > 0 ? (8 - (c.z & 7)) : ((c.z & 7) + 1));
-            vec3 bMax = tMax + vec3(rem - 1) * tDelta;
-            int axis = bMax.x < bMax.y ? (bMax.x < bMax.z ? 0 : 2)
-                                       : (bMax.y < bMax.z ? 1 : 2);
-            t = bMax[axis];
-            if (t > dist) return 1.0;
-            for (int k = 0; k < 3; ++k) {
-                if (k == axis) {
-                    c[k] += stp[k] * rem[k];
-                    tMax[k] = bMax[k] + tDelta[k];
-                } else if (t >= tMax[k]) {
-                    int steps = int(floor((t - tMax[k]) / tDelta[k])) + 1;
-                    int maxS = stp[k] > 0 ? (bc[k] * 8 + 7 - c[k]) : (c[k] - bc[k] * 8);
-                    steps = clamp(steps, 0, maxS);
-                    c[k] += stp[k] * steps;
-                    tMax[k] += float(steps) * tDelta[k];
-                }
-            }
+                stp.y > 0 ? (4 - (c.y & 3)) : ((c.y & 3) + 1),
+                1);
+            if (sm_skip_box(c, tMax, t, tDelta, invDelta, stp, rem, ivec3(7, 3, 0), dist))
+                return 1.0;
             continue;
         }
-        if (sm_cell_occupied(wc, bi)) {
+        if (((occW >> bitShift) & 1u) != 0u) {
             uint ci = uint(wc.x) | (uint(wc.y) << 7) | (uint(wc.z) << 14);
             uint cls = sm_class(ci);
-            if (cls == 1u) return 0.0; // цельная клетка без стекла — свет не пройдёт
-            float tExit = min(min(tMax.x, tMax.y), tMax.z);
-            if (cls != 0u &&
-                sm_cell_blocked(ci, ro, rd, rinv, stp, vec3(c) * kSmCell, t,
-                                min(tExit, dist),
-                                (cls & kSmClassLightPass) != 0u))
-                return 0.0;
+            if (cls == 1u) return 0.0;
+            uint baseCls = cls & 3u;
+            if (baseCls != 0u && (baseCls != 3u || sm_mask_non_empty(ci))) {
+                float tExit = min(min(tMax.x, tMax.y), tMax.z);
+                if (sm_cell_blocked(ci, ro, rd, rinv, stp, vec3(c) * kSmCell, t,
+                                    min(tExit, dist),
+                                    (cls & kSmClassLightPass) != 0u))
+                    return 0.0;
+            }
         }
         int axis = tMax.x < tMax.y ? (tMax.x < tMax.z ? 0 : 2)
                                    : (tMax.y < tMax.z ? 1 : 2);
@@ -221,44 +277,45 @@ EyeMedium eye_medium_march(vec3 ro, vec3 p) {
     vec3 bound = (vec3(c) + max(vec3(stp), vec3(0.0))) * kSmCell;
     vec3 tMax = (bound - ro) * rinv;
     vec3 tDelta = vec3(kSmCell) * abs(rinv);
+    vec3 invDelta = abs(rd) * (1.0 / kSmCell);
     float t = 0.0;
+    uint lastBi = 0xFFFFFFFFu;
 
     for (int i = 0; i < 224; ++i) {
         ivec3 wc = c & (kSmMacroDim - 1);
         uint bi = sm_brick_index_wrapped(wc);
-        if (!sm_brick_non_empty(bi)) {
-            ivec3 bc = ivec3(c.x >> 3, c.y >> 3, c.z >> 3);
+        if (bi != lastBi) {
+            if (!sm_brick_non_empty(bi)) {
+                ivec3 rem = ivec3(
+                    stp.x > 0 ? (8 - (c.x & 7)) : ((c.x & 7) + 1),
+                    stp.y > 0 ? (8 - (c.y & 7)) : ((c.y & 7) + 1),
+                    stp.z > 0 ? (8 - (c.z & 7)) : ((c.z & 7) + 1));
+                if (sm_skip_box(c, tMax, t, tDelta, invDelta, stp, rem, ivec3(7), dist))
+                    return m;
+                continue;
+            }
+            lastBi = bi;
+        }
+        uint bitShift;
+        uint occW = sm_occ_word(wc, bi, bitShift);
+        if (occW == 0u) {
             ivec3 rem = ivec3(
                 stp.x > 0 ? (8 - (c.x & 7)) : ((c.x & 7) + 1),
-                stp.y > 0 ? (8 - (c.y & 7)) : ((c.y & 7) + 1),
-                stp.z > 0 ? (8 - (c.z & 7)) : ((c.z & 7) + 1));
-            vec3 bMax = tMax + vec3(rem - 1) * tDelta;
-            int axis = bMax.x < bMax.y ? (bMax.x < bMax.z ? 0 : 2)
-                                       : (bMax.y < bMax.z ? 1 : 2);
-            t = bMax[axis];
-            if (t > dist) return m;
-            for (int k = 0; k < 3; ++k) {
-                if (k == axis) {
-                    c[k] += stp[k] * rem[k];
-                    tMax[k] = bMax[k] + tDelta[k];
-                } else if (t >= tMax[k]) {
-                    int steps = int(floor((t - tMax[k]) / tDelta[k])) + 1;
-                    int maxS = stp[k] > 0 ? (bc[k] * 8 + 7 - c[k]) : (c[k] - bc[k] * 8);
-                    steps = clamp(steps, 0, maxS);
-                    c[k] += stp[k] * steps;
-                    tMax[k] += float(steps) * tDelta[k];
-                }
-            }
+                stp.y > 0 ? (4 - (c.y & 3)) : ((c.y & 3) + 1),
+                1);
+            if (sm_skip_box(c, tMax, t, tDelta, invDelta, stp, rem, ivec3(7, 3, 0), dist))
+                return m;
             continue;
         }
-        if (sm_cell_occupied(wc, bi)) {
+        if (((occW >> bitShift) & 1u) != 0u) {
             uint ci = uint(wc.x) | (uint(wc.y) << 7) | (uint(wc.z) << 14);
             uint cls = sm_class(ci);
             bool matter = (cls & 3u) == 3u;
-            if (matter || (cls & kSmClassLightPass) != 0u) {
+            bool hasLightPass = (cls & kSmClassLightPass) != 0u;
+            if (matter || hasLightPass) {
                 float tExit = min(min(tMax.x, tMax.y), tMax.z);
                 sm_cell_medium(m, ci, ro, rd, rinv, stp, vec3(c) * kSmCell, t,
-                               min(tExit, dist), matter);
+                               min(tExit, dist), matter, hasLightPass);
                 if (m.depth > kMediumOpaque) return m;
             }
         }
