@@ -21,6 +21,7 @@ layout(location = 2) flat in vec3 vColor;
 layout(location = 3) in vec3 vTangent;
 layout(location = 4) in float vAcross;
 layout(location = 5) flat in uint vMat;
+layout(location = 6) in float vCov;
 layout(location = 0) out vec4 outColor;
 
 const uint kSkipMeshLit = 1u << 7u;
@@ -40,32 +41,36 @@ uint verlet_cell_type(uint ci) {
 bool verlet_cell_blocked(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp,
                          vec3 cellLo, float t0, float t1) {
     const float kVox = GIGA_CELL_SIZE / float(GIGA_SUB_DIM);
+    const float kInvVox = 1.0 / kVox;
     vec3 e = ro + rd * (t0 + 1e-5);
-    ivec3 s = clamp(ivec3(floor((e - cellLo) / kVox)), ivec3(0), ivec3(GIGA_SUB_DIM - 1));
+    ivec3 s = clamp(ivec3(floor((e - cellLo) * kInvVox)), ivec3(0), ivec3(GIGA_SUB_DIM - 1));
     vec3 bound = cellLo + (vec3(s) + max(vec3(stp), vec3(0.0))) * kVox;
     vec3 sMax = (bound - ro) * rinv;
     vec3 sDelta = vec3(kVox) * abs(rinv);
     for (int i = 0; i < 24; ++i) {
         if (verlet_solid_sub(ci, s)) return true;
-        int axis = sMax.x < sMax.y ? (sMax.x < sMax.z ? 0 : 2)
-                                   : (sMax.y < sMax.z ? 1 : 2);
-        if (sMax[axis] > t1) return false;
-        s[axis] += stp[axis];
-        if (s[axis] < 0 || s[axis] >= GIGA_SUB_DIM) return false;
-        sMax[axis] += sDelta[axis];
+        bool xLtY = sMax.x < sMax.y;
+        bool xMin = xLtY && (sMax.x < sMax.z);
+        bool yMin = !xLtY && (sMax.y < sMax.z);
+        float t = xMin ? sMax.x : (yMin ? sMax.y : sMax.z);
+        if (t > t1) return false;
+        bvec3 smask = bvec3(xMin, yMin, !xMin && !yMin);
+        s += mix(ivec3(0), stp, smask);
+        if (((uint(s.x) | uint(s.y) | uint(s.z)) & ~uint(GIGA_SUB_DIM - 1)) != 0u) return false;
+        sMax += mix(vec3(0.0), sDelta, smask);
     }
     return false;
 }
 
 float giga_shadow(vec3 ro, vec3 rd, float dist) {
     if (dist <= 0.0) return 1.0;
-    rd.x = abs(rd.x) < 1e-6 ? (rd.x >= 0.0 ? 1e-6 : -1e-6) : rd.x;
-    rd.y = abs(rd.y) < 1e-6 ? (rd.y >= 0.0 ? 1e-6 : -1e-6) : rd.y;
-    rd.z = abs(rd.z) < 1e-6 ? (rd.z >= 0.0 ? 1e-6 : -1e-6) : rd.z;
+    const float kInvCell = 1.0 / GIGA_CELL_SIZE;
+    vec3 sgn = mix(vec3(-1.0), vec3(1.0), greaterThanEqual(rd, vec3(0.0)));
+    rd = mix(rd, sgn * 1e-6, lessThan(abs(rd), vec3(1e-6)));
     vec3 rinv = 1.0 / rd;
-    ivec3 stp = ivec3(sign(rd));
-    ivec3 c = ivec3(floor(ro / GIGA_CELL_SIZE));
-    vec3 bound = (vec3(c) + max(vec3(stp), vec3(0.0))) * GIGA_CELL_SIZE;
+    ivec3 stp = ivec3(sgn);
+    ivec3 c = ivec3(floor(ro * kInvCell));
+    vec3 bound = (vec3(c) + max(sgn, vec3(0.0))) * GIGA_CELL_SIZE;
     vec3 tMax = (bound - ro) * rinv;
     vec3 tDelta = vec3(GIGA_CELL_SIZE) * abs(rinv);
     float t = 0.0;
@@ -73,30 +78,31 @@ float giga_shadow(vec3 ro, vec3 rd, float dist) {
         ivec3 wc = c & (GIGA_MACRO_DIM - 1);
         uint ci = uint(wc.x) | (uint(wc.y) << 7u) | (uint(wc.z) << 14u);
         uint b = ci * 16u;
-        uint m0 = uMasks[b] | uMasks[b + 1u] | uMasks[b + 2u] | uMasks[b + 3u];
-        uint m1 = uMasks[b + 4u] | uMasks[b + 5u] | uMasks[b + 6u] | uMasks[b + 7u];
-        uint m2 = uMasks[b + 8u] | uMasks[b + 9u] | uMasks[b + 10u] | uMasks[b + 11u];
-        uint m3 = uMasks[b + 12u] | uMasks[b + 13u] | uMasks[b + 14u] | uMasks[b + 15u];
-        if ((m0 | m1 | m2 | m3) != 0u) {
+        uint anyM = 0u;
+        uint allM = 0xFFFFFFFFu;
+        for (uint w = 0u; w < 16u; ++w) {
+            uint mw = uMasks[b + w];
+            anyM |= mw;
+            allM &= mw;
+        }
+        if (anyM != 0u) {
             uint mt = min(verlet_cell_type(ci), kMatSurfaceCount - 1u);
             if (kMatLightPass[mt] == 0u) {
-                uint a0 = uMasks[b] & uMasks[b + 1u] & uMasks[b + 2u] & uMasks[b + 3u];
-                uint a1 = uMasks[b + 4u] & uMasks[b + 5u] & uMasks[b + 6u] & uMasks[b + 7u];
-                uint a2 = uMasks[b + 8u] & uMasks[b + 9u] & uMasks[b + 10u] & uMasks[b + 11u];
-                uint a3 = uMasks[b + 12u] & uMasks[b + 13u] & uMasks[b + 14u] & uMasks[b + 15u];
-                if ((a0 & a1 & a2 & a3) == 0xFFFFFFFFu) return 0.0;
+                if (allM == 0xFFFFFFFFu) return 0.0;
                 float tExit = min(min(tMax.x, tMax.y), tMax.z);
                 if (verlet_cell_blocked(ci, ro, rd, rinv, stp,
                                         vec3(c) * GIGA_CELL_SIZE, t, min(tExit, dist)))
                     return 0.0;
             }
         }
-        int axis = tMax.x < tMax.y ? (tMax.x < tMax.z ? 0 : 2)
-                                   : (tMax.y < tMax.z ? 1 : 2);
-        t = tMax[axis];
+        bool xLtY = tMax.x < tMax.y;
+        bool xMin = xLtY && (tMax.x < tMax.z);
+        bool yMin = !xLtY && (tMax.y < tMax.z);
+        t = xMin ? tMax.x : (yMin ? tMax.y : tMax.z);
         if (t > dist) return 1.0;
-        c[axis] += stp[axis];
-        tMax[axis] += tDelta[axis];
+        bvec3 cmask = bvec3(xMin, yMin, !xMin && !yMin);
+        c += mix(ivec3(0), stp, cmask);
+        tMax += mix(vec3(0.0), tDelta, cmask);
     }
     return 1.0;
 }
@@ -104,23 +110,29 @@ float giga_shadow(vec3 ro, vec3 rd, float dist) {
 EyeMedium verlet_eye_medium(vec3 ro, vec3 p, float maxDist) {
     EyeMedium m = eye_medium_none();
     vec3 seg = p - ro;
-    float dist = min(length(seg), maxDist);
+    float segLenSq = dot(seg, seg);
+    if (segLenSq <= 1e-8) return m;
+    float invLen = inversesqrt(segLenSq);
+    float dist = min(segLenSq * invLen, maxDist);
     if (dist <= 1e-4) return m;
-    vec3 rd = seg / max(length(seg), 1e-4);
-    rd.x = abs(rd.x) < 1e-6 ? (rd.x >= 0.0 ? 1e-6 : -1e-6) : rd.x;
-    rd.y = abs(rd.y) < 1e-6 ? (rd.y >= 0.0 ? 1e-6 : -1e-6) : rd.y;
-    rd.z = abs(rd.z) < 1e-6 ? (rd.z >= 0.0 ? 1e-6 : -1e-6) : rd.z;
+    vec3 rd = seg * invLen;
+    vec3 sgn = mix(vec3(-1.0), vec3(1.0), greaterThanEqual(rd, vec3(0.0)));
+    rd = mix(rd, sgn * 1e-6, lessThan(abs(rd), vec3(1e-6)));
     vec3 rinv = 1.0 / rd;
-    ivec3 stp = ivec3(sign(rd));
-    ivec3 c = ivec3(floor(ro / GIGA_CELL_SIZE));
-    vec3 bound = (vec3(c) + max(vec3(stp), vec3(0.0))) * GIGA_CELL_SIZE;
+    ivec3 stp = ivec3(sgn);
+    const float kInvCell = 1.0 / GIGA_CELL_SIZE;
+    ivec3 c = ivec3(floor(ro * kInvCell));
+    vec3 bound = (vec3(c) + max(sgn, vec3(0.0))) * GIGA_CELL_SIZE;
     vec3 tMax = (bound - ro) * rinv;
     vec3 tDelta = vec3(GIGA_CELL_SIZE) * abs(rinv);
     float t = 0.0;
     for (int i = 0; i < 48; ++i) {
         ivec3 wc = c & (GIGA_MACRO_DIM - 1);
         uint ci = uint(wc.x) | (uint(wc.y) << 7u) | (uint(wc.z) << 14u);
-        float tExit = min(min(tMax.x, tMax.y), tMax.z);
+        bool xLtY = tMax.x < tMax.y;
+        bool xMin = xLtY && (tMax.x < tMax.z);
+        bool yMin = !xLtY && (tMax.y < tMax.z);
+        float tExit = xMin ? tMax.x : (yMin ? tMax.y : tMax.z);
         float segLen = max(min(tExit, dist) - t, 0.0);
         uint mm = verlet_cell_type(ci);
         if (mm != 0u && segLen > 0.0) {
@@ -137,12 +149,11 @@ EyeMedium verlet_eye_medium(vec3 ro, vec3 p, float maxDist) {
             }
             if (m.depth > kMediumOpaque) return m;
         }
-        int axis = tMax.x < tMax.y ? (tMax.x < tMax.z ? 0 : 2)
-                                   : (tMax.y < tMax.z ? 1 : 2);
-        t = tMax[axis];
+        t = tExit;
         if (t >= dist) return m;
-        c[axis] += stp[axis];
-        tMax[axis] += tDelta[axis];
+        bvec3 cmask = bvec3(xMin, yMin, !xMin && !yMin);
+        c += mix(ivec3(0), stp, cmask);
+        tMax += mix(vec3(0.0), tDelta, cmask);
     }
     return m;
 }
@@ -150,19 +161,21 @@ EyeMedium verlet_eye_medium(vec3 ro, vec3 p, float maxDist) {
 void main() {
     const uint skip = uint(pc.camPos.w + 0.5);
     vec3 toCam = pc.camPos.xyz - vWorldPos;
-    float camDist = length(toCam);
-    vec3 V = toCam / max(camDist, 1e-4);
+    float camDistSq = dot(toCam, toCam);
+    vec3 V = camDistSq > 1e-8 ? toCam * inversesqrt(camDistSq) : vec3(0.0, 0.0, 1.0);
 
     vec3 T = safe_normalize(vTangent, vec3(0.0, 0.0, 1.0));
     vec3 B = safe_normalize(cross(T, V), vec3(1.0, 0.0, 0.0));
     vec3 F = safe_normalize(cross(B, T), V);
-    float u = clamp(vAcross, -0.96, 0.96);
-    vec3 N = safe_normalize(B * u + F * sqrt(max(1.0 - u * u, 0.04)), F);
+    float u = clamp(vAcross, -1.0, 1.0);
+    float zCyl = sqrt(max(1.0 - u * u, 0.0));
+    vec3 N = safe_normalize(B * u + F * zCyl, F);
+    float cylShade = 0.52 + 0.48 * zCyl;
 
     uint matId = min(vMat, kMatSurfaceCount - 1u);
     float along = dot(vWorldPos, T);
     float micro = grain(vec2(along * 2.5, u * 0.6)) - 0.5;
-    vec3 albedo = safe_pow3(vColor, kGamma) * mottle(0.10, micro);
+    vec3 albedo = safe_pow3(vColor, kGamma) * mottle(0.10, micro) * (cylShade * mix(0.70, 1.0, vCov));
     float roughness = clamp(kMatRoughness[matId] * 0.85 + micro * 0.06, 0.22, 0.88);
     float specPow, specIntensity;
     spec_terms(roughness, specPow, specIntensity);
@@ -183,13 +196,16 @@ void main() {
             float dSq = dot(toL, toL);
             float radius = lt.posRadius.w;
             if (radius <= 0.0 || dSq >= radius * radius) continue;
-            float d = sqrt(max(dSq, 1e-6));
-            vec3 L = toL / max(d, 1e-3);
+            float invD = inversesqrt(max(dSq, 1e-6));
+            float d = dSq * invD;
+            vec3 L = toL * invD;
             float tdotl = dot(T, L);
             float sinTL = sqrt(max(1.0 - tdotl * tdotl, 0.0));
-            float ndotl = clamp(max(dot(N, L), 0.0) * 0.72 + 0.28 * sinTL, 0.0, 1.0);
+            float nlRaw = dot(N, L);
+            float ndotl = clamp(max(nlRaw, 0.0) * 0.72 + 0.28 * sinTL, 0.0, 1.0);
             if (ndotl <= 0.0) continue;
-            float att = light_attenuation(d, radius) * spot_factor(lt.dirCone, -L);
+            float a = max(1.0 - d / radius, 0.0);
+            float att = a * a * spot_factor(lt.dirCone, -L);
             float power = lt.colorIntensity.w * att;
             if (power <= 0.0) continue;
             budget--;
@@ -202,8 +218,8 @@ void main() {
             float tdoth = dot(shiftedT, H);
             float sinTH = sqrt(max(1.0 - tdoth * tdoth, 0.0));
             float specLobe = pow(max(sinTH, 1e-4), specPow) * specIntensity;
-            float rimGate = clamp(dot(N, L) * 0.5 + 0.5, 0.0, 1.0);
-            directSpec += lightCol * (specLobe * sinTL * rimGate);
+            float rimGate = clamp(nlRaw * 0.5 + 0.5, 0.0, 1.0);
+            directSpec += lightCol * (specLobe * sinTL * rimGate * vCov);
         }
         amb = bounce_light(vWorldPos, N, albedo, pc.torus.x);
     }

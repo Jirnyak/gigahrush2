@@ -60,21 +60,10 @@ layout(push_constant) uniform GridPush {
     uint dynBucketSlots; // слотов на бакет (= kDynBucketSlots хоста)
 } pc;
 
-float wrap_delta(float a, float b, float L) {
-    float d = b - a;
-    if (L <= 0.0) return d;
-    return d - L * floor((d + L * 0.5) / L);
-}
-
-float dist_sq_point_aabb_toroidal(vec3 p, vec3 bMin, vec3 bMax, float L) {
-    vec3 cCenter = (bMin + bMax) * 0.5;
-    vec3 cHalf   = (bMax - bMin) * 0.5;
-
-    float dx = wrap_delta(cCenter.x, p.x, L);
-    float dy = wrap_delta(cCenter.y, p.y, L);
-    float dz = wrap_delta(cCenter.z, p.z, L);
-
-    vec3 delta = max(vec3(0.0), abs(vec3(dx, dy, dz)) - cHalf);
+float dist_sq_toroidal(vec3 p, vec3 cCenter, vec3 cHalf, float L, float invL) {
+    vec3 d = p - cCenter;
+    if (L > 0.0) d -= L * floor(d * invL + 0.5);
+    vec3 delta = max(vec3(0.0), abs(d) - cHalf);
     return dot(delta, delta);
 }
 
@@ -85,8 +74,8 @@ float light_power(vec4 ci) {
 
 float light_score(float power, float dSq, float r2, float dilatedPenalty) {
     float att = max(1.0 - dSq / r2, 1e-4);
-    float contrib = (power * att) / (dSq + 0.5);
-    return 1.0 / (1.0 + contrib) + dilatedPenalty;
+    float dHalf = dSq + 0.5;
+    return dHalf / (dHalf + power * att) + dilatedPenalty;
 }
 
 uint  gFound = 0u;
@@ -177,6 +166,7 @@ void main() {
                     if (ci.w > kTombstone) {
                         id = rawId;
                         pr = uPointLights[rawId].posRadius;
+                        pr.w = pr.w > 0.0 ? (pr.w * pr.w) : 0.0;
                         pwr = light_power(ci);
                     }
                 }
@@ -193,8 +183,10 @@ void main() {
     uint flatCellIndex = cellIdx.x + cellIdx.y * gridDim.x + cellIdx.z * (gridDim.x * gridDim.y);
 
     vec3 cellSize = vec3(pc.gridMin.w, pc.gridExt.w, pc.gridMin.w);
-    vec3 cellMin = pc.gridMin.xyz + vec3(cellIdx) * cellSize;
-    vec3 cellMax = cellMin + cellSize;
+    vec3 cellHalf = cellSize * 0.5;
+    vec3 cellCenter = pc.gridMin.xyz + vec3(cellIdx) * cellSize + cellHalf;
+    float period = pc.params.y;
+    float invPeriod = period > 0.0 ? (1.0 / period) : 0.0;
 
     {
         uint n = min(uBakedCells[flatCellIndex].count, kCellSlots);
@@ -206,9 +198,10 @@ void main() {
             if (ci.w <= kTombstone) continue;
             vec4 pr = uPointLights[id].posRadius;
             float radius = pr.w;
+            if (!(radius > 0.0)) continue;
             float r2 = radius * radius;
-            float dSq = dist_sq_point_aabb_toroidal(pr.xyz, cellMin, cellMax, pc.params.y);
-            if (!(r2 > 0.0) || !(dSq <= r2)) continue;
+            float dSq = dist_sq_toroidal(pr.xyz, cellCenter, cellHalf, period, invPeriod);
+            if (!(dSq <= r2)) continue;
             float pen = (raw & uint(GIGA_LAMP_DILATED_BIT)) != 0u ? 1.0 : 0.0;
             consider(id, light_score(light_power(ci), dSq, r2, pen));
         }
@@ -227,20 +220,20 @@ void main() {
                 uint id = sDynId[off + k];
                 if (id == kDynFallback) continue;
                 vec4 pr = sDynPosRad[off + k];
-                float radius = pr.w;
-                float r2 = radius * radius;
-                float dSq = dist_sq_point_aabb_toroidal(pr.xyz, cellMin, cellMax, pc.params.y);
-                if (!(r2 > 0.0) || !(dSq <= r2)) continue;
+                float r2 = pr.w;
+                if (!(r2 > 0.0)) continue;
+                float dSq = dist_sq_toroidal(pr.xyz, cellCenter, cellHalf, period, invPeriod);
+                if (!(dSq <= r2)) continue;
                 consider(id, light_score(sDynPower[off + k], dSq, r2, 0.0));
             }
         }
     } else if (hasDyn) {
-        vec3 cc = (cellMin + cellMax) * 0.5;
-        float bucketM = pc.params.y / float(pc.dynBucketDim);
+        float bucketM = period / float(pc.dynBucketDim);
         uint mask = pc.dynBucketDim - 1u;
-        uint bx = uint(int(floor(cc.x / bucketM))) & mask;
-        uint by = uint(int(floor(cc.y / bucketM))) & mask;
-        uint bz = uint(int(floor(cc.z / bucketM))) & mask;
+        ivec3 bi = ivec3(floor(cellCenter / bucketM));
+        uint bx = uint(bi.x) & mask;
+        uint by = uint(bi.y) & mask;
+        uint bz = uint(bi.z) & mask;
         uint base = (bx + by * pc.dynBucketDim +
                      bz * pc.dynBucketDim * pc.dynBucketDim) *
                     (1u + pc.dynBucketSlots);
@@ -256,9 +249,10 @@ void main() {
                 if (ci.w <= kTombstone) continue;
                 vec4 pr = uPointLights[i].posRadius;
                 float radius = pr.w;
+                if (!(radius > 0.0)) continue;
                 float r2 = radius * radius;
-                float dSq = dist_sq_point_aabb_toroidal(pr.xyz, cellMin, cellMax, pc.params.y);
-                if (!(r2 > 0.0) || !(dSq <= r2)) continue;
+                float dSq = dist_sq_toroidal(pr.xyz, cellCenter, cellHalf, period, invPeriod);
+                if (!(dSq <= r2)) continue;
                 consider(i, light_score(light_power(ci), dSq, r2, 0.0));
             }
         }
@@ -269,9 +263,10 @@ void main() {
             if (ci.w <= kTombstone) continue;
             vec4 pr = uPointLights[i].posRadius;
             float radius = pr.w;
+            if (!(radius > 0.0)) continue;
             float r2 = radius * radius;
-            float dSq = dist_sq_point_aabb_toroidal(pr.xyz, cellMin, cellMax, pc.params.y);
-            if (!(r2 > 0.0) || !(dSq <= r2)) continue;
+            float dSq = dist_sq_toroidal(pr.xyz, cellCenter, cellHalf, period, invPeriod);
+            if (!(dSq <= r2)) continue;
             consider(i, light_score(light_power(ci), dSq, r2, 0.0));
         }
     }
