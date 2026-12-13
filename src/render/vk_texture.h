@@ -53,6 +53,8 @@ private:
     VkDescriptorSet set_ = VK_NULL_HANDLE;
 
     VkCommandPool cmdPool_ = VK_NULL_HANDLE;
+    VkCommandBuffer uploadCmd_ = VK_NULL_HANDLE;
+    VkFence uploadFence_ = VK_NULL_HANDLE;
 
     VkBuffer staging_ = VK_NULL_HANDLE;
     VkDeviceMemory stagingMem_ = VK_NULL_HANDLE;

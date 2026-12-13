@@ -105,7 +105,7 @@ public:
     uint32_t culled_count(MeshSet set) const {
         return lastCulled_[static_cast<int>(set)];
     }
-    const PropMesh& mesh(int s) const { return meshes_[s]; }
+    const PropMesh& mesh(int s) const { return catalog_.meshes[s]; }
 
     uint32_t     range_count(int r) const {
         return (r >= 0 && r < kMeshRangeCount) ? rangeCount_[r] : 0u;
@@ -202,7 +202,7 @@ private:
     VkDescriptorSet  materialTexSet_ = VK_NULL_HANDLE;
     bool             textured_ = false;
 
-    std::array<PropMesh, kMeshCount> meshes_;
+    PropMeshCatalog catalog_;
 
     std::array<std::vector<PropInstance>, kMeshCount> cpuInst_;
     std::array<std::vector<BrickPacket4>, kMeshCount> staticBricks_;

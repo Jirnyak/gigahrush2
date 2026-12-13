@@ -8,6 +8,7 @@
 #include <ktx.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -18,6 +19,27 @@ namespace {
 
 constexpr VkFormat kAtlasFormat = VK_FORMAT_R8G8B8A8_UNORM;
 constexpr std::uint32_t kTexelBytes = 4;
+constexpr std::uint32_t kMaxAtlasMips = 32;
+
+VkDeviceSize gcd_u64(VkDeviceSize a, VkDeviceSize b) {
+    while (b != 0u) {
+        const VkDeviceSize t = a % b;
+        a = b;
+        b = t;
+    }
+    return a;
+}
+
+VkDeviceSize align_up(VkDeviceSize v, VkDeviceSize align) {
+    if (align <= 1u) return v;
+    return ((v + align - 1u) / align) * align;
+}
+
+VkDeviceSize lcm_align(VkDeviceSize a, VkDeviceSize b) {
+    if (a == 0u) return b > 0u ? b : 1u;
+    if (b == 0u) return a;
+    return (a / gcd_u64(a, b)) * b;
+}
 
 std::uint32_t calc_mip_levels(std::uint32_t w, std::uint32_t h) {
     std::uint32_t n = 1;
@@ -120,19 +142,26 @@ bool BodyAtlas::create_image(std::uint32_t w, std::uint32_t h,
     return true;
 }
 
-// Все слои одним копированием: staging -> образ, переходы вокруг, ожидание
-// очереди (время загрузки не ограничено, performance.md).
 bool BodyAtlas::upload(const std::uint8_t* pixels, std::uint32_t w,
                        std::uint32_t h, std::uint32_t layers,
                        std::size_t layerStride) {
     const std::uint32_t levels = mipLevels_ > 0u ? mipLevels_ : 1u;
-    std::vector<VkDeviceSize> mipOffsets(levels, 0);
-    std::vector<std::uint32_t> mipW(levels, 1);
-    std::vector<std::uint32_t> mipH(levels, 1);
+    if (levels > kMaxAtlasMips) {
+        std::fprintf(stderr, "[body-atlas] ERROR: %u mip levels exceeds %u\n",
+                     levels, kMaxAtlasMips);
+        return false;
+    }
+    const VkDeviceSize copyAlign =
+        lcm_align(kTexelBytes, dev_->props.limits.optimalBufferCopyOffsetAlignment);
+
+    std::array<VkDeviceSize, kMaxAtlasMips> mipOffsets{};
+    std::array<std::uint32_t, kMaxAtlasMips> mipW{};
+    std::array<std::uint32_t, kMaxAtlasMips> mipH{};
     VkDeviceSize totalStagingBytes = 0;
     for (std::uint32_t m = 0; m < levels; ++m) {
         mipW[m] = std::max(1u, w >> m);
         mipH[m] = std::max(1u, h >> m);
+        totalStagingBytes = align_up(totalStagingBytes, copyAlign);
         mipOffsets[m] = totalStagingBytes;
         totalStagingBytes +=
             static_cast<VkDeviceSize>(mipW[m]) * mipH[m] * kTexelBytes * layers;
@@ -147,26 +176,37 @@ bool BodyAtlas::upload(const std::uint8_t* pixels, std::uint32_t w,
     const VkDeviceSize mip0LayerBytes =
         static_cast<VkDeviceSize>(w) * h * kTexelBytes;
     auto* basePtr = static_cast<std::uint8_t*>(staging.mapped);
-    std::vector<std::uint8_t> curLayer(static_cast<std::size_t>(mip0LayerBytes));
-    std::vector<std::uint8_t> nextLayer;
+    std::vector<std::uint8_t> bufA;
+    std::vector<std::uint8_t> bufB;
     if (levels > 1u) {
-        nextLayer.resize(
-            static_cast<std::size_t>(mipW[1]) * mipH[1] * kTexelBytes);
+        const std::size_t mip1Bytes =
+            static_cast<std::size_t>(mipW[1]) * mipH[1] * kTexelBytes;
+        bufA.resize(mip1Bytes);
+        if (levels > 2u) bufB.resize(mip1Bytes);
     }
     for (std::uint32_t l = 0; l < layers; ++l) {
-        std::memcpy(curLayer.data(), pixels + l * layerStride,
+        const std::uint8_t* src0 = pixels + l * layerStride;
+        std::memcpy(basePtr + mipOffsets[0] + l * mip0LayerBytes, src0,
                     static_cast<std::size_t>(mip0LayerBytes));
-        std::memcpy(basePtr + l * mip0LayerBytes, curLayer.data(),
-                    static_cast<std::size_t>(mip0LayerBytes));
-        for (std::uint32_t m = 1; m < levels; ++m) {
-            const std::size_t curBytes =
-                static_cast<std::size_t>(mipW[m]) * mipH[m] * kTexelBytes;
-            downsample_rgba8_mask_preserve(
-                curLayer.data(), mipW[m - 1], mipH[m - 1],
-                nextLayer.data(), mipW[m], mipH[m]);
-            std::memcpy(basePtr + mipOffsets[m] + l * curBytes,
-                        nextLayer.data(), curBytes);
-            curLayer.swap(nextLayer);
+        if (levels > 1u) {
+            const std::size_t mip1Bytes =
+                static_cast<std::size_t>(mipW[1]) * mipH[1] * kTexelBytes;
+            downsample_rgba8_mask_preserve(src0, mipW[0], mipH[0],
+                                           bufA.data(), mipW[1], mipH[1]);
+            std::memcpy(basePtr + mipOffsets[1] + l * mip1Bytes,
+                        bufA.data(), mip1Bytes);
+            std::uint8_t* srcMip = bufA.data();
+            std::uint8_t* dstMip = bufB.data();
+            for (std::uint32_t m = 2; m < levels; ++m) {
+                const std::size_t curBytes =
+                    static_cast<std::size_t>(mipW[m]) * mipH[m] * kTexelBytes;
+                downsample_rgba8_mask_preserve(
+                    srcMip, mipW[m - 1], mipH[m - 1],
+                    dstMip, mipW[m], mipH[m]);
+                std::memcpy(basePtr + mipOffsets[m] + l * curBytes,
+                            dstMip, curBytes);
+                std::swap(srcMip, dstMip);
+            }
         }
     }
 
@@ -206,7 +246,7 @@ bool BodyAtlas::upload(const std::uint8_t* pixels, std::uint32_t w,
         vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
                              VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0,
                              nullptr, 1, &b);
-        std::vector<VkBufferImageCopy> regions(levels);
+        std::array<VkBufferImageCopy, kMaxAtlasMips> regions{};
         for (std::uint32_t m = 0; m < levels; ++m) {
             regions[m].bufferOffset = mipOffsets[m];
             regions[m].imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
@@ -227,15 +267,22 @@ bool BodyAtlas::upload(const std::uint8_t* pixels, std::uint32_t w,
                              0, nullptr, 1, &b);
         ok = vkEndCommandBuffer(cmd) == VK_SUCCESS;
     }
+    VkFence fence = VK_NULL_HANDLE;
+    if (ok) {
+        VkFenceCreateInfo fci{};
+        fci.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+        ok = vkCreateFence(dev_->device, &fci, nullptr, &fence) == VK_SUCCESS;
+    }
     if (ok) {
         VkSubmitInfo si{};
         si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
         si.commandBufferCount = 1;
         si.pCommandBuffers = &cmd;
-        ok = vkQueueSubmit(dev_->graphicsQueue, 1, &si, VK_NULL_HANDLE) ==
-                 VK_SUCCESS &&
-             vkQueueWaitIdle(dev_->graphicsQueue) == VK_SUCCESS;
+        ok = vkQueueSubmit(dev_->graphicsQueue, 1, &si, fence) == VK_SUCCESS &&
+             vkWaitForFences(dev_->device, 1, &fence, VK_TRUE, UINT64_MAX) ==
+                 VK_SUCCESS;
     }
+    if (fence) vkDestroyFence(dev_->device, fence, nullptr);
     if (pool) vkDestroyCommandPool(dev_->device, pool, nullptr);
     if (staging.buffer != VK_NULL_HANDLE && staging.memory != VK_NULL_HANDLE) {
         VkMemoryRequirements sreq{};
@@ -341,10 +388,20 @@ bool BodyAtlas::init(VulkanDevice& dev, const std::string& path) {
     if (good) {
         ktx_size_t off0 = 0, off1 = 0;
         const bool offOk =
+            tex->baseWidth > 0 && tex->baseHeight > 0 &&
             ktxTexture_GetImageOffset(ktxTexture(tex), 0, 0, 0, &off0) == KTX_SUCCESS &&
             (tex->numLayers <= 1 ||
-             ktxTexture_GetImageOffset(ktxTexture(tex), 0, 1, 0, &off1) == KTX_SUCCESS);
-        if (!offOk) {
+             (ktxTexture_GetImageOffset(ktxTexture(tex), 0, 1, 0, &off1) == KTX_SUCCESS &&
+              off1 >= off0));
+        const std::size_t rowLayerBytes =
+            static_cast<std::size_t>(tex->baseWidth) * tex->baseHeight * kTexelBytes;
+        const std::size_t candStride =
+            tex->numLayers > 1 ? static_cast<std::size_t>(off1 - off0) : rowLayerBytes;
+        const std::size_t needBytes =
+            static_cast<std::size_t>(off0) +
+            static_cast<std::size_t>(tex->numLayers - 1u) * candStride + rowLayerBytes;
+        if (!offOk || candStride < rowLayerBytes ||
+            needBytes > static_cast<std::size_t>(tex->dataSize)) {
             std::fprintf(stderr, "[body-atlas] %s: не удалось прочесть смещения слоёв\n",
                          path.c_str());
             good = false;
@@ -352,8 +409,7 @@ bool BodyAtlas::init(VulkanDevice& dev, const std::string& path) {
             w = tex->baseWidth;
             h = tex->baseHeight;
             layers = tex->numLayers;
-            stride = layers > 1 ? static_cast<std::size_t>(off1 - off0)
-                                : static_cast<std::size_t>(w) * h * kTexelBytes;
+            stride = candStride;
             pixels = ktxTexture_GetData(ktxTexture(tex)) + off0;
         }
     }

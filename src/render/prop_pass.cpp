@@ -452,12 +452,10 @@ bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
     materialTexSet_ = materialTexSet;
     textured_ = (materialTexSet != VK_NULL_HANDLE);
 
-    for (int m = 0; m < kMeshCount; ++m) {
-        if (!build_catalog_mesh(static_cast<std::uint16_t>(m), *dev_, meshes_[m])) {
-            std::fprintf(stderr, "[prop] mesh build failed for mesh %d\n", m);
-            destroy();
-            return false;
-        }
+    if (!build_catalog_mega_buffers(*dev_, catalog_)) {
+        std::fprintf(stderr, "[prop] catalog mega-buffer build failed\n");
+        destroy();
+        return false;
     }
 
     {
@@ -714,21 +712,7 @@ bool PropPass::create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
 void PropPass::destroy() {
     unregister_prop_pass(this);
     if (!dev_) return;
-    for (int s = 0; s < kMeshCount; ++s) {
-        if (meshes_[s].vertexBuffer != VK_NULL_HANDLE &&
-            meshes_[s].vertexMem != VK_NULL_HANDLE) {
-            VkMemoryRequirements req{};
-            vkGetBufferMemoryRequirements(dev_->device, meshes_[s].vertexBuffer, &req);
-            mem_untally("prop-vertex", req.size);
-        }
-        if (meshes_[s].indexBuffer != VK_NULL_HANDLE &&
-            meshes_[s].indexMem != VK_NULL_HANDLE) {
-            VkMemoryRequirements req{};
-            vkGetBufferMemoryRequirements(dev_->device, meshes_[s].indexBuffer, &req);
-            mem_untally("prop-index", req.size);
-        }
-        meshes_[s].destroy(dev_->device);
-    }
+    catalog_.destroy(dev_->device);
     if (indirectCmdBase_ && indirectCmdMem_) {
         vkUnmapMemory(dev_->device, indirectCmdMem_);
         indirectCmdBase_ = nullptr;
@@ -864,8 +848,8 @@ void PropPass::rebuild_static_spatial() {
         auto& list = cpuInst_[s];
         if (list.empty()) continue;
 
-        const vec3 bc = (meshes_[s].lo + meshes_[s].hi) * 0.5f;
-        const vec3 bh = (meshes_[s].hi - meshes_[s].lo) * 0.5f;
+        const vec3 bc = (catalog_.meshes[s].lo + catalog_.meshes[s].hi) * 0.5f;
+        const vec3 bh = (catalog_.meshes[s].hi - catalog_.meshes[s].lo) * 0.5f;
         counts.fill(0u);
         for (const auto& inst : list) {
             ++counts[brick_morton_index(inst.origin)];
@@ -965,8 +949,8 @@ void PropPass::rebuild_dynamic_bounds() {
             b.alwaysVisible = true;
             continue;
         }
-        const vec3 bc = (meshes_[s].lo + meshes_[s].hi) * 0.5f;
-        const vec3 bh = (meshes_[s].hi - meshes_[s].lo) * 0.5f;
+        const vec3 bc = (catalog_.meshes[s].lo + catalog_.meshes[s].hi) * 0.5f;
+        const vec3 bh = (catalog_.meshes[s].hi - catalog_.meshes[s].lo) * 0.5f;
         const vec3 anchor{wrap_unit_torus(list[0].origin.x),
                           wrap_unit_torus(list[0].origin.y),
                           wrap_unit_torus(list[0].origin.z)};
@@ -1015,7 +999,7 @@ void PropPass::cut_set(MeshSet set,
     for (int s = 0; s < kMeshCount; ++s) {
         base = (base + alignInstances_ - 1u) / alignInstances_ * alignInstances_;
         uint32_t n = static_cast<uint32_t>(lists[s].size());
-        if (dev_ != nullptr && (!meshes_[s].valid() || meshes_[s].indexCount == 0u)) {
+        if (dev_ != nullptr && (!catalog_.meshes[s].valid() || catalog_.meshes[s].indexCount == 0u)) {
             n = 0u;
         }
         if (base > cap) base = cap;
@@ -1122,7 +1106,7 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
                       const CubePush& push, MeshSet set,
                       VkDescriptorSet lightGridSet, VkDescriptorSet shadowSet,
                       VkDescriptorSet lookSet, VkDescriptorSet materialTexSet) {
-    if (!pipeline_ || frameIndex >= kMaxFramesInFlight) return;
+    if (!pipeline_ || !catalog_.valid() || frameIndex >= kMaxFramesInFlight) return;
     const std::uint32_t skip = raster_skip_mask();
     if ((skip & kSkipCull) != 0u) {
         if (set == MeshSet::Static) lastDrawCount_ = 0u;
@@ -1183,7 +1167,7 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
         for (uint32_t i = 0; i < activeN; ++i) {
             const int s = static_cast<int>(activeRanges_[setIdx][i]);
             const int r = r0 + s;
-            if (rangeCount_[r] == 0u || !meshes_[s].valid()) continue;
+            if (rangeCount_[r] == 0u || !catalog_.meshes[s].valid()) continue;
             if (!passThrough) {
                 if (rangeCulledEmpty_[frameIndex][static_cast<std::size_t>(r)] != 0u) continue;
                 bool anyVisible = false;
@@ -1207,14 +1191,15 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
             return;
         }
         bind_pass_state();
+        const VkDeviceSize zeroOff = 0ull;
+        vkCmdBindVertexBuffers(cmd, 0, 1, &catalog_.vertexBuffer, &zeroOff);
+        vkCmdBindIndexBuffer(cmd, catalog_.indexBuffer, 0, VK_INDEX_TYPE_UINT32);
+        const VkBuffer instBuf = culledInstBuf_[frameIndex].buffer;
         for (uint32_t i = 0; i < drawMeshN; ++i) {
             const int s = static_cast<int>(drawMeshes[i]);
             const int r = r0 + s;
-            VkBuffer     bufs[2] = {meshes_[s].vertexBuffer,
-                                    culledInstBuf_[frameIndex].buffer};
-            VkDeviceSize offs[2] = {0, range_offset_bytes(r)};
-            vkCmdBindVertexBuffers(cmd, 0, 2, bufs, offs);
-            vkCmdBindIndexBuffer(cmd, meshes_[s].indexBuffer, 0, VK_INDEX_TYPE_UINT32);
+            const VkDeviceSize instOff = range_offset_bytes(r);
+            vkCmdBindVertexBuffers(cmd, 1, 1, &instBuf, &instOff);
             vkCmdDrawIndexedIndirect(cmd, indirectCmdBufs_[r][frameIndex], 0, 1, sizeof(VkDrawIndexedIndirectCommand));
             drawn += rangeCount_[r];
         }
@@ -1233,15 +1218,15 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
         const int r = r0 + s;
         const auto& src = lists[s];
         const uint32_t limit = rangeCount_[r];
-        if (limit == 0u || !meshes_[s].valid()) continue;
+        if (limit == 0u || !catalog_.meshes[s].valid()) continue;
 
         if (!passThrough && set == MeshSet::Dynamic) {
             const auto& b = dynBounds_[s];
             if (!brick_visible_fog(b.center, b.half, b.alwaysVisible, fogQuery)) continue;
         }
 
-        const vec3 bc = (meshes_[s].lo + meshes_[s].hi) * 0.5f;
-        const vec3 bh = (meshes_[s].hi - meshes_[s].lo) * 0.5f;
+        const vec3 bc = (catalog_.meshes[s].lo + catalog_.meshes[s].hi) * 0.5f;
+        const vec3 bh = (catalog_.meshes[s].hi - catalog_.meshes[s].lo) * 0.5f;
         auto* dst = dstBase + rangeBase_[r];
         uint32_t count = 0u;
 
@@ -1292,15 +1277,17 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
         if (count == 0u) continue;
         if (!stateBound) {
             bind_pass_state();
-            const VkDeviceSize zeroOff = 0ull;
-            vkCmdBindVertexBuffers(cmd, 1, 1, &instBuf_[frameIndex].buffer, &zeroOff);
+            const VkBuffer     bufs[2] = {catalog_.vertexBuffer,
+                                          instBuf_[frameIndex].buffer};
+            const VkDeviceSize offs[2] = {0ull, 0ull};
+            vkCmdBindVertexBuffers(cmd, 0, 2, bufs, offs);
+            vkCmdBindIndexBuffer(cmd, catalog_.indexBuffer, 0,
+                                 VK_INDEX_TYPE_UINT32);
             stateBound = true;
         }
-        const VkDeviceSize zeroOff = 0ull;
-        vkCmdBindVertexBuffers(cmd, 0, 1, &meshes_[s].vertexBuffer, &zeroOff);
-        vkCmdBindIndexBuffer(cmd, meshes_[s].indexBuffer, 0,
-                             VK_INDEX_TYPE_UINT32);
-        vkCmdDrawIndexed(cmd, meshes_[s].indexCount, count, 0, 0, rangeBase_[r]);
+        vkCmdDrawIndexed(cmd, catalog_.meshes[s].indexCount, count,
+                         catalog_.meshes[s].firstIndex,
+                         catalog_.meshes[s].vertexOffset, rangeBase_[r]);
         drawn += count;
     }
     if (set == MeshSet::Static) lastDrawCount_ = drawn;

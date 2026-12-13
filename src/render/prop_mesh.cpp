@@ -1,12 +1,16 @@
 #include "render/prop_mesh.h"
 
+#include "render/mem_tally.h"
 #include "render/mesh_pack.h"
 #include "render/vk_buffer.h"
+#include "render/vk_common.h"
 #include "render/vk_device.h"
 
 #include <cassert>
+#include <climits>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <numbers>
 #include <vector>
 
@@ -126,6 +130,120 @@ void push_sphere(std::vector<PropVertex>& v, std::vector<uint32_t>& idx) {
         }
 }
 
+std::uint32_t find_mem_type(const VkPhysicalDeviceMemoryProperties& mp,
+                            std::uint32_t typeBits,
+                            VkMemoryPropertyFlags props) {
+    for (std::uint32_t i = 0; i < mp.memoryTypeCount; ++i) {
+        if ((typeBits & (1u << i)) != 0u &&
+            (mp.memoryTypes[i].propertyFlags & props) == props) {
+            return i;
+        }
+    }
+    return UINT32_MAX;
+}
+
+bool alloc_buffer(const VulkanDevice& dev, VkDeviceSize bytes,
+                  VkBufferUsageFlags usage, VkMemoryPropertyFlags props,
+                  VkBuffer& outBuf, VkDeviceMemory& outMem,
+                  VkDeviceSize& outAllocBytes, const char* tallyLabel) {
+    outBuf = VK_NULL_HANDLE;
+    outMem = VK_NULL_HANDLE;
+    outAllocBytes = 0;
+    if (dev.device == VK_NULL_HANDLE || dev.physical == VK_NULL_HANDLE ||
+        bytes == 0) {
+        return false;
+    }
+
+    VkBufferCreateInfo bi{};
+    bi.sType       = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+    bi.size        = bytes;
+    bi.usage       = usage;
+    bi.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    if (vkCreateBuffer(dev.device, &bi, nullptr, &outBuf) != VK_SUCCESS) {
+        outBuf = VK_NULL_HANDLE;
+        return false;
+    }
+
+    VkMemoryRequirements req{};
+    vkGetBufferMemoryRequirements(dev.device, outBuf, &req);
+    VkPhysicalDeviceMemoryProperties mp{};
+    vkGetPhysicalDeviceMemoryProperties(dev.physical, &mp);
+    const std::uint32_t type = find_mem_type(mp, req.memoryTypeBits, props);
+    if (type == UINT32_MAX) {
+        vkDestroyBuffer(dev.device, outBuf, nullptr);
+        outBuf = VK_NULL_HANDLE;
+        return false;
+    }
+
+    VkMemoryAllocateInfo ai{};
+    ai.sType           = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    ai.allocationSize  = req.size;
+    ai.memoryTypeIndex = type;
+    if (vkAllocateMemory(dev.device, &ai, nullptr, &outMem) != VK_SUCCESS) {
+        outMem = VK_NULL_HANDLE;
+        vkDestroyBuffer(dev.device, outBuf, nullptr);
+        outBuf = VK_NULL_HANDLE;
+        return false;
+    }
+
+    if (vkBindBufferMemory(dev.device, outBuf, outMem, 0) != VK_SUCCESS) {
+        vkFreeMemory(dev.device, outMem, nullptr);
+        vkDestroyBuffer(dev.device, outBuf, nullptr);
+        outBuf = VK_NULL_HANDLE;
+        outMem = VK_NULL_HANDLE;
+        return false;
+    }
+
+    outAllocBytes = req.size;
+    if (tallyLabel != nullptr) mem_tally(tallyLabel, outAllocBytes);
+    return true;
+}
+
+bool generate_catalog_mesh(std::uint16_t mesh,
+                           std::vector<PropVertex>& verts,
+                           std::vector<std::uint32_t>& indices,
+                           vec3& outLo, vec3& outHi) {
+    verts.clear();
+    indices.clear();
+    outLo = vec3{-0.5f, -0.5f, -0.5f};
+    outHi = vec3{0.5f, 0.5f, 0.5f};
+
+    if (mesh >= kMeshCount) {
+        std::fprintf(stderr, "[prop] mesh %u is past the catalog (%u)\n",
+                     static_cast<std::uint32_t>(mesh),
+                     static_cast<std::uint32_t>(kMeshCount));
+        return false;
+    }
+    if (mesh >= kMeshProceduralCount) {
+        const MeshPackEntry& e = kMeshPackEntries[mesh - kMeshProceduralCount];
+        verts.reserve(e.vertexCount);
+        for (std::uint32_t i = 0; i < e.vertexCount; ++i) {
+            const MeshPackVertex& mv = kMeshPackVerts[e.firstVertex + i];
+            verts.push_back({{mv.pos[0], mv.pos[1], mv.pos[2]},
+                             {mv.normal[0], mv.normal[1], mv.normal[2]},
+                             {mv.uv[0], mv.uv[1]}});
+        }
+        indices.assign(kMeshPackIndices + e.firstIndex,
+                       kMeshPackIndices + e.firstIndex + e.indexCount);
+        outLo = vec3{e.lo[0], e.lo[1], e.lo[2]};
+        outHi = vec3{e.hi[0], e.hi[1], e.hi[2]};
+        return true;
+    }
+
+    const PropShape shape = static_cast<PropShape>(mesh);
+    switch (shape) {
+        case PropShape::Box:       push_box(verts, indices); break;
+        case PropShape::CylinderX: push_cylinder(verts, indices, 0); break;
+        case PropShape::CylinderY: push_cylinder(verts, indices, 1); break;
+        case PropShape::CylinderZ: push_cylinder(verts, indices, 2); break;
+        case PropShape::Sphere:    push_sphere(verts, indices); break;
+        default:
+            std::fprintf(stderr, "[prop] unknown shape %d\n", static_cast<int>(shape));
+            return false;
+    }
+    return true;
+}
+
 bool upload_mesh(const VulkanDevice& dev,
                  const std::vector<PropVertex>& verts,
                  const std::vector<uint32_t>& indices,
@@ -140,6 +258,11 @@ bool upload_mesh(const VulkanDevice& dev,
                                 indices.size() * sizeof(uint32_t),
                                 VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
                                 "prop-index")) {
+        if (vb.buffer != VK_NULL_HANDLE && vb.memory != VK_NULL_HANDLE) {
+            VkMemoryRequirements req{};
+            vkGetBufferMemoryRequirements(dev.device, vb.buffer, &req);
+            mem_untally("prop-vertex", req.size);
+        }
         vb.destroy(dev);
         return false;
     }
@@ -148,6 +271,8 @@ bool upload_mesh(const VulkanDevice& dev,
     out.indexBuffer  = ib.buffer;
     out.indexMem     = ib.memory;
     out.indexCount   = static_cast<uint32_t>(indices.size());
+    out.firstIndex   = 0;
+    out.vertexOffset = 0;
     return true;
 }
 
@@ -158,7 +283,33 @@ void PropMesh::destroy(VkDevice dev) {
     if (vertexMem)    { vkFreeMemory(dev, vertexMem, nullptr);       vertexMem    = VK_NULL_HANDLE; }
     if (indexBuffer)  { vkDestroyBuffer(dev, indexBuffer, nullptr);  indexBuffer  = VK_NULL_HANDLE; }
     if (indexMem)     { vkFreeMemory(dev, indexMem, nullptr);        indexMem     = VK_NULL_HANDLE; }
-    indexCount = 0;
+    indexCount   = 0;
+    firstIndex   = 0;
+    vertexOffset = 0;
+}
+
+void PropMeshCatalog::destroy(VkDevice dev) {
+    if (dev != VK_NULL_HANDLE) {
+        if (vertexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(dev, vertexBuffer, nullptr);
+        if (vertexMem != VK_NULL_HANDLE) {
+            if (vertexAllocBytes != 0) mem_untally("prop-vertex", vertexAllocBytes);
+            vkFreeMemory(dev, vertexMem, nullptr);
+        }
+        if (indexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(dev, indexBuffer, nullptr);
+        if (indexMem != VK_NULL_HANDLE) {
+            if (indexAllocBytes != 0) mem_untally("prop-index", indexAllocBytes);
+            vkFreeMemory(dev, indexMem, nullptr);
+        }
+    }
+    vertexBuffer     = VK_NULL_HANDLE;
+    indexBuffer      = VK_NULL_HANDLE;
+    vertexMem        = VK_NULL_HANDLE;
+    indexMem         = VK_NULL_HANDLE;
+    vertexAllocBytes = 0;
+    indexAllocBytes  = 0;
+    totalVertices    = 0;
+    totalIndices     = 0;
+    for (PropMesh& m : meshes) m = PropMesh{};
 }
 
 bool build_catalog_mesh(std::uint16_t mesh, const VulkanDevice& dev, PropMesh& out) {
@@ -166,48 +317,177 @@ bool build_catalog_mesh(std::uint16_t mesh, const VulkanDevice& dev, PropMesh& o
     std::vector<uint32_t>   indices;
     verts.reserve(256);
     indices.reserve(512);
+    if (!generate_catalog_mesh(mesh, verts, indices, out.lo, out.hi)) return false;
+    return upload_mesh(dev, verts, indices, out);
+}
 
-    if (mesh >= kMeshCount) {
-        std::fprintf(stderr, "[prop] mesh %u is past the catalog (%u)\n",
-                     static_cast<std::uint32_t>(mesh),
-                     static_cast<std::uint32_t>(kMeshCount));
+bool build_catalog_mega_buffers(const VulkanDevice& dev, PropMeshCatalog& out) {
+    if (out.vertexBuffer != VK_NULL_HANDLE || out.indexBuffer != VK_NULL_HANDLE ||
+        out.vertexMem != VK_NULL_HANDLE || out.indexMem != VK_NULL_HANDLE) {
+        out.destroy(dev.device);
+    }
+    if (dev.device == VK_NULL_HANDLE || dev.physical == VK_NULL_HANDLE ||
+        dev.graphicsQueue == VK_NULL_HANDLE) {
         return false;
     }
-    if (mesh >= kMeshProceduralCount) {
-        // A model part of the pack (tools/gen_mesh_pack.py): vertices already
-        // in the unit space of its segment box, indices local to the mesh.
-        const MeshPackEntry& e = kMeshPackEntries[mesh - kMeshProceduralCount];
-        for (std::uint32_t i = 0; i < e.vertexCount; ++i) {
-            const MeshPackVertex& mv = kMeshPackVerts[e.firstVertex + i];
-            verts.push_back({{mv.pos[0], mv.pos[1], mv.pos[2]},
-                             {mv.normal[0], mv.normal[1], mv.normal[2]},
-                             {mv.uv[0], mv.uv[1]}});
-        }
-        indices.assign(kMeshPackIndices + e.firstIndex,
-                       kMeshPackIndices + e.firstIndex + e.indexCount);
-        out.lo = vec3{e.lo[0], e.lo[1], e.lo[2]};
-        out.hi = vec3{e.hi[0], e.hi[1], e.hi[2]};
-        std::fprintf(stderr, "[prop] mesh %u %s: %zu verts, %zu indices\n",
-                     static_cast<std::uint32_t>(mesh), e.name, verts.size(),
-                     indices.size());
-        return upload_mesh(dev, verts, indices, out);
+
+    std::size_t estVerts = 1024;
+    std::size_t estIndices = 2048;
+    for (std::uint16_t i = 0; i < kMeshPackCount; ++i) {
+        estVerts += kMeshPackEntries[i].vertexCount;
+        estIndices += kMeshPackEntries[i].indexCount;
     }
 
-    const PropShape shape = static_cast<PropShape>(mesh);
-    switch (shape) {
-        case PropShape::Box:       push_box(verts, indices); break;
-        case PropShape::CylinderX: push_cylinder(verts, indices, 0); break;
-        case PropShape::CylinderY: push_cylinder(verts, indices, 1); break;
-        case PropShape::CylinderZ: push_cylinder(verts, indices, 2); break;
-        case PropShape::Sphere:    push_sphere(verts, indices); break;
-        default:
-            std::fprintf(stderr, "[prop] unknown shape %d\n", static_cast<int>(shape));
+    std::vector<PropVertex>    allVerts;
+    std::vector<std::uint32_t> allIndices;
+    std::vector<PropVertex>    meshVerts;
+    std::vector<std::uint32_t> meshIndices;
+    allVerts.reserve(estVerts);
+    allIndices.reserve(estIndices);
+    meshVerts.reserve(512);
+    meshIndices.reserve(1024);
+
+    for (std::uint16_t m = 0; m < kMeshCount; ++m) {
+        vec3 lo{};
+        vec3 hi{};
+        if (!generate_catalog_mesh(m, meshVerts, meshIndices, lo, hi)) {
+            out.destroy(dev.device);
             return false;
+        }
+        if (allVerts.size() > static_cast<std::size_t>(INT32_MAX) ||
+            allIndices.size() > static_cast<std::size_t>(UINT32_MAX)) {
+            std::fprintf(stderr, "[prop] mega-buffer offset overflow at mesh %u\n",
+                         static_cast<std::uint32_t>(m));
+            out.destroy(dev.device);
+            return false;
+        }
+        PropMesh& dst    = out.meshes[m];
+        dst              = PropMesh{};
+        dst.indexCount   = static_cast<std::uint32_t>(meshIndices.size());
+        dst.firstIndex   = static_cast<std::uint32_t>(allIndices.size());
+        dst.vertexOffset = static_cast<std::int32_t>(allVerts.size());
+        dst.lo           = lo;
+        dst.hi           = hi;
+        allVerts.insert(allVerts.end(), meshVerts.begin(), meshVerts.end());
+        allIndices.insert(allIndices.end(), meshIndices.begin(), meshIndices.end());
     }
 
-    std::fprintf(stderr, "[prop] shape %d: %zu verts, %zu indices\n",
-                 static_cast<int>(shape), verts.size(), indices.size());
-    return upload_mesh(dev, verts, indices, out);
+    if (allVerts.empty() || allIndices.empty()) {
+        out.destroy(dev.device);
+        return false;
+    }
+
+    const VkDeviceSize vboBytes =
+        static_cast<VkDeviceSize>(allVerts.size()) * sizeof(PropVertex);
+    const VkDeviceSize iboBytes =
+        static_cast<VkDeviceSize>(allIndices.size()) * sizeof(std::uint32_t);
+    const VkDeviceSize iboStagingOff = (vboBytes + 15ull) & ~15ull;
+    const VkDeviceSize stagingBytes  = iboStagingOff + iboBytes;
+
+    if (!alloc_buffer(dev, vboBytes,
+                      VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                      VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+                      out.vertexBuffer, out.vertexMem, out.vertexAllocBytes, "prop-vertex") ||
+        !alloc_buffer(dev, iboBytes,
+                      VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                      VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+                      out.indexBuffer, out.indexMem, out.indexAllocBytes, "prop-index")) {
+        out.destroy(dev.device);
+        return false;
+    }
+
+    VkBuffer       stagingBuf   = VK_NULL_HANDLE;
+    VkDeviceMemory stagingMem   = VK_NULL_HANDLE;
+    VkDeviceSize   stagingAlloc = 0;
+    if (!alloc_buffer(dev, stagingBytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                      VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                          VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                      stagingBuf, stagingMem, stagingAlloc, nullptr)) {
+        out.destroy(dev.device);
+        return false;
+    }
+
+    void* map = nullptr;
+    bool ok = vkMapMemory(dev.device, stagingMem, 0, stagingBytes, 0, &map) == VK_SUCCESS;
+    if (ok) {
+        auto* dstBytes = static_cast<std::uint8_t*>(map);
+        std::memcpy(dstBytes, allVerts.data(), static_cast<std::size_t>(vboBytes));
+        std::memcpy(dstBytes + iboStagingOff, allIndices.data(),
+                    static_cast<std::size_t>(iboBytes));
+        vkUnmapMemory(dev.device, stagingMem);
+    }
+
+    VkCommandPool   pool  = VK_NULL_HANDLE;
+    VkCommandBuffer cmd   = VK_NULL_HANDLE;
+    VkFence         fence = VK_NULL_HANDLE;
+
+    if (ok) {
+        VkCommandPoolCreateInfo pci{};
+        pci.sType            = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+        pci.flags            = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
+        pci.queueFamilyIndex = dev.families.graphics;
+        ok = vkCreateCommandPool(dev.device, &pci, nullptr, &pool) == VK_SUCCESS;
+    }
+    if (ok) {
+        VkCommandBufferAllocateInfo ai{};
+        ai.sType              = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+        ai.commandPool        = pool;
+        ai.level              = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+        ai.commandBufferCount = 1;
+        ok = vkAllocateCommandBuffers(dev.device, &ai, &cmd) == VK_SUCCESS;
+    }
+    if (ok) {
+        VkCommandBufferBeginInfo bi{};
+        bi.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+        bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+        ok = vkBeginCommandBuffer(cmd, &bi) == VK_SUCCESS;
+    }
+    if (ok) {
+        const VkBufferCopy vboCopy{0ull, 0ull, vboBytes};
+        const VkBufferCopy iboCopy{iboStagingOff, 0ull, iboBytes};
+        vkCmdCopyBuffer(cmd, stagingBuf, out.vertexBuffer, 1, &vboCopy);
+        vkCmdCopyBuffer(cmd, stagingBuf, out.indexBuffer, 1, &iboCopy);
+        ok = vkEndCommandBuffer(cmd) == VK_SUCCESS;
+    }
+    if (ok) {
+        VkFenceCreateInfo fci{};
+        fci.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+        ok = vkCreateFence(dev.device, &fci, nullptr, &fence) == VK_SUCCESS;
+    }
+    if (ok) {
+        VkSubmitInfo si{};
+        si.sType              = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+        si.commandBufferCount = 1;
+        si.pCommandBuffers    = &cmd;
+        ok = vkQueueSubmit(dev.graphicsQueue, 1, &si, fence) == VK_SUCCESS &&
+             vkWaitForFences(dev.device, 1, &fence, VK_TRUE, UINT64_MAX) == VK_SUCCESS;
+    }
+
+    if (fence != VK_NULL_HANDLE) vkDestroyFence(dev.device, fence, nullptr);
+    if (pool != VK_NULL_HANDLE) vkDestroyCommandPool(dev.device, pool, nullptr);
+    vkDestroyBuffer(dev.device, stagingBuf, nullptr);
+    vkFreeMemory(dev.device, stagingMem, nullptr);
+
+    if (!ok) {
+        std::fprintf(stderr, "[prop] mega-buffer upload failed\n");
+        out.destroy(dev.device);
+        return false;
+    }
+
+    for (std::uint16_t m = 0; m < kMeshCount; ++m) {
+        out.meshes[m].vertexBuffer = out.vertexBuffer;
+        out.meshes[m].indexBuffer  = out.indexBuffer;
+    }
+    out.totalVertices = static_cast<std::uint32_t>(allVerts.size());
+    out.totalIndices  = static_cast<std::uint32_t>(allIndices.size());
+
+    std::fprintf(stderr,
+                 "[prop] mega-buffers ready: %u meshes, %u verts (%.1f KiB), "
+                 "%u indices (%.1f KiB), 1 staging submit\n",
+                 static_cast<std::uint32_t>(kMeshCount), out.totalVertices,
+                 static_cast<double>(vboBytes) / 1024.0, out.totalIndices,
+                 static_cast<double>(iboBytes) / 1024.0);
+    return true;
 }
 
 } // namespace giga::gpu

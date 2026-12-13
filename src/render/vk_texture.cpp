@@ -418,28 +418,25 @@ bool VulkanTextureArray::create_staging() {
 }
 
 bool VulkanTextureArray::run_one_shot(VkCommandBuffer* out) {
-    VkCommandBufferAllocateInfo ai{};
-    ai.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-    ai.commandPool = cmdPool_;
-    ai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-    ai.commandBufferCount = 1;
-    VK_TRY(vkAllocateCommandBuffers(dev_->device, &ai, out));
+    if (!dev_ || uploadCmd_ == VK_NULL_HANDLE) return false;
+    VK_TRY(vkResetCommandBuffer(uploadCmd_, 0));
     VkCommandBufferBeginInfo bi{};
     bi.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-    VK_TRY(vkBeginCommandBuffer(*out, &bi));
+    VK_TRY(vkBeginCommandBuffer(uploadCmd_, &bi));
+    *out = uploadCmd_;
     return true;
 }
 
 bool VulkanTextureArray::submit_and_wait(VkCommandBuffer cmd) {
     VK_TRY(vkEndCommandBuffer(cmd));
+    VK_TRY(vkResetFences(dev_->device, 1, &uploadFence_));
     VkSubmitInfo si{};
     si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
     si.commandBufferCount = 1;
     si.pCommandBuffers = &cmd;
-    VK_TRY(vkQueueSubmit(dev_->graphicsQueue, 1, &si, VK_NULL_HANDLE));
-    VK_TRY(vkQueueWaitIdle(dev_->graphicsQueue));
-    vkFreeCommandBuffers(dev_->device, cmdPool_, 1, &cmd);
+    VK_TRY(vkQueueSubmit(dev_->graphicsQueue, 1, &si, uploadFence_));
+    VK_TRY(vkWaitForFences(dev_->device, 1, &uploadFence_, VK_TRUE, UINT64_MAX));
     return true;
 }
 
@@ -536,9 +533,27 @@ bool VulkanTextureArray::init(VulkanDevice& dev, std::uint32_t layers,
 
     VkCommandPoolCreateInfo pci{};
     pci.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
-    pci.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
+    pci.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT |
+                VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
     pci.queueFamilyIndex = dev_->families.graphics;
     if (vkCreateCommandPool(dev_->device, &pci, nullptr, &cmdPool_) != VK_SUCCESS) {
+        destroy();
+        return false;
+    }
+
+    VkCommandBufferAllocateInfo cbai{};
+    cbai.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+    cbai.commandPool = cmdPool_;
+    cbai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    cbai.commandBufferCount = 1;
+    if (vkAllocateCommandBuffers(dev_->device, &cbai, &uploadCmd_) != VK_SUCCESS) {
+        destroy();
+        return false;
+    }
+
+    VkFenceCreateInfo fci{};
+    fci.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+    if (vkCreateFence(dev_->device, &fci, nullptr, &uploadFence_) != VK_SUCCESS) {
         destroy();
         return false;
     }
@@ -557,6 +572,10 @@ bool VulkanTextureArray::init(VulkanDevice& dev, std::uint32_t layers,
 }
 
 bool VulkanTextureArray::load_layer(std::uint32_t layer, const char* path) {
+    if (!path) {
+        std::fprintf(stderr, "[tex] ERROR: null texture path\n");
+        return false;
+    }
     if (!dev_ || image_ == VK_NULL_HANDLE) {
         std::fprintf(stderr, "[tex] ERROR %s: load before init\n", path);
         return false;
@@ -646,8 +665,15 @@ bool VulkanTextureArray::finish() {
     w.pImageInfo = &ii;
     vkUpdateDescriptorSets(dev_->device, 1, &w, 0, nullptr);
 
-    // 5.3 MiB that would otherwise stay resident for the life of the process for
-    // no reader at all.
+    if (uploadFence_) {
+        vkDestroyFence(dev_->device, uploadFence_, nullptr);
+        uploadFence_ = VK_NULL_HANDLE;
+    }
+    if (cmdPool_) {
+        vkDestroyCommandPool(dev_->device, cmdPool_, nullptr);
+        cmdPool_ = VK_NULL_HANDLE;
+        uploadCmd_ = VK_NULL_HANDLE;
+    }
     if (stagingMap_) {
         vkUnmapMemory(dev_->device, stagingMem_);
         stagingMap_ = nullptr;
@@ -682,8 +708,8 @@ void VulkanTextureArray::destroy() {
         stagingMem_ = VK_NULL_HANDLE;
     }
     stagingBytes_ = 0;
-    if (cmdPool_) { vkDestroyCommandPool(dev_->device, cmdPool_, nullptr); cmdPool_ = VK_NULL_HANDLE; }
-    // The pool owns the set; freeing the set separately would be redundant.
+    if (uploadFence_) { vkDestroyFence(dev_->device, uploadFence_, nullptr); uploadFence_ = VK_NULL_HANDLE; }
+    if (cmdPool_) { vkDestroyCommandPool(dev_->device, cmdPool_, nullptr); cmdPool_ = VK_NULL_HANDLE; uploadCmd_ = VK_NULL_HANDLE; }
     if (pool_) { vkDestroyDescriptorPool(dev_->device, pool_, nullptr); pool_ = VK_NULL_HANDLE; set_ = VK_NULL_HANDLE; }
     if (setLayout_) { vkDestroyDescriptorSetLayout(dev_->device, setLayout_, nullptr); setLayout_ = VK_NULL_HANDLE; }
     if (sampler_) { vkDestroySampler(dev_->device, sampler_, nullptr); sampler_ = VK_NULL_HANDLE; }
@@ -697,9 +723,15 @@ void VulkanTextureArray::destroy() {
         vkFreeMemory(dev_->device, memory_, nullptr);
         memory_ = VK_NULL_HANDLE;
     }
+    format_ = VK_FORMAT_UNDEFINED;
+    target_ = 0;
+    unorm_ = false;
+    layers_ = 0;
     ready_ = false;
     sealed_ = false;
     loaded_ = 0;
+    decodeMs_ = 0.0;
+    uploadMs_ = 0.0;
     srcWidth_ = 0;
     srcHeight_ = 0;
     srcMips_ = 0;

@@ -548,6 +548,11 @@ void GpuCullPass::record_cull(VkCommandBuffer cmd,
     const int range = (owner != nullptr)
                           ? owner->find_range_for_indirect(ownerFrame, outIndirectBuf)
                           : -1;
+    if (owner != nullptr && range >= 0 && firstIndex == 0u && vertexOffset == 0) {
+        const PropMesh& pm = owner->mesh(range_mesh(range));
+        firstIndex   = pm.firstIndex;
+        vertexOffset = pm.vertexOffset;
+    }
 
     PendingCull item{};
     item.viewProj             = viewProj;

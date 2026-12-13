@@ -48,10 +48,29 @@ struct PropMesh {
     VkDeviceMemory vertexMem    = VK_NULL_HANDLE;
     VkDeviceMemory indexMem     = VK_NULL_HANDLE;
     uint32_t       indexCount   = 0;
+    uint32_t       firstIndex   = 0;
+    int32_t        vertexOffset = 0;
     vec3           lo{-0.5f, -0.5f, -0.5f};
     vec3           hi{0.5f, 0.5f, 0.5f};
 
     bool valid() const { return vertexBuffer != VK_NULL_HANDLE; }
+    void destroy(VkDevice dev);
+};
+
+struct PropMeshCatalog {
+    VkBuffer       vertexBuffer     = VK_NULL_HANDLE;
+    VkBuffer       indexBuffer      = VK_NULL_HANDLE;
+    VkDeviceMemory vertexMem        = VK_NULL_HANDLE;
+    VkDeviceMemory indexMem         = VK_NULL_HANDLE;
+    VkDeviceSize   vertexAllocBytes = 0;
+    VkDeviceSize   indexAllocBytes  = 0;
+    std::uint32_t  totalVertices    = 0;
+    std::uint32_t  totalIndices     = 0;
+    PropMesh       meshes[kMeshCount]{};
+
+    bool valid() const {
+        return vertexBuffer != VK_NULL_HANDLE && indexBuffer != VK_NULL_HANDLE;
+    }
     void destroy(VkDevice dev);
 };
 
@@ -77,5 +96,6 @@ static_assert(kPropShapeCount == kMeshProceduralCount &&
               "в tools/gen_mesh_pack.py вместе с перечислением");
 
 bool build_catalog_mesh(std::uint16_t mesh, const VulkanDevice& dev, PropMesh& out);
+bool build_catalog_mega_buffers(const VulkanDevice& dev, PropMeshCatalog& out);
 
 } // namespace giga::gpu
