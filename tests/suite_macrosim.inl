@@ -869,7 +869,8 @@ static void test_macrosim_all() {
         const std::size_t nOpts = conv_options(cc, st, opts, kConvMaxOptions);
         CHECK(nOpts > 0u && nOpts <= kConvMaxOptions);
 
-        std::size_t subIdx = nOpts;
+        std::size_t subs[kConvMaxOptions]{};
+        std::size_t nSubs = 0;
         {
             const DialogueNode& mn = kDialogueNodes[startNode];
             for (std::size_t i = 0, seen = 0; i < mn.answerCount; ++i) {
@@ -889,13 +890,13 @@ static void test_macrosim_all() {
                 if (!named) open = true;
                 if (!open) continue;
                 if (a.door == ConvDoor::None && a.next < kDialogueCount &&
-                    kDialogueNodes[a.next].firstAnswer != mn.firstAnswer) {
-                    subIdx = seen;
-                    break;
-                }
+                    kDialogueNodes[a.next].firstAnswer != mn.firstAnswer &&
+                    nSubs < kConvMaxOptions)
+                    subs[nSubs++] = seen;
                 ++seen;
             }
         }
+        const std::size_t subIdx = nSubs > 0u ? subs[0] : nOpts;
         if (subIdx < nOpts) (void)conv_choose(cc, st, subIdx);
         ConvOption subOpts[kConvMaxOptions]{};
         const std::size_t nSub = conv_options(cc, st, subOpts, kConvMaxOptions);
@@ -904,14 +905,23 @@ static void test_macrosim_all() {
         if (nSub > 0u) (void)conv_choose(cc, st, nSub - 1u);
         CHECK(st.node == startNode);
 
-        const std::size_t nBack = conv_options(cc, st, opts, kConvMaxOptions);
-        std::size_t dice31Idx = nBack;
-        for (std::size_t i = 0; i < nBack; ++i) {
-            if (opts[i].door == ConvDoor::Program) dice31Idx = i;
+        std::size_t nBack = conv_options(cc, st, opts, kConvMaxOptions);
+        std::size_t progIdx = kConvMaxOptions;
+        for (std::size_t i = 0; i < nBack; ++i)
+            if (opts[i].door == ConvDoor::Program) progIdx = i;
+        for (std::size_t s = 0; progIdx == kConvMaxOptions && s < nSubs; ++s) {
+            (void)conv_choose(cc, st, subs[s]);
+            nBack = conv_options(cc, st, opts, kConvMaxOptions);
+            for (std::size_t i = 0; i < nBack; ++i)
+                if (opts[i].door == ConvDoor::Program) progIdx = i;
+            if (progIdx == kConvMaxOptions && nBack > 0u) {
+                (void)conv_choose(cc, st, nBack - 1u);
+                nBack = conv_options(cc, st, opts, kConvMaxOptions);
+            }
         }
         const ConvStep diceStep =
-            dice31Idx < nBack ? conv_choose(cc, st, dice31Idx) : ConvStep{};
-        CHECK(dice31Idx < nBack && diceStep.chosen && diceStep.door == ConvDoor::Program &&
+            progIdx < nBack ? conv_choose(cc, st, progIdx) : ConvStep{};
+        CHECK(progIdx < nBack && diceStep.chosen && diceStep.door == ConvDoor::Program &&
               st.session != entt::null && session_live(reg, st.session));
 
         const Entity liveSess = st.session;
