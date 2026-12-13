@@ -98,9 +98,8 @@ SaveState busy_run() {
     st.player.hp = 73;
     st.player.maxHp = 100;
     st.player.floorNumber = -50;
-    st.player.cx = 40;
-    st.player.cy = 91;
-    st.player.cz = 1;
+    st.player.pos = vec3{81.25f, 183.5f, 3.75f};
+    st.player.look = vec3{0.6f, -0.8f, 0.0f};
 
     craft_init(st.craft);
     st.craft.mat[0] = 111u;
@@ -169,9 +168,10 @@ void same_run(const SaveState& a, const SaveState& b) {
     CHECK(a.player.hp == b.player.hp);
     CHECK(a.player.maxHp == b.player.maxHp);
     CHECK(a.player.floorNumber == b.player.floorNumber);
-    CHECK(a.player.cx == b.player.cx);
-    CHECK(a.player.cy == b.player.cy);
-    CHECK(a.player.cz == b.player.cz);
+    CHECK(a.player.pos.x == b.player.pos.x && a.player.pos.y == b.player.pos.y &&
+          a.player.pos.z == b.player.pos.z);
+    CHECK(a.player.look.x == b.player.look.x && a.player.look.y == b.player.look.y &&
+          a.player.look.z == b.player.look.z);
 
     // Version 7: craft bank (лист — строкой пула с v31).
     int badCraftKnown = 0;
@@ -1317,9 +1317,7 @@ void snapshot_restores_the_row_not_the_body() {
     snap.hp = 61;
     snap.maxHp = 140;
     snap.floorNumber = -26;
-    snap.cx = 90;
-    snap.cy = 91;
-    snap.cz = 3;
+    snap.pos = vec3{181.0f, 183.0f, 7.0f};
 
     apply_player_snapshot(pool, id, snap);
     CHECK(pool.needs(id).food == 12.5f);

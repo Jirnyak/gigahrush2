@@ -87,4 +87,16 @@ inline LookTick look_step(Registry& reg, LayerId layer, const GravityFrame& gf,
     return out;
 }
 
+inline void pult_from_look(Registry& reg, Entity e, const GravityFrame& gf) {
+    Controller* ctl = reg.try_get<Controller>(e);
+    if (ctl == nullptr) return;
+    const Look* look = reg.try_get<const Look>(e);
+    const vec3 dir = look != nullptr
+                         ? look->dir
+                         : look_birth_dir(gf, static_cast<std::uint32_t>(entt::to_integral(e)));
+    const LookAngles a = camera_angles(dir, gf);
+    ctl->yaw = a.yaw;
+    ctl->pitch = a.pitch;
+}
+
 }

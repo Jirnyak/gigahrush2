@@ -39,7 +39,7 @@ class EventBus; // spawn_prop_records публикует PropDetached (зако�
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 48u;
+inline constexpr std::uint32_t kSaveVersion = 49u;
 
 std::size_t item_dict_wire_bytes();
 
@@ -99,7 +99,7 @@ inline constexpr std::size_t kNeedsWire = 25;        // 6 floats + seeded
 inline constexpr std::size_t kItemSlotWire = 4 + 2 + 2;
 inline constexpr std::size_t kInventoryWire = static_cast<std::size_t>(kInvSlots) * kItemSlotWire;
 inline constexpr std::size_t kPlayerWire =
-    kNeedsWire + kInventoryWire + 4 + 4 + 4 + 3 + sizeof(Equipped);
+    kNeedsWire + kInventoryWire + 4 + 4 + 4 + 2 * 12 + sizeof(Equipped);
 inline constexpr std::size_t kRangedWire =
     2 * 4 + 4 + 4;  // hand[2] = weapon; + shots, hits = 16
 static_assert(kRangedWire == 16);
@@ -118,7 +118,7 @@ inline constexpr std::size_t kClockWire = 8; // simTick u64
 inline constexpr std::size_t kSaveFixedWire =
     kClockWire + kLedgerWire + kPlayerWire + kCraftingWire +
     kCombatSaveWire + kEffectWire + kSamosborWire + kFastTravelWire;
-static_assert(kSaveFixedWire == 693 + kCraftingWire + kEffectWire,
+static_assert(kSaveFixedWire == 714 + kCraftingWire + kEffectWire,
               "kSaveFixedWire поехал — сверь слагаемые выше и бампни "
               "kSaveVersion в той же правке");
 
@@ -250,10 +250,8 @@ struct PlayerSnapshot {
     std::int32_t maxHp = 0;
     // Хранится отдельно: NpcPool::floor() — метка посева, поездка её не меняет, а LayerId — слот
     std::int32_t floorNumber = 0;
-    std::uint8_t cx = 0;
-    std::uint8_t cy = 0;
-    std::uint8_t cz = 0;
-    std::uint8_t pad_ = 0;
+    vec3 pos{};
+    vec3 look{};
     Equipped eq{};
 };
 
@@ -352,6 +350,9 @@ PlacedCell place_body_at_cell(Registry& reg, const World& world, Entity body,
 
 PlacedCell place_body_safely(Registry& reg, const World& world, Entity body,
                              int radius = kPlaceRadius);
+
+PlacedCell place_body_at(Registry& reg, const World& world, Entity body, const vec3& pos,
+                         int radius = kPlaceRadius);
 
 struct BodiesPlaced {
     std::uint32_t inSolid = 0;

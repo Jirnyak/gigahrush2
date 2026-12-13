@@ -1779,15 +1779,14 @@ bool cmd_look(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     }
     const Transform& me = reg.get<Transform>(ctx.player);
     const Transform& it = reg.get<Transform>(target);
+    const GravityFrame gf = ctx.stack != nullptr && ctx.stack->valid(me.layer)
+                                ? steer_frame_of(&ctx.stack->layer(me.layer).gravity())
+                                : GravityFrame{};
     const AABB* box = reg.try_get<const AABB>(ctx.player);
-    const vec3 eye = box != nullptr
-                         ? body_eye(me.pos, box->half, regime_frame(GravityRegime::NegZ))
-                         : me.pos;
-    const vec3 d{wrap_delta_f(eye.x, it.pos.x, kWorldExtent),
-                 wrap_delta_f(eye.y, it.pos.y, kWorldExtent),
-                 wrap_delta_f(eye.z, it.pos.z, kWorldExtent)};
-    cam.yaw = std::atan2(d.y, d.x);
-    cam.pitch = std::atan2(d.z, std::sqrt(d.x * d.x + d.y * d.y));
+    const vec3 eye = box != nullptr ? body_eye(me.pos, box->half, gf) : me.pos;
+    const LookAngles a = camera_angles(wrap_delta3(eye, it.pos, kWorldExtent), gf);
+    cam.yaw = a.yaw;
+    cam.pitch = a.pitch;
     char who[48];
     describe_body(ctx, target, who, sizeof who);
     if (out && cap)

@@ -231,9 +231,11 @@ void visit_player(Ar& ar, P& p) {
     ar.i32(p.hp);
     ar.i32(p.maxHp);
     ar.i32(p.floorNumber);
-    ar.u8(p.cx);
-    ar.u8(p.cy);
-    ar.u8(p.cz);
+    for (auto* v : {&p.pos, &p.look}) {
+        ar.f32(v->x);
+        ar.f32(v->y);
+        ar.f32(v->z);
+    }
     for (auto& c : p.eq.at) ar.u8(c);
     ar.u8(p.eq.off);
 }
@@ -674,7 +676,7 @@ static_assert(kSaveFixedWire ==
                   kFastTravelWire);
 static_assert(kFactionWire == 36);
 static_assert(kSaveHeaderWire + kSaveFixedWire + kFactionWire ==
-              801 + kCraftingWire + kEffectWire);
+              822 + kCraftingWire + kEffectWire);
 
 static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 
@@ -1431,6 +1433,20 @@ PlacedCell place_body_safely(Registry& reg, const World& world, Entity body,
     std::uint8_t cx = 0, cy = 0, cz = 0;
     macro_cell_of(tr->pos, cx, cy, cz);
     return place_body_at_cell(reg, world, body, cx, cy, cz, radius);
+}
+
+PlacedCell place_body_at(Registry& reg, const World& world, Entity body, const vec3& pos,
+                         int radius) {
+    PlacedCell out;
+    Transform* tr = reg.try_get<Transform>(body);
+    if (!tr) return out;
+    tr->pos = wrap_pos(pos, kWorldExtent);
+    if (aabb_overlaps_solid(world, tr->pos, half_extents_of(reg, body)))
+        return place_body_safely(reg, world, body, radius);
+    macro_cell_of(tr->pos, out.cx, out.cy, out.cz);
+    out.ok = true;
+    if (Velocity* v = reg.try_get<Velocity>(body)) v->v = vec3{0.0f, 0.0f, 0.0f};
+    return out;
 }
 
 BodiesPlaced place_bodies_safely(Registry& reg, const World& world, LayerId layer) {

@@ -52,6 +52,13 @@ StereoCameraMatrices compute_stereo_camera(Registry& reg, float eyeAspect,
 
 // Forward direction from yaw/pitch in the given GravityFrame (right-handed).
 vec3 camera_forward(float yaw, float pitch, const GravityFrame& frame);
+
+struct LookAngles {
+    float yaw = 0.0f;
+    float pitch = 0.0f;
+};
+
+LookAngles camera_angles(vec3 fwd, const GravityFrame& frame);
 vec3 camera_right(float yaw, const GravityFrame& frame);
 CameraBasis camera_basis(float yaw, float pitch, const GravityFrame& frame);
 

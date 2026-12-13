@@ -768,13 +768,6 @@ float samosbor_fog_scale(const game::SamosborState& st) {
     return 1.0f;
 }
 
-void aim_player(Registry& reg, Entity player) {
-    auto& cam = reg.get<Controller>(player);
-    cam.yaw = 0.8f;
-    cam.pitch = -0.5f;
-    reg.get<Controller>(player).fly = false;
-}
-
 const game::FloorSpec* spec_for_floor(int number) {
     const game::FloorDef* def = floor_catalog().claimed(number);
     return def ? &game::floor_spec(def->kind) : nullptr;
@@ -2016,7 +2009,9 @@ int main(int argc, char** argv) {
         currentFloor = floorNo;
         currentSpec = spec_for_floor(floorNo);
         if (player != entt::null) {
-            aim_player(reg, player);
+            game::pult_from_look(
+                reg, player,
+                steer_frame_of(&stack.layer(reg.get<Transform>(player).layer).gravity()));
             if (applyCliPose && hasCustomPos) reg.get<Transform>(player).pos = customPos;
             if (applyCliPose && hasCustomAng) {
                 auto& cam = reg.get<Controller>(player);
@@ -2543,12 +2538,9 @@ int main(int argc, char** argv) {
         // The SIGNED floor, explicitly: NpcPool::floor() is the seeding label
         // and LayerId is a recycled storage slot. [save.h]
         runState.player.floorNumber = currentFloor;
-        runState.player.cx = static_cast<std::uint8_t>(
-            wrap_macro(static_cast<int>(sp.x / kCellSize)));
-        runState.player.cy = static_cast<std::uint8_t>(
-            wrap_macro(static_cast<int>(sp.y / kCellSize)));
-        runState.player.cz = static_cast<std::uint8_t>(
-            wrap_macro(static_cast<int>(sp.z / kCellSize)));
+        runState.player.pos = sp;
+        const Look* sl = reg.try_get<const Look>(player);
+        runState.player.look = sl != nullptr ? sl->dir : vec3{};
         runState.craft = crafting;
         if (const game::PlayerRanged* pr = reg.try_get<game::PlayerRanged>(player)) {
             runState.hasRanged = 1;
@@ -3193,9 +3185,10 @@ int main(int argc, char** argv) {
         bus.clear();
         simTick = runState.simTick;
         const int savedFloor = runState.player.floorNumber;
-        const std::uint8_t scx = runState.player.cx;
-        const std::uint8_t scy = runState.player.cy;
-        const std::uint8_t scz = runState.player.cz;
+        const vec3 savedPos = runState.player.pos;
+        const vec3 savedLook = runState.player.look;
+        std::uint8_t scx = 0, scy = 0, scz = 0;
+        game::macro_cell_of(savedPos, scx, scy, scz);
 
         streamer.unload(stack, registry, reg, pool, currentFloor);
         pool.init();
@@ -3302,11 +3295,15 @@ int main(int argc, char** argv) {
 
         game::PlacedCell placed{};
         if (reg.valid(player)) {
-            placed = game::place_body_at_cell(reg, stack.layer(nl), player, scx,
-                                              scy, scz);
-            if (!placed.ok)
-                placed = game::place_body_safely(reg, stack.layer(nl), player);
-            aim_player(reg, player);
+            placed = game::place_body_at(reg, stack.layer(nl), player, savedPos);
+            reg.emplace_or_replace<Look>(player, Look{savedLook});
+            game::pult_from_look(reg, player, steer_frame_of(&stack.layer(nl).gravity()));
+            const vec3& lp = reg.get<Transform>(player).pos;
+            const Controller& lc = reg.get<const Controller>(player);
+            std::fprintf(stderr, "[load] тело @%.2f,%.2f,%.2f, взгляд yaw %.3f pitch %.3f\n",
+                         static_cast<double>(lp.x), static_cast<double>(lp.y),
+                         static_cast<double>(lp.z), static_cast<double>(lc.yaw),
+                         static_cast<double>(lc.pitch));
         }
         if (!placed.ok) {
             std::snprintf(saveLine, sizeof(saveLine),
@@ -3910,6 +3907,14 @@ int main(int argc, char** argv) {
                          static_cast<unsigned long long>(watch_watch(simTick)),
                          watch_light_phase(simTick), g_itemInstances.rows.size(),
                          game::kItemInstanceCap, g_desires.rows.size());
+            if (const Controller* pc =
+                    reg.valid(player) ? reg.try_get<const Controller>(player) : nullptr)
+                std::fprintf(stderr, "[save] тело @%.2f,%.2f,%.2f, взгляд yaw %.3f pitch %.3f\n",
+                             static_cast<double>(runState.player.pos.x),
+                             static_cast<double>(runState.player.pos.y),
+                             static_cast<double>(runState.player.pos.z),
+                             static_cast<double>(std::remainder(pc->yaw, 6.2831853f)),
+                             static_cast<double>(pc->pitch));
         } else if (saveWanted && liftRide != LiftRide::Idle) {
             saveWanted = false;
             std::snprintf(deedNote, sizeof(deedNote), "Подождите окончания поездки на лифте");
@@ -10692,8 +10697,7 @@ int main(int argc, char** argv) {
                     game::RideResult r = streamer.travel(
                         stack, registry, reg, pool, player, currentFloor, -1,
                         game::kArrivalCoord, pid);
-                    if (arrive_after_ride(r, -1) && reg.valid(player))
-                        aim_player(reg, player);
+                    (void)arrive_after_ride(r, -1);
                     ++shotRideDone;
                 }
                 if (shotFramesSeen == shotFrames) {

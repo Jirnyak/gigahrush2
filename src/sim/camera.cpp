@@ -144,6 +144,13 @@ vec3 camera_forward(float yaw, float pitch, const GravityFrame& frame) {
     return normalize(d);
 }
 
+LookAngles camera_angles(vec3 fwd, const GravityFrame& frame) {
+    vec3 d = dot(fwd, fwd) > 1e-12f ? normalize(fwd) : camera_forward(0.0f, 0.0f, frame);
+    const float s = std::clamp(axis_comp(d, frame.axis) * static_cast<float>(frame.upSign),
+                               -1.0f, 1.0f);
+    return LookAngles{anchor_yaw(d, frame), std::asin(s)};
+}
+
 vec3 camera_right(float yaw, const GravityFrame& frame) {
     const float p = static_cast<float>(frame_parity(frame));
     vec3 r{0.0f, 0.0f, 0.0f};
