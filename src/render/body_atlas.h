@@ -21,6 +21,7 @@ public:
     std::uint32_t width() const { return width_; }
     std::uint32_t height() const { return height_; }
     std::uint32_t layers() const { return layers_; }
+    std::uint32_t mip_levels() const { return mipLevels_; }
     bool loaded() const { return loaded_; }
 
 private:
@@ -41,6 +42,7 @@ private:
     std::uint32_t width_ = 0;
     std::uint32_t height_ = 0;
     std::uint32_t layers_ = 0;
+    std::uint32_t mipLevels_ = 0;
     bool loaded_ = false;
 };
 

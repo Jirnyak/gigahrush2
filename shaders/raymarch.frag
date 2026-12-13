@@ -37,6 +37,24 @@ layout(push_constant) uniform Push {
     vec4 torus;    // x = wrap period, y = AO direct share, w = uTime
 } pc;
 
+float encode_face_normal(vec3 n) {
+    vec3 a = abs(n);
+    if (a.x >= a.y && a.x >= a.z) return n.x >= 0.0 ? 1.0 : 2.0;
+    if (a.y >= a.z) return n.y >= 0.0 ? 3.0 : 4.0;
+    return n.z >= 0.0 ? 5.0 : 6.0;
+}
+
+vec3 decode_face_normal(float code) {
+    int id = int(code + 0.5);
+    if (id == 1) return vec3(1.0, 0.0, 0.0);
+    if (id == 2) return vec3(-1.0, 0.0, 0.0);
+    if (id == 3) return vec3(0.0, 1.0, 0.0);
+    if (id == 4) return vec3(0.0, -1.0, 0.0);
+    if (id == 5) return vec3(0.0, 0.0, 1.0);
+    if (id == 6) return vec3(0.0, 0.0, -1.0);
+    return vec3(0.0);
+}
+
 #ifdef GIGA_LIGHT_SAMPLED
 #ifdef GIGA_ALBEDO_ARRAY
 layout(set = 3, binding = 0) uniform sampler2D uHalfDiffuse;
@@ -46,7 +64,7 @@ layout(set = 2, binding = 0) uniform sampler2D uHalfDiffuse;
 layout(set = 2, binding = 1) uniform sampler2D uHalfSpec;
 #endif
 
-void sample_half_light(float d, out vec3 outDiff, out vec3 outSpec) {
+void sample_half_light(float d, vec3 geomN, out vec3 outDiff, out vec3 outSpec) {
     vec2 hxy = gl_FragCoord.xy * 0.5 - 0.5;
     ivec2 base = ivec2(floor(hxy));
     vec2 f = hxy - vec2(base);
@@ -55,26 +73,42 @@ void sample_half_light(float d, out vec3 outDiff, out vec3 outSpec) {
     float accW = 0.0;
     vec3 bestD = vec3(0.0), bestS = vec3(0.0);
     float bestErr = 1e30;
+    float bestDErr = 1e30;
+    float bestNAlign = 0.0;
     for (int i = 0; i < 4; ++i) {
         ivec2 o = ivec2(i & 1, i >> 1);
         ivec2 c = clamp(base + o, ivec2(0), sz - 1);
         vec4 sd = texelFetch(uHalfDiffuse, c, 0);
         if (sd.a < 0.0) continue; // полутексель промахнулся (пустота/даль)
         vec4 sp = texelFetch(uHalfSpec, c, 0);
+        vec3 tapN = decode_face_normal(sp.a);
+        float nAlign = dot(tapN, tapN) > 0.5 ? max(dot(geomN, tapN), 0.0) : 1.0;
+        float nWeight = nAlign * nAlign * nAlign * nAlign;
         float bw = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
-        float err = abs(sd.a - d) / max(d, 1.0);
-        float w = bw / (1.0 + 32.0 * err);
+        float dErr = abs(sd.a - d) / max(d, 0.5);
+        float dWeight = exp(-dErr * 48.0) * step(dErr, 0.25);
+        float w = bw * nWeight * dWeight;
         accD += sd.rgb * w;
         accS += sp.rgb * w;
         accW += w;
-        if (err < bestErr) { bestErr = err; bestD = sd.rgb; bestS = sp.rgb; }
+        float totalErr = dErr + 4.0 * (1.0 - nAlign);
+        if (totalErr < bestErr) {
+            bestErr = totalErr;
+            bestDErr = dErr;
+            bestNAlign = nAlign;
+            bestD = sd.rgb;
+            bestS = sp.rgb;
+        }
     }
     if (accW > 1e-4) {
         outDiff = accD / accW;
         outSpec = accS / accW;
-    } else {
+    } else if (bestDErr < 0.30 && bestNAlign > 0.4) {
         outDiff = bestD;
         outSpec = bestS;
+    } else {
+        outDiff = vec3(0.0);
+        outSpec = vec3(0.0);
     }
 }
 #endif
@@ -412,7 +446,7 @@ float voxel_ao(vec3 hitP, vec3 n) {
     // special case in corner_ao that stops seams glowing.
     float occ = (s1 > 0.5 && s2 > 0.5)
                     ? max(wu, wv)
-                    : (s1 * wu + s2 * wv + s3 * min(wu, wv)) / 3.0;
+                    : (s1 * wu + s2 * wv + s3 * min(wu, wv) * 0.75) / 2.35;
     return 1.0 - clamp(occ, 0.0, 1.0);
 }
 
@@ -526,16 +560,18 @@ void main() {
         vec3 toCam = pc.camPos.xyz - P;
         float d = length(toCam);
         vec3 V = toCam / max(d, 1e-4);
+        uint mid = min(h.mat, kMatSurfaceCount - 1u);
         float specPow, specIntensity;
-        spec_terms(0.50, specPow, specIntensity);
+        spec_terms(kMatRoughness[mid], specPow, specIntensity);
         vec3 dd, ss;
         surface_light(P, n, V, specPow, specIntensity, pc.torus.x, d, pc.fog.x,
                       dd, ss);
         outLightDiffuse = vec4(dd, h.t);
-        outLightSpec = vec4(ss, 0.0);
+        outLightSpec = vec4(ss, encode_face_normal(n));
     }
 #else
     if (!h.ok) {
+        vWorldPos = ro + rd * pc.fog.y;
         // Past the fog radius everything is black — but среды на луче красят
         // и пустоту (взгляд сквозь толщу воды в бездну).
         vec3 miss = vec3(0.0);
@@ -585,7 +621,7 @@ void main() {
                       d, pc.fog.x, directDiffuse, directSpec);
         if ((skip & kSkipHalfLight) == 0u) {
             vec3 tailD, tailS;
-            sample_half_light(d, tailD, tailS);
+            sample_half_light(d, normalize(h.n), tailD, tailS);
             directDiffuse += tailD;
             directSpec += tailS;
         }
@@ -598,9 +634,10 @@ void main() {
     vec3 amb = (skip & kSkipRmLit) == 0u ? bounce_light(vWorldPos, n, albedo, pc.torus.x)
                                          : vec3(0.0);
 
-    float ao = kAoFloor + (1.0 - kAoFloor) * vAo;
+    float ao = kAoFloor + (1.0 - kAoFloor) * pow(clamp(vAo, 0.0, 1.0), 1.15);
     float aoDirect = mix(1.0, ao, pc.torus.y);
-    vec3 lit = albedo * (amb * ao + directDiffuse * aoDirect) + directSpec * aoDirect;
+    vec3 lit = pbr_combine(albedo, n, V, look.roughness, material_metallic(mid),
+                           amb, directDiffuse, directSpec, ao, aoDirect);
 
     lit += albedo * kMatEmissive[mid];
 

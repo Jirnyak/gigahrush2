@@ -315,6 +315,7 @@ bool VulkanDevice::init(SDL_Window* window, bool enableValidation) {
     if (supported.robustBufferAccess) feats.robustBufferAccess = VK_TRUE;
     if (supported.textureCompressionBC) feats.textureCompressionBC = VK_TRUE;
     if (supported.textureCompressionASTC_LDR) feats.textureCompressionASTC_LDR = VK_TRUE;
+    if (supported.samplerAnisotropy) feats.samplerAnisotropy = VK_TRUE;
 
     VkDeviceCreateInfo dci{};
     dci.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
@@ -475,6 +476,7 @@ bool VulkanDevice::init_headless(bool enableValidation) {
     if (supported.robustBufferAccess) feats.robustBufferAccess = VK_TRUE;
     if (supported.textureCompressionBC) feats.textureCompressionBC = VK_TRUE;
     if (supported.textureCompressionASTC_LDR) feats.textureCompressionASTC_LDR = VK_TRUE;
+    if (supported.samplerAnisotropy) feats.samplerAnisotropy = VK_TRUE;
 
     VkDeviceCreateInfo dci{};
     dci.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;

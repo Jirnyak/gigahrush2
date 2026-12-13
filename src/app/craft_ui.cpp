@@ -3,6 +3,7 @@
 #include "game/item_table.h"
 #include "render/crt_style.h"
 #include <imgui.h>
+#include <algorithm>
 #include <cfloat>
 #include <cinttypes>
 #include <cstdio>
@@ -70,13 +71,22 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
 
     if (ImGui::BeginTabBar("CraftingTabs")) {
         if (ImGui::BeginTabItem("Сборка")) {
-            ImGui::BeginChild("RecipeListPane", ImVec2(340, 0), true);
+            const float availW = ImGui::GetContentRegionAvail().x;
+            const float leftW =
+                std::clamp(availW * 0.42f, std::min(220.0f, availW * 0.45f), 360.0f);
+            ImGui::BeginChild("RecipeListPane", ImVec2(leftW, 0), true);
             ImGui::SetNextItemWidth(-FLT_MIN);
             ImGui::InputTextWithHint("##filter", "Поиск схемы...", recipeFilter, sizeof(recipeFilter));
             ImGui::Checkbox("Только изученные", &showOnlyKnown);
 
             ImGui::Separator();
-            if (ImGui::BeginListBox("##Recipes", ImVec2(-FLT_MIN, -FLT_MIN))) {
+            if (ImGui::BeginTable("##Recipes", 2,
+                                  ImGuiTableFlags_ScrollY |
+                                      ImGuiTableFlags_RowBg |
+                                      ImGuiTableFlags_SizingStretchProp,
+                                  ImVec2(-FLT_MIN, -FLT_MIN))) {
+                ImGui::TableSetupColumn("##name", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+                ImGui::TableSetupColumn("##state", ImGuiTableColumnFlags_WidthFixed, 68.0f);
                 int shown = 0;
                 for (const game::ItemId id : game::item_rows()) {
                     const bool isKnown = game::craft_known(crafting, id);
@@ -87,23 +97,51 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
 
                     const game::CraftFail fail = game::craft_check(crafting, inv, id, currentStation);
                     const std::uint16_t row = game::item_row(id);
-
-                    char label[256];
-                    std::snprintf(label, sizeof(label), "%s [%s]%s##r%" PRIu16,
-                                  name, isKnown ? "Изучен" : "Скрыт",
-                                  fail == game::CraftFail::None ? " *" : "", row);
-
                     const bool isSelected = (selectedRecipeId == static_cast<int>(row));
-                    if (ImGui::Selectable(label, isSelected)) {
+
+                    ImGui::TableNextRow();
+                    ImGui::TableSetColumnIndex(0);
+                    const float colW = std::max(60.0f, ImGui::GetContentRegionAvail().x);
+                    const float textH = ImGui::CalcTextSize(name, nullptr, false, colW).y;
+                    const float rowH = std::max(ImGui::GetTextLineHeight(), textH);
+                    const ImVec2 cellStart = ImGui::GetCursorPos();
+
+                    char selId[24];
+                    std::snprintf(selId, sizeof(selId), "##r%" PRIu16, row);
+                    if (ImGui::Selectable(selId, isSelected,
+                                          ImGuiSelectableFlags_SpanAllColumns |
+                                              ImGuiSelectableFlags_AllowOverlap,
+                                          ImVec2(0.0f, rowH))) {
                         selectedRecipeId = static_cast<int>(row);
                     }
                     if (isSelected) ImGui::SetItemDefaultFocus();
+                    const ImVec2 afterSel = ImGui::GetCursorPos();
+
+                    ImGui::SetCursorPos(cellStart);
+                    ImGui::PushStyleColor(ImGuiCol_Text, isKnown ? crt::kText : crt::kMuted);
+                    ImGui::PushTextWrapPos(cellStart.x + colW);
+                    ImGui::TextUnformatted(name);
+                    ImGui::PopTextWrapPos();
+                    ImGui::PopStyleColor();
+                    ImGui::SetCursorPos(afterSel);
+
+                    ImGui::TableSetColumnIndex(1);
+                    const char* stateLabel =
+                        !isKnown ? "СКРЫТ"
+                                 : (fail == game::CraftFail::None ? "ГОТОВО" : "ИЗУЧЕН");
+                    const ImVec4 stateCol =
+                        !isKnown ? crt::kMuted
+                                 : (fail == game::CraftFail::None ? crt::kPhosphor
+                                                                  : crt::kPhosphorDim);
+                    ImGui::TextColored(stateCol, "%s", stateLabel);
                     ++shown;
                 }
                 if (shown == 0) {
+                    ImGui::TableNextRow();
+                    ImGui::TableSetColumnIndex(0);
                     ImGui::TextDisabled(showOnlyKnown ? "Изученных схем нет" : "Схемы не найдены");
                 }
-                ImGui::EndListBox();
+                ImGui::EndTable();
             }
             ImGui::EndChild();
 
@@ -116,14 +154,15 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                 const char* itemName = game::item_name(id);
                 const bool known = game::craft_known(crafting, id);
                 const game::CraftFail checkResult = game::craft_check(crafting, inv, id, currentStation);
+                int qty = std::clamp(craftQty, 1, 10);
 
+                ImGui::PushTextWrapPos(0.0f);
                 ImGui::TextColored(crt::kAmber, "%s", itemName);
                 ImGui::Text("Станция: %s", station_name(rec.station));
                 ImGui::Text("Схема: %s", known ? "Изучена" : "Не изучена");
+                ImGui::PopTextWrapPos();
                 ImGui::Separator();
 
-                std::uint32_t missing[game::kCraftMaterials] = {};
-                game::craft_missing(crafting, id, missing);
                 std::uint32_t cost[game::kCraftMaterials] = {};
                 game::craft_cost(id, cost);
 
@@ -145,13 +184,17 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
 
                     for (std::size_t i = 0; i < game::kCraftMaterials; ++i) {
                         if (cost[i] == 0) continue;
+                        const std::uint64_t need =
+                            static_cast<std::uint64_t>(cost[i]) * static_cast<std::uint64_t>(qty);
+                        const std::uint64_t have = static_cast<std::uint64_t>(crafting.mat[i]);
+                        const std::uint64_t miss = need > have ? need - have : 0u;
                         ImGui::TableNextRow();
                         ImGui::TableSetColumnIndex(0); ImGui::Text("%s", game::kCraftAxisNames[i]);
-                        ImGui::TableSetColumnIndex(1); ImGui::Text("%u", cost[i]);
+                        ImGui::TableSetColumnIndex(1); ImGui::Text("%" PRIu64, need);
                         ImGui::TableSetColumnIndex(2); ImGui::Text("%u", crafting.mat[i]);
                         ImGui::TableSetColumnIndex(3);
-                        if (missing[i] > 0) {
-                            ImGui::TextColored(crt::kDanger, "-%u", missing[i]);
+                        if (miss > 0u) {
+                            ImGui::TextColored(crt::kDanger, "-%" PRIu64, miss);
                         } else {
                             ImGui::TextColored(crt::kPhosphor, "Хватает");
                         }
@@ -160,26 +203,48 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                 }
 
                 ImGui::Separator();
-                ImGui::PushItemWidth(180.0f);
+                const float detailW = ImGui::GetContentRegionAvail().x;
+                ImGui::PushItemWidth(std::min(180.0f, std::max(80.0f, detailW - 104.0f)));
                 ImGui::SliderInt("Количество", &craftQty, 1, 10);
                 ImGui::PopItemWidth();
+                qty = std::clamp(craftQty, 1, 10);
 
-                const bool canCraft = (checkResult == game::CraftFail::None);
+                game::CraftFail batchResult = checkResult;
+                if (batchResult == game::CraftFail::None && qty > 1) {
+                    for (std::size_t i = 0; i < game::kCraftMaterials; ++i) {
+                        const std::uint64_t need =
+                            static_cast<std::uint64_t>(cost[i]) * static_cast<std::uint64_t>(qty);
+                        if (static_cast<std::uint64_t>(crafting.mat[i]) < need) {
+                            batchResult = game::CraftFail::InsufficientMaterials;
+                            break;
+                        }
+                    }
+                    if (batchResult == game::CraftFail::None) {
+                        game::Inventory probe = inv;
+                        for (int q = 0; q < qty; ++q) {
+                            if (game::inventory_give(probe, id, 1) != 0) {
+                                batchResult = game::CraftFail::InventoryFull;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                const bool canCraft = (batchResult == game::CraftFail::None);
                 if (!canCraft) ImGui::BeginDisabled();
 
                 if (ImGui::Button("Собрать", ImVec2(160, 32)) &&
                     req.kind == CraftUiRequest::Kind::None) {
                     req.kind = CraftUiRequest::Kind::Craft;
                     req.recipeId = game::item_row(id);
-                    req.count = static_cast<std::uint8_t>(
-                        craftQty < 1 ? 1 : (craftQty > 10 ? 10 : craftQty));
+                    req.count = static_cast<std::uint8_t>(qty);
                 }
 
                 if (!canCraft) {
                     ImGui::EndDisabled();
-                    ImGui::SameLine();
+                    if (detailW >= 340.0f) ImGui::SameLine();
                     ImGui::PushTextWrapPos(0.0f);
-                    ImGui::TextColored(crt::kDanger, "%s", craft_fail_ru(checkResult));
+                    ImGui::TextColored(crt::kDanger, "%s", craft_fail_ru(batchResult));
                     ImGui::PopTextWrapPos();
                 }
             } else {
@@ -191,7 +256,7 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
         }
 
         if (ImGui::BeginTabItem("Разбор")) {
-            ImGui::Text("Разбор предметов из сумки на базовые узлы.");
+            ImGui::TextWrapped("Разбор предметов из сумки на базовые узлы.");
             if (!game::interact_disassembles(currentStation)) {
                 ImGui::TextColored(crt::kDanger, "ОТКАЗ: эта станция не разбирает");
             }
@@ -204,11 +269,16 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
             }
             if (bagCount == 0) {
                 ImGui::TextDisabled("В сумке нет предметов для разбора.");
-            } else if (ImGui::BeginTable("DisassemblyTable", 5, ImGuiTableFlags_ScrollY | ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg, ImVec2(0, 0))) {
+            } else if (ImGui::BeginTable("DisassemblyTable", 5,
+                                         ImGuiTableFlags_ScrollY |
+                                             ImGuiTableFlags_Borders |
+                                             ImGuiTableFlags_RowBg |
+                                             ImGuiTableFlags_SizingStretchProp,
+                                         ImVec2(0, 0))) {
                 ImGui::TableSetupColumn("№", ImGuiTableColumnFlags_WidthFixed, 44.0f);
-                ImGui::TableSetupColumn("Предмет");
+                ImGui::TableSetupColumn("Предмет", ImGuiTableColumnFlags_WidthStretch, 1.0f);
                 ImGui::TableSetupColumn("Штук", ImGuiTableColumnFlags_WidthFixed, 64.0f);
-                ImGui::TableSetupColumn("Цена");
+                ImGui::TableSetupColumn("Цена", ImGuiTableColumnFlags_WidthFixed, 92.0f);
                 ImGui::TableSetupColumn("Действие", ImGuiTableColumnFlags_WidthFixed, 124.0f);
                 ImGui::TableHeadersRow();
 
@@ -222,9 +292,9 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                     ImGui::TableSetColumnIndex(0); ImGui::Text("%d", slot + 1);
                     ImGui::TableSetColumnIndex(1);
                     if (isEquipped)
-                        ImGui::Text("%s [НАДЕТО]", game::item_name(s.item));
+                        ImGui::TextWrapped("%s [НАДЕТО]", game::item_name(s.item));
                     else
-                        ImGui::Text("%s", game::item_name(s.item));
+                        ImGui::TextWrapped("%s", game::item_name(s.item));
                     ImGui::TableSetColumnIndex(2); ImGui::Text("%u", s.count);
                     ImGui::TableSetColumnIndex(3); ImGui::Text("%d ₽", game::item_def(s.item).value);
                     ImGui::TableSetColumnIndex(4);

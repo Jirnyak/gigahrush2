@@ -7,6 +7,7 @@
 
 #include <ktx.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -17,6 +18,61 @@ namespace {
 
 constexpr VkFormat kAtlasFormat = VK_FORMAT_R8G8B8A8_UNORM;
 constexpr std::uint32_t kTexelBytes = 4;
+
+std::uint32_t calc_mip_levels(std::uint32_t w, std::uint32_t h) {
+    std::uint32_t n = 1;
+    while (w > 1u || h > 1u) {
+        if (w > 1u) w >>= 1;
+        if (h > 1u) h >>= 1;
+        ++n;
+    }
+    return n;
+}
+
+void downsample_rgba8_mask_preserve(const std::uint8_t* src,
+                                    std::uint32_t sw, std::uint32_t sh,
+                                    std::uint8_t* dst,
+                                    std::uint32_t dw, std::uint32_t dh) {
+    for (std::uint32_t y = 0; y < dh; ++y) {
+        const std::uint32_t sy0 = std::min(y * 2u, sh - 1u);
+        const std::uint32_t sy1 = std::min(y * 2u + 1u, sh - 1u);
+        for (std::uint32_t x = 0; x < dw; ++x) {
+            const std::uint32_t sx0 = std::min(x * 2u, sw - 1u);
+            const std::uint32_t sx1 = std::min(x * 2u + 1u, sw - 1u);
+            const std::uint8_t* p[4] = {
+                src + (static_cast<std::size_t>(sy0) * sw + sx0) * 4u,
+                src + (static_cast<std::size_t>(sy0) * sw + sx1) * 4u,
+                src + (static_cast<std::size_t>(sy1) * sw + sx0) * 4u,
+                src + (static_cast<std::size_t>(sy1) * sw + sx1) * 4u,
+            };
+            std::uint8_t bestA = p[0][3];
+            int bestCount = 0;
+            for (int i = 0; i < 4; ++i) {
+                int c = 0;
+                for (int j = 0; j < 4; ++j)
+                    if (p[j][3] == p[i][3]) ++c;
+                if (c > bestCount) {
+                    bestCount = c;
+                    bestA = p[i][3];
+                }
+            }
+            std::uint32_t sumR = 0, sumG = 0, sumB = 0, matchN = 0;
+            for (int i = 0; i < 4; ++i) {
+                if (p[i][3] == bestA) {
+                    sumR += p[i][0];
+                    sumG += p[i][1];
+                    sumB += p[i][2];
+                    ++matchN;
+                }
+            }
+            std::uint8_t* out = dst + (static_cast<std::size_t>(y) * dw + x) * 4u;
+            out[0] = static_cast<std::uint8_t>((sumR + matchN / 2u) / matchN);
+            out[1] = static_cast<std::uint8_t>((sumG + matchN / 2u) / matchN);
+            out[2] = static_cast<std::uint8_t>((sumB + matchN / 2u) / matchN);
+            out[3] = bestA;
+        }
+    }
+}
 
 std::uint32_t find_mem(const VkPhysicalDeviceMemoryProperties& mp,
                        std::uint32_t bits, VkMemoryPropertyFlags want) {
@@ -35,7 +91,7 @@ bool BodyAtlas::create_image(std::uint32_t w, std::uint32_t h,
     ci.imageType = VK_IMAGE_TYPE_2D;
     ci.format = kAtlasFormat;
     ci.extent = {w, h, 1};
-    ci.mipLevels = 1;
+    ci.mipLevels = mipLevels_;
     ci.arrayLayers = layers;
     ci.samples = VK_SAMPLE_COUNT_1_BIT;
     ci.tiling = VK_IMAGE_TILING_OPTIMAL;
@@ -69,16 +125,50 @@ bool BodyAtlas::create_image(std::uint32_t w, std::uint32_t h,
 bool BodyAtlas::upload(const std::uint8_t* pixels, std::uint32_t w,
                        std::uint32_t h, std::uint32_t layers,
                        std::size_t layerStride) {
-    const VkDeviceSize layerBytes =
-        static_cast<VkDeviceSize>(w) * h * kTexelBytes;
+    const std::uint32_t levels = mipLevels_ > 0u ? mipLevels_ : 1u;
+    std::vector<VkDeviceSize> mipOffsets(levels, 0);
+    std::vector<std::uint32_t> mipW(levels, 1);
+    std::vector<std::uint32_t> mipH(levels, 1);
+    VkDeviceSize totalStagingBytes = 0;
+    for (std::uint32_t m = 0; m < levels; ++m) {
+        mipW[m] = std::max(1u, w >> m);
+        mipH[m] = std::max(1u, h >> m);
+        mipOffsets[m] = totalStagingBytes;
+        totalStagingBytes +=
+            static_cast<VkDeviceSize>(mipW[m]) * mipH[m] * kTexelBytes * layers;
+    }
+
     VulkanBuffer staging;
-    if (!staging.create_host_visible(*dev_, layerBytes * layers,
+    if (!staging.create_host_visible(*dev_, totalStagingBytes,
                                      VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
                                      "staging атласа вида"))
         return false;
-    for (std::uint32_t l = 0; l < layers; ++l)
-        std::memcpy(static_cast<std::uint8_t*>(staging.mapped) + l * layerBytes,
-                    pixels + l * layerStride, static_cast<std::size_t>(layerBytes));
+
+    const VkDeviceSize mip0LayerBytes =
+        static_cast<VkDeviceSize>(w) * h * kTexelBytes;
+    auto* basePtr = static_cast<std::uint8_t*>(staging.mapped);
+    std::vector<std::uint8_t> curLayer(static_cast<std::size_t>(mip0LayerBytes));
+    std::vector<std::uint8_t> nextLayer;
+    if (levels > 1u) {
+        nextLayer.resize(
+            static_cast<std::size_t>(mipW[1]) * mipH[1] * kTexelBytes);
+    }
+    for (std::uint32_t l = 0; l < layers; ++l) {
+        std::memcpy(curLayer.data(), pixels + l * layerStride,
+                    static_cast<std::size_t>(mip0LayerBytes));
+        std::memcpy(basePtr + l * mip0LayerBytes, curLayer.data(),
+                    static_cast<std::size_t>(mip0LayerBytes));
+        for (std::uint32_t m = 1; m < levels; ++m) {
+            const std::size_t curBytes =
+                static_cast<std::size_t>(mipW[m]) * mipH[m] * kTexelBytes;
+            downsample_rgba8_mask_preserve(
+                curLayer.data(), mipW[m - 1], mipH[m - 1],
+                nextLayer.data(), mipW[m], mipH[m]);
+            std::memcpy(basePtr + mipOffsets[m] + l * curBytes,
+                        nextLayer.data(), curBytes);
+            curLayer.swap(nextLayer);
+        }
+    }
 
     VkCommandPool pool = VK_NULL_HANDLE;
     VkCommandPoolCreateInfo pci{};
@@ -108,7 +198,7 @@ bool BodyAtlas::upload(const std::uint8_t* pixels, std::uint32_t w,
         b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
         b.image = image_;
         b.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-        b.subresourceRange.levelCount = 1;
+        b.subresourceRange.levelCount = levels;
         b.subresourceRange.layerCount = layers;
         b.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
         b.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
@@ -116,12 +206,18 @@ bool BodyAtlas::upload(const std::uint8_t* pixels, std::uint32_t w,
         vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
                              VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0,
                              nullptr, 1, &b);
-        VkBufferImageCopy region{};
-        region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-        region.imageSubresource.layerCount = layers;
-        region.imageExtent = {w, h, 1};
+        std::vector<VkBufferImageCopy> regions(levels);
+        for (std::uint32_t m = 0; m < levels; ++m) {
+            regions[m].bufferOffset = mipOffsets[m];
+            regions[m].imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+            regions[m].imageSubresource.mipLevel = m;
+            regions[m].imageSubresource.baseArrayLayer = 0;
+            regions[m].imageSubresource.layerCount = layers;
+            regions[m].imageExtent = {mipW[m], mipH[m], 1};
+        }
         vkCmdCopyBufferToImage(cmd, staging.buffer, image_,
-                               VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+                               VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, levels,
+                               regions.data());
         b.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
         b.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         b.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
@@ -158,21 +254,21 @@ bool BodyAtlas::create_view_sampler_set() {
     vi.viewType = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
     vi.format = kAtlasFormat;
     vi.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    vi.subresourceRange.levelCount = 1;
+    vi.subresourceRange.levelCount = mipLevels_;
     vi.subresourceRange.layerCount = layers_;
     VK_TRY(vkCreateImageView(dev_->device, &vi, nullptr, &view_));
 
-    // NEAREST без мипов: пиксель авторов (sampler glTF — NEAREST), швы UV
-    // упакованы с полем 1 px; CLAMP — uv атласа в [0, 1] по построению.
+    // Маска слота A хранится отдельно от RGB при генерации мипов; CLAMP — uv атласа в [0, 1].
     VkSamplerCreateInfo si{};
     si.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
-    si.magFilter = VK_FILTER_NEAREST;
-    si.minFilter = VK_FILTER_NEAREST;
-    si.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+    si.magFilter = VK_FILTER_LINEAR;
+    si.minFilter = VK_FILTER_LINEAR;
+    si.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
     si.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     si.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     si.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-    si.maxLod = 0.0f;
+    si.minLod = 0.0f;
+    si.maxLod = static_cast<float>(mipLevels_ > 0u ? mipLevels_ - 1u : 0u);
     VK_TRY(vkCreateSampler(dev_->device, &si, nullptr, &sampler_));
 
     VkDescriptorSetLayoutBinding b{};
@@ -264,6 +360,7 @@ bool BodyAtlas::init(VulkanDevice& dev, const std::string& path) {
     width_ = w;
     height_ = h;
     layers_ = layers;
+    mipLevels_ = calc_mip_levels(w, h);
     const bool ok = create_image(w, h, layers) &&
                     upload(pixels, w, h, layers, stride) &&
                     create_view_sampler_set();
@@ -274,8 +371,9 @@ bool BodyAtlas::init(VulkanDevice& dev, const std::string& path) {
     }
     loaded_ = good;
     if (loaded_)
-        std::fprintf(stderr, "[body-atlas] %s: %u слоёв %ux%u RGBA8 (маска в A)\n",
-                     path.c_str(), layers, w, h);
+        std::fprintf(stderr,
+                     "[body-atlas] %s: %u слоёв %ux%u RGBA8, %u mips (маска в A)\n",
+                     path.c_str(), layers, w, h, mipLevels_);
     return true;
 }
 
@@ -297,6 +395,7 @@ void BodyAtlas::destroy() {
     width_ = 0;
     height_ = 0;
     layers_ = 0;
+    mipLevels_ = 0;
     loaded_ = false;
     dev_ = nullptr;
 }

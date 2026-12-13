@@ -58,7 +58,15 @@ void main() {
     vRot       = inRot;
     vColor     = inColor;
     vWorldPos  = world;
-    vAo        = 1.0;
+    vec3 pDir = safe_normalize(inPos, vObjNormal);
+    float cavity = clamp(dot(pDir, vObjNormal) * 0.5 + 0.5, 0.0, 1.0);
+    float hemi = clamp(vObjNormal.z * 0.40 + 0.60, 0.22, 1.0);
+    float footBand = smoothstep(-0.50, -0.18, inPos.z);
+    float bodyGrad = smoothstep(-0.52, 0.20, inPos.z);
+    float contactSize = smoothstep(0.08, 0.35, inScale.z);
+    float contactMin = mix(0.75, 0.26, contactSize);
+    float contact = mix(contactMin, 1.0, 0.68 * footBand + 0.32 * bodyGrad);
+    vAo = clamp((0.44 + 0.56 * cavity) * hemi * contact, 0.08, 1.0);
     vMat       = inMat;
     vLightSlot = inLightSlot;
     vFlags     = inFlags;

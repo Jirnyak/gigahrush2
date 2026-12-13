@@ -3,7 +3,6 @@
 
 #include <algorithm>
 #include <cstdio>
-#include <cstring>
 
 #include <imgui.h>
 
@@ -39,6 +38,9 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
                                    vp->WorkPos.y + vp->WorkSize.y * 0.6f),
                             ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(winW, 0.0f), ImGuiCond_Always);
+    ImGui::SetNextWindowSizeConstraints(
+        ImVec2(winW, 0.0f),
+        ImVec2(winW, std::max(240.0f, vp->WorkSize.y - 32.0f)));
     ImGui::Begin("##conversation", nullptr,
                  ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                      ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |
@@ -60,18 +62,36 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
     if (ImGui::IsKeyPressed(ImGuiKey_DownArrow) &&
         st.sel + 1 < static_cast<int>(n))
         ++st.sel;
+    const float wrapW = std::max(120.0f, ImGui::GetContentRegionAvail().x);
     for (std::size_t i = 0; i < n; ++i) {
         const bool selected = static_cast<int>(i) == st.sel;
-        char label[160];
         const char* optText = options[i].label ? options[i].label : "";
-        std::snprintf(label, sizeof label, "%s%s##answer%zu", optText,
-                      options[i].marked ? " !" : "", i);
-        ImGui::PushStyleColor(ImGuiCol_Text, options[i].marked ? crt::kAmber : crt::kPhosphor);
-        if (ImGui::Selectable(label, selected)) {
+        char optBuf[512];
+        const char* displayText = optText;
+        if (options[i].marked) {
+            std::snprintf(optBuf, sizeof optBuf, "%s !", optText);
+            displayText = optBuf;
+        }
+        const float textH =
+            ImGui::CalcTextSize(displayText, nullptr, false, wrapW).y;
+        const float rowH = std::max(ImGui::GetTextLineHeight(), textH);
+        const ImVec2 rowStart = ImGui::GetCursorPos();
+        char selId[24];
+        std::snprintf(selId, sizeof selId, "##answer%zu", i);
+        ImGui::PushStyleColor(ImGuiCol_Text,
+                              options[i].marked ? crt::kAmber : crt::kPhosphor);
+        if (ImGui::Selectable(selId, selected, ImGuiSelectableFlags_AllowOverlap,
+                              ImVec2(0.0f, rowH))) {
             st.sel = static_cast<int>(i);
             req.option = static_cast<int>(i);
         }
+        const ImVec2 afterSel = ImGui::GetCursorPos();
+        ImGui::SetCursorPos(rowStart);
+        ImGui::PushTextWrapPos(rowStart.x + wrapW);
+        ImGui::TextUnformatted(displayText);
+        ImGui::PopTextWrapPos();
         ImGui::PopStyleColor();
+        ImGui::SetCursorPos(afterSel);
     }
     if (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
         ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false))
@@ -97,19 +117,31 @@ TellerUiRequest teller_ui_draw(std::int64_t banked, std::int64_t cash,
                  ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                      ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |
                      ImGuiWindowFlags_NoTitleBar);
+    ImGui::PushTextWrapPos(0.0f);
     ImGui::TextColored(crt::kAmber, "КАССА | %s", header ? header : "");
     ImGui::Separator();
     ImGui::TextColored(crt::kPhosphor, "СЧЁТ:    %lld руб",
                        static_cast<long long>(banked));
     ImGui::TextColored(crt::kPhosphor, "НАЛИЧКА: %lld руб",
                        static_cast<long long>(cash));
+    ImGui::PopTextWrapPos();
     ImGui::Separator();
 
+    const float rowRight = ImGui::GetWindowPos().x + winW -
+                           ImGui::GetStyle().WindowPadding.x;
     ImGui::BeginDisabled(cash <= 0);
     if (crt_button("Внести всё [Enter]", crt::kPhosphor)) req.depositAll = true;
     ImGui::EndDisabled();
-    ImGui::SameLine();
-    if (crt_button("Уйти [Esc]", crt::kPhosphorDim)) req.close = true;
+    {
+        const char* closeLabel = "Уйти [Esc]";
+        const float closeW = ImGui::CalcTextSize(closeLabel, nullptr, true).x +
+                             ImGui::GetStyle().FramePadding.x * 2.0f;
+        if (ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x +
+                closeW <=
+            rowRight)
+            ImGui::SameLine();
+        if (crt_button(closeLabel, crt::kPhosphorDim)) req.close = true;
+    }
 
     ImGui::Spacing();
     ImGui::TextColored(crt::kPhosphorDim, "Снять наличкой:");
@@ -128,10 +160,18 @@ TellerUiRequest teller_ui_draw(std::int64_t banked, std::int64_t cash,
         {"1000 [T]", 1000},
         {"Всё", allAmount},
     };
+    bool rowHasBtn = false;
     for (std::size_t i = 0; i < sizeof(kPresets) / sizeof(kPresets[0]); ++i) {
-        if (i > 0) ImGui::SameLine();
         char btnId[32];
         std::snprintf(btnId, sizeof btnId, "%s##wd_%zu", kPresets[i].label, i);
+        const float btnW = ImGui::CalcTextSize(btnId, nullptr, true).x +
+                           ImGui::GetStyle().FramePadding.x * 2.0f;
+        if (rowHasBtn &&
+            ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x +
+                btnW <=
+                rowRight)
+            ImGui::SameLine();
+        rowHasBtn = true;
         if (crt_button(btnId, crt::kAmber)) {
             req.withdraw = true;
             req.withdrawAmount = kPresets[i].amount;
@@ -140,7 +180,9 @@ TellerUiRequest teller_ui_draw(std::int64_t banked, std::int64_t cash,
     ImGui::EndDisabled();
 
     ImGui::Separator();
+    ImGui::PushTextWrapPos(0.0f);
     ImGui::TextColored(crt::kPhosphorDim, "Enter внести всё | T снять 1000 | Esc уйти");
+    ImGui::PopTextWrapPos();
     if (cash > 0 && (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
                      ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false)))
         req.depositAll = true;

@@ -776,13 +776,16 @@ bool VulkanRenderer::end_frame(SDL_Window* window) {
     VkCommandBuffer c = cmd[currentFrame];
     vkCmdEndRenderPass(c); // закрывает ПОСТ-пас (begin_post_pass обязателен)
 
+    bool captureRecorded = false;
     if (captureTo_ != VK_NULL_HANDLE &&
-        (swapchain_->extent.width != captureExtent_.width ||
+        (!swapchain_->supportsTransferSrc ||
+         swapchain_->extent.width != captureExtent_.width ||
          swapchain_->extent.height != captureExtent_.height)) {
         std::fprintf(stderr,
-                     "[shot] capture dropped: swapchain %ux%u != requested "
-                     "%ux%u\n",
+                     "[shot] capture dropped: swapchain %ux%u (transferSrc=%d) != "
+                     "requested %ux%u\n",
                      swapchain_->extent.width, swapchain_->extent.height,
+                     swapchain_->supportsTransferSrc ? 1 : 0,
                      captureExtent_.width, captureExtent_.height);
         clear_capture();
     }
@@ -816,7 +819,7 @@ bool VulkanRenderer::end_frame(SDL_Window* window) {
         vkCmdPipelineBarrier(c, VK_PIPELINE_STAGE_TRANSFER_BIT,
                              VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, nullptr, 0,
                              nullptr, 1, &b);
-        captureDone_ = true;
+        captureRecorded = true;
     }
 
     // Last command in the buffer: the whole-GPU-frame closing mark.
@@ -857,6 +860,7 @@ bool VulkanRenderer::end_frame(SDL_Window* window) {
     // Only now are this slot's queries worth reading: before the submit the GPU
     // has written nothing and their contents are undefined.
     timer.frame_submitted();
+    if (captureRecorded) captureDone_ = true;
 
     VkPresentInfoKHR pi{};
     pi.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;

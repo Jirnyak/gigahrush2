@@ -1,6 +1,7 @@
 #include "app/hud_ui.h"
 
 #include <algorithm>
+#include <cstring>
 #include <imgui.h>
 
 #include "core/watch.h"
@@ -112,6 +113,9 @@ void draw_hands(const HudContext& c) {
     if (!nr) return;
     const game::Inventory& inv = c.pool->inventory(nr->id);
     const auto* eq = c.reg->try_get<game::Equipped>(c.player);
+    const float wrapW =
+        std::min(420.0f, std::max(180.0f, ImGui::GetIO().DisplaySize.x * 0.42f));
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrapW);
 
     for (int h = 0; h < 2; ++h) {
         const char* tag = h == 1 ? "ПКМ" : "ЛКМ";
@@ -136,7 +140,8 @@ void draw_hands(const HudContext& c) {
                     static_cast<double>(rem) *
                         static_cast<double>(giga::kSimStepMs) * 0.001);
             } else {
-                const std::uint32_t mag = at >= 0 ? game::charge_of(inv.slots[at]) : 0u;
+                const std::uint32_t mag =
+                    (at >= 0 && at < game::kInvSlots) ? game::charge_of(inv.slots[at]) : 0u;
                 ImGui::TextColored(mag == 0u ? crt::kAmber : crt::kPhosphor,
                                    "%s: %s  %u/%u", tag, game::item_name(hi),
                                    mag, rd->magazine);
@@ -149,6 +154,7 @@ void draw_hands(const HudContext& c) {
                                                         : game::item_name(hi));
         }
     }
+    ImGui::PopTextWrapPos();
 }
 
 const game::EffectSlots* hud_effects(const HudContext& c) {
@@ -282,12 +288,38 @@ bool speech_live(const HudContext& c) {
     return c.speechLine != nullptr && c.speechLine[0] != '\0';
 }
 
+const char* speech_sit_ru(const char* sit) {
+    if (!sit || !*sit) return nullptr;
+    struct SitRow {
+        const char* key;
+        const char* ru;
+    };
+    static constexpr SitRow kMap[] = {
+        {"ambient", "рядом"},
+        {"hunger",  "голод"},
+        {"thirst",  "жажда"},
+        {"sleep",   "сон"},
+        {"relief",  "нужда"},
+        {"wounded", "ранен"},
+        {"fear",    "страх"},
+        {"combat",  "бой"},
+        {"hide",    "сирена"},
+        {"fog",     "самосбор"},
+        {"after",   "отбой"},
+        {"social",  "разговор"},
+        {"work",    "дело"},
+    };
+    for (const SitRow& r : kMap)
+        if (std::strcmp(r.key, sit) == 0) return r.ru;
+    return sit;
+}
+
 void draw_speech(const HudContext& c) {
     const float wrapW =
         std::min(420.0f, std::max(180.0f, ImGui::GetIO().DisplaySize.x * 0.42f));
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrapW);
-    if (c.speechSit && c.speechSit[0])
-        ImGui::TextColored(crt::kPhosphorDim, "[%s] %s", c.speechSit, c.speechLine);
+    if (const char* sitRu = speech_sit_ru(c.speechSit))
+        ImGui::TextColored(crt::kPhosphorDim, "[%s] %s", sitRu, c.speechLine);
     else
         ImGui::TextColored(crt::kPhosphorDim, "%s", c.speechLine);
     ImGui::PopTextWrapPos();

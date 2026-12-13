@@ -315,6 +315,7 @@ void IntroFx::build_logo(float w, float h) {
 // Пересборка: те же клетки получают слоты титула, лишние — звёзды фона,
 // недостающие досыпаются с краёв. Ни одна клетка не исчезает даром.
 void IntroFx::retarget_title(float w, float h) {
+    if (w < 1.0f || h < 1.0f) return;
     const int titleCells = word_cell_width(10);  // ГИГАХРУЩ 2
     float cellPx = w * 0.66f / static_cast<float>(titleCells);
     cellPx = std::clamp(cellPx, 2.0f, 12.0f);
@@ -349,6 +350,12 @@ void IntroFx::retarget_title(float w, float h) {
         c.freed = 1;
         cells.push_back(c);
     }
+    if (!builtLogo) {
+        drawPx = targetPx;
+        builtLogo = true;
+    }
+    lastW = w;
+    lastH = h;
     stubborn = 0.0f;
     titleMode = true;
 }

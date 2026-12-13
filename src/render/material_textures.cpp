@@ -91,7 +91,7 @@ static_assert(kAlbedoMips == 12,
               "data/textures/README.md with it");
 
 inline constexpr VkDeviceSize kLowVramBytes =
-    VkDeviceSize{4} * 1024u * 1024u * 1024u;
+    VkDeviceSize{6656} * 1024u * 1024u;
 
 std::uint32_t choose_mip_skip(const VulkanDevice& dev, bool* fromEnv) {
     if (fromEnv) *fromEnv = false;
@@ -109,7 +109,13 @@ std::uint32_t choose_mip_skip(const VulkanDevice& dev, bool* fromEnv) {
                      env.c_str());
     }
     const DeviceLocalBudget b = device_local_budget(dev);
-    if (b.limit > 0 && b.limit <= kLowVramBytes) return 1u;
+    if (b.limit > 0 && b.limit <= kLowVramBytes) {
+        std::fprintf(stderr,
+                     "[cube] auto mipSkip=1 (VRAM budget %.0f MiB <= %.0f MiB)\n",
+                     static_cast<double>(b.limit) / (1024.0 * 1024.0),
+                     static_cast<double>(kLowVramBytes) / (1024.0 * 1024.0));
+        return 1u;
+    }
     return 0u;
 }
 
@@ -266,12 +272,27 @@ void MaterialTextures::load_material_textures(const std::string& dirStr) {
         static_cast<double>(albedo_.device_bytes() + normal_.device_bytes() +
                             roughness_.device_bytes()) /
         (1024.0 * 1024.0);
-    std::fprintf(stderr,
-                 "[cube] texture catalog: %u rows, %u/%u/%u layers "
-                 "albedo/normal/roughness (%ux%u, mipSkip=%u%s, %.1f MiB VRAM)\n",
-                 rows, albedo_.layers_loaded(), normal_.layers_loaded(),
-                 roughness_.layers_loaded(), albedo_.width(), albedo_.height(),
-                 mipSkip, skipFromEnv ? " env" : "", totalMiB);
+    const double fullResMiB =
+        static_cast<double>(chain_bytes(kAlbedoDim, kAlbedoDim, kAlbedoMips) *
+                            3u * rows) /
+        (1024.0 * 1024.0);
+    if (mipSkip > 0u && fullResMiB > totalMiB) {
+        std::fprintf(stderr,
+                     "[cube] texture catalog: %u rows, %u/%u/%u layers "
+                     "albedo/normal/roughness (%ux%u, mipSkip=%u%s, %.1f MiB "
+                     "VRAM, saved %.1f MiB vs %.1f MiB 2K)\n",
+                     rows, albedo_.layers_loaded(), normal_.layers_loaded(),
+                     roughness_.layers_loaded(), albedo_.width(), albedo_.height(),
+                     mipSkip, skipFromEnv ? " env" : "", totalMiB,
+                     fullResMiB - totalMiB, fullResMiB);
+    } else {
+        std::fprintf(stderr,
+                     "[cube] texture catalog: %u rows, %u/%u/%u layers "
+                     "albedo/normal/roughness (%ux%u, mipSkip=%u%s, %.1f MiB VRAM)\n",
+                     rows, albedo_.layers_loaded(), normal_.layers_loaded(),
+                     roughness_.layers_loaded(), albedo_.width(), albedo_.height(),
+                     mipSkip, skipFromEnv ? " env" : "", totalMiB);
+    }
 }
 
 bool MaterialTextures::create_layout() {

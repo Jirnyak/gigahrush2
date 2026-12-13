@@ -48,14 +48,15 @@ float crt_screen(float timeSec, float samosborPulse) {
     return scanline + staticNoise + oscWave * 2.5;
 }
 
-// Прежнее свечение уличного фонаря к силе его света: 1.57 / 2.6
-const float kLampGlow = 0.6;
+// Горячий плафон в линейном HDR (>1.0) для bloom; ЭЛТ-экран остаётся читаемым без засветки
+const float kLampGlow = 1.85;
+const float kCrtGlowScale = 0.35;
 
 vec3 lamp_glow(float timeSec, float samosborPulse) {
     if (vLightSlot == 0xFFFFu || vLightSlot >= uPointLightCount) return vec3(0.0);
     vec4 ci = uPointLights[vLightSlot].colorIntensity;
     vec3 glow = ci.rgb * ci.w * kLampGlow;
-    if ((vFlags & 7u) == GIGA_FLICKER_CRT) glow *= crt_screen(timeSec, samosborPulse);
+    if ((vFlags & 7u) == GIGA_FLICKER_CRT) glow *= crt_screen(timeSec, samosborPulse) * kCrtGlowScale;
     return glow;
 }
 
@@ -104,8 +105,8 @@ vec3 look_palette(uint slot, uint seed, uint faction, float age) {
 
 // Перекраска слоя (recolour генератора, дисплейное пространство):
 //     rgb = pal[slot] * luma(атлас) / luma(def[слой][слот]); слот 0 — как есть.
-vec3 look_albedo(uint layer) {
-    vec4 t = texture(uBodyAtlas, vec3(vUv, float(layer - 1u)));
+vec3 look_albedo_at(uint layer, vec2 uv) {
+    vec4 t = texture(uBodyAtlas, vec3(uv, float(layer - 1u)));
     uint slot = uint(t.a * 255.0 + 0.5) / 16u;
     if (slot == 0u || slot > 8u) return t.rgb;
     const vec3 kLuma = vec3(0.299, 0.587, 0.114);
@@ -124,26 +125,67 @@ const uint kSkipMeshMed = 1u << 9u;
 void main() {
     const uint skip = uint(pc.camPos.w + 0.5);
     vec3 nObj = safe_normalize(vObjNormal, vec3(0.0, 0.0, 1.0));
-    MatLook look;
-    if ((skip & kSkipMeshMat) != 0u) {
-        look.albedo = safe_pow3(vColor, kGamma);
-        look.n = nObj;
-        look.roughness = kMatRoughness[min(vMat, kMatSurfaceCount - 1u)];
-    } else {
-        look = material_look(vMat, vColor, vObjPos, nObj);
-    }
-    vec3 n_shading = safe_normalize(quat_rotate(vRot, look.n), vec3(0.0, 0.0, 1.0));
-    vec3 albedo = look.albedo;
+    vec3 nWorld = safe_normalize(quat_rotate(vRot, nObj), vec3(0.0, 0.0, 1.0));
     uint lookLayer = vLook & 0xFFFFu;
-    if (lookLayer != 0u && lookLayer <= kAtlasLayers)
-        albedo = safe_pow3(look_albedo(lookLayer), kGamma);
+    bool hasAtlas = lookLayer != 0u && lookLayer <= kAtlasLayers;
+
+    vec3 albedo;
+    vec3 n_shading = nWorld;
+    float roughness = kMatRoughness[min(vMat, kMatSurfaceCount - 1u)];
+    float localAo = vAo;
+
+    if (hasAtlas) {
+        vec3 atl = look_albedo_at(lookLayer, vUv);
+        albedo = safe_pow3(atl, kGamma);
+        if ((skip & kSkipMeshMat) == 0u) {
+            const vec3 kLuma = vec3(0.299, 0.587, 0.114);
+            vec2 texel = 1.0 / vec2(max(textureSize(uBodyAtlas, 0).xy, ivec2(1)));
+            float lC = dot(atl, kLuma);
+            float lL = dot(look_albedo_at(lookLayer, vUv - vec2(texel.x, 0.0)), kLuma);
+            float lR = dot(look_albedo_at(lookLayer, vUv + vec2(texel.x, 0.0)), kLuma);
+            float lD = dot(look_albedo_at(lookLayer, vUv - vec2(0.0, texel.y)), kLuma);
+            float lU = dot(look_albedo_at(lookLayer, vUv + vec2(0.0, texel.y)), kLuma);
+            vec2 grad = clamp(vec2(lR - lL, lU - lD) * 0.5, vec2(-0.35), vec2(0.35));
+
+            vec3 dp1 = dFdx(vWorldPos);
+            vec3 dp2 = dFdy(vWorldPos);
+            vec2 duv1 = dFdx(vUv);
+            vec2 duv2 = dFdy(vUv);
+            vec3 dp2perp = cross(dp2, nWorld);
+            vec3 dp1perp = cross(nWorld, dp1);
+            vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
+            vec3 B = dp2perp * duv1.y + dp1perp * duv2.y;
+            float tMaxSq = max(dot(T, T), dot(B, B));
+            if (tMaxSq > 1e-12) {
+                float invMax = inversesqrt(tMaxSq);
+                vec2 bump = grad * 0.28;
+                n_shading = safe_normalize(nWorld - (T * bump.x + B * bump.y) * invMax,
+                                           nWorld);
+            }
+
+            float contrast = clamp(abs(lR - lL) + abs(lU - lD) +
+                                   abs(4.0 * lC - (lL + lR + lD + lU)),
+                                   0.0, 1.0);
+            float micro = (grain(vUv * 4.0) - 0.5) * 0.06;
+            roughness = clamp(roughness + 0.14 * contrast - 0.08 * (lC - 0.35) + micro,
+                              0.08, 0.96);
+            localAo *= mix(0.82, 1.0, smoothstep(0.02, 0.35, lC));
+        }
+    } else if ((skip & kSkipMeshMat) != 0u) {
+        albedo = safe_pow3(vColor, kGamma);
+    } else {
+        MatLook look = material_look(vMat, vColor, vObjPos, nObj);
+        albedo = look.albedo;
+        n_shading = safe_normalize(quat_rotate(vRot, look.n), vec3(0.0, 0.0, 1.0));
+        roughness = look.roughness;
+    }
 
     vec3 toCam = pc.camPos.xyz - vWorldPos;
     float d = length(toCam);
     vec3 V = toCam / max(d, 1e-4);
 
     float specPow, specIntensity;
-    spec_terms(look.roughness, specPow, specIntensity);
+    spec_terms(roughness, specPow, specIntensity);
 
     vec3 directDiffuse = vec3(0.0), directSpec = vec3(0.0);
     if ((skip & kSkipMeshLit) == 0u)
@@ -153,10 +195,11 @@ void main() {
     vec3 amb = (skip & kSkipMeshLit) == 0u ? bounce_light(vWorldPos, n_shading, albedo, pc.torus.x)
                                            : vec3(0.0);
 
-    float ao = kAoFloor + (1.0 - kAoFloor) * vAo;
-    float aoDirect = mix(1.0, ao, pc.torus.y);
+    float ao = mix(0.30, 1.0, localAo);
+    float aoDirect = mix(1.0, ao, clamp(pc.torus.y * 1.25, 0.0, 0.85));
 
-    vec3 lit = albedo * (amb * ao + directDiffuse * aoDirect) + directSpec * aoDirect;
+    vec3 lit = pbr_combine(albedo, n_shading, V, roughness, material_metallic(vMat),
+                           amb, directDiffuse, directSpec, ao, aoDirect);
 
     float timeSec = pc.torus.w;
     float samosborPulse = clamp(pc.torus.z, 0.0, 1.0);

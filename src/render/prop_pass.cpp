@@ -75,6 +75,7 @@ bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
     for (int m = 0; m < kMeshCount; ++m) {
         if (!build_catalog_mesh(static_cast<std::uint16_t>(m), *dev_, meshes_[m])) {
             std::fprintf(stderr, "[prop] mesh build failed for mesh %d\n", m);
+            destroy();
             return false;
         }
     }
@@ -99,28 +100,100 @@ bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
         std::snprintf(label, sizeof(label), "prop-inst-f%d", f);
         if (!instBuf_[f].create_host_visible(
                 *dev_, kInstBufBytes,
-                VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, label))
+                VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, label)) {
+            destroy();
             return false;
+        }
 
         std::snprintf(label, sizeof(label), "prop-cull-f%d", f);
-        if (!culledInstBuf_[f].create_host_visible(
+        if (!culledInstBuf_[f].create_device_local_empty(
                 *dev_, kInstBufBytes,
-                VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, label))
+                VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, label)) {
+            destroy();
             return false;
+        }
     }
-    for (int r = 0; r < kMeshRangeCount; ++r) {
-        for (int f = 0; f < kMaxFramesInFlight; ++f) {
-            char label[64];
-            std::snprintf(label, sizeof(label), "prop-cmd-r%d-f%d", r, f);
-            if (!indirectCmdBufs_[r][f].create_host_visible(
-                    *dev_, 32ull,
-                    VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, label))
-                return false;
+    {
+        constexpr VkDeviceSize kCmdSize = 32ull;
+        constexpr VkBufferUsageFlags kCmdUsage =
+            VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT |
+            VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
+            VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+        std::uint32_t typeBits = UINT32_MAX;
+        VkDeviceSize cmdStride = 0;
+        for (int r = 0; r < kMeshRangeCount; ++r) {
+            for (int f = 0; f < kMaxFramesInFlight; ++f) {
+                VkBufferCreateInfo bi{};
+                bi.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+                bi.size = kCmdSize;
+                bi.usage = kCmdUsage;
+                bi.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+                if (vkCreateBuffer(dev_->device, &bi, nullptr,
+                                   &indirectCmdBufs_[r][f]) != VK_SUCCESS) {
+                    destroy();
+                    return false;
+                }
+                VkMemoryRequirements req{};
+                vkGetBufferMemoryRequirements(dev_->device, indirectCmdBufs_[r][f], &req);
+                typeBits &= req.memoryTypeBits;
+                const VkDeviceSize align = req.alignment > 0 ? req.alignment : 1ull;
+                const VkDeviceSize slot = ((req.size + align - 1ull) / align) * align;
+                if (slot > cmdStride) cmdStride = slot;
+            }
+        }
+        const VkDeviceSize totalCmdBytes =
+            cmdStride * static_cast<VkDeviceSize>(kMeshRangeCount) * kMaxFramesInFlight;
+        VkPhysicalDeviceMemoryProperties mp{};
+        vkGetPhysicalDeviceMemoryProperties(dev_->physical, &mp);
+        const VkMemoryPropertyFlags wantProps =
+            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+        std::uint32_t memType = UINT32_MAX;
+        for (std::uint32_t i = 0; i < mp.memoryTypeCount; ++i) {
+            if ((typeBits & (1u << i)) &&
+                (mp.memoryTypes[i].propertyFlags & wantProps) == wantProps) {
+                memType = i;
+                break;
+            }
+        }
+        if (memType == UINT32_MAX) {
+            std::fprintf(stderr, "[prop] no HOST_VISIBLE memory type for indirect cmds\n");
+            destroy();
+            return false;
+        }
+        VkMemoryAllocateInfo ai{};
+        ai.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+        ai.allocationSize = totalCmdBytes;
+        ai.memoryTypeIndex = memType;
+        if (vkAllocateMemory(dev_->device, &ai, nullptr, &indirectCmdMem_) != VK_SUCCESS) {
+            destroy();
+            return false;
+        }
+        indirectCmdAllocBytes_ = totalCmdBytes;
+        mem_tally("prop-indirect-cmds", indirectCmdAllocBytes_);
+        if (vkMapMemory(dev_->device, indirectCmdMem_, 0, totalCmdBytes, 0,
+                        &indirectCmdBase_) != VK_SUCCESS) {
+            destroy();
+            return false;
+        }
+        VkDeviceSize offset = 0;
+        for (int r = 0; r < kMeshRangeCount; ++r) {
+            for (int f = 0; f < kMaxFramesInFlight; ++f) {
+                if (vkBindBufferMemory(dev_->device, indirectCmdBufs_[r][f],
+                                       indirectCmdMem_, offset) != VK_SUCCESS) {
+                    destroy();
+                    return false;
+                }
+                indirectCmdMapped_[r][f] =
+                    static_cast<std::uint8_t*>(indirectCmdBase_) + offset;
+                offset += cmdStride;
+            }
         }
     }
 
-    if (!create_pipeline(pipelineLayout, renderPass, shaderDir))
+    if (!create_pipeline(pipelineLayout, renderPass, shaderDir)) {
+        destroy();
         return false;
+    }
 
     std::fprintf(stderr,
                  "[prop] pass ready (%s): %d meshes x %d sets as ranges of one "
@@ -271,12 +344,28 @@ void PropPass::destroy() {
         }
         meshes_[s].destroy(dev_->device);
     }
-    char label[64];
-    for (int r = 0; r < kMeshRangeCount; ++r)
+    if (indirectCmdBase_ && indirectCmdMem_) {
+        vkUnmapMemory(dev_->device, indirectCmdMem_);
+        indirectCmdBase_ = nullptr;
+    }
+    for (int r = 0; r < kMeshRangeCount; ++r) {
         for (int f = 0; f < kMaxFramesInFlight; ++f) {
-            std::snprintf(label, sizeof(label), "prop-cmd-r%d-f%d", r, f);
-            destroy_tallied_buffer(*dev_, indirectCmdBufs_[r][f], label);
+            indirectCmdMapped_[r][f] = nullptr;
+            if (indirectCmdBufs_[r][f] != VK_NULL_HANDLE) {
+                vkDestroyBuffer(dev_->device, indirectCmdBufs_[r][f], nullptr);
+                indirectCmdBufs_[r][f] = VK_NULL_HANDLE;
+            }
         }
+    }
+    if (indirectCmdMem_ != VK_NULL_HANDLE) {
+        if (indirectCmdAllocBytes_ != 0) {
+            mem_untally("prop-indirect-cmds", indirectCmdAllocBytes_);
+            indirectCmdAllocBytes_ = 0;
+        }
+        vkFreeMemory(dev_->device, indirectCmdMem_, nullptr);
+        indirectCmdMem_ = VK_NULL_HANDLE;
+    }
+    char label[64];
     for (int f = 0; f < kMaxFramesInFlight; ++f) {
         std::snprintf(label, sizeof(label), "prop-inst-f%d", f);
         destroy_tallied_buffer(*dev_, instBuf_[f], label);
@@ -426,7 +515,7 @@ void PropPass::upload_instances(uint32_t frameIndex) {
     for (int r = 0; r < kMeshRangeCount; ++r) {
         if (cutCount_[frameIndex][r] == 0u) continue;
         const auto* cmdMem = static_cast<const VkDrawIndexedIndirectCommand*>(
-            indirectCmdBufs_[r][frameIndex].mapped);
+            indirectCmdMapped_[r][frameIndex]);
         if (cmdMem != nullptr)
             lastCulled_[static_cast<std::size_t>(range_set(r))] +=
                 cmdMem->instanceCount;
@@ -496,7 +585,7 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
             VkDeviceSize offs[2] = {0, range_offset_bytes(r)};
             vkCmdBindVertexBuffers(cmd, 0, 2, bufs, offs);
             vkCmdBindIndexBuffer(cmd, meshes_[s].indexBuffer, 0, VK_INDEX_TYPE_UINT32);
-            vkCmdDrawIndexedIndirect(cmd, indirectCmdBufs_[r][frameIndex].buffer, 0, 1, sizeof(VkDrawIndexedIndirectCommand));
+            vkCmdDrawIndexedIndirect(cmd, indirectCmdBufs_[r][frameIndex], 0, 1, sizeof(VkDrawIndexedIndirectCommand));
             drawn += rangeCount_[r];
         }
         if (set == MeshSet::Static) lastDrawCount_ = drawn;

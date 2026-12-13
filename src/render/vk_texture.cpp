@@ -320,6 +320,11 @@ bool VulkanTextureArray::create_view_and_sampler() {
     vi.subresourceRange.layerCount = layers_;
     VK_TRY(vkCreateImageView(dev_->device, &vi, nullptr, &view_));
 
+    VkPhysicalDeviceFeatures supported{};
+    vkGetPhysicalDeviceFeatures(dev_->physical, &supported);
+    const bool useAniso = supported.samplerAnisotropy == VK_TRUE &&
+                          dev_->props.limits.maxSamplerAnisotropy > 1.0f;
+
     VkSamplerCreateInfo si{};
     si.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
     si.magFilter = VK_FILTER_LINEAR;
@@ -328,14 +333,18 @@ bool VulkanTextureArray::create_view_and_sampler() {
     si.addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT;
     si.addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT;
     si.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-    si.anisotropyEnable = VK_FALSE;
-    si.maxAnisotropy = 1.0f;
+    si.anisotropyEnable = useAniso ? VK_TRUE : VK_FALSE;
+    si.maxAnisotropy = useAniso
+                           ? std::min(16.0f, dev_->props.limits.maxSamplerAnisotropy)
+                           : 1.0f;
     si.compareEnable = VK_FALSE;
     si.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK;
     si.unnormalizedCoordinates = VK_FALSE;
     si.minLod = 0.0f;
     si.maxLod = static_cast<float>(mips_);
     VK_TRY(vkCreateSampler(dev_->device, &si, nullptr, &sampler_));
+    std::fprintf(stderr, "[vk-tex] sampler anisotropy %.0fx\n",
+                 static_cast<double>(si.maxAnisotropy));
     return true;
 }
 

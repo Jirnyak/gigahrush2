@@ -70,7 +70,9 @@ DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
 
         if (statusLine != nullptr && statusLine[0] != '\0') {
             ImGui::Spacing();
+            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 420.0f);
             ImGui::TextColored(crt::kDanger, "%s", statusLine);
+            ImGui::PopTextWrapPos();
         }
 
         ImGui::Separator();

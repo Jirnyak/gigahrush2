@@ -11,6 +11,7 @@
 #include <string>
 #include <system_error>
 
+#include <SDL3/SDL_error.h>
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_misc.h>
 #include <imgui.h>
@@ -91,32 +92,37 @@ void tab_controls(SettingsCtx& c, SettingsRequest& req) {
         ImGui::TextUnformatted("Управление недоступно");
         return;
     }
-    ImGui::BeginChild("##bind_rows", ImVec2(520.0f, 300.0f), true);
+    const ImVec2 ds = ImGui::GetIO().DisplaySize;
+    const float listW = std::clamp(ds.x * 0.48f, 440.0f, 580.0f);
+    const float listH = std::clamp(ds.y * 0.40f, 240.0f, 340.0f);
+    ImGui::BeginChild("##bind_rows", ImVec2(listW, listH), true);
     if (c.binds->count() == 0) {
         ImGui::TextDisabled("Клавиши не назначены");
     } else if (ImGui::BeginTable("##binds", 3,
                                  ImGuiTableFlags_RowBg |
                                      ImGuiTableFlags_SizingStretchProp)) {
-        ImGui::TableSetupColumn("Действие");
-        ImGui::TableSetupColumn("Клавиша");
+        ImGui::TableSetupColumn("Действие", ImGuiTableColumnFlags_WidthStretch, 1.25f);
+        ImGui::TableSetupColumn("Клавиша", ImGuiTableColumnFlags_WidthStretch, 1.20f);
         ImGui::TableSetupColumn("##rebind", ImGuiTableColumnFlags_WidthFixed,
                                 104.0f);
         for (std::size_t i = 0; i < c.binds->count(); ++i) {
             const game::KeyBind& b = c.binds->at(i);
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
-            ImGui::TextUnformatted(bind_action_label(b.action));
+            ImGui::TextWrapped("%s", bind_action_label(b.action));
             ImGui::TableSetColumnIndex(1);
             if (*c.rebindCapture == static_cast<int>(i)) {
                 ImGui::TextColored(crt::kAmber, "Нажмите клавишу...");
             } else {
                 const char* keyName = SDL_GetScancodeName(
                     static_cast<SDL_Scancode>(b.scancode));
-                ImGui::Text("%s", (keyName && *keyName) ? keyName : "—");
+                ImGui::PushTextWrapPos(0.0f);
+                ImGui::TextUnformatted((keyName && *keyName) ? keyName : "—");
                 if (c.binds->conflicts(b.action) > 0) {
                     ImGui::SameLine();
                     ImGui::TextColored(crt::kDanger, "(конфликт)");
                 }
+                ImGui::PopTextWrapPos();
             }
             ImGui::TableSetColumnIndex(2);
             char rebindId[48];
@@ -153,9 +159,16 @@ void tab_interface(SettingsCtx&, SettingsRequest& req) {
     ImGui::Separator();
     if (ImGui::Button("Открыть папку журналов", ImVec2(kBtnW, 0.0f))) {
         const std::string logsDir = app::app_paths().logs_dir();
-        (void)app::ensure_directory(logsDir);
-        const std::string url = file_url_from_dir(logsDir);
-        (void)SDL_OpenURL(url.c_str());
+        if (!app::ensure_directory(logsDir)) {
+            std::fprintf(stderr, "[settings] failed to create logs dir: %s\n",
+                         logsDir.c_str());
+        } else {
+            const std::string url = file_url_from_dir(logsDir);
+            if (!SDL_OpenURL(url.c_str())) {
+                std::fprintf(stderr, "[settings] SDL_OpenURL(%s) failed: %s\n",
+                             url.c_str(), SDL_GetError());
+            }
+        }
     }
 }
 
@@ -176,6 +189,8 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
         ImGui::TextUnformatted("Видео недоступно");
         return;
     }
+    const float hintWrap =
+        std::clamp(ImGui::GetIO().DisplaySize.x * 0.45f, 380.0f, 520.0f);
     if (c.texMipSkip) {
         static constexpr const char* kTexQualityLabels[] = {"2K", "1K", "512"};
         int q = crt::CrtConfigLimits::clamp_tex_mip_skip(*c.texMipSkip);
@@ -188,11 +203,13 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
             }
         }
         ImGui::PopItemWidth();
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
         if (c.activeTexMipSkip >= 0 && c.activeTexMipSkip != q) {
             ImGui::TextColored(crt::kAmber, "Изменение применится после перезапуска.");
         } else {
             ImGui::TextDisabled("Применяется при перезапуске. Снижение экономит видеопамять.");
         }
+        ImGui::PopTextWrapPos();
         ImGui::Separator();
     }
     if (c.crtEnabled &&
@@ -220,8 +237,9 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
         ImGui::Checkbox("Стереорежим (две картинки рядом)", c.vrMode))
         req.uiChanged = true;
     if (c.vrMode && *c.vrMode) {
-        ImGui::TextDisabled("Без отслеживания головы. В стереорежиме");
-        ImGui::TextDisabled("эффект ЭЛТ-трубки отключается.");
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
+        ImGui::TextDisabled("Без отслеживания головы. В стереорежиме эффект ЭЛТ-трубки отключается.");
+        ImGui::PopTextWrapPos();
         if (c.vrIpd) {
             ImGui::PushItemWidth(220.0f);
             const float rawIpd = std::isfinite(*c.vrIpd) ? *c.vrIpd : kDefaultIpd;
@@ -315,7 +333,7 @@ bool parse_int_clamped(const char* p, int lo, int hi, int& out) {
 
 bool parse_bool_flag(const char* p, bool& out) {
     int iv = 0;
-    if (!parse_int_clamped(p, -1, 1, iv)) return false;
+    if (!parse_int_clamped(p, -1, 2, iv) || (iv != 0 && iv != 1)) return false;
     out = iv != 0;
     return true;
 }
@@ -433,8 +451,9 @@ bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg) {
                  static_cast<double>(clamp01(cfg.volMaster, defAudio.masterGain)),
                  static_cast<double>(clamp01(cfg.volSfx, defAudio.sfxGain)),
                  static_cast<double>(clamp01(cfg.volAmbient, defAudio.ambientGain)));
-    std::fclose(f);
-    return true;
+    const bool writeOk = !std::ferror(f);
+    if (std::fclose(f) != 0) return false;
+    return writeOk;
 }
 
 int settings_read_tex_mip_skip(const char* uiCfgPath) {
@@ -446,16 +465,23 @@ int settings_read_tex_mip_skip(const char* uiCfgPath) {
 SettingsRequest settings_ui_draw(SettingsCtx& ctx, const char* selectTab) {
     SettingsRequest req;
     if (ImGui::BeginTabBar("##settings_tabs")) {
+        bool controlsActive = false;
+        bool anyTabOpen = false;
         for (const SettingsTab& t : kTabs) {
             const ImGuiTabItemFlags flags =
                 (selectTab && std::strcmp(t.id, selectTab) == 0)
                     ? ImGuiTabItemFlags_SetSelected
                     : ImGuiTabItemFlags_None;
             if (!ImGui::BeginTabItem(t.label, nullptr, flags)) continue;
+            anyTabOpen = true;
+            if (std::strcmp(t.id, "controls") == 0) controlsActive = true;
             ImGui::Spacing();
             t.draw(ctx, req);
             ImGui::Spacing();
             ImGui::EndTabItem();
+        }
+        if (anyTabOpen && !controlsActive && ctx.rebindCapture && *ctx.rebindCapture >= 0) {
+            *ctx.rebindCapture = -1;
         }
         ImGui::EndTabBar();
     }

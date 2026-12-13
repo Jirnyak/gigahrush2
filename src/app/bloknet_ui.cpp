@@ -7,11 +7,12 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -22,13 +23,72 @@ namespace giga {
 namespace {
 
 constexpr std::size_t kMaxTsvBytes = 4u * 1024u * 1024u;
-constexpr std::uint32_t kLiveSamosborOpId = 7001u;
-constexpr std::uint32_t kLiveSamosborReplyId = 7002u;
-constexpr std::uint32_t kLivePowerOpId = 7010u;
-constexpr std::uint32_t kLivePowerReplyId = 7011u;
-constexpr std::uint32_t kLiveWaterOpId = 7020u;
-constexpr std::uint32_t kLiveWaterReplyId = 7021u;
-constexpr std::uint32_t kLiveChronicleOpId = 7030u;
+constexpr const char* kLoreRelDir = "assets/lore";
+constexpr const char* kBoardTsvFile = "bloknet_board.tsv";
+constexpr const char* kFeedTsvFile = "bloknet_feed.tsv";
+
+enum class FeedEntryKind : std::uint8_t {
+    Lore = 0,
+    Fallback,
+    SamosborActiveAlarm,
+    SamosborActiveDefault,
+    SamosborWarningAlarm,
+    SamosborWarningDefault,
+    SamosborAftermathAlarm,
+    SamosborAftermathDefault,
+    PowerOutage,
+    WaterBreach,
+    ChronicleOp,
+    ChronicleReply,
+    SamosborSurvived,
+};
+
+struct FeedTemplate {
+    std::uint32_t id = 0;
+    std::uint32_t parentId = 0;
+    std::uint32_t minSeverity = 0;
+    BloknetBoard board = BloknetBoard::Bred;
+    FeedEntryKind kind = FeedEntryKind::Lore;
+    std::string floorTag;
+    std::string authorTag;
+    std::string title;
+    std::string body;
+};
+
+struct BoardArchiveCache {
+    bool initialized = false;
+    bool loadedFromDisk = false;
+    std::uint32_t maxId = 0;
+    std::vector<BloknetPost> posts;
+};
+
+struct FeedArchiveCache {
+    bool initialized = false;
+    bool loadedFromDisk = false;
+    std::uint32_t maxId = 0;
+    std::vector<BloknetPost> lorePosts;
+    std::vector<BloknetPost> fallbackPosts;
+    std::vector<FeedTemplate> liveTemplates;
+};
+
+struct LiveTemplateVars {
+    int floor = 0;
+    std::string_view floorTag;
+    std::uint32_t count = 0;
+    std::uint32_t powerOutages = 0;
+    std::uint32_t waterBreaches = 0;
+    std::uint16_t samosborCount = 0;
+    std::uint32_t opId = 0;
+    std::string_view alarmText;
+    std::string_view chronicle0;
+    std::string_view chronicleLine;
+};
+
+struct LiveSnapCache {
+    bool initialized = false;
+    BloknetLiveSnap prev{};
+    std::vector<BloknetPost> posts;
+};
 
 const char* board_code(BloknetBoard b) {
     switch (b) {
@@ -56,13 +116,91 @@ const char* board_tab_label(BloknetBoard b) {
     return "[ ВСЕ ]";
 }
 
-BloknetBoard parse_board(std::string_view code) {
-    if (code == "/b/") return BloknetBoard::Bred;
-    if (code == "/sam/") return BloknetBoard::Samosbor;
-    if (code == "/liq/") return BloknetBoard::Liquidator;
-    if (code == "/trd/") return BloknetBoard::Trade;
-    if (code == "/zhek/") return BloknetBoard::Zhek;
-    return BloknetBoard::Bred;
+bool parse_board_strict(std::string_view code, BloknetBoard& out) {
+    struct Entry { const char* code; BloknetBoard board; };
+    static constexpr Entry kMap[] = {
+        {"/b/", BloknetBoard::Bred},
+        {"/sam/", BloknetBoard::Samosbor},
+        {"/liq/", BloknetBoard::Liquidator},
+        {"/trd/", BloknetBoard::Trade},
+        {"/zhek/", BloknetBoard::Zhek},
+    };
+    for (const Entry& e : kMap) {
+        if (code == e.code) {
+            out = e.board;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool parse_condition_tag(std::string_view tag, FeedEntryKind& out) {
+    struct Entry { const char* name; FeedEntryKind kind; };
+    static constexpr Entry kMap[] = {
+        {"lore", FeedEntryKind::Lore},
+        {"fallback", FeedEntryKind::Fallback},
+        {"samosbor_active_alarm", FeedEntryKind::SamosborActiveAlarm},
+        {"samosbor_active_default", FeedEntryKind::SamosborActiveDefault},
+        {"samosbor_warning_alarm", FeedEntryKind::SamosborWarningAlarm},
+        {"samosbor_warning_default", FeedEntryKind::SamosborWarningDefault},
+        {"samosbor_aftermath_alarm", FeedEntryKind::SamosborAftermathAlarm},
+        {"samosbor_aftermath_default", FeedEntryKind::SamosborAftermathDefault},
+        {"power_outage", FeedEntryKind::PowerOutage},
+        {"water_breach", FeedEntryKind::WaterBreach},
+        {"chronicle_op", FeedEntryKind::ChronicleOp},
+        {"chronicle_reply", FeedEntryKind::ChronicleReply},
+        {"samosbor_survived", FeedEntryKind::SamosborSurvived},
+    };
+    for (const Entry& e : kMap) {
+        if (tag == e.name) {
+            out = e.kind;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool is_valid_utf8(std::string_view sv) {
+    std::size_t i = 0;
+    while (i < sv.size()) {
+        const auto b0 = static_cast<unsigned char>(sv[i]);
+        if (b0 == 0x00u) return false;
+        if (b0 <= 0x7Fu) {
+            ++i;
+            continue;
+        }
+        if (b0 >= 0xC2u && b0 <= 0xDFu) {
+            if (i + 1 >= sv.size()) return false;
+            const auto b1 = static_cast<unsigned char>(sv[i + 1]);
+            if ((b1 & 0xC0u) != 0x80u) return false;
+            i += 2;
+            continue;
+        }
+        if (b0 >= 0xE0u && b0 <= 0xEFu) {
+            if (i + 2 >= sv.size()) return false;
+            const auto b1 = static_cast<unsigned char>(sv[i + 1]);
+            const auto b2 = static_cast<unsigned char>(sv[i + 2]);
+            if ((b1 & 0xC0u) != 0x80u || (b2 & 0xC0u) != 0x80u) return false;
+            if (b0 == 0xE0u && b1 < 0xA0u) return false;
+            if (b0 == 0xEDu && b1 > 0x9Fu) return false;
+            i += 3;
+            continue;
+        }
+        if (b0 >= 0xF0u && b0 <= 0xF4u) {
+            if (i + 3 >= sv.size()) return false;
+            const auto b1 = static_cast<unsigned char>(sv[i + 1]);
+            const auto b2 = static_cast<unsigned char>(sv[i + 2]);
+            const auto b3 = static_cast<unsigned char>(sv[i + 3]);
+            if ((b1 & 0xC0u) != 0x80u || (b2 & 0xC0u) != 0x80u || (b3 & 0xC0u) != 0x80u)
+                return false;
+            if (b0 == 0xF0u && b1 < 0x90u) return false;
+            if (b0 == 0xF4u && b1 > 0x8Fu) return false;
+            i += 4;
+            continue;
+        }
+        return false;
+    }
+    return true;
 }
 
 std::string trim_copy(std::string_view sv) {
@@ -89,22 +227,42 @@ std::string unescape_body(std::string_view raw) {
     return out;
 }
 
-std::uint32_t parse_u32(std::string_view sv) {
-    if (sv.empty()) return 0u;
-    std::string tmp(sv);
-    char* end = nullptr;
-    const unsigned long v = std::strtoul(tmp.c_str(), &end, 10);
-    if (end == tmp.c_str()) return 0u;
-    return static_cast<std::uint32_t>(v);
+bool parse_u32_strict(std::string_view sv, std::uint32_t& out) {
+    if (sv.empty()) return false;
+    std::uint32_t val = 0u;
+    for (char ch : sv) {
+        if (ch < '0' || ch > '9') return false;
+        const auto digit = static_cast<std::uint32_t>(ch - '0');
+        if (val > (std::numeric_limits<std::uint32_t>::max() - digit) / 10u) return false;
+        val = val * 10u + digit;
+    }
+    out = val;
+    return true;
 }
 
-std::string format_floor_tag(int floor) {
-    char buf[24];
+int split_tsv_line(std::string_view line, std::string_view* cols, int expectedCols) {
+    std::size_t cPos = 0;
+    int colCount = 0;
+    while (colCount + 1 < expectedCols) {
+        const std::size_t tab = line.find('\t', cPos);
+        if (tab == std::string_view::npos) break;
+        cols[colCount++] = line.substr(cPos, tab - cPos);
+        cPos = tab + 1;
+    }
+    if (cPos <= line.size()) {
+        const std::string_view tail = line.substr(cPos);
+        if (colCount + 1 == expectedCols && tail.find('\t') != std::string_view::npos)
+            return -1;
+        cols[colCount++] = tail;
+    }
+    return colCount;
+}
+
+void format_floor_tag(int floor, char* buf, std::size_t cap) {
     if (floor < 0)
-        std::snprintf(buf, sizeof buf, "ЭТ-%d", floor);
+        std::snprintf(buf, cap, "ЭТ-%d", floor);
     else
-        std::snprintf(buf, sizeof buf, "ЭТ-%02d", floor);
-    return std::string(buf);
+        std::snprintf(buf, cap, "ЭТ-%02d", floor);
 }
 
 bool read_file_utf8(const std::string& utf8Path, std::string& out) {
@@ -133,39 +291,47 @@ bool read_file_utf8(const std::string& utf8Path, std::string& out) {
     return true;
 }
 
-bool load_tsv_text(std::string& out) {
-    if (const char* base = SDL_GetBasePath(); base && *base != '\0') {
-        std::string root(base);
-        if (root.back() != '/' && root.back() != '\\') root.push_back('/');
-        const char* bundled[] = {
-            "assets/lore/bloknet_board.tsv",
-            "../Resources/assets/lore/bloknet_board.tsv",
-            "../assets/lore/bloknet_board.tsv",
-            "../../assets/lore/bloknet_board.tsv",
-            "../../../assets/lore/bloknet_board.tsv",
-        };
-        for (const char* rel : bundled) {
-            if (read_file_utf8(root + rel, out)) return true;
-        }
-    }
-    const char* relBundled[] = {
-        "assets/lore/bloknet_board.tsv",
-        "../assets/lore/bloknet_board.tsv",
-        "../../assets/lore/bloknet_board.tsv",
-    };
-    for (const char* rel : relBundled) {
-        if (read_file_utf8(rel, out)) return true;
-    }
-    return false;
-}
-
-void parse_tsv_posts(std::string_view text, BloknetUiState& state) {
+std::string_view strip_utf8_bom(std::string_view text) {
     if (text.size() >= 3 &&
         static_cast<unsigned char>(text[0]) == 0xEFu &&
         static_cast<unsigned char>(text[1]) == 0xBBu &&
         static_cast<unsigned char>(text[2]) == 0xBFu) {
         text.remove_prefix(3);
     }
+    return text;
+}
+
+bool load_lore_tsv(const char* filename, std::string& out) {
+    const char* base = SDL_GetBasePath();
+    const std::string dir =
+        app::resolve_resource_dir(nullptr, kLoreRelDir, base, filename, nullptr);
+    if (!dir.empty()) {
+        std::string full = dir;
+        if (full.back() != '/' && full.back() != '\\') full.push_back('/');
+        full += filename;
+        if (read_file_utf8(full, out)) return true;
+    }
+    if (base && *base != '\0') {
+        std::string root(base);
+        if (root.back() != '/' && root.back() != '\\') root.push_back('/');
+        root += "../../../assets/lore/";
+        root += filename;
+        if (read_file_utf8(root, out)) return true;
+    }
+    return false;
+}
+
+bool contains_post_id(const std::vector<BloknetPost>& posts, std::uint32_t id) {
+    for (const BloknetPost& p : posts) {
+        if (p.id == id) return true;
+    }
+    return false;
+}
+
+template <typename Fn>
+void for_each_tsv_line(std::string_view raw, std::string_view headerPrefix, Fn&& fn) {
+    const std::string_view text = strip_utf8_bom(raw);
+    if (!is_valid_utf8(text)) return;
 
     std::size_t pos = 0;
     bool firstLine = true;
@@ -179,227 +345,352 @@ void parse_tsv_posts(std::string_view text, BloknetUiState& state) {
         if (line.empty()) continue;
         if (firstLine) {
             firstLine = false;
-            if (line.starts_with("board\t")) continue;
+            if (line.starts_with(headerPrefix)) continue;
         }
+        fn(line);
+    }
+}
 
+void parse_board_tsv(std::string_view raw, BoardArchiveCache& cache) {
+    for_each_tsv_line(raw, "board\t", [&](std::string_view line) {
         std::string_view cols[7];
-        std::size_t cPos = 0;
-        int colCount = 0;
-        while (colCount < 6) {
-            const std::size_t tab = line.find('\t', cPos);
-            if (tab == std::string_view::npos) break;
-            cols[colCount++] = line.substr(cPos, tab - cPos);
-            cPos = tab + 1;
-        }
-        cols[colCount++] = (cPos <= line.size()) ? line.substr(cPos) : std::string_view{};
-        if (colCount < 7) continue;
+        if (split_tsv_line(line, cols, 7) != 7) return;
+
+        BloknetBoard board = BloknetBoard::Bred;
+        std::uint32_t id = 0u;
+        std::uint32_t parentId = 0u;
+        if (!parse_board_strict(cols[0], board)) return;
+        if (!parse_u32_strict(cols[1], id) || id == 0u) return;
+        if (!parse_u32_strict(cols[2], parentId)) return;
+        if (contains_post_id(cache.posts, id)) return;
+
+        std::string body = unescape_body(cols[6]);
+        if (body.empty()) return;
 
         BloknetPost post{};
-        post.board = parse_board(cols[0]);
-        post.id = parse_u32(cols[1]);
-        post.parentId = parse_u32(cols[2]);
+        post.id = id;
+        post.parentId = parentId;
+        post.board = board;
         post.floorTag = std::string(cols[3]);
         post.authorTag = std::string(cols[4]);
         post.title = std::string(cols[5]);
-        post.body = unescape_body(cols[6]);
-        if (post.id == 0u || post.body.empty()) continue;
+        post.body = std::move(body);
+        if (post.id > cache.maxId) cache.maxId = post.id;
+        cache.posts.push_back(std::move(post));
+    });
+}
 
-        if (post.id >= state.nextLocalId) state.nextLocalId = post.id + 1u;
-        state.archivePosts.push_back(std::move(post));
+void parse_feed_tsv(std::string_view raw, FeedArchiveCache& cache) {
+    for_each_tsv_line(raw, "id\t", [&](std::string_view line) {
+        std::string_view cols[9];
+        if (split_tsv_line(line, cols, 9) != 9) return;
+
+        std::uint32_t id = 0u;
+        std::uint32_t parentId = 0u;
+        std::uint32_t minSeverity = 0u;
+        BloknetBoard board = BloknetBoard::Bred;
+        FeedEntryKind kind = FeedEntryKind::Lore;
+
+        if (!parse_u32_strict(cols[0], id) || id == 0u) return;
+        if (!parse_u32_strict(cols[1], parentId)) return;
+        if (!parse_board_strict(cols[2], board)) return;
+        if (!parse_condition_tag(cols[3], kind)) return;
+        if (!parse_u32_strict(cols[4], minSeverity)) return;
+
+        std::string body = unescape_body(cols[8]);
+        if (body.empty() || cols[6].empty()) return;
+        if (id > cache.maxId) cache.maxId = id;
+
+        if (kind == FeedEntryKind::Lore || kind == FeedEntryKind::Fallback) {
+            std::vector<BloknetPost>& target =
+                (kind == FeedEntryKind::Lore) ? cache.lorePosts : cache.fallbackPosts;
+            if (contains_post_id(target, id)) return;
+            BloknetPost post{};
+            post.id = id;
+            post.parentId = parentId;
+            post.board = board;
+            post.floorTag = std::string(cols[5]);
+            post.authorTag = std::string(cols[6]);
+            post.title = std::string(cols[7]);
+            post.body = std::move(body);
+            target.push_back(std::move(post));
+            return;
+        }
+
+        FeedTemplate tpl{};
+        tpl.id = id;
+        tpl.parentId = parentId;
+        tpl.minSeverity = minSeverity;
+        tpl.board = board;
+        tpl.kind = kind;
+        tpl.floorTag = std::string(cols[5]);
+        tpl.authorTag = std::string(cols[6]);
+        tpl.title = std::string(cols[7]);
+        tpl.body = std::move(body);
+        cache.liveTemplates.push_back(std::move(tpl));
+    });
+}
+
+const BoardArchiveCache& get_board_cache() {
+    static BoardArchiveCache cache{};
+    if (!cache.initialized) {
+        cache.initialized = true;
+        std::string raw;
+        if (load_lore_tsv(kBoardTsvFile, raw)) {
+            parse_board_tsv(raw, cache);
+            cache.loadedFromDisk = !cache.posts.empty();
+        }
+    }
+    return cache;
+}
+
+const FeedArchiveCache& get_feed_cache() {
+    static FeedArchiveCache cache{};
+    if (!cache.initialized) {
+        cache.initialized = true;
+        std::string raw;
+        if (load_lore_tsv(kFeedTsvFile, raw)) {
+            parse_feed_tsv(raw, cache);
+            cache.loadedFromDisk = !cache.lorePosts.empty() ||
+                                   !cache.fallbackPosts.empty() ||
+                                   !cache.liveTemplates.empty();
+        }
+    }
+    return cache;
+}
+
+void append_u32_text(std::string& out, std::uint32_t value) {
+    char buf[16];
+    const int n = std::snprintf(buf, sizeof buf, "%u", static_cast<unsigned>(value));
+    if (n > 0) out.append(buf, static_cast<std::size_t>(n));
+}
+
+void append_int_text(std::string& out, int value) {
+    char buf[16];
+    const int n = std::snprintf(buf, sizeof buf, "%d", value);
+    if (n > 0) out.append(buf, static_cast<std::size_t>(n));
+}
+
+void expand_placeholders(std::string_view tmpl, const LiveTemplateVars& vars, std::string& out) {
+    out.clear();
+    if (tmpl.empty()) return;
+    out.reserve(tmpl.size() + 32u);
+    std::size_t pos = 0;
+    while (pos < tmpl.size()) {
+        const std::size_t open = tmpl.find('{', pos);
+        if (open == std::string_view::npos) {
+            out.append(tmpl.substr(pos));
+            break;
+        }
+        out.append(tmpl.substr(pos, open - pos));
+        const std::size_t close = tmpl.find('}', open + 1);
+        if (close == std::string_view::npos) {
+            out.append(tmpl.substr(open));
+            break;
+        }
+        const std::string_view key = tmpl.substr(open + 1, close - open - 1);
+        if (key == "floor") {
+            append_int_text(out, vars.floor);
+        } else if (key == "floor_tag") {
+            out.append(vars.floorTag);
+        } else if (key == "count") {
+            append_u32_text(out, vars.count);
+        } else if (key == "power_outages") {
+            append_u32_text(out, vars.powerOutages);
+        } else if (key == "water_breaches") {
+            append_u32_text(out, vars.waterBreaches);
+        } else if (key == "samosbor_count") {
+            append_u32_text(out, static_cast<std::uint32_t>(vars.samosborCount));
+        } else if (key == "op_id") {
+            append_u32_text(out, vars.opId);
+        } else if (key == "alarm_text") {
+            out.append(vars.alarmText);
+        } else if (key == "chronicle_0") {
+            out.append(vars.chronicle0);
+        } else if (key == "chronicle_line") {
+            out.append(vars.chronicleLine);
+        } else {
+            out.append(tmpl.substr(open, close - open + 1));
+        }
+        pos = close + 1;
     }
 }
 
-void seed_fallback_posts(BloknetUiState& state) {
-    BloknetPost p1{};
-    p1.id = 8001u;
-    p1.parentId = 0u;
-    p1.board = BloknetBoard::Samosbor;
-    p1.floorTag = "УЗЕЛ";
-    p1.authorTag = "Дежурный узла";
-    p1.title = "Резервный канал: архив блока недоступен";
-    p1.body = "Связь с магистральным хранилищем борды оборвана.\n"
-              "Локальный буфер принимает сообщения в пределах текущей смены.\n"
-              "Следите за сиреной и держите задвижки гермодверей закрытыми.";
-    state.archivePosts.push_back(std::move(p1));
-
-    BloknetPost p2{};
-    p2.id = 8002u;
-    p2.parentId = 8001u;
-    p2.board = BloknetBoard::Samosbor;
-    p2.floorTag = "ЭТ-04";
-    p2.authorTag = "Анон";
-    p2.body = ">>8001\nОпять кабель на лестнице перебили. ЖЭК, чините линию!";
-    state.archivePosts.push_back(std::move(p2));
-
-    BloknetPost p3{};
-    p3.id = 8003u;
-    p3.parentId = 0u;
-    p3.board = BloknetBoard::Bred;
-    p3.floorTag = "ЭТ-06";
-    p3.authorTag = "Анон";
-    p3.title = "Кто не спит на вахте — отмечаемся";
-    p3.body = "Пищеконцентрат кончился, лампа в коридоре трещит.\n"
-              "Если у кого есть лишний фильтр или спички — пишите в ветку.";
-    state.archivePosts.push_back(std::move(p3));
-
-    if (state.nextLocalId <= 8003u) state.nextLocalId = 8004u;
+BloknetPost instantiate_live_post(const FeedTemplate& tpl, std::uint32_t idOverride,
+                                  std::uint32_t parentOverride, const LiveTemplateVars& vars) {
+    BloknetPost post{};
+    post.id = idOverride;
+    post.parentId = parentOverride;
+    post.board = tpl.board;
+    expand_placeholders(tpl.floorTag, vars, post.floorTag);
+    expand_placeholders(tpl.authorTag, vars, post.authorTag);
+    expand_placeholders(tpl.title, vars, post.title);
+    expand_placeholders(tpl.body, vars, post.body);
+    post.pinned = (post.parentId == 0u);
+    post.liveSynth = true;
+    return post;
 }
 
-void append_live_posts(const BloknetLiveSnap& snap, std::vector<BloknetPost>& out) {
-    const std::string flTag = format_floor_tag(snap.floor);
+void emit_live_kind(const FeedArchiveCache& cache, FeedEntryKind kind,
+                    std::uint32_t severity, LiveTemplateVars vars,
+                    std::vector<BloknetPost>& out) {
+    std::uint32_t activeOpId = 0u;
+    for (const FeedTemplate& tpl : cache.liveTemplates) {
+        if (tpl.kind != kind) continue;
+        if (severity < tpl.minSeverity) continue;
+        if (tpl.parentId == 0u) activeOpId = tpl.id;
+        vars.opId = (tpl.parentId != 0u) ? tpl.parentId : activeOpId;
+        if (contains_post_id(out, tpl.id)) continue;
+        BloknetPost post = instantiate_live_post(tpl, tpl.id, tpl.parentId, vars);
+        if (post.body.empty()) continue;
+        out.push_back(std::move(post));
+    }
+}
 
-    if (snap.samosborActive || snap.samosborWarning || snap.samosborAftermath) {
-        BloknetPost op{};
-        op.id = kLiveSamosborOpId;
-        op.parentId = 0u;
-        op.board = BloknetBoard::Samosbor;
-        op.floorTag = flTag;
-        op.authorTag = "Служба оповещения";
-        op.pinned = true;
-        op.liveSynth = true;
+void build_live_posts(const BloknetLiveSnap& snap, const FeedArchiveCache& cache,
+                      std::vector<BloknetPost>& out) {
+    out.clear();
+    if (cache.liveTemplates.empty()) return;
 
-        BloknetPost rep{};
-        rep.id = kLiveSamosborReplyId;
-        rep.parentId = kLiveSamosborOpId;
-        rep.board = BloknetBoard::Samosbor;
-        rep.floorTag = flTag;
-        rep.liveSynth = true;
+    char flTagBuf[24];
+    format_floor_tag(snap.floor, flTagBuf, sizeof flTagBuf);
 
-        if (snap.samosborActive) {
-            op.title = "ТРЕВОГА: САМОСБОР В КОРИДОРЕ";
-            op.body = !snap.samosborAlarmText.empty()
-                          ? snap.samosborAlarmText +
-                                "\nНемедленно заприте гермодвери. Выход в общий пролёт смертелен."
-                          : "Зафиксирована активная волна Самосбора на этаже " +
-                                std::to_string(snap.floor) +
-                                ".\nФиолетовый туман в пролёте, запах сырого мяса. Всем за гермодвери!";
-            rep.authorTag = "Анон [" + flTag + "]";
-            rep.body = ">>7001\nЗадвижку до упора, щели заткните мокрой тряпкой. "
-                       "Кто стучится снаружи — НЕ ОТКРЫВАЙТЕ, это уже не соседи.";
-        } else if (snap.samosborWarning) {
-            op.title = "ВНИМАНИЕ: СИРЕНА САМОСБОРА";
-            op.body = !snap.samosborAlarmText.empty()
-                          ? snap.samosborAlarmText +
-                                "\nЗавершайте дела в коридоре и уходите в закрытые ячейки."
-                          : "Включён сигнал тревоги на этаже " +
-                                std::to_string(snap.floor) +
-                                ".\nДатчики уходят в красное. Остаются секунды до захода волны.";
-            rep.authorTag = "Анон [Коридор]";
-            rep.body = ">>7001\nСвет заморгал, из шахты потянуло холодом. "
-                       "Бегом к ближайшей жилой двери или в медпункт!";
-        } else {
-            char head[96];
-            std::snprintf(head, sizeof head, "ОТБОЙ: ПОСЛЕДСТВИЯ ВОЛНЫ #%u",
-                          static_cast<unsigned>(snap.samosborCount));
-            op.title = head;
-            op.body = !snap.samosborAlarmText.empty()
-                          ? snap.samosborAlarmText +
-                                "\nСлизь и наросты не трогать голыми руками. Ожидайте обход ликвидаторов."
-                          : "Волна спала, но воздух в пролётах ещё тяжёлый.\n"
-                            "Проверяйте коридор перед выходом и отмечайте пропавших в сводке.";
-            rep.authorTag = "Ликвидатор-дежурный";
-            rep.body = ">>7001\nЕсли за дверью слышите знакомый голос без стука — "
-                       "держите засов закрытым ещё пару минут.";
-        }
-        out.push_back(std::move(op));
-        out.push_back(std::move(rep));
+    LiveTemplateVars vars{};
+    vars.floor = snap.floor;
+    vars.floorTag = flTagBuf;
+    vars.powerOutages = snap.powerOutages;
+    vars.waterBreaches = snap.waterBreaches;
+    vars.samosborCount = snap.samosborCount;
+    vars.alarmText = snap.samosborAlarmText;
+
+    const bool hasAlarm = !snap.samosborAlarmText.empty();
+    if (snap.samosborActive) {
+        vars.count = static_cast<std::uint32_t>(snap.samosborCount);
+        emit_live_kind(cache,
+                       hasAlarm ? FeedEntryKind::SamosborActiveAlarm
+                                : FeedEntryKind::SamosborActiveDefault,
+                       1u, vars, out);
+    } else if (snap.samosborWarning) {
+        vars.count = static_cast<std::uint32_t>(snap.samosborCount);
+        emit_live_kind(cache,
+                       hasAlarm ? FeedEntryKind::SamosborWarningAlarm
+                                : FeedEntryKind::SamosborWarningDefault,
+                       1u, vars, out);
+    } else if (snap.samosborAftermath) {
+        vars.count = static_cast<std::uint32_t>(snap.samosborCount);
+        emit_live_kind(cache,
+                       hasAlarm ? FeedEntryKind::SamosborAftermathAlarm
+                                : FeedEntryKind::SamosborAftermathDefault,
+                       1u, vars, out);
+    } else if (snap.samosborCount > 0u) {
+        vars.count = static_cast<std::uint32_t>(snap.samosborCount);
+        emit_live_kind(cache, FeedEntryKind::SamosborSurvived,
+                       static_cast<std::uint32_t>(snap.samosborCount), vars, out);
     }
 
     if (snap.powerOutages > 0u) {
-        BloknetPost op{};
-        op.id = kLivePowerOpId;
-        op.parentId = 0u;
-        op.board = BloknetBoard::Zhek;
-        op.floorTag = flTag;
-        op.authorTag = "Анон [" + flTag + "]";
-        op.title = "Кто вырубил щиток? Сидим без света!";
-        char bodyBuf[256];
-        std::snprintf(bodyBuf, sizeof bodyBuf,
-                      "На этаже %d обесточено узлов: %u.\n"
-                      "Лампы в пролёте погасли, плита холодная. "
-                      "Кто опять дёрнул рубильник или перебил кабель в коридоре?",
-                      snap.floor, static_cast<unsigned>(snap.powerOutages));
-        op.body = bodyBuf;
-        op.pinned = true;
-        op.liveSynth = true;
-        out.push_back(std::move(op));
-
-        BloknetPost rep{};
-        rep.id = kLivePowerReplyId;
-        rep.parentId = kLivePowerOpId;
-        rep.board = BloknetBoard::Zhek;
-        rep.floorTag = "ЖЭК-09";
-        rep.authorTag = "Слесарь ЖЭК";
-        rep.body = ">>7010\nЗаявка принята в очередь. Рубильник на щитке проверьте сами, "
-                   "свободных предохранителей на складе пока нет.";
-        rep.liveSynth = true;
-        out.push_back(std::move(rep));
+        vars.count = snap.powerOutages;
+        emit_live_kind(cache, FeedEntryKind::PowerOutage, snap.powerOutages, vars, out);
     }
 
     if (snap.waterBreaches > 0u) {
-        BloknetPost op{};
-        op.id = kLiveWaterOpId;
-        op.parentId = 0u;
-        op.board = BloknetBoard::Zhek;
-        op.floorTag = flTag;
-        op.authorTag = "Анон [" + flTag + "]";
-        op.title = "Прорыв трубы — заливает пролёт!";
-        char bodyBuf[256];
-        std::snprintf(bodyBuf, sizeof bodyBuf,
-                      "В секторе этажа %d зафиксировано прорывов магистрали: %u.\n"
-                      "Ржавая вода уже течёт под гермодвери, воняет сыростью и мазутом.",
-                      snap.floor, static_cast<unsigned>(snap.waterBreaches));
-        op.body = bodyBuf;
-        op.pinned = true;
-        op.liveSynth = true;
-        out.push_back(std::move(op));
-
-        BloknetPost rep{};
-        rep.id = kLiveWaterReplyId;
-        rep.parentId = kLiveWaterOpId;
-        rep.board = BloknetBoard::Zhek;
-        rep.floorTag = flTag;
-        rep.authorTag = "Анон [Нижний блок]";
-        rep.body = ">>7020\nУ нас уже с потолка капает на койки. "
-                   "Перекройте кто-нибудь вентиль, ЖЭК трубку не берёт!";
-        rep.liveSynth = true;
-        out.push_back(std::move(rep));
+        vars.count = snap.waterBreaches;
+        emit_live_kind(cache, FeedEntryKind::WaterBreach, snap.waterBreaches, vars, out);
     }
 
     const std::size_t nChron =
         std::min(snap.chronicleCount, BloknetLiveSnap::kMaxChronicleLines);
-    std::vector<std::string_view> validLines;
-    validLines.reserve(nChron);
+    std::string_view validLines[BloknetLiveSnap::kMaxChronicleLines]{};
+    std::size_t validCount = 0;
     for (std::size_t i = 0; i < nChron; ++i) {
         if (!snap.chronicleLines[i].empty())
-            validLines.push_back(snap.chronicleLines[i]);
+            validLines[validCount++] = snap.chronicleLines[i];
     }
-    if (!validLines.empty()) {
-        BloknetPost op{};
-        op.id = kLiveChronicleOpId;
-        op.parentId = 0u;
-        op.board = BloknetBoard::Bred;
-        op.floorTag = flTag;
-        op.authorTag = "Анон [Очевидец]";
-        op.title = "Сводка блока: свежие происшествия на этаже";
-        op.body = std::string(validLines[0]) +
-                  "\nКто ещё видел, что творится в соседних пролётах? Кидайте сюда.";
-        op.pinned = true;
-        op.liveSynth = true;
-        out.push_back(std::move(op));
-
-        for (std::size_t i = 1; i < validLines.size(); ++i) {
-            BloknetPost rep{};
-            rep.id = kLiveChronicleOpId + static_cast<std::uint32_t>(i);
-            rep.parentId = kLiveChronicleOpId;
-            rep.board = BloknetBoard::Bred;
-            rep.floorTag = flTag;
-            rep.authorTag = "Анон";
-            rep.body = ">>7030\n" + std::string(validLines[i]);
-            rep.liveSynth = true;
-            out.push_back(std::move(rep));
+    if (validCount > 0) {
+        vars.count = static_cast<std::uint32_t>(validCount);
+        vars.chronicle0 = validLines[0];
+        std::uint32_t chronOpId = 0u;
+        for (const FeedTemplate& tpl : cache.liveTemplates) {
+            if (tpl.kind != FeedEntryKind::ChronicleOp) continue;
+            if (contains_post_id(out, tpl.id)) continue;
+            chronOpId = tpl.id;
+            vars.opId = tpl.id;
+            BloknetPost op = instantiate_live_post(tpl, tpl.id, 0u, vars);
+            if (!op.body.empty()) out.push_back(std::move(op));
+            break;
+        }
+        if (validCount > 1 && chronOpId != 0u) {
+            for (const FeedTemplate& tpl : cache.liveTemplates) {
+                if (tpl.kind != FeedEntryKind::ChronicleReply) continue;
+                const std::uint32_t parentId = (tpl.parentId != 0u) ? tpl.parentId : chronOpId;
+                vars.opId = parentId;
+                for (std::size_t i = 1; i < validCount; ++i) {
+                    const std::uint32_t repId = tpl.id + static_cast<std::uint32_t>(i - 1u);
+                    if (contains_post_id(out, repId)) continue;
+                    vars.chronicleLine = validLines[i];
+                    BloknetPost rep = instantiate_live_post(tpl, repId, parentId, vars);
+                    if (!rep.body.empty()) out.push_back(std::move(rep));
+                }
+                break;
+            }
         }
     }
+}
+
+bool live_cache_matches(const LiveSnapCache& cache, const BloknetLiveSnap& snap) {
+    if (!cache.initialized) return false;
+    const BloknetLiveSnap& p = cache.prev;
+    if (p.floor != snap.floor ||
+        p.samosborWarning != snap.samosborWarning ||
+        p.samosborActive != snap.samosborActive ||
+        p.samosborAftermath != snap.samosborAftermath ||
+        p.samosborCount != snap.samosborCount ||
+        p.powerOutages != snap.powerOutages ||
+        p.waterBreaches != snap.waterBreaches ||
+        p.samosborAlarmText != snap.samosborAlarmText) {
+        return false;
+    }
+    const std::size_t nChron =
+        std::min(snap.chronicleCount, BloknetLiveSnap::kMaxChronicleLines);
+    if (p.chronicleCount != nChron) return false;
+    for (std::size_t i = 0; i < nChron; ++i) {
+        if (p.chronicleLines[i] != snap.chronicleLines[i]) return false;
+    }
+    return true;
+}
+
+void update_live_cache(LiveSnapCache& cache, const BloknetLiveSnap& snap,
+                       const FeedArchiveCache& feedCache) {
+    if (live_cache_matches(cache, snap)) return;
+    cache.initialized = true;
+    cache.prev.floor = snap.floor;
+    cache.prev.samosborWarning = snap.samosborWarning;
+    cache.prev.samosborActive = snap.samosborActive;
+    cache.prev.samosborAftermath = snap.samosborAftermath;
+    cache.prev.samosborCount = snap.samosborCount;
+    cache.prev.powerOutages = snap.powerOutages;
+    cache.prev.waterBreaches = snap.waterBreaches;
+    cache.prev.samosborAlarmText = snap.samosborAlarmText;
+    const std::size_t nChron =
+        std::min(snap.chronicleCount, BloknetLiveSnap::kMaxChronicleLines);
+    cache.prev.chronicleCount = nChron;
+    for (std::size_t i = 0; i < nChron; ++i) {
+        cache.prev.chronicleLines[i] = snap.chronicleLines[i];
+    }
+    build_live_posts(snap, feedCache, cache.posts);
+}
+
+void seed_minimal_isolated_fallback(BloknetUiState& state) {
+    BloknetPost p{};
+    p.id = 8001u;
+    p.parentId = 0u;
+    p.board = BloknetBoard::Samosbor;
+    p.floorTag = "NODE";
+    p.authorTag = "SYS";
+    p.title = "[OFFLINE]";
+    p.body = kFeedTsvFile;
+    state.archivePosts.push_back(std::move(p));
+    if (state.nextLocalId <= 8001u) state.nextLocalId = 8002u;
 }
 
 bool crt_button(const char* label, const ImVec4& accent,
@@ -413,13 +704,14 @@ bool crt_button(const char* label, const ImVec4& accent,
 
 void append_quote_to_input(BloknetUiState& state, std::uint32_t postId) {
     char tag[32];
-    std::snprintf(tag, sizeof tag, ">>%u\n", static_cast<unsigned>(postId));
+    std::snprintf(tag, sizeof tag, ">>%u ", static_cast<unsigned>(postId));
     const std::size_t curLen = std::strlen(state.bodyInput);
     const std::size_t tagLen = std::strlen(tag);
     if (curLen + tagLen + 1 >= sizeof(state.bodyInput)) return;
-    if (curLen > 0 && state.bodyInput[curLen - 1] != '\n') {
+    if (curLen > 0 && state.bodyInput[curLen - 1] != ' ' &&
+        state.bodyInput[curLen - 1] != '\n') {
         if (curLen + tagLen + 2 >= sizeof(state.bodyInput)) return;
-        state.bodyInput[curLen] = '\n';
+        state.bodyInput[curLen] = ' ';
         std::memcpy(state.bodyInput + curLen + 1, tag, tagLen + 1);
     } else {
         std::memcpy(state.bodyInput + curLen, tag, tagLen + 1);
@@ -438,20 +730,12 @@ void render_post_body(std::string_view body) {
             const bool isRefQuote =
                 line.size() >= 3 && line[0] == '>' && line[1] == '>' &&
                 line[2] >= '0' && line[2] <= '9';
-            const bool isGreenQuote = !isRefQuote && line[0] == '>';
-            if (isRefQuote) {
-                ImGui::PushStyleColor(ImGuiCol_Text, crt::kPhosphor);
-                ImGui::TextWrapped("%.*s", static_cast<int>(line.size()), line.data());
-                ImGui::PopStyleColor();
-            } else if (isGreenQuote) {
-                ImGui::PushStyleColor(ImGuiCol_Text, crt::kPhosphorDim);
-                ImGui::TextWrapped("%.*s", static_cast<int>(line.size()), line.data());
-                ImGui::PopStyleColor();
-            } else {
-                ImGui::PushStyleColor(ImGuiCol_Text, crt::kText);
-                ImGui::TextWrapped("%.*s", static_cast<int>(line.size()), line.data());
-                ImGui::PopStyleColor();
-            }
+            const ImVec4 lineCol =
+                isRefQuote ? crt::kPhosphor
+                           : (line[0] == '>' ? crt::kPhosphorDim : crt::kText);
+            ImGui::PushStyleColor(ImGuiCol_Text, lineCol);
+            ImGui::TextWrapped("%.*s", static_cast<int>(line.size()), line.data());
+            ImGui::PopStyleColor();
         }
         if (nl == std::string_view::npos) break;
         pos = nl + 1;
@@ -468,6 +752,7 @@ void render_post_card(const BloknetPost& post, bool isOp,
             ? crt::kDanger
             : (post.liveSynth ? crt::kAmber : crt::kPhosphor);
 
+    ImGui::AlignTextToFramePadding();
     ImGui::TextColored(idColor, "#%u", static_cast<unsigned>(post.id));
     ImGui::SameLine();
     ImGui::TextColored(crt::kPhosphorDim, "[%s]", board_code(post.board));
@@ -489,10 +774,22 @@ void render_post_card(const BloknetPost& post, bool isOp,
         ImGui::SameLine();
         ImGui::TextColored(crt::kAmber, "[ВАШ ПОСТ]");
     }
-    ImGui::SameLine();
     char qBtn[32];
     std::snprintf(qBtn, sizeof qBtn, ">>%u##q", static_cast<unsigned>(post.id));
-    if (crt_button(qBtn, crt::kPhosphorDim)) {
+    const float qBtnW =
+        ImGui::CalcTextSize(qBtn, nullptr, true).x + ImGui::GetStyle().FramePadding.x * 2.0f;
+    ImGui::SameLine();
+    const float curX = ImGui::GetCursorPosX();
+    const float rightEdge = curX + ImGui::GetContentRegionAvail().x;
+    const float targetX = rightEdge - qBtnW;
+    if (targetX >= curX) {
+        ImGui::SetCursorPosX(targetX);
+    } else {
+        ImGui::NewLine();
+        const float lineRight = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
+        ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(), lineRight - qBtnW));
+    }
+    if (crt_button(qBtn, crt::kPhosphorDim, ImVec2(qBtnW, 0.0f))) {
         append_quote_to_input(state, post.id);
     }
 
@@ -515,36 +812,68 @@ void render_post_card(const BloknetPost& post, bool isOp,
 
 }
 
+void append_unique_posts(std::vector<BloknetPost>& dst, const std::vector<BloknetPost>& src) {
+    dst.reserve(dst.size() + src.size());
+    for (const BloknetPost& p : src) {
+        if (!contains_post_id(dst, p.id)) {
+            dst.push_back(p);
+        }
+    }
+}
+
 void bloknet_ensure_loaded(BloknetUiState& state) {
     if (state.loaded) return;
     state.loaded = true;
     state.archivePosts.clear();
-    std::string raw;
-    if (load_tsv_text(raw)) {
-        parse_tsv_posts(raw, state);
-        if (!state.archivePosts.empty()) {
-            state.loadedFromDisk = true;
-            return;
-        }
+
+    const BoardArchiveCache& boardCache = get_board_cache();
+    const FeedArchiveCache& feedCache = get_feed_cache();
+
+    const std::uint32_t maxKnownId = std::max(boardCache.maxId, feedCache.maxId);
+    if (maxKnownId >= state.nextLocalId) state.nextLocalId = maxKnownId + 1u;
+
+    if (boardCache.loadedFromDisk) {
+        append_unique_posts(state.archivePosts, boardCache.posts);
+        append_unique_posts(state.archivePosts, feedCache.lorePosts);
+        state.loadedFromDisk = true;
+        return;
     }
+
+    if (feedCache.loadedFromDisk &&
+        (!feedCache.fallbackPosts.empty() || !feedCache.lorePosts.empty())) {
+        append_unique_posts(state.archivePosts, feedCache.fallbackPosts);
+        append_unique_posts(state.archivePosts, feedCache.lorePosts);
+        state.loadedFromDisk = false;
+        return;
+    }
+
     state.loadedFromDisk = false;
-    seed_fallback_posts(state);
+    seed_minimal_isolated_fallback(state);
 }
 
 void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
     bloknet_ensure_loaded(state);
 
-    std::vector<BloknetPost> allPosts;
-    allPosts.reserve(state.archivePosts.size() + state.sessionPosts.size() + 16u);
-    append_live_posts(snap, allPosts);
-    for (const BloknetPost& p : state.sessionPosts) allPosts.push_back(p);
-    for (const BloknetPost& p : state.archivePosts) allPosts.push_back(p);
+    const FeedArchiveCache& feedCache = get_feed_cache();
+    static LiveSnapCache s_liveCache{};
+    update_live_cache(s_liveCache, snap, feedCache);
 
-    const std::string flTag = format_floor_tag(snap.floor);
+    static std::vector<const BloknetPost*> s_allPosts;
+    s_allPosts.clear();
+    const std::size_t totalCount =
+        s_liveCache.posts.size() + state.sessionPosts.size() + state.archivePosts.size();
+    if (s_allPosts.capacity() < totalCount) s_allPosts.reserve(totalCount);
+    for (const BloknetPost& p : s_liveCache.posts) s_allPosts.push_back(&p);
+    for (const BloknetPost& p : state.sessionPosts) s_allPosts.push_back(&p);
+    for (const BloknetPost& p : state.archivePosts) s_allPosts.push_back(&p);
+
+    char flTagBuf[24];
+    format_floor_tag(snap.floor, flTagBuf, sizeof flTagBuf);
+
     ImGui::TextColored(crt::kPhosphor, "ХРУЩНЕТ :: ЛОКАЛЬНЫЙ ИНТРАНЕТ БЛОКА");
     ImGui::SameLine();
     ImGui::TextColored(crt::kPhosphorDim, "| УЗЕЛ %s | ПОСТОВ: %zu",
-                       flTag.c_str(), allPosts.size());
+                       flTagBuf, s_allPosts.size());
     if (snap.samosborActive) {
         ImGui::SameLine();
         ImGui::TextColored(crt::kDanger, "| [!] САМОСБОР");
@@ -571,9 +900,19 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
         BloknetBoard::Zhek,
         BloknetBoard::All,
     };
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const float availTabW = ImGui::GetContentRegionAvail().x;
+    float rowTabX = 0.0f;
     for (std::size_t i = 0; i < sizeof(kTabOrder) / sizeof(kTabOrder[0]); ++i) {
-        if (i > 0) ImGui::SameLine();
         const BloknetBoard b = kTabOrder[i];
+        const char* label = board_tab_label(b);
+        const float btnW = ImGui::CalcTextSize(label).x + style.FramePadding.x * 2.0f;
+        if (i > 0 && rowTabX + style.ItemSpacing.x + btnW <= availTabW) {
+            ImGui::SameLine();
+            rowTabX += style.ItemSpacing.x + btnW;
+        } else {
+            rowTabX = btnW;
+        }
         const bool active = (state.activeBoard == b);
         const ImVec4 col =
             active ? crt::kAmber
@@ -581,45 +920,51 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                        (snap.samosborActive || snap.samosborWarning))
                           ? crt::kDanger
                           : crt::kPhosphor);
-        if (crt_button(board_tab_label(b), col)) {
+        if (crt_button(label, col)) {
             state.activeBoard = b;
         }
     }
     ImGui::Separator();
 
-    std::vector<const BloknetPost*> ops;
-    ops.reserve(allPosts.size());
-    for (const BloknetPost& p : allPosts) {
-        if (p.parentId != 0u) continue;
-        if (state.activeBoard != BloknetBoard::All && p.board != state.activeBoard)
+    static std::vector<const BloknetPost*> s_ops;
+    s_ops.clear();
+    if (s_ops.capacity() < s_allPosts.size()) s_ops.reserve(s_allPosts.size());
+    for (const BloknetPost* p : s_allPosts) {
+        if (p->parentId != 0u) continue;
+        if (state.activeBoard != BloknetBoard::All && p->board != state.activeBoard)
             continue;
-        ops.push_back(&p);
+        s_ops.push_back(p);
     }
 
     auto count_replies = [&](std::uint32_t opId) -> std::size_t {
         std::size_t c = 0;
-        for (const BloknetPost& p : allPosts) {
-            if (p.parentId == opId) ++c;
+        for (const BloknetPost* p : s_allPosts) {
+            if (p->parentId == opId) ++c;
         }
         return c;
     };
 
     const BloknetPost* selectedOp = nullptr;
-    for (const BloknetPost* op : ops) {
+    for (const BloknetPost* op : s_ops) {
         if (op->id == state.selectedThreadId) {
             selectedOp = op;
             break;
         }
     }
-    if (!selectedOp && !ops.empty()) {
-        selectedOp = ops[0];
+    if (!selectedOp && !s_ops.empty()) {
+        selectedOp = s_ops[0];
         state.selectedThreadId = selectedOp->id;
     }
 
     const ImVec2 avail = ImGui::GetContentRegionAvail();
     const float leftW = std::clamp(avail.x * 0.37f, std::min(320.0f, avail.x * 0.45f), 400.0f);
 
-    if (ImGui::BeginChild("##bloknet_threads", ImVec2(leftW, 0.0f), true)) {
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarBg, crt::kPanel);
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarGrab, crt::kPhosphorDim);
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, crt::kPhosphor);
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, crt::kAmber);
+    if (ImGui::BeginChild("##bloknet_threads", ImVec2(leftW, 0.0f), true,
+                          ImGuiWindowFlags_AlwaysVerticalScrollbar)) {
         if (crt_button(state.composeNewThread ? "[ ОТМЕНА НОВОГО ТРЕДА ]"
                                               : "[ + НОВЫЙ ТРЕД ]",
                        state.composeNewThread ? crt::kAmber : crt::kPhosphor,
@@ -629,7 +974,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
         }
         ImGui::Separator();
 
-        if (ops.empty()) {
+        if (s_ops.empty()) {
             ImGui::TextColored(crt::kPhosphorDim, "В этой ветке пока пусто.");
         } else {
             const float availW = std::max(120.0f, ImGui::GetContentRegionAvail().x);
@@ -640,7 +985,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
             const float lineH = ImGui::GetTextLineHeight();
             ImDrawList* dl = ImGui::GetWindowDrawList();
 
-            for (const BloknetPost* op : ops) {
+            for (const BloknetPost* op : s_ops) {
                 ImGui::PushID(static_cast<int>(op->id));
                 const bool isSel = (selectedOp != nullptr && op->id == selectedOp->id);
                 const std::size_t nRep = count_replies(op->id);
@@ -731,36 +1076,54 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
         }
     }
     ImGui::EndChild();
+    ImGui::PopStyleColor(4);
 
     ImGui::SameLine();
 
     if (ImGui::BeginChild("##bloknet_right", ImVec2(0.0f, 0.0f), false,
                           ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
-        const float composerH = state.composeNewThread ? 176.0f : 146.0f;
+        const bool showTitleInput = state.composeNewThread || !selectedOp;
+        const float statusExtraH =
+            state.statusMsg.empty() ? 0.0f : ImGui::GetTextLineHeightWithSpacing();
+        const float composerH =
+            style.WindowPadding.y * 2.0f +
+            ImGui::GetTextLineHeightWithSpacing() +
+            (showTitleInput ? ImGui::GetFrameHeightWithSpacing() : 0.0f) +
+            ImGui::GetFrameHeightWithSpacing() +
+            ImGui::GetFrameHeight() +
+            statusExtraH +
+            8.0f;
         const float feedH = std::max(120.0f, ImGui::GetContentRegionAvail().y - composerH);
 
-        if (ImGui::BeginChild("##bloknet_feed", ImVec2(0.0f, feedH), true)) {
+        ImGui::PushStyleColor(ImGuiCol_ScrollbarBg, crt::kPanel);
+        ImGui::PushStyleColor(ImGuiCol_ScrollbarGrab, crt::kPhosphorDim);
+        ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, crt::kPhosphor);
+        ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, crt::kAmber);
+        if (ImGui::BeginChild("##bloknet_feed", ImVec2(0.0f, feedH), true,
+                              ImGuiWindowFlags_AlwaysVerticalScrollbar)) {
             if (!selectedOp) {
                 ImGui::TextColored(crt::kPhosphorDim,
                                    "Выберите тред слева или создайте новый.");
             } else {
                 render_post_card(*selectedOp, true, snap, state);
-                std::vector<const BloknetPost*> replies;
-                for (const BloknetPost& p : allPosts) {
-                    if (p.parentId == selectedOp->id) {
-                        replies.push_back(&p);
+                static std::vector<const BloknetPost*> s_replies;
+                s_replies.clear();
+                for (const BloknetPost* p : s_allPosts) {
+                    if (p->parentId == selectedOp->id) {
+                        s_replies.push_back(p);
                     }
                 }
-                std::sort(replies.begin(), replies.end(),
+                std::sort(s_replies.begin(), s_replies.end(),
                           [](const BloknetPost* a, const BloknetPost* b) {
                               return a->id < b->id;
                           });
-                for (const BloknetPost* rep : replies) {
+                for (const BloknetPost* rep : s_replies) {
                     render_post_card(*rep, false, snap, state);
                 }
             }
         }
         ImGui::EndChild();
+        ImGui::PopStyleColor(4);
 
         if (ImGui::BeginChild("##bloknet_compose", ImVec2(0.0f, 0.0f), true)) {
             const BloknetBoard targetBoard =
@@ -769,7 +1132,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                                                               : state.activeBoard)
                     : (selectedOp ? selectedOp->board : BloknetBoard::Bred);
 
-            if (state.composeNewThread || !selectedOp) {
+            if (showTitleInput) {
                 ImGui::TextColored(crt::kAmber, "НОВЫЙ ТРЕД В %s (АНОНИМНО)",
                                    board_code(targetBoard));
                 ImGui::SetNextItemWidth(-1.0f);
@@ -781,10 +1144,11 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                                    board_code(selectedOp->board));
             }
 
-            const float inputH = state.composeNewThread ? 62.0f : 66.0f;
-            ImGui::InputTextMultiline("##bn_body", state.bodyInput,
-                                      sizeof state.bodyInput,
-                                      ImVec2(-1.0f, inputH));
+            ImGui::SetNextItemWidth(-1.0f);
+            ImGui::InputTextWithHint(
+                "##bn_body",
+                showTitleInput ? "Текст сообщения..." : "Написать ответ в тред...",
+                state.bodyInput, sizeof state.bodyInput);
 
             if (crt_button("ОТПРАВИТЬ АНОНИМНО", crt::kPhosphor)) {
                 const std::string body = trim_copy(state.bodyInput);
@@ -799,7 +1163,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                     np.id = state.nextLocalId++;
                     np.parentId = makeThread ? 0u : selectedOp->id;
                     np.board = targetBoard;
-                    np.floorTag = flTag;
+                    np.floorTag = flTagBuf;
                     np.authorTag = "Анон [Терминал]";
                     np.title = makeThread ? title : std::string{};
                     np.body = body;
@@ -818,8 +1182,9 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                 }
             }
             if (!state.statusMsg.empty()) {
-                ImGui::SameLine();
-                ImGui::TextColored(crt::kAmber, "%s", state.statusMsg.c_str());
+                ImGui::PushStyleColor(ImGuiCol_Text, crt::kAmber);
+                ImGui::TextWrapped("%s", state.statusMsg.c_str());
+                ImGui::PopStyleColor();
             }
         }
         ImGui::EndChild();

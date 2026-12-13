@@ -109,7 +109,7 @@ public:
     }
     VkBuffer indirect_cmd_buffer(int r, uint32_t f) const {
         return (r >= 0 && r < kMeshRangeCount && f < kMaxFramesInFlight)
-                   ? indirectCmdBufs_[r][f].buffer
+                   ? indirectCmdBufs_[r][f]
                    : VK_NULL_HANDLE;
     }
     void set_use_gpu_culling(bool enable) { useGpuCulling_ = enable; }
@@ -162,7 +162,11 @@ private:
 
     std::array<VulkanBuffer, kMaxFramesInFlight> instBuf_;
     std::array<VulkanBuffer, kMaxFramesInFlight> culledInstBuf_;
-    std::array<std::array<VulkanBuffer, kMaxFramesInFlight>, kMeshRangeCount> indirectCmdBufs_;
+    std::array<std::array<VkBuffer, kMaxFramesInFlight>, kMeshRangeCount> indirectCmdBufs_{};
+    std::array<std::array<void*, kMaxFramesInFlight>, kMeshRangeCount> indirectCmdMapped_{};
+    VkDeviceMemory indirectCmdMem_ = VK_NULL_HANDLE;
+    VkDeviceSize indirectCmdAllocBytes_ = 0;
+    void* indirectCmdBase_ = nullptr;
     // Что слот отдал отбору в прошлый раз: команду пустого диапазона GPU не пишет — её не читать
     std::array<std::array<uint32_t, kMeshRangeCount>, kMaxFramesInFlight> cutCount_{};
     std::array<uint32_t, kMeshSetCount> lastCulled_{};

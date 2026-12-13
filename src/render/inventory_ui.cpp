@@ -213,40 +213,61 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
     InvUiRequest req;
 
     const bool twoSided = other && other->slots && other->count > 0;
+    const int otherCount = twoSided ? std::min(other->count, kInvSlots) : 0;
     if (!twoSided) st.focusOther = false;
     if (twoSided && ImGui::IsKeyPressed(ImGuiKey_Tab, false))
         st.focusOther = !st.focusOther;
     if (st.focusOther) {
-        move_cursor(&st.selOther, other->count);
-        if (st.selOther >= other->count) st.selOther = other->count - 1;
+        move_cursor(&st.selOther, otherCount);
+        st.selOther = std::clamp(st.selOther, 0, otherCount - 1);
     } else {
         move_cursor(&st.sel, kInvSlots);
+        st.sel = std::clamp(st.sel, 0, kInvSlots - 1);
     }
 
     const ImGuiViewport* vp = ImGui::GetMainViewport();
-    const float cell = 44.0f;
-    const float gridW = cell * kInvCols;
-    const float cardW = 396.0f;
     const float pad = 14.0f;
+    const float availW = std::max(540.0f, vp->WorkSize.x - 16.0f);
+    float cell = 44.0f;
+    float cardW = 396.0f;
+    const float grids = static_cast<float>((twoSided ? 2 : 1) * kInvCols);
+    const float fixedPad = pad * (twoSided ? 4.0f : 3.0f);
+    if (grids * cell + cardW + fixedPad > availW) {
+        cardW = std::max(260.0f, availW - grids * cell - fixedPad);
+        if (grids * cell + cardW + fixedPad > availW)
+            cell = std::max(28.0f, (availW - cardW - fixedPad) / grids);
+    }
+    const float gridW = cell * kInvCols;
     const float otherW = twoSided ? gridW + pad : 0.0f;
     const float winW = otherW + gridW + cardW + pad * 3;
-    const float winH = cell * kInvCols + 116.0f;
-    ImGui::SetNextWindowPos(ImVec2(vp->WorkPos.x + (vp->WorkSize.x - winW) * 0.5f,
-                                   vp->WorkPos.y + (vp->WorkSize.y - winH) * 0.5f),
-                            ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(winW, winH), ImGuiCond_Always);
-    ImGui::Begin(policy.title, nullptr,
+    const float minWinH = cell * kInvCols + (twoSided ? 134.0f : 116.0f);
+    const char* title =
+        (policy.title && policy.title[0]) ? policy.title : "ИНВЕНТАРЬ";
+    ImGui::SetNextWindowPos(
+        ImVec2(vp->WorkPos.x + (vp->WorkSize.x - winW) * 0.5f,
+               vp->WorkPos.y + std::max(8.0f, (vp->WorkSize.y - minWinH) * 0.5f)),
+        ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(winW, 0.0f), ImGuiCond_Always);
+    ImGui::SetNextWindowSizeConstraints(
+        ImVec2(winW, minWinH),
+        ImVec2(winW, std::max(minWinH, vp->WorkSize.y - 16.0f)));
+    ImGui::Begin(title, nullptr,
                  ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-                     ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar |
+                     ImGuiWindowFlags_NoCollapse |
+                     ImGuiWindowFlags_AlwaysAutoResize |
                      ImGuiWindowFlags_NoTitleBar);
 
-    ImGui::TextColored(crt::kPhosphor, "%s", policy.title);
+    ImGui::TextColored(crt::kPhosphor, "%s", title);
+    const float titleEndX =
+        ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x + 12.0f;
     // Вес-бар с бюджетом тела (идея из окна форка, наши пороги тревоги):
     // перегруз — красный, подступ к нему — янтарь, иначе тихий фосфор.
     if (capacityG > 0) {
         const float frac =
             static_cast<float>(carriedG) / static_cast<float>(capacityG);
-        ImGui::SameLine(winW * 0.5f - 100.0f);
+        const float barX = std::max(titleEndX, winW * 0.5f - 100.0f);
+        const float barW = std::min(200.0f, std::max(90.0f, winW - barX - pad));
+        ImGui::SameLine(barX);
         char wbuf[48];
         std::snprintf(wbuf, sizeof wbuf, "%.1f / %.1f кг",
                       static_cast<double>(carriedG) / 1000.0,
@@ -256,11 +277,11 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
             frac > 1.0f   ? crt::kDanger
             : frac > 0.8f ? crt::kAmber
                           : crt::kPhosphorDim);
-        ImGui::ProgressBar(frac > 1.0f ? 1.0f : frac, ImVec2(200.0f, 14.0f),
+        ImGui::ProgressBar(frac > 1.0f ? 1.0f : frac, ImVec2(barW, 14.0f),
                            wbuf);
         ImGui::PopStyleColor();
     } else {
-        ImGui::SameLine(winW - 180.0f);
+        ImGui::SameLine(std::max(titleEndX, winW - 180.0f));
         ImGui::TextColored(crt::kPhosphorDim, "%.1f кг", static_cast<double>(carriedG) / 1000.0);
     }
     ImGui::Separator();
@@ -270,9 +291,9 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
     bool clickOther = false, clickOwn = false;
     if (twoSided) {
         dl->AddText(ImVec2(top.x, top.y), st.focusOther ? crt::kPhosphorU32 : crt::kPhosphorDimU32,
-                    other->title);
+                    other->title ? other->title : "");
         draw_cells(dl, ImVec2(top.x, top.y + 18.0f), cell, other->slots,
-                   other->count, &st.selOther, st.focusOther, &clickOther,
+                   otherCount, &st.selOther, st.focusOther, &clickOther,
                    nullptr, "oc", policy.otherQty);
     }
     const ImVec2 g0(top.x + otherW, top.y + (twoSided ? 18.0f : 0.0f));
@@ -286,6 +307,8 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
                policy.allowEquip ? &rmbCell : nullptr);
     if (clickOther) st.focusOther = true;
     if (clickOwn) st.focusOther = false;
+    st.sel = std::clamp(st.sel, 0, kInvSlots - 1);
+    if (twoSided) st.selOther = std::clamp(st.selOther, 0, otherCount - 1);
     if (rmbCell >= 0) {
         const ItemSlot& rs = inv.slots[rmbCell];
         if (rs.item != kInvalidItem && rs.count > 0 &&
@@ -303,7 +326,8 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
         const std::uint8_t at8 =
             static_cast<std::uint8_t>(st.focusOther ? st.selOther : st.sel);
         const std::int32_t lot = ImGui::GetIO().KeyShift ? kWholeStack : 1;
-        if (ImGui::IsKeyPressed(ImGuiKey_Enter, true)) {
+        if (ImGui::IsKeyPressed(ImGuiKey_Enter, true) ||
+            ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, true)) {
             const InvUiRequest::Kind k = policy.deal      ? InvUiRequest::Kind::Offer
                                          : st.focusOther ? InvUiRequest::Kind::Take
                                                          : InvUiRequest::Kind::Give;
@@ -512,7 +536,11 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
         ImGui::TextColored(crt::kPhosphorDim, "пустая ячейка");
     }
     ImGui::EndGroup();
-    ImGui::SetCursorScreenPos(ImVec2(g0.x, g0.y + cell * kInvCols + 6.0f));
+    const float cardBottom = ImGui::GetItemRectMax().y;
+    const float gridBottom = g0.y + cell * kInvCols;
+    ImGui::SetCursorScreenPos(
+        ImVec2(top.x, std::max(gridBottom, cardBottom) + 6.0f));
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + winW - pad * 2.0f);
     if (policy.deal) {
         // Баланс сделки — строку даёт app (цены считает game-слой, [barter.h]);
         // амбер = подписуемо, тускло = чего-то не хватает (строка говорит чего).
@@ -527,6 +555,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
                                  "I/Esc закрыть");
     else
         ImGui::TextColored(crt::kPhosphorDim, "I/Esc закрыть");
+    ImGui::PopTextWrapPos();
 
     ImGui::End();
     return req;

@@ -2,9 +2,11 @@
 #include "core/text.h"
 #include "render/crt_style.h"
 #include <imgui.h>
+#include <algorithm>
 #include <cfloat>
 #include <cstddef>
 #include <cstdio>
+#include <cstring>
 #include <utility>
 
 namespace giga {
@@ -20,6 +22,15 @@ void push_capped(std::vector<std::string>& v, std::string s, std::size_t cap) {
     v.push_back(std::move(s));
 }
 
+bool is_help_line(const char* s) {
+    if (!s) return false;
+    while (*s == ' ' || *s == '\t') ++s;
+    if (!text_starts(s, "help")) return false;
+    s += 4;
+    while (*s == ' ' || *s == '\t') ++s;
+    return *s == '\0';
+}
+
 struct ConsoleUiRefs {
     game::Console* con;
     const game::ConsoleContext* ctx;
@@ -33,25 +44,32 @@ int ConsoleInputCallback(ImGuiInputTextCallbackData* data) {
     if (data->EventFlag == ImGuiInputTextFlags_CallbackCharFilter)
         return (data->EventChar == '`' || data->EventChar == '~') ? 1 : 0;
     if (data->EventFlag == ImGuiInputTextFlags_CallbackCompletion) {
-        const char* cands[16];
+        const char* cands[16] = {};
         const std::uint32_t n = ui.con->complete(*ui.ctx, data->Buf, cands, 16);
-        if (n == 0) return 0;
+        const std::uint32_t count = std::min<std::uint32_t>(n, 16u);
+        if (count == 0 || !cands[0]) return 0;
         int ws = data->BufTextLen;
         while (ws > 0 && data->Buf[ws - 1] != ' ' && data->Buf[ws - 1] != '\t')
             --ws;
         char lcp[128];
         std::snprintf(lcp, sizeof lcp, "%s", cands[0]);
-        for (std::uint32_t i = 1; i < n; ++i) {
+        for (std::uint32_t i = 1; i < count; ++i) {
+            if (!cands[i]) continue;
             std::size_t j = 0;
             while (lcp[j] && cands[i][j] == lcp[j]) ++j;
             lcp[j] = '\0';
         }
         data->DeleteChars(ws, data->BufTextLen - ws);
         data->InsertChars(ws, lcp);
-        if (n == 1) data->InsertChars(data->CursorPos, " ");
-        if (n > 1) {
+        if (count == 1 && lcp[0] != '\0') {
+            const int wordEnd = ws + static_cast<int>(std::strlen(lcp));
+            data->InsertChars(wordEnd, " ");
+            data->CursorPos = wordEnd + 1;
+        }
+        if (count > 1) {
             std::string listed;
-            for (std::uint32_t i = 0; i < n; ++i) {
+            for (std::uint32_t i = 0; i < count; ++i) {
+                if (!cands[i]) continue;
                 listed += cands[i];
                 listed += ' ';
             }
@@ -137,7 +155,7 @@ void draw_console_ui(bool* p_open,
             char outMsg[1024];
             con.exec(ctx, inputBuf, outMsg, sizeof outMsg);
             if (outMsg[0]) push_capped(log, outMsg, kMaxConsoleLog);
-            if (text_eq(inputBuf, "help")) {
+            if (is_help_line(inputBuf)) {
                 for (std::size_t i = 0; i < con.count(); ++i) {
                     const game::ConsoleCommand& c = con.at(i);
                     const char* usage = c.usage ? c.usage : "";

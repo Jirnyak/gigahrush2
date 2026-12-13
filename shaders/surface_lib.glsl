@@ -63,14 +63,54 @@ void spec_terms(float roughness, out float specPow, out float specIntensity) {
     specIntensity = kSpecF0 * (specPow + 8.0) / 8.0;
 }
 
+float material_metallic(uint mat) {
+    switch (mat) {
+        case 5u:
+        case 54u: return 0.45;
+        case 9u:
+        case 58u:
+        case 11u:
+        case 60u: return 0.40;
+        case 12u:
+        case 61u: return 0.65;
+        case 13u:
+        case 62u: return 0.25;
+        case 14u: return 0.30;
+        case 15u:
+        case 63u: return 0.55;
+        case 20u:
+        case 67u: return 0.65;
+        case 21u:
+        case 68u: return 0.75;
+        case 33u:
+        case 74u: return 0.85;
+        default:  return 0.0;
+    }
+}
+
+vec3 pbr_combine(vec3 albedo, vec3 n, vec3 V, float roughness, float baseMetal,
+                 vec3 amb, vec3 directDiffuse, vec3 directSpec,
+                 float ao, float aoDirect) {
+    float metal = baseMetal * smoothstep(0.95, 0.25, roughness);
+    vec3 f0 = mix(vec3(kSpecF0), max(albedo, vec3(kSpecF0)), metal);
+    float ndotv = clamp(dot(n, V), 0.0, 1.0);
+    float fresnelPow = pow(1.0 - ndotv, 5.0);
+    vec3 fresnel = f0 + (max(vec3(1.0 - roughness), f0) - f0) * fresnelPow;
+    vec3 specTint = fresnel / max(kSpecF0, 1e-4);
+    vec3 diffAlbedo = albedo * (1.0 - 0.75 * metal);
+    return diffAlbedo * (amb * ao + directDiffuse * aoDirect) +
+           directSpec * specTint * aoDirect;
+}
+
 vec3 aces_filmic(vec3 lit) {
     vec3 x = clamp(mix(lit, vec3(0.0), isnan(lit)), vec3(0.0), vec3(65504.0));
     vec3 denom = max(x * (2.43 * x + 0.59) + 0.14, vec3(1e-5));
     return clamp((x * (2.51 * x + 0.03)) / denom, 0.0, 1.0);
 }
 
+// Сцена пишет линейный HDR в hdrImage; ACES + гамма выполняются в конце post_pass.frag
 vec3 display_encode(vec3 lit) {
-    return safe_pow3(aces_filmic(lit), 1.0 / max(kGamma, 1e-5));
+    return clamp(mix(lit, vec3(0.0), isnan(lit)), vec3(0.0), vec3(65504.0));
 }
 
 float emissive_of_byte(float b) {
