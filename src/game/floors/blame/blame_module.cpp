@@ -55,6 +55,15 @@ inline BlNetCell bl_coords(std::uint32_t ci) {
     };
 }
 
+inline bool bl_cell_empty(const CellType* types, const SubMask* masks,
+                          std::uint32_t ci) {
+    return types[ci] == kCellAir || masks[ci].empty();
+}
+
+inline bool bl_cell_empty(const MacroGrid& grid, std::uint32_t ci) {
+    return bl_cell_empty(grid.types().data(), grid.masks().data(), ci);
+}
+
 inline bool bl_bit_get(const std::vector<std::uint64_t>& bits, std::uint32_t ci) {
     const std::size_t w = static_cast<std::size_t>(ci) >> 6;
     return w < bits.size() && ((bits[w] >> (ci & 63u)) & 1ull) != 0ull;
@@ -122,8 +131,8 @@ struct BlNetBuilder {
         const int wx = wrap_macro(x);
         const int wy = wrap_macro(y);
         const int wz = wrap_macro(z);
-        const std::uint32_t ci = bl_ci(wx, wy, wz);
-        if (grid.masks()[ci].empty() || bl_bit_get(forbidden, ci)) return false;
+        const std::uint32_t ci = static_cast<std::uint32_t>(macro_index(wx, wy, wz));
+        if (bl_cell_empty(grid, ci) || bl_bit_get(forbidden, ci)) return false;
         if (!bl_bit_get(routed, ci)) {
             bl_bit_set(routed, ci);
             network_add_route_cell(topo, dom, wx, wy, wz);
@@ -222,10 +231,10 @@ struct BlNetBuilder {
                 const int nx = wrap_macro(cur.x + kBlNetDir[d][0]);
                 const int ny = wrap_macro(cur.y + kBlNetDir[d][1]);
                 const int nz = wrap_macro(cur.z + kBlNetDir[d][2]);
-                const std::uint32_t nci = bl_ci(nx, ny, nz);
+                const std::uint32_t nci = static_cast<std::uint32_t>(macro_index(nx, ny, nz));
                 if (bl_bit_get(visited, nci) || bl_bit_get(forbidden, nci))
                     continue;
-                if (grid.masks()[nci].empty()) continue;
+                if (bl_cell_empty(grid, nci)) continue;
                 bl_bit_set(visited, nci);
                 touched.push_back(nci);
                 qCell.push_back(nci);
@@ -261,7 +270,7 @@ struct BlNetBuilder {
                       const MacroGrid& grid, const BlNetCell& start,
                       const BlNetCell& hint, std::size_t maxBfs) {
         const std::uint32_t startCi = bl_ci(start.x, start.y, start.z);
-        if (grid.masks()[startCi].empty() || bl_bit_get(forbidden, startCi))
+        if (bl_cell_empty(grid, startCi) || bl_bit_get(forbidden, startCi))
             return false;
         if (bl_bit_get(routed, startCi)) return true;
 
@@ -289,8 +298,9 @@ struct BlNetBuilder {
                 if (d0[ax] == 0) continue;
                 int nc[3] = {cur.x, cur.y, cur.z};
                 nc[ax] = wrap_macro(nc[ax] + (d0[ax] > 0 ? 1 : -1));
-                const std::uint32_t nci = bl_ci(nc[0], nc[1], nc[2]);
-                if (grid.masks()[nci].empty() || bl_bit_get(forbidden, nci))
+                const std::uint32_t nci =
+                    static_cast<std::uint32_t>(macro_index(nc[0], nc[1], nc[2]));
+                if (bl_cell_empty(grid, nci) || bl_bit_get(forbidden, nci))
                     continue;
                 if (bl_bit_get(routed, nci)) {
                     for (std::size_t i = 0u; i < pLen; ++i) {
@@ -322,7 +332,7 @@ struct BlNetBuilder {
                 const int nx = wrap_macro(p.x + kBlNetDir[d][0]);
                 const int ny = wrap_macro(p.y + kBlNetDir[d][1]);
                 const int nz = wrap_macro(p.z + kBlNetDir[d][2]);
-                const std::uint32_t nci = bl_ci(nx, ny, nz);
+                const std::uint32_t nci = static_cast<std::uint32_t>(macro_index(nx, ny, nz));
                 if (!bl_bit_get(forbidden, nci) && bl_bit_get(routed, nci)) {
                     hit = static_cast<std::int32_t>(head);
                     break;
@@ -330,7 +340,7 @@ struct BlNetBuilder {
                 if (qCell.size() >= maxBfs) continue;
                 if (bl_bit_get(visited, nci) || bl_bit_get(forbidden, nci))
                     continue;
-                if (grid.masks()[nci].empty()) continue;
+                if (bl_cell_empty(grid, nci)) continue;
                 bl_bit_set(visited, nci);
                 touched.push_back(nci);
                 qCell.push_back(nci);
@@ -574,16 +584,6 @@ bool bl_in_lattice_box(int x, int y, int radius) {
     return std::abs(dx) <= radius && std::abs(dy) <= radius;
 }
 
-bool bl_on_artery(int x, int y, int z) {
-    const int wz = wrap_macro(z);
-    if (((wz - kBlameGroundCoord) & 31) != 0) return false;
-    const int wx = wrap_macro(x);
-    const int wy = wrap_macro(y);
-    const int lx = lattice_coord(lattice_axis_of(wx));
-    const int ly = lattice_coord(lattice_axis_of(wy));
-    return wrap_delta(ly, wy, kMacroDim) == 2 || wrap_delta(lx, wx, kMacroDim) == -2;
-}
-
 bool bl_cell_has_doorway(const MacroGrid& grid, int cx, int cy, int cz) {
     if (!grid.mask(cx + 1, cy, cz).empty() &&
         !grid.mask(cx - 1, cy, cz).empty())
@@ -648,16 +648,19 @@ bool bl_try_hang_light(Registry& reg, const World& world, LayerId layer,
     const int wx = wrap_macro(supX);
     const int wy = wrap_macro(supY);
     const int wz = wrap_macro(supZ);
+    const MacroGrid& grid = world.grid();
+    if (bl_cell_empty(grid, static_cast<std::uint32_t>(macro_index(wx, wy, wz))))
+        return false;
     const int airX = wrap_macro(wx + (ax == 0 ? dir : 0));
     const int airY = wrap_macro(wy + (ax == 1 ? dir : 0));
     const int airZ = wrap_macro(wz + (ax == 2 ? dir : 0));
-    const std::uint32_t ci = bl_ci(airX, airY, airZ);
+    const std::uint32_t ci = static_cast<std::uint32_t>(macro_index(airX, airY, airZ));
     if (bl_bit_get(occupied, ci)) return false;
-    const MacroGrid& grid = world.grid();
-    if (!grid.mask(airX, airY, airZ).empty()) return false;
+    if (!bl_cell_empty(grid, ci)) return false;
     const SurfaceFace sf = surface_face_at(grid, wx, wy, wz, hangFace);
     if (sf.columns < 16) return false;
-    if (ax == 2 && dir < 0 && sf.layer < 4 && !grid.mask(airX, airY, wrap_macro(airZ - 1)).empty())
+    if (ax == 2 && dir < 0 && sf.layer < 4 &&
+        !bl_cell_empty(grid, bl_ci(airX, airY, airZ - 1)))
         return false;
     const Entity e = place_prop_hanging(reg, world, layer, wx, wy, wz, hangFace,
                                         pid, dropM, yaw);
@@ -1047,6 +1050,30 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     constexpr std::uint32_t kStratumPropsCap = 36u;
     constexpr std::uint32_t kStratumLightsCap = 48u;
 
+    const CellType* types = grid.types().data();
+    const SubMask* masks = grid.masks().data();
+    const bool stdUp = (gf.axis == 2 && gf.upSign > 0);
+
+    std::array<std::uint8_t, kMacroDim> inLat4{};
+    std::array<std::uint8_t, kMacroDim> artX{};
+    std::array<std::uint8_t, kMacroDim> artY{};
+    for (int c = 0; c < kMacroDim; ++c) {
+        const int lc = lattice_coord(lattice_axis_of(c));
+        const int d = wrap_delta(lc, c, kMacroDim);
+        if (std::abs(d) <= 4) inLat4[static_cast<std::size_t>(c)] = 1u;
+        if (d == -2) artX[static_cast<std::size_t>(c)] = 1u;
+        if (d == 2) artY[static_cast<std::size_t>(c)] = 1u;
+    }
+
+    auto face_cols = [&](int fx, int fy, int fz, std::uint8_t face,
+                         bool neighborAir) -> int {
+        const std::uint32_t fci =
+            static_cast<std::uint32_t>(macro_index(fx, fy, fz));
+        if (bl_cell_empty(types, masks, fci)) return 0;
+        if (neighborAir && masks[fci].full()) return 64;
+        return static_cast<int>(surface_face_at(grid, fx, fy, fz, face).columns);
+    };
+
     for (std::uint32_t stratum = 0u; stratum < kStrata; ++stratum) {
         const int zLo = stratum == 0u ? 2 : static_cast<int>(stratum * 16u);
         const int zHi = stratum + 1u == kStrata
@@ -1055,36 +1082,73 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         std::uint32_t stratumProps = 0u;
         std::uint32_t stratumLights = 0u;
 
-        for (int z = zLo; z < zHi; ++z) {
-            for (int y = 0; y < kMacroDim; ++y) {
+        for (int z = zLo;
+             z < zHi && (stratumLights < kStratumLightsCap ||
+                         stratumProps < kStratumPropsCap);
+             ++z) {
+            const bool zIsArtery = (((z - kBlameGroundCoord) & 31) == 0);
+            const std::size_t bzOff = static_cast<std::size_t>(z >> 2) * 1024u;
+            for (int y = 0;
+                 y < kMacroDim && (stratumLights < kStratumLightsCap ||
+                                   stratumProps < kStratumPropsCap);
+                 ++y) {
+                if (zIsArtery && artY[static_cast<std::size_t>(y)] != 0u)
+                    continue;
+                const bool yLat = inLat4[static_cast<std::size_t>(y)] != 0u;
+                const std::size_t rowCi = macro_index(0, y, z);
+                const std::size_t belowRowCi = macro_index(0, y, z - 1);
+                const std::size_t byOff =
+                    bzOff + static_cast<std::size_t>(y >> 2) * 32u;
+
                 for (int x = 0; x < kMacroDim; ++x) {
-                    if (bl_in_lattice_box(x, y, 4) || bl_on_artery(x, y, z))
+                    if ((yLat && inLat4[static_cast<std::size_t>(x)] != 0u) ||
+                        (zIsArtery && artX[static_cast<std::size_t>(x)] != 0u))
                         continue;
-                    if (!grid.mask(x, y, z).empty()) continue;
-                    const SurfaceFace floorSf =
-                        surface_face_at(grid, x, y, z - 1, upFace);
-                    if (floorSf.columns < 48) continue;
+                    const std::uint32_t ci = static_cast<std::uint32_t>(
+                        rowCi + static_cast<std::size_t>(x));
+                    if (!bl_cell_empty(types, masks, ci)) continue;
+                    const std::uint32_t bci = static_cast<std::uint32_t>(
+                        belowRowCi + static_cast<std::size_t>(x));
+                    if (bl_cell_empty(types, masks, bci)) continue;
+
+                    const std::size_t b4 =
+                        byOff + static_cast<std::size_t>(x >> 2);
+                    const bool needLight =
+                        stratumLights < kStratumLightsCap && lightBins[b4] == 0u;
+                    const bool needProp =
+                        stratumProps < kStratumPropsCap && standBins[b4] == 0u;
+                    if (!needLight && !needProp) continue;
 
                     const std::uint32_t h =
                         spatial_hash(x, y, z, salt ^ 0x57A4D1u);
-                    const std::size_t b4 = bl_bin4_idx(x, y, z);
+                    const bool wantCeil = needLight && (h % 7u) == 0u;
+                    const bool wantStreet = needLight && (h % 11u) == 0u;
+                    const bool wantProp = needProp && (h % 13u) == 0u;
+                    if (!wantCeil && !wantStreet && !wantProp) continue;
 
-                    if (stratumLights < kStratumLightsCap &&
-                        lightBins[b4] == 0u && (h % 7u) == 0u) {
+                    const int floorCols = face_cols(x, y, z - 1, upFace, stdUp);
+                    if (floorCols < 48) continue;
+
+                    const std::uint32_t z1ci =
+                        static_cast<std::uint32_t>(macro_index(x, y, z + 1));
+                    const bool z1Empty = bl_cell_empty(types, masks, z1ci);
+
+                    if (wantCeil) {
                         bool hasCeil = false;
                         int ceilZ = 0;
-                        if (grid.mask(x, y, z + 1).empty() &&
-                            surface_face_at(grid, x, y, z + 2, downFace).columns >=
-                                32) {
-                            hasCeil = true;
-                            ceilZ = z + 2;
-                        } else if (grid.mask(x, y, z + 1).empty() &&
-                                   grid.mask(x, y, z + 2).empty() &&
-                                   surface_face_at(grid, x, y, z + 3, downFace)
-                                           .columns >= 32) {
-                            hasCeil = true;
-                            ceilZ = z + 3;
-                        } else {
+                        if (z1Empty) {
+                            const std::uint32_t z2ci =
+                                static_cast<std::uint32_t>(macro_index(x, y, z + 2));
+                            if (face_cols(x, y, z + 2, downFace, stdUp) >= 32) {
+                                hasCeil = true;
+                                ceilZ = z + 2;
+                            } else if (bl_cell_empty(types, masks, z2ci) &&
+                                       face_cols(x, y, z + 3, downFace, stdUp) >= 32) {
+                                hasCeil = true;
+                                ceilZ = z + 3;
+                            }
+                        }
+                        if (!hasCeil && !z1Empty && !(stdUp && masks[z1ci].full())) {
                             const SurfaceFace lowCeil =
                                 surface_face_at(grid, x, y, z + 1, downFace);
                             if (lowCeil.columns >= 32 && lowCeil.layer >= 4) {
@@ -1111,8 +1175,20 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                         }
                     }
 
-                    if (floorSf.columns < 64) continue;
-                    if (!bl_cell_headroom_clear(grid, x, y, z)) continue;
+                    const bool doStreet = wantStreet &&
+                                          stratumLights < kStratumLightsCap &&
+                                          lightBins[b4] == 0u;
+                    if (!doStreet && !wantProp) continue;
+                    if (floorCols < 64) continue;
+                    if (!z1Empty && !bl_cell_headroom_clear(grid, x, y, z)) continue;
+
+                    const bool covered =
+                        !z1Empty ||
+                        !bl_cell_empty(types, masks,
+                                       static_cast<std::uint32_t>(macro_index(x, y, z + 2))) ||
+                        !bl_cell_empty(types, masks,
+                                       static_cast<std::uint32_t>(macro_index(x, y, z + 3)));
+                    if (!wantProp && covered) continue;
                     if (bl_cell_has_doorway(grid, x, y, z)) continue;
 
                     bool hasBack = false;
@@ -1122,15 +1198,15 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                         const int wy = wrap_macro(y + kHorizDir[d][1]);
                         const std::uint8_t bf = anchor_face_pack(
                             d < 2 ? 0 : 1, -kHorizDir[d][d < 2 ? 0 : 1]);
-                        if (surface_face_at(grid, wx, wy, z, bf).columns < 48)
-                            continue;
+                        if (face_cols(wx, wy, z, bf, true) < 48) continue;
                         const int fx = wrap_macro(x - kHorizDir[d][0]);
                         const int fy = wrap_macro(y - kHorizDir[d][1]);
-                        if (!grid.mask(fx, fy, z).empty() ||
+                        const std::uint32_t fci =
+                            static_cast<std::uint32_t>(macro_index(fx, fy, z));
+                        if (!bl_cell_empty(types, masks, fci) ||
                             !bl_cell_headroom_clear(grid, fx, fy, z))
                             continue;
-                        if (surface_face_at(grid, fx, fy, z - 1, upFace)
-                                .columns < 48)
+                        if (face_cols(fx, fy, z - 1, upFace, stdUp) < 48)
                             continue;
                         hasBack = true;
                         backDir = d;
@@ -1142,12 +1218,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                         backDir < 2 ? 0 : 1,
                         -kHorizDir[backDir][backDir < 2 ? 0 : 1]);
 
-                    const bool covered = !grid.mask(x, y, z + 1).empty() ||
-                                         !grid.mask(x, y, z + 2).empty() ||
-                                         !grid.mask(x, y, z + 3).empty();
-
-                    if (stratumLights < kStratumLightsCap && !covered &&
-                        lightBins[b4] == 0u && (h % 11u) == 0u) {
+                    if (doStreet && !covered) {
                         const int wx = wrap_macro(x + kHorizDir[backDir][0]);
                         const int wy = wrap_macro(y + kHorizDir[backDir][1]);
                         if (bl_try_hang_light(reg, world, layer, occupied, wx,
@@ -1161,10 +1232,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                         }
                     }
 
-                    if (stratumProps >= kStratumPropsCap ||
-                        standBins[b4] != 0u)
-                        continue;
-                    if ((h % 13u) != 0u) continue;
+                    if (!wantProp) continue;
 
                     PropId pid = PropId::WoodBox;
                     InteractId iid = kNoInteract;

@@ -129,6 +129,10 @@ Entity bo_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
                               layer, yaw);
 }
 
+inline bool bo_cell_empty(const MacroGrid& grid, std::uint32_t ci) {
+    return grid.types()[ci] == kCellAir || grid.masks()[ci].empty();
+}
+
 bool bo_try_hang_light(Registry& reg, const World& world, LayerId layer,
                        std::vector<std::uint64_t>& occupied,
                        int supX, int supY, int supZ, std::uint8_t hangFace,
@@ -138,13 +142,14 @@ bool bo_try_hang_light(Registry& reg, const World& world, LayerId layer,
     const int wx = wrap_macro(supX);
     const int wy = wrap_macro(supY);
     const int wz = wrap_macro(supZ);
+    const MacroGrid& grid = world.grid();
+    if (bo_cell_empty(grid, bo_ci(wx, wy, wz))) return false;
     const int airX = wrap_macro(wx + (ax == 0 ? dir : 0));
     const int airY = wrap_macro(wy + (ax == 1 ? dir : 0));
     const int airZ = wrap_macro(wz + (ax == 2 ? dir : 0));
     const std::uint32_t ci = bo_ci(airX, airY, airZ);
     if (bo_bit_get(occupied, ci)) return false;
-    const MacroGrid& grid = world.grid();
-    if (!grid.mask(airX, airY, airZ).empty()) return false;
+    if (!bo_cell_empty(grid, ci)) return false;
     const SurfaceFace sf = surface_face_at(grid, wx, wy, wz, hangFace);
     if (sf.columns < 16) return false;
     const Entity e = place_prop_hanging(reg, world, layer, wx, wy, wz, hangFace,
@@ -385,10 +390,10 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 const int wz = kBoTierWalkZ[t];
                 const int lampZ = wz + 2;
                 const LightId extLid = (t == 0)
-                    ? light_row("sodium_depot_lamp")
+                    ? light_row("flood_lamp")
                     : (t == 1 ? light_row("drl_fluorescent")
-                              : light_row("duty_lantern"));
-                const PropId extPid = t == 2 ? PropId::BareBulb : PropId::FloodLamp;
+                              : light_row("sodium_depot_lamp"));
+                const PropId extPid = PropId::FloodLamp;
 
                 if (bo_try_hang_light(reg, world, layer, occupied,
                                       cx + kBoTowerHalf, cy + 1, lampZ,
@@ -427,6 +432,79 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     }
                 }
             }
+
+            static constexpr int kShaftBeltZ[3] = {9, 21, 32};
+            for (int bi = 0; bi < 3; ++bi) {
+                const int bz = kShaftBeltZ[bi];
+                const LightId lidA = (bi & 1) == 0 ? light_row("sodium_depot_lamp")
+                                                   : light_row("drl_fluorescent");
+                const LightId lidB = (bi & 1) == 0 ? light_row("drl_fluorescent")
+                                                   : light_row("sodium_depot_lamp");
+                if (bo_try_hang_light(reg, world, layer, occupied,
+                                      cx + kBoTowerHalf, cy + kBoTowerHalf, bz,
+                                      anchor_face_pack(0, +1), PropId::FloodLamp,
+                                      lidA, 0.22f, 0.0f))
+                    ++placed;
+                if (bo_try_hang_light(reg, world, layer, occupied,
+                                      cx - kBoTowerHalf, cy - kBoTowerHalf, bz,
+                                      anchor_face_pack(0, -1), PropId::FloodLamp,
+                                      lidB, 0.22f, 0.0f))
+                    ++placed;
+            }
+
+            static constexpr int kArtRailU[4] = {8, 13, 18, 23};
+            static constexpr int kArtRailV[4] = {8, 12, 19, 24};
+            static constexpr int kArtUnder[3] = {11, 16, 21};
+            for (int t = 1; t < kBoTierCount; ++t) {
+                const int wz = kBoTierWalkZ[t];
+                const int deckZ = wz - 1;
+                const LightId railFlood = t == 1 ? light_row("drl_fluorescent")
+                                                 : light_row("sodium_depot_lamp");
+                const LightId underSide = t == 1 ? light_row("sodium_depot_lamp")
+                                                 : light_row("drl_fluorescent");
+
+                for (int ui = 0; ui < 4; ++ui) {
+                    const int u = kArtRailU[ui];
+                    const bool loSide = (ui & 1) == 0;
+                    const PropId pid = loSide ? PropId::FloodLamp : PropId::BareBulb;
+                    const LightId lid = loSide ? railFlood
+                                               : light_row("bunker_cage_lamp");
+                    if (bo_try_hang_light(reg, world, layer, occupied,
+                                          cx + u, loSide ? cy : (cy + 1), wz,
+                                          anchor_face_pack(1, loSide ? -1 : +1),
+                                          pid, lid, 0.20f, 0.0f))
+                        ++placed;
+                }
+                for (int ui = 0; ui < 3; ++ui) {
+                    const int u = kArtUnder[ui];
+                    const LightId lid = ui == 1 ? light_row("flood_lamp") : underSide;
+                    if (bo_try_hang_light(reg, world, layer, occupied,
+                                          cx + u, cy, deckZ, downFace,
+                                          PropId::FloodLamp, lid, 0.16f, 0.0f))
+                        ++placed;
+                }
+
+                for (int vi = 0; vi < 4; ++vi) {
+                    const int v = kArtRailV[vi];
+                    const bool loSide = (vi & 1) == 0;
+                    const PropId pid = loSide ? PropId::FloodLamp : PropId::BareBulb;
+                    const LightId lid = loSide ? railFlood
+                                               : light_row("bunker_cage_lamp");
+                    if (bo_try_hang_light(reg, world, layer, occupied,
+                                          loSide ? cx : (cx + 1), cy + v, wz,
+                                          anchor_face_pack(0, loSide ? -1 : +1),
+                                          pid, lid, 0.20f, 0.0f))
+                        ++placed;
+                }
+                for (int vi = 0; vi < 3; ++vi) {
+                    const int v = kArtUnder[vi];
+                    const LightId lid = vi == 1 ? light_row("flood_lamp") : underSide;
+                    if (bo_try_hang_light(reg, world, layer, occupied,
+                                          cx, cy + v, deckZ, downFace,
+                                          PropId::FloodLamp, lid, 0.16f, kHalfPi))
+                        ++placed;
+                }
+            }
         }
     }
 
@@ -442,36 +520,115 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             if (isBoilerHall) {
                 const bool alongY = ((bh >> 1) & 1u) != 0u;
                 for (int side : {-1, 1}) {
+                    const std::uint8_t fireFace =
+                        anchor_face_pack(alongY ? 1 : 0, side);
+                    const int gx = alongY ? (ox + 16) : (ox + 16 + side * 4);
+                    const int gy = alongY ? (oy + 16 + side * 4) : (oy + 16);
+                    if (bo_try_hang_light(reg, world, layer, occupied, gx, gy, 4,
+                                          fireFace, PropId::BareBulb,
+                                          light_row("emergency_red_plafon"), 0.16f,
+                                          0.0f))
+                        ++placed;
+
                     const int supX = alongY ? (ox + 16) : (ox + 16 + side * 5);
                     const int supY = alongY ? (oy + 16 + side * 5) : (oy + 16);
                     if (bo_try_hang_light(reg, world, layer, occupied, supX, supY,
-                                          5, downFace, PropId::FloodLamp,
-                                          light_row("sodium_depot_lamp"), 0.16f,
+                                          5, fireFace, PropId::FloodLamp,
+                                          light_row("sodium_depot_lamp"), 0.22f,
                                           0.0f))
                         ++placed;
-                    const int rx = alongY ? (ox + 16 + side) : (ox + 16 + side * 5);
-                    const int ry = alongY ? (oy + 16 + side * 5) : (oy + 16 + side);
-                    if (bo_try_hang_light(reg, world, layer, occupied, rx, ry, 5,
-                                          downFace, PropId::BareBulb,
-                                          light_row("emergency_red_plafon"), 0.14f,
+
+                    const std::uint8_t perpFace =
+                        anchor_face_pack(alongY ? 0 : 1, side);
+                    const int px = alongY ? (ox + 16 + side * 5) : (ox + 16);
+                    const int py = alongY ? (oy + 16) : (oy + 16 + side * 5);
+                    if (bo_try_hang_light(reg, world, layer, occupied, px, py, 5,
+                                          perpFace, PropId::FloodLamp,
+                                          light_row("sodium_depot_lamp"), 0.22f,
                                           0.0f))
                         ++placed;
                 }
 
-                for (int t = 1; t < kBoTierCount; ++t) {
-                    const int wz = kBoTierWalkZ[t];
-                    const int supR = t == 1 ? 5 : 4;
+                for (int side : {-1, 1}) {
                     if (bo_try_hang_light(reg, world, layer, occupied,
-                                          ox + 16 + supR, oy + 16, wz + 2,
-                                          anchor_face_pack(0, +1), PropId::FloodLamp,
-                                          light_row("sodium_depot_lamp"), 0.22f,
+                                          ox + 16 + side * 5, oy + 16, 10,
+                                          anchor_face_pack(0, side),
+                                          PropId::BareBulb,
+                                          light_row("bunker_cage_lamp"), 0.18f,
                                           0.0f))
                         ++placed;
-                    if (bo_try_hang_light(reg, world, layer, occupied,
-                                          ox + 16 - supR, oy + 16, wz + 2,
-                                          anchor_face_pack(0, -1), PropId::FloodLamp,
-                                          light_row("drl_fluorescent"), 0.22f,
+                }
+
+                auto hang_drum_side = [&](int axis, int side, int z, bool upper,
+                                          LightId lid) {
+                    const std::uint8_t face = anchor_face_pack(axis, side);
+                    const int rFirst = upper ? 4 : 5;
+                    const int rFallback = upper ? 3 : 4;
+                    const int sx0 = ox + 16 + (axis == 0 ? side * rFirst : 0);
+                    const int sy0 = oy + 16 + (axis == 1 ? side * rFirst : 0);
+                    if (bo_try_hang_light(reg, world, layer, occupied, sx0, sy0, z,
+                                          face, PropId::FloodLamp, lid, 0.22f,
+                                          0.0f)) {
+                        ++placed;
+                        return;
+                    }
+                    const int sx1 = ox + 16 + (axis == 0 ? side * rFallback : 0);
+                    const int sy1 = oy + 16 + (axis == 1 ? side * rFallback : 0);
+                    if (bo_try_hang_light(reg, world, layer, occupied, sx1, sy1, z,
+                                          face, PropId::FloodLamp, lid, 0.22f,
                                           0.0f))
+                        ++placed;
+                };
+
+                for (int t = 1; t < kBoTierCount; ++t) {
+                    const int lampZ = kBoTierWalkZ[t] + 2;
+                    const bool upper = t == 2;
+                    hang_drum_side(0, +1, lampZ, upper, light_row("sodium_depot_lamp"));
+                    hang_drum_side(0, -1, lampZ, upper, light_row("sodium_depot_lamp"));
+                    hang_drum_side(1, +1, lampZ, upper, light_row("drl_fluorescent"));
+                    hang_drum_side(1, -1, lampZ, upper, light_row("drl_fluorescent"));
+                }
+
+                static constexpr int kRingCorners[4][2] = {
+                    {9, 9}, {23, 9}, {9, 23}, {23, 23},
+                };
+                for (int ci = 0; ci < 4; ++ci) {
+                    const int rx = ox + kRingCorners[ci][0];
+                    const int ry = oy + kRingCorners[ci][1];
+                    if (bo_try_hang_light(reg, world, layer, occupied, rx, ry, 14,
+                                          downFace, PropId::FloodLamp,
+                                          light_row("sodium_depot_lamp"), 0.16f,
+                                          0.0f))
+                        ++placed;
+                    const LightId upperRingLid = (ci & 1) == 0
+                        ? light_row("drl_fluorescent")
+                        : light_row("sodium_depot_lamp");
+                    if (bo_try_hang_light(reg, world, layer, occupied, rx, ry, 26,
+                                          downFace, PropId::FloodLamp, upperRingLid,
+                                          0.16f, 0.0f))
+                        ++placed;
+                }
+
+                static constexpr int kSpokes[4][2] = {
+                    {5, 15}, {27, 15}, {15, 5}, {15, 27},
+                };
+                for (const auto& sp : kSpokes) {
+                    if (bo_try_hang_light(reg, world, layer, occupied,
+                                          ox + sp[0], oy + sp[1], 26, downFace,
+                                          PropId::BareBulb,
+                                          light_row("bunker_cage_lamp"), 0.16f,
+                                          0.0f))
+                        ++placed;
+                }
+
+                static constexpr int kVaultPts[4][2] = {
+                    {8, 8}, {24, 8}, {8, 24}, {24, 24},
+                };
+                for (const auto& vp : kVaultPts) {
+                    if (bo_try_hang_light(reg, world, layer, occupied,
+                                          ox + vp[0], oy + vp[1], 35, downFace,
+                                          PropId::FloodLamp,
+                                          light_row("flood_lamp"), 0.18f, 0.0f))
                         ++placed;
                 }
 
@@ -494,22 +651,97 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                         ++placed;
                 }
             } else {
-                for (int z : {5, 11, 17, 23}) {
+                static constexpr int kLeftLandZ[6] = {6, 10, 14, 18, 22, 26};
+                for (int li = 0; li < 6; ++li) {
+                    const LightId lid = (li & 1) == 0 ? light_row("duty_lantern")
+                                                      : light_row("bunker_cage_lamp");
                     if (bo_try_hang_light(reg, world, layer, occupied, ox + 6,
-                                          oy + 15, z + 1, downFace,
-                                          PropId::BareBulb,
-                                          light_row("duty_lantern"), 0.16f, 0.0f))
+                                          oy + 15, kLeftLandZ[li], downFace,
+                                          PropId::BareBulb, lid, 0.16f, 0.0f))
                         ++placed;
                 }
-                if (bo_try_hang_light(reg, world, layer, occupied, ox + 19,
-                                      oy + 8, 6, anchor_face_pack(0, -1),
-                                      PropId::FloodLamp,
-                                      light_row("sodium_depot_lamp"), 0.20f, 0.0f))
+                static constexpr int kRightLandZ[5] = {8, 12, 16, 20, 24};
+                for (int ri = 0; ri < 5; ++ri) {
+                    const LightId lid = (ri & 1) == 0 ? light_row("bunker_cage_lamp")
+                                                      : light_row("duty_lantern");
+                    if (bo_try_hang_light(reg, world, layer, occupied, ox + 13,
+                                          oy + 16, kRightLandZ[ri], downFace,
+                                          PropId::BareBulb, lid, 0.16f, 0.0f))
+                        ++placed;
+                }
+
+                static constexpr int kStairDecks[4][2] = {
+                    {6, 8}, {6, 24}, {15, 20}, {23, 20},
+                };
+                for (int t = 1; t < kBoTierCount; ++t) {
+                    const int deckZ = kBoTierWalkZ[t] - 1;
+                    for (int di = 0; di < 4; ++di) {
+                        const LightId lid = ((di + t) & 1) == 0
+                            ? light_row("drl_fluorescent")
+                            : light_row("sodium_depot_lamp");
+                        if (bo_try_hang_light(reg, world, layer, occupied,
+                                              ox + kStairDecks[di][0],
+                                              oy + kStairDecks[di][1], deckZ,
+                                              downFace, PropId::FloodLamp, lid,
+                                              0.16f, 0.0f))
+                            ++placed;
+                    }
+                }
+
+                static constexpr int kExchZ[3] = {6, 17, 29};
+                for (int ei = 0; ei < 3; ++ei) {
+                    const int ez = kExchZ[ei];
+                    const LightId westLid = ei == 1 ? light_row("drl_fluorescent")
+                                                    : light_row("sodium_depot_lamp");
+                    const LightId northLid = ei == 1 ? light_row("sodium_depot_lamp")
+                                                     : light_row("drl_fluorescent");
+                    if (bo_try_hang_light(reg, world, layer, occupied, ox + 19,
+                                          oy + 8, ez, anchor_face_pack(0, -1),
+                                          PropId::FloodLamp, westLid, 0.20f, 0.0f))
+                        ++placed;
+                    if (bo_try_hang_light(reg, world, layer, occupied, ox + 21,
+                                          oy + 10, ez, anchor_face_pack(1, +1),
+                                          PropId::FloodLamp, northLid, 0.20f, 0.0f))
+                        ++placed;
+                    if (bo_try_hang_light(reg, world, layer, occupied, ox + 25,
+                                          oy + 7, ez, anchor_face_pack(1, -1),
+                                          PropId::FloodLamp,
+                                          light_row("sodium_depot_lamp"), 0.20f,
+                                          0.0f))
+                        ++placed;
+                }
+
+                for (int t = 0; t < kBoTierCount; ++t) {
+                    const int lampZ = kBoTierWalkZ[t] + 2;
+                    if (bo_try_hang_light(reg, world, layer, occupied, ox + 21,
+                                          oy + 22, lampZ, anchor_face_pack(1, -1),
+                                          PropId::BareBulb,
+                                          light_row("bunker_cage_lamp"), 0.18f,
+                                          0.0f))
+                        ++placed;
+                    if (bo_try_hang_light(reg, world, layer, occupied, ox + 20,
+                                          oy + 25, lampZ, anchor_face_pack(0, -1),
+                                          PropId::FloodLamp,
+                                          light_row("drl_fluorescent"), 0.20f,
+                                          0.0f))
+                        ++placed;
+                }
+
+                if (bo_try_hang_light(reg, world, layer, occupied, ox + 8, oy + 8,
+                                      35, downFace, PropId::FloodLamp,
+                                      light_row("flood_lamp"), 0.18f, 0.0f))
                     ++placed;
-                if (bo_try_hang_light(reg, world, layer, occupied, ox + 22,
-                                      oy + 10, 18, anchor_face_pack(1, +1),
-                                      PropId::FloodLamp,
-                                      light_row("drl_fluorescent"), 0.20f, 0.0f))
+                if (bo_try_hang_light(reg, world, layer, occupied, ox + 8, oy + 24,
+                                      35, downFace, PropId::FloodLamp,
+                                      light_row("flood_lamp"), 0.18f, 0.0f))
+                    ++placed;
+                if (bo_try_hang_light(reg, world, layer, occupied, ox + 16, oy + 16,
+                                      36, downFace, PropId::FloodLamp,
+                                      light_row("flood_lamp"), 0.18f, 0.0f))
+                    ++placed;
+                if (bo_try_hang_light(reg, world, layer, occupied, ox + 24, oy + 16,
+                                      35, downFace, PropId::FloodLamp,
+                                      light_row("sodium_depot_lamp"), 0.18f, 0.0f))
                     ++placed;
 
                 if (bo_try_stand_prop(reg, world, layer, occupied, ox + 18,
@@ -581,7 +813,7 @@ struct BoNetBuilder {
         const int wy = wrap_macro(y);
         const int wz = wrap_macro(z);
         const std::uint32_t ci = bo_ci(wx, wy, wz);
-        if (grid.masks()[ci].empty() || bo_bit_get(forbidden, ci)) return false;
+        if (bo_cell_empty(grid, ci) || bo_bit_get(forbidden, ci)) return false;
         if (!bo_bit_get(routed, ci)) {
             bo_bit_set(routed, ci);
             network_add_route_cell(topo, dom, wx, wy, wz);
@@ -702,7 +934,7 @@ struct BoNetBuilder {
                 const std::uint32_t nci = bo_ci(nx, ny, nz);
                 if (bo_bit_get(visited, nci) || bo_bit_get(forbidden, nci))
                     continue;
-                if (grid.masks()[nci].empty()) continue;
+                if (bo_cell_empty(grid, nci)) continue;
                 bo_bit_set(visited, nci);
                 touched.push_back(nci);
                 qCell.push_back(nci);
@@ -719,7 +951,7 @@ struct BoNetBuilder {
                       const MacroGrid& grid, const BoCell& start,
                       const BoCell& hint, std::size_t maxBfs) {
         const std::uint32_t startCi = bo_ci(start.x, start.y, start.z);
-        if (grid.masks()[startCi].empty() || bo_bit_get(forbidden, startCi))
+        if (bo_cell_empty(grid, startCi) || bo_bit_get(forbidden, startCi))
             return false;
         if (bo_bit_get(routed, startCi)) return true;
 
@@ -748,7 +980,7 @@ struct BoNetBuilder {
                 int nc[3] = {cur.x, cur.y, cur.z};
                 nc[ax] = wrap_macro(nc[ax] + (d0[ax] > 0 ? 1 : -1));
                 const std::uint32_t nci = bo_ci(nc[0], nc[1], nc[2]);
-                if (grid.masks()[nci].empty() || bo_bit_get(forbidden, nci))
+                if (bo_cell_empty(grid, nci) || bo_bit_get(forbidden, nci))
                     continue;
                 if (bo_bit_get(routed, nci)) {
                     for (std::size_t i = 0u; i < pLen; ++i) {
@@ -788,7 +1020,7 @@ struct BoNetBuilder {
                 if (qCell.size() >= maxBfs) continue;
                 if (bo_bit_get(visited, nci) || bo_bit_get(forbidden, nci))
                     continue;
-                if (grid.masks()[nci].empty()) continue;
+                if (bo_cell_empty(grid, nci)) continue;
                 bo_bit_set(visited, nci);
                 touched.push_back(nci);
                 qCell.push_back(nci);
@@ -911,7 +1143,7 @@ void boiler_build_networks(const FloorPlaceCtx& ctx) {
                                               ph[3],
                                               static_cast<std::uint8_t>((hub + t) & 3));
                 }
-                nb.walk_line(topo, dom, grid, sw.x, sw.y, sw.z, 0, 0, 1, 14);
+                nb.walk_line(topo, dom, grid, sw.x, sw.y, sw.z, 0, 0, 1, 16);
                 nb.walk_line(topo, dom, grid, sw.x, sw.y, sw.z, 0, 0, -1, 6);
                 nb.flood_solid_backbone(topo, dom, grid, sw, floodBudget);
 
@@ -934,6 +1166,20 @@ void boiler_build_networks(const FloorPlaceCtx& ctx) {
                                                  static_cast<int>(hb) - 5, fz);
                 if (nb.connect_spur(topo, dom, grid, artYm, sw, 96u)) {
                     nb.walk_line(topo, dom, grid, artYm.x, artYm.y, artYm.z, 0, -1, 0, 36);
+                }
+
+                if (dom == NetworkDomain::Power && t == 2) {
+                    const BoCell vaultSeed{sw.x, sw.y, 38};
+                    if (nb.connect_spur(topo, dom, grid, vaultSeed, sw, 64u)) {
+                        nb.walk_line(topo, dom, grid, vaultSeed.x, vaultSeed.y,
+                                     vaultSeed.z, 1, 0, 0, 32);
+                        nb.walk_line(topo, dom, grid, vaultSeed.x, vaultSeed.y,
+                                     vaultSeed.z, -1, 0, 0, 36);
+                        nb.walk_line(topo, dom, grid, vaultSeed.x, vaultSeed.y,
+                                     vaultSeed.z, 0, 1, 0, 32);
+                        nb.walk_line(topo, dom, grid, vaultSeed.x, vaultSeed.y,
+                                     vaultSeed.z, 0, -1, 0, 36);
+                    }
                 }
 
                 if (dom == NetworkDomain::Power && t == 0) {
@@ -976,8 +1222,8 @@ void boiler_build_networks(const FloorPlaceCtx& ctx) {
         BoCell wall{};
         if (!nb.find_anchor(grid, pos, anc, wall)) continue;
         const BoCell hint = bo_nearest_hub(gf, wall, 4, 4);
-        bool ok = nb.connect_spur(topo, NetworkDomain::Power, grid, wall, hint, 224u);
-        if (!ok && auxPwr < 16u) {
+        bool ok = nb.connect_spur(topo, NetworkDomain::Power, grid, wall, hint, 256u);
+        if (!ok && auxPwr < 32u) {
             const int wv[3] = {wall.x, wall.y, wall.z};
             BoCell src{}, sw{};
             if (nb.find_source_switch(grid, gf, wv[gf.tanA], wv[gf.tanB],
