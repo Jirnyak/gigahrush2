@@ -8,7 +8,7 @@
 
 namespace giga::game {
 
-inline constexpr std::uint8_t kSoundCount = 26u;
+inline constexpr std::uint8_t kSoundCount = 25u;
 inline constexpr std::uint8_t kSoundPartialMax = 8u;
 inline constexpr std::uint8_t kSoundTakeMax = 12u;
 
@@ -33,7 +33,6 @@ enum class SoundRow : std::uint8_t {
     CrateOpen,
     BodyFall,
     CorpseSearch,
-    Carve,
     MagOut,
     MagIn,
     Bolt,
@@ -108,8 +107,6 @@ inline constexpr SoundDef kSoundDefs[kSoundCount] = {
     {"body_fall", 85.0f, 1600u, 6u, 0u, {}, 65.0f, 1.0f, 0.08f, 30.0f, 140u, 0.0f, 0.0f, 690.0f, 1u, {{1.0f, 0.26f, 45.0f}}},
     // body: ворошат одежду и сумку — обыск трупа и кража: оценка 40–55 дБА на 1 м
     {"corpse_search", 45.0f, 600u, 6u, 0u, {}, 65.0f, 1.0f, 0.04f, 30.0f, 140u, 0.0f, 0.0f, 0.0f, 1u, {{1.0f, 0.13f, 45.0f}}},
-    // explosion: вырез сферы консолью — подрыв меньше гранаты
-    {"carve", 140.0f, 2200u, 8u, 0u, {}, 80.0f, 0.44f, 0.28f, 180.0f, 550u, 0.0f, 0.0f, 0.0f, 1u, {{1.0f, 0.56f, 250.0f}}},
     // melee: магазин вынут — механика ствола по моменту окна (sound_cues.csv): оценка 55–75 дБА на 1 м
     {"mag_out", 65.0f, 600u, 2u, 0u, {}, 1100.0f, 1.0f, 0.036f, 6.0f, 50u, 0.0f, 0.0f, 0.0f, 3u, {{1.0f, 0.07f, 9.0f}, {2.76f, 0.06f, 5.0f}, {5.4f, 0.03f, 3.0f}}},
     // melee: магазин вставлен — глухой удар и защёлка: оценка 55–75 дБА на 1 м

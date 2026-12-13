@@ -7638,9 +7638,6 @@ int main(int argc, char** argv) {
                     g_carveT.sphereMs += carve_ms_since(ct0);
                     if (removed > 0) {
                         carve_settle(op.seed);
-                        game::noise_publish(noiseField, activeLayer,
-                                            vec3{op.x, op.y, op.z},
-                                            game::sound_noise(game::SoundRow::Carve), 0);
                         g_carveT.siteMs += carve_ms_since(ctSite);
                     }
 
