@@ -10,6 +10,7 @@
 #include "core/math.h"
 #include "game/noise.h"
 #include "game/room.h"
+#include "game/sound_tail.h"
 #include "world/level_stack.h"
 #include "world/macro_grid.h"
 #include "world/material_props.h"
@@ -141,6 +142,8 @@ struct SoundField {
     std::vector<std::uint16_t> dynamicNext;
     std::uint32_t dynamicCount = 0;
     std::uint32_t dynamicOverflow = 0;
+
+    NodeAcoustics acoustics;
 
     std::uint64_t epoch = 1;
     mutable std::unique_ptr<SoundSpreadCache> cache;

@@ -1887,4 +1887,99 @@ inline constexpr float kMatLossFactor[kMatCount] = {
     1.0000f   // 88 rubble_wallpaper
 };
 
+// ПОГЛОЩЕНИЕ ПОВЕРХНОСТИ (data/materials.csv `absorb_e3`): α на 500 Гц — доля
+// энергии, которую грань твёрдого атома не отражает; хвост зала по Сэбину
+// (RT60 = 0.161·V/Σ(S·α)). У газа и жидкости 0.
+inline constexpr float kMatAbsorb[kMatCount] = {
+    0.000f,  //  0 air
+    0.030f,  //  1 concrete
+    0.300f,  //  2 soil
+    0.000f,  //  3 water
+    0.030f,  //  4 slab_tan
+    0.040f,  //  5 door
+    0.030f,  //  6 hub_pad
+    0.030f,  //  7 plaster
+    0.070f,  //  8 parquet
+    0.050f,  //  9 shop_shutter
+    0.030f,  // 10 lino
+    0.050f,  // 11 factory_wall
+    0.040f,  // 12 tread
+    0.050f,  // 13 rust
+    0.500f,  // 14 rubble
+    0.030f,  // 15 pipe_metal
+    0.040f,  // 16 neon_tube
+    0.040f,  // 17 glass
+    0.000f,  // 18 toxic_gas
+    0.030f,  // 19 asphalt
+    0.040f,  // 20 door_steel
+    0.030f,  // 21 door_hermetic
+    0.000f,  // 22 urine
+    0.000f,  // 23 acid
+    0.000f,  // 24 smoke
+    0.000f,  // 25 blood
+    0.000f,  // 26 fire
+    0.000f,  // 27 fuel
+    0.030f,  // 28 tnt
+    0.100f,  // 29 wood
+    0.700f,  // 30 fabric
+    0.020f,  // 31 ceramic
+    0.030f,  // 32 plastic
+    0.040f,  // 33 tin
+    0.000f,  // 34 methane
+    0.000f,  // 35 alcohol
+    0.000f,  // 36 napalm
+    0.300f,  // 37 flesh
+    0.050f,  // 38 rubber
+    0.300f,  // 39 skin
+    0.030f,  // 40 brick
+    0.015f,  // 41 terrazzo
+    0.040f,  // 42 dirty_concrete
+    0.010f,  // 43 ceramic_tile
+    0.400f,  // 44 burlap
+    0.020f,  // 45 painted_concrete
+    0.080f,  // 46 painted_wood
+    0.050f,  // 47 rubber_floor
+    0.050f,  // 48 asbestos_slate
+    0.010f,  // 49 white_ceramic_tile
+    0.050f,  // 50 wallpaper
+    0.500f,  // 51 rubble_concrete
+    0.500f,  // 52 rubble_soil
+    0.500f,  // 53 rubble_slab_tan
+    0.500f,  // 54 rubble_door
+    0.500f,  // 55 rubble_hub_pad
+    0.500f,  // 56 rubble_plaster
+    0.500f,  // 57 rubble_parquet
+    0.500f,  // 58 rubble_shop_shutter
+    0.500f,  // 59 rubble_lino
+    0.500f,  // 60 rubble_factory_wall
+    0.500f,  // 61 rubble_tread
+    0.500f,  // 62 rubble_rust
+    0.500f,  // 63 rubble_pipe_metal
+    0.500f,  // 64 rubble_neon_tube
+    0.500f,  // 65 rubble_glass
+    0.500f,  // 66 rubble_asphalt
+    0.500f,  // 67 rubble_door_steel
+    0.500f,  // 68 rubble_door_hermetic
+    0.500f,  // 69 rubble_tnt
+    0.500f,  // 70 rubble_wood
+    0.700f,  // 71 rubble_fabric
+    0.500f,  // 72 rubble_ceramic
+    0.500f,  // 73 rubble_plastic
+    0.500f,  // 74 rubble_tin
+    0.500f,  // 75 rubble_flesh
+    0.500f,  // 76 rubble_rubber
+    0.500f,  // 77 rubble_skin
+    0.500f,  // 78 rubble_brick
+    0.500f,  // 79 rubble_terrazzo
+    0.500f,  // 80 rubble_dirty_concrete
+    0.500f,  // 81 rubble_ceramic_tile
+    0.500f,  // 82 rubble_burlap
+    0.500f,  // 83 rubble_painted_concrete
+    0.500f,  // 84 rubble_painted_wood
+    0.500f,  // 85 rubble_rubber_floor
+    0.500f,  // 86 rubble_asbestos_slate
+    0.500f,  // 87 rubble_white_ceramic_tile
+    0.500f   // 88 rubble_wallpaper
+};
+
 } // namespace giga

@@ -217,12 +217,17 @@ def main():
             "light_transparent": int(fnum(r, "light_transparent", i, 0, 1)),
             "sound_mps": fnum(r, "sound_mps", i, 100.0, 10000.0),
             "loss_e3": int(fnum(r, "loss_e3", i, 0, 1000)),
+            "absorb_e3": int(fnum(r, "absorb_e3", i, 0, 1000)),
             "note": r["note"],
         })
         # η — затухание изгибной волны стены; у газа и жидкости изгиба нет
         if (mats[-1]["loss_e3"] > 0) != (r["phase"].strip() == "solid"):
             die("row %d (%s): loss_e3 > 0 exactly for phase=solid (a fluid has no "
                 "bending wave to damp)" % (i, r["name"]))
+        # α — доля энергии, которую поверхность не отражает; у газа и жидкости нет грани
+        if (mats[-1]["absorb_e3"] > 0) != (r["phase"].strip() == "solid"):
+            die("row %d (%s): absorb_e3 > 0 exactly for phase=solid (the acoustic "
+                "surface is the face of a solid atom)" % (i, r["name"]))
         dmgChTok = (r.get("dmg_channel") or "").strip().upper()
         if not dmgChTok:
             dmgCh = NO_CHANNEL
@@ -603,11 +608,18 @@ inline constexpr float kMatSoundMpsMax = %(sound_mps_max)s;
 inline constexpr float kMatLossFactor[kMatCount] = {
 %(loss_factor)s};
 
+// ПОГЛОЩЕНИЕ ПОВЕРХНОСТИ (data/materials.csv `absorb_e3`): α на 500 Гц — доля
+// энергии, которую грань твёрдого атома не отражает; хвост зала по Сэбину
+// (RT60 = 0.161·V/Σ(S·α)). У газа и жидкости 0.
+inline constexpr float kMatAbsorb[kMatCount] = {
+%(absorb)s};
+
 } // namespace giga
 """ % {
             "sound_mps": elements(mats, ["%.1ff" % m["sound_mps"] for m in mats], names),
             "sound_mps_max": "%.1ff" % max(m["sound_mps"] for m in mats),
             "loss_factor": elements(mats, ["%.4ff" % (m["loss_e3"] / 1000.0) for m in mats], names),
+            "absorb": elements(mats, ["%.3ff" % (m["absorb_e3"] / 1000.0) for m in mats], names),
             "phase": elements(mats, ["%d" % PHASE[m["phase"]] for m in mats], names),
             "flow": elements(mats, ["%.3ff" % m["flow"] for m in mats], names),
             "diffusion": elements(mats, ["%.3ff" % m["diffusion"] for m in mats], names),

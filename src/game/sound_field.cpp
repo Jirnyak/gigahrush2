@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <limits>
+#include <vector>
 
 #include "core/wrap.h"
 #include "world/clearance.h"
@@ -828,6 +830,34 @@ bool add_dynamic_portal(SoundField& sf, const SoundPortal& p) noexcept {
     return true;
 }
 
+float quantile(std::vector<float>& v, float q) {
+    if (v.empty()) return 0.0f;
+    const std::size_t k = static_cast<std::size_t>(q * static_cast<float>(v.size() - 1u));
+    std::nth_element(v.begin(), v.begin() + static_cast<std::ptrdiff_t>(k), v.end());
+    return v[k];
+}
+
+void report_node_tails(const SoundField& sf, std::uint32_t orphans, float bakeMs) {
+    const NodeAcoustics& a = sf.acoustics;
+    std::vector<float> v[2], alpha[2], open[2];
+    for (std::size_t i = 0; i < sf.nodes.size() && i < a.airM3.size(); ++i) {
+        const int k = sf.nodes[i].roomId != kNoRoom ? 0 : 1;
+        const float bound = a.wallM2[i] + a.openM2[i];
+        v[k].push_back(a.airM3[i]);
+        alpha[k].push_back(a.wallM2[i] > 0.0f ? a.wallAbsorbM2[i] / a.wallM2[i] : 0.0f);
+        open[k].push_back(bound > 0.0f ? a.openM2[i] / bound : 0.0f);
+    }
+    const std::size_t rooms = v[0].size(), others = v[1].size();
+    std::fprintf(stderr,
+                 "[хвост] узлов %zu; комнат %zu: V %.0f м³, α стен %.3f, доля проёмов "
+                 "%.2f / %.2f (50/90 %%); прочих %zu: V %.0f м³, α стен %.3f, доля проёмов "
+                 "%.2f; воздух без узла %u клеток; %.1f мс\n",
+                 sf.nodes.size(), rooms, quantile(v[0], 0.5f), quantile(alpha[0], 0.5f),
+                 quantile(open[0], 0.5f), quantile(open[0], 0.9f), others,
+                 quantile(v[1], 0.5f), quantile(alpha[1], 0.5f), quantile(open[1], 0.5f),
+                 orphans, bakeMs);
+}
+
 } // namespace
 
 SoundField::SoundField() = default;
@@ -850,7 +880,7 @@ std::size_t SoundField::bytes() const noexcept {
            dynamicTo.capacity() * sizeof(std::uint16_t) +
            dynamicPortalIdx.capacity() * sizeof(std::uint16_t) +
            dynamicNext.capacity() * sizeof(std::uint16_t) +
-           (cache ? cache->bytes() : 0u);
+           acoustics.bytes() + (cache ? cache->bytes() : 0u);
 }
 
 float sound_free_range_m(float sourceDb) noexcept {
@@ -1118,6 +1148,7 @@ void bake_sound_field(const FloorRooms& fr, const ClearanceField& clear,
     out.binPortalIndices.clear();
     out.dynamicCount = 0;
     out.dynamicOverflow = 0;
+    out.acoustics = NodeAcoustics{};
     ++out.epoch;
 
     if (!clear.built() || grid.masks().size() != kMacroCells) {
@@ -1517,6 +1548,20 @@ void bake_sound_field(const FloorRooms& fr, const ClearanceField& clear,
 
     if (!out.cache) out.cache = std::make_unique<SoundSpreadCache>();
     out.cache->init(N, out.edges.size() + kSoundDynamicPortalCap * 2u);
+
+    if (stop()) return;
+    const auto tTail = std::chrono::steady_clock::now();
+    bake_node_acoustics(grid, subMat, out.cellNode.data(), N, out.acoustics);
+    for (const SoundPortal& p : out.portals) {
+        out.acoustics.openM2[p.nodeA] += p.areaM2 * p.openRatio;
+        out.acoustics.openM2[p.nodeB] += p.areaM2 * p.openRatio;
+    }
+    std::uint32_t orphans = 0;
+    for (std::size_t ci = 0; ci < kMacroCells; ++ci)
+        if (out.cellNode[ci] == kNoSoundNode && !masks[ci].full()) ++orphans;
+    report_node_tails(out, orphans, std::chrono::duration<float, std::milli>(
+                               std::chrono::steady_clock::now() - tTail)
+                               .count());
 }
 
 std::size_t sound_field_sync_doors(SoundField& sf, const MacroGrid& grid,
