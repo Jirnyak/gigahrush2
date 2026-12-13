@@ -77,33 +77,14 @@
 #include "render/voxel_mirror.h"
 #include "sim/controller.h"
 #include "world/medium.h"
+#include "app/app_fmt.h"
 #include "world/world.h"
 
 namespace giga::app {
 
-namespace {
-
-void append_fmt(char* buf, std::size_t cap, std::size_t& at, const char* fmt, ...) {
-    if (!buf || cap == 0 || at + 1 >= cap) return;
-    va_list ap;
-    va_start(ap, fmt);
-    const int n = std::vsnprintf(buf + at, cap - at, fmt, ap);
-    va_end(ap);
-    if (n <= 0) return;
-    const std::size_t rem = cap - 1 - at;
-    at += static_cast<std::size_t>(n) < rem ? static_cast<std::size_t>(n) : rem;
-}
-
-const char* bind_key_name(const game::KeybindTable& binds, const char* action) {
-    const game::KeyBind* kb = binds.find(action);
-    const char* name =
-        kb ? SDL_GetScancodeName(static_cast<SDL_Scancode>(kb->scancode)) : "";
-    return (name && *name) ? name : "?";
-}
-
-void sync_mouse_capture(GameUiDispatchCtx& ctx, bool on) {
-    ctx.input.set_mouselook(on);
-    if (ctx.window) SDL_SetWindowRelativeMouseMode(ctx.window, on);
+void sync_mouse_capture(InputState& input, SDL_Window* window, bool on) {
+    input.set_mouselook(on);
+    if (window) SDL_SetWindowRelativeMouseMode(window, on);
 }
 
 std::int32_t camera_account(const Registry& reg, const game::NpcPool& pool,
@@ -131,6 +112,19 @@ std::uint8_t lift_cabin_coord(const game::FloorStreamer& streamer,
         game::lift_entrance(sp->kind, floorNo, hub,
                             streamer.floor_seed_of(registry, floorNo))
             .h);
+}
+
+namespace {
+
+const char* bind_key_name(const game::KeybindTable& binds, const char* action) {
+    const game::KeyBind* kb = binds.find(action);
+    const char* name =
+        kb ? SDL_GetScancodeName(static_cast<SDL_Scancode>(kb->scancode)) : "";
+    return (name && *name) ? name : "?";
+}
+
+void sync_mouse_capture(GameUiDispatchCtx& ctx, bool on) {
+    giga::app::sync_mouse_capture(ctx.input, ctx.window, on);
 }
 
 BloknetLiveSnap make_bloknet_snap(const GameUiDispatchCtx& ctx) {

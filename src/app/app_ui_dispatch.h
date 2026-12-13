@@ -215,4 +215,13 @@ void draw_loading_frame(gpu::VulkanRenderer& renderer, gpu::ImGuiLayer& hud,
 
 void draw_game_ui_dispatch(GameUiDispatchCtx& ctx);
 
+void sync_mouse_capture(InputState& input, SDL_Window* window, bool on);
+std::int32_t camera_account(const Registry& reg, const game::NpcPool& pool,
+                            Entity player);
+game::InteractId craft_station_under_aim(const Registry& reg,
+                                         const game::Focus& focus);
+std::uint8_t lift_cabin_coord(const game::FloorStreamer& streamer,
+                              const game::FloorRegistry& registry, int floorNo,
+                              int hub);
+
 }

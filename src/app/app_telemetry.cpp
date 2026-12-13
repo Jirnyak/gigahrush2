@@ -1,4 +1,5 @@
 #include "app/app_telemetry.h"
+#include "app/app_fmt.h"
 
 #include <SDL3/SDL.h>
 
@@ -50,17 +51,6 @@
 namespace giga::app {
 
 namespace {
-
-void append_fmt(char* buf, std::size_t cap, std::size_t& at, const char* fmt, ...) {
-    if (!buf || cap == 0 || at + 1 >= cap) return;
-    va_list ap;
-    va_start(ap, fmt);
-    const int n = std::vsnprintf(buf + at, cap - at, fmt, ap);
-    va_end(ap);
-    if (n <= 0) return;
-    const std::size_t rem = cap - 1 - at;
-    at += static_cast<std::size_t>(n) < rem ? static_cast<std::size_t>(n) : rem;
-}
 
 }
 
@@ -115,6 +105,7 @@ void telemetry_frame_step(TelemetryState& st, const FrameTelemetryCtx& ctx) {
             static_cast<double>(gt.pass_ms_max(gpu::GpuPass::Hud)),
             gt.dropped());
 
+        // Разбор — до сброса меток в блоке [prof] ниже: только здесь он принадлежит провалившемуся кадру
         if (!prof.profOn) {
             std::fprintf(stderr,
                          "[hitch-cpu] разбор недоступен — нужен "
@@ -1024,6 +1015,7 @@ void telemetry_shot_pre_action_report(const AppProfState& prof,
                                       const InputState& input, int currentFloor,
                                       bool vrMode, bool audioOpen) {
     if (renderer.timer.supported()) {
+        // На тайлере (Apple) фрагменты исполняются на vkCmdEndRenderPass: скобки внутри пасса меряют пустоту
         constexpr bool kTiler =
 #ifdef __APPLE__
             true;

@@ -649,11 +649,8 @@ int main(int argc, char** argv) {
     game::FloorRooms& floorRooms = reg.ctx().emplace<game::FloorRooms>();
     game::NetworkTopology floorNetwork;
     game::Focus g_focus;            // цель под прицелом этого кадра ([focus.h])
-    auto craft_station_under_aim = [&]() -> game::InteractId {
-        if (g_focus.what == game::Focus::What::Entity)
-            if (const auto* ia = reg.try_get<game::Interactable>(g_focus.entity))
-                return game::interact_craft_station(ia->row);
-        return game::kNoInteract;
+    auto craft_station_under_aim = [&]() {
+        return giga::app::craft_station_under_aim(reg, g_focus);
     };
     auto dress_lift_portals = [&](LayerId nl) {
         const game::FloorSpec* sp = spec_for_floor(currentFloor);
@@ -896,9 +893,8 @@ int main(int argc, char** argv) {
     int needsHpLost = 0;
     game::RunLedger& ledger = runState.ledger;
     game::record_floor(ledger, currentFloor);
-    auto camera_account = [&]() -> std::int32_t {
-        const auto* nr = reg.valid(player) ? reg.try_get<game::NpcRef>(player) : nullptr;
-        return nr != nullptr && pool.valid(nr->id) ? pool.account(nr->id) : 0;
+    auto camera_account = [&]() {
+        return giga::app::camera_account(reg, pool, player);
     };
     bool saveWanted = false;
     bool loadWanted = false;
@@ -922,8 +918,7 @@ int main(int argc, char** argv) {
         SDL_SetWindowRelativeMouseMode(window, false);
     }
     auto sync_mouse_capture = [&](bool on) {
-        input.set_mouselook(on);
-        SDL_SetWindowRelativeMouseMode(window, on);
+        giga::app::sync_mouse_capture(input, window, on);
     };
     auto menu_start_playing = [&]() {
         shell.screen = AppScreen::Playing;
@@ -1520,13 +1515,8 @@ int main(int argc, char** argv) {
     int liftDst = 0;
     int liftHub = -1;
     std::uint64_t liftT0 = 0; // сим-тик старта: строка [lift] ride + иллюзия
-    auto lift_cabin_coord = [&](int floorNo, int hub) -> std::uint8_t {
-        const game::FloorSpec* sp = spec_for_floor(floorNo);
-        if (hub < 0 || sp == nullptr) return game::kArrivalCoord;
-        return static_cast<std::uint8_t>(
-            game::lift_entrance(sp->kind, floorNo, hub,
-                                streamer.floor_seed_of(registry, floorNo))
-                .h);
+    auto lift_cabin_coord = [&](int floorNo, int hub) {
+        return giga::app::lift_cabin_coord(streamer, registry, floorNo, hub);
     };
     // порядок — ловушка: этаж отправления пишется после ухода груза кабины и до переобъявления комнат, назначение готовится до прибытия груза
     auto lift_swap = [&](int dst, int hub) -> game::RideResult {
@@ -6429,36 +6419,133 @@ int main(int argc, char** argv) {
                 decltype(draw_settings_page)& drawSettings;
             } uiCb{refresh_console_ctx, start_lift_ride, draw_settings_page};
             giga::app::GameUiDispatchCtx uiCtx{
-                reg, pool, stack, player, activeLayer, currentFloor,
-                currentSpec, simTick, frameDt, fbw, fbh, cubeMs, bodyMs,
-                kBuildKind, stereoFrame, showHud, shell, introFx, input,
-                window, running, renderer, voxelMirror, propPass, cullPass,
-                verletPass, dripEmitters, streamer, registry, nav, doors,
-                floorRooms, g_focus, samosbor, samosborCycles, samosborDamage,
-                needs, needsHpLost, meleeHits, deaths, kills, heardMobs,
-                ledger, containerTake, crafting, crafted, scrapped,
-                recipesLearned, macroSim, macroStats, relTick, chron, aiTick,
-                placeTick, noiseField, binds, rebindCapture, condView, bus,
-                g_itemInstances, g_desires, fastTravel, console, consoleCtx,
-                showConsole, consoleFocus, consoleInput, sizeof consoleInput,
-                consoleLog, consoleHistory, consoleHistPos, s_bloknetToggle,
-                showBloknet, bloknetUi, terminalTab, invUi, lootEntity,
-                lootIsCorpse, lootIsBarter, convNpc, convEntity, convLine,
-                sizeof convLine, convState, convAnswerWanted, convUi,
-                speechMem, journalRows, barterOffer, dealLine, sizeof dealLine,
-                tellerEntity, deedNote, deedNoteAt, rumourLine, speechLine,
-                speechSit, saveLine, saveLineAt, elevDiagLine, elevDiagAt,
-                pendingTeleport, pendingLandHub, useItemWanted,
-                pendingCraftReq, pendingBarter, pendingRepairSlot,
-                pendingRepairStation, pendingTeller, floorIo.saveSlot,
-                loadWanted, newRunWanted, newRunWipeSlot, newRunEnterPlaying,
-                newRunRetargetIntro, pauseMenuReturnWanted, introBlink, &uiCb,
-                [](void* u) { static_cast<UiDispatchCb*>(u)->refreshConsole(); },
-                [](void* u, int dst, int hub, bool deferFallback) -> bool {
-                    return static_cast<UiDispatchCb*>(u)->startLift(
-                        dst, hub, deferFallback);
-                },
-                [](void* u) { static_cast<UiDispatchCb*>(u)->drawSettings(); }};
+                .reg = reg,
+                .pool = pool,
+                .stack = stack,
+                .player = player,
+                .activeLayer = activeLayer,
+                .currentFloor = currentFloor,
+                .currentSpec = currentSpec,
+                .simTick = simTick,
+                .frameDt = frameDt,
+                .fbw = fbw,
+                .fbh = fbh,
+                .cubeMs = cubeMs,
+                .bodyMs = bodyMs,
+                .buildKind = kBuildKind,
+                .stereoFrame = stereoFrame,
+                .showHud = showHud,
+                .shell = shell,
+                .introFx = introFx,
+                .input = input,
+                .window = window,
+                .running = running,
+                .renderer = renderer,
+                .voxelMirror = voxelMirror,
+                .propPass = propPass,
+                .cullPass = cullPass,
+                .verletPass = verletPass,
+                .dripEmitters = dripEmitters,
+                .streamer = streamer,
+                .registry = registry,
+                .nav = nav,
+                .doors = doors,
+                .floorRooms = floorRooms,
+                .focus = g_focus,
+                .samosbor = samosbor,
+                .samosborCycles = samosborCycles,
+                .samosborDamage = samosborDamage,
+                .needs = needs,
+                .needsHpLost = needsHpLost,
+                .meleeHits = meleeHits,
+                .deaths = deaths,
+                .kills = kills,
+                .heardMobs = heardMobs,
+                .ledger = ledger,
+                .containerTake = containerTake,
+                .crafting = crafting,
+                .crafted = crafted,
+                .scrapped = scrapped,
+                .recipesLearned = recipesLearned,
+                .macroSim = macroSim,
+                .macroStats = macroStats,
+                .relTick = relTick,
+                .chron = chron,
+                .aiTick = aiTick,
+                .placeTick = placeTick,
+                .noiseField = noiseField,
+                .binds = binds,
+                .rebindCapture = rebindCapture,
+                .condView = condView,
+                .bus = bus,
+                .itemInstances = g_itemInstances,
+                .desires = g_desires,
+                .fastTravel = fastTravel,
+                .console = console,
+                .consoleCtx = consoleCtx,
+                .showConsole = showConsole,
+                .consoleFocus = consoleFocus,
+                .consoleInput = consoleInput,
+                .consoleInputCap = sizeof consoleInput,
+                .consoleLog = consoleLog,
+                .consoleHistory = consoleHistory,
+                .consoleHistPos = consoleHistPos,
+                .bloknetToggle = s_bloknetToggle,
+                .showBloknet = showBloknet,
+                .bloknetUi = bloknetUi,
+                .terminalTab = terminalTab,
+                .invUi = invUi,
+                .lootEntity = lootEntity,
+                .lootIsCorpse = lootIsCorpse,
+                .lootIsBarter = lootIsBarter,
+                .convNpc = convNpc,
+                .convEntity = convEntity,
+                .convLine = convLine,
+                .convLineCap = sizeof convLine,
+                .convState = convState,
+                .convAnswerWanted = convAnswerWanted,
+                .convUi = convUi,
+                .speechMem = speechMem,
+                .journalRows = journalRows,
+                .barterOffer = barterOffer,
+                .dealLine = dealLine,
+                .dealLineCap = sizeof dealLine,
+                .tellerEntity = tellerEntity,
+                .deedNote = deedNote,
+                .deedNoteAt = deedNoteAt,
+                .rumourLine = rumourLine,
+                .speechLine = speechLine,
+                .speechSit = speechSit,
+                .saveLine = saveLine,
+                .saveLineAt = saveLineAt,
+                .elevDiagLine = elevDiagLine,
+                .elevDiagAt = elevDiagAt,
+                .pendingTeleport = pendingTeleport,
+                .pendingLandHub = pendingLandHub,
+                .useItemWanted = useItemWanted,
+                .pendingCraftReq = pendingCraftReq,
+                .pendingBarter = pendingBarter,
+                .pendingRepairSlot = pendingRepairSlot,
+                .pendingRepairStation = pendingRepairStation,
+                .pendingTeller = pendingTeller,
+                .saveSlot = floorIo.saveSlot,
+                .loadWanted = loadWanted,
+                .newRunWanted = newRunWanted,
+                .newRunWipeSlot = newRunWipeSlot,
+                .newRunEnterPlaying = newRunEnterPlaying,
+                .newRunRetargetIntro = newRunRetargetIntro,
+                .pauseMenuReturnWanted = pauseMenuReturnWanted,
+                .introBlink = introBlink,
+                .cbUser = &uiCb,
+                .refreshConsoleCtx =
+                    [](void* u) { static_cast<UiDispatchCb*>(u)->refreshConsole(); },
+                .startLiftRide =
+                    [](void* u, int dst, int hub, bool deferFallback) -> bool {
+                        return static_cast<UiDispatchCb*>(u)->startLift(
+                            dst, hub, deferFallback);
+                    },
+                .drawSettingsPage =
+                    [](void* u) { static_cast<UiDispatchCb*>(u)->drawSettings(); }};
             giga::app::draw_game_ui_dispatch(uiCtx);
         }
 

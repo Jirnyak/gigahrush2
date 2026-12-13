@@ -66,6 +66,7 @@ enum ProfSlot : std::uint32_t {
     kProfFocus,
     kProfWitness,
     kProfNav,
+    // Этот и big_debt мерятся внутри while(simAccum): `tick` их уже включает, к кадру не прибавлять
     kProfBigJudge,
     kProfBigDebt,
     kProfCount
