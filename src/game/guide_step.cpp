@@ -61,6 +61,7 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         if (p.quitRanks == 0 || p.quitZone != here) {
             p.quitZone = here;
             p.quitRanks = 0;
+            p.exit = kNoRoom;
         }
         p.quitRanks |= steer_rank_bit(rank);
     };
@@ -101,8 +102,10 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         // Отказ снимает писатель, не читатель: иначе возврат в ту же зону воскресил бы старый отказ
         if (SteerProgress* p = reg.try_get<SteerProgress>(e);
             p != nullptr && p->quitRanks != 0 &&
-            steer_zone_at(zones, tr.pos) != p->quitZone)
+            steer_zone_at(zones, tr.pos) != p->quitZone) {
             p->quitRanks = 0;
+            p->exit = kNoRoom;
+        }
         if (s.target.kind == TargetKind::Hold) {
             watch_off(e);
             steer_stop(gf, vel);

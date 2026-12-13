@@ -114,7 +114,7 @@ bool steer_pursue(const Registry& reg, Entity e, const ZoneNav* zones,
     return true;
 }
 
-RoomId steer_exit_toward(const Registry& reg, Entity e, const ZoneNav& zones,
+RoomId steer_exit_toward(Registry& reg, Entity e, const ZoneNav& zones,
                          const GravityFrame& gf, const SteerGround& ground,
                          const vec3& pos, RoomId from, const vec3& want) {
     if (!zones.graph.built() || from == kNoRoom) return kNoRoom;
@@ -125,6 +125,8 @@ RoomId steer_exit_toward(const Registry& reg, Entity e, const ZoneNav& zones,
     const int cz = cell_of_metres(pos.z);
     const vec3 half = steer_body_half(reg, e);
     const bool climbs = steer_climbs(reg, e);
+    SteerProgress* prog = reg.try_get<SteerProgress>(e);
+    const RoomId held = prog != nullptr && prog->quitZone == from ? prog->exit : kNoRoom;
     RoomId best = kNoRoom;
     float bestDot = 0.0f;
     for (const RoomId* n = zones.graph.begin(idx); n != zones.graph.end(idx); ++n) {
@@ -132,12 +134,14 @@ RoomId steer_exit_toward(const Registry& reg, Entity e, const ZoneNav& zones,
         const SteerStep st = steer_to_zone(zones, gf, ground, pos, half, cx, cy,
                                            cz, from, *n, climbs);
         if (st.fail != SteerFail::None) continue;
+        if (*n == held) return held;
         const float d = dot(st.dir, want);
         if (best == kNoRoom || d > bestDot) {
             best = *n;
             bestDot = d;
         }
     }
+    if (prog != nullptr) prog->exit = best;
     return best;
 }
 

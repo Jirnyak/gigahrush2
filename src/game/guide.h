@@ -152,6 +152,7 @@ struct SteerProgress {
     SteerRank rank = SteerRank::None;  // ранг пеленга; None при kNoRoom — не меряется
     RoomId quitZone = kNoRoom;   // зона, где тело упёрлось (ключ отказа)
     std::uint8_t quitRanks = 0;  // маска рангов, чью цель дозор бросил в этой зоне
+    RoomId exit = kNoRoom;
 };
 GIGA_ROW(giga::game::SteerProgress);
 
@@ -216,7 +217,7 @@ bool steer_pursue(const Registry& reg, Entity e, const ZoneNav* zones,
                   const vec3& pos, const vec3& toTarget, const vec3& bearing,
                   float speed, SteerRank rank, Target& out);
 
-RoomId steer_exit_toward(const Registry& reg, Entity e, const ZoneNav& zones,
+RoomId steer_exit_toward(Registry& reg, Entity e, const ZoneNav& zones,
                          const GravityFrame& gf, const SteerGround& ground,
                          const vec3& pos, RoomId from, const vec3& want);
 
