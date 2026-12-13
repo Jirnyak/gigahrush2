@@ -39,7 +39,7 @@ class EventBus; // spawn_prop_records публикует PropDetached (зако�
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 49u;
+inline constexpr std::uint32_t kSaveVersion = 50u;
 
 std::size_t item_dict_wire_bytes();
 
@@ -118,7 +118,7 @@ inline constexpr std::size_t kClockWire = 8; // simTick u64
 inline constexpr std::size_t kSaveFixedWire =
     kClockWire + kLedgerWire + kPlayerWire + kCraftingWire +
     kCombatSaveWire + kEffectWire + kSamosborWire + kFastTravelWire;
-static_assert(kSaveFixedWire == 714 + kCraftingWire + kEffectWire,
+static_assert(kSaveFixedWire == 718 + kCraftingWire + kEffectWire,
               "kSaveFixedWire поехал — сверь слагаемые выше и бампни "
               "kSaveVersion в той же правке");
 

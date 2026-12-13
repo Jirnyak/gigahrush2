@@ -633,9 +633,9 @@ static void test_elevator() {
     reg.emplace<RideWitness>(p, RideWitness{0xC0FFEEu});
     {
         Equipped& eq = reg.get_or_emplace<Equipped>(p);
-        eq.at[slot_row(EquipSlot::Weapon)] = 3;
-        eq.at[slot_row(EquipSlot::Tool)] = 5;
-        eq.at[slot_row(EquipSlot::Armor)] = 7;
+        eq.at[slot_row(hand_slot(false))] = 3;
+        eq.at[slot_row(hand_slot(true))] = 5;
+        eq.at[slot_row(kTorsoSlot)] = 7;
     }
     auto membership = [&](Entity e) {
         std::vector<entt::id_type> ids;
@@ -656,9 +656,9 @@ static void test_elevator() {
     CHECK(reg.valid(p));
     CHECK(membership(p) == bodyBefore); // ни один компонент не пропал и не вырос
     CHECK(reg.all_of<RideWitness>(p) && reg.get<RideWitness>(p).v == 0xC0FFEEu);
-    CHECK(equip_cell(reg.get<Equipped>(p), EquipSlot::Weapon) == 3 &&
-          equip_cell(reg.get<Equipped>(p), EquipSlot::Tool) == 5 &&
-          equip_cell(reg.get<Equipped>(p), EquipSlot::Armor) == 7);
+    CHECK(equip_cell(reg.get<Equipped>(p), hand_slot(false)) == 3 &&
+          equip_cell(reg.get<Equipped>(p), hand_slot(true)) == 5 &&
+          equip_cell(reg.get<Equipped>(p), kTorsoSlot) == 7);
     p = up.player;
     CHECK(reg.get<NpcRef>(p).id == id);       // it is the very same record
     CHECK(reg.get<Transform>(p).layer == l1); // now on the destination layer
@@ -1980,7 +1980,7 @@ static void test_item_table() {
 
         CHECK_LOOP(badItem, item_name(id) != nullptr && item_name(id)[0] != '\0');
         CHECK_LOOP(badItem, d.category < static_cast<std::uint8_t>(ItemCategory::Count));
-        CHECK_LOOP(badItem, d.equipSlot < static_cast<std::uint8_t>(EquipSlot::Count));
+        CHECK_LOOP(badItem, d.equipRole <= kNoEquipRole);
         CHECK_LOOP(badItem, d.useAction <= kActionCount);
         CHECK_LOOP(badItem, d.stackMax >= 1);
         CHECK_LOOP(badItem, d.value >= 0 && d.value <= 500000);
@@ -3352,7 +3352,7 @@ static void test_grenade() {
             CHECK(!acting_busy(reg.get<Acting>(me), ActSlot::HandL, 40u));
             CHECK(break_action(reg.get<Acting>(me), ActSlot::HandR,
                                kBreakHand, 40u).broken);
-            unequip_slot(teq, EquipSlot::Tool);
+            unequip_slot(teq, hand_slot(true));
             // Улетевший ПКМ-заряд рвётся вдали от стенда — дальнейшие пины
             // (flying == 1 и т.д.) считают только следующий бросок.
             for (auto e : reg.view<const ChargeArmed>()) reg.destroy(e);

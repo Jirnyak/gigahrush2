@@ -10,8 +10,7 @@ bool equip_to(const Inventory& inv, Equipped& eq, std::uint8_t slotIdx, EquipSlo
     if (!equip_slot_valid(slot) || slotIdx >= kInvSlots) return false;
     const ItemSlot& s = inv.slots[slotIdx];
     if (s.item == kInvalidItem || s.count == 0 || !item_valid(s.item)) return false;
-    if (!slots_share_anchor(slot, static_cast<EquipSlot>(item_def(s.item).equipSlot)))
-        return false;
+    if (slot_role(slot) != item_def(s.item).equipRole) return false;
     const std::size_t row = slot_row(slot);
     // ячейку цели не снимать: повтор того же слота (ИИ раз в 2 с) не трогает выключатель
     for (std::size_t r = 0; r < kEquipSlotCount; ++r)
@@ -25,7 +24,7 @@ bool equip_item(const Inventory& inv, Equipped& eq, std::uint8_t slotIdx) {
     if (slotIdx >= kInvSlots) return false;
     const ItemSlot& s = inv.slots[slotIdx];
     if (s.item == kInvalidItem || s.count == 0 || !item_valid(s.item)) return false;
-    return equip_to(inv, eq, slotIdx, static_cast<EquipSlot>(item_def(s.item).equipSlot));
+    return equip_to(inv, eq, slotIdx, role_slot(item_def(s.item).equipRole));
 }
 
 bool unequip_slot(Equipped& eq, EquipSlot slot) {
@@ -39,8 +38,7 @@ int equipped_index(const Inventory& inv, const Equipped& eq, EquipSlot slot) {
     if (cell >= kInvSlots) return -1;
     const ItemSlot& s = inv.slots[cell];
     if (s.item == kInvalidItem || s.count == 0 || !item_valid(s.item)) return -1;
-    if (!slots_share_anchor(slot, static_cast<EquipSlot>(item_def(s.item).equipSlot)))
-        return -1;
+    if (slot_role(slot) != item_def(s.item).equipRole) return -1;
     return static_cast<int>(cell);
 }
 

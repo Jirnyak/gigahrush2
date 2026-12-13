@@ -30,7 +30,7 @@ std::uint64_t roll_weight(const LootQuery& q, ItemId id, std::int32_t left) {
                                 ? d.category
                                 : 0u;
     std::uint64_t w = static_cast<std::uint64_t>(d.spawnWeight) * q.catPct[cat];
-    if (static_cast<EquipSlot>(d.equipSlot) != EquipSlot::None &&
+    if (d.equipRole != kNoEquipRole &&
         static_cast<ItemCategory>(d.category) != ItemCategory::Weapon)
         w = w * q.wearPct / 100u;
     return w;

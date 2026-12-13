@@ -781,9 +781,9 @@ void ai_equip_step(Registry& reg, const NpcPool& pool, LayerId layer,
             }
         }
         if (bestIdx >= 0)
-            equip_item(inv, eq, static_cast<std::uint8_t>(bestIdx));
+            equip_hand(inv, eq, static_cast<std::uint8_t>(bestIdx), false);
         else
-            unequip_slot(eq, EquipSlot::Weapon);
+            unequip_slot(eq, hand_slot(false));
 
         // ARMOUR: best total resistance, the sum sync_armour integrates.
         int bestArm = -1;
@@ -792,7 +792,7 @@ void ai_equip_step(Registry& reg, const NpcPool& pool, LayerId layer,
             const ItemSlot& s = inv.slots[i];
             if (s.item == kInvalidItem || s.count == 0 || !item_valid(s.item)) continue;
             const ItemDef& d = item_def(s.item);
-            if (d.equipSlot != static_cast<std::uint8_t>(EquipSlot::Armor)) continue;
+            if (d.equipRole != FormRole::Torso) continue;
             int sum = 0;
             for (std::size_t c = 0; c < kItemResistChannels; ++c) sum += d.resist[c];
             if (sum > bestSum) { bestSum = sum; bestArm = i; }
@@ -800,7 +800,7 @@ void ai_equip_step(Registry& reg, const NpcPool& pool, LayerId layer,
         if (bestArm >= 0)
             equip_item(inv, eq, static_cast<std::uint8_t>(bestArm));
         else
-            unequip_slot(eq, EquipSlot::Armor);
+            unequip_slot(eq, kTorsoSlot);
         {
             int bestThr = -1;
             float bestThrScore = 0.0f;
@@ -820,7 +820,7 @@ void ai_equip_step(Registry& reg, const NpcPool& pool, LayerId layer,
             if (bestThr >= 0)
                 equip_hand(inv, eq, static_cast<std::uint8_t>(bestThr), true);
             else
-                unequip_slot(eq, EquipSlot::Tool); // адрес ПКМ-руки
+                unequip_slot(eq, hand_slot(true));
         }
 
         sync_armour(reg, pool, e);

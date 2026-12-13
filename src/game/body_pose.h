@@ -6,7 +6,7 @@
 #include "core/math.h"
 #include "ecs/registry.h"
 #include "game/action.h"
-#include "game/equip_slot_table.h"
+#include "game/equip_slot.h"
 #include "game/prop_form_table.h"
 #include "world/gravity.h"
 #include "world/level_stack.h"

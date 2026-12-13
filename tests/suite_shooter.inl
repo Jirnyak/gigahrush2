@@ -164,7 +164,7 @@ void loot_law_spends_honestly() {
         for (const ItemSlot& sl : inv.slots) {
             if (!item_valid(sl.item) || sl.count == 0) continue;
             const ItemDef& d = item_def(sl.item);
-            if (static_cast<EquipSlot>(d.equipSlot) != EquipSlot::None &&
+            if (d.equipRole != kNoEquipRole &&
                 static_cast<ItemCategory>(d.category) != ItemCategory::Weapon)
                 ++wearable;
         }
@@ -318,7 +318,7 @@ void picked_up_item_lands_in_the_bag_not_the_hand() {
     for (const ItemId i : item_rows()) {
         if (lamp == kInvalidItem && item_lights(i)) lamp = i;
         if (vest == kInvalidItem &&
-            item_def(i).equipSlot == static_cast<std::uint8_t>(EquipSlot::Armor))
+            item_def(i).equipRole == FormRole::Torso)
             vest = i;
     }
     CHECK(lamp != kInvalidItem && vest != kInvalidItem);
@@ -343,7 +343,7 @@ void picked_up_item_lands_in_the_bag_not_the_hand() {
     // Живое решение проход не трогает — ни руку, ни броню.
     CHECK(equip_forget_step(reg, pool) == 0u);
     CHECK(equipped_hand(inv, eq, true) == lamp);
-    CHECK(equipped_item(inv, eq, EquipSlot::Armor) == vest);
+    CHECK(equipped_item(inv, eq, kTorsoSlot) == vest);
 
     // Бросить фонарь и отдать броню: клетки 0 и 1 пустеют.
     const Entity drop = spawn_pickup(reg, layer, vec3{40.0f, 40.0f, 40.0f},
@@ -352,7 +352,7 @@ void picked_up_item_lands_in_the_bag_not_the_hand() {
     inv.slots[1] = ItemSlot{};
     CHECK(equip_forget_step(reg, pool) == 1u);  // тик: одно тело забыло
     CHECK(equip_cell(eq, hand_slot(true)) == kEquipNone &&
-          equip_cell(eq, EquipSlot::Armor) == kEquipNone);
+          equip_cell(eq, kTorsoSlot) == kEquipNone);
 
     const PickupTakeResult got = pickup_take(reg, pool, bus, drop, id, 2u);
     CHECK(got.placed == 1u);
@@ -361,7 +361,7 @@ void picked_up_item_lands_in_the_bag_not_the_hand() {
     CHECK(equipped_hand(inv, eq, false) == kInvalidItem);
     CHECK(inventory_give(inv, vest, 1) == 0u);
     CHECK(inv.slots[1].item == vest);
-    CHECK(equipped_item(inv, eq, EquipSlot::Armor) == kInvalidItem);
+    CHECK(equipped_item(inv, eq, kTorsoSlot) == kInvalidItem);
 }
 
 void thing_census_counts_floor_and_hands() {

@@ -290,13 +290,12 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
         const ItemSlot& rs = inv.slots[rmbCell];
         if (rs.item != kInvalidItem && rs.count > 0 &&
             game::item_valid(rs.item) &&
-            game::hand_accepts(static_cast<game::EquipSlot>(
-                game::item_def(rs.item).equipSlot))) {
+            game::item_def(rs.item).equipRole == game::FormRole::Arm) {
             const bool inR =
                 eq && game::equip_cell(*eq, game::hand_slot(true)) == rmbCell;
             req = {inR ? InvUiRequest::Kind::Unequip
                        : InvUiRequest::Kind::Equip,
-                   static_cast<std::uint8_t>(rmbCell), EquipSlot::Tool};
+                   static_cast<std::uint8_t>(rmbCell), game::hand_slot(true)};
         }
     }
 
@@ -438,33 +437,33 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
                 req = {InvUiRequest::Kind::Take, at8, EquipSlot::None, true, kWholeStack};
         } else {
             const std::uint8_t slot8 = static_cast<std::uint8_t>(st.sel);
-            const EquipSlot es = static_cast<EquipSlot>(d.equipSlot);
-            const bool wearable = es != EquipSlot::None;
+            const bool wearable = d.equipRole != game::kNoEquipRole;
+            const EquipSlot es = game::role_slot(d.equipRole);
             if (policy.allowEquip && wearable) {
-                if (game::hand_accepts(es)) {
+                if (d.equipRole == game::FormRole::Arm) {
                     const bool inL = eq && game::equip_cell(*eq, game::hand_slot(false)) == st.sel;
                     const bool inR = eq && game::equip_cell(*eq, game::hand_slot(true)) == st.sel;
                     if (inL) {
                         if (place_btn("Снять ЛКМ [E]") ||
                             ImGui::IsKeyPressed(ImGuiKey_E, false))
                             req = {InvUiRequest::Kind::Unequip, slot8,
-                                   EquipSlot::Weapon};
+                                   game::hand_slot(false)};
                     } else {
                         if (place_btn("В ЛКМ-руку [E]") ||
                             ImGui::IsKeyPressed(ImGuiKey_E, false))
                             req = {InvUiRequest::Kind::Equip, slot8,
-                                   EquipSlot::Weapon};
+                                   game::hand_slot(false)};
                     }
                     if (inR) {
                         if (place_btn("Снять ПКМ [Q]") ||
                             ImGui::IsKeyPressed(ImGuiKey_Q, false))
                             req = {InvUiRequest::Kind::Unequip, slot8,
-                                   EquipSlot::Tool};
+                                   game::hand_slot(true)};
                     } else {
                         if (place_btn("В ПКМ-руку [Q]") ||
                             ImGui::IsKeyPressed(ImGuiKey_Q, false))
                             req = {InvUiRequest::Kind::Equip, slot8,
-                                   EquipSlot::Tool};
+                                   game::hand_slot(true)};
                     }
                 } else {
                     const bool decidedHere = eq && game::equip_cell(*eq, es) == st.sel;

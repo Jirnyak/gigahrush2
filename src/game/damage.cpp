@@ -86,7 +86,7 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
 
     if (out.blocked > 0 && aliveNpc != kInvalidNpc)
         if (const Equipped* teq = reg.try_get<Equipped>(target)) {
-            if (wear_equipped(pool.inventory(aliveNpc), *teq, EquipSlot::Armor))
+            if (wear_equipped(pool.inventory(aliveNpc), *teq, kTorsoSlot))
                 sync_armour(reg, pool, target);
         }
 
@@ -218,13 +218,13 @@ std::int16_t apply_heal(Registry& reg, NpcPool& pool, Entity target, std::int16_
 
 ItemId equipped_armour(const Inventory& inv, const Equipped* eq) {
     // Strict decision read, same rule as equipped_melee above. [equip.h]
-    if (eq) return equipped_item(inv, *eq, EquipSlot::Armor);
+    if (eq) return equipped_item(inv, *eq, kTorsoSlot);
     ItemId best = kInvalidItem;
     int bestSum = 0;
     for (const ItemSlot& s : inv.slots) {
         if (s.item == kInvalidItem || s.count == 0 || !item_valid(s.item)) continue;
         const ItemDef& d = item_def(s.item);
-        if (d.equipSlot != static_cast<std::uint8_t>(EquipSlot::Armor)) continue;
+        if (d.equipRole != FormRole::Torso) continue;
         int sum = 0;
         for (std::size_t c = 0; c < kItemResistChannels; ++c) sum += d.resist[c];
         if (sum > bestSum) { bestSum = sum; best = s.item; }
@@ -246,7 +246,7 @@ void sync_armour(Registry& reg, const NpcPool& pool, Entity e) {
     }
     std::uint8_t cond = 255;
     if (eq) {
-        const int ai = equipped_index(inv, *eq, EquipSlot::Armor);
+        const int ai = equipped_index(inv, *eq, kTorsoSlot);
         if (ai >= 0) cond = wear255(worn, inv.slots[ai].charge);
     }
     const ItemDef& d = item_def(worn);

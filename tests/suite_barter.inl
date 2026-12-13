@@ -108,7 +108,7 @@ static void barter_worn_gear_is_blocked() {
     const BarterTerms t = barter_terms_for(Faction::Citizens);
     ItemId wpn = kInvalidItem;
     for (const ItemId i : item_rows())
-        if (static_cast<EquipSlot>(item_def(i).equipSlot) == EquipSlot::Weapon) {
+        if (item_def(i).equipRole == FormRole::Arm) {
             wpn = i;
             break;
         }
@@ -131,7 +131,7 @@ static void barter_worn_gear_is_blocked() {
 
     // Take it off and the same slot trades. Selling your weapon is a choice,
     // never a trap — the block is on the DECISION, not the item.
-    CHECK(unequip_slot(eq, EquipSlot::Weapon));
+    CHECK(unequip_slot(eq, hand_slot(false)));
     p = barter_commit(mine, &eq, theirs, nullptr, barter_detail::whole(mine, 1ull << 3, theirs, 0ull), t);
     CHECK(p.ok);
 }
@@ -209,7 +209,7 @@ static void barter_crowd_has_pockets() {
             const bool weapon =
                 static_cast<ItemCategory>(d.category) == ItemCategory::Weapon;
             const bool wearable =
-                !weapon && static_cast<EquipSlot>(d.equipSlot) != EquipSlot::None;
+                !weapon && d.equipRole != kNoEquipRole;
             const std::size_t wc = static_cast<std::size_t>(ItemCategory::Weapon);
             if ((weapon && (lo == nullptr || lo->catPct[wc] == 0)) ||
                 (wearable && (lo == nullptr || lo->wearPct == 0)))

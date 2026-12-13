@@ -59,17 +59,13 @@ def load_lights():
     with open(LIGHTS_CSV, encoding="utf-8", newline="") as fh:
         return {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
 
-EQUIP_SLOTS_CSV = os.path.join(REPO, "data", "equip_slots.csv")
-
-
-def load_equip_slots():
-    """Слоты снаряжения ([data/equip_slots.csv]): id -> перечислитель EquipSlot; пусто — не носится."""
-    with open(EQUIP_SLOTS_CSV, encoding="utf-8", newline="") as fh:
-        out = {"": "None"}
-        for r in csv.DictReader(fh):
-            sid = r["id"].strip()
-            out[sid] = "".join(p.capitalize() for p in sid.split("_"))
-        return out
+def load_equip_roles():
+    """Роль части формы ([data/prop_forms.csv] role), на которую надевается предмет; пусто — не носится."""
+    from gen_prop_form_table import ROLES
+    out = {"": "Count"}
+    for role in ROLES:
+        out[role] = role.capitalize()
+    return out
 
 EFFECTS_CSV = os.path.join(REPO, "data", "effects.csv")
 
@@ -99,7 +95,7 @@ def use_action(row, i, index):
 def use_effects(row, i, has_action, equip_slot, fx_index):
     text = (row.get("effects") or "").strip()
     names = [t.strip() for t in text.split("|")] if text else []
-    has_equip = equip_slot != "None"
+    has_equip = equip_slot != "Count"
     if names and not has_action and not has_equip:
         die("row %d (%s): effects требуют либо action (употребление), либо equip_slot (надетое)"
             % (i, row["id"]))
@@ -237,7 +233,7 @@ def main():
     verbs = load_verbs()
     lights = load_lights()
     props = load_props()
-    equip_slots = load_equip_slots()
+    equip_slots = load_equip_roles()
     verb_vecs = []
     use_mss = []
     flight_lights = []
@@ -252,7 +248,7 @@ def main():
         cat = pick(CATEGORY, r, "category", i, "category")
         eq_tok = (r.get("equip_slot") or "").strip()
         if eq_tok not in equip_slots:
-            die("row %d (%s): equip_slot %r is not a row of data/equip_slots.csv"
+            die("row %d (%s): equip_slot %r is not a part role of data/prop_forms.csv"
                 % (i, r["id"], eq_tok))
         eq = equip_slots[eq_tok]
         act, act_verb = use_action(r, i, action_index)
@@ -319,7 +315,7 @@ def main():
         out.append(
             "    // [%d] id %d  %s  (%d g)\n"
             "    ItemDef{ %d, %d, %d, %d, %d, %d,\n"
-            "             u8(ItemCategory::%s), u8(EquipSlot::%s),\n"
+            "             u8(ItemCategory::%s), FormRole::%s,\n"
             "             %s, {%s}, %d, PropId(%d) },"
             % (i, i + 1, r["id"], massG,
                num(r, "value_rub", i, 0, 2000000000),
@@ -485,7 +481,6 @@ static_assert(kItemResistChannels == kDamageChannels,
 
 namespace {
 constexpr std::uint8_t u8(ItemCategory v) { return static_cast<std::uint8_t>(v); }
-constexpr std::uint8_t u8(EquipSlot v) { return static_cast<std::uint8_t>(v); }
 } // namespace
 
 """

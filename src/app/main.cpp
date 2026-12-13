@@ -6042,10 +6042,9 @@ int main(int argc, char** argv) {
                                 if (ask(CondAtomKind::Perk, pe, p, 0, v)) perks += static_cast<std::uint32_t>(v);
                             if (const auto* eq = reg.try_get<game::Equipped>(pe)) {
                                 const game::Inventory& inv = pool.inventory(reg.get<game::NpcRef>(pe).id);
-                                for (const game::EquipSlot sl : {game::EquipSlot::Weapon,
-                                                                 game::EquipSlot::Armor,
-                                                                 game::EquipSlot::Tool}) {
-                                    const game::ItemId it = game::equipped_item(inv, *eq, sl);
+                                for (std::size_t r = 0; r < game::kPersonSlots; ++r) {
+                                    const game::ItemId it =
+                                        game::equipped_item(inv, *eq, game::slot_of_row(r));
                                     if (!game::item_valid(it)) continue;
                                     ++wornBodies;
                                     if (ask(CondAtomKind::Worn, pe, 0, game::item_row(it), v) && v >= 1)
@@ -9538,7 +9537,7 @@ int main(int argc, char** argv) {
                         bool handBusy = false;
                         if (game::hand_accepts(r.eqSlot)) {
                             const std::uint8_t h =
-                                r.eqSlot == game::EquipSlot::Tool ? 1u : 0u;
+                                r.eqSlot == game::hand_slot(true) ? 1u : 0u;
                             for (auto ce : reg.view<CarriedBy>()) {
                                 const auto& cb = reg.get<CarriedBy>(ce);
                                 if (cb.carrier == player && cb.hand == h)
@@ -9549,7 +9548,7 @@ int main(int argc, char** argv) {
                             (game::hand_accepts(r.eqSlot)
                                  ? game::equip_hand(
                                        pinv, peq, r.slot,
-                                       r.eqSlot == game::EquipSlot::Tool)
+                                       r.eqSlot == game::hand_slot(true))
                                  : game::equip_item(pinv, peq, r.slot)))
                             game::sync_armour(reg, pool, player);
                         break;

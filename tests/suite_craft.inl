@@ -520,7 +520,7 @@ static void test_craft_all() {
             if (gun == kInvalidItem && ranged_for_item(id) && !ranged_is_thrown(id))
                 gun = id;
             if (vest == kInvalidItem &&
-                item_def(id).equipSlot == static_cast<std::uint8_t>(EquipSlot::Armor))
+                item_def(id).equipRole == FormRole::Torso)
                 vest = id;
         }
         CHECK(knife2 != kInvalidItem);
@@ -556,7 +556,7 @@ static void test_craft_all() {
         // Un-wearable input is refused, the previous decision stands.
         CHECK(!equip_item(bag2, eq, 5));
         CHECK(!equip_item(bag2, eq, 63));
-        CHECK(unequip_slot(eq, EquipSlot::Armor));
+        CHECK(unequip_slot(eq, kTorsoSlot));
         CHECK(equipped_armour(bag2, &eq) == kInvalidItem);
 
         Inventory bag3{};
@@ -567,11 +567,9 @@ static void test_craft_all() {
         CHECK(equip_cell(eh, hand_slot(true)) == 0 && equip_cell(eh, hand_slot(false)) == kEquipNone);
         CHECK(equipped_hand(bag3, eh, true) == gun);
         CHECK(equipped_hand(bag3, eh, false) == kInvalidItem);
-        const bool defRight =
-            item_def(gun).equipSlot == static_cast<std::uint8_t>(EquipSlot::Tool);
         CHECK(equip_item(bag3, eh, 0));
-        CHECK(equip_cell(eh, hand_slot(defRight)) == 0);
-        CHECK(equip_cell(eh, hand_slot(!defRight)) == kEquipNone);
+        CHECK(equip_cell(eh, role_slot(FormRole::Arm)) == 0);
+        CHECK(equip_cell(eh, hand_slot(true)) == kEquipNone);
     }
 
     { // ---- wear: the durability column IS the lifetime ([equip.h]) ----------
@@ -581,8 +579,7 @@ static void test_craft_all() {
             const ItemId id = static_cast<ItemId>(i);
             if (!item_valid(id)) continue;
             const ItemDef& d = item_def(id);
-            const bool wearable =
-                d.equipSlot != static_cast<std::uint8_t>(EquipSlot::None);
+            const bool wearable = d.equipRole != kNoEquipRole;
             // item_durability, NOT the raw column: melee rows carry their own
             // authored lifetime and the resolver is the law ([equip.h]).
             const std::uint16_t dur = item_durability(id);
@@ -607,7 +604,7 @@ static void test_craft_all() {
             b.slots[0] = ItemSlot{id, 1};
             Equipped e{};
             CHECK(equip_item(b, e, 0));
-            const EquipSlot sl = static_cast<EquipSlot>(item_def(id).equipSlot);
+            const EquipSlot sl = role_slot(item_def(id).equipRole);
             for (int u = 1; u <= 4000; ++u) {
                 if (!wear_equipped(b, e, sl))
                     return -1;                       // refused: eternal row
@@ -632,8 +629,7 @@ static void test_craft_all() {
             b.slots[0].charge = 0;
             Equipped e{};
             CHECK(equip_item(b, e, 0));
-            const EquipSlot sl =
-                static_cast<EquipSlot>(item_def(oneUse).equipSlot);
+            const EquipSlot sl = role_slot(item_def(oneUse).equipRole);
             CHECK(!wear_equipped(b, e, sl));
             CHECK(b.slots[0].charge == 0);
         }
@@ -694,8 +690,7 @@ static void test_craft_all() {
         for (const ItemId id : item_rows()) {
             if (!item_valid(id)) continue;
             if (item_durability(id) == 0) continue;
-            if (item_def(id).equipSlot ==
-                static_cast<std::uint8_t>(EquipSlot::None)) continue;
+            if (item_def(id).equipRole == kNoEquipRole) continue;
             if (craft_recipe(id).station == kNoInteract) continue;
             rw = id;
             break;

@@ -619,7 +619,7 @@ std::uint32_t row_table_fingerprint() {
     for (std::size_t i = 0; i < kCraftMaterials; ++i) h = fnv1a_cstr(h, kCraftAxisIds[i]);
     for (std::size_t i = 0; i < kActionCount; ++i) h = fnv1a_cstr(h, kActionIds[i]);
     for (std::size_t i = 0; i < kVerbCount; ++i) h = fnv1a_cstr(h, kVerbIds[i]);
-    for (std::size_t i = 0; i < kEquipSlotCount; ++i) h = fnv1a_cstr(h, kEquipSlotIds[i]);
+    for (std::size_t i = 0; i < kPersonSlots; ++i) h = fnv1a_cstr(h, slot_name(slot_of_row(i)));
     for (std::size_t i = 0; i < kSamosborVariantCount; ++i)
         h = fnv1a_cstr(h, kSamosborVariantNames[i]);
     return h;
@@ -676,7 +676,7 @@ static_assert(kSaveFixedWire ==
                   kFastTravelWire);
 static_assert(kFactionWire == 36);
 static_assert(kSaveHeaderWire + kSaveFixedWire + kFactionWire ==
-              822 + kCraftingWire + kEffectWire);
+              826 + kCraftingWire + kEffectWire);
 
 static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 

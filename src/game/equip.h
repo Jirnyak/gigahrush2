@@ -23,7 +23,7 @@ struct Equipped {
     // бит slot_bit: 1 — вещь слота погашена, 0 — горит
     std::uint8_t off = 0;
 };
-static_assert(kEquipSlotCount <= 8, "Equipped::off — бит на строку equip_slots.csv");
+static_assert(kEquipSlotCount <= 8, "Equipped::off — бит на сегмент формы");
 static_assert(sizeof(Equipped) == kEquipSlotCount + 1, "Equipped must stay a tight POD");
 
 inline constexpr std::uint8_t slot_bit(EquipSlot s) {
@@ -31,24 +31,20 @@ inline constexpr std::uint8_t slot_bit(EquipSlot s) {
 }
 
 inline constexpr EquipSlot hand_slot(bool right) {
-    const std::uint8_t socket = right ? 1u : 0u;
-    for (std::size_t r = 0; r < kEquipSlotCount; ++r)
-        if (kEquipSlotDefs[r].role == FormRole::Arm && kEquipSlotDefs[r].socket == socket)
-            return slot_of_row(r);
-    return EquipSlot::None;
+    return role_slot(FormRole::Arm, right ? 1u : 0u);
 }
 static_assert(equip_slot_valid(hand_slot(false)) && equip_slot_valid(hand_slot(true)),
-              "у тела два хвата: строки equip_slots.csv с role=arm и socket 0 и 1");
+              "у формы людей два хвата: сегменты role=arm с гнёздами 0 и 1");
 
 inline constexpr std::uint8_t hand_bit(bool right) { return slot_bit(hand_slot(right)); }
 
-inline constexpr bool slots_share_anchor(EquipSlot a, EquipSlot b) {
-    return equip_slot_valid(a) && equip_slot_valid(b) &&
-           kEquipSlotDefs[slot_row(a)].role == kEquipSlotDefs[slot_row(b)].role;
-}
+inline constexpr EquipSlot kTorsoSlot = role_slot(FormRole::Torso);
+static_assert(equip_slot_valid(kTorsoSlot), "у формы людей есть сегмент role=torso");
 
-inline bool hand_accepts(EquipSlot s) {
-    return slots_share_anchor(s, hand_slot(false));
+inline constexpr bool hand_accepts(EquipSlot s) { return slot_role(s) == FormRole::Arm; }
+
+inline FormRole item_equip_role(ItemId id) {
+    return item_valid(id) ? item_def(id).equipRole : kNoEquipRole;
 }
 
 inline std::uint8_t equip_cell(const Equipped& eq, EquipSlot s) {

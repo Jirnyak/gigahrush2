@@ -11,7 +11,7 @@
 
 #include "game/action_table.h"
 #include "game/effect_table.h"
-#include "game/equip_slot_table.h"
+#include "game/equip_slot.h"
 #include "game/inventory.h"
 #include "game/prop_table.h"
 #include "game/verb_table.h"
@@ -42,7 +42,7 @@ struct ItemDef {
     std::uint16_t durability;
     std::uint16_t light;
     std::uint8_t category;
-    std::uint8_t equipSlot;
+    FormRole equipRole;
     ActionId useAction;
     std::int8_t resist[kItemResistChannels];
     std::uint8_t parPct;

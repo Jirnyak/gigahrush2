@@ -168,7 +168,6 @@ set(GIGA_CSV_COVERED
     "sound_cues.csv"
     "anomalies.csv"
     "networks.csv"
-    "equip_slots.csv"
 )
 set(GIGA_CSV_UNCOVERED
     "craft_recipes.csv"
@@ -401,7 +400,7 @@ set(GIGA_CSV_COLUMNS
     "items.csv:stack_declared:GEN:сверка с stack_max в gen_item_table.py — 161 строка несёт объявление"
     "items.csv:spawn_w_milli:LIVE:.spawnWeight"
     "items.csv:spawn_count_max:DEAD:сколько штук кладётся в стопку при спавне — читателя нет, spec 17 числил его живым по ошибке"
-    "items.csv:equip_slot:LIVE:.equipSlot"
+    "items.csv:equip_slot:LIVE:.equipRole"
     "items.csv:durability:LIVE:item_durability"
     "items.csv:resist_kinetic:LIVE:.resist"
     "items.csv:resist_buckshot:LIVE:.resist"
@@ -480,10 +479,6 @@ set(GIGA_CSV_COLUMNS
     "networks.csv:max_hops:LIVE:.maxHops"
     "networks.csv:name_ru:LIVE:kNetworkNamesRu"
     "networks.csv:note:GEN:вывод параметров домена — комментарий строки в заголовке"
-    "equip_slots.csv:id:GEN:ключ слота — перечислитель EquipSlot и kEquipSlotIds (отпечаток сейва)"
-    "equip_slots.csv:role:LIVE:.role"
-    "equip_slots.csv:socket:LIVE:.socket"
-    "equip_slots.csv:note:GEN:провенанс строки — комментарий в заголовке"
 )
 
 # Разбиение строк, переживающее `;` И `[ ]`. Перенесено из check_source_rules.cmake,

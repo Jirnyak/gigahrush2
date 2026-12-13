@@ -87,8 +87,8 @@ float body_quantity(const Registry& reg, Entity e, Quantity q, std::uint64_t tic
         if (ref != nullptr && eq != nullptr && npc_ref_current(*view->pool, *ref) &&
             view->pool->alive(ref->id)) {
             const Inventory& inv = view->pool->inventory(ref->id);
-            for (const EquipSlot slot : {EquipSlot::Weapon, EquipSlot::Armor, EquipSlot::Tool}) {
-                const int idx = equipped_intact_index(inv, *eq, slot);
+            for (std::size_t r = 0; r < kPersonSlots; ++r) {
+                const int idx = equipped_intact_index(inv, *eq, slot_of_row(r));
                 if (idx < 0) continue;
                 for (const EffectId id : item_effects(inv.slots[idx].item))
                     if (id < kEffectCount && kEffectTable[id].durTicks == 0)
