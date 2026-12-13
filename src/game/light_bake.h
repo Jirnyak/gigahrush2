@@ -1,6 +1,5 @@
 #pragma once
 
-#include <atomic>
 #include <cstdint>
 #include <utility>
 #include <vector>
@@ -59,18 +58,16 @@ struct MobileEmitterField {
 
 inline constexpr std::size_t kMaxMobileLightClusters = 512;
 
-void rebuild_emitter_field(const World& world, EmitterField& f,
-                           const std::atomic<bool>* cancel = nullptr);
+void rebuild_emitter_field(const World& world, EmitterField& f);
 
 bool patch_emitter_field(const World& world, EmitterField& f,
                          const std::uint32_t* dirty, std::size_t n);
 
-std::vector<BakedLight> bake_material_lights(
-    const World& world, const EmitterField& f, EmitterClusters& c,
-    const std::atomic<bool>* cancel = nullptr);
+std::vector<BakedLight> bake_material_lights(const World& world,
+                                             const EmitterField& f,
+                                             EmitterClusters& c);
 
-void rebuild_mobile_emitter_field(const World& world, MobileEmitterField& f,
-                                  const std::atomic<bool>* cancel = nullptr);
+void rebuild_mobile_emitter_field(const World& world, MobileEmitterField& f);
 
 void patch_mobile_emitter_field(const World& world, MobileEmitterField& f,
                                 const std::uint32_t* dirty, std::size_t n);

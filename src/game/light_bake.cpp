@@ -213,15 +213,8 @@ BakedLight make_cluster_light(CellType mat, std::uint32_t atomCount,
 
 } // namespace
 
-void rebuild_emitter_field(const World& world, EmitterField& f,
-                           const std::atomic<bool>* cancel) {
+void rebuild_emitter_field(const World& world, EmitterField& f) {
     const auto t0 = std::chrono::steady_clock::now();
-    if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) {
-        f.mat.clear();
-        f.cells.clear();
-        f.emitMask.clear();
-        return;
-    }
     const SubLookup sub(world);
     f.mat.assign(kMacroCells, 0);
     f.cells.clear();
@@ -229,29 +222,14 @@ void rebuild_emitter_field(const World& world, EmitterField& f,
     {
         CellType* mat = f.mat.data();
         constexpr int kSlice = kMacroDim * kMacroDim;
-        parallel_for(kMacroDim, [&sub, mat, cancel](int z) {
-            if (cancel != nullptr && cancel->load(std::memory_order_relaxed))
-                return;
+        parallel_for(kMacroDim, [&sub, mat](int z) {
             const std::size_t lo = static_cast<std::size_t>(z) * kSlice;
             for (std::size_t i = lo; i < lo + kSlice; ++i)
                 mat[i] = sub.emitting_scan(static_cast<std::uint32_t>(i),
                                            nullptr);
         });
     }
-    if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) {
-        f.mat.clear();
-        f.cells.clear();
-        f.emitMask.clear();
-        return;
-    }
     for (std::uint32_t idx = 0; idx < kMacroCells; ++idx) {
-        if ((idx & 4095u) == 0u && cancel != nullptr &&
-            cancel->load(std::memory_order_relaxed)) {
-            f.mat.clear();
-            f.cells.clear();
-            f.emitMask.clear();
-            return;
-        }
         if (f.mat[idx] == 0) continue;
         SubMask m;
         sub.emitting_scan(idx, &m);
@@ -310,13 +288,11 @@ bool patch_emitter_field(const World& world, EmitterField& f,
     return changed;
 }
 
-std::vector<BakedLight> bake_material_lights(
-    const World& world, const EmitterField& f, EmitterClusters& c,
-    const std::atomic<bool>* cancel) {
+std::vector<BakedLight> bake_material_lights(const World& world,
+                                             const EmitterField& f,
+                                             EmitterClusters& c) {
     const auto t0 = std::chrono::steady_clock::now();
     std::vector<BakedLight> out;
-    if (cancel != nullptr && cancel->load(std::memory_order_relaxed))
-        return out;
     if (f.cells.empty() || f.emitMask.size() != f.cells.size()) {
         c.atomOwner.clear();
         return out;
@@ -348,8 +324,6 @@ std::vector<BakedLight> bake_material_lights(
     std::vector<OpenNode> open;
 
     for (std::size_t k = 0; k < f.cells.size(); ++k) {
-        if (cancel != nullptr && cancel->load(std::memory_order_relaxed))
-            return out;
         const std::uint32_t idx = f.cells[k];
         if (idx >= kMacroCells) continue;
         const int cx = static_cast<int>(idx & static_cast<std::uint32_t>(kMacroDim - 1));
@@ -424,8 +398,6 @@ std::vector<BakedLight> bake_material_lights(
             }
         }
     }
-    if (cancel != nullptr && cancel->load(std::memory_order_relaxed))
-        return out;
 
     // НАСЛЕДОВАНИЕ ID ЧЕРЕЗ СВЯЗНОСТЬ. Все светящиеся атомы нового бейка,
     // отсортированные для поиска.
@@ -484,8 +456,6 @@ std::vector<BakedLight> bake_material_lights(
             compInherited[compIdx] = 1u;
         }
     }
-    if (cancel != nullptr && cancel->load(std::memory_order_relaxed))
-        return out;
     for (std::size_t i = 0; i < comps.size(); ++i)
         comps[i].id = compInherited[i] != 0u ? compMinId[i] : c.nextId++;
     c.atomOwner.clear();
@@ -508,14 +478,7 @@ std::vector<BakedLight> bake_material_lights(
     return out;
 }
 
-void rebuild_mobile_emitter_field(const World& world, MobileEmitterField& f,
-                                  const std::atomic<bool>* cancel) {
-    if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) {
-        f.mat.clear();
-        f.slotOf.clear();
-        f.cells.clear();
-        return;
-    }
+void rebuild_mobile_emitter_field(const World& world, MobileEmitterField& f) {
     const SubLookup sub(world);
     f.mat.assign(kMacroCells, 0);
     f.slotOf.assign(kMacroCells, MobileEmitterField::kNoSlot);
@@ -525,29 +488,14 @@ void rebuild_mobile_emitter_field(const World& world, MobileEmitterField& f,
     {
         CellType* mat = f.mat.data();
         constexpr int kSlice = kMacroDim * kMacroDim;
-        parallel_for(kMacroDim, [&sub, mat, cancel](int z) {
-            if (cancel != nullptr && cancel->load(std::memory_order_relaxed))
-                return;
+        parallel_for(kMacroDim, [&sub, mat](int z) {
             const std::size_t lo = static_cast<std::size_t>(z) * kSlice;
             for (std::size_t i = lo; i < lo + kSlice; ++i)
                 mat[i] =
                     sub.mobile_scan(static_cast<std::uint32_t>(i), nullptr);
         });
     }
-    if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) {
-        f.mat.clear();
-        f.slotOf.clear();
-        f.cells.clear();
-        return;
-    }
     for (std::uint32_t idx = 0; idx < kMacroCells; ++idx) {
-        if ((idx & 4095u) == 0u && cancel != nullptr &&
-            cancel->load(std::memory_order_relaxed)) {
-            f.mat.clear();
-            f.slotOf.clear();
-            f.cells.clear();
-            return;
-        }
         if (f.mat[idx] == 0) continue;
         MobileEmitterCell info;
         if (sub.mobile_scan(idx, &info) == 0) {
