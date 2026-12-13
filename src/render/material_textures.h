@@ -31,11 +31,12 @@ public:
     void destroy();
 
     bool reload_tier(const VulkanDevice& dev, int requestedMipSkip);
-    bool check_vram_governor(const VulkanDevice& dev);
+    bool check_vram_governor(const VulkanDevice& dev, bool stallOk);
     bool apply_quality_setting(const VulkanDevice& dev, int texQuality);
     void set_auto_governor(bool enabled) {
         autoGovernorEnabled_ = enabled;
         governorOverHits_ = 0;
+        governorPendingSkip_ = 0;
     }
     bool auto_governor_enabled() const { return autoGovernorEnabled_; }
     std::uint64_t texture_vram_bytes() const {
@@ -101,6 +102,7 @@ private:
     bool textured_ = false;
     bool autoGovernorEnabled_ = true;
     std::uint32_t governorOverHits_ = 0;
+    std::uint32_t governorPendingSkip_ = 0;
     std::chrono::steady_clock::time_point lastGovernorPoll_{};
     std::chrono::steady_clock::time_point lastGovernorAction_{};
     mutable std::mutex reloadMutex_;

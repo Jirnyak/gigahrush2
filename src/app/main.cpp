@@ -6642,7 +6642,7 @@ int main(int argc, char** argv) {
             running = false;
         }
         if (!shotPath && !renderer.deviceLost) {
-            if (materialTex.check_vram_governor(device))
+            if (materialTex.check_vram_governor(device, shell.sim_frozen()))
                 texMipSkipState = static_cast<int>(materialTex.mip_skip());
         }
         if (renderer.begin_frame_cmd(window)) {

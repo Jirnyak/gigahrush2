@@ -1128,12 +1128,11 @@ bool MaterialTextures::reload_tier(const VulkanDevice& dev, int requestedMipSkip
             if (!stepAllocFail) break;
             ++trySkip;
         }
-        textured_ = false;
         std::fprintf(stderr,
-                     "[cube] ERROR: OOM during texture tier step-down (%u -> %u); "
-                     "switching to procedural surfaces\n",
+                     "[cube] FATAL: OOM during texture tier step-down (%u -> %u): "
+                     "no tier fits after the old one was freed\n",
                      prevSkip, targetSkip);
-        return false;
+        std::abort();
     }
 
     std::fprintf(stderr,
@@ -1143,11 +1142,16 @@ bool MaterialTextures::reload_tier(const VulkanDevice& dev, int requestedMipSkip
     return false;
 }
 
-bool MaterialTextures::check_vram_governor(const VulkanDevice& dev) {
+bool MaterialTextures::check_vram_governor(const VulkanDevice& dev, bool stallOk) {
+    if (stallOk && governorPendingSkip_ != 0u) {
+        const std::uint32_t pending = governorPendingSkip_;
+        governorPendingSkip_ = 0u;
+        return reload_tier(dev, static_cast<int>(pending));
+    }
     std::uint32_t nextSkip = 0u;
     {
         std::lock_guard<std::mutex> lock(reloadMutex_);
-        if (!autoGovernorEnabled_ || !textured_ ||
+        if (!autoGovernorEnabled_ || !textured_ || governorPendingSkip_ != 0u ||
             albedo_.mipSkip >= kMaxAutoMipSkip)
             return false;
 
@@ -1177,11 +1181,13 @@ bool MaterialTextures::check_vram_governor(const VulkanDevice& dev) {
                 lastGovernorAction_ = now;
                 nextSkip = albedo_.mipSkip + 1u;
                 std::fprintf(stderr,
-                             "[cube] vram governor: usage %.0f / %.0f MiB (%.0f%% > 88%%) "
-                             "-> mipSkip %u -> %u\n",
+                             "[cube] vram governor: usage %.0f / %.0f MiB (%.0f%% > %.0f%%) "
+                             "-> mipSkip %u -> %u%s\n",
                              static_cast<double>(vb.usageBytes) / static_cast<double>(kMiB),
                              static_cast<double>(vb.budgetBytes) / static_cast<double>(kMiB),
-                             ratio * 100.0, albedo_.mipSkip, nextSkip);
+                             ratio * 100.0, kGovernorHighWatermark * 100.0,
+                             albedo_.mipSkip, nextSkip,
+                             stallOk ? "" : " (до остановки сима)");
             } else {
                 return false;
             }
@@ -1189,6 +1195,10 @@ bool MaterialTextures::check_vram_governor(const VulkanDevice& dev) {
             if (ratio < kGovernorLowWatermark) governorOverHits_ = 0u;
             return false;
         }
+    }
+    if (!stallOk) {
+        governorPendingSkip_ = nextSkip;
+        return false;
     }
     return reload_tier(dev, static_cast<int>(nextSkip));
 }
