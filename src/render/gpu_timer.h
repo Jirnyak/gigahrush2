@@ -87,6 +87,8 @@ inline constexpr std::uint32_t kGpuTimerWindow = 31;
 
 class GpuTimer {
 public:
+    static constexpr std::uint32_t kHistory = 128;
+
     void init(VulkanDevice& dev);
     void destroy();
 
@@ -101,7 +103,6 @@ public:
 
     void collect(std::uint32_t frameIndex);
 
-    // Smoothed milliseconds. 0 when unsupported or before the first sample.
     float pass_ms(GpuPass p) const {
         const auto i = static_cast<std::uint32_t>(p);
         return i < kGpuPassCount ? smoothed_[i] : 0.0f;
@@ -114,20 +115,21 @@ public:
     }
     float frame_ms_max() const { return peak_[kGpuPassCount]; }
 
+    float frame_p50_ms() const { return frameP50_; }
+    float frame_p90_ms() const { return frameP90_; }
+    float frame_p99_ms() const { return frameP99_; }
+    std::uint32_t stutter_count() const { return stutterCount_; }
+
     std::uint32_t dropped() const { return dropped_; }
 
-    // Device facts, for the boot log and for anyone who wants to know how much
-    // resolution the numbers actually have.
     float period_ns() const { return periodNs_; }
     std::uint32_t valid_bits() const { return validBits_; }
-    // Ticks -> ms with this device's period. One tick is periodNs_ nanoseconds,
-    // which is NOT 1 on all hardware.
     float ticks_to_ms(std::uint64_t ticks) const {
         return static_cast<float>(static_cast<double>(ticks) * periodNs_ * 1e-6);
     }
 
 private:
-    static constexpr std::uint32_t kChannels = kGpuPassCount + 1; // + frame
+    static constexpr std::uint32_t kChannels = kGpuPassCount + 1;
 
     VulkanDevice* dev_ = nullptr;
     VkQueryPool pool_ = VK_NULL_HANDLE;
@@ -139,20 +141,25 @@ private:
 
     static_assert(kGpuPassCount <= 32, "pass bitmask requires <= 32 passes");
 
-    std::uint32_t active_ = 0; // slot currently being recorded
+    std::uint32_t active_ = 0;
     bool pending_[kMaxFramesInFlight] = {};
     std::uint32_t passBeginMask_[kMaxFramesInFlight] = {};
     std::uint32_t passEndMask_[kMaxFramesInFlight] = {};
     bool frameEnded_[kMaxFramesInFlight] = {};
     bool collectErrorLogged_ = false;
 
-    // Ring of raw samples per channel + the median and the maximum over the
-    // filled portion.
     float ring_[kChannels][kGpuTimerWindow] = {};
     std::uint32_t ringHead_ = 0;
     std::uint32_t ringCount_ = 0;
     float smoothed_[kChannels] = {};
     float peak_[kChannels] = {};
+    float frameHistory_[kHistory] = {};
+    std::uint32_t histHead_ = 0;
+    std::uint32_t histCount_ = 0;
+    float frameP50_ = 0.0f;
+    float frameP90_ = 0.0f;
+    float frameP99_ = 0.0f;
+    std::uint32_t stutterCount_ = 0;
     std::uint32_t dropped_ = 0;
 
     void push_sample(const float ms[kChannels]);

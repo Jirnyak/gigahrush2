@@ -2,6 +2,7 @@
 
 #include "render/vk_device.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -9,6 +10,22 @@
 namespace giga::gpu {
 
 namespace {
+
+constexpr std::uint32_t kStutterWarmupSamples = 8;
+
+std::uint64_t delta_ticks(std::uint64_t start, std::uint64_t end,
+                          std::uint64_t mask) {
+    const std::uint64_t d = ((end & mask) - (start & mask)) & mask;
+    return d > (mask >> 1) ? 0ull : d;
+}
+
+float clamp_ms(float v) {
+    return (std::isfinite(v) && v >= 0.0f) ? v : 0.0f;
+}
+
+std::uint32_t percentile_index(std::uint32_t n, std::uint32_t pct) {
+    return (pct * (n - 1u) + 50u) / 100u;
+}
 
 void stats_of(const float* src, std::uint32_t n, float* median, float* peak) {
     if (n == 0) {
@@ -48,8 +65,15 @@ void GpuTimer::init(VulkanDevice& d) {
     std::memset(ring_, 0, sizeof(ring_));
     std::memset(smoothed_, 0, sizeof(smoothed_));
     std::memset(peak_, 0, sizeof(peak_));
+    std::memset(frameHistory_, 0, sizeof(frameHistory_));
     ringHead_ = 0;
     ringCount_ = 0;
+    histHead_ = 0;
+    histCount_ = 0;
+    frameP50_ = 0.0f;
+    frameP90_ = 0.0f;
+    frameP99_ = 0.0f;
+    stutterCount_ = 0;
     dropped_ = 0;
     active_ = 0;
     collectErrorLogged_ = false;
@@ -126,8 +150,15 @@ void GpuTimer::destroy() {
     std::memset(ring_, 0, sizeof(ring_));
     std::memset(smoothed_, 0, sizeof(smoothed_));
     std::memset(peak_, 0, sizeof(peak_));
+    std::memset(frameHistory_, 0, sizeof(frameHistory_));
     ringHead_ = 0;
     ringCount_ = 0;
+    histHead_ = 0;
+    histCount_ = 0;
+    frameP50_ = 0.0f;
+    frameP90_ = 0.0f;
+    frameP99_ = 0.0f;
+    stutterCount_ = 0;
     dropped_ = 0;
     collectErrorLogged_ = false;
 }
@@ -208,12 +239,12 @@ void GpuTimer::collect(std::uint32_t frameIndex) {
             }
             return;
         }
-        for (std::uint32_t i = 0; i < kGpuMarksPerFrame; ++i) raw[i] &= mask_;
         for (std::uint32_t p = 0; p < kGpuPassCount; ++p) {
-            ms[p] = ticks_to_ms((raw[2 + 2 * p] - raw[1 + 2 * p]) & mask_);
+            ms[p] = clamp_ms(ticks_to_ms(
+                delta_ticks(raw[1 + 2 * p], raw[2 + 2 * p], mask_)));
         }
-        ms[kGpuPassCount] =
-            ticks_to_ms((raw[kGpuMarksPerFrame - 1] - raw[0]) & mask_);
+        ms[kGpuPassCount] = clamp_ms(ticks_to_ms(
+            delta_ticks(raw[0], raw[kGpuMarksPerFrame - 1], mask_)));
     } else {
         std::uint64_t top = 0;
         std::uint64_t bottom = 0;
@@ -235,18 +266,24 @@ void GpuTimer::collect(std::uint32_t frameIndex) {
             }
             return;
         }
-        ms[kGpuPassCount] =
-            ticks_to_ms(((bottom & mask_) - (top & mask_)) & mask_);
+        ms[kGpuPassCount] = clamp_ms(ticks_to_ms(delta_ticks(top, bottom, mask_)));
         for (std::uint32_t p = 0; p < kGpuPassCount; ++p) {
             if ((completePasses & (1u << p)) == 0) continue;
             std::uint64_t pair[2] = {};
             const VkResult rp = vkGetQueryPoolResults(
                 dev_->device, pool_, base + 1 + 2 * p, 2, sizeof(pair), pair,
                 sizeof(std::uint64_t), VK_QUERY_RESULT_64_BIT);
-            if (rp == VK_SUCCESS) {
-                ms[p] = ticks_to_ms(
-                    ((pair[1] & mask_) - (pair[0] & mask_)) & mask_);
+            if (rp != VK_SUCCESS) {
+                ++dropped_;
+                if (rp < 0 && !collectErrorLogged_) {
+                    collectErrorLogged_ = true;
+                    std::fprintf(stderr,
+                                 "[gpu-timer] vkGetQueryPoolResults failed: %s\n",
+                                 vk_result_str(rp));
+                }
+                return;
             }
+            ms[p] = clamp_ms(ticks_to_ms(delta_ticks(pair[0], pair[1], mask_)));
         }
     }
     push_sample(ms);
@@ -258,6 +295,22 @@ void GpuTimer::push_sample(const float ms[kChannels]) {
     if (ringCount_ < kGpuTimerWindow) ++ringCount_;
     for (std::uint32_t c = 0; c < kChannels; ++c)
         stats_of(ring_[c], ringCount_, &smoothed_[c], &peak_[c]);
+
+    const float frameMs = ms[kGpuPassCount];
+    frameHistory_[histHead_] = frameMs;
+    histHead_ = (histHead_ + 1u) % kHistory;
+    if (histCount_ < kHistory) ++histCount_;
+
+    float sorted[kHistory];
+    for (std::uint32_t i = 0; i < histCount_; ++i) sorted[i] = frameHistory_[i];
+    std::sort(sorted, sorted + histCount_);
+    frameP50_ = sorted[percentile_index(histCount_, 50u)];
+    frameP90_ = sorted[percentile_index(histCount_, 90u)];
+    frameP99_ = sorted[percentile_index(histCount_, 99u)];
+    if (histCount_ >= kStutterWarmupSamples && frameP50_ > 0.0f &&
+        frameMs > 2.0f * frameP50_) {
+        ++stutterCount_;
+    }
 }
 
 } // namespace giga::gpu

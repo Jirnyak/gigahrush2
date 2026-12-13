@@ -22,27 +22,29 @@ public:
     InputState& operator=(InputState&&) noexcept;
 
     void set_mouselook(bool on) {
+        if (on && !mouselook_) warpGuard_ = true;
         mouselook_ = on;
-        if (!on) {
-            mouseDx_ = 0.0f;
-            mouseDy_ = 0.0f;
-            jumpEdge_ = false;
-        }
+        if (!on) clear_transient_();
     }
     bool mouselook() const { return mouselook_; }
 
-    void set_pinned(bool on) { pinned_ = on; }
+    void set_pinned(bool on) {
+        pinned_ = on;
+        if (on) clear_transient_();
+    }
     bool pinned() const { return pinned_; }
 
     bool gamepad_connected() const { return gamepad_ != nullptr; }
 
     bool hand_left_held() const {
         return mouselook_ && !pinned_ &&
-               game::gamepad_fold(gamepadAxes_, false, 0.0f, 0.0f).handL;
+               (handLeftActive_ ||
+                game::gamepad_fold(gamepadAxes_, false, 0.0f, 0.0f).handL);
     }
     bool hand_right_held() const {
         return mouselook_ && !pinned_ &&
-               game::gamepad_fold(gamepadAxes_, false, 0.0f, 0.0f).handR;
+               (handRightActive_ ||
+                game::gamepad_fold(gamepadAxes_, false, 0.0f, 0.0f).handR);
     }
 
     void set_move_binds(const game::MoveBinds& b) {
@@ -69,13 +71,31 @@ public:
     void apply(Registry& reg, float dt);
 
 private:
+    void clear_transient_() {
+        mouseDx_ = 0.0;
+        mouseDy_ = 0.0;
+        jumpEdge_ = false;
+        keyTapMask_ = 0u;
+        handLeftPending_ = false;
+        handRightPending_ = false;
+        handLeftActive_ = false;
+        handRightActive_ = false;
+        warpGuard_ = false;
+    }
+
     bool mouselook_ = false;
     bool pinned_ = false;
-    float mouseDx_ = 0.0f;
-    float mouseDy_ = 0.0f;
+    bool warpGuard_ = false;
+    double mouseDx_ = 0.0;
+    double mouseDy_ = 0.0;
     float sensitivity_ = 0.0025f;
     bool jumpEdge_ = false;
     bool toggleFlyEdge_ = false;
+    std::uint16_t keyTapMask_ = 0u;
+    bool handLeftPending_ = false;
+    bool handRightPending_ = false;
+    bool handLeftActive_ = false;
+    bool handRightActive_ = false;
     game::MoveBinds binds_{};
 
     SDL_Gamepad* gamepad_ = nullptr;
