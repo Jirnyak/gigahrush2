@@ -41,3 +41,30 @@ holding_wrench,worn:self:wrench:1,в руках гаечный ключ слес
 holding_crowbar,worn:self:crowbar:1,в руках тяжёлый лом
 in_workshop,offers:self:craft:1,тело находится в комнате с верстаком или мастерской
 in_medbay,offers:self:heal:1,тело находится в комнате медпоста или санитарного пункта
+in_acid,medium:self:acid:1,хотя бы одна из трёх выборок тела в кислоте
+in_acid_unprotected,medium:self:acid:1|!worn:self:armor_liquidator:1,тело в кислоте без бронекомбинезона ликвидатора
+in_fire,medium:self:fire:1,хотя бы одна из трёх выборок тела в открытом огне
+in_methane,medium:self:methane:1,хотя бы одна из трёх выборок тела в облаке метана
+in_work_room,offers:self:work:1,тело находится в рабочей комнате (терминал или пост)
+in_kitchen,offers:self:eat:1,тело находится на кухне или у плиты
+in_storage,offers:self:store:1,тело находится в кладовой или хранилище
+samosbor_aftermath,samosbor:self:aftermath:1,на этаже идёт фаза отбоя после самосбора
+holding_pipe_wrench,worn:self:pipe_wrench:1,в руках тяжёлый трубный ключ слесаря
+holding_bunker_lantern,worn:self:bunker_hand_lantern:1,в слоте инструмента аккумуляторный фонарь ФОС
+holding_bolt_cutter,worn:self:heavy_bolt_cutter:1,в руках аварийный болторез
+holding_soldering_iron,worn:self:soldering_iron:1,в руках паяльник ЭПСН-40
+wearing_cultist_robe,worn:self:armor_cultist:1,на теле надета ряса культиста
+wearing_heavy_armor,worn:self:armor_heavy:1,на теле надета тяжёлая штурмовая броня
+has_archive_permit,bag:self:archive_access_permit:1,в сумке есть допуск в архив
+has_valve_tag,bag:self:valve_tag:1,в сумке есть бирка вентиля теплотрассы
+has_diver_tag,bag:self:diver_route_tag:1,в сумке есть бирка водолазного маршрута
+has_manometer,bag:self:manometer:1,в сумке есть манометр давления
+has_circuit_board,bag:self:circuit_board:1,в сумке есть микросхема с реле
+has_pump_impeller,bag:self:pump_impeller:1,в сумке есть крыльчатка насоса
+partner_citizen,faction:partner:citizens:1,собеседник из жильцов
+partner_liquidator,faction:partner:liquidators:1,собеседник из ликвидаторов
+partner_cultist,faction:partner:cultists:1,собеседник из культистов
+partner_scientist,faction:partner:scientists:1,собеседник из научных
+cha_2,attr:self:cha:2,харизма не ниже 2
+int_wil_3,attr:self:int:3|attr:self:wil:3,интеллект и воля не ниже 3
+end_vit_3,attr:self:end:3|attr:self:vit:3,выносливость и живучесть не ниже 3

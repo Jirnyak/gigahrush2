@@ -12,7 +12,7 @@ namespace giga::game {
 
 using CondId = std::uint8_t;
 inline constexpr CondId kNoCond = 0xFF;
-inline constexpr std::size_t kCondCount = 42;
+inline constexpr std::size_t kCondCount = 69;
 
 inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::CtxItem, 0, 0, 0u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // own_item: предмет этого навеса (ключ своего замка) в сумке у открывающего
@@ -57,6 +57,33 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 110u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_crowbar: в руках тяжёлый лом
     CondDef{{CondAtom{CondAtomKind::Offers, CondRole::Self, false, 19, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_workshop: тело находится в комнате с верстаком или мастерской
     CondDef{{CondAtom{CondAtomKind::Offers, CondRole::Self, false, 5, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_medbay: тело находится в комнате медпоста или санитарного пункта
+    CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 23, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_acid: хотя бы одна из трёх выборок тела в кислоте
+    CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 23, 1, ObjectRef{}}, CondAtom{CondAtomKind::Worn, CondRole::Self, true, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 34u}}, CondAtom{}, CondAtom{}}},  // in_acid_unprotected: тело в кислоте без бронекомбинезона ликвидатора
+    CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 26, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_fire: хотя бы одна из трёх выборок тела в открытом огне
+    CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 34, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_methane: хотя бы одна из трёх выборок тела в облаке метана
+    CondDef{{CondAtom{CondAtomKind::Offers, CondRole::Self, false, 4, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_work_room: тело находится в рабочей комнате (терминал или пост)
+    CondDef{{CondAtom{CondAtomKind::Offers, CondRole::Self, false, 1, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_kitchen: тело находится на кухне или у плиты
+    CondDef{{CondAtom{CondAtomKind::Offers, CondRole::Self, false, 7, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_storage: тело находится в кладовой или хранилище
+    CondDef{{CondAtom{CondAtomKind::Samosbor, CondRole::Self, false, 3, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // samosbor_aftermath: на этаже идёт фаза отбоя после самосбора
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 446u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_pipe_wrench: в руках тяжёлый трубный ключ слесаря
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 453u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_bunker_lantern: в слоте инструмента аккумуляторный фонарь ФОС
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 448u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_bolt_cutter: в руках аварийный болторез
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 451u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_soldering_iron: в руках паяльник ЭПСН-40
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 31u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // wearing_cultist_robe: на теле надета ряса культиста
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 32u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // wearing_heavy_armor: на теле надета тяжёлая штурмовая броня
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 29u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_archive_permit: в сумке есть допуск в архив
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 419u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_valve_tag: в сумке есть бирка вентиля теплотрассы
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 118u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_diver_tag: в сумке есть бирка водолазного маршрута
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 227u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_manometer: в сумке есть манометр давления
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 89u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_circuit_board: в сумке есть микросхема с реле
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 307u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_pump_impeller: в сумке есть крыльчатка насоса
+    CondDef{{CondAtom{CondAtomKind::Faction, CondRole::Partner, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_citizen: собеседник из жильцов
+    CondDef{{CondAtom{CondAtomKind::Faction, CondRole::Partner, false, 1, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_liquidator: собеседник из ликвидаторов
+    CondDef{{CondAtom{CondAtomKind::Faction, CondRole::Partner, false, 2, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_cultist: собеседник из культистов
+    CondDef{{CondAtom{CondAtomKind::Faction, CondRole::Partner, false, 3, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_scientist: собеседник из научных
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 3, 2, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // cha_2: харизма не ниже 2
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 4, 3, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // int_wil_3: интеллект и воля не ниже 3
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 5, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 6, 3, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // end_vit_3: выносливость и живучесть не ниже 3
 }};
 
 inline constexpr std::array<const char*, kCondCount> kCondIds = {{
@@ -102,6 +129,33 @@ inline constexpr std::array<const char*, kCondCount> kCondIds = {{
     "holding_crowbar",
     "in_workshop",
     "in_medbay",
+    "in_acid",
+    "in_acid_unprotected",
+    "in_fire",
+    "in_methane",
+    "in_work_room",
+    "in_kitchen",
+    "in_storage",
+    "samosbor_aftermath",
+    "holding_pipe_wrench",
+    "holding_bunker_lantern",
+    "holding_bolt_cutter",
+    "holding_soldering_iron",
+    "wearing_cultist_robe",
+    "wearing_heavy_armor",
+    "has_archive_permit",
+    "has_valve_tag",
+    "has_diver_tag",
+    "has_manometer",
+    "has_circuit_board",
+    "has_pump_impeller",
+    "partner_citizen",
+    "partner_liquidator",
+    "partner_cultist",
+    "partner_scientist",
+    "cha_2",
+    "int_wil_3",
+    "end_vit_3",
 }};
 
 } // namespace giga::game

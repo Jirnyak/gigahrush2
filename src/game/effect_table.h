@@ -14,7 +14,7 @@ namespace giga::game {
 using EffectId = std::uint8_t;
 inline constexpr EffectId kNoEffect = 0xFF;
 inline constexpr std::uint8_t kPerNone = 0xFF;
-inline constexpr std::size_t kEffectCount = 195;
+inline constexpr std::size_t kEffectCount = 221;
 
 struct EffectDef {
     Quantity quantity;
@@ -221,6 +221,32 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.1f, 0u, 19, kPerNone},  // water_snap: перк: ускорение отката действий в воде по пояс и глубже (1/1.10)
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.1f, 0u, 19, kPerNone},  // water_snap_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.08f, 0u, 21, kPerNone},  // mask_stride: перк: +8% к скорости хода в надетом противогазе ИП-4
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.12f, 0u, 44, kPerNone},  // boiler_heat_grit: перк: +12% к запасу здоровья рядом с открытым огнём
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.12f, 0u, 44, kPerNone},  // boiler_heat_grit_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.14f, 0u, 50, kPerNone},  // pipe_wrench_blow: перк: +14% урона в ближнем бою с трубным ключом в руках
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.14f, 0u, 50, kPerNone},  // pipe_wrench_blow_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.14f, 0u, 45, kPerNone},  // methane_composure: перк: снижение расхода запасов в облаке метана (1/1.14)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 42, kPerNone},  // acid_boot_stride: перк: +18% к скорости хода по кислотным каналам коллектора
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 42, kPerNone},  // acid_boot_stride_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.12f, 0u, 42, kPerNone},  // acid_channel_grit: перк: +12% к запасу здоровья в кислотных пролётах коллектора
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.12f, 0u, 42, kPerNone},  // acid_channel_grit_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.09f, 0u, 51, kPerNone},  // fos_lantern_stride: перк: +9% к скорости хода с аккумуляторным фонарём ФОС
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.12f, 0u, 51, kPerNone},  // fos_lantern_aim: перк: снижение разброса с аккумуляторным фонарём ФОС (1/1.12)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.12f, 0u, 46, kPerNone},  // archive_terminal_xp: перк: +12% к опыту в машзале или у сетевого терминала
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.12f, 0u, 46, kPerNone},  // archive_terminal_xp_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.12f, 0u, 46, kPerNone},  // archive_terminal_psi: перк: +12% к запасу ПСИ в машзале и у терминалов
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.12f, 0u, 46, kPerNone},  // archive_terminal_psi_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.1f, 0u, 53, kPerNone},  // solder_precision: перк: ускорение отката действий с паяльником ЭПСН-40 в руках (1/1.10)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.12f, 0u, 48, kPerNone},  // storage_pack_haul: перк: +12% к переносимому весу в кладовых и хранилищах
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.12f, 0u, 49, kPerNone},  // aftermath_sweep: перк: +12% к скорости хода в фазе отбоя после самосбора
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.12f, 0u, 49, kPerNone},  // aftermath_sweep_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.14f, 0u, 49, kPerNone},  // aftermath_salvage_xp: перк: +14% к опыту за деяния сразу после отбоя самосбора
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.12f, 0u, 49, kPerNone},  // aftermath_salvage_carry: перк: +12% к переносимому весу в фазе отбоя самосбора
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.14f, 0u, 54, kPerNone},  // cult_robe_psi: перк: +14% к запасу ПСИ в надетой рясе культиста
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.14f, 0u, 54, kPerNone},  // cult_robe_psi_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.14f, 0u, 55, kPerNone},  // heavy_plate_brace: перк: +14% к силе ног и хвата в тяжёлой штурмовой броне
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.12f, 0u, 55, kPerNone},  // heavy_plate_carry: перк: +12% к переносимому весу в тяжёлой броне
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.14f, 0u, 52, kPerNone},  // bolt_cutter_breach: перк: +14% урона в ближнем бою с аварийным болторезом в руках
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
@@ -419,6 +445,32 @@ inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
     "water_snap",
     "water_snap_2",
     "mask_stride",
+    "boiler_heat_grit",
+    "boiler_heat_grit_2",
+    "pipe_wrench_blow",
+    "pipe_wrench_blow_2",
+    "methane_composure",
+    "acid_boot_stride",
+    "acid_boot_stride_2",
+    "acid_channel_grit",
+    "acid_channel_grit_2",
+    "fos_lantern_stride",
+    "fos_lantern_aim",
+    "archive_terminal_xp",
+    "archive_terminal_xp_2",
+    "archive_terminal_psi",
+    "archive_terminal_psi_2",
+    "solder_precision",
+    "storage_pack_haul",
+    "aftermath_sweep",
+    "aftermath_sweep_2",
+    "aftermath_salvage_xp",
+    "aftermath_salvage_carry",
+    "cult_robe_psi",
+    "cult_robe_psi_2",
+    "heavy_plate_brace",
+    "heavy_plate_carry",
+    "bolt_cutter_breach",
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
@@ -617,6 +669,32 @@ inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
     "Резкий выпад в воде",
     "Резкий выпад в воде 2",
     "Разбег в ИП-4",
+    "Закалка котельной",
+    "Закалка котельной 2",
+    "Разводной размах",
+    "Разводной размах 2",
+    "Хладнокровие в метане",
+    "Шаг над кислотой",
+    "Шаг над кислотой 2",
+    "Стойкость в электролите",
+    "Стойкость в электролите 2",
+    "Луч ФОС в шахте",
+    "Наводка фонарём ФОС",
+    "Перфокартный учёт",
+    "Перфокартный учёт 2",
+    "Шум магнитных лент",
+    "Шум магнитных лент 2",
+    "Пайка под напряжением",
+    "Кладовой вьюк",
+    "Выход по отбою",
+    "Выход по отбою 2",
+    "Опись после волны",
+    "Сбор трофеев отбоя",
+    "Вощёный капюшон",
+    "Вощёный капюшон 2",
+    "Стальной нагрудник",
+    "Подгонка тяжёлых ремней",
+    "Перекус замка",
 }};
 
 } // namespace giga::game

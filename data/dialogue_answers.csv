@@ -82,12 +82,18 @@ ask_floors,ПРО ЛИФТЫ,smart_2,,,,lore_lifts,лифтовые шахты �
 ask_floors,ПРО ВЕРХНИЕ БАЛКИ,agile_4,,,,lore_upper_beams,переходы по узким балкам и перилам
 ask_floors,ПРО ПРЫЖКИ В ШАХТАХ,agile_6,,,,lore_shaft_jumps,рискованные прыжки через провалы и колодцы
 ask_floors,ПРО ПРОРЫВ ЗАВАЛОВ,strong_4|str_agi_4,,,,breach_fork,разбор тяжёлых завалов и выбивание дверей
+ask_floors,ПРО КОТЕЛЬНУЮ,,,,,ask_boiler,расспросы про этаж Котельная №7
+ask_floors,ПРО КОЛЛЕКТОР,,,,,ask_collector,расспросы про этаж Затопленный Коллектор №3
+ask_floors,ПРО СПЕЦАРХИВ,,,,,ask_archive,расспросы про этаж Машзал ЭВМ и Спецархив №8
+ask_floors,ПРО СВЯЗЬ ЭТАЖЕЙ,,,,,ask_routes,межэтажная связка и обмен всех шести этажей
 ask_floors,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
 ask_infra,ПРО ЩИТКИ И СВЕТ,,,,,lore_power,электросеть и блэкауты
 ask_infra,ПРО СТОЯКИ И ВОДУ,,,,,lore_pipes,котельная и прорывы труб
 ask_infra,ПРО ВЕНТИЛЯЦИЮ,str_int_3,,,,lore_vent,работа ФВУ и тяга
 ask_infra,ПРО УБЕЖИЩЕ,,,,,lore_bunker,порядок за гермодверью
 ask_infra,ПРО КЛИН ГЕРМОЗАТВОРА,strong_6,,,,lore_heavy_seal,аварийное расклинивание перекошенной створки
+ask_infra,ПРО МЕТАН И ОГОНЬ,in_methane|in_fire,,,,hazard_gasfire_fork,предупреждение про метан или открытый огонь
+ask_infra,ПРО ОТБОЙ ПОСЛЕ ВОЛНЫ,samosbor_aftermath,,,,lore_aftermath_check,правила поведения сразу после отбоя самосбора
 ask_infra,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
 ask_survival,ПРО САНПОСТ,,,,,lore_medpost,усталость врачей и нехватка бинтов
 ask_survival,ПРО БАРТЕР,,,,,lore_barter_prices,жалобы на обмен и цены
@@ -95,6 +101,8 @@ ask_survival,ПРО ВЕРСТАКИ,smart_2,,,,lore_craft_benches,ремонт 
 ask_survival,ПРО ПРИМЕТЫ СБОРА,agile,,,,lore_samosbor_signs,признаки скорого Самосбора
 ask_survival,ПРО ВЫХОД БЕЗ МАСКИ,no_gasmask,,,,lore_no_gasmask,чем грозит вылазка без противогаза ИП-4
 ask_survival,ПРО ОДЕЖДУ ПРОТИВ ХИМИИ,no_chem_gear,,,,lore_no_chem_gear,что делать без противогаза и химзащиты
+ask_survival,ПРО КИСЛОТНЫЕ ОЖОГИ,,,,,lore_acid_survival,защита от кислоты и лечение химожогов
+ask_survival,ПРО ДОГОВОР В ТОРГЕ,cha_2,,,,lore_charisma_barter,умение договариваться в обмене и на постах
 ask_survival,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
 unmasked_fork,,in_toxic_gas_unmasked,,,,gas_unmasked_warn,удушливый газ без ИП-4
 unmasked_fork,,,,,,smoke_unmasked_warn,дым без ИП-4
@@ -114,3 +122,39 @@ ask_deep,ПРО СТАРЫЕ РАНЫ,vital_2,,,,lore_vitality,живучест�
 ask_deep,ПРО ЗАПАС ЖИЗНИ В ТУМАНЕ,vital_4,,,,lore_survivor,высокая живучесть в плотной заразе
 ask_deep,ПРО ОСТРОЕ ЧУТЬЁ,agi_int_4,,,,lore_instinct,высокая ловкость и расчёт в засаде
 ask_deep,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
+ask_boiler,ПРО КОТЛЫ И ПАР,,,,,lore_boiler_steam,три яруса котлов и давление пара
+ask_boiler,ПРО МАГИСТРАЛИ,,,,,lore_boiler_mains,четыре домена сетей котельной
+ask_boiler,ПРО ЗАДВИЖКУ И ПРИБОР,has_valve_tag|has_manometer,,,,boiler_gear_fork,разговор про бирку вентиля или манометр в сумке
+ask_boiler,ПРО РАБОТУ В КОТЕЛЬНОЙ,holding_pipe_wrench|in_work_room,,,,lore_boiler_shift,слесарная смена в теплоузле
+ask_boiler,НАЗАД,,,,,ask_floors,вернуться к выбору этажей
+boiler_gear_fork,,has_valve_tag,,,,lore_boiler_valve,в сумке бирка вентиля теплотрассы
+boiler_gear_fork,,,,,,lore_boiler_manometer,в сумке манометр давления
+ask_collector,ПРО КАНАЛЫ И КИСЛОТУ,,,,,lore_collector_acid,затопленные каналы и подвесные шлюзы
+ask_collector,ПРО ВОДОЛАЗОВ И ШЛЮЗЫ,,,,,lore_collector_divers,водолазные партии и сухие эстакады
+ask_collector,ПРО БИРКУ И НАСОС,has_diver_tag|has_pump_impeller,,,,collector_gear_fork,разговор про бирку водолаза или крыльчатку насоса
+ask_collector,ПРО КИСЛОТУ ПОД НОГАМИ,in_acid|in_acid_unprotected,,,,lore_collector_acid_warn,тело стоит в кислотном канале
+ask_collector,НАЗАД,,,,,ask_floors,вернуться к выбору этажей
+collector_gear_fork,,has_diver_tag,,,,lore_collector_diver_tag,в сумке бирка водолазного маршрута
+collector_gear_fork,,,,,,lore_collector_impeller,в сумке крыльчатка насоса
+ask_archive,ПРО МАШЗАЛ И ЛЕНТЫ,,,,,lore_archive_evm,советские ЭВМ магнитные ленты и перфокарты
+ask_archive,ПРО КРИО-ОХЛАЖДЕНИЕ,,,,,lore_archive_cryo,криоконтур охлаждения машзала
+ask_archive,ПРО ДОПУСК И ПЛАТЫ,has_archive_permit|has_circuit_board,,,,archive_gear_fork,разговор про допуск в архив или микросхему
+ask_archive,ПРО СПЕЦХРАНИЛИЩЕ,smart_4|in_storage,,,,lore_archive_vault,сейфовые стеллажи и закрытые дела
+ask_archive,НАЗАД,,,,,ask_floors,вернуться к выбору этажей
+archive_gear_fork,,has_archive_permit,,,,lore_archive_permit,в сумке допуск в спецархив
+archive_gear_fork,,,,,,lore_archive_board,в сумке микросхема с реле
+ask_routes,ХРУЩИ И КОТЕЛЬНАЯ,,,,,route_khrushi_boiler,обмен между Хрущами и Котельной
+ask_routes,КОТЕЛЬНАЯ И КОЛЛЕКТОР,,,,,route_boiler_collector,связь Котельной и Нижнего Коллектора
+ask_routes,КОЛЛЕКТОР И ПАДИК,,,,,route_collector_padic,путь водолазов из Коллектора в Падик
+ask_routes,ПАДИК И БЛЕЙМ,,,,,route_padic_blame,подъём сталкеров из Падика на Блейм
+ask_routes,БЛЕЙМ И СПЕЦАРХИВ,,,,,route_blame_archive,доставка плат с Блейма в Спецархив
+ask_routes,СПЕЦАРХИВ И ХРУЩИ,,,,,route_archive_khrushi,возврат ведомостей из Спецархива в Хрущи
+ask_routes,СВОДКА ПО ВАШЕЙ СЛУЖБЕ,,,,,partner_faction_fork,как фракция собеседника держит шесть этажей
+ask_routes,НАЗАД,,,,,ask_floors,вернуться к выбору этажей
+partner_faction_fork,,partner_citizen,,,,brief_citizens,собеседник из жильцов
+partner_faction_fork,,partner_liquidator,,,,brief_liquidators,собеседник из ликвидаторов
+partner_faction_fork,,partner_cultist,,,,brief_cultists,собеседник из культистов
+partner_faction_fork,,partner_scientist,,,,brief_scientists,собеседник из научных
+partner_faction_fork,,,,,,brief_wild,собеседник из диких
+hazard_gasfire_fork,,in_methane,,,,lore_methane_warn,тело стоит в облаке метана
+hazard_gasfire_fork,,,,,,lore_fire_warn,тело стоит в открытом огне

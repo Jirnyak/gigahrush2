@@ -13,7 +13,7 @@ namespace giga::game {
 
 using PerkId = std::uint8_t;
 inline constexpr PerkId kNoPerk = 0xFF;
-inline constexpr std::size_t kPerkCount = 238;
+inline constexpr std::size_t kPerkCount = 253;
 inline constexpr std::size_t kPerkEffectsMax = 3;
 
 struct PerkDef {
@@ -262,6 +262,21 @@ inline constexpr std::array<PerkDef, kPerkCount> kPerkTable = {{
     PerkDef{{192, kNoEffect, kNoEffect}, kNoPerk, 5u, kNoCond},  // collector_diver_1: привычка быстро работать руками по пояс в воде (ускорение отката действий в воде): доступен при рождении
     PerkDef{{194, 131, kNoEffect}, 235, 3u, 30},  // collector_diver_2: дальний рейд по воде в противогазе (+8% скорости в ИП-4 и экономия сил в воде): требует выносливость 2
     PerkDef{{193, 40, kNoEffect}, 236, 2u, 31},  // collector_diver_3: старший водолаз коллектора (быстрые действия в воде и экономия дыхания в ИП-4): требует выносливость 4
+    PerkDef{{197, 199, kNoEffect}, kNoPerk, 5u, 8},  // boiler_stoker_1: уверенный удар трубным ключом и спокойное дыхание у газовых труб (+14% урона трубным ключом и экономия в метане): требует силу 2
+    PerkDef{{195, 59, kNoEffect}, 238, 3u, 68},  // boiler_stoker_2: закалка у раскалённых котлов седьмого этажа (+12% здоровья в огне и ускоренный откат тяжести): требует выносливость 3 и живучесть 3
+    PerkDef{{198, 196, kNoEffect}, 239, 2u, 9},  // boiler_stoker_3: старший машинист теплоузла (+14% урона трубным ключом и +12% здоровья у огня): требует силу 4
+    PerkDef{{200, kNoEffect, kNoEffect}, kNoPerk, 5u, kNoCond},  // acid_diver_1: привычка быстро проходить кислотные лотки нижнего коллектора (+18% скорости в кислоте): доступен при рождении
+    PerkDef{{202, 204, kNoEffect}, 241, 3u, 68},  // acid_diver_2: стойкость в испарениях коллектора и шаг под лучом ФОС (+12% здоровья в кислоте и +9% скорости с фонарём ФОС): требует выносливость 3 и живучесть 3
+    PerkDef{{201, 203, 205}, 242, 2u, 31},  // acid_diver_3: старший обходчик шлюзов коллектора (+18% скорости и +12% здоровья в кислоте; точность с ФОС): требует выносливость 4
+    PerkDef{{206, kNoEffect, kNoEffect}, kNoPerk, 5u, 11},  // archive_sysop_1: работа за машзальными стойками и терминалами (+12% к опыту в рабочих комнатах): требует интеллект 2
+    PerkDef{{208, 210, kNoEffect}, 244, 3u, 67},  // archive_sysop_2: спокойный расчёт под гул магнитных лент и пайка плат (+12% ПСИ в рабочей комнате и темп с паяльником): требует интеллект 3 и волю 3
+    PerkDef{{207, 209, 211}, 245, 2u, 13},  // archive_sysop_3: хранитель спецархива восьмого этажа (+12% опыта и +12% ПСИ у терминалов; +12% ноши в хранилищах): требует интеллект 6
+    PerkDef{{212, kNoEffect, kNoEffect}, kNoPerk, 5u, kNoCond},  // aftermath_looter_1: выход из гермы в первую секунду зелёного табло (+12% скорости в фазе отбоя самосбора): доступен при рождении
+    PerkDef{{215, 214, kNoEffect}, 247, 3u, 16},  // aftermath_looter_2: быстрый сбор трофеев и опись пролётов сразу после волны (+12% ноши и +14% опыта при отбое): требует ловкость 2 и интеллект 2
+    PerkDef{{213, 220, kNoEffect}, 248, 2u, 15},  // aftermath_looter_3: первый на вскрытых складах после волны (+12% скорости при отбое и +14% урона болторезом): требует силу 4 и ловкость 4
+    PerkDef{{218, 216, kNoEffect}, kNoPerk, 4u, 34},  // sector_warden_1: выучка под тяжёлую броню или вощёную рясу (+14% силы в тяжёлой броне и +14% ПСИ в рясе культиста): требует волю 2
+    PerkDef{{219, 205, kNoEffect}, 250, 3u, 18},  // sector_warden_2: разгрузка тяжёлых пластин и прицел по лучу ФОС (+12% ноши в тяжёлой броне и точность с ФОС): требует силу 3 и интеллект 3
+    PerkDef{{217, 220, kNoEffect}, 251, 2u, 67},  // sector_warden_3: страж глубинных переборок (+14% ПСИ в рясе и +14% урона аварийным болторезом): требует интеллект 3 и волю 3
 }};
 
 inline constexpr std::array<const char*, kPerkCount> kPerkIds = {{
@@ -503,6 +518,21 @@ inline constexpr std::array<const char*, kPerkCount> kPerkIds = {{
     "collector_diver_1",
     "collector_diver_2",
     "collector_diver_3",
+    "boiler_stoker_1",
+    "boiler_stoker_2",
+    "boiler_stoker_3",
+    "acid_diver_1",
+    "acid_diver_2",
+    "acid_diver_3",
+    "archive_sysop_1",
+    "archive_sysop_2",
+    "archive_sysop_3",
+    "aftermath_looter_1",
+    "aftermath_looter_2",
+    "aftermath_looter_3",
+    "sector_warden_1",
+    "sector_warden_2",
+    "sector_warden_3",
 }};
 
 inline constexpr std::array<const char*, kPerkCount> kPerkNames = {{
@@ -744,6 +774,21 @@ inline constexpr std::array<const char*, kPerkCount> kPerkNames = {{
     "Глубинный водолаз 1",
     "Глубинный водолаз 2",
     "Глубинный водолаз 3",
+    "Кочегар теплоузла 1",
+    "Кочегар теплоузла 2",
+    "Кочегар теплоузла 3",
+    "Дренажный водолаз 1",
+    "Дренажный водолаз 2",
+    "Дренажный водолаз 3",
+    "Оператор ЭВМ 1",
+    "Оператор ЭВМ 2",
+    "Оператор ЭВМ 3",
+    "Мародёр отбоя 1",
+    "Мародёр отбоя 2",
+    "Мародёр отбоя 3",
+    "Хранитель рубежа 1",
+    "Хранитель рубежа 2",
+    "Хранитель рубежа 3",
 }};
 
 } // namespace giga::game
