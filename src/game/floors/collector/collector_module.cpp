@@ -131,6 +131,10 @@ Entity co_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
                               layer, yaw);
 }
 
+inline bool co_cell_empty(const MacroGrid& grid, std::uint32_t ci) {
+    return grid.types()[ci] == kCellAir || grid.masks()[ci].empty();
+}
+
 bool co_try_hang_light(Registry& reg, const World& world, LayerId layer,
                        std::vector<std::uint64_t>& occupied,
                        int supX, int supY, int supZ, std::uint8_t hangFace,
@@ -140,13 +144,14 @@ bool co_try_hang_light(Registry& reg, const World& world, LayerId layer,
     const int wx = wrap_macro(supX);
     const int wy = wrap_macro(supY);
     const int wz = wrap_macro(supZ);
+    const MacroGrid& grid = world.grid();
+    if (co_cell_empty(grid, co_ci(wx, wy, wz))) return false;
     const int airX = wrap_macro(wx + (ax == 0 ? dir : 0));
     const int airY = wrap_macro(wy + (ax == 1 ? dir : 0));
     const int airZ = wrap_macro(wz + (ax == 2 ? dir : 0));
     const std::uint32_t ci = co_ci(airX, airY, airZ);
     if (co_bit_get(occupied, ci)) return false;
-    const MacroGrid& grid = world.grid();
-    if (!grid.mask(airX, airY, airZ).empty()) return false;
+    if (!co_cell_empty(grid, ci)) return false;
     const SurfaceFace sf = surface_face_at(grid, wx, wy, wz, hangFace);
     if (sf.columns < 16) return false;
     const Entity e = place_prop_hanging(reg, world, layer, wx, wy, wz, hangFace,
@@ -432,6 +437,23 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 }
             }
 
+            static constexpr int kCoShaftZ[2] = {9, 20};
+            for (int si = 0; si < 2; ++si) {
+                const int sz = kCoShaftZ[si];
+                const LightId sLid = si == 0 ? light_row("sodium_depot_lamp")
+                                             : light_row("drl_fluorescent");
+                if (co_try_hang_light(reg, world, layer, occupied,
+                                      cx + kCoTowerHalf, cy + kCoTowerHalf, sz,
+                                      anchor_face_pack(0, +1),
+                                      PropId::FloodLamp, sLid, 0.20f, 0.0f))
+                    ++placed;
+                if (co_try_hang_light(reg, world, layer, occupied,
+                                      cx - kCoTowerHalf, cy - kCoTowerHalf, sz,
+                                      anchor_face_pack(0, -1),
+                                      PropId::FloodLamp, sLid, 0.20f, 0.0f))
+                    ++placed;
+            }
+
             for (int u : {10, 16, 22}) {
                 const LightId lowLid = u == 16 ? light_row("sodium_depot_lamp")
                                                : light_row("bunker_cage_lamp");
@@ -446,6 +468,15 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                       hiLid, 0.16f, kHalfPi))
                     ++placed;
             }
+            for (int u : {7, 13, 19, 25}) {
+                const LightId deckLid = (u & 4) == 0
+                    ? light_row("drl_fluorescent")
+                    : light_row("sodium_depot_lamp");
+                if (co_try_hang_light(reg, world, layer, occupied, cx + u, cy,
+                                      12, downFace, PropId::FloodLamp, deckLid,
+                                      0.16f, 0.0f))
+                    ++placed;
+            }
             for (int v : {10, 16, 22}) {
                 const LightId lowLid = v == 16 ? light_row("sodium_depot_lamp")
                                                : light_row("bunker_cage_lamp");
@@ -458,6 +489,15 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 if (co_try_hang_light(reg, world, layer, occupied, cx + 1,
                                       cy + v, 18, downFace, PropId::FloodLamp,
                                       hiLid, 0.16f, 0.0f))
+                    ++placed;
+            }
+            for (int v : {7, 13, 19, 25}) {
+                const LightId deckLid = (v & 4) == 0
+                    ? light_row("drl_fluorescent")
+                    : light_row("sodium_depot_lamp");
+                if (co_try_hang_light(reg, world, layer, occupied, cx, cy + v,
+                                      12, downFace, PropId::FloodLamp, deckLid,
+                                      0.16f, kHalfPi))
                     ++placed;
             }
         }
@@ -518,6 +558,33 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                       light_row("sodium_depot_lamp"), 0.16f,
                                       0.0f))
                     ++placed;
+
+                static constexpr int kSiloCorners[4][2] = {
+                    {8, 8}, {24, 8}, {8, 24}, {24, 24},
+                };
+                for (int ci = 0; ci < 4; ++ci) {
+                    const int rx = ox + kSiloCorners[ci][0];
+                    const int ry = oy + kSiloCorners[ci][1];
+                    const LightId deckLid = (ci & 1) == 0
+                        ? light_row("sodium_depot_lamp")
+                        : light_row("drl_fluorescent");
+                    if (co_try_hang_light(reg, world, layer, occupied, rx, ry,
+                                          12, downFace, PropId::FloodLamp,
+                                          deckLid, 0.16f, 0.0f))
+                        ++placed;
+                    if (co_try_hang_light(reg, world, layer, occupied, rx, ry,
+                                          23, downFace, PropId::FloodLamp,
+                                          light_row("flood_lamp"), 0.18f, 0.0f))
+                        ++placed;
+                }
+                for (int p : {8, 24}) {
+                    if (co_try_hang_light(reg, world, layer, occupied, ox + 16,
+                                          oy + p, 24, downFace,
+                                          PropId::FloodLamp,
+                                          light_row("drl_fluorescent"), 0.18f,
+                                          0.0f))
+                        ++placed;
+                }
 
                 struct SiloCluster {
                     int du, dv;
@@ -596,6 +663,88 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 if (co_try_hang_light(reg, world, layer, occupied, ox + 17,
                                       oy + 11, 12, downFace, PropId::FloodLamp,
                                       light_row("bunker_cage_lamp"), 0.16f,
+                                      0.0f))
+                    ++placed;
+
+                static constexpr int kCanalPillarLights[8][4] = {
+                    {15,  6,  6, 0},
+                    {15, 11,  6, 0},
+                    {19,  6,  6, 1},
+                    {19, 11,  6, 1},
+                    {15,  6, 10, 2},
+                    {19, 11, 10, 3},
+                    {15,  6, 15, 0},
+                    {19, 11, 15, 1},
+                };
+                for (int pi = 0; pi < 8; ++pi) {
+                    const auto& pl = kCanalPillarLights[pi];
+                    const std::uint8_t pFace = pl[3] == 0
+                        ? anchor_face_pack(0, -1)
+                        : (pl[3] == 1 ? anchor_face_pack(0, +1)
+                                      : (pl[3] == 2 ? anchor_face_pack(1, -1)
+                                                    : anchor_face_pack(1, +1)));
+                    const LightId pLid = (pl[3] >= 2)
+                        ? light_row("bunker_cage_lamp")
+                        : ((pi & 1) == 0 ? light_row("drl_fluorescent")
+                                         : light_row("sodium_depot_lamp"));
+                    if (co_try_hang_light(reg, world, layer, occupied,
+                                          ox + pl[0], oy + pl[1], pl[2], pFace,
+                                          PropId::FloodLamp, pLid, 0.20f, 0.0f))
+                        ++placed;
+                }
+
+                static constexpr int kLeftCatUnder[8][2] = {
+                    {12,  6}, {12, 10}, {12, 20}, {12, 25},
+                    { 6, 19}, { 9, 19}, {20, 15}, {25, 15},
+                };
+                for (int ui = 0; ui < 8; ++ui) {
+                    const LightId uLid = (ui & 1) == 0
+                        ? light_row("drl_fluorescent")
+                        : light_row("sodium_depot_lamp");
+                    if (co_try_hang_light(reg, world, layer, occupied,
+                                          ox + kLeftCatUnder[ui][0],
+                                          oy + kLeftCatUnder[ui][1], 12,
+                                          downFace, PropId::FloodLamp, uLid,
+                                          0.16f, 0.0f))
+                        ++placed;
+                }
+
+                for (int tz : {5, 15}) {
+                    if (co_try_hang_light(reg, world, layer, occupied, ox + 20,
+                                          oy + 23, tz, anchor_face_pack(0, -1),
+                                          PropId::FloodLamp,
+                                          light_row("drl_fluorescent"), 0.20f,
+                                          0.0f))
+                        ++placed;
+                    if (co_try_hang_light(reg, world, layer, occupied, ox + 22,
+                                          oy + 21, tz, anchor_face_pack(1, -1),
+                                          PropId::FloodLamp,
+                                          light_row("sodium_depot_lamp"), 0.20f,
+                                          0.0f))
+                        ++placed;
+                }
+
+                static constexpr int kCanalVault[4][2] = {
+                    {8, 8}, {24, 8}, {8, 24}, {24, 24},
+                };
+                for (int vi = 0; vi < 4; ++vi) {
+                    const LightId vLid = (vi & 1) == 0
+                        ? light_row("flood_lamp")
+                        : light_row("drl_fluorescent");
+                    if (co_try_hang_light(reg, world, layer, occupied,
+                                          ox + kCanalVault[vi][0],
+                                          oy + kCanalVault[vi][1], 23, downFace,
+                                          PropId::FloodLamp, vLid, 0.18f, 0.0f))
+                        ++placed;
+                }
+                if (co_try_hang_light(reg, world, layer, occupied, ox + 16,
+                                      oy + 8, 24, downFace, PropId::FloodLamp,
+                                      light_row("sodium_depot_lamp"), 0.18f,
+                                      0.0f))
+                    ++placed;
+                if (co_try_hang_light(reg, world, layer, occupied, ox + 16,
+                                      oy + 24, 24, downFace, PropId::FloodLamp,
+                                      light_row("drl_fluorescent"), 0.18f,
                                       0.0f))
                     ++placed;
 
@@ -1111,8 +1260,8 @@ void collector_build_networks(const FloorPlaceCtx& ctx) {
         if (!nb.find_anchor(grid, pos, anc, wall)) continue;
         const CoCell hint = co_nearest_hub(gf, wall, 4, 4);
         bool ok = nb.connect_spur(topo, NetworkDomain::Power, grid, wall, hint,
-                                  224u);
-        if (!ok && auxPwr < 24u) {
+                                  256u);
+        if (!ok && auxPwr < 64u) {
             const int wv[3] = {wall.x, wall.y, wall.z};
             CoCell src{}, sw{};
             if (nb.find_source_switch(grid, gf, wv[gf.tanA], wv[gf.tanB],

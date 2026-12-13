@@ -100,18 +100,30 @@ bool bo_headroom_clear(const MacroGrid& grid, int x, int y, int z) {
     return (up.words[0] | up.words[1] | up.words[2] | up.words[3]) == 0ull;
 }
 
+inline bool bo_cell_empty(const MacroGrid& grid, std::uint32_t ci) {
+    return grid.types()[ci] == kCellAir || grid.masks()[ci].empty();
+}
+
+inline bool bo_is_walk_z(int z) {
+    for (int t = 0; t < kBoTierCount; ++t) {
+        if (z == kBoTierWalkZ[t]) return true;
+    }
+    return false;
+}
+
 Entity bo_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
                              int wx, int wy, int wz, std::uint8_t wallFace,
                              PropId pid, float depthM, float heightShiftM) {
     const MacroGrid& grid = world.grid();
+    if (bo_cell_empty(grid, bo_ci(wx, wy, wz))) return entt::null;
     const SurfaceFace sf = surface_face_at(grid, wx, wy, wz, wallFace);
-    if (sf.columns == 0) return entt::null;
+    if (sf.columns < 24) return entt::null;
     const int ax = anchor_face_axis(wallFace);
     const int dir = anchor_face_dir(wallFace);
     const int rx = wrap_macro(wx + (ax == 0 ? dir : 0));
     const int ry = wrap_macro(wy + (ax == 1 ? dir : 0));
     const int rz = wrap_macro(wz + (ax == 2 ? dir : 0));
-    if (!grid.mask(rx, ry, rz).empty()) return entt::null;
+    if (!bo_cell_empty(grid, bo_ci(rx, ry, rz))) return entt::null;
     const float recess =
         static_cast<float>(dir > 0 ? kSubDim - 1 - sf.layer : sf.layer) *
         kVoxelSize;
@@ -124,13 +136,12 @@ Entity bo_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
     if (ax == 0) pos.x += static_cast<float>(-dir) * (slide + recess);
     else if (ax == 1) pos.y += static_cast<float>(-dir) * (slide + recess);
     else pos.z += static_cast<float>(-dir) * (slide + recess);
-    const float yaw = ax == 0 ? 1.5707963267948966f : 0.0f;
+    constexpr float kHalfPi = 1.5707963267948966f;
+    constexpr float kPi = 3.1415926535897932f;
+    const float yaw = ax == 0 ? (dir > 0 ? kHalfPi : -kHalfPi)
+                              : (dir > 0 ? 0.0f : kPi);
     return spawn_prop_from_id(reg, world, pos, anchor_from_surface(sf), pid,
                               layer, yaw);
-}
-
-inline bool bo_cell_empty(const MacroGrid& grid, std::uint32_t ci) {
-    return grid.types()[ci] == kCellAir || grid.masks()[ci].empty();
 }
 
 bool bo_try_hang_light(Registry& reg, const World& world, LayerId layer,
@@ -162,6 +173,7 @@ bool bo_try_hang_light(Registry& reg, const World& world, LayerId layer,
 
 bool bo_try_stand_prop(Registry& reg, const World& world, LayerId layer,
                        std::vector<std::uint64_t>& occupied,
+                       const std::vector<std::uint64_t>& bodyClear,
                        int floorX, int floorY, int floorZ,
                        std::uint8_t floorFace, std::uint8_t backFace,
                        PropId pid, InteractId iid, LightId lid) {
@@ -171,9 +183,13 @@ bool bo_try_stand_prop(Registry& reg, const World& world, LayerId layer,
     const int airY = wrap_macro(floorY + (ax == 1 ? dir : 0));
     const int airZ = wrap_macro(floorZ + (ax == 2 ? dir : 0));
     const std::uint32_t ci = bo_ci(airX, airY, airZ);
-    if (bo_bit_get(occupied, ci)) return false;
+    if (bo_bit_get(occupied, ci) || bo_bit_get(bodyClear, ci)) return false;
     const MacroGrid& grid = world.grid();
-    if (!grid.mask(airX, airY, airZ).empty()) return false;
+    if (!bo_cell_empty(grid, ci)) return false;
+    if (bo_cell_empty(grid, bo_ci(floorX, floorY, floorZ))) return false;
+    const SurfaceFace sff =
+        surface_face_at(grid, floorX, floorY, floorZ, floorFace);
+    if (sff.columns < 48 || sff.layer != kSubDim - 1) return false;
     if (!bo_headroom_clear(grid, airX, airY, airZ)) return false;
     if (bo_cell_near_doorway(grid, airX, airY, airZ)) return false;
     const Entity e = place_prop_standing(reg, world, layer, floorX, floorY,
@@ -194,9 +210,9 @@ struct BoWallFixtureSpec {
 constexpr BoWallFixtureSpec kBoWallFixtures[5] = {
     {PropId::ElectricalShield, 0.279f, 0.22f},
     {PropId::WaterValve, 0.177f, 0.18f},
-    {PropId::Radiator, 0.160f, -0.30f},
-    {PropId::NoticeBoard, 0.080f, 0.26f},
-    {PropId::MedicineCabinet, 0.159f, 0.28f},
+    {PropId::Radiator, 0.160f, -0.56f},
+    {PropId::NoticeBoard, 0.080f, 0.24f},
+    {PropId::MedicineCabinet, 0.159f, 0.26f},
 };
 
 struct BoFurnSpec {
@@ -215,6 +231,105 @@ constexpr BoFurnSpec kBoVerbFurn[] = {
     {PropId::KitchenTable, interact_row("kitchen_table")},
 };
 
+void bo_scrub_and_ground_existing(Registry& reg, const World& world,
+                                  LayerId layer, std::uint8_t upFace,
+                                  const std::vector<std::uint64_t>& bodyClear,
+                                  const std::vector<vec3>& residentPos) {
+    const MacroGrid& grid = world.grid();
+    std::vector<Entity> doomed;
+
+    auto mobView = reg.view<Transform, const AABB, const Renderable>();
+    for (auto e : mobView) {
+        if (reg.all_of<SubVoxelAnchor>(e) || reg.all_of<Appearance>(e))
+            continue;
+        Transform& tr = mobView.get<Transform>(e);
+        if (tr.layer != layer) continue;
+        bool tooClose = false;
+        for (const vec3& rp : residentPos) {
+            const float dx = wrap_delta_f(rp.x, tr.pos.x, kWorldExtent);
+            const float dy = wrap_delta_f(rp.y, tr.pos.y, kWorldExtent);
+            const float dz = wrap_delta_f(rp.z, tr.pos.z, kWorldExtent);
+            if (dz * dz < 9.0f && (dx * dx + dy * dy) < 20.25f) {
+                tooClose = true;
+                break;
+            }
+        }
+        if (!tooClose) continue;
+        const AABB& ab = mobView.get<const AABB>(e);
+        const int mx = cell_of_metres(tr.pos.x);
+        const int my = cell_of_metres(tr.pos.y);
+        const int mz = cell_of_metres(tr.pos.z);
+        bool moved = false;
+        static constexpr int kShift[8][2] = {
+            {6, 0}, {-6, 0}, {0, 6}, {0, -6},
+            {8, 8}, {-8, 8}, {8, -8}, {-8, -8},
+        };
+        for (const auto& sh : kShift) {
+            const int tx = wrap_macro(mx + sh[0]);
+            const int ty = wrap_macro(my + sh[1]);
+            const std::uint32_t tci = bo_ci(tx, ty, mz);
+            if (bo_bit_get(bodyClear, tci) || !bo_cell_empty(grid, tci))
+                continue;
+            if (!bo_headroom_clear(grid, tx, ty, mz)) continue;
+            const SurfaceFace sff =
+                surface_face_at(grid, tx, ty, wrap_macro(mz - 1), upFace);
+            if (sff.columns < 48 || sff.layer != kSubDim - 1) continue;
+            tr.pos = vec3{
+                (static_cast<float>(tx) + 0.5f) * kCellSize,
+                (static_cast<float>(ty) + 0.5f) * kCellSize,
+                static_cast<float>(mz) * kCellSize + ab.half.z + 0.01f,
+            };
+            moved = true;
+            break;
+        }
+        if (!moved) doomed.push_back(e);
+    }
+
+    auto propView = reg.view<Transform, const SubVoxelAnchor>();
+    for (auto e : propView) {
+        Transform& tr = propView.get<Transform>(e);
+        if (tr.layer != layer) continue;
+        const SubVoxelAnchor& anc = propView.get<const SubVoxelAnchor>(e);
+        const int px = cell_of_metres(tr.pos.x);
+        const int py = cell_of_metres(tr.pos.y);
+        const int pz = cell_of_metres(tr.pos.z);
+        const std::uint32_t pci = bo_ci(px, py, pz);
+
+        if (anc.face == upFace) {
+            const int airZ = wrap_macro(anc.cz + 1);
+            const SurfaceFace sff =
+                surface_face_at(grid, anc.cx, anc.cy, anc.cz, anc.face);
+            const float standM = static_cast<float>(anc.cz + 1) * kCellSize;
+            const float liftM = tr.pos.z - standM;
+            if (!bo_is_walk_z(airZ) || sff.columns < 48 ||
+                sff.layer != kSubDim - 1 || liftM > 0.72f || liftM < 0.05f ||
+                (bo_bit_get(bodyClear, pci) && !reg.all_of<PropLight>(e))) {
+                doomed.push_back(e);
+            }
+        } else if (anchor_face_axis(anc.face) != 2) {
+            if (!bo_is_walk_z(pz) || bo_bit_get(bodyClear, pci)) {
+                doomed.push_back(e);
+                continue;
+            }
+            const SurfaceFace sff =
+                surface_face_at(grid, px, py, wrap_macro(pz - 1), upFace);
+            if (sff.columns < 48 || sff.layer != kSubDim - 1) {
+                doomed.push_back(e);
+                continue;
+            }
+            if (reg.all_of<PropLight>(e)) {
+                tr.pos.z = static_cast<float>(pz) * kCellSize + 0.69f + 0.01f;
+            } else {
+                tr.pos.z = static_cast<float>(pz) * kCellSize + 0.76f;
+            }
+        }
+    }
+
+    for (Entity e : doomed) {
+        if (reg.valid(e)) reg.destroy(e);
+    }
+}
+
 std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     Registry& reg = ctx.reg;
     const World& world = ctx.world;
@@ -223,6 +338,31 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     const std::uint32_t salt =
         hash_u32(ctx.seed ^ (static_cast<std::uint32_t>(ctx.number) * 0x9E3779B9u) ^
                  0xB017D5u);
+
+    const GravityFrame gf = steer_frame_of(&world.gravity());
+    const std::uint8_t upFace = anchor_face_pack(gf.axis, gf.upSign);
+    const std::uint8_t downFace = anchor_face_pack(gf.axis, -gf.upSign);
+
+    std::vector<std::uint64_t> bodyClear(kMacroCells / 64u, 0ull);
+    std::vector<vec3> residentPos;
+    auto resView = reg.view<const Transform, const AABB, const Appearance>();
+    for (auto e : resView) {
+        if (reg.all_of<SubVoxelAnchor>(e)) continue;
+        const Transform& tr = resView.get<const Transform>(e);
+        if (tr.layer != layer) continue;
+        residentPos.push_back(tr.pos);
+        const int bx = cell_of_metres(tr.pos.x);
+        const int by = cell_of_metres(tr.pos.y);
+        const int bz = cell_of_metres(tr.pos.z);
+        for (int dy = -1; dy <= 1; ++dy) {
+            for (int dx = -1; dx <= 1; ++dx) {
+                bo_bit_set(bodyClear, bo_ci(bx + dx, by + dy, bz));
+            }
+        }
+    }
+
+    bo_scrub_and_ground_existing(reg, world, layer, upFace, bodyClear,
+                                 residentPos);
 
     std::vector<std::uint64_t> occupied(kMacroCells / 64u, 0ull);
     auto existingView = reg.view<const Transform, const SubVoxelAnchor>();
@@ -234,9 +374,6 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                    cell_of_metres(tr.pos.z)));
     }
 
-    const GravityFrame gf = steer_frame_of(&world.gravity());
-    const std::uint8_t upFace = anchor_face_pack(gf.axis, gf.upSign);
-    const std::uint8_t downFace = anchor_face_pack(gf.axis, -gf.upSign);
     constexpr float kHalfPi = 1.5707963267948966f;
     std::uint32_t placed = 0u;
 
@@ -305,9 +442,10 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             if (!interact_fits_room(fs.interact, decl)) continue;
             for (int si = used; si < nSpots; ++si) {
                 const StandSpot& sp = spots[si];
-                if (bo_try_stand_prop(reg, world, layer, occupied, sp.cx, sp.cy,
-                                      sp.cz, sp.floorFace, sp.backFace, fs.prop,
-                                      fs.interact, kNoLight)) {
+                if (bo_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                                      sp.cx, sp.cy, sp.cz, sp.floorFace,
+                                      sp.backFace, fs.prop, fs.interact,
+                                      kNoLight)) {
                     std::swap(spots[used], spots[si]);
                     ++used;
                     ++placed;
@@ -334,8 +472,9 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 pid = PropId::LabBench;
                 iid = interact_row("lab_bench");
             }
-            if (bo_try_stand_prop(reg, world, layer, occupied, sp.cx, sp.cy,
-                                  sp.cz, sp.floorFace, sp.backFace, pid, iid, lid)) {
+            if (bo_try_stand_prop(reg, world, layer, occupied, bodyClear, sp.cx,
+                                  sp.cy, sp.cz, sp.floorFace, sp.backFace, pid,
+                                  iid, lid)) {
                 ++used;
                 ++placed;
             }
@@ -352,9 +491,9 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 case 4u: clPid = PropId::NapalmCanister; break;
                 default: clPid = PropId::WoodBox; break;
             }
-            if (bo_try_stand_prop(reg, world, layer, occupied, sp.cx, sp.cy,
-                                  sp.cz, sp.floorFace, sp.backFace, clPid,
-                                  kNoInteract, kNoLight)) {
+            if (bo_try_stand_prop(reg, world, layer, occupied, bodyClear, sp.cx,
+                                  sp.cy, sp.cz, sp.floorFace, sp.backFace,
+                                  clPid, kNoInteract, kNoLight)) {
                 ++used;
                 ++placed;
             }
@@ -370,7 +509,8 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             const int wx = wrap_macro(ax - (bAx == 0 ? bDir : 0));
             const int wy = wrap_macro(ay - (bAx == 1 ? bDir : 0));
             const std::uint32_t wci = bo_ci(ax, ay, az);
-            if (!bo_bit_get(occupied, wci) && !bo_cell_near_doorway(grid, ax, ay, az)) {
+            if (!bo_bit_get(occupied, wci) && !bo_bit_get(bodyClear, wci) &&
+                !bo_cell_near_doorway(grid, ax, ay, az)) {
                 const BoWallFixtureSpec& wf = kBoWallFixtures[(rh >> 6) % 5u];
                 if (bo_place_wall_fixture(reg, world, layer, wx, wy, az,
                                           sp.backFace, wf.pid, wf.depthM,
@@ -421,13 +561,14 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 const BoWallFixtureSpec& wf = kBoWallFixtures[th % 3u];
                 const int fx = wrap_macro(cx + kBoTowerHalf + 1);
                 const int fy = wrap_macro(cy + 1);
-                if (!bo_bit_get(occupied, bo_ci(fx, fy, wz))) {
+                const std::uint32_t fci = bo_ci(fx, fy, wz);
+                if (!bo_bit_get(occupied, fci) && !bo_bit_get(bodyClear, fci)) {
                     if (bo_place_wall_fixture(reg, world, layer,
                                               wrap_macro(cx + kBoTowerHalf), fy,
                                               wz, anchor_face_pack(0, +1), wf.pid,
                                               wf.depthM, wf.heightShiftM) !=
                         entt::null) {
-                        bo_bit_set(occupied, bo_ci(fx, fy, wz));
+                        bo_bit_set(occupied, fci);
                         ++placed;
                     }
                 }
@@ -645,9 +786,9 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 };
                 for (const BoilerCluster& cl : clusters) {
                     if (bo_try_stand_prop(reg, world, layer, occupied,
-                                          ox + cl.du, oy + cl.dv, 2, upFace,
-                                          cl.backFace, cl.pid, kNoInteract,
-                                          kNoLight))
+                                          bodyClear, ox + cl.du, oy + cl.dv, 2,
+                                          upFace, cl.backFace, cl.pid,
+                                          kNoInteract, kNoLight))
                         ++placed;
                 }
             } else {
@@ -744,18 +885,22 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                       light_row("sodium_depot_lamp"), 0.18f, 0.0f))
                     ++placed;
 
-                if (bo_try_stand_prop(reg, world, layer, occupied, ox + 18,
-                                      oy + 8, 2, upFace, anchor_face_pack(0, -1),
-                                      PropId::Workbench,
+                if (bo_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                                      ox + 18, oy + 8, 2, upFace,
+                                      anchor_face_pack(0, -1), PropId::Workbench,
                                       interact_row("workbench"), kNoLight))
                     ++placed;
-                if (bo_try_stand_prop(reg, world, layer, occupied, ox + 18,
-                                      oy + 10, 2, upFace, anchor_face_pack(0, -1),
-                                      PropId::NapalmCanister, kNoInteract, kNoLight))
+                if (bo_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                                      ox + 18, oy + 10, 2, upFace,
+                                      anchor_face_pack(0, -1),
+                                      PropId::NapalmCanister, kNoInteract,
+                                      kNoLight))
                     ++placed;
-                if (bo_try_stand_prop(reg, world, layer, occupied, ox + 24,
-                                      oy + 8, 2, upFace, anchor_face_pack(0, -1),
-                                      PropId::FuelBarrel, kNoInteract, kNoLight))
+                if (bo_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                                      ox + 24, oy + 8, 2, upFace,
+                                      anchor_face_pack(0, -1),
+                                      PropId::FuelBarrel, kNoInteract,
+                                      kNoLight))
                     ++placed;
             }
         }
