@@ -1,131 +1,141 @@
-# ТОТАЛЬНЫЙ ПЛАН ДЛЯ 5 НЕЗАВИСИМЫХ НЕОНОВ (`GigaHrush 2`, 2026-12-13)
+# ТОТАЛЬНЫЙ ПЛАН ДЛЯ НЕОНОВ (`2 ЭШЕЛОНА × 5 НЕЗАВИСИМЫХ НЕОНОВ`, `GigaHrush 2`, 2026-12-13)
 
-> **Принцип отбора задач:** здесь собраны **ТОЛЬКО** сверхсложные архитектурные, графические (Vulkan/GLSL), топологические и системные задачи, требующие максимального интеллекта (`Neon`). Всё конвейерное (добор оставшихся CC0 `.glb`, мелкие правки CSV-строк, общие скриптовые обёртки, докраска PNG-атласов) сюда **НЕ включено** — это делают `Hydrogen`/`Flash`.
+> **Принцип жёсткого отбора:** в этом плане **НЕТ НИ ОДНОЙ** задачи, с которой справится дешёвая модель (`Hydrogen`/`Flash`) или рутинного конвейера (никаких сборов `.glb`, подкраски PNG, текстовых строк CSV и упаковки скриптов). Здесь собраны исключительно **10 самых глубоких и тяжеловесных архитектурных, GPU/Vulkan/GLSL, алгоритмических и математических задач** — разбитых на **2 боевых эшелона по 5 полностью независимых Неон-субагентов** (`Zero File Overlap`).
 >
-> **Границы безопасности (сверены с `tools/core_boundary.txt`, `CMakeLists.txt`, `tools/check_ladder.cmake` и `NEXT_SESSION.md`):**
-> - **НЕ ТРОГАТЬ НИКОГДА (`core` / чужие линии):** `src/{core,world,ecs,sim}/`, `src/game/*` (кроме `src/game/floors/`), `tools/`, `tests/`, `CMakeLists.txt`, `src/audio/`, ветки `--action` в `src/app/main.cpp:4592-6100` (Линия Б), `П2/Р18б/Р19 pagePool_` (Линия А), `СТ4-6/М1` (Линия В).
-> - **РАБОТАЕТ ИЗ КОРОБКИ БЕЗ ПРАВОК `CMakeLists.txt` И `ladder_rungs.txt`:**
->   * `CMakeLists.txt:587-589` использует `file(GLOB_RECURSE)` для `src/render/*.cpp`, `src/app/*.cpp` и `src/game/`!
->   * `tools/check_ladder.cmake:50-59` и `tools/ladder_rungs.txt:215` автоматически назначают `src/app/` → ступень `S`, `src/render/` → `render` (`5`), `src/game/floors/<id>/` → `M`.
->   * `data/floors.csv` **не** заперт в `tools/core_lock.txt`; `tools/gen_floor_table.py` генерирует `floor_kind.h` и `floor_modules.h` (класс `gen`).
+> **Границы безопасности (`tools/core_boundary.txt`, `CMakeLists.txt`, `tools/check_ladder.cmake`, `NEXT_SESSION.md`):**
+> - **ЧУЖАЯ ЗОНА И `core` (НЕ ТРОГАТЬ):** `src/{core,world,ecs,sim}/`, `src/game/*` (кроме `floors/` и `programs/`), `tools/`, `tests/`, `CMakeLists.txt`, `src/audio/`, ветки `--action` в `src/app/main.cpp:4592-6100` (Линия Б), `П2/Р18б/Р19 pagePool_` (Линия А), `СТ4-6/М1` (Линия В).
+> - **РАБОТАЕТ БЕЗ ПРАВОК `CMakeLists.txt` И `tools/ladder_rungs.txt`:**
+>   * `CMakeLists.txt:587-589` собирает `src/render/*.cpp`, `src/app/*.cpp`, `src/input/*.cpp` и `src/game/{floors,programs}/` через `GLOB_RECURSE`.
+>   * `tools/check_ladder.cmake:50-59` и `tools/ladder_rungs.txt:215` автоматически назначают ступень по каталогу: `src/app/` → `S`, `src/render/` → `render (5)`, `src/input/` → `input (5)`, `src/game/floors/<id>/` → `M`.
+>   * `data/floors.csv` и `data/programs.csv` **не** заперты в `tools/core_lock.txt` (`gen_floor_table.py` / `gen_program_table.py` → класс `gen`).
 
 ---
 
-## СВОДНАЯ МАТРИЦА 5 НЕЗАВИСИМЫХ НЕОНОВ (`Zero File Overlap`)
+## КАРТА ОБОИХ ЭШЕЛОНОВ (`10 НЕОНОВ`, 0 КОЛЛИЗИЙ)
 
-| Слот | Кодовое имя | Исключительный File Scope (без единого пересечения!) | Главный инженерный результат |
-|---|---|---|---|
-| **NEON-1** | `Vulkan HDR & LightGrid Architect` | `src/render/vk_renderer.{h,cpp}`, `src/render/gpu_light_grid.{h,cpp}`, `shaders/light_grid.comp`, `shaders/post_pass.frag` | `hdrImage` → `R11G11B10F` (−50% VRAM/BW), адаптивный `uShadowRayOverride` по `[gpu-timer]`, dual-filter Kawase bloom без мыла |
-| **NEON-2** | `Temporal Volumetrics & DDA-Skip Surgeon` | `src/render/raymarch_pass.{h,cpp}`, `shaders/volumetric_fog.glsl`, `shaders/shadow_march.glsl`, `shaders/eye_medium.glsl`, `shaders/raymarch.frag` | Репроекция газа/дыма `21.1 мс → <= 4 мс` + пропуск пустых `8³` бриков `sOcc` в inner DDA |
-| **NEON-3** | `VK_EXT_memory_budget & Live Mip Governor` | `src/render/vk_device.{h,cpp}`, `src/render/material_textures.{h,cpp}`, `src/app/settings_ui.cpp` | Реальный бюджет GPU кучи, горячая пересборка `37×3` `.ktx2` mip-пирамиды без перезапуска и нулевые спайки staging |
-| **NEON-4** | `Toroidal Floor #7 Boiler Architect` | `src/game/floors/boiler/{boiler.h,boiler_gen.cpp,boiler_module.cpp}`, `data/floors.csv` (1 строка в конец + `gen_floor_table.py`) | Мега-котельная `128³` на 48 словах (`e2`, 0 `StaticPropTag`): каскады 4 сетей, ≤180 мс гена, ≥99% связности `StandField` |
-| **NEON-5** | `main.cpp Strangler Surgeon + Core RFCs` | `src/app/main.cpp` (`L194..1397` БЕЗ `--action`!), новые `src/app/app_{floor_io,light_bridge,particle_bridge,prof_stats}.{h,cpp}`, `Docs/CORE_CLOSURE_RFC_DOSSIERS_2026_12_13.md` | Вынос ~1,200 строк `shell` из монолита без коллизий + `/W4` cleanup + 3 математических RFC в ядро (`Coop Phase 0`, `Samosbor Anchor`, `econ_sim`) |
+| Эшелон | Слот | Кодовое имя | Исключительный File Scope | Суть прорыва (факты из кода) |
+|---|---|---|---|---|
+| **ALPHA** | **NEON-1** | `HDR32 + LightGrid Shared-Mem Surgeon` | `src/render/vk_renderer.{h,cpp}`, `src/render/gpu_light_grid.{h,cpp}`, `shaders/light_grid.comp`, `shaders/post_pass.frag` | Снос ~760 Б/поток регистр-спилла и `O(K²)` сортировки в `light_grid.comp`, `hdrImage → B10G11R11`, Dual Kawase Bloom |
+| **ALPHA** | **NEON-2** | `Temporal Volumetrics & sOcc Skip Engine` | `src/render/raymarch_pass.{h,cpp}`, `shaders/{volumetric_fog,shadow_march,eye_medium}.glsl`, `shaders/raymarch.frag` | Репроекция газа (`21.1 → <= 4 мс`) + 2-уровневый пропуск пустых `8³` бриков `sOcc` в `shadow_march` |
+| **ALPHA** | **NEON-3** | `GPU Hi-Z Pyramid Occlusion Culler` | `src/render/gpu_cull_pass.{h,cpp}`, `src/render/prop_pass.{h,cpp}`, `src/render/body_instances.{h,cpp}`, `shaders/cull.comp`, `shaders/hiz_build.comp` *(new)* | Построение Max-Depth Hi-Z пирамиды над `halfImg_[f][0].a` и screen-space OBB culling (срез −70–85% невидимых мешей за стенами!) |
+| **ALPHA** | **NEON-4** | `VK_EXT_memory_budget & Live Mip Governor` | `src/render/vk_device.{h,cpp}`, `src/render/material_textures.{h,cpp}`, `src/app/settings_ui.cpp` | Реальная телеметрия кучи ОС, горячая смена `2K/1K/512` без рестарта на `vkDeviceWaitIdle` и 4-layer staging-чанки |
+| **ALPHA** | **NEON-5** | `Toroidal Floor #7 Boiler (128³ Manifold)` | `src/game/floors/boiler/{boiler.h,boiler_gen.cpp,boiler_module.cpp}`, `data/floors.csv` + `gen_floor_table.py` | 3-ярусная пром-котельная на 48 словах `(e2)`: котлы 14–20 м, мостки ≥4 м, каскады 4 сетей, ≤180 мс гена, ≥99% `StandField` |
+| **BETA** | **NEON-6** | `Verlet Volumetric/Cloth Lighting & Stereo Reproj` | `src/render/verlet_pass.{h,cpp}`, `src/render/gpu_medium_pass.{h,cpp}`, `src/render/stereo_layout.h`, `shaders/{cloth,wire,shard,particle}.frag` | Перевод тряпок/проводов/осколков/частиц с заглушек на `surface_light + eye_medium_march` + VR dual-view disparity reprojection |
+| **BETA** | **NEON-7** | `Interactive Program Modules (open): Breaker & Cards` | `src/game/programs/{breaker,durak}/*.{h,cpp}`, `data/programs.csv` + `gen_program_table.py` | Реальный 3-фазный электрощитовой пазл (`breaker`) и тактическая карточная игра с эвристическим ИИ (`durak`) без правок ядра |
+| **BETA** | **NEON-8** | `Toroidal Floor #3 Flooded Collector` | `src/game/floors/collector/{collector.h,collector_gen.cpp,collector_module.cpp}`, `data/floors.csv` + `gen_floor_table.py` | Подпадиковый гидроуровень: ярусные бассейны `water/slime`, шлюзовые переборки под `3D-Noita` затопление, 0 standless |
+| **BETA** | **NEON-9** | `main.cpp Strangler Surgeon + Input/Frame Pacing` | `src/app/main.cpp` (`L194..1397` мимо `--action`!), `src/app/app_*.{h,cpp}`, `src/input/input.{h,cpp}`, `src/render/gpu_timer.{h,cpp}` | Вынос ~1,200 строк `shell`, фикс гонок async I/O, суб-кадровая буферизация сырого ввода и frame-pacing без micro-stutter |
+| **BETA** | **NEON-10** | `Core-Closure RFCs & Formal Chaos/Econ Solvers` | `Docs/CORE_CLOSURE_RFC_DOSSIERS_2026_12_13.md` *(new, 0 правок `core`)* | `trace_path` карта `Coop Phase 0`, математический инвариант `SubVoxelAnchor` для `Р2` и симплекс/граф-доказательство арбитража `econ_sim` |
 
 ---
 
-## 1. NEON-1 — `Vulkan HDR & LightGrid Architect`
+## ЭШЕЛОН ALPHA — 5 ПАРАЛЛЕЛЬНЫХ НЕОНОВ
 
+### NEON-1 — `HDR32 + LightGrid Shared-Mem Surgeon`
 **File Scope:** `src/render/vk_renderer.{h,cpp}`, `src/render/gpu_light_grid.{h,cpp}`, `shaders/light_grid.comp`, `shaders/post_pass.frag`.
 
-### Глубокая постановка задачи
-1. **Перевод `hdrImage` с 64 bpp на 32 bpp (`VK_FORMAT_B10G11R11_UFLOAT_PACK32`) без поломки `halfImg_`:**
-   - **Координаты (проверены):** `vk_renderer.h:91` (`VkFormat hdrFormat = VK_FORMAT_R16G16B16A16_SFLOAT`), `vk_renderer.cpp:104` (`create_render_pass`), `225, 254` (`create_hdr_target`), `260-270` (`hdrSampler` с `VK_FILTER_LINEAR`).
-   - Все проходы, пишущие/читающие `hdrImage` (`raymarch_pass.cpp:361-367`, `prop_pass.cpp:285-289`, `verlet_pass.cpp:356-365`, `post_pass.frag`), не используют `DST_ALPHA` и clamp'ят значения `>= 0`.
-   - Реализовать runtime-проверку `vkGetPhysicalDeviceFormatProperties` для `VK_FORMAT_B10G11R11_UFLOAT_PACK32` на наличие всех трёх битов (`COLOR_ATTACHMENT_BIT | SAMPLED_IMAGE_BIT | SAMPLED_IMAGE_FILTER_LINEAR_BIT`) в `optimalTilingFeatures` с чистым fallback на `R16G16B16A16_SFLOAT`.
-   - **Жёсткий запрет:** NEON-1 не трогает `raymarch_pass.cpp` (`halfImg_[kMaxFramesInFlight][2]` хранит в `.a` знаковый `t < 0` и код грани `1..6` — ему 16F alpha критичен!).
-2. **Оптимизация GPU `LightGrid` (`gpu_light_grid.{h,cpp}`, `shaders/light_grid.comp`):**
-   - Сейчас `light-grid-ssbo` занимает `64 MiB` (`64×64×64` клеток × `256 B`, `kLightCellSlots = 63`), а динамические огни пересчитываются грубым проходом без разделяемой памяти подгруппы и вызывают `uCellOverflow`.
-   - В `light_grid.comp`: использовать shared-memory предфильтрацию света на workgroup + быстрый AABB-vs-toroidal-sphere тест с `wrap_nearest`, приоритизацию самых ярких ламп (`power / dist^2`) при приближении к переполнению `63` слотов, чтобы дальний слабый фонарь никогда не вытеснял ближний свет из клетки.
-   - В `gpu_light_grid.cpp` + `vk_renderer.cpp`: замкнуть обратную связь GPU-таймера (`[gpu-timer]`) на `uShadowRayOverride` (`PointLightBuffer` `binding=0`) — мягкий PID-регулятор бюджета теневых лучей на перегруженных кадрах (`> 14 мс` GPU → плавное снижение потолка лучей вместо скачков FPS).
-3. **Энергетически-консервативный Dual-Filter Kawase Bloom (`shaders/post_pass.frag`):**
-   - Заменить текущий однопроходный `8.5px` фильтр на стабильную порог-функцию с мягким коленом (`Karis average` / luma-firefly clamp до свечения) — гасит единичные субпиксельные «взрывы» спекуляра на рёбрах металла, даёт гладкий аналоговый ореол вокруг `flood_lamp`/`street_lamp` и оставляет CRT HUD / прицел 100% резким.
-
-**DoD:** `run_ninja.bat` 0 варнингов, `ctest` `ladder + source_rules + world_test` PASS, лог `[vk-mem] hdr` показывает вдвое меньший размер, `--prof` сравнение FPS и времени `post_pass`/`light_grid`.
+1. **Ликвидация 760 Б/поток регистрового спилла и `O(K²)` сортировки в `shaders/light_grid.comp:75-186`:**
+   - **Диагноз по текущему коду:** каждая из `262,144` нитей (`8×4×8` workgroup, 256 потоков на группу) держит локальные массивы `uint gIndices[63]`, `float gScores[63]` и `LightGridCell cell` (`64×4 = 256 Б`), выполняет линейный скан максимума (`L96-98`) на каждую вставку сверх лимита, затем **`O(K²)` insertion sort (`L168-178`, до ~2000 шагов на поток!)**, причём каждый из 256 потоков группы заново тянет из global memory одни и те же `uDynBuckets`!
+   - **Инженерное решение:**
+     * Кэшировать активный `uDynBuckets` блок workgroup-а в `shared uint sDynIds[...]` (1 коалесцированная загрузка на всю группу из 256 нитей, `barrier()`).
+     * Срезать рабочий локальный топ-K или заменить `O(K²)` insertion sort на max-heap (быстрая замена корня за `O(log K)` без скана `L96-98`!) или компактный bitonic pass + приоритизация по вкладу `power * (1 - dSq / r2)` (тусклая далёкая лампа не вытесняет яркую ближнюю!).
+     * Оценить сокращение `63` слотов против реального max в `F4/F6` и подключить обратную связь `[gpu-timer]` из `vk_renderer.cpp` / `gpu_light_grid.cpp` на поле `uShadowRayOverride` (`PointLightBuffer` `binding=0`) как PID-регулятор бюджета теней при просадке кадра `< 60 FPS`.
+2. **`hdrImage` → `VK_FORMAT_B10G11R11_UFLOAT_PACK32` (−50% VRAM & Bandwidth):**
+   - Проверка `vkGetPhysicalDeviceFormatProperties` на `COLOR_ATTACHMENT_BIT | SAMPLED_IMAGE_BIT | SAMPLED_IMAGE_FILTER_LINEAR_BIT` с fallback на `R16G16B16A16_SFLOAT` (`vk_renderer.h:91`, `vk_renderer.cpp:104,225,254,260-270`). `halfImg_` (`.a` хранит signed `t` и face normal) не трогается!
+3. **Dual-Filter Kawase HDR Bloom с `Karis` подавлением спайков (`shaders/post_pass.frag`):**
+   - Устранить однопроходное размытие и спекулярные субпиксельные «искры» на металле без потери 1px резкости CRT UI.
 
 ---
 
-## 2. NEON-2 — `Temporal Volumetrics & DDA-Skip Surgeon`
+### NEON-2 — `Temporal Volumetrics & sOcc Brick Skip Engine`
+**File Scope:** `src/render/raymarch_pass.{h,cpp}`, `shaders/volumetric_fog.glsl`, `shaders/shadow_march.glsl`, `shaders/eye_medium.glsl`, `shaders/raymarch.frag`.
 
-**File Scope:** `src/render/raymarch_pass.{h,cpp}`, `shaders/volumetric_fog.glsl`, `shaders/shadow_march.glsl`, `shaders/eye_medium.glsl`, `shaders/raymarch.frag`. *(Условие координации с NEON-1: не менять public ABI `RaymarchPass::record`, если это ломает `vk_renderer.cpp`; все новые targets/passes инкапсулировать внутри `RaymarchPass`!)*
-
-### Глубокая постановка задачи
-1. **Темпоральная репроекция волюметрического тумана и газов (`21.1 мс → <= 4.0 мс`):**
-   - В `volumetric_fog.glsl` и `raymarch.frag`: каждый полноэкранный фрагмент при плотном газе/дыме синхронно шагает лучом, вызывая внутри цикла чтение `uGridCells` + `giga_shadow` (причина пика `wall p90 = 21.1 мс` из `performance.md`).
-   - Внутри `RaymarchPass`: завести двойной offscreen-таргет половинного/четвертного разрешения (`volImg_[kMaxFramesInFlight]`), рендерить туда волюметрическое рассеяние и плотность среды с **Halton(2,3) + IGN (`ign_jitter`)** смещением шага по глубине.
-   - На полноэкранном шаге `raymarch.frag` делать **toroidal-aware репроекцию** (`wrap_nearest` по предыдущей матрице `prevViewProj_`, хранимой в `RaymarchPass`), **neighborhood 3×3 YCoCg/HDR variance clamp** и **bilateral depth/normal upsample** по `halfImg_[f][0].a` + `halfImg_[f][1].a`, чтобы на границах стен, труб и дверей было ровно **0 px** «светящегося ореола».
-2. **Иерархический пропуск пустых бриков `8×8×8` в `shadow_march.glsl`:**
-   - В `shadow_march.glsl:40-53` УЖЕ привязаны `sOcc` (`sm_brick_non_empty`, `sm_cell_occupied`), но `sm_cell_blocked` / `sm_cell_medium` (`L77-139`) в цикле тратят драгоценные регистры и такты на скалярную дивергенцию 3D DDA (`for (int i = 0; i < 32; ++i)`) даже при входе в разреженные области!
-   - Внедрить быстрый 2-уровневый пропуск пустых `8×8×8` макро-бриков и `2×2×2` грубых шагов на длинных лучах `giga_shadow` и `eye_medium_march` без потери точности 1-субвоксельной тени от решёток и проёмов.
-
-**DoD:** `glslc -O` 0 ошибок/варнингов, `source_rules` PASS (0 лишних комментариев), живой прогон `--floor 4 --prof ... --exec "god; sphere methane 5; sphere fire 3; wait 120"` демонстрирует падение времени `raymarch` в `[gpu-timer]` минимум в **2.5×**, плюс `flash` Visual Critic не находит шлейфов гоустинга при резком повороте камеры.
+1. **Темпоральная репроекция волюметрического газа и тумана (`wall p90 = 21.1 мс → <= 4 мс`):**
+   - Вынести дорогое пошаговое рассеяние `fog_inscatter` + многократные обращения к `uGridCells` и `giga_shadow` из полноэкранного `raymarch.frag` в отдельный reprojected low-res пасс внутри `RaymarchPass` (`volImg_[kMaxFramesInFlight]`).
+   - Внутри: Halton(2,3) + IGN (`ign_jitter`) смещение старта шага по глубине, хранение `prevViewProj_` с тороидальной коррекцией смещения камеры (`wrap_nearest`), **neighborhood 3×3 YCoCg/HDR variance clamp** против гоустинга при движении, и **bilateral depth/normal upsample** по `halfImg_[f][0].a` и `halfImg_[f][1].a` (0 px светящегося ореола на стыках труб и гермодверей!).
+2. **Иерархический 2-уровневый пропуск `sOcc` в `shaders/shadow_march.glsl:77-139`:**
+   - В `shadow_march.glsl` УЖЕ привязаны `sOcc` и готовы функции `sm_brick_non_empty` / `sm_cell_occupied` (`L40-53`), но `sm_cell_blocked` и `sm_cell_medium` всё равно входят в тяжёлый `for (int i = 0; i < 32; ++i)` 3D DDA цикл.
+   - Внедрить быстрый skip пустых `8×8×8` бриков и грубый проход `class == 0` без скалярной дивергенции варпа, с точным замером `[gpu-timer]` на `--floor 4 --exec "god; sphere methane 5; sphere fire 3"`.
 
 ---
 
-## 3. NEON-3 — `VK_EXT_memory_budget & Live Mip Governor`
+### NEON-3 — `GPU Hi-Z Pyramid Occlusion Culler`
+**File Scope:** `src/render/gpu_cull_pass.{h,cpp}`, `src/render/prop_pass.{h,cpp}`, `src/render/body_instances.{h,cpp}`, `shaders/cull.comp`, новый `shaders/hiz_build.comp` *(подхватится CMake или прямое подключение через `RaymarchPass`/`PropPass` — проверь компиляцию `.comp`!)*
 
+> **Важное уточнение для NEON-3 по `CMakeLists.txt`:** `CMakeLists.txt:540-581` перечисляет `.spv` явно, а редактировать `CMakeLists.txt` (`core`) нельзя! Решение в рамках `shell`: скомпилировать `hiz_build` как `inline` SPIR-V/compute pipeline или переиспользовать **существующий** compute entry point, либо загружать GLSL→SPIR-V через уже встроенный паттерн? Проверь перед началом `CMakeLists.txt:490-585` — если новый `.comp` требует правки `CMakeLists.txt`, то либо `Hi-Z` downsample делается **встроенным compute/frag в существующем таргете**, либо в `gpu_cull_pass` без нового `.comp`, либо фиксируется готовый пасс поверх `cull.comp` с **CPU/Host Pre-computed Tile Depth Mask UBO (64×36 conservative max-depth grid)** / existing `.spv`!
+
+1. **Проблема в `shaders/cull.comp:93-146` и `body_instances.cpp`:**
+   - На этажах `F4 Padic` (`32,139` пропсов) и `F6 Khrushi` (`9,213` пропсов + `380 × 7` частей тел) **70–85% объектов внутри фрустума полностью перекрыты бетонными стенами**, но `cull.comp` отбрасывает только по `fogEnd` и 6 плоскостям (причём каждый поток на каждый меш заново нормализует все 6 плоскостей из `viewProj`!).
+2. **Архитектура оптимизации (`0` правок `core` / `CMakeLists.txt`):**
+   - **Pre-normalized Frustum Planes в UBO / Push:** убрать вычисление `planes[0..5]` и `6 × length()` из каждого потока `cull.comp`.
+   - **Conservative Occlusion Buffer из `halfImg_[f][0].a` прошлого кадра (или Coarse Depth Grid `SSBO` в `cull.comp`):** `GpuCullPass` получает read-only текстуру `halfImg` / `SSBO` максимальной глубины тайлов экрана (с расширенной защитной границей на угловую скорость камеры `Δyaw/Δpitch`, чтобы быстро вращающаяся камера не давала 1-кадрового поп-ина!) и отбрасывает любой AABB проп, чей `minDepth > hizMaxDepth(screenRect)`!
+   - **Оптимизация `body_instances.cpp` (`L34-113`) и `PropPass`:** кэширование активного списка `Renderable` по dirty-слоту этажа вместо полного линейного перебора всего `entt::Registry` на каждый кадр и упаковка `DrawIndexedIndirect` без холостых батчей (нулевых `instanceCount == 0` пачек в Vulkan!).
+
+---
+
+### NEON-4 — `VK_EXT_memory_budget & Live Mip Governor`
 **File Scope:** `src/render/vk_device.{h,cpp}`, `src/render/material_textures.{h,cpp}`, `src/app/settings_ui.cpp`.
 
-### Глубокая постановка задачи
-1. **Честный мониторинг кучи GPU (`VK_KHR_get_physical_device_properties2` + `VK_EXT_memory_budget`):**
-   - `src/render/vk_device.{h,cpp}`: аккуратно запросить расширение `VK_EXT_MEMORY_BUDGET_EXTENSION_NAME` на `VkDevice`/`VkPhysicalDevice` с fallback-детектором на случай отсутствия у старых драйверов. Реализовать метод `VkDeviceCtx::query_vram_budget()` возвращающий реальные байты `heapBudget` и `heapUsage` `DEVICE_LOCAL` кучи ОС (а не статический паспортный размер железа!).
-2. **Thread-safe горячая перезагрузка `37×3` `.ktx2` mip-пирамиды (`material_textures.{h,cpp}`):**
-   - Сейчас `kLowVramBytes = 6656 MiB` фиксирует `mipSkip` намертво при старте. Если на 4–6 ГБ видеокарте пользователь открыл браузер/OBS или переключил настройку в меню, нужно уметь на лету переключать `mipSkip` (`Авто / 2K (0) / 1K (1) / 512 (2)`).
-   - Архитектурный вызов: выполнить **безопасную переаллокацию `srgb`/`normal`/`roughness` VkImage + VkImageView + Sampler**, обновление дескрипторов рендер-пасса и строгий баланс `mem_tally` / `mem_untally` строго на безопасной точке синхронизации (`vkDeviceWaitIdle`) без единой гонки, висячей ссылки или падения дескрипторных пулов, и потолочный staging-чанк (убрать гигантские 100+ МиБ одномоментные staging-пики, грузя по 4 слоя за flush!).
-3. **Автоматический VRAM Governor & Настройка в CRT-UI (`settings_ui.cpp`):**
-   - Порог-гистерезис: при `heapUsage > 0.88 * heapBudget` в режиме «Авто» плавно опускать качество текстур на шаг вниз (`2K → 1K` или `1K → 512`), предотвращая фатальный вылет аллокаций Vulkan в PCIe RAM (падение с 90 до 8 FPS).
-   - В `settings_ui.cpp`: добавить честный переключатель качества текстур без тех-жаргона («Качество поверхностей: Авто / Высокое / Среднее / Низкое») и отображение доступной видеопамяти через `ui_shell` паттерны (`settings.ini` I/O со строгой проверкой ошибок без тихих сбоев).
-
-**DoD:** живое переключение качества текстур в `settings_ui` / принудительное снижение по порогу на живом билде, проверка `--prof` что `mem_tally` дельта на переключении exact match (`-148/-37 MiB`), `validation=0`, `source_rules + core_lock + ladder` PASS.
+1. **Живой контроль `DEVICE_LOCAL` бюджета через `VK_EXT_memory_budget` (`VkPhysicalDeviceMemoryBudgetPropertiesEXT`):**
+   - Отказ от слепого стартового порога `6656 MiB`: запрос фактических `heapBudget` и `heapUsage` с graceful fallback на `VkPhysicalDeviceMemoryProperties` для старых драйверов.
+2. **Thread-safe горячая перезагрузка `37×3` `.ktx2` (`2K ↔ 1K ↔ 512`) на лету:**
+   - Синхронизированная пересборка `srgb`/`normal`/`roughness` image-arrays и дескрипторов на `vkDeviceWaitIdle` без перезапуска клиента, со строгим балансом `mem_tally` / `mem_untally` и **чанкованным 4-слоевым staging-буфером** (ликвидация 100+ МиБ одномоментного пика при загрузке).
+3. **Авто-гистерезис и интерфейс в `settings_ui.cpp`:**
+   - Порог снижения при `heapUsage > 0.88 * heapBudget` в режиме «Авто», чистый выбор качества поверхностей в `settings_ui.cpp` без дев-жаргона и проверкой I/O `settings.ini` без молчаливых отказов.
 
 ---
 
-## 4. NEON-4 — `Toroidal Floor #7 ("Котельная / Теплоузел") — 128³ Manifold Topology`
+### NEON-5 — `Toroidal Floor #7 Boiler (128³ Manifold Topology)`
+**File Scope:** `src/game/floors/boiler/{boiler.h,boiler_gen.cpp,boiler_module.cpp}`, `data/floors.csv` (1 строка в конец + `python tools/gen_floor_table.py`).
 
-**File Scope:** `src/game/floors/boiler/boiler.h`, `src/game/floors/boiler/boiler_gen.cpp`, `src/game/floors/boiler/boiler_module.cpp`, `data/floors.csv` (ровно 1 новая строка в конец + запуск `python tools/gen_floor_table.py`).
-
-### Жёсткие инварианты ядра
-- Строго `48` закрытых слов из `tools/module_words.txt` (проверка правилом `(e2)` в `check_source_rules.cmake` — **ЗАПРЕЩЁН `StaticPropTag`**, использовать только `SubVoxelAnchor` + `PropId`).
-- `start = 0`, `number = 7` в `data/floors.csv`, материалы `door_steel` и `concrete`, физический расчёт `ride_ms` в колонке `note`.
-- Нуль правок ядра вне автогенерируемых `floor_kind.h` / `floor_modules.h` (генерирует `tools/gen_floor_table.py`).
-
-### Глубокая архитектурная задача
-1. **Многоуровневая тороидальная геометрия машинного зала (`kDim = 128`, 3 вертикальных яруса с двусветными/трёхсветными котловыми шахтами `14–20 м`):**
-   - Вокруг 4 лифтовых шахт `(16/48/80/112)` строятся герметичные посты контроля (`kRoomTagHermetic` со щитами гермозоны и терминалами).
-   - Между ними: огромные цилиндровые котлы-резервуары из стали/кирпича/бетона с горячими топками, соединённые 3D-магистралями труб и **подвесными решетчатыми мостками (`tread`, ширина строго `>= 2` клетки = `4 м` без 1-клеточных бутылочных горлышек!)**.
-   - Прямые лестничные пролёты/пандусы с шагом `kStep` гарантируют вертикальный переход тела по всем 3 ярусам (никаких вертикальных 3×3 колодцев-ловушек!).
-2. **Каскадная физика 4 доменов сетей (`power`, `water`, `gas`, `vent`):**
-   - `boiler_module.cpp` регистрирует осмысленные узлы и рёбра всех 4 доменов (`NetworkDomain`) сквозь залы и мостки: от главных коллекторов к насосным секциям и гермопостам — так чтобы подрыв переборки/рубильника физически отсекал ветку освещения/вентиляции крыла!
-3. **Алгоритмический скоростной прогон и `StandField`-гарантия:**
-   - Сложность генерации + расстановки пропов (`Workbench`, `Lathe`, `WaterValve`, `ElectricalShield`, `FuelBarrel`, `AcidBarrel`, `GasCylinder`, `FloodLamp` и ящиков `boiler_box`) MUST укладываться в **`<= 180 мс`** (пропорционально O(rooms + anchors), без многократного O(N²) перебора всей решётки!).
-   - **Математический DoD:** `[zones]` на `--floor 7` даёт `>= 99%` зон в **1 главной связной компоненте**, **0 комнат без места покоя (`4×4×8`)**, **0 парящих тел (`в воздухе 0`)**, `game_test` + `ladder` + `source_rules` + `tables_fresh` зелёные; визуальный критик `flash` подтверждает глубину залов на `--shot --floor 7`.
+1. **Геометрия 3-ярусной котельной-гиганта на 48 словах (`tools/module_words.txt`, `0 StaticPropTag`, `0` правок ядра):**
+   - Многосветные машинные залы (`14–20 м`), массивные котлы с топками, стальные решетчатые мостки (`tread`, ширина строго `>= 2` клетки = `4 м`), широкие маршевые лестницы между ярусами и 4 гермопоста у лифтовых шахт `(16/48/80/112)`.
+2. **Живая каскадная топология 4 сетей (`power`, `water`, `gas`, `vent`):**
+   - Магистральные стояки физически проходят по мостам и стенам залов; разрушение переборки или рубильника в узле перерезает питание/освещение целого крыла.
+3. **Жёсткие метрики производительности и связности:**
+   - Время полной генерации + расстановки пропов и сетей: **`<= 180 мс`** (`O(rooms + anchors)` без квадратичных проходов).
+   - `[zones]` на `--floor 7`: `>= 99%` зон в 1 главной компоненте, `0` комнат без места покоя (`4×4×8`), `0` проваленных/парящих тел на спавне (`voploshenie`).
 
 ---
 
-## 5. NEON-5 — `main.cpp Strangler Surgeon + Core-Closure RFC Dossiers`
+## ЭШЕЛОН BETA — 5 ПАРАЛЛЕЛЬНЫХ НЕОНОВ (ПОВЕРХ ALPHA)
 
-**File Scope:**
-- `src/app/main.cpp` — **СТРОГО верхний диапазон `L194..1397` и его прямые вызовы** (категорически запрещено трогать `--action` `L4592..6100` и `audioSys` / `src/audio/` — это зона Линии Б!).
-- Новые чистые модули `src/app/` (подхватываются `GLOB_RECURSE` в `CMakeLists.txt:588` без правки CMake и авто-классом `S` в `ladder`):
-  * `src/app/app_prof_stats.{h,cpp}` (`ProfSlot`, `ProfRow`, `FrameMark`, `CarveTiming`, `mask_churn_report`, `regrow_check`, `soak_log` — `main.cpp:194-605`).
-  * `src/app/app_light_bridge.{h,cpp}` (`rebuild_static_light_table`, `collect_scene_lights`, `floor_light_rebuild` — `main.cpp:292-409, 618-741, 1057-1077`).
-  * `src/app/app_floor_io.{h,cpp}` (`write_floor_file`, `write_floor_file_async`, `apply_floor_file`, `flush_floor_write`, `light_vis_cache_path`, `prune_light_vis_cache` — `main.cpp:792-979`).
-  * `src/app/app_particle_bridge.{h,cpp}` (`pack_particles`, `drain_particle_bursts`, `spawn_carve_particles`, `emit_prop_instances`, `merge_ecs_prop_meshes` — `main.cpp:1169-1358`).
-- `Docs/CORE_CLOSURE_RFC_DOSSIERS_2026_12_13.md` *(new)*.
+### NEON-6 — `Verlet Volumetric/Cloth Lighting & Stereo Dual-View Reprojection`
+**File Scope:** `src/render/verlet_pass.{h,cpp}`, `src/render/gpu_medium_pass.{h,cpp}`, `src/render/stereo_layout.h`, `shaders/{cloth,wire,shard,particle}.frag`.
 
-### Глубокая постановка задачи
-1. **Безопасное распиливание `main.cpp` (минус ~1,100–1,300 строк, `hcycle=0 scycle=0`):**
-   - Используя `codebase-memory` (`trace_path`), протрассировать все точки вызова выносимых функций, вынести их с минимальными чистыми структурами-контекстами (без глобальных `extern`-костылей и с полным соблюдением `W`/`hcycle`/`scycle` Лестницы!).
-   - В `app_floor_io.cpp`: проаудировать и починить реальные гонки/потерю ошибок в `write_floor_file_async` / `flush_light_vis_store` / `prune_light_vis_cache` (проверка кодов `fclose`, валидация буферов при асинхронном сбросе перед `exit`).
-   - Проверить чистоту компиляции новых модулей под жёсткими предупреждениями (`/W4` / отсутствие narrowing casts) и не допустить роста `GIGA_COMMENTS` ни на 1 строку (убирать мёртвые `//`-хвосты при переносе!).
-2. **3 глубоких инженерных RFC-досье в ядро (`Docs/CORE_CLOSURE_RFC_DOSSIERS_2026_12_13.md`) по стандарту `AGENTS.md` п.5:**
-   - **RFC-A (`Coop Phase 0 CameraTag De-Singletonization`):** полная трассировка `view<CameraTag>` по всему `src/` через `codebase-memory` с точной матрицей перехода на индексированные слоты акторов без слома `M1`/`СТ6`.
-   - **RFC-B (`Samosbor Moving-Voxel & Dynamic Destructible Anchor Law`):** математическая формализация переноса `SubVoxelAnchor` при динамической резке/обрушении (`GeomWriter::Samosbor` + обрушения плит) и проверка инвариантов осей.
-   - **RFC-C (`econ_sim Finite-Mass & Recipe Arbitrage Proof`):** граф-анализ экономики всех `471` предмета × `77` рецептов крафта × `19` контейнеров на текущих `data/*.csv` с выявлением любых арбитражных петель (если есть — точный список пар + фикс) и математическим доказательством затухания экономики по `NEXT_SESSION.md`!
+- **Дыра в коде (`cloth.frag:19-27`, `wire.frag:19-26`):** висящие провода, порванная ткань, осколки и частицы не считают прямое спекулярно-теневое затенение от `surface_light` и полностью **игнорируют `eye_medium_march` (`gMedium`)** — в густом дыму/метане/крови они светятся неестественно поверх объёмной жижи!
+- **Задача:** объединить затенение `VerletPass` с физикой `surface_light` + корректной трансмиссией `eye_medium_apply`, оптимизировать барьеры/readback синхронизацию `GpuMediumPass` и заложить репроекцию глубины между левым и правым глазом (`stereo_layout.h`) для удешевления VR-рендера.
+
+### NEON-7 — `Interactive Program Modules (open): Breaker Logic & Tactical Cards`
+**File Scope:** `src/game/programs/breaker/{breaker.h,breaker.cpp}`, `src/game/programs/durak/{durak.h,durak.cpp}`, `data/programs.csv` + `gen_program_table.py`.
+
+- **Почему в `open`:** сейчас во всей игре ровно 1 программа терминалов (`dice`)!
+- **Задача:** создать 2 сложных детерминистичных stateful-модуля строго через контракт `program_window` (0 правок ядра):
+  1) `breaker`: симулятор 3-фазного электрощита с балансировкой шин, перегрузками и аварийной коммутацией отсеков;
+  2) `durak`: полноценный советский подкидной карточный поединок с ИИ-решателем ставок и анализом козырей/отбоя на экране терминала.
+
+### NEON-8 — `Toroidal Floor #3 Flooded Collector ("Затопленный Нижний Коллектор")`
+**File Scope:** `src/game/floors/collector/{collector.h,collector_gen.cpp,collector_module.cpp}`, `data/floors.csv` + `gen_floor_table.py`.
+
+- Подпадиковый индустриально-дренажный уровень (`number = 3`, `start = 0`, 48 слов `module_words.txt`, `0` правок ядра): многоуровневые бетонные кессоны, каналы с `water` и `slime`, сухие мостовые эстакады над затопленными залами и тонкие шлюзовые переборки, при разрушении которых вода физически затапливает нижний ярус силами GPU-автомата материи.
+- Строгий DoD: `0` утопленных на спавне тел, `>= 99%` сухой связности `[zones]`, время гена `<= 180 мс`.
+
+### NEON-9 — `main.cpp Strangler Surgeon + Sub-Frame Input Buffering & Frame Pacing`
+**File Scope:** `src/app/main.cpp` (`L194..1397` БЕЗ `--action`!), новые `src/app/app_{prof_stats,light_bridge,floor_io,particle_bridge}.{h,cpp}`, `src/input/input.{h,cpp}`, `src/render/gpu_timer.{h,cpp}`.
+
+1. Вынести 4 монолитных блока (`~1,200` строк) из `src/app/main.cpp` через `codebase-memory` (`trace_path`) при нулевых циклах (`hcycle=0 scycle=0`) и без пересечения с `src/audio/` и `--action` Линии Б; починить асинхронные гонки/потерю ошибок в `write_floor_file_async` и `prune_light_vis_cache`.
+2. Реализовать точную суб-кадровую буферизацию прицеливания/нажатий в `src/input/input.cpp` и адаптивный swapchain/GPU pacing поверх `GpuTimer` против queue micro-stutter на Windows.
+
+### NEON-10 — `Core-Closure RFC Dossiers & Formal Chaos / Econ Solvers`
+**File Scope:** `Docs/CORE_CLOSURE_RFC_DOSSIERS_2026_12_13.md` *(strictly non-core documentation & empirical trace dossiers, format `AGENTS.md` §5: `[файл:строка] + --exec + числа`)*.
+
+1. **RFC-A (`Coop Phase 0 CameraTag Matrix`):** полная трассировка через `codebase-memory` каждого допущения одиночного игрока в `src/` с точной спецификацией перехода на индексированный слот актора без слома `M1`/`СТ6`.
+2. **RFC-B (`Samosbor Moving-Voxel & Anchor Conservation Proof`):** строгий геометрический инвариант переноса `SubVoxelAnchor` и стоячих тел при смещении массивов материи (`Р2` поезда, обрушения плит, лифтовая кабина).
+3. **RFC-C (`econ_sim Matrix Arbitrage & Sink Proof`):** формальный графовый аудит всей замкнутой экономики (`471 item × 77 craft_recipes × 19 containers`) — математическое доказательство отсутствия бесконечного арбитража рублей и оценка скорости истощения ресурсов этажа.
+4. **RFC-D (`10,000-Tick 4-Floor Headless Soak Dossier`):** многочасовой детерминистичный профиль `--prof` через 4 этажа, F5/F9 и разрушения с точными адресами найденных багов/утечек ядра (если будут пойманы).
 
 ---
 
-## ПРОТОКОЛ ВЕРИФИКАЦИИ И ПРИЁМКИ ДЛЯ ВСЕХ 5 НЕОНОВ
+## ОБЩИЙ ПРОТОКОЛ СДАЧИ НЕОНОВ
 
-1. Каждый Неон работает строго по `PROMT_DOLBEZHKI_GH2_COMPACT.md`, использует `codebase-memory` до правки экспорта/диффа и держит свои файлы в жёстком `Disjoint File Scope`.
-2. **NEON-1..5 НЕ трогают `build-win/` конкурентно:** правят код → проверяют синтаксис/шейдеры/локальные инварианты → сдают L1 точный список файлов и доказательства.
-3. L1 собирает единый `run_ninja.bat` (0 предупреждений), прогоняет **все 11/11 CTest** (`world_test`, `medium_test`, `verlet_test`, `game_test` + 7 гейтов `core_lock`, `ladder`, `tables_fresh`, `csv_columns`, `row_law`, `wired`, `source_rules`), снимает замеры `[gpu-timer]` + `[zones]` для нового этажа `#7` и отправляет кадры слепому `flash` Visual Critic до `PASS`, затем коммитит `--only` в `main`.
+1. Строгая изоляция `Disjoint File Scope` + `codebase-memory` перед правкой общих интерфейсов (`trace_path`, `search_graph`, `detect_changes`).
+2. `build-win/` собирает и гоняет тесты **ТОЛЬКО L1** последовательно после сдачи волны Неонов (`run_ninja.bat`, `11/11` CTest + `[gpu-timer]`/`[zones]` замеры + слепой `flash` Visual Critic по `--shot` → `PASS` → атомарные `--only` коммиты в `main`).
