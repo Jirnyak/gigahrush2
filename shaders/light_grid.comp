@@ -40,14 +40,6 @@ layout(set = 0, binding = 3, std430) readonly buffer DynBucketBuffer {
     uint uDynBuckets[];
 };
 const uint kDynFallback = 0xFFFFFFFFu;
-const uint kMaxSharedBucketSlots = 15u;
-const uint kSharedDynTotal = 4u * kMaxSharedBucketSlots;
-
-shared uint  sDynBase[4];
-shared uint  sDynCnt[4];
-shared uint  sDynId[kSharedDynTotal];
-shared vec4  sDynPosRad[kSharedDynTotal];
-shared float sDynPower[kSharedDynTotal];
 
 
 layout(push_constant) uniform GridPush {
@@ -60,226 +52,141 @@ layout(push_constant) uniform GridPush {
     uint dynBucketSlots; // слотов на бакет (= kDynBucketSlots хоста)
 } pc;
 
-float dist_sq_toroidal(vec3 p, vec3 cCenter, vec3 cHalf, float L, float invL) {
-    vec3 d = p - cCenter;
-    if (L > 0.0) d -= L * floor(d * invL + 0.5);
-    vec3 delta = max(vec3(0.0), abs(d) - cHalf);
+float wrap_delta(float a, float b, float L) {
+    float d = b - a;
+    if (L <= 0.0) return d;
+    return d - L * floor((d + L * 0.5) / L);
+}
+
+float dist_sq_point_aabb_toroidal(vec3 p, vec3 bMin, vec3 bMax, float L) {
+    vec3 cCenter = (bMin + bMax) * 0.5;
+    vec3 cHalf   = (bMax - bMin) * 0.5;
+
+    float dx = wrap_delta(cCenter.x, p.x, L);
+    float dy = wrap_delta(cCenter.y, p.y, L);
+    float dz = wrap_delta(cCenter.z, p.z, L);
+
+    vec3 delta = max(vec3(0.0), abs(vec3(dx, dy, dz)) - cHalf);
     return dot(delta, delta);
 }
 
-float light_power(vec4 ci) {
-    float peak = max(ci.r, max(ci.g, ci.b));
-    return ci.w * max(peak, 0.05);
-}
-
-float light_score(float power, float dSq, float r2, float dilatedPenalty) {
-    float att = max(1.0 - dSq / r2, 1e-4);
-    float dHalf = dSq + 0.5;
-    return dHalf / (dHalf + power * att) + dilatedPenalty;
-}
-
+// Состояние top-K клетки — глобалы инвокации: три источника кандидатов
+// (тайловый фолбэк, запечённый список, динамики) кормят один отбор.
 uint  gFound = 0u;
-uint  gCandidates = 0u;
+uint  gCandidates = 0u; // все достижимые, включая вытесненных, — перелив вслух
 uint  gIndices[kCellSlots];
 float gScores[kCellSlots];
-
-void heap_sift_down(uint start, uint count, uint id, float score) {
-    uint pos = start;
-    while (true) {
-        uint left = (pos << 1u) + 1u;
-        if (left >= count) break;
-        uint right = left + 1u;
-        uint best = (right < count && gScores[right] > gScores[left]) ? right : left;
-        if (score >= gScores[best]) break;
-        gScores[pos] = gScores[best];
-        gIndices[pos] = gIndices[best];
-        pos = best;
-    }
-    gScores[pos] = score;
-    gIndices[pos] = id;
-}
+uint  gWorst = 0u;
+float gWorstScore = -1.0;
 
 void consider(uint id, float score) {
     gCandidates++;
     if (gFound < kCellSlots) {
-        uint pos = gFound;
+        gIndices[gFound] = id;
+        gScores[gFound] = score;
+        if (score > gWorstScore) { gWorstScore = score; gWorst = gFound; }
         gFound++;
-        while (pos > 0u) {
-            uint parent = (pos - 1u) >> 1u;
-            if (gScores[parent] >= score) break;
-            gScores[pos] = gScores[parent];
-            gIndices[pos] = gIndices[parent];
-            pos = parent;
-        }
-        gScores[pos] = score;
-        gIndices[pos] = id;
         return;
     }
-    if (score < gScores[0]) {
-        heap_sift_down(0u, kCellSlots, id, score);
+    // Полный список: вытесняем худшего, если новый вкладнее.
+    if (score < gWorstScore) {
+        gIndices[gWorst] = id;
+        gScores[gWorst] = score;
+        gWorstScore = -1.0;
+        for (uint k = 0u; k < kCellSlots; ++k) {
+            if (gScores[k] > gWorstScore) { gWorstScore = gScores[k]; gWorst = k; }
+        }
     }
 }
 
 void main() {
     uvec3 cellIdx = gl_GlobalInvocationID;
     uvec3 gridDim = uvec3(uint(pc.gridExt.x), uint(pc.gridExt.y), uint(pc.gridExt.z));
-
-    uint activeCount = min(uPointLightCount, uint(pc.params.x));
-    uint staticCount = min(pc.genStaticCount, activeCount);
-
-    bool hasDyn = (activeCount > staticCount) && (pc.dynBucketDim > 0u) && (pc.params.y > 0.0);
-    bool canSharedDyn = hasDyn &&
-                        (pc.dynBucketDim * 4u == gridDim.x) &&
-                        (pc.dynBucketDim * 4u == gridDim.y) &&
-                        (pc.dynBucketDim * 4u == gridDim.z) &&
-                        (pc.dynBucketSlots <= kMaxSharedBucketSlots) &&
-                        all(equal(pc.gridMin.xyz, vec3(0.0))) &&
-                        (abs(pc.gridMin.w * float(gridDim.x) - pc.params.y) < 1e-3) &&
-                        (abs(pc.gridExt.w * float(gridDim.y) - pc.params.y) < 1e-3);
-
-    if (canSharedDyn) {
-        uint tid = gl_LocalInvocationIndex;
-        uint mask = pc.dynBucketDim - 1u;
-        uint stride = 1u + pc.dynBucketSlots;
-        if (tid < 4u) {
-            uint subX = tid & 1u;
-            uint subZ = tid >> 1u;
-            uint bx = (gl_WorkGroupID.x * 2u + subX) & mask;
-            uint by = gl_WorkGroupID.y & mask;
-            uint bz = (gl_WorkGroupID.z * 2u + subZ) & mask;
-            uint base = (bx + by * pc.dynBucketDim + bz * pc.dynBucketDim * pc.dynBucketDim) * stride;
-            sDynBase[tid] = base;
-            sDynCnt[tid] = uDynBuckets[base];
-        }
-        barrier();
-        if (tid < kSharedDynTotal) {
-            uint b = tid / kMaxSharedBucketSlots;
-            uint slot = tid - b * kMaxSharedBucketSlots;
-            uint cnt = sDynCnt[b];
-            uint id = kDynFallback;
-            vec4 pr = vec4(0.0);
-            float pwr = 0.0;
-            if (cnt != kDynFallback && slot < min(cnt, pc.dynBucketSlots)) {
-                uint rawId = uDynBuckets[sDynBase[b] + 1u + slot];
-                if (rawId < activeCount) {
-                    vec4 ci = uPointLights[rawId].colorIntensity;
-                    if (ci.w > kTombstone) {
-                        id = rawId;
-                        pr = uPointLights[rawId].posRadius;
-                        pr.w = pr.w > 0.0 ? (pr.w * pr.w) : 0.0;
-                        pwr = light_power(ci);
-                    }
-                }
-            }
-            sDynId[tid] = id;
-            sDynPosRad[tid] = pr;
-            sDynPower[tid] = pwr;
-        }
-        barrier();
-    }
-
     if (any(greaterThanEqual(cellIdx, gridDim))) return;
 
     uint flatCellIndex = cellIdx.x + cellIdx.y * gridDim.x + cellIdx.z * (gridDim.x * gridDim.y);
 
     vec3 cellSize = vec3(pc.gridMin.w, pc.gridExt.w, pc.gridMin.w);
-    vec3 cellHalf = cellSize * 0.5;
-    vec3 cellCenter = pc.gridMin.xyz + vec3(cellIdx) * cellSize + cellHalf;
-    float period = pc.params.y;
-    float invPeriod = period > 0.0 ? (1.0 / period) : 0.0;
+    vec3 cellMin = pc.gridMin.xyz + vec3(cellIdx) * cellSize;
+    vec3 cellMax = cellMin + cellSize;
+
+    uint activeCount = min(uPointLightCount, uint(pc.params.x));
+    uint staticCount = min(pc.genStaticCount, activeCount);
 
     {
         uint n = min(uBakedCells[flatCellIndex].count, kCellSlots);
         for (uint k = 0u; k < n; ++k) {
             uint raw = uBakedCells[flatCellIndex].lightIndices[k];
             uint id = raw & (uint(GIGA_LAMP_DILATED_BIT) - 1u);
-            if (id >= staticCount) continue;
-            vec4 ci = uPointLights[id].colorIntensity;
-            if (ci.w <= kTombstone) continue;
+            if (id >= staticCount) continue; // таблица уехала — ждём свапа
+            if (uPointLights[id].colorIntensity.w <= kTombstone) continue;
             vec4 pr = uPointLights[id].posRadius;
             float radius = pr.w;
-            if (!(radius > 0.0)) continue;
             float r2 = radius * radius;
-            float dSq = dist_sq_toroidal(pr.xyz, cellCenter, cellHalf, period, invPeriod);
-            if (!(dSq <= r2)) continue;
+            float dSq = dist_sq_point_aabb_toroidal(pr.xyz, cellMin, cellMax, pc.params.y);
+            if (!(r2 > 0.0) || !(dSq <= r2)) continue;
             float pen = (raw & uint(GIGA_LAMP_DILATED_BIT)) != 0u ? 1.0 : 0.0;
-            consider(id, light_score(light_power(ci), dSq, r2, pen));
+            consider(id, dSq / r2 + pen);
         }
     }
 
-    bool needDynFallback = false;
-    if (canSharedDyn) {
-        uint sub = (gl_LocalInvocationID.x >> 2u) | ((gl_LocalInvocationID.z >> 2u) << 1u);
-        uint cnt = sDynCnt[sub];
-        if (cnt == kDynFallback) {
-            needDynFallback = true;
-        } else {
-            uint capCnt = min(cnt, pc.dynBucketSlots);
-            uint off = sub * kMaxSharedBucketSlots;
-            for (uint k = 0u; k < capCnt; ++k) {
-                uint id = sDynId[off + k];
-                if (id == kDynFallback) continue;
-                vec4 pr = sDynPosRad[off + k];
-                float r2 = pr.w;
-                if (!(r2 > 0.0)) continue;
-                float dSq = dist_sq_toroidal(pr.xyz, cellCenter, cellHalf, period, invPeriod);
-                if (!(dSq <= r2)) continue;
-                consider(id, light_score(sDynPower[off + k], dSq, r2, 0.0));
-            }
-        }
-    } else if (hasDyn) {
-        float bucketM = period / float(pc.dynBucketDim);
+    if (activeCount > staticCount && pc.dynBucketDim > 0u && pc.params.y > 0.0) {
+        vec3 cc = (cellMin + cellMax) * 0.5;
+        float bucketM = pc.params.y / float(pc.dynBucketDim);
         uint mask = pc.dynBucketDim - 1u;
-        ivec3 bi = ivec3(floor(cellCenter / bucketM));
-        uint bx = uint(bi.x) & mask;
-        uint by = uint(bi.y) & mask;
-        uint bz = uint(bi.z) & mask;
+        uint bx = uint(int(floor(cc.x / bucketM))) & mask;
+        uint by = uint(int(floor(cc.y / bucketM))) & mask;
+        uint bz = uint(int(floor(cc.z / bucketM))) & mask;
         uint base = (bx + by * pc.dynBucketDim +
                      bz * pc.dynBucketDim * pc.dynBucketDim) *
                     (1u + pc.dynBucketSlots);
         uint cnt = uDynBuckets[base];
         if (cnt == kDynFallback) {
-            needDynFallback = true;
+            for (uint i = staticCount; i < activeCount; ++i) {
+                vec4 pr = uPointLights[i].posRadius;
+                float radius = pr.w;
+                float r2 = radius * radius;
+                float dSq = dist_sq_point_aabb_toroidal(pr.xyz, cellMin, cellMax, pc.params.y);
+                if (!(r2 > 0.0) || !(dSq <= r2)) continue;
+                consider(i, dSq / r2);
+            }
         } else {
             uint capCnt = min(cnt, pc.dynBucketSlots);
             for (uint k = 0u; k < capCnt; ++k) {
                 uint i = uDynBuckets[base + 1u + k];
                 if (i >= activeCount) continue;
-                vec4 ci = uPointLights[i].colorIntensity;
-                if (ci.w <= kTombstone) continue;
                 vec4 pr = uPointLights[i].posRadius;
                 float radius = pr.w;
-                if (!(radius > 0.0)) continue;
                 float r2 = radius * radius;
-                float dSq = dist_sq_toroidal(pr.xyz, cellCenter, cellHalf, period, invPeriod);
-                if (!(dSq <= r2)) continue;
-                consider(i, light_score(light_power(ci), dSq, r2, 0.0));
+                float dSq = dist_sq_point_aabb_toroidal(pr.xyz, cellMin, cellMax, pc.params.y);
+                if (!(r2 > 0.0) || !(dSq <= r2)) continue;
+                consider(i, dSq / r2);
             }
         }
     }
-    if (needDynFallback) {
-        for (uint i = staticCount; i < activeCount; ++i) {
-            vec4 ci = uPointLights[i].colorIntensity;
-            if (ci.w <= kTombstone) continue;
-            vec4 pr = uPointLights[i].posRadius;
-            float radius = pr.w;
-            if (!(radius > 0.0)) continue;
-            float r2 = radius * radius;
-            float dSq = dist_sq_toroidal(pr.xyz, cellCenter, cellHalf, period, invPeriod);
-            if (!(dSq <= r2)) continue;
-            consider(i, light_score(light_power(ci), dSq, r2, 0.0));
+
+    for (uint a = 1u; a < gFound; ++a) {
+        float s = gScores[a];
+        uint  v = gIndices[a];
+        uint  b = a;
+        for (; b > 0u && gScores[b - 1u] > s; --b) {
+            gScores[b] = gScores[b - 1u];
+            gIndices[b] = gIndices[b - 1u];
         }
+        gScores[b] = s;
+        gIndices[b] = v;
     }
 
-    uGridCells[flatCellIndex].count = gFound;
-    if (gFound > 0u) {
-        for (uint end = gFound - 1u; end > 0u; --end) {
-            uGridCells[flatCellIndex].lightIndices[end] = gIndices[0];
-            heap_sift_down(0u, end, gIndices[end], gScores[end]);
-        }
-        uGridCells[flatCellIndex].lightIndices[0] = gIndices[0];
+    LightGridCell cell;
+    cell.count = gFound;
+    for (uint k = 0u; k < kCellSlots; ++k) {
+        cell.lightIndices[k] = (k < gFound) ? gIndices[k] : 0u;
     }
 
+    uGridCells[flatCellIndex] = cell;
+
+    // Перелив — вслух: клетка видела больше достижимых ламп, чем слотов, и
+    // хвост вытеснен по вкладу. Одно слово на клетку, читает CPU кадром позже.
     if (gCandidates > kCellSlots) {
         atomicAdd(uCellOverflow, 1u);
     }

@@ -25,10 +25,9 @@ layout(push_constant) uniform Push {
 } pc;
 
 layout(location = 0) out vec3 vColor;
-layout(location = 1) out vec2 vMisc;
+layout(location = 1) out vec2 vMisc; // x свечение, y альфа
 layout(location = 2) out vec2 vUv;
 layout(location = 3) out vec3 vWorldPos;
-layout(location = 4) out float vLifeFrac;
 
 vec3 nearest_image(vec3 p, vec3 cam, float per) {
     vec3 d = p - cam;
@@ -47,7 +46,6 @@ void main() {
         vMisc = vec2(0.0);
         vUv = vec2(0.0);
         vWorldPos = vec3(0.0);
-        vLifeFrac = 0.0;
         return;
     }
 
@@ -55,12 +53,13 @@ void main() {
     vec3 centre = nearest_image(pb.p[i].cur.xyz, pc.camPos.xyz, pc.torus.x);
     float halfEdge = colorSize.w * 0.5;
 
-    vec3 viewDir = safe_normalize(centre - pc.camPos.xyz, vec3(0.0, 0.0, 1.0));
+    vec3 viewDir = normalize(centre - pc.camPos.xyz + vec3(1e-5));
     vec3 upRef = abs(viewDir.z) > 0.99 ? vec3(1.0, 0.0, 0.0)
                                        : vec3(0.0, 0.0, 1.0);
-    vec3 right = safe_normalize(cross(viewDir, upRef), vec3(1.0, 0.0, 0.0)) * halfEdge;
-    vec3 up = safe_normalize(cross(right, viewDir), vec3(0.0, 0.0, 1.0)) * halfEdge;
+    vec3 right = normalize(cross(viewDir, upRef)) * halfEdge;
+    vec3 up = normalize(cross(right, viewDir)) * halfEdge;
 
+    // corners: 0 (-,-) 1 (+,-) 2 (+,+) | 3 (-,-) 4 (+,+) 5 (-,+)
     vec2 c = corner == 0u || corner == 3u ? vec2(-1.0, -1.0)
              : corner == 1u              ? vec2(1.0, -1.0)
              : corner == 5u              ? vec2(-1.0, 1.0)
@@ -70,11 +69,11 @@ void main() {
     gl_Position = pc.viewProj * vec4(world, 1.0);
 
     float lifeTotal = max(ax.a[id * 3u + 2u].x, 1e-3);
+    // Fade over the last third of life — spawn is full-strength immediately.
     float alpha = clamp(life / (lifeTotal * 0.33), 0.0, 1.0);
 
     vColor = colorSize.rgb;
     vMisc = vec2(emissive_of_byte(ax.a[id * 3u + 1u].w), alpha);
     vUv = c;
     vWorldPos = world;
-    vLifeFrac = clamp(life / lifeTotal, 0.0, 1.0);
 }

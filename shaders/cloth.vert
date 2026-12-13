@@ -24,8 +24,6 @@ layout(push_constant) uniform Push {
 layout(location = 1) out vec3 vWorldPos;
 layout(location = 2) out vec3 vNormal;
 layout(location = 3) flat out vec3 vColor;
-layout(location = 4) out vec2 vUv;
-layout(location = 5) flat out uint vMat;
 
 const int W = 8;
 const int H = 4;
@@ -44,38 +42,31 @@ void main() {
     uint qc = quad % uint(W - 1);
     uint base = pc.clothPointBase + sheet * uint(W * H);
 
-    if (el.e[pc.wireElemCount + sheet].z < 0.5) {
+    if (el.e[pc.wireElemCount + sheet].z < 0.5) { // dead sheet: clip
         gl_Position = vec4(1e9, 1e9, 1e9, 1.0);
         vWorldPos = vec3(0.0);
         vNormal = vec3(0.0, 0.0, 1.0);
         vColor = vec3(0.0);
-        vUv = vec2(0.0);
-        vMat = 0u;
         return;
     }
 
+    // corners: 0 (r,c) 1 (r,c+1) 2 (r+1,c+1) | 3 (r,c) 4 (r+1,c+1) 5 (r+1,c)
     uint rr = qr + ((corner == 2u || corner == 4u || corner == 5u) ? 1u : 0u);
     uint cc = qc + ((corner == 1u || corner == 2u || corner == 4u) ? 1u : 0u);
     vec3 p = pb.p[base + rr * uint(W) + cc].cur.xyz;
 
+    // ONE wrap decision per sheet — its first (pinned) point.
     vec3 anchor0 = pb.p[base].cur.xyz;
     vec3 shift = nearest_image(anchor0, pc.camPos.xyz, pc.torus.x) - anchor0;
     vec3 world = p + shift;
 
-    uint cL = cc > 0u ? cc - 1u : 0u;
-    uint cR = cc + 1u < uint(W) ? cc + 1u : uint(W - 1);
-    uint rU = rr > 0u ? rr - 1u : 0u;
-    uint rD = rr + 1u < uint(H) ? rr + 1u : uint(H - 1);
-    vec3 pL = pb.p[base + rr * uint(W) + cL].cur.xyz;
-    vec3 pR = pb.p[base + rr * uint(W) + cR].cur.xyz;
-    vec3 pU = pb.p[base + rU * uint(W) + cc].cur.xyz;
-    vec3 pD = pb.p[base + rD * uint(W) + cc].cur.xyz;
-    vNormal = safe_normalize(cross(pR - pL, pD - pU), vec3(0.0, 0.0, 1.0));
+    // Face normal from the quad's own edges — cheap and flat-shaded.
+    vec3 pa = pb.p[base + qr * uint(W) + qc].cur.xyz;
+    vec3 pbv = pb.p[base + qr * uint(W) + qc + 1u].cur.xyz;
+    vec3 pd = pb.p[base + (qr + 1u) * uint(W) + qc].cur.xyz;
+    vNormal = normalize(cross(pbv - pa, pd - pa) + vec3(1e-6));
 
-    uint matId = min(uint(el.e[pc.wireElemCount + sheet].z) - 1u, kMatSurfaceCount - 1u);
     gl_Position = pc.viewProj * vec4(world, 1.0);
     vWorldPos = world;
-    vColor = kMatAlbedo[matId];
-    vUv = vec2(float(cc) / float(W - 1), float(rr) / float(H - 1));
-    vMat = matId;
+    vColor = kMatAlbedo[uint(el.e[pc.wireElemCount + sheet].z) - 1u];
 }

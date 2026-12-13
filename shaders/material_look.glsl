@@ -21,22 +21,6 @@ const float kMeanStud  = 0.2331;
 const float kNormShade = 2.448;
 const float kRoughGrain = 0.18;
 
-vec3 vnoise_grad(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    vec2 du = 6.0 * f * (1.0 - f);
-    float a = hash21(i);
-    float b = hash21(i + vec2(1.0, 0.0));
-    float c = hash21(i + vec2(0.0, 1.0));
-    float d = hash21(i + vec2(1.0, 1.0));
-    float k1 = b - a;
-    float k2 = c - a;
-    float k3 = a - b - c + d;
-    return vec3(a + k1 * u.x + k2 * u.y + k3 * u.x * u.y,
-                du * vec2(k1 + k3 * u.y, k2 + k3 * u.x));
-}
-
 float seam(vec2 uv) {
     vec2 e = abs(fract(uv) - 0.5);
     float m = max(e.x, e.y);
@@ -206,10 +190,6 @@ float surface_height(uint fam, vec2 uv, vec3 P, float pitch, float g, bool isHor
         float s = isHorizontal ? 0.0 : seam(uv);
         return -0.3 * s + 0.1 * g;
     }
-    if (fam == kFamSmooth) {
-        float meso = vnoise(uv * max(pitch, 1.0) * 3.2);
-        return (meso - 0.5) * 0.75;
-    }
     return 0.0;
 }
 
@@ -270,42 +250,50 @@ vec2 rot90(vec2 a, uint q) {
 
 void sample_hex_tap(vec2 p, vec2 gx, vec2 gy, float layer, vec2 cellId,
                     uint fam, out vec3 alb, out vec3 mapN, out float rough) {
-    vec2 uvK, gxK, gyK;
-    vec2 sg = vec2(1.0);
-    uint q = 0u;
-    bool useRot = false;
+    vec2 uvK;
+    vec2 gxK;
+    vec2 gyK;
     if (fam == kFamPlank) {
-        vec2 rh = hash22(cellId);
-        float sx = rh.x < 0.5 ? 1.0 : -1.0;
-        uvK = vec2(sx * p.x + rh.y, p.y);
+        float sx = hash21(cellId + vec2(13.7, 41.3)) < 0.5 ? 1.0 : -1.0;
+        float ox = hash21(cellId);
+        uvK = vec2(sx * p.x + ox, p.y);
         gxK = vec2(sx * gx.x, gx.y);
         gyK = vec2(sx * gy.x, gy.y);
-        sg.x = sx;
+        alb = textureGrad(uAlbedo, vec3(uvK, layer), gxK, gyK).rgb;
+        mapN = textureGrad(uNormal, vec3(uvK, layer), gxK, gyK).xyz * 2.0 - 1.0;
+        mapN.x *= sx;
+        rough = textureGrad(uRoughness, vec3(uvK, layer), gxK, gyK).r;
     } else if (fam == kFamRibbed) {
-        vec2 rh = hash22(cellId);
-        float sy = rh.x < 0.5 ? 1.0 : -1.0;
-        uvK = vec2(p.x, sy * p.y + rh.y);
+        float sy = hash21(cellId + vec2(13.7, 41.3)) < 0.5 ? 1.0 : -1.0;
+        float oy = hash21(cellId);
+        uvK = vec2(p.x, sy * p.y + oy);
         gxK = vec2(gx.x, sy * gx.y);
         gyK = vec2(gy.x, sy * gy.y);
-        sg.y = sy;
-    } else if (fam == kFamTread) {
+        alb = textureGrad(uAlbedo, vec3(uvK, layer), gxK, gyK).rgb;
+        mapN = textureGrad(uNormal, vec3(uvK, layer), gxK, gyK).xyz * 2.0 - 1.0;
+        mapN.y *= sy;
+        rough = textureGrad(uRoughness, vec3(uvK, layer), gxK, gyK).r;
+    } else if (fam == kFamTile || fam == kFamTread) {
         vec2 rh = hash22(cellId + vec2(17.3, 53.9));
-        sg = vec2(rh.x < 0.5 ? 1.0 : -1.0, rh.y < 0.5 ? 1.0 : -1.0);
+        vec2 sg = vec2(rh.x < 0.5 ? 1.0 : -1.0, rh.y < 0.5 ? 1.0 : -1.0);
         uvK = p * sg;
         gxK = gx * sg;
         gyK = gy * sg;
+        alb = textureGrad(uAlbedo, vec3(uvK, layer), gxK, gyK).rgb;
+        mapN = textureGrad(uNormal, vec3(uvK, layer), gxK, gyK).xyz * 2.0 - 1.0;
+        mapN.xy *= sg;
+        rough = textureGrad(uRoughness, vec3(uvK, layer), gxK, gyK).r;
     } else {
         vec2 off = hash22(cellId);
-        q = uint(floor(hash21(cellId + vec2(37.1, 91.7)) * 4.0)) & 3u;
+        uint q = uint(floor(hash21(cellId + vec2(37.1, 91.7)) * 4.0)) & 3u;
         uvK = rot90(p, q) + off;
         gxK = rot90(gx, q);
         gyK = rot90(gy, q);
-        useRot = true;
+        alb = textureGrad(uAlbedo, vec3(uvK, layer), gxK, gyK).rgb;
+        mapN = textureGrad(uNormal, vec3(uvK, layer), gxK, gyK).xyz * 2.0 - 1.0;
+        mapN.xy = rot90(mapN.xy, q);
+        rough = textureGrad(uRoughness, vec3(uvK, layer), gxK, gyK).r;
     }
-    alb = textureGrad(uAlbedo, vec3(uvK, layer), gxK, gyK).rgb;
-    mapN = textureGrad(uNormal, vec3(uvK, layer), gxK, gyK).xyz * 2.0 - 1.0;
-    mapN.xy = useRot ? rot90(mapN.xy, q) : (mapN.xy * sg);
-    rough = textureGrad(uRoughness, vec3(uvK, layer), gxK, gyK).r;
 }
 
 void sample_plane_pbr(uint t, uint fam, float bumpScale, vec2 uv,
@@ -314,24 +302,8 @@ void sample_plane_pbr(uint t, uint fam, float bumpScale, vec2 uv,
     float tile = kTexTile[t];
     float layer = float(t);
     vec2 p = uv * tile;
-    float pxPlane = max(max(abs(duvX.x) + abs(duvY.x),
-                            abs(duvX.y) + abs(duvY.y)) * tile, 1e-5);
-    float sharp = mix(0.68, 0.95, smoothstep(0.025, 0.16, pxPlane));
-    vec2 gx = duvX * (tile * sharp);
-    vec2 gy = duvY * (tile * sharp);
-
-    if (fam == kFamTile) {
-        texRgb = textureGrad(uAlbedo, vec3(p, layer), gx, gy).rgb;
-        vec3 mapN = textureGrad(uNormal, vec3(p, layer), gx, gy).xyz * 2.0 - 1.0;
-        rough = textureGrad(uRoughness, vec3(p, layer), gx, gy).r;
-        float nStr = clamp(0.62 + 2.2 * sqrt(max(bumpScale, 0.0)), 0.62, 2.05);
-        float distBoost = 1.0 + 0.65 * smoothstep(0.002, 0.030, pxPlane)
-                                   * (1.0 - smoothstep(0.10, 0.30, pxPlane));
-        mapN.xy *= nStr * distBoost;
-        mapN.z = max(mapN.z, 0.22);
-        worldN = safe_normalize(T * mapN.x + B * mapN.y + nGeom * mapN.z, nGeom);
-        return;
-    }
+    vec2 gx = duvX * tile;
+    vec2 gy = duvY * tile;
 
     const mat2 kToHex = mat2(1.0, 0.0, -0.57735027, 1.15470054);
     vec2 h = kToHex * (p * 1.15);
@@ -353,8 +325,8 @@ void sample_plane_pbr(uint t, uint fam, float bumpScale, vec2 uv,
     bw = max(bw, vec3(0.0));
     vec3 w = bw * bw;
     w *= w;
-    w /= max(w.x + w.y + w.z, 1e-5);
-    w = max(w - 0.035, vec3(0.0));
+    float wTotal = max(w.x + w.y + w.z, 1e-5);
+    w /= wTotal;
 
     vec3 accAlb = vec3(0.0);
     vec3 accN = vec3(0.0);
@@ -362,18 +334,35 @@ void sample_plane_pbr(uint t, uint fam, float bumpScale, vec2 uv,
     vec3 wUsed = vec3(0.0);
     float wSum = 0.0;
 
-    for (int k = 0; k < 3; ++k) {
-        float wk = w[k];
-        if (wk <= 0.0) continue;
-        vec2 vk = (k == 0) ? v0 : ((k == 1) ? v1 : v2);
-        vec3 ak, nk;
-        float rk;
-        sample_hex_tap(p, gx, gy, layer, vk, fam, ak, nk, rk);
-        accAlb += ak * wk;
-        accN += nk * wk;
-        accR += rk * wk;
-        wUsed[k] = wk;
-        wSum += wk;
+    if (w.x > 0.004) {
+        vec3 a0, n0;
+        float r0;
+        sample_hex_tap(p, gx, gy, layer, v0, fam, a0, n0, r0);
+        accAlb += a0 * w.x;
+        accN += n0 * w.x;
+        accR += r0 * w.x;
+        wUsed.x = w.x;
+        wSum += w.x;
+    }
+    if (w.y > 0.004) {
+        vec3 a1, n1;
+        float r1;
+        sample_hex_tap(p, gx, gy, layer, v1, fam, a1, n1, r1);
+        accAlb += a1 * w.y;
+        accN += n1 * w.y;
+        accR += r1 * w.y;
+        wUsed.y = w.y;
+        wSum += w.y;
+    }
+    if (w.z > 0.004) {
+        vec3 a2, n2;
+        float r2;
+        sample_hex_tap(p, gx, gy, layer, v2, fam, a2, n2, r2);
+        accAlb += a2 * w.z;
+        accN += n2 * w.z;
+        accR += r2 * w.z;
+        wUsed.z = w.z;
+        wSum += w.z;
     }
 
     float invW = 1.0 / max(wSum, 1e-5);
@@ -383,23 +372,15 @@ void sample_plane_pbr(uint t, uint fam, float bumpScale, vec2 uv,
 
     vec3 texMean = max(kTexMeanLin[t], vec3(1e-4));
     float wNormSq = dot(wUsed, wUsed) / max(wSum * wSum, 1e-5);
-    float invVar = min(inversesqrt(max(wNormSq, 0.25)), 1.25);
+    float invVar = min(inversesqrt(max(wNormSq, 0.25)), 1.5);
     texRgb = max(texMean + (texRgb - texMean) * invVar, texRgb * 0.25);
 
-    float nStr = clamp(0.62 + 2.2 * sqrt(max(bumpScale, 0.0)), 0.62, 2.05);
-    float distBoost = 1.0 + 0.65 * smoothstep(0.002, 0.030, pxPlane)
-                               * (1.0 - smoothstep(0.10, 0.30, pxPlane));
-    mapN.xy *= nStr * min(invVar, 1.35) * distBoost;
-    mapN.z = max(mapN.z, 0.22);
+    float nStr = clamp(0.35 + 2.3 * sqrt(max(bumpScale, 0.0)), 0.35, 1.85);
+    mapN.xy *= nStr * min(invVar, 1.35);
+    mapN.z = max(mapN.z, 0.25);
     worldN = safe_normalize(T * mapN.x + B * mapN.y + nGeom * mapN.z, nGeom);
 }
 #endif
-
-bool valid_dp(vec3 dp, vec3 nG) {
-    float lSq = dot(dp, dp);
-    return !isnan(lSq) && !isinf(lSq) && lSq <= 0.36 &&
-           abs(dot(dp, nG)) <= 0.25 * sqrt(max(lSq, 0.0)) + 0.02;
-}
 
 MatLook material_look(uint mat, vec3 baseDisplay, vec3 P, vec3 nGeom) {
     uint id = min(mat, kMatSurfaceCount - 1u);
@@ -407,31 +388,21 @@ MatLook material_look(uint mat, vec3 baseDisplay, vec3 P, vec3 nGeom) {
     vec3 aw = abs(nG);
     vec3 dpX = dFdx(P);
     vec3 dpY = dFdy(P);
-    bool xOk = valid_dp(dpX, nG);
-    bool yOk = valid_dp(dpY, nG);
-    if (!xOk && yOk) dpX = cross(nG, dpY);
-    else if (!yOk && xOk) dpY = cross(nG, dpX);
 
     int domAxis = (aw.z >= aw.x && aw.z >= aw.y) ? 2 : (aw.x >= aw.y ? 0 : 1);
     vec2 uv, duvX, duvY;
     vec3 T, B;
     face_frame(domAxis, P, nG, dpX, dpY, uv, duvX, duvY, T, B);
-    if (!xOk && !yOk) {
-        duvX = vec2(0.003, 0.0);
-        duvY = vec2(0.0, 0.003);
-    }
 
     float px = max(max(abs(duvX.x) + abs(duvY.x), abs(duvX.y) + abs(duvY.y)), 1e-5);
+    float g = grain(uv);
     bool isHorizontal = aw.z > 0.7;
     uint fam = kMatFamily[id];
     vec4 s = kMatSurface[id];
-    float microFade = resolved(px, 24.0)
-                    * smoothstep(0.28, 0.55, kMatRoughness[id])
-                    * step(0.001, s.w);
-    vec3 mg = microFade > 1e-4 ? vnoise_grad(uv * 53.0) : vec3(0.5, 0.0, 0.0);
 
     MatLook o;
     o.n = nG;
+    o.roughness = clamp(kMatRoughness[id] + (g - 0.5) * kRoughGrain, 0.05, 0.98);
     vec3 base = safe_pow3(baseDisplay, kGamma);
 
 #ifdef GIGA_ALBEDO_ARRAY
@@ -440,40 +411,29 @@ MatLook material_look(uint mat, vec3 baseDisplay, vec3 P, vec3 nGeom) {
         vec3 texRgb = vec3(0.0);
         vec3 worldN = vec3(0.0);
         float rough = 0.0;
-        bool singlePlane = max(aw.x, max(aw.y, aw.z)) >= 0.985;
-        vec3 tw = vec3(0.0);
-        if (singlePlane) {
-            tw[domAxis] = 1.0;
+
+        if (max(aw.x, max(aw.y, aw.z)) >= 0.985) {
+            sample_plane_pbr(t, fam, s.w, uv, duvX, duvY, T, B, nG,
+                             texRgb, worldN, rough);
         } else {
-            tw = max(aw - 0.22, vec3(0.0));
-            tw = tw * tw;
-            tw = tw * tw;
+            vec3 tw = safe_pow3(aw, 6.0);
             tw /= max(tw.x + tw.y + tw.z, 1e-5);
-            tw = max(tw - 0.035, vec3(0.0));
-        }
-        float axSum = 0.0;
-        for (int ax = 0; ax < 3; ++ax) {
-            float wAx = tw[ax];
-            if (wAx <= 0.0) continue;
-            vec2 pUv = uv, pDx = duvX, pDy = duvY;
-            vec3 pT = T, pB = B;
-            if (ax != domAxis) {
+            float axSum = 0.0;
+            for (int ax = 0; ax < 3; ++ax) {
+                float wAx = tw[ax];
+                if (wAx <= 0.02) continue;
+                vec2 pUv, pDx, pDy;
+                vec3 pT, pB;
                 face_frame(ax, P, nG, dpX, dpY, pUv, pDx, pDy, pT, pB);
-                if (!xOk && !yOk) {
-                    pDx = vec2(0.003, 0.0);
-                    pDy = vec2(0.0, 0.003);
-                }
+                vec3 cA, cN;
+                float cR;
+                sample_plane_pbr(t, fam, s.w, pUv, pDx, pDy, pT, pB, nG,
+                                 cA, cN, cR);
+                texRgb += cA * wAx;
+                worldN += cN * wAx;
+                rough += cR * wAx;
+                axSum += wAx;
             }
-            vec3 cA, cN;
-            float cR;
-            sample_plane_pbr(t, fam, s.w, pUv, pDx, pDy, pT, pB, nG,
-                             cA, cN, cR);
-            texRgb += cA * wAx;
-            worldN += cN * wAx;
-            rough += cR * wAx;
-            axSum += wAx;
-        }
-        if (!singlePlane) {
             float invAx = 1.0 / max(axSum, 1e-5);
             texRgb *= invAx;
             rough *= invAx;
@@ -481,38 +441,22 @@ MatLook material_look(uint mat, vec3 baseDisplay, vec3 P, vec3 nGeom) {
         }
 
         vec3 texMean = max(kTexMeanLin[t], vec3(1e-4));
-        vec3 texRatio = texRgb / texMean;
-        float lowCvBoost = mix(1.25, 1.0, smoothstep(0.06, 0.26, s.x));
-        texRatio = max(vec3(1.0) + (texRatio - vec3(1.0)) * lowCvBoost,
-                       texRatio * 0.35);
-        o.albedo = clamp(base * texRatio * (1.0 + (mg.x - 0.5) * 0.09 * microFade),
-                         vec3(0.0), vec3(1.0));
-        vec3 microTilt = (0.055 * microFade) * (-mg.y * T + mg.z * B);
-        o.n = safe_normalize(worldN + microTilt, worldN);
+        o.albedo = clamp(base * (texRgb / texMean), vec3(0.0), vec3(1.0));
+        o.n = worldN;
         float roughMean = max(textureLod(uRoughness, vec3(0.5, 0.5, float(t)), 16.0).r, 0.05);
-        float roughRel = 1.0 + (rough / roughMean - 1.0) * 1.45;
-        o.roughness = clamp(kMatRoughness[id] * roughRel
-                            + (mg.x - 0.5) * 0.08 * microFade,
-                            0.05, 0.98);
+        o.roughness = clamp(kMatRoughness[id] * (rough / roughMean), 0.05, 0.98);
         return o;
     }
 #endif
 
-    float g = grain(uv);
-    o.roughness = clamp(kMatRoughness[id] + (g - 0.5) * kRoughGrain
-                        + (mg.x - 0.5) * 0.07 * microFade,
-                        0.05, 0.98);
     if (s.w > 0.001) {
         float eps = 0.005;
-        float hs[3];
-        vec2 hOff[3] = vec2[3](vec2(0.0), vec2(eps, 0.0), vec2(0.0, eps));
-        for (int k = 0; k < 3; ++k) {
-            hs[k] = surface_height(fam, uv + hOff[k], P, s.y, g, isHorizontal);
-        }
-        vec2 grad = vec2(hs[1] - hs[0], hs[2] - hs[0]) / eps;
+        float h0 = surface_height(fam, uv, P, s.y, g, isHorizontal);
+        float hu = surface_height(fam, uv + vec2(eps, 0.0), P, s.y, g, isHorizontal);
+        float hv = surface_height(fam, uv + vec2(0.0, eps), P, s.y, g, isHorizontal);
+        vec2 grad = vec2(hu - h0, hv - h0) / eps;
         vec3 grad_world = -grad.x * T + grad.y * B;
-        vec3 microGrad = (0.14 * microFade) * (-mg.y * T + mg.z * B);
-        vec3 tilt = s.w * grad_world + microGrad;
+        vec3 tilt = s.w * grad_world;
         float tlSq = dot(tilt, tilt);
         if (tlSq > 0.3364) tilt *= 0.58 * inversesqrt(tlSq);
         o.n = safe_normalize(nG + tilt, nG);

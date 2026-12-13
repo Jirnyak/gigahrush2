@@ -19,20 +19,13 @@ namespace giga::gpu {
 
 namespace {
 
+// Зеркало блока MarchUbo в shaders/raymarch.frag (std140): поле здесь без поля там ломает чтение
 struct MarchUbo {
     mat4 invViewProj;
-    mat4 prevViewProj;
-    vec4 timeParams;
-    vec4 prevCamPos;
-    vec4 eyeUvBounds;
+    vec4 timeParams; // x = timeSec, y = samosborPulse
 };
-// 2x mat4 (128 B) + 3x vec4 (48 B) = 176 B (std140).
-static_assert(sizeof(MarchUbo) == 176, "MarchUbo must match the shader block");
-
-float wrap_delta_axis(float d, float period) {
-    if (period <= 0.0f) return d;
-    return d - period * std::floor((d + 0.5f * period) / period);
-}
+// mat4 64 Б + timeParams 16 Б = 80 Б.
+static_assert(sizeof(MarchUbo) == 80, "MarchUbo must match the shader block");
 
 mat4 mat4_inverse(const mat4& m) {
     const float* a = m.m;
@@ -176,17 +169,19 @@ bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
     li.pBindings = b;
     VK_TRY(vkCreateDescriptorSetLayout(dev_->device, &li, nullptr, &setLayout_));
 
+    // Сет полурезного света: 2 сэмплера (диффуз+t, спекуляр). Лейаут нужен
+    // ДО пайплайн-лейаута; сами картинки создаются лениво по размеру кадра.
     {
         VkSamplerCreateInfo si{};
         si.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
-        si.magFilter = VK_FILTER_NEAREST;
+        si.magFilter = VK_FILTER_NEAREST; // билатераль сама берёт 4 текселя
         si.minFilter = VK_FILTER_NEAREST;
         si.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
         si.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
         si.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
         VK_TRY(vkCreateSampler(dev_->device, &si, nullptr, &halfSampler_));
-        VkDescriptorSetLayoutBinding hb[kHalfTargets]{};
-        for (std::uint32_t i = 0; i < static_cast<std::uint32_t>(kHalfTargets); ++i) {
+        VkDescriptorSetLayoutBinding hb[2]{};
+        for (std::uint32_t i = 0; i < 2; ++i) {
             hb[i].binding = i;
             hb[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
             hb[i].descriptorCount = 1;
@@ -194,7 +189,7 @@ bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
         }
         VkDescriptorSetLayoutCreateInfo hli{};
         hli.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-        hli.bindingCount = static_cast<std::uint32_t>(kHalfTargets);
+        hli.bindingCount = 2;
         hli.pBindings = hb;
         VK_TRY(vkCreateDescriptorSetLayout(dev_->device, &hli, nullptr,
                                            &halfSetLayout_));
@@ -208,7 +203,7 @@ bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
     sizes[1].type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
     sizes[1].descriptorCount = kFrames * kEyes;
     sizes[2].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-    sizes[2].descriptorCount = static_cast<std::uint32_t>(kHalfTargets) * kFrames;
+    sizes[2].descriptorCount = 2u * kFrames;
     VkDescriptorPoolCreateInfo pi{};
     pi.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
     pi.maxSets = (1u + kEyes) * kFrames;
@@ -233,10 +228,7 @@ bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
         MarchUbo* u = static_cast<MarchUbo*>(ubo_[f][eye].mapped);
         if (!u) return false;
         u->invViewProj = mat4_identity();
-        u->prevViewProj = mat4_identity();
         u->timeParams = vec4{0.0f, 0.0f, 0.0f, 0.0f};
-        u->prevCamPos = vec4{0.0f, 0.0f, 0.0f, 0.0f};
-        u->eyeUvBounds = vec4{0.0f, 0.0f, 1.0f, 1.0f};
 
         VkDescriptorSetAllocateInfo ai{};
         ai.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
@@ -435,20 +427,9 @@ bool RaymarchPass::create_pipeline(VkRenderPass renderPass,
         return false;
     }
 
+    // Полупасс-пайплайн: тот же вершинный треугольник, фрагмент —
+    // raymarch_light (производитель света), 2 цветовые цели, глубины нет.
     {
-        VkDescriptorSetLayout halfSetLayouts[3] = {setLayout_, lightGridSetLayout_,
-                                                   halfSetLayout_};
-        VkPipelineLayoutCreateInfo hlci{};
-        hlci.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-        hlci.pushConstantRangeCount = 1;
-        hlci.pPushConstantRanges = &pcr;
-        hlci.setLayoutCount = 3;
-        hlci.pSetLayouts = halfSetLayouts;
-        if (vkCreatePipelineLayout(dev_->device, &hlci, nullptr, &halfLayout_) !=
-            VK_SUCCESS) {
-            vkDestroyShaderModule(dev_->device, vs, nullptr);
-            return false;
-        }
         std::vector<char> lsrc;
         if (!read_spv(join(shaderDir, "raymarch_light.frag.spv"), lsrc)) {
             vkDestroyShaderModule(dev_->device, vs, nullptr);
@@ -462,9 +443,9 @@ bool RaymarchPass::create_pipeline(VkRenderPass renderPass,
         VkPipelineShaderStageCreateInfo lstages[2] = {stages[0], stages[1]};
         lstages[1].module = lfs;
 
-        VkPipelineColorBlendAttachmentState lcba[kHalfTargets] = {cba, cba, cba};
+        VkPipelineColorBlendAttachmentState lcba[2] = {cba, cba};
         VkPipelineColorBlendStateCreateInfo lcb = cb;
-        lcb.attachmentCount = static_cast<std::uint32_t>(kHalfTargets);
+        lcb.attachmentCount = 2;
         lcb.pAttachments = lcba;
         VkPipelineDepthStencilStateCreateInfo lds{};
         lds.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
@@ -481,7 +462,7 @@ bool RaymarchPass::create_pipeline(VkRenderPass renderPass,
         gp.pColorBlendState = &lcb;
         gp.pDepthStencilState = &lds;
         gp.pDynamicState = &dsi;
-        gp.layout = halfLayout_;
+        gp.layout = layout_;
         gp.renderPass = halfPass_;
         gp.subpass = 0;
         ok = vkCreateGraphicsPipelines(dev_->device, VK_NULL_HANDLE, 1, &gp,
@@ -495,24 +476,23 @@ bool RaymarchPass::create_pipeline(VkRenderPass renderPass,
 }
 
 bool RaymarchPass::create_half_pass() {
-    VkAttachmentDescription at[kHalfTargets]{};
-    for (int i = 0; i < kHalfTargets; ++i) {
+    VkAttachmentDescription at[2]{};
+    for (int i = 0; i < 2; ++i) {
         at[i].format = VK_FORMAT_R16G16B16A16_SFLOAT;
         at[i].samples = VK_SAMPLE_COUNT_1_BIT;
-        at[i].loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+        at[i].loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE; // перекрывается целиком
         at[i].storeOp = VK_ATTACHMENT_STORE_OP_STORE;
         at[i].stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
         at[i].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
         at[i].initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
         at[i].finalLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     }
-    VkAttachmentReference refs[kHalfTargets] = {
+    VkAttachmentReference refs[2] = {
         {0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL},
-        {1, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL},
-        {2, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL}};
+        {1, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL}};
     VkSubpassDescription sp{};
     sp.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
-    sp.colorAttachmentCount = static_cast<std::uint32_t>(kHalfTargets);
+    sp.colorAttachmentCount = 2;
     sp.pColorAttachments = refs;
     VkSubpassDependency deps[2]{};
     deps[0].srcSubpass = VK_SUBPASS_EXTERNAL;
@@ -529,7 +509,7 @@ bool RaymarchPass::create_half_pass() {
     deps[1].dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
     VkRenderPassCreateInfo rp{};
     rp.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
-    rp.attachmentCount = static_cast<std::uint32_t>(kHalfTargets);
+    rp.attachmentCount = 2;
     rp.pAttachments = at;
     rp.subpassCount = 1;
     rp.pSubpasses = &sp;
@@ -540,10 +520,6 @@ bool RaymarchPass::create_half_pass() {
 }
 
 void RaymarchPass::destroy_half_targets() {
-    for (int f = 0; f < kMaxFramesInFlight; ++f) halfLayoutReady_[f] = false;
-    prevFrameDrawn_ = false;
-    lastEyeCount_ = 0;
-    for (int e = 0; e < kStereoEyes; ++e) historyValid_[e] = false;
     if (!dev_ || dev_->device == VK_NULL_HANDLE) {
         halfExtent_ = {0, 0};
         return;
@@ -551,7 +527,7 @@ void RaymarchPass::destroy_half_targets() {
     for (int f = 0; f < kMaxFramesInFlight; ++f) {
         if (halfFb_[f]) vkDestroyFramebuffer(dev_->device, halfFb_[f], nullptr);
         halfFb_[f] = VK_NULL_HANDLE;
-        for (int i = 0; i < kHalfTargets; ++i) {
+        for (int i = 0; i < 2; ++i) {
             if (halfView_[f][i])
                 vkDestroyImageView(dev_->device, halfView_[f][i], nullptr);
             if (halfMem_[f][i]) {
@@ -578,7 +554,7 @@ bool RaymarchPass::create_half_targets(VkExtent2D he) {
         VkPhysicalDeviceMemoryProperties mp{};
         vkGetPhysicalDeviceMemoryProperties(dev_->physical, &mp);
         for (int f = 0; f < kMaxFramesInFlight; ++f) {
-            for (int i = 0; i < kHalfTargets; ++i) {
+            for (int i = 0; i < 2; ++i) {
                 VkImageCreateInfo ii{};
                 ii.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
                 ii.imageType = VK_IMAGE_TYPE_2D;
@@ -622,20 +598,19 @@ bool RaymarchPass::create_half_targets(VkExtent2D he) {
                 VK_TRY(vkCreateImageView(dev_->device, &vi, nullptr,
                                          &halfView_[f][i]));
             }
-            VkImageView att[kHalfTargets] = {halfView_[f][0], halfView_[f][1],
-                                             halfView_[f][2]};
+            VkImageView att[2] = {halfView_[f][0], halfView_[f][1]};
             VkFramebufferCreateInfo fi{};
             fi.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
             fi.renderPass = halfPass_;
-            fi.attachmentCount = static_cast<std::uint32_t>(kHalfTargets);
+            fi.attachmentCount = 2;
             fi.pAttachments = att;
             fi.width = he.width;
             fi.height = he.height;
             fi.layers = 1;
             VK_TRY(vkCreateFramebuffer(dev_->device, &fi, nullptr, &halfFb_[f]));
-            VkDescriptorImageInfo di[kHalfTargets]{};
-            VkWriteDescriptorSet w[kHalfTargets]{};
-            for (int i = 0; i < kHalfTargets; ++i) {
+            VkDescriptorImageInfo di[2]{};
+            VkWriteDescriptorSet w[2]{};
+            for (int i = 0; i < 2; ++i) {
                 di[i].sampler = halfSampler_;
                 di[i].imageView = halfView_[f][i];
                 di[i].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -646,10 +621,7 @@ bool RaymarchPass::create_half_targets(VkExtent2D he) {
                 w[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
                 w[i].pImageInfo = &di[i];
             }
-            vkUpdateDescriptorSets(dev_->device,
-                                   static_cast<std::uint32_t>(kHalfTargets), w,
-                                   0, nullptr);
-            halfLayoutReady_[f] = false;
+            vkUpdateDescriptorSets(dev_->device, 2, w, 0, nullptr);
         }
         return true;
     };
@@ -684,32 +656,9 @@ void RaymarchPass::record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
     }
     const std::uint32_t f =
         frameIndex % static_cast<std::uint32_t>(kMaxFramesInFlight);
-    const std::uint32_t prevF =
-        (f + static_cast<std::uint32_t>(kMaxFramesInFlight) - 1u) %
-        static_cast<std::uint32_t>(kMaxFramesInFlight);
 
-    if (!halfLayoutReady_[prevF]) {
-        VkImageMemoryBarrier bars[kHalfTargets]{};
-        for (int i = 0; i < kHalfTargets; ++i) {
-            bars[i].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-            bars[i].oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-            bars[i].newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-            bars[i].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-            bars[i].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-            bars[i].image = halfImg_[prevF][i];
-            bars[i].subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-            bars[i].subresourceRange.levelCount = 1;
-            bars[i].subresourceRange.layerCount = 1;
-            bars[i].srcAccessMask = 0;
-            bars[i].dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-        }
-        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
-                             VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0,
-                             nullptr, 0, nullptr,
-                             static_cast<std::uint32_t>(kHalfTargets), bars);
-        halfLayoutReady_[prevF] = true;
-    }
-
+    // Рендер-пасс открывается ОДИН раз на все глаза: у halfPass_ загрузка
+    // очисткой, и второй Begin стёр бы свет первого глаза начисто.
     VkRenderPassBeginInfo rp{};
     rp.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
     rp.renderPass = halfPass_;
@@ -719,63 +668,23 @@ void RaymarchPass::record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
     const std::uint32_t skipMask = raster_skip_mask();
     if ((skipMask & kSkipHalfLight) != 0u) {
         vkCmdEndRenderPass(cmd);
-        halfLayoutReady_[f] = true;
-        prevFrameDrawn_ = false;
-        for (int e = 0; e < kStereoEyes; ++e) historyValid_[e] = false;
         return;
     }
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, halfPipeline_);
     if (lightGridSet != VK_NULL_HANDLE)
-        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, halfLayout_,
+        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_,
                                 1, 1, &lightGridSet, 0, nullptr);
-    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, halfLayout_,
-                            2, 1, &halfSets_[prevF], 0, nullptr);
-
-    const float invW = 1.0f / static_cast<float>(he.width);
-    const float invH = 1.0f / static_cast<float>(he.height);
-    const bool eyeCountSame = (lastEyeCount_ == eyeCount);
-    const std::uint32_t tFrame = temporalFrame_++;
 
     for (std::uint32_t e = 0; e < eyeCount; ++e) {
         MarchUbo* u = static_cast<MarchUbo*>(ubo_[f][e].mapped);
         if (!u) continue;
+        u->invViewProj = mat4_inverse(pushes[e].viewProj);
+        u->timeParams = vec4{pushes[e].torus.w, pushes[e].torus.z,
+                             static_cast<float>(skipMask), 0.0f};
+
+        // Прямоугольник глаза в полурезной цели — вывод в [stereo_layout.h].
         const ScreenRect h = half_res_rect(eyeRects[e]);
         if (h.w <= 0 || h.h <= 0) continue;
-
-        const vec3 curCam{pushes[e].camPos.x, pushes[e].camPos.y, pushes[e].camPos.z};
-        const float curTime = pushes[e].torus.w;
-        const float period = pushes[e].torus.x;
-        bool useHist = prevFrameDrawn_ && eyeCountSame && historyValid_[e];
-        if (useHist) {
-            const float dt = curTime - prevTimeSec_[e];
-            const float dx = wrap_delta_axis(curCam.x - prevCamPos_[e].x, period);
-            const float dy = wrap_delta_axis(curCam.y - prevCamPos_[e].y, period);
-            const float dz = wrap_delta_axis(curCam.z - prevCamPos_[e].z, period);
-            const float stepSq = dx * dx + dy * dy + dz * dz;
-            if (dt < -0.001f || dt > 0.5f || stepSq > 16.0f) useHist = false;
-        }
-        const vec4 bounds{static_cast<float>(h.x) * invW,
-                          static_cast<float>(h.y) * invH,
-                          static_cast<float>(h.x + h.w) * invW,
-                          static_cast<float>(h.y + h.h) * invH};
-        eyeUvBounds_[f][e] = bounds;
-
-        u->invViewProj = mat4_inverse(pushes[e].viewProj);
-        u->prevViewProj = useHist ? prevViewProj_[e] : pushes[e].viewProj;
-        u->timeParams = vec4{curTime, pushes[e].torus.z,
-                             static_cast<float>(skipMask),
-                             useHist ? static_cast<float>(tFrame & 63u) : 0.0f};
-        u->prevCamPos = vec4{useHist ? prevCamPos_[e].x : curCam.x,
-                             useHist ? prevCamPos_[e].y : curCam.y,
-                             useHist ? prevCamPos_[e].z : curCam.z,
-                             useHist ? 1.0f : 0.0f};
-        u->eyeUvBounds = bounds;
-
-        prevViewProj_[e] = pushes[e].viewProj;
-        prevCamPos_[e] = curCam;
-        prevTimeSec_[e] = curTime;
-        historyValid_[e] = true;
-
         VkViewport vp{};
         vp.x = static_cast<float>(h.x);
         vp.y = static_cast<float>(h.y);
@@ -789,16 +698,13 @@ void RaymarchPass::record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
                      static_cast<std::uint32_t>(h.h)};
         vkCmdSetScissor(cmd, 0, 1, &sc);
 
-        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, halfLayout_,
-                                0, 1, &sets_[f][e], 0, nullptr);
-        vkCmdPushConstants(cmd, halfLayout_, VK_SHADER_STAGE_FRAGMENT_BIT, 0,
+        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 0,
+                                1, &sets_[f][e], 0, nullptr);
+        vkCmdPushConstants(cmd, layout_, VK_SHADER_STAGE_FRAGMENT_BIT, 0,
                            sizeof(CubePush), &pushes[e]);
         vkCmdDraw(cmd, 3, 1, 0, 0);
     }
     vkCmdEndRenderPass(cmd);
-    halfLayoutReady_[f] = true;
-    prevFrameDrawn_ = true;
-    lastEyeCount_ = eyeCount;
 }
 
 void RaymarchPass::record(VkCommandBuffer cmd, std::uint32_t frameIndex,
@@ -817,10 +723,8 @@ void RaymarchPass::record(VkCommandBuffer cmd, std::uint32_t frameIndex,
     MarchUbo* u = static_cast<MarchUbo*>(ubo_[f][e].mapped);
     if (!u) return;
     u->invViewProj = mat4_inverse(push.viewProj);
-    u->timeParams.x = push.torus.w;
-    u->timeParams.y = push.torus.z;
-    u->timeParams.z = static_cast<float>(raster_skip_mask());
-    u->eyeUvBounds = eyeUvBounds_[f][e];
+    u->timeParams = vec4{push.torus.w, push.torus.z,
+                         static_cast<float>(raster_skip_mask()), 0.0f};
 
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 0, 1,
@@ -831,6 +735,8 @@ void RaymarchPass::record(VkCommandBuffer cmd, std::uint32_t frameIndex,
     if (textured_)
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 2,
                                 1, &texSet_, 0, nullptr);
+    // Полурезный свет — последний сет (3 у текстурного, 2 у процедурного);
+    // шейдер полного кадра сэмплит его вместо собственного surface_light.
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_,
                             textured_ ? 3u : 2u, 1,
                             &halfSets_[f], 0,
@@ -846,7 +752,6 @@ void RaymarchPass::destroy() {
     destroy_half_targets();
     if (dev_->device != VK_NULL_HANDLE) {
         if (halfPipeline_) vkDestroyPipeline(dev_->device, halfPipeline_, nullptr);
-        if (halfLayout_) vkDestroyPipelineLayout(dev_->device, halfLayout_, nullptr);
         if (halfPass_) vkDestroyRenderPass(dev_->device, halfPass_, nullptr);
         if (halfSampler_) vkDestroySampler(dev_->device, halfSampler_, nullptr);
         if (halfSetLayout_)
@@ -868,18 +773,9 @@ void RaymarchPass::destroy() {
     }
     for (int i = 0; i < kMaxFramesInFlight; ++i) {
         halfSets_[i] = VK_NULL_HANDLE;
-        halfLayoutReady_[i] = false;
-        for (int e = 0; e < kStereoEyes; ++e) {
-            sets_[i][e] = VK_NULL_HANDLE;
-            eyeUvBounds_[i][e] = vec4{0.0f, 0.0f, 1.0f, 1.0f};
-        }
+        for (int e = 0; e < kStereoEyes; ++e) sets_[i][e] = VK_NULL_HANDLE;
     }
-    prevFrameDrawn_ = false;
-    lastEyeCount_ = 0;
-    temporalFrame_ = 0;
-    for (int e = 0; e < kStereoEyes; ++e) historyValid_[e] = false;
     halfPipeline_ = VK_NULL_HANDLE;
-    halfLayout_ = VK_NULL_HANDLE;
     halfPass_ = VK_NULL_HANDLE;
     halfSampler_ = VK_NULL_HANDLE;
     halfSetLayout_ = VK_NULL_HANDLE;

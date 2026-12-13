@@ -56,40 +56,11 @@ const float kSpecF0 = ((kIorDielectric - 1.0) / (kIorDielectric + 1.0)) *
                       ((kIorDielectric - 1.0) / (kIorDielectric + 1.0));
 
 void spec_terms(float roughness, out float specPow, out float specIntensity) {
-    float r2 = roughness * roughness;
-    specPow = max(2.0 / (r2 * r2 + 1e-4) - 2.0, 1.0);
+    specPow = max(2.0 / (roughness * roughness * roughness * roughness + 1e-4)
+                      - 2.0,
+                  1.0);
     // нормировка лобуса Блинна (p+8)/(8π); π уже в единицах диффуза (albedo·E без 1/π)
-    specIntensity = kSpecF0 * (specPow + 8.0) * 0.125;
-}
-
-float material_metallic(uint mat) {
-    if (mat > 74u) return 0.0;
-    uint w = mat >> 5u;
-    uint s = mat & 31u;
-    uint anyW = w == 0u ? 0x0030FA20u : (w == 1u ? 0xF4400002u : 0x00000418u);
-    if (((anyW >> s) & 1u) == 0u) return 0.0;
-    uvec4 bm = w == 0u ? uvec4(0x00004A00u, 0x00208A00u, 0x00008020u, 0x00301000u)
-             : (w == 1u ? uvec4(0x14000000u, 0x94000000u, 0x80400002u, 0x20000002u)
-                        : uvec4(0x00000000u, 0x00000010u, 0x00000400u, 0x00000418u));
-    uvec4 b = (bm >> uvec4(s)) & uvec4(1u);
-    uint d = b.x | (b.y << 1u) | (b.z << 2u) | (b.w << 3u);
-    return float(5u + d) * 0.05;
-}
-
-vec3 pbr_combine(vec3 albedo, vec3 n, vec3 V, float roughness, float baseMetal,
-                 vec3 amb, vec3 directDiffuse, vec3 directSpec,
-                 float ao, float aoDirect) {
-    float metal = baseMetal * smoothstep(0.95, 0.25, roughness);
-    vec3 f0 = mix(vec3(kSpecF0), max(albedo, vec3(kSpecF0)), metal);
-    float ndotv = clamp(dot(n, V), 0.0, 1.0);
-    float omv = 1.0 - ndotv;
-    float omv2 = omv * omv;
-    float fresnelPow = omv2 * omv2 * omv;
-    vec3 fresnel = f0 + (max(vec3(1.0 - roughness), f0) - f0) * fresnelPow;
-    vec3 specTint = fresnel / max(kSpecF0, 1e-4);
-    vec3 diffAlbedo = albedo * (1.0 - 0.75 * metal);
-    return diffAlbedo * (amb * ao + directDiffuse * aoDirect) +
-           directSpec * specTint * aoDirect;
+    specIntensity = kSpecF0 * (specPow + 8.0) / 8.0;
 }
 
 vec3 aces_filmic(vec3 lit) {
@@ -98,13 +69,12 @@ vec3 aces_filmic(vec3 lit) {
     return clamp((x * (2.51 * x + 0.03)) / denom, 0.0, 1.0);
 }
 
-// Сцена пишет линейный HDR в hdrImage; ACES + гамма выполняются в конце post_pass.frag
 vec3 display_encode(vec3 lit) {
-    return clamp(mix(lit, vec3(0.0), isnan(lit)), vec3(0.0), vec3(65504.0));
+    return safe_pow3(aces_filmic(lit), 1.0 / max(kGamma, 1e-5));
 }
 
 float emissive_of_byte(float b) {
-    return max(b, 0.0) * (2.0 / 255.0);
+    return max(b, 0.0) / 255.0 * 2.0;
 }
 
 vec3 quat_rotate(vec4 q, vec3 v) {

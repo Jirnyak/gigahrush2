@@ -77,7 +77,6 @@ bool VulkanRenderer::init(VulkanDevice& d, SDL_Window* window,
         int w = 0, h = 0;
         drawable_size(window, &w, &h);
         if (!swapchain_->create(d, w, h)) return false;
-        select_hdr_format();
         if (!create_hdr_target()) return false;
         if (!create_depth()) return false;
         if (!create_render_pass()) return false;
@@ -98,24 +97,6 @@ bool VulkanRenderer::init(VulkanDevice& d, SDL_Window* window,
     // it does not stop the game booting (gpu_timer.h).
     timer.init(d);
     return true;
-}
-
-void VulkanRenderer::select_hdr_format() {
-    constexpr VkFormat kPreferred = VK_FORMAT_B10G11R11_UFLOAT_PACK32;
-    constexpr VkFormatFeatureFlags kRequired =
-        VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT |
-        VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT |
-        VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT |
-        VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
-    VkFormatProperties fp{};
-    vkGetPhysicalDeviceFormatProperties(dev->physical, kPreferred, &fp);
-    hdrFormat = ((fp.optimalTilingFeatures & kRequired) == kRequired)
-                    ? kPreferred
-                    : VK_FORMAT_R16G16B16A16_SFLOAT;
-    std::fprintf(stderr, "[render] hdr target format: %s (%d bpp)\n",
-                 hdrFormat == kPreferred ? "B10G11R11_UFLOAT_PACK32"
-                                         : "R16G16B16A16_SFLOAT",
-                 hdrFormat == kPreferred ? 32 : 64);
 }
 
 bool VulkanRenderer::create_render_pass() {
@@ -795,16 +776,13 @@ bool VulkanRenderer::end_frame(SDL_Window* window) {
     VkCommandBuffer c = cmd[currentFrame];
     vkCmdEndRenderPass(c); // закрывает ПОСТ-пас (begin_post_pass обязателен)
 
-    bool captureRecorded = false;
     if (captureTo_ != VK_NULL_HANDLE &&
-        (!swapchain_->supportsTransferSrc ||
-         swapchain_->extent.width != captureExtent_.width ||
+        (swapchain_->extent.width != captureExtent_.width ||
          swapchain_->extent.height != captureExtent_.height)) {
         std::fprintf(stderr,
-                     "[shot] capture dropped: swapchain %ux%u (transferSrc=%d) != "
-                     "requested %ux%u\n",
+                     "[shot] capture dropped: swapchain %ux%u != requested "
+                     "%ux%u\n",
                      swapchain_->extent.width, swapchain_->extent.height,
-                     swapchain_->supportsTransferSrc ? 1 : 0,
                      captureExtent_.width, captureExtent_.height);
         clear_capture();
     }
@@ -838,7 +816,7 @@ bool VulkanRenderer::end_frame(SDL_Window* window) {
         vkCmdPipelineBarrier(c, VK_PIPELINE_STAGE_TRANSFER_BIT,
                              VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, nullptr, 0,
                              nullptr, 1, &b);
-        captureRecorded = true;
+        captureDone_ = true;
     }
 
     // Last command in the buffer: the whole-GPU-frame closing mark.
@@ -879,7 +857,6 @@ bool VulkanRenderer::end_frame(SDL_Window* window) {
     // Only now are this slot's queries worth reading: before the submit the GPU
     // has written nothing and their contents are undefined.
     timer.frame_submitted();
-    if (captureRecorded) captureDone_ = true;
 
     VkPresentInfoKHR pi{};
     pi.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
@@ -994,7 +971,6 @@ void VulkanRenderer::destroy() {
     captureDone_ = false;
     currentFrame = 0;
     currentImageIndex = 0;
-    hdrFormat = VK_FORMAT_R16G16B16A16_SFLOAT;
     framebufferResized = false;
     deviceLost = false;
     dev = nullptr;

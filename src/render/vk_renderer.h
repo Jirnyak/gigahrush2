@@ -163,7 +163,6 @@ private:
     VkDeviceSize hdrTalliedBytes_ = 0;
     VkDeviceSize depthTalliedBytes_ = 0;
 
-    void select_hdr_format();
     bool create_render_pass();
     bool create_post_render_pass();
     bool create_hdr_target();
