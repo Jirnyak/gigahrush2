@@ -263,12 +263,6 @@ bool kh_cell_has_doorway(const MacroGrid& grid, int cx, int cy,
     return false;
 }
 
-bool kh_cell_has_doorway_any_floor(const MacroGrid& grid, int cx, int cy, int cz) {
-    return kh_cell_has_doorway(grid, cx, cy, cz, 0) ||
-           kh_cell_has_doorway(grid, cx, cy, cz, 4) ||
-           kh_cell_has_doorway(grid, cx, cy, cz - 1, 4);
-}
-
 bool kh_body_stands_at(const KhRoomScratch& sc, int gx, int gy, int gz) {
     for (int dz = 0; dz < 8; ++dz)
         for (int dy = 0; dy < 4; ++dy)
@@ -552,141 +546,6 @@ void kh_find_room_wall_spots(const MacroGrid& grid, const FloorRooms& rooms,
               [](const KhPropSpot& a, const KhPropSpot& b) {
                   return a.score < b.score;
               });
-}
-
-void kh_prepare_existing_props(Registry& reg, const World& world,
-                               const FloorRooms& rooms, LayerId layer,
-                               const std::vector<KhrushiEntrance>& doors,
-                               std::uint32_t salt,
-                               std::vector<std::vector<KhPlacedBox>>& placedByRoom) {
-    placedByRoom.assign(rooms.size() + 1u, {});
-    const MacroGrid& grid = world.grid();
-    std::vector<std::uint8_t> stairCol(
-        static_cast<std::size_t>(kMacroDim) * kMacroDim, 0u);
-    for (const KhrushiEntrance& e : doors) {
-        const int axis = e.dx != 0 ? 1 : 0;
-        const int d = e.dx + e.dy;
-        for (int fo = 0; fo < 2; ++fo) {
-            for (int dc = 0; dc < 3; ++dc) {
-                const int sx = wrap_macro(axis == 0 ? e.x + fo : e.x - dc * d);
-                const int sy = wrap_macro(axis == 0 ? e.y - dc * d : e.y + fo);
-                stairCol[static_cast<std::size_t>(sy) * kMacroDim + sx] = 1u;
-            }
-        }
-    }
-
-    std::vector<Entity> toDestroy;
-    std::vector<Entity> cratesToRelocate;
-    auto view = reg.view<Transform, SubVoxelAnchor>();
-    for (const Entity e : view) {
-        const Transform& tr = view.get<Transform>(e);
-        if (tr.layer != layer) continue;
-        const Mass* massPtr = reg.try_get<const Mass>(e);
-        if (massPtr == nullptr || massPtr->kg < 10.0f) continue;
-        const float m = massPtr->kg;
-        const SubVoxelAnchor& anc = view.get<SubVoxelAnchor>(e);
-        const int faceAx = anchor_face_axis(anc.face);
-        float hx = 0.54f, hy = 0.54f, hz = 0.44f;
-        const bool isCrate = (m >= 29.0f && m <= 31.0f);
-        if (m >= 24.0f && m <= 26.0f) {
-            hx = faceAx == 0 ? 0.140f : 0.289f;
-            hy = faceAx == 1 ? 0.140f : 0.289f;
-            hz = 0.459f;
-        } else if (m >= 44.0f && m <= 46.0f) {
-            hx = faceAx == 0 ? 0.240f : 0.440f;
-            hy = faceAx == 1 ? 0.240f : 0.440f;
-            hz = 0.690f;
-        } else if (m >= 119.0f && m <= 121.0f) {
-            hx = 0.765f;
-            hy = 0.765f;
-            hz = 0.478f;
-        } else if (m >= 299.0f && m <= 301.0f) {
-            hx = 0.700f;
-            hy = 0.700f;
-            hz = 0.650f;
-        }
-        const int cx = cell_of_metres(tr.pos.x);
-        const int cy = cell_of_metres(tr.pos.y);
-        const int cz = wrap_macro(static_cast<int>(
-            std::floor((tr.pos.z - hz + 0.05f) / kCellSize)));
-        const RoomId rid = rooms.roomAt.empty()
-            ? kNoRoom
-            : rooms.roomAt[macro_index(cx, cy, cz)];
-        const bool inStair =
-            stairCol[static_cast<std::size_t>(cy) * kMacroDim + cx] != 0u;
-        bool inCompact = false;
-        if (rid != kNoRoom) {
-            const auto rboxes = rooms.room_boxes(rid);
-            if (!rboxes.empty() && rboxes[0].sx == 1 && rboxes[0].sy == 1)
-                inCompact = true;
-        }
-        const bool inDoor = kh_cell_has_doorway_any_floor(grid, cx, cy, cz);
-        const bool hitsWall =
-            kh_box_hits_wall(grid, tr.pos.x, tr.pos.y, tr.pos.z - hz, hx, hy, hz * 2.0f, 0.01f);
-        const bool hitsProp =
-            rid != kNoRoom &&
-            kh_overlaps_any(placedByRoom[rid], tr.pos.x, tr.pos.y, tr.pos.z,
-                            hx, hy, hz, kKhPropPadM);
-        if (inStair || inCompact || inDoor || rid == kNoRoom || hitsWall || hitsProp) {
-            if (isCrate) cratesToRelocate.push_back(e);
-            else toDestroy.push_back(e);
-            continue;
-        }
-        placedByRoom[rid].push_back(KhPlacedBox{tr.pos.x, tr.pos.y, tr.pos.z, hx, hy, hz});
-    }
-    for (const Entity e : toDestroy) reg.destroy(e);
-
-    if (cratesToRelocate.empty()) return;
-    KhRoomScratch scratch;
-    std::vector<KhPropSpot> spots;
-    std::vector<std::pair<int, int>> rcells;
-    for (const Entity e : cratesToRelocate) {
-        Transform& tr = reg.get<Transform>(e);
-        SubVoxelAnchor& anc = reg.get<SubVoxelAnchor>(e);
-        const int sx = cell_of_metres(tr.pos.x);
-        const int sy = cell_of_metres(tr.pos.y);
-        const int sz = wrap_macro(static_cast<int>(std::floor(tr.pos.z / kCellSize)));
-        const RoomId srcRid = rooms.roomAt.empty()
-            ? kNoRoom
-            : rooms.roomAt[macro_index(sx, sy, sz)];
-        std::vector<RoomId> order;
-        if (srcRid != kNoRoom) {
-            const std::size_t base = ((static_cast<std::size_t>(srcRid) - 1u) / 5u) * 5u + 1u;
-            if (base + 1u <= rooms.size()) order.push_back(static_cast<RoomId>(base + 1u));
-            if (base <= rooms.size()) order.push_back(static_cast<RoomId>(base));
-        }
-        for (std::size_t i = 0; i < rooms.size(); ++i) {
-            const RoomId cid = static_cast<RoomId>(i + 1u);
-            const auto cb = rooms.room_boxes(cid);
-            if (!cb.empty() && static_cast<int>(cb[0].sx) * cb[0].sy >= 3)
-                order.push_back(cid);
-        }
-        for (const RoomId dst : order) {
-            const auto rboxes = rooms.room_boxes(dst);
-            if (rboxes.empty()) continue;
-            int floorCz = -1;
-            SurfaceFace sff{};
-            if (!kh_room_floor_info(grid, rooms, dst, rboxes[0], floorCz, sff, rcells))
-                continue;
-            kh_find_room_wall_spots(grid, rooms, dst, rboxes[0], floorCz, sff, salt,
-                                    1.08f, 1.08f, 0.88f, placedByRoom[dst], spots);
-            if (spots.empty()) continue;
-            kh_init_room_scratch(scratch, grid, rboxes[0], floorCz, placedByRoom[dst]);
-            const int hFloor = floorCz * kSubDim + static_cast<int>(sff.layer) + 1;
-            bool moved = false;
-            for (const KhPropSpot& sp : spots) {
-                const KhPlacedBox cand{sp.px, sp.py, sp.pz, 0.54f, 0.54f, 0.44f};
-                if (!kh_room_keeps_passable(scratch, grid, rcells, hFloor, cand)) continue;
-                tr.pos = vec3{sp.px, sp.py, sp.pz};
-                anc = kh_floor_sub_anchor(grid, sp.anchorCx, sp.anchorCy, sp.floorCz,
-                                          sp.px, sp.py, sp.sff);
-                placedByRoom[dst].push_back(cand);
-                moved = true;
-                break;
-            }
-            if (moved) break;
-        }
-    }
 }
 
 std::uint32_t kh_place_compact_room(
@@ -1382,7 +1241,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
     // своя соль: иначе мебель коррелировала бы с плафонами и панелями той же клетки
     const std::uint32_t salt = ctx.seed ^ 0x6B687275u; // 'khru'
     std::vector<std::vector<KhPlacedBox>> placedByRoom;
-    kh_prepare_existing_props(reg, world, ctx.rooms, layer, doors, salt, placedByRoom);
+    placedByRoom.assign(ctx.rooms.size() + 1u, {});
 
     KhRoomScratch scratch;
     std::vector<KhPropSpot> spots;

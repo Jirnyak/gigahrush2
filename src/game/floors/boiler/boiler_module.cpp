@@ -104,13 +104,6 @@ inline bool bo_cell_empty(const MacroGrid& grid, std::uint32_t ci) {
     return grid.types()[ci] == kCellAir || grid.masks()[ci].empty();
 }
 
-inline bool bo_is_walk_z(int z) {
-    for (int t = 0; t < kBoTierCount; ++t) {
-        if (z == kBoTierWalkZ[t]) return true;
-    }
-    return false;
-}
-
 Entity bo_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
                              int wx, int wy, int wz, std::uint8_t wallFace,
                              PropId pid, float depthM, float heightShiftM) {
@@ -231,105 +224,6 @@ constexpr BoFurnSpec kBoVerbFurn[] = {
     {PropId::KitchenTable, interact_row("kitchen_table")},
 };
 
-void bo_scrub_and_ground_existing(Registry& reg, const World& world,
-                                  LayerId layer, std::uint8_t upFace,
-                                  const std::vector<std::uint64_t>& bodyClear,
-                                  const std::vector<vec3>& residentPos) {
-    const MacroGrid& grid = world.grid();
-    std::vector<Entity> doomed;
-
-    auto mobView = reg.view<Transform, const AABB, const Renderable>();
-    for (auto e : mobView) {
-        if (reg.all_of<SubVoxelAnchor>(e) || reg.all_of<Appearance>(e))
-            continue;
-        Transform& tr = mobView.get<Transform>(e);
-        if (tr.layer != layer) continue;
-        bool tooClose = false;
-        for (const vec3& rp : residentPos) {
-            const float dx = wrap_delta_f(rp.x, tr.pos.x, kWorldExtent);
-            const float dy = wrap_delta_f(rp.y, tr.pos.y, kWorldExtent);
-            const float dz = wrap_delta_f(rp.z, tr.pos.z, kWorldExtent);
-            if (dz * dz < 9.0f && (dx * dx + dy * dy) < 20.25f) {
-                tooClose = true;
-                break;
-            }
-        }
-        if (!tooClose) continue;
-        const AABB& ab = mobView.get<const AABB>(e);
-        const int mx = cell_of_metres(tr.pos.x);
-        const int my = cell_of_metres(tr.pos.y);
-        const int mz = cell_of_metres(tr.pos.z);
-        bool moved = false;
-        static constexpr int kShift[8][2] = {
-            {6, 0}, {-6, 0}, {0, 6}, {0, -6},
-            {8, 8}, {-8, 8}, {8, -8}, {-8, -8},
-        };
-        for (const auto& sh : kShift) {
-            const int tx = wrap_macro(mx + sh[0]);
-            const int ty = wrap_macro(my + sh[1]);
-            const std::uint32_t tci = bo_ci(tx, ty, mz);
-            if (bo_bit_get(bodyClear, tci) || !bo_cell_empty(grid, tci))
-                continue;
-            if (!bo_headroom_clear(grid, tx, ty, mz)) continue;
-            const SurfaceFace sff =
-                surface_face_at(grid, tx, ty, wrap_macro(mz - 1), upFace);
-            if (sff.columns < 48 || sff.layer != kSubDim - 1) continue;
-            tr.pos = vec3{
-                (static_cast<float>(tx) + 0.5f) * kCellSize,
-                (static_cast<float>(ty) + 0.5f) * kCellSize,
-                static_cast<float>(mz) * kCellSize + ab.half.z + 0.01f,
-            };
-            moved = true;
-            break;
-        }
-        if (!moved) doomed.push_back(e);
-    }
-
-    auto propView = reg.view<Transform, const SubVoxelAnchor>();
-    for (auto e : propView) {
-        Transform& tr = propView.get<Transform>(e);
-        if (tr.layer != layer) continue;
-        const SubVoxelAnchor& anc = propView.get<const SubVoxelAnchor>(e);
-        const int px = cell_of_metres(tr.pos.x);
-        const int py = cell_of_metres(tr.pos.y);
-        const int pz = cell_of_metres(tr.pos.z);
-        const std::uint32_t pci = bo_ci(px, py, pz);
-
-        if (anc.face == upFace) {
-            const int airZ = wrap_macro(anc.cz + 1);
-            const SurfaceFace sff =
-                surface_face_at(grid, anc.cx, anc.cy, anc.cz, anc.face);
-            const float standM = static_cast<float>(anc.cz + 1) * kCellSize;
-            const float liftM = tr.pos.z - standM;
-            if (!bo_is_walk_z(airZ) || sff.columns < 48 ||
-                sff.layer != kSubDim - 1 || liftM > 0.72f || liftM < 0.05f ||
-                (bo_bit_get(bodyClear, pci) && !reg.all_of<PropLight>(e))) {
-                doomed.push_back(e);
-            }
-        } else if (anchor_face_axis(anc.face) != 2) {
-            if (!bo_is_walk_z(pz) || bo_bit_get(bodyClear, pci)) {
-                doomed.push_back(e);
-                continue;
-            }
-            const SurfaceFace sff =
-                surface_face_at(grid, px, py, wrap_macro(pz - 1), upFace);
-            if (sff.columns < 48 || sff.layer != kSubDim - 1) {
-                doomed.push_back(e);
-                continue;
-            }
-            if (reg.all_of<PropLight>(e)) {
-                tr.pos.z = static_cast<float>(pz) * kCellSize + 0.69f + 0.01f;
-            } else {
-                tr.pos.z = static_cast<float>(pz) * kCellSize + 0.76f;
-            }
-        }
-    }
-
-    for (Entity e : doomed) {
-        if (reg.valid(e)) reg.destroy(e);
-    }
-}
-
 std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     Registry& reg = ctx.reg;
     const World& world = ctx.world;
@@ -344,13 +238,11 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     const std::uint8_t downFace = anchor_face_pack(gf.axis, -gf.upSign);
 
     std::vector<std::uint64_t> bodyClear(kMacroCells / 64u, 0ull);
-    std::vector<vec3> residentPos;
     auto resView = reg.view<const Transform, const AABB, const Appearance>();
     for (auto e : resView) {
         if (reg.all_of<SubVoxelAnchor>(e)) continue;
         const Transform& tr = resView.get<const Transform>(e);
         if (tr.layer != layer) continue;
-        residentPos.push_back(tr.pos);
         const int bx = cell_of_metres(tr.pos.x);
         const int by = cell_of_metres(tr.pos.y);
         const int bz = cell_of_metres(tr.pos.z);
@@ -360,9 +252,6 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             }
         }
     }
-
-    bo_scrub_and_ground_existing(reg, world, layer, upFace, bodyClear,
-                                 residentPos);
 
     std::vector<std::uint64_t> occupied(kMacroCells / 64u, 0ull);
     auto existingView = reg.view<const Transform, const SubVoxelAnchor>();

@@ -79,13 +79,6 @@ inline bool ar_cell_empty(const MacroGrid& grid, std::uint32_t ci) {
     return grid.types()[ci] == kCellAir || grid.masks()[ci].empty();
 }
 
-inline bool ar_is_walk_z(int z) {
-    for (int t = 0; t < kArTierCount; ++t) {
-        if (z == kArTierWalkZ[t]) return true;
-    }
-    return false;
-}
-
 bool ar_cell_near_doorway(const MacroGrid& grid, int cx, int cy, int cz) {
     if (!grid.mask(cx + 1, cy, cz).empty() &&
         !grid.mask(cx - 1, cy, cz).empty())
@@ -233,46 +226,6 @@ constexpr ArFurnSpec kArVerbFurn[] = {
     {PropId::KitchenTable, interact_row("kitchen_table")},
 };
 
-void ar_scrub_preseeded(Registry& reg, const World& world, LayerId layer,
-                        std::uint8_t upFace,
-                        const std::vector<std::uint64_t>& bodyClear) {
-    const MacroGrid& grid = world.grid();
-    std::vector<Entity> doomed;
-    auto view = reg.view<Transform, const SubVoxelAnchor>();
-    for (auto e : view) {
-        Transform& tr = view.get<Transform>(e);
-        if (tr.layer != layer) continue;
-        const SubVoxelAnchor& anc = view.get<const SubVoxelAnchor>(e);
-        const int px = cell_of_metres(tr.pos.x);
-        const int py = cell_of_metres(tr.pos.y);
-        const int pz = cell_of_metres(tr.pos.z);
-        const std::uint32_t pci = ar_ci(px, py, pz);
-
-        if (anc.face == upFace) {
-            const int airZ = wrap_macro(anc.cz + 1);
-            const SurfaceFace sff =
-                surface_face_at(grid, anc.cx, anc.cy, anc.cz, anc.face);
-            if (!ar_is_walk_z(airZ) || sff.columns < 48 ||
-                sff.layer != kSubDim - 1) {
-                if (!reg.all_of<PropLight>(e)) doomed.push_back(e);
-            }
-        } else if (anchor_face_axis(anc.face) != 2) {
-            if (!ar_is_walk_z(pz) || ar_bit_get(bodyClear, pci)) {
-                doomed.push_back(e);
-                continue;
-            }
-            const SurfaceFace sff =
-                surface_face_at(grid, px, py, wrap_macro(pz - 1), upFace);
-            if (sff.columns < 48 || sff.layer != kSubDim - 1) {
-                doomed.push_back(e);
-            }
-        }
-    }
-    for (Entity e : doomed) {
-        if (reg.valid(e)) reg.destroy(e);
-    }
-}
-
 std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     Registry& reg = ctx.reg;
     const World& world = ctx.world;
@@ -301,8 +254,6 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             }
         }
     }
-
-    ar_scrub_preseeded(reg, world, layer, upFace, bodyClear);
 
     std::vector<std::uint64_t> occupied(kMacroCells / 64u, 0ull);
     auto existingView = reg.view<const Transform, const SubVoxelAnchor>();
