@@ -75,6 +75,43 @@ bool instance_has_layer(const char* name) {
     return false;
 }
 
+bool instance_has_ext(const char* name) {
+    std::uint32_t n = 0;
+    if (vkEnumerateInstanceExtensionProperties(nullptr, &n, nullptr) != VK_SUCCESS
+        || n == 0)
+        return false;
+    std::vector<VkExtensionProperties> exts(n);
+    const VkResult r =
+        vkEnumerateInstanceExtensionProperties(nullptr, &n, exts.data());
+    if (r != VK_SUCCESS && r != VK_INCOMPLETE) return false;
+    exts.resize(n);
+    for (const auto& e : exts)
+        if (std::strcmp(e.extensionName, name) == 0) return true;
+    return false;
+}
+
+void push_unique_ext(std::vector<const char*>& exts, const char* name) {
+    for (const char* existing : exts)
+        if (std::strcmp(existing, name) == 0) return;
+    exts.push_back(name);
+}
+
+PFN_vkGetPhysicalDeviceMemoryProperties2 resolve_get_mem_props2(
+    VkInstance inst, const VkPhysicalDeviceProperties& p, bool hasKhrExt) {
+    if (inst == VK_NULL_HANDLE) return nullptr;
+    if (p.apiVersion >= VK_API_VERSION_1_1) {
+        auto fn = reinterpret_cast<PFN_vkGetPhysicalDeviceMemoryProperties2>(
+            vkGetInstanceProcAddr(inst, "vkGetPhysicalDeviceMemoryProperties2"));
+        if (fn) return fn;
+    }
+    if (hasKhrExt) {
+        auto fn = reinterpret_cast<PFN_vkGetPhysicalDeviceMemoryProperties2>(
+            vkGetInstanceProcAddr(inst, "vkGetPhysicalDeviceMemoryProperties2KHR"));
+        if (fn) return fn;
+    }
+    return nullptr;
+}
+
 bool device_has_ext(VkPhysicalDevice dev, const char* name) {
     std::uint32_t n = 0;
     if (vkEnumerateDeviceExtensionProperties(dev, nullptr, &n, nullptr)
@@ -153,9 +190,13 @@ bool VulkanDevice::init(SDL_Window* window, bool enableValidation) {
         return false;
     }
     std::vector<const char*> exts(sdlExts, sdlExts + sdlN);
+    const bool hasProps2Ext =
+        instance_has_ext(VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME);
+    if (hasProps2Ext)
+        push_unique_ext(exts, VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME);
 #ifdef __APPLE__
-    exts.push_back(VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME);
-    exts.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
+    push_unique_ext(exts, VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME);
+    push_unique_ext(exts, VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
 #endif
 
     validation = enableValidation && instance_has_layer(kValidationLayer);
@@ -300,10 +341,12 @@ bool VulkanDevice::init(SDL_Window* window, bool enableValidation) {
         qcis.push_back(qp);
     }
 
+    pfnGetMemProps2 = resolve_get_mem_props2(instance, props, hasProps2Ext);
     std::vector<const char*> devExts = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
     if (device_has_ext(physical, "VK_KHR_portability_subset"))
         devExts.push_back("VK_KHR_portability_subset");
-    if (device_has_ext(physical, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME)) {
+    if (pfnGetMemProps2 != nullptr &&
+        device_has_ext(physical, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME)) {
         devExts.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
         memoryBudget = true;
     }
@@ -342,6 +385,16 @@ bool VulkanDevice::init(SDL_Window* window, bool enableValidation) {
                  VK_VERSION_MINOR(props.apiVersion),
                  VK_VERSION_PATCH(props.apiVersion), families.graphics,
                  families.present, static_cast<int>(validation));
+    {
+        const VramBudgetInfo vb = query_vram_budget();
+        constexpr double kMiB = 1024.0 * 1024.0;
+        std::fprintf(stderr,
+                     "[vk] vram: budget=%.0f MiB | usage=%.0f MiB | capacity=%.0f MiB (%s)\n",
+                     static_cast<double>(vb.budgetBytes) / kMiB,
+                     static_cast<double>(vb.usageBytes) / kMiB,
+                     static_cast<double>(vb.capacityBytes) / kMiB,
+                     vb.hasExtBudget ? "VK_EXT_memory_budget" : "heap-fallback");
+    }
     return true;
 }
 
@@ -350,12 +403,14 @@ bool VulkanDevice::init_headless(bool enableValidation) {
 #ifdef __APPLE__
     ensure_moltenvk_icd();
 #endif
-    // No SDL: the only instance extensions are the portability pair macOS
-    // needs; other platforms need none for pure compute.
     std::vector<const char*> exts;
+    const bool hasProps2Ext =
+        instance_has_ext(VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME);
+    if (hasProps2Ext)
+        push_unique_ext(exts, VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME);
 #ifdef __APPLE__
-    exts.push_back(VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME);
-    exts.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
+    push_unique_ext(exts, VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME);
+    push_unique_ext(exts, VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
 #endif
 
     validation = enableValidation && instance_has_layer(kValidationLayer);
@@ -461,11 +516,12 @@ bool VulkanDevice::init_headless(bool enableValidation) {
     qg.queueCount = 1;
     qg.pQueuePriorities = &prio;
 
-    // No swapchain extension: there is nothing to present to.
+    pfnGetMemProps2 = resolve_get_mem_props2(instance, props, hasProps2Ext);
     std::vector<const char*> devExts;
     if (device_has_ext(physical, "VK_KHR_portability_subset"))
         devExts.push_back("VK_KHR_portability_subset");
-    if (device_has_ext(physical, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME)) {
+    if (pfnGetMemProps2 != nullptr &&
+        device_has_ext(physical, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME)) {
         devExts.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
         memoryBudget = true;
     }
@@ -503,6 +559,16 @@ bool VulkanDevice::init_headless(bool enableValidation) {
                  VK_VERSION_MINOR(props.apiVersion),
                  VK_VERSION_PATCH(props.apiVersion), families.graphics,
                  static_cast<int>(validation));
+    {
+        const VramBudgetInfo vb = query_vram_budget();
+        constexpr double kMiB = 1024.0 * 1024.0;
+        std::fprintf(stderr,
+                     "[vk] vram: budget=%.0f MiB | usage=%.0f MiB | capacity=%.0f MiB (%s)\n",
+                     static_cast<double>(vb.budgetBytes) / kMiB,
+                     static_cast<double>(vb.usageBytes) / kMiB,
+                     static_cast<double>(vb.capacityBytes) / kMiB,
+                     vb.hasExtBudget ? "VK_EXT_memory_budget" : "heap-fallback");
+    }
     return true;
 }
 
@@ -531,34 +597,57 @@ void VulkanDevice::destroy() {
     families = {};
     props = {};
     graphicsTimestampValidBits = 0;
+    pfnGetMemProps2 = nullptr;
     validation = false;
     memoryBudget = false;
 }
 
-DeviceLocalBudget device_local_budget(const VulkanDevice& dev) {
-    if (dev.physical == VK_NULL_HANDLE) return {};
-    VkPhysicalDeviceMemoryBudgetPropertiesEXT budget{};
-    budget.sType =
-        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT;
-    VkPhysicalDeviceMemoryProperties2 mp2{};
-    mp2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2;
-    if (dev.memoryBudget) mp2.pNext = &budget;
-    vkGetPhysicalDeviceMemoryProperties2(dev.physical, &mp2);
-    const VkPhysicalDeviceMemoryProperties& mp = mp2.memoryProperties;
-    DeviceLocalBudget out;
-    VkDeviceSize heapBytes = 0;
+VramBudgetInfo VulkanDevice::query_vram_budget() const {
+    VramBudgetInfo out{};
+    if (physical == VK_NULL_HANDLE) return out;
+    if (memoryBudget && pfnGetMemProps2 != nullptr) {
+        VkPhysicalDeviceMemoryBudgetPropertiesEXT budget{};
+        budget.sType =
+            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT;
+        VkPhysicalDeviceMemoryProperties2 mp2{};
+        mp2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2;
+        mp2.pNext = &budget;
+        pfnGetMemProps2(physical, &mp2);
+        const VkPhysicalDeviceMemoryProperties& mp = mp2.memoryProperties;
+        for (std::uint32_t h = 0; h < mp.memoryHeapCount; ++h) {
+            if ((mp.memoryHeaps[h].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) == 0)
+                continue;
+            out.capacityBytes += mp.memoryHeaps[h].size;
+            out.budgetBytes += budget.heapBudget[h];
+            out.usageBytes += budget.heapUsage[h];
+        }
+        if (out.budgetBytes > 0) {
+            out.hasExtBudget = true;
+            return out;
+        }
+    }
+    VkPhysicalDeviceMemoryProperties mp{};
+    vkGetPhysicalDeviceMemoryProperties(physical, &mp);
+    out.capacityBytes = 0;
     for (std::uint32_t h = 0; h < mp.memoryHeapCount; ++h) {
-        if ((mp.memoryHeaps[h].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) == 0 ||
-            mp.memoryHeaps[h].size <= heapBytes)
+        if ((mp.memoryHeaps[h].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) == 0)
             continue;
-        heapBytes = mp.memoryHeaps[h].size;
-        out.limit = dev.memoryBudget ? budget.heapBudget[h] : heapBytes;
-        out.used = dev.memoryBudget ? budget.heapUsage[h] : 0;
+        out.capacityBytes += mp.memoryHeaps[h].size;
     }
-    if (!dev.memoryBudget) {
-        MemTallyEntry none[1];
-        mem_tally_snapshot(none, 0, &out.used);
-    }
+    out.budgetBytes = out.capacityBytes;
+    MemTallyEntry none[1];
+    VkDeviceSize tallied = 0;
+    mem_tally_snapshot(none, 0, &tallied);
+    out.usageBytes = tallied;
+    out.hasExtBudget = false;
+    return out;
+}
+
+DeviceLocalBudget device_local_budget(const VulkanDevice& dev) {
+    const VramBudgetInfo info = dev.query_vram_budget();
+    DeviceLocalBudget out;
+    out.limit = info.budgetBytes;
+    out.used = info.usageBytes;
     return out;
 }
 
@@ -587,15 +676,20 @@ void write_device_report(const VulkanDevice& dev, const char* when) {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT;
     VkPhysicalDeviceMemoryProperties2 mp2{};
     mp2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2;
-    if (dev.memoryBudget) mp2.pNext = &budget;
-    vkGetPhysicalDeviceMemoryProperties2(dev.physical, &mp2);
+    const bool useBudgetExt = dev.memoryBudget && dev.pfnGetMemProps2 != nullptr;
+    if (useBudgetExt) {
+        mp2.pNext = &budget;
+        dev.pfnGetMemProps2(dev.physical, &mp2);
+    } else {
+        vkGetPhysicalDeviceMemoryProperties(dev.physical, &mp2.memoryProperties);
+    }
     const VkPhysicalDeviceMemoryProperties& mp = mp2.memoryProperties;
 
     constexpr double kMiB = 1024.0 * 1024.0;
     for (std::uint32_t h = 0; h < mp.memoryHeapCount; ++h) {
         const bool local =
             (mp.memoryHeaps[h].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0;
-        if (dev.memoryBudget)
+        if (useBudgetExt)
             std::fprintf(stderr,
                          "[report] куча %u: %.0f МиБ%s | бюджет %.0f МиБ, "
                          "занято всеми %.0f МиБ\n",
@@ -608,7 +702,7 @@ void write_device_report(const VulkanDevice& dev, const char* when) {
                          static_cast<double>(mp.memoryHeaps[h].size) / kMiB,
                          local ? " DEVICE_LOCAL" : "");
     }
-    if (!dev.memoryBudget)
+    if (!useBudgetExt)
         std::fprintf(stderr,
                      "[report] VK_EXT_memory_budget нет — взгляда драйвера на "
                      "занятость кучи не будет, только её полный размер\n");

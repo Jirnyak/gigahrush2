@@ -1,5 +1,8 @@
 #pragma once
 
+#include <algorithm>
+#include <cstdint>
+
 #include "game/keybind.h"
 #include "render/crt_style.h"
 #include "sim/camera.h"
@@ -8,12 +11,22 @@ namespace giga {
 
 namespace audio { struct AudioConfig; }
 
+inline constexpr int kTexQualityAuto = 0;
+inline constexpr int kTexQualityHigh = 1;
+inline constexpr int kTexQualityMedium = 2;
+inline constexpr int kTexQualityLow = 3;
+
+inline constexpr int clamp_tex_quality(int v) noexcept {
+    return std::clamp(v, kTexQualityAuto, kTexQualityLow);
+}
+
 struct UiConfig {
     bool crtEnabled = true;
     bool vrMode = false;
     float vrIpd = kDefaultIpd;
     bool fullscreen = false;
     int texMipSkip = crt::CrtConfigLimits::kTexMipSkipDef;
+    int texQuality = kTexQualityAuto;
     float crtScanline = crt::CrtConfigLimits::kScanlineDef;
     float crtCurvature = crt::CrtConfigLimits::kCurvatureDef;
     float crtVignette = crt::CrtConfigLimits::kVignetteDef;
@@ -25,6 +38,7 @@ struct UiConfig {
     bool hasIpd = false;
     bool hasFullscreen = false;
     bool hasTexMipSkip = false;
+    bool hasTexQuality = false;
     bool hasVolMaster = false;
     bool hasVolSfx = false;
     bool hasVolAmbient = false;
@@ -42,6 +56,10 @@ struct SettingsCtx {
     audio::AudioConfig* audio = nullptr;
     int* texMipSkip = nullptr;
     int activeTexMipSkip = -1;
+    int* texQuality = nullptr;
+    std::uint64_t vramUsageBytes = 0;
+    std::uint64_t vramBudgetBytes = 0;
+    bool vramLiveReload = false;
     float* crtScanline = nullptr;
     float* crtCurvature = nullptr;
     float* crtVignette = nullptr;
@@ -50,11 +68,13 @@ struct SettingsCtx {
 struct SettingsRequest {
     bool bindsReset = false;
     bool uiChanged = false;
+    bool texQualityChanged = false;
 };
 
 bool ui_cfg_load(const char* uiCfgPath, UiConfig& out, bool applyHud = true);
 bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg);
 int settings_read_tex_mip_skip(const char* uiCfgPath);
+int settings_read_tex_quality(const char* uiCfgPath);
 
 SettingsRequest settings_ui_draw(SettingsCtx& ctx,
                                    const char* selectTab = nullptr);

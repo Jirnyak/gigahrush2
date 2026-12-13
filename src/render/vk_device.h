@@ -16,6 +16,13 @@ struct QueueFamilies {
     }
 };
 
+struct VramBudgetInfo {
+    std::uint64_t budgetBytes = 0;
+    std::uint64_t usageBytes = 0;
+    std::uint64_t capacityBytes = 0;
+    bool hasExtBudget = false;
+};
+
 struct VulkanDevice {
     VkInstance instance = VK_NULL_HANDLE;
     VkDebugUtilsMessengerEXT debug = VK_NULL_HANDLE;
@@ -28,13 +35,15 @@ struct VulkanDevice {
     VkPhysicalDeviceProperties props{};
     // Ширина счётчика таймстемпов графической семьи: 0 — не пишет вовсе, биты выше — не определены
     std::uint32_t graphicsTimestampValidBits = 0;
+    PFN_vkGetPhysicalDeviceMemoryProperties2 pfnGetMemProps2 = nullptr;
     bool validation = false;
     bool memoryBudget = false;
 
-    // window must have been created with SDL_WINDOW_VULKAN.
     bool init(SDL_Window* window, bool enableValidation);
 
     bool init_headless(bool enableValidation);
+
+    VramBudgetInfo query_vram_budget() const;
 
     void destroy();
 

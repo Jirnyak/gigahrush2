@@ -185,31 +185,83 @@ bool slider_pct(const char* label, float* value, float maxVal, float defVal) {
 
 void tab_video(SettingsCtx& c, SettingsRequest& req) {
     if (!c.crtEnabled && !c.fullscreen && !c.vrMode && !c.texMipSkip &&
-        !c.crtScanline && !c.crtCurvature && !c.crtVignette) {
+        !c.texQuality && c.vramBudgetBytes == 0 && !c.crtScanline &&
+        !c.crtCurvature && !c.crtVignette) {
         ImGui::TextUnformatted("Видео недоступно");
         return;
     }
     const float hintWrap =
         std::clamp(ImGui::GetIO().DisplaySize.x * 0.45f, 380.0f, 520.0f);
-    if (c.texMipSkip) {
-        static constexpr const char* kTexQualityLabels[] = {"2K", "1K", "512"};
-        int q = crt::CrtConfigLimits::clamp_tex_mip_skip(*c.texMipSkip);
-        ImGui::PushItemWidth(220.0f);
-        if (ImGui::Combo("Качество текстур", &q, kTexQualityLabels, 3)) {
-            const int clamped = crt::CrtConfigLimits::clamp_tex_mip_skip(q);
-            if (*c.texMipSkip != clamped) {
-                *c.texMipSkip = clamped;
-                req.uiChanged = true;
+    if (c.texQuality || c.texMipSkip || c.vramBudgetBytes > 0) {
+        if (c.texQuality) {
+            static constexpr const char* kSurfaceQualityLabels[] = {
+                "Авто", "Высокое", "Среднее", "Низкое"};
+            int q = clamp_tex_quality(*c.texQuality);
+            ImGui::PushItemWidth(220.0f);
+            if (ImGui::Combo("Качество поверхностей", &q, kSurfaceQualityLabels, 4)) {
+                const int clamped = clamp_tex_quality(q);
+                if (*c.texQuality != clamped) {
+                    *c.texQuality = clamped;
+                    if (c.texMipSkip) {
+                        *c.texMipSkip = (clamped == kTexQualityAuto)
+                                            ? crt::CrtConfigLimits::kTexMipSkipDef
+                                            : crt::CrtConfigLimits::clamp_tex_mip_skip(clamped - 1);
+                    }
+                    req.uiChanged = true;
+                    req.texQualityChanged = true;
+                }
+            }
+            ImGui::PopItemWidth();
+            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
+            if (c.vramLiveReload) {
+                ImGui::TextDisabled("Применяется сразу. В режиме «Авто» подбирается по свободной памяти.");
+            } else if (q != kTexQualityAuto && c.activeTexMipSkip >= 0 &&
+                       c.activeTexMipSkip != (q - 1)) {
+                ImGui::TextColored(crt::kAmber, "Изменение применится после перезапуска.");
+            } else {
+                ImGui::TextDisabled("Снижение уменьшает нагрузку на видеопамять.");
+            }
+            ImGui::PopTextWrapPos();
+        } else if (c.texMipSkip) {
+            static constexpr const char* kSurfaceManualLabels[] = {
+                "Высокое", "Среднее", "Низкое"};
+            int q = crt::CrtConfigLimits::clamp_tex_mip_skip(*c.texMipSkip);
+            ImGui::PushItemWidth(220.0f);
+            if (ImGui::Combo("Качество поверхностей", &q, kSurfaceManualLabels, 3)) {
+                const int clamped = crt::CrtConfigLimits::clamp_tex_mip_skip(q);
+                if (*c.texMipSkip != clamped) {
+                    *c.texMipSkip = clamped;
+                    req.uiChanged = true;
+                    req.texQualityChanged = true;
+                }
+            }
+            ImGui::PopItemWidth();
+            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
+            if (c.activeTexMipSkip >= 0 && c.activeTexMipSkip != q) {
+                ImGui::TextColored(crt::kAmber, "Изменение применится после перезапуска.");
+            } else {
+                ImGui::TextDisabled("Применяется при перезапуске. Снижение уменьшает нагрузку на видеопамять.");
+            }
+            ImGui::PopTextWrapPos();
+        }
+        if (c.vramBudgetBytes > 0) {
+            constexpr double kMiB = 1024.0 * 1024.0;
+            const double usedMiB = static_cast<double>(c.vramUsageBytes) / kMiB;
+            const double budgetMiB = static_cast<double>(c.vramBudgetBytes) / kMiB;
+            const double ratio =
+                static_cast<double>(c.vramUsageBytes) /
+                static_cast<double>(c.vramBudgetBytes);
+            if (ratio > 0.88) {
+                ImGui::TextColored(crt::kDanger, "Видеопамять: %.0f / %.0f МБ",
+                                   usedMiB, budgetMiB);
+            } else if (ratio > 0.78) {
+                ImGui::TextColored(crt::kAmber, "Видеопамять: %.0f / %.0f МБ",
+                                   usedMiB, budgetMiB);
+            } else {
+                ImGui::TextDisabled("Видеопамять: %.0f / %.0f МБ",
+                                    usedMiB, budgetMiB);
             }
         }
-        ImGui::PopItemWidth();
-        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
-        if (c.activeTexMipSkip >= 0 && c.activeTexMipSkip != q) {
-            ImGui::TextColored(crt::kAmber, "Изменение применится после перезапуска.");
-        } else {
-            ImGui::TextDisabled("Применяется при перезапуске. Снижение экономит видеопамять.");
-        }
-        ImGui::PopTextWrapPos();
         ImGui::Separator();
     }
     if (c.crtEnabled &&
@@ -259,7 +311,14 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
         if (c.fullscreen) *c.fullscreen = false;
         if (c.vrMode) *c.vrMode = false;
         if (c.vrIpd) *c.vrIpd = kDefaultIpd;
-        if (c.texMipSkip) *c.texMipSkip = crt::CrtConfigLimits::kTexMipSkipDef;
+        if (c.texQuality) {
+            *c.texQuality = kTexQualityAuto;
+            req.texQualityChanged = true;
+        }
+        if (c.texMipSkip) {
+            *c.texMipSkip = crt::CrtConfigLimits::kTexMipSkipDef;
+            req.texQualityChanged = true;
+        }
         if (c.crtScanline) *c.crtScanline = crt::CrtConfigLimits::kScanlineDef;
         if (c.crtCurvature) *c.crtCurvature = crt::CrtConfigLimits::kCurvatureDef;
         if (c.crtVignette) *c.crtVignette = crt::CrtConfigLimits::kVignetteDef;
@@ -309,8 +368,9 @@ bool match_key(const char* p, const char* key, const char*& rest) {
     const std::size_t keyLen = std::strlen(key);
     if (std::strncmp(p, key, keyLen) != 0) return false;
     p += keyLen;
-    if (*p != ' ' && *p != '\t') return false;
+    if (*p != ' ' && *p != '\t' && *p != '=') return false;
     p = skip_ws(p);
+    if (*p == '=') p = skip_ws(p + 1);
     if (*p == '\0' || *p == '\r' || *p == '\n') return false;
     rest = p;
     return true;
@@ -395,11 +455,25 @@ bool ui_cfg_load(const char* uiCfgPath, UiConfig& out, bool applyHud) {
         } else if (match_key(p, "fullscreen", rest) && parse_bool_flag(rest, bv)) {
             out.fullscreen = bv;
             out.hasFullscreen = true;
+        } else if (match_key(p, "tex_quality", rest) &&
+                   parse_int_clamped(rest, kTexQualityAuto, kTexQualityLow, iv)) {
+            out.texQuality = iv;
+            out.hasTexQuality = true;
+            if (iv == kTexQualityAuto) {
+                out.hasTexMipSkip = false;
+            } else {
+                out.texMipSkip =
+                    crt::CrtConfigLimits::clamp_tex_mip_skip(iv - 1);
+                out.hasTexMipSkip = true;
+            }
         } else if (match_key(p, "tex_mip_skip", rest) &&
                    parse_int_clamped(rest, crt::CrtConfigLimits::kTexMipSkipMin,
                                      crt::CrtConfigLimits::kTexMipSkipMax, iv)) {
-            out.texMipSkip = iv;
-            out.hasTexMipSkip = true;
+            if (!out.hasTexQuality) {
+                out.texMipSkip = iv;
+                out.hasTexMipSkip = true;
+                out.texQuality = clamp_tex_quality(iv + 1);
+            }
         } else if (match_key(p, "crt_scanline", rest) && parse_float_finite(rest, fv)) {
             out.crtScanline = crt::CrtConfigLimits::clamp_scanline(fv);
         } else if (match_key(p, "crt_curvature", rest) && parse_float_finite(rest, fv)) {
@@ -417,7 +491,13 @@ bool ui_cfg_load(const char* uiCfgPath, UiConfig& out, bool applyHud) {
             out.hasVolAmbient = true;
         }
     }
-    std::fclose(f);
+    const bool readErr = std::ferror(f) != 0;
+    const bool closeOk = std::fclose(f) == 0;
+    if (readErr || !closeOk) {
+        std::fprintf(stderr, "[settings] WARN: read error while loading %s\n",
+                     uiCfgPath);
+        return false;
+    }
     return true;
 }
 
@@ -425,34 +505,56 @@ bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg) {
     if (!uiCfgPath || !*uiCfgPath) return false;
     std::FILE* f = app::fopen_utf8(uiCfgPath, "wb");
     if (!f) return false;
+    bool writeOk = true;
     std::size_t hn = 0;
     HudElement* els = hud_elements(hn);
     for (std::size_t i = 0; i < hn; ++i)
-        std::fprintf(f, "hud %s %d\n", els[i].id, els[i].on ? 1 : 0);
+        writeOk = writeOk &&
+                  (std::fprintf(f, "hud %s %d\n", els[i].id, els[i].on ? 1 : 0) >= 0);
     const float ipd = std::isfinite(cfg.vrIpd)
                           ? std::clamp(cfg.vrIpd, kMinIpd, kMaxIpd)
                           : kDefaultIpd;
-    std::fprintf(f, "vr %d\nipd %.4f\n", cfg.vrMode ? 1 : 0,
-                 static_cast<double>(ipd));
-    std::fprintf(f, "crt %d\nfullscreen %d\n", cfg.crtEnabled ? 1 : 0,
-                 cfg.fullscreen ? 1 : 0);
-    std::fprintf(
-        f,
-        "tex_mip_skip %d\ncrt_scanline %.3f\ncrt_curvature %.4f\ncrt_vignette %.3f\n",
-        crt::CrtConfigLimits::clamp_tex_mip_skip(cfg.texMipSkip),
-        static_cast<double>(crt::CrtConfigLimits::clamp_scanline(cfg.crtScanline)),
-        static_cast<double>(crt::CrtConfigLimits::clamp_curvature(cfg.crtCurvature)),
-        static_cast<double>(crt::CrtConfigLimits::clamp_vignette(cfg.crtVignette)));
+    writeOk = writeOk &&
+              (std::fprintf(f, "vr %d\nipd %.4f\n", cfg.vrMode ? 1 : 0,
+                            static_cast<double>(ipd)) >= 0);
+    writeOk = writeOk &&
+              (std::fprintf(f, "crt %d\nfullscreen %d\n", cfg.crtEnabled ? 1 : 0,
+                            cfg.fullscreen ? 1 : 0) >= 0);
+    const int texQ =
+        cfg.hasTexQuality
+            ? clamp_tex_quality(cfg.texQuality)
+            : (cfg.texMipSkip < 0
+                   ? kTexQualityAuto
+                   : clamp_tex_quality(
+                         crt::CrtConfigLimits::clamp_tex_mip_skip(cfg.texMipSkip) + 1));
+    writeOk = writeOk && (std::fprintf(f, "tex_quality %d\n", texQ) >= 0);
+    if (texQ != kTexQualityAuto) {
+        writeOk = writeOk &&
+                  (std::fprintf(f, "tex_mip_skip %d\n",
+                                crt::CrtConfigLimits::clamp_tex_mip_skip(texQ - 1)) >= 0);
+    }
+    writeOk = writeOk &&
+              (std::fprintf(
+                   f,
+                   "crt_scanline %.3f\ncrt_curvature %.4f\ncrt_vignette %.3f\n",
+                   static_cast<double>(crt::CrtConfigLimits::clamp_scanline(cfg.crtScanline)),
+                   static_cast<double>(crt::CrtConfigLimits::clamp_curvature(cfg.crtCurvature)),
+                   static_cast<double>(crt::CrtConfigLimits::clamp_vignette(cfg.crtVignette))) >= 0);
     const audio::AudioConfig defAudio{};
     const auto clamp01 = [](float v, float def) {
         return std::isfinite(v) ? std::clamp(v, 0.0f, 1.0f) : def;
     };
-    std::fprintf(f, "vol_master %.3f\nvol_sfx %.3f\nvol_ambient %.3f\n",
-                 static_cast<double>(clamp01(cfg.volMaster, defAudio.masterGain)),
-                 static_cast<double>(clamp01(cfg.volSfx, defAudio.sfxGain)),
-                 static_cast<double>(clamp01(cfg.volAmbient, defAudio.ambientGain)));
-    const bool writeOk = !std::ferror(f);
-    if (std::fclose(f) != 0) return false;
+    writeOk = writeOk &&
+              (std::fprintf(f, "vol_master %.3f\nvol_sfx %.3f\nvol_ambient %.3f\n",
+                            static_cast<double>(clamp01(cfg.volMaster, defAudio.masterGain)),
+                            static_cast<double>(clamp01(cfg.volSfx, defAudio.sfxGain)),
+                            static_cast<double>(clamp01(cfg.volAmbient, defAudio.ambientGain))) >= 0);
+    if (std::fflush(f) != 0) writeOk = false;
+    if (std::ferror(f) != 0) writeOk = false;
+    if (std::fclose(f) != 0) writeOk = false;
+    if (!writeOk) {
+        std::fprintf(stderr, "[settings] ERROR: failed to write %s\n", uiCfgPath);
+    }
     return writeOk;
 }
 
@@ -460,6 +562,14 @@ int settings_read_tex_mip_skip(const char* uiCfgPath) {
     UiConfig cfg{};
     if (!ui_cfg_load(uiCfgPath, cfg, false) || !cfg.hasTexMipSkip) return -1;
     return cfg.texMipSkip;
+}
+
+int settings_read_tex_quality(const char* uiCfgPath) {
+    UiConfig cfg{};
+    if (!ui_cfg_load(uiCfgPath, cfg, false)) return kTexQualityAuto;
+    if (cfg.hasTexQuality) return cfg.texQuality;
+    if (cfg.hasTexMipSkip) return clamp_tex_quality(cfg.texMipSkip + 1);
+    return kTexQualityAuto;
 }
 
 SettingsRequest settings_ui_draw(SettingsCtx& ctx, const char* selectTab) {
