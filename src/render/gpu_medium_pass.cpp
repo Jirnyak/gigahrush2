@@ -64,7 +64,7 @@ bool read_spv(const char* path, std::vector<char>& out) {
     std::fseek(f, 0, SEEK_END);
     long n = std::ftell(f);
     std::fseek(f, 0, SEEK_SET);
-    if (n <= 0) { std::fclose(f); return false; }
+    if (n <= 0 || (n % 4) != 0) { std::fclose(f); return false; }
     out.resize(static_cast<std::size_t>(n));
     std::size_t rd = std::fread(out.data(), 1, static_cast<std::size_t>(n), f);
     std::fclose(f);
@@ -138,6 +138,7 @@ static_assert(kFrontierRadius ==
 
 void GpuMediumPass::open_frontier(World& world, VoxelMirror& mirror,
                                   const std::uint32_t* cells, std::size_t n) {
+    if (cells == nullptr || n == 0) return;
     const auto tFrontier = std::chrono::steady_clock::now();
     frontierDirty_.clear();
     for (std::size_t i = 0; i < n; ++i) {
@@ -262,13 +263,12 @@ void GpuMediumPass::drain_page_reclaims(World& world, VoxelMirror& mirror) {
 
 bool GpuMediumPass::init(VulkanDevice* dev, const char* shaderDir,
                          const VoxelMirror& mirror) {
+    if (dev_ != nullptr) destroy();
+    if (!dev || dev->device == VK_NULL_HANDLE) return false;
     dev_ = dev;
     mirror_ = &mirror;
-    if (!dev_) return false;
-    poolGen_ = mirror.pool_generation(); // сеты ниже пишутся текущим пулом
+    poolGen_ = mirror.pool_generation();
     mirrorMasks_ = mirror.masks_buffer();
-    // A/B-ручка бюджета диспатча ([gpu_medium_pass.h] set_budget); дефолт
-    // kRbSlotCap уже стоит в поле.
     if (const char* e = std::getenv("GIGA_MEDIUM_BUDGET"))
         budget_ = static_cast<std::uint32_t>(std::atol(e));
     if (!create_buffers() || !create_descriptors(mirror) ||
@@ -313,6 +313,7 @@ void GpuMediumPass::destroy() noexcept {
     pipeLayout_ = VK_NULL_HANDLE;
     pool_ = VK_NULL_HANDLE;
     setLayout_ = VK_NULL_HANDLE;
+    for (auto& s : sets_) s = VK_NULL_HANDLE;
     mirrorMasks_ = VK_NULL_HANDLE;
     poolGen_ = 0;
     mirror_ = nullptr;
@@ -562,7 +563,7 @@ bool GpuMediumPass::create_pipeline(const char* shaderDir) noexcept {
 
 void GpuMediumPass::wake_cells(const std::uint32_t* cells, std::size_t n,
                                World& world, VoxelMirror&) {
-    if (!ready()) return;
+    if (!ready() || cells == nullptr || n == 0) return;
     std::uint64_t stamped[kHoldGridCells / 64]{};
     const auto wakeHoldTtl =
         static_cast<std::uint8_t>(std::min<std::uint32_t>(255u, kRbRegions + 2u));
@@ -979,8 +980,8 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
         };
         auto& edge = colScanEdge_;
         auto& seen = colScanSeen_;
-        std::fill(edge.begin(), edge.end(), 0);
-        std::fill(seen.begin(), seen.end(), 0);
+        std::fill(edge.begin(), edge.end(), std::uint8_t{0});
+        std::fill(seen.begin(), seen.end(), std::uint8_t{0});
         for (std::uint32_t ci : liveCis) {
             const std::uint32_t key =
                 coord_of(ci, crossA) + coord_of(ci, crossB) * kMacroDim;
@@ -1115,25 +1116,23 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
         vkCmdFillBuffer(cmd, counters_.buffer, 0, VK_WHOLE_SIZE, 0u);
         vkCmdFillBuffer(cmd, shadowBits_.buffer, 0, VK_WHOLE_SIZE, 0u);
         {
-            VkMemoryBarrier ff{};
-            ff.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+            VkBufferMemoryBarrier ff{};
+            ff.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
             ff.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
             ff.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+            ff.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+            ff.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+            ff.buffer = counters_.buffer;
+            ff.offset = 0;
+            ff.size = VK_WHOLE_SIZE;
             vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                 VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &ff, 0,
-                                 nullptr, 0, nullptr);
+                                 VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr,
+                                 1, &ff, 0, nullptr);
         }
         vkCmdFillBuffer(cmd, counters_.buffer,
                         kCntSubNo * sizeof(std::uint32_t),
                         sizeof(std::uint32_t),
                         static_cast<std::uint32_t>(substepBase));
-        VkMemoryBarrier fb{};
-        fb.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
-        fb.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-        fb.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
-        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &fb,
-                             0, nullptr, 0, nullptr);
         actNeedsClear_ = false;
         rbGen_ = 0;
         for (auto& r : rbRing_) r.valid = false;
@@ -1154,7 +1153,6 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
                         2 * sizeof(std::uint32_t), 0u);
     }
 
-    // Вход: flush зеркала (трансфер) и прошлые читатели — до компьюта.
     VkMemoryBarrier inBar{};
     inBar.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
     inBar.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT;
@@ -1173,20 +1171,45 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
     VkMemoryBarrier c2c{};
     c2c.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
     c2c.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-    c2c.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT |
-                        VK_ACCESS_INDIRECT_COMMAND_READ_BIT;
-    auto barrier = [&]() {
+    c2c.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
+    auto barrier_c2c = [&]() {
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &c2c,
+                             0, nullptr, 0, nullptr);
+    };
+    VkBufferMemoryBarrier cntInd{};
+    cntInd.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
+    cntInd.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+    cntInd.dstAccessMask = VK_ACCESS_SHADER_READ_BIT |
+                           VK_ACCESS_SHADER_WRITE_BIT |
+                           VK_ACCESS_INDIRECT_COMMAND_READ_BIT;
+    cntInd.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    cntInd.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    cntInd.buffer = counters_.buffer;
+    cntInd.offset = 0;
+    cntInd.size = VK_WHOLE_SIZE;
+    auto barrier_indirect_counters = [&]() {
         vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
                              VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT |
                                  VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT,
-                             0, 1, &c2c, 0, nullptr, 0, nullptr);
+                             0, 0, nullptr, 1, &cntInd, 0, nullptr);
+    };
+    VkMemoryBarrier c2cInd{};
+    c2cInd.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+    c2cInd.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+    c2cInd.dstAccessMask = VK_ACCESS_SHADER_READ_BIT |
+                           VK_ACCESS_SHADER_WRITE_BIT |
+                           VK_ACCESS_INDIRECT_COMMAND_READ_BIT;
+    auto barrier_c2c_indirect = [&]() {
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT |
+                                 VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT,
+                             0, 1, &c2cInd, 0, nullptr, 0, nullptr);
     };
 
     MediumPush push{};
-    // downStep.w = бюджет диспатча (big-judge.md D): читают только
-    // move/settle (cell_budgeted), остальным модам поле безразлично.
-    lastDown_ = downStep; // фрейм для диагностики — закон изотропии, см. .h
-    substepsPending_ += n; // курсор схлопывания шагает по подтикам (ход B)
+    lastDown_ = downStep;
+    substepsPending_ += n;
     push.downStep = ivec4{downStep.x, downStep.y, downStep.z,
                           static_cast<std::int32_t>(budget_)};
     auto dispatch_mode = [&](std::uint32_t mode, std::uint32_t sel,
@@ -1224,16 +1247,20 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
     const bool newMirrorFlush = mirrorFlushGen != lastPatchFlushGen_;
     lastPatchFlushGen_ = mirrorFlushGen;
 
+    bool prepDispatched = false;
     if (newMirrorFlush && mirror_ && !mirror_->last_fill_cells().empty() &&
         fillBuf_[slot].mapped) {
         const auto& fc = mirror_->last_fill_cells();
         const auto cnt = static_cast<std::uint32_t>(
             std::min<std::size_t>(fc.size(), kFillCap));
-        auto* fp = static_cast<std::uint32_t*>(fillBuf_[slot].mapped);
-        fp[0] = cnt;
-        std::memcpy(fp + 1, fc.data(), std::size_t{cnt} * sizeof(std::uint32_t));
-        dispatch_2d(kModeFill, cnt);
-        barrier();
+        if (cnt > 0u) {
+            auto* fp = static_cast<std::uint32_t*>(fillBuf_[slot].mapped);
+            fp[0] = cnt;
+            std::memcpy(fp + 1, fc.data(),
+                        std::size_t{cnt} * sizeof(std::uint32_t));
+            dispatch_2d(kModeFill, cnt);
+            prepDispatched = true;
+        }
     }
 
     bool occDirty = false;
@@ -1242,70 +1269,67 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
         const auto& op = mirror_->last_occ_patches();
         const auto cnt = static_cast<std::uint32_t>(
             std::min<std::size_t>(op.size(), kOccPatchCap));
-        auto* pp = static_cast<std::uint32_t*>(occPatchBuf_[slot].mapped);
-        pp[0] = cnt;
-        std::memcpy(pp + 1, op.data(), std::size_t{cnt} * sizeof(std::uint32_t));
-        dispatch_mode(kModeOccPatch, 0, 0, (cnt + 63u) / 64u);
-        barrier();
-        occDirty = true;
+        if (cnt > 0u) {
+            auto* pp = static_cast<std::uint32_t*>(occPatchBuf_[slot].mapped);
+            pp[0] = cnt;
+            std::memcpy(pp + 1, op.data(),
+                        std::size_t{cnt} * sizeof(std::uint32_t));
+            dispatch_mode(kModeOccPatch, 0, 0, (cnt + 63u) / 64u);
+            prepDispatched = true;
+            occDirty = true;
+        }
     }
+    if (prepDispatched) barrier_c2c();
 
     if (newMirrorFlush && mirror_ && !mirror_->last_atom_patches().empty() &&
         atomPatchBuf_[slot].mapped) {
         const auto& ap = mirror_->last_atom_patches();
         const auto cnt = static_cast<std::uint32_t>(
             std::min<std::size_t>(ap.size() / 2, kAtomPatchCap));
-        auto* pp = static_cast<std::uint32_t*>(atomPatchBuf_[slot].mapped);
-        pp[0] = cnt;
-        std::memcpy(pp + 1, ap.data(),
-                    std::size_t{2u} * cnt * sizeof(std::uint32_t));
-        dispatch_mode(kModeAtomPatch, 0, 0, (cnt + 63u) / 64u);
-        barrier();
-        occDirty = true;
+        if (cnt > 0u) {
+            auto* pp = static_cast<std::uint32_t*>(atomPatchBuf_[slot].mapped);
+            pp[0] = cnt;
+            std::memcpy(pp + 1, ap.data(),
+                        std::size_t{2u} * cnt * sizeof(std::uint32_t));
+            dispatch_mode(kModeAtomPatch, 0, 0, (cnt + 63u) / 64u);
+            barrier_c2c();
+            occDirty = true;
+        }
     }
 
     if (!appendPending_.empty() && appendBuf_[slot].mapped) {
         auto* ap = static_cast<std::uint32_t*>(appendBuf_[slot].mapped);
         const auto cnt = static_cast<std::uint32_t>(
             std::min<std::size_t>(appendPending_.size(), kAppendCap));
-        ap[0] = cnt;
-        std::memcpy(ap + 1, appendPending_.data(),
-                    std::size_t{cnt} * sizeof(std::uint32_t));
-        appendPending_.clear();
-        dispatch_mode(kModeInject, 0, 0, (cnt + 63u) / 64u);
-        barrier();
+        if (cnt > 0u) {
+            ap[0] = cnt;
+            std::memcpy(ap + 1, appendPending_.data(),
+                        std::size_t{cnt} * sizeof(std::uint32_t));
+            appendPending_.clear();
+            dispatch_mode(kModeInject, 0, 0, (cnt + 63u) / 64u);
+            barrier_c2c();
+        }
     }
 
     for (std::uint32_t s = 0; s < n; ++s) {
         dispatch_mode(kModePrepare, 0, 1, 1);
-        barrier();
+        barrier_c2c();
         dispatch_mode(kModeGate, 0, 0,
                       static_cast<std::uint32_t>(kMacroCells / 32 / 64));
-        barrier();
+        barrier_c2c();
         dispatch_mode(kModeFinalize, 0, 0, 1);
-        barrier();
+        barrier_indirect_counters();
         dispatch_indirect(kModeMove);
-        barrier();
+        barrier_c2c();
         dispatch_indirect(kModeSettle);
-        barrier();
+        barrier_c2c();
         occDirty = true;
     }
 
-    // ХОД D: пересчёт 512 B summary 16³ бриков по 256 KiB uOcc после всех
-    // патчей/подтиков кадра — без гонок 1->0 между потоками внутри брика.
-    if (occDirty) {
-        dispatch_mode(kModeOccSummary, 0, 0,
-                      static_cast<std::uint32_t>(
-                          VoxelMirror::kBrickSummaryWords));
-        barrier();
-    }
-
-    // PACK шва: страницы/маски/список живых — в регион кольца, GPU-пассом.
     const auto region = static_cast<std::uint32_t>(rbGen_ % kRbRegions);
     rbRing_[region].valid = true;
     rbRing_[region].flushCount = mirrorFlushGen;
     rbRing_[region].packGen = static_cast<std::uint32_t>(rbGen_);
-    // Пак — не через dispatch_mode: тот кладёт в params[0] номер подтика, а паку нужно поколение кольца
     push.params[0] = static_cast<std::uint32_t>(rbGen_);
     ++rbGen_;
     push.params[3] = region;
@@ -1315,43 +1339,32 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
         vkCmdPushConstants(cmd, pipeLayout_, VK_SHADER_STAGE_COMPUTE_BIT, 0,
                            sizeof(push), &push);
     };
-    // 1) Окно списка исполнимых (indirect по счёту гейта) и команда скана —
-    //    они не пересекаются ни по чтению, ни по записи.
+    if (occDirty) {
+        pack_pass(kModeOccSummary, 0);
+        vkCmdDispatch(cmd,
+                      static_cast<std::uint32_t>(
+                          VoxelMirror::kBrickSummaryWords),
+                      1, 1);
+    }
     pack_pass(kModePack, 0);
     vkCmdDispatchIndirect(cmd, counters_.buffer, 0);
     pack_pass(kModePackArgs, 0);
     vkCmdDispatch(cmd, 1, 1, 1);
-    barrier();
-    // 2) СНИМОК ШВА: скан меток по всему миру (ноль групп, когда меченых нет)
-    //    раздаёт слоты и пишет директорию; затем команда и копия килобайтов.
+    barrier_c2c_indirect();
     pack_pass(kModePackScan, 0);
     vkCmdDispatchIndirect(cmd, counters_.buffer,
                           kCntScanArgs * sizeof(std::uint32_t));
-    barrier();
+    barrier_c2c();
     pack_pass(kModePackArgs, 1);
     vkCmdDispatch(cmd, 1, 1, 1);
-    barrier();
+    barrier_indirect_counters();
     pack_pass(kModePackCopy, 0);
     vkCmdDispatchIndirect(cmd, counters_.buffer,
                           kCntCopyArgs * sizeof(std::uint32_t));
-    // Заголовок пака — последним и всегда: пустой пак обязан записать счёт 0, иначе CPU видит старый live
-    barrier();
+    barrier_c2c();
     pack_pass(kModePackHeader, 0);
     vkCmdDispatch(cmd, 1, 1, 1);
 
-    VkMemoryBarrier outBar{};
-    outBar.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
-    outBar.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-    outBar.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_HOST_READ_BIT |
-                           VK_ACCESS_TRANSFER_READ_BIT;
-    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-                         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT |
-                             VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
-                             VK_PIPELINE_STAGE_TRANSFER_BIT |
-                             VK_PIPELINE_STAGE_HOST_BIT,
-                         0, 1, &outBar, 0, nullptr, 0, nullptr);
-
-    // Копировать только регион этого кадра: остальные регионы кольца в это время читает CPU
     const VkDeviceSize pageRegion =
         static_cast<VkDeviceSize>(kRbSlotCap) * kPageBytesBack;
     const VkDeviceSize maskRegion =
@@ -1359,6 +1372,77 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
     const VkDeviceSize listRegion =
         static_cast<VkDeviceSize>(kListStride) * sizeof(std::uint32_t);
     const VkDeviceSize off = static_cast<VkDeviceSize>(region);
+
+    auto make_buf_bar = [](VkBuffer buf, VkDeviceSize offset, VkDeviceSize size,
+                           VkAccessFlags src, VkAccessFlags dst) {
+        VkBufferMemoryBarrier b{};
+        b.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
+        b.srcAccessMask = src;
+        b.dstAccessMask = dst;
+        b.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        b.buffer = buf;
+        b.offset = offset;
+        b.size = size;
+        return b;
+    };
+
+    const VkBufferMemoryBarrier xferBars[8] = {
+        make_buf_bar(pageDev_.buffer, off * pageRegion, pageRegion,
+                     VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT),
+        make_buf_bar(maskDev_.buffer, off * maskRegion, maskRegion,
+                     VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT),
+        make_buf_bar(listDev_.buffer, off * listRegion, listRegion,
+                     VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT),
+        make_buf_bar(counters_.buffer, 0, VK_WHOLE_SIZE,
+                     VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT),
+        make_buf_bar(pageReqDev_.buffer, 0, VK_WHOLE_SIZE,
+                     VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT),
+        make_buf_bar(pageReclaimDev_.buffer, 0, VK_WHOLE_SIZE,
+                     VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT),
+        make_buf_bar(shadowBits_.buffer, 0, VK_WHOLE_SIZE,
+                     VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT),
+        make_buf_bar(listA_.buffer, 0, VK_WHOLE_SIZE,
+                     VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT),
+    };
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                         VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 8,
+                         xferBars, 0, nullptr);
+
+    VkBufferMemoryBarrier shaderBars[8]{};
+    std::uint32_t shaderBarCount = 0;
+    const VkAccessFlags rwShader =
+        VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
+    shaderBars[shaderBarCount++] = make_buf_bar(
+        shadowBits_.buffer, 0, VK_WHOLE_SIZE, VK_ACCESS_SHADER_WRITE_BIT,
+        rwShader);
+    shaderBars[shaderBarCount++] = make_buf_bar(
+        listA_.buffer, 0, VK_WHOLE_SIZE, VK_ACCESS_SHADER_WRITE_BIT, rwShader);
+    shaderBars[shaderBarCount++] = make_buf_bar(
+        cellAct_.buffer, 0, VK_WHOLE_SIZE, VK_ACCESS_SHADER_WRITE_BIT,
+        rwShader);
+    shaderBars[shaderBarCount++] = make_buf_bar(
+        counters_.buffer, 0, VK_WHOLE_SIZE, VK_ACCESS_SHADER_WRITE_BIT,
+        rwShader);
+    if (mirror_ != nullptr) {
+        shaderBars[shaderBarCount++] = make_buf_bar(
+            mirror_->masks_buffer(), 0, VK_WHOLE_SIZE,
+            VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT);
+        shaderBars[shaderBarCount++] = make_buf_bar(
+            mirror_->page_pool_buffer(), 0, VK_WHOLE_SIZE,
+            VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT);
+        shaderBars[shaderBarCount++] = make_buf_bar(
+            mirror_->class_buffer(), 0, VK_WHOLE_SIZE,
+            VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT);
+        shaderBars[shaderBarCount++] = make_buf_bar(
+            mirror_->occ_buffer(), 0, VK_WHOLE_SIZE,
+            VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT);
+    }
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT |
+                             VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                         0, 0, nullptr, shaderBarCount, shaderBars, 0, nullptr);
+
     const VkBufferCopy pageCopy{off * pageRegion, off * pageRegion, pageRegion};
     const VkBufferCopy maskCopy{off * maskRegion, off * maskRegion, maskRegion};
     const VkBufferCopy listCopy{off * listRegion, off * listRegion, listRegion};
@@ -1384,13 +1468,20 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
     vkCmdCopyBuffer(cmd, pageReclaimDev_.buffer, pageReclaimBack_.buffer, 1,
                     &reclaimListCopy);
 
-    // Фенс не делает запись TRANSFER видимой хосту: без барьера в HOST чтение .mapped — гонка
-    VkMemoryBarrier hostBar{};
-    hostBar.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
-    hostBar.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-    hostBar.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+    const VkBufferMemoryBarrier hostBars[5] = {
+        make_buf_bar(pageBack_.buffer, off * pageRegion, pageRegion,
+                     VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT),
+        make_buf_bar(maskBack_.buffer, off * maskRegion, maskRegion,
+                     VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT),
+        make_buf_bar(listBack_.buffer, off * listRegion, listRegion,
+                     VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT),
+        make_buf_bar(pageReqBack_.buffer, 0, VK_WHOLE_SIZE,
+                     VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT),
+        make_buf_bar(pageReclaimBack_.buffer, 0, VK_WHOLE_SIZE,
+                     VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT),
+    };
     vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                         VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &hostBar, 0, nullptr,
+                         VK_PIPELINE_STAGE_HOST_BIT, 0, 0, nullptr, 5, hostBars,
                          0, nullptr);
 }
 

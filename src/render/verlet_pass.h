@@ -186,10 +186,12 @@ private:
     std::uint32_t bodyCount_ = 0;
     std::uint32_t wireCount_ = 0;
     std::uint32_t clothCount_ = 0;
-    std::uint32_t particleCursor_ = 0;   // spawn ring over the particle bank
-    std::uint32_t shardCursor_ = 0;      // spawn ring over the shard bank
-    std::uint32_t particleSpawned_ = 0;  // HUD/diagnostic total
-    std::uint32_t particleSims_ = 0;     // GIGA_PARTICLE_PIN bookkeeping
+    std::uint32_t particleCursor_ = 0;
+    std::uint32_t shardCursor_ = 0;
+    std::uint32_t particleSpawned_ = 0;
+    std::uint32_t particleSims_ = 0;
+    float particleMaxLife_ = 0.0f;
+    float shardMaxLife_ = 0.0f;
     bool particlePinDumped_ = false;
     BankPin wirePin_;
     BankPin clothPin_;

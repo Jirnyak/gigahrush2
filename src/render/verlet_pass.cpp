@@ -1,5 +1,6 @@
 #include "render/verlet_pass.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -34,7 +35,7 @@ bool read_file(const std::string& path, std::vector<char>& out) {
     std::fseek(f, 0, SEEK_END);
     long n = std::ftell(f);
     std::fseek(f, 0, SEEK_SET);
-    if (n <= 0) {
+    if (n <= 0 || (n % 4) != 0) {
         std::fclose(f);
         return false;
     }
@@ -82,8 +83,9 @@ constexpr float kClothThickM = 0.001f;   // лист рисуется без т�
 float elem_state(bool alive, float mat) { return alive ? 1.0f + mat : 0.0f; }
 
 float mat_density(float mat) {
+    if (!std::isfinite(mat) || mat < 0.0f) return std::max(kMatDensity[0], 1e-3f);
     const auto i = static_cast<std::size_t>(mat);
-    return kMatDensity[i < kMatCount ? i : 0];
+    return std::max(kMatDensity[i < kMatCount ? i : 0], 1e-3f);
 }
 
 int verlet_pin_sims() {
@@ -121,16 +123,21 @@ bool VerletPass::init(VulkanDevice* dev, VkRenderPass renderPass,
                       const char* shaderDir, VkBuffer masksBuffer,
                       VkBuffer typesBuffer,
                       VkDescriptorSetLayout lightGridSetLayout) {
+    if (dev_ != nullptr) destroy();
+    if (dev == nullptr || dev->device == VK_NULL_HANDLE) return false;
     dev_ = dev;
     lightGridSetLayout_ = lightGridSetLayout;
     if (!points_.create_host_visible(*dev_, sizeof(VerletPoint) * kPoolPoints,
                                      VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
-                                     "verlet-points"))
+                                     "verlet-points")) {
+        destroy();
         return false;
-    // The particle bank starts all dead: prev.w (life) <= 0 skips the sim
-    // and clips the draw.
-    std::memset(static_cast<VerletPoint*>(points_.mapped) + kParticlePointBase,
-                0, sizeof(VerletPoint) * kRootParticles);
+    }
+    auto* ptsInit = static_cast<VerletPoint*>(points_.mapped);
+    std::memset(ptsInit + kShardPointBase, 0,
+                sizeof(VerletPoint) * kRootShards * kShardPoints);
+    std::memset(ptsInit + kParticlePointBase, 0,
+                sizeof(VerletPoint) * kRootParticles);
     if (!elems_.create_host_visible(*dev_,
                                     sizeof(VerletElem) * kMaxAntourageElems,
                                     VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
@@ -138,6 +145,8 @@ bool VerletPass::init(VulkanDevice* dev, VkRenderPass renderPass,
         destroy();
         return false;
     }
+    std::memset(static_cast<VerletElem*>(elems_.mapped) + kShardElemBase, 0,
+                sizeof(VerletElem) * kRootShards);
     if (!bodies_.create_host_visible(*dev_, sizeof(vec4) * kMaxPushBodies,
                                      VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
                                      "verlet-bodies")) {
@@ -153,7 +162,7 @@ bool VerletPass::init(VulkanDevice* dev, VkRenderPass renderPass,
     }
 
     VkDescriptorSetLayoutBinding b[6]{};
-    b[0].binding = 0; // the point pool (banks back to back)
+    b[0].binding = 0;
     b[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     b[0].descriptorCount = 1;
     b[0].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT | VK_SHADER_STAGE_VERTEX_BIT;
@@ -161,47 +170,52 @@ bool VerletPass::init(VulkanDevice* dev, VkRenderPass renderPass,
     b[1].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     b[1].descriptorCount = 1;
     b[1].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT | VK_SHADER_STAGE_VERTEX_BIT;
-    b[2].binding = 2; // this frame's push bodies, compute only
+    b[2].binding = 2;
     b[2].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     b[2].descriptorCount = 1;
     b[2].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
-    b[3].binding = 3; // VoxelMirror masks — what a severed piece lands ON
+    b[3].binding = 3;
     b[3].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     b[3].descriptorCount = 1;
-    b[3].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
-    b[4].binding = 4; // particle aux bank (γ/bounce in sim, tint in vert)
+    b[3].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+    b[4].binding = 4;
     b[4].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     b[4].descriptorCount = 1;
     b[4].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT | VK_SHADER_STAGE_VERTEX_BIT;
     b[5].binding = 5;
     b[5].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     b[5].descriptorCount = 1;
-    b[5].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+    b[5].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
     VkDescriptorSetLayoutCreateInfo slci{};
     slci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
     slci.bindingCount = 6;
     slci.pBindings = b;
     if (vkCreateDescriptorSetLayout(dev_->device, &slci, nullptr, &setLayout_) !=
-        VK_SUCCESS)
+        VK_SUCCESS) {
+        destroy();
         return false;
+    }
 
-    // ONE set: the banks stopped owning buffers, so the two per-section sets
-    // of the pre-SoA pass collapsed with them.
     VkDescriptorPoolSize ps{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 6};
     VkDescriptorPoolCreateInfo pci{};
     pci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
     pci.maxSets = 1;
     pci.poolSizeCount = 1;
     pci.pPoolSizes = &ps;
-    if (vkCreateDescriptorPool(dev_->device, &pci, nullptr, &pool_) != VK_SUCCESS)
+    if (vkCreateDescriptorPool(dev_->device, &pci, nullptr, &pool_) !=
+        VK_SUCCESS) {
+        destroy();
         return false;
+    }
     VkDescriptorSetAllocateInfo ai{};
     ai.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
     ai.descriptorPool = pool_;
     ai.descriptorSetCount = 1;
     ai.pSetLayouts = &setLayout_;
-    if (vkAllocateDescriptorSets(dev_->device, &ai, &set_) != VK_SUCCESS)
+    if (vkAllocateDescriptorSets(dev_->device, &ai, &set_) != VK_SUCCESS) {
+        destroy();
         return false;
+    }
 
     VkDescriptorBufferInfo bi[6] = {
         {points_.buffer, 0, VK_WHOLE_SIZE},
@@ -222,7 +236,11 @@ bool VerletPass::init(VulkanDevice* dev, VkRenderPass renderPass,
     }
     vkUpdateDescriptorSets(dev_->device, 6, w, 0, nullptr);
 
-    return create_pipelines(renderPass, shaderDir);
+    if (!create_pipelines(renderPass, shaderDir)) {
+        destroy();
+        return false;
+    }
+    return true;
 }
 
 bool VerletPass::create_pipelines(VkRenderPass renderPass,
@@ -407,9 +425,11 @@ void VerletPass::repack() {
     if (!points_.mapped || !elems_.mapped) return;
     std::uint32_t nw = static_cast<std::uint32_t>(wireStage_.size());
     std::uint32_t nc = static_cast<std::uint32_t>(clothStage_.size());
-    const std::uint32_t wirePts = nw * kWireChainPoints;
-    if (wirePts > kShardPointBase) { // осколки живут фикс-банком перед частицами
-        nw = kShardPointBase / kWireChainPoints;
+    const std::uint32_t maxWireCap = std::min(
+        kShardPointBase / static_cast<std::uint32_t>(kWireChainPoints),
+        kShardElemBase);
+    if (nw > maxWireCap) {
+        nw = maxWireCap;
         std::fprintf(stderr,
                      "[verlet] TRUNCATED: %zu chains baked, pool fits %u\n",
                      wireStage_.size(), nw);
@@ -422,7 +442,7 @@ void VerletPass::repack() {
                      clothStage_.size(), clothCap);
         nc = clothCap;
     }
-    if (nw + nc > kShardElemBase) { // хвост таблицы элементов — осколкам
+    if (nw + nc > kShardElemBase) {
         nc = kShardElemBase - nw;
         std::fprintf(stderr, "[verlet] TRUNCATED: element table full\n");
     }
@@ -489,7 +509,7 @@ void VerletPass::upload_cloths(const GpuClothSheet* sheets,
 
 void VerletPass::write_wire_pins(const std::uint8_t* masks,
                                  std::uint32_t count) {
-    if (!points_.mapped) return;
+    if (!points_.mapped || masks == nullptr || count == 0) return;
     auto* pts = static_cast<VerletPoint*>(points_.mapped);
     const std::uint32_t n = count < wireCount_ ? count : wireCount_;
     for (std::uint32_t i = 0; i < n; ++i)
@@ -500,7 +520,7 @@ void VerletPass::write_wire_pins(const std::uint8_t* masks,
 
 void VerletPass::write_cloth_pins(const std::uint32_t* masks,
                                   std::uint32_t count) {
-    if (!points_.mapped) return;
+    if (!points_.mapped || masks == nullptr || count == 0) return;
     auto* pts = static_cast<VerletPoint*>(points_.mapped);
     const std::uint32_t cb = cloth_point_base();
     const std::uint32_t n = count < clothCount_ ? count : clothCount_;
@@ -512,7 +532,7 @@ void VerletPass::write_cloth_pins(const std::uint32_t* masks,
 
 void VerletPass::write_wire_alive(const std::uint8_t* flags,
                                   std::uint32_t count) {
-    if (!elems_.mapped) return;
+    if (!elems_.mapped || flags == nullptr || count == 0) return;
     auto* els = static_cast<VerletElem*>(elems_.mapped);
     const std::uint32_t n = count < wireCount_ ? count : wireCount_;
     for (std::uint32_t i = 0; i < n; ++i)
@@ -521,7 +541,7 @@ void VerletPass::write_wire_alive(const std::uint8_t* flags,
 
 void VerletPass::write_cloth_alive(const std::uint8_t* flags,
                                    std::uint32_t count) {
-    if (!elems_.mapped) return;
+    if (!elems_.mapped || flags == nullptr || count == 0) return;
     auto* els = static_cast<VerletElem*>(elems_.mapped);
     const std::uint32_t n = count < clothCount_ ? count : clothCount_;
     for (std::uint32_t i = 0; i < n; ++i)
@@ -531,12 +551,11 @@ void VerletPass::write_cloth_alive(const std::uint8_t* flags,
 
 void VerletPass::upload_bodies(const vec4* bodies, std::uint32_t count) {
     if (!bodies_.mapped) return;
-    // Pin protocol: the crowd is nondeterministic, so a pinned run sims
-    // without push bodies — otherwise no two runs could ever hash equal.
     if (verlet_pin_sims() > 0 || particle_pin_sims() > 0) {
         bodyCount_ = 0;
         return;
     }
+    if (bodies == nullptr) count = 0;
     if (count > kMaxPushBodies) {
         static bool warned = false;
         if (!warned) {
@@ -553,8 +572,9 @@ void VerletPass::upload_bodies(const vec4* bodies, std::uint32_t count) {
 }
 
 void VerletPass::gather_chain(std::uint32_t idx, GpuWireChain* out) const {
+    if (out == nullptr) return;
     *out = GpuWireChain{};
-    if (!points_.mapped || idx >= wireCount_) return;
+    if (!points_.mapped || !elems_.mapped || idx >= wireCount_) return;
     const auto* pts = static_cast<const VerletPoint*>(points_.mapped);
     const auto* els = static_cast<const VerletElem*>(elems_.mapped);
     const float z = els[idx].v.z;
@@ -567,8 +587,9 @@ void VerletPass::gather_chain(std::uint32_t idx, GpuWireChain* out) const {
 }
 
 void VerletPass::gather_sheet(std::uint32_t idx, GpuClothSheet* out) const {
+    if (out == nullptr) return;
     *out = GpuClothSheet{};
-    if (!points_.mapped || idx >= clothCount_) return;
+    if (!points_.mapped || !elems_.mapped || idx >= clothCount_) return;
     const auto* pts = static_cast<const VerletPoint*>(points_.mapped);
     const auto* els = static_cast<const VerletElem*>(elems_.mapped);
     const VerletElem& e = els[wireCount_ + idx];
@@ -582,6 +603,7 @@ void VerletPass::gather_sheet(std::uint32_t idx, GpuClothSheet* out) const {
 }
 
 void VerletPass::gather_particle(std::uint32_t slot, VerletPoint* out) const {
+    if (out == nullptr) return;
     *out = VerletPoint{};
     if (!points_.mapped || slot >= kRootParticles) return;
     *out = static_cast<const VerletPoint*>(
@@ -633,16 +655,18 @@ void VerletPass::maybe_pin_dump(BankPin& s, const char* tag,
 
 void VerletPass::record_sim(VkCommandBuffer cmd, float dt, vec3 gravity) {
     if (simPipeline_ == VK_NULL_HANDLE) return;
-    // Bank skip flags: the old per-pass GIGA_*_NOSIM A/B switches, one home.
     static const bool noWireSim = std::getenv("GIGA_WIRE_NOSIM") != nullptr;
     static const bool noParticleSim =
         std::getenv("GIGA_PARTICLE_NOSIM") != nullptr;
     const bool doAntourage =
         !noWireSim && (wireCount_ > 0 || clothCount_ > 0);
-    const bool doParticles = !noParticleSim;
-    if (!doAntourage && !doParticles) return;
+    const bool pinParticles = particle_pin_sims() > 0;
+    const bool runParticles =
+        !noParticleSim && (particleMaxLife_ > 0.0f || pinParticles);
+    const bool runShards = !noParticleSim && shardMaxLife_ > 0.0f;
+    if (!doAntourage && !runParticles && !runShards) return;
 
-    if (verlet_pin_sims() > 0 || particle_pin_sims() > 0) dt = 1.0f / 60.0f;
+    if (verlet_pin_sims() > 0 || pinParticles) dt = 1.0f / 60.0f;
 
     maybe_pin_dump(wirePin_, "wire", 0, 0, wireCount_, kWireChainPoints);
     maybe_pin_dump(clothPin_, "cloth", wireCount_, cloth_point_base(),
@@ -656,23 +680,33 @@ void VerletPass::record_sim(VkCommandBuffer cmd, float dt, vec3 gravity) {
     VerletPush p{};
     p.dims = vec4{static_cast<float>(antouragePoints), 0.0f,
                   static_cast<float>(cloth_point_base()), 0.0f};
-    // sim.y свободна: демпфер стал per-точечным (dragK элемента × ρ среды
-    // клетки + kStructuralDamp в шейдере) — пушить больше нечего.
     p.sim = vec4{dt, 0.0f, static_cast<float>(kWorldExtent),
                  static_cast<float>(elemCount)};
     p.grav = vec4{gravity.x, gravity.y, gravity.z,
                   static_cast<float>(bodyCount_)};
 
-    // Last frame's draws read the points; order the writes after them.
-    VkMemoryBarrier mb{};
-    mb.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
-    mb.srcAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_HOST_WRITE_BIT;
-    mb.dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT;
+    VkBufferMemoryBarrier preBar[4]{};
+    const VkBuffer preBufs[4] = {points_.buffer, elems_.buffer, bodies_.buffer,
+                                 aux_.buffer};
+    for (int i = 0; i < 4; ++i) {
+        preBar[i].sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
+        preBar[i].srcAccessMask =
+            VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_HOST_WRITE_BIT;
+        preBar[i].dstAccessMask =
+            i == 0 ? (VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT)
+                   : VK_ACCESS_SHADER_READ_BIT;
+        preBar[i].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        preBar[i].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        preBar[i].buffer = preBufs[i];
+        preBar[i].offset = 0;
+        preBar[i].size = VK_WHOLE_SIZE;
+    }
     vkCmdPipelineBarrier(cmd,
                          VK_PIPELINE_STAGE_VERTEX_SHADER_BIT |
                              VK_PIPELINE_STAGE_HOST_BIT,
-                         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mb, 0,
-                         nullptr, 0, nullptr);
+                         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT |
+                             VK_PIPELINE_STAGE_VERTEX_SHADER_BIT,
+                         0, 0, nullptr, 4, preBar, 0, nullptr);
 
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, simPipeline_);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, simLayout_, 0,
@@ -683,73 +717,98 @@ void VerletPass::record_sim(VkCommandBuffer cmd, float dt, vec3 gravity) {
                            sizeof(VerletPush), &p);
         vkCmdDispatch(cmd, (antouragePoints + 63u) / 64u, 1, 1);
     }
-    if (doParticles) {
+    if (runParticles) {
         VerletPush pp = p;
         pp.dims.x = static_cast<float>(kRootParticles);
         pp.dims.y = static_cast<float>(kParticlePointBase);
         vkCmdPushConstants(cmd, simLayout_, VK_SHADER_STAGE_COMPUTE_BIT, 0,
                            sizeof(VerletPush), &pp);
         vkCmdDispatch(cmd, (kRootParticles + 63u) / 64u, 1, 1);
-        // Осколки — свой пролёт того же пасса (третий дизъюнктный спан).
+        ++particleSims_;
+    }
+    if (runShards) {
+        VerletPush pp = p;
         pp.dims.x = static_cast<float>(kRootShards * kShardPoints);
         pp.dims.y = static_cast<float>(kShardPointBase);
         vkCmdPushConstants(cmd, simLayout_, VK_SHADER_STAGE_COMPUTE_BIT, 0,
                            sizeof(VerletPush), &pp);
         vkCmdDispatch(cmd, (kRootShards * kShardPoints + 63u) / 64u, 1, 1);
-        ++particleSims_;
     }
 
-    // Constraints read what integration wrote — one compute-compute barrier.
-    VkMemoryBarrier mid{};
-    mid.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
-    mid.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-    mid.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
-    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-                         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mid, 0,
-                         nullptr, 0, nullptr);
+    const bool doAntourageConstraints = doAntourage && elemCount > 0;
+    if (doAntourageConstraints || runShards) {
+        VkBufferMemoryBarrier mid{};
+        mid.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
+        mid.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+        mid.dstAccessMask =
+            VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
+        mid.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        mid.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        mid.buffer = points_.buffer;
+        mid.offset = 0;
+        mid.size = VK_WHOLE_SIZE;
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0,
+                             nullptr, 1, &mid, 0, nullptr);
 
-    if (doAntourage && elemCount > 0) {
-        p.dims.w = 1.0f;
-        p.dims.y = 0.0f;
-        vkCmdPushConstants(cmd, simLayout_, VK_SHADER_STAGE_COMPUTE_BIT, 0,
-                           sizeof(VerletPush), &p);
-        vkCmdDispatch(cmd, (elemCount + 63u) / 64u, 1, 1);
+        if (doAntourageConstraints) {
+            p.dims.w = 1.0f;
+            p.dims.y = 0.0f;
+            vkCmdPushConstants(cmd, simLayout_, VK_SHADER_STAGE_COMPUTE_BIT, 0,
+                               sizeof(VerletPush), &p);
+            vkCmdDispatch(cmd, (elemCount + 63u) / 64u, 1, 1);
+        }
+        if (runShards) {
+            VerletPush ps = p;
+            ps.dims.w = 1.0f;
+            ps.dims.y = static_cast<float>(kShardElemBase);
+            ps.sim.w = static_cast<float>(kRootShards);
+            vkCmdPushConstants(cmd, simLayout_, VK_SHADER_STAGE_COMPUTE_BIT, 0,
+                               sizeof(VerletPush), &ps);
+            vkCmdDispatch(cmd, (kRootShards + 63u) / 64u, 1, 1);
+        }
     }
-    if (doParticles) { // констрейнты пар черепков
-        VerletPush ps = p;
-        ps.dims.w = 1.0f;
-        ps.dims.y = static_cast<float>(kShardElemBase);
-        ps.sim.w = static_cast<float>(kRootShards);
-        vkCmdPushConstants(cmd, simLayout_, VK_SHADER_STAGE_COMPUTE_BIT, 0,
-                           sizeof(VerletPush), &ps);
-        vkCmdDispatch(cmd, (kRootShards + 63u) / 64u, 1, 1);
+
+    if (dt > 0.0f && std::isfinite(dt)) {
+        if (runParticles && particleMaxLife_ > 0.0f)
+            particleMaxLife_ = std::max(0.0f, particleMaxLife_ - dt);
+        if (runShards && shardMaxLife_ > 0.0f)
+            shardMaxLife_ = std::max(0.0f, shardMaxLife_ - dt);
     }
 
     if (wireCount_ > 0) ++wirePin_.simsSinceUpload;
     if (clothCount_ > 0) ++clothPin_.simsSinceUpload;
 
-    VkMemoryBarrier mb2{};
-    mb2.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
-    mb2.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-    mb2.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+    VkBufferMemoryBarrier postBar{};
+    postBar.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
+    postBar.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+    postBar.dstAccessMask =
+        VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
+    postBar.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    postBar.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    postBar.buffer = points_.buffer;
+    postBar.offset = 0;
+    postBar.size = VK_WHOLE_SIZE;
     vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-                         VK_PIPELINE_STAGE_VERTEX_SHADER_BIT, 0, 1, &mb2, 0,
-                         nullptr, 0, nullptr);
+                         VK_PIPELINE_STAGE_VERTEX_SHADER_BIT |
+                             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                         0, 0, nullptr, 1, &postBar, 0, nullptr);
 }
 
 void VerletPass::spawn_particles(const GpuParticle* items,
                                  std::uint32_t count) {
-    if (!points_.mapped || !aux_.mapped || items == nullptr) return;
+    if (!points_.mapped || !aux_.mapped || items == nullptr || count == 0)
+        return;
     auto* pts = static_cast<VerletPoint*>(points_.mapped);
     auto* aux = static_cast<VerletParticleAux*>(aux_.mapped);
     particleSpawned_ += count;
     for (std::uint32_t k = 0; k < count; ++k) {
         const GpuParticle& s = items[k];
+        if (s.posLife.w > 0.0f && std::isfinite(s.posLife.w))
+            particleMaxLife_ = std::max(particleMaxLife_, s.posLife.w + 0.25f);
         const std::uint32_t slot = particleCursor_;
         particleCursor_ = (particleCursor_ + 1u) % kRootParticles;
         const std::uint32_t i = kParticlePointBase + slot;
-        // Verlet form: velocity is implied by cur − prev over the 60 Hz
-        // reference step (the pin dt — one honest constant, not a new knob).
         const float dtRef = 1.0f / 60.0f;
         pts[i].cur = vec4{s.posLife.x, s.posLife.y, s.posLife.z, 1.0f};
         pts[i].prev = vec4{s.posLife.x - s.velTotal.x * dtRef,
@@ -765,16 +824,17 @@ void VerletPass::spawn_particles(const GpuParticle* items,
 
 void VerletPass::spawn_shards(const GpuParticle* items, std::uint32_t count,
                               std::uint32_t seed) {
-    if (!points_.mapped || !elems_.mapped || items == nullptr) return;
+    if (!points_.mapped || !elems_.mapped || items == nullptr || count == 0)
+        return;
     auto* pts = static_cast<VerletPoint*>(points_.mapped);
     auto* els = static_cast<VerletElem*>(elems_.mapped);
     for (std::uint32_t k = 0; k < count; ++k) {
         const GpuParticle& s = items[k];
+        if (s.posLife.w > 0.0f && std::isfinite(s.posLife.w))
+            shardMaxLife_ = std::max(shardMaxLife_, s.posLife.w + 0.25f);
         const std::uint32_t slot = shardCursor_;
         shardCursor_ = (shardCursor_ + 1u) % kRootShards;
         const std::uint32_t base = kShardPointBase + slot * kShardPoints;
-        // Детерминированная ось черепка — stateless-хеш (seed, k), как
-        // carve_roll: bit-identical по сиду, ноль состояния.
         std::uint32_t h = (seed ^ (k * 0x9E3779B9u)) * 2654435761u;
         h ^= h >> 15; h *= 0x2C1B3C6Du; h ^= h >> 12;
         const float a1 = static_cast<float>(h & 0xFFFFu) * 9.58738e-5f;
@@ -782,10 +842,8 @@ void VerletPass::spawn_shards(const GpuParticle* items, std::uint32_t count,
             static_cast<float>((h >> 16) & 0xFFFFu) * 4.79369e-5f;
         const vec3 axis{std::cos(a1) * std::sin(a2),
                         std::sin(a1) * std::sin(a2), std::cos(a2)};
-        const float len = s.colorSize.w; // size_m строки CSV = длина черепка
+        const float len = s.colorSize.w;
         const float dtRef = 1.0f / 60.0f;
-        // Кувырок: концы получают противоположные добавки скорости поперёк
-        // оси — момент из того же хеша, выведен от скорости разлёта.
         const vec3 spin{axis.y * s.velTotal.z - axis.z * s.velTotal.y,
                         axis.z * s.velTotal.x - axis.x * s.velTotal.z,
                         axis.x * s.velTotal.y - axis.y * s.velTotal.x};
@@ -801,12 +859,13 @@ void VerletPass::spawn_shards(const GpuParticle* items, std::uint32_t count,
             pts[base + e2].prev = vec4{cp.x - v.x * dtRef, cp.y - v.y * dtRef,
                                        cp.z - v.z * dtRef, s.posLife.w};
         }
-        const std::uint32_t rgb =
-            (static_cast<std::uint32_t>(s.colorSize.x * 255.0f) & 0xFFu) |
-            ((static_cast<std::uint32_t>(s.colorSize.y * 255.0f) & 0xFFu)
-             << 8) |
-            ((static_cast<std::uint32_t>(s.colorSize.z * 255.0f) & 0xFFu)
-             << 16);
+        const auto pack_u8 = [](float c) -> std::uint32_t {
+            const float cl = std::isfinite(c) ? std::clamp(c, 0.0f, 1.0f) : 0.0f;
+            return static_cast<std::uint32_t>(cl * 255.0f + 0.5f) & 0xFFu;
+        };
+        const std::uint32_t rgb = pack_u8(s.colorSize.x) |
+                                  (pack_u8(s.colorSize.y) << 8) |
+                                  (pack_u8(s.colorSize.z) << 16);
         float colorBits;
         std::memcpy(&colorBits, &rgb, sizeof colorBits);
         const float drag = s.phys.y > 0.0f ? s.phys.y : 1.0f;
@@ -817,6 +876,7 @@ void VerletPass::spawn_shards(const GpuParticle* items, std::uint32_t count,
 
 void VerletPass::gather_shard(std::uint32_t slot,
                               VerletPoint out[kShardPoints]) const {
+    if (out == nullptr) return;
     out[0] = VerletPoint{};
     out[1] = VerletPoint{};
     if (!points_.mapped || slot >= kRootShards) return;
@@ -898,7 +958,7 @@ void VerletPass::record_draw_cloths(VkCommandBuffer cmd, const CubePush& push,
 
 void VerletPass::record_draw_shards(VkCommandBuffer cmd, const CubePush& push,
                                     VkDescriptorSet lightSet) {
-    if (shardDrawPipeline_ == VK_NULL_HANDLE) return;
+    if (shardDrawPipeline_ == VK_NULL_HANDLE || shardMaxLife_ <= 0.0f) return;
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
                       shardDrawPipeline_);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, drawLayout_,
@@ -912,14 +972,15 @@ void VerletPass::record_draw_shards(VkCommandBuffer cmd, const CubePush& push,
     const VerletDrawPush extra{cloth_point_base(), wireCount_, 0, 0};
     vkCmdPushConstants(cmd, drawLayout_, VK_SHADER_STAGE_VERTEX_BIT,
                        sizeof(CubePush), sizeof(VerletDrawPush), &extra);
-    // Один инстанс на черепок, 6 вершин ленты; мёртвые клипятся вертом.
     vkCmdDraw(cmd, 6u, kRootShards, 0, 0);
 }
 
 void VerletPass::record_draw_particles(VkCommandBuffer cmd,
                                        const CubePush& push,
                                        VkDescriptorSet lightSet) {
-    if (particleDrawPipeline_ == VK_NULL_HANDLE) return;
+    if (particleDrawPipeline_ == VK_NULL_HANDLE ||
+        (particleMaxLife_ <= 0.0f && particle_pin_sims() <= 0))
+        return;
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
                       particleDrawPipeline_);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, drawLayout_,
@@ -933,38 +994,46 @@ void VerletPass::record_draw_particles(VkCommandBuffer cmd,
     const VerletDrawPush extra{cloth_point_base(), wireCount_, 0, 0};
     vkCmdPushConstants(cmd, drawLayout_, VK_SHADER_STAGE_VERTEX_BIT,
                        sizeof(CubePush), sizeof(VerletDrawPush), &extra);
-    // 6 verts per billboard, full bank — dead ones clip in the vert (life
-    // rides prev.w), exactly the old ParticlePass draw.
     vkCmdDraw(cmd, kRootParticles * 6u, 1, 0, 0);
 }
 
 void VerletPass::destroy() {
     if (dev_ == nullptr) return;
     VkDevice d = dev_->device;
-    if (wireDrawPipeline_) vkDestroyPipeline(d, wireDrawPipeline_, nullptr);
-    if (clothDrawPipeline_) vkDestroyPipeline(d, clothDrawPipeline_, nullptr);
-    if (particleDrawPipeline_)
-        vkDestroyPipeline(d, particleDrawPipeline_, nullptr);
-    if (shardDrawPipeline_) vkDestroyPipeline(d, shardDrawPipeline_, nullptr);
-    if (drawLayout_) vkDestroyPipelineLayout(d, drawLayout_, nullptr);
-    if (simPipeline_) vkDestroyPipeline(d, simPipeline_, nullptr);
-    if (simLayout_) vkDestroyPipelineLayout(d, simLayout_, nullptr);
-    if (pool_) vkDestroyDescriptorPool(d, pool_, nullptr);
-    if (setLayout_) vkDestroyDescriptorSetLayout(d, setLayout_, nullptr);
-    destroy_tallied_buffer(*dev_, points_, "verlet-points");
-    destroy_tallied_buffer(*dev_, elems_, "verlet-elems");
-    destroy_tallied_buffer(*dev_, bodies_, "verlet-bodies");
-    destroy_tallied_buffer(*dev_, aux_, "verlet-particle-aux");
+    if (d != VK_NULL_HANDLE) {
+        if (wireDrawPipeline_) vkDestroyPipeline(d, wireDrawPipeline_, nullptr);
+        if (clothDrawPipeline_) vkDestroyPipeline(d, clothDrawPipeline_, nullptr);
+        if (particleDrawPipeline_)
+            vkDestroyPipeline(d, particleDrawPipeline_, nullptr);
+        if (shardDrawPipeline_) vkDestroyPipeline(d, shardDrawPipeline_, nullptr);
+        if (drawLayout_) vkDestroyPipelineLayout(d, drawLayout_, nullptr);
+        if (simPipeline_) vkDestroyPipeline(d, simPipeline_, nullptr);
+        if (simLayout_) vkDestroyPipelineLayout(d, simLayout_, nullptr);
+        if (pool_) vkDestroyDescriptorPool(d, pool_, nullptr);
+        if (setLayout_) vkDestroyDescriptorSetLayout(d, setLayout_, nullptr);
+        destroy_tallied_buffer(*dev_, points_, "verlet-points");
+        destroy_tallied_buffer(*dev_, elems_, "verlet-elems");
+        destroy_tallied_buffer(*dev_, bodies_, "verlet-bodies");
+        destroy_tallied_buffer(*dev_, aux_, "verlet-particle-aux");
+    }
     wireDrawPipeline_ = VK_NULL_HANDLE;
     clothDrawPipeline_ = VK_NULL_HANDLE;
     particleDrawPipeline_ = VK_NULL_HANDLE;
     shardDrawPipeline_ = VK_NULL_HANDLE;
     drawLayout_ = VK_NULL_HANDLE;
+    lightGridSetLayout_ = VK_NULL_HANDLE;
     simPipeline_ = VK_NULL_HANDLE;
     simLayout_ = VK_NULL_HANDLE;
     pool_ = VK_NULL_HANDLE;
     setLayout_ = VK_NULL_HANDLE;
     set_ = VK_NULL_HANDLE;
+    wireCount_ = 0;
+    clothCount_ = 0;
+    bodyCount_ = 0;
+    particleMaxLife_ = 0.0f;
+    shardMaxLife_ = 0.0f;
+    wireStage_.clear();
+    clothStage_.clear();
     dev_ = nullptr;
 }
 
