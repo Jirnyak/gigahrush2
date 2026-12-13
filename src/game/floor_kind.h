@@ -12,14 +12,16 @@ enum class FloorKind : std::uint8_t {
     Padic,
     Blame,
     Khrushi,
+    Boiler,
     Count,
 };
 
-inline constexpr std::size_t kFloorKindCount = 3;
+inline constexpr std::size_t kFloorKindCount = 4;
 inline constexpr std::array<const char*, kFloorKindCount> kFloorKindNames = {{
     "padic",
     "blame",
     "khrushi",
+    "boiler",
 }};
 
 struct FloorClaimRow {
@@ -28,17 +30,19 @@ struct FloorClaimRow {
 };
 static_assert(sizeof(FloorClaimRow) == 8, "FloorClaimRow ABI: 8 bytes");
 
-inline constexpr std::size_t kFloorClaimCount = 3;
+inline constexpr std::size_t kFloorClaimCount = 4;
 inline constexpr std::array<FloorClaimRow, kFloorClaimCount> kFloorClaims = {{
     FloorClaimRow{4, FloorKind::Padic},
     FloorClaimRow{5, FloorKind::Blame},
     FloorClaimRow{6, FloorKind::Khrushi},
+    FloorClaimRow{7, FloorKind::Boiler},
 }};
 
 inline constexpr std::array<std::uint32_t, kFloorClaimCount> kFloorRideMs = {{
     4000u,
     5000u,
     3000u,
+    4500u,
 }};
 
 inline constexpr int kStartFloorNumber = 6;
