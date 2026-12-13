@@ -23,7 +23,11 @@
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
 
+#include "app/app_floor_io.h"
+#include "app/app_light_bridge.h"
+#include "app/app_particle_bridge.h"
 #include "app/app_paths.h"
+#include "app/app_prof_stats.h"
 #include "app/bloknet_ui.h"
 #include "app/console_ui.h"
 #include "app/cpuid_guard.h"
@@ -186,422 +190,89 @@ constexpr float kAoDirect = 0.65f;
 // Самосбор сжимает дальность тумана, а не красит его: туман в чёрное прячет шов тора
 constexpr float kSamosborFogSqueeze = 0.34f;
 
-static std::vector<game::BakedLight> g_bakedFloorLights;
-static game::EmitterField g_emitterField;
-static game::MobileEmitterField g_mobileEmitterField;
-static game::EmitterClusters g_emitterClusters;
+using giga::app::CarveTiming;
+using giga::app::FrameMark;
+using giga::app::ProfSlot;
+using giga::app::RegrowAtom;
+using giga::app::kProfAcoustics;
+using giga::app::kProfAi;
+using giga::app::kProfBigDebt;
+using giga::app::kProfBigJudge;
+using giga::app::kProfCombat;
+using giga::app::kProfController;
+using giga::app::kProfCount;
+using giga::app::kProfDiffusion;
+using giga::app::kProfDoors;
+using giga::app::kProfFocus;
+using giga::app::kProfGuide;
+using giga::app::kProfImpact;
+using giga::app::kProfNav;
+using giga::app::kProfNeeds;
+using giga::app::kProfNoise;
+using giga::app::kProfPatrol;
+using giga::app::kProfPhysics;
+using giga::app::kProfPlace;
+using giga::app::kProfRigid;
+using giga::app::kProfServe;
+using giga::app::kProfTick;
+using giga::app::kProfWander;
+using giga::app::kProfWitness;
+using giga::app::kSoakBigFrameMs;
+using giga::app::kSoakPeriodSec;
+using giga::app::carve_ms_since;
+using giga::app::light_log;
+using giga::app::march_fog_mul;
+using giga::app::march_measure_mode;
+using giga::app::prof_name;
+using giga::app::skip_pass;
+using giga::app::soak_log;
 
-static void light_log(const char* fmt, ...) {
-    static const bool on = [] {
-        const char* e = std::getenv("GIGA_LIGHT_LOG");
-        return e && std::atol(e) != 0;
-    }();
-    if (!on) return;
-    std::FILE* f = giga::app::fopen_utf8(
-        giga::app::app_paths().light_debug_log_file(), "a");
-    if (!f) return;
-    va_list ap;
-    va_start(ap, fmt);
-    std::vfprintf(f, fmt, ap);
-    va_end(ap);
-    std::fclose(f);
+static giga::app::LightBridgeState g_lightBridge;
+static game::LampTable& g_lampTable = g_lightBridge.lampTable;
+
+static giga::app::AppProfState g_prof;
+static const float*& g_wallRing = g_prof.wallRing;
+static std::uint32_t& g_wallSeen = g_prof.wallSeen;
+static float& g_wallFirstMs = g_prof.wallFirstMs;
+static CarveTiming& g_carveT = g_prof.carveT;
+static game::GeomWriteStats& g_geomStats = g_prof.geomStats;
+static game::MaskChurn& g_maskChurn = g_prof.maskChurn;
+static int& g_maskChurnFloor = g_prof.maskChurnFloor;
+static game::DeathCauses& g_deathCauses = g_prof.deathCauses;
+static std::uint32_t& g_deathCausesPrinted = g_prof.deathCausesPrinted;
+static std::uint64_t& g_edgeHeld = g_prof.edgeHeld;
+static std::uint64_t& g_edgeLegs = g_prof.edgeLegs;
+static std::uint64_t& g_edgePrinted = g_prof.edgePrinted;
+static auto& g_pelengClaims = g_prof.pelengClaims;
+static auto& g_pelengDir = g_prof.pelengDir;
+static auto& g_pelengStalled = g_prof.pelengStalled;
+static int& g_regrowWatch = g_prof.regrowWatch;
+static std::vector<RegrowAtom>& g_regrowRing = g_prof.regrowRing;
+static std::size_t& g_regrowHead = g_prof.regrowHead;
+static std::uint32_t& g_regrowVerifies = g_prof.regrowVerifies;
+static float& g_mediumApplyMs = g_prof.mediumApplyMs;
+static float& g_mediumRecMs = g_prof.mediumRecMs;
+static bool& g_profOn = g_prof.profOn;
+static auto& g_profFrameMs = g_prof.profFrameMs;
+static auto& g_profRing = g_prof.profRing;
+static std::uint32_t& g_profSpans = g_prof.profSpans;
+static giga::BigJudgeCounters& g_bjBase = g_prof.bjBase;
+static std::uint64_t& g_profMediumRigidWakes = g_prof.profMediumRigidWakes;
+static FrameMark& g_frameMark = g_prof.frameMark;
+static std::chrono::steady_clock::time_point& g_frameT0 = g_prof.frameT0;
+
+inline std::chrono::steady_clock::time_point prof_now() { return g_prof.now(); }
+inline void prof_add(std::uint32_t slot, std::chrono::steady_clock::time_point t0) {
+    g_prof.add(slot, t0);
 }
-
-// Файл открывается на каждую строку: открытый дескриптор при падении теряет хвост лога
-static void soak_log(const char* fmt, ...) {
-    static const bool on = [] {
-        const char* e = std::getenv("GIGA_SOAK");
-        return e == nullptr || std::atol(e) != 0;
-    }();
-    if (!on) return;
-    std::FILE* f =
-        giga::app::fopen_utf8(giga::app::app_paths().soak_log_file(), "a");
-    if (!f) return;
-    va_list ap;
-    va_start(ap, fmt);
-    std::vfprintf(f, fmt, ap);
-    va_end(ap);
-    std::fclose(f);
+inline void mask_churn_report(int floor) {
+    giga::app::mask_churn_report(g_prof.maskChurn, floor);
 }
-
-// 3600 / 5 = 720 строк за час: читается глазами, а утечка видна наклоном, не двумя точками
-constexpr double kSoakPeriodSec = 5.0;
-constexpr float kSoakBigFrameMs = 120.0f;
-
-static game::LampTable g_lampTable;
-static std::vector<gpu::GpuPointLight> g_staticLightBase;
-static std::vector<std::uint32_t> g_bakedLightSlots; // слот на кластер бейка
-static std::vector<std::pair<std::uint32_t, std::uint32_t>> g_bakedSlotById;
-// Мёртвый слот отдаётся новой лампе лишь после свапа бейка видимости, иначе светит в чужие клетки
-static constexpr std::uint32_t kSlotAlive = 0xFFFFFFFFu;
-static std::vector<std::uint32_t> g_slotDeadGen;
-static std::uint32_t g_lightVisTableGen = 0;
-static std::uint32_t g_staticTableGen = 0;
-static std::uint32_t g_lightTableUploadedGen = 0;
-
-// Швы game <-> render, которые обязаны совпадать (game render не видит):
-// сетка бейка видимости = светосетка рендера; «нет слота» — одно значение.
-static_assert(gpu::kGridDimX == game::kLightVisDim &&
-                  gpu::kGridDimY == game::kLightVisDim &&
-                  gpu::kGridDimZ == game::kLightVisDim,
-              "бейк видимости и светосетка рендера обязаны жить в одной сетке");
-static_assert(gpu::kGridCellMeters == game::kLightVisCellM,
-              "клетка светосетки: рендер и бейк разошлись");
-static_assert(game::kNoLightSlot == gpu::kNoLightSlot,
-              "сентинель «нет слота» обязан быть одним значением");
-
-static bool skip_pass(const char* name) {
-    static const std::string list = [] {
-        const char* e = std::getenv("GIGA_SKIP");
-        std::string s = e ? e : "";
-        if (!s.empty())
-            std::fprintf(stderr, "[skip] GIGA_SKIP=%s — measuring, not playing\n",
-                         s.c_str());
-        return s;
-    }();
-    return list.find(name) != std::string::npos;
+inline void regrow_check(World& w, gpu::VoxelMirror& mirror, const char* where,
+                         std::uint64_t tick) {
+    giga::app::regrow_check(g_prof.regrowRing, g_prof.regrowVerifies, w, mirror,
+                            where, tick);
 }
-
-static float march_measure_mode() {
-    static const float mode = [] {
-        const char* e = std::getenv("GIGA_MARCH");
-        if (!e || !*e) return 0.0f;
-        const float m = std::strcmp(e, "opaque") == 0 ? 1.0f : 0.0f;
-        std::fprintf(stderr,
-                     m == 0.0f
-                         ? "[march] GIGA_MARCH=%s — ИМЯ НЕ ОПОЗНАНО, играем\n"
-                         : "[march] GIGA_MARCH=%s — measuring, not playing\n",
-                     e);
-        return m;
-    }();
-    return mode;
-}
-
-static float march_fog_mul() {
-    static const float mul = [] {
-        const char* e = std::getenv("GIGA_FOGMUL");
-        if (!e || !*e) return 1.0f;
-        const float m = static_cast<float>(std::atof(e));
-        std::fprintf(stderr, "[march] GIGA_FOGMUL=%.3f — measuring, not playing\n",
-                     m);
-        return m > 0.0f ? m : 1.0f;
-    }();
-    return mul;
-}
-
-static void rebuild_static_light_table(Registry& reg, LayerId layer,
-                                       bool reset,
-                                       const game::NetworkField* net = nullptr,
-                                       std::uint64_t simTick = 0u) {
-    static const std::uint32_t kBudget = [] {
-        const char* e = std::getenv("GIGA_LIGHT_BUDGET");
-        const long v = e ? std::atol(e) : 0;
-        return (v > 0 && v < static_cast<long>(gpu::kRootLights))
-                   ? static_cast<std::uint32_t>(v)
-                   : gpu::kRootLights;
-    }();
-    if (reset) {
-        g_lampTable.lamps.clear();
-        g_lampTable.base.clear();
-        g_lampTable.hands.clear();
-        g_staticLightBase.clear();
-        g_bakedSlotById.clear();
-        g_slotDeadGen.clear();
-    }
-    g_slotDeadGen.resize(g_lampTable.lamps.size(), kSlotAlive);
-    g_bakedLightSlots.clear();
-    std::vector<std::uint8_t> confirmed(g_lampTable.lamps.size(), 0);
-    std::uint32_t budgetDropped = 0;
-    std::uint32_t recycleCursor = 0;
-    const auto take_dead_slot = [&]() -> std::uint32_t {
-        for (; recycleCursor < g_lampTable.lamps.size(); ++recycleCursor) {
-            const std::uint32_t i = recycleCursor;
-            if (confirmed[i] || g_slotDeadGen[i] == kSlotAlive) continue;
-            if (g_slotDeadGen[i] >= g_lightVisTableGen) continue; // списки живы
-            ++recycleCursor;
-            return i;
-        }
-        return game::kNoLightSlot;
-    };
-    const auto put_lamp = [&](std::uint32_t slot, const vec3& pos, float radiusM,
-                              const vec3& color, float baseLevel) -> std::uint32_t {
-        if (slot >= g_lampTable.lamps.size()) slot = take_dead_slot();
-        if (slot >= g_lampTable.lamps.size()) {
-            if (g_lampTable.lamps.size() >= kBudget) {
-                ++budgetDropped;
-                return game::kNoLightSlot;
-            }
-            slot = static_cast<std::uint32_t>(g_lampTable.lamps.size());
-            g_lampTable.lamps.emplace_back();
-            g_lampTable.base.push_back(0.0f);
-            g_staticLightBase.emplace_back();
-            g_slotDeadGen.push_back(kSlotAlive);
-            confirmed.push_back(0);
-        }
-        g_lampTable.lamps[slot] = {pos, radiusM, color};
-        g_lampTable.base[slot] = baseLevel;
-        gpu::GpuPointLight& base = g_staticLightBase[slot];
-        base.posRadius = vec4{pos.x, pos.y, pos.z, radiusM};
-        base.colorIntensity = vec4{color.x, color.y, color.z, 0.0f};
-        // w = -2: сентинель «омни» (см. add_light). Конусные статики появятся
-        // вместе с первым конусным пропом — биннинг конус всё равно не режет.
-        base.dirCone = vec4{0.0f, 0.0f, 1.0f, -2.0f};
-        confirmed[slot] = 1;
-        g_slotDeadGen[slot] = kSlotAlive;
-        return slot;
-    };
-    auto lampView = reg.view<const Transform, game::PropLight>();
-    for (auto e : lampView) {
-        const Transform& tr = lampView.get<const Transform>(e);
-        game::PropLight& pl = lampView.get<game::PropLight>(e);
-        if (tr.layer != layer || !reg.all_of<game::StaticPropTag>(e)) {
-            pl.slot = game::kNoLightSlot;
-            continue;
-        }
-        // Проп помнит свой слот сам — он и есть стабильная идентичность.
-        pl.slot = put_lamp(pl.slot, game::lamp_point(reg, e, tr.pos, pl),
-                           pl.radiusM, pl.color, 0.0f);
-    }
-    std::vector<std::pair<std::uint32_t, std::uint32_t>> byId =
-        std::move(g_bakedSlotById);
-    std::sort(byId.begin(), byId.end());
-    g_bakedSlotById.clear();
-    for (const game::BakedLight& bl : g_bakedFloorLights) {
-        std::uint32_t slot = game::kNoLightSlot;
-        const auto it = std::lower_bound(
-            byId.begin(), byId.end(),
-            std::pair<std::uint32_t, std::uint32_t>{bl.id, 0u});
-        if (it != byId.end() && it->first == bl.id) slot = it->second;
-        slot = put_lamp(slot, bl.pos, bl.radiusM, bl.color, bl.intensity);
-        g_bakedLightSlots.push_back(slot);
-        if (slot != game::kNoLightSlot) g_bakedSlotById.emplace_back(bl.id, slot);
-    }
-    std::uint32_t tombstoned = 0;
-    for (std::size_t i = 0; i < g_lampTable.lamps.size(); ++i) {
-        if (confirmed[i]) continue;
-        if (g_lampTable.lamps[i].radiusM == 0.0f) continue;
-        g_lampTable.lamps[i].radiusM = 0.0f;
-        g_lampTable.base[i] = 0.0f;
-        g_staticLightBase[i].posRadius.w = 0.0f;
-        g_staticLightBase[i].colorIntensity.w = 0.0f;
-        g_slotDeadGen[i] = g_staticTableGen; // переработается после полного бейка
-        ++tombstoned;
-    }
-    if (tombstoned > 0)
-        light_log("[slots] %u lamps died -> tombstones; table %zu slots\n",
-                  tombstoned, g_lampTable.lamps.size());
-    if (tombstoned > 0)
-        std::fprintf(stderr,
-                     "[light-grid] %u lamps died -> tombstones (slots stay, ids "
-                     "of the rest do not move; recycled after the next full "
-                     "light bake)\n",
-                     tombstoned);
-    if (budgetDropped > 0)
-        std::fprintf(stderr,
-                     "[light-grid] GIGA_LIGHT_BUDGET=%u: %u static lamps cut\n",
-                     kBudget, budgetDropped);
-    light_log("[slots] table rebuilt: %zu slots, %zu baked clusters, gen %u "
-              "(recycle allowed below gen %u)\n",
-              g_lampTable.lamps.size(), g_bakedLightSlots.size(),
-              g_staticTableGen + 1, g_lightVisTableGen);
-    ++g_staticTableGen;
-    game::lamp_levels_step(reg, layer, g_lampTable, net, simTick);
-}
-
-// Кольцо wall-clock кадров для перф-свода --shot (пишется в топе кадра).
-static const float* g_wallRing = nullptr;
-static unsigned g_wallSeen = 0;
-static float g_wallFirstMs = -1.0f;  // первый кадр (загрузка); в кольце его нет
-
-struct CarveTiming {
-    bool carved = false;
-    std::size_t cells = 0;     // Σ dirtyCells за кадр
-    float sphereMs = 0.0f;     // carve_sphere
-    float lightMatMs = 0.0f;   // bake_material_lights + статик-таблица ламп
-    float mirrorMarkMs = 0.0f; // voxelMirror.mark_dirty (только метки)
-    float diffMs = 0.0f;       // mark_diffusion_dirty
-    float patchMs = 0.0f;      // nav.patch_carved_cells
-    float partMs = 0.0f;       // spawn_carve_particles
-    float anchorMs = 0.0f;     // anchor_validate_step
-    float antrMs = 0.0f;       // antourage_carve_step_here
-    float siteMs = 0.0f;       // весь карв-сайт скобкой (site−Σ = немеряное)
-    float propSkinMs = 0.0f;   // merge_ecs_prop_meshes в хвосте кадра
-    float lgridMs = 0.0f;      // collect_scene_lights + update_and_dispatch
-    float flushMs = 0.0f;      // voxelMirror.flush (CPU-сторона стейджинга)
-};
-static CarveTiming g_carveT;
-
-// Кто и сколько пишет в мир — счёт единственной двери писателя геометрии
-// (`geometry_changed`, ниже). Печатается на выходе строкой `[geom]`.
-static game::GeomWriteStats g_geomStats;
-static game::MaskChurn g_maskChurn;
-static int g_maskChurnFloor = 0; // этаж, чей счёт сейчас копится
-
-// Напечатать перепись этажа и начать новую. Этажи НЕ складываются: сумма по
-// двум геометриям отвечала бы на вопрос, которого никто не задавал.
-static void mask_churn_report(int floor) {
-    if (g_maskChurn.records == 0) return;
-    const game::MaskChurnSummary cs = game::mask_churn_summary(g_maskChurn);
-    std::fprintf(stderr,
-                 "[sreda] этаж %d, маски от автомата: клетко-записей %llu, "
-                 "разных клеток %u, колонн %u (сквозных, от %d слоёв: %u), "
-                 "слоёв вдоль низа занято %u из %d | поток: первая половина "
-                 "окон %u, вторая %u | битов улеглось %llu / %llu, ушло %llu "
-                 "/ %llu (те же половины)\n",
-                 floor, static_cast<unsigned long long>(cs.records), cs.cells,
-                 cs.columns, game::kChurnThroughDepths, cs.through,
-                 cs.depthsUsed, kMacroDim, cs.flowFirst, cs.flowLast,
-                 static_cast<unsigned long long>(cs.laidFirst),
-                 static_cast<unsigned long long>(cs.laidLast),
-                 static_cast<unsigned long long>(cs.goneFirst),
-                 static_cast<unsigned long long>(cs.goneLast));
-    g_maskChurn = game::MaskChurn{};
-}
-
-static game::DeathCauses g_deathCauses;
-static std::uint32_t g_deathCausesPrinted = 0;
-
-// Сторож края — счёт единственного писателя скорости и заявителей, печать
-// `[kray]`. Копится за весь прогон, как счёт причин смерти.
-static std::uint64_t g_edgeHeld = 0;
-static std::uint64_t g_edgeLegs = 0;
-static std::uint64_t g_edgePrinted = 0;
-
-static std::uint64_t g_pelengClaims[game::kSteerRankCount] = {};
-static std::uint64_t g_pelengDir[game::kSteerRankCount] = {};
-static std::uint64_t g_pelengStalled[game::kSteerRankCount] = {};
-
-struct RegrowAtom {
-    std::uint32_t key;
-    CellType was;
-};
-static int g_regrowWatch = 0; // 0 выкл / 1 редкий скан / 2 поточечный
-static std::vector<RegrowAtom> g_regrowRing;
-static std::size_t g_regrowHead = 0;
-static std::uint32_t g_regrowVerifies = 0;
-
-static void regrow_check(World& w, gpu::VoxelMirror& mirror,
-                         const char* where, std::uint64_t tick) {
-    if (g_regrowRing.empty()) return;
-    const SubField<CellType>* rf =
-        w.subfields().find<CellType>(kSubMaterialName);
-    for (auto& ca : g_regrowRing) {
-        if (ca.key == 0 && ca.was == 0) continue;
-        const std::size_t ci = ca.key >> 9;
-        const int bit = static_cast<int>(ca.key & 511u);
-        const CellType* pg = rf ? rf->page(ci) : nullptr;
-        CellType m = kCellAir;
-        if (pg) m = pg[bit];
-        else {
-            const CellType base = w.grid().types()[ci];
-            const SubMask& mk = w.grid().masks()[ci];
-            if (mk.test(bit)) m = base;
-            else if (mk.empty() && material_is_medium(base)) m = base;
-        }
-        if (m == kCellAir || material_is_medium(m)) continue;
-        std::fprintf(stderr,
-                     "[regrow] tick %llu ТОЧКА <%s> cell %zu bit %d: был %s, "
-                     "стал %s — ВОСКРЕС В CPU-КАНОНЕ\n",
-                     static_cast<unsigned long long>(tick), where, ci, bit,
-                     kMatNames[static_cast<int>(ca.was)],
-                     kMatNames[static_cast<int>(m)]);
-        if (g_regrowVerifies < 3) {
-            ++g_regrowVerifies;
-            const bool ok = mirror.verify(w);
-            std::fprintf(stderr, "[regrow] mirror verify: %s\n",
-                         ok ? "CPU==GPU" : "DIVERGED");
-        }
-        ca.key = 0;
-        ca.was = 0;
-    }
-}
-static float g_mediumApplyMs = 0.0f;
-static float g_mediumRecMs = 0.0f;
-static float carve_ms_since(std::chrono::steady_clock::time_point t0) {
-    return std::chrono::duration<float, std::milli>(
-               std::chrono::steady_clock::now() - t0)
-        .count();
-}
-
-enum ProfSlot : unsigned {
-    // внутри сим-тика (сумма по подшагам кадра)
-    kProfTick,        // весь while(simAccum) — «прочее тика» = tick − сумма имён
-    kProfNoise,       // noise_step — старение поля шума
-    kProfDiffusion,   // ai_panic_publish_step + diffusion_tick
-    kProfAi,          // ai_step + ai_equip_step
-    kProfController,  // controller_step
-    kProfPatrol,      // ai_patrol_step — наряд
-    kProfServe,       // serve_step — деяния нужд и контроль окон тела
-    kProfPlace,
-    kProfWander,      // wander_step — прогулка
-    kProfGuide,       // guide_step — ОДИН проход ведения (единственный писатель)
-    kProfDoors,       // door_crowd_step — житель открывает дверь
-    kProfAcoustics,
-    kProfCombat,      // player_melee..mob_attack..hazard..projectile..charge
-    kProfPhysics,
-    kProfRigid,       // rigid_body_step (твердотелы/рагдоллы)
-    kProfImpact,      // attachment_reaper_step + impact_damage_step
-    kProfNeeds,       // encumbrance_step + needs_step
-    // раз в кадр
-    kProfFocus,       // focus_pick — прицел интеракций
-    kProfWitness,
-    kProfNav,         // nav.step — амортизированный ребейк
-    // Этот и big_debt мерятся внутри while(simAccum): `tick` их уже включает, к кадру не прибавлять
-    kProfBigJudge,    // ТОЛЬКО big_judge_step — порция флуда/конверсии
-    kProfBigDebt,
-    kProfCount
-};
-struct ProfRow {
-    ProfSlot slot;
-    const char* name;
-};
-static constexpr ProfRow kProfRows[] = {
-    {kProfTick, "tick"},           {kProfNoise, "noise"},
-    {kProfDiffusion, "diffusion"}, {kProfAi, "ai"},
-    {kProfController, "controller"},
-    {kProfPatrol, "patrol"},       {kProfServe, "serve"},
-    {kProfPlace, "place"},
-    {kProfWander, "wander"},       {kProfGuide, "guide"},
-    {kProfDoors, "doors"},
-    {kProfAcoustics, "acoustics"}, {kProfCombat, "combat"},
-    {kProfPhysics, "physics"},     {kProfRigid, "rigid"},
-    {kProfImpact, "impact"},       {kProfNeeds, "needs"},
-    {kProfFocus, "focus"},         {kProfWitness, "witness"},
-    {kProfNav, "nav"},             {kProfBigJudge, "big_judge"},
-    {kProfBigDebt, "big_debt"}};
-GIGA_TABLE_BY_ENUM(kProfRows, &ProfRow::slot, kProfCount);
-static const char* prof_name(unsigned s) { return kProfRows[s].name; }
-static bool g_profOn = [] {
-    const char* e = std::getenv("GIGA_PROF");
-    return e != nullptr && e[0] != '\0' && e[0] != '0';
-}();
-static float g_profFrameMs[kProfCount] = {};
-static giga::prof::Ring g_profRing[kProfCount];
-static unsigned g_profSpans = 0;
-// База монотонных счётчиков суда на начало кадра ([world/destruct.h]).
-static giga::BigJudgeCounters g_bjBase;
-// Накопительный счёт тел, разбуженных долгом писателя АВТОМАТА (шов
-// mediumMaskChanged → rigid_wake_dirty_cells) — печатается в rigid-stats.
-static std::uint64_t g_profMediumRigidWakes = 0;
-static std::chrono::steady_clock::time_point prof_now() {
-    return g_profOn ? std::chrono::steady_clock::now()
-                    : std::chrono::steady_clock::time_point{};
-}
-static void prof_add(unsigned slot, std::chrono::steady_clock::time_point t0) {
-    if (g_profOn) g_profFrameMs[slot] += carve_ms_since(t0);
-}
-
-struct FrameMark {
-    float carveMs = 0.0f;     // [carve] total этого кадра
-    float lightSwapMs = 0.0f; // залив свапа бейка видимости на GPU
-    float propSkinMs = 0.0f;  // merge_ecs_prop_meshes
-    bool floorEntry = false;  // begin_floor_nav: Fresh-бейк (свет+rooms) синхронно
-    float simMs = 0.0f;
-    float renderMs = 0.0f;
-};
-static FrameMark g_frameMark;
-// Верх кадра — точка отсчёта секций; ставится в блоке детектора хитча.
-static std::chrono::steady_clock::time_point g_frameT0;
 
 static void mark_diffusion_dirty(DiffusionDriver& driver, const MacroGrid& grid,
                                  LayerId layer,
@@ -615,130 +286,7 @@ static void mark_diffusion_dirty(DiffusionDriver& driver, const MacroGrid& grid,
     }
 }
 
-static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
-                                 float timeSec,
-                                 const Registry& reg, LayerId activeLayer) {
-    // Перестроенная статик-таблица (вход этажа, карв светоматериала) — залить
-    // один раз; кадр дальше пишет только интенсивности и динамический хвост.
-    if (g_lightTableUploadedGen != g_staticTableGen) {
-        grid.set_static_table(g_staticLightBase.data(),
-                              static_cast<std::uint32_t>(g_staticLightBase.size()));
-        g_lightTableUploadedGen = g_staticTableGen;
-    }
-    grid.clear_lights();
 
-    static const giga::PresenceId kLightPresence = giga::presence_register({
-        "light:dynamic-emitters",
-        giga::PresenceLevel::kVisible,
-        giga::PresenceClass::kCoarsen,
-        0.54f,
-        0.234f,
-        "problems.md §78 (:4804-4806): rebuild_emitter_field, обход 2 097 152 "
-        "клеток, 324-491 мс на входе этажа => 0.155-0.234 мкс/клетка; берём "
-        "худшее 0.234. ТА ЖЕ работа после распараллеливания §78.1 (:4848) "
-        "стоит 31.0 мс => 0.0148 мкс, то есть 0.234 консервативна в 15.8 раза. "
-        "ШТУКА ЗДЕСЬ ДРУГАЯ (клетка, не лампа) — опровергается скобкой prof "
-        "вокруг самого предиката, и тогда N пересчитывается",
-    });
-    const float kFogRadius = giga::presence_radius(kLightPresence);
-    std::uint32_t lrvTested = 0, lrvPassed = 0;
-    auto light_reaches_view = [&](const vec3& pos, float radius) {
-        ++lrvTested;
-        const float dx = wrap_delta_f(camPos.x, pos.x, kWorldExtent);
-        const float dy = wrap_delta_f(camPos.y, pos.y, kWorldExtent);
-        const float dz = wrap_delta_f(camPos.z, pos.z, kWorldExtent);
-        const float reach = kFogRadius + radius;
-        const bool in = dx * dx + dy * dy + dz * dz <= reach * reach;
-        if (in) ++lrvPassed;
-        return in;
-    };
-
-    for (auto e : reg.view<const game::Projectile, const Transform>()) {
-        const Transform& tr = reg.get<const Transform>(e);
-        if (tr.layer != activeLayer) continue;
-        const game::Projectile& proj = reg.get<const game::Projectile>(e);
-        if (proj.ttlMs == 0 || !game::light_valid(proj.light)) continue;
-        const game::LightDef& ld = game::light_def(proj.light);
-        const float radiusM = static_cast<float>(ld.radiusMm) * 0.001f;
-        if (light_reaches_view(tr.pos, radiusM))
-            grid.add_light(tr.pos, radiusM, game::light_color(ld),
-                           static_cast<float>(ld.intensityE3) * 0.001f *
-                               game::flicker_factor(
-                                   static_cast<game::FlickerProfile>(ld.flicker),
-                                   tr.pos, timeSec));
-    }
-
-    std::uint32_t dbgTotal = 0, dbgLit = 0, dbgInactive = 0, dbgCulled = 0;
-    {
-        auto lampView = reg.view<const Transform, const game::PropLight>();
-        for (auto e : lampView) {
-            const Transform& tr = lampView.get<const Transform>(e);
-            if (tr.layer != activeLayer) continue;
-            ++dbgTotal;
-            const game::PropLight& pl = lampView.get<const game::PropLight>(e);
-            if (const auto* ia = reg.try_get<const game::Interactable>(e);
-                ia && !ia->active) {
-                ++dbgInactive;
-                continue;
-            }
-
-            const vec3 pos = game::lamp_point(reg, e, tr.pos, pl);
-            const float flicker = game::flicker_factor(
-                static_cast<game::FlickerProfile>(pl.flicker), pos, timeSec);
-
-            if (reg.all_of<game::StaticPropTag>(e)) {
-                if (pl.slot < g_lampTable.level.size())
-                    grid.set_static_intensity(pl.slot, g_lampTable.level[pl.slot] * flicker);
-            } else {
-                if (!light_reaches_view(pos, pl.radiusM)) {
-                    ++dbgCulled;
-                    continue;
-                }
-                grid.add_light(pos, pl.radiusM, pl.color, pl.intensity * flicker);
-            }
-            ++dbgLit;
-        }
-    }
-
-    for (const std::uint32_t s : g_bakedLightSlots)
-        if (s < g_lampTable.level.size()) grid.set_static_intensity(s, g_lampTable.level[s]);
-
-    if (game::kMatMobileEmitterAny) {
-        static std::vector<game::BakedLight> mobileLights;
-        game::collect_mobile_emitter_lights(g_mobileEmitterField, camPos,
-                                            kFogRadius, mobileLights);
-        for (const game::BakedLight& ml : mobileLights) {
-            if (!light_reaches_view(ml.pos, ml.radiusM)) continue;
-            grid.add_light(ml.pos, ml.radiusM, ml.color, ml.intensity);
-        }
-    }
-
-    for (const game::HandLamp& h : g_lampTable.hands) {
-        if (!light_reaches_view(h.pos, h.radiusM)) continue;
-        const float intensity =
-            h.level * game::flicker_factor(static_cast<game::FlickerProfile>(h.flicker),
-                                           h.pos, timeSec);
-        if (h.cosOuter > -1.5f)
-            grid.add_light(h.pos, h.radiusM, h.color, intensity, h.dir, h.cosOuter);
-        else
-            grid.add_light(h.pos, h.radiusM, h.color, intensity);
-    }
-
-    giga::presence_note(kLightPresence, lrvTested, lrvPassed);
-
-    static const bool kLightDbg = std::getenv("GIGA_LIGHT_DBG") != nullptr;
-    if (kLightDbg) {
-        static std::uint32_t frame = 0;
-        if ((frame++ % 120u) == 0u) {
-            std::fprintf(stderr,
-                         "[light-dbg] props total=%u lit=%u inactive=%u culled=%u"
-                         " | static=%u total=%u dropped=%u\n",
-                         dbgTotal, dbgLit, dbgInactive, dbgCulled,
-                         grid.static_count(), grid.active_light_count(),
-                         grid.overflow_dropped());
-        }
-    }
-}
 
 
 
@@ -786,17 +334,7 @@ game::FloorKind kind_for_floor(int number) {
 
 constexpr std::uint32_t kMobSpawnCap = 600;
 
-constexpr int kMaxSaveSlots = 8;
-int g_saveSlot = 1;
-
-void slot_dir_path(char* out, std::size_t cap, int slot) {
-    const std::string p = giga::app::app_paths().slot_dir(slot);
-    std::snprintf(out, cap, "%s", p.c_str());
-}
-void run_save_path(char* out, std::size_t cap) {
-    const std::string p = giga::app::app_paths().run_save(g_saveSlot);
-    std::snprintf(out, cap, "%s", p.c_str());
-}
+using giga::app::kMaxSaveSlots;
 using giga::app::read_bytes_file;
 using giga::app::slot_occupied;
 using giga::app::write_bytes_file;
@@ -819,164 +357,7 @@ void npc_title(const game::NpcPool& pool, game::NpcId id, char* out, std::size_t
         std::snprintf(out, cap, "%s", fac);
 }
 
-bool commit_run(const game::SaveState& st) {
-    std::vector<std::uint8_t> bytes;
-    game::save_write(st, bytes);
-    return giga::app::slot_commit(g_saveSlot, bytes);
-}
 
-void flush_floor_write(); // 5a, определён ниже — синхронный писатель ждёт хвост
-
-bool write_floor_file(const World& w, int floor,
-                      const game::FloorEntityState& ents,
-                      const game::FloorModuleKey& key) {
-    const auto t0 = std::chrono::steady_clock::now();
-    flush_floor_write();
-    const auto t1 = std::chrono::steady_clock::now();
-    std::vector<std::uint8_t> bytes;
-    game::floor_file_write(w, floor, bytes, &ents, &key);
-    const auto t2 = std::chrono::steady_clock::now();
-    const std::string path = giga::app::slot_floor_write(g_saveSlot, floor);
-    const bool ok = !path.empty() && write_bytes_file(bytes, path.c_str());
-    const auto t3 = std::chrono::steady_clock::now();
-    const auto ms = [](std::chrono::steady_clock::time_point a,
-                       std::chrono::steady_clock::time_point b) {
-        return std::chrono::duration<float, std::milli>(b - a).count();
-    };
-    std::fprintf(stderr,
-                 "[save] floor %d sync write: flush-wait %.0f | encode %.0f | "
-                 "disk %.0f ms (%.1f МиБ)\n",
-                 floor, ms(t0, t1), ms(t1, t2), ms(t2, t3),
-                 static_cast<double>(bytes.size()) / (1024.0 * 1024.0));
-    return ok;
-}
-
-std::future<bool> g_floorWritePending;
-void flush_floor_write() {
-    if (g_floorWritePending.valid()) {
-        const bool ok = g_floorWritePending.get();
-        if (!ok)
-            std::fprintf(stderr, "[save] BACKGROUND floor write FAILED\n");
-    }
-}
-void write_floor_file_async(World& w, int floor,
-                            game::FloorEntityState ents,
-                            game::FloorModuleKey key) {
-    flush_floor_write();
-    std::string p = giga::app::slot_floor_write(g_saveSlot, floor);
-    if (p.empty()) {
-        std::fprintf(stderr, "[save] ОШИБКА: этаж %d не записан — черновик слота занят "
-                             "недописанным снимком\n", floor);
-        return;
-    }
-    // Страницы уводятся перемещением, не копией: после вызова их у World нет; копия пула — хитч
-    const auto t0 = std::chrono::steady_clock::now();
-    auto types = std::make_shared<std::vector<CellType>>(w.grid().types());
-    auto masks = std::make_shared<std::vector<SubMask>>(w.grid().masks());
-    std::shared_ptr<SubField<CellType>> mats;
-    if (SubField<CellType>* f = w.subfields().find<CellType>(kSubMaterialName))
-        mats = std::make_shared<SubField<CellType>>(std::move(*f));
-    std::shared_ptr<SubField<StainRGB>> stains;
-    if (SubField<StainRGB>* sf = w.subfields().find<StainRGB>(kStainFieldName))
-        stains = std::make_shared<SubField<StainRGB>>(std::move(*sf));
-    auto ep = std::make_shared<game::FloorEntityState>(std::move(ents));
-    std::fprintf(stderr, "[lift] leave %d: copy %.0f ms, encode+disk in background\n",
-                 floor,
-                 std::chrono::duration<float, std::milli>(
-                     std::chrono::steady_clock::now() - t0)
-                     .count());
-    g_floorWritePending =
-        std::async(std::launch::async,
-                   [types, masks, mats, stains, ep, key, floor, p]() {
-            World tmp;
-            tmp.grid().types_mut() = std::move(*types);
-            tmp.grid().masks_mut() = std::move(*masks);
-            if (mats)
-                tmp.subfields().get_or_create<CellType>(kSubMaterialName) =
-                    std::move(*mats);
-            if (stains)
-                tmp.subfields().get_or_create<StainRGB>(kStainFieldName) =
-                    std::move(*stains);
-            const std::size_t settled = settle_uniform_pages(tmp);
-            if (settled > 0)
-                std::fprintf(stderr,
-                             "[floor] %d: exit settle %zu uniform pages "
-                             "folded before codec\n",
-                             floor, settled);
-            std::vector<std::uint8_t> bytes;
-            game::floor_file_write(tmp, floor, bytes, ep.get(), &key);
-            return write_bytes_file(bytes, p.c_str());
-        });
-}
-
-std::future<void> g_lightVisStorePending;
-void light_vis_cache_path(std::uint64_t key, char* out, std::size_t cap) {
-    const std::string p = giga::app::app_paths().light_vis_file(key);
-    std::snprintf(out, cap, "%s", p.c_str());
-}
-void flush_light_vis_store() {
-    if (g_lightVisStorePending.valid()) g_lightVisStorePending.get();
-}
-void prune_light_vis_cache(std::size_t keep) {
-    namespace fs = std::filesystem;
-    std::error_code ec;
-    std::vector<std::pair<fs::file_time_type, fs::path>> files;
-    const fs::path cacheDir =
-        giga::app::fs_path_from_utf8(giga::app::app_paths().light_vis_dir());
-    fs::directory_iterator it(cacheDir, ec), end;
-    for (; !ec && it != end; it.increment(ec)) {
-        if (it->path().extension() != ".lvc") continue;
-        std::error_code tec;
-        files.emplace_back(fs::last_write_time(it->path(), tec), it->path());
-    }
-    if (files.size() <= keep) return;
-    std::sort(files.begin(), files.end(),
-              [](const auto& a, const auto& b) { return a.first < b.first; });
-    for (std::size_t i = 0; i + keep < files.size(); ++i)
-        fs::remove(files[i].second, ec);
-}
-
-std::mutex g_restoreMx;
-std::unordered_map<int, game::FloorEntityState> g_pendingRestore;
-
-bool take_pending_restore(int floor, game::FloorEntityState& out) {
-    std::lock_guard<std::mutex> lk(g_restoreMx);
-    auto it = g_pendingRestore.find(floor);
-    if (it == g_pendingRestore.end()) return false;
-    out = std::move(it->second);
-    g_pendingRestore.erase(it);
-    return true;
-}
-
-bool apply_floor_file(World& w, int floor, const game::FloorModuleKey& key) {
-    {
-        std::lock_guard<std::mutex> lk(g_restoreMx);
-        g_pendingRestore.erase(floor);
-    }
-    const std::string path = giga::app::slot_floor_read(g_saveSlot, floor);
-    std::vector<std::uint8_t> bytes;
-    if (!read_bytes_file(bytes, path.c_str())) return false;
-    game::SaveError err = game::SaveError::None;
-    game::FloorEntityState ents;
-    if (!game::floor_file_read(bytes.data(), bytes.size(), w, nullptr, &err,
-                               &key, &ents)) {
-        std::fprintf(stderr, "[save] %s refused: %s (floor regenerates pristine)\n",
-                     path.c_str(), game::save_error_text(err));
-        return false;
-    }
-    {
-        std::lock_guard<std::mutex> lk(g_restoreMx);
-        g_pendingRestore[floor] = std::move(ents);
-    }
-    return true;
-}
-
-bool read_run(game::SaveState& st, const char* path, game::SaveError& err) {
-    err = game::SaveError::None;
-    std::vector<std::uint8_t> bytes;
-    if (!read_bytes_file(bytes, path)) return false;
-    return game::save_read(bytes.data(), bytes.size(), st, &err);
-}
 
 std::uint32_t refresh_floor_containers(Registry& reg, const World& world,
                                       int floorNumber, LayerId layer) {
@@ -1054,27 +435,7 @@ std::uint32_t seed_floor_props(Registry& reg, const World& world,
     return count;
 }
 
-void floor_light_rebuild(Registry& reg, const World& world, int floorNumber,
-                         LayerId layer) {
-    game::rebuild_emitter_field(world, g_emitterField);
-    game::rebuild_mobile_emitter_field(world, g_mobileEmitterField);
-    g_emitterClusters = {};
-    g_bakedFloorLights =
-        game::bake_material_lights(world, g_emitterField, g_emitterClusters);
-    if (!g_bakedFloorLights.empty())
-        std::fprintf(stderr, "[light-bake] floor %d: %zu emitter clusters\n",
-                     floorNumber, g_bakedFloorLights.size());
 
-    rebuild_static_light_table(reg, layer, /*reset=*/true);
-
-    // Перепись навесов света: число и отпечаток каждым прибытием — правка
-    // источника чисел света обязана оставить отпечаток бит-в-бит.
-    const game::LightCensus lc = game::light_census(reg, layer);
-    std::fprintf(stderr,
-                 "[свет] этаж %d: навесов света %u (сеть %u), светятся слотом %u (до %u), отпечаток %016llx\n",
-                 floorNumber, lc.lights, lc.mains, lc.glowing, lc.maxSlot,
-                 static_cast<unsigned long long>(lc.print));
-}
 
 
 
@@ -1093,270 +454,6 @@ static void report_floor_places(const Registry& reg,
                  static_cast<unsigned long long>(sp));
 }
 
-static void upload_wires(gpu::VerletPass& verletPass,
-                         const game::AntourageBake* ab) {
-    if (!verletPass.ready()) return;
-    static std::vector<gpu::GpuWireChain> packed;
-    packed.clear();
-    if (ab != nullptr) {
-        for (const game::WireChain& c : ab->wires) {
-            gpu::GpuWireChain g{};
-            g.meta = vec4{c.restLen, 1.0f, 0.0f, static_cast<float>(c.matId)};
-            for (int i = 0; i < gpu::kWireChainPoints; ++i) {
-                const bool pinned = (c.pinMask >> i) & 1u;
-                g.cur[i] = vec4{c.p[i].x, c.p[i].y, c.p[i].z,
-                                pinned ? 0.0f : 1.0f};
-                g.prev[i] = vec4{c.p[i].x, c.p[i].y, c.p[i].z, 0.0f};
-            }
-            packed.push_back(g);
-        }
-    }
-    verletPass.upload_wires(packed.data(),
-                            static_cast<std::uint32_t>(packed.size()));
-    if (std::getenv("GIGA_WIRE_DBG") != nullptr)
-        for (std::size_t i = 0; i < packed.size() && i < 20; ++i)
-            std::fprintf(stderr, "[wire] %zu mid (%.1f %.1f %.1f)\n", i,
-                         packed[i].cur[4].x, packed[i].cur[4].y,
-                         packed[i].cur[4].z);
-}
-
-// Pack the game-side cloth sheets into the render pass's POD format — the
-// third primitive's twin of upload_wires (render never includes game/).
-static void upload_cloths(gpu::VerletPass& verletPass,
-                          const game::AntourageBake* ab) {
-    if (!verletPass.ready()) return;
-    static std::vector<gpu::GpuClothSheet> packed;
-    packed.clear();
-    static_assert(gpu::kClothGridPoints == game::kClothPoints,
-                  "grid shape is the CPU/GPU lockstep");
-    if (ab != nullptr) {
-        for (const game::ClothSheet& s : ab->cloths) {
-            gpu::GpuClothSheet g{};
-            g.meta = vec4{s.restX, 1.0f, s.restY,
-                          static_cast<float>(s.matId)};
-            for (int i = 0; i < gpu::kClothGridPoints; ++i) {
-                const bool pinned = (s.pinMask >> i) & 1u;
-                g.cur[i] = vec4{s.p[i].x, s.p[i].y, s.p[i].z,
-                                pinned ? 0.0f : 1.0f};
-                g.prev[i] = vec4{s.p[i].x, s.p[i].y, s.p[i].z, 0.0f};
-            }
-            packed.push_back(g);
-        }
-    }
-    verletPass.upload_cloths(packed.data(),
-                             static_cast<std::uint32_t>(packed.size()));
-    if (std::getenv("GIGA_WIRE_DBG") != nullptr)
-        for (std::size_t i = 0; i < packed.size() && i < 20; ++i)
-            std::fprintf(stderr, "[cloth] %zu top (%.1f %.1f %.1f)\n", i,
-                         packed[i].cur[3].x, packed[i].cur[3].y,
-                         packed[i].cur[3].z);
-}
-
-namespace {
-
-struct ParticleRng {
-    std::uint32_t s;
-    // [-1, 1)
-    float next() {
-        s ^= s << 13;
-        s ^= s >> 17;
-        s ^= s << 5;
-        return static_cast<float>(static_cast<std::int32_t>(s)) *
-               (1.0f / 2147483648.0f);
-    }
-};
-
-void pack_particles(std::vector<gpu::GpuParticle>& out, const vec3& pos,
-                    const vec3& dir, const game::ParticleDef& def,
-                    const vec3& tint, std::uint8_t count, std::uint32_t seed) {
-    ParticleRng rng{seed * 0x9e3779b9u + 1u};
-    for (std::uint8_t k = 0; k < count; ++k) {
-        gpu::GpuParticle p{};
-        const float life = def.lifeS * (0.7f + 0.3f * (rng.next() * 0.5f + 0.5f));
-        p.posLife = vec4{pos.x + rng.next() * 0.12f, pos.y + rng.next() * 0.12f,
-                         pos.z + rng.next() * 0.12f, life};
-        p.velTotal = vec4{(dir.x + rng.next() * 0.6f) * def.speedMps,
-                          (dir.y + rng.next() * 0.6f) * def.speedMps,
-                          (dir.z + rng.next() * 0.6f) * def.speedMps, life};
-        p.colorSize = vec4{tint.x, tint.y, tint.z, def.sizeM};
-        p.phys = vec4{def.gravityMul, def.drag, def.bounce,
-                      static_cast<float>(def.emissive)};
-        out.push_back(p);
-    }
-}
-
-void drain_particle_bursts(gpu::VerletPass& pass,
-                           game::ParticleBurstQueue& q) {
-    if (!pass.ready() || q.count == 0) {
-        q.clear();
-        return;
-    }
-    static std::vector<gpu::GpuParticle> tmp;
-    tmp.clear();
-    for (std::uint16_t i = 0; i < q.count; ++i) {
-        const game::ParticleBurst& b = q.items[i];
-        const game::ParticleDef& def = game::kParticleTable[b.kind];
-        const vec3 tint = def.colorFromMaterial
-                              ? kMaterial[b.matId < kMatCount ? b.matId : 0]
-                              : vec3{def.r, def.g, def.b};
-        if (b.kind == static_cast<std::uint8_t>(game::particle_row("shard"))) {
-            // Черепки — свой банк пула: спавн-POD тот же, разворот в пары
-            // делает пасс (ось/кувырок из сида — bit-identical).
-            static std::vector<gpu::GpuParticle> shardTmp;
-            shardTmp.clear();
-            pack_particles(shardTmp, b.pos, b.dir, def, tint, b.count,
-                           b.seed);
-            pass.spawn_shards(shardTmp.data(),
-                              static_cast<std::uint32_t>(shardTmp.size()),
-                              b.seed);
-            continue;
-        }
-        pack_particles(tmp, b.pos, b.dir, def, tint, b.count, b.seed);
-    }
-    pass.spawn_particles(tmp.data(), static_cast<std::uint32_t>(tmp.size()));
-    q.clear();
-}
-
-void spawn_carve_particles(gpu::VerletPass& pass, const CarveResult& res,
-                           std::uint32_t seed) {
-    if (!pass.ready()) return;
-    static std::vector<gpu::GpuParticle> tmp;
-    tmp.clear();
-    const auto voxel_pos = [](const CarvedVoxel& v) {
-        const int cx = static_cast<int>(v.cell) & 127;
-        const int cy = (static_cast<int>(v.cell) >> 7) & 127;
-        const int cz = (static_cast<int>(v.cell) >> 14) & 127;
-        const int sx = v.bit & 7, sy = (v.bit >> 3) & 7, sz = v.bit >> 6;
-        return vec3{(static_cast<float>(cx * 8 + sx) + 0.5f) * kVoxelSize,
-                    (static_cast<float>(cy * 8 + sy) + 0.5f) * kVoxelSize,
-                    (static_cast<float>(cz * 8 + sz) + 0.5f) * kVoxelSize};
-    };
-    const game::ParticleDef& dust =
-        game::particle_def(game::particle_row("dust"));
-    const std::size_t nd = res.destroyed.size();
-    const std::size_t sd = nd > 48 ? nd / 48 : 1;
-    for (std::size_t i = 0; i < nd; i += sd) {
-        const CarvedVoxel& v = res.destroyed[i];
-        const vec3 tint = kMaterial[v.mat < kMatCount ? v.mat : 0];
-        pack_particles(tmp, voxel_pos(v), vec3{0.0f, 0.0f, 0.35f}, dust, tint,
-                       1, seed ^ static_cast<std::uint32_t>(i));
-    }
-    const game::ParticleDef& debris =
-        game::particle_def(game::particle_row("debris"));
-    const std::size_t nt = res.detached.size();
-    const std::size_t st = nt > 24 ? nt / 24 : 1;
-    for (std::size_t i = 0; i < nt; i += st) {
-        const CarvedVoxel& v = res.detached[i];
-        const vec3 tint = kMaterial[v.mat < kMatCount ? v.mat : 0];
-        pack_particles(tmp, voxel_pos(v), vec3{0.0f, 0.0f, -0.2f}, debris,
-                       tint, 1, seed ^ 0x5bd1e995u ^
-                                    static_cast<std::uint32_t>(i));
-    }
-    pass.spawn_particles(tmp.data(), static_cast<std::uint32_t>(tmp.size()));
-}
-
-} // namespace
-
-static std::vector<std::pair<std::uint16_t, gpu::PropInstance>>
-    g_propMergeCache;
-
-static void emit_prop_instances(
-    gpu::PropPass& propPass,
-    const std::vector<game::DetachedPiece>* falling) {
-    propPass.clear_instances();
-    for (const auto& [mesh, pi] : g_propMergeCache)
-        propPass.add_mesh_instance(mesh, pi);
-    if (falling != nullptr) {
-        for (const game::DetachedPiece& d : *falling) {
-            gpu::PropInstance pi{};
-            pi.origin = d.pos;
-            pi.rot = quat_about_z(d.yaw);
-            pi.scale = d.scale;
-            pi.matId = d.matId;
-            pi.color = kMaterial[d.matId < kMatCount ? d.matId : 0];
-            if (d.shape < static_cast<std::uint8_t>(gpu::kPropShapeCount))
-                propPass.add_instance(static_cast<gpu::PropShape>(d.shape),
-                                      pi);
-        }
-    }
-}
-
-static void merge_ecs_prop_meshes(const Registry& reg, LayerId layer,
-                                  gpu::PropPass& propPass,
-                                  const game::AntourageBake* ab,
-                                  const World& world,
-                                  std::vector<vec3>* dripEmitters = nullptr,
-                                  const std::vector<game::DetachedPiece>* falling =
-                                      nullptr) {
-    g_propMergeCache.clear();
-    auto cache_instance = [](std::uint16_t mesh, const gpu::PropInstance& pi) {
-        g_propMergeCache.emplace_back(mesh, pi);
-    };
-    static std::vector<game::PropMeshInstance> insts;
-    insts.clear();
-    game::collect_static_prop_mesh_instances(reg, layer, insts);
-    auto view = reg.view<const Transform, const game::PropMesh, const game::StaticPropTag>();
-    std::size_t idx = 0;
-    for (auto e : view) {
-        if (view.get<const Transform>(e).layer != layer) continue;
-        if (idx >= insts.size()) break;
-        const auto& m = insts[idx++];
-        std::uint16_t meshIdx = m.shape;
-        std::uint32_t lookLayer = 0u;
-        if (const auto* po = reg.try_get<const game::PropOf>(e);
-            po != nullptr && game::prop_valid(po->id)) {
-            const game::PropDef& pd = game::prop_def(po->id);
-            if (pd.model < game::kPropModelCount) {
-                meshIdx = game::prop_mesh(pd);
-                lookLayer = game::prop_layer(pd);
-            }
-        }
-        if (meshIdx >= kMeshCount) continue;
-        gpu::PropInstance pi{};
-        pi.origin    = m.origin;
-        pi.rot       = m.rot;
-        pi.color     = m.color;
-        pi.scale     = m.scale;
-        pi.matId     = m.matId;
-        pi.flags     = m.flags;
-        pi.look      = lookLayer;
-        pi.lightSlot = m.lightSlot < gpu::kNoGlowSlot
-                           ? static_cast<std::uint16_t>(m.lightSlot)
-                           : gpu::kNoGlowSlot;
-        cache_instance(meshIdx, pi);
-    }
-    if (ab == nullptr) {
-        emit_prop_instances(propPass, falling);
-        return;
-    }
-    static const bool antourageDebug =
-        std::getenv("GIGA_ANTOURAGE_DEBUG") != nullptr;
-    if (dripEmitters) dripEmitters->clear();
-    for (const game::AntourageInstance& it : ab->instances) {
-        if (!game::antourage_alive(world, it)) {
-            if (dripEmitters && it.matId == material_row("pipe_metal") &&
-                dripEmitters->size() < 96)
-                dripEmitters->push_back(it.pos);
-            continue;
-        }
-        gpu::PropInstance pi{};
-        pi.origin = it.pos;
-        pi.rot = quat_about_z(it.yaw);
-        pi.scale = it.scale;
-        pi.matId = it.matId;
-        const bool ownColor =
-            it.color.x != 0.0f || it.color.y != 0.0f || it.color.z != 0.0f;
-        pi.color = antourageDebug ? vec3{1.0f, 0.0f, 1.0f}
-                   : ownColor     ? it.color
-                                  : kMaterial[it.matId < kMatCount ? it.matId
-                                                                   : 0];
-        if (it.shape < static_cast<std::uint8_t>(gpu::kPropShapeCount))
-            cache_instance(it.shape, pi);
-    }
-
-    emit_prop_instances(propPass, falling);
-}
-
 void begin_floor_nav(const World& world, int floorNumber,
                      game::RebakeScheduler& bake,
                      const game::FloorRooms* rooms = nullptr,
@@ -1365,8 +462,9 @@ void begin_floor_nav(const World& world, int floorNumber,
                      const game::NetworkTopology* network = nullptr) {
     const game::FloorKind kind = kind_for_floor(floorNumber);
     g_frameMark.floorEntry = true;
-    bake.set_light_table(g_lampTable.lamps.data(), g_lampTable.lamps.size(),
-                         gpu::kGridCellSlots, g_staticTableGen);
+    bake.set_light_table(g_lightBridge.lampTable.lamps.data(),
+                         g_lightBridge.lampTable.lamps.size(),
+                         gpu::kGridCellSlots, g_lightBridge.staticTableGen);
     bake.start_fresh(
         world.grid(), kind, floorNumber, rooms, world.gravity().regime,
         lightAsync, doors,
@@ -1532,10 +630,12 @@ int main(int argc, char** argv) {
     const giga::app::AppPaths paths = giga::app::init_app_paths(saveDirCli, sdlPref);
     SDL_free(sdlPref);
 
+    giga::app::FloorIoState floorIo;
+    giga::app::ParticleBridgeState particleBridge;
     giga::app::CrashBuildInfo crashBuild{};
     crashBuild.buildKind = kBuildKind;
     giga::app::crash_log_install(paths.crash_log_file().c_str(), crashBuild);
-    giga::app::crash_log_set_context(0, 0, g_saveSlot,
+    giga::app::crash_log_set_context(0, 0, floorIo.saveSlot,
                                      shotPath ? "shot_init" : "startup");
 
     if (profWanted) {
@@ -1819,27 +919,14 @@ int main(int argc, char** argv) {
     nav.set_light_cache(
         [](std::uint64_t key, game::LightVisBake& out) -> bool {
             char path[1024];
-            light_vis_cache_path(key, path, sizeof path);
+            giga::app::FloorIoState::light_vis_cache_path(key, path, sizeof path);
             std::vector<std::uint8_t> bytes;
             if (!read_bytes_file(bytes, path)) return false;
             return game::light_vis_cache_decode(bytes.data(), bytes.size(),
                                                 key, out);
         },
-        [](std::uint64_t key, const game::LightVisBake& b) {
-            auto bytes = std::make_shared<std::vector<std::uint8_t>>();
-            game::light_vis_cache_encode(b, key, *bytes);
-            char path[1024];
-            light_vis_cache_path(key, path, sizeof path);
-            std::string p(path);
-            flush_light_vis_store();
-            g_lightVisStorePending = std::async(
-                std::launch::async, [bytes, p]() {
-                    if (!write_bytes_file(*bytes, p.c_str()))
-                        std::fprintf(stderr,
-                                     "[lightvis] cache store FAILED: %s\n",
-                                     p.c_str());
-                    prune_light_vis_cache(16);
-                });
+        [&floorIo](std::uint64_t key, const game::LightVisBake& b) {
+            floorIo.store_light_vis_async(key, b, 16);
         });
 
     int currentFloor = startFloor;                // in-game label of the live floor
@@ -1884,7 +971,7 @@ int main(int argc, char** argv) {
     auto floor_entity_half = [&](LayerId nl, int floorNo,
                                  std::uint64_t tick) -> bool {
         game::FloorEntityState ents;
-        const bool restored = take_pending_restore(floorNo, ents);
+        const bool restored = floorIo.take_pending_restore(floorNo, ents);
         floorNetwork.clear();
         game::clear_layer_props(reg, nl);
         if (restored) {
@@ -1924,7 +1011,7 @@ int main(int argc, char** argv) {
                      static_cast<unsigned long long>(pins.atoms), bodies.inSolid,
                      bodies.slid, bodies.placed);
         const auto tL0 = std::chrono::steady_clock::now();
-        floor_light_rebuild(reg, stack.layer(nl), floorNo, nl);
+        g_lightBridge.floor_light_rebuild(reg, stack.layer(nl), floorNo, nl);
         std::fprintf(stderr,
                      "[entry] light rebuild %.0f ms (emitter field + material "
                      "bake + static table)\n",
@@ -1952,14 +1039,14 @@ int main(int argc, char** argv) {
             streamer.add_module(registry, f, def->kind, fseed);
         }
         macroSim.set_floors_from(registry);
-        streamer.set_floor_restore([&streamer, &registry](World& w,
-                                                          int floorNumber) {
+        streamer.set_floor_restore([&streamer, &registry, &floorIo](World& w,
+                                                                    int floorNumber) {
             const game::FloorKind k = kind_for_floor(floorNumber);
             const game::FloorModuleKey key{
                 static_cast<std::uint8_t>(k),
                 streamer.floor_seed_of(registry, floorNumber),
                 game::module_gen_version(k)};
-            return apply_floor_file(w, floorNumber, key);
+            return floorIo.apply_floor_file(w, floorNumber, key);
         });
 
         const std::uint32_t seeded = streamer.seed_all_modules(pool);
@@ -2035,17 +1122,17 @@ int main(int argc, char** argv) {
                             false, floorNetwork.empty() ? nullptr : &floorNetwork);
             game::ai_init(reg, l0);
             if (propPass.ready()) {
-                merge_ecs_prop_meshes(reg, l0, propPass,
-                                      streamer.antourage_at_layer(registry, l0),
-                                      stack.layer(l0), &dripEmitters);
-                upload_wires(verletPass, streamer.antourage_at_layer(registry, l0));
-                upload_cloths(verletPass, streamer.antourage_at_layer(registry, l0));
+                particleBridge.merge_ecs_prop_meshes(reg, l0, propPass,
+                                                     streamer.antourage_at_layer(registry, l0),
+                                                     stack.layer(l0), &dripEmitters);
+                particleBridge.upload_wires(verletPass, streamer.antourage_at_layer(registry, l0));
+                particleBridge.upload_cloths(verletPass, streamer.antourage_at_layer(registry, l0));
             }
         }
     };
 
     draw_loading_frame("ПОСЕВ НАСЕЛЕНИЯ И ЗАГРУЗКА ЭТАЖА...", 0.45f);
-    if (giga::app::slot_recover(g_saveSlot)) (void)giga::app::slot_new_run(g_saveSlot);
+    if (giga::app::slot_recover(floorIo.saveSlot)) (void)giga::app::slot_new_run(floorIo.saveSlot);
     register_and_seed_modules();
     load_floor_initial(startFloor, /*applyCliPose=*/true);
 
@@ -2177,7 +1264,7 @@ int main(int argc, char** argv) {
         shell.menuPage = 0;
         shell.settingsTab = nullptr;
         sync_mouse_capture(true);
-        giga::app::crash_log_set_context(currentFloor, simTick, g_saveSlot,
+        giga::app::crash_log_set_context(currentFloor, simTick, floorIo.saveSlot,
                                          "playing");
     };
     // What the last save or load actually said. A save that fails silently is a save the
@@ -2352,9 +1439,15 @@ int main(int argc, char** argv) {
 
     const std::string uiCfgPath = uiCfgPathEarly;
     bool fullscreenState = false;
+    int texQualityState = uiCfg.hasTexQuality
+                              ? clamp_tex_quality(uiCfg.texQuality)
+                              : (uiCfg.hasTexMipSkip
+                                     ? clamp_tex_quality(uiCfg.texMipSkip + 1)
+                                     : kTexQualityAuto);
     int texMipSkipState = uiCfg.hasTexMipSkip
                               ? uiCfg.texMipSkip
                               : static_cast<int>(materialTex.mip_skip());
+    materialTex.set_auto_governor(texQualityState == kTexQualityAuto);
     auto save_ui_cfg = [&, uiCfgPath]() {
         UiConfig out{};
         out.vrMode = vrMode;
@@ -2362,6 +1455,8 @@ int main(int argc, char** argv) {
         out.crtEnabled = renderer.crtEnabled;
         out.fullscreen = fullscreenState;
         out.texMipSkip = texMipSkipState;
+        out.texQuality = texQualityState;
+        out.hasTexQuality = true;
         out.crtScanline = renderer.scanlineIntensity;
         out.crtCurvature = renderer.crtCurvature;
         out.crtVignette = renderer.vignettePower;
@@ -2400,8 +1495,13 @@ int main(int argc, char** argv) {
         sctx.vrIpd = &vrIpd;
         sctx.fullscreen = &fullscreenState;
         sctx.audio = &audioSys.mixer().config();
+        const gpu::VramBudgetInfo vramInfo = device.query_vram_budget();
         sctx.texMipSkip = &texMipSkipState;
         sctx.activeTexMipSkip = static_cast<int>(materialTex.mip_skip());
+        sctx.texQuality = &texQualityState;
+        sctx.vramUsageBytes = vramInfo.usageBytes;
+        sctx.vramBudgetBytes = vramInfo.budgetBytes;
+        sctx.vramLiveReload = materialTex.textured();
         sctx.crtScanline = &renderer.scanlineIntensity;
         sctx.crtCurvature = &renderer.crtCurvature;
         sctx.crtVignette = &renderer.vignettePower;
@@ -2414,6 +1514,11 @@ int main(int argc, char** argv) {
             save_binds();
             input.set_move_binds(game::keybind_move_binds(binds));
             rebindCapture = -1;
+        }
+        if (sreq.texQualityChanged) {
+            if (materialTex.apply_quality_setting(device, texQualityState)) {
+                texMipSkipState = static_cast<int>(materialTex.mip_skip());
+            }
         }
         if (sreq.uiChanged) {
             SDL_SetWindowFullscreen(window, fullscreenState);
@@ -2580,8 +1685,8 @@ int main(int argc, char** argv) {
         if (!mediumPass.sync_world(
                 w, voxelMirror, &seamSyncMasks,
                 game::kMatMobileEmitterAny ? &seamSyncPages : nullptr,
-                g_mobileEmitterField.mat.size() == kMacroCells
-                    ? g_mobileEmitterField.mat.data()
+                g_lightBridge.mobileEmitterField.mat.size() == kMacroCells
+                    ? g_lightBridge.mobileEmitterField.mat.data()
                     : nullptr))
             std::fprintf(stderr, "[medium] сбор шва НЕ закрыт — файл этажа "
                                  "может отстать от автомата\n");
@@ -2611,11 +1716,11 @@ int main(int argc, char** argv) {
                          std::chrono::duration<float, std::milli>(tGather -
                                                                   tFill1)
                              .count());
-            if (!write_floor_file(stack.layer(pl), currentFloor, ents,
-                                  module_key_for(currentFloor)))
+            if (!floorIo.write_floor_file(stack.layer(pl), currentFloor, ents,
+                                          module_key_for(currentFloor)))
                 return false;
         }
-        const bool ok = commit_run(runState);
+        const bool ok = floorIo.commit_run(runState);
         if (ok)
             giga::app::crash_log_breadcrumb(
                 "save", giga::app::autosave_reason_tag(reason));
@@ -2633,8 +1738,8 @@ int main(int argc, char** argv) {
         // Недолетевший автосейв прошлой поездки ложится до записи этажа: иначе снимок встретит этаж новее себя
         if (!rideAutosaveArmed) return;
         rideAutosaveArmed = false;
-        flush_floor_write();
-        if (commit_run(rideAutosaveSnap)) {
+        (void)floorIo.flush_floor_write();
+        if (floorIo.commit_run(rideAutosaveSnap)) {
             giga::app::crash_log_breadcrumb("save", "lift_arrival_leave");
         } else {
             std::fprintf(stderr, "[save] ride autosave at leave FAILED\n");
@@ -2649,9 +1754,9 @@ int main(int argc, char** argv) {
             game::FloorEntityState ents;
             game::gather_floor_entities(reg, leaveLayer, currentFloor, ents,
                                         &floorRooms);
-            write_floor_file_async(stack.layer(leaveLayer), currentFloor,
-                                   std::move(ents),
-                                   module_key_for(currentFloor));
+            (void)floorIo.write_floor_file_async(stack.layer(leaveLayer), currentFloor,
+                                                 std::move(ents),
+                                                 module_key_for(currentFloor));
         }
         nav.forget_live_graph();
     };
@@ -2732,11 +1837,11 @@ int main(int argc, char** argv) {
         if (mirrorVerify && !chunked) voxelMirror.verify(stack.layer(nl));
         const auto tU1 = std::chrono::steady_clock::now();
         if (propPass.ready()) {
-            merge_ecs_prop_meshes(reg, nl, propPass,
-                                  streamer.antourage_at_layer(registry, nl),
-                                  stack.layer(nl), &dripEmitters);
-                upload_wires(verletPass, streamer.antourage_at_layer(registry, nl));
-                upload_cloths(verletPass, streamer.antourage_at_layer(registry, nl));
+            particleBridge.merge_ecs_prop_meshes(reg, nl, propPass,
+                                                 streamer.antourage_at_layer(registry, nl),
+                                                 stack.layer(nl), &dripEmitters);
+            particleBridge.upload_wires(verletPass, streamer.antourage_at_layer(registry, nl));
+            particleBridge.upload_cloths(verletPass, streamer.antourage_at_layer(registry, nl));
         }
         const auto tU2 = std::chrono::steady_clock::now();
         game::place_body_safely(reg, stack.layer(nl), player);
@@ -2912,7 +2017,7 @@ int main(int argc, char** argv) {
             // синхронная поездка тем же законом прибытия.
             return do_ride(dst, hub);
         }
-        flush_floor_write();
+        (void)floorIo.flush_floor_write();
         // Створка посадки зарастает — игрок заперт в кабине (механизм-API
         // новой двери; дренаж doorDirty — швом карва в топе кадра).
         if (hub >= 0 && hub < 4 && doors.lift[hub] != game::kNoPortal)
@@ -2925,7 +2030,7 @@ int main(int argc, char** argv) {
         liftDst = dst;
         liftHub = hub;
         liftT0 = simTick;
-        giga::app::crash_log_set_context(currentFloor, simTick, g_saveSlot,
+        giga::app::crash_log_set_context(currentFloor, simTick, floorIo.saveSlot,
                                          "lift");
         giga::app::crash_log_breadcrumb("lift", "start_lift_ride");
         return true;
@@ -2949,19 +2054,16 @@ int main(int argc, char** argv) {
             liftSwapLayer = kInvalidLayer;
         }
         rideAutosaveArmed = false;
-        flush_floor_write();
-        flush_light_vis_store();
-        {
-            std::lock_guard<std::mutex> lk(g_restoreMx);
-            g_pendingRestore.clear();
-        }
+        (void)floorIo.flush_floor_write();
+        floorIo.flush_light_vis_store();
+        floorIo.clear_pending_restore();
         if (wipeSlot) {
             char dir[1024];
-            slot_dir_path(dir, sizeof dir, g_saveSlot);
+            floorIo.slot_dir_path(dir, sizeof dir, floorIo.saveSlot);
             std::error_code ec;
             std::filesystem::remove_all(giga::app::fs_path_from_utf8(dir), ec);
         }
-        if (giga::app::slot_recover(g_saveSlot)) (void)giga::app::slot_new_run(g_saveSlot);
+        if (giga::app::slot_recover(floorIo.saveSlot)) (void)giga::app::slot_new_run(floorIo.saveSlot);
         g_itemInstances.rows.clear();
         g_desires.rows.clear();
         streamer.unload(stack, registry, reg, pool, currentFloor);
@@ -3077,16 +2179,16 @@ int main(int argc, char** argv) {
             shell.menuPage = 0;
             shell.settingsTab = nullptr;
             sync_mouse_capture(false);
-            giga::app::crash_log_set_context(currentFloor, simTick, g_saveSlot,
+            giga::app::crash_log_set_context(currentFloor, simTick, floorIo.saveSlot,
                                              "menu");
         }
     };
 
     auto perform_load_run = [&]() {
-        flush_floor_write();
-        flush_light_vis_store();
+        (void)floorIo.flush_floor_write();
+        floorIo.flush_light_vis_store();
         loadWanted = false;
-        if (!giga::app::slot_recover(g_saveSlot)) {
+        if (!giga::app::slot_recover(floorIo.saveSlot)) {
             std::snprintf(saveLine, sizeof(saveLine),
                           "загрузка отклонена: снимок слота не дописан (диск)");
             saveLineAt = simTick;
@@ -3095,10 +2197,10 @@ int main(int argc, char** argv) {
         }
 
         char runPath[1024];
-        run_save_path(runPath, sizeof runPath);
+        floorIo.run_save_path(runPath, sizeof runPath);
         game::SaveState in;
         game::SaveError err = game::SaveError::None;
-        if (!read_run(in, runPath, err)) {
+        if (!giga::app::FloorIoState::read_run(in, runPath, err)) {
             if (err == game::SaveError::None)
                 std::snprintf(saveLine, sizeof(saveLine), "нет файла сохранения (%s)",
                               runPath);
@@ -3128,10 +2230,9 @@ int main(int argc, char** argv) {
             streamer.prebuild_cancel();
             liftRide = LiftRide::Idle;
             liftSwapLayer = kInvalidLayer;
-            std::lock_guard<std::mutex> lk(g_restoreMx);
-            g_pendingRestore.clear();
+            floorIo.clear_pending_restore();
         }
-        (void)giga::app::slot_continue(g_saveSlot);
+        (void)giga::app::slot_continue(floorIo.saveSlot);
         g_itemInstances.rows = in.instances;
         g_desires.rows = in.desires;
 
@@ -3283,12 +2384,12 @@ int main(int argc, char** argv) {
                         false, floorNetwork.empty() ? nullptr : &floorNetwork);
         draw_loading_frame("ЗАГРУЗКА СОХРАНЕНИЯ: ЗЕРКАЛО ВОКСЕЛЕЙ...", 0.85f);
         if (propPass.ready()) {
-            merge_ecs_prop_meshes(reg, nl, propPass,
-                                  streamer.antourage_at_layer(registry, nl),
-                                  stack.layer(nl), &dripEmitters);
-            upload_wires(verletPass, streamer.antourage_at_layer(registry, nl));
-            upload_cloths(verletPass,
-                          streamer.antourage_at_layer(registry, nl));
+            particleBridge.merge_ecs_prop_meshes(reg, nl, propPass,
+                                                 streamer.antourage_at_layer(registry, nl),
+                                                 stack.layer(nl), &dripEmitters);
+            particleBridge.upload_wires(verletPass, streamer.antourage_at_layer(registry, nl));
+            particleBridge.upload_cloths(verletPass,
+                                         streamer.antourage_at_layer(registry, nl));
         }
         voxelMirror.upload_all(stack.layer(nl));
         if (mirrorVerify) voxelMirror.verify(stack.layer(nl));
@@ -3338,7 +2439,7 @@ int main(int argc, char** argv) {
     std::uint32_t bodiesCollected = 0;
     while (running) {
         giga::app::crash_log_set_context(
-            currentFloor, simTick, g_saveSlot,
+            currentFloor, simTick, floorIo.saveSlot,
             shotPath ? "shot"
                      : (shell.screen == AppScreen::Playing
                             ? "playing"
@@ -3381,19 +2482,22 @@ int main(int argc, char** argv) {
             // Поле излучателей помнит, что светило до, — сравнение честное и
             // субвоксельное; таблица ламп перестраивается только если задето.
             if (live && (debt & game::kDebtEmitters) != 0 &&
-                game::patch_emitter_field(w, g_emitterField, cells.data(),
-                                          cells.size())) {
-                g_bakedFloorLights = game::bake_material_lights(
-                    w, g_emitterField, g_emitterClusters);
-                rebuild_static_light_table(reg, layer, /*reset=*/false,
-                                           nav.network(), simTick);
-                nav.set_light_table(g_lampTable.lamps.data(), g_lampTable.lamps.size(),
-                                    gpu::kGridCellSlots, g_staticTableGen);
+                game::patch_emitter_field(w, g_lightBridge.emitterField,
+                                          cells.data(), cells.size())) {
+                g_lightBridge.bakedFloorLights = game::bake_material_lights(
+                    w, g_lightBridge.emitterField, g_lightBridge.emitterClusters);
+                g_lightBridge.rebuild_static_light_table(
+                    reg, layer, /*reset=*/false, nav.network(), simTick);
+                nav.set_light_table(g_lightBridge.lampTable.lamps.data(),
+                                    g_lightBridge.lampTable.lamps.size(),
+                                    gpu::kGridCellSlots,
+                                    g_lightBridge.staticTableGen);
             }
             if (live && game::kMatMobileEmitterAny &&
                 game::geom_writes_matter(who)) {
                 game::patch_mobile_emitter_field(
-                    w, g_mobileEmitterField, cells.data(), cells.size());
+                    w, g_lightBridge.mobileEmitterField, cells.data(),
+                    cells.size());
             }
             lap(&CarveTiming::lightMatMs);
             // Зеркало платит только названные клетки.
@@ -3896,7 +3000,7 @@ int main(int argc, char** argv) {
                               camera_account());
             else {
                 char runPath[1024];
-                run_save_path(runPath, sizeof runPath);
+                floorIo.run_save_path(runPath, sizeof runPath);
                 std::snprintf(saveLine, sizeof(saveLine),
                               "ОШИБКА СОХРАНЕНИЯ: не удалось записать %s", runPath);
             }
@@ -4123,12 +3227,10 @@ int main(int argc, char** argv) {
         if (voxelMirror.entry_upload_pending())
             voxelMirror.upload_entry_step(stack.layer(activeLayer));
         if (rideAutosaveArmed && liftRide != LiftRide::Prebuilding &&
-            (!g_floorWritePending.valid() ||
-             g_floorWritePending.wait_for(std::chrono::seconds(0)) ==
-                 std::future_status::ready)) {
+            floorIo.floor_write_ready()) {
             rideAutosaveArmed = false;
-            flush_floor_write(); // мгновенно: хвост сел; отказ печатается
-            const bool ok = commit_run(rideAutosaveSnap);
+            (void)floorIo.flush_floor_write();
+            const bool ok = floorIo.commit_run(rideAutosaveSnap);
             if (ok) giga::app::crash_log_breadcrumb("save", "lift_arrival");
             std::fprintf(stderr,
                          "[save] ride autosave: run.sav %s (deferred, "
@@ -4476,8 +3578,8 @@ int main(int argc, char** argv) {
                 mediumPass.apply_readback(
                     stack.layer(activeLayer), voxelMirror, &mediumMaskChanged,
                     game::kMatMobileEmitterAny ? &mediumPageChanged : nullptr,
-                    g_mobileEmitterField.mat.size() == kMacroCells
-                        ? g_mobileEmitterField.mat.data()
+                    g_lightBridge.mobileEmitterField.mat.size() == kMacroCells
+                        ? g_lightBridge.mobileEmitterField.mat.data()
                         : nullptr);
                 const std::uint64_t frozen = mediumPass.take_frozen_substeps();
                 mediumSubstepsDone -= std::min(frozen, mediumSubstepsDone);
@@ -6176,14 +5278,15 @@ int main(int argc, char** argv) {
                             ++propSlots;
                             if (g_lampTable.level[pl.slot] == pl.intensity) ++propSame;
                         }
-                        for (std::size_t i = 0; i < g_bakedLightSlots.size(); ++i)
-                            if (g_bakedLightSlots[i] < g_lampTable.level.size() &&
-                                g_lampTable.level[g_bakedLightSlots[i]] == g_bakedFloorLights[i].intensity)
+                        for (std::size_t i = 0; i < g_lightBridge.bakedLightSlots.size(); ++i)
+                            if (g_lightBridge.bakedLightSlots[i] < g_lampTable.level.size() &&
+                                g_lampTable.level[g_lightBridge.bakedLightSlots[i]] ==
+                                    g_lightBridge.bakedFloorLights[i].intensity)
                                 ++clusterSame;
                         std::fprintf(stderr,
                                      "[атомы] яркость слота = яркости источника (рендер видит то же): "
                                      "навесов %u из %u, кластеров материала %u из %zu\n",
-                                     propSame, propSlots, clusterSame, g_bakedLightSlots.size());
+                                     propSame, propSlots, clusterSame, g_lightBridge.bakedLightSlots.size());
                         for (auto pe : reg.view<game::NpcRef, Transform>()) {
                             const vec3 at = reg.get<Transform>(pe).pos;
                             std::int32_t v = 0;
@@ -7493,7 +6596,7 @@ int main(int argc, char** argv) {
                     // Пыль и обломки, тонированные срезанным материалом, —
                     // СВОЁ у карва, а не долг перед производными мира.
                     const auto ct0 = std::chrono::steady_clock::now();
-                    spawn_carve_particles(verletPass, carveResult, seed);
+                    particleBridge.spawn_carve_particles(verletPass, carveResult, seed);
                     g_carveT.partMs += carve_ms_since(ct0);
                     geometry_changed(game::GeomWriter::Carve, activeLayer,
                                      carveResult.dirtyCells, seed, &g_carveT);
@@ -8325,11 +7428,12 @@ int main(int argc, char** argv) {
                     const game::ParticleDef& dripDef =
                         game::particle_def(game::particle_row("drip"));
                     for (std::size_t i = 0; i < dripEmitters.size(); ++i)
-                        pack_particles(dripTmp, dripEmitters[i],
-                                       vec3{0.0f, 0.0f, -0.2f}, dripDef,
-                                       vec3{dripDef.r, dripDef.g, dripDef.b}, 1,
-                                       static_cast<std::uint32_t>(simTick) ^
-                                           static_cast<std::uint32_t>(i));
+                        giga::app::ParticleBridgeState::pack_particles(
+                            dripTmp, dripEmitters[i],
+                            vec3{0.0f, 0.0f, -0.2f}, dripDef,
+                            vec3{dripDef.r, dripDef.g, dripDef.b}, 1,
+                            static_cast<std::uint32_t>(simTick) ^
+                                static_cast<std::uint32_t>(i));
                     verletPass.spawn_particles(dripTmp.data(),
                                        static_cast<std::uint32_t>(
                                            dripTmp.size()));
@@ -8358,7 +7462,7 @@ int main(int argc, char** argv) {
                 if (gpu::particle_pin_active())
                     particleBursts.clear();
                 else
-                    drain_particle_bursts(verletPass, particleBursts);
+                    particleBridge.drain_particle_bursts(verletPass, particleBursts);
                 static bool particlePinInjected = false;
                 if (gpu::particle_pin_active() && !particlePinInjected &&
                     reg.valid(player)) {
@@ -8368,11 +7472,10 @@ int main(int argc, char** argv) {
                     const vec3 pp = reg.get<Transform>(player).pos;
                     const auto& def = game::kParticleTable[static_cast<int>(
                         game::particle_row("debris"))];
-                    pack_particles(pinTmp,
-                                   vec3{pp.x, pp.y, pp.z + 1.2f},
-                                   vec3{0.0f, 0.0f, 1.0f}, def,
-                                   kMaterial[material_row("rust")], 64,
-                                   0xC0FFEEu);
+                    giga::app::ParticleBridgeState::pack_particles(
+                        pinTmp, vec3{pp.x, pp.y, pp.z + 1.2f},
+                        vec3{0.0f, 0.0f, 1.0f}, def,
+                        kMaterial[material_row("rust")], 64, 0xC0FFEEu);
                     verletPass.spawn_particles(pinTmp.data(),
                                        static_cast<std::uint32_t>(
                                            pinTmp.size()));
@@ -8565,8 +7668,7 @@ int main(int argc, char** argv) {
                             streamer.prebuild_cancel();
                             liftRide = LiftRide::Idle;
                             liftSwapLayer = kInvalidLayer;
-                            std::lock_guard<std::mutex> lk(g_restoreMx);
-                            g_pendingRestore.clear();
+                            floorIo.clear_pending_restore();
                         }
                         samosborAutosaveWanted = false;
                         runStartAutosaveWanted = false;
@@ -8580,7 +7682,7 @@ int main(int argc, char** argv) {
                         ds.playerDeaths = playerDeaths;
                         ds.containerTake = containerTake;
                         ds.survivedTicks = simTick;
-                        ds.hasSavedRun = slot_occupied(g_saveSlot);
+                        ds.hasSavedRun = slot_occupied(floorIo.saveSlot);
                         shell.enter_death_screen(ds);
                         showConsole = false;
                         attackHeld = false;
@@ -8588,7 +7690,7 @@ int main(int argc, char** argv) {
                         input.set_mouselook(false);
                         SDL_SetWindowRelativeMouseMode(window, false);
                         giga::app::crash_log_set_context(
-                            currentFloor, simTick, g_saveSlot, "run_over");
+                            currentFloor, simTick, floorIo.saveSlot, "run_over");
                     }
                     break;
                 }
@@ -9915,9 +9017,7 @@ int main(int argc, char** argv) {
                     char label[32];
                     std::snprintf(label, sizeof label, "Слот %d", s);
                     if (ImGui::Button(label, btn)) {
-                        // Входим в игру только после успешного read_run внутри
-                        // perform_load_run() в начале кадра.
-                        g_saveSlot = s;
+                        floorIo.saveSlot = s;
                         loadWanted = true;
                     }
                 }
@@ -9935,7 +9035,7 @@ int main(int argc, char** argv) {
                     std::snprintf(label, sizeof label, "Слот %d%s", s,
                                   slot_occupied(s) ? "  (перезапись)" : "");
                     if (ImGui::Button(label, btn)) {
-                        g_saveSlot = s;
+                        floorIo.saveSlot = s;
                         newRunWanted = true;
                         newRunWipeSlot = true;
                         newRunEnterPlaying = true;
@@ -10070,7 +9170,7 @@ int main(int argc, char** argv) {
 
         // U2.3: экран «РАН ОКОНЧЕН» со сводкой RunLedger и кнопками перезапуска.
         if (shell.screen == AppScreen::RunOver) {
-            shell.death.hasSavedRun = slot_occupied(g_saveSlot);
+            shell.death.hasSavedRun = slot_occupied(floorIo.saveSlot);
             const DeathScreenAction da = draw_death_screen_ui(shell, saveLine);
             if (da == DeathScreenAction::ContinueFromSave) {
                 loadWanted = true;
@@ -10179,6 +9279,10 @@ int main(int argc, char** argv) {
             giga::app::crash_log_write_fatal("VK_ERROR_DEVICE_LOST — устройство Vulkan потеряно");
             running = false;
         }
+        if (!shotPath && !renderer.deviceLost) {
+            if (materialTex.check_vram_governor(device))
+                texMipSkipState = static_cast<int>(materialTex.mip_skip());
+        }
         if (renderer.begin_frame_cmd(window)) {
             VkCommandBuffer cmd = renderer.current_cmd();
             // по модулю цикла: часы едут в сейв, а float за часы игры теряет миллисекунды и мерцание грубеет
@@ -10193,10 +9297,10 @@ int main(int argc, char** argv) {
                         nav.light_vis().cells.data(),
                         nav.light_vis().cells.size(),
                         static_cast<std::uint32_t>(nav.light_gen()));
-                    g_lightVisTableGen = nav.light_table_baked_tag();
+                    g_lightBridge.lightVisTableGen = nav.light_table_baked_tag();
                     light_log("[slots] full light bake landed at gen %u — dead "
                               "slots below it are now recyclable\n",
-                              g_lightVisTableGen);
+                              g_lightBridge.lightVisTableGen);
                     g_frameMark.lightSwapMs = carve_ms_since(ctSw);
                     std::fprintf(stderr,
                                  "[carve] light_swap upload %.2f ms (gen %llu)\n",
@@ -10222,7 +9326,9 @@ int main(int argc, char** argv) {
                     }
                 }
                 const auto ctLg = std::chrono::steady_clock::now();
-                collect_scene_lights(lightGrid, camMat.eye, currentTimeSec, reg, activeLayer);
+                g_lightBridge.collect_scene_lights(lightGrid, camMat.eye,
+                                                   currentTimeSec, reg,
+                                                   activeLayer);
                 {
                     static const bool kPresenceDbg =
                         std::getenv("GIGA_PRESENCE_DBG") != nullptr;
@@ -10230,6 +9336,8 @@ int main(int argc, char** argv) {
                     if (kPresenceDbg && (presenceDbgFrame++ % 120u) == 0u)
                         giga::presence_report();
                 }
+                if (!shotPath)
+                    lightGrid.set_adaptive_shadow_budget(renderer.gpu_frame_ms());
                 lightGrid.update_and_dispatch(cmd);
                 if (g_carveT.carved) g_carveT.lgridMs = carve_ms_since(ctLg);
             }
@@ -10243,15 +9351,16 @@ int main(int argc, char** argv) {
                 static bool fallingWasActive = false;
                 if (propPassNeedsRebuild) {
                     const auto ctPs = std::chrono::steady_clock::now();
-                    merge_ecs_prop_meshes(reg, activeLayer, propPass,
-                                          streamer.antourage_at_layer(registry, activeLayer),
-                                          stack.layer(activeLayer),
-                                          &dripEmitters, &antourageFalling);
+                    particleBridge.merge_ecs_prop_meshes(
+                        reg, activeLayer, propPass,
+                        streamer.antourage_at_layer(registry, activeLayer),
+                        stack.layer(activeLayer), &dripEmitters,
+                        &antourageFalling);
                     const float psMs = carve_ms_since(ctPs);
                     g_carveT.propSkinMs += psMs;
                     g_frameMark.propSkinMs += psMs;
                 } else if (fallingActive || fallingWasActive) {
-                    emit_prop_instances(propPass, &antourageFalling);
+                    particleBridge.emit_prop_instances(propPass, &antourageFalling);
                 }
                 fallingWasActive = fallingActive;
             }
@@ -10866,8 +9975,8 @@ int main(int argc, char** argv) {
         (void)save_run_now(giga::app::AutosaveReason::CleanExit);
     }
     land_armed_autosave();
-    flush_floor_write();
-    flush_light_vis_store();
+    (void)floorIo.flush_floor_write();
+    floorIo.flush_light_vis_store();
 
     hud.destroy();
 
