@@ -109,21 +109,25 @@ static void collide(IntroFx& s, float w, float h) {
     for (const IntroFx::Cell& c : s.cells) physical += c.freed ? 1u : 0u;
     if (physical < 2) return;
 
-    // Диаметр — от ЦЕЛЕВОГО шага решётки: на слотах соседи стоят ровно в
-    // targetPx, больший диаметр расталкивал бы собранную надпись вечно.
+    if (!std::isfinite(w) || !std::isfinite(h) || w < 1.0f || h < 1.0f) return;
     const float D = std::max(3.0f, s.targetPx * 0.92f);
     const float inv = 1.0f / D;
     const float off = 32.0f;
     const int gw = static_cast<int>((w + off * 2.0f) * inv) + 2;
     const int gh = static_cast<int>((h + off * 2.0f) * inv) + 2;
-    if (gw < 1 || gh < 1) return;
-    s.gridHead.assign(static_cast<std::size_t>(gw) * static_cast<std::size_t>(gh), -1);
-    s.gridNext.assign(s.cells.size(), -1);
-    s.hot.assign(s.cells.size(), 0);
+    if (gw < 1 || gh < 1 || gw > 4096 || gh > 4096) return;
+    const std::size_t gridSize =
+        static_cast<std::size_t>(gw) * static_cast<std::size_t>(gh);
+    if (s.gridHead.size() != gridSize) s.gridHead.assign(gridSize, -1);
+    s.gridNext.resize(s.cells.size());
+    s.hot.resize(s.cells.size());
 
     for (std::size_t i = 0; i < s.cells.size(); ++i) {
         const IntroFx::Cell& c = s.cells[i];
-        if (!c.freed) continue;
+        if (!c.freed) {
+            s.hot[i] = 0;
+            continue;
+        }
         const float dx = c.hx - c.x, dy = c.hy - c.y;
         const float own =
             std::sqrt(dx * dx + dy * dy) * (kSpringK / kSpringDamp);
@@ -132,6 +136,10 @@ static void collide(IntroFx& s, float w, float h) {
         s.hot[i] = sp2 > bar * bar ? 1 : 0;
     }
 
+    constexpr std::size_t kMaxTouched = 2048u;
+    std::uint32_t touched[kMaxTouched];
+    std::size_t touchedCount = 0;
+    bool touchedOverflow = false;
     for (std::size_t i = 0; i < s.cells.size(); ++i) {
         if (!s.cells[i].freed) continue;
         const int gx = std::clamp(
@@ -141,6 +149,12 @@ static void collide(IntroFx& s, float w, float h) {
         const std::size_t b =
             static_cast<std::size_t>(gy) * static_cast<std::size_t>(gw) +
             static_cast<std::size_t>(gx);
+        if (s.gridHead[b] == -1) {
+            if (touchedCount < kMaxTouched)
+                touched[touchedCount++] = static_cast<std::uint32_t>(b);
+            else
+                touchedOverflow = true;
+        }
         s.gridNext[i] = s.gridHead[b];
         s.gridHead[b] = static_cast<int>(i);
     }
@@ -162,7 +176,7 @@ static void collide(IntroFx& s, float w, float h) {
                                             static_cast<std::size_t>(gw) +
                                         static_cast<std::size_t>(nx)];
                      j >= 0; j = s.gridNext[static_cast<std::size_t>(j)]) {
-                    if (j <= static_cast<int>(i)) continue;  // пара один раз
+                    if (j <= static_cast<int>(i)) continue;
                     if (!s.hot[i] && !s.hot[static_cast<std::size_t>(j)])
                         continue;
                     IntroFx::Cell& b = s.cells[static_cast<std::size_t>(j)];
@@ -176,7 +190,7 @@ static void collide(IntroFx& s, float w, float h) {
                     b.x -= nX * push; b.y -= nY * push;
                     const float vn =
                         (a.vx - b.vx) * nX + (a.vy - b.vy) * nY;
-                    if (vn >= 0.0f) continue;  // уже разлетаются
+                    if (vn >= 0.0f) continue;
                     const float imp = -(1.0f + kCellBounce) * vn * 0.5f;
                     a.vx += nX * imp; a.vy += nY * imp;
                     b.vx -= nX * imp; b.vy -= nY * imp;
@@ -184,6 +198,12 @@ static void collide(IntroFx& s, float w, float h) {
                 }
             }
         }
+    }
+    if (touchedOverflow) {
+        std::fill(s.gridHead.begin(), s.gridHead.end(), -1);
+    } else {
+        for (std::size_t k = 0; k < touchedCount; ++k)
+            s.gridHead[touched[k]] = -1;
     }
 }
 
@@ -274,6 +294,7 @@ void IntroFx::build_logo(float w, float h) {
     const float botY = topY + rowH + cellPx * 3.0f;
 
     std::vector<ImVec2> slots;
+    slots.reserve(static_cast<std::size_t>(12 * 35 * kSuper * kSuper));
     layout_word(kTenevik, 7, cellPx, w * 0.5f - topCells * cellPx * 0.5f,
                 topY, slots);
     const std::size_t topCount = slots.size();
@@ -296,15 +317,18 @@ void IntroFx::build_logo(float w, float h) {
         cells.push_back(c);
     }
 
+    tape.reserve(static_cast<std::size_t>(kScatterSteps) * cells.size() * 2u);
     for (int i = 0; i < kScatterSteps; ++i) step_scatter(*this, w, h);
-    const std::int16_t* row = &tape[static_cast<std::size_t>(tapeSteps - 1) *
-                                    cells.size() * 2];
-    for (std::size_t i = 0; i < cells.size(); ++i) {
-        cells[i].x = static_cast<float>(row[i * 2 + 0]);
-        cells[i].y = static_cast<float>(row[i * 2 + 1]);
-        cells[i].vx = cells[i].vy = 0.0f;
-        cells[i].freed = 0;
-        cells[i].cur = static_cast<float>(tapeSteps - 1);
+    if (!cells.empty() && tapeSteps > 0) {
+        const std::int16_t* row = &tape[static_cast<std::size_t>(tapeSteps - 1) *
+                                        cells.size() * 2u];
+        for (std::size_t i = 0; i < cells.size(); ++i) {
+            cells[i].x = static_cast<float>(row[i * 2 + 0]);
+            cells[i].y = static_cast<float>(row[i * 2 + 1]);
+            cells[i].vx = cells[i].vy = 0.0f;
+            cells[i].freed = 0;
+            cells[i].cur = static_cast<float>(tapeSteps - 1);
+        }
     }
     stubborn = 0.0f;
     phaseTime = 0.0f;
@@ -322,10 +346,12 @@ void IntroFx::retarget_title(float w, float h) {
     targetPx = cellPx;
 
     std::vector<ImVec2> slots;
+    slots.reserve(static_cast<std::size_t>(10 * 35 * kSuper * kSuper));
     layout_word(kTitle, 10, cellPx, w * 0.5f - titleCells * cellPx * 0.5f,
                 h * 0.13f, slots);
 
     const std::size_t n = slots.size();
+    if (cells.size() < n) cells.reserve(n);
     for (std::size_t i = 0; i < cells.size(); ++i) {
         Cell& c = cells[i];
         c.freed = 1;  // все — в физику: пересборка едет пружинами, не лентой
@@ -422,25 +448,29 @@ bool IntroFx::step_draw(ImDrawList* dl, float w, float h, float dt) {
             onTape = true;  // пауза: глаз должен прочитать хаос как хаос
         } else {
             const std::size_t n = cells.size();
+            const bool tapeValid =
+                tapeSteps > 0 &&
+                tape.size() >= static_cast<std::size_t>(tapeSteps) * n * 2u;
+            const int maxFrame = tapeSteps - 1;
             for (std::size_t i = 0; i < n; ++i) {
                 Cell& c = cells[i];
                 if (c.freed) continue;
                 c.cur -= kRewindRate * c.rate;
-                if (c.cur <= 0.0f) {
+                if (c.cur <= 0.0f || !tapeValid) {
                     c.cur = 0.0f;
                     c.x = c.hx; c.y = c.hy;
                     c.vx = c.vy = 0.0f;
-                    c.freed = 1;  // доехала: дальше физика, её можно сбить
+                    c.freed = 1;
                     continue;
                 }
                 onTape = true;
-                const int f0 = static_cast<int>(c.cur);
-                const int f1 = std::min(tapeSteps - 1, f0 + 1);
-                const float t = c.cur - static_cast<float>(f0);
+                const int f0 = std::clamp(static_cast<int>(c.cur), 0, maxFrame);
+                const int f1 = std::min(maxFrame, f0 + 1);
+                const float t = std::clamp(c.cur - static_cast<float>(f0), 0.0f, 1.0f);
                 const std::int16_t* a =
-                    &tape[static_cast<std::size_t>(f0) * n * 2];
+                    &tape[static_cast<std::size_t>(f0) * n * 2u];
                 const std::int16_t* b =
-                    &tape[static_cast<std::size_t>(f1) * n * 2];
+                    &tape[static_cast<std::size_t>(f1) * n * 2u];
                 c.x = static_cast<float>(a[i * 2 + 0]) * (1.0f - t) +
                       static_cast<float>(b[i * 2 + 0]) * t;
                 c.y = static_cast<float>(a[i * 2 + 1]) * (1.0f - t) +

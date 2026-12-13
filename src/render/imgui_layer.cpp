@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <string>
 #include <system_error>
+#include <vector>
 
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
@@ -17,9 +18,15 @@
 
 namespace giga::gpu {
 
+namespace {
+std::vector<ImWchar> g_glyphRanges;
+}
+
 bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
                       VkRenderPass renderPass, std::uint32_t imageCount) {
-    dev_ = &dev;
+    if (dev.device == VK_NULL_HANDLE || !window || renderPass == VK_NULL_HANDLE)
+        return false;
+    if (ready_ || pool_ != VK_NULL_HANDLE) destroy();
 
     VkDescriptorPoolSize sizes[] = {
         {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 64},
@@ -31,6 +38,7 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
     pci.poolSizeCount = 1;
     pci.pPoolSizes = sizes;
     VK_TRY(vkCreateDescriptorPool(dev.device, &pci, nullptr, &pool_));
+    dev_ = &dev;
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -109,7 +117,7 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
         c[ImGuiCol_ModalWindowDimBg] = crt::kModalDimBg;
     }
     ImGuiIO& io = ImGui::GetIO();
-    io.IniFilename = nullptr; // no imgui.ini side effects for a debug HUD
+    io.IniFilename = nullptr;
 
     {
         // Не голый GetGlyphRangesCyrillic: в нём нет знаков препинания, ₽, Latin-Ext и рамок.
@@ -127,17 +135,27 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
             0
         };
         builder.AddRanges(kExtraRanges);
-        static ImVector<ImWchar> glyphRanges;
-        glyphRanges.clear();
-        builder.BuildRanges(&glyphRanges);
+        ImVector<ImWchar> builtRanges;
+        builder.BuildRanges(&builtRanges);
+        g_glyphRanges.assign(builtRanges.Data, builtRanges.Data + builtRanges.Size);
+        auto make_crt_font_cfg = []() {
+            ImFontConfig cfg{};
+            cfg.OversampleH = 2;
+            cfg.OversampleV = 2;
+            cfg.PixelSnapH = true;
+            return cfg;
+        };
         bool fontLoaded = false;
         auto try_load_font_utf8 = [&](const std::string& utf8Path) -> bool {
             std::FILE* fp = fopen_utf8(utf8Path, "rb");
             if (!fp) return false;
-            std::fseek(fp, 0, SEEK_END);
+            if (std::fseek(fp, 0, SEEK_END) != 0) {
+                std::fclose(fp);
+                return false;
+            }
             const long sz = std::ftell(fp);
-            std::fseek(fp, 0, SEEK_SET);
-            if (sz <= 0 || sz > 32 * 1024 * 1024) {
+            if (std::fseek(fp, 0, SEEK_SET) != 0 || sz <= 100 ||
+                sz > 32 * 1024 * 1024) {
                 std::fclose(fp);
                 return false;
             }
@@ -153,11 +171,11 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
                 ImGui::MemFree(buf);
                 return false;
             }
-            ImFontConfig cfg{};
+            ImFontConfig cfg = make_crt_font_cfg();
             cfg.FontDataOwnedByAtlas = true;
             return io.Fonts->AddFontFromMemoryTTF(
                        buf, static_cast<int>(sz), 15.0f, &cfg,
-                       glyphRanges.Data) != nullptr;
+                       g_glyphRanges.data()) != nullptr;
         };
         if (const char* base = SDL_GetBasePath(); base && *base != '\0') {
             std::string root(base);
@@ -202,10 +220,12 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
             "/usr/share/fonts/liberation/LiberationMono-Regular.ttf",
         };
         if (!fontLoaded) {
+            ImFontConfig cfg = make_crt_font_cfg();
             for (const char* path : candidates) {
                 std::error_code ec;
                 if (std::filesystem::exists(path, ec)) {
-                    if (io.Fonts->AddFontFromFileTTF(path, 15.0f, nullptr, glyphRanges.Data)) {
+                    if (io.Fonts->AddFontFromFileTTF(path, 15.0f, &cfg,
+                                                     g_glyphRanges.data())) {
                         fontLoaded = true;
                         break;
                     }
@@ -248,6 +268,7 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
 }
 
 bool ImGuiLayer::process_event(const SDL_Event& e) {
+    if (!ready_) return false;
     return ImGui_ImplSDL3_ProcessEvent(&e);
 }
 
@@ -268,16 +289,18 @@ void ImGuiLayer::render(VkCommandBuffer cmd) {
 void ImGuiLayer::destroy() {
     if (!dev_) return;
     if (ready_) {
-        vkDeviceWaitIdle(dev_->device);
+        if (dev_->device != VK_NULL_HANDLE) vkDeviceWaitIdle(dev_->device);
         ImGui_ImplVulkan_Shutdown();
         ImGui_ImplSDL3_Shutdown();
         ImGui::DestroyContext();
         ready_ = false;
     }
-    if (pool_) {
-        vkDestroyDescriptorPool(dev_->device, pool_, nullptr);
+    if (pool_ != VK_NULL_HANDLE) {
+        if (dev_->device != VK_NULL_HANDLE)
+            vkDestroyDescriptorPool(dev_->device, pool_, nullptr);
         pool_ = VK_NULL_HANDLE;
     }
+    g_glyphRanges.clear();
     dev_ = nullptr;
 }
 

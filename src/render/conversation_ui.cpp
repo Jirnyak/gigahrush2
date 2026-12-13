@@ -3,12 +3,31 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 
 #include <imgui.h>
 
 namespace giga {
 
 namespace {
+std::size_t utf8_clamp_len(const char* s, std::size_t maxBytes) {
+    const std::size_t rawLen = std::strlen(s);
+    if (rawLen <= maxBytes) return rawLen;
+    std::size_t len = maxBytes;
+    if (len == 0) return 0;
+    const unsigned char last = static_cast<unsigned char>(s[len - 1]);
+    if ((last & 0x80u) == 0u) return len;
+    if ((last & 0xC0u) == 0xC0u) return len - 1;
+    std::size_t i = len - 1;
+    while (i > 0 && (static_cast<unsigned char>(s[i]) & 0xC0u) == 0x80u) --i;
+    const unsigned char lead = static_cast<unsigned char>(s[i]);
+    std::size_t need = 0;
+    if ((lead & 0xE0u) == 0xC0u) need = 2;
+    else if ((lead & 0xF0u) == 0xE0u) need = 3;
+    else if ((lead & 0xF8u) == 0xF0u) need = 4;
+    return (need > 0 && len - i == need) ? len : i;
+}
+
 bool crt_button(const char* label, const ImVec4& accent,
                 const ImVec2& size = ImVec2(0.0f, 0.0f)) {
     ImGui::PushStyleColor(ImGuiCol_Border, accent);
@@ -28,8 +47,8 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
         req.wantClose = true;
         return req;
     }
-    if (st.sel >= static_cast<int>(n)) st.sel = static_cast<int>(n) - 1;
     if (st.sel < 0) st.sel = 0;
+    if (static_cast<std::size_t>(st.sel) >= n) st.sel = static_cast<int>(n - 1);
 
     const ImGuiViewport* vp = ImGui::GetMainViewport();
     const float winW =
@@ -69,7 +88,11 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
         char optBuf[512];
         const char* displayText = optText;
         if (options[i].marked) {
-            std::snprintf(optBuf, sizeof optBuf, "%s !", optText);
+            const std::size_t take = utf8_clamp_len(optText, sizeof(optBuf) - 3u);
+            std::memcpy(optBuf, optText, take);
+            optBuf[take] = ' ';
+            optBuf[take + 1] = '!';
+            optBuf[take + 2] = '\0';
             displayText = optBuf;
         }
         const float textH =
@@ -113,6 +136,9 @@ TellerUiRequest teller_ui_draw(std::int64_t banked, std::int64_t cash,
                                    vp->WorkPos.y + vp->WorkSize.y * 0.6f),
                             ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(winW, 0.0f), ImGuiCond_Always);
+    ImGui::SetNextWindowSizeConstraints(
+        ImVec2(winW, 0.0f),
+        ImVec2(winW, std::max(200.0f, vp->WorkSize.y - 32.0f)));
     ImGui::Begin("##teller", nullptr,
                  ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                      ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |

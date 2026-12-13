@@ -44,7 +44,10 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
     CraftUiRequest req;
     if (!p_open || !*p_open) return req;
 
-    ImGui::SetNextWindowSize(ImVec2(820, 560), ImGuiCond_FirstUseEver);
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    const float initW = std::min(820.0f, std::max(320.0f, vp->WorkSize.x - 32.0f));
+    const float initH = std::min(560.0f, std::max(260.0f, vp->WorkSize.y - 32.0f));
+    ImGui::SetNextWindowSize(ImVec2(initW, initH), ImGuiCond_FirstUseEver);
     if (!ImGui::Begin("ВЕРСТАК И СБОРКА", p_open)) {
         ImGui::End();
         return req;
@@ -72,8 +75,8 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
     if (ImGui::BeginTabBar("CraftingTabs")) {
         if (ImGui::BeginTabItem("Сборка")) {
             const float availW = ImGui::GetContentRegionAvail().x;
-            const float leftW =
-                std::clamp(availW * 0.42f, std::min(220.0f, availW * 0.45f), 360.0f);
+            const float minLeft = std::min(220.0f, std::max(80.0f, availW * 0.45f));
+            const float leftW = std::clamp(availW * 0.42f, minLeft, std::max(minLeft, 360.0f));
             ImGui::BeginChild("RecipeListPane", ImVec2(leftW, 0), true);
             ImGui::SetNextItemWidth(-FLT_MIN);
             ImGui::InputTextWithHint("##filter", "Поиск схемы...", recipeFilter, sizeof(recipeFilter));
@@ -139,7 +142,7 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                 if (shown == 0) {
                     ImGui::TableNextRow();
                     ImGui::TableSetColumnIndex(0);
-                    ImGui::TextDisabled(showOnlyKnown ? "Изученных схем нет" : "Схемы не найдены");
+                    ImGui::TextDisabled("%s", showOnlyKnown ? "Изученных схем нет" : "Схемы не найдены");
                 }
                 ImGui::EndTable();
             }
@@ -148,8 +151,13 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
             ImGui::SameLine();
 
             ImGui::BeginChild("RecipeDetailPane", ImVec2(0, 0), true);
-            if (selectedRecipeId >= 1 && selectedRecipeId <= static_cast<int>(game::kCraftRecipeCount)) {
-                const game::ItemId id = game::item_of_row(static_cast<std::uint32_t>(selectedRecipeId));
+            const game::ItemId selId =
+                (selectedRecipeId >= 1 &&
+                 selectedRecipeId <= static_cast<int>(game::kCraftRecipeCount))
+                    ? game::item_of_row(static_cast<std::uint32_t>(selectedRecipeId))
+                    : game::kInvalidItem;
+            if (game::item_valid(selId)) {
+                const game::ItemId id = selId;
                 const game::CraftRecipe& rec = game::craft_recipe(id);
                 const char* itemName = game::item_name(id);
                 const bool known = game::craft_known(crafting, id);
@@ -207,7 +215,8 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                 ImGui::PushItemWidth(std::min(180.0f, std::max(80.0f, detailW - 104.0f)));
                 ImGui::SliderInt("Количество", &craftQty, 1, 10);
                 ImGui::PopItemWidth();
-                qty = std::clamp(craftQty, 1, 10);
+                craftQty = std::clamp(craftQty, 1, 10);
+                qty = craftQty;
 
                 game::CraftFail batchResult = checkResult;
                 if (batchResult == game::CraftFail::None && qty > 1) {
@@ -233,7 +242,8 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                 const bool canCraft = (batchResult == game::CraftFail::None);
                 if (!canCraft) ImGui::BeginDisabled();
 
-                if (ImGui::Button("Собрать", ImVec2(160, 32)) &&
+                if (ImGui::Button("Собрать",
+                                  ImVec2(std::min(160.0f, std::max(96.0f, detailW)), 32.0f)) &&
                     req.kind == CraftUiRequest::Kind::None) {
                     req.kind = CraftUiRequest::Kind::Craft;
                     req.recipeId = game::item_row(id);

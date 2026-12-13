@@ -39,6 +39,26 @@ struct ConsoleUiRefs {
     int* histPos;
 };
 
+std::size_t utf8_trim_incomplete(char* s, std::size_t len) {
+    if (len == 0) return 0;
+    const unsigned char last = static_cast<unsigned char>(s[len - 1]);
+    if ((last & 0x80u) == 0u) return len;
+    if ((last & 0xC0u) == 0xC0u) {
+        s[len - 1] = '\0';
+        return len - 1;
+    }
+    std::size_t i = len - 1;
+    while (i > 0 && (static_cast<unsigned char>(s[i]) & 0xC0u) == 0x80u) --i;
+    const unsigned char lead = static_cast<unsigned char>(s[i]);
+    std::size_t need = 0;
+    if ((lead & 0xE0u) == 0xC0u) need = 2;
+    else if ((lead & 0xF0u) == 0xE0u) need = 3;
+    else if ((lead & 0xF8u) == 0xF0u) need = 4;
+    if (need > 0 && len - i == need) return len;
+    s[i] = '\0';
+    return i;
+}
+
 int ConsoleInputCallback(ImGuiInputTextCallbackData* data) {
     ConsoleUiRefs& ui = *static_cast<ConsoleUiRefs*>(data->UserData);
     if (data->EventFlag == ImGuiInputTextFlags_CallbackCharFilter)
@@ -53,27 +73,37 @@ int ConsoleInputCallback(ImGuiInputTextCallbackData* data) {
             --ws;
         char lcp[128];
         std::snprintf(lcp, sizeof lcp, "%s", cands[0]);
+        std::size_t lcpLen = utf8_trim_incomplete(lcp, std::strlen(lcp));
         for (std::uint32_t i = 1; i < count; ++i) {
             if (!cands[i]) continue;
             std::size_t j = 0;
-            while (lcp[j] && cands[i][j] == lcp[j]) ++j;
+            while (j < lcpLen && cands[i][j] == lcp[j]) ++j;
             lcp[j] = '\0';
+            lcpLen = utf8_trim_incomplete(lcp, j);
         }
         data->DeleteChars(ws, data->BufTextLen - ws);
         data->InsertChars(ws, lcp);
         if (count == 1 && lcp[0] != '\0') {
-            const int wordEnd = ws + static_cast<int>(std::strlen(lcp));
-            data->InsertChars(wordEnd, " ");
-            data->CursorPos = wordEnd + 1;
+            data->InsertChars(data->BufTextLen, " ");
+            data->CursorPos = data->BufTextLen;
         }
         if (count > 1) {
-            std::string listed;
-            for (std::uint32_t i = 0; i < count; ++i) {
+            char listed[1024];
+            std::size_t pos = 0;
+            listed[0] = '\0';
+            for (std::uint32_t i = 0; i < count && pos + 2 < sizeof(listed); ++i) {
                 if (!cands[i]) continue;
-                listed += cands[i];
-                listed += ' ';
+                const int w = std::snprintf(listed + pos, sizeof(listed) - pos,
+                                            "%s ", cands[i]);
+                if (w <= 0) break;
+                const std::size_t step = static_cast<std::size_t>(w);
+                if (step >= sizeof(listed) - pos) {
+                    pos = utf8_trim_incomplete(listed, sizeof(listed) - 1u);
+                    break;
+                }
+                pos += step;
             }
-            push_capped(*ui.log, std::move(listed), kMaxConsoleLog);
+            push_capped(*ui.log, std::string(listed, pos), kMaxConsoleLog);
         }
         return 0;
     }
@@ -109,6 +139,7 @@ void draw_console_ui(bool* p_open,
 {
     if (!p_open || !*p_open || !inputBuf || inputCap == 0) return;
     const ImGuiIO& io = ImGui::GetIO();
+    if (io.DisplaySize.x <= 0.0f || io.DisplaySize.y <= 0.0f) return;
     ImGui::SetNextWindowPos(ImVec2(0, 0));
     ImGui::SetNextWindowSize(ImVec2(io.DisplaySize.x, io.DisplaySize.y * 0.45f));
     if (!ImGui::Begin("КОНСОЛЬ", p_open,
@@ -124,11 +155,19 @@ void draw_console_ui(bool* p_open,
     if (log.empty()) {
         ImGui::TextDisabled("Служебная консоль. Введите help — список команд, Tab — дополнение.");
     } else {
-        for (const std::string& s : log) {
-            if (s.size() >= 2 && s[0] == '>' && s[1] == ' ')
-                ImGui::TextColored(crt::kAmber, "%s", s.c_str());
-            else
-                ImGui::TextUnformatted(s.c_str());
+        ImGuiListClipper clipper;
+        clipper.Begin(static_cast<int>(log.size()));
+        while (clipper.Step()) {
+            for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i) {
+                const std::string& s = log[static_cast<std::size_t>(i)];
+                if (s.size() >= 2 && s[0] == '>' && s[1] == ' ') {
+                    ImGui::PushStyleColor(ImGuiCol_Text, crt::kAmber);
+                    ImGui::TextUnformatted(s.data(), s.data() + s.size());
+                    ImGui::PopStyleColor();
+                } else {
+                    ImGui::TextUnformatted(s.data(), s.data() + s.size());
+                }
+            }
         }
     }
     if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 1.0f)
@@ -151,8 +190,11 @@ void draw_console_ui(bool* p_open,
                                  inputBuf, inputCap, flags,
                                  ConsoleInputCallback, &ui)) {
         if (inputBuf[0]) {
-            push_capped(log, std::string("> ") + inputBuf, kMaxConsoleLog);
-            char outMsg[1024];
+            char cmdEcho[512];
+            std::snprintf(cmdEcho, sizeof cmdEcho, "> %s", inputBuf);
+            const std::size_t echoLen = utf8_trim_incomplete(cmdEcho, std::strlen(cmdEcho));
+            push_capped(log, std::string(cmdEcho, echoLen), kMaxConsoleLog);
+            char outMsg[1024] = {};
             con.exec(ctx, inputBuf, outMsg, sizeof outMsg);
             if (outMsg[0]) push_capped(log, outMsg, kMaxConsoleLog);
             if (is_help_line(inputBuf)) {
@@ -160,7 +202,10 @@ void draw_console_ui(bool* p_open,
                     const game::ConsoleCommand& c = con.at(i);
                     const char* usage = c.usage ? c.usage : "";
                     const char* help = c.help ? c.help : "";
-                    push_capped(log, std::string("  ") + usage + " — " + help, kMaxConsoleLog);
+                    char helpLine[512];
+                    std::snprintf(helpLine, sizeof helpLine, "  %s — %s", usage, help);
+                    const std::size_t hl = utf8_trim_incomplete(helpLine, std::strlen(helpLine));
+                    push_capped(log, std::string(helpLine, hl), kMaxConsoleLog);
                 }
             }
             push_capped(history, inputBuf, kMaxConsoleHistory);

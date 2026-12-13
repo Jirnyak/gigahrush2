@@ -53,9 +53,11 @@ void draw_item_glyph(ImDrawList* dl, ImVec2 a, ImVec2 b, ItemId id,
             dl->AddLine(px(0.25f, 0.5f), px(0.75f, 0.5f), col, t * 2.0f);
             break;
         case game::ItemCategory::Ammo:
-            for (int i = 0; i < 3; ++i)
-                dl->AddRectFilled(px(0.3f + 0.15f * i, 0.35f),
-                                  px(0.38f + 0.15f * i, 0.75f), col);
+            for (int i = 0; i < 3; ++i) {
+                const float fi = static_cast<float>(i);
+                dl->AddRectFilled(px(0.3f + 0.15f * fi, 0.35f),
+                                  px(0.38f + 0.15f * fi, 0.75f), col);
+            }
             break;
         case game::ItemCategory::Tool:
             dl->AddLine(px(0.3f, 0.7f), px(0.7f, 0.3f), col, t * 2.0f);
@@ -68,9 +70,11 @@ void draw_item_glyph(ImDrawList* dl, ImVec2 a, ImVec2 b, ItemId id,
             break;
         case game::ItemCategory::Note:
             dl->AddRect(px(0.3f, 0.2f), px(0.7f, 0.8f), col, 0.0f, 0, t);
-            for (int i = 0; i < 3; ++i)
-                dl->AddLine(px(0.36f, 0.35f + 0.14f * i),
-                            px(0.64f, 0.35f + 0.14f * i), col, t * 0.7f);
+            for (int i = 0; i < 3; ++i) {
+                const float fi = static_cast<float>(i);
+                dl->AddLine(px(0.36f, 0.35f + 0.14f * fi),
+                            px(0.64f, 0.35f + 0.14f * fi), col, t * 0.7f);
+            }
             break;
         default: {  // Misc — коробка с hash-акцентом, чтобы хлам различался
             dl->AddRect(px(0.28f, 0.32f), px(0.72f, 0.76f), col, 0.0f, 0, t);
@@ -84,10 +88,13 @@ void draw_item_glyph(ImDrawList* dl, ImVec2 a, ImVec2 b, ItemId id,
     dl->AddLine(px(m1, 0.88f), px(m1 + 0.08f, 0.88f), col, t * 0.7f);
 }
 
-// Строка «что это бьёт/держит» карточки — из таблиц, ничего в UI не хранится.
 void card_combat_line(ItemId id, char* out, std::size_t cap) {
+    if (!out || cap == 0) return;
+    if (!game::item_valid(id)) {
+        out[0] = '\0';
+        return;
+    }
     if (const game::MeleeDef* m = game::melee_for_item(id)) {
-        // reachMm — метры × 1000 ([weapon_table.h], таблица в СИ).
         std::snprintf(out, cap, "урон %u | замах %u мс | достаёт %.1f м",
                       m->dmg, m->cooldownMs,
                       static_cast<double>(m->reachMm) / 1000.0);
@@ -103,15 +110,23 @@ void card_combat_line(ItemId id, char* out, std::size_t cap) {
     for (std::size_t c = 0; c < game::kItemResistChannels; ++c)
         rsum += d.resist[c];
     if (rsum > 0) {
-        int n = std::snprintf(out, cap, "резисты");
-        for (std::size_t c = 0; c < game::kItemResistChannels && n > 0 &&
-                                static_cast<std::size_t>(n) < cap;
-             ++c)
-            n += std::snprintf(out + n, cap - static_cast<std::size_t>(n),
-                               c == 0 ? " %d" : "/%d", d.resist[c]);
+        const int head = std::snprintf(out, cap, "резисты");
+        if (head <= 0) {
+            out[0] = '\0';
+            return;
+        }
+        std::size_t pos = static_cast<std::size_t>(head);
+        for (std::size_t c = 0; c < game::kItemResistChannels && pos + 1 < cap; ++c) {
+            const int w = std::snprintf(out + pos, cap - pos,
+                                        c == 0 ? " %d" : "/%d", d.resist[c]);
+            if (w <= 0) break;
+            const std::size_t step = static_cast<std::size_t>(w);
+            if (step >= cap - pos) break;
+            pos += step;
+        }
         return;
     }
-    out[0] = 0;
+    out[0] = '\0';
 }
 
 } // namespace
@@ -142,11 +157,11 @@ void draw_cells(ImDrawList* dl, ImVec2 g0, float cell, const ItemSlot* slots,
             dl->AddRect(ImVec2(a.x - 1, a.y - 1), ImVec2(b.x + 1, b.y + 1),
                         crt::kAmberU32, 0.0f, 0, 2.0f);
 
-        // Мышь: клик выбирает клетку И перетягивает фокус на её сторону.
         ImGui::SetCursorScreenPos(a);
         char bid[24];
         std::snprintf(bid, sizeof bid, "##%s%d", idPrefix, i);
-        if (ImGui::InvisibleButton(bid, ImVec2(cell - 3.0f, cell - 3.0f))) {
+        const float btnSide = std::max(1.0f, cell - 3.0f);
+        if (ImGui::InvisibleButton(bid, ImVec2(btnSide, btnSide))) {
             *sel = i;
             *clickedFocus = true;
         }
@@ -217,6 +232,8 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
     if (!twoSided) st.focusOther = false;
     if (twoSided && ImGui::IsKeyPressed(ImGuiKey_Tab, false))
         st.focusOther = !st.focusOther;
+    st.sel = std::clamp(st.sel, 0, kInvSlots - 1);
+    if (twoSided) st.selOther = std::clamp(st.selOther, 0, otherCount - 1);
     if (st.focusOther) {
         move_cursor(&st.selOther, otherCount);
         st.selOther = std::clamp(st.selOther, 0, otherCount - 1);
@@ -244,9 +261,9 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
     const char* title =
         (policy.title && policy.title[0]) ? policy.title : "ИНВЕНТАРЬ";
     ImGui::SetNextWindowPos(
-        ImVec2(vp->WorkPos.x + (vp->WorkSize.x - winW) * 0.5f,
-               vp->WorkPos.y + std::max(8.0f, (vp->WorkSize.y - minWinH) * 0.5f)),
-        ImGuiCond_Always);
+        ImVec2(vp->WorkPos.x + vp->WorkSize.x * 0.5f,
+               vp->WorkPos.y + vp->WorkSize.y * 0.5f),
+        ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(winW, 0.0f), ImGuiCond_Always);
     ImGui::SetNextWindowSizeConstraints(
         ImVec2(winW, minWinH),

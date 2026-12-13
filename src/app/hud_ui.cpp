@@ -51,9 +51,11 @@ void draw_health(const HudContext& c) {
     if (!nr) return;
     const std::int16_t hp = c.pool->hp(nr->id);
     const std::int16_t mx = c.pool->max_hp(nr->id);
-    const float frac = mx > 0 ? static_cast<float>(hp > 0 ? hp : 0) /
-                                    static_cast<float>(mx)
-                              : 0.0f;
+    const float frac = mx > 0
+                           ? std::clamp(static_cast<float>(hp > 0 ? hp : 0) /
+                                            static_cast<float>(mx),
+                                        0.0f, 1.0f)
+                           : 0.0f;
     const ImVec4 barCol = hp <= 0        ? crt::kDanger
                         : frac <= 0.25f ? crt::kAmber
                                         : crt::kPhosphor;
@@ -158,7 +160,7 @@ void draw_hands(const HudContext& c) {
 }
 
 const game::EffectSlots* hud_effects(const HudContext& c) {
-    return c.reg != nullptr && c.reg->valid(c.player)
+    return c.reg != nullptr && c.player != entt::null && c.reg->valid(c.player)
                ? c.reg->try_get<const game::EffectSlots>(c.player)
                : nullptr;
 }
@@ -174,10 +176,11 @@ bool status_live(const HudContext& c) {
 
 void draw_status(const HudContext& c) {
     if (const game::EffectSlots* fx = hud_effects(c)) {
+        constexpr std::uint64_t kHz = static_cast<std::uint64_t>(kSimHz);
         for (std::size_t i = 0; i < game::kEffectCount; ++i) {
             if (c.tick >= fx->until[i]) continue;
-            const std::uint64_t sec =
-                (fx->until[i] - c.tick + kSimHz - 1) / static_cast<std::uint64_t>(kSimHz);
+            const std::uint64_t rem = fx->until[i] - c.tick;
+            const std::uint64_t sec = rem / kHz + (rem % kHz != 0u ? 1u : 0u);
             ImGui::TextColored(crt::kAmber, "%s %lluс", game::kEffectNames[i],
                                static_cast<unsigned long long>(sec));
         }
@@ -202,6 +205,7 @@ bool interact_live(const HudContext& c) {
 }
 
 void draw_interact(const HudContext& c) {
+    if (!c.interactPrompt || !c.interactPrompt[0]) return;
     const float maxW = std::max(200.0f, ImGui::GetIO().DisplaySize.x * 0.55f);
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::min(520.0f, maxW));
     ImGui::TextColored(crt::kAmber, "%s", c.interactPrompt);
@@ -261,7 +265,8 @@ void draw_alerts(const HudContext& c) {
         std::min(520.0f, std::max(200.0f, ImGui::GetIO().DisplaySize.x * 0.6f));
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + maxAlertW);
     if (c.samosbor) {
-        if (const game::SamosborAlarm a = game::samosbor_alarm(*c.samosbor); a.on) {
+        if (const game::SamosborAlarm a = game::samosbor_alarm(*c.samosbor);
+            a.on && a.text && a.text[0]) {
             ImVec4 col = crt::kDanger;
             col.w = 0.55f + 0.45f * a.pulse;
             ImGui::TextColored(col, "%s", a.text);
@@ -277,6 +282,7 @@ bool rumour_live(const HudContext& c) {
 }
 
 void draw_rumour(const HudContext& c) {
+    if (!c.rumourLine || !c.rumourLine[0]) return;
     const float wrapW =
         std::min(420.0f, std::max(180.0f, ImGui::GetIO().DisplaySize.x * 0.42f));
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrapW);
@@ -315,6 +321,7 @@ const char* speech_sit_ru(const char* sit) {
 }
 
 void draw_speech(const HudContext& c) {
+    if (!c.speechLine || !c.speechLine[0]) return;
     const float wrapW =
         std::min(420.0f, std::max(180.0f, ImGui::GetIO().DisplaySize.x * 0.42f));
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrapW);
@@ -343,7 +350,7 @@ HudElement g_elements[] = {
 void begin_slot_window(HudSlot slot) {
     const ImVec2 ds = ImGui::GetIO().DisplaySize;
     constexpr float kPad = 12.0f;
-    ImVec2 pos, pivot;
+    ImVec2 pos{0.0f, 0.0f}, pivot{0.0f, 0.0f};
     const char* id = "";
     switch (slot) {
     case HudSlot::TopLeft:
