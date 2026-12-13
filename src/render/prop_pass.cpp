@@ -13,11 +13,124 @@
 #include <vector>
 
 #include "core/math.h"
+#include "core/wrap.h"
 
 
 namespace giga::gpu {
 
 namespace {
+
+constexpr float    kBrickWorldExtent = 256.0f;
+constexpr float    kBrickSize        = 32.0f;
+constexpr uint32_t kBrickDim         = 8u;
+constexpr uint32_t kBrickCount       = kBrickDim * kBrickDim * kBrickDim;
+constexpr float    kBrickFogSlack    = 0.25f;
+
+struct FrustumPlanes {
+    vec4 planes[6]{};
+};
+
+FrustumPlanes extract_frustum_planes(const mat4& vp) noexcept {
+    const vec4 r0{vp.m[0], vp.m[4], vp.m[8], vp.m[12]};
+    const vec4 r1{vp.m[1], vp.m[5], vp.m[9], vp.m[13]};
+    const vec4 r2{vp.m[2], vp.m[6], vp.m[10], vp.m[14]};
+    const vec4 r3{vp.m[3], vp.m[7], vp.m[11], vp.m[15]};
+    FrustumPlanes out{};
+    out.planes[0] = {r3.x + r0.x, r3.y + r0.y, r3.z + r0.z, r3.w + r0.w};
+    out.planes[1] = {r3.x - r0.x, r3.y - r0.y, r3.z - r0.z, r3.w - r0.w};
+    out.planes[2] = {r3.x + r1.x, r3.y + r1.y, r3.z + r1.z, r3.w + r1.w};
+    out.planes[3] = {r3.x - r1.x, r3.y - r1.y, r3.z - r1.z, r3.w - r1.w};
+    out.planes[4] = r2;
+    out.planes[5] = {r3.x - r2.x, r3.y - r2.y, r3.z - r2.z, r3.w - r2.w};
+    for (vec4& p : out.planes) {
+        const float len = std::sqrt(p.x * p.x + p.y * p.y + p.z * p.z);
+        if (len > 0.0f) {
+            const float inv = 1.0f / len;
+            p.x *= inv;
+            p.y *= inv;
+            p.z *= inv;
+            p.w *= inv;
+        }
+    }
+    return out;
+}
+
+bool aabb_in_frustum(const vec3& center, const vec3& half,
+                     const FrustumPlanes& frustum) noexcept {
+    for (const vec4& p : frustum.planes) {
+        if (p.x == 0.0f && p.y == 0.0f && p.z == 0.0f) continue;
+        const float radius = half.x * std::fabs(p.x) +
+                             half.y * std::fabs(p.y) +
+                             half.z * std::fabs(p.z);
+        const float dist = p.x * center.x + p.y * center.y + p.z * center.z + p.w;
+        if (!(dist + radius >= 0.0f)) return false;
+    }
+    return true;
+}
+
+float wrap_unit_torus(float v) noexcept {
+    const float w = v - kBrickWorldExtent * std::floor(v * (1.0f / kBrickWorldExtent));
+    return (w >= 0.0f && w < kBrickWorldExtent) ? w : 0.0f;
+}
+
+uint32_t brick_morton_index(const vec3& pos) noexcept {
+    constexpr uint32_t kSpread[8] = {0u, 1u, 8u, 9u, 64u, 65u, 72u, 73u};
+    auto coord = [](float v) noexcept -> uint32_t {
+        if (!std::isfinite(v)) return 0u;
+        const int idx = static_cast<int>(wrap_unit_torus(v) * (1.0f / kBrickSize));
+        return static_cast<uint32_t>(std::clamp(idx, 0, static_cast<int>(kBrickDim) - 1));
+    };
+    const uint32_t bx = coord(pos.x);
+    const uint32_t by = coord(pos.y);
+    const uint32_t bz = coord(pos.z);
+    return kSpread[bx] | (kSpread[by] << 1u) | (kSpread[bz] << 2u);
+}
+
+bool instance_finite_and_unit(const PropInstance& inst) noexcept {
+    const float sum = std::fabs(inst.origin.x) + std::fabs(inst.origin.y) + std::fabs(inst.origin.z) +
+                      std::fabs(inst.scale.x) + std::fabs(inst.scale.y) + std::fabs(inst.scale.z) +
+                      std::fabs(inst.rot.x) + std::fabs(inst.rot.y) + std::fabs(inst.rot.z) + std::fabs(inst.rot.w);
+    if (!std::isfinite(sum)) return false;
+    const float q2 = inst.rot.x * inst.rot.x + inst.rot.y * inst.rot.y +
+                     inst.rot.z * inst.rot.z + inst.rot.w * inst.rot.w;
+    return q2 <= 1e-6f || std::fabs(q2 - 1.0f) <= 0.05f;
+}
+
+bool brick_visible_fog(const vec3& center, const vec3& half, bool alwaysVisible,
+                       const vec3& camPos, float fogEnd, float period) noexcept {
+    if (alwaysVisible) return true;
+    if (period <= 0.0f || std::fabs(period - kBrickWorldExtent) > 0.5f) return true;
+    if (fogEnd <= 0.0f) return true;
+    const vec3 d = wrap_delta3(camPos, center, period);
+    const float mx = std::max(0.0f, std::fabs(d.x) - half.x);
+    const float my = std::max(0.0f, std::fabs(d.y) - half.y);
+    const float mz = std::max(0.0f, std::fabs(d.z) - half.z);
+    const float lim = fogEnd + kBrickFogSlack;
+    return mx * mx + my * my + mz * mz <= lim * lim;
+}
+
+bool brick_visible(const vec3& center, const vec3& half, bool alwaysVisible,
+                   const vec3& camPos, float fogEnd, float period,
+                   const FrustumPlanes& frustum) noexcept {
+    if (alwaysVisible) return true;
+    if (period <= 0.0f || std::fabs(period - kBrickWorldExtent) > 0.5f) return true;
+    const vec3 d = wrap_delta3(camPos, center, period);
+    const float ax = std::fabs(d.x);
+    const float ay = std::fabs(d.y);
+    const float az = std::fabs(d.z);
+    if (fogEnd > 0.0f) {
+        const float mx = std::max(0.0f, ax - half.x);
+        const float my = std::max(0.0f, ay - half.y);
+        const float mz = std::max(0.0f, az - half.z);
+        const float lim = fogEnd + kBrickFogSlack;
+        if (!(mx * mx + my * my + mz * mz <= lim * lim)) return false;
+    }
+    const float halfPeriod = period * 0.5f;
+    if (ax + half.x >= halfPeriod || ay + half.y >= halfPeriod || az + half.z >= halfPeriod) {
+        return true;
+    }
+    return aabb_in_frustum(camPos + d, half, frustum);
+}
 
 void destroy_tallied_buffer(const VulkanDevice& dev, VulkanBuffer& buf,
                             const char* label) {
@@ -194,6 +307,10 @@ bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
         destroy();
         return false;
     }
+    staticBuiltGen_ = 0u;
+    staticRangesGen_ = 0u;
+    staticUploadedGen_ = {};
+    activeRangeCount_ = {};
 
     std::fprintf(stderr,
                  "[prop] pass ready (%s): %d meshes x %d sets as ranges of one "
@@ -379,6 +496,10 @@ void PropPass::destroy() {
     layout_ = VK_NULL_HANDLE;
     materialTexSet_ = VK_NULL_HANDLE;
     textured_ = false;
+    staticBuiltGen_ = 0u;
+    staticRangesGen_ = 0u;
+    staticUploadedGen_ = {};
+    activeRangeCount_ = {};
     dev_ = nullptr;
 }
 
@@ -402,11 +523,10 @@ void PropPass::add_mesh_instance(std::uint16_t mesh, const PropInstance& inst) {
     }
     cpuInst_[s].push_back(inst);
     ++totalInst_;
+    ++staticGen_;
 }
 
 void PropPass::clear_instances() {
-    // The rebuild may be torn down before a single frame ran compute_ranges();
-    // the totals must not vanish with it.
     if (overflowDropped_ > 0u && !overflowReported_)
         std::fprintf(stderr,
                      "[prop] root cap overflow: dropped %u of %u submitted "
@@ -417,6 +537,8 @@ void PropPass::clear_instances() {
     overflowReported_ = false;
     totalInst_ = 0u;
     for (auto& v : cpuInst_) v.clear();
+    for (auto& b : staticBricks_) b.clear();
+    ++staticGen_;
 }
 
 void PropPass::note_dynamic_overflow(std::uint32_t count) {
@@ -458,33 +580,168 @@ void PropPass::clear_dynamic() {
     for (auto& v : dynInst_) v.clear();
 }
 
+void PropPass::rebuild_static_spatial() {
+    if (staticBuiltGen_ == staticGen_) return;
+    std::array<uint32_t, kBrickCount> counts{};
+    std::array<uint32_t, kBrickCount> cursor{};
+    std::array<uint16_t, kBrickCount> brickMap{};
+
+    for (int s = 0; s < kMeshCount; ++s) {
+        auto& bricks = staticBricks_[s];
+        bricks.clear();
+        auto& list = cpuInst_[s];
+        if (list.empty()) continue;
+
+        const vec3 bc = (meshes_[s].lo + meshes_[s].hi) * 0.5f;
+        const vec3 bh = (meshes_[s].hi - meshes_[s].lo) * 0.5f;
+        counts.fill(0u);
+        for (const auto& inst : list) {
+            ++counts[brick_morton_index(inst.origin)];
+        }
+
+        uint32_t nonEmpty = 0u;
+        for (uint32_t b = 0; b < kBrickCount; ++b) {
+            if (counts[b] != 0u) ++nonEmpty;
+        }
+        bricks.resize(nonEmpty);
+        std::vector<vec3> bMin(nonEmpty, vec3{kBrickWorldExtent, kBrickWorldExtent, kBrickWorldExtent});
+        std::vector<vec3> bMax(nonEmpty, vec3{0.0f, 0.0f, 0.0f});
+        std::vector<float> bPad(nonEmpty, 0.0f);
+
+        uint32_t run = 0u;
+        uint32_t slot = 0u;
+        for (uint32_t b = 0; b < kBrickCount; ++b) {
+            cursor[b] = run;
+            if (counts[b] != 0u) {
+                brickMap[b] = static_cast<uint16_t>(slot);
+                bricks[slot].offset = run;
+                bricks[slot].count  = counts[b];
+                ++slot;
+            }
+            run += counts[b];
+        }
+
+        sortScratch_.resize(list.size());
+        for (const auto& inst : list) {
+            const uint32_t b = brick_morton_index(inst.origin);
+            sortScratch_[cursor[b]++] = inst;
+            const uint32_t bi = brickMap[b];
+            if (!instance_finite_and_unit(inst)) {
+                bricks[bi].alwaysVisible = true;
+                continue;
+            }
+            const vec3 wp{wrap_unit_torus(inst.origin.x),
+                          wrap_unit_torus(inst.origin.y),
+                          wrap_unit_torus(inst.origin.z)};
+            bMin[bi].x = std::min(bMin[bi].x, wp.x);
+            bMin[bi].y = std::min(bMin[bi].y, wp.y);
+            bMin[bi].z = std::min(bMin[bi].z, wp.z);
+            bMax[bi].x = std::max(bMax[bi].x, wp.x);
+            bMax[bi].y = std::max(bMax[bi].y, wp.y);
+            bMax[bi].z = std::max(bMax[bi].z, wp.z);
+            const vec3 sc{inst.scale.x * bc.x, inst.scale.y * bc.y, inst.scale.z * bc.z};
+            const vec3 sh{inst.scale.x * bh.x, inst.scale.y * bh.y, inst.scale.z * bh.z};
+            const float pad = length(sc) + length(sh) + 0.1f;
+            if (pad > bPad[bi]) bPad[bi] = pad;
+        }
+        list.swap(sortScratch_);
+
+        for (uint32_t bi = 0; bi < nonEmpty; ++bi) {
+            if (bricks[bi].alwaysVisible) continue;
+            bricks[bi].center = (bMin[bi] + bMax[bi]) * 0.5f;
+            const vec3 ext = (bMax[bi] - bMin[bi]) * 0.5f;
+            const float pad = bPad[bi];
+            bricks[bi].half = {ext.x + pad, ext.y + pad, ext.z + pad};
+        }
+    }
+    staticBuiltGen_ = staticGen_;
+}
+
+void PropPass::rebuild_dynamic_bounds() {
+    for (int s = 0; s < kMeshCount; ++s) {
+        SpatialBrick& b = dynBounds_[s];
+        b = SpatialBrick{};
+        const auto& list = dynInst_[s];
+        if (list.empty()) continue;
+        b.count = static_cast<uint32_t>(list.size());
+        if (!instance_finite_and_unit(list[0])) {
+            b.alwaysVisible = true;
+            continue;
+        }
+        const vec3 bc = (meshes_[s].lo + meshes_[s].hi) * 0.5f;
+        const vec3 bh = (meshes_[s].hi - meshes_[s].lo) * 0.5f;
+        const vec3 anchor{wrap_unit_torus(list[0].origin.x),
+                          wrap_unit_torus(list[0].origin.y),
+                          wrap_unit_torus(list[0].origin.z)};
+        vec3 dMin{0.0f, 0.0f, 0.0f};
+        vec3 dMax{0.0f, 0.0f, 0.0f};
+        float maxPad = 0.0f;
+        for (const auto& inst : list) {
+            if (!instance_finite_and_unit(inst)) {
+                b.alwaysVisible = true;
+                break;
+            }
+            const vec3 d = wrap_delta3(anchor, inst.origin, kBrickWorldExtent);
+            dMin.x = std::min(dMin.x, d.x);
+            dMin.y = std::min(dMin.y, d.y);
+            dMin.z = std::min(dMin.z, d.z);
+            dMax.x = std::max(dMax.x, d.x);
+            dMax.y = std::max(dMax.y, d.y);
+            dMax.z = std::max(dMax.z, d.z);
+            const vec3 sc{inst.scale.x * bc.x, inst.scale.y * bc.y, inst.scale.z * bc.z};
+            const vec3 sh{inst.scale.x * bh.x, inst.scale.y * bh.y, inst.scale.z * bh.z};
+            const float pad = length(sc) + length(sh) + 0.1f;
+            if (pad > maxPad) maxPad = pad;
+        }
+        if (b.alwaysVisible) continue;
+        const vec3 ext = (dMax - dMin) * 0.5f;
+        if (ext.x >= 64.0f || ext.y >= 64.0f || ext.z >= 64.0f) {
+            b.alwaysVisible = true;
+            continue;
+        }
+        const vec3 mid = (dMin + dMax) * 0.5f;
+        b.center = {wrap_unit_torus(anchor.x + mid.x),
+                    wrap_unit_torus(anchor.y + mid.y),
+                    wrap_unit_torus(anchor.z + mid.z)};
+        b.half = {ext.x + maxPad, ext.y + maxPad, ext.z + maxPad};
+    }
+}
+
 void PropPass::cut_set(MeshSet set,
                        const std::array<std::vector<PropInstance>, kMeshCount>& lists,
-                       uint32_t regionBase) {
+                       uint32_t regionBase,
+                       uint32_t& truncOut) {
     const uint32_t cap = mesh_set_cap(set);
+    const int setIdx = static_cast<int>(set);
+    uint32_t activeN = 0u;
     uint32_t base = 0;
     for (int s = 0; s < kMeshCount; ++s) {
         base = (base + alignInstances_ - 1u) / alignInstances_ * alignInstances_;
         uint32_t n = static_cast<uint32_t>(lists[s].size());
+        if (dev_ != nullptr && (!meshes_[s].valid() || meshes_[s].indexCount == 0u)) {
+            n = 0u;
+        }
         if (base > cap) base = cap;
         const uint32_t avail = cap - base;
         if (n > avail) {
             const uint32_t dropped = n - avail;
-            rangeTruncated_ += dropped;
+            truncOut += dropped;
             if (!rangeTruncWarned_) {
                 rangeTruncWarned_ = true;
                 std::fprintf(stderr,
                              "[prop] set %d mesh %d range truncated %u -> %u by "
                              "alignment padding at the article cap (%u)\n",
-                             static_cast<int>(set), s, n, avail, cap);
+                             setIdx, s, n, avail, cap);
             }
             n = avail;
         }
         const int r = mesh_range(set, s);
         rangeBase_[r]  = regionBase + base;
         rangeCount_[r] = n;
+        if (n > 0u) activeRanges_[setIdx][activeN++] = static_cast<uint16_t>(s);
         base += n;
     }
+    activeRangeCount_[setIdx] = activeN;
 }
 
 void PropPass::compute_ranges() {
@@ -504,9 +761,14 @@ void PropPass::compute_ranges() {
                      dynOverflowDropped_, dynTotal_ + dynOverflowDropped_,
                      kMaxBodies);
     }
-    rangeTruncated_ = 0u;
-    cut_set(MeshSet::Static, cpuInst_, 0u);
-    cut_set(MeshSet::Dynamic, dynInst_, kRootPropInstances);
+    if (staticRangesGen_ != staticGen_) {
+        staticRangeTruncated_ = 0u;
+        cut_set(MeshSet::Static, cpuInst_, 0u, staticRangeTruncated_);
+        staticRangesGen_ = staticGen_;
+    }
+    dynRangeTruncated_ = 0u;
+    cut_set(MeshSet::Dynamic, dynInst_, kRootPropInstances, dynRangeTruncated_);
+    rangeTruncated_ = staticRangeTruncated_ + dynRangeTruncated_;
 }
 
 void PropPass::upload_instances(uint32_t frameIndex) {
@@ -521,16 +783,29 @@ void PropPass::upload_instances(uint32_t frameIndex) {
                 cmdMem->instanceCount;
     }
 
+    rebuild_static_spatial();
     compute_ranges();
+    rebuild_dynamic_bounds();
     cutCount_[frameIndex] = rangeCount_;
     auto* dst = static_cast<PropInstance*>(instBuf_[frameIndex].mapped);
     if (dst == nullptr) return;
-    for (int r = 0; r < kMeshRangeCount; ++r) {
-        if (rangeCount_[r] == 0) continue;
-        const auto& src = range_set(r) == static_cast<int>(MeshSet::Static)
-                              ? cpuInst_[range_mesh(r)]
-                              : dynInst_[range_mesh(r)];
-        std::memcpy(dst + rangeBase_[r], src.data(),
+
+    if (staticUploadedGen_[frameIndex] != staticGen_) {
+        const int sIdx = static_cast<int>(MeshSet::Static);
+        for (uint32_t i = 0; i < activeRangeCount_[sIdx]; ++i) {
+            const int s = static_cast<int>(activeRanges_[sIdx][i]);
+            const int r = mesh_range(MeshSet::Static, s);
+            std::memcpy(dst + rangeBase_[r], cpuInst_[s].data(),
+                        static_cast<std::size_t>(rangeCount_[r]) * sizeof(PropInstance));
+        }
+        staticUploadedGen_[frameIndex] = staticGen_;
+    }
+
+    const int dIdx = static_cast<int>(MeshSet::Dynamic);
+    for (uint32_t i = 0; i < activeRangeCount_[dIdx]; ++i) {
+        const int s = static_cast<int>(activeRanges_[dIdx][i]);
+        const int r = mesh_range(MeshSet::Dynamic, s);
+        std::memcpy(dst + rangeBase_[r], dynInst_[s].data(),
                     static_cast<std::size_t>(rangeCount_[r]) * sizeof(PropInstance));
     }
 }
@@ -540,11 +815,36 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
                       VkDescriptorSet lightGridSet, VkDescriptorSet shadowSet,
                       VkDescriptorSet lookSet, VkDescriptorSet materialTexSet) {
     if (!pipeline_ || frameIndex >= kMaxFramesInFlight) return;
+    const std::uint32_t skip = raster_skip_mask();
+    if ((skip & kSkipCull) != 0u) {
+        if (set == MeshSet::Static) lastDrawCount_ = 0u;
+        return;
+    }
+
+    const int setIdx = static_cast<int>(set);
     const int r0 = mesh_range(set, 0);
     const auto& lists = set == MeshSet::Static ? cpuInst_ : dynInst_;
 
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_);
-    if (layout_ != VK_NULL_HANDLE) {
+    if (!useGpuCulling_) {
+        rebuild_static_spatial();
+        compute_ranges();
+        if (set == MeshSet::Dynamic) rebuild_dynamic_bounds();
+    }
+
+    const uint32_t activeN = activeRangeCount_[setIdx];
+    if (activeN == 0u) {
+        if (set == MeshSet::Static) lastDrawCount_ = 0u;
+        return;
+    }
+
+    const vec3  camPos      = {push.camPos.x, push.camPos.y, push.camPos.z};
+    const float fogEnd      = push.fog.y;
+    const float period      = push.torus.x;
+    const bool  passThrough = (skip & kSkipCullTest) != 0u;
+
+    auto bind_pass_state = [&]() {
+        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_);
+        if (layout_ == VK_NULL_HANDLE) return;
         const VkDescriptorSet texSet =
             materialTexSet != VK_NULL_HANDLE ? materialTexSet : materialTexSet_;
         if (textured_ && texSet != VK_NULL_HANDLE) {
@@ -556,30 +856,53 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
         if (shadowSet != VK_NULL_HANDLE) {
             vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 2, 1, &shadowSet, 0, nullptr);
         }
-        // Сет 3 — атлас вида тел (И5в, [render/body_atlas.h]).
         if (lookSet != VK_NULL_HANDLE) {
             vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 3, 1, &lookSet, 0, nullptr);
         }
         CubePush p = push;
-        p.camPos.w = static_cast<float>(raster_skip_mask());
+        p.camPos.w = static_cast<float>(skip);
         vkCmdPushConstants(cmd, layout_,
                            VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
                            0, sizeof(CubePush), &p);
-    }
+    };
 
-    // Extract camera position and fog radius from push constants for culling.
-    const vec3  camPos   = {push.camPos.x, push.camPos.y, push.camPos.z};
-    const float fogEnd   = push.fog.y;
-    const float period   = push.torus.x;
-
-    // The HUD's "props" figure is the static set's submitted count, as ever;
-    // the dynamic set reports through dynamic_count() / culled_count().
     uint32_t drawn = 0;
 
     if (useGpuCulling_) {
-        for (int s = 0; s < kMeshCount; ++s) {
+        const FrustumPlanes frustum = extract_frustum_planes(push.viewProj);
+        std::array<uint16_t, kMeshCount> drawMeshes{};
+        uint32_t drawMeshN = 0u;
+        for (uint32_t i = 0; i < activeN; ++i) {
+            const int s = static_cast<int>(activeRanges_[setIdx][i]);
             const int r = r0 + s;
-            if (rangeCount_[r] == 0 || !meshes_[s].valid()) continue;
+            if (rangeCount_[r] == 0u || !meshes_[s].valid()) continue;
+            if (!passThrough) {
+                bool anyVisible = false;
+                if (set == MeshSet::Static) {
+                    for (const auto& b : staticBricks_[s]) {
+                        if (brick_visible(b.center, b.half, b.alwaysVisible,
+                                          camPos, fogEnd, period, frustum)) {
+                            anyVisible = true;
+                            break;
+                        }
+                    }
+                } else {
+                    const auto& b = dynBounds_[s];
+                    anyVisible = brick_visible(b.center, b.half, b.alwaysVisible,
+                                               camPos, fogEnd, period, frustum);
+                }
+                if (!anyVisible) continue;
+            }
+            drawMeshes[drawMeshN++] = static_cast<uint16_t>(s);
+        }
+        if (drawMeshN == 0u) {
+            if (set == MeshSet::Static) lastDrawCount_ = 0u;
+            return;
+        }
+        bind_pass_state();
+        for (uint32_t i = 0; i < drawMeshN; ++i) {
+            const int s = static_cast<int>(drawMeshes[i]);
+            const int r = r0 + s;
             VkBuffer     bufs[2] = {meshes_[s].vertexBuffer,
                                     culledInstBuf_[frameIndex].buffer};
             VkDeviceSize offs[2] = {0, range_offset_bytes(r)};
@@ -592,49 +915,76 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
         return;
     }
 
-    // CPU frustum/fog cull fallback (GIGA_NO_GPU_CULL): filter into the shared
-    // instance buffer at each range's offset and draw direct.
-    compute_ranges();
+    staticUploadedGen_[frameIndex] = 0u;
     auto* dstBase = static_cast<PropInstance*>(instBuf_[frameIndex].mapped);
     if (dstBase == nullptr) return;
-    for (int s = 0; s < kMeshCount; ++s) {
+    bool stateBound = false;
+
+    for (uint32_t i = 0; i < activeN; ++i) {
+        const int s = static_cast<int>(activeRanges_[setIdx][i]);
         const int r = r0 + s;
         const auto& src = lists[s];
-        if (rangeCount_[r] == 0 || !meshes_[s].valid()) continue;
+        const uint32_t limit = rangeCount_[r];
+        if (limit == 0u || !meshes_[s].valid()) continue;
+
+        if (!passThrough && set == MeshSet::Dynamic) {
+            const auto& b = dynBounds_[s];
+            if (!brick_visible_fog(b.center, b.half, b.alwaysVisible,
+                                   camPos, fogEnd, period))
+                continue;
+        }
+
         const vec3 bc = (meshes_[s].lo + meshes_[s].hi) * 0.5f;
         const vec3 bh = (meshes_[s].hi - meshes_[s].lo) * 0.5f;
-
         auto* dst = dstBase + rangeBase_[r];
-        uint32_t count = 0;
+        uint32_t count = 0u;
 
-        for (const auto& inst : src) {
-            const vec3 cOff = quat_rotate(
-                inst.rot, vec3{inst.scale.x * bc.x, inst.scale.y * bc.y,
-                               inst.scale.z * bc.z});
-            float dx = inst.origin.x + cOff.x - camPos.x;
-            float dy = inst.origin.y + cOff.y - camPos.y;
-            float dz = inst.origin.z + cOff.z - camPos.z;
+        auto filter_span = [&](uint32_t startIdx, uint32_t spanCount) {
+            const uint32_t endIdx = std::min(startIdx + spanCount, static_cast<uint32_t>(src.size()));
+            for (uint32_t idx = startIdx; idx < endIdx && count < limit; ++idx) {
+                const auto& inst = src[idx];
+                if (passThrough) {
+                    dst[count++] = inst;
+                    continue;
+                }
+                const vec3 cOff = quat_rotate(
+                    inst.rot, vec3{inst.scale.x * bc.x, inst.scale.y * bc.y,
+                                   inst.scale.z * bc.z});
+                float dx = inst.origin.x + cOff.x - camPos.x;
+                float dy = inst.origin.y + cOff.y - camPos.y;
+                float dz = inst.origin.z + cOff.z - camPos.z;
+                if (period > 0.0f) {
+                    dx -= period * std::floor(dx / period + 0.5f);
+                    dy -= period * std::floor(dy / period + 0.5f);
+                    dz -= period * std::floor(dz / period + 0.5f);
+                }
+                const vec3 sh{inst.scale.x * bh.x, inst.scale.y * bh.y,
+                              inst.scale.z * bh.z};
+                const float boundR = length(sh) + 0.1f;
+                const float dist = std::sqrt(dx * dx + dy * dy + dz * dz) - boundR;
+                if (fogEnd > 0.0f && !(dist <= fogEnd)) continue;
 
-            // Wrap each component to nearest image
-            if (period > 0.0f) {
-                dx -= period * std::floor(dx / period + 0.5f);
-                dy -= period * std::floor(dy / period + 0.5f);
-                dz -= period * std::floor(dz / period + 0.5f);
+                dst[count++] = inst;
             }
-            // Nearest point of the instance bounds, mirroring cull.comp — a
-            // centre-only test culled long legs whose near end was in view.
-            const vec3 sh{inst.scale.x * bh.x, inst.scale.y * bh.y,
-                          inst.scale.z * bh.z};
-            const float boundR = length(sh) + 0.1f;
-            const float dist = std::sqrt(dx * dx + dy * dy + dz * dz) - boundR;
-            if (fogEnd > 0.0f && dist > fogEnd) continue; // entirely fogged to black
+        };
 
-            dst[count++] = inst;
-            if (count >= rangeCount_[r]) break;
+        if (set == MeshSet::Static && !passThrough) {
+            for (const auto& b : staticBricks_[s]) {
+                if (count >= limit) break;
+                if (!brick_visible_fog(b.center, b.half, b.alwaysVisible,
+                                       camPos, fogEnd, period))
+                    continue;
+                filter_span(b.offset, b.count);
+            }
+        } else {
+            filter_span(0u, static_cast<uint32_t>(src.size()));
         }
-        if (count == 0) continue;
 
-        // Bind vertex + instance buffers (at the range) and draw
+        if (count == 0u) continue;
+        if (!stateBound) {
+            bind_pass_state();
+            stateBound = true;
+        }
         VkBuffer     bufs[2] = {meshes_[s].vertexBuffer, instBuf_[frameIndex].buffer};
         VkDeviceSize offs[2] = {0, range_offset_bytes(r)};
         vkCmdBindVertexBuffers(cmd, 0, 2, bufs, offs);

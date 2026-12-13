@@ -48,14 +48,24 @@ layout(std430, binding = 2) buffer IndirectCommand {
     VkDrawIndexedIndirectCommand cmd;
 } outCmd;
 
-const uint kCullCountMask      = 0x3FFFFFFFu;
-const uint kCullPassThroughBit = 0x40000000u;
-const uint kCullDropAllBit     = 0x80000000u;
+const uint  kCullCountMask      = 0x3FFFFFFFu;
+const uint  kCullPassThroughBit = 0x40000000u;
+const uint  kCullDropAllBit     = 0x80000000u;
+const uint  kNoLightSlot        = 0xFFFFu;
+const float kSubPixelNdcMin     = 0.00055; // <0.5 px radius @ 1440p
+const float kSubPixelMinDepth   = 4.0;
+
+shared vec4  sPlanes[6];
+shared vec4  sClipW;
+shared float sProjScale;
+shared uint  sWgCount;
+shared uint  sWgBase;
 
 void main() {
     uint gID = gl_GlobalInvocationID.x;
+    uint lID = gl_LocalInvocationIndex;
 
-    if (gID == 0) {
+    if (gID == 0u) {
         outCmd.cmd.indexCount    = push.indexCount;
         outCmd.cmd.firstIndex    = push.firstIndex;
         outCmd.cmd.vertexOffset  = int(push.boundHi.w);
@@ -63,85 +73,128 @@ void main() {
     }
 
     if ((push.objectCount & kCullDropAllBit) != 0u) return;
+
+    if (lID < 6u) {
+        vec4 r3 = vec4(push.viewProj[0][3], push.viewProj[1][3], push.viewProj[2][3], push.viewProj[3][3]);
+        vec4 pl;
+        if (lID < 2u) {
+            vec4 r0 = vec4(push.viewProj[0][0], push.viewProj[1][0], push.viewProj[2][0], push.viewProj[3][0]);
+            pl = (lID == 0u) ? (r3 + r0) : (r3 - r0);
+        } else if (lID < 4u) {
+            vec4 r1 = vec4(push.viewProj[0][1], push.viewProj[1][1], push.viewProj[2][1], push.viewProj[3][1]);
+            pl = (lID == 2u) ? (r3 + r1) : (r3 - r1);
+        } else {
+            vec4 r2 = vec4(push.viewProj[0][2], push.viewProj[1][2], push.viewProj[2][2], push.viewProj[3][2]);
+            pl = (lID == 4u) ? r2 : (r3 - r2);
+        }
+        float len = length(pl.xyz);
+        if (len > 0.0) pl /= len;
+        sPlanes[lID] = pl;
+        if (lID == 0u) {
+            sWgCount = 0u;
+            sWgBase  = 0u;
+            sClipW   = r3;
+            vec3 r0xyz = vec3(push.viewProj[0][0], push.viewProj[1][0], push.viewProj[2][0]);
+            vec3 r1xyz = vec3(push.viewProj[0][1], push.viewProj[1][1], push.viewProj[2][1]);
+            sProjScale = max(length(r0xyz), length(r1xyz));
+        }
+    }
+    memoryBarrierShared();
+    barrier();
+
     uint objCount = push.objectCount & kCullCountMask;
-    if (gID >= objCount) return;
+    bool visible  = false;
+    PropInstance inst;
+    vec3 worldPos = vec3(0.0);
 
-    PropInstance inst = inInst.instances[gID];
-    if (any(isnan(inst.origin)) || any(isinf(inst.origin)) ||
-        any(isnan(inst.rot)) || any(isinf(inst.rot)) ||
-        any(isnan(inst.scale)) || any(isinf(inst.scale))) {
-        return;
+    if (gID < objCount) {
+        inst = inInst.instances[gID];
+        float finiteCheck = dot(abs(inst.origin) + abs(inst.scale), vec3(1.0)) +
+                            dot(abs(inst.rot), vec4(1.0));
+        if (!isnan(finiteCheck) && !isinf(finiteCheck)) {
+            vec3 camPos = push.camPos.xyz;
+            vec3 relPos = inst.origin - camPos;
+            float period = push.boundLo.w;
+            if (period > 0.0) {
+                relPos -= period * floor(relPos / period + 0.5);
+            }
+            worldPos = camPos + relPos;
+
+            if ((push.objectCount & kCullPassThroughBit) != 0u) {
+                visible = true;
+            } else {
+                vec4 q  = inst.rot;
+                vec3 q2 = q.xyz + q.xyz;
+                float xx = q.x * q2.x;
+                float yy = q.y * q2.y;
+                float zz = q.z * q2.z;
+                float xy = q.x * q2.y;
+                float xz = q.x * q2.z;
+                float yz = q.y * q2.z;
+                float wx = q.w * q2.x;
+                float wy = q.w * q2.y;
+                float wz = q.w * q2.z;
+                vec3 rx = vec3(1.0 - (yy + zz), xy + wz, xz - wy);
+                vec3 ry = vec3(xy - wz, 1.0 - (xx + zz), yz + wx);
+                vec3 rz = vec3(xz + wy, yz - wx, 1.0 - (xx + yy));
+
+                vec3 bc = 0.5 * (push.boundLo.xyz + push.boundHi.xyz);
+                vec3 bh = 0.5 * (push.boundHi.xyz - push.boundLo.xyz);
+                vec3 sc = inst.scale * bc;
+                vec3 cOff = rx * sc.x + ry * sc.y + rz * sc.z;
+                vec3 scaledHalf = inst.scale * bh;
+                float meshR = length(scaledHalf);
+                float boundR = meshR + 0.1;
+                float fogEnd = push.camPos.w;
+                vec3 centerRel = relPos + cOff;
+
+                if (!(fogEnd > 0.0) || (length(centerRel) - boundR <= fogEnd)) {
+                    vec3 center = camPos + centerRel;
+                    vec3 he = abs(scaledHalf);
+                    vec3 extents = abs(rx) * he.x + abs(ry) * he.y + abs(rz) * he.z + vec3(0.1);
+
+                    bool inFrustum = true;
+                    for (int i = 0; i < 6; ++i) {
+                        vec4 pl = sPlanes[i];
+                        float radius = dot(extents, abs(pl.xyz));
+                        float dist = dot(pl.xyz, center) + pl.w;
+                        if (!(dist + radius >= 0.0)) {
+                            inFrustum = false;
+                            break;
+                        }
+                    }
+
+                    if (inFrustum) {
+                        uint lightSlot = inst.packedFlags >> 16u;
+                        if (lightSlot != kNoLightSlot || sProjScale <= 0.0) {
+                            visible = true;
+                        } else {
+                            float wClip = dot(sClipW.xyz, center) + sClipW.w;
+                            float safeDepth = max(wClip - 0.5, 0.0);
+                            visible = (wClip <= kSubPixelMinDepth) ||
+                                      (meshR * sProjScale >= kSubPixelNdcMin * safeDepth);
+                        }
+                    }
+                }
+            }
+        }
     }
 
-    vec3 camPos = push.camPos.xyz;
-    vec3 relPos = inst.origin - camPos;
-    float period = push.boundLo.w;
-    if (period > 0.0) {
-        relPos.x -= period * floor(relPos.x / period + 0.5);
-        relPos.y -= period * floor(relPos.y / period + 0.5);
-        relPos.z -= period * floor(relPos.z / period + 0.5);
+    uint localOff = 0u;
+    if (visible) {
+        localOff = atomicAdd(sWgCount, 1u);
     }
-    vec3 worldPos = camPos + relPos;
+    memoryBarrierShared();
+    barrier();
 
-    if ((push.objectCount & kCullPassThroughBit) != 0u) {
-        uint outIdx = atomicAdd(outCmd.cmd.instanceCount, 1);
+    if (lID == 0u && sWgCount > 0u) {
+        sWgBase = atomicAdd(outCmd.cmd.instanceCount, sWgCount);
+    }
+    memoryBarrierShared();
+    barrier();
+
+    if (visible) {
         inst.origin = worldPos;
-        outInst.instances[outIdx] = inst;
-        return;
+        outInst.instances[sWgBase + localOff] = inst;
     }
-
-    vec3 bc = 0.5 * (push.boundLo.xyz + push.boundHi.xyz);
-    vec3 bh = 0.5 * (push.boundHi.xyz - push.boundLo.xyz);
-    vec3 cOff = quat_rotate(inst.rot, inst.scale * bc);
-    float fogEnd = push.camPos.w;
-    float boundR = length(inst.scale * bh) + 0.1;
-    if (fogEnd > 0.0 && !(length(relPos + cOff) - boundR <= fogEnd)) {
-        return;
-    }
-
-    // 3. Extract 6 view frustum planes from VP matrix (column-major in GLSL)
-    vec4 r0 = vec4(push.viewProj[0][0], push.viewProj[1][0], push.viewProj[2][0], push.viewProj[3][0]);
-    vec4 r1 = vec4(push.viewProj[0][1], push.viewProj[1][1], push.viewProj[2][1], push.viewProj[3][1]);
-    vec4 r2 = vec4(push.viewProj[0][2], push.viewProj[1][2], push.viewProj[2][2], push.viewProj[3][2]);
-    vec4 r3 = vec4(push.viewProj[0][3], push.viewProj[1][3], push.viewProj[2][3], push.viewProj[3][3]);
-
-    vec4 planes[6];
-    planes[0] = r3 + r0; // Left
-    planes[1] = r3 - r0; // Right
-    planes[2] = r3 + r1; // Bottom
-    planes[3] = r3 - r1; // Top
-    planes[4] = r2;      // Near (Vulkan depth [0, 1])
-    planes[5] = r3 - r2; // Far
-
-    vec3 center = worldPos + cOff;
-    vec3 he = abs(inst.scale * bh);
-    vec3 extents = abs(quat_rotate(inst.rot, vec3(1.0, 0.0, 0.0))) * he.x
-                 + abs(quat_rotate(inst.rot, vec3(0.0, 1.0, 0.0))) * he.y
-                 + abs(quat_rotate(inst.rot, vec3(0.0, 0.0, 1.0))) * he.z
-                 + vec3(0.1);
-
-    bool visible = true;
-    for (int i = 0; i < 6; ++i) {
-        vec3 n = planes[i].xyz;
-        float d = planes[i].w;
-        float len = length(n);
-        if (len > 0.0) {
-            n /= len;
-            d /= len;
-        }
-
-        float radius = extents.x * abs(n.x) + extents.y * abs(n.y) + extents.z * abs(n.z);
-        float dist = dot(n, center) + d;
-        if (!(dist + radius >= 0.0)) {
-            visible = false;
-            break;
-        }
-    }
-
-    if (!visible) return;
-
-    // 5. Append to culled instance output buffer & atomically increment instanceCount
-    uint outIdx = atomicAdd(outCmd.cmd.instanceCount, 1);
-    inst.origin = worldPos; // Store toroidal pre-wrapped origin
-    outInst.instances[outIdx] = inst;
 }

@@ -95,8 +95,26 @@ public:
     VkPipelineLayout pipeline_layout() const noexcept { return pipelineLayout_; }
 
 private:
+    static constexpr uint32_t kDescHintSize = 1024u;
+    struct DescSlot {
+        VkDescriptorSet set = VK_NULL_HANDLE;
+        VkBuffer        srcBuf = VK_NULL_HANDLE;
+        VkDeviceSize    srcOff = 0;
+        VkDeviceSize    rangeBytes = 0;
+        VkBuffer        dstBuf = VK_NULL_HANDLE;
+        VkDeviceSize    dstOff = 0;
+        VkBuffer        indirectBuf = VK_NULL_HANDLE;
+        uint64_t        lastUsedSeq = 0;
+    };
+
     bool create_descriptor_set_layout() noexcept;
     bool create_compute_pipeline(const char* shaderDir) noexcept;
+    VkDescriptorSet acquire_descriptor_set(VkBuffer srcBuf,
+                                           VkDeviceSize srcOff,
+                                           VkDeviceSize rangeBytes,
+                                           VkBuffer dstBuf,
+                                           VkDeviceSize dstOff,
+                                           VkBuffer indirectBuf) noexcept;
 
     VulkanDevice* dev_ = nullptr;
 
@@ -104,8 +122,10 @@ private:
     VkPipelineLayout      pipelineLayout_ = VK_NULL_HANDLE;
     VkPipeline            pipeline_       = VK_NULL_HANDLE;
     VkDescriptorPool      descPool_       = VK_NULL_HANDLE;
-    std::vector<VkDescriptorSet> descSets_;
+    std::vector<DescSlot> descSlots_;
+    std::array<uint32_t, kDescHintSize> descHint_{};
     uint32_t              setHead_        = 0;
+    uint64_t              dispatchSeq_    = 0;
 };
 
 } // namespace giga::gpu

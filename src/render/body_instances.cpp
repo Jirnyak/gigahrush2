@@ -29,6 +29,11 @@ void stamp_look(PropInstance& inst, const Appearance* ap, std::uint16_t layer) {
                      (static_cast<std::uint32_t>(ap->age) << 24);
 }
 
+template <typename Pool>
+auto pool_get(const Pool* pool, Entity e) -> decltype(&pool->get(e)) {
+    return (pool != nullptr && pool->contains(e)) ? &pool->get(e) : nullptr;
+}
+
 } // namespace
 
 std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
@@ -38,26 +43,28 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
     const float period = kWorldExtent;
     std::uint32_t bodies = 0;
 
-    auto view = reg.view<const Transform, const AABB, const Renderable>();
-    for (auto e : view) {
-        if (reg.all_of<CameraTag>(e)) continue;
-        if (reg.all_of<StaticPropTag>(e)) continue;
-        const Transform& tr = view.get<const Transform>(e);
+    const auto* bodyPartsPool   = reg.storage<BodyParts>();
+    const auto* appearancePool  = reg.storage<Appearance>();
+    const auto* rigidBodyPool   = reg.storage<RigidBody>();
+    const auto* contactFormPool = reg.storage<ContactForm>();
+    const auto* propMeshPool    = reg.storage<game::PropMesh>();
+
+    auto view = reg.view<const Transform, const AABB, const Renderable>(
+        entt::exclude<CameraTag, StaticPropTag>);
+    for (auto [e, tr, aabb, rr] : view.each()) {
         if (tr.layer != layer) continue;
 
-        const vec3 c{nearest_image(tr.pos.x, camPos.x, period),
-                     nearest_image(tr.pos.y, camPos.y, period),
-                     nearest_image(tr.pos.z, camPos.z, period)};
-        const float dx = c.x - camPos.x, dy = c.y - camPos.y, dz = c.z - camPos.z;
-        const float distSq = dx * dx + dy * dy + dz * dz;
+        const vec3 d = wrap_delta3(camPos, tr.pos, period);
+        const float distSq = dot(d, d);
         if (!std::isfinite(distSq)) continue;
         if (fogEnd > 0.0f) {
-            const vec3& half = view.get<const AABB>(e).half;
+            const vec3& half = aabb.half;
             const float lim = fogEnd + std::fabs(half.x) + std::fabs(half.y) + std::fabs(half.z) + 0.1f;
             if (!(distSq <= lim * lim)) continue;
         }
 
-        const auto* bp = reg.try_get<BodyParts>(e);
+        const vec3 c = camPos + d;
+        const BodyParts* bp = pool_get(bodyPartsPool, e);
         const bool hasParts = bp != nullptr && bp->count != 0;
         if (out.dynamic_full()) {
             const std::uint32_t needed =
@@ -69,11 +76,11 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
         ++bodies;
 
         PropInstance inst{};
-        inst.color = view.get<const Renderable>(e).color;
+        inst.color = rr.color;
+        const Appearance* ap = pool_get(appearancePool, e);
 
         if (hasParts) {
             const vec3 shift = c - tr.pos;
-            const Appearance* ap = reg.try_get<Appearance>(e);
             const std::uint8_t partCount = std::min(bp->count, kMaxBodyParts);
             for (std::uint8_t i = 0; i < partCount; ++i) {
                 const BodyPart& p = bp->part[i];
@@ -92,21 +99,19 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
         }
 
         inst.origin = c;
-        inst.scale = view.get<const AABB>(e).half * 2.0f;
+        inst.scale = aabb.half * 2.0f;
         bool isSphere = false;
-        if (const auto* rb = reg.try_get<RigidBody>(e)) {
+        if (const RigidBody* rb = pool_get(rigidBodyPool, e)) {
             inst.rot = rb->q;
-            isSphere = !reg.all_of<ContactForm>(e);
+            isSphere = contactFormPool == nullptr || !contactFormPool->contains(e);
         }
-        const Renderable& rr = view.get<const Renderable>(e);
-        const std::uint16_t named = rr.mesh;
-        stamp_look(inst, reg.try_get<Appearance>(e), rr.layer);
-        if (const auto* pm = reg.try_get<game::PropMesh>(e)) {
+        stamp_look(inst, ap, rr.layer);
+        if (const game::PropMesh* pm = pool_get(propMeshPool, e)) {
             inst.matId = pm->matId;
             inst.flags = pm->flags;
         }
         const std::uint16_t mesh =
-            named != kMeshNone ? named : (isSphere ? kMeshSphere : kMeshBox);
+            rr.mesh != kMeshNone ? rr.mesh : (isSphere ? kMeshSphere : kMeshBox);
         out.add_dynamic(mesh, inst);
     }
     return bodies;

@@ -128,12 +128,23 @@ public:
     }
 
 private:
+    struct SpatialBrick {
+        uint32_t offset = 0;
+        uint32_t count = 0;
+        vec3     center{0.0f, 0.0f, 0.0f};
+        vec3     half{0.0f, 0.0f, 0.0f};
+        bool     alwaysVisible = false;
+    };
+
     bool create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
                          const char* shaderDir);
+    void rebuild_static_spatial();
+    void rebuild_dynamic_bounds();
     void compute_ranges();
     void cut_set(MeshSet set,
                  const std::array<std::vector<PropInstance>, kMeshCount>& lists,
-                 uint32_t regionBase);
+                 uint32_t regionBase,
+                 uint32_t& truncOut);
 
     VulkanDevice*    dev_ = nullptr;
     VkPipelineLayout layout_ = VK_NULL_HANDLE;
@@ -144,20 +155,31 @@ private:
     std::array<PropMesh, kMeshCount> meshes_;
 
     std::array<std::vector<PropInstance>, kMeshCount> cpuInst_;
+    std::array<std::vector<SpatialBrick>, kMeshCount> staticBricks_;
+    std::vector<PropInstance> sortScratch_;
     uint32_t totalInst_ = 0;
     uint32_t overflowDropped_ = 0;
     bool overflowReported_ = false;
+    uint64_t staticGen_ = 1u;
+    uint64_t staticBuiltGen_ = 0u;
+    uint64_t staticRangesGen_ = 0u;
+    std::array<uint64_t, kMaxFramesInFlight> staticUploadedGen_{};
 
     std::array<std::vector<PropInstance>, kMeshCount> dynInst_;
+    std::array<SpatialBrick, kMeshCount> dynBounds_{};
     uint32_t dynTotal_ = 0;
     uint32_t dynOverflowDropped_ = 0;
     uint32_t dynOverflowPeak_ = 0;
     bool dynOverflowWarned_ = false;
+    uint32_t staticRangeTruncated_ = 0;
+    uint32_t dynRangeTruncated_ = 0;
     uint32_t rangeTruncated_ = 0;
     bool rangeTruncWarned_ = false;
 
     std::array<uint32_t, kMeshRangeCount> rangeBase_{};
     std::array<uint32_t, kMeshRangeCount> rangeCount_{};
+    std::array<std::array<uint16_t, kMeshCount>, kMeshSetCount> activeRanges_{};
+    std::array<uint32_t, kMeshSetCount> activeRangeCount_{};
     uint32_t alignInstances_ = 1;
 
     std::array<VulkanBuffer, kMaxFramesInFlight> instBuf_;
