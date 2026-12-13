@@ -174,5 +174,10 @@ void main() {
         col += kCrtPhosphor * (washParam * washFactor * 0.5) * edgeMask;
     }
 
-    outColor = vec4(clamp(sanitize_color(col), 0.0, 1.0), 1.0);
+    col = clamp(sanitize_color(col), 0.0, 1.0);
+    float dIgn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    float dOrig = dIgn * 2.0 - 1.0;
+    float dTpdf = sign(dOrig) * (1.0 - sqrt(max(1.0 - abs(dOrig), 0.0))) * (0.5 / 255.0);
+    float dMask = step(1e-5, max(col.r, max(col.g, col.b)));
+    outColor = vec4(clamp(col + vec3(dTpdf * dMask), 0.0, 1.0), 1.0);
 }

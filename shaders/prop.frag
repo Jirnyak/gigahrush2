@@ -42,7 +42,8 @@ layout(location = 0) out vec4 outColor;
 float crt_screen(float timeSec, float samosborPulse) {
     float scanline = sin(vWorldPos.y * 120.0 + timeSec * 15.0) * 0.20 + 0.80;
     float staticNoise = flicker_hash11(floor(vWorldPos.y * 80.0) + floor(timeSec * 35.0)) * 0.25;
-    float oscWave = exp(-180.0 * pow(fract(vWorldPos.x * 2.0) - (0.5 + 0.3 * sin(vWorldPos.z * 10.0 + timeSec * 6.0)), 2.0));
+    float dOsc = fract(vWorldPos.x * 2.0) - (0.5 + 0.3 * sin(vWorldPos.z * 10.0 + timeSec * 6.0));
+    float oscWave = exp(-180.0 * dOsc * dOsc);
     staticNoise *= (1.0 + samosborPulse * 4.5);
     oscWave *= (1.0 + samosborPulse * 3.0 * (0.5 + 0.5 * sin(timeSec * 40.0)));
     return scanline + staticNoise + oscWave * 2.5;
@@ -103,20 +104,6 @@ vec3 look_palette(uint slot, uint seed, uint faction, float age) {
                     mix(vv.x, vv.y, look_hash01(seed, 50u + k)));
 }
 
-// Перекраска слоя (recolour генератора, дисплейное пространство):
-//     rgb = pal[slot] * luma(атлас) / luma(def[слой][слот]); слот 0 — как есть.
-vec3 look_albedo_at(uint layer, vec2 uv) {
-    vec4 t = texture(uBodyAtlas, vec3(uv, float(layer - 1u)));
-    uint slot = uint(t.a * 255.0 + 0.5) / 16u;
-    if (slot == 0u || slot > 8u) return t.rgb;
-    const vec3 kLuma = vec3(0.299, 0.587, 0.114);
-    vec3 pal = look_palette(slot, vSeed, (vLook >> 16) & 0xFFu,
-                            float(vLook >> 24));
-    float ratio = dot(t.rgb, kLuma) /
-                  max(dot(kAtlasDef[layer * 9u + slot], kLuma), 1e-3);
-    return clamp(pal * ratio, 0.0, 1.0);
-}
-
 const uint kSkipMeshMat = 1u << 6u;
 const uint kSkipMeshLit = 1u << 7u;
 const uint kSkipMeshFog = 1u << 8u;
@@ -135,16 +122,46 @@ void main() {
     float localAo = vAo;
 
     if (hasAtlas) {
-        vec3 atl = look_albedo_at(lookLayer, vUv);
+        const vec3 kLuma = vec3(0.299, 0.587, 0.114);
+        float layerF = float(lookLayer - 1u);
+        uint layerBase = lookLayer * 9u;
+        uint faction = (vLook >> 16) & 0xFFu;
+        float age = float(vLook >> 24);
+        vec4 tC = texture(uBodyAtlas, vec3(vUv, layerF));
+        uint slotC = uint(tC.a * 255.0 + 0.5) >> 4u;
+        vec3 palC = vec3(0.0);
+        float invDefC = 1.0;
+        vec3 atl = tC.rgb;
+        if (slotC >= 1u && slotC <= 8u) {
+            palC = look_palette(slotC, vSeed, faction, age);
+            invDefC = 1.0 / max(dot(kAtlasDef[layerBase + slotC], kLuma), 1e-3);
+            atl = clamp(palC * (dot(tC.rgb, kLuma) * invDefC), 0.0, 1.0);
+        }
         albedo = safe_pow3(atl, kGamma);
         if ((skip & kSkipMeshMat) == 0u) {
-            const vec3 kLuma = vec3(0.299, 0.587, 0.114);
             vec2 texel = 1.0 / vec2(max(textureSize(uBodyAtlas, 0).xy, ivec2(1)));
             float lC = dot(atl, kLuma);
-            float lL = dot(look_albedo_at(lookLayer, vUv - vec2(texel.x, 0.0)), kLuma);
-            float lR = dot(look_albedo_at(lookLayer, vUv + vec2(texel.x, 0.0)), kLuma);
-            float lD = dot(look_albedo_at(lookLayer, vUv - vec2(0.0, texel.y)), kLuma);
-            float lU = dot(look_albedo_at(lookLayer, vUv + vec2(0.0, texel.y)), kLuma);
+            float tapLuma[4];
+            vec2 offs[4] = vec2[4](vec2(-texel.x, 0.0), vec2(texel.x, 0.0),
+                                   vec2(0.0, -texel.y), vec2(0.0, texel.y));
+            for (int k = 0; k < 4; ++k) {
+                vec4 tt = texture(uBodyAtlas, vec3(vUv + offs[k], layerF));
+                uint sl = uint(tt.a * 255.0 + 0.5) >> 4u;
+                float rawL = dot(tt.rgb, kLuma);
+                if (sl == 0u || sl > 8u) {
+                    tapLuma[k] = rawL;
+                } else if (sl == slotC) {
+                    tapLuma[k] = dot(clamp(palC * (rawL * invDefC), 0.0, 1.0), kLuma);
+                } else {
+                    vec3 pal = look_palette(sl, vSeed, faction, age);
+                    float ratio = rawL / max(dot(kAtlasDef[layerBase + sl], kLuma), 1e-3);
+                    tapLuma[k] = dot(clamp(pal * ratio, 0.0, 1.0), kLuma);
+                }
+            }
+            float lL = tapLuma[0];
+            float lR = tapLuma[1];
+            float lD = tapLuma[2];
+            float lU = tapLuma[3];
             vec2 grad = clamp(vec2(lR - lL, lU - lD) * 0.5, vec2(-0.35), vec2(0.35));
 
             vec3 dp1 = dFdx(vWorldPos);

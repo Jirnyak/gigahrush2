@@ -100,12 +100,8 @@ vec4 reproject_half_vol(vec4 curVol, vec3 ro, vec3 rd, float maxDist,
         if (hitOk) {
             if (pd.a >= 0.0) {
                 float dErr = abs(pd.a - expectedPrevT) / max(expectedPrevT, 0.5);
-                if (dErr < 0.16) {
-                    vec4 ps = texelFetch(uPrevSpec, c, 0);
-                    vec3 prevN = decode_face_normal(ps.a);
-                    float nAlign = dot(prevN, prevN) > 0.5 ? max(dot(curN, prevN), 0.0) : 1.0;
-                    w = bw * exp(-dErr * 32.0) * (0.25 + 0.75 * nAlign * nAlign);
-                }
+                if (dErr < 0.16)
+                    w = bw * exp(-dErr * 24.0);
             }
         } else if (pd.a < 0.0) {
             w = bw;
@@ -154,28 +150,50 @@ void sample_half_light_and_vol(float d, vec3 geomN, out vec3 outDiff,
     vec3 accD = vec3(0.0), accS = vec3(0.0);
     vec4 accV = vec4(0.0);
     float accW = 0.0;
+    float accVolW = 0.0;
     vec3 bestD = vec3(0.0), bestS = vec3(0.0);
     vec4 bestV = vec4(0.0, 0.0, 0.0, 1.0);
     float bestErr = 1e30;
     float bestDErr = 1e30;
     float bestNAlign = 0.0;
+    float bestVolDErr = 1e30;
     for (int i = 0; i < 4; ++i) {
         ivec2 o = ivec2(i & 1, i >> 1);
         ivec2 c = clamp(base + o, loC, hiC);
         vec4 sd = texelFetch(uHalfDiffuse, c, 0);
-        if (sd.a < 0.0) continue;
+        float bw = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
+        if (sd.a < 0.0) {
+            float missDErr = abs(pc.fog.y - d) / max(d, 0.5);
+            if (missDErr < 0.35) {
+                vec4 sv = texelFetch(uHalfVol, c, 0);
+                float wv = bw * exp(-missDErr * 24.0);
+                accV += sv * wv;
+                accVolW += wv;
+                if (missDErr < bestVolDErr) {
+                    bestVolDErr = missDErr;
+                    bestV = sv;
+                }
+            }
+            continue;
+        }
         vec4 sp = texelFetch(uHalfSpec, c, 0);
         vec4 sv = texelFetch(uHalfVol, c, 0);
+        float dErr = abs(sd.a - d) / max(d, 0.5);
+        float wv = bw * exp(-dErr * 24.0) * step(dErr, 0.35);
+        accV += sv * wv;
+        accVolW += wv;
+        if (dErr < bestVolDErr) {
+            bestVolDErr = dErr;
+            bestV = sv;
+        }
         vec3 tapN = decode_face_normal(sp.a);
         float nAlign = dot(tapN, tapN) > 0.5 ? max(dot(geomN, tapN), 0.0) : 1.0;
-        float nWeight = nAlign * nAlign * nAlign * nAlign;
-        float bw = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
-        float dErr = abs(sd.a - d) / max(d, 0.5);
+        float n2 = nAlign * nAlign;
+        float nWeight = n2 * n2;
         float dWeight = exp(-dErr * 48.0) * step(dErr, 0.25);
         float w = bw * nWeight * dWeight;
         accD += sd.rgb * w;
         accS += sp.rgb * w;
-        accV += sv * w;
         accW += w;
         float totalErr = dErr + 4.0 * (1.0 - nAlign);
         if (totalErr < bestErr) {
@@ -184,22 +202,25 @@ void sample_half_light_and_vol(float d, vec3 geomN, out vec3 outDiff,
             bestNAlign = nAlign;
             bestD = sd.rgb;
             bestS = sp.rgb;
-            bestV = sv;
         }
     }
     if (accW > 1e-4) {
         outDiff = accD / accW;
         outSpec = accS / accW;
-        outVol = accV / accW;
-        volValid = true;
     } else if (bestDErr < 0.30 && bestNAlign > 0.4) {
         outDiff = bestD;
         outSpec = bestS;
-        outVol = bestV;
-        volValid = true;
     } else {
         outDiff = vec3(0.0);
         outSpec = vec3(0.0);
+    }
+    if (accVolW > 1e-4) {
+        outVol = accV / accVolW;
+        volValid = true;
+    } else if (bestVolDErr < 0.55) {
+        outVol = bestV;
+        volValid = true;
+    } else {
         outVol = vec4(0.0, 0.0, 0.0, 1.0);
         volValid = false;
     }
@@ -457,40 +478,80 @@ bool march_cell_glass_solid(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp,
     return false;
 }
 #else
-bool march_cell_medium_nomask(uint ci, uint pg, vec3 ro, vec3 rd, vec3 cellLo,
-                              float t0, float t1, float jitter, out Hit h) {
+float gas_density_noise(vec3 p) {
+    return 0.65 + 0.70 * vnoise(p.xy * 0.85 + vec2(p.z * 0.63, -p.z * 0.41));
+}
+
+bool march_cell_medium_nomask(uint ci, uint pg, ivec3 wc, vec3 ro, vec3 rd,
+                              vec3 cellLo, float t0, float t1, float jitter,
+                              out Hit h) {
+    float segLen = t1 - t0;
+    if (segLen <= 1e-5) return false;
     if (pg == 0xFFFFFFFFu) {
         uint mm = cell_type(ci);
         if (mm != 0u) {
             uint mmi = min(mm, kMatSurfaceCount - 1u);
-            if (kMatPhase[mmi] != 0u) eye_medium_matter(gMedium, mm, t1 - t0);
+            uint ph = kMatPhase[mmi];
+            if (ph != 0u) {
+                float effLen = ph == 2u
+                    ? segLen * gas_density_noise(ro + rd * (0.5 * (t0 + t1)))
+                    : segLen;
+                eye_medium_matter(gMedium, mm, effLen);
+            }
         }
         return false;
     }
-    float segLen = t1 - t0;
-    if (segLen <= 1e-5) return false;
-    float dt = 2.0 * kVoxel;
-    int steps = clamp(int(ceil(segLen / dt)), 1, 8);
+    float dt = 0.87 * kVoxel;
+    int steps = clamp(int(ceil(segLen / dt)), 1, 16);
     float stepLen = segLen / float(steps);
-    for (int i = 0; i < 8; ++i) {
+    float j2 = fract(jitter * 1.61803399 + 0.37);
+    float j3 = fract(jitter * 2.61803399 + 0.71);
+    for (int i = 0; i < 16; ++i) {
         if (i >= steps) break;
-        float t = t0 + (float(i) + jitter) * stepLen;
+        float fi = float(i);
+        float jt = fract(jitter + fi * 0.61803399);
+        float t = t0 + (fi + jt) * stepLen;
         vec3 p = ro + rd * t;
-        ivec3 s = clamp(ivec3(floor((p - cellLo) / kVoxel)), ivec3(0), ivec3(7));
-        uint mm = sub_mat_pg(ci, pg, s);
-        if (mm != 0u) {
-            uint mmi = min(mm, kMatSurfaceCount - 1u);
-            if (kMatPhase[mmi] == 0u) {
+        vec3 u = clamp((p - cellLo) * (1.0 / kVoxel), vec3(0.0), vec3(7.999));
+        ivec3 sExact = ivec3(floor(u));
+        uint mmExact = sub_mat_pg(ci, pg, sExact);
+        if (mmExact != 0u) {
+            uint mmiE = min(mmExact, kMatSurfaceCount - 1u);
+            uint phE = kMatPhase[mmiE];
+            if (phE == 0u) {
                 h.t = t;
                 h.n = -rd;
-                h.mat = mm;
+                h.mat = mmExact;
                 h.ci = ci;
-                h.sub = s;
+                h.sub = sExact;
                 h.ok = true;
                 return true;
             }
-            eye_medium_matter(gMedium, mm, stepLen);
-            if (gMedium.depth > kMediumOpaque) return false;
+            if (phE == 1u) {
+                eye_medium_matter(gMedium, mmExact, stepLen);
+                if (gMedium.depth > kMediumOpaque) return false;
+                continue;
+            }
+        }
+        vec3 gj = fract(vec3(jt, j2, j3) + fi * vec3(0.75487767, 0.56984029, 0.43015971));
+        vec3 uGas = u + (gj - 0.5) * 1.9;
+        ivec3 sGas = ivec3(floor(uGas));
+        uint mmGas = 0u;
+        if (all(greaterThanEqual(sGas, ivec3(0))) && all(lessThanEqual(sGas, ivec3(7)))) {
+            mmGas = sub_mat_pg(ci, pg, sGas);
+        } else {
+            ivec3 cOff = ivec3(greaterThanEqual(sGas, ivec3(8))) - ivec3(lessThan(sGas, ivec3(0)));
+            ivec3 nwc = (wc + cOff) & (kMacroDim - 1);
+            uint nci = uint(nwc.x) | (uint(nwc.y) << 7) | (uint(nwc.z) << 14);
+            if ((cell_class(nci) & kClassBaseMask) == 3u)
+                mmGas = sub_mat(nci, sGas - cOff * 8);
+        }
+        if (mmGas != 0u) {
+            uint mmiG = min(mmGas, kMatSurfaceCount - 1u);
+            if (kMatPhase[mmiG] == 2u) {
+                eye_medium_matter(gMedium, mmGas, stepLen * gas_density_noise(p));
+                if (gMedium.depth > kMediumOpaque) return false;
+            }
         }
     }
     return false;
@@ -520,15 +581,20 @@ bool march_cell(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp, vec3 cellLo,
                 hasSm = true;
             } else if (mm != 0u) {
                 float tNext = min(min(min(sMax.x, sMax.y), sMax.z), t1);
-                eye_medium_matter(gMedium, mm, tNext - t);
+                float segM = tNext - t;
+                if (kMatPhase[mmi] == 2u)
+                    segM *= gas_density_noise(ro + rd * (0.5 * (t + tNext)));
+                eye_medium_matter(gMedium, mm, segM);
             }
         }
         if (solid) {
             if (!hasSm) sm = sub_mat_pg(ci, pg, s);
             uint smi = min(sm, kMatSurfaceCount - 1u);
             if (hasLightPass && !skipMed && eye_medium_glass_mat(smi)) {
-                float tNext = min(min(min(sMax.x, sMax.y), sMax.z), t1);
-                eye_medium_glass(gMedium, smi, tNext - t);
+                if (gMedium.depth <= kMediumOpaque) {
+                    float tNext = min(min(min(sMax.x, sMax.y), sMax.z), t1);
+                    eye_medium_glass(gMedium, smi, tNext - t);
+                }
             } else {
                 h.t = t;
                 h.n = vec3(0.0);
@@ -669,7 +735,7 @@ Hit march(vec3 ro, vec3 rd, float tCap, float jitter) {
                         return h;
                 } else if (cls == 3u && !hasLightPass && !mask_non_empty(ci)) {
                     if (!medDone) {
-                        if (march_cell_medium_nomask(ci, uPageIdx[ci], ro, rd, vec3(c) * kCell,
+                        if (march_cell_medium_nomask(ci, uPageIdx[ci], wc, ro, rd, vec3(c) * kCell,
                                                      t, min(tExit, tCap), jitter, h))
                             return h;
                         if (gMedium.depth > kMediumOpaque) medDone = true;
@@ -677,7 +743,7 @@ Hit march(vec3 ro, vec3 rd, float tCap, float jitter) {
                 } else {
                     if (march_cell(ci, ro, rd, rinv, stp, vec3(c) * kCell, t,
                                    min(tExit, tCap), axis, cls == 3u && !medDone,
-                                   hasLightPass, medDone, h))
+                                   hasLightPass, skipMed, h))
                         return h;
                     if (!medDone && gMedium.depth > kMediumOpaque) medDone = true;
                 }
@@ -828,16 +894,19 @@ void main() {
     vec3 rd = rayLenSq > 1e-12 ? rayVec * inversesqrt(rayLenSq) : vec3(0.0, 1.0, 0.0);
 
     const uint skip = skip_mask();
+#ifndef GIGA_LIGHT_SAMPLED
     uint frameIdx = uint(ub.timeParams.w + 0.5);
     float jitter = temporal_ign_jitter(gl_FragCoord.xy, frameIdx);
+#else
+    float jitter = 0.0;
+#endif
     Hit h = march(ro, rd, pc.fog.y, jitter);
 #ifdef GIGA_LIGHT_HALF
     {
         float maxDist = h.ok ? min(h.t, pc.fog.y) : pc.fog.y;
         float fogT = (skip & kSkipRmFog) == 0u
-                         ? march_volumetric_fog_temporal(ro, rd, maxDist,
-                                                         gl_FragCoord.xy,
-                                                         ub.timeParams.y, frameIdx)
+                         ? march_volumetric_fog_steps(ro, rd, maxDist, jitter,
+                                                      ub.timeParams.y, 6)
                          : 1.0;
         vec4 curVol = eye_medium_pack(gMedium, fogT);
         vec3 n = h.ok ? normalize(h.n) : vec3(0.0);
@@ -850,9 +919,8 @@ void main() {
         vec3 dd = vec3(0.0), ss = vec3(0.0);
         if ((skip & kSkipRmLit) == 0u) {
             vec3 P = ro + rd * h.t;
-            vec3 toCam = pc.camPos.xyz - P;
-            float d = length(toCam);
-            vec3 V = toCam / max(d, 1e-4);
+            float d = max(h.t, 0.0);
+            vec3 V = -rd;
             uint mid = min(h.mat, kMatSurfaceCount - 1u);
             float specPow, specIntensity;
             spec_terms(kMatRoughness[mid], specPow, specIntensity);
@@ -893,20 +961,20 @@ void main() {
     vec4 clip = pc.viewProj * vec4(vWorldPos, 1.0);
     gl_FragDepth = abs(clip.w) > 1e-6 ? clamp(clip.z / clip.w, 0.0, 1.0) : 1.0;
 
+    vec3 geomN = normalize(h.n);
     MatLook look;
     if ((skip & kSkipRmMat) != 0u) {
         look.albedo = pow(max(baseColor, vec3(0.0)), vec3(kGamma));
-        look.n = normalize(h.n);
+        look.n = geomN;
         look.roughness = kMatRoughness[mid];
     } else {
-        look = material_look(mid, baseColor, vWorldPos, normalize(h.n));
+        look = material_look(mid, baseColor, vWorldPos, geomN);
     }
     vec3 albedo = look.albedo;
     vec3 n = look.n;
 
-    vec3 toCam = pc.camPos.xyz - vWorldPos;
-    float d = length(toCam);
-    vec3 V = toCam / max(d, 1e-4);
+    float d = max(h.t, 0.0);
+    vec3 V = -rd;
 
     float specPow, specIntensity;
     spec_terms(look.roughness, specPow, specIntensity);
@@ -917,7 +985,7 @@ void main() {
     bool volValid = false;
     vec3 tailD = vec3(0.0), tailS = vec3(0.0);
     if ((skip & kSkipHalfLight) == 0u)
-        sample_half_light_and_vol(d, normalize(h.n), tailD, tailS, halfVol, volValid);
+        sample_half_light_and_vol(d, geomN, tailD, tailS, halfVol, volValid);
     if ((skip & kSkipRmLit) == 0u) {
         surface_light(vWorldPos, n, V, specPow, specIntensity, pc.torus.x,
                       d, pc.fog.x, directDiffuse, directSpec);

@@ -56,36 +56,24 @@ const float kSpecF0 = ((kIorDielectric - 1.0) / (kIorDielectric + 1.0)) *
                       ((kIorDielectric - 1.0) / (kIorDielectric + 1.0));
 
 void spec_terms(float roughness, out float specPow, out float specIntensity) {
-    specPow = max(2.0 / (roughness * roughness * roughness * roughness + 1e-4)
-                      - 2.0,
-                  1.0);
+    float r2 = roughness * roughness;
+    specPow = max(2.0 / (r2 * r2 + 1e-4) - 2.0, 1.0);
     // нормировка лобуса Блинна (p+8)/(8π); π уже в единицах диффуза (albedo·E без 1/π)
-    specIntensity = kSpecF0 * (specPow + 8.0) / 8.0;
+    specIntensity = kSpecF0 * (specPow + 8.0) * 0.125;
 }
 
 float material_metallic(uint mat) {
-    switch (mat) {
-        case 5u:
-        case 54u: return 0.45;
-        case 9u:
-        case 58u:
-        case 11u:
-        case 60u: return 0.40;
-        case 12u:
-        case 61u: return 0.65;
-        case 13u:
-        case 62u: return 0.25;
-        case 14u: return 0.30;
-        case 15u:
-        case 63u: return 0.55;
-        case 20u:
-        case 67u: return 0.65;
-        case 21u:
-        case 68u: return 0.75;
-        case 33u:
-        case 74u: return 0.85;
-        default:  return 0.0;
-    }
+    if (mat > 74u) return 0.0;
+    uint w = mat >> 5u;
+    uint s = mat & 31u;
+    uint anyW = w == 0u ? 0x0030FA20u : (w == 1u ? 0xF4400002u : 0x00000418u);
+    if (((anyW >> s) & 1u) == 0u) return 0.0;
+    uvec4 bm = w == 0u ? uvec4(0x00004A00u, 0x00208A00u, 0x00008020u, 0x00301000u)
+             : (w == 1u ? uvec4(0x14000000u, 0x94000000u, 0x80400002u, 0x20000002u)
+                        : uvec4(0x00000000u, 0x00000010u, 0x00000400u, 0x00000418u));
+    uvec4 b = (bm >> uvec4(s)) & uvec4(1u);
+    uint d = b.x | (b.y << 1u) | (b.z << 2u) | (b.w << 3u);
+    return float(5u + d) * 0.05;
 }
 
 vec3 pbr_combine(vec3 albedo, vec3 n, vec3 V, float roughness, float baseMetal,
@@ -94,7 +82,9 @@ vec3 pbr_combine(vec3 albedo, vec3 n, vec3 V, float roughness, float baseMetal,
     float metal = baseMetal * smoothstep(0.95, 0.25, roughness);
     vec3 f0 = mix(vec3(kSpecF0), max(albedo, vec3(kSpecF0)), metal);
     float ndotv = clamp(dot(n, V), 0.0, 1.0);
-    float fresnelPow = pow(1.0 - ndotv, 5.0);
+    float omv = 1.0 - ndotv;
+    float omv2 = omv * omv;
+    float fresnelPow = omv2 * omv2 * omv;
     vec3 fresnel = f0 + (max(vec3(1.0 - roughness), f0) - f0) * fresnelPow;
     vec3 specTint = fresnel / max(kSpecF0, 1e-4);
     vec3 diffAlbedo = albedo * (1.0 - 0.75 * metal);
@@ -114,7 +104,7 @@ vec3 display_encode(vec3 lit) {
 }
 
 float emissive_of_byte(float b) {
-    return max(b, 0.0) / 255.0 * 2.0;
+    return max(b, 0.0) * (2.0 / 255.0);
 }
 
 vec3 quat_rotate(vec4 q, vec3 v) {
