@@ -146,6 +146,9 @@ public:
     // Клетки, перелившиеся В ПРОШЛОМ снятом кадре (атомарный счёт в
     // light_grid.comp, читается из заголовка светобуфера кадром позже).
     uint32_t cell_overflow() const noexcept { return cellOverflow_; }
+    void set_adaptive_shadow_budget(float gpuMs) noexcept;
+    void reset_adaptive_shadow_budget() noexcept;
+    uint32_t adaptive_shadow_budget() const noexcept { return adaptiveShadowBudget_; }
 
 private:
     bool create_buffers() noexcept;
@@ -182,6 +185,11 @@ private:
     uint32_t dynamicCount_ = 0;
     uint32_t overflowDropped_ = 0;
     uint32_t cellOverflow_ = 0;
+    uint32_t adaptiveShadowBudget_ = 0;
+    float shadowPidIntegral_ = 0.0f;
+    float shadowPidPrevErr_ = 0.0f;
+    uint32_t shadowStepHold_ = 0;
+    uint32_t shadowTier_ = 0;
     uint32_t bakedGen_ = 0;
     bool bakedUploadPending_ = false;
     // Диапазоны частичного свапа (смежные клетки склеены); живут до копии в

@@ -33,14 +33,18 @@ vec3 sanitize_color(vec3 c) {
 vec3 hdr_bloom_sample(vec3 s) {
     float lum = dot(s, vec3(0.2126, 0.7152, 0.0722));
     float peak = max(lum, max(s.r, max(s.g, s.b)) * 0.75);
-    const float kThreshold = 0.78;
-    const float kKnee = 0.38;
+    const float kThreshold = 0.80;
+    const float kKnee = 0.40;
     float rq = clamp(peak - kThreshold + kKnee, 0.0, 2.0 * kKnee);
     float soft = (rq * rq) / (4.0 * kKnee + 1e-5);
     float contrib = max(soft, peak - kThreshold);
-    float weight = contrib / max(peak, 1e-4);
-    float compressed = min(contrib, 6.0) / max(contrib, 1e-4);
-    return s * (weight * compressed);
+    float compressed = contrib / (1.0 + contrib * 0.125);
+    return s * (compressed / max(peak, 1e-4));
+}
+
+float karis_weight(vec3 c) {
+    float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    return 1.0 / (1.0 + luma);
 }
 
 void main() {
@@ -94,31 +98,55 @@ void main() {
                      ? 1080.0 : pc.resolution.y;
         vec2 pxStep = invRes * max(resY / 720.0, 1.0);
 
-        vec2 bOffsets[24] = vec2[](
-            vec2(-1.3, -1.3), vec2(1.3, -1.3), vec2(-1.3, 1.3), vec2(1.3, 1.3),
-            vec2(-4.2, 0.0),  vec2(4.2, 0.0),  vec2(0.0, -4.2), vec2(0.0, 4.2),
-            vec2(-3.0, -3.0), vec2(3.0, -3.0), vec2(-3.0, 3.0), vec2(3.0, 3.0),
-            vec2(-8.5, 0.0),  vec2(8.5, 0.0),  vec2(0.0, -8.5), vec2(0.0, 8.5),
-            vec2(-7.4, -4.25), vec2(7.4, -4.25), vec2(-7.4, 4.25), vec2(7.4, 4.25),
-            vec2(-4.25, -7.4), vec2(4.25, -7.4), vec2(-4.25, 7.4), vec2(4.25, 7.4)
+        vec2 kRing0[4] = vec2[](
+            vec2(-1.25, -1.25), vec2(1.25, -1.25),
+            vec2(-1.25,  1.25), vec2(1.25,  1.25)
         );
-        float bWeights[24] = float[](
-            0.105, 0.105, 0.105, 0.105,
-            0.045, 0.045, 0.045, 0.045,
-            0.045, 0.045, 0.045, 0.045,
-            0.01833, 0.01833, 0.01833, 0.01833,
-            0.01833, 0.01833, 0.01833, 0.01833,
-            0.01833, 0.01833, 0.01833, 0.01833
-        );
-
-        for (int i = 0; i < 24; ++i) {
-            vec2 tapUv = clamp(uv + bOffsets[i] * pxStep, vec2(0.001), vec2(0.999));
-            vec3 s = sanitize_color(texture(sSceneColor, tapUv).rgb);
-            bloom += hdr_bloom_sample(s) * bWeights[i];
+        vec3 sum0 = vec3(0.0);
+        float wSum0 = 0.0;
+        for (int i = 0; i < 4; ++i) {
+            vec2 tapUv = clamp(uv + kRing0[i] * pxStep, vec2(0.001), vec2(0.999));
+            vec3 c = hdr_bloom_sample(sanitize_color(texture(sSceneColor, tapUv).rgb));
+            float kw = karis_weight(c);
+            sum0 += c * kw;
+            wSum0 += kw;
         }
+        vec3 ring0 = sum0 / max(wSum0, 1e-4);
+
+        vec2 kRing1[8] = vec2[](
+            vec2(-3.5,  0.0), vec2( 3.5,  0.0), vec2( 0.0, -3.5), vec2( 0.0,  3.5),
+            vec2(-2.5, -2.5), vec2( 2.5, -2.5), vec2(-2.5,  2.5), vec2( 2.5,  2.5)
+        );
+        vec3 sum1 = vec3(0.0);
+        float wSum1 = 0.0;
+        for (int i = 0; i < 8; ++i) {
+            vec2 tapUv = clamp(uv + kRing1[i] * pxStep, vec2(0.001), vec2(0.999));
+            vec3 c = hdr_bloom_sample(sanitize_color(texture(sSceneColor, tapUv).rgb));
+            float kw = karis_weight(c);
+            sum1 += c * kw;
+            wSum1 += kw;
+        }
+        vec3 ring1 = sum1 / max(wSum1, 1e-4);
+
+        vec2 kRing2[8] = vec2[](
+            vec2(-7.5,  0.0), vec2( 7.5,  0.0), vec2( 0.0, -7.5), vec2( 0.0,  7.5),
+            vec2(-5.5, -5.5), vec2( 5.5, -5.5), vec2(-5.5,  5.5), vec2( 5.5,  5.5)
+        );
+        vec3 sum2 = vec3(0.0);
+        float wSum2 = 0.0;
+        for (int i = 0; i < 8; ++i) {
+            vec2 tapUv = clamp(uv + kRing2[i] * pxStep, vec2(0.001), vec2(0.999));
+            vec3 c = hdr_bloom_sample(sanitize_color(texture(sSceneColor, tapUv).rgb));
+            float kw = karis_weight(c);
+            sum2 += c * kw;
+            wSum2 += kw;
+        }
+        vec3 ring2 = sum2 / max(wSum2, 1e-4);
+
+        bloom = ring0 * 0.44 + ring1 * 0.36 + ring2 * 0.20;
     }
 
-    float bloomStrength = crtOn ? 0.55 : 0.45;
+    float bloomStrength = crtOn ? 0.50 : 0.42;
     vec3 hdr = sanitize_color(color + bloom * bloomStrength);
     vec3 col = safe_pow3(aces_filmic(hdr), 1.0 / max(kGamma, 1e-5));
     float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));

@@ -132,6 +132,7 @@ struct VulkanRenderer {
     bool end_frame(SDL_Window* window);
 
     VkCommandBuffer current_cmd() const { return cmd[currentFrame]; }
+    float gpu_frame_ms() const { return timer.supported() ? timer.frame_ms() : 0.0f; }
 
     // Копию пишет следующий end_frame до present: после vkQueuePresentKHR образ свопчейна не наш
     void request_capture(VkBuffer dst, VkExtent2D extent) {
@@ -162,6 +163,7 @@ private:
     VkDeviceSize hdrTalliedBytes_ = 0;
     VkDeviceSize depthTalliedBytes_ = 0;
 
+    void select_hdr_format();
     bool create_render_pass();
     bool create_post_render_pass();
     bool create_hdr_target();

@@ -314,6 +314,53 @@ void GpuLightGrid::clear_lights() noexcept {
     overflowDropped_ = 0;
 }
 
+void GpuLightGrid::reset_adaptive_shadow_budget() noexcept {
+    adaptiveShadowBudget_ = 0u;
+    shadowPidIntegral_ = 0.0f;
+    shadowPidPrevErr_ = 0.0f;
+    shadowStepHold_ = 0u;
+    shadowTier_ = 0u;
+}
+
+void GpuLightGrid::set_adaptive_shadow_budget(float gpuMs) noexcept {
+    if (!std::isfinite(gpuMs) || gpuMs <= 0.0f) {
+        reset_adaptive_shadow_budget();
+        return;
+    }
+    constexpr uint32_t kAdaptiveTiers[] = {0u, 16u, 12u, 8u, 6u, kFullResLights};
+    constexpr uint32_t kTierCount = static_cast<uint32_t>(sizeof(kAdaptiveTiers) / sizeof(kAdaptiveTiers[0]));
+    constexpr float kTargetMs = 15.5f;
+    constexpr float kHighMs = 16.5f;
+    constexpr float kLowMs = 13.5f;
+    constexpr uint32_t kHoldFrames = 8u;
+
+    const float err = gpuMs - kTargetMs;
+    shadowPidIntegral_ = std::clamp(shadowPidIntegral_ * 0.92f + err, -24.0f, 24.0f);
+    const float deriv = err - shadowPidPrevErr_;
+    shadowPidPrevErr_ = err;
+    const float control = 0.65f * err + 0.15f * shadowPidIntegral_ + 0.20f * deriv;
+
+    if (gpuMs > kHighMs && control > 1.0f) {
+        ++shadowStepHold_;
+        if (shadowStepHold_ >= kHoldFrames && shadowTier_ + 1u < kTierCount) {
+            ++shadowTier_;
+            adaptiveShadowBudget_ = kAdaptiveTiers[shadowTier_];
+            shadowStepHold_ = 0u;
+            shadowPidIntegral_ *= 0.5f;
+        }
+    } else if (gpuMs < kLowMs && control < -1.0f) {
+        ++shadowStepHold_;
+        if (shadowStepHold_ >= kHoldFrames && shadowTier_ > 0u) {
+            --shadowTier_;
+            adaptiveShadowBudget_ = kAdaptiveTiers[shadowTier_];
+            shadowStepHold_ = 0u;
+            shadowPidIntegral_ *= 0.5f;
+        }
+    } else {
+        shadowStepHold_ = 0u;
+    }
+}
+
 void GpuLightGrid::add_light(const vec3& pos, float radius, const vec3& color, float intensity) noexcept {
     if (!std::isfinite(pos.x) || !std::isfinite(pos.y) || !std::isfinite(pos.z) ||
         !std::isfinite(radius) || !std::isfinite(intensity) ||
@@ -536,7 +583,9 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
         return static_cast<uint32_t>(
             std::clamp<long>(v, 0L, static_cast<long>(kGridCellSlots)));
     }();
-    GpuPointLightHeader header{uploadCount, 0u, 0u, kSurfaceRayOverride};
+    const uint32_t effectiveRayOverride =
+        kSurfaceRayOverride != 0u ? kSurfaceRayOverride : adaptiveShadowBudget_;
+    GpuPointLightHeader header{uploadCount, 0u, 0u, effectiveRayOverride};
     std::memcpy(lightMapped_, &header, sizeof(header));
     if (uploadCount > 0) {
         std::memcpy(static_cast<char*>(lightMapped_) + sizeof(GpuPointLightHeader),
@@ -670,6 +719,7 @@ void GpuLightGrid::destroy() noexcept {
     bakedRegions_.clear();
     staticCount_ = 0;
     dynamicCount_ = 0;
+    reset_adaptive_shadow_budget();
     dev_ = nullptr;
 }
 
