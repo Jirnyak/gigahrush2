@@ -146,6 +146,10 @@ inline std::uint32_t swing_hand(Registry& reg, NpcPool& pool, LayerId layer,
     return swing_step(reg, pool, nullptr, layer, tick, grid, carves);
 }
 
+static void nav_lattice(const MacroGrid& g, GravityRegime r, StandField& out) {
+    out.build(g, stand_box(body_half_of(kDefaultHeightMm)), r);
+}
+
 #include "suite_props_game.inl"
 #include "suite_needs.inl"
 #include "suite_noise.inl"
@@ -1680,10 +1684,9 @@ static void test_wander_moves_the_crowd() {
                 ++placed;
         CHECK(placed == 120u); // на живом этаже места хватает всем
     }
-    ClearanceField oracle;
-    oracle.build(stack.layer(layer).grid());
     ZoneNav zn;
-    bake_zone_nav(zoneRooms, oracle, kBodyClearanceSub, w.gravity().regime, zn);
+    nav_lattice(stack.layer(layer).grid(), w.gravity().regime, zn.stand);
+    bake_zone_nav(zoneRooms, zn);
     CHECK(zn.built());
 
     const std::uint32_t wandering = wander_init(reg, layer);

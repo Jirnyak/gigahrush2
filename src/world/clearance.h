@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <vector>
 
-#include "world/gravity.h"
 #include "world/types.h"
 
 namespace giga {
@@ -35,18 +34,6 @@ struct ClearanceField {
         return static_cast<std::uint8_t>((vals[i] >> (4 * axis)) & 0xFu);
     }
 
-    bool touching(int x, int y, int z, int size) const {
-        for (int dir = 0; dir < 6; ++dir)
-            if (at(x, y, z, dir) < size) return true;
-        return false;
-    }
-
-    bool supported(int x, int y, int z, int size, GravityRegime g) const {
-        const CellStep d = regime_down(g);
-        if (d.x == 0 && d.y == 0 && d.z == 0) return true; // Zero/Custom
-        return at(x, y, z, static_cast<int>(g)) < size;
-    }
-
     void build(const MacroGrid& grid);
 
     void patch(const MacroGrid& grid, int x, int y, int z);
@@ -59,27 +46,5 @@ struct ClearanceField {
             (static_cast<std::uint16_t>(v & 0xFu) << (4 * axis)));
     }
 };
-
-constexpr bool clearance_regime_is_nav_dir(GravityRegime r) {
-    const int d = static_cast<int>(r);
-    if (d < 0 || d > 5) return false;
-    const int axis = d >> 1;                // как в at()
-    const int sign = (d & 1) != 0 ? 1 : -1; // (dir&1)==0 — минус-сторона
-    const CellStep s = regime_down(r);
-    return s.x == (axis == 0 ? sign : 0) && s.y == (axis == 1 ? sign : 0) &&
-           s.z == (axis == 2 ? sign : 0);
-}
-static_assert(clearance_regime_is_nav_dir(GravityRegime::NegX) &&
-                  clearance_regime_is_nav_dir(GravityRegime::PosX) &&
-                  clearance_regime_is_nav_dir(GravityRegime::NegY) &&
-                  clearance_regime_is_nav_dir(GravityRegime::PosY) &&
-                  clearance_regime_is_nav_dir(GravityRegime::NegZ) &&
-                  clearance_regime_is_nav_dir(GravityRegime::PosZ),
-              "порядок GravityRegime разошёлся с порядком dir в "
-              "ClearanceField::at — supported() читает НЕ ТУ грань");
-static_assert(regime_down(GravityRegime::Zero).x == 0 &&
-                  regime_down(GravityRegime::Zero).z == 0 &&
-                  regime_down(GravityRegime::Custom).z == 0,
-              "Zero/Custom обзавелись направлением — ветка «опора везде» мертва");
 
 } // namespace giga

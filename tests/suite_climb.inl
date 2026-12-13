@@ -25,18 +25,16 @@ using namespace giga::game;
 void arm_vertical(ZoneNav& zn) {
     zn = ZoneNav{};
     World air;
-    ClearanceField oracle;
-    oracle.build(air.grid());
+    nav_lattice(air.grid(), GravityRegime::Zero, zn.stand);
     zn.part.zones = 3u;
     zn.part.at.assign(kMacroCells, kNoRoom);
     zn.part.at[macro_index(20, 20, 10)] = 1u;
     zn.part.at[macro_index(20, 20, 11)] = 2u;
     zn.part.at[macro_index(21, 20, 11)] = 3u;
     zn.part.cells = 3u;
-    bake_zone_graph(zn.part, oracle, kBodyClearanceSub, zn.graph);
+    bake_zone_graph(zn.part, zn.stand, zn.graph);
     bake_zone_dist(zn.graph, zn.dist, /*threads=*/0);
-    bake_zone_flow(zn.part, zn.graph, oracle, kBodyClearanceSub,
-                   GravityRegime::NegZ, zn.flow);
+    bake_zone_flow(zn.part, zn.graph, zn.stand, zn.flow);
 }
 
 vec3 centre(int x, int y, int z) {

@@ -71,11 +71,9 @@ static void run_soak_3000_ticks_with_save_cycle() {
 
     FloorRooms fr;
     rooms_declare(fr, kFloorNumber, spec, kSeed);
-    ClearanceField oracle;
-    oracle.build(w.grid());
     ZoneNav zn;
-    bake_zone_nav(fr, oracle, kBodyClearanceSub, w.gravity().regime, zn,
-                  /*threads=*/0);
+    nav_lattice(w.grid(), w.gravity().regime, zn.stand);
+    bake_zone_nav(fr, zn, /*threads=*/0);
     CHECK(zn.built());
     CHECK(zn.flow.planes > 0u);
     CHECK(zn.bytes() <= 48u * 1024u * 1024u);
@@ -223,9 +221,8 @@ static void run_soak_3000_ticks_with_save_cycle() {
     }
     CHECK(wander_init(reg2, layer2) > 0u);
 
-    oracle.build(w2.grid());
-    bake_zone_nav(fr, oracle, kBodyClearanceSub, w2.gravity().regime, zn,
-                  /*threads=*/0);
+    nav_lattice(w2.grid(), w2.gravity().regime, zn.stand);
+    bake_zone_nav(fr, zn, /*threads=*/0);
     CHECK(zn.built());
 
     step_range(kHalfTicks, kTotalTicks, *stack2, layer2, reg2, pool2);

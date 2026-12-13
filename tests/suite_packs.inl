@@ -253,11 +253,10 @@ static void test_packs_all() {
             /*tick=*/0, /*cap=*/300);
         CHECK(n == 300);
 
-        ClearanceField packOracle;
-        packOracle.build(stack.layer(layer).grid());
         ZoneNav packZones;
-        bake_zone_nav(reg.ctx().get<FloorRooms>(), packOracle, kBodyClearanceSub,
-                      stack.layer(layer).gravity().regime, packZones);
+        nav_lattice(stack.layer(layer).grid(), stack.layer(layer).gravity().regime,
+                    packZones.stand);
+        bake_zone_nav(reg.ctx().get<FloorRooms>(), packZones);
         CHECK(packZones.built());
 
         CHECK(wander_init(reg, layer) == 0);

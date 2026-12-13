@@ -38,7 +38,7 @@ Resolvers living beside the enum in `src/world/gravity.h`:
 
 | Helper | Gives | Used by |
 |---|---|---|
-| `regime_down(r)` | one cell STEP toward down | ground probes, `floor_standable`, medium GPU push constant, `ClearanceField::supported` |
+| `regime_down(r)` | one cell STEP toward down | ground probes, `floor_standable`, medium GPU push constant, nav drop depth |
 | `regime_frame(r)` | the frame by AXIS NUMBER: `{axis, upSign, tanA, tanB, pull}` | anything that hugs a face — antourage's walkers, `controller_step` |
 | `regime_up(r)` | unit UP vector along the frame's axis | `GravityField::up_vector()` |
 | `regime_from_vector(g)` | dominant axial regime (or `Zero`) from a vector | `Custom` fallback in `gravity_frames` / `steer_frame_of` / `controller_step` |

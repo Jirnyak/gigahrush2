@@ -30,16 +30,14 @@ static void nav_footprint_is_measured_on_a_real_floor() {
         FloorKind::Khrushi,
     };
     World w;
-    ClearanceField oracle;
     for (FloorKind kind : kKinds) {
         const FloorSpec spec = floor_spec(kind);
         generate_floor(w, /*number=*/0, spec, 1337u);
         FloorRooms fr;
         rooms_declare(fr, /*number=*/0, spec, 1337u);
-        oracle.build(w.grid());
         ZoneNav zn;
-        bake_zone_nav(fr, oracle, kBodyClearanceSub, w.gravity().regime, zn,
-                      /*threads=*/0);
+        nav_lattice(w.grid(), w.gravity().regime, zn.stand);
+        bake_zone_nav(fr, zn, /*threads=*/0);
         CHECK(zn.built());
         CHECK(zn.flow.planes > 0u);
 

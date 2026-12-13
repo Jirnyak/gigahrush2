@@ -42,6 +42,8 @@ static_assert(kBodyClearanceSub == 4, "derivation: ceil(0.8 m / 0.25 m) = 4");
 // the height, since the AABB is expressed as half-extents around Transform::pos.
 float body_half_height(std::uint16_t height_mm);
 
+vec3 body_half_of(std::uint16_t height_mm);
+
 float body_mass_kg(std::uint16_t height_mm);
 
 float body_walk_scale(std::uint16_t height_mm, float gravityMps2);

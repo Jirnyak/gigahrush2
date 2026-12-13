@@ -24,8 +24,7 @@ constexpr RoomId kWide = 1, kMid = 2, kFar = 3, kIsland = 4;
 void arm_row(ZoneNav& zn, int y = kY, int z = kZ) {
     zn = ZoneNav{};
     World air;
-    ClearanceField oracle;
-    oracle.build(air.grid());
+    nav_lattice(air.grid(), GravityRegime::Zero, zn.stand);
     zn.part.zones = 4u;
     zn.part.at.assign(kMacroCells, kNoRoom);
     for (int x = 18; x <= 20; ++x) zn.part.at[macro_index(x, y, z)] = kWide;
@@ -33,10 +32,9 @@ void arm_row(ZoneNav& zn, int y = kY, int z = kZ) {
     zn.part.at[macro_index(22, y, z)] = kFar;
     zn.part.at[macro_index(40, 40, z)] = kIsland;
     zn.part.cells = 6u;
-    bake_zone_graph(zn.part, oracle, kBodyClearanceSub, zn.graph);
+    bake_zone_graph(zn.part, zn.stand, zn.graph);
     bake_zone_dist(zn.graph, zn.dist, /*threads=*/0);
-    bake_zone_flow(zn.part, zn.graph, oracle, kBodyClearanceSub,
-                   GravityRegime::NegZ, zn.flow);
+    bake_zone_flow(zn.part, zn.graph, zn.stand, zn.flow);
 }
 
 vec3 centre(int x, int y = kY, int z = kZ) {

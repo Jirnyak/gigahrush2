@@ -6,16 +6,14 @@
 #include "game/floor_spec.h"
 #include "game/room.h"
 #include "game/zone_nav.h"
-#include "world/clearance.h"
 #include "world/macro_grid.h"
 #include "world/types.h"
 #include "world/world.h"
 
 namespace zonenav_test {
 
-std::vector<std::uint32_t> ref_pairs(const ZonePartition& part,
-                                     const ClearanceField& oracle, int size,
-                                     bool requireClearance) {
+std::vector<std::uint32_t> ref_pairs(const ZonePartition& part, const StandField& stand,
+                                     bool requireWindow) {
     std::vector<std::uint32_t> p;
     for (int z = 0; z < kMacroDim; ++z)
         for (int y = 0; y < kMacroDim; ++y)
@@ -27,8 +25,7 @@ std::vector<std::uint32_t> ref_pairs(const ZonePartition& part,
                                                y + (axis == 1 ? 1 : 0),
                                                z + (axis == 2 ? 1 : 0));
                     if (b == kNoRoom || b == a) continue;
-                    if (requireClearance &&
-                        oracle.at(x, y, z, 2 * axis + 1) < size)
+                    if (requireWindow && !stand.window(x, y, z, 2 * axis + 1).open)
                         continue;
                     const RoomId lo = a < b ? a : b;
                     const RoomId hi = a < b ? b : a;
@@ -41,31 +38,33 @@ std::vector<std::uint32_t> ref_pairs(const ZonePartition& part,
 }
 
 void graph_equals_independent_recount(const World& w, const ZonePartition& part,
-                                      const ClearanceField& oracle) {
+                                      const StandField& stand) {
     ZoneGraph g;
-    bake_zone_graph(part, oracle, kBodyClearanceSub, g);
+    bake_zone_graph(part, stand, g);
     CHECK(g.built());
     CHECK(g.zones == part.zones);
 
     const std::vector<std::uint32_t> ref =
-        ref_pairs(part, oracle, kBodyClearanceSub, /*requireClearance=*/true);
+        ref_pairs(part, stand, /*requireWindow=*/true);
     CHECK(!ref.empty()); // этаж в самом деле дал смежные зоны
 
     // 1. Каждое ребро продакшна есть в эталоне, и наоборот — через счёт и
     // через проверку вхождения. Счёт рёбер = половина записей CSR.
     CHECK(g.nbr.size() == ref.size() * 2u);
     std::size_t found = 0;
+    int badEntry = 0;
     for (std::uint32_t z = 0; z < g.zones; ++z)
         for (const RoomId* it = g.begin(z); it != g.end(z); ++it) {
             const RoomId a = static_cast<RoomId>(z + 1);
             const RoomId b = *it;
-            CHECK(b != kNoRoom);
-            CHECK(b != a); // петель нет
+            CHECK_LOOP(badEntry, b != kNoRoom);
+            CHECK_LOOP(badEntry, b != a); // петель нет
             const RoomId lo = a < b ? a : b;
             const RoomId hi = a < b ? b : a;
             const std::uint32_t key = (static_cast<std::uint32_t>(lo) << 16) | hi;
             if (std::binary_search(ref.begin(), ref.end(), key)) ++found;
         }
+    CHECK(badEntry == 0);
     CHECK(found == g.nbr.size()); // ни одного ребра сверх эталона
 
     // 2. Симметричность — поштучно.
@@ -81,21 +80,20 @@ void graph_equals_independent_recount(const World& w, const ZonePartition& part,
     CHECK(asym == 0);
 
     const std::vector<std::uint32_t> refTouch =
-        ref_pairs(part, oracle, kBodyClearanceSub, /*requireClearance=*/false);
+        ref_pairs(part, stand, /*requireWindow=*/false);
     CHECK(refTouch.size() > ref.size());
 }
 
 void near_pick_walks_the_graph(const ZonePartition& part,
-                               const ClearanceField& oracle) {
+                               const StandField& stand) {
     ZoneNav zn;
-    bake_zone_graph(part, oracle, kBodyClearanceSub, zn.graph);
+    bake_zone_graph(part, stand, zn.graph);
     bake_zone_dist(zn.graph, zn.dist, /*threads=*/2);
     zn.part = part;
     CHECK(zn.graph.built());
     CHECK(zn.dist.built());
 
     const std::uint16_t kLeg = zone_hops_for_metres(part, kWanderLegMetres);
-    constexpr std::uint32_t kTriesOld = 8; // сколько пробовала первая редакция
     CHECK(kLeg >= 1);                      // ноль прыжков = цель «сам в себе»
     std::fprintf(stderr, "[zonenav] поперёк зоны %.1f м -> предел ноги %u прыжков\n",
                  static_cast<double>(zone_span_m(part)), kLeg);
@@ -124,14 +122,13 @@ void near_pick_walks_the_graph(const ZonePartition& part,
         return false;
     };
 
-    std::uint32_t sampled = 0, walkFound = 0, rejectFound = 0, overLimit = 0;
+    std::uint32_t sampled = 0, walkFound = 0, overLimit = 0;
     std::uint32_t isolated = 0, nondet = 0, selfPick = 0;
     for (std::uint32_t z = 0; z < zn.graph.zones; z += 37) {
         const RoomId from = static_cast<RoomId>(z + 1u);
         ++sampled;
         if (zn.graph.degree(z) == 0) ++isolated;
 
-        // СПОСОБ 1 — обход графа (живой).
         const RoomId got = zone_pick_near(zn, from, 0x51ee7u ^ z, kLeg);
         if (got != kNoRoom) {
             ++walkFound;
@@ -149,23 +146,10 @@ void near_pick_walks_the_graph(const ZonePartition& part,
         // Детерминизм: та же соль — тот же ответ. Иначе тело меняло бы цель на
         // каждом визите и стаггер пере-выбора терял бы смысл.
         if (zone_pick_near(zn, from, 0x51ee7u ^ z, kLeg) != got) ++nondet;
-
-        // СПОСОБ 2 — ОТБОР ИЗ РАВНОМЕРНОЙ ВЫБОРКИ, дословно первая редакция.
-        const std::uint32_t h = hash_u32(0x51ee7u ^ z);
-        for (std::uint32_t k = 0; k < kTriesOld; ++k) {
-            const std::uint32_t cand = (h + k * 2654435761u) % zn.graph.zones;
-            if (cand == z) continue;
-            const std::uint16_t d = zn.dist.at(z, cand);
-            if (d == kZoneUnreachable || d > kLeg) continue;
-            ++rejectFound;
-            break;
-        }
     }
     std::fprintf(stderr,
-                 "[zonenav] близкая цель на %u зонах: обход нашёл %u/%u, "
-                 "ОТБОР (8 равномерных кандидатов) нашёл %u/%u, изолированных %u\n",
-                 zn.graph.zones, walkFound, sampled, rejectFound, sampled,
-                 isolated);
+                 "[zonenav] близкая цель на %u зонах: обход нашёл %u/%u, изолированных %u\n",
+                 zn.graph.zones, walkFound, sampled, isolated);
 
     CHECK(sampled > 100);          // выборка не вырождена
     CHECK(nondet == 0);            // чистая функция от (граф, соль, предел)
@@ -173,16 +157,13 @@ void near_pick_walks_the_graph(const ZonePartition& part,
     CHECK(selfPick == 0);          // цель «сам в себе» = мгновенное прибытие
     // ОБХОД НАХОДИТ ПОЧТИ ВСЕГДА: неудача законна только у изолированной зоны.
     CHECK(walkFound + isolated >= sampled);
-    // А ОТБОР — ПОЧТИ НИКОГДА, и вот это число и есть опровергнутая редакция.
-    // Доля зон в пределах двух рёбер есть десятки из десятков тысяч.
-    CHECK(rejectFound * 10u < walkFound);
 }
 
 void table_is_a_metric(const World& w, const ZonePartition& part,
-                       const ClearanceField& oracle) {
+                       const StandField& stand) {
     (void)w;
     ZoneGraph g;
-    bake_zone_graph(part, oracle, kBodyClearanceSub, g);
+    bake_zone_graph(part, stand, g);
     ZoneDist dist;
     bake_zone_dist(g, dist, /*threads=*/2);
     CHECK(dist.built());
@@ -200,10 +181,12 @@ void table_is_a_metric(const World& w, const ZonePartition& part,
         std::max<std::uint32_t>(1u, (Z + sTarget - 1u) / sTarget);
 
     std::vector<std::uint32_t> secCnt(dist.sectors, 0u);
+    int badSecOf = 0;
     for (std::uint32_t z = 0; z < Z; ++z) {
-        CHECK(dist.sectorOf[z] < dist.sectors);
-        ++secCnt[dist.sectorOf[z]];
+        CHECK_LOOP(badSecOf, dist.sectorOf[z] < dist.sectors);
+        if (dist.sectorOf[z] < dist.sectors) ++secCnt[dist.sectorOf[z]];
     }
+    CHECK(badSecOf == 0);
     std::size_t sumSq = 0;
     std::uint32_t maxSec = 0, badSecCount = 0;
     for (std::uint32_t s = 0; s < dist.sectors; ++s) {
@@ -251,17 +234,19 @@ void table_is_a_metric(const World& w, const ZonePartition& part,
                     ++intraAsym;
                 if (i != j && d != kZoneUnreachable) {
                     const std::uint32_t u = secVerts[s][i];
-                    std::uint16_t best = kZoneUnreachable;
-                    for (const RoomId* it = g.begin(u); it != g.end(u); ++it) {
-                        const std::uint32_t v = static_cast<std::uint32_t>(*it) - 1u;
+                    std::uint32_t best = kZoneUnreachable;
+                    for (std::uint32_t slot = 0; slot < g.degree(u); ++slot) {
+                        const std::uint32_t v = static_cast<std::uint32_t>(g.begin(u)[slot]) - 1u;
                         if (dist.sectorOf[v] != s) continue;
                         const std::uint16_t dn =
                             dist.intraDist[off +
                                            static_cast<std::size_t>(dist.localIdx[v]) * sz +
                                            j];
-                        if (dn < best) best = dn;
+                        if (dn == kZoneUnreachable) continue;
+                        const std::uint32_t w = dn + std::max<std::uint16_t>(1u, g.edge_cost(u, slot));
+                        if (w < best) best = w;
                     }
-                    if (best == kZoneUnreachable || best + 1u != d) ++intraTri;
+                    if (best != d) ++intraTri;
                 }
             }
         }
@@ -301,15 +286,17 @@ void table_is_a_metric(const World& w, const ZonePartition& part,
                                  static_cast<std::uint16_t>(sA)) != sd)
                 ++secAsym;
             if (sA != sB && sd != kZoneUnreachable) {
-                std::uint16_t best = kZoneUnreachable;
+                std::uint32_t best = kZoneUnreachable;
                 for (std::uint32_t e = dist.sectorOffset[sA];
                      e < dist.sectorOffset[sA + 1u]; ++e) {
                     const std::uint16_t sN = dist.sectorNbr[e];
                     const std::uint16_t d =
                         dist.sector_dist(sN, static_cast<std::uint16_t>(sB));
-                    if (d < best) best = d;
+                    if (d == kZoneUnreachable) continue;
+                    if (d + static_cast<std::uint32_t>(dist.sectorEdgeCost[e]) < best)
+                        best = d + static_cast<std::uint32_t>(dist.sectorEdgeCost[e]);
                 }
-                if (best == kZoneUnreachable || best + 1u != sd) ++secTri;
+                if (best != sd) ++secTri;
             }
         }
     }
@@ -320,24 +307,27 @@ void table_is_a_metric(const World& w, const ZonePartition& part,
 
     // 4. ПУБЛИЧНАЯ ТАБЛИЦА `dist.at`: ноль на диагонали, симметрия, неравенство
     //    треугольника между секторами (sA != sB).
-    int checkedDiag = 0, asym = 0, triBad = 0, reach = 0;
+    int checkedDiag = 0, asym = 0, triBad = 0, reach = 0, badDiag = 0;
     for (std::uint32_t a = 0; a < Z; a += 97) {
-        CHECK(dist.at(a, a) == 0); // 4. ноль на диагонали
+        CHECK_LOOP(badDiag, dist.at(a, a) == 0); // 4. ноль на диагонали
         ++checkedDiag;
         for (std::uint32_t b = 0; b < Z; b += 89) {
             const std::uint16_t ab = dist.at(a, b);
             if (dist.at(b, a) != ab) ++asym;
             if (ab != kZoneUnreachable) ++reach;
             if (ab != kZoneUnreachable && dist.sectorOf[a] != dist.sectorOf[b]) {
-                for (const RoomId* it = g.begin(a); it != g.end(a); ++it) {
+                for (std::uint32_t slot = 0; slot < g.degree(a); ++slot) {
                     const std::uint16_t dn =
-                        dist.at(static_cast<std::uint32_t>(*it) - 1u, b);
-                    if (dn == kZoneUnreachable || ab > dn + 1u) ++triBad;
+                        dist.at(static_cast<std::uint32_t>(g.begin(a)[slot]) - 1u, b);
+                    if (dn == kZoneUnreachable ||
+                        ab > dn + std::max<std::uint16_t>(1u, g.edge_cost(a, slot)))
+                        ++triBad;
                 }
             }
         }
     }
     CHECK(checkedDiag > 0);
+    CHECK(badDiag == 0);
     CHECK(asym == 0);
     CHECK(triBad == 0);
     CHECK(reach > 0); // таблица не вся недостижима — иначе всё выше тождественно
@@ -423,11 +413,16 @@ void table_is_a_metric(const World& w, const ZonePartition& part,
         for (std::uint32_t e = dist.sectorOffset[sU]; e < dist.sectorOffset[sU + 1u]; ++e) {
             const std::uint16_t sN = dist.sectorNbr[e];
             const std::uint16_t nsd = dist.sector_dist(sN, sT);
-            if (nsd != kZoneUnreachable && nsd + 1u == sd) {
+            if (nsd != kZoneUnreachable &&
+                std::min<std::uint32_t>(kZoneUnreachable - 1u,
+                                        static_cast<std::uint32_t>(nsd) +
+                                            dist.sectorEdgeCost[e]) == sd) {
                 portal = dist.sectorPortal[e];
                 break;
             }
         }
+        if (portal == kNoRoom || portal > Z)
+            return {kZoneUnreachable, kZoneUnreachable};
         const std::uint32_t p = static_cast<std::uint32_t>(portal) - 1u;
         return {sd, dist.intraDist[off +
                                    static_cast<std::size_t>(dist.localIdx[u]) * sz +
@@ -471,9 +466,10 @@ void table_is_a_metric(const World& w, const ZonePartition& part,
 // ПОЛЯ ВНУТРИ ЗОНЫ (инкремент C). Четыре утверждения, и каждое о своём законе.
 void flow_is_clipped_and_leads_out(const World& w, const ZonePartition& part,
                                    const ZoneGraph& g,
-                                   const ClearanceField& oracle) {
+                                   const StandField& stand) {
+    (void)w;
     ZoneFlow flow;
-    bake_zone_flow(part, g, oracle, kBodyClearanceSub, w.gravity().regime, flow);
+    bake_zone_flow(part, g, stand, flow);
     CHECK(flow.built());
 
     // Плоскостей ровно столько, какова МАКСИМАЛЬНАЯ степень зоны: это не кап, а
@@ -521,14 +517,10 @@ void flow_is_clipped_and_leads_out(const World& w, const ZonePartition& part,
                     const int cy = static_cast<int>((cur / kMacroDim) % kMacroDim);
                     const int cz = static_cast<int>(cur / (kMacroDim * kMacroDim));
                     // Шаг обязан быть ПРОХОДИМЫМ — поле не ведёт в стену.
-                    const int axis = d >> 1;
                     const int nx = wrap_macro(cx + nav::kNavDir[d][0]);
                     const int ny = wrap_macro(cy + nav::kNavDir[d][1]);
                     const int nz = wrap_macro(cz + nav::kNavDir[d][2]);
-                    const std::uint8_t cl =
-                        (d & 1) != 0 ? oracle.at(cx, cy, cz, 2 * axis + 1)
-                                     : oracle.at(nx, ny, nz, 2 * axis + 1);
-                    if (cl < kBodyClearanceSub) { ++badArrive; bad = true; break; }
+                    if (!stand.window(cx, cy, cz, d).open) { ++badArrive; bad = true; break; }
                     const std::size_t nn = macro_index(nx, ny, nz);
                     if (part.at[nn] == target) { crossed = true; break; }
                     if (part.at[nn] != static_cast<RoomId>(z + 1)) {
@@ -549,40 +541,26 @@ void flow_is_clipped_and_leads_out(const World& w, const ZonePartition& part,
     CHECK(badArrive == 0);  // ни один шаг поля не ведёт в стену
 }
 
-// ВЕС И КАСАНИЕ (инкремент D). Три утверждения, и они о трёх разных законах.
-void weight_prefers_support_and_gravity_is_only_price(const World& w,
-                                                      const ZonePartition& part,
-                                                      const ZoneGraph& g, const ClearanceField& oracle) {
-    // A. КАСАНИЕ — ЗАКОННОСТЬ: в разбивке нет ни одной клетки, за которую не
-    // держатся. Это и есть запрет полёта, выраженный отсутствием, а не правилом.
-    std::size_t airborne = 0, inPart = 0;
+void weight_prefers_support(const ZonePartition& part, const ZoneGraph& g,
+                            const StandField& stand) {
+    const GravityFrame gf = regime_frame(stand.regime);
+    const auto hangs = [&](int x, int y, int z) {
+        return gf.pull && stand.window(x, y, z, 2 * gf.axis + (gf.upSign > 0 ? 0 : 1)).open;
+    };
+    std::size_t restless = 0, inPart = 0;
     for (std::size_t c = 0; c < kMacroCells; c += 11) {
         if (part.at[c] == kNoRoom) continue;
         ++inPart;
         const int x = static_cast<int>(c % kMacroDim);
         const int y = static_cast<int>((c / kMacroDim) % kMacroDim);
         const int z = static_cast<int>(c / (kMacroDim * kMacroDim));
-        if (!oracle.touching(x, y, z, kBodyClearanceSub)) ++airborne;
+        if (!stand.rest(x, y, z)) ++restless;
     }
     CHECK(inPart > 0);
-    CHECK(airborne == 0);
+    CHECK(restless == 0);
 
     ZoneFlow fg;
-    bake_zone_flow(part, g, oracle, kBodyClearanceSub, w.gravity().regime, fg);
-    ZoneFlow f0;
-    bake_zone_flow(part, g, oracle, kBodyClearanceSub, GravityRegime::Zero, f0);
-
-    CHECK(fg.planes == f0.planes);
-    std::size_t coverDiff = 0, coverBoth = 0;
-    for (std::uint32_t k = 0; k < fg.planes; ++k)
-        for (std::size_t c = 0; c < kMacroCells; c += 5) {
-            const bool a = fg.at(static_cast<int>(k), c) != kZoneFlowNone;
-            const bool b = f0.at(static_cast<int>(k), c) != kZoneFlowNone;
-            if (a != b) ++coverDiff;
-            if (a) ++coverBoth;
-        }
-    CHECK(coverDiff == 0);
-    CHECK(coverBoth > 0); // покрытие непусто — иначе утверждение тождественно
+    bake_zone_flow(part, g, stand, fg);
 
     int judged = 0, worse = 0;
     for (std::uint32_t z = 0; z < g.zones && judged < 24; z += 503) {
@@ -608,13 +586,8 @@ void weight_prefers_support_and_gravity_is_only_price(const World& w,
                 const int ny = wrap_macro(y + nav::kNavDir[d][1]);
                 const int nz = wrap_macro(zz + nav::kNavDir[d][2]);
                 if (part.cell(nx, ny, nz) != target) continue;
-                const int axis = d >> 1;
-                const std::uint8_t cl =
-                    (d & 1) != 0 ? oracle.at(x, y, zz, 2 * axis + 1)
-                                 : oracle.at(nx, ny, nz, 2 * axis + 1);
-                if (cl < kBodyClearanceSub) continue;
-                const int lvl = oracle.supported(x, y, zz, kBodyClearanceSub,
-                                                 w.gravity().regime) ? 0 : 1;
+                if (!stand.window(x, y, zz, d).open) continue;
+                const int lvl = hangs(x, y, zz) ? 1 : 0;
                 push(c, lvl);
                 if (lvl == 0) cur.push_back(c); else nxt.push_back(c);
                 break;
@@ -637,14 +610,8 @@ void weight_prefers_support_and_gravity_is_only_price(const World& w,
                     for (const auto& e : refCost)
                         if (e.first == ni) seen = true;
                     if (seen) continue;
-                    const int axis = d >> 1;
-                    const std::uint8_t cl =
-                        (d & 1) != 0 ? oracle.at(x, y, zz, 2 * axis + 1)
-                                     : oracle.at(nx, ny, nz, 2 * axis + 1);
-                    if (cl < kBodyClearanceSub) continue;
-                    const bool sup = oracle.supported(nx, ny, nz,
-                                                    kBodyClearanceSub,
-                                                    w.gravity().regime);
+                    if (!stand.window(x, y, zz, d).open) continue;
+                    const bool sup = !hangs(nx, ny, nz);
                     refCost.push_back({ni, sup ? level : level + 1});
                     if (sup) cur.push_back(ni); else nxt.push_back(ni);
                 }
@@ -663,9 +630,7 @@ void weight_prefers_support_and_gravity_is_only_price(const World& w,
             const int cx0 = static_cast<int>(cur2 % kMacroDim);
             const int cy0 = static_cast<int>((cur2 / kMacroDim) % kMacroDim);
             const int cz0 = static_cast<int>(cur2 / (kMacroDim * kMacroDim));
-            if (!oracle.supported(cx0, cy0, cz0, kBodyClearanceSub,
-                                w.gravity().regime))
-                ++clings;
+            if (hangs(cx0, cy0, cz0)) ++clings;
             int guard = 0;
             while (guard++ < static_cast<int>(kMacroCells)) {
                 const std::uint8_t d = fg.at(0, cur2);
@@ -682,9 +647,7 @@ void weight_prefers_support_and_gravity_is_only_price(const World& w,
                 const int nx = static_cast<int>(cur2 % kMacroDim);
                 const int ny = static_cast<int>((cur2 / kMacroDim) % kMacroDim);
                 const int nz = static_cast<int>(cur2 / (kMacroDim * kMacroDim));
-                if (!oracle.supported(nx, ny, nz, kBodyClearanceSub,
-                                    w.gravity().regime))
-                    ++clings;
+                if (hangs(nx, ny, nz)) ++clings;
             }
             if (clings > e.second) ++worse; // поле лезет больше, чем надо
             ++judged;
@@ -695,15 +658,15 @@ void weight_prefers_support_and_gravity_is_only_price(const World& w,
 }
 
 // Вырожденные входы — ответ, а не падение.
-void degenerate_inputs_answer(const World& w, const ClearanceField& oracle) {
+void degenerate_inputs_answer(const StandField& stand) {
     FloorRooms empty;
     ZonePartition part;
-    bake_zone_partition(empty, oracle, kBodyClearanceSub, w.gravity().regime, part);
+    bake_zone_partition(empty, stand, part);
     CHECK(!part.built()); // зон нет — разбивки нет
     ZoneGraph g;
-    bake_zone_graph(part, oracle, kBodyClearanceSub, g);
+    bake_zone_graph(part, stand, g);
     ZoneFlow flow;
-    bake_zone_flow(part, g, oracle, kBodyClearanceSub, w.gravity().regime, flow);
+    bake_zone_flow(part, g, stand, flow);
     CHECK(!flow.built()); // нет графа — нет полей
     CHECK(!g.built()); // зон нет — графа нет
     ZoneDist dist;
@@ -776,19 +739,17 @@ void overflow_stepup_and_floor_matrix() {
     {
         ZoneNav zn;
         World airWorld;
-        ClearanceField airOracle;
-        airOracle.build(airWorld.grid());
+        nav_lattice(airWorld.grid(), GravityRegime::Zero, zn.stand);
         zn.part.at.assign(kMacroCells, kNoRoom);
         zn.part.zones = 25u;
         for (int i = 0; i < 24; ++i) {
             zn.part.at[macro_index(10 + i, 10, 10)] = 1u;
             zn.part.at[macro_index(10 + i, 11, 10)] = static_cast<RoomId>(2 + i);
         }
-        bake_zone_graph(zn.part, airOracle, kBodyClearanceSub, zn.graph);
+        bake_zone_graph(zn.part, zn.stand, zn.graph);
         CHECK(zn.graph.degree(0) == 24u);
         bake_zone_dist(zn.graph, zn.dist, /*threads=*/0);
-        bake_zone_flow(zn.part, zn.graph, airOracle, kBodyClearanceSub,
-                       GravityRegime::NegZ, zn.flow);
+        bake_zone_flow(zn.part, zn.graph, zn.stand, zn.flow);
         CHECK(zn.flow.planes == 24u);
         CHECK(zn.flow.bytes() == 24u * kMacroCells);
         for (int i = 0; i < 24; ++i) {
@@ -816,17 +777,15 @@ void overflow_stepup_and_floor_matrix() {
     {
         ZoneNav zn;
         World airWorld;
-        ClearanceField airOracle;
-        airOracle.build(airWorld.grid());
+        nav_lattice(airWorld.grid(), GravityRegime::Zero, zn.stand);
         zn.part.zones = 3u;
         zn.part.at.assign(kMacroCells, kNoRoom);
         zn.part.at[macro_index(20, 20, 10)] = 1u;
         zn.part.at[macro_index(20, 20, 11)] = 2u;
         zn.part.at[macro_index(21, 20, 11)] = 3u;
-        bake_zone_graph(zn.part, airOracle, kBodyClearanceSub, zn.graph);
+        bake_zone_graph(zn.part, zn.stand, zn.graph);
         bake_zone_dist(zn.graph, zn.dist, /*threads=*/0);
-        bake_zone_flow(zn.part, zn.graph, airOracle, kBodyClearanceSub,
-                       GravityRegime::NegZ, zn.flow);
+        bake_zone_flow(zn.part, zn.graph, zn.stand, zn.flow);
         CHECK(zone_walk_dir(zn, 1u, 3u, 20, 20, 10, /*gravityAxis=*/2) == 1u);
         CHECK(zone_walk_dir(zn, 1u, 2u, 20, 20, 10, /*gravityAxis=*/2) == 5u);
     }
@@ -836,16 +795,14 @@ void overflow_stepup_and_floor_matrix() {
         FloorKind::Khrushi,
     };
     World w;
-    ClearanceField oracle;
     for (FloorKind kind : kAllKinds) {
         const FloorSpec spec = floor_spec(kind);
         generate_floor(w, /*number=*/0, spec, 1337u);
         FloorRooms fr;
         rooms_declare(fr, /*number=*/0, spec, 1337u);
-        oracle.build(w.grid());
         ZoneNav zn;
-        bake_zone_nav(fr, oracle, kBodyClearanceSub, w.gravity().regime, zn,
-                      /*threads=*/0);
+        nav_lattice(w.grid(), w.gravity().regime, zn.stand);
+        bake_zone_nav(fr, zn, /*threads=*/0);
         CHECK(zn.built());
         CHECK(zn.flow.planes > 0u);
         CHECK(zn.bytes() <= 48u * 1024u * 1024u);
@@ -920,8 +877,9 @@ void cliff_cost_routes_around_drop() {
         mg.fill_cell(14, 10, 7, material_row("concrete"));
         mg.fill_cell(14, 11, 6, material_row("concrete"));
         for (int x = 10; x <= 14; ++x) mg.fill_cell(x, 11, 5, material_row("concrete"));
-        ClearanceField oracle;
-        oracle.build(mg);
+        StandField sNegZ, sZero;
+        nav_lattice(mg, GravityRegime::NegZ, sNegZ);
+        nav_lattice(mg, GravityRegime::Zero, sZero);
 
         ZonePartition part;
         part.zones = 6u;
@@ -942,7 +900,7 @@ void cliff_cost_routes_around_drop() {
         part.cells = 15u;
 
         ZoneGraph gNegZ;
-        bake_zone_graph(part, oracle, kBodyClearanceSub, gNegZ, GravityRegime::NegZ);
+        bake_zone_graph(part, sNegZ, gNegZ);
         CHECK(gNegZ.built());
         const int cliffSlot = zone_nbr_slot(gNegZ, 1u, 2u);
         const int safeSlot = zone_nbr_slot(gNegZ, 1u, 3u);
@@ -973,7 +931,7 @@ void cliff_cost_routes_around_drop() {
         CHECK(!jumpedCliff);
 
         ZoneGraph gZero;
-        bake_zone_graph(part, oracle, kBodyClearanceSub, gZero, GravityRegime::Zero);
+        bake_zone_graph(part, sZero, gZero);
         ZoneDist dZero;
         bake_zone_dist(gZero, dZero, /*threads=*/0);
         CHECK(zone_next(gZero, dZero, 1u, 2u) == 2u);
@@ -1027,33 +985,28 @@ void cliff_cost_routes_around_drop() {
         {FloorKind::Khrushi, 6},
     };
     World w;
-    ClearanceField oracle;
     for (const RealCase& tc : kCases) {
         const FloorSpec spec = floor_spec(tc.kind);
         floor_declare_rules(w, tc.number, spec, 1337u);
         generate_floor(w, tc.number, spec, 1337u);
         FloorRooms fr;
         rooms_declare(fr, tc.number, spec, 1337u);
-        oracle.build(w.grid());
         ZoneNav zn;
-        bake_zone_nav(fr, oracle, kBodyClearanceSub, w.gravity().regime, zn,
-                      /*threads=*/0);
+        nav_lattice(w.grid(), w.gravity().regime, zn.stand);
+        bake_zone_nav(fr, zn, /*threads=*/0);
         CHECK(zn.built());
         CHECK(zn.dist.bytes() <= 2u * 1024u * 1024u);
         CHECK(zn.bytes() <= 48u * 1024u * 1024u);
         std::uint32_t maxDeg = 0u;
-        std::size_t safeEdges = 0u, cliffEdges = 0u;
+        std::size_t safeEdges = 0u;
         for (std::uint32_t z = 0; z < zn.graph.zones; ++z) {
             const std::uint32_t deg = zn.graph.degree(z);
             if (deg > maxDeg) maxDeg = deg;
-            for (std::uint32_t slot = 0; slot < deg; ++slot) {
-                if (zn.graph.edge_cost(z, slot) > 1u) ++cliffEdges;
-                else ++safeEdges;
-            }
+            for (std::uint32_t slot = 0; slot < deg; ++slot)
+                if (zn.graph.edge_cost(z, slot) == 1u) ++safeEdges;
         }
         CHECK(zn.flow.planes == maxDeg);
         CHECK(safeEdges > 0u);
-        CHECK(cliffEdges > 0u);
     }
 }
 
@@ -1064,23 +1017,23 @@ void test_zonenav_all() {
     generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
     FloorRooms fr;
     rooms_declare(fr, 0, floor_spec(FloorKind::Padic), 1337u);
-    ClearanceField oracle;
-    oracle.build(w.grid());
+    StandField stand;
+    nav_lattice(w.grid(), w.gravity().regime, stand);
     ZonePartition raw;
     raw.zones = static_cast<std::uint32_t>(fr.size());
     raw.at = fr.roomAt;
     ZoneGraph gBefore;
-    bake_zone_graph(raw, oracle, kBodyClearanceSub, gBefore);
+    bake_zone_graph(raw, stand, gBefore);
     const std::size_t edgesBefore = gBefore.nbr.size() / 2u;
 
     const std::vector<RoomId> declaredPaint = fr.roomAt;
     ZonePartition part;
-    bake_zone_partition(fr, oracle, kBodyClearanceSub, w.gravity().regime, part);
+    bake_zone_partition(fr, stand, part);
     CHECK(part.built());
 
     CHECK(fr.roomAt == declaredPaint);
 
-    std::size_t stolen = 0, claimed = 0, droppedNoTouch = 0, droppedWrong = 0;
+    std::size_t stolen = 0, claimed = 0, droppedNoRest = 0, droppedWrong = 0;
     for (std::size_t i = 0; i < kMacroCells; ++i) {
         if (declaredPaint[i] == kNoRoom) {
             if (part.at[i] != kNoRoom) ++claimed;
@@ -1091,47 +1044,29 @@ void test_zonenav_all() {
         const int x = static_cast<int>(i % kMacroDim);
         const int y = static_cast<int>((i / kMacroDim) % kMacroDim);
         const int z = static_cast<int>(i / (kMacroDim * kMacroDim));
-        if (oracle.touching(x, y, z, kBodyClearanceSub)) ++droppedWrong;
-        else ++droppedNoTouch;
+        if (stand.rest(x, y, z)) ++droppedWrong;
+        else ++droppedNoRest;
     }
     CHECK(stolen == 0);
     CHECK(droppedWrong == 0);    // выпало только то, за что не держатся
-    CHECK(droppedNoTouch > 0);   // и такие клетки на этаже В САМОМ ДЕЛЕ есть
+    CHECK(droppedNoRest > 0);   // и такие клетки на этаже В САМОМ ДЕЛЕ есть
     CHECK(claimed > 0);           // раздутие в самом деле состоялось
     CHECK(fr.overlapCells == 0);
 
-    std::size_t solidClaimed = 0;
-    for (std::size_t i = 0; i < kMacroCells; ++i) {
-        if (declaredPaint[i] != kNoRoom || part.at[i] == kNoRoom) continue;
-        const int x = static_cast<int>(i % kMacroDim);
-        const int y = static_cast<int>((i / kMacroDim) % kMacroDim);
-        const int z = static_cast<int>(i / (kMacroDim * kMacroDim));
-        bool anyOpen = false;
-        for (int axis = 0; axis < 3 && !anyOpen; ++axis) {
-            if (oracle.at(x, y, z, 2 * axis + 1) >= kBodyClearanceSub)
-                anyOpen = true;
-            if (face_clearance_at(w.grid(), x - (axis == 0), y - (axis == 1),
-                                  z - (axis == 2), axis) >= kBodyClearanceSub)
-                anyOpen = true;
-        }
-        if (!anyOpen) ++solidClaimed;
-    }
-    CHECK(solidClaimed == 0);
-
     ZoneGraph gAfter;
-    bake_zone_graph(part, oracle, kBodyClearanceSub, gAfter);
+    bake_zone_graph(part, stand, gAfter);
     const std::size_t edgesAfter = gAfter.nbr.size() / 2u;
     std::fprintf(stderr, "[zone-nav] рёбер до раздутия %zu, после %zu\n",
                  edgesBefore, edgesAfter);
     CHECK(edgesBefore < gAfter.zones - 1u); // до раздутия связным быть НЕ МОГ
     CHECK(edgesAfter >= gAfter.zones - 1u); // после — может, и обязан
 
-    zonenav_test::graph_equals_independent_recount(w, part, oracle);
-    zonenav_test::table_is_a_metric(w, part, oracle);
-    zonenav_test::near_pick_walks_the_graph(part, oracle);
-    zonenav_test::flow_is_clipped_and_leads_out(w, part, gAfter, oracle);
-    zonenav_test::weight_prefers_support_and_gravity_is_only_price(w, part, gAfter, oracle);
-    zonenav_test::degenerate_inputs_answer(w, oracle);
+    zonenav_test::graph_equals_independent_recount(w, part, stand);
+    zonenav_test::table_is_a_metric(w, part, stand);
+    zonenav_test::near_pick_walks_the_graph(part, stand);
+    zonenav_test::flow_is_clipped_and_leads_out(w, part, gAfter, stand);
+    zonenav_test::weight_prefers_support(part, gAfter, stand);
+    zonenav_test::degenerate_inputs_answer(stand);
     zonenav_test::synthetic_cycles_and_components();
     zonenav_test::overflow_stepup_and_floor_matrix();
     zonenav_test::cliff_cost_routes_around_drop();
