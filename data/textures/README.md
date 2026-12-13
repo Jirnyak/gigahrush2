@@ -11,8 +11,9 @@
 This directory holds **112 `.ktx2` files** on disk:
 - **111 catalog PBR maps** (`37` sets × `3` maps: `<id>.ktx2` albedo, `<id>_normal.ktx2`,
   `<id>_roughness.ktx2`) totalling **589,742,072 B (562.42 MiB)** on disk;
-- **1 generated character look atlas** (`body_atlas.ktx2`, **10,223,824 B / 9.75 MiB**),
-  built by `tools/gen_mesh_pack.py` from `assets/models/`.
+- **1 generated character look & prop atlas** (`body_atlas.ktx2`, **19,136,720 B / 18.25 MiB**,
+  `73` layers: `30` character looks + `43` prop models), built by `tools/gen_mesh_pack.py`
+  from `assets/models/`.
 
 Every one of the **37 catalog texture sets** falls into one of two provenance groups:
 
@@ -59,8 +60,9 @@ The Vulkan KTX2 loader and material texture arrays are live in the engine:
   BC7 maps (uploaded directly with 16-byte aligned staging offsets).
 - [`src/render/material_textures.h`](../../src/render/material_textures.h)
   (`MaterialTextures`) uploads the three `sampler2DArray` textures (`albedo_`, `normal_`,
-  `roughness_`) of `33` layers (`kTextureSetCount = 33`, `2048×2048`, `12` mips) and
-  binds them to `shaders/material_look.glsl` (`#ifdef GIGA_ALBEDO_ARRAY`).
+  `roughness_`) of `37` layers (`kTextureSetCount = 37`, `2048×2048`, `12` mips;
+  `111` catalog `.ktx2` layers total) and binds them to `shaders/material_look.glsl`
+  (`#ifdef GIGA_ALBEDO_ARRAY`), while `BodyAtlas` uploads `body_atlas.ktx2` (`73` layers).
 - **Systemic albedo rule:** `material_look()` divides each sampled albedo texel by the
   set's measured linear mean (`kTexMeanLin[t]` from `lin_r/lin_g/lin_b` in
   `data/textures.csv`) and multiplies by the material row's own linearised albedo, so a
@@ -69,13 +71,14 @@ The Vulkan KTX2 loader and material texture arrays are live in the engine:
 ### VRAM Footprint & `tex_mip_skip`
 
 Each 2K BC7 mip chain (`2048×2048` → `1×1`, 12 levels) occupies **5,592,432 B (~5.33 MiB)**
-in VRAM per layer. Across `33` sets × `3` maps (`99` layers):
+in VRAM per layer. Across `37` sets × `3` maps (`111` `.ktx2` layers; plus `body_atlas.ktx2`
+with `73` layers):
 
-| Quality / `tex_mip_skip` | Base resolution | Approx. VRAM (33 × 3 arrays) | How selected |
+| Quality / `tex_mip_skip` | Base resolution | Approx. VRAM (37 × 3 arrays) | How selected |
 |---|---|---:|---|
-| `0` (Full 2K) | `2048×2048` (12 mips) | **~528.0 MiB** | Default on GPUs with `> 4 GiB` device-local VRAM |
-| `1` (1K — Low-VRAM) | `1024×1024` (11 mips) | **~132.0 MiB** | Automatic on GPUs with `<= 4 GiB` VRAM, OOM fallback, `tex_mip_skip 1` in `ui.cfg`, or `GIGA_TEX_MIP_SKIP=1` |
-| `2` (512) | `512×512` (10 mips) | **~33.0 MiB** | `tex_mip_skip 2` in `ui.cfg` or `GIGA_TEX_MIP_SKIP=2` |
+| `0` (Full 2K) | `2048×2048` (12 mips) | **~592.3 MiB** | Default on GPUs with `> 6.5 GiB` device-local VRAM |
+| `1` (1K — Low-VRAM) | `1024×1024` (11 mips) | **~148.0 MiB** | Automatic on GPUs with `<= 6.5 GiB` VRAM, OOM fallback, `tex_mip_skip 1` in `ui.cfg`, or `GIGA_TEX_MIP_SKIP=1` |
+| `2` (512) | `512×512` (10 mips) | **~37.0 MiB** | `tex_mip_skip 2` in `ui.cfg` or `GIGA_TEX_MIP_SKIP=2` |
 
 See `choose_mip_skip()` and `load_material_textures()` in
 [`src/render/material_textures.cpp`](../../src/render/material_textures.cpp) for the
@@ -141,10 +144,10 @@ Every catalog map is a `2048×2048` 12-level mip chain (`2048` down to `1×1`,
 
 | Map type | Files | `vkFormat` | `supercompressionScheme` | Colour space / DFD |
 |---|---|---|---|---|
-| **Albedo (UASTC+zstd)** | 16 files (layers `0..15`) | `VK_FORMAT_UNDEFINED` (`0`) — transcoded at load via `libktx` to `VK_FORMAT_BC7_SRGB_BLOCK` (desktop) or ASTC 4×4 (mobile/Apple) | `2` (`KTX_SS_ZSTD`) | `KHR_DF_MODEL_UASTC` (166), BT.709, **sRGB** (`transferFunction = 2`) |
+| **Albedo (UASTC+zstd)** | 24 files (layers `0..15`, `29..36`) | `VK_FORMAT_UNDEFINED` (`0`) — transcoded at load via `libktx` to `VK_FORMAT_BC7_SRGB_BLOCK` (desktop) or ASTC 4×4 (mobile/Apple) | `2` (`KTX_SS_ZSTD`) | `KHR_DF_MODEL_UASTC` (166), BT.709, **sRGB** (`transferFunction = 2`) |
 | **Albedo (BC7 sRGB)** | 13 files (layers `16..28`) | `VK_FORMAT_BC7_SRGB_BLOCK` (`146`) | `0` (`KTX_SS_NONE`) | `KHR_DF_MODEL_BC7` (134), BT.709, **sRGB** (`transferFunction = 2`), `5,592,928` B |
-| **Normal (`*_normal.ktx2`)** | 29 files (all layers) | `VK_FORMAT_BC7_UNORM_BLOCK` (`145`) | `0` (`KTX_SS_NONE`) | Tangent-space OpenGL (`+Y` up), **linear** (`transferFunction = 1`), `5,592,928` B |
-| **Roughness (`*_roughness.ktx2`)** | 29 files (all layers) | `VK_FORMAT_BC7_UNORM_BLOCK` (`145`) | `0` (`KTX_SS_NONE`) | Single-channel roughness replicated in RGB, **linear** (`transferFunction = 1`), `5,592,928` B |
+| **Normal (`*_normal.ktx2`)** | 37 files (all layers) | `VK_FORMAT_BC7_UNORM_BLOCK` (`145`) | `0` (`KTX_SS_NONE`) | Tangent-space OpenGL (`+Y` up), **linear** (`transferFunction = 1`), `5,592,928` B |
+| **Roughness (`*_roughness.ktx2`)** | 37 files (all layers) | `VK_FORMAT_BC7_UNORM_BLOCK` (`145`) | `0` (`KTX_SS_NONE`) | Single-channel roughness replicated in RGB, **linear** (`transferFunction = 1`), `5,592,928` B |
 
 ### Colour-Space & Mip Rules
 

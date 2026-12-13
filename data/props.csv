@@ -1,25 +1,25 @@
 id,name,shape,fall_mode,mat,mass_g,size_x_m,size_y_m,size_z_m,fill_mat,fill_kg
 terminal,Терминал,Model,SimpleFall,plastic,45000,,,,,
-electrical_shield,Электрощиток,Box,SimpleFall,tin,25000,0.6,0.22,0.9,,
-bare_bulb,Лампочка Ильича,CylinderZ,GpuHandoff,glass,300,0.12,0.12,0.22,,
-flood_lamp,Прожектор,Box,GpuHandoff,tin,6000,0.5,0.14,0.28,,
-padic_stair_bulb,Лампочка падика,CylinderZ,GpuHandoff,glass,300,0.12,0.12,0.22,,
-kitchen_stove,Плита,Box,SimpleFall,tin,80000,0.7,0.6,0.9,,
-kitchen_table,Стол,Box,SimpleFall,wood,25000,1.1,0.7,0.78,,
-toilet_pan,Унитаз,CylinderZ,SimpleFall,ceramic,35000,0.4,0.4,0.75,,
-bed_cot,Койка,Box,SimpleFall,tin,40000,1.9,0.85,0.5,,
+electrical_shield,Электрощиток,Model,SimpleFall,tin,25000,,,,,
+bare_bulb,Лампочка Ильича,Model,GpuHandoff,glass,300,,,,,
+flood_lamp,Прожектор,Model,GpuHandoff,tin,6000,,,,,
+padic_stair_bulb,Лампочка падика,Model,GpuHandoff,glass,300,,,,,
+kitchen_stove,Плита,Model,SimpleFall,tin,80000,,,,,
+kitchen_table,Стол,Model,SimpleFall,wood,25000,,,,,
+toilet_pan,Унитаз,Model,SimpleFall,ceramic,35000,,,,,
+bed_cot,Койка,Model,SimpleFall,tin,40000,,,,,
 supply_crate,Ящик,Model,SimpleFall,wood,30000,,,,,
-grenade,Граната Ф-1,CylinderZ,RagdollRoll,pipe_metal,600,0.06,0.06,0.12,tnt,0.06
-fuel_barrel,Бочка с горючим,CylinderZ,RagdollRoll,tin,170000,0.6,0.6,0.9,fuel,160
-street_lamp,Уличный фонарь,CylinderZ,GpuHandoff,tin,2000,0.24,0.24,0.35,,
-lift_button,Кнопка лифта,Box,SimpleFall,plastic,800,0.18,0.06,0.26,,
-lift_panel,Панель лифта,Box,SimpleFall,tin,2500,0.34,0.05,0.5,,
-workbench,Верстак,Box,SimpleFall,wood,120000,1.6,0.7,0.95,,
+grenade,Граната Ф-1,Model,RagdollRoll,pipe_metal,600,,,,tnt,0.06
+fuel_barrel,Бочка с горючим,Model,RagdollRoll,tin,170000,,,,fuel,160
+street_lamp,Уличный фонарь,Model,GpuHandoff,tin,2000,,,,,
+lift_button,Кнопка лифта,Model,SimpleFall,plastic,800,,,,,
+lift_panel,Панель лифта,Model,SimpleFall,tin,2500,,,,,
+workbench,Верстак,Model,SimpleFall,wood,120000,,,,,
 lathe,Станок,Box,SimpleFall,pipe_metal,300000,1.4,0.8,1.3,,
-lab_bench,Лабстол,Box,SimpleFall,wood,90000,1.6,0.7,0.95,,
-sofa,Диван,Box,SimpleFall,fabric,60000,1.8,0.8,0.8,,
-sink,Раковина,Box,SimpleFall,ceramic,20000,0.55,0.45,0.85,,
-acid_barrel,Бочка с кислотой,CylinderZ,RagdollRoll,plastic,276000,0.6,0.6,0.9,acid,256
+lab_bench,Лабстол,Model,SimpleFall,wood,90000,,,,,
+sofa,Диван,Model,SimpleFall,fabric,60000,,,,,
+sink,Раковина,Model,SimpleFall,ceramic,20000,,,,,
+acid_barrel,Бочка с кислотой,Model,RagdollRoll,plastic,276000,,,,acid,256
 blood_blob,Кровавый сгусток,CylinderZ,GpuHandoff,flesh,40000,0.5,0.5,0.45,blood,30
 ak47,Автомат,Model,RagdollRoll,pipe_metal,4300,,,,,
 makarov,Пистолет,Model,RagdollRoll,pipe_metal,730,,,,,
@@ -30,23 +30,23 @@ axe,Топор,Model,RagdollRoll,pipe_metal,1200,,,,,
 hammer,Молоток,Model,RagdollRoll,pipe_metal,900,,,,,
 wrench,Гаечный ключ,Model,RagdollRoll,pipe_metal,1100,,,,,
 rebar,Арматура,Model,RagdollRoll,rust,2000,,,,,
-bundle,Свёрток,Box,RagdollRoll,fabric,1000,0.25,0.18,0.12,,
+bundle,Свёрток,Model,RagdollRoll,fabric,1000,,,,,
 psi_clot,Сгусток,Sphere,RagdollRoll,flesh,100,0.12,0.12,0.12,,
 breach_charge,Пробивной заряд,Box,RagdollRoll,tin,2000,0.18,0.12,0.06,tnt,0.087
 chest_failsafe_charge,Фугасный нагрудный заряд,Box,RagdollRoll,pipe_metal,1500,0.16,0.14,0.07,tnt,0.117
-concrete_breaker_grenade,Бетонобойная граната,CylinderZ,RagdollRoll,pipe_metal,700,0.07,0.07,0.14,tnt,0.07
-foam_grenade_6p10,Пенобетонная граната 6П10,CylinderZ,RagdollRoll,tin,500,0.07,0.07,0.16,tnt,0.012
-gas_cylinder,Газовый баллон,CylinderZ,RagdollRoll,pipe_metal,60000,0.22,0.22,1.37,methane,5
-acid_canister,Канистра с кислотой,Box,RagdollRoll,plastic,27000,0.3,0.22,0.42,acid,25.6
-fuel_canister,Канистра с горючим,Box,RagdollRoll,tin,20000,0.35,0.17,0.47,fuel,16
-napalm_canister,Канистра с напалмом,Box,RagdollRoll,tin,22000,0.35,0.17,0.47,napalm,18
-toxic_canister,Баллон с хлором,CylinderZ,RagdollRoll,pipe_metal,12000,0.18,0.18,0.65,toxic_gas,1.5
-water_barrel,Бочка с водой,CylinderZ,RagdollRoll,tin,210000,0.6,0.6,0.9,water,200
+concrete_breaker_grenade,Бетонобойная граната,Model,RagdollRoll,pipe_metal,700,,,,tnt,0.07
+foam_grenade_6p10,Пенобетонная граната 6П10,Model,RagdollRoll,tin,500,,,,tnt,0.012
+gas_cylinder,Газовый баллон,Model,RagdollRoll,pipe_metal,60000,,,,methane,5
+acid_canister,Канистра с кислотой,Model,RagdollRoll,plastic,27000,,,,acid,25.6
+fuel_canister,Канистра с горючим,Model,RagdollRoll,tin,20000,,,,fuel,16
+napalm_canister,Канистра с напалмом,Model,RagdollRoll,tin,22000,,,,napalm,18
+toxic_canister,Баллон с хлором,Model,RagdollRoll,pipe_metal,12000,,,,toxic_gas,1.5
+water_barrel,Бочка с водой,Model,RagdollRoll,tin,210000,,,,water,200
 steel_ball,Стальной шар,Sphere,RagdollRoll,pipe_metal,96000,0.7,0.7,0.7,,
-wood_box,Деревянный короб,Box,RagdollRoll,wood,25000,0.8,0.5,0.45,,
+wood_box,Деревянный короб,Model,RagdollRoll,wood,25000,,,,,
 radiator,Батарея отопления,Box,SimpleFall,pipe_metal,65000,1.0,0.16,0.6,water,10
 drinking_fountain,Питьевой фонтанчик,Box,SimpleFall,tin,45000,0.45,0.45,1.0,water,8
-bench,Скамья,Box,SimpleFall,wood,32000,1.6,0.45,0.45,,
-medicine_cabinet,Аптечный шкафчик,Box,SimpleFall,tin,18000,0.55,0.25,0.7,,
-water_valve,Вентиль водопровода,CylinderZ,SimpleFall,pipe_metal,8000,0.28,0.28,0.16,,
-notice_board,Доска объявлений,Box,SimpleFall,wood,15000,1.2,0.08,0.85,,
+bench,Скамья,Model,SimpleFall,wood,32000,,,,,
+medicine_cabinet,Аптечный шкафчик,Model,SimpleFall,tin,18000,,,,,
+water_valve,Вентиль водопровода,Model,SimpleFall,pipe_metal,8000,,,,,
+notice_board,Доска объявлений,Model,SimpleFall,wood,15000,,,,,
