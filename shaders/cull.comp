@@ -47,7 +47,6 @@ layout(std430, binding = 2) buffer IndirectCommand {
 
 const uint  kCullCountMask      = 0x3FFFFFFFu;
 const uint  kCullPassThroughBit = 0x40000000u;
-const uint  kCullDropAllBit     = 0x80000000u;
 const uint  kNoLightSlot        = 0xFFFFu;
 const float kSubPixelNdcMin     = 0.00055; // <0.5 px radius @ 1440p
 const float kSubPixelMinDepth   = 4.0;
@@ -59,8 +58,6 @@ shared uint sWgBase;
 void main() {
     uint gID = gl_GlobalInvocationID.x;
     uint lID = gl_LocalInvocationIndex;
-
-    if ((push.objectCount & kCullDropAllBit) != 0u) return;
 
     if (lID < 6u) {
         vec4 r3 = vec4(push.viewProj[0][3], push.viewProj[1][3], push.viewProj[2][3], push.viewProj[3][3]);

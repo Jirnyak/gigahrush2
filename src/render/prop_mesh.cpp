@@ -244,49 +244,7 @@ bool generate_catalog_mesh(std::uint16_t mesh,
     return true;
 }
 
-bool upload_mesh(const VulkanDevice& dev,
-                 const std::vector<PropVertex>& verts,
-                 const std::vector<uint32_t>& indices,
-                 PropMesh& out) {
-    VulkanBuffer vb, ib;
-    if (!vb.create_device_local(dev, verts.data(),
-                                verts.size() * sizeof(PropVertex),
-                                VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
-                                "prop-vertex"))
-        return false;
-    if (!ib.create_device_local(dev, indices.data(),
-                                indices.size() * sizeof(uint32_t),
-                                VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
-                                "prop-index")) {
-        if (vb.buffer != VK_NULL_HANDLE && vb.memory != VK_NULL_HANDLE) {
-            VkMemoryRequirements req{};
-            vkGetBufferMemoryRequirements(dev.device, vb.buffer, &req);
-            mem_untally("prop-vertex", req.size);
-        }
-        vb.destroy(dev);
-        return false;
-    }
-    out.vertexBuffer = vb.buffer;
-    out.vertexMem    = vb.memory;
-    out.indexBuffer  = ib.buffer;
-    out.indexMem     = ib.memory;
-    out.indexCount   = static_cast<uint32_t>(indices.size());
-    out.firstIndex   = 0;
-    out.vertexOffset = 0;
-    return true;
-}
-
 } // namespace
-
-void PropMesh::destroy(VkDevice dev) {
-    if (vertexBuffer) { vkDestroyBuffer(dev, vertexBuffer, nullptr); vertexBuffer = VK_NULL_HANDLE; }
-    if (vertexMem)    { vkFreeMemory(dev, vertexMem, nullptr);       vertexMem    = VK_NULL_HANDLE; }
-    if (indexBuffer)  { vkDestroyBuffer(dev, indexBuffer, nullptr);  indexBuffer  = VK_NULL_HANDLE; }
-    if (indexMem)     { vkFreeMemory(dev, indexMem, nullptr);        indexMem     = VK_NULL_HANDLE; }
-    indexCount   = 0;
-    firstIndex   = 0;
-    vertexOffset = 0;
-}
 
 void PropMeshCatalog::destroy(VkDevice dev) {
     if (dev != VK_NULL_HANDLE) {
@@ -310,15 +268,6 @@ void PropMeshCatalog::destroy(VkDevice dev) {
     totalVertices    = 0;
     totalIndices     = 0;
     for (PropMesh& m : meshes) m = PropMesh{};
-}
-
-bool build_catalog_mesh(std::uint16_t mesh, const VulkanDevice& dev, PropMesh& out) {
-    std::vector<PropVertex> verts;
-    std::vector<uint32_t>   indices;
-    verts.reserve(256);
-    indices.reserve(512);
-    if (!generate_catalog_mesh(mesh, verts, indices, out.lo, out.hi)) return false;
-    return upload_mesh(dev, verts, indices, out);
 }
 
 bool build_catalog_mega_buffers(const VulkanDevice& dev, PropMeshCatalog& out) {

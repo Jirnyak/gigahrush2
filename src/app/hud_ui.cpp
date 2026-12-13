@@ -266,7 +266,7 @@ void draw_alerts(const HudContext& c) {
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + maxAlertW);
     if (c.samosbor) {
         if (const game::SamosborAlarm a = game::samosbor_alarm(*c.samosbor);
-            a.on && a.text && a.text[0]) {
+            a.on && a.text[0]) {
             ImVec4 col = crt::kDanger;
             col.w = 0.55f + 0.45f * a.pulse;
             ImGui::TextColored(col, "%s", a.text);

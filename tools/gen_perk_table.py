@@ -32,6 +32,7 @@ MASK_BITS = 32 * int(re.search(r"kPerkWords\s*=\s*(\d+)",
                               open(os.path.join(REPO, "src", "game", "rpg.h"),
                                    encoding="utf-8").read()).group(1))
 EFFECTS_MAX = 3
+PERK_ID_SENTINEL = 0xFF
 
 
 def die(msg):
@@ -64,6 +65,9 @@ def main():
         die("no rows")
     if len(rows) > MASK_BITS:
         die("%d rows > %d bits of RpgStats::perks" % (len(rows), MASK_BITS))
+    if len(rows) > PERK_ID_SENTINEL:
+        die("%d rows > %d: PerkId is uint8 and kNoPerk = 0x%X" %
+            (len(rows), PERK_ID_SENTINEL, PERK_ID_SENTINEL))
 
     index, defs, ids, names = {}, [], [], []
     for i, r in enumerate(rows):
@@ -135,6 +139,7 @@ def main():
             "inline constexpr PerkId kNoPerk = 0xFF;\n"
             "inline constexpr std::size_t kPerkCount = %d;\n"
             "inline constexpr std::size_t kPerkEffectsMax = %d;\n"
+            "static_assert(kPerkCount <= kNoPerk, \"PerkId loops p < kPerkCount never end past kNoPerk\");\n"
             "\n"
             "struct PerkDef {\n"
             "    EffectId effects[kPerkEffectsMax];\n"

@@ -54,7 +54,6 @@ struct PropMesh {
     vec3           hi{0.5f, 0.5f, 0.5f};
 
     bool valid() const { return vertexBuffer != VK_NULL_HANDLE; }
-    void destroy(VkDevice dev);
 };
 
 struct PropMeshCatalog {
@@ -95,7 +94,6 @@ static_assert(kPropShapeCount == kMeshProceduralCount &&
               "PropShape разошёлся с началом каталога мешей — правь PROCEDURAL "
               "в tools/gen_mesh_pack.py вместе с перечислением");
 
-bool build_catalog_mesh(std::uint16_t mesh, const VulkanDevice& dev, PropMesh& out);
 bool build_catalog_mega_buffers(const VulkanDevice& dev, PropMeshCatalog& out);
 
 } // namespace giga::gpu

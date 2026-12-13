@@ -77,7 +77,7 @@ DEFAULT_SOURCE = "internal:image-generator"
 STAT_SAMPLE = 256
 LUM_WEIGHTS = np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
 
-# KTX2 / Vulkan constants matching data/textures/README.md and src/render/vk_texture.cpp
+# KTX2 / Vulkan constants matching data/textures/README.md and src/render/material_textures.cpp
 KTX2_ID = bytes([0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A])
 BLOCK_BYTES = 16
 BLOCK_DIM = 4

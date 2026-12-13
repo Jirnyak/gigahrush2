@@ -2,7 +2,6 @@
 
 #include "render/vk_device.h"
 
-#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -10,8 +9,6 @@
 namespace giga::gpu {
 
 namespace {
-
-constexpr std::uint32_t kStutterWarmupSamples = 8;
 
 std::uint64_t delta_ticks(std::uint64_t start, std::uint64_t end,
                           std::uint64_t mask) {
@@ -21,10 +18,6 @@ std::uint64_t delta_ticks(std::uint64_t start, std::uint64_t end,
 
 float clamp_ms(float v) {
     return (std::isfinite(v) && v >= 0.0f) ? v : 0.0f;
-}
-
-std::uint32_t percentile_index(std::uint32_t n, std::uint32_t pct) {
-    return (pct * (n - 1u) + 50u) / 100u;
 }
 
 void stats_of(const float* src, std::uint32_t n, float* median, float* peak) {
@@ -65,15 +58,8 @@ void GpuTimer::init(VulkanDevice& d) {
     std::memset(ring_, 0, sizeof(ring_));
     std::memset(smoothed_, 0, sizeof(smoothed_));
     std::memset(peak_, 0, sizeof(peak_));
-    std::memset(frameHistory_, 0, sizeof(frameHistory_));
     ringHead_ = 0;
     ringCount_ = 0;
-    histHead_ = 0;
-    histCount_ = 0;
-    frameP50_ = 0.0f;
-    frameP90_ = 0.0f;
-    frameP99_ = 0.0f;
-    stutterCount_ = 0;
     dropped_ = 0;
     active_ = 0;
     collectErrorLogged_ = false;
@@ -150,15 +136,8 @@ void GpuTimer::destroy() {
     std::memset(ring_, 0, sizeof(ring_));
     std::memset(smoothed_, 0, sizeof(smoothed_));
     std::memset(peak_, 0, sizeof(peak_));
-    std::memset(frameHistory_, 0, sizeof(frameHistory_));
     ringHead_ = 0;
     ringCount_ = 0;
-    histHead_ = 0;
-    histCount_ = 0;
-    frameP50_ = 0.0f;
-    frameP90_ = 0.0f;
-    frameP99_ = 0.0f;
-    stutterCount_ = 0;
     dropped_ = 0;
     collectErrorLogged_ = false;
 }
@@ -295,22 +274,6 @@ void GpuTimer::push_sample(const float ms[kChannels]) {
     if (ringCount_ < kGpuTimerWindow) ++ringCount_;
     for (std::uint32_t c = 0; c < kChannels; ++c)
         stats_of(ring_[c], ringCount_, &smoothed_[c], &peak_[c]);
-
-    const float frameMs = ms[kGpuPassCount];
-    frameHistory_[histHead_] = frameMs;
-    histHead_ = (histHead_ + 1u) % kHistory;
-    if (histCount_ < kHistory) ++histCount_;
-
-    float sorted[kHistory];
-    for (std::uint32_t i = 0; i < histCount_; ++i) sorted[i] = frameHistory_[i];
-    std::sort(sorted, sorted + histCount_);
-    frameP50_ = sorted[percentile_index(histCount_, 50u)];
-    frameP90_ = sorted[percentile_index(histCount_, 90u)];
-    frameP99_ = sorted[percentile_index(histCount_, 99u)];
-    if (histCount_ >= kStutterWarmupSamples && frameP50_ > 0.0f &&
-        frameMs > 2.0f * frameP50_) {
-        ++stutterCount_;
-    }
 }
 
 } // namespace giga::gpu

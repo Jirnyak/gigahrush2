@@ -564,14 +564,6 @@ int settings_read_tex_mip_skip(const char* uiCfgPath) {
     return cfg.texMipSkip;
 }
 
-int settings_read_tex_quality(const char* uiCfgPath) {
-    UiConfig cfg{};
-    if (!ui_cfg_load(uiCfgPath, cfg, false)) return kTexQualityAuto;
-    if (cfg.hasTexQuality) return cfg.texQuality;
-    if (cfg.hasTexMipSkip) return clamp_tex_quality(cfg.texMipSkip + 1);
-    return kTexQualityAuto;
-}
-
 SettingsRequest settings_ui_draw(SettingsCtx& ctx, const char* selectTab) {
     SettingsRequest req;
     if (ImGui::BeginTabBar("##settings_tabs")) {

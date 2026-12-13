@@ -18,7 +18,6 @@ namespace giga::gpu {
 namespace {
 
 constexpr std::uint32_t kCullPassThroughBit = 0x40000000u;
-constexpr std::uint32_t kCullDropAllBit     = 0x80000000u;
 constexpr std::uint32_t kMaxBatchChunk      = static_cast<std::uint32_t>(kMeshRangeCount);
 static_assert(kRootPropInstances < kCullPassThroughBit &&
                   kMaxBodies < kCullPassThroughBit,

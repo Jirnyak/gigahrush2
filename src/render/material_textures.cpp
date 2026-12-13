@@ -5,7 +5,6 @@
 #include "render/render_io.h"
 #include "render/vk_common.h"
 #include "render/vk_device.h"
-#include "render/vk_texture.h"
 
 #include <SDL3/SDL_filesystem.h>
 #include <ktx.h>
@@ -785,7 +784,7 @@ bool MaterialTextures::build_tier_slots(const VulkanDevice& dev,
         return false;
     }
 
-    const VkDeviceSize fullSrcBytes = chain_bytes(kAlbedoDim, kAlbedoDim, kAlbedoMips);
+    const VkDeviceSize fullSrcBytes = packed_chain_bytes(kAlbedoDim, kAlbedoDim, kAlbedoMips, kBlockBytes);
     std::vector<VkBufferImageCopy> regions;
     regions.reserve(static_cast<std::size_t>(chunk.slotCount) * mips);
 
@@ -1048,7 +1047,7 @@ void MaterialTextures::load_material_textures(const std::string& dirStr) {
     const double totalMiB =
         static_cast<double>(texture_vram_bytes()) / static_cast<double>(kMiB);
     const double fullResMiB =
-        static_cast<double>(chain_bytes(kAlbedoDim, kAlbedoDim, kAlbedoMips) * 3u *
+        static_cast<double>(packed_chain_bytes(kAlbedoDim, kAlbedoDim, kAlbedoMips, kBlockBytes) * 3u *
                             rows) /
         static_cast<double>(kMiB);
     if (mipSkip > 0u && fullResMiB > totalMiB) {

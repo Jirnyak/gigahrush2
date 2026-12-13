@@ -87,8 +87,6 @@ inline constexpr std::uint32_t kGpuTimerWindow = 31;
 
 class GpuTimer {
 public:
-    static constexpr std::uint32_t kHistory = 128;
-
     void init(VulkanDevice& dev);
     void destroy();
 
@@ -114,11 +112,6 @@ public:
         return i < kGpuPassCount ? peak_[i] : 0.0f;
     }
     float frame_ms_max() const { return peak_[kGpuPassCount]; }
-
-    float frame_p50_ms() const { return frameP50_; }
-    float frame_p90_ms() const { return frameP90_; }
-    float frame_p99_ms() const { return frameP99_; }
-    std::uint32_t stutter_count() const { return stutterCount_; }
 
     std::uint32_t dropped() const { return dropped_; }
 
@@ -153,13 +146,6 @@ private:
     std::uint32_t ringCount_ = 0;
     float smoothed_[kChannels] = {};
     float peak_[kChannels] = {};
-    float frameHistory_[kHistory] = {};
-    std::uint32_t histHead_ = 0;
-    std::uint32_t histCount_ = 0;
-    float frameP50_ = 0.0f;
-    float frameP90_ = 0.0f;
-    float frameP99_ = 0.0f;
-    std::uint32_t stutterCount_ = 0;
     std::uint32_t dropped_ = 0;
 
     void push_sample(const float ms[kChannels]);

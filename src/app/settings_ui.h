@@ -74,7 +74,6 @@ struct SettingsRequest {
 bool ui_cfg_load(const char* uiCfgPath, UiConfig& out, bool applyHud = true);
 bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg);
 int settings_read_tex_mip_skip(const char* uiCfgPath);
-int settings_read_tex_quality(const char* uiCfgPath);
 
 SettingsRequest settings_ui_draw(SettingsCtx& ctx,
                                    const char* selectTab = nullptr);

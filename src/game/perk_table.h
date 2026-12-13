@@ -15,6 +15,7 @@ using PerkId = std::uint8_t;
 inline constexpr PerkId kNoPerk = 0xFF;
 inline constexpr std::size_t kPerkCount = 253;
 inline constexpr std::size_t kPerkEffectsMax = 3;
+static_assert(kPerkCount <= kNoPerk, "PerkId loops p < kPerkCount never end past kNoPerk");
 
 struct PerkDef {
     EffectId effects[kPerkEffectsMax];
