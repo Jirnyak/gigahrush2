@@ -16,7 +16,6 @@ WireChain                    # khrushi
 kWirePoints                  # khrushi
 
 # --- game/container_kind.h
-ContainerKind                # blame,khrushi,padic
 
 # --- game/fast_travel.h
 fast_hub_cell                # blame,khrushi,padic

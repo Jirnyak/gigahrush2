@@ -12,8 +12,6 @@
 #include "game/door.h"
 #include "game/faction.h"
 #include "game/floor_catalog.h"
-#include "game/floor_crates.h"
-#include "game/floor_dress.h"
 #include "game/floor_gen.h"
 #include "game/floor_spec.h"
 #include "game/interactor.h"
@@ -93,21 +91,6 @@ void npc_title(const game::NpcPool& pool, game::NpcId id, char* out,
         std::snprintf(out, cap, "%s", fac);
 }
 
-std::uint32_t refresh_floor_containers(Registry& reg, const World& world,
-                                       int floorNumber, LayerId layer,
-                                       game::ItemInstances& instances) {
-    std::vector<Entity> old_;
-    for (auto e : reg.view<const game::Container, const Transform>())
-        if (reg.get<const Transform>(e).layer == layer) old_.push_back(e);
-    for (Entity e : old_) reg.destroy(e);
-
-    return game::spawn_floor_containers(
-        reg, world, floorNumber, game::floor_spec(kind_for_floor(floorNumber)),
-        layer,
-        0xC0FFEEu ^ static_cast<std::uint32_t>(floorNumber) * 0x9e3779b9u,
-        64, &instances);
-}
-
 std::uint32_t refresh_floor_mobs(Registry& reg, const World& world,
                                  int floorNumber, LayerId layer,
                                  std::uint64_t tick) {
@@ -141,33 +124,15 @@ std::uint32_t refresh_floor_mobs(Registry& reg, const World& world,
     return count;
 }
 
-std::uint32_t seed_floor_props(Registry& reg, const World& world,
-                               int floorNumber, LayerId layer,
-                               std::uint32_t padicSeed,
-                               const game::FloorRooms& rooms,
-                               std::uint64_t tick,
-                               game::NetworkTopology* network) {
+std::uint32_t place_floor_content(Registry& reg, const World& world,
+                                  int floorNumber, LayerId layer,
+                                  std::uint32_t padicSeed,
+                                  const game::FloorRooms& rooms,
+                                  std::uint64_t tick,
+                                  game::NetworkTopology* network) {
     const game::FloorSpec* spec = spec_for_floor(floorNumber);
-    if (!spec) return 0u;
-    const std::uint32_t wallSeed =
-        1337u ^ (static_cast<std::uint32_t>(floorNumber) * 0x9e3779b9u);
-    std::uint32_t count = game::seed_wall_interactables(
-        reg, world, layer, wallSeed, spec->wallDevices, game::kMaxDeviceBands);
-    std::fprintf(stderr, "[props] wall devices seeded: %u\n", count);
-
-    const std::uint32_t nStations = game::seed_floor_standing_devices(
-        reg, world, layer, wallSeed, spec->floorDevices, game::kMaxDeviceBands);
-    count += nStations;
-    std::fprintf(stderr, "[props] floor stations seeded: %u\n", nStations);
-
-    const std::uint32_t nLamps = game::seed_ceiling_lights(
-        reg, world, layer, wallSeed, spec->ceilingLights,
-        game::kMaxDeviceBands);
-    count += nLamps;
-    std::fprintf(stderr, "[props] ceiling lamps seeded: %u\n", nLamps);
-    count += game::floor_place_content(game::FloorPlaceCtx{
+    return game::floor_place_content(game::FloorPlaceCtx{
         reg, world, rooms, *spec, layer, floorNumber, padicSeed, tick, network});
-    return count;
 }
 
 void report_floor_places(const Registry& reg, const game::FloorRooms& rooms,

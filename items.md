@@ -203,9 +203,9 @@ grows toward the reference's ~444 items.
   NPC starting pockets (`seed_pocket` in `population.cpp`) are rolled through
   `loot_profile_pick`, `loot_query_of`, `loot_roll`, and `record_wealth` (with
   `kItemRuble` pocket money).
-- **Containers & corpses** — `spawn_floor_containers` (`container.cpp`) seeds
-  crates from `FloorSpec::crates` across `FloorRooms` (`room_stand_spots`,
-  `place_prop_standing`); `loot_dead_mobs` (`loot.cpp`) populates monster corpses
+- **Containers & corpses** — a floor module places a crate prop and makes it a
+  container with `attach_crate` (`floor_crates.h`; the core seeder was removed
+  2026-12-13, CANON S34 p.10); `loot_dead_mobs` (`loot.cpp`) populates monster corpses
   (`Container` + `Interactable::Kind::Corpse`, `supply_item_at`).
 - **Per-floor drop weights** — `FloorSpec::crates` (`floor_spec.h`) sets each
   floor module's crate mix without forking the item catalog.

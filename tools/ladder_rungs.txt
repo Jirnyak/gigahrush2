@@ -206,9 +206,8 @@ floor_gen           M
 floor_catalog       M
 floor_modules       M    # кодоген gen_floor_table: строка диспетча на модуль этажа (шов)
 floor_seam          M    # контракт шва модуля: FloorPlaceCtx, floor_room_owner
-floor_dress         M    # общие сеялки постановки: пары «проп + навесы» по полосам модуля
 loot_probe          M    # прибор [лут]: выдача ящика, профиля и кармана по этажам
-floor_crates        M    # ящики этажа: число, вид по полосе модуля, место, наполнение профилем вида
+floor_crates        M    # ящик: проп становится контейнером вида, наполнение профилем вида, ключ
 floor_window        M
 floor_stream        M
 rebake              M

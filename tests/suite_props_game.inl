@@ -8,7 +8,6 @@
 #include "game/equip.h"
 #include "game/flicker.h"
 #include "game/prop_system.h"
-#include "game/floor_dress.h"
 #include "game/prop_verb.h"
 #include "game/action.h"
 #include "game/body_pose.h"
@@ -35,37 +34,6 @@
 
 namespace {
 
-static void paint_floor_band(World& world, int x0, int x1, int zFloor, int y0, int y1) {
-    const int zAir = zFloor + 1;
-    for (int y = y0; y < y1; ++y) {
-        for (int x = x0; x < x1; ++x) {
-            world.grid().fill_cell(x, y, zFloor, material_row("concrete")); // floor (Z-up)
-            // Even offset from x0 -> wall column; odd -> air corridor cell.
-            if (((x - x0) & 1) == 0)
-                world.grid().fill_cell(x, y, zAir, material_row("concrete"));
-        }
-    }
-}
-
-static void paint_slab(World& world, int x0, int x1, int z, int y0, int y1) {
-    for (int y = y0; y < y1; ++y)
-        for (int x = x0; x < x1; ++x)
-            world.grid().fill_cell(x, y, z, material_row("concrete"));
-}
-
-constexpr game::DeviceBand kLegacyWallBands[] = {
-    {game::PropId::ElectricalShield, 7, game::kNoLight, game::kNoInteract},
-    {game::PropId::Terminal, 4, game::light_row("terminal"),
-     game::interact_row("terminal")},
-};
-constexpr std::size_t kLegacyWallBandCount = 2;
-
-constexpr game::DeviceBand kLegacyLampMix[] = {
-    {game::PropId::FloodLamp, 1, game::light_row("flood_lamp"), game::kNoInteract},
-    {game::PropId::BareBulb, 1, game::light_row("bare_bulb"), game::kNoInteract},
-};
-constexpr std::size_t kLegacyLampMixCount = 2;
-
 static bool is_lamp_row(game::PropId id) {
     return id == game::PropId::BareBulb || id == game::PropId::FloodLamp ||
            id == game::PropId::PadicStairBulb || id == game::PropId::StreetLamp;
@@ -80,294 +48,8 @@ static int count_lamps(const Registry& reg, LayerId layer) {
     return n;
 }
 
-static int count_prop(const Registry& reg, LayerId layer, game::PropId id,
-                      bool litOnly = false) {
-    int n = 0;
-    auto view = reg.view<const game::PropOf, const Transform>();
-    for (auto e : view) {
-        if (view.get<const game::PropOf>(e).id != id) continue;
-        if (view.get<const Transform>(e).layer != layer) continue;
-        if (litOnly && !reg.all_of<game::PropLight>(e)) continue;
-        ++n;
-    }
-    return n;
-}
-
-static int count_kind(const Registry& reg, LayerId layer, game::Interactable::Kind k) {
-    int n = 0;
-
-    auto view = reg.view<const game::Interactable, const Transform>();
-    for (auto e : view) {
-        if (view.get<const game::Interactable>(e).kind != k) continue;
-        if (view.get<const Transform>(e).layer != layer) continue;
-        ++n;
-    }
-    return n;
-}
-
-
-static void paint_ceiling_band(World& world, int x0, int x1, int zAir, int y0, int y1) {
-    const int zCeil = zAir + 1;
-    for (int y = y0; y < y1; ++y) {
-        for (int x = x0; x < x1; ++x) {
-            world.grid().fill_cell(x, y, zCeil, material_row("concrete"));
-        }
-    }
-}
-
 } // namespace
 
-static void test_wall_interactables_seed_and_collect() {
-    Registry reg;
-    World world;
-    const LayerId layer = 1;
-    const unsigned seed = 0xC0FFEEu;
-
-    // Dense floor band: enough air-above-solid candidates that 2%/1% rolls
-    // produce at least one Terminal and one wall panel under this seed.
-    paint_floor_band(world, /*x0*/2, /*x1*/80, /*zFloor*/5, /*z0*/2, /*z1*/80);
-
-    CHECK(game::seed_wall_interactables(reg, world, layer, seed, nullptr, 0) == 0);
-    {
-        // ...полоса из одних нулевых весов — тоже ноль (слоты пропускаются)...
-        constexpr game::DeviceBand zero[] = {
-            {game::PropId::Terminal, 0, game::light_row("terminal"),
-             game::interact_row("terminal")}};
-        CHECK(game::seed_wall_interactables(reg, world, layer, seed, zero, 1) == 0);
-    }
-    // ...а строка каталога этажа несёт РОВНО легаси-полосы: перенос принят
-    // неизменностью (тот же сид → та же расстановка), не переписыванием.
-    {
-        const game::FloorSpec& spec = game::floor_spec(game::FloorKind::Padic);
-        for (std::size_t b = 0; b < kLegacyWallBandCount; ++b) {
-            CHECK(spec.wallDevices[b].prop == kLegacyWallBands[b].prop);
-            CHECK(spec.wallDevices[b].per2000 == kLegacyWallBands[b].per2000);
-            // Пара полосы (П4а): свет — строка lights.csv, называет полоса.
-            CHECK(spec.wallDevices[b].light == kLegacyWallBands[b].light);
-            CHECK(spec.wallDevices[b].interact == kLegacyWallBands[b].interact);
-        }
-    }
-
-    const std::uint32_t n = game::seed_wall_interactables(
-        reg, world, layer, seed, kLegacyWallBands, kLegacyWallBandCount);
-    CHECK(n > 0);
-
-    const int terms = count_kind(reg, layer, game::Interactable::Kind::Terminal);
-    const int shields = count_prop(reg, layer, game::PropId::ElectricalShield);
-    CHECK(terms + shields == static_cast<int>(n));
-    CHECK(terms > 0);
-    CHECK(shields > 0);
-    {
-        int litTerms = 0;
-        for (auto e2 : reg.view<const game::Interactable, const Transform>()) {
-            if (reg.get<const Transform>(e2).layer != layer) continue;
-            const game::PropLight* pl = reg.try_get<const game::PropLight>(e2);
-            if (pl == nullptr) continue;
-            const auto k = reg.get<const game::Interactable>(e2).kind;
-            if (k == game::Interactable::Kind::Terminal &&
-                pl->lightId == static_cast<std::uint16_t>(game::light_row("terminal")))
-                ++litTerms;
-        }
-        CHECK(litTerms == terms);
-        CHECK(count_prop(reg, layer, game::PropId::ElectricalShield, true) == 0);
-    }
-
-
-    // Entities carry Transform.layer so a recycled LayerId slot can be cleared.
-    auto view = reg.view<const game::Interactable, const Transform>();
-    for (auto e : view) {
-        const auto& t = view.get<const Transform>(e);
-        const auto& i = view.get<const game::Interactable>(e);
-        if (i.kind == game::Interactable::Kind::Terminal) {
-            CHECK(t.layer == layer);
-        }
-    }
-}
-
-static void test_wall_interactables_clear_is_layer_scoped() {
-    Registry reg;
-    World world;
-    const LayerId layerA = 3;
-    const LayerId layerB = 7;
-    const unsigned seed = 0xA11CEDu;
-
-    paint_floor_band(world, 2, 60, 5, 2, 60);
-
-    const std::uint32_t nA = game::seed_wall_interactables(
-        reg, world, layerA, seed, kLegacyWallBands, kLegacyWallBandCount);
-    const std::uint32_t nB = game::seed_wall_interactables(
-        reg, world, layerB, seed ^ 1u, kLegacyWallBands, kLegacyWallBandCount);
-    CHECK(nA > 0);
-    CHECK(nB > 0);
-
-    // clear_layer_props only destroys entities tagged with the given layer.
-    const std::uint32_t cleared = game::clear_layer_props(reg, layerA);
-    CHECK(cleared == nA);
-    CHECK(count_kind(reg, layerA, game::Interactable::Kind::Terminal) == 0);
-    CHECK(count_prop(reg, layerA, game::PropId::ElectricalShield) == 0);
-    CHECK(count_kind(reg, layerB, game::Interactable::Kind::Terminal) +
-              count_prop(reg, layerB, game::PropId::ElectricalShield) ==
-          static_cast<int>(nB));
-
-}
-
-
-static void test_ceiling_lights_seed_and_collect() {
-    Registry reg;
-    World world;
-    const LayerId layer = 5;
-    const unsigned seed = 0xB11B11u;
-
-    paint_slab(world, /*x0*/2, /*x1*/80, /*z*/7, /*y0*/2, /*y1*/80);
-    paint_ceiling_band(world, /*x0*/2, /*x1*/80, /*zAir*/8, /*z0*/2, /*z1*/80);
-
-    // ГЕЙТ ПЕРЕНОСА (обе полярности): без смеси лампы не ставятся...
-    CHECK(game::seed_ceiling_lights(reg, world, layer, seed, nullptr, 0) == 0);
-    {
-        constexpr game::DeviceBand zero[] = {
-            {game::PropId::BareBulb, 0, game::light_row("bare_bulb"),
-             game::kNoInteract}};
-        CHECK(game::seed_ceiling_lights(reg, world, layer, seed, zero, 1) ==
-              0);
-    }
-    // ...а строка каталога несёт РОВНО легаси-смесь (перенос = неизменность:
-    // тот же сид обязан дать те же плафоны, что монетка).
-    {
-        const game::FloorSpec& sp =
-            game::floor_spec(game::FloorKind::Padic);
-        for (std::size_t b = 0; b < kLegacyLampMixCount; ++b) {
-            CHECK(sp.ceilingLights[b].prop == kLegacyLampMix[b].prop);
-            CHECK(sp.ceilingLights[b].per2000 == kLegacyLampMix[b].per2000);
-            CHECK(sp.ceilingLights[b].light == kLegacyLampMix[b].light);
-        }
-        for (std::size_t b = kLegacyLampMixCount; b < game::kMaxDeviceBands;
-             ++b)
-            CHECK(sp.ceilingLights[b].per2000 == 0);
-    }
-
-    const std::uint32_t n = game::seed_ceiling_lights(
-        reg, world, layer, seed, kLegacyLampMix, kLegacyLampMixCount);
-    CHECK(n > 0);
-
-    const int bulbs = count_lamps(reg, layer);
-    CHECK(bulbs == static_cast<int>(n));
-
-    {
-        int nBulb = 0, nFlood = 0, paired = 0;
-        for (auto e2 : reg.view<const game::PropOf, const Transform>()) {
-            if (reg.get<const Transform>(e2).layer != layer) continue;
-            const game::PropId id = reg.get<const game::PropOf>(e2).id;
-            if (id == game::PropId::BareBulb) ++nBulb;
-            else if (id == game::PropId::FloodLamp) ++nFlood;
-            const game::PropLight* pl = reg.try_get<const game::PropLight>(e2);
-            const game::LightId want = id == game::PropId::BareBulb
-                                           ? game::light_row("bare_bulb")
-                                           : game::light_row("flood_lamp");
-            if (pl != nullptr &&
-                pl->lightId == static_cast<std::uint16_t>(want))
-                ++paired;
-        }
-        CHECK(nBulb > 0);
-        CHECK(nFlood > 0);
-        CHECK(nBulb + nFlood == static_cast<int>(n));
-        CHECK(paired == static_cast<int>(n));
-    }
-
-    auto view = reg.view<const game::PropLight, const Transform>();
-    for (auto e : view) {
-        if (view.get<const Transform>(e).layer != layer) continue;
-        const vec3& p = view.get<const Transform>(e).pos;
-        CHECK(std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z));
-        // PropPlacer origin y = yAir*kCell + 1.55; yAir=8, kCell=2 → 16+1.55=17.55
-        CHECK(p.z > 16.0f && p.z < 19.0f);
-        CHECK(reg.all_of<game::SubVoxelAnchor>(e));
-        CHECK(reg.all_of<game::StaticPropTag>(e));
-        CHECK(reg.all_of<game::PropMeshTag>(e));
-        // ВИСЯЧИЙ ПРОМПТ УБИТ: лампа не кандидат фокуса — компонента нет.
-        CHECK(!reg.all_of<game::Interactable>(e));
-    }
-
-    // Layer-scoped clear drops the lamps.
-    CHECK(game::clear_layer_props(reg, layer) == n);
-    CHECK(count_lamps(reg, layer) == 0);
-}
-
-static void test_ceiling_lights_need_a_floor_under_them() {
-    Registry reg;
-    World world;
-    const LayerId layer = 7;
-
-    paint_ceiling_band(world, /*x0*/2, /*x1*/80, /*zAir*/8, /*z0*/2, /*z1*/80);
-    CHECK(game::seed_ceiling_lights(reg, world, layer, 0xB11B11u,
-                                     kLegacyLampMix, kLegacyLampMixCount) == 0);
-
-    // A floor JUST out of the bulb's reach is still no floor: props.csv gives
-    // BareBulb 12 m, so a slab 8 cells (16 m) under the lamp cell stays dark.
-    paint_slab(world, /*x0*/2, /*x1*/80, /*z*/0, /*y0*/2, /*y1*/80);
-    CHECK(game::seed_ceiling_lights(reg, world, layer, 0xB11B11u,
-                                     kLegacyLampMix, kLegacyLampMixCount) == 0);
-
-    // Inside the reach it lights up.
-    paint_slab(world, /*x0*/2, /*x1*/80, /*z*/4, /*y0*/2, /*y1*/80);
-    CHECK(game::seed_ceiling_lights(reg, world, layer, 0xB11B11u,
-                                     kLegacyLampMix, kLegacyLampMixCount) > 0);
-}
-
-static void test_ceiling_lights_hang_from_a_sandwich_slab() {
-    Registry reg;
-    World world;
-    const LayerId layer = 8;
-    const int zAir = 8, zCeil = 9;
-
-    paint_slab(world, /*x0*/2, /*x1*/80, /*z*/7, /*y0*/2, /*y1*/80);
-    // The ceiling cell carries matter ONLY in its top two sub-layers.
-    for (int y = 2; y < 80; ++y)
-        for (int x = 2; x < 80; ++x) {
-            SubMask& m = world.grid().mask(x, y, zCeil);
-            m.words[6] = ~std::uint64_t{0};
-            m.words[7] = ~std::uint64_t{0};
-            world.grid().set_cell(x, y, zCeil, material_row("concrete"));
-        }
-
-    const std::uint32_t n = game::seed_ceiling_lights(
-        reg, world, layer, 0x5A11Bu, kLegacyLampMix, kLegacyLampMixCount);
-    CHECK(n > 0);
-
-    for (auto e : reg.view<const game::SubVoxelAnchor, const Transform>()) {
-        if (reg.get<const Transform>(e).layer != layer) continue;
-        const game::SubVoxelAnchor& a = reg.get<const game::SubVoxelAnchor>(e);
-        CHECK(a.cz == zCeil);
-        CHECK(a.subZ == 6); // the slab's own lowest layer, not 0
-        // The bulb hangs just under that face, not under the cell plane.
-        const float faceM = static_cast<float>(zCeil) * kCellSize + 6.0f * (kCellSize / 8.0f);
-        CHECK(std::fabs(reg.get<const Transform>(e).pos.z - (faceM - 0.14f)) < 0.01f);
-    }
-    (void)zAir;
-}
-
-static void test_ceiling_lights_do_not_collide_with_wall_devices() {
-    Registry reg;
-    World world;
-    const LayerId layer = 6;
-    const unsigned seed = 0xCE11u;
-
-    // Floor at y=5, air at y=6, ceiling at y=7. Wall columns on even x at y=6.
-    paint_floor_band(world, 2, 70, /*zFloor*/5, 2, 70);
-    // paint_floor_band already fills even-x wall columns at yAir=6; add ceiling.
-    paint_ceiling_band(world, 2, 70, /*zAir*/6, 2, 70);
-
-    const std::uint32_t nWall = game::seed_wall_interactables(
-        reg, world, layer, seed, kLegacyWallBands, kLegacyWallBandCount);
-    const std::uint32_t nLamp = game::seed_ceiling_lights(
-        reg, world, layer, seed, kLegacyLampMix, kLegacyLampMixCount);
-    CHECK(nWall > 0);
-    CHECK(nLamp > 0);
-
-    CHECK(count_kind(reg, layer, game::Interactable::Kind::Terminal) +
-              count_prop(reg, layer, game::PropId::ElectricalShield) ==
-          static_cast<int>(nWall));
-    CHECK(count_lamps(reg, layer) == static_cast<int>(nLamp));
-}
 
 static void test_padic_props_seed_tags_layer() {
     Registry reg;
@@ -525,7 +207,7 @@ static void test_anchor_column_probe_both_polarities() {
     const LayerId layer = 2;
 
     // Полная бетонная клетка потолка; лампа висит под нижней гранью, точка
-    // крепления — центр (4,4), как её пишет seed_ceiling_lights.
+    // крепления — центр (4,4).
     world.grid().fill_cell(10, 4, 10, material_row("concrete"));
     game::SubVoxelAnchor anchor{};
     anchor.cx = 10;
@@ -1695,77 +1377,6 @@ static void test_detached_prop_is_rigid_body() {
 }
 
 
-static void test_collect_static_prop_mesh_instances_shapes() {
-    Registry reg;
-    World world;
-    const LayerId layer = 3;
-    const std::uint32_t seed = 0xC0FFEEu;
-
-    paint_floor_band(world, /*x0*/2, /*x1*/70, /*zFloor*/5, /*y0*/2, /*y1*/70);
-    paint_ceiling_band(world, /*x0*/2, /*x1*/70, /*zAir*/6, /*y0*/2, /*y1*/70);
-
-    const std::uint32_t nWall = game::seed_wall_interactables(
-        reg, world, layer, seed, kLegacyWallBands, kLegacyWallBandCount);
-    const std::uint32_t nLamp = game::seed_ceiling_lights(
-        reg, world, layer, seed, kLegacyLampMix, kLegacyLampMixCount);
-    CHECK(nWall + nLamp > 0u);
-
-    std::vector<game::PropMeshInstance> insts;
-    const std::uint32_t n = game::collect_static_prop_mesh_instances(reg, layer, insts);
-    CHECK(n == nWall + nLamp);
-    CHECK(insts.size() == static_cast<std::size_t>(n));
-
-    const auto of_row = [](const game::PropMeshInstance& m, game::PropId id) {
-        const game::PropDef& d = game::prop_def(id);
-        return m.shape == d.shape && m.matId == d.matId &&
-               m.scale.x == static_cast<float>(d.sizeXMm) * 0.001f &&
-               m.scale.y == static_cast<float>(d.sizeYMm) * 0.001f &&
-               m.scale.z == static_cast<float>(d.sizeZMm) * 0.001f;
-    };
-
-    std::uint32_t nTerm = 0, nShield = 0, nBulb = 0, nFlood = 0;
-    for (const auto& m : insts) {
-        if (of_row(m, game::PropId::BareBulb)) {
-            ++nBulb;
-        } else if (of_row(m, game::PropId::FloodLamp)) {
-            ++nFlood;
-        } else if (of_row(m, game::PropId::Terminal)) {
-            ++nTerm;
-        } else if (of_row(m, game::PropId::ElectricalShield)) {
-            ++nShield;
-        } else {
-            CHECK(false); // unexpected instance from wall/ceiling seed
-        }
-        CHECK(m.origin.x >= 0.0f);
-    }
-    CHECK(nTerm + nShield == nWall);
-    CHECK(nBulb + nFlood == nLamp);
-
-    auto view = reg.view<game::SubVoxelAnchor, game::PropOf, Transform>();
-    Entity target = entt::null;
-    for (auto e : view) {
-        if (is_lamp_row(view.get<game::PropOf>(e).id)) {
-            target = e;
-            break;
-        }
-    }
-    if (target != entt::null) {
-        const auto& a = reg.get<game::SubVoxelAnchor>(target);
-        world.grid().clear_cell(a.cx, a.cy, a.cz);
-        game::EventBus bus;
-        bus.init();
-        const std::vector<std::uint32_t> dirty{
-            static_cast<std::uint32_t>(macro_index(a.cx, a.cy, a.cz))};
-        game::anchor_validate_step(reg, world, layer, bus, dirty);
-        CHECK(!reg.valid(target));
-
-        std::vector<game::PropMeshInstance> after;
-        const std::uint32_t n2 =
-            game::collect_static_prop_mesh_instances(reg, layer, after);
-        CHECK(n2 == n - 1u);
-    }
-}
-
 static void test_corpse_and_loot_are_interactable() {
     Registry reg;
     NpcPool pool;
@@ -1977,50 +1588,6 @@ static void test_gpu_handoff_destroys_parent_without_cpu_debris() {
     printf("[props] GpuHandoff detach -> 0 CPU debris, GPU handled\n");
 }
 
-
-static void test_clear_layer_props_spares_containers() {
-    World w;
-    const int floorZ = -3;
-    const game::FloorKind kind = game::FloorKind::Padic;
-    // Same seed formula main.cpp refresh_floor_containers uses.
-    const std::uint32_t seed =
-        0xC0FFEEu ^ static_cast<std::uint32_t>(floorZ) * 0x9e3779b9u;
-    game::generate_floor(w, floorZ, game::floor_spec(kind), 1337u);
-
-    Registry reg;
-    game::rooms_declare(reg.ctx().emplace<game::FloorRooms>(), floorZ,
-                        game::floor_spec(kind), 1337u);
-    const LayerId layer = 0;
-    const std::uint32_t made =
-        game::spawn_floor_containers(reg, w, floorZ, floor_spec(kind), layer, seed, /*cap=*/64u);
-    CHECK(made > 4u);
-
-    // One roster prop through the spawn_prop route (StaticPropTag attached).
-    w.grid().fill_cell(14, 6, 14, material_row("concrete"));
-    game::SubVoxelAnchor anchor{};
-    anchor.cx = 14; anchor.cy = 6; anchor.cz = 14;
-    anchor.subX = 4; anchor.subY = 4; anchor.subZ = 4;
-    const vec3 pos{14.5f * kCellSize, 6.5f * kCellSize, 14.5f * kCellSize};
-    const auto roster = game::spawn_prop(reg, w, pos, anchor,
-                                         game::Interactable::Kind::Terminal,
-                                         game::PropFallMode::SimpleFall,
-                                         /*meshKind*/0u, layer);
-    CHECK(reg.valid(roster));
-
-    std::uint32_t cratesBefore = 0;
-    for (auto e : reg.view<const game::Container>()) { (void)e; ++cratesBefore; }
-    CHECK(cratesBefore == made);
-
-    const std::uint32_t cleared = game::clear_layer_props(reg, layer);
-    CHECK(cleared >= 1u + made); // roster + все ящики
-    CHECK(!reg.valid(roster));
-
-    std::uint32_t cratesAfter = 0;
-    for (auto e : reg.view<const game::Container>()) { (void)e; ++cratesAfter; }
-    CHECK(cratesAfter == 0u);
-    printf("[props] clear_layer_props: roster + %u crates cleared as props\n",
-           made);
-}
 
 
 static void test_furniture_is_not_a_terminal() {
@@ -2497,45 +2064,6 @@ static void test_e_ladder_targets_by_aim() {
     }
 }
 
-static void test_floor_stations_stand_on_floor() {
-    Registry reg;
-    World world;
-    const LayerId layer = 4;
-    const unsigned seed = 0x57A710Au; // «станция»; соль у сеялки своя
-    paint_floor_band(world, /*x0*/2, /*x1*/80, /*zFloor*/5, /*y0*/2, /*y1*/80);
-
-    // Полярность: без полосы сеялка не ставит ничего.
-    CHECK(game::seed_floor_standing_devices(reg, world, layer, seed,
-                                            nullptr, 0) == 0);
-
-    constexpr game::DeviceBand fat[] = {
-        {game::PropId::Lathe, 200, game::kNoLight, game::interact_row("lathe")}};
-    const std::uint32_t n = game::seed_floor_standing_devices(
-        reg, world, layer, seed, fat, 1);
-    CHECK(n > 0);
-
-    int stations = 0;
-    auto view = reg.view<const game::PropOf, const Transform,
-                         const game::SubVoxelAnchor>();
-    for (auto e : view) {
-        if (view.get<const Transform>(e).layer != layer) continue;
-        if (view.get<const game::PropOf>(e).id != game::PropId::Lathe) continue;
-        ++stations;
-        // СТОИТ, не висит: низ корпуса на верхней грани пола (клетка пола
-        // z=5 → верх 12 м; станок 1.3 м → центр ~12.66).
-        const vec3& p = view.get<const Transform>(e).pos;
-        CHECK(p.z > 12.0f && p.z < 13.5f);
-        // Якорь — В ПОЛ: вырезали пол — станок падает.
-        const auto& a = view.get<const game::SubVoxelAnchor>(e);
-        CHECK(a.cz == 5);
-        // Станция достижима живым путём: навес интерактора на сущности.
-        const auto* ia = reg.try_get<game::Interactable>(e);
-        CHECK(ia != nullptr &&
-              game::interact_craft_station(ia->row) == game::interact_row("lathe"));
-    }
-    CHECK(stations == static_cast<int>(n));
-}
-
 static void test_prop_invalid_args_and_detach_verbs() {
     Registry reg;
     World world;
@@ -2852,16 +2380,9 @@ void test_props_game_all() {
     test_prop_placement_verbs_six_axes();
     test_craft_hang_live_path();
     test_e_ladder_targets_by_aim();
-    test_floor_stations_stand_on_floor();
     test_attachment_reaper_and_verbs();
     test_anchor_validate_layer_filter();
     test_writer_wakes_sleeping_bodies();
-    test_wall_interactables_seed_and_collect();
-    test_wall_interactables_clear_is_layer_scoped();
-    test_ceiling_lights_seed_and_collect();
-    test_ceiling_lights_need_a_floor_under_them();
-    test_ceiling_lights_hang_from_a_sandwich_slab();
-    test_ceiling_lights_do_not_collide_with_wall_devices();
     test_padic_props_seed_tags_layer();
     test_spawn_prop_anchor_and_detach_on_air();
     test_world_anchored_link_severed_by_carve();
@@ -2881,11 +2402,9 @@ void test_props_game_all() {
     test_corpse_pile_reaches_sleep();
     test_carry_follows_and_throw_inherits();
     test_gpu_handoff_destroys_parent_without_cpu_debris();
-    test_clear_layer_props_spares_containers();
     test_furniture_is_not_a_terminal();
     test_lamp_rows_are_gpu_handoff_neon();
     test_projectile_shatters_lamp_and_light_dies();
     test_light_is_a_hang_not_a_model();
-    test_collect_static_prop_mesh_instances_shapes();
     test_corpse_and_loot_are_interactable();
 }

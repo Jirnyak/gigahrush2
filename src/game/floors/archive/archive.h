@@ -21,22 +21,7 @@ inline constexpr GravityRegime kArchiveGravity = GravityRegime::NegZ;
 inline constexpr int kArchiveGroundCoord = 3;
 
 inline constexpr FloorSpec kArchiveRules{
-    FloorKind::Archive, "Archive", 64, {2, 3, 2, 2, 1}, 0.50f, 18, 60,
-    {{PropId::ElectricalShield, 6, kNoLight, kNoInteract},
-     {PropId::WaterValve, 4, kNoLight, kNoInteract},
-     {PropId::NoticeBoard, 4, kNoLight, kNoInteract},
-     {PropId::MedicineCabinet, 2, kNoLight, kNoInteract}},
-    {{PropId::LabBench, 2, kNoLight, interact_row("lab_bench")},
-     {PropId::Workbench, 2, kNoLight, interact_row("workbench")},
-     {PropId::DrinkingFountain, 1, kNoLight, interact_row("drinking_fountain")}},
-    {{PropId::FloodLamp, 3, light_row("drl_fluorescent"), kNoInteract},
-     {PropId::FloodLamp, 1, light_row("flood_lamp"), kNoInteract},
-     {PropId::BareBulb, 1, light_row("bunker_cage_lamp"), kNoInteract},
-     {PropId::BareBulb, 1, light_row("emergency_red_plafon"), kNoInteract}},
-    {{ContainerKind::NiiLocker, 35},
-     {ContainerKind::SwitchboardBox, 25},
-     {ContainerKind::TechnicalCloset, 25},
-     {ContainerKind::ShelterReserve, 15}},
+    FloorKind::Archive, "Archive", 64, {2, 3, 2, 2, 1}, 0.50f, 18, 60
 };
 
 inline constexpr std::uint32_t kArchiveGenVersion = 1;

@@ -42,7 +42,6 @@
 #include "game/needs.h"
 #include "game/npc_pool.h"
 #include "game/prop_system.h"
-#include "game/floor_dress.h"   // общие сеялки постановки (сборщик)
 #include "game/room.h"      // НАСТОЯЩИЕ комнаты: roomAt = раскраска клеток
 #include "game/samosbor.h"
 #include "world/destruct.h"
@@ -460,20 +459,6 @@ struct WorldContext {
         loadedFloor = floorNum;
         loadedLayer = res.layer;
         playerEntity = res.player;
-
-        // Build doors and props
-        const FloorSpec& spec = floor_spec(catalog.claimed(floorNum)->kind);
-        std::uint32_t fseed = streamer.floor_seed_of(registry, floorNum);
-
-        EventBus dummyBus;
-        dummyBus.init();
-        seed_wall_interactables(ecs, stack.layer(loadedLayer), loadedLayer, fseed,
-                                spec.wallDevices, kMaxDeviceBands);
-        seed_floor_standing_devices(ecs, stack.layer(loadedLayer), loadedLayer,
-                                    fseed, spec.floorDevices, kMaxDeviceBands);
-        seed_ceiling_lights(ecs, stack.layer(loadedLayer), loadedLayer, fseed,
-                            spec.ceilingLights, kMaxDeviceBands);
-        // seed_room_furniture умер (rooms-object F, S10: мебель ставит модуль).
 
         return true;
     }

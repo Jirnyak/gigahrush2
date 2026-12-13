@@ -23,18 +23,7 @@ inline constexpr GravityRegime kKhrushiGravity = GravityRegime::NegZ;
 inline constexpr int kKhrushiGroundCoord = 3;
 
 inline constexpr FloorSpec kKhrushiRules{
-    FloorKind::Khrushi, "Khrushi", 380, {7, 1, 1, 0, 1}, 0.10f, 1, 90,
-    {{PropId::ElectricalShield, 7, kNoLight, kNoInteract},
-     {PropId::Terminal, 4, light_row("terminal"), interact_row("terminal")},
-     {PropId::Terminal, 1, light_row("terminal"), interact_row("cash_desk")}},
-    {{PropId::Workbench, 2, kNoLight, interact_row("workbench")},
-     {PropId::Lathe, 1, kNoLight, interact_row("lathe")}},
-    {{PropId::FloodLamp, 1, light_row("flood_lamp"), kNoInteract},
-     {PropId::BareBulb, 1, light_row("bare_bulb"), kNoInteract}},
-    {{ContainerKind::ResidentialCloset, 35},
-     {ContainerKind::KitchenCupboard, 30},
-     {ContainerKind::TenantPantry, 20},
-     {ContainerKind::MedCabinet, 15}},
+    FloorKind::Khrushi, "Khrushi", 380, {7, 1, 1, 0, 1}, 0.10f, 1, 90
 };
 
 // поднимать рукой при правке выхода генератора или каркаса: иначе снимок ляжет на чужую геометрию

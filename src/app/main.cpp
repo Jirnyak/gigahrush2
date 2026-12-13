@@ -117,7 +117,6 @@
 #include "game/light_bake.h"
 #include "game/interactor.h"
 #include "game/prop_system.h"
-#include "game/floor_dress.h"
 #include "game/geom_writer.h"
 #include "game/mask_churn.h"
 #include "game/body_pose.h"
@@ -300,26 +299,20 @@ using giga::app::write_bytes_file;
 game::ItemInstances g_itemInstances;
 game::Desires g_desires;
 
-std::uint32_t refresh_floor_containers(Registry& reg, const World& world,
-                                       int floorNumber, LayerId layer) {
-    return giga::app::refresh_floor_containers(reg, world, floorNumber, layer,
-                                               g_itemInstances);
-}
-
 std::uint32_t refresh_floor_mobs(Registry& reg, const World& world,
                                  int floorNumber, LayerId layer,
                                  std::uint64_t tick) {
     return giga::app::refresh_floor_mobs(reg, world, floorNumber, layer, tick);
 }
 
-std::uint32_t seed_floor_props(Registry& reg, const World& world,
-                               int floorNumber, LayerId layer,
-                               std::uint32_t padicSeed,
-                               const game::FloorRooms& rooms,
-                               std::uint64_t tick,
-                               game::NetworkTopology* network = nullptr) {
-    return giga::app::seed_floor_props(reg, world, floorNumber, layer,
-                                       padicSeed, rooms, tick, network);
+std::uint32_t place_floor_content(Registry& reg, const World& world,
+                                  int floorNumber, LayerId layer,
+                                  std::uint32_t padicSeed,
+                                  const game::FloorRooms& rooms,
+                                  std::uint64_t tick,
+                                  game::NetworkTopology* network = nullptr) {
+    return giga::app::place_floor_content(reg, world, floorNumber, layer,
+                                          padicSeed, rooms, tick, network);
 }
 
 void begin_floor_nav(const World& world, int floorNumber,
@@ -701,9 +694,6 @@ int main(int argc, char** argv) {
             game::spawn_debris_records(reg, nl, floorNo, ents.debris.data(),
                                        ents.debris.size());
             game::restore_room_deltas(floorRooms, ents.roomDeltas);
-            (void)game::floor_dress_network(
-                reg, stack.layer(nl), floorRooms, nl, floorNo,
-                streamer.floor_seed_of(registry, floorNo), floorNetwork);
             std::fprintf(stderr,
                          "[persist] floor %d entities RESTORED: %zu props, "
                          "%zu corpses, %zu pickups, %zu debris, "
@@ -712,8 +702,7 @@ int main(int argc, char** argv) {
                          ents.pickups.size(), ents.debris.size(),
                          ents.roomDeltas.size());
         } else {
-            refresh_floor_containers(reg, stack.layer(nl), floorNo, nl);
-            seed_floor_props(reg, stack.layer(nl), floorNo, nl,
+            place_floor_content(reg, stack.layer(nl), floorNo, nl,
                              streamer.floor_seed_of(registry, floorNo),
                              floorRooms, tick, &floorNetwork);
         }

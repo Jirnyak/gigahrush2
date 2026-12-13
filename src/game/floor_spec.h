@@ -12,20 +12,6 @@
 
 namespace giga::game {
 
-struct CrateBand {
-    ContainerKind kind;
-    std::uint8_t weight;
-};
-inline constexpr std::size_t kMaxCrateBands = 4;
-
-struct DeviceBand {
-    PropId prop;            // что ставить — строка props.csv (модель)
-    std::uint16_t per2000;  // сколько из 2000 кандидатов достаётся этой полосе
-    LightId light;          // строка lights.csv, kNoLight — без света
-    InteractId interact;    // строка interactables.csv, kNoInteract — декор
-};
-inline constexpr std::size_t kMaxDeviceBands = 4;
-
 struct FloorSpec {
     FloorKind kind;
     const char* name;            // static label for HUD/debug
@@ -34,14 +20,6 @@ struct FloorSpec {
     float hostility;             // 0..1 monster spawn-weight multiplier (used once mobs land)
     std::uint8_t minAge;         // demographic window: youngest resident...
     std::uint8_t maxAge;         // ...and oldest
-    // Устройства ЭТОГО этажа — порядок полос значим (первая полоса забирает
-    // младшие остатки хеша; менять порядок = передвинуть устройства).
-    DeviceBand wallDevices[kMaxDeviceBands];   // висят на стене (панели)
-    DeviceBand floorDevices[kMaxDeviceBands];
-    // веса — смесь плафонов (per2000 / Σ), не плотность: число ламп задаёт решётка блоков
-    DeviceBand ceilingLights[kMaxDeviceBands];
-    // Какие ящики родит этаж и в какой доле (`spawn_floor_containers`).
-    CrateBand crates[kMaxCrateBands];
 };
 
 const FloorSpec& floor_spec(FloorKind kind);

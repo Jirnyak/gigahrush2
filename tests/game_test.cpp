@@ -3990,47 +3990,6 @@ static void test_containers() {
         CHECK_LOOP(badContainerDef, kLootProfiles[d.profile].faction == Faction::Count);
     }
     CHECK(badContainerDef == 0);
-
-    World w;
-    generate_floor(w, -50, floor_spec(FloorKind::Padic), 3u);
-    Registry reg;
-    rooms_declare(reg.ctx().emplace<FloorRooms>(), -50,
-                  floor_spec(FloorKind::Padic), 3u);
-    const std::uint32_t made = spawn_floor_containers(
-        reg, w, -50, floor_spec(FloorKind::Padic), 0, /*seed=*/99u, /*cap=*/64);
-    CHECK(made > 8);
-    int badFloorContainers = 0;
-    for (int k = 0; k < static_cast<int>(FloorKind::Count); ++k) {
-        const FloorKind fk = static_cast<FloorKind>(k);
-        CHECK_LOOP(badFloorContainers, container_budget(/*roomCount=*/256) >= kContainerFloorMin);
-        World fw;
-        generate_floor(fw, -26, floor_spec(fk), 11u);
-        Registry fr;
-        rooms_declare(fr.ctx().emplace<FloorRooms>(), -26, floor_spec(fk), 11u);
-        const std::uint32_t n = spawn_floor_containers(
-            fr, fw, -26, floor_spec(fk), 0, /*seed=*/5u, /*cap=*/64);
-        CHECK_LOOP(badFloorContainers, n >= 8);
-    }
-    CHECK(badFloorContainers == 0);
-    int reachable = 0, badAnchor = 0;
-    const std::uint8_t upFace = anchor_face_pack(2, +1); // кадр падика — NegZ
-    for (auto e : reg.view<const Container, const Transform>()) {
-        const SubVoxelAnchor& a = reg.get<const SubVoxelAnchor>(e);
-        CHECK_LOOP(badAnchor, a.face == upFace);
-        CHECK_LOOP(badAnchor, anchor_alive(w, a));
-        ++reachable;
-    }
-    CHECK(badAnchor == 0);
-    CHECK(reachable == static_cast<int>(made));
-
-    // Deterministic: the same floor holds the same crates in the same places, which is
-    // what makes the building a place rather than a slot machine.
-    Registry r2;
-    rooms_declare(r2.ctx().emplace<FloorRooms>(), -50,
-                  floor_spec(FloorKind::Padic), 3u);
-    const std::uint32_t again = spawn_floor_containers(
-        r2, w, -50, floor_spec(FloorKind::Padic), 0, /*seed=*/99u, /*cap=*/64);
-    CHECK(again == made);
 }
 
 

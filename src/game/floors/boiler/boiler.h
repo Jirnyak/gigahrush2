@@ -21,21 +21,7 @@ inline constexpr GravityRegime kBoilerGravity = GravityRegime::NegZ;
 inline constexpr int kBoilerGroundCoord = 3;
 
 inline constexpr FloorSpec kBoilerRules{
-    FloorKind::Boiler, "Boiler", 96, {3, 4, 1, 1, 1}, 0.45f, 20, 65,
-    {{PropId::ElectricalShield, 6, kNoLight, kNoInteract},
-     {PropId::WaterValve, 5, kNoLight, kNoInteract},
-     {PropId::Terminal, 3, light_row("terminal"), interact_row("terminal")},
-     {PropId::Radiator, 4, kNoLight, kNoInteract}},
-    {{PropId::Workbench, 2, kNoLight, interact_row("workbench")},
-     {PropId::Lathe, 2, kNoLight, interact_row("lathe")},
-     {PropId::LabBench, 1, kNoLight, interact_row("lab_bench")}},
-    {{PropId::FloodLamp, 2, light_row("sodium_depot_lamp"), kNoInteract},
-     {PropId::FloodLamp, 1, light_row("drl_fluorescent"), kNoInteract},
-     {PropId::BareBulb, 1, light_row("bunker_cage_lamp"), kNoInteract}},
-    {{ContainerKind::BoilerBox, 40},
-     {ContainerKind::TechnicalCloset, 25},
-     {ContainerKind::SwitchboardBox, 20},
-     {ContainerKind::GuardLocker, 15}},
+    FloorKind::Boiler, "Boiler", 96, {3, 4, 1, 1, 1}, 0.45f, 20, 65
 };
 
 inline constexpr std::uint32_t kBoilerGenVersion = 1;

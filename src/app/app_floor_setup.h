@@ -39,20 +39,16 @@ game::FloorKind kind_for_floor(int number);
 void npc_title(const game::NpcPool& pool, game::NpcId id, char* out,
                std::size_t cap);
 
-std::uint32_t refresh_floor_containers(Registry& reg, const World& world,
-                                       int floorNumber, LayerId layer,
-                                       game::ItemInstances& instances);
-
 std::uint32_t refresh_floor_mobs(Registry& reg, const World& world,
                                  int floorNumber, LayerId layer,
                                  std::uint64_t tick);
 
-std::uint32_t seed_floor_props(Registry& reg, const World& world,
-                               int floorNumber, LayerId layer,
-                               std::uint32_t padicSeed,
-                               const game::FloorRooms& rooms,
-                               std::uint64_t tick,
-                               game::NetworkTopology* network = nullptr);
+std::uint32_t place_floor_content(Registry& reg, const World& world,
+                                  int floorNumber, LayerId layer,
+                                  std::uint32_t padicSeed,
+                                  const game::FloorRooms& rooms,
+                                  std::uint64_t tick,
+                                  game::NetworkTopology* network = nullptr);
 
 void report_floor_places(const Registry& reg, const game::FloorRooms& rooms,
                          LayerId layer, int floorNumber);

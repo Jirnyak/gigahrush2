@@ -744,8 +744,24 @@ void floor_records_survive_a_restart() {
     rooms_declare(reg.ctx().emplace<FloorRooms>(), floorZ, floor_spec(kind),
                   1337u);
     const LayerId layer = 0;
-    const std::uint32_t made =
-        spawn_floor_containers(reg, w, floorZ, floor_spec(kind), layer, seed, /*cap=*/64u);
+    std::uint32_t made = 0;
+    {
+        const FloorRooms& fr = reg.ctx().get<FloorRooms>();
+        StandSpot spot;
+        for (std::uint32_t k = 0; k < 64u; ++k) {
+            const std::uint32_t h = giga::hash_u32(seed ^ (k * 0x85ebca6bu));
+            const RoomId id = static_cast<RoomId>(h % static_cast<std::uint32_t>(fr.size()) + 1u);
+            if (room_stand_spots(w, fr, id, giga::hash_u32(h ^ 0x51ED270Bu), &spot, 1) == 0)
+                continue;
+            const Entity e = place_prop_standing(reg, w, layer, spot.cx, spot.cy, spot.cz,
+                                                 spot.floorFace, spot.backFace,
+                                                 PropId::SupplyCrate);
+            if (e == entt::null) continue;
+            (void)attach_crate(reg, e, ContainerKind::TenantPantry, floorZ,
+                               giga::hash_u32(h ^ 0xc2b2ae35u));
+            ++made;
+        }
+    }
     CHECK(made > 4u);
 
     std::vector<Entity> before;
@@ -798,8 +814,7 @@ void floor_records_survive_a_restart() {
     game::FloorEntityState ents;
     const std::size_t gathered =
         gather_floor_entities(reg, layer, floorZ, ents);
-    // Каждый ящик (все — пропы) + труп; сидер стенных устройств тут не бежал,
-    // так что пропы == ящики.
+    // Каждый ящик (все — пропы) + труп: пропы == ящики.
     CHECK(ents.props.size() == static_cast<std::size_t>(made));
     CHECK(ents.corpses.size() == 1u);
     CHECK(gathered >= static_cast<std::size_t>(made) + 1u);
