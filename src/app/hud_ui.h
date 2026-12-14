@@ -32,7 +32,6 @@ struct HudContext {
     const char* interactPrompt = nullptr;
     const char* deedNote = nullptr;
     const char* speechLine = nullptr;
-    const char* speechSit = nullptr;
     const char* rumourLine = nullptr;
 };
 

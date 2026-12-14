@@ -294,41 +294,12 @@ bool speech_live(const HudContext& c) {
     return c.speechLine != nullptr && c.speechLine[0] != '\0';
 }
 
-const char* speech_sit_ru(const char* sit) {
-    if (!sit || !*sit) return nullptr;
-    struct SitRow {
-        const char* key;
-        const char* ru;
-    };
-    static constexpr SitRow kMap[] = {
-        {"ambient", "рядом"},
-        {"hunger",  "голод"},
-        {"thirst",  "жажда"},
-        {"sleep",   "сон"},
-        {"relief",  "нужда"},
-        {"wounded", "ранен"},
-        {"fear",    "страх"},
-        {"combat",  "бой"},
-        {"hide",    "сирена"},
-        {"fog",     "самосбор"},
-        {"after",   "отбой"},
-        {"social",  "разговор"},
-        {"work",    "дело"},
-    };
-    for (const SitRow& r : kMap)
-        if (std::strcmp(r.key, sit) == 0) return r.ru;
-    return sit;
-}
-
 void draw_speech(const HudContext& c) {
     if (!c.speechLine || !c.speechLine[0]) return;
     const float wrapW =
         std::min(420.0f, std::max(180.0f, ImGui::GetIO().DisplaySize.x * 0.42f));
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrapW);
-    if (const char* sitRu = speech_sit_ru(c.speechSit))
-        ImGui::TextColored(crt::kPhosphorDim, "[%s] %s", sitRu, c.speechLine);
-    else
-        ImGui::TextColored(crt::kPhosphorDim, "%s", c.speechLine);
+    ImGui::TextColored(crt::kPhosphorDim, "%s", c.speechLine);
     ImGui::PopTextWrapPos();
 }
 

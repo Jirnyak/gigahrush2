@@ -244,7 +244,6 @@ void draw_playing_hud(const GameUiDispatchCtx& ctx) {
         hctx.rumourLine = ctx.rumourLine;
     if (ctx.speechLine != nullptr && ctx.speechLine[0] != '\0') {
         hctx.speechLine = ctx.speechLine;
-        hctx.speechSit = game::speech_situation_name(ctx.speechSit);
     }
     if (ctx.reg.valid(ctx.player) && ctx.activeLayer != kInvalidLayer) {
         const vec3& gp = ctx.reg.get<const Transform>(ctx.player).pos;
