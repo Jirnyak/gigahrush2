@@ -79,17 +79,6 @@ inline bool cn_cell_empty(const MacroGrid& grid, std::uint32_t ci) {
     return grid.types()[ci] == kCellAir || grid.masks()[ci].empty();
 }
 
-bool cn_near_resident(const std::vector<vec3>& residentPos, const vec3& p,
-                      float minDistSq) {
-    for (const vec3& rp : residentPos) {
-        const float dx = wrap_delta_f(rp.x, p.x, kWorldExtent);
-        const float dy = wrap_delta_f(rp.y, p.y, kWorldExtent);
-        const float dz = wrap_delta_f(rp.z, p.z, kWorldExtent);
-        if (dz * dz < 9.0f && (dx * dx + dy * dy) < minDistSq) return true;
-    }
-    return false;
-}
-
 bool cn_cell_near_doorway(const MacroGrid& grid, int cx, int cy, int cz) {
     if (!grid.mask(cx + 1, cy, cz).empty() &&
         !grid.mask(cx - 1, cy, cz).empty())
@@ -179,8 +168,6 @@ bool cn_try_hang_light(Registry& reg, const World& world, LayerId layer,
 
 bool cn_try_stand_prop(Registry& reg, const World& world, LayerId layer,
                        std::vector<std::uint64_t>& occupied,
-                       const std::vector<std::uint64_t>& bodyClear,
-                       const std::vector<vec3>& residentPos,
                        int floorX, int floorY, int floorZ,
                        std::uint8_t floorFace, std::uint8_t backFace,
                        PropId pid, InteractId iid, LightId lid) {
@@ -190,13 +177,7 @@ bool cn_try_stand_prop(Registry& reg, const World& world, LayerId layer,
     const int airY = wrap_macro(floorY + (ax == 1 ? dir : 0));
     const int airZ = wrap_macro(floorZ + (ax == 2 ? dir : 0));
     const std::uint32_t ci = cn_ci(airX, airY, airZ);
-    if (cn_bit_get(occupied, ci) || cn_bit_get(bodyClear, ci)) return false;
-    const vec3 cellCenter{
-        (static_cast<float>(airX) + 0.5f) * kCellSize,
-        (static_cast<float>(airY) + 0.5f) * kCellSize,
-        (static_cast<float>(airZ) + 0.5f) * kCellSize,
-    };
-    if (cn_near_resident(residentPos, cellCenter, 6.25f)) return false;
+    if (cn_bit_get(occupied, ci)) return false;
     const MacroGrid& grid = world.grid();
     if (!cn_cell_empty(grid, ci)) return false;
     if (cn_cell_empty(grid, cn_ci(floorX, floorY, floorZ))) return false;
@@ -257,40 +238,7 @@ std::uint32_t cn_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     const std::uint8_t upFace = anchor_face_pack(gf.axis, gf.upSign);
     const std::uint8_t downFace = anchor_face_pack(gf.axis, -gf.upSign);
 
-    std::vector<vec3> residentPos;
-    auto resView = reg.view<const Transform, const AABB, const Appearance>();
-    for (auto e : resView) {
-        if (reg.all_of<SubVoxelAnchor>(e)) continue;
-        const Transform& tr = resView.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        residentPos.push_back(tr.pos);
-    }
-
-    std::vector<std::uint64_t> bodyClear(kMacroCells / 64u, 0ull);
-    auto bodyView = reg.view<const Transform, const AABB>();
-    for (auto e : bodyView) {
-        if (reg.all_of<SubVoxelAnchor>(e)) continue;
-        const Transform& tr = bodyView.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        const int bx = cell_of_metres(tr.pos.x);
-        const int by = cell_of_metres(tr.pos.y);
-        const int bz = cell_of_metres(tr.pos.z);
-        for (int dy = -1; dy <= 1; ++dy) {
-            for (int dx = -1; dx <= 1; ++dx) {
-                cn_bit_set(bodyClear, cn_ci(bx + dx, by + dy, bz));
-            }
-        }
-    }
-
     std::vector<std::uint64_t> occupied(kMacroCells / 64u, 0ull);
-    auto existingView = reg.view<const Transform, const SubVoxelAnchor>();
-    for (auto e : existingView) {
-        const Transform& tr = existingView.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        cn_bit_set(occupied, cn_ci(cell_of_metres(tr.pos.x),
-                                   cell_of_metres(tr.pos.y),
-                                   cell_of_metres(tr.pos.z)));
-    }
 
     constexpr float kHalfPi = 1.5707963267948966f;
     std::uint32_t placed = 0u;
@@ -363,8 +311,8 @@ std::uint32_t cn_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             if (!interact_fits_room(fs.interact, decl)) continue;
             for (int si = used; si < nSpots; ++si) {
                 const StandSpot& sp = spots[si];
-                if (cn_try_stand_prop(reg, world, layer, occupied, bodyClear,
-                                      residentPos, sp.cx, sp.cy, sp.cz,
+                if (cn_try_stand_prop(reg, world, layer, occupied,
+                                      sp.cx, sp.cy, sp.cz,
                                       sp.floorFace, sp.backFace, fs.prop,
                                       fs.interact, kNoLight)) {
                     std::swap(spots[used], spots[si]);
@@ -394,8 +342,8 @@ std::uint32_t cn_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 iid = interact_row("workbench");
                 lid = kNoLight;
             }
-            if (cn_try_stand_prop(reg, world, layer, occupied, bodyClear,
-                                  residentPos, sp.cx, sp.cy, sp.cz,
+            if (cn_try_stand_prop(reg, world, layer, occupied,
+                                  sp.cx, sp.cy, sp.cz,
                                   sp.floorFace, sp.backFace, pid, iid, lid)) {
                 ++used;
                 ++placed;
@@ -413,8 +361,8 @@ std::uint32_t cn_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             const InteractId clIid = clPid == PropId::DrinkingFountain
                 ? interact_row("drinking_fountain")
                 : kNoInteract;
-            if (cn_try_stand_prop(reg, world, layer, occupied, bodyClear,
-                                  residentPos, sp.cx, sp.cy, sp.cz,
+            if (cn_try_stand_prop(reg, world, layer, occupied,
+                                  sp.cx, sp.cy, sp.cz,
                                   sp.floorFace, sp.backFace, clPid, clIid,
                                   kNoLight)) {
                 ++used;
@@ -432,7 +380,7 @@ std::uint32_t cn_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             const int wx = wrap_macro(ax - (bAx == 0 ? bDir : 0));
             const int wy = wrap_macro(ay - (bAx == 1 ? bDir : 0));
             const std::uint32_t wci = cn_ci(ax, ay, az);
-            if (!cn_bit_get(occupied, wci) && !cn_bit_get(bodyClear, wci) &&
+            if (!cn_bit_get(occupied, wci) &&
                 !cn_cell_near_doorway(grid, ax, ay, az)) {
                 const CnWallFixtureSpec& wf = kCnWallFixtures[(rh >> 6) % 5u];
                 if (cn_place_wall_fixture(reg, world, layer, wx, wy, az,
@@ -490,7 +438,7 @@ std::uint32_t cn_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 const int fx = wrap_macro(cx + kCnModTowerHalf + 1);
                 const int fy = wrap_macro(cy + 1);
                 const std::uint32_t fci = cn_ci(fx, fy, wz);
-                if (!cn_bit_get(occupied, fci) && !cn_bit_get(bodyClear, fci)) {
+                if (!cn_bit_get(occupied, fci)) {
                     if (cn_place_wall_fixture(
                             reg, world, layer, wrap_macro(cx + kCnModTowerHalf),
                             fy, wz, anchor_face_pack(0, +1), wf.pid, wf.depthM,
@@ -622,7 +570,7 @@ std::uint32_t cn_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 };
                 for (const CnHallProp& cp : props) {
                     if (cn_try_stand_prop(reg, world, layer, occupied,
-                                          bodyClear, residentPos, ox + cp.du,
+                                          ox + cp.du,
                                           oy + cp.dv, 2, upFace, cp.backFace,
                                           cp.pid, cp.iid, cp.lid))
                         ++placed;
@@ -685,31 +633,31 @@ std::uint32_t cn_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                       0.0f))
                     ++placed;
 
-                if (cn_try_stand_prop(reg, world, layer, occupied, bodyClear,
-                                      residentPos, ox + 22, oy + 15, 2, upFace,
+                if (cn_try_stand_prop(reg, world, layer, occupied,
+                                      ox + 22, oy + 15, 2, upFace,
                                       anchor_face_pack(0, -1), PropId::Terminal,
                                       interact_row("terminal"),
                                       light_row("terminal")))
                     ++placed;
-                if (cn_try_stand_prop(reg, world, layer, occupied, bodyClear,
-                                      residentPos, ox + 22, oy + 12, 2, upFace,
+                if (cn_try_stand_prop(reg, world, layer, occupied,
+                                      ox + 22, oy + 12, 2, upFace,
                                       anchor_face_pack(0, -1),
                                       PropId::Workbench,
                                       interact_row("workbench"), kNoLight))
                     ++placed;
-                if (cn_try_stand_prop(reg, world, layer, occupied, bodyClear,
-                                      residentPos, ox + 24, oy + 12, 2, upFace,
+                if (cn_try_stand_prop(reg, world, layer, occupied,
+                                      ox + 24, oy + 12, 2, upFace,
                                       anchor_face_pack(0, -1), PropId::Lathe,
                                       interact_row("lathe"), kNoLight))
                     ++placed;
-                if (cn_try_stand_prop(reg, world, layer, occupied, bodyClear,
-                                      residentPos, ox + 24, oy + 15, 2, upFace,
+                if (cn_try_stand_prop(reg, world, layer, occupied,
+                                      ox + 24, oy + 15, 2, upFace,
                                       anchor_face_pack(0, -1),
                                       PropId::WaterBarrel, kNoInteract,
                                       kNoLight))
                     ++placed;
-                if (cn_try_stand_prop(reg, world, layer, occupied, bodyClear,
-                                      residentPos, ox + 22, oy + 19, 12, upFace,
+                if (cn_try_stand_prop(reg, world, layer, occupied,
+                                      ox + 22, oy + 19, 12, upFace,
                                       anchor_face_pack(1, -1),
                                       PropId::SupplyCrate, kNoInteract,
                                       kNoLight))

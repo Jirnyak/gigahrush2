@@ -168,7 +168,6 @@ bool ar_try_hang_light(Registry& reg, const World& world, LayerId layer,
 
 bool ar_try_stand_prop(Registry& reg, const World& world, LayerId layer,
                        std::vector<std::uint64_t>& occupied,
-                       const std::vector<std::uint64_t>& bodyClear,
                        int floorX, int floorY, int floorZ,
                        std::uint8_t floorFace, std::uint8_t backFace,
                        PropId pid, InteractId iid, LightId lid) {
@@ -178,7 +177,7 @@ bool ar_try_stand_prop(Registry& reg, const World& world, LayerId layer,
     const int airY = wrap_macro(floorY + (ax == 1 ? dir : 0));
     const int airZ = wrap_macro(floorZ + (ax == 2 ? dir : 0));
     const std::uint32_t ci = ar_ci(airX, airY, airZ);
-    if (ar_bit_get(occupied, ci) || ar_bit_get(bodyClear, ci)) return false;
+    if (ar_bit_get(occupied, ci)) return false;
     const MacroGrid& grid = world.grid();
     if (!ar_cell_empty(grid, ci)) return false;
     if (ar_cell_empty(grid, ar_ci(floorX, floorY, floorZ))) return false;
@@ -239,31 +238,7 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     const std::uint8_t upFace = anchor_face_pack(gf.axis, gf.upSign);
     const std::uint8_t downFace = anchor_face_pack(gf.axis, -gf.upSign);
 
-    std::vector<std::uint64_t> bodyClear(kMacroCells / 64u, 0ull);
-    auto bodyView = reg.view<const Transform, const AABB>();
-    for (auto e : bodyView) {
-        if (reg.all_of<SubVoxelAnchor>(e)) continue;
-        const Transform& tr = bodyView.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        const int bx = cell_of_metres(tr.pos.x);
-        const int by = cell_of_metres(tr.pos.y);
-        const int bz = cell_of_metres(tr.pos.z);
-        for (int dy = -1; dy <= 1; ++dy) {
-            for (int dx = -1; dx <= 1; ++dx) {
-                ar_bit_set(bodyClear, ar_ci(bx + dx, by + dy, bz));
-            }
-        }
-    }
-
     std::vector<std::uint64_t> occupied(kMacroCells / 64u, 0ull);
-    auto existingView = reg.view<const Transform, const SubVoxelAnchor>();
-    for (auto e : existingView) {
-        const Transform& tr = existingView.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        ar_bit_set(occupied, ar_ci(cell_of_metres(tr.pos.x),
-                                   cell_of_metres(tr.pos.y),
-                                   cell_of_metres(tr.pos.z)));
-    }
 
     constexpr float kHalfPi = 1.5707963267948966f;
     std::uint32_t placed = 0u;
@@ -351,7 +326,7 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             if (!interact_fits_room(fs.interact, decl)) continue;
             for (int si = used; si < nSpots; ++si) {
                 const StandSpot& sp = spots[si];
-                if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                if (ar_try_stand_prop(reg, world, layer, occupied,
                                       sp.cx, sp.cy, sp.cz, sp.floorFace,
                                       sp.backFace, fs.prop, fs.interact,
                                       kNoLight)) {
@@ -381,7 +356,7 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 iid = interact_row("workbench");
                 lid = kNoLight;
             }
-            if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+            if (ar_try_stand_prop(reg, world, layer, occupied,
                                   sp.cx, sp.cy, sp.cz, sp.floorFace,
                                   sp.backFace, pid, iid, lid)) {
                 ++used;
@@ -393,7 +368,7 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             const StandSpot& sp = spots[used];
             const PropId cratePid =
                 (rh & 2u) == 0u ? PropId::SupplyCrate : PropId::WoodBox;
-            if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+            if (ar_try_stand_prop(reg, world, layer, occupied,
                                   sp.cx, sp.cy, sp.cz, sp.floorFace,
                                   sp.backFace, cratePid, kNoInteract,
                                   kNoLight)) {
@@ -404,7 +379,7 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
 
         if (used < nSpots && isLiftRing) {
             const StandSpot& sp = spots[used];
-            if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+            if (ar_try_stand_prop(reg, world, layer, occupied,
                                   sp.cx, sp.cy, sp.cz, sp.floorFace,
                                   sp.backFace, PropId::DrinkingFountain,
                                   interact_row("drinking_fountain"),
@@ -424,7 +399,7 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 case 3u: clPid = PropId::SupplyCrate; break;
                 default: clPid = PropId::WoodBox; break;
             }
-            if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+            if (ar_try_stand_prop(reg, world, layer, occupied,
                                   sp.cx, sp.cy, sp.cz, sp.floorFace,
                                   sp.backFace, clPid, kNoInteract, kNoLight)) {
                 ++used;
@@ -442,7 +417,7 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             const int wx = wrap_macro(ax - (bAx == 0 ? bDir : 0));
             const int wy = wrap_macro(ay - (bAx == 1 ? bDir : 0));
             const std::uint32_t wci = ar_ci(ax, ay, az);
-            if (!ar_bit_get(occupied, wci) && !ar_bit_get(bodyClear, wci) &&
+            if (!ar_bit_get(occupied, wci) &&
                 !ar_cell_near_doorway(grid, ax, ay, az)) {
                 const ArWallFixtureSpec& wf = kArWallFixtures[(rh >> 6) % 5u];
                 if (ar_place_wall_fixture(reg, world, layer, wx, wy, az,
@@ -493,7 +468,7 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 const int fx = wrap_macro(cx + kArTowerHalf + 1);
                 const int fy = wrap_macro(cy + 1);
                 const std::uint32_t fci = ar_ci(fx, fy, wz);
-                if (!ar_bit_get(occupied, fci) && !ar_bit_get(bodyClear, fci)) {
+                if (!ar_bit_get(occupied, fci)) {
                     if (ar_place_wall_fixture(
                             reg, world, layer, wrap_macro(cx + kArTowerHalf),
                             fy, wz, anchor_face_pack(0, +1), wf.pid, wf.depthM,
@@ -734,7 +709,7 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                      interact_row("terminal"), light_row("terminal")},
                 };
                 for (const HallProp& hp : props) {
-                    if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                    if (ar_try_stand_prop(reg, world, layer, occupied,
                                           ox + hp.du, oy + hp.dv, hp.fz, upFace,
                                           hp.backFace, hp.pid, hp.iid, hp.lid))
                         ++placed;
@@ -754,8 +729,7 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     const int ax = wrap_macro(ox + mp.wu + mp.dir);
                     const int ay = wrap_macro(oy + mp.wv);
                     const std::uint32_t fci = ar_ci(ax, ay, 3);
-                    if (!ar_bit_get(occupied, fci) &&
-                        !ar_bit_get(bodyClear, fci)) {
+                    if (!ar_bit_get(occupied, fci)) {
                         const ArWallFixtureSpec& wf = kArWallFixtures[mp.specIdx];
                         if (ar_place_wall_fixture(
                                 reg, world, layer, wrap_macro(ox + mp.wu), ay,
@@ -891,65 +865,65 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                         ++placed;
                 }
 
-                if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                if (ar_try_stand_prop(reg, world, layer, occupied,
                                       ox + 21, oy + 20, 2, upFace,
                                       anchor_face_pack(1, -1), PropId::Terminal,
                                       interact_row("terminal"),
                                       light_row("terminal")))
                     ++placed;
-                if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                if (ar_try_stand_prop(reg, world, layer, occupied,
                                       ox + 25, oy + 20, 2, upFace,
                                       anchor_face_pack(1, -1), PropId::LabBench,
                                       interact_row("lab_bench"), kNoLight))
                     ++placed;
-                if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                if (ar_try_stand_prop(reg, world, layer, occupied,
                                       ox + 26, oy + 20, 2, upFace,
                                       anchor_face_pack(1, -1),
                                       PropId::SupplyCrate, kNoInteract,
                                       kNoLight))
                     ++placed;
-                if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                if (ar_try_stand_prop(reg, world, layer, occupied,
                                       ox + 19, oy + 23, 2, upFace,
                                       anchor_face_pack(0, -1),
                                       PropId::Workbench,
                                       interact_row("workbench"), kNoLight))
                     ++placed;
-                if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                if (ar_try_stand_prop(reg, world, layer, occupied,
                                       ox + 19, oy + 25, 2, upFace,
                                       anchor_face_pack(0, -1),
                                       PropId::DrinkingFountain,
                                       interact_row("drinking_fountain"),
                                       kNoLight))
                     ++placed;
-                if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                if (ar_try_stand_prop(reg, world, layer, occupied,
                                       ox + 14, oy + 6, 2, upFace,
                                       anchor_face_pack(0, -1), PropId::Terminal,
                                       interact_row("terminal"),
                                       light_row("terminal")))
                     ++placed;
-                if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                if (ar_try_stand_prop(reg, world, layer, occupied,
                                       ox + 20, oy + 6, 2, upFace,
                                       anchor_face_pack(0, +1),
                                       PropId::GasCylinder, kNoInteract,
                                       kNoLight))
                     ++placed;
-                if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                if (ar_try_stand_prop(reg, world, layer, occupied,
                                       ox + 14, oy + 11, 2, upFace,
                                       anchor_face_pack(0, -1), PropId::Bench,
                                       interact_row("bench"), kNoLight))
                     ++placed;
-                if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                if (ar_try_stand_prop(reg, world, layer, occupied,
                                       ox + 20, oy + 11, 2, upFace,
                                       anchor_face_pack(0, +1),
                                       PropId::SupplyCrate, kNoInteract,
                                       kNoLight))
                     ++placed;
-                if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                if (ar_try_stand_prop(reg, world, layer, occupied,
                                       ox + 21, oy + 20, 12, upFace,
                                       anchor_face_pack(1, -1), PropId::WoodBox,
                                       kNoInteract, kNoLight))
                     ++placed;
-                if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                if (ar_try_stand_prop(reg, world, layer, occupied,
                                       ox + 25, oy + 20, 12, upFace,
                                       anchor_face_pack(1, -1),
                                       PropId::SupplyCrate, kNoInteract,
@@ -960,8 +934,7 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     const int ax = wrap_macro(ox + pu);
                     const int ay = wrap_macro(oy + 12);
                     const std::uint32_t fci = ar_ci(ax, ay, 3);
-                    if (!ar_bit_get(occupied, fci) &&
-                        !ar_bit_get(bodyClear, fci)) {
+                    if (!ar_bit_get(occupied, fci)) {
                         const ArWallFixtureSpec& wf = kArWallFixtures[pi];
                         if (ar_place_wall_fixture(
                                 reg, world, layer, ax, wrap_macro(oy + 11), 3,

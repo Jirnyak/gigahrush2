@@ -80,17 +80,6 @@ inline bool dp_cell_empty(const MacroGrid& grid, std::uint32_t ci) {
 }
 
 
-bool dp_near_resident(const std::vector<vec3>& residentPos, const vec3& p,
-                      float minDistSq) {
-    for (const vec3& rp : residentPos) {
-        const float dx = wrap_delta_f(rp.x, p.x, kWorldExtent);
-        const float dy = wrap_delta_f(rp.y, p.y, kWorldExtent);
-        const float dz = wrap_delta_f(rp.z, p.z, kWorldExtent);
-        if (dz * dz < 9.0f && (dx * dx + dy * dy) < minDistSq) return true;
-    }
-    return false;
-}
-
 bool dp_cell_near_doorway(const MacroGrid& grid, int cx, int cy, int cz) {
     if (!grid.mask(cx + 1, cy, cz).empty() &&
         !grid.mask(cx - 1, cy, cz).empty())
@@ -180,8 +169,6 @@ bool dp_try_hang_light(Registry& reg, const World& world, LayerId layer,
 
 bool dp_try_stand_prop(Registry& reg, const World& world, LayerId layer,
                        std::vector<std::uint64_t>& occupied,
-                       const std::vector<std::uint64_t>& bodyClear,
-                       const std::vector<vec3>& residentPos,
                        int floorX, int floorY, int floorZ,
                        std::uint8_t floorFace, std::uint8_t backFace,
                        PropId pid, InteractId iid, LightId lid) {
@@ -191,13 +178,7 @@ bool dp_try_stand_prop(Registry& reg, const World& world, LayerId layer,
     const int airY = wrap_macro(floorY + (ax == 1 ? dir : 0));
     const int airZ = wrap_macro(floorZ + (ax == 2 ? dir : 0));
     const std::uint32_t ci = dp_ci(airX, airY, airZ);
-    if (dp_bit_get(occupied, ci) || dp_bit_get(bodyClear, ci)) return false;
-    const vec3 cellCenter{
-        (static_cast<float>(airX) + 0.5f) * kCellSize,
-        (static_cast<float>(airY) + 0.5f) * kCellSize,
-        (static_cast<float>(airZ) + 0.5f) * kCellSize,
-    };
-    if (dp_near_resident(residentPos, cellCenter, 6.25f)) return false;
+    if (dp_bit_get(occupied, ci)) return false;
     const MacroGrid& grid = world.grid();
     if (!dp_cell_empty(grid, ci)) return false;
     if (dp_cell_empty(grid, dp_ci(floorX, floorY, floorZ))) return false;
@@ -259,41 +240,7 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     const std::uint8_t upFace = anchor_face_pack(gf.axis, gf.upSign);
     const std::uint8_t downFace = anchor_face_pack(gf.axis, -gf.upSign);
 
-    std::vector<vec3> residentPos;
-    auto resView = reg.view<const Transform, const AABB, const Appearance>();
-    for (auto e : resView) {
-        if (reg.all_of<SubVoxelAnchor>(e)) continue;
-        const Transform& tr = resView.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        residentPos.push_back(tr.pos);
-    }
-
-    std::vector<std::uint64_t> bodyClear(kMacroCells / 64u, 0ull);
-    auto bodyView = reg.view<const Transform, const AABB>();
-    for (auto e : bodyView) {
-        if (reg.all_of<SubVoxelAnchor>(e)) continue;
-        const Transform& tr = bodyView.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        const int bx = cell_of_metres(tr.pos.x);
-        const int by = cell_of_metres(tr.pos.y);
-        const int bz = cell_of_metres(tr.pos.z);
-        for (int dy = -1; dy <= 1; ++dy) {
-            for (int dx = -1; dx <= 1; ++dx) {
-                dp_bit_set(bodyClear, dp_ci(bx + dx, by + dy, bz));
-            }
-        }
-    }
-
-
     std::vector<std::uint64_t> occupied(kMacroCells / 64u, 0ull);
-    auto existingView = reg.view<const Transform, const SubVoxelAnchor>();
-    for (auto e : existingView) {
-        const Transform& tr = existingView.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        dp_bit_set(occupied, dp_ci(cell_of_metres(tr.pos.x),
-                                   cell_of_metres(tr.pos.y),
-                                   cell_of_metres(tr.pos.z)));
-    }
 
     constexpr float kHalfPi = 1.5707963267948966f;
     std::uint32_t placed = 0u;
@@ -382,8 +329,8 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             if (!interact_fits_room(fs.interact, decl)) continue;
             for (int si = used; si < nSpots; ++si) {
                 const StandSpot& sp = spots[si];
-                if (dp_try_stand_prop(reg, world, layer, occupied, bodyClear,
-                                      residentPos, sp.cx, sp.cy, sp.cz,
+                if (dp_try_stand_prop(reg, world, layer, occupied,
+                                      sp.cx, sp.cy, sp.cz,
                                       sp.floorFace, sp.backFace, fs.prop,
                                       fs.interact, kNoLight)) {
                     std::swap(spots[used], spots[si]);
@@ -412,8 +359,8 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 iid = interact_row("lathe");
                 lid = kNoLight;
             }
-            if (dp_try_stand_prop(reg, world, layer, occupied, bodyClear,
-                                  residentPos, sp.cx, sp.cy, sp.cz,
+            if (dp_try_stand_prop(reg, world, layer, occupied,
+                                  sp.cx, sp.cy, sp.cz,
                                   sp.floorFace, sp.backFace, pid, iid, lid)) {
                 ++used;
                 ++placed;
@@ -424,8 +371,8 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             const StandSpot& sp = spots[used];
             const PropId cratePid =
                 (rh & 2u) == 0u ? PropId::SupplyCrate : PropId::WoodBox;
-            if (dp_try_stand_prop(reg, world, layer, occupied, bodyClear,
-                                  residentPos, sp.cx, sp.cy, sp.cz,
+            if (dp_try_stand_prop(reg, world, layer, occupied,
+                                  sp.cx, sp.cy, sp.cz,
                                   sp.floorFace, sp.backFace, cratePid,
                                   kNoInteract, kNoLight)) {
                 ++used;
@@ -435,8 +382,8 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
 
         if (used < nSpots && isLiftRing) {
             const StandSpot& sp = spots[used];
-            if (dp_try_stand_prop(reg, world, layer, occupied, bodyClear,
-                                  residentPos, sp.cx, sp.cy, sp.cz,
+            if (dp_try_stand_prop(reg, world, layer, occupied,
+                                  sp.cx, sp.cy, sp.cz,
                                   sp.floorFace, sp.backFace,
                                   PropId::DrinkingFountain,
                                   interact_row("drinking_fountain"),
@@ -460,8 +407,8 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     clIid = interact_row("bench");
                     break;
             }
-            if (dp_try_stand_prop(reg, world, layer, occupied, bodyClear,
-                                  residentPos, sp.cx, sp.cy, sp.cz,
+            if (dp_try_stand_prop(reg, world, layer, occupied,
+                                  sp.cx, sp.cy, sp.cz,
                                   sp.floorFace, sp.backFace, clPid, clIid,
                                   kNoLight)) {
                 ++used;
@@ -479,7 +426,7 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             const int wx = wrap_macro(ax - (bAx == 0 ? bDir : 0));
             const int wy = wrap_macro(ay - (bAx == 1 ? bDir : 0));
             const std::uint32_t wci = dp_ci(ax, ay, az);
-            if (!dp_bit_get(occupied, wci) && !dp_bit_get(bodyClear, wci) &&
+            if (!dp_bit_get(occupied, wci) &&
                 !dp_cell_near_doorway(grid, ax, ay, az)) {
                 const DpWallFixtureSpec& wf = kDpWallFixtures[(rh >> 6) % 5u];
                 if (dp_place_wall_fixture(reg, world, layer, wx, wy, az,
@@ -567,7 +514,7 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 };
                 for (const TowerWallFix& fxw : fixes) {
                     const std::uint32_t fci = dp_ci(fxw.ax, fxw.ay, wz);
-                    if (dp_bit_get(occupied, fci) || dp_bit_get(bodyClear, fci))
+                    if (dp_bit_get(occupied, fci))
                         continue;
                     const DpWallFixtureSpec& wf = kDpWallFixtures[fxw.idx];
                     if (dp_place_wall_fixture(reg, world, layer,
@@ -612,8 +559,8 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                  altBay ? interact_row("bench") : kNoInteract, kNoLight},
             };
             for (const GalleryProp& gp : gallery) {
-                if (dp_try_stand_prop(reg, world, layer, occupied, bodyClear,
-                                      residentPos, gp.gx, gp.gy, 2, upFace,
+                if (dp_try_stand_prop(reg, world, layer, occupied,
+                                      gp.gx, gp.gy, 2, upFace,
                                       gp.backFace, gp.pid, gp.iid, gp.lid))
                     ++placed;
             }
@@ -806,7 +753,7 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 };
                 for (const HallProp& hp : props) {
                     if (dp_try_stand_prop(reg, world, layer, occupied,
-                                          bodyClear, residentPos, ox + hp.du,
+                                          ox + hp.du,
                                           oy + hp.dv, 2, upFace, hp.backFace,
                                           hp.pid, hp.iid, hp.lid))
                         ++placed;
@@ -826,8 +773,7 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     const int ax = wrap_macro(ox + cp.wu + cp.dir);
                     const int ay = wrap_macro(oy + cp.wv);
                     const std::uint32_t fci = dp_ci(ax, ay, 3);
-                    if (!dp_bit_get(occupied, fci) &&
-                        !dp_bit_get(bodyClear, fci)) {
+                    if (!dp_bit_get(occupied, fci)) {
                         const DpWallFixtureSpec& wf = kDpWallFixtures[cp.specIdx];
                         if (dp_place_wall_fixture(
                                 reg, world, layer, wrap_macro(ox + cp.wu), ay,
@@ -989,7 +935,7 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 };
                 for (const YardProp& yp : yardProps) {
                     if (dp_try_stand_prop(reg, world, layer, occupied,
-                                          bodyClear, residentPos, ox + yp.du,
+                                          ox + yp.du,
                                           oy + yp.dv, yp.fz, upFace,
                                           yp.backFace, yp.pid, yp.iid, yp.lid))
                         ++placed;

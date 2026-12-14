@@ -205,14 +205,11 @@ void fill_cell_clean(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z,
     g.fill_cell(wx, wy, wz, mat);
 }
 
-void fill_liquid_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z,
-                      CellType mat) {
-    const int wx = wrap_macro(x);
-    const int wy = wrap_macro(y);
-    const int wz = wrap_macro(z);
-    if (!g.mask(wx, wy, wz).empty()) return;
-    sm.drop_page(macro_index(wx, wy, wz));
-    g.set_cell(wx, wy, wz, mat);
+void fill_liquid_cell(World& world, int x, int y, int z, CellType mat) {
+    if (!world.grid().mask(wrap_macro(x), wrap_macro(y), wrap_macro(z)).empty())
+        return;
+    for (int b = 0; b < kSubVoxels; ++b)
+        put_atom(world, x, y, z, b & 7, (b >> 3) & 7, b >> 6, mat);
 }
 
 void stamp_thin_wall_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y,
@@ -962,9 +959,6 @@ void stamp_switchback_yard_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
 }
 
 void pour_depot_cisterns(World& world, const DepotPlan& plan) {
-    MacroGrid& g = world.grid();
-    SubField<CellType>& sm =
-        world.subfields().get_or_create<CellType>(kSubMaterialName);
 
     const CellType cFuel = mats().fuel;
     const CellType cWater = mats().water;
@@ -989,7 +983,7 @@ void pour_depot_cisterns(World& world, const DepotPlan& plan) {
                 for (const CisternSeed& cs : cisterns) {
                     const CellType mat = cs.isFuel ? cFuel : cWater;
                     for (int z = 6; z <= 10; ++z) {
-                        fill_liquid_cell(g, sm, ox + cs.cu, oy + cs.cv, z, mat);
+                        fill_liquid_cell(world, ox + cs.cu, oy + cs.cv, z, mat);
                     }
                 }
             } else {
@@ -997,8 +991,8 @@ void pour_depot_cisterns(World& world, const DepotPlan& plan) {
                 const CellType rightMat = bp.fuelSide == 0 ? cWater : cFuel;
                 for (int z = 13; z <= 14; ++z) {
                     for (int v = 7; v <= 10; ++v) {
-                        fill_liquid_cell(g, sm, ox + 16, oy + v, z, leftMat);
-                        fill_liquid_cell(g, sm, ox + 18, oy + v, z, rightMat);
+                        fill_liquid_cell(world, ox + 16, oy + v, z, leftMat);
+                        fill_liquid_cell(world, ox + 18, oy + v, z, rightMat);
                     }
                 }
             }

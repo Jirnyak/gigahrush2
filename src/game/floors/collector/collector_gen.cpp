@@ -217,40 +217,21 @@ void fill_cell_clean(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z,
     g.fill_cell(wx, wy, wz, mat);
 }
 
-void fill_liquid_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z,
-                      CellType mat) {
-    const int wx = wrap_macro(x);
-    const int wy = wrap_macro(y);
-    const int wz = wrap_macro(z);
-    if (!g.mask(wx, wy, wz).empty()) return;
-    sm.drop_page(macro_index(wx, wy, wz));
-    g.set_cell(wx, wy, wz, mat);
+void fill_liquid_cell(World& world, int x, int y, int z, CellType mat) {
+    if (!world.grid().mask(wrap_macro(x), wrap_macro(y), wrap_macro(z)).empty())
+        return;
+    for (int b = 0; b < kSubVoxels; ++b)
+        put_atom(world, x, y, z, b & 7, (b >> 3) & 7, b >> 6, mat);
 }
 
-void fill_liquid_layers(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                        int z, int szLo, int szHi, CellType mat) {
-    const int wx = wrap_macro(x);
-    const int wy = wrap_macro(y);
-    const int wz = wrap_macro(z);
-    const std::size_t ci = macro_index(wx, wy, wz);
-    const SubMask& m = g.mask(wx, wy, wz);
-    if (m.full()) return;
-    CellType* pg = sm.page(ci);
-    if (!pg) {
-        const CellType base = g.cell(wx, wy, wz);
-        pg = sm.ensure_page(ci, m.empty() ? kCellAir : base);
-        if (!m.empty()) {
-            for (int b = 0; b < kSubVoxels; ++b)
-                if (!m.test(b)) pg[b] = kCellAir;
-        }
-    }
-    for (int sz = szLo; sz <= szHi; ++sz) {
-        const std::uint64_t solidRow = m.words[sz];
-        const int baseBit = sz * 64;
-        for (int i = 0; i < 64; ++i) {
-            if (((solidRow >> i) & 1ull) == 0ull) pg[baseBit + i] = mat;
-        }
-    }
+void fill_liquid_layers(World& world, int x, int y, int z, int szLo,
+                        int szHi, CellType mat) {
+    const SubMask& m =
+        world.grid().mask(wrap_macro(x), wrap_macro(y), wrap_macro(z));
+    for (int sz = szLo; sz <= szHi; ++sz)
+        for (int i = 0; i < 64; ++i)
+            if (((m.words[sz] >> i) & 1ull) == 0ull)
+                put_atom(world, x, y, z, i & 7, i >> 3, sz, mat);
 }
 
 void stamp_thin_wall_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y,
@@ -972,9 +953,6 @@ void stamp_canal_and_sluice_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
 }
 
 void pour_collector_liquids(World& world, const CollectorPlan& plan) {
-    MacroGrid& g = world.grid();
-    SubField<CellType>& sm =
-        world.subfields().get_or_create<CellType>(kSubMaterialName);
 
     const CellType cWater = mats().water;
     const CellType cAcid = mats().acid;
@@ -997,7 +975,7 @@ void pour_collector_liquids(World& world, const CollectorPlan& plan) {
                         const bool onBridge =
                             (u == 15 || u == 16 || v == 15 || v == 16);
                         if (!inProm && !onBridge) {
-                            fill_liquid_layers(g, sm, ox + u, oy + v, 2, 0, 5,
+                            fill_liquid_layers(world, ox + u, oy + v, 2, 0, 5,
                                                cWater);
                         }
                     }
@@ -1005,15 +983,15 @@ void pour_collector_liquids(World& world, const CollectorPlan& plan) {
                 for (int v = 13; v <= 19; ++v) {
                     for (int u = 13; u <= 19; ++u) {
                         if (bp.canalFluid == 1) {
-                            fill_liquid_layers(g, sm, ox + u, oy + v, 2, 0, 5,
+                            fill_liquid_layers(world, ox + u, oy + v, 2, 0, 5,
                                                cAcid);
                         } else if (bp.canalFluid == 2) {
-                            fill_liquid_layers(g, sm, ox + u, oy + v, 2, 0, 3,
+                            fill_liquid_layers(world, ox + u, oy + v, 2, 0, 3,
                                                cWater);
-                            fill_liquid_layers(g, sm, ox + u, oy + v, 2, 4, 5,
+                            fill_liquid_layers(world, ox + u, oy + v, 2, 4, 5,
                                                cFuel);
                         } else {
-                            fill_liquid_layers(g, sm, ox + u, oy + v, 2, 0, 5,
+                            fill_liquid_layers(world, ox + u, oy + v, 2, 0, 5,
                                                cWater);
                         }
                     }
@@ -1021,7 +999,7 @@ void pour_collector_liquids(World& world, const CollectorPlan& plan) {
                 for (int z = 13; z <= 14; ++z) {
                     for (int v = 15; v <= 17; ++v) {
                         for (int u = 15; u <= 17; ++u) {
-                            fill_liquid_cell(g, sm, ox + u, oy + v, z, tankMat);
+                            fill_liquid_cell(world, ox + u, oy + v, z, tankMat);
                         }
                     }
                 }
@@ -1032,12 +1010,12 @@ void pour_collector_liquids(World& world, const CollectorPlan& plan) {
                     if (isBridge) continue;
                     for (int u = 15; u <= 19; ++u) {
                         if (bp.canalFluid == 2) {
-                            fill_liquid_layers(g, sm, ox + u, oy + v, 2, 0, 3,
+                            fill_liquid_layers(world, ox + u, oy + v, 2, 0, 3,
                                                cWater);
-                            fill_liquid_layers(g, sm, ox + u, oy + v, 2, 4, 5,
+                            fill_liquid_layers(world, ox + u, oy + v, 2, 4, 5,
                                                cFuel);
                         } else {
-                            fill_liquid_layers(g, sm, ox + u, oy + v, 2, 0, 5,
+                            fill_liquid_layers(world, ox + u, oy + v, 2, 0, 5,
                                                cWater);
                         }
                     }
@@ -1045,7 +1023,7 @@ void pour_collector_liquids(World& world, const CollectorPlan& plan) {
                 for (int z = 13; z <= 14; ++z) {
                     for (int v = 7; v <= 10; ++v) {
                         for (int u = 16; u <= 18; ++u) {
-                            fill_liquid_cell(g, sm, ox + u, oy + v, z, tankMat);
+                            fill_liquid_cell(world, ox + u, oy + v, z, tankMat);
                         }
                     }
                 }

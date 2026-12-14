@@ -206,40 +206,21 @@ void fill_cell_clean(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z,
     g.fill_cell(wx, wy, wz, mat);
 }
 
-void fill_liquid_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z,
-                      CellType mat) {
-    const int wx = wrap_macro(x);
-    const int wy = wrap_macro(y);
-    const int wz = wrap_macro(z);
-    if (!g.mask(wx, wy, wz).empty()) return;
-    sm.drop_page(macro_index(wx, wy, wz));
-    g.set_cell(wx, wy, wz, mat);
+void fill_liquid_cell(World& world, int x, int y, int z, CellType mat) {
+    if (!world.grid().mask(wrap_macro(x), wrap_macro(y), wrap_macro(z)).empty())
+        return;
+    for (int b = 0; b < kSubVoxels; ++b)
+        put_atom(world, x, y, z, b & 7, (b >> 3) & 7, b >> 6, mat);
 }
 
-void fill_liquid_layers(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                        int z, int szLo, int szHi, CellType mat) {
-    const int wx = wrap_macro(x);
-    const int wy = wrap_macro(y);
-    const int wz = wrap_macro(z);
-    const std::size_t ci = macro_index(wx, wy, wz);
-    const SubMask& m = g.mask(wx, wy, wz);
-    if (m.full()) return;
-    CellType* pg = sm.page(ci);
-    if (!pg) {
-        const CellType base = g.cell(wx, wy, wz);
-        pg = sm.ensure_page(ci, m.empty() ? kCellAir : base);
-        if (!m.empty()) {
-            for (int b = 0; b < kSubVoxels; ++b)
-                if (!m.test(b)) pg[b] = kCellAir;
-        }
-    }
-    for (int sz = szLo; sz <= szHi; ++sz) {
-        const std::uint64_t solidRow = m.words[sz];
-        const int baseBit = sz * 64;
-        for (int i = 0; i < 64; ++i) {
-            if (((solidRow >> i) & 1ull) == 0ull) pg[baseBit + i] = mat;
-        }
-    }
+void fill_liquid_layers(World& world, int x, int y, int z, int szLo,
+                        int szHi, CellType mat) {
+    const SubMask& m =
+        world.grid().mask(wrap_macro(x), wrap_macro(y), wrap_macro(z));
+    for (int sz = szLo; sz <= szHi; ++sz)
+        for (int i = 0; i < 64; ++i)
+            if (((m.words[sz] >> i) & 1ull) == 0ull)
+                put_atom(world, x, y, z, i & 7, i >> 3, sz, mat);
 }
 
 void stamp_thin_wall_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y,
@@ -963,9 +944,6 @@ void stamp_atrium_vault_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
 }
 
 void pour_archive_coolant(World& world, const ArchivePlan& plan) {
-    MacroGrid& g = world.grid();
-    SubField<CellType>& sm =
-        world.subfields().get_or_create<CellType>(kSubMaterialName);
 
     const CellType cWater = mats().water;
     const CellType cAcid = mats().acid;
@@ -979,8 +957,8 @@ void pour_archive_coolant(World& world, const ArchivePlan& plan) {
             if (bp.isMainframeHall) {
                 for (int v = 6; v <= 26; ++v) {
                     if (v >= 14 && v <= 18) continue;
-                    fill_liquid_layers(g, sm, ox + 11, oy + v, 2, 0, 5, cWater);
-                    fill_liquid_layers(g, sm, ox + 21, oy + v, 2, 0, 5, cWater);
+                    fill_liquid_layers(world, ox + 11, oy + v, 2, 0, 5, cWater);
+                    fill_liquid_layers(world, ox + 21, oy + v, 2, 0, 5, cWater);
                 }
 
                 struct TowerSeed {
@@ -996,14 +974,14 @@ void pour_archive_coolant(World& world, const ArchivePlan& plan) {
                 for (const TowerSeed& ts : towers) {
                     const CellType mat = ts.acid ? cAcid : cWater;
                     for (int z = 4; z <= 13; ++z) {
-                        fill_liquid_cell(g, sm, ox + ts.cu, oy + ts.cv, z, mat);
+                        fill_liquid_cell(world, ox + ts.cu, oy + ts.cv, z, mat);
                     }
                 }
             } else {
                 for (int v = 6; v <= 26; ++v) {
                     if (v == 15 || v == 16 || v == 23 || v == 24) continue;
                     for (int u = 16; u <= 18; ++u) {
-                        fill_liquid_layers(g, sm, ox + u, oy + v, 2, 0, 5,
+                        fill_liquid_layers(world, ox + u, oy + v, 2, 0, 5,
                                            cWater);
                     }
                 }
@@ -1011,7 +989,7 @@ void pour_archive_coolant(World& world, const ArchivePlan& plan) {
                 for (int z = 13; z <= 14; ++z) {
                     for (int v = 7; v <= 10; ++v) {
                         for (int u = 16; u <= 18; ++u) {
-                            fill_liquid_cell(g, sm, ox + u, oy + v, z, tankMat);
+                            fill_liquid_cell(world, ox + u, oy + v, z, tankMat);
                         }
                     }
                 }

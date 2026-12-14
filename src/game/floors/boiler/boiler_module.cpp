@@ -166,7 +166,6 @@ bool bo_try_hang_light(Registry& reg, const World& world, LayerId layer,
 
 bool bo_try_stand_prop(Registry& reg, const World& world, LayerId layer,
                        std::vector<std::uint64_t>& occupied,
-                       const std::vector<std::uint64_t>& bodyClear,
                        int floorX, int floorY, int floorZ,
                        std::uint8_t floorFace, std::uint8_t backFace,
                        PropId pid, InteractId iid, LightId lid) {
@@ -176,7 +175,7 @@ bool bo_try_stand_prop(Registry& reg, const World& world, LayerId layer,
     const int airY = wrap_macro(floorY + (ax == 1 ? dir : 0));
     const int airZ = wrap_macro(floorZ + (ax == 2 ? dir : 0));
     const std::uint32_t ci = bo_ci(airX, airY, airZ);
-    if (bo_bit_get(occupied, ci) || bo_bit_get(bodyClear, ci)) return false;
+    if (bo_bit_get(occupied, ci)) return false;
     const MacroGrid& grid = world.grid();
     if (!bo_cell_empty(grid, ci)) return false;
     if (bo_cell_empty(grid, bo_ci(floorX, floorY, floorZ))) return false;
@@ -238,31 +237,7 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     const std::uint8_t upFace = anchor_face_pack(gf.axis, gf.upSign);
     const std::uint8_t downFace = anchor_face_pack(gf.axis, -gf.upSign);
 
-    std::vector<std::uint64_t> bodyClear(kMacroCells / 64u, 0ull);
-    auto bodyAllView = reg.view<const Transform, const AABB>();
-    for (auto e : bodyAllView) {
-        if (reg.all_of<SubVoxelAnchor>(e)) continue;
-        const Transform& tr = bodyAllView.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        const int bx = cell_of_metres(tr.pos.x);
-        const int by = cell_of_metres(tr.pos.y);
-        const int bz = cell_of_metres(tr.pos.z);
-        for (int dy = -1; dy <= 1; ++dy) {
-            for (int dx = -1; dx <= 1; ++dx) {
-                bo_bit_set(bodyClear, bo_ci(bx + dx, by + dy, bz));
-            }
-        }
-    }
-
     std::vector<std::uint64_t> occupied(kMacroCells / 64u, 0ull);
-    auto existingView = reg.view<const Transform, const SubVoxelAnchor>();
-    for (auto e : existingView) {
-        const Transform& tr = existingView.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        bo_bit_set(occupied, bo_ci(cell_of_metres(tr.pos.x),
-                                   cell_of_metres(tr.pos.y),
-                                   cell_of_metres(tr.pos.z)));
-    }
 
     constexpr float kHalfPi = 1.5707963267948966f;
     std::uint32_t placed = 0u;
@@ -350,7 +325,7 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             if (!interact_fits_room(fs.interact, decl)) continue;
             for (int si = used; si < nSpots; ++si) {
                 const StandSpot& sp = spots[si];
-                if (bo_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                if (bo_try_stand_prop(reg, world, layer, occupied,
                                       sp.cx, sp.cy, sp.cz, sp.floorFace,
                                       sp.backFace, fs.prop, fs.interact,
                                       kNoLight)) {
@@ -380,7 +355,7 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 pid = PropId::LabBench;
                 iid = interact_row("lab_bench");
             }
-            if (bo_try_stand_prop(reg, world, layer, occupied, bodyClear, sp.cx,
+            if (bo_try_stand_prop(reg, world, layer, occupied, sp.cx,
                                   sp.cy, sp.cz, sp.floorFace, sp.backFace, pid,
                                   iid, lid)) {
                 ++used;
@@ -392,7 +367,7 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             const StandSpot& sp = spots[used];
             const PropId cratePid =
                 (rh & 2u) == 0u ? PropId::SupplyCrate : PropId::WoodBox;
-            if (bo_try_stand_prop(reg, world, layer, occupied, bodyClear, sp.cx,
+            if (bo_try_stand_prop(reg, world, layer, occupied, sp.cx,
                                   sp.cy, sp.cz, sp.floorFace, sp.backFace,
                                   cratePid, kNoInteract, kNoLight)) {
                 ++used;
@@ -402,7 +377,7 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
 
         if (used < nSpots && isLiftRing) {
             const StandSpot& sp = spots[used];
-            if (bo_try_stand_prop(reg, world, layer, occupied, bodyClear, sp.cx,
+            if (bo_try_stand_prop(reg, world, layer, occupied, sp.cx,
                                   sp.cy, sp.cz, sp.floorFace, sp.backFace,
                                   PropId::DrinkingFountain,
                                   interact_row("drinking_fountain"),
@@ -424,7 +399,7 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 case 5u: clPid = PropId::SupplyCrate; break;
                 default: clPid = PropId::WoodBox; break;
             }
-            if (bo_try_stand_prop(reg, world, layer, occupied, bodyClear, sp.cx,
+            if (bo_try_stand_prop(reg, world, layer, occupied, sp.cx,
                                   sp.cy, sp.cz, sp.floorFace, sp.backFace,
                                   clPid, kNoInteract, kNoLight)) {
                 ++used;
@@ -442,7 +417,7 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             const int wx = wrap_macro(ax - (bAx == 0 ? bDir : 0));
             const int wy = wrap_macro(ay - (bAx == 1 ? bDir : 0));
             const std::uint32_t wci = bo_ci(ax, ay, az);
-            if (!bo_bit_get(occupied, wci) && !bo_bit_get(bodyClear, wci) &&
+            if (!bo_bit_get(occupied, wci) &&
                 !bo_cell_near_doorway(grid, ax, ay, az)) {
                 const BoWallFixtureSpec& wf = kBoWallFixtures[(rh >> 6) % 5u];
                 if (bo_place_wall_fixture(reg, world, layer, wx, wy, az,
@@ -495,7 +470,7 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 const int fx = wrap_macro(cx + kBoTowerHalf + 1);
                 const int fy = wrap_macro(cy + 1);
                 const std::uint32_t fci = bo_ci(fx, fy, wz);
-                if (!bo_bit_get(occupied, fci) && !bo_bit_get(bodyClear, fci)) {
+                if (!bo_bit_get(occupied, fci)) {
                     if (bo_place_wall_fixture(reg, world, layer,
                                               wrap_macro(cx + kBoTowerHalf), fy,
                                               wz, anchor_face_pack(0, +1), wf.pid,
@@ -508,7 +483,7 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             }
 
             const bool altTower = ((nx + ny) & 1) == 0;
-            if (bo_try_stand_prop(reg, world, layer, occupied, bodyClear,
+            if (bo_try_stand_prop(reg, world, layer, occupied,
                                   cx + kBoTowerHalf + 1, cy - 2, 2, upFace,
                                   anchor_face_pack(0, +1),
                                   altTower ? PropId::Workbench : PropId::Terminal,
@@ -516,7 +491,7 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                            : interact_row("terminal"),
                                   altTower ? kNoLight : light_row("terminal")))
                 ++placed;
-            if (bo_try_stand_prop(reg, world, layer, occupied, bodyClear,
+            if (bo_try_stand_prop(reg, world, layer, occupied,
                                   cx - kBoTowerHalf - 1, cy + 2, 2, upFace,
                                   anchor_face_pack(0, -1),
                                   altTower ? PropId::SupplyCrate
@@ -782,7 +757,7 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 };
                 for (const BoilerCluster& cl : clusters) {
                     if (bo_try_stand_prop(reg, world, layer, occupied,
-                                          bodyClear, ox + cl.du, oy + cl.dv, cl.fz,
+                                          ox + cl.du, oy + cl.dv, cl.fz,
                                           upFace, cl.backFace, cl.pid, cl.iid,
                                           cl.lid))
                         ++placed;
@@ -921,7 +896,7 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 };
                 for (const ExchProp& ep : exchProps) {
                     if (bo_try_stand_prop(reg, world, layer, occupied,
-                                          bodyClear, ox + ep.du, oy + ep.dv,
+                                          ox + ep.du, oy + ep.dv,
                                           ep.fz, upFace, ep.backFace, ep.pid,
                                           ep.iid, ep.lid))
                         ++placed;
