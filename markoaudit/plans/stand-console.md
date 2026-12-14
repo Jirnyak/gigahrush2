@@ -116,6 +116,12 @@ Tab дополняет имена строк у `prop`, `crate`, `give`, `drop`,
    breaches=3 poured=20 water_quanta=0->14 PROOF=GREEN`; `[mag] RIDE done=1 mag=7 shots=42 hits=13
    PROOF=GREEN`. Стражи: сеть — `suite_rebake.inl` (`network_system_end_to_end`), магазин и счёт
    выстрелов после поездки — `game_test` (FOR1).
+   ✓ Срез 3 (2026-12-14, 50 → 47): сняты `vedenie` (часовой писателей скорости: восемь крючков
+   `steer_probe_begin/after`, отчёт `telemetry_steer_probe_report`, приборная часть
+   `steer_probe.h` — `SteerLink`, `SteerProbe`) и `zrenie` (проход `sight_probe_pass` со сводкой
+   и сумма `PerceiveSum`). `steer_census` в `steer_probe.h` остаётся — его читает телеметрия;
+   `sight_probe.h` остаётся `suite_perceive.inl`. Линия В подтвердила: СТ4 меряет `[hod]`,
+   `vedenie` ей не нужен.
 2. **Снос хардкода:** `spawn_ball`, `spawn_box`, `spawn_test_ball` (замена — строки
    `props.csv` с `fall_mode=RagdollRoll`; форма `Sphere` в `render/prop_mesh.h` есть, строки
    нет), `spawn_chain`, `cut_link` (дубль `link_detach`); `tests/world_test.cpp` повторяет

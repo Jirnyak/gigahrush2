@@ -21,7 +21,6 @@ struct FactionRelations;
 struct MacroStats;
 class NpcPool;
 struct PlaceWindow;
-struct SteerProbe;
 }
 namespace gpu {
 class GpuMediumPass;
@@ -110,10 +109,6 @@ void telemetry_sim_1250_census(AppProfState& prof, const Registry& reg,
                                LayerId activeLayer, int currentFloor,
                                std::uint64_t simTick,
                                std::uint64_t& runPaidVisits);
-
-void telemetry_steer_probe_report(Registry& reg,
-                                  game::SteerProbe& steerProbe,
-                                  std::uint64_t& lastPrint, int currentFloor);
 
 void telemetry_shag_step(ShagWindow& shag, const Registry& reg,
                          const game::NpcPool& pool, const World& activeWorld,

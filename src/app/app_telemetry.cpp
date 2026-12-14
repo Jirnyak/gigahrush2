@@ -599,68 +599,6 @@ void telemetry_sim_1250_census(AppProfState& prof, const Registry& reg,
                  static_cast<long long>(rc.who.value));
 }
 
-void telemetry_steer_probe_report(Registry& reg,
-                                  game::SteerProbe& steerProbe,
-                                  std::uint64_t& lastPrint, int currentFloor) {
-    game::steer_probe_end(reg, steerProbe);
-    if (steerProbe.ticks - lastPrint < 250u) return;
-    lastPrint = steerProbe.ticks;
-    const double t = static_cast<double>(steerProbe.ticks);
-    char links[512] = {};
-    std::size_t at = 0;
-    for (std::size_t i = 0; i < game::kSteerLinkCount; ++i) {
-        append_fmt(links, sizeof(links), at, " %s=%.1f",
-                   game::kSteerLinkRows[i].name,
-                   static_cast<double>(steerProbe.wrote[i]) / t);
-    }
-    std::fprintf(stderr,
-                 "[vedenie] floor=%d окно=%llu тиков тел/тик=%.1f "
-                 "(из них с тождеством=%.1f) записей/тик:%s\n",
-                 currentFloor,
-                 static_cast<unsigned long long>(steerProbe.ticks),
-                 static_cast<double>(steerProbe.bodies) / t,
-                 static_cast<double>(steerProbe.agents) / t, links);
-    char stolen[512] = {};
-    at = 0;
-    for (std::size_t i = 0; i < game::kSteerLinkCount; ++i) {
-        if (steerProbe.stole[i] == 0u) continue;
-        append_fmt(stolen, sizeof(stolen), at, " %s=%llu",
-                   game::kSteerLinkRows[i].name,
-                   static_cast<unsigned long long>(steerProbe.stole[i]));
-    }
-    if (at == 0u) std::snprintf(stolen, sizeof(stolen), " нет");
-    std::fprintf(
-        stderr,
-        "[vedenie] ДВОЙНЫХ ЗАПИСЕЙ тел=%llu (%.2f/тик, %.3f%% тел) "
-        "| перебил чужую запись:%s | рулевой написал проп=%llu\n",
-        static_cast<unsigned long long>(steerProbe.twice),
-        static_cast<double>(steerProbe.twice) / t,
-        steerProbe.agents != 0u ? 100.0 * static_cast<double>(steerProbe.twice) /
-                                      static_cast<double>(steerProbe.agents)
-                                : 0.0,
-        stolen, static_cast<unsigned long long>(steerProbe.otherWritten));
-    std::fprintf(
-        stderr,
-        "[vedenie] БЕЗ ПИСАТЕЛЯ тел=%llu (%.1f%% тождеств) по "
-        "решателю: человек=%llu житель=%llu монстр=%llu труп=%llu\n",
-        static_cast<unsigned long long>(steerProbe.never),
-        steerProbe.agents != 0u ? 100.0 * static_cast<double>(steerProbe.never) /
-                                      static_cast<double>(steerProbe.agents)
-                                : 0.0,
-        static_cast<unsigned long long>(steerProbe.neverByDec[0]),
-        static_cast<unsigned long long>(steerProbe.neverByDec[1]),
-        static_cast<unsigned long long>(steerProbe.neverByDec[2]),
-        static_cast<unsigned long long>(steerProbe.neverByDec[3]));
-    char hist[256] = {};
-    at = 0;
-    for (std::size_t i = 0; i <= game::kSteerLinkCount; ++i) {
-        if (steerProbe.writersHist[i] == 0u) continue;
-        append_fmt(hist, sizeof(hist), at, " %zu=%llu", i,
-                   static_cast<unsigned long long>(steerProbe.writersHist[i]));
-    }
-    std::fprintf(stderr, "[vedenie] писателей на тело:%s\n", hist);
-}
-
 void telemetry_shag_step(ShagWindow& shag, const Registry& reg,
                          const game::NpcPool& pool, const World& activeWorld,
                          Entity player, std::uint64_t simTick) {

@@ -65,8 +65,6 @@
 #include "game/prop_light.h"
 #include "game/guide.h"
 #include "game/guide_step.h"
-#include "game/sight_probe.h"
-#include "game/steer_probe.h"
 #include "game/focus.h"
 #include "sim/camera.h"
 #include "game/embody.h"
@@ -852,12 +850,6 @@ int main(int argc, char** argv) {
     std::uint32_t meleeHits = 0;   // cumulative, for the HUD
     std::uint32_t heardMobs = 0;
     game::PerceiveTick perceiveTick{};
-    struct PerceiveSum {
-        std::uint64_t bodies = 0, blind = 0, pairsNear = 0, pairsCone = 0;
-        std::uint64_t rays = 0, occluded = 0, sawFoe = 0, heard = 0;
-        std::uint64_t claimSight = 0, claimNoise = 0, scanned = 0;
-    } perceiveSum{};
-    std::uint64_t perceiveSumTicks = 0;
     game::LookTick lookTick{};
     // The samosbor clock. One per live floor; the demo keeps one floor live, so one
     // clock, re-armed on arrival ([samosbor.h]).
@@ -990,13 +982,6 @@ int main(int argc, char** argv) {
     game::PatrolTick patrolTick{};
     game::WanderTick wanderTick{};
     game::GuideTick guideTick{};
-    // Приборы живут вне кадра: их векторы переиспользуются, иначе замер платит аллокацией за тик
-    game::SteerProbe steerProbe{};
-    std::uint64_t steerProbeLastPrint = 0;
-    // ПРИБОР ВОСПРИЯТИЯ (--action zrenie). Тут же и по той же причине: векторы
-    // кандидатов и слушателей переживают проходы.
-    game::SightProbe sightProbe{};
-    std::uint64_t sightProbeLastPrint = 0;
     std::uint64_t lastAimemLogTick = ~0ull;
     std::uint32_t crowdDead = 0;
     game::CraftingState crafting{};
@@ -2907,176 +2892,6 @@ int main(int argc, char** argv) {
                 diffusion_tick(diffusionDriver, activeWorld, activeLayer, simTick);
                 prof_add(kProfDiffusion, profDiffT0);
                 danger = activeWorld.fields().find<float>("danger");
-                const bool steerProbeOn =
-                    (shotAction == "vedenie" && shotFramesSeen >= 450);
-                if (shotAction == "zrenie" && shotFramesSeen >= 450 &&
-                    (simTick % game::kWanderPeriod) == 0) {
-                    game::sight_probe_pass(
-                        reg, activeGrid, noiseField, activeLayer,
-                        steer_frame_of(&activeWorld.gravity()), sightProbe,
-                        &nav.sound_field(),
-                        activeWorld.subfields().find<CellType>(kSubMaterialName));
-                    if (sightProbe.passes - sightProbeLastPrint >= 32) {
-                        sightProbeLastPrint = sightProbe.passes;
-                        const double pz = static_cast<double>(sightProbe.passes);
-                        for (std::size_t i = 0; i < game::kSightWhoCount; ++i) {
-                            if (sightProbe.observers[i] == 0) continue;
-                            const double seen =
-                                static_cast<double>(sightProbe.seen[i]);
-                            std::fprintf(
-                                stderr,
-                                "[zrenie] floor=%d %s: тел/проход=%.1f (стоят=%.1f) "
-                                "ЗАМЕЧЕНО пар/проход=%.1f | в конусе=%.1f%% "
-                                "ЛУЧ ЧИСТ=%.1f%% СКВОЗЬ СТЕНУ=%.1f%% "
-                                "конус И луч=%.1f%%\n",
-                                currentFloor, game::kSightWhoRows[i].name,
-                                static_cast<double>(sightProbe.observers[i]) / pz,
-                                static_cast<double>(sightProbe.standing[i]) / pz,
-                                seen / pz,
-                                seen != 0.0 ? 100.0 * static_cast<double>(
-                                                          sightProbe.inCone[i]) / seen
-                                            : 0.0,
-                                seen != 0.0 ? 100.0 * static_cast<double>(
-                                                          sightProbe.clear[i]) / seen
-                                            : 0.0,
-                                seen != 0.0 ? 100.0 * static_cast<double>(
-                                                          sightProbe.thruWall[i]) / seen
-                                            : 0.0,
-                                seen != 0.0 ? 100.0 * static_cast<double>(
-                                                          sightProbe.coneClear[i]) / seen
-                                            : 0.0);
-                        }
-                        std::fprintf(
-                            stderr,
-                            "[zrenie] ЦЕНА: отсечек=%.0f/проход (%.3f мс), "
-                            "маршей=%.1f/проход (%.3f мс, %.0f нс/марш) | "
-                            "человека видят пар=%.2f/проход, сквозь стену=%.2f\n",
-                            static_cast<double>(sightProbe.distTests) / pz,
-                            static_cast<double>(sightProbe.cheapNanos) / pz / 1e6,
-                            static_cast<double>(sightProbe.rays) / pz,
-                            static_cast<double>(sightProbe.rayNanos) / pz / 1e6,
-                            sightProbe.rays != 0
-                                ? static_cast<double>(sightProbe.rayNanos) /
-                                      static_cast<double>(sightProbe.rays)
-                                : 0.0,
-                            static_cast<double>(sightProbe.humanSeen) / pz,
-                            static_cast<double>(sightProbe.humanThruWall) / pz);
-                        char bins[256];
-                        {
-                            int at = 0;
-                            std::uint64_t all = 0;
-                            for (std::size_t i = 0;
-                                 i < game::SightProbe::kSightBins; ++i)
-                                all += sightProbe.distHist[i];
-                            for (std::size_t i = 0;
-                                 i < game::SightProbe::kSightBins; ++i) {
-                                if (sightProbe.distHist[i] == 0) continue;
-                                at += std::snprintf(
-                                    bins + at,
-                                    sizeof(bins) - static_cast<std::size_t>(at),
-                                    " %zum=%.0f%%", i * 4,
-                                    all != 0 ? 100.0 * static_cast<double>(
-                                                           sightProbe.distHist[i]) /
-                                                   static_cast<double>(all)
-                                             : 0.0);
-                                if (at >= static_cast<int>(sizeof(bins)) - 1) break;
-                            }
-                            if (at == 0) std::snprintf(bins, sizeof(bins), " нет");
-                        }
-                        std::fprintf(
-                            stderr,
-                            "[zrenie] ОКНО ПОЛЯ: решётка 4м клеток=%llu "
-                            "(твёрдых=%.1f%% пустых=%.1f%% СМЕШАННЫХ=%.1f%%) "
-                            "ТЕЛОПРИГОДНЫХ=%llu (%.1f%%) | "
-                            "дальность контактов:%s\n",
-                            static_cast<unsigned long long>(sightProbe.cellsTotal),
-                            sightProbe.cellsTotal != 0
-                                ? 100.0 * static_cast<double>(sightProbe.cellsSolid) /
-                                      static_cast<double>(sightProbe.cellsTotal)
-                                : 0.0,
-                            sightProbe.cellsTotal != 0
-                                ? 100.0 * static_cast<double>(sightProbe.cellsAir) /
-                                      static_cast<double>(sightProbe.cellsTotal)
-                                : 0.0,
-                            sightProbe.cellsTotal != 0
-                                ? 100.0 * static_cast<double>(sightProbe.cellsMixed) /
-                                      static_cast<double>(sightProbe.cellsTotal)
-                                : 0.0,
-                            static_cast<unsigned long long>(
-                                sightProbe.cellsStandable),
-                            sightProbe.cellsTotal != 0
-                                ? 100.0 *
-                                      static_cast<double>(sightProbe.cellsStandable) /
-                                      static_cast<double>(sightProbe.cellsTotal)
-                                : 0.0,
-                            bins);
-                        {
-                            // КАРМАНЫ — размер ошибки формы «id области на
-                            // макроклетку» (шапка `cell_air_pockets`).
-                            std::uint64_t obsAll = 0, splitAll = 0;
-                            for (std::size_t i = 0; i < game::kSightWhoCount; ++i) {
-                                obsAll += sightProbe.observers[i];
-                                splitAll += sightProbe.eyesSplit[i];
-                            }
-                            const auto pct = [](std::uint64_t a, std::uint64_t b) {
-                                return b != 0 ? 100.0 * static_cast<double>(a) /
-                                                    static_cast<double>(b)
-                                              : 0.0;
-                            };
-                            const std::uint64_t* h = sightProbe.pocketHist;
-                            const std::uint64_t cellsAll =
-                                h[0] + h[1] + h[2] + h[3] + h[4];
-                            std::fprintf(
-                                stderr,
-                                "[zrenie] КАРМАНЫ: клеток 128^3 по числу воздушных "
-                                "карманов: 0=%.1f%% 1=%.1f%% 2=%.1f%% 3=%.1f%% "
-                                "4+=%.1f%% (расщеплённых %llu) | ГЛАЗ в "
-                                "расщеплённой клетке=%.3f%% (%llu из %llu; монстр "
-                                "%.3f%% житель %.3f%% человек %.3f%%) | ПАР с таким "
-                                "глазом=%.3f%% всех пар, и %.3f%% пар С ПЕРЕКРЫТЫМ "
-                                "ЛУЧОМ\n",
-                                pct(h[0], cellsAll), pct(h[1], cellsAll),
-                                pct(h[2], cellsAll), pct(h[3], cellsAll),
-                                pct(h[4], cellsAll),
-                                static_cast<unsigned long long>(h[2] + h[3] + h[4]),
-                                pct(splitAll, obsAll),
-                                static_cast<unsigned long long>(splitAll),
-                                static_cast<unsigned long long>(obsAll),
-                                pct(sightProbe.eyesSplit[0], sightProbe.observers[0]),
-                                pct(sightProbe.eyesSplit[1], sightProbe.observers[1]),
-                                pct(sightProbe.eyesSplit[2], sightProbe.observers[2]),
-                                pct(sightProbe.pairsSplit, sightProbe.rays),
-                                pct(sightProbe.pairsSplitBlocked,
-                                    sightProbe.pairsBlocked));
-                        }
-                        std::fprintf(
-                            stderr,
-                            "[zrenie] СЛУХ: спросили=%.1f/проход, услышали=%.1f "
-                            "(%.1f%%), СКВОЗЬ МАТЕРИЮ=%.1f (%.1f%% услышанного), "
-                            "клеток кладки на путь=%.2f, толщина=%.3f мс\n",
-                            static_cast<double>(sightProbe.earsTotal) / pz,
-                            static_cast<double>(sightProbe.heard) / pz,
-                            sightProbe.earsTotal != 0
-                                ? 100.0 * static_cast<double>(sightProbe.heard) /
-                                      static_cast<double>(sightProbe.earsTotal)
-                                : 0.0,
-                            static_cast<double>(sightProbe.heardThruWall) / pz,
-                            sightProbe.heard != 0
-                                ? 100.0 *
-                                      static_cast<double>(sightProbe.heardThruWall) /
-                                      static_cast<double>(sightProbe.heard)
-                                : 0.0,
-                            sightProbe.heardThruWall != 0
-                                ? static_cast<double>(sightProbe.blockersSum) /
-                                      static_cast<double>(sightProbe.heardThruWall)
-                                : 0.0,
-                            static_cast<double>(sightProbe.thickNanos) / pz / 1e6);
-                    }
-                }
-                if (steerProbeOn)
-                    game::steer_probe_begin(reg, activeLayer,
-                                            steer_frame_of(&activeWorld.gravity()),
-                                            steerProbe);
                 const auto profPerceiveT0 = prof_now();
                 perceiveTick = game::perceive_step(
                     reg, activeGrid, noiseField, pool, game::foe_masks(factionRel), activeLayer,
@@ -3086,67 +2901,10 @@ int main(int argc, char** argv) {
                 prof_add(kProfAcoustics, profPerceiveT0);
                 heardMobs = perceiveTick.heard;
                 boiWindow.turned += perceiveTick.turned;
-                if (shotAction == "zrenie" && shotFramesSeen >= 450) {
-                    perceiveSum.bodies += perceiveTick.bodies;
-                    perceiveSum.blind += perceiveTick.blind;
-                    perceiveSum.scanned += perceiveTick.scanned;
-                    perceiveSum.pairsNear += perceiveTick.pairsNear;
-                    perceiveSum.pairsCone += perceiveTick.pairsCone;
-                    perceiveSum.rays += perceiveTick.rays;
-                    perceiveSum.occluded += perceiveTick.occluded;
-                    perceiveSum.sawFoe += perceiveTick.sawFoe;
-                    perceiveSum.heard += perceiveTick.heard;
-                    perceiveSum.claimSight += perceiveTick.claimSight;
-                    perceiveSum.claimNoise += perceiveTick.claimNoise;
-                    if (++perceiveSumTicks % 250 == 0)
-                        std::fprintf(
-                            stderr,
-                            "[vospriyatie] floor=%d окно=%llu тиков: посещено "
-                            "%.1f тел/тик (слепых %.2f) | ПЕРЕБРАНО=%.0f "
-                            "кандидатов/тик | пар в радиусе=%.1f "
-                            "из них в конусе=%.1f (%.1f%%) | маршей=%.1f "
-                            "ЗАСЛОНЕНО=%.1f (%.1f%% маршей ОТКЛОНЕНО) | "
-                            "увидели врага=%.2f, услышали=%.2f, заявок "
-                            "зрения=%.2f слуха=%.2f\n",
-                            currentFloor,
-                            static_cast<unsigned long long>(perceiveSumTicks),
-                            static_cast<double>(perceiveSum.bodies) /
-                                static_cast<double>(perceiveSumTicks),
-                            static_cast<double>(perceiveSum.blind) /
-                                static_cast<double>(perceiveSumTicks),
-                            static_cast<double>(perceiveSum.scanned) /
-                                static_cast<double>(perceiveSumTicks),
-                            static_cast<double>(perceiveSum.pairsNear) /
-                                static_cast<double>(perceiveSumTicks),
-                            static_cast<double>(perceiveSum.pairsCone) /
-                                static_cast<double>(perceiveSumTicks),
-                            perceiveSum.pairsNear != 0
-                                ? 100.0 * static_cast<double>(perceiveSum.pairsCone) /
-                                      static_cast<double>(perceiveSum.pairsNear)
-                                : 0.0,
-                            static_cast<double>(perceiveSum.rays) /
-                                static_cast<double>(perceiveSumTicks),
-                            static_cast<double>(perceiveSum.occluded) /
-                                static_cast<double>(perceiveSumTicks),
-                            perceiveSum.rays != 0
-                                ? 100.0 * static_cast<double>(perceiveSum.occluded) /
-                                      static_cast<double>(perceiveSum.rays)
-                                : 0.0,
-                            static_cast<double>(perceiveSum.sawFoe) /
-                                static_cast<double>(perceiveSumTicks),
-                            static_cast<double>(perceiveSum.heard) /
-                                static_cast<double>(perceiveSumTicks),
-                            static_cast<double>(perceiveSum.claimSight) /
-                                static_cast<double>(perceiveSumTicks),
-                            static_cast<double>(perceiveSum.claimNoise) /
-                                static_cast<double>(perceiveSumTicks));
-                }
                 const auto profAiT0 = prof_now();
                 aiTick = game::ai_step(
                     reg, pool, danger, activeGrid, activeLayer, simNow, kSimDt, aiCfg,
                     &aiMem, nullptr, &activeWorld, &bus, simTick, &nav.zones());
-                if (steerProbeOn)
-                    game::steer_probe_after(reg, game::SteerLink::Flee, steerProbe);
                 game::ai_equip_step(reg, pool, activeLayer, simTick);
                 prof_add(kProfAi, profAiT0);
                 if (aiCfg.enabled && (lastAimemLogTick == ~0ull ||
@@ -3232,8 +2990,6 @@ int main(int argc, char** argv) {
                 controller_step(reg, kSimDt, &activeWorld.gravity());
                 (void)game::input_steer_step(reg, activeLayer, &activeWorld.gravity(), simTick);
                 prof_add(kProfController, profCtlT0);
-                if (steerProbeOn)
-                    game::steer_probe_after(reg, game::SteerLink::Player, steerProbe);
                 // Самосбор — до ходоков и физики: печать бьёт до finalize_deaths, спавн попадает в физику тика
                 {
                     const game::SamosborTransition tr_ =
@@ -4473,8 +4229,6 @@ int main(int argc, char** argv) {
                     reg, nav.zones(), activeLayer, &activeWorld.gravity(),
                     simTick, &activeWorld.grid());
                 prof_add(kProfPatrol, profPatrolT0);
-                if (steerProbeOn)
-                    game::steer_probe_after(reg, game::SteerLink::Patrol, steerProbe);
                 const auto profServeT0 = prof_now();
                 serveTick = game::ServeTick{};
                 game::serve_step(game::ServeCtx{reg, pool, floorRooms, &bus,
@@ -4511,15 +4265,11 @@ int main(int argc, char** argv) {
                     &serveTick, &bus, &activeWorld.grid());
                 game::place_window_add(hodWindow, placeTick);
                 prof_add(kProfPlace, profPlaceT0);
-                if (steerProbeOn)
-                    game::steer_probe_after(reg, game::SteerLink::Errand, steerProbe);
                 const auto profWanderT0 = prof_now();
                 wanderTick = game::wander_step(
                     reg, stack.layer(activeLayer).grid(), pool, nav.zones(),
                     activeLayer, simTick, &activeWorld.gravity());
                 prof_add(kProfWander, profWanderT0);
-                if (steerProbeOn)
-                    game::steer_probe_after(reg, game::SteerLink::Walk, steerProbe);
 
                 const auto profGuideT0 = prof_now();
                 guideTick = game::guide_step(reg, nav.zones(), activeLayer,
@@ -4549,8 +4299,6 @@ int main(int argc, char** argv) {
                         g_prof, reg, pool, condView, player, activeLayer,
                         currentFloor, simTick, runPaidVisits);
                 }
-                if (steerProbeOn)
-                    game::steer_probe_after(reg, game::SteerLink::Guide, steerProbe);
                 lookTick = game::look_step(reg, activeLayer,
                                            steer_frame_of(&activeWorld.gravity()),
                                            simTick);
@@ -4569,13 +4317,6 @@ int main(int argc, char** argv) {
                                  currentFloor);
                 }
 
-                if (steerProbeOn)
-                    game::steer_probe_after(reg, game::SteerLink::Noise, steerProbe);
-
-                if (steerProbeOn) {
-                    giga::app::telemetry_steer_probe_report(
-                        reg, steerProbe, steerProbeLastPrint, currentFloor);
-                }
                 const auto profPhysT0 = prof_now();
                 static std::vector<std::uint32_t> pinCells;
                 pinCells.clear();
