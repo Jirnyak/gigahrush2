@@ -181,8 +181,14 @@ private:
     VkPipeline computePipeline_ = VK_NULL_HANDLE;
 
     std::vector<GpuPointLight> stagingLights_;
+    std::vector<GpuPointLight> uploadedLights_;
+    static constexpr uint32_t kTouchedBucketCap = 512u;
+    std::vector<uint32_t> touchedDynBuckets_;
     uint32_t staticCount_ = 0;
     uint32_t dynamicCount_ = 0;
+    uint32_t lastUploadedStatic_ = 0;
+    uint32_t lastUploadedDynamic_ = 0;
+    uint32_t lastRayOverride_ = UINT32_MAX;
     uint32_t overflowDropped_ = 0;
     uint32_t cellOverflow_ = 0;
     uint32_t adaptiveShadowBudget_ = 0;
@@ -192,6 +198,11 @@ private:
     uint32_t shadowTier_ = 0;
     uint32_t bakedGen_ = 0;
     bool bakedUploadPending_ = false;
+    bool staticTableDirty_ = true;
+    bool bakedDirtyForDispatch_ = false;
+    bool gridEverDispatched_ = false;
+    bool gridDispatchedLastFrame_ = false;
+    bool allDynBucketsDirty_ = false;
     // Диапазоны частичного свапа (смежные клетки склеены); живут до копии в
     // update_and_dispatch. Полная заливка их обнуляет — копия целиком кроет.
     std::vector<VkBufferCopy> bakedRegions_;

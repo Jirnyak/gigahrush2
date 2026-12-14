@@ -46,13 +46,18 @@ private:
     VulkanDevice* dev_ = nullptr;
     const VoxelMirror* mirror_ = nullptr;
     std::uint32_t poolGen_ = 0; // поколение пула, привязанное в sets_
+    VkBuffer boundPoolBuf_ = VK_NULL_HANDLE;
+    VkDeviceSize boundPoolBytes_ = 0;
     VkPipelineLayout layout_ = VK_NULL_HANDLE;
     VkPipeline pipeline_ = VK_NULL_HANDLE;
 
     VkDescriptorSetLayout setLayout_ = VK_NULL_HANDLE;
     VkDescriptorPool descPool_ = VK_NULL_HANDLE;
     VkDescriptorSet sets_[kMaxFramesInFlight][kStereoEyes] = {};
-    VulkanBuffer ubo_[kMaxFramesInFlight][kStereoEyes]; // persistently mapped, tiny
+    VulkanBuffer uboBuf_;
+    VkDeviceSize uboStride_ = 0;
+    mat4 cachedViewProj_[kMaxFramesInFlight][kStereoEyes] = {};
+    bool uboValid_[kMaxFramesInFlight][kStereoEyes] = {};
 
     VkDescriptorSetLayout lightGridSetLayout_ = VK_NULL_HANDLE;
     VkDescriptorSetLayout texSetLayout_ = VK_NULL_HANDLE; // borrowed, not owned
@@ -65,7 +70,10 @@ private:
     VkDescriptorSetLayout halfSetLayout_ = VK_NULL_HANDLE;
     VkDescriptorSet halfSets_[kMaxFramesInFlight] = {};
     VkImage halfImg_[kMaxFramesInFlight][2] = {};
+    VkDeviceMemory halfPoolMem_ = VK_NULL_HANDLE;
+    VkDeviceSize halfPoolBytes_ = 0;
     VkDeviceMemory halfMem_[kMaxFramesInFlight][2] = {};
+    VkDeviceSize halfMemBytes_[kMaxFramesInFlight][2] = {};
     VkImageView halfView_[kMaxFramesInFlight][2] = {};
     VkFramebuffer halfFb_[kMaxFramesInFlight] = {};
     VkExtent2D halfExtent_{0, 0};

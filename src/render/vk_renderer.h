@@ -160,15 +160,18 @@ private:
     VkDescriptorSet postSet_ = VK_NULL_HANDLE;
     VkPipelineLayout postLayout_ = VK_NULL_HANDLE;
     VkPipeline postPipeline_ = VK_NULL_HANDLE;
+    VkImageView boundPostHdrView_ = VK_NULL_HANDLE;
     VkDeviceSize hdrTalliedBytes_ = 0;
     VkDeviceSize depthTalliedBytes_ = 0;
+    bool sceneMemShared_ = false;
+    bool imageAcquired_ = false;
+    bool inScenePass_ = false;
+    bool inPostPass_ = false;
 
     bool create_render_pass();
     bool create_post_render_pass();
-    bool create_hdr_target();
-    void destroy_hdr_target();
-    bool create_depth();
-    void destroy_depth();
+    bool create_scene_targets();
+    void destroy_scene_targets();
     bool create_framebuffers();
     void destroy_framebuffers();
     bool create_post_descriptors();
@@ -176,6 +179,7 @@ private:
     bool create_post_pipeline(const char* shaderDir);
     bool create_commands();
     bool create_frame_sync();
+    bool recreate_image_available_semaphores();
     bool create_present_semaphores();
     void destroy_present_semaphores();
     bool acquire_frame(SDL_Window* window);

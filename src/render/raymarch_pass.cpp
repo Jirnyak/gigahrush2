@@ -3,8 +3,10 @@
 #include "render/mem_tally.h"
 #include "render/vk_buffer.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -26,6 +28,21 @@ struct MarchUbo {
 };
 // mat4 64 Б + timeParams 16 Б = 80 Б.
 static_assert(sizeof(MarchUbo) == 80, "MarchUbo must match the shader block");
+
+VkDeviceSize align_up(VkDeviceSize v, VkDeviceSize align) {
+    if (align <= 1) return v;
+    return ((v + align - 1) / align) * align;
+}
+
+std::uint32_t find_mem_type(const VkPhysicalDeviceMemoryProperties& mp,
+                            std::uint32_t typeBits,
+                            VkMemoryPropertyFlags props) {
+    for (std::uint32_t t = 0; t < mp.memoryTypeCount; ++t)
+        if ((typeBits & (1u << t)) &&
+            (mp.memoryTypes[t].propertyFlags & props) == props)
+            return t;
+    return UINT32_MAX;
+}
 
 mat4 mat4_inverse(const mat4& m) {
     const float* a = m.m;
@@ -219,69 +236,91 @@ bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
         VK_TRY(vkAllocateDescriptorSets(dev_->device, &hai, &halfSets_[f]));
     }
 
+    const VkDeviceSize uboAlign =
+        std::max<VkDeviceSize>(16, dev_->props.limits.minUniformBufferOffsetAlignment);
+    uboStride_ = align_up(sizeof(MarchUbo), uboAlign);
+    const VkDeviceSize totalUboBytes =
+        uboStride_ * static_cast<VkDeviceSize>(kMaxFramesInFlight * kStereoEyes);
+    if (!uboBuf_.create_host_visible(*dev_, totalUboBytes,
+                                     VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
+                                     "raymarch ubo") ||
+        !uboBuf_.mapped)
+        return false;
+
+    const VkBuffer bufs[5] = {mirror.masks_buffer(), mirror.types_buffer(),
+                              mirror.page_index_buffer(),
+                              mirror.page_pool_buffer(),
+                              mirror.class_buffer()};
+    const VkDeviceSize sizesB[5] = {
+        VoxelMirror::kMasksBytes, VoxelMirror::kTypesBytes,
+        VoxelMirror::kPageIdxBytes, mirror.pool_bytes(),
+        VoxelMirror::kClassBytes};
+
+    VkDescriptorBufferInfo bi[kMaxFramesInFlight * kStereoEyes][9]{};
+    VkWriteDescriptorSet w[kMaxFramesInFlight * kStereoEyes * 9]{};
+    std::uint32_t wn = 0;
     for (int f = 0; f < kMaxFramesInFlight; ++f) {
-      for (int eye = 0; eye < kStereoEyes; ++eye) {
-        if (!ubo_[f][eye].create_host_visible(*dev_, sizeof(MarchUbo),
-                                         VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
-                                         "raymarch ubo"))
-            return false;
-        MarchUbo* u = static_cast<MarchUbo*>(ubo_[f][eye].mapped);
-        if (!u) return false;
-        u->invViewProj = mat4_identity();
-        u->timeParams = vec4{0.0f, 0.0f, 0.0f, 0.0f};
+        for (int eye = 0; eye < kStereoEyes; ++eye) {
+            const std::uint32_t slot =
+                static_cast<std::uint32_t>(f * kStereoEyes + eye);
+            const VkDeviceSize uboOff =
+                static_cast<VkDeviceSize>(slot) * uboStride_;
+            MarchUbo* u = reinterpret_cast<MarchUbo*>(
+                static_cast<char*>(uboBuf_.mapped) + uboOff);
+            u->invViewProj = mat4_identity();
+            u->timeParams = vec4{0.0f, 0.0f, 0.0f, 0.0f};
+            uboValid_[f][eye] = false;
 
-        VkDescriptorSetAllocateInfo ai{};
-        ai.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-        ai.descriptorPool = descPool_;
-        ai.descriptorSetCount = 1;
-        ai.pSetLayouts = &setLayout_;
-        VK_TRY(vkAllocateDescriptorSets(dev_->device, &ai, &sets_[f][eye]));
+            VkDescriptorSetAllocateInfo ai{};
+            ai.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+            ai.descriptorPool = descPool_;
+            ai.descriptorSetCount = 1;
+            ai.pSetLayouts = &setLayout_;
+            VK_TRY(vkAllocateDescriptorSets(dev_->device, &ai, &sets_[f][eye]));
 
-        const VkBuffer bufs[5] = {mirror.masks_buffer(), mirror.types_buffer(),
-                                  mirror.page_index_buffer(),
-                                  mirror.page_pool_buffer(),
-                                  mirror.class_buffer()};
-        const VkDeviceSize sizesB[5] = {
-            VoxelMirror::kMasksBytes, VoxelMirror::kTypesBytes,
-            VoxelMirror::kPageIdxBytes, mirror.pool_bytes(),
-            VoxelMirror::kClassBytes};
-        VkDescriptorBufferInfo bi[9]{};
-        VkWriteDescriptorSet w[9]{};
-        for (std::uint32_t i = 0; i < 5; ++i) {
-            bi[i].buffer = bufs[i];
-            bi[i].range = sizesB[i];
-            w[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-            w[i].dstSet = sets_[f][eye];
-            w[i].dstBinding = i;
-            w[i].descriptorCount = 1;
-            w[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-            w[i].pBufferInfo = &bi[i];
+            for (std::uint32_t i = 0; i < 5; ++i) {
+                bi[slot][i].buffer = bufs[i];
+                bi[slot][i].range = sizesB[i];
+                VkWriteDescriptorSet& wr = w[wn++];
+                wr.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+                wr.dstSet = sets_[f][eye];
+                wr.dstBinding = i;
+                wr.descriptorCount = 1;
+                wr.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+                wr.pBufferInfo = &bi[slot][i];
+            }
+            bi[slot][5].buffer = uboBuf_.buffer;
+            bi[slot][5].offset = uboOff;
+            bi[slot][5].range = sizeof(MarchUbo);
+            {
+                VkWriteDescriptorSet& wr = w[wn++];
+                wr.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+                wr.dstSet = sets_[f][eye];
+                wr.dstBinding = 5;
+                wr.descriptorCount = 1;
+                wr.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+                wr.pBufferInfo = &bi[slot][5];
+            }
+            bi[slot][6].buffer = mirror.occ_buffer();
+            bi[slot][6].range = VoxelMirror::kOccTotalBytes;
+            bi[slot][7].buffer = mirror.stain_index_buffer();
+            bi[slot][7].range = VoxelMirror::kStainIdxBytes;
+            bi[slot][8].buffer = mirror.stain_pool_buffer();
+            bi[slot][8].range = VoxelMirror::kStainPoolBytes;
+            for (std::uint32_t k = 6; k <= 8; ++k) {
+                VkWriteDescriptorSet& wr = w[wn++];
+                wr.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+                wr.dstSet = sets_[f][eye];
+                wr.dstBinding = k;
+                wr.descriptorCount = 1;
+                wr.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+                wr.pBufferInfo = &bi[slot][k];
+            }
         }
-        bi[5].buffer = ubo_[f][eye].buffer;
-        bi[5].range = sizeof(MarchUbo);
-        w[5].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-        w[5].dstSet = sets_[f][eye];
-        w[5].dstBinding = 5;
-        w[5].descriptorCount = 1;
-        w[5].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-        w[5].pBufferInfo = &bi[5];
-        bi[6].buffer = mirror.occ_buffer();
-        bi[6].range = VoxelMirror::kOccTotalBytes;
-        bi[7].buffer = mirror.stain_index_buffer();
-        bi[7].range = VoxelMirror::kStainIdxBytes;
-        bi[8].buffer = mirror.stain_pool_buffer();
-        bi[8].range = VoxelMirror::kStainPoolBytes;
-        for (std::uint32_t k = 6; k <= 8; ++k) {
-            w[k].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-            w[k].dstSet = sets_[f][eye];
-            w[k].dstBinding = k;
-            w[k].descriptorCount = 1;
-            w[k].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-            w[k].pBufferInfo = &bi[k];
-        }
-        vkUpdateDescriptorSets(dev_->device, 9, w, 0, nullptr);
-      }
     }
+    vkUpdateDescriptorSets(dev_->device, wn, w, 0, nullptr);
+    boundPoolBuf_ = mirror.page_pool_buffer();
+    boundPoolBytes_ = mirror.pool_bytes();
     return true;
 }
 
@@ -289,11 +328,15 @@ void RaymarchPass::sync_pool_binding() {
     if (dev_ == nullptr || mirror_ == nullptr ||
         mirror_->pool_generation() == poolGen_)
         return;
-    if (mirror_->page_pool_buffer() == VK_NULL_HANDLE ||
-        mirror_->pool_bytes() == 0u)
+    const VkBuffer buf = mirror_->page_pool_buffer();
+    const VkDeviceSize bytes = mirror_->pool_bytes();
+    if (buf == VK_NULL_HANDLE || bytes == 0u)
         return;
-    VkDescriptorBufferInfo bi{mirror_->page_pool_buffer(), 0,
-                              mirror_->pool_bytes()};
+    if (buf == boundPoolBuf_ && bytes == boundPoolBytes_) {
+        poolGen_ = mirror_->pool_generation();
+        return;
+    }
+    VkDescriptorBufferInfo bi{buf, 0, bytes};
     VkWriteDescriptorSet w[kMaxFramesInFlight * kStereoEyes]{};
     std::uint32_t n = 0;
     for (int f = 0; f < kMaxFramesInFlight; ++f)
@@ -307,6 +350,8 @@ void RaymarchPass::sync_pool_binding() {
             x.pBufferInfo = &bi;
         }
     vkUpdateDescriptorSets(dev_->device, n, w, 0, nullptr);
+    boundPoolBuf_ = buf;
+    boundPoolBytes_ = bytes;
     poolGen_ = mirror_->pool_generation();
 }
 
@@ -498,7 +543,7 @@ bool RaymarchPass::create_half_pass() {
     deps[0].srcSubpass = VK_SUBPASS_EXTERNAL;
     deps[0].dstSubpass = 0;
     deps[0].srcStageMask = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
-    deps[0].srcAccessMask = VK_ACCESS_SHADER_READ_BIT;
+    deps[0].srcAccessMask = 0;
     deps[0].dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
     deps[0].dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
     deps[1].srcSubpass = 0;
@@ -520,6 +565,8 @@ bool RaymarchPass::create_half_pass() {
 }
 
 void RaymarchPass::destroy_half_targets() {
+    for (int f = 0; f < kMaxFramesInFlight; ++f)
+        for (int e = 0; e < kStereoEyes; ++e) uboValid_[f][e] = false;
     if (!dev_ || dev_->device == VK_NULL_HANDLE) {
         halfExtent_ = {0, 0};
         return;
@@ -530,19 +577,30 @@ void RaymarchPass::destroy_half_targets() {
         for (int i = 0; i < 2; ++i) {
             if (halfView_[f][i])
                 vkDestroyImageView(dev_->device, halfView_[f][i], nullptr);
-            if (halfMem_[f][i]) {
-                if (halfImg_[f][i]) {
-                    VkMemoryRequirements req{};
-                    vkGetImageMemoryRequirements(dev_->device, halfImg_[f][i], &req);
-                    mem_untally("полурезный свет (raymarch half)", req.size);
-                }
-                vkFreeMemory(dev_->device, halfMem_[f][i], nullptr);
-            }
             if (halfImg_[f][i])
                 vkDestroyImage(dev_->device, halfImg_[f][i], nullptr);
             halfView_[f][i] = VK_NULL_HANDLE;
             halfImg_[f][i] = VK_NULL_HANDLE;
-            halfMem_[f][i] = VK_NULL_HANDLE;
+        }
+    }
+    if (halfPoolMem_) {
+        if (halfPoolBytes_ != 0) {
+            mem_untally("полурезный свет (raymarch half)", halfPoolBytes_);
+            halfPoolBytes_ = 0;
+        }
+        vkFreeMemory(dev_->device, halfPoolMem_, nullptr);
+        halfPoolMem_ = VK_NULL_HANDLE;
+    }
+    for (int f = 0; f < kMaxFramesInFlight; ++f) {
+        for (int i = 0; i < 2; ++i) {
+            if (halfMem_[f][i]) {
+                if (halfMemBytes_[f][i] != 0) {
+                    mem_untally("полурезный свет (raymarch half)", halfMemBytes_[f][i]);
+                    halfMemBytes_[f][i] = 0;
+                }
+                vkFreeMemory(dev_->device, halfMem_[f][i], nullptr);
+                halfMem_[f][i] = VK_NULL_HANDLE;
+            }
         }
     }
     halfExtent_ = {0, 0};
@@ -553,6 +611,9 @@ bool RaymarchPass::create_half_targets(VkExtent2D he) {
     auto build = [&]() -> bool {
         VkPhysicalDeviceMemoryProperties mp{};
         vkGetPhysicalDeviceMemoryProperties(dev_->physical, &mp);
+
+        VkMemoryRequirements req[kMaxFramesInFlight][2]{};
+        std::uint32_t commonBits = ~0u;
         for (int f = 0; f < kMaxFramesInFlight; ++f) {
             for (int i = 0; i < 2; ++i) {
                 VkImageCreateInfo ii{};
@@ -568,25 +629,62 @@ bool RaymarchPass::create_half_targets(VkExtent2D he) {
                            VK_IMAGE_USAGE_SAMPLED_BIT;
                 ii.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
                 VK_TRY(vkCreateImage(dev_->device, &ii, nullptr, &halfImg_[f][i]));
-                VkMemoryRequirements req{};
-                vkGetImageMemoryRequirements(dev_->device, halfImg_[f][i], &req);
-                std::uint32_t type = UINT32_MAX;
-                for (std::uint32_t t = 0; t < mp.memoryTypeCount; ++t)
-                    if ((req.memoryTypeBits & (1u << t)) &&
-                        (mp.memoryTypes[t].propertyFlags &
-                         VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) {
-                        type = t;
-                        break;
-                    }
-                if (type == UINT32_MAX) return false;
-                VkMemoryAllocateInfo ai{};
-                ai.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-                ai.allocationSize = req.size;
-                ai.memoryTypeIndex = type;
-                VK_TRY(vkAllocateMemory(dev_->device, &ai, nullptr, &halfMem_[f][i]));
-                mem_tally("полурезный свет (raymarch half)", req.size);
-                VK_TRY(vkBindImageMemory(dev_->device, halfImg_[f][i],
-                                         halfMem_[f][i], 0));
+                vkGetImageMemoryRequirements(dev_->device, halfImg_[f][i],
+                                             &req[f][i]);
+                commonBits &= req[f][i].memoryTypeBits;
+            }
+        }
+
+        const std::uint32_t commonType =
+            find_mem_type(mp, commonBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        if (commonType != UINT32_MAX) {
+            VkDeviceSize offsets[kMaxFramesInFlight][2]{};
+            VkDeviceSize totalBytes = 0;
+            for (int f = 0; f < kMaxFramesInFlight; ++f) {
+                for (int i = 0; i < 2; ++i) {
+                    totalBytes = align_up(totalBytes, req[f][i].alignment);
+                    offsets[f][i] = totalBytes;
+                    totalBytes += req[f][i].size;
+                }
+            }
+            VkMemoryAllocateInfo ai{};
+            ai.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+            ai.allocationSize = totalBytes;
+            ai.memoryTypeIndex = commonType;
+            VK_TRY(vkAllocateMemory(dev_->device, &ai, nullptr, &halfPoolMem_));
+            halfPoolBytes_ = totalBytes;
+            mem_tally("полурезный свет (raymarch half)", halfPoolBytes_);
+            for (int f = 0; f < kMaxFramesInFlight; ++f)
+                for (int i = 0; i < 2; ++i)
+                    VK_TRY(vkBindImageMemory(dev_->device, halfImg_[f][i],
+                                             halfPoolMem_, offsets[f][i]));
+        } else {
+            for (int f = 0; f < kMaxFramesInFlight; ++f) {
+                for (int i = 0; i < 2; ++i) {
+                    const std::uint32_t type = find_mem_type(
+                        mp, req[f][i].memoryTypeBits,
+                        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+                    if (type == UINT32_MAX) return false;
+                    VkMemoryAllocateInfo ai{};
+                    ai.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+                    ai.allocationSize = req[f][i].size;
+                    ai.memoryTypeIndex = type;
+                    VK_TRY(vkAllocateMemory(dev_->device, &ai, nullptr,
+                                            &halfMem_[f][i]));
+                    halfMemBytes_[f][i] = req[f][i].size;
+                    mem_tally("полурезный свет (raymarch half)",
+                              halfMemBytes_[f][i]);
+                    VK_TRY(vkBindImageMemory(dev_->device, halfImg_[f][i],
+                                             halfMem_[f][i], 0));
+                }
+            }
+        }
+
+        VkDescriptorImageInfo di[kMaxFramesInFlight * 2]{};
+        VkWriteDescriptorSet w[kMaxFramesInFlight * 2]{};
+        std::uint32_t wn = 0;
+        for (int f = 0; f < kMaxFramesInFlight; ++f) {
+            for (int i = 0; i < 2; ++i) {
                 VkImageViewCreateInfo vi{};
                 vi.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
                 vi.image = halfImg_[f][i];
@@ -597,6 +695,16 @@ bool RaymarchPass::create_half_targets(VkExtent2D he) {
                 vi.subresourceRange.layerCount = 1;
                 VK_TRY(vkCreateImageView(dev_->device, &vi, nullptr,
                                          &halfView_[f][i]));
+                di[wn].sampler = halfSampler_;
+                di[wn].imageView = halfView_[f][i];
+                di[wn].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+                w[wn].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+                w[wn].dstSet = halfSets_[f];
+                w[wn].dstBinding = static_cast<std::uint32_t>(i);
+                w[wn].descriptorCount = 1;
+                w[wn].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+                w[wn].pImageInfo = &di[wn];
+                ++wn;
             }
             VkImageView att[2] = {halfView_[f][0], halfView_[f][1]};
             VkFramebufferCreateInfo fi{};
@@ -608,21 +716,8 @@ bool RaymarchPass::create_half_targets(VkExtent2D he) {
             fi.height = he.height;
             fi.layers = 1;
             VK_TRY(vkCreateFramebuffer(dev_->device, &fi, nullptr, &halfFb_[f]));
-            VkDescriptorImageInfo di[2]{};
-            VkWriteDescriptorSet w[2]{};
-            for (int i = 0; i < 2; ++i) {
-                di[i].sampler = halfSampler_;
-                di[i].imageView = halfView_[f][i];
-                di[i].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-                w[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-                w[i].dstSet = halfSets_[f];
-                w[i].dstBinding = static_cast<std::uint32_t>(i);
-                w[i].descriptorCount = 1;
-                w[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-                w[i].pImageInfo = &di[i];
-            }
-            vkUpdateDescriptorSets(dev_->device, 2, w, 0, nullptr);
         }
+        vkUpdateDescriptorSets(dev_->device, wn, w, 0, nullptr);
         return true;
     };
     if (!build()) {
@@ -647,7 +742,7 @@ void RaymarchPass::record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
     sync_pool_binding();
     const VkExtent2D he{(fullExtent.width + 1u) / 2u, (fullExtent.height + 1u) / 2u};
     if (he.width != halfExtent_.width || he.height != halfExtent_.height) {
-        vkDeviceWaitIdle(dev_->device);
+        if (vkDeviceWaitIdle(dev_->device) != VK_SUCCESS) return;
         destroy_half_targets();
         if (!create_half_targets(he)) {
             std::fprintf(stderr, "[raymarch] half-light targets FAILED\n");
@@ -676,9 +771,15 @@ void RaymarchPass::record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
                                 1, 1, &lightGridSet, 0, nullptr);
 
     for (std::uint32_t e = 0; e < eyeCount; ++e) {
-        MarchUbo* u = static_cast<MarchUbo*>(ubo_[f][e].mapped);
-        if (!u) continue;
+        if (!uboBuf_.mapped) continue;
+        const VkDeviceSize uboOff =
+            static_cast<VkDeviceSize>(f * static_cast<std::uint32_t>(kStereoEyes) + e) *
+            uboStride_;
+        MarchUbo* u = reinterpret_cast<MarchUbo*>(
+            static_cast<char*>(uboBuf_.mapped) + uboOff);
         u->invViewProj = mat4_inverse(pushes[e].viewProj);
+        cachedViewProj_[f][e] = pushes[e].viewProj;
+        uboValid_[f][e] = true;
         u->timeParams = vec4{pushes[e].torus.w, pushes[e].torus.z,
                              static_cast<float>(skipMask), 0.0f};
 
@@ -710,7 +811,7 @@ void RaymarchPass::record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
 void RaymarchPass::record(VkCommandBuffer cmd, std::uint32_t frameIndex,
                           const CubePush& push, VkDescriptorSet lightGridSet,
                           std::uint32_t eye) {
-    if (!ready()) return;
+    if (!ready() || !uboBuf_.mapped) return;
     const std::uint32_t f =
         frameIndex % static_cast<std::uint32_t>(kMaxFramesInFlight);
     if (halfExtent_.width == 0 || halfExtent_.height == 0 ||
@@ -720,9 +821,17 @@ void RaymarchPass::record(VkCommandBuffer cmd, std::uint32_t frameIndex,
     const std::uint32_t e =
         eye < static_cast<std::uint32_t>(kStereoEyes) ? eye : 0u;
 
-    MarchUbo* u = static_cast<MarchUbo*>(ubo_[f][e].mapped);
-    if (!u) return;
-    u->invViewProj = mat4_inverse(push.viewProj);
+    const VkDeviceSize uboOff =
+        static_cast<VkDeviceSize>(f * static_cast<std::uint32_t>(kStereoEyes) + e) *
+        uboStride_;
+    MarchUbo* u = reinterpret_cast<MarchUbo*>(
+        static_cast<char*>(uboBuf_.mapped) + uboOff);
+    if (!uboValid_[f][e] ||
+        std::memcmp(&cachedViewProj_[f][e], &push.viewProj, sizeof(mat4)) != 0) {
+        u->invViewProj = mat4_inverse(push.viewProj);
+        cachedViewProj_[f][e] = push.viewProj;
+        uboValid_[f][e] = true;
+    }
     u->timeParams = vec4{push.torus.w, push.torus.z,
                          static_cast<float>(raster_skip_mask()), 0.0f};
 
@@ -760,20 +869,19 @@ void RaymarchPass::destroy() {
         if (layout_) vkDestroyPipelineLayout(dev_->device, layout_, nullptr);
         if (descPool_) vkDestroyDescriptorPool(dev_->device, descPool_, nullptr);
         if (setLayout_) vkDestroyDescriptorSetLayout(dev_->device, setLayout_, nullptr);
-        for (int i = 0; i < kMaxFramesInFlight; ++i)
-            for (int e = 0; e < kStereoEyes; ++e) {
-                if (ubo_[i][e].buffer != VK_NULL_HANDLE &&
-                    ubo_[i][e].memory != VK_NULL_HANDLE) {
-                    VkMemoryRequirements req{};
-                    vkGetBufferMemoryRequirements(dev_->device, ubo_[i][e].buffer, &req);
-                    mem_untally("raymarch ubo", req.size);
-                }
-                ubo_[i][e].destroy(*dev_);
-            }
+        if (uboBuf_.buffer != VK_NULL_HANDLE && uboBuf_.memory != VK_NULL_HANDLE) {
+            VkMemoryRequirements req{};
+            vkGetBufferMemoryRequirements(dev_->device, uboBuf_.buffer, &req);
+            mem_untally("raymarch ubo", req.size);
+        }
+        uboBuf_.destroy(*dev_);
     }
     for (int i = 0; i < kMaxFramesInFlight; ++i) {
         halfSets_[i] = VK_NULL_HANDLE;
-        for (int e = 0; e < kStereoEyes; ++e) sets_[i][e] = VK_NULL_HANDLE;
+        for (int e = 0; e < kStereoEyes; ++e) {
+            sets_[i][e] = VK_NULL_HANDLE;
+            uboValid_[i][e] = false;
+        }
     }
     halfPipeline_ = VK_NULL_HANDLE;
     halfPass_ = VK_NULL_HANDLE;
@@ -787,7 +895,10 @@ void RaymarchPass::destroy() {
     texSetLayout_ = VK_NULL_HANDLE;
     texSet_ = VK_NULL_HANDLE;
     textured_ = false;
+    uboStride_ = 0;
     poolGen_ = 0;
+    boundPoolBuf_ = VK_NULL_HANDLE;
+    boundPoolBytes_ = 0;
     mirror_ = nullptr;
     dev_ = nullptr;
 }
