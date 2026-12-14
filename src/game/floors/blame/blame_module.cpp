@@ -528,7 +528,7 @@ void blame_build_networks(const FloorPlaceCtx& ctx) {
         if (!nb.find_anchor(grid, pos, anc, wall)) continue;
         const BlNetCell hint = bl_nearest_hub(gf, wall, 2, 2);
         bool ok = nb.connect_spur(topo, NetworkDomain::Power, grid, wall, hint, 256u);
-        if (!ok && auxPwr < 24u) {
+        if (!ok && auxPwr < 48u) {
             const int wv[3] = {wall.x, wall.y, wall.z};
             BlNetCell src{}, sw{};
             if (nb.find_source_switch(grid, gf, wv[gf.tanA], wv[gf.tanB], wv[gf.axis], src, sw)) {
@@ -764,10 +764,9 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         const std::uint32_t rh =
             hash_u32(salt ^ (static_cast<std::uint32_t>(id) * 0x85EBCA6Bu));
         const int band = (cz - kBlameGroundCoord) / 8;
-        const LightId mainLid = (rh & 7u) == 0u
-            ? light_row("emergency_red_plafon")
-            : ((band & 3) == 0 ? light_row("sodium_depot_lamp")
-                               : light_row("drl_fluorescent"));
+        const LightId mainLid = (band & 1) == 0
+            ? light_row("sodium_depot_lamp")
+            : light_row("drl_fluorescent");
         const float yaw = static_cast<float>(rh & 3u) * kHalfPi;
 
         if (bl_try_hang_light(reg, world, layer, occupied, cx + 2, cy - 2,
@@ -787,6 +786,13 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                               ceilCz, downFace, PropId::BareBulb,
                               light_row("duty_lantern"), 0.14f, 0.0f)) {
             lightBins[bl_bin4_idx(cx - 2, cy + 2, ceilCz - 1)] = 1u;
+            ++placed;
+        }
+        if ((band & 1) == 0 &&
+            bl_try_hang_light(reg, world, layer, occupied, cx + 2, cy + 2,
+                              ceilCz, downFace, PropId::BareBulb,
+                              light_row("emergency_red_plafon"), 0.14f, 0.0f)) {
+            lightBins[bl_bin4_idx(cx + 2, cy + 2, ceilCz - 1)] = 1u;
             ++placed;
         }
 
@@ -941,6 +947,28 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                         bl_bit_set(occupied, bl_ci(x, ay, walkZ));
                         ++placed;
                     }
+                } else if ((portalMouth || (x % 16) == 0) &&
+                           (wallLo != wallHi) &&
+                           !bl_bit_get(occupied, bl_ci(x, ay, walkZ)) &&
+                           !bl_cell_has_doorway(grid, x, ay, walkZ) &&
+                           bl_cell_headroom_clear(grid, x, ay, walkZ) &&
+                           surface_face_at(grid, x, ay, floorZ, upFace).columns >= 64) {
+                    const int openY = wrap_macro(wallLo ? ay + 1 : ay - 1);
+                    if (grid.mask(x, openY, walkZ).empty() &&
+                        surface_face_at(grid, x, openY, floorZ, upFace).columns >= 48) {
+                        const std::uint8_t wface =
+                            anchor_face_pack(1, wallLo ? +1 : -1);
+                        static constexpr PropId kArtProps[4] = {
+                            PropId::SupplyCrate, PropId::GasCylinder,
+                            PropId::WaterBarrel, PropId::WoodBox};
+                        const PropId apid = kArtProps[(ah >> 3) & 3u];
+                        if (bl_try_stand_prop(reg, world, layer, occupied, x, ay,
+                                              floorZ, upFace, wface, apid,
+                                              kNoInteract, kNoLight)) {
+                            standBins[bl_bin4_idx(x, ay, walkZ)] = 1u;
+                            ++placed;
+                        }
+                    }
                 }
             }
         }
@@ -1011,6 +1039,28 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                         bl_bit_set(occupied, bl_ci(ax, y, walkZ));
                         ++placed;
                     }
+                } else if ((portalMouth || (y % 16) == 0) &&
+                           (wallLo != wallHi) &&
+                           !bl_bit_get(occupied, bl_ci(ax, y, walkZ)) &&
+                           !bl_cell_has_doorway(grid, ax, y, walkZ) &&
+                           bl_cell_headroom_clear(grid, ax, y, walkZ) &&
+                           surface_face_at(grid, ax, y, floorZ, upFace).columns >= 64) {
+                    const int openX = wrap_macro(wallLo ? ax + 1 : ax - 1);
+                    if (grid.mask(openX, y, walkZ).empty() &&
+                        surface_face_at(grid, openX, y, floorZ, upFace).columns >= 48) {
+                        const std::uint8_t wface =
+                            anchor_face_pack(0, wallLo ? +1 : -1);
+                        static constexpr PropId kArtProps[4] = {
+                            PropId::SupplyCrate, PropId::GasCylinder,
+                            PropId::WaterBarrel, PropId::WoodBox};
+                        const PropId apid = kArtProps[(ah >> 3) & 3u];
+                        if (bl_try_stand_prop(reg, world, layer, occupied, ax, y,
+                                              floorZ, upFace, wface, apid,
+                                              kNoInteract, kNoLight)) {
+                            standBins[bl_bin4_idx(ax, y, walkZ)] = 1u;
+                            ++placed;
+                        }
+                    }
                 }
             }
         }
@@ -1031,14 +1081,39 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     {cx + 3, cy - 3, walkZ + 3, cx + 4, cy - 3, anchor_face_pack(0, +1)},
                     {cx - 3, cy + 3, walkZ + 7, cx - 4, cy + 3, anchor_face_pack(0, -1)},
                 };
+                const LightId shaftLid = (k & 2) == 0
+                    ? light_row("drl_fluorescent")
+                    : light_row("sodium_depot_lamp");
                 for (const SpiralLamp& s : sp) {
                     const int wz = wrap_macro(s.wz);
                     if (!grid.mask(s.ax, s.ay, wz - 1).empty()) continue;
                     if (bl_try_hang_light(reg, world, layer, occupied, s.wx, s.wy,
-                                          wz, s.face, PropId::BareBulb,
-                                          light_row("duty_lantern"), 0.18f, 0.0f)) {
+                                          wz, s.face, PropId::FloodLamp,
+                                          shaftLid, 0.20f, 0.0f)) {
                         lightBins[bl_bin4_idx(s.ax, s.ay, wz)] = 1u;
                         ++placed;
+                    }
+                }
+                if ((k & 3) == 0) {
+                    const SpiralLamp beacon[2] = {
+                        {cx - 3, cy - 3, walkZ + 3, cx - 4, cy - 3, anchor_face_pack(0, -1)},
+                        {cx + 3, cy + 3, walkZ + 5, cx + 4, cy + 3, anchor_face_pack(0, +1)},
+                    };
+                    for (int bi = 0; bi < 2; ++bi) {
+                        const SpiralLamp& s = beacon[bi];
+                        const int wz = wrap_macro(s.wz);
+                        if (!grid.mask(s.ax, s.ay, wz - 1).empty()) continue;
+                        const PropId bpid = bi == 0 ? PropId::FloodLamp
+                                                    : PropId::BareBulb;
+                        const LightId blid = bi == 0
+                            ? light_row("flood_lamp")
+                            : light_row("emergency_red_plafon");
+                        if (bl_try_hang_light(reg, world, layer, occupied, s.wx,
+                                              s.wy, wz, s.face, bpid, blid,
+                                              0.18f, 0.0f)) {
+                            lightBins[bl_bin4_idx(s.ax, s.ay, wz)] = 1u;
+                            ++placed;
+                        }
                     }
                 }
             }

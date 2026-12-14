@@ -22,15 +22,20 @@ namespace {
 struct CollectorMats {
     CellType acid;
     CellType asbestos_slate;
+    CellType asphalt;
     CellType brick;
     CellType ceramic_tile;
     CellType concrete;
     CellType dirty_concrete;
+    CellType door_hermetic;
     CellType factory_wall;
     CellType fuel;
     CellType glass;
+    CellType neon_tube;
     CellType painted_concrete;
     CellType pipe_metal;
+    CellType plastic;
+    CellType rubber;
     CellType rubber_floor;
     CellType rust;
     CellType slab_tan;
@@ -46,15 +51,20 @@ const CollectorMats& mats() {
     static const CollectorMats m{
         material_row("acid"),
         material_row("asbestos_slate"),
+        material_row("asphalt"),
         material_row("brick"),
         material_row("ceramic_tile"),
         material_row("concrete"),
         material_row("dirty_concrete"),
+        material_row("door_hermetic"),
         material_row("factory_wall"),
         material_row("fuel"),
         material_row("glass"),
+        material_row("neon_tube"),
         material_row("painted_concrete"),
         material_row("pipe_metal"),
+        material_row("plastic"),
+        material_row("rubber"),
         material_row("rubber_floor"),
         material_row("rust"),
         material_row("slab_tan"),
@@ -441,7 +451,15 @@ void stamp_room_shell_tower(MacroGrid& g, SubField<CellType>& sm, int cx, int cy
                           : mats().factory_wall))
             : ((z & 3) == 0 ? mats().brick : wallMat);
 
+        const bool isFloorSlabZ = (z == 2 || z == 12);
         for (int d = -inW; d <= inW; ++d) {
+            if (isFloorSlabZ) {
+                fill_cell_clean(g, sm, cx + halfW, cy + d, z, darkMat);
+                fill_cell_clean(g, sm, cx - halfW, cy + d, z, darkMat);
+                fill_cell_clean(g, sm, cx + d, cy + halfW, z, darkMat);
+                fill_cell_clean(g, sm, cx + d, cy - halfW, z, darkMat);
+                continue;
+            }
             const bool isEdgeRiser = (d == -inW || d == inW) &&
                                      activeTier < 0 && (z != 2 && z != 12);
             const CellType wMat = isEdgeRiser ? pipeMat : skinMat;
@@ -627,7 +645,7 @@ void stamp_hydro_silo_bay(MacroGrid& g, SubField<CellType>& sm, int ox, int oy,
     for (int z = 2; z < kVaultCeilZ; ++z) {
         const bool portalZ = (z >= 3 && z <= 5) || (z >= 13 && z <= 15);
         CellType mat = mats().concrete;
-        if (z == 2) mat = mats().dirty_concrete;
+        if (z == 2) mat = bp.canalFluid == 1 ? mats().asphalt : mats().dirty_concrete;
         else if ((z & 3) == 0) mat = mats().pipe_metal;
         else if (z < 12) mat = mats().brick;
         else if (z >= 20) mat = mats().rust;
@@ -657,7 +675,8 @@ void stamp_hydro_silo_bay(MacroGrid& g, SubField<CellType>& sm, int ox, int oy,
                     if (z == 2) {
                         clear_cell_and_page(g, sm, ox + u, oy + v, 2);
                         put_bits(g, sm, ox + u, oy + v, 1, 7, kAllBits,
-                                 mats().ceramic_tile);
+                                 bp.canalFluid == 1 ? mats().rubber
+                                                    : mats().ceramic_tile);
                     }
                     continue;
                 }
@@ -697,28 +716,28 @@ void stamp_hydro_silo_bay(MacroGrid& g, SubField<CellType>& sm, int ox, int oy,
             const bool edge = (u == 14 || u == 18 || v == 14 || v == 18);
             const bool corner = (u == 14 || u == 18) && (v == 14 || v == 18);
             if (edge) {
-                fill_cell_clean(g, sm, ox + u, oy + v, 12, mats().concrete);
-                fill_cell_clean(g, sm, ox + u, oy + v, 16, mats().concrete);
+                fill_cell_clean(g, sm, ox + u, oy + v, 12, mats().asphalt);
+                fill_cell_clean(g, sm, ox + u, oy + v, 16, mats().asphalt);
             } else {
                 clear_cell_and_page(g, sm, ox + u, oy + v, 12);
-                put_bits(g, sm, ox + u, oy + v, 12, 6, kAllBits, mats().wood);
-                put_bits(g, sm, ox + u, oy + v, 12, 7, kAllBits, mats().wood);
+                put_bits(g, sm, ox + u, oy + v, 12, 6, kAllBits, mats().glass);
+                put_bits(g, sm, ox + u, oy + v, 12, 7, kAllBits, mats().glass);
                 clear_cell_and_page(g, sm, ox + u, oy + v, 16);
-                put_bits(g, sm, ox + u, oy + v, 16, 0, kAllBits, mats().tread);
+                put_bits(g, sm, ox + u, oy + v, 16, 0, kAllBits, mats().rubber);
             }
             for (int z = 13; z <= 15; ++z) {
                 if (corner) {
-                    fill_cell_clean(g, sm, ox + u, oy + v, z, mats().pipe_metal);
+                    fill_cell_clean(g, sm, ox + u, oy + v, z, mats().door_hermetic);
                 } else if (u == 14 || u == 18) {
                     clear_cell_and_page(g, sm, ox + u, oy + v, z);
                     const CellType gMat = (bp.gateStyle != 0 && z == 13)
-                        ? mats().wood
+                        ? mats().plastic
                         : mats().glass;
                     stamp_thin_wall_cell(g, sm, ox + u, oy + v, z, 0, gMat);
                 } else if (v == 14 || v == 18) {
                     clear_cell_and_page(g, sm, ox + u, oy + v, z);
                     const CellType gMat = (bp.gateStyle != 0 && z == 13)
-                        ? mats().wood
+                        ? mats().plastic
                         : mats().glass;
                     stamp_thin_wall_cell(g, sm, ox + u, oy + v, z, 1, gMat);
                 } else {
@@ -801,8 +820,32 @@ void stamp_canal_and_sluice_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
 
     for (int u : {15, 19}) {
         for (int v : {6, 11}) {
-            for (int z = 2; z <= 16; ++z)
-                fill_cell_clean(g, sm, ox + u, oy + v, z, mats().concrete);
+            for (int z = 2; z < kVaultCeilZ; ++z) {
+                const CellType pMat = (z >= 17 && (z & 3) == 0)
+                    ? mats().pipe_metal
+                    : mats().concrete;
+                fill_cell_clean(g, sm, ox + u, oy + v, z, pMat);
+            }
+        }
+    }
+
+    for (int v = 6; v <= 11; ++v) {
+        for (int u = 14; u <= 20; ++u) {
+            const bool rim = (u == 14 || u == 20 || v == 6 || v == 11);
+            const int botZ = rim ? 21 : 22;
+            for (int z = botZ; z < kVaultCeilZ; ++z) {
+                const CellType bMat = (z == botZ)
+                    ? (rim ? mats().pipe_metal : mats().brick)
+                    : mats().concrete;
+                fill_cell_clean(g, sm, ox + u, oy + v, z, bMat);
+            }
+        }
+    }
+    for (int v : {7, 10}) {
+        for (int z = 17; z < 22; ++z) {
+            for (int wz = 0; wz < kSubDim; ++wz)
+                put_bits(g, sm, ox + 17, oy + v, z, wz, kFixture4x4,
+                         mats().pipe_metal);
         }
     }
 
@@ -811,18 +854,25 @@ void stamp_canal_and_sluice_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
             const bool edge = (u == 15 || u == 19 || v == 6 || v == 11);
             const bool corner = (u == 15 || u == 19) && (v == 6 || v == 11);
             if (edge) {
-                fill_cell_clean(g, sm, ox + u, oy + v, 12, mats().concrete);
-                fill_cell_clean(g, sm, ox + u, oy + v, 16, mats().concrete);
+                fill_cell_clean(g, sm, ox + u, oy + v, 12, mats().asphalt);
+                fill_cell_clean(g, sm, ox + u, oy + v, 16, mats().asphalt);
+                if (!corner && v == 11) {
+                    put_bits(g, sm, ox + u, oy + v, 16, 4, kEdgeY7,
+                             mats().neon_tube);
+                } else if (!corner && u == 15) {
+                    put_bits(g, sm, ox + u, oy + v, 16, 4, kEdgeX0,
+                             mats().neon_tube);
+                }
             } else {
                 clear_cell_and_page(g, sm, ox + u, oy + v, 12);
-                put_bits(g, sm, ox + u, oy + v, 12, 6, kAllBits, mats().wood);
-                put_bits(g, sm, ox + u, oy + v, 12, 7, kAllBits, mats().wood);
+                put_bits(g, sm, ox + u, oy + v, 12, 6, kAllBits, mats().glass);
+                put_bits(g, sm, ox + u, oy + v, 12, 7, kAllBits, mats().glass);
                 clear_cell_and_page(g, sm, ox + u, oy + v, 16);
-                put_bits(g, sm, ox + u, oy + v, 16, 0, kAllBits, mats().tread);
+                put_bits(g, sm, ox + u, oy + v, 16, 0, kAllBits, mats().rubber);
             }
             for (int z = 13; z <= 15; ++z) {
                 if (corner) {
-                    fill_cell_clean(g, sm, ox + u, oy + v, z, mats().pipe_metal);
+                    fill_cell_clean(g, sm, ox + u, oy + v, z, mats().door_hermetic);
                 } else if (u == 15) {
                     clear_cell_and_page(g, sm, ox + u, oy + v, z);
                     stamp_thin_wall_cell(g, sm, ox + u, oy + v, z, 0,
@@ -830,11 +880,11 @@ void stamp_canal_and_sluice_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
                 } else if (u == 19) {
                     clear_cell_and_page(g, sm, ox + u, oy + v, z);
                     stamp_thin_wall_cell(g, sm, ox + u, oy + v, z, 0,
-                                         z == 14 ? mats().glass : mats().concrete);
+                                         z == 15 ? mats().asphalt : mats().glass);
                 } else if (v == 6 || v == 11) {
                     clear_cell_and_page(g, sm, ox + u, oy + v, z);
                     const CellType gMat = (bp.gateStyle != 0 && z == 13)
-                        ? mats().wood
+                        ? mats().plastic
                         : mats().glass;
                     stamp_thin_wall_cell(g, sm, ox + u, oy + v, z, 1, gMat);
                 } else {

@@ -612,7 +612,9 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
     constexpr int kLastBase = 123;
 
     const std::uint8_t downFace = anchor_face_pack(2, -1); // нижняя грань опоры
-    auto try_spawn_bulb = [&](int cx, int cy, int airZ) -> bool {
+    const std::uint8_t upFace = anchor_face_pack(2, +1);
+    const std::uint8_t corrWallFace = anchor_face_pack(1, +1);
+    auto try_spawn_bulb = [&](int cx, int cy, int airZ, LightId lid) -> bool {
         const int ceilZ = airZ + 1;
         const int supZ =
             surface_face_at(grid, cx, cy, ceilZ, downFace).columns > 0 ? ceilZ
@@ -621,11 +623,18 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                                             downFace, PropId::PadicStairBulb,
                                             /*dropM=*/0.45f);
         if (b == entt::null) return false;
-        attach_prop_light(reg, b, light_row("padic_stair_bulb"));
+        attach_prop_light(reg, b, lid);
         return true;
     };
 
     for (int b = 0; b <= kLastBase; b += kStorey) {
+        const int storeyIdx = b / kStorey;
+        const LightId mouthLid = (storeyIdx & 1) == 0
+            ? light_row("drl_fluorescent")
+            : light_row("padic_stair_bulb");
+        const LightId flightBLid = (storeyIdx & 1) == 0
+            ? light_row("duty_lantern")
+            : light_row("padic_stair_bulb");
         for (int bj = 0; bj < kLatticeDim; ++bj) {
             for (int bi = 0; bi < kLatticeDim; ++bi) {
                 if (((bi + bj) & 1) != 0) continue;
@@ -635,9 +644,44 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 const int sy = by + 1; // PlanStair.y — flight A row
 
                 const int airZ = b + 1;
-                if (try_spawn_bulb(sx, by, airZ)) ++count;       // corridor mouth
-                if (try_spawn_bulb(sx, sy, airZ)) ++count;       // flight A
-                if (try_spawn_bulb(sx, sy + 1, airZ)) ++count;   // flight B
+                if (try_spawn_bulb(sx, by, airZ, mouthLid)) ++count;       // corridor mouth
+                if (try_spawn_bulb(sx, sy, airZ, light_row("padic_stair_bulb"))) ++count;       // flight A
+                if (try_spawn_bulb(sx, sy + 1, airZ, flightBLid)) ++count;   // flight B
+
+                if ((storeyIdx % 3) == 0 && b >= kStorey) {
+                    const int cx = wrap_macro(sx - 1);
+                    const int cy = wrap_macro(by);
+                    const int wy = wrap_macro(by - 1);
+                    if (grid.mask(cx, cy, b).empty() &&
+                        surface_face_at(grid, cx, cy, b - 1, upFace).columns >= 56) {
+                        const SurfaceFace sfw =
+                            surface_face_at(grid, cx, wy, b, corrWallFace);
+                        if (sfw.columns >= 32) {
+                            const bool board = ((bi + bj + storeyIdx) & 1) == 0;
+                            const PropId wpid = board ? PropId::NoticeBoard
+                                                      : PropId::ElectricalShield;
+                            const float depthM = board ? 0.080f : 0.279f;
+                            const float shiftZ = board ? 0.24f : 0.20f;
+                            const float recess =
+                                static_cast<float>(kSubDim - 1 - sfw.layer) *
+                                kVoxelSize;
+                            const float slide =
+                                0.5f * kCellSize - (0.5f * depthM + 0.02f);
+                            const vec3 pos{
+                                (static_cast<float>(cx) + 0.5f) * kCellSize,
+                                (static_cast<float>(cy) + 0.5f) * kCellSize -
+                                    (slide + recess),
+                                (static_cast<float>(b) + 0.5f) * kCellSize + shiftZ,
+                            };
+                            if (spawn_prop_from_id(reg, world, pos,
+                                                   anchor_from_surface(sfw),
+                                                   wpid, layer, 0.0f) !=
+                                entt::null) {
+                                ++count;
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -692,7 +736,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
             PropId::WaterBarrel, PropId::FuelBarrel, PropId::AcidBarrel};
         static constexpr PropId kCanisters[4] = {
             PropId::FuelCanister, PropId::AcidCanister,
-            PropId::NapalmCanister, PropId::WoodBox};
+            PropId::SupplyCrate, PropId::WoodBox};
         FurniturePair primary{PropId::WoodBox, kNoInteract};
         switch (rh & 3u) {
             case 0u:
@@ -706,7 +750,10 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                     : FurniturePair{PropId::Bench, interact_row("bench")};
                 break;
             case 2u:
-                primary = FurniturePair{PropId::WoodBox, kNoInteract};
+                primary = (rh & 4u) == 0u
+                    ? FurniturePair{PropId::SupplyCrate, kNoInteract}
+                    : FurniturePair{PropId::DrinkingFountain,
+                                    interact_row("drinking_fountain")};
                 break;
             default:
                 primary = FurniturePair{kBarrels[(rh >> 4) % 3u], kNoInteract};

@@ -662,31 +662,55 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     ++placed;
                 if (co_try_hang_light(reg, world, layer, occupied, ox + 17,
                                       oy + 11, 12, downFace, PropId::FloodLamp,
-                                      light_row("bunker_cage_lamp"), 0.16f,
+                                      light_row("drl_fluorescent"), 0.16f,
+                                      0.0f))
+                    ++placed;
+                if (co_try_hang_light(reg, world, layer, occupied, ox + 17,
+                                      oy + 6, 12, downFace, PropId::FloodLamp,
+                                      light_row("sodium_depot_lamp"), 0.16f,
+                                      0.0f))
+                    ++placed;
+                if (co_try_hang_light(reg, world, layer, occupied, ox + 17,
+                                      oy + 11, 21, downFace, PropId::FloodLamp,
+                                      light_row("flood_lamp"), 0.18f, 0.0f))
+                    ++placed;
+                if (co_try_hang_light(reg, world, layer, occupied, ox + 17,
+                                      oy + 6, 21, downFace, PropId::FloodLamp,
+                                      light_row("drl_fluorescent"), 0.18f,
                                       0.0f))
                     ++placed;
 
-                static constexpr int kCanalPillarLights[8][4] = {
+                static constexpr int kCanalPillarLights[16][4] = {
                     {15,  6,  6, 0},
                     {15, 11,  6, 0},
                     {19,  6,  6, 1},
                     {19, 11,  6, 1},
-                    {15,  6, 10, 2},
+                    {15, 11,  6, 3},
+                    {19, 11,  6, 3},
+                    {15,  6,  6, 2},
+                    {19,  6,  6, 2},
+                    {15, 11,  7, 1},
+                    {19, 11,  7, 0},
+                    {15,  6,  7, 1},
+                    {19,  6,  7, 0},
+                    {15, 11, 10, 3},
                     {19, 11, 10, 3},
                     {15,  6, 15, 0},
                     {19, 11, 15, 1},
                 };
-                for (int pi = 0; pi < 8; ++pi) {
+                for (int pi = 0; pi < 16; ++pi) {
                     const auto& pl = kCanalPillarLights[pi];
                     const std::uint8_t pFace = pl[3] == 0
                         ? anchor_face_pack(0, -1)
                         : (pl[3] == 1 ? anchor_face_pack(0, +1)
                                       : (pl[3] == 2 ? anchor_face_pack(1, -1)
                                                     : anchor_face_pack(1, +1)));
-                    const LightId pLid = (pl[3] >= 2)
-                        ? light_row("bunker_cage_lamp")
-                        : ((pi & 1) == 0 ? light_row("drl_fluorescent")
-                                         : light_row("sodium_depot_lamp"));
+                    const LightId pLid = (pl[2] == 6 && pl[3] == 3)
+                        ? light_row("flood_lamp")
+                        : ((pl[2] == 7 || pl[2] == 10)
+                               ? light_row("bunker_cage_lamp")
+                               : ((pi & 1) == 0 ? light_row("drl_fluorescent")
+                                                : light_row("sodium_depot_lamp")));
                     if (co_try_hang_light(reg, world, layer, occupied,
                                           ox + pl[0], oy + pl[1], pl[2], pFace,
                                           PropId::FloodLamp, pLid, 0.20f, 0.0f))
@@ -1261,7 +1285,7 @@ void collector_build_networks(const FloorPlaceCtx& ctx) {
         const CoCell hint = co_nearest_hub(gf, wall, 4, 4);
         bool ok = nb.connect_spur(topo, NetworkDomain::Power, grid, wall, hint,
                                   256u);
-        if (!ok && auxPwr < 64u) {
+        if (!ok && auxPwr < 96u) {
             const int wv[3] = {wall.x, wall.y, wall.z};
             CoCell src{}, sw{};
             if (nb.find_source_switch(grid, gf, wv[gf.tanA], wv[gf.tanB],

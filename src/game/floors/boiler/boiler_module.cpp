@@ -224,6 +224,7 @@ constexpr BoFurnSpec kBoVerbFurn[] = {
     {PropId::KitchenTable, interact_row("kitchen_table")},
 };
 
+
 std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     Registry& reg = ctx.reg;
     const World& world = ctx.world;
@@ -242,6 +243,21 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     for (auto e : resView) {
         if (reg.all_of<SubVoxelAnchor>(e)) continue;
         const Transform& tr = resView.get<const Transform>(e);
+        if (tr.layer != layer) continue;
+        const int bx = cell_of_metres(tr.pos.x);
+        const int by = cell_of_metres(tr.pos.y);
+        const int bz = cell_of_metres(tr.pos.z);
+        for (int dy = -1; dy <= 1; ++dy) {
+            for (int dx = -1; dx <= 1; ++dx) {
+                bo_bit_set(bodyClear, bo_ci(bx + dx, by + dy, bz));
+            }
+        }
+    }
+
+    auto bodyAllView = reg.view<const Transform, const AABB>();
+    for (auto e : bodyAllView) {
+        if (reg.all_of<SubVoxelAnchor>(e)) continue;
+        const Transform& tr = bodyAllView.get<const Transform>(e);
         if (tr.layer != layer) continue;
         const int bx = cell_of_metres(tr.pos.x);
         const int by = cell_of_metres(tr.pos.y);
@@ -309,13 +325,14 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                   downFace, mainPid, mainLid, 0.16f,
                                   static_cast<float>(rh & 1u) * kHalfPi))
                 ++placed;
-            if (herm && b0.sx >= 5 && b0.sy >= 5) {
+            if (b0.sx >= 5 && b0.sy >= 5) {
+                const LightId auxLid = herm
+                    ? light_row("emergency_red_plafon")
+                    : light_row("duty_lantern");
                 if (bo_try_hang_light(reg, world, layer, occupied,
                                       static_cast<int>(b0.x) + 1,
                                       static_cast<int>(b0.y) + 1, ceilZ, downFace,
-                                      PropId::BareBulb,
-                                      light_row("emergency_red_plafon"), 0.14f,
-                                      0.0f))
+                                      PropId::BareBulb, auxLid, 0.14f, 0.0f))
                     ++placed;
             }
         }
@@ -559,6 +576,11 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                           light_row("emergency_red_plafon"), 0.16f,
                                           0.0f))
                         ++placed;
+                    if (bo_try_hang_light(reg, world, layer, occupied, gx, gy, 3,
+                                          fireFace, PropId::BareBulb,
+                                          light_row("duty_lantern"), 0.16f,
+                                          0.0f))
+                        ++placed;
 
                     const int supX = alongY ? (ox + 16) : (ox + 16 + side * 5);
                     const int supY = alongY ? (oy + 16 + side * 5) : (oy + 16);
@@ -644,9 +666,15 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 };
                 for (const auto& sp : kSpokes) {
                     if (bo_try_hang_light(reg, world, layer, occupied,
+                                          ox + sp[0], oy + sp[1], 14, downFace,
+                                          PropId::FloodLamp,
+                                          light_row("sodium_depot_lamp"), 0.16f,
+                                          0.0f))
+                        ++placed;
+                    if (bo_try_hang_light(reg, world, layer, occupied,
                                           ox + sp[0], oy + sp[1], 26, downFace,
-                                          PropId::BareBulb,
-                                          light_row("bunker_cage_lamp"), 0.16f,
+                                          PropId::FloodLamp,
+                                          light_row("drl_fluorescent"), 0.16f,
                                           0.0f))
                         ++placed;
                 }
@@ -654,28 +682,33 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 static constexpr int kVaultPts[4][2] = {
                     {8, 8}, {24, 8}, {8, 24}, {24, 24},
                 };
-                for (const auto& vp : kVaultPts) {
+                for (int vi = 0; vi < 4; ++vi) {
+                    const auto& vp = kVaultPts[vi];
+                    const LightId vLid = (vi & 1) == 0
+                        ? light_row("drl_fluorescent")
+                        : light_row("flood_lamp");
                     if (bo_try_hang_light(reg, world, layer, occupied,
                                           ox + vp[0], oy + vp[1], 35, downFace,
-                                          PropId::FloodLamp,
-                                          light_row("flood_lamp"), 0.18f, 0.0f))
+                                          PropId::FloodLamp, vLid, 0.18f, 0.0f))
                         ++placed;
                 }
 
                 struct BoilerCluster {
-                    int du, dv;
+                    int du, dv, fz;
                     std::uint8_t backFace;
                     PropId pid;
                 };
-                const BoilerCluster clusters[4] = {
-                    {16 + 5, 16 + 3, anchor_face_pack(0, +1), PropId::FuelBarrel},
-                    {16 - 5, 16 - 3, anchor_face_pack(0, -1), PropId::AcidBarrel},
-                    {16 + 3, 16 + 5, anchor_face_pack(1, +1), PropId::WaterBarrel},
-                    {16 - 3, 16 - 5, anchor_face_pack(1, -1), PropId::GasCylinder},
+                const BoilerCluster clusters[6] = {
+                    {16 + 5, 16 + 3,  2, anchor_face_pack(0, +1), PropId::FuelBarrel},
+                    {16 - 5, 16 - 3,  2, anchor_face_pack(0, -1), PropId::AcidBarrel},
+                    {16 + 3, 16 + 5,  2, anchor_face_pack(1, +1), PropId::WaterBarrel},
+                    {16 - 3, 16 - 5,  2, anchor_face_pack(1, -1), PropId::GasCylinder},
+                    {     9,      9, 26, anchor_face_pack(0, +1), PropId::SupplyCrate},
+                    {    23,     23, 26, anchor_face_pack(0, -1), PropId::WoodBox},
                 };
                 for (const BoilerCluster& cl : clusters) {
                     if (bo_try_stand_prop(reg, world, layer, occupied,
-                                          bodyClear, ox + cl.du, oy + cl.dv, 2,
+                                          bodyClear, ox + cl.du, oy + cl.dv, cl.fz,
                                           upFace, cl.backFace, cl.pid,
                                           kNoInteract, kNoLight))
                         ++placed;
@@ -789,6 +822,18 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                       ox + 24, oy + 8, 2, upFace,
                                       anchor_face_pack(0, -1),
                                       PropId::FuelBarrel, kNoInteract,
+                                      kNoLight))
+                    ++placed;
+                if (bo_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                                      ox + 18, oy + 12, 2, upFace,
+                                      anchor_face_pack(0, -1),
+                                      PropId::SupplyCrate, kNoInteract,
+                                      kNoLight))
+                    ++placed;
+                if (bo_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                                      ox + 24, oy + 10, 2, upFace,
+                                      anchor_face_pack(0, -1),
+                                      PropId::WaterBarrel, kNoInteract,
                                       kNoLight))
                     ++placed;
             }
@@ -1257,7 +1302,7 @@ void boiler_build_networks(const FloorPlaceCtx& ctx) {
         if (!nb.find_anchor(grid, pos, anc, wall)) continue;
         const BoCell hint = bo_nearest_hub(gf, wall, 4, 4);
         bool ok = nb.connect_spur(topo, NetworkDomain::Power, grid, wall, hint, 256u);
-        if (!ok && auxPwr < 32u) {
+        if (!ok && auxPwr < 64u) {
             const int wv[3] = {wall.x, wall.y, wall.z};
             BoCell src{}, sw{};
             if (nb.find_source_switch(grid, gf, wv[gf.tanA], wv[gf.tanB],

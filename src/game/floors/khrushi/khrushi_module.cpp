@@ -1193,14 +1193,19 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
     std::vector<KhrushiPole> poles;
     khrushi_poles(ctx.seed, ctx.number, poles);
     const int hookZ = kKhrushiGroundCoord + ((kKhrushiPoleTopH - 1) >> 3);
-    for (const KhrushiPole& p : poles)
+    for (std::size_t pi = 0u; pi < poles.size(); ++pi) {
+        const KhrushiPole& p = poles[pi];
         if (const Entity sl = place_prop_hanging(
                 reg, world, layer, p.x + p.dx, p.y + p.dy, hookZ, downFace,
                 PropId::StreetLamp, /*dropM=*/0.2f);
             sl != entt::null) {
-            attach_prop_light(reg, sl, light_row("street_lamp"));
+            const LightId poleLid = (pi & 1u) == 0u
+                ? light_row("street_lamp")
+                : light_row("sodium_depot_lamp");
+            attach_prop_light(reg, sl, poleLid);
             ++count;
         }
+    }
 
     std::vector<KhrushiEntrance> doors;
     khrushi_entrances(ctx.seed, ctx.number, doors);
@@ -1212,7 +1217,10 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                     reg, world, layer, e.x, e.y, cz, downFace, PropId::BareBulb,
                     /*dropM=*/0.45f);
                 sb != entt::null) {
-                attach_prop_light(reg, sb, light_row("bare_bulb"));
+                const LightId stairLid = (s & 1) == 0
+                    ? light_row("drl_fluorescent")
+                    : light_row("bare_bulb");
+                attach_prop_light(reg, sb, stairLid);
                 ++count;
             }
         }
@@ -1233,7 +1241,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 reg, world, pos, anchor_from_surface(sf), PropId::BareBulb,
                 layer, 0.0f);
             eb != entt::null) {
-            attach_prop_light(reg, eb, light_row("bare_bulb"));
+            attach_prop_light(reg, eb, light_row("duty_lantern"));
             ++count;
         }
     }
@@ -1242,6 +1250,102 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
     const std::uint32_t salt = ctx.seed ^ 0x6B687275u; // 'khru'
     std::vector<std::vector<KhPlacedBox>> placedByRoom;
     placedByRoom.assign(ctx.rooms.size() + 1u, {});
+
+    const std::uint8_t upFace = anchor_face_pack(2, +1);
+    std::vector<std::uint32_t> courtUsed;
+    courtUsed.reserve(poles.size() + doors.size() * 4u);
+    for (const KhrushiPole& p : poles) {
+        courtUsed.push_back(kh_ci(p.x, p.y, kKhrushiGroundCoord));
+    }
+    auto court_busy = [&](std::uint32_t ci) -> bool {
+        return std::find(courtUsed.begin(), courtUsed.end(), ci) !=
+               courtUsed.end();
+    };
+    for (std::size_t di = 0u; di < doors.size(); ++di) {
+        const KhrushiEntrance& e = doors[di];
+        const int axis = e.dx != 0 ? 0 : 1;
+        const int dir = e.dx + e.dy;
+        const int fdx = e.dy != 0 ? 1 : 0;
+        const int fdy = e.dx != 0 ? 1 : 0;
+        const std::uint8_t wallFace = anchor_face_pack(axis, dir);
+        const int wz = kKhrushiGroundCoord;
+
+        const int wfx = wrap_macro(static_cast<int>(e.x) + fdx);
+        const int wfy = wrap_macro(static_cast<int>(e.y) + fdy);
+        const int afx = wrap_macro(wfx + e.dx);
+        const int afy = wrap_macro(wfy + e.dy);
+        const std::uint32_t afci = kh_ci(afx, afy, wz);
+        if (!court_busy(afci) && grid.mask(afx, afy, wz).empty() &&
+            surface_face_at(grid, afx, afy, kKhrushiSlabZ, upFace).columns >= 48) {
+            const SurfaceFace sfw = surface_face_at(grid, wfx, wfy, wz, wallFace);
+            if (sfw.columns >= 32) {
+                const bool board = (di & 1u) == 0u;
+                const PropId fpid =
+                    board ? PropId::NoticeBoard : PropId::ElectricalShield;
+                const float depthM = board ? 0.080f : 0.279f;
+                const float shiftZ = board ? 0.26f : 0.22f;
+                const float recess =
+                    static_cast<float>(dir > 0 ? kSubDim - 1 - sfw.layer : sfw.layer) *
+                    kVoxelSize;
+                const float slide = 0.5f * kCellSize - (0.5f * depthM + 0.02f);
+                vec3 fpos{
+                    (static_cast<float>(afx) + 0.5f) * kCellSize,
+                    (static_cast<float>(afy) + 0.5f) * kCellSize,
+                    (static_cast<float>(wz) + 0.5f) * kCellSize + shiftZ,
+                };
+                if (axis == 0) fpos.x += static_cast<float>(-dir) * (slide + recess);
+                else fpos.y += static_cast<float>(-dir) * (slide + recess);
+                const float fyaw = axis == 0 ? kKhHalfPi : 0.0f;
+                if (spawn_prop_from_id(reg, world, fpos,
+                                       anchor_from_surface(sfw), fpid, layer,
+                                       fyaw) != entt::null) {
+                    courtUsed.push_back(afci);
+                    ++count;
+                }
+            }
+        }
+
+        const int bwX = wrap_macro(static_cast<int>(e.x) + 2 * fdx);
+        const int bwY = wrap_macro(static_cast<int>(e.y) + 2 * fdy);
+        const int baX = wrap_macro(bwX + e.dx);
+        const int baY = wrap_macro(bwY + e.dy);
+        const std::uint32_t bci = kh_ci(baX, baY, wz);
+        if (!court_busy(bci) && grid.mask(baX, baY, wz).empty() &&
+            grid.mask(baX, baY, wz + 1).empty() &&
+            surface_face_at(grid, baX, baY, kKhrushiSlabZ, upFace).columns >= 56 &&
+            surface_face_at(grid, bwX, bwY, wz, wallFace).columns >= 32) {
+            if (const Entity be = place_prop_standing(
+                    reg, world, layer, baX, baY, kKhrushiSlabZ, upFace,
+                    wallFace, PropId::Bench);
+                be != entt::null) {
+                attach_prop_interact(reg, be, interact_row("bench"));
+                courtUsed.push_back(bci);
+                ++count;
+            }
+        }
+
+        if ((di & 1u) == 0u) {
+            const int uwX = wrap_macro(static_cast<int>(e.x) - 2 * fdx);
+            const int uwY = wrap_macro(static_cast<int>(e.y) - 2 * fdy);
+            const int uaX = wrap_macro(uwX + e.dx);
+            const int uaY = wrap_macro(uwY + e.dy);
+            const std::uint32_t uci = kh_ci(uaX, uaY, wz);
+            if (!court_busy(uci) && grid.mask(uaX, uaY, wz).empty() &&
+                grid.mask(uaX, uaY, wz + 1).empty() &&
+                surface_face_at(grid, uaX, uaY, kKhrushiSlabZ, upFace).columns >= 56 &&
+                surface_face_at(grid, uwX, uwY, wz, wallFace).columns >= 32) {
+                static constexpr PropId kCourtUtil[3] = {
+                    PropId::SupplyCrate, PropId::WoodBox, PropId::WaterBarrel};
+                const PropId upid = kCourtUtil[(di >> 1) % 3u];
+                if (place_prop_standing(reg, world, layer, uaX, uaY,
+                                        kKhrushiSlabZ, upFace, wallFace,
+                                        upid) != entt::null) {
+                    courtUsed.push_back(uci);
+                    ++count;
+                }
+            }
+        }
+    }
 
     KhRoomScratch scratch;
     std::vector<KhPropSpot> spots;
