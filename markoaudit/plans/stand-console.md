@@ -122,6 +122,19 @@ Tab дополняет имена строк у `prop`, `crate`, `give`, `drop`,
    и сумма `PerceiveSum`). `steer_census` в `steer_probe.h` остаётся — его читает телеметрия;
    `sight_probe.h` остаётся `suite_perceive.inl`. Линия В подтвердила: СТ4 меряет `[hod]`,
    `vedenie` ей не нужен.
+   ✓ Срез 4 (2026-12-14, 47 → 14): сняты `lut` (вместе с модулем `loot_probe` и его строкой
+   `ladder_rungs.txt`), `macro`, `carve`, `effekt`, `zamok`, `perki`, `utolenie`, `letopis`,
+   `save`/`load` и состояние `shotLetopisPrinted`, `shotPerkiBody/Level`. Замены прогнаны под
+   `--shot` на этаже 6, строки `[konsol]` все `ok`:
+   - `macro` — `--exec "wait 30; macro"` → `[macro] cal=Y0 … pop=622/0 … perks=1530`;
+   - `carve` — `--exec "wait 30; carve 1.5 65535"` → `carve: r=1.50 m, power=65535 — next tick`;
+   - `effekt` — `--exec "wait 450; effect web_root self; effect web npc"` → «Паутина: корень → себя,
+     656 мс», «Паутина → житель #285, 4200 мс»;
+   - `utolenie` — `--exec "wait 450; give boiler_water; need water 30; need pee 60; need poo 20; use
+     boiler_water; wait 600; relief"` → `use: Кипяток — requested` … `relief: requested`;
+   - `save`/`load` — `--exec "wait 30; save; wait 60; load"` → `[save] сохранено: этаж 6 … тик 32`,
+     `[load] загружено: этаж 6 … тик 32`, тело на том же месте.
+   Стражи снесённых без замены: перки — `suite_rpg.inl`, летопись — `suite_chronicle.inl`.
 2. **Снос хардкода:** `spawn_ball`, `spawn_box`, `spawn_test_ball` (замена — строки
    `props.csv` с `fall_mode=RagdollRoll`; форма `Sphere` в `render/prop_mesh.h` есть, строки
    нет), `spawn_chain`, `cut_link` (дубль `link_detach`); `tests/world_test.cpp` повторяет

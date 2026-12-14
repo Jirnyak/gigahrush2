@@ -3456,7 +3456,7 @@ x.png --frames 200 --no-crt --pitch -0.9` — тот же ком на тике 2
   тысячи), `masks` после S16.10 — единицы.
 - `--prof файл`: слоты; `[cpu-shot] wall frame median`.
 - `--lift K`: `[lift] …`, `[entry] doors+nav: supply | shields | doors | dress | nav-begin`.
-- `--action nuzhdy|letopis` (сносятся п.6 линии Б; `zrenie` и `vedenie` сняты срезом 3
+- `--action nuzhdy` (сносится п.6 линии Б; `zrenie`, `vedenie`, `letopis` сняты срезами 3–4
   2026-12-14); `perceive_bench`, `rigid_bench`, `sim_bench`.
 - `[geom]` на выходе; `[rebake] swap`, `[lightvis] … patch|FULL`;
   `[medium-stuck]`, `GIGA_MEDIUM_DBG=1`, `GIGA_SEAM_DBG=<клетка>`.

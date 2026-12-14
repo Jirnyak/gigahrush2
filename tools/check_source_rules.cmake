@@ -2057,7 +2057,7 @@ message("GIGA_TEST_COMMENTS lines=${_gct_lines}/${GIGA_TEST_COMMENT_LINES_CEILIN
 message("GIGA_COMMENTS files=${_gc_judged} generated=${_gc_gen_n} lines=${_gc_lines}/${GIGA_COMMENT_LINES_CEILING} tails=${_gc_tails}/${GIGA_COMMENT_TAILS_CEILING}")
 
 # Сценарий стенда — слова консоли в --exec, не ветка в оболочке; счёт равен потолку, на нуле — стена.
-set(GIGA_ACTIONS_CEILING 47)
+set(GIGA_ACTIONS_CEILING 14)
 set(_ga_n 0)
 file(GLOB_RECURSE _ga_files "${GIGA_ROOT}/src/*.h" "${GIGA_ROOT}/src/*.cpp" "${GIGA_ROOT}/src/*.inl")
 foreach(_f IN LISTS _ga_files)
