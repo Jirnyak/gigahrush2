@@ -1200,7 +1200,7 @@ foreach(_mw_h IN LISTS _mw_hdrs)
             list(APPEND _mw_decl "${CMAKE_MATCH_1}")
         elseif(_l MATCHES "^(inline[ \t]+)?constexpr[^=(]*[ \t*&]([A-Za-z_][A-Za-z0-9_]*)[ \t]*(\\([^)]*\\))?[ \t]*[={]")
             list(APPEND _mw_decl "${CMAKE_MATCH_2}")
-        elseif(_l MATCHES ",[ \t]*$")
+        elseif(_l MATCHES ",[ \t]*$" AND NOT _l MATCHES "{")
             continue() # предварительное объявление `struct X;` — тип живёт не здесь
         elseif(_l MATCHES "^(struct|enum class|enum|class)[ \t]+([A-Za-z_][A-Za-z0-9_]*)")
             list(APPEND _mw_decl "${CMAKE_MATCH_2}")

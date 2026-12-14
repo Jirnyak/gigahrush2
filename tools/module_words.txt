@@ -39,11 +39,13 @@ floor_mob_tier               # khrushi
 
 # --- game/interact_table.h
 interact_row                 # blame,khrushi,padic
+InteractId                   # все модули: носитель значения interact_row
 kNoInteract                  # blame,khrushi,padic
 
 # --- game/light_table.h
 kNoLight                     # blame,khrushi,padic
 light_row                    # blame,khrushi,padic
+LightId                      # все модули: носитель значения light_row
 
 # --- game/mob_kind.h
 MobKind                      # khrushi
