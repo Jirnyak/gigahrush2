@@ -369,9 +369,6 @@ int main(int argc, char** argv) {
     const char* execScript = cli.execScript;
     std::uint64_t execResumeTick = 0;
     bool shotLetopisPrinted = false;
-    bool shotNetDone = false;
-    std::uint32_t shotNetWaitTicks = 0u;
-    int exitCode = 0;
     Entity shotPerkiBody[2] = {entt::null, entt::null};
     std::uint8_t shotPerkiLevel[2] = {0, 0};
     std::uint64_t shotZhelanieXp0 = 0;
@@ -390,13 +387,9 @@ int main(int argc, char** argv) {
     const bool cliSound = cli.cliSound;
     std::uint32_t mirrorFrame = 0;
 
-    if (!cli.shotFloorWanted && shotAction == "net" && floor_catalog().claimed(6)) {
-        cli.shotFloor = 6;
-        cli.shotFloorWanted = true;
-    }
     const int startFloor =
         giga::app::resolve_start_floor(cli.shotFloorWanted, cli.shotFloor);
-    const bool autoStand = (shotPath != nullptr) || (shotAction == "net");
+    const bool autoStand = shotPath != nullptr;
 
     // прибор --shot пишет рядом с собой: в каталоге пользователя он затёр бы слот игрока и гонялся бы с другой линией
     char* const sdlPref = autoStand ? nullptr : SDL_GetPrefPath("TenevikGames", "gigahrush2");
@@ -3405,239 +3398,12 @@ int main(int argc, char** argv) {
                     }
                     fxCensusLive = fxAny;
                 }
-                if (shotAction == "net" && !shotNetDone && reg.valid(player)) {
-                    const game::NetworkField* nf = nav.network();
-                    if (nav.ready() && nf != nullptr && nf->built()) {
-                        auto count_powered_lamps = [&]() -> std::uint32_t {
-                            std::uint32_t lit = 0u;
-                            for (auto le : reg.view<const Transform, const game::PropLight,
-                                                    const game::StaticPropTag>()) {
-                                const game::PropLight& pl =
-                                    reg.get<const game::PropLight>(le);
-                                if (reg.get<const Transform>(le).layer != activeLayer ||
-                                    pl.slot >= g_lampTable.level.size())
-                                    continue;
-                                if (g_lampTable.level[pl.slot] > 0.0f) ++lit;
-                            }
-                            return lit;
-                        };
-                        const std::uint32_t sources =
-                            static_cast<std::uint32_t>(nf->sourceCount);
-                        game::lamp_levels_step(reg, activeLayer, g_lampTable, nf, simTick);
-                        const std::uint32_t lamps0 = count_powered_lamps();
-                        const bool step1 = sources > 0u && lamps0 > 0u;
-
-                        std::uint16_t testedSw = game::kNoNetworkNode;
-                        std::uint32_t lampsOff = lamps0;
-                        std::uint32_t lampsBack = 0u;
-                        bool step2 = false;
-                        bool step3 = false;
-                        for (std::size_t ni = 0; ni < nf->nodes.size(); ++ni) {
-                            const game::NetworkNode& nd = nf->nodes[ni];
-                            if (nd.domain !=
-                                    static_cast<std::uint8_t>(game::NetworkDomain::Power) ||
-                                nd.kind !=
-                                    static_cast<std::uint8_t>(game::NetworkNodeKind::Switch) ||
-                                nd.enabled == 0u)
-                                continue;
-                            const auto swId = static_cast<std::uint16_t>(ni);
-                            if (!nav.set_network_node_enabled(swId, false, simTick)) continue;
-                            game::lamp_levels_step(reg, activeLayer, g_lampTable,
-                                                   nav.network(), simTick);
-                            const std::uint32_t offCnt = count_powered_lamps();
-                            (void)nav.set_network_node_enabled(swId, true, simTick);
-                            game::lamp_levels_step(reg, activeLayer, g_lampTable,
-                                                   nav.network(), simTick);
-                            const std::uint32_t backCnt = count_powered_lamps();
-                            testedSw = swId;
-                            lampsOff = offCnt;
-                            lampsBack = backCnt;
-                            if (offCnt < lamps0 && backCnt > offCnt) {
-                                step2 = true;
-                                step3 = backCnt == lamps0;
-                                break;
-                            }
-                        }
-
-                        std::uint32_t waterCi = static_cast<std::uint32_t>(kMacroCells);
-                        const std::size_t wDomIdx =
-                            static_cast<std::size_t>(game::NetworkDomain::Water);
-                        if (nf->has_domain(game::NetworkDomain::Water)) {
-                            for (const game::NetworkRouteCell& rc : nf->routes) {
-                                if (rc.domain != static_cast<std::uint8_t>(
-                                                     game::NetworkDomain::Water) ||
-                                    rc.broken != 0u || rc.ci >= kMacroCells ||
-                                    activeWorld.masks().shielded_cell(rc.ci) ||
-                                    activeWorld.grid().masks()[rc.ci].empty() ||
-                                    nf->cellSource[wDomIdx][rc.ci] ==
-                                        game::kNoNetworkSource)
-                                    continue;
-                                waterCi = rc.ci;
-                                break;
-                            }
-                        }
-                        std::size_t nBreach = 0u;
-                        int waterPoured = 0;
-                        std::uint32_t waterBefore = 0u;
-                        std::uint32_t waterAfter = 0u;
-                        if (waterCi < kMacroCells) {
-                            int wx = 0;
-                            int wy = 0;
-                            int wz = 0;
-                            game::network_cell_coords(waterCi, wx, wy, wz);
-                            waterBefore = medium_level_at(activeWorld, waterCi) & 0xFFFFu;
-                            if (SubField<CellType>* sm =
-                                    activeWorld.subfields().find<CellType>(kSubMaterialName);
-                                sm != nullptr && sm->paged(waterCi))
-                                sm->drop_page(waterCi);
-                            activeWorld.grid().clear_cell(wx, wy, wz);
-                            medium_recount_if_present(activeWorld, waterCi);
-                            std::vector<std::uint32_t> netDirty{waterCi};
-                            geometry_changed(game::GeomWriter::Carve, activeLayer,
-                                             netDirty, 0x4E4554u);
-                            if (game::NetworkField* nfMut = nav.network_mut();
-                                nfMut != nullptr && nfMut->built()) {
-                                game::NetworkBreach bBuf[16]{};
-                                nBreach = game::network_take_breaches(*nfMut, bBuf, 16u);
-                                int budget = 128;
-                                for (std::size_t bi = 0; bi < nBreach && budget > 0; ++bi) {
-                                    const game::NetworkBreach& b = bBuf[bi];
-                                    if (b.breachMode !=
-                                            static_cast<std::uint8_t>(
-                                                game::NetworkBreachMode::Leak) ||
-                                        b.material == kCellAir || b.material >= kMatCount ||
-                                        b.atomsPerSec == 0u)
-                                        continue;
-                                    int bx = 0;
-                                    int by = 0;
-                                    int bz = 0;
-                                    game::network_cell_coords(b.ci, bx, by, bz);
-                                    const vec3 leakPos{
-                                        (static_cast<float>(bx) + 0.5f) * kCellSize,
-                                        (static_cast<float>(by) + 0.5f) * kCellSize,
-                                        (static_cast<float>(bz) + 0.5f) * kCellSize};
-                                    const int want = std::min(
-                                        static_cast<int>(b.atomsPerSec), budget);
-                                    const int poured = giga::pour_matter(
-                                        activeWorld, leakPos, b.material, want,
-                                        excretedCells);
-                                    if (poured > 0) {
-                                        waterPoured += poured;
-                                        budget -= poured;
-                                    }
-                                }
-                            }
-                            waterAfter = medium_level_at(activeWorld, waterCi) & 0xFFFFu;
-                        }
-                        const bool step4 =
-                            nBreach > 0u && waterPoured > 0 && waterAfter > waterBefore;
-                        const bool allOk = step1 && step2 && step3 && step4;
-                        std::fprintf(
-                            stderr,
-                            "[net] floor=%d sources=%u lamps=%u->%u->%u switch=%u "
-                            "water_cell=%u breaches=%zu poured=%d water_quanta=%u->%u\n",
-                            currentFloor, sources, lamps0, lampsOff, lampsBack,
-                            static_cast<unsigned>(testedSw), waterCi, nBreach,
-                            waterPoured, waterBefore, waterAfter);
-                        std::fprintf(stderr, "[net] %s\n",
-                                     allOk ? "PROOF=GREEN" : "PROOF=RED");
-                        if (!allOk) exitCode = 1;
-                        shotNetDone = true;
-                        if (!shotPath) running = false;
-                    } else if (++shotNetWaitTicks >= 1200u) {
-                        std::fprintf(stderr,
-                                     "[net] TIMEOUT floor=%d nav_ready=%d net_built=%d\n",
-                                     currentFloor, nav.ready() ? 1 : 0,
-                                     (nf != nullptr && nf->built()) ? 1 : 0);
-                        std::fprintf(stderr, "[net] PROOF=RED\n");
-                        exitCode = 1;
-                        shotNetDone = true;
-                        if (!shotPath) running = false;
-                    }
-                }
                 if (shotPath) {
                     if (shotOrbit && reg.valid(player)) {
                         auto& cam = reg.get<Controller>(player);
                         cam.yaw += 0.015f;
                     }
-                    if (shotAction == "mag" && reg.valid(player)) {
-                        static bool magForced = false;
-                        static int magLastRideLog = -1;
-                        static std::uint16_t magStamp = 7;
-                        static game::ItemId magGun = game::kInvalidItem;
-                        if (!magForced) {
-                            game::ItemId gun = game::kInvalidItem;
-                            for (const game::ItemId i : game::item_rows()) {
-                                if (const game::RangedDef* d =
-                                        game::ranged_for_item(i)) {
-                                    if (d->pellets == 1 && d->magazine >= 8 &&
-                                        d->dmg >= 20) {
-                                        gun = i;
-                                        break;
-                                    }
-                                }
-                            }
-                            if (gun == game::kInvalidItem) {
-                                std::fprintf(stderr, "[mag] FORCE FAIL no gun\n");
-                                magForced = true;
-                            } else if (const game::NpcRef* nr =
-                                           reg.try_get<game::NpcRef>(player)) {
-                                if (pool.valid(nr->id)) {
-                                    const game::RangedDef& def =
-                                        *game::ranged_for_item(gun);
-                                    game::Inventory& inv = pool.inventory(nr->id);
-                                    inv.slots[0] = game::ItemSlot{gun, 1, magStamp};
-                                    inv.slots[1] = game::ItemSlot{def.ammo, 30};
-                                    if (game::Equipped* meq = reg.try_get<game::Equipped>(player))
-                                        (void)game::equip_hand(inv, *meq, 0u, false);
-                                    game::PlayerRanged pr{};
-                                    pr.hand[0].weapon = gun;
-                                    pr.shots = 42;
-                                    pr.hits = 13;
-                                    reg.emplace_or_replace<game::PlayerRanged>(
-                                        player, pr);
-                                    magGun = gun;
-                                    magForced = true;
-                                    std::fprintf(stderr,
-                                                 "[mag] FORCE gun=%u name=%s "
-                                                 "mag=%u/%u shots=%u hits=%u\n",
-                                                 static_cast<unsigned>(game::item_bits(gun)),
-                                                 game::item_name(gun),
-                                                 static_cast<unsigned>(inv.slots[0].charge),
-                                                 static_cast<unsigned>(def.magazine),
-                                                 pr.shots, pr.hits);
-                                }
-                            }
-                        }
-                        // Log once per completed ride (and once at force with done=0).
-                        if (magForced && shotRideDone != magLastRideLog) {
-                            magLastRideLog = shotRideDone;
-                            const game::PlayerRanged* pr =
-                                reg.try_get<game::PlayerRanged>(player);
-                            unsigned mag = 0u;
-                            if (const game::NpcRef* mr = reg.try_get<game::NpcRef>(player);
-                                mr != nullptr && pool.valid(mr->id))
-                                for (const game::ItemSlot& sl : pool.inventory(mr->id).slots)
-                                    if (sl.item == magGun) mag = game::charge_of(sl);
-                            const unsigned wpn =
-                                pr ? static_cast<unsigned>(game::item_bits(pr->hand[0].weapon))
-                                   : 0u;
-                            const unsigned sh = pr ? pr->shots : 0u;
-                            const unsigned hi = pr ? pr->hits : 0u;
-                            const int ok =
-                                (pr && mag == magStamp &&
-                                 pr->hand[0].weapon == magGun &&
-                                 pr->shots == 42u &&
-                                 pr->hits == 13u)
-                                    ? 1
-                                    : 0;
-                            std::fprintf(stderr,
-                                         "[mag] RIDE done=%d has=%d mag=%u "
-                                         "weapon=%u shots=%u hits=%u ok=%d\n",
-                                         shotRideDone, pr ? 1 : 0, mag, wpn, sh,
-                                         hi, ok);
-                        }
-                    } else if (!shotActionConsumed && shotAction == "lut") {
+                    if (!shotActionConsumed && shotAction == "lut") {
                         game::loot_probe_print(4000);
                         shotActionConsumed = true;
                     } else if (!shotActionConsumed && shotAction == "macro") {
@@ -6821,33 +6587,6 @@ int main(int argc, char** argv) {
                     giga::app::telemetry_shot_pre_action_report(
                         g_prof, renderer, reg, player, input, currentFloor,
                         vrMode, audioSys.is_device_open());
-                    if (shotAction == "mag" && reg.valid(player)) {
-                        const game::PlayerRanged* pr =
-                            reg.try_get<game::PlayerRanged>(player);
-                        unsigned mag = 0u;
-                        if (const game::NpcRef* mr = reg.try_get<game::NpcRef>(player);
-                            pr != nullptr && mr != nullptr && pool.valid(mr->id))
-                            for (const game::ItemSlot& sl : pool.inventory(mr->id).slots)
-                                if (sl.item == pr->hand[0].weapon) mag = game::charge_of(sl);
-                        std::fprintf(stderr,
-                                     "[mag] FINAL has=%d mag=%u weapon=%u "
-                                     "shots=%u hits=%u rideDone=%d\n",
-                                     pr ? 1 : 0, mag,
-                                     pr ? static_cast<unsigned>(game::item_bits(
-                                              pr->hand[0].weapon))
-                                        : 0u,
-                                     pr ? pr->shots : 0u, pr ? pr->hits : 0u,
-                                     shotRideDone);
-                        if (pr && mag == 7u && pr->shots == 42u &&
-                            pr->hits == 13u)
-                            std::fprintf(stderr, "[mag] PROOF=GREEN\n");
-                        else
-                            std::fprintf(stderr, "[mag] PROOF=RED\n");
-                    }
-                    if (shotAction == "net" && !shotNetDone) {
-                        std::fprintf(stderr, "[net] PROOF=RED\n");
-                        exitCode = 1;
-                    }
                     giga::app::telemetry_shot_post_action_report(
                         renderer, propPass, bodiesCollected);
                     running = false;
@@ -6894,5 +6633,5 @@ int main(int argc, char** argv) {
     audioSys.shutdown();
     SDL_DestroyWindow(window);
     SDL_Quit();
-    return exitCode;
+    return 0;
 }

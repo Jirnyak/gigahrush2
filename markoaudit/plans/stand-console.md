@@ -50,7 +50,7 @@
 | `look <yaw> <pitch>`, `look npc\|mob\|<моб>` | запись взгляда тела с камерой; цель — ближайшее живое тело слоя | `mobs.csv` | есть (2026-12-05); нужен перед `interact` — фокус берёт цель только под прицелом |
 | `macro [sim_tick]` | `calendar_at` + `macro_collect_demographics` / `macro_format_summary` | — (`WorldCalendar`, `MacroSim`) | есть; без аргумента при подключённых `macro`+`pool` печатает полную демографию |
 | `lift_time <from> <to>` | `elevator_ride_ms` + `elevator_ride_ticks` | `floors.csv` | есть; Tab дополняет зарегистрированные этажи по обоим аргументам |
-| `net [status\|<domain>\|toggle <id>\|on <id>\|off <id>]` | `RebakeScheduler::network` / `set_network_node_enabled` | `networks.csv` | есть (2026-12-10, С-1..С-4); инспекция живых доменов (`power`/`water`/`gas`/`vent`), переключения узлов в консоли НЕТ (было записано ложно; стенд `--action net` сносится п.6) |
+| `net [status\|<domain>\|toggle <id>\|on <id>\|off <id>]` | `RebakeScheduler::network` / `set_network_node_enabled` | `networks.csv` | есть (2026-12-10, С-1..С-4); инспекция живых доменов (`power`/`water`/`gas`/`vent`), переключения узлов в консоли НЕТ (было записано ложно; стенд `--action net` снесён п.6 срезом 2, сеть судит `tests/suite_rebake.inl`) |
 
 Tab дополняет имена строк у `prop`, `crate`, `give`, `drop`, `use`, `spawn`, `equip`, `perk`, `goto`,
 `effect`, `npc`, `net`, `lift_time`.
@@ -110,6 +110,12 @@ Tab дополняет имена строк у `prop`, `crate`, `give`, `drop`,
    - `grenade` — `--exec "wait 30; give grenade 3; look 0 -1.5; grenade"` → `[konsol] … grenade`,
      `[взрыв]`, `[carve] COMBAT removed=480 r=1.75`; здоровье владельца видно в HUD (слова консоли
      для здоровья нет), урон владельцу своей гранатой стережёт `game_test`.
+   ✓ Срез 2 (2026-12-14, 56 → 50): сняты `net` (блок перед `if (shotPath)`, этаж 6 и `autoStand`
+   без `--shot`, `PROOF` в конце кадра), `mag` (голова цепочки и `FINAL`) и `exitCode` — `main`
+   возвращает 0. Последний прогон перед сносом: `[net] floor=6 sources=12 lamps=883->610->883 switch=1
+   breaches=3 poured=20 water_quanta=0->14 PROOF=GREEN`; `[mag] RIDE done=1 mag=7 shots=42 hits=13
+   PROOF=GREEN`. Стражи: сеть — `suite_rebake.inl` (`network_system_end_to_end`), магазин и счёт
+   выстрелов после поездки — `game_test` (FOR1).
 2. **Снос хардкода:** `spawn_ball`, `spawn_box`, `spawn_test_ball` (замена — строки
    `props.csv` с `fall_mode=RagdollRoll`; форма `Sphere` в `render/prop_mesh.h` есть, строки
    нет), `spawn_chain`, `cut_link` (дубль `link_detach`); `tests/world_test.cpp` повторяет
