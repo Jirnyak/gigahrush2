@@ -42,7 +42,7 @@ bool parse_finite_float_arg(const char* s, float& out) {
 
 } // namespace
 
-CliOptions parse_cli_args(int argc, char** argv, std::string& outAction) {
+CliOptions parse_cli_args(int argc, char** argv) {
     CliOptions o{};
     for (int i = 1; i < argc; ++i) {
         const std::string_view a = argv[i] ? std::string_view(argv[i]) : std::string_view{};
@@ -122,8 +122,6 @@ CliOptions parse_cli_args(int argc, char** argv, std::string& outAction) {
             }
         } else if (a == "--orbit") {
             o.shotOrbit = true;
-        } else if (a == "--action" && i + 1 < argc) {
-            outAction = argv[++i];
         } else if (a == "--exec" && i + 1 < argc) {
             o.execScript = argv[++i];
         } else if ((a == "--save-dir" || a == "--pref-dir") && i + 1 < argc) {

@@ -39,7 +39,7 @@ struct CliOptions {
     bool cliSound = false;
 };
 
-CliOptions parse_cli_args(int argc, char** argv, std::string& outAction);
+CliOptions parse_cli_args(int argc, char** argv);
 
 void redirect_prof_log(const CliOptions& cli, const AppPaths& paths,
                        bool& profOn, const char* buildDate,

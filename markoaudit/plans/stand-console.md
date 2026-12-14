@@ -145,6 +145,10 @@ Tab дополняет имена строк у `prop`, `crate`, `give`, `drop`,
    Сирена). Логика цикла желаний — `suite_macrosim.inl`. После сноса `nuzhdy` у `place_pick`
    (`place.h`) вызова в игре нет — игра зовёт `place_pick_impl`, обёртку держит только
    `suite_place.inl`; передано линии В.
+   ✓ Срез 6 (2026-12-14, 7 → 0 — стена): снята `atomy` (перепись атомов условий, три стенда,
+   −343 строки), объявления `shotAction`/`shotActionConsumed` и разбор флага `--action` в
+   `app_cli`. `GIGA_ACTIONS_CEILING 0`: любое упоминание `shotAction` или `"--action"` в `src/` —
+   красный. **П.1 закрыт.**
 2. **Снос хардкода:** `spawn_ball`, `spawn_box`, `spawn_test_ball` (замена — строки
    `props.csv` с `fall_mode=RagdollRoll`; форма `Sphere` в `render/prop_mesh.h` есть, строки
    нет), `spawn_chain`, `cut_link` (дубль `link_detach`); `tests/world_test.cpp` повторяет
