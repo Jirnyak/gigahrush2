@@ -10,7 +10,7 @@ const std::array<PropDef, kPropCount> kPropTable = {{
     // [1] electrical_shield
     PropDef{ 25000, 0, 0, 0, 33, 0, 577, 279, 918, 10, 0 },
     // [2] bare_bulb
-    PropDef{ 300, 0, 0, 2, 17, 0, 118, 119, 220, 4, 0 },
+    PropDef{ 300, 0, 0, 2, 17, 0, 118, 118, 201, 4, 0 },
     // [3] flood_lamp
     PropDef{ 6000, 0, 0, 2, 33, 0, 500, 216, 249, 12, 0 },
     // [4] padic_stair_bulb
@@ -22,7 +22,7 @@ const std::array<PropDef, kPropCount> kPropTable = {{
     // [7] toilet_pan
     PropDef{ 35000, 0, 0, 0, 31, 0, 400, 520, 720, 36, 0 },
     // [8] bed_cot
-    PropDef{ 40000, 0, 0, 0, 33, 0, 1900, 846, 824, 5, 0 },
+    PropDef{ 40000, 0, 0, 0, 33, 0, 1898, 860, 905, 5, 0 },
     // [9] supply_crate
     PropDef{ 30000, 0, 0, 0, 29, 0, 1080, 1080, 880, 34, 0 },
     // [10] grenade
@@ -40,19 +40,19 @@ const std::array<PropDef, kPropCount> kPropTable = {{
     // [16] lathe
     PropDef{ 300000, 0, 0, 0, 15, 0, 1400, 800, 1300, 255, 0 },
     // [17] lab_bench
-    PropDef{ 90000, 0, 0, 0, 29, 0, 1600, 746, 880, 22, 0 },
+    PropDef{ 90000, 0, 0, 0, 29, 0, 1600, 750, 880, 22, 0 },
     // [18] sofa
-    PropDef{ 60000, 0, 0, 0, 30, 0, 1808, 818, 709, 32, 0 },
+    PropDef{ 60000, 0, 0, 0, 30, 0, 1811, 817, 712, 32, 0 },
     // [19] sink
     PropDef{ 20000, 0, 0, 0, 31, 0, 550, 450, 850, 31, 0 },
     // [20] acid_barrel
-    PropDef{ 276000, 256000, 0, 1, 32, 23, 611, 605, 887, 0, 0 },
+    PropDef{ 276000, 256000, 0, 1, 32, 23, 485, 481, 880, 0, 0 },
     // [21] blood_blob
     PropDef{ 40000, 30000, 3, 2, 37, 25, 500, 500, 450, 255, 0 },
     // [22] ak47
-    PropDef{ 4300, 0, 0, 1, 15, 0, 886, 75, 329, 2, 0 },
+    PropDef{ 4300, 0, 0, 1, 15, 0, 889, 83, 330, 2, 0 },
     // [23] makarov
-    PropDef{ 730, 0, 0, 1, 15, 0, 183, 30, 109, 25, 0 },
+    PropDef{ 730, 0, 0, 1, 15, 0, 183, 31, 109, 25, 0 },
     // [24] flashlight
     PropDef{ 350, 0, 0, 1, 33, 0, 189, 83, 45, 11, 0 },
     // [25] knife
@@ -90,7 +90,7 @@ const std::array<PropDef, kPropCount> kPropTable = {{
     // [41] toxic_canister
     PropDef{ 12000, 1500, 0, 1, 15, 18, 273, 270, 650, 37, 0 },
     // [42] water_barrel
-    PropDef{ 210000, 200000, 0, 1, 33, 3, 485, 488, 880, 38, 0 },
+    PropDef{ 210000, 200000, 0, 1, 33, 3, 593, 582, 867, 38, 0 },
     // [43] steel_ball
     PropDef{ 96000, 0, 4, 1, 15, 0, 700, 700, 700, 255, 0 },
     // [44] wood_box
@@ -102,7 +102,7 @@ const std::array<PropDef, kPropCount> kPropTable = {{
     // [47] bench
     PropDef{ 32000, 0, 0, 0, 29, 0, 1500, 520, 850, 6, 0 },
     // [48] medicine_cabinet
-    PropDef{ 18000, 0, 0, 0, 33, 0, 550, 159, 450, 26, 0 },
+    PropDef{ 18000, 0, 0, 0, 33, 0, 550, 159, 449, 26, 0 },
     // [49] water_valve
     PropDef{ 8000, 0, 0, 0, 15, 0, 177, 177, 180, 39, 0 },
     // [50] notice_board

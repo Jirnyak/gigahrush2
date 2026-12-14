@@ -31,7 +31,7 @@ PROPS_CSV = os.path.join(REPO, "data", "props.csv")
 PROVENANCE_CSV = os.path.join(PROPS_DIR, "PROVENANCE.csv")
 PROVENANCE_COLS = [
     "id", "source", "asset_id", "url", "license",
-    "author", "tris", "atlas_px", "glb_sha256", "atlas_sha256",
+    "author", "tris", "atlas_px", "glb_sha256", "atlas_sha256", "ingest_args",
 ]
 
 GL_BYTE = 5120
@@ -455,7 +455,11 @@ def _qem_pass(pos, uv, faces, target_tris, strict_seams=True):
                 sek = (sa, sb) if sa < sb else (sb, sa)
                 sp_edge_faces.setdefault(sek, []).append(fi)
 
-    sp_is_seam = [len(vs) > 1 for vs in sp_to_vs]
+    # True UV seam only: two vertices at the same 3D pos with different normals but same UV are NOT a UV seam.
+    sp_is_seam = [
+        len(vs) > 1 and float(np.max(np.ptp(uv[vs], axis=0))) > 1e-3
+        for vs in sp_to_vs
+    ]
     sp_is_boundary = [False] * n_sp
 
     Q = np.zeros((n_sp, 4, 4), dtype=np.float64)
@@ -478,8 +482,8 @@ def _qem_pass(pos, uv, faces, target_tris, strict_seams=True):
             continue
         p0 = pos[f[0]]
         nrm = face_normals[fi]
-        # Damp area weight so thin barrels/handles/knobs are not starved relative to large walls.
-        w = (areas[fi] ** 0.35) * (mean_area ** 0.65)
+        # Dimensionally consistent Garland-Heckbert area weight (m^2), matching Kb/Kc scale.
+        w = max(areas[fi], mean_area * 0.05)
         plane = np.array([nrm[0], nrm[1], nrm[2], -float(np.dot(nrm, p0))], dtype=np.float64)
         Kp = np.outer(plane, plane) * w
         for v in f:
@@ -499,18 +503,20 @@ def _qem_pass(pos, uv, faces, target_tris, strict_seams=True):
             if bln > 1e-9:
                 bn /= bln
                 plane = np.array([bn[0], bn[1], bn[2], -float(np.dot(bn, sp_pos[sa]))])
-                Kb = np.outer(plane, plane) * (elen * scale_ref * 2.0)
+                Kb = np.outer(plane, plane) * (elen * scale_ref * 4.0)
                 Q[sa] += Kb
                 Q[sb] += Kb
         else:
             dot_n = float(np.dot(face_normals[fis[0]], face_normals[fis[1]]))
-            if dot_n < 0.75:
+            if dot_n < 0.90:
                 bn = np.cross(ed, face_normals[fis[0]] + face_normals[fis[1]])
                 bln = np.linalg.norm(bn)
                 if bln > 1e-9:
                     bn /= bln
                     plane = np.array([bn[0], bn[1], bn[2], -float(np.dot(bn, sp_pos[sa]))])
-                    Kc = np.outer(plane, plane) * (elen * scale_ref * (1.0 - dot_n) * 0.5)
+                    # Protect >=75-deg end-caps/steps so muzzle brakes never retract from barrels without starving smooth barrels.
+                    c_mult = 4.0 if dot_n < 0.25 else 0.6
+                    Kc = np.outer(plane, plane) * (elen * scale_ref * (1.0 - dot_n) * c_mult)
                     Q[sa] += Kc
                     Q[sb] += Kc
 
@@ -526,6 +532,21 @@ def _qem_pass(pos, uv, faces, target_tris, strict_seams=True):
             return None
         shared = sp_faces[s1] & sp_faces[s2]
         if not shared:
+            return None
+        # Forbid collapsing an interior edge bridging two separate open boundary rims
+        # (e.g. front & back rims of an open rifle barrel), which would shorten/detach tubes.
+        if sp_is_boundary[s1] and sp_is_boundary[s2] and len(shared) == 2:
+            return None
+        # Hoppe Link Condition: N(s1) & N(s2) must equal the vertices opposite (s1,s2) in `shared`.
+        # Prevents pinching narrow tubular necks (like AK-47 barrel->muzzle brake) into disconnected islands.
+        n1_set = {sp_of_v[v] for fi in sp_faces[s1] for v in face_list[fi]}
+        n1_set.discard(s1)
+        n1_set.discard(s2)
+        n2_set = {sp_of_v[v] for fi in sp_faces[s2] for v in face_list[fi]}
+        n2_set.discard(s1)
+        n2_set.discard(s2)
+        opp_set = {sp_of_v[v] for fi in shared for v in face_list[fi]} - {s1, s2}
+        if (n1_set & n2_set) != opp_set:
             return None
         v2_live = [v for v in sp_to_vs[s2] if v_faces[v]]
         if not v2_live:
@@ -553,16 +574,23 @@ def _qem_pass(pos, uv, faces, target_tris, strict_seams=True):
 
         Qsum = Q[s1] + Q[s2]
         edge_len2 = float(np.sum((cur_pos[s2] - cur_pos[s1]) ** 2))
-        len_pen = edge_len2 * (scale_ref ** 2) * 1e-3
+        # Tiny tie-breaker only for coplanar zero-error edges; must never outweigh curved barrel QEM error.
+        len_pen = edge_len2 * (scale_ref ** 2) * 1e-7
 
         if not seam1 and not seam2:
             p_mid = 0.5 * (cur_pos[s1] + cur_pos[s2])
             cands = [(p_mid, 0.5), (cur_pos[s2], 1.0), (cur_pos[s1], 0.0)]
             A = Qsum[:3, :3]
-            if abs(np.linalg.det(A)) > 1e-12:
+            b = Qsum[:3, 3]
+            tr = float(np.trace(A))
+            if tr > 1e-14:
                 try:
-                    p_opt = -np.linalg.solve(A, Qsum[:3, 3])
-                    if np.linalg.norm(p_opt - p_mid) <= 1.5 * math.sqrt(max(edge_len2, 1e-12)) + 1e-4:
+                    # Tikhonov-regularized solve handles rank-2 cylindrical quadrics (det(A)==0)
+                    # without imploding barrels/tubes inward via p_mid.
+                    A_reg = A + np.eye(3, dtype=np.float64) * (tr * 1e-5)
+                    dp = -np.linalg.solve(A_reg, A @ p_mid + b)
+                    p_opt = p_mid + dp
+                    if np.linalg.norm(p_opt - p_mid) <= 1.2 * math.sqrt(max(edge_len2, 1e-12)) + 1e-4:
                         d_vec = cur_pos[s2] - cur_pos[s1]
                         d2 = float(np.dot(d_vec, d_vec))
                         t_opt = float(np.clip(np.dot(p_opt - cur_pos[s1], d_vec) / d2, 0.0, 1.0)) if d2 > 1e-14 else 0.5
@@ -625,7 +653,7 @@ def _qem_pass(pos, uv, faces, target_tris, strict_seams=True):
                 flip = True
                 break
             nn = cr / ln
-            if float(np.dot(nn, face_normals[fi])) <= 0.12:
+            if float(np.dot(nn, face_normals[fi])) <= 0.45:
                 flip = True
                 break
             new_fn[fi] = nn
@@ -835,13 +863,99 @@ def update_provenance(row_dict):
     if os.path.isfile(PROVENANCE_CSV):
         with open(PROVENANCE_CSV, "r", encoding="utf-8", newline="") as fh:
             rows = list(csv.DictReader(fh))
-    by_id = {r["id"]: r for r in rows if r.get("id")}
-    by_id[row_dict["id"]] = row_dict
+    by_id = {}
+    for r in rows:
+        if r.get("id"):
+            clean = {k: r.get(k, "") for k in PROVENANCE_COLS}
+            by_id[r["id"]] = clean
+    by_id[row_dict["id"]] = {k: row_dict.get(k, "") for k in PROVENANCE_COLS}
     ordered = [by_id[k] for k in sorted(by_id)]
     with open(PROVENANCE_CSV, "w", encoding="utf-8", newline="\n") as fh:
         w = csv.DictWriter(fh, fieldnames=PROVENANCE_COLS, lineterminator="\n")
         w.writeheader()
         w.writerows(ordered)
+
+
+def simplify_dense_wire_slabs(pos, uv, faces, tri_threshold=15000):
+    """Replace ultra-dense thin wire-spring subcomponents (>15k tris) with a clean steel deck box."""
+    q = [tuple(np.round(v * 500.0).astype(np.int64)) for v in pos]
+    qmap, sv = {}, []
+    for k in q:
+        if k not in qmap:
+            qmap[k] = len(qmap)
+        sv.append(qmap[k])
+    par = list(range(len(qmap)))
+
+    def find(x):
+        while par[x] != x:
+            par[x] = par[par[x]]
+            x = par[x]
+        return x
+
+    for f in faces:
+        a, b, c = find(sv[f[0]]), find(sv[f[1]]), find(sv[f[2]])
+        par[b] = a
+        par[c] = a
+
+    comps = {}
+    for fi, f in enumerate(faces):
+        comps.setdefault(find(sv[f[0]]), []).append(fi)
+
+    drop_faces = set()
+    slabs = []
+    for r, fis in comps.items():
+        if len(fis) < tri_threshold:
+            continue
+        vs = np.unique(faces[fis].ravel())
+        lo = pos[vs].min(axis=0)
+        hi = pos[vs].max(axis=0)
+        span = hi - lo
+        if span[1] < 0.08 * max(span[0], span[2], 1e-4):
+            drop_faces.update(fis)
+            slabs.append((lo, hi))
+
+    if not drop_faces:
+        return pos, uv, faces
+
+    keep_mask = np.ones(len(faces), dtype=bool)
+    keep_mask[list(drop_faces)] = False
+    kept = faces[keep_mask]
+    used = np.unique(kept.ravel())
+    remap = np.empty(len(pos), dtype=np.int64)
+    remap[used] = np.arange(len(used), dtype=np.int64)
+    new_pos = [pos[used]]
+    new_uv = [uv[used]]
+    new_faces = [remap[kept]]
+    v_off = len(used)
+
+    # Reserve UV rectangle [0.02..0.48, 0.52..0.98] for the metal spring-mesh deck.
+    u0, u1, v0, v1 = 0.03, 0.47, 0.53, 0.97
+    for lo, hi in slabs:
+        x0, y0, z0 = lo
+        x1, y1, z1 = hi
+        # Build a clean thin rectangular prism (12 triangles, outward normals) for the steel spring deck.
+        box_p = np.array([
+            [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1],  # top (+Y)
+            [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1],  # bottom (-Y)
+        ], dtype=np.float64)
+        box_uv = np.array([
+            [u0, v0], [u1, v0], [u1, v1], [u0, v1],
+            [u0, v0], [u1, v0], [u1, v1], [u0, v1],
+        ], dtype=np.float64)
+        box_f = np.array([
+            [0, 3, 2], [0, 2, 1],  # top (+Y)
+            [4, 5, 6], [4, 6, 7],  # bottom (-Y)
+            [0, 1, 5], [0, 5, 4],  # -Z
+            [2, 3, 7], [2, 7, 6],  # +Z
+            [0, 4, 7], [0, 7, 3],  # -X
+            [1, 2, 6], [1, 6, 5],  # +X
+        ], dtype=np.int64) + v_off
+        new_pos.append(box_p)
+        new_uv.append(box_uv)
+        new_faces.append(box_f)
+        v_off += len(box_p)
+
+    return np.vstack(new_pos), np.vstack(new_uv), np.vstack(new_faces)
 
 
 def _sample_base_colors(uv, faces, atlas_rgb):
@@ -996,8 +1110,157 @@ def _fbm_noise_3d(pos, seed=1):
     return np.clip(acc, -1.0, 1.0)
 
 
+def detail_atlas_inplace(preset, pos, nrm, uv, faces, atlas_rgba):
+    """Apply deterministic Soviet material/stencil refinement while preserving source UVs."""
+    from PIL import ImageDraw, ImageFont
+
+    base_rgb = atlas_rgba[..., :3].astype(np.float64).copy()
+    sz = ATLAS_SIZE
+    rng = np.random.default_rng(1984)
+
+    if preset == "medicine_cabinet":
+        # Work at 4x (1024x1024) for crisp Cyrillic & red cross, then LANCZOS downsample to 256.
+        up = Image.fromarray(atlas_rgba[..., :3], mode="RGB").resize((1024, 1024), Image.Resampling.LANCZOS)
+        arr = np.asarray(up, dtype=np.uint8).copy()
+        # 1. Cleanly paint out English "FIRST AID" region (u in [0.185..0.265], v in [0.62..0.88])
+        #    by cloning clean weathered dark-green lid enamel from above the text on the same lid.
+        x0, x1 = int(0.185 * 1024), int(0.268 * 1024)
+        y0, y1 = int(0.615 * 1024), int(0.885 * 1024)
+        src_patch = arr[int(0.54 * 1024):int(0.61 * 1024), int(0.05 * 1024):int(0.24 * 1024)]
+        ph, pw = src_patch.shape[:2]
+        for yy in range(y0, y1):
+            sy = (yy - y0) % ph
+            for xx in range(x0, x1):
+                sx = (xx - x0) % pw
+                arr[yy, xx] = src_patch[sy, sx]
+        # 2. Replace green cross on white circle (center u=0.111, v=0.752) with weathered Soviet Red Cross.
+        im = Image.fromarray(arr, mode="RGB")
+        draw = ImageDraw.Draw(im)
+        cx, cy = int(0.112 * 1024), int(0.752 * 1024)
+        rad = int(0.064 * 1024)
+        draw.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], fill=(214, 210, 196))
+        arm_l = int(0.044 * 1024)
+        arm_w = int(0.015 * 1024)
+        red = (178, 34, 28)
+        draw.rectangle([cx - arm_w, cy - arm_l, cx + arm_w, cy + arm_l], fill=red)
+        draw.rectangle([cx - arm_l, cy - arm_w, cx + arm_l, cy + arm_w], fill=red)
+        # 3. Render Cyrillic "АПТЕЧКА" rotated 90 deg CCW (reads upright on wall cabinet: top toward u=0).
+        font_path = os.path.join(REPO, "assets", "fonts", "JetBrainsMono-Regular.ttf")
+        font = ImageFont.truetype(font_path, 46) if os.path.isfile(font_path) else ImageFont.load_default()
+        txt_img = Image.new("RGBA", (320, 72), (0, 0, 0, 0))
+        td = ImageDraw.Draw(txt_img)
+        text = "АПТЕЧКА"
+        bbox = td.textbbox((0, 0), text, font=font)
+        tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+        tx = (320 - tw) // 2 - bbox[0]
+        ty = (72 - th) // 2 - bbox[1]
+        # Bold stencil effect via 1px multi-strike
+        for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):
+            td.text((tx + dx, ty + dy), text, fill=(218, 214, 200, 238), font=font)
+        # Transpose (x->+v right on cabinet face, y->+u down on cabinet face) so text reads L->R upright.
+        rot = txt_img.transpose(Image.Transpose.TRANSPOSE)
+        px_x = int(0.224 * 1024) - rot.width // 2
+        px_y = int(0.752 * 1024) - rot.height // 2
+        im.paste(rot, (px_x, px_y), rot)
+        # Subtle paint weathering over the newly stamped emblem & text
+        out_arr = np.asarray(im, dtype=np.float64)
+        scuff = rng.normal(0.0, 6.0, size=(1024, 1024, 1))
+        lid_m = np.zeros((1024, 1024), dtype=bool)
+        lid_m[int(0.53 * 1024):int(0.96 * 1024), int(0.02 * 1024):int(0.29 * 1024)] = True
+        out_arr = np.where(lid_m[..., None], np.clip(out_arr + scuff, 8.0, 245.0), out_arr)
+        down = Image.fromarray(out_arr.astype(np.uint8), mode="RGB").resize((sz, sz), Image.Resampling.LANCZOS)
+        final_rgba = np.zeros((sz, sz, 4), dtype=np.uint8)
+        final_rgba[..., :3] = np.asarray(down, dtype=np.uint8)
+        final_rgba[..., 3] = 0
+        return pos, nrm, uv, faces, final_rgba
+
+    if preset == "makarov":
+        # Tone down oversaturated Poly Haven royal-blue metal islands to Soviet blued gunmetal,
+        # and shift brown grip panels toward classic Soviet Bakelite dark maroon-brown.
+        r, g, b = base_rgb[..., 0], base_rgb[..., 1], base_rgb[..., 2]
+        is_blue = (b > r + 24.0) & (b > g + 16.0)
+        luma = 0.299 * r + 0.587 * g + 0.114 * b
+        gunmetal = np.stack([luma * 0.78 + 14.0, luma * 0.82 + 16.0, luma * 0.88 + 20.0], axis=-1)
+        out = np.where(is_blue[..., None], gunmetal, base_rgb)
+        is_wood = (r > b + 20.0) & (r > g + 8.0) & (r < 170.0)
+        bakelite = np.stack([out[..., 0] * 1.08 + 10.0, out[..., 1] * 0.72, out[..., 2] * 0.68], axis=-1)
+        out = np.where(is_wood[..., None], bakelite, out)
+        # Slightly brighten very dark crevices so silhouette reads cleanly in FPS view.
+        out = np.clip(255.0 * np.power(np.clip(out / 255.0, 0.0, 1.0), 0.88), 12.0, 245.0)
+        final_rgba = np.zeros((sz, sz, 4), dtype=np.uint8)
+        final_rgba[..., :3] = out.astype(np.uint8)
+        final_rgba[..., 3] = 0
+        return pos, nrm, uv, faces, final_rgba
+
+    if preset == "acid_barrel":
+        # 3D-aware Soviet HDPE chemical drum detailing on Barrel_02 existing UVs.
+        f_cols = _sample_base_colors(uv, faces, atlas_rgba[..., :3])
+        f_cid = np.zeros(len(faces), dtype=np.int64)
+        g_pos, g_nrm, g_base, _, covered = _rasterize_gbuffer(pos, nrm, uv, faces, f_cols, f_cid)
+        lo, hi = pos.min(axis=0), pos.max(axis=0)
+        pn = (g_pos - lo) / np.maximum(hi - lo, 1e-5)
+        n1 = _fbm_noise_3d(pn * 1.8, seed=313)
+        n2 = _fbm_noise_3d(pn * 4.5, seed=419)
+        grain = rng.normal(0.0, 3.0, size=(sz, sz, 1))
+        # Distinguish black clamp lid/rim from blue plastic drum body in source Barrel_02 texture.
+        r, g, b = base_rgb[..., 0], base_rgb[..., 1], base_rgb[..., 2]
+        is_body = (b > r + 18.0) & (b > 55.0)
+        # Dark Soviet industrial chemical HDPE plastic (olive-charcoal polymer, distinct from blue/steel water barrel).
+        hdpe = np.array([56.0, 74.0, 52.0]) + n1[..., None] * 11.0 + n2[..., None] * 6.0
+        # Worn yellow-ochre chemical hazard band with diagonal black warning chevrons around mid-height.
+        theta = np.arctan2(g_pos[..., 0], g_pos[..., 2])
+        in_band = (pn[..., 1] > 0.40) & (pn[..., 1] < 0.58) & (np.abs(g_nrm[..., 1]) < 0.5)
+        chevron = np.sin(theta * 8.0 + pn[..., 1] * 34.0) > 0.05
+        scuff = n2 > 0.42
+        yel = np.array([196.0, 168.0, 42.0]) + n1[..., None] * 14.0
+        blk = np.array([30.0, 32.0, 28.0]) + n2[..., None] * 6.0
+        band_col = np.where(chevron[..., None], yel, blk)
+        body_col = np.where((in_band & (~scuff))[..., None], band_col, hdpe)
+        # Corrosive acid-green drip streaks descending from top bung rim.
+        drip_wave = np.sin(theta * 5.0 + n1 * 2.5)
+        drip = (pn[..., 1] > 0.62) & (pn[..., 1] < 0.94) & (drip_wave > 0.52) & (n2 > -0.1)
+        acid_stain = np.array([118.0, 168.0, 46.0]) + n1[..., None] * 14.0
+        body_col = np.where(drip[..., None], body_col * 0.45 + acid_stain * 0.55, body_col)
+        # Molded dark industrial lid & clamp ring.
+        lid_col = np.clip(base_rgb * 0.95 + n1[..., None] * 8.0 + 14.0, 18.0, 180.0)
+        out = np.where((is_body & covered)[..., None], body_col, np.where(is_body[..., None], hdpe, lid_col))
+        out = np.clip(out + grain, 10.0, 245.0).astype(np.uint8)
+        final_rgba = np.zeros((sz, sz, 4), dtype=np.uint8)
+        final_rgba[..., :3] = out
+        final_rgba[..., 3] = 0
+        return pos, nrm, uv, faces, final_rgba
+
+    if preset == "bed_cot":
+        # Lift rusty hospital iron frame slightly so steel tubing reads clearly, and paint a
+        # Soviet galvanized diamond wire spring mesh ("панцирная сетка") in the reserved deck UV tile.
+        out = np.clip(255.0 * np.power(np.clip(base_rgb / 255.0, 0.0, 1.0), 0.72), 18.0, 235.0)
+        # Shift warm brown wood-like rust slightly cooler toward chipped hospital grey-olive iron + rust.
+        luma = 0.299 * out[..., 0] + 0.587 * out[..., 1] + 0.114 * out[..., 2]
+        iron = np.stack([luma * 0.90 + 10.0, luma * 0.96 + 12.0, luma * 0.94 + 12.0], axis=-1)
+        out = out * 0.35 + iron * 0.65
+        # Paint galvanized steel spring-mesh lattice in UV [0.02..0.48, 0.52..0.98] (pixels x=[5..123], y=[133..251]).
+        yy, xx = np.mgrid[0:sz, 0:sz]
+        in_deck = (xx >= 4) & (xx <= 124) & (yy >= 132) & (yy <= 252)
+        d1 = np.abs(((xx + yy) % 10) - 5)
+        d2 = np.abs(((xx - yy) % 10) - 5)
+        wire = (d1 <= 1) | (d2 <= 1)
+        noise = rng.normal(0.0, 8.0, size=(sz, sz, 1))
+        wire_col = np.array([148.0, 154.0, 150.0]) + noise
+        gap_col = np.array([46.0, 50.0, 48.0]) + noise * 0.5
+        deck_col = np.where(wire[..., None], wire_col, gap_col)
+        out = np.where(in_deck[..., None], deck_col, out)
+        final_rgba = np.zeros((sz, sz, 4), dtype=np.uint8)
+        final_rgba[..., :3] = np.clip(out, 10.0, 245.0).astype(np.uint8)
+        final_rgba[..., 3] = 0
+        return pos, nrm, uv, faces, final_rgba
+
+    raise RuntimeError(f"Unknown inplace detail preset: {preset}")
+
+
 def detail_atlas_and_uv(preset, pos, nrm, uv, faces, atlas_rgba):
     """Generate Soviet material wear and clean non-overlapping UVs for flat/monochrome props."""
+    if preset in ("medicine_cabinet", "makarov", "acid_barrel", "bed_cot"):
+        return detail_atlas_inplace(preset, pos, nrm, uv, faces, atlas_rgba)
     base_rgb = atlas_rgba[..., :3]
     f_colors = _sample_base_colors(uv, faces, base_rgb)
     cyl_cids = (0,) if preset in ("grenade", "foam_grenade_6p10") else ()
@@ -1165,6 +1428,9 @@ def ingest_one(args):
     elif args.origin == "bottom":
         pos = pos - np.array([0.5 * (lo[0] + hi[0]), lo[1], 0.5 * (lo[2] + hi[2])], dtype=np.float64)
 
+    if args.simplify_wire_slab:
+        pos, uv, faces = simplify_dense_wire_slabs(pos, uv, faces)
+
     raw_tris = len(faces)
     if args.max_tris > 0 and raw_tris > args.max_tris:
         pos, uv, faces = decimate_qem(pos, uv, faces, args.max_tris)
@@ -1180,6 +1446,12 @@ def ingest_one(args):
         lo = pos.min(axis=0)
         hi = pos.max(axis=0)
         pos = pos - 0.5 * (lo + hi)
+
+    if abs(args.atlas_gamma - 1.0) > 1e-4:
+        rgb_f = np.clip(atlas_rgba[..., :3].astype(np.float64) / 255.0, 0.0, 1.0)
+        atlas_rgba = atlas_rgba.copy()
+        atlas_rgba[..., :3] = np.clip(np.round(255.0 * np.power(rgb_f, args.atlas_gamma)), 0.0, 255.0).astype(np.uint8)
+        atlas_rgba[..., 3] = 0
 
     if args.detail_atlas:
         pos, nrm, uv, faces, atlas_rgba = detail_atlas_and_uv(
@@ -1213,6 +1485,37 @@ def ingest_one(args):
     lic = args.license or meta.get("license", "CC0-1.0")
     author = args.author or meta.get("author", "Poly Haven")
 
+    ingest_parts = []
+    if args.rx:
+        ingest_parts.append(f"--rx {args.rx:g}")
+    if args.ry:
+        ingest_parts.append(f"--ry {args.ry:g}")
+    if args.rz:
+        ingest_parts.append(f"--rz {args.rz:g}")
+    if args.fit_box:
+        ingest_parts.append(f"--fit-box {args.fit_box}")
+        if args.uniform_fit:
+            ingest_parts.append("--uniform-fit")
+    elif args.scale != 1.0:
+        ingest_parts.append(f"--scale {args.scale:g}")
+    if args.pivot_frac:
+        ingest_parts.append(f"--pivot-frac {args.pivot_frac}")
+    elif args.origin != "center":
+        ingest_parts.append(f"--origin {args.origin}")
+    if args.simplify_wire_slab:
+        ingest_parts.append("--simplify-wire-slab")
+    ingest_parts.append(f"--max-tris {args.max_tris}")
+    if abs(args.crease_deg - 45.0) > 1e-4:
+        ingest_parts.append(f"--crease-deg {args.crease_deg:g}")
+    for nd in args.include_node or ():
+        ingest_parts.append(f"--include-node {nd}")
+    for sp in args.socket or ():
+        ingest_parts.append(f"--socket {sp}")
+    if abs(args.atlas_gamma - 1.0) > 1e-4:
+        ingest_parts.append(f"--atlas-gamma {args.atlas_gamma:g}")
+    if args.detail_atlas:
+        ingest_parts.append(f"--detail-atlas {args.detail_atlas}")
+
     prov = {
         "id": prop_id,
         "source": source,
@@ -1224,6 +1527,7 @@ def ingest_one(args):
         "atlas_px": f"{ATLAS_SIZE}x{ATLAS_SIZE}",
         "glb_sha256": sha256_file(glb_out),
         "atlas_sha256": sha256_file(atlas_out),
+        "ingest_args": " ".join(ingest_parts),
     }
     update_provenance(prov)
 
@@ -1373,7 +1677,9 @@ def main():
     parser.add_argument("--include-node", action="append", help="Optional glTF node name filter (repeatable)")
     parser.add_argument("--pivot-frac", help="Optional grip pivot as AABB fraction FX,FY,FZ in engine frame")
     parser.add_argument("--socket", action="append", help="Attach empty child socket NAME=EX,EY,EZ in engine metres")
-    parser.add_argument("--detail-atlas", choices=("sink", "toilet_pan", "grenade", "foam_grenade_6p10", "water_valve", "ak47"), help="Apply 3D-aware Soviet material & wear detailing")
+    parser.add_argument("--detail-atlas", choices=("sink", "toilet_pan", "grenade", "foam_grenade_6p10", "water_valve", "ak47", "medicine_cabinet", "makarov", "acid_barrel", "bed_cot"), help="Apply 3D-aware Soviet material & wear detailing")
+    parser.add_argument("--atlas-gamma", type=float, default=1.0, help="Optional power-law gamma lift on atlas RGB (<1 brightens dark textures)")
+    parser.add_argument("--simplify-wire-slab", action="store_true", help="Replace >15k-tri thin horizontal wire-spring subcomponents with a clean steel deck before QEM")
     parser.add_argument("--source", help="Provenance source label (default from source_meta.json)")
     parser.add_argument("--asset-id", help="Provenance upstream asset id")
     parser.add_argument("--url", help="Provenance upstream URL")
