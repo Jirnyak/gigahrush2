@@ -80,7 +80,7 @@ Tab дополняет имена строк у `prop`, `crate`, `give`, `drop`,
    | `carve` | 5688–5693 | карв 1.5 м | `--exec "wait 30; carve 1.5 65535"` | 3 |
    | `effekt` | 5694–5715 | паутина всем телам слоя | `--exec "wait 450; effect web_root self; effect web npc"` | 3 |
    | `zamok` | 5716–5768 | перепись замков сейфов | снос | 3 |
-   | `zhelanie` | 5769–6007, состояние 1441–1443 | полный цикл желания | `--exec "wait 450; need water 20 npc; goto npc; look npc; interact; wait 2; answer <k>; wait 2; journal"`, остальное — снос (логика в `tests/suite_macrosim.inl`) | 4 |
+   | `zhelanie` | 5769–6007, состояние 1441–1443 | полный цикл желания | `--exec "wait 450; need water 10 npc; goto npc; look npc; interact; wait 2; answer 2"`, затем `give <просимое>; answer 2`, остальное — снос (логика в `tests/suite_macrosim.inl`) | 4 |
    | `atomy` | 6008–6349 | перепись атомов условий + три стенда; льёт воду | снос — ПОСЛЕДНИМ: внутри (~6045) правка линии В (ВВ-1) | 3 |
    | `perki` | 6350–6424, 1439–1440 | деяние с опытом, суд перка | снос (`tests/suite_rpg.inl`) | 6 |
    | `nuzhdy` | 6425–6549 | спрос/предложение комнат, старит нужды всем | снос | 3 |
@@ -135,6 +135,16 @@ Tab дополняет имена строк у `prop`, `crate`, `give`, `drop`,
    - `save`/`load` — `--exec "wait 30; save; wait 60; load"` → `[save] сохранено: этаж 6 … тик 32`,
      `[load] загружено: этаж 6 … тик 32`, тело на том же месте.
    Стражи снесённых без замены: перки — `suite_rpg.inl`, летопись — `suite_chronicle.inl`.
+   ✓ Срез 5 (2026-12-14, 14 → 7): сняты `zhelanie` (с хвостом «опыт исполнителя» и состоянием
+   `shotZhelanie*`) и `nuzhdy` (перепись спроса и предложения комнат). Замена `zhelanie` прогнана
+   под `--shot` на этаже 6 — `--exec "wait 450; need water 10 npc; goto npc; look npc; interact;
+   wait 2; answer 2"` → `[разговор] … итог asked_thirsty` «…нужно: Вода ×1.»; дальше `find
+   <название>` → `give <id>` → `answer 2` → `итог done` «Спасибо, сосед — принял Вода ×1. За мной
+   12 ₽». В каталоге стояло `need water 20` — нужды не наводит: порог жажды `kWaterWarnAt` = 17.2;
+   ответы считаются с 1 («ЗАДАНИЕ» — 2); просимая вещь от прогона к прогону разная (Вода, Энергетик
+   Сирена). Логика цикла желаний — `suite_macrosim.inl`. После сноса `nuzhdy` у `place_pick`
+   (`place.h`) вызова в игре нет — игра зовёт `place_pick_impl`, обёртку держит только
+   `suite_place.inl`; передано линии В.
 2. **Снос хардкода:** `spawn_ball`, `spawn_box`, `spawn_test_ball` (замена — строки
    `props.csv` с `fall_mode=RagdollRoll`; форма `Sphere` в `render/prop_mesh.h` есть, строки
    нет), `spawn_chain`, `cut_link` (дубль `link_detach`); `tests/world_test.cpp` повторяет
