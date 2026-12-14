@@ -926,8 +926,10 @@ endforeach()
 # «единственным слоем, пропущенным в этом перечне».
 #
 # Исполнитель живёт в приложении и headless не собирается, поэтому его сторожит
-# ТЕКСТ: вызов каждого слагаемого долга обязан встречаться в main.cpp ровно
-# столько раз, сколько записано ниже. Правило двустороннее:
+# ТЕКСТ: вызов каждого слагаемого долга обязан встречаться во всех файлах
+# `src/app` вместе ровно столько раз, сколько записано ниже (оболочка распилена
+# на app_*.cpp — счёт по одному main.cpp не видел бы хвост в соседнем файле).
+# Правило двустороннее:
 #   * вызовов БОЛЬШЕ — появился второй хвост, и перечни снова разъедутся;
 #   * вызовов МЕНЬШЕ — дверь перестала платить слагаемое.
 # Два счёта не равны единице, и оба названы: `mark_diffusion_dirty(` — это
@@ -945,7 +947,13 @@ if(NOT EXISTS "${_giga_app_main}")
         "src/app/main.cpp:1: файла приложения нет на месте — правило единой двери писателя геометрии ослепло. Либо файл переехал и правило устарело, либо дверь снесена: решает человек, молчать нельзя.")
 else()
     file(READ "${_giga_app_main}" _giga_main_text)
-    string(LENGTH "${_giga_main_text}" _giga_main_len)
+    file(GLOB _giga_app_files "${GIGA_ROOT}/src/app/*.cpp" "${GIGA_ROOT}/src/app/*.h")
+    set(_giga_app_text "")
+    foreach(_giga_app_f IN LISTS _giga_app_files)
+        file(READ "${_giga_app_f}" _giga_app_t)
+        string(APPEND _giga_app_text "${_giga_app_t}")
+    endforeach()
+    string(LENGTH "${_giga_app_text}" _giga_main_len)
     set(_giga_debt_calls
         "nav.patch_carved_cells(|1"
         "rigid_wake_dirty_cells(|1"
@@ -959,14 +967,14 @@ else()
         string(REPLACE "|" ";" _giga_pair_list "${_giga_pair}")
         list(GET _giga_pair_list 0 _giga_needle)
         list(GET _giga_pair_list 1 _giga_want)
-        string(REPLACE "${_giga_needle}" "" _giga_main_cut "${_giga_main_text}")
+        string(REPLACE "${_giga_needle}" "" _giga_main_cut "${_giga_app_text}")
         string(LENGTH "${_giga_main_cut}" _giga_cut_len)
         string(LENGTH "${_giga_needle}" _giga_needle_len)
         math(EXPR _giga_have
              "(${_giga_main_len} - ${_giga_cut_len}) / ${_giga_needle_len}")
         if(NOT _giga_have EQUAL _giga_want)
             list(APPEND GIGA_FAILURES
-                "src/app/main.cpp:1: `${_giga_needle}` встречается ${_giga_have} раз(а) при законных ${_giga_want}. Долг писателя геометрии платится ОДНОЙ дверью `geometry_changed` (CANON S20.4, game/geom_writer.h): больше — появился второй хвост писателя, меньше — дверь перестала платить слагаемое.")
+                "src/app: `${_giga_needle}` встречается ${_giga_have} раз(а) во всех файлах оболочки при законных ${_giga_want}. Долг писателя геометрии платится ОДНОЙ дверью `geometry_changed` (CANON S20.4, game/geom_writer.h): больше — появился второй хвост писателя, меньше — дверь перестала платить слагаемое.")
         endif()
     endforeach()
     string(FIND "${_giga_main_text}" "const auto geometry_changed =" _giga_door_at)

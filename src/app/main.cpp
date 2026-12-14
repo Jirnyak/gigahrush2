@@ -596,7 +596,6 @@ int main(int argc, char** argv) {
     bool running = true;
     float simAccum = 0.0f;
     unsigned long long stuckDroppedTicks = 0;
-    std::uint64_t prevTicks = SDL_GetPerformanceCounter();
     const double freq = static_cast<double>(SDL_GetPerformanceFrequency());
     bool fxCensusLive = false;
     float cubeMs = 0.0f;
@@ -1130,6 +1129,7 @@ int main(int argc, char** argv) {
         .excretedCells = excretedCells};
 
     std::uint32_t bodiesCollected = 0;
+    std::uint64_t prevTicks = SDL_GetPerformanceCounter();
     while (running) {
         giga::app::crash_log_set_context(
             currentFloor, simTick, floorIo.saveSlot,
