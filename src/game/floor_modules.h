@@ -19,6 +19,7 @@
 #include "game/floors/boiler/boiler.h"
 #include "game/floors/collector/collector.h"
 #include "game/floors/archive/archive.h"
+#include "game/floors/depot/depot.h"
 
 namespace giga::game {
 
@@ -70,6 +71,10 @@ inline constexpr FloorModuleRow kFloorModules[] = {
                    archive_apply_rules, archive_rooms, archive_doorways, archive_place,
                    nullptr, kArchiveGravity, kArchiveGenVersion, kArchiveGroundCoord,
                    &kArchiveRules, material_row("door_steel"), material_row("concrete")},
+    FloorModuleRow{FloorKind::Depot, generate_depot_floor, depot_declare_rules,
+                   depot_apply_rules, depot_rooms, depot_doorways, depot_place,
+                   nullptr, kDepotGravity, kDepotGenVersion, kDepotGroundCoord,
+                   &kDepotRules, material_row("door_steel"), material_row("concrete")},
 };
 GIGA_TABLE_BY_ENUM(kFloorModules, &FloorModuleRow::kind, FloorKind::Count);
 
