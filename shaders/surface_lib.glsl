@@ -56,10 +56,11 @@ const float kSpecF0 = ((kIorDielectric - 1.0) / (kIorDielectric + 1.0)) *
                       ((kIorDielectric - 1.0) / (kIorDielectric + 1.0));
 
 void spec_terms(float roughness, out float specPow, out float specIntensity) {
-    float r2 = roughness * roughness;
-    specPow = max(2.0 / (r2 * r2 + 1e-4) - 2.0, 1.0);
+    specPow = max(2.0 / (roughness * roughness * roughness * roughness + 1e-4)
+                      - 2.0,
+                  1.0);
     // нормировка лобуса Блинна (p+8)/(8π); π уже в единицах диффуза (albedo·E без 1/π)
-    specIntensity = kSpecF0 * (specPow + 8.0) * 0.125;
+    specIntensity = kSpecF0 * (specPow + 8.0) / 8.0;
 }
 
 vec3 aces_filmic(vec3 lit) {
@@ -69,11 +70,11 @@ vec3 aces_filmic(vec3 lit) {
 }
 
 vec3 display_encode(vec3 lit) {
-    return clamp(mix(lit, vec3(0.0), isnan(lit)), vec3(0.0), vec3(65504.0));
+    return safe_pow3(aces_filmic(lit), 1.0 / max(kGamma, 1e-5));
 }
 
 float emissive_of_byte(float b) {
-    return max(b, 0.0) * (2.0 / 255.0);
+    return max(b, 0.0) / 255.0 * 2.0;
 }
 
 vec3 quat_rotate(vec4 q, vec3 v) {

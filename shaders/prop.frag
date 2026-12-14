@@ -42,8 +42,7 @@ layout(location = 0) out vec4 outColor;
 float crt_screen(float timeSec, float samosborPulse) {
     float scanline = sin(vWorldPos.y * 120.0 + timeSec * 15.0) * 0.20 + 0.80;
     float staticNoise = flicker_hash11(floor(vWorldPos.y * 80.0) + floor(timeSec * 35.0)) * 0.25;
-    float dOsc = fract(vWorldPos.x * 2.0) - (0.5 + 0.3 * sin(vWorldPos.z * 10.0 + timeSec * 6.0));
-    float oscWave = exp(-180.0 * dOsc * dOsc);
+    float oscWave = exp(-180.0 * pow(fract(vWorldPos.x * 2.0) - (0.5 + 0.3 * sin(vWorldPos.z * 10.0 + timeSec * 6.0)), 2.0));
     staticNoise *= (1.0 + samosborPulse * 4.5);
     oscWave *= (1.0 + samosborPulse * 3.0 * (0.5 + 0.5 * sin(timeSec * 40.0)));
     return scanline + staticNoise + oscWave * 2.5;
@@ -107,7 +106,7 @@ vec3 look_palette(uint slot, uint seed, uint faction, float age) {
 //     rgb = pal[slot] * luma(атлас) / luma(def[слой][слот]); слот 0 — как есть.
 vec3 look_albedo(uint layer) {
     vec4 t = texture(uBodyAtlas, vec3(vUv, float(layer - 1u)));
-    uint slot = uint(t.a * 255.0 + 0.5) >> 4u;
+    uint slot = uint(t.a * 255.0 + 0.5) / 16u;
     if (slot == 0u || slot > 8u) return t.rgb;
     const vec3 kLuma = vec3(0.299, 0.587, 0.114);
     vec3 pal = look_palette(slot, vSeed, (vLook >> 16) & 0xFFu,
@@ -125,35 +124,26 @@ const uint kSkipMeshMed = 1u << 9u;
 void main() {
     const uint skip = uint(pc.camPos.w + 0.5);
     vec3 nObj = safe_normalize(vObjNormal, vec3(0.0, 0.0, 1.0));
-    uint lookLayer = vLook & 0xFFFFu;
-    bool hasAtlas = lookLayer != 0u && lookLayer <= kAtlasLayers;
-
-    vec3 albedo;
-    vec3 n_shading;
-    float roughness;
-    if (hasAtlas) {
-        albedo = safe_pow3(look_albedo(lookLayer), kGamma);
-        n_shading = safe_normalize(quat_rotate(vRot, nObj), vec3(0.0, 0.0, 1.0));
-        roughness = kMatRoughness[min(vMat, kMatSurfaceCount - 1u)];
-    } else if ((skip & kSkipMeshMat) != 0u) {
-        albedo = safe_pow3(vColor, kGamma);
-        n_shading = safe_normalize(quat_rotate(vRot, nObj), vec3(0.0, 0.0, 1.0));
-        roughness = kMatRoughness[min(vMat, kMatSurfaceCount - 1u)];
+    MatLook look;
+    if ((skip & kSkipMeshMat) != 0u) {
+        look.albedo = safe_pow3(vColor, kGamma);
+        look.n = nObj;
+        look.roughness = kMatRoughness[min(vMat, kMatSurfaceCount - 1u)];
     } else {
-        MatLook look = material_look(vMat, vColor, vObjPos, nObj);
-        albedo = look.albedo;
-        n_shading = safe_normalize(quat_rotate(vRot, look.n), vec3(0.0, 0.0, 1.0));
-        roughness = look.roughness;
+        look = material_look(vMat, vColor, vObjPos, nObj);
     }
+    vec3 n_shading = safe_normalize(quat_rotate(vRot, look.n), vec3(0.0, 0.0, 1.0));
+    vec3 albedo = look.albedo;
+    uint lookLayer = vLook & 0xFFFFu;
+    if (lookLayer != 0u && lookLayer <= kAtlasLayers)
+        albedo = safe_pow3(look_albedo(lookLayer), kGamma);
 
     vec3 toCam = pc.camPos.xyz - vWorldPos;
-    float dSq = dot(toCam, toCam);
-    float invD = inversesqrt(max(dSq, 1e-8));
-    float d = dSq * invD;
-    vec3 V = toCam * invD;
+    float d = length(toCam);
+    vec3 V = toCam / max(d, 1e-4);
 
     float specPow, specIntensity;
-    spec_terms(roughness, specPow, specIntensity);
+    spec_terms(look.roughness, specPow, specIntensity);
 
     vec3 directDiffuse = vec3(0.0), directSpec = vec3(0.0);
     if ((skip & kSkipMeshLit) == 0u)
