@@ -666,7 +666,7 @@ int main(int argc, char** argv) {
     game::AiTick aiTick{};
     game::PlaceTick placeTick{};
     game::ServeTick serveTick{};
-    std::uint64_t voidPuddlesTotal = 0;
+    std::uint64_t voidPuddlesTotal = 0, reliefPuddlesTotal = 0;
     std::uint64_t serveBeganTotal = 0, serveAppliedTotal = 0;
     double serveReliefTotal = 0.0;
     std::uint64_t serveByVerbTotal[game::kVerbCount] = {};
@@ -2252,6 +2252,7 @@ int main(int argc, char** argv) {
                 prof_add(kProfNeeds, profNeedsT0);
                 needsHpLost += needs.hpLost;
                 voidPuddlesTotal += needs.puddles;
+                reliefPuddlesTotal += serveTick.puddles;
                 crowdDead += needs.crowdKilled;
                 serveBeganTotal += serveTick.began;
                 serveAppliedTotal += serveTick.applied;
@@ -2261,13 +2262,14 @@ int main(int argc, char** argv) {
                 if (aiCfg.enabled && lastAimemLogTick == simTick)
                     std::fprintf(stderr,
                                  "[needs] tick=%llu bodies=%u "
-                                 "crowd_dead_total=%u лужи_слива=%llu | деяний=%llu "
+                                 "crowd_dead_total=%u лужи_слива=%llu лужи_окна=%llu | деяний=%llu "
                                  "эффектов=%llu "
                                  "Σутолено=%.0f | сон=%llu еда=%llu питьё=%llu "
                                  "сортир=%llu\n",
                                  static_cast<unsigned long long>(simTick),
                                  needs.bodies, crowdDead,
                                  static_cast<unsigned long long>(voidPuddlesTotal),
+                                 static_cast<unsigned long long>(reliefPuddlesTotal),
                                  static_cast<unsigned long long>(serveBeganTotal),
                                  static_cast<unsigned long long>(serveAppliedTotal),
                                  serveReliefTotal,

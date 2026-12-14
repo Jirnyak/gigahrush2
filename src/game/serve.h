@@ -29,7 +29,7 @@ struct ServeTick {
     std::uint32_t nothing = 0;  // тел в комнате, которой нечего им дать
     std::uint32_t consumed = 0; // начато над ПРЕДМЕТОМ ИЗ ЯЩИКА (взят, запас упал)
     std::uint32_t bag = 0;      // начато над ПРЕДМЕТОМ СВОЕЙ СУМКИ (взят)
-    std::uint32_t puddles = 0;  // субвокселей мочи: облегчение вне места, которое даёт сортир (жребий на тик потока)
+    std::uint32_t puddles = 0;
     std::uint32_t byVerb[kVerbCount] = {}; // чем именно начинали
     float reliefSum = 0.0f;
 };

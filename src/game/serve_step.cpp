@@ -45,8 +45,8 @@ float flow_effect(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
     const RoomId room = room_at_pos(ctx.fr, pos);
     const float total = serve_flow_total(ctx.reg, ctx.fr, room, layer, verb);
     const SatisfyResult sat = needs_satisfy(n, verb, total * share);
-    if (needs_body_total(verb) > 0.0f && !room_offers(ctx.fr, room, verb) &&
-        ctx.world != nullptr && ctx.excreted != nullptr) {
+    if (needs_body_total(verb) > 0.0f && ctx.world != nullptr &&
+        ctx.excreted != nullptr) {
         const float p = static_cast<float>(kReliefUrineAtoms) /
                         static_cast<float>(dur);
         for (std::uint32_t i = 0; i < ticks; ++i) {

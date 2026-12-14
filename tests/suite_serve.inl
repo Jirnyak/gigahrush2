@@ -1043,8 +1043,7 @@ static void test_serve_relief_anywhere_puddle_by_place() {
     CHECK(material_phase(material_row("urine")) == MatPhase::Liquid);
     CHECK(bus.cycle_count(EventType::Deed) == 1);
 
-    // В САНУЗЛЕ — то же опорожнение, но лужи НЕТ: место даёт сортир (тот же
-    // предикат `room_offers`, которым свидетель зануляет цену).
+    // В САНУЗЛЕ — та же лужа: зона — цель мозга, а не выключатель материи.
     dirty.clear();
     reg.get<Transform>(hum).pos = inWc;
     pool.needs(hid).pee = 60.0f;
@@ -1058,8 +1057,8 @@ static void test_serve_relief_anywhere_puddle_by_place() {
     CHECK(land2.applied == 1);
     CHECK(pool.needs(hid).pee == 0.0f);
     CHECK(tw.puddles == 0);
-    CHECK(land2.puddles == 0);
-    CHECK(dirty.empty());
+    CHECK(land2.puddles > 0);
+    CHECK(dirty.size() == land2.puddles);
     CHECK(bus.cycle_count(EventType::Deed) == 2);
 
     CHECK(serve_interact_verb(interact_row("bed_cot")) == kVerbSleep);
