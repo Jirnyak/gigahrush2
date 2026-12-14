@@ -101,6 +101,15 @@ Tab дополняет имена строк у `prop`, `crate`, `give`, `drop`,
    6) `atomy` после правки линии В и объявления (→ 0 — стена).
    Сценарии-замены — в этот файл §2, документы с `--action` (`NEXT_SESSION.md`, `core-closure.md`,
    `granaty.md`) — тем же коммитом, что ветку.
+   После распила marko (`01daf7ae`) ветки живут в `main.cpp`, разбор флага — в `app_cli.cpp`;
+   номера строк каталога — на `a9b989f1`, искать по имени.
+   ✓ Срез 1 (2026-12-14, 67 → 56): сняты `wall`, `rpgcmbt`, `corp`, `attack`, `interact`, `grenade` —
+   блок «к стене / к трупу» после `input.apply` и шесть веток цепочки `if (shotPath)`. Замены
+   прогнаны под `--shot` на этаже 6:
+   - `interact` — `--exec "wait 30; interact"` → `[konsol] … interact | interact: requested`;
+   - `grenade` — `--exec "wait 30; give grenade 3; look 0 -1.5; grenade"` → `[konsol] … grenade`,
+     `[взрыв]`, `[carve] COMBAT removed=480 r=1.75`; здоровье владельца видно в HUD (слова консоли
+     для здоровья нет), урон владельцу своей гранатой стережёт `game_test`.
 2. **Снос хардкода:** `spawn_ball`, `spawn_box`, `spawn_test_ball` (замена — строки
    `props.csv` с `fall_mode=RagdollRoll`; форма `Sphere` в `render/prop_mesh.h` есть, строки
    нет), `spawn_chain`, `cut_link` (дубль `link_detach`); `tests/world_test.cpp` повторяет

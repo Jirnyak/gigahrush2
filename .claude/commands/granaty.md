@@ -27,8 +27,10 @@ description: Гранаты ПОСТРОЕНЫ 2026-08-13 — что остал�
 - **Последнее исключение снаряда удалено** в тот же день: `p.source != victim`
   страховало 4-миллиметровый зазор, теперь зазор гарантирован `muzzle_point`.
 
-Живой прогон: `./build/gigahrush2 --shot out.png --frames 700 --action grenade`
-печатает `[gren] OWN BLAST hp 100 -> 28` и `[carve] COMBAT removed=285`.
+Живой прогон: `./build/gigahrush2 --shot out.png --frames 700 --prof g.txt --exec "wait 30;
+give grenade 3; look 0 -1.5; grenade"` — в `g.txt` строки `[konsol] … grenade | grenade:
+requested`, `[взрыв]` и `[carve] COMBAT removed=480 power=392 r=1.75`; здоровье владельца падает
+в HUD. Урон владельцу своей гранатой стережёт `game_test` (`[grenade] own blast: thrower took 54`).
 
 ## Что осталось вокруг гранат
 
