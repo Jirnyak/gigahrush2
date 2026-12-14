@@ -1,6 +1,7 @@
 import collections
 import os
 import re
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -18,6 +19,15 @@ RUNG_NAME = {
     "L2": "поля", "L3": "якорь и физика", "L4": "пропы", "L5": "навесы", "L6": "зоны",
     "L7": "тела", "L8": "фракции", "P": "макропоп", "M": "сборщик", "S": "оболочка",
 }
+RAW_CALL = re.compile(r"(?:\.|->)\s*(?:template\s+)?([A-Za-z_]\w*)\s*(?:<[^;(){}]{0,80}?>)?\s*\(")
+REG_CALL = re.compile(r"(?:\.|->)\s*(?:template\s+)?(emplace_or_replace|get_or_emplace|emplace|replace|patch|remove|erase|insert|try_get|get|view|group|all_of|any_of)\s*<")
+REG_SHAPE = {"emplace", "emplace_or_replace", "get_or_emplace", "replace", "patch", "remove", "erase", "insert"}
+REG_REACH = {"get", "try_get", "view", "group"}
+STD_CALLS = {"size", "push_back", "empty", "begin", "end", "data", "clear", "reserve", "resize",
+             "emplace_back", "back", "front", "count", "find", "insert", "erase", "pop_back", "fill",
+             "assign", "at", "swap", "test", "set", "reset", "any", "none", "all", "flip", "c_str",
+             "length", "substr", "append", "rbegin", "rend"}
+CPP_WORDS = {"if", "for", "while", "switch", "return"}
 DOOR_DOCS = ["CANON.md", "AGENTS.md", "markoaudit/plans/core-closure.md",
              "markoaudit/plans/module-language.md", "markoaudit/plans/ladder.md",
              "markoaudit/plans/effects.md", "markoaudit/plans/shooter.md",
@@ -371,10 +381,164 @@ def all_doors(doors, files):
             print("  %s — %s%s" % (sym, where, mark))
 
 
+def bare(text):
+    text = re.sub(r"//[^\n]*", "", text)
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    return re.sub(r'"(?:\\.|[^"\\])*"', '""', text)
+
+
+def unit_of(rel):
+    node = node_of(rel)
+    if node.startswith("game/floors/"):
+        return "/".join(node.split("/")[:3])
+    if node.startswith("game/"):
+        return node
+    return os.path.splitext(rel)[0]
+
+
+def window_board(files):
+    mods = sorted({rel.split("/")[2] for rel in files if rel.startswith("game/floors/")})
+    heads = collections.defaultdict(set)
+    calls = collections.defaultdict(set)
+    total = collections.Counter()
+    for rel, text in files.items():
+        if not rel.startswith("game/floors/"):
+            continue
+        mod = rel.split("/")[2]
+        for m in INCLUDE.finditer(text):
+            if not m.group(1).startswith("game/floors/"):
+                heads[m.group(1)].add(mod)
+        for m in RAW_CALL.finditer(bare(text)):
+            if m.group(1) not in STD_CALLS and m.group(1) not in CPP_WORDS:
+                calls[m.group(1)].add(mod)
+                total[m.group(1)] += 1
+    print("ОКНО МОДУЛЯ ЭТАЖА — модулей %d. Что тело модуля включает и зовёт мимо game/floor_window.h:" % len(mods))
+    outside = sorted(h for h in heads if h != "game/floor_window.h")
+    print("  заголовков вне окна %d: %s" % (len(outside), ", ".join(
+        "%s×%d" % (h, len(heads[h])) for h in outside)))
+    raw = [n for n in total if len(calls[n]) * 2 >= len(mods)]
+    print("  методов через . и -> у половины модулей и больше — %d (имя×вызовов): %s" % (
+        len(raw), ", ".join("%s×%d" % (n, total[n]) for n in sorted(raw, key=lambda n: -total[n]))))
+
+
+def writer_board(files):
+    writers = collections.defaultdict(set)
+    for rel, text in files.items():
+        unit = unit_of(rel)
+        text = bare(text)
+        for m in REG_CALL.finditer(text):
+            i = m.end()
+            depth = 1
+            while i < len(text) and depth and text[i] not in ";{}":
+                depth += (text[i] == "<") - (text[i] == ">")
+                i += 1
+            if depth or not text[i:i + 8].lstrip().startswith("("):
+                continue
+            part = ""
+            level = 0
+            parts = []
+            for ch in text[m.end():i - 1]:
+                level += (ch in "<(") - (ch in ">)")
+                if ch == "," and not level:
+                    parts.append(part)
+                    part = ""
+                else:
+                    part += ch
+            parts.append(part)
+            for part in parts:
+                part = part.strip()
+                name = part.replace("const ", "").strip().split("::")[-1]
+                if not re.fullmatch(r"[A-Z]\w*", name):
+                    continue
+                if m.group(1) in REG_SHAPE or (m.group(1) in REG_REACH and not part.startswith("const ")):
+                    writers[name].add(unit)
+                else:
+                    writers.setdefault(name, set())
+    pairs = sum(len(w) for w in writers.values())
+    excess = sum(max(0, len(w) - 1) for w in writers.values())
+    single = sum(1 for w in writers.values() if len(w) <= 1)
+    print("ХОЗЯИН СОСТОЯНИЯ — типов в обращениях к реестру %d, с одним писателем %d; пар «тип — модуль с изменяемым доступом» %d, избыток над одним хозяином %d." % (
+        len(writers), single, pairs, excess))
+    top = sorted(writers, key=lambda n: (-len(writers[n]), n))[:12]
+    print("  больше всех писателей: " + ", ".join("%s×%d" % (n, len(writers[n])) for n in top))
+
+
+def symbols(obj, flags):
+    out = subprocess.run(["nm"] + flags + [obj], capture_output=True, text=True).stdout
+    return [line for line in out.splitlines() if line.strip()]
+
+
+def link_board(rung_of):
+    base = os.path.join(ROOT, "build", "CMakeFiles")
+    groups = collections.defaultdict(list)
+    for target in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+        root = os.path.join(base, target)
+        for cur, _, names in os.walk(root):
+            for name in names:
+                rel = os.path.relpath(os.path.join(cur, name), root).replace(os.sep, "/")
+                if name.endswith(".o") and os.path.exists(os.path.join(ROOT, rel[:-2])):
+                    groups[target].append((os.path.join(cur, name), rel[:-2]))
+    core = groups.get("giga_core.dir", []) + groups.get("giga_game.dir", [])
+    if not core:
+        print("ДВЕРИ — объектных файлов сборки нет (build/CMakeFiles/giga_game.dir): собери и повтори.")
+        return
+    above = [o for t, objs in groups.items() for o in objs
+             if t in ("giga_audio.dir", "gigahrush2.dir")]
+    tests = [o for t, objs in groups.items() for o in objs
+             if t.endswith(("_test.dir", "_bench.dir")) or t == "xray_map.dir"]
+    home = {}
+    for obj, src in core:
+        for line in symbols(obj, ["-gUm"]):
+            if "weak" not in line:
+                home.setdefault(line.split()[-1], unit_of(src[4:]))
+    game_use = collections.defaultdict(set)
+    test_use = set()
+    for obj, src in core + above:
+        for line in symbols(obj, ["-gu"]):
+            game_use[line.split()[-1]].add(unit_of(src[4:]))
+    for obj, _ in tests:
+        test_use.update(line.split()[-1] for line in symbols(obj, ["-gu"]))
+    names = sorted(home)
+    plain = dict(zip(names, subprocess.run(
+        ["c++filt"], input="\n".join(names), capture_output=True, text=True).stdout.splitlines()))
+    tally = collections.Counter()
+    up = collections.defaultdict(set)
+    graph = collections.defaultdict(set)
+    for sym, unit in home.items():
+        users = {u for u in game_use.get(sym, ()) if u != unit}
+        for user in users:
+            graph[user].add(unit)
+            if is_up(user, unit, rung_of):
+                up[(user, unit)].add(plain[sym].split("(")[0].split("::")[-1])
+        if not plain[sym].startswith("giga::") or unit.startswith("game/floors/"):
+            continue
+        tally["зовёт игра" if users else "только тесты" if sym in test_use else "никто снаружи своего файла"] += 1
+    cyc = [c for c in sccs(sorted(set(graph) | {v for vs in graph.values() for v in vs}), graph) if len(c) > 1]
+    print("ДВЕРИ — внешних функций ядра (core, world, ecs, sim, game без тел модулей этажей) %d: зовёт игра %d, только тесты %d, никто снаружи своего файла %d." % (
+        sum(tally.values()), tally["зовёт игра"], tally["только тесты"], tally["никто снаружи своего файла"]))
+    print("ЛЕСТНИЦА НА ЛИНКЕРЕ — вызовов вверх (пар модулей) %d, циклов вызовов между модулями %d." % (len(up), len(cyc)))
+    for (user, unit), syms in sorted(up.items()):
+        print("  ↑ [%s] %s → [%s] %s: %s" % (
+            class_of(user, rung_of).split("/")[0], user, class_of(unit, rung_of).split("/")[0], unit,
+            ", ".join(sorted(syms))))
+    for comp in cyc:
+        print("  ⇄ " + ", ".join(comp))
+
+
+def core_board(files, rung_of):
+    print("Доска ядра: числа сняты с исходников и объектных файлов сборки, нигде не хранятся.")
+    window_board(files)
+    writer_board(files)
+    link_board(rung_of)
+
+
 def main():
     files = load_files()
     graph = file_graph(files)
     rung_of = rungs()
+    if len(sys.argv) > 1 and sys.argv[1] == "--core":
+        core_board(files, rung_of)
+        return 0
     doors = law_doors(files)
     arg = sys.argv[1] if len(sys.argv) > 1 else ""
     if arg.startswith("src/"):

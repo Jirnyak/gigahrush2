@@ -278,11 +278,21 @@ set(IMGUI_SOURCES
 # виден в отчёте; красный — виден.
 find_package(Python3 COMPONENTS Interpreter)
 
+# ---- Лестница компилятором (CANON S33) -------------------------------------
+# Общего корня включений src/ у ядра и оболочки НЕТ: каждая их единица сборки видит
+# заголовки только своего класса и тех, кого класс вправе знать (tools/ladder_wall.cmake
+# из манифеста tools/ladder_rungs.txt). Весь src/ одним корнем — цель giga_src, её
+# линкуют только тесты и приборы: они над лестницей.
+include(tools/ladder_wall.cmake)
+giga_ladder_roots()
+add_library(giga_src INTERFACE)
+target_include_directories(giga_src INTERFACE ${CMAKE_SOURCE_DIR}/src)
+
 file(GLOB_RECURSE GIGA_CORE_SOURCES CONFIGURE_DEPENDS
     src/core/*.cpp src/world/*.cpp src/sim/*.cpp src/ecs/*.cpp)
 
 add_library(giga_core STATIC ${GIGA_CORE_SOURCES})
-target_include_directories(giga_core PUBLIC ${CMAKE_SOURCE_DIR}/src)
+giga_ladder_wall(${GIGA_CORE_SOURCES})
 target_link_libraries(giga_core PUBLIC EnTT::EnTT Threads::Threads)
 target_compile_definitions(giga_core PUBLIC ENTT_NOEXCEPTION)
 giga_target_flags(giga_core OFF)
@@ -297,12 +307,12 @@ file(GLOB_RECURSE GIGA_GAME_SOURCES CONFIGURE_DEPENDS src/game/*.cpp)
 file(GLOB GIGA_AUDIO_DSP CONFIGURE_DEPENDS
     src/audio/audio_mixer.cpp src/audio/basis_transcode.cpp src/audio/spatial_audio.cpp)
 add_library(giga_audio STATIC ${GIGA_AUDIO_DSP})
-target_include_directories(giga_audio PUBLIC ${CMAKE_SOURCE_DIR}/src)
+giga_ladder_wall(${GIGA_AUDIO_DSP})
 target_link_libraries(giga_audio PUBLIC giga_core)
 giga_target_flags(giga_audio OFF)
 
 add_library(giga_game STATIC ${GIGA_GAME_SOURCES})
-target_include_directories(giga_game PUBLIC ${CMAKE_SOURCE_DIR}/src)
+giga_ladder_wall(${GIGA_GAME_SOURCES})
 target_link_libraries(giga_game PUBLIC giga_core)
 giga_target_flags(giga_game OFF)
 
@@ -598,7 +608,7 @@ target_link_libraries(giga_imgui PUBLIC SDL3::SDL3 Vulkan::Vulkan)
 
 add_executable(gigahrush2 ${GIGA_APP_SOURCES} ${GIGA_RENDER_SOURCES})
 add_dependencies(gigahrush2 giga_shaders)
-target_include_directories(gigahrush2 PRIVATE ${CMAKE_SOURCE_DIR}/src)
+giga_ladder_wall(${GIGA_APP_SOURCES} ${GIGA_RENDER_SOURCES})
 target_compile_definitions(gigahrush2 PRIVATE
     GIGA_SHADER_DIR="${_giga_spv_dir}")
 # ktx is linked to the EXE and deliberately not to giga_render or giga_game: the texture
@@ -940,4 +950,9 @@ if(GIGA_BUILD_TESTS)
     add_executable(macro_bench tests/macro_bench.cpp)
     target_link_libraries(macro_bench PRIVATE giga_game)
     giga_target_flags(macro_bench OFF)
+
+    foreach(_giga_above world_test medium_test verlet_test game_test xray_map
+            sim_bench rigid_bench perceive_bench macro_bench)
+        target_link_libraries(${_giga_above} PRIVATE giga_src)
+    endforeach()
 endif()
