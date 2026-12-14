@@ -291,10 +291,17 @@ void stamp_pendant_boom(MacroGrid& g, SubField<CellType>& sm, int x, int y,
 
 void stamp_sealed_trench_cell(MacroGrid& g, SubField<CellType>& sm, int x,
                               int y, bool rib) {
+    constexpr std::uint64_t kRim = kEdgeX0 | kEdgeX7 | kEdgeY0 | kEdgeY7;
+    constexpr std::uint64_t kInner = kAllBits & ~kRim;
     clear_cell_and_page(g, sm, x, y, 2);
-    put_bits(g, sm, x, y, 1, 7, kAllBits, mats().ceramic_tile);
-    put_bits(g, sm, x, y, 2, 6, kAllBits, mats().glass);
-    put_bits(g, sm, x, y, 2, 7, kAllBits, rib ? mats().tread : mats().glass);
+    put_bits(g, sm, x, y, 1, 7, kAllBits, mats().white_ceramic_tile);
+    for (int sz = 0; sz < 6; ++sz)
+        put_bits(g, sm, x, y, 2, sz, kRim, mats().concrete);
+    put_bits(g, sm, x, y, 2, 0, kNeonStripX & kInner, mats().neon_tube);
+    put_bits(g, sm, x, y, 2, 6, kRim, mats().terrazzo);
+    put_bits(g, sm, x, y, 2, 6, kInner, mats().glass);
+    put_bits(g, sm, x, y, 2, 7, kRim, mats().terrazzo);
+    put_bits(g, sm, x, y, 2, 7, kInner, rib ? mats().tread : mats().glass);
 }
 
 void stamp_base_strata(MacroGrid& g, SubField<CellType>& sm) {
@@ -447,6 +454,10 @@ void stamp_room_shell_tower(MacroGrid& g, SubField<CellType>& sm, int cx, int cy
         for (int sy : {-halfW, halfW}) {
             for (int sx : {-halfW, halfW}) {
                 fill_cell_clean(g, sm, cx + sx, cy + sy, z, coreMat);
+                if (z == 2 || z == 12) {
+                    put_bits(g, sm, cx + sx, cy + sy, z, 7, kAllBits,
+                             mats().terrazzo);
+                }
             }
         }
 
@@ -748,30 +759,30 @@ void stamp_mainframe_hall_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
         }
     }
     for (int u = 2; u <= 13; ++u) {
-        stamp_mezzanine_cell(g, sm, ox + u, oy + 15, wz, u >= 11);
-        stamp_mezzanine_cell(g, sm, ox + u, oy + 16, wz, u >= 11);
+        stamp_mezzanine_cell(g, sm, ox + u, oy + 15, wz, u == 2 || u >= 11);
+        stamp_mezzanine_cell(g, sm, ox + u, oy + 16, wz, u == 2 || u >= 11);
         if (u != 10) {
             stamp_glass_rail(g, sm, ox + u, oy + 15, wz, kEdgeY0);
             stamp_glass_rail(g, sm, ox + u, oy + 16, wz, kEdgeY7);
         }
     }
     for (int u = 19; u <= 31; ++u) {
-        stamp_mezzanine_cell(g, sm, ox + u, oy + 15, wz, u <= 21);
-        stamp_mezzanine_cell(g, sm, ox + u, oy + 16, wz, u <= 21);
+        stamp_mezzanine_cell(g, sm, ox + u, oy + 15, wz, u <= 21 || u == 31);
+        stamp_mezzanine_cell(g, sm, ox + u, oy + 16, wz, u <= 21 || u == 31);
         if (u != 22) {
             stamp_glass_rail(g, sm, ox + u, oy + 15, wz, kEdgeY0);
             stamp_glass_rail(g, sm, ox + u, oy + 16, wz, kEdgeY7);
         }
     }
     for (int v = 2; v <= 13; ++v) {
-        stamp_mezzanine_cell(g, sm, ox + 15, oy + v, wz, v >= 11);
-        stamp_mezzanine_cell(g, sm, ox + 16, oy + v, wz, v >= 11);
+        stamp_mezzanine_cell(g, sm, ox + 15, oy + v, wz, v == 2 || v >= 11);
+        stamp_mezzanine_cell(g, sm, ox + 16, oy + v, wz, v == 2 || v >= 11);
         stamp_glass_rail(g, sm, ox + 15, oy + v, wz, kEdgeX0);
         stamp_glass_rail(g, sm, ox + 16, oy + v, wz, kEdgeX7);
     }
     for (int v = 19; v <= 31; ++v) {
-        stamp_mezzanine_cell(g, sm, ox + 15, oy + v, wz, v <= 21);
-        stamp_mezzanine_cell(g, sm, ox + 16, oy + v, wz, v <= 21);
+        stamp_mezzanine_cell(g, sm, ox + 15, oy + v, wz, v <= 21 || v == 31);
+        stamp_mezzanine_cell(g, sm, ox + 16, oy + v, wz, v <= 21 || v == 31);
         stamp_glass_rail(g, sm, ox + 15, oy + v, wz, kEdgeX0);
         stamp_glass_rail(g, sm, ox + 16, oy + v, wz, kEdgeX7);
     }
@@ -799,7 +810,7 @@ void stamp_atrium_vault_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
     for (int v = 5; v <= 27; ++v) {
         for (int u = 5; u <= 27; ++u) {
             const bool isTrench =
-                (u >= 16 && u <= 18) && (v >= 5 && v <= 27) &&
+                (u >= 16 && u <= 18) && (v >= 6 && v <= 26) &&
                 !(v == 15 || v == 16 || v == 23 || v == 24);
             if (isTrench) {
                 stamp_sealed_trench_cell(g, sm, ox + u, oy + v,
@@ -907,14 +918,16 @@ void stamp_atrium_vault_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
     }
 
     for (int v = 2; v <= 13; ++v) {
-        stamp_mezzanine_cell(g, sm, ox + 12, oy + v, topZ, v == 6 || v == 11);
-        stamp_mezzanine_cell(g, sm, ox + 13, oy + v, topZ, v == 6 || v == 11);
+        const bool sol = (v == 2 || v == 6 || v == 11 || v == 13);
+        stamp_mezzanine_cell(g, sm, ox + 12, oy + v, topZ, sol);
+        stamp_mezzanine_cell(g, sm, ox + 13, oy + v, topZ, sol);
         stamp_glass_rail(g, sm, ox + 12, oy + v, topZ, kEdgeX0);
         stamp_glass_rail(g, sm, ox + 13, oy + v, topZ, kEdgeX7);
     }
     for (int v = 18; v <= 31; ++v) {
-        stamp_mezzanine_cell(g, sm, ox + 12, oy + v, topZ, v == 19 || v == 20);
-        stamp_mezzanine_cell(g, sm, ox + 13, oy + v, topZ, v == 19 || v == 20);
+        const bool sol = (v == 18 || v == 19 || v == 20 || v == 31);
+        stamp_mezzanine_cell(g, sm, ox + 12, oy + v, topZ, sol);
+        stamp_mezzanine_cell(g, sm, ox + 13, oy + v, topZ, sol);
         if (v != 19 && v != 20) {
             stamp_glass_rail(g, sm, ox + 12, oy + v, topZ, kEdgeX0);
             stamp_glass_rail(g, sm, ox + 13, oy + v, topZ, kEdgeX7);
@@ -966,8 +979,8 @@ void pour_archive_coolant(World& world, const ArchivePlan& plan) {
             if (bp.isMainframeHall) {
                 for (int v = 6; v <= 26; ++v) {
                     if (v >= 14 && v <= 18) continue;
-                    fill_liquid_layers(g, sm, ox + 11, oy + v, 2, 0, 4, cWater);
-                    fill_liquid_layers(g, sm, ox + 21, oy + v, 2, 0, 4, cWater);
+                    fill_liquid_layers(g, sm, ox + 11, oy + v, 2, 0, 5, cWater);
+                    fill_liquid_layers(g, sm, ox + 21, oy + v, 2, 0, 5, cWater);
                 }
 
                 struct TowerSeed {
@@ -987,10 +1000,10 @@ void pour_archive_coolant(World& world, const ArchivePlan& plan) {
                     }
                 }
             } else {
-                for (int v = 5; v <= 27; ++v) {
+                for (int v = 6; v <= 26; ++v) {
                     if (v == 15 || v == 16 || v == 23 || v == 24) continue;
                     for (int u = 16; u <= 18; ++u) {
-                        fill_liquid_layers(g, sm, ox + u, oy + v, 2, 0, 4,
+                        fill_liquid_layers(g, sm, ox + u, oy + v, 2, 0, 5,
                                            cWater);
                     }
                 }

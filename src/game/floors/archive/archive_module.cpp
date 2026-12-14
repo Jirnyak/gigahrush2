@@ -294,6 +294,10 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                   downFace, PropId::FloodLamp,
                                   light_row("flood_lamp"), 0.16f, kHalfPi))
                 ++placed;
+            if (ar_try_hang_light(reg, world, layer, occupied, lx0, ly1, ceilZ,
+                                  downFace, PropId::FloodLamp,
+                                  light_row("drl_fluorescent"), 0.16f, kHalfPi))
+                ++placed;
             if (ar_try_hang_light(reg, world, layer, occupied, lx1, ly0, ceilZ,
                                   downFace, PropId::BareBulb,
                                   light_row("emergency_red_plafon"), 0.14f,
@@ -313,14 +317,26 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                   static_cast<float>(rh & 1u) * kHalfPi))
                 ++placed;
             if (b0.sx >= 5 && b0.sy >= 5) {
-                const LightId auxLid = herm ? light_row("quartz_uv_lamp")
-                                            : light_row("bunker_cage_lamp");
+                const LightId auxLid = herm ? light_row("drl_fluorescent")
+                                            : light_row("flood_lamp");
                 if (ar_try_hang_light(reg, world, layer, occupied,
                                       static_cast<int>(b0.x) + 1,
                                       static_cast<int>(b0.y) + 1, ceilZ,
-                                      downFace, PropId::BareBulb, auxLid, 0.14f,
+                                      downFace, PropId::FloodLamp, auxLid, 0.16f,
                                       0.0f))
                     ++placed;
+                if (b0.sx >= 7 && b0.sy >= 7) {
+                    const LightId farLid = herm ? light_row("quartz_uv_lamp")
+                                                : light_row("drl_fluorescent");
+                    if (ar_try_hang_light(reg, world, layer, occupied,
+                                          static_cast<int>(b0.x) +
+                                              static_cast<int>(b0.sx) - 2,
+                                          static_cast<int>(b0.y) +
+                                              static_cast<int>(b0.sy) - 2,
+                                          ceilZ, downFace, PropId::FloodLamp,
+                                          farLid, 0.16f, kHalfPi))
+                        ++placed;
+                }
             }
         }
 
@@ -347,7 +363,7 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             }
         }
 
-        if (used < nSpots && (herm || decl[kVerbStore] >= 12)) {
+        if (used < nSpots && (herm || decl[kVerbStore] >= 10)) {
             const StandSpot& sp = spots[used];
             PropId pid = PropId::Terminal;
             InteractId iid = interact_row("terminal");
@@ -373,14 +389,39 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             }
         }
 
+        if (used < nSpots && (herm || decl[kVerbStore] >= 10)) {
+            const StandSpot& sp = spots[used];
+            const PropId cratePid =
+                (rh & 2u) == 0u ? PropId::SupplyCrate : PropId::WoodBox;
+            if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                                  sp.cx, sp.cy, sp.cz, sp.floorFace,
+                                  sp.backFace, cratePid, kNoInteract,
+                                  kNoLight)) {
+                ++used;
+                ++placed;
+            }
+        }
+
+        if (used < nSpots && isLiftRing) {
+            const StandSpot& sp = spots[used];
+            if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                                  sp.cx, sp.cy, sp.cz, sp.floorFace,
+                                  sp.backFace, PropId::DrinkingFountain,
+                                  interact_row("drinking_fountain"),
+                                  kNoLight)) {
+                ++used;
+                ++placed;
+            }
+        }
+
         if (used < nSpots) {
             const StandSpot& sp = spots[used];
-            PropId clPid = PropId::WoodBox;
+            PropId clPid = PropId::SupplyCrate;
             switch ((rh >> 3) % 5u) {
                 case 0u: clPid = PropId::GasCylinder; break;
                 case 1u: clPid = PropId::WaterBarrel; break;
                 case 2u: clPid = PropId::AcidCanister; break;
-                case 3u: clPid = PropId::WoodBox; break;
+                case 3u: clPid = PropId::SupplyCrate; break;
                 default: clPid = PropId::WoodBox; break;
             }
             if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
@@ -488,11 +529,13 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                       hiLid, 0.16f, kHalfPi))
                     ++placed;
             }
-            for (int u : {7, 25}) {
+            for (int u : {7, 13, 19, 25}) {
+                const LightId deckLid = (u == 13 || u == 19)
+                    ? light_row("flood_lamp")
+                    : light_row("drl_fluorescent");
                 if (ar_try_hang_light(reg, world, layer, occupied, cx + u, cy,
-                                      12, downFace, PropId::FloodLamp,
-                                      light_row("drl_fluorescent"), 0.16f,
-                                      0.0f))
+                                      12, downFace, PropId::FloodLamp, deckLid,
+                                      0.16f, 0.0f))
                     ++placed;
             }
             for (int v : {10, 16, 22}) {
@@ -509,11 +552,13 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                       hiLid, 0.16f, 0.0f))
                     ++placed;
             }
-            for (int v : {7, 25}) {
+            for (int v : {7, 13, 19, 25}) {
+                const LightId deckLid = (v == 13 || v == 19)
+                    ? light_row("flood_lamp")
+                    : light_row("drl_fluorescent");
                 if (ar_try_hang_light(reg, world, layer, occupied, cx, cy + v,
-                                      12, downFace, PropId::FloodLamp,
-                                      light_row("drl_fluorescent"), 0.16f,
-                                      kHalfPi))
+                                      12, downFace, PropId::FloodLamp, deckLid,
+                                      0.16f, kHalfPi))
                     ++placed;
             }
         }
@@ -568,27 +613,33 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                       0.0f))
                     ++placed;
 
-                static constexpr int kMonolithLights[4][3] = {
-                    {13, 10, +1}, {19, 10, -1},
-                    {13, 21, +1}, {19, 21, -1},
+                static constexpr int kMonolithLights[12][4] = {
+                    {13, 10, 0, +1}, {19, 10, 0, -1},
+                    {13, 21, 0, +1}, {19, 21, 0, -1},
+                    {12, 10, 0, -1}, {20, 10, 0, +1},
+                    {12, 21, 0, -1}, {20, 21, 0, +1},
+                    {12,  8, 1, -1}, {19,  8, 1, -1},
+                    {12, 23, 1, +1}, {19, 23, 1, +1},
                 };
-                for (int mi = 0; mi < 4; ++mi) {
+                for (int mi = 0; mi < 12; ++mi) {
                     const auto& ml = kMonolithLights[mi];
-                    const std::uint8_t face = anchor_face_pack(0, ml[2]);
-                    const LightId loLid = (mi & 1) == 0
-                        ? light_row("drl_fluorescent")
-                        : light_row("duty_lantern");
+                    const std::uint8_t face = anchor_face_pack(ml[2], ml[3]);
+                    const LightId loLid = (mi < 4 && (mi & 1) != 0)
+                        ? light_row("flood_lamp")
+                        : light_row("drl_fluorescent");
                     if (ar_try_hang_light(reg, world, layer, occupied,
                                           ox + ml[0], oy + ml[1], 6, face,
                                           PropId::FloodLamp, loLid, 0.18f,
                                           0.0f))
                         ++placed;
-                    if (ar_try_hang_light(reg, world, layer, occupied,
-                                          ox + ml[0], oy + ml[1], 15, face,
-                                          PropId::FloodLamp,
-                                          light_row("flood_lamp"), 0.18f,
-                                          0.0f))
-                        ++placed;
+                    if (mi < 8) {
+                        if (ar_try_hang_light(reg, world, layer, occupied,
+                                              ox + ml[0], oy + ml[1], 15, face,
+                                              PropId::FloodLamp,
+                                              light_row("drl_fluorescent"),
+                                              0.18f, 0.0f))
+                            ++placed;
+                    }
                 }
 
                 static constexpr int kCryoCorners[4][4] = {
@@ -620,6 +671,17 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                           light_row("flood_lamp"), 0.18f, 0.0f))
                         ++placed;
                 }
+                static constexpr int kDuctFloods[4][2] = {
+                    {12, 6}, {20, 6}, {12, 26}, {20, 26},
+                };
+                for (const auto& df : kDuctFloods) {
+                    if (ar_try_hang_light(reg, world, layer, occupied,
+                                          ox + df[0], oy + df[1], 27, downFace,
+                                          PropId::FloodLamp,
+                                          light_row("drl_fluorescent"), 0.18f,
+                                          0.0f))
+                        ++placed;
+                }
 
                 struct HallProp {
                     int du, dv, fz;
@@ -628,7 +690,7 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     InteractId iid;
                     LightId lid;
                 };
-                const HallProp props[18] = {
+                const HallProp props[20] = {
                     {14,  8,  2, anchor_face_pack(0, +1), PropId::LabBench,
                      interact_row("lab_bench"), kNoLight},
                     {18,  8,  2, anchor_face_pack(0, -1), PropId::SupplyCrate,
@@ -657,13 +719,18 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                      kNoInteract, kNoLight},
                     {22, 24,  2, anchor_face_pack(0, -1), PropId::AcidCanister,
                      kNoInteract, kNoLight},
-                    {14, 14, 12, anchor_face_pack(0, +1), PropId::Terminal,
-                     interact_row("terminal"), light_row("terminal")},
-                    {18, 14, 12, anchor_face_pack(0, -1), PropId::SupplyCrate,
+                    {12,  7,  2, anchor_face_pack(1, -1), PropId::SupplyCrate,
                      kNoInteract, kNoLight},
-                    {14, 18, 12, anchor_face_pack(0, +1), PropId::Bench,
-                     interact_row("bench"), kNoLight},
-                    {18, 18, 12, anchor_face_pack(0, -1), PropId::Terminal,
+                    {20,  7,  2, anchor_face_pack(1, -1),
+                     PropId::DrinkingFountain,
+                     interact_row("drinking_fountain"), kNoLight},
+                    {12, 24,  2, anchor_face_pack(1, +1), PropId::Workbench,
+                     interact_row("workbench"), kNoLight},
+                    {20, 24,  2, anchor_face_pack(1, +1), PropId::SupplyCrate,
+                     kNoInteract, kNoLight},
+                    {10, 24,  2, anchor_face_pack(0, +1), PropId::WoodBox,
+                     kNoInteract, kNoLight},
+                    {22,  8,  2, anchor_face_pack(0, -1), PropId::Terminal,
                      interact_row("terminal"), light_row("terminal")},
                 };
                 for (const HallProp& hp : props) {
@@ -777,6 +844,17 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                       light_row("flood_lamp"), 0.18f, 0.0f))
                     ++placed;
                 if (ar_try_hang_light(reg, world, layer, occupied, ox + 15,
+                                      oy + 11, 6, anchor_face_pack(1, +1),
+                                      PropId::FloodLamp,
+                                      light_row("drl_fluorescent"), 0.18f,
+                                      0.0f))
+                    ++placed;
+                if (ar_try_hang_light(reg, world, layer, occupied, ox + 19,
+                                      oy + 11, 6, anchor_face_pack(1, +1),
+                                      PropId::FloodLamp,
+                                      light_row("flood_lamp"), 0.18f, 0.0f))
+                    ++placed;
+                if (ar_try_hang_light(reg, world, layer, occupied, ox + 15,
                                       oy + 11, 15, anchor_face_pack(1, +1),
                                       PropId::BareBulb,
                                       light_row("emergency_red_plafon"), 0.14f,
@@ -787,6 +865,20 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                       PropId::BareBulb,
                                       light_row("quartz_uv_lamp"), 0.14f, 0.0f))
                     ++placed;
+
+                for (int tz : {5, 15}) {
+                    if (ar_try_hang_light(reg, world, layer, occupied, ox + 20,
+                                          oy + 23, tz, anchor_face_pack(0, -1),
+                                          PropId::FloodLamp,
+                                          light_row("drl_fluorescent"), 0.20f,
+                                          0.0f))
+                        ++placed;
+                    if (ar_try_hang_light(reg, world, layer, occupied, ox + 22,
+                                          oy + 21, tz, anchor_face_pack(1, -1),
+                                          PropId::FloodLamp,
+                                          light_row("flood_lamp"), 0.20f, 0.0f))
+                        ++placed;
+                }
 
                 static constexpr int kAtriumVault[4][2] = {
                     {8, 8}, {24, 8}, {8, 24}, {24, 24},
@@ -800,46 +892,65 @@ std::uint32_t ar_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 }
 
                 if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
-                                      ox + 22, oy + 15, 2, upFace,
+                                      ox + 21, oy + 20, 2, upFace,
+                                      anchor_face_pack(1, -1), PropId::Terminal,
+                                      interact_row("terminal"),
+                                      light_row("terminal")))
+                    ++placed;
+                if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                                      ox + 25, oy + 20, 2, upFace,
+                                      anchor_face_pack(1, -1), PropId::LabBench,
+                                      interact_row("lab_bench"), kNoLight))
+                    ++placed;
+                if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                                      ox + 26, oy + 20, 2, upFace,
+                                      anchor_face_pack(1, -1),
+                                      PropId::SupplyCrate, kNoInteract,
+                                      kNoLight))
+                    ++placed;
+                if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                                      ox + 19, oy + 23, 2, upFace,
+                                      anchor_face_pack(0, -1),
+                                      PropId::Workbench,
+                                      interact_row("workbench"), kNoLight))
+                    ++placed;
+                if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                                      ox + 19, oy + 25, 2, upFace,
+                                      anchor_face_pack(0, -1),
+                                      PropId::DrinkingFountain,
+                                      interact_row("drinking_fountain"),
+                                      kNoLight))
+                    ++placed;
+                if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                                      ox + 14, oy + 6, 2, upFace,
                                       anchor_face_pack(0, -1), PropId::Terminal,
                                       interact_row("terminal"),
                                       light_row("terminal")))
                     ++placed;
                 if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
-                                      ox + 22, oy + 12, 2, upFace,
-                                      anchor_face_pack(0, -1), PropId::LabBench,
-                                      interact_row("lab_bench"), kNoLight))
-                    ++placed;
-                if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
-                                      ox + 24, oy + 12, 2, upFace,
-                                      anchor_face_pack(0, -1),
+                                      ox + 20, oy + 6, 2, upFace,
+                                      anchor_face_pack(0, +1),
                                       PropId::GasCylinder, kNoInteract,
                                       kNoLight))
                     ++placed;
                 if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
-                                      ox + 22, oy + 10, 2, upFace,
-                                      anchor_face_pack(0, -1),
+                                      ox + 14, oy + 11, 2, upFace,
+                                      anchor_face_pack(0, -1), PropId::Bench,
+                                      interact_row("bench"), kNoLight))
+                    ++placed;
+                if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
+                                      ox + 20, oy + 11, 2, upFace,
+                                      anchor_face_pack(0, +1),
                                       PropId::SupplyCrate, kNoInteract,
                                       kNoLight))
                     ++placed;
                 if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
-                                      ox + 11, oy + 10, 2, upFace,
-                                      anchor_face_pack(0, +1), PropId::Terminal,
-                                      interact_row("terminal"),
-                                      light_row("terminal")))
-                    ++placed;
-                if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
-                                      ox + 11, oy + 22, 2, upFace,
-                                      anchor_face_pack(0, +1), PropId::Bench,
-                                      interact_row("bench"), kNoLight))
-                    ++placed;
-                if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
-                                      ox + 22, oy + 19, 12, upFace,
+                                      ox + 21, oy + 20, 12, upFace,
                                       anchor_face_pack(1, -1), PropId::WoodBox,
                                       kNoInteract, kNoLight))
                     ++placed;
                 if (ar_try_stand_prop(reg, world, layer, occupied, bodyClear,
-                                      ox + 24, oy + 19, 12, upFace,
+                                      ox + 25, oy + 20, 12, upFace,
                                       anchor_face_pack(1, -1),
                                       PropId::SupplyCrate, kNoInteract,
                                       kNoLight))
@@ -1345,7 +1456,7 @@ void archive_build_networks(const FloorPlaceCtx& ctx) {
         const ArCell hint = ar_nearest_hub(gf, wall, 4, 4);
         bool ok = nb.connect_spur(topo, NetworkDomain::Power, grid, wall, hint,
                                   240u);
-        if (!ok && auxPwr < 96u) {
+        if (!ok && auxPwr < 160u) {
             const int wv[3] = {wall.x, wall.y, wall.z};
             ArCell src{}, sw{};
             if (nb.find_source_switch(grid, gf, wv[gf.tanA], wv[gf.tanB],
