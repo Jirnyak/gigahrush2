@@ -216,7 +216,8 @@ void bake_zone_nav(const FloorRooms& fr, ZoneNav& io, int threads = 0,
                    const std::atomic<bool>* cancel = nullptr);
 
 std::uint8_t zone_walk_dir(const ZoneNav& zn, RoomId myZone, RoomId target,
-                           int cx, int cy, int cz, int gravityAxis);
+                           int cx, int cy, int cz, int gravityAxis,
+                           CellStep* stepCell = nullptr);
 
 // Центр тела бывает клеткой выше ступни: клетка вне разбивки берёт соседа, вниз по гравитации — первым
 bool zone_body_cell(const ZoneNav& zn, int& x, int& y, int& z);

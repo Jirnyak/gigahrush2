@@ -1358,7 +1358,7 @@ RoomId zone_pick_near(const ZoneNav& zn, RoomId from, std::uint32_t salt,
 }
 
 std::uint8_t zone_walk_dir(const ZoneNav& zn, RoomId myZone, RoomId target,
-                           int cx, int cy, int cz, int gravityAxis) {
+                           int cx, int cy, int cz, int gravityAxis, CellStep* stepCell) {
     if (!zn.built() || myZone == kNoRoom || target == kNoRoom ||
         myZone > zn.graph.zones || target > zn.graph.zones)
         return kZoneFlowNone;
@@ -1379,22 +1379,29 @@ std::uint8_t zone_walk_dir(const ZoneNav& zn, RoomId myZone, RoomId target,
     int x = cx, y = cy, z = cz;
     if (!zone_body_cell(zn, x, y, z)) return kZoneFlowNone;
     std::uint8_t d = dir_at(x, y, z);
+    const auto step = [&](std::uint8_t dir) {
+        if (stepCell != nullptr) *stepCell = CellStep{x, y, z};
+        return dir;
+    };
     // Предел взгляда вперёд — kSubDim: подъём на целую клетку. Дальше ступенька
     // перестаёт быть ступенькой, и честнее отказать, чем вести тело в уступ.
     for (int guard = 0; guard <= kSubDim; ++guard) {
         if (d >= kZoneFlowHome) return kZoneFlowNone;
-        if (gravityAxis < 0 || gravityAxis > 2 || (d >> 1) != gravityAxis) return d; // ходьба тратит
-        x = wrap_macro(x + nav::kNavDir[d][0]);
-        y = wrap_macro(y + nav::kNavDir[d][1]);
-        z = wrap_macro(z + nav::kNavDir[d][2]);
-        const RoomId steppedZone = zn.part.cell(x, y, z);
-        if (steppedZone == kNoRoom || steppedZone > zn.graph.zones) return d;
+        if (gravityAxis < 0 || gravityAxis > 2 || (d >> 1) != gravityAxis) return step(d); // ходьба тратит
+        const int nx = wrap_macro(x + nav::kNavDir[d][0]);
+        const int ny = wrap_macro(y + nav::kNavDir[d][1]);
+        const int nz = wrap_macro(z + nav::kNavDir[d][2]);
+        const RoomId steppedZone = zn.part.cell(nx, ny, nz);
+        if (steppedZone == kNoRoom || steppedZone > zn.graph.zones) return step(d);
         if (steppedZone != curZone) {
             curZone = steppedZone;
-            if (!aim()) return d;
+            if (!aim()) return step(d);
         }
-        const std::uint8_t nd = dir_at(x, y, z);
-        if (nd == kZoneFlowHome || (nd == kZoneFlowNone && curZone == target)) return d;
+        const std::uint8_t nd = dir_at(nx, ny, nz);
+        if (nd == kZoneFlowHome || (nd == kZoneFlowNone && curZone == target)) return step(d);
+        x = nx;
+        y = ny;
+        z = nz;
         d = nd;
     }
     return kZoneFlowNone;
