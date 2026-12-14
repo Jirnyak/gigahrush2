@@ -41,7 +41,8 @@ bool make_buffer(const VulkanDevice& dev, VkDeviceSize size,
                  VkBufferUsageFlags usage, VkMemoryPropertyFlags props,
                  VkBuffer* buf, VkDeviceMemory* mem, const char* what,
                  VkDeviceSize* allocBytes = nullptr) {
-    if (dev.device == VK_NULL_HANDLE || dev.physical == VK_NULL_HANDLE || size == 0)
+    if (dev.device == VK_NULL_HANDLE || dev.physical == VK_NULL_HANDLE ||
+        size == 0 || !buf || !mem)
         return false;
     VkBufferCreateInfo bi{};
     bi.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
@@ -100,6 +101,8 @@ bool make_buffer(const VulkanDevice& dev, VkDeviceSize size,
 bool create_mapped_buffer(VulkanBuffer& out, const VulkanDevice& dev,
                           VkDeviceSize bytes, VkBufferUsageFlags usage,
                           VkMemoryPropertyFlags props, const char* label) {
+    if (dev.device == VK_NULL_HANDLE || dev.physical == VK_NULL_HANDLE)
+        return false;
     if (bytes == 0) {
         std::fprintf(stderr, "[vk] zero-size buffer %s\n", label ? label : "");
         return false;
@@ -114,7 +117,7 @@ bool create_mapped_buffer(VulkanBuffer& out, const VulkanDevice& dev,
         return false;
     const VkResult mr =
         vkMapMemory(dev.device, out.memory, 0, bytes, 0, &out.mapped);
-    if (mr != VK_SUCCESS) {
+    if (mr != VK_SUCCESS || !out.mapped) {
         std::fprintf(stderr,
                      "[vk] vkMapMemory failed for %s (%.2f MiB): %s (%d)\n",
                      label ? label : "buffer",
@@ -135,6 +138,9 @@ bool VulkanBuffer::create_device_local(const VulkanDevice& dev,
                                        const void* data, VkDeviceSize bytes,
                                        VkBufferUsageFlags usage,
                                        const char* label) {
+    if (dev.device == VK_NULL_HANDLE || dev.physical == VK_NULL_HANDLE ||
+        dev.graphicsQueue == VK_NULL_HANDLE)
+        return false;
     if (bytes == 0) {
         std::fprintf(stderr, "[vk] zero-size buffer %s\n", label ? label : "");
         return false;
@@ -143,38 +149,39 @@ bool VulkanBuffer::create_device_local(const VulkanDevice& dev,
     size = 0;
     mapped = nullptr;
 
+    const bool useGpuFill = (data == nullptr) && ((bytes & 3u) == 0u);
     VkBuffer staging = VK_NULL_HANDLE;
     VkDeviceMemory stagingMem = VK_NULL_HANDLE;
-    // nullptr: the staging buffer is created and destroyed inside this call, so
-    // its placement is nobody's business and logging it would only add noise.
-    if (!make_buffer(dev, bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-                     VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
-                         | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-                     &staging, &stagingMem, nullptr))
-        return false;
+    if (!useGpuFill) {
+        if (!make_buffer(dev, bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                         VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
+                             | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                         &staging, &stagingMem, nullptr))
+            return false;
 
-    void* map = nullptr;
-    const VkResult mr = vkMapMemory(dev.device, stagingMem, 0, bytes, 0, &map);
-    if (mr != VK_SUCCESS) {
-        std::fprintf(stderr, "[vk] staging vkMapMemory failed for %s: %s (%d)\n",
-                     label ? label : "buffer", vk_result_str(mr),
-                     static_cast<std::int32_t>(mr));
-        vkDestroyBuffer(dev.device, staging, nullptr);
-        vkFreeMemory(dev.device, stagingMem, nullptr);
-        return false;
+        void* map = nullptr;
+        const VkResult mr = vkMapMemory(dev.device, stagingMem, 0, bytes, 0, &map);
+        if (mr != VK_SUCCESS || !map) {
+            std::fprintf(stderr, "[vk] staging vkMapMemory failed for %s: %s (%d)\n",
+                         label ? label : "buffer", vk_result_str(mr),
+                         static_cast<std::int32_t>(mr));
+            vkDestroyBuffer(dev.device, staging, nullptr);
+            vkFreeMemory(dev.device, stagingMem, nullptr);
+            return false;
+        }
+        if (data)
+            std::memcpy(map, data, static_cast<std::size_t>(bytes));
+        else
+            std::memset(map, 0, static_cast<std::size_t>(bytes));
+        vkUnmapMemory(dev.device, stagingMem);
     }
-    if (data)
-        std::memcpy(map, data, static_cast<std::size_t>(bytes));
-    else
-        std::memset(map, 0, static_cast<std::size_t>(bytes));
-    vkUnmapMemory(dev.device, stagingMem);
 
     VkDeviceSize devAllocBytes = 0;
     if (!make_buffer(dev, bytes, usage | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
                      VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, &buffer, &memory,
                      label, &devAllocBytes)) {
-        vkDestroyBuffer(dev.device, staging, nullptr);
-        vkFreeMemory(dev.device, stagingMem, nullptr);
+        if (staging) vkDestroyBuffer(dev.device, staging, nullptr);
+        if (stagingMem) vkFreeMemory(dev.device, stagingMem, nullptr);
         return false;
     }
 
@@ -215,9 +222,13 @@ bool VulkanBuffer::create_device_local(const VulkanDevice& dev,
                          label ? label : "buffer", vk_result_str(vr));
             ok = false;
         } else {
-            VkBufferCopy region{};
-            region.size = bytes;
-            vkCmdCopyBuffer(c, staging, buffer, 1, &region);
+            if (useGpuFill) {
+                vkCmdFillBuffer(c, buffer, 0, bytes, 0u);
+            } else {
+                VkBufferCopy region{};
+                region.size = bytes;
+                vkCmdCopyBuffer(c, staging, buffer, 1, &region);
+            }
             vr = vkEndCommandBuffer(c);
             if (vr != VK_SUCCESS) {
                 std::fprintf(stderr,
@@ -227,29 +238,42 @@ bool VulkanBuffer::create_device_local(const VulkanDevice& dev,
             }
         }
     }
+
+    VkFence fence = VK_NULL_HANDLE;
+    if (ok) {
+        VkFenceCreateInfo fci{};
+        fci.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+        vr = vkCreateFence(dev.device, &fci, nullptr, &fence);
+        if (vr != VK_SUCCESS) {
+            std::fprintf(stderr, "[vk] vkCreateFence failed for %s: %s\n",
+                         label ? label : "buffer", vk_result_str(vr));
+            ok = false;
+        }
+    }
     if (ok) {
         VkSubmitInfo si{};
         si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
         si.commandBufferCount = 1;
         si.pCommandBuffers = &c;
-        vr = vkQueueSubmit(dev.graphicsQueue, 1, &si, VK_NULL_HANDLE);
+        vr = vkQueueSubmit(dev.graphicsQueue, 1, &si, fence);
         if (vr != VK_SUCCESS) {
             std::fprintf(stderr, "[vk] vkQueueSubmit failed for %s: %s\n",
                          label ? label : "buffer", vk_result_str(vr));
             ok = false;
         } else {
-            vr = vkQueueWaitIdle(dev.graphicsQueue);
+            vr = vkWaitForFences(dev.device, 1, &fence, VK_TRUE, UINT64_MAX);
             if (vr != VK_SUCCESS) {
-                std::fprintf(stderr, "[vk] vkQueueWaitIdle failed for %s: %s\n",
+                std::fprintf(stderr, "[vk] vkWaitForFences failed for %s: %s\n",
                              label ? label : "buffer", vk_result_str(vr));
                 ok = false;
             }
         }
     }
 
+    if (fence) vkDestroyFence(dev.device, fence, nullptr);
     if (pool) vkDestroyCommandPool(dev.device, pool, nullptr);
-    vkDestroyBuffer(dev.device, staging, nullptr);
-    vkFreeMemory(dev.device, stagingMem, nullptr);
+    if (staging) vkDestroyBuffer(dev.device, staging, nullptr);
+    if (stagingMem) vkFreeMemory(dev.device, stagingMem, nullptr);
     if (!ok) {
         mem_untally(label, devAllocBytes);
         destroy(dev);
@@ -263,6 +287,8 @@ bool VulkanBuffer::create_device_local_empty(const VulkanDevice& dev,
                                              VkDeviceSize bytes,
                                              VkBufferUsageFlags usage,
                                              const char* label) {
+    if (dev.device == VK_NULL_HANDLE || dev.physical == VK_NULL_HANDLE)
+        return false;
     if (bytes == 0) {
         std::fprintf(stderr, "[vk] zero-size buffer %s\n", label ? label : "");
         return false;
@@ -291,7 +317,9 @@ bool VulkanBuffer::create_host_readback(const VulkanDevice& dev,
                                         VkDeviceSize bytes,
                                         VkBufferUsageFlags usage,
                                         const char* label) {
-    if (dev.physical == VK_NULL_HANDLE) return false;
+    if (dev.device == VK_NULL_HANDLE || dev.physical == VK_NULL_HANDLE ||
+        bytes == 0)
+        return false;
     VkPhysicalDeviceMemoryProperties mp{};
     vkGetPhysicalDeviceMemoryProperties(dev.physical, &mp);
     constexpr VkMemoryPropertyFlags kCached =
