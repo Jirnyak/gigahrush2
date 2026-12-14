@@ -20,6 +20,8 @@
 #include "game/floors/collector/collector.h"
 #include "game/floors/archive/archive.h"
 #include "game/floors/depot/depot.h"
+#include "game/floors/hydroponics/hydroponics.h"
+#include "game/floors/conduit/conduit.h"
 
 namespace giga::game {
 
@@ -75,6 +77,14 @@ inline constexpr FloorModuleRow kFloorModules[] = {
                    depot_apply_rules, depot_rooms, depot_doorways, depot_place,
                    nullptr, kDepotGravity, kDepotGenVersion, kDepotGroundCoord,
                    &kDepotRules, material_row("door_steel"), material_row("concrete")},
+    FloorModuleRow{FloorKind::Hydroponics, generate_hydroponics_floor, hydroponics_declare_rules,
+                   hydroponics_apply_rules, hydroponics_rooms, hydroponics_doorways, hydroponics_place,
+                   nullptr, kHydroponicsGravity, kHydroponicsGenVersion, kHydroponicsGroundCoord,
+                   &kHydroponicsRules, material_row("door_steel"), material_row("concrete")},
+    FloorModuleRow{FloorKind::Conduit, generate_conduit_floor, conduit_declare_rules,
+                   conduit_apply_rules, conduit_rooms, conduit_doorways, conduit_place,
+                   nullptr, kConduitGravity, kConduitGenVersion, kConduitGroundCoord,
+                   &kConduitRules, material_row("door_hermetic"), material_row("concrete")},
 };
 GIGA_TABLE_BY_ENUM(kFloorModules, &FloorModuleRow::kind, FloorKind::Count);
 
