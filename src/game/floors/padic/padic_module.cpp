@@ -627,6 +627,18 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
         return true;
     };
 
+    auto hang_lamp = [&](int cx, int cy, int supZ, PropId prop, float dropM,
+                         auto light) -> bool {
+        const int wx = wrap_macro(cx), wy = wrap_macro(cy), wz = wrap_macro(supZ);
+        if (surface_face_at(grid, wx, wy, wz, downFace).columns == 0) return false;
+        const Entity e =
+            place_prop_hanging(reg, world, layer, wx, wy, wz, downFace, prop, dropM);
+        if (e == entt::null) return false;
+        attach_prop_light(reg, e, light);
+        return true;
+    };
+
+    std::uint32_t mouthFountains = 0;
     for (int b = 0; b <= kLastBase; b += kStorey) {
         const int storeyIdx = b / kStorey;
         const LightId mouthLid = (storeyIdx & 1) == 0
@@ -682,12 +694,54 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                         }
                     }
                 }
+
+                if (const Entity ef = place_prop_standing(
+                        reg, world, layer, sx + 2, by - 1, b - 1, upFace,
+                        anchor_face_pack(1, -1), PropId::DrinkingFountain);
+                    ef != entt::null) {
+                    attach_prop_interact(reg, ef, interact_row("drinking_fountain"));
+                    ++count;
+                    ++mouthFountains;
+                }
             }
         }
     }
 
+    std::uint32_t corridorLamps = 0;
+    for (int b = 0; b <= kLastBase; b += kStorey)
+        for (int i = 0; i < kLatticeDim; ++i) {
+            const int band = kLatticeHalf + i * kLatticeSpacing;
+            for (int t = 4; t < kMacroDim; t += 16) {
+                const int row = band + ((t >> 4) & 1);
+                if (hang_lamp(row, t, b + 2, PropId::FloodLamp, 0.2f,
+                              light_row("drl_fluorescent")))
+                    ++corridorLamps;
+                if (hang_lamp(t, row, b + 2, PropId::FloodLamp, 0.2f,
+                              light_row("drl_fluorescent")))
+                    ++corridorLamps;
+            }
+        }
+    count += corridorLamps;
+
+    std::uint32_t roomLamps = 0, burntLamps = 0;
+    for (std::size_t i = 0; i < ctx.rooms.size(); ++i) {
+        const auto rboxes = ctx.rooms.room_boxes(static_cast<RoomId>(i + 1));
+        if (rboxes.empty()) continue;
+        if ((hash_u32(ctx.seed ^ 0x4C414D50u ^
+                      (static_cast<std::uint32_t>(i + 1) * 0x9E3779B9u)) & 3u) == 0u) {
+            ++burntLamps;
+            continue;
+        }
+        const RoomBox& bx = rboxes[0];
+        if (hang_lamp(bx.x + bx.sx / 2, bx.y + bx.sy / 2, bx.z + bx.sz - 1,
+                      PropId::BareBulb, 0.3f, light_row("flat_bulb")))
+            ++roomLamps;
+    }
+    count += roomLamps;
+
     const std::uint32_t salt = ctx.seed ^ 0x70616469u;
     StandSpot spots[kMaxStandSpots];
+    std::uint32_t crates = 0;
     std::uint32_t furnished = 0;
     std::uint32_t noSpot = 0, wanted = 0;
     for (std::size_t i = 0; i < ctx.rooms.size(); ++i) {
@@ -717,6 +771,24 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 }
                 ++si;
             }
+            const std::uint32_t ch = hash_u32(
+                salt ^ 0x43524154u ^ (static_cast<std::uint32_t>(id) * 0x9E3779B9u));
+            const bool kitchen = declared[kVerbEat] > 0 && (ch & 3u) == 0u;
+            const bool closet = declared[kVerbSleep] > 0 && (ch & 15u) == 0u;
+            if (si < n && (kitchen || closet)) {
+                const StandSpot& s = spots[si];
+                if (const Entity ec = place_prop_standing(
+                        reg, world, layer, s.cx, s.cy, s.cz, s.floorFace,
+                        s.backFace, PropId::SupplyCrate);
+                    ec != entt::null) {
+                    attach_crate(reg, ec,
+                                 kitchen ? container_row("kitchen_cupboard")
+                                         : container_row("residential_closet"),
+                                 ctx.number, hash_u32(ch ^ 0xC2B2AE35u));
+                    ++count;
+                    ++crates;
+                }
+            }
             continue;
         }
         if (declared[kVerbStore] <= 0) continue;
@@ -737,23 +809,31 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
         static constexpr PropId kCanisters[4] = {
             PropId::FuelCanister, PropId::AcidCanister,
             PropId::SupplyCrate, PropId::WoodBox};
+        const std::uint32_t kind = rh & 7u;
         FurniturePair primary{PropId::WoodBox, kNoInteract};
-        switch (rh & 3u) {
+        switch (kind) {
             case 0u:
-                primary = (rh & 4u) == 0u
-                    ? FurniturePair{PropId::Workbench, interact_row("workbench")}
-                    : FurniturePair{PropId::LabBench, interact_row("lab_bench")};
+                primary = FurniturePair{PropId::Workbench, interact_row("workbench")};
                 break;
             case 1u:
-                primary = (rh & 4u) == 0u
+                primary = FurniturePair{PropId::LabBench, interact_row("lab_bench")};
+                break;
+            case 2u:
+                primary = FurniturePair{PropId::Terminal, interact_row("cash_desk")};
+                break;
+            case 3u:
+                primary = FurniturePair{PropId::Terminal, interact_row("terminal")};
+                break;
+            case 4u:
+                primary = (rh & 16u) == 0u
                     ? FurniturePair{PropId::Sofa, interact_row("sofa")}
                     : FurniturePair{PropId::Bench, interact_row("bench")};
                 break;
-            case 2u:
-                primary = (rh & 4u) == 0u
-                    ? FurniturePair{PropId::SupplyCrate, kNoInteract}
-                    : FurniturePair{PropId::DrinkingFountain,
-                                    interact_row("drinking_fountain")};
+            case 5u:
+                primary = FurniturePair{PropId::WoodBox, kNoInteract};
+                break;
+            case 6u:
+                primary = FurniturePair{PropId::SupplyCrate, kNoInteract};
                 break;
             default:
                 primary = FurniturePair{kBarrels[(rh >> 4) % 3u], kNoInteract};
@@ -772,14 +852,25 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 ef != entt::null) {
                 if (stripItems[si].interact != kNoInteract)
                     attach_prop_interact(reg, ef, stripItems[si].interact);
+                if (si == 0 && (kind == 2u || kind == 3u))
+                    attach_prop_light(reg, ef, light_row("terminal"));
+                if (si == 0 && (kind == 5u || kind == 6u)) {
+                    attach_crate(reg, ef,
+                                 kind == 5u ? container_row("technical_closet")
+                                            : container_row("tenant_pantry"),
+                                 ctx.number, hash_u32(rh ^ 0xC2B2AE35u));
+                    ++crates;
+                }
                 ++count;
                 ++furnished;
             }
         }
     }
     std::printf("[padic] мебель: %u вещей из %u заказанных, зон %zu, из них "
-                "без места %u\n",
-                furnished, wanted, ctx.rooms.size(), noSpot);
+                "без места %u; ламп комнат %u (перегорело %u), коридоров %u; "
+                "фонтанчиков у лестниц %u; ящиков %u\n",
+                furnished, wanted, ctx.rooms.size(), noSpot, roomLamps, burntLamps,
+                corridorLamps, mouthFountains, crates);
     padic_build_networks(ctx);
     return count;
 }

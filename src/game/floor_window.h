@@ -2,6 +2,7 @@
 
 #include "game/antourage/antourage.h"
 #include "game/fast_travel.h"
+#include "game/floor_crates.h"
 #include "game/floor_seam.h"
 #include "game/floor_spec.h"
 #include "game/interact_table.h"

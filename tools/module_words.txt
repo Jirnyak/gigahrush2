@@ -16,6 +16,7 @@ WireChain                    # khrushi
 kWirePoints                  # khrushi
 
 # --- game/container_kind.h
+container_row                # padic
 
 # --- game/fast_travel.h
 fast_hub_cell                # blame,khrushi,padic
@@ -23,6 +24,9 @@ fast_hub_near                # padic
 kFastHubsPerFloor            # blame,khrushi,padic
 kFastLobbyR                  # blame,khrushi
 kFastShaftR                  # blame,padic
+
+# --- game/floor_crates.h
+attach_crate                 # padic
 
 # --- game/floor_seam.h
 FloorPlaceCtx                # blame,khrushi,padic

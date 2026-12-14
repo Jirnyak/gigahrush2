@@ -147,6 +147,24 @@ void report_floor_places(const Registry& reg, const game::FloorRooms& rooms,
                  floorNumber, ic.hangs, ic.serve,
                  static_cast<unsigned long long>(ic.print), supplied,
                  static_cast<unsigned long long>(sp));
+
+    std::uint32_t byRow[game::kInteractCount] = {};
+    auto ia = reg.view<const Transform, const game::Interactable, const game::PropOf>();
+    for (auto e : ia) {
+        if (ia.get<const Transform>(e).layer != layer) continue;
+        const game::InteractId row = ia.get<const game::Interactable>(e).row;
+        if (game::interact_valid(row)) ++byRow[static_cast<std::size_t>(row)];
+    }
+    std::uint32_t crates = 0;
+    for (auto e : reg.view<const Transform, const game::Container>())
+        if (reg.get<const Transform>(e).layer == layer) ++crates;
+    char line[1024];
+    int at = std::snprintf(line, sizeof line, "[место] этаж %d по строкам:", floorNumber);
+    for (std::size_t r = 0; r < game::kInteractCount; ++r)
+        if (byRow[r] > 0u && at > 0 && static_cast<std::size_t>(at) < sizeof line)
+            at += std::snprintf(line + at, sizeof line - static_cast<std::size_t>(at),
+                                " %s %u", game::kInteractIds[r], byRow[r]);
+    std::fprintf(stderr, "%s; ящиков %u\n", line, crates);
 }
 
 void begin_floor_nav(const World& world, int floorNumber,
