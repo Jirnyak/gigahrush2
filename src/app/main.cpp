@@ -24,12 +24,16 @@
 #include <imgui_impl_sdl3.h>
 
 #include "app/app_cli.h"
+#include "app/app_console_cmds.h"
 #include "app/app_floor_io.h"
 #include "app/app_floor_setup.h"
+#include "app/app_fmt.h"
 #include "app/app_light_bridge.h"
 #include "app/app_particle_bridge.h"
 #include "app/app_paths.h"
 #include "app/app_prof_stats.h"
+#include "app/app_render_frame.h"
+#include "app/app_save_bridge.h"
 #include "app/app_telemetry.h"
 #include "app/app_ui_dispatch.h"
 #include "app/bloknet_ui.h"
@@ -187,22 +191,17 @@ constexpr int kWinH = 720;
 
 // Доля AO на прямом свете (ambient затеняется весь); 0.65 — контактная тень, но не пещера
 constexpr float kAoDirect = 0.65f;
-using giga::app::kSamosborFogSqueeze;
 
 using giga::app::CarveTiming;
 using giga::app::FrameMark;
-using giga::app::ProfSlot;
-using giga::app::RegrowAtom;
 using giga::app::kProfAcoustics;
 using giga::app::kProfAi;
 using giga::app::kProfBigDebt;
 using giga::app::kProfBigJudge;
 using giga::app::kProfCombat;
 using giga::app::kProfController;
-using giga::app::kProfCount;
 using giga::app::kProfDiffusion;
 using giga::app::kProfDoors;
-using giga::app::kProfFocus;
 using giga::app::kProfGuide;
 using giga::app::kProfImpact;
 using giga::app::kProfNav;
@@ -216,14 +215,7 @@ using giga::app::kProfServe;
 using giga::app::kProfTick;
 using giga::app::kProfWander;
 using giga::app::kProfWitness;
-using giga::app::kSoakBigFrameMs;
-using giga::app::kSoakPeriodSec;
 using giga::app::carve_ms_since;
-using giga::app::light_log;
-using giga::app::march_fog_mul;
-using giga::app::march_measure_mode;
-using giga::app::prof_name;
-using giga::app::skip_pass;
 using giga::app::soak_log;
 
 static giga::app::LightBridgeState g_lightBridge;
@@ -242,15 +234,9 @@ static auto& g_pelengClaims = g_prof.pelengClaims;
 static auto& g_pelengDir = g_prof.pelengDir;
 static auto& g_pelengStalled = g_prof.pelengStalled;
 static int& g_regrowWatch = g_prof.regrowWatch;
-static std::vector<RegrowAtom>& g_regrowRing = g_prof.regrowRing;
-static std::size_t& g_regrowHead = g_prof.regrowHead;
 static float& g_mediumApplyMs = g_prof.mediumApplyMs;
-static float& g_mediumRecMs = g_prof.mediumRecMs;
 static bool& g_profOn = g_prof.profOn;
-static std::uint32_t& g_profSpans = g_prof.profSpans;
 static std::uint64_t& g_profMediumRigidWakes = g_prof.profMediumRigidWakes;
-static FrameMark& g_frameMark = g_prof.frameMark;
-static std::chrono::steady_clock::time_point& g_frameT0 = g_prof.frameT0;
 
 inline std::chrono::steady_clock::time_point prof_now() { return g_prof.now(); }
 inline void prof_add(std::uint32_t slot, std::chrono::steady_clock::time_point t0) {
@@ -277,50 +263,13 @@ static void mark_diffusion_dirty(DiffusionDriver& driver, const MacroGrid& grid,
     }
 }
 
-
-
-
-
-using giga::app::floor_catalog;
-using giga::app::samosbor_fog_scale;
 using giga::app::spec_for_floor;
-using giga::app::kind_for_floor;
-using giga::app::npc_title;
-using giga::app::report_floor_places;
 using giga::app::finish_floor_nav;
-using giga::app::kMaxSaveSlots;
 using giga::app::read_bytes_file;
 using giga::app::slot_occupied;
-using giga::app::write_bytes_file;
 
 game::ItemInstances g_itemInstances;
 game::Desires g_desires;
-
-std::uint32_t refresh_floor_mobs(Registry& reg, const World& world,
-                                 int floorNumber, LayerId layer,
-                                 std::uint64_t tick) {
-    return giga::app::refresh_floor_mobs(reg, world, floorNumber, layer, tick);
-}
-
-std::uint32_t place_floor_content(Registry& reg, const World& world,
-                                  int floorNumber, LayerId layer,
-                                  std::uint32_t padicSeed,
-                                  const game::FloorRooms& rooms,
-                                  std::uint64_t tick,
-                                  game::NetworkTopology* network = nullptr) {
-    return giga::app::place_floor_content(reg, world, floorNumber, layer,
-                                          padicSeed, rooms, tick, network);
-}
-
-void begin_floor_nav(const World& world, int floorNumber,
-                     game::RebakeScheduler& bake,
-                     const game::FloorRooms* rooms = nullptr,
-                     const game::Doors* doors = nullptr,
-                     bool lightAsync = false,
-                     const game::NetworkTopology* network = nullptr) {
-    giga::app::begin_floor_nav(world, floorNumber, bake, g_lightBridge,
-                               g_frameMark, rooms, doors, lightAsync, network);
-}
 
 static std::string resolve_shader_dir() {
     return giga::app::resolve_resource_dir(
@@ -328,7 +277,7 @@ static std::string resolve_shader_dir() {
         "prop.frag.spv", GIGA_SHADER_DIR);
 }
 
-} // namespace
+}
 
 int main(int argc, char** argv) {
     giga::app::cpuid_require_avx2();
@@ -347,14 +296,14 @@ int main(int argc, char** argv) {
         giga::app::parse_cli_args(argc, argv);
     const char* shotPath = cli.shotPath;
     int shotFrames = cli.shotFrames;
-    int shotRide = cli.shotRide;
-    int shotFramesSeen = 0;
-    int shotRideDone = 0;
-    int shotLift = cli.shotLift;
-    bool shotLiftWanted = cli.shotLiftWanted;
-    int shotLiftLeg = 0;
-    int shotLiftHome = 0;
-    gpu::Capture shotCap{};
+    const int shotRide = cli.shotRide;
+    const int shotLift = cli.shotLift;
+    const bool shotLiftWanted = cli.shotLiftWanted;
+    giga::app::ShotCaptureState shotState{};
+    giga::app::RenderFrameState renderState{};
+    giga::app::LiftRideState liftRide{};
+    giga::app::ConsoleShellState consoleState{};
+    int exitCode = 0;
     const bool hasCustomPos = cli.hasCustomPos;
     const vec3 customPos = cli.customPos;
     const bool hasCustomAng = cli.hasCustomAng;
@@ -374,7 +323,6 @@ int main(int argc, char** argv) {
     const bool windowFront = cli.windowFront;
     const bool cliSoundSet = cli.cliSoundSet;
     const bool cliSound = cli.cliSound;
-    std::uint32_t mirrorFrame = 0;
 
     const int startFloor =
         giga::app::resolve_start_floor(cli.shotFloorWanted, cli.shotFloor);
@@ -622,169 +570,270 @@ int main(int argc, char** argv) {
     int currentFloor = startFloor;                // in-game label of the live floor
     const game::FloorSpec* currentSpec = nullptr; // its rule-set (HUD only)
 
-        game::Doors doors;              // НОВАЯ дверь: ГДЕ и ЧЕМ; состояний нет
-    std::vector<std::uint32_t> doorDirty; // клетки тогглов активного слоя
-    // Клетки, записанные одеванием порталов на входе этажа, и слой, в который
-    // они записаны (он может быть ещё не активен — машинный путь лифта).
+    game::Doors doors;
+    std::vector<std::uint32_t> doorDirty;
     std::vector<std::uint32_t> doorDirtyBuilt;
     LayerId doorDirtyBuiltLayer = kInvalidLayer;
     game::FloorRooms& floorRooms = reg.ctx().emplace<game::FloorRooms>();
     game::NetworkTopology floorNetwork;
-    game::Focus g_focus;            // цель под прицелом этого кадра ([focus.h])
-    auto craft_station_under_aim = [&]() {
-        return giga::app::craft_station_under_aim(reg, g_focus);
-    };
-    auto dress_lift_portals = [&](LayerId nl) {
-        const game::FloorSpec* sp = spec_for_floor(currentFloor);
-        if (sp == nullptr) return;
-        doorDirtyBuiltLayer = nl;
-        game::floor_dress_lift_portals(reg, stack.layer(nl), doors, currentFloor,
-                                 *sp,
-                                 streamer.floor_seed_of(registry, currentFloor),
-                                 nl, doorDirtyBuilt);
-    };
-    bool doorWanted = false;        // E (единая интеракция), consumed once
-    bool interactWanted = false;    // E, consumed by one sim step (Terminal / ControlPanel / Relief interact)
-    bool throwWanted = false;       // Z, consumed by one sim step (player_throw_step)
+    game::Focus g_focus;
+    bool doorWanted = false;
+    bool interactWanted = false;
+    bool throwWanted = false;
     char elevDiagLine[160] = {};
     std::uint64_t elevDiagAt = 0;
-    auto module_key_for = [&](int floorNo) {
-        const game::FloorKind k = kind_for_floor(floorNo);
-        return game::FloorModuleKey{
-            static_cast<std::uint8_t>(k),
-            streamer.floor_seed_of(registry, floorNo),
-            game::module_gen_version(k)};
-    };
-    auto floor_entity_half = [&](LayerId nl, int floorNo,
-                                 std::uint64_t tick) -> bool {
-        game::FloorEntityState ents;
-        const bool restored = floorIo.take_pending_restore(floorNo, ents);
-        floorNetwork.clear();
-        game::clear_layer_props(reg, nl);
-        if (restored) {
-            const std::size_t np = game::spawn_prop_records(
-                reg, stack.layer(nl), nl, ents.props.data(),
-                ents.props.size(), bus);
-            game::spawn_corpse_records(reg, nl, floorNo, ents.corpses.data(),
-                                       ents.corpses.size(),
-                                       steer_frame_of(&stack.layer(nl).gravity()));
-            game::spawn_pickup_records(reg, nl, ents.pickups.data(),
-                                       ents.pickups.size());
-            game::spawn_debris_records(reg, nl, floorNo, ents.debris.data(),
-                                       ents.debris.size());
-            game::restore_room_deltas(floorRooms, ents.roomDeltas);
-            std::fprintf(stderr,
-                         "[persist] floor %d entities RESTORED: %zu props, "
-                         "%zu corpses, %zu pickups, %zu debris, "
-                         "%zu room deltas\n",
-                         floorNo, np, ents.corpses.size(),
-                         ents.pickups.size(), ents.debris.size(),
-                         ents.roomDeltas.size());
-        } else {
-            place_floor_content(reg, stack.layer(nl), floorNo, nl,
-                             streamer.floor_seed_of(registry, floorNo),
-                             floorRooms, tick, &floorNetwork);
-        }
-        const game::PinTally pins = game::prop_pins_sync(reg, stack);
-        const game::BodiesPlaced bodies = game::place_bodies_safely(reg, stack.layer(nl), nl);
-        std::fprintf(stderr,
-                     "[твердь] этаж %d: пропы на якоре +%u, закреплено %u, атомов %llu | "
-                     "тел в тверди %u: вышло в габарите %u, переставлено в клетку %u\n",
-                     floorNo, pins.added, pins.props,
-                     static_cast<unsigned long long>(pins.atoms), bodies.inSolid,
-                     bodies.slid, bodies.placed);
-        const auto tL0 = std::chrono::steady_clock::now();
-        g_lightBridge.floor_light_rebuild(reg, stack.layer(nl), floorNo, nl);
-        std::fprintf(stderr,
-                     "[entry] light rebuild %.0f ms (emitter field + material "
-                     "bake + static table)\n",
-                     std::chrono::duration<float, std::milli>(
-                         std::chrono::steady_clock::now() - tL0)
-                         .count());
-        return restored;
-    };
-    // Флаг «текущее прибытие — restore»: пишет floor_entity_half на каждом
-    // прибытии, читает шаг дверей (dress только на generate).
-    bool arrivedRestored = false;
 
     Entity player = entt::null;
+    LayerId activeLayer = kInvalidLayer;
+    LayerId mediumLayer = kInvalidLayer;
+    CameraMatrices lastCamMat{};
+    std::vector<std::uint32_t> seamSyncMasks, seamSyncPages;
 
-    auto register_and_seed_modules = [&]() {
-        streamer.init(stack, /*keepRadius=*/0);
-        // The registered building = the catalog's claims: every module folder's
-        // own number (padic 4, blame 5, khrushi 6) and nothing else.
-        for (int f = game::kMinFloor; f <= game::kMaxFloor; ++f) {
-            const game::FloorDef* def = floor_catalog().claimed(f);
-            if (!def) continue;
-            // Vary the seed per floor so same-kind floors still differ.
-            std::uint32_t fseed =
-                1337u ^ (static_cast<std::uint32_t>(f) * 0x9e3779b9u);
-            streamer.add_module(registry, f, def->kind, fseed);
-        }
-        macroSim.set_floors_from(registry);
-        streamer.set_floor_restore([&streamer, &registry, &floorIo](World& w,
-                                                                    int floorNumber) {
-            const game::FloorKind k = kind_for_floor(floorNumber);
-            const game::FloorModuleKey key{
-                static_cast<std::uint8_t>(k),
-                streamer.floor_seed_of(registry, floorNumber),
-                game::module_gen_version(k)};
-            return floorIo.apply_floor_file(w, floorNumber, key);
-        });
+    InputState input;
+    UiShell shell;
+    IntroFx introFx;
+    std::uint32_t introBlink = 0;
+    bool running = true;
+    float simAccum = 0.0f;
+    unsigned long long stuckDroppedTicks = 0;
+    std::uint64_t prevTicks = SDL_GetPerformanceCounter();
+    const double freq = static_cast<double>(SDL_GetPerformanceFrequency());
+    bool fxCensusLive = false;
+    float cubeMs = 0.0f;
+    float bodyMs = 0.0f;
+    std::uint64_t simTick = 0;
+    std::uint32_t meleeHits = 0;
+    std::uint32_t heardMobs = 0;
+    game::PerceiveTick perceiveTick{};
+    game::LookTick lookTick{};
+    game::SamosborState samosbor{};
+    std::uint32_t samosborCycles = 0;
+    std::int16_t samosborDamage = 0;
+    game::SaveState runState;
+    char rumourLine[160] = {};
+    std::uint64_t rumourAt = 0;
+    const char* speechLine = nullptr;
+    game::SpeechSituation speechSit = game::SpeechSituation::Ambient;
+    game::SpeechMemory speechMem;
+    std::uint64_t speechAt = 0;
+    game::NeedsTick needs{};
+    game::EncumbranceTick encumbrance{};
+    std::uint64_t runPaidVisits = 0;
+    int needsHpLost = 0;
+    game::RunLedger& ledger = runState.ledger;
+    bool saveWanted = false;
+    bool loadWanted = false;
+    bool newRunWanted = false;
+    bool newRunWipeSlot = false;
+    bool newRunEnterPlaying = false;
+    bool newRunRetargetIntro = false;
+    bool wireClockReset = false;
+    bool clothClockReset = false;
+    std::uint32_t playerDeaths = 0;
+    DeathScreenCause lastPlayerDeathCause = DeathScreenCause::Unknown;
+    bool runStartAutosaveWanted = false;
+    bool samosborAutosaveWanted = false;
+    bool pauseMenuReturnWanted = false;
+    char saveLine[96] = {};
+    std::uint64_t saveLineAt = 0;
+    std::int32_t containerTake = 0;
+    std::uint32_t deaths = 0;
+    std::uint32_t kills = 0;
+    bool attackHeld = false;
+    bool rmbHeld = false;
+    CarveScratch carveScratch;
+    CarveResult carveResult;
+    std::vector<std::uint32_t> stainDirty;
+    std::vector<std::uint32_t> excretedCells;
+    game::CarveProposalQueue combatCarves;
+    game::ParticleBurstQueue particleBursts;
+    bool reliefWanted = false;
+    game::ItemId useItemWanted = game::kInvalidItem;
+    CraftUiRequest pendingCraftReq{};
+    using giga::app::BarterUiPending;
+    BarterUiPending pendingBarter{};
+    int pendingRepairSlot = -1;
+    game::InteractId pendingRepairStation = game::kNoInteract;
+    TellerUiRequest pendingTeller{};
+    char deedNote[128] = {};
+    std::uint64_t deedNoteAt = 0;
+    Entity deedBody = entt::null;
+    game::AiConfig aiCfg;
+    aiCfg.enabled = true;
+    aiCfg.memory = true;
+    game::AiMemory aiMem;
+    DiffusionDriver diffusionDriver;
+    game::AiTick aiTick{};
+    game::PlaceTick placeTick{};
+    game::ServeTick serveTick{};
+    std::uint64_t voidPuddlesTotal = 0;
+    std::uint64_t serveBeganTotal = 0, serveAppliedTotal = 0;
+    double serveReliefTotal = 0.0;
+    std::uint64_t serveByVerbTotal[game::kVerbCount] = {};
+    game::PatrolTick patrolTick{};
+    game::WanderTick wanderTick{};
+    game::GuideTick guideTick{};
+    std::uint64_t lastAimemLogTick = ~0ull;
+    std::uint32_t crowdDead = 0;
+    game::CraftingState crafting{};
+    game::craft_init(crafting);
+    std::uint32_t crafted = 0, scrapped = 0, recipesLearned = 0;
+    bool showConsole = false;
+    bool consoleFocus = false;
+    InvUiState invUi;
+    Entity lootEntity = entt::null;
+    bool lootIsCorpse = false;
+    bool lootIsBarter = false;
+    game::NpcId convNpc = game::kInvalidNpc;
+    Entity convEntity = entt::null;
+    char convLine[512] = {};
+    game::ConvState convState;
+    int convAnswerWanted = -1;
+    std::vector<JournalRow> journalRows;
+    ConvUiState convUi{};
+    game::BarterOffer barterOffer{};
+    char dealLine[160] = {};
+    Entity tellerEntity = entt::null;
+    char consoleInput[256] = {};
+    std::vector<std::string> consoleLog;
+    std::vector<std::string> consoleHistory;
+    int consoleHistPos = -1;
+    int pendingTeleport = game::ConsoleContext::kNoRequest;
+    int pendingLandHub = -1;
+    game::FastTravelState fastTravel;
+    fastTravel.unlock(startFloor);
 
-        const std::uint32_t seeded = streamer.seed_all_modules(pool);
-        std::fprintf(stderr, "[pop] seeded %u cold records across %u registered floors\n",
-                     seeded, macroSim.floor_count());
-        giga::app::log_population_armament(pool);
-    };
-
-    auto load_floor_initial = [&](int floorNo, bool applyCliPose) {
-        game::NpcId playerId = game::kInvalidNpc;
-        game::LoadResult start =
-            streamer.ensure_loaded(stack, registry, reg, pool, floorNo, playerId);
-        player = start.player;
-        currentFloor = floorNo;
-        currentSpec = spec_for_floor(floorNo);
-        if (player != entt::null) {
-            game::pult_from_look(
-                reg, player,
-                steer_frame_of(&stack.layer(reg.get<Transform>(player).layer).gravity()));
-            if (applyCliPose && hasCustomPos) reg.get<Transform>(player).pos = customPos;
-            if (applyCliPose && hasCustomAng) {
-                auto& cam = reg.get<Controller>(player);
-                cam.yaw = customYaw;
-                cam.pitch = customPitch;
-            }
-            LayerId l0 = reg.get<Transform>(player).layer;
-            game::rooms_declare(floorRooms, currentFloor,
-                                *spec_for_floor(currentFloor),
-                                streamer.floor_seed_of(registry, currentFloor));
-            game::rooms_bake_anchors(floorRooms, stack.layer(l0));
-            refresh_floor_mobs(reg, stack.layer(l0), currentFloor, l0, /*tick*/ 0);
-            arrivedRestored = floor_entity_half(l0, currentFloor, /*tick*/ 0);
-            game::rooms_supply_rebuild(floorRooms, reg, l0);
-            report_floor_places(reg, floorRooms, l0, currentFloor);
-            game::floor_declare_doors(doors, currentFloor,
-                               *spec_for_floor(currentFloor),
-                               streamer.floor_seed_of(registry, currentFloor));
-            if (!arrivedRestored) dress_lift_portals(l0);
-            begin_floor_nav(stack.layer(l0), currentFloor, nav, &floorRooms, &doors,
-                            false, floorNetwork.empty() ? nullptr : &floorNetwork);
-            game::ai_init(reg, l0);
-            if (propPass.ready()) {
-                particleBridge.merge_ecs_prop_meshes(reg, l0, propPass,
-                                                     streamer.antourage_at_layer(registry, l0),
-                                                     stack.layer(l0), &dripEmitters);
-                particleBridge.upload_wires(verletPass, streamer.antourage_at_layer(registry, l0));
-                particleBridge.upload_cloths(verletPass, streamer.antourage_at_layer(registry, l0));
-            }
-        }
-    };
+    giga::app::SaveBridgeCtx saveCtx{
+        .reg = reg,
+        .pool = pool,
+        .stack = stack,
+        .registry = registry,
+        .streamer = streamer,
+        .nav = nav,
+        .bus = bus,
+        .chron = chron,
+        .macroSim = macroSim,
+        .macroStats = macroStats,
+        .factionRel = factionRel,
+        .relTick = relTick,
+        .boiWindow = boiWindow,
+        .noiseField = noiseField,
+        .doors = doors,
+        .floorRooms = floorRooms,
+        .floorNetwork = floorNetwork,
+        .samosbor = samosbor,
+        .fastTravel = fastTravel,
+        .crafting = crafting,
+        .itemInstances = g_itemInstances,
+        .desires = g_desires,
+        .aiMem = aiMem,
+        .diffusionDriver = diffusionDriver,
+        .runState = runState,
+        .ledger = ledger,
+        .floorIo = floorIo,
+        .lightBridge = g_lightBridge,
+        .particleBridge = particleBridge,
+        .prof = g_prof,
+        .renderer = renderer,
+        .hud = hud,
+        .voxelMirror = voxelMirror,
+        .propPass = propPass,
+        .verletPass = verletPass,
+        .mediumPass = mediumPass,
+        .shell = shell,
+        .introFx = introFx,
+        .input = input,
+        .window = window,
+        .player = player,
+        .activeLayer = activeLayer,
+        .currentFloor = currentFloor,
+        .currentSpec = currentSpec,
+        .startFloor = startFloor,
+        .simTick = simTick,
+        .simAccum = simAccum,
+        .autoStand = autoStand,
+        .shotPath = shotPath,
+        .mirrorVerify = mirrorVerify,
+        .hasCustomPos = hasCustomPos,
+        .customPos = customPos,
+        .hasCustomAng = hasCustomAng,
+        .customYaw = customYaw,
+        .customPitch = customPitch,
+        .doorDirty = doorDirty,
+        .doorDirtyBuilt = doorDirtyBuilt,
+        .doorDirtyBuiltLayer = doorDirtyBuiltLayer,
+        .seamSyncMasks = seamSyncMasks,
+        .seamSyncPages = seamSyncPages,
+        .dripEmitters = dripEmitters,
+        .antourageFalling = antourageFalling,
+        .mediumLayer = mediumLayer,
+        .lastCamMat = lastCamMat,
+        .samosborCycles = samosborCycles,
+        .samosborDamage = samosborDamage,
+        .kills = kills,
+        .deaths = deaths,
+        .playerDeaths = playerDeaths,
+        .lastPlayerDeathCause = lastPlayerDeathCause,
+        .containerTake = containerTake,
+        .meleeHits = meleeHits,
+        .crowdDead = crowdDead,
+        .crafted = crafted,
+        .scrapped = scrapped,
+        .recipesLearned = recipesLearned,
+        .needsHpLost = needsHpLost,
+        .wireClockReset = wireClockReset,
+        .clothClockReset = clothClockReset,
+        .showConsole = showConsole,
+        .tellerEntity = tellerEntity,
+        .convState = convState,
+        .lootEntity = lootEntity,
+        .lootIsCorpse = lootIsCorpse,
+        .lootIsBarter = lootIsBarter,
+        .convNpc = convNpc,
+        .convAnswerWanted = convAnswerWanted,
+        .convEntity = convEntity,
+        .barterOffer = barterOffer,
+        .attackHeld = attackHeld,
+        .rmbHeld = rmbHeld,
+        .reliefWanted = reliefWanted,
+        .useItemWanted = useItemWanted,
+        .pendingCraftReq = pendingCraftReq,
+        .pendingBarter = pendingBarter,
+        .pendingRepairSlot = pendingRepairSlot,
+        .pendingTeller = pendingTeller,
+        .throwWanted = throwWanted,
+        .saveWanted = saveWanted,
+        .loadWanted = loadWanted,
+        .newRunWanted = newRunWanted,
+        .newRunWipeSlot = newRunWipeSlot,
+        .newRunEnterPlaying = newRunEnterPlaying,
+        .newRunRetargetIntro = newRunRetargetIntro,
+        .runStartAutosaveWanted = runStartAutosaveWanted,
+        .samosborAutosaveWanted = samosborAutosaveWanted,
+        .pauseMenuReturnWanted = pauseMenuReturnWanted,
+        .pendingTeleport = pendingTeleport,
+        .pendingLandHub = pendingLandHub,
+        .rumourLine = rumourLine,
+        .rumourLineCap = sizeof rumourLine,
+        .rumourAt = rumourAt,
+        .speechLine = speechLine,
+        .speechAt = speechAt,
+        .saveLine = saveLine,
+        .saveLineCap = sizeof saveLine,
+        .saveLineAt = saveLineAt,
+        .deedNote = deedNote,
+        .deedNoteCap = sizeof deedNote,
+        .deedNoteAt = deedNoteAt,
+        .deedBody = deedBody,
+        .elevDiagLine = elevDiagLine,
+        .elevDiagLineCap = sizeof elevDiagLine,
+        .elevDiagAt = elevDiagAt};
 
     draw_loading_frame("ПОСЕВ НАСЕЛЕНИЯ И ЗАГРУЗКА ЭТАЖА...", 0.45f);
-    if (giga::app::slot_recover(floorIo.saveSlot)) (void)giga::app::slot_new_run(floorIo.saveSlot);
-    register_and_seed_modules();
-    load_floor_initial(startFloor, /*applyCliPose=*/true);
+    if (giga::app::slot_recover(floorIo.saveSlot))
+        (void)giga::app::slot_new_run(floorIo.saveSlot);
+    giga::app::register_and_seed_modules(saveCtx);
+    giga::app::load_floor_initial(saveCtx, liftRide, startFloor, true);
 
     if (player == entt::null) {
         std::fprintf(stderr, "population seeding failed to embody a player\n");
@@ -799,16 +848,24 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    activeLayer = reg.get<Transform>(player).layer;
+    {
+        int rw = 0, rh = 0;
+        SDL_GetWindowSizeInPixels(window, &rw, &rh);
+        const float aspect0 = rh > 0 ? static_cast<float>(rw) / rh : 1.0f;
+        const vec3 up0 = stack.layer(activeLayer).gravity().up_vector();
+        const CameraMatrices snap0 = compute_camera(reg, aspect0, up0);
+        if (snap0.valid) lastCamMat = snap0;
+    }
+
     draw_loading_frame("СИНХРОНИЗАЦИЯ ВОКСЕЛЬНОЙ МАТРИЦЫ...", 0.85f);
     {
-        World& w0 = stack.layer(reg.get<Transform>(player).layer);
+        World& w0 = stack.layer(activeLayer);
         voxelMirror.upload_all(w0);
         if (mirrorVerify) voxelMirror.verify(w0);
     }
 
-    InputState input;
     input.set_mouselook(true);
-    // --shot — прибор: физический ввод заколочен целиком ([input.h] set_pinned).
     if (autoStand) {
         input.set_pinned(true);
         std::fprintf(stderr,
@@ -825,175 +882,24 @@ int main(int argc, char** argv) {
 
     gpu::write_device_report(device, "после подъёма пассов");
 
-    bool running = true;
-    float simAccum = 0.0f;
-    unsigned long long stuckDroppedTicks = 0;
-    std::uint64_t prevTicks = SDL_GetPerformanceCounter();
-    const double freq = static_cast<double>(SDL_GetPerformanceFrequency());
-    bool fxCensusLive = false;
-
-    float cubeMs = 0.0f;
-    float bodyMs = 0.0f;
-
-    // Sim tick index. Drives the wander stagger, which spreads the crowd's
-    // steering across kWanderPeriod ticks with no per-agent scheduling state.
-    std::uint64_t simTick = 0;
-    std::uint32_t meleeHits = 0;   // cumulative, for the HUD
-    std::uint32_t heardMobs = 0;
-    game::PerceiveTick perceiveTick{};
-    game::LookTick lookTick{};
-    // The samosbor clock. One per live floor; the demo keeps one floor live, so one
-    // clock, re-armed on arrival ([samosbor.h]).
-    game::SamosborState samosbor{};
     game::samosbor_sync_floor(
         samosbor, streamer.floor_seed_of(registry, currentFloor), currentFloor,
         simTick);
-    std::uint32_t samosborCycles = 0;
-    std::int16_t samosborDamage = 0;
     game::CondView condView;
-    condView.body = {&reg, &pool, &simTick, nullptr, &samosbor.phase, &stack,
-                     &nav.light_vis(), &g_lampTable};
+    condView.body = {&reg, &pool, &simTick, &activeLayer, &samosbor.phase,
+                     &stack, &nav.light_vis(), &g_lampTable};
     condView.chron = &chron;
     condView.rel = &factionRel;
     reg.ctx().emplace<const game::BodyView*>(&condView.body);
-    game::SaveState runState;
-    char rumourLine[160] = {};
-    std::uint64_t rumourAt = 0;
-    const char* speechLine = nullptr;
-    game::SpeechSituation speechSit = game::SpeechSituation::Ambient;
-    game::SpeechMemory speechMem;
-    std::uint64_t speechAt = 0;
-    game::NeedsTick needs{};   // last step's report, for the HUD
-    game::EncumbranceTick encumbrance{};
-    std::uint64_t runPaidVisits = 0;
-    int needsHpLost = 0;
-    game::RunLedger& ledger = runState.ledger;
     game::record_floor(ledger, currentFloor);
-    auto camera_account = [&]() {
-        return giga::app::camera_account(reg, pool, player);
-    };
-    bool saveWanted = false;
-    bool loadWanted = false;
-    bool newRunWanted = false;
-    bool newRunWipeSlot = false;
-    bool newRunEnterPlaying = false;
-    bool newRunRetargetIntro = false;
-    bool wireClockReset = false;
-    bool clothClockReset = false;
-    std::uint32_t playerDeaths = 0;
-    DeathScreenCause lastPlayerDeathCause = DeathScreenCause::Unknown;
-    bool runStartAutosaveWanted = false;
-    bool samosborAutosaveWanted = false;
-    bool pauseMenuReturnWanted = false;
-    UiShell shell;
     shell.screen = autoStand ? AppScreen::Playing : AppScreen::Intro;
-    IntroFx introFx;
-    std::uint32_t introBlink = 0;
     if (shell.sim_frozen()) {
         input.set_mouselook(false);
         SDL_SetWindowRelativeMouseMode(window, false);
     }
-    auto sync_mouse_capture = [&](bool on) {
-        giga::app::sync_mouse_capture(input, window, on);
-    };
-    auto menu_start_playing = [&]() {
-        shell.screen = AppScreen::Playing;
-        shell.menuPage = 0;
-        shell.settingsTab = nullptr;
-        sync_mouse_capture(true);
-        giga::app::crash_log_set_context(currentFloor, simTick, floorIo.saveSlot,
-                                         "playing");
-    };
-    // What the last save or load actually said. A save that fails silently is a save the
-    // player only finds out about by losing a run.
-    char saveLine[96] = {};
-    std::uint64_t saveLineAt = 0;
-    std::int32_t containerTake = 0;   // roubles pulled out of crates
-    std::uint32_t deaths = 0;
-    std::uint32_t kills = 0;
-    bool attackHeld = false;
-    bool rmbHeld = false; // ПКМ-рука (two-hands.md)
-    // Carve scratch + result, reused across ops so a carve allocates nothing
-    // after warmup ([world/destruct.h]).
-    CarveScratch carveScratch;
-    CarveResult carveResult;
-    // Macro cells the stain layer dirtied this tick ([world/stain.h]) — the
-    // same debt CarveResult::dirtyCells carries, drained into the mirror below.
-    std::vector<std::uint32_t> stainDirty;
-    std::vector<std::uint32_t> excretedCells;
-    // Combat → geometry seam ([combat.h]): bullets/melee propose, sim disposes
-    // below on the sim clock, through the same path as the console carve row.
-    game::CarveProposalQueue combatCarves;
-    // Combat/impact → particle seam ([game/particles.h]): blood and sparks are
-    // proposed as bursts during the sim step and drained into the GPU pool.
-    game::ParticleBurstQueue particleBursts;
-
-    bool reliefWanted = false;    // P — облегчение на месте, окном
-    game::ItemId useItemWanted = game::kInvalidItem; // «Использовать» в инвентаре
-    CraftUiRequest pendingCraftReq{};
-    using giga::app::BarterUiPending;
-    BarterUiPending pendingBarter{};
-    int pendingRepairSlot = -1;
-    game::InteractId pendingRepairStation = game::kNoInteract;
-    TellerUiRequest pendingTeller{};
-    char deedNote[128] = {};
-    std::uint64_t deedNoteAt = 0;
-    Entity deedBody = entt::null;
-    const auto deed_say = [&](game::ServeRefusal r, game::VerbId v) {
-        const game::ActionId a =
-            v < game::kVerbCount ? game::kVerbAction[v] : game::kActionCount;
-        const char* what = a < game::kActionCount ? game::kActionNames[a] : "?";
-        if (r == game::ServeRefusal::None) {
-            deedNote[0] = '\0';
-            deedBody = player; // окно открыто сейчас — обрыв на следующем тике тоже слово
-
-            std::fprintf(stderr, "[deed] начато: %s (%.1f с)\n", what,
-                         static_cast<double>(game::kActionDurMs[a]) * 0.001);
-            return;
-        }
-        std::snprintf(deedNote, sizeof deedNote, "%s",
-                      game::serve_refusal_text(r));
-        deedNoteAt = simTick;
-        std::fprintf(stderr, "[deed] отказ: %s — %s\n", what, deedNote);
-    };
-    game::AiConfig aiCfg;
-    aiCfg.enabled = true;   // utility AI live; brains attached in finish_floor_nav
-    aiCfg.memory = true;    // second axis: needs a real AiMemory* at ai_step
-    game::AiMemory aiMem;
-    DiffusionDriver diffusionDriver;
-    game::AiTick aiTick{};
-    game::PlaceTick placeTick{};
-    game::ServeTick serveTick{};
-    // Накопители деяний на весь прогон — пара к `crowdDead` ниже: «замкнут ли
-    // цикл» есть вопрос про ОТНОШЕНИЕ этих чисел, а не про любое из них.
-    std::uint64_t voidPuddlesTotal = 0; // луж невольного слива — у любого тела
-    std::uint64_t serveBeganTotal = 0, serveAppliedTotal = 0;
-    double serveReliefTotal = 0.0; // окно-поток: доли очка за тик
-    std::uint64_t serveByVerbTotal[game::kVerbCount] = {};
-    game::PatrolTick patrolTick{};
-    game::WanderTick wanderTick{};
-    game::GuideTick guideTick{};
-    std::uint64_t lastAimemLogTick = ~0ull;
-    std::uint32_t crowdDead = 0;
-    game::CraftingState crafting{};
-    game::craft_init(crafting);
-    std::uint32_t crafted = 0, scrapped = 0, recipesLearned = 0;
 
     game::Console console;
-    if (!game::console_register_defaults(console))
-        std::fprintf(stderr, "[console] duplicate default command REFUSED\n");
-    static bool s_bloknetToggle = false;
-    console.add({
-        "bloknet",
-        "bloknet",
-        "открыть/закрыть локальную борду Хрущнет",
-        [](game::ConsoleContext&, int, const char* const*, char* out, std::size_t cap) -> bool {
-            s_bloknetToggle = true;
-            std::snprintf(out, cap, "ХРУЩНЕТ: переключение терминала борды");
-            return true;
-        },
-        nullptr
-    });
+    giga::app::register_shell_commands(console, consoleState);
     BloknetUiState bloknetUi{};
     bool showBloknet = false;
     int terminalTab = 0;
@@ -1006,32 +912,6 @@ int main(int argc, char** argv) {
                      cliSoundSet ? "--no-sound" : "--shot; вернуть: --sound");
 
     game::ConsoleContext consoleCtx;
-    bool showConsole = false;
-    bool consoleFocus = false;
-    InvUiState invUi;
-    Entity lootEntity = entt::null;
-    bool lootIsCorpse = false;
-    // Бартер ([conversation.md]): экран обыска в deal-режиме против пул-строки
-    // NPC. Метки — игровое состояние сделки, живут тут (виджет их рисует).
-    bool lootIsBarter = false;
-    game::NpcId convNpc = game::kInvalidNpc;   // собеседник (и партнёр сделки)
-    Entity convEntity = entt::null;
-    char convLine[512] = {};
-    game::ConvState convState;
-    int convAnswerWanted = -1;
-    std::vector<JournalRow> journalRows;                   // последняя реплика в меню
-    ConvUiState convUi{};
-    game::BarterOffer barterOffer{};
-    char dealLine[160] = {};
-    Entity tellerEntity = entt::null;
-    char consoleInput[256] = {};
-    std::vector<std::string> consoleLog;
-    std::vector<std::string> consoleHistory;
-    int consoleHistPos = -1;
-    int pendingTeleport = game::ConsoleContext::kNoRequest;
-    int pendingLandHub = -1; // lattice hub for fast-travel land; -1 = keep x/y
-    game::FastTravelState fastTravel;
-    fastTravel.unlock(startFloor);
 
     game::KeybindTable binds;
     if (!game::keybind_register_defaults(binds))
@@ -1149,902 +1029,106 @@ int main(int argc, char** argv) {
         }
     };
     bool godWanted = false;
-    auto refresh_console_ctx = [&]() {
-        consoleCtx.cond = &condView;
-        consoleCtx.ecs = &reg;
-        consoleCtx.pool = &pool;
-        consoleCtx.bus = &bus;
-        consoleCtx.stack = &stack;
-        consoleCtx.floors = &registry;
-        consoleCtx.catalog = &floor_catalog();
-        consoleCtx.player = player;
-        consoleCtx.currentFloor = currentFloor;
-        consoleCtx.tick = simTick;
-        consoleCtx.fastTravel = &fastTravel;
-        consoleCtx.godWanted = &godWanted;   // Б4: неуязвимость переживает тело
-        consoleCtx.instances = &g_itemInstances;
-        consoleCtx.streamer = &streamer;
-        consoleCtx.macro = &macroSim;
-        consoleCtx.network = nav.network();
-    };
-    auto conv_ctx = [&]() {
-        game::ConvContext c;
-        c.cond = &condView;
-        c.reg = &reg;
-        c.pool = &pool;
-        c.player = player;
-        c.npcBody = convEntity;
-        c.npc = convNpc;
-        c.speech = &speechMem;
-        c.seed = giga::hash2(convNpc, static_cast<std::uint32_t>(simTick / kSimHz));
-        c.desires = &g_desires;
-        c.bus = &bus;
-        c.tick = simTick;
-        c.line = convLine;
-        c.lineCap = sizeof convLine;
-        return c;
-    };
-    auto conv_log = [&](const char* what) {
-        char answers[512] = "";
-        int at = 0;
-        game::ConvOption opts[game::kConvMaxOptions];
-        const game::ConvContext c = conv_ctx();
-        const std::size_t n =
-            game::conv_options(c, convState, opts, game::kConvMaxOptions);
-        for (std::size_t i = 0;
-             i < n && at >= 0 && static_cast<std::size_t>(at) < sizeof answers; ++i)
-            at += std::snprintf(answers + at, sizeof answers - static_cast<std::size_t>(at),
-                                " %zu) %s%s", i + 1, opts[i].label,
-                                opts[i].marked ? " !" : "");
-        std::fprintf(stderr,
-                     "[разговор] t=%llu %s: собеседник #%u (%s), узел %s | «%s» | ответы:%s\n",
-                     static_cast<unsigned long long>(simTick), what,
-                     static_cast<unsigned>(convNpc),
-                     pool.valid(convNpc)
-                         ? game::faction_token(static_cast<game::Faction>(
-                               pool.faction(convNpc) % game::kFactionCount))
-                         : "?",
-                     convState.node < game::kDialogueCount
-                         ? game::kDialogueIds[convState.node]
-                         : "конец",
-                     convLine, n != 0 ? answers : " нет");
-    };
-    auto conv_door_label = [&](const game::ConvStep& step, char* out, std::size_t cap) {
-        if (step.door == game::ConvDoor::Program && step.program < game::kProgramCount)
-            std::snprintf(out, cap, "%s.%s", game::kProgramIds[step.program],
-                          game::program_move_name(step.program, step.move));
-        else
-            std::snprintf(out, cap, "%s",
-                          game::kConvDoorNames[static_cast<std::size_t>(step.door)]);
-    };
-    auto conv_leave_table = [&]() {
-        game::ConvContext c = conv_ctx();
-        const game::ConvStep step = game::conv_leave(c, convState);
-        if (!step.chosen) return;
-        char door[64];
-        conv_door_label(step, door, sizeof door);
-        std::fprintf(stderr, "[разговор] t=%llu ушёл из-за стола: дверь %s, итог %s\n",
-                     static_cast<unsigned long long>(simTick), door,
-                     game::dialogue_said_name(step.door, step.program, step.move, step.said));
-    };
     auto project_god_onto_body = [&]() {
         if (godWanted && reg.valid(player) && !reg.all_of<game::GodMode>(player))
             reg.emplace<game::GodMode>(player);
     };
-    auto exec_command = [&](const char* line) {
-        char msg[256];
-        console.exec(consoleCtx, line, msg, sizeof msg);
-        if (showConsole && msg[0]) consoleLog.push_back(msg);
-    };
 
-    bool rideAutosaveArmed = false;
-    game::SaveState rideAutosaveSnap;
-    auto fill_run_state = [&]() -> bool {
-        const game::NpcRef* nr =
-            reg.valid(player) ? reg.try_get<game::NpcRef>(player) : nullptr;
-        if (!nr || !pool.valid(nr->id)) return false;
-        const vec3& sp = reg.get<Transform>(player).pos;
-        runState.player.clock = pool.needs(nr->id);
-        runState.player.inv = pool.inventory(nr->id);
-        runState.player.hp = pool.hp(nr->id);
-        runState.player.maxHp = pool.max_hp(nr->id);
-        // The equip DECISIONS ride the snapshot ([save.h] eq) — the player
-        // decided by hand, a load must not re-decide for them.
-        if (const auto* peqS = reg.try_get<game::Equipped>(player))
-            runState.player.eq = *peqS;
-        else
-            runState.player.eq = game::Equipped{};
-        // The SIGNED floor, explicitly: NpcPool::floor() is the seeding label
-        // and LayerId is a recycled storage slot. [save.h]
-        runState.player.floorNumber = currentFloor;
-        runState.player.pos = sp;
-        const Look* sl = reg.try_get<const Look>(player);
-        runState.player.look = sl != nullptr ? sl->dir : vec3{};
-        runState.craft = crafting;
-        if (const game::PlayerRanged* pr = reg.try_get<game::PlayerRanged>(player)) {
-            runState.hasRanged = 1;
-            runState.ranged = *pr;
-        } else {
-            runState.hasRanged = 0;
-            runState.ranged = game::PlayerRanged{};
-        }
-        runState.kills = kills;
-        runState.simTick = simTick;
-        if (const auto* act = reg.try_get<game::Acting>(player))
-            runState.acting = *act;
-        else
-            runState.acting = game::Acting{};
-        if (const auto* fx = reg.try_get<game::EffectSlots>(player))
-            runState.effects = *fx;
-        else
-            runState.effects = game::EffectSlots{};
-        runState.samosbor = samosbor;
-        runState.fastTravel = fastTravel;
-        game::sheets_to_rows(reg, pool);
-        pool.save_rows(runState.poolBlob);
-        macroSim.save_state(runState.macroBlob);
-        runState.factions = factionRel;
-        chron.save_facts(runState.facts);
-        runState.instances = g_itemInstances.rows;
-        game::desire_sweep(g_desires, pool, simTick);
-        runState.desires = g_desires.rows;
-        return true;
+    auto stop_audio_only = [](void* u) {
+        static_cast<audio::AudioSystem*>(u)->stop_spatial();
     };
-    std::vector<std::uint32_t> seamSyncMasks, seamSyncPages;
-    // keep=false — этаж уходит: его клетки чужому этажу кадра не отдаём
-    auto sync_seam = [&](LayerId layer, bool keep) {
-        if (!mediumPass.ready() || layer == kInvalidLayer) return;
-        World& w = stack.layer(layer);
-        if (!voxelMirror.holds(w) || voxelMirror.entry_upload_pending()) return;
-        if (!mediumPass.sync_world(
-                w, voxelMirror, &seamSyncMasks,
-                game::kMatMobileEmitterAny ? &seamSyncPages : nullptr,
-                g_lightBridge.mobileEmitterField.mat.size() == kMacroCells
-                    ? g_lightBridge.mobileEmitterField.mat.data()
-                    : nullptr))
-            std::fprintf(stderr, "[medium] сбор шва НЕ закрыт — файл этажа "
-                                 "может отстать от автомата\n");
-        if (!keep) {
-            seamSyncMasks.clear();
-            seamSyncPages.clear();
-        }
-    };
-    auto save_run_now = [&](giga::app::AutosaveReason reason =
-                                giga::app::AutosaveReason::Manual) -> bool {
-        rideAutosaveArmed = false;
-        const auto tFill0 = std::chrono::steady_clock::now();
-        if (!fill_run_state()) return false;
-        const LayerId pl = reg.get<Transform>(player).layer;
-        sync_seam(pl, true);
-        const auto tFill1 = std::chrono::steady_clock::now();
-        {
-            game::FloorEntityState ents;
-            game::gather_floor_entities(reg, pl, currentFloor, ents,
-                                        &floorRooms);
-            const auto tGather = std::chrono::steady_clock::now();
-            std::fprintf(stderr,
-                         "[save] run: fill %.0f | gather %.0f ms\n",
-                         std::chrono::duration<float, std::milli>(tFill1 -
-                                                                  tFill0)
-                             .count(),
-                         std::chrono::duration<float, std::milli>(tGather -
-                                                                  tFill1)
-                             .count());
-            if (!floorIo.write_floor_file(stack.layer(pl), currentFloor, ents,
-                                          module_key_for(currentFloor)))
-                return false;
-        }
-        const bool ok = floorIo.commit_run(runState);
-        if (ok)
-            giga::app::crash_log_breadcrumb(
-                "save", giga::app::autosave_reason_tag(reason));
-        return ok;
-    };
-    auto schedule_ride_autosave = [&]() {
-        if (!fill_run_state()) return;
-        rideAutosaveSnap = runState;
-        rideAutosaveArmed = true;
-    };
+    saveCtx.cbUser = &audioSys;
+    saveCtx.stopSpatialAudio = stop_audio_only;
 
-    LayerId activeLayer = reg.get<Transform>(player).layer;
-    condView.body.liveLayer = &activeLayer;
-    auto land_armed_autosave = [&]() {
-        // Недолетевший автосейв прошлой поездки ложится до записи этажа: иначе снимок встретит этаж новее себя
-        if (!rideAutosaveArmed) return;
-        rideAutosaveArmed = false;
-        (void)floorIo.flush_floor_write();
-        if (floorIo.commit_run(rideAutosaveSnap)) {
-            giga::app::crash_log_breadcrumb("save", "lift_arrival_leave");
-        } else {
-            std::fprintf(stderr, "[save] ride autosave at leave FAILED\n");
-        }
-    };
-    // Половина «покинуть этаж» — общая для синхронной поездки (do_ride) и
-    // лифтовой машины (elevators-2x2.md): записи мира, файл этажа, AIMEM.
-    auto leave_current_floor = [&](LayerId leaveLayer) {
-        land_armed_autosave();
-        sync_seam(leaveLayer, false);
-        {
-            game::FloorEntityState ents;
-            game::gather_floor_entities(reg, leaveLayer, currentFloor, ents,
-                                        &floorRooms);
-            (void)floorIo.write_floor_file_async(stack.layer(leaveLayer), currentFloor,
-                                                 std::move(ents),
-                                                 module_key_for(currentFloor));
-        }
-        nav.forget_live_graph();
-    };
-    auto arrive_head = [&](game::RideResult ride, int landHub) -> LayerId {
-        if (!ride.moved) return kInvalidLayer;
-        doorDirty.clear();
-        player = ride.player;
-        currentFloor = ride.floor;
-        if (landHub >= 0)
-            fastTravel.unlock(currentFloor);
-        game::record_floor(ledger, currentFloor);
-        game::samosbor_sync_floor(
-            samosbor, streamer.floor_seed_of(registry, currentFloor),
-            currentFloor, simTick);
-        diffusion_driver_on_floor_built(diffusionDriver,
-                                        stack.layer(reg.get<Transform>(player).layer),
-                                        reg.get<Transform>(player).layer);
-        rumourLine[0] = 0;
-        rumourAt = 0;
-        game::noise_clear(noiseField);
-        audioSys.stop_spatial();
-        currentSpec = spec_for_floor(currentFloor);
-        activeLayer = reg.get<Transform>(player).layer;
-        return activeLayer;
-    };
-    auto arrive_refresh = [&](LayerId nl) {
-        const auto tR0 = std::chrono::steady_clock::now();
-        game::rooms_declare(floorRooms, currentFloor,
-                            *spec_for_floor(currentFloor),
-                            streamer.floor_seed_of(registry, currentFloor));
-        game::rooms_bake_anchors(floorRooms, stack.layer(nl));
-        const auto tR1 = std::chrono::steady_clock::now();
-        refresh_floor_mobs(reg, stack.layer(nl), currentFloor, nl, simTick);
-        const auto tR2 = std::chrono::steady_clock::now();
-        arrivedRestored = floor_entity_half(nl, currentFloor, simTick);
-        const auto tR3 = std::chrono::steady_clock::now();
-        const auto ms = [](std::chrono::steady_clock::time_point a,
-                           std::chrono::steady_clock::time_point b) {
-            return std::chrono::duration<float, std::milli>(b - a).count();
-        };
-        std::fprintf(stderr,
-                     "[entry] refresh: rooms %.0f | mobs %.0f | "
-                     "entities+light %.0f ms\n",
-                     ms(tR0, tR1), ms(tR1, tR2), ms(tR2, tR3));
-        // Doors before the bake: all-open geometry into the bitsets. No
-        // freeze — the worker owns a snapshot. [door.h, game/rebake.h]
-    };
-    auto arrive_doors_nav = [&](LayerId nl, bool machine = false) {
-        const auto tD0 = std::chrono::steady_clock::now();
-        game::rooms_supply_rebuild(floorRooms, reg, nl);
-        report_floor_places(reg, floorRooms, nl, currentFloor);
-        const auto tD1 = std::chrono::steady_clock::now();
-        game::floor_declare_doors(doors, currentFloor,
-                           *spec_for_floor(currentFloor),
-                           streamer.floor_seed_of(registry, currentFloor));
-        const auto tD2 = std::chrono::steady_clock::now();
-        if (!arrivedRestored) dress_lift_portals(nl);
-        const auto tD3 = std::chrono::steady_clock::now();
-        begin_floor_nav(stack.layer(nl), currentFloor, nav, &floorRooms,
-                        &doors, /*lightAsync=*/machine,
-                        floorNetwork.empty() ? nullptr : &floorNetwork);
-        const auto tD4 = std::chrono::steady_clock::now();
-        const auto ms = [](std::chrono::steady_clock::time_point a,
-                           std::chrono::steady_clock::time_point b) {
-            return std::chrono::duration<float, std::milli>(b - a).count();
-        };
-        std::fprintf(stderr,
-                     "[entry] doors+nav: supply %.0f | doors %.0f | "
-                     "dress %.0f | nav-begin %.0f ms\n",
-                     ms(tD0, tD1), ms(tD1, tD2), ms(tD2, tD3), ms(tD3, tD4));
-    };
-    auto arrive_upload = [&](LayerId nl, bool chunked = false) {
-        const auto tU0 = std::chrono::steady_clock::now();
-        if (chunked)
-            voxelMirror.upload_entry_begin(stack.layer(nl));
-        else
-            voxelMirror.upload_all(stack.layer(nl));
-        if (mirrorVerify && !chunked) voxelMirror.verify(stack.layer(nl));
-        const auto tU1 = std::chrono::steady_clock::now();
-        if (propPass.ready()) {
-            particleBridge.merge_ecs_prop_meshes(reg, nl, propPass,
-                                                 streamer.antourage_at_layer(registry, nl),
-                                                 stack.layer(nl), &dripEmitters);
-            particleBridge.upload_wires(verletPass, streamer.antourage_at_layer(registry, nl));
-            particleBridge.upload_cloths(verletPass, streamer.antourage_at_layer(registry, nl));
-        }
-        const auto tU2 = std::chrono::steady_clock::now();
-        game::place_body_safely(reg, stack.layer(nl), player);
-        const auto tU3 = std::chrono::steady_clock::now();
-        schedule_ride_autosave();
-        const auto tU4 = std::chrono::steady_clock::now();
-        const auto ms = [](std::chrono::steady_clock::time_point a,
-                           std::chrono::steady_clock::time_point b) {
-            return std::chrono::duration<float, std::milli>(b - a).count();
-        };
-        std::fprintf(stderr,
-                     "[entry] upload: mirror %.0f | props+wires %.0f | "
-                     "place %.0f | save-snap %.0f ms\n",
-                     ms(tU0, tU1), ms(tU1, tU2), ms(tU2, tU3), ms(tU3, tU4));
-    };
-    enum class LiftRide : std::uint8_t {
-        Idle,
-        Prebuilding,
-        SwapRefresh,   // 5d: шаги посадки — по кадру за шаг, за створкой
-        SwapDoorsNav,  // двери+нав (свет синхронный — толстый кадр один)
-        SwapUpload,    // зеркала GPU + автосейв
-        WaitFresh
-    };
-    LiftRide liftRide = LiftRide::Idle;
-    int liftFrom = 0;
-    int liftDst = 0;
-    int liftHub = -1;
-    std::uint64_t liftT0 = 0; // сим-тик старта: строка [lift] ride + иллюзия
-    auto lift_cabin_coord = [&](int floorNo, int hub) {
-        return giga::app::lift_cabin_coord(streamer, registry, floorNo, hub);
-    };
-    // порядок — ловушка: этаж отправления пишется после ухода груза кабины и до переобъявления комнат, назначение готовится до прибытия груза
-    auto lift_swap = [&](int dst, int hub) -> game::RideResult {
-        const int fromFloor = currentFloor;
-        const LayerId fromLayer = activeLayer;
-        const LayerId dstLayer = registry.layer_at(dst);
-        game::RideResult ride;
-        ride.player = player;
-        ride.floor = fromFloor;
-        ride.layer = fromLayer;
-        static game::CabinCargo cargo;
-        if (hub >= 0 && fromLayer != kInvalidLayer && reg.valid(player)) {
-            const game::CabinCell fromCabin = game::ride_from_cell(
-                reg, player, hub, lift_cabin_coord(fromFloor, hub),
-                steer_frame_of(&stack.layer(fromLayer).gravity()));
-            if (!game::elevator_cabin_powered(nav.network(), fromCabin, simTick)) {
-                std::snprintf(deedNote, sizeof deedNote,
-                              "Лифт обесточен — проверьте щиток");
-                deedNoteAt = simTick;
-                std::snprintf(elevDiagLine, sizeof elevDiagLine,
-                              "Лифт обесточен — проверьте щиток");
-                elevDiagAt = simTick;
-                std::fprintf(stderr,
-                             "[lift] отказ %d -> %d (хаб %d): кабина обесточена\n",
-                             fromFloor, dst, hub);
-                return ride;
-            }
-        }
-        if (dstLayer == kInvalidLayer || dstLayer == fromLayer ||
-            !streamer.cabin_depart(stack, registry, reg, pool, player,
-                                   fromFloor, hub,
-                                   lift_cabin_coord(fromFloor, hub), cargo))
-            return ride;
-        leave_current_floor(fromLayer);
-        const game::FloorSpec* fromSpec = currentSpec;
-        currentFloor = dst;
-        currentSpec = spec_for_floor(dst);
-        arrive_refresh(dstLayer);
-        currentFloor = fromFloor;
-        currentSpec = fromSpec;
-        ride = streamer.cabin_arrive(stack, registry, reg, pool, cargo, dst,
-                                     hub, lift_cabin_coord(dst, hub));
-        streamer.keep_only(stack, registry, reg, pool, dst);
-        std::fprintf(stderr,
-                     "[lift] кабина %d -> %d (хаб %d): груз %zu (тел %u, прочего "
-                     "%u); этаж %d записан со своего слоя %u\n",
-                     fromFloor, dst, hub, cargo.e.size(), ride.movedBodies,
-                     ride.movedOther, fromFloor, static_cast<unsigned>(fromLayer));
-        return ride;
-    };
-    auto arrive_after_ride = [&](game::RideResult ride, int landHub,
-                                 bool refreshed = false) -> bool {
-        const auto t0 = std::chrono::steady_clock::now();
-        const LayerId nl = arrive_head(ride, landHub);
-        if (nl == kInvalidLayer) return false;
-        const auto t1 = std::chrono::steady_clock::now();
-        if (!refreshed) arrive_refresh(nl);
-        const auto t2 = std::chrono::steady_clock::now();
-        arrive_doors_nav(nl);
-        const auto t3 = std::chrono::steady_clock::now();
-        arrive_upload(nl);
-        if (reg.valid(player) && liftRide == LiftRide::Idle) {
-            const Transform& at = reg.get<Transform>(player);
-            const int hub = game::fast_hub_at(
-                wrap_macro(static_cast<int>(at.pos.x / kCellSize)),
-                wrap_macro(static_cast<int>(at.pos.y / kCellSize)));
-            if (hub >= 0) {
-                liftRide = LiftRide::WaitFresh;
-                liftFrom = currentFloor;
-                liftDst = currentFloor;
-                liftHub = hub;
-                liftT0 = simTick;
-            }
-        }
-        const auto t4 = std::chrono::steady_clock::now();
-        const auto ms = [](std::chrono::steady_clock::time_point a,
-                           std::chrono::steady_clock::time_point b) {
-            return std::chrono::duration<float, std::milli>(b - a).count();
-        };
-        std::fprintf(stderr,
-                     "[lift] arrive %d: %.0f ms (sync, one frame) = head %.0f "
-                     "+ refresh %.0f + doors+nav %.0f + upload %.0f\n",
-                     currentFloor, ms(t0, t4), ms(t0, t1), ms(t1, t2),
-                     ms(t2, t3), ms(t3, t4));
-        giga::app::crash_log_breadcrumb("lift", "arrive_after_ride");
-        return true;
-    };
-    auto do_ride = [&](int target, int landHub = -1) -> bool {
-        if (target == currentFloor ||
-            registry.module_at(target) == game::kInvalidModule) {
-            return false;
-        }
-        char loadMsg[96];
-        std::snprintf(loadMsg, sizeof loadMsg, "ПЕРЕХОД НА ЭТАЖ %d...", target);
-        draw_loading_frame(loadMsg, 0.45f);
-        // Pass the player's durable record id so the destination crowd skips it
-        // instead of spawning a second player.
-        game::NpcId pid = reg.valid(player) ? reg.get<game::NpcRef>(player).id
-                                            : game::kInvalidNpc;
-        streamer.ensure_loaded(stack, registry, reg, pool, target, pid);
-        const game::RideResult ride = lift_swap(target, landHub);
-        if (!ride.moved) {
-            streamer.keep_only(stack, registry, reg, pool, currentFloor);
-            return false;
-        }
-        return arrive_after_ride(ride, landHub, /*refreshed=*/true);
-    };
+    giga::app::ConsoleShellCtx consoleShellCtx{
+        .reg = reg,
+        .pool = pool,
+        .stack = stack,
+        .registry = registry,
+        .streamer = streamer,
+        .nav = nav,
+        .bus = bus,
+        .macroSim = macroSim,
+        .noiseField = noiseField,
+        .doors = doors,
+        .floorRooms = floorRooms,
+        .fastTravel = fastTravel,
+        .crafting = crafting,
+        .itemInstances = g_itemInstances,
+        .desires = g_desires,
+        .condView = condView,
+        .speechMem = speechMem,
+        .focus = g_focus,
+        .serveTick = serveTick,
+        .prof = g_prof,
+        .lightBridge = g_lightBridge,
+        .particleBridge = particleBridge,
+        .hud = hud,
+        .voxelMirror = voxelMirror,
+        .verletPass = verletPass,
+        .shell = shell,
+        .introFx = introFx,
+        .input = input,
+        .window = window,
+        .console = console,
+        .consoleCtx = consoleCtx,
+        .consoleLog = consoleLog,
+        .binds = binds,
+        .rebindCapture = rebindCapture,
+        .carveScratch = carveScratch,
+        .carveResult = carveResult,
+        .player = player,
+        .activeLayer = activeLayer,
+        .currentFloor = currentFloor,
+        .simTick = simTick,
+        .running = running,
+        .godWanted = godWanted,
+        .shotPath = shotPath,
+        .shotFramesSeen = shotState.framesSeen,
+        .execScript = execScript,
+        .execResumeTick = execResumeTick,
+        .showHud = showHud,
+        .showConsole = showConsole,
+        .consoleFocus = consoleFocus,
+        .showBloknet = showBloknet,
+        .vrMode = vrMode,
+        .vrIpd = vrIpd,
+        .attackHeld = attackHeld,
+        .rmbHeld = rmbHeld,
+        .reliefWanted = reliefWanted,
+        .saveWanted = saveWanted,
+        .loadWanted = loadWanted,
+        .throwWanted = throwWanted,
+        .interactWanted = interactWanted,
+        .doorWanted = doorWanted,
+        .useItemWanted = useItemWanted,
+        .lootEntity = lootEntity,
+        .lootIsCorpse = lootIsCorpse,
+        .lootIsBarter = lootIsBarter,
+        .tellerEntity = tellerEntity,
+        .convNpc = convNpc,
+        .convEntity = convEntity,
+        .convLine = convLine,
+        .convLineCap = sizeof convLine,
+        .convState = convState,
+        .convAnswerWanted = convAnswerWanted,
+        .convUi = convUi,
+        .barterOffer = barterOffer,
+        .pendingCraftReq = pendingCraftReq,
+        .pendingBarter = pendingBarter,
+        .pendingRepairSlot = pendingRepairSlot,
+        .pendingRepairStation = pendingRepairStation,
+        .pendingTeller = pendingTeller,
+        .crafted = crafted,
+        .scrapped = scrapped,
+        .recipesLearned = recipesLearned,
+        .deedNote = deedNote,
+        .deedNoteCap = sizeof deedNote,
+        .deedNoteAt = deedNoteAt,
+        .deedBody = deedBody,
+        .doorDirty = doorDirty,
+        .excretedCells = excretedCells};
 
-    LayerId liftSwapLayer = kInvalidLayer; // слой шагов посадки (5d)
-    auto start_lift_ride = [&](int dst, int hub,
-                               bool deferFallback = false) -> bool {
-        if (liftRide != LiftRide::Idle) return false;
-        if (hub >= 0 && activeLayer != kInvalidLayer && reg.valid(player)) {
-            const game::CabinCell fromCabin = game::ride_from_cell(
-                reg, player, hub, lift_cabin_coord(currentFloor, hub),
-                steer_frame_of(&stack.layer(activeLayer).gravity()));
-            if (!game::elevator_cabin_powered(nav.network(), fromCabin, simTick)) {
-                std::snprintf(deedNote, sizeof deedNote,
-                              "Лифт обесточен — проверьте щиток");
-                deedNoteAt = simTick;
-                std::snprintf(elevDiagLine, sizeof elevDiagLine,
-                              "Лифт обесточен — проверьте щиток");
-                elevDiagAt = simTick;
-                std::fprintf(stderr,
-                             "[lift] отказ %d -> %d (хаб %d): кабина обесточена\n",
-                             currentFloor, dst, hub);
-                return false;
-            }
-        }
-        std::function<void()> job;
-        if (!streamer.prebuild_begin(stack, registry, dst, job)) {
-            if (deferFallback) {
-                pendingTeleport = dst;
-                pendingLandHub = hub;
-                return true;
-            }
-            // Уже резидентен или нет слота — редкий дев-случай: честная
-            // синхронная поездка тем же законом прибытия.
-            return do_ride(dst, hub);
-        }
-        (void)floorIo.flush_floor_write();
-        // Створка посадки зарастает — игрок заперт в кабине (механизм-API
-        // новой двери; дренаж doorDirty — швом карва в топе кадра).
-        if (hub >= 0 && hub < 4 && doors.lift[hub] != game::kNoPortal)
-            game::door_close(stack.layer(activeLayer),
-                             doors.list[doors.lift[hub]], reg, activeLayer,
-                             doorDirty);
-        nav.start_prebuild(std::move(job));
-        liftRide = LiftRide::Prebuilding;
-        liftFrom = currentFloor;
-        liftDst = dst;
-        liftHub = hub;
-        liftT0 = simTick;
-        giga::app::crash_log_set_context(currentFloor, simTick, floorIo.saveSlot,
-                                         "lift");
-        giga::app::crash_log_breadcrumb("lift", "start_lift_ride");
-        return true;
-    };
-
-    LayerId mediumLayer = kInvalidLayer;
-    CameraMatrices lastCamMat{};
-
-    // Полный сброс мира и рана на стартовый этаж (новая игра из меню или «Новый забег» из RunOver).
-    auto reset_to_new_run = [&](bool wipeSlot, bool enterPlaying) {
-        draw_loading_frame("СБРОС СЕКТОРА И ЗАГРУЗКА НОВОГО ЗАБЕГА...", 0.30f);
-        nav.cancel();
-        while (nav.baking()) {
-            nav.step(simTick);
-            SDL_Delay(2);
-        }
-        if (liftRide != LiftRide::Idle) {
-            (void)nav.take_prebuilt();
-            streamer.prebuild_cancel();
-            liftRide = LiftRide::Idle;
-            liftSwapLayer = kInvalidLayer;
-        }
-        rideAutosaveArmed = false;
-        (void)floorIo.flush_floor_write();
-        floorIo.flush_light_vis_store();
-        floorIo.clear_pending_restore();
-        if (wipeSlot) {
-            char dir[1024];
-            floorIo.slot_dir_path(dir, sizeof dir, floorIo.saveSlot);
-            std::error_code ec;
-            std::filesystem::remove_all(giga::app::fs_path_from_utf8(dir), ec);
-        }
-        if (giga::app::slot_recover(floorIo.saveSlot)) (void)giga::app::slot_new_run(floorIo.saveSlot);
-        g_itemInstances.rows.clear();
-        g_desires.rows.clear();
-        streamer.unload(stack, registry, reg, pool, currentFloor);
-        reg.clear();
-        pool.init();
-        pool.set_recycling(true);
-        macroSim.init();
-        macroStats = game::MacroStats{};
-        factionRel = game::kBaseFactionMatrix;
-        relTick = game::RelationTick{};
-        boiWindow = game::BoiTally{};
-        bus.init();
-        chron.init();
-        game::noise_clear(noiseField);
-        audioSys.stop_spatial();
-        stack = LevelStack{};
-        registry = game::FloorRegistry{};
-        streamer = game::FloorStreamer{};
-        register_and_seed_modules();
-
-        currentFloor = startFloor;
-        runState = game::SaveState{};
-        game::record_floor(ledger, currentFloor);
-        simTick = 0;
-        simAccum = 0.0f;
-        samosbor = game::SamosborState{};
-        game::samosbor_sync_floor(
-            samosbor, streamer.floor_seed_of(registry, currentFloor),
-            currentFloor, simTick);
-        samosborCycles = 0;
-        samosborDamage = 0;
-        fastTravel = game::FastTravelState{};
-        fastTravel.unlock(startFloor);
-        game::craft_init(crafting);
-        kills = 0;
-        deaths = 0;
-        playerDeaths = 0;
-        lastPlayerDeathCause = DeathScreenCause::Unknown;
-        runStartAutosaveWanted = false;
-        samosborAutosaveWanted = false;
-        pauseMenuReturnWanted = false;
-        activeLayer = kInvalidLayer;
-        floorNetwork.clear();
-        doorDirty.clear();
-        doorDirtyBuilt.clear();
-        doorDirtyBuiltLayer = kInvalidLayer;
-        elevDiagLine[0] = '\0';
-        pendingTeleport = game::ConsoleContext::kNoRequest;
-        pendingLandHub = -1;
-        wireClockReset = true;
-        clothClockReset = true;
-        containerTake = 0;
-        meleeHits = 0;
-        crowdDead = 0;
-        crafted = 0;
-        scrapped = 0;
-        recipesLearned = 0;
-        needsHpLost = 0;
-        aiMem = game::AiMemory{};
-        rumourLine[0] = '\0';
-        rumourAt = 0;
-        speechLine = nullptr;
-        speechAt = 0;
-        saveLine[0] = '\0';
-        saveLineAt = 0;
-        deedNote[0] = '\0';
-        deedNoteAt = 0;
-        deedBody = entt::null;
-        shell.close_window();
-        showConsole = false;
-        tellerEntity = entt::null;
-        game::session_end(reg, convState.session);
-        lootEntity = entt::null;
-        lootIsCorpse = false;
-        lootIsBarter = false;
-        convNpc = game::kInvalidNpc;
-        convState = game::ConvState{};
-        convAnswerWanted = -1;
-        convEntity = entt::null;
-        barterOffer = game::BarterOffer{};
-        attackHeld = false;
-        rmbHeld = false;
-        reliefWanted = false;
-        useItemWanted = game::kInvalidItem;
-        pendingCraftReq = CraftUiRequest{};
-        pendingBarter = BarterUiPending{};
-        pendingRepairSlot = -1;
-        pendingTeller = TellerUiRequest{};
-        throwWanted = false;
-        saveWanted = false;
-        loadWanted = false;
-        antourageFalling.clear();
-        dripEmitters.clear();
-        mediumLayer = kInvalidLayer;
-        if (mediumPass.ready()) mediumPass.clear_live();
-        big_judge_reset();
-
-        load_floor_initial(startFloor, /*applyCliPose=*/false);
-        if (reg.valid(player)) {
-            activeLayer = reg.get<Transform>(player).layer;
-            diffusion_driver_on_floor_built(
-                diffusionDriver, stack.layer(activeLayer), activeLayer);
-            draw_loading_frame("СИНХРОНИЗАЦИЯ ВОКСЕЛЬНОЙ МАТРИЦЫ...", 0.85f);
-            voxelMirror.upload_all(stack.layer(activeLayer));
-            if (mirrorVerify) voxelMirror.verify(stack.layer(activeLayer));
-        }
-        lastCamMat = CameraMatrices{};
-        if (enterPlaying) {
-            menu_start_playing();
-            if (!autoStand && !shotPath) runStartAutosaveWanted = true;
-        } else {
-            shell.screen = AppScreen::Menu;
-            shell.menuPage = 0;
-            shell.settingsTab = nullptr;
-            sync_mouse_capture(false);
-            giga::app::crash_log_set_context(currentFloor, simTick, floorIo.saveSlot,
-                                             "menu");
-        }
-    };
-
-    auto perform_load_run = [&]() {
-        (void)floorIo.flush_floor_write();
-        floorIo.flush_light_vis_store();
-        loadWanted = false;
-        if (!giga::app::slot_recover(floorIo.saveSlot)) {
-            std::snprintf(saveLine, sizeof(saveLine),
-                          "загрузка отклонена: снимок слота не дописан (диск)");
-            saveLineAt = simTick;
-            std::fprintf(stderr, "[load] %s\n", saveLine);
-            return;
-        }
-
-        char runPath[1024];
-        floorIo.run_save_path(runPath, sizeof runPath);
-        game::SaveState in;
-        game::SaveError err = game::SaveError::None;
-        if (!giga::app::FloorIoState::read_run(in, runPath, err)) {
-            if (err == game::SaveError::None)
-                std::snprintf(saveLine, sizeof(saveLine), "нет файла сохранения (%s)",
-                              runPath);
-            else
-                std::snprintf(saveLine, sizeof(saveLine), "загрузка отклонена: %s",
-                              game::save_error_text(err));
-            saveLineAt = simTick;
-            std::fprintf(stderr, "[load] %s\n", saveLine);
-            return;
-        }
-        if (!spec_for_floor(in.player.floorNumber)) {
-            std::snprintf(saveLine, sizeof(saveLine),
-                          "загрузка отклонена: этаж %d не зарегистрирован",
-                          in.player.floorNumber);
-            saveLineAt = simTick;
-            std::fprintf(stderr, "[load] %s\n", saveLine);
-            return;
-        }
-        // Останавливаем фоновый бейк/лифт — только после валидации файла.
-        nav.cancel();
-        while (nav.baking()) {
-            nav.step(simTick);
-            SDL_Delay(2);
-        }
-        if (liftRide != LiftRide::Idle) {
-            (void)nav.take_prebuilt();
-            streamer.prebuild_cancel();
-            liftRide = LiftRide::Idle;
-            liftSwapLayer = kInvalidLayer;
-            floorIo.clear_pending_restore();
-        }
-        (void)giga::app::slot_continue(floorIo.saveSlot);
-        g_itemInstances.rows = in.instances;
-        g_desires.rows = in.desires;
-
-        // Чистка транзиентного UI/мира — только после валидации файла.
-        shell.close_window();
-        showConsole = false;
-        tellerEntity = entt::null;
-        game::session_end(reg, convState.session);
-        lootEntity = entt::null;
-        lootIsCorpse = false;
-        lootIsBarter = false;
-        convNpc = game::kInvalidNpc;
-        convState = game::ConvState{};
-        convAnswerWanted = -1;
-        convEntity = entt::null;
-        barterOffer = game::BarterOffer{};
-        attackHeld = false;
-        rmbHeld = false;
-        reliefWanted = false;
-        useItemWanted = game::kInvalidItem;
-        pendingCraftReq = CraftUiRequest{};
-        pendingBarter = BarterUiPending{};
-        pendingRepairSlot = -1;
-        pendingTeller = TellerUiRequest{};
-        throwWanted = false;
-        saveWanted = false;
-        rideAutosaveArmed = false;
-        pendingTeleport = game::ConsoleContext::kNoRequest;
-        pendingLandHub = -1;
-        speechLine = nullptr;
-        speechAt = 0;
-        deedNote[0] = '\0';
-        deedNoteAt = 0;
-        deedBody = entt::null;
-        elevDiagLine[0] = '\0';
-        elevDiagAt = 0;
-        doorDirty.clear();
-        doorDirtyBuilt.clear();
-        doorDirtyBuiltLayer = kInvalidLayer;
-        aiMem = game::AiMemory{};
-        antourageFalling.clear();
-        dripEmitters.clear();
-        mediumLayer = kInvalidLayer;
-        if (mediumPass.ready()) mediumPass.clear_live();
-        big_judge_reset();
-        wireClockReset = true;
-        clothClockReset = true;
-
-        runState = in;
-        mask_churn_report(g_maskChurnFloor);
-        bus.clear();
-        simTick = runState.simTick;
-        const int savedFloor = runState.player.floorNumber;
-        const vec3 savedPos = runState.player.pos;
-        const vec3 savedLook = runState.player.look;
-        std::uint8_t scx = 0, scy = 0, scz = 0;
-        game::macro_cell_of(savedPos, scx, scy, scz);
-
-        streamer.unload(stack, registry, reg, pool, currentFloor);
-        pool.init();
-        if (!runState.poolBlob.empty() &&
-            pool.load_rows(runState.poolBlob.data(), runState.poolBlob.size())) {
-            if (!runState.macroBlob.empty() &&
-                !macroSim.load_state(runState.macroBlob.data(),
-                                     runState.macroBlob.size()))
-                std::fprintf(stderr,
-                             "[load] macro blob refused; clock restarts\n");
-            macroSim.set_floors_from(registry);
-            factionRel = runState.factions;
-        } else {
-            std::fprintf(stderr,
-                         "[load] pool blob refused; reseeding society\n");
-            streamer.seed_all_modules(pool);
-            g_itemInstances.rows.clear();
-            g_desires.rows.clear();
-        }
-        game::NpcId pid = game::kInvalidNpc;
-        for (game::NpcId i = 0; i < pool.count(); ++i)
-            if (pool.is_player(i) && pool.alive(i)) {
-                pid = i;
-                break;
-            }
-        draw_loading_frame("ЗАГРУЗКА СОХРАНЕНИЯ: ГЕНЕРАЦИЯ ЭТАЖА...", 0.25f);
-        const game::LoadResult lr = streamer.ensure_loaded(
-            stack, registry, reg, pool, savedFloor, pid);
-        currentFloor = savedFloor;
-        currentSpec = spec_for_floor(currentFloor);
-        const LayerId nl = lr.layer;
-        activeLayer = nl;
-        player = pid != game::kInvalidNpc
-                     ? game::embody_as_player(reg, pool, pid, nl)
-                     : lr.player;
-        if (pid != game::kInvalidNpc) {
-            streamer.add_body(registry, savedFloor, player);
-            game::apply_player_snapshot(pool, pid, runState.player);
-            reg.emplace_or_replace<game::Equipped>(player, runState.player.eq);
-            game::sync_armour(reg, pool, player);
-        }
-        // Лист игрока штамповать нечем и незачем (v31): `embody_as_player`
-        // уже положил его из загруженной строки, как любому телу.
-        crafting = runState.craft;
-        kills = runState.kills;
-        if (reg.valid(player)) {
-            if (runState.hasRanged)
-                reg.emplace_or_replace<game::PlayerRanged>(player,
-                                                             runState.ranged);
-            else if (reg.all_of<game::PlayerRanged>(player))
-                reg.remove<game::PlayerRanged>(player);
-            if (runState.kills != 0u)
-                reg.emplace_or_replace<game::PlayerMelee>(
-                    player, game::PlayerMelee{runState.kills});
-            else if (reg.all_of<game::PlayerMelee>(player))
-                reg.remove<game::PlayerMelee>(player);
-            if (game::acting_open(runState.acting, simTick))
-                reg.emplace_or_replace<game::Acting>(player, runState.acting);
-            else if (reg.all_of<game::Acting>(player))
-                reg.remove<game::Acting>(player);
-        }
-        if (reg.valid(player) && game::effects_any(runState.effects, simTick))
-            game::effect_restore(reg, player, runState.effects, simTick);
-        samosbor = runState.samosbor;
-        fastTravel = runState.fastTravel;
-        if (!chron.load_facts(runState.facts.data(), runState.facts.size())) {
-            std::fprintf(stderr,
-                         "[load] летопись отвергнута (%zu фактов, порядок seq "
-                         "не возрастает) — мир начинает помнить заново\n",
-                         runState.facts.size());
-            chron.init();
-        }
-        rumourLine[0] = 0;
-        rumourAt = 0;
-        game::noise_clear(noiseField);
-        audioSys.stop_spatial();
-        game::rooms_declare(floorRooms, currentFloor,
-                            *spec_for_floor(currentFloor),
-                            streamer.floor_seed_of(registry, currentFloor));
-        game::rooms_bake_anchors(floorRooms, stack.layer(nl));
-        refresh_floor_mobs(reg, stack.layer(nl), currentFloor, nl, simTick);
-        arrivedRestored = floor_entity_half(nl, currentFloor, simTick);
-        diffusion_driver_on_floor_built(diffusionDriver, stack.layer(nl), nl);
-        game::rooms_supply_rebuild(floorRooms, reg, nl);
-        report_floor_places(reg, floorRooms, nl, currentFloor);
-        game::floor_declare_doors(doors, currentFloor,
-                           *spec_for_floor(currentFloor),
-                           streamer.floor_seed_of(registry, currentFloor));
-        if (!arrivedRestored) dress_lift_portals(nl);
-        draw_loading_frame("ЗАГРУЗКА СОХРАНЕНИЯ: НАВИГАЦИЯ И СВЕТ...", 0.60f);
-        begin_floor_nav(stack.layer(nl), currentFloor, nav, &floorRooms, &doors,
-                        false, floorNetwork.empty() ? nullptr : &floorNetwork);
-        draw_loading_frame("ЗАГРУЗКА СОХРАНЕНИЯ: ЗЕРКАЛО ВОКСЕЛЕЙ...", 0.85f);
-        if (propPass.ready()) {
-            particleBridge.merge_ecs_prop_meshes(reg, nl, propPass,
-                                                 streamer.antourage_at_layer(registry, nl),
-                                                 stack.layer(nl), &dripEmitters);
-            particleBridge.upload_wires(verletPass, streamer.antourage_at_layer(registry, nl));
-            particleBridge.upload_cloths(verletPass,
-                                         streamer.antourage_at_layer(registry, nl));
-        }
-        voxelMirror.upload_all(stack.layer(nl));
-        if (mirrorVerify) voxelMirror.verify(stack.layer(nl));
-
-        game::PlacedCell placed{};
-        if (reg.valid(player)) {
-            placed = game::place_body_at(reg, stack.layer(nl), player, savedPos);
-            reg.emplace_or_replace<Look>(player, Look{savedLook});
-            game::pult_from_look(reg, player, steer_frame_of(&stack.layer(nl).gravity()));
-            const vec3& lp = reg.get<Transform>(player).pos;
-            const Controller& lc = reg.get<const Controller>(player);
-            std::fprintf(stderr, "[load] тело @%.2f,%.2f,%.2f, взгляд yaw %.3f pitch %.3f\n",
-                         static_cast<double>(lp.x), static_cast<double>(lp.y),
-                         static_cast<double>(lp.z), static_cast<double>(lc.yaw),
-                         static_cast<double>(lc.pitch));
-        }
-        if (!placed.ok) {
-            std::snprintf(saveLine, sizeof(saveLine),
-                          "загружено, этаж %d; размещение не удалось%s",
-                          currentFloor,
-                          arrivedRestored ? " (этаж восстановлен)" : "");
-        } else {
-            std::snprintf(saveLine, sizeof(saveLine),
-                          "загружено: этаж %d @%u,%u,%u, %d руб. на счёте, %u живых",
-                          currentFloor, static_cast<unsigned>(scx),
-                          static_cast<unsigned>(scy),
-                          static_cast<unsigned>(scz),
-                          camera_account(),
-                          static_cast<unsigned>(pool.alive()));
-        }
-        saveLineAt = simTick;
-        std::fprintf(stderr, "[load] %s; тик %llu, вахта %llu, фаза света %d; "
-                             "экземпляров предметов %zu из %u; желаний %zu (заказчик жив у %zu)\n",
-                     saveLine, static_cast<unsigned long long>(simTick),
-                     static_cast<unsigned long long>(watch_watch(simTick)),
-                     watch_light_phase(simTick), g_itemInstances.rows.size(),
-                     game::kItemInstanceCap, g_desires.rows.size(),
-                     static_cast<std::size_t>(std::count_if(
-                         g_desires.rows.begin(), g_desires.rows.end(),
-                         [&](const game::Desire& d) { return pool.handle_valid(d.customer); })));
-        giga::app::crash_log_breadcrumb("save", "load_run");
-        if (shell.screen != AppScreen::Playing) menu_start_playing();
-    };
-
-    // Тела, собранные последним кадром в динамический набор прохода мешей, —
-    // для строки `[mesh]` в конце съёмки (экземпляры и отобранное — в PropPass).
     std::uint32_t bodiesCollected = 0;
     while (running) {
         giga::app::crash_log_set_context(
@@ -2144,6 +1228,26 @@ int main(int argc, char** argv) {
             return woken;
         };
 
+        struct FrameBridgeCb {
+            audio::AudioSystem& audio;
+            giga::app::SaveBridgeCtx& save;
+            giga::app::LiftRideState& lift;
+            decltype(geometry_changed)& geom;
+            decltype(save_binds)& saveBinds;
+            decltype(save_ui_cfg)& saveUiCfg;
+        } frameCb{audioSys, saveCtx, liftRide, geometry_changed, save_binds,
+                  save_ui_cfg};
+        saveCtx.cbUser = &frameCb;
+        saveCtx.stopSpatialAudio = [](void* u) {
+            static_cast<FrameBridgeCb*>(u)->audio.stop_spatial();
+        };
+        saveCtx.onGeomChanged =
+            [](void* u, game::GeomWriter w, LayerId l,
+               const std::vector<std::uint32_t>& cells,
+               std::uint32_t seed) -> std::uint32_t {
+            return static_cast<FrameBridgeCb*>(u)->geom(w, l, cells, seed);
+        };
+
         std::uint64_t now = SDL_GetPerformanceCounter();
         float frameDt = static_cast<float>((now - prevTicks) / freq);
         prevTicks = now;
@@ -2158,109 +1262,17 @@ int main(int argc, char** argv) {
         (void)game::deed_xp_step(reg, pool, bus);
         game::growth_step(reg, pool, bus, condView);
 
-        // Сброс рана (U2.1 / Menu / RunOver) исполняется ТОЛЬКО здесь, до начала
-        // ImGui-кадра, чтобы draw_loading_frame не вложил NewFrame() в открытый кадр.
-        if (newRunWanted) {
-            const bool wipe = newRunWipeSlot;
-            const bool enter = newRunEnterPlaying;
-            const bool retarget = newRunRetargetIntro;
-            newRunWanted = false;
-            newRunWipeSlot = false;
-            newRunEnterPlaying = false;
-            newRunRetargetIntro = false;
-            reset_to_new_run(wipe, enter);
-            if (retarget) {
-                int rw = 0, rh = 0;
-                SDL_GetWindowSizeInPixels(window, &rw, &rh);
-                if (rw > 0 && rh > 0)
-                    introFx.retarget_title(static_cast<float>(rw),
-                                           static_cast<float>(rh));
-            }
-        }
-        if (saveWanted && liftRide == LiftRide::Idle) {
-            saveWanted = false;
-            if (save_run_now())
-                std::snprintf(saveLine, sizeof(saveLine),
-                              "сохранено: этаж %d, %d руб. на счёте", currentFloor,
-                              camera_account());
-            else {
-                char runPath[1024];
-                floorIo.run_save_path(runPath, sizeof runPath);
-                std::snprintf(saveLine, sizeof(saveLine),
-                              "ОШИБКА СОХРАНЕНИЯ: не удалось записать %s", runPath);
-            }
-            saveLineAt = simTick;
-            std::fprintf(stderr, "[save] %s; тик %llu, вахта %llu, фаза света %d; "
-                                 "экземпляров предметов %zu из %u; желаний %zu\n",
-                         saveLine, static_cast<unsigned long long>(simTick),
-                         static_cast<unsigned long long>(watch_watch(simTick)),
-                         watch_light_phase(simTick), g_itemInstances.rows.size(),
-                         game::kItemInstanceCap, g_desires.rows.size());
-            if (const Controller* pc =
-                    reg.valid(player) ? reg.try_get<const Controller>(player) : nullptr)
-                std::fprintf(stderr, "[save] тело @%.2f,%.2f,%.2f, взгляд yaw %.3f pitch %.3f\n",
-                             static_cast<double>(runState.player.pos.x),
-                             static_cast<double>(runState.player.pos.y),
-                             static_cast<double>(runState.player.pos.z),
-                             static_cast<double>(std::remainder(pc->yaw, 6.2831853f)),
-                             static_cast<double>(pc->pitch));
-        } else if (saveWanted && liftRide != LiftRide::Idle) {
-            saveWanted = false;
-            std::snprintf(deedNote, sizeof(deedNote), "Подождите окончания поездки на лифте");
-            deedNoteAt = simTick;
-        }
-        if (loadWanted) {
-            perform_load_run();
-        }
-        if (pauseMenuReturnWanted && liftRide == LiftRide::Idle) {
-            pauseMenuReturnWanted = false;
-            if (!autoStand && !shotPath && reg.valid(player) &&
-                reg.all_of<Controller>(player))
-                (void)save_run_now(giga::app::AutosaveReason::CleanExit);
-            newRunWanted = true;
-            newRunWipeSlot = false;
-            newRunEnterPlaying = false;
-            newRunRetargetIntro = true;
-        }
-        if (runStartAutosaveWanted && liftRide == LiftRide::Idle &&
-            shell.playing() && reg.valid(player) &&
-            reg.all_of<Controller>(player)) {
-            runStartAutosaveWanted = false;
-            (void)save_run_now(giga::app::AutosaveReason::RunStart);
-        }
-        if (samosborAutosaveWanted && liftRide == LiftRide::Idle &&
-            shell.playing() && reg.valid(player) &&
-            reg.all_of<Controller>(player)) {
-            samosborAutosaveWanted = false;
-            (void)save_run_now(giga::app::AutosaveReason::SamosborEnd);
-        }
-
-        // Переход — здесь, в начале кадра, а не в колбэке консоли: посреди отрисовки слой и камера заданы
-        if (pendingTeleport != game::ConsoleContext::kNoRequest) {
-            const int dst = pendingTeleport;
-            const int hub = pendingLandHub;
-            pendingTeleport = game::ConsoleContext::kNoRequest;
-            pendingLandHub = -1;
-            // Пока едет лифт, переход молча гасится: второй переход посреди поездки — гонка за слой
-            if (liftRide == LiftRide::Idle) do_ride(dst, hub);
-            if (shotPath && reg.valid(player)) {
-                if (hasCustomPos) reg.get<Transform>(player).pos = customPos;
-                if (hasCustomAng) {
-                    auto& cam = reg.get<Controller>(player);
-                    cam.yaw = customYaw;
-                    cam.pitch = customPitch;
-                }
-            }
-        }
+        giga::app::process_save_and_run_requests(saveCtx, liftRide);
         if (consoleCtx.propsChanged) {
             consoleCtx.propsChanged = false;
             propPassNeedsRebuild = true;
         }
         {
             const auto profWitnessT0 = prof_now();
-            const bool swapBusy = (liftRide == LiftRide::SwapRefresh ||
-                                   liftRide == LiftRide::SwapDoorsNav ||
-                                   liftRide == LiftRide::SwapUpload);
+            const bool swapBusy =
+                (liftRide.phase == giga::app::LiftRide::SwapRefresh ||
+                 liftRide.phase == giga::app::LiftRide::SwapDoorsNav ||
+                 liftRide.phase == giga::app::LiftRide::SwapUpload);
             const World& witnessWorld = stack.layer(activeLayer);
             const game::WitnessTick wt =
                 swapBusy
@@ -2274,7 +1286,7 @@ int main(int argc, char** argv) {
                               kSubMaterialName));
             prof_add(kProfWitness, profWitnessT0);
             relTick = {};
-            relTick.kills = wt.witnessed;  // HUD: замеченные деяния кадра
+            relTick.kills = wt.witnessed;
             relTick.changes = wt.changes;
         }
         {
@@ -2321,367 +1333,35 @@ int main(int argc, char** argv) {
             finish_floor_nav(reg, l, nav);
         }
         prof_add(kProfNav, profNavT0);
-        if (liftRide == LiftRide::Prebuilding && nav.take_prebuilt()) {
-            const auto tP0 = std::chrono::steady_clock::now();
-            game::NpcId pid = reg.valid(player)
-                                  ? reg.get<game::NpcRef>(player).id
-                                  : game::kInvalidNpc;
-            streamer.prebuild_finish(stack, registry, reg, pool, pid);
-            liftSwapLayer = registry.layer_at(liftDst);
-            std::fprintf(stderr, "[lift] take_prebuilt: finish %.0f ms\n",
-                         std::chrono::duration<float, std::milli>(
-                             std::chrono::steady_clock::now() - tP0)
-                             .count());
-            if (liftSwapLayer != kInvalidLayer) {
-                liftRide = LiftRide::SwapRefresh;
-            } else {
-                streamer.prebuild_cancel();
-                liftRide = LiftRide::Idle;
-            }
-        } else if (liftRide == LiftRide::SwapRefresh) {
-            const auto tS = std::chrono::steady_clock::now();
-            const game::RideResult ride = lift_swap(liftDst, liftHub);
-            if (!ride.moved) {
-                streamer.keep_only(stack, registry, reg, pool, currentFloor);
-                if (liftHub >= 0 && liftHub < 4 &&
-                    doors.lift[liftHub] != game::kNoPortal)
-                    game::door_open(stack.layer(activeLayer),
-                                    doors.list[doors.lift[liftHub]], doorDirty);
-                std::fprintf(stderr,
-                             "[lift] отказ поездки %d -> %d: ездок не уехал, "
-                             "этаж назначения выгружен\n",
-                             currentFloor, liftDst);
-            }
-            liftSwapLayer = arrive_head(ride, liftHub);
-            std::fprintf(stderr,
-                         "[lift] swap: refresh+cabin %.0f ms (moved %u)\n",
-                         std::chrono::duration<float, std::milli>(
-                             std::chrono::steady_clock::now() - tS)
-                             .count(),
-                         ride.movedTotal);
-            liftRide = liftSwapLayer != kInvalidLayer ? LiftRide::SwapDoorsNav
-                                                      : LiftRide::Idle;
-        } else if (liftRide == LiftRide::SwapDoorsNav) {
-            const auto tS = std::chrono::steady_clock::now();
-            arrive_doors_nav(liftSwapLayer, /*machine=*/true);
-            // Кабина назначения зарастает до готовности (двери объявлены).
-            if (liftHub >= 0 && liftHub < 4 &&
-                doors.lift[liftHub] != game::kNoPortal)
-            {
-                static std::vector<std::uint32_t> arrivalDirt;
-                arrivalDirt.clear();
-                game::door_close(stack.layer(liftSwapLayer),
-                                 doors.list[doors.lift[liftHub]], reg,
-                                 liftSwapLayer, arrivalDirt);
-                geometry_changed(game::GeomWriter::Door, liftSwapLayer,
-                                 arrivalDirt, 0xD00Du);
-            }
-            std::fprintf(stderr, "[lift] swap: doors+nav %.0f ms\n",
-                         std::chrono::duration<float, std::milli>(
-                             std::chrono::steady_clock::now() - tS)
-                             .count());
-            liftRide = LiftRide::SwapUpload;
-        } else if (liftRide == LiftRide::SwapUpload) {
-            const auto tS = std::chrono::steady_clock::now();
-            arrive_upload(liftSwapLayer, /*chunked=*/true);
-            std::fprintf(stderr, "[lift] swap: upload %.0f ms\n",
-                         std::chrono::duration<float, std::milli>(
-                             std::chrono::steady_clock::now() - tS)
-                             .count());
-            liftRide = LiftRide::WaitFresh;
-        }
-        // Уровень ready(), не край nav.step(): Fresh может лечь ещё в SwapUpload, и край бы потерялся
-        const std::uint64_t minRideTicks = static_cast<std::uint64_t>(
-            game::elevator_ride_ticks(liftFrom, liftDst));
-        if (liftRide == LiftRide::WaitFresh && nav.ready() &&
-            !mediumPass.wakes_pending() &&
-            !voxelMirror.entry_upload_pending() &&
-            simTick - liftT0 >= minRideTicks) {
-            liftRide = LiftRide::Idle;
-            // «Лифт приехал» — створка субвоксельно открывается.
-            if (liftHub >= 0 && liftHub < 4 &&
-                doors.lift[liftHub] != game::kNoPortal)
-                game::door_open(stack.layer(activeLayer),
-                                doors.list[doors.lift[liftHub]], doorDirty);
-            std::fprintf(stderr,
-                         "[lift] ride to %d: %llu ticks cabin-to-doors "
-                         "(baked+woken)\n",
-                         currentFloor,
-                         static_cast<unsigned long long>(simTick - liftT0));
-        }
-        if (voxelMirror.entry_upload_pending())
-            voxelMirror.upload_entry_step(stack.layer(activeLayer));
-        if (rideAutosaveArmed && liftRide != LiftRide::Prebuilding &&
-            floorIo.floor_write_ready()) {
-            rideAutosaveArmed = false;
-            (void)floorIo.flush_floor_write();
-            const bool ok = floorIo.commit_run(rideAutosaveSnap);
-            if (ok) giga::app::crash_log_breadcrumb("save", "lift_arrival");
-            std::fprintf(stderr,
-                         "[save] ride autosave: run.sav %s (deferred, "
-                         "departed floor's tail landed)\n",
-                         ok ? "written" : "FAILED");
-        }
-        if (liftRide != LiftRide::Idle && reg.valid(player) && liftHub >= 0) {
-            std::uint8_t ccx = 0, ccy = 0;
-            game::fast_hub_cell(liftHub, ccx, ccy);
-            auto& ltr = reg.get<Transform>(player);
-            ltr.pos.x = (static_cast<float>(ccx) + 0.5f) * kCellSize;
-            ltr.pos.y = (static_cast<float>(ccy) + 0.5f) * kCellSize;
-        }
-        if (reg.valid(player) && activeLayer != kInvalidLayer) {
-            const auto& camF = reg.get<Controller>(player);
-            const vec3 aimF = camera_forward(
-                camF.yaw, camF.pitch,
-                steer_frame_of(&stack.layer(reg.get<Transform>(player).layer).gravity()));
-            vec3 eyeF = reg.get<Transform>(player).pos;
-            float reachF = game::body_reach(0); // 0 → медианный рост
-            if (const auto* nrF = reg.try_get<game::NpcRef>(player))
-                if (pool.valid(nrF->id)) {
-                    eyeF.z += game::body_eye_height(pool.height_mm(nrF->id));
-                    reachF = game::body_reach(pool.height_mm(nrF->id));
-                }
-            const auto profFocusT0 = prof_now();
-            g_focus = game::focus_pick(reg, stack.layer(activeLayer),
-                                       activeLayer, eyeF, aimF, reachF, doors,
-                                       player);
-            prof_add(kProfFocus, profFocusT0);
-            static const bool kFocusDbg =
-                std::getenv("GIGA_FOCUS_DBG") != nullptr;
-            static std::uint64_t focusSaid = 0;
-            if (kFocusDbg && simTick - focusSaid > kSimHz) {
-                focusSaid = simTick;
-                game::FocusDebug fd{};
-                game::focus_pick_debug(reg, stack.layer(activeLayer),
-                                       activeLayer, eyeF, aimF, reachF, doors,
-                                       fd, player);
-                std::fprintf(stderr,
-                             "[focus] eye(%.1f,%.1f,%.1f) aim(%.2f,%.2f,%.2f)"
-                             " | ents %u (в reach %u, в конусе %u, видимых %u)"
-                             " | portals %u (в reach %u, в конусе %u, видимых"
-                             " %u) -> what=%d dist=%.2f | ближ ent %.1f м"
-                             " (%.1f,%.1f,%.1f), ближ door %.1f м"
-                             " (%.1f,%.1f,%.1f)\n",
-                             eyeF.x, eyeF.y, eyeF.z, aimF.x, aimF.y, aimF.z,
-                             fd.entTotal, fd.entReach, fd.entCone, fd.entSeen,
-                             fd.portTotal, fd.portReach, fd.portCone,
-                             fd.portSeen, static_cast<int>(g_focus.what),
-                             g_focus.dist, fd.nearEntDist, fd.nearEntPos.x,
-                             fd.nearEntPos.y, fd.nearEntPos.z, fd.nearPortDist,
-                             fd.nearPortPos.x, fd.nearPortPos.y,
-                             fd.nearPortPos.z);
-            }
-        } else {
-            g_focus = game::Focus{};
-        }
-        if (frameDt > 0.1f) frameDt = 0.1f; // clamp after a stall
+        giga::app::step_lift_ride_machine(saveCtx, liftRide);
 
-        refresh_console_ctx();
-        {
-        SDL_Event e;
-        while (SDL_PollEvent(&e)) {
-            hud.process_event(e);
-            if (e.type == SDL_EVENT_QUIT) running = false;
-            if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
-                e.type == SDL_EVENT_WINDOW_MINIMIZED ||
-                e.type == SDL_EVENT_WINDOW_HIDDEN) {
-                attackHeld = false;
-                rmbHeld = false;
-            }
-            if (shell.screen == AppScreen::Intro &&
-                (e.type == SDL_EVENT_KEY_DOWN ||
-                 e.type == SDL_EVENT_MOUSE_BUTTON_DOWN)) {
-                // Заставка ждёт ЛЮБОЙ ввод и уходит в меню ([ui_shell.h]).
-                // Клетки логотипа не пропадают — перетекают в титул меню.
-                shell.screen = AppScreen::Menu;
-                shell.menuPage = 0;
-                introFx.retarget_title(ImGui::GetIO().DisplaySize.x,
-                                       ImGui::GetIO().DisplaySize.y);
-                continue;
-            }
-            if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
-                if (rebindCapture >= 0) {
-                    if (e.key.scancode != SDL_SCANCODE_ESCAPE)
-                        binds.rebind(binds.at(static_cast<std::size_t>(rebindCapture)).action,
-                                     static_cast<std::uint16_t>(e.key.scancode));
-                    rebindCapture = -1;
-                    save_binds();
-                    input.set_move_binds(game::keybind_move_binds(binds));
-                } else {
-                    // showConsole, а не только WantTextInput: фокус слетает с поля после Enter, и набор дёргал бы бинды
-                    const bool typing = showConsole ||
-                                        ImGui::GetIO().WantTextInput ||
-                                        shell.window != UiWindow::None;
-                    const game::KeyBind* kb = binds.find_scancode(
-                        static_cast<std::uint16_t>(e.key.scancode));
-                    if (kb &&
-                        (shell.playing() ||
-                         ((shell.screen == AppScreen::Pause ||
-                           shell.screen == AppScreen::RunOver) &&
-                          (kb->flags & game::kBindAlways))) &&
-                        (!typing ||
-                         ((kb->flags & game::kBindTyping) &&
-                          (!showConsole ||
-                           std::strcmp(kb->action, "console") == 0))))
-                        exec_command(kb->command);
-                }
-            }
-            // While the pause menu is up, ignore all look/move input: ImGui owns
-            // the cursor and the game is frozen.
-            if (shell.playing()) {
-                // Клик по открытой сетке — выбор клетки, не замах: пока
-                // инвентарь владеет курсором, мышь до боя не доходит.
-                if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
-                    e.button.button == SDL_BUTTON_LEFT &&
-                    shell.window == UiWindow::None) {
-                    attackHeld = true;
-                } else if (e.type == SDL_EVENT_MOUSE_BUTTON_UP &&
-                           e.button.button == SDL_BUTTON_LEFT) {
-                    attackHeld = false;
-                }
-                // ПКМ = вторая РУКА (two-hands.md): тот же гейт по окну,
-                // что у ЛКМ — клик по сетке до боя не доходит.
-                if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
-                    e.button.button == SDL_BUTTON_RIGHT &&
-                    shell.window == UiWindow::None) {
-                    rmbHeld = true;
-                } else if (e.type == SDL_EVENT_MOUSE_BUTTON_UP &&
-                           e.button.button == SDL_BUTTON_RIGHT) {
-                    rmbHeld = false;
-                }
-                if (input.mouselook() || !ImGui::GetIO().WantCaptureMouse)
-                    input.handle_event(e);
-            }
-        }
-        }
-
-        if (execScript != nullptr && *execScript && shell.playing() &&
-            reg.valid(player) && simTick >= execResumeTick) {
-            char line[256];
-            std::size_t n = 0;
-            bool blank = true;
-            while (*execScript && *execScript != ';') {
-                if (*execScript != ' ' && *execScript != '\t') blank = false;
-                if (!blank && n + 1 < sizeof line) line[n++] = *execScript;
-                ++execScript;
-            }
-            if (*execScript == ';') ++execScript;
-            line[n] = '\0';
-            if (!blank) {
-                char msg[256];
-                console.exec(consoleCtx, line, msg, sizeof msg);
-                consoleLog.push_back(std::string("> ") + line);
-                if (msg[0]) consoleLog.push_back(msg);
-                execResumeTick = simTick + consoleCtx.waitTicks;
-            }
-        }
-        consoleCtx.waitTicks = 0;
-        if (consoleCtx.useItem != game::kInvalidItem) {
-            useItemWanted = consoleCtx.useItem;
-            consoleCtx.useItem = game::kInvalidItem;
-        }
-        if (consoleCtx.convAnswer >= 0) {
-            convAnswerWanted = consoleCtx.convAnswer;
-            consoleCtx.convAnswer = -1;
-        }
-
-        {
-            using game::ConsoleRequest;
-            const std::uint32_t reqs = consoleCtx.take_requests();
-            auto has = [&](ConsoleRequest r) {
-                return (reqs & game::request_bit(r)) != 0;
-            };
-            if (has(ConsoleRequest::Quit)) running = false;
-            if (shotPath && has(ConsoleRequest::Menu)) {
-                std::fprintf(stderr,
-                             "[shot] пауза ОТКЛОНЕНА — измеряем, а не играем "
-                             "(кадр %d)\n",
-                             shotFramesSeen);
-            } else if (has(ConsoleRequest::Menu) &&
-                       (shell.screen == AppScreen::Playing ||
-                        shell.screen == AppScreen::Pause)) {
-                if (shell.playing() && showConsole) {
-                    showConsole = false;
-                    sync_mouse_capture(shell.window == UiWindow::None && !showBloknet);
-                } else if (shell.playing() && showBloknet) {
-                    showBloknet = false;
-                    sync_mouse_capture(shell.window == UiWindow::None && !showConsole);
-                } else if (shell.playing() && shell.window != UiWindow::None) {
-                    shell.close_window();
-                    sync_mouse_capture(!showConsole && !showBloknet);
-                } else {
-                    shell.screen = shell.screen == AppScreen::Pause
-                                       ? AppScreen::Playing
-                                       : AppScreen::Pause;
-                    shell.menuPage = 0;
-                    shell.settingsTab = nullptr;
-                    if (shell.playing()) rebindCapture = -1;
-                    sync_mouse_capture(shell.playing() &&
-                                       shell.window == UiWindow::None &&
-                                       !showConsole && !showBloknet);
-                }
-            }
-            if (has(ConsoleRequest::Hud)) showHud = !showHud;
-            if (has(ConsoleRequest::Console)) {
-                showConsole = !showConsole;
-                consoleFocus = showConsole;
-                if (showConsole) {
-                    sync_mouse_capture(false);
-                } else if (shell.playing() && shell.window == UiWindow::None &&
-                           !showBloknet) {
-                    sync_mouse_capture(true);
-                }
-            }
-            if (has(ConsoleRequest::Mouselook) && shell.playing()) {
-                sync_mouse_capture(!input.mouselook());
-            }
-            if (has(ConsoleRequest::Inventory)) {
-                shell.toggle(UiWindow::Inventory);
-                sync_mouse_capture(shell.playing() &&
-                                   shell.window == UiWindow::None &&
-                                   !showConsole);
-            }
-            if (has(ConsoleRequest::Stereo3d)) {
-                vrMode = !vrMode;
-                save_ui_cfg();
-                std::fprintf(stderr,
-                             "[3d] Side-by-Side %s (IPD %.3f м). Это НЕ VR: "
-                             "трекинга головы нет.\n",
-                             vrMode ? "включено" : "выключено",
-                             static_cast<double>(vrIpd));
-            }
-            if (has(ConsoleRequest::Fly) && shell.playing()) input.queue_fly_toggle();
-            if (has(ConsoleRequest::Relief)) reliefWanted = true;
-            if (has(ConsoleRequest::Save)) saveWanted = true;
-            if (has(ConsoleRequest::Load)) loadWanted = true;
-            if (has(ConsoleRequest::Elevator)) {
-                shell.toggle(UiWindow::Elevator);
-                sync_mouse_capture(shell.playing() &&
-                                   shell.window == UiWindow::None &&
-                                   !showConsole);
-            }
-            if (has(ConsoleRequest::Craft)) {
-                shell.toggle(UiWindow::Craft);
-                sync_mouse_capture(shell.playing() &&
-                                   shell.window == UiWindow::None &&
-                                   !showConsole);
-            }
-            if (has(ConsoleRequest::Journal)) {
-                shell.toggle(UiWindow::Journal);
-                sync_mouse_capture(shell.playing() &&
-                                   shell.window == UiWindow::None &&
-                                   !showConsole);
-            }
-            // Z: pull the pin. One-shot like Interact — a held key would empty the
-            // bag at the weapon's own cooldown, and a grenade is not an automatic.
-            if (has(ConsoleRequest::Throw)) throwWanted = true;
-            if (has(ConsoleRequest::Interact)) {
-                interactWanted = true;
-                // Единая интеракция: дверь — такой же потребитель E, как
-                // терминал/ящик (door_toggle_near no-op без проёма рядом).
-                doorWanted = true;
-            }
-        }
+        consoleShellCtx.activeLayer = activeLayer;
+        consoleShellCtx.currentFloor = currentFloor;
+        consoleShellCtx.simTick = simTick;
+        consoleShellCtx.shotFramesSeen = shotState.framesSeen;
+        consoleShellCtx.vrIpd = vrIpd;
+        consoleShellCtx.cbUser = &frameCb;
+        consoleShellCtx.saveBinds = [](void* u) {
+            static_cast<FrameBridgeCb*>(u)->saveBinds();
+        };
+        consoleShellCtx.saveUiCfg = [](void* u) {
+            static_cast<FrameBridgeCb*>(u)->saveUiCfg();
+        };
+        consoleShellCtx.syncSeam = [](void* u, LayerId l, bool keep) {
+            auto* cb = static_cast<FrameBridgeCb*>(u);
+            giga::app::sync_seam(cb->save, l, keep);
+        };
+        consoleShellCtx.onGeomChanged =
+            [](void* u, game::GeomWriter w, LayerId l,
+               const std::vector<std::uint32_t>& cells, std::uint32_t seed,
+               CarveTiming* t) -> std::uint32_t {
+            return static_cast<FrameBridgeCb*>(u)->geom(w, l, cells, seed, t);
+        };
+        giga::app::step_focus_pick(consoleState, consoleShellCtx);
+        if (frameDt > 0.1f) frameDt = 0.1f;
+        giga::app::refresh_console_ctx(consoleShellCtx);
+        giga::app::poll_sdl_events(consoleShellCtx);
+        giga::app::step_exec_and_console_requests(consoleShellCtx);
 
         // The layer the player is currently on drives sim + render below.
         // activeLayer already defined at frame top
@@ -2800,7 +1480,7 @@ int main(int argc, char** argv) {
 
         }
 
-        if (shell.sim_frozen()) {
+        if (shell.sim_frozen() || shotState.playerDiedEarly) {
             simAccum = 0.0f;
         } else {
             simAccum += frameDt;
@@ -2964,15 +1644,13 @@ int main(int argc, char** argv) {
                                  aiTick.memoryFled, aiMem.rows(),
                                  aiMem.writes(), aiMem.coalesced(),
                                  aiMem.evictions(), aiMem.resident_bytes());
-                    char intents[256];
-                    int at = 0;
+                    char intents[256] = {};
+                    std::size_t at = 0;
                     for (std::uint8_t i = 0; i < game::kIntentCount; ++i) {
                         if (aiTick.byIntent[i] == 0) continue;
-                        at += std::snprintf(intents + at,
-                                            sizeof(intents) - static_cast<std::size_t>(at),
-                                            " %s=%u", game::kIntentName[i],
-                                            aiTick.byIntent[i]);
-                        if (at >= static_cast<int>(sizeof(intents)) - 1) break;
+                        giga::app::append_fmt(intents, sizeof intents, at,
+                                              " %s=%u", game::kIntentName[i],
+                                              aiTick.byIntent[i]);
                     }
                     std::fprintf(stderr, "[aimem] INTENT tick=%llu%s\n",
                                  static_cast<unsigned long long>(simTick), intents);
@@ -3282,757 +1960,16 @@ int main(int argc, char** argv) {
                 game::material_damage_step(reg, pool, stack, activeLayer,
                                            kSimDt, &particleBursts);
                 prof_add(kProfImpact, profImpactT0);
-                if (doorWanted) {
-                    doorWanted = false;
-                    // E исполняет РОВНО ПОКАЗАННОЕ: дверь работает, только
-                    // если она и есть цель под прицелом ([game/focus.h]).
-                    if (reg.valid(player) &&
-                        g_focus.what == game::Focus::What::Portal &&
-                        g_focus.portal < doors.list.size()) {
-                        const MaskGroup& fp = doors.list[g_focus.portal];
-                        const bool toggled = game::door_toggle_at(
-                            stack.layer(activeLayer), doors, g_focus.portal,
-                            reg, activeLayer, doorDirty, nav.network(), simTick);
-                        if (toggled) {
-                            game::noise_publish(
-                                noiseField, activeLayer, fp.centre,
-                                game::sound_noise(game::SoundRow::Door),
-                                game::noise_actor_token(
-                                    static_cast<std::uint32_t>(
-                                        entt::to_integral(player))));
-                        } else if (game::door_in_hermetic_zone(stack.layer(activeLayer), fp) &&
-                                   game::door_closed(stack.layer(activeLayer), fp)) {
-                            std::snprintf(deedNote, sizeof deedNote,
-                                          "Гермодверь обесточена — проверьте щиток");
-                            deedNoteAt = simTick;
-                        }
-                    }
-                }
-
+                consoleShellCtx.activeLayer = activeLayer;
+                consoleShellCtx.currentFloor = currentFloor;
+                consoleShellCtx.simTick = simTick;
                 giga::app::telemetry_pour_probe(
                     reg, stack, mediumPass, consoleCtx, player, activeLayer,
                     simTick);
-                if (consoleCtx.paintRadius > 0.0f && reg.valid(player)) {
-                    const float r = consoleCtx.paintRadius;
-                    const CellType paintMat = consoleCtx.paintMat;
-                    consoleCtx.paintRadius = 0.0f;
-                    const vec3 ppos = reg.get<Transform>(player).pos;
-                    const auto& camTag = reg.get<Controller>(player);
-                    const vec3 fwd = camera_forward(
-                        camTag.yaw, camTag.pitch,
-                        steer_frame_of(&stack.layer(reg.get<Transform>(player).layer)
-                                            .gravity()));
-                    const float reach = 1.0f + r;
-                    const vec3 c{ppos.x + fwd.x * reach, ppos.y + fwd.y * reach,
-                                 ppos.z + fwd.z * reach};
-                    World& w = stack.layer(activeLayer);
-                    const float sv = kCellSize / kSubDim;
-                    std::vector<std::uint32_t> painted;
-                    const int bx = static_cast<int>(std::floor(c.x / sv));
-                    const int by = static_cast<int>(std::floor(c.y / sv));
-                    const int bz = static_cast<int>(std::floor(c.z / sv));
-                    (void)write_matter_sphere(w, c, r, paintMat,
-                                              kMatterBudgetUnlimited,
-                                              MatterWriteMode::Replace, painted);
-                    if (material_phase(paintMat) == MatPhase::Solid &&
-                        !painted.empty()) {
-                        const int dcx = wrap_macro(static_cast<int>(
-                            std::floor(static_cast<float>(bx) / kSubDim)));
-                        const int dcy = wrap_macro(static_cast<int>(
-                            std::floor(static_cast<float>(by) / kSubDim)));
-                        const int dcz = wrap_macro(static_cast<int>(
-                            std::floor(static_cast<float>(bz) / kSubDim)));
-                        static CarveResult paintDetach;
-                        if (detach_scan(w, dcx, dcy, dcz,
-                                        ((bx % kSubDim) + kSubDim) % kSubDim,
-                                        ((by % kSubDim) + kSubDim) % kSubDim,
-                                        ((bz % kSubDim) + kSubDim) % kSubDim,
-                                        carveScratch, paintDetach) > 0)
-                            painted.insert(painted.end(),
-                                           paintDetach.dirtyCells.begin(),
-                                           paintDetach.dirtyCells.end());
-                    }
-                    std::sort(painted.begin(), painted.end());
-                    painted.erase(std::unique(painted.begin(), painted.end()),
-                                  painted.end());
-                    if (!painted.empty()) {
-                        // Кисть пишет и твёрдое, и текучее — строка `Brush`
-                        // платит полный долг, как карв.
-                        geometry_changed(game::GeomWriter::Brush, activeLayer,
-                                         painted, 0xB7054000u);
-                        light_log("[paint] mat %u: %zu cells at "
-                                  "(%.1f %.1f %.1f), table now %zu lamps\n",
-                                  static_cast<unsigned>(paintMat),
-                                  painted.size(), static_cast<double>(c.x),
-                                  static_cast<double>(c.y),
-                                  static_cast<double>(c.z),
-                                  g_lampTable.lamps.size());
-                    }
-                }
-                {
-                    static bool once = false;
-                    if (!once) {
-                        once = true;
-                        const char* e = std::getenv("GIGA_REGROW_WATCH");
-                        g_regrowWatch = e ? std::atoi(e) : 0;
-                        if (g_regrowWatch < 0) g_regrowWatch = 0;
-                    }
-                }
-                auto carve_settle = [&](std::uint32_t seed) {
-                    g_carveT.carved = true;
-                    g_carveT.cells += carveResult.dirtyCells.size();
-                    // Пыль и обломки, тонированные срезанным материалом, —
-                    // СВОЁ у карва, а не долг перед производными мира.
-                    const auto ct0 = std::chrono::steady_clock::now();
-                    particleBridge.spawn_carve_particles(verletPass, carveResult, seed);
-                    g_carveT.partMs += carve_ms_since(ct0);
-                    geometry_changed(game::GeomWriter::Carve, activeLayer,
-                                     carveResult.dirtyCells, seed, &g_carveT);
-                    if (g_regrowWatch > 0) {
-                        constexpr std::size_t kRegrowCap = 8192;
-                        if (g_regrowRing.size() < kRegrowCap)
-                            g_regrowRing.resize(kRegrowCap, RegrowAtom{0, 0});
-                        for (const CarvedVoxel& v : carveResult.destroyed) {
-                            g_regrowRing[g_regrowHead] = RegrowAtom{
-                                (v.cell << 9) | v.bit, v.mat};
-                            g_regrowHead = (g_regrowHead + 1) % kRegrowCap;
-                        }
-                    }
-                };
-                if (g_regrowWatch >= 1 &&
-                    (g_regrowWatch >= 2 || (simTick % 25u) == 0u) &&
-                    activeLayer != kInvalidLayer)
-                    regrow_check(stack.layer(activeLayer), voxelMirror,
-                                 "сим", simTick);
-                static const char* kCarveProbeEnv =
-                    std::getenv("GIGA_CARVE_PROBE");
-                if (kCarveProbeEnv && activeLayer != kInvalidLayer) {
-                    static vec3 probeP{};
-                    static bool probeInit = false;
-                    static std::vector<std::pair<std::uint32_t, CellType>>
-                        holeAtoms;
-                    if (!probeInit && simTick >= 250) {
-                        probeInit = true;
-                        float px = 0, py = 0, pz = 0;
-                        if (std::sscanf(kCarveProbeEnv, "%f,%f,%f", &px, &py,
-                                        &pz) == 3)
-                            probeP = vec3{px, py, pz};
-                        else if (reg.valid(player)) {
-                            const vec3 pp = reg.get<Transform>(player).pos;
-                            probeP = vec3{pp.x, pp.y, pp.z - 1.0f};
-                        }
-                    }
-                    static const float kOff[8][2] = {
-                        {0.0f, 0.0f},  {0.9f, 0.8f},  {0.8f, 0.5f},
-                        {1.4f, 0.9f},  {2.2f, 0.8f},  {1.0f, 0.0f},
-                        {0.3f, 0.4f},  {1.8f, 0.4f}};
-                    const bool hitNow = probeInit && simTick >= 300 &&
-                                        simTick < 300 + 8 * 60 &&
-                                        ((simTick - 300) % 60u) == 0u;
-                    if (hitNow) {
-                        const auto hi = (simTick - 300) / 60u;
-                        CarveOp op;
-                        op.x = probeP.x + kOff[hi][0];
-                        op.y = probeP.y + kOff[hi][1];
-                        op.z = probeP.z;
-                        op.radius = 0.55f;
-                        op.power = 64;
-                        op.seed = static_cast<std::uint32_t>(simTick);
-                        const std::int32_t rem = carve_sphere(
-                            stack.layer(activeLayer), op, carveScratch,
-                            carveResult);
-                        if (rem > 0) carve_settle(op.seed);
-                        for (const CarvedVoxel& v : carveResult.destroyed)
-                            holeAtoms.emplace_back((v.cell << 9) | v.bit,
-                                                   v.mat);
-                        std::fprintf(stderr,
-                                     "[carve-probe] hit %llu at "
-                                     "(%.1f,%.1f,%.1f) removed %d (det %zu, "
-                                     "tracked %zu)\n",
-                                     static_cast<unsigned long long>(hi),
-                                     op.x, op.y, op.z, rem,
-                                     carveResult.detached.size(),
-                                     holeAtoms.size());
-                    }
-                    // Проверка ПОСЛЕ каждого удара (через 30 тиков) и в конце.
-                    const bool checkNow = probeInit &&
-                        ((simTick >= 330 && simTick < 850 &&
-                          ((simTick - 330) % 60u) == 0u) ||
-                         simTick == 1000);
-                    if (checkNow && !holeAtoms.empty()) {
-                        World& pw = stack.layer(activeLayer);
-                        const SubField<CellType>* pf =
-                            pw.subfields().find<CellType>(kSubMaterialName);
-                        int solidAgain = 0, mobileNow = 0;
-                        CellType firstMat = 0;
-                        for (auto& [k, was] : holeAtoms) {
-                            const std::size_t ci = k >> 9;
-                            const int bit = static_cast<int>(k & 511u);
-                            const CellType* pg = pf ? pf->page(ci) : nullptr;
-                            CellType m = kCellAir;
-                            if (pg) m = pg[bit];
-                            else {
-                                const CellType base = pw.grid().types()[ci];
-                                const SubMask& mk = pw.grid().masks()[ci];
-                                if (mk.test(bit)) m = base;
-                                else if (mk.empty() &&
-                                         material_is_medium(base))
-                                    m = base;
-                            }
-                            if (m == kCellAir) continue;
-                            if (material_is_medium(m)) ++mobileNow;
-                            else {
-                                ++solidAgain;
-                                if (!firstMat) firstMat = m;
-                            }
-                        }
-                        std::fprintf(stderr,
-                                     "[carve-probe] tick %llu: %zu atoms -> "
-                                     "mobile %d, SOLID AGAIN %d%s%s\n",
-                                     static_cast<unsigned long long>(simTick),
-                                     holeAtoms.size(), mobileNow, solidAgain,
-                                     solidAgain ? " мат " : "",
-                                     solidAgain
-                                         ? kMatNames[static_cast<int>(
-                                               firstMat)]
-                                         : "");
-                        if (simTick == 1000) {
-                            sync_seam(activeLayer, true);
-                            const bool ok = voxelMirror.verify(
-                                stack.layer(activeLayer));
-                            std::fprintf(stderr,
-                                         "[carve-probe] mirror verify: %s\n",
-                                         ok ? "OK" : "DIVERGED");
-                        }
-                    }
-                }
-                if (consoleCtx.carveRadius > 0.0f && reg.valid(player)) {
-                    const vec3 ppos = reg.get<Transform>(player).pos;
-                    const auto& camTag = reg.get<Controller>(player);
-                    const vec3 fwd = camera_forward(
-                        camTag.yaw, camTag.pitch,
-                        steer_frame_of(&stack.layer(reg.get<Transform>(player).layer)
-                                            .gravity()));
-                    const float reach = 1.0f + consoleCtx.carveRadius;
-                    CarveOp op;
-                    op.x = ppos.x + fwd.x * reach;
-                    op.y = ppos.y + fwd.y * reach;
-                    op.z = ppos.z + fwd.z * reach;
-                    op.radius = consoleCtx.carveRadius;
-                    op.power =
-                        static_cast<std::uint16_t>(consoleCtx.carvePower);
-                    // Seed = sim tick: the op replays bit-identically from the
-                    // command stream, and the next swing is a fresh roll.
-                    op.seed = static_cast<std::uint32_t>(simTick);
-                    consoleCtx.carveRadius = 0.0f;
-                    const auto ctSite = std::chrono::steady_clock::now();
-                    const auto ct0 = std::chrono::steady_clock::now();
-                    const std::int32_t removed =
-                        carve_sphere(stack.layer(activeLayer), op,
-                                     carveScratch, carveResult);
-                    g_carveT.sphereMs += carve_ms_since(ct0);
-                    if (removed > 0) {
-                        carve_settle(op.seed);
-                        g_carveT.siteMs += carve_ms_since(ctSite);
-                    }
-
-                }
-                if (interactWanted) {
-                    interactWanted = false;
-                    if (reg.valid(player) &&
-                        g_focus.what == game::Focus::What::Portal) {
-                        interactWanted = false;
-                    } else if (reg.valid(player)) {
-                        const vec3 ppos = reg.get<Transform>(player).pos;
-                        bool handled = false;
-
-                        const bool aimedEnt =
-                            g_focus.what == game::Focus::What::Entity &&
-                            reg.valid(g_focus.entity);
-                        const Entity aimed =
-                            aimedEnt ? g_focus.entity : entt::null;
-
-                        {
-                            if (aimedEnt &&
-                                g_focus.kind == game::InteractKind::Corpse &&
-                                reg.all_of<game::Corpse>(aimed)) {
-                                handled = true;
-                                lootEntity = aimed;
-                                lootIsCorpse = true;
-                                lootIsBarter = false;
-                                shell.window = UiWindow::Inventory;
-                                input.set_mouselook(false);
-                                SDL_SetWindowRelativeMouseMode(window, false);
-                                game::noise_publish(
-                                    noiseField, activeLayer, ppos,
-                                    game::sound_noise(game::SoundRow::CorpseSearch), 0);
-                            }
-                        }
-
-                        if (!handled) {
-                            const Entity bestBox =
-                                (aimedEnt &&
-                                 g_focus.kind == game::InteractKind::Crate &&
-                                 reg.all_of<game::Container>(aimed))
-                                    ? aimed
-                                    : entt::null;
-                            const game::CondId lock =
-                                bestBox != entt::null
-                                    ? game::container_lock(reg, bestBox)
-                                    : game::kNoCond;
-                            if (bestBox != entt::null &&
-                                !game::cond_eval({.view = &condView, .self = player,
-                                                  .item = game::need_item_of(reg, bestBox)},
-                                                 lock)) {
-                                handled = true;
-                                std::snprintf(deedNote, sizeof deedNote, "Заперто.");
-                                deedNoteAt = simTick;
-                                std::fprintf(stderr, "[замок] отказ: условие %s ложно\n",
-                                             game::kCondIds[lock]);
-                            } else if (bestBox != entt::null) {
-                                handled = true;
-                                if (lock != game::kNoCond)
-                                    std::fprintf(stderr, "[замок] открыт: условие %s\n",
-                                                 game::kCondIds[lock]);
-                                lootEntity = bestBox;
-                                lootIsCorpse = false;
-                                lootIsBarter = false;
-                                shell.window = UiWindow::Inventory;
-                                input.set_mouselook(false);
-                                SDL_SetWindowRelativeMouseMode(window, false);
-                                game::noise_publish(noiseField, activeLayer,
-                                                    g_focus.pos,
-                                                    game::sound_noise(
-                                                        game::SoundRow::CrateOpen),
-                                                    0);
-                            }
-                        }
-
-                        if (!handled && activeLayer != kInvalidLayer) {
-                            if (aimedEnt &&
-                                g_focus.kind == game::InteractKind::Npc &&
-                                reg.all_of<game::NpcRef>(aimed)) {
-                                const game::NpcId cid =
-                                    reg.get<game::NpcRef>(aimed).id;
-                                if (pool.valid(cid) && pool.alive(cid)) {
-                                    handled = true;
-                                    conv_leave_table();
-                                    convEntity = aimed;
-                                    convNpc = cid;
-                                    convUi.sel = 0;
-                                    convAnswerWanted = -1;
-                                    game::ConvContext cc = conv_ctx();
-                                    if (game::conv_enter(cc, game::kVerbSocial, convState)) {
-                                        shell.window = UiWindow::Conversation;
-                                        sync_mouse_capture(false);
-                                    }
-                                    conv_log("вход");
-                                }
-                            }
-                        }
-
-                        if (!handled && activeLayer != kInvalidLayer) {
-                        if (!handled && aimedEnt &&
-                            g_focus.kind == game::InteractKind::LiftCall) {
-                            const auto* dr = reg.try_get<game::DoorRef>(aimed);
-                            if (dr && dr->group < doors.list.size()) {
-                                game::door_open(stack.layer(activeLayer),
-                                                doors.list[dr->group],
-                                                doorDirty);
-                                handled = true;
-                                std::fprintf(stderr,
-                                             "[lift] called — door group %u "
-                                             "opens\n", dr->group);
-                            } else {
-                                std::fprintf(stderr,
-                                             "[lift] LiftCall БЕЗ DoorRef — "
-                                             "дефект обвеса\n");
-                            }
-                        }
-                        if (!handled && aimedEnt) {
-                            const auto* ia = reg.try_get<game::Interactable>(aimed);
-                            if (ia != nullptr &&
-                                game::interact_craft_station(ia->row) !=
-                                    game::kNoInteract) {
-                                shell.window = UiWindow::Craft;
-                                sync_mouse_capture(false);
-                                handled = true;
-                            }
-                        }
-                        if (!handled && aimedEnt &&
-                            g_focus.kind == game::InteractKind::Teller) {
-                            tellerEntity = aimed;
-                            shell.window = UiWindow::Teller;
-                            sync_mouse_capture(false);
-                            handled = true;
-                        }
-                        if (!handled && aimedEnt &&
-                            g_focus.kind == game::InteractKind::LiftPanel) {
-                            shell.toggle(UiWindow::Elevator);
-                            sync_mouse_capture(shell.playing() &&
-                                               shell.window == UiWindow::None &&
-                                               !showConsole);
-                            handled = true;
-                        }
-                        if (!handled && aimedEnt &&
-                            reg.all_of<game::Pickup>(aimed)) {
-                            if (const auto* nrk =
-                                    reg.try_get<game::NpcRef>(player)) {
-                                if (pool.valid(nrk->id)) {
-                                    const game::PickupTakeResult pr =
-                                        game::pickup_take(reg, pool, bus,
-                                                          aimed, nrk->id,
-                                                          simTick);
-                                    if (pr.placed > 0)
-                                        // Подобранный бронежилет обязан
-                                        // защищать ([combat.h] sync_armour).
-                                        game::sync_armour(reg, pool, player);
-                                    handled = true;
-                                }
-                            }
-                        }
-
-                        }
-
-
-                        if (!handled && aimedEnt &&
-                            g_focus.kind == game::InteractKind::Serve &&
-                            activeLayer != kInvalidLayer) {
-                            handled = true;
-                            const auto* nrF = reg.try_get<game::NpcRef>(player);
-                            const auto* ia = reg.try_get<game::Interactable>(aimed);
-                            if (nrF != nullptr && pool.valid(nrF->id) &&
-                                ia != nullptr) {
-                                const game::ServeCtx sc{
-                                    reg, pool, floorRooms, &bus, simTick,
-                                    &stack.layer(activeLayer), &excretedCells};
-                                const game::VerbId v =
-                                    game::serve_interact_verb(ia->row);
-                                deed_say(game::serve_start(
-                                             sc, player, nrF->id, ppos, v,
-                                             game::kInvalidItem, serveTick),
-                                         v);
-                            }
-                        }
-                        if (!handled && activeLayer != kInvalidLayer) {
-                            if (const game::NetworkField* nf = nav.network();
-                                nf != nullptr && nf->built()) {
-                                const std::uint16_t swId =
-                                    game::network_find_switch_near(
-                                        *nf, ppos, 2.5f, game::NetworkDomain::Power);
-                                if (swId != game::kNoNetworkNode &&
-                                    swId < nf->nodes.size()) {
-                                    const bool wasEnabled = nf->nodes[swId].enabled != 0u;
-                                    if (nav.set_network_node_enabled(
-                                            swId, !wasEnabled, simTick)) {
-                                        handled = true;
-                                        std::snprintf(
-                                            deedNote, sizeof deedNote, "%s",
-                                            wasEnabled ? "Щиток: линия обесточена"
-                                                       : "Щиток: питание подано");
-                                        deedNoteAt = simTick;
-                                        game::lamp_levels_step(
-                                            reg, activeLayer, g_lampTable,
-                                            nav.network(), simTick);
-                                        game::noise_publish(
-                                            noiseField, activeLayer, ppos,
-                                            game::sound_noise(game::SoundRow::Door), 0);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                if (shell.window != UiWindow::Conversation && reg.valid(convState.session))
-                    conv_leave_table();
-                if (convAnswerWanted >= 0) {
-                    const int pick = convAnswerWanted;
-                    convAnswerWanted = -1;
-                    if (shell.window == UiWindow::Conversation &&
-                        reg.valid(player) && reg.valid(convEntity)) {
-                        game::ConvContext cc = conv_ctx();
-                        game::ConvOption opts[game::kConvMaxOptions];
-                        const std::size_t n =
-                            game::conv_options(cc, convState, opts, game::kConvMaxOptions);
-                        const char* label =
-                            static_cast<std::size_t>(pick) < n ? opts[pick].label : "?";
-                        const game::ConvStep step =
-                            game::conv_choose(cc, convState, static_cast<std::size_t>(pick));
-                        const char* said = game::dialogue_said_name(step.door, step.program,
-                                                                    step.move, step.said);
-                        char door[64];
-                        conv_door_label(step, door, sizeof door);
-                        std::fprintf(stderr,
-                                     "[разговор] t=%llu ответ %d «%s»: %s, дверь %s%s%s\n",
-                                     static_cast<unsigned long long>(simTick), pick + 1, label,
-                                     step.chosen ? "исполнен" : "ОТКАЗ — такого ответа в меню нет",
-                                     door, said[0] ? ", итог " : "", said);
-                        if (step.chosen) {
-                            convUi.sel = 0;
-                            if (step.shell == game::ConvShell::Barter) {
-                                lootEntity = convEntity;
-                                lootIsCorpse = false;
-                                lootIsBarter = true;
-                                barterOffer = game::BarterOffer{};
-                                shell.window = UiWindow::Inventory;
-                            } else if (convState.node == game::kNoDialogue) {
-                                shell.close_window();
-                                sync_mouse_capture(shell.playing() && !showConsole);
-                            }
-                            conv_log("узел");
-                        }
-                    } else {
-                        std::fprintf(stderr,
-                                     "[разговор] t=%llu ответ %d: разговор не открыт\n",
-                                     static_cast<unsigned long long>(simTick), pick + 1);
-                    }
-                }
-                if (reliefWanted || useItemWanted != game::kInvalidItem) {
-                    const bool relief = reliefWanted;
-                    const game::ItemId useItem = useItemWanted;
-                    reliefWanted = false;
-                    useItemWanted = game::kInvalidItem;
-                    const auto* nrU = reg.valid(player)
-                                          ? reg.try_get<game::NpcRef>(player)
-                                          : nullptr;
-                    if (nrU != nullptr && pool.valid(nrU->id) &&
-                        activeLayer != kInvalidLayer) {
-                        const vec3 up = reg.get<Transform>(player).pos;
-                        const game::ServeCtx sc{reg, pool, floorRooms, &bus,
-                                                simTick, &stack.layer(activeLayer),
-                                                &excretedCells};
-                        if (relief)
-                            deed_say(game::serve_start(sc, player, nrU->id, up,
-                                                       game::kVerbToilet,
-                                                       game::kInvalidItem,
-                                                       serveTick),
-                                     game::kVerbToilet);
-                        if (useItem != game::kInvalidItem) {
-                            const game::VerbId v = game::serve_item_verb(useItem);
-                            if (v < game::kVerbCount) {
-                                deed_say(game::serve_start(sc, player, nrU->id,
-                                                           up, v, useItem,
-                                                           serveTick),
-                                         v);
-                            } else if (game::craft_source_for_item(useItem) !=
-                                       game::kCraftSourceCount) {
-                                const game::LearnResult lr = game::craft_learn_from_item(
-                                    crafting, pool.inventory(nrU->id), useItem);
-                                recipesLearned += lr.learned;
-                                std::fprintf(stderr,
-                                             "[крафт] чертёж %s: источник %s, выучено %u, израсходован %d, известно %u\n",
-                                             game::item_name(useItem),
-                                             lr.source < game::kCraftSourceCount
-                                                 ? game::kCraftSourceIds[lr.source]
-                                                 : "нет",
-                                             static_cast<unsigned>(lr.learned),
-                                             lr.consumed ? 1 : 0,
-                                             game::craft_known_count(crafting));
-                                if (lr.source < game::kCraftSourceCount) {
-                                    std::snprintf(deedNote, sizeof deedNote, "%s +%u",
-                                                  game::kCraftSourceText[lr.source],
-                                                  static_cast<unsigned>(lr.learned));
-                                    deedNoteAt = simTick;
-                                }
-                            }
-                        }
-                    }
-                }
-                if (pendingCraftReq.kind != CraftUiRequest::Kind::None) {
-                    const CraftUiRequest creq = pendingCraftReq;
-                    pendingCraftReq = CraftUiRequest{};
-                    const auto* nrC = reg.valid(player)
-                                          ? reg.try_get<game::NpcRef>(player)
-                                          : nullptr;
-                    if (nrC != nullptr && pool.valid(nrC->id)) {
-                        const game::InteractId bench = craft_station_under_aim();
-                        game::Inventory& cinv = pool.inventory(nrC->id);
-                        if (creq.kind == CraftUiRequest::Kind::Craft) {
-                            const game::ItemId id = game::item_of_row(creq.recipeId);
-                            if (game::item_valid(id)) {
-                                const char* itemName = game::item_name(id);
-                                const char* stName = bench == game::kNoInteract
-                                                         ? "Голыми руками"
-                                                         : game::interact_def(bench).prompt;
-                                for (std::uint8_t q = 0; q < creq.count; ++q) {
-                                    const game::CraftResult res =
-                                        game::craft_item(crafting, cinv, id, bench);
-                                    std::fprintf(stderr,
-                                                 "[крафт] сборка %s у «%s»: %s, списано %u\n",
-                                                 itemName, stName,
-                                                 game::craft_fail_text(res.fail), res.spent);
-                                    if (res.fail == game::CraftFail::None) {
-                                        ++crafted;
-                                        game::sync_armour(reg, pool, player);
-                                    } else {
-                                        break;
-                                    }
-                                }
-                            }
-                        } else if (creq.kind == CraftUiRequest::Kind::Disassemble &&
-                                   creq.slot < game::kInvSlots) {
-                            const game::Equipped* ceq = reg.try_get<game::Equipped>(player);
-                            const bool isEquipped = ceq && game::equip_holds(*ceq, creq.slot);
-                            const game::ItemId scrapItem = cinv.slots[creq.slot].item;
-                            if (!isEquipped && game::item_valid(scrapItem)) {
-                                const game::DisassembleResult dres = game::craft_disassemble(
-                                    crafting, cinv, static_cast<int>(creq.slot), bench,
-                                    static_cast<std::uint32_t>(simTick));
-                                char axes[160] = "";
-                                int at = 0;
-                                for (std::size_t i = 0; i < game::kCraftMaterials; ++i)
-                                    if (dres.yield[i] != 0 && at >= 0 &&
-                                        static_cast<std::size_t>(at) < sizeof axes)
-                                        at += std::snprintf(
-                                            axes + at,
-                                            sizeof axes - static_cast<std::size_t>(at),
-                                            " %s+%u", game::kCraftAxisIds[i], dres.yield[i]);
-                                const char* stName = bench == game::kNoInteract
-                                                         ? "Голыми руками"
-                                                         : game::interact_def(bench).prompt;
-                                std::fprintf(stderr,
-                                             "[крафт] разбор %s (%d ₽) у «%s»: %s, выход %u:%s\n",
-                                             game::item_name(scrapItem),
-                                             game::item_def(scrapItem).value,
-                                             stName, game::craft_fail_text(dres.fail),
-                                             dres.total, axes);
-                                if (dres.fail == game::CraftFail::None) {
-                                    ++scrapped;
-                                    game::sync_armour(reg, pool, player);
-                                }
-                            }
-                        }
-                    }
-                }
-                if (pendingBarter.armed) {
-                    const BarterUiPending bq = pendingBarter;
-                    pendingBarter = BarterUiPending{};
-                    const auto* nrB = reg.valid(player)
-                                          ? reg.try_get<game::NpcRef>(player)
-                                          : nullptr;
-                    if (nrB != nullptr && pool.valid(nrB->id) && pool.valid(bq.theirId) &&
-                        pool.alive(bq.theirId)) {
-                        game::Inventory& pinv = pool.inventory(nrB->id);
-                        game::Inventory& tinv = pool.inventory(bq.theirId);
-                        const game::Equipped* peq = reg.try_get<game::Equipped>(player);
-                        const game::Equipped* teq = reg.valid(bq.partner)
-                                                        ? reg.try_get<game::Equipped>(bq.partner)
-                                                        : nullptr;
-                        char lots[2][256] = {};
-                        for (int sdi = 0; sdi < 2; ++sdi) {
-                            const game::BarterSide sd = static_cast<game::BarterSide>(sdi);
-                            const game::Inventory& inv = sdi == 0 ? pinv : tinv;
-                            const game::Equipped* invEq = sdi == 0 ? peq : teq;
-                            int at = 0;
-                            for (int i = 0; i < game::kInvSlots; ++i) {
-                                const std::uint16_t n =
-                                    game::barter_offered(bq.offer, sd, inv, invEq, i);
-                                if (n == 0 || at < 0 || at >= 200) continue;
-                                at += std::snprintf(lots[sdi] + at, sizeof lots[sdi] - at,
-                                                    "%s%s×%u", at ? ", " : "",
-                                                    game::item_name(inv.slots[i].item), n);
-                            }
-                        }
-                        const game::BarterPreview bpv = game::barter_preview(
-                            pinv, peq, tinv, teq, bq.offer, bq.terms, bq.credit);
-                        const game::BarterPreview done = game::barter_commit(
-                            pinv, peq, tinv, teq, bq.offer, bq.terms, bq.credit);
-                        char who[128];
-                        npc_title(pool, bq.theirId, who, sizeof who);
-                        std::fprintf(
-                            stderr,
-                            "[торг] t=%llu %s | взял: %s | дал: %s | взять %lld дать %lld, "
-                            "в счёт долга %lld из %lld | %s\n",
-                            static_cast<unsigned long long>(simTick), who,
-                            lots[1][0] ? lots[1] : "—", lots[0][0] ? lots[0] : "—",
-                            static_cast<long long>(done.takeCost),
-                            static_cast<long long>(done.givePay),
-                            static_cast<long long>(done.creditUsed),
-                            static_cast<long long>(bq.credit),
-                            done.ok                 ? "подписана"
-                            : !done.anyMarked       ? "отказ: весы пусты"
-                            : bpv.ok                ? "отказ: нет места в сумке"
-                                                    : "отказ: не хватает");
-                        if (done.ok) {
-                            const game::NpcHandle me =
-                                game::npc_ref_current(pool, *nrB)
-                                    ? game::npc_handle(nrB->id, nrB->gen)
-                                    : game::kInvalidHandle;
-                            game::desire_settle(g_desires, pool.handle(bq.theirId), me,
-                                                done.creditUsed);
-                            barterOffer = game::BarterOffer{};
-                            game::sync_armour(reg, pool, player);
-                            if (reg.valid(bq.partner)) game::sync_armour(reg, pool, bq.partner);
-                        } else if (bpv.ok) {
-                            std::snprintf(deedNote, sizeof deedNote,
-                                          "Сделка не прошла: нет места в сумке");
-                            deedNoteAt = simTick;
-                        }
-                    }
-                }
-                if (pendingRepairSlot >= 0) {
-                    const int rslot = pendingRepairSlot;
-                    const game::InteractId rstation = pendingRepairStation;
-                    pendingRepairSlot = -1;
-                    const auto* nrR = reg.valid(player)
-                                          ? reg.try_get<game::NpcRef>(player)
-                                          : nullptr;
-                    if (nrR != nullptr && pool.valid(nrR->id) && rslot < game::kInvSlots) {
-                        game::Inventory& pinv = pool.inventory(nrR->id);
-                        const game::RepairResult rr =
-                            game::craft_repair_item(crafting, pinv, rslot, rstation);
-                        char line[128];
-                        if (rr.ok) {
-                            std::snprintf(line, sizeof line,
-                                          "repair: %s %u -> %u (cost %u)",
-                                          game::item_name(pinv.slots[rslot].item),
-                                          rr.chargeBefore, rr.chargeMax, rr.costTotal);
-                            std::snprintf(deedNote, sizeof deedNote,
-                                          "Починено: %s (%u -> %u)",
-                                          game::item_name(pinv.slots[rslot].item),
-                                          rr.chargeBefore, rr.chargeMax);
-                        } else {
-                            std::snprintf(line, sizeof line, "repair: %s",
-                                          game::craft_fail_text(rr.fail));
-                            std::snprintf(deedNote, sizeof deedNote,
-                                          "Ремонт отклонён: %s",
-                                          game::craft_fail_text(rr.fail));
-                        }
-                        deedNoteAt = simTick;
-                        consoleLog.push_back(line);
-                        std::fprintf(stderr, "[крафт] %s\n", line);
-                        if (rr.ok) game::sync_armour(reg, pool, player);
-                    }
-                }
-                if (pendingTeller.depositAll || pendingTeller.withdraw) {
-                    const TellerUiRequest tq = pendingTeller;
-                    pendingTeller = TellerUiRequest{};
-                    const auto* nrT = reg.valid(player)
-                                          ? reg.try_get<game::NpcRef>(player)
-                                          : nullptr;
-                    if (nrT != nullptr && pool.valid(nrT->id)) {
-                        game::Inventory& binv = pool.inventory(nrT->id);
-                        std::int32_t& account = pool.account(nrT->id);
-                        if (tq.depositAll) {
-                            const std::int32_t in = game::teller_deposit_cash(binv, account);
-                            if (in > 0)
-                                std::snprintf(deedNote, sizeof deedNote,
-                                              "Принято на счёт: %d руб.", in);
-                            deedNoteAt = simTick;
-                        }
-                        if (tq.withdraw) {
-                            const std::int32_t out =
-                                game::teller_withdraw_cash(binv, account, tq.withdrawAmount);
-                            if (out > 0)
-                                std::snprintf(deedNote, sizeof deedNote,
-                                              "Выдано наличкой: %d руб.", out);
-                            else
-                                std::snprintf(deedNote, sizeof deedNote,
-                                              "Выдавать нечего либо некуда.");
-                            deedNoteAt = simTick;
-                        }
-                    }
-                }
+                giga::app::step_console_paint_and_carve(consoleState,
+                                                        consoleShellCtx);
+                giga::app::step_player_interact_and_ui_requests(
+                    consoleShellCtx);
                 std::int16_t preHp = 0, preMax = 0;
                 if (reg.valid(player))
                     game::entity_health(reg, pool, player, preHp, preMax);
@@ -4197,7 +2134,7 @@ int main(int argc, char** argv) {
                                          ap.poured,
                                          static_cast<unsigned>(pr.pourAtoms));
                         if (removed > 0) {
-                            carve_settle(pr.seed);
+                            giga::app::carve_settle(consoleShellCtx, pr.seed);
                             std::fprintf(stderr,
                                          "[carve] COMBAT removed=%d power=%u "
                                          "r=%.2f at (%.1f,%.1f,%.1f)\n",
@@ -4390,26 +2327,30 @@ int main(int argc, char** argv) {
                 }
                 if (!reg.valid(player) || !reg.all_of<Controller>(player)) {
                     ++playerDeaths;
+                    if (shotPath) {
+                        giga::app::shot_handle_early_player_death(
+                            shotState, shotPath, shotFrames, simTick,
+                            currentFloor, reg, stack, activeLayer, window,
+                            lastCamMat);
+                    }
                     if (reg.valid(player)) reg.remove<CameraTag>(player);
                     player = entt::null;
                     giga::app::crash_log_breadcrumb("run", "player_death");
                     soak_log("[soak] EVENT run-over: тело камеры погибло на слое %u, "
                              "%s (это НЕ краш)\n",
                              static_cast<unsigned>(activeLayer),
-                             shotPath ? "выход" : "экран RunOver");
-                    if (shotPath) {
-                        running = false;
-                    } else {
+                             shotPath ? "съёмка финального кадра" : "экран RunOver");
+                    if (!shotPath) {
                         nav.cancel();
-                        if (liftRide != LiftRide::Idle) {
+                        if (liftRide.phase != giga::app::LiftRide::Idle) {
                             while (nav.baking()) {
                                 nav.step(simTick);
                                 SDL_Delay(2);
                             }
                             (void)nav.take_prebuilt();
                             streamer.prebuild_cancel();
-                            liftRide = LiftRide::Idle;
-                            liftSwapLayer = kInvalidLayer;
+                            liftRide.phase = giga::app::LiftRide::Idle;
+                            liftRide.swapLayer = kInvalidLayer;
                             floorIo.clear_pending_restore();
                         }
                         samosborAutosaveWanted = false;
@@ -4419,7 +2360,7 @@ int main(int argc, char** argv) {
                         ds.floor = currentFloor;
                         ds.deepestFloor = ledger.deepestFloor;
                         ds.deepestBand = ledger.deepestBand;
-                        ds.accountRub = camera_account();
+                        ds.accountRub = giga::app::camera_account(reg, pool, player);
                         ds.kills = kills;
                         ds.playerDeaths = playerDeaths;
                         ds.containerTake = containerTake;
@@ -4490,11 +2431,15 @@ int main(int argc, char** argv) {
 
         hud.begin_frame();
         {
+            consoleShellCtx.activeLayer = activeLayer;
+            consoleShellCtx.currentFloor = currentFloor;
+            consoleShellCtx.simTick = simTick;
             struct UiDispatchCb {
-                decltype(refresh_console_ctx)& refreshConsole;
-                decltype(start_lift_ride)& startLift;
+                giga::app::ConsoleShellCtx& con;
+                giga::app::SaveBridgeCtx& save;
+                giga::app::LiftRideState& lift;
                 decltype(draw_settings_page)& drawSettings;
-            } uiCb{refresh_console_ctx, start_lift_ride, draw_settings_page};
+            } uiCb{consoleShellCtx, saveCtx, liftRide, draw_settings_page};
             giga::app::GameUiDispatchCtx uiCtx{
                 .reg = reg,
                 .pool = pool,
@@ -4567,7 +2512,7 @@ int main(int argc, char** argv) {
                 .consoleLog = consoleLog,
                 .consoleHistory = consoleHistory,
                 .consoleHistPos = consoleHistPos,
-                .bloknetToggle = s_bloknetToggle,
+                .bloknetToggle = consoleState.bloknetToggle,
                 .showBloknet = showBloknet,
                 .bloknetUi = bloknetUi,
                 .terminalTab = terminalTab,
@@ -4615,530 +2560,120 @@ int main(int argc, char** argv) {
                 .introBlink = introBlink,
                 .cbUser = &uiCb,
                 .refreshConsoleCtx =
-                    [](void* u) { static_cast<UiDispatchCb*>(u)->refreshConsole(); },
+                    [](void* u) {
+                        giga::app::refresh_console_ctx(
+                            static_cast<UiDispatchCb*>(u)->con);
+                    },
                 .startLiftRide =
                     [](void* u, int dst, int hub, bool deferFallback) -> bool {
-                        return static_cast<UiDispatchCb*>(u)->startLift(
-                            dst, hub, deferFallback);
+                        auto* cb = static_cast<UiDispatchCb*>(u);
+                        return giga::app::start_lift_ride(cb->save, cb->lift,
+                                                          dst, hub,
+                                                          deferFallback);
                     },
                 .drawSettingsPage =
                     [](void* u) { static_cast<UiDispatchCb*>(u)->drawSettings(); }};
             giga::app::draw_game_ui_dispatch(uiCtx);
         }
 
-        if (!doorDirty.empty()) {
-            geometry_changed(game::GeomWriter::Door, activeLayer, doorDirty,
-                             0xD00Du);
-            if (activeLayer != kInvalidLayer)
-                nav.sync_sound_doors(stack.layer(activeLayer), doors);
-            doorDirty.clear();
-        }
-        if (!doorDirtyBuilt.empty()) {
-            geometry_changed(game::GeomWriter::Door, doorDirtyBuiltLayer,
-                             doorDirtyBuilt, 0xD00Du);
-            if (doorDirtyBuiltLayer == activeLayer &&
-                activeLayer != kInvalidLayer)
-                nav.sync_sound_doors(stack.layer(activeLayer), doors);
-            doorDirtyBuilt.clear();
-        }
-
-        if (g_regrowWatch >= 2 && activeLayer != kInvalidLayer)
-            regrow_check(stack.layer(activeLayer), voxelMirror, "двери",
-                         simTick);
-
-        if (!antourageFalling.empty() && activeLayer != kInvalidLayer) {
-            game::antourage_detach_step(stack.layer(activeLayer),
-                                        antourageFalling, frameDt);
-        }
-        static std::vector<std::uint8_t> wireAliveFrame;
-        static std::vector<std::uint8_t> wirePinsFrame;
-        static std::vector<std::uint8_t> clothAliveFrame;
-        static std::vector<std::uint32_t> clothPinsFrame;
-        wireAliveFrame.clear();
-        wirePinsFrame.clear();
-        clothAliveFrame.clear();
-        clothPinsFrame.clear();
-        if (verletPass.ready() && activeLayer != kInvalidLayer &&
-            (verletPass.chain_count() > 0 || verletPass.sheet_count() > 0)) {
-            if (const game::AntourageBake* ab =
-                    streamer.antourage_at_layer(registry, activeLayer)) {
-                const World& wg = stack.layer(activeLayer);
-                if (verletPass.chain_count() > 0) {
-                    static game::FallClock wireFall;
-                    static int wireFallFloor = INT_MIN;
-                    static LayerId wireFallLayer = static_cast<LayerId>(~0u);
-                    if (wireClockReset || wireFallFloor != currentFloor ||
-                        wireFallLayer != activeLayer ||
-                        wireFall.left.size() != ab->wires.size()) {
-                        wireFall.clear();
-                        wireFallFloor = currentFloor;
-                        wireFallLayer = activeLayer;
-                        wireClockReset = false;
-                    }
-                    for (std::size_t wi = 0; wi < ab->wires.size(); ++wi) {
-                        const std::uint8_t m =
-                            game::wire_live_pins(wg, ab->wires[wi]);
-                        wirePinsFrame.push_back(m);
-                        wireAliveFrame.push_back(
-                            wireFall.step(wi, m != 0u, frameDt) ? 1u : 0u);
-                    }
-                }
-                if (verletPass.sheet_count() > 0) {
-                    // Cloth: same aliveness law, same clock.
-                    static game::FallClock clothFall;
-                    static int clothFallFloor = INT_MIN;
-                    static LayerId clothFallLayer = static_cast<LayerId>(~0u);
-                    if (clothClockReset || clothFallFloor != currentFloor ||
-                        clothFallLayer != activeLayer ||
-                        clothFall.left.size() != ab->cloths.size()) {
-                        clothFall.clear();
-                        clothFallFloor = currentFloor;
-                        clothFallLayer = activeLayer;
-                        clothClockReset = false;
-                    }
-                    for (std::size_t si = 0; si < ab->cloths.size(); ++si) {
-                        const std::uint32_t m =
-                            game::cloth_live_pins(wg, ab->cloths[si]);
-                        clothPinsFrame.push_back(m);
-                        clothAliveFrame.push_back(
-                            clothFall.step(si, m != 0u, frameDt) ? 1u : 0u);
-                    }
-                }
-            }
-        }
-
-        if (g_regrowWatch >= 2 && activeLayer != kInvalidLayer)
-            regrow_check(stack.layer(activeLayer), voxelMirror,
-                         "перед-рендером", simTick);
-        g_frameMark.simMs = std::chrono::duration<float, std::milli>(
-                                std::chrono::steady_clock::now() - g_frameT0)
-                                .count();
-        ++g_profSpans;  // см. объявление: сторож однокадровости разбора
-        if (renderer.deviceLost) {
-            giga::app::crash_log_write_fatal("VK_ERROR_DEVICE_LOST — устройство Vulkan потеряно");
-            running = false;
-        }
-        if (!shotPath && !renderer.deviceLost) {
-            if (materialTex.check_vram_governor(device, shell.sim_frozen()))
-                texMipSkipState = static_cast<int>(materialTex.mip_skip());
-        }
-        if (renderer.begin_frame_cmd(window)) {
-            VkCommandBuffer cmd = renderer.current_cmd();
-            // по модулю цикла: часы едут в сейв, а float за часы игры теряет миллисекунды и мерцание грубеет
-            float currentTimeSec =
-                static_cast<float>(simTick & (kCycleTicks - 1)) * kSimDt;
-
-            renderer.timer.pass_begin(cmd, gpu::GpuPass::LightGrid);
-            if (lightGrid.ready() && !skip_pass("lightgrid")) {
-                if (nav.take_light_swap() && nav.light_vis().valid()) {
-                    const auto ctSw = std::chrono::steady_clock::now();
-                    lightGrid.upload_baked_grid(
-                        nav.light_vis().cells.data(),
-                        nav.light_vis().cells.size(),
-                        static_cast<std::uint32_t>(nav.light_gen()));
-                    g_lightBridge.lightVisTableGen = nav.light_table_baked_tag();
-                    light_log("[slots] full light bake landed at gen %u — dead "
-                              "slots below it are now recyclable\n",
-                              g_lightBridge.lightVisTableGen);
-                    g_frameMark.lightSwapMs = carve_ms_since(ctSw);
-                    std::fprintf(stderr,
-                                 "[carve] light_swap upload %.2f ms (gen %llu)\n",
-                                 static_cast<double>(g_frameMark.lightSwapMs),
-                                 static_cast<unsigned long long>(nav.light_gen()));
-                }
-                {
-                    const std::vector<std::uint32_t>* patchCells = nullptr;
-                    if (nav.take_light_patch(&patchCells) &&
-                        nav.light_vis().valid()) {
-                        const auto ctPt = std::chrono::steady_clock::now();
-                        lightGrid.upload_baked_cells(
-                            nav.light_vis().cells.data(),
-                            nav.light_vis().cells.size(), patchCells->data(),
-                            patchCells->size(),
-                            static_cast<std::uint32_t>(nav.light_gen()));
-                        std::fprintf(
-                            stderr,
-                            "[carve] light_patch upload %zu cells %.2f ms "
-                            "(gen %llu)\n",
-                            patchCells->size(), carve_ms_since(ctPt),
-                            static_cast<unsigned long long>(nav.light_gen()));
-                    }
-                }
-                const auto ctLg = std::chrono::steady_clock::now();
-                g_lightBridge.collect_scene_lights(lightGrid, camMat.eye,
-                                                   currentTimeSec, reg,
-                                                   activeLayer);
-                {
-                    static const bool kPresenceDbg =
-                        std::getenv("GIGA_PRESENCE_DBG") != nullptr;
-                    static std::uint32_t presenceDbgFrame = 0;
-                    if (kPresenceDbg && (presenceDbgFrame++ % 120u) == 0u)
-                        giga::presence_report();
-                }
-                if (!shotPath)
-                    lightGrid.set_adaptive_shadow_budget(renderer.gpu_frame_ms());
-                lightGrid.update_and_dispatch(cmd);
-                if (g_carveT.carved) g_carveT.lgridMs = carve_ms_since(ctLg);
-            }
-            renderer.timer.pass_end(cmd, gpu::GpuPass::LightGrid);
-
-
-
-
-            {
-                const bool fallingActive = !antourageFalling.empty();
-                static bool fallingWasActive = false;
-                if (propPassNeedsRebuild) {
-                    const auto ctPs = std::chrono::steady_clock::now();
-                    particleBridge.merge_ecs_prop_meshes(
-                        reg, activeLayer, propPass,
-                        streamer.antourage_at_layer(registry, activeLayer),
-                        stack.layer(activeLayer), &dripEmitters,
-                        &antourageFalling);
-                    const float psMs = carve_ms_since(ctPs);
-                    g_carveT.propSkinMs += psMs;
-                    g_frameMark.propSkinMs += psMs;
-                } else if (fallingActive || fallingWasActive) {
-                    particleBridge.emit_prop_instances(propPass, &antourageFalling);
-                }
-                fallingWasActive = fallingActive;
-            }
-            const float cullFogEnd =
-                kWorldExtent * kFogEndFrac * samosbor_fog_scale(samosbor);
-            bodiesCollected = 0;
-            if (!skip_pass("bodies"))
-                bodiesCollected = gpu::collect_body_instances(
-                    reg, activeLayer, camMat.eye, cullFogEnd, propPass);
-            else
-                propPass.clear_dynamic();
-            static const bool noGpuCull = std::getenv("GIGA_NO_GPU_CULL") != nullptr;
-            renderer.timer.pass_begin(cmd, gpu::GpuPass::Cull);
-            if (!noGpuCull && cullPass.ready() && propPass.ready()) {
-                propPass.set_use_gpu_culling(true);
-                mat4 cullView = camMat.view;
-                if (stereoFrame) {
-                    const float back = gpu::stereo_cull_pullback(
-                        vrIpd, stereoCam.left.proj.m[0]);
-                    cullView = mat4_lookAt(camMat.eye - camMat.forward * back,
-                                           camMat.eye - camMat.forward * back +
-                                               camMat.forward,
-                                           worldUp);
-                }
-                const mat4 vp = mat4_mul(camMat.proj, cullView);
-                const uint32_t fIdx = renderer.currentFrame;
-                const float torusPeriod = kWorldExtent;
-                propPass.upload_instances(fIdx);
-                for (int r = 0; r < gpu::kMeshRangeCount; ++r) {
-                    uint32_t count = propPass.range_count(r);
-                    if (count == 0) continue;
-                    cullPass.record_cull(
-                        cmd, vp, camMat.eye, cullFogEnd, torusPeriod,
-                        propPass.instance_buffer(fIdx),
-                        propPass.range_offset_bytes(r), count,
-                        propPass.mesh(gpu::range_mesh(r)).lo,
-                        propPass.mesh(gpu::range_mesh(r)).hi,
-                        propPass.mesh(gpu::range_mesh(r)).indexCount, 0, 0, 0,
-                        propPass.culled_instance_buffer(fIdx),
-                        propPass.range_offset_bytes(r),
-                        propPass.indirect_cmd_buffer(r, fIdx));
-                }
-            } else if (propPass.ready()) {
-                propPass.set_use_gpu_culling(false);
-            }
-            renderer.timer.pass_end(cmd, gpu::GpuPass::Cull);
-
-            {
-                static std::vector<vec4> pushBodies;
-                pushBodies.clear();
-                for (auto e :
-                     reg.view<const Transform, const AABB, const Renderable>()) {
-                    if (reg.all_of<StaticPropTag>(e)) continue;
-                    const Transform& tr = reg.get<const Transform>(e);
-                    if (tr.layer != activeLayer) continue;
-                    pushBodies.push_back(
-                        vec4{tr.pos.x, tr.pos.y, tr.pos.z, 0.9f});
-                    if (pushBodies.size() >= gpu::kMaxPushBodies) {
-                        break;
-                    }
-                }
-                verletPass.upload_bodies(
-                    pushBodies.data(),
-                    static_cast<std::uint32_t>(pushBodies.size()));
-            }
-
-            renderer.timer.pass_begin(cmd, gpu::GpuPass::SimPhysics);
-            const float gpuSimDt = std::min(frameDt, 2.0f / 60.0f);
-            if (verletPass.ready() && activeLayer != kInvalidLayer &&
-                (verletPass.chain_count() > 0 || verletPass.sheet_count() > 0)) {
-                // Живость и часы посчитаны ДО скобки (сим не зависит от
-                // рендера) — здесь только запись в GPU-буферы.
-                if (verletPass.chain_count() > 0 && !wirePinsFrame.empty()) {
-                    const auto wireN =
-                        static_cast<std::uint32_t>(wirePinsFrame.size());
-                    verletPass.write_wire_alive(wireAliveFrame.data(), wireN);
-                    verletPass.write_wire_pins(wirePinsFrame.data(), wireN);
-                }
-                if (verletPass.sheet_count() > 0 && !clothPinsFrame.empty()) {
-                    const auto clothN =
-                        static_cast<std::uint32_t>(clothPinsFrame.size());
-                    verletPass.write_cloth_alive(clothAliveFrame.data(),
-                                                 clothN);
-                    verletPass.write_cloth_pins(clothPinsFrame.data(), clothN);
-                }
-            }
-
-            if (!stainDirty.empty()) {
-                geometry_changed(game::GeomWriter::Stain, activeLayer,
-                                 stainDirty, 0u);
-                stainDirty.clear();
-            }
-            if (!excretedCells.empty()) {
-                std::sort(excretedCells.begin(), excretedCells.end());
-                excretedCells.erase(
-                    std::unique(excretedCells.begin(), excretedCells.end()),
-                    excretedCells.end());
-                geometry_changed(game::GeomWriter::Excretion, activeLayer,
-                                 excretedCells, 0u);
-                excretedCells.clear();
-            }
-            const bool mirrorCurrent =
-                voxelMirror.holds(stack.layer(activeLayer));
-            if (mirrorCurrent)
-                mediumPass.drain_wakes(stack.layer(activeLayer), voxelMirror);
-            renderer.timer.pass_begin(cmd, gpu::GpuPass::VoxelFlush);
-            const auto ctVf = std::chrono::steady_clock::now();
-            if (mirrorCurrent)
-                voxelMirror.flush(cmd, renderer.currentFrame,
-                                  stack.layer(activeLayer));
-            g_carveT.flushMs = carve_ms_since(ctVf);
-            renderer.timer.pass_end(cmd, gpu::GpuPass::VoxelFlush);
-
-            renderer.timer.pass_begin(cmd, gpu::GpuPass::Medium);
-            if (mediumPass.ready() && !mirrorCurrent) {
-                // Материя за закрытыми створками стоит: подтики свопа не
-                // копятся в долг и не догоняются рывком после него.
-                mediumSubstepsDone = simTick / 4;
-            } else if (mediumPass.ready()) {
-                const std::uint64_t mediumTarget = simTick / 4;
-                std::uint64_t owed = mediumTarget > mediumSubstepsDone
-                                         ? mediumTarget - mediumSubstepsDone
-                                         : 0;
-                constexpr std::uint64_t kMediumMaxPerFrame = 8;
-                if (owed > kMediumMaxPerFrame) {
-                    std::fprintf(stderr,
-                                 "[medium] dropping %llu substeps after a "
-                                 "stall (cap %llu/frame)\n",
-                                 static_cast<unsigned long long>(
-                                     owed - kMediumMaxPerFrame),
-                                 static_cast<unsigned long long>(
-                                     kMediumMaxPerFrame));
-                    mediumSubstepsDone = mediumTarget - kMediumMaxPerFrame;
-                    owed = kMediumMaxPerFrame;
-                }
-                const CellStep md = regime_down(
-                    stack.layer(activeLayer).gravity().regime);
-                const auto ctMedR = std::chrono::steady_clock::now();
-                mediumPass.record_substeps(
-                    cmd, static_cast<std::uint32_t>(owed), md,
-                    mediumSubstepsDone, stack.layer(activeLayer),
-                    renderer.currentFrame, voxelMirror.flush_gen());
-                g_mediumRecMs = carve_ms_since(ctMedR);
-                mediumSubstepsDone += owed;
-                static std::uint64_t mediumLastLog = 0;
-                static const bool kMediumDbg =
-                    std::getenv("GIGA_MEDIUM_DBG") != nullptr;
-                if (kMediumDbg &&
-                    (mediumPass.live_count() > 0 || mediumPass.overflowed()) &&
-                    simTick - mediumLastLog >= 125) {
-                    mediumLastLog = simTick;
-                    std::fprintf(
-                        stderr,
-                        "[medium] live %u cells (active %u), %u quanta (%.0f l), woken %u, "
-                        "slept %u, lazy %u, listTot %u, fade %u, skip %u, substeps %llu | шов: "
-                        "ждал %u кадров, снимок до %u, стояло %llu | cpu ms: apply "
-                        "%.2f rec %.2f%s\n",
-                        mediumPass.live_count(), mediumPass.active_count(),
-                        mediumPass.live_quanta(),
-                        static_cast<double>(mediumPass.live_quanta()) * 15.6,
-                        mediumPass.woken_total(), mediumPass.slept_total(),
-                        mediumPass.lazy_total(), mediumPass.list_total(),
-                        mediumPass.fade_total(), mediumPass.stale_skips(),
-                        static_cast<unsigned long long>(mediumSubstepsDone),
-                        mediumPass.seam_wait_frames(),
-                        mediumPass.seam_snapshot_max(),
-                        static_cast<unsigned long long>(
-                            mediumPass.frozen_substeps_total()),
-                        static_cast<double>(g_mediumApplyMs),
-                        static_cast<double>(g_mediumRecMs),
-                        mediumPass.overflowed() ? " [WAKE CARRY]" : "");
-                }
-            }
-            renderer.timer.pass_end(cmd, gpu::GpuPass::Medium);
-
-            if (g_carveT.carved) {
-                const float compSum = g_carveT.sphereMs + g_carveT.lightMatMs +
-                                      g_carveT.mirrorMarkMs + g_carveT.diffMs +
-                                      g_carveT.patchMs +
-                                      g_carveT.partMs + g_carveT.anchorMs +
-                                      g_carveT.antrMs;
-                g_frameMark.carveMs = g_carveT.siteMs + g_carveT.propSkinMs +
-                                      g_carveT.lgridMs + g_carveT.flushMs;
-                std::fprintf(
-                    stderr,
-                    "[carve] total %.2f ms (%zu cells): light_mat %.2f, "
-                    "prop_skin %.2f, mirror_mark %.2f, "
-                    "mirror_flush %.2f, lgrid %.2f, sphere %.2f, diff %.2f, "
-                    "patch %.2f, anchor %.2f, antr %.2f, part %.2f, "
-                    "unmeasured %.2f\n",
-                    static_cast<double>(g_carveT.siteMs + g_carveT.propSkinMs +
-                                        g_carveT.lgridMs + g_carveT.flushMs),
-                    g_carveT.cells, static_cast<double>(g_carveT.lightMatMs),
-                    static_cast<double>(g_carveT.propSkinMs),
-                    static_cast<double>(g_carveT.mirrorMarkMs),
-                    static_cast<double>(g_carveT.flushMs),
-                    static_cast<double>(g_carveT.lgridMs),
-                    static_cast<double>(g_carveT.sphereMs),
-                    static_cast<double>(g_carveT.diffMs),
-                    static_cast<double>(g_carveT.patchMs),
-                    static_cast<double>(g_carveT.anchorMs),
-                    static_cast<double>(g_carveT.antrMs),
-                    static_cast<double>(g_carveT.partMs),
-                    static_cast<double>(g_carveT.siteMs - compSum));
-            }
-            g_carveT = CarveTiming{};
-
-            if (activeLayer != kInvalidLayer)
-                verletPass.record_sim(
-                    cmd, gpuSimDt,
-                    stack.layer(activeLayer).gravity().global);
-            renderer.timer.pass_end(cmd, gpu::GpuPass::SimPhysics);
-
-            gpu::CubePush push{};
-            push.viewProj = mat4_mul(camMat.proj, camMat.view);
-            push.camPos = vec4{camMat.eye.x, camMat.eye.y, camMat.eye.z, 0.0f};
-            const float fogScale = samosbor_fog_scale(samosbor);
-            const float samosborPulse = std::clamp((1.0f - fogScale) / (1.0f - kSamosborFogSqueeze), 0.0f, 1.0f);
-            push.fog = vec4{kWorldExtent * kFogStartFrac * fogScale * march_fog_mul(),
-                            kWorldExtent * kFogEndFrac * fogScale * march_fog_mul(),
-                            march_measure_mode(), 0.0f};
-            push.torus = vec4{kWorldExtent, kAoDirect, samosborPulse, currentTimeSec};
-
-            const std::uint32_t eyeCount =
-                stereoFrame ? static_cast<std::uint32_t>(gpu::kStereoEyes) : 1u;
-            const VkExtent2D frameExtent = renderer.swap().extent;
-            gpu::ScreenRect eyeRect[gpu::kStereoEyes];
-            gpu::CubePush eyePush[gpu::kStereoEyes];
-            for (std::uint32_t e = 0; e < eyeCount; ++e) {
-                eyeRect[e] = gpu::stereo_eye_rect(
-                    static_cast<int>(frameExtent.width),
-                    static_cast<int>(frameExtent.height), static_cast<int>(e),
-                    static_cast<int>(eyeCount));
-                eyePush[e] = push; // туман, торус, время — общие на кадр
-                if (eyeCount > 1) {
-                    const CameraMatrices& ec =
-                        e == 0 ? stereoCam.left : stereoCam.right;
-                    eyePush[e].viewProj = mat4_mul(ec.proj, ec.view);
-                    eyePush[e].camPos = vec4{ec.eye.x, ec.eye.y, ec.eye.z, 0.0f};
-                }
-            }
-            auto set_eye_viewport = [&](std::uint32_t e) {
-                if (eyeCount == 1) return;
-                const gpu::ScreenRect& r = eyeRect[e];
-                VkViewport vp{};
-                vp.x = static_cast<float>(r.x);
-                vp.y = static_cast<float>(r.y);
-                vp.width = static_cast<float>(r.w);
-                vp.height = static_cast<float>(r.h);
-                vp.minDepth = 0.0f;
-                vp.maxDepth = 1.0f;
-                vkCmdSetViewport(cmd, 0, 1, &vp);
-                VkRect2D sc{};
-                sc.offset = {r.x, r.y};
-                sc.extent = {static_cast<std::uint32_t>(r.w),
-                             static_cast<std::uint32_t>(r.h)};
-                vkCmdSetScissor(cmd, 0, 1, &sc);
-            };
-
-            renderer.timer.pass_begin(cmd, gpu::GpuPass::Light);
-            if (!skip_pass("world"))
-                raymarchPass.record_light(cmd, renderer.currentFrame, eyePush,
-                                          eyeRect, eyeCount,
-                                          lightGrid.descriptor_set(),
-                                          frameExtent);
-            renderer.timer.pass_end(cmd, gpu::GpuPass::Light);
-
-            renderer.timer.pass_begin(cmd, gpu::GpuPass::Raster);
-            renderer.begin_pass(0.0f, 0.0f, 0.0f);
-            std::uint64_t t0 = SDL_GetPerformanceCounter();
-            renderer.timer.pass_begin(cmd, gpu::GpuPass::World);
-            if (!skip_pass("world"))
-                for (std::uint32_t e = 0; e < eyeCount; ++e) {
-                    set_eye_viewport(e);
-                    raymarchPass.record(cmd, renderer.currentFrame, eyePush[e],
-                                        lightGrid.descriptor_set(), e);
-                }
-            renderer.timer.pass_end(cmd, gpu::GpuPass::World);
-            std::uint64_t t1 = SDL_GetPerformanceCounter();
-            // Draw the embodied population on the active layer (shared depth):
-            // the mesh pass's dynamic set, in its own GPU-timer bracket.
-            renderer.timer.pass_begin(cmd, gpu::GpuPass::Bodies);
-            if (!skip_pass("bodies")) {
-                for (std::uint32_t e = 0; e < eyeCount; ++e) {
-                    set_eye_viewport(e);
-                    propPass.record(cmd, renderer.currentFrame, eyePush[e],
-                                    gpu::MeshSet::Dynamic,
-                                    lightGrid.descriptor_set(),
-                                    voxelMirror.shadow_set(),
-                                    materialTex.body_atlas_set(),
-                                    materialTex.textured()
-                                        ? materialTex.texture_descriptor_set()
-                                        : VK_NULL_HANDLE);
-                }
-            }
-            renderer.timer.pass_end(cmd, gpu::GpuPass::Bodies);
-            // Props: GPU-instanced arbitrary-mesh pass, same depth buffer.
-            renderer.timer.pass_begin(cmd, gpu::GpuPass::Props);
-            if (propPass.ready() && !skip_pass("props"))
-                for (std::uint32_t e = 0; e < eyeCount; ++e) {
-                    set_eye_viewport(e);
-                    propPass.record(cmd, renderer.currentFrame, eyePush[e],
-                                    gpu::MeshSet::Static,
-                                    lightGrid.descriptor_set(),
-                                    voxelMirror.shadow_set(),
-                                    materialTex.body_atlas_set(),
-                                    materialTex.textured()
-                                        ? materialTex.texture_descriptor_set()
-                                        : VK_NULL_HANDLE);
-                }
-            renderer.timer.pass_end(cmd, gpu::GpuPass::Props);
-
-
-            renderer.timer.pass_begin(cmd, gpu::GpuPass::DrawPhysics);
-            if (!skip_pass("physdraw")) {
-            for (std::uint32_t e = 0; e < eyeCount; ++e) {
-            set_eye_viewport(e);
-            verletPass.record_draw_wires(cmd, eyePush[e], lightGrid.descriptor_set());
-            verletPass.record_draw_cloths(cmd, eyePush[e], lightGrid.descriptor_set());
-            // Particles LAST among world passes: alpha-blended sprites need
-            // every opaque depth already written.
-            verletPass.record_draw_shards(cmd, eyePush[e],
-                                          lightGrid.descriptor_set());
-            verletPass.record_draw_particles(cmd, eyePush[e],
-                                             lightGrid.descriptor_set());
-            }
-            }
-            renderer.timer.pass_end(cmd, gpu::GpuPass::DrawPhysics);
-
-
-            std::uint64_t t2 = SDL_GetPerformanceCounter();
-            cubeMs = static_cast<float>((t1 - t0) / freq * 1000.0);
-            bodyMs = static_cast<float>((t2 - t1) / freq * 1000.0);
-
-            renderer.begin_post_pass();
-            renderer.timer.pass_end(cmd, gpu::GpuPass::Raster);
-            renderer.timer.pass_begin(cmd, gpu::GpuPass::Hud);
-            hud.render(cmd);
-            renderer.timer.pass_end(cmd, gpu::GpuPass::Hud);
+        giga::app::RenderFrameCtx rfCtx{
+            .reg = reg,
+            .stack = stack,
+            .registry = registry,
+            .streamer = streamer,
+            .nav = nav,
+            .doors = doors,
+            .samosbor = samosbor,
+            .prof = g_prof,
+            .lightBridge = g_lightBridge,
+            .particleBridge = particleBridge,
+            .device = device,
+            .renderer = renderer,
+            .lightGrid = lightGrid,
+            .voxelMirror = voxelMirror,
+            .materialTex = materialTex,
+            .raymarchPass = raymarchPass,
+            .propPass = propPass,
+            .cullPass = cullPass,
+            .verletPass = verletPass,
+            .mediumPass = mediumPass,
+            .hud = hud,
+            .window = window,
+            .player = player,
+            .activeLayer = activeLayer,
+            .currentFloor = currentFloor,
+            .simTick = simTick,
+            .frameDt = frameDt,
+            .perfFreq = freq,
+            .camMat = camMat,
+            .stereoCam = stereoCam,
+            .worldUp = worldUp,
+            .stereoFrame = stereoFrame,
+            .simFrozen = shell.sim_frozen() || shotState.playerDiedEarly,
+            .vrIpd = vrIpd,
+            .aoDirect = kAoDirect,
+            .running = running,
+            .exitCode = exitCode,
+            .propPassNeedsRebuild = propPassNeedsRebuild,
+            .wireClockReset = wireClockReset,
+            .clothClockReset = clothClockReset,
+            .texMipSkipState = texMipSkipState,
+            .mediumSubstepsDone = mediumSubstepsDone,
+            .bodiesCollected = bodiesCollected,
+            .cubeMs = cubeMs,
+            .bodyMs = bodyMs,
+            .doorDirty = doorDirty,
+            .doorDirtyBuilt = doorDirtyBuilt,
+            .doorDirtyBuiltLayer = doorDirtyBuiltLayer,
+            .stainDirty = stainDirty,
+            .excretedCells = excretedCells,
+            .dripEmitters = dripEmitters,
+            .antourageFalling = antourageFalling,
+            .shotPath = shotPath,
+            .shotFrames = shotFrames,
+            .shotRide = shotRide,
+            .shotLift = shotLift,
+            .shotLiftWanted = shotLiftWanted,
+            .mirrorVerify = mirrorVerify,
+            .liftIdle = liftRide.phase == giga::app::LiftRide::Idle,
+            .cbUser = &frameCb,
+            .onGeomChanged =
+                [](void* u, game::GeomWriter w, LayerId l,
+                   const std::vector<std::uint32_t>& cells,
+                   std::uint32_t seed) -> std::uint32_t {
+                    return static_cast<FrameBridgeCb*>(u)->geom(w, l, cells,
+                                                                seed);
+                },
+            .syncSeam =
+                [](void* u, LayerId l, bool keep) {
+                    auto* cb = static_cast<FrameBridgeCb*>(u);
+                    giga::app::sync_seam(cb->save, l, keep);
+                },
+            .startLiftRide =
+                [](void* u, int dst, int hub) -> bool {
+                    auto* cb = static_cast<FrameBridgeCb*>(u);
+                    (void)giga::app::start_lift_ride(cb->save, cb->lift, dst,
+                                                     hub);
+                    return cb->lift.phase == giga::app::LiftRide::Prebuilding;
+                },
+            .doShotRide =
+                [](void* u) {
+                    auto* cb = static_cast<FrameBridgeCb*>(u);
+                    game::NpcId pid =
+                        cb->save.reg.valid(cb->save.player)
+                            ? cb->save.reg.get<game::NpcRef>(cb->save.player).id
+                            : game::kInvalidNpc;
+                    giga::app::leave_current_floor(cb->save, cb->lift,
+                                                   cb->save.activeLayer);
+                    const game::RideResult r = cb->save.streamer.travel(
+                        cb->save.stack, cb->save.registry, cb->save.reg,
+                        cb->save.pool, cb->save.player, cb->save.currentFloor,
+                        -1, game::kArrivalCoord, pid);
+                    (void)giga::app::arrive_after_ride(cb->save, cb->lift, r,
+                                                       -1);
+                }};
+        giga::app::render_frame_prep_physics(renderState, rfCtx);
+        if (giga::app::render_frame_record(renderState, rfCtx)) {
             {
                 static vec3 lastAudioPos{0.0f, 0.0f, 0.0f};
                 static float lastAudioYaw = 0.0f;
@@ -5170,102 +2705,24 @@ int main(int argc, char** argv) {
                     worldAudioLive ? &nav.sound_field() : nullptr, asubMat,
                     &agravity);
             }
-            renderer.end_frame(window);
-            g_frameMark.renderMs =
-                std::chrono::duration<float, std::milli>(
-                    std::chrono::steady_clock::now() - g_frameT0)
-                    .count() -
-                g_frameMark.simMs;
-
-            // --mirror-verify heartbeat: prove the incremental dirty path (not
-            // just the wholesale uploads) against the CPU truth, ~every 5 s.
-            if (mirrorVerify && (++mirrorFrame % 300u) == 0u &&
-                !voxelMirror.entry_upload_pending()) {
-                sync_seam(activeLayer, true);
-                voxelMirror.verify(stack.layer(activeLayer));
-                const MaskAuditStats ma =
-                    audit_mask_law(stack.layer(activeLayer));
-                std::fprintf(stderr,
-                             "[canon] этаж %d: рыхлых атомов %zu, из них без "
-                             "бита %zu (ОПЁРТЫХ %zu) | БИТОВ НАД НЕ-ТВЁРДЫМ "
-                             "%zu в %zu клетках | неподвижной материи без "
-                             "бита %zu\n",
-                             currentFloor, ma.loose, ma.loose_unlaid,
-                             ma.loose_unlaid_supported, ma.ghost_bits,
-                             ma.ghost_cells,
-                             ma.static_unmasked);
-            }
-
-            // Считаются только поданные кадры: пропуск свапчейна иначе тратил бы бюджет --shot до бейка нава
-            if (shotPath) {
-                ++shotFramesSeen;
-                if (shotLiftWanted && shotLiftLeg < 2 &&
-                    liftRide == LiftRide::Idle && nav.ready() &&
-                    shotFramesSeen % 420 == 0 && reg.valid(player)) {
-                    if (shotLiftLeg == 0) shotLiftHome = currentFloor;
-                    const int src = currentFloor;
-                    const int dst = (shotLiftLeg == 0) ? shotLift : shotLiftHome;
-                    if (dst == src) {
-                        ++shotLiftLeg;
-                    } else {
-                        auto& htr = reg.get<Transform>(player);
-                        const int hcx = wrap_macro(
-                            static_cast<int>(htr.pos.x / kCellSize));
-                        const int hcy = wrap_macro(
-                            static_cast<int>(htr.pos.y / kCellSize));
-                        int hub = game::fast_hub_near(hcx, hcy);
-                        if (hub < 0) hub = 0;
-                        std::uint8_t ccx = 0, ccy = 0;
-                        game::fast_hub_cell(hub, ccx, ccy);
-                        htr.pos.x = (static_cast<float>(ccx) + 0.5f) * kCellSize;
-                        htr.pos.y = (static_cast<float>(ccy) + 0.5f) * kCellSize;
-                        start_lift_ride(dst, hub);
-                        if (liftRide == LiftRide::Prebuilding) {
-                            std::fprintf(stderr,
-                                         "[lift-harness] нога %d: машина "
-                                         "%d -> %d (hub %d, кадр %d)\n",
-                                         shotLiftLeg, src, dst, hub,
-                                         shotFramesSeen);
-                        } else {
-                            std::fprintf(stderr,
-                                         "[lift-harness] нога %d: %d -> %d "
-                                         "МАШИНА НЕ ПОЕХАЛА (prebuild отказал, "
-                                         "синхронный фолбэк) — прогон браком\n",
-                                         shotLiftLeg, src, dst);
-                        }
-                        ++shotLiftLeg;
-                    }
-                }
-                if (shotRideDone < shotRide && shotFramesSeen % 420 == 0) {
-                    game::NpcId pid = reg.valid(player)
-                                          ? reg.get<game::NpcRef>(player).id
-                                          : game::kInvalidNpc;
-                    leave_current_floor(activeLayer);
-                    game::RideResult r = streamer.travel(
-                        stack, registry, reg, pool, player, currentFloor, -1,
-                        game::kArrivalCoord, pid);
-                    (void)arrive_after_ride(r, -1);
-                    ++shotRideDone;
-                }
-                if (shotFramesSeen == shotFrames) {
-                    gpu::capture_request(device, renderer, shotCap);
-                } else if (shotFramesSeen > shotFrames) {
-                    const bool ok =
-                        gpu::capture_save(device, renderer, shotCap, shotPath);
-                    std::fprintf(stderr, "shot: %s -> %s (floor %d, %d frames)\n",
-                                 ok ? "saved" : "FAILED", shotPath, currentFloor,
-                                 shotFramesSeen);
-                    giga::app::telemetry_shot_pre_action_report(
-                        g_prof, renderer, reg, player, input, currentFloor,
-                        vrMode, audioSys.is_device_open());
-                    giga::app::telemetry_shot_post_action_report(
-                        renderer, propPass, bodiesCollected);
-                    running = false;
-                }
+            if (giga::app::render_frame_present_and_shot(renderState, shotState,
+                                                         rfCtx)) {
+                giga::app::telemetry_shot_pre_action_report(
+                    g_prof, renderer, reg, player, input, currentFloor, vrMode,
+                    audioSys.is_device_open());
+                giga::app::telemetry_shot_post_action_report(
+                    renderer, propPass, bodiesCollected);
+                running = false;
             }
         }
     }
 
+    saveCtx.cbUser = &audioSys;
+    saveCtx.stopSpatialAudio = stop_audio_only;
+    saveCtx.onGeomChanged = nullptr;
+
+    giga::app::shot_verify_on_exit(shotState, shotPath, shotFrames, device,
+                                   renderer, exitCode);
     giga::app::telemetry_report_geom_exit(g_prof);
     mask_churn_report(g_maskChurnFloor);
     gpu::write_device_report(device, "на выходе");
@@ -5281,11 +2738,12 @@ int main(int argc, char** argv) {
     if (!autoStand && !shotPath &&
         (shell.screen == AppScreen::Playing ||
          shell.screen == AppScreen::Pause) &&
-        liftRide == LiftRide::Idle && reg.valid(player) &&
+        liftRide.phase == giga::app::LiftRide::Idle && reg.valid(player) &&
         reg.all_of<Controller>(player)) {
-        (void)save_run_now(giga::app::AutosaveReason::CleanExit);
+        (void)giga::app::save_run_now(saveCtx, liftRide,
+                                      giga::app::AutosaveReason::CleanExit);
     }
-    land_armed_autosave();
+    giga::app::land_armed_autosave(saveCtx, liftRide);
     (void)floorIo.flush_floor_write();
     floorIo.flush_light_vis_store();
 
@@ -5304,5 +2762,5 @@ int main(int argc, char** argv) {
     audioSys.shutdown();
     SDL_DestroyWindow(window);
     SDL_Quit();
-    return 0;
+    return exitCode;
 }
