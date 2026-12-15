@@ -130,8 +130,6 @@ struct ConsoleShellCtx {
     bool& showConsole;
     bool& consoleFocus;
     bool& showBloknet;
-    bool& vrMode;
-    float vrIpd = 0.064f;
 
     bool& attackHeld;
     bool& rmbHeld;
@@ -176,7 +174,6 @@ struct ConsoleShellCtx {
 
     void* cbUser = nullptr;
     void (*saveBinds)(void*) = nullptr;
-    void (*saveUiCfg)(void*) = nullptr;
     void (*syncSeam)(void*, LayerId, bool) = nullptr;
     std::uint32_t (*onGeomChanged)(void*, game::GeomWriter, LayerId,
                                    const std::vector<std::uint32_t>&,

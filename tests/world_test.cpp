@@ -359,7 +359,7 @@ static void test_rigid_ball_settles_and_sleeps() {
     reg.emplace<Transform>(e, tr);
     reg.emplace<Velocity>(e, Velocity{vec3{1.0f, 0.0f, 0.0f}});
 
-    // Те же выводы, что у spawn_ball: сталь, сфера.
+    // Сталь 7800 кг/м³, сфера r = 0.35 м: масса — объём × плотность.
     RigidBody rb;
     rb.radius = 0.35f;
     const float mass = 7800.0f * (4.0f / 3.0f) * 3.14159265f *
@@ -411,7 +411,7 @@ static void test_rigid_box_lies_flat() {
     reg.emplace<Transform>(e, tr);
     reg.emplace<Velocity>(e, Velocity{vec3{1.5f, 0.0f, 0.0f}});
 
-    // Дерево (паркет 700 кг/м³), ящик 1.1×1.1×0.9 — как spawn_box.
+    // Дерево (паркет 700 кг/м³), ящик 1.1×1.1×0.9: масса — объём × плотность.
     const vec3 half{0.55f, 0.55f, 0.45f};
     const float dx = 1.1f, dy = 1.1f, dz = 0.9f;
     const float mass = 700.0f * dx * dy * dz;

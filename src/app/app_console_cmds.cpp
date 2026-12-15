@@ -419,15 +419,6 @@ void step_exec_and_console_requests(ConsoleShellCtx& ctx) {
                                ctx.shell.window == UiWindow::None &&
                                !ctx.showConsole);
     }
-    if (has(ConsoleRequest::Stereo3d)) {
-        ctx.vrMode = !ctx.vrMode;
-        if (ctx.saveUiCfg) ctx.saveUiCfg(ctx.cbUser);
-        std::fprintf(stderr,
-                     "[3d] Side-by-Side %s (IPD %.3f м). Это НЕ VR: "
-                     "трекинга головы нет.\n",
-                     ctx.vrMode ? "включено" : "выключено",
-                     static_cast<double>(ctx.vrIpd));
-    }
     if (has(ConsoleRequest::Fly) && ctx.shell.playing())
         ctx.input.queue_fly_toggle();
     if (has(ConsoleRequest::Relief)) ctx.reliefWanted = true;

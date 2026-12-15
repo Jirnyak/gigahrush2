@@ -33,14 +33,12 @@ enum class ConsoleRequest : std::uint32_t {
     Save,
     Load,
     Relief,
-    Door,
     Interact,
     Throw,
     Elevator,
     Craft,
     Journal,
     Inventory,
-    Stereo3d,
     Count
 };
 

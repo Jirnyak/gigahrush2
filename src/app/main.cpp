@@ -1089,8 +1089,6 @@ int main(int argc, char** argv) {
         .showConsole = showConsole,
         .consoleFocus = consoleFocus,
         .showBloknet = showBloknet,
-        .vrMode = vrMode,
-        .vrIpd = vrIpd,
         .attackHeld = attackHeld,
         .rmbHeld = rmbHeld,
         .reliefWanted = reliefWanted,
@@ -1233,9 +1231,7 @@ int main(int argc, char** argv) {
             giga::app::LiftRideState& lift;
             decltype(geometry_changed)& geom;
             decltype(save_binds)& saveBinds;
-            decltype(save_ui_cfg)& saveUiCfg;
-        } frameCb{audioSys, saveCtx, liftRide, geometry_changed, save_binds,
-                  save_ui_cfg};
+        } frameCb{audioSys, saveCtx, liftRide, geometry_changed, save_binds};
         saveCtx.cbUser = &frameCb;
         saveCtx.stopSpatialAudio = [](void* u) {
             static_cast<FrameBridgeCb*>(u)->audio.stop_spatial();
@@ -1338,13 +1334,9 @@ int main(int argc, char** argv) {
         consoleShellCtx.currentFloor = currentFloor;
         consoleShellCtx.simTick = simTick;
         consoleShellCtx.shotFramesSeen = shotState.framesSeen;
-        consoleShellCtx.vrIpd = vrIpd;
         consoleShellCtx.cbUser = &frameCb;
         consoleShellCtx.saveBinds = [](void* u) {
             static_cast<FrameBridgeCb*>(u)->saveBinds();
-        };
-        consoleShellCtx.saveUiCfg = [](void* u) {
-            static_cast<FrameBridgeCb*>(u)->saveUiCfg();
         };
         consoleShellCtx.syncSeam = [](void* u, LayerId l, bool keep) {
             auto* cb = static_cast<FrameBridgeCb*>(u);

@@ -223,19 +223,23 @@ bool cmd_spawn(ConsoleContext& ctx, int argc, const char* const* argv,
     if (count < 1) count = 1;
     if (count > 64) count = 64; // one command must not detonate the frame
     const auto& tr = ctx.ecs->get<Transform>(ctx.player);
-    const int cx = static_cast<int>(tr.pos.x / kCellSize);
-    const int cy = static_cast<int>(tr.pos.y / kCellSize);
-    const int cz = static_cast<int>(tr.pos.z / kCellSize); // the caller's storey
+    const GravityFrame gf = ctx.stack != nullptr && ctx.stack->valid(tr.layer)
+                                ? steer_frame_of(&ctx.stack->layer(tr.layer).gravity())
+                                : GravityFrame{};
+    const int at[3] = {static_cast<int>(tr.pos.x / kCellSize),
+                       static_cast<int>(tr.pos.y / kCellSize),
+                       static_cast<int>(tr.pos.z / kCellSize)};
     const std::uint8_t level =
         static_cast<std::uint8_t>(floor_mob_tier(ctx.currentFloor));
     std::uint32_t spawned = 0;
     for (long i = 0; i < count; ++i) {
         // Ring the player at 2..3 cells so a crowd does not stack in one column.
-        const int dx = 2 + static_cast<int>(i % 2);
-        const int dy = static_cast<int>(i % 5) - 2;
+        int c[3] = {at[0], at[1], at[2]};
+        c[gf.tanA] += 2 + static_cast<int>(i % 2);
+        c[gf.tanB] += static_cast<int>(i % 5) - 2;
         const Entity e = spawn_mob_at(
-            *ctx.ecs, tr.layer, kind, level, wrap_macro(cx + dx),
-            wrap_macro(cy + dy), wrap_macro(cz),
+            *ctx.ecs, tr.layer, kind, level, wrap_macro(c[0]),
+            wrap_macro(c[1]), wrap_macro(c[2]),
             static_cast<std::uint32_t>(i) * 0x9e3779b9u + 1u, ctx.tick);
         if (e != entt::null) ++spawned;
     }
@@ -360,7 +364,6 @@ constexpr RequestRow kRequestRows[] = {
     {"save", "save the run", ConsoleRequest::Save},
     {"load", "load the saved run", ConsoleRequest::Load},
     {"relief", "relieve bladder and bowel here (a deed, takes time)", ConsoleRequest::Relief},
-    {"door", "work the nearest door", ConsoleRequest::Door},
     {"interact", "take the offered job / use what is in front",
      ConsoleRequest::Interact},
     {"grenade", "pull the pin on the best grenade carried", ConsoleRequest::Throw},
@@ -369,8 +372,6 @@ constexpr RequestRow kRequestRows[] = {
     {"craft", "toggle the crafting window", ConsoleRequest::Craft},
     {"journal", "toggle the desire journal", ConsoleRequest::Journal},
     {"inventory", "toggle the inventory grid", ConsoleRequest::Inventory},
-    {"sbs", "toggle Side-by-Side 3D (two images, NO head tracking)",
-     ConsoleRequest::Stereo3d},
 };
 
 bool cmd_attr(ConsoleContext& ctx, int argc, const char* const* argv,
@@ -639,129 +640,6 @@ bool cmd_sphere(ConsoleContext& ctx, int argc, const char* const* argv,
     if (out && cap)
         std::snprintf(out, cap, "sphere: %s r=%.2f m — next tick", argv[1],
                       radius);
-    return true;
-}
-
-bool cmd_spawn_ball(ConsoleContext& ctx, int argc, const char* const* argv,
-                    char* out, std::size_t cap) {
-    if (!ctx.ecs || ctx.player == entt::null || !ctx.ecs->valid(ctx.player)) {
-        if (out && cap) put(out, cap, "spawn_ball: player or ecs missing");
-        return false;
-    }
-    const auto* tr = ctx.ecs->try_get<Transform>(ctx.player);
-    if (!tr) {
-        if (out && cap) put(out, cap, "spawn_ball: player has no transform");
-        return false;
-    }
-    float radius = 0.35f;
-    if (argc >= 2) {
-        radius = std::clamp(static_cast<float>(std::atof(argv[1])),
-                            kVoxelSize * 0.5f, 1.0f);
-    }
-    float density = kMatDensity[material_row("pipe_metal")];
-    if (argc >= 3) {
-        density = std::clamp(static_cast<float>(std::atof(argv[2])),
-                             10.0f, 20000.0f);
-    }
-    // 2 m ahead of look yaw (Z-up), +0.8 m up so it drops into view clear of
-    // the player's own AABB instead of embedding in a wall at the feet.
-    vec3 offset{2.0f, 0.0f, 0.8f};
-    vec3 fwd{1.0f, 0.0f, 0.0f};
-    if (const auto* cam = ctx.ecs->try_get<Controller>(ctx.player)) {
-        const float c = std::cos(cam->yaw);
-        const float s = std::sin(cam->yaw);
-        offset = vec3{c * 2.0f, s * 2.0f, 0.8f};
-        fwd = vec3{c, s, 0.0f};
-    }
-    const vec3 spawnPos = tr->pos + offset;
-
-    // Вывод из материала: масса из плотности и объёма; e/μ — общие шкалы
-    // от твёрдости ([sim/rigid.h]); сборка — общий rigid_attach_sphere.
-    const float mass =
-        density * (4.0f / 3.0f) * 3.14159265f * radius * radius * radius;
-    const float hardness =
-        static_cast<float>(kMatHardness[material_row("pipe_metal")]);           // 180
-
-    Entity ball = ctx.ecs->create();
-    ctx.ecs->emplace<Transform>(ball, Transform{spawnPos, tr->layer});
-    // AABB — рендер-габарит (сборщик тел рисует сферу, вписанную в него).
-    ctx.ecs->emplace<AABB>(ball, AABB{vec3{radius, radius, radius}});
-    ctx.ecs->emplace<Velocity>(ball, Velocity{fwd * 6.0f});
-    ctx.ecs->emplace<Renderable>(ball, Renderable{vec3{0.95f, 0.15f, 0.10f}});
-    // Body collector / physics free-body filter ([jirnyak.md] section 18).
-    ctx.ecs->emplace<DynamicBodyTag>(ball);
-    rigid_attach_sphere(*ctx.ecs, ball, radius, mass,
-                        restitution_from_hardness(hardness),
-                        friction_from_hardness(hardness));
-
-    if (out && cap)
-        std::snprintf(out, cap,
-                      "spawn_ball: r=%.2f m, %.0f kg at (%.1f, %.1f, %.1f) L%u",
-                      static_cast<double>(radius), static_cast<double>(mass),
-                      static_cast<double>(spawnPos.x),
-                      static_cast<double>(spawnPos.y),
-                      static_cast<double>(spawnPos.z),
-                      static_cast<std::uint32_t>(tr->layer));
-    return true;
-}
-
-bool cmd_spawn_box(ConsoleContext& ctx, int argc, const char* const* argv,
-                   char* out, std::size_t cap) {
-    if (!ctx.ecs || ctx.player == entt::null || !ctx.ecs->valid(ctx.player)) {
-        if (out && cap) put(out, cap, "spawn_box: player or ecs missing");
-        return false;
-    }
-    const auto* tr = ctx.ecs->try_get<Transform>(ctx.player);
-    if (!tr) {
-        if (out && cap) put(out, cap, "spawn_box: player has no transform");
-        return false;
-    }
-    vec3 half{0.55f, 0.55f, 0.45f};
-    if (argc >= 4) {
-        half.x = std::clamp(static_cast<float>(std::atof(argv[1])),
-                            kVoxelSize, 1.5f);
-        half.y = std::clamp(static_cast<float>(std::atof(argv[2])),
-                            kVoxelSize, 1.5f);
-        half.z = std::clamp(static_cast<float>(std::atof(argv[3])),
-                            kVoxelSize, 1.5f);
-    }
-    vec3 offset{2.0f, 0.0f, 0.8f};
-    vec3 fwd{1.0f, 0.0f, 0.0f};
-    if (const auto* cam = ctx.ecs->try_get<Controller>(ctx.player)) {
-        const float c = std::cos(cam->yaw);
-        const float s = std::sin(cam->yaw);
-        offset = vec3{c * 2.0f, s * 2.0f, 0.8f};
-        fwd = vec3{c, s, 0.0f};
-    }
-    const vec3 spawnPos = tr->pos + offset;
-
-    const float density = kMatDensity[material_row("parquet")]; // 700 кг/м³, дерево
-    const float dx = half.x * 2.0f, dy = half.y * 2.0f, dz = half.z * 2.0f;
-    const float mass = density * dx * dy * dz;
-    const float hardness = static_cast<float>(kMatHardness[material_row("parquet")]);
-
-    Entity box = ctx.ecs->create();
-    ctx.ecs->emplace<Transform>(box, Transform{spawnPos, tr->layer});
-    // AABB = авторский бокс: сборщик тел рисует ровно форму (с кватернионом).
-    ctx.ecs->emplace<AABB>(box, AABB{half});
-    // Бросок с подкруткой: кувырок виден с первого спавна.
-    ctx.ecs->emplace<Velocity>(box, Velocity{fwd * 5.0f});
-    ctx.ecs->emplace<Renderable>(box, Renderable{vec3{0.75f, 0.55f, 0.20f}});
-    ctx.ecs->emplace<DynamicBodyTag>(box);
-    rigid_attach_box(*ctx.ecs, box, half, mass,
-                     restitution_from_hardness(hardness),
-                     friction_from_hardness(hardness));
-    ctx.ecs->get<RigidBody>(box).w =
-        vec3{fwd.y * 4.0f, -fwd.x * 4.0f, 0.0f}; // кувырок вперёд
-
-    if (out && cap)
-        std::snprintf(out, cap,
-                      "spawn_box: %.2fx%.2fx%.2f m, %.0f kg, %u spheres L%u",
-                      static_cast<double>(dx), static_cast<double>(dy),
-                      static_cast<double>(dz), static_cast<double>(mass),
-                      static_cast<std::uint32_t>(
-                          ctx.ecs->get<ContactForm>(box).count),
-                      static_cast<std::uint32_t>(tr->layer));
     return true;
 }
 
@@ -2344,12 +2222,6 @@ bool console_register_defaults(Console& con) {
     ok &= con.add({"sphere", "sphere <material> [radius_m]",
                    "spawn a sphere of any materials.csv row ahead of the camera",
                    cmd_sphere, complete_mat_name});
-    ok &= con.add({"spawn_ball", "spawn_ball [radius_m] [density]",
-                   "spawn a rigid-core test ball (default steel, 100=hollow)",
-                   cmd_spawn_ball, nullptr});
-    ok &= con.add({"spawn_box", "spawn_box [hx hy hz]",
-                   "spawn a tumbling rigid-core box (contact spheres)",
-                   cmd_spawn_box, nullptr});
     ok &= con.add({"spawn_chain", "spawn_chain [n] [free|rod]",
                    "spawn rope-linked balls; anchored overhead by default",
                    cmd_spawn_chain, nullptr});
@@ -2392,9 +2264,6 @@ bool console_register_defaults(Console& con) {
     ok &= con.add({"unequip", "unequip <lmb|rmb|<body part>>",
                    "clear an equip decision back to fists/none",
                    cmd_unequip, nullptr});
-    ok &= con.add({"spawn_test_ball", "spawn_test_ball",
-                   "alias for spawn_ball",
-                   cmd_spawn_ball, nullptr});
     // Every request row shares one handler — argv[0] selects the bit.
     for (const RequestRow& row : kRequestRows)
         ok &= con.add({row.name, row.name, row.help, cmd_request, nullptr});
@@ -2436,9 +2305,6 @@ bool console_register_defaults(Console& con) {
                    cmd_lift_time, complete_lift_time});
     ok &= con.add({"materials", "materials [name|id|filter]",
                    "inspect data/materials.csv summary and material properties",
-                   cmd_materials, complete_materials});
-    ok &= con.add({"textures", "textures [name|id|filter]",
-                   "alias of materials (inspect material/texture rows)",
                    cmd_materials, complete_materials});
     return ok;
 }

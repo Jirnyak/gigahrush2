@@ -35,4 +35,5 @@ data/verbs.csv              core
 data/actions.csv            core
 data/particles.csv          core
 data/craft_axes.csv         core
+data/poses.csv              core
 assets/                     open

@@ -391,9 +391,12 @@ each one**. Correctness first; speed is a side effect of not backtracking.
   производное генератора, неизвестное имя — отказ генерации. Прецедент: числовой
   `props.csv:mat_id` после сноса строк `materials.csv` 2026-09-23 молча сделал
   гранату асфальтовой, а лампы — стальной дверью.
-- **The player is not special.** It is simply the entity that currently holds a
-  `CameraTag` + `Controller`. Never hardcode a player singleton; systems operate
-  on whatever entity owns the components.
+- **The player is not special.** It is simply the body whose brain is the input
+  pult (`Controller`). The view is a separate `Camera` entity on an `Anchor` (a
+  node of any body or prop, or no anchor at all — free); bodies do not know
+  whether a camera hangs on them (`CameraTag` was removed 2026-12-15, Б25 Я2).
+  Never hardcode a player singleton; systems operate on whatever entity owns the
+  components.
 - **`LayerId` (storage slot) ≠ floor number (logical label).** The array slot an
   entity references and the in-game floor number are different concepts; the
   floor number is a mutable label the macro-system assigns and may reshuffle at

@@ -149,14 +149,21 @@ Tab дополняет имена строк у `prop`, `crate`, `give`, `drop`,
    −343 строки), объявления `shotAction`/`shotActionConsumed` и разбор флага `--action` в
    `app_cli`. `GIGA_ACTIONS_CEILING 0`: любое упоминание `shotAction` или `"--action"` в `src/` —
    красный. **П.1 закрыт.**
-2. **Снос хардкода:** `spawn_ball`, `spawn_box`, `spawn_test_ball` (замена — строки
+2. ✓ **2026-12-15 (Ш1, слово владельца того же дня):** сняты `spawn_ball`, `spawn_box`,
+   `spawn_test_ball`, мёртвая `door` (бит `ConsoleRequest::Door`), алиас `textures`, легаси
+   `sbs` (бит `Stereo3d`; стерео осталось тумблером настроек и `--vr`/`--sbs`); `spawn` кладёт
+   кольцо в плоскости ходьбы кадра тяжести. Замена — строки `props.csv` `wood_ball` (дерево,
+   36 кг) и `heavy_box` (дерево, 165 кг) через `prop <id>`; `steel_ball` была. `spawn_chain` и
+   `cut_link` — до Я5 (цепь — форма пропа с якорем к миру; владелец: «главное не забыть»).
+   `god`/`noclip` — чит-компонентами до слов словаря (В1 «входящий урон», операция «фаза»).
+   Было: **Снос хардкода:** `spawn_ball`, `spawn_box`, `spawn_test_ball` (замена — строки
    `props.csv` с `fall_mode=RagdollRoll`; форма `Sphere` в `render/prop_mesh.h` есть, строки
    нет), `spawn_chain`, `cut_link` (дубль `link_detach`); `tests/world_test.cpp` повторяет
    их числа копиями. Мёртвая `door` (бит `ConsoleRequest::Door` никто не читает).
 3. **`prop` вешает и свет** по имени строки `lights.csv` (сегодня только интерактор) —
    с заявкой на пересборку света.
-4. **Изотропия:** `spawn` и `spawn_chain` считают гравитацию по −Z; `prop`/`crate` уже
-   берут кадр гравитации слоя.
+4. **Изотропия:** ~~`spawn`~~ (✓ 2026-12-15) и `spawn_chain` считают гравитацию по −Z;
+   `prop`/`crate` уже берут кадр гравитации слоя.
 5. **Ложь подсказок:** строка помощи HUD («L лифт», «/ride»), ~~usage `equip`/`unequip`~~ (**закрыто**, `console.cpp:2227-2232`),
    `give` считает строки с 1, `prop` — с 0; ~~бинд `fly` со scancode 0~~ (**закрыто**: `find_scancode(0)`/`conflicts()` больше не срабатывают на `SDL_SCANCODE_UNKNOWN`, `keybind.cpp:26,42`).
 6. **Скрытые сценарии на переменных окружения** `GIGA_POUR`, `GIGA_CARVE_PROBE` — в

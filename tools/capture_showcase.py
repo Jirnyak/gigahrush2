@@ -81,7 +81,6 @@ KNOWN_CONSOLE_VERBS = frozenset({
     "net",
     "lift_time",
     "materials",
-    "textures",
     "spawn",
     "sphere",
     "carve",

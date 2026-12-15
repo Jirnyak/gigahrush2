@@ -117,3 +117,5 @@ sign_infirmary_quarantine,Табличка КАРАНТИН САНЧАСТЬ,Mod
 sign_boiler_steam,Табличка КОТЕЛЬНАЯ ПАР,Model,SimpleFall,tin,4500,,,,,
 sign_biohazard,Табличка УБОЙНЫЙ ЦЕХ,Model,SimpleFall,tin,4500,,,,,
 sign_metro_shelter,Табличка СТАНЦИЯ МЕТРО,Model,SimpleFall,tin,4500,,,,,
+wood_ball,Деревянный шар,Sphere,RagdollRoll,wood,36000,0.5,0.5,0.5,,
+heavy_box,Тяжёлый короб,Box,RagdollRoll,wood,165000,1.0,0.6,0.5,,

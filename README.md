@@ -56,7 +56,7 @@
 +-------------------------------------------------------------------------+
 |  SYMMETRICAL ENTITY & BODY-CENTRIC PARADIGM                             |
 |  - "Nothing waits for the player" — NPCs & player share the same laws   |
-|  - CameraTag = pure view anchor {fovY, eyeOffset}; Controller = 1 brain |
+|  - Camera = own entity on an Anchor (or free); Controller = 1 brain     |
 |  - Symmetrical ballistics, SoundField dB/bands, body-segment equipment  |
 +-------------------------------------------------------------------------+
 ```
@@ -76,7 +76,7 @@
 - **StandField & ZoneNav Re-Bake:** Asynchronous `RebakeScheduler` updates voxel mirrors, light visibility, `SoundField` room tails (`absorb_e3`), `StandField`, and `ZoneNav::stand` after geometry/furniture pinning and destruction.
 
 ### 4. Symmetrical Entity & Camera Anchor Paradigm
-- **Camera Is Pure View, Not a Special Body (`R17`):** `CameraTag` (`{fovY, eyeOffset}` in [src/ecs/components.h](src/ecs/components.h)) is a view anchor on a body (the camera as its own entity — head anchor or free — is R17 steps 5/6a, not built yet). Physics, combat, sound hearing, needs, and movement treat the player body identically to any NPC; `Controller` submits `Steer` velocity requests just like AI brains.
+- **Camera Is Pure View, Not a Special Body (`R17`):** the camera is its own entity — `Camera{fovY}` + `Transform` + `Anchor` ([src/ecs/components.h](src/ecs/components.h), [src/sim/camera.h](src/sim/camera.h)); the shell seats it on the head node of the body with the input pult, and after death it rides the corpse's head (Б25 Я2, 2026-12-15; `CameraTag` removed). Free flight without an anchor is R17 step 5, not built yet. Physics, combat, sound hearing, needs, and movement treat the player body identically to any NPC; `Controller` submits `Steer` velocity requests just like AI brains.
 
 ### 5. RPG & 8-Attribute System ($2^3$ Power-of-Two Storage)
 - **Baseline (Level 0):** 8 attribute points, 1 perk point. Base HP = 100, Base Psi = 100 (`kBaseHp`/`kBasePsi`, [src/game/rpg.h](src/game/rpg.h) — the pool is symmetric with HP).
