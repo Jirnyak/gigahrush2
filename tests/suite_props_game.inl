@@ -34,6 +34,13 @@
 
 namespace {
 
+static const game::NpcPool& pose_no_records() {
+    static game::NpcPool pool;
+    static const bool ready = (pool.init(), true);
+    (void)ready;
+    return pool;
+}
+
 static bool is_lamp_row(game::PropId id) {
     return id == game::PropId::BareBulb || id == game::PropId::FloodLamp ||
            id == game::PropId::PadicStairBulb || id == game::PropId::StreetLamp;
@@ -382,7 +389,7 @@ static void test_living_body_poses_in_parts() {
         reg.emplace<game::BodyPlan>(viewer);
         reg.emplace<CameraTag>(viewer);
 
-        const game::BodyPoseTick t = game::body_parts_step(reg, stack, g);
+        const game::BodyPoseTick t = game::body_parts_step(reg, pose_no_records(), stack, g);
         CHECK(t.posed == 2u);
         CHECK(reg.all_of<BodyParts>(viewer));
         const BodyParts* bp = reg.try_get<BodyParts>(body);
@@ -423,7 +430,7 @@ static void test_living_body_poses_in_parts() {
         // Смена водителя сняла живую позу, и мёртвому проход её не вернёт.
         CHECK(!reg.all_of<BodyParts>(body));
         reg.emplace<game::Corpse>(body);
-        game::body_parts_step(reg, stack, g);
+        game::body_parts_step(reg, pose_no_records(), stack, g);
         CHECK(!reg.all_of<BodyParts>(body));
     }
 }
@@ -447,7 +454,7 @@ static void test_body_parts_mesh_from_appearance() {
         reg.emplace<AABB>(body, AABB{vec3{0.4f, 0.4f, 0.9f}});
         reg.emplace<game::BodyPlan>(body);
         if (ap != nullptr) reg.emplace<Appearance>(body, *ap);
-        game::body_parts_step(reg, stack, g);
+        game::body_parts_step(reg, pose_no_records(), stack, g);
         const BodyParts* bp = reg.try_get<BodyParts>(body);
         return bp != nullptr ? *bp : BodyParts{};
     };
@@ -706,12 +713,12 @@ static void test_gait_swings_limbs() {
         };
 
         // Стоит: поза покоя ровно.
-        game::body_parts_step(reg, stack, g);
+        game::body_parts_step(reg, pose_no_records(), stack, g);
         CHECK(off_rest(reg.get<BodyParts>(body)) < 1e-5f);
 
         // Идёт пешей скоростью, фаза — четверть цикла (sin = 1).
         reg.get<Velocity>(body).v = look * game::kWalkSpeedMps;
-        game::body_parts_step(reg, stack, g);
+        game::body_parts_step(reg, pose_no_records(), stack, g);
         const BodyParts& bp = reg.get<BodyParts>(body);
         int lLeg = -1, rLeg = -1, lArm = -1;
         for (std::uint16_t i = 0; i < fd.count; ++i) {
@@ -747,7 +754,7 @@ static void test_gait_swings_limbs() {
 
         // В воздухе ноги не идут: та же скорость без опоры — поза покоя.
         reg.get<GravityAffected>(body).grounded = false;
-        game::body_parts_step(reg, stack, g);
+        game::body_parts_step(reg, pose_no_records(), stack, g);
         CHECK(off_rest(reg.get<BodyParts>(body)) < 1e-5f);
 
         // Одометр: только на опоре, только у живого.
@@ -936,7 +943,7 @@ static void test_acting_verb_poses() {
                                   10u));
 
             // Середина окна (tick=60 -> phaseE3=500): оба тела приняли ту же позу.
-            game::body_parts_step(reg, stack, g, 60u);
+            game::body_parts_step(reg, pose_no_records(), stack, g, 60u);
             const BodyParts& bpA = reg.get<BodyParts>(eA);
             const BodyParts& bpB = reg.get<BodyParts>(eB);
             CHECK(bpA.count == count && bpB.count == count);
@@ -952,7 +959,7 @@ static void test_acting_verb_poses() {
             CHECK(diffAB < 1e-5f);
 
             // Конец окна (tick=110 -> !act_busy): возврат в позу покоя.
-            game::body_parts_step(reg, stack, g, 110u);
+            game::body_parts_step(reg, pose_no_records(), stack, g, 110u);
             float restErr = 0.0f;
             for (std::uint16_t i = 0; i < count; ++i)
                 restErr = std::max(restErr, length(bpA.part[i].pos - rest[i].pos));

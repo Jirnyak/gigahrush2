@@ -237,6 +237,9 @@ def main():
     verb_vecs = []
     use_mss = []
     flight_lights = []
+    from gen_action_table import load_enum, ACTION_WORDS_H
+    poses = load_enum(ACTION_WORDS_H, "ActPose")
+    carries = []
     is_doc = []
     for i, r in enumerate(rows):
         if r["id"] in seen:
@@ -355,6 +358,11 @@ def main():
             die("row %d (%s): unknown flight_light %r (want %s)"
                 % (i, r["id"], fl_tok, ", ".join(sorted(lights))))
         flight_lights.append(lights[fl_tok] if fl_tok else 0xFFFF)
+        carry_tok = (r.get("carry") or "").strip()
+        if carry_tok and carry_tok not in poses:
+            die("row %d (%s): unknown carry pose %r (want %s — enum ActPose, "
+                "game/action_words.h)" % (i, r["id"], carry_tok, ", ".join(sorted(poses))))
+        carries.append(poses[carry_tok] if carry_tok else "Count")
         # ДОКУМЕНТ — тег `document` столбца tags_all (теги через «|»): карточка
         # инвентаря рисует его архивной рамкой. Признак из данных, а не из
         # формы текста (переводов строки в описании).
@@ -434,6 +442,11 @@ def main():
         fh.write("const std::array<std::uint16_t, kItemCount> kItemFlightLight = {{\n")
         for iid, fl in zip(ids, flight_lights):
             fh.write("    %d,  // %s\n" % (fl, iid))
+        fh.write("}};\n\n")
+        fh.write("// Поза ношения вещи в гнезде (колонка carry; Count — рука висит).\n")
+        fh.write("const std::array<ActPose, kItemCount> kItemCarry = {{\n")
+        for iid, cp in zip(ids, carries):
+            fh.write("    ActPose::%s,  // %s\n" % (cp, iid))
         fh.write("}};\n\n")
         fh.write("// Документ (тег `document` в tags_all) — архивная рамка карточки.\n")
         fh.write("const std::array<std::uint8_t, kItemCount> kItemIsDocument = {{\n")

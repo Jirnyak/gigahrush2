@@ -85,6 +85,7 @@ struct ActionPoseDef {
     float cycleFreq = 0.0f;  // число колебаний за окно
     PoseMotion motion = PoseMotion::Hold;
     std::uint8_t bothArms = 1; // 1 = обе руки, 0 = ведущая рука + противовес
+    std::uint8_t aim = 0;
 };
 
 struct SlotPoseInput {
@@ -97,6 +98,9 @@ struct ActingPoseState {
     SlotPoseInput handL;
     SlotPoseInput handR;
     SlotPoseInput body;
+    ActPose carryL = ActPose::Count;
+    ActPose carryR = ActPose::Count;
+    float lookPitch = 0.0f;
 };
 
 // Табличное описание позы действия и глагола (O(1) чтение).

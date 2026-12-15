@@ -86,12 +86,14 @@ static_assert(rows_match_ids(kVerbPoses, kVerbIds),
               "kVerbPoses: имена или порядок строк разъехались с data/verbs.csv");
 
 inline constexpr PoseRow<ActPose> kActPoses[] = {
-    {ActPose::Shoot,  "shoot",  {0.08f, 0.05f, -1.55f, 0.12f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0}},
+    {ActPose::Shoot,  "shoot",  {0.08f, 0.05f, -1.55f, 0.12f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1}},
     {ActPose::Reload, "reload", {0.15f, 0.22f, -1.20f, 0.35f, 0.00f, 0.22f, 2.0f, PoseMotion::Cycle, 0}},
     {ActPose::Hurl,   "hurl",   {0.18f, 0.05f, -1.45f, 0.10f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 0}},
     {ActPose::Swing,  "swing",  {0.22f, 0.08f, -1.45f, 0.12f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 0}},
     {ActPose::Maul,   "maul",   {0.24f, 0.08f, -1.45f, 0.16f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 1}},
-    {ActPose::Shot,   "shot",   {0.10f, 0.05f, -1.50f, 0.20f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 1}},
+    {ActPose::Shot,   "shot",   {0.10f, 0.05f, -1.50f, 0.20f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 1, 1}},
+    {ActPose::Ready,  "ready",  {0.00f, 0.00f, -1.22f, 0.10f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1}},
+    {ActPose::Torch,  "torch",  {0.00f, 0.00f, -1.15f, 0.18f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1}},
 };
 GIGA_TABLE_BY_ENUM(kActPoses, &PoseRow<ActPose>::key, ActPose::Count);
 
@@ -105,6 +107,7 @@ struct PoseAngles {
     float armPitchR = 0.0f;
     float armYawR = 0.0f;
     float legPitch = 0.0f;
+    float lookPitch = 0.0f;
 };
 
 struct DefSample {
@@ -113,6 +116,7 @@ struct DefSample {
     float arm = 0.0f;
     float inward = 0.0f;
     float leg = 0.0f;
+    float ramp = 0.0f;
 };
 
 DefSample eval_def_at(const ActionPoseDef& def, std::uint16_t phaseE3) {
@@ -123,6 +127,7 @@ DefSample eval_def_at(const ActionPoseDef& def, std::uint16_t phaseE3) {
     // начале и в конце окна сходится к покою/походке без скачка.
     const float edge = std::fmin(u, 1.0f - u);
     const float ramp = smoothstep01(0.0f, 0.15f, edge);
+    s.ramp = ramp;
 
     switch (def.motion) {
         case PoseMotion::Hold: {
@@ -160,8 +165,40 @@ DefSample eval_def_at(const ActionPoseDef& def, std::uint16_t phaseE3) {
     return s;
 }
 
+struct ArmBase {
+    float pitch = 0.0f;
+    float yaw = 0.0f;
+};
+
+ArmBase carry_base(ActPose carry, float lookPitch, float side) {
+    ArmBase b;
+    if (carry >= ActPose::Count) return b;
+    const ActionPoseDef& def = kActPoses[static_cast<std::size_t>(carry)].def;
+    b.pitch = def.armPitch - (def.aim != 0 ? lookPitch : 0.0f);
+    b.yaw = side * def.armInward;
+    return b;
+}
+
+// На краях окна рука стоит в позе ношения, а не в покое: очередь не роняет ствол между выстрелами
+float arm_pitch(const ArmBase& base, float sample, const ActionPoseDef& def,
+                const DefSample& s, float lookPitch) {
+    return base.pitch * (1.0f - s.ramp) + sample -
+           (def.aim != 0 ? lookPitch * s.ramp : 0.0f);
+}
+
+float arm_yaw(const ArmBase& base, float sample, const DefSample& s) {
+    return base.yaw * (1.0f - s.ramp) + sample;
+}
+
 PoseAngles eval_acting_angles(const ActingPoseState& act) {
     PoseAngles out;
+    out.lookPitch = act.lookPitch;
+    const ArmBase bl = carry_base(act.carryL, act.lookPitch, -1.0f);
+    const ArmBase br = carry_base(act.carryR, act.lookPitch, 1.0f);
+    out.armPitchL = bl.pitch;
+    out.armYawL = bl.yaw;
+    out.armPitchR = br.pitch;
+    out.armYawR = br.yaw;
     if (act.body.active) {
         const ActionPoseDef& def = action_pose_def(act.body.action);
         const DefSample s = eval_def_at(def, act.body.phaseE3);
@@ -169,21 +206,21 @@ PoseAngles eval_acting_angles(const ActingPoseState& act) {
         out.headPitch = s.head;
         out.legPitch = s.leg;
         if (def.bothArms != 0) {
-            out.armPitchL = s.arm;
-            out.armYawL = -s.inward;
-            out.armPitchR = s.arm;
-            out.armYawR = s.inward;
+            out.armPitchL = arm_pitch(bl, s.arm, def, s, act.lookPitch);
+            out.armYawL = arm_yaw(bl, -s.inward, s);
+            out.armPitchR = arm_pitch(br, s.arm, def, s, act.lookPitch);
+            out.armYawR = arm_yaw(br, s.inward, s);
         } else {
-            out.armPitchR = s.arm;
-            out.armYawR = s.inward;
-            out.armPitchL = -0.25f * s.arm;
+            out.armPitchR = arm_pitch(br, s.arm, def, s, act.lookPitch);
+            out.armYawR = arm_yaw(br, s.inward, s);
+            out.armPitchL = bl.pitch * (1.0f - s.ramp) + -0.25f * s.arm;
         }
     }
     if (act.handL.active) {
         const ActionPoseDef& def = action_pose_def(act.handL.action);
         const DefSample s = eval_def_at(def, act.handL.phaseE3);
-        out.armPitchL = s.arm;
-        out.armYawL = -s.inward;
+        out.armPitchL = arm_pitch(bl, s.arm, def, s, act.lookPitch);
+        out.armYawL = arm_yaw(bl, -s.inward, s);
         if (!act.body.active) {
             out.torsoPitch += 0.5f * s.torso;
             out.headPitch += 0.5f * s.head;
@@ -192,8 +229,8 @@ PoseAngles eval_acting_angles(const ActingPoseState& act) {
     if (act.handR.active) {
         const ActionPoseDef& def = action_pose_def(act.handR.action);
         const DefSample s = eval_def_at(def, act.handR.phaseE3);
-        out.armPitchR = s.arm;
-        out.armYawR = s.inward;
+        out.armPitchR = arm_pitch(br, s.arm, def, s, act.lookPitch);
+        out.armYawR = arm_yaw(br, s.inward, s);
         if (!act.body.active) {
             out.torsoPitch += 0.5f * s.torso;
             out.headPitch += 0.5f * s.head;
@@ -278,6 +315,11 @@ std::uint16_t build_form_pose(FormId form, BodyScale s, const BodyFrame& f,
         p.q = quat_normalize(quat_mul(par.q, local));
         const vec3 joint = par.pos + quat_rotate(par.q, pj.inParent);
         p.pos = joint - quat_rotate(p.q, pj.inPart);
+        // Голова следит за взглядом на месте: поворот вокруг шеи сдвинул бы якорь камеры
+        if (sd.partRole == FormRole::Head && pa.lookPitch != 0.0f)
+            p.q = quat_normalize(quat_mul(
+                p.q, quat{0.0f, std::sin(-0.5f * pa.lookPitch), 0.0f,
+                          std::cos(-0.5f * pa.lookPitch)}));
     }
     return def.count;
 }
@@ -378,8 +420,8 @@ std::uint16_t form_action_pose(FormId form, BodyScale s, const BodyFrame& f,
                                vec3 rootPos, const GaitState& g,
                                const ActingPoseState& act, PartPose* out) {
     const PoseAngles pa = eval_acting_angles(act);
-    const bool hasArmL = act.handL.active || act.body.active;
-    const bool hasArmR = act.handR.active || act.body.active;
+    const bool hasArmL = act.handL.active || act.body.active || act.carryL < ActPose::Count;
+    const bool hasArmR = act.handR.active || act.body.active || act.carryR < ActPose::Count;
     return build_form_pose(form, s, f, rootPos, g, pa, hasArmL, hasArmR, out);
 }
 

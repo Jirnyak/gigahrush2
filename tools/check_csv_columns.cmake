@@ -7,7 +7,7 @@
 # ---------------------------------------------------------------------------
 # ЗАЧЕМ. ОПАСНО НЕ ТО, ЧТО СТОЛБЕЦ ЛЕЖИТ — ОПАСНО, ЧТО ОН ВЫГЛЯДИТ ЖИВЫМ
 # ---------------------------------------------------------------------------
-# `data/items.csv` несёт 43 столбца (`data/monster_traits.csv` снесён 2026-12-05). Часть из них
+# `data/items.csv` несёт 44 столбца (`data/monster_traits.csv` снесён 2026-12-05). Часть из них
 # доходит до игры, часть не читается никем, и до этого дня разница была видна
 # ТОЛЬКО грепом по потребителям. Цена такой невидимости названа дважды числом:
 #
@@ -387,7 +387,7 @@ set(GIGA_CSV_COLUMNS
     "prop_forms.csv:mass_frac:LIVE:.massFrac"
     "prop_forms.csv:rope:LIVE:.rope"
     "prop_forms.csv:note:GEN:провенанс строки — комментарий у сегмента в заголовке"
-    # --- data/items.csv: 43 столбца ---------------------------------------
+    # --- data/items.csv: 44 столбца ---------------------------------------
     "items.csv:id:GEN:ключ каталога — по нему резолвят 14 генераторов, и item_by_string из консоли"
     "items.csv:name_ru:LIVE:item_name"
     "items.csv:name_en:DEAD:локализации нет — интерфейс только на русском"
@@ -437,6 +437,7 @@ set(GIGA_CSV_COLUMNS
     "items.csv:light:LIVE:.light"
     "items.csv:flight_light:LIVE:item_flight_light"
     "items.csv:prop:LIVE:.prop"
+    "items.csv:carry:LIVE:item_carry"
     # --- data/lights.csv: 9 столбцов (CANON S32 П4а 2026-12-01) -----------
     "lights.csv:id:GEN:slug строки lights.csv — ключ LightId"
     "lights.csv:color_r_e3:LIVE:light_color"

@@ -16,12 +16,10 @@ std::uint32_t gait_step(Registry& reg, const LevelStack& stack, LayerId layer,
 struct BodyPoseTick {
     std::uint32_t posed = 0;
     std::uint32_t parts = 0;
+    std::uint32_t things = 0;
 };
 
-BodyPoseTick body_parts_step(Registry& reg, const LevelStack& stack,
+BodyPoseTick body_parts_step(Registry& reg, const NpcPool& pool, const LevelStack& stack,
                              LayerId layer, std::uint64_t tick = 0);
-
-std::uint32_t body_things_step(Registry& reg, const NpcPool& pool,
-                               const LevelStack& stack, LayerId layer);
 
 }
