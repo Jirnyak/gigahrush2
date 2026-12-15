@@ -90,6 +90,7 @@ ask_floors,ПРО ДЕПО,,,,,ask_depot,расспросы про этаж По
 ask_floors,ПРО ГИДРОПОНИКУ,,,,,ask_hydroponics,расспросы про этаж Био-оранжерея №9
 ask_floors,ПРО ГЛУБИННЫЙ СТВОЛ,,,,,ask_conduit,расспросы про этаж Глубинный Ствол №1
 ask_floors,ПРО СВЯЗЬ ЭТАЖЕЙ,,,,,ask_routes,межэтажная связка и обмен всех этажей
+ask_floors,ПОКАЗАТЬ ЗАПИСКУ ИЗ #6 ХРУЩЕЙ,has_note_khrushi,,,,react_note_khrushi,WR-08 реакция на записку #6 Хрущей
 ask_floors,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
 ask_infra,ПРО ЩИТКИ И СВЕТ,,,,,lore_power,электросеть и блэкауты
 ask_infra,ПРО СТОЯКИ И ВОДУ,,,,,lore_pipes,котельная и прорывы труб
@@ -100,6 +101,7 @@ ask_infra,ПРО МЕТАН И ОГОНЬ,in_methane|in_fire,,,,hazard_gasfire_f
 ask_infra,ПРО ОТБОЙ ПОСЛЕ ВОЛНЫ,samosbor_aftermath,,,,lore_aftermath_check,правила поведения сразу после отбоя самосбора
 ask_infra,ПРО ЭПОКСИДКУ ЭДП,has_epoxy_kit,,,,lore_epoxy_seal,ремонт узлов и брони эпоксидкой ЭДП
 ask_infra,ПРО ПУСКАТЕЛЬ ПМЕ-211,has_starter_coil,,,,lore_starter_coil,ремонт щитовых и подстанций пускателем
+ask_infra,ПОКАЗАТЬ ЖУРНАЛ #13 ПОДСТАНЦИИ,has_note_substation,,,,react_note_substation,WR-08 реакция на журнал #13 Подстанции
 ask_infra,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
 ask_survival,ПРО САНПОСТ,,,,,lore_medpost,усталость врачей и нехватка бинтов
 ask_survival,ПРО БАРТЕР,,,,,lore_barter_prices,жалобы на обмен и цены
@@ -111,8 +113,10 @@ ask_survival,ПРО КИСЛОТНЫЕ ОЖОГИ,,,,,lore_acid_survival,защ�
 ask_survival,ПРО ДОГОВОР В ТОРГЕ,cha_2,,,,lore_charisma_barter,умение договариваться в обмене и на постах
 ask_survival,ПРО АПТЕЧКУ АИ-2,has_ai2_medkit,,,,lore_ai2_kit,укладка и применение аптечки АИ-2
 ask_survival,ПРО НАШАТЫРЬ,has_ammonia,,,,lore_ammonia_field,применение нашатыря на вылазке
-ask_survival,ШЛЮЗ ПРИ СБОРЕ,in_hermetic_samosbor,,,,hermetic_samosbor_fork,разговор внутри гермозоны во время активного самосбора
+ask_survival,ШЛЮЗ ПРИ СБОРЕ,in_hermetic_samosbor,,,,lore_hs,разговор внутри гермозоны во время активного самосбора
 ask_survival,ЛОГОВО ТВАРЕЙ,in_nest_room,,,,lore_nest_warn,разговор в комнате с логовом тварей
+ask_survival,ПОКАЗАТЬ ЛИСТОК #12 САНЧАСТИ,has_note_infirmary,,,,react_note_infirmary,WR-08 реакция на листок #12 Санчасти
+ask_survival,ПОКАЗАТЬ ПАМЯТКУ #4 ПАДИКА,has_note_padic,,,,react_note_padic,WR-08 реакция на памятку #4 Падика
 ask_survival,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
 unmasked_fork,,in_toxic_gas_unmasked,,,,gas_unmasked_warn,удушливый газ без ИП-4
 unmasked_fork,,,,,,smoke_unmasked_warn,дым без ИП-4
@@ -135,12 +139,14 @@ ask_deep,ПРО ДЕТЕКТОР ТУМАНА,has_fog_detector,,,,lore_fog_detec
 ask_deep,ПРО РАЦИЮ И ЭФИР,has_radio,,,,lore_radio_band,прослушка частот и связь по рации
 ask_deep,ПРО ГРАФИК ТРЕВОГ,has_samosbor_schedule,,,,lore_alarm_schedule,сверка учебных и боевых сигналов ГО
 ask_deep,ПРО ПЕСОК ВЕРЕТАРА,has_veretar_sand,,,,lore_veretar_probe,обращение с герметичной пробой Веретара
+ask_deep,ПОКАЗАТЬ ШИФРОВКУ #5 БЛЕЙМА,has_note_blame,,,,react_note_blame,WR-08 реакция на шифровку #5 Блейма
 ask_deep,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
 ask_boiler,ПРО КОТЛЫ И ПАР,,,,,lore_boiler_steam,три яруса котлов и давление пара
 ask_boiler,ПРО МАГИСТРАЛИ,,,,,lore_boiler_mains,четыре домена сетей котельной
 ask_boiler,ПРО ЗАДВИЖКУ И ПРИБОР,has_valve_tag|has_manometer,,,,boiler_gear_fork,разговор про бирку вентиля или манометр в сумке
 ask_boiler,ПРО РАБОТУ В КОТЕЛЬНОЙ,holding_pipe_wrench|in_work_room,,,,lore_boiler_shift,слесарная смена в теплоузле
 ask_boiler,ПРО КОЧЕГАРСКУЮ ЗАКАЛКУ,perk_boiler_stoker,,,,lore_boiler_stoker_ack,разговор кочегара теплоузла
+ask_boiler,ПОКАЗАТЬ РАПОРТ #7 КОТЕЛЬНОЙ,has_note_boiler,,,,react_note_boiler,WR-08 реакция на рапорт #7 Котельной
 ask_boiler,НАЗАД,,,,,ask_floors,вернуться к выбору этажей
 boiler_gear_fork,,has_valve_tag,,,,lore_boiler_valve,в сумке бирка вентиля теплотрассы
 boiler_gear_fork,,,,,,lore_boiler_manometer,в сумке манометр давления
@@ -148,6 +154,7 @@ ask_collector,ПРО КАНАЛЫ И КИСЛОТУ,,,,,lore_collector_acid,за
 ask_collector,ПРО ВОДОЛАЗОВ И ШЛЮЗЫ,,,,,lore_collector_divers,водолазные партии и сухие эстакады
 ask_collector,ПРО БИРКУ И НАСОС,has_diver_tag|has_pump_impeller,,,,collector_gear_fork,разговор про бирку водолаза или крыльчатку насоса
 ask_collector,ПРО КИСЛОТУ ПОД НОГАМИ,in_acid|in_acid_unprotected,,,,lore_collector_acid_warn,тело стоит в кислотном канале
+ask_collector,ПОКАЗАТЬ БИРКУ #3 КОЛЛЕКТОРА,has_note_collector,,,,react_note_collector,WR-08 реакция на заметку #3 Коллектора
 ask_collector,НАЗАД,,,,,ask_floors,вернуться к выбору этажей
 collector_gear_fork,,has_diver_tag,,,,lore_collector_diver_tag,в сумке бирка водолазного маршрута
 collector_gear_fork,,,,,,lore_collector_impeller,в сумке крыльчатка насоса
@@ -156,6 +163,7 @@ ask_archive,ПРО КРИО-ОХЛАЖДЕНИЕ,,,,,lore_archive_cryo,крио�
 ask_archive,ПРО ДОПУСК И ПЛАТЫ,has_archive_permit|has_circuit_board,,,,archive_gear_fork,разговор про допуск в архив или микросхему
 ask_archive,ПРО СПЕЦХРАНИЛИЩЕ,smart_4|in_storage,,,,lore_archive_vault,сейфовые стеллажи и закрытые дела
 ask_archive,ПРО СЛУЖБУ У ЭВМ,perk_archive_sysop,,,,lore_archive_sysop_ack,разговор оператора ЭВМ
+ask_archive,ПОКАЗАТЬ ОПИСЬ #8 АРХИВА,has_note_archive,,,,react_note_archive,WR-08 реакция на опись #8 Архива
 ask_archive,НАЗАД,,,,,ask_floors,вернуться к выбору этажей
 archive_gear_fork,,has_archive_permit,,,,lore_archive_permit,в сумке допуск в спецархив
 archive_gear_fork,,,,,,lore_archive_board,в сумке микросхема с реле
@@ -169,19 +177,15 @@ ask_routes,КОЛЛЕКТОР И ДЕПО,,,,,route_collector_depot,обмен �
 ask_routes,ДЕПО И СТВОЛ,,,,,route_depot_conduit,спуск из Депо #2 в Глубинный Ствол #1
 ask_routes,АРХИВ И ГИДРОПОНИКА,,,,,route_archive_hydro,связка Спецархива #8 и Гидропоники #9
 ask_routes,ГИДРОПОНИКА И ХРУЩИ,,,,,route_hydro_khrushi,доставка пайков с Гидропоники #9 в Хрущи #6
-ask_routes,СВОДКА ПО ВАШЕЙ СЛУЖБЕ,,,,,partner_faction_fork,как фракция собеседника держит этажи
+ask_routes,СВОДКА ПО ВАШЕЙ СЛУЖБЕ,,,,,brief_faction,как фракция собеседника держит этажи
 ask_routes,НАЗАД,,,,,ask_floors,вернуться к выбору этажей
-partner_faction_fork,,partner_citizen,,,,brief_citizens,собеседник из жильцов
-partner_faction_fork,,partner_liquidator,,,,brief_liquidators,собеседник из ликвидаторов
-partner_faction_fork,,partner_cultist,,,,brief_cultists,собеседник из культистов
-partner_faction_fork,,partner_scientist,,,,brief_scientists,собеседник из научных
-partner_faction_fork,,,,,,brief_wild,собеседник из диких
 hazard_gasfire_fork,,in_methane,,,,lore_methane_warn,тело стоит в облаке метана
 hazard_gasfire_fork,,,,,,lore_fire_warn,тело стоит в открытом огне
 ask_depot,ПРО ТОННЕЛИ И ПУТИ,,,,,lore_depot_tunnels,кирпичные своды и смотровые канавы Депо №2
 ask_depot,ПРО КРАНЫ И ЦИСТЕРНЫ,,,,,lore_depot_cranes,мостовые краны и подвесные баки Депо №2
 ask_depot,ПРО ПРОПУСК И СТРЕЛКУ,has_rail_pass|has_rail_switch,,,,depot_gear_fork,пропуск в депо или рукоять стрелки в сумке
 ask_depot,ПРО БОЛТОРЕЗ И РЕМОНТ,holding_bolt_cutter|has_epoxy_kit,,,,lore_depot_welding,ремонтный инструмент и смола в депо
+ask_depot,ПОКАЗАТЬ НАКЛАДНУЮ #2 ДЕПО,has_note_depot,,,,react_note_depot,WR-08 реакция на накладную #2 Депо
 ask_depot,НАЗАД,,,,,ask_floors,вернуться к выбору этажей
 depot_gear_fork,,has_rail_pass,,,,lore_depot_pass,в сумке пропуск в путевое депо
 depot_gear_fork,,,,,,lore_depot_switch,в сумке рукоять стрелочного перевода
@@ -189,6 +193,7 @@ ask_hydroponics,ПРО ГАЛЕРЕИ И ГРЯДКИ,,,,,lore_hydro_galleries,�
 ask_hydroponics,ПРО БЕЛЫЕ САНШЛЮЗЫ,,,,,lore_hydro_sanlock,санитарные шлюзы и фильтры оранжереи
 ask_hydroponics,ПРО СПОРЫ И СУБСТРАТ,has_spore_print|has_substrate,,,,hydro_gear_fork,споровый отпечаток или мешок субстрата в сумке
 ask_hydroponics,ПРО ЛАБОРАТОРИИ НИИ,smart_2|perk_field_paramedic,,,,lore_hydro_lab,лаборатории антиспоровых смесей оранжереи
+ask_hydroponics,ПОКАЗАТЬ ПРИКАЗ #9 ГИДРОПОНИКИ,has_note_hydro,,,,react_note_hydro,WR-08 реакция на приказ #9 Гидропоники
 ask_hydroponics,НАЗАД,,,,,ask_floors,вернуться к выбору этажей
 hydro_gear_fork,,has_spore_print,,,,lore_hydro_spore,в сумке споровый отпечаток
 hydro_gear_fork,,,,,,lore_hydro_substrate,в сумке мешок субстрата
@@ -217,7 +222,3 @@ deed_fork,,,,,,lore_deed_clean,летопись чиста
 rank_fork,,veteran_lv10,,,,lore_rank_elder,уровень не ниже 10
 rank_fork,,veteran_lv5,,,,lore_rank_seasoned,уровень не ниже 5
 rank_fork,,,,,,lore_rank_green,уровень ниже 5
-hermetic_samosbor_fork,,partner_liquidator,,,,lore_hs_liquidator,собеседник из ликвидаторов
-hermetic_samosbor_fork,,partner_scientist,,,,lore_hs_scientist,собеседник из научных
-hermetic_samosbor_fork,,partner_wild,,,,lore_hs_wild,собеседник из диких
-hermetic_samosbor_fork,,,,,,lore_hs_civil,собеседник из жильцов или культистов

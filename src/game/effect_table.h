@@ -28,12 +28,12 @@ struct EffectDef {
 inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Count, EffectOp::Root, 0.0f, 82u, kNoCond, kPerNone},  // web_root: первые 0.65 с тело в паутине не ходит
     EffectDef{Quantity::Speed, EffectOp::Pct, -0.46f, 525u, kNoCond, kPerNone},  // web: бег 6.12 × 0.54 = 3.30 м/с < паупсины 4.0 — не уйдёшь
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // fleet: перк
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // fleet_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // fleet_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
-    EffectDef{Quantity::Spread, EffectOp::Pct, -0.15f, 0u, kNoCond, kPerNone},  // steady_aim: перк
-    EffectDef{Quantity::Spread, EffectOp::Pct, -0.15f, 0u, kNoCond, kPerNone},  // steady_aim_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Spread, EffectOp::Pct, -0.15f, 0u, kNoCond, kPerNone},  // steady_aim_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // fleet: перк
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // fleet_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // fleet_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // steady_aim: перк
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // steady_aim_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // steady_aim_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
     EffectDef{Quantity::Speed, EffectOp::Pct, -0.35f, 325u, kNoCond, kPerNone},  // black_slime: бег 6.12 × 0.65 = 3.98 м/с > слизня 1.0 (шаг 3.06 → 1.99 м/с); 2.6 с < цикла 3.1+0.55 с
     EffectDef{Quantity::Spread, EffectOp::Pct, 0.55f, 350u, kNoCond, kPerNone},  // clause_scatter: разброс ×1.55 (АК 0.090 → 0.140 ≈ ППШ 0.150); 2.8 с < цикла 2.35+0.80 с
     EffectDef{Quantity::Speed, EffectOp::Pct, -0.25f, 375u, kNoCond, kPerNone},  // idol_burden: бег 6.12 × 0.75 = 4.59 м/с (рывок в мёртвую зону < 4.7 м режется на четверть); 3.0 с < 2.9+1.12 с
@@ -65,9 +65,9 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Speed, EffectOp::Pct, -0.4f, 625u, 20, kPerNone},  // gas_choke: тяжёлый газ режет скорость хода на 40% телу без противогаза ИП-4
     EffectDef{Quantity::Spread, EffectOp::Pct, 0.75f, 625u, 20, kPerNone},  // gas_blur: газ сбивает прицел на +75% телу без противогаза ИП-4
     EffectDef{Quantity::Spread, EffectOp::Pct, 0.35f, 500u, 20, kPerNone},  // smoke_cough: дым мешает целиться (+35% разброса) без противогаза ИП-4
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.12f, 0u, 21, kPerNone},  // gasmask_seal: стоячий эффект надетого противогаза ИП-4: ровное дыхание снижает расход запасов
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.12f, 0u, 21, kPerNone},  // gasmask_seal_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.12f, 0u, 21, kPerNone},  // gasmask_seal_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.22f, 0u, 21, kPerNone},  // gasmask_seal: стоячий эффект надетого противогаза ИП-4: ровное дыхание снижает расход запасов
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.22f, 0u, 21, kPerNone},  // gasmask_seal_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.22f, 0u, 21, kPerNone},  // gasmask_seal_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
     EffectDef{Quantity::Force, EffectOp::Pct, 0.15f, 0u, 22, kPerNone},  // chem_suit_brace: стоячий эффект брони ликвидатора: +15% к силе ног и хвата
     EffectDef{Quantity::Force, EffectOp::Pct, 0.15f, 0u, 22, kPerNone},  // chem_suit_brace_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Force, EffectOp::Pct, 0.15f, 0u, 22, kPerNone},  // chem_suit_brace_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
@@ -76,177 +76,177 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.15f, 1875u, kNoCond, kPerNone},  // stim_rush: ускорение хода на +15% на 15 с
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.2f, 1500u, kNoCond, kPerNone},  // adrenaline_melee: усиленный замах +20% на 12 с
     EffectDef{Quantity::Xp, EffectOp::Pct, 0.25f, 2500u, kNoCond, kPerNone},  // field_insight: +25% к опыту за деяния на 20 с (читает deed_xp_step через body_quantity)
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.06f, 0u, kNoCond, kPerNone},  // iron_constitution: перк: +6% к максимуму здоровья
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.06f, 0u, kNoCond, kPerNone},  // iron_constitution_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.08f, 0u, 28, kPerNone},  // hermetic_fortitude: перк: +8% к запасу здоровья внутри гермозоны
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // cold_mind: перк: +8% к запасу ПСИ
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.12f, 0u, 29, kPerNone},  // siren_composure: перк: +12% к запасу ПСИ во время активного самосбора
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.12f, 0u, 29, kPerNone},  // siren_composure_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.12f, 0u, 38, kPerNone},  // wrench_swing: перк: +12% урона в ближнем бою с гаечным ключом в руках
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.12f, 0u, 38, kPerNone},  // wrench_swing_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.12f, 0u, 39, kPerNone},  // crowbar_leverage: перк: +12% урона в ближнем бою с ломом в руках
-    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.1f, 0u, kNoCond, kPerNone},  // heavy_blow_rhythm: перк: ускорение отката тяжёлого оружия (1/1.10)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.06f, 0u, kNoCond, kPerNone},  // quick_hands: перк: ускорение отката удара и выстрела (1/1.06)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.06f, 0u, kNoCond, kPerNone},  // quick_hands_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.08f, 0u, 28, kPerNone},  // guard_cadence: перк: ускорение темпа удара и огня в гермозоне (1/1.08)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.08f, 0u, 28, kPerNone},  // guard_cadence_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // pack_mule: перк: +8% к переносимому весу
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // pack_mule_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // pack_mule_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // siphon_grip: перк: +8% к силе ног и хвата
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.12f, 0u, 39, kPerNone},  // crowbar_brace: перк: +12% к силе хвата и толчка с ломом в руках
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.07f, 0u, kNoCond, kPerNone},  // ration_discipline: перк: снижение расхода еды и воды (1/1.07)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.12f, 0u, 41, kPerNone},  // medbay_care: перк: снижение расхода запасов в комнате медпоста (1/1.12)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.12f, 0u, 41, kPerNone},  // medbay_care_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.1f, 0u, 40, kPerNone},  // workshop_knack: перк: +10% к опыту в комнате мастерской или у станка
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.1f, 0u, 40, kPerNone},  // workshop_knack_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.06f, 0u, kNoCond, kPerNone},  // field_study: перк: +6% к опыту за деяния
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.07f, 0u, 37, kPerNone},  // lantern_step: перк: +7% к скорости хода с фонариком в слоте инструмента
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.07f, 0u, 37, kPerNone},  // lantern_step_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.1f, 0u, 36, kPerNone},  // siren_sprint: перк: +10% к скорости хода при предупреждении самосбора
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.12f, 0u, 26, kPerNone},  // smoke_aim: перк: снижение разброса в дыму (1/1.12)
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.12f, 0u, 26, kPerNone},  // smoke_aim_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.14f, 0u, 24, kPerNone},  // gas_endurance: перк: снижение расхода запасов в удушливом газе (1/1.14)
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.06f, 0u, kNoCond, kPerNone},  // iron_constitution_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.08f, 0u, 28, kPerNone},  // hermetic_fortitude_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.1f, 0u, 22, kPerNone},  // suit_plating: перк: +10% к запасу здоровья в броне ликвидатора
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.1f, 0u, 22, kPerNone},  // suit_plating_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // cold_mind_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // cold_mind_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.1f, 0u, 21, kPerNone},  // mask_detachment: перк: +10% к запасу ПСИ в надетом противогазе ИП-4
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.1f, 0u, 21, kPerNone},  // mask_detachment_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.1f, 0u, 28, kPerNone},  // hermetic_calm: перк: +10% к запасу ПСИ внутри гермозоны
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.1f, 0u, 28, kPerNone},  // hermetic_calm_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.12f, 0u, 24, kPerNone},  // gas_nerve: перк: +12% к запасу ПСИ в удушливом газе
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.12f, 0u, 39, kPerNone},  // crowbar_leverage_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // brawler_knuckle: перк: +8% к урону любого ближнего удара
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // brawler_knuckle_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // brawler_knuckle_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.12f, 0u, 22, kPerNone},  // suit_gauntlet: перк: +12% к урону в ближнем бою в броне ликвидатора
-    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.1f, 0u, kNoCond, kPerNone},  // heavy_blow_rhythm_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.1f, 0u, kNoCond, kPerNone},  // heavy_blow_rhythm_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
-    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.12f, 0u, 39, kPerNone},  // crowbar_tempo: перк: ускорение отката тяжёлого удара с ломом в руках (1/1.12)
-    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.12f, 0u, 39, kPerNone},  // crowbar_tempo_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.12f, 0u, 38, kPerNone},  // wrench_tempo: перк: ускорение отката тяжёлого удара с гаечным ключом в руках (1/1.12)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.06f, 0u, kNoCond, kPerNone},  // quick_hands_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.08f, 0u, 37, kPerNone},  // flashlight_snap: перк: ускорение отката удара и выстрела с фонариком в слоте инструмента (1/1.08)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.08f, 0u, 37, kPerNone},  // flashlight_snap_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.1f, 0u, 29, kPerNone},  // siren_reflex: перк: ускорение темпа боя во время активного самосбора (1/1.10)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.1f, 0u, 29, kPerNone},  // siren_reflex_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // siphon_grip_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // siphon_grip_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.12f, 0u, 38, kPerNone},  // wrench_torque: перк: +12% к силе хвата и толчка с гаечным ключом в руках
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.12f, 0u, 38, kPerNone},  // wrench_torque_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // iron_constitution: перк: +15% к максимуму здоровья
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // iron_constitution_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.18f, 0u, 28, kPerNone},  // hermetic_fortitude: перк: +18% к запасу здоровья внутри гермозоны
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // cold_mind: перк: +18% к запасу ПСИ
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 29, kPerNone},  // siren_composure: перк: +22% к запасу ПСИ во время активного самосбора
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 29, kPerNone},  // siren_composure_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.22f, 0u, 38, kPerNone},  // wrench_swing: перк: +22% урона в ближнем бою с гаечным ключом в руках
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.22f, 0u, 38, kPerNone},  // wrench_swing_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.22f, 0u, 39, kPerNone},  // crowbar_leverage: перк: +22% урона в ближнем бою с ломом в руках
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // heavy_blow_rhythm: перк: ускорение отката тяжёлого оружия (1/1.20)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // quick_hands: перк: ускорение отката удара и выстрела (1/1.15)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // quick_hands_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.18f, 0u, 28, kPerNone},  // guard_cadence: перк: ускорение темпа удара и огня в гермозоне (1/1.18)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.18f, 0u, 28, kPerNone},  // guard_cadence_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pack_mule: перк: +18% к переносимому весу
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pack_mule_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pack_mule_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // siphon_grip: перк: +18% к силе ног и хвата
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.22f, 0u, 39, kPerNone},  // crowbar_brace: перк: +22% к силе хвата и толчка с ломом в руках
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // ration_discipline: перк: снижение расхода еды и воды (1/1.16)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.22f, 0u, 41, kPerNone},  // medbay_care: перк: снижение расхода запасов в комнате медпоста (1/1.22)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.22f, 0u, 41, kPerNone},  // medbay_care_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.2f, 0u, 40, kPerNone},  // workshop_knack: перк: +20% к опыту в комнате мастерской или у станка
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.2f, 0u, 40, kPerNone},  // workshop_knack_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // field_study: перк: +15% к опыту за деяния
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.16f, 0u, 37, kPerNone},  // lantern_step: перк: +16% к скорости хода с фонариком в слоте инструмента
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.16f, 0u, 37, kPerNone},  // lantern_step_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 36, kPerNone},  // siren_sprint: перк: +20% к скорости хода при предупреждении самосбора
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.22f, 0u, 26, kPerNone},  // smoke_aim: перк: снижение разброса в дыму (1/1.22)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.22f, 0u, 26, kPerNone},  // smoke_aim_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.24f, 0u, 24, kPerNone},  // gas_endurance: перк: снижение расхода запасов в удушливом газе (1/1.24)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // iron_constitution_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.18f, 0u, 28, kPerNone},  // hermetic_fortitude_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.2f, 0u, 22, kPerNone},  // suit_plating: перк: +20% к запасу здоровья в броне ликвидатора
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.2f, 0u, 22, kPerNone},  // suit_plating_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // cold_mind_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // cold_mind_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.2f, 0u, 21, kPerNone},  // mask_detachment: перк: +20% к запасу ПСИ в надетом противогазе ИП-4
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.2f, 0u, 21, kPerNone},  // mask_detachment_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.2f, 0u, 28, kPerNone},  // hermetic_calm: перк: +20% к запасу ПСИ внутри гермозоны
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.2f, 0u, 28, kPerNone},  // hermetic_calm_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 24, kPerNone},  // gas_nerve: перк: +22% к запасу ПСИ в удушливом газе
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.22f, 0u, 39, kPerNone},  // crowbar_leverage_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // brawler_knuckle: перк: +18% к урону любого ближнего удара
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // brawler_knuckle_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // brawler_knuckle_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.22f, 0u, 22, kPerNone},  // suit_gauntlet: перк: +22% к урону в ближнем бою в броне ликвидатора
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // heavy_blow_rhythm_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // heavy_blow_rhythm_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.22f, 0u, 39, kPerNone},  // crowbar_tempo: перк: ускорение отката тяжёлого удара с ломом в руках (1/1.22)
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.22f, 0u, 39, kPerNone},  // crowbar_tempo_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.22f, 0u, 38, kPerNone},  // wrench_tempo: перк: ускорение отката тяжёлого удара с гаечным ключом в руках (1/1.22)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // quick_hands_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.18f, 0u, 37, kPerNone},  // flashlight_snap: перк: ускорение отката удара и выстрела с фонариком в слоте инструмента (1/1.18)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.18f, 0u, 37, kPerNone},  // flashlight_snap_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.2f, 0u, 29, kPerNone},  // siren_reflex: перк: ускорение темпа боя во время активного самосбора (1/1.20)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.2f, 0u, 29, kPerNone},  // siren_reflex_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // siphon_grip_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // siphon_grip_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.22f, 0u, 38, kPerNone},  // wrench_torque: перк: +22% к силе хвата и толчка с гаечным ключом в руках
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.22f, 0u, 38, kPerNone},  // wrench_torque_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Force, EffectOp::Pct, 0.15f, 0u, 19, kPerNone},  // water_wade_brace: перк: +15% к силе ног и хвата по пояс в воде
     EffectDef{Quantity::Force, EffectOp::Pct, 0.15f, 0u, 19, kPerNone},  // water_wade_brace_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.1f, 0u, 22, kPerNone},  // harness_rig: перк: +10% к переносимому весу в броне ликвидатора
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.1f, 0u, 22, kPerNone},  // harness_rig_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.1f, 0u, 40, kPerNone},  // bench_belt: перк: +10% к переносимому весу в мастерской
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.12f, 0u, 36, kPerNone},  // siren_grab: перк: +12% к переносимому весу при предупреждении самосбора
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.12f, 0u, 36, kPerNone},  // siren_grab_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.06f, 0u, kNoCond, kPerNone},  // field_study_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.06f, 0u, kNoCond, kPerNone},  // field_study_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.1f, 0u, 41, kPerNone},  // medbay_study: перк: +10% к опыту в комнате медпоста
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.1f, 0u, 41, kPerNone},  // medbay_study_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.12f, 0u, 29, kPerNone},  // samosbor_witness: перк: +12% к опыту за деяния во время активного самосбора
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.12f, 0u, 29, kPerNone},  // samosbor_witness_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.07f, 0u, kNoCond, kPerNone},  // ration_discipline_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.07f, 0u, kNoCond, kPerNone},  // ration_discipline_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.14f, 0u, 24, kPerNone},  // gas_endurance_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.12f, 0u, 26, kPerNone},  // smoke_breath: перк: снижение расхода запасов в дыму (1/1.12)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.12f, 0u, 26, kPerNone},  // smoke_breath_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.1f, 0u, 28, kPerNone},  // hermetic_ration: перк: снижение расхода еды и воды в гермозоне (1/1.10)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.1f, 0u, 28, kPerNone},  // hermetic_ration_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.12f, 0u, 19, kPerNone},  // cold_water_tolerance: перк: снижение расхода запасов по пояс в воде (1/1.12)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.1f, 0u, 36, kPerNone},  // siren_sprint_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.12f, 0u, 29, kPerNone},  // fog_dash: перк: +12% к скорости хода во время активного самосбора
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.12f, 0u, 29, kPerNone},  // fog_dash_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.12f, 0u, 24, kPerNone},  // gas_breakout: перк: +12% к скорости хода в удушливом газе
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.1f, 0u, 26, kPerNone},  // smoke_crouch: перк: +10% к скорости хода в задымлении
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.1f, 0u, 37, kPerNone},  // lantern_aim: перк: снижение разброса с фонариком в слоте инструмента (1/1.10)
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.1f, 0u, 37, kPerNone},  // lantern_aim_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.1f, 0u, 28, kPerNone},  // hermetic_aim: перк: снижение разброса при стрельбе из гермозоны (1/1.10)
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.1f, 0u, 28, kPerNone},  // hermetic_aim_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.1f, 0u, 21, kPerNone},  // visor_focus: перк: снижение разброса в надетом противогазе ИП-4 (1/1.10)
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.1f, 0u, 21, kPerNone},  // visor_focus_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.1f, 0u, 26, kPerNone},  // breach_brace: перк: +10% к силе ног и хвата в дыму
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.1f, 0u, 26, kPerNone},  // breach_brace_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.1f, 0u, 26, kPerNone},  // blast_evasion: перк: +10% к скорости хода в задымлении
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.1f, 0u, 26, kPerNone},  // blast_evasion_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.12f, 0u, 28, kPerNone},  // hermetic_breach_force: перк: +12% к силе хвата и толчка внутри гермозоны
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.12f, 0u, 28, kPerNone},  // hermetic_breach_force_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.12f, 0u, 22, kPerNone},  // suit_heavy_swing: перк: ускорение отката тяжёлого удара в броне ликвидатора (1/1.12)
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.1f, 0u, 41, kPerNone},  // medbay_calm: перк: +10% к запасу ПСИ в комнате медпоста
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.1f, 0u, 41, kPerNone},  // medbay_calm_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.1f, 0u, 41, kPerNone},  // medbay_vitality: перк: +10% к запасу здоровья в комнате медпоста
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.08f, 0u, 21, kPerNone},  // mask_quick_hands: перк: ускорение отката действий в надетом противогазе ИП-4 (1/1.08)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.08f, 0u, 21, kPerNone},  // mask_quick_hands_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.1f, 0u, 24, kPerNone},  // gas_vitality: перк: +10% к запасу здоровья в удушливом газе
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.1f, 0u, 40, kPerNone},  // workshop_focus: перк: +10% к запасу ПСИ в мастерской или у верстака
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.1f, 0u, 40, kPerNone},  // workshop_focus_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.1f, 0u, 37, kPerNone},  // lantern_calm: перк: +10% к запасу ПСИ с фонариком в слоте инструмента
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.1f, 0u, 40, kPerNone},  // workshop_thrift: перк: снижение расхода еды и воды в мастерской (1/1.10)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.1f, 0u, 40, kPerNone},  // workshop_thrift_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.08f, 0u, 38, kPerNone},  // wrench_snap: перк: ускорение отката действий с гаечным ключом в руках (1/1.08)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.07f, 0u, kNoCond, kPerNone},  // smuggler_stride: перк: +7% к скорости хода по любым пролётам
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.07f, 0u, kNoCond, kPerNone},  // smuggler_stride_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.1f, 0u, kNoCond, kPerNone},  // smuggler_pack: перк: +10% к переносимому весу
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.09f, 0u, 26, kPerNone},  // smoke_snap: перк: ускорение отката удара и выстрела в дыму (1/1.09)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.09f, 0u, 26, kPerNone},  // smoke_snap_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.12f, 0u, 36, kPerNone},  // siren_thrift: перк: снижение расхода запасов при вое сирены (1/1.12)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.09f, 0u, 22, kPerNone},  // suit_mobility: перк: +9% к скорости хода в броне ликвидатора
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.09f, 0u, 22, kPerNone},  // suit_mobility_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.1f, 0u, 22, kPerNone},  // suit_aim: перк: снижение разброса в броне ликвидатора (1/1.10)
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.12f, 0u, 24, kPerNone},  // gas_aim: перк: снижение разброса в удушливом газе (1/1.12)
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.12f, 0u, 24, kPerNone},  // gas_aim_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.1f, 0u, 29, kPerNone},  // samosbor_grit: перк: +10% к запасу здоровья во время активного самосбора
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.12f, 0u, 28, kPerNone},  // hermetic_study: перк: +12% к опыту за деяния внутри гермозоны
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.12f, 0u, 28, kPerNone},  // hermetic_study_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.1f, 0u, 37, kPerNone},  // lantern_study: перк: +10% к опыту с фонариком в слоте инструмента
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.12f, 0u, 36, kPerNone},  // siren_mind: перк: +12% к запасу ПСИ при предупреждении самосбора
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.12f, 0u, 36, kPerNone},  // siren_mind_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.1f, 0u, 28, kPerNone},  // hermetic_pack: перк: +10% к переносимому весу внутри гермозоны
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // pit_vigor: перк: +8% к максимуму здоровья
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.08f, 0u, kNoCond, kPerNone},  // pit_vigor_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.1f, 0u, kNoCond, kPerNone},  // pit_fury: перк: +10% урона в ближнем бою
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.12f, 0u, 26, kPerNone},  // smoke_brawl: перк: +12% урона в ближнем бою в дыму
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.12f, 0u, 26, kPerNone},  // smoke_brawl_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.14f, 0u, 29, kPerNone},  // samosbor_brawl: перк: +14% урона в ближнем бою во время активного самосбора
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.07f, 0u, kNoCond, kPerNone},  // brawler_tempo: перк: ускорение отката удара и выстрела (1/1.07)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.07f, 0u, kNoCond, kPerNone},  // brawler_tempo_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.12f, 0u, 37, kPerNone},  // lantern_bash: перк: +12% урона в ближнем бою с фонариком в слоте инструмента
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.12f, 0u, 19, kPerNone},  // water_aim: перк: снижение разброса в воде по пояс и глубже (1/1.12)
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.12f, 0u, 19, kPerNone},  // water_aim_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.12f, 0u, 19, kPerNone},  // water_carry: перк: +12% к переносимому весу по пояс в воде
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.1f, 0u, 19, kPerNone},  // water_snap: перк: ускорение отката действий в воде по пояс и глубже (1/1.10)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.1f, 0u, 19, kPerNone},  // water_snap_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.08f, 0u, 21, kPerNone},  // mask_stride: перк: +8% к скорости хода в надетом противогазе ИП-4
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.12f, 0u, 44, kPerNone},  // boiler_heat_grit: перк: +12% к запасу здоровья рядом с открытым огнём
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.12f, 0u, 44, kPerNone},  // boiler_heat_grit_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.14f, 0u, 50, kPerNone},  // pipe_wrench_blow: перк: +14% урона в ближнем бою с трубным ключом в руках
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.14f, 0u, 50, kPerNone},  // pipe_wrench_blow_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.14f, 0u, 45, kPerNone},  // methane_composure: перк: снижение расхода запасов в облаке метана (1/1.14)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.2f, 0u, 22, kPerNone},  // harness_rig: перк: +20% к переносимому весу в броне ликвидатора
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.2f, 0u, 22, kPerNone},  // harness_rig_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.2f, 0u, 40, kPerNone},  // bench_belt: перк: +20% к переносимому весу в мастерской
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // siren_grab: перк: +22% к переносимому весу при предупреждении самосбора
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // siren_grab_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // field_study_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // field_study_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.2f, 0u, 41, kPerNone},  // medbay_study: перк: +20% к опыту в комнате медпоста
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.2f, 0u, 41, kPerNone},  // medbay_study_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.22f, 0u, 29, kPerNone},  // samosbor_witness: перк: +22% к опыту за деяния во время активного самосбора
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.22f, 0u, 29, kPerNone},  // samosbor_witness_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // ration_discipline_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // ration_discipline_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.24f, 0u, 24, kPerNone},  // gas_endurance_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.22f, 0u, 26, kPerNone},  // smoke_breath: перк: снижение расхода запасов в дыму (1/1.22)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.22f, 0u, 26, kPerNone},  // smoke_breath_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.2f, 0u, 28, kPerNone},  // hermetic_ration: перк: снижение расхода еды и воды в гермозоне (1/1.20)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.2f, 0u, 28, kPerNone},  // hermetic_ration_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.22f, 0u, 19, kPerNone},  // cold_water_tolerance: перк: снижение расхода запасов по пояс в воде (1/1.22)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 36, kPerNone},  // siren_sprint_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 29, kPerNone},  // fog_dash: перк: +22% к скорости хода во время активного самосбора
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 29, kPerNone},  // fog_dash_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 24, kPerNone},  // gas_breakout: перк: +22% к скорости хода в удушливом газе
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 26, kPerNone},  // smoke_crouch: перк: +20% к скорости хода в задымлении
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.2f, 0u, 37, kPerNone},  // lantern_aim: перк: снижение разброса с фонариком в слоте инструмента (1/1.20)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.2f, 0u, 37, kPerNone},  // lantern_aim_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.2f, 0u, 28, kPerNone},  // hermetic_aim: перк: снижение разброса при стрельбе из гермозоны (1/1.20)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.2f, 0u, 28, kPerNone},  // hermetic_aim_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.2f, 0u, 21, kPerNone},  // visor_focus: перк: снижение разброса в надетом противогазе ИП-4 (1/1.20)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.2f, 0u, 21, kPerNone},  // visor_focus_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.2f, 0u, 26, kPerNone},  // breach_brace: перк: +20% к силе ног и хвата в дыму
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.2f, 0u, 26, kPerNone},  // breach_brace_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 26, kPerNone},  // blast_evasion: перк: +20% к скорости хода в задымлении
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 26, kPerNone},  // blast_evasion_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.22f, 0u, 28, kPerNone},  // hermetic_breach_force: перк: +22% к силе хвата и толчка внутри гермозоны
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.22f, 0u, 28, kPerNone},  // hermetic_breach_force_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.22f, 0u, 22, kPerNone},  // suit_heavy_swing: перк: ускорение отката тяжёлого удара в броне ликвидатора (1/1.22)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.2f, 0u, 41, kPerNone},  // medbay_calm: перк: +20% к запасу ПСИ в комнате медпоста
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.2f, 0u, 41, kPerNone},  // medbay_calm_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.2f, 0u, 41, kPerNone},  // medbay_vitality: перк: +20% к запасу здоровья в комнате медпоста
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.18f, 0u, 21, kPerNone},  // mask_quick_hands: перк: ускорение отката действий в надетом противогазе ИП-4 (1/1.18)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.18f, 0u, 21, kPerNone},  // mask_quick_hands_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.2f, 0u, 24, kPerNone},  // gas_vitality: перк: +20% к запасу здоровья в удушливом газе
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.2f, 0u, 40, kPerNone},  // workshop_focus: перк: +20% к запасу ПСИ в мастерской или у верстака
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.2f, 0u, 40, kPerNone},  // workshop_focus_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.2f, 0u, 37, kPerNone},  // lantern_calm: перк: +20% к запасу ПСИ с фонариком в слоте инструмента
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.2f, 0u, 40, kPerNone},  // workshop_thrift: перк: снижение расхода еды и воды в мастерской (1/1.20)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.2f, 0u, 40, kPerNone},  // workshop_thrift_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.18f, 0u, 38, kPerNone},  // wrench_snap: перк: ускорение отката действий с гаечным ключом в руках (1/1.18)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.16f, 0u, kNoCond, kPerNone},  // smuggler_stride: перк: +16% к скорости хода по любым пролётам
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.16f, 0u, kNoCond, kPerNone},  // smuggler_stride_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.2f, 0u, kNoCond, kPerNone},  // smuggler_pack: перк: +20% к переносимому весу
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.18f, 0u, 26, kPerNone},  // smoke_snap: перк: ускорение отката удара и выстрела в дыму (1/1.18)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.18f, 0u, 26, kPerNone},  // smoke_snap_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.22f, 0u, 36, kPerNone},  // siren_thrift: перк: снижение расхода запасов при вое сирены (1/1.22)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 22, kPerNone},  // suit_mobility: перк: +18% к скорости хода в броне ликвидатора
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 22, kPerNone},  // suit_mobility_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.2f, 0u, 22, kPerNone},  // suit_aim: перк: снижение разброса в броне ликвидатора (1/1.20)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.22f, 0u, 24, kPerNone},  // gas_aim: перк: снижение разброса в удушливом газе (1/1.22)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.22f, 0u, 24, kPerNone},  // gas_aim_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.2f, 0u, 29, kPerNone},  // samosbor_grit: перк: +20% к запасу здоровья во время активного самосбора
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.22f, 0u, 28, kPerNone},  // hermetic_study: перк: +22% к опыту за деяния внутри гермозоны
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.22f, 0u, 28, kPerNone},  // hermetic_study_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.2f, 0u, 37, kPerNone},  // lantern_study: перк: +20% к опыту с фонариком в слоте инструмента
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // siren_mind: перк: +22% к запасу ПСИ при предупреждении самосбора
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // siren_mind_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.2f, 0u, 28, kPerNone},  // hermetic_pack: перк: +20% к переносимому весу внутри гермозоны
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pit_vigor: перк: +18% к максимуму здоровья
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pit_vigor_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.2f, 0u, kNoCond, kPerNone},  // pit_fury: перк: +20% урона в ближнем бою
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.22f, 0u, 26, kPerNone},  // smoke_brawl: перк: +22% урона в ближнем бою в дыму
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.22f, 0u, 26, kPerNone},  // smoke_brawl_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.24f, 0u, 29, kPerNone},  // samosbor_brawl: перк: +24% урона в ближнем бою во время активного самосбора
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // brawler_tempo: перк: ускорение отката удара и выстрела (1/1.16)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // brawler_tempo_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.22f, 0u, 37, kPerNone},  // lantern_bash: перк: +22% урона в ближнем бою с фонариком в слоте инструмента
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.22f, 0u, 19, kPerNone},  // water_aim: перк: снижение разброса в воде по пояс и глубже (1/1.22)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.22f, 0u, 19, kPerNone},  // water_aim_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.22f, 0u, 19, kPerNone},  // water_carry: перк: +22% к переносимому весу по пояс в воде
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.2f, 0u, 19, kPerNone},  // water_snap: перк: ускорение отката действий в воде по пояс и глубже (1/1.20)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.2f, 0u, 19, kPerNone},  // water_snap_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 21, kPerNone},  // mask_stride: перк: +18% к скорости хода в надетом противогазе ИП-4
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.22f, 0u, 44, kPerNone},  // boiler_heat_grit: перк: +22% к запасу здоровья рядом с открытым огнём
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.22f, 0u, 44, kPerNone},  // boiler_heat_grit_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.24f, 0u, 50, kPerNone},  // pipe_wrench_blow: перк: +24% урона в ближнем бою с трубным ключом в руках
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.24f, 0u, 50, kPerNone},  // pipe_wrench_blow_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.24f, 0u, 45, kPerNone},  // methane_composure: перк: снижение расхода запасов в облаке метана (1/1.24)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 42, kPerNone},  // acid_boot_stride: перк: +18% к скорости хода по кислотным каналам коллектора
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 42, kPerNone},  // acid_boot_stride_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.12f, 0u, 42, kPerNone},  // acid_channel_grit: перк: +12% к запасу здоровья в кислотных пролётах коллектора
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.12f, 0u, 42, kPerNone},  // acid_channel_grit_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.09f, 0u, 51, kPerNone},  // fos_lantern_stride: перк: +9% к скорости хода с аккумуляторным фонарём ФОС
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.12f, 0u, 51, kPerNone},  // fos_lantern_aim: перк: снижение разброса с аккумуляторным фонарём ФОС (1/1.12)
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.12f, 0u, 46, kPerNone},  // archive_terminal_xp: перк: +12% к опыту в машзале или у сетевого терминала
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.12f, 0u, 46, kPerNone},  // archive_terminal_xp_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.12f, 0u, 46, kPerNone},  // archive_terminal_psi: перк: +12% к запасу ПСИ в машзале и у терминалов
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.12f, 0u, 46, kPerNone},  // archive_terminal_psi_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.1f, 0u, 53, kPerNone},  // solder_precision: перк: ускорение отката действий с паяльником ЭПСН-40 в руках (1/1.10)
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.12f, 0u, 48, kPerNone},  // storage_pack_haul: перк: +12% к переносимому весу в кладовых и хранилищах
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.12f, 0u, 49, kPerNone},  // aftermath_sweep: перк: +12% к скорости хода в фазе отбоя после самосбора
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.12f, 0u, 49, kPerNone},  // aftermath_sweep_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.14f, 0u, 49, kPerNone},  // aftermath_salvage_xp: перк: +14% к опыту за деяния сразу после отбоя самосбора
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.12f, 0u, 49, kPerNone},  // aftermath_salvage_carry: перк: +12% к переносимому весу в фазе отбоя самосбора
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.14f, 0u, 54, kPerNone},  // cult_robe_psi: перк: +14% к запасу ПСИ в надетой рясе культиста
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.14f, 0u, 54, kPerNone},  // cult_robe_psi_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.14f, 0u, 55, kPerNone},  // heavy_plate_brace: перк: +14% к силе ног и хвата в тяжёлой штурмовой броне
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.12f, 0u, 55, kPerNone},  // heavy_plate_carry: перк: +12% к переносимому весу в тяжёлой броне
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.14f, 0u, 52, kPerNone},  // bolt_cutter_breach: перк: +14% урона в ближнем бою с аварийным болторезом в руках
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.22f, 0u, 42, kPerNone},  // acid_channel_grit: перк: +22% к запасу здоровья в кислотных пролётах коллектора
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.22f, 0u, 42, kPerNone},  // acid_channel_grit_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 51, kPerNone},  // fos_lantern_stride: перк: +18% к скорости хода с аккумуляторным фонарём ФОС
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.22f, 0u, 51, kPerNone},  // fos_lantern_aim: перк: снижение разброса с аккумуляторным фонарём ФОС (1/1.22)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.22f, 0u, 46, kPerNone},  // archive_terminal_xp: перк: +22% к опыту в машзале или у сетевого терминала
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.22f, 0u, 46, kPerNone},  // archive_terminal_xp_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 46, kPerNone},  // archive_terminal_psi: перк: +22% к запасу ПСИ в машзале и у терминалов
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 46, kPerNone},  // archive_terminal_psi_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.2f, 0u, 53, kPerNone},  // solder_precision: перк: ускорение отката действий с паяльником ЭПСН-40 в руках (1/1.20)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.22f, 0u, 48, kPerNone},  // storage_pack_haul: перк: +22% к переносимому весу в кладовых и хранилищах
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 49, kPerNone},  // aftermath_sweep: перк: +22% к скорости хода в фазе отбоя после самосбора
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 49, kPerNone},  // aftermath_sweep_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.24f, 0u, 49, kPerNone},  // aftermath_salvage_xp: перк: +24% к опыту за деяния сразу после отбоя самосбора
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.22f, 0u, 49, kPerNone},  // aftermath_salvage_carry: перк: +22% к переносимому весу в фазе отбоя самосбора
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.24f, 0u, 54, kPerNone},  // cult_robe_psi: перк: +24% к запасу ПСИ в надетой рясе культиста
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.24f, 0u, 54, kPerNone},  // cult_robe_psi_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 55, kPerNone},  // heavy_plate_brace: перк: +24% к силе ног и хвата в тяжёлой штурмовой броне
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.22f, 0u, 55, kPerNone},  // heavy_plate_carry: перк: +22% к переносимому весу в тяжёлой броне
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.24f, 0u, 52, kPerNone},  // bolt_cutter_breach: перк: +24% урона в ближнем бою с аварийным болторезом в руках
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{

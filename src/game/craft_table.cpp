@@ -2,9 +2,9 @@
 // data/items.csv + data/craft_recipes.csv — do not hand-edit. Edit the CSVs and
 // re-run the generator; see [craft.h].
 //
-// 471 recipes, one per item id, carrying 5764 authored composition units in total.
+// 481 recipes, one per item id, carrying 5764 authored composition units in total.
 //
-// 147 knowledge sources teaching 1049 recipes between them.
+// 145 knowledge sources teaching 1014 recipes between them.
 //
 // This file carries Cyrillic string literals (the source flavour text), which is
 // what makes /utf-8 load-bearing on MSVC rather than merely defensive — the same
@@ -80,8 +80,8 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
     // [10] id 11  ammo_762tt  total 2
     CraftRecipe{ {0, 0, 0, 0, 1, 1, 0, 0}, interact_row("lathe"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
-    // [11] id 12  ammo_9mm  total 2
-    CraftRecipe{ {0, 0, 0, 0, 1, 1, 0, 0}, interact_row("lathe"),
+    // [11] id 12  ammo_9mm  total 1
+    CraftRecipe{ {0, 0, 1, 0, 0, 0, 0, 0}, interact_row("lathe"),
                  static_cast<std::uint8_t>(kCraftDiscoverable | kCraftKnownByDefault) },
     // [12] id 13  ammo_belt  total 4
     CraftRecipe{ {0, 0, 0, 0, 2, 2, 0, 0}, interact_row("lathe"),
@@ -164,8 +164,8 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
     // [38] id 39  ballot  total 1
     CraftRecipe{ {0, 0, 1, 0, 0, 0, 0, 0}, interact_row("workbench"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
-    // [39] id 40  bandage  total 3
-    CraftRecipe{ {0, 0, 1, 0, 2, 0, 0, 0}, interact_row("lab_bench"),
+    // [39] id 40  bandage  total 1
+    CraftRecipe{ {0, 0, 1, 0, 0, 0, 0, 0}, interact_row("lab_bench"),
                  static_cast<std::uint8_t>(kCraftDiscoverable | kCraftKnownByDefault) },
     // [40] id 41  bank_debt_paper  total 8
     CraftRecipe{ {3, 0, 5, 0, 0, 0, 0, 0}, interact_row("workbench"),
@@ -213,8 +213,8 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
     CraftRecipe{ {0, 0, 2, 2, 4, 0, 0, 0}, interact_row("lab_bench"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
     // [55] id 56  boiler_water  total 2
-    CraftRecipe{ {0, 0, 1, 0, 1, 0, 0, 0}, kNoInteract,
-                 static_cast<std::uint8_t>(kCraftDiscoverable) },
+    CraftRecipe{ {1, 0, 1, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(kCraftDiscoverable | kCraftKnownByDefault) },
     // [56] id 57  book  total 2
     CraftRecipe{ {0, 0, 2, 0, 0, 0, 0, 0}, interact_row("workbench"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
@@ -236,8 +236,8 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
     // [62] id 63  breach_charge  total 16
     CraftRecipe{ {4, 0, 0, 0, 7, 5, 0, 0}, interact_row("lathe"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
-    // [63] id 64  bread  total 2
-    CraftRecipe{ {0, 0, 1, 1, 0, 0, 0, 0}, kNoInteract,
+    // [63] id 64  bread  total 1
+    CraftRecipe{ {0, 0, 1, 0, 0, 0, 0, 0}, kNoInteract,
                  static_cast<std::uint8_t>(kCraftDiscoverable | kCraftKnownByDefault) },
     // [64] id 65  brown_slime_cleanup_act  total 3
     CraftRecipe{ {0, 0, 1, 1, 1, 0, 0, 0}, interact_row("workbench"),
@@ -275,8 +275,8 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
     // [75] id 76  chainsaw  total 24
     CraftRecipe{ {11, 0, 0, 0, 0, 13, 0, 0}, interact_row("lathe"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
-    // [76] id 77  chalk  total 2
-    CraftRecipe{ {1, 0, 0, 0, 0, 1, 0, 0}, interact_row("workbench"),
+    // [76] id 77  chalk  total 1
+    CraftRecipe{ {0, 0, 1, 0, 0, 0, 0, 0}, interact_row("workbench"),
                  static_cast<std::uint8_t>(kCraftDiscoverable | kCraftKnownByDefault) },
     // [77] id 78  checkers_board  total 5
     CraftRecipe{ {1, 0, 4, 0, 0, 0, 0, 0}, interact_row("workbench"),
@@ -308,8 +308,8 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
     // [86] id 87  chizh3_shotgun  total 8
     CraftRecipe{ {2, 1, 1, 0, 0, 4, 0, 0}, interact_row("lathe"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
-    // [87] id 88  cigs  total 2
-    CraftRecipe{ {0, 0, 1, 1, 0, 0, 0, 0}, interact_row("workbench"),
+    // [87] id 88  cigs  total 1
+    CraftRecipe{ {0, 0, 1, 0, 0, 0, 0, 0}, interact_row("workbench"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
     // [88] id 89  circuit_board  total 5
     CraftRecipe{ {1, 3, 1, 0, 0, 0, 0, 0}, interact_row("workbench"),
@@ -557,14 +557,14 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
     // [169] id 170  gravity_beam_emitter  total 180
     CraftRecipe{ {30, 70, 0, 0, 10, 40, 0, 30}, interact_row("terminal"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
-    // [170] id 171  green_briquette  total 2
-    CraftRecipe{ {0, 0, 1, 1, 0, 0, 0, 0}, kNoInteract,
+    // [170] id 171  green_briquette  total 1
+    CraftRecipe{ {0, 0, 1, 0, 0, 0, 0, 0}, kNoInteract,
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
     // [171] id 172  grenade  total 11
     CraftRecipe{ {2, 0, 0, 0, 6, 3, 0, 0}, interact_row("lathe"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
-    // [172] id 173  grey_briquette  total 2
-    CraftRecipe{ {0, 0, 1, 1, 0, 0, 0, 0}, kNoInteract,
+    // [172] id 173  grey_briquette  total 1
+    CraftRecipe{ {0, 0, 1, 0, 0, 0, 0, 0}, kNoInteract,
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
     // [173] id 174  grn420_gravizhernov  total 128
     CraftRecipe{ {18, 49, 0, 0, 6, 31, 0, 24}, interact_row("terminal"),
@@ -602,8 +602,8 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
     // [184] id 185  holy_water  total 8
     CraftRecipe{ {0, 0, 2, 0, 4, 0, 2, 0}, interact_row("lab_bench"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
-    // [185] id 186  homemade_9mm  total 2
-    CraftRecipe{ {0, 0, 0, 0, 1, 1, 0, 0}, interact_row("lathe"),
+    // [185] id 186  homemade_9mm  total 1
+    CraftRecipe{ {0, 0, 1, 0, 0, 0, 0, 0}, interact_row("lathe"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
     // [186] id 187  homemade_ammo_instruction  total 5
     CraftRecipe{ {0, 0, 3, 1, 1, 0, 0, 0}, interact_row("workbench"),
@@ -647,8 +647,8 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
     // [199] id 200  karkarov_pistol  total 8
     CraftRecipe{ {2, 1, 1, 0, 0, 4, 0, 0}, interact_row("lathe"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
-    // [200] id 201  kasha  total 2
-    CraftRecipe{ {0, 0, 1, 1, 0, 0, 0, 0}, kNoInteract,
+    // [200] id 201  kasha  total 1
+    CraftRecipe{ {0, 0, 1, 0, 0, 0, 0, 0}, kNoInteract,
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
     // [201] id 202  key  total 5
     CraftRecipe{ {1, 0, 1, 0, 0, 3, 0, 0}, interact_row("workbench"),
@@ -662,8 +662,8 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
     // [204] id 205  knife  total 3
     CraftRecipe{ {1, 0, 0, 0, 0, 2, 0, 0}, interact_row("lathe"),
                  static_cast<std::uint8_t>(kCraftDiscoverable | kCraftKnownByDefault) },
-    // [205] id 206  kompot  total 2
-    CraftRecipe{ {0, 0, 1, 0, 1, 0, 0, 0}, kNoInteract,
+    // [205] id 206  kompot  total 1
+    CraftRecipe{ {0, 0, 1, 0, 0, 0, 0, 0}, kNoInteract,
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
     // [206] id 207  krona_battery  total 3
     CraftRecipe{ {0, 2, 1, 0, 0, 0, 0, 0}, interact_row("workbench"),
@@ -808,7 +808,7 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
     // [253] id 254  note  total 1
     CraftRecipe{ {0, 0, 1, 0, 0, 0, 0, 0}, kNoInteract,
-                 static_cast<std::uint8_t>(kCraftDiscoverable | kCraftKnownByDefault) },
+                 static_cast<std::uint8_t>(kCraftDiscoverable) },
     // [254] id 255  o15_multijet_flamer  total 35
     CraftRecipe{ {8, 2, 0, 0, 15, 10, 0, 0}, interact_row("lathe"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
@@ -851,8 +851,8 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
     // [267] id 268  pbrog1_foam_launcher  total 16
     CraftRecipe{ {3, 0, 0, 0, 7, 6, 0, 0}, interact_row("lathe"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
-    // [268] id 269  pearl_barley  total 2
-    CraftRecipe{ {0, 0, 1, 1, 0, 0, 0, 0}, kNoInteract,
+    // [268] id 269  pearl_barley  total 1
+    CraftRecipe{ {0, 0, 1, 0, 0, 0, 0, 0}, kNoInteract,
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
     // [269] id 270  permanent_pass  total 8
     CraftRecipe{ {0, 0, 8, 0, 0, 0, 0, 0}, interact_row("workbench"),
@@ -887,8 +887,8 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
     // [279] id 280  ppsh  total 16
     CraftRecipe{ {6, 2, 0, 0, 1, 7, 0, 0}, interact_row("lathe"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
-    // [280] id 281  pressed_sugar  total 2
-    CraftRecipe{ {0, 0, 1, 1, 0, 0, 0, 0}, kNoInteract,
+    // [280] id 281  pressed_sugar  total 1
+    CraftRecipe{ {0, 0, 1, 0, 0, 0, 0, 0}, kNoInteract,
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
     // [281] id 282  pressure_logbook  total 5
     CraftRecipe{ {0, 0, 5, 0, 0, 0, 0, 0}, interact_row("workbench"),
@@ -1063,7 +1063,7 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
     // [338] id 339  rubber_door_wedge  total 5
     CraftRecipe{ {3, 0, 2, 0, 0, 0, 0, 0}, interact_row("workbench"),
-                 static_cast<std::uint8_t>(kCraftDiscoverable) },
+                 static_cast<std::uint8_t>(kCraftDiscoverable | kCraftKnownByDefault) },
     // [339] id 340  rubber_strip  total 3
     CraftRecipe{ {0, 0, 3, 0, 0, 0, 0, 0}, interact_row("workbench"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
@@ -1214,8 +1214,8 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
     // [388] id 389  sound_emitter  total 5
     CraftRecipe{ {1, 3, 1, 0, 0, 0, 0, 0}, interact_row("workbench"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
-    // [389] id 390  soup_cube  total 2
-    CraftRecipe{ {0, 0, 1, 1, 0, 0, 0, 0}, kNoInteract,
+    // [389] id 390  soup_cube  total 1
+    CraftRecipe{ {0, 0, 1, 0, 0, 0, 0, 0}, kNoInteract,
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
     // [390] id 391  spore_print  total 3
     CraftRecipe{ {0, 0, 3, 0, 0, 0, 0, 0}, interact_row("workbench"),
@@ -1244,8 +1244,8 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
     // [398] id 399  substrate_sack  total 3
     CraftRecipe{ {0, 0, 3, 0, 0, 0, 0, 0}, interact_row("workbench"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
-    // [399] id 400  sugar_pack  total 2
-    CraftRecipe{ {0, 0, 1, 1, 0, 0, 0, 0}, kNoInteract,
+    // [399] id 400  sugar_pack  total 1
+    CraftRecipe{ {0, 0, 1, 0, 0, 0, 0, 0}, kNoInteract,
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
     // [400] id 401  syringe_empty  total 3
     CraftRecipe{ {0, 0, 3, 0, 0, 0, 0, 0}, interact_row("workbench"),
@@ -1253,8 +1253,8 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
     // [401] id 402  tanev_svt40  total 82
     CraftRecipe{ {25, 13, 0, 0, 6, 38, 0, 0}, interact_row("lathe"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
-    // [402] id 403  tea  total 2
-    CraftRecipe{ {0, 0, 1, 0, 1, 0, 0, 0}, kNoInteract,
+    // [402] id 403  tea  total 1
+    CraftRecipe{ {0, 0, 1, 0, 0, 0, 0, 0}, kNoInteract,
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
     // [403] id 404  technical_spirit  total 5
     CraftRecipe{ {0, 0, 2, 1, 2, 0, 0, 0}, interact_row("lab_bench"),
@@ -1343,14 +1343,14 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
     // [431] id 432  weapon_permit_signed  total 8
     CraftRecipe{ {0, 0, 8, 0, 0, 0, 0, 0}, interact_row("workbench"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
-    // [432] id 433  wet_rag_bundle  total 2
-    CraftRecipe{ {1, 0, 1, 0, 0, 0, 0, 0}, kNoInteract,
+    // [432] id 433  wet_rag_bundle  total 1
+    CraftRecipe{ {0, 0, 1, 0, 0, 0, 0, 0}, kNoInteract,
                  static_cast<std::uint8_t>(kCraftDiscoverable | kCraftKnownByDefault) },
     // [433] id 434  wrench  total 5
     CraftRecipe{ {2, 0, 0, 0, 0, 3, 0, 0}, interact_row("lathe"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
-    // [434] id 435  yeast_bread  total 2
-    CraftRecipe{ {0, 0, 1, 1, 0, 0, 0, 0}, kNoInteract,
+    // [434] id 435  yeast_bread  total 1
+    CraftRecipe{ {0, 0, 1, 0, 0, 0, 0, 0}, kNoInteract,
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
     // [435] id 436  zatychkin_pistol  total 16
     CraftRecipe{ {5, 2, 0, 0, 1, 8, 0, 0}, interact_row("lathe"),
@@ -1430,8 +1430,8 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
     // [460] id 461  condensed_milk_can  total 4
     CraftRecipe{ {0, 0, 2, 2, 0, 0, 0, 0}, interact_row("workbench"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
-    // [461] id 462  army_rusk_pack  total 2
-    CraftRecipe{ {0, 0, 1, 1, 0, 0, 0, 0}, kNoInteract,
+    // [461] id 462  army_rusk_pack  total 1
+    CraftRecipe{ {0, 0, 1, 0, 0, 0, 0, 0}, kNoInteract,
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
     // [462] id 463  pickled_sprats_can  total 3
     CraftRecipe{ {0, 0, 1, 2, 0, 0, 0, 0}, interact_row("workbench"),
@@ -1460,12 +1460,42 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
     // [470] id 471  feldsher_handbook  total 6
     CraftRecipe{ {0, 0, 3, 1, 2, 0, 0, 0}, interact_row("lab_bench"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
+    // [471] id 472  note_khrushi_stair_stash  total 1
+    CraftRecipe{ {0, 0, 1, 0, 0, 0, 0, 0}, interact_row("workbench"),
+                 static_cast<std::uint8_t>(kCraftDiscoverable) },
+    // [472] id 473  note_boiler_valve_sabotage  total 2
+    CraftRecipe{ {0, 0, 2, 0, 0, 0, 0, 0}, interact_row("workbench"),
+                 static_cast<std::uint8_t>(kCraftDiscoverable) },
+    // [473] id 474  note_archive_missing_shift  total 2
+    CraftRecipe{ {0, 0, 2, 0, 0, 0, 0, 0}, interact_row("workbench"),
+                 static_cast<std::uint8_t>(kCraftDiscoverable) },
+    // [474] id 475  note_collector_acid_bypass  total 2
+    CraftRecipe{ {0, 0, 2, 0, 0, 0, 0, 0}, interact_row("workbench"),
+                 static_cast<std::uint8_t>(kCraftDiscoverable) },
+    // [475] id 476  note_hydro_quarantine_order  total 2
+    CraftRecipe{ {0, 0, 2, 0, 0, 0, 0, 0}, interact_row("workbench"),
+                 static_cast<std::uint8_t>(kCraftDiscoverable) },
+    // [476] id 477  note_infirmary_box2  total 2
+    CraftRecipe{ {0, 0, 2, 0, 0, 0, 0, 0}, interact_row("workbench"),
+                 static_cast<std::uint8_t>(kCraftDiscoverable) },
+    // [477] id 478  note_substation_arc_log  total 2
+    CraftRecipe{ {0, 0, 2, 0, 0, 0, 0, 0}, interact_row("workbench"),
+                 static_cast<std::uint8_t>(kCraftDiscoverable) },
+    // [478] id 479  note_depot_dead_drop  total 2
+    CraftRecipe{ {0, 0, 2, 0, 0, 0, 0, 0}, interact_row("workbench"),
+                 static_cast<std::uint8_t>(kCraftDiscoverable) },
+    // [479] id 480  note_padic_cult_chalk  total 2
+    CraftRecipe{ {0, 0, 2, 0, 0, 0, 0, 0}, interact_row("workbench"),
+                 static_cast<std::uint8_t>(kCraftDiscoverable) },
+    // [480] id 481  note_blame_relay_cipher  total 2
+    CraftRecipe{ {0, 0, 2, 0, 0, 0, 0, 0}, interact_row("workbench"),
+                 static_cast<std::uint8_t>(kCraftDiscoverable) },
 }};
 
 const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
-    // [0] default_survival_basics  kind Default  teaches 8
-    CraftSource{ {ItemId{64u}, ItemId{424u}, ItemId{40u}, ItemId{433u}, ItemId{205u}, ItemId{77u}, ItemId{254u}, ItemId{12u}, kInvalidItem},
-                 kInvalidItem, 8, 0 },
+    // [0] default_survival_basics  kind Default  teaches 9
+    CraftSource{ {ItemId{64u}, ItemId{424u}, ItemId{56u}, ItemId{40u}, ItemId{433u}, ItemId{205u}, ItemId{77u}, ItemId{12u}, ItemId{339u}},
+                 kInvalidItem, 9, 0 },
     // [1] item_blueprint_t1_folder  kind Item  teaches 4
     CraftSource{ {ItemId{121u}, ItemId{156u}, ItemId{120u}, ItemId{142u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  ItemId{51u}, 4, 1 },
@@ -1481,18 +1511,18 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     // [5] item_homemade_ammo_instruction  kind Item  teaches 3
     CraftSource{ {ItemId{186u}, ItemId{12u}, ItemId{188u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  ItemId{187u}, 3, 0 },
-    // [6] item_track_diagram_scrap  kind Item  teaches 3
-    CraftSource{ {ItemId{316u}, ItemId{317u}, ItemId{410u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{410u}, 3, 0 },
+    // [6] item_track_diagram_scrap  kind Item  teaches 2
+    CraftSource{ {ItemId{316u}, ItemId{317u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{410u}, 2, 0 },
     // [7] item_frozen_item_shard  kind Item  teaches 2
     CraftSource{ {ItemId{154u}, ItemId{294u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  ItemId{153u}, 2, 1 },
     // [8] item_junior_tech_case  kind Item  teaches 2
     CraftSource{ {ItemId{389u}, ItemId{314u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  ItemId{199u}, 2, 0 },
-    // [9] item_relay_diagram  kind Item  teaches 2
-    CraftSource{ {ItemId{316u}, ItemId{330u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{330u}, 2, 1 },
+    // [9] item_relay_diagram  kind Item  teaches 1
+    CraftSource{ {ItemId{316u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{330u}, 1, 1 },
     // [10] item_hermodoor_journal  kind Item  teaches 4
     CraftSource{ {ItemId{183u}, ItemId{36u}, ItemId{48u}, ItemId{110u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  ItemId{184u}, 4, 0 },
@@ -1613,18 +1643,18 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     // [49] item_terminal_order_receipt  kind Item  teaches 9
     CraftSource{ {ItemId{275u}, ItemId{160u}, ItemId{44u}, ItemId{37u}, ItemId{174u}, ItemId{16u}, ItemId{89u}, ItemId{350u}, ItemId{204u}},
                  ItemId{406u}, 9, 1 },
-    // [50] item_void_archive_warrant  kind Item  teaches 9
-    CraftSource{ {ItemId{174u}, ItemId{37u}, ItemId{44u}, ItemId{170u}, ItemId{304u}, ItemId{295u}, ItemId{294u}, ItemId{422u}, ItemId{421u}},
-                 ItemId{421u}, 9, 1 },
-    // [51] item_psi_dust  kind Item  teaches 9
-    CraftSource{ {ItemId{303u}, ItemId{287u}, ItemId{291u}, ItemId{296u}, ItemId{297u}, ItemId{299u}, ItemId{298u}, ItemId{293u}, ItemId{289u}},
-                 ItemId{289u}, 9, 1 },
+    // [50] item_void_archive_warrant  kind Item  teaches 8
+    CraftSource{ {ItemId{174u}, ItemId{37u}, ItemId{44u}, ItemId{170u}, ItemId{304u}, ItemId{295u}, ItemId{294u}, ItemId{422u}, kInvalidItem},
+                 ItemId{421u}, 8, 1 },
+    // [51] item_psi_dust  kind Item  teaches 8
+    CraftSource{ {ItemId{303u}, ItemId{287u}, ItemId{291u}, ItemId{296u}, ItemId{297u}, ItemId{299u}, ItemId{298u}, ItemId{293u}, kInvalidItem},
+                 ItemId{289u}, 8, 1 },
     // [52] item_strange_clot  kind Item  teaches 9
     CraftSource{ {ItemId{285u}, ItemId{290u}, ItemId{292u}, ItemId{300u}, ItemId{302u}, ItemId{288u}, ItemId{286u}, ItemId{304u}, ItemId{295u}},
                  ItemId{398u}, 9, 0 },
-    // [53] item_spore_print  kind Item  teaches 8
-    CraftSource{ {ItemId{399u}, ItemId{241u}, ItemId{440u}, ItemId{439u}, ItemId{438u}, ItemId{284u}, ItemId{191u}, ItemId{391u}, kInvalidItem},
-                 ItemId{391u}, 8, 1 },
+    // [53] item_spore_print  kind Item  teaches 7
+    CraftSource{ {ItemId{399u}, ItemId{241u}, ItemId{440u}, ItemId{439u}, ItemId{438u}, ItemId{284u}, ItemId{191u}, kInvalidItem, kInvalidItem},
+                 ItemId{391u}, 7, 1 },
     // [54] item_blank_form  kind Item  teaches 9
     CraftSource{ {ItemId{96u}, ItemId{425u}, ItemId{405u}, ItemId{423u}, ItemId{116u}, ItemId{246u}, ItemId{39u}, ItemId{73u}, ItemId{415u}},
                  ItemId{46u}, 9, 1 },
@@ -1640,9 +1670,9 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     // [58] item_stolen_terminal_stamp  kind Item  teaches 9
     CraftSource{ {ItemId{406u}, ItemId{146u}, ItemId{151u}, ItemId{248u}, ItemId{249u}, ItemId{105u}, ItemId{431u}, ItemId{351u}, ItemId{247u}},
                  ItemId{397u}, 9, 0 },
-    // [59] item_brown_slime_cleanup_act  kind Item  teaches 8
-    CraftSource{ {ItemId{375u}, ItemId{368u}, ItemId{369u}, ItemId{370u}, ItemId{371u}, ItemId{443u}, ItemId{416u}, ItemId{65u}, kInvalidItem},
-                 ItemId{65u}, 8, 0 },
+    // [59] item_brown_slime_cleanup_act  kind Item  teaches 7
+    CraftSource{ {ItemId{375u}, ItemId{368u}, ItemId{369u}, ItemId{370u}, ItemId{371u}, ItemId{443u}, ItemId{416u}, kInvalidItem, kInvalidItem},
+                 ItemId{65u}, 7, 0 },
     // [60] item_contaminated_sample_act  kind Item  teaches 9
     CraftSource{ {ItemId{104u}, ItemId{109u}, ItemId{376u}, ItemId{377u}, ItemId{441u}, ItemId{428u}, ItemId{131u}, ItemId{49u}, ItemId{102u}},
                  ItemId{103u}, 9, 0 },
@@ -1682,9 +1712,9 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     // [72] item_personal_file_copy  kind Item  teaches 9
     CraftSource{ {ItemId{267u}, ItemId{331u}, ItemId{237u}, ItemId{327u}, ItemId{225u}, ItemId{395u}, ItemId{29u}, ItemId{149u}, ItemId{228u}},
                  ItemId{272u}, 9, 0 },
-    // [73] item_pneumomail_capsule  kind Item  teaches 8
-    CraftSource{ {ItemId{225u}, ItemId{327u}, ItemId{237u}, ItemId{277u}, ItemId{354u}, ItemId{116u}, ItemId{234u}, ItemId{71u}, kInvalidItem},
-                 ItemId{277u}, 8, 0 },
+    // [73] item_pneumomail_capsule  kind Item  teaches 7
+    CraftSource{ {ItemId{225u}, ItemId{327u}, ItemId{237u}, ItemId{354u}, ItemId{116u}, ItemId{234u}, ItemId{71u}, kInvalidItem, kInvalidItem},
+                 ItemId{277u}, 7, 0 },
     // [74] item_metro_ticket  kind Item  teaches 8
     CraftSource{ {ItemId{315u}, ItemId{319u}, ItemId{318u}, ItemId{317u}, ItemId{316u}, ItemId{410u}, ItemId{198u}, ItemId{110u}, kInvalidItem},
                  ItemId{234u}, 8, 0 },
@@ -1694,96 +1724,96 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     // [76] item_ration_registry_extract  kind Item  teaches 8
     CraftSource{ {ItemId{208u}, ItemId{122u}, ItemId{70u}, ItemId{461u}, ItemId{328u}, ItemId{281u}, ItemId{220u}, ItemId{131u}, kInvalidItem},
                  ItemId{322u}, 8, 0 },
-    // [77] item_archive_access_permit  kind Item  teaches 7
-    CraftSource{ {ItemId{89u}, ItemId{204u}, ItemId{350u}, ItemId{145u}, ItemId{414u}, ItemId{29u}, ItemId{320u}, kInvalidItem, kInvalidItem},
-                 ItemId{29u}, 7, 0 },
+    // [77] item_archive_access_permit  kind Item  teaches 6
+    CraftSource{ {ItemId{89u}, ItemId{204u}, ItemId{350u}, ItemId{145u}, ItemId{414u}, ItemId{320u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{29u}, 6, 0 },
     // [78] item_stolen_archive_card  kind Item  teaches 7
-    CraftSource{ {ItemId{395u}, ItemId{149u}, ItemId{235u}, ItemId{132u}, ItemId{450u}, ItemId{455u}, ItemId{456u}, kInvalidItem, kInvalidItem},
+    CraftSource{ {ItemId{149u}, ItemId{235u}, ItemId{132u}, ItemId{450u}, ItemId{455u}, ItemId{456u}, ItemId{474u}, kInvalidItem, kInvalidItem},
                  ItemId{395u}, 7, 1 },
-    // [79] item_missing_record_file  kind Item  teaches 7
-    CraftSource{ {ItemId{237u}, ItemId{272u}, ItemId{267u}, ItemId{331u}, ItemId{192u}, ItemId{352u}, ItemId{46u}, kInvalidItem, kInvalidItem},
-                 ItemId{237u}, 7, 0 },
-    // [80] item_record_exposure_notice  kind Item  teaches 7
-    CraftSource{ {ItemId{327u}, ItemId{69u}, ItemId{259u}, ItemId{225u}, ItemId{116u}, ItemId{354u}, ItemId{73u}, kInvalidItem, kInvalidItem},
-                 ItemId{327u}, 7, 0 },
-    // [81] item_manometer  kind Item  teaches 8
-    CraftSource{ {ItemId{227u}, ItemId{36u}, ItemId{183u}, ItemId{353u}, ItemId{446u}, ItemId{452u}, ItemId{458u}, ItemId{459u}, kInvalidItem},
-                 ItemId{227u}, 8, 0 },
-    // [82] item_asbestos_cord  kind Item  teaches 7
-    CraftSource{ {ItemId{36u}, ItemId{183u}, ItemId{182u}, ItemId{339u}, ItemId{133u}, ItemId{120u}, ItemId{48u}, kInvalidItem, kInvalidItem},
-                 ItemId{36u}, 7, 0 },
-    // [83] item_pump_impeller  kind Item  teaches 8
-    CraftSource{ {ItemId{307u}, ItemId{426u}, ItemId{341u}, ItemId{460u}, ItemId{452u}, ItemId{434u}, ItemId{232u}, ItemId{392u}, kInvalidItem},
-                 ItemId{307u}, 8, 0 },
-    // [84] item_magnetic_starter_coil  kind Item  teaches 8
-    CraftSource{ {ItemId{457u}, ItemId{456u}, ItemId{455u}, ItemId{156u}, ItemId{210u}, ItemId{450u}, ItemId{451u}, ItemId{454u}, kInvalidItem},
-                 ItemId{457u}, 8, 0 },
-    // [85] item_elevator_access_order  kind Item  teaches 7
-    CraftSource{ {ItemId{124u}, ItemId{125u}, ItemId{212u}, ItemId{457u}, ItemId{330u}, ItemId{453u}, ItemId{207u}, kInvalidItem, kInvalidItem},
-                 ItemId{124u}, 7, 0 },
+    // [79] item_missing_record_file  kind Item  teaches 8
+    CraftSource{ {ItemId{272u}, ItemId{267u}, ItemId{331u}, ItemId{192u}, ItemId{352u}, ItemId{46u}, ItemId{277u}, ItemId{254u}, kInvalidItem},
+                 ItemId{237u}, 8, 0 },
+    // [80] item_record_exposure_notice  kind Item  teaches 6
+    CraftSource{ {ItemId{69u}, ItemId{259u}, ItemId{225u}, ItemId{116u}, ItemId{354u}, ItemId{73u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{327u}, 6, 0 },
+    // [81] item_manometer  kind Item  teaches 7
+    CraftSource{ {ItemId{36u}, ItemId{183u}, ItemId{353u}, ItemId{446u}, ItemId{452u}, ItemId{458u}, ItemId{459u}, kInvalidItem, kInvalidItem},
+                 ItemId{227u}, 7, 0 },
+    // [82] item_asbestos_cord  kind Item  teaches 6
+    CraftSource{ {ItemId{183u}, ItemId{182u}, ItemId{339u}, ItemId{133u}, ItemId{120u}, ItemId{48u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{36u}, 6, 0 },
+    // [83] item_pump_impeller  kind Item  teaches 7
+    CraftSource{ {ItemId{426u}, ItemId{341u}, ItemId{460u}, ItemId{452u}, ItemId{434u}, ItemId{232u}, ItemId{392u}, kInvalidItem, kInvalidItem},
+                 ItemId{307u}, 7, 0 },
+    // [84] item_magnetic_starter_coil  kind Item  teaches 7
+    CraftSource{ {ItemId{456u}, ItemId{455u}, ItemId{156u}, ItemId{210u}, ItemId{450u}, ItemId{451u}, ItemId{454u}, kInvalidItem, kInvalidItem},
+                 ItemId{457u}, 7, 0 },
+    // [85] item_elevator_access_order  kind Item  teaches 6
+    CraftSource{ {ItemId{125u}, ItemId{212u}, ItemId{457u}, ItemId{330u}, ItemId{453u}, ItemId{207u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{124u}, 6, 0 },
     // [86] item_rail_depot_pass  kind Item  teaches 7
-    CraftSource{ {ItemId{315u}, ItemId{318u}, ItemId{317u}, ItemId{316u}, ItemId{410u}, ItemId{448u}, ItemId{449u}, kInvalidItem, kInvalidItem},
+    CraftSource{ {ItemId{318u}, ItemId{317u}, ItemId{316u}, ItemId{410u}, ItemId{448u}, ItemId{449u}, ItemId{479u}, kInvalidItem, kInvalidItem},
                  ItemId{315u}, 7, 0 },
-    // [87] item_raionsovet_floor_pass  kind Item  teaches 7
-    CraftSource{ {ItemId{320u}, ItemId{270u}, ItemId{256u}, ItemId{405u}, ItemId{209u}, ItemId{180u}, ItemId{264u}, kInvalidItem, kInvalidItem},
-                 ItemId{320u}, 7, 0 },
-    // [88] item_ovb_search_warrant  kind Item  teaches 8
-    CraftSource{ {ItemId{258u}, ItemId{99u}, ItemId{98u}, ItemId{361u}, ItemId{338u}, ItemId{35u}, ItemId{312u}, ItemId{313u}, kInvalidItem},
-                 ItemId{258u}, 8, 1 },
-    // [89] item_confiscation_warrant  kind Item  teaches 7
-    CraftSource{ {ItemId{99u}, ItemId{98u}, ItemId{221u}, ItemId{432u}, ItemId{54u}, ItemId{107u}, ItemId{115u}, kInvalidItem, kInvalidItem},
-                 ItemId{99u}, 7, 1 },
-    // [90] item_liquidator_token  kind Item  teaches 8
-    CraftSource{ {ItemId{221u}, ItemId{34u}, ItemId{196u}, ItemId{159u}, ItemId{215u}, ItemId{219u}, ItemId{217u}, ItemId{417u}, kInvalidItem},
-                 ItemId{221u}, 8, 0 },
-    // [91] item_shelter_seat_card  kind Item  teaches 8
-    CraftSource{ {ItemId{357u}, ItemId{359u}, ItemId{339u}, ItemId{183u}, ItemId{182u}, ItemId{136u}, ItemId{453u}, ItemId{465u}, kInvalidItem},
-                 ItemId{357u}, 8, 0 },
+    // [87] item_raionsovet_floor_pass  kind Item  teaches 6
+    CraftSource{ {ItemId{270u}, ItemId{256u}, ItemId{405u}, ItemId{209u}, ItemId{180u}, ItemId{264u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{320u}, 6, 0 },
+    // [88] item_ovb_search_warrant  kind Item  teaches 7
+    CraftSource{ {ItemId{99u}, ItemId{98u}, ItemId{361u}, ItemId{338u}, ItemId{35u}, ItemId{312u}, ItemId{313u}, kInvalidItem, kInvalidItem},
+                 ItemId{258u}, 7, 1 },
+    // [89] item_confiscation_warrant  kind Item  teaches 6
+    CraftSource{ {ItemId{98u}, ItemId{221u}, ItemId{432u}, ItemId{54u}, ItemId{107u}, ItemId{115u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{99u}, 6, 1 },
+    // [90] item_liquidator_token  kind Item  teaches 7
+    CraftSource{ {ItemId{34u}, ItemId{196u}, ItemId{159u}, ItemId{215u}, ItemId{219u}, ItemId{217u}, ItemId{417u}, kInvalidItem, kInvalidItem},
+                 ItemId{221u}, 7, 0 },
+    // [91] item_shelter_seat_card  kind Item  teaches 7
+    CraftSource{ {ItemId{359u}, ItemId{339u}, ItemId{183u}, ItemId{182u}, ItemId{136u}, ItemId{453u}, ItemId{465u}, kInvalidItem, kInvalidItem},
+                 ItemId{357u}, 7, 0 },
     // [92] item_shelter_tally  kind Item  teaches 8
-    CraftSource{ {ItemId{359u}, ItemId{126u}, ItemId{461u}, ItemId{462u}, ItemId{463u}, ItemId{139u}, ItemId{464u}, ItemId{408u}, kInvalidItem},
+    CraftSource{ {ItemId{126u}, ItemId{461u}, ItemId{462u}, ItemId{463u}, ItemId{139u}, ItemId{464u}, ItemId{408u}, ItemId{357u}, kInvalidItem},
                  ItemId{359u}, 8, 0 },
-    // [93] item_bank_debt_paper  kind Item  teaches 7
-    CraftSource{ {ItemId{41u}, ItemId{113u}, ItemId{228u}, ItemId{96u}, ItemId{425u}, ItemId{95u}, ItemId{427u}, kInvalidItem, kInvalidItem},
-                 ItemId{41u}, 7, 0 },
-    // [94] item_debt_settlement_receipt  kind Item  teaches 7
-    CraftSource{ {ItemId{113u}, ItemId{423u}, ItemId{256u}, ItemId{322u}, ItemId{70u}, ItemId{403u}, ItemId{400u}, kInvalidItem, kInvalidItem},
-                 ItemId{113u}, 7, 0 },
+    // [93] item_bank_debt_paper  kind Item  teaches 6
+    CraftSource{ {ItemId{113u}, ItemId{228u}, ItemId{96u}, ItemId{425u}, ItemId{95u}, ItemId{427u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{41u}, 6, 0 },
+    // [94] item_debt_settlement_receipt  kind Item  teaches 6
+    CraftSource{ {ItemId{423u}, ItemId{256u}, ItemId{322u}, ItemId{70u}, ItemId{403u}, ItemId{400u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{113u}, 6, 0 },
     // [95] item_chernobog_redacted_central_note  kind Item  teaches 8
-    CraftSource{ {ItemId{83u}, ItemId{301u}, ItemId{299u}, ItemId{291u}, ItemId{296u}, ItemId{31u}, ItemId{197u}, ItemId{185u}, kInvalidItem},
+    CraftSource{ {ItemId{301u}, ItemId{299u}, ItemId{291u}, ItemId{296u}, ItemId{31u}, ItemId{197u}, ItemId{185u}, ItemId{421u}, kInvalidItem},
                  ItemId{83u}, 8, 1 },
     // [96] item_chernobog_external_cell_index  kind Item  teaches 7
-    CraftSource{ {ItemId{81u}, ItemId{84u}, ItemId{80u}, ItemId{334u}, ItemId{94u}, ItemId{77u}, ItemId{388u}, kInvalidItem, kInvalidItem},
+    CraftSource{ {ItemId{84u}, ItemId{80u}, ItemId{334u}, ItemId{94u}, ItemId{77u}, ItemId{388u}, ItemId{480u}, kInvalidItem, kInvalidItem},
                  ItemId{81u}, 7, 0 },
-    // [97] item_nii_contraband_manifest  kind Item  teaches 7
-    CraftSource{ {ItemId{247u}, ItemId{248u}, ItemId{249u}, ItemId{50u}, ItemId{442u}, ItemId{158u}, ItemId{418u}, kInvalidItem, kInvalidItem},
-                 ItemId{247u}, 7, 1 },
-    // [98] item_slime_calcified_chip  kind Item  teaches 8
-    CraftSource{ {ItemId{371u}, ItemId{55u}, ItemId{112u}, ItemId{6u}, ItemId{214u}, ItemId{115u}, ItemId{384u}, ItemId{93u}, kInvalidItem},
-                 ItemId{371u}, 8, 0 },
-    // [99] item_frozen_slime_core  kind Item  teaches 7
-    CraftSource{ {ItemId{154u}, ItemId{153u}, ItemId{24u}, ItemId{28u}, ItemId{67u}, ItemId{283u}, ItemId{349u}, kInvalidItem, kInvalidItem},
-                 ItemId{154u}, 7, 1 },
-    // [100] item_veretar_sand  kind Item  teaches 8
-    CraftSource{ {ItemId{420u}, ItemId{355u}, ItemId{259u}, ItemId{137u}, ItemId{159u}, ItemId{108u}, ItemId{393u}, ItemId{271u}, kInvalidItem},
-                 ItemId{420u}, 8, 1 },
-    // [101] item_heating_element  kind Item  teaches 8
-    CraftSource{ {ItemId{181u}, ItemId{451u}, ItemId{210u}, ItemId{460u}, ItemId{276u}, ItemId{74u}, ItemId{207u}, ItemId{135u}, kInvalidItem},
-                 ItemId{181u}, 8, 0 },
-    // [102] item_magazine_part  kind Item  teaches 9
-    CraftSource{ {ItemId{224u}, ItemId{42u}, ItemId{175u}, ItemId{392u}, ItemId{161u}, ItemId{75u}, ItemId{12u}, ItemId{23u}, ItemId{10u}},
-                 ItemId{224u}, 9, 0 },
-    // [103] item_ozk_patch  kind Item  teaches 8
-    CraftSource{ {ItemId{260u}, ItemId{340u}, ItemId{341u}, ItemId{121u}, ItemId{283u}, ItemId{454u}, ItemId{33u}, ItemId{35u}, kInvalidItem},
-                 ItemId{260u}, 8, 0 },
-    // [104] item_water_reservoir_quota  kind Item  teaches 7
-    CraftSource{ {ItemId{427u}, ItemId{426u}, ItemId{139u}, ItemId{56u}, ItemId{424u}, ItemId{59u}, ItemId{428u}, kInvalidItem, kInvalidItem},
-                 ItemId{427u}, 7, 0 },
-    // [105] item_labor_shift_card  kind Item  teaches 8
-    CraftSource{ {ItemId{209u}, ItemId{180u}, ItemId{123u}, ItemId{449u}, ItemId{178u}, ItemId{38u}, ItemId{110u}, ItemId{366u}, kInvalidItem},
-                 ItemId{209u}, 8, 0 },
-    // [106] item_resident_identity_stub  kind Item  teaches 8
-    CraftSource{ {ItemId{331u}, ItemId{332u}, ItemId{58u}, ItemId{202u}, ItemId{193u}, ItemId{252u}, ItemId{387u}, ItemId{433u}, kInvalidItem},
-                 ItemId{331u}, 8, 0 },
+    // [97] item_nii_contraband_manifest  kind Item  teaches 6
+    CraftSource{ {ItemId{248u}, ItemId{249u}, ItemId{50u}, ItemId{442u}, ItemId{158u}, ItemId{418u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{247u}, 6, 1 },
+    // [98] item_slime_calcified_chip  kind Item  teaches 7
+    CraftSource{ {ItemId{55u}, ItemId{112u}, ItemId{6u}, ItemId{214u}, ItemId{115u}, ItemId{384u}, ItemId{93u}, kInvalidItem, kInvalidItem},
+                 ItemId{371u}, 7, 0 },
+    // [99] item_frozen_slime_core  kind Item  teaches 6
+    CraftSource{ {ItemId{153u}, ItemId{24u}, ItemId{28u}, ItemId{67u}, ItemId{283u}, ItemId{349u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{154u}, 6, 1 },
+    // [100] item_veretar_sand  kind Item  teaches 7
+    CraftSource{ {ItemId{355u}, ItemId{259u}, ItemId{137u}, ItemId{159u}, ItemId{108u}, ItemId{393u}, ItemId{271u}, kInvalidItem, kInvalidItem},
+                 ItemId{420u}, 7, 1 },
+    // [101] item_heating_element  kind Item  teaches 7
+    CraftSource{ {ItemId{451u}, ItemId{210u}, ItemId{460u}, ItemId{276u}, ItemId{74u}, ItemId{207u}, ItemId{135u}, kInvalidItem, kInvalidItem},
+                 ItemId{181u}, 7, 0 },
+    // [102] item_magazine_part  kind Item  teaches 8
+    CraftSource{ {ItemId{42u}, ItemId{175u}, ItemId{392u}, ItemId{161u}, ItemId{75u}, ItemId{12u}, ItemId{23u}, ItemId{10u}, kInvalidItem},
+                 ItemId{224u}, 8, 0 },
+    // [103] item_ozk_patch  kind Item  teaches 7
+    CraftSource{ {ItemId{340u}, ItemId{341u}, ItemId{121u}, ItemId{283u}, ItemId{454u}, ItemId{33u}, ItemId{35u}, kInvalidItem, kInvalidItem},
+                 ItemId{260u}, 7, 0 },
+    // [104] item_water_reservoir_quota  kind Item  teaches 6
+    CraftSource{ {ItemId{426u}, ItemId{139u}, ItemId{56u}, ItemId{424u}, ItemId{59u}, ItemId{428u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{427u}, 6, 0 },
+    // [105] item_labor_shift_card  kind Item  teaches 7
+    CraftSource{ {ItemId{180u}, ItemId{123u}, ItemId{449u}, ItemId{178u}, ItemId{38u}, ItemId{110u}, ItemId{366u}, kInvalidItem, kInvalidItem},
+                 ItemId{209u}, 7, 0 },
+    // [106] item_resident_identity_stub  kind Item  teaches 7
+    CraftSource{ {ItemId{332u}, ItemId{58u}, ItemId{202u}, ItemId{193u}, ItemId{252u}, ItemId{387u}, ItemId{433u}, kInvalidItem, kInvalidItem},
+                 ItemId{331u}, 7, 0 },
     // [107] zhek_office_folder  kind Item  teaches 8
     CraftSource{ {ItemId{437u}, ItemId{152u}, ItemId{236u}, ItemId{323u}, ItemId{101u}, ItemId{47u}, ItemId{57u}, ItemId{266u}, kInvalidItem},
                  ItemId{267u}, 8, 1 },
@@ -1811,97 +1841,91 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     // [115] civil_defense_filter_card  kind Item  teaches 7
     CraftSource{ {ItemId{196u}, ItemId{159u}, ItemId{136u}, ItemId{137u}, ItemId{145u}, ItemId{6u}, ItemId{433u}, kInvalidItem, kInvalidItem},
                  ItemId{261u}, 7, 1 },
-    // [116] ai2_leaflet  kind Item  teaches 7
-    CraftSource{ {ItemId{465u}, ItemId{393u}, ItemId{40u}, ItemId{466u}, ItemId{239u}, ItemId{349u}, ItemId{408u}, kInvalidItem, kInvalidItem},
-                 ItemId{90u}, 7, 1 },
-    // [117] paint_camouflage_notes  kind Item  teaches 7
+    // [116] paint_camouflage_notes  kind Item  teaches 7
     CraftSource{ {ItemId{336u}, ItemId{77u}, ItemId{192u}, ItemId{352u}, ItemId{73u}, ItemId{94u}, ItemId{388u}, kInvalidItem, kInvalidItem},
                  ItemId{2u}, 7, 1 },
-    // [118] alkali_neutralizer_guide  kind Item  teaches 7
+    // [117] alkali_neutralizer_guide  kind Item  teaches 7
     CraftSource{ {ItemId{115u}, ItemId{214u}, ItemId{67u}, ItemId{28u}, ItemId{271u}, ItemId{468u}, ItemId{334u}, kInvalidItem, kInvalidItem},
                  ItemId{6u}, 7, 1 },
-    // [119] corpse_triage_kit  kind Item  teaches 7
+    // [118] corpse_triage_kit  kind Item  teaches 7
     CraftSource{ {ItemId{107u}, ItemId{283u}, ItemId{93u}, ItemId{384u}, ItemId{394u}, ItemId{108u}, ItemId{467u}, kInvalidItem, kInvalidItem},
                  ItemId{54u}, 7, 1 },
-    // [120] autoclave_slime_notes  kind Item  teaches 6
+    // [119] autoclave_slime_notes  kind Item  teaches 6
     CraftSource{ {ItemId{112u}, ItemId{371u}, ItemId{1u}, ItemId{5u}, ItemId{404u}, ItemId{162u}, kInvalidItem, kInvalidItem, kInvalidItem},
                  ItemId{55u}, 6, 1 },
-    // [121] kitchen_ration_craft  kind Item  teaches 8
-    CraftSource{ {ItemId{70u}, ItemId{269u}, ItemId{201u}, ItemId{390u}, ItemId{173u}, ItemId{171u}, ItemId{462u}, ItemId{461u}, kInvalidItem},
-                 ItemId{58u}, 8, 0 },
-    // [122] fos_lantern_wiring  kind Item  teaches 7
+    // [120] fos_lantern_wiring  kind Item  teaches 7
     CraftSource{ {ItemId{142u}, ItemId{217u}, ItemId{417u}, ItemId{207u}, ItemId{135u}, ItemId{210u}, ItemId{455u}, kInvalidItem, kInvalidItem},
                  ItemId{453u}, 7, 0 },
-    // [123] recon_optics_sheet  kind Item  teaches 7
-    CraftSource{ {ItemId{193u}, ItemId{145u}, ItemId{414u}, ItemId{312u}, ItemId{313u}, ItemId{389u}, ItemId{314u}, kInvalidItem, kInvalidItem},
-                 ItemId{69u}, 7, 0 },
-    // [124] substation_fuse_chart  kind Item  teaches 7
-    CraftSource{ {ItemId{156u}, ItemId{457u}, ItemId{450u}, ItemId{451u}, ItemId{454u}, ItemId{181u}, ItemId{276u}, kInvalidItem, kInvalidItem},
-                 ItemId{456u}, 7, 1 },
-    // [125] corridor_cleanup_manual  kind Item  teaches 7
-    CraftSource{ {ItemId{115u}, ItemId{388u}, ItemId{433u}, ItemId{384u}, ItemId{219u}, ItemId{343u}, ItemId{336u}, kInvalidItem, kInvalidItem},
-                 ItemId{91u}, 7, 0 },
-    // [126] tongs_sample_handling  kind Item  teaches 6
-    CraftSource{ {ItemId{250u}, ItemId{128u}, ItemId{347u}, ItemId{394u}, ItemId{355u}, ItemId{158u}, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{93u}, 6, 0 },
-    // [127] ration_bonus_kitchen  kind Item  teaches 8
+    // [121] recon_optics_sheet  kind Item  teaches 8
+    CraftSource{ {ItemId{193u}, ItemId{145u}, ItemId{414u}, ItemId{312u}, ItemId{313u}, ItemId{389u}, ItemId{314u}, ItemId{481u}, kInvalidItem},
+                 ItemId{69u}, 8, 0 },
+    // [122] substation_fuse_chart  kind Item  teaches 8
+    CraftSource{ {ItemId{156u}, ItemId{457u}, ItemId{450u}, ItemId{451u}, ItemId{454u}, ItemId{181u}, ItemId{276u}, ItemId{478u}, kInvalidItem},
+                 ItemId{456u}, 8, 1 },
+    // [123] corridor_cleanup_manual  kind Item  teaches 8
+    CraftSource{ {ItemId{115u}, ItemId{388u}, ItemId{433u}, ItemId{384u}, ItemId{219u}, ItemId{343u}, ItemId{336u}, ItemId{65u}, kInvalidItem},
+                 ItemId{91u}, 8, 0 },
+    // [124] tongs_sample_handling  kind Item  teaches 7
+    CraftSource{ {ItemId{250u}, ItemId{128u}, ItemId{347u}, ItemId{394u}, ItemId{355u}, ItemId{158u}, ItemId{391u}, kInvalidItem, kInvalidItem},
+                 ItemId{93u}, 7, 0 },
+    // [125] ration_bonus_kitchen  kind Item  teaches 8
     CraftSource{ {ItemId{328u}, ItemId{220u}, ItemId{463u}, ItemId{464u}, ItemId{194u}, ItemId{403u}, ItemId{206u}, ItemId{363u}, kInvalidItem},
                  ItemId{95u}, 8, 1 },
-    // [128] coil_winding_notes  kind Item  teaches 7
+    // [126] coil_winding_notes  kind Item  teaches 7
     CraftSource{ {ItemId{457u}, ItemId{89u}, ItemId{389u}, ItemId{314u}, ItemId{361u}, ItemId{207u}, ItemId{135u}, kInvalidItem, kInvalidItem},
                  ItemId{455u}, 7, 1 },
-    // [129] morgue_tag_ledger  kind Item  teaches 7
-    CraftSource{ {ItemId{54u}, ItemId{25u}, ItemId{263u}, ItemId{27u}, ItemId{26u}, ItemId{273u}, ItemId{401u}, kInvalidItem, kInvalidItem},
-                 ItemId{107u}, 7, 1 },
-    // [130] decon_spray_formula  kind Item  teaches 6
-    CraftSource{ {ItemId{24u}, ItemId{28u}, ItemId{67u}, ItemId{349u}, ItemId{283u}, ItemId{136u}, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{115u}, 6, 1 },
-    // [131] field_patch_notes  kind Item  teaches 8
+    // [127] morgue_tag_ledger  kind Item  teaches 8
+    CraftSource{ {ItemId{54u}, ItemId{25u}, ItemId{263u}, ItemId{27u}, ItemId{26u}, ItemId{273u}, ItemId{401u}, ItemId{477u}, kInvalidItem},
+                 ItemId{107u}, 8, 1 },
+    // [128] decon_spray_formula  kind Item  teaches 7
+    CraftSource{ {ItemId{24u}, ItemId{28u}, ItemId{67u}, ItemId{349u}, ItemId{283u}, ItemId{136u}, ItemId{476u}, kInvalidItem, kInvalidItem},
+                 ItemId{115u}, 7, 1 },
+    // [129] field_patch_notes  kind Item  teaches 8
     CraftSource{ {ItemId{182u}, ItemId{183u}, ItemId{339u}, ItemId{133u}, ItemId{340u}, ItemId{260u}, ItemId{120u}, ItemId{48u}, kInvalidItem},
                  ItemId{121u}, 8, 1 },
-    // [132] welding_depot_guide  kind Item  teaches 8
+    // [130] welding_depot_guide  kind Item  teaches 8
     CraftSource{ {ItemId{449u}, ItemId{232u}, ItemId{326u}, ItemId{75u}, ItemId{161u}, ItemId{392u}, ItemId{448u}, ItemId{366u}, kInvalidItem},
                  ItemId{123u}, 8, 1 },
-    // [133] roks_fuel_refill  kind Item  teaches 7
+    // [131] roks_fuel_refill  kind Item  teaches 7
     CraftSource{ {ItemId{17u}, ItemId{245u}, ItemId{141u}, ItemId{335u}, ItemId{3u}, ItemId{360u}, ItemId{213u}, kInvalidItem, kInvalidItem},
                  ItemId{127u}, 7, 1 },
-    // [134] epoxy_composite_sheet  kind Item  teaches 7
+    // [132] epoxy_composite_sheet  kind Item  teaches 7
     CraftSource{ {ItemId{33u}, ItemId{35u}, ItemId{32u}, ItemId{34u}, ItemId{31u}, ItemId{276u}, ItemId{74u}, kInvalidItem, kInvalidItem},
                  ItemId{460u}, 7, 1 },
-    // [135] quiet_door_craft  kind Item  teaches 7
-    CraftSource{ {ItemId{339u}, ItemId{182u}, ItemId{459u}, ItemId{252u}, ItemId{387u}, ItemId{205u}, ItemId{447u}, kInvalidItem, kInvalidItem},
-                 ItemId{133u}, 7, 1 },
-    // [136] terminal_board_spec  kind Item  teaches 8
+    // [133] quiet_door_craft  kind Item  teaches 8
+    CraftSource{ {ItemId{339u}, ItemId{182u}, ItemId{459u}, ItemId{252u}, ItemId{387u}, ItemId{205u}, ItemId{447u}, ItemId{472u}, kInvalidItem},
+                 ItemId{133u}, 8, 1 },
+    // [134] terminal_board_spec  kind Item  teaches 8
     CraftSource{ {ItemId{204u}, ItemId{350u}, ItemId{16u}, ItemId{301u}, ItemId{275u}, ItemId{160u}, ItemId{145u}, ItemId{414u}, kInvalidItem},
                  ItemId{89u}, 8, 1 },
-    // [137] alcohol_bottle_sterile  kind Item  teaches 7
+    // [135] alcohol_bottle_sterile  kind Item  teaches 7
     CraftSource{ {ItemId{40u}, ItemId{393u}, ItemId{349u}, ItemId{195u}, ItemId{108u}, ItemId{467u}, ItemId{404u}, kInvalidItem, kInvalidItem},
                  ItemId{5u}, 7, 1 },
-    // [138] acid_etching_notes  kind Item  teaches 7
-    CraftSource{ {ItemId{115u}, ItemId{6u}, ItemId{384u}, ItemId{55u}, ItemId{112u}, ItemId{7u}, ItemId{67u}, kInvalidItem, kInvalidItem},
-                 ItemId{1u}, 7, 1 },
-    // [139] soap_sanitary_sheet  kind Item  teaches 6
+    // [136] acid_etching_notes  kind Item  teaches 8
+    CraftSource{ {ItemId{115u}, ItemId{6u}, ItemId{384u}, ItemId{55u}, ItemId{112u}, ItemId{7u}, ItemId{67u}, ItemId{475u}, kInvalidItem},
+                 ItemId{1u}, 8, 1 },
+    // [137] soap_sanitary_sheet  kind Item  teaches 6
     CraftSource{ {ItemId{433u}, ItemId{91u}, ItemId{94u}, ItemId{108u}, ItemId{211u}, ItemId{115u}, kInvalidItem, kInvalidItem, kInvalidItem},
                  ItemId{388u}, 6, 1 },
-    // [140] hermetic_gasket_guide  kind Item  teaches 7
+    // [138] hermetic_gasket_guide  kind Item  teaches 7
     CraftSource{ {ItemId{182u}, ItemId{339u}, ItemId{340u}, ItemId{36u}, ItemId{353u}, ItemId{120u}, ItemId{48u}, kInvalidItem, kInvalidItem},
                  ItemId{183u}, 7, 1 },
-    // [141] filter_canister_repack  kind Item  teaches 7
+    // [139] filter_canister_repack  kind Item  teaches 7
     CraftSource{ {ItemId{196u}, ItemId{159u}, ItemId{137u}, ItemId{468u}, ItemId{108u}, ItemId{433u}, ItemId{145u}, kInvalidItem, kInvalidItem},
                  ItemId{136u}, 7, 1 },
-    // [142] rubber_tube_plumbing  kind Item  teaches 7
+    // [140] rubber_tube_plumbing  kind Item  teaches 7
     CraftSource{ {ItemId{307u}, ItemId{426u}, ItemId{139u}, ItemId{56u}, ItemId{446u}, ItemId{452u}, ItemId{353u}, kInvalidItem, kInvalidItem},
                  ItemId{341u}, 7, 1 },
-    // [143] krona_power_scheme  kind Item  teaches 8
+    // [141] krona_power_scheme  kind Item  teaches 8
     CraftSource{ {ItemId{142u}, ItemId{453u}, ItemId{145u}, ItemId{414u}, ItemId{312u}, ItemId{389u}, ItemId{314u}, ItemId{210u}, kInvalidItem},
                  ItemId{207u}, 8, 1 },
-    // [144] insulated_switchgear_card  kind Item  teaches 7
+    // [142] insulated_switchgear_card  kind Item  teaches 7
     CraftSource{ {ItemId{450u}, ItemId{451u}, ItemId{457u}, ItemId{456u}, ItemId{156u}, ItemId{455u}, ItemId{361u}, kInvalidItem, kInvalidItem},
                  ItemId{454u}, 7, 1 },
-    // [145] plumbing_tow_chart  kind Item  teaches 7
-    CraftSource{ {ItemId{446u}, ItemId{452u}, ItemId{459u}, ItemId{353u}, ItemId{36u}, ItemId{419u}, ItemId{227u}, kInvalidItem, kInvalidItem},
-                 ItemId{458u}, 7, 1 },
-    // [146] graphited_gun_grease  kind Item  teaches 8
+    // [143] plumbing_tow_chart  kind Item  teaches 8
+    CraftSource{ {ItemId{446u}, ItemId{452u}, ItemId{459u}, ItemId{353u}, ItemId{36u}, ItemId{419u}, ItemId{227u}, ItemId{473u}, kInvalidItem},
+                 ItemId{458u}, 8, 1 },
+    // [144] graphited_gun_grease  kind Item  teaches 8
     CraftSource{ {ItemId{120u}, ItemId{183u}, ItemId{339u}, ItemId{226u}, ItemId{412u}, ItemId{243u}, ItemId{4u}, ItemId{409u}, kInvalidItem},
                  ItemId{459u}, 8, 1 },
 }};
@@ -2023,12 +2047,10 @@ const std::array<const char*, kCraftSourceCount> kCraftSourceIds = {{
     "manuals_trade_bundle",
     "depot_pipe_manual",
     "civil_defense_filter_card",
-    "ai2_leaflet",
     "paint_camouflage_notes",
     "alkali_neutralizer_guide",
     "corpse_triage_kit",
     "autoclave_slime_notes",
-    "kitchen_ration_craft",
     "fos_lantern_wiring",
     "recon_optics_sheet",
     "substation_fuse_chart",
@@ -2057,7 +2079,7 @@ const std::array<const char*, kCraftSourceCount> kCraftSourceIds = {{
 }};
 
 const std::array<const char*, kCraftSourceCount> kCraftSourceText = {{
-    "Базовые приёмы жильца: сухая пайка, бинт, чистая повязка, нож и мел для проходов.",
+    "Базовые приёмы жильца: паёк, вода, кипяток, бинт, чистая повязка, нож, резиновый клин, мел и девятка.",
     "Папка Т1: простые схемы для полки света и двери.",
     "Папка Т2: приборы фильтр и мокрая электроника.",
     "Папка Т3: глубокие схемы которые лучше читать при закрытой двери.",
@@ -2173,12 +2195,10 @@ const std::array<const char*, kCraftSourceCount> kCraftSourceText = {{
     "Подшивка справочников смены: памятки электрика, слесаря, фельдшера и индекс ГУСЛ.",
     "Труборез депо: сборка и ремонт трубных ключей, уплотнений, эпоксидки и регуляторов воды.",
     "Квитанция 8П14: маски ИП-4, сменные коробки, фильтры ФПП-15 и газоанализаторы.",
-    "Справка санпункта: укладка аптечек АИ-2, стерильных бинтов, нашатыря и морфина.",
     "Рецептура маляра ЖЭК: валики, разметка мелом, чернила, сургуч и бытовые расходники.",
     "Инструкция по щёлочи: дезрастворы, известь, противоожоговый гель и сорбенты.",
     "Укладка санитарной бригады: фартуки, щипцы, скребки, стерильные мазки и зелёнка.",
     "Запись автоклава НИИ: обезвреживание слизи, спирт, кислота и ампульная тара.",
-    "Кухонный ключ: раскладка и переработка консервов, круп, галет и пайковых брикетов.",
     "Схема фонаря ФОС: сборка прожекторов, УФ-ламп, батарей и медной разводки.",
     "Схема аппаратуры разведки: зеркальца, детекторы тумана и нелюдей, рации и глушилки.",
     "Таблица подстанции: плавкие пробки, пускатели ПМЕ-211, паяльники и диэлектрики.",

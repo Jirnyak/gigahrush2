@@ -98,3 +98,13 @@ perk_acid_diver,perk:self:acid_diver_1:1,у тела взят перк Дрен�
 perk_archive_sysop,perk:self:archive_sysop_1:1,у тела взят перк Оператор ЭВМ 1
 perk_boiler_stoker,perk:self:boiler_stoker_1:1,у тела взят перк Кочегар теплоузла 1
 perk_field_paramedic,perk:self:field_paramedic_1:1,у тела взят перк Врач-фельдшер 1
+has_note_khrushi,bag:self:note_khrushi_stair_stash:1,в сумке есть записка жильца #6 Хрущей
+has_note_boiler,bag:self:note_boiler_valve_sabotage:1,в сумке есть рапорт смены #7 Котельной
+has_note_archive,bag:self:note_archive_missing_shift:1,в сумке есть опись потерь #8 Архива
+has_note_collector,bag:self:note_collector_acid_bypass:1,в сумке есть заметка обходчика #3 Коллектора
+has_note_hydro,bag:self:note_hydro_quarantine_order:1,в сумке есть приказ карантина #9 Гидропоники
+has_note_infirmary,bag:self:note_infirmary_box2:1,в сумке есть журнал приёма #12 Санчасти
+has_note_substation,bag:self:note_substation_arc_log:1,в сумке есть журнал дуги #13 Подстанции
+has_note_depot,bag:self:note_depot_dead_drop:1,в сумке есть накладная #2 Депо
+has_note_padic,bag:self:note_padic_cult_chalk:1,в сумке есть меловая памятка #4 Падика
+has_note_blame,bag:self:note_blame_relay_cipher:1,в сумке есть шифровка реле #5 Блейма

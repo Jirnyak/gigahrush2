@@ -21,7 +21,7 @@ struct QuestDef {
 };
 
 inline constexpr std::array<QuestDef, kQuestCount> kQuestTable = {{
-    QuestDef{2, 10u, 10u},  // fetch_need: принеси то чего заказчику остро не хватает; цель и сколько называет его нужда; опыт — цена убийства человека (verbs.csv kill): помощь весит столько же сколько вражда; долг заказчика — стоимость принесённого и bonus сверху («спасибо» — порядок цены воды и еды 2–14 ₽)
+    QuestDef{2, 45u, 35u},  // fetch_need: принеси то чего заказчику остро не хватает; цель и сколько называет его нужда; награда 45 XP и 35 ₽ сверху («спасибо» заметно покрывает дорогу) — для квестов помимо need требуется core-расширение gen_quest_table.py
 }};
 
 inline constexpr std::array<const char*, kQuestCount> kQuestIds = {{

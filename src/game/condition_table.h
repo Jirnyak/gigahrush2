@@ -12,7 +12,7 @@ namespace giga::game {
 
 using CondId = std::uint8_t;
 inline constexpr CondId kNoCond = 0xFF;
-inline constexpr std::size_t kCondCount = 99;
+inline constexpr std::size_t kCondCount = 109;
 
 inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::CtxItem, 0, 0, 0u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // own_item: предмет этого навеса (ключ своего замка) в сумке у открывающего
@@ -114,6 +114,16 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Perk, CondRole::Self, false, 244, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // perk_archive_sysop: у тела взят перк Оператор ЭВМ 1
     CondDef{{CondAtom{CondAtomKind::Perk, CondRole::Self, false, 238, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // perk_boiler_stoker: у тела взят перк Кочегар теплоузла 1
     CondDef{{CondAtom{CondAtomKind::Perk, CondRole::Self, false, 106, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // perk_field_paramedic: у тела взят перк Врач-фельдшер 1
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 472u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_khrushi: в сумке есть записка жильца #6 Хрущей
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 473u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_boiler: в сумке есть рапорт смены #7 Котельной
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 474u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_archive: в сумке есть опись потерь #8 Архива
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 475u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_collector: в сумке есть заметка обходчика #3 Коллектора
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 476u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_hydro: в сумке есть приказ карантина #9 Гидропоники
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 477u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_infirmary: в сумке есть журнал приёма #12 Санчасти
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 478u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_substation: в сумке есть журнал дуги #13 Подстанции
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 479u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_depot: в сумке есть накладная #2 Депо
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 480u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_padic: в сумке есть меловая памятка #4 Падика
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 481u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_blame: в сумке есть шифровка реле #5 Блейма
 }};
 
 inline constexpr std::array<const char*, kCondCount> kCondIds = {{
@@ -216,6 +226,16 @@ inline constexpr std::array<const char*, kCondCount> kCondIds = {{
     "perk_archive_sysop",
     "perk_boiler_stoker",
     "perk_field_paramedic",
+    "has_note_khrushi",
+    "has_note_boiler",
+    "has_note_archive",
+    "has_note_collector",
+    "has_note_hydro",
+    "has_note_infirmary",
+    "has_note_substation",
+    "has_note_depot",
+    "has_note_padic",
+    "has_note_blame",
 }};
 
 } // namespace giga::game

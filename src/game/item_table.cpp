@@ -171,8 +171,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 150, 1200, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Arm,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(27) },
-    // [38] id 39  ballot  (200 g)
-    ItemDef{ 1, 200, 1000, 1, 0, 65535,
+    // [38] id 39  ballot  (15 g)
+    ItemDef{ 1, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [39] id 40  bandage  (120 g)
@@ -199,12 +199,12 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 42, 45, 0, 12, 0, 65535,
              u8(ItemCategory::Ammo), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(68) },
-    // [45] id 46  blank_form  (200 g)
-    ItemDef{ 10, 200, 1000, 1, 0, 65535,
+    // [45] id 46  blank_form  (15 g)
+    ItemDef{ 10, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
-    // [46] id 47  bleached_document  (200 g)
-    ItemDef{ 0, 200, 0, 1, 0, 65535,
+    // [46] id 47  bleached_document  (15 g)
+    ItemDef{ 0, 15, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [47] id 48  block_kit  (3000 g)
@@ -275,8 +275,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 3, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
              7, {0, 0, 0, 0, 0, 0}, 0, PropId(71) },
-    // [64] id 65  brown_slime_cleanup_act  (200 g)
-    ItemDef{ 18, 200, 0, 1, 0, 65535,
+    // [64] id 65  brown_slime_cleanup_act  (15 g)
+    ItemDef{ 18, 15, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [65] id 66  brt2_foam_projector  (4800 g)
@@ -299,8 +299,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 10, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
              7, {0, 0, 0, 0, 0, 0}, 0, PropId(69) },
-    // [70] id 71  caravan_route  (200 g)
-    ItemDef{ 65, 200, 1000, 1, 0, 65535,
+    // [70] id 71  caravan_route  (15 g)
+    ItemDef{ 65, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [71] id 72  card_deck  (200 g)
@@ -323,52 +323,52 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 3200, 6000, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Arm,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(94) },
-    // [76] id 77  chalk  (50 g)
-    ItemDef{ 6, 50, 900, 1, 180, 65535,
+    // [76] id 77  chalk  (25 g)
+    ItemDef{ 6, 25, 900, 1, 180, 65535,
              u8(ItemCategory::Tool), FormRole::Arm,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(86) },
     // [77] id 78  checkers_board  (200 g)
     ItemDef{ 30, 200, 440, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(80) },
-    // [78] id 79  chernobog_cell_map  (150 g)
-    ItemDef{ 180, 150, 0, 1, 0, 65535,
+    // [78] id 79  chernobog_cell_map  (15 g)
+    ItemDef{ 180, 15, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
-    // [79] id 80  chernobog_confiscation_act  (150 g)
-    ItemDef{ 150, 150, 0, 1, 0, 65535,
+    // [79] id 80  chernobog_confiscation_act  (15 g)
+    ItemDef{ 150, 15, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
-    // [80] id 81  chernobog_external_cell_index  (150 g)
-    ItemDef{ 130, 150, 0, 1, 0, 65535,
+    // [80] id 81  chernobog_external_cell_index  (15 g)
+    ItemDef{ 130, 15, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
-    // [81] id 82  chernobog_liquidator_memo  (150 g)
-    ItemDef{ 160, 150, 0, 1, 0, 65535,
+    // [81] id 82  chernobog_liquidator_memo  (15 g)
+    ItemDef{ 160, 15, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
-    // [82] id 83  chernobog_redacted_central_note  (150 g)
-    ItemDef{ 240, 150, 0, 1, 0, 65535,
+    // [82] id 83  chernobog_redacted_central_note  (15 g)
+    ItemDef{ 240, 15, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
-    // [83] id 84  chernobog_witness_correction  (150 g)
-    ItemDef{ 120, 150, 0, 1, 0, 65535,
+    // [83] id 84  chernobog_witness_correction  (15 g)
+    ItemDef{ 120, 15, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [84] id 85  chest_failsafe_charge  (1500 g)
     ItemDef{ 1650, 1500, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Arm,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(34) },
-    // [85] id 86  child_map  (200 g)
-    ItemDef{ 30, 200, 1000, 1, 0, 65535,
+    // [85] id 86  child_map  (15 g)
+    ItemDef{ 30, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [86] id 87  chizh3_shotgun  (3300 g)
     ItemDef{ 980, 3300, 140, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Arm,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
-    // [87] id 88  cigs  (200 g)
-    ItemDef{ 5, 200, 1000, 12, 0, 65535,
+    // [87] id 88  cigs  (20 g)
+    ItemDef{ 5, 20, 1000, 12, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(70) },
     // [88] id 89  circuit_board  (200 g)
@@ -419,8 +419,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 900, 3100, 200, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Arm,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(84) },
-    // [100] id 101  container_key_label  (200 g)
-    ItemDef{ 9, 200, 1000, 1, 0, 65535,
+    // [100] id 101  container_key_label  (15 g)
+    ItemDef{ 9, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [101] id 102  contaminated_gloves  (150 g)
@@ -459,8 +459,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 100, 2500, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Arm,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(26) },
-    // [110] id 111  cult_supply_list  (200 g)
-    ItemDef{ 38, 200, 1000, 1, 0, 65535,
+    // [110] id 111  cult_supply_list  (15 g)
+    ItemDef{ 38, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [111] id 112  deactivated_residue  (250 g)
@@ -479,16 +479,16 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 75, 300, 450, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(72) },
-    // [115] id 116  denunciation  (200 g)
-    ItemDef{ 12, 200, 1000, 1, 0, 65535,
+    // [115] id 116  denunciation  (15 g)
+    ItemDef{ 12, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [116] id 117  dice_bone  (200 g)
     ItemDef{ 16, 200, 650, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(87) },
-    // [117] id 118  diver_route_tag  (200 g)
-    ItemDef{ 55, 200, 0, 1, 0, 65535,
+    // [117] id 118  diver_route_tag  (15 g)
+    ItemDef{ 55, 15, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [118] id 119  domino_box  (200 g)
@@ -515,12 +515,12 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 62, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
-    // [124] id 125  elevator_override_form  (200 g)
-    ItemDef{ 42, 200, 1000, 1, 0, 65535,
+    // [124] id 125  elevator_override_form  (15 g)
+    ItemDef{ 42, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
-    // [125] id 126  emergency_roster  (200 g)
-    ItemDef{ 18, 200, 1000, 1, 0, 65535,
+    // [125] id 126  emergency_roster  (15 g)
+    ItemDef{ 18, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [126] id 127  empty_roks_tank  (200 g)
@@ -567,8 +567,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 16, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(75) },
-    // [137] id 138  filter_receipt  (200 g)
-    ItemDef{ 11, 200, 1000, 1, 0, 65535,
+    // [137] id 138  filter_receipt  (15 g)
+    ItemDef{ 11, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [138] id 139  filtered_water  (600 g)
@@ -615,8 +615,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 75, 20, 550, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
-    // [149] id 150  forged_ration_card  (200 g)
-    ItemDef{ 18, 200, 1000, 1, 0, 65535,
+    // [149] id 150  forged_ration_card  (15 g)
+    ItemDef{ 18, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [150] id 151  forged_shelter_tally  (20 g)
@@ -863,8 +863,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 26, 200, 450, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(72) },
-    // [211] id 212  lift_scheme  (200 g)
-    ItemDef{ 75, 200, 1000, 1, 0, 65535,
+    // [211] id 212  lift_scheme  (15 g)
+    ItemDef{ 75, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [212] id 213  lighter  (25 g)
@@ -951,8 +951,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 2, 600, 1000, 255, 0, 65535,
              u8(ItemCategory::Drink), FormRole::Count,
              8, {0, 0, 0, 0, 0, 0}, 0, PropId(72) },
-    // [233] id 234  metro_ticket  (200 g)
-    ItemDef{ 25, 200, 1000, 1, 0, 65535,
+    // [233] id 234  metro_ticket  (15 g)
+    ItemDef{ 25, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [234] id 235  ministry_audit_forgery  (20 g)
@@ -963,8 +963,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 150, 20, 400, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(86) },
-    // [236] id 237  missing_record_file  (200 g)
-    ItemDef{ 95, 200, 1000, 1, 0, 65535,
+    // [236] id 237  missing_record_file  (65 g)
+    ItemDef{ 95, 65, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(80) },
     // [237] id 238  moonshine_still_part  (200 g)
@@ -999,8 +999,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 120, 1500, 0, 3, 0, 65535,
              u8(ItemCategory::Ammo), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(85) },
-    // [245] id 246  neighbor_complaint  (200 g)
-    ItemDef{ 5, 200, 1000, 1, 0, 65535,
+    // [245] id 246  neighbor_complaint  (15 g)
+    ItemDef{ 5, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [246] id 247  nii_contraband_manifest  (20 g)
@@ -1011,8 +1011,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 110, 20, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
-    // [248] id 249  nii_market_receipt  (150 g)
-    ItemDef{ 95, 150, 0, 1, 0, 65535,
+    // [248] id 249  nii_market_receipt  (15 g)
+    ItemDef{ 95, 15, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [249] id 250  nii_sample_container  (20 g)
@@ -1051,8 +1051,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 210, 20, 60, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
-    // [258] id 259  overexposed_photo  (150 g)
-    ItemDef{ 140, 150, 0, 1, 0, 65535,
+    // [258] id 259  overexposed_photo  (15 g)
+    ItemDef{ 140, 15, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [259] id 260  ozk_patch  (200 g)
@@ -1103,8 +1103,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 28, 300, 650, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
              17, {0, 0, 0, 0, 0, 0}, 0, PropId(76) },
-    // [271] id 272  personal_file_copy  (200 g)
-    ItemDef{ 110, 200, 1000, 1, 0, 65535,
+    // [271] id 272  personal_file_copy  (55 g)
+    ItemDef{ 110, 55, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(80) },
     // [272] id 273  pills  (120 g)
@@ -1143,8 +1143,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 5, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
              7, {0, 0, 0, 0, 0, 0}, 0, PropId(70) },
-    // [281] id 282  pressure_logbook  (200 g)
-    ItemDef{ 34, 200, 1000, 1, 0, 65535,
+    // [281] id 282  pressure_logbook  (80 g)
+    ItemDef{ 34, 80, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(80) },
     // [282] id 283  protective_apron  (150 g)
@@ -1235,8 +1235,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 70000, 0, 150, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Arm,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
-    // [304] id 305  psychiatrist_referral  (200 g)
-    ItemDef{ 18, 200, 1000, 1, 0, 65535,
+    // [304] id 305  psychiatrist_referral  (15 g)
+    ItemDef{ 18, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [305] id 306  ptrs_liquidator  (20300 g)
@@ -1247,8 +1247,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 76, 200, 350, 2, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(79) },
-    // [307] id 308  pump_passport  (200 g)
-    ItemDef{ 40, 200, 1000, 1, 0, 65535,
+    // [307] id 308  pump_passport  (15 g)
+    ItemDef{ 40, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [308] id 309  pushkin_shotgun  (3400 g)
@@ -1323,8 +1323,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 80, 2000, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Arm,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(30) },
-    // [326] id 327  record_exposure_notice  (200 g)
-    ItemDef{ 80, 200, 1000, 1, 0, 65535,
+    // [326] id 327  record_exposure_notice  (15 g)
+    ItemDef{ 80, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [327] id 328  red_concentrate  (400 g)
@@ -1335,8 +1335,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 180, 150, 0, 3, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(76) },
-    // [329] id 330  relay_diagram  (200 g)
-    ItemDef{ 30, 200, 1000, 1, 0, 65535,
+    // [329] id 330  relay_diagram  (15 g)
+    ItemDef{ 30, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [330] id 331  resident_identity_stub  (20 g)
@@ -1395,8 +1395,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 52, 20, 300, 2, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
-    // [344] id 345  samosbor_tally  (200 g)
-    ItemDef{ 28, 200, 1000, 1, 0, 65535,
+    // [344] id 345  samosbor_tally  (50 g)
+    ItemDef{ 28, 50, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(80) },
     // [345] id 346  sample_chain_form  (20 g)
@@ -1431,8 +1431,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 20, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(82) },
-    // [353] id 354  sealed_complaint  (200 g)
-    ItemDef{ 16, 200, 1000, 1, 0, 65535,
+    // [353] id 354  sealed_complaint  (15 g)
+    ItemDef{ 16, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [354] id 355  sealed_veretar_sand  (150 g)
@@ -1471,8 +1471,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 14, 600, 1000, 255, 0, 65535,
              u8(ItemCategory::Drink), FormRole::Count,
              8, {0, 0, 0, 0, 0, 0}, 0, PropId(72) },
-    // [363] id 364  siren_instruction  (200 g)
-    ItemDef{ 4, 200, 1000, 1, 0, 65535,
+    // [363] id 364  siren_instruction  (15 g)
+    ItemDef{ 4, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [364] id 365  siren_shard  (150 g)
@@ -1579,8 +1579,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 3, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
              7, {0, 0, 0, 0, 0, 0}, 0, PropId(70) },
-    // [390] id 391  spore_print  (200 g)
-    ItemDef{ 12, 200, 1000, 1, 0, 65535,
+    // [390] id 391  spore_print  (15 g)
+    ItemDef{ 12, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [391] id 392  spring  (200 g)
@@ -1675,8 +1675,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 300, 700, 1000, 1, 60, 65535,
              u8(ItemCategory::Tool), FormRole::Arm,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(78) },
-    // [414] id 415  unsigned_order  (200 g)
-    ItemDef{ 22, 200, 1000, 1, 0, 65535,
+    // [414] id 415  unsigned_order  (15 g)
+    ItemDef{ 22, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [415] id 416  used_gasmask_filter  (150 g)
@@ -1691,8 +1691,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 500, 6000, 1000, 1, 50, 65535,
              u8(ItemCategory::Tool), FormRole::Arm,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(102) },
-    // [418] id 419  valve_tag  (200 g)
-    ItemDef{ 12, 200, 1000, 1, 0, 65535,
+    // [418] id 419  valve_tag  (20 g)
+    ItemDef{ 12, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [419] id 420  veretar_sand  (150 g)
@@ -1707,8 +1707,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 1500, 150, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(88) },
-    // [422] id 423  voluntary_receipt  (200 g)
-    ItemDef{ 14, 200, 1000, 1, 0, 65535,
+    // [422] id 423  voluntary_receipt  (15 g)
+    ItemDef{ 14, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [423] id 424  water  (600 g)
@@ -1747,8 +1747,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 95, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
-    // [432] id 433  wet_rag_bundle  (200 g)
-    ItemDef{ 4, 200, 1000, 6, 0, 65535,
+    // [432] id 433  wet_rag_bundle  (90 g)
+    ItemDef{ 4, 90, 1000, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(103) },
     // [433] id 434  wrench  (1100 g)
@@ -1903,6 +1903,46 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 62, 25, 280, 1, 0, 65535,
              u8(ItemCategory::Note), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(80) },
+    // [471] id 472  note_khrushi_stair_stash  (15 g)
+    ItemDef{ 18, 15, 320, 1, 0, 65535,
+             u8(ItemCategory::Note), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
+    // [472] id 473  note_boiler_valve_sabotage  (15 g)
+    ItemDef{ 26, 15, 260, 1, 0, 65535,
+             u8(ItemCategory::Note), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
+    // [473] id 474  note_archive_missing_shift  (15 g)
+    ItemDef{ 34, 15, 240, 1, 0, 65535,
+             u8(ItemCategory::Note), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
+    // [474] id 475  note_collector_acid_bypass  (15 g)
+    ItemDef{ 28, 15, 250, 1, 0, 65535,
+             u8(ItemCategory::Note), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
+    // [475] id 476  note_hydro_quarantine_order  (15 g)
+    ItemDef{ 30, 15, 240, 1, 0, 65535,
+             u8(ItemCategory::Note), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
+    // [476] id 477  note_infirmary_box2  (15 g)
+    ItemDef{ 29, 15, 250, 1, 0, 65535,
+             u8(ItemCategory::Note), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
+    // [477] id 478  note_substation_arc_log  (15 g)
+    ItemDef{ 32, 15, 230, 1, 0, 65535,
+             u8(ItemCategory::Note), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
+    // [478] id 479  note_depot_dead_drop  (15 g)
+    ItemDef{ 27, 15, 250, 1, 0, 65535,
+             u8(ItemCategory::Note), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
+    // [479] id 480  note_padic_cult_chalk  (15 g)
+    ItemDef{ 22, 15, 280, 1, 0, 65535,
+             u8(ItemCategory::Note), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
+    // [480] id 481  note_blame_relay_cipher  (20 g)
+    ItemDef{ 38, 20, 220, 1, 0, 65535,
+             u8(ItemCategory::Note), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
 }};
 
 const std::array<const char*, kItemCount> kItemNames = {{
@@ -2377,6 +2417,16 @@ const std::array<const char*, kItemCount> kItemNames = {{
     "Памятка электромонтёра ЖЭК",
     "Справочник слесаря-сантехника",
     "Памятка фельдшера санпоста",
+    "Записка жильца #6 Хрущей",
+    "Рапорт смены #7 Котельной",
+    "Опись потерь #8 Архива",
+    "Заметка обходчика #3 Коллектора",
+    "Приказ карантина #9 Гидропоники",
+    "Журнал приёма #12 Санчасти",
+    "Журнал дуги #13 Подстанции",
+    "Накладная #2 Депо",
+    "Меловая памятка #4 Падика",
+    "Шифровка реле #5 Блейма",
 }};
 
 const std::array<const char*, kItemCount> kItemDescs = {{
@@ -2387,10 +2437,10 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "Стеклянная бутылка с сургучной заливкой и штампом «СПИРТ ТЕХНИЧЕСКИЙ ГИДРОЛИЗНЫЙ, ЯД». Медики держат его под замком, зато в коридоре им моют раны, паяют контакты и закрывают старые долги.",
     "Серый пакет щёлочной пыли для коричневой слизи. Сэкономь бензин: отнеси к акту, печи или продай цеху.",
     "Запаянный спецпатрон НИИ для зачистки слизи. Обычный дробовик его не подаёт: берегите как боезапас или вскройте в реагент.",
-    "Редкие 12 калибра с горючей обмазкой. E: выжечь близкий налёт слизи или грибницы без селектора патронов.",
+    "Редкие патроны 12 калибра с термитной обмазкой. После выстрела короткий хвост искр поджигает сухую слизь и налёт прямо в проходе.",
     "Тяжёлая пуля для точной зачистки. В шкафу она идёт поштучно: украсть из описи, выбить на станке или сберечь до плохого коридора.",
     "Редкие винтовочные патроны для Калашникова",
-    "Пистолетные патроны для ТТ",
+    "Бутылочные патроны 7.62×25 мм для ТТ и ППШ в мятой картонной пачке. Пробивают плотный брезент и жестяные щитки, на блоках встречаются реже девятки.",
     "Девятка для ПМ, самоделок и ППШ. Маленькая валюта оружейки и коридора",
     "Пулемётная лента. Большой вес и большой расход",
     "КАЗЁННЫЙ ПАТРОННЫЙ ТАЛОН № 118-П (10 шт. 9х18 ПМ).\nПогашается на арматурном посту смены при предъявлении жетона. Снизу печать кладовщика «ОСТАТОК НЕ ПЕРЕНОСИТЬ» и дописка карандашом: «Если на шкафу сбита пломба — бери без росписи».",
@@ -2399,7 +2449,7 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "Дефицитное топливо для огнемёта",
     "Тяжелые редкие гарпуны для водных ходов",
     "РАЗОВЫЙ ОРДЕР НАРЯДА ОВБ НА ВЫДАЧУ БОЕЗАПАСА (10 патр. 9мм).\nВыписан на смену зачистки техподполья. Погашенный корешок подшивается к журналу ф. 4-ГО; непогашенный в кармане на досмотре считается хищением казённого имущества.",
-    "Старые револьверные патроны",
+    "Старые револьверные патроны 7.62×38 мм с утопленной пулей в медной гильзе. Порох отсырел от коридорной сырости, но капсюль бьёт исправно.",
     "Промышленные гвозди для гвоздомёта",
     "ЗАКРЫТЫЙ ТАЛОН СПЕЦСНАБЖЕНИЯ (6 шт. 7.62х54 / 7.62х39).\nУчётная серия «ЛИТЕР-В». Выдаётся старшему группы по письменной резолюции комиссара ОВБ; в оружейном окне по нему не торгуются — либо выдают молча, либо забирают бумагу без сдачи.",
     "Дробовые патроны для коридорных стволов",
@@ -2415,7 +2465,7 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "Облегчённый жилет обходчика ЖЭК с тонкими текстолитовыми вставками поверх телогрейки. Не мешает бежать к гермодвери на сирене и держит случайную дробь и обломки.",
     "Усиленный прорезиненный бронекомбинезон штурмовых групп ГУСЛ с двойным воротником и застёжкой под ИП-4. Создан для зачистки очагов, где стреляют из-за каждого угла и течёт кислота.",
     "Армейский нагрудник 6Б2 со сменными титановыми пластинами и потёртыми брезентовыми лямками. Штатная защита патрулей ОВБ: спасает от очереди, но на крутых маршах быстро оттягивает плечи.",
-    "Жёсткая верёвка для гермодверей, паровых швов и вентилей. На Теплотрассе Ноль и в хладонном кармане тратится вместе с герметиком.",
+    "Жёсткая асбестовая верёвка для гермодверей, паровых швов и вентилей. В контурах #7 Котельной и #1 Кондуита тратится вместе с герметиком.",
     "Атомный огнемёт с двумя герметичными секциями. Режет короткую линию двери, слизи и цели; добыча в луче сгорает вместе с оправданием.",
     "Пожарный топор. Урон 34. Короткий сильный удар с долгим возвратом. Прочность 65",
     "БЮЛЛЕТЕНЬ ПО ВЫБОРАМ СТАРШЕГО УПРАВДОМА СЕКЦИИ (ф. 1-С, типография ЖЭК-4).\nВ графе «ЗА» типографская галочка пропечатана уже с набора. На полях чернилами: «Зачёркнута фамилия третьего кандидата; урна приварена к полу тамбур-шлюза № 2».",
@@ -2424,7 +2474,7 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "Сырая оружейная трубка без права на ошибку. Оружейник пустит её в ЧИЖ-3 или переборку автомата.",
     "Уставной штык из шкафов зачистки. Урон 13. Дальше ножа, слабее топора; можно украсть как оружие или сдать как железо. Прочность 65",
     "Тяжёлый опытный ствол НИИ. Урон 270 по большой площади. Энергоячейки исчезают вместе с комнатой",
-    "Дробовые патроны с перебитым учётом. E: переложить в обычный подсумок, потеряв часть доказательств.",
+    "Дробовые патроны 12 калибра с перебитыми номерами партий. Годятся под любой дробовик, но при досмотре выдают рыночную закупку.",
     "ЧИСТЫЙ КАЗЁННЫЙ БЛАНК СТРОГОЙ ОТЧЁТНОСТИ (серия ГХ-00, бумага с водяной сеткой).\nВерхняя шапка пустая — годится под ордер ОВБ, справку санчасти или липовый наряд-допуск. В умелых руках и при наличии правильной печати стоит дороже мешка концентрата.",
     "РАССЫПАЮЩИЙСЯ ЛИСТ СЛУЖЕБНОГО ЖУРНАЛА ПОСЛЕ КОНТАКТА С БЕЛЫМ ПЕСКОМ.\nТипографская краска выцвела до едва заметной желтизны, остались лишь выдавленные строчки от пишущей машинки «Ятрань»: «...гермозатвор ЗГД-2 перекошен... ФВУ не тянет...». Как пропуск недействителен.",
     "Устанавливает один блок стены. Закрывает проход, если оборону держать нечем",
@@ -2439,7 +2489,7 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "Потрёпанный том «Справочник мастера ЖЭК по эксплуатации панельных домов 1-464 и К-7» (1979 г.).\nМежду главой «Герметизация межпанельных стыков» и таблицей допусков вклеен листок от руки: номера пяти квартир, где за обоями обнаружена пустота без шва и стояка.",
     "Латунный ключ на бичевке с деревянной биркой «КУХНЯ БЛ. 3 — ВЕРНУТЬ ДО ОТБОЯ».\nНа обратной стороне бирки химическим карандашом: «Игнатьич в кладовке сушил соль. Если дверь подпёрта табуретом — не заходи».",
     "Пустая кухонная бутылка. Стащить, купить у повара или оставить на брагу: тара дешевле воды, пока её не попросил цех.",
-    "Литровый стеклянный баллон под жестяной закаткой: внутри клубится холодная взвесь, а из-под крышки доносится ровный шёпот переклички. Жан скупает только нераспечатанные банки.",
+    "Литровый стеклянный баллон под жестяной закаткой: внутри клубится холодная взвесь, а из-под крышки доносится ровный шёпот переклички. Скупщик с #14 Базара берёт только нераспечатанные банки.",
     "Тяжёлое ведро сладкой браги. Ещё не самогон, уже статья разговора.",
     "Самодельный свинцовый кастет. Весит карман, бьёт кость. Прочность 80",
     "Инженерная шашка для двери, биомассы и плохой стены. Урон 130 по малой площади. Шум слышит весь этаж.",
@@ -2450,10 +2500,10 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "Тёплый отвар из аптечной кружки. Горчит так, будто знает диагноз. +5 ПСИ.",
     "Плёночная «Смена-8М» со сбитым счётчиком кадров и фотовспышкой на батарее. Снимает зернисто и с пересветом, но для рапорта ОВБ и рыночного компромата этого хватает с запасом.",
     "Мясная консерва без лишних вопросов к мясу. Крышка честнее этикетки.",
-    "Тёртый миллиметровый лист с маршрутом разносчиков между секциями 14 и -26.\nКрасной пастой отмечены три глухие гермодвери («стучать два раза, отзыв: соль сухая»), две точки протечки и перечёркнутая лестница: «тут с прошлой среды слышно пилу без мотора».",
+    "Тёртый миллиметровый лист с маршрутом разносчиков между #14 Базаром и #-1 Метро.\nКрасной пастой отмечены три глухие гермодвери («стучать два раза, отзыв: соль сухая»), две точки протечки и перечёркнутая лестница: «тут с прошлой среды слышно пилу без мотора».",
     "Засаленная колода для кухонного дурака, долговой паузы и разговора, который проще вести через козыри.",
     "Стопка картона для коробок, табличек и тихого подкладывания под шаткий шкаф.",
-    "Пакет белой керамики из автомагазина: изолятор, осколок, доказательство бытового прогресса.",
+    "Пакет белой керамики с развалов #14 Базара: изолятор, осколок, доказательство бытового прогресса.",
     "Ржавая цепь. Урон 14. Длинная, быстрая для своей длины и неровная. Прочность 75",
     "Бензопила. Урон 42. Паническая мясорубка на несколько ударов. Прочность 14",
     "Короткий обломок технического мела КФ-1 для разметки стыков и проходов.\nВ жилых коридорах им ставят кресты на дверях, где заперлись перед Сбором, — чтобы санитарная бригада утром знала, кого вскрывать автогеном в первую очередь.",
@@ -2462,7 +2512,7 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "АКТ ИЗЪЯТИЯ ВЕЩЕСТВЕННЫХ ДОКАЗАТЕЛЬСТВ № 44/ЧБ.\n«При вскрытии кладовой под лестницей К-7 изъята фанерная дощечка с отпечатком сажи в пять длинных фаланг. Владелец объяснил след ремонтом печи — при отсутствии печного отопления в блоке. Понятой расписался дважды».",
     "АЛФАВИТНЫЙ ИНДЕКС ВНЕШНЕЙ ЯЧЕЙКИ (литер ЧБ).\nВедомость прописанных жильцов с колонкой «Проверено на культ». В графе против восьми фамилий разным почерком вписано «в отпуске» — при том что выезд из Гигахруща не предусмотрен проектом.",
     "ДИРЕКТИВА ЛИКВИДАТОРАМ ГРУППЫ «Ч» (без номера, копия с подтиркой).\n«При обнаружении молельни с тёплым хлебом у батарей — не вступать в опрос жильцов. Различия между сектой, очередью за кипятком и ложной тревогой устанавливает только комиссар ОВБ после зачистки».",
-    "ДОКЛАДНАЯ ЗАПИСКА О ЦЕНТРАЛЬНОЙ ЯЧЕЙКЕ (экз. № 2, 70% текста вымарано чёрной тушью).\nИз-под сажевых полос читаются отдельные строки: «...проектный шов на -26... не является конструкцией... внешние ячейки повторяют голос центра с задержкой... ДО ПЕРЕСТРОЙКИ НЕ ПОДТВЕРЖДАТЬ».",
+    "ДОКЛАДНАЯ ЗАПИСКА О ЦЕНТРАЛЬНОЙ ЯЧЕЙКЕ (экз. № 2, 70% текста вымарано чёрной тушью).\nИз-под сажевых полос читаются отдельные строки: «...проектный шов под #-2 Реактором... не является конструкцией... внешние ячейки повторяют голос центра с задержкой... ДО ПЕРЕСТРОЙКИ НЕ ПОДТВЕРЖДАТЬ».",
     "БЛАНК УТОЧНЕНИЯ ПОКАЗАНИЙ № 19-П (ОВБ).\nТипографский текст аккуратно перечёркнут: слово «наблюдал лично» заменено от руки на «предположил по шуму в трубе». На полях резолюция карандашом: «Дрожь в протокол не шить, паникует всю секцию».",
     "Опломбированный аварийный фугас. Урон 175 по площади. Один рывок, один взрыв, один рапорт: украсть, продать или оставить на безвыходный коридор.",
     "Тетрадный лист в косую линейку, изрисованный синим фломастером и воском.\nУказана дыра под мойкой на общей кухне («где тёплый сквозняк и не ходит дядя с граблями»), плюс три крестика у лифта с подписью печатными буквами: «ТУТ ДАЮТ БЕЛЯК ЕСЛИ НЕ ПЛАКАТЬ».",
@@ -2485,7 +2535,7 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "АКТ № 09/Б ОБ УТРАТЕ ЧИСТОТЫ ОБРАЗЦА.\n«Лаборант Зыков С.Н. при транспортировке пробы № 31 вскрыл пробковую пломбу в лифтовом тамбуре. Образец признан испорченным, стоимость списана из квартальной премии санпоста; вина перенесена на замок шкафа».",
     "Стеклянная пробирка с ватным тампоном бурого цвета, заткнутая обрывком газеты вместо корковой пробки.\nВ сухом виде пахнет прелой тряпкой; при тепле на стекле проступает мелкая сетка красных прожилок.",
     "НЕЗАПОЛНЕННАЯ КВИТАНЦИЯ ПРИЁМКИ ТОВАРНЫХ ИЗЛИШКОВ (без серии, на жёлтой бумаге).\nСамая дорогая строка — пустые графы «Принято от» и «Наименование». Для завскладом такой лист лучше десятка тушёнки.",
-    "Катушка, рукоять и чужой предохранитель. Продайте Жоке, спрячьте от поста или несите в техническую кладовую на подпольную сборку.",
+    "Катушка, рукоять и чужой предохранитель. Сдайте скупщику на #14 Базаре, спрячьте от поста или несите в техническую кладовую на подпольную сборку.",
     "Жестяной жетон с выбитым кернером номером «304-Л» и следом проволочной петли.\nСнят то ли с опознанного покойника, то ли с тела, которое ещё только числят пропавшим в журнале ЖЭК.",
     "Серый медицинский комок для повязки, фильтра или заткнутого уха после сирены.",
     "Стекло держится на честном слове и старом скотче. Образец в ней дешевеет ещё до сдачи.",
@@ -2559,17 +2609,17 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "ГЛАВНОЕ УПРАВЛЕНИЕ СПЕЦЛИКВИДАЦИИ (ГУСЛ) — ВЫПИСКА ИЗ ИНДЕКСА ФОНДА № 4.\nКод 0Г15: грабли санитарные, марш 1..3. Код 6П10: пенобетон изоляционный, расход 1 заряд/проём.\nКод 41-АТО: [текст срезан бритвой; внизу рукой шифровальщика: «проверять через терминал НИИ, выдача по живым спискам закрыта»].",
     "Рабочий молоток. Урон 13. Быстрее ключа, короче трубы. Прочность 65",
     "Для затопленных ходов. Урон 88. Медленный точный промышленный гарпун",
-    "ПРИКАЗ О ПРОДЛЕНИИ СМЕНЫ В ОСОБОЙ ЗОНЕ (форма Т-14, гриф «ВРЕМЕННАЯ НЕОБХОДИМОСТЬ»).\nПродлевает дежурство на 16 часов сверх нормы ввиду невыхода сменщика из сектора -26. Доплата: двойная норма концентрата и право первой очереди у санпоста.",
+    "ПРИКАЗ О ПРОДЛЕНИИ СМЕНЫ В ОСОБОЙ ЗОНЕ (форма Т-14, гриф «ВРЕМЕННАЯ НЕОБХОДИМОСТЬ»).\nПродлевает дежурство на 16 часов сверх нормы ввиду невыхода сменщика с #13 Подстанции. Доплата: двойная норма концентрата и право первой очереди у санпоста.",
     "Спираль из чайника, сушилки или подпольного аппарата. Сберегите для отогрева проб, варки браги или продажи электрику.",
     "Плотная лента для быстрых временных швов. Заклейте щель роя сейчас или оставьте рулон для медпункта до сирены.",
     "Сухая резиновая прокладка для гермодвери и лифтового тамбура. Потратьте на дверной щиток, отдайте ремонтнику или берегите до сирены.",
     "ЖУРНАЛ ТЕХОСМОТРА ЗАЩИТНО-ГЕРМЕТИЧЕСКИХ ДВЕРЕЙ ЗСГО (СНиП II-11-77, БЛОК 14).\n12-я вахта: «Дверь ЗГД-4 заклинила на 4 см ниже прижима — проложена резина, подпор держит 5 мм вод. ст.».\n15-я вахта (красным): «При открытии после отбоя с той стороны обнаружены отпечатки когтей на уплотнителе изнутри шва».",
     "Освящённая вода из паломничьей фляги. Лечит 20 HP и возвращает +10 ПСИ.",
-    "Неровная девятка из гильзоплавки. E: перебрать пачку в шесть пригодных 9мм, потеряв подпольный след.",
+    "Неровная девятка кустарной отливки с примятой кромкой гильзы. Грязнит ствол и чаще клинит в ППШ, зато дёшево держит запас на перегоне.",
     "Закопчённая тетрадь слесаря с чертежом самодельной пулелейки и таблицей навесок пороха.\nНа полях жирная приписка: «Гильзу обжимать в тисках трижды, иначе дует патронник ПМ. В жилой комнате не плавить — воняет на весь подъезд».",
     "Короткоствол из мастерской и чужого чертежа. Урон 27. Сильный разброс; живёт на дефицитной 9мм и гильзоплавке.",
-    "Тяжёлая фигурка из чёрного пористого камня, тёплая на ощупь даже в холодном коридоре. Яков ищет целый образец для вскрытия в лабблоке, а сектанты считают её живой печатью алтаря.",
-    "Белый рулон из автомагазина с чужим штрихкодом. Купите как роскошь, украдите как доказательство дефицита или обменяйте у санузла.",
+    "Тяжёлая фигурка из чёрного пористого камня, тёплая на ощупь даже в холодном коридоре. Лаборанты с #9 Гидропоники ищут целый образец для вскрытия, а сектанты считают её живой печатью алтаря.",
+    "Белый рулон с #14 Базара с чужим штрихкодом. Купите как роскошь, украдите как доказательство дефицита или обменяйте у санузла.",
     "Пятнистая шляпка после сырости. Даёт немного сытости и сажает здоровье, если есть без нужды.",
     "Пузатый стеклянный пузырёк с фиолетовой канцелярской тушью «Радуга-2».\nГорлышко закоксовалось, зато внутри ещё хватает густой краски на десяток справок, жалоб и исправленных дат в журнале вахт.",
     "Малое зеркало для проверки угла, трубы или щели перед входом.",
@@ -2591,7 +2641,7 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "КАРТОЧКА ПРОХОДА НА ПРОИЗВОДСТВЕННЫЙ УЧАСТОК № 3.\nТабель с восемью пробитыми дырками компостера и пометкой мастера: «без допуска по электробезопасности к станкам не пускать, на мешках с известью оставлять на смену».",
     "Целая лампа для фонаря, щитка или обмена у электрика.",
     "Резкий флакон из медшкафа. Пока паразиты не ведутся отдельно, это ходовой санитарный товар.",
-    "ПОЛУСТЁРТАЯ СИНЬКА ЛИФТОВОЙ ШАХТЫ 2x2 (масштаб 1:200, альбом ГИПРОСТРОЙ).\nПоказаны четыре штатных ствола подъёмников и два замурованных приёмных колодца под -36 горизонтом.\nСтрелкой к одному из колодцев подписано: «Сюда кабина не ездит с третьей аварии, но кнопка вызова светится».",
+    "ПОЛУСТЁРТАЯ СИНЬКА ЛИФТОВОЙ ШАХТЫ 2x2 (масштаб 1:200, альбом ГИПРОСТРОЙ).\nПоказаны четыре штатных ствола подъёмников и два замурованных приёмных колодца под #-1 Метро.\nСтрелкой к одному из колодцев подписано: «Сюда кабина не ездит с третьей аварии, но кнопка вызова светится».",
     "Слабый огонек. Помогает осмотреться в полной темноте. Расходует бензин.",
     "Тяжёлое ведро сухой извести для тел, слизи и санитарного отчёта. Можно донести на пост, продать цеху или спрятать как улику.",
     "Тяжёлый топор аварийной группы. Урон 38. Медленнее пожарного, зато живёт дольше и лучше держит тело в проходе.",
@@ -2606,14 +2656,14 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "Пружина, губки и корпус пустого магазина. Сдай домкому за патроны, укради для оружейки или оставь на сборку ЧИЖ-3.",
     "КВИТОК ПЕРЛЮСТРАЦИИ ВНУТРЕННЕЙ ПОЧТЫ (штамп ОВБ «ПРОВЕРЕНО ЦЕНЗУРОЙ»).\nПрикреплён к разорванному треугольнику письма из блока +14. Строки обрезаны: «...живём в третьей квартире, если перестанут возить беляк — пойдём через вентиляцию к техподполью...».",
     "Пистолет ПМ. Урон 22. Точный дешёвый выстрел, не очередь. Патроны 9мм",
-    "Стрелка показывает давление и настроение труб. На Теплотрассе Ноль делает ремонт точным, но сам не тратится.",
+    "Стрелка показывает давление и настроение труб. В контурах #7 Котельной делает ремонт точным, но сам не тратится.",
     "Малые весы с чужими гирями. Торговец ими доказывает вес, покупатель - обман.",
     "Тонкая стружка после зелёного инцидента. Дорогой образец, контрабанда и улика: учёные платят, культисты молятся, Министерство оформляет владельца.",
     "Высушенный лоскут живой корки с выжженным знаком прохода, намотанный на проволоку. В культовых ячейках открывает двери без ключа; рядом с пайкой лучше не держать.",
     "Стул из актового ада. Урон 18. Хрупкий широкий стоп. Прочность 22",
     "Плоский металл для ремонта, баррикады или защиты от одного сильного удара.",
     "Ржавая жидкость из нижних коллекторов. Утоляет жажду, но оставляет жесткий налет на языке.",
-    "Плотный картонный билет на ведомственную мотодрезину «Ст. Бетонная — Коллектор-14».\nНа обороте штамп «РЕЙС ЗАКРЫТ ОВБ» поверх вчерашней просечки компостера. По официальной схеме ЖЭКа никакого подземного пути ниже -26 этажа в здании никогда не строили.",
+    "Плотный картонный билет на ведомственную мотодрезину «#-1 Метро — #2 Депо».\nНа обороте штамп «РЕЙС ЗАКРЫТ ОВБ» поверх вчерашней просечки компостера. По официальной схеме ЖЭКа никаких путей ниже #-1 Метро не строили.",
     "ПРЕДПИСАНИЕ НА ВНЕПЛАНОВУЮ РЕВИЗИЮ АРХИВА № 301/М (подделка высокого качества).\nСоблюдены все отступы ГОСТ Р, гербовый оттиск чёткий, но номер приказа повторяет прошлогодний приказ о закрытии столовой — подкованный архивариус заметит подлог, если успеет сверить папку.",
     "Тяжёлая латунная сургучная печать инспектора Министерства в бархатном футляре.\nНи единой царапины на зеркале литеры. При правильном нагреве превращает любую бумажку в безапелляционный приказ сверху.",
     "КАРТОННАЯ ПАПКА «ЛИЧНОЕ ДЕЛО № 1409 — УТРАЧЕНО».\nВнутри остался только уголок анкеты 1978 года с фотографией жильца и вырванная страница прописки. Вся строчка о причине выбытия аккуратно заклеена полоской серой обёрточной бумаги.",
@@ -2622,18 +2672,18 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "Медленная ликвидаторская винтовка. Урон 76. Один дорогой точный выстрел 7.62 вместо очереди.",
     "Срезанный урожай из мокрой прачечной. Сытно; плотоядной грибнице тоже интересно.",
     "Срез, который уже не похож на мясо и ещё не стал отчётом. Экологи платят, если не съесть и не выкинуть.",
-    "Старый револьвер. Урон 48. Очень медленный точный выстрел",
+    "Довоенный револьвер системы Нагана со стёртой насечкой барабана. Бьёт редко и медленно, но тяжёлый выстрел (48) кладёт цель с близкой дистанции.",
     "Промышленный гвоздомёт. Урон 14. Точный рабочий выстрел, гвозди дефицитны",
     "Вязкая заправка для большой зачистки. Пока нет штатного ранца, это топливо, улика и причина не курить рядом.",
     "ЗАЯВЛЕНИЕ В ЖИЛУПРАВЛЕНИЕ № 14 НА ЛИСТКЕ В КЛЕТКУ.\n«Прошу принять меры к жильцу комнаты № 8 Скворцову: третью ночь не спит, стучит гаечным ключом по стояку ХВС ровно в 03:00 и утверждает, будто из-под плитки ему отвечает диспетчер с нулевого этажа».",
-    "АКТ ВНУТРЕННЕЙ РЕВИЗИИ НИИ ОВС № 512-Т (гриф «ДЛЯ СЛУЖЕБНОГО ПОЛЬЗОВАНИЯ»).\nСводка недостачи: за три вахты со склада лабкорпуса списано 14 герметичных контейнеров с пробами слизи под видом «пустой тары в лом».\nПолучатель на рынке у -14 секции установлен, дело передано в ОВБ.",
+    "АКТ ВНУТРЕННЕЙ РЕВИЗИИ НИИ ОВС № 512-Т (гриф «ДЛЯ СЛУЖЕБНОГО ПОЛЬЗОВАНИЯ»).\nСводка недостачи: за три вахты со склада лабкорпуса списано 14 герметичных контейнеров с пробами слизи под видом «пустой тары в лом».\nПолучатель на развале #14 Базара установлен, дело передано в ОВБ.",
     "АКТ СПИСАНИЯ БИОМАТЕРИАЛА ОТ 19 ВАХТЫ.\nПо документам три ампулы с живой пробой разбились при транспортировке и были нейтрализованы известью. Внизу приписана благодарность лаборантам; по весу же ящика в тот день никто ничего не бил.",
     "Огрызок чековой ленты с нечётким синим оттиском и цифрой «140 руб. / БЕЗ ТАРЫ».\nКто-то в спешке расплатился за вскрытую лабораторную пробирку, указав номер инвентарного шкафа в лабблоке. Хорошая нить для тех, кто ищет утечку.",
     "Цилиндрический дюралевый тубус с резиновым кольцом, защёлкой и проушиной под пломбу НИИ ОВС.\nДержит давление до 6 атм и экранирует фон; без вклеенной бирки учёные принимают даже чистую банку с подозрением.",
     "Лист липких бумажных этикеток НИИ ОВС с полями: «Горизонт / Среда / Активность ДП-5В / Подпись лаборанта».\nНа нижнем штампе напечатано мелким шрифтом: «ПРОБА БЕЗ ЭТИКЕТКИ СЧИТАЕТСЯ БЫТОВЫМ МУСОРОМ И ОПЛАТЕ НЕ ПОДЛЕЖИТ».",
     "Банка с болтами на нитке. Используйте, чтобы дать короткий ложный шумовой след и сорвать внимание с маршрута.",
     "Ополченский болтовик с длинным затвором. Урон 55. Медленный точный выстрел за один 7.62, без очереди и складского шума.",
-    "Смятый листок из блокнота механика, химический карандаш:\n«Кто пойдёт через блок Б на -8: у второго лифта герма держит только сверху, снизу щель в ладонь — берите клин.\nИ не трогайте ящик в душевой без лома: позавчера изнутри по крышке кто-то скреб ногтями всю ночную вахту».",
+    "Смятый листок из блокнота механика, химический карандаш:\n«Кто пойдёт через шлюз #3 Коллектора: у второго лифта герма держит только сверху, снизу щель в ладонь — берите клин.\nИ не трогайте ящик в душевой без лома: позавчера изнутри по крышке кто-то скреб ногтями всю ночную вахту».",
     "Инженерная прожигалка с тремя соплами. Урон 6x3. Медленнее РОКСа, но режет узкий проход напалмом.",
     "Корешок пропускного талона типографии ГУСЛ с фиолетовым тиснением «ПРОХОД РАЗРЕШЁН».\nСрок действия не обрезан — пропускной пункт пропустит носителя в служебный коридор до первой общей сверки.",
     "МЕДИЦИНСКИЙ ТАЛОН ДОПУСКА ЧЕРЕЗ САНКОРДОН (печать Главврача санчасти).\n«Пульс 72, зрачки на свет реагируют живо, следов спорового песка на одежде не выявлено. Допущен к распределению пайков».",
@@ -2645,7 +2695,7 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "Пакет таблеток без обещания причины. Снимает боль на ходу: немного лечит, но быстро клонит к стене.",
     "Красный картонный билет члена КПСС с взносами до конца последнего учётного года (отметка «ПРОВЕРЕН»).\nВ глухих секторах на бумагу давно махнули рукой, но старшие по блокам и патрули ОВБ перед красной корочкой до сих пор опускают ствол.",
     "Съёмный ликвидаторский гранатомёт без системы креплений. Урон 110 по площади. Носится как отдельная беда.",
-    "НАГРУДНЫЙ ЭМАЛЕВЫЙ ЗНАЧОК УПОЛНОМОЧЕННОГО СЕКЦИИ (клеймо «ММД»).\nНа обороте булавкой выцарапано: «Передан сменщику на -18 горизонте». На допросах и в казённом буфете на такую мелочь до сих пор смотрят с опасливым почтением.",
+    "НАГРУДНЫЙ ЭМАЛЕВЫЙ ЗНАЧОК УПОЛНОМОЧЕННОГО СЕКЦИИ (клеймо «ММД»).\nНа обороте булавкой выцарапано: «Передан сменщику на #8 Архиве». На допросах и в казённом буфете на такую мелочь до сих пор смотрят с опасливым почтением.",
     "Оторванная обложка советского паспорта с сохранившейся страницей прописки.\nШтамп квадратный: «Жилплощадь № 412, корп. неизвестен, серия К-7». Сама фамилия размыта ржавой водой.",
     "Одноразовый пенопуск инженерной смены. Урон 24 по площади. Украсть из серого ящика, выстрелить в толпу или сберечь до самосбора.",
     "Жесткая крупа из резерва. Банка пережила уже два самосбора и трёх хозяев.",
@@ -2659,7 +2709,7 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "Латунный тубус старой пневмопочты с винтовой крышкой и войлочным обтюратором.\nВнутри зажата телеграммная лента: «К-7 просел на полплиты, труба ГВС остыла за 4 минуты. Лифт вверх не слать — шахта дышит».",
     "ТРЁХГРАННЫЙ СПЕЦКЛЮЧ ВЗВОДА ПЕРЕНОСНОЙ СИРЕНЫ С-28 (клеймо ГО).\nХранится в опечатанном ящике старшего по этажу. Позволяет принудительно дать сигнал «СБОР» или заглушить ревун в секторе — пока не сбежалась половина блока.",
     "Полевой футляр с щупами, метками и актом отбора. Сдать НИИ, передать ликвидатору или продать: цена держится на целой пломбе.",
-    "Пистолет-пулемёт. Урон 8. Давит темпом и быстро съедает 9мм",
+    "Пистолет-пулемёт Шпагина с потёртым деревянным прикладом. Невысокий урон 8 компенсируется плотным очередным огнём, но мигом выедает боезапас.",
     "Красный сладкий концентрат-премия. На вкус почти праздник, оттого слухи про состав только хуже.",
     "ВАХТЕННЫЙ ЖУРНАЛ ДАВЛЕНИЯ ТЕПЛОТРАССЫ И ФВУ (клеёнчатая обложка, лист пронумерован).\nДо 03:40 записи ровные: 4,2 кгс/см², подпор ЗГД в норме. В 04:10 ручка дрожит: «Задвижка № 3 пошла сама, слесарь полез вниз без страховки. Остался один ключ на вентиле».",
     "Толстый фартук из лабораторной резины. НИИ берёт его как вещдок после слизи; ликвидатор берёт как товар до первой дырки.",
@@ -2715,11 +2765,11 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "Пачка стержней для винтовки Лосяша. Один выстрел решает броню или пропадает в бетоне; берегут для глубины.",
     "Серый пакет соли для грибницы, мяса и чужой осторожности. На плотоядной плесени шипит лучше уговоров.",
     "Ранцевый огнемёт ликвидатора. Урон 7x2 за плевок. Жжёт шире обычного огнемёта и просит напалм.",
-    "Малярный валик из автомагазина. Стены он красит хуже, чем закрывает следы.",
+    "Малярный валик со склада #14 Базара. Стены он красит хуже, чем закрывает следы.",
     "Отрядный ручной пулемёт. Урон 14. Лента тает быстро, зато проход спорит меньше.",
     "Служебная дубинка для очереди и коридора. Урон 8. Бьёт слабо, отталкивает честно. Прочность 90",
     "Плотный клин для быстрой фиксации гермы. Потратьте у повреждённой двери, если герметик уже поздно искать.",
-    "Черная полоска от старого уплотнителя.",
+    "Отрез толстой чёрной резины от уплотнителя гермозатвора. Годится для клиньев, обмотки рукояток и латания протечек на стыках труб.",
     "Трубка для насоса, медпункта или самогонного аппарата. Назначение зависит от свидетелей.",
     "Металлический рубль. Единственное, что тут принимают все и всегда: цена любой вещи меряется им, а платят — только тем, что реально лежит в кармане.",
     "Дачный хлам из кладовки или пустой ячейки. Урон 10. Достаёт дальше трубы, ломается быстро и годится как первый отгон слизняка.",
@@ -2760,13 +2810,13 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "Кислотная проба ОВС в толстом стекле. НИИ просит не ставить её рядом с едой, тканью и тем, что жалко.",
     "Вязкий багровый сгусток в стеклянной колбе: медленно ползёт вверх по стенке к тёплой руке. Берут в лаборатории для адгезивных составов и в подпольных мастерских для ловушек.",
     "Запаянный цилиндр с переливчатой мутью, меняющей цвет при каждом стуке по стеклу. Ценный образец для ПСИ-отдела НИИ ОВС: при трещине в стенке рекомендуется бросить тару и бежать.",
-    "Запечатанная прозрачная проба НИИ с серебристой кромкой. Дорого стоит именно пока не вскрыта; E — вскрыть и попробовать на свой счет.",
-    "Открытая прозрачная проба. Наука платит хуже, рынок делает вид, что банка всё ещё ценная; E — уничтожить остаток.",
+    "Запечатанная проба НИИ с серебристой пломбой на крышке. Ценится учёными именно нераспечатанной — любая царапина на закатке режет цену втрое.",
+    "Разгерметизированная проба с помутневшей осадкой на дне. НИИ берёт её за копейки, на рынке сбывают разве что как сувенир с нижнего этажа.",
     "Матовая пробирка с мутагенным белым остатком. На неё не смотрят дольше подписи в форме 728/01-Д.",
-    "Жестяной скребок для сухой зачистки. Зажмите R: медленно снимает ближайшую слизь без бензина и без уважения ревизии.",
+    "Жестяной скребок на короткой ручке для сухой зачистки стыков. Берут в хозблоках на пару вылазок, чтобы содрать свежую плесень без бензина.",
     "Слепой слизевой орган реагирует на запах, стук и чужой палец. НИИ платит за целый; рынок берёт без акта, ликвидатор просит сжечь.",
     "Учебный пистолет-пулемёт. Урон 7. Быстрее ППШ, мажет шире и съедает 9мм до конца коридора.",
-    "Малая шашка для вентканала. E: сжечь и понять, тянет ли воздух, без газовой симуляции.",
+    "Карманная дымовая шашка ДМ-11 для проверки тяги в венткоробах. Поджигают при обходе стояков или бросают в проход, чтобы сбить обзор.",
     "Жёлтый брусок для рук, пола и попытки не пахнуть самосбором. Гигиена здесь тоже товар.",
     "Пищалка из старого стенда. Не приманка: для неё есть банка. Эту деталь берегут для датчика, продают электрику или сдают в цех.",
     "Спрессованный концентрат бульона. Пахнет как вода из труб охлаждения, но даёт навар.",
@@ -2775,9 +2825,9 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "Белый бинт из запаянного пакета. Дороже обычного, потому что к ране не прилагается чужой подвал.",
     "Запаянная палочка для малой улики: кровь, слизь, пыль, чужая уверенность. НИИ принимает чистую упаковку; рынок берёт как слабую улику.",
     "Учётная карточка картотеки с надписью «МАРШРУТЫ ОБСЛУЖИВАНИЯ ЛИФТОВОЙ ШАХТЫ № 3 — ИЗЪЯТО».\nВырвана прямо с корнем металлического зажима; на полях выписаны три резервных кода обхода замка.",
-    "Сухие фильтры без квитанции. E: вскрыть пачку на два фильтра; дышать помогают, но склад помнит номера.",
+    "Списанные сухие фильтры ФГ-120 без учётного ярлыка. Подходят к штатным коробкам, но кладовщик по штампу партии сразу узнает краденое.",
     "ТЯЖЁЛАЯ КЛЕЙМЁНАЯ ПЕЧАТЬ ОПЕРАТОРСКОЙ НЕТ-ТЕРМИНАЛА («УЧЁТ ПРИНЯТ»).\nНа медной пятке осталась застывшая чёрная мастика. С её помощью легко заверить квитанцию отпуска или обходной лист, но лог терминала помнит время последнего оттиска.",
-    "Тяжёлый чёрный комок после теневика, медленно сжимающийся в такт далёкому гулу вентиляции. Яков велел везти в стекле и ни в коем случае не открывать в лифтовой кабине.",
+    "Тяжёлый чёрный комок после теневика, медленно сжимающийся в такт далёкому гулу вентиляции. В санчасти #12 велели везти в стекле и ни в коем случае не открывать в лифтовой кабине.",
     "Рогожный мешок с влажной торфяной трухой и жмыхом, пересыпанный известью. Пахнет сырым подвалом и тёплым паром; с него запускают каждый грибной стеллаж в секции.",
     "Малый пакет сахара. Съесть можно, но варщики и дети оценят выше.",
     "Одноразовый шприц без содержимого и без алиби. Медик видит инструмент, НИИ — расходник, рынок — будущую проблему.",
@@ -2789,18 +2839,18 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "Серый рулон для санузла и мелкого обмена. Оставить на общак, купить у кладовщика или продать до очереди.",
     "Старый резиновый жгут. Быстрое малое лечение, пока не дошли до врача.",
     "Длинный охотничий дробовик. Урон 11x8. Туже, дальше и медленнее обреза. Дробь",
-    "Разорванная схема путевого развития под -36 горизонтом (калька на марлевой основе).\nВидны три стрелочных перевода и пометка цветным карандашом: «Дрезину оставили на втором разъезде. Дальше шпалы ушли под корку».",
+    "Разорванная схема путевого развития между #2 Депо и #-1 Метро (калька на марлевой основе).\nВидны три стрелочных перевода и пометка цветным карандашом: «Дрезину оставили на втором разъезде. Дальше шпалы ушли под корку».",
     "Пломбированная тележка зачистки. Урон 96. Медленный ближний финишер для собранной твари: включить в проходе или украсть как металл.",
-    "Пистолет ТТ. Урон 34. Мощнее ПМ, патроны 7.62 ТТ",
+    "Армейский ТТ образца 1933 года под 7.62×25 мм. Резкий урон 34, узкая обойма и высокая пробиваемость — ценится охраной блоков.",
     "ЛАТУННЫЙ КЛЮЧ ОТ РАЗДАТОЧНОЙ СТОЛОВОЙ (бирочка «ПИЩЕБЛОК / КЛЮЧ № 2»).\nВыдаётся дежурному смены для приёмки баков с концентратом и закрытия люка выдачи после отбоя. На кольце примотан кусок алюминиевой проволоки.",
     "Кустарный индикатор биологического фона в корпусе от «Спидолы». Стрелка дёргается на нелюдей и мимиков, но в толпе на нервной смене часто врёт на каждого второго.",
     "ОТПЕЧАТАННЫЙ НА МАШИНКЕ ПРИКАЗ ПО БЛОКУ БЕЗ ПОДПИСИ И ДАТЫ.\nТекст требует сдать весь свинцовый лом и лишние батареи в пункт приёма до 18:00. Никто не знает, спустили его сверху или настучал соседний кладовщик — но спорить вслух не спешат.",
     "Мокрый фильтр после чужого вдоха и самосборной пыли. Берут за копейки как утиль; аудит видит источник заражения.",
-    "Штатный прожектор из шкафов зачистки. Слот инструмента, R: короткий направленный УФ-импульс по взгляду против глаз, духов и чёрных следов. Батарея: 36 импульсов",
-    "Всасывает самосборный туман и свет из вашей клетки и соседних. R: очистить область вокруг себя. Не вскрывать мешок",
-    "МЕТАЛЛИЧЕСКАЯ БИРКА ЗАДВИЖКИ ТЕПЛОТРАССЫ № 0 («ДАВЛ. 6,0 КГС/СМ²»).\nСорвана вместе с проволочной пломбой: на обратной стороне выбито «ОТКРЫВАТЬ ТОЛЬКО ПОСЛЕ ПОДТВЕРЖДЕНИЯ С НУЛЕВОГО ПОСТА». Доказательство, что сброс пара открывали руками, а не от давления.",
+    "Штатный УФ-прожектор из шкафов зачистки. Подсвечивает скрытые следы, грибницу и теневых тварей лучом при наведении в темноте.",
+    "Тяжёлый пылеотсос ОВБ с пломбированным мешком. Тянет споровую взвесь и туман вокруг носителя во время работы; мешок без санпоста не вскрывать.",
+    "МЕТАЛЛИЧЕСКАЯ БИРКА ЗАДВИЖКИ КОНТУРА № 7 («ДАВЛ. 6,0 КГС/СМ²»).\nСорвана вместе с проволочной пломбой: на обратной стороне выбито «ОТКРЫВАТЬ ТОЛЬКО ПОСЛЕ ПОДТВЕРЖДЕНИЯ С ПОСТА #7 КОТЕЛЬНОЙ». Доказательство, что сброс пара открывали руками, а не от давления.",
     "Сухой белый песок с белого окна Веретара. Открытая проба портит еду и бумаги; запечатай, сдай или вытряхни как опасную улику.",
-    "ВЕТХИЙ АРХИВНЫЙ ОРДЕР НА НИЖНИЕ СЕКТОРА (бланк старого образца без герба).\nБумага сухая до хруста. Предоставляет право вскрытия закрытых хранилищ на глубине ниже 40-й отметки.",
+    "ВЕТХИЙ АРХИВНЫЙ ОРДЕР НА НИЖНИЕ СЕКТОРА (бланк старого образца без герба).\nБумага сухая до хруста. Предоставляет право вскрытия закрытых хранилищ в #8 Архиве и #-2 Реакторе.",
     "Матово-чёрный кристаллический скол с нижних горизонтов, глотающий свет фонаря без отблеска. На бумаге рядом с ним исчезают чернила, а пальцы немеют уже через минуту.",
     "ТИПОВАЯ РАСПИСКА О ДОБРОВОЛЬНОМ УЧАСТИИ В АВАРИЙНЫХ РАБОТАХ (форма ДР-2).\nТекст напечатан так плотно, что внизу не осталось места даже под замечания; запятая после «претензий по потере здоровья не имею» пропечатана дважды.",
     "Бутылка воды. Берите перед лифтом: без воды таблетки и бег быстро становятся хуже.",
@@ -2851,6 +2901,16 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "БРОШЮРА ПО ОБСЛУЖИВАНИЮ ЩИТОВЫХ И ПУСКАТЕЛЕЙ ЖЭК-14 (изд. 1981 г.).\nСодержит схемы подключения пробок-автоматов, пайки реле ПМЕ-211 и ухода за фонарём ФОС. На полях вписано: «Сначала индикатор, потом рука».",
     "ЗАСАЛЕННАЯ КНИЖКА СЛЕСАРЯ-САНТЕХНИКА ПО СТОЯКАМ И ЗАДВИЖКАМ.\nПодробно расписаны набивка пакли с суриком, резка труб роликом, смазка затворов графиткой и заделка трещин эпоксидкой ЭДП.",
     "КАРМАННЫЙ СПРАВОЧНИК ДЕЖУРНОГО ФЕЛЬДШЕРА САНПОСТА (типография МСЧ-9).\nТаблицы комплектации аптечки АИ-2, применения нашатыря, обработки ран зелёнкой и вывода угольным сорбентом после споровой пыли.",
+    "ОБРЫВОК ТЕТРАДНОГО ЛИСТА ИЗ #6 ХРУЩЕЙ (химический карандаш).\n«Когда воет сирена Самосбора, в квартире с деревянной дверью делать нечего — уходи в лифтовый тамбур или спускайся к герме на лестничном шлюзе. В бельевом ящике на площадке оставил чистый бинт и воду».",
+    "ПРОМАСЛЕННЫЙ БЛАНК ДЕЖУРНОГО С #7 КОТЕЛЬНОЙ.\n«Задвижка контура № 3 сорвана ключом до сигнала аварии. Давление ушло в паровой коллектор, а щитовую залило кипятком — кто лезет вниз, берите асбестовую верёвку и сухой фонарь».",
+    "КАРТОЧКА КАРТОТЕКИ #8 АРХИВА (штамп «СЕКРЕТНО / ОВБ»).\n«Ночная смена архивариусов заблокировала стальной сейф изнутри и ушла в венткороб. На стеллаже 4-Б остался магнитный носитель и табель на выдачу боеприпаса по литеру».",
+    "КЛЕЁНЧАТАЯ БИРКА ОБХОДЧИКА #3 КОЛЛЕКТОРА.\n«Кислотный приямок у южной камеры переливает через край; герметичные сапоги бросили у шлюза. Водолазный ящик в боковой нише не вскрыт — там ремкомплект и два баллона кислорода».",
+    "ТИПОВОЙ БЛАНК КАРАНТИНА НИИ ОВС (#9 ГИДРОПОНИКА).\n«Сектор семенного фонда опечатан до снятия спорового облака. Вентиляция переключена на ручной рециркулятор; у санитарного шлюза оставлена укладка активированного угля и пробники».",
+    "ЛИСТОК ИЗ ИСТОРИИ БОЛЕЗНИ № 418 (#12 САНЧАСТЬ).\n«Жгуты и нашатырь на перевязочной кончились в 04:00. Резервная АИ-2 заперта в фармшкафу за ординаторской, фельдшер ушёл с ранеными по лестнице к #-1 Метро».",
+    "БЛАНК ДЕЖУРНОГО ЭЛЕКТРИКА #13 ПОДСТАНЦИИ.\n«После третьего пробоя на шине 6 кВ релейный шкаф вышибло дугой. Без диэлектрических перчаток к рубильникам не подходить; кабель внизу тянется прямо к #-2 Реактору».",
+    "КОРЕШОК С ТОВАРНОЙ ДРЕЗИНЫ #2 ДЕПО.\n«Второй грузовой вагон загнан в тупик перед #1 Кондуитом: в ящике ЗИПа оставлены разводной ключ, две пачки девятки и канистра смазки для клинящих герм».",
+    "СЛОЖЕННЫЙ ЛИСТ ПОДЪЕЗДНОГО СПИСКА #4 ПАДИКА.\n«Жильцы ушли, а сектанты мелом рисуют стрелки к лестничному пролёту. За сгоревшим щитком на третьей площадке лежит свёрток с фильтром и спичками перед спуском в #5 Блейм».",
+    "ПЕРФОЛЕНТА С ПОМЕТКОЙ ОВБ ИЗ #5 БЛЕЙМА.\n«Релейный контейнер на длинном перегоне отвечает ровным гулом, хотя питание снято двое суток назад. Ниже #14 Базара, на уровне #15 Скотобойни, посты перестали выходить на связь».",
 }};
 
 // CSV id strings, parallel to kItemTable — the console's `give`
@@ -3327,6 +3387,16 @@ const std::array<const char*, kItemCount> kItemIdStrs = {{
     "electrician_manual",
     "plumber_manual",
     "feldsher_handbook",
+    "note_khrushi_stair_stash",
+    "note_boiler_valve_sabotage",
+    "note_archive_missing_shift",
+    "note_collector_acid_bypass",
+    "note_hydro_quarantine_order",
+    "note_infirmary_box2",
+    "note_substation_arc_log",
+    "note_depot_dead_drop",
+    "note_padic_cult_chalk",
+    "note_blame_relay_cipher",
 }};
 
 // Глаголы предмета (S12.3: что УТОЛЯЕТ; ресурс, тратится).
@@ -3806,6 +3876,16 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // electrician_manual
     0,  // plumber_manual
     0,  // feldsher_handbook
+    0,  // note_khrushi_stair_stash
+    0,  // note_boiler_valve_sabotage
+    0,  // note_archive_missing_shift
+    0,  // note_collector_acid_bypass
+    0,  // note_hydro_quarantine_order
+    0,  // note_infirmary_box2
+    0,  // note_substation_arc_log
+    0,  // note_depot_dead_drop
+    0,  // note_padic_cult_chalk
+    0,  // note_blame_relay_cipher
 }};
 
 // Свет летящего снаряда этого патрона (колонка flight_light; 0xFFFF — не светится).
@@ -4281,6 +4361,16 @@ const std::array<std::uint16_t, kItemCount> kItemFlightLight = {{
     65535,  // electrician_manual
     65535,  // plumber_manual
     65535,  // feldsher_handbook
+    65535,  // note_khrushi_stair_stash
+    65535,  // note_boiler_valve_sabotage
+    65535,  // note_archive_missing_shift
+    65535,  // note_collector_acid_bypass
+    65535,  // note_hydro_quarantine_order
+    65535,  // note_infirmary_box2
+    65535,  // note_substation_arc_log
+    65535,  // note_depot_dead_drop
+    65535,  // note_padic_cult_chalk
+    65535,  // note_blame_relay_cipher
 }};
 
 // Поза ношения вещи в гнезде (колонка carry; Count — рука висит).
@@ -4756,6 +4846,16 @@ const std::array<PoseId, kItemCount> kItemCarry = {{
     PoseId::Count,  // electrician_manual
     PoseId::Count,  // plumber_manual
     PoseId::Count,  // feldsher_handbook
+    PoseId::Count,  // note_khrushi_stair_stash
+    PoseId::Count,  // note_boiler_valve_sabotage
+    PoseId::Count,  // note_archive_missing_shift
+    PoseId::Count,  // note_collector_acid_bypass
+    PoseId::Count,  // note_hydro_quarantine_order
+    PoseId::Count,  // note_infirmary_box2
+    PoseId::Count,  // note_substation_arc_log
+    PoseId::Count,  // note_depot_dead_drop
+    PoseId::Count,  // note_padic_cult_chalk
+    PoseId::Count,  // note_blame_relay_cipher
 }};
 
 // Документ (тег `document` в tags_all) — архивная рамка карточки.
@@ -5231,6 +5331,16 @@ const std::array<std::uint8_t, kItemCount> kItemIsDocument = {{
     1,  // electrician_manual
     1,  // plumber_manual
     1,  // feldsher_handbook
+    1,  // note_khrushi_stair_stash
+    1,  // note_boiler_valve_sabotage
+    1,  // note_archive_missing_shift
+    1,  // note_collector_acid_bypass
+    1,  // note_hydro_quarantine_order
+    1,  // note_infirmary_box2
+    1,  // note_substation_arc_log
+    1,  // note_depot_dead_drop
+    1,  // note_padic_cult_chalk
+    1,  // note_blame_relay_cipher
 }};
 
 static_assert(kItemEffectsMax == 3, "gen_item_table.py EFFECTS_MAX");
@@ -5706,6 +5816,16 @@ const std::array<std::array<EffectId, kItemEffectsMax>, kItemCount> kItemEffects
     {{kNoEffect, kNoEffect, kNoEffect}},  // electrician_manual
     {{kNoEffect, kNoEffect, kNoEffect}},  // plumber_manual
     {{kNoEffect, kNoEffect, kNoEffect}},  // feldsher_handbook
+    {{kNoEffect, kNoEffect, kNoEffect}},  // note_khrushi_stair_stash
+    {{kNoEffect, kNoEffect, kNoEffect}},  // note_boiler_valve_sabotage
+    {{kNoEffect, kNoEffect, kNoEffect}},  // note_archive_missing_shift
+    {{kNoEffect, kNoEffect, kNoEffect}},  // note_collector_acid_bypass
+    {{kNoEffect, kNoEffect, kNoEffect}},  // note_hydro_quarantine_order
+    {{kNoEffect, kNoEffect, kNoEffect}},  // note_infirmary_box2
+    {{kNoEffect, kNoEffect, kNoEffect}},  // note_substation_arc_log
+    {{kNoEffect, kNoEffect, kNoEffect}},  // note_depot_dead_drop
+    {{kNoEffect, kNoEffect, kNoEffect}},  // note_padic_cult_chalk
+    {{kNoEffect, kNoEffect, kNoEffect}},  // note_blame_relay_cipher
 }};
 
 const std::array<std::array<std::int16_t, kVerbCount>, kItemCount> kItemVerbs = {{
@@ -6180,6 +6300,16 @@ const std::array<std::array<std::int16_t, kVerbCount>, kItemCount> kItemVerbs = 
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 48, 0, 0, 0, 0, 0}},  // electrician_manual
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 46, 0, 0, 0, 0, 0}},  // plumber_manual
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 62, 0, 0, 0, 0, 0}},  // feldsher_handbook
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 18, 0, 0, 0, 0, 0}},  // note_khrushi_stair_stash
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 26, 0, 0, 0, 0, 0}},  // note_boiler_valve_sabotage
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 34, 0, 0, 0, 0, 0}},  // note_archive_missing_shift
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0, 0, 0}},  // note_collector_acid_bypass
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 0}},  // note_hydro_quarantine_order
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 29, 0, 0, 0, 0, 0}},  // note_infirmary_box2
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0, 0, 0, 0}},  // note_substation_arc_log
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 27, 0, 0, 0, 0, 0}},  // note_depot_dead_drop
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 22, 0, 0, 0, 0, 0}},  // note_padic_cult_chalk
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 38, 0, 0, 0, 0, 0}},  // note_blame_relay_cipher
 }};
 
 // --- Depth gating ---------------------------------------------------------
