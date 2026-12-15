@@ -33,15 +33,9 @@ float surface(uint id, vec2 uv, vec3 P, float px, float g, bool isHorizontal) {
     float pitch = kMatSurface[id].y;
 
     if (fam == kFamGeneric) {
-        if (!isHorizontal) {
-            float h_in_room = fract(P.z * 0.5);
-            float wallGloss = h_in_room < 0.58 ? 1.25
-                            : (h_in_room < 0.61 ? 0.80 : 0.90);
-            float s = seam(uv);
-            return ((1.0 - 0.22 * 0.5) + 0.22 * g) * (1.0 - 0.35 * s) * wallGloss;
-        }
-        float amount = 0.26;
-        return (1.0 - amount * 0.5) + amount * g;
+        float amount = 0.24;
+        float s = isHorizontal ? 0.0 : seam(uv);
+        return ((1.0 - amount * 0.5) + amount * g) * (1.0 - 0.16 * s);
     }
 
     if (fam == kFamSmooth) {
@@ -52,9 +46,7 @@ float surface(uint id, vec2 uv, vec3 P, float px, float g, bool isHorizontal) {
         float stain = vnoise(uv * pitch);
         float n = (g - 0.5) * kNormGrain * 0.78 + (stain - 0.5) * kNormNoise * 0.62;
         if (!isHorizontal) {
-            float h_in_room = fract(P.z * 0.5);
-            float wallGloss = (h_in_room < 0.58) ? 1.20 : 0.90;
-            return mottle(sigma, n) * (1.0 - 0.32 * seam(uv)) * wallGloss;
+            return mottle(sigma, n) * (1.0 - 0.22 * seam(uv));
         }
         return mottle(sigma, n);
     }
@@ -158,19 +150,12 @@ float surface_height(uint fam, vec2 uv, vec3 P, float pitch, float g, bool isHor
             return stain * 0.5 + g * 0.25 - 0.5 * slabSeam;
         }
         float s = seam(uv);
-        float h_in_room = fract(P.z * 0.5);
-        if (h_in_room < 0.58) {
-            float wearArea = smoothstep(0.42, 0.65, vnoise(uv * 1.5));
-            float chipNoise = vnoise(uv * 14.0) * 0.70 + vnoise(uv * 42.0) * 0.30;
-            float peeled = wearArea * smoothstep(0.55, 0.62, chipNoise);
-            return peeled * 0.28 - 0.15 * peeled + (g - 0.5) * 0.16 - 0.28 * s;
-        } else if (h_in_room < 0.66) {
-            float trimRidge = sin((h_in_room - 0.58) / 0.08 * 3.14159265) * 0.35;
-            return trimRidge - 0.20 * s;
-        }
-        float fineGrit = (g - 0.5) * 0.20 + vnoise(uv * 48.0) * 0.10;
-        float cracks = -0.22 * smoothstep(0.46, 0.52, abs(vnoise(uv * 18.0) - 0.5));
-        return fineGrit + cracks - 0.28 * s;
+        float wearArea = smoothstep(0.42, 0.65, vnoise(uv * 1.5));
+        float chipNoise = vnoise(uv * 14.0) * 0.70 + vnoise(uv * 42.0) * 0.30;
+        float peeled = wearArea * smoothstep(0.55, 0.62, chipNoise);
+        float fineGrit = (g - 0.5) * 0.18 + vnoise(uv * 48.0) * 0.08;
+        float cracks = -0.20 * smoothstep(0.46, 0.52, abs(vnoise(uv * 18.0) - 0.5));
+        return peeled * 0.16 + fineGrit + cracks - 0.24 * s;
     }
     if (fam == kFamRust) {
         float lo = vnoise(uv * pitch);

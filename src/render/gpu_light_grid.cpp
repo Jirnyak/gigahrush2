@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "core/wrap.h"
 #include "render/mem_tally.h"
 #include "render/render_io.h"
 #include "render/vk_common.h"
@@ -666,13 +667,28 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
             touchedDynBuckets_.clear();
         }
         const float bucketM = kWorldExtent / static_cast<float>(kDynBucketDim);
+        const float halfBucket = 0.5f * bucketM;
+        auto bucket_score = [&](uint32_t idx, float cx, float cy, float cz) -> float {
+            const GpuPointLight& lt = stagingLights_[idx];
+            const float r = lt.posRadius.w;
+            if (!(r > 0.0f)) return 1e30f;
+            const float dx = std::max(0.0f, std::fabs(wrap_delta_f(lt.posRadius.x, cx, kWorldExtent)) - halfBucket);
+            const float dy = std::max(0.0f, std::fabs(wrap_delta_f(lt.posRadius.y, cy, kWorldExtent)) - halfBucket);
+            const float dz = std::max(0.0f, std::fabs(wrap_delta_f(lt.posRadius.z, cz, kWorldExtent)) - halfBucket);
+            const float dSq = dx * dx + dy * dy + dz * dz;
+            const float r2 = r * r;
+            if (dSq > r2) return 1e30f;
+            return (dSq / r2) / std::max(lt.colorIntensity.w, 0.05f);
+        };
         uint32_t overflowed = 0;
         for (uint32_t i = staticCount_; i < uploadCount; ++i) {
+            if (stagingLights_[i].colorIntensity.w <= kTombstoneIntensity) continue;
             const vec4 pr = stagingLights_[i].posRadius;
             if (!std::isfinite(pr.w) || !(pr.w > 0.0f) || !std::isfinite(pr.x) ||
                 !std::isfinite(pr.y) || !std::isfinite(pr.z))
                 continue;
             const float p[3] = {pr.x, pr.y, pr.z};
+            const float r2 = pr.w * pr.w;
             int lo[3], span[3];
             for (int a = 0; a < 3; ++a) {
                 lo[a] = static_cast<int>(std::floor((p[a] - pr.w) / bucketM));
@@ -694,12 +710,18 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
                         const uint32_t bz =
                             static_cast<uint32_t>(lo[2] + dz) &
                             (kDynBucketDim - 1u);
+                        const float bcx = (static_cast<float>(bx) + 0.5f) * bucketM;
+                        const float bcy = (static_cast<float>(by) + 0.5f) * bucketM;
+                        const float bcz = (static_cast<float>(bz) + 0.5f) * bucketM;
+                        const float sx = std::max(0.0f, std::fabs(wrap_delta_f(pr.x, bcx, kWorldExtent)) - halfBucket);
+                        const float sy = std::max(0.0f, std::fabs(wrap_delta_f(pr.y, bcy, kWorldExtent)) - halfBucket);
+                        const float sz = std::max(0.0f, std::fabs(wrap_delta_f(pr.z, bcz, kWorldExtent)) - halfBucket);
+                        if (sx * sx + sy * sy + sz * sz > r2) continue;
                         const uint32_t bIdx =
                             bx + by * kDynBucketDim +
                             bz * kDynBucketDim * kDynBucketDim;
                         const uint32_t base = bIdx * stride;
                         const uint32_t cnt = dynBucketsMapped_[base];
-                        if (cnt == kDynBucketFallback) continue;
                         if (cnt == 0u) {
                             if (touchedDynBuckets_.size() < kTouchedBucketCap)
                                 touchedDynBuckets_.push_back(bIdx);
@@ -707,7 +729,19 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
                                 allDynBucketsDirty_ = true;
                         }
                         if (cnt >= kDynBucketSlots) {
-                            dynBucketsMapped_[base] = kDynBucketFallback;
+                            const float newScore = bucket_score(i, bcx, bcy, bcz);
+                            uint32_t worstSlot = 0;
+                            float worstScore = -1.0f;
+                            for (uint32_t s = 0; s < kDynBucketSlots; ++s) {
+                                const float sc = bucket_score(
+                                    dynBucketsMapped_[base + 1 + s], bcx, bcy, bcz);
+                                if (sc > worstScore) {
+                                    worstScore = sc;
+                                    worstSlot = s;
+                                }
+                            }
+                            if (newScore < worstScore)
+                                dynBucketsMapped_[base + 1 + worstSlot] = i;
                             ++overflowed;
                             continue;
                         }
@@ -717,8 +751,8 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
         }
         if (overflowed != 0 && (dynBucketOverflowFrames_++ % 300u) == 0u) {
             std::fprintf(stderr,
-                         "[light-grid] dyn bucket overflow: %u buckets fell "
-                         "back to full-tail scan (slots %u)\n",
+                         "[light-grid] dyn bucket capped: %u insertions "
+                         "trimmed to top-%u per bucket\n",
                          overflowed, kDynBucketSlots);
         }
     }

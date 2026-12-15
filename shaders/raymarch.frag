@@ -85,6 +85,14 @@ float vAo;
 
 #include "eye_medium.glsl"
 EyeMedium gMedium = EyeMedium(0.0, vec3(0.0), vec3(0.0), false);
+bool  gGlassHit = false;
+float gGlassT = 0.0;
+float gGlassDepth = 0.0;
+vec3  gGlassN = vec3(0.0, 0.0, 1.0);
+uint  gGlassMat = 0u;
+bool  gLiqHit = false;
+float gLiqT = 0.0;
+vec3  gLiqN = vec3(0.0, 0.0, 1.0);
 
 const int kMacroDim = GIGA_MACRO_DIM;         // -D из CMakeLists <- world/types.h
 const uint kMacroDimU = uint(kMacroDim);
@@ -258,6 +266,11 @@ bool march_cell(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp, vec3 cellLo,
                 sm = mm;
                 hasSm = true;
             } else if (mm != 0u) {
+                if (!gLiqHit && kMatPhase[mmi] == 1u) {
+                    gLiqHit = true;
+                    gLiqT = t;
+                    gLiqN = dda_face_normal(axis, stp, rd);
+                }
                 eye_medium_matter(gMedium, mm, segM);
             }
         }
@@ -265,7 +278,13 @@ bool march_cell(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp, vec3 cellLo,
             if (!hasSm) sm = sub_mat_pg(ci, pg, s);
             uint smi = min(sm, kMatSurfaceCount - 1u);
             if (hasLightPass && !skipMed && eye_medium_glass_mat(smi)) {
-                eye_medium_glass(gMedium, smi, segM);
+                if (!gGlassHit) {
+                    gGlassHit = true;
+                    gGlassT = t;
+                    gGlassN = dda_face_normal(axis, stp, rd);
+                    gGlassMat = smi;
+                }
+                gGlassDepth += kAbsorbGlass * max(segM, 0.0);
             } else {
                 h.t = t;
                 h.n = dda_face_normal(axis, stp, rd);
@@ -519,6 +538,85 @@ float giga_shadow(vec3 p, vec3 dirToLight, float dist) {
     return 1.0;
 }
 
+vec3 shade_glass(vec3 bgLit, vec3 rd, vec3 pGlass, vec3 nGlass, uint glassMat,
+                 float glassT, float glassDepth, uint skip) {
+    vec3 aw = abs(nGlass);
+    int domAxis = (aw.z >= aw.x && aw.z >= aw.y) ? 2 : (aw.x >= aw.y ? 0 : 1);
+    vec2 gUv;
+    vec3 T;
+    if (domAxis == 2) {
+        float s = nGlass.z >= 0.0 ? 1.0 : -1.0;
+        gUv = vec2(pGlass.x * s, -pGlass.y) * 0.5;
+        T = vec3(s, 0.0, 0.0);
+    } else if (domAxis == 0) {
+        float s = nGlass.x >= 0.0 ? 1.0 : -1.0;
+        gUv = vec2(pGlass.y * s, -pGlass.z) * 0.5;
+        T = vec3(0.0, s, 0.0);
+    } else {
+        float s = nGlass.y >= 0.0 ? 1.0 : -1.0;
+        gUv = vec2(-pGlass.x * s, -pGlass.z) * 0.5;
+        T = vec3(-s, 0.0, 0.0);
+    }
+    vec3 B = safe_normalize(cross(nGlass, T), vec3(0.0, 0.0, 1.0));
+
+    vec3 glassAlb = safe_pow3(kMatAlbedo[glassMat], kGamma);
+    vec3 glassN = nGlass;
+    float grimeMask = 0.0;
+#ifdef GIGA_ALBEDO_ARRAY
+    uint gt = kMatTex[glassMat];
+    if (gt != kTexNone) {
+        vec2 p = gUv * kTexTile[gt];
+        float lod = clamp(log2(max(glassT * 0.45, 1.0)), 0.0, 5.0);
+        vec3 texAlb = textureLod(uAlbedo, vec3(p, float(gt)), lod).rgb;
+        vec3 mapN = textureLod(uNormal, vec3(p, float(gt)), lod).xyz * 2.0 - 1.0;
+        vec3 texMean = max(kTexMeanLin[gt], vec3(1e-4));
+        vec3 rel = texAlb / texMean;
+        glassAlb = clamp(glassAlb * rel, vec3(0.0), vec3(1.0));
+        float relLum = dot(rel, vec3(0.2126, 0.7152, 0.0722));
+        grimeMask = clamp((1.0 - relLum) * 1.4, 0.0, 1.0);
+        glassN = safe_normalize(T * (mapN.x * 0.6) + B * (mapN.y * 0.6) + nGlass * max(mapN.z, 0.4), nGlass);
+    }
+#else
+    {
+        vec2 wg = abs(fract(gUv * 6.0) - 0.5);
+        float wire = 1.0 - smoothstep(0.04, 0.09, min(wg.x, wg.y));
+        float dust = vnoise(gUv * 3.0);
+        grimeMask = clamp(wire * 0.65 + smoothstep(0.45, 0.85, dust) * 0.35, 0.0, 1.0);
+        glassAlb *= mix(1.0, 0.45, grimeMask);
+    }
+#endif
+    vec2 cellEdge = abs(fract(gUv) - 0.5);
+    float frameRim = smoothstep(0.41, 0.50, max(cellEdge.x, cellEdge.y));
+    float ndotv = clamp(dot(glassN, -rd), 0.0, 1.0);
+    float oneMinusV = 1.0 - ndotv;
+    float fresnel = 0.04 + 0.96 * (oneMinusV * oneMinusV * oneMinusV * oneMinusV * oneMinusV);
+    float trans = clamp(exp(-glassDepth * 0.45) * mix(1.0, 0.65, grimeMask) * (1.0 - 0.45 * frameRim), 0.22, 0.94);
+    vec3 glassEnv = ((skip & kSkipRmLit) == 0u)
+                        ? bounce_light(pGlass, nGlass, vec3(1.0), pc.torus.x)
+                        : vec3(0.15);
+    vec3 paneLit = glassAlb * (glassEnv * 0.65 + vec3(0.02)) * mix(1.0, 0.22, frameRim);
+    vec3 reflCol = (glassEnv * 0.90 + vec3(0.04, 0.06, 0.07)) * fresnel * (1.0 - 0.55 * grimeMask);
+    return bgLit * trans + paneLit * (1.0 - trans) + reflCol;
+}
+
+vec3 apply_liquid_sheen(vec3 lit, vec3 ro, vec3 rd, float liqT, vec3 liqN,
+                        float timeSec, uint skip) {
+    if ((skip & kSkipRmLit) != 0u) return lit;
+    vec3 pLiq = ro + rd * liqT;
+    vec2 rp = abs(liqN.z) > 0.5 ? pLiq.xy : (abs(liqN.x) > 0.5 ? pLiq.yz : pLiq.xz);
+    float w1 = sin(rp.x * 10.0 + timeSec * 2.6 + cos(rp.y * 7.5 - timeSec * 1.8));
+    float w2 = cos(rp.y * 13.0 - timeSec * 3.1 + sin(rp.x * 9.0 + timeSec * 2.2));
+    vec3 t1 = abs(liqN.z) > 0.5 ? vec3(1.0, 0.0, 0.0)
+            : (abs(liqN.x) > 0.5 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0));
+    vec3 t2 = cross(liqN, t1);
+    vec3 nLiq = safe_normalize(liqN + t1 * (w1 * 0.075) + t2 * (w2 * 0.075), liqN);
+    float ndotv = clamp(dot(nLiq, -rd), 0.0, 1.0);
+    float oneMinus = 1.0 - ndotv;
+    float fresnel = 0.04 + 0.96 * (oneMinus * oneMinus * oneMinus * oneMinus * oneMinus);
+    vec3 liqEnv = bounce_light(pLiq, nLiq, vec3(1.0), pc.torus.x);
+    return lit + (liqEnv * 0.65 + vec3(0.05, 0.07, 0.09)) * fresnel;
+}
+
 void main() {
     vec4 p0 = ub.invViewProj * vec4(vNdc, 0.0, 1.0);
     vec4 p1 = ub.invViewProj * vec4(vNdc, 1.0, 1.0);
@@ -552,19 +650,19 @@ void main() {
 #else
     const uint skip = skip_mask();
     if (!h.ok) {
-        // Past the fog radius everything is black — but среды на луче красят
-        // и пустоту (взгляд сквозь толщу воды в бездну).
-        vec3 miss = vec3(0.0);
+        float samosborPulse = ub.timeParams.y;
+        float timeSec = ub.timeParams.x;
+        vec3 miss = eye_fog_color(samosborPulse);
         if (gMedium.depth > 0.0) {
             miss = eye_medium_colour(gMedium) * (1.0 - exp(-gMedium.depth));
+            if (gLiqHit && (skip & kSkipRmMed) == 0u)
+                miss = apply_liquid_sheen(miss, ro, rd, gLiqT, gLiqN, timeSec, skip);
             if (gMedium.depth > kMediumOpaque) {
                 vec3 pOp = ro + rd * h.t;
                 vec4 clipOp = pc.viewProj * vec4(pOp, 1.0);
                 gl_FragDepth = abs(clipOp.w) > 1e-6
                                    ? clamp(clipOp.z / clipOp.w, 0.0, 1.0)
                                    : 1.0;
-                float samosborPulse = ub.timeParams.y;
-                float timeSec = ub.timeParams.x;
                 if ((skip & kSkipRmFog) == 0u)
                     miss = eye_transmit(miss, pOp, pc.camPos.xyz, pc.fog.y,
                                         gl_FragCoord.xy, samosborPulse);
@@ -573,7 +671,20 @@ void main() {
                                 1.0);
                 return;
             }
-            miss = display_encode(miss);
+            if (!gGlassHit) miss = display_encode(miss);
+        }
+        if (gGlassHit && (skip & kSkipRmMed) == 0u) {
+            vec3 pGlass = ro + rd * gGlassT;
+            miss = shade_glass(miss, rd, pGlass, gGlassN, gGlassMat, gGlassT,
+                               gGlassDepth, skip);
+            if ((skip & kSkipRmFog) == 0u)
+                miss = eye_transmit(miss, pGlass, pc.camPos.xyz, pc.fog.y,
+                                    gl_FragCoord.xy, samosborPulse);
+            outColor = vec4(eye_encode(miss, pGlass, pc.camPos.xyz, pc.fog.x,
+                                       pc.fog.y, samosborPulse, timeSec),
+                            1.0);
+            gl_FragDepth = 1.0;
+            return;
         }
         outColor = vec4(miss, 1.0);
         gl_FragDepth = 1.0;
@@ -638,15 +749,39 @@ void main() {
     float samosborPulse = ub.timeParams.y;
     float timeSec = ub.timeParams.x;
 
-    if ((skip & kSkipRmFog) == 0u)
-        lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y,
-                           gl_FragCoord.xy, samosborPulse);
-
-    if ((skip & kSkipRmMed) == 0u)
+    if (gGlassHit && (skip & kSkipRmMed) == 0u) {
+        vec3 pGlass = ro + rd * gGlassT;
+        if ((skip & kSkipRmFog) == 0u)
+            lit = eye_transmit(lit, vWorldPos, pGlass, max(pc.fog.y - gGlassT, 0.0),
+                               gl_FragCoord.xy, samosborPulse);
+        float bgFog = distance_fog(length(vWorldPos - pc.camPos.xyz), pc.fog.x, pc.fog.y);
+        bgFog = samosbor_fog_flicker(bgFog, samosborPulse, timeSec, vWorldPos);
+        lit = mix(lit, eye_fog_color(samosborPulse), bgFog);
         lit = eye_medium_apply(lit, gMedium);
+        if (gLiqHit)
+            lit = apply_liquid_sheen(lit, ro, rd, gLiqT, gLiqN, timeSec, skip);
+        lit = shade_glass(lit, rd, pGlass, gGlassN, gGlassMat, gGlassT,
+                           gGlassDepth, skip);
+        if ((skip & kSkipRmFog) == 0u)
+            lit = eye_transmit(lit, pGlass, pc.camPos.xyz, pc.fog.y,
+                               gl_FragCoord.xy, samosborPulse);
+        outColor = vec4(eye_encode(lit, pGlass, pc.camPos.xyz, pc.fog.x, pc.fog.y,
+                                   samosborPulse, timeSec),
+                        1.0);
+    } else {
+        if ((skip & kSkipRmFog) == 0u)
+            lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y,
+                               gl_FragCoord.xy, samosborPulse);
 
-    outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y,
-                               samosborPulse, timeSec),
-                    1.0);
+        if ((skip & kSkipRmMed) == 0u) {
+            lit = eye_medium_apply(lit, gMedium);
+            if (gLiqHit)
+                lit = apply_liquid_sheen(lit, ro, rd, gLiqT, gLiqN, timeSec, skip);
+        }
+
+        outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y,
+                                   samosborPulse, timeSec),
+                        1.0);
+    }
 #endif // GIGA_LIGHT_HALF else-ветка (полный кадр)
 }

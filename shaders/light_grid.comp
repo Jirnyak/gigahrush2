@@ -59,33 +59,12 @@ float dist_sq_toroidal(vec3 p, vec3 cCenter, vec3 cHalf, float L, float invL) {
     return dot(delta, delta);
 }
 
-// Состояние top-K клетки — глобалы инвокации: три источника кандидатов
-// (тайловый фолбэк, запечённый список, динамики) кормят один отбор.
-uint  gFound = 0u;
-uint  gCandidates = 0u; // все достижимые, включая вытесненных, — перелив вслух
-uint  gIndices[kCellSlots];
-float gScores[kCellSlots];
-uint  gWorst = 0u;
-float gWorstScore = -1.0;
+const uint kDynCap = 15u;
+const uint kIdMask = 0x1FFFFu;
 
-void consider(uint id, float score) {
-    gCandidates++;
-    if (gFound < kCellSlots) {
-        gIndices[gFound] = id;
-        gScores[gFound] = score;
-        if (score > gWorstScore) { gWorstScore = score; gWorst = gFound; }
-        gFound++;
-        return;
-    }
-    // Полный список: вытесняем худшего, если новый вкладнее.
-    if (score < gWorstScore) {
-        gIndices[gWorst] = id;
-        gScores[gWorst] = score;
-        gWorstScore = -1.0;
-        for (uint k = 0u; k < kCellSlots; ++k) {
-            if (gScores[k] > gWorstScore) { gWorstScore = gScores[k]; gWorst = k; }
-        }
-    }
+uint pack_entry(uint id, float score) {
+    uint q = min(uint(clamp(score, 0.0, 2.0) * 16383.0 + 0.5), 32767u);
+    return (q << 17u) | (id & kIdMask);
 }
 
 void main() {
@@ -103,24 +82,13 @@ void main() {
 
     uint activeCount = min(uPointLightCount, uint(pc.params.x));
     uint staticCount = min(pc.genStaticCount, activeCount);
+    uint bakedN = min(uBakedCells[flatCellIndex].count, kCellSlots);
 
-    {
-        uint n = min(uBakedCells[flatCellIndex].count, kCellSlots);
-        for (uint k = 0u; k < n; ++k) {
-            uint raw = uBakedCells[flatCellIndex].lightIndices[k];
-            uint id = raw & (uint(GIGA_LAMP_DILATED_BIT) - 1u);
-            if (id >= staticCount) continue; // таблица уехала — ждём свапа
-            if (uPointLights[id].colorIntensity.w <= kTombstone) continue;
-            vec4 pr = uPointLights[id].posRadius;
-            float radius = pr.w;
-            if (!(radius > 0.0)) continue;
-            float r2 = radius * radius;
-            float dSq = dist_sq_toroidal(pr.xyz, cellCenter, cellHalf, period, invPeriod);
-            if (!(dSq <= r2)) continue;
-            float pen = (raw & uint(GIGA_LAMP_DILATED_BIT)) != 0u ? 1.0 : 0.0;
-            consider(id, dSq / r2 + pen);
-        }
-    }
+    uint dynPack[kDynCap];
+    uint dynCount = 0u;
+    uint dynCandidates = 0u;
+    uint dynWorst = 0u;
+    uint dynWorstPack = 0u;
 
     if (activeCount > staticCount && pc.dynBucketDim > 0u && period > 0.0) {
         float bucketM = period / float(pc.dynBucketDim);
@@ -133,52 +101,95 @@ void main() {
                      bz * pc.dynBucketDim * pc.dynBucketDim) *
                     (1u + pc.dynBucketSlots);
         uint cnt = uDynBuckets[base];
-        if (cnt == kDynFallback) {
-            for (uint i = staticCount; i < activeCount; ++i) {
-                vec4 pr = uPointLights[i].posRadius;
-                float radius = pr.w;
-                if (!(radius > 0.0)) continue;
-                float r2 = radius * radius;
-                float dSq = dist_sq_toroidal(pr.xyz, cellCenter, cellHalf, period, invPeriod);
-                if (!(dSq <= r2)) continue;
-                consider(i, dSq / r2);
+        uint loopEnd = (cnt == kDynFallback) ? activeCount : min(cnt, pc.dynBucketSlots);
+        uint loopStart = (cnt == kDynFallback) ? staticCount : 0u;
+        for (uint k = loopStart; k < loopEnd; ++k) {
+            uint i = (cnt == kDynFallback) ? k : uDynBuckets[base + 1u + k];
+            if (i < staticCount || i >= activeCount) continue;
+            if (uPointLights[i].colorIntensity.w <= kTombstone) continue;
+            vec4 pr = uPointLights[i].posRadius;
+            float radius = pr.w;
+            if (!(radius > 0.0)) continue;
+            float r2 = radius * radius;
+            float dSq = dist_sq_toroidal(pr.xyz, cellCenter, cellHalf, period, invPeriod);
+            if (!(dSq <= r2)) continue;
+            dynCandidates++;
+            uint p = pack_entry(i, dSq / r2);
+            if (dynCount < kDynCap) {
+                dynPack[dynCount] = p;
+                if (p > dynWorstPack) { dynWorstPack = p; dynWorst = dynCount; }
+                dynCount++;
+            } else if (p < dynWorstPack) {
+                dynPack[dynWorst] = p;
+                dynWorstPack = 0u;
+                for (uint m = 0u; m < kDynCap; ++m) {
+                    if (dynPack[m] > dynWorstPack) { dynWorstPack = dynPack[m]; dynWorst = m; }
+                }
             }
+        }
+    }
+
+    if (bakedN == 0u && dynCount == 0u) {
+        uGridCells[flatCellIndex].count = 0u;
+        return;
+    }
+
+    for (uint a = 1u; a < dynCount; ++a) {
+        uint p = dynPack[a];
+        uint b = a;
+        for (; b > 0u && dynPack[b - 1u] > p; --b) {
+            dynPack[b] = dynPack[b - 1u];
+        }
+        dynPack[b] = p;
+    }
+
+    uint outCount = 0u;
+    uint candidates = dynCandidates;
+    uint dIdx = 0u;
+    uint sIdx = 0u;
+    bool hasStatic = false;
+    uint sPack = 0xFFFFFFFFu;
+
+    while (outCount < kCellSlots) {
+        while (!hasStatic && sIdx < bakedN) {
+            uint raw = uBakedCells[flatCellIndex].lightIndices[sIdx++];
+            uint id = raw & (uint(GIGA_LAMP_DILATED_BIT) - 1u);
+            if (id >= staticCount) continue;
+            if (uPointLights[id].colorIntensity.w <= kTombstone) continue;
+            vec4 pr = uPointLights[id].posRadius;
+            float radius = pr.w;
+            if (!(radius > 0.0)) continue;
+            float r2 = radius * radius;
+            float dSq = dist_sq_toroidal(pr.xyz, cellCenter, cellHalf, period, invPeriod);
+            if (!(dSq <= r2)) continue;
+            candidates++;
+            float pen = (raw & uint(GIGA_LAMP_DILATED_BIT)) != 0u ? 1.0 : 0.0;
+            sPack = pack_entry(id, dSq / r2 + pen);
+            hasStatic = true;
+        }
+        if (!hasStatic && dIdx >= dynCount) break;
+        if (dIdx < dynCount && (!hasStatic || dynPack[dIdx] <= sPack)) {
+            uGridCells[flatCellIndex].lightIndices[outCount++] = dynPack[dIdx++] & kIdMask;
         } else {
-            uint capCnt = min(cnt, pc.dynBucketSlots);
-            for (uint k = 0u; k < capCnt; ++k) {
-                uint i = uDynBuckets[base + 1u + k];
-                if (i >= activeCount) continue;
-                vec4 pr = uPointLights[i].posRadius;
-                float radius = pr.w;
-                if (!(radius > 0.0)) continue;
-                float r2 = radius * radius;
-                float dSq = dist_sq_toroidal(pr.xyz, cellCenter, cellHalf, period, invPeriod);
-                if (!(dSq <= r2)) continue;
-                consider(i, dSq / r2);
+            uGridCells[flatCellIndex].lightIndices[outCount++] = sPack & kIdMask;
+            hasStatic = false;
+        }
+    }
+    if (outCount >= kCellSlots) {
+        if (hasStatic || dIdx < dynCount) {
+            candidates++;
+        } else {
+            while (sIdx < bakedN && candidates <= kCellSlots) {
+                uint id = uBakedCells[flatCellIndex].lightIndices[sIdx++] & (uint(GIGA_LAMP_DILATED_BIT) - 1u);
+                if (id < staticCount && uPointLights[id].colorIntensity.w > kTombstone &&
+                    uPointLights[id].posRadius.w > 0.0)
+                    candidates++;
             }
         }
     }
 
-    for (uint a = 1u; a < gFound; ++a) {
-        float s = gScores[a];
-        uint  v = gIndices[a];
-        uint  b = a;
-        for (; b > 0u && gScores[b - 1u] > s; --b) {
-            gScores[b] = gScores[b - 1u];
-            gIndices[b] = gIndices[b - 1u];
-        }
-        gScores[b] = s;
-        gIndices[b] = v;
-    }
-
-    uGridCells[flatCellIndex].count = gFound;
-    for (uint k = 0u; k < gFound; ++k) {
-        uGridCells[flatCellIndex].lightIndices[k] = gIndices[k];
-    }
-
-    // Перелив — вслух: клетка видела больше достижимых ламп, чем слотов, и
-    // хвост вытеснен по вкладу. Одно слово на клетку, читает CPU кадром позже.
-    if (gCandidates > kCellSlots) {
+    uGridCells[flatCellIndex].count = outCount;
+    if (candidates > kCellSlots) {
         atomicAdd(uCellOverflow, 1u);
     }
 }

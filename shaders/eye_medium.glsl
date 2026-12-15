@@ -44,7 +44,8 @@ void eye_medium_matter(inout EyeMedium m, uint mm, float len) {
         wgt += kLiquidSurface;
     }
     m.depth += wgt;
-    m.tint += kMatAlbedo[mmi] * wgt;
+    float tintBoost = (phase == 1u) ? 1.35 : 1.0;
+    m.tint += kMatAlbedo[mmi] * (wgt * tintBoost);
     m.glow += kMatAlbedo[mmi] * kMatEmissive[mmi] * wgt;
 }
 

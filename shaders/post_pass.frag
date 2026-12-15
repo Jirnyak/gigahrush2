@@ -65,6 +65,8 @@ vec3 soft_shoulder(vec3 c) {
 void main() {
     vec2 uv = vUv;
     bool crtOn = (pc.params0.z > 0.5);
+    float tSec = sanitize_param(pc.params0.x, 0.0, 1e6);
+    float samosbor = sanitize_param(pc.params0.y, 0.0, 1.0);
 
     vec2 cc = uv * 2.0 - 1.0;
     float edgeMask = 1.0;
@@ -80,10 +82,12 @@ void main() {
     }
 
     vec3 color;
-    float caStrength = sanitize_param(pc.params0.w, 0.0, 0.25);
-    if (crtOn && caStrength > 0.0) {
-        vec2 toCenter = uv - vec2(0.5);
-        float caOffset = caStrength * dot(toCenter, toCenter);
+    float caStrength = crtOn ? sanitize_param(pc.params0.w, 0.0, 0.25) : 0.0;
+    vec2 toCenter = uv - vec2(0.5);
+    float centerDist2 = dot(toCenter, toCenter);
+    float samCa = samosbor * 0.014 * smoothstep(0.16, 0.50, centerDist2);
+    float caOffset = caStrength * centerDist2 + samCa;
+    if (caOffset > 1e-6) {
         vec2 uvR = clamp(uv + toCenter * caOffset, vec2(0.001), vec2(0.999));
         vec2 uvB = clamp(uv - toCenter * caOffset, vec2(0.001), vec2(0.999));
         color.r = texture(sSceneColor, uvR).r;
@@ -120,18 +124,24 @@ void main() {
         float washFactor = (washLum > 1e-6) ? pow(washLum, 0.72) : 0.0;
         float washParam = sanitize_param(pc.params1.w, 0.0, 1.0);
         col += kCrtPhosphor * (washParam * washFactor * 0.5) * edgeMask;
-    } else {
-        float optVig = 1.0 - 0.14 * vigLumGuard * smoothstep(0.32, 1.25, r2);
-        col *= optVig;
     }
 
-    // 24 fps quantized triangular film grain; vanishes in deep shadows and peak highlights
-    float framePhase = mod(floor(sanitize_param(pc.params0.x, 0.0, 1e6) * 24.0), 4096.0);
-    float n1 = ign_grain(gl_FragCoord.xy + vec2(framePhase * 17.0, framePhase * 31.0));
-    float n2 = ign_grain(gl_FragCoord.xy + vec2(framePhase * 43.0 + 7.13, framePhase * 19.0 + 13.7));
-    float grainWeight = 4.0 * clamp(lum, 0.0, 1.0) * (1.0 - clamp(lum, 0.0, 1.0));
-    float grainAmp = crtOn ? 0.014 : 0.009;
-    col = max(col + vec3((n1 - n2) * grainAmp * grainWeight) * edgeMask, vec3(0.0));
+    if (samosbor > 0.001) {
+        float edgeZone = smoothstep(0.35, 1.15, r2);
+        float pulseWave = 0.75 + 0.25 * sin(tSec * (4.0 + 6.0 * samosbor));
+        float samVig = samosbor * pulseWave * edgeZone;
+        col *= 1.0 - 0.36 * samVig;
+        col += vec3(0.24, 0.02, 0.16) * (samVig * 0.32) * edgeMask;
+    }
+
+    float grainAmp = crtOn ? 0.014 : (samosbor > 0.001 ? 0.010 * samosbor : 0.0);
+    if (grainAmp > 0.0) {
+        float framePhase = mod(floor(tSec * 24.0), 4096.0);
+        float n1 = ign_grain(gl_FragCoord.xy + vec2(framePhase * 17.0, framePhase * 31.0));
+        float n2 = ign_grain(gl_FragCoord.xy + vec2(framePhase * 43.0 + 7.13, framePhase * 19.0 + 13.7));
+        float grainWeight = 4.0 * clamp(lum, 0.0, 1.0) * (1.0 - clamp(lum, 0.0, 1.0));
+        col = max(col + vec3((n1 - n2) * grainAmp * grainWeight) * edgeMask, vec3(0.0));
+    }
 
     outColor = vec4(clamp(soft_shoulder(sanitize_color(col)), 0.0, 1.0), 1.0);
 }
