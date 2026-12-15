@@ -89,6 +89,18 @@ inline quat quat_integrate(quat q, vec3 w, float dt) {
         {q.x + dq.x * h, q.y + dq.y * h, q.z + dq.z * h, q.w + dq.w * h});
 }
 
+struct Frame {
+    vec3 pos{0.0f, 0.0f, 0.0f};
+    quat q{};
+};
+
+inline Frame frame_mul(const Frame& parent, const Frame& local) {
+    return {parent.pos + quat_rotate(parent.q, local.pos),
+            quat_normalize(quat_mul(parent.q, local.q))};
+}
+
+inline quat quat_conj(quat q) { return {-q.x, -q.y, -q.z, q.w}; }
+
 // Column-major 4x4 matrix (same memory layout GLSL expects for a mat4 uniform).
 struct mat4 { float m[16]; };
 

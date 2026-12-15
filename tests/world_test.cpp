@@ -11,6 +11,7 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "ecs/registry.h"
+#include "sim/anchor.h"
 #include "sim/camera.h"
 #include "sim/controller.h"
 #include "sim/diffusion.h"

@@ -453,14 +453,14 @@ static void test_debris_settled_bubble() {
                   tr.q.z == rot0[i].z && tr.q.w == rot0[i].w);
         }
 
-        // Несомое тело (CarriedBy) не застывает, даже далеко от наблюдателя.
+        // Несомое тело (на якоре носителя) не застывает, даже далеко от наблюдателя.
         const Entity carrier = reg.create();
         reg.emplace<Transform>(carrier, Transform{vec3{bx, by, 15.0f}, layer});
-        reg.emplace<CarriedBy>(bodies[0], CarriedBy{.carrier = carrier});
+        anchor_attach(reg, bodies[0], carrier, 0, Frame{});
         rigid_body_step(reg, stack, kSimDt);
         CHECK(!reg.get<RigidBody>(bodies[0]).suspended);
         CHECK(reg.get<RigidBody>(bodies[1]).suspended);
-        reg.remove<CarriedBy>(bodies[0]);
+        anchor_release(reg, bodies[0]);
 
         // Наблюдатель подошёл — застывшие ожили мгновенно.
         presence_set_centers(&nearCentre, 1);
@@ -524,7 +524,7 @@ static void test_debris_settled_bubble() {
         CHECK(maxDelta == 0.0f);
     }
 
-    // (г) Несомое неподвижное тело (CarriedBy) вне пузыря 40 тиков НЕ копит
+    // (г) Несомое неподвижное тело (на якоре носителя) вне пузыря 40 тиков НЕ копит
     //     quietTicks и после отпускания продолжает падение (!suspended).
     {
         presence_reset();
@@ -539,13 +539,13 @@ static void test_debris_settled_bubble() {
         reg.emplace<Transform>(
             carrier, Transform{vec3{bx, by, 5.0f * kCellSize + 4.0f}, layer});
         const Entity held = bodies[0];
-        reg.emplace<CarriedBy>(held, CarriedBy{carrier, vec3{0.0f, 0.0f, 0.0f}});
+        anchor_attach(reg, held, carrier, 0, Frame{});
 
         for (int t = 0; t < 48; ++t) rigid_body_step(reg, stack, kSimDt);
         CHECK(!reg.get<RigidBody>(held).suspended);
         CHECK(reg.get<RigidBody>(held).quietTicks == 0);
 
-        reg.remove<CarriedBy>(held);
+        anchor_release(reg, held);
         const float zBeforeDrop = reg.get<Transform>(held).pos.z;
         for (int t = 0; t < 24; ++t) rigid_body_step(reg, stack, kSimDt);
         CHECK(!reg.get<RigidBody>(held).suspended);

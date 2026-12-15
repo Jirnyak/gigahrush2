@@ -8,6 +8,7 @@
 #include "game/action.h"
 #include "game/equip_slot.h"
 #include "game/prop_form_table.h"
+#include "sim/anchor.h"
 #include "world/gravity.h"
 #include "world/level_stack.h"
 
@@ -98,14 +99,15 @@ struct ActingPoseState {
     SlotPoseInput handL;
     SlotPoseInput handR;
     SlotPoseInput body;
-    ActPose carryL = ActPose::Count;
-    ActPose carryR = ActPose::Count;
+    const ActionPoseDef* carryL = nullptr;
+    const ActionPoseDef* carryR = nullptr;
     float lookPitch = 0.0f;
 };
 
 // Табличное описание позы действия и глагола (O(1) чтение).
 const ActionPoseDef& action_pose_def(ActionId id);
 const ActionPoseDef& verb_pose_def(VerbId v);
+const ActionPoseDef* carry_pose_def(ActPose p);
 
 // Поза с наложением активных окон `Acting` поверх походки/покоя; сохраняет
 // точное замыкание всех шарниров формы (`form_part_joint`).
@@ -148,13 +150,12 @@ void destroy_body_segments(Registry& reg, const std::vector<Entity>& roots);
 BodyFrame carrier_frame(const Registry& reg, Entity carrier,
                         const GravityFrame& gf);
 
-struct SlotFrame {
-    vec3 pos{0.0f, 0.0f, 0.0f};
-    quat q{};
-};
+Frame form_socket_frame(FormId form, BodyScale s, std::uint16_t seg);
 
 bool body_slot_frame(const Registry& reg, Entity e, const GravityFrame& gf, EquipSlot slot,
-                     SlotFrame& out);
+                     Frame& out);
+
+std::uint8_t body_hand_node(const Registry& reg, Entity e, int hand);
 
 Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
                           float reachM, std::uint8_t freeHands = 0x3);

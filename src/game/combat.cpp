@@ -1600,11 +1600,7 @@ const MeleeDef& hand_melee(const Inventory* inv, const Equipped* eq, bool right)
 }
 
 static bool hand_carries(const Registry& reg, Entity self, int hand) {
-    for (auto ce : reg.view<const CarriedBy>()) {
-        const CarriedBy& cb = reg.get<const CarriedBy>(ce);
-        if (cb.carrier == self && (cb.hand != 0) == (hand != 0)) return true;
-    }
-    return false;
+    return anchor_loaded(reg, self, body_hand_node(reg, self, hand != 0 ? 1 : 0));
 }
 
 std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,

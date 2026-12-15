@@ -22,4 +22,7 @@ struct BodyPoseTick {
 BodyPoseTick body_parts_step(Registry& reg, const NpcPool& pool, const LevelStack& stack,
                              LayerId layer, std::uint64_t tick = 0);
 
+BodyPoseTick body_carriers_step(Registry& reg, const NpcPool& pool, const LevelStack& stack,
+                                LayerId layer, std::uint64_t tick);
+
 }

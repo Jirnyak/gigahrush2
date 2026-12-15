@@ -1288,6 +1288,9 @@ static void test_carry_follows_and_throw_inherits() {
                            g});
     reg.emplace<Velocity>(carrier, Velocity{vec3{2.0f, 0.0f, 0.0f}});
     reg.emplace<AABB>(carrier, AABB{vec3{0.4f, 0.4f, 0.9f}});
+    reg.emplace<game::BodyPlan>(carrier);
+    const std::uint8_t handL = game::body_hand_node(reg, carrier, 0);
+    const std::uint8_t handR = game::body_hand_node(reg, carrier, 1);
 
     Entity ball = reg.create();
     const float r = 0.25f;
@@ -1304,29 +1307,32 @@ static void test_carry_follows_and_throw_inherits() {
     CHECK(game::carry_nearest_body(reg, carrier, GravityFrame{}, 2.5f, 0x0u) ==
           entt::null);
     CHECK(game::carry_nearest_body(reg, carrier, GravityFrame{}, 2.5f, 0x2u) == ball);
-    CHECK(reg.get<CarriedBy>(ball).hand == 1u); // правая
+    CHECK(reg.get<Anchor>(ball).node == handR); // правая
     CHECK(game::drop_carried(reg, carrier, fwd, 6.0f, /*hand=*/0) == 0u);
-    CHECK(reg.all_of<CarriedBy>(ball)); // левая рука пуста — ничего не ушло
+    CHECK(reg.all_of<Anchor>(ball)); // левая рука пуста — ничего не ушло
     CHECK(game::drop_carried(reg, carrier, fwd, 0.0f, /*hand=*/1) == 1u);
     reg.get<Velocity>(ball).v = vec3{0.0f, 0.0f, 0.0f};
     CHECK(game::carry_nearest_body(reg, carrier, GravityFrame{}, 2.5f) == ball);
-    CHECK(reg.get<CarriedBy>(ball).hand == 0u); // младшая свободная — левая
-    CHECK(reg.all_of<CarriedBy>(ball));
+    CHECK(reg.get<Anchor>(ball).node == handL); // младшая свободная — левая
+    CHECK(anchor_loaded(reg, carrier, handL) && !anchor_loaded(reg, carrier, handR));
 
-    // Носитель идёт вперёд, тело обязано ехать с ним и не падать.
+    // Носитель идёт вперёд, тело обязано ехать с ним у кисти и не падать.
+    float lift0 = 0.0f;
     for (int i = 0; i < kSimHz; ++i) {
         reg.get<Transform>(carrier).pos.x += 2.0f * kSimDt;
+        game::body_carriers_step(reg, pose_no_records(), stack, g, 0);
         rigid_body_step(reg, stack, kSimDt);
+        if (i == 0) lift0 = reg.get<Transform>(ball).pos.z - reg.get<Transform>(carrier).pos.z;
     }
     const vec3 cpos = reg.get<Transform>(carrier).pos;
     const vec3 bpos = reg.get<Transform>(ball).pos;
     CHECK(bpos.x > cpos.x);                 // держится перед носителем
-    CHECK(std::fabs(bpos.z - (cpos.z + 0.2f)) < 0.01f); // не упало
+    CHECK(std::fabs(bpos.z - cpos.z - lift0) < 0.01f); // не упало
     CHECK(length(wrap_delta3(bpos, cpos, kWorldExtent)) < 1.2f);
 
     // Бросок: скорость носителя (2 м/с) + бросок (6) — тело летит вперёд.
     CHECK(game::drop_carried(reg, carrier, fwd, 6.0f) == 1u);
-    CHECK(!reg.all_of<CarriedBy>(ball));
+    CHECK(!reg.all_of<Anchor>(ball));
     CHECK(reg.get<Velocity>(ball).v.x > 7.0f);
     const float thrownX = reg.get<Transform>(ball).pos.x;
     for (int i = 0; i < kSimHz; ++i) rigid_body_step(reg, stack, kSimDt);

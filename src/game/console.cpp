@@ -914,11 +914,9 @@ bool cmd_carry(ConsoleContext& ctx, int argc, const char* const* argv,
             if (equipped_hand(pin, *peq, true) != kInvalidItem)
                 freeHands &= ~0x2u;
         }
-    for (auto ce : ctx.ecs->view<CarriedBy>()) {
-        const CarriedBy& cb = ctx.ecs->get<CarriedBy>(ce);
-        if (cb.carrier == ctx.player)
-            freeHands &= static_cast<std::uint8_t>(~(1u << cb.hand));
-    }
+    for (int hand = 0; hand < 2; ++hand)
+        if (anchor_loaded(*ctx.ecs, ctx.player, body_hand_node(*ctx.ecs, ctx.player, hand)))
+            freeHands &= static_cast<std::uint8_t>(~(1u << hand));
     if (freeHands == 0) {
         if (out && cap) put(out, cap, "carry: обе руки заняты");
         return false;
@@ -1594,8 +1592,9 @@ bool cmd_pos(ConsoleContext& ctx, int, const char* const*, char* out, std::size_
                                 ? steer_frame_of(&ctx.stack->layer(tr.layer).gravity())
                                 : GravityFrame{};
     const BodyFrame f = carrier_frame(reg, ctx.player, gf);
-    for (auto ce : reg.view<const CarriedBy, const Transform>()) {
-        if (reg.get<const CarriedBy>(ce).carrier != ctx.player) continue;
+    const std::uint8_t rightNode = body_hand_node(reg, ctx.player, 1);
+    for (auto ce : reg.view<const Anchor, const RigidBody, const Transform>()) {
+        if (reg.get<const Anchor>(ce).to != ctx.player) continue;
         const Transform& ct = reg.get<const Transform>(ce);
         const vec3 d = wrap_delta3(tr.pos, ct.pos, kWorldExtent);
         int inSolid = 0, atoms = 0;
@@ -1616,7 +1615,7 @@ bool cmd_pos(ConsoleContext& ctx, int, const char* const*, char* out, std::size_
         if (len + 1 >= cap) break;
         std::snprintf(out + len, cap - len,
                       " | ноша (%s): перёд %.2f лево %.2f верх %.2f м, в тверди %d из %d атомов",
-                      reg.get<const CarriedBy>(ce).hand != 0 ? "ПКМ" : "ЛКМ",
+                      reg.get<const Anchor>(ce).node == rightNode ? "ПКМ" : "ЛКМ",
                       static_cast<double>(dot(d, f.fwd)),
                       static_cast<double>(dot(d, f.left)),
                       static_cast<double>(dot(d, f.up)), inSolid, atoms);

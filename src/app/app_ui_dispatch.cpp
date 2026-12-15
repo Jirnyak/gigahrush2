@@ -19,6 +19,7 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/ai.h"
+#include "game/body_pose.h"
 #include "game/chronicle.h"
 #include "game/combat.h"
 #include "game/condition.h"
@@ -1016,11 +1017,10 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
     case InvUiRequest::Kind::Equip: {
         bool handBusy = false;
         if (game::hand_accepts(r.eqSlot)) {
-            const std::uint8_t h = r.eqSlot == game::hand_slot(true) ? 1u : 0u;
-            for (auto ce : ctx.reg.view<const CarriedBy>()) {
-                const auto& cb = ctx.reg.get<const CarriedBy>(ce);
-                if (cb.carrier == ctx.player && cb.hand == h) handBusy = true;
-            }
+            handBusy = anchor_loaded(
+                ctx.reg, ctx.player,
+                game::body_hand_node(ctx.reg, ctx.player,
+                                     r.eqSlot == game::hand_slot(true) ? 1 : 0));
         }
         if (!handBusy &&
             (game::hand_accepts(r.eqSlot)

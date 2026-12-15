@@ -168,7 +168,7 @@ bool cabin_depart(Registry& reg, const NpcPool& pool, LayerId fromLayer,
     };
 
     for (auto e : reg.view<Transform>()) {
-        if (anchored(e) || reg.any_of<CarriedBy, BodySegment>(e)) continue;
+        if (anchored(e) || reg.any_of<Anchor, BodySegment>(e)) continue;
         const Transform& tr = reg.get<const Transform>(e);
         if (tr.layer != fromLayer) continue;
         if (e == rider || (sweep && in_cabin(tr.pos, from))) take(e, true);
@@ -192,14 +192,14 @@ bool cabin_depart(Registry& reg, const NpcPool& pool, LayerId fromLayer,
         if (staleN < 32u) break;
     }
 
-    for (auto e : reg.view<const CarriedBy, Transform>()) {
+    for (auto e : reg.view<const Anchor, Transform>()) {
         if (anchored(e)) continue;
         const Transform& tr = reg.get<const Transform>(e);
         if (tr.layer != fromLayer) continue;
-        const CarriedBy& cb = reg.get<const CarriedBy>(e);
+        const Anchor& cb = reg.get<const Anchor>(e);
         bool follow = false;
-        if (cb.carrier != entt::null && reg.valid(cb.carrier)) {
-            const Transform* ct = reg.try_get<const Transform>(cb.carrier);
+        if (cb.to != entt::null && reg.valid(cb.to)) {
+            const Transform* ct = reg.try_get<const Transform>(cb.to);
             follow = ct != nullptr && ct->layer == kInvalidLayer;
         } else {
             follow = sweep && in_cabin(tr.pos, from);

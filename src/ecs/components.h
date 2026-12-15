@@ -136,11 +136,15 @@ struct ContactForm {
     float r[kMaxContactSpheres]{};   // радиусы контактных сфер
 };
 
-struct CarriedBy {
-    Entity carrier = entt::null;
-    vec3 local{0.0f, 0.0f, 0.0f};
-    quat localQ{};
-    std::uint8_t hand = 0;
+struct Anchor {
+    Entity to = entt::null;
+    std::uint8_t node = 0; // часть BodyParts носителя; 0 — сам носитель
+    Frame local;           // кадр объекта в кадре узла
+    Frame at;              // цель в мире, пишет anchor_step
+};
+
+struct AnchorLoad {
+    std::uint32_t nodes = 0; // бит узла носителя, на котором что-то висит
 };
 
 struct JointLink {
@@ -224,7 +228,8 @@ GIGA_ROW(giga::NoClip);
 GIGA_ROW(giga::Renderable);
 GIGA_ROW(giga::RigidBody);
 GIGA_ROW(giga::ContactForm);
-GIGA_ROW(giga::CarriedBy);
+GIGA_ROW(giga::Anchor);
+GIGA_ROW(giga::AnchorLoad);
 GIGA_ROW(giga::JointLink);
 GIGA_ROW(giga::BodyPart);
 GIGA_ROW(giga::BodyParts);

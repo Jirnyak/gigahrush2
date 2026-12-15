@@ -12,6 +12,7 @@
 #include "game/look.h"
 #include "game/prop_system.h"
 #include "game/verb_table.h"
+#include "sim/anchor.h"
 #include "sim/rigid.h"
 #include "world/types.h"
 
@@ -170,12 +171,11 @@ struct ArmBase {
     float yaw = 0.0f;
 };
 
-ArmBase carry_base(ActPose carry, float lookPitch, float side) {
+ArmBase carry_base(const ActionPoseDef* carry, float lookPitch, float side) {
     ArmBase b;
-    if (carry >= ActPose::Count) return b;
-    const ActionPoseDef& def = kActPoses[static_cast<std::size_t>(carry)].def;
-    b.pitch = def.armPitch - (def.aim != 0 ? lookPitch : 0.0f);
-    b.yaw = side * def.armInward;
+    if (carry == nullptr) return b;
+    b.pitch = carry->armPitch - (carry->aim != 0 ? lookPitch : 0.0f);
+    b.yaw = side * carry->armInward;
     return b;
 }
 
@@ -408,6 +408,10 @@ const ActionPoseDef& verb_pose_def(VerbId v) {
     return v < kVerbCount ? kVerbPoses[v].def : kEmptyPose;
 }
 
+const ActionPoseDef* carry_pose_def(ActPose p) {
+    return p < ActPose::Count ? &kActPoses[static_cast<std::size_t>(p)].def : nullptr;
+}
+
 const ActionPoseDef& action_pose_def(ActionId id) {
     if (id >= kActionCount) return kEmptyPose;
     const VerbId v = kActionVerb[id];
@@ -420,8 +424,8 @@ std::uint16_t form_action_pose(FormId form, BodyScale s, const BodyFrame& f,
                                vec3 rootPos, const GaitState& g,
                                const ActingPoseState& act, PartPose* out) {
     const PoseAngles pa = eval_acting_angles(act);
-    const bool hasArmL = act.handL.active || act.body.active || act.carryL < ActPose::Count;
-    const bool hasArmR = act.handR.active || act.body.active || act.carryR < ActPose::Count;
+    const bool hasArmL = act.handL.active || act.body.active || act.carryL != nullptr;
+    const bool hasArmR = act.handR.active || act.body.active || act.carryR != nullptr;
     return build_form_pose(form, s, f, rootPos, g, pa, hasArmL, hasArmR, out);
 }
 
@@ -589,8 +593,13 @@ static quat socket_basis(vec3 toJoint) {
     return quat_from_basis(fwd, cross(up, fwd), up);
 }
 
+Frame form_socket_frame(FormId form, BodyScale s, std::uint16_t seg) {
+    const vec3 toJoint = form_part_joint(form, s, seg).inPart;
+    return Frame{toJoint * -1.0f, socket_basis(toJoint)};
+}
+
 bool body_slot_frame(const Registry& reg, Entity e, const GravityFrame& gf, EquipSlot slot,
-                     SlotFrame& out) {
+                     Frame& out) {
     if (!equip_slot_valid(slot)) return false;
     const FormSegDef& want = slot_seg(slot);
     const BodyPlan* plan = reg.try_get<const BodyPlan>(e);
@@ -604,12 +613,35 @@ bool body_slot_frame(const Registry& reg, Entity e, const GravityFrame& gf, Equi
         const FormSegDef& sd = kFormSegs[def.first + i];
         if (sd.partRole != want.partRole || sd.socket != want.socket) continue;
         const BodyPart& p = parts->part[i];
-        const vec3 toJoint = form_part_joint(plan->form, scale, i).inPart;
-        out.pos = wrap_pos(p.pos - quat_rotate(p.q, toJoint), kWorldExtent);
-        out.q = quat_normalize(quat_mul(p.q, socket_basis(toJoint)));
+        out = frame_mul(Frame{p.pos, p.q}, form_socket_frame(plan->form, scale, i));
+        out.pos = wrap_pos(out.pos, kWorldExtent);
         return true;
     }
     return false;
+}
+
+std::uint8_t body_hand_node(const Registry& reg, Entity e, int hand) {
+    const BodyPlan* plan = reg.try_get<const BodyPlan>(e);
+    if (plan == nullptr || !reg.all_of<AABB>(e)) return 0;
+    const FormDef& def = form_def(plan->form);
+    for (std::uint16_t i = 0; i < def.count; ++i) {
+        const FormSegDef& sd = kFormSegs[def.first + i];
+        if (sd.partRole == FormRole::Arm && sd.socket == static_cast<std::uint8_t>(hand))
+            return static_cast<std::uint8_t>(i);
+    }
+    return 0;
+}
+
+// Вылет тела от центра в сторону dir: ноша касается гнезда поверхностью, а не центром
+static float body_reach(const Registry& reg, Entity e, vec3 dir) {
+    const RigidBody& rb = reg.get<const RigidBody>(e);
+    const ContactForm* cf = reg.try_get<const ContactForm>(e);
+    if (cf == nullptr || cf->count == 0) return rb.radius;
+    const quat q = reg.get<const Transform>(e).q;
+    float reach = 0.0f;
+    for (int i = 0; i < cf->count; ++i)
+        reach = std::fmax(reach, dot(quat_rotate(q, cf->off[i]), dir) + cf->r[i]);
+    return reach;
 }
 
 Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
@@ -625,7 +657,7 @@ Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
     auto view = reg.view<RigidBody, Transform>();
     for (auto e : view) {
         if (e == carrier) continue;
-        if (reg.all_of<CarriedBy>(e)) continue; // уже в чьих-то руках
+        if (reg.all_of<Anchor>(e)) continue; // уже в чьих-то руках
         // Сегмент чужого тела не берётся сам — берётся его КОРЕНЬ, иначе
         // игрок таскал бы труп за голову, а таз оставался на полу.
         if (reg.all_of<BodySegment>(e)) continue;
@@ -639,20 +671,32 @@ Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
     }
     if (best == entt::null) return entt::null;
 
-    // Держим перед собой: вперёд на радиус тела плюс полшага, чуть выше
-    // центра носителя — вывод из габаритов, не подобранное число.
-    const RigidBody& brb = reg.get<RigidBody>(best);
-    const float carrierR = reg.all_of<AABB>(carrier)
-                               ? 0.5f * body_scale(gf, reg.get<AABB>(carrier).half).W
-                               : 0.4f;
-    const quat fq = body_frame_quat(carrier_frame(reg, carrier, gf));
-    CarriedBy cb;
-    cb.carrier = carrier;
-    cb.local = vec3{carrierR + brb.radius + 0.1f, 0.0f, 0.2f};
-    cb.localQ = quat_normalize(
-        quat_mul(quat{-fq.x, -fq.y, -fq.z, fq.w}, reg.get<Transform>(best).q));
-    cb.hand = (freeHands & 0x1u) != 0 ? 0u : 1u; // младшая свободная рука
-    reg.emplace_or_replace<CarriedBy>(best, cb);
+    const int hand = (freeHands & 0x1u) != 0 ? 0 : 1; // младшая свободная рука
+    const std::uint8_t node = body_hand_node(reg, carrier, hand);
+    const BodyFrame bf = carrier_frame(reg, carrier, gf);
+    const quat bestQ = reg.get<Transform>(best).q;
+    Frame local;
+    if (node == 0u) {
+        const quat fq = body_frame_quat(bf);
+        const float carrierR = reg.all_of<AABB>(carrier)
+                                   ? 0.5f * body_scale(gf, reg.get<AABB>(carrier).half).W
+                                   : 0.4f;
+        local.pos = vec3{carrierR + reg.get<RigidBody>(best).radius + 0.1f, 0.0f, 0.2f};
+        local.q = quat_normalize(quat_mul(quat_conj(fq), bestQ));
+    } else {
+        const FormId form = reg.get<const BodyPlan>(carrier).form;
+        const BodyScale scale = body_scale(gf, reg.get<const AABB>(carrier).half);
+        ActingPoseState hold;
+        (hand == 0 ? hold.carryL : hold.carryR) = &verb_pose_def(kVerbHaul);
+        PartPose pose[kMaxFormSegs];
+        form_action_pose(form, scale, bf, ctr.pos, GaitState{}, hold, pose);
+        const Frame socket = form_socket_frame(form, scale, node);
+        const Frame grip = frame_mul(Frame{pose[node].pos, pose[node].q}, socket);
+        const vec3 toHand = quat_rotate(grip.q, vec3{-1.0f, 0.0f, 0.0f});
+        local = frame_mul(socket, Frame{vec3{body_reach(reg, best, toHand), 0.0f, 0.0f},
+                                        quat_normalize(quat_mul(quat_conj(grip.q), bestQ))});
+    }
+    anchor_attach(reg, best, carrier, node, local);
     return best;
 }
 
@@ -660,23 +704,23 @@ std::uint32_t drop_carried(Registry& reg, Entity carrier, const vec3& forward,
                            float throwSpeed, int hand) {
     static thread_local std::vector<Entity> dropped;
     dropped.clear();
-    auto view = reg.view<CarriedBy>();
+    const std::uint8_t node = hand >= 0 ? body_hand_node(reg, carrier, hand) : 0u;
+    auto view = reg.view<const Anchor, RigidBody>();
     for (auto e : view) {
-        const CarriedBy& cb = view.get<CarriedBy>(e);
-        if (cb.carrier != carrier) continue;
-        if (hand >= 0 && cb.hand != static_cast<std::uint8_t>(hand)) continue;
+        const Anchor& a = view.get<const Anchor>(e);
+        if (a.to != carrier) continue;
+        if (hand >= 0 && a.node != node) continue;
         dropped.push_back(e);
     }
     const vec3 fwd = normalize(forward);
     for (Entity e : dropped) {
-        reg.remove<CarriedBy>(e);
+        anchor_release(reg, e);
         // Скорость носителя уже в теле (кинематический follow её зеркалит) —
         // бросок добавляется поверх, поэтому на бегу летит дальше.
         if (auto* vel = reg.try_get<Velocity>(e)) vel->v += fwd * throwSpeed;
-        if (auto* rb = reg.try_get<RigidBody>(e)) {
-            rb->asleep = false;
-            rb->sleepTicks = 0;
-        }
+        RigidBody& rb = view.get<RigidBody>(e);
+        rb.asleep = false;
+        rb.sleepTicks = 0;
     }
     return static_cast<std::uint32_t>(dropped.size());
 }

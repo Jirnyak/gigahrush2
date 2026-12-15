@@ -105,7 +105,7 @@ SubMask box_mask(const std::uint8_t (&range)[3]) {
     return m;
 }
 
-struct Frame {
+struct StandFrame {
     int g = 2;
     bool pull = false;
     bool downNeg = true;
@@ -115,8 +115,8 @@ struct Frame {
     SubMask win[3][4];
 };
 
-Frame make_frame(StandBox b, GravityRegime r) {
-    Frame f;
+StandFrame make_frame(StandBox b, GravityRegime r) {
+    StandFrame f;
     const GravityFrame gf = regime_frame(r);
     f.g = gf.axis;
     f.pull = gf.pull;
@@ -182,7 +182,7 @@ bool any_of(const SubMask& a) {
     return r != 0;
 }
 
-void stand_block(const MacroGrid& grid, const Frame& fr, const int (&lo)[3],
+void stand_block(const MacroGrid& grid, const StandFrame& fr, const int (&lo)[3],
                  const int (&dim)[3], Block& bk) {
     for (int a = 0; a < 3; ++a) {
         bk.o[a] = lo[a] - 2;
@@ -249,7 +249,7 @@ bool any_and(const SubMask& a, const SubMask& b) {
     return false;
 }
 
-std::uint32_t summary_at(const Block& bk, const Frame& fr, std::size_t at) {
+std::uint32_t summary_at(const Block& bk, const StandFrame& fr, std::size_t at) {
     std::uint8_t near = 0;
     for (int d = 0; d < 8; ++d) {
         std::size_t c = at;
@@ -308,7 +308,7 @@ std::uint32_t summary_at(const Block& bk, const Frame& fr, std::size_t at) {
     return out;
 }
 
-void write_summaries(const Block& bk, const Frame& fr, std::uint32_t* cells) {
+void write_summaries(const Block& bk, const StandFrame& fr, std::uint32_t* cells) {
     for (int k = 2; k < bk.m[2] - 1; ++k)
         for (int j = 2; j < bk.m[1] - 1; ++j)
             for (int i = 2; i < bk.m[0] - 1; ++i) {
@@ -343,7 +343,7 @@ bool StandField::build(const MacroGrid& grid, StandBox b, GravityRegime r, int t
     box = b;
     regime = r;
     cells.assign(kMacroCells, 0u);
-    const Frame fr = make_frame(b, r);
+    const StandFrame fr = make_frame(b, r);
     constexpr int kChunk = 4;
     constexpr int kChunks = kMacroDim / kChunk;
     int hw = static_cast<int>(std::thread::hardware_concurrency());
@@ -367,7 +367,7 @@ bool StandField::build(const MacroGrid& grid, StandBox b, GravityRegime r, int t
 
 void StandField::patch(const MacroGrid& grid, int x, int y, int z) {
     if (cells.empty()) return;
-    const Frame fr = make_frame(box, regime);
+    const StandFrame fr = make_frame(box, regime);
     Block bk;
     const int lo[3] = {x - 2, y - 2, z - 2};
     const int dim[3] = {5, 5, 5};
@@ -378,7 +378,7 @@ void StandField::patch(const MacroGrid& grid, int x, int y, int z) {
 bool stand_cell_masks(const MacroGrid& grid, StandBox b, GravityRegime r, int x, int y,
                       int z, SubMask& fit, SubMask& stand) {
     if (!box_ok(b)) return false;
-    const Frame fr = make_frame(b, r);
+    const StandFrame fr = make_frame(b, r);
     Block bk;
     const int lo[3] = {x, y, z};
     const int dim[3] = {1, 1, 1};

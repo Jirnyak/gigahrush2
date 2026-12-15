@@ -15,6 +15,7 @@
 #include "game/npc_pool.h"
 #include "game/npc_ref.h"
 #include "game/prop_table.h"
+#include "game/verb_table.h"
 #include "world/gravity.h"
 #include "world/types.h"
 
@@ -42,6 +43,120 @@ std::uint32_t gait_step(Registry& reg, const LevelStack& stack, LayerId layer,
     return walked;
 }
 
+namespace {
+
+void pose_body(Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entity e,
+               const Transform& tr, FormId form, const vec3& half, std::uint64_t tick,
+               BodyPoseTick& out) {
+    const Look* lk = reg.try_get<const Look>(e);
+    PartPose pose[kMaxFormSegs];
+    const BodyScale scale = body_scale(gf, half);
+    GaitState gs;
+    if (const Gait* gt = reg.try_get<const Gait>(e)) {
+        const float stride = kStepStrideOfHeight * scale.H;
+        if (stride > 0.0f) {
+            const float cycles = gt->metres / (2.0f * stride);
+            gs.phase = cycles - std::floor(cycles);
+        }
+    }
+    const GravityAffected* ga = reg.try_get<const GravityAffected>(e);
+    const Velocity* vel = reg.try_get<const Velocity>(e);
+    if (ga && ga->grounded && vel) {
+        const float sp =
+            length(steer_tangent(gf, vel->v.x, vel->v.y, vel->v.z));
+        gs.amp = sp >= kWalkSpeedMps ? 1.0f : sp / kWalkSpeedMps;
+    }
+    ActingPoseState aps;
+    if (const Acting* act = reg.try_get<const Acting>(e)) {
+        auto read_slot = [&](ActSlot s) -> SlotPoseInput {
+            SlotPoseInput in;
+            const ActWindow& w = act_slot(*act, s);
+            if (tick >= w.startTick && act_busy(w, tick) &&
+                w.action < kActionCount) {
+                in.active = true;
+                in.action = w.action;
+                in.phaseE3 = acting_phase_e3(*act, s, tick);
+            }
+            return in;
+        };
+        aps.handL = read_slot(ActSlot::HandL);
+        aps.handR = read_slot(ActSlot::HandR);
+        aps.body = read_slot(ActSlot::Body);
+    }
+    const BodyFrame frame = body_frame(gf, lk ? lk->dir : vec3{0.0f, 0.0f, 0.0f});
+    if (lk != nullptr && dot(lk->dir, lk->dir) > 1e-8f)
+        aps.lookPitch = std::asin(
+            std::fmax(-1.0f, std::fmin(1.0f, dot(normalize(lk->dir), frame.up))));
+    ItemId held[kPersonSlots];
+    for (ItemId& h : held) h = kInvalidItem;
+    const NpcRef* nr = reg.try_get<const NpcRef>(e);
+    const Equipped* eq = reg.try_get<const Equipped>(e);
+    if (nr != nullptr && eq != nullptr && npc_ref_current(pool, *nr) &&
+        !reg.all_of<Dead>(e)) {
+        const Inventory& inv = pool.inventory(nr->id);
+        for (std::size_t r = 0; r < kPersonSlots; ++r) {
+            const EquipSlot slot = slot_of_row(r);
+            const std::uint8_t socket = slot_seg(slot).socket;
+            if (socket == kFormNoSocket) continue;
+            held[r] = equipped_item(inv, *eq, slot);
+            if (held[r] == kInvalidItem) continue;
+            (socket == 0u ? aps.carryL : aps.carryR) = carry_pose_def(item_carry(held[r]));
+        }
+    }
+    if (const AnchorLoad* load = reg.try_get<const AnchorLoad>(e);
+        load != nullptr && load->nodes != 0u) {
+        const FormDef& fd = form_def(form);
+        for (std::uint16_t i = 1; i < fd.count; ++i) {
+            const std::uint8_t socket = kFormSegs[fd.first + i].socket;
+            if (socket == kFormNoSocket || (load->nodes & (1u << i)) == 0u) continue;
+            (socket == 0u ? aps.carryL : aps.carryR) = &verb_pose_def(kVerbHaul);
+        }
+    }
+    const std::uint16_t n = form_action_pose(form, scale, frame, tr.pos, gs, aps, pose);
+    BodyParts& bp = reg.get_or_emplace<BodyParts>(e);
+    const FormDef& def = form_def(form);
+    std::uint16_t silFirst = kMeshNone;
+    const Appearance* ap = reg.try_get<const Appearance>(e);
+    if (ap != nullptr && ap->silhouette < kSilhouetteCount &&
+        kSilhouettes[ap->silhouette].planForm == form &&
+        kSilhouettes[ap->silhouette].segCount == n)
+        silFirst = kSilhouettes[ap->silhouette].firstMesh;
+    bp.count = static_cast<std::uint8_t>(n);
+    for (std::uint16_t i = 0; i < n; ++i) {
+        BodyPart& p = bp.part[i];
+        p.pos = pose[i].pos;
+        p.q = pose[i].q;
+        p.half = pose[i].half;
+        p.mesh = silFirst != kMeshNone
+                     ? body_part_mesh(*ap, i)
+                     : (kFormSegs[def.first + i].prim == FormPrim::Sphere
+                            ? kMeshSphere
+                            : kMeshBox);
+        p.layer = silFirst != kMeshNone ? body_part_layer(*ap, i) : 0;
+        p.matId = 0;
+    }
+    ++out.posed;
+    out.parts += n;
+    for (std::size_t r = 0; r < kPersonSlots; ++r) {
+        if (held[r] == kInvalidItem || !prop_valid(item_def(held[r]).prop)) continue;
+        if (bp.count >= kMaxBodyParts) break;
+        Frame at;
+        if (!body_slot_frame(reg, e, gf, slot_of_row(r), at)) continue;
+        const PropDef& d = prop_def(item_def(held[r]).prop);
+        BodyPart& p = bp.part[bp.count++];
+        p.pos = tr.pos + wrap_delta3(tr.pos, at.pos, kWorldExtent) +
+                quat_rotate(at.q, prop_grip_centre(d));
+        p.q = at.q;
+        p.half = prop_half(d);
+        p.mesh = prop_mesh(d);
+        p.layer = prop_layer(d);
+        p.matId = d.matId;
+        ++out.things;
+    }
+}
+
+}
+
 BodyPoseTick body_parts_step(Registry& reg, const NpcPool& pool, const LevelStack& stack,
                              LayerId layer, std::uint64_t tick) {
     BodyPoseTick out;
@@ -52,105 +167,27 @@ BodyPoseTick body_parts_step(Registry& reg, const NpcPool& pool, const LevelStac
     auto view = reg.view<const BodyPlan, const Transform, const AABB>();
     for (auto e : view) {
         const Transform& tr = view.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        if (reg.all_of<Corpse>(e)) continue;
-        const Look* lk = reg.try_get<const Look>(e);
-        PartPose pose[kMaxFormSegs];
-        const FormId form = view.get<const BodyPlan>(e).form;
-        const BodyScale scale = body_scale(gf, view.get<const AABB>(e).half);
-        GaitState gs;
-        if (const Gait* gt = reg.try_get<const Gait>(e)) {
-            const float stride = kStepStrideOfHeight * scale.H;
-            if (stride > 0.0f) {
-                const float cycles = gt->metres / (2.0f * stride);
-                gs.phase = cycles - std::floor(cycles);
-            }
-        }
-        const GravityAffected* ga = reg.try_get<const GravityAffected>(e);
-        const Velocity* vel = reg.try_get<const Velocity>(e);
-        if (ga && ga->grounded && vel) {
-            const float sp =
-                length(steer_tangent(gf, vel->v.x, vel->v.y, vel->v.z));
-            gs.amp = sp >= kWalkSpeedMps ? 1.0f : sp / kWalkSpeedMps;
-        }
-        ActingPoseState aps;
-        if (const Acting* act = reg.try_get<const Acting>(e)) {
-            auto read_slot = [&](ActSlot s) -> SlotPoseInput {
-                SlotPoseInput in;
-                const ActWindow& w = act_slot(*act, s);
-                if (tick >= w.startTick && act_busy(w, tick) &&
-                    w.action < kActionCount) {
-                    in.active = true;
-                    in.action = w.action;
-                    in.phaseE3 = acting_phase_e3(*act, s, tick);
-                }
-                return in;
-            };
-            aps.handL = read_slot(ActSlot::HandL);
-            aps.handR = read_slot(ActSlot::HandR);
-            aps.body = read_slot(ActSlot::Body);
-        }
-        const BodyFrame frame = body_frame(gf, lk ? lk->dir : vec3{0.0f, 0.0f, 0.0f});
-        if (lk != nullptr && dot(lk->dir, lk->dir) > 1e-8f)
-            aps.lookPitch = std::asin(
-                std::fmax(-1.0f, std::fmin(1.0f, dot(normalize(lk->dir), frame.up))));
-        ItemId held[kPersonSlots];
-        for (ItemId& h : held) h = kInvalidItem;
-        const NpcRef* nr = reg.try_get<const NpcRef>(e);
-        const Equipped* eq = reg.try_get<const Equipped>(e);
-        if (nr != nullptr && eq != nullptr && npc_ref_current(pool, *nr) &&
-            !reg.all_of<Dead>(e)) {
-            const Inventory& inv = pool.inventory(nr->id);
-            for (std::size_t r = 0; r < kPersonSlots; ++r) {
-                const EquipSlot slot = slot_of_row(r);
-                const std::uint8_t socket = slot_seg(slot).socket;
-                if (socket == kFormNoSocket) continue;
-                held[r] = equipped_item(inv, *eq, slot);
-                if (held[r] == kInvalidItem) continue;
-                (socket == 0u ? aps.carryL : aps.carryR) = item_carry(held[r]);
-            }
-        }
-        const std::uint16_t n = form_action_pose(form, scale, frame, tr.pos, gs, aps, pose);
-        BodyParts& bp = reg.get_or_emplace<BodyParts>(e);
-        const FormDef& def = form_def(form);
-        std::uint16_t silFirst = kMeshNone;
-        const Appearance* ap = reg.try_get<const Appearance>(e);
-        if (ap != nullptr && ap->silhouette < kSilhouetteCount &&
-            kSilhouettes[ap->silhouette].planForm == form &&
-            kSilhouettes[ap->silhouette].segCount == n)
-            silFirst = kSilhouettes[ap->silhouette].firstMesh;
-        bp.count = static_cast<std::uint8_t>(n);
-        for (std::uint16_t i = 0; i < n; ++i) {
-            BodyPart& p = bp.part[i];
-            p.pos = pose[i].pos;
-            p.q = pose[i].q;
-            p.half = pose[i].half;
-            p.mesh = silFirst != kMeshNone
-                         ? body_part_mesh(*ap, i)
-                         : (kFormSegs[def.first + i].prim == FormPrim::Sphere
-                                ? kMeshSphere
-                                : kMeshBox);
-            p.layer = silFirst != kMeshNone ? body_part_layer(*ap, i) : 0;
-            p.matId = 0;
-        }
-        ++out.posed;
-        out.parts += n;
-        for (std::size_t r = 0; r < kPersonSlots; ++r) {
-            if (held[r] == kInvalidItem || !prop_valid(item_def(held[r]).prop)) continue;
-            if (bp.count >= kMaxBodyParts) break;
-            SlotFrame at;
-            if (!body_slot_frame(reg, e, gf, slot_of_row(r), at)) continue;
-            const PropDef& d = prop_def(item_def(held[r]).prop);
-            BodyPart& p = bp.part[bp.count++];
-            p.pos = tr.pos + wrap_delta3(tr.pos, at.pos, kWorldExtent) +
-                    quat_rotate(at.q, prop_grip_centre(d));
-            p.q = at.q;
-            p.half = prop_half(d);
-            p.mesh = prop_mesh(d);
-            p.layer = prop_layer(d);
-            p.matId = d.matId;
-            ++out.things;
-        }
+        if (tr.layer != layer || reg.all_of<Corpse>(e)) continue;
+        pose_body(reg, pool, gf, e, tr, view.get<const BodyPlan>(e).form,
+                  view.get<const AABB>(e).half, tick, out);
+    }
+    return out;
+}
+
+BodyPoseTick body_carriers_step(Registry& reg, const NpcPool& pool, const LevelStack& stack,
+                                LayerId layer, std::uint64_t tick) {
+    BodyPoseTick out;
+    if (!stack.valid(layer)) return out;
+    const GravityFrame gf = steer_frame_of(&stack.layer(layer).gravity());
+    (void)reg.storage<BodyParts>();
+    auto view = reg.view<const AnchorLoad, const BodyPlan, const Transform, const AABB>();
+    for (auto e : view) {
+        const Transform& tr = view.get<const Transform>(e);
+        if (tr.layer != layer || view.get<const AnchorLoad>(e).nodes == 0u ||
+            reg.all_of<Corpse>(e))
+            continue;
+        pose_body(reg, pool, gf, e, tr, view.get<const BodyPlan>(e).form,
+                  view.get<const AABB>(e).half, tick, out);
     }
     return out;
 }

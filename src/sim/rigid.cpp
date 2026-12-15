@@ -9,6 +9,7 @@
 #include "core/math.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
+#include "sim/anchor.h"
 #include "sim/cell_bins.h"
 #include "sim/drag.h"
 #include "sim/physics.h"
@@ -282,10 +283,10 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             (!rbB || rbB->asleep || rbB->suspended))
             return;
 
-        const bool aKinematic = reg.all_of<CarriedBy>(jl.a) || ra.asleep ||
+        const bool aKinematic = reg.all_of<Anchor>(jl.a) || ra.asleep ||
                                 ra.suspended;
         const bool bKinematic =
-            rbB && (reg.all_of<CarriedBy>(jl.b) || rbB->asleep ||
+            rbB && (reg.all_of<Anchor>(jl.b) || rbB->asleep ||
                     rbB->suspended);
         if (aKinematic && (bKinematic || !rbB)) return; // двигать нечего
         const float imA = aKinematic ? 0.0f : ra.invMass;
@@ -395,11 +396,11 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         auto& ra = reg.get<RigidBody>(jl.a);
         auto& rb = reg.get<RigidBody>(jl.b);
         const float iiA =
-            (ra.asleep || ra.suspended || reg.all_of<CarriedBy>(jl.a))
+            (ra.asleep || ra.suspended || reg.all_of<Anchor>(jl.a))
                 ? 0.0f
                 : ra.invInertia;
         const float iiB =
-            (rb.asleep || rb.suspended || reg.all_of<CarriedBy>(jl.b))
+            (rb.asleep || rb.suspended || reg.all_of<Anchor>(jl.b))
                 ? 0.0f
                 : rb.invInertia;
         if (iiA + iiB < 1e-9f) return;
@@ -789,31 +790,14 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         if (!rb.asleep && !rb.suspended) ++awakeCount;
     }
 
+    anchor_step(reg);
     {
-        static thread_local std::vector<Entity> orphaned;
-        orphaned.clear();
-        auto carriedView = reg.view<RigidBody, Transform, Velocity, CarriedBy>();
-        for (auto e : carriedView) {
-            const auto& cb = carriedView.get<CarriedBy>(e);
-            if (cb.carrier == entt::null || !reg.valid(cb.carrier) ||
-                !reg.all_of<Transform>(cb.carrier)) {
-                orphaned.push_back(e);
-                continue;
-            }
-            auto& tr = carriedView.get<Transform>(e);
-            auto& rb = carriedView.get<RigidBody>(e);
-            auto& vel = carriedView.get<Velocity>(e);
-            const auto& ctr = reg.get<Transform>(cb.carrier);
-            const quat frameQ = finite_quat(ctr.q) ? quat_normalize(ctr.q) : quat{};
-            const quat localQ = finite_quat(cb.localQ) ? quat_normalize(cb.localQ) : quat{};
-            const vec3 localOff = finite_vec3(cb.local) ? cb.local : vec3{0.0f, 0.0f, 0.0f};
-            tr.pos = safe_wrap_pos(safe_wrap_pos(ctr.pos) + quat_rotate(frameQ, localOff));
-            tr.layer = ctr.layer;
-            const vec3 cv = reg.all_of<Velocity>(cb.carrier)
-                                ? reg.get<Velocity>(cb.carrier).v
-                                : vec3{0.0f, 0.0f, 0.0f};
-            vel.v = clamp_vec_mag(cv, kMaxLinSpeed);
-            tr.q = quat_normalize(quat_mul(frameQ, localQ));
+        auto heldView = reg.view<RigidBody, Velocity, const Anchor>();
+        for (auto e : heldView) {
+            auto& rb = heldView.get<RigidBody>(e);
+            const Velocity* cv = reg.try_get<const Velocity>(heldView.get<const Anchor>(e).to);
+            heldView.get<Velocity>(e).v =
+                clamp_vec_mag(cv != nullptr ? cv->v : vec3{0.0f, 0.0f, 0.0f}, kMaxLinSpeed);
             rb.w = vec3{0.0f, 0.0f, 0.0f}; // в руках не крутится
             rb.asleep = false; // кинематика жива для линков
             rb.sleepTicks = 0;
@@ -823,7 +807,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 ++stats.unsuspCarry;
             }
         }
-        for (Entity e : orphaned) reg.remove<CarriedBy>(e);
     }
 
     static thread_local std::vector<Entity> agents;
@@ -948,7 +931,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         auto is_ready = [&](Entity e, const RigidBody& rb) {
             return rb.quietTicks >=
                        static_cast<std::uint8_t>(kSuspendQuietTicks) &&
-                   !reg.all_of<CarriedBy>(e);
+                   !reg.all_of<Anchor>(e);
         };
         auto root_of = [](const RigidBody& rb) {
             return static_cast<Entity>(rb.chain - 1u);
@@ -1000,7 +983,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         for (auto e : view) {
             const RigidBody& rb = view.get<RigidBody>(e);
             if (rb.chain != 0u) continue;
-            if (reg.all_of<CarriedBy>(e)) continue;
+            if (reg.all_of<Anchor>(e)) continue;
             const Velocity& vel = view.get<Velocity>(e);
             const bool stoppedZero =
                 dot(vel.v, vel.v) == 0.0f && dot(rb.w, rb.w) == 0.0f;
@@ -1040,7 +1023,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             const bool stoppedZero =
                 dot(vel.v, vel.v) == 0.0f && dot(rb.w, rb.w) == 0.0f;
             const bool ready =
-                !reg.all_of<CarriedBy>(e) &&
+                !reg.all_of<Anchor>(e) &&
                 (rb.asleep ||
                  (rb.quietTicks >= static_cast<std::uint8_t>(kSuspendQuietTicks) &&
                   stoppedZero));
@@ -1063,7 +1046,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         if (!rb.suspended) {
             if (rb.quietTicks < static_cast<std::uint8_t>(kSuspendQuietTicks))
                 ++stats.notSuspendedNoisy;
-            else if (reg.all_of<CarriedBy>(e))
+            else if (reg.all_of<Anchor>(e))
                 ++stats.notSuspendedCarried;
             else if (rb.chain == 0u && presence_center_count() == 0)
                 ++stats.notSuspendedLoose;
@@ -1090,7 +1073,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     bodyBins.clear();
     binRuns.clear();
     for (auto e : view) {
-        if (reg.all_of<CarriedBy>(e)) continue; // несомое пар не порождает
+        if (reg.all_of<Anchor>(e)) continue; // несомое пар не порождает
         const auto& tr = view.get<Transform>(e);
         bodyBins.add(cell_bin_key(tr.layer, cell_coord(tr.pos.x),
                                   cell_coord(tr.pos.y), cell_coord(tr.pos.z)),
@@ -1253,9 +1236,9 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             !std::isfinite(jl.restLen))
             return;
         const bool aFixed =
-            ra.asleep || ra.suspended || reg.all_of<CarriedBy>(jl.a);
+            ra.asleep || ra.suspended || reg.all_of<Anchor>(jl.a);
         const bool bFixed = !rbB || rbB->asleep || rbB->suspended ||
-                            reg.all_of<CarriedBy>(jl.b);
+                            reg.all_of<Anchor>(jl.b);
         if (aFixed && bFixed) return;
         const float imA = aFixed ? 0.0f : ra.invMass;
         const float iiA = aFixed ? 0.0f : ra.invInertia;
@@ -1302,7 +1285,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         chainContacts.clear();
         for (auto e : view) {
             auto& rb = view.get<RigidBody>(e);
-            if (rb.asleep || rb.suspended || reg.all_of<CarriedBy>(e)) continue;
+            if (rb.asleep || rb.suspended || reg.all_of<Anchor>(e)) continue;
             auto& tr = view.get<Transform>(e);
             auto& vel = view.get<Velocity>(e);
             if (!stack.valid(tr.layer)) continue;
@@ -1549,7 +1532,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
 
     for (auto e : view) {
         auto& rb = view.get<RigidBody>(e);
-        if (rb.asleep || rb.suspended || reg.all_of<CarriedBy>(e)) continue;
+        if (rb.asleep || rb.suspended || reg.all_of<Anchor>(e)) continue;
         auto& tr = view.get<Transform>(e);
         auto& vel = view.get<Velocity>(e);
         if (!finite_vec3(tr.pos) || !finite_vec3(vel.v) || !finite_vec3(rb.w) ||

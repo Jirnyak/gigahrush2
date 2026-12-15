@@ -1946,6 +1946,7 @@ int main(int argc, char** argv) {
                                  static_cast<unsigned long long>(simTick), bad);
                 prof_add(kProfPhysics, profPhysT0);
                 game::gait_step(reg, stack, activeLayer, kSimDt);
+                game::body_carriers_step(reg, pool, stack, activeLayer, simTick);
                 giga::app::telemetry_shag_step(telemetry.shag, reg, pool,
                                                activeWorld, player, simTick);
                 const auto profRigidT0 = prof_now();
@@ -2004,12 +2005,10 @@ int main(int argc, char** argv) {
                                         handL && shell.playing();
                 const bool throwHandR = verbR == game::HandVerb::Throw &&
                                         handR && shell.playing();
-                bool carriedL = false, carriedR = false;
-                for (auto ce : reg.view<CarriedBy>()) {
-                    const auto& cb = reg.get<CarriedBy>(ce);
-                    if (cb.carrier != player) continue;
-                    (cb.hand != 0 ? carriedR : carriedL) = true;
-                }
+                const bool carriedL = reg.valid(player) &&
+                    anchor_loaded(reg, player, game::body_hand_node(reg, player, 0));
+                const bool carriedR = reg.valid(player) &&
+                    anchor_loaded(reg, player, game::body_hand_node(reg, player, 1));
                 combatCarves.clear();
                 if (reg.valid(player) && shell.playing() && (handL || handR))
                     game::hand_trigger(

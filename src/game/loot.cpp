@@ -56,7 +56,7 @@ ThingCensus thing_census(const Registry& reg, NpcPool& pool, LayerId layer) {
         if (bp != nullptr && plan != nullptr && bp->count > form_def(plan->form).count)
             c.shown += bp->count - form_def(plan->form).count;
     }
-    for (auto [e, tr, cb] : reg.view<const Transform, const CarriedBy>().each())
+    for (auto [e, tr, a, rb] : reg.view<const Transform, const Anchor, const RigidBody>().each())
         if (tr.layer == layer) ++c.carried;
     return c;
 }
@@ -100,6 +100,11 @@ std::uint32_t drop_dead_hands(Registry& reg, NpcPool& pool, const LevelStack& st
     };
     static thread_local std::vector<Fallen> fallen;
     fallen.clear();
+    static thread_local std::vector<Entity> freed;
+    freed.clear();
+    for (auto [e, a, rb] : reg.view<const Anchor, const RigidBody>().each())
+        if (reg.valid(a.to) && reg.all_of<Dead>(a.to)) freed.push_back(e);
+    for (Entity e : freed) anchor_release(reg, e);
     auto view = reg.view<const Dead, const Transform, const NpcRef, Equipped>();
     for (auto e : view) {
         const Transform& tr = view.get<const Transform>(e);
@@ -117,7 +122,7 @@ std::uint32_t drop_dead_hands(Registry& reg, NpcPool& pool, const LevelStack& st
             const ItemSlot thing = inv.slots[idx];
             Fallen f{tr.pos, quat{}, vel != nullptr ? vel->v : vec3{}, thing};
             const PropId prop = item_def(thing.item).prop;
-            SlotFrame at;
+            Frame at;
             if (prop_valid(prop) && body_slot_frame(reg, e, gf, slot, at)) {
                 f.pos = wrap_pos(at.pos + quat_rotate(at.q, prop_grip_centre(prop_def(prop))),
                                  kWorldExtent);
