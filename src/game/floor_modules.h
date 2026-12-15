@@ -22,6 +22,12 @@
 #include "game/floors/depot/depot.h"
 #include "game/floors/hydroponics/hydroponics.h"
 #include "game/floors/conduit/conduit.h"
+#include "game/floors/infirmary/infirmary.h"
+#include "game/floors/substation/substation.h"
+#include "game/floors/bazaar/bazaar.h"
+#include "game/floors/slaughterhouse/slaughterhouse.h"
+#include "game/floors/metro/metro.h"
+#include "game/floors/reactor/reactor.h"
 
 namespace giga::game {
 
@@ -85,6 +91,30 @@ inline constexpr FloorModuleRow kFloorModules[] = {
                    conduit_apply_rules, conduit_rooms, conduit_doorways, conduit_place,
                    nullptr, kConduitGravity, kConduitGenVersion, kConduitGroundCoord,
                    &kConduitRules, material_row("door_hermetic"), material_row("concrete")},
+    FloorModuleRow{FloorKind::Infirmary, generate_infirmary_floor, infirmary_declare_rules,
+                   infirmary_apply_rules, infirmary_rooms, infirmary_doorways, infirmary_place,
+                   nullptr, kInfirmaryGravity, kInfirmaryGenVersion, kInfirmaryGroundCoord,
+                   &kInfirmaryRules, material_row("door_hermetic"), material_row("concrete")},
+    FloorModuleRow{FloorKind::Substation, generate_substation_floor, substation_declare_rules,
+                   substation_apply_rules, substation_rooms, substation_doorways, substation_place,
+                   nullptr, kSubstationGravity, kSubstationGenVersion, kSubstationGroundCoord,
+                   &kSubstationRules, material_row("door_steel"), material_row("concrete")},
+    FloorModuleRow{FloorKind::Bazaar, generate_bazaar_floor, bazaar_declare_rules,
+                   bazaar_apply_rules, bazaar_rooms, bazaar_doorways, bazaar_place,
+                   nullptr, kBazaarGravity, kBazaarGenVersion, kBazaarGroundCoord,
+                   &kBazaarRules, material_row("door_steel"), material_row("concrete")},
+    FloorModuleRow{FloorKind::Slaughterhouse, generate_slaughterhouse_floor, slaughterhouse_declare_rules,
+                   slaughterhouse_apply_rules, slaughterhouse_rooms, slaughterhouse_doorways, slaughterhouse_place,
+                   nullptr, kSlaughterhouseGravity, kSlaughterhouseGenVersion, kSlaughterhouseGroundCoord,
+                   &kSlaughterhouseRules, material_row("door_hermetic"), material_row("concrete")},
+    FloorModuleRow{FloorKind::Metro, generate_metro_floor, metro_declare_rules,
+                   metro_apply_rules, metro_rooms, metro_doorways, metro_place,
+                   nullptr, kMetroGravity, kMetroGenVersion, kMetroGroundCoord,
+                   &kMetroRules, material_row("door_steel"), material_row("concrete")},
+    FloorModuleRow{FloorKind::Reactor, generate_reactor_floor, reactor_declare_rules,
+                   reactor_apply_rules, reactor_rooms, reactor_doorways, reactor_place,
+                   nullptr, kReactorGravity, kReactorGenVersion, kReactorGroundCoord,
+                   &kReactorRules, material_row("door_hermetic"), material_row("concrete")},
 };
 GIGA_TABLE_BY_ENUM(kFloorModules, &FloorModuleRow::kind, FloorKind::Count);
 
