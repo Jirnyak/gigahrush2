@@ -1,11 +1,12 @@
 #ifndef GIGA_EYE_MEDIUM
 #define GIGA_EYE_MEDIUM
 
-const float kAbsorbLiquid = 0.55;
-const float kAbsorbGas = 0.35;
+const float kAbsorbLiquid = 1.45;
+const float kAbsorbGasDark = 0.76;
+const float kAbsorbGasClear = 0.22;
 // exp(−0.6·0.5) ≈ 74%: стекло в 0.5 м читается тоном, а квартиры за ним видны
 const float kAbsorbGlass = 0.6;
-const float kLiquidSurface = 0.5;
+const float kLiquidSurface = 0.06;
 const float kMediumOpaque = 5.6;
 
 struct EyeMedium {
@@ -30,33 +31,56 @@ bool eye_medium_glass_mat(uint smi) {
 
 void eye_medium_glass(inout EyeMedium m, uint smi, float len) {
     float wgt = kAbsorbGlass * max(len, 0.0);
+    vec3 linAlb = kMatAlbedo[smi] * kMatAlbedo[smi];
     m.depth += wgt;
-    m.tint += kMatAlbedo[smi] * wgt;
+    m.tint += linAlb * wgt;
 }
 
 void eye_medium_matter(inout EyeMedium m, uint mm, float len) {
     uint mmi = min(mm, kMatSurfaceCount - 1u);
     uint phase = kMatPhase[mmi];
-    float k = phase == 1u ? kAbsorbLiquid : kAbsorbGas;
-    float wgt = k * max(len, 0.0);
+    vec3 linAlb = kMatAlbedo[mmi] * kMatAlbedo[mmi];
+    float k = kAbsorbLiquid;
+    if (phase != 1u) {
+        float linLum = dot(linAlb, vec3(0.2126, 0.7152, 0.0722));
+        k = mix(kAbsorbGasDark, kAbsorbGasClear, smoothstep(0.05, 0.28, linLum));
+    }
+    float segLen = max(len, 0.0);
+    float wgt = k * segLen;
     if (phase == 1u && !m.liquidEntered) {
         m.liquidEntered = true;
         wgt += kLiquidSurface;
     }
     m.depth += wgt;
-    float tintBoost = (phase == 1u) ? 1.35 : 1.0;
-    m.tint += kMatAlbedo[mmi] * (wgt * tintBoost);
-    m.glow += kMatAlbedo[mmi] * kMatEmissive[mmi] * wgt;
+    m.tint += linAlb * wgt;
+    float emitScale = (phase == 2u) ? (segLen * 0.55) : (wgt * 0.95);
+    m.glow += linAlb * (kMatEmissive[mmi] * emitScale);
+}
+
+vec3 eye_medium_colour(EyeMedium m, vec3 envLight) {
+    float invD = 1.0 / max(m.depth, 1e-4);
+    vec3 avgAlb = m.tint * invD;
+    vec3 emitOut = m.glow / (vec3(1.0) + m.glow * 0.55);
+    return avgAlb * (envLight * 0.62 + vec3(0.012)) + emitOut;
 }
 
 vec3 eye_medium_colour(EyeMedium m) {
-    // Окружение (0.30 своего тона) плюс самосвечение среды.
-    return (m.tint * 0.30 + m.glow) / max(m.depth, 1e-4);
+    return eye_medium_colour(m, vec3(0.08));
+}
+
+vec3 eye_medium_apply(vec3 lit, EyeMedium m, vec3 envLight) {
+    if (m.depth <= 0.0) return lit;
+    float invD = 1.0 / max(m.depth, 1e-4);
+    vec3 avgAlb = m.tint * invD;
+    vec3 sigma = mix(vec3(1.85), vec3(0.45), clamp(avgAlb, vec3(0.0), vec3(1.0)));
+    vec3 trans = exp(-m.depth * sigma);
+    vec3 scatterCol = avgAlb * (envLight * 0.62 + vec3(0.012));
+    vec3 emitOut = m.glow / (vec3(1.0) + m.glow * 0.55);
+    return lit * trans + scatterCol * (vec3(1.0) - trans) + emitOut;
 }
 
 vec3 eye_medium_apply(vec3 lit, EyeMedium m) {
-    if (m.depth <= 0.0) return lit;
-    return mix(eye_medium_colour(m), lit, exp(-m.depth));
+    return eye_medium_apply(lit, m, vec3(0.08));
 }
 
 #endif

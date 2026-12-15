@@ -34,7 +34,7 @@ float surface(uint id, vec2 uv, vec3 P, float px, float g, bool isHorizontal) {
 
     if (fam == kFamGeneric) {
         float amount = 0.24;
-        float s = isHorizontal ? 0.0 : seam(uv);
+        float s = isHorizontal ? 0.0 : seam(uv) * resolved(px, 1.0);
         return ((1.0 - amount * 0.5) + amount * g) * (1.0 - 0.16 * s);
     }
 
@@ -46,7 +46,7 @@ float surface(uint id, vec2 uv, vec3 P, float px, float g, bool isHorizontal) {
         float stain = vnoise(uv * pitch);
         float n = (g - 0.5) * kNormGrain * 0.78 + (stain - 0.5) * kNormNoise * 0.62;
         if (!isHorizontal) {
-            return mottle(sigma, n) * (1.0 - 0.22 * seam(uv));
+            return mottle(sigma, n) * (1.0 - 0.22 * seam(uv) * resolved(px, 1.0));
         }
         return mottle(sigma, n);
     }

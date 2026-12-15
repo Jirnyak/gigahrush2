@@ -44,6 +44,15 @@ struct AppProfState;
 class LightBridgeState;
 class ParticleBridgeState;
 
+struct RenderStyleParams {
+    float scanlineAmp = 1.0f;
+    float grainAmp = 1.0f;
+    float aberrationAmp = 1.0f;
+    float vignetteAmp = 1.0f;
+    float gammaLift = 1.0f;
+    bool safeNoFlicker = false;
+};
+
 struct ShotCaptureState {
     gpu::Capture cap{};
     int framesSeen = 0;
@@ -149,6 +158,7 @@ struct RenderFrameCtx {
     void (*syncSeam)(void*, LayerId, bool) = nullptr;
     bool (*startLiftRide)(void*, int dst, int hub) = nullptr;
     void (*doShotRide)(void*) = nullptr;
+    RenderStyleParams style{};
 };
 
 void render_frame_prep_physics(RenderFrameState& st, RenderFrameCtx& ctx);

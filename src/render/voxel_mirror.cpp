@@ -347,13 +347,21 @@ bool VoxelMirror::init(VulkanDevice& dev) {
     lastOccPatches_.clear();
     lastOccPatches_.reserve(4096);
     lastAtomPatches_.clear();
+    lastAtomPatches_.reserve(4096);
     maskCopies_.clear();
+    maskCopies_.reserve(1024);
     typeCopies_.clear();
+    typeCopies_.reserve(1024);
     idxCopies_.clear();
+    idxCopies_.reserve(2048);
     poolCopies_.clear();
+    poolCopies_.reserve(2048);
     classCopies_.clear();
+    classCopies_.reserve(1024);
     stainIdxCopies_.clear();
+    stainIdxCopies_.reserve(1024);
     stainPoolCopies_.clear();
+    stainPoolCopies_.reserve(256);
     shieldScratch_.resize(kShieldTotalWords, 0u);
     shieldMergeScratch_.reserve(256);
     shieldOverflowLogged_ = false;
@@ -399,13 +407,12 @@ void VoxelMirror::base_release_(std::uint32_t ci) {
     --remoteCount_;
 }
 
-void VoxelMirror::remote_begin(World& world, std::uint32_t ci) {
+void VoxelMirror::remote_begin(SubField<CellType>& sub, std::uint32_t ci) {
     if (!ready_ || ci >= kMacroCells || ci >= baseOf_.size()) return;
-    SubField<CellType>* sub = world.subfields().find<CellType>(kSubMaterialName);
-    if (!sub || sub->remote(ci)) return;
-    const CellType* pg = sub->page(ci);
+    if (sub.remote(ci)) return;
+    const CellType* pg = sub.page(ci);
     if (!pg) return;
-    sub->set_remote(ci, true);
+    sub.set_remote(ci, true);
     base_release_(ci);
     std::uint32_t b = 0;
     if (!baseFree_.empty()) {
@@ -422,12 +429,26 @@ void VoxelMirror::remote_begin(World& world, std::uint32_t ci) {
     ++remoteCount_;
 }
 
+void VoxelMirror::remote_begin(World& world, std::uint32_t ci) {
+    if (!ready_ || ci >= kMacroCells || ci >= baseOf_.size()) return;
+    SubField<CellType>* sub = world.subfields().find<CellType>(kSubMaterialName);
+    if (!sub) return;
+    remote_begin(*sub, ci);
+}
+
+void VoxelMirror::remote_end(SubField<CellType>& sub, std::uint32_t ci) {
+    if (ci >= kMacroCells) return;
+    sub.set_remote(ci, false);
+    base_release_(ci);
+}
+
 void VoxelMirror::remote_end(World& world, std::uint32_t ci) {
     if (ci >= kMacroCells) return;
     if (SubField<CellType>* sub =
             world.subfields().find<CellType>(kSubMaterialName))
-        sub->set_remote(ci, false);
-    base_release_(ci);
+        remote_end(*sub, ci);
+    else
+        base_release_(ci);
 }
 
 void VoxelMirror::destroy() {

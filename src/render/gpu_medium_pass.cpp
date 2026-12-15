@@ -139,13 +139,21 @@ static_assert(kFrontierRadius ==
 void GpuMediumPass::open_frontier(World& world, VoxelMirror& mirror,
                                   const std::uint32_t* cells, std::size_t n) {
     if (cells == nullptr || n == 0) return;
-    const auto tFrontier = std::chrono::steady_clock::now();
-    frontierDirty_.clear();
+    std::size_t firstNew = n;
     for (std::size_t i = 0; i < n; ++i) {
         const std::uint32_t lc = cells[i];
+        if (lc < kMacroCells &&
+            ((frontierDone_[lc >> 6] >> (lc & 63u)) & 1ull) == 0ull) {
+            firstNew = i;
+            break;
+        }
+    }
+    if (firstNew == n) return;
+    const auto tFrontier = std::chrono::steady_clock::now();
+    frontierDirty_.clear();
+    for (std::size_t i = firstNew; i < n; ++i) {
+        const std::uint32_t lc = cells[i];
         if (lc >= kMacroCells) continue;
-        // Раз на клетку за этаж ([gpu_medium_pass.h] frontierDone_): скан
-        // идемпотентен, повторы на живом окне были 85-100% цены фронтира.
         if ((frontierDone_[lc >> 6] >> (lc & 63u)) & 1ull) continue;
         frontierDone_[lc >> 6] |= 1ull << (lc & 63u);
         open_frontier_cube(world, lc, &frontierDirty_);
@@ -271,6 +279,12 @@ bool GpuMediumPass::init(VulkanDevice* dev, const char* shaderDir,
     mirrorMasks_ = mirror.masks_buffer();
     if (const char* e = std::getenv("GIGA_MEDIUM_BUDGET"))
         budget_ = static_cast<std::uint32_t>(std::atol(e));
+    probeDiag_ = std::getenv("GIGA_POUR") != nullptr;
+    mediumDbg_ = std::getenv("GIGA_MEDIUM_DBG") != nullptr;
+    if (const char* dbgEnv = std::getenv("GIGA_SEAM_DBG"))
+        seamDbgCell_ = static_cast<std::uint32_t>(std::atoi(dbgEnv));
+    else
+        seamDbgCell_ = 0xFFFFFFFFu;
     if (!create_buffers() || !create_descriptors(mirror) ||
         !create_pipeline(shaderDir)) {
         destroy();
@@ -279,6 +293,16 @@ bool GpuMediumPass::init(VulkanDevice* dev, const char* shaderDir,
     appendPending_.reserve(kAppendCap);
     reclaimPending_.reserve(kPageReclaimCap);
     reclaimDirty_.reserve(kPageReclaimCap);
+    frontierDirty_.reserve(8192);
+    lazyDirty_.reserve(1024);
+    pageReqCells_.reserve(kPageReqCap);
+    applyLiveCis_.reserve(kRbSlotCap);
+    collapseDirty_.reserve(kCollapseCellsPerSubstep);
+    snapCis_.reserve(kRbSlotCap);
+    snapDigest_.reserve(kRbSlotCap);
+    snapHarm_.reserve(kRbSlotCap);
+    snapPageAt_.reserve(kRbSlotCap);
+    snapFlush_.reserve(kRbSlotCap);
     return true;
 }
 
@@ -585,24 +609,22 @@ void GpuMediumPass::wake_cells(const std::uint32_t* cells, std::size_t n,
 
 void GpuMediumPass::drain_wakes(World& world, VoxelMirror& mirror) {
     if (!ready()) return;
-    if (!wakeQueue_.empty()) {
-        // Бюджет кадра — инжект-буфер: источник стоит до 7 touch-ей (сам + 6
-        // граней), порция режется так, чтобы влезли все. Остаток ПЕРЕНОСИТСЯ.
+    if (wakeHead_ < wakeQueue_.size()) {
         auto touch = [&](std::uint32_t ci) {
             if (ci >= kMacroCells) return;
-            if (cell_full_static(world, ci)) return; // полный рыхлый — будим (В2)
+            if (cell_full_static(world, ci)) return;
             if (appendPending_.size() < kAppendCap) appendPending_.push_back(ci);
         };
-        std::size_t take = 0;
+        const std::size_t start = wakeHead_;
+        std::size_t take = start;
         while (take < wakeQueue_.size() &&
                appendPending_.size() + 7u <= kAppendCap) {
             const std::uint32_t ci = wakeQueue_[take++];
             wakeBits_[ci >> 6] &= ~(1ull << (ci & 63u));
             touch(ci);
-            // Закон писателя: запись меняет и свободу материи соседей.
-            const int cx = static_cast<int>(ci % kMacroDim);
-            const int cy = static_cast<int>((ci / kMacroDim) % kMacroDim);
-            const int cz = static_cast<int>(ci / (kMacroDim * kMacroDim));
+            const int cx = static_cast<int>(ci & 127u);
+            const int cy = static_cast<int>((ci >> 7u) & 127u);
+            const int cz = static_cast<int>(ci >> 14u);
             touch(static_cast<std::uint32_t>(
                 macro_index(wrap_macro(cx - 1), cy, cz)));
             touch(static_cast<std::uint32_t>(
@@ -616,9 +638,11 @@ void GpuMediumPass::drain_wakes(World& world, VoxelMirror& mirror) {
             touch(static_cast<std::uint32_t>(
                 macro_index(cx, cy, wrap_macro(cz + 1))));
         }
-        open_frontier(world, mirror, wakeQueue_.data(), take);
+        const std::size_t drained = take - start;
+        open_frontier(world, mirror, wakeQueue_.data() + start, drained);
         if (take == wakeQueue_.size()) {
             wakeQueue_.clear();
+            wakeHead_ = 0;
             if (frontierProbes_ != 0)
                 std::fprintf(stderr,
                              "[medium] фронтир за этаж: %.1f ms, %" PRIu64
@@ -626,22 +650,24 @@ void GpuMediumPass::drain_wakes(World& world, VoxelMirror& mirror) {
                              frontierMs_, frontierPages_, frontierProbes_);
             overflow_ = false;
         } else {
-            wakeQueue_.erase(wakeQueue_.begin(),
-                             wakeQueue_.begin() +
-                                 static_cast<std::ptrdiff_t>(take));
+            wakeHead_ = take;
+            if (wakeHead_ >= 4096u) {
+                wakeQueue_.erase(wakeQueue_.begin(),
+                                 wakeQueue_.begin() +
+                                     static_cast<std::ptrdiff_t>(wakeHead_));
+                wakeHead_ = 0;
+            }
             overflow_ = true;
-            // Освежаем держ-решётку недренированного хвоста, чтобы его блоки
-            // не остыли, пока очередь пробуждений ждёт своего кадра.
             std::uint64_t stamped[kHoldGridCells / 64]{};
             const auto wakeHoldTtl = static_cast<std::uint8_t>(
                 std::min<std::uint32_t>(255u, kRbRegions + 2u));
-            for (std::uint32_t ci : wakeQueue_)
-                stamp_hold_block_27(holdGrid_.data(), stamped, ci, wakeHoldTtl);
+            for (std::size_t i = wakeHead_; i < wakeQueue_.size(); ++i)
+                stamp_hold_block_27(holdGrid_.data(), stamped, wakeQueue_[i], wakeHoldTtl);
             if ((wakeCarryEvents_++ % 64u) == 0u)
                 std::fprintf(stderr,
                              "[medium] wake carry: %zu cells queued to next "
                              "frames (drained %zu)\n",
-                             wakeQueue_.size(), take);
+                             wakeQueue_.size() - wakeHead_, drained);
         }
     }
 
@@ -776,7 +802,8 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
     applyLiveCis_.clear();
     applyLiveCis_.reserve(count);
     auto& liveCis = applyLiveCis_;
-    static const bool probeDiag = std::getenv("GIGA_POUR") != nullptr;
+    const bool probeDiag = probeDiag_;
+    const std::uint32_t dbgCell = seamDbgCell_;
     const std::uint32_t carried = std::min(list[10], kRbSumCap);
     const std::uint32_t pagesCarried = std::min(list[kHdrPagesCarried], kRbSlotCap);
     const std::uint32_t* dir = list + kListDirOff;
@@ -817,10 +844,6 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
                              const std::uint8_t* nm, std::uint32_t digest,
                              std::uint32_t harm, std::uint32_t flushCount) {
         if (ci >= kMacroCells) return;
-        static const char* dbgEnv = std::getenv("GIGA_SEAM_DBG");
-        static const std::uint32_t dbgCell =
-            dbgEnv ? static_cast<std::uint32_t>(std::atoi(dbgEnv))
-                   : 0xFFFFFFFFu;
         if (ci == dbgCell) {
             const auto* rpg = reinterpret_cast<const std::uint16_t*>(np);
             int packSolid = -1;
@@ -845,7 +868,7 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
             return;
         }
         CellType* pg = f->page(ci);
-        if (!pg) return; // CPU-писатель схлопнул — его решение свежее
+        if (!pg) return;
         MediumDigest d;
         d.liq = digest & kDigQuantaMask;
         d.gas = (digest >> kDigGasShift) & kDigQuantaMask;
@@ -853,7 +876,7 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
         d.harm = harm;
         medium_store(mf, ci, d);
         if (!np || !nm) {
-            if (!np) mirror.remote_begin(world, ci);
+            if (!np) mirror.remote_begin(*f, ci);
             return;
         }
         static_assert(kMacroDim == 128 && kMacroCells == (1u << 21),
@@ -862,24 +885,45 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
         const int cy = static_cast<int>((ci >> 7u) & 127u);
         const int cz = static_cast<int>(ci >> 14u);
         SubMask& m = world.grid().mask(cx, cy, cz);
-        const bool pageSame = std::memcmp(pg, np, kPageBytesBack) == 0;
-        const bool maskSame = std::memcmp(m.words, nm, kMaskBytesBack) == 0;
-        if (f->remote(ci)) mirror.remote_end(world, ci);
+        SubMask incoming;
+        std::memcpy(incoming.words, nm, kMaskBytesBack);
+        bool maskSame = true;
+        for (std::size_t k = 0; k < kSubMaskWords; ++k) {
+            if (m.words[k] != incoming.words[k]) {
+                maskSame = false;
+                break;
+            }
+        }
+        constexpr std::size_t kPageWords64 = kPageBytesBack / sizeof(std::uint64_t);
+        static_assert(kPageWords64 * sizeof(std::uint64_t) == kPageBytesBack);
+        auto* pgBytes = reinterpret_cast<std::uint8_t*>(pg);
+        std::size_t firstDiff = kPageWords64;
+        for (std::size_t w = 0; w < kPageWords64; ++w) {
+            std::uint64_t a = 0, b = 0;
+            std::memcpy(&a, pgBytes + w * 8u, 8u);
+            std::memcpy(&b, np + w * 8u, 8u);
+            if (a != b) {
+                firstDiff = w;
+                break;
+            }
+        }
+        const bool pageSame = firstDiff == kPageWords64;
+        if (f->remote(ci)) mirror.remote_end(*f, ci);
         if (pageSame && maskSame) {
             ++applyCmpOnly_;
             return;
         }
         if (!pageSame) {
             ++applyCopied_;
-            std::memcpy(pg, np, kPageBytesBack);
+            const std::size_t offBytes = firstDiff * 8u;
+            std::memcpy(pgBytes + offBytes, np + offBytes,
+                        kPageBytesBack - offBytes);
             if (changedPages &&
                 (litNow == nullptr || (digest & kDigEmits) != 0u ||
                  litNow[ci] != 0))
                 changedPages->push_back(ci);
         }
         if (!maskSame) {
-            SubMask incoming;
-            std::memcpy(incoming.words, nm, kMaskBytesBack);
             for (std::size_t k = 0; k < kSubMaskWords; ++k) {
                 applyBitsLaid_ += static_cast<std::uint32_t>(
                     std::popcount(incoming.words[k] & ~m.words[k]));
@@ -897,6 +941,7 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
         snapDigest_.insert(snapDigest_.end(), dig, dig + carried);
         snapHarm_.insert(snapHarm_.end(), harmw, harmw + carried);
         snapFlush_.insert(snapFlush_.end(), carried, rec.flushCount);
+        snapPageAt_.reserve(snapPageAt_.size() + carried);
         for (std::uint32_t j = 0; j < carried; ++j)
             snapPageAt_.push_back(pageAt[j] < pagesCarried ? pagesBefore + pageAt[j]
                                                            : pageAt[j]);
@@ -1014,10 +1059,7 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
             }
         }
     }
-    // (level 0 — щебень/маски без материи сред) против жидкости/газа/смеси;
-    // плюс топ z-этажей — водопады шахт видны столбами. Только под флагом.
-    static const bool mediumDbg = std::getenv("GIGA_MEDIUM_DBG") != nullptr;
-    if (mediumDbg && !liveCis.empty()) {
+    if (mediumDbg_ && !liveCis.empty()) {
         static std::uint32_t applies = 0;
         if (++applies % 128u == 0u) {
             std::uint32_t dry = 0, liq = 0, gas = 0, mixed = 0;

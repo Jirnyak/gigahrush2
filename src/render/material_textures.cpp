@@ -10,6 +10,8 @@
 #include <ktx.h>
 
 #include <algorithm>
+#include <array>
+#include <atomic>
 #include <chrono>
 #include <cinttypes>
 #include <cstdio>
@@ -18,6 +20,7 @@
 #include <filesystem>
 #include <string>
 #include <system_error>
+#include <thread>
 #include <vector>
 
 namespace giga::gpu {
@@ -31,7 +34,7 @@ namespace {
 inline constexpr std::uint32_t kAlbedoDim = 2048u;
 inline constexpr std::uint32_t kBlockDim = 4u;
 inline constexpr VkDeviceSize kBlockBytes = 16u;
-inline constexpr std::uint32_t kStagingChunkLayers = 4u;
+inline constexpr std::uint32_t kStagingChunkLayers = 8u;
 inline constexpr std::uint32_t kMaxAutoMipSkip = 2u;
 
 constexpr std::uint32_t mip_count(std::uint32_t dim) {
@@ -218,6 +221,46 @@ const char* format_label(ktx_uint32_t fmt) {
     return "OTHER";
 }
 
+bool probe_ktx_shape(const std::string& utf8Path, std::uint32_t& outW,
+                     std::uint32_t& outH, std::uint32_t& outMips) {
+    static constexpr std::uint8_t kKtx2Magic[12] = {
+        0xABu, 0x4Bu, 0x54u, 0x58u, 0x20u, 0x32u,
+        0x30u, 0xBBu, 0x0Du, 0x0Au, 0x1Au, 0x0Au,
+    };
+    std::FILE* f = fopen_utf8(utf8Path, "rb");
+    if (!f) {
+        std::fprintf(stderr, "[tex] ERROR %s: open failed\n", utf8Path.c_str());
+        return false;
+    }
+    std::uint8_t hdr[48]{};
+    const std::size_t got = std::fread(hdr, 1, sizeof(hdr), f);
+    std::fclose(f);
+    if (got != sizeof(hdr) || std::memcmp(hdr, kKtx2Magic, sizeof(kKtx2Magic)) != 0) {
+        std::fprintf(stderr, "[tex] ERROR %s: invalid KTX2 header\n", utf8Path.c_str());
+        return false;
+    }
+    std::uint32_t fields[9]{};
+    std::memcpy(fields, hdr + 12, sizeof(fields));
+    const std::uint32_t w = fields[2];
+    const std::uint32_t h = fields[3];
+    const std::uint32_t depth = fields[4];
+    const std::uint32_t layers = fields[5];
+    const std::uint32_t faces = fields[6];
+    const std::uint32_t mips = fields[7];
+    if (depth != 0u || layers > 1u || faces != 1u || w < kBlockDim ||
+        h < kBlockDim || w != h || w > kAlbedoDim || (w & (w - 1u)) != 0u ||
+        mips != mip_count(w)) {
+        std::fprintf(stderr,
+                     "[tex] ERROR %s: unsupported KTX2 shape %ux%u mips=%u\n",
+                     utf8Path.c_str(), w, h, mips);
+        return false;
+    }
+    outW = w;
+    outH = h;
+    outMips = mips;
+    return true;
+}
+
 bool read_file_bytes(const std::string& utf8Path,
                      std::vector<ktx_uint8_t>& out) {
     out.clear();
@@ -375,12 +418,13 @@ struct StagingChunk {
         VkPhysicalDeviceMemoryProperties mp{};
         vkGetPhysicalDeviceMemoryProperties(dev.physical, &mp);
 
-        const std::uint32_t tryCounts[3] = {
+        const std::uint32_t tryCounts[4] = {
             desiredSlots > 1u ? desiredSlots : 1u,
+            desiredSlots >= 4u ? 4u : (desiredSlots >= 2u ? 2u : 1u),
             desiredSlots >= 2u ? 2u : 1u,
             1u,
         };
-        for (std::uint32_t idx = 0; idx < 3u; ++idx) {
+        for (std::uint32_t idx = 0; idx < 4u; ++idx) {
             const std::uint32_t count = tryCounts[idx];
             if (idx > 0u && count == tryCounts[idx - 1u]) continue;
             const VkDeviceSize totalBytes = stride * static_cast<VkDeviceSize>(count);
@@ -513,7 +557,7 @@ bool end_and_submit(const VulkanDevice& dev, VkCommandPool pool,
 }
 
 bool transition_images(const VulkanDevice& dev, VkCommandPool pool,
-                       const VkImage images[3], std::uint32_t mips,
+                       const VkImage images[3], const std::uint32_t mips[3],
                        std::uint32_t layers, VkImageLayout from,
                        VkImageLayout to) {
     VkCommandBuffer cmd = VK_NULL_HANDLE;
@@ -541,7 +585,7 @@ bool transition_images(const VulkanDevice& dev, VkCommandPool pool,
         barriers[i].srcAccessMask = srcAccess;
         barriers[i].dstAccessMask = dstAccess;
         barriers[i].subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-        barriers[i].subresourceRange.levelCount = mips;
+        barriers[i].subresourceRange.levelCount = mips[i];
         barriers[i].subresourceRange.layerCount = layers;
     }
     vkCmdPipelineBarrier(cmd, srcStage, dstStage, 0, 0, nullptr, 0, nullptr, 3,
@@ -657,9 +701,23 @@ bool MaterialTextures::build_tier_slots(const VulkanDevice& dev,
         rows > dev.props.limits.maxImageArrayLayers)
         return false;
 
-    const std::uint32_t w = mip_dim(kAlbedoDim, mipSkip);
-    const std::uint32_t h = mip_dim(kAlbedoDim, mipSkip);
-    const std::uint32_t mips = kAlbedoMips - mipSkip;
+    std::uint32_t srcW[3]{};
+    std::uint32_t srcH[3]{};
+    std::uint32_t srcMips[3]{};
+    std::uint32_t slotSkip[3]{};
+    std::uint32_t slotW[3]{};
+    std::uint32_t slotH[3]{};
+    std::uint32_t slotMips[3]{};
+    for (std::uint32_t s = 0; s < 3u; ++s) {
+        const std::string probePath =
+            join_path(dirStr, slot_file_rel(kTextureSets[0], s));
+        if (!probe_ktx_shape(probePath, srcW[s], srcH[s], srcMips[s]))
+            return false;
+        slotSkip[s] = std::min<std::uint32_t>(mipSkip, srcMips[s] - 1u);
+        slotW[s] = mip_dim(srcW[s], slotSkip[s]);
+        slotH[s] = mip_dim(srcH[s], slotSkip[s]);
+        slotMips[s] = srcMips[s] - slotSkip[s];
+    }
 
     auto cleanup_slots = [&]() {
         for (std::uint32_t s = 0; s < 3u; ++s) destroy_slot(dev, outSlots[s]);
@@ -675,10 +733,16 @@ bool MaterialTextures::build_tier_slots(const VulkanDevice& dev,
     const bool unormFlags[3] = {false, true, true};
     for (std::uint32_t s = 0; s < 3u; ++s) {
         TextureArraySlot& slot = outSlots[s];
+        const std::uint32_t w = slotW[s];
+        const std::uint32_t h = slotH[s];
+        const std::uint32_t mips = slotMips[s];
         slot.unorm = unormFlags[s];
         slot.width = w;
         slot.height = h;
         slot.mips = mips;
+        slot.srcWidth = srcW[s];
+        slot.srcHeight = srcH[s];
+        slot.srcMips = srcMips[s];
         slot.mipSkip = mipSkip;
 
         constexpr VkFormatFeatureFlags kNeed =
@@ -814,7 +878,7 @@ bool MaterialTextures::build_tier_slots(const VulkanDevice& dev,
         outSlots[1].image,
         outSlots[2].image,
     };
-    if (!transition_images(dev, cmdPool, images, mips, rows,
+    if (!transition_images(dev, cmdPool, images, slotMips, rows,
                            VK_IMAGE_LAYOUT_UNDEFINED,
                            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL)) {
         vkDestroyCommandPool(dev.device, cmdPool, nullptr);
@@ -824,19 +888,30 @@ bool MaterialTextures::build_tier_slots(const VulkanDevice& dev,
 
     const VkDeviceSize copyAlign =
         lcm_align(kBlockBytes, dev.props.limits.optimalBufferCopyOffsetAlignment);
-    const VkDeviceSize layerBytes = packed_chain_bytes(w, h, mips, copyAlign);
+    VkDeviceSize maxLayerBytes = 0u;
+    VkDeviceSize fullSrcBytes[3]{};
+    for (std::uint32_t s = 0; s < 3u; ++s) {
+        maxLayerBytes = std::max(
+            maxLayerBytes,
+            packed_chain_bytes(slotW[s], slotH[s], slotMips[s], copyAlign));
+        fullSrcBytes[s] =
+            packed_chain_bytes(srcW[s], srcH[s], srcMips[s], kBlockBytes);
+    }
     StagingChunk chunk;
-    if (!chunk.init(dev, layerBytes, copyAlign, kStagingChunkLayers)) {
+    if (!chunk.init(dev, maxLayerBytes, copyAlign, kStagingChunkLayers)) {
         if (outAllocFailed) *outAllocFailed = true;
         vkDestroyCommandPool(dev.device, cmdPool, nullptr);
         cleanup_slots();
         return false;
     }
 
-    const VkDeviceSize fullSrcBytes = packed_chain_bytes(kAlbedoDim, kAlbedoDim, kAlbedoMips, kBlockBytes);
+    const std::uint32_t hwThreads = std::thread::hardware_concurrency();
+    const std::uint32_t maxWorkers =
+        std::clamp(hwThreads > 0u ? hwThreads : 1u, 1u, 8u);
     std::vector<VkBufferImageCopy> regions;
-    regions.reserve(static_cast<std::size_t>(chunk.slotCount) * mips);
-    std::vector<ktx_uint8_t> ktxBytes;
+    regions.reserve(static_cast<std::size_t>(chunk.slotCount) * kAlbedoMips);
+    std::vector<std::array<VkDeviceSize, 32>> batchOffsets(chunk.slotCount);
+    std::vector<ktx_uint8_t> mainKtxBytes;
 
     bool uploadOk = true;
     std::uint32_t batchSubmits = 2u;
@@ -854,37 +929,33 @@ bool MaterialTextures::build_tier_slots(const VulkanDevice& dev,
                 std::min<std::uint32_t>(chunk.slotCount, rows - baseLayer);
             regions.clear();
 
-            for (std::uint32_t ci = 0; ci < batchN; ++ci) {
+            auto decode_one = [&](std::uint32_t ci,
+                                  std::vector<ktx_uint8_t>& ktxBytes) -> bool {
                 const std::uint32_t layer = baseLayer + ci;
                 const std::string fullPath =
                     join_path(dirStr, slot_file_rel(kTextureSets[layer], s));
-                if (!read_file_bytes(fullPath, ktxBytes)) {
-                    uploadOk = false;
-                    break;
-                }
+                if (!read_file_bytes(fullPath, ktxBytes)) return false;
                 ktxTexture2* tex = nullptr;
                 const KTX_error_code kr = ktxTexture2_CreateFromMemory(
                     ktxBytes.data(),
                     static_cast<ktx_size_t>(ktxBytes.size()),
                     KTX_TEXTURE_CREATE_LOAD_IMAGE_DATA_BIT, &tex);
                 if (kr != KTX_SUCCESS || tex == nullptr) {
-                    std::fprintf(stderr, "[tex] ERROR %s: %s\n", fullPath.c_str(),
-                                 ktxErrorString(kr));
-                    uploadOk = false;
-                    break;
+                    std::fprintf(stderr, "[tex] ERROR %s: %s\n",
+                                 fullPath.c_str(), ktxErrorString(kr));
+                    return false;
                 }
-
-                VkDeviceSize offsets[32]{};
-                bool layerOk = validate_ktx_shape(tex, fullPath.c_str(), kAlbedoDim,
-                                                  kAlbedoDim, kAlbedoMips);
+                bool layerOk = validate_ktx_shape(tex, fullPath.c_str(), srcW[s],
+                                                  srcH[s], srcMips[s]);
                 if (layerOk) layerOk = transcode_ktx(tex, fullPath.c_str(), target);
-                if (layerOk && static_cast<VkDeviceSize>(tex->dataSize) < fullSrcBytes) {
+                if (layerOk &&
+                    static_cast<VkDeviceSize>(tex->dataSize) < fullSrcBytes[s]) {
                     std::fprintf(stderr,
                                  "[tex] ERROR %s: decoded to %" PRIu64
                                  " B, expected >= %" PRIu64 " B\n",
                                  fullPath.c_str(),
                                  static_cast<std::uint64_t>(tex->dataSize),
-                                 static_cast<std::uint64_t>(fullSrcBytes));
+                                 static_cast<std::uint64_t>(fullSrcBytes[s]));
                     layerOk = false;
                 }
                 if (layerOk) {
@@ -893,28 +964,77 @@ bool MaterialTextures::build_tier_slots(const VulkanDevice& dev,
                     auto* dstPtr =
                         static_cast<std::uint8_t*>(chunk.mapped) + dstOff;
                     layerOk = pack_ktx_levels(
-                        tex, fullPath.c_str(), mipSkip, mips, w, h, copyAlign,
-                        dstPtr, dstOff, chunk.slotStride, offsets);
+                        tex, fullPath.c_str(), slotSkip[s], slotMips[s],
+                        slotW[s], slotH[s], copyAlign, dstPtr, dstOff,
+                        chunk.slotStride, batchOffsets[ci].data());
                 }
                 ktxTexture2_Destroy(tex);
-                if (!layerOk) {
+                return layerOk;
+            };
+
+            std::uint32_t parallelStart = 0u;
+            if (s == 0u && baseLayer == 0u) {
+                if (!decode_one(0u, mainKtxBytes)) {
                     uploadOk = false;
                     break;
                 }
+                parallelStart = 1u;
+            }
 
-                for (std::uint32_t level = 0; level < mips; ++level) {
+            const std::uint32_t remain = batchN - parallelStart;
+            const std::uint32_t workers = std::min(remain, maxWorkers);
+            if (workers <= 1u) {
+                for (std::uint32_t ci = parallelStart; ci < batchN; ++ci) {
+                    if (!decode_one(ci, mainKtxBytes)) {
+                        uploadOk = false;
+                        break;
+                    }
+                }
+            } else {
+                std::atomic<bool> batchOk{true};
+                std::vector<std::thread> pool;
+                pool.reserve(workers - 1u);
+                for (std::uint32_t t = 1u; t < workers; ++t) {
+                    pool.emplace_back([&, t]() {
+                        std::vector<ktx_uint8_t> localBytes;
+                        for (std::uint32_t ci = parallelStart + t; ci < batchN;
+                             ci += workers) {
+                            if (!batchOk.load(std::memory_order_relaxed)) break;
+                            if (!decode_one(ci, localBytes)) {
+                                batchOk.store(false, std::memory_order_relaxed);
+                                break;
+                            }
+                        }
+                    });
+                }
+                for (std::uint32_t ci = parallelStart; ci < batchN;
+                     ci += workers) {
+                    if (!batchOk.load(std::memory_order_relaxed)) break;
+                    if (!decode_one(ci, mainKtxBytes)) {
+                        batchOk.store(false, std::memory_order_relaxed);
+                        break;
+                    }
+                }
+                for (std::thread& th : pool) th.join();
+                if (!batchOk.load(std::memory_order_relaxed)) uploadOk = false;
+            }
+
+            if (!uploadOk) break;
+
+            for (std::uint32_t ci = 0; ci < batchN; ++ci) {
+                const std::uint32_t layer = baseLayer + ci;
+                for (std::uint32_t level = 0; level < slotMips[s]; ++level) {
                     VkBufferImageCopy reg{};
-                    reg.bufferOffset = offsets[level];
+                    reg.bufferOffset = batchOffsets[ci][level];
                     reg.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
                     reg.imageSubresource.mipLevel = level;
                     reg.imageSubresource.baseArrayLayer = layer;
                     reg.imageSubresource.layerCount = 1u;
-                    reg.imageExtent = {mip_dim(w, level), mip_dim(h, level), 1u};
+                    reg.imageExtent = {mip_dim(slotW[s], level),
+                                       mip_dim(slotH[s], level), 1u};
                     regions.push_back(reg);
                 }
             }
-
-            if (!uploadOk) break;
 
             VkCommandBuffer cmd = VK_NULL_HANDLE;
             if (!begin_one_shot(dev, cmdPool, &cmd)) {
@@ -938,7 +1058,7 @@ bool MaterialTextures::build_tier_slots(const VulkanDevice& dev,
     chunk.destroy(dev);
 
     if (uploadOk) {
-        uploadOk = transition_images(dev, cmdPool, images, mips, rows,
+        uploadOk = transition_images(dev, cmdPool, images, slotMips, rows,
                                      VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                                      VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     }
@@ -955,9 +1075,10 @@ bool MaterialTextures::build_tier_slots(const VulkanDevice& dev,
                             outSlots[2].deviceBytes) /
         static_cast<double>(kMiB);
     std::fprintf(stderr,
-                 "[cube] staged %ux3 layers (%ux%u, mipSkip=%u, chunk=%u, "
-                 "submits=%u, %.1f MiB VRAM)\n",
-                 rows, w, h, mipSkip, usedChunkSlots, batchSubmits, totalMiB);
+                 "[cube] staged %ux3 layers (albedo %ux%u, norm %ux%u, rough %ux%u, "
+                 "mipSkip=%u, chunk=%u, submits=%u, %.1f MiB VRAM)\n",
+                 rows, slotW[0], slotH[0], slotW[1], slotH[1], slotW[2],
+                 slotH[2], mipSkip, usedChunkSlots, batchSubmits, totalMiB);
     return true;
 }
 
@@ -1103,8 +1224,14 @@ void MaterialTextures::load_material_textures(const std::string& dirStr) {
     const double totalMiB =
         static_cast<double>(texture_vram_bytes()) / static_cast<double>(kMiB);
     const double fullResMiB =
-        static_cast<double>(packed_chain_bytes(kAlbedoDim, kAlbedoDim, kAlbedoMips, kBlockBytes) * 3u *
-                            rows) /
+        static_cast<double>(
+            (packed_chain_bytes(albedo_.srcWidth, albedo_.srcHeight,
+                                albedo_.srcMips, kBlockBytes) +
+             packed_chain_bytes(normal_.srcWidth, normal_.srcHeight,
+                                normal_.srcMips, kBlockBytes) +
+             packed_chain_bytes(roughness_.srcWidth, roughness_.srcHeight,
+                                roughness_.srcMips, kBlockBytes)) *
+            rows) /
         static_cast<double>(kMiB);
     if (mipSkip > 0u && fullResMiB > totalMiB) {
         std::fprintf(stderr,

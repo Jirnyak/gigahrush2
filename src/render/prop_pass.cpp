@@ -1153,6 +1153,7 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
         }
         CubePush p = push;
         p.camPos.w = static_cast<float>(skip);
+        p.fog.z = (set == MeshSet::Dynamic) ? 1.0f : 0.0f;
         vkCmdPushConstants(cmd, layout_,
                            VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
                            0, sizeof(CubePush), &p);

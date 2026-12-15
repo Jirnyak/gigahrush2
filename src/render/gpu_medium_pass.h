@@ -91,6 +91,7 @@ public:
     void clear_live() noexcept {
         appendPending_.clear();
         wakeQueue_.clear();
+        wakeHead_ = 0;
         std::fill(wakeBits_.begin(), wakeBits_.end(), 0ull);
         overflow_ = false;
         rbWindowWarned_ = false;
@@ -163,7 +164,7 @@ public:
     }
     std::size_t collapse_cursor() const noexcept { return collapseCursor_; }
 
-    bool wakes_pending() const noexcept { return !wakeQueue_.empty(); }
+    bool wakes_pending() const noexcept { return wakeHead_ < wakeQueue_.size(); }
 
     std::uint64_t take_frozen_substeps() noexcept {
         const std::uint64_t n = frozenOwed_;
@@ -235,6 +236,7 @@ private:
     std::uint64_t frontierPages_ = 0;
     std::uint64_t frontierProbes_ = 0;
     std::vector<std::uint32_t> wakeQueue_;
+    std::size_t wakeHead_ = 0;
     std::vector<std::uint64_t> wakeBits_ =
         std::vector<std::uint64_t>(kMacroCells / 64, 0ull);
     CellStep lastDown_{0, 0, -1};
@@ -354,6 +356,9 @@ private:
     std::uint32_t seamSnapMax_ = 0;
     bool seamWaitWarned_ = false;
     std::uint32_t wakeCarryEvents_ = 0;
+    bool probeDiag_ = false;
+    bool mediumDbg_ = false;
+    std::uint32_t seamDbgCell_ = 0xFFFFFFFFu;
 };
 
 } // namespace giga::gpu

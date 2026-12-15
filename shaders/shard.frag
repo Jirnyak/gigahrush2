@@ -18,10 +18,10 @@ void main() {
     const float kCylinderAvg = 0.318; // 1/π
     vec3 irr = dressing_light(vWorldPos, vec3(0.0), 0.0, pc.torus.x);
     vec3 albedo = pow(vColor, vec3(kGamma));
-    vec3 lit = albedo * (bounce_light(vWorldPos, vec3(0.0), albedo, pc.torus.x) + irr * kCylinderAvg);
+    vec3 lit = albedo * (bounce_light(vWorldPos, vec3(0.0), albedo, pc.torus.x, pc.fog.w) + irr * kCylinderAvg);
     lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y, gl_FragCoord.xy,
-                       pc.torus.z);
+                       pc.torus.z, pc.torus.x, pc.fog.w);
     outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y,
-                               pc.torus.z, pc.torus.w),
+                               pc.torus.z, pc.torus.w, pc.fog.w),
                     1.0);
 }

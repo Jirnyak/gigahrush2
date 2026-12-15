@@ -68,6 +68,9 @@ private:
         std::uint32_t width = 0;
         std::uint32_t height = 0;
         std::uint32_t mips = 0;
+        std::uint32_t srcWidth = 0;
+        std::uint32_t srcHeight = 0;
+        std::uint32_t srcMips = 0;
         std::uint32_t mipSkip = 0;
         std::uint32_t layersLoaded = 0;
         VkDeviceSize deviceBytes = 0;

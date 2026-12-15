@@ -38,41 +38,41 @@ static_assert(sizeof(LightDef) == 12 && alignof(LightDef) == 2 &&
 
 inline constexpr std::array<LightDef, kLightCount> kLightTable = {{
     // [0] terminal
-    LightDef{ 3000, 400, 320, 350, 380, 0, 4 },
+    LightDef{ 3600, 550, 260, 520, 440, 0, 4 },
     // [1] bare_bulb
-    LightDef{ 12000, 1800, 1000, 780, 450, 0, 1 },
+    LightDef{ 11500, 1950, 1000, 760, 420, 0, 1 },
     // [2] flood_lamp
-    LightDef{ 24000, 3000, 1000, 780, 450, 0, 1 },
+    LightDef{ 22000, 3200, 1000, 820, 560, 0, 1 },
     // [3] padic_stair_bulb
-    LightDef{ 12000, 1800, 1000, 950, 700, 0, 1 },
+    LightDef{ 11000, 1650, 1000, 860, 540, 0, 1 },
     // [4] street_lamp
-    LightDef{ 16000, 2600, 1000, 760, 380, 0, 1 },
+    LightDef{ 18000, 2900, 1000, 710, 310, 0, 1 },
     // [5] flashlight
-    LightDef{ 20000, 2500, 1000, 1000, 1000, 30, 0 },
+    LightDef{ 24000, 3100, 1000, 970, 900, 30, 0 },
     // [6] plasma_bolt
     LightDef{ 10000, 2500, 1000, 929, 659, 0, 0 },
     // [7] drl_fluorescent
-    LightDef{ 15000, 2200, 760, 960, 880, 0, 1 },
+    LightDef{ 16000, 2500, 680, 1000, 860, 0, 1 },
     // [8] emergency_red_plafon
-    LightDef{ 9000, 1400, 1000, 140, 100, 0, 3 },
+    LightDef{ 11000, 2100, 1000, 150, 90, 0, 3 },
     // [9] duty_lantern
-    LightDef{ 11000, 1500, 1000, 640, 260, 0, 1 },
+    LightDef{ 11000, 1750, 1000, 590, 210, 0, 1 },
     // [10] quartz_uv_lamp
-    LightDef{ 10000, 1700, 520, 580, 1000, 0, 2 },
+    LightDef{ 14000, 2600, 360, 620, 1000, 0, 2 },
     // [11] welding_floodlight
-    LightDef{ 28000, 3800, 880, 950, 1000, 42, 2 },
+    LightDef{ 38000, 5400, 820, 940, 1000, 34, 2 },
     // [12] sodium_depot_lamp
-    LightDef{ 20000, 2700, 1000, 560, 160, 0, 1 },
+    LightDef{ 22000, 3400, 1000, 510, 110, 0, 1 },
     // [13] bunker_cage_lamp
-    LightDef{ 10000, 1300, 940, 860, 680, 0, 1 },
+    LightDef{ 10500, 1550, 960, 820, 560, 0, 1 },
     // [14] uv_hand_spotlight
-    LightDef{ 22000, 2900, 460, 520, 1000, 24, 0 },
+    LightDef{ 26000, 3600, 380, 580, 1000, 22, 0 },
     // [15] flat_bulb
-    LightDef{ 10000, 2000, 1000, 780, 450, 0, 1 },
+    LightDef{ 10500, 2100, 1000, 750, 410, 0, 1 },
     // [16] lift_beacon_red
-    LightDef{ 16000, 3600, 1000, 110, 80, 0, 3 },
+    LightDef{ 28000, 5800, 1000, 130, 70, 0, 3 },
     // [17] lift_beacon_cyan
-    LightDef{ 15000, 3200, 240, 940, 980, 0, 0 },
+    LightDef{ 28000, 5400, 180, 960, 1000, 0, 0 },
 }};
 
 inline constexpr std::array<const char*, kLightCount> kLightIds = {

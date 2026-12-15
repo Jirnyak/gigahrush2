@@ -15,6 +15,8 @@
 
 namespace giga {
 class World;
+template <typename T>
+class SubField;
 }
 
 namespace giga::gpu {
@@ -136,7 +138,9 @@ public:
     bool verify(const World& world);
 
     void remote_begin(World& world, std::uint32_t ci);
+    void remote_begin(SubField<CellType>& sub, std::uint32_t ci);
     void remote_end(World& world, std::uint32_t ci);
+    void remote_end(SubField<CellType>& sub, std::uint32_t ci);
     std::uint32_t remote_count() const { return remoteCount_; }
     bool pull_remote(World& world);
     const std::vector<std::uint32_t>& last_atom_patches() const {

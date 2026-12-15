@@ -16,6 +16,7 @@
 #include "app/app_paths.h"
 #include "app/app_prof_stats.h"
 #include "app/crash_log.h"
+#include "app/settings_ui.h"
 #include "core/calendar.h"
 #include "core/tick.h"
 #include "core/wrap.h"
@@ -27,8 +28,10 @@
 #include "game/floor_registry.h"
 #include "game/floor_stream.h"
 #include "game/rebake.h"
+#include "game/rpg.h"
 #include "game/samosbor.h"
 #include "render/body_instances.h"
+#include "render/crt_style.h"
 #include "render/gpu_cull_pass.h"
 #include "render/gpu_light_grid.h"
 #include "render/gpu_medium_pass.h"
@@ -79,6 +82,24 @@ struct CombatPulseState {
 };
 
 CombatPulseState g_combatPulse{};
+
+std::uint32_t floor_biome_fog_id(int floorNum) noexcept {
+    switch (floorNum) {
+    case 5: return 1u;
+    case 7:
+    case 2: return 2u;
+    case 3:
+    case 9: return 3u;
+    case -2:
+    case 12: return 4u;
+    case 15:
+    case 1: return 5u;
+    case 8:
+    case 13:
+    case -1: return 6u;
+    default: return 0u;
+    }
+}
 
 float compute_samosbor_pulse(const game::SamosborState& st) noexcept {
     const float p = game::samosbor_phase01(st);
@@ -537,10 +558,39 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     push.camPos = vec4{ctx.camMat.eye.x, ctx.camMat.eye.y, ctx.camMat.eye.z, 0.0f};
     const float fogScale = samosbor_fog_scale(ctx.samosbor);
     const float samosborPulse = compute_samosbor_pulse(ctx.samosbor);
+    float psi01 = 1.0f;
+    if (ctx.player != entt::null && ctx.reg.valid(ctx.player)) {
+        if (const auto* rs = ctx.reg.try_get<const game::RpgStats>(ctx.player)) {
+            const float cap = static_cast<float>(
+                std::max<std::uint16_t>(game::max_psi(*rs), 1u));
+            psi01 = std::clamp(static_cast<float>(rs->psi) / cap, 0.0f, 1.0f);
+        }
+    }
+    const bool isShot = (ctx.shotPath != nullptr && *ctx.shotPath != '\0');
+    const giga::UiConfig& uic = giga::ui_runtime_config();
+    const float uiScanline = uic.crtScanlines ? 1.0f : 0.0f;
+    const float uiGrain = std::clamp(uic.crtGrain / 0.014f, 0.0f, 3.0f);
+    const float uiAberration = std::clamp(
+        uic.crtAberration / giga::crt::CrtConfigLimits::kChromaticAberrationDef,
+        0.0f, 4.0f);
+    const float uiVignette = uic.crtVignetteEnabled ? 1.0f : 0.0f;
+    const float uiGamma = std::clamp(1.0f + uic.gammaLift, 0.70f, 1.45f);
+    const bool noFlicker = ctx.style.safeNoFlicker || uic.safeNoFlicker;
     ctx.renderer.samosborPulse = samosborPulse;
+    ctx.renderer.shotCleanMode = isShot;
+    ctx.renderer.psi01 = psi01;
+    ctx.renderer.scanlineAmp = isShot ? 0.0f : (ctx.style.scanlineAmp * uiScanline);
+    ctx.renderer.grainAmp = ctx.style.grainAmp * uiGrain;
+    ctx.renderer.aberrationAmp = ctx.style.aberrationAmp * uiAberration;
+    ctx.renderer.vignetteAmp = ctx.style.vignetteAmp * uiVignette;
+    ctx.renderer.gammaLift = std::clamp(ctx.style.gammaLift * uiGamma, 0.70f, 1.45f);
+    ctx.renderer.safeNoFlicker = noFlicker;
+    const std::uint32_t fogFlags =
+        (noFlicker ? 1u : 0u) |
+        (floor_biome_fog_id(ctx.currentFloor) << 1u);
     push.fog = vec4{kWorldExtent * kFogStartFrac * fogScale * march_fog_mul(),
                     kWorldExtent * kFogEndFrac * fogScale * march_fog_mul(),
-                    march_measure_mode(), 0.0f};
+                    march_measure_mode(), static_cast<float>(fogFlags)};
     push.torus = vec4{kWorldExtent, ctx.aoDirect, samosborPulse, currentTimeSec};
 
     const std::uint32_t eyeCount =
