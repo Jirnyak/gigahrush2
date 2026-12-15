@@ -2,6 +2,7 @@
 
 #include <imgui.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -61,8 +62,41 @@
 namespace giga::app {
 
 void draw_debug_overlay(const DebugOverlayCtx& ctx) {
-    ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_FirstUseEver);
-    ImGui::Begin("gigahrush2");
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    const ImVec2 workPos = vp ? vp->WorkPos : ImVec2(0.0f, 0.0f);
+    const ImVec2 workSize = vp ? vp->WorkSize : ImGui::GetIO().DisplaySize;
+    if (workSize.x <= 0.0f || workSize.y <= 0.0f) return;
+
+    const float pad = 10.0f;
+    const float maxW = std::max(240.0f, workSize.x - pad * 2.0f);
+    const float maxH = std::max(160.0f, workSize.y - pad * 2.0f);
+    const float minW = std::min(300.0f, maxW);
+    const float minH = std::min(160.0f, maxH);
+    const float defW = std::clamp(workSize.x * 0.56f, minW, std::min(720.0f, maxW));
+    const float defH = std::clamp(workSize.y * 0.78f, minH, maxH);
+
+    ImGui::SetNextWindowPos(ImVec2(workPos.x + pad, workPos.y + pad),
+                            ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(defW, defH), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSizeConstraints(ImVec2(minW, minH), ImVec2(maxW, maxH));
+    if (!ImGui::Begin("gigahrush2", nullptr,
+                      ImGuiWindowFlags_HorizontalScrollbar)) {
+        ImGui::End();
+        return;
+    }
+    // Зажимаем окно внутри MainViewport, если экран сузился до 720p/Deck/сплита
+    {
+        const ImVec2 pos = ImGui::GetWindowPos();
+        const ImVec2 sz = ImGui::GetWindowSize();
+        const float maxX = std::max(workPos.x, workPos.x + workSize.x - sz.x);
+        const float maxY = std::max(workPos.y, workPos.y + workSize.y - sz.y);
+        const float cx = std::clamp(pos.x, workPos.x, maxX);
+        const float cy = std::clamp(pos.y, workPos.y, maxY);
+        if (std::fabs(cx - pos.x) > 0.5f || std::fabs(cy - pos.y) > 0.5f) {
+            ImGui::SetWindowPos(ImVec2(cx, cy));
+        }
+    }
+    ImGui::PushTextWrapPos(0.0f);
     ImGui::Text("%.1f FPS (%.2f ms) @ %dx%d (%.1f Mpx)",
                 ctx.frameDt > 0.0f ? 1.0f / ctx.frameDt : 0.0f,
                 ctx.frameDt * 1000.0f, ctx.fbw, ctx.fbh,
@@ -138,7 +172,9 @@ void draw_debug_overlay(const DebugOverlayCtx& ctx) {
             ImGui::PushStyleColor(ImGuiCol_PlotHistogram, crt::kAmber);
         else
             ImGui::PushStyleColor(ImGuiCol_PlotHistogram, crt::kPhosphor);
-        ImGui::ProgressBar(frac, ImVec2(220.0f, 14.0f), "");
+        const float barW =
+            std::clamp(ImGui::GetContentRegionAvail().x * 0.52f, 80.0f, 220.0f);
+        ImGui::ProgressBar(frac, ImVec2(barW, 14.0f), "");
         ImGui::PopStyleColor();
         ImGui::SameLine();
         ImGui::Text("HP %d / %d%s", php, pmax, php <= 0 ? "  DEAD" : "");
@@ -548,8 +584,9 @@ void draw_debug_overlay(const DebugOverlayCtx& ctx) {
                     static_cast<unsigned long long>(ctx.macroStats.tick),
                     ctx.macroSim.day());
     }
-    ImGui::TextUnformatted(
+    ImGui::TextWrapped(
         "WASD ход | мышь обзор | Tab курсор | Space прыжок | F дело/взять/дверь | P нужда | I сумка | L лифт | ЛКМ/ПКМ руки | ~ консоль (fly/heal/grenade/ft) | F5/F9 | Esc");
+    ImGui::PopTextWrapPos();
     ImGui::End();
 }
 

@@ -67,30 +67,11 @@ struct CraftUiState {
 
 }
 
-CraftUiRequest draw_crafting_window_ui(bool* p_open,
-                                       const game::CraftingState& crafting,
-                                       const game::Inventory& inv,
-                                       const game::Equipped* eq,
-                                       game::InteractId currentStation) {
+CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
+                                      const game::Inventory& inv,
+                                      const game::Equipped* eq,
+                                      game::InteractId currentStation) {
     CraftUiRequest req;
-    if (!p_open || !*p_open) return req;
-
-    const ImGuiViewport* vp = ImGui::GetMainViewport();
-    const float maxW = std::max(280.0f, vp->WorkSize.x - 16.0f);
-    const float maxH = std::max(240.0f, vp->WorkSize.y - 16.0f);
-    const float initW = std::clamp(vp->WorkSize.x * 0.72f, std::min(520.0f, maxW), std::min(880.0f, maxW));
-    const float initH = std::clamp(vp->WorkSize.y * 0.78f, std::min(420.0f, maxH), std::min(620.0f, maxH));
-    ImGui::SetNextWindowSize(ImVec2(initW, initH), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSizeConstraints(ImVec2(std::min(280.0f, maxW), std::min(240.0f, maxH)),
-                                        ImVec2(maxW, maxH));
-    const char* winTitle = (currentStation == game::interact_row("terminal"))
-                               ? "ТЕРМИНАЛ // ХРУЩНЕТ И СБОРКА"
-                               : "ВЕРСТАК И СБОРКА";
-    if (!ImGui::Begin(winTitle, p_open)) {
-        ImGui::End();
-        return req;
-    }
-
     static CraftUiState uiState{};
     uiState.sync(crafting, currentStation);
 
@@ -205,30 +186,63 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                 const char* itemName = game::item_name(id);
                 const bool known = game::craft_known(crafting, id);
                 const game::CraftFail checkResult = game::craft_check(crafting, inv, id, currentStation);
-                int qty = std::clamp(uiState.craftQty, 1, 10);
+                const bool stationOk = (rec.station == game::kNoInteract || rec.station == currentStation);
+                int qty = std::clamp(uiState.craftQty, 1, 25);
 
                 ImGui::PushTextWrapPos(0.0f);
                 ImGui::TextColored(crt::kAmber, "%s", itemName);
-                ImGui::Text("Станция: %s", station_name(rec.station));
-                ImGui::Text("Схема: %s", known ? "Изучена" : "Не изучена");
+                if (stationOk) {
+                    ImGui::TextColored(crt::kPhosphor, "Станция: %s [ПОДХОДИТ]", station_name(rec.station));
+                } else {
+                    ImGui::TextColored(crt::kDanger, "Станция: %s [НУЖЕН ДРУГОЙ СТАНОК]", station_name(rec.station));
+                }
+                ImGui::TextColored(known ? crt::kPhosphorDim : crt::kDanger,
+                                   "Схема: %s", known ? "Изучена" : "Не изучена");
                 ImGui::PopTextWrapPos();
                 ImGui::Separator();
 
                 std::uint32_t cost[game::kCraftMaterials] = {};
                 game::craft_cost(id, cost);
+                int maxByMats = 25;
+                for (std::size_t i = 0; i < game::kCraftMaterials; ++i) {
+                    if (cost[i] == 0u) continue;
+                    const int fit = static_cast<int>(crafting.mat[i] / cost[i]);
+                    if (fit < maxByMats) maxByMats = fit;
+                }
+                int maxBatch = 0;
+                if (checkResult == game::CraftFail::None && maxByMats > 0) {
+                    game::Inventory probe = inv;
+                    for (int q = 0; q < maxByMats; ++q) {
+                        if (game::inventory_give(probe, id, 1) != 0) break;
+                        ++maxBatch;
+                    }
+                }
                 std::uint64_t matRubOne = 0;
                 for (std::size_t i = 0; i < game::kCraftMaterials; ++i)
                     matRubOne += static_cast<std::uint64_t>(cost[i]) * game::kCraftAxisPrice[i];
                 const std::uint64_t matRubTotal = matRubOne * static_cast<std::uint64_t>(qty);
                 const std::int64_t itemValTotal =
                     static_cast<std::int64_t>(game::item_def(id).value) * static_cast<std::int64_t>(qty);
-                const bool overcost = matRubTotal > 0u &&
-                                      (itemValTotal <= 0 || matRubTotal > static_cast<std::uint64_t>(itemValTotal));
+                const std::int64_t diffVal = itemValTotal - static_cast<std::int64_t>(matRubTotal);
                 ImGui::PushTextWrapPos(0.0f);
-                ImGui::TextColored(overcost ? crt::kAmber : crt::kPhosphor,
-                                   "Узлы: %" PRIu64 " ₽  |  Цена предмета: %lld ₽%s",
-                                   matRubTotal, static_cast<long long>(itemValTotal),
-                                   overcost ? " (дороже цены)" : "");
+                if (matRubTotal == 0u) {
+                    ImGui::TextColored(crt::kPhosphor, "Цена предмета: %lld ₽",
+                                       static_cast<long long>(itemValTotal));
+                } else if (diffVal > 0) {
+                    ImGui::TextColored(crt::kPhosphor,
+                                       "Узлы: %" PRIu64 " ₽  |  Цена: %lld ₽  (ВЫГОДНО +%lld ₽)",
+                                       matRubTotal, static_cast<long long>(itemValTotal),
+                                       static_cast<long long>(diffVal));
+                } else if (diffVal < 0) {
+                    ImGui::TextColored(crt::kAmber,
+                                       "Узлы: %" PRIu64 " ₽  |  Цена: %lld ₽  (ПЕРЕПЛАТА +%lld ₽)",
+                                       matRubTotal, static_cast<long long>(itemValTotal),
+                                       static_cast<long long>(-diffVal));
+                } else {
+                    ImGui::TextColored(crt::kPhosphorDim,
+                                       "Узлы: %" PRIu64 " ₽  |  Цена: %lld ₽  (в ноль)",
+                                       matRubTotal, static_cast<long long>(itemValTotal));
+                }
                 ImGui::PopTextWrapPos();
                 ImGui::Separator();
 
@@ -270,10 +284,19 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
 
                 ImGui::Separator();
                 const float detailW = ImGui::GetContentRegionAvail().x;
+                if (ImGui::SmallButton("×1")) uiState.craftQty = 1;
+                ImGui::SameLine();
+                if (ImGui::SmallButton("×5")) uiState.craftQty = 5;
+                ImGui::SameLine();
+                char maxLbl[32];
+                std::snprintf(maxLbl, sizeof maxLbl, "Макс (%d)", std::max(1, maxBatch));
+                ImGui::BeginDisabled(maxBatch <= 0);
+                if (ImGui::SmallButton(maxLbl) && maxBatch > 0) uiState.craftQty = maxBatch;
+                ImGui::EndDisabled();
                 ImGui::PushItemWidth(std::min(180.0f, std::max(80.0f, detailW - 104.0f)));
-                ImGui::SliderInt("Количество", &uiState.craftQty, 1, 10);
+                ImGui::SliderInt("Количество", &uiState.craftQty, 1, 25);
                 ImGui::PopItemWidth();
-                uiState.craftQty = std::clamp(uiState.craftQty, 1, 10);
+                uiState.craftQty = std::clamp(uiState.craftQty, 1, 25);
                 qty = uiState.craftQty;
 
                 game::CraftFail batchResult = checkResult;
@@ -393,6 +416,30 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
         ImGui::EndTabBar();
     }
 
+    return req;
+}
+
+CraftUiRequest draw_crafting_window_ui(bool* p_open,
+                                       const game::CraftingState& crafting,
+                                       const game::Inventory& inv,
+                                       const game::Equipped* eq,
+                                       game::InteractId currentStation) {
+    CraftUiRequest req;
+    if (!p_open || !*p_open) return req;
+
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    const float maxW = std::max(280.0f, vp->WorkSize.x - 16.0f);
+    const float maxH = std::max(240.0f, vp->WorkSize.y - 16.0f);
+    const float initW = std::clamp(vp->WorkSize.x * 0.72f, std::min(520.0f, maxW), std::min(880.0f, maxW));
+    const float initH = std::clamp(vp->WorkSize.y * 0.78f, std::min(420.0f, maxH), std::min(620.0f, maxH));
+    ImGui::SetNextWindowSize(ImVec2(initW, initH), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSizeConstraints(ImVec2(std::min(280.0f, maxW), std::min(240.0f, maxH)),
+                                        ImVec2(maxW, maxH));
+    if (!ImGui::Begin("ВЕРСТАК И СБОРКА###craft_win", p_open)) {
+        ImGui::End();
+        return req;
+    }
+    req = draw_crafting_panel_ui(crafting, inv, eq, currentStation);
     ImGui::End();
     return req;
 }

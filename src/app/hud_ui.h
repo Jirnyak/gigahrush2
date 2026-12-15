@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
@@ -40,14 +41,31 @@ struct HudContext {
     const char* keyJournal = "J";
     const char* keyRelief = "P";
     const char* keyMenu = "Esc";
+    const char* keyMouselook = "Tab";
     const char* activeObjective = nullptr;
     int floorNumber = 0;
     const char* floorName = nullptr;
     bool hasSeenInventory = false;
     bool hasSeenJournal = false;
+
+    // Компас тора, маяк лифта, свободный курсор, перегруз, хотбар и безопасность
+    float yawRad = 0.0f;
+    bool compassValid = false;
+    bool liftBeaconValid = false;
+    float liftBearingRad = 0.0f;
+    float liftDistM = 0.0f;
+    int liftHubId = -1;
+    bool freeCursorHint = false;
+    bool safeNoFlicker = false;
+    float carryFrac = 0.0f;
+    std::array<std::int8_t, 5> hotbarSlots{-1, -1, -1, -1, -1};
 };
 
-enum class HudSlot : std::uint8_t { TopLeft, TopRight, BottomLeft, BottomRight, Center };
+enum class HudSlot : std::uint8_t {
+    TopLeft, TopCenter, TopRight,
+    SpeechFeed, BottomLeft, BottomCenter, BottomRight,
+    Center
+};
 
 struct HudElement {
     const char* id;

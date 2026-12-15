@@ -104,6 +104,8 @@ struct FrameMark {
 
 void light_log(const char* fmt, ...);
 void soak_log(const char* fmt, ...);
+bool soak_log_enabled();
+void flush_app_logs();
 bool skip_pass(const char* name);
 float march_measure_mode();
 float march_fog_mul();

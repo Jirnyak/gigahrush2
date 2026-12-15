@@ -39,6 +39,7 @@ constexpr const char* kDefaultCrashPath = "logs/crash.log";
 // Double-buffered so crash_log_set_path stays lock-free for a faulting thread.
 struct CrashPathSlot {
     char utf8[kPathCap]{};
+    char logsDirUtf8[kPathCap]{};
 #ifdef _WIN32
     wchar_t wide[kPathCap]{};
     wchar_t fallbackWide[kPathCap]{};
@@ -65,9 +66,12 @@ char g_buildKind[32] = "unknown";
 char g_buildDate[32] = "?";
 char g_buildTime[32] = "?";
 std::atomic<int> g_ctxFloor{0};
+std::atomic<std::uint32_t> g_ctxFloorSeed{0};
 std::atomic<std::uint64_t> g_ctxTick{0};
 std::atomic<int> g_ctxSlot{1};
 std::atomic<const char*> g_ctxPhase{"startup"};
+std::atomic<std::uint64_t> g_installTimeMs{0};
+std::atomic<std::uint64_t> g_posixTotalRamMib{0};
 
 constexpr std::size_t kCrumbCap = 32;
 struct CrashCrumb {
@@ -101,8 +105,23 @@ struct MiniDumpExceptionInfo {
 #pragma pack(pop)
 using MiniDumpWriteDumpFn = BOOL(WINAPI*)(HANDLE, DWORD, HANDLE, ULONG,
                                           MiniDumpExceptionInfo*, void*, void*);
+struct WinProcMemCounters {
+    DWORD cb;
+    DWORD PageFaultCount;
+    SIZE_T PeakWorkingSetSize;
+    SIZE_T WorkingSetSize;
+    SIZE_T QuotaPeakPagedPoolUsage;
+    SIZE_T QuotaPagedPoolUsage;
+    SIZE_T QuotaPeakNonPagedPoolUsage;
+    SIZE_T QuotaNonPagedPoolUsage;
+    SIZE_T PagefileUsage;
+    SIZE_T PeakPagefileUsage;
+};
+using GetProcMemInfoFn = BOOL(WINAPI*)(HANDLE, WinProcMemCounters*, DWORD);
 HMODULE g_dbgHelp = nullptr;
+HMODULE g_psapi = nullptr;
 MiniDumpWriteDumpFn g_miniDumpWriteDump = nullptr;
+GetProcMemInfoFn g_getProcMemInfo = nullptr;
 LPTOP_LEVEL_EXCEPTION_FILTER g_prevFilter = nullptr;
 using WinSigHandler = void (*)(int);
 WinSigHandler g_prevAbrt = nullptr;
@@ -231,6 +250,19 @@ std::uint64_t current_tid_safe() {
 #endif
 }
 
+std::uint64_t monotonic_ms_safe() {
+#ifdef _WIN32
+    return static_cast<std::uint64_t>(GetTickCount64());
+#else
+    struct timespec ts{};
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0) {
+        return static_cast<std::uint64_t>(ts.tv_sec) * 1000ull +
+               static_cast<std::uint64_t>(ts.tv_nsec) / 1000000ull;
+    }
+    return 0ull;
+#endif
+}
+
 void sleep_ms_safe(std::uint32_t ms) {
 #ifdef _WIN32
     Sleep(static_cast<DWORD>(ms));
@@ -324,6 +356,8 @@ void store_crash_path(const char* pathUtf8) {
     const int next = 1 - cur;
     CrashPathSlot& dst = g_pathSlots[next];
     copy_cstr_bounded(dst.utf8, kPathCap, src);
+    copy_cstr_bounded(dst.logsDirUtf8, kPathCap,
+                      parent.empty() ? "." : parent.c_str());
 #ifdef _WIN32
     dst.hasWide = false;
     dst.hasDumpWide = false;
@@ -369,7 +403,16 @@ void store_crash_path(const char* pathUtf8) {
 }
 
 void write_common_header(SafeBuf& b) {
+    const CrashPathSlot& pathSlot =
+        g_pathSlots[g_activePathSlot.load(std::memory_order_acquire)];
     b.str("=== GIGAHRUSH 2 CRASH REPORT ===\n");
+    b.str("steam_bugreport: attach this log (and .dmp next to it if present) to your bug report\n");
+    b.str("report_path: ");
+    b.str(pathSlot.utf8[0] ? pathSlot.utf8 : kDefaultCrashPath);
+    b.put('\n');
+    b.str("logs_dir: ");
+    b.str(pathSlot.logsDirUtf8[0] ? pathSlot.logsDirUtf8 : ".");
+    b.put('\n');
     b.str("build: ");
     b.str(g_buildVersion[0] ? g_buildVersion : "gigahrush2");
     b.str(" (");
@@ -403,11 +446,62 @@ void write_common_header(SafeBuf& b) {
     b.str(phase ? phase : "?");
     b.str(" floor=");
     b.i64(g_ctxFloor.load(std::memory_order_relaxed));
+    b.str(" floor_seed=");
+    b.hex32(g_ctxFloorSeed.load(std::memory_order_relaxed));
     b.str(" sim_tick=");
     b.u64(g_ctxTick.load(std::memory_order_relaxed));
     b.str(" save_slot=");
     b.i64(g_ctxSlot.load(std::memory_order_relaxed));
+    const std::uint64_t t0 = g_installTimeMs.load(std::memory_order_relaxed);
+    const std::uint64_t tNow = monotonic_ms_safe();
+    if (t0 > 0 && tNow >= t0) {
+        b.str(" uptime_sec=");
+        b.u64((tNow - t0) / 1000ull);
+    }
     b.put('\n');
+
+#ifdef _WIN32
+    b.str("memory:");
+    if (g_getProcMemInfo) {
+        WinProcMemCounters pmc{};
+        pmc.cb = sizeof(pmc);
+        if (g_getProcMemInfo(GetCurrentProcess(), &pmc, sizeof(pmc))) {
+            b.str(" rss=");
+            b.u64(static_cast<std::uint64_t>(pmc.WorkingSetSize) /
+                  (1024ull * 1024ull));
+            b.str("MiB peak_rss=");
+            b.u64(static_cast<std::uint64_t>(pmc.PeakWorkingSetSize) /
+                  (1024ull * 1024ull));
+            b.str("MiB commit=");
+            b.u64(static_cast<std::uint64_t>(pmc.PagefileUsage) /
+                  (1024ull * 1024ull));
+            b.str("MiB");
+        }
+    }
+    MEMORYSTATUSEX ms{};
+    ms.dwLength = sizeof(ms);
+    if (GlobalMemoryStatusEx(&ms)) {
+        b.str(" system_avail=");
+        b.u64(static_cast<std::uint64_t>(ms.ullAvailPhys) /
+              (1024ull * 1024ull));
+        b.str("/");
+        b.u64(static_cast<std::uint64_t>(ms.ullTotalPhys) /
+              (1024ull * 1024ull));
+        b.str("MiB load=");
+        b.u64(static_cast<std::uint64_t>(ms.dwMemoryLoad));
+        b.put('%');
+    }
+    b.put('\n');
+#else
+    const std::uint64_t totalRam =
+        g_posixTotalRamMib.load(std::memory_order_relaxed);
+    if (totalRam > 0) {
+        b.str("memory: system_total=");
+        b.u64(totalRam);
+        b.str("MiB\n");
+    }
+#endif
+
     if (g_hasGpu.load(std::memory_order_acquire)) {
         b.str("gpu: ");
         b.str(g_gpuName);
@@ -925,6 +1019,7 @@ void crash_log_install(const char* crashLogPathUtf8,
     store_crash_path(crashLogPathUtf8);
 
     if (g_installed.exchange(true, std::memory_order_acq_rel)) return;
+    g_installTimeMs.store(monotonic_ms_safe(), std::memory_order_relaxed);
     g_crumbSeq.store(0u, std::memory_order_relaxed);
     for (CrashCrumb& c : g_crumbs) c.state.store(0u, std::memory_order_relaxed);
     g_inCrash.store(0, std::memory_order_release);
@@ -941,11 +1036,40 @@ void crash_log_install(const char* crashLogPathUtf8,
                     GetProcAddress(g_dbgHelp, "MiniDumpWriteDump")));
         }
     }
+    if (!g_getProcMemInfo) {
+        HMODULE k32 = GetModuleHandleW(L"kernel32.dll");
+        if (k32) {
+            g_getProcMemInfo = reinterpret_cast<GetProcMemInfoFn>(
+                reinterpret_cast<void*>(
+                    GetProcAddress(k32, "K32GetProcessMemoryInfo")));
+        }
+        if (!g_getProcMemInfo && !g_psapi) {
+            g_psapi = LoadLibraryW(L"psapi.dll");
+            if (g_psapi) {
+                g_getProcMemInfo = reinterpret_cast<GetProcMemInfoFn>(
+                    reinterpret_cast<void*>(
+                        GetProcAddress(g_psapi, "GetProcessMemoryInfo")));
+            }
+        }
+    }
     ULONG guarantee = 32768;
     SetThreadStackGuarantee(&guarantee);
     g_prevFilter = SetUnhandledExceptionFilter(&win_exception_filter);
     g_prevAbrt = std::signal(SIGABRT, &win_abort_handler);
 #else
+#if defined(_SC_PHYS_PAGES) && defined(_SC_PAGESIZE)
+    {
+        const long pages = sysconf(_SC_PHYS_PAGES);
+        const long pageSz = sysconf(_SC_PAGESIZE);
+        if (pages > 0 && pageSz > 0) {
+            const std::uint64_t mib =
+                (static_cast<std::uint64_t>(pages) *
+                 static_cast<std::uint64_t>(pageSz)) /
+                (1024ull * 1024ull);
+            g_posixTotalRamMib.store(mib, std::memory_order_relaxed);
+        }
+    }
+#endif
 #if defined(__APPLE__) || defined(__linux__)
     // Pre-warm libgcc_s / unwinder on normal thread before any signal fault.
     void* warm[2]{};
@@ -986,6 +1110,10 @@ void crash_log_set_context(int floorNumber,
     g_ctxSlot.store(saveSlot, std::memory_order_relaxed);
     g_ctxPhase.store(phaseLiteral ? phaseLiteral : "unknown",
                      std::memory_order_relaxed);
+}
+
+void crash_log_set_floor_seed(std::uint32_t floorSeed) {
+    g_ctxFloorSeed.store(floorSeed, std::memory_order_relaxed);
 }
 
 void crash_log_set_gpu(const char* deviceName,
@@ -1038,6 +1166,11 @@ void crash_log_uninstall() {
     if (g_dbgHelp) {
         FreeLibrary(g_dbgHelp);
         g_dbgHelp = nullptr;
+    }
+    g_getProcMemInfo = nullptr;
+    if (g_psapi) {
+        FreeLibrary(g_psapi);
+        g_psapi = nullptr;
     }
 #else
     for (SavedSig& s : g_savedSigs) {

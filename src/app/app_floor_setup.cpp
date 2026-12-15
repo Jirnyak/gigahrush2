@@ -139,6 +139,7 @@ std::uint32_t place_floor_content(Registry& reg, const World& world,
                                   std::uint64_t tick,
                                   game::NetworkTopology* network) {
     const game::FloorSpec* spec = spec_for_floor(floorNumber);
+    if (!spec) return 0u;
     return game::floor_place_content(game::FloorPlaceCtx{
         reg, world, rooms, *spec, layer, floorNumber, padicSeed, tick, network});
 }

@@ -4,18 +4,23 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <array>
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <system_error>
 
 #include "app/app_debug_overlay.h"
 #include "app/app_floor_io.h"
 #include "app/app_floor_setup.h"
+#include "app/app_paths.h"
 #include "app/bloknet_ui.h"
 #include "app/console_ui.h"
 #include "app/hud_ui.h"
 #include "app/save_slot.h"
+#include "app/settings_ui.h"
 #include "app/ui_shell.h"
 #include "core/rng.h"
 #include "core/tick.h"
@@ -99,10 +104,172 @@ std::uint8_t lift_cabin_coord(const game::FloorStreamer& streamer,
             .h);
 }
 
+std::array<std::int8_t, kHotbarCount>& shell_hotbar_slots() noexcept {
+    static std::array<std::int8_t, kHotbarCount> s_hotbar{-1, -1, -1, -1, -1};
+    return s_hotbar;
+}
+
 namespace {
 
 bool g_seenInventory = false;
 bool g_seenJournal = false;
+int g_lastLiftFloor = -9999;
+int g_lastLiftHub = -1;
+
+float vec3_axis(const vec3& v, int axis) noexcept {
+    return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
+}
+
+int gravity_parity(const GravityFrame& f) noexcept {
+    return (f.axis == 1 ? -1 : 1) * f.upSign;
+}
+
+void remap_slot_index(std::uint8_t& ref, const int (&oldToNew)[game::kInvSlots]) noexcept {
+    if (ref < game::kInvSlots) {
+        const int mapped = oldToNew[ref];
+        ref = (mapped >= 0 && mapped < game::kInvSlots)
+                  ? static_cast<std::uint8_t>(mapped)
+                  : game::kEquipNone;
+    }
+}
+
+void remap_hotbar_indices(std::array<std::int8_t, kHotbarCount>& hb,
+                          const int (&oldToNew)[game::kInvSlots]) noexcept {
+    for (std::int8_t& s : hb) {
+        if (s >= 0 && s < game::kInvSlots) {
+            const int mapped = oldToNew[s];
+            s = (mapped >= 0 && mapped < game::kInvSlots)
+                    ? static_cast<std::int8_t>(mapped)
+                    : -1;
+        }
+    }
+}
+
+void move_or_merge_inv_slot(game::Inventory& inv, game::Equipped& eq,
+                            std::array<std::int8_t, kHotbarCount>& hb,
+                            int src, int dst) {
+    if (src < 0 || src >= game::kInvSlots || dst < 0 || dst >= game::kInvSlots || src == dst)
+        return;
+    game::ItemSlot& a = inv.slots[src];
+    game::ItemSlot& b = inv.slots[dst];
+    if (!game::item_valid(a.item) || a.count == 0u) return;
+
+    int oldToNew[game::kInvSlots];
+    for (int i = 0; i < game::kInvSlots; ++i) oldToNew[i] = i;
+
+    if (game::item_valid(b.item) && b.count > 0u &&
+        a.item == b.item && a.charge == b.charge) {
+        const std::uint16_t maxStack = game::item_def(b.item).stackMax;
+        if (maxStack > 1u && b.count < maxStack) {
+            const std::uint16_t room = static_cast<std::uint16_t>(maxStack - b.count);
+            const std::uint16_t take = std::min(a.count, room);
+            b.count = static_cast<std::uint16_t>(b.count + take);
+            a.count = static_cast<std::uint16_t>(a.count - take);
+            if (a.count == 0u) {
+                a = game::ItemSlot{};
+                oldToNew[src] = dst;
+                for (std::uint8_t& c : eq.at) remap_slot_index(c, oldToNew);
+                remap_hotbar_indices(hb, oldToNew);
+            }
+            return;
+        }
+    }
+
+    std::swap(a, b);
+    oldToNew[src] = dst;
+    oldToNew[dst] = src;
+    for (std::uint8_t& c : eq.at) remap_slot_index(c, oldToNew);
+    remap_hotbar_indices(hb, oldToNew);
+}
+
+void sort_and_merge_inventory(game::Inventory& inv, game::Equipped& eq,
+                              std::array<std::int8_t, kHotbarCount>& hb,
+                              int& selSlot, std::uint8_t sortMode) {
+    int oldToNew[game::kInvSlots];
+    for (int i = 0; i < game::kInvSlots; ++i) oldToNew[i] = i;
+
+    // 1) Слияние неполных одинаковых стеков (не трогая экипированные, чтобы не потерять индекс)
+    for (int i = 0; i < game::kInvSlots; ++i) {
+        game::ItemSlot& dst = inv.slots[i];
+        if (!game::item_valid(dst.item) || dst.count == 0u) continue;
+        const std::uint16_t maxStack = game::item_def(dst.item).stackMax;
+        if (maxStack <= 1u || dst.count >= maxStack) continue;
+        for (int j = i + 1; j < game::kInvSlots && dst.count < maxStack; ++j) {
+            game::ItemSlot& src = inv.slots[j];
+            if (!game::item_valid(src.item) || src.count == 0u) continue;
+            if (src.item != dst.item || src.charge != dst.charge) continue;
+            const std::uint16_t room = static_cast<std::uint16_t>(maxStack - dst.count);
+            const std::uint16_t take = std::min(src.count, room);
+            dst.count = static_cast<std::uint16_t>(dst.count + take);
+            src.count = static_cast<std::uint16_t>(src.count - take);
+            if (src.count == 0u) {
+                src = game::ItemSlot{};
+                oldToNew[j] = i;
+            }
+        }
+    }
+    for (std::uint8_t& c : eq.at) remap_slot_index(c, oldToNew);
+    remap_hotbar_indices(hb, oldToNew);
+
+    // 2) Сортировка непустых слотов с сохранением соответствия Equipped и Hotbar
+    int order[game::kInvSlots];
+    for (int i = 0; i < game::kInvSlots; ++i) order[i] = i;
+    std::stable_sort(order, order + game::kInvSlots, [&](int ia, int ib) {
+        const game::ItemSlot& sa = inv.slots[ia];
+        const game::ItemSlot& sb = inv.slots[ib];
+        const bool fa = game::item_valid(sa.item) && sa.count > 0u;
+        const bool fb = game::item_valid(sb.item) && sb.count > 0u;
+        if (fa != fb) return fa;
+        if (!fa) return ia < ib;
+
+        const bool eqa = game::equip_holds(eq, static_cast<std::size_t>(ia));
+        const bool eqb = game::equip_holds(eq, static_cast<std::size_t>(ib));
+        if (eqa != eqb) return eqa;
+
+        const game::ItemDef& da = game::item_def(sa.item);
+        const game::ItemDef& db = game::item_def(sb.item);
+        if (sortMode == 1u) {
+            const std::uint64_t wa = static_cast<std::uint64_t>(da.massG) * sa.count;
+            const std::uint64_t wb = static_cast<std::uint64_t>(db.massG) * sb.count;
+            if (wa != wb) return wa > wb;
+        } else if (sortMode == 2u) {
+            const std::int64_t va = static_cast<std::int64_t>(da.value) * sa.count;
+            const std::int64_t vb = static_cast<std::int64_t>(db.value) * sb.count;
+            if (va != vb) return va > vb;
+        } else {
+            if (da.category != db.category) return da.category < db.category;
+            if (da.value != db.value) return da.value > db.value;
+        }
+        return std::strcmp(game::item_name(sa.item), game::item_name(sb.item)) < 0;
+    });
+
+    game::Inventory sorted{};
+    int finalMap[game::kInvSlots];
+    for (int i = 0; i < game::kInvSlots; ++i) finalMap[i] = -1;
+    for (int newIdx = 0; newIdx < game::kInvSlots; ++newIdx) {
+        const int oldIdx = order[newIdx];
+        sorted.slots[newIdx] = inv.slots[oldIdx];
+        finalMap[oldIdx] = newIdx;
+    }
+    inv = sorted;
+    for (std::uint8_t& c : eq.at) remap_slot_index(c, finalMap);
+    remap_hotbar_indices(hb, finalMap);
+    if (selSlot >= 0 && selSlot < game::kInvSlots && finalMap[selSlot] >= 0) {
+        selSlot = finalMap[selSlot];
+    }
+}
+
+void format_slot_meta(int slot, char* out, std::size_t cap) {
+    if (!out || cap == 0u) return;
+    out[0] = '\0';
+    const std::string runFile = app_paths().run_save(slot);
+    std::error_code ec;
+    const std::filesystem::path p = fs_path_from_utf8(runFile);
+    if (!std::filesystem::exists(p, ec) || ec) return;
+    const std::uintmax_t sz = std::filesystem::file_size(p, ec);
+    if (ec) return;
+    std::snprintf(out, cap, " (%.1f КБ)", static_cast<double>(sz) / 1024.0);
+}
 
 const char* floor_title_ru(game::FloorKind kind) {
     switch (kind) {
@@ -188,6 +355,18 @@ BloknetLiveSnap make_bloknet_snap(const GameUiDispatchCtx& ctx) {
                 sn.chronicleLines[sn.chronicleCount++] = line;
         }
     }
+    sn.safeNoFlicker = ui_runtime_config().safeNoFlicker;
+    if (ctx.reg.valid(ctx.player)) {
+        if (const auto* rs = ctx.reg.try_get<const game::RpgStats>(ctx.player)) {
+            const std::uint16_t maxPsi =
+                game::body_max_psi(ctx.reg, ctx.player, ctx.simTick);
+            if (maxPsi > 0u) {
+                sn.psi01 = std::clamp(
+                    static_cast<float>(rs->psi) / static_cast<float>(maxPsi),
+                    0.0f, 1.0f);
+            }
+        }
+    }
     return sn;
 }
 
@@ -238,10 +417,80 @@ void draw_playing_hud(const GameUiDispatchCtx& ctx) {
     hctx.keyJournal = bind_key_name(ctx.binds, "journal");
     hctx.keyRelief = bind_key_name(ctx.binds, "relief");
     hctx.keyMenu = bind_key_name(ctx.binds, "menu");
+    hctx.keyMouselook = bind_key_name(ctx.binds, "mouselook");
     hctx.floorNumber = ctx.currentFloor;
     hctx.floorName = floor_title_for_no(ctx.currentFloor);
     hctx.hasSeenInventory = g_seenInventory;
     hctx.hasSeenJournal = g_seenJournal;
+    hctx.safeNoFlicker = ui_runtime_config().safeNoFlicker;
+    hctx.freeCursorHint = ctx.shell.playing() &&
+                          ctx.shell.window == UiWindow::None &&
+                          !ctx.showConsole && !ctx.showBloknet &&
+                          !ctx.input.mouselook();
+    hctx.hotbarSlots = shell_hotbar_slots();
+
+    if (ctx.reg.valid(ctx.player)) {
+        if (const auto* nrCarry = ctx.reg.try_get<const game::NpcRef>(ctx.player);
+            nrCarry != nullptr && ctx.pool.valid(nrCarry->id)) {
+            const std::uint32_t carriedG =
+                game::inventory_mass_g(ctx.pool.inventory(nrCarry->id));
+            const std::uint32_t capG = game::carry_capacity_g(game::body_quantity(
+                ctx.reg, ctx.player, game::Quantity::Carry, ctx.simTick));
+            if (capG > 0u) {
+                hctx.carryFrac = static_cast<float>(carriedG) / static_cast<float>(capG);
+            }
+        }
+        if (const auto* ctl = ctx.reg.try_get<const Controller>(ctx.player)) {
+            hctx.yawRad = ctl->yaw;
+            hctx.compassValid = true;
+            if (ctx.activeLayer != kInvalidLayer &&
+                ctx.reg.all_of<Transform>(ctx.player)) {
+                const vec3 pp = ctx.reg.get<const Transform>(ctx.player).pos;
+                const GravityFrame gf = steer_frame_of(
+                    &ctx.stack.layer(ctx.activeLayer).gravity());
+                const int ecx = wrap_macro(static_cast<int>(std::floor(vec3_axis(pp, gf.tanA) / kCellSize)));
+                const int ecy = wrap_macro(static_cast<int>(std::floor(vec3_axis(pp, gf.tanB) / kCellSize)));
+                if (g_lastLiftFloor != ctx.currentFloor) {
+                    g_lastLiftFloor = ctx.currentFloor;
+                    g_lastLiftHub = -1;
+                }
+                const int nearHub = game::fast_hub_near(ecx, ecy);
+                if (nearHub >= 0) g_lastLiftHub = nearHub;
+
+                int targetHub = g_lastLiftHub;
+                float bestDist2 = FLT_MAX;
+                float bestDx = 0.0f;
+                float bestDy = 0.0f;
+                auto eval_hub = [&](int h) {
+                    std::uint8_t hx = 0u, hy = 0u;
+                    game::fast_hub_cell(h, hx, hy);
+                    const float lx = (static_cast<float>(hx) + 0.5f) * kCellSize;
+                    const float ly = (static_cast<float>(hy) + 0.5f) * kCellSize;
+                    const float dx = wrap_delta_f(vec3_axis(pp, gf.tanA), lx, kWorldExtent);
+                    const float dy = wrap_delta_f(vec3_axis(pp, gf.tanB), ly, kWorldExtent);
+                    const float d2 = dx * dx + dy * dy;
+                    if (d2 < bestDist2) {
+                        bestDist2 = d2;
+                        bestDx = dx;
+                        bestDy = dy;
+                        targetHub = h;
+                    }
+                };
+                if (g_lastLiftHub >= 0 && g_lastLiftHub < game::kFastHubsPerFloor) {
+                    eval_hub(g_lastLiftHub);
+                } else {
+                    for (int h = 0; h < game::kFastHubsPerFloor; ++h) eval_hub(h);
+                }
+                if (targetHub >= 0 && bestDist2 < FLT_MAX) {
+                    const float p = static_cast<float>(gravity_parity(gf));
+                    hctx.liftBeaconValid = true;
+                    hctx.liftBearingRad = std::atan2(bestDy * p, bestDx);
+                    hctx.liftDistM = std::sqrt(bestDist2);
+                    hctx.liftHubId = targetHub;
+                }
+            }
+        }
+    }
 
     if (const auto* nro = ctx.reg.valid(ctx.player)
                               ? ctx.reg.try_get<const game::NpcRef>(ctx.player)
@@ -269,8 +518,7 @@ void draw_playing_hud(const GameUiDispatchCtx& ctx) {
     }
     if (!objBuf[0]) {
         std::snprintf(objBuf, sizeof objBuf,
-                      "Осмотрите этаж · Ищите ящики, терминал и жильцов [%s]",
-                      hctx.keyInteract);
+                      "Изучите сектор · проверьте ящики, терминал и поговорите с жильцами");
     }
     hctx.activeObjective = objBuf;
 
@@ -283,10 +531,10 @@ void draw_playing_hud(const GameUiDispatchCtx& ctx) {
                 ctx.focus.what == game::Focus::What::Entity
                     ? game::need_item_of(ctx.reg, ctx.focus.entity)
                     : game::kInvalidItem;
-            if (need != game::kInvalidItem)
-                std::snprintf(interactBuf, sizeof interactBuf, "[%s]  %s № %u",
+            if (need != game::kInvalidItem && game::item_valid(need))
+                std::snprintf(interactBuf, sizeof interactBuf, "[%s]  %s (нужен: %s)",
                               bind_key_name(ctx.binds, "interact"), what,
-                              static_cast<unsigned>(game::item_inst(need)));
+                              game::item_name(need));
             else
                 std::snprintf(interactBuf, sizeof interactBuf, "[%s]  %s",
                               bind_key_name(ctx.binds, "interact"), what);
@@ -363,6 +611,8 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
     policy.maxHp = static_cast<std::uint16_t>(
         std::max<int>(0, ctx.pool.max_hp(nrInv->id)));
     policy.maxPsi = game::body_max_psi(ctx.reg, ctx.player, ctx.simTick);
+    policy.keyInventory = bind_key_name(ctx.binds, "inventory");
+    policy.keyMenu = bind_key_name(ctx.binds, "menu");
 
     game::Container* boxC = nullptr;
     game::Corpse* corpseC = nullptr;
@@ -529,6 +779,7 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
         game::carry_capacity_g(game::body_quantity(
             ctx.reg, ctx.player, game::Quantity::Carry, ctx.simTick)),
         twoSided ? &side : nullptr);
+    shell_hotbar_slots() = ctx.invUi.hotbar;
 
     if (ctx.lootIsBarter && npcInv &&
         ctx.consoleCtx.dealVerb != game::DealVerb::None) {
@@ -630,11 +881,15 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
                 game::body_hand_node(ctx.reg, ctx.player,
                                      r.eqSlot == game::hand_slot(true) ? 1 : 0));
         }
-        if (!handBusy &&
+        const bool ok =
+            !handBusy &&
             (game::hand_accepts(r.eqSlot)
                  ? game::equip_hand(pinv, peq, r.slot,
                                     r.eqSlot == game::hand_slot(true))
-                 : game::equip_item(pinv, peq, r.slot)))
+                 : (r.eqSlot != game::EquipSlot::None
+                        ? game::equip_to(pinv, peq, r.slot, r.eqSlot)
+                        : game::equip_item(pinv, peq, r.slot)));
+        if (ok)
             game::sync_armour(ctx.reg, ctx.pool, ctx.player);
         break;
     }
@@ -649,9 +904,43 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
             const vec3 at = ctx.reg.get<const Transform>(ctx.player).pos;
             game::spawn_pickup(ctx.reg, ctx.activeLayer, at, s.item, 1,
                                s.charge);
-            if (--s.count == 0u) s = game::ItemSlot{};
+            if (--s.count == 0u) {
+                s = game::ItemSlot{};
+                for (std::int8_t& hb : ctx.invUi.hotbar)
+                    if (hb == static_cast<std::int8_t>(r.slot)) hb = -1;
+                shell_hotbar_slots() = ctx.invUi.hotbar;
+            }
+            game::equip_forget_stale(pinv, peq);
             game::sync_armour(ctx.reg, ctx.pool, ctx.player);
         }
+        break;
+    }
+    case InvUiRequest::Kind::DropStack: {
+        if (r.slot >= game::kInvSlots) break;
+        game::ItemSlot& s = pinv.slots[r.slot];
+        if (s.item != game::kInvalidItem && s.count > 0u) {
+            const vec3 at = ctx.reg.get<const Transform>(ctx.player).pos;
+            game::spawn_pickup(ctx.reg, ctx.activeLayer, at, s.item, s.count,
+                               s.charge);
+            s = game::ItemSlot{};
+            for (std::int8_t& hb : ctx.invUi.hotbar)
+                if (hb == static_cast<std::int8_t>(r.slot)) hb = -1;
+            shell_hotbar_slots() = ctx.invUi.hotbar;
+            game::equip_forget_stale(pinv, peq);
+            game::sync_armour(ctx.reg, ctx.pool, ctx.player);
+        }
+        break;
+    }
+    case InvUiRequest::Kind::MoveSlot: {
+        move_or_merge_inv_slot(pinv, peq, ctx.invUi.hotbar, r.slot, r.dstSlot);
+        shell_hotbar_slots() = ctx.invUi.hotbar;
+        game::sync_armour(ctx.reg, ctx.pool, ctx.player);
+        break;
+    }
+    case InvUiRequest::Kind::Sort: {
+        sort_and_merge_inventory(pinv, peq, ctx.invUi.hotbar, ctx.invUi.sel, r.sortMode);
+        shell_hotbar_slots() = ctx.invUi.hotbar;
+        game::sync_armour(ctx.reg, ctx.pool, ctx.player);
         break;
     }
     case InvUiRequest::Kind::Repair:
@@ -763,11 +1052,19 @@ void draw_craft_modal(GameUiDispatchCtx& ctx) {
                 const float winH = std::clamp(
                     vp->WorkSize.y * 0.88f, std::min(400.0f, maxH),
                     std::min(840.0f, maxH));
+                static float s_termVpW = 0.0f;
+                static float s_termVpH = 0.0f;
+                const bool termVpChanged =
+                    std::abs(vp->WorkSize.x - s_termVpW) > 1.0f ||
+                    std::abs(vp->WorkSize.y - s_termVpH) > 1.0f;
+                s_termVpW = vp->WorkSize.x;
+                s_termVpH = vp->WorkSize.y;
+                const ImGuiCond termCond = termVpChanged ? ImGuiCond_Always : ImGuiCond_Appearing;
                 ImGui::SetNextWindowPos(
                     ImVec2(vp->WorkPos.x + vp->WorkSize.x * 0.5f,
                            vp->WorkPos.y + vp->WorkSize.y * 0.5f),
-                    ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-                ImGui::SetNextWindowSize(ImVec2(winW, winH), ImGuiCond_Appearing);
+                    termCond, ImVec2(0.5f, 0.5f));
+                ImGui::SetNextWindowSize(ImVec2(winW, winH), termCond);
                 ImGui::SetNextWindowSizeConstraints(
                     ImVec2(std::min(280.0f, maxW), std::min(240.0f, maxH)),
                     ImVec2(maxW, maxH));
@@ -777,7 +1074,8 @@ void draw_craft_modal(GameUiDispatchCtx& ctx) {
                          ? (ImGuiWindowFlags_NoScrollbar |
                             ImGuiWindowFlags_NoScrollWithMouse)
                          : ImGuiWindowFlags_None);
-                if (ImGui::Begin("ТЕРМИНАЛ // ХРУЩНЕТ И СБОРКА", &craftOpen,
+                // Единое окно терминала с уникальным ID ###terminal_win (без коллизии с craft_ui)
+                if (ImGui::Begin("ТЕРМИНАЛ // ХРУЩНЕТ И СБОРКА###terminal_win", &craftOpen,
                                  tflags)) {
                     if (ImGui::Button(ctx.terminalTab == 1 ? "[ ХРУЩНЕТ ]"
                                                            : "  ХРУЩНЕТ  "))
@@ -790,23 +1088,21 @@ void draw_craft_modal(GameUiDispatchCtx& ctx) {
                     if (ctx.terminalTab == 1) {
                         const BloknetLiveSnap bsnap = make_bloknet_snap(ctx);
                         draw_bloknet_panel(ctx.bloknetUi, bsnap);
-                        if (!ImGui::IsAnyItemActive() &&
-                            ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
-                            craftOpen = false;
-                        }
+                    } else {
+                        const game::Equipped* ceq =
+                            ctx.reg.try_get<const game::Equipped>(ctx.player);
+                        const CraftUiRequest crq = draw_crafting_panel_ui(
+                            ctx.crafting, ctx.pool.inventory(nrk->id), ceq, bench);
+                        if (crq.kind != CraftUiRequest::Kind::None &&
+                            ctx.pendingCraftReq.kind == CraftUiRequest::Kind::None)
+                            ctx.pendingCraftReq = crq;
+                    }
+                    if (!ImGui::IsAnyItemActive() &&
+                        ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+                        craftOpen = false;
                     }
                 }
                 ImGui::End();
-                if (craftOpen && ctx.terminalTab == 0) {
-                    const game::Equipped* ceq =
-                        ctx.reg.try_get<const game::Equipped>(ctx.player);
-                    const CraftUiRequest crq = draw_crafting_window_ui(
-                        &craftOpen, ctx.crafting, ctx.pool.inventory(nrk->id),
-                        ceq, bench);
-                    if (crq.kind != CraftUiRequest::Kind::None &&
-                        ctx.pendingCraftReq.kind == CraftUiRequest::Kind::None)
-                        ctx.pendingCraftReq = crq;
-                }
             } else {
                 const game::Equipped* ceq =
                     ctx.reg.try_get<const game::Equipped>(ctx.player);
@@ -861,6 +1157,81 @@ void draw_journal_modal(GameUiDispatchCtx& ctx) {
     }
 }
 
+struct FloorRaidDossier {
+    const char* hazard;
+    const char* loadout;
+    const char* stations;
+    bool needsMask;
+};
+
+FloorRaidDossier floor_raid_dossier(game::FloorKind kind) {
+    switch (kind) {
+        case game::FloorKind::Padic:
+            return {"Тесные пролёты, бытовые стычки и засады в тамбурах.",
+                    "Ближний бой / дробовик, фонарь.",
+                    "Жилые ячейки, схроны, кладовые.", false};
+        case game::FloorKind::Blame:
+            return {"БЕЗДНА и открытые обрывы — падение смертельно; стрелки на мостах.",
+                    "Дальний бой, лёгкий груз (без перегруза!).",
+                    "Высотные переходы, релейные будки, тайники.", false};
+        case game::FloorKind::Khrushi:
+            return {"Плотное население, уличный криминал, обесточки и протечки.",
+                    "Базовый комплект, наличные рубли, лом.",
+                    "Терминал Хрущнета, Верстак, Медпост, Касса.", false};
+        case game::FloorKind::Boiler:
+            return {"МЕТАН под сводами (взрывается от огня!), открытые топки, угар.",
+                    "Противогаз ИП-4, огнестойкость; не стрелять в газе!",
+                    "Токарка / слесарные верстаки, котлы, щитки.", true};
+        case game::FloorKind::Collector:
+            return {"КИСЛОТНЫЕ КАНАЛЫ, едкий пар и затопленные коллекторные шлюзы.",
+                    "Противогаз ИП-4, химброня ликвидатора, запас бинтов.",
+                    "Дренажные шлюзы, насосные, химсхроны.", true};
+        case game::FloorKind::Archive:
+            return {"Тьма, горючие стеллажи с перфолентой, ПСИ-шум и криоутечки.",
+                    "Фонарь ФОС, ПСИ-стабилизатор, аккуратность с огнём.",
+                    "Терминал Хрущнета, машзал ЭВМ, редкие чертежи.", false};
+        case game::FloorKind::Depot:
+            return {"Глубокие смотровые канавы, стаи в темноте, мазут и решётки.",
+                    "Фонарь, дробовик/автомат, лом для вскрытия.",
+                    "Токарка / Ремзона, грузовые контейнеры, ЗИП.", false};
+        case game::FloorKind::Hydroponics:
+            return {"СПОРЫ ПЛЕСЕНИ (режут шаг и сбивают прицел!), ядовитая влага.",
+                    "Противогаз ИП-4, ингалятор от спор, мачете/лом.",
+                    "Лаборатория, фито-боксы, биореактивы.", true};
+        case game::FloorKind::Conduit:
+            return {"СТЕКЛЯННЫЕ ГАЗОВЫЕ КАМЕРЫ, вертикальные шахты, высокое давление.",
+                    "Противогаз ИП-4, химзащита, плотный боекомплект.",
+                    "Магистральные узлы, щитки, спецсхроны.", true};
+        case game::FloorKind::Infirmary:
+            return {"Заражённые палаты, утечки дезгаза, ПСИ-эхо закрытого изолятора.",
+                    "Противогаз ИП-4, аптечки АИ-2, ПСИ-препараты.",
+                    "Медпост, Лаборатория, шкафы медикаментов.", true};
+        case game::FloorKind::Substation:
+            return {"Высоковольтные шины, электродуги, обесточенные гермы во тьме.",
+                    "Фонарь ФОС, диэлектрика/химкостюм, болторез.",
+                    "Электрощитки, Ремонтный стенд, редкие платы.", false};
+        case game::FloorKind::Bazaar:
+            return {"Вооружённые торговцы — кража поднимет на уши весь сектор.",
+                    "Наличные рубли, обменный хабар, свободный вес.",
+                    "Торговые ряды, Терминал, Касса, Верстак.", false};
+        case game::FloorKind::Slaughterhouse:
+            return {"КРОВЬ + КИСЛОТА = ХЛОР! Тяжёлые твари и скользкие желоба.",
+                    "Противогаз ИП-4, тяжёлая броня, мощный ствол, бинты.",
+                    "Разделочные цеха, биообразцы, сейфы убойного.", true};
+        case game::FloorKind::Metro:
+            return {"Длинные тёмные тоннели, обвалы и плотные засады на путях.",
+                    "Фонарь, дальнобойное оружие, запас воды и пайка.",
+                    "Тоннельные депо, блокпосты, армейские ящики.", false};
+        case game::FloorKind::Reactor:
+            return {"ЧЕРЕНКОВСКАЯ ЗОНА РБМК: смертельный фон, ПСИ-резонанс, сбои герм.",
+                    "Полная химзащита + ИП-4, ПСИ-стабилизаторы, Дары Шва.",
+                    "Реакторный зал, Спецлаборатория, сейф БЩУ.", true};
+        case game::FloorKind::Count:
+            break;
+    }
+    return {"Неизвестный сектор стояка.", "Базовое снаряжение и фонарь.", "Нет данных ЭВМ-86.", false};
+}
+
 void draw_elevator_modal(GameUiDispatchCtx& ctx) {
     if (ctx.shell.window != UiWindow::Elevator || !ctx.reg.valid(ctx.player))
         return;
@@ -869,22 +1240,41 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
     const int ecy = wrap_macro(static_cast<int>(et.pos.y / kCellSize));
     const int shaft = game::fast_hub_near(ecx, ecy);
     const ImGuiViewport* vp = ImGui::GetMainViewport();
-    const float maxElevW = std::max(280.0f, vp->WorkSize.x - 16.0f);
-    ImGui::SetNextWindowSize(ImVec2(std::min(440.0f, maxElevW), 0.0f),
-                             ImGuiCond_FirstUseEver);
+    const float maxElevW = std::max(300.0f, vp->WorkSize.x - 16.0f);
+    const float maxElevH = std::max(260.0f, vp->WorkSize.y - 16.0f);
+    const float winW = std::min(780.0f, maxElevW);
+    const float winH = std::min(560.0f, maxElevH);
+    ImGui::SetNextWindowPos(
+        ImVec2(vp->WorkPos.x + vp->WorkSize.x * 0.5f,
+               vp->WorkPos.y + vp->WorkSize.y * 0.5f),
+        ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(winW, winH), ImGuiCond_Appearing);
     ImGui::SetNextWindowSizeConstraints(
-        ImVec2(std::min(280.0f, maxElevW), 0.0f),
-        ImVec2(maxElevW, std::max(220.0f, vp->WorkSize.y - 16.0f)));
+        ImVec2(std::min(320.0f, maxElevW), std::min(260.0f, maxElevH)),
+        ImVec2(maxElevW, maxElevH));
+
+    static int s_previewFloor = game::kStartFloorNumber;
+    static int s_lastOpenedFloor = -9999;
+    if (s_lastOpenedFloor != ctx.currentFloor) {
+        s_lastOpenedFloor = ctx.currentFloor;
+        s_previewFloor = ctx.currentFloor;
+    }
+
     bool elevOpen = true;
-    if (ImGui::Begin("ЛИФТ", &elevOpen)) {
+    if (ImGui::Begin("ЭВМ-86 // ШАХТА И ПЛАНИРОВАНИЕ РЕЙДА###elev_win", &elevOpen,
+                     ImGuiWindowFlags_NoCollapse)) {
         if (shaft < 0) {
             ImGui::TextColored(crt::kDanger, "[ВНЕ КАБИНЫ ЛИФТА]");
             ImGui::TextWrapped(
-                "Встаньте в кабину лифта — 4 лифта на узлах 2x2 "
-                "(каждый второй узел решётки), одинаково на каждом этаже.");
+                "Встаньте внутрь лифтовой кабины — на каждом этаже работают "
+                "четыре шахты вертикальной связи.");
         } else {
-            ImGui::Text("ЛИФТ %d  |  ЭТАЖ %d: %s", shaft, ctx.currentFloor,
-                        floor_title_for_no(ctx.currentFloor));
+            if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
+            ImGui::TextColored(crt::kPhosphor, "ЛИФТ %d  |  ЭТАЖ %d: %s",
+                               shaft, ctx.currentFloor,
+                               floor_title_for_no(ctx.currentFloor));
+            if (gpu::imgui_font_heading()) ImGui::PopFont();
+
             const int cabin = game::fast_hub_at(ecx, ecy);
             if (cabin < 0)
                 ImGui::TextColored(
@@ -907,85 +1297,198 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
             }
             ImGui::Separator();
             if (ctx.refreshConsoleCtx) ctx.refreshConsoleCtx(ctx.cbUser);
-            const int dstDown =
-                game::next_labelled_floor(ctx.registry, ctx.currentFloor, -1);
-            const int dstUp =
-                game::next_labelled_floor(ctx.registry, ctx.currentFloor, +1);
-            char downLabel[128];
-            if (dstDown != ctx.currentFloor)
-                std::snprintf(downLabel, sizeof downLabel,
-                              "▼ ВНИЗ → Этаж %d: %s%s##dn", dstDown,
-                              floor_title_for_no(dstDown),
-                              floor_danger_suffix(dstDown));
-            else
-                std::snprintf(downLabel, sizeof downLabel,
-                              "▼ ВНИЗ (ниже этажей нет)##dn");
-            char upLabel[128];
-            if (dstUp != ctx.currentFloor)
-                std::snprintf(upLabel, sizeof upLabel,
-                              "▲ ВВЕРХ → Этаж %d: %s%s##up", dstUp,
-                              floor_title_for_no(dstUp),
-                              floor_danger_suffix(dstUp));
-            else
-                std::snprintf(upLabel, sizeof upLabel,
-                              "▲ ВВЕРХ (выше этажей нет)##up");
 
-            ImGui::BeginDisabled(cabin < 0 || !cabinPower ||
-                                 dstDown == ctx.currentFloor);
-            if (ImGui::Button(downLabel, ImVec2(-FLT_MIN, 0))) {
-                if (cabin >= 0 && dstDown != ctx.currentFloor &&
-                    ctx.startLiftRide &&
-                    ctx.startLiftRide(ctx.cbUser, dstDown, cabin, true)) {
-                    ctx.shell.close_window();
-                    if (ctx.shell.playing() && !ctx.showConsole)
-                        sync_mouse_capture(ctx, true);
-                }
-            }
-            ImGui::EndDisabled();
+            const ImVec2 avail = ImGui::GetContentRegionAvail();
+            const bool split = avail.x >= 560.0f;
+            const float leftW = split ? std::clamp(avail.x * 0.46f, 250.0f, 340.0f) : 0.0f;
+            const float leftH = split ? 0.0f : std::clamp(avail.y * 0.48f, 150.0f, 260.0f);
 
-            ImGui::BeginDisabled(cabin < 0 || !cabinPower ||
-                                 dstUp == ctx.currentFloor);
-            if (ImGui::Button(upLabel, ImVec2(-FLT_MIN, 0))) {
-                if (cabin >= 0 && dstUp != ctx.currentFloor &&
-                    ctx.startLiftRide &&
-                    ctx.startLiftRide(ctx.cbUser, dstUp, cabin, true)) {
-                    ctx.shell.close_window();
-                    if (ctx.shell.playing() && !ctx.showConsole)
-                        sync_mouse_capture(ctx, true);
-                }
-            }
-            ImGui::EndDisabled();
+            if (ImGui::BeginChild("##elev_routes", ImVec2(leftW, leftH), true)) {
+                const int dstDown =
+                    game::next_labelled_floor(ctx.registry, ctx.currentFloor, -1);
+                const int dstUp =
+                    game::next_labelled_floor(ctx.registry, ctx.currentFloor, +1);
+                char downLabel[128];
+                if (dstDown != ctx.currentFloor)
+                    std::snprintf(downLabel, sizeof downLabel,
+                                  "▼ ВНИЗ → #%d %s##dn", dstDown,
+                                  floor_title_for_no(dstDown));
+                else
+                    std::snprintf(downLabel, sizeof downLabel,
+                                  "▼ ВНИЗ (конечная)##dn");
+                char upLabel[128];
+                if (dstUp != ctx.currentFloor)
+                    std::snprintf(upLabel, sizeof upLabel,
+                                  "▲ ВВЕРХ → #%d %s##up", dstUp,
+                                  floor_title_for_no(dstUp));
+                else
+                    std::snprintf(upLabel, sizeof upLabel,
+                                  "▲ ВВЕРХ (конечная)##up");
 
-            ImGui::Separator();
-            ImGui::TextUnformatted("БЫСТРЫЙ ПЕРЕХОД");
-            int offered = 0;
-            for (int f = game::kMinFloor; f <= game::kMaxFloor; ++f) {
-                if (f == ctx.currentFloor) continue;
-                if (!ctx.fastTravel.unlocked(f)) continue;
-                if (ctx.registry.module_at(f) == game::kInvalidModule) continue;
-                char row[128];
-                std::snprintf(row, sizeof row, "Этаж %d: %s%s##ft%d", f,
-                              floor_title_for_no(f), floor_danger_suffix(f), f);
-                if (ImGui::Button(row, ImVec2(-FLT_MIN, 0))) {
-                    int hub = -1;
-                    if (game::fast_travel_gate(ctx.fastTravel, ctx.registry,
-                                               ctx.currentFloor, f, ecx, ecy,
-                                               &hub) ==
-                        game::FastTravelGate::Ok) {
-                        ctx.fastTravel.unlock(ctx.currentFloor);
-                        if (ctx.startLiftRide &&
-                            ctx.startLiftRide(ctx.cbUser, f, hub, true)) {
-                            ctx.shell.close_window();
-                            if (ctx.shell.playing() && !ctx.showConsole)
-                                sync_mouse_capture(ctx, true);
-                        }
+                ImGui::BeginDisabled(cabin < 0 || !cabinPower ||
+                                     dstDown == ctx.currentFloor);
+                if (ImGui::Button(downLabel, ImVec2(-FLT_MIN, 0))) {
+                    if (cabin >= 0 && dstDown != ctx.currentFloor &&
+                        ctx.startLiftRide &&
+                        ctx.startLiftRide(ctx.cbUser, dstDown, cabin, true)) {
+                        ctx.shell.close_window();
+                        if (ctx.shell.playing() && !ctx.showConsole)
+                            sync_mouse_capture(ctx, true);
                     }
                 }
-                ++offered;
+                if (dstDown != ctx.currentFloor && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                    s_previewFloor = dstDown;
+                ImGui::EndDisabled();
+
+                ImGui::BeginDisabled(cabin < 0 || !cabinPower ||
+                                     dstUp == ctx.currentFloor);
+                if (ImGui::Button(upLabel, ImVec2(-FLT_MIN, 0))) {
+                    if (cabin >= 0 && dstUp != ctx.currentFloor &&
+                        ctx.startLiftRide &&
+                        ctx.startLiftRide(ctx.cbUser, dstUp, cabin, true)) {
+                        ctx.shell.close_window();
+                        if (ctx.shell.playing() && !ctx.showConsole)
+                            sync_mouse_capture(ctx, true);
+                    }
+                }
+                if (dstUp != ctx.currentFloor && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                    s_previewFloor = dstUp;
+                ImGui::EndDisabled();
+
+                ImGui::Separator();
+                ImGui::TextColored(crt::kAmber, "СЕКТОРА СТОЯКА (наведите для досье)");
+                std::array<int, game::kFloorClaimCount> sortedFloors{};
+                for (std::size_t i = 0; i < game::kFloorClaimCount; ++i)
+                    sortedFloors[i] = game::kFloorClaims[i].number;
+                std::sort(sortedFloors.begin(), sortedFloors.end(), std::greater<int>());
+
+                for (int f : sortedFloors) {
+                    if (ctx.registry.module_at(f) == game::kInvalidModule) continue;
+                    const bool isHere = (f == ctx.currentFloor);
+                    const bool unlocked = isHere || ctx.fastTravel.unlocked(f);
+                    const game::FloorSpec* fsp = spec_for_floor(f);
+                    const bool highRisk = fsp && (fsp->hostility >= 0.65f || fsp->kind == game::FloorKind::Blame);
+                    char row[128];
+                    std::snprintf(row, sizeof row, "%s #%d  %s##ft%d",
+                                  isHere ? "[ЗДЕСЬ]" : (unlocked ? "[ВЫЗОВ]" : "[ЗАКРЫТ]"),
+                                  f, floor_title_for_no(f), f);
+                    const bool canJump = !isHere && unlocked && cabin >= 0 && cabinPower;
+                    ImGui::PushStyleColor(
+                        ImGuiCol_Text,
+                        isHere     ? crt::kAmber
+                        : unlocked ? (highRisk ? crt::kDanger : crt::kPhosphor)
+                                   : crt::kMuted);
+                    ImGui::BeginDisabled(!canJump);
+                    if (ImGui::Button(row, ImVec2(-FLT_MIN, 0))) {
+                        int hub = -1;
+                        if (game::fast_travel_gate(ctx.fastTravel, ctx.registry,
+                                                   ctx.currentFloor, f, ecx, ecy,
+                                                   &hub) ==
+                            game::FastTravelGate::Ok) {
+                            ctx.fastTravel.unlock(ctx.currentFloor);
+                            if (ctx.startLiftRide &&
+                                ctx.startLiftRide(ctx.cbUser, f, hub, true)) {
+                                ctx.shell.close_window();
+                                if (ctx.shell.playing() && !ctx.showConsole)
+                                    sync_mouse_capture(ctx, true);
+                            }
+                        }
+                    }
+                    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                        s_previewFloor = f;
+                    ImGui::EndDisabled();
+                    ImGui::PopStyleColor();
+                }
             }
-            if (offered == 0)
-                ImGui::TextWrapped(
-                    "Быстрый вызов откроется после посещения других лифтовых узлов");
+            ImGui::EndChild();
+
+            if (split) ImGui::SameLine();
+
+            if (ImGui::BeginChild("##elev_dossier", ImVec2(0.0f, 0.0f), true)) {
+                const game::FloorSpec* dsp = spec_for_floor(s_previewFloor);
+                const game::FloorKind dk = dsp ? dsp->kind : game::FloorKind::Khrushi;
+                const FloorRaidDossier dos = floor_raid_dossier(dk);
+                const bool isHere = (s_previewFloor == ctx.currentFloor);
+                const bool unlocked = isHere || ctx.fastTravel.unlocked(s_previewFloor);
+
+                ImGui::PushTextWrapPos(0.0f);
+                if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
+                ImGui::TextColored(crt::kAmber, "ПАСПОРТ ЭВМ-86 // #%d %s",
+                                   s_previewFloor, floor_title_for_no(s_previewFloor));
+                if (gpu::imgui_font_heading()) ImGui::PopFont();
+
+                const float host = dsp ? dsp->hostility : 0.2f;
+                const char* threatLvl =
+                    (dk == game::FloorKind::Reactor || dk == game::FloorKind::Slaughterhouse || host >= 0.75f)
+                        ? "СМЕРТЕЛЬНЫЙ"
+                        : (dk == game::FloorKind::Blame || host >= 0.55f)
+                              ? "ВЫСОКИЙ"
+                              : (host >= 0.32f ? "СРЕДНИЙ" : "УМЕРЕННЫЙ");
+                const ImVec4 threatCol =
+                    (host >= 0.65f || dk == game::FloorKind::Blame || dk == game::FloorKind::Reactor)
+                        ? crt::kDanger
+                        : (host >= 0.32f ? crt::kAmber : crt::kPhosphor);
+
+                ImGui::TextColored(threatCol, "УРОВЕНЬ УГРОЗЫ: %s", threatLvl);
+                ImGui::TextColored(
+                    isHere     ? crt::kAmber
+                    : unlocked ? crt::kPhosphor
+                               : crt::kMuted,
+                    "РАЗВЕДКА: %s",
+                    isHere     ? "ТЕКУЩИЙ СЕКТОР"
+                    : unlocked ? "РАЗВЕДАН (быстрый вызов открыт)"
+                               : "НЕ РАЗВЕДАН (доберитесь по шахте ВВЕРХ/ВНИЗ)");
+                ImGui::Separator();
+
+                ImGui::TextColored(crt::kDanger, "ГЛАВНАЯ УГРОЗА СРЕДЫ:");
+                ImGui::TextColored(crt::kText, "  %s", dos.hazard);
+                ImGui::Spacing();
+
+                ImGui::TextColored(crt::kPhosphor, "РЕКОМЕНДАЦИЯ СНАРЯГИ:");
+                ImGui::TextColored(crt::kText, "  %s", dos.loadout);
+                ImGui::Spacing();
+
+                ImGui::TextColored(crt::kAmber, "СТАНКИ И УЗЛЫ СЕКТОРА:");
+                ImGui::TextColored(crt::kText, "  %s", dos.stations);
+                ImGui::Spacing();
+                ImGui::Separator();
+
+                ImGui::TextColored(crt::kPhosphorDim, "ГОТОВНОСТЬ НОСИТЕЛЯ:");
+                const auto* nrE = ctx.reg.try_get<const game::NpcRef>(ctx.player);
+                const auto* eqE = ctx.reg.try_get<const game::Equipped>(ctx.player);
+                if (nrE && ctx.pool.valid(nrE->id) && eqE) {
+                    const game::Inventory& einv = ctx.pool.inventory(nrE->id);
+                    const game::ItemId headIt = game::equipped_item(
+                        einv, *eqE, game::role_slot(game::FormRole::Head));
+                    const game::ItemId torsoIt = game::equipped_item(
+                        einv, *eqE, game::kTorsoSlot);
+                    const game::ItemId rootIt = game::equipped_item(
+                        einv, *eqE, game::role_slot(game::FormRole::Root));
+                    if (game::item_valid(headIt)) {
+                        ImGui::TextColored(crt::kPhosphor, "  + Голова: %s",
+                                           game::item_name(headIt));
+                    } else if (dos.needsMask) {
+                        ImGui::TextColored(crt::kDanger,
+                                           "  ! Голова открыта — высок риск газа/спор!");
+                    } else {
+                        ImGui::TextColored(crt::kPhosphorDim, "  - Голова: без защиты");
+                    }
+                    if (game::item_valid(torsoIt)) {
+                        ImGui::TextColored(crt::kPhosphor, "  + Броня: %s",
+                                           game::item_name(torsoIt));
+                    } else {
+                        ImGui::TextColored(host >= 0.45f ? crt::kAmber : crt::kPhosphorDim,
+                                           "  - Броня: гражданская одежда");
+                    }
+                    if (game::item_valid(rootIt)) {
+                        ImGui::TextColored(ImVec4(0.84f, 0.56f, 1.0f, 1.0f),
+                                           "  + Пояс (Дар Шва): %s",
+                                           game::item_name(rootIt));
+                    }
+                }
+                ImGui::PopTextWrapPos();
+            }
+            ImGui::EndChild();
         }
     }
     ImGui::End();
@@ -1102,8 +1605,14 @@ void draw_screens(GameUiDispatchCtx& ctx) {
     }
 
     static int pendingOverwriteSlot = 0;
+    static int pendingDeleteSlot = 0;
+    static bool pendingPauseLoad = false;
     if (ctx.shell.screen != AppScreen::Menu || ctx.shell.menuPage != 2)
         pendingOverwriteSlot = 0;
+    if (ctx.shell.screen != AppScreen::Menu || ctx.shell.menuPage != 1)
+        pendingDeleteSlot = 0;
+    if (ctx.shell.screen != AppScreen::Pause || ctx.shell.menuPage != 0)
+        pendingPauseLoad = false;
 
     if (ctx.shell.screen == AppScreen::Menu) {
         ImGuiIO& io = ImGui::GetIO();
@@ -1125,6 +1634,10 @@ void draw_screens(GameUiDispatchCtx& ctx) {
                          ImGuiWindowFlags_NoSavedSettings);
         const ImVec2 btn(std::min(240.0f, std::max(180.0f, io.DisplaySize.x - 48.0f)), 0.0f);
         if (ctx.shell.menuPage == 0) {
+            if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
+            ImGui::TextColored(crt::kPhosphor, "ЭВМ-86 // ДОПУСК");
+            if (gpu::imgui_font_heading()) ImGui::PopFont();
+            ImGui::TextColored(crt::kPhosphorDim, "ТЕРМИНАЛ ГИГАХРУЩА");
             ImGui::Separator();
             int continueSlot = slot_occupied(ctx.saveSlot) ? ctx.saveSlot : 0;
             if (continueSlot == 0) {
@@ -1157,26 +1670,61 @@ void draw_screens(GameUiDispatchCtx& ctx) {
             ImGui::Spacing();
             if (ImGui::Button("Выход", btn)) ctx.running = false;
         } else if (ctx.shell.menuPage == 1) {
-            ImGui::TextUnformatted("Загрузить");
+            if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
+            ImGui::TextColored(crt::kPhosphor, "ЗАГРУЗИТЬ");
+            if (gpu::imgui_font_heading()) ImGui::PopFont();
             ImGui::Separator();
-            bool any = false;
-            for (int s = 1; s <= kMaxSaveSlots; ++s) {
-                if (!slot_occupied(s)) continue;
-                any = true;
-                char label[32];
-                std::snprintf(label, sizeof label, "Слот %d", s);
-                if (ImGui::Button(label, btn)) {
-                    ctx.saveSlot = s;
-                    ctx.loadWanted = true;
+            if (pendingDeleteSlot > 0) {
+                ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 280.0f);
+                ImGui::TextColored(
+                    crt::kDanger,
+                    "Удалить Слот %d навсегда? Это действие нельзя отменить.",
+                    pendingDeleteSlot);
+                ImGui::PopTextWrapPos();
+                ImGui::Spacing();
+                if (ImGui::Button("Отмена", btn)) {
+                    pendingDeleteSlot = 0;
                 }
+                ImGui::PushStyleColor(ImGuiCol_Text, crt::kDanger);
+                if (ImGui::Button("Да, удалить слот", btn)) {
+                    std::error_code ec;
+                    std::filesystem::remove_all(
+                        fs_path_from_utf8(app_paths().slot_dir(pendingDeleteSlot)), ec);
+                    pendingDeleteSlot = 0;
+                }
+                ImGui::PopStyleColor();
+            } else {
+                bool any = false;
+                for (int s = 1; s <= kMaxSaveSlots; ++s) {
+                    if (!slot_occupied(s)) continue;
+                    any = true;
+                    char meta[32] = {};
+                    format_slot_meta(s, meta, sizeof meta);
+                    char label[64];
+                    std::snprintf(label, sizeof label, "Слот %d%s##load_%d", s, meta, s);
+                    if (ImGui::Button(label, ImVec2(std::max(140.0f, btn.x - 56.0f), 0.0f))) {
+                        ctx.saveSlot = s;
+                        ctx.loadWanted = true;
+                    }
+                    ImGui::SameLine();
+                    char delLbl[24];
+                    std::snprintf(delLbl, sizeof delLbl, "×##del_%d", s);
+                    ImGui::PushStyleColor(ImGuiCol_Text, crt::kDanger);
+                    if (ImGui::Button(delLbl, ImVec2(44.0f, 0.0f))) {
+                        pendingDeleteSlot = s;
+                    }
+                    ImGui::PopStyleColor();
+                }
+                if (!any) ImGui::TextUnformatted("(сохранений пока нет)");
+                if (ctx.saveLine && ctx.saveLine[0])
+                    ImGui::TextColored(crt::kDanger, "%s", ctx.saveLine);
+                ImGui::Spacing();
+                if (ImGui::Button("Назад", btn)) ctx.shell.menuPage = 0;
             }
-            if (!any) ImGui::TextUnformatted("(сейвов пока нет)");
-            if (ctx.saveLine && ctx.saveLine[0])
-                ImGui::TextColored(crt::kDanger, "%s", ctx.saveLine);
-            ImGui::Spacing();
-            if (ImGui::Button("Назад", btn)) ctx.shell.menuPage = 0;
         } else if (ctx.shell.menuPage == 2) {
-            ImGui::TextUnformatted("Новая игра — выбери слот");
+            if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
+            ImGui::TextColored(crt::kPhosphor, "НОВАЯ ВАХТА // СЛОТ");
+            if (gpu::imgui_font_heading()) ImGui::PopFont();
             ImGui::Separator();
             if (pendingOverwriteSlot > 0) {
                 ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 280.0f);
@@ -1220,7 +1768,9 @@ void draw_screens(GameUiDispatchCtx& ctx) {
                 if (ImGui::Button("Назад", btn)) ctx.shell.menuPage = 0;
             }
         } else {
-            ImGui::TextUnformatted("НАСТРОЙКИ");
+            if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
+            ImGui::TextColored(crt::kPhosphor, "ЭВМ-86 // НАСТРОЙКИ");
+            if (gpu::imgui_font_heading()) ImGui::PopFont();
             ImGui::Separator();
             if (ctx.drawSettingsPage) ctx.drawSettingsPage(ctx.cbUser);
             ImGui::Spacing();
@@ -1311,35 +1861,52 @@ void draw_screens(GameUiDispatchCtx& ctx) {
                          ImGuiWindowFlags_NoSavedSettings);
         const ImVec2 btn(std::min(220.0f, std::max(180.0f, io.DisplaySize.x - 48.0f)), 0.0f);
         if (ctx.shell.menuPage == 0) {
-            ImGui::TextUnformatted("ПАУЗА");
+            if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
+            ImGui::TextColored(crt::kPhosphor, "ЭВМ-86 // ПАУЗА");
+            if (gpu::imgui_font_heading()) ImGui::PopFont();
+            ImGui::TextColored(crt::kPhosphorDim, "ЭТАЖ %d: %s",
+                               ctx.currentFloor, floor_title_for_no(ctx.currentFloor));
             ImGui::Separator();
-            struct MenuItem {
-                const char* label;
-                const char* command;
-            };
-            static constexpr MenuItem kItems[] = {
-                {"Продолжить", "menu"},
-                {"Сохранить", "save"},
-                {"Загрузить", "load"},
-            };
             if (ctx.refreshConsoleCtx) ctx.refreshConsoleCtx(ctx.cbUser);
-            for (const MenuItem& item : kItems)
-                if (ImGui::Button(item.label, btn))
-                    exec_console_cmd(ctx, item.command);
-            if (ImGui::Button("Управление", btn)) {
-                ctx.shell.menuPage = 3;
-                ctx.shell.settingsTab = "controls";
+            if (pendingPauseLoad) {
+                ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 260.0f);
+                ImGui::TextColored(
+                    crt::kAmber,
+                    "Загрузить последнее сохранение (Слот %d)? Несохранённый прогресс будет потерян.",
+                    ctx.saveSlot);
+                ImGui::PopTextWrapPos();
+                ImGui::Spacing();
+                if (ImGui::Button("Отмена", btn)) pendingPauseLoad = false;
+                ImGui::PushStyleColor(ImGuiCol_Text, crt::kAmber);
+                if (ImGui::Button("Да, загрузить", btn)) {
+                    pendingPauseLoad = false;
+                    exec_console_cmd(ctx, "load");
+                }
+                ImGui::PopStyleColor();
+            } else {
+                if (ImGui::Button("Продолжить", btn))
+                    exec_console_cmd(ctx, "menu");
+                if (ImGui::Button("Сохранить", btn))
+                    exec_console_cmd(ctx, "save");
+                if (ImGui::Button("Загрузить", btn))
+                    pendingPauseLoad = true;
+                if (ImGui::Button("Управление", btn)) {
+                    ctx.shell.menuPage = 3;
+                    ctx.shell.settingsTab = "controls";
+                }
+                if (ImGui::Button("Настройки", btn)) {
+                    ctx.shell.menuPage = 3;
+                    ctx.shell.settingsTab = nullptr;
+                }
+                ImGui::Spacing();
+                if (ImGui::Button("В главное меню", btn))
+                    ctx.pauseMenuReturnWanted = true;
+                if (ImGui::Button("Выйти", btn)) exec_console_cmd(ctx, "quit");
             }
-            if (ImGui::Button("Настройки", btn)) {
-                ctx.shell.menuPage = 3;
-                ctx.shell.settingsTab = nullptr;
-            }
-            ImGui::Spacing();
-            if (ImGui::Button("В главное меню", btn))
-                ctx.pauseMenuReturnWanted = true;
-            if (ImGui::Button("Выйти", btn)) exec_console_cmd(ctx, "quit");
         } else {
-            ImGui::TextUnformatted("НАСТРОЙКИ");
+            if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
+            ImGui::TextColored(crt::kPhosphor, "ЭВМ-86 // НАСТРОЙКИ");
+            if (gpu::imgui_font_heading()) ImGui::PopFont();
             ImGui::Separator();
             if (ctx.drawSettingsPage) ctx.drawSettingsPage(ctx.cbUser);
             ImGui::Spacing();
@@ -1407,8 +1974,10 @@ void draw_loading_frame(gpu::VulkanRenderer& renderer, gpu::ImGuiLayer& hud,
                          ImGuiWindowFlags_NoSavedSettings |
                          ImGuiWindowFlags_NoInputs);
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + barW);
+        if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
         ImGui::TextColored(crt::kPhosphor,
                            "ГИГАХРУЩ 2 // ПОГРУЖЕНИЕ В СЕКТОР");
+        if (gpu::imgui_font_heading()) ImGui::PopFont();
         ImGui::Separator();
         const char* shownStatus =
             (statusText && std::strstr(statusText, "СБРОС СЕКТОРА") != nullptr)

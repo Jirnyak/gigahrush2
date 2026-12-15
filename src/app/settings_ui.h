@@ -42,7 +42,27 @@ struct UiConfig {
     bool hasVolMaster = false;
     bool hasVolSfx = false;
     bool hasVolAmbient = false;
+
+    // Расширенные ПК/Deck/Доступность/Шейдер настройки (дефолты обратно совместимы с main.cpp)
+    float mouseSensitivity = 0.0025f;
+    bool invertY = false;
+    float uiScale = 1.0f;
+    float gammaLift = 0.0f;
+    bool safeNoFlicker = false;
+    bool crtScanlines = true;
+    float crtGrain = 0.014f;
+    float crtAberration = crt::CrtConfigLimits::kChromaticAberrationDef;
+    bool crtVignetteEnabled = true;
+    int colorblindMode = 0;
+    int fpsCap = 0;
+    bool pauseOnFocusLost = true;
+    float gamepadDeadzone = 0.15f;
+    float gamepadSensitivity = 1.0f;
+    bool hasExtended = false;
 };
+
+const UiConfig& ui_runtime_config() noexcept;
+UiConfig& ui_runtime_config_mut() noexcept;
 
 struct SettingsCtx {
     game::KeybindTable* binds = nullptr;

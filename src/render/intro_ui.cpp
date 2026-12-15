@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdio>
 
 #include <imgui.h>
 
@@ -45,8 +47,8 @@ constexpr Glyph kTitle[] = {gGe, gII, gGe, gA, gHa, gEr, gU, gShcha, gSpace, g2}
 constexpr float kStep = 1.0f / 60.0f;  // фиксированный шаг: лента индексируется им
 constexpr int kScatterSteps = 165;     // длина ленты разбегания
 constexpr int kSuper = 2;              // клеток на один пиксель шрифта 5x7
-constexpr float kRewindLead = 0.45f;   // пауза: успеть увидеть хаос как хаос
-constexpr float kRewindRate = 0.85f;   // кадров ленты за шаг отмотки
+constexpr float kRewindLead = 0.35f;   // пауза: успеть увидеть хаос как хаос
+constexpr float kRewindRate = 0.95f;   // кадров ленты за шаг отмотки
 constexpr float kFriction = 0.988f;    // множитель скорости за кадр (60 Гц)
 constexpr float kFlySpeed = 850.0f;    // выше — тяга домой выключена (снаряд)
 constexpr float kSpringK = 26.0f;
@@ -99,6 +101,255 @@ void layout_word(const Glyph* word, int n, float cellPx, float originX,
                             originX + ((i * 6 + col) * kSuper + sx) * cellPx,
                             originY + (row * kSuper + sy) * cellPx));
             }
+    }
+}
+
+std::size_t utf8_codepoint_count(const char* s) {
+    if (!s) return 0;
+    std::size_t n = 0;
+    for (const unsigned char* p = reinterpret_cast<const unsigned char*>(s);
+         *p != 0u; ++p) {
+        if ((*p & 0xC0u) != 0x80u) ++n;
+    }
+    return n;
+}
+
+std::size_t utf8_prefix_bytes(const char* s, std::size_t maxCodepoints) {
+    if (!s || maxCodepoints == 0) return 0;
+    std::size_t cp = 0;
+    const unsigned char* p = reinterpret_cast<const unsigned char*>(s);
+    while (*p != 0u) {
+        if ((*p & 0xC0u) != 0x80u) {
+            if (cp == maxCodepoints) break;
+            ++cp;
+        }
+        ++p;
+    }
+    return static_cast<std::size_t>(
+        p - reinterpret_cast<const unsigned char*>(s));
+}
+
+ImU32 with_alpha(ImU32 col, std::uint8_t a) {
+    return (col & ~(static_cast<ImU32>(0xFFu) << IM_COL32_A_SHIFT)) |
+           (static_cast<ImU32>(a) << IM_COL32_A_SHIFT);
+}
+
+void draw_crt_frame_and_scan(ImDrawList* dl, float w, float h, float clockSec,
+                             bool titleMode) {
+    const float pad = std::clamp(std::min(w, h) * 0.022f, 10.0f, 22.0f);
+    const float corner = std::clamp(std::min(w, h) * 0.035f, 14.0f, 28.0f);
+    const ImU32 frameCol = with_alpha(crt::kCellEdgeU32, titleMode ? 175u : 225u);
+    const ImU32 accentCol = with_alpha(crt::kPhosphorDimU32, titleMode ? 150u : 215u);
+
+    // Тонкие сканлайны и медленная бегущая полоса развёртки ЭЛТ
+    const float scanStep = h >= 900.0f ? 4.0f : 3.0f;
+    const ImU32 scanCol = IM_COL32(0, 0, 0, titleMode ? 18 : 24);
+    for (float y = 0.0f; y < h; y += scanStep) {
+        dl->AddLine(ImVec2(0.0f, y), ImVec2(w, y), scanCol, 1.0f);
+    }
+    const float beamY = std::fmod(clockSec * 0.16f, 1.0f) * h;
+    const float beamH = std::clamp(h * 0.08f, 32.0f, 76.0f);
+    dl->AddRectFilledMultiColor(
+        ImVec2(0.0f, beamY - beamH), ImVec2(w, beamY),
+        IM_COL32(40, 140, 52, 0), IM_COL32(40, 140, 52, 0),
+        IM_COL32(60, 195, 72, titleMode ? 12 : 20),
+        IM_COL32(60, 195, 72, titleMode ? 12 : 20));
+    dl->AddRectFilledMultiColor(
+        ImVec2(0.0f, beamY), ImVec2(w, beamY + beamH * 0.35f),
+        IM_COL32(60, 195, 72, titleMode ? 12 : 20),
+        IM_COL32(60, 195, 72, titleMode ? 12 : 20),
+        IM_COL32(40, 140, 52, 0), IM_COL32(40, 140, 52, 0));
+
+    // Внешняя контурная рамка и угловые засечки ЭВМ-86
+    dl->AddRect(ImVec2(pad, pad), ImVec2(w - pad, h - pad), frameCol, 0.0f, 0, 1.0f);
+    const float x0 = pad, y0 = pad, x1 = w - pad, y1 = h - pad;
+    dl->AddLine(ImVec2(x0, y0), ImVec2(x0 + corner, y0), accentCol, 2.0f);
+    dl->AddLine(ImVec2(x0, y0), ImVec2(x0, y0 + corner), accentCol, 2.0f);
+    dl->AddLine(ImVec2(x1, y0), ImVec2(x1 - corner, y0), accentCol, 2.0f);
+    dl->AddLine(ImVec2(x1, y0), ImVec2(x1, y0 + corner), accentCol, 2.0f);
+    dl->AddLine(ImVec2(x0, y1), ImVec2(x0 + corner, y1), accentCol, 2.0f);
+    dl->AddLine(ImVec2(x0, y1), ImVec2(x0, y1 - corner), accentCol, 2.0f);
+    dl->AddLine(ImVec2(x1, y1), ImVec2(x1 - corner, y1), accentCol, 2.0f);
+    dl->AddLine(ImVec2(x1, y1), ImVec2(x1, y1 - corner), accentCol, 2.0f);
+
+    // Верхняя служебная строка терминала
+    const bool narrow = w < 640.0f;
+    const char* leftHdr =
+        titleMode
+            ? (narrow ? "ЭВМ-86 // ТЕРМИНАЛ ГИГАХРУЩА"
+                      : "ЭВМ-86 // ТЕРМИНАЛ ГИГАХРУЩА · ДОПУСК СМЕНЫ")
+            : (narrow ? "ЭВМ-86 // ГИГАХРУЩ-2 · СЕКТОР №6"
+                      : "ЭВМ-86 // ГОСКОМБЛОК · ГИГАХРУЩ-2 · УЗЕЛ СЕКТОРА №6");
+    const float hdrY = pad + 8.0f;
+    dl->AddText(ImVec2(pad + 14.0f, hdrY),
+                with_alpha(crt::kPhosphorU32, titleMode ? 185u : 230u), leftHdr);
+    if (!narrow) {
+        const float pulse = 0.5f + 0.5f * std::sin(clockSec * 5.2f);
+        const char* rightHdr = titleMode ? "ВЕРТИКАЛЬ #15 .. #-2"
+                                         : "КАНАЛ УСТОЙЧИВ · 50 ГЦ";
+        const ImVec2 rs = ImGui::CalcTextSize(rightHdr);
+        const float rx = w - pad - 14.0f - rs.x;
+        const float dotR = 3.5f;
+        const ImU32 dotCol =
+            with_alpha(crt::kPhosphorU32,
+                       static_cast<std::uint8_t>(110.0f + 145.0f * pulse));
+        dl->AddCircleFilled(ImVec2(rx - 12.0f, hdrY + rs.y * 0.5f), dotR, dotCol);
+        dl->AddText(ImVec2(rx, hdrY),
+                    with_alpha(crt::kPhosphorDimU32, titleMode ? 175u : 225u),
+                    rightHdr);
+    }
+    const float lineH = ImGui::GetTextLineHeight();
+    dl->AddLine(ImVec2(pad + 8.0f, hdrY + lineH + 6.0f),
+                ImVec2(w - pad - 8.0f, hdrY + lineH + 6.0f),
+                with_alpha(crt::kCellEdgeU32, 160u), 1.0f);
+}
+
+void draw_evm86_briefing(ImDrawList* dl, float w, float h, float phaseTime,
+                         float clockSec, bool assembled) {
+    const bool narrow = w < 680.0f;
+    const float boxW =
+        std::clamp(w * 0.72f, std::min(340.0f, std::max(220.0f, w - 24.0f)), 780.0f);
+    const float lineH = std::max(16.0f, ImGui::GetTextLineHeightWithSpacing());
+    const float boxH = std::clamp(lineH * 6.4f + 34.0f, 132.0f,
+                                  std::max(132.0f, h * 0.23f));
+    const float boxX = (w - boxW) * 0.5f;
+    // Оставляем нижний запас до y = 0.68 * h для подписи и подсказки экрана интро
+    const float maxBottom = h * 0.655f;
+    const float boxY = std::min(h * 0.435f, std::max(h * 0.36f, maxBottom - boxH));
+
+    const ImVec2 p0(boxX, boxY);
+    const ImVec2 p1(boxX + boxW, boxY + boxH);
+    dl->AddRectFilled(p0, p1, IM_COL32(4, 14, 6, 212));
+    dl->AddRect(p0, p1, crt::kCellEdgeU32, 0.0f, 0, 1.5f);
+    dl->AddRect(ImVec2(p0.x + 3.0f, p0.y + 3.0f),
+                ImVec2(p1.x - 3.0f, p1.y - 3.0f),
+                with_alpha(crt::kCellEdgeU32, 120u), 0.0f, 0, 1.0f);
+
+    const float barH = lineH + 6.0f;
+    dl->AddRectFilled(ImVec2(p0.x + 1.0f, p0.y + 1.0f),
+                      ImVec2(p1.x - 1.0f, p0.y + barH),
+                      IM_COL32(12, 34, 15, 220));
+    dl->AddLine(ImVec2(p0.x, p0.y + barH), ImVec2(p1.x, p0.y + barH),
+                crt::kCellEdgeU32, 1.0f);
+
+    const char* title = narrow ? "ВВОД В СМЕНУ // ЭВМ-86"
+                               : "ПРОТОКОЛ ВВОДА В СМЕНУ // БЛОК-ТЕРМИНАЛ ЭВМ-86";
+    dl->AddText(ImVec2(p0.x + 12.0f, p0.y + 4.0f), crt::kPhosphorU32, title);
+
+    // Индикатор прогресса инициализации секторов справа в шапке панели
+    const float bootFrac = std::clamp(phaseTime / 2.9f, 0.0f, 1.0f);
+    if (!narrow) {
+        const int pct = static_cast<int>(bootFrac * 100.0f + 0.5f);
+        char pctStr[32];
+        std::snprintf(pctStr, sizeof pctStr, "СЕКТОРЫ %3d%%", pct);
+        const ImVec2 ps = ImGui::CalcTextSize(pctStr);
+        dl->AddText(ImVec2(p1.x - 12.0f - ps.x, p0.y + 4.0f),
+                    bootFrac >= 1.0f ? crt::kPhosphorU32 : crt::kAmberU32,
+                    pctStr);
+    }
+
+    // Сегментная полоска загрузки прямо под шапкой
+    const float progY = p0.y + barH + 8.0f;
+    const float progX0 = p0.x + 12.0f;
+    const float progX1 = p1.x - 12.0f;
+    const float progW = std::max(40.0f, progX1 - progX0);
+    const int segs = narrow ? 18 : 32;
+    const float gap = 3.0f;
+    const float segW = std::max(2.0f, (progW - gap * static_cast<float>(segs - 1)) /
+                                          static_cast<float>(segs));
+    const int litSegs = static_cast<int>(bootFrac * static_cast<float>(segs) + 0.001f);
+    for (int i = 0; i < segs; ++i) {
+        const float sx0 = progX0 + static_cast<float>(i) * (segW + gap);
+        const ImU32 sc = i < litSegs ? with_alpha(crt::kPhosphorU32, 210u)
+                                     : IM_COL32(16, 42, 18, 150);
+        dl->AddRectFilled(ImVec2(sx0, progY), ImVec2(sx0 + segW, progY + 5.0f), sc);
+    }
+
+    struct BootLine {
+        float startSec;
+        float charsPerSec;
+        ImU32 tagCol;
+        const char* tag;
+        const char* fullText;
+        const char* compactText;
+    };
+    static constexpr BootLine kLines[] = {
+        {0.25f, 52.0f, crt::kPhosphorU32, "[OK] ",
+         "КОНТУР БАШНИ: ЭТАЖИ #6 (ХРУЩИ) .. #-2 (РЕАКТОР)",
+         "КОНТУР: ЭТАЖИ #6 .. #-2"},
+        {0.90f, 52.0f, crt::kPhosphorU32, "[OK] ",
+         "ГЕРМОЗАТВОРЫ И ЛИФТОВЫЕ ШАХТЫ ОПОРНОГО БЛОКА #6 ГОТОВЫ",
+         "ГЕРМОЗАТВОРЫ И ЛИФТЫ #6 ГОТОВЫ"},
+        {1.55f, 50.0f, crt::kAmberU32, "[!!] ",
+         "САМОСБОР: ПО СИРЕНЕ УКРОЙТЕСЬ ЗА ГЕРМОДВЕРЬЮ ИЛИ В ЛИФТЕ",
+         "САМОСБОР: ЗАДРАЙТЕ ГЕРМОДВЕРЬ!"},
+        {2.25f, 44.0f, crt::kPhosphorU32, "> ",
+         "ВАХТА ПРИНЯТА. БЕРЕГИТЕ ФИЛЬТРЫ, ПАТРОНЫ И СХРОН НА #6.",
+         "ВАХТА ПРИНЯТА. БЕРЕГИТЕ СХРОН."},
+    };
+
+    dl->PushClipRect(ImVec2(p0.x + 8.0f, progY + 10.0f),
+                     ImVec2(p1.x - 8.0f, p1.y - 6.0f), true);
+
+    float curY = progY + 14.0f;
+    const float textX = p0.x + 12.0f;
+    int activeIdx = -1;
+    for (int i = 0; i < 4; ++i) {
+        if (phaseTime >= kLines[i].startSec) activeIdx = i;
+    }
+
+    for (int i = 0; i < 4; ++i) {
+        const BootLine& bl = kLines[i];
+        if (phaseTime < bl.startSec) break;
+        const char* body = narrow ? bl.compactText : bl.fullText;
+        const std::size_t totalCp = utf8_codepoint_count(body);
+        const float dtLine = phaseTime - bl.startSec;
+        const std::size_t shownCp = std::min<std::size_t>(
+            totalCp, static_cast<std::size_t>(dtLine * bl.charsPerSec));
+        const std::size_t bytes = utf8_prefix_bytes(body, shownCp);
+
+        const ImVec2 tagSz = ImGui::CalcTextSize(bl.tag);
+        dl->AddText(ImVec2(textX, curY), bl.tagCol, bl.tag);
+        const ImU32 bodyCol =
+            (i == 2) ? crt::kAmberU32
+                     : (i == 3 ? crt::kPhosphorU32
+                               : IM_COL32(190, 245, 198, 240));
+        if (bytes > 0) {
+            dl->AddText(ImVec2(textX + tagSz.x, curY), bodyCol, body,
+                        body + bytes);
+        }
+
+        // Пульсирующий фосфорный блочный курсор в конце активной строки
+        if (i == activeIdx) {
+            const bool blinkOn = std::fmod(clockSec, 0.85f) < 0.50f;
+            if (blinkOn) {
+                const ImVec2 bodySz =
+                    bytes > 0 ? ImGui::CalcTextSize(body, body + bytes)
+                              : ImVec2(0.0f, tagSz.y);
+                const float cx = textX + tagSz.x + bodySz.x + 3.0f;
+                const float cw = std::max(7.0f, ImGui::GetFontSize() * 0.52f);
+                const float ch = std::max(12.0f, ImGui::GetFontSize() * 0.88f);
+                dl->AddRectFilled(ImVec2(cx, curY + 1.0f),
+                                  ImVec2(cx + cw, curY + ch),
+                                  crt::kPhosphorU32);
+            }
+        }
+        curY += lineH;
+    }
+
+    dl->PopClipRect();
+
+    // Подсказка мгновенного пропуска ещё до окончания сборки частиц
+    if (!assembled) {
+        const char* skipHint =
+            narrow ? "[ ЛЮБАЯ КЛАВИША / КЛИК — ПРОПУСТИТЬ ]"
+                   : "[ ЛЮБАЯ КЛАВИША / КЛИК / ГЕЙМПАД — ПРОПУСТИТЬ ЗАСТАВКУ ]";
+        const ImVec2 hs = ImGui::CalcTextSize(skipHint);
+        const float pulse = 0.55f + 0.45f * std::sin(clockSec * 3.8f);
+        const std::uint8_t a = static_cast<std::uint8_t>(110.0f + 115.0f * pulse);
+        const float hy = std::max(p1.y + 18.0f, h - 46.0f);
+        dl->AddText(ImVec2((w - hs.x) * 0.5f, hy),
+                    with_alpha(crt::kPhosphorDimU32, a), skipHint);
     }
 }
 
@@ -285,13 +536,14 @@ void IntroFx::build_logo(float w, float h) {
 
     const int topCells = word_cell_width(7);   // TENEVIK
     const int botCells = word_cell_width(5);   // GAMES
-    float cellPx = w * 0.62f / static_cast<float>(topCells);
-    cellPx = std::clamp(cellPx, 3.0f, 16.0f);
+    float cellPx = std::min(w * 0.56f / static_cast<float>(topCells),
+                            h * 0.21f / static_cast<float>(16 * kSuper));
+    cellPx = std::clamp(cellPx, 2.5f, 13.0f);
     drawPx = targetPx = cellPx;
 
     const float rowH = 7.0f * kSuper * cellPx;
-    const float topY = h * 0.5f - rowH - cellPx * 2.0f;
-    const float botY = topY + rowH + cellPx * 3.0f;
+    const float topY = std::max(64.0f, h * 0.145f);
+    const float botY = topY + rowH + cellPx * 2.4f;
 
     std::vector<ImVec2> slots;
     slots.reserve(static_cast<std::size_t>(12 * 35 * kSuper * kSuper));
@@ -397,7 +649,10 @@ bool IntroFx::step_draw(ImDrawList* dl, float w, float h, float dt) {
     lastW = w; lastH = h;
     dt = std::clamp(dt, 0.0f, 0.05f);
     phaseTime += dt;
+    crtClock += dt;
     drawPx += (targetPx - drawPx) * std::min(1.0f, dt * 4.0f);
+
+    draw_crt_frame_and_scan(dl, w, h, crtClock, titleMode);
 
     const ImGuiIO& io = ImGui::GetIO();
     const float mx = io.MousePos.x, my = io.MousePos.y;
@@ -505,8 +760,12 @@ bool IntroFx::step_draw(ImDrawList* dl, float w, float h, float dt) {
                           IM_COL32(rr, gg, bl, aa));
         if (dist2 < drawPx * drawPx) ++settled;
     }
-    return !onTape &&
-           settled >= static_cast<int>(cells.size() * 9 / 10);
+    const bool assembled =
+        !onTape && settled >= static_cast<int>(cells.size() * 9 / 10);
+    if (!titleMode) {
+        draw_evm86_briefing(dl, w, h, phaseTime, crtClock, assembled);
+    }
+    return assembled;
 }
 
 } // namespace giga

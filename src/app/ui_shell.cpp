@@ -2,6 +2,7 @@
 
 #include "core/tick.h"
 #include "render/crt_style.h"
+#include "render/imgui_layer.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -14,20 +15,20 @@ namespace {
 const char* death_tip_ru(DeathScreenCause cause) {
     switch (cause) {
     case DeathScreenCause::Samosbor:
-        return "Совет: при первом вое сирены укройтесь в кабине лифта (закройте створку) или в гермоотсеке.";
+        return "ИНСТРУКТАЖ: при первом вое сирены укройтесь в кабине лифта (закройте створку) или в гермоотсеке.";
     case DeathScreenCause::Attrition:
-        return "Совет: следите за сытостью, жаждой и бодростью — пополняйте запасы из ящиков и у фонтанчиков.";
+        return "ИНСТРУКТАЖ: следите за сытостью, жаждой и бодростью — пополняйте паёк в ящиках и у фонтанчиков.";
     case DeathScreenCause::World:
-        return "Совет: обходите газ, кислоту и обрывы; противогаз ИП-4 и защитный костюм снижают урон среды.";
+        return "ИНСТРУКТАЖ: обходите газ, кислоту и обрывы; противогаз ИП-4 и защитный костюм снижают урон среды.";
     case DeathScreenCause::Monster:
-        return "Совет: в начале забега избегайте стай в тёмных пролётах, ищите оружие и держите дистанцию.";
+        return "ИНСТРУКТАЖ: избегайте стай в тёмных пролётах, вооружайтесь и держите дистанцию.";
     case DeathScreenCause::Human:
     case DeathScreenCause::Resident:
-        return "Совет: не провоцируйте вооружённых жильцов и ликвидаторов — торгуйте и берите поручения.";
+        return "ИНСТРУКТАЖ: не провоцируйте вооружённых жильцов и ликвидаторов — торгуйте и берите поручения.";
     case DeathScreenCause::Unknown:
         break;
     }
-    return "Совет: осмотрите ближайшие ящики, загляните в Хрущнет на терминале и следите за сиреной.";
+    return "ИНСТРУКТАЖ: осмотрите ближайшие ящики, загляните в Хрущнет на терминале и слушайте сирену.";
 }
 
 }
@@ -57,8 +58,10 @@ DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
         const float colW = std::min(210.0f, std::max(110.0f, (maxWinW - 36.0f) * 0.5f));
         const float contentW = colW * 2.0f;
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + contentW);
-        ImGui::TextColored(crt::kDanger, "НОСИТЕЛЬ ПОГИБ // ЗАБЕГ ПРЕРВАН");
-        ImGui::TextColored(crt::kAmber, "%s", death_cause_label_ru(d.cause));
+        if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
+        ImGui::TextColored(crt::kDanger, "ЭВМ-86 // НОСИТЕЛЬ УТРАЧЕН");
+        if (gpu::imgui_font_heading()) ImGui::PopFont();
+        ImGui::TextColored(crt::kAmber, "ПРИЧИНА: %s", death_cause_label_ru(d.cause));
         ImGui::PopTextWrapPos();
         ImGui::Separator();
 

@@ -18,6 +18,7 @@ void crash_log_set_context(int floorNumber,
                            std::uint64_t simTick,
                            int saveSlot,
                            const char* phaseLiteral);
+void crash_log_set_floor_seed(std::uint32_t floorSeed);
 void crash_log_set_gpu(const char* deviceName,
                        std::uint32_t driverVersion,
                        std::uint32_t apiVersion);

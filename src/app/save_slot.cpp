@@ -1,6 +1,8 @@
 #include "app/save_slot.h"
 
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <system_error>
 
@@ -59,6 +61,32 @@ bool replace_file_atomic(const fs::path& src, const fs::path& dst) {
     }
     return true;
 #endif
+}
+
+bool backup_existing_file(const fs::path& src, const fs::path& dst) {
+    if (!is_file(src)) return true;
+    const fs::path tmp = fs::path(dst.native() + fs::path(".tmp").native());
+    std::error_code ec;
+    fs::copy_file(src, tmp, fs::copy_options::overwrite_existing, ec);
+    if (ec) {
+        std::error_code rmEc;
+        fs::remove(tmp, rmEc);
+        return false;
+    }
+    if (!replace_file_atomic(tmp, dst)) {
+        std::error_code rmEc;
+        fs::remove(tmp, rmEc);
+        return false;
+    }
+    return true;
+}
+
+std::string join_slot_leaf(int slot, const char* leaf) {
+    const std::string dir = app_paths().slot_dir(slot);
+    if (dir.empty()) return leaf ? std::string(leaf) : std::string();
+    const char back = dir.back();
+    if (back == '/' || back == '\\') return dir + leaf;
+    return dir + "/" + leaf;
 }
 
 bool drop_draft(int slot, std::uintmax_t& files) {
@@ -225,10 +253,24 @@ bool slot_recover(int slot) {
         if (ec) ok = false;
     }
     for (std::size_t i = 0; ok && i < floors.size(); ++i) {
-        if (!replace_file_atomic(floors[i], slotDir / floors[i].filename())) ok = false;
+        const fs::path target = slotDir / floors[i].filename();
+        const fs::path bak = fs::path(target.native() + fs::path(".bak").native());
+        if (!backup_existing_file(target, bak)) {
+            std::fprintf(stderr,
+                         "[save] ПРЕДУПРЕЖДЕНИЕ: не удалось обновить резерв этажа слота %d\n",
+                         slot);
+        }
+        if (!replace_file_atomic(floors[i], target)) ok = false;
     }
     if (ok) {
-        ok = replace_file_atomic(marker, fs_path_from_utf8(p.run_save(slot)));
+        const fs::path runSave = fs_path_from_utf8(p.run_save(slot));
+        const fs::path runPrev = fs_path_from_utf8(slot_prev_run_path(slot));
+        if (!backup_existing_file(runSave, runPrev)) {
+            std::fprintf(stderr,
+                         "[save] ПРЕДУПРЕЖДЕНИЕ: не удалось обновить run.sav.prev слота %d\n",
+                         slot);
+        }
+        ok = replace_file_atomic(marker, runSave);
     }
     if (!ok) {
         std::fprintf(stderr,
@@ -267,6 +309,112 @@ bool slot_new_run(int slot) {
     if (write_bytes_file(none, app_paths().fresh_mark(slot).c_str())) return true;
     std::fprintf(stderr, "[save] ОШИБКА: отметка нового забега слота %d не записана\n", slot);
     return false;
+}
+
+std::string slot_meta_path(int slot) {
+    return join_slot_leaf(slot, "slot_meta.txt");
+}
+
+std::string slot_quicksave_backup_path(int slot) {
+    return join_slot_leaf(slot, "quicksave.sav.bak");
+}
+
+std::string slot_prev_run_path(int slot) {
+    return join_slot_leaf(slot, "run.sav.prev");
+}
+
+std::string slot_clean_exit_path(int slot) {
+    return join_slot_leaf(slot, "clean_exit.sav");
+}
+
+bool slot_backup_quicksave(int slot, const std::vector<std::uint8_t>& runBytes) {
+    const std::string path = slot_quicksave_backup_path(slot);
+    return write_bytes_file(runBytes, path.c_str());
+}
+
+bool slot_write_clean_exit(int slot, const std::vector<std::uint8_t>& runBytes) {
+    const std::string path = slot_clean_exit_path(slot);
+    return write_bytes_file(runBytes, path.c_str());
+}
+
+bool slot_write_meta(int slot, const SlotMetaInfo& meta) {
+    char buf[512];
+    const char* reason = meta.reason[0] != '\0' ? meta.reason : "run";
+    const int n = std::snprintf(
+        buf, sizeof buf,
+        "version=1\n"
+        "slot=%d\n"
+        "floor=%d\n"
+        "hp=%d\n"
+        "max_hp=%d\n"
+        "account_rub=%d\n"
+        "samosbor_cycles=%u\n"
+        "sim_tick=%llu\n"
+        "timestamp=%lld\n"
+        "reason=%s\n"
+        "watch_mode=%d\n",
+        slot, meta.floor, meta.hp, meta.maxHp,
+        static_cast<int>(meta.accountRub),
+        static_cast<unsigned>(meta.samosborCycles),
+        static_cast<unsigned long long>(meta.simTick),
+        static_cast<long long>(meta.timestampSec),
+        reason, meta.watchMode ? 1 : 0);
+    if (n <= 0) return false;
+    const std::size_t len =
+        static_cast<std::size_t>(n) < sizeof buf ? static_cast<std::size_t>(n)
+                                                 : (sizeof buf - 1u);
+    std::vector<std::uint8_t> bytes(len);
+    std::memcpy(bytes.data(), buf, len);
+    const std::string path = slot_meta_path(slot);
+    return write_bytes_file(bytes, path.c_str());
+}
+
+bool slot_read_meta(int slot, SlotMetaInfo& out) {
+    out = SlotMetaInfo{};
+    std::vector<std::uint8_t> bytes;
+    const std::string path = slot_meta_path(slot);
+    if (!read_bytes_file(bytes, path.c_str()) || bytes.empty()) return false;
+    std::string text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    bool gotFloor = false;
+    std::size_t pos = 0;
+    while (pos < text.size()) {
+        std::size_t eol = text.find('\n', pos);
+        if (eol == std::string::npos) eol = text.size();
+        std::string line = text.substr(pos, eol - pos);
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        const std::size_t eq = line.find('=');
+        if (eq != std::string::npos && eq > 0) {
+            const std::string key = line.substr(0, eq);
+            const std::string val = line.substr(eq + 1);
+            if (key == "floor") {
+                out.floor = static_cast<int>(std::strtol(val.c_str(), nullptr, 10));
+                gotFloor = true;
+            } else if (key == "hp") {
+                out.hp = static_cast<int>(std::strtol(val.c_str(), nullptr, 10));
+            } else if (key == "max_hp") {
+                out.maxHp = static_cast<int>(std::strtol(val.c_str(), nullptr, 10));
+            } else if (key == "account_rub") {
+                out.accountRub = static_cast<std::int32_t>(
+                    std::strtol(val.c_str(), nullptr, 10));
+            } else if (key == "samosbor_cycles") {
+                out.samosborCycles = static_cast<std::uint32_t>(
+                    std::strtoul(val.c_str(), nullptr, 10));
+            } else if (key == "sim_tick") {
+                out.simTick = static_cast<std::uint64_t>(
+                    std::strtoull(val.c_str(), nullptr, 10));
+            } else if (key == "timestamp") {
+                out.timestampSec = static_cast<std::int64_t>(
+                    std::strtoll(val.c_str(), nullptr, 10));
+            } else if (key == "reason") {
+                std::snprintf(out.reason, sizeof out.reason, "%s", val.c_str());
+            } else if (key == "watch_mode") {
+                out.watchMode = (std::strtol(val.c_str(), nullptr, 10) != 0);
+            }
+        }
+        pos = eol + 1;
+    }
+    out.valid = gotFloor;
+    return out.valid;
 }
 
 }

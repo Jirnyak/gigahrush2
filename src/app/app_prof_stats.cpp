@@ -1,11 +1,14 @@
 #include "app/app_prof_stats.h"
 
+#include <chrono>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <mutex>
 #include <string>
+#include <system_error>
 
 #include "app/app_paths.h"
 #include "render/voxel_mirror.h"
@@ -15,25 +18,151 @@ namespace giga::app {
 
 namespace {
 
-std::mutex& log_mutex() {
-    static std::mutex mx;
-    return mx;
+constexpr std::uint64_t kMaxLogBytes = 8ull * 1024ull * 1024ull;
+constexpr std::size_t kLogFlushBytes = 16384u;
+constexpr double kLogFlushPeriodSec = 2.0;
+
+struct RotatingBufferedLog {
+    std::mutex mx;
+    std::string path;
+    std::string buf;
+    std::uint64_t diskBytes = 0;
+    bool sizeKnown = false;
+    std::chrono::steady_clock::time_point lastFlush{};
+    bool clockInit = false;
+
+    ~RotatingBufferedLog() { flush_unlocked(); }
+
+    void rotate_if_needed(std::size_t addBytes) {
+        namespace fs = std::filesystem;
+        if (path.empty()) return;
+        const fs::path curPath = fs_path_from_utf8(path);
+        if (!sizeKnown) {
+            std::error_code ec;
+            const std::uintmax_t sz = fs::file_size(curPath, ec);
+            diskBytes = ec ? 0ull : static_cast<std::uint64_t>(sz);
+            sizeKnown = true;
+        }
+        if (diskBytes + static_cast<std::uint64_t>(addBytes) <= kMaxLogBytes)
+            return;
+
+        const fs::path oldPath = fs_path_from_utf8(path + ".old");
+        std::error_code ec;
+        (void)fs::remove(oldPath, ec);
+        ec.clear();
+        fs::rename(curPath, oldPath, ec);
+        if (ec) {
+            // Если переименование заблокировано другим процессом, просто начнём файл заново
+            std::FILE* trunc = fopen_utf8(path, "wb");
+            if (trunc) std::fclose(trunc);
+        }
+        diskBytes = 0;
+        sizeKnown = true;
+    }
+
+    void flush_unlocked() {
+        if (buf.empty() || path.empty()) return;
+        rotate_if_needed(buf.size());
+        std::FILE* f = fopen_utf8(path, "ab");
+        if (!f) {
+            buf.clear();
+            return;
+        }
+        const std::size_t written = std::fwrite(buf.data(), 1, buf.size(), f);
+        const bool ok = (written == buf.size()) && (std::fflush(f) == 0) &&
+                        (std::ferror(f) == 0);
+        const bool closed = (std::fclose(f) == 0);
+        if (!ok || !closed) {
+            std::fprintf(stderr, "[log] WARN: append failed for %s\n",
+                         path.c_str());
+        } else {
+            diskBytes += static_cast<std::uint64_t>(written);
+        }
+        buf.clear();
+        lastFlush = std::chrono::steady_clock::now();
+        clockInit = true;
+    }
+
+    void append(const std::string& targetPath, const char* fmt, va_list ap) {
+        if (!fmt || targetPath.empty()) return;
+        char stackLine[1024];
+        va_list apCopy;
+        va_copy(apCopy, ap);
+        const int needed = std::vsnprintf(stackLine, sizeof stackLine, fmt, ap);
+        std::string heapLine;
+        const char* data = stackLine;
+        std::size_t len = 0;
+        if (needed < 0) {
+            va_end(apCopy);
+            return;
+        }
+        if (static_cast<std::size_t>(needed) < sizeof stackLine) {
+            len = static_cast<std::size_t>(needed);
+            va_end(apCopy);
+        } else {
+            heapLine.resize(static_cast<std::size_t>(needed) + 1u);
+            const int n2 =
+                std::vsnprintf(heapLine.data(), heapLine.size(), fmt, apCopy);
+            va_end(apCopy);
+            if (n2 <= 0) return;
+            data = heapLine.data();
+            len = static_cast<std::size_t>(n2);
+        }
+        if (len == 0) return;
+
+        const bool urgent =
+            std::strstr(data, "EVENT") != nullptr ||
+            std::strstr(data, "НОВЫЙ ПРОГОН") != nullptr;
+
+        std::lock_guard<std::mutex> lk(mx);
+        if (path != targetPath) {
+            flush_unlocked();
+            path = targetPath;
+            sizeKnown = false;
+        }
+        if (buf.capacity() < kLogFlushBytes) buf.reserve(kLogFlushBytes);
+        buf.append(data, len);
+        const auto now = std::chrono::steady_clock::now();
+        const double elapsed =
+            clockInit
+                ? std::chrono::duration<double>(now - lastFlush).count()
+                : kLogFlushPeriodSec;
+        if (urgent || buf.size() >= kLogFlushBytes ||
+            elapsed >= kLogFlushPeriodSec) {
+            flush_unlocked();
+        }
+    }
+
+    void flush() {
+        std::lock_guard<std::mutex> lk(mx);
+        flush_unlocked();
+    }
+};
+
+RotatingBufferedLog& light_log_sink() {
+    static RotatingBufferedLog sink;
+    return sink;
 }
 
-void append_log_line(const std::string& path, const char* fmt, va_list ap) {
-    if (!fmt) return;
-    std::lock_guard<std::mutex> lk(log_mutex());
-    std::FILE* f = fopen_utf8(path, "a");
-    if (!f) return;
-    const int n = std::vfprintf(f, fmt, ap);
-    const bool ok = (n >= 0) && (std::fflush(f) == 0) && (std::ferror(f) == 0);
-    const bool closed = (std::fclose(f) == 0);
-    if (!ok || !closed) {
-        std::fprintf(stderr, "[log] WARN: append failed for %s\n", path.c_str());
-    }
+RotatingBufferedLog& soak_log_sink() {
+    static RotatingBufferedLog sink;
+    return sink;
 }
 
 } // namespace
+
+bool soak_log_enabled() {
+    static const bool on = [] {
+        const char* e = std::getenv("GIGA_SOAK");
+        return e != nullptr && std::atol(e) == 1;
+    }();
+    return on;
+}
+
+void flush_app_logs() {
+    light_log_sink().flush();
+    soak_log_sink().flush();
+}
 
 void light_log(const char* fmt, ...) {
     static const bool on = [] {
@@ -43,20 +172,15 @@ void light_log(const char* fmt, ...) {
     if (!on) return;
     va_list ap;
     va_start(ap, fmt);
-    append_log_line(app_paths().light_debug_log_file(), fmt, ap);
+    light_log_sink().append(app_paths().light_debug_log_file(), fmt, ap);
     va_end(ap);
 }
 
-// Файл открывается на каждую строку: открытый дескриптор при падении теряет хвост лога
 void soak_log(const char* fmt, ...) {
-    static const bool on = [] {
-        const char* e = std::getenv("GIGA_SOAK");
-        return e != nullptr && std::atol(e) == 1;
-    }();
-    if (!on) return;
+    if (!soak_log_enabled()) return;
     va_list ap;
     va_start(ap, fmt);
-    append_log_line(app_paths().soak_log_file(), fmt, ap);
+    soak_log_sink().append(app_paths().soak_log_file(), fmt, ap);
     va_end(ap);
 }
 

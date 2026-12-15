@@ -24,8 +24,9 @@ constexpr std::uint16_t kTapPadDescend = 1u << 8;
 
 // 512 px @ 0.0025 rad/px = 1.28 rad per packet; higher values are OS warp spikes
 constexpr float kMaxMouseEventDelta = 512.0f;
-constexpr float kWarpGuardDelta = 64.0f;
+constexpr float kWarpGuardSpike = 160.0f;
 constexpr double kMaxMouseFrameDelta = 1024.0;
+constexpr float kJumpBufferWindowSec = 0.120f;
 
 struct Stick2 {
     float x = 0.0f;
@@ -67,17 +68,23 @@ InputState::InputState(InputState&& o) noexcept
       mouseDx_(o.mouseDx_),
       mouseDy_(o.mouseDy_),
       sensitivity_(o.sensitivity_),
+      invertY_(o.invertY_),
       jumpEdge_(o.jumpEdge_),
+      jumpBufferSec_(o.jumpBufferSec_),
       toggleFlyEdge_(o.toggleFlyEdge_),
       keyTapMask_(o.keyTapMask_),
       handLeftPending_(o.handLeftPending_),
       handRightPending_(o.handRightPending_),
       handLeftActive_(o.handLeftActive_),
       handRightActive_(o.handRightActive_),
+      mouseLeftHeld_(o.mouseLeftHeld_),
+      mouseRightHeld_(o.mouseRightHeld_),
       binds_(o.binds_),
       gamepad_(o.gamepad_),
       gamepadAxes_(o.gamepadAxes_),
-      lookSpeed_(o.lookSpeed_) {
+      lookSpeed_(o.lookSpeed_),
+      deadzone_(o.deadzone_),
+      padRunHeld_(o.padRunHeld_) {
     o.gamepad_ = nullptr; // владение ушло: чужой деструктор устройство не закроет
 }
 
@@ -90,17 +97,23 @@ InputState& InputState::operator=(InputState&& o) noexcept {
         mouseDx_ = o.mouseDx_;
         mouseDy_ = o.mouseDy_;
         sensitivity_ = o.sensitivity_;
+        invertY_ = o.invertY_;
         jumpEdge_ = o.jumpEdge_;
+        jumpBufferSec_ = o.jumpBufferSec_;
         toggleFlyEdge_ = o.toggleFlyEdge_;
         keyTapMask_ = o.keyTapMask_;
         handLeftPending_ = o.handLeftPending_;
         handRightPending_ = o.handRightPending_;
         handLeftActive_ = o.handLeftActive_;
         handRightActive_ = o.handRightActive_;
+        mouseLeftHeld_ = o.mouseLeftHeld_;
+        mouseRightHeld_ = o.mouseRightHeld_;
         binds_ = o.binds_;
         gamepad_ = o.gamepad_;
         gamepadAxes_ = o.gamepadAxes_;
         lookSpeed_ = o.lookSpeed_;
+        deadzone_ = o.deadzone_;
+        padRunHeld_ = o.padRunHeld_;
         o.gamepad_ = nullptr;
     }
     return *this;
@@ -123,12 +136,16 @@ void InputState::handle_event(const SDL_Event& e) {
             SDL_CloseGamepad(gamepad_);
             gamepad_ = nullptr;
             gamepadAxes_ = game::GamepadAxes{}; // выдернутый шнур не держит ось
+            padRunHeld_ = false;
         }
         break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         if (mouselook_ && !pinned_) {
             if (e.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH) {
                 jumpEdge_ = true;
+                jumpBufferSec_ = kJumpBufferWindowSec;
+            } else if (e.gbutton.button == SDL_GAMEPAD_BUTTON_LEFT_STICK) {
+                padRunHeld_ = !padRunHeld_;
             } else if (e.gbutton.button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER ||
                        e.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_UP) {
                 keyTapMask_ |= kTapPadAscend;
@@ -152,20 +169,28 @@ void InputState::handle_event(const SDL_Event& e) {
         break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
         if (mouselook_ && !pinned_) {
-            if (e.button.button == SDL_BUTTON_LEFT)
+            if (e.button.button == SDL_BUTTON_LEFT) {
                 handLeftPending_ = true;
-            else if (e.button.button == SDL_BUTTON_RIGHT)
+                mouseLeftHeld_ = true;
+            } else if (e.button.button == SDL_BUTTON_RIGHT) {
                 handRightPending_ = true;
+                mouseRightHeld_ = true;
+            }
         }
+        break;
+    case SDL_EVENT_MOUSE_BUTTON_UP:
+        if (e.button.button == SDL_BUTTON_LEFT) mouseLeftHeld_ = false;
+        else if (e.button.button == SDL_BUTTON_RIGHT) mouseRightHeld_ = false;
         break;
     case SDL_EVENT_MOUSE_MOTION:
         if (mouselook_ && !pinned_) {
             const float dx = e.motion.xrel;
             const float dy = e.motion.yrel;
             if (!std::isfinite(dx) || !std::isfinite(dy)) break;
+            // Гвардим только первый пакет после захвата курсора/фокуса, не режем резкие флики.
             if (warpGuard_) {
                 warpGuard_ = false;
-                if (std::fabs(dx) > kWarpGuardDelta || std::fabs(dy) > kWarpGuardDelta)
+                if (std::fabs(dx) > kWarpGuardSpike || std::fabs(dy) > kWarpGuardSpike)
                     break;
             }
             if (std::fabs(dx) > kMaxMouseEventDelta || std::fabs(dy) > kMaxMouseEventDelta)
@@ -180,7 +205,10 @@ void InputState::handle_event(const SDL_Event& e) {
         if (mouselook_ && !pinned_ && !e.key.repeat) {
             const auto sc = static_cast<std::uint16_t>(e.key.scancode);
             if (sc == 0u) break;
-            if (sc == binds_.jump) jumpEdge_ = true;
+            if (sc == binds_.jump) {
+                jumpEdge_ = true;
+                jumpBufferSec_ = kJumpBufferWindowSec;
+            }
             if (sc == binds_.fwd) keyTapMask_ |= kTapFwd;
             if (sc == binds_.back) keyTapMask_ |= kTapBack;
             if (sc == binds_.left) keyTapMask_ |= kTapLeft;
@@ -240,15 +268,16 @@ game::PlayerCommand InputState::build_command(Registry& reg, Entity avatar,
     }
     const float safeDt = (std::isfinite(dt) && dt > 0.0f) ? dt : 0.0f;
     const Stick2 moveStick = shape_stick_radial(
-        gamepadAxes_.moveX, gamepadAxes_.moveY, game::kStickDeadzone, false);
+        gamepadAxes_.moveX, gamepadAxes_.moveY, deadzone_, false);
     const Stick2 lookStick = shape_stick_radial(
-        gamepadAxes_.lookX, gamepadAxes_.lookY, game::kStickDeadzone, true);
+        gamepadAxes_.lookX, gamepadAxes_.lookY, deadzone_, true);
 
     if (mouselook_ && !pinned_) {
         const float dx = static_cast<float>(mouseDx_);
         const float dy = static_cast<float>(mouseDy_);
+        const float ySign = invertY_ ? -1.0f : 1.0f;
         cmd.yaw -= dx * sensitivity_ + lookStick.x * lookSpeed_ * safeDt;
-        cmd.pitch -= dy * sensitivity_ + lookStick.y * lookSpeed_ * safeDt;
+        cmd.pitch -= (dy * sensitivity_ + lookStick.y * lookSpeed_ * safeDt) * ySign;
 
         int numKeys = 0;
         const bool* ks = SDL_GetKeyboardState(&numKeys);
@@ -277,8 +306,10 @@ game::PlayerCommand InputState::build_command(Registry& reg, Entity avatar,
                            std::clamp(right, -1.0f, 1.0f),
                            std::clamp(up, -1.0f, 1.0f)};
 
-        if (jumpEdge_) cmd.buttons |= game::bit(game::Button::Jump);
-        if (held(binds_.run) || tapped(kTapRun)) cmd.buttons |= game::bit(game::Button::Run);
+        if (jumpEdge_ || jumpBufferSec_ > 0.0f) cmd.buttons |= game::bit(game::Button::Jump);
+        const bool stickMoving = (moveStick.x * moveStick.x + moveStick.y * moveStick.y) > 0.04f;
+        if (held(binds_.run) || tapped(kTapRun) || (padRunHeld_ && stickMoving))
+            cmd.buttons |= game::bit(game::Button::Run);
     }
 
     return cmd;
@@ -286,6 +317,13 @@ game::PlayerCommand InputState::build_command(Registry& reg, Entity avatar,
 
 void InputState::apply(Registry& reg, float dt) {
     gamepadAxes_ = poll_gamepad();
+    if (gamepad_ != nullptr) {
+        const Stick2 ms = shape_stick_radial(
+            gamepadAxes_.moveX, gamepadAxes_.moveY, deadzone_, false);
+        if (ms.x * ms.x + ms.y * ms.y <= 0.01f) padRunHeld_ = false;
+    } else {
+        padRunHeld_ = false;
+    }
     handLeftActive_ = handLeftPending_;
     handRightActive_ = handRightPending_;
     handLeftPending_ = false;
@@ -295,9 +333,19 @@ void InputState::apply(Registry& reg, float dt) {
     auto view = reg.view<Controller>();
     for (auto ent : view) { avatar = ent; break; }
 
+    const float safeDt = (std::isfinite(dt) && dt > 0.0f) ? dt : 0.0f;
     if (avatar != entt::null) {
+        const auto* ga = reg.try_get<GravityAffected>(avatar);
+        const bool groundedNow = ga != nullptr && ga->grounded;
         game::PlayerCommand cmd = build_command(reg, avatar, dt);
         game::apply_player_command(reg, avatar, cmd, dt);
+        if (groundedNow && (jumpEdge_ || jumpBufferSec_ > 0.0f)) {
+            jumpBufferSec_ = 0.0f;
+        } else if (jumpBufferSec_ > 0.0f) {
+            jumpBufferSec_ = std::max(0.0f, jumpBufferSec_ - safeDt);
+        }
+    } else if (jumpBufferSec_ > 0.0f) {
+        jumpBufferSec_ = std::max(0.0f, jumpBufferSec_ - safeDt);
     }
 
     mouseDx_ = 0.0;
@@ -305,6 +353,7 @@ void InputState::apply(Registry& reg, float dt) {
     jumpEdge_ = false;
     toggleFlyEdge_ = false;
     keyTapMask_ = 0u;
+    warpGuard_ = false;
 }
 
 } // namespace giga

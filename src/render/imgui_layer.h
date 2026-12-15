@@ -6,10 +6,21 @@
 
 struct SDL_Window;
 union SDL_Event;
+struct ImFont;
 
 namespace giga::gpu {
 
 struct VulkanDevice;
+
+void imgui_set_user_scale(float scale) noexcept;
+float imgui_user_scale() noexcept;
+void imgui_set_colorblind_mode(int mode) noexcept;
+int imgui_colorblind_mode() noexcept;
+bool imgui_is_deck_resolution() noexcept;
+
+ImFont* imgui_font_heading() noexcept;
+ImFont* imgui_font_body() noexcept;
+ImFont* imgui_font_small() noexcept;
 
 class ImGuiLayer {
 public:

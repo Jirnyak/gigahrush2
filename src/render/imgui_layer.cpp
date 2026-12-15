@@ -22,22 +22,167 @@ namespace giga::gpu {
 
 namespace {
 std::vector<ImWchar> g_glyphRanges;
+std::vector<std::uint8_t> g_fontBytes;
+ImFont* g_fontBody = nullptr;
+ImFont* g_fontHeading = nullptr;
+ImFont* g_fontSmall = nullptr;
 SDL_Window* g_window = nullptr;
 ImGuiStyle g_baseStyle{};
 bool g_hasBaseStyle = false;
 float g_appliedScale = 1.0f;
+float g_userScale = 1.0f;
+int g_colorblindMode = 0;
+int g_appliedColorblindMode = -1;
+bool g_isDeckRes = false;
+
+void apply_crt_palette(ImGuiStyle& st, int cbMode) {
+    ImVec4* c = st.Colors;
+    ImVec4 text = crt::kText;
+    ImVec4 muted{0.34f, 0.58f, 0.36f, 1.00f};
+    ImVec4 phosphor = crt::kPhosphor;
+    ImVec4 amber = crt::kAmber;
+    ImVec4 danger = crt::kDanger;
+    ImVec4 edge = crt::kEdge;
+    ImVec4 active = crt::kControlActive;
+    ImVec4 frameAct = crt::kFrameActive;
+
+    if (cbMode == 1) {
+        // Протанопия: высококонтрастный сине-жёлтый спектр
+        text = ImVec4(0.86f, 0.94f, 1.00f, 1.00f);
+        muted = ImVec4(0.46f, 0.60f, 0.78f, 1.00f);
+        phosphor = ImVec4(0.35f, 0.78f, 1.00f, 1.00f);
+        amber = ImVec4(1.00f, 0.86f, 0.28f, 1.00f);
+        danger = ImVec4(1.00f, 0.55f, 0.22f, 1.00f);
+        edge = ImVec4(0.16f, 0.34f, 0.52f, 1.00f);
+        frameAct = ImVec4(0.18f, 0.40f, 0.62f, 1.00f);
+        active = ImVec4(0.22f, 0.48f, 0.72f, 1.00f);
+    } else if (cbMode == 2) {
+        // Дейтеранопия: бирюзово-золотой спектр
+        text = ImVec4(0.84f, 0.97f, 0.96f, 1.00f);
+        muted = ImVec4(0.42f, 0.64f, 0.64f, 1.00f);
+        phosphor = ImVec4(0.26f, 0.90f, 0.86f, 1.00f);
+        amber = ImVec4(1.00f, 0.82f, 0.24f, 1.00f);
+        danger = ImVec4(0.96f, 0.45f, 0.65f, 1.00f);
+        edge = ImVec4(0.12f, 0.36f, 0.38f, 1.00f);
+        frameAct = ImVec4(0.14f, 0.44f, 0.46f, 1.00f);
+        active = ImVec4(0.18f, 0.52f, 0.55f, 1.00f);
+    } else if (cbMode == 3) {
+        // Тританопия: бирюзово-коралловый спектр
+        text = ImVec4(0.88f, 0.98f, 0.96f, 1.00f);
+        muted = ImVec4(0.46f, 0.64f, 0.66f, 1.00f);
+        phosphor = ImVec4(0.30f, 0.92f, 0.84f, 1.00f);
+        amber = ImVec4(1.00f, 0.62f, 0.52f, 1.00f);
+        danger = ImVec4(1.00f, 0.32f, 0.42f, 1.00f);
+        edge = ImVec4(0.14f, 0.36f, 0.36f, 1.00f);
+        frameAct = ImVec4(0.16f, 0.42f, 0.42f, 1.00f);
+        active = ImVec4(0.20f, 0.50f, 0.50f, 1.00f);
+    }
+
+    c[ImGuiCol_Text] = text;
+    c[ImGuiCol_TextDisabled] = muted;
+    c[ImGuiCol_WindowBg] = crt::kBg;
+    c[ImGuiCol_ChildBg] = crt::kBg;
+    c[ImGuiCol_PopupBg] = crt::kPanel;
+    c[ImGuiCol_Border] = edge;
+    c[ImGuiCol_BorderShadow] = crt::kTransparent;
+    c[ImGuiCol_FrameBg] = crt::kPanel;
+    c[ImGuiCol_FrameBgHovered] = edge;
+    c[ImGuiCol_FrameBgActive] = frameAct;
+    c[ImGuiCol_TitleBg] = crt::kBg;
+    c[ImGuiCol_TitleBgActive] = crt::kPanel;
+    c[ImGuiCol_TitleBgCollapsed] = crt::kBg;
+    c[ImGuiCol_MenuBarBg] = crt::kPanel;
+    c[ImGuiCol_ScrollbarBg] = crt::kBg;
+    c[ImGuiCol_ScrollbarGrab] = muted;
+    c[ImGuiCol_ScrollbarGrabHovered] = phosphor;
+    c[ImGuiCol_ScrollbarGrabActive] = amber;
+    c[ImGuiCol_CheckMark] = phosphor;
+    c[ImGuiCol_SliderGrab] = phosphor;
+    c[ImGuiCol_SliderGrabActive] = amber;
+    c[ImGuiCol_Button] = crt::kPanel;
+    c[ImGuiCol_ButtonHovered] = edge;
+    c[ImGuiCol_ButtonActive] = active;
+    c[ImGuiCol_Header] = crt::kPanel;
+    c[ImGuiCol_HeaderHovered] = edge;
+    c[ImGuiCol_HeaderActive] = active;
+    c[ImGuiCol_Separator] = edge;
+    c[ImGuiCol_SeparatorHovered] = phosphor;
+    c[ImGuiCol_SeparatorActive] = amber;
+    c[ImGuiCol_ResizeGrip] = muted;
+    c[ImGuiCol_ResizeGripHovered] = phosphor;
+    c[ImGuiCol_ResizeGripActive] = amber;
+    c[ImGuiCol_Tab] = crt::kPanel;
+    c[ImGuiCol_TabHovered] = edge;
+    c[ImGuiCol_TabActive] = active;
+    c[ImGuiCol_TabUnfocused] = crt::kBg;
+    c[ImGuiCol_TabUnfocusedActive] = crt::kPanel;
+    c[ImGuiCol_PlotLines] = phosphor;
+    c[ImGuiCol_PlotLinesHovered] = amber;
+    c[ImGuiCol_PlotHistogram] = phosphor;
+    c[ImGuiCol_PlotHistogramHovered] = amber;
+    c[ImGuiCol_TableHeaderBg] = crt::kPanel;
+    c[ImGuiCol_TableBorderStrong] = edge;
+    c[ImGuiCol_TableBorderLight] = muted;
+    c[ImGuiCol_TableRowBg] = crt::kTransparent;
+    c[ImGuiCol_TableRowBgAlt] = crt::kTableRowAlt;
+    c[ImGuiCol_TextSelectedBg] = crt::kTextSelectedBg;
+    c[ImGuiCol_DragDropTarget] = amber;
+    c[ImGuiCol_NavHighlight] = phosphor;
+    c[ImGuiCol_NavWindowingHighlight] = phosphor;
+    c[ImGuiCol_NavWindowingDimBg] = crt::kDimOverlay;
+    c[ImGuiCol_ModalWindowDimBg] = crt::kModalDimBg;
+    (void)danger;
+}
 
 float compute_ui_scale(SDL_Window* window, const ImGuiIO& io) {
     float dispScale = window ? SDL_GetWindowDisplayScale(window) : 1.0f;
     if (!std::isfinite(dispScale) || dispScale <= 0.0f) dispScale = 1.0f;
-    const float resBoost = (io.DisplaySize.y >= 1800.0f) ? 1.5f
-                         : (io.DisplaySize.y >= 1300.0f ? 1.25f : 1.0f);
-    const float desired = std::clamp(std::max(dispScale, resBoost), 1.0f, 2.5f);
+    const bool deckRes =
+        std::fabs(io.DisplaySize.x - 1280.0f) <= 2.0f &&
+        std::fabs(io.DisplaySize.y - 800.0f) <= 2.0f;
+    g_isDeckRes = deckRes;
+    const float resBoost = (io.DisplaySize.y >= 1800.0f) ? 1.45f
+                         : (io.DisplaySize.y >= 1300.0f ? 1.20f
+                                                        : (deckRes ? 1.08f : 1.0f));
+    const float base = std::clamp(std::max(dispScale, resBoost), 1.0f, 2.25f);
+    const float desired = std::clamp(base * g_userScale, 0.75f, 2.5f);
     if (io.DisplaySize.x <= 0.0f || io.DisplaySize.y <= 0.0f) return desired;
     const float maxFit = std::clamp(
-        std::min(io.DisplaySize.x / 640.0f, io.DisplaySize.y / 480.0f), 0.90f, 2.5f);
-    return std::clamp(std::min(desired, maxFit), 0.90f, 2.5f);
+        std::min(io.DisplaySize.x / 640.0f, io.DisplaySize.y / 480.0f), 0.75f, 2.5f);
+    return std::clamp(std::min(desired, maxFit), 0.75f, 2.5f);
 }
+}
+
+void imgui_set_user_scale(float scale) noexcept {
+    g_userScale = std::isfinite(scale) ? std::clamp(scale, 0.75f, 1.75f) : 1.0f;
+}
+
+float imgui_user_scale() noexcept {
+    return g_userScale;
+}
+
+void imgui_set_colorblind_mode(int mode) noexcept {
+    g_colorblindMode = std::clamp(mode, 0, 3);
+}
+
+int imgui_colorblind_mode() noexcept {
+    return g_colorblindMode;
+}
+
+bool imgui_is_deck_resolution() noexcept {
+    return g_isDeckRes;
+}
+
+ImFont* imgui_font_heading() noexcept {
+    return g_fontHeading ? g_fontHeading : g_fontBody;
+}
+
+ImFont* imgui_font_body() noexcept {
+    return g_fontBody;
+}
+
+ImFont* imgui_font_small() noexcept {
+    return g_fontSmall ? g_fontSmall : g_fontBody;
 }
 
 bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
@@ -83,63 +228,12 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
         st.ItemSpacing = ImVec2(8.0f, 4.0f);
         st.ScrollbarSize = 14.0f;
         st.GrabMinSize = 12.0f;
-        ImVec4* c = st.Colors;
-        c[ImGuiCol_Text] = crt::kText;
-        c[ImGuiCol_TextDisabled] = crt::kMuted;
-        c[ImGuiCol_WindowBg] = crt::kBg;
-        c[ImGuiCol_ChildBg] = crt::kBg;
-        c[ImGuiCol_PopupBg] = crt::kPanel;
-        c[ImGuiCol_Border] = crt::kEdge;
-        c[ImGuiCol_BorderShadow] = crt::kTransparent;
-        c[ImGuiCol_FrameBg] = crt::kPanel;
-        c[ImGuiCol_FrameBgHovered] = crt::kEdge;
-        c[ImGuiCol_FrameBgActive] = crt::kFrameActive;
-        c[ImGuiCol_TitleBg] = crt::kBg;
-        c[ImGuiCol_TitleBgActive] = crt::kPanel;
-        c[ImGuiCol_TitleBgCollapsed] = crt::kBg;
-        c[ImGuiCol_MenuBarBg] = crt::kPanel;
-        c[ImGuiCol_ScrollbarBg] = crt::kBg;
-        c[ImGuiCol_ScrollbarGrab] = crt::kMuted;
-        c[ImGuiCol_ScrollbarGrabHovered] = crt::kPhosphor;
-        c[ImGuiCol_ScrollbarGrabActive] = crt::kAmber;
-        c[ImGuiCol_CheckMark] = crt::kPhosphor;
-        c[ImGuiCol_SliderGrab] = crt::kPhosphor;
-        c[ImGuiCol_SliderGrabActive] = crt::kAmber;
-        c[ImGuiCol_Button] = crt::kPanel;
-        c[ImGuiCol_ButtonHovered] = crt::kEdge;
-        c[ImGuiCol_ButtonActive] = crt::kControlActive;
-        c[ImGuiCol_Header] = crt::kPanel;
-        c[ImGuiCol_HeaderHovered] = crt::kEdge;
-        c[ImGuiCol_HeaderActive] = crt::kControlActive;
-        c[ImGuiCol_Separator] = crt::kEdge;
-        c[ImGuiCol_SeparatorHovered] = crt::kPhosphor;
-        c[ImGuiCol_SeparatorActive] = crt::kAmber;
-        c[ImGuiCol_ResizeGrip] = crt::kMuted;
-        c[ImGuiCol_ResizeGripHovered] = crt::kPhosphor;
-        c[ImGuiCol_ResizeGripActive] = crt::kAmber;
-        c[ImGuiCol_Tab] = crt::kPanel;
-        c[ImGuiCol_TabHovered] = crt::kEdge;
-        c[ImGuiCol_TabActive] = crt::kControlActive;
-        c[ImGuiCol_TabUnfocused] = crt::kBg;
-        c[ImGuiCol_TabUnfocusedActive] = crt::kPanel;
-        c[ImGuiCol_PlotLines] = crt::kPhosphor;
-        c[ImGuiCol_PlotLinesHovered] = crt::kAmber;
-        c[ImGuiCol_PlotHistogram] = crt::kPhosphor;
-        c[ImGuiCol_PlotHistogramHovered] = crt::kAmber;
-        c[ImGuiCol_TableHeaderBg] = crt::kPanel;
-        c[ImGuiCol_TableBorderStrong] = crt::kEdge;
-        c[ImGuiCol_TableBorderLight] = crt::kMuted;
-        c[ImGuiCol_TableRowBg] = crt::kTransparent;
-        c[ImGuiCol_TableRowBgAlt] = crt::kTableRowAlt;
-        c[ImGuiCol_TextSelectedBg] = crt::kTextSelectedBg;
-        c[ImGuiCol_DragDropTarget] = crt::kAmber;
-        c[ImGuiCol_NavHighlight] = crt::kPhosphor;
-        c[ImGuiCol_NavWindowingHighlight] = crt::kPhosphor;
-        c[ImGuiCol_NavWindowingDimBg] = crt::kDimOverlay;
-        c[ImGuiCol_ModalWindowDimBg] = crt::kModalDimBg;
+        apply_crt_palette(st, g_colorblindMode);
     }
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr;
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
 
     {
         // Не голый GetGlyphRangesCyrillic: в нём нет знаков препинания, ₽, Latin-Ext и рамок.
@@ -168,7 +262,11 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
             return cfg;
         };
         bool fontLoaded = false;
-        auto try_load_font_utf8 = [&](const std::string& utf8Path) -> bool {
+        g_fontBytes.clear();
+        g_fontBody = nullptr;
+        g_fontHeading = nullptr;
+        g_fontSmall = nullptr;
+        auto load_font_trio_utf8 = [&](const std::string& utf8Path) -> bool {
             std::FILE* fp = fopen_utf8(utf8Path, "rb");
             if (!fp) return false;
             if (std::fseek(fp, 0, SEEK_END) != 0) {
@@ -181,23 +279,31 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
                 std::fclose(fp);
                 return false;
             }
-            void* buf = ImGui::MemAlloc(static_cast<std::size_t>(sz));
-            if (!buf) {
-                std::fclose(fp);
-                return false;
-            }
+            g_fontBytes.resize(static_cast<std::size_t>(sz));
             const std::size_t rd =
-                std::fread(buf, 1, static_cast<std::size_t>(sz), fp);
+                std::fread(g_fontBytes.data(), 1, g_fontBytes.size(), fp);
             std::fclose(fp);
-            if (rd != static_cast<std::size_t>(sz)) {
-                ImGui::MemFree(buf);
+            if (rd != g_fontBytes.size()) {
+                g_fontBytes.clear();
                 return false;
             }
             ImFontConfig cfg = make_crt_font_cfg();
-            cfg.FontDataOwnedByAtlas = true;
-            return io.Fonts->AddFontFromMemoryTTF(
-                       buf, static_cast<int>(sz), 15.0f, &cfg,
-                       g_glyphRanges.data()) != nullptr;
+            cfg.FontDataOwnedByAtlas = false;
+            g_fontBody = io.Fonts->AddFontFromMemoryTTF(
+                g_fontBytes.data(), static_cast<int>(g_fontBytes.size()),
+                16.0f, &cfg, g_glyphRanges.data());
+            if (!g_fontBody) {
+                g_fontBytes.clear();
+                return false;
+            }
+            g_fontHeading = io.Fonts->AddFontFromMemoryTTF(
+                g_fontBytes.data(), static_cast<int>(g_fontBytes.size()),
+                21.0f, &cfg, g_glyphRanges.data());
+            g_fontSmall = io.Fonts->AddFontFromMemoryTTF(
+                g_fontBytes.data(), static_cast<int>(g_fontBytes.size()),
+                13.0f, &cfg, g_glyphRanges.data());
+            io.FontDefault = g_fontBody;
+            return true;
         };
         if (const char* base = SDL_GetBasePath(); base && *base != '\0') {
             std::string root(base);
@@ -210,7 +316,7 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
                 "../../../assets/fonts/JetBrainsMono-Regular.ttf",
             };
             for (const char* rel : bundled) {
-                if (try_load_font_utf8(root + rel)) {
+                if (load_font_trio_utf8(root + rel)) {
                     fontLoaded = true;
                     break;
                 }
@@ -223,7 +329,7 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
                 "../../assets/fonts/JetBrainsMono-Regular.ttf",
             };
             for (const char* rel : relBundled) {
-                if (try_load_font_utf8(rel)) {
+                if (load_font_trio_utf8(rel)) {
                     fontLoaded = true;
                     break;
                 }
@@ -237,23 +343,26 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
             "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
             "C:/Windows/Fonts/arial.ttf",
             "/Library/Fonts/Arial Unicode.ttf",
-            "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
-            "/usr/share/fonts/TTF/DejaVuSansMono.ttf",
-            "/usr/share/fonts/liberation/LiberationMono-Regular.ttf",
-            "/usr/share/fonts/TTF/LiberationMono-Regular.ttf",
-            "/usr/share/fonts/liberation/LiberationSans-Regular.ttf",
-            "/usr/share/fonts/TTF/LiberationSans-Regular.ttf",
             "/usr/share/fonts/noto/NotoSansMono-Regular.ttf",
             "/usr/share/fonts/truetype/noto/NotoSansMono-Regular.ttf",
             "/usr/share/fonts/noto/NotoSans-Regular.ttf",
             "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
             "/usr/share/fonts/TTF/NotoSans-Regular.ttf",
+            "/usr/share/fonts/liberation/LiberationMono-Regular.ttf",
+            "/usr/share/fonts/TTF/LiberationMono-Regular.ttf",
+            "/usr/share/fonts/liberation/LiberationSans-Regular.ttf",
+            "/usr/share/fonts/TTF/LiberationSans-Regular.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+            "/usr/share/fonts/TTF/DejaVuSansMono.ttf",
+            "/usr/share/fonts/truetype/ubuntu/UbuntuMono-R.ttf",
+            "/usr/share/fonts/truetype/ubuntu/Ubuntu-R.ttf",
         };
         if (!fontLoaded) {
             for (const char* path : candidates) {
                 std::error_code ec;
                 if (std::filesystem::exists(path, ec) &&
-                    try_load_font_utf8(path)) {
+                    load_font_trio_utf8(path)) {
                     fontLoaded = true;
                     break;
                 }
@@ -294,6 +403,7 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
     g_baseStyle = ImGui::GetStyle();
     g_hasBaseStyle = true;
     g_appliedScale = 1.0f;
+    g_appliedColorblindMode = g_colorblindMode;
     ready_ = true;
     return true;
 }
@@ -310,7 +420,12 @@ void ImGuiLayer::begin_frame() {
     ImGuiIO& io = ImGui::GetIO();
     const float scale = compute_ui_scale(g_window, io);
     io.FontGlobalScale = scale;
-    if (g_hasBaseStyle && std::abs(scale - g_appliedScale) > 0.01f) {
+    const bool paletteChanged = (g_colorblindMode != g_appliedColorblindMode);
+    if (g_hasBaseStyle && (std::abs(scale - g_appliedScale) > 0.01f || paletteChanged)) {
+        if (paletteChanged) {
+            apply_crt_palette(g_baseStyle, g_colorblindMode);
+            g_appliedColorblindMode = g_colorblindMode;
+        }
         ImGui::GetStyle() = g_baseStyle;
         if (std::abs(scale - 1.0f) > 0.01f) ImGui::GetStyle().ScaleAllSizes(scale);
         g_appliedScale = scale;
@@ -340,9 +455,14 @@ void ImGuiLayer::destroy() {
         pool_ = VK_NULL_HANDLE;
     }
     g_glyphRanges.clear();
+    g_fontBytes.clear();
+    g_fontBody = nullptr;
+    g_fontHeading = nullptr;
+    g_fontSmall = nullptr;
     g_window = nullptr;
     g_hasBaseStyle = false;
     g_appliedScale = 1.0f;
+    g_appliedColorblindMode = -1;
     dev_ = nullptr;
 }
 

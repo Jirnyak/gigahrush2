@@ -116,10 +116,26 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
     ImGui::PopStyleVar(2);
     ImGui::Spacing();
 
-    if (ImGui::IsKeyPressed(ImGuiKey_UpArrow) && st.sel > 0) --st.sel;
-    if (ImGui::IsKeyPressed(ImGuiKey_DownArrow) &&
-        st.sel + 1 < static_cast<int>(n))
-        ++st.sel;
+    const bool navAllowed = !ImGui::GetIO().WantTextInput;
+    bool navMoved = false;
+    if (navAllowed && (ImGui::IsKeyPressed(ImGuiKey_UpArrow) || ImGui::IsKeyPressed(ImGuiKey_W))) {
+        if (st.sel > 0) --st.sel;
+        else st.sel = static_cast<int>(n - 1u);
+        navMoved = true;
+    }
+    if (navAllowed && (ImGui::IsKeyPressed(ImGuiKey_DownArrow) || ImGui::IsKeyPressed(ImGuiKey_S))) {
+        if (st.sel + 1 < static_cast<int>(n)) ++st.sel;
+        else st.sel = 0;
+        navMoved = true;
+    }
+    if (navAllowed && ImGui::IsKeyPressed(ImGuiKey_PageUp)) {
+        st.sel = std::max(0, st.sel - 5);
+        navMoved = true;
+    }
+    if (navAllowed && ImGui::IsKeyPressed(ImGuiKey_PageDown)) {
+        st.sel = std::min(static_cast<int>(n - 1u), st.sel + 5);
+        navMoved = true;
+    }
 
     const std::size_t keyCap = std::min<std::size_t>(n, 9u);
     for (std::size_t k = 0; k < keyCap; ++k) {
@@ -127,8 +143,8 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
             static_cast<ImGuiKey>(ImGuiKey_1 + static_cast<int>(k));
         const ImGuiKey padKey =
             static_cast<ImGuiKey>(ImGuiKey_Keypad1 + static_cast<int>(k));
-        if (ImGui::IsKeyPressed(numKey, false) ||
-            ImGui::IsKeyPressed(padKey, false)) {
+        if (navAllowed && (ImGui::IsKeyPressed(numKey, false) ||
+                           ImGui::IsKeyPressed(padKey, false))) {
             st.sel = static_cast<int>(k);
             req.option = static_cast<int>(k);
             break;
@@ -138,6 +154,11 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
     ImGui::PushStyleColor(ImGuiCol_Header, crt::kFrameActive);
     ImGui::PushStyleColor(ImGuiCol_HeaderHovered, crt::kEdge);
     ImGui::PushStyleColor(ImGuiCol_HeaderActive, crt::kControlActive);
+    const bool useScrollBox = (n > 8u);
+    const float scrollH = std::min(320.0f, std::max(160.0f, vp->WorkSize.y * 0.42f));
+    if (useScrollBox) {
+        ImGui::BeginChild("##conv_opts_scroll", ImVec2(0.0f, scrollH), true);
+    }
     const float wrapW =
         std::max(120.0f, ImGui::GetContentRegionAvail().x - 10.0f);
     ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -181,6 +202,9 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
             st.sel = static_cast<int>(i);
             req.option = static_cast<int>(i);
         }
+        if (selected && navMoved && useScrollBox) {
+            ImGui::SetScrollHereY(0.5f);
+        }
         const ImVec2 afterSel = ImGui::GetCursorPos();
         if (selected) {
             dl->AddRectFilled(
@@ -194,17 +218,27 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
         ImGui::PopStyleColor();
         ImGui::SetCursorPos(afterSel);
     }
+    if (useScrollBox) {
+        ImGui::EndChild();
+    }
     ImGui::PopStyleColor(3);
 
-    if (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
-        ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false))
+    if (navAllowed && (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
+                       ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false) ||
+                       ImGui::IsKeyPressed(ImGuiKey_E, false)))
         req.option = st.sel;
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) req.wantClose = true;
 
     ImGui::Separator();
-    ImGui::TextColored(crt::kPhosphorDim,
-                       "[1-%zu] ответ | Стрелки + Enter | ЛКМ | Esc уйти",
-                       keyCap);
+    if (n > 9u) {
+        ImGui::TextColored(crt::kPhosphorDim,
+                           "[1-9] быстрый выбор | W/S / Стрелки (%d/%zu) + Enter/E | Esc уйти",
+                           st.sel + 1, n);
+    } else {
+        ImGui::TextColored(crt::kPhosphorDim,
+                           "[1-%zu] ответ | W/S / Стрелки + Enter/E | ЛКМ | Esc уйти",
+                           keyCap);
+    }
     ImGui::PopTextWrapPos();
     ImGui::End();
     return req;

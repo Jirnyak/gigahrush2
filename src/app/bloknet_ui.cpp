@@ -2,6 +2,7 @@
 
 #include "app/app_paths.h"
 #include "render/crt_style.h"
+#include "render/imgui_layer.h"
 
 #include <SDL3/SDL.h>
 #include <imgui.h>
@@ -26,6 +27,39 @@ constexpr std::size_t kMaxTsvBytes = 4u * 1024u * 1024u;
 constexpr const char* kLoreRelDir = "assets/lore";
 constexpr const char* kBoardTsvFile = "bloknet_board.tsv";
 constexpr const char* kFeedTsvFile = "bloknet_feed.tsv";
+constexpr const char* kUserPostsSidecarFile = "bloknet_posts.tsv";
+
+std::string user_posts_sidecar_path() {
+    const app::AppPaths p = app::app_paths();
+    const std::string& base = !p.prefDir.empty() ? p.prefDir : p.saveDir;
+    if (base.empty()) return {};
+    std::string out = base;
+    if (out.back() != '/' && out.back() != '\\') out.push_back('/');
+    out += kUserPostsSidecarFile;
+    return out;
+}
+
+std::string escape_tsv_field(std::string_view raw) {
+    std::string out;
+    out.reserve(raw.size() + 8u);
+    for (char ch : raw) {
+        if (ch == '\r') continue;
+        if (ch == '\n') {
+            out += "\\n";
+        } else if (ch == '\t') {
+            out.push_back(' ');
+        } else {
+            out.push_back(ch);
+        }
+    }
+    return out;
+}
+
+int psi_stage_of(float psi01) noexcept {
+    if (psi01 < 0.30f) return 2;
+    if (psi01 < 0.50f) return 1;
+    return 0;
+}
 
 enum class FeedEntryKind : std::uint8_t {
     Lore = 0,
@@ -263,6 +297,58 @@ void format_floor_tag(int floor, char* buf, std::size_t cap) {
         std::snprintf(buf, cap, "ЭТ-%d", floor);
     else
         std::snprintf(buf, cap, "ЭТ-%02d", floor);
+}
+
+bool floor_tag_matches(std::string_view tag, int floor) {
+    if (tag.empty()) return false;
+    std::size_t i = tag.size();
+    while (i > 0u && (tag[i - 1u] < '0' || tag[i - 1u] > '9')) --i;
+    if (i == 0u) return false;
+    const std::size_t end = i;
+    while (i > 0u && tag[i - 1u] >= '0' && tag[i - 1u] <= '9') --i;
+    bool neg = false;
+    if (i > 0u && tag[i - 1u] == '-') {
+        if (i == 1u || tag[i - 2u] == '-' || tag[i - 2u] == ' ' || tag[i - 2u] == '#')
+            neg = true;
+    }
+    int val = 0;
+    for (std::size_t k = i; k < end; ++k) {
+        if (val > 100000) return false;
+        val = val * 10 + static_cast<int>(tag[k] - '0');
+    }
+    return (neg ? -val : val) == floor;
+}
+
+bool text_mentions_floor(std::string_view text, int floor) {
+    if (text.empty()) return false;
+    char needle[16];
+    const int n = std::snprintf(needle, sizeof needle, "#%d", floor);
+    if (n <= 0) return false;
+    const std::string_view key(needle, static_cast<std::size_t>(n));
+    std::size_t pos = 0u;
+    while ((pos = text.find(key, pos)) != std::string_view::npos) {
+        const std::size_t after = pos + key.size();
+        if (after >= text.size() || text[after] < '0' || text[after] > '9')
+            return true;
+        pos = after;
+    }
+    return false;
+}
+
+bool thread_matches_floor(const BloknetPost& op,
+                          const std::vector<const BloknetPost*>& allPosts,
+                          int floor) {
+    if (floor_tag_matches(op.floorTag, floor) ||
+        text_mentions_floor(op.title, floor) ||
+        text_mentions_floor(op.body, floor))
+        return true;
+    for (const BloknetPost* p : allPosts) {
+        if (p->parentId != op.id) continue;
+        if (floor_tag_matches(p->floorTag, floor) ||
+            text_mentions_floor(p->body, floor))
+            return true;
+    }
+    return false;
 }
 
 bool read_file_utf8(const std::string& utf8Path, std::string& out) {
@@ -547,13 +633,105 @@ void emit_live_kind(const FeedArchiveCache& cache, FeedEntryKind kind,
     }
 }
 
+void save_user_posts_sidecar(const std::vector<BloknetPost>& sessionPosts) {
+    const std::string path = user_posts_sidecar_path();
+    if (path.empty()) return;
+    const app::AppPaths p = app::app_paths();
+    const std::string& dir = !p.prefDir.empty() ? p.prefDir : p.saveDir;
+    if (!dir.empty()) (void)app::ensure_directory(dir);
+    std::FILE* fp = app::fopen_utf8(path, "wb");
+    if (!fp) return;
+    std::fprintf(fp, "board\tid\tparent_id\tfloor\tauthor\ttitle\tbody\n");
+    for (const BloknetPost& post : sessionPosts) {
+        if (!post.userAuthored || post.liveSynth) continue;
+        const std::string fl = escape_tsv_field(post.floorTag);
+        const std::string au = escape_tsv_field(post.authorTag);
+        const std::string ti = escape_tsv_field(post.title);
+        const std::string bo = escape_tsv_field(post.body);
+        std::fprintf(fp, "%s\t%u\t%u\t%s\t%s\t%s\t%s\n",
+                     board_code(post.board),
+                     static_cast<unsigned>(post.id),
+                     static_cast<unsigned>(post.parentId),
+                     fl.c_str(), au.c_str(), ti.c_str(), bo.c_str());
+    }
+    std::fflush(fp);
+    std::fclose(fp);
+}
+
+void load_user_posts_sidecar(BloknetUiState& state) {
+    const std::string path = user_posts_sidecar_path();
+    if (path.empty()) return;
+    std::string raw;
+    if (!read_file_utf8(path, raw)) return;
+    for_each_tsv_line(raw, "board\t", [&](std::string_view line) {
+        std::string_view cols[7];
+        if (split_tsv_line(line, cols, 7) != 7) return;
+        BloknetBoard board = BloknetBoard::Bred;
+        std::uint32_t id = 0u;
+        std::uint32_t parentId = 0u;
+        if (!parse_board_strict(cols[0], board)) return;
+        if (!parse_u32_strict(cols[1], id) || id == 0u) return;
+        if (!parse_u32_strict(cols[2], parentId)) return;
+        if (contains_post_id(state.sessionPosts, id)) return;
+        std::string body = unescape_body(cols[6]);
+        if (body.empty()) return;
+        BloknetPost post{};
+        post.id = id;
+        post.parentId = parentId;
+        post.board = board;
+        post.floorTag = std::string(cols[3]);
+        post.authorTag = cols[4].empty() ? std::string("Анон [Терминал]") : std::string(cols[4]);
+        post.title = std::string(cols[5]);
+        post.body = std::move(body);
+        post.userAuthored = true;
+        if (post.id >= state.nextLocalId) state.nextLocalId = post.id + 1u;
+        state.sessionPosts.push_back(std::move(post));
+    });
+}
+
 void build_live_posts(const BloknetLiveSnap& snap, const FeedArchiveCache& cache,
                       std::vector<BloknetPost>& out) {
     out.clear();
-    if (cache.liveTemplates.empty()) return;
 
     char flTagBuf[24];
     format_floor_tag(snap.floor, flTagBuf, sizeof flTagBuf);
+
+    // ПСИ-газлайтинг: при psi01 < 0.50 подмешиваем 1-2 фантомных поста от имени самого игрока
+    const int psiStage = psi_stage_of(snap.psi01);
+    if (psiStage >= 1) {
+        BloknetPost ghost1{};
+        ghost1.id = 99001u;
+        ghost1.parentId = 0u;
+        ghost1.board = BloknetBoard::Samosbor;
+        ghost1.floorTag = flTagBuf;
+        ghost1.authorTag = "Анон [Терминал]";
+        ghost1.title = "Не открывай гермодверь — это я пишу";
+        ghost1.body = std::string("Если ты читаешь это на ") + flTagBuf +
+                      " — не верь счётчику. Я уже проверял коридор за лифтом пять минут назад.\n"
+                      "Там никого нет, но шаги всё ещё идут прямо за спиной. Не оборачивайся.";
+        ghost1.pinned = true;
+        ghost1.liveSynth = true;
+        ghost1.userAuthored = true;
+        out.push_back(std::move(ghost1));
+    }
+    if (psiStage >= 2) {
+        BloknetPost ghost2{};
+        ghost2.id = 99002u;
+        ghost2.parentId = 0u;
+        ghost2.board = BloknetBoard::Bred;
+        ghost2.floorTag = flTagBuf;
+        ghost2.authorTag = "Анон [Терминал]";
+        ghost2.title = "Почему я не помню, как это отправил?";
+        ghost2.body = std::string("Узел ") + flTagBuf +
+                      " показывает мой же номер терминала. Я не подходил к клавиатуре.\n"
+                      "Кто-то печатает от моего имени быстрее, чем я успеваю читать.";
+        ghost2.pinned = false;
+        ghost2.liveSynth = true;
+        ghost2.userAuthored = true;
+        out.push_back(std::move(ghost2));
+    }
+
+    if (cache.liveTemplates.empty()) return;
 
     LiveTemplateVars vars{};
     vars.floor = snap.floor;
@@ -647,7 +825,8 @@ bool live_cache_matches(const LiveSnapCache& cache, const BloknetLiveSnap& snap)
         p.samosborCount != snap.samosborCount ||
         p.powerOutages != snap.powerOutages ||
         p.waterBreaches != snap.waterBreaches ||
-        p.samosborAlarmText != snap.samosborAlarmText) {
+        p.samosborAlarmText != snap.samosborAlarmText ||
+        psi_stage_of(p.psi01) != psi_stage_of(snap.psi01)) {
         return false;
     }
     const std::size_t nChron =
@@ -671,6 +850,8 @@ void update_live_cache(LiveSnapCache& cache, const BloknetLiveSnap& snap,
     cache.prev.powerOutages = snap.powerOutages;
     cache.prev.waterBreaches = snap.waterBreaches;
     cache.prev.samosborAlarmText = snap.samosborAlarmText;
+    cache.prev.psi01 = snap.psi01;
+    cache.prev.safeNoFlicker = snap.safeNoFlicker;
     const std::size_t nChron =
         std::min(snap.chronicleCount, BloknetLiveSnap::kMaxChronicleLines);
     cache.prev.chronicleCount = nChron;
@@ -836,6 +1017,7 @@ void bloknet_ensure_loaded(BloknetUiState& state) {
         append_unique_posts(state.archivePosts, boardCache.posts);
         append_unique_posts(state.archivePosts, feedCache.lorePosts);
         state.loadedFromDisk = true;
+        load_user_posts_sidecar(state);
         return;
     }
 
@@ -844,11 +1026,13 @@ void bloknet_ensure_loaded(BloknetUiState& state) {
         append_unique_posts(state.archivePosts, feedCache.fallbackPosts);
         append_unique_posts(state.archivePosts, feedCache.lorePosts);
         state.loadedFromDisk = false;
+        load_user_posts_sidecar(state);
         return;
     }
 
     state.loadedFromDisk = false;
     seed_minimal_isolated_fallback(state);
+    load_user_posts_sidecar(state);
 }
 
 void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
@@ -871,10 +1055,16 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
     format_floor_tag(snap.floor, flTagBuf, sizeof flTagBuf);
 
     ImGui::PushTextWrapPos(0.0f);
+    if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
     ImGui::TextColored(crt::kPhosphor, "ХРУЩНЕТ :: ЛОКАЛЬНЫЙ ИНТРАНЕТ БЛОКА");
+    if (gpu::imgui_font_heading()) ImGui::PopFont();
     ImGui::SameLine();
     ImGui::TextColored(crt::kPhosphorDim, "| УЗЕЛ %s | ПОСТОВ: %zu",
                        flTagBuf, s_allPosts.size());
+    if (snap.psi01 < 0.50f) {
+        ImGui::SameLine();
+        ImGui::TextColored(crt::kAmber, "| ПОМЕХИ УЗЛА");
+    }
     if (snap.samosborActive) {
         ImGui::SameLine();
         ImGui::TextColored(crt::kDanger, "| [!] САМОСБОР");
@@ -926,6 +1116,20 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
             state.activeBoard = b;
         }
     }
+    {
+        char flBtn[64];
+        std::snprintf(flBtn, sizeof flBtn,
+                      state.filterCurrentFloor ? "[ ★ ТОЛЬКО ЭТОТ ЭТАЖ (%s) ]"
+                                               : "[ ТОЛЬКО ЭТОТ ЭТАЖ ]",
+                      flTagBuf);
+        const float btnW = ImGui::CalcTextSize(flBtn).x + style.FramePadding.x * 2.0f;
+        if (rowTabX + style.ItemSpacing.x + btnW <= availTabW) {
+            ImGui::SameLine();
+        }
+        if (crt_button(flBtn, state.filterCurrentFloor ? crt::kAmber : crt::kPhosphorDim)) {
+            state.filterCurrentFloor = !state.filterCurrentFloor;
+        }
+    }
     ImGui::Separator();
 
     static std::vector<const BloknetPost*> s_ops;
@@ -934,6 +1138,8 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
     for (const BloknetPost* p : s_allPosts) {
         if (p->parentId != 0u) continue;
         if (state.activeBoard != BloknetBoard::All && p->board != state.activeBoard)
+            continue;
+        if (state.filterCurrentFloor && !thread_matches_floor(*p, s_allPosts, snap.floor))
             continue;
         s_ops.push_back(p);
     }
@@ -1177,12 +1383,13 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                     const std::uint32_t newId = np.id;
                     const std::uint32_t jumpId = makeThread ? np.id : selectedOp->id;
                     state.sessionPosts.push_back(std::move(np));
+                    save_user_posts_sidecar(state.sessionPosts);
                     state.selectedThreadId = jumpId;
                     state.composeNewThread = false;
                     state.titleInput[0] = '\0';
                     state.bodyInput[0] = '\0';
                     char msg[96];
-                    std::snprintf(msg, sizeof msg, "Пост #%u отправлен в локальный узел.",
+                    std::snprintf(msg, sizeof msg, "Пост #%u отправлен и сохранён в локальном узле.",
                                   static_cast<unsigned>(newId));
                     state.statusMsg = msg;
                 }
@@ -1205,19 +1412,41 @@ void draw_bloknet_ui(bool* p_open, BloknetUiState& state,
     const ImGuiViewport* vp = ImGui::GetMainViewport();
     const float maxW = std::max(280.0f, vp->WorkSize.x - 16.0f);
     const float maxH = std::max(240.0f, vp->WorkSize.y - 16.0f);
-    const float winW = std::clamp(vp->WorkSize.x * 0.88f, std::min(560.0f, maxW), std::min(1240.0f, maxW));
-    const float winH = std::clamp(vp->WorkSize.y * 0.88f, std::min(400.0f, maxH), std::min(840.0f, maxH));
+    const float winW = std::clamp(vp->WorkSize.x * 0.88f, std::min(320.0f, maxW), std::min(1240.0f, maxW));
+    const float winH = std::clamp(vp->WorkSize.y * 0.88f, std::min(260.0f, maxH), std::min(840.0f, maxH));
+
+    static float s_lastVpW = 0.0f;
+    static float s_lastVpH = 0.0f;
+    const bool vpChanged =
+        std::abs(vp->WorkSize.x - s_lastVpW) > 1.0f ||
+        std::abs(vp->WorkSize.y - s_lastVpH) > 1.0f;
+    s_lastVpW = vp->WorkSize.x;
+    s_lastVpH = vp->WorkSize.y;
+    const ImGuiCond geomCond = vpChanged ? ImGuiCond_Always : ImGuiCond_Appearing;
+
     ImGui::SetNextWindowPos(
         ImVec2(vp->WorkPos.x + vp->WorkSize.x * 0.5f,
                vp->WorkPos.y + vp->WorkSize.y * 0.5f),
-        ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(winW, winH), ImGuiCond_Appearing);
+        geomCond, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(winW, winH), geomCond);
     ImGui::SetNextWindowSizeConstraints(ImVec2(std::min(280.0f, maxW), std::min(240.0f, maxH)),
                                         ImVec2(maxW, maxH));
 
     if (ImGui::Begin("ХРУЩНЕТ :: БЛОК-БОРДА###bloknet_win", p_open,
                      ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar |
                          ImGuiWindowFlags_NoScrollWithMouse)) {
+        // Жёсткий кламп позиции внутри рабочей области экрана
+        const ImVec2 curPos = ImGui::GetWindowPos();
+        const ImVec2 curSz = ImGui::GetWindowSize();
+        const float minX = vp->WorkPos.x + 4.0f;
+        const float minY = vp->WorkPos.y + 4.0f;
+        const float maxX = std::max(minX, vp->WorkPos.x + vp->WorkSize.x - curSz.x - 4.0f);
+        const float maxY = std::max(minY, vp->WorkPos.y + vp->WorkSize.y - curSz.y - 4.0f);
+        const float clampedX = std::clamp(curPos.x, minX, maxX);
+        const float clampedY = std::clamp(curPos.y, minY, maxY);
+        if (std::abs(clampedX - curPos.x) > 0.5f || std::abs(clampedY - curPos.y) > 0.5f) {
+            ImGui::SetWindowPos(ImVec2(clampedX, clampedY));
+        }
         draw_bloknet_panel(state, snap);
         if (!ImGui::IsAnyItemActive() && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
             *p_open = false;

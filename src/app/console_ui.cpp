@@ -138,22 +138,44 @@ void draw_console_ui(bool* p_open,
                      int& histPos)
 {
     if (!p_open || !*p_open || !inputBuf || inputCap == 0) return;
-    const ImGuiIO& io = ImGui::GetIO();
-    if (io.DisplaySize.x <= 0.0f || io.DisplaySize.y <= 0.0f) return;
-    ImGui::SetNextWindowPos(ImVec2(0, 0));
-    ImGui::SetNextWindowSize(ImVec2(io.DisplaySize.x, io.DisplaySize.y * 0.45f));
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    const ImVec2 workPos = vp ? vp->WorkPos : ImVec2(0.0f, 0.0f);
+    const ImVec2 workSize = vp ? vp->WorkSize : ImGui::GetIO().DisplaySize;
+    if (workSize.x <= 0.0f || workSize.y <= 0.0f) return;
+    const float winW = std::max(200.0f, workSize.x);
+    const float minH = std::min(160.0f, workSize.y);
+    const float maxH = std::max(minH, workSize.y * 0.65f);
+    const float winH = std::clamp(workSize.y * 0.45f, minH, maxH);
+    const bool narrow = winW < 760.0f;
+    ImGui::SetNextWindowPos(workPos, ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(winW, winH), ImGuiCond_Always);
     if (!ImGui::Begin("КОНСОЛЬ", p_open,
                       ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
-                          ImGuiWindowFlags_NoCollapse)) {
+                          ImGuiWindowFlags_NoCollapse |
+                          ImGuiWindowFlags_NoSavedSettings)) {
         ImGui::End();
         return;
     }
     const float footer =
         ImGui::GetStyle().ItemSpacing.y + ImGui::GetFrameHeightWithSpacing();
-    ImGui::BeginChild("##console_log", ImVec2(0, -footer), true,
-                      ImGuiWindowFlags_HorizontalScrollbar);
+    const ImGuiWindowFlags logFlags =
+        narrow ? ImGuiWindowFlags_None : ImGuiWindowFlags_HorizontalScrollbar;
+    ImGui::BeginChild("##console_log", ImVec2(0, -footer), true, logFlags);
+    if (narrow) ImGui::PushTextWrapPos(0.0f);
     if (log.empty()) {
-        ImGui::TextDisabled("Служебная консоль. Введите help — список команд, Tab — дополнение.");
+        ImGui::TextDisabled(
+            narrow ? "Консоль. Введите help, Tab — дополнение."
+                   : "Служебная консоль. Введите help — список команд, Tab — дополнение.");
+    } else if (narrow) {
+        for (const std::string& s : log) {
+            if (s.size() >= 2 && s[0] == '>' && s[1] == ' ') {
+                ImGui::PushStyleColor(ImGuiCol_Text, crt::kAmber);
+                ImGui::TextWrapped("%.*s", static_cast<int>(s.size()), s.data());
+                ImGui::PopStyleColor();
+            } else {
+                ImGui::TextWrapped("%.*s", static_cast<int>(s.size()), s.data());
+            }
+        }
     } else {
         ImGuiListClipper clipper;
         clipper.Begin(static_cast<int>(log.size()));
@@ -170,6 +192,7 @@ void draw_console_ui(bool* p_open,
             }
         }
     }
+    if (narrow) ImGui::PopTextWrapPos();
     if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 1.0f)
         ImGui::SetScrollHereY(1.0f);
     ImGui::EndChild();
@@ -186,7 +209,9 @@ void draw_console_ui(bool* p_open,
         *p_focus = false;
     }
     if (ImGui::InputTextWithHint("##console_in",
-                                 "Команда (help — справка, Tab — дополнение)...",
+                                 winW < 520.0f
+                                     ? "Команда (help)..."
+                                     : "Команда (help — справка, Tab — дополнение)...",
                                  inputBuf, inputCap, flags,
                                  ConsoleInputCallback, &ui)) {
         if (inputBuf[0]) {

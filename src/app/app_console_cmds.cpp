@@ -15,6 +15,7 @@
 #include "app/app_light_bridge.h"
 #include "app/app_particle_bridge.h"
 #include "app/app_prof_stats.h"
+#include "app/settings_ui.h"
 #include "app/ui_shell.h"
 #include "core/rng.h"
 #include "core/tick.h"
@@ -22,6 +23,7 @@
 #include "ecs/components.h"
 #include "game/action_table.h"
 #include "game/barter.h"
+#include "game/body_frame.h"
 #include "game/combat.h"
 #include "game/condition.h"
 #include "game/console.h"
@@ -201,18 +203,26 @@ void exec_shell_command(ConsoleShellCtx& ctx, const char* line) {
 void step_focus_pick(ConsoleShellState& st, ConsoleShellCtx& ctx) {
     if (ctx.reg.valid(ctx.player) && ctx.activeLayer != kInvalidLayer) {
         const auto& camF = ctx.reg.get<Controller>(ctx.player);
-        const vec3 aimF = camera_forward(
-            camF.yaw, camF.pitch,
-            steer_frame_of(
-                &ctx.stack.layer(ctx.reg.get<Transform>(ctx.player).layer)
-                     .gravity()));
-        vec3 eyeF = ctx.reg.get<Transform>(ctx.player).pos;
+        const auto& trF = ctx.reg.get<Transform>(ctx.player);
+        const GravityFrame gf = steer_frame_of(
+            &ctx.stack.layer(trF.layer).gravity());
+        const vec3 aimF = camera_forward(camF.yaw, camF.pitch, gf);
+        vec3 eyeF = trF.pos;
         float reachF = game::body_reach(0);
-        if (const auto* nrF = ctx.reg.try_get<game::NpcRef>(ctx.player)) {
-            if (ctx.pool.valid(nrF->id)) {
-                eyeF.z += game::body_eye_height(ctx.pool.height_mm(nrF->id));
-                reachF = game::body_reach(ctx.pool.height_mm(nrF->id));
+        const auto* nrF = ctx.reg.try_get<game::NpcRef>(ctx.player);
+        const auto* aabbF = ctx.reg.try_get<AABB>(ctx.player);
+        if (aabbF != nullptr) {
+            eyeF = game::body_eye(trF.pos, aabbF->half, gf);
+        }
+        if (nrF != nullptr && ctx.pool.valid(nrF->id)) {
+            if (aabbF == nullptr) {
+                const float lift = static_cast<float>(gf.upSign) *
+                                   game::body_eye_height(ctx.pool.height_mm(nrF->id));
+                if (gf.axis == 0) eyeF.x += lift;
+                else if (gf.axis == 1) eyeF.y += lift;
+                else eyeF.z += lift;
             }
+            reachF = game::body_reach(ctx.pool.height_mm(nrF->id));
         }
         const auto profFocusT0 = ctx.prof.now();
         ctx.focus = game::focus_pick(ctx.reg, ctx.stack.layer(ctx.activeLayer),
@@ -247,6 +257,12 @@ void step_focus_pick(ConsoleShellState& st, ConsoleShellCtx& ctx) {
 }
 
 void poll_sdl_events(ConsoleShellCtx& ctx) {
+    const UiConfig& ucfg = ui_runtime_config();
+    ctx.input.set_sensitivity(ucfg.mouseSensitivity);
+    ctx.input.set_invert_y(ucfg.invertY);
+    ctx.input.set_gamepad_deadzone(ucfg.gamepadDeadzone);
+    ctx.input.set_gamepad_look_speed(game::kGamepadLookSpeed * ucfg.gamepadSensitivity);
+
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
         ctx.hud.process_event(e);
@@ -256,7 +272,7 @@ void poll_sdl_events(ConsoleShellCtx& ctx) {
             e.type == SDL_EVENT_WINDOW_HIDDEN) {
             ctx.attackHeld = false;
             ctx.rmbHeld = false;
-            if (!ctx.shotPath && ctx.shell.playing()) {
+            if (!ctx.shotPath && ctx.shell.playing() && ucfg.pauseOnFocusLost) {
                 ctx.shell.screen = AppScreen::Pause;
                 ctx.shell.menuPage = 0;
                 ctx.shell.settingsTab = nullptr;
@@ -266,12 +282,38 @@ void poll_sdl_events(ConsoleShellCtx& ctx) {
         }
         if (ctx.shell.screen == AppScreen::Intro &&
             (e.type == SDL_EVENT_KEY_DOWN ||
-             e.type == SDL_EVENT_MOUSE_BUTTON_DOWN)) {
+             e.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
+             e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN)) {
             ctx.shell.screen = AppScreen::Menu;
             ctx.shell.menuPage = 0;
             ctx.introFx.retarget_title(ImGui::GetIO().DisplaySize.x,
                                        ImGui::GetIO().DisplaySize.y);
             continue;
+        }
+        if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && ctx.rebindCapture < 0) {
+            const auto btn = static_cast<SDL_GamepadButton>(e.gbutton.button);
+            if (btn == SDL_GAMEPAD_BUTTON_START &&
+                (ctx.shell.playing() || ctx.shell.screen == AppScreen::Pause)) {
+                exec_shell_command(ctx, "menu");
+            } else if (ctx.shell.playing()) {
+                if (btn == SDL_GAMEPAD_BUTTON_WEST &&
+                    ctx.shell.window == UiWindow::None && !ctx.showConsole && !ctx.showBloknet) {
+                    exec_shell_command(ctx, "interact");
+                } else if (btn == SDL_GAMEPAD_BUTTON_NORTH &&
+                           (ctx.shell.window == UiWindow::None ||
+                            ctx.shell.window == UiWindow::Inventory) &&
+                           !ctx.showConsole && !ctx.showBloknet) {
+                    exec_shell_command(ctx, "inventory");
+                } else if (btn == SDL_GAMEPAD_BUTTON_BACK &&
+                           (ctx.shell.window == UiWindow::None ||
+                            ctx.shell.window == UiWindow::Journal) &&
+                           !ctx.showConsole && !ctx.showBloknet) {
+                    exec_shell_command(ctx, "journal");
+                } else if (btn == SDL_GAMEPAD_BUTTON_EAST &&
+                           (ctx.shell.window != UiWindow::None || ctx.showBloknet || ctx.showConsole)) {
+                    exec_shell_command(ctx, "menu");
+                }
+            }
         }
         if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
             if (ctx.rebindCapture >= 0) {
@@ -285,22 +327,74 @@ void poll_sdl_events(ConsoleShellCtx& ctx) {
                 if (ctx.saveBinds) ctx.saveBinds(ctx.cbUser);
                 ctx.input.set_move_binds(game::keybind_move_binds(ctx.binds));
             } else {
-                // showConsole, а не только WantTextInput: фокус слетает с поля после Enter, и набор дёргал бы бинды
-                const bool typing = ctx.showConsole ||
-                                    ImGui::GetIO().WantTextInput ||
-                                    ctx.shell.window != UiWindow::None;
+                const bool wantText = ImGui::GetIO().WantTextInput;
+                // При активном текстовом поле (поиск, пост Хрущнета, консоль) буквенные бинды
+                // включая kBindTyping (I/ш, J/о) блокируются — пропускаем только Esc/консоль.
+                const bool typing = ctx.showConsole || wantText ||
+                                    ctx.shell.window != UiWindow::None ||
+                                    ctx.showBloknet;
                 const game::KeyBind* kb = ctx.binds.find_scancode(
                     static_cast<std::uint16_t>(e.key.scancode));
                 if (kb &&
                     (ctx.shell.playing() ||
                      ((ctx.shell.screen == AppScreen::Pause ||
                        ctx.shell.screen == AppScreen::RunOver) &&
-                      (kb->flags & game::kBindAlways))) &&
-                    (!typing ||
-                     ((kb->flags & game::kBindTyping) &&
-                      (!ctx.showConsole ||
-                       std::strcmp(kb->action, "console") == 0)))) {
-                    exec_shell_command(ctx, kb->command);
+                      (kb->flags & game::kBindAlways)))) {
+                    const bool isConsoleAct = std::strcmp(kb->action, "console") == 0;
+                    const bool isMenuAct = std::strcmp(kb->action, "menu") == 0;
+                    const bool allowWhileTyping =
+                        (kb->flags & game::kBindTyping) != 0u &&
+                        ((ctx.showConsole || wantText) ? (isConsoleAct || isMenuAct) : true);
+                    if (!typing || allowWhileTyping) {
+                        exec_shell_command(ctx, kb->command);
+                    }
+                } else if (ctx.shell.playing() && !typing &&
+                           ctx.reg.valid(ctx.player) &&
+                           e.key.scancode >= SDL_SCANCODE_1 &&
+                           e.key.scancode <= SDL_SCANCODE_5) {
+                    const std::size_t hbIdx =
+                        static_cast<std::size_t>(e.key.scancode - SDL_SCANCODE_1);
+                    const std::int8_t invSlot = shell_hotbar_slots()[hbIdx];
+                    if (invSlot >= 0 && invSlot < game::kInvSlots) {
+                        const auto* nrH = ctx.reg.try_get<game::NpcRef>(ctx.player);
+                        if (nrH != nullptr && ctx.pool.valid(nrH->id)) {
+                            game::Inventory& pinv = ctx.pool.inventory(nrH->id);
+                            const game::ItemSlot& sl = pinv.slots[invSlot];
+                            if (game::item_valid(sl.item) && sl.count > 0u) {
+                                const bool canUse =
+                                    game::serve_item_verb(sl.item) < game::kVerbCount ||
+                                    game::craft_source_for_item(sl.item) != game::kCraftSourceCount;
+                                const game::FormRole role = game::item_def(sl.item).equipRole;
+                                if (canUse) {
+                                    ctx.useItemWanted = sl.item;
+                                } else if (role == game::FormRole::Arm) {
+                                    game::Equipped& peq =
+                                        ctx.reg.get_or_emplace<game::Equipped>(ctx.player);
+                                    const bool inL =
+                                        game::equip_cell(peq, game::hand_slot(false)) == invSlot;
+                                    if (inL)
+                                        game::unequip_slot(peq, game::hand_slot(false));
+                                    else
+                                        game::equip_hand(pinv, peq,
+                                                         static_cast<std::uint8_t>(invSlot), false);
+                                    game::sync_armour(ctx.reg, ctx.pool, ctx.player);
+                                } else if (role != game::kNoEquipRole) {
+                                    game::Equipped& peq =
+                                        ctx.reg.get_or_emplace<game::Equipped>(ctx.player);
+                                    const game::EquipSlot es = game::role_slot(role);
+                                    if (game::equip_slot_valid(es) &&
+                                        game::equip_cell(peq, es) == invSlot) {
+                                        game::unequip_slot(peq, es);
+                                    } else {
+                                        game::equip_item(pinv, peq, static_cast<std::uint8_t>(invSlot));
+                                    }
+                                    game::sync_armour(ctx.reg, ctx.pool, ctx.player);
+                                }
+                            } else {
+                                shell_hotbar_slots()[hbIdx] = -1;
+                            }
+                        }
+                    }
                 }
             }
         }

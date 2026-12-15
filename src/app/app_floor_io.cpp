@@ -18,6 +18,22 @@
 
 namespace giga::app {
 
+namespace {
+
+void backup_floor_file_before_overwrite(const std::string& pathUtf8) {
+    if (pathUtf8.empty()) return;
+    std::vector<std::uint8_t> existing;
+    if (!read_bytes_file(existing, pathUtf8.c_str()) || existing.empty()) return;
+    const std::string bakPath = pathUtf8 + ".bak";
+    if (!write_bytes_file(existing, bakPath.c_str())) {
+        std::fprintf(stderr,
+                     "[save] ПРЕДУПРЕЖДЕНИЕ: не удалось обновить резерв %s\n",
+                     bakPath.c_str());
+    }
+}
+
+} // namespace
+
 FloorIoState::~FloorIoState() {
     (void)flush_floor_write();
     flush_light_vis_store();
@@ -75,6 +91,7 @@ bool FloorIoState::write_floor_file(const World& w, int floor,
     game::floor_file_write(w, floor, bytes, &ents, &key);
     const auto t2 = std::chrono::steady_clock::now();
     const std::string path = slot_floor_write(saveSlot, floor);
+    if (!path.empty()) backup_floor_file_before_overwrite(path);
     const bool ok = !path.empty() && write_bytes_file(bytes, path.c_str());
     const auto t3 = std::chrono::steady_clock::now();
     const auto ms = [](std::chrono::steady_clock::time_point a,
@@ -137,6 +154,7 @@ bool FloorIoState::write_floor_file_async(World& w, int floor,
                              floor, settled);
             std::vector<std::uint8_t> bytes;
             game::floor_file_write(tmp, floor, bytes, ep.get(), &key);
+            backup_floor_file_before_overwrite(p);
             return write_bytes_file(bytes, p.c_str());
         });
     {
@@ -167,16 +185,17 @@ void FloorIoState::flush_light_vis_store() {
 void FloorIoState::store_light_vis_async(std::uint64_t key,
                                          const game::LightVisBake& b,
                                          std::size_t keep) {
+    const std::size_t effectiveKeep = std::max(keep, kMinLightVisCacheKeep);
     auto bytes = std::make_shared<std::vector<std::uint8_t>>();
     game::light_vis_cache_encode(b, key, *bytes);
     const std::string p = app_paths().light_vis_file(key);
     flush_light_vis_store();
     std::future<void> fut = std::async(
-        std::launch::async, [bytes, p, keep]() {
+        std::launch::async, [bytes, p, effectiveKeep]() {
             if (!write_bytes_file(*bytes, p.c_str()))
                 std::fprintf(stderr, "[lightvis] cache store FAILED: %s\n",
                              p.c_str());
-            prune_light_vis_cache(keep, p);
+            prune_light_vis_cache(effectiveKeep, p);
         });
     {
         std::lock_guard<std::mutex> lk(ioMx_);
@@ -186,6 +205,7 @@ void FloorIoState::store_light_vis_async(std::uint64_t key,
 
 void FloorIoState::prune_light_vis_cache(std::size_t keep,
                                          const std::string& keepPath) {
+    const std::size_t effectiveKeep = std::max(keep, kMinLightVisCacheKeep);
     namespace fs = std::filesystem;
     std::error_code ec;
     const fs::path cacheDir = fs_path_from_utf8(app_paths().light_vis_dir());
@@ -218,7 +238,8 @@ void FloorIoState::prune_light_vis_cache(std::size_t keep,
                      ec.message().c_str());
     }
     const std::size_t otherKeep =
-        (!protectedPath.empty() && keep > 0) ? (keep - 1) : keep;
+        (!protectedPath.empty() && effectiveKeep > 0) ? (effectiveKeep - 1)
+                                                      : effectiveKeep;
     if (files.size() <= otherKeep) return;
     std::sort(files.begin(), files.end(),
               [](const auto& a, const auto& b) { return a.first < b.first; });
@@ -259,15 +280,68 @@ bool FloorIoState::apply_floor_file(World& w, int floor,
     const std::string path = slot_floor_read(saveSlot, floor);
     if (path.empty()) return false;
     std::vector<std::uint8_t> bytes;
-    if (!read_bytes_file(bytes, path.c_str())) return false;
+    const bool primaryRead = read_bytes_file(bytes, path.c_str());
     game::SaveError err = game::SaveError::None;
     game::FloorEntityState ents;
-    if (!game::floor_file_read(bytes.data(), bytes.size(), w, nullptr, &err,
-                               &key, &ents)) {
-        std::fprintf(stderr,
-                     "[save] %s refused: %s (floor regenerates pristine)\n",
-                     path.c_str(), game::save_error_text(err));
-        return false;
+    bool decoded = false;
+    if (primaryRead) {
+        decoded = game::floor_file_read(bytes.data(), bytes.size(), w, nullptr,
+                                        &err, &key, &ents);
+    }
+    if (!decoded) {
+        if (primaryRead && !bytes.empty()) {
+            const std::string corruptBak = path + ".corrupt.bak";
+            if (write_bytes_file(bytes, corruptBak.c_str())) {
+                std::fprintf(stderr,
+                             "[save] ВНИМАНИЕ: повреждённый файл этажа %d (%s) "
+                             "отклонён (%s); копия сохранена в %s\n",
+                             floor, path.c_str(), game::save_error_text(err),
+                             corruptBak.c_str());
+            } else {
+                std::fprintf(stderr,
+                             "[save] ВНИМАНИЕ: файл этажа %d (%s) отклонён (%s), "
+                             "сохранить .corrupt.bak не удалось\n",
+                             floor, path.c_str(), game::save_error_text(err));
+            }
+        }
+        std::vector<std::string> fallbacks;
+        fallbacks.push_back(path + ".bak");
+        const std::string committed = app_paths().floor_save(saveSlot, floor);
+        if (committed != path && !committed.empty()) {
+            fallbacks.push_back(committed);
+            fallbacks.push_back(committed + ".bak");
+        }
+        for (const std::string& fbPath : fallbacks) {
+            std::vector<std::uint8_t> fbBytes;
+            if (!read_bytes_file(fbBytes, fbPath.c_str()) || fbBytes.empty())
+                continue;
+            game::SaveError fbErr = game::SaveError::None;
+            game::FloorEntityState fbEnts;
+            if (game::floor_file_read(fbBytes.data(), fbBytes.size(), w,
+                                      nullptr, &fbErr, &key, &fbEnts)) {
+                ents = std::move(fbEnts);
+                decoded = true;
+                std::fprintf(
+                    stderr,
+                    "[save] ВОССТАНОВЛЕНИЕ: этаж %d успешно загружен из "
+                    "резервной копии %s — схроны и разрушения сохранены\n",
+                    floor, fbPath.c_str());
+                break;
+            }
+            std::fprintf(stderr,
+                         "[save] резервная копия этажа %d (%s) не подошла: %s\n",
+                         floor, fbPath.c_str(), game::save_error_text(fbErr));
+        }
+        if (!decoded) {
+            if (primaryRead) {
+                std::fprintf(
+                    stderr,
+                    "[save] ПРЕДУПРЕЖДЕНИЕ: все копии этажа %d недействительны "
+                    "(%s); выполняется перегенерация этажа\n",
+                    floor, game::save_error_text(err));
+            }
+            return false;
+        }
     }
     {
         std::lock_guard<std::mutex> lk(restoreMx_);

@@ -17,6 +17,7 @@ class World;
 namespace giga::app {
 
 inline constexpr int kMaxSaveSlots = 8;
+inline constexpr std::size_t kMinLightVisCacheKeep = 64;
 
 class FloorIoState {
 public:
@@ -44,7 +45,7 @@ public:
                                      std::size_t cap);
     void flush_light_vis_store();
     void store_light_vis_async(std::uint64_t key, const game::LightVisBake& b,
-                               std::size_t keep = 16);
+                               std::size_t keep = kMinLightVisCacheKeep);
     static void prune_light_vis_cache(std::size_t keep,
                                       const std::string& keepPath = {});
 

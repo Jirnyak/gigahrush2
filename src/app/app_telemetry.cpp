@@ -107,9 +107,13 @@ void telemetry_frame_step(TelemetryState& st, const FrameTelemetryCtx& ctx) {
 
         // Разбор — до сброса меток в блоке [prof] ниже: только здесь он принадлежит провалившемуся кадру
         if (!prof.profOn) {
-            std::fprintf(stderr,
-                         "[hitch-cpu] разбор недоступен — нужен "
-                         "GIGA_PROF=1 (или --prof)\n");
+            static bool warnedNoProf = false;
+            if (!warnedNoProf) {
+                warnedNoProf = true;
+                std::fprintf(stderr,
+                             "[hitch-cpu] разбор недоступен — нужен "
+                             "GIGA_PROF=1 (или --prof)\n");
+            }
         } else {
             char cpu[768] = {};
             std::size_t n = 0;
@@ -299,6 +303,7 @@ void telemetry_frame_step(TelemetryState& st, const FrameTelemetryCtx& ctx) {
         }
     }
 
+    if (soak_log_enabled()) {
     if (!st.soakClockInit) {
         st.soakClockInit = true;
         st.soakT0 = std::chrono::steady_clock::now();
@@ -441,6 +446,7 @@ void telemetry_frame_step(TelemetryState& st, const FrameTelemetryCtx& ctx) {
         st.soakFrames = 0;
         st.soakHitches = 0;
         st.soakWorst = 0.0f;
+    }
     }
 
     prof.frameMark = FrameMark{};
@@ -1057,6 +1063,7 @@ void telemetry_shot_post_action_report(const gpu::VulkanRenderer& renderer,
 }
 
 void telemetry_report_geom_exit(const AppProfState& prof) {
+    flush_app_logs();
     for (std::size_t i = 0; i < game::kGeomWriterCount; ++i) {
         if (prof.geomStats.calls[i] != 0u)
             std::fprintf(stderr,

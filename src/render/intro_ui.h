@@ -31,6 +31,7 @@ struct IntroFx {
     std::uint32_t seed = 0x7E9E71Cu;
     float pmx = -1000.0f, pmy = -1000.0f;
     float lastW = 0.0f, lastH = 0.0f;
+    float crtClock = 0.0f;
 
     std::vector<int> gridHead, gridNext;
     std::vector<std::uint8_t> hot;
