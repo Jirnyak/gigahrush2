@@ -10,6 +10,7 @@
 
 #include "ecs/components.h"
 #include "game/combat.h"
+#include "game/encumbrance.h"
 #include "game/effect.h"
 #include "game/elevator.h"
 #include "game/macro_sim.h"
@@ -880,7 +881,7 @@ bool cmd_carry(ConsoleContext& ctx, int argc, const char* const* argv,
         if (out && cap) put(out, cap, "carry: player or ecs missing");
         return false;
     }
-    float throwSpeed = 6.0f;
+    float throwSpeed = kMotorSpeedMps;
     if (argc >= 2)
         throwSpeed = std::clamp(static_cast<float>(std::atof(argv[1])),
                                 0.0f, 30.0f);
@@ -923,7 +924,8 @@ bool cmd_carry(ConsoleContext& ctx, int argc, const char* const* argv,
     }
     // Дотянуться на 2.5 м — та же дистанция, что у обычной интеракции.
     const Entity taken =
-        carry_nearest_body(*ctx.ecs, ctx.player, gf, 2.5f, freeHands);
+        carry_nearest_body(*ctx.ecs, ctx.player, gf, 2.5f, freeHands,
+                           body_carry_force(*ctx.ecs, ctx.player, ctx.tick));
     if (taken == entt::null) {
         if (out && cap) put(out, cap, "carry: nothing within reach");
         return false;

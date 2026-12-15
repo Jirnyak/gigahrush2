@@ -140,6 +140,8 @@ struct Anchor {
     std::uint8_t node = 0; // часть BodyParts носителя; 0 — сам носитель
     Frame local;           // кадр объекта в кадре узла
     Frame at;              // цель в мире, пишет anchor_step
+    float force = 0.0f;    // Н — предел силы мотора; 0 — объект стоит в цели жёстко
+    float miss = 0.0f;     // м — промах мимо цели после прошлого тика, пишет солвер
 };
 
 struct AnchorLoad {

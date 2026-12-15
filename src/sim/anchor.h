@@ -10,7 +10,11 @@ namespace giga {
 
 Frame anchor_node_frame(const Registry& reg, Entity to, std::uint8_t node);
 
-void anchor_attach(Registry& reg, Entity e, Entity to, std::uint8_t node, const Frame& local);
+// Рука ведёт ношу не быстрее, чем бросает её
+inline constexpr float kMotorSpeedMps = 6.0f;
+
+void anchor_attach(Registry& reg, Entity e, Entity to, std::uint8_t node, const Frame& local,
+                   float force = 0.0f);
 void anchor_release(Registry& reg, Entity e);
 
 inline bool anchor_loaded(const Registry& reg, Entity to, std::uint8_t node) {

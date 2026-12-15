@@ -2072,9 +2072,9 @@ int main(int argc, char** argv) {
                                 &stack.layer(reg.get<Transform>(player).layer)
                                      .gravity()));
                         if (carriedL && atkEdge)
-                            game::drop_carried(reg, player, pfwd, 6.0f, 0);
+                            game::drop_carried(reg, player, pfwd, kMotorSpeedMps, 0);
                         if (carriedR && rmbEdge)
-                            game::drop_carried(reg, player, pfwd, 6.0f, 1);
+                            game::drop_carried(reg, player, pfwd, kMotorSpeedMps, 1);
                     }
                 }
                 meleeHits += game::mob_attack_step(reg,

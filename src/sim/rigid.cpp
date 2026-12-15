@@ -201,6 +201,23 @@ AgentForm agent_form(vec3 half) {
     return f;
 }
 
+// Мотор якоря: догнать цель к концу тика, но не быстрее броска; прирост за подшаг — не больше силы
+void motor_drive(const Anchor& a, const Transform& tr, vec3 carrierV, float left, float h,
+                 vec3& v, RigidBody& rb) {
+    const vec3 gap = wrap_delta3(tr.pos, a.at.pos, kWorldExtent);
+    const vec3 want = carrierV + clamp_vec_mag(gap * (1.0f / left), kMotorSpeedMps);
+    v += clamp_vec_mag(want - v, a.force * rb.invMass * h);
+    quat dq = quat_mul(a.at.q, quat_conj(tr.q));
+    if (dq.w < 0.0f) dq = quat{-dq.x, -dq.y, -dq.z, -dq.w};
+    const vec3 axis{dq.x, dq.y, dq.z};
+    const float sinHalf = length(axis);
+    vec3 spin{0.0f, 0.0f, 0.0f};
+    if (sinHalf > 1e-6f)
+        spin = axis * (2.0f * std::atan2(sinHalf, dq.w) / (sinHalf * left));
+    const vec3 wantW = clamp_vec_mag(spin, kMotorSpeedMps / rb.radius);
+    rb.w += clamp_vec_mag(wantW - rb.w, a.force * rb.radius * rb.invInertia * h);
+}
+
 } // namespace
 
 void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
@@ -228,6 +245,11 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     // Объявлен ДО лямбд солвера: счётчики пробуждений по источнику стоят в
     // самих точках сброса сна, а не считаются задним числом по сумме.
     RigidStats stats;
+
+    auto held_rigid = [&](Entity e) {
+        const Anchor* a = reg.try_get<const Anchor>(e);
+        return a != nullptr && !(a->force > 0.0f);
+    };
 
     auto moving = [](const RigidBody& rb, const vec3& v) {
         return dot(v, v) >= kWakeV2 ||
@@ -283,10 +305,10 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             (!rbB || rbB->asleep || rbB->suspended))
             return;
 
-        const bool aKinematic = reg.all_of<Anchor>(jl.a) || ra.asleep ||
+        const bool aKinematic = held_rigid(jl.a) || ra.asleep ||
                                 ra.suspended;
         const bool bKinematic =
-            rbB && (reg.all_of<Anchor>(jl.b) || rbB->asleep ||
+            rbB && (held_rigid(jl.b) || rbB->asleep ||
                     rbB->suspended);
         if (aKinematic && (bKinematic || !rbB)) return; // двигать нечего
         const float imA = aKinematic ? 0.0f : ra.invMass;
@@ -396,11 +418,11 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         auto& ra = reg.get<RigidBody>(jl.a);
         auto& rb = reg.get<RigidBody>(jl.b);
         const float iiA =
-            (ra.asleep || ra.suspended || reg.all_of<Anchor>(jl.a))
+            (ra.asleep || ra.suspended || held_rigid(jl.a))
                 ? 0.0f
                 : ra.invInertia;
         const float iiB =
-            (rb.asleep || rb.suspended || reg.all_of<Anchor>(jl.b))
+            (rb.asleep || rb.suspended || held_rigid(jl.b))
                 ? 0.0f
                 : rb.invInertia;
         if (iiA + iiB < 1e-9f) return;
@@ -795,10 +817,13 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         auto heldView = reg.view<RigidBody, Velocity, const Anchor>();
         for (auto e : heldView) {
             auto& rb = heldView.get<RigidBody>(e);
-            const Velocity* cv = reg.try_get<const Velocity>(heldView.get<const Anchor>(e).to);
-            heldView.get<Velocity>(e).v =
-                clamp_vec_mag(cv != nullptr ? cv->v : vec3{0.0f, 0.0f, 0.0f}, kMaxLinSpeed);
-            rb.w = vec3{0.0f, 0.0f, 0.0f}; // в руках не крутится
+            const Anchor& a = heldView.get<const Anchor>(e);
+            if (!(a.force > 0.0f)) {
+                const Velocity* cv = reg.try_get<const Velocity>(a.to);
+                heldView.get<Velocity>(e).v =
+                    clamp_vec_mag(cv != nullptr ? cv->v : vec3{0.0f, 0.0f, 0.0f}, kMaxLinSpeed);
+                rb.w = vec3{0.0f, 0.0f, 0.0f}; // в руках не крутится
+            }
             rb.asleep = false; // кинематика жива для линков
             rb.sleepTicks = 0;
             rb.quietTicks = 0; // несомое тело никогда не копит тишину для F2
@@ -1073,7 +1098,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     bodyBins.clear();
     binRuns.clear();
     for (auto e : view) {
-        if (reg.all_of<Anchor>(e)) continue; // несомое пар не порождает
+        if (held_rigid(e)) continue; // стоящее в цели жёстко пар не порождает
         const auto& tr = view.get<Transform>(e);
         bodyBins.add(cell_bin_key(tr.layer, cell_coord(tr.pos.x),
                                   cell_coord(tr.pos.y), cell_coord(tr.pos.z)),
@@ -1236,9 +1261,9 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             !std::isfinite(jl.restLen))
             return;
         const bool aFixed =
-            ra.asleep || ra.suspended || reg.all_of<Anchor>(jl.a);
+            ra.asleep || ra.suspended || held_rigid(jl.a);
         const bool bFixed = !rbB || rbB->asleep || rbB->suspended ||
-                            reg.all_of<Anchor>(jl.b);
+                            held_rigid(jl.b);
         if (aFixed && bFixed) return;
         const float imA = aFixed ? 0.0f : ra.invMass;
         const float iiA = aFixed ? 0.0f : ra.invInertia;
@@ -1285,7 +1310,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         chainContacts.clear();
         for (auto e : view) {
             auto& rb = view.get<RigidBody>(e);
-            if (rb.asleep || rb.suspended || reg.all_of<Anchor>(e)) continue;
+            if (rb.asleep || rb.suspended || held_rigid(e)) continue;
             auto& tr = view.get<Transform>(e);
             auto& vel = view.get<Velocity>(e);
             if (!stack.valid(tr.layer)) continue;
@@ -1301,6 +1326,11 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 air_drag_step(vel.v,
                               drag_q(vec3{rb.radius, rb.radius, rb.radius}, mass),
                               h);
+                if (const Anchor* a = reg.try_get<const Anchor>(e)) {
+                    const Velocity* cv = reg.try_get<const Velocity>(a->to);
+                    motor_drive(*a, tr, cv != nullptr ? cv->v : vec3{0.0f, 0.0f, 0.0f},
+                                h * static_cast<float>(steps - s), h, vel.v, rb);
+                }
             }
             vel.v = clamp_vec_mag(vel.v, kMaxLinSpeed);
             rb.w = clamp_vec_mag(rb.w, kMaxAngSpeed);
@@ -1566,6 +1596,23 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             else ++stats.quietNoTouch;
             rb.sleepTicks = 0;
         }
+    }
+
+    {
+        // Мотор отпускает, когда упёрся: промах больше радиуса тела и за тик не сократился
+        static thread_local std::vector<Entity> slipped;
+        slipped.clear();
+        auto motorView = reg.view<const RigidBody, const Transform, Anchor>();
+        for (auto e : motorView) {
+            Anchor& a = motorView.get<Anchor>(e);
+            if (!(a.force > 0.0f)) continue;
+            const RigidBody& rb = motorView.get<const RigidBody>(e);
+            const float miss = length(wrap_delta3(motorView.get<const Transform>(e).pos,
+                                                  a.at.pos, kWorldExtent));
+            if (rb.touchedTick && miss > rb.radius && miss >= a.miss) slipped.push_back(e);
+            a.miss = miss;
+        }
+        for (Entity e : slipped) anchor_release(reg, e);
     }
 
     link_error_sweep();

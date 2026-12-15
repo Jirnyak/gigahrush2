@@ -29,12 +29,16 @@ Frame anchor_node_frame(const Registry& reg, Entity to, std::uint8_t node) {
     return Frame{tr.pos, tr.q};
 }
 
-void anchor_attach(Registry& reg, Entity e, Entity to, std::uint8_t node, const Frame& local) {
+void anchor_attach(Registry& reg, Entity e, Entity to, std::uint8_t node, const Frame& local,
+                   float force) {
     Anchor a;
     a.to = to;
     a.node = node;
     a.local = local;
     a.at = frame_mul(anchor_node_frame(reg, to, node), local);
+    a.force = force;
+    if (const Transform* tr = reg.try_get<const Transform>(e))
+        a.miss = length(wrap_delta3(tr->pos, a.at.pos, kWorldExtent));
     reg.emplace_or_replace<Anchor>(e, a);
     reg.get_or_emplace<AnchorLoad>(to).nodes |= 1u << node;
 }
@@ -68,8 +72,10 @@ AnchorTick anchor_step(Registry& reg) {
         const Frame at = frame_mul(anchor_node_frame(reg, a.to, a.node), a.local);
         if (finite_frame(at)) a.at = Frame{wrap_pos(at.pos, kWorldExtent), at.q};
         if (Transform* tr = reg.try_get<Transform>(e)) {
-            tr->pos = a.at.pos;
-            tr->q = a.at.q;
+            if (!(a.force > 0.0f)) {
+                tr->pos = a.at.pos;
+                tr->q = a.at.q;
+            }
             tr->layer = reg.get<const Transform>(a.to).layer;
         }
         reg.get_or_emplace<AnchorLoad>(a.to).nodes |= 1u << a.node;

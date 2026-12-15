@@ -1,6 +1,7 @@
 #include "game/encumbrance.h"
 
 #include <cmath>
+#include <vector>
 
 #include "core/rng.h"
 #include "ecs/components.h"
@@ -107,6 +108,12 @@ PaceCensus pace_census(const Registry& reg, LayerId layer) {
     return out;
 }
 
+float body_carry_force(const Registry& reg, Entity e, std::uint64_t tick) {
+    if (!reg.valid(e) || !reg.all_of<Climb>(e)) return 0.0f;
+    return static_cast<float>(carry_capacity_g(body_quantity(reg, e, Quantity::Carry, tick))) *
+           0.001f * kStdGravityMps2;
+}
+
 EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
                                  float dt, std::uint64_t tick,
                                  NoiseField* noiseField,
@@ -114,6 +121,19 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
     const GravityField* gravity = world != nullptr ? &world->gravity() : nullptr;
     EncumbranceTick out;
     if (dt <= 0.0f) return out;
+
+    struct Held {
+        Entity carrier;
+        Entity thing;
+        std::uint32_t g;
+    };
+    static thread_local std::vector<Held> held;
+    held.clear();
+    for (auto [he, a, rb] : reg.view<const Anchor, const RigidBody>().each()) {
+        const Mass* m = reg.try_get<const Mass>(he);
+        const float kg = m != nullptr ? m->kg : (rb.invMass > 0.0f ? 1.0f / rb.invMass : 0.0f);
+        held.push_back(Held{a.to, he, static_cast<std::uint32_t>(kg * 1000.0f + 0.5f)});
+    }
 
     const std::uint32_t phase =
         static_cast<std::uint32_t>(tick % kEncumbrancePeriod);
@@ -124,9 +144,15 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         const NpcId id = view.get<const NpcRef>(e).id;
         if (!pool.valid(id) || !pool.alive(id)) continue;
         if (hash_u32(id) % kEncumbrancePeriod != phase) continue;
-        const std::uint32_t carriedG = inventory_mass_g(pool.inventory(id));
+        std::uint32_t carriedG = inventory_mass_g(pool.inventory(id));
         const std::uint32_t capacityG =
             carry_capacity_g(body_quantity(reg, e, Quantity::Carry, tick));
+        for (const Held& h : held) {
+            if (h.carrier != e) continue;
+            carriedG += h.g;
+            if (Anchor& a = reg.get<Anchor>(h.thing); a.force > 0.0f)
+                a.force = static_cast<float>(capacityG) * 0.001f * kStdGravityMps2;
+        }
         const EncumbranceEffect eff = encumbrance_of(carriedG, capacityG);
 
         // MASS = BODY + LOAD. This is the whole "no new mechanic" half: from here

@@ -656,7 +656,7 @@ static float body_reach(const Registry& reg, Entity e, vec3 dir) {
 }
 
 Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
-                          float reachM, std::uint8_t freeHands) {
+                          float reachM, std::uint8_t freeHands, float forceN) {
     if ((freeHands & 0x3u) == 0) return entt::null; // обе руки заняты
     if (!reg.valid(carrier) || !reg.all_of<Transform>(carrier))
         return entt::null;
@@ -707,7 +707,7 @@ Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
         local = frame_mul(socket, Frame{vec3{body_reach(reg, best, toHand), 0.0f, 0.0f},
                                         quat_normalize(quat_mul(quat_conj(grip.q), bestQ))});
     }
-    anchor_attach(reg, best, carrier, node, local);
+    anchor_attach(reg, best, carrier, node, local, forceN);
     return best;
 }
 

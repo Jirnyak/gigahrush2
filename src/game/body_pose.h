@@ -159,7 +159,7 @@ std::uint8_t body_hand_node(const Registry& reg, Entity e, int hand);
 std::uint8_t body_sense_node(const Registry& reg, Entity e);
 
 Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
-                          float reachM, std::uint8_t freeHands = 0x3);
+                          float reachM, std::uint8_t freeHands = 0x3, float forceN = 0.0f);
 
 std::uint32_t drop_carried(Registry& reg, Entity carrier, const vec3& forward,
                            float throwSpeed, int hand = -1);
