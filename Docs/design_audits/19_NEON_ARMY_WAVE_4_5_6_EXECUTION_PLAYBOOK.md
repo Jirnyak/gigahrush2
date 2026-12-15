@@ -1,9 +1,15 @@
 # Военный План Армии Неонов (Волны 4 → 5 → 6): Тотальное выкорчёвывание UX/Геймдизайн/Визуал/Контент-дыр без единого конфликта с Ядром Жирняка
 
-> **Статус:** ГОТОВ К РАЗВЁРТЫВАНИЮ (`HEAD 5b3f6d3e`, база Wave-3 чиста на `origin/main`).
-> **Масштаб:** **3 волны × 4–5 параллельных субагентов `Gemini 4 Neon`** (`15` непересекающихся боевых слотов).
-> **Главный закон плана:** Вычистить, выкорчевать и переделать под корень ВСЁ, что делает игру неудобной, немой, одинаковой или уродливой — строго в открытых контурах **`open`** и разрешённой **`shell`**, не залезая в стоп-зоны ядра и закрытые линии партнёров, чтобы Жирняк ни разу не откатил работу и не тратил время на конфликты.
-> **Источник истины:** [AGENTS.md](file:///c:/gigahrush2/AGENTS.md), [GEMINI.md](file:///c:/gigahrush2/GEMINI.md), [tools/core_boundary.txt](file:///c:/gigahrush2/tools/core_boundary.txt), [tools/core_lock.txt](file:///c:/gigahrush2/tools/core_lock.txt), [tools/module_words.txt](file:///c:/gigahrush2/tools/module_words.txt), [markoaudit/plans/core-closure.md](file:///c:/gigahrush2/markoaudit/plans/core-closure.md), [NEXT_SESSION.md](file:///c:/gigahrush2/NEXT_SESSION.md), а также аудиты [01..18](file:///c:/gigahrush2/Docs/design_audits/18_MESSAGE_TO_JIRNYAK_CORE_RFC_AND_OPUS_ROAST.md) и живой разбор скриншотов Round-4.
+> **Актуальный статус (`2026-12-16`, `HEAD d0d4758d`):** **ВОЛНА 4 И БОЛЬШАЯ ЧАСТЬ ВОЛНЫ 5 ВЛИТЫ В `origin/main` (`ea1d33f3..d0d4758d`)!**
+> - **Выполнено:** Перестройка всех **15 модулей этажей** с выкорчёвыванием старой клон-сетки (`4c849634`), шейдеры Beer-Lambert / туман / тени и `-354.9 MiB` KTX2 (`ea1d33f3`), паспорта лифтов и CRT HUD (`e215dce8`), Дары Шва + 31 перк + 53 CC0 WAV + 3D-Noita реакции + Dice AI (`e973077d`), синк с `FormRole::{Grasp,Rigid,Sense,Core}` (`de0adf38`), фикс компаса/подсказок HUD + смягчение `lift_beacon_cyan` + 45 реплик `H-5` + `BETONOED` (`d0d4758d`).
+> - **🔴 АКТИВНАЯ ЗАМОРОЗКА ЖИРНЯКА (`П3 → П4а`, см. `markoaudit/plans/marko-wave-2026-12-15.md` и `NEXT_SESSION.md`):** временно НЕ трогать `data/items.csv`, `data/poses.csv`, `data/props.csv` (кроме хвоста), `src/app/app_console_cmds.cpp`, `src/render/inventory_ui.cpp`, `src/input/{h,cpp}`.
+> - **Что осталось в открытой очереди (актуально сейчас):**
+>   1. **Спящие Неоны (`NEON-7`, `NEON-12`, `NEON-13`, `NEON-14`):** staged 3D-люди взамен оставшихся коробочных NPC (`NEON-7`), сквозная доводка триады 180 сек / 4-х хабов тора / экономики знаний / анти-god-mode / диегетики (`BS-01..BS-10`, `NEON-12/13/14`).
+>   2. **Визуальные и спавн-фиксы по живому `--shot` отсмотру `d0d4758d`:** исправить стартовый ракурс/потолки `#6 khrushi` и `#4 padic` (сейчас камера на спавне утыкается в стену/тёмный угол), подсветить платформу `#-1 metro`, убрать ранний урон моба у спавна `#-2` (`t=10`), проверить реальное количество контейнеров в 6 переписанных этажах, где сократились вызовы `attach_crate`.
+>   3. **Слот `5E`:** мини-игра `tape_decrypt` в `src/game/programs/` + недостающие цеховые hero-пропы.
+>   4. **После пуша Жирняком `П4а`:** слот **`П4б`** (единый реестр UI-слоёв для Неона) + поток **`H-1 + H-3`** по `data/items.csv` для Гидрогена (`Docs/hydrogen_blueprints/H_WAVE_DATA_AND_AUDIO_SWEEP.md`).
+> - **Масштаб:** Оставшиеся задачи Волн 5 → 6 ведутся строго в непересекающихся скоупах **`open`** и незамороженной **`shell`**.
+> - **Источник истины:** [AGENTS.md](file:///c:/gigahrush2/AGENTS.md), [GEMINI.md](file:///c:/gigahrush2/GEMINI.md), [tools/core_boundary.txt](file:///c:/gigahrush2/tools/core_boundary.txt), [tools/core_lock.txt](file:///c:/gigahrush2/tools/core_lock.txt), [tools/module_words.txt](file:///c:/gigahrush2/tools/module_words.txt), [markoaudit/plans/core-closure.md](file:///c:/gigahrush2/markoaudit/plans/core-closure.md), [NEXT_SESSION.md](file:///c:/gigahrush2/NEXT_SESSION.md).
 
 ---
 

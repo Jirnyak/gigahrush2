@@ -9,7 +9,11 @@
 
 # 🔧 БОЕВОЙ ПЛАН НА СЕГОДНЯ: 4 ВОЛНЫ (`2× NEON` [УМНЫЕ] + `2× HYDROGEN` [КОНВЕЙЕР]) — КОПАЕМСЯ В РЕАЛЬНОМ ГОВНЕ (БЕЗ ТРЕЙЛЕРА)
 
-> **Дата:** `2026-12-13` · **База:** `HEAD d393a651` (`main`) · **Устав роя:** [`Docs/PROMT_DOLBEZHKI_GH2_COMPACT.md`](PROMT_DOLBEZHKI_GH2_COMPACT.md).
+> **ЖИВОЙ СТАТУС (`2026-12-16`, `HEAD d0d4758d`) — ИСТОРИЧЕСКИ ВЫПОЛНЕН НА ~90%!**
+> Большинство задач ниже уже влиты в `origin/main` в волнах 1–4 (`79106eaf..d0d4758d`): переписаны все **15 модулей этажей**, добавлены `#7 Котельная`, VRAM-щит по `VK_EXT_memory_budget`, Windows-упаковка (`gigahrush2.ico`, `.rc`), 101 GLB + 145 слоёв `body_atlas`, перки/квесты/крафт/921 реплика/53+31 CC0 WAV, вынесен `bloknet_ui`.
+> **Актуальная очередь теперь перенесена в:** [`19_NEON_ARMY_WAVE_4_5_6_EXECUTION_PLAYBOOK.md`](design_audits/19_NEON_ARMY_WAVE_4_5_6_EXECUTION_PLAYBOOK.md), [`20_DEEP_GAMEDESIGN_BLINDSPOTS_AND_NEXT_BREAKTHROUGHS.md`](design_audits/20_DEEP_GAMEDESIGN_BLINDSPOTS_AND_NEXT_BREAKTHROUGHS.md) и [`H_WAVE_DATA_AND_AUDIO_SWEEP.md`](hydrogen_blueprints/H_WAVE_DATA_AND_AUDIO_SWEEP.md) (`H-1`/`H-3` по `items.csv` ждут окончания заморозки `П3–П4а` Жирняка).
+
+> **Архивная дата плана:** `2026-12-13` · **База создания:** `HEAD d393a651` (`main`) · **Устав роя:** [`Docs/PROMT_DOLBEZHKI_GH2_COMPACT.md`](PROMT_DOLBEZHKI_GH2_COMPACT.md).
 > **Правильное разделение моделей:**
 > - **NEON (Волны N1 и N2 — УМНЫЕ):** сложная инженерия, архитектура 3D-инжест пайплайна, хирургия планировок `khrushi`/`blame`/`padic` под `StandField`, новый этаж-модуль в 48 словах `module_words.txt`, вынос `bloknet` из `main.cpp`, VRAM-щит `VK_EXT_memory_budget`, Windows-упаковка и глубокий дебаг багов ядра `[файл:строка]`.
 > - **HYDROGEN (Волны H1 и H2 — ПРОЩЕ / КОНВЕЙЕР ПО РЕЛЬСАМ):** чёткие шаблонные задачи без архитектурной импровизации — массовый прогон скачанных CC0 3D-моделей через готовый скрипт `tools/ingest_prop_glb.py`, наполнение открытых таблиц `data/*.csv` строго по шаблону колонок (перки, эффекты, квесты, диалоги, рецепты, лут), 2D-атласы нарядов `looks.csv` и прогон сборок/скриншотов `capture_showcase.py`.

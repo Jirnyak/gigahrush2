@@ -10,7 +10,7 @@
 # 03. ПЛЕЙБУК ГИДРОГЕНА: КОНВЕЙЕР МОДУЛЕЙ ЭТАЖЕЙ `src/game/floors/*` (GigaHrush 2)
 
 > **Аудитория:** агент-исполнитель («Гидроген»), создающий новые играбельные этажи в открытом контуре `src/game/floors/<module>/` + `data/floors.csv`.
-> **База верификации:** живое дерево `C:\gigahrush2` (`main`, пост-`37b07a60` снос сеялок ядра и пост-`f52c470e`), эталоны — свежие модули `src/game/floors/depot/`, `src/game/floors/hydroponics/`, `src/game/floors/conduit/`. Сейчас в `data/floors.csv` зарегистрированы **9 этажей** (`#1 conduit`, `#2 depot`, `#3 collector`, `#4 padic`, `#5 blame`, `#6 khrushi` `[start=1]`, `#7 boiler`, `#8 archive`, `#9 hydroponics`).
+> **База верификации:** исходно `main` (`f52c470e`); **актуализация `2026-12-16` (`d0d4758d`):** в `data/floors.csv` и `src/game/floors/*` уже живут и полностью перестроены (`4c849634`) все **15 этажей** (`#-2 reactor`, `#-1 metro`, `#1 conduit` .. `#9 hydroponics`, `#12 infirmary`, `#13 substation`, `#14 bazaar`, `#15 slaughterhouse`), старые `Lattice-32` сетки снесены.
 
 ---
 

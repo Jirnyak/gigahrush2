@@ -10,7 +10,7 @@
 # 02. ПЛЕЙБУК ГИДРОГЕНА: 3D-АССЕТЫ, `ingest_prop_glb.py` И `PROVENANCE.csv` (GigaHrush 2)
 
 > **Аудитория:** агент-исполнитель («Гидроген»), выполняющий импорт, переприём, апгрейд и верификацию 3D-моделей пропов (`assets/models/props/*.glb`, `*_atlas.png`, `PROVENANCE.csv`).
-> **База верификации:** живое дерево `C:\gigahrush2` (`main`, пост-`f52c470e`). Прогнан живой `python assets/models/src/ingest_prop_glb.py --verify`: `43 prop models`, `ALL CHECKS PASSED (0 errors)`. Все 51 строка `data/props.csv`, все 40 строк `PROVENANCE.csv`, треугольники, AABB `size_m` и сокеты сверены 1:1 с диском.
+> **База верификации:** исходно `main` (`f52c470e`); **актуализация `2026-12-16` (`d0d4758d`):** контракт сокетов `muzzle`/`grip2`/`lamp` **СНЯТ** владельцем (`NEXT_SESSION.md` + `marko-wave-2026-12-15.md` §3.1 — `--socket` в новых моделях НЕ использовать!), а `data/props.csv` (кроме хвоста) заморожен на `П3 → П4а`. Примитивы в коде разрешены только для физ-стендов (`wood_ball`, `heavy_box`).
 
 ---
 

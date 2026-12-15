@@ -1,6 +1,6 @@
 # GigaHrush 2 — Steam Clean-Room Release-Readiness Audit (`THETA-6`)
 
-- **Base HEAD:** `b5e3ac55` (+ working tree `ETA-1..6`)
+- **Base HEAD:** `b5e3ac55` *(обновлено `2026-12-16` на `d0d4758d`: пункт #1 с `assets/gigahrush2.ico` уже закоммичен в `main`)*
 - **Platform audited:** Windows x64 MSVC Release (`build-win/gigahrush2.exe`) + macOS packaging rules in `cmake/GigaPackaging.cmake`
 - **Scope:** Read-only audit of `cmake/GigaPackaging.cmake`, `assets/gigahrush2.rc`, `CMakeLists.txt`, runtime path resolvers (`src/app/app_paths.cpp`, `src/app/main.cpp`, `src/app/bloknet_ui.cpp`, `src/render/{material_textures,body_atlas,imgui_layer,vk_device}.cpp`, `src/audio/audio_system.cpp`), and PE imports (`dumpbin /dependents`).
 
@@ -26,10 +26,8 @@
 
 ## 2. Concrete Findings & Action Items
 
-1. **[HIGH] `assets/gigahrush2.ico` is untracked in git (`?? assets/gigahrush2.ico`, 102,982 bytes):**
-   - `cmake/GigaPackaging.cmake:85-89` only defines `GIGA_APP_ICON_RC_PATH` for `assets/gigahrush2.rc:19-21` if `assets/gigahrush2.ico` exists in the source tree.
-   - Until committed, clean CI clones will compile `gigahrush2.exe` with the generic default Windows icon.
-   - **Action:** Stage & commit `assets/gigahrush2.ico` (class `open` in `tools/core_boundary.txt`).
+1. **[DONE / TRACKED] `assets/gigahrush2.ico`:**
+   - Файл `assets/gigahrush2.ico` уже закоммичен в дерево `main` (`git ls-files assets/gigahrush2.ico`), `GIGA_APP_ICON_RC_PATH` в `cmake/GigaPackaging.cmake:85-89` срабатывает на чистых клонах.
 
 2. **[MEDIUM] `GIGA_RELEASE_PACKAGE` defaults to `OFF` & Steamworks Redistributable requirement (`cmake/GigaPackaging.cmake:16-21`):**
    - Default configure produces `/SUBSYSTEM:CONSOLE` without `.rc` version/icon metadata and without `CPack` ZIP/DMG targets.
