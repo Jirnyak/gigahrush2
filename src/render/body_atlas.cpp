@@ -1,14 +1,18 @@
 #include "render/body_atlas.h"
 
 #include "render/mem_tally.h"
+#include "render/render_io.h"
 #include "render/vk_buffer.h"
 #include "render/vk_common.h"
 #include "render/vk_device.h"
 
 #include <ktx.h>
 
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <system_error>
 #include <vector>
 
 namespace giga::gpu {
@@ -24,6 +28,26 @@ std::uint32_t find_mem(const VkPhysicalDeviceMemoryProperties& mp,
         if ((bits & (1u << i)) && (mp.memoryTypes[i].propertyFlags & want) == want)
             return i;
     return UINT32_MAX;
+}
+
+bool read_file_bytes(const std::string& utf8Path,
+                     std::vector<ktx_uint8_t>& out) {
+    out.clear();
+    std::error_code ec;
+    const std::filesystem::path p = fs_path_from_utf8(utf8Path);
+    const std::uintmax_t sz = std::filesystem::file_size(p, ec);
+    if (ec || sz == 0u || sz > static_cast<std::uintmax_t>(SIZE_MAX))
+        return false;
+    std::FILE* f = fopen_utf8(utf8Path, "rb");
+    if (!f) return false;
+    out.resize(static_cast<std::size_t>(sz));
+    const std::size_t got = std::fread(out.data(), 1, out.size(), f);
+    std::fclose(f);
+    if (got != out.size()) {
+        out.clear();
+        return false;
+    }
+    return true;
 }
 
 } // namespace
@@ -241,9 +265,14 @@ bool BodyAtlas::create_view_sampler_set() {
 bool BodyAtlas::init(VulkanDevice& dev, const std::string& path) {
     if (dev_ != nullptr) destroy();
     dev_ = &dev;
+    std::vector<ktx_uint8_t> ktxBytes;
     ktxTexture2* tex = nullptr;
-    const KTX_error_code r = ktxTexture2_CreateFromNamedFile(
-        path.c_str(), KTX_TEXTURE_CREATE_LOAD_IMAGE_DATA_BIT, &tex);
+    KTX_error_code r = KTX_FILE_OPEN_FAILED;
+    if (read_file_bytes(path, ktxBytes)) {
+        r = ktxTexture2_CreateFromMemory(
+            ktxBytes.data(), static_cast<ktx_size_t>(ktxBytes.size()),
+            KTX_TEXTURE_CREATE_LOAD_IMAGE_DATA_BIT, &tex);
+    }
     bool good = r == KTX_SUCCESS && tex != nullptr;
     if (!good)
         std::fprintf(stderr,

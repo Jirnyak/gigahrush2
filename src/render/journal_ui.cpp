@@ -28,7 +28,16 @@ bool journal_ui_draw(const JournalRow* rows, std::size_t n) {
     ImGui::TextColored(crt::kPhosphorDim, "исполнитель — ты; сдать — пунктом ЗАДАНИЕ у заказчика");
     ImGui::Separator();
     if (rows == nullptr || n == 0) {
-        ImGui::TextColored(crt::kPhosphorDim, "Желаний нет. Спроси жителя: пункт ЗАДАНИЕ в разговоре.");
+        ImGui::TextColored(crt::kAmber, "ПАМЯТКА ЖИЛЬЦА (ЭТАЖ 6)");
+        ImGui::Spacing();
+        ImGui::TextColored(crt::kText,
+                           "• Поручения: подойдите к жильцу или ликвидатору [F] -> «ЗАДАНИЕ».");
+        ImGui::TextColored(crt::kText,
+                           "• Припасы: обыскивайте ящики и шкафы в квартирах и у лифтов [F].");
+        ImGui::TextColored(crt::kText,
+                           "• Самосбор: при сирене бегите в лифтовую шахту (закройте дверь) или гермоотсек.");
+        ImGui::TextColored(crt::kText,
+                           "• Терминал: читайте свежую сводку Хрущнета и собирайте вещи на верстаке.");
     } else {
         for (std::size_t i = 0; i < n; ++i) {
             const JournalRow& r = rows[i];

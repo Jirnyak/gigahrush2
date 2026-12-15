@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -19,11 +20,14 @@
 #include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
+#include "game/action.h"
+#include "game/action_table.h"
 #include "game/door.h"
 #include "game/fast_travel.h"
 #include "game/floor_registry.h"
 #include "game/floor_stream.h"
 #include "game/rebake.h"
+#include "game/samosbor.h"
 #include "render/body_instances.h"
 #include "render/gpu_cull_pass.h"
 #include "render/gpu_light_grid.h"
@@ -64,6 +68,35 @@ void emit_geom_changed(RenderFrameCtx& ctx, game::GeomWriter who, LayerId layer,
                        const std::vector<std::uint32_t>& cells,
                        std::uint32_t seed) {
     if (ctx.onGeomChanged) ctx.onGeomChanged(ctx.cbUser, who, layer, cells, seed);
+}
+
+struct CombatPulseState {
+    std::uint64_t lastShootStart[2] = {UINT64_MAX, UINT64_MAX};
+    std::uint64_t lastSwingStart = UINT64_MAX;
+    float muzzleFlashSec = 0.0f;
+    float recoilKick = 0.0f;
+    float recoilRoll = 0.0f;
+};
+
+CombatPulseState g_combatPulse{};
+
+float compute_samosbor_pulse(const game::SamosborState& st) noexcept {
+    const float p = game::samosbor_phase01(st);
+    const auto phase = static_cast<game::SamosborPhase>(st.phase);
+    if (phase == game::SamosborPhase::Warning) {
+        const float beat = game::samosbor_beat_pulse01(st);
+        return std::clamp(0.35f * p * (0.70f + 0.30f * beat), 0.0f, 0.35f);
+    }
+    if (phase == game::SamosborPhase::Active) {
+        if (st.sealed) return 1.0f;
+        const float in_ = p < 0.2f ? p / 0.2f : 1.0f;
+        float base = 0.65f + 0.20f * in_;
+        if (p > 0.7f) base = std::max(base, 0.85f + 0.15f * ((p - 0.7f) / 0.3f));
+        return std::clamp(base, 0.65f, 1.0f);
+    }
+    if (phase == game::SamosborPhase::Aftermath)
+        return std::clamp(0.65f * (1.0f - p), 0.0f, 0.65f);
+    return 0.0f;
 }
 
 }
@@ -208,6 +241,56 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
         ctx.lightBridge.collect_scene_lights(ctx.lightGrid, ctx.camMat.eye,
                                              currentTimeSec, ctx.reg,
                                              ctx.activeLayer);
+        if (!ctx.shotPath && !ctx.simFrozen && ctx.player != entt::null &&
+            ctx.reg.valid(ctx.player)) {
+            const float dt = std::clamp(ctx.frameDt, 0.0f, 0.05f);
+            g_combatPulse.muzzleFlashSec =
+                std::max(0.0f, g_combatPulse.muzzleFlashSec - dt);
+            const float decay = std::exp(-dt * 19.0f);
+            g_combatPulse.recoilKick *= decay;
+            g_combatPulse.recoilRoll *= decay;
+            if (g_combatPulse.recoilKick < 1e-5f) g_combatPulse.recoilKick = 0.0f;
+            if (std::fabs(g_combatPulse.recoilRoll) < 1e-5f) g_combatPulse.recoilRoll = 0.0f;
+            if (const auto* act = ctx.reg.try_get<const game::Acting>(ctx.player)) {
+                for (int h = 0; h < 2; ++h) {
+                    const game::ActSlot hs =
+                        h == 0 ? game::ActSlot::HandL : game::ActSlot::HandR;
+                    const game::ActWindow& w = game::act_slot(*act, hs);
+                    if (game::act_busy(w, ctx.simTick) &&
+                        w.action == game::kActShoot &&
+                        w.startTick != g_combatPulse.lastShootStart[h] &&
+                        game::act_elapsed(w, ctx.simTick) <= 6u) {
+                        g_combatPulse.lastShootStart[h] = w.startTick;
+                        g_combatPulse.muzzleFlashSec = 0.060f;
+                        g_combatPulse.recoilKick =
+                            std::min(g_combatPulse.recoilKick + 0.022f, 0.042f);
+                        g_combatPulse.recoilRoll = (h == 0 ? -0.009f : 0.009f);
+                    }
+                }
+                const game::ActWindow& bw =
+                    game::act_slot(*act, game::ActSlot::Body);
+                if (game::act_busy(bw, ctx.simTick) &&
+                    bw.action == game::kActSwing &&
+                    bw.startTick != g_combatPulse.lastSwingStart &&
+                    game::act_elapsed(bw, ctx.simTick) >= bw.applyTicks) {
+                    g_combatPulse.lastSwingStart = bw.startTick;
+                    g_combatPulse.recoilKick =
+                        std::min(g_combatPulse.recoilKick + 0.012f, 0.030f);
+                    g_combatPulse.recoilRoll = 0.011f;
+                }
+            }
+            if (g_combatPulse.muzzleFlashSec > 0.0f) {
+                const float f = g_combatPulse.muzzleFlashSec / 0.060f;
+                const vec3 muzzlePos = wrap_pos(
+                    ctx.camMat.eye + ctx.camMat.forward * 0.65f, kWorldExtent);
+                ctx.lightGrid.add_light(muzzlePos, 8.0f,
+                                        vec3{1.0f, 0.72f, 0.30f}, 2.8f * f * f);
+            }
+        } else {
+            g_combatPulse.muzzleFlashSec = 0.0f;
+            g_combatPulse.recoilKick = 0.0f;
+            g_combatPulse.recoilRoll = 0.0f;
+        }
         {
             static const bool kPresenceDbg =
                 std::getenv("GIGA_PRESENCE_DBG") != nullptr;
@@ -437,11 +520,24 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     ctx.renderer.timer.pass_end(cmd, gpu::GpuPass::SimPhysics);
 
     gpu::CubePush push{};
-    push.viewProj = mat4_mul(ctx.camMat.proj, ctx.camMat.view);
+    mat4 frameView = ctx.camMat.view;
+    if (!ctx.stereoFrame &&
+        (g_combatPulse.recoilKick > 0.0f ||
+         std::fabs(g_combatPulse.recoilRoll) > 0.0f)) {
+        const vec3 right = normalize(cross(ctx.camMat.forward, ctx.worldUp));
+        const vec3 upBase = cross(right, ctx.camMat.forward);
+        const vec3 kickedFwd =
+            normalize(ctx.camMat.forward + upBase * g_combatPulse.recoilKick);
+        const vec3 kickedUp =
+            normalize(upBase + right * g_combatPulse.recoilRoll);
+        frameView =
+            mat4_lookAt(ctx.camMat.eye, ctx.camMat.eye + kickedFwd, kickedUp);
+    }
+    push.viewProj = mat4_mul(ctx.camMat.proj, frameView);
     push.camPos = vec4{ctx.camMat.eye.x, ctx.camMat.eye.y, ctx.camMat.eye.z, 0.0f};
     const float fogScale = samosbor_fog_scale(ctx.samosbor);
-    const float samosborPulse = std::clamp(
-        (1.0f - fogScale) / (1.0f - kSamosborFogSqueeze), 0.0f, 1.0f);
+    const float samosborPulse = compute_samosbor_pulse(ctx.samosbor);
+    ctx.renderer.samosborPulse = samosborPulse;
     push.fog = vec4{kWorldExtent * kFogStartFrac * fogScale * march_fog_mul(),
                     kWorldExtent * kFogEndFrac * fogScale * march_fog_mul(),
                     march_measure_mode(), 0.0f};

@@ -3,10 +3,34 @@
 #include "core/tick.h"
 #include "render/crt_style.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <imgui.h>
 
 namespace giga {
+
+namespace {
+
+const char* death_tip_ru(DeathScreenCause cause) {
+    switch (cause) {
+    case DeathScreenCause::Samosbor:
+        return "Совет: при первом вое сирены укройтесь в кабине лифта (закройте створку) или в гермоотсеке.";
+    case DeathScreenCause::Attrition:
+        return "Совет: следите за сытостью, жаждой и бодростью — пополняйте запасы из ящиков и у фонтанчиков.";
+    case DeathScreenCause::World:
+        return "Совет: обходите газ, кислоту и обрывы; противогаз ИП-4 и защитный костюм снижают урон среды.";
+    case DeathScreenCause::Monster:
+        return "Совет: в начале забега избегайте стай в тёмных пролётах, ищите оружие и держите дистанцию.";
+    case DeathScreenCause::Human:
+    case DeathScreenCause::Resident:
+        return "Совет: не провоцируйте вооружённых жильцов и ликвидаторов — торгуйте и берите поручения.";
+    case DeathScreenCause::Unknown:
+        break;
+    }
+    return "Совет: осмотрите ближайшие ящики, загляните в Хрущнет на терминале и следите за сиреной.";
+}
+
+}
 
 DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
     if (shell.screen != AppScreen::RunOver) return DeathScreenAction::None;
@@ -18,6 +42,9 @@ DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
     ImGui::SetNextWindowPos(
         ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
         ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    const float maxWinW = std::max(260.0f, io.DisplaySize.x - 16.0f);
+    const float maxWinH = std::max(240.0f, io.DisplaySize.y - 16.0f);
+    ImGui::SetNextWindowSizeConstraints(ImVec2(0.0f, 0.0f), ImVec2(maxWinW, maxWinH));
 
     DeathScreenAction picked = DeathScreenAction::None;
     if (ImGui::Begin("##death_screen", nullptr,
@@ -27,21 +54,23 @@ DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
                          ImGuiWindowFlags_NoTitleBar |
                          ImGuiWindowFlags_NoSavedSettings)) {
         const DeathSummary& d = shell.death;
+        const float colW = std::min(210.0f, std::max(110.0f, (maxWinW - 36.0f) * 0.5f));
+        const float contentW = colW * 2.0f;
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + contentW);
         ImGui::TextColored(crt::kDanger, "НОСИТЕЛЬ ПОГИБ // ЗАБЕГ ПРЕРВАН");
         ImGui::TextColored(crt::kAmber, "%s", death_cause_label_ru(d.cause));
+        ImGui::PopTextWrapPos();
         ImGui::Separator();
 
         if (ImGui::BeginTable("##death_summary", 2,
                               ImGuiTableFlags_BordersInnerH |
                                   ImGuiTableFlags_RowBg)) {
-            ImGui::TableSetupColumn("##k", ImGuiTableColumnFlags_WidthFixed,
-                                    210.0f);
-            ImGui::TableSetupColumn("##v", ImGuiTableColumnFlags_WidthFixed,
-                                    210.0f);
+            ImGui::TableSetupColumn("##k", ImGuiTableColumnFlags_WidthFixed, colW);
+            ImGui::TableSetupColumn("##v", ImGuiTableColumnFlags_WidthFixed, colW);
             auto row = [](const char* k, const char* v, ImVec4 col) {
                 ImGui::TableNextRow();
                 ImGui::TableSetColumnIndex(0);
-                ImGui::TextUnformatted(k);
+                ImGui::TextWrapped("%s", k);
                 ImGui::TableSetColumnIndex(1);
                 ImGui::TextColored(col, "%s", v);
             };
@@ -81,15 +110,20 @@ DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
             ImGui::EndTable();
         }
 
+        ImGui::Spacing();
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + contentW);
+        ImGui::TextColored(crt::kPhosphorDim, "%s", death_tip_ru(d.cause));
+        ImGui::PopTextWrapPos();
+
         if (statusLine != nullptr && statusLine[0] != '\0') {
             ImGui::Spacing();
-            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 420.0f);
+            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + contentW);
             ImGui::TextColored(crt::kDanger, "%s", statusLine);
             ImGui::PopTextWrapPos();
         }
 
         ImGui::Separator();
-        const ImVec2 btn(280.0f, 0.0f);
+        const ImVec2 btn(std::min(280.0f, contentW), 0.0f);
         ImGui::BeginDisabled(!d.hasSavedRun);
         if (ImGui::Button("ПРОДОЛЖИТЬ С СОХРАНЕНИЯ", btn)) {
             picked = DeathScreenAction::ContinueFromSave;

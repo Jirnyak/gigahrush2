@@ -2,20 +2,28 @@
 #include "render/crt_style.h"
 
 #include <algorithm>
+#include <cinttypes>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
 #include <imgui.h>
 
 #include "core/rng.h"
+#include "core/text.h"
 #include "core/tick.h"
+#include "game/condition_table.h"
 #include "game/craft.h"
 #include "game/damage_channel.h"
+#include "game/effect_table.h"
 #include "game/equip.h"
 #include "game/item_charge.h"
 #include "game/item_table.h"
 #include "game/light_table.h"
+#include "game/perk_table.h"
+#include "game/quantity.h"
 #include "game/ranged_table.h"
+#include "game/rpg.h"
 #include "game/serve.h"
 #include "game/weapon_table.h"
 
@@ -533,6 +541,406 @@ void move_cursor(int* sel, int count) {
         *sel += kInvCols;
 }
 
+const char* attr_name_ru(game::Attr a) {
+    switch (a) {
+        case game::Attr::Str: return "Сила";
+        case game::Attr::Agi: return "Ловкость";
+        case game::Attr::Int: return "Интеллект";
+        case game::Attr::Cha: return "Харизма";
+        case game::Attr::Wil: return "Воля";
+        case game::Attr::End: return "Выносливость";
+        case game::Attr::Vit: return "Живучесть";
+        case game::Attr::Spd: return "Скорость";
+        case game::Attr::Count: break;
+    }
+    return "?";
+}
+
+void format_attr_law_ru(const game::RpgStats& r, game::Attr a, char* out, std::size_t cap) {
+    if (!out || cap == 0) return;
+    switch (a) {
+        case game::Attr::Str: {
+            const float carryQ = game::sheet_laws(r, game::Quantity::Carry);
+            const float meleeQ = game::sheet_laws(r, game::Quantity::Melee);
+            const float forceQ = game::sheet_laws(r, game::Quantity::Force);
+            const float heavyQ = game::sheet_laws(r, game::Quantity::Heavycooldown);
+            const double kg = static_cast<double>(game::carry_capacity_g(carryQ)) / 1000.0;
+            std::snprintf(out, cap, "груз %.1f кг | урон ×%.2f | толчок ×%.2f | откат тяж. ×%.2f",
+                          kg, static_cast<double>(meleeQ),
+                          static_cast<double>(forceQ), static_cast<double>(heavyQ));
+            break;
+        }
+        case game::Attr::Agi:
+            std::snprintf(out, cap, "разброс ×%.2f | откат атак ×%.2f",
+                          static_cast<double>(game::sheet_laws(r, game::Quantity::Spread)),
+                          static_cast<double>(game::sheet_laws(r, game::Quantity::Cooldown)));
+            break;
+        case game::Attr::Int:
+            std::snprintf(out, cap, "опыт ×%.2f",
+                          static_cast<double>(game::sheet_laws(r, game::Quantity::Xp)));
+            break;
+        case game::Attr::Cha:
+            std::snprintf(out, cap, "торг и общение (баз. ×1.00)");
+            break;
+        case game::Attr::Wil:
+            std::snprintf(out, cap, "запас ПСИ ×%.2f",
+                          static_cast<double>(game::sheet_laws(r, game::Quantity::Psimax)));
+            break;
+        case game::Attr::End:
+            std::snprintf(out, cap, "расход нужд ×%.2f",
+                          static_cast<double>(game::sheet_laws(r, game::Quantity::Upkeep)));
+            break;
+        case game::Attr::Vit:
+            std::snprintf(out, cap, "запас ОЗ ×%.2f",
+                          static_cast<double>(game::sheet_laws(r, game::Quantity::Hpmax)));
+            break;
+        case game::Attr::Spd:
+            std::snprintf(out, cap, "скорость шага ×%.2f",
+                          static_cast<double>(game::sheet_laws(r, game::Quantity::Speed)));
+            break;
+        case game::Attr::Count:
+            out[0] = '\0';
+            break;
+    }
+}
+
+const char* quantity_label_ru(game::Quantity q) {
+    switch (q) {
+        case game::Quantity::Speed:         return "Скорость";
+        case game::Quantity::Spread:        return "Разброс";
+        case game::Quantity::Hpmax:         return "Макс. ОЗ";
+        case game::Quantity::Psimax:        return "Макс. ПСИ";
+        case game::Quantity::Melee:         return "Ближний урон";
+        case game::Quantity::Cooldown:      return "Откат атак";
+        case game::Quantity::Heavycooldown: return "Откат тяж. удара";
+        case game::Quantity::Force:         return "Сила хвата";
+        case game::Quantity::Carry:         return "Ноша";
+        case game::Quantity::Xp:            return "Опыт";
+        case game::Quantity::Upkeep:        return "Расход нужд";
+        default:                            return "Параметр";
+    }
+}
+
+void append_str(char* out, std::size_t cap, std::size_t& pos, const char* s) {
+    if (!out || !s || pos + 1u >= cap) return;
+    const int n = std::snprintf(out + pos, cap - pos, "%s", s);
+    if (n > 0) pos += std::min(static_cast<std::size_t>(n), cap - pos - 1u);
+}
+
+void format_cond_atom_ru(const game::CondAtom& a, char* out, std::size_t cap) {
+    if (!out || cap == 0) return;
+    out[0] = '\0';
+    switch (a.kind) {
+        case game::CondAtomKind::Attr:
+            if (a.arg < game::kAttrCount)
+                std::snprintf(out, cap, "%s >= %d",
+                              attr_name_ru(static_cast<game::Attr>(a.arg)), a.n);
+            break;
+        case game::CondAtomKind::Level:
+            std::snprintf(out, cap, "Уровень >= %d", a.n);
+            break;
+        case game::CondAtomKind::Medium:
+            if (a.arg == 3) std::snprintf(out, cap, "в воде");
+            else if (a.arg == 18) std::snprintf(out, cap, "в газе");
+            else if (a.arg == 23) std::snprintf(out, cap, "в кислоте");
+            else if (a.arg == 24) std::snprintf(out, cap, "в дыму");
+            else if (a.arg == 26) std::snprintf(out, cap, "у огня");
+            else if (a.arg == 34) std::snprintf(out, cap, "в метане");
+            else std::snprintf(out, cap, "в среде");
+            break;
+        case game::CondAtomKind::Room:
+            std::snprintf(out, cap, "%s",
+                          a.arg == 0 ? "в гермозоне" : "в особой зоне");
+            break;
+        case game::CondAtomKind::Samosbor:
+            if (a.arg == 1) std::snprintf(out, cap, "при сирене");
+            else if (a.arg == 2) std::snprintf(out, cap, "при Самосборе");
+            else if (a.arg == 3) std::snprintf(out, cap, "при отбое");
+            break;
+        case game::CondAtomKind::Worn: {
+            const game::ItemId it = game::item_of_row(a.obj.id);
+            const char* name = game::item_valid(it) ? game::item_name(it) : "предмет";
+            std::snprintf(out, cap, "%s %s", a.negate ? "без" : "с", name);
+            break;
+        }
+        case game::CondAtomKind::Offers:
+            if (a.arg == 19) std::snprintf(out, cap, "в мастерской");
+            else if (a.arg == 5) std::snprintf(out, cap, "в медпункте");
+            else if (a.arg == 4) std::snprintf(out, cap, "у терминала");
+            else if (a.arg == 7) std::snprintf(out, cap, "в кладовой");
+            else std::snprintf(out, cap, "на станции");
+            break;
+        case game::CondAtomKind::Perk:
+            if (a.arg < game::kPerkCount)
+                std::snprintf(out, cap, "перк %s", game::kPerkNames[a.arg]);
+            break;
+        default:
+            break;
+    }
+}
+
+void format_cond_ru(game::CondId cid, char* out, std::size_t cap) {
+    if (!out || cap == 0) return;
+    out[0] = '\0';
+    if (cid >= game::kCondCount) return;
+    const game::CondDef& cd = game::kCondTable[cid];
+    std::size_t pos = 0;
+    for (const game::CondAtom& a : cd.atoms) {
+        if (a.kind == game::CondAtomKind::None) continue;
+        char piece[96] = {};
+        format_cond_atom_ru(a, piece, sizeof piece);
+        if (!piece[0]) continue;
+        if (pos > 0) append_str(out, cap, pos, ", ");
+        append_str(out, cap, pos, piece);
+    }
+}
+
+int classify_perk_category(game::PerkId p) {
+    const game::PerkDef& pd = game::kPerkTable[p];
+    bool combat = false;
+    bool survival = false;
+    bool env = false;
+    bool craftCarry = false;
+    for (const game::EffectId eid : pd.effects) {
+        if (eid >= game::kEffectCount) continue;
+        const game::EffectDef& ef = game::kEffectTable[eid];
+        if (ef.when < game::kCondCount) {
+            for (const game::CondAtom& a : game::kCondTable[ef.when].atoms) {
+                if (a.kind == game::CondAtomKind::Medium ||
+                    a.kind == game::CondAtomKind::Room ||
+                    a.kind == game::CondAtomKind::Samosbor ||
+                    a.kind == game::CondAtomKind::Worn) {
+                    if (a.kind == game::CondAtomKind::Worn &&
+                        (a.obj.id == 453u || a.obj.id == 451u))
+                        craftCarry = true;
+                    else
+                        env = true;
+                } else if (a.kind == game::CondAtomKind::Offers &&
+                           (a.arg == 19 || a.arg == 4 || a.arg == 7)) {
+                    craftCarry = true;
+                }
+            }
+        }
+        switch (ef.quantity) {
+            case game::Quantity::Carry:
+            case game::Quantity::Xp:
+                craftCarry = true;
+                break;
+            case game::Quantity::Melee:
+            case game::Quantity::Spread:
+            case game::Quantity::Cooldown:
+            case game::Quantity::Heavycooldown:
+            case game::Quantity::Force:
+                combat = true;
+                break;
+            default:
+                survival = true;
+                break;
+        }
+    }
+    if (env) return 3;
+    if (craftCarry) return 4;
+    if (combat) return 1;
+    if (survival) return 2;
+    return 2;
+}
+
+void format_perk_effects_ru(const game::PerkDef& pd, char* out, std::size_t cap) {
+    if (!out || cap == 0) return;
+    out[0] = '\0';
+    std::size_t pos = 0;
+    for (const game::EffectId eid : pd.effects) {
+        if (eid >= game::kEffectCount) continue;
+        const game::EffectDef& ef = game::kEffectTable[eid];
+        const double pct = static_cast<double>(
+            ef.op == game::EffectOp::Inv
+                ? (1.0f / (1.0f + ef.value) - 1.0f) * 100.0f
+                : ef.value * 100.0f);
+        char piece[128] = {};
+        char condTxt[64] = {};
+        if (ef.when < game::kCondCount) format_cond_ru(ef.when, condTxt, sizeof condTxt);
+        if (condTxt[0]) {
+            std::snprintf(piece, sizeof piece, "%s %+.0f%% (%s)",
+                          quantity_label_ru(ef.quantity), pct, condTxt);
+        } else {
+            std::snprintf(piece, sizeof piece, "%s %+.0f%%",
+                          quantity_label_ru(ef.quantity), pct);
+        }
+        if (pos > 0) append_str(out, cap, pos, "; ");
+        append_str(out, cap, pos, piece);
+    }
+}
+
+void draw_character_sheet(InvUiState& st, const InvUiPolicy& policy, InvUiRequest& req,
+                          float availH) {
+    const game::RpgStats& rs = *policy.rpg;
+    const std::uint32_t perkPts = game::perk_points(rs);
+    const std::uint32_t needXp =
+        rs.level < game::kRpgLevelCap
+            ? game::xp_for_level(static_cast<std::uint8_t>(rs.level + 1u))
+            : 0u;
+    const std::uint32_t capG = game::carry_capacity_g(rs);
+    const std::uint16_t maxPsi = policy.maxPsi > 0u ? policy.maxPsi : game::max_psi(rs);
+    const std::uint16_t maxHp = policy.maxHp > 0u ? policy.maxHp : game::max_hp(rs);
+
+    ImGui::PushTextWrapPos(0.0f);
+    ImGui::TextColored(crt::kPhosphor, "УРОВЕНЬ %u", static_cast<unsigned>(rs.level));
+    ImGui::SameLine();
+    if (needXp > 0u) {
+        const float xpFrac = std::clamp(
+            static_cast<float>(rs.xp) / static_cast<float>(needXp), 0.0f, 1.0f);
+        char xpBuf[48];
+        std::snprintf(xpBuf, sizeof xpBuf, "XP %u / %u", rs.xp, needXp);
+        ImGui::PushStyleColor(ImGuiCol_PlotHistogram, crt::kPhosphorDim);
+        ImGui::ProgressBar(xpFrac, ImVec2(std::min(200.0f, std::max(100.0f, ImGui::GetContentRegionAvail().x * 0.4f)), 14.0f), xpBuf);
+        ImGui::PopStyleColor();
+    } else {
+        ImGui::TextColored(crt::kAmber, "(МАКС. УРОВЕНЬ)");
+    }
+    ImGui::TextColored(crt::kText,
+                       "Макс. ОЗ: %u  |  ПСИ: %u/%u  |  Груз: %.1f кг",
+                       static_cast<unsigned>(maxHp),
+                       static_cast<unsigned>(rs.psi),
+                       static_cast<unsigned>(maxPsi),
+                       static_cast<double>(capG) / 1000.0);
+    if (rs.attrPoints > 0 || perkPts > 0u) {
+        ImGui::TextColored(crt::kAmber,
+                           "Свободные очки: атрибуты +%u  |  перки +%u",
+                           static_cast<unsigned>(rs.attrPoints),
+                           static_cast<unsigned>(perkPts));
+    }
+    ImGui::PopTextWrapPos();
+    ImGui::Separator();
+
+    const ImVec2 avail = ImGui::GetContentRegionAvail();
+    const bool stacked = avail.x < 600.0f;
+    const float bodyH = std::max(180.0f, availH);
+    const float leftW = stacked
+                            ? 0.0f
+                            : std::clamp(avail.x * 0.42f, 240.0f, 380.0f);
+    const float leftH = stacked ? std::min(220.0f, bodyH * 0.42f) : bodyH;
+    const float rightH = stacked ? std::max(160.0f, bodyH - leftH - 8.0f) : bodyH;
+
+    if (ImGui::BeginChild("##sheet_attrs", ImVec2(leftW, leftH), true)) {
+        ImGui::TextColored(crt::kAmber, "АТРИБУТЫ (ОЧКОВ: %u)",
+                           static_cast<unsigned>(rs.attrPoints));
+        ImGui::Separator();
+        for (std::size_t a = 0; a < game::kAttrCount; ++a) {
+            const auto attr = static_cast<game::Attr>(a);
+            ImGui::PushID(static_cast<int>(a));
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextColored(crt::kPhosphor, "%s: %u", attr_name_ru(attr),
+                               static_cast<unsigned>(rs.attr[a]));
+            if (rs.attrPoints > 0 && rs.attr[a] < game::kRpgAttributeCap) {
+                ImGui::SameLine();
+                if (ImGui::SmallButton("+") && req.kind == InvUiRequest::Kind::None) {
+                    req.kind = InvUiRequest::Kind::AddAttr;
+                    req.slot = static_cast<std::uint8_t>(a);
+                }
+            }
+            char lawBuf[160] = {};
+            format_attr_law_ru(rs, attr, lawBuf, sizeof lawBuf);
+            if (lawBuf[0]) {
+                ImGui::PushTextWrapPos(0.0f);
+                ImGui::TextColored(crt::kPhosphorDim, "  %s", lawBuf);
+                ImGui::PopTextWrapPos();
+            }
+            ImGui::PopID();
+        }
+    }
+    ImGui::EndChild();
+
+    if (!stacked) ImGui::SameLine();
+
+    if (ImGui::BeginChild("##sheet_perks", ImVec2(0.0f, rightH), true)) {
+        ImGui::TextColored(crt::kAmber, "ПЕРКИ (%u ВЗЯТО | ДОСТУПНО ОЧКОВ: %u)",
+                           static_cast<unsigned>(game::perks_taken(rs)),
+                           static_cast<unsigned>(perkPts));
+        static constexpr const char* kCats[] = {
+            "Все", "Бой", "Выживание", "Среда и Самосбор", "Груз и Ремесло"};
+        const float innerW = std::max(180.0f, ImGui::GetContentRegionAvail().x);
+        ImGui::SetNextItemWidth(std::min(200.0f, innerW * 0.48f));
+        ImGui::Combo("##perk_cat", &st.perkCategory, kCats, 5);
+        ImGui::SameLine();
+        ImGui::Checkbox("Доступные сейчас", &st.perksOnlyAvailable);
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        ImGui::InputTextWithHint("##perk_search", "Поиск перка...", st.perkFilter,
+                                 sizeof st.perkFilter);
+        ImGui::Separator();
+
+        if (ImGui::BeginChild("##perk_list", ImVec2(0.0f, 0.0f), false)) {
+            int shown = 0;
+            for (game::PerkId p = 0; p < game::kPerkCount; ++p) {
+                const bool taken = game::has_perk(rs, p);
+                const game::PerkDef& pd = game::kPerkTable[p];
+                const bool prevOk = (pd.prev == game::kNoPerk) || game::has_perk(rs, pd.prev);
+                const bool condOk = !policy.perksAllowed || game::perk_in(*policy.perksAllowed, p);
+                const bool availableNow = !taken && prevOk && condOk;
+
+                if (st.perksOnlyAvailable && !availableNow && !taken) continue;
+                if (st.perkCategory != 0 && classify_perk_category(p) != st.perkCategory)
+                    continue;
+
+                const char* pName = game::kPerkNames[p];
+                char effBuf[256] = {};
+                format_perk_effects_ru(pd, effBuf, sizeof effBuf);
+                if (st.perkFilter[0] != '\0' &&
+                    !text_contains(pName, st.perkFilter) &&
+                    !text_contains(effBuf, st.perkFilter)) {
+                    continue;
+                }
+
+                ++shown;
+                ImGui::PushID(static_cast<int>(p));
+                const ImVec4 titleCol = taken        ? crt::kAmber
+                                      : availableNow ? crt::kPhosphor
+                                                     : crt::kMuted;
+                ImGui::PushTextWrapPos(0.0f);
+                ImGui::TextColored(titleCol, "%s%s", pName, taken ? " [ВЗЯТ]" : "");
+                if (!taken && availableNow && perkPts > 0u) {
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton("Взять") &&
+                        req.kind == InvUiRequest::Kind::None) {
+                        req.kind = InvUiRequest::Kind::TakePerk;
+                        req.slot = static_cast<std::uint8_t>(p);
+                    }
+                }
+                if (effBuf[0]) {
+                    ImGui::TextColored(taken ? crt::kText : crt::kPhosphorDim,
+                                       "  %s", effBuf);
+                }
+                if (!taken && (!prevOk || !condOk)) {
+                    char reqBuf[160] = {};
+                    std::size_t rpos = 0;
+                    if (!prevOk && pd.prev < game::kPerkCount) {
+                        append_str(reqBuf, sizeof reqBuf, rpos, "ранг: ");
+                        append_str(reqBuf, sizeof reqBuf, rpos, game::kPerkNames[pd.prev]);
+                    }
+                    if (!condOk && pd.need < game::kCondCount) {
+                        char cBuf[96] = {};
+                        format_cond_ru(pd.need, cBuf, sizeof cBuf);
+                        if (cBuf[0]) {
+                            if (rpos > 0) append_str(reqBuf, sizeof reqBuf, rpos, "; ");
+                            append_str(reqBuf, sizeof reqBuf, rpos, cBuf);
+                        }
+                    }
+                    if (reqBuf[0]) {
+                        ImGui::TextColored(crt::kDanger, "  Требует: %s", reqBuf);
+                    }
+                }
+                ImGui::PopTextWrapPos();
+                ImGui::Separator();
+                ImGui::PopID();
+            }
+            if (shown == 0) {
+                ImGui::TextDisabled("Подходящих перков не найдено.");
+            }
+        }
+        ImGui::EndChild();
+    }
+    ImGui::EndChild();
+}
+
 } // namespace
 
 InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
@@ -544,50 +952,79 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
     InvUiRequest req;
 
     const bool twoSided = other && other->slots && other->count > 0;
+    const bool hasSheet = !twoSided && policy.rpg != nullptr;
+    if (!hasSheet) st.activeTab = 0;
     const int otherCount = twoSided ? std::min(other->count, kInvSlots) : 0;
     if (!twoSided) st.focusOther = false;
-    if (twoSided && ImGui::IsKeyPressed(ImGuiKey_Tab, false))
-        st.focusOther = !st.focusOther;
-    st.sel = std::clamp(st.sel, 0, kInvSlots - 1);
-    if (twoSided) st.selOther = std::clamp(st.selOther, 0, otherCount - 1);
-    if (st.focusOther) {
-        move_cursor(&st.selOther, otherCount);
-        st.selOther = std::clamp(st.selOther, 0, otherCount - 1);
-    } else {
-        move_cursor(&st.sel, kInvSlots);
+    if (st.activeTab == 0) {
+        if (twoSided && ImGui::IsKeyPressed(ImGuiKey_Tab, false))
+            st.focusOther = !st.focusOther;
         st.sel = std::clamp(st.sel, 0, kInvSlots - 1);
+        if (twoSided) st.selOther = std::clamp(st.selOther, 0, otherCount - 1);
+        if (st.focusOther) {
+            move_cursor(&st.selOther, otherCount);
+            st.selOther = std::clamp(st.selOther, 0, otherCount - 1);
+        } else {
+            move_cursor(&st.sel, kInvSlots);
+            st.sel = std::clamp(st.sel, 0, kInvSlots - 1);
+        }
     }
 
     const ImGuiViewport* vp = ImGui::GetMainViewport();
     const float pad = 14.0f;
-    const float availW = std::max(540.0f, vp->WorkSize.x - 16.0f);
+    const float availW = std::max(260.0f, vp->WorkSize.x - 16.0f);
+    const float availH = std::max(240.0f, vp->WorkSize.y - 16.0f);
+
     float cell = 44.0f;
     float cardW = 412.0f;
-    const float grids = static_cast<float>((twoSided ? 2 : 1) * kInvCols);
-    const float fixedPad = pad * (twoSided ? 4.0f : 3.0f);
-    if (grids * cell + cardW + fixedPad > availW) {
-        cardW = std::max(260.0f, availW - grids * cell - fixedPad);
-        if (grids * cell + cardW + fixedPad > availW)
-            cell = std::max(28.0f, (availW - cardW - fixedPad) / grids);
+    bool stacked = false;
+    float winW = availW;
+    if (st.activeTab == 1 && hasSheet) {
+        winW = std::clamp(vp->WorkSize.x * 0.78f, std::min(560.0f, availW),
+                          std::min(960.0f, availW));
+    } else {
+        const float grids = static_cast<float>((twoSided ? 2 : 1) * kInvCols);
+        const float fixedPad = pad * (twoSided ? 4.0f : 3.0f);
+        if (grids * 28.0f + 220.0f + fixedPad > availW) {
+            stacked = true;
+            const float maxGridW = std::max(180.0f, availW - pad * 2.0f);
+            cell = std::clamp(maxGridW / static_cast<float>(kInvCols), 24.0f, 40.0f);
+            cardW = std::max(220.0f, availW - pad * 2.0f);
+            winW = availW;
+        } else {
+            if (grids * cell + cardW + fixedPad > availW) {
+                cardW = std::max(220.0f, availW - grids * cell - fixedPad);
+                if (grids * cell + cardW + fixedPad > availW)
+                    cell = std::max(28.0f, (availW - cardW - fixedPad) / grids);
+            }
+            const float gridW = cell * kInvCols;
+            const float otherW = twoSided ? gridW + pad : 0.0f;
+            winW = otherW + gridW + cardW + pad * 3.0f;
+        }
     }
+
     const float gridW = cell * kInvCols;
-    const float otherW = twoSided ? gridW + pad : 0.0f;
-    const float winW = otherW + gridW + cardW + pad * 3;
-    const float minWinH = cell * kInvCols + (twoSided ? 134.0f : 116.0f);
+    const float otherW = (!stacked && twoSided) ? gridW + pad : 0.0f;
+    const float minWinH = (st.activeTab == 1 && hasSheet)
+                              ? std::min(460.0f, availH)
+                              : std::min(availH, cell * kInvCols + (twoSided ? 148.0f : 126.0f));
     const char* title =
         (policy.title && policy.title[0]) ? policy.title : "ИНВЕНТАРЬ";
     ImGui::SetNextWindowPos(
         ImVec2(vp->WorkPos.x + vp->WorkSize.x * 0.5f,
                vp->WorkPos.y + vp->WorkSize.y * 0.5f),
         ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(winW, 0.0f), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(
+        ImVec2(winW, (st.activeTab == 1 && hasSheet) ? std::min(availH, 620.0f) : 0.0f),
+        ImGuiCond_Always);
     ImGui::SetNextWindowSizeConstraints(
-        ImVec2(winW, minWinH),
-        ImVec2(winW, std::max(minWinH, vp->WorkSize.y - 16.0f)));
+        ImVec2(winW, std::min(minWinH, availH)),
+        ImVec2(winW, availH));
     ImGui::Begin(title, nullptr,
                  ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                      ImGuiWindowFlags_NoCollapse |
-                     ImGuiWindowFlags_AlwaysAutoResize |
+                     ((st.activeTab == 1 && hasSheet) ? ImGuiWindowFlags_None
+                                                      : ImGuiWindowFlags_AlwaysAutoResize) |
                      ImGuiWindowFlags_NoTitleBar);
 
     ImGui::TextColored(crt::kPhosphor, "%s", title);
@@ -597,8 +1034,8 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
         const float frac =
             static_cast<float>(carriedG) / static_cast<float>(capacityG);
         const float barX = std::max(titleEndX, winW * 0.5f - 100.0f);
-        const float barW = std::min(200.0f, std::max(90.0f, winW - barX - pad));
-        ImGui::SameLine(barX);
+        const float barW = std::min(200.0f, std::max(80.0f, winW - barX - pad));
+        if (barX + 70.0f <= winW) ImGui::SameLine(barX);
         char wbuf[48];
         std::snprintf(wbuf, sizeof wbuf, "%.1f / %.1f кг",
                       static_cast<double>(carriedG) / 1000.0,
@@ -612,16 +1049,52 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
                            wbuf);
         ImGui::PopStyleColor();
     } else {
-        ImGui::SameLine(std::max(titleEndX, winW - 180.0f));
+        if (winW > titleEndX + 90.0f)
+            ImGui::SameLine(std::max(titleEndX, winW - 140.0f));
         ImGui::TextColored(crt::kPhosphorDim, "%.1f кг",
                            static_cast<double>(carriedG) / 1000.0);
     }
+
+    if (hasSheet) {
+        const std::uint32_t pts =
+            static_cast<std::uint32_t>(policy.rpg->attrPoints) +
+            game::perk_points(*policy.rpg);
+        ImGui::Spacing();
+        if (ImGui::Button(st.activeTab == 0 ? "[ РЮКЗАК ]" : "  РЮКЗАК  "))
+            st.activeTab = 0;
+        ImGui::SameLine();
+        char sheetTab[48];
+        if (pts > 0u)
+            std::snprintf(sheetTab, sizeof sheetTab,
+                          st.activeTab == 1 ? "[ ЛИСТ И НАВЫКИ (+%u) ]"
+                                            : "  ЛИСТ И НАВЫКИ (+%u)  ",
+                          static_cast<unsigned>(pts));
+        else
+            std::snprintf(sheetTab, sizeof sheetTab,
+                          st.activeTab == 1 ? "[ ЛИСТ И НАВЫКИ ]"
+                                            : "  ЛИСТ И НАВЫКИ  ");
+        if (pts > 0u) ImGui::PushStyleColor(ImGuiCol_Text, crt::kAmber);
+        if (ImGui::Button(sheetTab)) st.activeTab = 1;
+        if (pts > 0u) ImGui::PopStyleColor();
+    }
     ImGui::Separator();
+
+    if (st.activeTab == 1 && hasSheet) {
+        const float footerH = ImGui::GetTextLineHeightWithSpacing() + 12.0f;
+        const float bodyAvailH = std::max(180.0f, ImGui::GetContentRegionAvail().y - footerH - 54.0f);
+        draw_character_sheet(st, policy, req, bodyAvailH);
+        ImGui::Separator();
+        ImGui::TextColored(crt::kPhosphorDim, "[I / Esc] Закрыть");
+        ImGui::End();
+        return req;
+    }
 
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const ImVec2 top = ImGui::GetCursorScreenPos();
     bool clickOther = false, clickOwn = false;
     bool otherHasAny = false;
+    ImVec2 g0(top.x + otherW, top.y + (twoSided ? 18.0f : 0.0f));
+    float gridsBottomY = top.y + (twoSided ? 18.0f : 0.0f) + cell * kInvCols;
     if (twoSided) {
         for (int i = 0; i < otherCount; ++i) {
             if (other->slots[i].item != kInvalidItem &&
@@ -636,9 +1109,16 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
         draw_cells(dl, ImVec2(top.x, top.y + 18.0f), cell, other->slots,
                    otherCount, &st.selOther, st.focusOther, &clickOther,
                    nullptr, "oc", inv, false, policy.otherQty);
+        if (stacked) {
+            const float ownLabelY = top.y + 18.0f + cell * kInvCols + 8.0f;
+            g0 = ImVec2(top.x, ownLabelY + 18.0f);
+            dl->AddText(ImVec2(top.x, ownLabelY),
+                        st.focusOther ? crt::kPhosphorDimU32 : crt::kPhosphorU32,
+                        "СВОЁ");
+            gridsBottomY = g0.y + cell * kInvCols;
+        }
     }
-    const ImVec2 g0(top.x + otherW, top.y + (twoSided ? 18.0f : 0.0f));
-    if (twoSided)
+    if (twoSided && !stacked)
         dl->AddText(ImVec2(g0.x, top.y),
                     st.focusOther ? crt::kPhosphorDimU32 : crt::kPhosphorU32,
                     "СВОЁ");
@@ -683,9 +1163,17 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
                    0, EquipSlot::None};
     }
 
-    const float cardInnerW = cardW - pad;
-    ImGui::SetCursorScreenPos(ImVec2(g0.x + gridW + pad, top.y));
-    ImGui::BeginGroup();
+    const float footerReserve = twoSided ? 78.0f : 56.0f;
+    const float winTopY = ImGui::GetWindowPos().y;
+    const float maxCardBottomY = winTopY + availH - footerReserve;
+    const float cardStartY = stacked ? (gridsBottomY + 8.0f) : top.y;
+    const float cardStartX = stacked ? top.x : (g0.x + gridW + pad);
+    const float cardMaxH = stacked
+                               ? std::clamp(maxCardBottomY - cardStartY, 160.0f, 340.0f)
+                               : std::max(240.0f, std::min(gridsBottomY - top.y + 12.0f, maxCardBottomY - cardStartY));
+    const float cardInnerW = std::max(180.0f, cardW - pad - 14.0f);
+    ImGui::SetCursorScreenPos(ImVec2(cardStartX, cardStartY));
+    ImGui::BeginChild("##inv_card_scroll", ImVec2(cardW, cardMaxH), false);
     const ItemSlot& sel =
         st.focusOther ? other->slots[st.selOther] : inv.slots[st.sel];
     if (sel.item != kInvalidItem && sel.count > 0 && game::item_valid(sel.item)) {
@@ -906,13 +1394,16 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
         ImGui::TextColored(crt::kPhosphorDim,
                            "Наведите или выберите предмет в сетке");
     }
-    ImGui::EndGroup();
-    const float cardBottom = ImGui::GetItemRectMax().y;
-    const float gridBottom = g0.y + cell * kInvCols;
+    ImGui::EndChild();
+    const float cardBottom = cardStartY + cardMaxH;
+    const float gridBottom = gridsBottomY;
     ImGui::SetCursorScreenPos(
         ImVec2(top.x, std::max(gridBottom, cardBottom) + 6.0f));
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + winW - pad * 2.0f);
     if (policy.deal) {
+        if (policy.dealRateLine && policy.dealRateLine[0]) {
+            ImGui::TextColored(crt::kPhosphor, "%s", policy.dealRateLine);
+        }
         if (policy.dealLine) {
             ImGui::TextColored(policy.dealOk ? crt::kAmber : crt::kPhosphorDim,
                                "%s", policy.dealLine);
@@ -922,6 +1413,11 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
             req = {InvUiRequest::Kind::Commit, 0, EquipSlot::None};
         ImGui::EndDisabled();
         ImGui::SameLine();
+        ImGui::BeginDisabled(!policy.dealCanBalance);
+        if (ImGui::Button("Уравнять рублями"))
+            req = {InvUiRequest::Kind::BalanceRubles, 0, EquipSlot::None};
+        ImGui::EndDisabled();
+        if (winW >= 620.0f) ImGui::SameLine();
         ImGui::TextColored(
             crt::kPhosphorDim,
             "Tab сторона | Enter +1 / Backspace -1 (+Shift стек) | Esc выход");
@@ -929,7 +1425,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
         if (otherHasAny) {
             if (ImGui::Button("Взять всё [T]"))
                 req = {InvUiRequest::Kind::TakeAll, 0, EquipSlot::None};
-            ImGui::SameLine();
+            if (winW >= 540.0f) ImGui::SameLine();
         }
         ImGui::TextColored(
             crt::kPhosphorDim,
@@ -937,8 +1433,8 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
     } else {
         ImGui::TextColored(
             crt::kPhosphorDim,
-            "ЛКМ/Стрелки выбор | E/Q рука или надеть | ПКМ правая рука | "
-            "U использовать | G выбросить | I/Esc закрыть");
+            "[ЛКМ/E] Левая рука  |  [ПКМ/Q] Правая  |  [U] Использовать  |  "
+            "[R] Починить  |  [G] Бросить  |  [I/Esc] Закрыть");
     }
     ImGui::PopTextWrapPos();
 

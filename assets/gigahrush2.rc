@@ -20,6 +20,27 @@
 1 ICON GIGA_APP_ICON_RC_PATH
 #endif
 
+1 24
+BEGIN
+"<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?>\r\n"
+"<assembly xmlns=""urn:schemas-microsoft-com:asm.v1"" manifestVersion=""1.0"">\r\n"
+"  <assemblyIdentity version=""1.0.0.0"" processorArchitecture=""*"" name=""TENEVIKGAMES.GigaHrush2"" type=""win32""/>\r\n"
+"  <description>GigaHrush 2</description>\r\n"
+"  <trustInfo xmlns=""urn:schemas-microsoft-com:asm.v3"">\r\n"
+"    <security>\r\n"
+"      <requestedPrivileges>\r\n"
+"        <requestedExecutionLevel level=""asInvoker"" uiAccess=""false""/>\r\n"
+"      </requestedPrivileges>\r\n"
+"    </security>\r\n"
+"  </trustInfo>\r\n"
+"  <application xmlns=""urn:schemas-microsoft-com:asm.v3"">\r\n"
+"    <windowsSettings>\r\n"
+"      <activeCodePage xmlns=""http://schemas.microsoft.com/SMI/2019/WindowsSettings"">UTF-8</activeCodePage>\r\n"
+"    </windowsSettings>\r\n"
+"  </application>\r\n"
+"</assembly>\r\n"
+END
+
 VS_VERSION_INFO VERSIONINFO
  FILEVERSION GIGA_VERSION_MAJOR,GIGA_VERSION_MINOR,GIGA_VERSION_PATCH,GIGA_VERSION_TWEAK
  PRODUCTVERSION GIGA_VERSION_MAJOR,GIGA_VERSION_MINOR,GIGA_VERSION_PATCH,GIGA_VERSION_TWEAK

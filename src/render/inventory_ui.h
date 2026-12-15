@@ -6,6 +6,7 @@
 #include "game/equip.h"
 #include "game/inventory.h"
 #include "game/item_instance.h"
+#include "game/rpg.h"
 
 namespace giga {
 
@@ -14,10 +15,10 @@ inline constexpr std::int32_t kWholeStack = std::numeric_limits<std::uint16_t>::
 struct InvUiRequest {
     enum class Kind : std::uint8_t {
         None, Equip, Unequip, Use, Drop, Repair, Take, Give, TakeAll,
-        Offer, Commit
+        Offer, Commit, AddAttr, TakePerk, BalanceRubles
     };
     Kind kind = Kind::None;
-    std::uint8_t slot = 0;               // индекс клетки 0..63
+    std::uint8_t slot = 0;               // индекс клетки 0..63 или attr/perk индекс
     game::EquipSlot eqSlot = game::EquipSlot::None;  // для Unequip
     bool other = false;
     std::int32_t n = 0;
@@ -27,6 +28,10 @@ struct InvUiState {
     int sel = 0;       // выбранная клетка своей сетки 0..63
     int selOther = 0;  // выбранная клетка чужой стороны
     bool focusOther = false;  // Tab: чья сетка держит курсор
+    int activeTab = 0;        // 0 = Рюкзак, 1 = Лист и навыки
+    bool perksOnlyAvailable = true;
+    int perkCategory = 0;
+    char perkFilter[48] = "";
 };
 
 struct InvUiSide {
@@ -51,6 +56,12 @@ struct InvUiPolicy {
     const char* dealLine = nullptr;  // строка баланса; амбер при dealOk
     bool dealOk = false;             // сделка подписуема (красит строку/T)
     const game::ItemInstances* instances = nullptr;
+    const game::RpgStats* rpg = nullptr;
+    const game::PerkMask* perksAllowed = nullptr;
+    std::uint16_t maxHp = 0;
+    std::uint16_t maxPsi = 0;
+    const char* dealRateLine = nullptr;
+    bool dealCanBalance = false;
 };
 
 InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,

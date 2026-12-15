@@ -51,7 +51,7 @@ void light_log(const char* fmt, ...) {
 void soak_log(const char* fmt, ...) {
     static const bool on = [] {
         const char* e = std::getenv("GIGA_SOAK");
-        return e == nullptr || std::atol(e) != 0;
+        return e != nullptr && std::atol(e) == 1;
     }();
     if (!on) return;
     va_list ap;

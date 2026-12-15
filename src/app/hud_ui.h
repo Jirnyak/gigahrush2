@@ -33,9 +33,21 @@ struct HudContext {
     const char* deedNote = nullptr;
     const char* speechLine = nullptr;
     const char* rumourLine = nullptr;
+    bool sheltered = false;
+    bool shelterValid = false;
+    const char* keyInteract = "F";
+    const char* keyInventory = "I";
+    const char* keyJournal = "J";
+    const char* keyRelief = "P";
+    const char* keyMenu = "Esc";
+    const char* activeObjective = nullptr;
+    int floorNumber = 0;
+    const char* floorName = nullptr;
+    bool hasSeenInventory = false;
+    bool hasSeenJournal = false;
 };
 
-enum class HudSlot : std::uint8_t { TopLeft, BottomLeft, BottomRight, Center };
+enum class HudSlot : std::uint8_t { TopLeft, TopRight, BottomLeft, BottomRight, Center };
 
 struct HudElement {
     const char* id;

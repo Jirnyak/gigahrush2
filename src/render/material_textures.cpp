@@ -218,6 +218,36 @@ const char* format_label(ktx_uint32_t fmt) {
     return "OTHER";
 }
 
+bool read_file_bytes(const std::string& utf8Path,
+                     std::vector<ktx_uint8_t>& out) {
+    out.clear();
+    std::error_code ec;
+    const std::filesystem::path p = fs_path_from_utf8(utf8Path);
+    const std::uintmax_t sz = std::filesystem::file_size(p, ec);
+    if (ec || sz == 0u || sz > static_cast<std::uintmax_t>(SIZE_MAX)) {
+        std::fprintf(stderr, "[tex] ERROR %s: stat failed (%s)\n",
+                     utf8Path.c_str(),
+                     ec ? ec.message().c_str() : "invalid size");
+        return false;
+    }
+    std::FILE* f = fopen_utf8(utf8Path, "rb");
+    if (!f) {
+        std::fprintf(stderr, "[tex] ERROR %s: open failed\n",
+                     utf8Path.c_str());
+        return false;
+    }
+    out.resize(static_cast<std::size_t>(sz));
+    const std::size_t got = std::fread(out.data(), 1, out.size(), f);
+    std::fclose(f);
+    if (got != out.size()) {
+        out.clear();
+        std::fprintf(stderr, "[tex] ERROR %s: short read (%zu/%zu)\n",
+                     utf8Path.c_str(), got, out.size());
+        return false;
+    }
+    return true;
+}
+
 bool validate_ktx_shape(const ktxTexture2* tex, const char* path,
                         std::uint32_t width, std::uint32_t height,
                         std::uint32_t mips) {
@@ -806,6 +836,7 @@ bool MaterialTextures::build_tier_slots(const VulkanDevice& dev,
     const VkDeviceSize fullSrcBytes = packed_chain_bytes(kAlbedoDim, kAlbedoDim, kAlbedoMips, kBlockBytes);
     std::vector<VkBufferImageCopy> regions;
     regions.reserve(static_cast<std::size_t>(chunk.slotCount) * mips);
+    std::vector<ktx_uint8_t> ktxBytes;
 
     bool uploadOk = true;
     std::uint32_t batchSubmits = 2u;
@@ -827,9 +858,15 @@ bool MaterialTextures::build_tier_slots(const VulkanDevice& dev,
                 const std::uint32_t layer = baseLayer + ci;
                 const std::string fullPath =
                     join_path(dirStr, slot_file_rel(kTextureSets[layer], s));
+                if (!read_file_bytes(fullPath, ktxBytes)) {
+                    uploadOk = false;
+                    break;
+                }
                 ktxTexture2* tex = nullptr;
-                const KTX_error_code kr = ktxTexture2_CreateFromNamedFile(
-                    fullPath.c_str(), KTX_TEXTURE_CREATE_LOAD_IMAGE_DATA_BIT, &tex);
+                const KTX_error_code kr = ktxTexture2_CreateFromMemory(
+                    ktxBytes.data(),
+                    static_cast<ktx_size_t>(ktxBytes.size()),
+                    KTX_TEXTURE_CREATE_LOAD_IMAGE_DATA_BIT, &tex);
                 if (kr != KTX_SUCCESS || tex == nullptr) {
                     std::fprintf(stderr, "[tex] ERROR %s: %s\n", fullPath.c_str(),
                                  ktxErrorString(kr));

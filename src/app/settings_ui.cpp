@@ -100,9 +100,9 @@ void tab_controls(SettingsCtx& c, SettingsRequest& req) {
         ImGui::TextUnformatted("Управление недоступно");
         return;
     }
-    const ImVec2 ds = ImGui::GetIO().DisplaySize;
-    const float listW = std::clamp(ds.x * 0.48f, 440.0f, 580.0f);
-    const float listH = std::clamp(ds.y * 0.40f, 240.0f, 340.0f);
+    const float availW = std::max(240.0f, ImGui::GetContentRegionAvail().x);
+    const float listW = std::min(580.0f, availW);
+    const float listH = std::clamp(ImGui::GetIO().DisplaySize.y * 0.40f, 200.0f, 340.0f);
     ImGui::BeginChild("##bind_rows", ImVec2(listW, listH), true);
     if (c.binds->count() == 0) {
         ImGui::TextDisabled("Клавиши не назначены");
@@ -116,21 +116,17 @@ void tab_controls(SettingsCtx& c, SettingsRequest& req) {
                 }
             }
             if (!any) return;
-            if (serviceGroup) {
-                ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::Spacing();
-                ImGui::TextColored(crt::kAmber, "СЛУЖЕБНЫЕ / ОТЛАДКА");
-            } else {
+            if (!serviceGroup) {
                 ImGui::TextColored(crt::kPhosphor, "ИГРОВЫЕ КЛАВИШИ");
             }
+            const float rebindColW = std::min(104.0f, std::max(76.0f, listW * 0.24f));
             if (ImGui::BeginTable(tableId, 3,
                                   ImGuiTableFlags_RowBg |
                                       ImGuiTableFlags_SizingStretchProp)) {
                 ImGui::TableSetupColumn("Действие", ImGuiTableColumnFlags_WidthStretch, 1.25f);
-                ImGui::TableSetupColumn("Клавиша", ImGuiTableColumnFlags_WidthStretch, 1.20f);
+                ImGui::TableSetupColumn("Клавиша", ImGuiTableColumnFlags_WidthStretch, 1.15f);
                 ImGui::TableSetupColumn("##rebind", ImGuiTableColumnFlags_WidthFixed,
-                                        104.0f);
+                                        rebindColW);
                 for (std::size_t i = 0; i < c.binds->count(); ++i) {
                     const game::KeyBind& b = c.binds->at(i);
                     if (bind_action_is_service(b.action) != serviceGroup) continue;
@@ -161,14 +157,20 @@ void tab_controls(SettingsCtx& c, SettingsRequest& req) {
             }
         };
         draw_bind_group("##binds_play", false);
-        draw_bind_group("##binds_service", true);
+        ImGui::Spacing();
+        ImGui::Separator();
+        if (ImGui::TreeNode("Отладка")) {
+            draw_bind_group("##binds_service", true);
+            ImGui::TreePop();
+        }
     }
     ImGui::EndChild();
-    if (ImGui::Button("Сбросить управление", ImVec2(kBtnW, 0.0f)))
+    if (ImGui::Button("Сбросить управление", ImVec2(std::min(kBtnW, availW), 0.0f)))
         req.bindsReset = true;
 }
 
 void tab_interface(SettingsCtx&, SettingsRequest& req) {
+    const float availW = std::max(200.0f, ImGui::GetContentRegionAvail().x);
     std::size_t n = 0;
     HudElement* els = hud_elements(n);
     ImGui::TextUnformatted("Индикация на экране:");
@@ -180,7 +182,7 @@ void tab_interface(SettingsCtx&, SettingsRequest& req) {
             if (ImGui::Checkbox(els[i].label, &els[i].on)) req.uiChanged = true;
     }
     ImGui::Spacing();
-    if (ImGui::Button("Сбросить интерфейс", ImVec2(kBtnW, 0.0f))) {
+    if (ImGui::Button("Сбросить интерфейс", ImVec2(std::min(kBtnW, availW), 0.0f))) {
         if (els) {
             for (std::size_t i = 0; i < n; ++i) els[i].on = true;
         }
@@ -188,7 +190,7 @@ void tab_interface(SettingsCtx&, SettingsRequest& req) {
     }
     ImGui::Spacing();
     ImGui::Separator();
-    if (ImGui::Button("Открыть папку журналов", ImVec2(kBtnW, 0.0f))) {
+    if (ImGui::Button("Открыть папку журналов", ImVec2(std::min(kBtnW, availW), 0.0f))) {
         const std::string logsDir = app::app_paths().logs_dir();
         if (!app::ensure_directory(logsDir)) {
             std::fprintf(stderr, "[settings] failed to create logs dir: %s\n",
@@ -221,14 +223,15 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
         ImGui::TextUnformatted("Видео недоступно");
         return;
     }
-    const float hintWrap =
-        std::clamp(ImGui::GetIO().DisplaySize.x * 0.45f, 380.0f, 520.0f);
+    const float availW = std::max(200.0f, ImGui::GetContentRegionAvail().x);
+    const float hintWrap = std::min(520.0f, availW);
+    const float ctrlW = std::min(220.0f, std::max(110.0f, availW * 0.48f));
     if (c.texQuality || c.texMipSkip || c.vramBudgetBytes > 0) {
         if (c.texQuality) {
             static constexpr const char* kSurfaceQualityLabels[] = {
                 "Авто", "Высокое", "Среднее", "Низкое"};
             int q = clamp_tex_quality(*c.texQuality);
-            ImGui::PushItemWidth(220.0f);
+            ImGui::PushItemWidth(ctrlW);
             if (ImGui::Combo("Качество поверхностей", &q, kSurfaceQualityLabels, 4)) {
                 const int clamped = clamp_tex_quality(q);
                 if (*c.texQuality != clamped) {
@@ -257,7 +260,7 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
             static constexpr const char* kSurfaceManualLabels[] = {
                 "Высокое", "Среднее", "Низкое"};
             int q = crt::CrtConfigLimits::clamp_tex_mip_skip(*c.texMipSkip);
-            ImGui::PushItemWidth(220.0f);
+            ImGui::PushItemWidth(ctrlW);
             if (ImGui::Combo("Качество поверхностей", &q, kSurfaceManualLabels, 3)) {
                 const int clamped = crt::CrtConfigLimits::clamp_tex_mip_skip(q);
                 if (*c.texMipSkip != clamped) {
@@ -301,7 +304,7 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
     const bool crtSlidersActive =
         (!c.crtEnabled || *c.crtEnabled) && (!c.vrMode || !*c.vrMode);
     if (crtSlidersActive && (c.crtScanline || c.crtVignette || c.crtCurvature)) {
-        ImGui::PushItemWidth(220.0f);
+        ImGui::PushItemWidth(ctrlW);
         if (slider_pct("Развёртка", c.crtScanline, crt::CrtConfigLimits::kScanlineMax,
                        crt::CrtConfigLimits::kScanlineDef))
             req.uiChanged = true;
@@ -324,7 +327,7 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
         ImGui::TextDisabled("Без отслеживания головы. В стереорежиме эффект ЭЛТ-трубки отключается.");
         ImGui::PopTextWrapPos();
         if (c.vrIpd) {
-            ImGui::PushItemWidth(220.0f);
+            ImGui::PushItemWidth(ctrlW);
             const float rawIpd = std::isfinite(*c.vrIpd) ? *c.vrIpd : kDefaultIpd;
             float ipdMm = std::clamp(rawIpd, kMinIpd, kMaxIpd) * 1000.0f;
             if (ImGui::SliderFloat("Расстояние между зрачками", &ipdMm,
@@ -337,7 +340,7 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
         }
     }
     ImGui::Spacing();
-    if (ImGui::Button("Сбросить графику", ImVec2(kBtnW, 0.0f))) {
+    if (ImGui::Button("Сбросить графику", ImVec2(std::min(kBtnW, availW), 0.0f))) {
         if (c.crtEnabled) *c.crtEnabled = true;
         if (c.fullscreen) *c.fullscreen = false;
         if (c.vrMode) *c.vrMode = false;
@@ -362,14 +365,15 @@ void tab_audio(SettingsCtx& c, SettingsRequest& req) {
         ImGui::TextUnformatted("Звук недоступен");
         return;
     }
+    const float availW = std::max(200.0f, ImGui::GetContentRegionAvail().x);
     const audio::AudioConfig def{};
-    ImGui::PushItemWidth(240.0f);
+    ImGui::PushItemWidth(std::min(240.0f, std::max(110.0f, availW * 0.55f)));
     if (slider_pct("Общая", &c.audio->masterGain, 1.0f, def.masterGain)) req.uiChanged = true;
     if (slider_pct("Эффекты", &c.audio->sfxGain, 1.0f, def.sfxGain)) req.uiChanged = true;
     if (slider_pct("Окружение", &c.audio->ambientGain, 1.0f, def.ambientGain)) req.uiChanged = true;
     ImGui::PopItemWidth();
     ImGui::Spacing();
-    if (ImGui::Button("Сбросить звук", ImVec2(kBtnW, 0.0f))) {
+    if (ImGui::Button("Сбросить звук", ImVec2(std::min(kBtnW, availW), 0.0f))) {
         c.audio->masterGain = def.masterGain;
         c.audio->sfxGain = def.sfxGain;
         c.audio->ambientGain = def.ambientGain;

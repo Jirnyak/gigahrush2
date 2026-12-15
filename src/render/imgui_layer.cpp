@@ -6,6 +6,8 @@
 #include "render/vk_device.h"
 
 #include <SDL3/SDL.h>
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <string>
@@ -20,6 +22,22 @@ namespace giga::gpu {
 
 namespace {
 std::vector<ImWchar> g_glyphRanges;
+SDL_Window* g_window = nullptr;
+ImGuiStyle g_baseStyle{};
+bool g_hasBaseStyle = false;
+float g_appliedScale = 1.0f;
+
+float compute_ui_scale(SDL_Window* window, const ImGuiIO& io) {
+    float dispScale = window ? SDL_GetWindowDisplayScale(window) : 1.0f;
+    if (!std::isfinite(dispScale) || dispScale <= 0.0f) dispScale = 1.0f;
+    const float resBoost = (io.DisplaySize.y >= 1800.0f) ? 1.5f
+                         : (io.DisplaySize.y >= 1300.0f ? 1.25f : 1.0f);
+    const float desired = std::clamp(std::max(dispScale, resBoost), 1.0f, 2.5f);
+    if (io.DisplaySize.x <= 0.0f || io.DisplaySize.y <= 0.0f) return desired;
+    const float maxFit = std::clamp(
+        std::min(io.DisplaySize.x / 640.0f, io.DisplaySize.y / 480.0f), 0.90f, 2.5f);
+    return std::clamp(std::min(desired, maxFit), 0.90f, 2.5f);
+}
 }
 
 bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
@@ -222,6 +240,14 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
             "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
             "/usr/share/fonts/TTF/DejaVuSansMono.ttf",
             "/usr/share/fonts/liberation/LiberationMono-Regular.ttf",
+            "/usr/share/fonts/TTF/LiberationMono-Regular.ttf",
+            "/usr/share/fonts/liberation/LiberationSans-Regular.ttf",
+            "/usr/share/fonts/TTF/LiberationSans-Regular.ttf",
+            "/usr/share/fonts/noto/NotoSansMono-Regular.ttf",
+            "/usr/share/fonts/truetype/noto/NotoSansMono-Regular.ttf",
+            "/usr/share/fonts/noto/NotoSans-Regular.ttf",
+            "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+            "/usr/share/fonts/TTF/NotoSans-Regular.ttf",
         };
         if (!fontLoaded) {
             for (const char* path : candidates) {
@@ -264,6 +290,10 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
     info.MSAASamples = VK_SAMPLE_COUNT_1_BIT;
     if (!ImGui_ImplVulkan_Init(&info)) return fail_init(true);
 
+    g_window = window;
+    g_baseStyle = ImGui::GetStyle();
+    g_hasBaseStyle = true;
+    g_appliedScale = 1.0f;
     ready_ = true;
     return true;
 }
@@ -277,6 +307,14 @@ void ImGuiLayer::begin_frame() {
     if (!ready_) return;
     ImGui_ImplVulkan_NewFrame();
     ImGui_ImplSDL3_NewFrame();
+    ImGuiIO& io = ImGui::GetIO();
+    const float scale = compute_ui_scale(g_window, io);
+    io.FontGlobalScale = scale;
+    if (g_hasBaseStyle && std::abs(scale - g_appliedScale) > 0.01f) {
+        ImGui::GetStyle() = g_baseStyle;
+        if (std::abs(scale - 1.0f) > 0.01f) ImGui::GetStyle().ScaleAllSizes(scale);
+        g_appliedScale = scale;
+    }
     ImGui::NewFrame();
 }
 
@@ -302,6 +340,9 @@ void ImGuiLayer::destroy() {
         pool_ = VK_NULL_HANDLE;
     }
     g_glyphRanges.clear();
+    g_window = nullptr;
+    g_hasBaseStyle = false;
+    g_appliedScale = 1.0f;
     dev_ = nullptr;
 }
 

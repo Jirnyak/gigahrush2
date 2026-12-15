@@ -870,6 +870,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
     char flTagBuf[24];
     format_floor_tag(snap.floor, flTagBuf, sizeof flTagBuf);
 
+    ImGui::PushTextWrapPos(0.0f);
     ImGui::TextColored(crt::kPhosphor, "ХРУЩНЕТ :: ЛОКАЛЬНЫЙ ИНТРАНЕТ БЛОКА");
     ImGui::SameLine();
     ImGui::TextColored(crt::kPhosphorDim, "| УЗЕЛ %s | ПОСТОВ: %zu",
@@ -890,6 +891,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
         ImGui::TextColored(crt::kAmber,
                            "АРХИВ УЗЛА НЕ НАЙДЕН — РЕЖИМ ЛОКАЛЬНОГО КЭША");
     }
+    ImGui::PopTextWrapPos();
     ImGui::Separator();
 
     const BloknetBoard kTabOrder[] = {
@@ -957,13 +959,17 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
     }
 
     const ImVec2 avail = ImGui::GetContentRegionAvail();
-    const float leftW = std::clamp(avail.x * 0.37f, std::min(320.0f, avail.x * 0.45f), 400.0f);
+    const bool stacked = avail.x < 560.0f;
+    const float leftW = stacked
+                            ? 0.0f
+                            : std::clamp(avail.x * 0.37f, std::min(280.0f, avail.x * 0.45f), 400.0f);
+    const float leftH = stacked ? std::clamp(avail.y * 0.34f, 120.0f, 240.0f) : 0.0f;
 
     ImGui::PushStyleColor(ImGuiCol_ScrollbarBg, crt::kPanel);
     ImGui::PushStyleColor(ImGuiCol_ScrollbarGrab, crt::kPhosphorDim);
     ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, crt::kPhosphor);
     ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, crt::kAmber);
-    if (ImGui::BeginChild("##bloknet_threads", ImVec2(leftW, 0.0f), true,
+    if (ImGui::BeginChild("##bloknet_threads", ImVec2(leftW, leftH), true,
                           ImGuiWindowFlags_AlwaysVerticalScrollbar)) {
         if (crt_button(state.composeNewThread ? "[ ОТМЕНА НОВОГО ТРЕДА ]"
                                               : "[ + НОВЫЙ ТРЕД ]",
@@ -1078,7 +1084,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
     ImGui::EndChild();
     ImGui::PopStyleColor(4);
 
-    ImGui::SameLine();
+    if (!stacked) ImGui::SameLine();
 
     if (ImGui::BeginChild("##bloknet_right", ImVec2(0.0f, 0.0f), false,
                           ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
@@ -1197,13 +1203,17 @@ void draw_bloknet_ui(bool* p_open, BloknetUiState& state,
     if (!p_open || !*p_open) return;
 
     const ImGuiViewport* vp = ImGui::GetMainViewport();
-    const float winW = std::max(640.0f, std::min(1080.0f, vp->WorkSize.x * 0.86f));
-    const float winH = std::max(440.0f, std::min(740.0f, vp->WorkSize.y * 0.86f));
+    const float maxW = std::max(280.0f, vp->WorkSize.x - 16.0f);
+    const float maxH = std::max(240.0f, vp->WorkSize.y - 16.0f);
+    const float winW = std::clamp(vp->WorkSize.x * 0.88f, std::min(560.0f, maxW), std::min(1240.0f, maxW));
+    const float winH = std::clamp(vp->WorkSize.y * 0.88f, std::min(400.0f, maxH), std::min(840.0f, maxH));
     ImGui::SetNextWindowPos(
         ImVec2(vp->WorkPos.x + vp->WorkSize.x * 0.5f,
                vp->WorkPos.y + vp->WorkSize.y * 0.5f),
         ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(winW, winH), ImGuiCond_Appearing);
+    ImGui::SetNextWindowSizeConstraints(ImVec2(std::min(280.0f, maxW), std::min(240.0f, maxH)),
+                                        ImVec2(maxW, maxH));
 
     if (ImGui::Begin("ХРУЩНЕТ :: БЛОК-БОРДА###bloknet_win", p_open,
                      ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar |

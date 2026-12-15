@@ -256,6 +256,13 @@ void poll_sdl_events(ConsoleShellCtx& ctx) {
             e.type == SDL_EVENT_WINDOW_HIDDEN) {
             ctx.attackHeld = false;
             ctx.rmbHeld = false;
+            if (!ctx.shotPath && ctx.shell.playing()) {
+                ctx.shell.screen = AppScreen::Pause;
+                ctx.shell.menuPage = 0;
+                ctx.shell.settingsTab = nullptr;
+                ctx.rebindCapture = -1;
+            }
+            sync_mouse_capture(ctx.input, ctx.window, false);
         }
         if (ctx.shell.screen == AppScreen::Intro &&
             (e.type == SDL_EVENT_KEY_DOWN ||

@@ -38,7 +38,8 @@ struct CraftUiState {
     int selectedRecipeId = 1;
     int craftQty = 1;
     char recipeFilter[64] = "";
-    bool showOnlyKnown = false;
+    bool showOnlyKnown = true;
+    bool showOnlyCraftable = false;
     const game::CraftingState* lastCrafting = nullptr;
     game::InteractId lastStation = game::kNoInteract;
     std::uint32_t lastKnownCount = 0u;
@@ -47,7 +48,8 @@ struct CraftUiState {
         selectedRecipeId = 1;
         craftQty = 1;
         recipeFilter[0] = '\0';
-        showOnlyKnown = false;
+        showOnlyKnown = true;
+        showOnlyCraftable = false;
     }
 
     void sync(const game::CraftingState& crafting, game::InteractId station) {
@@ -74,10 +76,17 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
     if (!p_open || !*p_open) return req;
 
     const ImGuiViewport* vp = ImGui::GetMainViewport();
-    const float initW = std::min(820.0f, std::max(320.0f, vp->WorkSize.x - 32.0f));
-    const float initH = std::min(560.0f, std::max(260.0f, vp->WorkSize.y - 32.0f));
+    const float maxW = std::max(280.0f, vp->WorkSize.x - 16.0f);
+    const float maxH = std::max(240.0f, vp->WorkSize.y - 16.0f);
+    const float initW = std::clamp(vp->WorkSize.x * 0.72f, std::min(520.0f, maxW), std::min(880.0f, maxW));
+    const float initH = std::clamp(vp->WorkSize.y * 0.78f, std::min(420.0f, maxH), std::min(620.0f, maxH));
     ImGui::SetNextWindowSize(ImVec2(initW, initH), ImGuiCond_FirstUseEver);
-    if (!ImGui::Begin("ВЕРСТАК И СБОРКА", p_open)) {
+    ImGui::SetNextWindowSizeConstraints(ImVec2(std::min(280.0f, maxW), std::min(240.0f, maxH)),
+                                        ImVec2(maxW, maxH));
+    const char* winTitle = (currentStation == game::interact_row("terminal"))
+                               ? "ТЕРМИНАЛ // ХРУЩНЕТ И СБОРКА"
+                               : "ВЕРСТАК И СБОРКА";
+    if (!ImGui::Begin(winTitle, p_open)) {
         ImGui::End();
         return req;
     }
@@ -86,28 +95,32 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
     uiState.sync(crafting, currentStation);
 
     ImGui::TextColored(crt::kAmber, "Станция: %s", station_name(currentStation));
-    ImGui::Separator();
-
-    ImGui::Text("Запас узлов:");
-    if (ImGui::BeginTable("##mat_bank", 4, ImGuiTableFlags_SizingStretchSame)) {
-        for (std::size_t i = 0; i < game::kCraftMaterials; ++i) {
-            if ((i % 4u) == 0u) ImGui::TableNextRow();
-            ImGui::TableSetColumnIndex(static_cast<int>(i % 4u));
-            ImGui::Text("%s: %u", game::kCraftAxisNames[i], crafting.mat[i]);
+    if (ImGui::CollapsingHeader("Запас узлов")) {
+        const int bankCols = ImGui::GetContentRegionAvail().x < 400.0f ? 2 : 4;
+        if (ImGui::BeginTable("##mat_bank", bankCols, ImGuiTableFlags_SizingStretchSame)) {
+            for (std::size_t i = 0; i < game::kCraftMaterials; ++i) {
+                if ((static_cast<int>(i) % bankCols) == 0) ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(static_cast<int>(i) % bankCols);
+                ImGui::Text("%s: %u", game::kCraftAxisNames[i], crafting.mat[i]);
+            }
+            ImGui::EndTable();
         }
-        ImGui::EndTable();
     }
     ImGui::Separator();
 
     if (ImGui::BeginTabBar("CraftingTabs")) {
         if (ImGui::BeginTabItem("Сборка")) {
-            const float availW = ImGui::GetContentRegionAvail().x;
-            const float minLeft = std::min(220.0f, std::max(80.0f, availW * 0.45f));
-            const float leftW = std::clamp(availW * 0.42f, minLeft, std::max(minLeft, 360.0f));
-            ImGui::BeginChild("RecipeListPane", ImVec2(leftW, 0), true);
+            const ImVec2 avail = ImGui::GetContentRegionAvail();
+            const bool stacked = avail.x < 460.0f;
+            const float leftW = stacked
+                                    ? 0.0f
+                                    : std::clamp(avail.x * 0.42f, std::min(220.0f, avail.x * 0.45f), 360.0f);
+            const float leftH = stacked ? std::clamp(avail.y * 0.42f, 140.0f, 240.0f) : 0.0f;
+            ImGui::BeginChild("RecipeListPane", ImVec2(leftW, leftH), true);
             ImGui::SetNextItemWidth(-FLT_MIN);
             ImGui::InputTextWithHint("##filter", "Поиск схемы...", uiState.recipeFilter, sizeof(uiState.recipeFilter));
             ImGui::Checkbox("Только изученные", &uiState.showOnlyKnown);
+            ImGui::Checkbox("Можно собрать сейчас", &uiState.showOnlyCraftable);
 
             ImGui::Separator();
             if (ImGui::BeginTable("##Recipes", 2,
@@ -126,6 +139,7 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                     if (uiState.recipeFilter[0] != '\0' && !text_contains(name, uiState.recipeFilter)) continue;
 
                     const game::CraftFail fail = game::craft_check(crafting, inv, id, currentStation);
+                    if (uiState.showOnlyCraftable && fail != game::CraftFail::None) continue;
                     const std::uint16_t row = game::item_row(id);
                     const bool isSelected = (uiState.selectedRecipeId == static_cast<int>(row));
 
@@ -169,13 +183,15 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                 if (shown == 0) {
                     ImGui::TableNextRow();
                     ImGui::TableSetColumnIndex(0);
-                    ImGui::TextDisabled("%s", uiState.showOnlyKnown ? "Изученных схем нет" : "Схемы не найдены");
+                    ImGui::TextDisabled("%s", uiState.showOnlyCraftable
+                                                  ? "Нет схем для сборки"
+                                                  : (uiState.showOnlyKnown ? "Изученных схем нет" : "Схемы не найдены"));
                 }
                 ImGui::EndTable();
             }
             ImGui::EndChild();
 
-            ImGui::SameLine();
+            if (!stacked) ImGui::SameLine();
 
             ImGui::BeginChild("RecipeDetailPane", ImVec2(0, 0), true);
             const game::ItemId selId =
@@ -200,6 +216,21 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
 
                 std::uint32_t cost[game::kCraftMaterials] = {};
                 game::craft_cost(id, cost);
+                std::uint64_t matRubOne = 0;
+                for (std::size_t i = 0; i < game::kCraftMaterials; ++i)
+                    matRubOne += static_cast<std::uint64_t>(cost[i]) * game::kCraftAxisPrice[i];
+                const std::uint64_t matRubTotal = matRubOne * static_cast<std::uint64_t>(qty);
+                const std::int64_t itemValTotal =
+                    static_cast<std::int64_t>(game::item_def(id).value) * static_cast<std::int64_t>(qty);
+                const bool overcost = matRubTotal > 0u &&
+                                      (itemValTotal <= 0 || matRubTotal > static_cast<std::uint64_t>(itemValTotal));
+                ImGui::PushTextWrapPos(0.0f);
+                ImGui::TextColored(overcost ? crt::kAmber : crt::kPhosphor,
+                                   "Узлы: %" PRIu64 " ₽  |  Цена предмета: %lld ₽%s",
+                                   matRubTotal, static_cast<long long>(itemValTotal),
+                                   overcost ? " (дороже цены)" : "");
+                ImGui::PopTextWrapPos();
+                ImGui::Separator();
 
                 ImGui::Text("Требуемые материалы:");
                 int matRows = 0;
