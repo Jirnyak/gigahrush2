@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 
 #include "core/math.h"
@@ -12,6 +13,26 @@ Frame anchor_node_frame(const Registry& reg, Entity to, std::uint8_t node);
 
 // Рука ведёт ношу не быстрее, чем бросает её
 inline constexpr float kMotorSpeedMps = 6.0f;
+
+inline float motor_speed(float gap, float left, float accel, float vMax) {
+    if (!(gap > 0.0f) || !(left > 0.0f)) return 0.0f;
+    // Без третьего предела мотор с конечной силой проскакивает цель и качается вокруг неё
+    return std::fmin(std::fmin(gap / left, vMax), std::sqrt(2.0f * accel * gap));
+}
+
+inline void motor_follow(float target, float accel, float vMax, float h, float& x, float& v) {
+    const float gap = target - x;
+    const float want = std::copysign(motor_speed(std::fabs(gap), h, accel, vMax), gap);
+    const float dv = want - v;
+    const float cap = accel * h;
+    v += dv > cap ? cap : (dv < -cap ? -cap : dv);
+    if (v * h * gap >= gap * gap) {
+        x = target;
+        v = 0.0f;
+        return;
+    }
+    x += v * h;
+}
 
 void anchor_attach(Registry& reg, Entity e, Entity to, std::uint8_t node, const Frame& local,
                    float force = 0.0f);

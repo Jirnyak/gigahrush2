@@ -9,6 +9,7 @@
 #include "game/body_look.h"
 #include "game/body_mesh_table.h"
 #include "game/combat.h"
+#include "game/encumbrance.h"
 #include "game/equip.h"
 #include "game/item_table.h"
 #include "game/look.h"
@@ -45,13 +46,20 @@ std::uint32_t gait_step(Registry& reg, const LevelStack& stack, LayerId layer,
 
 namespace {
 
-void pose_body(Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entity e,
-               const Transform& tr, FormId form, const vec3& half, std::uint64_t tick,
-               BodyPoseTick& out) {
+struct PoseInput {
+    BodyScale scale;
+    BodyFrame frame;
+    GaitState gait;
+    ActingPoseState act;
+    ItemId held[kPersonSlots];
+};
+
+void pose_input(const Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entity e,
+                FormId form, const vec3& half, std::uint64_t tick, PoseInput& in) {
     const Look* lk = reg.try_get<const Look>(e);
-    PartPose pose[kMaxFormSegs];
     const BodyScale scale = body_scale(gf, half);
-    GaitState gs;
+    in.scale = scale;
+    GaitState& gs = in.gait;
     if (const Gait* gt = reg.try_get<const Gait>(e)) {
         const float stride = kStepStrideOfHeight * scale.H;
         if (stride > 0.0f) {
@@ -66,7 +74,7 @@ void pose_body(Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entit
             length(steer_tangent(gf, vel->v.x, vel->v.y, vel->v.z));
         gs.amp = sp >= kWalkSpeedMps ? 1.0f : sp / kWalkSpeedMps;
     }
-    ActingPoseState aps;
+    ActingPoseState& aps = in.act;
     if (const Acting* act = reg.try_get<const Acting>(e)) {
         auto read_slot = [&](ActSlot s) -> SlotPoseInput {
             SlotPoseInput in;
@@ -83,12 +91,12 @@ void pose_body(Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entit
         aps.handR = read_slot(ActSlot::HandR);
         aps.body = read_slot(ActSlot::Body);
     }
-    const BodyFrame frame = body_frame(gf, lk ? lk->dir : vec3{0.0f, 0.0f, 0.0f});
+    in.frame = body_frame(gf, lk ? lk->dir : vec3{0.0f, 0.0f, 0.0f});
     if (lk != nullptr && dot(lk->dir, lk->dir) > 1e-8f)
         aps.lookPitch = std::asin(
-            std::fmax(-1.0f, std::fmin(1.0f, dot(normalize(lk->dir), frame.up))));
-    ItemId held[kPersonSlots];
-    for (ItemId& h : held) h = kInvalidItem;
+            std::fmax(-1.0f, std::fmin(1.0f, dot(normalize(lk->dir), in.frame.up))));
+    ItemId* held = in.held;
+    for (std::size_t r = 0; r < kPersonSlots; ++r) held[r] = kInvalidItem;
     const NpcRef* nr = reg.try_get<const NpcRef>(e);
     const Equipped* eq = reg.try_get<const Equipped>(e);
     if (nr != nullptr && eq != nullptr && npc_ref_current(pool, *nr) &&
@@ -101,6 +109,7 @@ void pose_body(Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entit
             held[r] = equipped_item(inv, *eq, slot);
             if (held[r] == kInvalidItem) continue;
             (socket == 0u ? aps.carryL : aps.carryR) = carry_pose_def(item_carry(held[r]));
+
         }
     }
     if (const AnchorLoad* load = reg.try_get<const AnchorLoad>(e);
@@ -112,7 +121,21 @@ void pose_body(Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entit
             (socket == 0u ? aps.carryL : aps.carryR) = &verb_pose_def(kVerbHaul);
         }
     }
-    const std::uint16_t n = form_action_pose(form, scale, frame, tr.pos, gs, aps, pose);
+}
+
+void pose_body(Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entity e,
+               const Transform& tr, FormId form, const vec3& half, std::uint64_t tick,
+               BodyPoseTick& out) {
+    PoseInput in;
+    pose_input(reg, pool, gf, e, form, half, tick, in);
+    const ItemId* held = in.held;
+    PartPose pose[kMaxFormSegs];
+    const PoseDrive* drive = reg.try_get<const PoseDrive>(e);
+    const std::uint16_t n =
+        drive != nullptr && drive->count == form_def(form).count
+            ? form_drive_pose(form, in.scale, in.frame, tr.pos, in.gait, drive->at,
+                              in.act.lookPitch, pose)
+            : form_action_pose(form, in.scale, in.frame, tr.pos, in.gait, in.act, pose);
     BodyParts& bp = reg.get_or_emplace<BodyParts>(e);
     const FormDef& def = form_def(form);
     std::uint16_t silFirst = kMeshNone;
@@ -155,6 +178,71 @@ void pose_body(Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entit
     }
 }
 
+
+bool drive_still(const PoseDrive& d, const JointAngles& target) {
+    for (std::uint8_t i = 0; i < d.count; ++i)
+        if (d.at.pitch[i] != target.pitch[i] || d.at.yaw[i] != target.yaw[i] ||
+            d.rate.pitch[i] != 0.0f || d.rate.yaw[i] != 0.0f)
+            return false;
+    return true;
+}
+
+}
+
+PoseDriveTick pose_drive_step(Registry& reg, const NpcPool& pool, const LevelStack& stack,
+                              LayerId layer, std::uint64_t tick, float dt) {
+    PoseDriveTick out;
+    if (!stack.valid(layer) || !(dt > 0.0f)) return out;
+    const GravityFrame gf = steer_frame_of(&stack.layer(layer).gravity());
+    (void)reg.storage<PoseDrive>();
+    auto view = reg.view<const BodyPlan, const Transform, const AABB>();
+    for (auto e : view) {
+        const Transform& tr = view.get<const Transform>(e);
+        if (tr.layer != layer || reg.all_of<Corpse>(e)) continue;
+        const FormId form = view.get<const BodyPlan>(e).form;
+        const FormDef& def = form_def(form);
+        PoseInput in;
+        pose_input(reg, pool, gf, e, form, view.get<const AABB>(e).half, tick, in);
+        JointAngles target;
+        form_pose_targets(form, in.gait, in.act, target);
+        PoseDrive& d = reg.get_or_emplace<PoseDrive>(e);
+        if (d.count != def.count) {
+            d.at = target;
+            d.rate = JointAngles{};
+            d.count = static_cast<std::uint8_t>(def.count);
+            continue;
+        }
+        if (drive_still(d, target)) continue;
+        ++out.driven;
+        const float force = body_carry_force(reg, e, tick);
+        const Mass* mass = reg.try_get<const Mass>(e);
+        const float bodyKg = mass != nullptr ? mass->kg : Mass{}.kg;
+        float socketKg[kMaxFormSockets]{};
+        for (std::size_t r = 0; r < kPersonSlots; ++r) {
+            if (in.held[r] == kInvalidItem) continue;
+            const std::uint8_t socket = slot_seg(slot_of_row(r)).socket;
+            if (socket < kMaxFormSockets)
+                socketKg[socket] += 0.001f * static_cast<float>(item_def(in.held[r]).massG);
+        }
+        for (std::uint16_t i = 0; i < def.count; ++i) {
+            const FormSegDef& sd = kFormSegs[def.first + i];
+            const float lever = 2.0f * length(form_part_joint(form, in.scale, i).inPart);
+            const float held = sd.socket < kMaxFormSockets ? socketKg[sd.socket] : 0.0f;
+            const float inertiaOverLever = lever * (bodyKg * sd.massFrac / 3.0f + held);
+            if (!(force > 0.0f) || !(inertiaOverLever > 0.0f)) {
+                d.at.pitch[i] = target.pitch[i];
+                d.at.yaw[i] = target.yaw[i];
+                d.rate.pitch[i] = 0.0f;
+                d.rate.yaw[i] = 0.0f;
+                continue;
+            }
+            const float accel = force / inertiaOverLever;
+            const float vMax = kMotorSpeedMps / lever;
+            motor_follow(target.pitch[i], accel, vMax, dt, d.at.pitch[i], d.rate.pitch[i]);
+            motor_follow(target.yaw[i], accel, vMax, dt, d.at.yaw[i], d.rate.yaw[i]);
+        }
+    }
+    return out;
 }
 
 BodyPoseTick body_parts_step(Registry& reg, const NpcPool& pool, const LevelStack& stack,

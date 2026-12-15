@@ -68,9 +68,6 @@ struct GaitState {
 // роста). Ноги в форме нет — ноль: размахивать нечем.
 float gait_swing_max(FormId form);
 
-std::uint16_t form_gait_pose(FormId form, BodyScale s, const BodyFrame& f,
-                             vec3 rootPos, const GaitState& g, PartPose* out);
-
 struct SlotPoseInput {
     bool active = false;
     ActionId action = 0;
@@ -90,17 +87,27 @@ const PoseDef& action_pose_def(ActionId id);
 const PoseDef& verb_pose_def(VerbId v);
 const PoseDef* carry_pose_def(PoseId p);
 
-// Поза с наложением активных окон `Acting` поверх походки/покоя; сохраняет
-// точное замыкание всех шарниров формы (`form_part_joint`).
 std::uint16_t form_action_pose(FormId form, BodyScale s, const BodyFrame& f,
                                vec3 rootPos, const GaitState& g,
                                const ActingPoseState& act, PartPose* out);
 
-// Поза для произвольного глагола словаря (`work`, `craft`, `heal` и т.д.)
-// при фазе окна `phaseE3` (`0..1000`).
-std::uint16_t form_verb_pose(FormId form, BodyScale s, const BodyFrame& f,
-                             vec3 rootPos, const GaitState& g, VerbId verb,
-                             std::uint16_t phaseE3, PartPose* out);
+struct JointAngles {
+    float pitch[kMaxFormSegs]{};
+    float yaw[kMaxFormSegs]{};
+};
+
+void form_pose_targets(FormId form, const GaitState& g, const ActingPoseState& act,
+                       JointAngles& out);
+
+struct PoseDrive {
+    JointAngles at;
+    JointAngles rate;
+    std::uint8_t count = 0;
+};
+
+std::uint16_t form_drive_pose(FormId form, BodyScale s, const BodyFrame& f, vec3 rootPos,
+                              const GaitState& g, const JointAngles& at, float lookPitch,
+                              PartPose* out);
 
 struct Gait {
     float metres = 0.0f;

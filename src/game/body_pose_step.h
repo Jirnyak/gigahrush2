@@ -19,6 +19,13 @@ struct BodyPoseTick {
     std::uint32_t things = 0;
 };
 
+struct PoseDriveTick {
+    std::uint32_t driven = 0;
+};
+
+PoseDriveTick pose_drive_step(Registry& reg, const NpcPool& pool, const LevelStack& stack,
+                              LayerId layer, std::uint64_t tick, float dt);
+
 BodyPoseTick body_parts_step(Registry& reg, const NpcPool& pool, const LevelStack& stack,
                              LayerId layer, std::uint64_t tick = 0);
 

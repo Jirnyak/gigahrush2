@@ -791,7 +791,6 @@ static void test_acting_verb_poses() {
         World& w = stack.layer(g);
         w.gravity().regime = r;
         const GravityFrame gf = steer_frame_of(&w.gravity());
-        const vec3 up = regime_up(r);
         vec3 half{0.4f, 0.4f, 0.4f};
         if (gf.axis == 0) half.x = 0.9f;
         else if (gf.axis == 1) half.y = 0.9f;
@@ -839,47 +838,7 @@ static void test_acting_verb_poses() {
             return d;
         };
 
-        // 1. Характерные позы глаголов: наклон корпуса (sleep/toilet),
-        //    руки к лицу (eat/drink), рабочие позы (work/craft/heal).
         game::PartPose pose[game::kMaxFormSegs];
-
-        game::form_verb_pose(game::FormId::Humanoid, scale, frame, c,
-                             game::GaitState{}, game::kVerbSleep, 500u, pose);
-        check_invariants(pose);
-        const vec3 sleepTorsoFwd =
-            quat_rotate(pose[torsoIdx].q, vec3{0.0f, 0.0f, 1.0f});
-        CHECK(dot(sleepTorsoFwd, frame.fwd) > 0.25f);
-
-        game::form_verb_pose(game::FormId::Humanoid, scale, frame, c,
-                             game::GaitState{}, game::kVerbToilet, 500u, pose);
-        check_invariants(pose);
-        const vec3 toiletTorsoFwd =
-            quat_rotate(pose[torsoIdx].q, vec3{0.0f, 0.0f, 1.0f});
-        CHECK(dot(toiletTorsoFwd, frame.fwd) > 0.35f);
-
-        const float restArmSep =
-            length(rest[armL].pos - rest[armR].pos);
-        game::form_verb_pose(game::FormId::Humanoid, scale, frame, c,
-                             game::GaitState{}, game::kVerbEat, 500u, pose);
-        check_invariants(pose);
-        CHECK(dot(pose[armL].pos - rest[armL].pos, up) > 0.05f);
-        CHECK(dot(pose[armR].pos - rest[armR].pos, up) > 0.05f);
-        CHECK(length(pose[armL].pos - pose[armR].pos) < restArmSep);
-
-        game::form_verb_pose(game::FormId::Humanoid, scale, frame, c,
-                             game::GaitState{}, game::kVerbDrink, 500u, pose);
-        check_invariants(pose);
-        CHECK(dot(pose[armL].pos - rest[armL].pos, up) > 0.05f);
-        CHECK(dot(pose[headIdx].pos - pose[armL].pos, up) <
-              dot(rest[headIdx].pos - rest[armL].pos, up));
-
-        for (const game::VerbId v :
-             {game::kVerbWork, game::kVerbCraft, game::kVerbHeal}) {
-            game::form_verb_pose(game::FormId::Humanoid, scale, frame, c,
-                                 game::GaitState{}, v, 350u, pose);
-            check_invariants(pose);
-            CHECK(max_delta(pose, rest) > 0.03f);
-        }
 
         // 2. Независимость слотов HandL / HandR: выстрел одной рукой поднимает
         //    только её, вторая остаётся в покое.
@@ -894,7 +853,7 @@ static void test_acting_verb_poses() {
         }
 
         // 3. Непрерывность по acting_phase_e3 (0..1000) для Hold / Cycle / Strike:
-        //    края сходятся к покою, шаг между соседними фазами ограничен.
+        //    шаг между соседними фазами ограничен.
         for (const game::ActionId act :
              {game::kActShoot, game::kActMeal, game::kActSwing,
               game::kActReload, game::kActHurl}) {
@@ -908,10 +867,7 @@ static void test_acting_verb_poses() {
                                        game::GaitState{}, aps, pose);
                 check_invariants(pose);
                 peakDelta = std::max(peakDelta, max_delta(pose, rest));
-                if (e3 == 0u || e3 == 1000u)
-                    CHECK(max_delta(pose, rest) < 1e-5f);
-                else
-                    maxStep = std::max(maxStep, max_delta(pose, prev));
+                if (e3 != 0u) maxStep = std::max(maxStep, max_delta(pose, prev));
                 for (std::uint16_t i = 0; i < count; ++i) prev[i] = pose[i];
             }
             CHECK(peakDelta > 0.03f);

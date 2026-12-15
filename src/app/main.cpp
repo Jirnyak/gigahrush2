@@ -1946,6 +1946,7 @@ int main(int argc, char** argv) {
                                  static_cast<unsigned long long>(simTick), bad);
                 prof_add(kProfPhysics, profPhysT0);
                 game::gait_step(reg, stack, activeLayer, kSimDt);
+                game::pose_drive_step(reg, pool, stack, activeLayer, simTick, kSimDt);
                 game::body_carriers_step(reg, pool, stack, activeLayer, simTick);
                 giga::app::telemetry_shag_step(telemetry.shag, reg, pool,
                                                activeWorld, player, simTick);
