@@ -15,12 +15,12 @@ street_lamp,Уличный фонарь,Model,GpuHandoff,tin,2000,,,,,
 lift_button,Кнопка лифта,Model,SimpleFall,plastic,800,,,,,
 lift_panel,Панель лифта,Model,SimpleFall,tin,2500,,,,,
 workbench,Верстак,Model,SimpleFall,wood,120000,,,,,
-lathe,Станок,Box,SimpleFall,pipe_metal,300000,1.4,0.8,1.3,,
+lathe,Станок,Model,SimpleFall,pipe_metal,300000,,,,,
 lab_bench,Лабстол,Model,SimpleFall,wood,90000,,,,,
 sofa,Диван,Model,SimpleFall,fabric,60000,,,,,
 sink,Раковина,Model,SimpleFall,ceramic,20000,,,,,
 acid_barrel,Бочка с кислотой,Model,RagdollRoll,plastic,276000,,,,acid,256
-blood_blob,Кровавый сгусток,CylinderZ,GpuHandoff,flesh,40000,0.5,0.5,0.45,blood,30
+blood_blob,Кровавый сгусток,Model,GpuHandoff,flesh,40000,,,,blood,30
 ak47,Автомат,Model,RagdollRoll,pipe_metal,4300,,,,,
 makarov,Пистолет,Model,RagdollRoll,pipe_metal,730,,,,,
 flashlight,Фонарик,Model,RagdollRoll,tin,350,,,,,
@@ -31,9 +31,9 @@ hammer,Молоток,Model,RagdollRoll,pipe_metal,900,,,,,
 wrench,Гаечный ключ,Model,RagdollRoll,pipe_metal,1100,,,,,
 rebar,Арматура,Model,RagdollRoll,rust,2000,,,,,
 bundle,Свёрток,Model,RagdollRoll,fabric,1000,,,,,
-psi_clot,Сгусток,Sphere,RagdollRoll,flesh,100,0.12,0.12,0.12,,
-breach_charge,Пробивной заряд,Box,RagdollRoll,tin,2000,0.18,0.12,0.06,tnt,0.087
-chest_failsafe_charge,Фугасный нагрудный заряд,Box,RagdollRoll,pipe_metal,1500,0.16,0.14,0.07,tnt,0.117
+psi_clot,Сгусток,Model,RagdollRoll,flesh,100,,,,,
+breach_charge,Пробивной заряд,Model,RagdollRoll,tin,2000,,,,tnt,0.087
+chest_failsafe_charge,Фугасный нагрудный заряд,Model,RagdollRoll,pipe_metal,1500,,,,tnt,0.117
 concrete_breaker_grenade,Бетонобойная граната,Model,RagdollRoll,pipe_metal,700,,,,tnt,0.07
 foam_grenade_6p10,Пенобетонная граната 6П10,Model,RagdollRoll,tin,500,,,,tnt,0.012
 gas_cylinder,Газовый баллон,Model,RagdollRoll,pipe_metal,60000,,,,methane,5
@@ -42,10 +42,10 @@ fuel_canister,Канистра с горючим,Model,RagdollRoll,tin,20000,,,,
 napalm_canister,Канистра с напалмом,Model,RagdollRoll,tin,22000,,,,napalm,18
 toxic_canister,Баллон с хлором,Model,RagdollRoll,pipe_metal,12000,,,,toxic_gas,1.5
 water_barrel,Бочка с водой,Model,RagdollRoll,tin,210000,,,,water,200
-steel_ball,Стальной шар,Sphere,RagdollRoll,pipe_metal,96000,0.7,0.7,0.7,,
+steel_ball,Стальной шар,Model,RagdollRoll,pipe_metal,96000,,,,,
 wood_box,Деревянный короб,Model,RagdollRoll,wood,25000,,,,,
-radiator,Батарея отопления,Box,SimpleFall,pipe_metal,65000,1.0,0.16,0.6,water,10
-drinking_fountain,Питьевой фонтанчик,Box,SimpleFall,tin,45000,0.45,0.45,1.0,water,8
+radiator,Батарея отопления,Model,SimpleFall,pipe_metal,65000,,,,water,10
+drinking_fountain,Питьевой фонтанчик,Model,SimpleFall,tin,45000,,,,water,8
 bench,Скамья,Model,SimpleFall,wood,32000,,,,,
 medicine_cabinet,Аптечный шкафчик,Model,SimpleFall,tin,18000,,,,,
 water_valve,Вентиль водопровода,Model,SimpleFall,pipe_metal,8000,,,,,
@@ -103,3 +103,17 @@ shark_scale,Акулья чешуя,Model,RagdollRoll,ceramic,200,,,,,
 tracked_zhernov,Гусеничный жернов,Model,RagdollRoll,pipe_metal,14000,,,,,
 vacuum_cleaner,Пылесос,Model,RagdollRoll,tin,6000,,,,,
 wet_rag,Мокрые тряпки,Model,RagdollRoll,fabric,200,,,,,
+boiler_unit,Котёл-горелка КВ-ГМ,Model,SimpleFall,pipe_metal,480000,,,,,
+power_transformer,Силовой трансформатор,Model,SimpleFall,pipe_metal,520000,,,,fuel,45
+autoclave,Автоклав,Model,SimpleFall,tin,160000,,,,,
+mine_cart,Вагонетка,Model,SimpleFall,rust,240000,,,,,
+cable_drum,Кабельный барабан,Model,RagdollRoll,wood,110000,,,,,
+hospital_gurney,Больничная каталка,Model,SimpleFall,tin,48000,,,,,
+sign_danger_6000v,Знак ОПАСНО 6000В,Model,SimpleFall,tin,2500,,,,,
+sign_quarantine,Знак КАРАНТИН,Model,SimpleFall,tin,2500,,,,,
+sign_high_voltage,Табличка ОПАСНО 6000В,Model,SimpleFall,tin,4500,,,,,
+sign_lift_shaft,Табличка ГЕРМОШЛЮЗ ЛИФТ,Model,SimpleFall,tin,4500,,,,,
+sign_infirmary_quarantine,Табличка КАРАНТИН САНЧАСТЬ,Model,SimpleFall,tin,4500,,,,,
+sign_boiler_steam,Табличка КОТЕЛЬНАЯ ПАР,Model,SimpleFall,tin,4500,,,,,
+sign_biohazard,Табличка УБОЙНЫЙ ЦЕХ,Model,SimpleFall,tin,4500,,,,,
+sign_metro_shelter,Табличка СТАНЦИЯ МЕТРО,Model,SimpleFall,tin,4500,,,,,
