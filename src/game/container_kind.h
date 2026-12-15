@@ -9,7 +9,7 @@
 
 namespace giga::game {
 
-inline constexpr std::uint8_t kContainerKindCount = 19u;
+inline constexpr std::uint8_t kContainerKindCount = 34u;
 
 enum class ContainerKind : std::uint8_t {
     PublicBox,
@@ -31,6 +31,21 @@ enum class ContainerKind : std::uint8_t {
     TenantPantry,
     GuardLocker,
     WorkshopCabinet,
+    DepotToolBay,
+    DepotFuelCrib,
+    DepotFreightCar,
+    HydroSeedVault,
+    HydroSanitaryLock,
+    HydroNiiBench,
+    ConduitCaissonStash,
+    ConduitAirlockCache,
+    ConduitLiquidatorDrop,
+    InfirmaryTriageTray,
+    InfirmaryPharmaSafe,
+    InfirmaryQuarantineBin,
+    SubstationRelayRack,
+    SubstationHvLocker,
+    SubstationCableDrum,
     Count
 };
 
@@ -80,6 +95,36 @@ inline constexpr ContainerDef kContainerDefs[kContainerKindCount] = {
     {"guard_locker", interact_row("locked_locker"), 36, "ДЕЖУРКА"},
     // инструментальный шкаф цеха: паяльники, труборезы, электроды, смазка и запчасти
     {"workshop_cabinet", interact_row("crate"), 37, "ШКАФ ЦЕХА"},
+    // ремдок путевого депо №2: костыли, болторезы, электроды и трубные ключи
+    {"depot_tool_bay", interact_row("crate"), 106, "РЕМДОК ДЕПО"},
+    // склад ГСМ депо №2 под замком: топливо, напалм, смазка и ожоговый гель
+    {"depot_fuel_crib", interact_row("locked_locker"), 107, "ГСМ ДЕПО"},
+    // грузовой контейнер путей депо: консервы, сгущёнка, инструмент и накладные
+    {"depot_freight_car", interact_row("crate"), 108, "ГРУЗОВОЙ КОНТЕЙНЕР"},
+    // семенной ящик гидропоники №9: субстрат, грибная масса, концентраты и вода
+    {"hydro_seed_vault", interact_row("crate"), 109, "СЕМЕННОЙ ЯЩИК"},
+    // саншлюз био-оранжереи: ингаляторы от спор, мази, фильтры ИП-4 и уголь
+    {"hydro_sanitary_lock", interact_row("medicine_cabinet"), 110, "САНШЛЮЗ БИОБЛОКА"},
+    // лабораторный шкаф НИИ в оранжерее: пробы, реагенты, шприцы и бланки
+    {"hydro_nii_bench", interact_row("locked_locker"), 111, "ЛАБШКАФ ОРАНЖЕРЕИ"},
+    // кессонный ящик ствола №1: герметик, клинья, фильтры, ФОС и патроны
+    {"conduit_caisson_stash", interact_row("crate"), 112, "КЕССОННЫЙ ЯЩИК"},
+    // сейф гермоствола №1 под замком: боевой ствол, броня, АИ-2 и ордера
+    {"conduit_airlock_cache", interact_row("safe"), 113, "СЕЙФ ГЕРМОСТВОЛА"},
+    // аварийная закладка ликвидации в стволе №1: химброня, ИП-4, гранаты и ствол
+    {"conduit_liquidator_drop", interact_row("locked_locker"), 114, "ЗАКЛАДКА ГУСЛ"},
+    // сортировочный шкаф санчасти: бинты, жгуты, зелёнка, уголь и нашатырь
+    {"infirmary_triage_tray", interact_row("medicine_cabinet"), 115, "СОРТИРОВОЧНЫЙ ШКАФ"},
+    // аптечный сейф строгого учёта: морфин, АИ-2, ПСИ-стабилизаторы и спирт
+    {"infirmary_pharma_safe", interact_row("safe"), 116, "АПТЕЧНЫЙ СЕЙФ"},
+    // карантинный бокс санчасти: дезрастворы, ингаляторы, фартуки и щипцы
+    {"infirmary_quarantine_bin", interact_row("crate"), 117, "КАРАНТИННЫЙ БОКС"},
+    // релейная стойка подстанции: пускатели ПМЕ-211, микросхемы и пробки-автоматы
+    {"substation_relay_rack", interact_row("crate"), 118, "РЕЛЕЙНАЯ СТОЙКА"},
+    // высоковольтный шкаф подстанции: диэлектрики, паяльники, ФОС и энергоячейки
+    {"substation_hv_locker", interact_row("locked_locker"), 119, "ВЫСОКОВОЛЬТНЫЙ ШКАФ"},
+    // кабельный ящик подстанции: медный провод, изолента, трубки и инструмент
+    {"substation_cable_drum", interact_row("crate"), 120, "КАБЕЛЬНЫЙ ЯЩИК"},
 };
 
 inline const ContainerDef& container_def(ContainerKind k) {

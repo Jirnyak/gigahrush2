@@ -68,3 +68,33 @@ partner_scientist,faction:partner:scientists:1,собеседник из нау�
 cha_2,attr:self:cha:2,харизма не ниже 2
 int_wil_3,attr:self:int:3|attr:self:wil:3,интеллект и воля не ниже 3
 end_vit_3,attr:self:end:3|attr:self:vit:3,выносливость и живучесть не ниже 3
+has_ai2_medkit,bag:self:ai2_medkit:1,в сумке есть аптечка АИ-2
+has_ammonia,bag:self:ammonia_ampoules:1,в сумке есть ампулы нашатыря
+has_epoxy_kit,bag:self:epoxy_resin_kit:1,в сумке есть комплект эпоксидки ЭДП
+has_radio,worn:self:radio:1,в руках полевая рация
+has_fog_detector,worn:self:fog_detector:1,в руках детектор тумана
+has_samosbor_schedule,bag:self:samosbor_alarm_schedule:1,в сумке есть график тревог ГО
+has_rail_pass,bag:self:rail_depot_pass:1,в сумке есть пропуск в путевое депо
+has_rail_switch,bag:self:rail_switch_handle:1,в сумке есть рукоять стрелочного перевода
+has_spore_print,bag:self:spore_print:1,в сумке есть споровый отпечаток
+has_substrate,bag:self:substrate_sack:1,в сумке есть мешок субстрата
+has_starter_coil,bag:self:magnetic_starter_coil:1,в сумке есть пускатель ПМЕ-211
+has_veretar_sand,bag:self:sealed_veretar_sand:1,в сумке есть герметичный белый песок Веретара
+in_hermetic_samosbor,room:self:hermetic:1|samosbor:self:active:1,тело в гермозоне во время активного самосбора
+in_nest_room,room:self:nest:1,тело находится в комнате с логовом тварей
+partner_wild,faction:partner:wild:1,собеседник из диких
+partner_friendly,relation:partner::20,собеседник относится дружелюбно (отношение не ниже 20)
+partner_trusted,relation:partner::50,собеседник доверяет говорящему (отношение не ниже 50)
+partner_hostile,!relation:partner::-10,собеседник враждебен (отношение ниже -10)
+deed_healer,deed:self:heal:1,летопись помнит помощь лечением другому телу
+deed_killer,deed:self:kill:1,летопись помнит убийство другого тела
+deed_robber,deed:self:rob:1,летопись помнит грабёж или кражу
+deed_brawler,deed:self:strike:1,летопись помнит драку или нападение
+deed_clean_hands,!deed:self:kill:1|!deed:self:rob:1,чистая летопись без убийств и грабежа
+veteran_lv5,level:self::5,уровень говорящего не ниже 5
+veteran_lv10,level:self::10,уровень говорящего не ниже 10
+perk_samosbor_vet,perk:self:samosbor_vet_1:1,у тела взят перк Ветеран Самосбора 1
+perk_acid_diver,perk:self:acid_diver_1:1,у тела взят перк Дренажный водолаз 1
+perk_archive_sysop,perk:self:archive_sysop_1:1,у тела взят перк Оператор ЭВМ 1
+perk_boiler_stoker,perk:self:boiler_stoker_1:1,у тела взят перк Кочегар теплоузла 1
+perk_field_paramedic,perk:self:field_paramedic_1:1,у тела взят перк Врач-фельдшер 1

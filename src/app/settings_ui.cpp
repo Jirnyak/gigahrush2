@@ -32,29 +32,30 @@ constexpr float kBtnW = 240.0f;
 struct BindLabelRow {
     const char* action;
     const char* label;
+    bool service;
 };
 
 constexpr BindLabelRow kBindLabels[] = {
-    {"menu",            "Меню / Пауза"},
-    {"console",         "Консоль"},
-    {"hud",             "Служебная панель"},
-    {"inventory",       "Инвентарь"},
-    {"journal",         "Журнал желаний"},
-    {"mouselook",       "Захват мыши"},
-    {"fly",             "Полёт сквозь стены"},
-    {"interact",        "Взаимодействие"},
-    {"relief",          "Облегчение"},
-    {"save",            "Быстрое сохранение"},
-    {"load",            "Быстрая загрузка"},
-    {"move_fwd",        "Движение: вперёд"},
-    {"move_back",       "Движение: назад"},
-    {"move_left",       "Движение: влево"},
-    {"move_right",      "Движение: вправо"},
-    {"fly_ascend",      "Полёт: вверх"},
-    {"fly_descend",     "Полёт: вниз"},
-    {"fly_descend_alt", "Полёт: вниз (доп.)"},
-    {"jump",            "Прыжок"},
-    {"run",             "Бег"},
+    {"menu",            "Меню / Пауза",       false},
+    {"console",         "Консоль",            true},
+    {"hud",             "Служебная панель",   true},
+    {"inventory",       "Инвентарь",          false},
+    {"journal",         "Журнал желаний",     false},
+    {"mouselook",       "Захват мыши",        false},
+    {"fly",             "Полёт сквозь стены", true},
+    {"interact",        "Взаимодействие",     false},
+    {"relief",          "Облегчение",         false},
+    {"save",            "Быстрое сохранение", false},
+    {"load",            "Быстрая загрузка",   false},
+    {"move_fwd",        "Движение: вперёд",   false},
+    {"move_back",       "Движение: назад",    false},
+    {"move_left",       "Движение: влево",    false},
+    {"move_right",      "Движение: вправо",   false},
+    {"fly_ascend",      "Полёт: вверх",       true},
+    {"fly_descend",     "Полёт: вниз",        true},
+    {"fly_descend_alt", "Полёт: вниз (доп.)", true},
+    {"jump",            "Прыжок",             false},
+    {"run",             "Бег",                false},
 };
 
 const char* bind_action_label(const char* action) {
@@ -62,6 +63,13 @@ const char* bind_action_label(const char* action) {
     for (const BindLabelRow& row : kBindLabels)
         if (std::strcmp(row.action, action) == 0) return row.label;
     return action;
+}
+
+bool bind_action_is_service(const char* action) {
+    if (!action) return false;
+    for (const BindLabelRow& row : kBindLabels)
+        if (std::strcmp(row.action, action) == 0) return row.service;
+    return false;
 }
 
 std::string file_url_from_dir(const std::string& utf8Dir) {
@@ -98,39 +106,62 @@ void tab_controls(SettingsCtx& c, SettingsRequest& req) {
     ImGui::BeginChild("##bind_rows", ImVec2(listW, listH), true);
     if (c.binds->count() == 0) {
         ImGui::TextDisabled("Клавиши не назначены");
-    } else if (ImGui::BeginTable("##binds", 3,
-                                 ImGuiTableFlags_RowBg |
-                                     ImGuiTableFlags_SizingStretchProp)) {
-        ImGui::TableSetupColumn("Действие", ImGuiTableColumnFlags_WidthStretch, 1.25f);
-        ImGui::TableSetupColumn("Клавиша", ImGuiTableColumnFlags_WidthStretch, 1.20f);
-        ImGui::TableSetupColumn("##rebind", ImGuiTableColumnFlags_WidthFixed,
-                                104.0f);
-        for (std::size_t i = 0; i < c.binds->count(); ++i) {
-            const game::KeyBind& b = c.binds->at(i);
-            ImGui::TableNextRow();
-            ImGui::TableSetColumnIndex(0);
-            ImGui::TextWrapped("%s", bind_action_label(b.action));
-            ImGui::TableSetColumnIndex(1);
-            if (*c.rebindCapture == static_cast<int>(i)) {
-                ImGui::TextColored(crt::kAmber, "Нажмите клавишу...");
-            } else {
-                const char* keyName = SDL_GetScancodeName(
-                    static_cast<SDL_Scancode>(b.scancode));
-                ImGui::PushTextWrapPos(0.0f);
-                ImGui::TextUnformatted((keyName && *keyName) ? keyName : "—");
-                if (c.binds->conflicts(b.action) > 0) {
-                    ImGui::SameLine();
-                    ImGui::TextColored(crt::kDanger, "(конфликт)");
+    } else {
+        auto draw_bind_group = [&](const char* tableId, bool serviceGroup) {
+            bool any = false;
+            for (std::size_t i = 0; i < c.binds->count(); ++i) {
+                if (bind_action_is_service(c.binds->at(i).action) == serviceGroup) {
+                    any = true;
+                    break;
                 }
-                ImGui::PopTextWrapPos();
             }
-            ImGui::TableSetColumnIndex(2);
-            char rebindId[48];
-            std::snprintf(rebindId, sizeof rebindId, "Сменить##%zu", i);
-            if (ImGui::Button(rebindId))
-                *c.rebindCapture = static_cast<int>(i);
-        }
-        ImGui::EndTable();
+            if (!any) return;
+            if (serviceGroup) {
+                ImGui::Spacing();
+                ImGui::Separator();
+                ImGui::Spacing();
+                ImGui::TextColored(crt::kAmber, "СЛУЖЕБНЫЕ / ОТЛАДКА");
+            } else {
+                ImGui::TextColored(crt::kPhosphor, "ИГРОВЫЕ КЛАВИШИ");
+            }
+            if (ImGui::BeginTable(tableId, 3,
+                                  ImGuiTableFlags_RowBg |
+                                      ImGuiTableFlags_SizingStretchProp)) {
+                ImGui::TableSetupColumn("Действие", ImGuiTableColumnFlags_WidthStretch, 1.25f);
+                ImGui::TableSetupColumn("Клавиша", ImGuiTableColumnFlags_WidthStretch, 1.20f);
+                ImGui::TableSetupColumn("##rebind", ImGuiTableColumnFlags_WidthFixed,
+                                        104.0f);
+                for (std::size_t i = 0; i < c.binds->count(); ++i) {
+                    const game::KeyBind& b = c.binds->at(i);
+                    if (bind_action_is_service(b.action) != serviceGroup) continue;
+                    ImGui::TableNextRow();
+                    ImGui::TableSetColumnIndex(0);
+                    ImGui::TextWrapped("%s", bind_action_label(b.action));
+                    ImGui::TableSetColumnIndex(1);
+                    if (*c.rebindCapture == static_cast<int>(i)) {
+                        ImGui::TextColored(crt::kAmber, "Нажмите клавишу...");
+                    } else {
+                        const char* keyName = SDL_GetScancodeName(
+                            static_cast<SDL_Scancode>(b.scancode));
+                        ImGui::PushTextWrapPos(0.0f);
+                        ImGui::TextUnformatted((keyName && *keyName) ? keyName : "—");
+                        if (c.binds->conflicts(b.action) > 0) {
+                            ImGui::SameLine();
+                            ImGui::TextColored(crt::kDanger, "(конфликт)");
+                        }
+                        ImGui::PopTextWrapPos();
+                    }
+                    ImGui::TableSetColumnIndex(2);
+                    char rebindId[48];
+                    std::snprintf(rebindId, sizeof rebindId, "Сменить##%zu", i);
+                    if (ImGui::Button(rebindId))
+                        *c.rebindCapture = static_cast<int>(i);
+                }
+                ImGui::EndTable();
+            }
+        };
+        draw_bind_group("##binds_play", false);
+        draw_bind_group("##binds_service", true);
     }
     ImGui::EndChild();
     if (ImGui::Button("Сбросить управление", ImVec2(kBtnW, 0.0f)))

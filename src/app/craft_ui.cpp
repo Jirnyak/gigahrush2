@@ -34,6 +34,35 @@ const char* craft_fail_ru(game::CraftFail f) {
     return "Недоступно";
 }
 
+struct CraftUiState {
+    int selectedRecipeId = 1;
+    int craftQty = 1;
+    char recipeFilter[64] = "";
+    bool showOnlyKnown = false;
+    const game::CraftingState* lastCrafting = nullptr;
+    game::InteractId lastStation = game::kNoInteract;
+    std::uint32_t lastKnownCount = 0u;
+
+    void reset() {
+        selectedRecipeId = 1;
+        craftQty = 1;
+        recipeFilter[0] = '\0';
+        showOnlyKnown = false;
+    }
+
+    void sync(const game::CraftingState& crafting, game::InteractId station) {
+        const std::uint32_t knownCount = game::craft_known_count(crafting);
+        if (lastCrafting != &crafting || knownCount < lastKnownCount) {
+            reset();
+        } else if (lastStation != station) {
+            craftQty = 1;
+        }
+        lastCrafting = &crafting;
+        lastStation = station;
+        lastKnownCount = knownCount;
+    }
+};
+
 }
 
 CraftUiRequest draw_crafting_window_ui(bool* p_open,
@@ -53,10 +82,8 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
         return req;
     }
 
-    static int selectedRecipeId = 1;
-    static int craftQty = 1;
-    static char recipeFilter[64] = "";
-    static bool showOnlyKnown = false;
+    static CraftUiState uiState{};
+    uiState.sync(crafting, currentStation);
 
     ImGui::TextColored(crt::kAmber, "Станция: %s", station_name(currentStation));
     ImGui::Separator();
@@ -79,8 +106,8 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
             const float leftW = std::clamp(availW * 0.42f, minLeft, std::max(minLeft, 360.0f));
             ImGui::BeginChild("RecipeListPane", ImVec2(leftW, 0), true);
             ImGui::SetNextItemWidth(-FLT_MIN);
-            ImGui::InputTextWithHint("##filter", "Поиск схемы...", recipeFilter, sizeof(recipeFilter));
-            ImGui::Checkbox("Только изученные", &showOnlyKnown);
+            ImGui::InputTextWithHint("##filter", "Поиск схемы...", uiState.recipeFilter, sizeof(uiState.recipeFilter));
+            ImGui::Checkbox("Только изученные", &uiState.showOnlyKnown);
 
             ImGui::Separator();
             if (ImGui::BeginTable("##Recipes", 2,
@@ -93,14 +120,14 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                 int shown = 0;
                 for (const game::ItemId id : game::item_rows()) {
                     const bool isKnown = game::craft_known(crafting, id);
-                    if (showOnlyKnown && !isKnown) continue;
+                    if (uiState.showOnlyKnown && !isKnown) continue;
 
                     const char* name = game::item_name(id);
-                    if (recipeFilter[0] != '\0' && !text_contains(name, recipeFilter)) continue;
+                    if (uiState.recipeFilter[0] != '\0' && !text_contains(name, uiState.recipeFilter)) continue;
 
                     const game::CraftFail fail = game::craft_check(crafting, inv, id, currentStation);
                     const std::uint16_t row = game::item_row(id);
-                    const bool isSelected = (selectedRecipeId == static_cast<int>(row));
+                    const bool isSelected = (uiState.selectedRecipeId == static_cast<int>(row));
 
                     ImGui::TableNextRow();
                     ImGui::TableSetColumnIndex(0);
@@ -115,7 +142,7 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                                           ImGuiSelectableFlags_SpanAllColumns |
                                               ImGuiSelectableFlags_AllowOverlap,
                                           ImVec2(0.0f, rowH))) {
-                        selectedRecipeId = static_cast<int>(row);
+                        uiState.selectedRecipeId = static_cast<int>(row);
                     }
                     if (isSelected) ImGui::SetItemDefaultFocus();
                     const ImVec2 afterSel = ImGui::GetCursorPos();
@@ -142,7 +169,7 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                 if (shown == 0) {
                     ImGui::TableNextRow();
                     ImGui::TableSetColumnIndex(0);
-                    ImGui::TextDisabled("%s", showOnlyKnown ? "Изученных схем нет" : "Схемы не найдены");
+                    ImGui::TextDisabled("%s", uiState.showOnlyKnown ? "Изученных схем нет" : "Схемы не найдены");
                 }
                 ImGui::EndTable();
             }
@@ -152,9 +179,9 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
 
             ImGui::BeginChild("RecipeDetailPane", ImVec2(0, 0), true);
             const game::ItemId selId =
-                (selectedRecipeId >= 1 &&
-                 selectedRecipeId <= static_cast<int>(game::kCraftRecipeCount))
-                    ? game::item_of_row(static_cast<std::uint32_t>(selectedRecipeId))
+                (uiState.selectedRecipeId >= 1 &&
+                 uiState.selectedRecipeId <= static_cast<int>(game::kCraftRecipeCount))
+                    ? game::item_of_row(static_cast<std::uint32_t>(uiState.selectedRecipeId))
                     : game::kInvalidItem;
             if (game::item_valid(selId)) {
                 const game::ItemId id = selId;
@@ -162,7 +189,7 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                 const char* itemName = game::item_name(id);
                 const bool known = game::craft_known(crafting, id);
                 const game::CraftFail checkResult = game::craft_check(crafting, inv, id, currentStation);
-                int qty = std::clamp(craftQty, 1, 10);
+                int qty = std::clamp(uiState.craftQty, 1, 10);
 
                 ImGui::PushTextWrapPos(0.0f);
                 ImGui::TextColored(crt::kAmber, "%s", itemName);
@@ -213,10 +240,10 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                 ImGui::Separator();
                 const float detailW = ImGui::GetContentRegionAvail().x;
                 ImGui::PushItemWidth(std::min(180.0f, std::max(80.0f, detailW - 104.0f)));
-                ImGui::SliderInt("Количество", &craftQty, 1, 10);
+                ImGui::SliderInt("Количество", &uiState.craftQty, 1, 10);
                 ImGui::PopItemWidth();
-                craftQty = std::clamp(craftQty, 1, 10);
-                qty = craftQty;
+                uiState.craftQty = std::clamp(uiState.craftQty, 1, 10);
+                qty = uiState.craftQty;
 
                 game::CraftFail batchResult = checkResult;
                 if (batchResult == game::CraftFail::None && qty > 1) {

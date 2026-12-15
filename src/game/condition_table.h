@@ -12,7 +12,7 @@ namespace giga::game {
 
 using CondId = std::uint8_t;
 inline constexpr CondId kNoCond = 0xFF;
-inline constexpr std::size_t kCondCount = 69;
+inline constexpr std::size_t kCondCount = 99;
 
 inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::CtxItem, 0, 0, 0u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // own_item: предмет этого навеса (ключ своего замка) в сумке у открывающего
@@ -84,6 +84,36 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 3, 2, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // cha_2: харизма не ниже 2
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 4, 3, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // int_wil_3: интеллект и воля не ниже 3
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 5, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 6, 3, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // end_vit_3: выносливость и живучесть не ниже 3
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 465u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_ai2_medkit: в сумке есть аптечка АИ-2
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 466u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_ammonia: в сумке есть ампулы нашатыря
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 460u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_epoxy_kit: в сумке есть комплект эпоксидки ЭДП
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 312u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_radio: в руках полевая рация
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 145u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_fog_detector: в руках детектор тумана
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 344u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_samosbor_schedule: в сумке есть график тревог ГО
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 315u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_rail_pass: в сумке есть пропуск в путевое депо
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 318u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_rail_switch: в сумке есть рукоять стрелочного перевода
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 391u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_spore_print: в сумке есть споровый отпечаток
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 399u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_substrate: в сумке есть мешок субстрата
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 457u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_starter_coil: в сумке есть пускатель ПМЕ-211
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 355u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_veretar_sand: в сумке есть герметичный белый песок Веретара
+    CondDef{{CondAtom{CondAtomKind::Room, CondRole::Self, false, 0, 1, ObjectRef{}}, CondAtom{CondAtomKind::Samosbor, CondRole::Self, false, 2, 1, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // in_hermetic_samosbor: тело в гермозоне во время активного самосбора
+    CondDef{{CondAtom{CondAtomKind::Room, CondRole::Self, false, 1, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_nest_room: тело находится в комнате с логовом тварей
+    CondDef{{CondAtom{CondAtomKind::Faction, CondRole::Partner, false, 4, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_wild: собеседник из диких
+    CondDef{{CondAtom{CondAtomKind::Relation, CondRole::Partner, false, 0, 20, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_friendly: собеседник относится дружелюбно (отношение не ниже 20)
+    CondDef{{CondAtom{CondAtomKind::Relation, CondRole::Partner, false, 0, 50, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_trusted: собеседник доверяет говорящему (отношение не ниже 50)
+    CondDef{{CondAtom{CondAtomKind::Relation, CondRole::Partner, true, 0, -10, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_hostile: собеседник враждебен (отношение ниже -10)
+    CondDef{{CondAtom{CondAtomKind::Deed, CondRole::Self, false, 5, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // deed_healer: летопись помнит помощь лечением другому телу
+    CondDef{{CondAtom{CondAtomKind::Deed, CondRole::Self, false, 17, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // deed_killer: летопись помнит убийство другого тела
+    CondDef{{CondAtom{CondAtomKind::Deed, CondRole::Self, false, 18, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // deed_robber: летопись помнит грабёж или кражу
+    CondDef{{CondAtom{CondAtomKind::Deed, CondRole::Self, false, 16, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // deed_brawler: летопись помнит драку или нападение
+    CondDef{{CondAtom{CondAtomKind::Deed, CondRole::Self, true, 17, 1, ObjectRef{}}, CondAtom{CondAtomKind::Deed, CondRole::Self, true, 18, 1, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // deed_clean_hands: чистая летопись без убийств и грабежа
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 5, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // veteran_lv5: уровень говорящего не ниже 5
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 10, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // veteran_lv10: уровень говорящего не ниже 10
+    CondDef{{CondAtom{CondAtomKind::Perk, CondRole::Self, false, 66, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // perk_samosbor_vet: у тела взят перк Ветеран Самосбора 1
+    CondDef{{CondAtom{CondAtomKind::Perk, CondRole::Self, false, 241, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // perk_acid_diver: у тела взят перк Дренажный водолаз 1
+    CondDef{{CondAtom{CondAtomKind::Perk, CondRole::Self, false, 244, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // perk_archive_sysop: у тела взят перк Оператор ЭВМ 1
+    CondDef{{CondAtom{CondAtomKind::Perk, CondRole::Self, false, 238, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // perk_boiler_stoker: у тела взят перк Кочегар теплоузла 1
+    CondDef{{CondAtom{CondAtomKind::Perk, CondRole::Self, false, 106, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // perk_field_paramedic: у тела взят перк Врач-фельдшер 1
 }};
 
 inline constexpr std::array<const char*, kCondCount> kCondIds = {{
@@ -156,6 +186,36 @@ inline constexpr std::array<const char*, kCondCount> kCondIds = {{
     "cha_2",
     "int_wil_3",
     "end_vit_3",
+    "has_ai2_medkit",
+    "has_ammonia",
+    "has_epoxy_kit",
+    "has_radio",
+    "has_fog_detector",
+    "has_samosbor_schedule",
+    "has_rail_pass",
+    "has_rail_switch",
+    "has_spore_print",
+    "has_substrate",
+    "has_starter_coil",
+    "has_veretar_sand",
+    "in_hermetic_samosbor",
+    "in_nest_room",
+    "partner_wild",
+    "partner_friendly",
+    "partner_trusted",
+    "partner_hostile",
+    "deed_healer",
+    "deed_killer",
+    "deed_robber",
+    "deed_brawler",
+    "deed_clean_hands",
+    "veteran_lv5",
+    "veteran_lv10",
+    "perk_samosbor_vet",
+    "perk_acid_diver",
+    "perk_archive_sysop",
+    "perk_boiler_stoker",
+    "perk_field_paramedic",
 }};
 
 } // namespace giga::game
