@@ -2288,6 +2288,7 @@ int main(int argc, char** argv) {
                 }
                 game::loot_dead_mobs(reg, activeLayer, currentFloor,
                                      static_cast<std::uint32_t>(simTick));
+                g_prof.handDrops += game::drop_dead_hands(reg, pool, stack, activeLayer);
                 // ONE death point per tick, after everything that can deal damage
                 // (combat.h). Nothing else in the tree destroys a damaged entity.
                 if (reg.valid(player) && reg.all_of<game::Dead>(player)) {

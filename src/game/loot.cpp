@@ -62,7 +62,8 @@ ThingCensus thing_census(const Registry& reg, NpcPool& pool, LayerId layer) {
 }
 
 Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
-                    std::uint16_t count, std::uint16_t charge, const quat& q) {
+                    std::uint16_t count, std::uint16_t charge, const quat& q,
+                    const vec3& vel) {
     if (count == 0u) return entt::null;
     if (!item_valid(id)) {
         std::fprintf(stderr,
@@ -77,7 +78,7 @@ Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
     const float massKg = static_cast<float>(item_def(id).massG) * 0.001f *
                          static_cast<float>(count);
     const Entity e =
-        spawn_prop_body(reg, layer, pos, vec3{}, q, item_def(id).prop, massKg);
+        spawn_prop_body(reg, layer, pos, vel, q, item_def(id).prop, massKg);
     if (e == entt::null) return entt::null;
     reg.emplace<Pickup>(e, Pickup{id, count, charge});
     publish_item_supply(reg, e, id, static_cast<int>(count));
@@ -85,6 +86,52 @@ Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
     reg.emplace<Interactable>(
         e, Interactable{Interactable::Kind::Loot, true});
     return e;
+}
+
+std::uint32_t drop_dead_hands(Registry& reg, NpcPool& pool, const LevelStack& stack,
+                              LayerId layer) {
+    if (!stack.valid(layer)) return 0;
+    const GravityFrame gf = steer_frame_of(&stack.layer(layer).gravity());
+    struct Fallen {
+        vec3 pos;
+        quat q;
+        vec3 vel;
+        ItemSlot thing;
+    };
+    static thread_local std::vector<Fallen> fallen;
+    fallen.clear();
+    auto view = reg.view<const Dead, const Transform, const NpcRef, Equipped>();
+    for (auto e : view) {
+        const Transform& tr = view.get<const Transform>(e);
+        if (tr.layer != layer) continue;
+        const NpcRef& ref = view.get<const NpcRef>(e);
+        if (!npc_ref_current(pool, ref) || !pool.alive(ref.id)) continue;
+        Inventory& inv = pool.inventory(ref.id);
+        Equipped& eq = view.get<Equipped>(e);
+        const Velocity* vel = reg.try_get<const Velocity>(e);
+        for (std::size_t r = 0; r < kPersonSlots; ++r) {
+            const EquipSlot slot = slot_of_row(r);
+            if (slot_seg(slot).socket == kFormNoSocket) continue;
+            const int idx = equipped_index(inv, eq, slot);
+            if (idx < 0) continue;
+            const ItemSlot thing = inv.slots[idx];
+            Fallen f{tr.pos, quat{}, vel != nullptr ? vel->v : vec3{}, thing};
+            const PropId prop = item_def(thing.item).prop;
+            SlotFrame at;
+            if (prop_valid(prop) && body_slot_frame(reg, e, gf, slot, at)) {
+                f.pos = wrap_pos(at.pos + quat_rotate(at.q, prop_grip_centre(prop_def(prop))),
+                                 kWorldExtent);
+                f.q = at.q;
+            }
+            inv.slots[idx] = ItemSlot{};
+            eq.at[r] = kEquipNone;
+            fallen.push_back(f);
+        }
+    }
+    for (const Fallen& f : fallen)
+        spawn_pickup(reg, layer, f.pos, f.thing.item, f.thing.count, f.thing.charge, f.q,
+                     f.vel);
+    return static_cast<std::uint32_t>(fallen.size());
 }
 
 LootOut mob_trophy(std::uint8_t mobKind, int floorNumber, std::uint32_t seed,

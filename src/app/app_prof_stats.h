@@ -128,6 +128,7 @@ struct AppProfState {
 
     game::DeathCauses deathCauses{};
     std::uint32_t deathCausesPrinted = 0;
+    std::uint32_t handDrops = 0;
 
     std::uint64_t edgeHeld = 0;
     std::uint64_t edgeLegs = 0;

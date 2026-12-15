@@ -917,7 +917,7 @@ void telemetry_sim_250_census(AppProfState& prof, const Registry& reg,
         for (std::size_t i = 0; i < game::kDeathCauseCount; ++i)
             std::fprintf(stderr, " %s=%u", game::kDeathCauseRows[i].name,
                          prof.deathCauses.mob[i]);
-        std::fprintf(stderr, "\n");
+        std::fprintf(stderr, " | из рук выпало %u\n", prof.handDrops);
     }
     const game::BoiCensus bc = game::boi_census(reg, pool, activeLayer);
     std::uint32_t feudPairs = 0, feudPairsBase = 0;
