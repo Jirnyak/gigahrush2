@@ -31,7 +31,8 @@ PROPS_CSV = os.path.join(REPO, "data", "props.csv")
 PROVENANCE_CSV = os.path.join(PROPS_DIR, "PROVENANCE.csv")
 PROVENANCE_COLS = [
     "id", "source", "asset_id", "url", "license",
-    "author", "tris", "atlas_px", "glb_sha256", "atlas_sha256", "ingest_args",
+    "author", "tris", "atlas_px", "glb_sha256", "atlas_sha256",
+    "src_path", "src_sha256", "ingest_args",
 ]
 
 GL_BYTE = 5120
@@ -52,13 +53,16 @@ TYPE_N = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 ATLAS_SIZE = 256
 PROP_POINTS = ("muzzle", "grip2", "lamp")
 GRIP_PROPS = frozenset({
-    "ak47", "makarov", "flashlight", "knife", "crowbar", "axe", "hammer", "wrench", "rebar",
+    "ak47", "makarov", "flashlight", "knife", "crowbar", "axe", "hammer",
+    "wrench", "rebar", "bolt_rifle", "hand_tool",
 })
 REQUIRED_SOCKETS = {
     "ak47": ("muzzle", "grip2"),
+    "bolt_rifle": ("muzzle", "grip2"),
     "makarov": ("muzzle",),
     "flashlight": ("lamp",),
 }
+REPO_ORIGINAL_SOURCES = frozenset({"repo-blender", "repo-original"})
 
 
 def sha256_file(path):
@@ -1254,12 +1258,85 @@ def detail_atlas_inplace(preset, pos, nrm, uv, faces, atlas_rgba):
         final_rgba[..., 3] = 0
         return pos, nrm, uv, faces, final_rgba
 
+    if preset == "ai2_medkit":
+        # Convert case texture into Soviet orange plastic AI-2 civil defense medkit ("АИ-2").
+        luma = (0.299 * base_rgb[..., 0] + 0.587 * base_rgb[..., 1] + 0.114 * base_rgb[..., 2]) / 255.0
+        shade = 0.78 + 0.28 * np.clip(luma, 0.0, 1.0)
+        scuff = rng.normal(0.0, 5.0, size=(sz, sz, 1))
+        orange = np.array([220.0, 102.0, 30.0]) * shade[..., None] + scuff
+        is_dark = luma < 0.22
+        clasp = np.array([52.0, 48.0, 44.0]) * (0.85 + 0.3 * luma[..., None]) + scuff * 0.5
+        out = np.where(is_dark[..., None], clasp, orange)
+        final_rgba = np.zeros((sz, sz, 4), dtype=np.uint8)
+        final_rgba[..., :3] = np.clip(out, 14.0, 246.0).astype(np.uint8)
+        final_rgba[..., 3] = 0
+        return pos, nrm, uv, faces, final_rgba
+
+    if preset == "soviet_bottle":
+        # Classic Soviet dark-green glass bottle with clean cream paper label (no foreign wine text).
+        luma = (0.299 * base_rgb[..., 0] + 0.587 * base_rgb[..., 1] + 0.114 * base_rgb[..., 2]) / 255.0
+        scuff = rng.normal(0.0, 4.0, size=(sz, sz, 1))
+        glass_col = np.array([52.0, 98.0, 56.0]) * (0.76 + 0.30 * luma[..., None]) + scuff
+        yy, xx = np.mgrid[0:sz, 0:sz]
+        # In 2x2 multi-material wine_bottles_01 atlas, bottom-right quadrant holds the paper label.
+        is_label = (xx >= sz // 2) & (yy >= sz // 2) & (luma > 0.45)
+        paper = np.array([196.0, 186.0, 156.0]) + scuff
+        out = np.where(is_label[..., None], paper, glass_col)
+        final_rgba = np.zeros((sz, sz, 4), dtype=np.uint8)
+        final_rgba[..., :3] = np.clip(out, 14.0, 240.0).astype(np.uint8)
+        final_rgba[..., 3] = 0
+        return pos, nrm, uv, faces, final_rgba
+
+    if preset == "soviet_ration":
+        # Soviet waxed kraft-paper concentrate/ration pack (neutral ochre cardboard + dark olive band).
+        luma = (0.299 * base_rgb[..., 0] + 0.587 * base_rgb[..., 1] + 0.114 * base_rgb[..., 2]) / 255.0
+        scuff = rng.normal(0.0, 6.0, size=(sz, sz, 1))
+        kraft = np.array([176.0, 148.0, 102.0]) * (0.78 + 0.30 * luma[..., None]) + scuff
+        yy, _ = np.mgrid[0:sz, 0:sz]
+        band = (yy >= int(0.42 * sz)) & (yy <= int(0.58 * sz))
+        olive = np.array([76.0, 92.0, 64.0]) * (0.85 + 0.20 * luma[..., None]) + scuff
+        out = np.where(band[..., None], olive, kraft)
+        final_rgba = np.zeros((sz, sz, 4), dtype=np.uint8)
+        final_rgba[..., :3] = np.clip(out, 18.0, 238.0).astype(np.uint8)
+        final_rgba[..., 3] = 0
+        return pos, nrm, uv, faces, final_rgba
+
+    if preset == "soviet_spray":
+        # Soviet industrial aerosol tin: weathered grey-olive enamel + ochre warning band (no foreign text).
+        luma = (0.299 * base_rgb[..., 0] + 0.587 * base_rgb[..., 1] + 0.114 * base_rgb[..., 2]) / 255.0
+        scuff = rng.normal(0.0, 5.0, size=(sz, sz, 1))
+        enamel = np.array([96.0, 112.0, 98.0]) * (0.75 + 0.35 * luma[..., None]) + scuff
+        is_cap = (base_rgb[..., 0] > base_rgb[..., 2] + 35.0) & (base_rgb[..., 0] > 120.0)
+        cap_col = np.array([172.0, 58.0, 44.0]) * (0.80 + 0.25 * luma[..., None]) + scuff
+        yy, _ = np.mgrid[0:sz, 0:sz]
+        band = (yy >= int(0.18 * sz)) & (yy <= int(0.34 * sz)) & (~is_cap)
+        yel = np.array([194.0, 166.0, 68.0]) * (0.82 + 0.22 * luma[..., None]) + scuff
+        out = np.where(is_cap[..., None], cap_col, np.where(band[..., None], yel, enamel))
+        final_rgba = np.zeros((sz, sz, 4), dtype=np.uint8)
+        final_rgba[..., :3] = np.clip(out, 16.0, 240.0).astype(np.uint8)
+        final_rgba[..., 3] = 0
+        return pos, nrm, uv, faces, final_rgba
+
+    if preset == "soviet_sack":
+        # Soviet kraft-paper / burlap reagent bag (muted brown-grey fibre, no foreign "CEMENT" text).
+        luma = (0.299 * base_rgb[..., 0] + 0.587 * base_rgb[..., 1] + 0.114 * base_rgb[..., 2]) / 255.0
+        scuff = rng.normal(0.0, 7.0, size=(sz, sz, 1))
+        burlap = np.array([154.0, 134.0, 104.0]) * (0.74 + 0.34 * luma[..., None]) + scuff
+        is_red = (base_rgb[..., 0] > base_rgb[..., 1] + 35.0) & (base_rgb[..., 0] > 120.0)
+        stripe = np.array([128.0, 54.0, 42.0]) * (0.80 + 0.25 * luma[..., None]) + scuff
+        out = np.where(is_red[..., None], stripe, burlap)
+        final_rgba = np.zeros((sz, sz, 4), dtype=np.uint8)
+        final_rgba[..., :3] = np.clip(out, 16.0, 236.0).astype(np.uint8)
+        final_rgba[..., 3] = 0
+        return pos, nrm, uv, faces, final_rgba
+
     raise RuntimeError(f"Unknown inplace detail preset: {preset}")
 
 
 def detail_atlas_and_uv(preset, pos, nrm, uv, faces, atlas_rgba):
     """Generate Soviet material wear and clean non-overlapping UVs for flat/monochrome props."""
-    if preset in ("medicine_cabinet", "makarov", "acid_barrel", "bed_cot"):
+    if preset in ("medicine_cabinet", "makarov", "acid_barrel", "bed_cot", "ai2_medkit",
+                  "soviet_bottle", "soviet_ration", "soviet_spray", "soviet_sack"):
         return detail_atlas_inplace(preset, pos, nrm, uv, faces, atlas_rgba)
     base_rgb = atlas_rgba[..., :3]
     f_colors = _sample_base_colors(uv, faces, base_rgb)
@@ -1516,6 +1593,15 @@ def ingest_one(args):
     if args.detail_atlas:
         ingest_parts.append(f"--detail-atlas {args.detail_atlas}")
 
+    abs_in = os.path.abspath(args.input)
+    if args.src_path:
+        src_path = args.src_path.replace("\\", "/")
+    elif abs_in.startswith(os.path.abspath(REPO) + os.sep):
+        src_path = os.path.relpath(abs_in, REPO).replace(os.sep, "/")
+    else:
+        src_path = f"{source}/{asset_id}/{os.path.basename(abs_in)}"
+    src_sha256 = sha256_file(abs_in)
+
     prov = {
         "id": prop_id,
         "source": source,
@@ -1527,6 +1613,8 @@ def ingest_one(args):
         "atlas_px": f"{ATLAS_SIZE}x{ATLAS_SIZE}",
         "glb_sha256": sha256_file(glb_out),
         "atlas_sha256": sha256_file(atlas_out),
+        "src_path": src_path,
+        "src_sha256": src_sha256,
         "ingest_args": " ".join(ingest_parts),
     }
     update_provenance(prov)
@@ -1573,7 +1661,7 @@ def verify_png_strict(path, require_rgba_a0=False):
     return w, h, ctype
 
 
-def verify_all(expected_header_sha256=None):
+def verify_all(expected_header_sha256=None, raw_root=None):
     tools_dir = os.path.join(REPO, "tools")
     if tools_dir not in sys.path:
         sys.path.insert(0, tools_dir)
@@ -1592,7 +1680,12 @@ def verify_all(expected_header_sha256=None):
     prov_rows = {}
     if os.path.isfile(PROVENANCE_CSV):
         with open(PROVENANCE_CSV, "r", encoding="utf-8", newline="") as fh:
-            for r in csv.DictReader(fh):
+            reader = csv.DictReader(fh)
+            if reader.fieldnames != PROVENANCE_COLS:
+                raise RuntimeError(
+                    f"PROVENANCE.csv header mismatch: expected {PROVENANCE_COLS}, got {reader.fieldnames}"
+                )
+            for r in reader:
                 prov_rows[r["id"]] = r
 
     # 2. Run gen_mesh_pack.read_prop_models() directly (zero repo writes).
@@ -1601,6 +1694,12 @@ def verify_all(expected_header_sha256=None):
     print(f"[verify] props.csv header sha256 = {hdr_sha}")
     print(f"[verify] gen_mesh_pack.read_prop_models() loaded {len(models)} prop models")
 
+    extra_prov = sorted(set(prov_rows) - set(model_map))
+    if extra_prov:
+        raise RuntimeError(f"PROVENANCE.csv has orphan rows without .glb: {extra_prov}")
+
+    src_hash_count = 0
+    src_verified_disk = 0
     for pid, verts, idx, center, half, points in models:
         glb_path = os.path.join(PROPS_DIR, f"{pid}.glb")
         atlas_path = os.path.join(PROPS_DIR, f"{pid}_atlas.png")
@@ -1620,27 +1719,51 @@ def verify_all(expected_header_sha256=None):
         if float(uv_arr.min()) < -1e-5 or float(uv_arr.max()) > 1.0 + 1e-5:
             raise RuntimeError(f"{pid}: UV out of [0, 1]: [{uv_arr.min():.4f}, {uv_arr.max():.4f}]")
 
-        is_prov = pid in prov_rows
-        _, _, ctype = verify_png_strict(atlas_path, require_rgba_a0=is_prov)
+        if pid not in prov_rows:
+            raise RuntimeError(f"{pid}: missing row in PROVENANCE.csv")
+        pr = prov_rows[pid]
+        is_repo_orig = pr.get("source", "") in REPO_ORIGINAL_SOURCES
+        _, _, ctype = verify_png_strict(atlas_path, require_rgba_a0=not is_repo_orig)
         gen_mesh_pack.read_png(atlas_path)
 
         tris = len(raw_idx) // 3
         sz = tuple(round(2.0 * h, 4) for h in half)
-        if is_prov:
-            pr = prov_rows[pid]
-            if sha256_file(glb_path) != pr["glb_sha256"]:
-                raise RuntimeError(f"{pid}: glb_sha256 mismatch vs PROVENANCE.csv")
-            if sha256_file(atlas_path) != pr["atlas_sha256"]:
-                raise RuntimeError(f"{pid}: atlas_sha256 mismatch vs PROVENANCE.csv")
-            if int(pr["tris"]) != tris:
-                raise RuntimeError(f"{pid}: tris mismatch ({pr['tris']} != {tris})")
-            if pid not in GRIP_PROPS and max(abs(c) for c in center) > 1e-5:
-                raise RuntimeError(f"{pid}: standing prop center not zeroed: {center}")
-            for req_pt in REQUIRED_SOCKETS.get(pid, ()):
-                if req_pt not in points:
-                    raise RuntimeError(f"{pid}: missing required socket {req_pt!r}")
-        tag = f"CC0:{pr['asset_id']} ({pr['license']})" if is_prov else "legacy-procedural"
-        print(f"  OK {pid:16s} | tris={tris:4d} | size_m={sz} | png_ctype={ctype} | {tag}")
+        if sha256_file(glb_path) != pr["glb_sha256"]:
+            raise RuntimeError(f"{pid}: glb_sha256 mismatch vs PROVENANCE.csv")
+        if sha256_file(atlas_path) != pr["atlas_sha256"]:
+            raise RuntimeError(f"{pid}: atlas_sha256 mismatch vs PROVENANCE.csv")
+        if int(pr["tris"]) != tris:
+            raise RuntimeError(f"{pid}: tris mismatch ({pr['tris']} != {tris})")
+        if pid not in GRIP_PROPS and max(abs(c) for c in center) > 1e-5:
+            raise RuntimeError(f"{pid}: standing prop center not zeroed: {center}")
+        for req_pt in REQUIRED_SOCKETS.get(pid, ()):
+            if req_pt not in points:
+                raise RuntimeError(f"{pid}: missing required socket {req_pt!r}")
+
+        sp = (pr.get("src_path") or "").strip()
+        sh = (pr.get("src_sha256") or "").strip()
+        if bool(sp) != bool(sh):
+            raise RuntimeError(f"{pid}: src_path and src_sha256 must be both set or both empty")
+        if sh:
+            if len(sh) != 64 or any(c not in "0123456789abcdef" for c in sh):
+                raise RuntimeError(f"{pid}: invalid src_sha256 {sh!r}")
+            src_hash_count += 1
+            cands = [os.path.join(REPO, sp)]
+            if raw_root:
+                cands.append(os.path.join(raw_root, sp))
+                parts = sp.split("/", 1)
+                if len(parts) == 2:
+                    cands.append(os.path.join(raw_root, parts[1]))
+            for cand in cands:
+                if os.path.isfile(cand):
+                    if sha256_file(cand) != sh:
+                        raise RuntimeError(f"{pid}: src_sha256 mismatch for local source {cand}")
+                    src_verified_disk += 1
+                    break
+
+        src_tag = "src=sha256" if sh else "src=remote-url"
+        tag = f"{pr['source']}:{pr['asset_id']} ({pr['license']}, {src_tag})"
+        print(f"  OK {pid:24s} | tris={tris:4d} | size_m={sz} | png_ctype={ctype} | {tag}")
 
     # 3. Verify all shape=Model rows in data/props.csv match existing models and have empty size_*.
     model_csv_ids = []
@@ -1654,6 +1777,8 @@ def verify_all(expected_header_sha256=None):
                 if (r.get(col) or "").strip():
                     raise RuntimeError(f"props.csv {sid}: size column {col} must be empty for Model")
             model_csv_ids.append(sid)
+    print(f"[verify] PROVENANCE coverage: {len(prov_rows)}/{len(models)} models, "
+          f"{src_hash_count} with src_sha256 ({src_verified_disk} verified on disk)")
     print(f"[verify] data/props.csv Model rows ({len(model_csv_ids)}): {', '.join(model_csv_ids)}")
     print("[verify] ALL CHECKS PASSED (0 errors)")
 
@@ -1661,6 +1786,7 @@ def verify_all(expected_header_sha256=None):
 def main():
     parser = argparse.ArgumentParser(description="Ingest and verify CC0 prop GLB assets for GigaHrush 2.")
     parser.add_argument("--verify", action="store_true", help="Verify all prop GLBs, PNG atlases, PROVENANCE.csv, and props.csv")
+    parser.add_argument("--raw-root", help="Optional local directory of raw CC0 sources for src_sha256 check during --verify")
     parser.add_argument("--header-sha256", help="Optional expected SHA256 of data/props.csv header")
     parser.add_argument("--input", help="Path to source .gltf or .glb")
     parser.add_argument("--prop-id", help="Target prop id matching data/props.csv")
@@ -1677,7 +1803,7 @@ def main():
     parser.add_argument("--include-node", action="append", help="Optional glTF node name filter (repeatable)")
     parser.add_argument("--pivot-frac", help="Optional grip pivot as AABB fraction FX,FY,FZ in engine frame")
     parser.add_argument("--socket", action="append", help="Attach empty child socket NAME=EX,EY,EZ in engine metres")
-    parser.add_argument("--detail-atlas", choices=("sink", "toilet_pan", "grenade", "foam_grenade_6p10", "water_valve", "ak47", "medicine_cabinet", "makarov", "acid_barrel", "bed_cot"), help="Apply 3D-aware Soviet material & wear detailing")
+    parser.add_argument("--detail-atlas", choices=("sink", "toilet_pan", "grenade", "foam_grenade_6p10", "water_valve", "ak47", "medicine_cabinet", "makarov", "acid_barrel", "bed_cot", "ai2_medkit", "soviet_bottle", "soviet_ration", "soviet_spray", "soviet_sack"), help="Apply 3D-aware Soviet material & wear detailing")
     parser.add_argument("--atlas-gamma", type=float, default=1.0, help="Optional power-law gamma lift on atlas RGB (<1 brightens dark textures)")
     parser.add_argument("--simplify-wire-slab", action="store_true", help="Replace >15k-tri thin horizontal wire-spring subcomponents with a clean steel deck before QEM")
     parser.add_argument("--source", help="Provenance source label (default from source_meta.json)")
@@ -1685,10 +1811,11 @@ def main():
     parser.add_argument("--url", help="Provenance upstream URL")
     parser.add_argument("--license", help="Provenance license (default CC0-1.0)")
     parser.add_argument("--author", help="Provenance author(s)")
+    parser.add_argument("--src-path", help="Normalized relative source path for PROVENANCE.csv")
     args = parser.parse_args()
 
     if args.verify:
-        verify_all(expected_header_sha256=args.header_sha256)
+        verify_all(expected_header_sha256=args.header_sha256, raw_root=args.raw_root)
         return 0
 
     if not args.input or not args.prop_id:

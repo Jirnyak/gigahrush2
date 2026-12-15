@@ -55,9 +55,15 @@ enum class PoseId : std::uint8_t {
     Shot = 26,
     Ready = 27,
     Torch = 28,
+    PistolReady = 29,
+    MeleeHold = 30,
+    GrenadeHold = 31,
+    ToolHold = 32,
+    MedHold = 33,
+    BottleHold = 34,
     Count
 };
-inline constexpr std::size_t kPoseCount = 29u;
+inline constexpr std::size_t kPoseCount = 35u;
 
 inline constexpr PoseDef kPoseTable[kPoseCount] = {
     {0.42f, 0.28f, -0.55f, 0.15f, 0.12f, 0.04f, 2.0f, PoseMotion::Cycle, 1, 0},  // sleep: спит: корпус и голова опущены, руки сведены, медленное дыхание
@@ -89,6 +95,12 @@ inline constexpr PoseDef kPoseTable[kPoseCount] = {
     {0.10f, 0.00f, -1.50f, 0.20f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 1, 1},  // shot: выстрел обеими руками: то же, корпус чуть подан
     {0.00f, 0.00f, -1.22f, 0.10f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1},  // ready: оружие наготове: поза ношения стволов
     {0.00f, 0.00f, -1.15f, 0.18f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1},  // torch: фонарь перед собой: поза ношения фонарей
+    {0.00f, 0.00f, -1.38f, 0.16f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1},  // pistol_ready: короткоствол наготове: рука вынесена выше к линии прицела и чуть сведена к оси
+    {0.00f, 0.00f, -0.92f, 0.14f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1},  // melee_hold: ближний бой в руке: клинок или инструмент опущен ниже плеча наготове к замаху
+    {0.00f, 0.00f, -1.08f, 0.22f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1},  // grenade_hold: граната или заряд в кисти: рука приподнята и приведена к груди перед броском
+    {0.00f, 0.00f, -1.06f, 0.20f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1},  // tool_hold: прибор или инструмент в руке: держится на уровне груди для чтения шкалы и работы
+    {0.00f, 0.00f, -1.02f, 0.24f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1},  // med_hold: аптечка или бинт в руке: прижаты к оси тела наготове к перевязке
+    {0.00f, 0.00f, -1.00f, 0.22f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1},  // bottle_hold: бутылка, термос или банка в руке: вертикальный хват на уровне груди
 };
 
 inline constexpr const char* kPoseIds[kPoseCount] = {
@@ -121,6 +133,12 @@ inline constexpr const char* kPoseIds[kPoseCount] = {
     "shot",
     "ready",
     "torch",
+    "pistol_ready",
+    "melee_hold",
+    "grenade_hold",
+    "tool_hold",
+    "med_hold",
+    "bottle_hold",
 };
 
 // Поза глагола — строка с его именем; порядок — data/verbs.csv.
