@@ -509,12 +509,9 @@ void stamp_room_shell_tower(MacroGrid& g, SubField<CellType>& sm, int cx, int cy
         const CellType skinMat = activeTier >= 0
             ? (roles[activeTier] == kRolePumpSanitary ? mats().ceramic_tile
                : (roles[activeTier] == kRoleDispatchHermetic ? mats().painted_concrete
-                                                             : mats().factory_wall))
+                                                             : mats().dirty_concrete))
             : ((z & 3) == 0 ? mats().brick : wallMat);
-        const bool hermeticTier =
-            activeTier >= 0 && roles[activeTier] == kRoleDispatchHermetic;
-        const bool glazedPortal =
-            activeTier >= 0 && (hasLiftCenter || hermeticTier || !glassWin);
+        const bool glazedPortal = activeTier >= 0;
 
         for (int d = -inW; d <= inW; ++d) {
             const bool isEdgeRiser = (d == -inW || d == inW) && activeTier < 0 &&
@@ -669,7 +666,7 @@ void stamp_boiler_cylinder(MacroGrid& g, SubField<CellType>& sm, int ox, int oy,
     const int rTop2 = rTop * rTop;
 
     const CellType jacketMat = bp.jacketStyle == 0
-        ? mats().factory_wall
+        ? mats().dirty_concrete
         : (bp.jacketStyle == 1 ? mats().tin : mats().rust);
 
     for (int z = 2; z < kVaultCeilZ; ++z) {
@@ -902,7 +899,7 @@ void stamp_heat_exchangers(MacroGrid& g, SubField<CellType>& sm, int ox, int oy)
             const CellType mat = z < 6
                 ? mats().brick
                 : ((z & 3) == 0 ? mats().pipe_metal
-                                : (i == 0 ? mats().tin : mats().factory_wall));
+                                : (i == 0 ? mats().tin : mats().brick));
             for (int dv = 0; dv < c.d; ++dv)
                 for (int du = 0; du < c.w; ++du)
                     fill_cell_clean(g, sm, ox + c.u0 + du, oy + c.v0 + dv, z, mat);
@@ -1086,12 +1083,34 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
         }
     }
 
+    std::int16_t declHall[kVerbCount] = {};
+    declHall[kVerbStore] = 10;
+    declHall[kVerbSocial] = 6;
     for (int by = 0; by < kLatticeDim; ++by) {
         const int oy = lattice_coord(by);
         for (int bx = 0; bx < kLatticeDim; ++bx) {
             const int ox = lattice_coord(bx);
             const BayPlan& bp = plan.bays[by][bx];
-            if (bp.isBoilerHall) continue;
+            if (bp.isBoilerHall) {
+                const RoomBox galleries[4] = {
+                    RoomBox{w8(ox + 6), w8(oy + 6), 3, 21u, 4u, kRoomH},
+                    RoomBox{w8(ox + 6), w8(oy + 23), 3, 21u, 4u, kRoomH},
+                    RoomBox{w8(ox + 6), w8(oy + 10), 3, 4u, 13u, kRoomH},
+                    RoomBox{w8(ox + 23), w8(oy + 10), 3, 4u, 13u, kRoomH},
+                };
+                for (const RoomBox& gb : galleries) {
+                    const std::uint16_t owner =
+                        floor_room_owner(spec, seed, number, n, 0u);
+                    if (room_declare(out, &gb, 1, 0u, owner, declHall) != kNoRoom)
+                        ++n;
+                }
+                continue;
+            }
+            const RoomBox exchHall{w8(ox + 14), w8(oy + 12), 3, 13u, 8u, kRoomH};
+            const std::uint16_t exOwner =
+                floor_room_owner(spec, seed, number, n, 0u);
+            if (room_declare(out, &exchHall, 1, 0u, exOwner, declHall) != kNoRoom)
+                ++n;
             for (int t = 0; t < kTierCount; ++t) {
                 const std::uint8_t role = bp.annexRole[t];
                 fill_declared_for_role(role, decl);

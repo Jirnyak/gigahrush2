@@ -218,11 +218,7 @@ constexpr CnFurnSpec kCnVerbFurn[] = {
     {PropId::Sink, interact_row("sink")},
     {PropId::DrinkingFountain, interact_row("drinking_fountain")},
     {PropId::ToiletPan, interact_row("toilet_pan")},
-    {PropId::BedCot, interact_row("bed_cot")},
-    {PropId::Sofa, interact_row("sofa")},
     {PropId::Bench, interact_row("bench")},
-    {PropId::KitchenStove, interact_row("kitchen_stove")},
-    {PropId::KitchenTable, interact_row("kitchen_table")},
 };
 
 std::uint32_t cn_dress_props_and_lights(const FloorPlaceCtx& ctx) {
@@ -419,14 +415,12 @@ std::uint32_t cn_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                         ? ((rh & 2u) != 0u ? container_row("guard_locker")
                                            : container_row("shelter_reserve"))
                         : (decl[kVerbStore] >= 20
-                               ? container_row("workshop_cabinet")
+                               ? container_row("conduit_caisson_stash")
                                : (decl[kVerbStore] >= 16
                                       ? container_row("switchboard_box")
-                                      : (decl[kVerbEat] > 0
-                                             ? container_row("kitchen_cupboard")
-                                             : (decl[kVerbSleep] > 0
-                                                    ? container_row("military_locker")
-                                                    : container_row("technical_closet")))));
+                                      : ((rh & 4u) != 0u
+                                             ? container_row("conduit_caisson_stash")
+                                             : container_row("technical_closet"))));
                     (void)attach_crate(reg, ce, ck, ctx.number, rh ^ 0xC00202u);
                 }
                 ++used;

@@ -1195,15 +1195,19 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
     const LayerId layer = ctx.layer;
     Registry& reg = ctx.reg;
 
-    const std::uint8_t downFace = anchor_face_pack(2, -1); // нижняя грань опоры
+    const std::uint8_t downFace = anchor_face_pack(2, -1);
+    const std::uint8_t upFace = anchor_face_pack(2, +1);
     std::vector<KhrushiPole> poles;
     khrushi_poles(ctx.seed, ctx.number, poles);
     const int hookZ = kKhrushiGroundCoord + ((kKhrushiPoleTopH - 1) >> 3);
     for (std::size_t pi = 0u; pi < poles.size(); ++pi) {
         const KhrushiPole& p = poles[pi];
+        const int coord = p.dx != 0 ? static_cast<int>(p.y) : static_cast<int>(p.x);
+        const bool posSide = p.dx > 0 || p.dy > 0;
+        if ((coord & 8) != 0 || ((coord & 16) == 0) != posSide) continue;
         if (const Entity sl = place_prop_hanging(
                 reg, world, layer, p.x + p.dx, p.y + p.dy, hookZ, downFace,
-                PropId::StreetLamp, /*dropM=*/0.2f);
+                PropId::StreetLamp, 0.2f);
             sl != entt::null) {
             const LightId poleLid = (pi & 1u) == 0u
                 ? light_row("street_lamp")
@@ -1213,17 +1217,56 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
         }
     }
 
+    for (int nj = 0; nj < kLatticeDim; ++nj) {
+        for (int ni = 0; ni < kLatticeDim; ++ni) {
+            const int rc = lattice_coord(ni);
+            const int cc = lattice_coord(nj);
+            const bool isLiftHub = (ni & 1) == 0 && (nj & 1) == 0;
+            const int bx0 = wrap_macro(rc - kFastLobbyR);
+            const int by0 = wrap_macro(cc - kFastLobbyR);
+            if (const Entity b0 = place_prop_hanging(
+                    reg, world, layer, bx0, by0, kKhrushiGroundCoord, upFace,
+                    PropId::BareBulb, 0.08f);
+                b0 != entt::null) {
+                attach_prop_light(
+                    reg, b0,
+                    isLiftHub ? light_row("emergency_red_plafon")
+                              : light_row("duty_lantern"));
+                ++count;
+            }
+            if (isLiftHub) {
+                const int bx1 = wrap_macro(rc + kFastLobbyR);
+                const int by1 = wrap_macro(cc + kFastLobbyR);
+                if (const Entity b1 = place_prop_hanging(
+                        reg, world, layer, bx1, by1, kKhrushiGroundCoord,
+                        upFace, PropId::BareBulb, 0.08f);
+                    b1 != entt::null) {
+                    attach_prop_light(reg, b1, light_row("emergency_red_plafon"));
+                    ++count;
+                }
+                if (const Entity b2 = place_prop_hanging(
+                        reg, world, layer, bx0, by1, kKhrushiGroundCoord,
+                        upFace, PropId::BareBulb, 0.08f);
+                    b2 != entt::null) {
+                    attach_prop_light(reg, b2, light_row("duty_lantern"));
+                    ++count;
+                }
+            }
+        }
+    }
+
     std::vector<KhrushiEntrance> doors;
     khrushi_entrances(ctx.seed, ctx.number, doors);
     for (const KhrushiEntrance& e : doors) {
         for (int s = 0; s < kFlats; ++s) {
-            const int ceilH = s * kRise + kRise - 2; // this storey's slab
+            if (s != 0 && s != 4 && s != 8) continue;
+            const int ceilH = s * kRise + kRise - 2;
             const int cz = kKhrushiGroundCoord + (ceilH >> 3);
             if (const Entity sb = place_prop_hanging(
                     reg, world, layer, e.x, e.y, cz, downFace, PropId::BareBulb,
-                    /*dropM=*/0.45f);
+                    0.45f);
                 sb != entt::null) {
-                const LightId stairLid = (s & 1) == 0
+                const LightId stairLid = s == 0
                     ? light_row("drl_fluorescent")
                     : light_row("bare_bulb");
                 attach_prop_light(reg, sb, stairLid);
@@ -1247,19 +1290,17 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 reg, world, pos, anchor_from_surface(sf), PropId::BareBulb,
                 layer, 0.0f);
             eb != entt::null) {
-            attach_prop_light(reg, eb, light_row("duty_lantern"));
+            attach_prop_light(reg, eb, light_row("emergency_red_plafon"));
             ++count;
         }
     }
 
-    // своя соль: иначе мебель коррелировала бы с плафонами и панелями той же клетки
-    const std::uint32_t salt = ctx.seed ^ 0x6B687275u; // 'khru'
+    const std::uint32_t salt = ctx.seed ^ 0x6B687275u;
     std::vector<std::vector<KhPlacedBox>> placedByRoom;
     placedByRoom.assign(ctx.rooms.size() + 1u, {});
 
-    const std::uint8_t upFace = anchor_face_pack(2, +1);
     std::vector<std::uint32_t> courtUsed;
-    courtUsed.reserve(poles.size() + doors.size() * 4u);
+    courtUsed.reserve(poles.size() + doors.size() * 4u + 64u);
     for (const KhrushiPole& p : poles) {
         courtUsed.push_back(kh_ci(p.x, p.y, kKhrushiGroundCoord));
     }
@@ -1267,6 +1308,68 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
         return std::find(courtUsed.begin(), courtUsed.end(), ci) !=
                courtUsed.end();
     };
+    for (int nj = 0; nj < kLatticeDim; ++nj) {
+        for (int ni = 0; ni < kLatticeDim; ++ni) {
+            const int rc = lattice_coord(ni);
+            const int cc = lattice_coord(nj);
+            const bool isLiftHub = (ni & 1) == 0 && (nj & 1) == 0;
+            const std::uint32_t hubHash =
+                hash_u32(salt ^ static_cast<std::uint32_t>(nj * kLatticeDim + ni));
+            const int cx1 = wrap_macro(rc + kFastLobbyR);
+            const int cy1 = wrap_macro(cc - kFastLobbyR + 1);
+            const std::uint32_t c1 = kh_ci(cx1, cy1, kKhrushiGroundCoord);
+            if (!court_busy(c1) && grid.mask(cx1, cy1, kKhrushiGroundCoord).empty() &&
+                grid.mask(cx1, cy1, kKhrushiGroundCoord + 1).empty() &&
+                surface_face_at(grid, cx1, cy1, kKhrushiSlabZ, upFace).columns >= 56) {
+                if (const Entity ce = place_prop_standing(
+                        reg, world, layer, cx1, cy1, kKhrushiSlabZ, upFace,
+                        anchor_face_pack(1, +1), PropId::SupplyCrate);
+                    ce != entt::null) {
+                    attach_crate(reg, ce,
+                                 isLiftHub ? container_row("shelter_reserve")
+                                           : container_row("public_box"),
+                                 ctx.number, hubHash ^ 0xA101u);
+                    courtUsed.push_back(c1);
+                    ++count;
+                }
+            }
+            if (isLiftHub) {
+                const int tx = wrap_macro(rc - kFastLobbyR);
+                const int ty = wrap_macro(cc + kFastLobbyR - 1);
+                const std::uint32_t tci = kh_ci(tx, ty, kKhrushiGroundCoord);
+                if (!court_busy(tci) &&
+                    grid.mask(tx, ty, kKhrushiGroundCoord).empty() &&
+                    grid.mask(tx, ty, kKhrushiGroundCoord + 1).empty() &&
+                    surface_face_at(grid, tx, ty, kKhrushiSlabZ, upFace).columns >= 56) {
+                    if (const Entity te = place_prop_standing(
+                            reg, world, layer, tx, ty, kKhrushiSlabZ, upFace,
+                            anchor_face_pack(1, -1), PropId::Terminal);
+                        te != entt::null) {
+                        attach_prop_interact(reg, te, interact_row("terminal"));
+                        attach_prop_light(reg, te, light_row("terminal"));
+                        courtUsed.push_back(tci);
+                        ++count;
+                    }
+                }
+                const int bx = wrap_macro(rc + kFastLobbyR);
+                const int by = wrap_macro(cc + kFastLobbyR - 1);
+                const std::uint32_t bci = kh_ci(bx, by, kKhrushiGroundCoord);
+                if (!court_busy(bci) &&
+                    grid.mask(bx, by, kKhrushiGroundCoord).empty() &&
+                    grid.mask(bx, by, kKhrushiGroundCoord + 1).empty() &&
+                    surface_face_at(grid, bx, by, kKhrushiSlabZ, upFace).columns >= 56) {
+                    if (const Entity be = place_prop_standing(
+                            reg, world, layer, bx, by, kKhrushiSlabZ, upFace,
+                            anchor_face_pack(1, -1), PropId::Bench);
+                        be != entt::null) {
+                        attach_prop_interact(reg, be, interact_row("bench"));
+                        courtUsed.push_back(bci);
+                        ++count;
+                    }
+                }
+            }
+        }
+    }
     for (std::size_t di = 0u; di < doors.size(); ++di) {
         const KhrushiEntrance& e = doors[di];
         const int axis = e.dx != 0 ? 0 : 1;
@@ -1452,21 +1555,24 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 salt ^ 0x4C414D50u ^ (static_cast<std::uint32_t>(id) * 0x9E3779B9u));
             bool wantLamp = false;
             LightId roomLid = light_row("flat_bulb");
-            if (declared[kVerbSocial] > 0) {
-                wantLamp = (lh % 9u) < 5u;
+            if (declared[kVerbShelter] > 0) {
+                wantLamp = (lh & 1u) == 0u;
+                roomLid = light_row("bunker_cage_lamp");
+            } else if (declared[kVerbSocial] > 0) {
+                wantLamp = (lh % 11u) == 0u;
                 roomLid = light_row("flat_bulb");
             } else if (declared[kVerbEat] > 0) {
-                wantLamp = (lh % 5u) < 2u;
+                wantLamp = (lh % 13u) == 0u;
                 roomLid = (lh & 8u) != 0u ? light_row("drl_fluorescent")
                                           : light_row("flat_bulb");
             } else if (declared[kVerbSleep] > 0) {
-                wantLamp = (lh & 3u) == 0u;
+                wantLamp = (lh % 17u) == 0u;
                 roomLid = light_row("flat_bulb");
             } else if (declared[kVerbToilet] > 0) {
-                wantLamp = (lh % 7u) == 0u;
+                wantLamp = (lh % 23u) == 0u;
                 roomLid = light_row("bunker_cage_lamp");
             } else if (declared[kVerbStore] > 0) {
-                wantLamp = (lh % 8u) == 0u;
+                wantLamp = (lh % 23u) == 0u;
                 roomLid = light_row("duty_lantern");
             }
             if (wantLamp) {

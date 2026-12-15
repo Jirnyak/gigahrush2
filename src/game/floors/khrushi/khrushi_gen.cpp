@@ -833,6 +833,10 @@ std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out,
         // прихожая (1,5) + коридор (1,3..4) — проход, не объявляется
     };
 
+    std::int16_t declShelter[kVerbCount] = {};
+    declShelter[kVerbStore] = 15;
+    declShelter[kVerbShelter] = 24;
+
     std::uint32_t n = 0;
     for (const Building& b : plan.bldgs) {
         const int sections = building_sections(b);
@@ -846,7 +850,6 @@ std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out,
                     return b.courtSign > 0 ? j : kBldgDepth - 1 - j;
                 };
                 for (int s = 0; s < kStoreys; ++s) {
-                    // Клетки яруса s по правилу центра: r — клетка от земли.
                     int r0 = -1, r1 = -1;
                     for (int r = 0; r * 8 < kBldgTopH; ++r) {
                         if ((r * 8 + 4) / kStoreyRise != s) continue;
@@ -855,8 +858,6 @@ std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out,
                     }
                     if (r0 < 0) continue;
                     for (const FlatRoom& fr : kFlatRooms) {
-                        // Прямоугольник (f,j) -> клетки мира: маппинг
-                        // монотонен по каждой оси, углы дают min-корнер.
                         const int fa0 = std::min(F(fr.f0), F(fr.f1));
                         const int fa1 = std::max(F(fr.f0), F(fr.f1));
                         const int dc0 = std::min(DC(fr.j0), DC(fr.j1));
@@ -872,10 +873,16 @@ std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out,
                             static_cast<std::uint8_t>(x1 - x0 + 1),
                             static_cast<std::uint8_t>(y1 - y0 + 1),
                             static_cast<std::uint8_t>(r1 - r0 + 1)};
+                        const bool isShelter =
+                            (s == 0 && fr.role == kFlatPantry);
+                        const std::uint16_t tags =
+                            isShelter ? kRoomTagHermetic : 0u;
                         const std::uint16_t owner =
-                            floor_room_owner(spec, seed, number, n, /*tags=*/0);
-                        if (room_declare(out, &box, 1, /*tags=*/0, owner,
-                                         declared[fr.role]) != kNoRoom)
+                            floor_room_owner(spec, seed, number, n, tags);
+                        if (room_declare(out, &box, 1, tags, owner,
+                                         isShelter ? declShelter
+                                                   : declared[fr.role]) !=
+                            kNoRoom)
                             ++n;
                     }
                 }

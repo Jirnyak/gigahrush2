@@ -140,15 +140,15 @@ void inf_attach_preset_crate(Registry& reg, Entity e, InfCratePreset preset,
                              int floorNumber, std::uint32_t seed) {
     switch (preset) {
         case kInfCrateMedCabinet:
-            (void)attach_crate(reg, e, container_row("med_cabinet"),
+            (void)attach_crate(reg, e, container_row("infirmary_quarantine_bin"),
                                floorNumber, seed);
             break;
         case kInfCrateMedicalCrate:
-            (void)attach_crate(reg, e, container_row("medical_crate"),
+            (void)attach_crate(reg, e, container_row("infirmary_triage_tray"),
                                floorNumber, seed);
             break;
         case kInfCrateNiiLocker:
-            (void)attach_crate(reg, e, container_row("nii_locker"),
+            (void)attach_crate(reg, e, container_row("infirmary_triage_tray"),
                                floorNumber, seed);
             break;
         case kInfCratePublicBox:
@@ -164,7 +164,7 @@ void inf_attach_preset_crate(Registry& reg, Entity e, InfCratePreset preset,
                                floorNumber, seed);
             break;
         case kInfCrateKitchenCupboard:
-            (void)attach_crate(reg, e, container_row("kitchen_cupboard"),
+            (void)attach_crate(reg, e, container_row("infirmary_triage_tray"),
                                floorNumber, seed);
             break;
         case kInfCrateShelterReserve:
@@ -307,9 +307,6 @@ constexpr InfFurnSpec kInfVerbFurn[] = {
     {PropId::Sink, interact_row("sink")},
     {PropId::DrinkingFountain, interact_row("drinking_fountain")},
     {PropId::ToiletPan, interact_row("toilet_pan")},
-    {PropId::KitchenStove, interact_row("kitchen_stove")},
-    {PropId::KitchenTable, interact_row("kitchen_table")},
-    {PropId::Sofa, interact_row("sofa")},
     {PropId::Bench, interact_row("bench")},
 };
 
@@ -345,64 +342,34 @@ std::uint32_t inf_dress_props_and_lights(const FloorPlaceCtx& ctx,
                 const int ceilZ = wz + 3;
 
                 if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       cx + 2, cy, ceilZ, downFace,
+                                       cx + 3, cy - 3, ceilZ, downFace,
                                        PropId::FloodLamp,
                                        light_row("drl_fluorescent"), 0.14f,
                                        0.0f))
                     ++placed;
                 if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       cx - 2, cy, ceilZ, downFace,
+                                       cx - 3, cy + 3, ceilZ, downFace,
                                        PropId::FloodLamp,
                                        light_row("drl_fluorescent"), 0.14f,
                                        0.0f))
                     ++placed;
                 if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       cx, cy + 2, ceilZ, downFace,
+                                       cx + 3, cy + 3, ceilZ, downFace,
                                        PropId::FloodLamp,
                                        light_row("drl_fluorescent"), 0.14f,
                                        kHalfPi))
                     ++placed;
                 if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       cx, cy - 2, ceilZ, downFace,
+                                       cx - 3, cy - 3, ceilZ, downFace,
                                        PropId::FloodLamp,
                                        light_row("drl_fluorescent"), 0.14f,
                                        kHalfPi))
                     ++placed;
                 if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       cx + 4, cy + 4, ceilZ, downFace,
-                                       PropId::FloodLamp,
-                                       light_row("drl_fluorescent"), 0.14f,
-                                       0.0f))
-                    ++placed;
-                if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       cx - 4, cy - 4, ceilZ, downFace,
-                                       PropId::FloodLamp,
-                                       light_row("drl_fluorescent"), 0.14f,
-                                       kHalfPi))
-                    ++placed;
-                if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       cx + 4, cy - 4, ceilZ, downFace,
-                                       PropId::FloodLamp,
-                                       light_row("drl_fluorescent"), 0.14f,
-                                       0.0f))
-                    ++placed;
-                if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       cx - 4, cy + 4, ceilZ, downFace,
-                                       PropId::FloodLamp,
-                                       light_row("drl_fluorescent"), 0.14f,
-                                       kHalfPi))
-                    ++placed;
-                if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       cx + 4, cy, ceilZ, downFace,
-                                       PropId::FloodLamp,
+                                       cx, cy + 3, ceilZ, downFace,
+                                       PropId::BareBulb,
                                        light_row("quartz_uv_lamp"), 0.14f,
-                                       0.0f))
-                    ++placed;
-                if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       cx - 4, cy, ceilZ, downFace,
-                                       PropId::FloodLamp,
-                                       light_row("quartz_uv_lamp"), 0.14f,
-                                       0.0f))
+                                       kHalfPi))
                     ++placed;
                 if (inf_try_hang_light(reg, world, layer, occupied, lights,
                                        cx + 5, cy, ceilZ, downFace,
@@ -411,11 +378,31 @@ std::uint32_t inf_dress_props_and_lights(const FloorPlaceCtx& ctx,
                                        0.0f))
                     ++placed;
                 if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       cx - 5, cy, ceilZ, downFace,
-                                       PropId::BareBulb,
-                                       light_row("emergency_red_plafon"), 0.12f,
-                                       0.0f))
+                                       cx - 2, cy, ceilZ, downFace,
+                                       PropId::FloodLamp,
+                                       light_row("drl_fluorescent"), 0.14f,
+                                       kHalfPi))
                     ++placed;
+                if (!inf_bit_get(occupied, inf_ci(cx - 2, cy, wz))) {
+                    const Entity se = inf_place_wall_fixture(
+                        reg, world, layer, wrap_macro(cx - 1), wrap_macro(cy),
+                        wz, anchor_face_pack(0, -1), PropId::SignLiftShaft,
+                        0.040f, 0.28f);
+                    if (se != entt::null) {
+                        inf_bit_set(occupied, inf_ci(cx - 2, cy, wz));
+                        ++placed;
+                    }
+                }
+                if (!inf_bit_get(occupied, inf_ci(cx, cy + 2, wz))) {
+                    const Entity qe = inf_place_wall_fixture(
+                        reg, world, layer, wrap_macro(cx), wrap_macro(cy + 1),
+                        wz, anchor_face_pack(1, +1),
+                        PropId::SignInfirmaryQuarantine, 0.040f, 0.28f);
+                    if (qe != entt::null) {
+                        inf_bit_set(occupied, inf_ci(cx, cy + 2, wz));
+                        ++placed;
+                    }
+                }
 
                 struct PierFix {
                     int wx, wy, ax, ay;
@@ -423,14 +410,14 @@ std::uint32_t inf_dress_props_and_lights(const FloorPlaceCtx& ctx,
                     std::size_t idx;
                 };
                 const PierFix pfix[8] = {
-                    {cx + 3, cy + 3, cx + 2, cy + 3, anchor_face_pack(0, -1), 0u},
-                    {cx - 3, cy + 3, cx - 2, cy + 3, anchor_face_pack(0, +1), 0u},
-                    {cx + 3, cy - 3, cx + 2, cy - 3, anchor_face_pack(0, -1), 1u},
-                    {cx - 3, cy - 3, cx - 2, cy - 3, anchor_face_pack(0, +1), 3u},
-                    {cx + 3, cy + 3, cx + 3, cy + 2, anchor_face_pack(1, -1), 0u},
-                    {cx - 3, cy - 3, cx - 3, cy - 2, anchor_face_pack(1, +1), 0u},
-                    {cx + 3, cy - 3, cx + 3, cy - 2, anchor_face_pack(1, +1), 2u},
-                    {cx - 3, cy + 3, cx - 3, cy + 2, anchor_face_pack(1, -1), 1u},
+                    {cx + 1, cy + 1, cx + 2, cy + 1, anchor_face_pack(0, +1), 0u},
+                    {cx - 1, cy + 1, cx - 2, cy + 1, anchor_face_pack(0, -1), 0u},
+                    {cx + 1, cy - 1, cx + 2, cy - 1, anchor_face_pack(0, +1), 1u},
+                    {cx - 1, cy - 1, cx - 2, cy - 1, anchor_face_pack(0, -1), 3u},
+                    {cx + 1, cy + 1, cx + 1, cy + 2, anchor_face_pack(1, +1), 0u},
+                    {cx - 1, cy - 1, cx - 1, cy - 2, anchor_face_pack(1, -1), 0u},
+                    {cx + 1, cy - 1, cx + 1, cy - 2, anchor_face_pack(1, -1), 2u},
+                    {cx - 1, cy + 1, cx - 1, cy + 2, anchor_face_pack(1, +1), 1u},
                 };
                 for (std::size_t fi = 0u; fi < 8u; ++fi) {
                     const PierFix& pf = pfix[fi];
@@ -469,9 +456,9 @@ std::uint32_t inf_dress_props_and_lights(const FloorPlaceCtx& ctx,
                      light_row("terminal"), kInfCrateNone},
                     {-4, -3, anchor_face_pack(0, -1), PropId::LabBench,
                      interact_row("lab_bench"), kNoLight, kInfCrateNone},
-                    { 3, -4, anchor_face_pack(1, -1), PropId::BedCot,
+                    { 2, -3, anchor_face_pack(1, -1), PropId::BedCot,
                      interact_row("bed_cot"), kNoLight, kInfCrateNone},
-                    {-3,  4, anchor_face_pack(1, +1), PropId::BedCot,
+                    {-2,  3, anchor_face_pack(1, +1), PropId::BedCot,
                      interact_row("bed_cot"), kNoLight, kInfCrateNone},
                     { 5,  4, anchor_face_pack(0, -1), PropId::SupplyCrate,
                      kNoInteract, kNoLight, kInfCrateShelterReserve},
@@ -523,46 +510,14 @@ std::uint32_t inf_dress_props_and_lights(const FloorPlaceCtx& ctx,
         const int mx = static_cast<int>(b0.x) + static_cast<int>(b0.sx) / 2;
         const int my = static_cast<int>(b0.y) + static_cast<int>(b0.sy) / 2;
 
-        const LightId mainLid = (b0.sx <= 3u)
-            ? light_row("quartz_uv_lamp")
-            : light_row("drl_fluorescent");
-        const PropId mainPid = PropId::FloodLamp;
-        if (inf_try_hang_light(reg, world, layer, occupied, lights, mx, my,
-                               ceilZ, downFace, mainPid, mainLid, 0.14f,
-                               static_cast<float>(rh & 1u) * kHalfPi))
-            ++placed;
-
-        if (b0.sx >= 5u && b0.sy >= 5u) {
-            const int xLo = static_cast<int>(b0.x) + 1;
-            const int yLo = static_cast<int>(b0.y) + 1;
-            const int xHi = static_cast<int>(b0.x) + static_cast<int>(b0.sx) - 2;
-            const int yHi = static_cast<int>(b0.y) + static_cast<int>(b0.sy) - 2;
-            if (inf_try_hang_light(reg, world, layer, occupied, lights, xLo,
-                                   yLo, ceilZ, downFace, PropId::FloodLamp,
-                                   light_row("drl_fluorescent"), 0.14f, 0.0f))
+        if (herm || (id & 1u) == 0u) {
+            const LightId mainLid = herm
+                ? light_row("quartz_uv_lamp")
+                : light_row("drl_fluorescent");
+            if (inf_try_hang_light(reg, world, layer, occupied, lights, mx, my,
+                                   ceilZ, downFace, PropId::FloodLamp, mainLid,
+                                   0.14f, static_cast<float>(rh & 1u) * kHalfPi))
                 ++placed;
-            if (inf_try_hang_light(reg, world, layer, occupied, lights, xHi,
-                                   yHi, ceilZ, downFace, PropId::FloodLamp,
-                                   light_row("drl_fluorescent"), 0.14f,
-                                   kHalfPi))
-                ++placed;
-            if (b0.sx >= 7u && b0.sy >= 7u) {
-                const LightId thirdLid = herm ? light_row("quartz_uv_lamp")
-                                              : light_row("drl_fluorescent");
-                if (inf_try_hang_light(reg, world, layer, occupied, lights, xHi,
-                                       yLo, ceilZ, downFace, PropId::FloodLamp,
-                                       thirdLid, 0.14f, 0.0f))
-                    ++placed;
-                const LightId fourthLid =
-                    decl[kVerbSleep] > 0
-                        ? light_row("bunker_cage_lamp")
-                        : (herm ? light_row("emergency_red_plafon")
-                                : light_row("duty_lantern"));
-                if (inf_try_hang_light(reg, world, layer, occupied, lights, xLo,
-                                       yHi, ceilZ, downFace, PropId::BareBulb,
-                                       fourthLid, 0.14f, 0.0f))
-                    ++placed;
-            }
         }
 
         StandSpot spots[kMaxStandSpots];
@@ -674,51 +629,23 @@ std::uint32_t inf_dress_props_and_lights(const FloorPlaceCtx& ctx,
             for (int t = 0; t < kInfModTierCount; ++t) {
                 const int wz = kInfModTierWalkZ[t];
                 const int lampZ = wz + 2;
-                const LightId extLid = t == 0 ? light_row("drl_fluorescent")
-                                              : light_row("quartz_uv_lamp");
 
-                if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       cx + hw, cy + 1, lampZ,
-                                       anchor_face_pack(0, +1),
-                                       PropId::FloodLamp, extLid, 0.18f, 0.0f))
-                    ++placed;
-                if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       cx + hw, cy - 2, lampZ,
-                                       anchor_face_pack(0, +1),
-                                       PropId::FloodLamp, extLid, 0.18f, 0.0f))
-                    ++placed;
-                if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       cx - hw, cy - 1, lampZ,
-                                       anchor_face_pack(0, -1),
-                                       PropId::FloodLamp, extLid, 0.18f, 0.0f))
-                    ++placed;
-                if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       cx - hw, cy + 2, lampZ,
-                                       anchor_face_pack(0, -1),
-                                       PropId::FloodLamp, extLid, 0.18f, 0.0f))
-                    ++placed;
-                if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       cx + 1, cy + hw, lampZ,
-                                       anchor_face_pack(1, +1),
-                                       PropId::FloodLamp, extLid, 0.18f, 0.0f))
-                    ++placed;
-                if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       cx - 2, cy + hw, lampZ,
-                                       anchor_face_pack(1, +1),
-                                       PropId::FloodLamp, extLid, 0.18f, 0.0f))
-                    ++placed;
-                if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       cx - 1, cy - hw, lampZ,
-                                       anchor_face_pack(1, -1),
-                                       PropId::FloodLamp, extLid, 0.18f, 0.0f))
-                    ++placed;
-                if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       cx + 2, cy - hw, lampZ,
-                                       anchor_face_pack(1, -1),
-                                       PropId::FloodLamp, extLid, 0.18f, 0.0f))
-                    ++placed;
+                if (t == 0 && !inf_mod_is_lift(nx, ny)) {
+                    if (inf_try_hang_light(reg, world, layer, occupied, lights,
+                                           cx + hw, cy + 1, lampZ,
+                                           anchor_face_pack(0, +1),
+                                           PropId::FloodLamp,
+                                           light_row("drl_fluorescent"), 0.18f,
+                                           0.0f))
+                        ++placed;
+                }
 
                 if (t == 0 && inf_mod_is_lift(nx, ny)) {
+                    if (inf_try_hang_light(
+                            reg, world, layer, occupied, lights, cx + hw + 3,
+                            cy - 1, wz + 4, downFace, PropId::FloodLamp,
+                            light_row("drl_fluorescent"), 0.18f, 0.0f))
+                        ++placed;
                     if (inf_try_hang_light(
                             reg, world, layer, occupied, lights, cx + hw,
                             cy - 1, lampZ, anchor_face_pack(0, +1),
@@ -734,57 +661,26 @@ std::uint32_t inf_dress_props_and_lights(const FloorPlaceCtx& ctx,
                 }
             }
 
-            const int u0 = hw + 1;
-            const int u1 = kLatticeSpacing -
-                           inf_mod_tower_half((nx + 1) & (kLatticeDim - 1), ny) -
-                           1;
-            for (int u : {10, 16, 22}) {
-                if (u < u0 || u > u1) continue;
-                if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       cx + u, cy, 7, downFace,
-                                       PropId::FloodLamp,
-                                       u == 16 ? light_row("quartz_uv_lamp")
-                                               : light_row("drl_fluorescent"),
-                                       0.16f, 0.0f))
-                    ++placed;
-                if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       cx + u, cy + 1, 16, downFace,
-                                       PropId::FloodLamp,
-                                       u == 16 ? light_row("flood_lamp")
-                                               : light_row("drl_fluorescent"),
-                                       0.16f, kHalfPi))
-                    ++placed;
-                if (u != 16 &&
+            if (((nx + ny) & 1) == 0) {
+                const int u0 = hw + 1;
+                const int u1 = kLatticeSpacing -
+                               inf_mod_tower_half((nx + 1) & (kLatticeDim - 1), ny) -
+                               1;
+                if (16 >= u0 && 16 <= u1 &&
                     inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       cx + u, cy + 1, 10, downFace,
+                                       cx + 16, cy, 7, downFace,
                                        PropId::FloodLamp,
-                                       light_row("flood_lamp"), 0.18f, 0.0f))
+                                       light_row("quartz_uv_lamp"), 0.16f, 0.0f))
                     ++placed;
-            }
-            const int v0 = hw + 1;
-            const int v1 = kLatticeSpacing -
-                           inf_mod_tower_half(nx, (ny + 1) & (kLatticeDim - 1)) -
-                           1;
-            for (int v : {10, 16, 22}) {
-                if (v < v0 || v > v1) continue;
-                if (inf_try_hang_light(reg, world, layer, occupied, lights, cx,
-                                       cy + v, 7, downFace, PropId::FloodLamp,
-                                       v == 16 ? light_row("quartz_uv_lamp")
-                                               : light_row("drl_fluorescent"),
-                                       0.16f, kHalfPi))
-                    ++placed;
-                if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       cx + 1, cy + v, 16, downFace,
-                                       PropId::FloodLamp,
-                                       v == 16 ? light_row("flood_lamp")
-                                               : light_row("drl_fluorescent"),
-                                       0.16f, 0.0f))
-                    ++placed;
-                if (v != 16 &&
-                    inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       cx + 1, cy + v, 10, downFace,
-                                       PropId::FloodLamp,
-                                       light_row("flood_lamp"), 0.18f, kHalfPi))
+                const int v0 = hw + 1;
+                const int v1 = kLatticeSpacing -
+                               inf_mod_tower_half(nx, (ny + 1) & (kLatticeDim - 1)) -
+                               1;
+                if (16 >= v0 && 16 <= v1 &&
+                    inf_try_hang_light(reg, world, layer, occupied, lights, cx,
+                                       cy + 16, 7, downFace, PropId::FloodLamp,
+                                       light_row("drl_fluorescent"), 0.16f,
+                                       kHalfPi))
                     ++placed;
             }
         }
@@ -799,46 +695,18 @@ std::uint32_t inf_dress_props_and_lights(const FloorPlaceCtx& ctx,
                 spatial_hash(ox, oy, ctx.number, salt ^ 0xBA5Eu);
 
             if (isQ) {
-                for (int p : {10, 22}) {
-                    if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                           ox + p, oy + 15, 7, downFace,
-                                           PropId::FloodLamp,
-                                           light_row("drl_fluorescent"), 0.16f,
-                                           0.0f))
-                        ++placed;
-                    if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                           ox + 15, oy + p, 7, downFace,
-                                           PropId::FloodLamp,
-                                           light_row("quartz_uv_lamp"), 0.16f,
-                                           kHalfPi))
-                        ++placed;
-                    if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                           ox + p, oy + 16, 16, downFace,
-                                           PropId::FloodLamp,
-                                           light_row("flood_lamp"), 0.16f,
-                                           0.0f))
-                        ++placed;
-                    if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                           ox + 16, oy + p, 16, downFace,
-                                           PropId::FloodLamp,
-                                           light_row("flood_lamp"), 0.16f,
-                                           kHalfPi))
-                        ++placed;
-                }
-                for (int c : {7, 25}) {
-                    if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                           ox + c, oy + 15, 10, downFace,
-                                           PropId::FloodLamp,
-                                           light_row("flood_lamp"), 0.18f,
-                                           0.0f))
-                        ++placed;
-                    if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                           ox + 15, oy + c, 10, downFace,
-                                           PropId::FloodLamp,
-                                           light_row("flood_lamp"), 0.18f,
-                                           kHalfPi))
-                        ++placed;
-                }
+                if (inf_try_hang_light(reg, world, layer, occupied, lights,
+                                       ox + 15, oy + 15, 7, downFace,
+                                       PropId::FloodLamp,
+                                       light_row("quartz_uv_lamp"), 0.16f,
+                                       kHalfPi))
+                    ++placed;
+                if (inf_try_hang_light(reg, world, layer, occupied, lights,
+                                       ox + 16, oy + 16, 16, downFace,
+                                       PropId::FloodLamp,
+                                       light_row("drl_fluorescent"), 0.16f,
+                                       0.0f))
+                    ++placed;
 
                 struct TriageProp {
                     int du, dv;
@@ -879,56 +747,15 @@ std::uint32_t inf_dress_props_and_lights(const FloorPlaceCtx& ctx,
                 }
             } else {
                 if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       ox + 16, oy + 10, 16, downFace,
+                                       ox + 16, oy + 16, 16, downFace,
                                        PropId::FloodLamp,
-                                       light_row("flood_lamp"), 0.16f,
-                                       0.0f))
-                    ++placed;
-                if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       ox + 16, oy + 22, 16, downFace,
-                                       PropId::FloodLamp,
-                                       light_row("flood_lamp"), 0.16f,
-                                       kHalfPi))
-                    ++placed;
-                if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       ox + 10, oy + 19, 10, downFace,
-                                       PropId::FloodLamp,
-                                       light_row("drl_fluorescent"), 0.18f,
-                                       0.0f))
-                    ++placed;
-                if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       ox + 15, oy + 7, 10, downFace,
-                                       PropId::FloodLamp,
-                                       light_row("flood_lamp"), 0.18f,
-                                       kHalfPi))
-                    ++placed;
-                if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       ox + 15, oy + 25, 10, downFace,
-                                       PropId::FloodLamp,
-                                       light_row("flood_lamp"), 0.18f,
-                                       kHalfPi))
-                    ++placed;
-                if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       ox + 25, oy + 16, 10, downFace,
-                                       PropId::FloodLamp,
-                                       light_row("flood_lamp"), 0.18f,
+                                       light_row("drl_fluorescent"), 0.16f,
                                        0.0f))
                     ++placed;
                 if (inf_try_hang_light(reg, world, layer, occupied, lights,
                                        ox + 20, oy + 15, 7, downFace,
                                        PropId::FloodLamp,
                                        light_row("quartz_uv_lamp"), 0.16f,
-                                       0.0f))
-                    ++placed;
-                if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       ox + 18, oy + 10, 10, downFace,
-                                       PropId::BareBulb,
-                                       light_row("duty_lantern"), 0.14f, 0.0f))
-                    ++placed;
-                if (inf_try_hang_light(reg, world, layer, occupied, lights,
-                                       ox + 22, oy + 10, 10, downFace,
-                                       PropId::BareBulb,
-                                       light_row("quartz_uv_lamp"), 0.14f,
                                        0.0f))
                     ++placed;
 

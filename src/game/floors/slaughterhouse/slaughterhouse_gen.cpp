@@ -26,12 +26,9 @@ struct SlaMats {
     CellType concrete;
     CellType dirty_concrete;
     CellType door_hermetic;
-    CellType factory_wall;
     CellType glass;
-    CellType lino;
     CellType painted_concrete;
     CellType pipe_metal;
-    CellType plaster;
     CellType rubber_floor;
     CellType rust;
     CellType terrazzo;
@@ -49,12 +46,9 @@ const SlaMats& sla_mats() {
         material_row("concrete"),
         material_row("dirty_concrete"),
         material_row("door_hermetic"),
-        material_row("factory_wall"),
         material_row("glass"),
-        material_row("lino"),
         material_row("painted_concrete"),
         material_row("pipe_metal"),
-        material_row("plaster"),
         material_row("rubber_floor"),
         material_row("rust"),
         material_row("terrazzo"),
@@ -75,7 +69,7 @@ inline constexpr int kSlaLiftHalf = 5;
 inline constexpr int kSlaTowerHalf = 4;
 
 inline constexpr std::uint64_t kSlaAllBits = ~std::uint64_t{0};
-inline constexpr std::uint64_t kSlaGrateBars = 0x5555555555555555ull;
+inline constexpr std::uint64_t kSlaGrateBars = 0xFF81A58181A581FFull;
 inline constexpr std::uint64_t kSlaWallY34 = 0x000000FFFF000000ull;
 inline constexpr std::uint64_t kSlaWallX34 = 0x1818181818181818ull;
 inline constexpr std::uint64_t kSlaEdgeY0 = 0x00000000000000FFull;
@@ -130,6 +124,7 @@ enum : std::uint8_t {
 
 struct SlaBayPlan {
     bool isButcherHall = false;
+    std::uint8_t variant = 0;
     std::uint8_t annexRole[kSlaTierCount] = {};
 };
 
@@ -179,6 +174,7 @@ void sla_build_plan(SlaPlan& p, std::uint32_t seed, int number) {
                 p.salt ^ 0x3D91F4A7u ^
                 static_cast<std::uint32_t>((by * 19 + bx * 17) * 0x85EBCA6Bu));
             bp.isButcherHall = ((bx + by) & 1) == 0;
+            bp.variant = static_cast<std::uint8_t>((h >> 4) & 3u);
             for (int t = 0; t < kSlaTierCount; ++t) {
                 const std::uint32_t rh =
                     hash_u32(h ^ (static_cast<std::uint32_t>(t) * 0x27220A95u));
@@ -290,7 +286,7 @@ bool sla_in_blood_trough(const SlaPlan& plan, int x, int y) {
         qby = (by + kLatticeDim - 1) & (kLatticeDim - 1);
     }
     if (!plan.bays[qby][qbx].isButcherHall) return false;
-    return (u == 14 && v >= 9 && v <= 12) || (u == 18 && v >= 20 && v <= 23);
+    return (u == 14 || u == 18) && (v >= 8 && v <= 24);
 }
 
 void sla_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm,
@@ -467,14 +463,22 @@ void sla_stamp_lift_airlock(MacroGrid& g, SubField<CellType>& sm, int cx,
                     } else if (d == 0 && isTopLevel) {
                         sla_stamp_thin_wall(g, sm, wx, wy, z, axis, herm);
                     } else if (isViewWin && isFloorLevel) {
-                        sla_stamp_dado_wall(g, sm, wx, wy, z, axis, turq,
-                                            wtile);
+                        const std::uint64_t pat =
+                            axis == 0 ? kSlaWallX34 : kSlaWallY34;
+                        for (int wz = 0; wz < 3; ++wz)
+                            put_bits(g, sm, wx, wy, z, wz, pat, turq);
+                        for (int wz = 3; wz < kSubDim; ++wz)
+                            put_bits(g, sm, wx, wy, z, wz, pat,
+                                     sla_mats().glass);
                     } else if (isViewWin && isMidLevel) {
                         sla_stamp_glass_wall(g, sm, wx, wy, z, axis, false,
                                              rust);
                     } else if (isViewWin && isTopLevel) {
                         sla_stamp_glass_wall(g, sm, wx, wy, z, axis, true,
                                              pipe);
+                    } else if ((d == -1 || d == 1) && !isFloorLevel) {
+                        sla_stamp_glass_wall(g, sm, wx, wy, z, axis,
+                                             isTopLevel, pipe);
                     } else if (isFloorLevel) {
                         sla_stamp_dado_wall(g, sm, wx, wy, z, axis, turq,
                                             wtile);
@@ -538,7 +542,7 @@ void sla_stamp_process_tower(MacroGrid& g, SubField<CellType>& sm, int cx,
         else if (role == kSlaRoleVetLab)
             flMat = sla_mats().terrazzo;
         else if (role == kSlaRoleShiftCanteen)
-            flMat = sla_mats().lino;
+            flMat = sla_mats().terrazzo;
         else if (role == kSlaRoleGuardPost)
             flMat = sla_mats().rubber_floor;
 
@@ -548,9 +552,9 @@ void sla_stamp_process_tower(MacroGrid& g, SubField<CellType>& sm, int cx,
         else if (role == kSlaRoleWashDecontam)
             upperSkin = turq;
         else if (role == kSlaRoleShiftCanteen)
-            upperSkin = sla_mats().plaster;
+            upperSkin = sla_mats().painted_concrete;
         else if (role == kSlaRoleGuardPost)
-            upperSkin = sla_mats().factory_wall;
+            upperSkin = sla_mats().dirty_concrete;
 
         for (int dy = -inW; dy <= inW; ++dy) {
             for (int dx = -inW; dx <= inW; ++dx) {
@@ -772,16 +776,23 @@ void sla_stamp_cold_chamber(MacroGrid& g, SubField<CellType>& sm, int ox,
 }
 
 void sla_stamp_butcher_hall_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
-                                int oy) {
+                                int oy, std::uint8_t variant) {
     for (int v = 7; v <= 25; ++v) {
         for (int u = 7; u <= 25; ++u) {
-            if ((u == 14 && v >= 9 && v <= 12) ||
-                (u == 18 && v >= 20 && v <= 23))
+            if ((u == 14 || u == 18) && (v >= 8 && v <= 24)) {
+                if (v == 10 || v == 16 || v == 22) {
+                    put_bits(g, sm, ox + u, oy + v, 2, 7, kSlaGrateBars,
+                             sla_mats().tread);
+                }
                 continue;
+            }
             const bool cross = (u >= 15 && u <= 17) || (v >= 15 && v <= 17);
+            const bool gutterRim = (u == 13 || u == 15 || u == 17 || u == 19) &&
+                                   (v >= 8 && v <= 24);
             put_bits(g, sm, ox + u, oy + v, 2, 7, kSlaAllBits,
-                     cross ? sla_mats().terrazzo
-                           : sla_mats().white_ceramic_tile);
+                     gutterRim ? sla_mats().dirty_concrete
+                               : (cross ? sla_mats().terrazzo
+                                        : sla_mats().white_ceramic_tile));
         }
     }
 
@@ -850,10 +861,15 @@ void sla_stamp_butcher_hall_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
         sla_stamp_pendant_boom(g, sm, ox + p, oy + 16, 17, 22);
         sla_stamp_pendant_boom(g, sm, ox + 16, oy + p, 17, 22);
     }
+    if ((variant & 1u) != 0u) {
+        for (int u = 13; u <= 19; ++u)
+            sla_stamp_monorail_cell(g, sm, ox + u, oy + 16, 10, 0,
+                                    (u & 1) == 0);
+    }
 }
 
 void sla_stamp_sterilization_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
-                                 int oy) {
+                                 int oy, std::uint8_t variant) {
     const CellType conc = sla_mats().concrete;
     const CellType dconc = sla_mats().dirty_concrete;
     const CellType turq = sla_mats().ceramic_tile;
@@ -1012,6 +1028,11 @@ void sla_stamp_sterilization_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
     sla_stamp_pendant_boom(g, sm, ox + 16, oy + 10, 17, 22);
     sla_stamp_pendant_boom(g, sm, ox + 16, oy + 22, 17, 22);
     sla_stamp_pendant_boom(g, sm, ox + 20, oy + 15, 7, 11);
+    if ((variant & 1u) != 0u) {
+        for (int u = 18; u <= 22; ++u)
+            sla_stamp_monorail_cell(g, sm, ox + u, oy + 13, 7, 0,
+                                    (u & 1) == 0);
+    }
 }
 
 void sla_pour_fluids(World& world, const SlaPlan& plan) {
@@ -1023,12 +1044,11 @@ void sla_pour_fluids(World& world, const SlaPlan& plan) {
         for (int bx = 0; bx < kLatticeDim; ++bx) {
             const int ox = lattice_coord(bx);
             if (plan.bays[by][bx].isButcherHall) {
-                for (int v = 9; v <= 12; ++v) {
-                    sla_pour_liquid_layers(world, ox + 14, oy + v, 2, 6, 7,
+                for (int v = 8; v <= 24; ++v) {
+                    const int hi = (v == 10 || v == 16 || v == 22) ? 6 : 7;
+                    sla_pour_liquid_layers(world, ox + 14, oy + v, 2, 5, hi,
                                            cBlood);
-                }
-                for (int v = 20; v <= 23; ++v) {
-                    sla_pour_liquid_layers(world, ox + 18, oy + v, 2, 6, 7,
+                    sla_pour_liquid_layers(world, ox + 18, oy + v, 2, 5, hi,
                                            cBlood);
                 }
             } else {
@@ -1040,6 +1060,55 @@ void sla_pour_fluids(World& world, const SlaPlan& plan) {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+void sla_paint_stains(World& world, const SlaPlan& plan) {
+    const StainRGB bloodStain = kStainBlood;
+    const StainRGB grimeStain = stain_of(sla_mats().dirty_concrete, 52);
+    std::vector<std::uint32_t> dirty;
+    dirty.reserve(64);
+
+    for (int by = 0; by < kLatticeDim; ++by) {
+        const int oy = lattice_coord(by);
+        for (int bx = 0; bx < kLatticeDim; ++bx) {
+            const int ox = lattice_coord(bx);
+            const std::uint32_t baySeed = hash_u32(
+                plan.salt ^ static_cast<std::uint32_t>(by * 31 + bx * 17));
+            if (plan.bays[by][bx].isButcherHall) {
+                for (int v = 8; v <= 24; v += 2) {
+                    const int side = ((v + static_cast<int>(baySeed)) & 2) ? 13 : 19;
+                    const int gx = (ox + side) * kSubDim + 4;
+                    const int gy = (oy + v) * kSubDim + 4;
+                    (void)stain_paint(world, gx, gy, 2 * kSubDim + 7,
+                                      bloodStain);
+                    (void)stain_paint(world, gx + 1, gy + 1, 2 * kSubDim + 7,
+                                      bloodStain);
+                }
+                const vec3 centerOrigin{
+                    (static_cast<float>(ox + 16) + 0.5f) * kCellSize,
+                    (static_cast<float>(oy + 16) + 0.5f) * kCellSize,
+                    3.2f * kCellSize};
+                (void)stain_splat(world, centerOrigin, vec3{0.0f, 0.0f, -0.6f},
+                                  4.8f, 18, bloodStain, baySeed ^ 0xB100Du,
+                                  dirty);
+                const vec3 drainOrigin{
+                    (static_cast<float>(ox + 14) + 0.5f) * kCellSize,
+                    (static_cast<float>(oy + 10) + 0.5f) * kCellSize,
+                    3.0f * kCellSize};
+                (void)stain_splat(world, drainOrigin, vec3{-0.4f, 0.0f, -0.7f},
+                                  3.6f, 12, bloodStain, baySeed ^ 0xD4A1u,
+                                  dirty);
+            } else {
+                const vec3 tankOrigin{
+                    (static_cast<float>(ox + 20) + 0.5f) * kCellSize,
+                    (static_cast<float>(oy + 11) + 0.5f) * kCellSize,
+                    3.4f * kCellSize};
+                (void)stain_splat(world, tankOrigin, vec3{0.0f, 0.2f, -0.6f},
+                                  3.6f, 10, grimeStain, baySeed ^ 0x57E4u,
+                                  dirty);
             }
         }
     }
@@ -1106,6 +1175,7 @@ void slaughterhouse_apply_rules(World& world, int number, const FloorSpec&,
     SlaPlan plan;
     sla_build_plan(plan, seed, number);
     sla_pour_fluids(world, plan);
+    sla_paint_stains(world, plan);
 }
 
 void generate_slaughterhouse_floor(World& world, int number, const FloorSpec&,
@@ -1150,9 +1220,9 @@ void generate_slaughterhouse_floor(World& world, int number, const FloorSpec&,
             const int ox = lattice_coord(bx);
             const SlaBayPlan& bp = plan.bays[by][bx];
             if (bp.isButcherHall) {
-                sla_stamp_butcher_hall_bay(g, sm, ox, oy);
+                sla_stamp_butcher_hall_bay(g, sm, ox, oy, bp.variant);
             } else {
-                sla_stamp_sterilization_bay(g, sm, ox, oy);
+                sla_stamp_sterilization_bay(g, sm, ox, oy, bp.variant);
                 sla_stamp_process_tower(g, sm, ox + 22, oy + 22, 3, false,
                                         false, false, true, bp.annexRole);
             }

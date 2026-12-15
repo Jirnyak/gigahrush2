@@ -219,11 +219,7 @@ constexpr DpFurnSpec kDpVerbFurn[] = {
     {PropId::Sink, interact_row("sink")},
     {PropId::DrinkingFountain, interact_row("drinking_fountain")},
     {PropId::ToiletPan, interact_row("toilet_pan")},
-    {PropId::BedCot, interact_row("bed_cot")},
-    {PropId::Sofa, interact_row("sofa")},
     {PropId::Bench, interact_row("bench")},
-    {PropId::KitchenStove, interact_row("kitchen_stove")},
-    {PropId::KitchenTable, interact_row("kitchen_table")},
 };
 
 
@@ -421,15 +417,11 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 sp.backFace, clPid, clIid, kNoLight);
             if (ce != entt::null) {
                 if (clPid == PropId::SupplyCrate || clPid == PropId::WoodBox) {
-                    const auto ck = decl[kVerbEat] > 0
-                        ? container_row("kitchen_cupboard")
-                        : (decl[kVerbSleep] > 0
-                               ? container_row("residential_closet")
-                               : (decl[kVerbToilet] > 0
-                                      ? container_row("plumber_closet")
-                                      : (clPid == PropId::SupplyCrate
-                                             ? container_row("workshop_cabinet")
-                                             : container_row("public_box"))));
+                    const auto ck = decl[kVerbToilet] > 0
+                        ? container_row("plumber_closet")
+                        : (clPid == PropId::SupplyCrate
+                               ? container_row("depot_tool_bay")
+                               : container_row("depot_freight_car"));
                     (void)attach_crate(reg, ce, ck, ctx.number, rh ^ 0xD20202u);
                 }
                 ++used;
@@ -599,9 +591,9 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     if (gp.pid == PropId::SupplyCrate ||
                         gp.pid == PropId::WoodBox) {
                         const auto ck = gp.pid == PropId::SupplyCrate
-                            ? (altBay ? container_row("workshop_cabinet")
+                            ? (altBay ? container_row("depot_tool_bay")
                                       : container_row("shelter_reserve"))
-                            : container_row("public_box");
+                            : container_row("depot_freight_car");
                         (void)attach_crate(
                             reg, ge, ck, ctx.number,
                             spatial_hash(gp.gx, gp.gy, 2, salt ^ 0xD20505u));
@@ -805,11 +797,11 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                             hp.pid == PropId::WoodBox) {
                             const auto ck = hp.pid == PropId::SupplyCrate
                                 ? (hp.du >= 16
-                                       ? container_row("workshop_cabinet")
+                                       ? container_row("depot_tool_bay")
                                        : container_row("technical_closet"))
                                 : (hp.dv <= 10
                                        ? container_row("contraband_stash")
-                                       : container_row("public_box"));
+                                       : container_row("depot_freight_car"));
                             (void)attach_crate(
                                 reg, he, ck, ctx.number,
                                 spatial_hash(ox + hp.du, oy + hp.dv, 2,
@@ -1003,8 +995,8 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                             const auto ck = yp.fz > 2
                                 ? container_row("shelter_reserve")
                                 : (yp.pid == PropId::SupplyCrate
-                                       ? container_row("workshop_cabinet")
-                                       : container_row("technical_closet"));
+                                       ? container_row("depot_tool_bay")
+                                       : container_row("depot_freight_car"));
                             (void)attach_crate(
                                 reg, ye, ck, ctx.number,
                                 spatial_hash(ox + yp.du, oy + yp.dv, yp.fz,

@@ -30,11 +30,11 @@ struct SubMats {
     CellType factory_wall;
     CellType fuel;
     CellType glass;
-    CellType lino;
     CellType neon_tube;
     CellType painted_concrete;
     CellType pipe_metal;
     CellType plaster;
+    CellType rubber;
     CellType rubber_floor;
     CellType rust;
     CellType tin;
@@ -53,11 +53,11 @@ const SubMats& sub_mats() {
         material_row("factory_wall"),
         material_row("fuel"),
         material_row("glass"),
-        material_row("lino"),
         material_row("neon_tube"),
         material_row("painted_concrete"),
         material_row("pipe_metal"),
         material_row("plaster"),
+        material_row("rubber"),
         material_row("rubber_floor"),
         material_row("rust"),
         material_row("tin"),
@@ -474,13 +474,13 @@ void sub_stamp_control_tower(MacroGrid& g, SubField<CellType>& sm, int cx,
         const int ceilZ = wz0 + kSubRoomH;
         const std::uint8_t role = roles[t];
 
-        CellType flMat = sub_mats().rubber_floor;
+        CellType flMat = conc;
         if (role == kSubRoleMachineShop)
             flMat = dconc;
         else if (role == kSubRoleWashSanitary)
             flMat = sub_mats().ceramic_tile;
-        else if (role == kSubRoleShiftCanteen || role == kSubRoleDutyBarracks)
-            flMat = sub_mats().lino;
+        else if (role == kSubRoleLiftDispatch || role == kSubRoleControlPost)
+            flMat = sub_mats().rubber_floor;
 
         CellType wallSkin = pconc;
         if (role == kSubRoleMachineShop)
@@ -492,6 +492,9 @@ void sub_stamp_control_tower(MacroGrid& g, SubField<CellType>& sm, int cx,
         else if (role == kSubRoleRelayBunker)
             wallSkin = sub_mats().brick;
 
+        const bool dielectricApron =
+            role == kSubRoleLiftDispatch || role == kSubRoleRelayBunker ||
+            role == kSubRoleControlPost;
         for (int dy = -inW; dy <= inW; ++dy) {
             for (int dx = -inW; dx <= inW; ++dx) {
                 if (t == 1) {
@@ -499,7 +502,11 @@ void sub_stamp_control_tower(MacroGrid& g, SubField<CellType>& sm, int cx,
                         put_bits(g, sm, cx + dx, cy + dy, fz, wz, kSubAllBits,
                                  conc);
                 }
-                put_bits(g, sm, cx + dx, cy + dy, fz, 7, kSubAllBits, flMat);
+                const bool shieldMat = dielectricApron &&
+                                       (dx == -inW || dx == inW) &&
+                                       dy >= -2 && dy <= 2;
+                put_bits(g, sm, cx + dx, cy + dy, fz, 7, kSubAllBits,
+                         shieldMat ? sub_mats().rubber : flMat);
                 put_cell(g, sm, cx + dx, cy + dy, ceilZ, conc);
             }
         }
@@ -694,13 +701,17 @@ void sub_stamp_transformer_hall_bay(MacroGrid& g, SubField<CellType>& sm,
     for (int v = 6; v <= 26; ++v) {
         for (int u = 6; u <= 26; ++u) {
             const bool onCross = (u >= 14 && u <= 18) || (v >= 14 && v <= 18);
+            const bool dielectricRim =
+                (u == 14 || u == 18 || v == 14 || v == 18) && onCross;
             const bool trench =
                 (u == 13 || u == 19) && (v >= 8 && v <= 24) &&
                 !(v >= 14 && v <= 18);
             put_bits(g, sm, ox + u, oy + v, 2, 7, kSubAllBits,
                      trench ? sub_mats().tread
-                            : (onCross ? sub_mats().rubber_floor
-                                       : sub_mats().dirty_concrete));
+                            : (dielectricRim
+                                   ? sub_mats().rubber
+                                   : (onCross ? sub_mats().rubber_floor
+                                              : sub_mats().dirty_concrete)));
         }
     }
 

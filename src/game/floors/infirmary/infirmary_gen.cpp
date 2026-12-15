@@ -408,19 +408,15 @@ void inf_stamp_lift_reception(MacroGrid& g, SubField<CellType>& sm, int cx,
             }
         }
 
-        for (int sy : {-3, 3}) {
-            for (int sx : {-3, 3}) {
-                for (int wz = 0; wz < 4; ++wz)
-                    put_bits(g, sm, cx + sx, cy + sy, wz0, wz, kInfPier6x6,
-                             turq);
-                for (int wz = 4; wz < kSubDim; ++wz)
-                    put_bits(g, sm, cx + sx, cy + sy, wz0, wz, kInfPier6x6,
-                             tile);
+        for (int sy : {-inW, inW}) {
+            for (int sx : {-inW, inW}) {
                 for (int wz = 0; wz < kSubDim; ++wz) {
-                    put_bits(g, sm, cx + sx, cy + sy, wz0 + 1, wz, kInfPier6x6,
-                             tile);
-                    put_bits(g, sm, cx + sx, cy + sy, wz0 + 2, wz, kInfPier6x6,
-                             tile);
+                    put_bits(g, sm, cx + sx, cy + sy, wz0, wz,
+                             kInfConduit2x2, turq);
+                    put_bits(g, sm, cx + sx, cy + sy, wz0 + 1, wz,
+                             kInfConduit2x2, tile);
+                    put_bits(g, sm, cx + sx, cy + sy, wz0 + 2, wz,
+                             kInfConduit2x2, tile);
                 }
             }
         }
@@ -443,7 +439,7 @@ void inf_stamp_lift_reception(MacroGrid& g, SubField<CellType>& sm, int cx,
 
             for (int d = -inW; d <= inW; ++d) {
                 const bool isGlassSpan =
-                    (d >= -4 && d <= -2) || (d >= 2 && d <= 4);
+                    (d >= -4 && d <= -1) || (d >= 1 && d <= 4);
 
                 auto stamp_side = [&](int wx, int wy, int axis) {
                     if (isCeilSlab) {
@@ -453,8 +449,12 @@ void inf_stamp_lift_reception(MacroGrid& g, SubField<CellType>& sm, int cx,
                     } else if (d == 0 && isTopLevel) {
                         inf_stamp_thin_wall(g, sm, wx, wy, z, axis, herm);
                     } else if (isGlassSpan && isFloorLevel) {
-                        inf_stamp_sill_glass_wall(g, sm, wx, wy, z, axis, turq,
-                                                  tile);
+                        const std::uint64_t pat =
+                            axis == 0 ? kInfWallX34 : kInfWallY34;
+                        put_bits(g, sm, wx, wy, z, 0, pat, turq);
+                        for (int wz = 1; wz < kSubDim; ++wz)
+                            put_bits(g, sm, wx, wy, z, wz, pat,
+                                     inf_mats().glass);
                     } else if (isGlassSpan && isMidLevel) {
                         inf_stamp_glass_wall(g, sm, wx, wy, z, axis, false,
                                              tile);

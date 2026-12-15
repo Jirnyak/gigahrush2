@@ -26,13 +26,10 @@ struct MetMats {
     CellType concrete;
     CellType dirty_concrete;
     CellType door_hermetic;
-    CellType factory_wall;
     CellType glass;
-    CellType lino;
     CellType neon_tube;
     CellType painted_concrete;
     CellType pipe_metal;
-    CellType plaster;
     CellType rubber;
     CellType rubber_floor;
     CellType rust;
@@ -52,13 +49,10 @@ const MetMats& met_mats() {
         material_row("concrete"),
         material_row("dirty_concrete"),
         material_row("door_hermetic"),
-        material_row("factory_wall"),
         material_row("glass"),
-        material_row("lino"),
         material_row("neon_tube"),
         material_row("painted_concrete"),
         material_row("pipe_metal"),
-        material_row("plaster"),
         material_row("rubber"),
         material_row("rubber_floor"),
         material_row("rust"),
@@ -81,7 +75,7 @@ inline constexpr int kMetLiftHalf = 6;
 inline constexpr int kMetTowerHalf = 4;
 
 inline constexpr std::uint64_t kMetAllBits = ~std::uint64_t{0};
-inline constexpr std::uint64_t kMetGrateBars = 0x5555555555555555ull;
+inline constexpr std::uint64_t kMetGrateBars = 0xFF81A58181A581FFull;
 inline constexpr std::uint64_t kMetWallY34 = 0x000000FFFF000000ull;
 inline constexpr std::uint64_t kMetWallX34 = 0x1818181818181818ull;
 inline constexpr std::uint64_t kMetEdgeY0 = 0x00000000000000FFull;
@@ -96,6 +90,8 @@ inline constexpr std::uint64_t kMetRailPostsY7 = 0x9900000000000000ull;
 inline constexpr std::uint64_t kMetRailPostsX0 = 0x0100000101000001ull;
 inline constexpr std::uint64_t kMetRailPostsX7 = 0x8000008080000080ull;
 inline constexpr std::uint64_t kMetTrackRailsY = 0x00FF00000000FF00ull;
+inline constexpr std::uint64_t kMetContactRailS = 0x000000000000FF00ull;
+inline constexpr std::uint64_t kMetContactRailN = 0x00FF000000000000ull;
 inline constexpr std::uint64_t kMetSleepersX = 0x6666666666666666ull;
 inline constexpr std::uint64_t kMetChandelierX = 0x000000FFFF000000ull;
 inline constexpr std::uint64_t kMetChandelierY = 0x1818181818181818ull;
@@ -261,14 +257,13 @@ void met_stamp_pylon(MacroGrid& g, SubField<CellType>& sm, int x, int y,
         if (z == 3 || z == 13) {
             put_cell(g, sm, x, y, z, terr);
         } else if (z == 7 || z == 18) {
-            for (int wz = 0; wz < 6; ++wz)
+            for (int wz = 0; wz < kSubDim; ++wz)
                 put_bits(g, sm, x, y, z, wz, kMetAllBits, ctile);
-            put_bits(g, sm, x, y, z, 6, kMetAllBits, neon);
-            put_bits(g, sm, x, y, z, 7, kMetAllBits, ctile);
         } else {
             put_cell(g, sm, x, y, z, wtile);
         }
     }
+    (void)neon;
 }
 
 void met_pour_trough_water(World& world, int x, int y, int z, int szMin,
@@ -328,7 +323,7 @@ void met_stamp_metro_vault(MacroGrid& g, SubField<CellType>& sm) {
     const CellType conc = met_mats().concrete;
     const CellType wtile = met_mats().white_ceramic_tile;
     const CellType ctile = met_mats().ceramic_tile;
-    const CellType plaster = met_mats().plaster;
+    const CellType dconc = met_mats().dirty_concrete;
 
     for (int by = 0; by < kLatticeDim; ++by) {
         const int oy = lattice_coord(by);
@@ -344,7 +339,7 @@ void met_stamp_metro_vault(MacroGrid& g, SubField<CellType>& sm) {
                     const int lowZ = isArchRib ? (archZ - 1) : archZ;
                     for (int z = lowZ; z < kMetVaultCeilZ; ++z) {
                         const CellType mat =
-                            (isArchRib && z == lowZ) ? ctile : plaster;
+                            (isArchRib && z == lowZ) ? ctile : dconc;
                         put_cell(g, sm, ox + u, oy + v, z, mat);
                     }
                 }
@@ -485,20 +480,11 @@ void met_stamp_station_platform_hall(MacroGrid& g, SubField<CellType>& sm,
         }
 
         if (t == 0) {
-            for (int d = -4; d <= 4; ++d) {
-                if (d >= -1 && d <= 1) continue;
-                met_stamp_chandelier_cell(g, sm, cx + d, cy + 3, 9, 0,
-                                          d == -3 || d == 3);
-                met_stamp_chandelier_cell(g, sm, cx + d, cy - 3, 9, 0,
-                                          d == -3 || d == 3);
+            for (int d : {-2, 2}) {
+                met_stamp_chandelier_cell(g, sm, cx + d, cy + 3, 9, 0, true);
+                met_stamp_chandelier_cell(g, sm, cx + d, cy - 3, 9, 0, true);
             }
         } else {
-            for (int d = -4; d <= 4; ++d) {
-                met_stamp_chandelier_cell(g, sm, cx + d, cy, 22, 0,
-                                          d == -4 || d == 0 || d == 4);
-                met_stamp_chandelier_cell(g, sm, cx, cy + d, 22, 1,
-                                          d == -4 || d == 4);
-            }
             met_stamp_pendant_boom(g, sm, cx + 3, cy + 3, 20, kMetVaultCeilZ);
             met_stamp_pendant_boom(g, sm, cx - 3, cy - 3, 20, kMetVaultCeilZ);
             met_stamp_pendant_boom(g, sm, cx + 3, cy - 3, 20, kMetVaultCeilZ);
@@ -531,17 +517,17 @@ void met_stamp_service_tower(MacroGrid& g, SubField<CellType>& sm, int cx,
         else if (role == kMetRoleSanitaryPost)
             flMat = ctile;
         else if (role == kMetRoleShiftBuffet || role == kMetRoleCrewDorm)
-            flMat = met_mats().lino;
+            flMat = met_mats().terrazzo;
         else if (role == kMetRoleDutyHermetic || role == kMetRoleCivilShelter)
             flMat = met_mats().rubber_floor;
 
         CellType wallSkin = wtile;
         if (role == kMetRolePumpWorkshop)
-            wallSkin = met_mats().factory_wall;
+            wallSkin = met_mats().tin;
         else if (role == kMetRoleSanitaryPost)
             wallSkin = ctile;
         else if (role == kMetRoleShiftBuffet || role == kMetRoleCrewDorm)
-            wallSkin = met_mats().plaster;
+            wallSkin = pconc;
         else if (role == kMetRoleDutyHermetic || role == kMetRoleCivilShelter)
             wallSkin = pconc;
 
@@ -657,8 +643,6 @@ void met_stamp_station_arteries(MacroGrid& g, SubField<CellType>& sm) {
                     met_stamp_rail(g, sm, x, cy + 1, wz1, kMetEdgeY7,
                                    kMetRailPostsY7);
                 }
-                met_stamp_chandelier_cell(g, sm, x, cy, 9, 0, ribSlot);
-                met_stamp_chandelier_cell(g, sm, x, cy + 1, 21, 0, ribSlot);
                 if (ribSlot) {
                     met_stamp_pendant_boom(g, sm, x, cy, 7, 12);
                     met_stamp_pendant_boom(g, sm, x, cy + 1, 18, 24);
@@ -687,8 +671,6 @@ void met_stamp_station_arteries(MacroGrid& g, SubField<CellType>& sm) {
                     met_stamp_rail(g, sm, cx + 1, y, wz1, kMetEdgeX7,
                                    kMetRailPostsX7);
                 }
-                met_stamp_chandelier_cell(g, sm, cx, y, 9, 1, ribSlot);
-                met_stamp_chandelier_cell(g, sm, cx + 1, y, 21, 1, ribSlot);
                 if (ribSlot) {
                     met_stamp_pendant_boom(g, sm, cx, y, 7, 12);
                     met_stamp_pendant_boom(g, sm, cx + 1, y, 18, 24);
@@ -700,10 +682,10 @@ void met_stamp_station_arteries(MacroGrid& g, SubField<CellType>& sm) {
 
 void met_stamp_subway_car(MacroGrid& g, SubField<CellType>& sm, int ox,
                           int oy) {
-    const CellType fwall = met_mats().factory_wall;
+    const CellType pconc = met_mats().painted_concrete;
     const CellType tin = met_mats().tin;
     const CellType glass = met_mats().glass;
-    const CellType lino = met_mats().lino;
+    const CellType rub = met_mats().rubber_floor;
     const CellType tread = met_mats().tread;
     const CellType rust = met_mats().rust;
     const CellType neon = met_mats().neon_tube;
@@ -717,18 +699,18 @@ void met_stamp_subway_car(MacroGrid& g, SubField<CellType>& sm, int ox,
             const bool sideWall = (v == 11 || v == 14);
             put_bits(g, sm, x, y, 3, 0, kMetAllBits, rust);
             put_bits(g, sm, x, y, 3, 1, kMetAllBits,
-                     (sideWall && doorSlot) ? tread : lino);
+                     (sideWall && doorSlot) ? tread : rub);
             if (endCap) {
                 const int endAxis = 0;
                 if (v == 12 || v == 13) {
-                    met_stamp_thin_wall(g, sm, x, y, 3, endAxis, fwall);
+                    met_stamp_thin_wall(g, sm, x, y, 3, endAxis, pconc);
                     met_stamp_window_wall(g, sm, x, y, 4, endAxis, tin);
                 } else {
-                    met_stamp_thin_wall(g, sm, x, y, 3, endAxis, fwall);
-                    met_stamp_thin_wall(g, sm, x, y, 4, endAxis, fwall);
+                    met_stamp_thin_wall(g, sm, x, y, 3, endAxis, pconc);
+                    met_stamp_thin_wall(g, sm, x, y, 4, endAxis, pconc);
                 }
             } else if (sideWall && !doorSlot) {
-                met_stamp_thin_wall(g, sm, x, y, 3, 1, fwall);
+                met_stamp_thin_wall(g, sm, x, y, 3, 1, pconc);
                 met_stamp_window_wall(g, sm, x, y, 4, 1, tin);
             }
             if (sideWall) {
@@ -737,7 +719,7 @@ void met_stamp_subway_car(MacroGrid& g, SubField<CellType>& sm, int ox,
             } else {
                 put_bits(g, sm, x, y, 5, 2, kMetAllBits, tin);
                 put_bits(g, sm, x, y, 5, 3, kMetAllBits, tin);
-                if (u == 14 || u == 18) {
+                if (u == 16) {
                     put_bits(g, sm, x, y, 5, 1, kMetChandelierX, neon);
                 }
             }
@@ -749,12 +731,18 @@ void met_stamp_subway_car(MacroGrid& g, SubField<CellType>& sm, int ox,
 
 void met_stamp_track_tunnel_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
                                 int oy) {
+    const CellType conc = met_mats().concrete;
+    const CellType dconc = met_mats().dirty_concrete;
+    const CellType pconc = met_mats().painted_concrete;
     const CellType terr = met_mats().terrazzo;
     const CellType wtile = met_mats().white_ceramic_tile;
     const CellType ctile = met_mats().ceramic_tile;
     const CellType pipe = met_mats().pipe_metal;
+    const CellType rubber = met_mats().rubber;
     const CellType rust = met_mats().rust;
+    const CellType tin = met_mats().tin;
     const CellType wood = met_mats().wood;
+    const CellType herm = met_mats().door_hermetic;
 
     for (int v = 7; v <= 25; ++v) {
         for (int u = 7; u <= 25; ++u) {
@@ -766,6 +754,17 @@ void met_stamp_track_tunnel_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
                     put_bits(g, sm, ox + u, oy + v, 2, 4, kMetSleepersX, wood);
                     put_bits(g, sm, ox + u, oy + v, 2, 5, kMetTrackRailsY,
                              (u & 1) == 0 ? pipe : rust);
+                }
+                if (v == 10) {
+                    put_bits(g, sm, ox + u, oy + v, 2, 4, kMetContactRailN,
+                             rubber);
+                    put_bits(g, sm, ox + u, oy + v, 2, 5, kMetContactRailN,
+                             rust);
+                } else if (v == 16) {
+                    put_bits(g, sm, ox + u, oy + v, 2, 4, kMetContactRailS,
+                             rubber);
+                    put_bits(g, sm, ox + u, oy + v, 2, 5, kMetContactRailS,
+                             rust);
                 }
             } else {
                 const bool platformEdge = (v == 9 || v == 18);
@@ -782,6 +781,50 @@ void met_stamp_track_tunnel_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
     for (int u : {9, 15, 23}) {
         met_stamp_pylon(g, sm, ox + u, oy + 8, 2, 12);
         met_stamp_pylon(g, sm, ox + u, oy + 19, 2, 12);
+    }
+
+    for (int u = 10; u <= 22; ++u) {
+        const bool isRib = (u == 10 || u == 14 || u == 18 || u == 22);
+        const CellType archMat = isRib ? conc : dconc;
+        if (isRib) {
+            for (int z = 3; z <= 6; ++z) {
+                put_cell(g, sm, ox + u, oy + 9, z, archMat);
+                put_cell(g, sm, ox + u, oy + 18, z, archMat);
+            }
+        }
+        put_cell(g, sm, ox + u, oy + 9, 7, archMat);
+        put_cell(g, sm, ox + u, oy + 18, 7, archMat);
+        put_cell(g, sm, ox + u, oy + 10, 8, archMat);
+        put_cell(g, sm, ox + u, oy + 17, 8, archMat);
+        if (u != 15 && u != 16) {
+            put_cell(g, sm, ox + u, oy + 11, 9, archMat);
+            put_cell(g, sm, ox + u, oy + 16, 9, archMat);
+            for (int v = 12; v <= 15; ++v)
+                put_cell(g, sm, ox + u, oy + v, 10, archMat);
+        }
+    }
+
+    for (int v = 10; v <= 17; ++v) {
+        for (int z = 3; z <= 8; ++z) {
+            const bool frame =
+                (v == 10 || v == 17 || z == 3 || z == 8);
+            const bool innerGate = (v >= 12 && v <= 15 && z >= 4 && z <= 6);
+            const CellType gMat =
+                innerGate ? herm : (frame ? conc : rust);
+            met_stamp_thin_wall(g, sm, ox + 25, oy + v, z, 0, gMat);
+        }
+    }
+
+    for (int u = 10; u <= 13; ++u) {
+        for (int v = 20; v <= 22; ++v) {
+            const bool wall = (u == 10 || u == 13 || v == 20 || v == 22);
+            const bool door = (v == 20 && (u == 11 || u == 12));
+            put_cell(g, sm, ox + u, oy + v, 5, tin);
+            if (!wall || door) continue;
+            const int axis = (u == 10 || u == 13) ? 0 : 1;
+            met_stamp_thin_wall(g, sm, ox + u, oy + v, 3, axis, pconc);
+            met_stamp_window_wall(g, sm, ox + u, oy + v, 4, axis, tin);
+        }
     }
 
     met_stamp_subway_car(g, sm, ox, oy);
@@ -995,6 +1038,27 @@ void met_pour_track_flooding(World& world, const MetPlan& plan) {
     }
 }
 
+void met_paint_stains(World& world, const MetPlan& plan) {
+    const StainRGB rustStain = stain_of(met_mats().rust, 70);
+    std::vector<std::uint32_t> dirty;
+    dirty.reserve(32);
+    for (int by = 0; by < kLatticeDim; ++by) {
+        const int oy = lattice_coord(by);
+        for (int bx = 0; bx < kLatticeDim; ++bx) {
+            const int ox = lattice_coord(bx);
+            if (!plan.bays[by][bx].isTrackTunnel) continue;
+            const std::uint32_t baySeed = hash_u32(
+                plan.salt ^ static_cast<std::uint32_t>(by * 23 + bx * 13));
+            const vec3 gateOrigin{
+                (static_cast<float>(ox + 25) + 0.2f) * kCellSize,
+                (static_cast<float>(oy + 13) + 0.5f) * kCellSize,
+                4.0f * kCellSize};
+            (void)stain_splat(world, gateOrigin, vec3{-0.5f, 0.0f, -0.5f},
+                              3.2f, 10, rustStain, baySeed ^ 0x4E7A0u, dirty);
+        }
+    }
+}
+
 void met_fill_declared(std::uint8_t role, std::int16_t (&decl)[kVerbCount]) {
     for (std::size_t i = 0; i < kVerbCount; ++i) decl[i] = 0;
     switch (role) {
@@ -1053,6 +1117,7 @@ void metro_apply_rules(World& world, int number, const FloorSpec&,
     MetPlan plan;
     met_build_plan(plan, seed, number);
     met_pour_track_flooding(world, plan);
+    met_paint_stains(world, plan);
 }
 
 void generate_metro_floor(World& world, int number, const FloorSpec&,

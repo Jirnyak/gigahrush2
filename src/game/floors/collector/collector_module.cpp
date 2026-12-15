@@ -217,11 +217,7 @@ constexpr CoFurnSpec kCoVerbFurn[] = {
     {PropId::Sink, interact_row("sink")},
     {PropId::DrinkingFountain, interact_row("drinking_fountain")},
     {PropId::ToiletPan, interact_row("toilet_pan")},
-    {PropId::BedCot, interact_row("bed_cot")},
-    {PropId::Sofa, interact_row("sofa")},
     {PropId::Bench, interact_row("bench")},
-    {PropId::KitchenStove, interact_row("kitchen_stove")},
-    {PropId::KitchenTable, interact_row("kitchen_table")},
 };
 
 std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
@@ -412,15 +408,11 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 sp.backFace, clPid, kNoInteract, kNoLight);
             if (ce != entt::null) {
                 if (clPid == PropId::SupplyCrate || clPid == PropId::WoodBox) {
-                    const auto ck = decl[kVerbEat] > 0
-                        ? container_row("kitchen_cupboard")
-                        : (decl[kVerbSleep] > 0
-                               ? container_row("residential_closet")
-                               : (decl[kVerbToilet] > 0
-                                      ? container_row("plumber_closet")
-                                      : (clPid == PropId::SupplyCrate
-                                             ? container_row("technical_closet")
-                                             : container_row("room_stash"))));
+                    const auto ck = decl[kVerbToilet] > 0
+                        ? container_row("plumber_closet")
+                        : (clPid == PropId::SupplyCrate
+                               ? container_row("technical_closet")
+                               : container_row("room_stash"));
                     (void)attach_crate(reg, ce, ck, ctx.number, rh ^ 0xC30202u);
                 }
                 ++used;

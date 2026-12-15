@@ -215,14 +215,10 @@ struct BoFurnSpec {
 };
 
 constexpr BoFurnSpec kBoVerbFurn[] = {
-    {PropId::BedCot, interact_row("bed_cot")},
-    {PropId::Sofa, interact_row("sofa")},
     {PropId::Bench, interact_row("bench")},
     {PropId::ToiletPan, interact_row("toilet_pan")},
-    {PropId::KitchenStove, interact_row("kitchen_stove")},
     {PropId::Sink, interact_row("sink")},
     {PropId::DrinkingFountain, interact_row("drinking_fountain")},
-    {PropId::KitchenTable, interact_row("kitchen_table")},
 };
 
 
@@ -397,7 +393,7 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             }
         }
 
-        if (used < nSpots) {
+        if (!isLiftRing && used < nSpots) {
             const StandSpot& sp = spots[used];
             PropId clPid = PropId::SupplyCrate;
             switch ((rh >> 3) % 7u) {
@@ -414,15 +410,13 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 sp.backFace, clPid, kNoInteract, kNoLight);
             if (ce != entt::null) {
                 if (clPid == PropId::SupplyCrate || clPid == PropId::WoodBox) {
-                    const auto ck = decl[kVerbEat] > 0
-                        ? container_row("kitchen_cupboard")
-                        : (decl[kVerbSleep] > 0
-                               ? container_row("tenant_pantry")
-                               : (decl[kVerbToilet] > 0
-                                      ? container_row("plumber_closet")
-                                      : (clPid == PropId::SupplyCrate
-                                             ? container_row("boiler_box")
-                                             : container_row("room_stash"))));
+                    const auto ck = decl[kVerbToilet] > 0
+                        ? container_row("plumber_closet")
+                        : (decl[kVerbStore] >= 16
+                               ? container_row("workshop_cabinet")
+                               : (clPid == PropId::SupplyCrate
+                                      ? container_row("boiler_box")
+                                      : container_row("room_stash")));
                     (void)attach_crate(reg, ce, ck, ctx.number, rh ^ 0xB00202u);
                 }
                 ++used;

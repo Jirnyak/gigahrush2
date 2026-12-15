@@ -293,26 +293,28 @@ std::uint32_t baz_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 const int fz = wz - 1;
                 const int lightSupZ = t == 0 ? 7 : 15;
 
-                if (baz_try_hang_light(reg, world, layer, occupied, cx + 3, cy,
-                                       lightSupZ, downFace, PropId::FloodLamp,
-                                       light_row("sodium_depot_lamp"), 0.16f,
-                                       0.0f))
-                    ++placed;
-                if (baz_try_hang_light(reg, world, layer, occupied, cx - 3, cy,
-                                       lightSupZ, downFace, PropId::FloodLamp,
-                                       light_row("sodium_depot_lamp"), 0.16f,
-                                       0.0f))
-                    ++placed;
-                if (baz_try_hang_light(reg, world, layer, occupied, cx, cy + 3,
-                                       lightSupZ, downFace, PropId::FloodLamp,
-                                       light_row("drl_fluorescent"), 0.16f,
-                                       kHalfPi))
-                    ++placed;
-                if (baz_try_hang_light(reg, world, layer, occupied, cx, cy - 3,
-                                       lightSupZ, downFace, PropId::FloodLamp,
-                                       light_row("drl_fluorescent"), 0.16f,
-                                       kHalfPi))
-                    ++placed;
+                if (t == 0) {
+                    if (baz_try_hang_light(reg, world, layer, occupied, cx + 3,
+                                           cy, 7, downFace, PropId::FloodLamp,
+                                           light_row("sodium_depot_lamp"), 0.16f,
+                                           0.0f))
+                        ++placed;
+                    if (baz_try_hang_light(reg, world, layer, occupied, cx - 3,
+                                           cy, 7, downFace, PropId::BareBulb,
+                                           light_row("duty_lantern"), 0.14f,
+                                           0.0f))
+                        ++placed;
+                    if (baz_try_hang_light(reg, world, layer, occupied, cx,
+                                           cy + 3, 7, downFace, PropId::BareBulb,
+                                           light_row("bare_bulb"), 0.14f,
+                                           0.0f))
+                        ++placed;
+                    if (baz_try_hang_light(reg, world, layer, occupied, cx,
+                                           cy - 3, 7, downFace, PropId::BareBulb,
+                                           light_row("emergency_red_plafon"),
+                                           0.14f, 0.0f))
+                        ++placed;
+                }
                 if (baz_try_hang_light(reg, world, layer, occupied, cx + 4,
                                        cy + 4, lightSupZ, downFace,
                                        PropId::BareBulb, light_row("bare_bulb"),
@@ -320,16 +322,6 @@ std::uint32_t baz_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     ++placed;
                 if (baz_try_hang_light(reg, world, layer, occupied, cx - 4,
                                        cy - 4, lightSupZ, downFace,
-                                       PropId::BareBulb, light_row("bare_bulb"),
-                                       0.14f, 0.0f))
-                    ++placed;
-                if (baz_try_hang_light(reg, world, layer, occupied, cx + 4,
-                                       cy - 4, lightSupZ, downFace,
-                                       PropId::BareBulb, light_row("bare_bulb"),
-                                       0.14f, 0.0f))
-                    ++placed;
-                if (baz_try_hang_light(reg, world, layer, occupied, cx - 4,
-                                       cy + 4, lightSupZ, downFace,
                                        PropId::BareBulb, light_row("bare_bulb"),
                                        0.14f, 0.0f))
                     ++placed;
@@ -340,14 +332,14 @@ std::uint32_t baz_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     std::size_t idx;
                 };
                 const PierFix pfix[8] = {
-                    {cx + 3, cy + 3, cx + 2, cy + 3, anchor_face_pack(0, -1), 0u},
-                    {cx - 3, cy + 3, cx - 2, cy + 3, anchor_face_pack(0, +1), 0u},
-                    {cx + 3, cy - 3, cx + 2, cy - 3, anchor_face_pack(0, -1), 1u},
-                    {cx - 3, cy - 3, cx - 2, cy - 3, anchor_face_pack(0, +1), 2u},
-                    {cx + 3, cy + 3, cx + 3, cy + 2, anchor_face_pack(1, -1), 0u},
-                    {cx - 3, cy - 3, cx - 3, cy - 2, anchor_face_pack(1, +1), 1u},
-                    {cx + 3, cy - 3, cx + 3, cy - 2, anchor_face_pack(1, +1), 3u},
-                    {cx - 3, cy + 3, cx - 3, cy + 2, anchor_face_pack(1, -1), 0u},
+                    {cx + 6, cy + 4, cx + 5, cy + 4, anchor_face_pack(0, -1), 0u},
+                    {cx - 6, cy + 4, cx - 5, cy + 4, anchor_face_pack(0, +1), 0u},
+                    {cx + 6, cy - 4, cx + 5, cy - 4, anchor_face_pack(0, -1), 4u},
+                    {cx - 6, cy - 4, cx - 5, cy - 4, anchor_face_pack(0, +1), 2u},
+                    {cx + 4, cy + 6, cx + 4, cy + 5, anchor_face_pack(1, -1), 0u},
+                    {cx - 4, cy - 6, cx - 4, cy - 5, anchor_face_pack(1, +1), 1u},
+                    {cx + 4, cy - 6, cx + 4, cy - 5, anchor_face_pack(1, +1), 3u},
+                    {cx - 4, cy + 6, cx - 4, cy + 5, anchor_face_pack(1, -1), 4u},
                 };
                 for (std::size_t fi = 0u; fi < 8u; ++fi) {
                     const PierFix& pf = pfix[fi];
@@ -379,16 +371,16 @@ std::uint32_t baz_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     BazCratePreset crate;
                 };
                 const PassageProp pprops[12] = {
-                    { 4,  3, anchor_face_pack(0, +1), PropId::Terminal,
+                    { 5,  3, anchor_face_pack(0, -1), PropId::Terminal,
                      interact_row("cash_desk"), light_row("terminal"),
                      kBazCrateNone},
-                    {-4, -3, anchor_face_pack(0, -1), PropId::Terminal,
+                    {-5, -3, anchor_face_pack(0, +1), PropId::Terminal,
                      interact_row("terminal"), light_row("terminal"),
                      kBazCrateNone},
-                    { 3, -4, anchor_face_pack(1, -1), PropId::KitchenTable,
-                     interact_row("kitchen_table"), kNoLight, kBazCrateNone},
-                    {-3,  4, anchor_face_pack(1, +1), PropId::KitchenTable,
-                     interact_row("kitchen_table"), kNoLight, kBazCrateNone},
+                    { 3, -5, anchor_face_pack(1, +1), PropId::Workbench,
+                     interact_row("workbench"), kNoLight, kBazCrateNone},
+                    {-3,  5, anchor_face_pack(1, -1), PropId::CableDrum,
+                     kNoInteract, kNoLight, kBazCrateTechCloset},
                     { 5,  4, anchor_face_pack(0, -1), PropId::SupplyCrate,
                      kNoInteract, kNoLight, kBazCrateContraband},
                     {-5, -4, anchor_face_pack(0, +1), PropId::WoodBox,
@@ -396,8 +388,8 @@ std::uint32_t baz_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     { 5, -2, anchor_face_pack(0, -1), PropId::DrinkingFountain,
                      interact_row("drinking_fountain"), kNoLight,
                      kBazCrateNone},
-                    {-5,  2, anchor_face_pack(0, +1), PropId::KitchenTable,
-                     interact_row("kitchen_table"), kNoLight, kBazCrateNone},
+                    {-5,  2, anchor_face_pack(0, +1), PropId::Bench,
+                     interact_row("bench"), kNoLight, kBazCrateNone},
                     { 2,  5, anchor_face_pack(1, -1), PropId::Bench,
                      interact_row("bench"), kNoLight, kBazCrateNone},
                     {-2, -5, anchor_face_pack(1, +1), PropId::Bench,
@@ -405,7 +397,7 @@ std::uint32_t baz_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     { 4, -5, anchor_face_pack(1, +1), PropId::SupplyCrate,
                      kNoInteract, kNoLight, kBazCratePublicBox},
                     {-4,  5, anchor_face_pack(1, -1), PropId::WoodBox,
-                     kNoInteract, kNoLight, kBazCrateKitchenCupboard},
+                     kNoInteract, kNoLight, kBazCrateShelterReserve},
                 };
                 for (std::size_t pi = 0u; pi < 12u; ++pi) {
                     const PassageProp& pp = pprops[pi];
@@ -443,33 +435,18 @@ std::uint32_t baz_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             : (b0.sx <= 3u ? light_row("bare_bulb")
                            : (decl[kVerbSleep] > 0
                                   ? light_row("flat_bulb")
-                                  : light_row("sodium_depot_lamp")));
-        const PropId mainPid =
-            (b0.sx <= 3u || decl[kVerbSleep] > 0) ? PropId::BareBulb
-                                                  : PropId::FloodLamp;
-        if (baz_try_hang_light(reg, world, layer, occupied, mx, my, ceilZ,
-                               downFace, mainPid, mainLid, 0.14f,
-                               static_cast<float>(rh & 1u) * kHalfPi))
-            ++placed;
-
-        if (b0.sx >= 5u && b0.sy >= 5u) {
-            const LightId auxLid = herm ? light_row("duty_lantern")
-                                        : light_row("drl_fluorescent");
-            if (baz_try_hang_light(reg, world, layer, occupied,
-                                   static_cast<int>(b0.x) + 1,
-                                   static_cast<int>(b0.y) + 1, ceilZ, downFace,
-                                   herm ? PropId::BareBulb : PropId::FloodLamp,
-                                   auxLid, 0.14f, 0.0f))
+                                  : light_row("duty_lantern")));
+        const PropId mainPid = PropId::BareBulb;
+        if (!baz_try_hang_light(reg, world, layer, occupied, mx, my, ceilZ,
+                                downFace, mainPid, mainLid, 0.14f,
+                                static_cast<float>(rh & 1u) * kHalfPi)) {
+            if (baz_try_hang_light(reg, world, layer, occupied, mx, my,
+                                   ceilZ + 1, downFace, mainPid, mainLid,
+                                   0.14f,
+                                   static_cast<float>(rh & 1u) * kHalfPi))
                 ++placed;
-            if (b0.sx >= 7u && b0.sy >= 7u) {
-                if (baz_try_hang_light(
-                        reg, world, layer, occupied,
-                        static_cast<int>(b0.x) + static_cast<int>(b0.sx) - 2,
-                        static_cast<int>(b0.y) + static_cast<int>(b0.sy) - 2,
-                        ceilZ, downFace, PropId::BareBulb,
-                        light_row("bare_bulb"), 0.14f, kHalfPi))
-                    ++placed;
-            }
+        } else {
+            ++placed;
         }
 
         StandSpot spots[kMaxStandSpots];
@@ -556,7 +533,8 @@ std::uint32_t baz_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             const std::uint32_t wci = baz_ci(ax, ay, az);
             if (!baz_bit_get(occupied, wci) &&
                 !baz_cell_near_doorway(grid, ax, ay, az)) {
-                const std::size_t fIdx = (rh >> 5) % 5u;
+                const std::size_t fIdx =
+                    decl[kVerbSleep] > 0 ? 4u : ((rh >> 5) % 5u);
                 const BazWallFixtureSpec& wf = kBazWallFixtures[fIdx];
                 const Entity we = baz_place_wall_fixture(
                     reg, world, layer, wx, wy, az, sp.backFace, wf.pid,
@@ -578,66 +556,44 @@ std::uint32_t baz_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         for (int nx = 0; nx < kLatticeDim; ++nx) {
             const int cx = lattice_coord(nx);
             const int hw = baz_mod_tower_half(nx, ny);
-            for (int t = 0; t < kBazModTierCount; ++t) {
-                const int wz = kBazModTierWalkZ[t];
-                const int lampZ = wz + 2;
-                const LightId extLid = t == 0
-                    ? light_row("sodium_depot_lamp")
-                    : light_row("drl_fluorescent");
-
+            if (!baz_mod_is_lift(nx, ny) && ((nx + ny) & 1) == 0) {
                 if (baz_try_hang_light(reg, world, layer, occupied, cx + hw,
-                                       cy + 1, lampZ, anchor_face_pack(0, +1),
-                                       PropId::FloodLamp, extLid, 0.18f, 0.0f))
-                    ++placed;
-                if (baz_try_hang_light(reg, world, layer, occupied, cx - hw,
-                                       cy - 1, lampZ, anchor_face_pack(0, -1),
-                                       PropId::FloodLamp, extLid, 0.18f, 0.0f))
-                    ++placed;
-                if (baz_try_hang_light(reg, world, layer, occupied, cx + 1,
-                                       cy + hw, lampZ, anchor_face_pack(1, +1),
-                                       PropId::FloodLamp, extLid, 0.18f, 0.0f))
-                    ++placed;
-                if (baz_try_hang_light(reg, world, layer, occupied, cx - 1,
-                                       cy - hw, lampZ, anchor_face_pack(1, -1),
-                                       PropId::FloodLamp, extLid, 0.18f, 0.0f))
+                                       cy + 1, 5, anchor_face_pack(0, +1),
+                                       PropId::BareBulb,
+                                       light_row("duty_lantern"), 0.18f, 0.0f))
                     ++placed;
             }
 
-            const int u0 = hw + 1;
-            const int u1 = kLatticeSpacing -
-                           baz_mod_tower_half((nx + 1) & (kLatticeDim - 1), ny) -
-                           1;
-            for (int u : {10, 16, 22}) {
-                if (u < u0 || u > u1) continue;
-                if (baz_try_hang_light(reg, world, layer, occupied, cx + u, cy,
-                                       7, downFace, PropId::FloodLamp,
-                                       u == 16 ? light_row("drl_fluorescent")
-                                               : light_row("sodium_depot_lamp"),
-                                       0.16f, 0.0f))
-                    ++placed;
-                if (baz_try_hang_light(reg, world, layer, occupied, cx + u,
-                                       cy + 1, 17, downFace, PropId::FloodLamp,
-                                       light_row("sodium_depot_lamp"), 0.16f,
-                                       kHalfPi))
-                    ++placed;
-            }
-            const int v0 = hw + 1;
-            const int v1 = kLatticeSpacing -
-                           baz_mod_tower_half(nx, (ny + 1) & (kLatticeDim - 1)) -
-                           1;
-            for (int v : {10, 16, 22}) {
-                if (v < v0 || v > v1) continue;
-                if (baz_try_hang_light(reg, world, layer, occupied, cx, cy + v,
-                                       7, downFace, PropId::FloodLamp,
-                                       v == 16 ? light_row("drl_fluorescent")
-                                               : light_row("sodium_depot_lamp"),
-                                       0.16f, kHalfPi))
-                    ++placed;
-                if (baz_try_hang_light(reg, world, layer, occupied, cx + 1,
-                                       cy + v, 17, downFace, PropId::FloodLamp,
-                                       light_row("sodium_depot_lamp"), 0.16f,
-                                       0.0f))
-                    ++placed;
+            if (((nx + ny) & 1) == 0) {
+                const int u0 = hw + 1;
+                const int u1 =
+                    kLatticeSpacing -
+                    baz_mod_tower_half((nx + 1) & (kLatticeDim - 1), ny) - 1;
+                if (10 >= u0 && 10 <= u1) {
+                    if (baz_try_hang_light(reg, world, layer, occupied, cx + 10,
+                                           cy, 7, downFace, PropId::BareBulb,
+                                           light_row("duty_lantern"), 0.16f,
+                                           0.0f))
+                        ++placed;
+                }
+                if (16 >= u0 && 16 <= u1) {
+                    if (baz_try_hang_light(reg, world, layer, occupied, cx + 16,
+                                           cy, 7, downFace, PropId::BareBulb,
+                                           light_row("bare_bulb"), 0.16f, 0.0f))
+                        ++placed;
+                }
+                const int v0 = hw + 1;
+                const int v1 =
+                    kLatticeSpacing -
+                    baz_mod_tower_half(nx, (ny + 1) & (kLatticeDim - 1)) - 1;
+                if (16 >= v0 && 16 <= v1) {
+                    if (baz_try_hang_light(reg, world, layer, occupied, cx + 1,
+                                           cy + 16, 17, downFace,
+                                           PropId::FloodLamp,
+                                           light_row("sodium_depot_lamp"),
+                                           0.16f, 0.0f))
+                        ++placed;
+                }
             }
         }
     }
@@ -651,32 +607,32 @@ std::uint32_t baz_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 spatial_hash(ox, oy, ctx.number, salt ^ 0xBA5Eu);
 
             if (isStalls) {
-                for (int p : {10, 22}) {
-                    if (baz_try_hang_light(reg, world, layer, occupied, ox + p,
-                                           oy + 15, 7, downFace,
-                                           PropId::FloodLamp,
-                                           light_row("sodium_depot_lamp"),
-                                           0.16f, 0.0f))
-                        ++placed;
-                    if (baz_try_hang_light(reg, world, layer, occupied, ox + 15,
-                                           oy + p, 7, downFace,
-                                           PropId::BareBulb,
-                                           light_row("bare_bulb"), 0.16f,
-                                           kHalfPi))
-                        ++placed;
-                    if (baz_try_hang_light(reg, world, layer, occupied, ox + p,
-                                           oy + 16, 17, downFace,
-                                           PropId::FloodLamp,
-                                           light_row("drl_fluorescent"), 0.16f,
-                                           0.0f))
-                        ++placed;
-                    if (baz_try_hang_light(reg, world, layer, occupied, ox + 16,
-                                           oy + p, 17, downFace,
-                                           PropId::FloodLamp,
-                                           light_row("sodium_depot_lamp"),
-                                           0.16f, kHalfPi))
-                        ++placed;
-                }
+                if (baz_try_hang_light(reg, world, layer, occupied, ox + 15,
+                                       oy + 10, 5, downFace, PropId::BareBulb,
+                                       light_row("bare_bulb"), 0.14f, 0.0f) ||
+                    baz_try_hang_light(reg, world, layer, occupied, ox + 15,
+                                       oy + 10, 6, downFace, PropId::BareBulb,
+                                       light_row("bare_bulb"), 0.14f, 0.0f))
+                    ++placed;
+                if (baz_try_hang_light(reg, world, layer, occupied, ox + 16,
+                                       oy + 19, 6, downFace, PropId::BareBulb,
+                                       light_row("bare_bulb"), 0.14f, 0.0f) ||
+                    baz_try_hang_light(reg, world, layer, occupied, ox + 16,
+                                       oy + 19, 7, downFace, PropId::BareBulb,
+                                       light_row("bare_bulb"), 0.14f, 0.0f))
+                    ++placed;
+                if (baz_try_hang_light(reg, world, layer, occupied, ox + 11,
+                                       oy + 15, 6, downFace, PropId::BareBulb,
+                                       light_row("bare_bulb"), 0.14f, 0.0f) ||
+                    baz_try_hang_light(reg, world, layer, occupied, ox + 11,
+                                       oy + 15, 7, downFace, PropId::BareBulb,
+                                       light_row("bare_bulb"), 0.14f, 0.0f))
+                    ++placed;
+                if (baz_try_hang_light(reg, world, layer, occupied, ox + 16,
+                                       oy + 16, 17, downFace, PropId::FloodLamp,
+                                       light_row("sodium_depot_lamp"), 0.16f,
+                                       0.0f))
+                    ++placed;
 
                 struct MarketProp {
                     int du, dv;
@@ -721,15 +677,9 @@ std::uint32_t baz_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                        light_row("sodium_depot_lamp"), 0.16f,
                                        0.0f))
                     ++placed;
-                if (baz_try_hang_light(reg, world, layer, occupied, ox + 16,
-                                       oy + 22, 17, downFace, PropId::FloodLamp,
-                                       light_row("drl_fluorescent"), 0.16f,
-                                       kHalfPi))
-                    ++placed;
                 if (baz_try_hang_light(reg, world, layer, occupied, ox + 20,
-                                       oy + 15, 7, downFace, PropId::FloodLamp,
-                                       light_row("sodium_depot_lamp"), 0.16f,
-                                       0.0f))
+                                       oy + 15, 7, downFace, PropId::BareBulb,
+                                       light_row("bare_bulb"), 0.16f, 0.0f))
                     ++placed;
 
                 struct YardProp {

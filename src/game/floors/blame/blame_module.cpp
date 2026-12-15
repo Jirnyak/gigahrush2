@@ -836,10 +836,6 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         const std::uint32_t rh =
             hash_u32(salt ^ (static_cast<std::uint32_t>(id) * 0x85EBCA6Bu));
         const int band = (cz - kBlameGroundCoord) / 8;
-        const LightId mainLid = band == 0
-            ? light_row("flood_lamp")
-            : ((band & 1) == 0 ? light_row("drl_fluorescent")
-                               : light_row("sodium_depot_lamp"));
         const float yaw = static_cast<float>(rh & 3u) * kHalfPi;
 
         auto hang_lobby_ceil = [&](int lx, int ly, PropId pid, LightId lid,
@@ -860,36 +856,23 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             return false;
         };
 
-        std::uint32_t lobbyLights = 0u;
-        if (hang_lobby_ceil(cx + 2, cy - 2, PropId::FloodLamp, mainLid, yaw, true))
-            ++lobbyLights;
-        if (hang_lobby_ceil(cx, cy - 2, PropId::FloodLamp,
-                            (band & 1) == 0 ? light_row("drl_fluorescent")
-                                            : light_row("quartz_uv_lamp"),
-                            yaw + kHalfPi, true))
-            ++lobbyLights;
-        if (hang_lobby_ceil(cx + 2, cy, PropId::BareBulb,
-                            band == 0 ? light_row("duty_lantern")
-                                      : light_row("bunker_cage_lamp"),
-                            0.0f, true))
-            ++lobbyLights;
-        if ((band == 0 || (band & 1) == 0) &&
+        if (band == 0) {
+            hang_lobby_ceil(cx + 2, cy - 2, PropId::FloodLamp,
+                            light_row("drl_fluorescent"), yaw, true);
+            hang_lobby_ceil(cx - 2, cy + 2, PropId::FloodLamp,
+                            light_row("sodium_depot_lamp"), yaw, false);
+            hang_lobby_ceil(cx - 2, cy - 2, PropId::FloodLamp,
+                            light_row("drl_fluorescent"), yaw + kHalfPi, true);
             hang_lobby_ceil(cx + 2, cy + 1, PropId::BareBulb,
-                            light_row("emergency_red_plafon"), 0.0f, false))
-            ++lobbyLights;
-        if (hang_lobby_ceil(cx - 2, cy + 2, PropId::FloodLamp,
-                            (band & 1) == 0 ? light_row("drl_fluorescent")
-                                            : light_row("flood_lamp"),
-                            yaw, false))
-            ++lobbyLights;
-        if (lobbyLights < 3u &&
-            hang_lobby_ceil(cx + 1, cy - 3, PropId::BareBulb,
-                            light_row("duty_lantern"), 0.0f, false))
-            ++lobbyLights;
-        if (lobbyLights < 3u &&
-            hang_lobby_ceil(cx - 1, cy - 2, PropId::BareBulb,
-                            light_row("bunker_cage_lamp"), 0.0f, true))
-            ++lobbyLights;
+                            light_row("emergency_red_plafon"), 0.0f, false);
+        } else {
+            hang_lobby_ceil(cx + 2, cy - 2, PropId::BareBulb,
+                            light_row("bunker_cage_lamp"), yaw, true);
+            if ((band & 1) == 0) {
+                hang_lobby_ceil(cx + 2, cy + 1, PropId::BareBulb,
+                                light_row("emergency_red_plafon"), 0.0f, false);
+            }
+        }
 
         struct WallLamp {
             int wx, wy, ax, ay;
@@ -910,7 +893,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             {cx + 1, cy + 1, cx + 2, cy + 1, anchor_face_pack(0, +1), light_row("bunker_cage_lamp")},
             {cx - 1, cy - 1, cx - 2, cy - 1, anchor_face_pack(0, -1), light_row("quartz_uv_lamp")},
         };
-        const std::uint32_t wallLampTarget = band == 0 ? 3u : 2u;
+        const std::uint32_t wallLampTarget = band == 0 ? 2u : 0u;
         std::uint32_t wallLampsPlaced = 0u;
         for (std::size_t wi = 0u; wi < 12u && wallLampsPlaced < wallLampTarget; ++wi) {
             const WallLamp& wl = wallLamps[(wi + (rh >> 2)) % 12u];
@@ -952,62 +935,36 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                             lightBins[bl_bin4_idx(dx, dy, cz + 1)] = 1u;
                             ++placed;
                         }
+                        if (!grid.mask(px, py, cz + 1).empty() &&
+                            bl_try_hang_light(reg, world, layer, occupied, px, py,
+                                              cz + 1, outFace, PropId::FloodLamp,
+                                              light_row("flood_lamp"), 0.20f,
+                                              0.0f)) {
+                            lightBins[bl_bin4_idx(dx, dy, cz)] = 1u;
+                            ++placed;
+                        }
                         break;
                     }
-                    if ((d & 3) != 0) continue;
-                    const LightId dlid = (d & 4) == 0
-                        ? light_row("drl_fluorescent")
-                        : ((di & 1) == 0 ? light_row("bunker_cage_lamp")
-                                         : light_row("quartz_uv_lamp"));
-                    if (bl_try_hang_light(reg, world, layer, occupied, dx, dy,
-                                          cz + 2, downFace, PropId::FloodLamp,
-                                          dlid, 0.16f, 0.0f) ||
+                    if (d == 6) {
                         bl_try_hang_light(reg, world, layer, occupied, dx, dy,
-                                          cz + 3, downFace, PropId::FloodLamp,
-                                          dlid, 0.20f, 0.0f)) {
-                        lightBins[bl_bin4_idx(dx, dy, cz + 1)] = 1u;
-                        ++placed;
+                                          cz + 2, downFace, PropId::FloodLamp,
+                                          light_row("drl_fluorescent"), 0.16f, 0.0f);
                     }
                 }
             }
         } else if ((band & 1) == 0) {
-            for (int ux : {-1, 1}) {
-                const int px = wrap_macro(cx + ux * 3);
-                const int cxOut = wrap_macro(cx + ux * 4);
-                if (!grid.mask(px, cy, cz).empty() ||
-                    !grid.mask(px, cy, cz + 1).empty() ||
-                    grid.mask(cxOut, cy, floorCz).empty())
-                    continue;
-                const std::uint8_t outFace = anchor_face_pack(0, ux);
+            const int px = wrap_macro(cx + 3);
+            const int cxOut = wrap_macro(cx + 4);
+            if (grid.mask(px, cy, cz).empty() &&
+                grid.mask(px, cy, cz + 1).empty() &&
+                !grid.mask(cxOut, cy, floorCz).empty()) {
+                const std::uint8_t outFace = anchor_face_pack(0, 1);
                 if (bl_try_hang_light(reg, world, layer, occupied, px, cy,
                                       cz + 2, outFace, PropId::FloodLamp,
                                       light_row("sodium_depot_lamp"), 0.22f, 0.0f)) {
                     lightBins[bl_bin4_idx(cxOut, cy, cz + 1)] = 1u;
                     ++placed;
                 }
-            }
-        }
-
-        static constexpr int kPortalLights[4][4] = {
-            { 3,  2,  0, +1},
-            {-3,  2,  0, -1},
-            {-2,  3,  1, +1},
-            {-2, -3,  1, -1},
-        };
-        for (int pi = 0; pi < 4; ++pi) {
-            const int px = wrap_macro(cx + kPortalLights[pi][0]);
-            const int py = wrap_macro(cy + kPortalLights[pi][1]);
-            if (!grid.mask(px, py, cz).empty() ||
-                !grid.mask(px, py, cz + 1).empty())
-                continue;
-            const LightId plid = (pi & 1) == 0
-                ? light_row("drl_fluorescent")
-                : light_row("duty_lantern");
-            if (bl_try_hang_light(reg, world, layer, occupied, px, py,
-                                  cz + 3, downFace, PropId::FloodLamp, plid,
-                                  0.20f, 0.0f)) {
-                lightBins[bl_bin4_idx(px, py, cz + 1)] = 1u;
-                ++placed;
             }
         }
 
@@ -1119,18 +1076,18 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                         lid = kNoLight;
                         break;
                     case 7u:
-                        pid = PropId::KitchenStove;
-                        iid = interact_row("kitchen_stove");
+                        pid = PropId::Workbench;
+                        iid = interact_row("workbench");
                         lid = kNoLight;
                         break;
                     case 8u:
-                        pid = PropId::BedCot;
-                        iid = interact_row("bed_cot");
+                        pid = PropId::Lathe;
+                        iid = interact_row("lathe");
                         lid = kNoLight;
                         break;
                     case 9u:
-                        pid = PropId::Sofa;
-                        iid = interact_row("sofa");
+                        pid = PropId::LabBench;
+                        iid = interact_row("lab_bench");
                         lid = kNoLight;
                         break;
                     default:
@@ -1198,22 +1155,20 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 prevSolidWall = hasWall;
 
                 if (!hasFloor || !airHere) continue;
-                const bool cadence = (x % 8) == 0;
+                const bool cadence = (x % 24) == 8;
                 if (!cadence && !portalMouth) continue;
 
                 const std::uint32_t ah =
                     spatial_hash(x, ay, walkZ, salt ^ 0xA47E41u);
+                const bool wantArtLight = portalMouth || ((ah & 1u) == 0u);
                 bool litHere = false;
-                if (grid.mask(x, ay, walkZ + 1).empty() &&
+                if (wantArtLight && grid.mask(x, ay, walkZ + 1).empty() &&
                     grid.mask(x, ay, walkZ + 2).empty() &&
                     surface_face_at(grid, x, ay, ceilZ, downFace).columns >= 32) {
                     const LightId lid = portalMouth
-                        ? ((ah & 1u) == 0u ? light_row("flood_lamp")
-                                           : light_row("quartz_uv_lamp"))
-                        : ((ah & 3u) == 0u
-                               ? light_row("drl_fluorescent")
-                               : ((ah & 3u) == 1u ? light_row("bunker_cage_lamp")
-                                                  : light_row("sodium_depot_lamp")));
+                        ? light_row("sodium_depot_lamp")
+                        : ((ah & 2u) == 0u ? light_row("bunker_cage_lamp")
+                                           : light_row("drl_fluorescent"));
                     litHere = bl_try_hang_light(reg, world, layer, occupied, x, ay,
                                                 ceilZ, downFace, PropId::FloodLamp,
                                                 lid, 0.20f, 0.0f);
@@ -1222,17 +1177,13 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                         ++placed;
                     }
                 }
-                if (!litHere && hasWall) {
+                if (wantArtLight && !litHere && hasWall && portalMouth) {
                     const int wy = wallLo ? ay - 1 : ay + 1;
                     const std::uint8_t wface =
                         anchor_face_pack(1, wallLo ? +1 : -1);
-                    const PropId pid =
-                        portalMouth ? PropId::FloodLamp : PropId::BareBulb;
-                    const LightId lid = portalMouth
-                        ? light_row("sodium_depot_lamp")
-                        : light_row("duty_lantern");
                     if (bl_try_hang_light(reg, world, layer, occupied, x, wy,
-                                          walkZ + 1, wface, pid, lid, 0.16f,
+                                          walkZ + 1, wface, PropId::FloodLamp,
+                                          light_row("sodium_depot_lamp"), 0.16f,
                                           0.0f)) {
                         lightBins[bl_bin4_idx(x, ay, walkZ + 1)] = 1u;
                         ++placed;
@@ -1297,22 +1248,20 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 prevSolidWall = hasWall;
 
                 if (!hasFloor || !airHere) continue;
-                const bool cadence = (y % 8) == 0;
+                const bool cadence = (y % 24) == 8;
                 if (!cadence && !portalMouth) continue;
 
                 const std::uint32_t ah =
                     spatial_hash(ax, y, walkZ, salt ^ 0xA47E42u);
+                const bool wantArtLight = portalMouth || ((ah & 1u) == 0u);
                 bool litHere = false;
-                if (grid.mask(ax, y, walkZ + 1).empty() &&
+                if (wantArtLight && grid.mask(ax, y, walkZ + 1).empty() &&
                     grid.mask(ax, y, walkZ + 2).empty() &&
                     surface_face_at(grid, ax, y, ceilZ, downFace).columns >= 32) {
                     const LightId lid = portalMouth
-                        ? ((ah & 1u) == 0u ? light_row("flood_lamp")
-                                           : light_row("quartz_uv_lamp"))
-                        : ((ah & 3u) == 0u
-                               ? light_row("drl_fluorescent")
-                               : ((ah & 3u) == 1u ? light_row("bunker_cage_lamp")
-                                                  : light_row("sodium_depot_lamp")));
+                        ? light_row("sodium_depot_lamp")
+                        : ((ah & 2u) == 0u ? light_row("bunker_cage_lamp")
+                                           : light_row("drl_fluorescent"));
                     litHere = bl_try_hang_light(reg, world, layer, occupied, ax, y,
                                                 ceilZ, downFace, PropId::FloodLamp,
                                                 lid, 0.20f, kHalfPi);
@@ -1321,17 +1270,13 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                         ++placed;
                     }
                 }
-                if (!litHere && hasWall) {
+                if (wantArtLight && !litHere && hasWall && portalMouth) {
                     const int wx = wallLo ? ax - 1 : ax + 1;
                     const std::uint8_t wface =
                         anchor_face_pack(0, wallLo ? +1 : -1);
-                    const PropId pid =
-                        portalMouth ? PropId::FloodLamp : PropId::BareBulb;
-                    const LightId lid = portalMouth
-                        ? light_row("sodium_depot_lamp")
-                        : light_row("duty_lantern");
                     if (bl_try_hang_light(reg, world, layer, occupied, wx, y,
-                                          walkZ + 1, wface, pid, lid, 0.16f,
+                                          walkZ + 1, wface, PropId::FloodLamp,
+                                          light_row("sodium_depot_lamp"), 0.16f,
                                           0.0f)) {
                         lightBins[bl_bin4_idx(ax, y, walkZ + 1)] = 1u;
                         ++placed;
@@ -1384,59 +1329,39 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         for (int nx = 0; nx < kLatticeDim; ++nx) {
             const int cx = lattice_coord(nx);
             const int cy = lattice_coord(ny);
-            for (int k = 0; k < 16; k += 2) {
+            for (int k = 0; k < 16; k += 4) {
                 const int walkZ = 8 * k + kBlameGroundCoord;
-                struct SpiralLamp {
-                    int wx, wy, wz;
-                    int ax, ay;
-                    std::uint8_t face;
-                };
-                const SpiralLamp sp[2] = {
-                    {cx + 3, cy - 3, walkZ + 3, cx + 4, cy - 3, anchor_face_pack(0, +1)},
-                    {cx - 3, cy + 3, walkZ + 7, cx - 4, cy + 3, anchor_face_pack(0, -1)},
-                };
-                const LightId shaftLid = (k & 2) == 0
-                    ? light_row("drl_fluorescent")
+                const int wz = wrap_macro(walkZ + 3);
+                const LightId shaftLid = (k & 4) == 0
+                    ? light_row("bunker_cage_lamp")
                     : light_row("sodium_depot_lamp");
-                for (const SpiralLamp& s : sp) {
-                    const int wz = wrap_macro(s.wz);
-                    if (!grid.mask(s.ax, s.ay, wz - 1).empty()) continue;
-                    if (bl_try_hang_light(reg, world, layer, occupied, s.wx, s.wy,
-                                          wz, s.face, PropId::FloodLamp,
-                                          shaftLid, 0.20f, 0.0f)) {
-                        lightBins[bl_bin4_idx(s.ax, s.ay, wz)] = 1u;
-                        ++placed;
-                    }
-                }
-                const int flightCeilZ = wrap_macro(walkZ + 3);
-                if (grid.mask(cx + 4, cy + 2, walkZ).empty() &&
-                    !grid.mask(cx + 4, cy + 2, flightCeilZ).empty() &&
-                    bl_try_hang_light(reg, world, layer, occupied, cx + 4, cy + 2,
-                                      flightCeilZ, downFace, PropId::FloodLamp,
-                                      shaftLid, 0.18f, 0.0f)) {
-                    lightBins[bl_bin4_idx(cx + 4, cy + 2, walkZ + 1)] = 1u;
+                if (grid.mask(cx + 4, cy - 3, wz - 1).empty() &&
+                    bl_try_hang_light(reg, world, layer, occupied, cx + 3,
+                                      cy - 3, wz, anchor_face_pack(0, +1),
+                                      PropId::BareBulb, shaftLid, 0.20f,
+                                      0.0f)) {
+                    lightBins[bl_bin4_idx(cx + 4, cy - 3, wz)] = 1u;
                     ++placed;
                 }
-                if ((k & 3) == 0) {
-                    const SpiralLamp beacon[2] = {
-                        {cx - 3, cy - 3, walkZ + 3, cx - 4, cy - 3, anchor_face_pack(0, -1)},
-                        {cx + 3, cy + 3, walkZ + 5, cx + 4, cy + 3, anchor_face_pack(0, +1)},
-                    };
-                    for (int bi = 0; bi < 2; ++bi) {
-                        const SpiralLamp& s = beacon[bi];
-                        const int wz = wrap_macro(s.wz);
-                        if (!grid.mask(s.ax, s.ay, wz - 1).empty()) continue;
-                        const PropId bpid = bi == 0 ? PropId::FloodLamp
-                                                    : PropId::BareBulb;
-                        const LightId blid = bi == 0
-                            ? light_row("flood_lamp")
-                            : light_row("emergency_red_plafon");
-                        if (bl_try_hang_light(reg, world, layer, occupied, s.wx,
-                                              s.wy, wz, s.face, bpid, blid,
-                                              0.18f, 0.0f)) {
-                            lightBins[bl_bin4_idx(s.ax, s.ay, wz)] = 1u;
-                            ++placed;
-                        }
+                if (k == 0) {
+                    if (grid.mask(cx - 4, cy + 3, walkZ + 6).empty() &&
+                        bl_try_hang_light(reg, world, layer, occupied, cx - 3,
+                                          cy + 3, wrap_macro(walkZ + 7),
+                                          anchor_face_pack(0, -1),
+                                          PropId::FloodLamp,
+                                          light_row("sodium_depot_lamp"), 0.20f,
+                                          0.0f)) {
+                        lightBins[bl_bin4_idx(cx - 4, cy + 3, wrap_macro(walkZ + 7))] = 1u;
+                        ++placed;
+                    }
+                    const int bwz = wrap_macro(walkZ + 5);
+                    if (grid.mask(cx + 4, cy + 3, bwz - 1).empty() &&
+                        bl_try_hang_light(
+                            reg, world, layer, occupied, cx + 3, cy + 3, bwz,
+                            anchor_face_pack(0, +1), PropId::BareBulb,
+                            light_row("emergency_red_plafon"), 0.18f, 0.0f)) {
+                        lightBins[bl_bin4_idx(cx + 4, cy + 3, bwz)] = 1u;
+                        ++placed;
                     }
                 }
             }
@@ -1446,7 +1371,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     static constexpr int kHorizDir[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
     constexpr std::uint32_t kStrata = 8u;
     constexpr std::uint32_t kStratumPropsCap = 52u;
-    constexpr std::uint32_t kStratumLightsCap = 72u;
+    constexpr std::uint32_t kStratumLightsCap = 12u;
 
     const CellType* types = grid.types().data();
     const SubMask* masks = grid.masks().data();
@@ -1652,20 +1577,18 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                 iid = interact_row("lab_bench");
                                 break;
                             case 3u:
-                                pid = PropId::BedCot;
-                                iid = interact_row("bed_cot");
+                                pid = PropId::Bench;
+                                iid = interact_row("bench");
                                 break;
                             case 4u:
-                                pid = PropId::Sofa;
-                                iid = interact_row("sofa");
+                                pid = PropId::DrinkingFountain;
+                                iid = interact_row("drinking_fountain");
                                 break;
                             case 5u:
-                                pid = PropId::KitchenTable;
-                                iid = interact_row("kitchen_table");
+                                pid = PropId::SupplyCrate;
                                 break;
                             case 6u:
-                                pid = PropId::KitchenStove;
-                                iid = interact_row("kitchen_stove");
+                                pid = PropId::WoodBox;
                                 break;
                             case 7u:
                                 pid = PropId::Sink;

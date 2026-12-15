@@ -27,7 +27,7 @@ inline constexpr FloorSpec kKhrushiRules{
 };
 
 // поднимать рукой при правке выхода генератора или каркаса: иначе снимок ляжет на чужую геометрию
-inline constexpr std::uint32_t kKhrushiGenVersion = 5;
+inline constexpr std::uint32_t kKhrushiGenVersion = 7;
 
 // The street slab cell (one FULL cell of concrete, both faces real surfaces —
 // the top is the street, the bottom is the "sky" of the wrapped torus).

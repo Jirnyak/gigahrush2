@@ -218,11 +218,7 @@ constexpr HpFurnSpec kHpVerbFurn[] = {
     {PropId::Sink, interact_row("sink")},
     {PropId::DrinkingFountain, interact_row("drinking_fountain")},
     {PropId::ToiletPan, interact_row("toilet_pan")},
-    {PropId::BedCot, interact_row("bed_cot")},
-    {PropId::Sofa, interact_row("sofa")},
     {PropId::Bench, interact_row("bench")},
-    {PropId::KitchenStove, interact_row("kitchen_stove")},
-    {PropId::KitchenTable, interact_row("kitchen_table")},
 };
 
 std::uint32_t hp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
@@ -257,26 +253,64 @@ std::uint32_t hp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         const bool isLiftRing = rboxes.size() >= 4u;
 
         if (isLiftRing) {
-            const int lx0 = static_cast<int>(b0.x) + 1;
-            const int ly0 = static_cast<int>(b0.y) + 1;
-            const int lx1 = static_cast<int>(b0.x) + static_cast<int>(b0.sx) - 2;
-            const int ly1 = static_cast<int>(b0.y) + static_cast<int>(b0.sy) - 2;
-            if (hp_try_hang_light(reg, world, layer, occupied, lx0, ly0, ceilZ,
-                                  downFace, PropId::FloodLamp,
-                                  light_row("drl_fluorescent"), 0.16f, 0.0f))
-                ++placed;
-            if (hp_try_hang_light(reg, world, layer, occupied, lx1, ly1, ceilZ,
-                                  downFace, PropId::FloodLamp,
-                                  light_row("padic_stair_bulb"), 0.16f, kHalfPi))
-                ++placed;
-            if (hp_try_hang_light(reg, world, layer, occupied, lx1, ly0, ceilZ,
-                                  downFace, PropId::BareBulb,
-                                  light_row("quartz_uv_lamp"), 0.14f, 0.0f))
-                ++placed;
-            if (hp_try_hang_light(reg, world, layer, occupied, lx0, ly1, ceilZ,
-                                  downFace, PropId::FloodLamp,
-                                  light_row("drl_fluorescent"), 0.16f, kHalfPi))
-                ++placed;
+            const int baseX = static_cast<int>(b0.x);
+            const int baseY = static_cast<int>(b0.y);
+            int minX = baseX;
+            int maxX = baseX + static_cast<int>(b0.sx) - 1;
+            int minY = baseY;
+            int maxY = baseY + static_cast<int>(b0.sy) - 1;
+            for (std::size_t bi = 1u; bi < rboxes.size(); ++bi) {
+                const RoomBox& rb = rboxes[bi];
+                const int rx0 = baseX + wrap_delta(baseX, static_cast<int>(rb.x), kMacroDim);
+                const int ry0 = baseY + wrap_delta(baseY, static_cast<int>(rb.y), kMacroDim);
+                const int rx1 = rx0 + static_cast<int>(rb.sx) - 1;
+                const int ry1 = ry0 + static_cast<int>(rb.sy) - 1;
+                if (rx0 < minX) minX = rx0;
+                if (rx1 > maxX) maxX = rx1;
+                if (ry0 < minY) minY = ry0;
+                if (ry1 > maxY) maxY = ry1;
+            }
+            const int ringCx = (minX + maxX) / 2;
+            const int ringCy = (minY + maxY) / 2;
+            struct HpRingLamp {
+                int x;
+                int y;
+                int z;
+                std::uint8_t face;
+                PropId pid;
+                LightId lid;
+                float drop;
+                float yaw;
+            };
+            const int lowZ = static_cast<int>(b0.z) + 1;
+            const HpRingLamp ringLamps[20] = {
+                {ringCx, minY + 1, ceilZ, downFace, PropId::FloodLamp, light_row("drl_fluorescent"), 0.16f, 0.0f},
+                {ringCx, maxY - 1, ceilZ, downFace, PropId::FloodLamp, light_row("drl_fluorescent"), 0.16f, 0.0f},
+                {minX + 1, ringCy, ceilZ, downFace, PropId::FloodLamp, light_row("drl_fluorescent"), 0.16f, kHalfPi},
+                {maxX - 1, ringCy, ceilZ, downFace, PropId::FloodLamp, light_row("drl_fluorescent"), 0.16f, kHalfPi},
+                {ringCx, minY, ceilZ, downFace, PropId::FloodLamp, light_row("sodium_depot_lamp"), 0.16f, 0.0f},
+                {ringCx, maxY, ceilZ, downFace, PropId::FloodLamp, light_row("sodium_depot_lamp"), 0.16f, 0.0f},
+                {minX, ringCy, ceilZ, downFace, PropId::FloodLamp, light_row("quartz_uv_lamp"), 0.16f, kHalfPi},
+                {maxX, ringCy, ceilZ, downFace, PropId::FloodLamp, light_row("quartz_uv_lamp"), 0.16f, kHalfPi},
+                {minX, minY, ceilZ, downFace, PropId::FloodLamp, light_row("sodium_depot_lamp"), 0.16f, 0.0f},
+                {maxX, minY, ceilZ, downFace, PropId::FloodLamp, light_row("quartz_uv_lamp"), 0.16f, 0.0f},
+                {minX, maxY, ceilZ, downFace, PropId::FloodLamp, light_row("quartz_uv_lamp"), 0.16f, kHalfPi},
+                {maxX, maxY, ceilZ, downFace, PropId::FloodLamp, light_row("sodium_depot_lamp"), 0.16f, kHalfPi},
+                {ringCx + 1, ringCy + 1, lowZ, anchor_face_pack(0, +1), PropId::BareBulb, light_row("sodium_depot_lamp"), 0.14f, 0.0f},
+                {ringCx - 1, ringCy - 1, lowZ, anchor_face_pack(0, -1), PropId::BareBulb, light_row("drl_fluorescent"), 0.14f, 0.0f},
+                {ringCx + 1, ringCy - 1, lowZ, anchor_face_pack(1, -1), PropId::BareBulb, light_row("drl_fluorescent"), 0.14f, 0.0f},
+                {ringCx - 1, ringCy + 1, lowZ, anchor_face_pack(1, +1), PropId::BareBulb, light_row("sodium_depot_lamp"), 0.14f, 0.0f},
+                {ringCx + 6, ringCy, ceilZ, downFace, PropId::FloodLamp, light_row("sodium_depot_lamp"), 0.16f, 0.0f},
+                {ringCx - 6, ringCy, ceilZ, downFace, PropId::FloodLamp, light_row("drl_fluorescent"), 0.16f, 0.0f},
+                {ringCx, ringCy + 6, ceilZ, downFace, PropId::FloodLamp, light_row("quartz_uv_lamp"), 0.16f, kHalfPi},
+                {ringCx, ringCy - 6, ceilZ, downFace, PropId::FloodLamp, light_row("sodium_depot_lamp"), 0.16f, kHalfPi},
+            };
+            for (const HpRingLamp& rl : ringLamps) {
+                if (hp_try_hang_light(reg, world, layer, occupied, rl.x, rl.y,
+                                      rl.z, rl.face, rl.pid, rl.lid, rl.drop,
+                                      rl.yaw))
+                    ++placed;
+            }
         } else {
             const int mx = static_cast<int>(b0.x) + static_cast<int>(b0.sx) / 2;
             const int my = static_cast<int>(b0.y) + static_cast<int>(b0.sy) / 2;
@@ -419,16 +453,12 @@ std::uint32_t hp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     const auto ck = herm
                         ? container_row("shelter_reserve")
                         : (decl[kVerbStore] >= 18
-                               ? container_row("nii_locker")
-                               : (decl[kVerbEat] > 0
-                                      ? container_row("kitchen_cupboard")
-                                      : (decl[kVerbSleep] > 0
-                                             ? container_row("residential_closet")
-                                             : (decl[kVerbToilet] > 0
-                                                    ? container_row("plumber_closet")
-                                                    : (clPid == PropId::WoodBox
-                                                           ? container_row("room_stash")
-                                                           : container_row("technical_closet"))))));
+                               ? container_row("hydro_seed_vault")
+                               : (decl[kVerbToilet] > 0
+                                      ? container_row("hydro_sanitary_lock")
+                                      : (clPid == PropId::WoodBox
+                                             ? container_row("room_stash")
+                                             : container_row("hydro_seed_vault"))));
                     (void)attach_crate(reg, ce, ck, ctx.number, rh ^ 0x910202u);
                 }
                 ++used;
@@ -454,7 +484,7 @@ std::uint32_t hp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     wf.depthM, wf.heightShiftM);
                 if (we != entt::null) {
                     if (wf.pid == PropId::MedicineCabinet) {
-                        (void)attach_crate(reg, we, container_row("med_cabinet"),
+                        (void)attach_crate(reg, we, container_row("hydro_sanitary_lock"),
                                            ctx.number, rh ^ 0x910303u);
                     }
                     hp_bit_set(occupied, wci);
@@ -645,13 +675,13 @@ std::uint32_t hp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     if (he != entt::null) {
                         if (hp.pid == PropId::SupplyCrate) {
                             (void)attach_crate(
-                                reg, he, container_row("nii_locker"),
+                                reg, he, container_row("hydro_seed_vault"),
                                 ctx.number,
                                 spatial_hash(ox + hp.du, oy + hp.dv, 2,
                                              salt ^ 0x910505u));
                         } else if (hp.pid == PropId::WoodBox) {
                             (void)attach_crate(
-                                reg, he, container_row("technical_closet"),
+                                reg, he, container_row("hydro_sanitary_lock"),
                                 ctx.number,
                                 spatial_hash(ox + hp.du, oy + hp.dv, 2,
                                              salt ^ 0x910606u));

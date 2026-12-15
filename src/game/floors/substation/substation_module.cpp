@@ -156,15 +156,15 @@ void sub_attach_preset_crate(Registry& reg, Entity e, SubCratePreset preset,
                                floorNumber, seed);
             break;
         case kSubCratePublicBox:
-            (void)attach_crate(reg, e, container_row("public_box"),
+            (void)attach_crate(reg, e, container_row("substation_cable_drum"),
                                floorNumber, seed);
             break;
         case kSubCrateRoomStash:
-            (void)attach_crate(reg, e, container_row("room_stash"),
+            (void)attach_crate(reg, e, container_row("substation_relay_rack"),
                                floorNumber, seed);
             break;
         case kSubCrateKitchenCupboard:
-            (void)attach_crate(reg, e, container_row("kitchen_cupboard"),
+            (void)attach_crate(reg, e, container_row("substation_relay_rack"),
                                floorNumber, seed);
             break;
         case kSubCrateShelterReserve:
@@ -305,11 +305,7 @@ constexpr SubFurnSpec kSubVerbFurn[] = {
     {PropId::Sink, interact_row("sink")},
     {PropId::DrinkingFountain, interact_row("drinking_fountain")},
     {PropId::ToiletPan, interact_row("toilet_pan")},
-    {PropId::BedCot, interact_row("bed_cot")},
-    {PropId::Sofa, interact_row("sofa")},
     {PropId::Bench, interact_row("bench")},
-    {PropId::KitchenStove, interact_row("kitchen_stove")},
-    {PropId::KitchenTable, interact_row("kitchen_table")},
 };
 
 std::uint32_t sub_dress_props_and_lights(const FloorPlaceCtx& ctx,
@@ -357,8 +353,8 @@ std::uint32_t sub_dress_props_and_lights(const FloorPlaceCtx& ctx,
                     ++placed;
                 if (sub_try_hang_light(reg, world, layer, occupied, lights, cx,
                                        cy + 5, beamZ, downFace,
-                                       PropId::FloodLamp,
-                                       light_row("flood_lamp"), 0.16f,
+                                       PropId::BareBulb,
+                                       light_row("bunker_cage_lamp"), 0.16f,
                                        kHalfPi))
                     ++placed;
                 if (sub_try_hang_light(reg, world, layer, occupied, lights, cx,
@@ -397,7 +393,7 @@ std::uint32_t sub_dress_props_and_lights(const FloorPlaceCtx& ctx,
                     if (sub_try_hang_light(reg, world, layer, occupied, lights,
                                            cx + 3, cy + 3, 19, downFace,
                                            PropId::FloodLamp,
-                                           light_row("flood_lamp"), 0.16f,
+                                           light_row("drl_fluorescent"), 0.16f,
                                            0.0f))
                         ++placed;
                     if (sub_try_hang_light(reg, world, layer, occupied, lights,

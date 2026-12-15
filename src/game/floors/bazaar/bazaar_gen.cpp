@@ -20,6 +20,7 @@ namespace giga::game {
 namespace {
 
 struct BazMats {
+    CellType asbestos_slate;
     CellType asphalt;
     CellType brick;
     CellType burlap;
@@ -47,6 +48,7 @@ struct BazMats {
 
 const BazMats& baz_mats() {
     static const BazMats m{
+        material_row("asbestos_slate"),
         material_row("asphalt"),
         material_row("brick"),
         material_row("burlap"),
@@ -134,6 +136,11 @@ enum : std::uint8_t {
 
 struct BazBayPlan {
     bool isMarketStalls = false;
+    std::uint8_t variant = 0;
+    std::int8_t stallU[4] = {};
+    std::int8_t stallV[4] = {};
+    std::uint8_t stallRoofZ[4] = {};
+    bool stallDoorEast[4] = {};
     std::uint8_t annexRole[kBazTierCount] = {};
 };
 
@@ -183,6 +190,23 @@ void baz_build_plan(BazPlan& p, std::uint32_t seed, int number) {
                 p.salt ^ 0x62A7E193u ^
                 static_cast<std::uint32_t>((by * 29 + bx * 13) * 0x85EBCA6Bu));
             bp.isMarketStalls = ((bx + by) & 1) == 0;
+            bp.variant = static_cast<std::uint8_t>((h >> 2) & 7u);
+            static constexpr std::int8_t kBaseU[4] = {10, 22, 10, 22};
+            static constexpr std::int8_t kBaseV[4] = {10, 10, 22, 22};
+            for (int i = 0; i < 4; ++i) {
+                const std::uint32_t sh = hash_u32(
+                    h ^ (static_cast<std::uint32_t>(i + 1) * 0x9E3779B9u));
+                const bool westCol = (i == 0 || i == 2);
+                const bool southRow = (i < 2);
+                const int du = westCol ? -static_cast<int>(sh % 2u)
+                                       : static_cast<int>(sh % 2u);
+                const int dv = southRow ? -static_cast<int>((sh >> 4) % 2u)
+                                        : static_cast<int>((sh >> 4) % 2u);
+                bp.stallU[i] = static_cast<std::int8_t>(kBaseU[i] + du);
+                bp.stallV[i] = static_cast<std::int8_t>(kBaseV[i] + dv);
+                bp.stallRoofZ[i] = static_cast<std::uint8_t>(6 + ((sh >> 8) % 2u));
+                bp.stallDoorEast[i] = westCol;
+            }
             for (int t = 0; t < kBazTierCount; ++t) {
                 const std::uint32_t rh =
                     hash_u32(h ^ (static_cast<std::uint32_t>(t) * 0x27220A95u));
@@ -441,21 +465,8 @@ void baz_stamp_lift_passage(MacroGrid& g, SubField<CellType>& sm, int cx,
 
     for (int sy : {-3, 3}) {
         for (int sx : {-3, 3}) {
-            for (int z = 3; z <= 10; ++z) {
-                if (z == 3) {
-                    for (int wz = 0; wz < 4; ++wz)
-                        put_bits(g, sm, cx + sx, cy + sy, z, wz, kBazAllBits,
-                                 ter);
-                    for (int wz = 4; wz < kSubDim; ++wz)
-                        put_bits(g, sm, cx + sx, cy + sy, z, wz, kBazAllBits,
-                                 brick);
-                } else {
-                    put_cell(g, sm, cx + sx, cy + sy, z,
-                             z == 10 ? ter : brick);
-                }
-            }
-            for (int z = 12; z <= 14; ++z) {
-                put_cell(g, sm, cx + sx, cy + sy, z, z == 12 ? ter : brick);
+            for (int z = 10; z <= 14; ++z) {
+                put_cell(g, sm, cx + sx, cy + sy, z, z == 10 || z == 12 ? ter : brick);
             }
         }
     }
@@ -499,21 +510,21 @@ void baz_stamp_lift_passage(MacroGrid& g, SubField<CellType>& sm, int cx,
         const bool isClerestoryZ = (z >= 7 && z <= 9);
 
         for (int d = -inW; d <= inW; ++d) {
-            const bool isGlassSpan =
-                (d >= -4 && d <= -2) || (d >= 2 && d <= 4);
-            const bool isArchGlass =
-                (d == -3 || d == -2 || d == 2 || d == 3);
+            const bool isArcadeSpan = (d >= -2 && d <= 2);
+            const bool isGlassSpan = (d >= -4 && d <= -3) || (d >= 3 && d <= 4);
 
             auto stamp_low = [&](int wx, int wy, int axis) {
-                if (d == 0 && isDoorZ) {
+                if (isArcadeSpan && isDoorZ) {
                     return;
                 } else if (d == 0 && isLintelZ) {
                     baz_stamp_thin_wall(g, sm, wx, wy, z, axis, dsteel);
-                } else if (isNeonZ && isGlassSpan) {
+                } else if (isArcadeSpan && isLintelZ) {
+                    baz_stamp_neon_fascia(g, sm, wx, wy, z, axis, brick);
+                } else if (isNeonZ && (isGlassSpan || isArcadeSpan)) {
                     baz_stamp_neon_fascia(g, sm, wx, wy, z, axis, brick);
                 } else if (isNeonZ) {
                     baz_stamp_thin_wall(g, sm, wx, wy, z, axis, brick);
-                } else if (isClerestoryZ && isArchGlass) {
+                } else if (isClerestoryZ && isGlassSpan) {
                     baz_stamp_showcase_wall(g, sm, wx, wy, z, axis, false,
                                             brick);
                 } else if (z == 3 && isGlassSpan) {
@@ -789,12 +800,13 @@ void baz_stamp_arteries(MacroGrid& g, SubField<CellType>& sm) {
 
 void baz_stamp_stall_pavilion(MacroGrid& g, SubField<CellType>& sm, int ox,
                               int oy, int cu, int cv, bool doorEast,
-                              bool isPawnVault) {
+                              bool isPawnVault, int roofZ, CellType roofMat) {
     const CellType brick = baz_mats().brick;
     const CellType wood = baz_mats().wood;
     const CellType pwood = baz_mats().painted_wood;
     const CellType shutter = baz_mats().shop_shutter;
     const CellType burlap = baz_mats().burlap;
+    const CellType slate = baz_mats().asbestos_slate;
     const CellType tin = baz_mats().tin;
     const CellType dsteel = baz_mats().door_steel;
 
@@ -802,51 +814,51 @@ void baz_stamp_stall_pavilion(MacroGrid& g, SubField<CellType>& sm, int ox,
         for (int du = -1; du <= 1; ++du) {
             put_bits(g, sm, ox + cu + du, oy + cv + dv, 2, 7, kBazAllBits,
                      isPawnVault ? baz_mats().terrazzo : wood);
-            put_bits(g, sm, ox + cu + du, oy + cv + dv, 6, 0, kBazAllBits,
+            put_bits(g, sm, ox + cu + du, oy + cv + dv, roofZ, 0, kBazAllBits,
                      pwood);
-            for (int wz = 1; wz < 6; ++wz)
-                put_bits(g, sm, ox + cu + du, oy + cv + dv, 6, wz, kBazAllBits,
-                         tin);
-            put_bits(g, sm, ox + cu + du, oy + cv + dv, 6, 6, kBazAllBits,
-                     burlap);
-            put_bits(g, sm, ox + cu + du, oy + cv + dv, 6, 7, kBazAllBits,
-                     burlap);
+            for (int wz = 1; wz < 5; ++wz)
+                put_bits(g, sm, ox + cu + du, oy + cv + dv, roofZ, wz,
+                         kBazAllBits, slate);
+            for (int wz = 5; wz < kSubDim; ++wz)
+                put_bits(g, sm, ox + cu + du, oy + cv + dv, roofZ, wz,
+                         kBazAllBits, roofMat);
         }
     }
 
     for (int sy : {-2, 2}) {
         for (int sx : {-2, 2}) {
-            for (int z = 3; z <= 6; ++z)
+            for (int z = 3; z <= roofZ; ++z)
                 put_cell(g, sm, ox + cu + sx, oy + cv + sy, z,
-                         z == 6 ? tin : brick);
+                         z == roofZ ? tin : brick);
         }
     }
 
-    for (int z = 3; z <= 6; ++z) {
+    for (int z = 3; z <= roofZ; ++z) {
         for (int d = -1; d <= 1; ++d) {
             auto side = [&](int wx, int wy, int axis, bool isDoorSide) {
-                if (z == 6) {
+                if (z == roofZ) {
                     baz_stamp_thin_wall(g, sm, wx, wy, z, axis,
-                                        isDoorSide ? burlap : tin);
+                                        isDoorSide ? burlap : roofMat);
                 } else if (isDoorSide && d == 0 && (z == 3 || z == 4)) {
                     return;
                 } else if (isDoorSide && d == 0 && z == 5) {
                     baz_stamp_thin_wall(g, sm, wx, wy, z, axis, dsteel);
-                } else if (z == 3) {
-                    baz_stamp_dado_wall(g, sm, wx, wy, z, axis, brick, pwood);
-                } else if (z == 4) {
-                    if (isPawnVault && !isDoorSide) {
-                        baz_stamp_thin_wall(g, sm, wx, wy, z, axis, shutter);
+                } else if (z == 3 || z == 4) {
+                    if (isPawnVault && !isDoorSide && z == 3) {
+                        baz_stamp_dado_wall(g, sm, wx, wy, z, axis, brick,
+                                            pwood);
                     } else {
                         baz_stamp_showcase_wall(g, sm, wx, wy, z, axis, false,
                                                 pwood);
                     }
-                } else {
+                } else if (z == 5) {
                     if (isDoorSide) {
                         baz_stamp_neon_fascia(g, sm, wx, wy, z, axis, pwood);
                     } else {
                         baz_stamp_thin_wall(g, sm, wx, wy, z, axis, shutter);
                     }
+                } else {
+                    baz_stamp_thin_wall(g, sm, wx, wy, z, axis, slate);
                 }
             };
             side(ox + cu + 2, oy + cv + d, 0, doorEast);
@@ -857,8 +869,24 @@ void baz_stamp_stall_pavilion(MacroGrid& g, SubField<CellType>& sm, int ox,
     }
 }
 
+void baz_stamp_shanty_canopy(MacroGrid& g, SubField<CellType>& sm, int x0,
+                             int y0, int sx, int sy, int z, CellType mat) {
+    for (int dy = 0; dy < sy; ++dy) {
+        for (int dx = 0; dx < sx; ++dx) {
+            if (!g.mask(x0 + dx, y0 + dy, z).empty()) continue;
+            put_bits(g, sm, x0 + dx, y0 + dy, z, 0, kBazAllBits, mat);
+            put_bits(g, sm, x0 + dx, y0 + dy, z, 1, kBazAllBits, mat);
+        }
+    }
+}
+
 void baz_stamp_market_stalls_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
-                                 int oy) {
+                                 int oy, const BazBayPlan& bp) {
+    const CellType burlap = baz_mats().burlap;
+    const CellType slate = baz_mats().asbestos_slate;
+    const CellType pwood = baz_mats().painted_wood;
+    const CellType pipe = baz_mats().pipe_metal;
+
     for (int v = 7; v <= 25; ++v) {
         for (int u = 7; u <= 25; ++u) {
             const bool cross = (u >= 14 && u <= 18) || (v >= 14 && v <= 18);
@@ -867,10 +895,25 @@ void baz_stamp_market_stalls_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
         }
     }
 
-    baz_stamp_stall_pavilion(g, sm, ox, oy, 10, 10, true, true);
-    baz_stamp_stall_pavilion(g, sm, ox, oy, 22, 10, false, false);
-    baz_stamp_stall_pavilion(g, sm, ox, oy, 10, 22, true, false);
-    baz_stamp_stall_pavilion(g, sm, ox, oy, 22, 22, false, true);
+    for (int i = 0; i < 4; ++i) {
+        const bool isVault = (i == 0 || i == 3);
+        const CellType rMat = (i == 0) ? slate : ((i & 1) == 0 ? burlap : baz_mats().tin);
+        baz_stamp_stall_pavilion(g, sm, ox, oy, bp.stallU[i], bp.stallV[i],
+                                 bp.stallDoorEast[i], isVault,
+                                 bp.stallRoofZ[i], rMat);
+    }
+
+    const int zCanopyA = 5 + static_cast<int>(bp.variant & 1u);
+    const int zCanopyB = 6 + static_cast<int>((bp.variant >> 1) & 1u);
+    baz_stamp_shanty_canopy(g, sm, ox + 13, oy + 9, 5, 4, zCanopyA, burlap);
+    baz_stamp_shanty_canopy(g, sm, ox + 14, oy + 18, 5, 4, zCanopyB, slate);
+    baz_stamp_shanty_canopy(g, sm, ox + 9, oy + 14, 4, 3, zCanopyB, pwood);
+    baz_stamp_shanty_canopy(g, sm, ox + 19, oy + 14, 4, 3, zCanopyA, burlap);
+
+    for (int u = 13; u <= 18; ++u) {
+        put_bits(g, sm, ox + u, oy + 13, 6, 4, kBazWallY34, pipe);
+        put_bits(g, sm, ox + u, oy + 19, 6, 4, kBazWallY34, pipe);
+    }
 
     for (int z = 3; z <= 10; ++z) {
         put_cell(g, sm, ox + 16, oy + 16, z,
@@ -1077,7 +1120,6 @@ void baz_fill_declared(std::uint8_t role, std::int16_t (&decl)[kVerbCount]) {
             decl[kVerbSocial] = 20;
             decl[kVerbStore] = 18;
             decl[kVerbDrink] = 14;
-            decl[kVerbEat] = 10;
             break;
         case kBazRolePawnShop:
             decl[kVerbStore] = 22;
@@ -1172,9 +1214,13 @@ void generate_bazaar_floor(World& world, int number, const FloorSpec&,
             const int ox = lattice_coord(bx);
             const BazBayPlan& bp = plan.bays[by][bx];
             if (bp.isMarketStalls) {
-                baz_stamp_market_stalls_bay(g, sm, ox, oy);
+                baz_stamp_market_stalls_bay(g, sm, ox, oy, bp);
             } else {
                 baz_stamp_freight_yard_bay(g, sm, ox, oy);
+                baz_stamp_shanty_canopy(g, sm, ox + 9, oy + 9, 5, 3, 5,
+                                        baz_mats().burlap);
+                baz_stamp_shanty_canopy(g, sm, ox + 19, oy + 17, 4, 3, 6,
+                                        baz_mats().asbestos_slate);
                 baz_stamp_trade_tower(g, sm, ox + 22, oy + 22, 3, false, false,
                                       false, true, bp.annexRole);
             }
@@ -1216,21 +1262,16 @@ std::uint32_t bazaar_doorways(int number, std::uint32_t seed,
         const int oy = lattice_coord(by);
         for (int bx = 0; bx < kLatticeDim; ++bx) {
             const int ox = lattice_coord(bx);
-            if (plan.bays[by][bx].isMarketStalls) {
+            const BazBayPlan& bp = plan.bays[by][bx];
+            if (bp.isMarketStalls) {
                 const std::uint8_t cz =
                     static_cast<std::uint8_t>(kBazTierWalkZ[0]);
-                out.push_back(
-                    Doorway{baz_w8(ox + 12), baz_w8(oy + 10), cz, 2u, 0u,
-                            leafX});
-                out.push_back(
-                    Doorway{baz_w8(ox + 20), baz_w8(oy + 10), cz, 2u, 0u,
-                            leafX});
-                out.push_back(
-                    Doorway{baz_w8(ox + 12), baz_w8(oy + 22), cz, 2u, 0u,
-                            leafX});
-                out.push_back(
-                    Doorway{baz_w8(ox + 20), baz_w8(oy + 22), cz, 2u, 0u,
-                            leafX});
+                for (int i = 0; i < 4; ++i) {
+                    const int dx = bp.stallDoorEast[i] ? 2 : -2;
+                    out.push_back(Doorway{baz_w8(ox + bp.stallU[i] + dx),
+                                          baz_w8(oy + bp.stallV[i]), cz, 2u, 0u,
+                                          leafX});
+                }
                 n += 4u;
             } else {
                 for (int t = 0; t < kBazTierCount; ++t) {
@@ -1298,19 +1339,15 @@ std::uint32_t bazaar_rooms(int number, std::uint32_t seed, FloorRooms& out,
             const int ox = lattice_coord(bx);
             const BazBayPlan& bp = plan.bays[by][bx];
             if (bp.isMarketStalls) {
-                static constexpr int kStallCenters[4][2] = {
-                    {10, 10}, {22, 10}, {10, 22}, {22, 22},
-                };
                 for (int bi = 0; bi < 4; ++bi) {
                     const bool isVault = (bi == 0 || bi == 3);
                     baz_fill_declared(
                         isVault ? kBazRoleBackStorage : kBazRolePawnShop, decl);
-                    const std::uint16_t tag = isVault ? kRoomTagHermetic : 0u;
-                    const std::uint16_t owner =
-                        floor_room_owner(spec, seed, number, n, tag);
+                    const std::uint16_t tag = 0u;
+                    const std::uint16_t owner = 0u;
                     const RoomBox box{
-                        baz_w8(ox + kStallCenters[bi][0] - 1),
-                        baz_w8(oy + kStallCenters[bi][1] - 1),
+                        baz_w8(ox + bp.stallU[bi] - 1),
+                        baz_w8(oy + bp.stallV[bi] - 1),
                         static_cast<std::uint8_t>(kBazTierWalkZ[0]), 3u, 3u,
                         kBazRoomH};
                     if (room_declare(out, &box, 1, tag, owner, decl) != kNoRoom)

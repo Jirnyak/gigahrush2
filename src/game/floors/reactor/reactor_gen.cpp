@@ -11,6 +11,7 @@
 #include "world/types.h"
 #include "world/world.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -20,18 +21,16 @@ namespace giga::game {
 namespace {
 
 struct ReaMats {
+    CellType acid;
     CellType ceramic;
     CellType ceramic_tile;
     CellType concrete;
     CellType dirty_concrete;
     CellType door_hermetic;
-    CellType factory_wall;
     CellType glass;
-    CellType lino;
     CellType neon_tube;
     CellType painted_concrete;
     CellType pipe_metal;
-    CellType plaster;
     CellType rubber_floor;
     CellType rust;
     CellType terrazzo;
@@ -43,18 +42,16 @@ struct ReaMats {
 
 const ReaMats& rea_mats() {
     static const ReaMats m{
+        material_row("acid"),
         material_row("ceramic"),
         material_row("ceramic_tile"),
         material_row("concrete"),
         material_row("dirty_concrete"),
         material_row("door_hermetic"),
-        material_row("factory_wall"),
         material_row("glass"),
-        material_row("lino"),
         material_row("neon_tube"),
         material_row("painted_concrete"),
         material_row("pipe_metal"),
-        material_row("plaster"),
         material_row("rubber_floor"),
         material_row("rust"),
         material_row("terrazzo"),
@@ -75,7 +72,7 @@ inline constexpr int kReaLiftHalf = 5;
 inline constexpr int kReaTowerHalf = 4;
 
 inline constexpr std::uint64_t kReaAllBits = ~std::uint64_t{0};
-inline constexpr std::uint64_t kReaGrateBars = 0x5555555555555555ull;
+inline constexpr std::uint64_t kReaGrateBars = 0xFF81A58181A581FFull;
 inline constexpr std::uint64_t kReaWallY34 = 0x000000FFFF000000ull;
 inline constexpr std::uint64_t kReaWallX34 = 0x1818181818181818ull;
 inline constexpr std::uint64_t kReaEdgeY0 = 0x00000000000000FFull;
@@ -183,8 +180,9 @@ void rea_build_plan(ReaPlan& p, std::uint32_t seed, int number) {
             ReaBayPlan& bp = p.bays[by][bx];
             bp.isReactorWell = ((bx + by) & 1) == 0;
             for (int t = 0; t < kReaTierCount; ++t) {
-                bp.labNorthRole[t] = kReaRoleBioLab;
-                bp.labSouthRole[t] = t == 0 ? kReaRoleDataVault : kReaRoleBioLab;
+                bp.labNorthRole[t] = kReaRoleEquipStore;
+                bp.labSouthRole[t] =
+                    t == 0 ? kReaRoleDataVault : kReaRoleCanteen;
             }
         }
     }
@@ -238,13 +236,13 @@ void rea_stamp_pendant_boom(MacroGrid& g, SubField<CellType>& sm, int x, int y,
 }
 
 void rea_stamp_busbar_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                           int z, int axis, bool insulator, bool neonAccent) {
+                           int z, int axis, bool insulator, bool cerAccent) {
     const std::uint64_t pat = axis == 0 ? kReaBusX : kReaBusY;
     const CellType mat = insulator ? rea_mats().ceramic : rea_mats().pipe_metal;
     put_bits(g, sm, x, y, z, 3, pat, mat);
     put_bits(g, sm, x, y, z, 4, pat, mat);
-    if (neonAccent) {
-        put_bits(g, sm, x, y, z, 5, kReaConduit2x2, rea_mats().neon_tube);
+    if (cerAccent) {
+        put_bits(g, sm, x, y, z, 5, kReaConduit2x2, rea_mats().ceramic);
     }
 }
 
@@ -257,10 +255,38 @@ void rea_pour_coolant_cell(World& world, int x, int y, int z, CellType mat) {
         put_atom(world, wx, wy, wz, b & 7, (b >> 3) & 7, b >> 6, mat);
 }
 
-void rea_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm) {
+bool rea_in_coolant_trench(const ReaPlan& plan, int x, int y) {
+    const int bx = lattice_axis_of(x);
+    const int by = lattice_axis_of(y);
+    const int ox = lattice_coord(bx);
+    const int oy = lattice_coord(by);
+    int u = wrap_delta(ox, x, kReaDimG);
+    int v = wrap_delta(oy, y, kReaDimG);
+    int qbx = bx;
+    int qby = by;
+    if (u < 0) {
+        u += kLatticeSpacing;
+        qbx = (bx + kLatticeDim - 1) & (kLatticeDim - 1);
+    }
+    if (v < 0) {
+        v += kLatticeSpacing;
+        qby = (by + kLatticeDim - 1) & (kLatticeDim - 1);
+    }
+    if (!plan.bays[qby][qbx].isReactorWell) return false;
+    if (u < 11 || u > 20 || v < 11 || v > 20) return false;
+    if (u >= 13 && u <= 18 && v >= 13 && v <= 18) return false;
+    if (u == 15 || u == 16 || v == 15 || v == 16) return false;
+    const int du = u < 16 ? (15 - u) : (u - 16);
+    const int dv = v < 16 ? (15 - v) : (v - 16);
+    return (du + dv) <= 6;
+}
+
+void rea_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm,
+                           const ReaPlan& plan) {
     const CellType conc = rea_mats().concrete;
     const CellType rub = rea_mats().rubber_floor;
     const CellType wtile = rea_mats().white_ceramic_tile;
+    const CellType ctile = rea_mats().ceramic_tile;
 
     for (int z = 0; z <= 1; ++z) {
         for (int y = 0; y < kReaDimG; ++y)
@@ -268,10 +294,17 @@ void rea_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm) {
     }
     for (int y = 0; y < kReaDimG; ++y) {
         for (int x = 0; x < kReaDimG; ++x) {
-            const bool gridLine = ((x & 7) == 0) || ((y & 7) == 0);
-            for (int wz = 0; wz < 7; ++wz)
-                put_bits(g, sm, x, y, 2, wz, kReaAllBits, conc);
-            put_bits(g, sm, x, y, 2, 7, kReaAllBits, gridLine ? wtile : rub);
+            if (rea_in_coolant_trench(plan, x, y)) {
+                for (int wz = 0; wz <= 3; ++wz)
+                    put_bits(g, sm, x, y, 2, wz, kReaAllBits, conc);
+                put_bits(g, sm, x, y, 2, 4, kReaAllBits, ctile);
+            } else {
+                const bool gridLine = ((x & 7) == 0) || ((y & 7) == 0);
+                for (int wz = 0; wz < 7; ++wz)
+                    put_bits(g, sm, x, y, 2, wz, kReaAllBits, conc);
+                put_bits(g, sm, x, y, 2, 7, kReaAllBits,
+                         gridLine ? wtile : rub);
+            }
         }
     }
     for (int z = kReaVaultCeilZ; z <= kReaRoofTopZ; ++z) {
@@ -284,7 +317,6 @@ void rea_stamp_dome_vault(MacroGrid& g, SubField<CellType>& sm) {
     const CellType conc = rea_mats().concrete;
     const CellType pconc = rea_mats().painted_concrete;
     const CellType tin = rea_mats().tin;
-    const CellType neon = rea_mats().neon_tube;
 
     for (int by = 0; by < kLatticeDim; ++by) {
         const int oy = lattice_coord(by);
@@ -299,10 +331,8 @@ void rea_stamp_dome_vault(MacroGrid& g, SubField<CellType>& sm) {
                     const bool isRib = (du == 0 || dv == 0 || du == dv || du == -dv);
                     const int lowZ = isRib && domeZ > 22 ? (domeZ - 1) : domeZ;
                     for (int z = lowZ; z < kReaVaultCeilZ; ++z) {
-                        const bool ringNeon = (r2 >= 16 && r2 <= 25 && z == lowZ);
-                        const CellType mat = ringNeon
-                            ? neon
-                            : ((isRib && z == lowZ) ? tin : pconc);
+                        const CellType mat =
+                            (isRib && z == lowZ) ? tin : pconc;
                         put_cell(g, sm, ox + u, oy + v, z, mat);
                     }
                 }
@@ -412,8 +442,16 @@ void rea_stamp_control_bridge(MacroGrid& g, SubField<CellType>& sm, int cx,
             }
         }
 
-        for (int d : {-4, -3, -2, 2, 3, 4}) {
-            auto stamp_panoramic = [&](int wx, int wy, int axis) {
+        for (int d = -inW; d <= inW; ++d) {
+            auto stamp_side = [&](int wx, int wy, int axis) {
+                if (d == 0) {
+                    if (t == 1) {
+                        put_cell(g, sm, wx, wy, fz, conc);
+                    }
+                    rea_stamp_thin_wall(g, sm, wx, wy, wz0 + 2, axis,
+                                        rea_mats().door_hermetic);
+                    return;
+                }
                 const std::uint64_t pat = axis == 0 ? kReaWallX34 : kReaWallY34;
                 if (t == 1) {
                     put_cell(g, sm, wx, wy, fz, conc);
@@ -426,20 +464,29 @@ void rea_stamp_control_bridge(MacroGrid& g, SubField<CellType>& sm, int cx,
                 rea_stamp_thin_wall(g, sm, wx, wy, wz0 + 1, axis, glass);
                 rea_stamp_window_wall(g, sm, wx, wy, wz0 + 2, axis, tin);
             };
-            stamp_panoramic(cx + hw, cy + d, 0);
-            stamp_panoramic(cx - hw, cy + d, 0);
-            stamp_panoramic(cx + d, cy + hw, 1);
-            stamp_panoramic(cx + d, cy - hw, 1);
+            stamp_side(cx + hw, cy + d, 0);
+            stamp_side(cx - hw, cy + d, 0);
+            stamp_side(cx + d, cy + hw, 1);
+            stamp_side(cx + d, cy - hw, 1);
+            const int transomLo = wz0 + 3;
+            const int transomHi = (t == 0 ? 8 : 19);
+            for (int tz = transomLo; tz <= transomHi; ++tz) {
+                rea_stamp_thin_wall(g, sm, cx + hw, cy + d, tz, 0, glass);
+                rea_stamp_thin_wall(g, sm, cx - hw, cy + d, tz, 0, glass);
+                rea_stamp_thin_wall(g, sm, cx + d, cy + hw, tz, 1, glass);
+                rea_stamp_thin_wall(g, sm, cx + d, cy - hw, tz, 1, glass);
+            }
         }
 
         const int beamZ = t == 0 ? 9 : 20;
         for (int d = -inW; d <= inW; ++d) {
-            const CellType bMat = (d == 0) ? neon : ((d & 1) == 0 ? pipe : tin);
+            const CellType bMat = ((d & 1) == 0 ? pipe : tin);
             put_cell(g, sm, cx + hw, cy + d, beamZ, bMat);
             put_cell(g, sm, cx - hw, cy + d, beamZ, bMat);
             put_cell(g, sm, cx + d, cy + hw, beamZ, bMat);
             put_cell(g, sm, cx + d, cy - hw, beamZ, bMat);
         }
+        (void)neon;
         if (t == 1) {
             rea_stamp_pendant_boom(g, sm, cx + 3, cy + 3, 20, kReaVaultCeilZ);
             rea_stamp_pendant_boom(g, sm, cx - 3, cy - 3, 20, kReaVaultCeilZ);
@@ -472,7 +519,7 @@ void rea_stamp_lab_tower(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
         else if (role == kReaRoleDecontam)
             flMat = ctile;
         else if (role == kReaRoleCanteen || role == kReaRoleStaffQuarters)
-            flMat = rea_mats().lino;
+            flMat = rea_mats().dirty_concrete;
         else if (role == kReaRoleEquipStore)
             flMat = rea_mats().dirty_concrete;
 
@@ -482,9 +529,9 @@ void rea_stamp_lab_tower(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
         else if (role == kReaRoleDecontam)
             wallSkin = ctile;
         else if (role == kReaRoleCanteen || role == kReaRoleStaffQuarters)
-            wallSkin = rea_mats().plaster;
+            wallSkin = pconc;
         else if (role == kReaRoleEquipStore)
-            wallSkin = rea_mats().factory_wall;
+            wallSkin = tin;
 
         for (int dy = -inW; dy <= inW; ++dy) {
             for (int dx = -inW; dx <= inW; ++dx) {
@@ -650,7 +697,7 @@ void rea_stamp_active_core_column(MacroGrid& g, SubField<CellType>& sm, int ox,
     const CellType glass = rea_mats().glass;
 
     for (int z = 3; z <= 22; ++z) {
-        const bool ringZ = (z == 5 || z == 9 || z == 13 || z == 17 || z == 21);
+        const bool ringZ = (z == 3 || z == 6 || z == 14 || z == 22);
         const bool coolantZ = (z == 4 || z == 5 || z == 15 || z == 16);
         for (int dv = 0; dv < 6; ++dv) {
             const int v = 13 + dv;
@@ -660,22 +707,28 @@ void rea_stamp_active_core_column(MacroGrid& g, SubField<CellType>& sm, int ox,
                 const int y = oy + v;
                 const bool corner = (du == 0 || du == 5) && (dv == 0 || dv == 5);
                 if (corner) {
-                    if (z == 3 || z == 22 || ringZ) {
+                    if (z == 3 || z == 14 || z == 22) {
                         put_cell(g, sm, x, y, z, pipe);
                     } else {
                         for (int wz = 0; wz < kSubDim; ++wz)
-                            put_bits(g, sm, x, y, z, wz, kReaFixture4x4, pipe);
+                            put_bits(g, sm, x, y, z, wz, kReaConduit2x2, pipe);
                     }
                     continue;
                 }
-                const bool coolantWest = (du == 1 && dv == 2 && coolantZ);
-                const bool coolantEast = (du == 4 && dv == 3 && coolantZ);
-                if (coolantWest || coolantEast) {
+                const bool fuelSlot =
+                    ((du == 1 && dv == 2) || (du == 4 && dv == 3) ||
+                     (du == 2 && dv == 4) || (du == 3 && dv == 1));
+                if (fuelSlot && coolantZ) {
                     continue;
                 }
-                const bool glassWest = (du == 0 && dv == 2 && coolantZ);
-                const bool glassEast = (du == 5 && dv == 3 && coolantZ);
-                if (glassWest || glassEast) {
+                if (fuelSlot && (z == 3 || z == 13 || z == 14)) {
+                    for (int wz = 0; wz < kSubDim; ++wz)
+                        put_bits(g, sm, x, y, z, wz, kReaFixture4x4, cer);
+                    continue;
+                }
+                const bool glassWin =
+                    ((du == 0 && dv == 2) || (du == 5 && dv == 3)) && coolantZ;
+                if (glassWin) {
                     put_cell(g, sm, x, y, z, glass);
                     continue;
                 }
@@ -683,20 +736,17 @@ void rea_stamp_active_core_column(MacroGrid& g, SubField<CellType>& sm, int ox,
                                        (dv == 2 || dv == 3);
                 if (centerRod) {
                     const CellType rodMat =
-                        ((z & 1) == 0) ? neon : cer;
+                        (z == 4 || z == 15) ? neon : ((z & 1) == 0 ? tin : cer);
                     put_cell(g, sm, x, y, z, rodMat);
                     continue;
                 }
                 const bool outerEdge = (du == 0 || du == 5 || dv == 0 || dv == 5);
-                const bool neonBus = outerEdge &&
-                                     ((du == 2 && (dv == 0 || dv == 5)) ||
-                                      (dv == 3 && (du == 0 || du == 5)));
-                if (neonBus || (ringZ && outerEdge)) {
-                    put_cell(g, sm, x, y, z, neon);
+                if (ringZ && outerEdge) {
+                    put_cell(g, sm, x, y, z, tin);
                 } else if (z == 3 || z == 14 || z == 22) {
                     put_cell(g, sm, x, y, z, conc);
                 } else if (outerEdge) {
-                    put_cell(g, sm, x, y, z, (z & 1) == 0 ? tin : cer);
+                    put_cell(g, sm, x, y, z, (z & 1) == 0 ? conc : cer);
                 } else {
                     put_cell(g, sm, x, y, z, (z & 1) == 0 ? conc : pipe);
                 }
@@ -707,19 +757,34 @@ void rea_stamp_active_core_column(MacroGrid& g, SubField<CellType>& sm, int ox,
 
 void rea_stamp_reactor_well_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
                                 int oy) {
+    const CellType conc = rea_mats().concrete;
     const CellType rub = rea_mats().rubber_floor;
     const CellType wtile = rea_mats().white_ceramic_tile;
     const CellType tread = rea_mats().tread;
+    const CellType tin = rea_mats().tin;
 
     for (int v = 6; v <= 26; ++v) {
         for (int u = 6; u <= 26; ++u) {
-            const bool coreRing =
-                (u >= 11 && u <= 20 && v >= 11 && v <= 20) &&
-                !(u >= 13 && u <= 18 && v >= 13 && v <= 18);
+            if (u >= 11 && u <= 20 && v >= 11 && v <= 20) {
+                if (u >= 13 && u <= 18 && v >= 13 && v <= 18) continue;
+                const bool crossBridge = (u == 15 || u == 16 || v == 15 || v == 16);
+                const int du = u < 16 ? (15 - u) : (u - 16);
+                const int dv = v < 16 ? (15 - v) : (v - 16);
+                if (!crossBridge && (du + dv) <= 6) continue;
+                put_bits(g, sm, ox + u, oy + v, 2, 7, kReaAllBits,
+                         crossBridge ? tread : wtile);
+                continue;
+            }
             const bool cross = (u == 15 || u == 16 || v == 15 || v == 16);
             put_bits(g, sm, ox + u, oy + v, 2, 7, kReaAllBits,
-                     coreRing ? tread : (cross ? wtile : rub));
+                     cross ? wtile : rub);
         }
+    }
+
+    for (const auto& p : std::array<std::array<int, 2>, 4>{{
+             {9, 13}, {22, 18}, {9, 18}, {22, 13}}}) {
+        put_cell(g, sm, ox + p[0], oy + p[1], 3, conc);
+        put_cell(g, sm, ox + p[0], oy + p[1], 4, tin);
     }
 
     rea_stamp_active_core_column(g, sm, ox, oy);
@@ -943,6 +1008,7 @@ void rea_stamp_lab_stair_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
 
 void rea_pour_coolant_loops(World& world, const ReaPlan& plan) {
     const CellType cWater = rea_mats().water;
+    const CellType cAcid = rea_mats().acid;
     for (int by = 0; by < kLatticeDim; ++by) {
         const int oy = lattice_coord(by);
         for (int bx = 0; bx < kLatticeDim; ++bx) {
@@ -951,7 +1017,47 @@ void rea_pour_coolant_loops(World& world, const ReaPlan& plan) {
             for (int z : {4, 5, 15, 16}) {
                 rea_pour_coolant_cell(world, ox + 14, oy + 15, z, cWater);
                 rea_pour_coolant_cell(world, ox + 17, oy + 16, z, cWater);
+                rea_pour_coolant_cell(world, ox + 15, oy + 17, z, cWater);
+                rea_pour_coolant_cell(world, ox + 16, oy + 14, z, cWater);
             }
+            for (int v = 11; v <= 20; ++v) {
+                for (int u = 11; u <= 20; ++u) {
+                    if (!rea_in_coolant_trench(plan, ox + u, oy + v)) continue;
+                    const bool acidPocket =
+                        (u == 13 && v == 12) || (u == 18 && v == 12) ||
+                        (u == 13 && v == 19) || (u == 18 && v == 19);
+                    const CellType cMat = acidPocket ? cAcid : cWater;
+                    for (int sz = 5; sz <= 7; ++sz) {
+                        for (int sy = 0; sy < kSubDim; ++sy) {
+                            for (int sx = 0; sx < kSubDim; ++sx) {
+                                put_atom(world, ox + u, oy + v, 2, sx, sy, sz,
+                                         cMat);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+void rea_paint_stains(World& world, const ReaPlan& plan) {
+    const StainRGB grimeStain = stain_of(rea_mats().dirty_concrete, 55);
+    std::vector<std::uint32_t> dirty;
+    dirty.reserve(32);
+    for (int by = 0; by < kLatticeDim; ++by) {
+        const int oy = lattice_coord(by);
+        for (int bx = 0; bx < kLatticeDim; ++bx) {
+            const int ox = lattice_coord(bx);
+            if (!plan.bays[by][bx].isReactorWell) continue;
+            const std::uint32_t baySeed = hash_u32(
+                plan.salt ^ static_cast<std::uint32_t>(by * 19 + bx * 29));
+            const vec3 moatOrigin{
+                (static_cast<float>(ox + 12) + 0.5f) * kCellSize,
+                (static_cast<float>(oy + 12) + 0.5f) * kCellSize,
+                3.0f * kCellSize};
+            (void)stain_splat(world, moatOrigin, vec3{0.0f, 0.0f, -0.7f},
+                              3.6f, 10, grimeStain, baySeed ^ 0x5EA0u, dirty);
         }
     }
 }
@@ -998,7 +1104,8 @@ void rea_fill_declared(std::uint8_t role, std::int16_t (&decl)[kVerbCount]) {
 }
 
 bool rea_role_hermetic(std::uint8_t role) {
-    return role == kReaRoleBioLab || role == kReaRoleDataVault;
+    return role == kReaRoleControlBridge || role == kReaRoleBioLab ||
+           role == kReaRoleDataVault;
 }
 
 }
@@ -1014,6 +1121,7 @@ void reactor_apply_rules(World& world, int number, const FloorSpec&,
     ReaPlan plan;
     rea_build_plan(plan, seed, number);
     rea_pour_coolant_loops(world, plan);
+    rea_paint_stains(world, plan);
 }
 
 void generate_reactor_floor(World& world, int number, const FloorSpec&,
@@ -1033,7 +1141,7 @@ void generate_reactor_floor(World& world, int number, const FloorSpec&,
     rea_build_plan(plan, seed, number);
 
     sm.reserve_pages(240000);
-    rea_stamp_base_strata(g, sm);
+    rea_stamp_base_strata(g, sm, plan);
     rea_stamp_dome_vault(g, sm);
 
     for (int ny = 0; ny < kLatticeDim; ++ny) {
@@ -1081,18 +1189,18 @@ std::uint32_t reactor_doorways(int number, std::uint32_t seed,
     for (int ny = 0; ny < kLatticeDim; ++ny) {
         const int cy = lattice_coord(ny);
         for (int nx = 0; nx < kLatticeDim; ++nx) {
-            if (rea_is_lift_tower(nx, ny)) continue;
             const int cx = lattice_coord(nx);
+            const int hw = rea_tower_half(nx, ny);
             for (int t = 0; t < kReaTierCount; ++t) {
                 const std::uint8_t cz =
                     static_cast<std::uint8_t>(kReaTierWalkZ[t]);
-                out.push_back(Doorway{rea_w8(cx + kReaTowerHalf), rea_w8(cy),
+                out.push_back(Doorway{rea_w8(cx + hw), rea_w8(cy),
                                       cz, 2u, 0u, leafX});
-                out.push_back(Doorway{rea_w8(cx - kReaTowerHalf), rea_w8(cy),
+                out.push_back(Doorway{rea_w8(cx - hw), rea_w8(cy),
                                       cz, 2u, 0u, leafX});
-                out.push_back(Doorway{rea_w8(cx), rea_w8(cy + kReaTowerHalf),
+                out.push_back(Doorway{rea_w8(cx), rea_w8(cy + hw),
                                       cz, 2u, 1u, leafY});
-                out.push_back(Doorway{rea_w8(cx), rea_w8(cy - kReaTowerHalf),
+                out.push_back(Doorway{rea_w8(cx), rea_w8(cy - hw),
                                       cz, 2u, 1u, leafY});
                 n += 4u;
             }
@@ -1168,7 +1276,31 @@ std::uint32_t reactor_rooms(int number, std::uint32_t seed, FloorRooms& out,
         for (int bx = 0; bx < kLatticeDim; ++bx) {
             const int ox = lattice_coord(bx);
             const ReaBayPlan& bp = plan.bays[by][bx];
-            if (bp.isReactorWell) continue;
+            if (bp.isReactorWell) {
+                static constexpr int kWellGalleries[4][4] = {
+                    {6, 8, 3, 17},
+                    {24, 8, 3, 17},
+                    {11, 6, 10, 4},
+                    {11, 22, 10, 4},
+                };
+                for (int gi = 0; gi < 4; ++gi) {
+                    const std::uint8_t role =
+                        (gi & 1) == 0 ? kReaRoleEquipStore : kReaRoleCanteen;
+                    rea_fill_declared(role, decl);
+                    const std::uint16_t owner =
+                        floor_room_owner(spec, seed, number, n, 0u);
+                    const RoomBox box{
+                        rea_w8(ox + kWellGalleries[gi][0]),
+                        rea_w8(oy + kWellGalleries[gi][1]),
+                        static_cast<std::uint8_t>(kReaTierWalkZ[0]),
+                        static_cast<std::uint8_t>(kWellGalleries[gi][2]),
+                        static_cast<std::uint8_t>(kWellGalleries[gi][3]),
+                        kReaRoomH};
+                    if (room_declare(out, &box, 1, 0u, owner, decl) != kNoRoom)
+                        ++n;
+                }
+                continue;
+            }
             for (int t = 0; t < kReaTierCount; ++t) {
                 const std::uint8_t z0 =
                     static_cast<std::uint8_t>(kReaTierWalkZ[t]);

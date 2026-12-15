@@ -88,7 +88,7 @@ enum ReaCratePreset : std::uint8_t {
     kReaCrateTechCloset = 6,
     kReaCrateWorkshopCab = 7,
     kReaCrateGuardLocker = 8,
-    kReaCrateKitchenCupboard = 9,
+    kReaCrateCableDrum = 9,
     kReaCrateRoomStash = 10,
     kReaCratePublicBox = 11,
 };
@@ -128,8 +128,8 @@ void rea_attach_preset_crate(Registry& reg, Entity e, ReaCratePreset preset,
             (void)attach_crate(reg, e, container_row("guard_locker"),
                                floorNumber, seed);
             break;
-        case kReaCrateKitchenCupboard:
-            (void)attach_crate(reg, e, container_row("kitchen_cupboard"),
+        case kReaCrateCableDrum:
+            (void)attach_crate(reg, e, container_row("substation_cable_drum"),
                                floorNumber, seed);
             break;
         case kReaCrateRoomStash:
@@ -255,12 +255,14 @@ struct ReaWallFixtureSpec {
     ReaCratePreset crate;
 };
 
-constexpr ReaWallFixtureSpec kReaWallFixtures[5] = {
+constexpr ReaWallFixtureSpec kReaWallFixtures[7] = {
     {PropId::ElectricalShield, 0.279f, 0.22f, kReaCrateNone},
     {PropId::MedicineCabinet, 0.159f, 0.26f, kReaCrateMedCabinet},
     {PropId::NoticeBoard, 0.080f, 0.24f, kReaCrateNone},
     {PropId::WaterValve, 0.177f, 0.16f, kReaCrateNone},
     {PropId::Radiator, 0.160f, -0.56f, kReaCrateNone},
+    {PropId::SignDanger6000v, 0.040f, 0.28f, kReaCrateNone},
+    {PropId::SignQuarantine, 0.040f, 0.28f, kReaCrateNone},
 };
 
 struct ReaFurnSpec {
@@ -272,11 +274,7 @@ constexpr ReaFurnSpec kReaVerbFurn[] = {
     {PropId::Sink, interact_row("sink")},
     {PropId::DrinkingFountain, interact_row("drinking_fountain")},
     {PropId::ToiletPan, interact_row("toilet_pan")},
-    {PropId::BedCot, interact_row("bed_cot")},
-    {PropId::Sofa, interact_row("sofa")},
     {PropId::Bench, interact_row("bench")},
-    {PropId::KitchenStove, interact_row("kitchen_stove")},
-    {PropId::KitchenTable, interact_row("kitchen_table")},
 };
 
 }
@@ -312,63 +310,43 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                 const int fz = wz - 1;
                 const int beamZ = t == 0 ? 9 : 20;
 
-                if (rea_try_hang_light(reg, world, layer, occupied, cx + 5, cy,
-                                       beamZ, downFace, PropId::FloodLamp,
-                                       light_row("quartz_uv_lamp"), 0.16f,
-                                       0.0f))
-                    ++placed;
-                if (rea_try_hang_light(reg, world, layer, occupied, cx - 5, cy,
-                                       beamZ, downFace, PropId::FloodLamp,
-                                       light_row("flood_lamp"), 0.16f, 0.0f))
-                    ++placed;
-                if (rea_try_hang_light(reg, world, layer, occupied, cx, cy + 5,
-                                       beamZ, downFace, PropId::FloodLamp,
-                                       light_row("quartz_uv_lamp"), 0.16f,
-                                       kHalfPi))
-                    ++placed;
-                if (rea_try_hang_light(reg, world, layer, occupied, cx, cy - 5,
-                                       beamZ, downFace, PropId::FloodLamp,
-                                       light_row("flood_lamp"), 0.16f,
-                                       kHalfPi))
-                    ++placed;
-                if (rea_try_hang_light(reg, world, layer, occupied, cx + 5,
-                                       cy + 2, beamZ, downFace,
-                                       PropId::BareBulb,
-                                       light_row("emergency_red_plafon"), 0.14f,
-                                       0.0f))
-                    ++placed;
-                if (rea_try_hang_light(reg, world, layer, occupied, cx - 5,
-                                       cy - 2, beamZ, downFace,
-                                       PropId::BareBulb,
-                                       light_row("emergency_red_plafon"), 0.14f,
-                                       0.0f))
-                    ++placed;
-
                 if (t == 0) {
-                    if (rea_try_hang_light(reg, world, layer, occupied, cx + 3,
-                                           cy + 3, 13, downFace,
-                                           PropId::FloodLamp,
-                                           light_row("quartz_uv_lamp"), 0.16f,
+                    if (rea_try_hang_light(reg, world, layer, occupied, cx + 2,
+                                           cy + 2, 13, downFace,
+                                           PropId::BareBulb,
+                                           light_row("bunker_cage_lamp"), 0.14f,
                                            0.0f))
                         ++placed;
-                    if (rea_try_hang_light(reg, world, layer, occupied, cx - 3,
-                                           cy - 3, 13, downFace,
+                    if (rea_try_hang_light(reg, world, layer, occupied, cx - 2,
+                                           cy - 2, 13, downFace,
                                            PropId::FloodLamp,
-                                           light_row("flood_lamp"), 0.16f,
-                                           kHalfPi))
+                                           light_row("quartz_uv_lamp"), 0.14f,
+                                           0.0f))
+                        ++placed;
+                    if (rea_try_hang_light(reg, world, layer, occupied, cx + 5,
+                                           cy + 2, beamZ, downFace,
+                                           PropId::BareBulb,
+                                           light_row("emergency_red_plafon"),
+                                           0.14f, 0.0f))
+                        ++placed;
+                    if (rea_try_hang_light(reg, world, layer, occupied, cx - 5,
+                                           cy - 2, beamZ, downFace,
+                                           PropId::BareBulb,
+                                           light_row("emergency_red_plafon"),
+                                           0.14f, 0.0f))
                         ++placed;
                 } else {
+                    if (rea_try_hang_light(reg, world, layer, occupied, cx - 3,
+                                           cy - 3, 20, downFace,
+                                           PropId::BareBulb,
+                                           light_row("bunker_cage_lamp"), 0.14f,
+                                           0.0f))
+                        ++placed;
                     if (rea_try_hang_light(reg, world, layer, occupied, cx + 3,
                                            cy + 3, 20, downFace,
                                            PropId::FloodLamp,
-                                           light_row("flood_lamp"), 0.16f,
+                                           light_row("quartz_uv_lamp"), 0.14f,
                                            0.0f))
-                        ++placed;
-                    if (rea_try_hang_light(reg, world, layer, occupied, cx - 3,
-                                           cy - 3, 20, downFace,
-                                           PropId::FloodLamp,
-                                           light_row("quartz_uv_lamp"), 0.16f,
-                                           kHalfPi))
                         ++placed;
                 }
 
@@ -378,8 +356,8 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                     std::size_t idx;
                 };
                 const CornerFix cfix[4] = {
-                    {cx + 5, cy + 5, cx + 4, cy + 5, anchor_face_pack(0, -1), 0u},
-                    {cx - 5, cy + 5, cx - 4, cy + 5, anchor_face_pack(0, +1), 1u},
+                    {cx + 5, cy + 5, cx + 4, cy + 5, anchor_face_pack(0, -1), 5u},
+                    {cx - 5, cy + 5, cx - 4, cy + 5, anchor_face_pack(0, +1), 6u},
                     {cx + 5, cy - 5, cx + 4, cy - 5, anchor_face_pack(0, -1), 1u},
                     {cx - 5, cy - 5, cx - 4, cy - 5, anchor_face_pack(0, +1), 0u},
                 };
@@ -466,22 +444,14 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
 
         const LightId mainLid = herm
             ? light_row("quartz_uv_lamp")
-            : (decl[kVerbStore] >= 16 ? light_row("drl_fluorescent")
-                                      : light_row("flood_lamp"));
+            : light_row("bunker_cage_lamp");
         const PropId mainPid =
-            decl[kVerbSleep] > 0 ? PropId::BareBulb : PropId::FloodLamp;
-        if (rea_try_hang_light(reg, world, layer, occupied, mx, my, ceilZ,
-                               downFace, mainPid, mainLid, 0.16f,
-                               static_cast<float>(rh & 1u) * kHalfPi))
-            ++placed;
-
-        if (b0.sx >= 5u && b0.sy >= 5u) {
-            const LightId auxLid = herm ? light_row("emergency_red_plafon")
-                                        : light_row("bunker_cage_lamp");
-            if (rea_try_hang_light(reg, world, layer, occupied,
-                                   static_cast<int>(b0.x) + 1,
-                                   static_cast<int>(b0.y) + 1, ceilZ, downFace,
-                                   PropId::BareBulb, auxLid, 0.14f, 0.0f))
+            (decl[kVerbSleep] > 0 || !herm) ? PropId::BareBulb
+                                            : PropId::FloodLamp;
+        if (b0.sx >= 5u || herm || (rh & 1u) == 0u) {
+            if (rea_try_hang_light(reg, world, layer, occupied, mx, my, ceilZ,
+                                   downFace, mainPid, mainLid, 0.16f,
+                                   static_cast<float>(rh & 1u) * kHalfPi))
                 ++placed;
         }
 
@@ -543,7 +513,7 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
             ReaCratePreset preset = kReaCrateRoomStash;
             PropId cratePid = PropId::SupplyCrate;
             if (decl[kVerbEat] > 0) {
-                preset = kReaCrateKitchenCupboard;
+                preset = kReaCrateWorkshopCab;
                 cratePid = PropId::WoodBox;
             } else if (herm && (rh & 1u) == 0u) {
                 preset = kReaCrateNiiLocker;
@@ -584,7 +554,7 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
             const std::uint32_t wci = rea_ci(ax, ay, az);
             if (!rea_bit_get(occupied, wci) &&
                 !rea_cell_near_doorway(grid, ax, ay, az)) {
-                const std::size_t fIdx = herm ? 1u : ((rh >> 5) % 5u);
+                const std::size_t fIdx = herm ? 6u : ((rh >> 5) % 7u);
                 const ReaWallFixtureSpec& wf = kReaWallFixtures[fIdx];
                 if (rea_place_wall_fixture(
                         reg, world, layer, wx, wy, az, sp.backFace, wf.pid,
@@ -602,39 +572,30 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
         for (int nx = 0; nx < kLatticeDim; ++nx) {
             const int cx = lattice_coord(nx);
             const int hw = rea_mod_tower_half(nx, ny);
-            const int u0 = hw + 1;
-            const int u1 = kLatticeSpacing -
-                           rea_mod_tower_half((nx + 1) & (kLatticeDim - 1), ny) -
-                           1;
-            for (int u : {10, 16, 22}) {
-                if (u < u0 || u > u1) continue;
-                const LightId lowLid = u == 16 ? light_row("quartz_uv_lamp")
-                                               : light_row("flood_lamp");
-                if (rea_try_hang_light(reg, world, layer, occupied, cx + u, cy,
-                                       7, downFace, PropId::FloodLamp, lowLid,
-                                       0.16f, 0.0f))
-                    ++placed;
-                if (rea_try_hang_light(reg, world, layer, occupied, cx + u,
-                                       cy + 1, 19, downFace, PropId::FloodLamp,
-                                       light_row("flood_lamp"), 0.16f, kHalfPi))
-                    ++placed;
-            }
-            const int v0 = hw + 1;
-            const int v1 = kLatticeSpacing -
-                           rea_mod_tower_half(nx, (ny + 1) & (kLatticeDim - 1)) -
-                           1;
-            for (int v : {10, 16, 22}) {
-                if (v < v0 || v > v1) continue;
-                const LightId lowLid = v == 16 ? light_row("quartz_uv_lamp")
-                                               : light_row("flood_lamp");
-                if (rea_try_hang_light(reg, world, layer, occupied, cx, cy + v,
-                                       7, downFace, PropId::FloodLamp, lowLid,
-                                       0.16f, kHalfPi))
-                    ++placed;
-                if (rea_try_hang_light(reg, world, layer, occupied, cx + 1,
-                                       cy + v, 19, downFace, PropId::FloodLamp,
-                                       light_row("flood_lamp"), 0.16f, 0.0f))
-                    ++placed;
+            if (((nx + ny) & 1) == 0) {
+                const int u0 = hw + 1;
+                const int u1 =
+                    kLatticeSpacing -
+                    rea_mod_tower_half((nx + 1) & (kLatticeDim - 1), ny) - 1;
+                if (16 >= u0 && 16 <= u1) {
+                    if (rea_try_hang_light(reg, world, layer, occupied, cx + 16,
+                                           cy, 7, downFace, PropId::FloodLamp,
+                                           light_row("quartz_uv_lamp"), 0.16f,
+                                           0.0f))
+                        ++placed;
+                }
+                const int v0 = hw + 1;
+                const int v1 =
+                    kLatticeSpacing -
+                    rea_mod_tower_half(nx, (ny + 1) & (kLatticeDim - 1)) - 1;
+                if (16 >= v0 && 16 <= v1) {
+                    if (rea_try_hang_light(reg, world, layer, occupied, cx + 1,
+                                           cy + 16, 19, downFace,
+                                           PropId::BareBulb,
+                                           light_row("bunker_cage_lamp"), 0.16f,
+                                           0.0f))
+                        ++placed;
+                }
             }
         }
     }
@@ -648,43 +609,48 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                 spatial_hash(ox, oy, ctx.number, salt ^ 0x5E9Au);
 
             if (isWell) {
-                for (int p : {10, 21}) {
-                    if (rea_try_hang_light(reg, world, layer, occupied, ox + p,
-                                           oy + 15, 7, downFace,
-                                           PropId::FloodLamp,
-                                           light_row("quartz_uv_lamp"), 0.16f,
-                                           0.0f))
-                        ++placed;
-                    if (rea_try_hang_light(reg, world, layer, occupied, ox + 15,
-                                           oy + p, 7, downFace,
-                                           PropId::FloodLamp,
-                                           light_row("flood_lamp"), 0.16f,
-                                           kHalfPi))
-                        ++placed;
-                    if (rea_try_hang_light(reg, world, layer, occupied, ox + p,
-                                           oy + 16, 20, downFace,
-                                           PropId::FloodLamp,
-                                           light_row("flood_lamp"), 0.16f,
-                                           0.0f))
-                        ++placed;
-                    if (rea_try_hang_light(reg, world, layer, occupied, ox + 16,
-                                           oy + p, 20, downFace,
-                                           PropId::FloodLamp,
-                                           light_row("quartz_uv_lamp"), 0.16f,
-                                           kHalfPi))
-                        ++placed;
-                }
+                if (rea_try_hang_light(reg, world, layer, occupied, ox + 15,
+                                       oy + 10, 7, downFace, PropId::FloodLamp,
+                                       light_row("quartz_uv_lamp"), 0.16f,
+                                       kHalfPi))
+                    ++placed;
+                if (rea_try_hang_light(reg, world, layer, occupied, ox + 16,
+                                       oy + 21, 20, downFace, PropId::FloodLamp,
+                                       light_row("quartz_uv_lamp"), 0.16f,
+                                       kHalfPi))
+                    ++placed;
+                if (rea_try_hang_light(reg, world, layer, occupied, ox + 10,
+                                       oy + 15, 7, downFace, PropId::BareBulb,
+                                       light_row("duty_lantern"), 0.16f, 0.0f))
+                    ++placed;
                 if (rea_try_hang_light(reg, world, layer, occupied, ox + 13,
                                        oy + 14, 7, anchor_face_pack(0, -1),
                                        PropId::BareBulb,
                                        light_row("emergency_red_plafon"), 0.14f,
                                        0.0f))
                     ++placed;
-                if (rea_try_hang_light(reg, world, layer, occupied, ox + 18,
-                                       oy + 17, 7, anchor_face_pack(0, +1),
-                                       PropId::BareBulb,
-                                       light_row("emergency_red_plafon"), 0.14f,
+                if (rea_try_hang_light(reg, world, layer, occupied, ox + 15,
+                                       oy + 15, 20, downFace, PropId::FloodLamp,
+                                       light_row("sodium_depot_lamp"), 0.16f,
                                        0.0f))
+                    ++placed;
+                if (rea_try_hang_light(reg, world, layer, occupied, ox + 10,
+                                       oy + 15, 17, downFace, PropId::BareBulb,
+                                       light_row("quartz_uv_lamp"), 0.14f,
+                                       kHalfPi))
+                    ++placed;
+
+                if (rea_place_wall_fixture(
+                        reg, world, layer, wrap_macro(ox + 9),
+                        wrap_macro(oy + 13), 4, anchor_face_pack(0, -1),
+                        PropId::SignDanger6000v, 0.040f, 0.28f, kReaCrateNone,
+                        ctx.number, bh) != entt::null)
+                    ++placed;
+                if (rea_place_wall_fixture(
+                        reg, world, layer, wrap_macro(ox + 22),
+                        wrap_macro(oy + 18), 4, anchor_face_pack(0, +1),
+                        PropId::SignQuarantine, 0.040f, 0.28f, kReaCrateNone,
+                        ctx.number, bh) != entt::null)
                     ++placed;
 
                 struct WellProp {
@@ -696,26 +662,25 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                     ReaCratePreset crate;
                 };
                 const WellProp wprops[8] = {
-                    {11, 14,  2, anchor_face_pack(0, +1), PropId::Terminal,
-                     interact_row("terminal"), light_row("terminal"),
-                     kReaCrateNone},
-                    {20, 17,  2, anchor_face_pack(0, -1), PropId::LabBench,
-                     interact_row("lab_bench"), kNoLight, kReaCrateNone},
-                    {14, 11,  2, anchor_face_pack(1, +1), PropId::SupplyCrate,
+                    { 8, 13,  2, anchor_face_pack(0, -1), PropId::PowerTransformer,
+                     kNoInteract, kNoLight, kReaCrateNone},
+                    {23, 18,  2, anchor_face_pack(0, +1), PropId::PowerTransformer,
+                     kNoInteract, kNoLight, kReaCrateNone},
+                    { 8, 18,  2, anchor_face_pack(0, -1), PropId::CableDrum,
+                     kNoInteract, kNoLight, kReaCrateCableDrum},
+                    {23, 13,  2, anchor_face_pack(0, +1), PropId::SupplyCrate,
                      kNoInteract, kNoLight, kReaCrateNiiLocker},
-                    {17, 20,  2, anchor_face_pack(1, -1),
-                     PropId::DrinkingFountain,
-                     interact_row("drinking_fountain"), kNoLight,
-                     kReaCrateNone},
-                    {11, 11, 13, anchor_face_pack(0, +1), PropId::Terminal,
+                    {11, 20, 13, anchor_face_pack(1, -1), PropId::Terminal,
                      interact_row("terminal"), light_row("terminal"),
                      kReaCrateNone},
-                    {20, 20, 13, anchor_face_pack(0, -1), PropId::LabBench,
+                    {20, 11, 13, anchor_face_pack(1, +1), PropId::LabBench,
                      interact_row("lab_bench"), kNoLight, kReaCrateNone},
-                    {11, 20, 13, anchor_face_pack(1, -1), PropId::SupplyCrate,
-                     kNoInteract, kNoLight, kReaCrateSwitchboard},
-                    {20, 11, 13, anchor_face_pack(1, +1), PropId::Bench,
-                     interact_row("bench"), kNoLight, kReaCrateNone},
+                    {10, 13,  2, anchor_face_pack(0, +1), PropId::Terminal,
+                     interact_row("terminal"), light_row("terminal"),
+                     kReaCrateNone},
+                    {21, 18,  2, anchor_face_pack(0, -1), PropId::Terminal,
+                     interact_row("terminal"), light_row("terminal"),
+                     kReaCrateNone},
                 };
                 for (std::size_t wi = 0u; wi < 8u; ++wi) {
                     const WellProp& wp = wprops[wi];
@@ -728,18 +693,41 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                 }
             } else {
                 if (rea_try_hang_light(reg, world, layer, occupied, ox + 16,
-                                       oy + 10, 19, downFace, PropId::FloodLamp,
-                                       light_row("flood_lamp"), 0.16f, 0.0f))
-                    ++placed;
-                if (rea_try_hang_light(reg, world, layer, occupied, ox + 16,
                                        oy + 22, 19, downFace, PropId::FloodLamp,
                                        light_row("quartz_uv_lamp"), 0.16f,
                                        kHalfPi))
                     ++placed;
                 if (rea_try_hang_light(reg, world, layer, occupied, ox + 18,
-                                       oy + 15, 7, downFace, PropId::FloodLamp,
-                                       light_row("quartz_uv_lamp"), 0.16f,
+                                       oy + 15, 7, downFace, PropId::BareBulb,
+                                       light_row("bunker_cage_lamp"), 0.16f,
                                        0.0f))
+                    ++placed;
+                if (rea_try_hang_light(reg, world, layer, occupied, ox + 22,
+                                       oy + 9, 6, downFace, PropId::FloodLamp,
+                                       light_row("drl_fluorescent"), 0.16f,
+                                       0.0f))
+                    ++placed;
+                if (rea_try_hang_light(reg, world, layer, occupied, ox + 22,
+                                       oy + 9, 17, downFace, PropId::FloodLamp,
+                                       light_row("sodium_depot_lamp"), 0.16f,
+                                       0.0f))
+                    ++placed;
+                if (rea_try_hang_light(reg, world, layer, occupied, ox + 22,
+                                       oy + 22, 6, downFace, PropId::FloodLamp,
+                                       light_row("sodium_depot_lamp"), 0.16f,
+                                       0.0f))
+                    ++placed;
+                if (rea_try_hang_light(reg, world, layer, occupied, ox + 22,
+                                       oy + 22, 17, downFace, PropId::FloodLamp,
+                                       light_row("drl_fluorescent"), 0.16f,
+                                       0.0f))
+                    ++placed;
+
+                if (rea_place_wall_fixture(
+                        reg, world, layer, wrap_macro(ox + 8),
+                        wrap_macro(oy + 20), 4, anchor_face_pack(1, +1),
+                        PropId::SignDanger6000v, 0.040f, 0.28f, kReaCrateNone,
+                        ctx.number, bh) != entt::null)
                     ++placed;
 
                 struct StoreProp {
@@ -751,16 +739,16 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                     ReaCratePreset crate;
                 };
                 const StoreProp sprops[6] = {
-                    { 8, 22, anchor_face_pack(1, +1), PropId::SupplyCrate,
-                     kNoInteract, kNoLight, kReaCrateGuardLocker},
-                    {10, 22, anchor_face_pack(1, +1), PropId::WoodBox,
-                     kNoInteract, kNoLight, kReaCrateWorkshopCab},
+                    { 8, 21, anchor_face_pack(1, +1), PropId::PowerTransformer,
+                     kNoInteract, kNoLight, kReaCrateNone},
+                    {10, 21, anchor_face_pack(1, +1), PropId::CableDrum,
+                     kNoInteract, kNoLight, kReaCrateCableDrum},
                     {12, 22, anchor_face_pack(1, +1), PropId::Workbench,
                      interact_row("workbench"), kNoLight, kReaCrateNone},
-                    { 9, 21, anchor_face_pack(1, +1), PropId::SupplyCrate,
+                    { 9, 22, anchor_face_pack(1, +1), PropId::SupplyCrate,
                      kNoInteract, kNoLight, kReaCrateTechCloset},
-                    {11, 21, anchor_face_pack(1, +1), PropId::WaterBarrel,
-                     kNoInteract, kNoLight, kReaCrateNone},
+                    {11, 22, anchor_face_pack(1, +1), PropId::Autoclave,
+                     interact_row("lab_bench"), kNoLight, kReaCrateNone},
                     {18, 15, anchor_face_pack(0, -1), PropId::Terminal,
                      interact_row("terminal"), light_row("terminal"),
                      kReaCrateNone},

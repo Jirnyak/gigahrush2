@@ -88,9 +88,8 @@ enum MetCratePreset : std::uint8_t {
     kMetCratePlumberCloset = 6,
     kMetCrateMedCabinet = 7,
     kMetCrateMedicalCrate = 8,
-    kMetCrateKitchenCupboard = 9,
-    kMetCrateDepotFreight = 10,
-    kMetCrateDepotTool = 11,
+    kMetCrateDepotFreight = 9,
+    kMetCrateDepotTool = 10,
 };
 
 void met_attach_preset_crate(Registry& reg, Entity e, MetCratePreset preset,
@@ -126,10 +125,6 @@ void met_attach_preset_crate(Registry& reg, Entity e, MetCratePreset preset,
             break;
         case kMetCrateMedicalCrate:
             (void)attach_crate(reg, e, container_row("medical_crate"),
-                               floorNumber, seed);
-            break;
-        case kMetCrateKitchenCupboard:
-            (void)attach_crate(reg, e, container_row("kitchen_cupboard"),
                                floorNumber, seed);
             break;
         case kMetCrateDepotFreight:
@@ -280,12 +275,13 @@ struct MetWallFixtureSpec {
     MetCratePreset crate;
 };
 
-constexpr MetWallFixtureSpec kMetWallFixtures[5] = {
+constexpr MetWallFixtureSpec kMetWallFixtures[6] = {
     {PropId::NoticeBoard, 0.080f, 0.24f, kMetCrateNone},
     {PropId::MedicineCabinet, 0.159f, 0.26f, kMetCrateMedCabinet},
     {PropId::ElectricalShield, 0.279f, 0.22f, kMetCrateNone},
     {PropId::WaterValve, 0.177f, 0.16f, kMetCrateNone},
     {PropId::Radiator, 0.160f, -0.56f, kMetCrateNone},
+    {PropId::SignDanger6000v, 0.040f, 0.28f, kMetCrateNone},
 };
 
 struct MetFurnSpec {
@@ -297,11 +293,7 @@ constexpr MetFurnSpec kMetVerbFurn[] = {
     {PropId::Sink, interact_row("sink")},
     {PropId::DrinkingFountain, interact_row("drinking_fountain")},
     {PropId::ToiletPan, interact_row("toilet_pan")},
-    {PropId::BedCot, interact_row("bed_cot")},
-    {PropId::Sofa, interact_row("sofa")},
     {PropId::Bench, interact_row("bench")},
-    {PropId::KitchenStove, interact_row("kitchen_stove")},
-    {PropId::KitchenTable, interact_row("kitchen_table")},
 };
 
 }
@@ -337,64 +329,41 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                 const int fz = wz - 1;
                 const int archZ = t == 0 ? 8 : 20;
 
-                if (met_try_hang_light(reg, world, layer, occupied, cx + 6, cy,
-                                       archZ, downFace, PropId::FloodLamp,
-                                       light_row("drl_fluorescent"), 0.16f,
-                                       0.0f))
-                    ++placed;
-                if (met_try_hang_light(reg, world, layer, occupied, cx - 6, cy,
-                                       archZ, downFace, PropId::FloodLamp,
-                                       light_row("sodium_depot_lamp"), 0.16f,
-                                       0.0f))
-                    ++placed;
-                if (met_try_hang_light(reg, world, layer, occupied, cx, cy + 6,
-                                       archZ, downFace, PropId::FloodLamp,
-                                       light_row("drl_fluorescent"), 0.16f,
-                                       kHalfPi))
-                    ++placed;
-                if (met_try_hang_light(reg, world, layer, occupied, cx, cy - 6,
-                                       archZ, downFace, PropId::FloodLamp,
-                                       light_row("sodium_depot_lamp"), 0.16f,
-                                       kHalfPi))
-                    ++placed;
-
                 if (t == 0) {
-                    if (met_try_hang_light(reg, world, layer, occupied, cx + 3,
+                    if (met_try_hang_light(reg, world, layer, occupied, cx + 2,
                                            cy + 3, 9, downFace,
                                            PropId::FloodLamp,
-                                           light_row("drl_fluorescent"), 0.16f,
-                                           0.0f))
+                                           light_row("sodium_depot_lamp"),
+                                           0.16f, 0.0f))
                         ++placed;
-                    if (met_try_hang_light(reg, world, layer, occupied, cx - 3,
-                                           cy - 3, 9, downFace,
-                                           PropId::FloodLamp,
-                                           light_row("drl_fluorescent"), 0.16f,
-                                           0.0f))
-                        ++placed;
-                    if (met_try_hang_light(reg, world, layer, occupied, cx + 3,
+                    if (met_try_hang_light(reg, world, layer, occupied, cx - 2,
                                            cy - 3, 9, downFace,
                                            PropId::BareBulb,
-                                           light_row("duty_lantern"), 0.14f,
+                                           light_row("bunker_cage_lamp"), 0.14f,
                                            0.0f))
                         ++placed;
-                    if (met_try_hang_light(reg, world, layer, occupied, cx - 3,
-                                           cy + 3, 9, downFace,
-                                           PropId::BareBulb,
-                                           light_row("duty_lantern"), 0.14f,
-                                           0.0f))
+                    if (met_try_hang_light(reg, world, layer, occupied, cx + 6,
+                                           cy, archZ, downFace, PropId::BareBulb,
+                                           light_row("emergency_red_plafon"),
+                                           0.14f, 0.0f))
+                        ++placed;
+                    if (met_try_hang_light(reg, world, layer, occupied, cx - 6,
+                                           cy, archZ, downFace, PropId::BareBulb,
+                                           light_row("emergency_red_plafon"),
+                                           0.14f, 0.0f))
                         ++placed;
                 } else {
                     if (met_try_hang_light(reg, world, layer, occupied, cx + 3,
                                            cy + 3, 20, downFace,
                                            PropId::FloodLamp,
-                                           light_row("drl_fluorescent"), 0.16f,
-                                           0.0f))
+                                           light_row("sodium_depot_lamp"),
+                                           0.16f, 0.0f))
                         ++placed;
                     if (met_try_hang_light(reg, world, layer, occupied, cx - 3,
                                            cy - 3, 20, downFace,
-                                           PropId::FloodLamp,
-                                           light_row("sodium_depot_lamp"),
-                                           0.16f, kHalfPi))
+                                           PropId::BareBulb,
+                                           light_row("bunker_cage_lamp"), 0.14f,
+                                           0.0f))
                         ++placed;
                 }
 
@@ -495,23 +464,16 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
         const int my = static_cast<int>(b0.y) + static_cast<int>(b0.sy) / 2;
 
         const LightId mainLid = herm
-            ? light_row("drl_fluorescent")
-            : (decl[kVerbStore] >= 16 ? light_row("sodium_depot_lamp")
-                                      : light_row("duty_lantern"));
+            ? light_row("bunker_cage_lamp")
+            : (decl[kVerbStore] >= 16 ? light_row("duty_lantern")
+                                      : light_row("bunker_cage_lamp"));
         const PropId mainPid =
-            decl[kVerbSleep] > 0 ? PropId::BareBulb : PropId::FloodLamp;
-        if (met_try_hang_light(reg, world, layer, occupied, mx, my, ceilZ,
-                               downFace, mainPid, mainLid, 0.16f,
-                               static_cast<float>(rh & 1u) * kHalfPi))
-            ++placed;
-
-        if (b0.sx >= 5u && b0.sy >= 5u) {
-            const LightId auxLid = herm ? light_row("emergency_red_plafon")
-                                        : light_row("bunker_cage_lamp");
-            if (met_try_hang_light(reg, world, layer, occupied,
-                                   static_cast<int>(b0.x) + 1,
-                                   static_cast<int>(b0.y) + 1, ceilZ, downFace,
-                                   PropId::BareBulb, auxLid, 0.14f, 0.0f))
+            (decl[kVerbSleep] > 0 || herm) ? PropId::BareBulb
+                                           : PropId::FloodLamp;
+        if (b0.sx >= 5u || herm || (rh & 1u) == 0u) {
+            if (met_try_hang_light(reg, world, layer, occupied, mx, my, ceilZ,
+                                   downFace, mainPid, mainLid, 0.16f,
+                                   static_cast<float>(rh & 1u) * kHalfPi))
                 ++placed;
         }
 
@@ -565,7 +527,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
             MetCratePreset preset = kMetCrateRoomStash;
             PropId cratePid = PropId::SupplyCrate;
             if (decl[kVerbEat] > 0) {
-                preset = kMetCrateKitchenCupboard;
+                preset = kMetCrateDepotFreight;
                 cratePid = PropId::WoodBox;
             } else if (herm && (rh & 1u) == 0u) {
                 preset = kMetCrateShelterReserve;
@@ -606,7 +568,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
             const std::uint32_t wci = met_ci(ax, ay, az);
             if (!met_bit_get(occupied, wci) &&
                 !met_cell_near_doorway(grid, ax, ay, az)) {
-                const std::size_t fIdx = herm ? 1u : ((rh >> 5) % 5u);
+                const std::size_t fIdx = herm ? 5u : ((rh >> 5) % 6u);
                 const MetWallFixtureSpec& wf = kMetWallFixtures[fIdx];
                 if (met_place_wall_fixture(
                         reg, world, layer, wx, wy, az, sp.backFace, wf.pid,
@@ -624,41 +586,37 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
         for (int nx = 0; nx < kLatticeDim; ++nx) {
             const int cx = lattice_coord(nx);
             const int hw = met_mod_tower_half(nx, ny);
-            const int u0 = hw + 1;
-            const int u1 = kLatticeSpacing -
-                           met_mod_tower_half((nx + 1) & (kLatticeDim - 1), ny) -
-                           1;
-            for (int u : {11, 16, 21}) {
-                if (u < u0 || u > u1) continue;
-                const LightId lowLid = u == 16 ? light_row("drl_fluorescent")
-                                               : light_row("sodium_depot_lamp");
-                if (met_try_hang_light(reg, world, layer, occupied, cx + u, cy,
-                                       7, downFace, PropId::FloodLamp, lowLid,
-                                       0.16f, 0.0f))
-                    ++placed;
-                if (met_try_hang_light(reg, world, layer, occupied, cx + u,
-                                       cy + 1, 18, downFace, PropId::FloodLamp,
-                                       light_row("drl_fluorescent"), 0.16f,
-                                       kHalfPi))
-                    ++placed;
-            }
-            const int v0 = hw + 1;
-            const int v1 = kLatticeSpacing -
-                           met_mod_tower_half(nx, (ny + 1) & (kLatticeDim - 1)) -
-                           1;
-            for (int v : {11, 16, 21}) {
-                if (v < v0 || v > v1) continue;
-                const LightId lowLid = v == 16 ? light_row("drl_fluorescent")
-                                               : light_row("sodium_depot_lamp");
-                if (met_try_hang_light(reg, world, layer, occupied, cx, cy + v,
-                                       7, downFace, PropId::FloodLamp, lowLid,
-                                       0.16f, kHalfPi))
-                    ++placed;
-                if (met_try_hang_light(reg, world, layer, occupied, cx + 1,
-                                       cy + v, 18, downFace, PropId::FloodLamp,
-                                       light_row("drl_fluorescent"), 0.16f,
-                                       0.0f))
-                    ++placed;
+            if (((nx + ny) & 1) == 0) {
+                const int u0 = hw + 1;
+                const int u1 =
+                    kLatticeSpacing -
+                    met_mod_tower_half((nx + 1) & (kLatticeDim - 1), ny) - 1;
+                if (11 >= u0 && 11 <= u1) {
+                    if (met_try_hang_light(reg, world, layer, occupied, cx + 11,
+                                           cy, 7, downFace, PropId::FloodLamp,
+                                           light_row("sodium_depot_lamp"),
+                                           0.16f, 0.0f))
+                        ++placed;
+                }
+                if (16 >= u0 && 16 <= u1) {
+                    if (met_try_hang_light(reg, world, layer, occupied, cx + 16,
+                                           cy, 7, downFace, PropId::BareBulb,
+                                           light_row("bunker_cage_lamp"), 0.16f,
+                                           0.0f))
+                        ++placed;
+                }
+                const int v0 = hw + 1;
+                const int v1 =
+                    kLatticeSpacing -
+                    met_mod_tower_half(nx, (ny + 1) & (kLatticeDim - 1)) - 1;
+                if (16 >= v0 && 16 <= v1) {
+                    if (met_try_hang_light(reg, world, layer, occupied, cx + 1,
+                                           cy + 16, 18, downFace,
+                                           PropId::FloodLamp,
+                                           light_row("drl_fluorescent"), 0.16f,
+                                           0.0f))
+                        ++placed;
+                }
             }
         }
     }
@@ -672,41 +630,40 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                 spatial_hash(ox, oy, ctx.number, salt ^ 0x4E9Au);
 
             if (isTrack) {
-                for (int p : {11, 21}) {
-                    if (met_try_hang_light(reg, world, layer, occupied, ox + p,
-                                           oy + 15, 7, downFace,
-                                           PropId::FloodLamp,
-                                           light_row("sodium_depot_lamp"),
-                                           0.16f, 0.0f))
-                        ++placed;
-                    if (met_try_hang_light(reg, world, layer, occupied, ox + 15,
-                                           oy + p, 7, downFace,
-                                           PropId::FloodLamp,
-                                           light_row("drl_fluorescent"), 0.16f,
-                                           kHalfPi))
-                        ++placed;
-                    if (met_try_hang_light(reg, world, layer, occupied, ox + p,
-                                           oy + 16, 19, downFace,
-                                           PropId::FloodLamp,
-                                           light_row("drl_fluorescent"), 0.16f,
-                                           0.0f))
-                        ++placed;
-                    if (met_try_hang_light(reg, world, layer, occupied, ox + 16,
-                                           oy + p, 19, downFace,
-                                           PropId::FloodLamp,
-                                           light_row("sodium_depot_lamp"),
-                                           0.16f, kHalfPi))
-                        ++placed;
-                }
-                if (met_try_hang_light(reg, world, layer, occupied, ox + 14,
-                                       oy + 12, 5, downFace, PropId::BareBulb,
+                if (met_try_hang_light(reg, world, layer, occupied, ox + 11,
+                                       oy + 10, 6, anchor_face_pack(1, +1),
+                                       PropId::BareBulb,
+                                       light_row("bunker_cage_lamp"), 0.14f,
+                                       0.0f))
+                    ++placed;
+                if (met_try_hang_light(reg, world, layer, occupied, ox + 21,
+                                       oy + 17, 6, anchor_face_pack(1, -1),
+                                       PropId::BareBulb,
+                                       light_row("bunker_cage_lamp"), 0.14f,
+                                       0.0f))
+                    ++placed;
+                if (met_try_hang_light(reg, world, layer, occupied, ox + 16,
+                                       oy + 21, 7, downFace, PropId::FloodLamp,
+                                       light_row("drl_fluorescent"), 0.16f,
+                                       0.0f))
+                    ++placed;
+                if (met_try_hang_light(reg, world, layer, occupied, ox + 24,
+                                       oy + 13, 6, downFace, PropId::BareBulb,
                                        light_row("emergency_red_plafon"), 0.14f,
                                        0.0f))
                     ++placed;
-                if (met_try_hang_light(reg, world, layer, occupied, ox + 18,
-                                       oy + 13, 5, downFace, PropId::BareBulb,
-                                       light_row("drl_fluorescent"), 0.14f,
-                                       0.0f))
+
+                if (met_place_wall_fixture(
+                        reg, world, layer, wrap_macro(ox + 14),
+                        wrap_macro(oy + 9), 4, anchor_face_pack(1, +1),
+                        PropId::SignDanger6000v, 0.040f, 0.28f, kMetCrateNone,
+                        ctx.number, bh) != entt::null)
+                    ++placed;
+                if (met_place_wall_fixture(
+                        reg, world, layer, wrap_macro(ox + 18),
+                        wrap_macro(oy + 18), 4, anchor_face_pack(1, -1),
+                        PropId::SignDanger6000v, 0.040f, 0.28f, kMetCrateNone,
+                        ctx.number, bh) != entt::null)
                     ++placed;
 
                 if (met_try_car_stand_prop(
@@ -736,23 +693,30 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                     LightId lid;
                     MetCratePreset crate;
                 };
-                const PlatProp pprops[6] = {
+                const PlatProp pprops[9] = {
                     {12,  8, anchor_face_pack(1, +1), PropId::Bench,
                      interact_row("bench"), kNoLight, kMetCrateNone},
-                    {18,  8, anchor_face_pack(1, +1), PropId::SupplyCrate,
-                     kNoInteract, kNoLight, kMetCratePublicBox},
-                    {12, 20, anchor_face_pack(1, -1), PropId::Bench,
-                     interact_row("bench"), kNoLight, kMetCrateNone},
+                    {18,  8, anchor_face_pack(1, +1), PropId::CableDrum,
+                     kNoInteract, kNoLight, kMetCrateNone},
+                    {11, 21, anchor_face_pack(1, -1), PropId::Terminal,
+                     interact_row("cash_desk"), light_row("terminal"),
+                     kMetCrateNone},
+                    {12, 21, anchor_face_pack(1, -1), PropId::SupplyCrate,
+                     kNoInteract, kNoLight, kMetCrateGuardLocker},
                     {16, 21, anchor_face_pack(1, -1), PropId::Terminal,
                      interact_row("terminal"), light_row("terminal"),
                      kMetCrateNone},
-                    {11, 22, anchor_face_pack(1, -1), PropId::DrinkingFountain,
+                    {14, 20, anchor_face_pack(1, -1), PropId::DrinkingFountain,
                      interact_row("drinking_fountain"), kNoLight,
                      kMetCrateNone},
                     {17, 22, anchor_face_pack(1, -1), PropId::WoodBox,
                      kNoInteract, kNoLight, kMetCrateTechCloset},
+                    {23,  9, anchor_face_pack(0, -1), PropId::MineCart,
+                     kNoInteract, kNoLight, kMetCrateNone},
+                    { 9, 19, anchor_face_pack(0, +1), PropId::MineCart,
+                     kNoInteract, kNoLight, kMetCrateNone},
                 };
-                for (std::size_t pi = 0u; pi < 6u; ++pi) {
+                for (std::size_t pi = 0u; pi < 9u; ++pi) {
                     const PlatProp& pp = pprops[pi];
                     if (met_try_stand_prop(
                             reg, world, layer, occupied, ctx.number,
@@ -763,14 +727,9 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                 }
             } else {
                 if (met_try_hang_light(reg, world, layer, occupied, ox + 16,
-                                       oy + 10, 18, downFace, PropId::FloodLamp,
-                                       light_row("drl_fluorescent"), 0.16f,
+                                       oy + 10, 18, downFace, PropId::BareBulb,
+                                       light_row("bunker_cage_lamp"), 0.16f,
                                        0.0f))
-                    ++placed;
-                if (met_try_hang_light(reg, world, layer, occupied, ox + 16,
-                                       oy + 22, 18, downFace, PropId::FloodLamp,
-                                       light_row("sodium_depot_lamp"), 0.16f,
-                                       kHalfPi))
                     ++placed;
                 if (met_try_hang_light(reg, world, layer, occupied, ox + 18,
                                        oy + 15, 7, downFace, PropId::FloodLamp,
@@ -799,13 +758,13 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                     LightId lid;
                     MetCratePreset crate;
                 };
-                const EscProp eprops[6] = {
+                const EscProp eprops[7] = {
                     {18,  8, anchor_face_pack(0, -1), PropId::Workbench,
                      interact_row("workbench"), kNoLight, kMetCrateNone},
-                    {23,  8, anchor_face_pack(0, +1), PropId::WoodBox,
-                     kNoInteract, kNoLight, kMetCrateDepotTool},
-                    {19, 12, anchor_face_pack(1, +1), PropId::SupplyCrate,
-                     kNoInteract, kNoLight, kMetCrateTechCloset},
+                    {23,  8, anchor_face_pack(0, +1), PropId::CableDrum,
+                     kNoInteract, kNoLight, kMetCrateNone},
+                    {19, 12, anchor_face_pack(1, +1), PropId::MineCart,
+                     kNoInteract, kNoLight, kMetCrateNone},
                     {23, 12, anchor_face_pack(1, +1), PropId::WaterBarrel,
                      kNoInteract, kNoLight, kMetCrateNone},
                     {18, 20, anchor_face_pack(0, -1), PropId::Terminal,
@@ -813,8 +772,10 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                      kMetCrateNone},
                     {18, 22, anchor_face_pack(0, -1), PropId::Bench,
                      interact_row("bench"), kNoLight, kMetCrateNone},
+                    {22, 13, anchor_face_pack(1, +1), PropId::WoodBox,
+                     kNoInteract, kNoLight, kMetCrateDepotTool},
                 };
-                for (std::size_t ei = 0u; ei < 6u; ++ei) {
+                for (std::size_t ei = 0u; ei < 7u; ++ei) {
                     const EscProp& ep = eprops[ei];
                     if (met_try_stand_prop(
                             reg, world, layer, occupied, ctx.number,
