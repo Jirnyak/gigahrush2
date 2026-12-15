@@ -78,7 +78,7 @@ inline constexpr SoundDef kSoundDefs[kSoundCount] = {
     // weapon_fire: залп двух стволов 12/70 разом (в файле два удара): два заряда по 2.0 г — 125 + 10·lg(4.0/0.25) = 137 дБ; механики залпа нет, строка впрок
     {"shot_doublebarrel", 137.0f, 2800u, 1u, 2u, {"shots/shell_double_01.wav", "shots/shell_double_02.wav"}, 90.0f, 1.0f, 0.174f, 40.0f, 180u, 0.0f, 0.0f, 0.0f, 2u, {{1.0f, 0.24f, 80.0f}, {2.0f, 0.36f, 3.0f}}},
     // explosion: РГД-5 (110 г ТНТ): 174 дБ пика на 5 м по Кинни — Грэму, энергия за 100 мс назад к 1 м по 1/r (ударная волна у заряда не 1/r); ref_j — энергия 110 г ТНТ, 110 · 4184 Дж/г; другой заряд — 10·lg энергии, как выстрел от пороха
-    {"blast", 158.0f, 4000u, 8u, 0u, {}, 80.0f, 0.44f, 0.35f, 180.0f, 550u, 0.0f, 0.0f, 460240.0f, 1u, {{1.0f, 0.7f, 250.0f}}},
+    {"blast", 158.0f, 4000u, 8u, 3u, {"sfx/blast_01.wav", "sfx/blast_02.wav", "sfx/blast_03.wav"}, 80.0f, 0.44f, 0.35f, 180.0f, 550u, 0.0f, 0.0f, 460240.0f, 1u, {{1.0f, 0.7f, 250.0f}}},
     // footstep: шаг в обуви по бетону: оценка 50–70 дБА на 1 м, крадучись ~45, бег ~70; груз тела растит давление множителем
     {"step_concrete", 60.0f, 400u, 3u, 12u, {"steps/concrete_01.wav", "steps/concrete_02.wav", "steps/concrete_03.wav", "steps/concrete_04.wav", "steps/concrete_05.wav", "steps/concrete_06.wav", "steps/concrete_07.wav", "steps/concrete_08.wav", "steps/concrete_09.wav", "steps/concrete_10.wav", "steps/concrete_11.wav", "steps/concrete_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 0.0f, 1u, {{1.0f, 0.1f, 8.0f}}},
     // footstep: шаг в обуви по асфальту: та же оценка 50–70 дБА на 1 м, что у бетона; покрытие звучит файлом
@@ -100,23 +100,23 @@ inline constexpr SoundDef kSoundDefs[kSoundCount] = {
     // footstep: шаг по воде / луже: 12 дублей в data/sounds/steps/ (жидкость пока не биндится в materials.csv)
     {"step_water", 60.0f, 400u, 3u, 12u, {"steps/water_01.wav", "steps/water_02.wav", "steps/water_03.wav", "steps/water_04.wav", "steps/water_05.wav", "steps/water_06.wav", "steps/water_07.wav", "steps/water_08.wav", "steps/water_09.wav", "steps/water_10.wav", "steps/water_11.wav", "steps/water_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 0.0f, 1u, {{1.0f, 0.1f, 8.0f}}},
     // door: дверь квартиры закрыли обычной рукой: оценка 77 дБА на 1 м (открыть ~60, хлопнуть ~90); рука тела или толпа
-    {"door", 77.0f, 1200u, 4u, 0u, {}, 780.0f, 1.0f, 0.088f, 150.0f, 280u, 0.0f, 0.0f, 0.0f, 1u, {{1.0f, 0.168f, 8.0f}}},
+    {"door", 77.0f, 1200u, 4u, 3u, {"sfx/door_01.wav", "sfx/door_02.wav", "sfx/door_03.wav"}, 780.0f, 1.0f, 0.088f, 150.0f, 280u, 0.0f, 0.0f, 0.0f, 1u, {{1.0f, 0.168f, 8.0f}}},
     // container: крышку ящика открыли: оценка 65 дБА на 1 м (уронить металлическую ~75)
-    {"crate_open", 65.0f, 2200u, 5u, 0u, {}, 400.0f, 2.5f, 0.0f, 0.0f, 160u, 0.0f, 0.0f, 0.0f, 2u, {{1.0f, 0.12f, 70.0f}, {3.5f, 0.24f, 6.0f}}},
+    {"crate_open", 65.0f, 2200u, 5u, 3u, {"sfx/crate_open_01.wav", "sfx/crate_open_02.wav", "sfx/crate_open_03.wav"}, 400.0f, 2.5f, 0.0f, 0.0f, 160u, 0.0f, 0.0f, 0.0f, 2u, {{1.0f, 0.12f, 70.0f}, {3.5f, 0.24f, 6.0f}}},
     // body: тело 70 кг оседает: центр масс падает на 1 м, E = 70·9.81·1 ≈ 690 Дж; на бетон 85 дБ на 1 м — оценка 75–95 дБА по падению гири 40 кг (96–97 дБА на 2.5–3 м), плоть излучает слабее стали
-    {"body_fall", 85.0f, 1600u, 6u, 0u, {}, 65.0f, 1.0f, 0.08f, 30.0f, 140u, 0.0f, 0.0f, 690.0f, 1u, {{1.0f, 0.26f, 45.0f}}},
+    {"body_fall", 85.0f, 1600u, 6u, 3u, {"body/body_fall_01.wav", "body/body_fall_02.wav", "body/body_fall_03.wav"}, 65.0f, 1.0f, 0.08f, 30.0f, 140u, 0.0f, 0.0f, 690.0f, 1u, {{1.0f, 0.26f, 45.0f}}},
     // body: ворошат одежду и сумку — обыск трупа и кража: оценка 40–55 дБА на 1 м
-    {"corpse_search", 45.0f, 600u, 6u, 0u, {}, 65.0f, 1.0f, 0.04f, 30.0f, 140u, 0.0f, 0.0f, 0.0f, 1u, {{1.0f, 0.13f, 45.0f}}},
+    {"corpse_search", 45.0f, 600u, 6u, 3u, {"body/corpse_search_01.wav", "body/corpse_search_02.wav", "body/corpse_search_03.wav"}, 65.0f, 1.0f, 0.04f, 30.0f, 140u, 0.0f, 0.0f, 0.0f, 1u, {{1.0f, 0.13f, 45.0f}}},
     // melee: магазин вынут — механика ствола по моменту окна (sound_cues.csv): оценка 55–75 дБА на 1 м
-    {"mag_out", 65.0f, 600u, 2u, 0u, {}, 1100.0f, 1.0f, 0.036f, 6.0f, 50u, 0.0f, 0.0f, 0.0f, 3u, {{1.0f, 0.07f, 9.0f}, {2.76f, 0.06f, 5.0f}, {5.4f, 0.03f, 3.0f}}},
+    {"mag_out", 65.0f, 600u, 2u, 3u, {"weapons/mag_out_01.wav", "weapons/mag_out_02.wav", "weapons/mag_out_03.wav"}, 1100.0f, 1.0f, 0.036f, 6.0f, 50u, 0.0f, 0.0f, 0.0f, 3u, {{1.0f, 0.07f, 9.0f}, {2.76f, 0.06f, 5.0f}, {5.4f, 0.03f, 3.0f}}},
     // melee: магазин вставлен — глухой удар и защёлка: оценка 55–75 дБА на 1 м
-    {"mag_in", 65.0f, 600u, 2u, 0u, {}, 420.0f, 1.0f, 0.05f, 5.0f, 70u, 0.0f, 0.0f, 0.0f, 3u, {{1.0f, 0.09f, 18.0f}, {2.3f, 0.07f, 9.0f}, {4.1f, 0.04f, 4.0f}}},
+    {"mag_in", 65.0f, 600u, 2u, 3u, {"weapons/mag_in_01.wav", "weapons/mag_in_02.wav", "weapons/mag_in_03.wav"}, 420.0f, 1.0f, 0.05f, 5.0f, 70u, 0.0f, 0.0f, 0.0f, 3u, {{1.0f, 0.09f, 18.0f}, {2.3f, 0.07f, 9.0f}, {4.1f, 0.04f, 4.0f}}},
     // melee: затвор — рукоять назад или вперёд: оценка 65–85 дБА на 1 м
-    {"bolt", 75.0f, 600u, 2u, 0u, {}, 650.0f, 0.92f, 0.06f, 12.0f, 110u, 0.0f, 0.0f, 0.0f, 3u, {{1.0f, 0.08f, 28.0f}, {1.9f, 0.07f, 14.0f}, {3.7f, 0.05f, 7.0f}}},
+    {"bolt", 75.0f, 600u, 2u, 4u, {"weapons/bolt_01.wav", "weapons/bolt_02.wav", "weapons/bolt_03.wav", "weapons/bolt_04.wav"}, 650.0f, 0.92f, 0.06f, 12.0f, 110u, 0.0f, 0.0f, 0.0f, 3u, {{1.0f, 0.08f, 28.0f}, {1.9f, 0.07f, 14.0f}, {3.7f, 0.05f, 7.0f}}},
     // melee: удар по телу кулаком или дубинкой — звук деяния для свидетеля: оценка 70–90 дБА на 1 м
-    {"strike", 80.0f, 600u, 2u, 0u, {}, 110.0f, 0.85f, 0.12f, 25.0f, 140u, 0.0f, 0.0f, 0.0f, 2u, {{1.0f, 0.3f, 30.0f}, {2.3f, 0.15f, 12.0f}}},
+    {"strike", 80.0f, 600u, 2u, 3u, {"body/strike_01.wav", "body/strike_02.wav", "body/strike_03.wav"}, 110.0f, 0.85f, 0.12f, 25.0f, 140u, 0.0f, 0.0f, 0.0f, 2u, {{1.0f, 0.3f, 30.0f}, {2.3f, 0.15f, 12.0f}}},
     // body: крик убиваемого — звук деяния для свидетеля: 105–110 дБА на 1 м (Begault 2008: в среднем 114, предел 126)
-    {"scream", 105.0f, 1500u, 6u, 0u, {}, 620.0f, 0.8f, 0.05f, 300.0f, 700u, 0.0f, 0.0f, 0.0f, 4u, {{1.0f, 0.3f, 400.0f}, {2.0f, 0.2f, 350.0f}, {3.0f, 0.12f, 300.0f}, {4.0f, 0.06f, 250.0f}}},
+    {"scream", 105.0f, 1500u, 6u, 3u, {"body/scream_01.wav", "body/scream_02.wav", "body/scream_03.wav"}, 620.0f, 0.8f, 0.05f, 300.0f, 700u, 0.0f, 0.0f, 0.0f, 4u, {{1.0f, 0.3f, 400.0f}, {2.0f, 0.2f, 350.0f}, {3.0f, 0.12f, 300.0f}, {4.0f, 0.06f, 250.0f}}},
 };
 
 inline const SoundDef& sound_def(SoundRow r) {
