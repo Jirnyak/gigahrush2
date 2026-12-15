@@ -1459,11 +1459,11 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                 if (nrE && ctx.pool.valid(nrE->id) && eqE) {
                     const game::Inventory& einv = ctx.pool.inventory(nrE->id);
                     const game::ItemId headIt = game::equipped_item(
-                        einv, *eqE, game::role_slot(game::FormRole::Head));
+                        einv, *eqE, game::role_slot(game::FormRole::Sense));
                     const game::ItemId torsoIt = game::equipped_item(
                         einv, *eqE, game::kTorsoSlot);
                     const game::ItemId rootIt = game::equipped_item(
-                        einv, *eqE, game::role_slot(game::FormRole::Root));
+                        einv, *eqE, game::role_slot(game::FormRole::Core));
                     if (game::item_valid(headIt)) {
                         ImGui::TextColored(crt::kPhosphor, "  + Голова: %s",
                                            game::item_name(headIt));

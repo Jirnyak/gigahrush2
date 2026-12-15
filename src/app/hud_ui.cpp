@@ -546,12 +546,12 @@ void draw_status(const HudContext& c) {
             : nullptr;
     const game::ItemId headItem =
         (nr && eq) ? game::equipped_item(c.pool->inventory(nr->id), *eq,
-                                         game::role_slot(game::FormRole::Head))
+                                         game::role_slot(game::FormRole::Sense))
                    : game::kInvalidItem;
     const bool headIntact =
         (nr && eq &&
          game::equipped_intact_index(c.pool->inventory(nr->id), *eq,
-                                     game::role_slot(game::FormRole::Head)) >= 0);
+                                     game::role_slot(game::FormRole::Sense)) >= 0);
 
     if (player_critically_wounded(c)) {
         const float pulse =

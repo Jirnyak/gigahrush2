@@ -367,7 +367,7 @@ void poll_sdl_events(ConsoleShellCtx& ctx) {
                                 const game::FormRole role = game::item_def(sl.item).equipRole;
                                 if (canUse) {
                                     ctx.useItemWanted = sl.item;
-                                } else if (role == game::FormRole::Arm) {
+                                } else if (role == game::FormRole::Grasp) {
                                     game::Equipped& peq =
                                         ctx.reg.get_or_emplace<game::Equipped>(ctx.player);
                                     const bool inL =
