@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "core/calendar.h"
 #include "game/macro_sim.h"
 #include "game/npc_pool.h"
 #include "game/room.h"
@@ -15,7 +16,7 @@ namespace giga::game {
 // «звена нет» — не ноль: seq 0 — законный первый факт мира
 inline constexpr std::uint32_t kFactNone = 0xFFFFFFFFu;
 
-inline constexpr std::uint64_t kFactWindowBaseTicks = 1ull << 13;  // 8192 тиков = 65.5 с
+inline constexpr std::uint64_t kFactWindowBaseTicks = 32 * kMacroStepTicks;  // 8192 тиков = 65.5 с
 
 constexpr int fact_price_bits(int d) {
     return d > 0 ? std::bit_width(static_cast<std::uint32_t>(d)) : 0;

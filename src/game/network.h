@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "core/math.h"
-#include "core/tick.h"
+#include "core/calendar.h"
 #include "game/network_table.h"
 #include "world/macro_grid.h"
 #include "world/types.h"
@@ -16,11 +16,10 @@
 namespace giga::game {
 
 inline constexpr int kLightPhases = 4;
-inline constexpr int kLightPhaseShift = 17;  // 2^17 тиков = 1048.6 с ≈ 17.5 мин на фазу
-inline constexpr std::uint64_t kLightPhaseTicks = 1ull << kLightPhaseShift;
+inline constexpr std::uint64_t kLightPhaseTicks = kCycleTicks / kLightPhases;
 
 inline constexpr int light_phase(std::uint64_t tick) {
-    return static_cast<int>((tick >> kLightPhaseShift) & (kLightPhases - 1));
+    return static_cast<int>((tick / kLightPhaseTicks) % kLightPhases);
 }
 // Сравнивать внутри сим-цикла: кадр несёт до 8 подтиков, раз в кадр виден лишь последний
 inline constexpr bool light_phase_border(std::uint64_t prev, std::uint64_t now) {

@@ -25,7 +25,7 @@ static void test_macrosim_all() {
     static_assert(kMacroPeriodTicks == 256u, "macro period must be 2^8 ticks");
     static_assert(kMacroStepTicks * static_cast<std::uint64_t>(kSimStepMs) == 2048ull,
                   "2^8 ticks * 2^3 ms = 2^11 ms exact");
-    static_assert(kMacroShiftTicks == (1ull << 18), "shift is 2^18 ticks");
+    static_assert(kShiftTicks == (1ull << 18), "shift is 2^18 ticks");
     static_assert(kYearTicks == (1ull << 22), "year is 2^22 ticks");
     static_assert(kMacroStepsPerYear == 16384ull, "2^14 macro steps per year");
 
@@ -362,7 +362,7 @@ static void test_macrosim_all() {
               c0.stepInYear == 0u);
         const WorldCalendar cStep = calendar_at(kMacroStepTicks);
         CHECK(cStep.macroStep == 1ull && cStep.stepInShift == 1u && cStep.year == 0u);
-        const WorldCalendar cShift = calendar_at(kMacroShiftTicks);
+        const WorldCalendar cShift = calendar_at(kShiftTicks);
         CHECK(cShift.shift == 1ull && cShift.shiftInYear == 1u &&
               cShift.shiftInCycle == 1u && cShift.stepInShift == 0u);
         const WorldCalendar cYear = calendar_at(kYearTicks);
@@ -370,20 +370,20 @@ static void test_macrosim_all() {
               cYear.stepInYear == 0u);
 
         const std::uint64_t tProbe =
-            3ull * kYearTicks + 5ull * kMacroShiftTicks + 7ull * kMacroStepTicks + 13ull;
+            3ull * kYearTicks + 5ull * kShiftTicks + 7ull * kMacroStepTicks + 13ull;
         const WorldCalendar cP = calendar_at(tProbe);
         CHECK(cP.year == 3u && cP.shiftInYear == 5u && cP.cycleInYear == 2u &&
               cP.shiftInCycle == 1u && cP.stepInShift == 7u);
         CHECK(cP.macroStep == tProbe / kMacroStepTicks);
-        CHECK(cP.shift == tProbe / kMacroShiftTicks);
+        CHECK(cP.shift == tProbe / kShiftTicks);
         CHECK(cP.year == static_cast<std::uint32_t>(tProbe / kYearTicks));
 
         CHECK(calendar_macro_border(kMacroStepTicks - 1ull, kMacroStepTicks));
         CHECK(!calendar_macro_border(kMacroStepTicks, kMacroStepTicks));
-        CHECK(calendar_shift_border(kMacroShiftTicks - 1ull, kMacroShiftTicks));
-        CHECK(!calendar_shift_border(kMacroShiftTicks, kMacroShiftTicks + 1ull));
+        CHECK(calendar_shift_border(kShiftTicks - 1ull, kShiftTicks));
+        CHECK(!calendar_shift_border(kShiftTicks, kShiftTicks + 1ull));
         CHECK(calendar_year_border(kYearTicks - 1ull, kYearTicks));
-        CHECK(!calendar_year_border(kYearTicks, kYearTicks + kMacroShiftTicks));
+        CHECK(!calendar_year_border(kYearTicks, kYearTicks + kShiftTicks));
         CHECK(calendar_day_tenths(kYearTicks) == 3650ull);
         CHECK(calendar_day_tenths(3ull * kYearTicks) == 10950ull);
         static_assert(kMacroStepYearFrac * static_cast<float>(kMacroStepsPerYear) == 1.0f);

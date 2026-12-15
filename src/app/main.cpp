@@ -2380,7 +2380,7 @@ int main(int argc, char** argv) {
                 ++simTick;
                 if (game::light_phase_border(simTick - 1, simTick))
                     propPassNeedsRebuild = true;
-                if (game::calendar_macro_border(simTick - 1, simTick)) {
+                if (calendar_macro_border(simTick - 1, simTick)) {
                     macroStats = macroSim.step_world(pool, simTick, macroParams);
                     (void)game::chronicle_macro_ingest(chron, macroSim);
                     game::macro_probe_print(pool, macroSim);
