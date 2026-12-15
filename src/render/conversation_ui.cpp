@@ -36,6 +36,32 @@ bool crt_button(const char* label, const ImVec4& accent,
     ImGui::PopStyleColor(2);
     return pressed;
 }
+
+void draw_speaker_header(const char* header) {
+    if (!header || !header[0]) return;
+    const char* sep = std::strstr(header, " · ");
+    if (!sep) {
+        ImGui::TextColored(crt::kAmber, "%s", header);
+        return;
+    }
+    const std::size_t nameBytes = static_cast<std::size_t>(sep - header);
+    char nameBuf[128];
+    const std::size_t take = std::min(nameBytes, sizeof(nameBuf) - 1u);
+    std::memcpy(nameBuf, header, take);
+    nameBuf[take] = '\0';
+    const char* faction = sep + 3;
+    ImGui::TextColored(crt::kAmber, "%s", nameBuf);
+    if (faction[0]) {
+        const float avail = ImGui::GetContentRegionAvail().x;
+        const float fullW = ImGui::CalcTextSize(header).x;
+        if (fullW <= avail) {
+            ImGui::SameLine(0.0f, 0.0f);
+            ImGui::TextColored(crt::kPhosphorDim, " · %s", faction);
+        } else {
+            ImGui::TextColored(crt::kPhosphorDim, "%s", faction);
+        }
+    }
+}
 } // namespace
 
 ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
@@ -52,7 +78,7 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
 
     const ImGuiViewport* vp = ImGui::GetMainViewport();
     const float winW =
-        std::min(460.0f, std::max(280.0f, vp->WorkSize.x - 32.0f));
+        std::min(560.0f, std::max(320.0f, vp->WorkSize.x - 32.0f));
     ImGui::SetNextWindowPos(ImVec2(vp->WorkPos.x + vp->WorkSize.x * 0.5f,
                                    vp->WorkPos.y + vp->WorkSize.y * 0.6f),
                             ImGuiCond_Always, ImVec2(0.5f, 0.5f));
@@ -62,66 +88,124 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
         ImVec2(winW, std::max(240.0f, vp->WorkSize.y - 32.0f)));
     ImGui::Begin("##conversation", nullptr,
                  ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-                     ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |
+                     ImGuiWindowFlags_NoCollapse |
+                     ImGuiWindowFlags_AlwaysAutoResize |
                      ImGuiWindowFlags_NoTitleBar);
 
-    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + winW - 24.0f);
-    ImGui::TextColored(crt::kPhosphor, "%s", header ? header : "");
+    ImGui::PushTextWrapPos(0.0f);
+    draw_speaker_header(header);
     ImGui::Separator();
 
-    if (line && line[0]) {
-        ImGui::TextColored(crt::kPhosphor, "%s", line);
-    } else {
-        ImGui::TextColored(crt::kPhosphorDim, "(молчит)");
-    }
+    const bool hasLine = line && line[0];
+    const char* spoken = hasLine ? line : "(молчит)";
+    const float lineWrapW =
+        std::max(140.0f, ImGui::GetContentRegionAvail().x - 20.0f);
+    const float spokenH =
+        ImGui::CalcTextSize(spoken, nullptr, false, lineWrapW).y;
+    const float boxH = std::min(180.0f, spokenH + 16.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, crt::kChildBorder);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 8.0f));
+    ImGui::PushStyleColor(ImGuiCol_Border, crt::kEdge);
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, crt::kDocBg);
+    ImGui::BeginChild("##conv_line", ImVec2(0.0f, boxH), true);
+    ImGui::PushTextWrapPos(0.0f);
+    ImGui::TextColored(hasLine ? crt::kText : crt::kPhosphorDim, "%s", spoken);
     ImGui::PopTextWrapPos();
-    ImGui::Separator();
+    ImGui::EndChild();
+    ImGui::PopStyleColor(2);
+    ImGui::PopStyleVar(2);
+    ImGui::Spacing();
 
     if (ImGui::IsKeyPressed(ImGuiKey_UpArrow) && st.sel > 0) --st.sel;
     if (ImGui::IsKeyPressed(ImGuiKey_DownArrow) &&
         st.sel + 1 < static_cast<int>(n))
         ++st.sel;
-    const float wrapW = std::max(120.0f, ImGui::GetContentRegionAvail().x);
+
+    const std::size_t keyCap = std::min<std::size_t>(n, 9u);
+    for (std::size_t k = 0; k < keyCap; ++k) {
+        const ImGuiKey numKey =
+            static_cast<ImGuiKey>(ImGuiKey_1 + static_cast<int>(k));
+        const ImGuiKey padKey =
+            static_cast<ImGuiKey>(ImGuiKey_Keypad1 + static_cast<int>(k));
+        if (ImGui::IsKeyPressed(numKey, false) ||
+            ImGui::IsKeyPressed(padKey, false)) {
+            st.sel = static_cast<int>(k);
+            req.option = static_cast<int>(k);
+            break;
+        }
+    }
+
+    ImGui::PushStyleColor(ImGuiCol_Header, crt::kFrameActive);
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, crt::kEdge);
+    ImGui::PushStyleColor(ImGuiCol_HeaderActive, crt::kControlActive);
+    const float wrapW =
+        std::max(120.0f, ImGui::GetContentRegionAvail().x - 10.0f);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
     for (std::size_t i = 0; i < n; ++i) {
         const bool selected = static_cast<int>(i) == st.sel;
         const char* optText = options[i].label ? options[i].label : "";
-        char optBuf[512];
-        const char* displayText = optText;
-        if (options[i].marked) {
-            const std::size_t take = utf8_clamp_len(optText, sizeof(optBuf) - 3u);
-            std::memcpy(optBuf, optText, take);
-            optBuf[take] = ' ';
-            optBuf[take + 1] = '!';
-            optBuf[take + 2] = '\0';
-            displayText = optBuf;
+        char optBuf[1024];
+        const int prefixLen =
+            std::snprintf(optBuf, sizeof optBuf, "[%zu] ", i + 1u);
+        const std::size_t prefixBytes =
+            prefixLen > 0 ? static_cast<std::size_t>(prefixLen) : 0u;
+        const bool isAmber = options[i].marked ||
+                             options[i].door == game::ConvDoor::Barter;
+        const std::size_t reserve = options[i].marked ? 3u : 1u;
+        const std::size_t availBytes =
+            sizeof(optBuf) > prefixBytes + reserve
+                ? sizeof(optBuf) - prefixBytes - reserve
+                : 0u;
+        const std::size_t take = utf8_clamp_len(optText, availBytes);
+        std::memcpy(optBuf + prefixBytes, optText, take);
+        std::size_t endPos = prefixBytes + take;
+        if (options[i].marked && endPos + 2u < sizeof(optBuf)) {
+            optBuf[endPos++] = ' ';
+            optBuf[endPos++] = '!';
         }
+        optBuf[endPos] = '\0';
+
         const float textH =
-            ImGui::CalcTextSize(displayText, nullptr, false, wrapW).y;
-        const float rowH = std::max(ImGui::GetTextLineHeight(), textH);
+            ImGui::CalcTextSize(optBuf, nullptr, false, wrapW).y;
+        const float rowH = std::max(ImGui::GetTextLineHeight(), textH) + 6.0f;
         const ImVec2 rowStart = ImGui::GetCursorPos();
+        const ImVec2 rowScreen = ImGui::GetCursorScreenPos();
         char selId[24];
         std::snprintf(selId, sizeof selId, "##answer%zu", i);
-        ImGui::PushStyleColor(ImGuiCol_Text,
-                              options[i].marked ? crt::kAmber : crt::kPhosphor);
+        const ImVec4 textCol = isAmber
+                                   ? crt::kAmber
+                                   : (selected ? crt::kText : crt::kPhosphor);
+        ImGui::PushStyleColor(ImGuiCol_Text, textCol);
         if (ImGui::Selectable(selId, selected, ImGuiSelectableFlags_AllowOverlap,
                               ImVec2(0.0f, rowH))) {
             st.sel = static_cast<int>(i);
             req.option = static_cast<int>(i);
         }
         const ImVec2 afterSel = ImGui::GetCursorPos();
-        ImGui::SetCursorPos(rowStart);
-        ImGui::PushTextWrapPos(rowStart.x + wrapW);
-        ImGui::TextUnformatted(displayText);
+        if (selected) {
+            dl->AddRectFilled(
+                rowScreen, ImVec2(rowScreen.x + 2.0f, rowScreen.y + rowH),
+                isAmber ? crt::kAmberU32 : crt::kPhosphorU32);
+        }
+        ImGui::SetCursorPos(ImVec2(rowStart.x + 6.0f, rowStart.y + 3.0f));
+        ImGui::PushTextWrapPos(rowStart.x + 6.0f + wrapW);
+        ImGui::TextUnformatted(optBuf);
         ImGui::PopTextWrapPos();
         ImGui::PopStyleColor();
         ImGui::SetCursorPos(afterSel);
     }
+    ImGui::PopStyleColor(3);
+
     if (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
         ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false))
         req.option = st.sel;
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) req.wantClose = true;
 
-    ImGui::TextColored(crt::kPhosphorDim, "стрелки | Enter | Esc");
+    ImGui::Separator();
+    ImGui::TextColored(crt::kPhosphorDim,
+                       "[1-%zu] ответ | Стрелки + Enter | ЛКМ | Esc уйти",
+                       keyCap);
+    ImGui::PopTextWrapPos();
     ImGui::End();
     return req;
 }
@@ -141,14 +225,15 @@ TellerUiRequest teller_ui_draw(std::int64_t banked, std::int64_t cash,
         ImVec2(winW, std::max(200.0f, vp->WorkSize.y - 32.0f)));
     ImGui::Begin("##teller", nullptr,
                  ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-                     ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |
+                     ImGuiWindowFlags_NoCollapse |
+                     ImGuiWindowFlags_AlwaysAutoResize |
                      ImGuiWindowFlags_NoTitleBar);
     ImGui::PushTextWrapPos(0.0f);
     ImGui::TextColored(crt::kAmber, "КАССА | %s", header ? header : "");
     ImGui::Separator();
-    ImGui::TextColored(crt::kPhosphor, "СЧЁТ:    %lld руб",
+    ImGui::TextColored(crt::kPhosphor, "СЧЁТ:    %lld ₽",
                        static_cast<long long>(banked));
-    ImGui::TextColored(crt::kPhosphor, "НАЛИЧКА: %lld руб",
+    ImGui::TextColored(crt::kPhosphor, "НАЛИЧКА: %lld ₽",
                        static_cast<long long>(cash));
     ImGui::PopTextWrapPos();
     ImGui::Separator();
@@ -181,9 +266,9 @@ TellerUiRequest teller_ui_draw(std::int64_t banked, std::int64_t cash,
         : (banked > 2147483647LL ? 2147483647
                                  : static_cast<std::int32_t>(banked));
     const Preset kPresets[] = {
-        {"100", 100},
-        {"500", 500},
-        {"1000 [T]", 1000},
+        {"100 ₽", 100},
+        {"500 ₽", 500},
+        {"1000 ₽ [T]", 1000},
         {"Всё", allAmount},
     };
     bool rowHasBtn = false;
@@ -207,7 +292,8 @@ TellerUiRequest teller_ui_draw(std::int64_t banked, std::int64_t cash,
 
     ImGui::Separator();
     ImGui::PushTextWrapPos(0.0f);
-    ImGui::TextColored(crt::kPhosphorDim, "Enter внести всё | T снять 1000 | Esc уйти");
+    ImGui::TextColored(crt::kPhosphorDim,
+                       "Enter внести всё | T снять 1000 ₽ | Esc уйти");
     ImGui::PopTextWrapPos();
     if (cash > 0 && (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
                      ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false)))
