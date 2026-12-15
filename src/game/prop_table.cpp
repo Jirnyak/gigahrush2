@@ -107,6 +107,40 @@ const std::array<PropDef, kPropCount> kPropTable = {{
     PropDef{ 8000, 0, 0, 0, 15, 0, 177, 177, 180, 39, 0 },
     // [50] notice_board
     PropDef{ 15000, 0, 0, 0, 29, 0, 1200, 80, 850, 28, 0 },
+    // [51] loaf
+    PropDef{ 400, 0, 0, 1, 44, 0, 220, 110, 100, 255, 0 },
+    // [52] tin_can
+    PropDef{ 400, 0, 3, 1, 33, 0, 80, 80, 110, 255, 0 },
+    // [53] briquette
+    PropDef{ 400, 0, 0, 1, 32, 0, 140, 90, 40, 255, 0 },
+    // [54] bottle
+    PropDef{ 600, 0, 3, 1, 17, 0, 80, 80, 280, 255, 0 },
+    // [55] vial
+    PropDef{ 60, 0, 3, 1, 17, 0, 35, 35, 80, 255, 0 },
+    // [56] pill_pack
+    PropDef{ 120, 0, 0, 1, 32, 0, 90, 60, 25, 255, 0 },
+    // [57] bandage_roll
+    PropDef{ 120, 0, 3, 1, 30, 0, 70, 70, 80, 255, 0 },
+    // [58] medkit
+    PropDef{ 180, 0, 0, 1, 32, 0, 200, 130, 60, 255, 0 },
+    // [59] ammo_pack
+    PropDef{ 45, 0, 0, 1, 33, 0, 100, 60, 40, 255, 0 },
+    // [60] paper_sheet
+    PropDef{ 20, 0, 0, 1, 50, 0, 210, 150, 15, 255, 0 },
+    // [61] book_block
+    PropDef{ 200, 0, 0, 1, 50, 0, 200, 140, 40, 255, 0 },
+    // [62] key_small
+    PropDef{ 30, 0, 0, 1, 33, 0, 80, 25, 12, 255, 0 },
+    // [63] armor_vest
+    PropDef{ 8000, 0, 0, 1, 30, 0, 450, 320, 100, 255, 0 },
+    // [64] meat_lump
+    PropDef{ 400, 0, 0, 1, 37, 0, 180, 120, 60, 255, 0 },
+    // [65] device_box
+    PropDef{ 600, 0, 0, 1, 32, 0, 120, 70, 180, 255, 0 },
+    // [66] jar
+    PropDef{ 200, 0, 3, 1, 17, 0, 90, 90, 120, 255, 0 },
+    // [67] bucket
+    PropDef{ 1500, 0, 3, 1, 33, 0, 280, 280, 300, 255, 0 },
 }};
 
 // Display names. Cyrillic; suites assert non-empty / lead bytes.
@@ -162,6 +196,23 @@ const std::array<const char*, kPropCount> kPropNames = {{
     "Аптечный шкафчик",  // medicine_cabinet
     "Вентиль водопровода",  // water_valve
     "Доска объявлений",  // notice_board
+    "Буханка",  // loaf
+    "Консервная банка",  // tin_can
+    "Брикет",  // briquette
+    "Бутылка",  // bottle
+    "Флакон",  // vial
+    "Пачка",  // pill_pack
+    "Рулон",  // bandage_roll
+    "Аптечка",  // medkit
+    "Пачка патронов",  // ammo_pack
+    "Лист бумаги",  // paper_sheet
+    "Книга",  // book_block
+    "Ключ",  // key_small
+    "Бронежилет",  // armor_vest
+    "Кусок мяса",  // meat_lump
+    "Прибор",  // device_box
+    "Банка",  // jar
+    "Ведро",  // bucket
 }};
 
 const std::array<const char*, kPropCount> kPropIds = {{
@@ -216,6 +267,23 @@ const std::array<const char*, kPropCount> kPropIds = {{
     "medicine_cabinet",
     "water_valve",
     "notice_board",
+    "loaf",
+    "tin_can",
+    "briquette",
+    "bottle",
+    "vial",
+    "pill_pack",
+    "bandage_roll",
+    "medkit",
+    "ammo_pack",
+    "paper_sheet",
+    "book_block",
+    "key_small",
+    "armor_vest",
+    "meat_lump",
+    "device_box",
+    "jar",
+    "bucket",
 }};
 
 } // namespace giga::game
