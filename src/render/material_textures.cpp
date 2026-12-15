@@ -451,14 +451,33 @@ bool end_and_submit(const VulkanDevice& dev, VkCommandPool pool,
         vkFreeCommandBuffers(dev.device, pool, 1, &cmd);
         return false;
     }
+    VkFence fence = VK_NULL_HANDLE;
+    VkFenceCreateInfo fci{};
+    fci.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+    const VkResult fr = vkCreateFence(dev.device, &fci, nullptr, &fence);
+    if (fr != VK_SUCCESS) {
+        std::fprintf(stderr, "[tex] vkCreateFence failed: %s\n",
+                     vk_result_str(fr));
+        vkFreeCommandBuffers(dev.device, pool, 1, &cmd);
+        return false;
+    }
     VkSubmitInfo si{};
     si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
     si.commandBufferCount = 1;
     si.pCommandBuffers = &cmd;
-    const VkResult sr = vkQueueSubmit(dev.graphicsQueue, 1, &si, VK_NULL_HANDLE);
-    const VkResult wr = (sr == VK_SUCCESS)
-                            ? vkQueueWaitIdle(dev.graphicsQueue)
-                            : sr;
+    const VkResult sr = vkQueueSubmit(dev.graphicsQueue, 1, &si, fence);
+    const VkResult wr =
+        (sr == VK_SUCCESS)
+            ? vkWaitForFences(dev.device, 1, &fence, VK_TRUE, UINT64_MAX)
+            : sr;
+    if (sr != VK_SUCCESS) {
+        std::fprintf(stderr, "[tex] vkQueueSubmit failed: %s\n",
+                     vk_result_str(sr));
+    } else if (wr != VK_SUCCESS) {
+        std::fprintf(stderr, "[tex] vkWaitForFences failed: %s\n",
+                     vk_result_str(wr));
+    }
+    vkDestroyFence(dev.device, fence, nullptr);
     vkFreeCommandBuffers(dev.device, pool, 1, &cmd);
     return wr == VK_SUCCESS;
 }

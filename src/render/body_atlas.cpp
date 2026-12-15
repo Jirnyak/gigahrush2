@@ -64,8 +64,6 @@ bool BodyAtlas::create_image(std::uint32_t w, std::uint32_t h,
     return true;
 }
 
-// Все слои одним копированием: staging -> образ, переходы вокруг, ожидание
-// очереди (время загрузки не ограничено, performance.md).
 bool BodyAtlas::upload(const std::uint8_t* pixels, std::uint32_t w,
                        std::uint32_t h, std::uint32_t layers,
                        std::size_t layerStride) {
@@ -131,15 +129,38 @@ bool BodyAtlas::upload(const std::uint8_t* pixels, std::uint32_t w,
                              0, nullptr, 1, &b);
         ok = vkEndCommandBuffer(cmd) == VK_SUCCESS;
     }
+    VkFence fence = VK_NULL_HANDLE;
+    if (ok) {
+        VkFenceCreateInfo fci{};
+        fci.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+        const VkResult fr = vkCreateFence(dev_->device, &fci, nullptr, &fence);
+        if (fr != VK_SUCCESS) {
+            std::fprintf(stderr, "[body-atlas] vkCreateFence failed: %s\n",
+                         vk_result_str(fr));
+            ok = false;
+        }
+    }
     if (ok) {
         VkSubmitInfo si{};
         si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
         si.commandBufferCount = 1;
         si.pCommandBuffers = &cmd;
-        ok = vkQueueSubmit(dev_->graphicsQueue, 1, &si, VK_NULL_HANDLE) ==
-                 VK_SUCCESS &&
-             vkQueueWaitIdle(dev_->graphicsQueue) == VK_SUCCESS;
+        const VkResult sr = vkQueueSubmit(dev_->graphicsQueue, 1, &si, fence);
+        if (sr != VK_SUCCESS) {
+            std::fprintf(stderr, "[body-atlas] vkQueueSubmit failed: %s\n",
+                         vk_result_str(sr));
+            ok = false;
+        } else {
+            const VkResult wr =
+                vkWaitForFences(dev_->device, 1, &fence, VK_TRUE, UINT64_MAX);
+            if (wr != VK_SUCCESS) {
+                std::fprintf(stderr, "[body-atlas] vkWaitForFences failed: %s\n",
+                             vk_result_str(wr));
+                ok = false;
+            }
+        }
     }
+    if (fence) vkDestroyFence(dev_->device, fence, nullptr);
     if (pool) vkDestroyCommandPool(dev_->device, pool, nullptr);
     if (staging.buffer != VK_NULL_HANDLE && staging.memory != VK_NULL_HANDLE) {
         VkMemoryRequirements sreq{};

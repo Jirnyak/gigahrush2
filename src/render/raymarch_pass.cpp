@@ -637,6 +637,7 @@ bool RaymarchPass::create_half_targets(VkExtent2D he) {
 
         const std::uint32_t commonType =
             find_mem_type(mp, commonBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        bool sharedOk = false;
         if (commonType != UINT32_MAX) {
             VkDeviceSize offsets[kMaxFramesInFlight][2]{};
             VkDeviceSize totalBytes = 0;
@@ -651,14 +652,19 @@ bool RaymarchPass::create_half_targets(VkExtent2D he) {
             ai.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
             ai.allocationSize = totalBytes;
             ai.memoryTypeIndex = commonType;
-            VK_TRY(vkAllocateMemory(dev_->device, &ai, nullptr, &halfPoolMem_));
-            halfPoolBytes_ = totalBytes;
-            mem_tally("полурезный свет (raymarch half)", halfPoolBytes_);
-            for (int f = 0; f < kMaxFramesInFlight; ++f)
-                for (int i = 0; i < 2; ++i)
-                    VK_TRY(vkBindImageMemory(dev_->device, halfImg_[f][i],
-                                             halfPoolMem_, offsets[f][i]));
-        } else {
+            if (vkAllocateMemory(dev_->device, &ai, nullptr, &halfPoolMem_) == VK_SUCCESS) {
+                halfPoolBytes_ = totalBytes;
+                mem_tally("полурезный свет (raymarch half)", halfPoolBytes_);
+                for (int f = 0; f < kMaxFramesInFlight; ++f)
+                    for (int i = 0; i < 2; ++i)
+                        VK_TRY(vkBindImageMemory(dev_->device, halfImg_[f][i],
+                                                 halfPoolMem_, offsets[f][i]));
+                sharedOk = true;
+            } else {
+                halfPoolMem_ = VK_NULL_HANDLE;
+            }
+        }
+        if (!sharedOk) {
             for (int f = 0; f < kMaxFramesInFlight; ++f) {
                 for (int i = 0; i < 2; ++i) {
                     const std::uint32_t type = find_mem_type(

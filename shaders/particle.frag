@@ -23,9 +23,11 @@ void main() {
     if (alpha < 0.004) discard;
 
     const float kSphereAvg = 0.25;
-    vec3 irr = dressing_light(vWorldPos, vec3(0.0), 0.0, pc.torus.x);
     vec3 albedo = pow(vColor, vec3(kGamma));
-    vec3 lit = albedo * (bounce_light(vWorldPos, vec3(0.0), albedo, pc.torus.x) + irr * kSphereAvg + vMisc.x);
+    vec3 irr, bounce;
+    dressing_light_with_bounce(vWorldPos, vec3(0.0), 0.0, albedo, pc.torus.x,
+                               irr, bounce);
+    vec3 lit = albedo * (bounce + irr * kSphereAvg + vMisc.x);
     lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y, gl_FragCoord.xy,
                        pc.torus.z);
     outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y,

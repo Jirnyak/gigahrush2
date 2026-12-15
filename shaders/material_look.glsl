@@ -241,59 +241,36 @@ void face_frame(int axis, vec3 P, vec3 nGeom, vec3 dpX, vec3 dpY,
 }
 
 #ifdef GIGA_ALBEDO_ARRAY
-vec2 rot90(vec2 a, uint q) {
-    if (q == 1u) return vec2(-a.y, a.x);
-    if (q == 2u) return -a;
-    if (q == 3u) return vec2(a.y, -a.x);
-    return a;
-}
-
 void sample_hex_tap(vec2 p, vec2 gx, vec2 gy, float layer, vec2 cellId,
                     uint fam, out vec3 alb, out vec3 mapN, out float rough) {
-    vec2 uvK;
-    vec2 gxK;
-    vec2 gyK;
+    mat2 M;
+    vec2 off = vec2(0.0);
     if (fam == kFamPlank) {
         float sx = hash21(cellId + vec2(13.7, 41.3)) < 0.5 ? 1.0 : -1.0;
-        float ox = hash21(cellId);
-        uvK = vec2(sx * p.x + ox, p.y);
-        gxK = vec2(sx * gx.x, gx.y);
-        gyK = vec2(sx * gy.x, gy.y);
-        alb = textureGrad(uAlbedo, vec3(uvK, layer), gxK, gyK).rgb;
-        mapN = textureGrad(uNormal, vec3(uvK, layer), gxK, gyK).xyz * 2.0 - 1.0;
-        mapN.x *= sx;
-        rough = textureGrad(uRoughness, vec3(uvK, layer), gxK, gyK).r;
+        off.x = hash21(cellId);
+        M = mat2(sx, 0.0, 0.0, 1.0);
     } else if (fam == kFamRibbed) {
         float sy = hash21(cellId + vec2(13.7, 41.3)) < 0.5 ? 1.0 : -1.0;
-        float oy = hash21(cellId);
-        uvK = vec2(p.x, sy * p.y + oy);
-        gxK = vec2(gx.x, sy * gx.y);
-        gyK = vec2(gy.x, sy * gy.y);
-        alb = textureGrad(uAlbedo, vec3(uvK, layer), gxK, gyK).rgb;
-        mapN = textureGrad(uNormal, vec3(uvK, layer), gxK, gyK).xyz * 2.0 - 1.0;
-        mapN.y *= sy;
-        rough = textureGrad(uRoughness, vec3(uvK, layer), gxK, gyK).r;
+        off.y = hash21(cellId);
+        M = mat2(1.0, 0.0, 0.0, sy);
     } else if (fam == kFamTile || fam == kFamTread) {
         vec2 rh = hash22(cellId + vec2(17.3, 53.9));
         vec2 sg = vec2(rh.x < 0.5 ? 1.0 : -1.0, rh.y < 0.5 ? 1.0 : -1.0);
-        uvK = p * sg;
-        gxK = gx * sg;
-        gyK = gy * sg;
-        alb = textureGrad(uAlbedo, vec3(uvK, layer), gxK, gyK).rgb;
-        mapN = textureGrad(uNormal, vec3(uvK, layer), gxK, gyK).xyz * 2.0 - 1.0;
-        mapN.xy *= sg;
-        rough = textureGrad(uRoughness, vec3(uvK, layer), gxK, gyK).r;
+        M = mat2(sg.x, 0.0, 0.0, sg.y);
     } else {
-        vec2 off = hash22(cellId);
+        off = hash22(cellId);
         uint q = uint(floor(hash21(cellId + vec2(37.1, 91.7)) * 4.0)) & 3u;
-        uvK = rot90(p, q) + off;
-        gxK = rot90(gx, q);
-        gyK = rot90(gy, q);
-        alb = textureGrad(uAlbedo, vec3(uvK, layer), gxK, gyK).rgb;
-        mapN = textureGrad(uNormal, vec3(uvK, layer), gxK, gyK).xyz * 2.0 - 1.0;
-        mapN.xy = rot90(mapN.xy, q);
-        rough = textureGrad(uRoughness, vec3(uvK, layer), gxK, gyK).r;
+        float sgn = (q & 2u) != 0u ? -1.0 : 1.0;
+        M = (q & 1u) != 0u ? mat2(0.0, sgn, -sgn, 0.0)
+                           : mat2(sgn, 0.0, 0.0, sgn);
     }
+    vec2 uvK = M * p + off;
+    vec2 gxK = M * gx;
+    vec2 gyK = M * gy;
+    alb = textureGrad(uAlbedo, vec3(uvK, layer), gxK, gyK).rgb;
+    mapN = textureGrad(uNormal, vec3(uvK, layer), gxK, gyK).xyz * 2.0 - 1.0;
+    mapN.xy = M * mapN.xy;
+    rough = textureGrad(uRoughness, vec3(uvK, layer), gxK, gyK).r;
 }
 
 void sample_plane_pbr(uint t, uint fam, float bumpScale, vec2 uv,
@@ -334,35 +311,18 @@ void sample_plane_pbr(uint t, uint fam, float bumpScale, vec2 uv,
     vec3 wUsed = vec3(0.0);
     float wSum = 0.0;
 
-    if (w.x > 0.004) {
-        vec3 a0, n0;
-        float r0;
-        sample_hex_tap(p, gx, gy, layer, v0, fam, a0, n0, r0);
-        accAlb += a0 * w.x;
-        accN += n0 * w.x;
-        accR += r0 * w.x;
-        wUsed.x = w.x;
-        wSum += w.x;
-    }
-    if (w.y > 0.004) {
-        vec3 a1, n1;
-        float r1;
-        sample_hex_tap(p, gx, gy, layer, v1, fam, a1, n1, r1);
-        accAlb += a1 * w.y;
-        accN += n1 * w.y;
-        accR += r1 * w.y;
-        wUsed.y = w.y;
-        wSum += w.y;
-    }
-    if (w.z > 0.004) {
-        vec3 a2, n2;
-        float r2;
-        sample_hex_tap(p, gx, gy, layer, v2, fam, a2, n2, r2);
-        accAlb += a2 * w.z;
-        accN += n2 * w.z;
-        accR += r2 * w.z;
-        wUsed.z = w.z;
-        wSum += w.z;
+    for (int k = 0; k < 3; ++k) {
+        float wk = w[k];
+        if (wk <= 0.004) continue;
+        vec2 vk = (k == 0) ? v0 : ((k == 1) ? v1 : v2);
+        vec3 ak, nk;
+        float rk;
+        sample_hex_tap(p, gx, gy, layer, vk, fam, ak, nk, rk);
+        accAlb += ak * wk;
+        accN += nk * wk;
+        accR += rk * wk;
+        wUsed[k] = wk;
+        wSum += wk;
     }
 
     float invW = 1.0 / max(wSum, 1e-5);
@@ -394,15 +354,11 @@ MatLook material_look(uint mat, vec3 baseDisplay, vec3 P, vec3 nGeom) {
     vec3 T, B;
     face_frame(domAxis, P, nG, dpX, dpY, uv, duvX, duvY, T, B);
 
-    float px = max(max(abs(duvX.x) + abs(duvY.x), abs(duvX.y) + abs(duvY.y)), 1e-5);
-    float g = grain(uv);
-    bool isHorizontal = aw.z > 0.7;
     uint fam = kMatFamily[id];
     vec4 s = kMatSurface[id];
 
     MatLook o;
     o.n = nG;
-    o.roughness = clamp(kMatRoughness[id] + (g - 0.5) * kRoughGrain, 0.05, 0.98);
     vec3 base = safe_pow3(baseDisplay, kGamma);
 
 #ifdef GIGA_ALBEDO_ARRAY
@@ -411,29 +367,32 @@ MatLook material_look(uint mat, vec3 baseDisplay, vec3 P, vec3 nGeom) {
         vec3 texRgb = vec3(0.0);
         vec3 worldN = vec3(0.0);
         float rough = 0.0;
-
-        if (max(aw.x, max(aw.y, aw.z)) >= 0.985) {
-            sample_plane_pbr(t, fam, s.w, uv, duvX, duvY, T, B, nG,
-                             texRgb, worldN, rough);
+        bool singlePlane = max(aw.x, max(aw.y, aw.z)) >= 0.985;
+        vec3 tw = vec3(0.0);
+        if (singlePlane) {
+            tw[domAxis] = 1.0;
         } else {
-            vec3 tw = safe_pow3(aw, 6.0);
+            tw = safe_pow3(aw, 6.0);
             tw /= max(tw.x + tw.y + tw.z, 1e-5);
-            float axSum = 0.0;
-            for (int ax = 0; ax < 3; ++ax) {
-                float wAx = tw[ax];
-                if (wAx <= 0.02) continue;
-                vec2 pUv, pDx, pDy;
-                vec3 pT, pB;
+        }
+        float axSum = 0.0;
+        for (int ax = 0; ax < 3; ++ax) {
+            float wAx = tw[ax];
+            if (wAx <= 0.02) continue;
+            vec2 pUv = uv, pDx = duvX, pDy = duvY;
+            vec3 pT = T, pB = B;
+            if (ax != domAxis)
                 face_frame(ax, P, nG, dpX, dpY, pUv, pDx, pDy, pT, pB);
-                vec3 cA, cN;
-                float cR;
-                sample_plane_pbr(t, fam, s.w, pUv, pDx, pDy, pT, pB, nG,
-                                 cA, cN, cR);
-                texRgb += cA * wAx;
-                worldN += cN * wAx;
-                rough += cR * wAx;
-                axSum += wAx;
-            }
+            vec3 cA, cN;
+            float cR;
+            sample_plane_pbr(t, fam, s.w, pUv, pDx, pDy, pT, pB, nG,
+                             cA, cN, cR);
+            texRgb += cA * wAx;
+            worldN += cN * wAx;
+            rough += cR * wAx;
+            axSum += wAx;
+        }
+        if (!singlePlane) {
             float invAx = 1.0 / max(axSum, 1e-5);
             texRgb *= invAx;
             rough *= invAx;
@@ -449,12 +408,18 @@ MatLook material_look(uint mat, vec3 baseDisplay, vec3 P, vec3 nGeom) {
     }
 #endif
 
+    float px = max(max(abs(duvX.x) + abs(duvY.x), abs(duvX.y) + abs(duvY.y)), 1e-5);
+    float g = grain(uv);
+    bool isHorizontal = aw.z > 0.7;
+    o.roughness = clamp(kMatRoughness[id] + (g - 0.5) * kRoughGrain, 0.05, 0.98);
+
     if (s.w > 0.001) {
         float eps = 0.005;
-        float h0 = surface_height(fam, uv, P, s.y, g, isHorizontal);
-        float hu = surface_height(fam, uv + vec2(eps, 0.0), P, s.y, g, isHorizontal);
-        float hv = surface_height(fam, uv + vec2(0.0, eps), P, s.y, g, isHorizontal);
-        vec2 grad = vec2(hu - h0, hv - h0) / eps;
+        float hs[3];
+        vec2 hOff[3] = vec2[3](vec2(0.0), vec2(eps, 0.0), vec2(0.0, eps));
+        for (int k = 0; k < 3; ++k)
+            hs[k] = surface_height(fam, uv + hOff[k], P, s.y, g, isHorizontal);
+        vec2 grad = vec2(hs[1] - hs[0], hs[2] - hs[0]) / eps;
         vec3 grad_world = -grad.x * T + grad.y * B;
         vec3 tilt = s.w * grad_world;
         float tlSq = dot(tilt, tilt);

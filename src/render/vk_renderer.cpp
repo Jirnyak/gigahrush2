@@ -175,10 +175,12 @@ bool VulkanRenderer::create_render_pass() {
 }
 
 bool VulkanRenderer::create_post_render_pass() {
+    const bool skipPost = (raster_skip_mask() & kSkipPost) != 0u;
     VkAttachmentDescription color{};
     color.format = swapchain_->format;
     color.samples = VK_SAMPLE_COUNT_1_BIT;
-    color.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    color.loadOp = skipPost ? VK_ATTACHMENT_LOAD_OP_CLEAR
+                            : VK_ATTACHMENT_LOAD_OP_DONT_CARE;
     color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
     color.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
     color.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
@@ -255,6 +257,7 @@ bool VulkanRenderer::create_scene_targets() {
         const std::uint32_t commonType = find_mem_type(
             *dev, hdrReq.memoryTypeBits & depthReq.memoryTypeBits,
             VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        bool sharedOk = false;
         if (commonType != UINT32_MAX) {
             const VkDeviceSize depthOffset = align_up(hdrReq.size, depthReq.alignment);
             const VkDeviceSize totalBytes = depthOffset + depthReq.size;
@@ -262,15 +265,20 @@ bool VulkanRenderer::create_scene_targets() {
             ai.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
             ai.allocationSize = totalBytes;
             ai.memoryTypeIndex = commonType;
-            VK_TRY(vkAllocateMemory(dev->device, &ai, nullptr, &hdrMemory));
-            sceneMemShared_ = true;
-            hdrTalliedBytes_ = totalBytes;
-            depthTalliedBytes_ = 0;
-            mem_tally("кадр HDR+depth (swapchain-sized)", hdrTalliedBytes_);
-            VK_TRY(vkBindImageMemory(dev->device, hdrImage, hdrMemory, 0));
-            VK_TRY(vkBindImageMemory(dev->device, depthImage, hdrMemory, depthOffset));
-            depthMemory = hdrMemory;
-        } else {
+            if (vkAllocateMemory(dev->device, &ai, nullptr, &hdrMemory) == VK_SUCCESS) {
+                sceneMemShared_ = true;
+                hdrTalliedBytes_ = totalBytes;
+                depthTalliedBytes_ = 0;
+                mem_tally("кадр HDR+depth (swapchain-sized)", hdrTalliedBytes_);
+                VK_TRY(vkBindImageMemory(dev->device, hdrImage, hdrMemory, 0));
+                VK_TRY(vkBindImageMemory(dev->device, depthImage, hdrMemory, depthOffset));
+                depthMemory = hdrMemory;
+                sharedOk = true;
+            } else {
+                hdrMemory = VK_NULL_HANDLE;
+            }
+        }
+        if (!sharedOk) {
             const std::uint32_t hdrType = find_mem_type(
                 *dev, hdrReq.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
             if (hdrType == UINT32_MAX) {
@@ -799,6 +807,9 @@ void VulkanRenderer::begin_post_pass() {
         postFramebuffers_[currentImageIndex] == VK_NULL_HANDLE)
         return;
 
+    const std::uint32_t skip = raster_skip_mask();
+    const bool skipPost = (skip & kSkipPost) != 0u;
+
     VkClearValue clear{};
     clear.color.float32[3] = 1.0f;
     VkRenderPassBeginInfo rp{};
@@ -807,8 +818,8 @@ void VulkanRenderer::begin_post_pass() {
     rp.framebuffer = postFramebuffers_[currentImageIndex];
     rp.renderArea.offset = {0, 0};
     rp.renderArea.extent = swapchain_->extent;
-    rp.clearValueCount = 1;
-    rp.pClearValues = &clear;
+    rp.clearValueCount = skipPost ? 1u : 0u;
+    rp.pClearValues = skipPost ? &clear : nullptr;
     vkCmdBeginRenderPass(c, &rp, VK_SUBPASS_CONTENTS_INLINE);
     inPostPass_ = true;
 
@@ -821,8 +832,7 @@ void VulkanRenderer::begin_post_pass() {
     sc.extent = swapchain_->extent;
     vkCmdSetScissor(c, 0, 1, &sc);
 
-    const std::uint32_t skip = raster_skip_mask();
-    if ((skip & kSkipPost) != 0u) return;
+    if (skipPost) return;
 
     vkCmdBindPipeline(c, VK_PIPELINE_BIND_POINT_GRAPHICS, postPipeline_);
     vkCmdBindDescriptorSets(c, VK_PIPELINE_BIND_POINT_GRAPHICS, postLayout_, 0, 1,

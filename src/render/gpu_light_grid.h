@@ -181,7 +181,8 @@ private:
     VkPipeline computePipeline_ = VK_NULL_HANDLE;
 
     std::vector<GpuPointLight> stagingLights_;
-    std::vector<GpuPointLight> uploadedLights_;
+    std::vector<uint64_t> staticAliveBits_;
+    std::vector<GpuPointLight> uploadedDynLights_;
     static constexpr uint32_t kTouchedBucketCap = 512u;
     std::vector<uint32_t> touchedDynBuckets_;
     uint32_t staticCount_ = 0;

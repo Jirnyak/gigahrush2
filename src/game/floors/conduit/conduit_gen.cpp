@@ -200,14 +200,59 @@ void cn_fill_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z,
     g.fill_cell(wx, wy, wz, mat);
 }
 
-void cn_fill_medium_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                         int z, CellType mat) {
-    const int wx = wrap_macro(x);
-    const int wy = wrap_macro(y);
-    const int wz = wrap_macro(z);
-    if (!g.mask(wx, wy, wz).empty()) return;
-    sm.drop_page(macro_index(wx, wy, wz));
-    g.set_cell(wx, wy, wz, mat);
+void cn_fill_medium_cell(World& world, int x, int y, int z, CellType mat) {
+    if (!world.grid().mask(wrap_macro(x), wrap_macro(y), wrap_macro(z)).empty())
+        return;
+    for (int b = 0; b < kSubVoxels; ++b)
+        put_atom(world, x, y, z, b & 7, (b >> 3) & 7, b >> 6, mat);
+}
+
+void cn_stamp_bunker_slit_wall(MacroGrid& g, SubField<CellType>& sm, int x,
+                               int y, int z, int axis, int wz0, int d,
+                               int inW) {
+    const std::uint64_t pat = axis == 0 ? kCnWallX34 : kCnWallY34;
+    if (d == -inW || d == inW) {
+        if (z == wz0 + 1) {
+            for (int wz = 0; wz < kSubDim; ++wz)
+                put_bits(g, sm, x, y, z, wz, pat,
+                         (wz == 0 || wz == 7) ? cn_mats().door_hermetic
+                                              : cn_mats().pipe_metal);
+        } else {
+            for (int wz = 0; wz < kSubDim; ++wz)
+                put_bits(g, sm, x, y, z, wz, pat,
+                         (wz <= 1 || wz >= 6) ? cn_mats().painted_concrete
+                                              : cn_mats().concrete);
+        }
+        return;
+    }
+    if (d == 0) {
+        for (int wz = 0; wz <= 3; ++wz)
+            put_bits(g, sm, x, y, z, wz, pat, cn_mats().door_hermetic);
+        for (int wz = 4; wz <= 5; ++wz)
+            put_bits(g, sm, x, y, z, wz, pat, cn_mats().pipe_metal);
+        for (int wz = 6; wz < kSubDim; ++wz)
+            put_bits(g, sm, x, y, z, wz, pat, cn_mats().concrete);
+        return;
+    }
+    if (z == wz0) {
+        for (int wz = 0; wz <= 4; ++wz)
+            put_bits(g, sm, x, y, z, wz, pat, cn_mats().door_hermetic);
+        put_bits(g, sm, x, y, z, 5, pat, cn_mats().tread);
+        for (int wz = 6; wz < kSubDim; ++wz)
+            put_bits(g, sm, x, y, z, wz, pat, cn_mats().glass);
+    } else if (z == wz0 + 1) {
+        for (int wz = 0; wz <= 5; ++wz)
+            put_bits(g, sm, x, y, z, wz, pat, cn_mats().glass);
+        for (int wz = 6; wz < kSubDim; ++wz)
+            put_bits(g, sm, x, y, z, wz, pat, cn_mats().door_hermetic);
+    } else {
+        for (int wz = 0; wz <= 3; ++wz)
+            put_bits(g, sm, x, y, z, wz, pat, cn_mats().painted_concrete);
+        for (int wz = 4; wz <= 5; ++wz)
+            put_bits(g, sm, x, y, z, wz, pat, cn_mats().pipe_metal);
+        for (int wz = 6; wz < kSubDim; ++wz)
+            put_bits(g, sm, x, y, z, wz, pat, cn_mats().concrete);
+    }
 }
 
 void cn_stamp_thin_wall(MacroGrid& g, SubField<CellType>& sm, int x, int y,
@@ -384,9 +429,51 @@ void cn_stamp_tower(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
                     if (hasLiftCenter && dx >= -kFastShaftR &&
                         dx <= kFastShaftR && dy >= -kFastShaftR &&
                         dy <= kFastShaftR) {
-                        cn_fill_cell(g, sm, cx + dx, cy + dy, z, coreMat);
+                        const bool outerShaft =
+                            dx == -kFastShaftR || dx == kFastShaftR ||
+                            dy == -kFastShaftR || dy == kFastShaftR;
+                        cn_fill_cell(g, sm, cx + dx, cy + dy, z,
+                                     (outerShaft && z == wz0 + 1) ? ribMat
+                                                                  : coreMat);
+                        if (outerShaft && z == wz0) {
+                            for (int wz = 0; wz <= 2; ++wz)
+                                put_bits(g, sm, cx + dx, cy + dy, z, wz,
+                                         kCnAllBits, hermMat);
+                        } else if (outerShaft && z == wz0 + 2) {
+                            for (int wz = 5; wz < kSubDim; ++wz)
+                                put_bits(g, sm, cx + dx, cy + dy, z, wz,
+                                         kCnAllBits, hermMat);
+                        }
                     } else {
                         cn_clear_cell(g, sm, cx + dx, cy + dy, z);
+                    }
+                }
+            }
+            if (hasLiftCenter) {
+                for (int sy : {-inW, inW}) {
+                    for (int sx : {-inW, inW}) {
+                        for (int wz = 0; wz < kSubDim; ++wz) {
+                            const bool clamp =
+                                (z == wz0 && (wz == 0 || wz == 6)) ||
+                                (z == wz0 + 2 && (wz == 1 || wz == 6));
+                            put_bits(g, sm, cx + sx, cy + sy, z, wz,
+                                     kCnFixture4x4,
+                                     clamp ? hermMat : cn_mats().pipe_metal);
+                        }
+                    }
+                }
+                if (z == wz0 + 2) {
+                    for (int d = -(inW - 1); d <= (inW - 1); ++d) {
+                        for (int wz = 6; wz < kSubDim; ++wz) {
+                            put_bits(g, sm, cx + inW, cy + d, z, wz,
+                                     kCnWallX34, cn_mats().pipe_metal);
+                            put_bits(g, sm, cx - inW, cy + d, z, wz,
+                                     kCnWallX34, cn_mats().pipe_metal);
+                            put_bits(g, sm, cx + d, cy + inW, z, wz,
+                                     kCnWallY34, cn_mats().pipe_metal);
+                            put_bits(g, sm, cx + d, cy - inW, z, wz,
+                                     kCnWallY34, cn_mats().pipe_metal);
+                        }
                     }
                 }
             }
@@ -407,8 +494,13 @@ void cn_stamp_tower(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
                             dx <= kFastShaftR && dy >= -kFastShaftR &&
                             dy <= kFastShaftR)
                             continue;
+                        CellType cellFl = flMat;
+                        if (hasLiftCenter &&
+                            (dx == 0 || dy == 0 || dx == -inW || dx == inW ||
+                             dy == -inW || dy == inW))
+                            cellFl = cn_mats().tread;
                         put_bits(g, sm, cx + dx, cy + dy, wz0 - 1, 7,
-                                 kCnAllBits, flMat);
+                                 kCnAllBits, cellFl);
                     }
                 }
             }
@@ -419,6 +511,24 @@ void cn_stamp_tower(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
                 cn_fill_cell(g, sm, cx + sx, cy + sy, z,
                              (z & 3) == 0 ? hermMat : coreMat);
             }
+        }
+
+        const bool isFloorSlabZ = (z == 2 || z == 12);
+        if (isFloorSlabZ) {
+            const CellType trimMat = (z == 2 && !hasLiftCenter)
+                ? cn_mats().terrazzo
+                : cn_mats().tread;
+            for (int d = -inW; d <= inW; ++d) {
+                cn_fill_cell(g, sm, cx + halfW, cy + d, z, coreMat);
+                put_bits(g, sm, cx + halfW, cy + d, z, 7, kCnAllBits, trimMat);
+                cn_fill_cell(g, sm, cx - halfW, cy + d, z, coreMat);
+                put_bits(g, sm, cx - halfW, cy + d, z, 7, kCnAllBits, trimMat);
+                cn_fill_cell(g, sm, cx + d, cy + halfW, z, coreMat);
+                put_bits(g, sm, cx + d, cy + halfW, z, 7, kCnAllBits, trimMat);
+                cn_fill_cell(g, sm, cx + d, cy - halfW, z, coreMat);
+                put_bits(g, sm, cx + d, cy - halfW, z, 7, kCnAllBits, trimMat);
+            }
+            continue;
         }
 
         const bool inDoorZ = activeTier >= 0 &&
@@ -443,6 +553,7 @@ void cn_stamp_tower(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
                                  roles[activeTier] == kCnRoleTransformerPost ||
                                  roles[activeTier] == kCnRoleDutyGuardPost ||
                                  roles[activeTier] == kCnRoleShelterCanteen);
+        const bool liftBunker = hasLiftCenter && activeTier >= 0;
 
         for (int d = -inW; d <= inW; ++d) {
             const bool isEdgeRiser = (d == -inW || d == inW) &&
@@ -455,6 +566,10 @@ void cn_stamp_tower(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
 
             if (eastDoor && d == 0 && inDoorZ) {
                 cn_clear_cell(g, sm, cx + halfW, cy + d, z);
+            } else if (liftBunker) {
+                cn_clear_cell(g, sm, cx + halfW, cy + d, z);
+                cn_stamp_bunker_slit_wall(g, sm, cx + halfW, cy + d, z, 0,
+                                          kCnTierWalkZ[activeTier], d, inW);
             } else if (winSlot) {
                 cn_clear_cell(g, sm, cx + halfW, cy + d, z);
                 cn_stamp_viewport_wall(g, sm, cx + halfW, cy + d, z, 0,
@@ -466,6 +581,10 @@ void cn_stamp_tower(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
 
             if (westDoor && d == 0 && inDoorZ) {
                 cn_clear_cell(g, sm, cx - halfW, cy + d, z);
+            } else if (liftBunker) {
+                cn_clear_cell(g, sm, cx - halfW, cy + d, z);
+                cn_stamp_bunker_slit_wall(g, sm, cx - halfW, cy + d, z, 0,
+                                          kCnTierWalkZ[activeTier], d, inW);
             } else if (winSlot) {
                 cn_clear_cell(g, sm, cx - halfW, cy + d, z);
                 cn_stamp_viewport_wall(g, sm, cx - halfW, cy + d, z, 0,
@@ -477,6 +596,10 @@ void cn_stamp_tower(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
 
             if (northDoor && d == 0 && inDoorZ) {
                 cn_clear_cell(g, sm, cx + d, cy + halfW, z);
+            } else if (liftBunker) {
+                cn_clear_cell(g, sm, cx + d, cy + halfW, z);
+                cn_stamp_bunker_slit_wall(g, sm, cx + d, cy + halfW, z, 1,
+                                          kCnTierWalkZ[activeTier], d, inW);
             } else if (winSlot) {
                 cn_clear_cell(g, sm, cx + d, cy + halfW, z);
                 cn_stamp_viewport_wall(g, sm, cx + d, cy + halfW, z, 1,
@@ -488,6 +611,10 @@ void cn_stamp_tower(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
 
             if (southDoor && d == 0 && inDoorZ) {
                 cn_clear_cell(g, sm, cx + d, cy - halfW, z);
+            } else if (liftBunker) {
+                cn_clear_cell(g, sm, cx + d, cy - halfW, z);
+                cn_stamp_bunker_slit_wall(g, sm, cx + d, cy - halfW, z, 1,
+                                          kCnTierWalkZ[activeTier], d, inW);
             } else if (winSlot) {
                 cn_clear_cell(g, sm, cx + d, cy - halfW, z);
                 cn_stamp_viewport_wall(g, sm, cx + d, cy - halfW, z, 1,
@@ -495,27 +622,6 @@ void cn_stamp_tower(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
             } else {
                 cn_clear_cell(g, sm, cx + d, cy - halfW, z);
                 cn_stamp_thin_wall(g, sm, cx + d, cy - halfW, z, 1, wMat);
-            }
-        }
-
-        for (int t = 0; t < kCnTierCount; ++t) {
-            if (z != kCnTierWalkZ[t] - 1) continue;
-            const CellType thrMat = t == 0 ? cn_mats().terrazzo : cn_mats().tread;
-            if (eastDoor) {
-                put_bits(g, sm, cx + halfW, cy, z, 6, kCnAllBits, coreMat);
-                put_bits(g, sm, cx + halfW, cy, z, 7, kCnAllBits, thrMat);
-            }
-            if (westDoor) {
-                put_bits(g, sm, cx - halfW, cy, z, 6, kCnAllBits, coreMat);
-                put_bits(g, sm, cx - halfW, cy, z, 7, kCnAllBits, thrMat);
-            }
-            if (northDoor) {
-                put_bits(g, sm, cx, cy + halfW, z, 6, kCnAllBits, coreMat);
-                put_bits(g, sm, cx, cy + halfW, z, 7, kCnAllBits, thrMat);
-            }
-            if (southDoor) {
-                put_bits(g, sm, cx, cy - halfW, z, 6, kCnAllBits, coreMat);
-                put_bits(g, sm, cx, cy - halfW, z, 7, kCnAllBits, thrMat);
             }
         }
     }
@@ -866,10 +972,6 @@ void cn_stamp_cascade_stair_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
 }
 
 void cn_fill_sealed_chambers(World& world, const CnPlan& plan) {
-    MacroGrid& g = world.grid();
-    SubField<CellType>& sm =
-        world.subfields().get_or_create<CellType>(kSubMaterialName);
-
     const CellType cToxic = cn_mats().toxic_gas;
     const CellType cMethane = cn_mats().methane;
 
@@ -882,7 +984,7 @@ void cn_fill_sealed_chambers(World& world, const CnPlan& plan) {
                 for (int z = 4; z <= 8; ++z) {
                     for (int v = 14; v <= 18; ++v) {
                         for (int u = 14; u <= 18; ++u) {
-                            cn_fill_medium_cell(g, sm, ox + u, oy + v, z,
+                            cn_fill_medium_cell(world, ox + u, oy + v, z,
                                                 cToxic);
                         }
                     }
@@ -890,7 +992,7 @@ void cn_fill_sealed_chambers(World& world, const CnPlan& plan) {
                 for (int z = 14; z <= 19; ++z) {
                     for (int v = 14; v <= 18; ++v) {
                         for (int u = 14; u <= 18; ++u) {
-                            cn_fill_medium_cell(g, sm, ox + u, oy + v, z,
+                            cn_fill_medium_cell(world, ox + u, oy + v, z,
                                                 cMethane);
                         }
                     }
@@ -899,7 +1001,7 @@ void cn_fill_sealed_chambers(World& world, const CnPlan& plan) {
                 for (int z = 4; z <= 7; ++z) {
                     for (int v = 7; v <= 10; ++v) {
                         for (int u = 16; u <= 19; ++u) {
-                            cn_fill_medium_cell(g, sm, ox + u, oy + v, z,
+                            cn_fill_medium_cell(world, ox + u, oy + v, z,
                                                 cToxic);
                         }
                     }
@@ -907,7 +1009,7 @@ void cn_fill_sealed_chambers(World& world, const CnPlan& plan) {
                 for (int z = 11; z <= 14; ++z) {
                     for (int v = 7; v <= 10; ++v) {
                         for (int u = 16; u <= 19; ++u) {
-                            cn_fill_medium_cell(g, sm, ox + u, oy + v, z,
+                            cn_fill_medium_cell(world, ox + u, oy + v, z,
                                                 cMethane);
                         }
                     }
