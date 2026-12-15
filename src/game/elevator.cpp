@@ -262,11 +262,9 @@ RideResult cabin_arrive(Registry& reg, NpcPool& pool, const CabinCargo& cargo,
             rb->asleep = false;
             rb->touchedTick = false;
             rb->sleepTicks = 0u;
-            if (!sameFrame) rb->q = quat_normalize(quat_mul(qDelta, rb->q));
         }
         if (!sameFrame) {
-            if (PropMesh* pm = reg.try_get<PropMesh>(e))
-                pm->q = quat_normalize(quat_mul(qDelta, pm->q));
+            tr.q = quat_normalize(quat_mul(qDelta, tr.q));
             if (fromFrame.axis != dstFrame.axis) {
                 if (AABB* ab = reg.try_get<AABB>(e)) {
                     const vec3 rh = quat_rotate(qDelta, ab->half);

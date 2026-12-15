@@ -172,11 +172,9 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
 
     vec3 half{0.2f, 0.2f, 0.2f};
     std::uint8_t matId = 0;
-    quat meshQ{};
     if (const auto* pm = reg.try_get<PropMesh>(prop)) {
         half = vec3_finite(pm->scale) ? pm->scale * 0.5f : half;
         matId = pm->matId;
-        meshQ = pm->q;
     } else if (const auto* box = reg.try_get<AABB>(prop)) {
         half = vec3_finite(box->half) ? box->half : half;
     }
@@ -197,7 +195,6 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
 
     {
         RigidBody& rb = reg.get<RigidBody>(prop);
-        rb.q = meshQ;
         const float rg2 = std::max(
             (half.x * half.x + half.y * half.y + half.z * half.z) / 3.0f,
             1e-4f);
@@ -570,7 +567,7 @@ PinTally prop_pins_sync(Registry& reg, LevelStack& stack, LayerId watch,
             continue;
         const PropMesh& pm = reg.get<PropMesh>(e);
         const Transform& tr = reg.get<Transform>(e);
-        const PropPin p{tr.pos, pm.q, pm.scale * 0.5f, tr.layer};
+        const PropPin p{tr.pos, tr.q, pm.scale * 0.5f, tr.layer};
         if (!stack.valid(p.layer) || !vec3_finite(p.pos) ||
             !vec3_finite(p.half) || !(p.half.x > 0.0f) ||
             !(p.half.y > 0.0f) || !(p.half.z > 0.0f))
@@ -716,7 +713,7 @@ Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
     }
 
     Entity prop = reg.create();
-    reg.emplace<Transform>(prop, worldPos, layer);
+    reg.emplace<Transform>(prop, worldPos, layer, quat_about_z(yaw));
     reg.emplace<SubVoxelAnchor>(prop, SubVoxelAnchor{cx, cy, cz, anchor.subX,
                                                      anchor.subY, anchor.subZ,
                                                      anchor.face});
@@ -737,7 +734,6 @@ Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
     PropMesh mesh{};
     mesh.shape     = meshKind < 256u ? static_cast<std::uint8_t>(meshKind)
                                      : std::uint8_t{0};
-    mesh.q         = quat_about_z(yaw);
     mesh.matId     = matId;
     mesh.flags     = flags;
     reg.emplace<PropMesh>(prop, mesh);
@@ -775,16 +771,14 @@ Entity spawn_prop_body(Registry& reg, LayerId layer, const vec3& pos,
     const PropDef& d = prop_def(id);
     const vec3 half = prop_half(d);
     Entity e = reg.create();
-    reg.emplace<Transform>(e, pos, layer);
+    reg.emplace<Transform>(e, pos, layer, q);
     reg.emplace<Velocity>(e, Velocity{vec3_finite(vel) ? vel : vec3{}});
     attach_prop_form(reg, e, half, d.matId, true,
                      massKg > 0.0f ? massKg : static_cast<float>(d.massG) * 0.001f);
-    reg.get<RigidBody>(e).q = q;
     reg.emplace<AABB>(e, AABB{half});
     reg.emplace<Renderable>(e, Renderable{prop_color(d), prop_mesh(d), prop_layer(d)});
     PropMesh mesh{};
     mesh.shape = d.shape;
-    mesh.q     = q;
     mesh.scale = vec3{static_cast<float>(d.sizeXMm) * 0.001f,
                       static_cast<float>(d.sizeYMm) * 0.001f,
                       static_cast<float>(d.sizeZMm) * 0.001f};
@@ -961,8 +955,7 @@ Entity place_prop_on_wall(Registry& reg, const World& world, LayerId layer,
     if (e != entt::null) {
         const GravityFrame gf = steer_frame_of(&world.gravity());
         if (axis == 2 || gf.axis != 2 || gf.upSign != 1)
-            if (PropMesh* pm = reg.try_get<PropMesh>(e))
-                pm->q = orient_wall_basis(world, axis);
+            reg.get<Transform>(e).q = orient_wall_basis(world, axis);
     }
     return e;
 }
@@ -1008,13 +1001,11 @@ Entity place_prop_standing(Registry& reg, const World& world, LayerId layer,
     const Entity e = spawn_prop_from_id(reg, world, pos, anchor_from_surface(sff),
                                         id, layer, prop_wall_yaw(backFace));
     if (e != entt::null && floorFace != anchor_face_pack(2, +1)) {
-        if (PropMesh* pm = reg.try_get<PropMesh>(e)) {
-            vec3 bz{};
-            seed_vec_set(bz, upAxis, static_cast<float>(upSign));
-            vec3 by{};
-            seed_vec_set(by, backAxis, backAxis == 0 ? -1.0f : 1.0f);
-            pm->q = quat_from_basis(cross(by, bz), by, bz);
-        }
+        vec3 bz{};
+        seed_vec_set(bz, upAxis, static_cast<float>(upSign));
+        vec3 by{};
+        seed_vec_set(by, backAxis, backAxis == 0 ? -1.0f : 1.0f);
+        reg.get<Transform>(e).q = quat_from_basis(cross(by, bz), by, bz);
     }
     return e;
 }
@@ -1040,8 +1031,7 @@ Entity place_prop_hanging(Registry& reg, const World& world, LayerId layer,
     const Entity e = spawn_prop_from_id(reg, world, pos, anchor_from_surface(sf),
                                         id, layer, 0.0f);
     if (e != entt::null)
-        if (PropMesh* pm = reg.try_get<PropMesh>(e))
-            pm->q = prop_orient_on_face(anchor_face_pack(axis, -dir), yaw);
+        reg.get<Transform>(e).q = prop_orient_on_face(anchor_face_pack(axis, -dir), yaw);
     return e;
 }
 
@@ -1097,8 +1087,7 @@ Entity place_prop_at(Registry& reg, const World& world, LayerId layer,
     if (aabb_overlaps_solid(world, pos, probe)) return entt::null;
     const Entity e = spawn_prop_from_id(reg, world, pos, anchor_from_surface(sf),
                                         id, layer, 0.0f);
-    if (e != entt::null)
-        if (PropMesh* pm = reg.try_get<PropMesh>(e)) pm->q = q;
+    if (e != entt::null) reg.get<Transform>(e).q = q;
     return e;
 }
 

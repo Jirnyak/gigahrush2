@@ -386,7 +386,7 @@ static void test_rigid_ball_settles_and_sleeps() {
     CHECK(out.pos.z <= floorTop + rb.radius + 0.05f);
     // Кватернион остался единичным — интегратор не разъехался (NaN-страховка).
     const float qn =
-        b.q.x * b.q.x + b.q.y * b.q.y + b.q.z * b.q.z + b.q.w * b.q.w;
+        out.q.x * out.q.x + out.q.y * out.q.y + out.q.z * out.q.z + out.q.w * out.q.w;
     CHECK(std::fabs(qn - 1.0f) < 1e-3f);
     // Пробуждение: внешняя запись скорости (взрыв/толчок пишут Velocity).
     reg.get<Velocity>(e).v = vec3{2.0f, 0.0f, 0.0f};
@@ -440,7 +440,7 @@ static void test_rigid_box_lies_flat() {
     CHECK(rest > 0.40f);
     CHECK(rest < 0.60f);
     const float qn =
-        b.q.x * b.q.x + b.q.y * b.q.y + b.q.z * b.q.z + b.q.w * b.q.w;
+        out.q.x * out.q.x + out.q.y * out.q.y + out.q.z * out.q.z + out.q.w * out.q.w;
     CHECK(std::fabs(qn - 1.0f) < 1e-3f);
 }
 
@@ -556,8 +556,7 @@ static void test_rigid_point_joint_holds_a_lever() {
     for (int i = 0; i < 3 * kSimHz; ++i) {
         rigid_body_step(reg, stack, kSimDt);
         const Transform& t = reg.get<Transform>(arm);
-        const RigidBody& rb = reg.get<RigidBody>(arm);
-        const vec3 end = t.pos + quat_rotate(rb.q, jl.anchorA);
+        const vec3 end = t.pos + quat_rotate(t.q, jl.anchorA);
         maxGap = std::fmax(maxGap, length(wrap_delta3(end, pivot,
                                                       kWorldExtent)));
         const float lever =
@@ -599,9 +598,9 @@ static void test_rigid_point_joint_holds_a_lever() {
     for (int i = 0; i < kSimHz; ++i) {
         rigid_body_step(r2, stack, kSimDt);
         const vec3 pa = r2.get<Transform>(arm2).pos +
-                        quat_rotate(r2.get<RigidBody>(arm2).q, j2.anchorA);
+                        quat_rotate(r2.get<Transform>(arm2).q, j2.anchorA);
         const vec3 pb = r2.get<Transform>(torso).pos +
-                        quat_rotate(r2.get<RigidBody>(torso).q, j2.anchorB);
+                        quat_rotate(r2.get<Transform>(torso).q, j2.anchorB);
         const float gap = length(wrap_delta3(pa, pb, kWorldExtent));
         if (i >= 10) maxGap2 = std::fmax(maxGap2, gap);
     }

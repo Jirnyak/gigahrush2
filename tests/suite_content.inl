@@ -496,7 +496,7 @@ static void test_place_at_universal_verb() {
     const Entity tS = place_prop_at(reg, world, layer, at, PropId::KitchenTable);
     CHECK(tS != entt::null);
     if (tS != entt::null) {
-        const quat q = reg.get<const PropMesh>(tS).q;   // на полу — рысканье
+        const quat q = reg.get<const Transform>(tS).q;   // на полу — рысканье
         CHECK(std::fabs(q.z - std::sin(0.785398f)) < 1e-5f && std::fabs(q.w - std::cos(0.785398f)) < 1e-5f);
     }
 
@@ -536,7 +536,7 @@ static void test_place_at_universal_verb() {
     if (grows != entt::null) {
         CHECK(std::fabs(reg.get<const Transform>(grows).pos.x - (wallPlane - tHalfH - 0.01f)) < 1e-4f);
         // «Верх» модели смотрит по нормали стены (−X).
-        const vec3 upv = quat_rotate(reg.get<const PropMesh>(grows).q, vec3{0.0f, 0.0f, 1.0f});
+        const vec3 upv = quat_rotate(reg.get<const Transform>(grows).q, vec3{0.0f, 0.0f, 1.0f});
         CHECK(upv.x < -0.999f);
     }
 

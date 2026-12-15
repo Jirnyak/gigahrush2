@@ -8,10 +8,10 @@
 
 namespace giga {
 
-// Position in world units, plus which level-stack layer (W) the entity is on.
 struct Transform {
     vec3 pos{0, 0, 0};
     LayerId layer = 0;
+    quat q{};
 };
 
 struct Velocity {
@@ -96,7 +96,6 @@ struct Renderable {
 };
 
 struct RigidBody {
-    quat q{};                    // ориентация (единичный кватернион)
     vec3 w{0.0f, 0.0f, 0.0f};    // угловая скорость, рад/с, мировой фрейм
     float radius = 0.3f;         // коллизионная сфера БЕЗ ContactForm; с ней — радиус ограничивающей сферы
                                  // радиус ограничивающей сферы (брод-фаза)
@@ -117,12 +116,12 @@ struct RigidBody {
     std::uint32_t chain = 0;
 };
 
-// 16 quat + 12 w + 5×4 чисел = 48; флаги 48..53, паддинг 54..55, chain 56..59 = 60 Б
-static_assert(sizeof(RigidBody) == 60,
-              "раскладка RigidBody поехала: вывод выше (48 Б чисел + 4 Б "
-              "флагов + 4 Б метки цепи = 56, из них один байт был "
-              "выравниванием) стал ложью. Если поле добавлено сознательно — "
-              "перепиши ВЫВОД вместе с числом, а не число вместо вывода");
+// 12 w + 5×4 чисел = 32; флаги 32..37, паддинг 38..39, chain 40..43 = 44 Б
+static_assert(sizeof(RigidBody) == 44,
+              "раскладка RigidBody поехала: вывод выше (32 Б чисел + 6 Б "
+              "флагов + 2 Б выравнивания + 4 Б метки цепи) стал ложью. Если "
+              "поле добавлено сознательно — перепиши ВЫВОД вместе с числом, а "
+              "не число вместо вывода");
 static_assert(alignof(RigidBody) == 4,
               "в RigidBody нет ни одного 8-байтного члена — выравнивание 4; "
               "появился double/указатель — цена структуры выросла на padding, "
@@ -141,7 +140,6 @@ struct CarriedBy {
     Entity carrier = entt::null;
     vec3 local{0.0f, 0.0f, 0.0f};
     quat localQ{};
-    quat frame{};
     std::uint8_t hand = 0;
 };
 

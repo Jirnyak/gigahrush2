@@ -8,6 +8,7 @@
 #include "ecs/registry.h"
 #include "game/body_const.h"
 #include "game/body_frame.h"
+#include "game/body_pose.h"
 #include "game/look.h"
 #include "game/mob_spawn.h"
 #include "game/npc_ref.h"
@@ -33,16 +34,7 @@ inline LookTick look_step(Registry& reg, LayerId layer, const GravityFrame& gf,
     LookTick out{};
     // Хранилище существует до обхода: первое тело рождает Look внутри цикла.
     (void)reg.storage<Look>();
-    auto visit = [&](Entity e, const Transform& tr, bool human) {
-        if (tr.layer != layer) return;
-        ++out.bodies;
-        Look* look = reg.try_get<Look>(e);
-        if (look == nullptr) {
-            look = &reg.emplace<Look>(
-                e, Look{look_birth_dir(gf, static_cast<std::uint32_t>(
-                                               entt::to_integral(e)))});
-            ++out.born;
-        }
+    auto aim = [&](Entity e, const Transform& tr, Look* look, bool human) {
         if (human) {
             const Controller& ctl = reg.get<const Controller>(e);
             look->dir = camera_forward(ctl.yaw, ctl.pitch, gf);
@@ -70,6 +62,19 @@ inline LookTick look_step(Registry& reg, LayerId layer, const GravityFrame& gf,
         if (len < kWalkSpeedMps * kLookMovingFrac) { ++out.held; return; }
         look->dir = vec3{tan.x / len, tan.y / len, tan.z / len};
         ++out.moved;
+    };
+    auto visit = [&](Entity e, const Transform& tr, bool human) {
+        if (tr.layer != layer) return;
+        ++out.bodies;
+        Look* look = reg.try_get<Look>(e);
+        if (look == nullptr) {
+            look = &reg.emplace<Look>(
+                e, Look{look_birth_dir(gf, static_cast<std::uint32_t>(
+                                               entt::to_integral(e)))});
+            ++out.born;
+        }
+        aim(e, tr, look, human);
+        reg.get<Transform>(e).q = body_frame_quat(body_frame(gf, look->dir));
     };
     auto mobs = reg.view<const Transform, const MobRef>();
     for (auto e : mobs)

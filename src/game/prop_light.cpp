@@ -113,11 +113,8 @@ Entity attach_prop_light(Registry& reg, Entity prop, LightId id) {
 }
 
 vec3 lamp_point(const Registry& reg, Entity e, const vec3& pos, const PropLight& pl) {
-    quat q{};
-    const RigidBody* rb = reg.try_get<const RigidBody>(e);
-    if (rb != nullptr && !reg.all_of<StaticPropTag>(e)) q = rb->q;
-    else if (const PropMesh* pm = reg.try_get<const PropMesh>(e)) q = pm->q;
-    return pos + quat_rotate(q, vec3{0.0f, 0.0f, -pl.dropM});
+    const Transform* tr = reg.try_get<const Transform>(e);
+    return pos + quat_rotate(tr != nullptr ? tr->q : quat{}, vec3{0.0f, 0.0f, -pl.dropM});
 }
 
 void lamp_levels_step(const Registry& reg, LayerId layer, LampTable& t,
@@ -154,7 +151,7 @@ std::uint32_t collect_static_prop_mesh_instances(const Registry& reg, LayerId la
         PropMeshInstance inst{};
         inst.shape     = mesh.shape;
         inst.origin    = tr.pos;
-        inst.rot       = mesh.q;
+        inst.rot       = tr.q;
         inst.scale     = mesh.scale;
         inst.matId     = mesh.matId;
         inst.flags     = mesh.flags;

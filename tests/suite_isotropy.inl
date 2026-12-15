@@ -386,7 +386,7 @@ static void test_isotropy_rigid_nan_inf_and_dt() {
     {
         RigidBody& rbb = reg.get<RigidBody>(b);
         rbb.w = vec3{1e30f, nan, 0.0f};
-        rbb.q = quat{0.0f, 0.0f, 0.0f, 0.0f};
+        reg.get<Transform>(b).q = quat{0.0f, 0.0f, 0.0f, 0.0f};
         rbb.invMass = -2.0f;
         rbb.invInertia = nan;
     }
@@ -405,11 +405,11 @@ static void test_isotropy_rigid_nan_inf_and_dt() {
           std::isfinite(trb.pos.z) && std::isfinite(velb.v.x) &&
           std::isfinite(velb.v.y) && std::isfinite(velb.v.z));
     CHECK(std::isfinite(rbb.w.x) && std::isfinite(rbb.w.y) &&
-          std::isfinite(rbb.w.z) && std::isfinite(rbb.q.x) &&
-          std::isfinite(rbb.q.y) && std::isfinite(rbb.q.z) &&
-          std::isfinite(rbb.q.w));
-    const float q2 = rbb.q.x * rbb.q.x + rbb.q.y * rbb.q.y +
-                     rbb.q.z * rbb.q.z + rbb.q.w * rbb.q.w;
+          std::isfinite(rbb.w.z) && std::isfinite(trb.q.x) &&
+          std::isfinite(trb.q.y) && std::isfinite(trb.q.z) &&
+          std::isfinite(trb.q.w));
+    const float q2 = trb.q.x * trb.q.x + trb.q.y * trb.q.y +
+                     trb.q.z * trb.q.z + trb.q.w * trb.q.w;
     CHECK(std::fabs(q2 - 1.0f) < 1e-3f);
     CHECK(std::isfinite(pair_restitution(inf, 0.5f)) &&
           pair_restitution(inf, 0.5f) <= 1.0f &&

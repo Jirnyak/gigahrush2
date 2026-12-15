@@ -1149,10 +1149,10 @@ bool cmd_give(ConsoleContext& ctx, int argc, const char* const* argv,
     return rest < count;
 }
 
-vec3 mesh_half(const PropMesh& m) {
-    const vec3 ex = quat_rotate(m.q, vec3{1.0f, 0.0f, 0.0f});
-    const vec3 ey = quat_rotate(m.q, vec3{0.0f, 1.0f, 0.0f});
-    const vec3 ez = quat_rotate(m.q, vec3{0.0f, 0.0f, 1.0f});
+vec3 mesh_half(const PropMesh& m, const quat& q) {
+    const vec3 ex = quat_rotate(q, vec3{1.0f, 0.0f, 0.0f});
+    const vec3 ey = quat_rotate(q, vec3{0.0f, 1.0f, 0.0f});
+    const vec3 ez = quat_rotate(q, vec3{0.0f, 0.0f, 1.0f});
     const vec3 h{0.5f * m.scale.x, 0.5f * m.scale.y, 0.5f * m.scale.z};
     return vec3{std::fabs(ex.x) * h.x + std::fabs(ey.x) * h.y + std::fabs(ez.x) * h.z,
                 std::fabs(ex.y) * h.x + std::fabs(ey.y) * h.y + std::fabs(ez.y) * h.z,
@@ -1161,10 +1161,10 @@ vec3 mesh_half(const PropMesh& m) {
 
 bool mesh_overlaps_other(const Registry& reg, Entity e) {
     const Transform& tr = reg.get<const Transform>(e);
-    const vec3 half = mesh_half(reg.get<const PropMesh>(e));
+    const vec3 half = mesh_half(reg.get<const PropMesh>(e), tr.q);
     for (const auto [other, om, otr] : reg.view<const PropMesh, const Transform>().each()) {
         if (other == e || otr.layer != tr.layer) continue;
-        const vec3 oh = mesh_half(om);
+        const vec3 oh = mesh_half(om, otr.q);
         if (std::fabs(wrap_delta_f(tr.pos.x, otr.pos.x, kWorldExtent)) < half.x + oh.x &&
             std::fabs(wrap_delta_f(tr.pos.y, otr.pos.y, kWorldExtent)) < half.y + oh.y &&
             std::fabs(wrap_delta_f(tr.pos.z, otr.pos.z, kWorldExtent)) < half.z + oh.z)
@@ -1600,15 +1600,14 @@ bool cmd_pos(ConsoleContext& ctx, int, const char* const*, char* out, std::size_
         const vec3 d = wrap_delta3(tr.pos, ct.pos, kWorldExtent);
         int inSolid = 0, atoms = 0;
         const ContactForm* cf = reg.try_get<const ContactForm>(ce);
-        const RigidBody* crb = reg.try_get<const RigidBody>(ce);
-        if (cf != nullptr && crb != nullptr && ctx.stack != nullptr &&
+        if (cf != nullptr && ctx.stack != nullptr &&
             ctx.stack->valid(ct.layer)) {
             atoms = cf->count;
             for (int i = 0; i < cf->count; ++i) {
                 // вписанный куб сферы: считается только атом, вошедший в твердь, а не коснувшийся её
                 const float h = cf->r[i] * 0.57735f;
                 if (aabb_overlaps_solid(ctx.stack->layer(ct.layer),
-                                        ct.pos + quat_rotate(crb->q, cf->off[i]),
+                                        ct.pos + quat_rotate(ct.q, cf->off[i]),
                                         vec3{h, h, h}))
                     ++inSolid;
             }

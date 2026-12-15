@@ -107,8 +107,9 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
         inst.origin = c;
         inst.scale = aabb.half * 2.0f;
         bool isSphere = false;
-        if (const RigidBody* rb = pool_get(rigidBodyPool, e)) {
-            inst.rot = rb->q;
+        // Габарит тела без твердотела — по осям мира: поворот его коробке не положен
+        if (rigidBodyPool != nullptr && rigidBodyPool->contains(e)) {
+            inst.rot = tr.q;
             isSphere = contactFormPool == nullptr || !contactFormPool->contains(e);
         }
         stamp_look(inst, ap, rr.layer);

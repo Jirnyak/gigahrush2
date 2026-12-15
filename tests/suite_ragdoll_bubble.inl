@@ -74,19 +74,18 @@ inline std::uint64_t bubble_digest(const Registry& reg, float posQuantum,
     auto view = reg.view<const Transform, const RigidBody>();
     for (auto e : view) {
         const Transform& tr = view.get<const Transform>(e);
-        const RigidBody& rb = view.get<const RigidBody>(e);
         fold(static_cast<std::uint64_t>(static_cast<std::uint32_t>(e)));
         fold(static_cast<std::uint64_t>(q(tr.pos.x)));
         fold(static_cast<std::uint64_t>(q(tr.pos.y)));
         fold(static_cast<std::uint64_t>(q(tr.pos.z)));
         fold(static_cast<std::uint64_t>(
-            static_cast<std::int64_t>(std::floor(rb.q.x * 1000.0f + 0.5f))));
+            static_cast<std::int64_t>(std::floor(tr.q.x * 1000.0f + 0.5f))));
         fold(static_cast<std::uint64_t>(
-            static_cast<std::int64_t>(std::floor(rb.q.y * 1000.0f + 0.5f))));
+            static_cast<std::int64_t>(std::floor(tr.q.y * 1000.0f + 0.5f))));
         fold(static_cast<std::uint64_t>(
-            static_cast<std::int64_t>(std::floor(rb.q.z * 1000.0f + 0.5f))));
+            static_cast<std::int64_t>(std::floor(tr.q.z * 1000.0f + 0.5f))));
         fold(static_cast<std::uint64_t>(
-            static_cast<std::int64_t>(std::floor(rb.q.w * 1000.0f + 0.5f))));
+            static_cast<std::int64_t>(std::floor(tr.q.w * 1000.0f + 0.5f))));
         if (maxPosOut && ref && ref->valid(e) && ref->all_of<Transform>(e)) {
             const vec3 d = wrap_delta3(ref->get<const Transform>(e).pos,
                                        tr.pos, kWorldExtent);
@@ -145,7 +144,7 @@ static void test_suspend_freezes_pose_bit_exact() {
     quat rot0[ChainScene::kSeg];
     for (int i = 0; i < ChainScene::kSeg; ++i) {
         pos0[i] = s.reg.get<Transform>(s.seg[i]).pos;
-        rot0[i] = s.reg.get<RigidBody>(s.seg[i]).q;
+        rot0[i] = s.reg.get<Transform>(s.seg[i]).q;
     }
 
     const RigidStats* before = s.reg.ctx().find<RigidStats>();
@@ -163,10 +162,10 @@ static void test_suspend_freezes_pose_bit_exact() {
         CHECK(tr.pos.x == pos0[i].x);
         CHECK(tr.pos.y == pos0[i].y);
         CHECK(tr.pos.z == pos0[i].z);
-        CHECK(rb.q.x == rot0[i].x);
-        CHECK(rb.q.y == rot0[i].y);
-        CHECK(rb.q.z == rot0[i].z);
-        CHECK(rb.q.w == rot0[i].w);
+        CHECK(tr.q.x == rot0[i].x);
+        CHECK(tr.q.y == rot0[i].y);
+        CHECK(tr.q.z == rot0[i].z);
+        CHECK(tr.q.w == rot0[i].w);
         CHECK(s.reg.valid(s.seg[i]));
         CHECK((s.reg.all_of<RigidBody, Transform, Velocity>(s.seg[i])));
     }
@@ -438,7 +437,7 @@ static void test_debris_settled_bubble() {
             CHECK(rb.asleep);
             CHECK(rb.suspended);
             pos0[i] = reg.get<Transform>(bodies[i]).pos;
-            rot0[i] = rb.q;
+            rot0[i] = reg.get<Transform>(bodies[i]).q;
         }
 
         // Ещё 4 секунды вне пузыря — позы бит-в-бит.
@@ -450,8 +449,8 @@ static void test_debris_settled_bubble() {
             CHECK(rb.suspended);
             CHECK(tr.pos.x == pos0[i].x && tr.pos.y == pos0[i].y &&
                   tr.pos.z == pos0[i].z);
-            CHECK(rb.q.x == rot0[i].x && rb.q.y == rot0[i].y &&
-                  rb.q.z == rot0[i].z && rb.q.w == rot0[i].w);
+            CHECK(tr.q.x == rot0[i].x && tr.q.y == rot0[i].y &&
+                  tr.q.z == rot0[i].z && tr.q.w == rot0[i].w);
         }
 
         // Несомое тело (CarriedBy) не застывает, даже далеко от наблюдателя.

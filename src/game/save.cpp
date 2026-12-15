@@ -1070,19 +1070,11 @@ std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
         PropRecord rec;
         rec.propId = static_cast<std::uint16_t>(reg.get<const PropOf>(e).id);
         rec.pos = t.pos;
-        if (const PropMesh* pm = reg.try_get<PropMesh>(e)) {
-            rec.q = pm->q;
-            rec.meshFlags = pm->flags;
-        }
+        rec.q = t.q;
+        if (const PropMesh* pm = reg.try_get<PropMesh>(e)) rec.meshFlags = pm->flags;
         if (const SubVoxelAnchor* a = reg.try_get<SubVoxelAnchor>(e))
             rec.anchor = *a;
-        if (!reg.all_of<StaticPropTag>(e)) {
-            rec.flags |= kPropRecDetached;
-            // Ориентация лежащего тела — честный снимок (v4): без неё
-            // загрузка ставила упавший проп стоймя.
-            if (const RigidBody* rb = reg.try_get<RigidBody>(e))
-                rec.q = rb->q;
-        }
+        if (!reg.all_of<StaticPropTag>(e)) rec.flags |= kPropRecDetached;
         if (const Interactable* ia = reg.try_get<Interactable>(e)) {
             if (!ia->active) rec.flags |= kPropRecInactive;
             const InteractId iid = interact_valid(ia->row)
@@ -1135,7 +1127,7 @@ std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
         rec.count = p.count;
         rec.charge = p.charge;
         rec.pos = t.pos;
-        if (const RigidBody* rb = reg.try_get<const RigidBody>(e)) rec.q = rb->q;
+        rec.q = t.q;
         out.pickups.push_back(rec);
     }
     for (auto e : reg.view<const RigidBody, const Transform>()) {
@@ -1209,11 +1201,9 @@ std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
             reg.emplace_or_replace<NeedItem>(e, NeedItem{rec.needItem});
         if (rec.lightId != kNoLightId)
             attach_prop_light(reg, e, static_cast<LightId>(rec.lightId));
-        if (PropMesh* pm = reg.try_get<PropMesh>(e)) {
-            // attach_prop_light вклеил мерцание из таблицы, но запись хранит точное поле
-            pm->flags = rec.meshFlags;
-            pm->q = rec.q;
-        }
+        // attach_prop_light вклеил мерцание из таблицы, но запись хранит точное поле
+        if (PropMesh* pm = reg.try_get<PropMesh>(e)) pm->flags = rec.meshFlags;
+        reg.get<Transform>(e).q = rec.q;
         if (rec.flags & kPropRecInactive)
             if (Interactable* ia = reg.try_get<Interactable>(e))
                 ia->active = false;
@@ -1225,8 +1215,6 @@ std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
         const bool shouldDetach = (rec.flags & kPropRecDetached) ||
                                   !anchor_alive(world, rec.anchor);
         if (shouldDetach) prop_detach(reg, e, bus);
-        if (rec.flags & kPropRecDetached)
-            if (RigidBody* rb = reg.try_get<RigidBody>(e)) rb->q = rec.q;
     }
     return made;
 }

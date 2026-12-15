@@ -293,12 +293,12 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         const float imB = !rbB ? 0.0f : (bKinematic ? 0.0f : rbB->invMass);
         const float iiB = !rbB ? 0.0f : (bKinematic ? 0.0f : rbB->invInertia);
 
-        const vec3 rcA = quat_rotate(ra.q, jl.anchorA);
+        const vec3 rcA = quat_rotate(ta.q, jl.anchorA);
         const vec3 pa = ta.pos + rcA;
         vec3 rcB{0.0f, 0.0f, 0.0f};
         vec3 pb;
         if (rbB) {
-            rcB = quat_rotate(rbB->q, jl.anchorB);
+            rcB = quat_rotate(tb->q, jl.anchorB);
             pb = tb->pos + rcB;
         } else {
             pb = jl.anchorB; // мировой якорь (подвес)
@@ -375,11 +375,11 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         const float lam = depth / k;
         if (ra) {
             ta->pos += n * (-lam * ra->invMass);
-            ra->q = quat_integrate(ra->q, rxA * (-lam * ra->invInertia), 1.0f);
+            ta->q = quat_integrate(ta->q, rxA * (-lam * ra->invInertia), 1.0f);
         }
         if (rb) {
             tb->pos += n * (lam * rb->invMass);
-            rb->q = quat_integrate(rb->q, rxB * (lam * rb->invInertia), 1.0f);
+            tb->q = quat_integrate(tb->q, rxB * (lam * rb->invInertia), 1.0f);
         }
     };
 
@@ -492,14 +492,14 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             vec3 offA{0.0f, 0.0f, 0.0f};
             float rA = rbA.radius;
             if (fA && fA->count) {
-                offA = quat_rotate(rbA.q, fA->off[i]);
+                offA = quat_rotate(trA.q, fA->off[i]);
                 rA = fA->r[i];
             }
             for (int j = 0; j < nB; ++j) {
                 vec3 offB{0.0f, 0.0f, 0.0f};
                 float rB = rbB.radius;
                 if (fB && fB->count) {
-                    offB = quat_rotate(rbB.q, fB->off[j]);
+                    offB = quat_rotate(trB.q, fB->off[j]);
                     rB = fB->r[j];
                 }
                 const vec3 d = dAB + offB - offA;
@@ -612,7 +612,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             vec3 offP{0.0f, 0.0f, 0.0f};
             float rP = rb.radius;
             if (form && form->count) {
-                offP = quat_rotate(rb.q, form->off[i]);
+                offP = quat_rotate(trP.q, form->off[i]);
                 rP = form->r[i];
             }
             for (int j = 0; j < 2; ++j) {
@@ -689,17 +689,15 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             if (!finite_vec3(jl.anchorA) || !finite_vec3(jl.anchorB) ||
                 !std::isfinite(jl.restLen))
                 continue;
-            const auto& ra = reg.get<RigidBody>(jl.a);
             const auto& ta = reg.get<Transform>(jl.a);
-            const vec3 pa = ta.pos + quat_rotate(ra.q, jl.anchorA);
+            const vec3 pa = ta.pos + quat_rotate(ta.q, jl.anchorA);
             vec3 pb;
             if (jl.b != entt::null) {
                 if (!reg.valid(jl.b) || !reg.all_of<RigidBody, Transform>(jl.b))
                     continue;
                 const auto& tb = reg.get<Transform>(jl.b);
                 if (ta.layer != tb.layer) continue;
-                const auto& rb2 = reg.get<RigidBody>(jl.b);
-                pb = tb.pos + quat_rotate(rb2.q, jl.anchorB);
+                pb = tb.pos + quat_rotate(tb.q, jl.anchorB);
             } else {
                 pb = jl.anchorB;
             }
@@ -721,9 +719,9 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         auto& tr0 = view.get<Transform>(e);
         auto& vel0 = view.get<Velocity>(e);
         // SelfIntegrating идёт мимо physics_step: NaN до cell_coord/свипа дал бы UB float→int
-        const float q2 = finite_quat(rb.q) ? quat_norm2(rb.q) : 0.0f;
+        const float q2 = finite_quat(tr0.q) ? quat_norm2(tr0.q) : 0.0f;
         if (!(finite_vec3(tr0.pos) && finite_vec3(vel0.v) &&
-              finite_vec3(rb.w) && finite_quat(rb.q) && std::isfinite(q2) &&
+              finite_vec3(rb.w) && finite_quat(tr0.q) && std::isfinite(q2) &&
               q2 >= 1e-12f && std::isfinite(rb.radius) && rb.radius > 0.0f &&
               rb.radius <= kMaxBodyRadius && std::isfinite(rb.invMass) &&
               rb.invMass >= 0.0f && std::isfinite(rb.invInertia) &&
@@ -737,7 +735,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             tr0.pos = safe_wrap_pos(tr0.pos);
             vel0.v = vec3{0.0f, 0.0f, 0.0f};
             rb.w = vec3{0.0f, 0.0f, 0.0f};
-            rb.q = quat{};
+            tr0.q = quat{};
             if (!std::isfinite(rb.radius) || rb.radius <= 0.0f)
                 rb.radius = 0.1f;
             else if (rb.radius > kMaxBodyRadius)
@@ -753,7 +751,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                               ? (rb.friction > 10.0f ? 10.0f : rb.friction)
                               : 0.5f;
         } else if (std::fabs(q2 - 1.0f) > 1e-3f) {
-            rb.q = quat_normalize(rb.q);
+            tr0.q = quat_normalize(tr0.q);
         }
         vel0.v = clamp_vec_mag(vel0.v, kMaxLinSpeed);
         rb.w = clamp_vec_mag(rb.w, kMaxAngSpeed);
@@ -806,7 +804,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             auto& rb = carriedView.get<RigidBody>(e);
             auto& vel = carriedView.get<Velocity>(e);
             const auto& ctr = reg.get<Transform>(cb.carrier);
-            const quat frameQ = finite_quat(cb.frame) ? quat_normalize(cb.frame) : quat{};
+            const quat frameQ = finite_quat(ctr.q) ? quat_normalize(ctr.q) : quat{};
             const quat localQ = finite_quat(cb.localQ) ? quat_normalize(cb.localQ) : quat{};
             const vec3 localOff = finite_vec3(cb.local) ? cb.local : vec3{0.0f, 0.0f, 0.0f};
             tr.pos = safe_wrap_pos(safe_wrap_pos(ctr.pos) + quat_rotate(frameQ, localOff));
@@ -815,7 +813,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                                 ? reg.get<Velocity>(cb.carrier).v
                                 : vec3{0.0f, 0.0f, 0.0f};
             vel.v = clamp_vec_mag(cv, kMaxLinSpeed);
-            rb.q = quat_normalize(quat_mul(frameQ, localQ));
+            tr.q = quat_normalize(quat_mul(frameQ, localQ));
             rb.w = vec3{0.0f, 0.0f, 0.0f}; // в руках не крутится
             rb.asleep = false; // кинематика жива для линков
             rb.sleepTicks = 0;
@@ -1268,9 +1266,9 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         for (const vec3& n : axes) {
             // Плечи и ошибка — заново на каждой оси: проекция двигает тела,
             // и вторая ось обязана видеть сдвиг первой (Гаусс–Зейдель).
-            const vec3 rcA = quat_rotate(ra.q, jl.anchorA);
+            const vec3 rcA = quat_rotate(ta.q, jl.anchorA);
             const vec3 rcB =
-                rbB ? quat_rotate(rbB->q, jl.anchorB) : vec3{0.0f, 0.0f, 0.0f};
+                rbB ? quat_rotate(tb->q, jl.anchorB) : vec3{0.0f, 0.0f, 0.0f};
             const vec3 pa = ta.pos + rcA;
             const vec3 pb = rbB ? tb->pos + rcB : jl.anchorB;
             const float C = dot(wrap_delta3(pa, pb, kWorldExtent), n);
@@ -1282,11 +1280,11 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             const float lam = kJointBias * C / k;
             if (imA > 0.0f || iiA > 0.0f) {
                 ta.pos += n * (lam * imA);
-                ra.q = quat_integrate(ra.q, rxA * (lam * iiA), 1.0f);
+                ta.q = quat_integrate(ta.q, rxA * (lam * iiA), 1.0f);
             }
             if (rbB && (imB > 0.0f || iiB > 0.0f)) {
                 tb->pos += n * (-lam * imB);
-                rbB->q = quat_integrate(rbB->q, rxB * (-lam * iiB), 1.0f);
+                tb->q = quat_integrate(tb->q, rxB * (-lam * iiB), 1.0f);
             }
         }
         ta.pos = vec3{wrapf(ta.pos.x, kWorldExtent), wrapf(ta.pos.y, kWorldExtent),
@@ -1356,7 +1354,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                     vec3 off{0.0f, 0.0f, 0.0f};
                     float sr = rb.radius;
                     if (form && form->count) {
-                        off = quat_rotate(rb.q, form->off[i]);
+                        off = quat_rotate(tr.q, form->off[i]);
                         sr = form->r[i];
                     }
                     const SphereContact c =
@@ -1436,7 +1434,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                     rb.w += spinN * (wn * (std::exp(-kSpinDamp * stepH) - 1.0f));
                 }
 
-                rb.q = quat_integrate(rb.q, rb.w, stepH);
+                tr.q = quat_integrate(tr.q, rb.w, stepH);
                 tr.pos = safe_wrap_pos(tr.pos);
             }
         }
@@ -1498,13 +1496,15 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             for (const ChainContact& cc : chainContacts) {
                 RigidBody& rb = view.get<RigidBody>(cc.b);
                 const bool bDyn = !rb.asleep && !rb.suspended;
-                const vec3 rcB = quat_rotate(rb.q, cc.offB) + cc.n * (-cc.rB);
+                const vec3 rcB =
+                    quat_rotate(view.get<Transform>(cc.b).q, cc.offB) + cc.n * (-cc.rB);
                 RigidBody* ra = cc.a == entt::null
                                     ? nullptr
                                     : &view.get<RigidBody>(cc.a);
                 const bool aDyn = ra && !ra->asleep && !ra->suspended;
-                const vec3 rcA = ra ? quat_rotate(ra->q, cc.offA) + cc.n * cc.rA
-                                    : vec3{0.0f, 0.0f, 0.0f};
+                const vec3 rcA =
+                    ra ? quat_rotate(view.get<Transform>(cc.a).q, cc.offA) + cc.n * cc.rA
+                       : vec3{0.0f, 0.0f, 0.0f};
                 if (aDyn && bDyn)
                     contact_impulse(&view.get<Velocity>(cc.a).v, ra, rcA,
                                     view.get<Velocity>(cc.b).v, rb, rcB, cc.n,
@@ -1553,12 +1553,12 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         auto& tr = view.get<Transform>(e);
         auto& vel = view.get<Velocity>(e);
         if (!finite_vec3(tr.pos) || !finite_vec3(vel.v) || !finite_vec3(rb.w) ||
-            !finite_quat(rb.q) || quat_norm2(rb.q) < 1e-12f) {
+            !finite_quat(tr.q) || quat_norm2(tr.q) < 1e-12f) {
             ++stats.nonFinite;
             tr.pos = safe_wrap_pos(tr.pos);
             vel.v = vec3{0.0f, 0.0f, 0.0f};
             rb.w = vec3{0.0f, 0.0f, 0.0f};
-            rb.q = quat{};
+            tr.q = quat{};
         }
         const float wr2 = dot(rb.w, rb.w) * rb.radius * rb.radius;
         const float v2 = dot(vel.v, vel.v);

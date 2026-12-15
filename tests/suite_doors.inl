@@ -258,7 +258,7 @@ void lift_dressing_and_reference() {
         if (pid != PropId::LiftButton && pid != PropId::LiftPanel) continue;
         const std::uint8_t face = dressed.get<const SubVoxelAnchor>(e).face;
         const quat want = quat_about_z(prop_wall_yaw(face));
-        const quat got = dressed.get<const PropMesh>(e).q;
+        const quat got = reg.get<const Transform>(e).q;
         CHECK(got.x == want.x && got.y == want.y && got.z == want.z && got.w == want.w);
         (anchor_face_axis(face) == 0 ? axisX : axisY) = true;
     }

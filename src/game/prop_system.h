@@ -45,7 +45,6 @@ using PropMeshTag    = giga::PropMeshTag;
 
 struct PropMesh {
     std::uint8_t shape     = 0;
-    quat         q{};
     vec3         scale{1.0f, 1.0f, 1.0f}; // authored size (props.csv size_*_m)
     std::uint8_t matId     = 0;
     std::uint8_t flags     = 0;

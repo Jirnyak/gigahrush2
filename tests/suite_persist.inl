@@ -74,7 +74,7 @@ void full_round_trip() {
     // ОРИЕНТАЦИЯ СТАТИКИ — кватернион (v15, «модуль = редактор»): лампа наклонена
     // «из стены» с поворотом — сейв обязан вернуть поворот бит-в-бит, не рысканье.
     const quat kTilt = prop_orient_on_face(anchor_face_pack(0, +1), 0.3f);
-    reg.get<PropMesh>(lamp).q = kTilt;
+    reg.get<Transform>(lamp).q = kTilt;
     Entity offTerm = spawn_prop_from_id(
         reg, w, vec3{8.5f * kCellSize, 9.5f * kCellSize, 11.0f * kCellSize},
         top_anchor(8, 9, 10), PropId::Terminal, layer);
@@ -116,7 +116,7 @@ void full_round_trip() {
     CHECK(attach_prop_light(reg, torn, light_row("terminal")) == torn);
     prop_detach(reg, torn, bus);
     CHECK(!reg.all_of<StaticPropTag>(torn));
-    reg.get<RigidBody>(torn).q = quat{0.5f, 0.5f, 0.5f, 0.5f};
+    reg.get<Transform>(torn).q = quat{0.5f, 0.5f, 0.5f, 0.5f};
 
     // Лут на полу — единственным писателем.
     Entity pk = spawn_pickup(reg, layer,
@@ -216,7 +216,7 @@ void full_round_trip() {
                           static_cast<float>(
                               light_def(light_row("bare_bulb")).radiusMm) * 0.001f);
                     CHECK(pl->dropM == reg2.get<PropMesh>(le).scale.z * 0.5f);
-                    const quat rq = reg2.get<PropMesh>(le).q;
+                    const quat rq = reg2.get<Transform>(le).q;
                     CHECK(rq.x == kTilt.x && rq.y == kTilt.y && rq.z == kTilt.z &&
                           rq.w == kTilt.w);
                 }
@@ -304,9 +304,9 @@ void full_round_trip() {
             ++dynamicProps;
             CHECK(reg2.all_of<RigidBody>(e));
             // Лежащая поза вернулась бит-в-бит (v4), не «стоймя» из yaw.
-            const RigidBody& rb = reg2.get<RigidBody>(e);
-            CHECK(rb.q.x == 0.5f && rb.q.y == 0.5f && rb.q.z == 0.5f &&
-                  rb.q.w == 0.5f);
+            const quat rq = reg2.get<Transform>(e).q;
+            CHECK(rq.x == 0.5f && rq.y == 0.5f && rq.z == 0.5f &&
+                  rq.w == 0.5f);
         }
     }
     CHECK(crates == 1);

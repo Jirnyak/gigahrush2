@@ -339,9 +339,9 @@ static void test_corpse_lays_out_in_its_frame() {
         CHECK(std::fabs(upMin - ozMin * H) < 1e-3f); // ноги под ним
         CHECK(sideMax <= 0.5f * W);                  // поперёк — в силуэте
         const vec3 rootUp =
-            quat_rotate(reg.get<RigidBody>(root).q, vec3{0.0f, 0.0f, 1.0f});
+            quat_rotate(reg.get<Transform>(root).q, vec3{0.0f, 0.0f, 1.0f});
         const vec3 rootFwd =
-            quat_rotate(reg.get<RigidBody>(root).q, vec3{1.0f, 0.0f, 0.0f});
+            quat_rotate(reg.get<Transform>(root).q, vec3{1.0f, 0.0f, 0.0f});
         CHECK(length(rootUp - up) < 1e-4f);   // ось роста корня — верх кадра
         CHECK(length(rootFwd - look) < 1e-4f); // перёд корня — взгляд
     }
@@ -970,9 +970,9 @@ static void test_acting_verb_poses() {
 
 static float corpse_joint_gap(const Registry& reg, const JointLink& jl) {
     const vec3 pa = reg.get<Transform>(jl.a).pos +
-                    quat_rotate(reg.get<RigidBody>(jl.a).q, jl.anchorA);
+                    quat_rotate(reg.get<Transform>(jl.a).q, jl.anchorA);
     const vec3 pb = reg.get<Transform>(jl.b).pos +
-                    quat_rotate(reg.get<RigidBody>(jl.b).q, jl.anchorB);
+                    quat_rotate(reg.get<Transform>(jl.b).q, jl.anchorB);
     return length(wrap_delta3(pa, pb, kWorldExtent)) - jl.restLen;
 }
 
@@ -1031,10 +1031,10 @@ static void test_humanoid_segments_fall_and_cleanup() {
                 game::form_part_joint(game::FormId::Humanoid, scale, k);
             const Entity par = parts[game::kFormSegs[fd.first + k].parent];
             const vec3 pa = reg.get<Transform>(parts[k]).pos +
-                            quat_rotate(reg.get<RigidBody>(parts[k]).q,
+                            quat_rotate(reg.get<Transform>(parts[k]).q,
                                         pj.inPart);
             const vec3 pb = reg.get<Transform>(par).pos +
-                            quat_rotate(reg.get<RigidBody>(par).q,
+                            quat_rotate(reg.get<Transform>(par).q,
                                         pj.inParent);
             maxGap = std::max(maxGap,
                               length(wrap_delta3(pa, pb, kWorldExtent)));
@@ -1357,7 +1357,7 @@ static void test_detached_prop_is_rigid_body() {
                                     /*meshKind*/0, layer);
     CHECK(reg.valid(e));
     const float testYaw = 1.5707963f;
-    reg.get<game::PropMesh>(e).q = quat_about_z(testYaw);
+    reg.get<Transform>(e).q = quat_about_z(testYaw);
 
     world.grid().clear_cell(7, 3, 7);
     const std::vector<std::uint32_t> dirty{
@@ -1375,9 +1375,10 @@ static void test_detached_prop_is_rigid_body() {
     CHECK(rb.invMass > 0.0f);
     // Ориентация тела = ориентация меша: q — поворот вокруг Z ровно на yaw
     // (та же формула, что применяет prop.vert). Скачок в identity — баг.
-    CHECK(std::fabs(rb.q.z - std::sin(testYaw * 0.5f)) < 1e-5f);
-    CHECK(std::fabs(rb.q.w - std::cos(testYaw * 0.5f)) < 1e-5f);
-    CHECK(std::fabs(rb.q.x) < 1e-6f && std::fabs(rb.q.y) < 1e-6f);
+    const quat eq = reg.get<Transform>(e).q;
+    CHECK(std::fabs(eq.z - std::sin(testYaw * 0.5f)) < 1e-5f);
+    CHECK(std::fabs(eq.w - std::cos(testYaw * 0.5f)) < 1e-5f);
+    CHECK(std::fabs(eq.x) < 1e-6f && std::fabs(eq.y) < 1e-6f);
     CHECK(dot(rb.w, rb.w) > 0.0f);
     CHECK(std::fabs(rb.w.z) < 1e-6f);
 }

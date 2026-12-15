@@ -1257,7 +1257,7 @@ static void test_elevator_cabin_all() {
 
         Entity carryEnt = ecs.create();
         ecs.emplace<Transform>(carryEnt, wrap_pos(cPos + carryOff, kWorldExtent), s6.layer);
-        ecs.emplace<CarriedBy>(carryEnt, CarriedBy{compEnt, vec3{0, 0, 0}, quat{}, quat{}, 0u});
+        ecs.emplace<CarriedBy>(carryEnt, CarriedBy{compEnt, vec3{0, 0, 0}, quat{}, 0u});
 
         Entity staticPanel = ecs.create();
         ecs.emplace<Transform>(staticPanel, wrap_pos(cPos + vec3{0.0f, -0.84f, 0.30f}, kWorldExtent), s6.layer);

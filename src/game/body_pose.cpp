@@ -528,7 +528,7 @@ std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
             rigid_attach_sphere(reg, e, pp.half.x, kg, restitution, friction);
         else
             rigid_attach_box(reg, e, pp.half, kg, restitution, friction);
-        reg.get<RigidBody>(e).q = pp.q;
+        reg.get<Transform>(e).q = pp.q;
     };
 
     // Сегмент 0 — САМ корень: на нём лут, интеракция и сейв-идентичность.
@@ -542,7 +542,7 @@ std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
     for (std::uint16_t i = 1; i < def.count; ++i) {
         const FormSegDef& sd = kFormSegs[def.first + i];
         Entity seg = reg.create();
-        reg.emplace<Transform>(seg, Transform{pose[i].pos, layer});
+        reg.emplace<Transform>(seg, Transform{pose[i].pos, layer, pose[i].q});
         reg.emplace<Velocity>(seg, Velocity{vel0});
         reg.emplace<Renderable>(seg, Renderable{tint, seg_mesh(i), seg_layer(i)});
         // Вид корня — каждой части: сборщик тел берёт из него зерно, фракцию
@@ -612,21 +612,6 @@ bool body_slot_frame(const Registry& reg, Entity e, const GravityFrame& gf, Equi
     return false;
 }
 
-std::uint32_t carry_frame_step(Registry& reg, const LevelStack& stack) {
-    std::uint32_t n = 0;
-    auto view = reg.view<CarriedBy>();
-    for (auto e : view) {
-        CarriedBy& cb = view.get<CarriedBy>(e);
-        if (!reg.valid(cb.carrier)) continue;
-        const Transform* ctr = reg.try_get<const Transform>(cb.carrier);
-        if (ctr == nullptr || !stack.valid(ctr->layer)) continue;
-        const GravityFrame gf = steer_frame_of(&stack.layer(ctr->layer).gravity());
-        cb.frame = body_frame_quat(carrier_frame(reg, cb.carrier, gf));
-        ++n;
-    }
-    return n;
-}
-
 Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
                           float reachM, std::uint8_t freeHands) {
     if ((freeHands & 0x3u) == 0) return entt::null; // обе руки заняты
@@ -664,8 +649,8 @@ Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
     CarriedBy cb;
     cb.carrier = carrier;
     cb.local = vec3{carrierR + brb.radius + 0.1f, 0.0f, 0.2f};
-    cb.frame = fq;
-    cb.localQ = quat_normalize(quat_mul(quat{-fq.x, -fq.y, -fq.z, fq.w}, brb.q));
+    cb.localQ = quat_normalize(
+        quat_mul(quat{-fq.x, -fq.y, -fq.z, fq.w}, reg.get<Transform>(best).q));
     cb.hand = (freeHands & 0x1u) != 0 ? 0u : 1u; // младшая свободная рука
     reg.emplace_or_replace<CarriedBy>(best, cb);
     return best;

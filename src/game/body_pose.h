@@ -156,8 +156,6 @@ struct SlotFrame {
 bool body_slot_frame(const Registry& reg, Entity e, const GravityFrame& gf, EquipSlot slot,
                      SlotFrame& out);
 
-std::uint32_t carry_frame_step(Registry& reg, const LevelStack& stack);
-
 Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
                           float reachM, std::uint8_t freeHands = 0x3);
 
