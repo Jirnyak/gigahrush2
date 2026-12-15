@@ -54,11 +54,27 @@ DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
             const std::uint64_t totalSec =
                 (d.survivedTicks * static_cast<std::uint64_t>(kSimStepMs)) /
                 1000ull;
-            std::snprintf(val, sizeof val, "%llu мин %02llu с",
-                          static_cast<unsigned long long>(totalSec / 60ull),
-                          static_cast<unsigned long long>(totalSec % 60ull));
-            row("Прожито в секторе", val, crt::kPhosphor);
-            std::snprintf(val, sizeof val, "%d руб.", d.accountRub);
+            const std::uint64_t days = totalSec / 86400ull;
+            const std::uint64_t hours = (totalSec / 3600ull) % 24ull;
+            const std::uint64_t mins = (totalSec / 60ull) % 60ull;
+            const std::uint64_t secs = totalSec % 60ull;
+            if (days > 0ull) {
+                std::snprintf(val, sizeof val, "%llu д %02llu ч %02llu мин",
+                              static_cast<unsigned long long>(days),
+                              static_cast<unsigned long long>(hours),
+                              static_cast<unsigned long long>(mins));
+            } else if (hours > 0ull) {
+                std::snprintf(val, sizeof val, "%llu ч %02llu мин %02llu с",
+                              static_cast<unsigned long long>(hours),
+                              static_cast<unsigned long long>(mins),
+                              static_cast<unsigned long long>(secs));
+            } else {
+                std::snprintf(val, sizeof val, "%llu мин %02llu с",
+                              static_cast<unsigned long long>(mins),
+                              static_cast<unsigned long long>(secs));
+            }
+            row("Время вахты", val, crt::kPhosphor);
+            std::snprintf(val, sizeof val, "%d ₽", d.accountRub);
             row("Счёт", val, crt::kPhosphor);
             std::snprintf(val, sizeof val, "%u", d.kills);
             row("Устранено угроз", val, crt::kPhosphor);
