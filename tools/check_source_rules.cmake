@@ -1957,7 +1957,7 @@ set(GIGA_TEST_FILES
     suite_serve.inl suite_session.inl suite_settle.inl suite_shooter.inl
     suite_shotsub.inl suite_soak.inl
     suite_speech.inl suite_surface.inl suite_utilai.inl suite_verbs.inl
-    suite_watch.inl suite_zonenav.inl verlet_test.cpp world_test.cpp zone_fixture.inl)
+    suite_zonenav.inl verlet_test.cpp world_test.cpp zone_fixture.inl)
 set(GIGA_TEST_NAMES
     world_test medium_test verlet_test game_test source_rules wired tables_fresh
     csv_columns row_law ladder core_lock)

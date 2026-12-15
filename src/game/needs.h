@@ -4,7 +4,7 @@
 #include <vector>
 
 #include "core/math.h"
-#include "core/watch.h"
+#include "core/tick.h"
 #include "ecs/registry.h"
 #include "game/damage_channel.h"
 #include "game/demand.h"
@@ -20,12 +20,14 @@ class World;
 namespace giga::game {
 
 // за смену тело выпивает три бара воды, съедает два бара еды и спит один раз
+inline constexpr float kNeedShiftSeconds =
+    static_cast<float>(1ull << 18) / static_cast<float>(kSimHz);  // 2^18 тиков = 2097.152 с
 inline constexpr float kWaterBarsPerShift = 3.0f;
 inline constexpr float kFoodBarsPerShift = 2.0f;
 inline constexpr float kSleepBarsPerShift = 1.0f;
-inline constexpr float kFoodDrainPerSec = kNeedMax * kFoodBarsPerShift / kShiftSeconds;  // 0.0954
-inline constexpr float kWaterDrainPerSec = kNeedMax * kWaterBarsPerShift / kShiftSeconds;  // 0.1431
-inline constexpr float kSleepDrainPerSec = kNeedMax * kSleepBarsPerShift / kShiftSeconds;  // 0.0477
+inline constexpr float kFoodDrainPerSec = kNeedMax * kFoodBarsPerShift / kNeedShiftSeconds;  // 0.0954
+inline constexpr float kWaterDrainPerSec = kNeedMax * kWaterBarsPerShift / kNeedShiftSeconds;  // 0.1431
+inline constexpr float kSleepDrainPerSec = kNeedMax * kSleepBarsPerShift / kNeedShiftSeconds;  // 0.0477
 static_assert(kWaterDrainPerSec > kFoodDrainPerSec,
               "water must run out before food — that ordering IS the design");
 

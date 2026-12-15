@@ -147,13 +147,13 @@ void roll() {
 void survival_window() {
     Needs w = full_clock();
     CHECK(approx(minutes_until_failed(w, NeedWater) * 60.0f,
-                 kShiftSeconds / kWaterBarsPerShift, 2.0f * kRefPeriod));
+                 kNeedShiftSeconds / kWaterBarsPerShift, 2.0f * kRefPeriod));
     Needs f = full_clock();
     CHECK(approx(minutes_until_failed(f, NeedFood) * 60.0f,
-                 kShiftSeconds / kFoodBarsPerShift, 2.0f * kRefPeriod));
+                 kNeedShiftSeconds / kFoodBarsPerShift, 2.0f * kRefPeriod));
     Needs sl = full_clock();
     CHECK(approx(minutes_until_failed(sl, NeedSleep) * 60.0f,
-                 kShiftSeconds / kSleepBarsPerShift, 2.0f * kRefPeriod));
+                 kNeedShiftSeconds / kSleepBarsPerShift, 2.0f * kRefPeriod));
 
     Needs a = full_clock();
     Needs b = full_clock();

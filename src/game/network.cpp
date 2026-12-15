@@ -572,7 +572,7 @@ std::uint8_t network_source_level(const NetworkField& field,
         src.supplyLevel != 0u ? src.supplyLevel : def.nominalLevel;
     if (def.usesPhases == 0u) return base;
     const int phase =
-        (watch_light_phase(simTick) + static_cast<int>(src.phaseOffset)) &
+        (light_phase(simTick) + static_cast<int>(src.phaseOffset)) &
         (kLightPhases - 1);
     const std::uint32_t rawPct = src.phasePct[phase];
     const std::uint32_t pct = rawPct > 100u ? 100u : rawPct;

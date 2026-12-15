@@ -49,7 +49,6 @@
 #include "game/item_instance.h"
 #include "game/item_need.h"
 #include "core/tick.h"
-#include "core/watch.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "ecs/registry.h"
@@ -2379,7 +2378,7 @@ int main(int argc, char** argv) {
                     break;
                 }
                 ++simTick;
-                if (watch_light_phase_border(simTick - 1, simTick))
+                if (game::light_phase_border(simTick - 1, simTick))
                     propPassNeedsRebuild = true;
                 if (game::calendar_macro_border(simTick - 1, simTick)) {
                     macroStats = macroSim.step_world(pool, simTick, macroParams);

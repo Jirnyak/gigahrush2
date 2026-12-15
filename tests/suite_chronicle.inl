@@ -37,7 +37,7 @@ static void test_chronicle_kinds_are_data() {
 static void test_chronicle_windows_derived() {
     CHECK(fact_window_ticks(kVerbKill) == 2 * fact_window_ticks(kVerbToilet));
     CHECK(fact_window_ticks(kVerbToilet) == 2 * fact_window_ticks(kVerbStrike));
-    CHECK(fact_window_ticks(kVerbToilet) == kWatchTicks);
+    CHECK(fact_window_ticks(kVerbToilet) == 65536);
     CHECK(fact_window_ticks(kVerbWander) == 0);
     CHECK(kFactWindowMax == fact_window_ticks(kVerbKill));
 

@@ -22,9 +22,9 @@ static_assert(remembered_kind_count() == 5,
 
 static_assert(fact_window_ticks(kVerbStrike) == 32768);
 static_assert(fact_window_ticks(kVerbHeal) == 32768);
-static_assert(fact_window_ticks(kVerbToilet) == kWatchTicks);
-static_assert(fact_window_ticks(kVerbRob) == kWatchTicks);
-static_assert(fact_window_ticks(kVerbKill) == 2 * kWatchTicks);
+static_assert(fact_window_ticks(kVerbToilet) == 65536);
+static_assert(fact_window_ticks(kVerbRob) == 65536);
+static_assert(fact_window_ticks(kVerbKill) == 131072);
 static_assert(fact_window_ticks(kVerbWander) == 0,
               "глагол без цены мир не помнит — окно ноль, и это ЗНАЧЕНИЕ");
 

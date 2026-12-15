@@ -200,7 +200,6 @@ static void nav_lattice(const MacroGrid& g, GravityRegime r, StandField& out) {
 #include "suite_prebuild.inl"
 #include "suite_lightvis.inl"
 #include "suite_shotsub.inl"
-#include "suite_watch.inl"
 #include "suite_soak.inl"
 #include "suite_session.inl"
 #include "suite_isotropy.inl"
@@ -4611,7 +4610,6 @@ int main() {
     test_stream_migration_reembodies();
     test_props_game_all();
     test_light_bake_clusters();
-    test_watch_all();
     test_wave3a_regressions();
     test_soak_all();
     test_session_all();

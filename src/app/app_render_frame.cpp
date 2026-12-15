@@ -166,7 +166,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     VkCommandBuffer cmd = ctx.renderer.current_cmd();
     // по модулю цикла: часы едут в сейв, а float за часы игры теряет миллисекунды и мерцание грубеет
     const float currentTimeSec =
-        static_cast<float>(ctx.simTick & (kCycleTicks - 1)) * kSimDt;
+        static_cast<float>(ctx.simTick & ((1ull << 19) - 1)) * kSimDt;
 
     ctx.renderer.timer.pass_begin(cmd, gpu::GpuPass::LightGrid);
     if (ctx.lightGrid.ready() && !skip_pass("lightgrid")) {

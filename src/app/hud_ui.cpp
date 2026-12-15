@@ -4,7 +4,6 @@
 #include <cstring>
 #include <imgui.h>
 
-#include "core/watch.h"
 #include "game/action.h"
 #include "game/combat.h"
 #include "game/effect.h"
@@ -94,12 +93,6 @@ void draw_needs(const HudContext& c) {
         ImGui::SameLine();
         ImGui::TextColored(full ? crt::kDanger : crt::kAmber, " ТУАЛЕТ");
     }
-}
-
-void draw_time(const HudContext& c) {
-    ImGui::TextColored(crt::kPhosphorDim, "ВАХТА %llu.%d.%d",
-                       static_cast<unsigned long long>(watch_cycle(c.tick)),
-                       watch_watch_digit(c.tick), watch_tact_digit(c.tick));
 }
 
 void draw_psi(const HudContext& c) {
@@ -311,7 +304,6 @@ HudElement g_elements[] = {
     {"needs",     "Потребности",        HudSlot::BottomLeft,  true, draw_needs},
     {"psi",       "ПСИ",                HudSlot::BottomLeft,  true, draw_psi},
     {"hands",     "Руки",               HudSlot::BottomRight, true, draw_hands},
-    {"time",      "Время",              HudSlot::TopLeft,     true, draw_time},
     {"status",    "Состояние",          HudSlot::TopLeft,     true, draw_status, status_live},
     {"interact",  "Подсказка действия", HudSlot::Center,      true, draw_interact, interact_live},
     {"deed",      "Деяние",             HudSlot::Center,      true, draw_deed, deed_live},

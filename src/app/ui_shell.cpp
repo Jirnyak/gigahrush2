@@ -58,9 +58,6 @@ DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
                           static_cast<unsigned long long>(totalSec / 60ull),
                           static_cast<unsigned long long>(totalSec % 60ull));
             row("Прожито в секторе", val, crt::kPhosphor);
-            std::snprintf(val, sizeof val, "%llu",
-                          static_cast<unsigned long long>(d.survivedTicks));
-            row("Тактов вахты", val, crt::kPhosphor);
             std::snprintf(val, sizeof val, "%d руб.", d.accountRub);
             row("Счёт", val, crt::kPhosphor);
             std::snprintf(val, sizeof val, "%u", d.kills);

@@ -17,7 +17,7 @@
 #include "app/app_paths.h"
 #include "app/app_prof_stats.h"
 #include "app/crash_log.h"
-#include "core/watch.h"
+#include "game/network.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/ai.h"
@@ -1011,12 +1011,11 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.saveLineAt = ctx.simTick;
     std::fprintf(
         stderr,
-        "[load] %s; тик %llu, вахта %llu, фаза света %d; "
+        "[load] %s; тик %llu, фаза света %d; "
         "экземпляров предметов %zu из %u; желаний %zu (заказчик жив у %zu)\n",
         ctx.saveLine ? ctx.saveLine : "",
         static_cast<unsigned long long>(ctx.simTick),
-        static_cast<unsigned long long>(watch_watch(ctx.simTick)),
-        watch_light_phase(ctx.simTick), ctx.itemInstances.rows.size(),
+        game::light_phase(ctx.simTick), ctx.itemInstances.rows.size(),
         game::kItemInstanceCap, ctx.desires.rows.size(),
         static_cast<std::size_t>(std::count_if(
             ctx.desires.rows.begin(), ctx.desires.rows.end(),
@@ -1063,12 +1062,11 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
         }
         ctx.saveLineAt = ctx.simTick;
         std::fprintf(stderr,
-                     "[save] %s; тик %llu, вахта %llu, фаза света %d; "
+                     "[save] %s; тик %llu, фаза света %d; "
                      "экземпляров предметов %zu из %u; желаний %zu\n",
                      ctx.saveLine ? ctx.saveLine : "",
                      static_cast<unsigned long long>(ctx.simTick),
-                     static_cast<unsigned long long>(watch_watch(ctx.simTick)),
-                     watch_light_phase(ctx.simTick),
+                     game::light_phase(ctx.simTick),
                      ctx.itemInstances.rows.size(), game::kItemInstanceCap,
                      ctx.desires.rows.size());
         if (const Controller* pc =

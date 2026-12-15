@@ -7,7 +7,7 @@
 
 #include "core/po2.h"
 #include "core/tick.h"
-#include "core/watch.h"
+#include "core/tick.h"
 #include "game/npc_pool.h"
 
 namespace giga::game {
@@ -21,16 +21,19 @@ inline constexpr std::uint32_t kMacroPeriodTicks =
     static_cast<std::uint32_t>(kMacroStepTicks);
 
 // 2^22 = 4 194 304 тиков ≈ 9.3207 ч при 125 Гц = 16 смен по 2^18 = 8 циклов по 2^19
-inline constexpr int kYearShift = kEpochShift;
+inline constexpr int kMacroShiftShift = 18;
+inline constexpr int kMacroCycleShift = kMacroShiftShift + 1;
+inline constexpr int kYearShift = kMacroCycleShift + 3;
+inline constexpr std::uint64_t kMacroShiftTicks = 1ull << kMacroShiftShift;
 inline constexpr std::uint64_t kYearTicks = 1ull << kYearShift;
 
-inline constexpr std::uint64_t kMacroStepsPerShift = kShiftTicks >> kMacroStepShift;
-inline constexpr std::uint64_t kMacroStepsPerCycle = kCycleTicks >> kMacroStepShift;
+inline constexpr std::uint64_t kMacroStepsPerShift = kMacroShiftTicks >> kMacroStepShift;
+inline constexpr std::uint64_t kMacroStepsPerCycle = (1ull << kMacroCycleShift) >> kMacroStepShift;
 inline constexpr std::uint64_t kMacroStepsPerYear = kYearTicks >> kMacroStepShift;
 inline constexpr std::uint32_t kShiftsPerYear =
-    static_cast<std::uint32_t>(kYearTicks >> kShiftShift);
+    static_cast<std::uint32_t>(kYearTicks >> kMacroShiftShift);
 inline constexpr std::uint32_t kCyclesPerYear =
-    static_cast<std::uint32_t>(kYearTicks >> kCycleShift);
+    static_cast<std::uint32_t>(kYearTicks >> kMacroCycleShift);
 inline constexpr std::uint32_t kMacroAgeUnitsPerYear =
     static_cast<std::uint32_t>(kMacroStepsPerYear);
 
@@ -43,11 +46,11 @@ inline constexpr float kMacroStepYearFrac =
 
 static_assert(kMacroStepTicks * static_cast<std::uint64_t>(kSimStepMs) == 2048ull,
               "macro step must be 2^11 ms at 125 Hz");
-static_assert(kYearTicks == kEpochTicks, "world year equals one epoch (2^22 ticks)");
-static_assert(kShiftTicks * static_cast<std::uint64_t>(kShiftsPerYear) == kYearTicks,
+static_assert(kYearShift == 22, "world year is 2^22 ticks");
+static_assert(kMacroShiftTicks * static_cast<std::uint64_t>(kShiftsPerYear) == kYearTicks,
               "shifts must tile the world year exactly");
-static_assert(kCycleTicks * static_cast<std::uint64_t>(kCyclesPerYear) == kYearTicks,
-              "light cycles must tile the world year exactly");
+static_assert((1ull << kMacroCycleShift) * static_cast<std::uint64_t>(kCyclesPerYear) == kYearTicks,
+              "cycles must tile the world year exactly");
 static_assert(kMacroStepTicks * kMacroStepsPerYear == kYearTicks,
               "macro steps must tile the world year exactly");
 static_assert(kMacroAgeUnitsPerYear <= 65535u,
@@ -74,10 +77,10 @@ inline constexpr std::uint64_t calendar_macro_index(std::uint64_t tick) {
     return tick >> kMacroStepShift;
 }
 inline constexpr std::uint64_t calendar_shift(std::uint64_t tick) {
-    return tick >> kShiftShift;
+    return tick >> kMacroShiftShift;
 }
 inline constexpr std::uint64_t calendar_cycle(std::uint64_t tick) {
-    return tick >> kCycleShift;
+    return tick >> kMacroCycleShift;
 }
 inline constexpr std::uint64_t calendar_year(std::uint64_t tick) {
     return tick >> kYearShift;
