@@ -78,7 +78,7 @@ const char* equip_slot_card_name(const game::Equipped* eq, int invSlot) {
     for (std::size_t r = 0; r < game::kPersonSlots; ++r) {
         const EquipSlot slot = game::slot_of_row(r);
         if (game::equip_cell(*eq, slot) == invSlot) {
-            return game::slot_role(slot) == game::FormRole::Head ? "голова"
+            return game::slot_role(slot) == game::FormRole::Sense ? "голова"
                                                                   : "тело";
         }
     }
@@ -87,9 +87,9 @@ const char* equip_slot_card_name(const game::Equipped* eq, int invSlot) {
 
 const char* equip_role_label(game::FormRole role) {
     switch (role) {
-        case game::FormRole::Arm: return "рука (ЛКМ / ПКМ)";
-        case game::FormRole::Torso: return "тело";
-        case game::FormRole::Head: return "голова";
+        case game::FormRole::Grasp: return "рука (ЛКМ / ПКМ)";
+        case game::FormRole::Rigid: return "тело";
+        case game::FormRole::Sense: return "голова";
         default: return nullptr;
     }
 }
@@ -1134,7 +1134,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
         const ItemSlot& rs = inv.slots[rmbCell];
         if (rs.item != kInvalidItem && rs.count > 0 &&
             game::item_valid(rs.item) &&
-            game::item_def(rs.item).equipRole == game::FormRole::Arm) {
+            game::item_def(rs.item).equipRole == game::FormRole::Grasp) {
             const bool inR =
                 eq && game::equip_cell(*eq, game::hand_slot(true)) == rmbCell;
             req = {inR ? InvUiRequest::Kind::Unequip
@@ -1318,7 +1318,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
             const bool wearable = d.equipRole != game::kNoEquipRole;
             const EquipSlot es = game::role_slot(d.equipRole);
             if (policy.allowEquip && wearable) {
-                if (d.equipRole == game::FormRole::Arm) {
+                if (d.equipRole == game::FormRole::Grasp) {
                     const bool inL =
                         eq &&
                         game::equip_cell(*eq, game::hand_slot(false)) == st.sel;

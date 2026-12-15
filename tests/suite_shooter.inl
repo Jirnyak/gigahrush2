@@ -318,7 +318,7 @@ void picked_up_item_lands_in_the_bag_not_the_hand() {
     for (const ItemId i : item_rows()) {
         if (lamp == kInvalidItem && item_lights(i)) lamp = i;
         if (vest == kInvalidItem &&
-            item_def(i).equipRole == FormRole::Torso)
+            item_def(i).equipRole == FormRole::Rigid)
             vest = i;
     }
     CHECK(lamp != kInvalidItem && vest != kInvalidItem);

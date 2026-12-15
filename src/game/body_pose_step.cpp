@@ -87,8 +87,9 @@ void pose_input(const Registry& reg, const NpcPool& pool, const GravityFrame& gf
             }
             return in;
         };
-        aps.handL = read_slot(ActSlot::HandL);
-        aps.handR = read_slot(ActSlot::HandR);
+        static_assert(kMaxFormSockets <= 2, "окно руки на гнездо хвата: гнездо 0 — ЛКМ, гнездо 1 — ПКМ");
+        for (std::uint8_t s = 0; s < kMaxFormSockets; ++s)
+            aps.hand[s] = read_slot(s == 1u ? ActSlot::HandR : ActSlot::HandL);
         aps.body = read_slot(ActSlot::Body);
     }
     in.frame = body_frame(gf, lk ? lk->dir : vec3{0.0f, 0.0f, 0.0f});
@@ -108,8 +109,7 @@ void pose_input(const Registry& reg, const NpcPool& pool, const GravityFrame& gf
             if (socket == kFormNoSocket) continue;
             held[r] = equipped_item(inv, *eq, slot);
             if (held[r] == kInvalidItem) continue;
-            (socket == 0u ? aps.carryL : aps.carryR) = carry_pose_def(item_carry(held[r]));
-
+            if (socket < kMaxFormSockets) aps.hold[socket] = &carry_pose_def(item_carry(held[r]));
         }
     }
     if (const AnchorLoad* load = reg.try_get<const AnchorLoad>(e);
@@ -118,7 +118,7 @@ void pose_input(const Registry& reg, const NpcPool& pool, const GravityFrame& gf
         for (std::uint16_t i = 1; i < fd.count; ++i) {
             const std::uint8_t socket = kFormSegs[fd.first + i].socket;
             if (socket == kFormNoSocket || (load->nodes & (1u << i)) == 0u) continue;
-            (socket == 0u ? aps.carryL : aps.carryR) = &verb_pose_def(kVerbHaul);
+            if (socket < kMaxFormSockets) aps.hold[socket] = &verb_pose_def(kVerbHaul);
         }
     }
 }

@@ -108,7 +108,7 @@ static void barter_worn_gear_is_blocked() {
     const BarterTerms t = barter_terms_for(Faction::Citizens);
     ItemId wpn = kInvalidItem;
     for (const ItemId i : item_rows())
-        if (item_def(i).equipRole == FormRole::Arm) {
+        if (item_def(i).equipRole == FormRole::Grasp) {
             wpn = i;
             break;
         }

@@ -1359,7 +1359,7 @@ bool cmd_gear(ConsoleContext& ctx, int, const char* const*, char* out,
                            : (eq->off & slot_bit(slot)) != 0          ? " (погашен)"
                            : equipped_intact_index(inv, *eq, slot) < 0 ? " (разбит)"
                                                                        : " (горит)";
-        const char* empty = slot_role(slot) == FormRole::Arm ? "fists" : "none";
+        const char* empty = slot_role(slot) == FormRole::Grasp ? "fists" : "none";
         n += std::snprintf(out + n, cap - static_cast<std::size_t>(n), "%s: %s%s | ",
                            slot_name(slot), it != kInvalidItem ? item_name(it) : empty, lamp);
     }

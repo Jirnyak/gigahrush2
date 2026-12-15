@@ -6,23 +6,32 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "game/prop_form_table.h"
+
 namespace giga::game {
 
 // Огибающая окна: Hold — вход на позу и возврат; Cycle — поза и мерное качание;
 // Strike — замах назад, удар вперёд, возврат.
 enum class PoseMotion : std::uint8_t { Hold = 0, Cycle, Strike };
 
+// Номер гнезда у сегмента позы не задан — все сегменты его водителя.
+inline constexpr std::uint8_t kPoseEverySocket = 0xFFu;
+inline constexpr std::size_t kPoseMaxSegs = 4u;
+
+struct PoseSeg {
+    FormRole driver = FormRole::Count;
+    std::uint8_t socket = kPoseEverySocket; // от гнезда, держащего вещь
+    float pitch = 0.0f; // рад: корпус и голова + вперёд, рука - вперёд и вверх
+    float yaw = 0.0f;   // рад к оси тела, у боковых сегментов зеркально
+    float swing = 0.0f; // рад, размах качания (Cycle)
+    float look = 0.0f;  // доля наклона взгляда, на которую сегмент идёт за ним
+};
+
 struct PoseDef {
-    float torsoPitch = 0.0f; // рад, + наклон вперёд
-    float headPitch = 0.0f;  // рад, + кивок вниз
-    float armPitch = 0.0f;   // рад, - подъём руки вперёд и вверх
-    float armInward = 0.0f;  // рад, сведение кистей к оси тела
-    float legPitch = 0.0f;   // рад, - подгиб вперёд / + отвод назад
-    float cycleAmp = 0.0f;   // рад, размах качания руки (Cycle)
-    float cycleFreq = 0.0f;  // качаний за окно
+    PoseSeg seg[kPoseMaxSegs]{};
+    std::uint8_t segCount = 0;
+    float cycleFreq = 0.0f; // качаний за окно
     PoseMotion motion = PoseMotion::Hold;
-    std::uint8_t bothArms = 1; // 1 — обе руки, 0 — ведущая и противовес
-    std::uint8_t aim = 0;      // 1 — рука идёт за наклоном взгляда
 };
 
 enum class PoseId : std::uint8_t {
@@ -66,79 +75,41 @@ enum class PoseId : std::uint8_t {
 inline constexpr std::size_t kPoseCount = 35u;
 
 inline constexpr PoseDef kPoseTable[kPoseCount] = {
-    {0.42f, 0.28f, -0.55f, 0.15f, 0.12f, 0.04f, 2.0f, PoseMotion::Cycle, 1, 0},  // sleep: спит: корпус и голова опущены, руки сведены, медленное дыхание
-    {0.16f, 0.18f, -1.60f, 0.32f, 0.00f, 0.22f, 2.0f, PoseMotion::Cycle, 1, 0},  // eat: ест: обе руки у лица, мерное движение к рту
-    {0.08f, -0.18f, -1.75f, 0.35f, 0.00f, 0.18f, 2.0f, PoseMotion::Cycle, 1, 0},  // drink: пьёт: голова запрокинута, руки у лица
-    {0.52f, 0.25f, -0.45f, 0.20f, -0.35f, 0.05f, 2.0f, PoseMotion::Cycle, 1, 0},  // toilet
-    {0.22f, 0.20f, -0.68f, 0.22f, 0.00f, 0.24f, 2.5f, PoseMotion::Cycle, 1, 0},  // work
-    {0.38f, 0.30f, -1.35f, 0.38f, 0.00f, 0.20f, 2.5f, PoseMotion::Cycle, 1, 0},  // heal
-    {0.08f, 0.05f, -0.85f, 0.25f, 0.00f, 0.12f, 2.0f, PoseMotion::Cycle, 1, 0},  // trade
-    {0.22f, 0.15f, -0.95f, 0.25f, 0.00f, 0.15f, 2.0f, PoseMotion::Cycle, 1, 0},  // store
-    {0.04f, -0.05f, -0.65f, 0.18f, 0.00f, 0.18f, 2.0f, PoseMotion::Cycle, 1, 0},  // social
-    {0.45f, 0.25f, -0.90f, 0.30f, -0.25f, 0.00f, 0.0f, PoseMotion::Hold, 1, 0},  // shelter
-    {0.00f, 0.00f, -0.25f, 0.00f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 1, 0},  // patrol
-    {0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 1, 0},  // wander
-    {0.30f, 0.20f, -0.45f, 0.15f, -0.20f, 0.00f, 0.0f, PoseMotion::Hold, 1, 0},  // nest
-    {0.28f, -0.10f, -0.85f, 0.10f, 0.00f, 0.15f, 2.5f, PoseMotion::Cycle, 1, 0},  // hunt
-    {0.20f, 0.10f, -0.45f, 0.28f, 0.00f, 0.06f, 2.0f, PoseMotion::Cycle, 1, 0},  // haul: несёт: руки приведены к корпусу и удерживают ношу на якоре
-    {0.15f, 0.15f, -0.95f, 0.25f, 0.00f, 0.15f, 2.0f, PoseMotion::Cycle, 1, 0},  // profit
-    {0.22f, 0.08f, -1.45f, 0.12f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 0, 0},  // strike
-    {0.25f, 0.10f, -1.50f, 0.15f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 0, 0},  // kill
-    {0.30f, 0.20f, -1.10f, 0.30f, 0.00f, 0.20f, 2.5f, PoseMotion::Cycle, 1, 0},  // rob
-    {0.25f, 0.24f, -1.25f, 0.32f, 0.00f, 0.22f, 2.5f, PoseMotion::Cycle, 1, 0},  // craft
-    {0.08f, 0.05f, -0.75f, 0.22f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 1, 0},  // fulfil
-    {0.08f, 0.00f, -1.55f, 0.12f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1},  // shoot: выстрел одной рукой: рука идёт за наклоном взгляда, голова по линии огня
-    {0.15f, 0.22f, -1.20f, 0.35f, 0.00f, 0.22f, 2.0f, PoseMotion::Cycle, 0, 0},  // reload: перезарядка: руки сведены, взгляд на оружие
-    {0.18f, 0.05f, -1.45f, 0.10f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 0, 0},  // hurl
-    {0.22f, 0.08f, -1.45f, 0.12f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 0, 0},  // swing
-    {0.24f, 0.08f, -1.45f, 0.16f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 1, 0},  // maul
-    {0.10f, 0.00f, -1.50f, 0.20f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 1, 1},  // shot: выстрел обеими руками: то же, корпус чуть подан
-    {0.00f, 0.00f, -0.52f, 0.10f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1},  // ready: оружие наготове: ствол у груди в позе ношения
-    {0.00f, 0.00f, -0.58f, 0.18f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1},  // torch: фонарь перед собой: рука согнута на уровне груди
-    {0.00f, 0.00f, -0.62f, 0.16f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1},  // pistol_ready: короткоствол наготове: рука приведена к груди и чуть сведена к оси
-    {0.00f, 0.00f, -0.38f, 0.14f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1},  // melee_hold: ближний бой в руке: клинок или инструмент опущен ниже груди наготове к замаху
-    {0.00f, 0.00f, -1.08f, 0.22f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1},  // grenade_hold: граната или заряд в кисти: рука приподнята и приведена к груди перед броском
-    {0.00f, 0.00f, -0.48f, 0.20f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1},  // tool_hold: прибор или инструмент в руке: держится у груди для чтения шкалы и работы
-    {0.00f, 0.00f, -0.50f, 0.24f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1},  // med_hold: аптечка или бинт в руке: прижаты к оси тела наготове к перевязке
-    {0.00f, 0.00f, -0.46f, 0.22f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1},  // bottle_hold: бутылка, термос или банка в руке: вертикальный хват у бедра и груди
-};
-
-inline constexpr const char* kPoseIds[kPoseCount] = {
-    "sleep",
-    "eat",
-    "drink",
-    "toilet",
-    "work",
-    "heal",
-    "trade",
-    "store",
-    "social",
-    "shelter",
-    "patrol",
-    "wander",
-    "nest",
-    "hunt",
-    "haul",
-    "profit",
-    "strike",
-    "kill",
-    "rob",
-    "craft",
-    "fulfil",
-    "shoot",
-    "reload",
-    "hurl",
-    "swing",
-    "maul",
-    "shot",
-    "ready",
-    "torch",
-    "pistol_ready",
-    "melee_hold",
-    "grenade_hold",
-    "tool_hold",
-    "med_hold",
-    "bottle_hold",
+    {{{FormRole::Rigid, kPoseEverySocket, 0.42f, 0.0f, 0.008f, 0.0f}, {FormRole::Sense, kPoseEverySocket, 0.28f, 0.0f, 0.0f, 0.0f}, {FormRole::Support, kPoseEverySocket, 0.12f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, kPoseEverySocket, -0.55f, 0.15f, 0.04f, 0.0f}}, 4, 2.0f, PoseMotion::Cycle},  // sleep: спит: корпус и голова опущены, руки сведены, медленное дыхание
+    {{{FormRole::Rigid, kPoseEverySocket, 0.16f, 0.0f, 0.044f, 0.0f}, {FormRole::Sense, kPoseEverySocket, 0.18f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, kPoseEverySocket, -1.6f, 0.32f, 0.22f, 0.0f}}, 3, 2.0f, PoseMotion::Cycle},  // eat: ест: обе руки у лица, мерное движение к рту
+    {{{FormRole::Rigid, kPoseEverySocket, 0.08f, 0.0f, 0.036f, 0.0f}, {FormRole::Sense, kPoseEverySocket, -0.18f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, kPoseEverySocket, -1.75f, 0.35f, 0.18f, 0.0f}}, 3, 2.0f, PoseMotion::Cycle},  // drink: пьёт: голова запрокинута, руки у лица
+    {{{FormRole::Rigid, kPoseEverySocket, 0.52f, 0.0f, 0.01f, 0.0f}, {FormRole::Sense, kPoseEverySocket, 0.25f, 0.0f, 0.0f, 0.0f}, {FormRole::Support, kPoseEverySocket, -0.35f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, kPoseEverySocket, -0.45f, 0.2f, 0.05f, 0.0f}}, 4, 2.0f, PoseMotion::Cycle},  // toilet
+    {{{FormRole::Rigid, kPoseEverySocket, 0.22f, 0.0f, 0.048f, 0.0f}, {FormRole::Sense, kPoseEverySocket, 0.2f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, kPoseEverySocket, -0.68f, 0.22f, 0.24f, 0.0f}}, 3, 2.5f, PoseMotion::Cycle},  // work
+    {{{FormRole::Rigid, kPoseEverySocket, 0.38f, 0.0f, 0.04f, 0.0f}, {FormRole::Sense, kPoseEverySocket, 0.3f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, kPoseEverySocket, -1.35f, 0.38f, 0.2f, 0.0f}}, 3, 2.5f, PoseMotion::Cycle},  // heal
+    {{{FormRole::Rigid, kPoseEverySocket, 0.08f, 0.0f, 0.024f, 0.0f}, {FormRole::Sense, kPoseEverySocket, 0.05f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, kPoseEverySocket, -0.85f, 0.25f, 0.12f, 0.0f}}, 3, 2.0f, PoseMotion::Cycle},  // trade
+    {{{FormRole::Rigid, kPoseEverySocket, 0.22f, 0.0f, 0.03f, 0.0f}, {FormRole::Sense, kPoseEverySocket, 0.15f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, kPoseEverySocket, -0.95f, 0.25f, 0.15f, 0.0f}}, 3, 2.0f, PoseMotion::Cycle},  // store
+    {{{FormRole::Rigid, kPoseEverySocket, 0.04f, 0.0f, 0.036f, 0.0f}, {FormRole::Sense, kPoseEverySocket, -0.05f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, kPoseEverySocket, -0.65f, 0.18f, 0.18f, 0.0f}}, 3, 2.0f, PoseMotion::Cycle},  // social
+    {{{FormRole::Rigid, kPoseEverySocket, 0.45f, 0.0f, 0.0f, 0.0f}, {FormRole::Sense, kPoseEverySocket, 0.25f, 0.0f, 0.0f, 0.0f}, {FormRole::Support, kPoseEverySocket, -0.25f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, kPoseEverySocket, -0.9f, 0.3f, 0.0f, 0.0f}}, 4, 0.0f, PoseMotion::Hold},  // shelter
+    {{{FormRole::Rigid, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f}, {FormRole::Sense, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, kPoseEverySocket, -0.25f, 0.0f, 0.0f, 0.0f}}, 3, 0.0f, PoseMotion::Hold},  // patrol
+    {{{FormRole::Rigid, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f}, {FormRole::Sense, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f}}, 3, 0.0f, PoseMotion::Hold},  // wander
+    {{{FormRole::Rigid, kPoseEverySocket, 0.3f, 0.0f, 0.0f, 0.0f}, {FormRole::Sense, kPoseEverySocket, 0.2f, 0.0f, 0.0f, 0.0f}, {FormRole::Support, kPoseEverySocket, -0.2f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, kPoseEverySocket, -0.45f, 0.15f, 0.0f, 0.0f}}, 4, 0.0f, PoseMotion::Hold},  // nest
+    {{{FormRole::Rigid, kPoseEverySocket, 0.28f, 0.0f, 0.03f, 0.0f}, {FormRole::Sense, kPoseEverySocket, -0.1f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, kPoseEverySocket, -0.85f, 0.1f, 0.15f, 0.0f}}, 3, 2.5f, PoseMotion::Cycle},  // hunt
+    {{{FormRole::Rigid, kPoseEverySocket, 0.2f, 0.0f, 0.012f, 0.0f}, {FormRole::Sense, kPoseEverySocket, 0.1f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, kPoseEverySocket, -0.45f, 0.28f, 0.06f, 0.0f}}, 3, 2.0f, PoseMotion::Cycle},  // haul: несёт: руки приведены к корпусу и удерживают ношу на якоре
+    {{{FormRole::Rigid, kPoseEverySocket, 0.15f, 0.0f, 0.03f, 0.0f}, {FormRole::Sense, kPoseEverySocket, 0.15f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, kPoseEverySocket, -0.95f, 0.25f, 0.15f, 0.0f}}, 3, 2.0f, PoseMotion::Cycle},  // profit
+    {{{FormRole::Rigid, kPoseEverySocket, 0.22f, 0.0f, 0.0f, 0.0f}, {FormRole::Sense, kPoseEverySocket, 0.08f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, 0u, -1.45f, 0.12f, 0.0f, 0.0f}, {FormRole::Grasp, 1u, 0.3625f, 0.0f, 0.0f, 0.0f}}, 4, 0.0f, PoseMotion::Strike},  // strike
+    {{{FormRole::Rigid, kPoseEverySocket, 0.25f, 0.0f, 0.0f, 0.0f}, {FormRole::Sense, kPoseEverySocket, 0.1f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, 0u, -1.5f, 0.15f, 0.0f, 0.0f}, {FormRole::Grasp, 1u, 0.375f, 0.0f, 0.0f, 0.0f}}, 4, 0.0f, PoseMotion::Strike},  // kill
+    {{{FormRole::Rigid, kPoseEverySocket, 0.3f, 0.0f, 0.04f, 0.0f}, {FormRole::Sense, kPoseEverySocket, 0.2f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, kPoseEverySocket, -1.1f, 0.3f, 0.2f, 0.0f}}, 3, 2.5f, PoseMotion::Cycle},  // rob
+    {{{FormRole::Rigid, kPoseEverySocket, 0.25f, 0.0f, 0.044f, 0.0f}, {FormRole::Sense, kPoseEverySocket, 0.24f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, kPoseEverySocket, -1.25f, 0.32f, 0.22f, 0.0f}}, 3, 2.5f, PoseMotion::Cycle},  // craft
+    {{{FormRole::Rigid, kPoseEverySocket, 0.08f, 0.0f, 0.0f, 0.0f}, {FormRole::Sense, kPoseEverySocket, 0.05f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, kPoseEverySocket, -0.75f, 0.22f, 0.0f, 0.0f}}, 3, 0.0f, PoseMotion::Hold},  // fulfil
+    {{{FormRole::Rigid, kPoseEverySocket, 0.04f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, 0u, -1.55f, 0.12f, 0.0f, 1.0f}, {FormRole::Grasp, 1u, -1.5f, 0.55f, 0.0f, 1.0f}}, 3, 0.0f, PoseMotion::Hold},  // shoot: выстрел: держащая рука идёт за наклоном взгляда, голова по линии огня; вторая рука — если вещь двуручная и рука свободна
+    {{{FormRole::Rigid, kPoseEverySocket, 0.075f, 0.0f, 0.022f, 0.0f}, {FormRole::Sense, kPoseEverySocket, 0.11f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, 0u, -1.2f, 0.35f, 0.22f, 0.0f}, {FormRole::Grasp, 1u, -1.2f, 0.35f, 0.22f, 0.0f}}, 4, 2.0f, PoseMotion::Cycle},  // reload: перезарядка: руки сведены к оружию, взгляд на него; вторая рука — у двуручной вещи
+    {{{FormRole::Rigid, kPoseEverySocket, 0.09f, 0.0f, 0.0f, 0.0f}, {FormRole::Sense, kPoseEverySocket, 0.025f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, 0u, -1.45f, 0.1f, 0.0f, 0.0f}}, 3, 0.0f, PoseMotion::Strike},  // hurl
+    {{{FormRole::Rigid, kPoseEverySocket, 0.11f, 0.0f, 0.0f, 0.0f}, {FormRole::Sense, kPoseEverySocket, 0.04f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, 0u, -1.45f, 0.12f, 0.0f, 0.0f}}, 3, 0.0f, PoseMotion::Strike},  // swing
+    {{{FormRole::Rigid, kPoseEverySocket, 0.24f, 0.0f, 0.0f, 0.0f}, {FormRole::Sense, kPoseEverySocket, 0.08f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, kPoseEverySocket, -1.45f, 0.16f, 0.0f, 0.0f}}, 3, 0.0f, PoseMotion::Strike},  // maul
+    {{{FormRole::Rigid, kPoseEverySocket, 0.1f, 0.0f, 0.0f, 0.0f}, {FormRole::Sense, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f}, {FormRole::Grasp, kPoseEverySocket, -1.5f, 0.2f, 0.0f, 1.0f}}, 3, 0.0f, PoseMotion::Hold},  // shot: выстрел обеими руками: то же, корпус чуть подан
+    {{{FormRole::Grasp, 0u, -0.52f, 0.1f, 0.0f, 1.0f}, {FormRole::Grasp, 1u, -0.7f, 0.8f, 0.0f, 1.0f}}, 2, 0.0f, PoseMotion::Hold},  // ready: длинный ствол наготове двумя руками у груди: держащая у приклада, вторая под цевьём
+    {{{FormRole::Grasp, 0u, -0.58f, 0.18f, 0.0f, 1.0f}}, 1, 0.0f, PoseMotion::Hold},  // torch: фонарь перед собой: рука согнута на уровне груди
+    {{{FormRole::Grasp, 0u, -0.62f, 0.16f, 0.0f, 1.0f}}, 1, 0.0f, PoseMotion::Hold},  // pistol_ready: короткоствол наготове: рука приведена к груди и чуть сведена к оси
+    {{{FormRole::Grasp, 0u, -0.38f, 0.14f, 0.0f, 1.0f}}, 1, 0.0f, PoseMotion::Hold},  // melee_hold: ближний бой в руке: клинок или инструмент опущен ниже груди наготове к замаху
+    {{{FormRole::Grasp, 0u, -1.08f, 0.22f, 0.0f, 1.0f}}, 1, 0.0f, PoseMotion::Hold},  // grenade_hold: граната или заряд в кисти: рука приподнята и приведена к груди перед броском
+    {{{FormRole::Grasp, 0u, -0.48f, 0.2f, 0.0f, 1.0f}}, 1, 0.0f, PoseMotion::Hold},  // tool_hold: прибор или инструмент в руке: держится у груди для чтения шкалы и работы
+    {{{FormRole::Grasp, 0u, -0.5f, 0.24f, 0.0f, 1.0f}}, 1, 0.0f, PoseMotion::Hold},  // med_hold: аптечка или бинт в руке: прижаты к оси тела наготове к перевязке
+    {{{FormRole::Grasp, 0u, -0.46f, 0.22f, 0.0f, 1.0f}}, 1, 0.0f, PoseMotion::Hold},  // bottle_hold: бутылка, термос или банка в руке: вертикальный хват у бедра и груди
 };
 
 // Поза глагола — строка с его именем; порядок — data/verbs.csv.

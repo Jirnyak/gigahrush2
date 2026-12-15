@@ -224,7 +224,7 @@ ItemId equipped_armour(const Inventory& inv, const Equipped* eq) {
     for (const ItemSlot& s : inv.slots) {
         if (s.item == kInvalidItem || s.count == 0 || !item_valid(s.item)) continue;
         const ItemDef& d = item_def(s.item);
-        if (d.equipRole != FormRole::Torso) continue;
+        if (d.equipRole != FormRole::Rigid) continue;
         int sum = 0;
         for (std::size_t c = 0; c < kItemResistChannels; ++c) sum += d.resist[c];
         if (sum > bestSum) { bestSum = sum; best = s.item; }

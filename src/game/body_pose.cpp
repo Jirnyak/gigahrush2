@@ -41,102 +41,22 @@ static_assert(std::size(kVerbPose) == kVerbCount,
 
 inline constexpr PoseDef kEmptyPose{};
 
-struct PoseAngles {
-    float torsoPitch = 0.0f;
-    float headPitch = 0.0f;
-    float armPitchL = 0.0f;
-    float armYawL = 0.0f;
-    float armPitchR = 0.0f;
-    float armYawR = 0.0f;
-    float legPitch = 0.0f;
-    float lookPitch = 0.0f;
-    bool posedL = false;
-    bool posedR = false;
-};
+static_assert(kMaxFormSegs <= 32 && kMaxFormSockets <= 32, "сегменты и гнёзда формы — биты маски uint32");
 
-struct DefSample {
-    float torso = 0.0f;
-    float head = 0.0f;
-    float arm = 0.0f;
-    float inward = 0.0f;
-    float leg = 0.0f;
-};
-
-DefSample eval_def_at(const PoseDef& def, std::uint16_t phaseE3) {
-    DefSample s;
-    const std::uint16_t clamped = phaseE3 > 1000u ? 1000u : phaseE3;
-    const float u = static_cast<float>(clamped) * 0.001f;
+struct PoseWave {
     float wave = 1.0f;
     float osc = 0.0f;
-    if (def.motion == PoseMotion::Cycle)
-        osc = std::sin(kPoseTwoPi * def.cycleFreq * u);
-    else if (def.motion == PoseMotion::Strike)
-        wave = 0.65f * std::sin(kPosePi * u) - 0.30f * std::sin(kPoseTwoPi * u);
-    s.torso = def.torsoPitch * wave + 0.20f * def.cycleAmp * osc;
-    s.head = def.headPitch * wave;
-    s.arm = def.armPitch * wave + def.cycleAmp * osc;
-    s.inward = def.armInward;
-    s.leg = def.legPitch * wave;
-    return s;
-}
-
-float aim_pitch(float sample, const PoseDef& def, float lookPitch) {
-    return sample - (def.aim != 0 ? lookPitch : 0.0f);
-}
-
-struct ArmAngles {
-    float pitch[2]{};
-    float yaw[2]{};
-    bool posed[2]{};
 };
 
-float arm_side(int arm) { return arm == 0 ? -1.0f : 1.0f; }
-
-void put_arm(ArmAngles& a, int arm, const PoseDef& def, const DefSample& s, float lookPitch) {
-    a.pitch[arm] = aim_pitch(s.arm, def, lookPitch);
-    a.yaw[arm] = arm_side(arm) * s.inward;
-    a.posed[arm] = true;
-}
-
-PoseAngles eval_acting_angles(const ActingPoseState& act) {
-    PoseAngles out;
-    out.lookPitch = act.lookPitch;
-    const PoseDef* carry[2] = {act.carryL, act.carryR};
-    const SlotPoseInput* hand[2] = {&act.handL, &act.handR};
-    ArmAngles arms;
-    for (int arm = 0; arm < 2; ++arm)
-        if (carry[arm] != nullptr) put_arm(arms, arm, *carry[arm], eval_def_at(*carry[arm], 0u), act.lookPitch);
-    if (act.body.active) {
-        const PoseDef& def = action_pose_def(act.body.action);
-        const DefSample s = eval_def_at(def, act.body.phaseE3);
-        out.torsoPitch = s.torso;
-        out.headPitch = s.head;
-        out.legPitch = s.leg;
-        put_arm(arms, 1, def, s, act.lookPitch);
-        if (def.bothArms != 0) {
-            put_arm(arms, 0, def, s, act.lookPitch);
-        } else {
-            arms.pitch[0] = -0.25f * s.arm;
-            arms.posed[0] = true;
-        }
-    }
-    for (int arm = 0; arm < 2; ++arm) {
-        if (!hand[arm]->active) continue;
-        const PoseDef& def = action_pose_def(hand[arm]->action);
-        const DefSample s = eval_def_at(def, hand[arm]->phaseE3);
-        put_arm(arms, arm, def, s, act.lookPitch);
-        if (!act.body.active) {
-            out.torsoPitch += 0.5f * s.torso;
-            out.headPitch += 0.5f * s.head;
-        }
-    }
-    out.armPitchL = arms.pitch[0];
-    out.armYawL = arms.yaw[0];
-    out.armPitchR = arms.pitch[1];
-    out.armYawR = arms.yaw[1];
-    out.posedL = arms.posed[0];
-    out.posedR = arms.posed[1];
-    return out;
+PoseWave wave_at(const PoseDef& def, std::uint16_t phaseE3) {
+    PoseWave w;
+    const std::uint16_t clamped = phaseE3 > 1000u ? 1000u : phaseE3;
+    const float u = static_cast<float>(clamped) * 0.001f;
+    if (def.motion == PoseMotion::Cycle)
+        w.osc = std::sin(kPoseTwoPi * def.cycleFreq * u);
+    else if (def.motion == PoseMotion::Strike)
+        w.wave = 0.65f * std::sin(kPosePi * u) - 0.30f * std::sin(kPoseTwoPi * u);
+    return w;
 }
 
 float finite_or_zero(float v) { return std::isfinite(v) ? v : 0.0f; }
@@ -150,50 +70,40 @@ float seg_side(const FormSegDef& sd) {
     return sd.jy > 0.0f ? 1.0f : (sd.jy < 0.0f ? -1.0f : 0.0f);
 }
 
-void joint_targets(FormId form, const GaitState& g, const PoseAngles& pa, bool hasArmL,
-                   bool hasArmR, JointAngles& out) {
-    const FormDef& def = form_def(form);
-    const float swing = gait_swing(form, g);
-    const float standBlend = std::fmax(0.0f, 1.0f - clamp01(finite_or_zero(g.amp)));
+std::uint8_t form_sockets(const FormDef& def) {
+    std::uint8_t n = 0;
     for (std::uint16_t i = 0; i < def.count; ++i) {
-        const FormSegDef& sd = kFormSegs[def.first + i];
-        float pitch = 0.0f;
-        float yaw = 0.0f;
-        switch (sd.parent == kFormNoParent ? FormRole::Root : sd.partRole) {
-            case FormRole::Torso:
-                pitch = pa.torsoPitch;
-                break;
-            case FormRole::Head:
-                pitch = pa.headPitch;
-                break;
-            case FormRole::Leg:
-                pitch = pa.legPitch * standBlend;
-                break;
-            case FormRole::Arm: {
-                const bool armL = sd.socket == 0u;
-                const bool armR = sd.socket == 1u;
-                if (armL && hasArmL) {
-                    pitch = pa.armPitchL;
-                    yaw = pa.armYawL;
-                } else if (armR && hasArmR) {
-                    pitch = pa.armPitchR;
-                    yaw = pa.armYawR;
-                } else if (armL || armR) {
-                    pitch = -seg_side(sd) * swing;
-                } else {
-                    pitch = pa.armPitchR;
-                    yaw = pa.armYawR;
-                }
-                break;
-            }
-            case FormRole::Root:
-            case FormRole::Chain:
-            case FormRole::Count:
-                break;
-        }
-        out.pitch[i] = pitch;
-        out.yaw[i] = yaw;
+        const std::uint8_t s = kFormSegs[def.first + i].socket;
+        if (s != kFormNoSocket && s >= n) n = static_cast<std::uint8_t>(s + 1u);
     }
+    return n < kMaxFormSockets ? n : static_cast<std::uint8_t>(kMaxFormSockets);
+}
+
+std::uint32_t lay_pose(const FormDef& fd, std::uint8_t sockets, const PoseDef& def,
+                       std::uint16_t phaseE3, std::uint8_t holder, std::uint32_t reach,
+                       float lookPitch, JointAngles& out, std::uint32_t& posed) {
+    const PoseWave w = wave_at(def, phaseE3);
+    std::uint32_t laid = 0;
+    for (std::uint16_t i = 0; i < fd.count; ++i) {
+        const FormSegDef& sd = kFormSegs[fd.first + i];
+        if (sd.parent == kFormNoParent) continue;
+        for (std::uint8_t k = 0; k < def.segCount && k < kPoseMaxSegs; ++k) {
+            const PoseSeg& ps = def.seg[k];
+            if (ps.driver != sd.partRole) continue;
+            if (sd.socket != kFormNoSocket) {
+                if (sd.socket >= sockets || (reach & (1u << sd.socket)) == 0u) continue;
+                if (ps.socket != kPoseEverySocket &&
+                    sd.socket != static_cast<std::uint8_t>((holder + ps.socket) % sockets))
+                    continue;
+                laid |= 1u << sd.socket;
+            }
+            const float side = seg_side(sd);
+            out.pitch[i] = ps.pitch * w.wave + ps.swing * w.osc - ps.look * lookPitch;
+            out.yaw[i] = (side != 0.0f ? -side : 1.0f) * ps.yaw;
+            posed |= 1u << i;
+        }
+    }
+    return laid;
 }
 
 std::uint16_t assemble_form_pose(FormId form, BodyScale s, const BodyFrame& f, vec3 rootPos,
@@ -217,7 +127,7 @@ std::uint16_t assemble_form_pose(FormId form, BodyScale s, const BodyFrame& f, v
                     f.up * (sd.oz * s.H);
             continue;
         }
-        const float pitch = ja.pitch[i] + (sd.partRole == FormRole::Leg ? seg_side(sd) * swing : 0.0f);
+        const float pitch = ja.pitch[i] + (sd.partRole == FormRole::Support ? seg_side(sd) * swing : 0.0f);
         const float yaw = ja.yaw[i];
         quat local{0.0f, std::sin(0.5f * pitch), 0.0f, std::cos(0.5f * pitch)};
         if (yaw != 0.0f) {
@@ -229,7 +139,7 @@ std::uint16_t assemble_form_pose(FormId form, BodyScale s, const BodyFrame& f, v
         const PartJoint pj = form_part_joint(form, s, i);
         p.q = quat_normalize(quat_mul(par.q, local));
         // Голова смотрит по взгляду тела: наклон корпуса двигает шею, но не уводит взгляд
-        if (sd.partRole == FormRole::Head) {
+        if (sd.partRole == FormRole::Sense) {
             const float nod = 0.5f * (ja.pitch[i] - lookPitch);
             p.q = quat_normalize(quat_mul(qBody, quat{0.0f, std::sin(nod), 0.0f, std::cos(nod)}));
         }
@@ -308,7 +218,7 @@ float gait_swing_max(FormId form) {
     const FormDef& def = form_def(form);
     for (std::uint16_t i = 0; i < def.count; ++i) {
         const FormSegDef& sd = kFormSegs[def.first + i];
-        if (sd.partRole != FormRole::Leg) continue;
+        if (sd.partRole != FormRole::Support) continue;
         // Длина ноги — от сустава до подошвы: полный габарит части вдоль
         // роста (сустав стоит на её верхней грани — закон силуэта таблицы).
         const float leg = 2.0f * sd.sz;
@@ -319,8 +229,8 @@ float gait_swing_max(FormId form) {
     return 0.0f;
 }
 
-const PoseDef* carry_pose_def(PoseId p) {
-    return p < PoseId::Count ? &kPoseTable[static_cast<std::size_t>(p)] : nullptr;
+const PoseDef& carry_pose_def(PoseId p) {
+    return p < PoseId::Count ? kPoseTable[static_cast<std::size_t>(p)] : kEmptyPose;
 }
 
 const PoseDef& verb_pose_def(VerbId v) {
@@ -333,8 +243,39 @@ const PoseDef& action_pose_def(ActionId id) {
 
 void form_pose_targets(FormId form, const GaitState& g, const ActingPoseState& act,
                        JointAngles& out) {
-    const PoseAngles pa = eval_acting_angles(act);
-    joint_targets(form, g, pa, pa.posedL, pa.posedR, out);
+    const FormDef& fd = form_def(form);
+    const std::uint8_t sockets = form_sockets(fd);
+    const std::uint32_t every = (1u << sockets) - 1u;
+    out = JointAngles{};
+    std::uint32_t posed = 0;
+    std::uint32_t held = 0;
+    for (std::uint8_t s = 0; s < sockets; ++s)
+        if (act.hold[s] != nullptr) held |= 1u << s;
+    std::uint32_t holdLaid[kMaxFormSockets] = {};
+    for (std::uint8_t s = 0; s < sockets; ++s)
+        if (act.hold[s] != nullptr)
+            holdLaid[s] = lay_pose(fd, sockets, *act.hold[s], 0u, s, (every & ~held) | (1u << s),
+                                   act.lookPitch, out, posed);
+    if (act.body.active) {
+        std::uint8_t holder = 0;
+        while (holder < sockets && (held & (1u << holder)) == 0u) ++holder;
+        lay_pose(fd, sockets, action_pose_def(act.body.action), act.body.phaseE3,
+                 holder < sockets ? holder : std::uint8_t{0}, every, act.lookPitch, out, posed);
+    }
+    for (std::uint8_t s = 0; s < sockets; ++s)
+        if (act.hand[s].active)
+            lay_pose(fd, sockets, action_pose_def(act.hand[s].action), act.hand[s].phaseE3, s,
+                     (1u << s) | holdLaid[s], act.lookPitch, out, posed);
+    const float swing = gait_swing(form, g);
+    const float standBlend = std::fmax(0.0f, 1.0f - clamp01(finite_or_zero(g.amp)));
+    for (std::uint16_t i = 0; i < fd.count; ++i) {
+        const FormSegDef& sd = kFormSegs[fd.first + i];
+        if (sd.parent == kFormNoParent) continue;
+        if (sd.partRole == FormRole::Support)
+            out.pitch[i] *= standBlend;
+        else if (sd.partRole == FormRole::Grasp && (posed & (1u << i)) == 0u)
+            out.pitch[i] = -seg_side(sd) * swing;
+    }
 }
 
 std::uint16_t form_drive_pose(FormId form, BodyScale s, const BodyFrame& f, vec3 rootPos,
@@ -526,7 +467,7 @@ std::uint8_t body_hand_node(const Registry& reg, Entity e, int hand) {
     const FormDef& def = form_def(plan->form);
     for (std::uint16_t i = 0; i < def.count; ++i) {
         const FormSegDef& sd = kFormSegs[def.first + i];
-        if (sd.partRole == FormRole::Arm && sd.socket == static_cast<std::uint8_t>(hand))
+        if (sd.partRole == FormRole::Grasp && sd.socket == static_cast<std::uint8_t>(hand))
             return static_cast<std::uint8_t>(i);
     }
     return 0;
@@ -534,7 +475,7 @@ std::uint8_t body_hand_node(const Registry& reg, Entity e, int hand) {
 
 std::uint8_t body_sense_node(const Registry& reg, Entity e) {
     const BodyPlan* plan = reg.try_get<const BodyPlan>(e);
-    return plan != nullptr ? form_role_seg(plan->form, FormRole::Head) : std::uint8_t{0};
+    return plan != nullptr ? form_role_seg(plan->form, FormRole::Sense) : std::uint8_t{0};
 }
 
 // Вылет тела от центра в сторону dir: ноша касается гнезда поверхностью, а не центром
@@ -592,7 +533,7 @@ Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
         const FormId form = reg.get<const BodyPlan>(carrier).form;
         const BodyScale scale = body_scale(gf, reg.get<const AABB>(carrier).half);
         ActingPoseState hold;
-        (hand == 0 ? hold.carryL : hold.carryR) = &verb_pose_def(kVerbHaul);
+        if (hand < static_cast<int>(kMaxFormSockets)) hold.hold[hand] = &verb_pose_def(kVerbHaul);
         PartPose pose[kMaxFormSegs];
         form_action_pose(form, scale, bf, ctr.pos, GaitState{}, hold, pose);
         const Frame socket = form_socket_frame(form, scale, node);

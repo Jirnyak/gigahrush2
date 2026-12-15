@@ -75,17 +75,15 @@ struct SlotPoseInput {
 };
 
 struct ActingPoseState {
-    SlotPoseInput handL;
-    SlotPoseInput handR;
+    SlotPoseInput hand[kMaxFormSockets];
     SlotPoseInput body;
-    const PoseDef* carryL = nullptr;
-    const PoseDef* carryR = nullptr;
+    const PoseDef* hold[kMaxFormSockets] = {};
     float lookPitch = 0.0f;
 };
 
 const PoseDef& action_pose_def(ActionId id);
 const PoseDef& verb_pose_def(VerbId v);
-const PoseDef* carry_pose_def(PoseId p);
+const PoseDef& carry_pose_def(PoseId p);
 
 std::uint16_t form_action_pose(FormId form, BodyScale s, const BodyFrame& f,
                                vec3 rootPos, const GaitState& g,

@@ -1,17 +1,25 @@
 #!/usr/bin/env python3
 """Generate src/game/pose_table.h from data/poses.csv.
 
-ПОЗА (CANON S28.7, core-closure.md Б25): строка — числа одной позы тела для
-процедурного водителя. `id` называют глагол (поза глагола — строка с его именем),
-`actions.csv:pose` и `items.csv:carry`. Углы в радианах, кадр тела: `torso` — наклон
-корпуса вперёд, `head` — кивок вниз, `arm` — подъём руки (минус — вперёд и вверх),
-`inward` — сведение кистей к оси тела, `leg` — подгиб (минус) или отвод (плюс) ноги,
-`cycle_amp` и `cycle_freq` — размах и число качаний руки за окно, `motion` — огибающая
-окна (hold | cycle | strike), `both_arms` — 1: обе руки, 0: ведущая и противовес,
-`aim` — 1: рука идёт за наклоном взгляда. Порядок строк — номер позы.
+ПОЗА (CANON S28.7, core-closure.md Б25 Я4б): строка сама называет свои сегменты и их
+углы. `id` называют глагол (поза глагола — строка с его именем), `actions.csv:pose` и
+`items.csv:carry`. Порядок строк — номер позы.
 
-Отказы: дубль или не-идентификатор `id`; число не в виде десятичной дроби; угол вне
-±π; `motion` не из словаря; `both_arms` и `aim` не 0/1; глагол без своей строки.
+`segs` — сегменты через `|`, каждый `водитель[:n]=pitch[/yaw[/swing[/look]]]`:
+  водитель — значение закрытого словаря `data/prop_forms.csv:role` (core, rigid, sense,
+  grasp, support, chain); без номера — все сегменты этого водителя;
+  `:n` — только у водителя с гнёздами: номер гнезда, считая от гнезда, которое держит
+  вещь (вход позы, не строка): `grasp:0` — держащая рука, `grasp:1` — следующая;
+  pitch — рад: у корпуса и головы плюс — наклон вперёд, у руки минус — подъём вперёд и
+  вверх, у ноги минус — подгиб, плюс — отвод назад;
+  yaw — рад к оси тела (у боковых сегментов — зеркально по стороне сустава);
+  swing — рад, размах качания (`motion` = cycle, `cycle_freq` качаний за окно);
+  look — доля наклона взгляда, на которую сегмент идёт за ним (1 — целиком).
+Пропущенные хвостовые числа — нули. `motion` — огибающая окна: hold | cycle | strike.
+
+Отказы: дубль или не-идентификатор `id`; сегмент не по грамматике; водитель не из
+словаря; номер у водителя без гнёзд или за числом гнёзд формы; угол вне ±π; `look` вне
+±2; `motion` не из словаря; глагол без своей строки.
 
     python tools/gen_pose_table.py
 """
@@ -21,16 +29,21 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from gen_prop_form_table import ROLES  # noqa: E402  закрытый словарь водителей формы
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "poses.csv")
 VERBS_CSV = os.path.join(REPO, "data", "verbs.csv")
+FORMS_CSV = os.path.join(REPO, "data", "prop_forms.csv")
 OUT_H = os.path.join(REPO, "src", "game", "pose_table.h")
 
-COLS = ["id", "torso", "head", "arm", "inward", "leg", "cycle_amp", "cycle_freq",
-        "motion", "both_arms", "aim", "note"]
-ANGLES = ["torso", "head", "arm", "inward", "leg", "cycle_amp"]
+COLS = ["id", "segs", "cycle_freq", "motion", "note"]
 MOTIONS = {"hold": "Hold", "cycle": "Cycle", "strike": "Strike"}
 PI = 3.14159265
+NUM = r"-?\d+(?:\.\d+)?"
+SEG_RE = re.compile(r"([a-z]+)(?::(\d+))?=(%s)(?:/(%s))?(?:/(%s))?(?:/(%s))?$"
+                    % (NUM, NUM, NUM, NUM))
 
 
 def die(msg):
@@ -40,6 +53,47 @@ def die(msg):
 
 def camel(ident):
     return "".join(p.capitalize() for p in ident.split("_"))
+
+
+def socket_drivers():
+    """Водители, у сегментов которых есть гнёзда, и наибольшее число гнёзд одной формы."""
+    with open(FORMS_CSV, encoding="utf-8", newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    drivers = set()
+    per_form = {}
+    for r in rows:
+        sock = (r["socket"] or "").strip()
+        if sock:
+            drivers.add(r["role"].strip())
+            per_form.setdefault(r["form"].strip(), set()).add(int(sock))
+    return drivers, max((len(v) for v in per_form.values()), default=0)
+
+
+def parse_segs(where, text, drivers, most):
+    segs = []
+    if not text:
+        return segs
+    for part in text.split("|"):
+        m = SEG_RE.match(part.strip())
+        if not m:
+            die("%s: segment %r — want driver[:n]=pitch[/yaw[/swing[/look]]]" % (where, part))
+        drv, num, *vals = m.groups()
+        if drv not in ROLES:
+            die("%s: driver %r — one of %s (data/prop_forms.csv:role)"
+                % (where, drv, "|".join(ROLES)))
+        if num is not None:
+            if drv not in drivers:
+                die("%s: %s has no sockets in data/prop_forms.csv — drop :%s" % (where, drv, num))
+            if int(num) >= most:
+                die("%s: %s:%s — forms have at most %d sockets" % (where, drv, num, most))
+        vals = [v if v is not None else "0" for v in vals]
+        for name, v in zip(("pitch", "yaw", "swing"), vals[:3]):
+            if abs(float(v)) > PI:
+                die("%s: %s %s %s is beyond ±π rad" % (where, part, name, v))
+        if abs(float(vals[3])) > 2.0:
+            die("%s: %s look %s is beyond ±2" % (where, part, vals[3]))
+        segs.append((drv, num, vals))
+    return segs
 
 
 def load_rows():
@@ -52,6 +106,7 @@ def load_rows():
         die("no rows")
     if len(rows) > 255:
         die("%d rows — the pose number is one byte" % len(rows))
+    drivers, most = socket_drivers()
     seen = set()
     for i, r in enumerate(rows, start=2):
         pid = (r["id"] or "").strip()
@@ -61,24 +116,15 @@ def load_rows():
             die("row %d: duplicate id %r" % (i, pid))
         seen.add(pid)
         r["id"] = pid
-        for col in ANGLES + ["cycle_freq"]:
-            raw = (r[col] or "").strip()
-            if not re.fullmatch(r"-?\d+\.\d+", raw):
-                die("row %d (%s): %s %r is not a decimal like 0.25" % (i, pid, col, raw))
-            r[col] = raw
-        for col in ANGLES:
-            if abs(float(r[col])) > PI:
-                die("row %d (%s): %s %s is beyond ±π rad" % (i, pid, col, r[col]))
-        if not (0.0 <= float(r["cycle_freq"]) <= 16.0):
-            die("row %d (%s): cycle_freq %s out of [0..16]" % (i, pid, r["cycle_freq"]))
+        where = "row %d (%s)" % (i, pid)
+        r["segs"] = parse_segs(where, (r["segs"] or "").strip(), drivers, most)
+        raw = (r["cycle_freq"] or "").strip()
+        if not re.fullmatch(r"\d+\.\d+", raw) or not (0.0 <= float(raw) <= 16.0):
+            die("%s: cycle_freq %r — a decimal in [0..16]" % (where, raw))
+        r["cycle_freq"] = raw
         r["motion"] = (r["motion"] or "").strip()
         if r["motion"] not in MOTIONS:
-            die("row %d (%s): motion %r — one of %s"
-                % (i, pid, r["motion"], "|".join(MOTIONS)))
-        for col in ("both_arms", "aim"):
-            r[col] = (r[col] or "").strip()
-            if r[col] not in ("0", "1"):
-                die("row %d (%s): %s %r — 0 or 1" % (i, pid, col, r[col]))
+            die("%s: motion %r — one of %s" % (where, r["motion"], "|".join(MOTIONS)))
         r["note"] = (r["note"] or "").strip()
     return rows
 
@@ -86,6 +132,10 @@ def load_rows():
 def load_poses():
     """Словарь поз для генераторов, называющих позу: имя строки -> перечислитель PoseId."""
     return {r["id"]: camel(r["id"]) for r in load_rows()}
+
+
+def lit(text):
+    return repr(float(text)) + "f"
 
 
 def main():
@@ -96,6 +146,7 @@ def main():
     for v in verbs:
         if v not in poses:
             die("verb %r has no pose row of its own name in poses.csv" % v)
+    max_segs = max(1, max(len(r["segs"]) for r in rows))
 
     L = []
     L.append("// GENERATED by tools/gen_pose_table.py from data/poses.csv — do not")
@@ -106,23 +157,32 @@ def main():
     L.append("#include <cstddef>")
     L.append("#include <cstdint>")
     L.append("")
+    L.append("#include \"game/prop_form_table.h\"")
+    L.append("")
     L.append("namespace giga::game {")
     L.append("")
     L.append("// Огибающая окна: Hold — вход на позу и возврат; Cycle — поза и мерное качание;")
     L.append("// Strike — замах назад, удар вперёд, возврат.")
     L.append("enum class PoseMotion : std::uint8_t { Hold = 0, Cycle, Strike };")
     L.append("")
+    L.append("// Номер гнезда у сегмента позы не задан — все сегменты его водителя.")
+    L.append("inline constexpr std::uint8_t kPoseEverySocket = 0xFFu;")
+    L.append("inline constexpr std::size_t kPoseMaxSegs = %du;" % max_segs)
+    L.append("")
+    L.append("struct PoseSeg {")
+    L.append("    FormRole driver = FormRole::Count;")
+    L.append("    std::uint8_t socket = kPoseEverySocket; // от гнезда, держащего вещь")
+    L.append("    float pitch = 0.0f; // рад: корпус и голова + вперёд, рука - вперёд и вверх")
+    L.append("    float yaw = 0.0f;   // рад к оси тела, у боковых сегментов зеркально")
+    L.append("    float swing = 0.0f; // рад, размах качания (Cycle)")
+    L.append("    float look = 0.0f;  // доля наклона взгляда, на которую сегмент идёт за ним")
+    L.append("};")
+    L.append("")
     L.append("struct PoseDef {")
-    L.append("    float torsoPitch = 0.0f; // рад, + наклон вперёд")
-    L.append("    float headPitch = 0.0f;  // рад, + кивок вниз")
-    L.append("    float armPitch = 0.0f;   // рад, - подъём руки вперёд и вверх")
-    L.append("    float armInward = 0.0f;  // рад, сведение кистей к оси тела")
-    L.append("    float legPitch = 0.0f;   // рад, - подгиб вперёд / + отвод назад")
-    L.append("    float cycleAmp = 0.0f;   // рад, размах качания руки (Cycle)")
-    L.append("    float cycleFreq = 0.0f;  // качаний за окно")
+    L.append("    PoseSeg seg[kPoseMaxSegs]{};")
+    L.append("    std::uint8_t segCount = 0;")
+    L.append("    float cycleFreq = 0.0f; // качаний за окно")
     L.append("    PoseMotion motion = PoseMotion::Hold;")
-    L.append("    std::uint8_t bothArms = 1; // 1 — обе руки, 0 — ведущая и противовес")
-    L.append("    std::uint8_t aim = 0;      // 1 — рука идёт за наклоном взгляда")
     L.append("};")
     L.append("")
     L.append("enum class PoseId : std::uint8_t {")
@@ -134,16 +194,14 @@ def main():
     L.append("")
     L.append("inline constexpr PoseDef kPoseTable[kPoseCount] = {")
     for r in rows:
+        cells = []
+        for drv, num, vals in r["segs"]:
+            cells.append("{FormRole::%s, %s, %s, %s, %s, %s}"
+                         % (camel(drv), ("%su" % num) if num is not None else "kPoseEverySocket",
+                            lit(vals[0]), lit(vals[1]), lit(vals[2]), lit(vals[3])))
         tail = ("  // " + r["id"] + (": " + r["note"] if r["note"] else ""))
-        L.append("    {%sf, %sf, %sf, %sf, %sf, %sf, %sf, PoseMotion::%s, %s, %s},%s"
-                 % (r["torso"], r["head"], r["arm"], r["inward"], r["leg"],
-                    r["cycle_amp"], r["cycle_freq"], MOTIONS[r["motion"]],
-                    r["both_arms"], r["aim"], tail))
-    L.append("};")
-    L.append("")
-    L.append("inline constexpr const char* kPoseIds[kPoseCount] = {")
-    for r in rows:
-        L.append('    "%s",' % r["id"])
+        L.append("    {{%s}, %d, %sf, PoseMotion::%s},%s"
+                 % (", ".join(cells), len(r["segs"]), r["cycle_freq"], MOTIONS[r["motion"]], tail))
     L.append("};")
     L.append("")
     L.append("// Поза глагола — строка с его именем; порядок — data/verbs.csv.")

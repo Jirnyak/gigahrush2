@@ -29,11 +29,11 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(82) },
     // [2] id 3  agnia_a130  (7000 g)
     ItemDef{ 5500, 7000, 80, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [3] id 4  ak47  (4300 g)
     ItemDef{ 5500, 4300, 30, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [4] id 5  alcohol_bottle  (700 g)
     ItemDef{ 30, 700, 1000, 1, 0, 65535,
@@ -141,23 +141,23 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(89) },
     // [30] id 31  armor_cultist  (6000 g)
     ItemDef{ 2000, 6000, 15000, 1, 0, 65535,
-             u8(ItemCategory::Misc), FormRole::Torso,
+             u8(ItemCategory::Misc), FormRole::Rigid,
              kActionCount, {10, 10, 40, 0, 75, 0}, 0, PropId(92) },
     // [31] id 32  armor_heavy  (14000 g)
     ItemDef{ 3000, 14000, 10000, 1, 0, 65535,
-             u8(ItemCategory::Misc), FormRole::Torso,
+             u8(ItemCategory::Misc), FormRole::Rigid,
              kActionCount, {60, 70, 30, 20, 0, 0}, 0, PropId(91) },
     // [32] id 33  armor_light  (4000 g)
     ItemDef{ 500, 4000, 50000, 1, 0, 65535,
-             u8(ItemCategory::Misc), FormRole::Torso,
+             u8(ItemCategory::Misc), FormRole::Rigid,
              kActionCount, {20, 30, 0, 5, 0, 0}, 0, PropId(90) },
     // [33] id 34  armor_liquidator  (11000 g)
     ItemDef{ 4500, 11000, 5000, 1, 0, 65535,
-             u8(ItemCategory::Misc), FormRole::Torso,
+             u8(ItemCategory::Misc), FormRole::Rigid,
              kActionCount, {80, 85, 20, 15, 5, 75}, 0, PropId(91) },
     // [34] id 35  armor_medium  (8000 g)
     ItemDef{ 1200, 8000, 30000, 1, 0, 65535,
-             u8(ItemCategory::Misc), FormRole::Torso,
+             u8(ItemCategory::Misc), FormRole::Rigid,
              kActionCount, {40, 50, 15, 10, 0, 0}, 0, PropId(90) },
     // [35] id 36  asbestos_cord  (200 g)
     ItemDef{ 24, 200, 1000, 1, 0, 65535,
@@ -165,11 +165,11 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(75) },
     // [36] id 37  ato41_atomic_flamer  (26000 g)
     ItemDef{ 150000, 26000, 0, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [37] id 38  axe  (1200 g)
     ItemDef{ 150, 1200, 1000, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(27) },
     // [38] id 39  ballot  (15 g)
     ItemDef{ 1, 15, 1000, 1, 0, 65535,
@@ -189,11 +189,11 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(79) },
     // [42] id 43  bayonet  (300 g)
     ItemDef{ 105, 300, 750, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(25) },
     // [43] id 44  bau69  (18000 g)
     ItemDef{ 180000, 18000, 0, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [44] id 45  black_market_shells  (45 g)
     ItemDef{ 42, 45, 0, 12, 0, 65535,
@@ -209,7 +209,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [47] id 48  block_kit  (3000 g)
     ItemDef{ 400, 3000, 1000, 1, 1, 65535,
-             u8(ItemCategory::Tool), FormRole::Arm,
+             u8(ItemCategory::Tool), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(44) },
     // [48] id 49  blue_glow_sample_open  (200 g)
     ItemDef{ 90, 200, 0, 1, 0, 65535,
@@ -265,11 +265,11 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(85) },
     // [61] id 62  brass_knuckles  (400 g)
     ItemDef{ 90, 400, 100, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(93) },
     // [62] id 63  breach_charge  (2000 g)
     ItemDef{ 740, 2000, 45, 2, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(33) },
     // [63] id 64  bread  (400 g)
     ItemDef{ 3, 400, 1000, 255, 0, 65535,
@@ -281,7 +281,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [65] id 66  brt2_foam_projector  (4800 g)
     ItemDef{ 3100, 4800, 0, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [66] id 67  burn_gel  (120 g)
     ItemDef{ 46, 120, 750, 255, 0, 65535,
@@ -317,15 +317,15 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(88) },
     // [74] id 75  chain  (1800 g)
     ItemDef{ 60, 1800, 1000, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(30) },
     // [75] id 76  chainsaw  (6000 g)
     ItemDef{ 3200, 6000, 1000, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(94) },
     // [76] id 77  chalk  (25 g)
     ItemDef{ 6, 25, 900, 1, 180, 65535,
-             u8(ItemCategory::Tool), FormRole::Arm,
+             u8(ItemCategory::Tool), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(86) },
     // [77] id 78  checkers_board  (200 g)
     ItemDef{ 30, 200, 440, 1, 0, 65535,
@@ -357,7 +357,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [84] id 85  chest_failsafe_charge  (1500 g)
     ItemDef{ 1650, 1500, 0, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(34) },
     // [85] id 86  child_map  (15 g)
     ItemDef{ 30, 15, 1000, 1, 0, 65535,
@@ -365,7 +365,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [86] id 87  chizh3_shotgun  (3300 g)
     ItemDef{ 980, 3300, 140, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [87] id 88  cigs  (20 g)
     ItemDef{ 5, 20, 1000, 12, 0, 65535,
@@ -381,7 +381,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [90] id 91  cleaning_kit  (1200 g)
     ItemDef{ 80, 1200, 1000, 1, 240, 65535,
-             u8(ItemCategory::Tool), FormRole::Arm,
+             u8(ItemCategory::Tool), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(74) },
     // [91] id 92  cleanup_order_stub  (20 g)
     ItemDef{ 86, 20, 450, 3, 0, 65535,
@@ -389,7 +389,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [92] id 93  cleanup_tongs  (900 g)
     ItemDef{ 160, 900, 350, 1, 32, 65535,
-             u8(ItemCategory::Tool), FormRole::Arm,
+             u8(ItemCategory::Tool), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(29) },
     // [93] id 94  cloth_roll  (200 g)
     ItemDef{ 6, 200, 1000, 8, 0, 65535,
@@ -405,7 +405,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [96] id 97  concrete_breaker_grenade  (700 g)
     ItemDef{ 620, 700, 25, 4, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(35) },
     // [97] id 98  confiscation_tag  (20 g)
     ItemDef{ 50, 20, 350, 6, 0, 65535,
@@ -417,7 +417,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [99] id 100  conscripts_doublebarrel  (3100 g)
     ItemDef{ 900, 3100, 200, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(84) },
     // [100] id 101  container_key_label  (15 g)
     ItemDef{ 9, 15, 1000, 1, 0, 65535,
@@ -457,7 +457,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(76) },
     // [109] id 110  crowbar  (2500 g)
     ItemDef{ 100, 2500, 1000, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(26) },
     // [110] id 111  cult_supply_list  (15 g)
     ItemDef{ 38, 15, 1000, 1, 0, 65535,
@@ -497,7 +497,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(70) },
     // [119] id 120  door_kit  (2500 g)
     ItemDef{ 400, 2500, 1000, 1, 1, 65535,
-             u8(ItemCategory::Tool), FormRole::Arm,
+             u8(ItemCategory::Tool), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(44) },
     // [120] id 121  duct_tape  (200 g)
     ItemDef{ 8, 200, 1000, 1, 0, 65535,
@@ -533,11 +533,11 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(76) },
     // [128] id 129  entrenching_spade  (1500 g)
     ItemDef{ 75, 1500, 1000, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(27) },
     // [129] id 130  eralashnikov_auto  (4300 g)
     ItemDef{ 5200, 4300, 100, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [130] id 131  experimental_concentrate  (400 g)
     ItemDef{ 34, 400, 220, 255, 0, 65535,
@@ -577,19 +577,19 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              8, {0, 0, 0, 0, 0, 0}, 0, PropId(72) },
     // [139] id 140  fire_hook  (3000 g)
     ItemDef{ 120, 3000, 1000, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(26) },
     // [140] id 141  flamethrower  (23000 g)
     ItemDef{ 6500, 23000, 40, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [141] id 142  flashlight  (350 g)
     ItemDef{ 150, 350, 1000, 1, 300, 5,
-             u8(ItemCategory::Tool), FormRole::Arm,
+             u8(ItemCategory::Tool), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(24) },
     // [142] id 143  foam_grenade_6p10  (500 g)
     ItemDef{ 260, 500, 90, 6, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(36) },
     // [143] id 144  foam_grenade_act  (20 g)
     ItemDef{ 72, 20, 180, 2, 0, 65535,
@@ -597,7 +597,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [144] id 145  fog_detector  (600 g)
     ItemDef{ 220, 600, 1000, 1, 80, 65535,
-             u8(ItemCategory::Tool), FormRole::Arm,
+             u8(ItemCategory::Tool), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(78) },
     // [145] id 146  forged_bank_debt_paper  (20 g)
     ItemDef{ 68, 20, 500, 1, 0, 65535,
@@ -645,7 +645,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(79) },
     // [156] id 157  g41_grenade_launcher  (6300 g)
     ItemDef{ 12000, 6300, 0, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [157] id 158  gas_sample_ampoule  (150 g)
     ItemDef{ 165, 150, 160, 3, 0, 65535,
@@ -657,7 +657,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(73) },
     // [159] id 160  gauss  (12000 g)
     ItemDef{ 60000, 12000, 0, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [160] id 161  gear  (200 g)
     ItemDef{ 9, 200, 1000, 1, 0, 65535,
@@ -693,11 +693,11 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(76) },
     // [168] id 169  granit4u_belt_shotgun  (5200 g)
     ItemDef{ 220000, 5200, 12, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [169] id 170  gravity_beam_emitter  (9000 g)
     ItemDef{ 500000, 9000, 0, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [170] id 171  green_briquette  (400 g)
     ItemDef{ 6, 400, 1000, 255, 0, 65535,
@@ -705,7 +705,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              7, {0, 0, 0, 0, 0, 0}, 0, PropId(70) },
     // [171] id 172  grenade  (600 g)
     ItemDef{ 160, 600, 1000, 255, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(10) },
     // [172] id 173  grey_briquette  (400 g)
     ItemDef{ 4, 400, 1000, 255, 0, 65535,
@@ -713,7 +713,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              7, {0, 0, 0, 0, 0, 0}, 0, PropId(70) },
     // [173] id 174  grn420_gravizhernov  (9500 g)
     ItemDef{ 140000, 9500, 0, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [174] id 175  gunstock  (200 g)
     ItemDef{ 35, 200, 1000, 1, 0, 65535,
@@ -729,11 +729,11 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [177] id 178  hammer  (900 g)
     ItemDef{ 30, 900, 1000, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(28) },
     // [178] id 179  harpoon_gun  (4200 g)
     ItemDef{ 1250, 4200, 1000, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(84) },
     // [179] id 180  hazard_shift_extension  (20 g)
     ItemDef{ 58, 20, 280, 4, 0, 65535,
@@ -769,7 +769,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [187] id 188  homemade_pistol  (700 g)
     ItemDef{ 350, 700, 550, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(23) },
     // [188] id 189  idol_chernobog  (200 g)
     ItemDef{ 200, 200, 1000, 1, 0, 65535,
@@ -801,7 +801,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              17, {0, 0, 0, 0, 0, 0}, 0, PropId(76) },
     // [195] id 196  ip4_gasmask  (900 g)
     ItemDef{ 520, 900, 80, 1, 90, 65535,
-             u8(ItemCategory::Tool), FormRole::Arm,
+             u8(ItemCategory::Tool), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(83) },
     // [196] id 197  istotit_candle  (120 g)
     ItemDef{ 45, 120, 0, 255, 0, 65535,
@@ -809,7 +809,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(82) },
     // [197] id 198  jackhammer  (22000 g)
     ItemDef{ 1500, 22000, 1000, 1, 10, 65535,
-             u8(ItemCategory::Tool), FormRole::Arm,
+             u8(ItemCategory::Tool), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(97) },
     // [198] id 199  junior_tech_case  (500 g)
     ItemDef{ 24, 500, 700, 6, 0, 65535,
@@ -817,7 +817,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(78) },
     // [199] id 200  karkarov_pistol  (900 g)
     ItemDef{ 320, 900, 280, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(23) },
     // [200] id 201  kasha  (400 g)
     ItemDef{ 5, 400, 1000, 255, 0, 65535,
@@ -837,7 +837,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(78) },
     // [204] id 205  knife  (250 g)
     ItemDef{ 15, 250, 1000, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(25) },
     // [205] id 206  kompot  (600 g)
     ItemDef{ 5, 600, 1000, 255, 0, 65535,
@@ -869,7 +869,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [212] id 213  lighter  (25 g)
     ItemDef{ 40, 25, 1500, 1, 100, 65535,
-             u8(ItemCategory::Tool), FormRole::Arm,
+             u8(ItemCategory::Tool), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(87) },
     // [213] id 214  lime_bucket  (150 g)
     ItemDef{ 64, 150, 320, 1, 0, 65535,
@@ -877,7 +877,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(85) },
     // [214] id 215  liquidator_axe  (2000 g)
     ItemDef{ 420, 2000, 250, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(27) },
     // [215] id 216  liquidator_field_roster  (20 g)
     ItemDef{ 70, 20, 350, 2, 0, 65535,
@@ -885,7 +885,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [216] id 217  liquidator_flashlamp  (900 g)
     ItemDef{ 620, 900, 280, 1, 240, 11,
-             u8(ItemCategory::Tool), FormRole::Arm,
+             u8(ItemCategory::Tool), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(24) },
     // [217] id 218  liquidator_issue_card  (20 g)
     ItemDef{ 115, 20, 250, 3, 0, 65535,
@@ -893,7 +893,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [218] id 219  liquidator_rake  (2400 g)
     ItemDef{ 135, 2400, 350, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(30) },
     // [219] id 220  liquidator_ration  (400 g)
     ItemDef{ 15, 400, 1000, 255, 0, 65535,
@@ -905,11 +905,11 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(87) },
     // [221] id 222  losyash_rifle  (4500 g)
     ItemDef{ 45000, 4500, 25, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(84) },
     // [222] id 223  machinegun  (9000 g)
     ItemDef{ 9000, 9000, 0, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [223] id 224  magazine_part  (200 g)
     ItemDef{ 64, 200, 550, 4, 0, 65535,
@@ -921,7 +921,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [225] id 226  makarov  (730 g)
     ItemDef{ 420, 730, 1000, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(23) },
     // [226] id 227  manometer  (200 g)
     ItemDef{ 35, 200, 1000, 1, 0, 65535,
@@ -941,7 +941,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(98) },
     // [230] id 231  metal_chair  (4500 g)
     ItemDef{ 22, 4500, 1000, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(99) },
     // [231] id 232  metal_sheet  (200 g)
     ItemDef{ 22, 200, 1000, 1, 0, 65535,
@@ -977,7 +977,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              17, {0, 0, 0, 0, 0, 0}, 0, PropId(76) },
     // [239] id 240  moskvin_rifle  (4200 g)
     ItemDef{ 7500, 4200, 60, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(84) },
     // [240] id 241  mushroom_mass  (400 g)
     ItemDef{ 6, 400, 1000, 255, 0, 65535,
@@ -989,11 +989,11 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(76) },
     // [242] id 243  nagant  (800 g)
     ItemDef{ 720, 800, 1000, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(23) },
     // [243] id 244  nailgun  (3500 g)
     ItemDef{ 360, 3500, 1000, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(23) },
     // [244] id 245  napalm_mix  (1500 g)
     ItemDef{ 120, 1500, 0, 3, 0, 65535,
@@ -1029,7 +1029,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(69) },
     // [252] id 253  nosin_rifle  (4000 g)
     ItemDef{ 5000, 4000, 160, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(84) },
     // [253] id 254  note  (10 g)
     ItemDef{ 1, 10, 1000, 1, 0, 65535,
@@ -1037,7 +1037,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [254] id 255  o15_multijet_flamer  (24000 g)
     ItemDef{ 15000, 24000, 12, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [255] id 256  official_permit_slip  (20 g)
     ItemDef{ 48, 20, 1000, 1, 0, 65535,
@@ -1065,7 +1065,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [261] id 262  p41_heavy_mg  (10800 g)
     ItemDef{ 15000, 10800, 0, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [262] id 263  painkiller_pack  (120 g)
     ItemDef{ 36, 120, 900, 255, 0, 65535,
@@ -1077,7 +1077,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [264] id 265  party_might_launcher  (8000 g)
     ItemDef{ 8000, 8000, 18, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [265] id 266  party_portrait_pin  (200 g)
     ItemDef{ 22, 200, 550, 6, 0, 65535,
@@ -1089,7 +1089,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [267] id 268  pbrog1_foam_launcher  (5500 g)
     ItemDef{ 820, 5500, 0, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [268] id 269  pearl_barley  (400 g)
     ItemDef{ 7, 400, 1000, 255, 0, 65535,
@@ -1113,11 +1113,11 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              17, {0, 0, 0, 0, 0, 0}, 0, PropId(70) },
     // [273] id 274  pistol_grenade_launcher  (1800 g)
     ItemDef{ 5200, 1800, 35, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(23) },
     // [274] id 275  plasma  (11000 g)
     ItemDef{ 45000, 11000, 0, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [275] id 276  plastic_sheet  (500 g)
     ItemDef{ 7, 500, 900, 12, 0, 65535,
@@ -1137,7 +1137,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(74) },
     // [279] id 280  ppsh  (3630 g)
     ItemDef{ 1200, 3630, 1000, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [280] id 281  pressed_sugar  (400 g)
     ItemDef{ 5, 400, 1000, 255, 0, 65535,
@@ -1157,19 +1157,19 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              7, {0, 0, 0, 0, 0, 0}, 0, PropId(70) },
     // [284] id 285  psi_beam  (0 g)
     ItemDef{ 45000, 0, 180, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [285] id 286  psi_brainburn  (0 g)
     ItemDef{ 52000, 0, 250, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [286] id 287  psi_concrete_splinter  (0 g)
     ItemDef{ 14000, 0, 750, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [287] id 288  psi_control  (0 g)
     ItemDef{ 64000, 0, 250, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [288] id 289  psi_dust  (0 g)
     ItemDef{ 120, 0, 1000, 1, 0, 65535,
@@ -1177,47 +1177,47 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [289] id 290  psi_madness  (0 g)
     ItemDef{ 18000, 0, 650, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [290] id 291  psi_mark  (0 g)
     ItemDef{ 10000, 0, 800, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [291] id 292  psi_meat_hook  (0 g)
     ItemDef{ 26000, 0, 450, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [292] id 293  psi_order_seal  (0 g)
     ItemDef{ 24000, 0, 400, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [293] id 294  psi_phase  (0 g)
     ItemDef{ 70000, 0, 200, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [294] id 295  psi_possession  (0 g)
     ItemDef{ 76000, 0, 120, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [295] id 296  psi_recall  (0 g)
     ItemDef{ 18000, 0, 650, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [296] id 297  psi_rupture  (0 g)
     ItemDef{ 16000, 0, 700, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [297] id 298  psi_shadow_lance  (0 g)
     ItemDef{ 24000, 0, 450, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [298] id 299  psi_shield  (0 g)
     ItemDef{ 30000, 0, 300, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [299] id 300  psi_siren_pulse  (0 g)
     ItemDef{ 32000, 0, 350, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [300] id 301  psi_stabilizer  (0 g)
     ItemDef{ 300, 0, 350, 255, 0, 65535,
@@ -1225,15 +1225,15 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [301] id 302  psi_storm  (0 g)
     ItemDef{ 36000, 0, 350, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [302] id 303  psi_strike  (0 g)
     ItemDef{ 10000, 0, 1000, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [303] id 304  psi_void_needle  (0 g)
     ItemDef{ 70000, 0, 150, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [304] id 305  psychiatrist_referral  (15 g)
     ItemDef{ 18, 15, 1000, 1, 0, 65535,
@@ -1241,7 +1241,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [305] id 306  ptrs_liquidator  (20300 g)
     ItemDef{ 70000, 20300, 0, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(84) },
     // [306] id 307  pump_impeller  (200 g)
     ItemDef{ 76, 200, 350, 2, 0, 65535,
@@ -1253,7 +1253,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [308] id 309  pushkin_shotgun  (3400 g)
     ItemDef{ 3200, 3400, 18, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [309] id 310  quarantine_breach_notice  (20 g)
     ItemDef{ 66, 20, 280, 3, 0, 65535,
@@ -1265,11 +1265,11 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [311] id 312  radio  (800 g)
     ItemDef{ 180, 800, 1000, 1, 120, 65535,
-             u8(ItemCategory::Tool), FormRole::Arm,
+             u8(ItemCategory::Tool), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(77) },
     // [312] id 313  radio_headset_liquidator  (400 g)
     ItemDef{ 260, 400, 180, 1, 90, 65535,
-             u8(ItemCategory::Tool), FormRole::Arm,
+             u8(ItemCategory::Tool), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(77) },
     // [313] id 314  radio_jammer  (200 g)
     ItemDef{ 95, 200, 350, 3, 0, 65535,
@@ -1301,7 +1301,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [320] id 321  rake_bayonet  (900 g)
     ItemDef{ 240, 900, 180, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(25) },
     // [321] id 322  ration_registry_extract  (20 g)
     ItemDef{ 26, 20, 1000, 1, 0, 65535,
@@ -1317,11 +1317,11 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              7, {0, 0, 0, 0, 0, 0}, 0, PropId(71) },
     // [324] id 325  rb91_auto_shotgun  (3600 g)
     ItemDef{ 2400, 3600, 40, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [325] id 326  rebar  (2000 g)
     ItemDef{ 80, 2000, 1000, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(30) },
     // [326] id 327  record_exposure_notice  (15 g)
     ItemDef{ 80, 15, 1000, 1, 0, 65535,
@@ -1357,7 +1357,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(88) },
     // [334] id 335  roks47_flamethrower  (23000 g)
     ItemDef{ 9000, 23000, 45, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [335] id 336  roller_brush  (400 g)
     ItemDef{ 12, 400, 700, 4, 0, 65535,
@@ -1365,11 +1365,11 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(86) },
     // [336] id 337  rpl23_lmg  (7500 g)
     ItemDef{ 8500, 7500, 25, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [337] id 338  rubber_club  (700 g)
     ItemDef{ 90, 700, 550, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(26) },
     // [338] id 339  rubber_door_wedge  (200 g)
     ItemDef{ 32, 200, 650, 4, 0, 65535,
@@ -1389,7 +1389,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 100, PropId(87) },
     // [342] id 343  rusty_rake  (2200 g)
     ItemDef{ 18, 2200, 450, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(30) },
     // [343] id 344  samosbor_alarm_schedule  (20 g)
     ItemDef{ 52, 20, 300, 2, 0, 65535,
@@ -1457,15 +1457,15 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [359] id 360  shmk_disposable  (3000 g)
     ItemDef{ 520, 3000, 80, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(85) },
     // [360] id 361  shock_baton  (1400 g)
     ItemDef{ 360, 1400, 160, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(26) },
     // [361] id 362  shotgun  (3200 g)
     ItemDef{ 950, 3200, 1000, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [362] id 363  siren_energy  (600 g)
     ItemDef{ 14, 600, 1000, 255, 0, 65535,
@@ -1481,7 +1481,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(88) },
     // [365] id 366  sledgehammer  (5000 g)
     ItemDef{ 260, 5000, 1000, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(28) },
     // [366] id 367  sleeping_pills  (120 g)
     ItemDef{ 62, 120, 350, 255, 0, 65535,
@@ -1553,7 +1553,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(76) },
     // [383] id 384  slime_scraper  (600 g)
     ItemDef{ 38, 600, 850, 1, 64, 65535,
-             u8(ItemCategory::Tool), FormRole::Arm,
+             u8(ItemCategory::Tool), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(86) },
     // [384] id 385  slime_sense_node  (150 g)
     ItemDef{ 210, 150, 0, 3, 0, 65535,
@@ -1561,7 +1561,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(76) },
     // [385] id 386  slyoznev_pps41  (3000 g)
     ItemDef{ 1100, 3000, 180, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [386] id 387  smoke_candle_check  (200 g)
     ItemDef{ 34, 200, 450, 6, 0, 65535,
@@ -1625,7 +1625,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(76) },
     // [401] id 402  tanev_svt40  (3850 g)
     ItemDef{ 60000, 3850, 0, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(84) },
     // [402] id 403  tea  (600 g)
     ItemDef{ 3, 600, 1000, 255, 0, 65535,
@@ -1653,7 +1653,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              17, {0, 0, 0, 0, 0, 0}, 0, PropId(75) },
     // [408] id 409  toz_shotgun  (2800 g)
     ItemDef{ 1200, 2800, 1000, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(84) },
     // [409] id 410  track_diagram_scrap  (20 g)
     ItemDef{ 130, 20, 180, 1, 0, 65535,
@@ -1661,11 +1661,11 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [410] id 411  tracked_zhernov  (14000 g)
     ItemDef{ 5400, 14000, 0, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(101) },
     // [411] id 412  tt_pistol  (850 g)
     ItemDef{ 650, 850, 1000, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(23) },
     // [412] id 413  tut_cafe_key  (30 g)
     ItemDef{ 0, 30, 0, 1, 0, 65535,
@@ -1673,7 +1673,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(86) },
     // [413] id 414  unpeople_detector  (700 g)
     ItemDef{ 300, 700, 1000, 1, 60, 65535,
-             u8(ItemCategory::Tool), FormRole::Arm,
+             u8(ItemCategory::Tool), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(78) },
     // [414] id 415  unsigned_order  (15 g)
     ItemDef{ 22, 15, 1000, 1, 0, 65535,
@@ -1685,11 +1685,11 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(73) },
     // [416] id 417  uv_spotlight  (1200 g)
     ItemDef{ 950, 1200, 120, 1, 36, 14,
-             u8(ItemCategory::Tool), FormRole::Arm,
+             u8(ItemCategory::Tool), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(24) },
     // [417] id 418  vacuum  (6000 g)
     ItemDef{ 500, 6000, 1000, 1, 50, 65535,
-             u8(ItemCategory::Tool), FormRole::Arm,
+             u8(ItemCategory::Tool), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(102) },
     // [418] id 419  valve_tag  (20 g)
     ItemDef{ 12, 20, 1000, 1, 0, 65535,
@@ -1753,7 +1753,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(103) },
     // [433] id 434  wrench  (1100 g)
     ItemDef{ 35, 1100, 1000, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(29) },
     // [434] id 435  yeast_bread  (400 g)
     ItemDef{ 8, 400, 1000, 255, 0, 65535,
@@ -1761,7 +1761,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              7, {0, 0, 0, 0, 0, 0}, 0, PropId(71) },
     // [435] id 436  zatychkin_pistol  (750 g)
     ItemDef{ 900, 750, 120, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(23) },
     // [436] id 437  zhek_seal  (200 g)
     ItemDef{ 120, 200, 1000, 1, 0, 65535,
@@ -1801,35 +1801,35 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(36) },
     // [445] id 446  pipe_wrench  (2800 g)
     ItemDef{ 130, 2800, 550, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(29) },
     // [446] id 447  sharpened_file  (320 g)
     ItemDef{ 40, 320, 650, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(25) },
     // [447] id 448  heavy_bolt_cutter  (3900 g)
     ItemDef{ 280, 3900, 320, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(26) },
     // [448] id 449  welding_slag_hammer  (1150 g)
     ItemDef{ 95, 1150, 500, 1, 0, 65535,
-             u8(ItemCategory::Weapon), FormRole::Arm,
+             u8(ItemCategory::Weapon), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(28) },
     // [449] id 450  voltage_tester  (90 g)
     ItemDef{ 65, 90, 700, 1, 120, 65535,
-             u8(ItemCategory::Tool), FormRole::Arm,
+             u8(ItemCategory::Tool), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(86) },
     // [450] id 451  soldering_iron  (420 g)
     ItemDef{ 145, 420, 420, 1, 90, 65535,
-             u8(ItemCategory::Tool), FormRole::Arm,
+             u8(ItemCategory::Tool), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(86) },
     // [451] id 452  pipe_cutter_manual  (1350 g)
     ItemDef{ 190, 1350, 380, 1, 85, 65535,
-             u8(ItemCategory::Tool), FormRole::Arm,
+             u8(ItemCategory::Tool), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(29) },
     // [452] id 453  bunker_hand_lantern  (950 g)
     ItemDef{ 290, 950, 280, 1, 180, 9,
-             u8(ItemCategory::Tool), FormRole::Arm,
+             u8(ItemCategory::Tool), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(24) },
     // [453] id 454  insulated_gloves  (320 g)
     ItemDef{ 78, 320, 520, 2, 0, 65535,

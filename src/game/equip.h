@@ -31,17 +31,17 @@ inline constexpr std::uint8_t slot_bit(EquipSlot s) {
 }
 
 inline constexpr EquipSlot hand_slot(bool right) {
-    return role_slot(FormRole::Arm, right ? 1u : 0u);
+    return role_slot(FormRole::Grasp, right ? 1u : 0u);
 }
 static_assert(equip_slot_valid(hand_slot(false)) && equip_slot_valid(hand_slot(true)),
-              "у формы людей два хвата: сегменты role=arm с гнёздами 0 и 1");
+              "у формы людей два хвата: сегменты role=grasp с гнёздами 0 и 1");
 
 inline constexpr std::uint8_t hand_bit(bool right) { return slot_bit(hand_slot(right)); }
 
-inline constexpr EquipSlot kTorsoSlot = role_slot(FormRole::Torso);
-static_assert(equip_slot_valid(kTorsoSlot), "у формы людей есть сегмент role=torso");
+inline constexpr EquipSlot kTorsoSlot = role_slot(FormRole::Rigid);
+static_assert(equip_slot_valid(kTorsoSlot), "у формы людей есть сегмент role=rigid");
 
-inline constexpr bool hand_accepts(EquipSlot s) { return slot_role(s) == FormRole::Arm; }
+inline constexpr bool hand_accepts(EquipSlot s) { return slot_role(s) == FormRole::Grasp; }
 
 inline FormRole item_equip_role(ItemId id) {
     return item_valid(id) ? item_def(id).equipRole : kNoEquipRole;

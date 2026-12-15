@@ -664,7 +664,7 @@ static void test_gait_swings_limbs() {
     const game::FormDef& fd = game::form_def(game::FormId::Humanoid);
     float legLen = 0.0f;
     for (std::uint16_t i = 0; i < fd.count; ++i)
-        if (game::kFormSegs[fd.first + i].partRole == game::FormRole::Leg)
+        if (game::kFormSegs[fd.first + i].partRole == game::FormRole::Support)
             legLen = 2.0f * game::kFormSegs[fd.first + i].sz;
     const float thetaMax =
         std::asin(0.5f * game::kStepStrideOfHeight / legLen);
@@ -723,8 +723,8 @@ static void test_gait_swings_limbs() {
         int lLeg = -1, rLeg = -1, lArm = -1;
         for (std::uint16_t i = 0; i < fd.count; ++i) {
             const game::FormSegDef& sd = game::kFormSegs[fd.first + i];
-            if (sd.partRole == game::FormRole::Leg) (sd.jy > 0 ? lLeg : rLeg) = i;
-            if (sd.partRole == game::FormRole::Arm && sd.jy > 0) lArm = i;
+            if (sd.partRole == game::FormRole::Support) (sd.jy > 0 ? lLeg : rLeg) = i;
+            if (sd.partRole == game::FormRole::Grasp && sd.jy > 0) lArm = i;
         }
         CHECK(lLeg >= 0 && rLeg >= 0 && lArm >= 0);
         if (lLeg < 0 || rLeg < 0 || lArm < 0) continue;
@@ -777,9 +777,9 @@ static void test_acting_verb_poses() {
     int torsoIdx = -1, headIdx = -1, armL = -1, armR = -1;
     for (std::uint16_t i = 0; i < fd.count; ++i) {
         const game::FormSegDef& sd = game::kFormSegs[fd.first + i];
-        if (sd.partRole == game::FormRole::Torso) torsoIdx = i;
-        if (sd.partRole == game::FormRole::Head) headIdx = i;
-        if (sd.partRole == game::FormRole::Arm) (sd.jy > 0 ? armL : armR) = i;
+        if (sd.partRole == game::FormRole::Rigid) torsoIdx = i;
+        if (sd.partRole == game::FormRole::Sense) headIdx = i;
+        if (sd.partRole == game::FormRole::Grasp) (sd.jy > 0 ? armL : armR) = i;
     }
     CHECK(torsoIdx >= 0 && headIdx >= 0 && armL >= 0 && armR >= 0);
     if (torsoIdx < 0 || headIdx < 0 || armL < 0 || armR < 0) return;
@@ -844,7 +844,7 @@ static void test_acting_verb_poses() {
         //    только её, вторая остаётся в покое.
         {
             game::ActingPoseState oneHand;
-            oneHand.handL = {true, game::kActShoot, 500u};
+            oneHand.hand[0] = {true, game::kActShoot, 500u};
             game::form_action_pose(game::FormId::Humanoid, scale, frame, c,
                                    game::GaitState{}, oneHand, pose);
             check_invariants(pose);

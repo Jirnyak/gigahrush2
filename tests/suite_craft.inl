@@ -520,7 +520,7 @@ static void test_craft_all() {
             if (gun == kInvalidItem && ranged_for_item(id) && !ranged_is_thrown(id))
                 gun = id;
             if (vest == kInvalidItem &&
-                item_def(id).equipRole == FormRole::Torso)
+                item_def(id).equipRole == FormRole::Rigid)
                 vest = id;
         }
         CHECK(knife2 != kInvalidItem);
@@ -568,7 +568,7 @@ static void test_craft_all() {
         CHECK(equipped_hand(bag3, eh, true) == gun);
         CHECK(equipped_hand(bag3, eh, false) == kInvalidItem);
         CHECK(equip_item(bag3, eh, 0));
-        CHECK(equip_cell(eh, role_slot(FormRole::Arm)) == 0);
+        CHECK(equip_cell(eh, role_slot(FormRole::Grasp)) == 0);
         CHECK(equip_cell(eh, hand_slot(true)) == kEquipNone);
     }
 

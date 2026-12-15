@@ -792,7 +792,7 @@ void ai_equip_step(Registry& reg, const NpcPool& pool, LayerId layer,
             const ItemSlot& s = inv.slots[i];
             if (s.item == kInvalidItem || s.count == 0 || !item_valid(s.item)) continue;
             const ItemDef& d = item_def(s.item);
-            if (d.equipRole != FormRole::Torso) continue;
+            if (d.equipRole != FormRole::Rigid) continue;
             int sum = 0;
             for (std::size_t c = 0; c < kItemResistChannels; ++c) sum += d.resist[c];
             if (sum > bestSum) { bestSum = sum; bestArm = i; }
