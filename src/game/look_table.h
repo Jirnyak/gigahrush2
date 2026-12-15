@@ -28,7 +28,7 @@ struct LookRuleDef {
     float ruleWeight;
 };
 
-inline constexpr std::uint16_t kLookRuleCount = 26u;
+inline constexpr std::uint16_t kLookRuleCount = 43u;
 inline constexpr LookRuleDef kLookRules[kLookRuleCount] = {
     {LookKind::Outfit, 0, "m_tank", 1, 0, 255, "", 0.5f},  // майка — у ликвидатора редкость
     {LookKind::Outfit, 0, "m_tank", kLookAnyFaction, 0, 255, "", 4.0f},  // майка
@@ -56,6 +56,23 @@ inline constexpr LookRuleDef kLookRules[kLookRuleCount] = {
     {LookKind::Head, 1, "head", kLookAnyFaction, 0, 255, "f_curls", 0.0f},  // кудри не ложатся на голову без пучка
     {LookKind::Head, 1, "head", kLookAnyFaction, 0, 255, "", 3.0f},
     {LookKind::Head, 1, "head_bun", kLookAnyFaction, 0, 255, "", 1.0f},  // голова с пучком
+    {LookKind::Outfit, 0, "m_work", 3, 16, 255, "", 6.0f},  // лабораторная спецовка учёных
+    {LookKind::Outfit, 0, "m_shirt", 3, 0, 255, "", 3.0f},  // рубашка научного сотрудника
+    {LookKind::Outfit, 1, "f_work", 3, 16, 255, "", 3.0f},  // лабораторный халат
+    {LookKind::Outfit, 0, "m_hazmat", 3, 16, 255, "", 5.0f},  // химзащита Л-1 — полевые учёные и санитары
+    {LookKind::Outfit, 1, "f_med", 3, 16, 255, "", 9.0f},  // белый халат санчасти и НИИ (#10 infirmary)
+    {LookKind::Outfit, 0, "m_shinel", 2, 16, 255, "", 8.0f},  // суконная шинель — балахон культиста
+    {LookKind::Outfit, 0, "m_vatnik", 2, 16, 255, "", 3.0f},  // тёмный ватник послушника
+    {LookKind::Outfit, 1, "f_coat", 2, 16, 255, "", 8.0f},  // длинное драповое пальто культистки
+    {LookKind::Outfit, 0, "m_wild", 4, 0, 255, "", 6.0f},  // обноски дикого
+    {LookKind::Outfit, 0, "m_vatnik", 4, 16, 255, "", 5.0f},  // драный ватник дикого
+    {LookKind::Outfit, 1, "f_wild", 4, 0, 255, "", 6.0f},  // обноски дикой
+    {LookKind::Outfit, 1, "f_coat", 4, 16, 255, "", 4.0f},  // старое пальто дикой
+    {LookKind::Outfit, 0, "m_vatnik", 5, 16, 255, "", 4.0f},  // ватник — свои
+    {LookKind::Outfit, 0, "m_shinel", 5, 16, 255, "", 3.0f},  // шинель — свои
+    {LookKind::Outfit, 0, "m_hazmat", 5, 16, 255, "", 2.0f},  // Л-1 химзащита — свои
+    {LookKind::Outfit, 1, "f_coat", 5, 16, 255, "", 4.0f},  // драповое пальто — свои
+    {LookKind::Outfit, 1, "f_med", 5, 16, 255, "", 3.0f},  // медхалат — свои
 };
 
 } // namespace giga::game

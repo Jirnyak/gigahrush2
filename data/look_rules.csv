@@ -25,3 +25,20 @@ hair,resident_f,f_platok,,16,45,,0.7,косынка — взрослым реж�
 head,resident_f,head,,0,255,f_curls,0,кудри не ложатся на голову без пучка
 head,resident_f,head,,0,255,,3,
 head,resident_f,head_bun,,0,255,,1,голова с пучком
+outfit,resident_m,m_work,Scientists,16,255,,6,лабораторная спецовка учёных
+outfit,resident_m,m_shirt,Scientists,0,255,,3,рубашка научного сотрудника
+outfit,resident_f,f_work,Scientists,16,255,,3,лабораторный халат
+outfit,resident_m,m_hazmat,Scientists,16,255,,5,химзащита Л-1 — полевые учёные и санитары
+outfit,resident_f,f_med,Scientists,16,255,,9,белый халат санчасти и НИИ (#10 infirmary)
+outfit,resident_m,m_shinel,Cultists,16,255,,8,суконная шинель — балахон культиста
+outfit,resident_m,m_vatnik,Cultists,16,255,,3,тёмный ватник послушника
+outfit,resident_f,f_coat,Cultists,16,255,,8,длинное драповое пальто культистки
+outfit,resident_m,m_wild,Wild,0,255,,6,обноски дикого
+outfit,resident_m,m_vatnik,Wild,16,255,,5,драный ватник дикого
+outfit,resident_f,f_wild,Wild,0,255,,6,обноски дикой
+outfit,resident_f,f_coat,Wild,16,255,,4,старое пальто дикой
+outfit,resident_m,m_vatnik,Own,16,255,,4,ватник — свои
+outfit,resident_m,m_shinel,Own,16,255,,3,шинель — свои
+outfit,resident_m,m_hazmat,Own,16,255,,2,Л-1 химзащита — свои
+outfit,resident_f,f_coat,Own,16,255,,4,драповое пальто — свои
+outfit,resident_f,f_med,Own,16,255,,3,медхалат — свои
