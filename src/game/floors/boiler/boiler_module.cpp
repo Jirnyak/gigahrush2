@@ -109,8 +109,10 @@ Entity bo_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
                              PropId pid, float depthM, float heightShiftM) {
     const MacroGrid& grid = world.grid();
     if (bo_cell_empty(grid, bo_ci(wx, wy, wz))) return entt::null;
+    if (heightShiftM > 0.0f && bo_cell_empty(grid, bo_ci(wx, wy, wz + 1)))
+        return entt::null;
     const SurfaceFace sf = surface_face_at(grid, wx, wy, wz, wallFace);
-    if (sf.columns < 24) return entt::null;
+    if (sf.columns < 40) return entt::null;
     const int ax = anchor_face_axis(wallFace);
     const int dir = anchor_face_dir(wallFace);
     const int rx = wrap_macro(wx + (ax == 0 ? dir : 0));
@@ -164,33 +166,33 @@ bool bo_try_hang_light(Registry& reg, const World& world, LayerId layer,
     return true;
 }
 
-bool bo_try_stand_prop(Registry& reg, const World& world, LayerId layer,
-                       std::vector<std::uint64_t>& occupied,
-                       int floorX, int floorY, int floorZ,
-                       std::uint8_t floorFace, std::uint8_t backFace,
-                       PropId pid, InteractId iid, LightId lid) {
+Entity bo_try_stand_prop(Registry& reg, const World& world, LayerId layer,
+                         std::vector<std::uint64_t>& occupied,
+                         int floorX, int floorY, int floorZ,
+                         std::uint8_t floorFace, std::uint8_t backFace,
+                         PropId pid, InteractId iid, LightId lid) {
     const int ax = anchor_face_axis(floorFace);
     const int dir = anchor_face_dir(floorFace);
     const int airX = wrap_macro(floorX + (ax == 0 ? dir : 0));
     const int airY = wrap_macro(floorY + (ax == 1 ? dir : 0));
     const int airZ = wrap_macro(floorZ + (ax == 2 ? dir : 0));
     const std::uint32_t ci = bo_ci(airX, airY, airZ);
-    if (bo_bit_get(occupied, ci)) return false;
+    if (bo_bit_get(occupied, ci)) return entt::null;
     const MacroGrid& grid = world.grid();
-    if (!bo_cell_empty(grid, ci)) return false;
-    if (bo_cell_empty(grid, bo_ci(floorX, floorY, floorZ))) return false;
+    if (!bo_cell_empty(grid, ci)) return entt::null;
+    if (bo_cell_empty(grid, bo_ci(floorX, floorY, floorZ))) return entt::null;
     const SurfaceFace sff =
         surface_face_at(grid, floorX, floorY, floorZ, floorFace);
-    if (sff.columns < 48 || sff.layer != kSubDim - 1) return false;
-    if (!bo_headroom_clear(grid, airX, airY, airZ)) return false;
-    if (bo_cell_near_doorway(grid, airX, airY, airZ)) return false;
+    if (sff.columns < 48 || sff.layer != kSubDim - 1) return entt::null;
+    if (!bo_headroom_clear(grid, airX, airY, airZ)) return entt::null;
+    if (bo_cell_near_doorway(grid, airX, airY, airZ)) return entt::null;
     const Entity e = place_prop_standing(reg, world, layer, floorX, floorY,
                                          floorZ, floorFace, backFace, pid);
-    if (e == entt::null) return false;
+    if (e == entt::null) return entt::null;
     if (iid != kNoInteract) attach_prop_interact(reg, e, iid);
     if (lid != kNoLight) attach_prop_light(reg, e, lid);
     bo_bit_set(occupied, ci);
-    return true;
+    return e;
 }
 
 struct BoWallFixtureSpec {
@@ -328,7 +330,7 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 if (bo_try_stand_prop(reg, world, layer, occupied,
                                       sp.cx, sp.cy, sp.cz, sp.floorFace,
                                       sp.backFace, fs.prop, fs.interact,
-                                      kNoLight)) {
+                                      kNoLight) != entt::null) {
                     std::swap(spots[used], spots[si]);
                     ++used;
                     ++placed;
@@ -357,7 +359,7 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             }
             if (bo_try_stand_prop(reg, world, layer, occupied, sp.cx,
                                   sp.cy, sp.cz, sp.floorFace, sp.backFace, pid,
-                                  iid, lid)) {
+                                  iid, lid) != entt::null) {
                 ++used;
                 ++placed;
             }
@@ -367,9 +369,17 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             const StandSpot& sp = spots[used];
             const PropId cratePid =
                 (rh & 2u) == 0u ? PropId::SupplyCrate : PropId::WoodBox;
-            if (bo_try_stand_prop(reg, world, layer, occupied, sp.cx,
-                                  sp.cy, sp.cz, sp.floorFace, sp.backFace,
-                                  cratePid, kNoInteract, kNoLight)) {
+            const Entity ce = bo_try_stand_prop(
+                reg, world, layer, occupied, sp.cx, sp.cy, sp.cz, sp.floorFace,
+                sp.backFace, cratePid, kNoInteract, kNoLight);
+            if (ce != entt::null) {
+                const auto ck = herm
+                    ? ((rh & 4u) != 0u ? container_row("shelter_reserve")
+                                       : container_row("boiler_box"))
+                    : (decl[kVerbStore] >= 18
+                           ? container_row("workshop_cabinet")
+                           : container_row("boiler_box"));
+                (void)attach_crate(reg, ce, ck, ctx.number, rh ^ 0xB00101u);
                 ++used;
                 ++placed;
             }
@@ -381,7 +391,7 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                   sp.cy, sp.cz, sp.floorFace, sp.backFace,
                                   PropId::DrinkingFountain,
                                   interact_row("drinking_fountain"),
-                                  kNoLight)) {
+                                  kNoLight) != entt::null) {
                 ++used;
                 ++placed;
             }
@@ -399,9 +409,22 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 case 5u: clPid = PropId::SupplyCrate; break;
                 default: clPid = PropId::WoodBox; break;
             }
-            if (bo_try_stand_prop(reg, world, layer, occupied, sp.cx,
-                                  sp.cy, sp.cz, sp.floorFace, sp.backFace,
-                                  clPid, kNoInteract, kNoLight)) {
+            const Entity ce = bo_try_stand_prop(
+                reg, world, layer, occupied, sp.cx, sp.cy, sp.cz, sp.floorFace,
+                sp.backFace, clPid, kNoInteract, kNoLight);
+            if (ce != entt::null) {
+                if (clPid == PropId::SupplyCrate || clPid == PropId::WoodBox) {
+                    const auto ck = decl[kVerbEat] > 0
+                        ? container_row("kitchen_cupboard")
+                        : (decl[kVerbSleep] > 0
+                               ? container_row("tenant_pantry")
+                               : (decl[kVerbToilet] > 0
+                                      ? container_row("plumber_closet")
+                                      : (clPid == PropId::SupplyCrate
+                                             ? container_row("boiler_box")
+                                             : container_row("room_stash"))));
+                    (void)attach_crate(reg, ce, ck, ctx.number, rh ^ 0xB00202u);
+                }
                 ++used;
                 ++placed;
             }
@@ -420,9 +443,14 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             if (!bo_bit_get(occupied, wci) &&
                 !bo_cell_near_doorway(grid, ax, ay, az)) {
                 const BoWallFixtureSpec& wf = kBoWallFixtures[(rh >> 6) % 5u];
-                if (bo_place_wall_fixture(reg, world, layer, wx, wy, az,
-                                          sp.backFace, wf.pid, wf.depthM,
-                                          wf.heightShiftM) != entt::null) {
+                const Entity we = bo_place_wall_fixture(
+                    reg, world, layer, wx, wy, az, sp.backFace, wf.pid,
+                    wf.depthM, wf.heightShiftM);
+                if (we != entt::null) {
+                    if (wf.pid == PropId::MedicineCabinet) {
+                        (void)attach_crate(reg, we, container_row("med_cabinet"),
+                                           ctx.number, rh ^ 0xB00303u);
+                    }
                     bo_bit_set(occupied, wci);
                     ++placed;
                 }
@@ -489,17 +517,24 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                   altTower ? PropId::Workbench : PropId::Terminal,
                                   altTower ? interact_row("workbench")
                                            : interact_row("terminal"),
-                                  altTower ? kNoLight : light_row("terminal")))
+                                  altTower ? kNoLight : light_row("terminal")) !=
+                entt::null)
                 ++placed;
-            if (bo_try_stand_prop(reg, world, layer, occupied,
-                                  cx - kBoTowerHalf - 1, cy + 2, 2, upFace,
-                                  anchor_face_pack(0, -1),
-                                  altTower ? PropId::SupplyCrate
-                                           : PropId::DrinkingFountain,
-                                  altTower ? kNoInteract
-                                           : interact_row("drinking_fountain"),
-                                  kNoLight))
+            const Entity te = bo_try_stand_prop(
+                reg, world, layer, occupied, cx - kBoTowerHalf - 1, cy + 2, 2,
+                upFace, anchor_face_pack(0, -1),
+                altTower ? PropId::SupplyCrate : PropId::DrinkingFountain,
+                altTower ? kNoInteract : interact_row("drinking_fountain"),
+                kNoLight);
+            if (te != entt::null) {
+                if (altTower) {
+                    (void)attach_crate(
+                        reg, te, container_row("boiler_box"), ctx.number,
+                        spatial_hash(cx - kBoTowerHalf - 1, cy + 2, 2,
+                                     salt ^ 0xB00404u));
+                }
                 ++placed;
+            }
 
             static constexpr int kShaftBeltZ[3] = {9, 21, 32};
             for (int bi = 0; bi < 3; ++bi) {
@@ -756,11 +791,24 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                      PropId::WoodBox, kNoInteract, kNoLight},
                 };
                 for (const BoilerCluster& cl : clusters) {
-                    if (bo_try_stand_prop(reg, world, layer, occupied,
-                                          ox + cl.du, oy + cl.dv, cl.fz,
-                                          upFace, cl.backFace, cl.pid, cl.iid,
-                                          cl.lid))
+                    const Entity ce = bo_try_stand_prop(
+                        reg, world, layer, occupied, ox + cl.du, oy + cl.dv,
+                        cl.fz, upFace, cl.backFace, cl.pid, cl.iid, cl.lid);
+                    if (ce != entt::null) {
+                        if (cl.pid == PropId::SupplyCrate ||
+                            cl.pid == PropId::WoodBox) {
+                            const auto ck = cl.fz > 2
+                                ? (cl.pid == PropId::SupplyCrate
+                                       ? container_row("workshop_cabinet")
+                                       : container_row("technical_closet"))
+                                : container_row("boiler_box");
+                            (void)attach_crate(
+                                reg, ce, ck, ctx.number,
+                                spatial_hash(ox + cl.du, oy + cl.dv, cl.fz,
+                                             salt ^ 0xB00505u));
+                        }
                         ++placed;
+                    }
                 }
             } else {
                 static constexpr int kLeftLandZ[6] = {6, 10, 14, 18, 22, 26};
@@ -895,11 +943,22 @@ std::uint32_t bo_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                      interact_row("workbench"), kNoLight},
                 };
                 for (const ExchProp& ep : exchProps) {
-                    if (bo_try_stand_prop(reg, world, layer, occupied,
-                                          ox + ep.du, oy + ep.dv,
-                                          ep.fz, upFace, ep.backFace, ep.pid,
-                                          ep.iid, ep.lid))
+                    const Entity ee = bo_try_stand_prop(
+                        reg, world, layer, occupied, ox + ep.du, oy + ep.dv,
+                        ep.fz, upFace, ep.backFace, ep.pid, ep.iid, ep.lid);
+                    if (ee != entt::null) {
+                        if (ep.pid == PropId::SupplyCrate) {
+                            const auto ck = ep.fz > 2
+                                ? container_row("shelter_reserve")
+                                : (ep.dv < 15 ? container_row("boiler_box")
+                                              : container_row("plumber_closet"));
+                            (void)attach_crate(
+                                reg, ee, ck, ctx.number,
+                                spatial_hash(ox + ep.du, oy + ep.dv, ep.fz,
+                                             salt ^ 0xB00606u));
+                        }
                         ++placed;
+                    }
                 }
             }
         }

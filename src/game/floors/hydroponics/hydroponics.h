@@ -24,7 +24,7 @@ inline constexpr FloorSpec kHydroponicsRules{
     FloorKind::Hydroponics, "Hydroponics", 84, {3, 2, 1, 4, 1}, 0.28f, 18, 64
 };
 
-inline constexpr std::uint32_t kHydroponicsGenVersion = 1;
+inline constexpr std::uint32_t kHydroponicsGenVersion = 3;
 
 void hydroponics_declare_rules(World& world, int number, const FloorSpec& spec,
                                std::uint32_t seed);
