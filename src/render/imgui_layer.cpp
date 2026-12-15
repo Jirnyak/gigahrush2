@@ -56,6 +56,10 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
         st.ChildBorderSize = crt::kChildBorder;
         st.FrameBorderSize = crt::kFrameBorder;
         st.PopupBorderSize = crt::kPopupBorder;
+        st.TabBorderSize = crt::kFrameBorder;
+        st.TabBarBorderSize = crt::kFrameBorder;
+        st.SeparatorTextBorderSize = crt::kFrameBorder;
+        st.WindowMenuButtonPosition = ImGuiDir_None;
         st.WindowPadding = ImVec2(10.0f, 8.0f);
         st.FramePadding = ImVec2(8.0f, 4.0f);
         st.ItemSpacing = ImVec2(8.0f, 4.0f);
@@ -97,7 +101,7 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
         c[ImGuiCol_ResizeGripActive] = crt::kAmber;
         c[ImGuiCol_Tab] = crt::kPanel;
         c[ImGuiCol_TabHovered] = crt::kEdge;
-        c[ImGuiCol_TabActive] = crt::kEdge;
+        c[ImGuiCol_TabActive] = crt::kControlActive;
         c[ImGuiCol_TabUnfocused] = crt::kBg;
         c[ImGuiCol_TabUnfocusedActive] = crt::kPanel;
         c[ImGuiCol_PlotLines] = crt::kPhosphor;
@@ -131,7 +135,7 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
             0x2100, 0x214F,
             0x2190, 0x2194,
             0x2212, 0x2212,
-            0x2500, 0x257F,
+            0x2500, 0x25FF,
             0
         };
         builder.AddRanges(kExtraRanges);
@@ -220,15 +224,12 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
             "/usr/share/fonts/liberation/LiberationMono-Regular.ttf",
         };
         if (!fontLoaded) {
-            ImFontConfig cfg = make_crt_font_cfg();
             for (const char* path : candidates) {
                 std::error_code ec;
-                if (std::filesystem::exists(path, ec)) {
-                    if (io.Fonts->AddFontFromFileTTF(path, 15.0f, &cfg,
-                                                     g_glyphRanges.data())) {
-                        fontLoaded = true;
-                        break;
-                    }
+                if (std::filesystem::exists(path, ec) &&
+                    try_load_font_utf8(path)) {
+                    fontLoaded = true;
+                    break;
                 }
             }
         }

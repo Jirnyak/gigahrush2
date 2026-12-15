@@ -16,6 +16,7 @@ layout(push_constant) uniform PostPush {
 } pc;
 
 const vec3 kCrtPhosphor = vec3(0.349, 0.949, 0.400);
+const vec3 kRec709 = vec3(0.2126, 0.7152, 0.0722);
 
 float sanitize_param(float v, float lo, float hi) {
     return (isnan(v) || isinf(v)) ? 0.0 : clamp(v, lo, hi);
@@ -28,11 +29,43 @@ vec3 sanitize_color(vec3 c) {
     return clamp(mix(c, vec3(0.0), bad), vec3(0.0), vec3(64.0));
 }
 
+float ign_grain(vec2 p) {
+    return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+}
+
+float filmic_scurve(float v) {
+    float t = v * (v + 0.026) / (v + 0.040) * 1.12;
+    return t / (1.0 + max(t - 0.72, 0.0) * 0.42);
+}
+
+vec3 filmic_grade(vec3 disp) {
+    vec3 lin = disp * disp;
+    float lum = dot(lin, kRec709);
+    float scale = (lum > 1e-6) ? (filmic_scurve(lum) / lum) : 0.0;
+    vec3 perCh = vec3(filmic_scurve(lin.r), filmic_scurve(lin.g), filmic_scurve(lin.b));
+    vec3 graded = mix(perCh, lin * scale, 0.75);
+
+    float shW = clamp(1.0 - lum * 8.333333, 0.0, 1.0);
+    float hiW = clamp((lum - 0.25) * 1.538462, 0.0, 1.0);
+    vec3 tint = vec3(1.0 - 0.035 * shW + 0.035 * hiW,
+                     1.0 - 0.005 * shW + 0.010 * hiW,
+                     1.0 + 0.045 * shW - 0.025 * hiW);
+    graded *= tint;
+
+    float gLum = dot(graded, kRec709);
+    float sat = 1.05 - 0.18 * clamp((gLum - 0.60) * 2.0, 0.0, 1.0);
+    graded = max(vec3(gLum) + (graded - vec3(gLum)) * sat, vec3(0.0));
+    return sqrt(graded);
+}
+
+vec3 soft_shoulder(vec3 c) {
+    return c / (1.0 + max(c - vec3(0.94), vec3(0.0)) * 0.85);
+}
+
 void main() {
     vec2 uv = vUv;
     bool crtOn = (pc.params0.z > 0.5);
 
-    // 1. CRT Tube Curvature (gentle normalized barrel warp, soft corner feather)
     vec2 cc = uv * 2.0 - 1.0;
     float edgeMask = 1.0;
     if (crtOn) {
@@ -46,15 +79,11 @@ void main() {
         uv = clamp(uv, vec2(0.001), vec2(0.999));
     }
 
-    // 2. Radial Chromatic Aberration
     vec3 color;
     float caStrength = sanitize_param(pc.params0.w, 0.0, 0.25);
     if (crtOn && caStrength > 0.0) {
-        vec2 uvCenter = vec2(0.5);
-        vec2 toCenter = uv - uvCenter;
-        float caDist = dot(toCenter, toCenter);
-        float caOffset = caStrength * caDist;
-
+        vec2 toCenter = uv - vec2(0.5);
+        float caOffset = caStrength * dot(toCenter, toCenter);
         vec2 uvR = clamp(uv + toCenter * caOffset, vec2(0.001), vec2(0.999));
         vec2 uvB = clamp(uv - toCenter * caOffset, vec2(0.001), vec2(0.999));
         color.r = texture(sSceneColor, uvR).r;
@@ -65,64 +94,44 @@ void main() {
     }
     color = sanitize_color(color);
 
-    // 3. High-Energy Phosphor Bloom / Halation on Lamps & Hot Highlights
-    vec3 bloom = vec3(0.0);
-    if (crtOn) {
-        vec2 invRes = pc.resolution.zw;
-        if (isnan(invRes.x) || isinf(invRes.x) || isnan(invRes.y) || isinf(invRes.y) ||
-            invRes.x <= 0.0 || invRes.y <= 0.0) {
-            invRes = vec2(1.0 / 1920.0, 1.0 / 1080.0);
-        }
+    vec3 col = filmic_grade(color);
+    float lum = dot(col, kRec709);
 
-        vec2 bOffsets[8] = vec2[](
-            vec2(-2.5, -2.5), vec2(2.5, -2.5), vec2(-2.5, 2.5), vec2(2.5, 2.5),
-            vec2(-5.5, 0.0),  vec2(5.5, 0.0),  vec2(0.0, -5.5), vec2(0.0, 5.5)
-        );
-        float bWeights[8] = float[](
-            0.10, 0.10, 0.10, 0.10,
-            0.15, 0.15, 0.15, 0.15
-        );
-
-        for (int i = 0; i < 8; ++i) {
-            vec2 tapUv = clamp(uv + bOffsets[i] * invRes, vec2(0.001), vec2(0.999));
-            vec3 s = sanitize_color(texture(sSceneColor, tapUv).rgb);
-            float sLum = dot(s, vec3(0.2126, 0.7152, 0.0722));
-            float sBright = max(sLum - 0.38, 0.0) * 1.6;
-            bloom += s * sBright * bWeights[i];
-        }
-    }
-
-    vec3 col = sanitize_color(color + bloom * 0.34);
-
-    // 5. Soviet CRT Phosphor Response & Scanlines
-    float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    float r2 = dot(cc, cc) * 0.5;
+    float vigLumGuard = mix(0.55, 1.0, smoothstep(0.01, 0.18, lum));
 
     if (crtOn) {
-        // Dynamic Scanlines: crisp, subtle scanlines without crushing dark shadows
         float scanParam = sanitize_param(pc.params1.y, 0.0, 1.0);
         float scanShadowGuard = mix(0.45, 1.0, smoothstep(0.0, 0.12, lum));
         float scanlineDepth = scanParam * clamp(1.0 - lum * 0.80, 0.03, 0.14) * scanShadowGuard;
         float scan = 1.0 - scanlineDepth * (0.5 + 0.5 * sin(gl_FragCoord.y * 3.14159265));
         col *= scan;
 
-        // Subpixel RGB Phosphor Triad Mask
         float triadX = mod(gl_FragCoord.x, 3.0);
-        vec3 triadMask = (triadX < 1.0) ? vec3(1.008, 0.996, 0.996) : ((triadX < 2.0) ? vec3(0.996, 1.008, 0.996) : vec3(0.996, 0.996, 1.008));
+        vec3 triadMask = (triadX < 1.0) ? vec3(1.008, 0.996, 0.996)
+                       : ((triadX < 2.0) ? vec3(0.996, 1.008, 0.996) : vec3(0.996, 0.996, 1.008));
         col *= triadMask;
 
-        // Smooth Elliptical Tube Vignette (frames edges gently, never clips to black)
         float vigStrength = clamp(sanitize_param(pc.params1.z, 0.0, 1.0) * 0.70, 0.0, 0.45);
-        float vigLumGuard = mix(0.55, 1.0, smoothstep(0.01, 0.18, lum));
-        float r2 = dot(cc, cc) * 0.5;
         float vig = 1.0 - vigStrength * vigLumGuard * smoothstep(0.25, 1.18, r2);
         col *= vig * edgeMask;
 
-        // Luminance-Modulated Phosphor Green Wash (preserves pitch black in shadows)
         float washLum = clamp(lum, 0.0, 1.0);
         float washFactor = (washLum > 1e-6) ? pow(washLum, 0.72) : 0.0;
         float washParam = sanitize_param(pc.params1.w, 0.0, 1.0);
         col += kCrtPhosphor * (washParam * washFactor * 0.5) * edgeMask;
+    } else {
+        float optVig = 1.0 - 0.14 * vigLumGuard * smoothstep(0.32, 1.25, r2);
+        col *= optVig;
     }
 
-    outColor = vec4(clamp(sanitize_color(col), 0.0, 1.0), 1.0);
+    // 24 fps quantized triangular film grain; vanishes in deep shadows and peak highlights
+    float framePhase = mod(floor(sanitize_param(pc.params0.x, 0.0, 1e6) * 24.0), 4096.0);
+    float n1 = ign_grain(gl_FragCoord.xy + vec2(framePhase * 17.0, framePhase * 31.0));
+    float n2 = ign_grain(gl_FragCoord.xy + vec2(framePhase * 43.0 + 7.13, framePhase * 19.0 + 13.7));
+    float grainWeight = 4.0 * clamp(lum, 0.0, 1.0) * (1.0 - clamp(lum, 0.0, 1.0));
+    float grainAmp = crtOn ? 0.014 : 0.009;
+    col = max(col + vec3((n1 - n2) * grainAmp * grainWeight) * edgeMask, vec3(0.0));
+
+    outColor = vec4(clamp(soft_shoulder(sanitize_color(col)), 0.0, 1.0), 1.0);
 }

@@ -104,17 +104,26 @@ vec3 look_palette(uint slot, uint seed, uint faction, float age) {
 
 // Перекраска слоя (recolour генератора, дисплейное пространство):
 //     rgb = pal[slot] * luma(атлас) / luma(def[слой][слот]); слот 0 — как есть.
-vec3 look_albedo(uint layer) {
+vec3 look_albedo(uint layer, out uint outSlot) {
     vec4 t = texture(uBodyAtlas, vec3(vUv, float(layer - 1u)));
     uint slot = uint(t.a * 255.0 + 0.5) / 16u;
+    outSlot = slot;
     if (slot == 0u || slot > 8u) return t.rgb;
     const vec3 kLuma = vec3(0.299, 0.587, 0.114);
+    float defLuma = dot(kAtlasDef[layer * 9u + slot], kLuma);
+    if (defLuma < 0.02) return t.rgb;
     vec3 pal = look_palette(slot, vSeed, (vLook >> 16) & 0xFFu,
                             float(vLook >> 24));
-    float ratio = dot(t.rgb, kLuma) /
-                  max(dot(kAtlasDef[layer * 9u + slot], kLuma), 1e-3);
-    return clamp(pal * ratio, 0.0, 1.0);
+    float ratio = clamp(dot(t.rgb, kLuma) / defLuma, 0.0, 2.25);
+    vec3 recolored = pal * ratio;
+    float peak = max(recolored.r, max(recolored.g, recolored.b));
+    if (peak > 1.0)
+        recolored = mix(recolored / peak, min(recolored, vec3(1.0)), 0.35);
+    return clamp(recolored, 0.0, 1.0);
 }
+
+const float kSlotRough[9] = float[9](0.50, 0.62, 0.72, 0.85, 0.87, 0.46, 0.28, 0.14, 0.54);
+const float kSlotMetal[9] = float[9](0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.65, 0.00, 0.15);
 
 const uint kSkipMeshMat = 1u << 6u;
 const uint kSkipMeshLit = 1u << 7u;
@@ -135,15 +144,37 @@ void main() {
     vec3 n_shading = safe_normalize(quat_rotate(vRot, look.n), vec3(0.0, 0.0, 1.0));
     vec3 albedo = look.albedo;
     uint lookLayer = vLook & 0xFFFFu;
-    if (lookLayer != 0u && lookLayer <= kAtlasLayers)
-        albedo = safe_pow3(look_albedo(lookLayer), kGamma);
+    uint lookSlot = 0u;
+    bool hasAtlas = (lookLayer != 0u && lookLayer <= kAtlasLayers);
+    if (hasAtlas)
+        albedo = safe_pow3(look_albedo(lookLayer, lookSlot), kGamma);
+
+    float roughness = look.roughness;
+    float metalness = smoothstep(0.38, 0.22, roughness) * 0.40;
+    if (hasAtlas) {
+        if (lookSlot >= 1u && lookSlot <= 8u) {
+            roughness = kSlotRough[lookSlot];
+            metalness = kSlotMetal[lookSlot];
+        } else {
+            float albL = clamp(dot(albedo, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
+            roughness = clamp(look.roughness * mix(1.15, 0.85, sqrt(albL)), 0.14, 0.96);
+            metalness = smoothstep(0.40, 0.24, roughness) * 0.45;
+        }
+    }
 
     vec3 toCam = pc.camPos.xyz - vWorldPos;
     float d = length(toCam);
     vec3 V = toCam / max(d, 1e-4);
 
+    float ndotv = clamp(dot(n_shading, V), 0.0, 1.0);
+    float oneMinusV = 1.0 - ndotv;
+    float rimPow = oneMinusV * oneMinusV * oneMinusV;
+    float fresnel5 = rimPow * oneMinusV * oneMinusV;
+
     float specPow, specIntensity;
-    spec_terms(look.roughness, specPow, specIntensity);
+    spec_terms(roughness, specPow, specIntensity);
+    float fresnelSpec = 1.0 + fresnel5 * mix(1.4, 0.25, roughness);
+    vec3 specTint = mix(vec3(1.0), albedo * 1.45 + vec3(0.10), metalness);
 
     vec3 directDiffuse = vec3(0.0), directSpec = vec3(0.0);
     if ((skip & kSkipMeshLit) == 0u)
@@ -156,7 +187,17 @@ void main() {
     float ao = kAoFloor + (1.0 - kAoFloor) * vAo;
     float aoDirect = mix(1.0, ao, pc.torus.y);
 
-    vec3 lit = albedo * (amb * ao + directDiffuse * aoDirect) + directSpec * aoDirect;
+    vec3 lit = albedo * (amb * ao + directDiffuse * aoDirect)
+             + directSpec * specTint * (aoDirect * fresnelSpec);
+
+    if ((skip & kSkipMeshLit) == 0u) {
+        vec3 envEnergy = amb * ao + directDiffuse * (0.45 * aoDirect);
+        float rimStrength = mix(0.26, 0.10, roughness);
+        vec3 rimColor = mix(albedo + vec3(0.12), vec3(1.0), 0.35 + 0.35 * metalness);
+        lit += envEnergy * rimColor * (rimPow * rimStrength);
+        if (hasAtlas && lookSlot == 1u)
+            lit += directDiffuse * (vec3(0.14, 0.045, 0.025) * aoDirect * (0.35 + 0.65 * oneMinusV));
+    }
 
     float timeSec = pc.torus.w;
     float samosborPulse = clamp(pc.torus.z, 0.0, 1.0);
