@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "game/prop_form_table.h"
 #include "render/material_textures.h"
 #include "render/prop_mesh.h"
 #include "render/vk_buffer.h"
@@ -28,16 +29,17 @@ constexpr int range_set(int range) { return range / kMeshCount; }
 
 inline constexpr std::uint32_t kActorContract = 4096;
 inline constexpr std::uint32_t kFrozenCorpseCeiling = 7168;
-inline constexpr std::uint32_t kPartsPerBody = 7;            // гуманоид, prop_forms.csv
-inline constexpr std::uint32_t kMaxBodies = std::bit_ceil(
-    (kActorContract + kFrozenCorpseCeiling) * kPartsPerBody); // = 131072
-inline constexpr std::uint32_t kPropReserve =
-    kMaxBodies - (kActorContract + kFrozenCorpseCeiling) * kPartsPerBody;
-static_assert(kMaxBodies == (1u << 17) && kPropReserve == 52224,
-              "кап инстансов = степень двойки над (контракт акторов + потолок "
-              "трупов) × части на тело, остаток — запас на пропы. Разошлось — "
-              "правили одно число из трёх, и проза вывода выше стала ложью "
-              "(CANON S11)");
+inline constexpr std::uint32_t kPartsPerBody = game::kMaxFormSegs;
+inline constexpr std::uint32_t kThingsPerBody = game::kMaxFormSockets; // вещи гнёзд — только у живого
+inline constexpr std::uint32_t kBodyInstances =
+    kActorContract * (kPartsPerBody + kThingsPerBody) + kFrozenCorpseCeiling * kPartsPerBody;
+inline constexpr std::uint32_t kMaxBodies = std::bit_ceil(kBodyInstances); // = 131072
+inline constexpr std::uint32_t kPropReserve = kMaxBodies - kBodyInstances;
+static_assert(kMaxBodies == (1u << 17) && kPropReserve == 44032,
+              "кап инстансов = степень двойки над контрактом акторов × (части + "
+              "вещи гнёзд) + потолком трупов × части, остаток — запас на пропы. "
+              "Разошлось — правили одно число из трёх, и проза вывода выше стала "
+              "ложью (CANON S11)");
 
 constexpr uint32_t mesh_set_cap(MeshSet set) {
     return set == MeshSet::Static ? kRootPropInstances : kMaxBodies;

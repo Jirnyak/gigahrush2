@@ -346,15 +346,12 @@ static void test_player_is_a_record() {
     CHECK(pool.is_player(shortId));
     CHECK(reg.all_of<CameraTag>(shortP));
     CHECK(reg.all_of<Controller>(shortP));
-    float shortEye = reg.get<CameraTag>(shortP).eyeOffset.z;
 
-    // Switch bodies: fold the short one back, embody the tall one as player. The
-    // camera eye height must jump to the taller stature (the body-swap rule).
+    // Switch bodies: fold the short one back, embody the tall one as player.
     fold_back(reg, pool, NpcRef{shortId, pool.generation(shortId)}, shortP);
     CHECK(!pool.is_player(shortId));
     Entity tallP = embody_as_player(reg, pool, tallId, 0);
-    float tallEye = reg.get<CameraTag>(tallP).eyeOffset.z;
-    CHECK(tallEye > shortEye);
+    CHECK(reg.all_of<CameraTag>(tallP));
 
     // The player record dies exactly like any NPC — no privileged path.
     pool.kill(tallId);
@@ -2881,8 +2878,7 @@ static void test_player_shoots() {
             p.height_mm(id) = static_cast<std::uint16_t>(mm);
             Entity who = embody_as_player(r, p, id, layer);
             const Transform& wt = r.get<Transform>(who);
-            const CameraTag& wc = r.get<CameraTag>(who);
-            const vec3 eye = wt.pos + wc.eyeOffset;
+            const vec3 eye = wt.pos + vec3{0.0f, 0.0f, body_eye_height(static_cast<std::uint16_t>(mm))};
             spawn_projectile_dir(r, layer, eye, vec3{0.0f, 0.0f, -1.0f}, 20,
                                  315.0f, who, kActShoot);
             int born = 0;

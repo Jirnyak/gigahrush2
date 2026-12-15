@@ -187,8 +187,11 @@ struct FormDef {
         # ДАННЫХ, а не назначен, и растёт вместе с CSV.
         fh.write("// Длина самой большой формы — предел буфера сборщика "
                  "(выведен из таблицы).\n"
-                 "inline constexpr std::uint16_t kMaxFormSegs = %du;\n\n"
+                 "inline constexpr std::uint16_t kMaxFormSegs = %du;\n"
                  % max(len(s2) for _, s2 in forms))
+        fh.write("inline constexpr std::uint16_t kMaxFormSockets = %du;\n\n"
+                 % max(sum(1 for r in s2 if r["socket"].strip())
+                       for _, s2 in forms))
 
         fh.write("// Ordinals — GENERATED, CSV order.\nenum class FormId : "
                  "std::uint16_t {\n")

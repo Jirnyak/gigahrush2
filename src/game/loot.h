@@ -40,6 +40,7 @@ struct ThingCensus {
     std::uint32_t bodies = 0;      // живых тел с записью (NpcRef) на слое
     std::uint32_t armed = 0;       // из них с непустой рукой (хотя бы одной)
     std::uint32_t hands = 0;       // непустых рук всего (0..2 на тело)
+    std::uint32_t shown = 0;
     std::uint32_t carried = 0;     // пропов в руках (CarriedBy) на слое
 };
 ThingCensus thing_census(const Registry& reg, NpcPool& pool, LayerId layer);

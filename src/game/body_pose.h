@@ -49,6 +49,14 @@ struct PartJoint {
 };
 PartJoint form_part_joint(FormId form, BodyScale s, std::uint16_t seg);
 
+inline constexpr std::uint8_t form_role_seg(FormId form, FormRole role) {
+    const FormDef& def = kFormTable[static_cast<std::size_t>(form) < kFormCount
+                                        ? static_cast<std::size_t>(form) : 0u];
+    for (std::uint16_t i = 0; i < def.count; ++i)
+        if (kFormSegs[def.first + i].partRole == role) return static_cast<std::uint8_t>(i);
+    return 0;
+}
+
 struct GaitState {
     float phase = 0.0f; // 0..1 — цикл из ДВУХ шагов (левая и правая нога)
     float amp = 0.0f;   // 0..1 — доля пешей скорости; 0 = поза покоя ровно
@@ -136,8 +144,13 @@ void destroy_body_segments(Registry& reg, const std::vector<Entity>& roots);
 BodyFrame carrier_frame(const Registry& reg, Entity carrier,
                         const GravityFrame& gf);
 
-bool body_slot_point(const Registry& reg, Entity e, const GravityFrame& gf, EquipSlot slot,
-                     vec3& out);
+struct SlotFrame {
+    vec3 pos{0.0f, 0.0f, 0.0f};
+    quat q{};
+};
+
+bool body_slot_frame(const Registry& reg, Entity e, const GravityFrame& gf, EquipSlot slot,
+                     SlotFrame& out);
 
 std::uint32_t carry_frame_step(Registry& reg, const LevelStack& stack);
 

@@ -69,7 +69,7 @@ struct Climb {
 
 struct CameraTag {
     float fovY = 1.2f;   // radians
-    vec3 eyeOffset{0, 0, 0.7f}; // eye relative to Transform::pos
+    std::uint8_t seat = 0; // часть BodyParts носителя, с которой камера делит якорь
 };
 
 struct Look {
@@ -154,14 +154,15 @@ struct JointLink {
     bool rope = false;                // true: только тянет
 };
 
-// Ёмкость ≥ kMaxFormSegs самой длинной формы; сверка — static_assert в game/body_pose.cpp
-inline constexpr std::uint8_t kMaxBodyParts = 8;
+// Ёмкость ≥ сегменты самой длинной формы + её гнёзда; сверка — static_assert в game/body_pose.cpp
+inline constexpr std::uint8_t kMaxBodyParts = 32;
 struct BodyPart {
     vec3 pos{0.0f, 0.0f, 0.0f};
     quat q{};
     vec3 half{0.0f, 0.0f, 0.0f}; // в осях части; у сферы (r, r, r)
     std::uint16_t mesh = kMeshBox;
     std::uint16_t layer = 0;      // слой атласа вида (И5в), 0 — цвет Renderable
+    std::uint8_t matId = 0;
 };
 struct BodyParts {
     std::uint8_t count = 0;

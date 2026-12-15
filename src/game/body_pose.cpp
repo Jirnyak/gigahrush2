@@ -328,11 +328,10 @@ std::uint16_t form_rest_pose(FormId form, BodyScale s, const BodyFrame& f,
     return def.count;
 }
 
-// Ёмкость компонента ядра обязана покрывать самую длинную форму таблицы: ядро
-// таблицу не видит, поэтому договор держится здесь, где видны оба числа.
-static_assert(kMaxFormSegs <= kMaxBodyParts,
-              "форма длиннее ёмкости BodyParts — подними kMaxBodyParts в "
-              "ecs/components.h (и вывод капа тел, render/prop_pass.h)");
+// Ядро таблицу форм не видит: договор ёмкости держится здесь, где видны оба числа
+static_assert(kMaxFormSegs + kMaxFormSockets <= kMaxBodyParts,
+              "форма с вещами в гнёздах длиннее ёмкости BodyParts — подними "
+              "kMaxBodyParts в ecs/components.h");
 
 PartJoint form_part_joint(FormId form, BodyScale s, std::uint16_t seg) {
     const FormDef& def = form_def(form);
@@ -537,8 +536,19 @@ BodyFrame carrier_frame(const Registry& reg, Entity carrier,
     return body_frame(gf, lk ? lk->dir : vec3{0.0f, 0.0f, 0.0f});
 }
 
-bool body_slot_point(const Registry& reg, Entity e, const GravityFrame& gf, EquipSlot slot,
-                     vec3& out) {
+// Перёд вещи — от сустава к гнезду, верх — перёд сегмента: поднятая рука держит ствол мушкой вверх
+static quat socket_basis(vec3 toJoint) {
+    const float len = length(toJoint);
+    if (len <= 1e-6f) return quat{};
+    const vec3 fwd = toJoint * (-1.0f / len);
+    vec3 up = vec3{1.0f, 0.0f, 0.0f} - fwd * fwd.x;
+    if (dot(up, up) < 1e-6f) up = vec3{0.0f, 0.0f, 1.0f} - fwd * fwd.z;
+    up = normalize(up);
+    return quat_from_basis(fwd, cross(up, fwd), up);
+}
+
+bool body_slot_frame(const Registry& reg, Entity e, const GravityFrame& gf, EquipSlot slot,
+                     SlotFrame& out) {
     if (!equip_slot_valid(slot)) return false;
     const FormSegDef& want = slot_seg(slot);
     const BodyPlan* plan = reg.try_get<const BodyPlan>(e);
@@ -552,8 +562,9 @@ bool body_slot_point(const Registry& reg, Entity e, const GravityFrame& gf, Equi
         const FormSegDef& sd = kFormSegs[def.first + i];
         if (sd.partRole != want.partRole || sd.socket != want.socket) continue;
         const BodyPart& p = parts->part[i];
-        out = wrap_pos(p.pos - quat_rotate(p.q, form_part_joint(plan->form, scale, i).inPart),
-                       kWorldExtent);
+        const vec3 toJoint = form_part_joint(plan->form, scale, i).inPart;
+        out.pos = wrap_pos(p.pos - quat_rotate(p.q, toJoint), kWorldExtent);
+        out.q = quat_normalize(quat_mul(p.q, socket_basis(toJoint)));
         return true;
     }
     return false;

@@ -8,6 +8,8 @@
 
 namespace giga::game {
 
+class NpcPool;
+
 std::uint32_t gait_step(Registry& reg, const LevelStack& stack, LayerId layer,
                         float dt);
 
@@ -18,5 +20,8 @@ struct BodyPoseTick {
 
 BodyPoseTick body_parts_step(Registry& reg, const LevelStack& stack,
                              LayerId layer, std::uint64_t tick = 0);
+
+std::uint32_t body_things_step(Registry& reg, const NpcPool& pool,
+                               const LevelStack& stack, LayerId layer);
 
 }

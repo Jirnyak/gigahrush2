@@ -383,6 +383,19 @@ inline std::uint16_t prop_layer(const PropDef& d) {
     return d.model < kPropModelCount ? kPropModels[d.model].layer : std::uint16_t{0};
 }
 
+inline vec3 prop_half(const PropDef& d) {
+    return vec3{static_cast<float>(d.sizeXMm) * 0.0005f,
+                static_cast<float>(d.sizeYMm) * 0.0005f,
+                static_cast<float>(d.sizeZMm) * 0.0005f};
+}
+
+// Центр габарита от хвата в кадре вещи; у примитива хват — центр
+inline vec3 prop_grip_centre(const PropDef& d) {
+    if (d.model >= kPropModelCount) return vec3{0.0f, 0.0f, 0.0f};
+    const float* c = kPropModels[d.model].center;
+    return vec3{c[0], c[1], c[2]};
+}
+
 inline vec3 prop_material_color(std::uint8_t matId) {
     if (matId >= kMatCount) return vec3{0.0f, 0.0f, 0.0f};
     return vec3{kMatAlbedoR[matId], kMatAlbedoG[matId], kMatAlbedoB[matId]};

@@ -773,9 +773,7 @@ Entity spawn_prop_body(Registry& reg, LayerId layer, const vec3& pos,
 {
     if (!prop_valid(id) || !vec3_finite(pos)) return entt::null;
     const PropDef& d = prop_def(id);
-    const vec3 half{static_cast<float>(d.sizeXMm) * 0.0005f,
-                    static_cast<float>(d.sizeYMm) * 0.0005f,
-                    static_cast<float>(d.sizeZMm) * 0.0005f};
+    const vec3 half = prop_half(d);
     Entity e = reg.create();
     reg.emplace<Transform>(e, pos, layer);
     reg.emplace<Velocity>(e, Velocity{vec3_finite(vel) ? vel : vec3{}});

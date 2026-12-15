@@ -2,6 +2,7 @@
 
 #include "ecs/components.h"
 #include "game/body_const.h"
+#include "game/body_pose.h"
 #include "game/combat.h"
 #include "game/equip.h"
 
@@ -19,7 +20,8 @@ Entity embody_as_player(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
 
 void take_camera(Registry& reg, NpcPool& pool, Entity e, NpcId id) {
     CameraTag cam;
-    cam.eyeOffset = vec3{0.0f, 0.0f, body_eye_height(pool.height_mm(id))};
+    if (const BodyPlan* plan = reg.try_get<const BodyPlan>(e))
+        cam.seat = form_role_seg(plan->form, FormRole::Head);
     reg.emplace_or_replace<CameraTag>(e, cam);
     reg.emplace_or_replace<Controller>(e,
                                        Controller{kWalkSpeedMps, {0, 0, 0}, false});

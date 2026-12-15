@@ -2391,6 +2391,7 @@ int main(int argc, char** argv) {
             }
             // Раз за кадр после всех тиков и до сборки тел рендером: решения тика позу не читают
             game::body_parts_step(reg, stack, activeLayer, simTick);
+            game::body_things_step(reg, pool, stack, activeLayer);
             if (guard >= 8 && simAccum >= kSimDt) {
                 const unsigned long long dropped =
                     static_cast<unsigned long long>(simAccum / kSimDt);

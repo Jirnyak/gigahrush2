@@ -1558,7 +1558,11 @@ static void test_six_axis_isotropy() {
         const Entity ce = camReg.create();
         camReg.emplace<Transform>(ce, Transform{vec3{20.0f, 20.0f, 20.0f}, 0});
         camReg.emplace<Velocity>(ce);
-        camReg.emplace<CameraTag>(ce, CameraTag{1.2f, vec3{0.0f, 0.0f, 0.7f}});
+        camReg.emplace<CameraTag>(ce, CameraTag{1.2f, 0});
+        BodyParts seatParts;
+        seatParts.count = 1;
+        seatParts.part[0].pos = vec3{20.0f, 20.0f, 20.0f} + up * 0.7f;
+        camReg.emplace<BodyParts>(ce, seatParts);
         camReg.emplace<Controller>(ce, Controller{4.0f, vec3{1.0f, 0.0f, 0.0f}, false, false,
                                                   0.0f, 0.6f});
         const CameraMatrices cm = compute_camera(camReg, 1.5f, f);

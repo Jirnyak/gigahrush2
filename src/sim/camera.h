@@ -28,9 +28,7 @@ CameraMatrices compute_camera(Registry& reg, float aspect,
 CameraMatrices compute_camera(Registry& reg, float aspect,
                               const GravityFrame& frame);
 
-std::uint32_t camera_eyes(
-    const Registry& reg, vec3* out, std::uint32_t cap,
-    const GravityFrame& frame = regime_frame(GravityRegime::NegZ));
+std::uint32_t camera_eyes(const Registry& reg, vec3* out, std::uint32_t cap);
 
 // Пара глаз — левый и правый, разведённые на базу стерео.
 struct StereoCameraMatrices {

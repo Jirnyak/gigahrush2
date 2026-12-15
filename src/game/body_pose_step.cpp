@@ -2,14 +2,21 @@
 
 #include <cmath>
 
+#include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/action_table.h"
 #include "game/body_const.h"
 #include "game/body_look.h"
 #include "game/body_mesh_table.h"
 #include "game/combat.h"
+#include "game/equip.h"
+#include "game/item_table.h"
 #include "game/look.h"
+#include "game/npc_pool.h"
+#include "game/npc_ref.h"
+#include "game/prop_table.h"
 #include "world/gravity.h"
+#include "world/types.h"
 
 namespace giga::game {
 
@@ -106,11 +113,50 @@ BodyPoseTick body_parts_step(Registry& reg, const LevelStack& stack,
                                 ? kMeshSphere
                                 : kMeshBox);
             p.layer = silFirst != kMeshNone ? body_part_layer(*ap, i) : 0;
+            p.matId = 0;
         }
         ++out.posed;
         out.parts += n;
     }
     return out;
+}
+
+std::uint32_t body_things_step(Registry& reg, const NpcPool& pool,
+                               const LevelStack& stack, LayerId layer) {
+    std::uint32_t drawn = 0;
+    if (!stack.valid(layer)) return drawn;
+    const GravityFrame gf = steer_frame_of(&stack.layer(layer).gravity());
+    auto view = reg.view<BodyParts, const Transform, const NpcRef, const Equipped>();
+    for (auto e : view) {
+        const Transform& tr = view.get<const Transform>(e);
+        if (tr.layer != layer) continue;
+        if (reg.any_of<Corpse, Dead>(e)) continue;
+        const NpcRef& nr = view.get<const NpcRef>(e);
+        if (!npc_ref_current(pool, nr)) continue;
+        const Inventory& inv = pool.inventory(nr.id);
+        const Equipped& eq = view.get<const Equipped>(e);
+        BodyParts& bp = view.get<BodyParts>(e);
+        for (std::size_t r = 0; r < kPersonSlots; ++r) {
+            const EquipSlot slot = slot_of_row(r);
+            if (slot_seg(slot).socket == kFormNoSocket) continue;
+            const ItemId it = equipped_item(inv, eq, slot);
+            if (it == kInvalidItem || !prop_valid(item_def(it).prop)) continue;
+            if (bp.count >= kMaxBodyParts) break;
+            SlotFrame at;
+            if (!body_slot_frame(reg, e, gf, slot, at)) continue;
+            const PropDef& d = prop_def(item_def(it).prop);
+            BodyPart& p = bp.part[bp.count++];
+            p.pos = tr.pos + wrap_delta3(tr.pos, at.pos, kWorldExtent) +
+                    quat_rotate(at.q, prop_grip_centre(d));
+            p.q = at.q;
+            p.half = prop_half(d);
+            p.mesh = prop_mesh(d);
+            p.layer = prop_layer(d);
+            p.matId = d.matId;
+            ++drawn;
+        }
+    }
+    return drawn;
 }
 
 }

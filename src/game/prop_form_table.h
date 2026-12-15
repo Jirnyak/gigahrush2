@@ -53,6 +53,7 @@ inline constexpr std::uint16_t kFormCount = 1u;
 inline constexpr std::uint16_t kFormSegCount = 7u;
 // Длина самой большой формы — предел буфера сборщика (выведен из таблицы).
 inline constexpr std::uint16_t kMaxFormSegs = 7u;
+inline constexpr std::uint16_t kMaxFormSockets = 2u;
 
 // Ordinals — GENERATED, CSV order.
 enum class FormId : std::uint16_t {

@@ -61,10 +61,10 @@ void equip_lamps_step(const Registry& reg, const NpcPool& pool, LayerId layer,
             const LightId lid = static_cast<LightId>(item_def(lit).light);
             if (!light_valid(lid)) continue;
             const LightDef& ld = light_def(lid);
-            vec3 at{0.0f, 0.0f, 0.0f};
-            if (!body_slot_point(reg, e, gf, slot, at) || !finite_v3(at)) continue;
+            SlotFrame at;
+            if (!body_slot_frame(reg, e, gf, slot, at) || !finite_v3(at.pos)) continue;
             HandLamp h;
-            h.pos = at;
+            h.pos = at.pos;
             h.dir = fwd;
             h.color = light_color(ld);
             h.radiusM = static_cast<float>(ld.radiusMm) * 0.001f;

@@ -48,9 +48,10 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
     const auto* rigidBodyPool   = reg.storage<RigidBody>();
     const auto* contactFormPool = reg.storage<ContactForm>();
     const auto* propMeshPool    = reg.storage<game::PropMesh>();
+    const auto* cameraPool      = reg.storage<CameraTag>();
 
     auto view = reg.view<const Transform, const AABB, const Renderable>(
-        entt::exclude<CameraTag, StaticPropTag>);
+        entt::exclude<StaticPropTag>);
     for (auto [e, tr, aabb, rr] : view.each()) {
         if (tr.layer != layer) continue;
 
@@ -66,6 +67,8 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
         const vec3 c = camPos + d;
         const BodyParts* bp = pool_get(bodyPartsPool, e);
         const bool hasParts = bp != nullptr && bp->count != 0;
+        const CameraTag* cam = pool_get(cameraPool, e);
+        if (cam != nullptr && !hasParts) continue;
         if (out.dynamic_full()) {
             const std::uint32_t needed =
                 hasParts ? static_cast<std::uint32_t>(std::min(bp->count, kMaxBodyParts))
@@ -84,7 +87,10 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
             const std::uint8_t partCount = std::min(bp->count, kMaxBodyParts);
             for (std::uint8_t i = 0; i < partCount; ++i) {
                 const BodyPart& p = bp->part[i];
+                if (cam != nullptr && cam->seat == i) continue;
                 stamp_look(inst, ap, p.layer);
+                inst.matId = p.matId;
+                inst.color = p.matId != 0 ? game::prop_material_color(p.matId) : rr.color;
                 inst.origin = p.pos + shift;
                 inst.rot = p.q;
                 inst.scale = p.half * 2.0f;

@@ -9,6 +9,7 @@
 #include "core/math.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
+#include "game/body_pose.h"
 #include "game/combat.h"
 #include "game/equip.h"
 #include "game/mob_spawn.h"
@@ -50,6 +51,10 @@ ThingCensus thing_census(const Registry& reg, NpcPool& pool, LayerId layer) {
             (equipped_hand(inv, *eq, true) != kInvalidItem ? 1u : 0u);
         c.hands += held;
         if (held > 0) ++c.armed;
+        const BodyParts* bp = reg.try_get<const BodyParts>(e);
+        const BodyPlan* plan = reg.try_get<const BodyPlan>(e);
+        if (bp != nullptr && plan != nullptr && bp->count > form_def(plan->form).count)
+            c.shown += bp->count - form_def(plan->form).count;
     }
     for (auto [e, tr, cb] : reg.view<const Transform, const CarriedBy>().each())
         if (tr.layer == layer) ++c.carried;
