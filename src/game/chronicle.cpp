@@ -229,15 +229,17 @@ std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
     const double ago =
         static_cast<double>(age) / static_cast<double>(kSimHz);
     const char* verb = f.kind < kVerbCount ? kVerbNames[f.kind] : "?";
+    char date[32];
+    (void)calendar_date_text(f.tick, date, sizeof(date));
     int w = 0;
     if (f.object != kInvalidHandle)
-        w = std::snprintf(out, cap, "%s: %s → %s | этаж %d комната %" PRIu32 " | %.0f с",
+        w = std::snprintf(out, cap, "%s: %s → %s | этаж %d комната %" PRIu32 " | %s %.0f с",
                           verb, who, whom, static_cast<int>(f.floor),
-                          static_cast<std::uint32_t>(f.room), ago);
+                          static_cast<std::uint32_t>(f.room), date, ago);
     else
-        w = std::snprintf(out, cap, "%s: %s | этаж %d комната %" PRIu32 " | %.0f с",
+        w = std::snprintf(out, cap, "%s: %s | этаж %d комната %" PRIu32 " | %s %.0f с",
                           verb, who, static_cast<int>(f.floor),
-                          static_cast<std::uint32_t>(f.room), ago);
+                          static_cast<std::uint32_t>(f.room), date, ago);
     if (w < 0) {
         out[0] = '\0';
         return 0;
@@ -281,7 +283,8 @@ std::uint32_t chronicle_macro_recent(const Chronicle& ch, MacroEventKind kind,
 std::size_t macro_event_line(const MacroEvent& e, const NpcPool& pool,
                              char* out, std::size_t cap) {
     if (out == nullptr || cap == 0u) return 0u;
-    const WorldCalendar cal = calendar_at(e.simTick);
+    char date[32];
+    (void)calendar_date_text(e.simTick, date, sizeof(date));
     const char* tag = macro_kind_tag(e.kind);
     char subj[80] = {};
     char obj[80] = {};
@@ -289,24 +292,24 @@ std::size_t macro_event_line(const MacroEvent& e, const NpcPool& pool,
     write_who(pool, e.object, obj, sizeof(obj));
     int w = 0;
     if (e.kind == MacroEventKind::YearTurned) {
-        w = std::snprintf(out, cap, "[Y%" PRIu32 " S%02" PRIu32 "] %s year=%" PRIu32,
-                          cal.year, static_cast<std::uint32_t>(cal.shiftInYear),
+        w = std::snprintf(out, cap, "%s %s year=%" PRIu32,
+                          date,
                           tag, static_cast<std::uint32_t>(e.param));
     } else if (e.object != kInvalidHandle) {
         w = std::snprintf(out, cap,
-                          "[Y%" PRIu32 " S%02" PRIu32 "] %s: %s + %s | f=%d",
-                          cal.year, static_cast<std::uint32_t>(cal.shiftInYear),
+                          "%s %s: %s + %s | f=%d",
+                          date,
                           tag, subj, obj, static_cast<int>(e.floor));
     } else if (e.kind == MacroEventKind::Migration) {
         w = std::snprintf(out, cap,
-                          "[Y%" PRIu32 " S%02" PRIu32 "] %s: %s | f=%d->%d",
-                          cal.year, static_cast<std::uint32_t>(cal.shiftInYear),
+                          "%s %s: %s | f=%d->%d",
+                          date,
                           tag, subj, static_cast<int>(e.auxFloor),
                           static_cast<int>(e.floor));
     } else {
         w = std::snprintf(out, cap,
-                          "[Y%" PRIu32 " S%02" PRIu32 "] %s: %s | f=%d p=%" PRIu32,
-                          cal.year, static_cast<std::uint32_t>(cal.shiftInYear),
+                          "%s %s: %s | f=%d p=%" PRIu32,
+                          date,
                           tag, subj, static_cast<int>(e.floor),
                           static_cast<std::uint32_t>(e.param));
     }

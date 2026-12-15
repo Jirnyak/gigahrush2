@@ -1,6 +1,9 @@
 #pragma once
 
+#include <cinttypes>
+#include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <type_traits>
 
 #include "core/tick.h"
@@ -104,6 +107,18 @@ inline constexpr WorldCalendar calendar_at(std::uint64_t simTick) {
     c.cycleInYear = static_cast<std::uint8_t>(c.cycle & (kCyclesPerYear - 1u));
     c.shiftInCycle = static_cast<std::uint8_t>(c.shift & 1ull);
     return c;
+}
+
+inline std::size_t calendar_date_text(std::uint64_t tick, char* out, std::size_t cap) {
+    if (out == nullptr || cap == 0) return 0;
+    const WorldCalendar c = calendar_at(tick);
+    const int w = std::snprintf(out, cap, "[Y%" PRIu32 " S%02" PRIu32 "]", c.year,
+                                static_cast<std::uint32_t>(c.shiftInYear));
+    if (w < 0) {
+        out[0] = '\0';
+        return 0;
+    }
+    return static_cast<std::size_t>(w) < cap ? static_cast<std::size_t>(w) : cap - 1;
 }
 
 } // namespace giga
