@@ -4,7 +4,7 @@
 //
 // 471 recipes, one per item id, carrying 5764 authored composition units in total.
 //
-// 107 knowledge sources teaching 762 recipes between them.
+// 147 knowledge sources teaching 1049 recipes between them.
 //
 // This file carries Cyrillic string literals (the source flavour text), which is
 // what makes /utf-8 load-bearing on MSVC rather than merely defensive — the same
@@ -1784,6 +1784,126 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     // [106] item_resident_identity_stub  kind Item  teaches 8
     CraftSource{ {ItemId{331u}, ItemId{332u}, ItemId{58u}, ItemId{202u}, ItemId{193u}, ItemId{252u}, ItemId{387u}, ItemId{433u}, kInvalidItem},
                  ItemId{331u}, 8, 0 },
+    // [107] zhek_office_folder  kind Item  teaches 8
+    CraftSource{ {ItemId{437u}, ItemId{152u}, ItemId{236u}, ItemId{323u}, ItemId{101u}, ItemId{47u}, ItemId{57u}, ItemId{266u}, kInvalidItem},
+                 ItemId{267u}, 8, 1 },
+    // [108] armory_order_book  kind Item  teaches 9
+    CraftSource{ {ItemId{14u}, ItemId{15u}, ItemId{19u}, ItemId{22u}, ItemId{429u}, ItemId{430u}, ItemId{187u}, ItemId{144u}, ItemId{92u}},
+                 ItemId{98u}, 9, 1 },
+    // [109] samosbor_duty_binder  kind Item  teaches 8
+    CraftSource{ {ItemId{216u}, ItemId{218u}, ItemId{344u}, ItemId{345u}, ItemId{364u}, ItemId{184u}, ItemId{114u}, ItemId{311u}, kInvalidItem},
+                 ItemId{151u}, 8, 1 },
+    // [110] nii_protocol_binder  kind Item  teaches 7
+    CraftSource{ {ItemId{103u}, ItemId{134u}, ItemId{168u}, ItemId{251u}, ItemId{346u}, ItemId{398u}, ItemId{305u}, kInvalidItem, kInvalidItem},
+                 ItemId{370u}, 7, 1 },
+    // [111] chief_engineer_dossier  kind Item  teaches 8
+    CraftSource{ {ItemId{51u}, ItemId{52u}, ItemId{53u}, ItemId{308u}, ItemId{282u}, ItemId{118u}, ItemId{199u}, ItemId{106u}, kInvalidItem},
+                 ItemId{450u}, 8, 0 },
+    // [112] chernobog_archive_key  kind Item  teaches 7
+    CraftSource{ {ItemId{79u}, ItemId{397u}, ItemId{176u}, ItemId{111u}, ItemId{86u}, ItemId{166u}, ItemId{30u}, kInvalidItem, kInvalidItem},
+                 ItemId{80u}, 7, 1 },
+    // [113] manuals_trade_bundle  kind Item  teaches 6
+    CraftSource{ {ItemId{469u}, ItemId{470u}, ItemId{471u}, ItemId{177u}, ItemId{348u}, ItemId{324u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{84u}, 6, 1 },
+    // [114] depot_pipe_manual  kind Item  teaches 7
+    CraftSource{ {ItemId{446u}, ItemId{341u}, ItemId{353u}, ItemId{426u}, ItemId{460u}, ItemId{458u}, ItemId{459u}, kInvalidItem, kInvalidItem},
+                 ItemId{452u}, 7, 0 },
+    // [115] civil_defense_filter_card  kind Item  teaches 7
+    CraftSource{ {ItemId{196u}, ItemId{159u}, ItemId{136u}, ItemId{137u}, ItemId{145u}, ItemId{6u}, ItemId{433u}, kInvalidItem, kInvalidItem},
+                 ItemId{261u}, 7, 1 },
+    // [116] ai2_leaflet  kind Item  teaches 7
+    CraftSource{ {ItemId{465u}, ItemId{393u}, ItemId{40u}, ItemId{466u}, ItemId{239u}, ItemId{349u}, ItemId{408u}, kInvalidItem, kInvalidItem},
+                 ItemId{90u}, 7, 1 },
+    // [117] paint_camouflage_notes  kind Item  teaches 7
+    CraftSource{ {ItemId{336u}, ItemId{77u}, ItemId{192u}, ItemId{352u}, ItemId{73u}, ItemId{94u}, ItemId{388u}, kInvalidItem, kInvalidItem},
+                 ItemId{2u}, 7, 1 },
+    // [118] alkali_neutralizer_guide  kind Item  teaches 7
+    CraftSource{ {ItemId{115u}, ItemId{214u}, ItemId{67u}, ItemId{28u}, ItemId{271u}, ItemId{468u}, ItemId{334u}, kInvalidItem, kInvalidItem},
+                 ItemId{6u}, 7, 1 },
+    // [119] corpse_triage_kit  kind Item  teaches 7
+    CraftSource{ {ItemId{107u}, ItemId{283u}, ItemId{93u}, ItemId{384u}, ItemId{394u}, ItemId{108u}, ItemId{467u}, kInvalidItem, kInvalidItem},
+                 ItemId{54u}, 7, 1 },
+    // [120] autoclave_slime_notes  kind Item  teaches 6
+    CraftSource{ {ItemId{112u}, ItemId{371u}, ItemId{1u}, ItemId{5u}, ItemId{404u}, ItemId{162u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{55u}, 6, 1 },
+    // [121] kitchen_ration_craft  kind Item  teaches 8
+    CraftSource{ {ItemId{70u}, ItemId{269u}, ItemId{201u}, ItemId{390u}, ItemId{173u}, ItemId{171u}, ItemId{462u}, ItemId{461u}, kInvalidItem},
+                 ItemId{58u}, 8, 0 },
+    // [122] fos_lantern_wiring  kind Item  teaches 7
+    CraftSource{ {ItemId{142u}, ItemId{217u}, ItemId{417u}, ItemId{207u}, ItemId{135u}, ItemId{210u}, ItemId{455u}, kInvalidItem, kInvalidItem},
+                 ItemId{453u}, 7, 0 },
+    // [123] recon_optics_sheet  kind Item  teaches 7
+    CraftSource{ {ItemId{193u}, ItemId{145u}, ItemId{414u}, ItemId{312u}, ItemId{313u}, ItemId{389u}, ItemId{314u}, kInvalidItem, kInvalidItem},
+                 ItemId{69u}, 7, 0 },
+    // [124] substation_fuse_chart  kind Item  teaches 7
+    CraftSource{ {ItemId{156u}, ItemId{457u}, ItemId{450u}, ItemId{451u}, ItemId{454u}, ItemId{181u}, ItemId{276u}, kInvalidItem, kInvalidItem},
+                 ItemId{456u}, 7, 1 },
+    // [125] corridor_cleanup_manual  kind Item  teaches 7
+    CraftSource{ {ItemId{115u}, ItemId{388u}, ItemId{433u}, ItemId{384u}, ItemId{219u}, ItemId{343u}, ItemId{336u}, kInvalidItem, kInvalidItem},
+                 ItemId{91u}, 7, 0 },
+    // [126] tongs_sample_handling  kind Item  teaches 6
+    CraftSource{ {ItemId{250u}, ItemId{128u}, ItemId{347u}, ItemId{394u}, ItemId{355u}, ItemId{158u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{93u}, 6, 0 },
+    // [127] ration_bonus_kitchen  kind Item  teaches 8
+    CraftSource{ {ItemId{328u}, ItemId{220u}, ItemId{463u}, ItemId{464u}, ItemId{194u}, ItemId{403u}, ItemId{206u}, ItemId{363u}, kInvalidItem},
+                 ItemId{95u}, 8, 1 },
+    // [128] coil_winding_notes  kind Item  teaches 7
+    CraftSource{ {ItemId{457u}, ItemId{89u}, ItemId{389u}, ItemId{314u}, ItemId{361u}, ItemId{207u}, ItemId{135u}, kInvalidItem, kInvalidItem},
+                 ItemId{455u}, 7, 1 },
+    // [129] morgue_tag_ledger  kind Item  teaches 7
+    CraftSource{ {ItemId{54u}, ItemId{25u}, ItemId{263u}, ItemId{27u}, ItemId{26u}, ItemId{273u}, ItemId{401u}, kInvalidItem, kInvalidItem},
+                 ItemId{107u}, 7, 1 },
+    // [130] decon_spray_formula  kind Item  teaches 6
+    CraftSource{ {ItemId{24u}, ItemId{28u}, ItemId{67u}, ItemId{349u}, ItemId{283u}, ItemId{136u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{115u}, 6, 1 },
+    // [131] field_patch_notes  kind Item  teaches 8
+    CraftSource{ {ItemId{182u}, ItemId{183u}, ItemId{339u}, ItemId{133u}, ItemId{340u}, ItemId{260u}, ItemId{120u}, ItemId{48u}, kInvalidItem},
+                 ItemId{121u}, 8, 1 },
+    // [132] welding_depot_guide  kind Item  teaches 8
+    CraftSource{ {ItemId{449u}, ItemId{232u}, ItemId{326u}, ItemId{75u}, ItemId{161u}, ItemId{392u}, ItemId{448u}, ItemId{366u}, kInvalidItem},
+                 ItemId{123u}, 8, 1 },
+    // [133] roks_fuel_refill  kind Item  teaches 7
+    CraftSource{ {ItemId{17u}, ItemId{245u}, ItemId{141u}, ItemId{335u}, ItemId{3u}, ItemId{360u}, ItemId{213u}, kInvalidItem, kInvalidItem},
+                 ItemId{127u}, 7, 1 },
+    // [134] epoxy_composite_sheet  kind Item  teaches 7
+    CraftSource{ {ItemId{33u}, ItemId{35u}, ItemId{32u}, ItemId{34u}, ItemId{31u}, ItemId{276u}, ItemId{74u}, kInvalidItem, kInvalidItem},
+                 ItemId{460u}, 7, 1 },
+    // [135] quiet_door_craft  kind Item  teaches 7
+    CraftSource{ {ItemId{339u}, ItemId{182u}, ItemId{459u}, ItemId{252u}, ItemId{387u}, ItemId{205u}, ItemId{447u}, kInvalidItem, kInvalidItem},
+                 ItemId{133u}, 7, 1 },
+    // [136] terminal_board_spec  kind Item  teaches 8
+    CraftSource{ {ItemId{204u}, ItemId{350u}, ItemId{16u}, ItemId{301u}, ItemId{275u}, ItemId{160u}, ItemId{145u}, ItemId{414u}, kInvalidItem},
+                 ItemId{89u}, 8, 1 },
+    // [137] alcohol_bottle_sterile  kind Item  teaches 7
+    CraftSource{ {ItemId{40u}, ItemId{393u}, ItemId{349u}, ItemId{195u}, ItemId{108u}, ItemId{467u}, ItemId{404u}, kInvalidItem, kInvalidItem},
+                 ItemId{5u}, 7, 1 },
+    // [138] acid_etching_notes  kind Item  teaches 7
+    CraftSource{ {ItemId{115u}, ItemId{6u}, ItemId{384u}, ItemId{55u}, ItemId{112u}, ItemId{7u}, ItemId{67u}, kInvalidItem, kInvalidItem},
+                 ItemId{1u}, 7, 1 },
+    // [139] soap_sanitary_sheet  kind Item  teaches 6
+    CraftSource{ {ItemId{433u}, ItemId{91u}, ItemId{94u}, ItemId{108u}, ItemId{211u}, ItemId{115u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{388u}, 6, 1 },
+    // [140] hermetic_gasket_guide  kind Item  teaches 7
+    CraftSource{ {ItemId{182u}, ItemId{339u}, ItemId{340u}, ItemId{36u}, ItemId{353u}, ItemId{120u}, ItemId{48u}, kInvalidItem, kInvalidItem},
+                 ItemId{183u}, 7, 1 },
+    // [141] filter_canister_repack  kind Item  teaches 7
+    CraftSource{ {ItemId{196u}, ItemId{159u}, ItemId{137u}, ItemId{468u}, ItemId{108u}, ItemId{433u}, ItemId{145u}, kInvalidItem, kInvalidItem},
+                 ItemId{136u}, 7, 1 },
+    // [142] rubber_tube_plumbing  kind Item  teaches 7
+    CraftSource{ {ItemId{307u}, ItemId{426u}, ItemId{139u}, ItemId{56u}, ItemId{446u}, ItemId{452u}, ItemId{353u}, kInvalidItem, kInvalidItem},
+                 ItemId{341u}, 7, 1 },
+    // [143] krona_power_scheme  kind Item  teaches 8
+    CraftSource{ {ItemId{142u}, ItemId{453u}, ItemId{145u}, ItemId{414u}, ItemId{312u}, ItemId{389u}, ItemId{314u}, ItemId{210u}, kInvalidItem},
+                 ItemId{207u}, 8, 1 },
+    // [144] insulated_switchgear_card  kind Item  teaches 7
+    CraftSource{ {ItemId{450u}, ItemId{451u}, ItemId{457u}, ItemId{456u}, ItemId{156u}, ItemId{455u}, ItemId{361u}, kInvalidItem, kInvalidItem},
+                 ItemId{454u}, 7, 1 },
+    // [145] plumbing_tow_chart  kind Item  teaches 7
+    CraftSource{ {ItemId{446u}, ItemId{452u}, ItemId{459u}, ItemId{353u}, ItemId{36u}, ItemId{419u}, ItemId{227u}, kInvalidItem, kInvalidItem},
+                 ItemId{458u}, 7, 1 },
+    // [146] graphited_gun_grease  kind Item  teaches 8
+    CraftSource{ {ItemId{120u}, ItemId{183u}, ItemId{339u}, ItemId{226u}, ItemId{412u}, ItemId{243u}, ItemId{4u}, ItemId{409u}, kInvalidItem},
+                 ItemId{459u}, 8, 1 },
 }};
 
 const std::array<const char*, kCraftSourceCount> kCraftSourceIds = {{
@@ -1894,6 +2014,46 @@ const std::array<const char*, kCraftSourceCount> kCraftSourceIds = {{
     "item_water_reservoir_quota",
     "item_labor_shift_card",
     "item_resident_identity_stub",
+    "zhek_office_folder",
+    "armory_order_book",
+    "samosbor_duty_binder",
+    "nii_protocol_binder",
+    "chief_engineer_dossier",
+    "chernobog_archive_key",
+    "manuals_trade_bundle",
+    "depot_pipe_manual",
+    "civil_defense_filter_card",
+    "ai2_leaflet",
+    "paint_camouflage_notes",
+    "alkali_neutralizer_guide",
+    "corpse_triage_kit",
+    "autoclave_slime_notes",
+    "kitchen_ration_craft",
+    "fos_lantern_wiring",
+    "recon_optics_sheet",
+    "substation_fuse_chart",
+    "corridor_cleanup_manual",
+    "tongs_sample_handling",
+    "ration_bonus_kitchen",
+    "coil_winding_notes",
+    "morgue_tag_ledger",
+    "decon_spray_formula",
+    "field_patch_notes",
+    "welding_depot_guide",
+    "roks_fuel_refill",
+    "epoxy_composite_sheet",
+    "quiet_door_craft",
+    "terminal_board_spec",
+    "alcohol_bottle_sterile",
+    "acid_etching_notes",
+    "soap_sanitary_sheet",
+    "hermetic_gasket_guide",
+    "filter_canister_repack",
+    "rubber_tube_plumbing",
+    "krona_power_scheme",
+    "insulated_switchgear_card",
+    "plumbing_tow_chart",
+    "graphited_gun_grease",
 }};
 
 const std::array<const char*, kCraftSourceCount> kCraftSourceText = {{
@@ -2004,6 +2164,46 @@ const std::array<const char*, kCraftSourceCount> kCraftSourceText = {{
     "Квота резервуара ГО: очистка и кипячение воды коллектора, тара и регуляторы.",
     "Карта трудовой смены: электроды, сварочный молоток, лом, топор и кувалда цеха.",
     "Корешок удостоверения жильца: дубликаты ключей, зеркальце, дымовые шашки и повязки.",
+    "Паспортный корешок: печати ЖЭК, министерские клише, штемпельные подушки и казённые бланки.",
+    "Бирка конфиската ОВБ: патронные талоны, оружейные чертежи Т2 и акты выдачи 6П10.",
+    "Подшивка дежурного ГО: ведомости ликвидации, графики тревог, журналы герм и медкарты.",
+    "Протокол зрелой слизи НИИ: акты проб, срезы капсул, этикетки 4-ПБ и странные сгустки.",
+    "Индикатор монтёра: папки чертежей Т1-Т3, паспорта насосов, журналы давления и корпуса КИП.",
+    "Акт изъятия ЧБ-0: схемы ячеек, фрагменты ГУСЛ, списки ячейки и редкие трофеи.",
+    "Подшивка справочников смены: памятки электрика, слесаря, фельдшера и индекс ГУСЛ.",
+    "Труборез депо: сборка и ремонт трубных ключей, уплотнений, эпоксидки и регуляторов воды.",
+    "Квитанция 8П14: маски ИП-4, сменные коробки, фильтры ФПП-15 и газоанализаторы.",
+    "Справка санпункта: укладка аптечек АИ-2, стерильных бинтов, нашатыря и морфина.",
+    "Рецептура маляра ЖЭК: валики, разметка мелом, чернила, сургуч и бытовые расходники.",
+    "Инструкция по щёлочи: дезрастворы, известь, противоожоговый гель и сорбенты.",
+    "Укладка санитарной бригады: фартуки, щипцы, скребки, стерильные мазки и зелёнка.",
+    "Запись автоклава НИИ: обезвреживание слизи, спирт, кислота и ампульная тара.",
+    "Кухонный ключ: раскладка и переработка консервов, круп, галет и пайковых брикетов.",
+    "Схема фонаря ФОС: сборка прожекторов, УФ-ламп, батарей и медной разводки.",
+    "Схема аппаратуры разведки: зеркальца, детекторы тумана и нелюдей, рации и глушилки.",
+    "Таблица подстанции: плавкие пробки, пускатели ПМЕ-211, паяльники и диэлектрики.",
+    "Памятка уборки сектора: каустик, мыло, скребки и грабли зачистки.",
+    "Руководство по щипцам: герметичные контейнеры проб, пломбы и газовые ампулы.",
+    "Премиальный талон: спецпайки, килька, термос цикория, кофе и энергетик Сирена.",
+    "Схема намотки: катушки пускателей, микросхемы, излучатели и шоковые узлы.",
+    "Бирка морга: санитарные мешки, антибиотики, обезболивающие и шприцы.",
+    "Формула дезраствора: ингаляторы от спор, мази, ожоговый гель и фильтры.",
+    "Полевой ремонт изолентой: гермоленты, прокладки, клинья и комплекты дверей.",
+    "Сварочный лист депо: шлакоотбойники, листовой металл, арматура и болторезы.",
+    "Схема бака РОКС: заправка напалмом и бензином, ремонт коридорных огнемётов.",
+    "Карта склейки ЭДП: ремонт и сборка бронежилетов, химброни и композитных вставок.",
+    "Памятка тихого прохода: войлок, смазка петель, шумовые банки и заточки.",
+    "Спецификация платы: узлы НЕТ-терминала, энергоячейки, ПСИ-стабилизатор и опытные стволы.",
+    "Спирт технический: обработка ран, стерильные бинты, вата, йод и зелёнка санпоста.",
+    "Бутыль кислоты: дезраствор, нейтрализация щёлочью, химпатроны и мазь от ожогов.",
+    "Мыло хозяйственное: мокрые повязки, чистящий комплект, дезраствор и гигиена блока.",
+    "Гермопрокладка: ленты, дверные клинья, асбест, герметик и укрепление проёмов.",
+    "Фильтр-канистра: маски ИП-4, сменные слои ФПП-15, угольный сорбент и газоанализатор.",
+    "Резиновая трубка: водяные насосы, регуляторы фильтра, очистка воды и слесарный ключ.",
+    "Батарейка Крона: питание фонарей ФОС, детекторов тумана, раций и сигнализаторов.",
+    "Диэлектрические перчатки: щитовой допуск, индикатор фазы, пробки, пускатели и пайка.",
+    "Моток пакли: подмотка резьбы, трубный ключ, графитка, манометры и арматура стояков.",
+    "Графитная смазка: тихий ход петель гермы, дверные клинья и уход за стволами.",
 }};
 
 } // namespace giga::game
