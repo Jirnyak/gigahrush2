@@ -7,6 +7,7 @@
 #include "ecs/registry.h"
 #include "game/action.h"
 #include "game/equip_slot.h"
+#include "game/pose_table.h"
 #include "game/prop_form_table.h"
 #include "sim/anchor.h"
 #include "world/gravity.h"
@@ -70,25 +71,6 @@ float gait_swing_max(FormId form);
 std::uint16_t form_gait_pose(FormId form, BodyScale s, const BodyFrame& f,
                              vec3 rootPos, const GaitState& g, PartPose* out);
 
-enum class PoseMotion : std::uint8_t {
-    Hold = 0, // плавный вход на ключевую позу и возврат к покою/походке
-    Cycle,    // огибающая + периодическое движение (еда, питьё, работа, сон)
-    Strike,   // замах назад -> удар/бросок вперёд -> плавный возврат
-};
-
-struct ActionPoseDef {
-    float torsoPitch = 0.0f; // рад, + наклон вперёд вокруг оси left
-    float headPitch = 0.0f;  // рад, + кивок вниз вокруг оси left
-    float armPitch = 0.0f;   // рад, - подъём руки вперёд/вверх вокруг left
-    float armInward = 0.0f;  // рад, сведение кистей к центру тела вокруг up
-    float legPitch = 0.0f;   // рад, - подгиб вперёд / + отвод ноги назад
-    float cycleAmp = 0.0f;   // амплитуда колебания руки (рад) для Cycle
-    float cycleFreq = 0.0f;  // число колебаний за окно
-    PoseMotion motion = PoseMotion::Hold;
-    std::uint8_t bothArms = 1; // 1 = обе руки, 0 = ведущая рука + противовес
-    std::uint8_t aim = 0;
-};
-
 struct SlotPoseInput {
     bool active = false;
     ActionId action = 0;
@@ -99,15 +81,14 @@ struct ActingPoseState {
     SlotPoseInput handL;
     SlotPoseInput handR;
     SlotPoseInput body;
-    const ActionPoseDef* carryL = nullptr;
-    const ActionPoseDef* carryR = nullptr;
+    const PoseDef* carryL = nullptr;
+    const PoseDef* carryR = nullptr;
     float lookPitch = 0.0f;
 };
 
-// Табличное описание позы действия и глагола (O(1) чтение).
-const ActionPoseDef& action_pose_def(ActionId id);
-const ActionPoseDef& verb_pose_def(VerbId v);
-const ActionPoseDef* carry_pose_def(ActPose p);
+const PoseDef& action_pose_def(ActionId id);
+const PoseDef& verb_pose_def(VerbId v);
+const PoseDef* carry_pose_def(PoseId p);
 
 // Поза с наложением активных окон `Acting` поверх походки/покоя; сохраняет
 // точное замыкание всех шарниров формы (`form_part_joint`).

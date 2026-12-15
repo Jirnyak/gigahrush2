@@ -150,7 +150,8 @@ def main():
         die("actions.csv has no data rows")
 
     verbs = load_verbs()
-    poses = load_enum(ACTION_WORDS_H, "ActPose")
+    from gen_pose_table import load_poses
+    poses = load_poses()
     deliveries = load_enum(ACTION_WORDS_H, "ActDelivery")
     channels = load_enum(CHANNEL_H, "DamageChannel")
     effect_index, timed = load_effects()
@@ -268,14 +269,14 @@ def main():
         costs.append(cost_of[ctok])
 
         ptok = (row["pose"] or "").strip()
-        # у строки с глаголом поза — глагола (kVerbPoses), вторая была бы развилкой без правила
+        # у строки с глаголом поза — глагола (строка poses.csv с его именем), вторая была бы развилкой без правила
         if vtok and ptok:
             die("%r: поза %r у строки с глаголом %r — её поза берётся у глагола"
                 % (aid, ptok, vtok))
         if not vtok and ptok not in poses:
-            die("%r: pose %r — одно из %s (enum ActPose, game/action_words.h)"
+            die("%r: pose %r — имя строки data/poses.csv (есть: %s)"
                 % (aid, ptok, "|".join(sorted(poses))))
-        pose_of.append(poses[ptok] if ptok else "Count")
+        pose_of.append(poses[vtok] if vtok else poses[ptok])
 
         dtok = (row["delivery"] or "").strip()
         if dtok not in deliveries:
@@ -332,6 +333,7 @@ def main():
     w("#include <cstdint>")
     w("")
     w("#include \"game/action_words.h\"")
+    w("#include \"game/pose_table.h\"")
     w("#include \"game/damage_channel.h\"")
     w("#include \"game/effect_table.h\"")
     w("#include \"game/verb_table.h\" // VerbId / kVerbCount — словарь S12.3, не литерал")
@@ -409,10 +411,10 @@ def main():
         w("    ActCost::%s,  // %s" % (COSTS[c][1], row["id"].strip()))
     w("};")
     w("")
-    w("// ПОЗА ОКНА — словарь ActPose; Count = поза глагола строки (kVerbPoses).")
-    w("inline constexpr ActPose kActionPose[kActionCount] = {")
+    w("// ПОЗА ОКНА — строка poses.csv; у строки с глаголом — поза глагола.")
+    w("inline constexpr PoseId kActionPose[kActionCount] = {")
     for row, ps in zip(rows, pose_of):
-        w("    ActPose::%s,  // %s" % (ps, row["id"].strip()))
+        w("    PoseId::%s,  // %s" % (ps, row["id"].strip()))
     w("};")
     w("")
     w("// ДОСТАВКА — словарь ActDelivery: куда ложится контакт строки.")

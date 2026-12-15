@@ -1,6 +1,7 @@
 #include "game/body_pose.h"
 
 #include <cmath>
+#include <iterator>
 
 #include "core/table_guard.h"
 #include "core/wrap.h"
@@ -35,70 +36,10 @@ float axis_of(vec3 v, int axis) {
     return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
 }
 
-template <class Id>
-struct PoseRow {
-    Id key;
-    const char* id;
-    ActionPoseDef def;
-};
+static_assert(std::size(kVerbPose) == kVerbCount,
+              "kVerbPose: число поз глаголов разъехалось с data/verbs.csv — перегенерируй pose_table.h");
 
-constexpr bool pose_id_eq(const char* a, const char* b) {
-    while (*a != '\0' && *a == *b) {
-        ++a;
-        ++b;
-    }
-    return *a == *b;
-}
-
-template <class Id, std::size_t N, std::size_t M>
-constexpr bool rows_match_ids(const PoseRow<Id> (&rows)[N],
-                              const char* const (&ids)[M]) {
-    if (N != M) return false;
-    for (std::size_t i = 0; i < N; ++i)
-        if (!pose_id_eq(rows[i].id, ids[i])) return false;
-    return true;
-}
-
-inline constexpr PoseRow<VerbId> kVerbPoses[] = {
-    {kVerbSleep,  "sleep",  {0.42f, 0.28f, -0.55f, 0.15f, 0.12f, 0.04f, 2.0f, PoseMotion::Cycle, 1}},
-    {kVerbEat,    "eat",    {0.16f, 0.18f, -1.60f, 0.32f, 0.00f, 0.22f, 2.0f, PoseMotion::Cycle, 1}},
-    {kVerbDrink,  "drink",  {0.08f, -0.18f, -1.75f, 0.35f, 0.00f, 0.18f, 2.0f, PoseMotion::Cycle, 1}},
-    {kVerbToilet, "toilet", {0.52f, 0.25f, -0.45f, 0.20f, -0.35f, 0.05f, 2.0f, PoseMotion::Cycle, 1}},
-    {kVerbWork,   "work",   {0.22f, 0.20f, -1.15f, 0.22f, 0.00f, 0.24f, 2.5f, PoseMotion::Cycle, 1}},
-    {kVerbHeal,   "heal",   {0.38f, 0.30f, -1.35f, 0.38f, 0.00f, 0.20f, 2.5f, PoseMotion::Cycle, 1}},
-    {kVerbTrade,  "trade",  {0.08f, 0.05f, -0.85f, 0.25f, 0.00f, 0.12f, 2.0f, PoseMotion::Cycle, 1}},
-    {kVerbStore,  "store",  {0.22f, 0.15f, -0.95f, 0.25f, 0.00f, 0.15f, 2.0f, PoseMotion::Cycle, 1}},
-    {kVerbSocial, "social", {0.04f, -0.05f, -0.65f, 0.18f, 0.00f, 0.18f, 2.0f, PoseMotion::Cycle, 1}},
-    {kVerbShelter,"shelter",{0.45f, 0.25f, -0.90f, 0.30f, -0.25f, 0.00f, 0.0f, PoseMotion::Hold, 1}},
-    {kVerbPatrol, "patrol", {0.00f, 0.00f, -0.25f, 0.00f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 1}},
-    {kVerbWander, "wander", {0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 1}},
-    {kVerbNest,   "nest",   {0.30f, 0.20f, -0.45f, 0.15f, -0.20f, 0.00f, 0.0f, PoseMotion::Hold, 1}},
-    {kVerbHunt,   "hunt",   {0.28f, -0.10f, -0.85f, 0.10f, 0.00f, 0.15f, 2.5f, PoseMotion::Cycle, 1}},
-    {kVerbHaul,   "haul",   {0.20f, 0.10f, -1.05f, 0.28f, 0.00f, 0.06f, 2.0f, PoseMotion::Cycle, 1}},
-    {kVerbProfit, "profit", {0.15f, 0.15f, -0.95f, 0.25f, 0.00f, 0.15f, 2.0f, PoseMotion::Cycle, 1}},
-    {kVerbStrike, "strike", {0.22f, 0.08f, -1.45f, 0.12f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 0}},
-    {kVerbKill,   "kill",   {0.25f, 0.10f, -1.50f, 0.15f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 0}},
-    {kVerbRob,    "rob",    {0.30f, 0.20f, -1.10f, 0.30f, 0.00f, 0.20f, 2.5f, PoseMotion::Cycle, 1}},
-    {kVerbCraft,  "craft",  {0.25f, 0.24f, -1.25f, 0.32f, 0.00f, 0.22f, 2.5f, PoseMotion::Cycle, 1}},
-    {kVerbFulfil, "fulfil", {0.08f, 0.05f, -0.75f, 0.22f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 1}},
-};
-GIGA_TABLE_BY_ENUM(kVerbPoses, &PoseRow<VerbId>::key, kVerbCount);
-static_assert(rows_match_ids(kVerbPoses, kVerbIds),
-              "kVerbPoses: имена или порядок строк разъехались с data/verbs.csv");
-
-inline constexpr PoseRow<ActPose> kActPoses[] = {
-    {ActPose::Shoot,  "shoot",  {0.08f, 0.00f, -1.55f, 0.12f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1}},
-    {ActPose::Reload, "reload", {0.15f, 0.22f, -1.20f, 0.35f, 0.00f, 0.22f, 2.0f, PoseMotion::Cycle, 0}},
-    {ActPose::Hurl,   "hurl",   {0.18f, 0.05f, -1.45f, 0.10f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 0}},
-    {ActPose::Swing,  "swing",  {0.22f, 0.08f, -1.45f, 0.12f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 0}},
-    {ActPose::Maul,   "maul",   {0.24f, 0.08f, -1.45f, 0.16f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 1}},
-    {ActPose::Shot,   "shot",   {0.10f, 0.00f, -1.50f, 0.20f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 1, 1}},
-    {ActPose::Ready,  "ready",  {0.00f, 0.00f, -1.22f, 0.10f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1}},
-    {ActPose::Torch,  "torch",  {0.00f, 0.00f, -1.15f, 0.18f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1}},
-};
-GIGA_TABLE_BY_ENUM(kActPoses, &PoseRow<ActPose>::key, ActPose::Count);
-
-inline constexpr ActionPoseDef kEmptyPose{};
+inline constexpr PoseDef kEmptyPose{};
 
 struct PoseAngles {
     float torsoPitch = 0.0f;
@@ -120,7 +61,7 @@ struct DefSample {
     float ramp = 0.0f;
 };
 
-DefSample eval_def_at(const ActionPoseDef& def, std::uint16_t phaseE3) {
+DefSample eval_def_at(const PoseDef& def, std::uint16_t phaseE3) {
     DefSample s;
     const std::uint16_t clamped = phaseE3 > 1000u ? 1000u : phaseE3;
     const float u = static_cast<float>(clamped) * 0.001f;
@@ -171,7 +112,7 @@ struct ArmBase {
     float yaw = 0.0f;
 };
 
-ArmBase carry_base(const ActionPoseDef* carry, float lookPitch, float side) {
+ArmBase carry_base(const PoseDef* carry, float lookPitch, float side) {
     ArmBase b;
     if (carry == nullptr) return b;
     b.pitch = carry->armPitch - (carry->aim != 0 ? lookPitch : 0.0f);
@@ -180,7 +121,7 @@ ArmBase carry_base(const ActionPoseDef* carry, float lookPitch, float side) {
 }
 
 // На краях окна рука стоит в позе ношения, а не в покое: очередь не роняет ствол между выстрелами
-float arm_pitch(const ArmBase& base, float sample, const ActionPoseDef& def,
+float arm_pitch(const ArmBase& base, float sample, const PoseDef& def,
                 const DefSample& s, float lookPitch) {
     return base.pitch * (1.0f - s.ramp) + sample -
            (def.aim != 0 ? lookPitch * s.ramp : 0.0f);
@@ -200,7 +141,7 @@ PoseAngles eval_acting_angles(const ActingPoseState& act) {
     out.armPitchR = br.pitch;
     out.armYawR = br.yaw;
     if (act.body.active) {
-        const ActionPoseDef& def = action_pose_def(act.body.action);
+        const PoseDef& def = action_pose_def(act.body.action);
         const DefSample s = eval_def_at(def, act.body.phaseE3);
         out.torsoPitch = s.torso;
         out.headPitch = s.head;
@@ -217,7 +158,7 @@ PoseAngles eval_acting_angles(const ActingPoseState& act) {
         }
     }
     if (act.handL.active) {
-        const ActionPoseDef& def = action_pose_def(act.handL.action);
+        const PoseDef& def = action_pose_def(act.handL.action);
         const DefSample s = eval_def_at(def, act.handL.phaseE3);
         out.armPitchL = arm_pitch(bl, s.arm, def, s, act.lookPitch);
         out.armYawL = arm_yaw(bl, -s.inward, s);
@@ -227,7 +168,7 @@ PoseAngles eval_acting_angles(const ActingPoseState& act) {
         }
     }
     if (act.handR.active) {
-        const ActionPoseDef& def = action_pose_def(act.handR.action);
+        const PoseDef& def = action_pose_def(act.handR.action);
         const DefSample s = eval_def_at(def, act.handR.phaseE3);
         out.armPitchR = arm_pitch(br, s.arm, def, s, act.lookPitch);
         out.armYawR = arm_yaw(br, s.inward, s);
@@ -404,20 +345,16 @@ float gait_swing_max(FormId form) {
     return 0.0f;
 }
 
-const ActionPoseDef& verb_pose_def(VerbId v) {
-    return v < kVerbCount ? kVerbPoses[v].def : kEmptyPose;
+const PoseDef* carry_pose_def(PoseId p) {
+    return p < PoseId::Count ? &kPoseTable[static_cast<std::size_t>(p)] : nullptr;
 }
 
-const ActionPoseDef* carry_pose_def(ActPose p) {
-    return p < ActPose::Count ? &kActPoses[static_cast<std::size_t>(p)].def : nullptr;
+const PoseDef& verb_pose_def(VerbId v) {
+    return v < kVerbCount ? kPoseTable[static_cast<std::size_t>(kVerbPose[v])] : kEmptyPose;
 }
 
-const ActionPoseDef& action_pose_def(ActionId id) {
-    if (id >= kActionCount) return kEmptyPose;
-    const VerbId v = kActionVerb[id];
-    if (v < kVerbCount) return kVerbPoses[v].def;
-    const ActPose p = kActionPose[id];
-    return p < ActPose::Count ? kActPoses[static_cast<std::size_t>(p)].def : kEmptyPose;
+const PoseDef& action_pose_def(ActionId id) {
+    return id < kActionCount ? kPoseTable[static_cast<std::size_t>(kActionPose[id])] : kEmptyPose;
 }
 
 std::uint16_t form_action_pose(FormId form, BodyScale s, const BodyFrame& f,
@@ -432,7 +369,7 @@ std::uint16_t form_action_pose(FormId form, BodyScale s, const BodyFrame& f,
 std::uint16_t form_verb_pose(FormId form, BodyScale s, const BodyFrame& f,
                              vec3 rootPos, const GaitState& g, VerbId verb,
                              std::uint16_t phaseE3, PartPose* out) {
-    const ActionPoseDef& def = verb_pose_def(verb);
+    const PoseDef& def = verb_pose_def(verb);
     const DefSample ds = eval_def_at(def, phaseE3);
     PoseAngles pa;
     pa.torsoPitch = ds.torso;

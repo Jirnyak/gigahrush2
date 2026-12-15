@@ -19,6 +19,7 @@
 #include <cstdint>
 
 #include "game/action_words.h"
+#include "game/pose_table.h"
 #include "game/damage_channel.h"
 #include "game/effect_table.h"
 #include "game/verb_table.h" // VerbId / kVerbCount — словарь S12.3, не литерал
@@ -214,26 +215,26 @@ inline constexpr ActCost kActionCost[kActionCount] = {
     ActCost::Carrier,  // heal
 };
 
-// ПОЗА ОКНА — словарь ActPose; Count = поза глагола строки (kVerbPoses).
-inline constexpr ActPose kActionPose[kActionCount] = {
-    ActPose::Shoot,  // shoot
-    ActPose::Reload,  // reload
-    ActPose::Hurl,  // hurl
-    ActPose::Swing,  // swing
-    ActPose::Maul,  // maul
-    ActPose::Shot,  // shot
-    ActPose::Count,  // rest
-    ActPose::Count,  // meal
-    ActPose::Count,  // sip
-    ActPose::Count,  // relief
-    ActPose::Shot,  // spit_web
-    ActPose::Shot,  // spit_slime
-    ActPose::Shot,  // shot_clause
-    ActPose::Shot,  // shot_idol
-    ActPose::Maul,  // maul_slime
-    ActPose::Maul,  // maul_clause
-    ActPose::Maul,  // maul_idol
-    ActPose::Count,  // heal
+// ПОЗА ОКНА — строка poses.csv; у строки с глаголом — поза глагола.
+inline constexpr PoseId kActionPose[kActionCount] = {
+    PoseId::Shoot,  // shoot
+    PoseId::Reload,  // reload
+    PoseId::Hurl,  // hurl
+    PoseId::Swing,  // swing
+    PoseId::Maul,  // maul
+    PoseId::Shot,  // shot
+    PoseId::Sleep,  // rest
+    PoseId::Eat,  // meal
+    PoseId::Drink,  // sip
+    PoseId::Toilet,  // relief
+    PoseId::Shot,  // spit_web
+    PoseId::Shot,  // spit_slime
+    PoseId::Shot,  // shot_clause
+    PoseId::Shot,  // shot_idol
+    PoseId::Maul,  // maul_slime
+    PoseId::Maul,  // maul_clause
+    PoseId::Maul,  // maul_idol
+    PoseId::Heal,  // heal
 };
 
 // ДОСТАВКА — словарь ActDelivery: куда ложится контакт строки.
