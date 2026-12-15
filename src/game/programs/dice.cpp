@@ -88,6 +88,57 @@ std::uint8_t dice_outcome_for(const Registry& reg, Entity session, std::uint8_t 
     return static_cast<std::uint8_t>(d->winner == seat ? DiceHoldSaid::Win : DiceHoldSaid::Lose);
 }
 
+std::int32_t clamp_i32(std::int32_t v, std::int32_t lo, std::int32_t hi) {
+    if (v < lo) return lo;
+    if (v > hi) return hi;
+    return v;
+}
+
+std::int32_t dice_bust_pct(std::int32_t dice, std::int32_t faces, std::int32_t margin) {
+    if (dice <= 0 || faces <= 0 || margin < dice) return 100;
+    const std::int32_t maxRoll = dice * faces;
+    if (margin >= maxRoll) return 0;
+    if (dice == 1) return ((faces - margin) * 100) / faces;
+    if (dice == 2) {
+        const std::int32_t total = faces * faces;
+        std::int32_t bust = 0;
+        for (std::int32_t a = 1; a <= faces; ++a) {
+            const std::int32_t maxB = margin - a;
+            if (maxB < faces) bust += maxB < 0 ? faces : (faces - maxB);
+        }
+        return (bust * 100) / total;
+    }
+    const std::int32_t span = maxRoll - dice;
+    if (span <= 0) return 50;
+    return clamp_i32(((maxRoll - margin) * 100) / span, 1, 99);
+}
+
+std::int32_t dice_risk_profile(const Session& s, const DiceState& d, const NpcPool& pool,
+                               std::uint8_t seat) {
+    const NpcId npc = s.npc[seat];
+    const std::uint32_t trait =
+        hash_u32(static_cast<std::uint32_t>(npc) * 0x9e3779b9u + 0x7f4a7c15u);
+    std::int32_t risk = static_cast<std::int32_t>(trait % 5u) - 2;
+    if (pool.valid(npc)) {
+        switch (pool.faction(npc)) {
+            case 0u: risk -= 1; break;
+            case 1u: break;
+            case 2u: risk += ((hash_u32(s.rng ^ trait) & 1u) != 0u) ? 2 : -1; break;
+            case 3u: risk = clamp_i32(risk, -1, 1); break;
+            case 4u: risk += 2; break;
+            default: break;
+        }
+        const std::int64_t cash = inventory_money(pool.inventory(npc));
+        const std::int64_t stake = d.stake > 0 ? static_cast<std::int64_t>(d.stake) : 1;
+        if (cash <= stake * 2) {
+            risk += risk > 0 ? 1 : -1;
+        } else if (cash >= stake * 15) {
+            risk += 1;
+        }
+    }
+    return clamp_i32(risk, -4, 4);
+}
+
 } // namespace
 
 std::uint8_t dice_start(Registry& reg, NpcPool& pool, Entity session) {
@@ -162,7 +213,8 @@ std::uint8_t dice_move(Registry& reg, NpcPool& pool, Entity session, std::uint8_
     return kProgramNoSaid;
 }
 
-std::uint8_t dice_ai_move(const Registry& reg, const NpcPool&, Entity session, std::uint8_t seat) {
+std::uint8_t dice_ai_move(const Registry& reg, const NpcPool& pool, Entity session,
+                          std::uint8_t seat) {
     const Session* s = reg.try_get<const Session>(session);
     const SessionBoard* b = reg.try_get<const SessionBoard>(session);
     const DiceState* d = reg.try_get<const DiceState>(session);
@@ -174,15 +226,42 @@ std::uint8_t dice_ai_move(const Registry& reg, const NpcPool&, Entity session, s
     if (d->rolls[seat] == 0) return static_cast<std::uint8_t>(DiceMove::Roll);
     if (static_cast<std::int32_t>(d->rolls[seat]) >= r.guard)
         return static_cast<std::uint8_t>(DiceMove::Hold);
+
     const std::uint8_t other = other_seat(seat);
     const std::int32_t my = d->score[seat];
+    const std::int32_t margin = r.target - my;
+    const std::int32_t bustPct = dice_bust_pct(r.dice, r.faces, margin);
+    const std::int32_t risk = dice_risk_profile(*s, *d, pool, seat);
+    const bool hotDoubles =
+        r.dice >= 2 && d->last[seat][0] != 0 && d->last[seat][0] == d->last[seat][1];
+
     if (d->held[other] != 0) {
         const std::int32_t their = d->score[other];
         if (my > their) return static_cast<std::uint8_t>(DiceMove::Hold);
-        if (my == their && my >= r.hold) return static_cast<std::uint8_t>(DiceMove::Hold);
+        if (my < their) {
+            return static_cast<std::uint8_t>(bustPct < 100 ? DiceMove::Roll : DiceMove::Hold);
+        }
+        const std::int32_t tieMaxBust = clamp_i32(48 + risk * 4 + (hotDoubles ? 4 : 0), 34, 64);
+        return static_cast<std::uint8_t>(bustPct <= tieMaxBust ? DiceMove::Roll : DiceMove::Hold);
+    }
+
+    if (bustPct == 0) return static_cast<std::uint8_t>(DiceMove::Roll);
+
+    const std::int32_t loHold = r.dice + 2;
+    const std::int32_t hiHold = r.target - 2 > loHold ? r.target - 2 : loHold;
+    const std::int32_t shift = clamp_i32(risk / 2, -2, 2);
+    const std::int32_t aimHold = clamp_i32(r.hold + shift, loHold, hiHold);
+
+    if (my < aimHold) {
+        const std::int32_t panicCap = clamp_i32(82 + risk * 3, 72, 92);
+        if (my >= r.hold - 1 && bustPct >= panicCap)
+            return static_cast<std::uint8_t>(DiceMove::Hold);
         return static_cast<std::uint8_t>(DiceMove::Roll);
     }
-    return static_cast<std::uint8_t>(my >= r.hold ? DiceMove::Hold : DiceMove::Roll);
+    if (my == aimHold && hotDoubles && risk >= 2 && bustPct <= 60) {
+        return static_cast<std::uint8_t>(DiceMove::Roll);
+    }
+    return static_cast<std::uint8_t>(DiceMove::Hold);
 }
 
 std::int32_t dice_slot(const Registry& reg, Entity session, std::uint8_t seat,

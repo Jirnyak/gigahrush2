@@ -14,7 +14,7 @@ namespace giga::game {
 using EffectId = std::uint8_t;
 inline constexpr EffectId kNoEffect = 0xFF;
 inline constexpr std::uint8_t kPerNone = 0xFF;
-inline constexpr std::size_t kEffectCount = 221;
+inline constexpr std::size_t kEffectCount = 254;
 
 struct EffectDef {
     Quantity quantity;
@@ -247,6 +247,39 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 55, kPerNone},  // heavy_plate_brace: перк: +24% к силе ног и хвата в тяжёлой штурмовой броне
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.22f, 0u, 55, kPerNone},  // heavy_plate_carry: перк: +22% к переносимому весу в тяжёлой броне
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.24f, 0u, 52, kPerNone},  // bolt_cutter_breach: перк: +24% урона в ближнем бою с аварийным болторезом в руках
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.45f, 0u, 29, kPerNone},  // clamp_storm_fury: Дар Шва (Сердечный Зажим): +45% ближнего урона в активном самосборе
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.35f, 0u, 29, kPerNone},  // clamp_storm_rush: Дар Шва (Сердечный Зажим): +35% скорости хода в активном самосборе
+    EffectDef{Quantity::Psimax, EffectOp::Pct, -0.3f, 0u, 28, kPerNone},  // clamp_hermetic_dread: Цена Зажима Шва: -30% запаса ПСИ внутри гермозоны
+    EffectDef{Quantity::Spread, EffectOp::Inv, 1.22f, 0u, kNoCond, kPerNone},  // veretar_focus: Дар Шва (Глазница Веретара): снижение разброса на 55% (1/2.22)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.35f, 0u, kNoCond, kPerNone},  // veretar_tempo: Дар Шва (Глазница Веретара): ускорение отката стрельбы и удара (1/1.35)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, -0.45f, 0u, kNoCond, kPerNone},  // veretar_fragile_mind: Цена Глазницы Веретара: -45% запаса ПСИ
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.75f, 0u, kNoCond, kPerNone},  // anchor_force: Дар Шва (Медный Якорь): +75% силы ног и хвата
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.6f, 0u, kNoCond, kPerNone},  // anchor_carry: Дар Шва (Медный Якорь): +60% переносимого веса
+    EffectDef{Quantity::Speed, EffectOp::Pct, -0.22f, 0u, kNoCond, kPerNone},  // anchor_lead_feet: Цена Медного Якоря: -22% скорости хода
+    EffectDef{Quantity::Psi, EffectOp::Bar, 30.0f, 0u, kNoCond, kPerNone},  // psi_stab_bar: ПСИ-стабилизатор: мгновенно +30 ПСИ
+    EffectDef{Quantity::Psi, EffectOp::Bar, 6.0f, 0u, kNoCond, kPerNone},  // psi_calm_brew: успокоительный отвар: +6 ПСИ при употреблении
+    EffectDef{Quantity::Psi, EffectOp::Bar, 15.0f, 0u, kNoCond, kPerNone},  // psi_antidep_bar: антидепрессант: +15 ПСИ при употреблении
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.18f, 3125u, kNoCond, kPerNone},  // painkiller_steady: обезболивающее: снижение разброса (1/1.18) на 25 с
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 3750u, kNoCond, kPerNone},  // antiemetic_relief: противорвотное: замедление трат еды и воды (1/1.30) на 30 с
+    EffectDef{Quantity::Psi, EffectOp::Bar, 20.0f, 0u, kNoCond, kPerNone},  // istotit_psi_bar: истотитная свеча: +20 ПСИ при зажжении
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.25f, 2500u, kNoCond, kPerNone},  // istotit_ward: истотитная свеча: +25% запаса ПСИ на 20 с
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.3f, 0u, kNoCond, kPerNone},  // build_glass_sprint: билд-перк: +30% скорости хода ценой запаса здоровья
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, -0.16f, 0u, kNoCond, kPerNone},  // build_glass_cost: цена билд-перка: -16% максимума здоровья
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.35f, 0u, kNoCond, kPerNone},  // build_berserk_edge: билд-перк: +35% ближнего урона ценой разброса
+    EffectDef{Quantity::Spread, EffectOp::Pct, 0.28f, 0u, kNoCond, kPerNone},  // build_berserk_cost: цена билд-перка: +28% разброса стрельбы
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.55f, 0u, kNoCond, kPerNone},  // build_sniper_brace: билд-перк: -35% разброса (1/1.55) ценой скорости хода
+    EffectDef{Quantity::Speed, EffectOp::Pct, -0.14f, 0u, kNoCond, kPerNone},  // build_sniper_cost: цена билд-перка: -14% скорости хода
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.35f, 0u, kNoCond, kPerNone},  // build_juggernaut_hp: билд-перк: +35% максимума здоровья ценой отката действий
+    EffectDef{Quantity::Cooldown, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // build_juggernaut_cost: цена билд-перка: +18% к откату удара и выстрела
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.4f, 0u, kNoCond, kPerNone},  // build_mule_haul: билд-перк: +40% переносимого веса ценой расхода пайка
+    EffectDef{Quantity::Upkeep, EffectOp::Pct, 0.24f, 0u, kNoCond, kPerNone},  // build_mule_cost: цена билд-перка: +24% расхода еды и воды
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.36f, 0u, kNoCond, kPerNone},  // build_psi_channel: билд-перк: +36% запаса ПСИ ценой запаса здоровья
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.32f, 0u, kNoCond, kPerNone},  // build_rapid_burst: билд-перк: -24% отката действий (1/1.32) ценой разброса
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.45f, 0u, kNoCond, kPerNone},  // build_heavy_crush: билд-перк: -31% отката тяжёлого оружия (1/1.45) ценой расхода сил
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.4f, 0u, kNoCond, kPerNone},  // build_ascetic_fast: билд-перк: -29% расхода еды и воды (1/1.40) ценой силы хвата
+    EffectDef{Quantity::Force, EffectOp::Pct, -0.15f, 0u, kNoCond, kPerNone},  // build_ascetic_cost: цена билд-перка: -15% силы ног и хвата
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.34f, 0u, 29, kPerNone},  // build_storm_hunter: билд-перк: +34% скорости в активном Самосборе (синергия с Сердечным Зажимом)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.35f, 0u, 28, kPerNone},  // build_hermetic_calm: билд-перк: +35% запаса ПСИ внутри гермозоны (гасит цену Сердечного Зажима)
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
@@ -471,6 +504,39 @@ inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
     "heavy_plate_brace",
     "heavy_plate_carry",
     "bolt_cutter_breach",
+    "clamp_storm_fury",
+    "clamp_storm_rush",
+    "clamp_hermetic_dread",
+    "veretar_focus",
+    "veretar_tempo",
+    "veretar_fragile_mind",
+    "anchor_force",
+    "anchor_carry",
+    "anchor_lead_feet",
+    "psi_stab_bar",
+    "psi_calm_brew",
+    "psi_antidep_bar",
+    "painkiller_steady",
+    "antiemetic_relief",
+    "istotit_psi_bar",
+    "istotit_ward",
+    "build_glass_sprint",
+    "build_glass_cost",
+    "build_berserk_edge",
+    "build_berserk_cost",
+    "build_sniper_brace",
+    "build_sniper_cost",
+    "build_juggernaut_hp",
+    "build_juggernaut_cost",
+    "build_mule_haul",
+    "build_mule_cost",
+    "build_psi_channel",
+    "build_rapid_burst",
+    "build_heavy_crush",
+    "build_ascetic_fast",
+    "build_ascetic_cost",
+    "build_storm_hunter",
+    "build_hermetic_calm",
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
@@ -695,6 +761,39 @@ inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
     "Стальной нагрудник",
     "Подгонка тяжёлых ремней",
     "Перекус замка",
+    "Ярость Шва",
+    "Рывок Шва",
+    "Тяжесть гермы",
+    "Сверхфокус Веретара",
+    "Такт Веретара",
+    "Хрупкий рассудок",
+    "Медный упор",
+    "Тяжёлый пояс",
+    "Свинцовая поступь",
+    "Стабилизация ПСИ",
+    "Тёплый отвар",
+    "Снятие срыва",
+    "Ровный пульс",
+    "Снятая тошнота",
+    "Свеча истотита",
+    "Тёплый контур",
+    "Стеклянный спринт",
+    "Тонкая кожа",
+    "Слепая ярость",
+    "Дрожь прицела",
+    "Вкопанная стойка",
+    "Тяжёлый шаг",
+    "Бетонный костяк",
+    "Неповоротливый хват",
+    "Вьючный вол",
+    "Двойной паёк",
+    "Обожжённый разум",
+    "Беглая отсечка",
+    "Кувалдный мах",
+    "Голодный пост",
+    "Сухие руки",
+    "Хищник Самосбора",
+    "Холод гермозоны",
 }};
 
 } // namespace giga::game

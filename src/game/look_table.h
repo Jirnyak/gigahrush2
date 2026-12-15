@@ -28,7 +28,7 @@ struct LookRuleDef {
     float ruleWeight;
 };
 
-inline constexpr std::uint16_t kLookRuleCount = 43u;
+inline constexpr std::uint16_t kLookRuleCount = 47u;
 inline constexpr LookRuleDef kLookRules[kLookRuleCount] = {
     {LookKind::Outfit, 0, "m_tank", 1, 0, 255, "", 0.5f},  // майка — у ликвидатора редкость
     {LookKind::Outfit, 0, "m_tank", kLookAnyFaction, 0, 255, "", 4.0f},  // майка
@@ -73,6 +73,10 @@ inline constexpr LookRuleDef kLookRules[kLookRuleCount] = {
     {LookKind::Outfit, 0, "m_hazmat", 5, 16, 255, "", 2.0f},  // Л-1 химзащита — свои
     {LookKind::Outfit, 1, "f_coat", 5, 16, 255, "", 4.0f},  // драповое пальто — свои
     {LookKind::Outfit, 1, "f_med", 5, 16, 255, "", 3.0f},  // медхалат — свои
+    {LookKind::Outfit, 0, "m_labcoat", 3, 16, 255, "", 8.0f},  // заляпанный лабораторный халат НИИ ОВС
+    {LookKind::Outfit, 0, "m_shroud", 2, 16, 255, "", 9.0f},  // лоскутная вощёная ряса Шва
+    {LookKind::Outfit, 1, "f_shroud", 2, 16, 255, "", 9.0f},  // длинная вощёная ряса культистки Шва
+    {LookKind::Outfit, 0, "m_telnyashka", 4, 16, 255, "", 7.0f},  // драная тельняшка и заплатанная роба дикого
 };
 
 } // namespace giga::game

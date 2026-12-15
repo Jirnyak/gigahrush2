@@ -3,18 +3,21 @@ meeting,РАЗГОВОР,,,,,chat,
 meeting,ЗАДАНИЕ,,,desire,,quest,выдать или сдать желание собеседника
 meeting,ТОРГ,,,barter,,,стол бартера; разговор закрыт
 meeting,РАССПРОСИТЬ,,,,,ask_block,расспросить о блоке и делах этажа
+meeting,ОБСТАНОВКА,,,,,ask_status,оценка среды снаряги и местных постов
 meeting,ИГРАТЬ,has_dice|partner_has_dice,,,,play,раздел мини-игр; условие — объединение условий игр раздела
 meeting,САМОСБОР,samosbor_active,,,,samosbor_warn,активная фаза самосбора на этаже
-meeting,ХИМЗАЩИТА,wearing_gasmask,,,,gasmask_ack,на говорящем надет противогаз ИП-4
-meeting,БРОНЯ,wearing_liquidator_armor,,,,liq_armor_ack,на говорящем надета броня ликвидатора
-meeting,ГЕРМОШЛЮЗ,in_hermetic,,,,hermetic_talk,разговор внутри гермозоны
-meeting,ГАЗ,in_toxic_gas,,,,gas_warn,говорящий стоит в удушливом газе
-meeting,ДЫМ,in_smoke,,,,smoke_warn,говорящий стоит в дыму
-meeting,ПОТОП,in_water,,,,flood_warn,говорящий стоит по пояс в воде
 meeting,СИРЕНА СБОРА,samosbor_warning,,,,samosbor_warn_talk,на этаже воет сирена предупреждения о скором самосборе
-meeting,БЕЗ ПРОТИВОГАЗА,in_toxic_gas_unmasked|in_smoke_unmasked,,,,unmasked_fork,говорящий в газе или дыму без надетого ИП-4
-meeting,МЕСТНЫЙ ПОСТ,in_workshop|in_medbay,,,,station_fork,разговор идёт у верстака или на медпосту
 meeting,УЙТИ,,,,,,
+ask_status,ЧТО ВОКРУГ,,,,,status_calm,текущая оценка обстановки и примет безопасности
+ask_status,ХИМЗАЩИТА,wearing_gasmask,,,,gasmask_ack,на говорящем надет противогаз ИП-4
+ask_status,БРОНЯ,wearing_liquidator_armor,,,,liq_armor_ack,на говорящем надета броня ликвидатора
+ask_status,ГЕРМОШЛЮЗ,in_hermetic,,,,hermetic_talk,разговор внутри гермозоны
+ask_status,ГАЗ,in_toxic_gas,,,,gas_warn,говорящий стоит в удушливом газе
+ask_status,ДЫМ,in_smoke,,,,smoke_warn,говорящий стоит в дыму
+ask_status,ПОТОП,in_water,,,,flood_warn,говорящий стоит по пояс в воде
+ask_status,БЕЗ ПРОТИВОГАЗА,in_toxic_gas_unmasked|in_smoke_unmasked,,,,unmasked_fork,говорящий в газе или дыму без надетого ИП-4
+ask_status,МЕСТНЫЙ ПОСТ,in_workshop|in_medbay,,,,station_fork,разговор идёт у верстака или на медпосту
+ask_status,НАЗАД,,,,,meeting,вернуться в корень разговора
 quest,,,silent,,,q_silent,
 quest,,,no_need,,,q_idle,
 quest,,,asked_wounded,,,q_ask_heal,

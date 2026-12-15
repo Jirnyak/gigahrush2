@@ -39,23 +39,27 @@ layout(push_constant) uniform Push {
 
 layout(location = 0) out vec4 outColor;
 
-float crt_screen(float timeSec, float samosborPulse) {
+float crt_screen(float timeSec, float samosborPulse, bool safeNoFlicker) {
+    if (safeNoFlicker) {
+        float scanline = sin(vWorldPos.y * 120.0) * 0.12 + 0.88;
+        return scanline + 0.25;
+    }
     float scanline = sin(vWorldPos.y * 120.0 + timeSec * 15.0) * 0.20 + 0.80;
     float staticNoise = flicker_hash11(floor(vWorldPos.y * 80.0) + floor(timeSec * 35.0)) * 0.25;
     float oscWave = exp(-180.0 * pow(fract(vWorldPos.x * 2.0) - (0.5 + 0.3 * sin(vWorldPos.z * 10.0 + timeSec * 6.0)), 2.0));
     staticNoise *= (1.0 + samosborPulse * 4.5);
-    oscWave *= (1.0 + samosborPulse * 3.0 * (0.5 + 0.5 * sin(timeSec * 40.0)));
+    oscWave *= (1.0 + samosborPulse * 1.5 * (0.5 + 0.5 * sin(timeSec * 3.1)));
     return scanline + staticNoise + oscWave * 2.5;
 }
 
 // Прежнее свечение уличного фонаря к силе его света: 1.57 / 2.6
 const float kLampGlow = 0.6;
 
-vec3 lamp_glow(float timeSec, float samosborPulse) {
+vec3 lamp_glow(float timeSec, float samosborPulse, bool safeNoFlicker) {
     if (vLightSlot == 0xFFFFu || vLightSlot >= uPointLightCount) return vec3(0.0);
     vec4 ci = uPointLights[vLightSlot].colorIntensity;
     vec3 glow = ci.rgb * ci.w * kLampGlow;
-    if ((vFlags & 7u) == GIGA_FLICKER_CRT) glow *= crt_screen(timeSec, samosborPulse);
+    if ((vFlags & 7u) == GIGA_FLICKER_CRT) glow *= crt_screen(timeSec, samosborPulse, safeNoFlicker);
     return glow;
 }
 
@@ -181,8 +185,9 @@ void main() {
         surface_light(vWorldPos, n_shading, V, specPow, specIntensity, pc.torus.x,
                       d, pc.fog.x, directDiffuse, directSpec);
 
-    vec3 amb = (skip & kSkipMeshLit) == 0u ? bounce_light(vWorldPos, n_shading, albedo, pc.torus.x)
-                                           : vec3(0.0);
+    vec3 amb = (skip & kSkipMeshLit) == 0u
+                   ? bounce_light(vWorldPos, n_shading, albedo, pc.torus.x, pc.fog.w)
+                   : vec3(0.0);
 
     float ao = kAoFloor + (1.0 - kAoFloor) * vAo;
     float aoDirect = mix(1.0, ao, pc.torus.y);
@@ -197,19 +202,28 @@ void main() {
         lit += envEnergy * rimColor * (rimPow * rimStrength);
         if (hasAtlas && lookSlot == 1u)
             lit += directDiffuse * (vec3(0.14, 0.045, 0.025) * aoDirect * (0.35 + 0.65 * oneMinusV));
+        if (pc.fog.z > 0.5) {
+            float envLum = dot(envEnergy, vec3(0.2126, 0.7152, 0.0722));
+            float darkNeed = 1.0 - smoothstep(0.02, 0.18, envLum);
+            float nearFade = 1.0 - smoothstep(10.0, 24.0, d);
+            vec3 bodyRimTint = mix(vec3(0.14, 0.17, 0.19) * fog_biome_tint(pc.fog.w),
+                                   albedo * 0.55 + vec3(0.08), 0.42);
+            lit += bodyRimTint * (rimPow * darkNeed * nearFade * 0.13);
+        }
     }
 
     float timeSec = pc.torus.w;
     float samosborPulse = clamp(pc.torus.z, 0.0, 1.0);
+    bool safeNoFlicker = fog_safe_no_flicker(pc.fog.w);
 
-    lit += lamp_glow(timeSec, samosborPulse);
+    lit += lamp_glow(timeSec, samosborPulse, safeNoFlicker);
 
     if ((skip & kSkipMeshFog) == 0u)
         lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y, gl_FragCoord.xy,
-                           samosborPulse);
+                           samosborPulse, pc.torus.x, pc.fog.w);
     if ((skip & kSkipMeshMed) == 0u)
-        lit = eye_medium_apply(lit, eye_medium_march(pc.camPos.xyz, vWorldPos));
+        lit = eye_medium_apply(lit, eye_medium_march(pc.camPos.xyz, vWorldPos), amb);
     outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y,
-                               samosborPulse, timeSec),
+                               samosborPulse, timeSec, pc.fog.w),
                     1.0);
 }

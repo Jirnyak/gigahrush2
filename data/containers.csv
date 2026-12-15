@@ -33,3 +33,7 @@ infirmary_quarantine_bin,crate,crate_infirmary_quarantine_bin,КАРАНТИНН
 substation_relay_rack,crate,crate_substation_relay_rack,РЕЛЕЙНАЯ СТОЙКА,"релейная стойка подстанции: пускатели ПМЕ-211, микросхемы и пробки-автоматы"
 substation_hv_locker,locked_locker,crate_substation_hv_locker,ВЫСОКОВОЛЬТНЫЙ ШКАФ,"высоковольтный шкаф подстанции: диэлектрики, паяльники, ФОС и энергоячейки"
 substation_cable_drum,crate,crate_substation_cable_drum,КАБЕЛЬНЫЙ ЯЩИК,"кабельный ящик подстанции: медный провод, изолента, трубки и инструмент"
+slaughterhouse_vault,safe,crate_slaughterhouse_vault,СЕЙФ УБОЙНОГО ЦЕХА,"сейф цеха №15 под замком: мясные пробы, броня, редкий Дар Шва и накладные"
+reactor_core_safe,safe,crate_reactor_core_safe,СЕЙФ БЩУ РЕАКТОРА,"глубинный сейф блока №-2: редкие чертежи Т3, энергоячейки и артефакты Шва"
+metro_locker,locked_locker,crate_metro_locker,ШКАФ ДЕЖУРНОГО МЕТРО,"шкаф станции №-1 под замком: пропуска, ФОС, перевязка, инструмент и накладные"
+bazaar_lockbox,locked_locker,crate_bazaar_lockbox,КАССОВЫЙ ЯЩИК БАЗАРА,"запертый ларь рынка №14: контрабанда, редкие запчасти, патроны и наличные"

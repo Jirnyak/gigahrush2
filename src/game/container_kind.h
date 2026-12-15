@@ -9,7 +9,7 @@
 
 namespace giga::game {
 
-inline constexpr std::uint8_t kContainerKindCount = 34u;
+inline constexpr std::uint8_t kContainerKindCount = 38u;
 
 enum class ContainerKind : std::uint8_t {
     PublicBox,
@@ -46,6 +46,10 @@ enum class ContainerKind : std::uint8_t {
     SubstationRelayRack,
     SubstationHvLocker,
     SubstationCableDrum,
+    SlaughterhouseVault,
+    ReactorCoreSafe,
+    MetroLocker,
+    BazaarLockbox,
     Count
 };
 
@@ -125,6 +129,14 @@ inline constexpr ContainerDef kContainerDefs[kContainerKindCount] = {
     {"substation_hv_locker", interact_row("locked_locker"), 119, "ВЫСОКОВОЛЬТНЫЙ ШКАФ"},
     // кабельный ящик подстанции: медный провод, изолента, трубки и инструмент
     {"substation_cable_drum", interact_row("crate"), 120, "КАБЕЛЬНЫЙ ЯЩИК"},
+    // сейф цеха №15 под замком: мясные пробы, броня, редкий Дар Шва и накладные
+    {"slaughterhouse_vault", interact_row("safe"), 121, "СЕЙФ УБОЙНОГО ЦЕХА"},
+    // глубинный сейф блока №-2: редкие чертежи Т3, энергоячейки и артефакты Шва
+    {"reactor_core_safe", interact_row("safe"), 122, "СЕЙФ БЩУ РЕАКТОРА"},
+    // шкаф станции №-1 под замком: пропуска, ФОС, перевязка, инструмент и накладные
+    {"metro_locker", interact_row("locked_locker"), 123, "ШКАФ ДЕЖУРНОГО МЕТРО"},
+    // запертый ларь рынка №14: контрабанда, редкие запчасти, патроны и наличные
+    {"bazaar_lockbox", interact_row("locked_locker"), 124, "КАССОВЫЙ ЯЩИК БАЗАРА"},
 };
 
 inline const ContainerDef& container_def(ContainerKind k) {
