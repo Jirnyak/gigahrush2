@@ -1031,7 +1031,7 @@ static void test_gait_one_law_for_every_body() {
     const Entity d = embody_as_player(reg, pool, rd, 0); // носитель камеры, бежит
     CHECK(a != entt::null && b != entt::null && c != entt::null && d != entt::null);
     if (a == entt::null || b == entt::null || c == entt::null || d == entt::null) return;
-    CHECK(reg.all_of<CameraTag>(d) && !reg.all_of<CameraTag>(a));
+    CHECK(reg.all_of<Controller>(d) && !reg.all_of<Controller>(a));
     const NpcId ids[4] = {ra, rb, rc, rd};
     const Entity es[4] = {a, b, c, d};
     const float water0[4] = {kNeedMax, 0.25f * kNeedMax, kNeedMax, kNeedMax};
@@ -1110,7 +1110,7 @@ static void test_pace_one_door_for_every_body() {
     const Entity b = embody(reg, pool, tb, 0);
     CHECK(a != entt::null && b != entt::null);
     if (a == entt::null || b == entt::null) return;
-    CHECK(!reg.all_of<CameraTag>(a) && !reg.all_of<CameraTag>(b));
+    CHECK(!reg.all_of<Controller>(a) && !reg.all_of<Controller>(b));
 
     // A: изнеможён (сон 0), сыт и напоен; перегружен; скорость 10, сила 16.
     Needs& na = pool.needs(ta);

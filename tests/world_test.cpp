@@ -1332,7 +1332,7 @@ static void test_camera_component_is_movable() {
 
     Entity a = reg.create();
     reg.emplace<Transform>(a, Transform{vec3{1, 2, 3}, 0});
-    reg.emplace<CameraTag>(a, CameraTag{});
+    reg.emplace<Camera>(a);
     CameraMatrices m = compute_camera(reg, 1.777f);
     CHECK(m.valid);
     CHECK_NEAR(m.eye.x, 1.0f, 1e-4f);
@@ -1558,14 +1558,14 @@ static void test_six_axis_isotropy() {
         const Entity ce = camReg.create();
         camReg.emplace<Transform>(ce, Transform{vec3{20.0f, 20.0f, 20.0f}, 0});
         camReg.emplace<Velocity>(ce);
-        camReg.emplace<CameraTag>(ce, CameraTag{1.2f, 0});
         BodyParts seatParts;
-        seatParts.count = 1;
-        seatParts.part[0].pos = vec3{20.0f, 20.0f, 20.0f} + up * 0.7f;
+        seatParts.count = 2;
+        seatParts.part[1].pos = vec3{20.0f, 20.0f, 20.0f} + up * 0.7f;
         camReg.emplace<BodyParts>(ce, seatParts);
+        camera_seat(camReg, ce, 1);
         camReg.emplace<Controller>(ce, Controller{4.0f, vec3{1.0f, 0.0f, 0.0f}, false, false,
                                                   0.0f, 0.6f});
-        const CameraMatrices cm = compute_camera(camReg, 1.5f, f);
+        const CameraMatrices cm = compute_camera(camReg, 1.5f);
         CHECK(cm.valid);
         const vec3 eyeDelta = wrap_delta3(vec3{20.0f, 20.0f, 20.0f}, cm.eye, kWorldExtent);
         CHECK_NEAR(dot(eyeDelta, up), 0.7f, 1e-4f);

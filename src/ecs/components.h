@@ -67,9 +67,8 @@ struct Climb {
     float run = 1.0f;
 };
 
-struct CameraTag {
+struct Camera {
     float fovY = 1.2f;   // radians
-    std::uint8_t seat = 0; // часть BodyParts носителя, с которой камера делит якорь
 };
 
 struct Look {
@@ -219,7 +218,7 @@ GIGA_ROW(giga::CarriedVelocity);
 GIGA_ROW(giga::GravityAffected);
 GIGA_ROW(giga::Jump);
 GIGA_ROW(giga::Climb);
-GIGA_ROW(giga::CameraTag);
+GIGA_ROW(giga::Camera);
 GIGA_ROW(giga::Look);
 GIGA_ROW_BYTES(giga::Look, 12);
 GIGA_ROW(giga::Controller);

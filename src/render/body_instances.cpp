@@ -8,6 +8,7 @@
 #include "game/mob_table.h"
 #include "game/prop_system.h"
 #include "render/prop_pass.h"
+#include "sim/camera.h"
 #include "world/types.h"
 
 namespace giga::gpu {
@@ -48,7 +49,13 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
     const auto* rigidBodyPool   = reg.storage<RigidBody>();
     const auto* contactFormPool = reg.storage<ContactForm>();
     const auto* propMeshPool    = reg.storage<game::PropMesh>();
-    const auto* cameraPool      = reg.storage<CameraTag>();
+    Entity seatOf = entt::null;
+    std::uint8_t seatNode = 0;
+    if (const Entity camE = camera_entity(reg); camE != entt::null)
+        if (const Anchor* seat = reg.try_get<const Anchor>(camE)) {
+            seatOf = seat->to;
+            seatNode = seat->node;
+        }
 
     auto view = reg.view<const Transform, const AABB, const Renderable>(
         entt::exclude<StaticPropTag>);
@@ -67,8 +74,7 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
         const vec3 c = camPos + d;
         const BodyParts* bp = pool_get(bodyPartsPool, e);
         const bool hasParts = bp != nullptr && bp->count != 0;
-        const CameraTag* cam = pool_get(cameraPool, e);
-        if (cam != nullptr && !hasParts) continue;
+        if (e == seatOf && !hasParts) continue;
         if (out.dynamic_full()) {
             const std::uint32_t needed =
                 hasParts ? static_cast<std::uint32_t>(std::min(bp->count, kMaxBodyParts))
@@ -87,7 +93,7 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
             const std::uint8_t partCount = std::min(bp->count, kMaxBodyParts);
             for (std::uint8_t i = 0; i < partCount; ++i) {
                 const BodyPart& p = bp->part[i];
-                if (cam != nullptr && cam->seat == i) continue;
+                if (e == seatOf && seatNode == i) continue;
                 stamp_look(inst, ap, p.layer);
                 inst.matId = p.matId;
                 inst.color = p.matId != 0 ? game::prop_material_color(p.matId) : rr.color;

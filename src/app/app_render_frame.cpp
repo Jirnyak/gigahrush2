@@ -704,10 +704,7 @@ void shot_handle_early_player_death(ShotCaptureState& shot,
         int rw = 0, rh = 0;
         SDL_GetWindowSizeInPixels(window, &rw, &rh);
         const float aspect = rh > 0 ? static_cast<float>(rw) / rh : 1.0f;
-        const vec3 up = activeLayer != kInvalidLayer
-                            ? stack.layer(activeLayer).gravity().up_vector()
-                            : vec3{0.0f, 0.0f, 1.0f};
-        const CameraMatrices snap = compute_camera(reg, aspect, up);
+        const CameraMatrices snap = compute_camera(reg, aspect);
         if (snap.valid) lastCamMat = snap;
     }
     if (!shot.playerDiedEarly) {

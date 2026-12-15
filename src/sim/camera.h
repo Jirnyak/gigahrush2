@@ -22,13 +22,11 @@ struct CameraBasis {
     vec3 up{0.0f, 0.0f, 1.0f};
 };
 
-// aspect = drawable width / height. up = world up vector (defaults to +Z).
-CameraMatrices compute_camera(Registry& reg, float aspect,
-                              vec3 up = vec3{0.0f, 0.0f, 1.0f});
-CameraMatrices compute_camera(Registry& reg, float aspect,
-                              const GravityFrame& frame);
+Entity camera_entity(const Registry& reg);
+Entity camera_seat(Registry& reg, Entity to, std::uint8_t node);
+void camera_release(Registry& reg);
 
-std::uint32_t camera_eyes(const Registry& reg, vec3* out, std::uint32_t cap);
+CameraMatrices compute_camera(const Registry& reg, float aspect);
 
 // Пара глаз — левый и правый, разведённые на базу стерео.
 struct StereoCameraMatrices {
@@ -44,9 +42,8 @@ inline constexpr float kDefaultIpd = 0.064f;
 inline constexpr float kMinIpd = 0.050f;
 inline constexpr float kMaxIpd = 0.078f;
 
-StereoCameraMatrices compute_stereo_camera(Registry& reg, float eyeAspect,
-                                           float ipd = kDefaultIpd,
-                                           vec3 up = vec3{0.0f, 0.0f, 1.0f});
+StereoCameraMatrices compute_stereo_camera(const Registry& reg, float eyeAspect,
+                                           float ipd = kDefaultIpd);
 
 // Forward direction from yaw/pitch in the given GravityFrame (right-handed).
 vec3 camera_forward(float yaw, float pitch, const GravityFrame& frame);

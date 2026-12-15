@@ -852,8 +852,8 @@ int main(int argc, char** argv) {
         int rw = 0, rh = 0;
         SDL_GetWindowSizeInPixels(window, &rw, &rh);
         const float aspect0 = rh > 0 ? static_cast<float>(rw) / rh : 1.0f;
-        const vec3 up0 = stack.layer(activeLayer).gravity().up_vector();
-        const CameraMatrices snap0 = compute_camera(reg, aspect0, up0);
+        camera_seat(reg, player, game::body_sense_node(reg, player));
+        const CameraMatrices snap0 = compute_camera(reg, aspect0);
         if (snap0.valid) lastCamMat = snap0;
     }
 
@@ -1489,8 +1489,9 @@ int main(int argc, char** argv) {
             const MacroGrid& activeGrid = activeWorld.grid();
             {
                 vec3 eyes[giga::kMaxPresenceCenters];
-                const std::uint32_t nEyes =
-                    giga::camera_eyes(reg, eyes, giga::kMaxPresenceCenters);
+                std::uint32_t nEyes = 0;
+                for (auto [pe, ptr, pctl] : reg.view<const Transform, const Controller>().each())
+                    if (nEyes < giga::kMaxPresenceCenters) eyes[nEyes++] = ptr.pos;
                 giga::presence_set_centers(eyes, nEyes);
             }
             game::lamp_levels_step(reg, activeLayer, g_lampTable,
@@ -2334,7 +2335,7 @@ int main(int argc, char** argv) {
                             currentFloor, reg, stack, activeLayer, window,
                             lastCamMat);
                     }
-                    if (reg.valid(player)) reg.remove<CameraTag>(player);
+                    camera_release(reg);
                     player = entt::null;
                     giga::app::crash_log_breadcrumb("run", "player_death");
                     soak_log("[soak] EVENT run-over: тело камеры погибло на слое %u, "
@@ -2390,6 +2391,13 @@ int main(int argc, char** argv) {
             }
             // Раз за кадр после всех тиков и до сборки тел рендером: решения тика позу не читают
             game::body_parts_step(reg, pool, stack, activeLayer, simTick);
+            if (reg.valid(player)) {
+                const Entity camE = camera_entity(reg);
+                const Anchor* seat = camE != entt::null ? reg.try_get<const Anchor>(camE) : nullptr;
+                if (seat == nullptr || seat->to != player)
+                    camera_seat(reg, player, game::body_sense_node(reg, player));
+            }
+            anchor_step(reg);
             if (guard >= 8 && simAccum >= kSimDt) {
                 const unsigned long long dropped =
                     static_cast<unsigned long long>(simAccum / kSimDt);
@@ -2415,7 +2423,7 @@ int main(int argc, char** argv) {
         const vec3 worldUp = (activeLayer != kInvalidLayer)
             ? stack.layer(activeLayer).gravity().up_vector()
             : vec3{0.0f, 0.0f, 1.0f};
-        CameraMatrices camMat = compute_camera(reg, aspect, worldUp);
+        CameraMatrices camMat = compute_camera(reg, aspect);
         if (camMat.valid)
             lastCamMat = camMat;
         else if (lastCamMat.valid)
@@ -2423,7 +2431,7 @@ int main(int argc, char** argv) {
         const float eyeAspect =
             fbh > 0 ? (static_cast<float>(fbw) * 0.5f) / fbh : 1.0f;
         StereoCameraMatrices stereoCam =
-            vrMode ? compute_stereo_camera(reg, eyeAspect, vrIpd, worldUp)
+            vrMode ? compute_stereo_camera(reg, eyeAspect, vrIpd)
                    : StereoCameraMatrices{};
         // Если пара не собралась (нет камеры) — 3D нечем рисовать, кадр
         // остаётся моно, а не чёрным.

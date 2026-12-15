@@ -87,12 +87,12 @@ static_assert(rows_match_ids(kVerbPoses, kVerbIds),
               "kVerbPoses: имена или порядок строк разъехались с data/verbs.csv");
 
 inline constexpr PoseRow<ActPose> kActPoses[] = {
-    {ActPose::Shoot,  "shoot",  {0.08f, 0.05f, -1.55f, 0.12f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1}},
+    {ActPose::Shoot,  "shoot",  {0.08f, 0.00f, -1.55f, 0.12f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1}},
     {ActPose::Reload, "reload", {0.15f, 0.22f, -1.20f, 0.35f, 0.00f, 0.22f, 2.0f, PoseMotion::Cycle, 0}},
     {ActPose::Hurl,   "hurl",   {0.18f, 0.05f, -1.45f, 0.10f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 0}},
     {ActPose::Swing,  "swing",  {0.22f, 0.08f, -1.45f, 0.12f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 0}},
     {ActPose::Maul,   "maul",   {0.24f, 0.08f, -1.45f, 0.16f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 1}},
-    {ActPose::Shot,   "shot",   {0.10f, 0.05f, -1.50f, 0.20f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 1, 1}},
+    {ActPose::Shot,   "shot",   {0.10f, 0.00f, -1.50f, 0.20f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 1, 1}},
     {ActPose::Ready,  "ready",  {0.00f, 0.00f, -1.22f, 0.10f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1}},
     {ActPose::Torch,  "torch",  {0.00f, 0.00f, -1.15f, 0.18f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0, 1}},
 };
@@ -313,13 +313,13 @@ std::uint16_t build_form_pose(FormId form, BodyScale s, const BodyFrame& f,
         const PartPose& par = out[sd.parent];
         const PartJoint pj = form_part_joint(form, s, i);
         p.q = quat_normalize(quat_mul(par.q, local));
+        // Голова смотрит по взгляду тела: наклон корпуса двигает шею, но не уводит взгляд
+        if (sd.partRole == FormRole::Head) {
+            const float nod = 0.5f * (pa.headPitch - pa.lookPitch);
+            p.q = quat_normalize(quat_mul(qBody, quat{0.0f, std::sin(nod), 0.0f, std::cos(nod)}));
+        }
         const vec3 joint = par.pos + quat_rotate(par.q, pj.inParent);
         p.pos = joint - quat_rotate(p.q, pj.inPart);
-        // Голова следит за взглядом на месте: поворот вокруг шеи сдвинул бы якорь камеры
-        if (sd.partRole == FormRole::Head && pa.lookPitch != 0.0f)
-            p.q = quat_normalize(quat_mul(
-                p.q, quat{0.0f, std::sin(-0.5f * pa.lookPitch), 0.0f,
-                          std::cos(-0.5f * pa.lookPitch)}));
     }
     return def.count;
 }
@@ -630,6 +630,11 @@ std::uint8_t body_hand_node(const Registry& reg, Entity e, int hand) {
             return static_cast<std::uint8_t>(i);
     }
     return 0;
+}
+
+std::uint8_t body_sense_node(const Registry& reg, Entity e) {
+    const BodyPlan* plan = reg.try_get<const BodyPlan>(e);
+    return plan != nullptr ? form_role_seg(plan->form, FormRole::Head) : std::uint8_t{0};
 }
 
 // Вылет тела от центра в сторону dir: ноша касается гнезда поверхностью, а не центром

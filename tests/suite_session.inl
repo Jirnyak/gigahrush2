@@ -31,7 +31,7 @@ static void session_npc_vs_npc_conserves_money() {
     const ActorPair a = make_actor(reg, pool, 200, false);
     const ActorPair b = make_actor(reg, pool, 200, false);
     CHECK(a.body != entt::null && b.body != entt::null);
-    CHECK(!reg.all_of<CameraTag>(a.body) && !reg.all_of<CameraTag>(b.body));
+    CHECK(!reg.all_of<Controller>(a.body) && !reg.all_of<Controller>(b.body));
 
     const std::int64_t totalBefore =
         inventory_money(pool.inventory(a.id)) + inventory_money(pool.inventory(b.id));
@@ -142,7 +142,7 @@ static void session_seat_symmetry_and_player_seat1() {
 
     const ActorPair npc0 = make_actor(reg, pool, 250, false);
     const ActorPair plr1 = make_actor(reg, pool, 150, true);
-    CHECK(reg.all_of<CameraTag>(plr1.body) && !reg.all_of<CameraTag>(npc0.body));
+    CHECK(reg.all_of<Controller>(plr1.body) && !reg.all_of<Controller>(npc0.body));
 
     std::uint32_t handoffSeed = 0;
     for (std::uint32_t s = 1; s < 200; ++s) {

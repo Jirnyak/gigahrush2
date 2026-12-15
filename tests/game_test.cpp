@@ -344,14 +344,14 @@ static void test_player_is_a_record() {
     Registry reg;
     Entity shortP = embody_as_player(reg, pool, shortId, 0);
     CHECK(pool.is_player(shortId));
-    CHECK(reg.all_of<CameraTag>(shortP));
+    CHECK(reg.all_of<Controller>(shortP));
     CHECK(reg.all_of<Controller>(shortP));
 
     // Switch bodies: fold the short one back, embody the tall one as player.
     fold_back(reg, pool, NpcRef{shortId, pool.generation(shortId)}, shortP);
     CHECK(!pool.is_player(shortId));
     Entity tallP = embody_as_player(reg, pool, tallId, 0);
-    CHECK(reg.all_of<CameraTag>(tallP));
+    CHECK(reg.all_of<Controller>(tallP));
 
     // The player record dies exactly like any NPC — no privileged path.
     pool.kill(tallId);
@@ -1218,7 +1218,7 @@ static void test_elevator_cabin_all() {
             }
         }
         CHECK(compEnt != entt::null && byEnt != entt::null);
-        CHECK(!ecs.all_of<CameraTag>(compEnt));
+        CHECK(!ecs.all_of<Controller>(compEnt));
 
         const vec3 riderOff{0.22f, -0.18f, -0.10f};
         const vec3 compOff{-0.35f, 0.28f, -0.12f};
@@ -1372,7 +1372,7 @@ static void test_elevator_cabin_all() {
         pool.cz(npc) = 3u;
         Entity npcEnt = embody(reg, pool, npc, LayerId{0});
         reg.get<Transform>(npcEnt).pos = centre + vec3{0.20f, 0.10f, -0.40f};
-        CHECK(!reg.all_of<CameraTag>(npcEnt));
+        CHECK(!reg.all_of<Controller>(npcEnt));
 
         Entity box = reg.create();
         reg.emplace<Transform>(box, centre + vec3{0.20f, 0.10f, -0.40f}, LayerId{0});
@@ -4322,7 +4322,7 @@ static void test_wave3a_regressions() {
         pool.hp(pid) = 40;
         pool.max_hp(pid) = 40;
         const Entity pEnt = embody_as_player(ecs, pool, pid, 0);
-        CHECK(ecs.all_of<CameraTag>(pEnt));
+        CHECK(ecs.all_of<Controller>(pEnt));
         CHECK(inventory_give(pool.inventory(pid), item_of_row(1), 2) == 0);
         EventBus bus;
         apply_damage(ecs, pool, pEnt, 10000, DamageChannel::Kinetic, entt::null);

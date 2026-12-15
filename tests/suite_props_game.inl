@@ -387,7 +387,7 @@ static void test_living_body_poses_in_parts() {
         reg.emplace<Transform>(viewer, Transform{c, g});
         reg.emplace<AABB>(viewer, AABB{half});
         reg.emplace<game::BodyPlan>(viewer);
-        reg.emplace<CameraTag>(viewer);
+        camera_seat(reg, viewer, 0);
 
         const game::BodyPoseTick t = game::body_parts_step(reg, pose_no_records(), stack, g);
         CHECK(t.posed == 2u);

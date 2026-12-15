@@ -12,17 +12,13 @@ Entity embody_as_player(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     Entity e = embody(reg, pool, id, layer);
     if (e == entt::null) return e;
 
-    take_camera(reg, pool, e, id);
+    take_pult(reg, pool, e, id);
 
     reg.emplace_or_replace<Equipped>(e, Equipped{});
     return e;
 }
 
-void take_camera(Registry& reg, NpcPool& pool, Entity e, NpcId id) {
-    CameraTag cam;
-    if (const BodyPlan* plan = reg.try_get<const BodyPlan>(e))
-        cam.seat = form_role_seg(plan->form, FormRole::Head);
-    reg.emplace_or_replace<CameraTag>(e, cam);
+void take_pult(Registry& reg, NpcPool& pool, Entity e, NpcId id) {
     reg.emplace_or_replace<Controller>(e,
                                        Controller{kWalkSpeedMps, {0, 0, 0}, false});
     (void)reg.get_or_emplace<PlayerMelee>(e);

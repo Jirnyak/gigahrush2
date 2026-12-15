@@ -406,7 +406,7 @@ static void test_perceive_all() {
         const vec3 behindAt{20.1f, y, kStandZ};   // 10 м по −x, за спиной
         const Entity obs = st.resident(Faction::Citizens, obsAt);
         const Entity foe = st.mob(MobKind::Zombie, behindAt);
-        CHECK(st.reg.try_get<CameraTag>(obs) == nullptr);  // НЕ носитель камеры
+        CHECK(st.reg.try_get<Controller>(obs) == nullptr);  // НЕ носитель камеры
         CHECK(st.reg.try_get<Look>(foe) == nullptr);       // враг не смотрит
         const float gap = obsAt.x - behindAt.x;
         CHECK(gap < perceive_detail::sense_row(SenseClass::Resident).sightM);

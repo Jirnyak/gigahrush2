@@ -614,8 +614,8 @@ static void test_samosbor2_all() {
         const Entity camE = embody_as_player(reg, pool, camId, layer);
         CHECK(resE != entt::null);
         CHECK(camE != entt::null);
-        CHECK(reg.all_of<CameraTag>(camE));
-        CHECK(!reg.all_of<CameraTag>(resE));
+        CHECK(reg.all_of<Controller>(camE));
+        CHECK(!reg.all_of<Controller>(resE));
         reg.get<Transform>(resE).pos = insideHerm;
         reg.get<Transform>(camE).pos = insideHerm;
         reg.get<RpgStats>(resE).psi = 50u;

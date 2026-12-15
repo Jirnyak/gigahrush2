@@ -525,7 +525,7 @@ void involuntary_relief_is_a_deed() {
         for (int x = 0; x < 3; ++x) w.grid().fill_cell(x, y, 0, 1);
     const NpcId rid = rig.pool.spawn();
     const Entity res = embody(rig.reg, rig.pool, rid, 0);
-    CHECK(!rig.reg.all_of<CameraTag>(res)); // посылка: это не носитель камеры
+    CHECK(!rig.reg.all_of<Controller>(res)); // посылка: это не носитель камеры
     rig.reg.get<Transform>(res).pos = vec3{kCellSize * 1.5f, kCellSize * 1.5f,
                                            kCellSize * 1.2f};
     rig.reg.get<Transform>(rig.body).pos = vec3{kCellSize * 40.0f, 0.0f, 0.0f};

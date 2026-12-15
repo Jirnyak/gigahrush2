@@ -156,6 +156,7 @@ bool body_slot_frame(const Registry& reg, Entity e, const GravityFrame& gf, Equi
                      Frame& out);
 
 std::uint8_t body_hand_node(const Registry& reg, Entity e, int hand);
+std::uint8_t body_sense_node(const Registry& reg, Entity e);
 
 Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
                           float reachM, std::uint8_t freeHands = 0x3);
