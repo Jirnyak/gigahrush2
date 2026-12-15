@@ -245,7 +245,7 @@ bool compass_live(const HudContext& c) {
 void draw_compass(const HudContext& c) {
     if (!c.compassValid) return;
     const float w = std::clamp(ImGui::GetIO().DisplaySize.x * 0.24f, 220.0f, 340.0f);
-    const float h = 28.0f;
+    const float h = c.liftBeaconValid ? 42.0f : 28.0f;
     const ImVec2 p0 = ImGui::GetCursorScreenPos();
     const ImVec2 p1(p0.x + w, p0.y + h);
     ImGui::Dummy(ImVec2(w, h));
@@ -253,10 +253,11 @@ void draw_compass(const HudContext& c) {
     dl->PushClipRect(p0, p1, true);
 
     const float cx = (p0.x + p1.x) * 0.5f;
+    const float lineY = p0.y + 24.0f;
     constexpr float kFovSpanRad = 2.094395f; // 120 deg видимой ленты
     const float pxPerRad = w / kFovSpanRad;
 
-    dl->AddLine(ImVec2(p0.x, p1.y - 1.0f), ImVec2(p1.x, p1.y - 1.0f),
+    dl->AddLine(ImVec2(p0.x, lineY), ImVec2(p1.x, lineY),
                 crt::kCellEdgeU32, 1.0f);
     // Центральная засечка-курсор
     dl->AddTriangleFilled(ImVec2(cx - 4.0f, p0.y + 1.0f),
@@ -281,11 +282,11 @@ void draw_compass(const HudContext& c) {
         const float rel = wrap_angle_pi(dm.rad - c.yawRad);
         const float x = cx - rel * pxPerRad;
         if (x < p0.x - 16.0f || x > p1.x + 16.0f) continue;
-        dl->AddLine(ImVec2(x, p1.y - (dm.major ? 8.0f : 5.0f)),
-                    ImVec2(x, p1.y - 1.0f),
+        dl->AddLine(ImVec2(x, lineY - (dm.major ? 7.0f : 4.0f)),
+                    ImVec2(x, lineY),
                     dm.major ? crt::kPhosphorU32 : crt::kPhosphorDimU32, 1.0f);
         const ImVec2 tsz = ImGui::CalcTextSize(dm.lbl);
-        dl->AddText(ImVec2(x - tsz.x * 0.5f, p0.y + 6.0f),
+        dl->AddText(ImVec2(x - tsz.x * 0.5f, p0.y + 5.0f),
                     dm.major ? crt::kPhosphorU32 : crt::kPhosphorDimU32, dm.lbl);
     }
 
@@ -299,10 +300,11 @@ void draw_compass(const HudContext& c) {
                       static_cast<double>(std::max(0.0f, c.liftDistM)));
         const ImVec2 lsz = ImGui::CalcTextSize(lbuf);
         const float lx = std::clamp(clampX - lsz.x * 0.5f, p0.x + 2.0f, p1.x - lsz.x - 2.0f);
-        dl->AddRectFilled(ImVec2(lx - 2.0f, p0.y + 1.0f),
-                          ImVec2(lx + lsz.x + 2.0f, p0.y + lsz.y + 2.0f),
+        const float ly = lineY + 2.0f;
+        dl->AddRectFilled(ImVec2(lx - 2.0f, ly),
+                          ImVec2(lx + lsz.x + 2.0f, ly + lsz.y + 1.0f),
                           IM_COL32(12, 20, 6, 210));
-        dl->AddText(ImVec2(lx, p0.y + 1.0f), crt::kAmberU32, lbuf);
+        dl->AddText(ImVec2(lx, ly), crt::kAmberU32, lbuf);
     }
     if (sm) ImGui::PopFont();
     dl->PopClipRect();
@@ -771,7 +773,10 @@ bool hints_live(const HudContext& c) {
 }
 
 void draw_hints(const HudContext& c) {
-    const float wrapW = hud_corner_wrap_w();
+    const float dispW = ImGui::GetIO().DisplaySize.x;
+    const float wrapW = (dispW >= 900.0f)
+                            ? std::max(hud_corner_wrap_w(), dispW * 0.55f)
+                            : hud_corner_wrap_w();
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrapW);
     ImGui::TextColored(crt::kPhosphorDim,
                        "[%s] Действие  [%s] Рюкзак  [%s] Журнал  [%s] Нужда  [%s] Меню",

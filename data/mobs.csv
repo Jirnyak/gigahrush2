@@ -37,7 +37,7 @@ LAMPOGLAZ,Лампоглаз,46,13,0.6,1.5,2.4,1,26,,MEDIUM,2.2,2,loner,1,1,0,14
 TUMANNIK,Туманник,64,12,4.2,0.72,2.4,0,0,,HEAVY,1.35,2,loner,1,1,0,14|0|-36,0,0,0,220000,98,maul,mob_spore_heavy
 CHERNOSLIZ,Чернослиз,22,12,1.1,1.75,2.4,1,20,,LIGHT,1.4,2,loner,1,1,0,14|0|-26,30,1.5,0.50,40000,34,maul_slime|spit_slime,mob_spore_light
 RZHAVNIK,Ржавник,78,15,2.7,1.45,2.4,0,0,,HEAVY,0.85,2,loner,1,1,0,14|0|-26,0,0,0,220000,82,maul,mob_tech_heavy
-BETONOED,Бетоноед,380,32,1.85,2.0,2.7,0,0,,BOSS,0.12,0,loner,1,1,0,-26,0,0,0,900000,360,maul,mob_boss
+BETONOED,Бетоноед,380,32,1.85,2.0,2.7,0,0,,BOSS,0.12,3,loner,1,1,0,-26,0,0,0,900000,360,maul,mob_boss
 PANELNIK,Панельник,108,18,2.0,1.5,2.4,0,0,,HEAVY,1.7,2,loner,1,1,0,14|0|-26,0,0,0,220000,10,maul,mob_tech_heavy
 PAUPSINA,Паупсина,34,0,4.0,1.85,2.4,1,21,WEB,MEDIUM,1.2,2,loner,1,1,0,14|0|-26,26,2.5,0.42,85000,10,spit_web,mob_medium
 BORSHCHEVIK,Борщевик,72,15,0,1.35,2.7,0,0,,HEAVY,1.15,2,loner,1,1,0,14|0|-26,0,0,0,220000,68,maul,mob_organic_heavy

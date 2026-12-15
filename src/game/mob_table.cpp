@@ -440,7 +440,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Betonoed), u8(MobTier::Boss),
              u8(ProjType::Bullet),
-             0, static_cast<std::uint8_t>(u8(FloorBit::ZMinus26)),
+             3, static_cast<std::uint8_t>(u8(FloorBit::ZMinus26)),
              u8(MobPackMode::Loner), 1, 1, 0,
              360, 900000, 10,
              {4, kNoMobAct, kNoMobAct} },

@@ -7,6 +7,6 @@
 
 namespace giga::game {
 
-inline constexpr std::size_t kSpeechLineCount = 876;
+inline constexpr std::size_t kSpeechLineCount = 921;
 
 } // namespace giga::game

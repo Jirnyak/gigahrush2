@@ -72,7 +72,7 @@ inline constexpr std::array<LightDef, kLightCount> kLightTable = {{
     // [16] lift_beacon_red
     LightDef{ 28000, 5800, 1000, 130, 70, 0, 3 },
     // [17] lift_beacon_cyan
-    LightDef{ 28000, 5400, 180, 960, 1000, 0, 0 },
+    LightDef{ 24000, 3200, 420, 800, 820, 0, 0 },
 }};
 
 inline constexpr std::array<const char*, kLightCount> kLightIds = {
