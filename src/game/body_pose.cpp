@@ -573,6 +573,12 @@ std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
         reg.emplace<BodySegment>(link, BodySegment{root});
         ++n;
     }
+    // Узел стал телом: что на нём висело, держится теперь за это тело
+    for (auto [held, a] : reg.view<Anchor>().each())
+        if (a.to == root && a.node != 0u && a.node < def.count) {
+            a.to = made[a.node];
+            a.node = 0;
+        }
     return n;
 }
 

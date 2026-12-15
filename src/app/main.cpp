@@ -2335,7 +2335,6 @@ int main(int argc, char** argv) {
                             currentFloor, reg, stack, activeLayer, window,
                             lastCamMat);
                     }
-                    camera_release(reg);
                     player = entt::null;
                     giga::app::crash_log_breadcrumb("run", "player_death");
                     soak_log("[soak] EVENT run-over: тело камеры погибло на слое %u, "
