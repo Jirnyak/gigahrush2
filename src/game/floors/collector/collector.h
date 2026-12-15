@@ -1,7 +1,7 @@
 #pragma once
 
 #if !defined(GIGA_FLOOR_SELF_collector) && !defined(GIGA_FLOOR_SEAM)
-#error "collector.h: заголовок модуля этажа включён вне его папки и вне шва регистрации — модули этажей друг друга не видят (floors.md, Module folders)"
+#error "collector.h: floor module header included outside its folder and registration seam"
 #endif
 
 #include <cstdint>
@@ -24,7 +24,7 @@ inline constexpr FloorSpec kCollectorRules{
     FloorKind::Collector, "Collector", 48, {2, 4, 1, 1, 3}, 0.55f, 18, 60
 };
 
-inline constexpr std::uint32_t kCollectorGenVersion = 4;
+inline constexpr std::uint32_t kCollectorGenVersion = 6;
 
 void collector_declare_rules(World& world, int number, const FloorSpec& spec,
                              std::uint32_t seed);

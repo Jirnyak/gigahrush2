@@ -4,7 +4,6 @@
 #include "core/wrap.h"
 #include "world/anchor.h"
 #include "world/gravity.h"
-#include "world/lattice.h"
 #include "world/surface.h"
 #include "world/types.h"
 #include "world/world.h"
@@ -18,18 +17,25 @@ namespace giga::game {
 
 namespace {
 
-inline constexpr int kSlaModTierCount = 2;
-inline constexpr int kSlaModTierWalkZ[kSlaModTierCount] = {3, 12};
-inline constexpr int kSlaModLiftHalf = 5;
-inline constexpr int kSlaModTowerHalf = 4;
+inline constexpr int kSlaModSpineX[2] = {16, 80};
+inline constexpr int kSlaModLiftY[2] = {16, 80};
+inline constexpr int kSlaModNaveX[2] = {48, 112};
+inline constexpr int kSlaModTroughX[4] = {36, 60, 100, 124};
+inline constexpr int kSlaModVatY[4] = {16, 48, 80, 112};
 
-inline bool sla_mod_is_lift(int nx, int ny) {
-    return ((nx & 1) == 0) && ((ny & 1) == 0);
-}
+struct SlaS1Candidate {
+    int cx;
+    int cy;
+    int hintX;
+    int openDirX;
+};
 
-inline int sla_mod_tower_half(int nx, int ny) {
-    return sla_mod_is_lift(nx, ny) ? kSlaModLiftHalf : kSlaModTowerHalf;
-}
+inline constexpr SlaS1Candidate kSlaModS1Candidates[4] = {
+    {17,  47, 22, +1},
+    {81, 111, 86, +1},
+    {15, 111, 10, -1},
+    {79,  47, 74, -1},
+};
 
 inline std::uint32_t sla_ci(int x, int y, int z) {
     return static_cast<std::uint32_t>(
@@ -78,70 +84,13 @@ bool sla_headroom_clear(const MacroGrid& grid, int x, int y, int z) {
     return (up.words[0] | up.words[1] | up.words[2] | up.words[3]) == 0ull;
 }
 
-enum SlaCratePreset : std::uint8_t {
-    kSlaCrateNone = 0,
-    kSlaCrateMedCabinet = 1,
-    kSlaCrateMedicalCrate = 2,
-    kSlaCrateShelterReserve = 3,
-    kSlaCrateGuardLocker = 4,
-    kSlaCrateNiiLocker = 5,
-    kSlaCrateWorkshopCab = 6,
-    kSlaCrateTechCloset = 7,
-    kSlaCratePublicBox = 8,
-    kSlaCrateRoomStash = 9,
-};
-
-void sla_attach_preset_crate(Registry& reg, Entity e, SlaCratePreset preset,
-                             int floorNumber, std::uint32_t seed) {
-    switch (preset) {
-        case kSlaCrateMedCabinet:
-            (void)attach_crate(reg, e, container_row("med_cabinet"),
-                               floorNumber, seed);
-            break;
-        case kSlaCrateMedicalCrate:
-            (void)attach_crate(reg, e, container_row("medical_crate"),
-                               floorNumber, seed);
-            break;
-        case kSlaCrateShelterReserve:
-            (void)attach_crate(reg, e, container_row("shelter_reserve"),
-                               floorNumber, seed);
-            break;
-        case kSlaCrateGuardLocker:
-            (void)attach_crate(reg, e, container_row("guard_locker"),
-                               floorNumber, seed);
-            break;
-        case kSlaCrateNiiLocker:
-            (void)attach_crate(reg, e, container_row("nii_locker"),
-                               floorNumber, seed);
-            break;
-        case kSlaCrateWorkshopCab:
-            (void)attach_crate(reg, e, container_row("workshop_cabinet"),
-                               floorNumber, seed);
-            break;
-        case kSlaCrateTechCloset:
-            (void)attach_crate(reg, e, container_row("technical_closet"),
-                               floorNumber, seed);
-            break;
-        case kSlaCratePublicBox:
-            (void)attach_crate(reg, e, container_row("public_box"),
-                               floorNumber, seed);
-            break;
-        case kSlaCrateRoomStash:
-            (void)attach_crate(reg, e, container_row("room_stash"),
-                               floorNumber, seed);
-            break;
-        default:
-            break;
-    }
-}
-
 Entity sla_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
                               int wx, int wy, int wz, std::uint8_t wallFace,
                               PropId pid, float depthM, float heightShiftM) {
     const MacroGrid& grid = world.grid();
     if (sla_cell_empty(grid, sla_ci(wx, wy, wz))) return entt::null;
     const SurfaceFace sf = surface_face_at(grid, wx, wy, wz, wallFace);
-    if (sf.columns < 24) return entt::null;
+    if (sf.columns < 16) return entt::null;
     const int ax = anchor_face_axis(wallFace);
     const int dir = anchor_face_dir(wallFace);
     const int rx = wrap_macro(wx + (ax == 0 ? dir : 0));
@@ -186,7 +135,7 @@ bool sla_try_hang_light(Registry& reg, const World& world, LayerId layer,
     if (sla_bit_get(occupied, ci)) return false;
     if (!sla_cell_empty(grid, ci)) return false;
     const SurfaceFace sf = surface_face_at(grid, wx, wy, wz, hangFace);
-    if (sf.columns < 16) return false;
+    if (sf.columns < 12) return false;
     const Entity e = place_prop_hanging(reg, world, layer, wx, wy, wz, hangFace,
                                         pid, dropM, yaw);
     if (e == entt::null) return false;
@@ -195,57 +144,47 @@ bool sla_try_hang_light(Registry& reg, const World& world, LayerId layer,
     return true;
 }
 
-bool sla_try_stand_prop(Registry& reg, const World& world, LayerId layer,
-                        std::vector<std::uint64_t>& occupied,
-                        int floorNumber, std::uint32_t crateSalt,
-                        int floorX, int floorY, int floorZ,
-                        std::uint8_t floorFace, std::uint8_t backFace,
-                        PropId pid, InteractId iid, LightId lid,
-                        SlaCratePreset cratePreset) {
+Entity sla_try_stand_prop(Registry& reg, const World& world, LayerId layer,
+                          std::vector<std::uint64_t>& occupied,
+                          int floorX, int floorY, int floorZ,
+                          std::uint8_t floorFace, std::uint8_t backFace,
+                          PropId pid, InteractId iid, LightId lid) {
     const int ax = anchor_face_axis(floorFace);
     const int dir = anchor_face_dir(floorFace);
     const int airX = wrap_macro(floorX + (ax == 0 ? dir : 0));
     const int airY = wrap_macro(floorY + (ax == 1 ? dir : 0));
     const int airZ = wrap_macro(floorZ + (ax == 2 ? dir : 0));
     const std::uint32_t ci = sla_ci(airX, airY, airZ);
-    if (sla_bit_get(occupied, ci)) return false;
+    if (sla_bit_get(occupied, ci)) return entt::null;
     const MacroGrid& grid = world.grid();
-    if (!sla_cell_empty(grid, ci)) return false;
-    if (sla_cell_empty(grid, sla_ci(floorX, floorY, floorZ))) return false;
+    if (!sla_cell_empty(grid, ci)) return entt::null;
+    if (sla_cell_empty(grid, sla_ci(floorX, floorY, floorZ))) return entt::null;
     const SurfaceFace sff =
         surface_face_at(grid, floorX, floorY, floorZ, floorFace);
-    if (sff.columns < 48 || sff.layer != kSubDim - 1) return false;
-    if (!sla_headroom_clear(grid, airX, airY, airZ)) return false;
-    if (sla_cell_near_doorway(grid, airX, airY, airZ)) return false;
+    if (sff.columns < 48 || sff.layer != kSubDim - 1) return entt::null;
+    if (!sla_headroom_clear(grid, airX, airY, airZ)) return entt::null;
+    if (sla_cell_near_doorway(grid, airX, airY, airZ)) return entt::null;
     const Entity e = place_prop_standing(reg, world, layer, floorX, floorY,
                                          floorZ, floorFace, backFace, pid);
-    if (e == entt::null) return false;
-    if (cratePreset != kSlaCrateNone) {
-        sla_attach_preset_crate(reg, e, cratePreset, floorNumber, crateSalt);
-    } else if (iid != kNoInteract) {
-        attach_prop_interact(reg, e, iid);
-    }
-    if (lid != kNoLight) {
-        attach_prop_light(reg, e, lid);
-    }
+    if (e == entt::null) return entt::null;
+    if (iid != kNoInteract) attach_prop_interact(reg, e, iid);
+    if (lid != kNoLight) attach_prop_light(reg, e, lid);
     sla_bit_set(occupied, ci);
-    return true;
+    return e;
 }
 
 struct SlaWallFixtureSpec {
     PropId pid;
     float depthM;
     float heightShiftM;
-    SlaCratePreset crate;
 };
 
-constexpr SlaWallFixtureSpec kSlaWallFixtures[6] = {
-    {PropId::MedicineCabinet, 0.159f, 0.26f, kSlaCrateMedCabinet},
-    {PropId::WaterValve, 0.177f, 0.16f, kSlaCrateNone},
-    {PropId::ElectricalShield, 0.279f, 0.22f, kSlaCrateNone},
-    {PropId::NoticeBoard, 0.080f, 0.24f, kSlaCrateNone},
-    {PropId::Radiator, 0.160f, -0.56f, kSlaCrateNone},
-    {PropId::SignQuarantine, 0.040f, 0.30f, kSlaCrateNone},
+constexpr SlaWallFixtureSpec kSlaWallFixtures[5] = {
+    {PropId::MedicineCabinet, 0.159f, 0.26f},
+    {PropId::WaterValve, 0.177f, 0.16f},
+    {PropId::ElectricalShield, 0.279f, 0.22f},
+    {PropId::SignBiohazard, 0.040f, 0.30f},
+    {PropId::SignQuarantine, 0.040f, 0.30f},
 };
 
 struct SlaFurnSpec {
@@ -254,9 +193,7 @@ struct SlaFurnSpec {
 };
 
 constexpr SlaFurnSpec kSlaVerbFurn[] = {
-    {PropId::Sink, interact_row("sink")},
     {PropId::DrinkingFountain, interact_row("drinking_fountain")},
-    {PropId::ToiletPan, interact_row("toilet_pan")},
     {PropId::Bench, interact_row("bench")},
 };
 
@@ -272,129 +209,14 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     const GravityFrame gf = steer_frame_of(&world.gravity());
     const std::uint8_t upFace = anchor_face_pack(gf.axis, gf.upSign);
     const std::uint8_t downFace = anchor_face_pack(gf.axis, -gf.upSign);
-
     std::vector<std::uint64_t> occupied(kMacroCells / 64u, 0ull);
     constexpr float kHalfPi = 1.5707963267948966f;
     std::uint32_t placed = 0u;
-
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        const int cy = lattice_coord(ny);
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
-            if (!sla_mod_is_lift(nx, ny)) continue;
-            const std::uint32_t lh =
-                spatial_hash(cx, cy, ctx.number, salt ^ 0x51A1u);
-
-            for (int t = 0; t < kSlaModTierCount; ++t) {
-                const int wz = kSlaModTierWalkZ[t];
-                const int fz = wz - 1;
-                const int ceilZ = wz + 3;
-
-                if (sla_try_hang_light(reg, world, layer, occupied, cx + 2,
-                                       cy + 2, ceilZ, downFace, PropId::BareBulb,
-                                       light_row("bunker_cage_lamp"), 0.14f,
-                                       0.0f))
-                    ++placed;
-                if (sla_try_hang_light(reg, world, layer, occupied, cx + 4, cy,
-                                       ceilZ, downFace, PropId::BareBulb,
-                                       light_row("emergency_red_plafon"), 0.12f,
-                                       0.0f))
-                    ++placed;
-                if (sla_try_hang_light(reg, world, layer, occupied, cx - 4, cy,
-                                       ceilZ, downFace, PropId::BareBulb,
-                                       light_row("emergency_red_plafon"), 0.12f,
-                                       0.0f))
-                    ++placed;
-
-                struct WallFix {
-                    int wx, wy, ax, ay;
-                    std::uint8_t face;
-                    std::size_t idx;
-                };
-                const WallFix wfix[8] = {
-                    {cx + 5, cy + 1, cx + 4, cy + 1, anchor_face_pack(0, -1), 5u},
-                    {cx - 5, cy - 1, cx - 4, cy - 1, anchor_face_pack(0, +1), 0u},
-                    {cx + 5, cy - 1, cx + 4, cy - 1, anchor_face_pack(0, -1), 1u},
-                    {cx - 5, cy + 1, cx - 4, cy + 1, anchor_face_pack(0, +1), 5u},
-                    {cx + 1, cy + 5, cx + 1, cy + 4, anchor_face_pack(1, -1), 0u},
-                    {cx - 1, cy - 5, cx - 1, cy - 4, anchor_face_pack(1, +1), 0u},
-                    {cx - 1, cy + 5, cx - 1, cy + 4, anchor_face_pack(1, -1), 1u},
-                    {cx + 1, cy - 5, cx + 1, cy - 4, anchor_face_pack(1, +1), 3u},
-                };
-                for (std::size_t fi = 0u; fi < 8u; ++fi) {
-                    const WallFix& wfPos = wfix[fi];
-                    const std::uint32_t fci = sla_ci(wfPos.ax, wfPos.ay, wz);
-                    if (sla_bit_get(occupied, fci)) continue;
-                    const SlaWallFixtureSpec& wf = kSlaWallFixtures[wfPos.idx];
-                    const Entity we = sla_place_wall_fixture(
-                        reg, world, layer, wrap_macro(wfPos.wx),
-                        wrap_macro(wfPos.wy), wz, wfPos.face, wf.pid, wf.depthM,
-                        wf.heightShiftM);
-                    if (we != entt::null) {
-                        if (wf.crate != kSlaCrateNone) {
-                            sla_attach_preset_crate(
-                                reg, we, wf.crate, ctx.number,
-                                hash_u32(lh ^ static_cast<std::uint32_t>(
-                                                   t * 17 + fi)));
-                        }
-                        sla_bit_set(occupied, fci);
-                        ++placed;
-                    }
-                }
-
-                struct AirlockProp {
-                    int dx, dy;
-                    std::uint8_t backFace;
-                    PropId pid;
-                    InteractId iid;
-                    LightId lid;
-                    SlaCratePreset crate;
-                };
-                const AirlockProp aprops[10] = {
-                    { 3,  2, anchor_face_pack(0, -1), PropId::LabBench,
-                     interact_row("lab_bench"), kNoLight, kSlaCrateNone},
-                    {-3, -2, anchor_face_pack(0, +1), PropId::Workbench,
-                     interact_row("workbench"), kNoLight, kSlaCrateNone},
-                    { 2, -3, anchor_face_pack(1, +1), PropId::Sink,
-                     interact_row("sink"), kNoLight, kSlaCrateNone},
-                    {-2,  3, anchor_face_pack(1, -1), PropId::Sink,
-                     interact_row("sink"), kNoLight, kSlaCrateNone},
-                    { 4,  3, anchor_face_pack(0, -1), PropId::SupplyCrate,
-                     kNoInteract, kNoLight, kSlaCrateMedicalCrate},
-                    {-4, -3, anchor_face_pack(0, +1), PropId::SupplyCrate,
-                     kNoInteract, kNoLight, kSlaCrateShelterReserve},
-                    { 3, -4, anchor_face_pack(1, +1), PropId::WoodBox,
-                     kNoInteract, kNoLight, kSlaCrateTechCloset},
-                    {-3,  4, anchor_face_pack(1, -1), PropId::Terminal,
-                     interact_row("terminal"), light_row("terminal"),
-                     kSlaCrateNone},
-                    { 4, -2, anchor_face_pack(0, -1), PropId::DrinkingFountain,
-                     interact_row("drinking_fountain"), kNoLight,
-                     kSlaCrateNone},
-                    {-4,  2, anchor_face_pack(0, +1), PropId::Bench,
-                     interact_row("bench"), kNoLight, kSlaCrateNone},
-                };
-                for (std::size_t pi = 0u; pi < 10u; ++pi) {
-                    const AirlockProp& ap = aprops[pi];
-                    if (sla_try_stand_prop(
-                            reg, world, layer, occupied, ctx.number,
-                            hash_u32(lh ^ static_cast<std::uint32_t>(
-                                               t * 31 + pi * 7)),
-                            cx + ap.dx, cy + ap.dy, fz, upFace, ap.backFace,
-                            ap.pid, ap.iid, ap.lid, ap.crate))
-                        ++placed;
-                }
-            }
-        }
-    }
 
     for (std::size_t ri = 0u; ri < ctx.rooms.size(); ++ri) {
         const RoomId id = static_cast<RoomId>(ri + 1u);
         const auto rboxes = ctx.rooms.room_boxes(id);
         if (rboxes.empty()) continue;
-        const bool isLiftRing = rboxes.size() >= 4u;
-        if (isLiftRing) continue;
-
         const auto decl = ctx.rooms.room_declared(id);
         const bool herm = (ctx.rooms.room_tags(id) & kRoomTagHermetic) != 0u;
         const std::uint32_t rh =
@@ -402,18 +224,29 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
 
         const RoomBox& b0 = rboxes[0];
         const int ceilZ = static_cast<int>(b0.z) + static_cast<int>(b0.sz);
-        const int mx = static_cast<int>(b0.x) + static_cast<int>(b0.sx) / 2;
-        const int my = static_cast<int>(b0.y) + static_cast<int>(b0.sy) / 2;
+        const bool isLiftRing = rboxes.size() >= 4u;
 
-        const LightId mainLid = (b0.sx <= 3u || herm)
-            ? light_row("quartz_uv_lamp")
-            : light_row("bunker_cage_lamp");
-        const PropId mainPid =
-            (b0.sx <= 3u || decl[kVerbSleep] > 0) ? PropId::BareBulb
-                                                 : PropId::FloodLamp;
-        if (b0.sx >= 5u || herm || (rh & 1u) == 0u) {
+        if (isLiftRing) {
+            const int lx0 = static_cast<int>(b0.x) + 1;
+            const int ly0 = static_cast<int>(b0.y) + 1;
+            const int lx1 = static_cast<int>(b0.x) + static_cast<int>(b0.sx) - 2;
+            const int ly1 = static_cast<int>(b0.y) + 7;
+            if (sla_try_hang_light(reg, world, layer, occupied, lx0, ly0, ceilZ,
+                                   downFace, PropId::BareBulb,
+                                   light_row("lift_beacon_cyan"), 0.14f, 0.0f))
+                ++placed;
+            if (sla_try_hang_light(reg, world, layer, occupied, lx1, ly1, ceilZ,
+                                   downFace, PropId::BareBulb,
+                                   light_row("lift_beacon_red"), 0.14f, 0.0f))
+                ++placed;
+        } else {
+            const int mx = static_cast<int>(b0.x) + static_cast<int>(b0.sx) / 2;
+            const int my = static_cast<int>(b0.y) + static_cast<int>(b0.sy) / 2;
+            const LightId mainLid = herm
+                ? light_row("quartz_uv_lamp")
+                : light_row("drl_fluorescent");
             if (sla_try_hang_light(reg, world, layer, occupied, mx, my, ceilZ,
-                                   downFace, mainPid, mainLid, 0.14f,
+                                   downFace, PropId::FloodLamp, mainLid, 0.14f,
                                    static_cast<float>(rh & 1u) * kHalfPi))
                 ++placed;
         }
@@ -429,10 +262,10 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             if (!interact_fits_room(fs.interact, decl)) continue;
             for (int si = used; si < nSpots; ++si) {
                 const StandSpot& sp = spots[si];
-                if (sla_try_stand_prop(reg, world, layer, occupied, ctx.number,
-                                       rh, sp.cx, sp.cy, sp.cz, sp.floorFace,
-                                       sp.backFace, fs.prop, fs.interact,
-                                       kNoLight, kSlaCrateNone)) {
+                if (sla_try_stand_prop(reg, world, layer, occupied, sp.cx,
+                                       sp.cy, sp.cz, sp.floorFace, sp.backFace,
+                                       fs.prop, fs.interact,
+                                       kNoLight) != entt::null) {
                     std::swap(spots[used], spots[si]);
                     ++used;
                     ++placed;
@@ -441,23 +274,25 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             }
         }
 
-        if (used < nSpots && (herm || decl[kVerbStore] >= 16)) {
+        if (used < nSpots) {
             const StandSpot& sp = spots[used];
-            const std::uint32_t pick = rh & 3u;
             PropId pid = PropId::LabBench;
             InteractId iid = interact_row("lab_bench");
             LightId lid = kNoLight;
-            if (pick == 1u) {
-                pid = PropId::Workbench;
-                iid = interact_row("workbench");
-            } else if (pick == 2u) {
+            if (isLiftRing) {
                 pid = PropId::Terminal;
                 iid = interact_row("terminal");
                 lid = light_row("terminal");
+            } else if ((rh & 3u) == 1u) {
+                pid = PropId::Workbench;
+                iid = interact_row("workbench");
+            } else if ((rh & 3u) == 2u) {
+                pid = PropId::Autoclave;
+                iid = interact_row("lab_bench");
             }
-            if (sla_try_stand_prop(reg, world, layer, occupied, ctx.number, rh,
-                                   sp.cx, sp.cy, sp.cz, sp.floorFace,
-                                   sp.backFace, pid, iid, lid, kSlaCrateNone)) {
+            if (sla_try_stand_prop(reg, world, layer, occupied, sp.cx, sp.cy,
+                                   sp.cz, sp.floorFace, sp.backFace, pid, iid,
+                                   lid) != entt::null) {
                 ++used;
                 ++placed;
             }
@@ -465,30 +300,34 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
 
         if (used < nSpots) {
             const StandSpot& sp = spots[used];
-            SlaCratePreset preset = kSlaCrateRoomStash;
-            PropId cratePid = PropId::SupplyCrate;
-            if (decl[kVerbEat] > 0) {
-                preset = kSlaCrateWorkshopCab;
-                cratePid = PropId::WoodBox;
-            } else if (herm && decl[kVerbSleep] > 0) {
-                preset = kSlaCrateGuardLocker;
-                cratePid = PropId::SupplyCrate;
-            } else if (herm && (rh & 1u) == 0u) {
-                preset = kSlaCrateNiiLocker;
-                cratePid = PropId::SupplyCrate;
-            } else if (herm) {
-                preset = kSlaCrateShelterReserve;
-                cratePid = PropId::SupplyCrate;
-            } else {
-                preset = (rh & 1u) == 0u ? kSlaCrateMedicalCrate
-                                         : kSlaCrateTechCloset;
-                cratePid = (rh & 1u) == 0u ? PropId::SupplyCrate
-                                           : PropId::WoodBox;
+            const PropId cratePid =
+                (rh & 1u) == 0u ? PropId::SupplyCrate : PropId::WoodBox;
+            const Entity ce = sla_try_stand_prop(
+                reg, world, layer, occupied, sp.cx, sp.cy, sp.cz, sp.floorFace,
+                sp.backFace, cratePid, kNoInteract, kNoLight);
+            if (ce != entt::null) {
+                const auto ck = herm
+                    ? ((rh & 2u) == 0u ? container_row("shelter_reserve")
+                                       : container_row("medical_crate"))
+                    : container_row("technical_closet");
+                (void)attach_crate(reg, ce, ck, ctx.number, rh ^ 0x51A0101u);
+                ++used;
+                ++placed;
             }
-            if (sla_try_stand_prop(reg, world, layer, occupied, ctx.number,
-                                   hash_u32(rh ^ 0xC2B2AE35u), sp.cx, sp.cy,
-                                   sp.cz, sp.floorFace, sp.backFace, cratePid,
-                                   kNoInteract, kNoLight, preset)) {
+        }
+
+        if (used < nSpots) {
+            const StandSpot& sp = spots[used];
+            PropId clPid = PropId::HospitalGurney;
+            switch ((rh >> 3) % 4u) {
+                case 0u: clPid = PropId::HospitalGurney; break;
+                case 1u: clPid = PropId::AcidBarrel; break;
+                case 2u: clPid = PropId::BoilerUnit; break;
+                default: clPid = PropId::WaterBarrel; break;
+            }
+            if (sla_try_stand_prop(reg, world, layer, occupied, sp.cx, sp.cy,
+                                   sp.cz, sp.floorFace, sp.backFace, clPid,
+                                   kNoInteract, kNoLight) != entt::null) {
                 ++used;
                 ++placed;
             }
@@ -506,16 +345,14 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             const std::uint32_t wci = sla_ci(ax, ay, az);
             if (!sla_bit_get(occupied, wci) &&
                 !sla_cell_near_doorway(grid, ax, ay, az)) {
-                const std::size_t fIdx =
-                    (b0.sx <= 3u || herm) ? 5u : ((rh >> 5) % 6u);
-                const SlaWallFixtureSpec& wf = kSlaWallFixtures[fIdx];
+                const SlaWallFixtureSpec& wf = kSlaWallFixtures[(rh >> 6) % 5u];
                 const Entity we = sla_place_wall_fixture(
                     reg, world, layer, wx, wy, az, sp.backFace, wf.pid,
                     wf.depthM, wf.heightShiftM);
                 if (we != entt::null) {
-                    if (wf.crate != kSlaCrateNone) {
-                        sla_attach_preset_crate(reg, we, wf.crate, ctx.number,
-                                                hash_u32(rh ^ 0x9E3779B9u));
+                    if (wf.pid == PropId::MedicineCabinet) {
+                        (void)attach_crate(reg, we, container_row("med_cabinet"),
+                                           ctx.number, rh ^ 0x51A0303u);
                     }
                     sla_bit_set(occupied, wci);
                     ++placed;
@@ -524,197 +361,145 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         }
     }
 
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        const int cy = lattice_coord(ny);
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
-            const int hw = sla_mod_tower_half(nx, ny);
-            for (int t = 0; t < kSlaModTierCount; ++t) {
-                const int wz = kSlaModTierWalkZ[t];
-                const int lampZ = wz + 2;
-                if (sla_mod_is_lift(nx, ny)) {
-                    if (t == 0) {
-                        if (sla_try_hang_light(
-                                reg, world, layer, occupied, cx + hw, cy - 1,
-                                lampZ, anchor_face_pack(0, +1), PropId::BareBulb,
-                                light_row("emergency_red_plafon"), 0.14f, 0.0f))
-                            ++placed;
-                        if (sla_try_hang_light(
-                                reg, world, layer, occupied, cx - hw, cy + 1,
-                                lampZ, anchor_face_pack(0, -1), PropId::BareBulb,
-                                light_row("emergency_red_plafon"), 0.14f, 0.0f))
-                            ++placed;
-                    }
-                } else if (t == 0 && ((nx + ny) & 1) == 0) {
-                    if (sla_try_hang_light(
-                            reg, world, layer, occupied, cx + hw, cy + 1, lampZ,
-                            anchor_face_pack(0, +1), PropId::BareBulb,
-                            light_row("bunker_cage_lamp"), 0.18f, 0.0f))
-                        ++placed;
-                }
-            }
+    for (int nx : kSlaModNaveX) {
+        for (int y = 8; y < kMacroDim; y += 16) {
+            if (sla_try_hang_light(reg, world, layer, occupied, nx, y, 8,
+                                   downFace, PropId::FloodLamp,
+                                   light_row("drl_fluorescent"), 0.16f, 0.0f))
+                ++placed;
+            if (sla_try_hang_light(reg, world, layer, occupied, nx, y, 19,
+                                   downFace, PropId::FloodLamp,
+                                   light_row("drl_fluorescent"), 0.16f, kHalfPi))
+                ++placed;
 
-            if (((nx + ny) & 1) == 0) {
-                const int u0 = hw + 1;
-                const int u1 =
-                    kLatticeSpacing -
-                    sla_mod_tower_half((nx + 1) & (kLatticeDim - 1), ny) - 1;
-                if (16 >= u0 && 16 <= u1) {
-                    if (sla_try_hang_light(reg, world, layer, occupied, cx + 16,
-                                           cy, 7, downFace, PropId::BareBulb,
-                                           light_row("bunker_cage_lamp"), 0.16f,
-                                           0.0f))
-                        ++placed;
-                }
-                const int v0 = hw + 1;
-                const int v1 =
-                    kLatticeSpacing -
-                    sla_mod_tower_half(nx, (ny + 1) & (kLatticeDim - 1)) - 1;
-                if (16 >= v0 && 16 <= v1) {
-                    if (sla_try_hang_light(reg, world, layer, occupied, cx + 1,
-                                           cy + 16, 17, downFace,
-                                           PropId::FloodLamp,
-                                           light_row("drl_fluorescent"), 0.16f,
-                                           0.0f))
-                        ++placed;
-                }
+            if (sla_try_stand_prop(reg, world, layer, occupied, nx, y, 2,
+                                   upFace, anchor_face_pack(0, +1),
+                                   (y & 16) == 0 ? PropId::LabBench
+                                                 : PropId::HospitalGurney,
+                                   (y & 16) == 0 ? interact_row("lab_bench")
+                                                 : kNoInteract,
+                                   kNoLight) != entt::null)
+                ++placed;
+            if (sla_try_stand_prop(reg, world, layer, occupied, nx + 2, y, 2,
+                                   upFace, anchor_face_pack(0, -1),
+                                   (y & 16) == 0 ? PropId::BloodBlob
+                                                 : PropId::AcidBarrel,
+                                   kNoInteract, kNoLight) != entt::null)
+                ++placed;
+            const Entity cr = sla_try_stand_prop(
+                reg, world, layer, occupied, nx - 2, y, 2, upFace,
+                anchor_face_pack(0, +1), PropId::SupplyCrate, kNoInteract,
+                kNoLight);
+            if (cr != entt::null) {
+                (void)attach_crate(
+                    reg, cr, container_row("medical_crate"), ctx.number,
+                    spatial_hash(nx - 2, y, 2, salt ^ 0x51A0A1u));
+                ++placed;
             }
         }
     }
 
-    for (int by = 0; by < kLatticeDim; ++by) {
-        const int oy = lattice_coord(by);
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            const int ox = lattice_coord(bx);
-            const bool isButcher = ((bx + by) & 1) == 0;
-            const std::uint32_t bh =
-                spatial_hash(ox, oy, ctx.number, salt ^ 0x51ABu);
+    for (int tx : kSlaModTroughX) {
+        for (int vy : kSlaModVatY) {
+            if (sla_try_hang_light(reg, world, layer, occupied, tx, vy, 9,
+                                   downFace, PropId::BareBulb,
+                                   light_row("quartz_uv_lamp"), 0.14f, 0.0f))
+                ++placed;
+        }
+    }
 
-            if (isButcher) {
-                if (sla_try_hang_light(reg, world, layer, occupied, ox + 16,
-                                       oy + 15, 7, downFace, PropId::FloodLamp,
-                                       light_row("drl_fluorescent"), 0.16f,
-                                       0.0f))
-                    ++placed;
-                if (sla_try_hang_light(reg, world, layer, occupied, ox + 10,
-                                       oy + 16, 17, downFace, PropId::FloodLamp,
-                                       light_row("drl_fluorescent"), 0.16f,
-                                       0.0f))
-                    ++placed;
-                if (sla_try_hang_light(reg, world, layer, occupied, ox + 22,
-                                       oy + 16, 17, downFace, PropId::BareBulb,
-                                       light_row("bunker_cage_lamp"), 0.16f,
-                                       kHalfPi))
-                    ++placed;
+    std::uint32_t planSalt =
+        hash_u32(ctx.seed ^ (static_cast<std::uint32_t>(ctx.number) * 0x9E3779B9u) ^
+                 0x51A06130u);
+    if (planSalt == 0u) planSalt = 0x51A06130u;
+    int qTheme[4] = {0, 1, 2, 3};
+    for (int i = 3; i > 0; --i) {
+        const int j = static_cast<int>(
+            hash_u32(planSalt ^ static_cast<std::uint32_t>(i * 97)) %
+            static_cast<std::uint32_t>(i + 1));
+        std::swap(qTheme[i], qTheme[j]);
+    }
+    const int s1Pick[2] = {
+        static_cast<int>(planSalt & 3u),
+        (static_cast<int>(planSalt & 3u) + 1 + static_cast<int>((planSalt >> 2) % 3u)) & 3,
+    };
 
-                struct ButcherProp {
-                    int du, dv;
-                    std::uint8_t backFace;
-                    PropId pid;
-                    InteractId iid;
-                    LightId lid;
-                    SlaCratePreset crate;
-                };
-                const ButcherProp bprops[8] = {
-                    {17, 16, anchor_face_pack(0, +1), PropId::LabBench,
-                     interact_row("lab_bench"), kNoLight, kSlaCrateNone},
-                    {15, 16, anchor_face_pack(0, -1), PropId::Workbench,
-                     interact_row("workbench"), kNoLight, kSlaCrateNone},
-                    {16, 17, anchor_face_pack(1, +1), PropId::HospitalGurney,
-                     kNoInteract, kNoLight, kSlaCrateNone},
-                    {16, 15, anchor_face_pack(1, -1), PropId::SupplyCrate,
-                     kNoInteract, kNoLight, kSlaCrateMedicalCrate},
-                    {13,  9, anchor_face_pack(0, +1), PropId::LabBench,
-                     interact_row("lab_bench"), kNoLight, kSlaCrateNone},
-                    {19,  9, anchor_face_pack(0, -1), PropId::WaterBarrel,
-                     kNoInteract, kNoLight, kSlaCrateNone},
-                    {13, 23, anchor_face_pack(0, +1), PropId::WoodBox,
-                     kNoInteract, kNoLight, kSlaCrateTechCloset},
-                    {19, 23, anchor_face_pack(0, -1), PropId::AcidBarrel,
-                     kNoInteract, kNoLight, kSlaCrateNone},
-                };
-                for (std::size_t bi = 0u; bi < 8u; ++bi) {
-                    const ButcherProp& bp = bprops[bi];
-                    if (sla_try_stand_prop(
-                            reg, world, layer, occupied, ctx.number,
-                            hash_u32(bh ^ static_cast<std::uint32_t>(bi * 13)),
-                            ox + bp.du, oy + bp.dv, 2, upFace, bp.backFace,
-                            bp.pid, bp.iid, bp.lid, bp.crate))
-                        ++placed;
+    for (int ay : kSlaModLiftY) {
+        for (int ax : kSlaModSpineX) {
+            const int qid = (ax >= 64 ? 1 : 0) + (ay >= 64 ? 2 : 0);
+            const int theme = qTheme[qid];
+            const LightId qLid = theme == 0
+                ? light_row("drl_fluorescent")
+                : (theme == 1 ? light_row("quartz_uv_lamp")
+                              : (theme == 2 ? light_row("bunker_cage_lamp")
+                                            : light_row("emergency_red_plafon")));
+            if (sla_try_hang_light(reg, world, layer, occupied, ax + 5, ay + 1,
+                                   5, anchor_face_pack(0, +1), PropId::BareBulb,
+                                   light_row("lift_beacon_cyan"), 0.14f, 0.0f))
+                ++placed;
+            if (sla_try_hang_light(reg, world, layer, occupied, ax - 5, ay - 1,
+                                   5, anchor_face_pack(0, -1), PropId::BareBulb,
+                                   light_row("lift_beacon_red"), 0.14f, 0.0f))
+                ++placed;
+            const Entity sign = sla_place_wall_fixture(
+                reg, world, layer, ax + 5, ay - 2, 4, anchor_face_pack(0, +1),
+                PropId::SignLiftShaft, 0.04f, 0.28f);
+            if (sign != entt::null) ++placed;
+            const Entity bio = sla_place_wall_fixture(
+                reg, world, layer, ax - 5, ay + 2, 4, anchor_face_pack(0, -1),
+                PropId::SignBiohazard, 0.04f, 0.28f);
+            if (bio != entt::null) ++placed;
+            if (sla_try_hang_light(reg, world, layer, occupied, ax, ay + 7, 11,
+                                   downFace, PropId::BareBulb, qLid, 0.14f, 0.0f))
+                ++placed;
+            if (sla_try_hang_light(reg, world, layer, occupied, ax, ay - 10, 18,
+                                   downFace, PropId::BareBulb,
+                                   light_row("duty_lantern"), 0.14f, 0.0f))
+                ++placed;
+            if (theme == 0) {
+                const Entity stand = sla_try_stand_prop(
+                    reg, world, layer, occupied, ax + 6, ay - 1, 2, upFace,
+                    anchor_face_pack(0, +1), PropId::WoodBox, kNoInteract,
+                    kNoLight);
+                if (stand != entt::null) {
+                    (void)attach_crate(
+                        reg, stand, container_row("shelter_reserve"), ctx.number,
+                        spatial_hash(ax + 6, ay - 1, 2, salt ^ 0x51AD01u));
+                    ++placed;
                 }
-            } else {
-                if (sla_try_hang_light(reg, world, layer, occupied, ox + 16,
-                                       oy + 10, 17, downFace, PropId::FloodLamp,
-                                       light_row("drl_fluorescent"), 0.16f,
-                                       0.0f))
+                if (sla_try_stand_prop(reg, world, layer, occupied, ax + 6,
+                                       ay + 1, 2, upFace,
+                                       anchor_face_pack(0, +1), PropId::BloodBlob,
+                                       kNoInteract, kNoLight) != entt::null)
                     ++placed;
-                if (sla_try_hang_light(reg, world, layer, occupied, ox + 20,
-                                       oy + 15, 7, downFace, PropId::FloodLamp,
-                                       light_row("quartz_uv_lamp"), 0.16f,
-                                       0.0f))
-                    ++placed;
-
-                struct SterilProp {
-                    int du, dv;
-                    std::uint8_t backFace;
-                    PropId pid;
-                    InteractId iid;
-                    LightId lid;
-                    SlaCratePreset crate;
-                };
-                const SterilProp sprops[8] = {
-                    {20, 18, anchor_face_pack(1, -1), PropId::Autoclave,
-                     interact_row("lab_bench"), kNoLight, kSlaCrateNone},
-                    {24, 18, anchor_face_pack(1, -1), PropId::Terminal,
-                     interact_row("terminal"), light_row("terminal"),
-                     kSlaCrateNone},
-                    {18, 21, anchor_face_pack(0, -1), PropId::SupplyCrate,
-                     kNoInteract, kNoLight, kSlaCrateGuardLocker},
-                    {18, 23, anchor_face_pack(0, -1), PropId::HospitalGurney,
-                     kNoInteract, kNoLight, kSlaCrateNone},
-                    {17,  8, anchor_face_pack(0, -1), PropId::BoilerUnit,
-                     kNoInteract, kNoLight, kSlaCrateNone},
-                    {23,  8, anchor_face_pack(0, +1), PropId::WoodBox,
-                     kNoInteract, kNoLight, kSlaCrateTechCloset},
-                    {17, 11, anchor_face_pack(0, -1), PropId::LabBench,
-                     interact_row("lab_bench"), kNoLight, kSlaCrateNone},
-                    {23, 11, anchor_face_pack(0, +1), PropId::SupplyCrate,
-                     kNoInteract, kNoLight, kSlaCrateShelterReserve},
-                };
-                for (std::size_t si = 0u; si < 8u; ++si) {
-                    const SterilProp& sp = sprops[si];
-                    if (sla_try_stand_prop(
-                            reg, world, layer, occupied, ctx.number,
-                            hash_u32(bh ^ static_cast<std::uint32_t>(si * 19)),
-                            ox + sp.du, oy + sp.dv, 2, upFace, sp.backFace,
-                            sp.pid, sp.iid, sp.lid, sp.crate))
-                        ++placed;
-                }
-
-                struct TankFix {
-                    int wx, wy, ax, ay;
-                    std::uint8_t face;
-                    std::size_t idx;
-                };
-                const TankFix tfix[2] = {
-                    {ox + 18, oy + 8, ox + 17, oy + 8, anchor_face_pack(0, -1), 1u},
-                    {ox + 22, oy + 11, ox + 23, oy + 11, anchor_face_pack(0, +1), 2u},
-                };
-                for (std::size_t fi = 0u; fi < 2u; ++fi) {
-                    const TankFix& tf = tfix[fi];
-                    const std::uint32_t fci = sla_ci(tf.ax, tf.ay, 4);
-                    if (sla_bit_get(occupied, fci)) continue;
-                    const SlaWallFixtureSpec& wf = kSlaWallFixtures[tf.idx];
-                    if (sla_place_wall_fixture(
-                            reg, world, layer, wrap_macro(tf.wx),
-                            wrap_macro(tf.wy), 4, tf.face, wf.pid, wf.depthM,
-                            wf.heightShiftM) != entt::null) {
-                        sla_bit_set(occupied, fci);
-                        ++placed;
-                    }
-                }
             }
         }
+    }
+
+    for (int si = 0; si < 2; ++si) {
+        const SlaS1Candidate& sc = kSlaModS1Candidates[s1Pick[si]];
+        const Entity ce = sla_try_stand_prop(
+            reg, world, layer, occupied, sc.cx, sc.cy, 2, upFace,
+            anchor_face_pack(0, -sc.openDirX), PropId::SupplyCrate, kNoInteract,
+            kNoLight);
+        if (ce != entt::null) {
+            (void)attach_crate(
+                reg, ce,
+                si == 0 ? container_row("slaughterhouse_vault")
+                        : container_row("nii_locker"),
+                ctx.number, spatial_hash(sc.cx, sc.cy, 2, salt ^ 0x51A051u));
+            ++placed;
+        }
+        if (sla_try_stand_prop(reg, world, layer, occupied, sc.hintX, sc.cy, 2,
+                               upFace, anchor_face_pack(0, sc.openDirX),
+                               PropId::AcidBarrel, kNoInteract,
+                               kNoLight) != entt::null)
+            ++placed;
+        if (sla_try_hang_light(reg, world, layer, occupied,
+                               sc.cx + sc.openDirX, sc.cy, 6, downFace,
+                               PropId::BareBulb,
+                               light_row("emergency_red_plafon"), 0.12f, 0.0f))
+            ++placed;
     }
 
     return placed;

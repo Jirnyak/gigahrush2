@@ -598,7 +598,7 @@ void padic_build_networks(const FloorPlaceCtx& ctx) {
     wire_room_domain(NetworkDomain::Gas, 2, 3, false);
 }
 
-} // namespace
+}
 
 std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
     std::uint32_t count = 0;
@@ -611,7 +611,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
     constexpr int kStorey = 3;
     constexpr int kLastBase = 123;
 
-    const std::uint8_t downFace = anchor_face_pack(2, -1); // нижняя грань опоры
+    const std::uint8_t downFace = anchor_face_pack(2, -1);
     const std::uint8_t upFace = anchor_face_pack(2, +1);
     const std::uint8_t corrWallFace = anchor_face_pack(1, +1);
     auto try_spawn_bulb = [&](int cx, int cy, int airZ, LightId lid) -> bool {
@@ -621,7 +621,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                                                                       : airZ;
         const Entity b = place_prop_hanging(reg, world, layer, cx, cy, supZ,
                                             downFace, PropId::PadicStairBulb,
-                                            /*dropM=*/0.45f);
+                                            0.45f);
         if (b == entt::null) return false;
         attach_prop_light(reg, b, lid);
         return true;
@@ -638,27 +638,56 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
         return true;
     };
 
+    const LightId hubPrimary[4] = {
+        light_row("lift_beacon_cyan"),
+        light_row("sodium_depot_lamp"),
+        light_row("quartz_uv_lamp"),
+        light_row("lift_beacon_red"),
+    };
+    const LightId hubSecondary[4] = {
+        light_row("drl_fluorescent"),
+        light_row("duty_lantern"),
+        light_row("quartz_uv_lamp"),
+        light_row("emergency_red_plafon"),
+    };
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t hx = 0u, hy = 0u;
+        fast_hub_cell(hub, hx, hy);
+        if (hang_lamp(static_cast<int>(hx) + 2, static_cast<int>(hy), 5,
+                      PropId::BareBulb, 0.25f, hubPrimary[hub & 3]))
+            ++count;
+        if (hang_lamp(static_cast<int>(hx), static_cast<int>(hy) + 2, 5,
+                      PropId::BareBulb, 0.25f, hubSecondary[hub & 3]))
+            ++count;
+    }
+
     std::uint32_t mouthFountains = 0;
     for (int b = 0; b <= kLastBase; b += kStorey) {
         const int storeyIdx = b / kStorey;
-        const LightId mouthLid = (storeyIdx & 1) == 0
-            ? light_row("drl_fluorescent")
-            : light_row("padic_stair_bulb");
-        const LightId flightBLid = (storeyIdx & 1) == 0
-            ? light_row("duty_lantern")
-            : light_row("padic_stair_bulb");
+        const bool basement = b <= 35;
+        const bool attic = b >= 90;
+        const LightId mouthLid = basement
+            ? light_row("bunker_cage_lamp")
+            : (attic ? light_row("drl_fluorescent")
+                     : light_row("padic_stair_bulb"));
         for (int bj = 0; bj < kLatticeDim; ++bj) {
             for (int bi = 0; bi < kLatticeDim; ++bi) {
                 if (((bi + bj) & 1) != 0) continue;
                 const int bx = kLatticeHalf + bi * kLatticeSpacing + 2;
                 const int by = kLatticeHalf + bj * kLatticeSpacing + 2;
                 const int sx = bx + 13;
-                const int sy = by + 1; // PlanStair.y — flight A row
+                const int sy = by + 1;
 
                 const int airZ = b + 1;
-                if (try_spawn_bulb(sx, by, airZ, mouthLid)) ++count;       // corridor mouth
-                if (try_spawn_bulb(sx, sy, airZ, light_row("padic_stair_bulb"))) ++count;       // flight A
-                if (try_spawn_bulb(sx, sy + 1, airZ, flightBLid)) ++count;   // flight B
+                if ((storeyIdx % 3) == 0 || b == 3) {
+                    if (try_spawn_bulb(sx, by, airZ, mouthLid)) ++count;
+                    if (((bi + bj + storeyIdx) & 1) == 0) {
+                        if (try_spawn_bulb(sx, sy + 1, airZ,
+                                           attic ? light_row("duty_lantern")
+                                                 : light_row("padic_stair_bulb")))
+                            ++count;
+                    }
+                }
 
                 if ((storeyIdx % 3) == 0 && b >= kStorey) {
                     const int cx = wrap_macro(sx - 1);
@@ -708,19 +737,24 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
     }
 
     std::uint32_t corridorLamps = 0;
-    for (int b = 0; b <= kLastBase; b += kStorey)
+    for (int b = 0; b <= kLastBase; b += kStorey) {
+        const int storeyIdx = b / kStorey;
+        if ((storeyIdx % 4) != 1 && b != 3) continue;
+        const LightId cLid = b <= 35
+            ? light_row("bunker_cage_lamp")
+            : (b >= 90 ? light_row("drl_fluorescent")
+                       : light_row("duty_lantern"));
         for (int i = 0; i < kLatticeDim; ++i) {
             const int band = kLatticeHalf + i * kLatticeSpacing;
-            for (int t = 4; t < kMacroDim; t += 16) {
-                const int row = band + ((t >> 4) & 1);
-                if (hang_lamp(row, t, b + 2, PropId::FloodLamp, 0.2f,
-                              light_row("drl_fluorescent")))
+            for (int t = 8; t < kMacroDim; t += 32) {
+                const int row = band + ((t >> 5) & 1);
+                if (hang_lamp(row, t, b + 2, PropId::FloodLamp, 0.2f, cLid))
                     ++corridorLamps;
-                if (hang_lamp(t, row, b + 2, PropId::FloodLamp, 0.2f,
-                              light_row("drl_fluorescent")))
+                if (hang_lamp(t, row, b + 2, PropId::FloodLamp, 0.2f, cLid))
                     ++corridorLamps;
             }
         }
+    }
     count += corridorLamps;
 
     std::uint32_t roomLamps = 0, burntLamps = 0;
@@ -728,16 +762,44 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
         const auto rboxes = ctx.rooms.room_boxes(static_cast<RoomId>(i + 1));
         if (rboxes.empty()) continue;
         if ((hash_u32(ctx.seed ^ 0x4C414D50u ^
-                      (static_cast<std::uint32_t>(i + 1) * 0x9E3779B9u)) & 3u) == 0u) {
+                      (static_cast<std::uint32_t>(i + 1) * 0x9E3779B9u)) % 19u) != 0u) {
             ++burntLamps;
             continue;
         }
         const RoomBox& bx = rboxes[0];
+        const LightId rLid = bx.z <= 35u
+            ? light_row("bunker_cage_lamp")
+            : (bx.z >= 90u ? light_row("duty_lantern") : light_row("flat_bulb"));
         if (hang_lamp(bx.x + bx.sx / 2, bx.y + bx.sy / 2, bx.z + bx.sz - 1,
-                      PropId::BareBulb, 0.3f, light_row("flat_bulb")))
+                      PropId::BareBulb, 0.3f, rLid))
             ++roomLamps;
     }
     count += roomLamps;
+
+    std::vector<PadicSecretSpot> secrets;
+    padic_secrets(ctx.number, ctx.seed, secrets);
+    for (std::size_t si = 0u; si < secrets.size(); ++si) {
+        const PadicSecretSpot& ss = secrets[si];
+        const int floorZ = wrap_macro(static_cast<int>(ss.z) - 1);
+        if (const Entity se = place_prop_standing(
+                reg, world, layer, ss.x, ss.y, floorZ, upFace,
+                anchor_face_pack(1, +1), PropId::SupplyCrate);
+            se != entt::null) {
+            attach_crate(reg, se,
+                         ss.kind == 3u ? container_row("technical_closet")
+                                       : (si == 0u ? container_row("contraband_stash")
+                                                   : container_row("room_stash")),
+                         ctx.number,
+                         hash_u32(ctx.seed ^ 0x51530000u ^
+                                  static_cast<std::uint32_t>(si)));
+            ++count;
+        }
+        if (hang_lamp(ss.x, ss.y, static_cast<int>(ss.z) + 2, PropId::BareBulb,
+                      0.25f,
+                      ss.kind == 3u ? light_row("emergency_red_plafon")
+                                    : light_row("duty_lantern")))
+            ++count;
+    }
 
     const std::uint32_t salt = ctx.seed ^ 0x70616469u;
     StandSpot spots[kMaxStandSpots];
@@ -875,4 +937,4 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
     return count;
 }
 
-} // namespace giga::game
+}

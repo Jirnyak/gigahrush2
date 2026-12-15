@@ -11,8 +11,10 @@
 #include "world/types.h"
 #include "world/world.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <vector>
 
 namespace giga::game {
@@ -20,18 +22,22 @@ namespace giga::game {
 namespace {
 
 struct DepotMats {
+    CellType acid;
     CellType asphalt;
     CellType brick;
     CellType ceramic_tile;
     CellType concrete;
     CellType dirty_concrete;
     CellType door_hermetic;
+    CellType door_steel;
     CellType factory_wall;
     CellType fuel;
     CellType glass;
     CellType lino;
     CellType painted_concrete;
     CellType pipe_metal;
+    CellType plaster;
+    CellType rubber_floor;
     CellType rust;
     CellType shop_shutter;
     CellType slab_tan;
@@ -43,18 +49,22 @@ struct DepotMats {
 
 const DepotMats& mats() {
     static const DepotMats m{
+        material_row("acid"),
         material_row("asphalt"),
         material_row("brick"),
         material_row("ceramic_tile"),
         material_row("concrete"),
         material_row("dirty_concrete"),
         material_row("door_hermetic"),
+        material_row("door_steel"),
         material_row("factory_wall"),
         material_row("fuel"),
         material_row("glass"),
         material_row("lino"),
         material_row("painted_concrete"),
         material_row("pipe_metal"),
+        material_row("plaster"),
+        material_row("rubber_floor"),
         material_row("rust"),
         material_row("shop_shutter"),
         material_row("slab_tan"),
@@ -68,10 +78,17 @@ const DepotMats& mats() {
 inline constexpr int kDim = kMacroDim;
 inline constexpr int kTierCount = 2;
 inline constexpr int kTierWalkZ[kTierCount] = {3, 13};
+inline constexpr int kCrownWalkZ = 20;
 inline constexpr int kRoomH = 3;
-inline constexpr int kVaultCeilZ = 28;
-inline constexpr int kTowerHalf = 4;
-inline constexpr int kTowerIn = 3;
+inline constexpr int kVaultTopZ = 28;
+inline constexpr int kLiftHalf = 4;
+
+inline constexpr int kLiftX[2] = {16, 80};
+inline constexpr int kSpineY[2] = {16, 80};
+inline constexpr int kNaveCenterY[2] = {48, 112};
+inline constexpr int kNaveHalfW = 27;
+inline constexpr int kTrackY[6] = {33, 48, 63, 97, 112, 127};
+inline constexpr int kCraneX[4] = {31, 64, 95, 0};
 
 inline constexpr std::uint64_t kAllBits = ~std::uint64_t{0};
 inline constexpr std::uint64_t kGrateBars = 0x5555555555555555ull;
@@ -81,9 +98,11 @@ inline constexpr std::uint64_t kEdgeY0 = 0x00000000000000FFull;
 inline constexpr std::uint64_t kEdgeY7 = 0xFF00000000000000ull;
 inline constexpr std::uint64_t kEdgeX0 = 0x0101010101010101ull;
 inline constexpr std::uint64_t kEdgeX7 = 0x8080808080808080ull;
-inline constexpr std::uint64_t kMidY34 = 0x000000FFFF000000ull;
+inline constexpr std::uint64_t kRailY16 = 0x00FF00000000FF00ull;
 inline constexpr std::uint64_t kFixture4x4 = 0x00003C3C3C3C0000ull;
 inline constexpr std::uint64_t kConduit2x2 = 0x0000001818000000ull;
+inline constexpr std::uint64_t kThinBracket = 0x0000001800000000ull;
+inline constexpr std::uint64_t kCargoBlock = 0x007E7E7E7E7E7E00ull;
 inline constexpr std::uint64_t kRailPostsY0 = 0x0000000000000099ull;
 inline constexpr std::uint64_t kRailPostsY7 = 0x9900000000000000ull;
 inline constexpr std::uint64_t kRailPostsX0 = 0x0100000101000001ull;
@@ -107,309 +126,319 @@ inline SubMask wall_section(int axis) {
     return m;
 }
 
-inline bool is_lift_tower(int nx, int ny) {
-    return ((nx & 1) == 0) && ((ny & 1) == 0);
-}
-
 enum : std::uint8_t {
     kRoleLiftBunker = 0,
     kRoleRepairDock = 1,
     kRoleFuelPumpRoom = 2,
-    kRoleWashSanitary = 3,
-    kRoleDispatchBunker = 4,
-    kRoleDepotCanteen = 5,
-    kRoleCrewBunk = 6,
+    kRoleDispatchBunker = 3,
+    kRoleToolShop = 4,
 };
 
-struct DepotBayPlan {
-    bool isRailHall = false;
-    std::uint8_t fuelSide = 0;
-    std::uint8_t annexRole[kTierCount] = {};
+struct RepairDock {
+    int cx;
+    int cy;
+    int doorDirY;
+    std::uint8_t roleLow;
+    std::uint8_t roleHigh;
+};
+
+inline constexpr RepairDock kRepairDocks[8] = {
+    { 38, 16, +1, kRoleRepairDock,   kRoleDispatchBunker},
+    { 56, 16, -1, kRoleFuelPumpRoom, kRoleToolShop},
+    {102, 16, +1, kRoleRepairDock,   kRoleDispatchBunker},
+    {120, 16, -1, kRoleFuelPumpRoom, kRoleToolShop},
+    { 38, 80, +1, kRoleFuelPumpRoom, kRoleToolShop},
+    { 56, 80, -1, kRoleRepairDock,   kRoleDispatchBunker},
+    {102, 80, +1, kRoleFuelPumpRoom, kRoleToolShop},
+    {120, 80, -1, kRoleRepairDock,   kRoleDispatchBunker},
+};
+
+struct RailcarSpec {
+    int x0;
+    int len;
+    int trackY;
+    bool tilted;
+};
+
+inline constexpr RailcarSpec kRailcars[12] = {
+    {  6, 12,  33, false},
+    { 68, 14,  33, true},
+    { 38, 13,  48, true},
+    {100, 12,  48, false},
+    { 10, 12,  63, true},
+    { 72, 13,  63, false},
+    { 38, 13,  97, false},
+    {100, 14,  97, true},
+    {  8, 12, 112, true},
+    { 70, 13, 112, false},
+    { 36, 14, 127, true},
+    {102, 12, 127, false},
+};
+
+struct SecretNiche {
+    int cx;
+    int cy;
+    int openDirY;
+};
+
+inline constexpr SecretNiche kS1Candidates[4] = {
+    { 47, 16, +1},
+    {111, 80, -1},
+    { 47, 80, -1},
+    {111, 16, +1},
+};
+
+inline constexpr int kS2Candidates[4][2] = {
+    {64, 16},
+    { 0, 80},
+    {64, 80},
+    { 0, 16},
 };
 
 struct DepotPlan {
     std::uint32_t salt = 0;
-    std::uint8_t towerRole[kLatticeDim][kLatticeDim][kTierCount] = {};
-    DepotBayPlan bays[kLatticeDim][kLatticeDim];
+    int qTheme[4] = {0, 1, 2, 3};
+    int s1Pick[2] = {0, 1};
+    int s2Pick[2] = {0, 1};
+    std::uint8_t acidPitMask = 0;
+    std::uint16_t tiltFlipMask = 0;
+    int droppedLoadMask = 0;
 };
 
-void build_depot_plan(DepotPlan& p, std::uint32_t seed, int number) {
+DepotPlan build_depot_plan(std::uint32_t seed, int number) {
+    DepotPlan p{};
     p.salt = hash_u32(seed ^ (static_cast<std::uint32_t>(number) * 0x9E3779B9u) ^
                       0xDE907202u);
     if (p.salt == 0u) p.salt = 0xDE907202u;
-
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const bool lift = is_lift_tower(nx, ny);
-            for (int t = 0; t < kTierCount; ++t) {
-                if (lift) {
-                    p.towerRole[ny][nx][t] = kRoleLiftBunker;
-                    continue;
-                }
-                const std::uint32_t h = hash_u32(
-                    p.salt ^
-                    static_cast<std::uint32_t>((ny * 29 + nx * 17 + t * 41) *
-                                               2654435761u));
-                const int slot = (nx + ny + static_cast<int>(h & 3u)) % 3;
-                if (t == 0) {
-                    p.towerRole[ny][nx][t] = slot == 0
-                        ? kRoleRepairDock
-                        : (slot == 1 ? kRoleFuelPumpRoom : kRoleWashSanitary);
-                } else {
-                    p.towerRole[ny][nx][t] = slot == 0
-                        ? kRoleDispatchBunker
-                        : (slot == 1 ? kRoleDepotCanteen : kRoleCrewBunk);
-                }
-            }
-        }
+    for (int i = 3; i > 0; --i) {
+        const int j = static_cast<int>(
+            hash_u32(p.salt ^ static_cast<std::uint32_t>(i * 89)) %
+            static_cast<std::uint32_t>(i + 1));
+        std::swap(p.qTheme[i], p.qTheme[j]);
     }
-
-    for (int by = 0; by < kLatticeDim; ++by) {
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            DepotBayPlan& bp = p.bays[by][bx];
-            const std::uint32_t h = hash_u32(
-                p.salt ^ 0xD24A810Cu ^
-                static_cast<std::uint32_t>((by * 23 + bx * 11) * 0x85EBCA6Bu));
-            bp.isRailHall = ((bx + by) & 1) == 0;
-            bp.fuelSide = static_cast<std::uint8_t>(h & 1u);
-            for (int t = 0; t < kTierCount; ++t) {
-                const std::uint32_t rh =
-                    hash_u32(h ^ (static_cast<std::uint32_t>(t) * 0x27220A95u));
-                if (t == 0) {
-                    bp.annexRole[t] = (rh & 1u) == 0u ? kRoleRepairDock
-                                                      : kRoleFuelPumpRoom;
-                } else {
-                    bp.annexRole[t] = (rh & 1u) == 0u ? kRoleDispatchBunker
-                                                      : kRoleCrewBunk;
-                }
-            }
-        }
-    }
+    p.s1Pick[0] = static_cast<int>(p.salt & 3u);
+    p.s1Pick[1] = (p.s1Pick[0] + 1 + static_cast<int>((p.salt >> 2) % 3u)) & 3;
+    p.s2Pick[0] = static_cast<int>((p.salt >> 4) & 3u);
+    p.s2Pick[1] = (p.s2Pick[0] + 1 + static_cast<int>((p.salt >> 6) % 3u)) & 3;
+    p.acidPitMask = static_cast<std::uint8_t>((p.salt >> 8) & 0x3Fu);
+    p.tiltFlipMask = static_cast<std::uint16_t>((p.salt >> 14) & 0x0FFFu);
+    p.droppedLoadMask = static_cast<int>((p.salt >> 26) & 0x3Fu);
+    return p;
 }
 
-void clear_cell_and_page(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                         int z) {
-    const int wx = wrap_macro(x);
+int min_dist_to_pair(int c, const int (&axes)[2], int& outSigned) {
+    const int d0 = wrap_delta(axes[0], c, kDim);
+    const int d1 = wrap_delta(axes[1], c, kDim);
+    const int a0 = std::abs(d0);
+    const int a1 = std::abs(d1);
+    if (a0 <= a1) {
+        outSigned = d0;
+        return a0;
+    }
+    outSigned = d1;
+    return a1;
+}
+
+bool is_track_pit(int x, int y) {
+    for (int ty : kTrackY) {
+        if (wrap_macro(y) == wrap_macro(ty)) {
+            const int xm = wrap_macro(x) & 15;
+            return xm != 0 && xm != 1;
+        }
+    }
+    return false;
+}
+
+bool is_track_bridge(int x, int y) {
+    for (int ty : kTrackY) {
+        if (wrap_macro(y) == wrap_macro(ty)) {
+            const int xm = wrap_macro(x) & 15;
+            return xm == 0 || xm == 1;
+        }
+    }
+    return false;
+}
+
+bool is_track_curb(int y) {
     const int wy = wrap_macro(y);
-    const int wz = wrap_macro(z);
-    g.clear_cell(wx, wy, wz);
-    sm.drop_page(macro_index(wx, wy, wz));
+    for (int ty : kTrackY) {
+        if (std::abs(wrap_delta(ty, wy, kDim)) == 1) return true;
+    }
+    return false;
 }
 
-void fill_cell_clean(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z,
-                     CellType mat) {
-    put_cell(g, sm, x, y, z, mat);
+int nave_vault_ceil_z(int y) {
+    int sy = 0;
+    const int dy = min_dist_to_pair(y, kNaveCenterY, sy);
+    if (dy > kNaveHalfW) return 0;
+    const int drop = (dy * dy * 10) / (kNaveHalfW * kNaveHalfW);
+    return 26 - drop;
 }
 
-void fill_liquid_cell(World& world, int x, int y, int z, CellType mat) {
-    if (!world.grid().mask(wrap_macro(x), wrap_macro(y), wrap_macro(z)).empty())
-        return;
-    for (int b = 0; b < kSubVoxels; ++b)
-        put_atom(world, x, y, z, b & 7, (b >> 3) & 7, b >> 6, mat);
+bool in_lift_bunker(int x, int y, int z) {
+    if (z < 3 || z > 23) return false;
+    int sx = 0, sy = 0;
+    const int dx = min_dist_to_pair(x, kLiftX, sx);
+    const int dy = min_dist_to_pair(y, kSpineY, sy);
+    return dx <= kLiftHalf && dy <= kLiftHalf;
 }
 
-void stamp_thin_wall_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                          int z, int axis, CellType mat) {
+bool in_spine_passage(const DepotPlan& plan, int x, int y, int z) {
+    if (z < 3 || z > 22) return false;
+    int sy = 0;
+    const int dy = min_dist_to_pair(y, kSpineY, sy);
+    if (dy > 5) return false;
+    int sx = 0;
+    const int dx = min_dist_to_pair(x, kLiftX, sx);
+    if (dx <= 14 && dy <= 4 && z <= 22) return true;
+    for (int cx : kCraneX) {
+        if (std::abs(wrap_delta(cx, x, kDim)) <= 1 && z >= 12 && z <= 18)
+            return true;
+    }
+    for (const RepairDock& rd : kRepairDocks) {
+        if (std::abs(wrap_delta(rd.cx, x, kDim)) <= 4 &&
+            std::abs(wrap_delta(rd.cy, y, kDim)) <= 4 && z <= 17)
+            return true;
+    }
+    for (int si = 0; si < 2; ++si) {
+        const SecretNiche& sn = kS1Candidates[plan.s1Pick[si]];
+        const int dySn = wrap_delta(sn.cy, y, kDim);
+        const bool inDepth = sn.openDirY > 0 ? (dySn >= -1 && dySn <= 4)
+                                             : (dySn >= -4 && dySn <= 1);
+        if (std::abs(wrap_delta(sn.cx, x, kDim)) <= 1 && inDepth &&
+            z >= 3 && z <= 5)
+            return true;
+    }
+    for (int vi = 0; vi < 2; ++vi) {
+        const int* sv = kS2Candidates[plan.s2Pick[vi]];
+        if (std::abs(wrap_delta(sv[0], x, kDim)) <= 2 &&
+            std::abs(wrap_delta(sv[1], y, kDim)) <= 4 && z >= 3 &&
+            z <= 6)
+            return true;
+    }
+    return false;
+}
+
+bool in_depot_void(const DepotPlan& plan, int x, int y, int z) {
+    if (z <= 0 || z >= kVaultTopZ - 1) return false;
+    if (in_lift_bunker(x, y, z)) return true;
+    if (in_spine_passage(plan, x, y, z)) return true;
+
+    const int ceilZ = nave_vault_ceil_z(y);
+    if (ceilZ > 0 && z < ceilZ) {
+        if (z <= 2) {
+            if (is_track_pit(x, y)) return true;
+            return false;
+        }
+        return true;
+    }
+    return false;
+}
+
+void stamp_thin_wall(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z,
+                     int axis, CellType mat) {
     const std::uint64_t pat = axis == 0 ? kWallX34 : kWallY34;
     for (int wz = 0; wz < kSubDim; ++wz) put_bits(g, sm, x, y, z, wz, pat, mat);
-}
-
-void stamp_depot_arch_wall(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                           int z, int axis, int wz0, int d, int inW) {
-    const std::uint64_t pat = axis == 0 ? kWallX34 : kWallY34;
-    const int ad = d < 0 ? -d : d;
-    if (z == wz0) {
-        const int curbTop = ad == inW ? 2 : 1;
-        for (int wz = 0; wz < curbTop; ++wz)
-            put_bits(g, sm, x, y, z, wz, pat, mats().brick);
-        put_bits(g, sm, x, y, z, curbTop, pat, mats().concrete);
-        for (int wz = curbTop + 1; wz < kSubDim; ++wz)
-            put_bits(g, sm, x, y, z, wz, pat, mats().glass);
-    } else if (z == wz0 + 1) {
-        for (int wz = 0; wz < kSubDim; ++wz)
-            put_bits(g, sm, x, y, z, wz, pat, mats().glass);
-    } else if (d == 0) {
-        for (int wz = 0; wz <= 4; ++wz)
-            put_bits(g, sm, x, y, z, wz, pat, mats().glass);
-        put_bits(g, sm, x, y, z, 5, pat, mats().door_hermetic);
-        for (int wz = 6; wz < kSubDim; ++wz)
-            put_bits(g, sm, x, y, z, wz, pat, mats().brick);
-    } else {
-        const int glassTop = ad == 1 ? 4 : (ad == 2 ? 3 : 1);
-        for (int wz = 0; wz <= glassTop; ++wz)
-            put_bits(g, sm, x, y, z, wz, pat, mats().glass);
-        if (ad == inW) {
-            put_bits(g, sm, x, y, z, glassTop + 1, pat, mats().concrete);
-            for (int wz = glassTop + 2; wz < kSubDim; ++wz)
-                put_bits(g, sm, x, y, z, wz, pat, mats().brick);
-        } else {
-            for (int wz = glassTop + 1; wz < kSubDim; ++wz)
-                put_bits(g, sm, x, y, z, wz, pat, mats().brick);
-        }
-    }
-}
-
-void stamp_depot_open_portal(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                             int z, int axis, int wz0, int d, int inW,
-                             bool hasDoor, bool isRepair) {
-    const int ad = d < 0 ? -d : d;
-    if (ad == inW) {
-        stamp_depot_arch_wall(g, sm, x, y, z, axis, wz0, d, inW);
-        return;
-    }
-    const std::uint64_t pat = axis == 0 ? kWallX34 : kWallY34;
-    if (d == 0 && hasDoor) {
-        if (z == wz0 + 2) {
-            put_bits(g, sm, x, y, z, 5, pat,
-                     isRepair ? mats().shop_shutter : mats().concrete);
-            for (int wz = 6; wz < kSubDim; ++wz)
-                put_bits(g, sm, x, y, z, wz, pat, mats().brick);
-        }
-        return;
-    }
-    if (z == wz0) {
-        put_bits(g, sm, x, y, z, 0, pat, mats().brick);
-        put_bits(g, sm, x, y, z, 1, pat, mats().concrete);
-    } else if (z == wz0 + 2) {
-        const int archBot = ad <= 1 ? 5 : 4;
-        for (int wz = archBot; wz < kSubDim; ++wz)
-            put_bits(g, sm, x, y, z, wz, pat, mats().brick);
-    }
 }
 
 void stamp_gantry_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y,
                        int walkZ, bool solidDeck) {
     const int fz = walkZ - 1;
     const std::uint64_t topBits = solidDeck ? kAllBits : kGrateBars;
-    const std::uint64_t subBits = solidDeck
-        ? kAllBits
-        : (kGrateBars & (kEdgeY0 | kEdgeY7 | kMidY34));
-    put_bits(g, sm, x, y, fz, 6, subBits, mats().rust);
-    put_bits(g, sm, x, y, fz, 7, topBits,
-             solidDeck ? mats().tread : mats().tread);
+    put_bits(g, sm, x, y, fz, 6,
+             solidDeck ? kAllBits : (kGrateBars & (kEdgeY0 | kEdgeY7)),
+             mats().rust);
+    put_bits(g, sm, x, y, fz, 7, topBits, mats().tread);
 }
 
-void stamp_industrial_rail(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                           int walkZ, std::uint64_t edgeBits,
-                           std::uint64_t postBits) {
+void stamp_rail(MacroGrid& g, SubField<CellType>& sm, int x, int y, int walkZ,
+                std::uint64_t edgeBits, std::uint64_t postBits) {
     put_bits(g, sm, x, y, walkZ, 0, edgeBits, mats().rust);
     put_bits(g, sm, x, y, walkZ, 1, postBits, mats().rust);
     put_bits(g, sm, x, y, walkZ, 2, postBits, mats().rust);
     put_bits(g, sm, x, y, walkZ, 3, edgeBits, mats().tin);
 }
 
-void stamp_pendant_boom(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                        int lampBaseZ, int topAnchorZ) {
+void stamp_pendant(MacroGrid& g, SubField<CellType>& sm, int x, int y,
+                   int lampZ, int topZ) {
     for (int wz = 0; wz < kSubDim; ++wz)
-        put_bits(g, sm, x, y, lampBaseZ, wz, kFixture4x4, mats().tin);
-    for (int z = lampBaseZ + 1; z < topAnchorZ; ++z) {
+        put_bits(g, sm, x, y, lampZ, wz, kFixture4x4, mats().tin);
+    for (int z = lampZ + 1; z < topZ; ++z)
         for (int wz = 0; wz < kSubDim; ++wz)
             put_bits(g, sm, x, y, z, wz, kConduit2x2, mats().pipe_metal);
-    }
 }
 
-void stamp_service_pit_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                            bool grateBridge) {
-    if (grateBridge) {
-        put_bits(g, sm, x, y, 2, 6, kAllBits, mats().rust);
-        put_bits(g, sm, x, y, 2, 7, kAllBits, mats().tread);
-        return;
-    }
-    clear_cell_and_page(g, sm, x, y, 2);
-    for (int sz = 0; sz <= 4; ++sz)
-        put_bits(g, sm, x, y, 2, sz, kAllBits, mats().concrete);
-    put_bits(g, sm, x, y, 2, 5, kAllBits, mats().dirty_concrete);
-}
-
-void stamp_base_strata(MacroGrid& g, SubField<CellType>& sm) {
-    const CellType baseMat = mats().concrete;
-    const CellType ceilMat = mats().concrete;
-    for (int z = 0; z < kDim; ++z) {
-        if (z <= 2) {
-            for (int y = 0; y < kDim; ++y)
-                for (int x = 0; x < kDim; ++x) g.fill_cell(x, y, z, baseMat);
-        } else if (z >= kVaultCeilZ) {
-            for (int y = 0; y < kDim; ++y)
-                for (int x = 0; x < kDim; ++x) g.fill_cell(x, y, z, ceilMat);
-        } else {
-            for (int y = 0; y < kDim; ++y)
-                for (int x = 0; x < kDim; ++x) g.clear_cell(x, y, z);
+void stamp_solid_shell(MacroGrid& g, SubField<CellType>& sm,
+                       const DepotPlan& plan) {
+    for (int z = 0; z < kVaultTopZ; ++z) {
+        for (int y = 0; y < kDim; ++y) {
+            for (int x = 0; x < kDim; ++x) {
+                if (in_depot_void(plan, x, y, z)) continue;
+                const int qid = ((x >= 64) ? 1 : 0) + ((y >= 64) ? 2 : 0);
+                const int theme = plan.qTheme[qid];
+                CellType mat = mats().concrete;
+                if (z == 0) {
+                    mat = mats().concrete;
+                } else if (z <= 2) {
+                    mat = mats().dirty_concrete;
+                } else if (z >= 17) {
+                    const bool rib = ((x & 3) == 0);
+                    mat = rib ? mats().painted_concrete : mats().brick;
+                } else {
+                    const bool band = ((z & 3) == 0) || ((x & 15) == 0);
+                    if (theme == 0)
+                        mat = band ? mats().dirty_concrete : mats().brick;
+                    else if (theme == 1)
+                        mat = band ? mats().rust : mats().asphalt;
+                    else if (theme == 2)
+                        mat = band ? mats().painted_concrete : mats().concrete;
+                    else
+                        mat = band ? mats().tin : mats().dirty_concrete;
+                }
+                put_cell(g, sm, x, y, z, mat);
+                if (z == 2 && in_depot_void(plan, x, y, 3)) {
+                    int sy = 0;
+                    const int dySpine = min_dist_to_pair(y, kSpineY, sy);
+                    const bool stealthFlank = (dySpine >= 5 && dySpine <= 7);
+                    CellType topMat = mats().asphalt;
+                    if (is_track_bridge(x, y) || is_track_curb(y)) {
+                        topMat = mats().tread;
+                    } else if (stealthFlank) {
+                        topMat = mats().rubber_floor;
+                    } else if (((x & 7) == 0) || ((y & 7) == 0)) {
+                        topMat = mats().dirty_concrete;
+                    }
+                    put_bits(g, sm, x, y, 2, 7, kAllBits, topMat);
+                }
+            }
         }
     }
-    for (int y = 0; y < kDim; ++y) {
+
+    for (int ty : kTrackY) {
         for (int x = 0; x < kDim; ++x) {
-            const bool seam = ((x & 7) == 0) || ((y & 7) == 0);
-            put_bits(g, sm, x, y, 2, 7, kAllBits,
-                     seam ? mats().dirty_concrete : mats().asphalt);
-        }
-    }
-}
-
-void stamp_brick_barrel_vault(MacroGrid& g, SubField<CellType>& sm) {
-    const CellType brickMat = mats().brick;
-    const CellType ribMat = mats().painted_concrete;
-    const CellType steelMat = mats().rust;
-
-    for (int by = 0; by < kLatticeDim; ++by) {
-        const int oy = lattice_coord(by);
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            const int ox = lattice_coord(bx);
-
-            for (int v = 5; v <= 27; ++v) {
-                const bool isRibV =
-                    (v == 8 || v == 12 || v == 16 || v == 20 || v == 24);
-                for (int u = 5; u <= 27; ++u) {
-                    const int du = u - 16;
-                    const int adu = du < 0 ? -du : du;
-                    const int vaultBot = adu >= 10
-                        ? 22
-                        : (adu >= 8 ? 24 : (adu >= 5 ? 25 : 26));
-                    const int lowZ = isRibV ? (vaultBot - 1) : vaultBot;
-                    for (int z = lowZ; z < kVaultCeilZ; ++z) {
-                        const CellType mat =
-                            (isRibV && z == lowZ) ? ribMat : brickMat;
-                        fill_cell_clean(g, sm, ox + u, oy + v, z, mat);
-                    }
-                }
+            put_bits(g, sm, x, ty - 1, 3, 0, kEdgeY7, mats().pipe_metal);
+            put_bits(g, sm, x, ty + 1, 3, 0, kEdgeY0, mats().pipe_metal);
+            if ((x & 3) == 2 && is_track_pit(x, ty)) {
+                put_bits(g, sm, x, ty, 2, 6, kWallX34, mats().rust);
             }
-
-            for (int u : {7, 25}) {
-                for (int v = 5; v <= 27; ++v) {
-                    fill_cell_clean(g, sm, ox + u, oy + v, 20, steelMat);
+            if ((x & 31) == 12) {
+                for (int wz = 0; wz < 4; ++wz) {
+                    put_bits(g, sm, x, ty - 3, 3, wz, kEdgeY7, mats().dirty_concrete);
+                    put_bits(g, sm, x + 1, ty - 3, 3, wz, kEdgeY7, mats().dirty_concrete);
                 }
             }
         }
-    }
-
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        const int cy = lattice_coord(ny);
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
-
-            for (int u = 5; u <= 27; ++u) {
-                const bool isRib =
-                    (u == 8 || u == 12 || u == 16 || u == 20 || u == 24);
-                for (int dy = -2; dy <= 2; ++dy) {
-                    const int ady = dy < 0 ? -dy : dy;
-                    const int botZ = ady == 2 ? 23 : (ady == 1 ? 25 : 26);
-                    const int lowZ = isRib ? (botZ - 1) : botZ;
-                    for (int z = lowZ; z < kVaultCeilZ; ++z) {
-                        fill_cell_clean(g, sm, cx + u, cy + dy, z,
-                                        (isRib && z == lowZ) ? ribMat : brickMat);
-                    }
-                }
-            }
-
-            for (int v = 5; v <= 27; ++v) {
-                const bool isRib =
-                    (v == 8 || v == 12 || v == 16 || v == 20 || v == 24);
-                for (int dx = -2; dx <= 2; ++dx) {
-                    const int adx = dx < 0 ? -dx : dx;
-                    const int botZ = adx == 2 ? 23 : (adx == 1 ? 25 : 26);
-                    const int lowZ = isRib ? (botZ - 1) : botZ;
-                    for (int z = lowZ; z < kVaultCeilZ; ++z) {
-                        fill_cell_clean(g, sm, cx + dx, cy + v, z,
-                                        (isRib && z == lowZ) ? ribMat : brickMat);
+        for (int rx : {18, 82}) {
+            for (int c = 0; c < 2; ++c) {
+                const int x = rx + c;
+                for (int sx = 0; sx < kSubDim; ++sx) {
+                    const int h = c * 8 + sx;
+                    std::uint64_t col = 0ull;
+                    for (int sy = 0; sy < kSubDim; ++sy)
+                        col |= std::uint64_t{1} << (sy * kSubDim + sx);
+                    for (int th = 0; th <= h; ++th) {
+                        put_bits(g, sm, x, ty, 1 + (th >> 3), th & 7, col,
+                                 th == h ? mats().tread : mats().dirty_concrete);
                     }
                 }
             }
@@ -417,647 +446,438 @@ void stamp_brick_barrel_vault(MacroGrid& g, SubField<CellType>& sm) {
     }
 }
 
-void stamp_depot_tower(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
-                       int halfW, bool hasLiftCenter, bool eastDoor,
-                       bool westDoor, bool northDoor, bool southDoor,
-                       bool glassWin,
-                       const std::uint8_t (&roles)[kTierCount]) {
-    const int inW = halfW - 1;
-    const CellType wallMat = mats().brick;
-    const CellType coreMat = mats().concrete;
-    const CellType ribMat = mats().painted_concrete;
-
-    for (int z = 2; z < kVaultCeilZ; ++z) {
-        int activeTier = -1;
-        for (int t = 0; t < kTierCount; ++t) {
-            if (z >= kTierWalkZ[t] && z < kTierWalkZ[t] + kRoomH) {
-                activeTier = t;
-                break;
-            }
-        }
-
-        if (activeTier < 0) {
-            const bool isTierCeil = (z == 6 || z == 16);
-            const bool isSubFloor = (z == 2 || z == 12);
-            for (int dy = -inW; dy <= inW; ++dy) {
-                for (int dx = -inW; dx <= inW; ++dx) {
-                    if (hasLiftCenter && dx >= -kFastShaftR &&
-                        dx <= kFastShaftR && dy >= -kFastShaftR &&
-                        dy <= kFastShaftR) {
-                        fill_cell_clean(g, sm, cx + dx, cy + dy, z,
-                                        isSubFloor ? coreMat : wallMat);
-                        continue;
-                    }
-                    if (isSubFloor) {
-                        fill_cell_clean(g, sm, cx + dx, cy + dy, z, coreMat);
-                    } else if (isTierCeil) {
-                        const int adx = dx < 0 ? -dx : dx;
-                        const int ady = dy < 0 ? -dy : dy;
-                        const bool beam = (dx == 0 || dy == 0 || adx == inW ||
-                                           ady == inW);
-                        fill_cell_clean(g, sm, cx + dx, cy + dy, z,
-                                        beam ? ribMat : mats().glass);
-                    } else {
-                        clear_cell_and_page(g, sm, cx + dx, cy + dy, z);
-                    }
-                }
-            }
-        } else {
-            const std::uint8_t role = roles[activeTier];
-            const int wz0 = kTierWalkZ[activeTier];
-            for (int dy = -inW; dy <= inW; ++dy) {
-                for (int dx = -inW; dx <= inW; ++dx) {
-                    if (hasLiftCenter && dx >= -kFastShaftR && dx <= kFastShaftR &&
-                        dy >= -kFastShaftR && dy <= kFastShaftR) {
-                        const bool outerShaft =
-                            dx == -kFastShaftR || dx == kFastShaftR ||
-                            dy == -kFastShaftR || dy == kFastShaftR;
-                        fill_cell_clean(g, sm, cx + dx, cy + dy, z,
-                                        outerShaft ? wallMat : coreMat);
-                        if (outerShaft && z == wz0) {
-                            for (int wz = 0; wz <= 1; ++wz)
-                                put_bits(g, sm, cx + dx, cy + dy, z, wz,
-                                         kAllBits, coreMat);
-                        } else if (outerShaft && z == wz0 + 2) {
-                            for (int wz = 6; wz < kSubDim; ++wz)
-                                put_bits(g, sm, cx + dx, cy + dy, z, wz,
-                                         kAllBits, ribMat);
-                        }
-                    } else {
-                        clear_cell_and_page(g, sm, cx + dx, cy + dy, z);
-                    }
-                }
-            }
-            if (z == wz0) {
-                CellType flMat = mats().dirty_concrete;
-                if (role == kRoleLiftBunker || role == kRoleDispatchBunker)
-                    flMat = mats().terrazzo;
-                else if (role == kRoleFuelPumpRoom)
-                    flMat = mats().asphalt;
-                else if (role == kRoleWashSanitary)
-                    flMat = mats().ceramic_tile;
-                else if (role == kRoleDepotCanteen)
-                    flMat = mats().slab_tan;
-                else if (role == kRoleCrewBunk)
-                    flMat = mats().lino;
+void stamp_lift_bunkers(MacroGrid& g, SubField<CellType>& sm) {
+    const int hw = kLiftHalf;
+    const int inW = hw - 1;
+    const CellType hubAccent[4] = {
+        mats().ceramic_tile,
+        mats().lino,
+        mats().door_steel,
+        mats().brick,
+    };
+    for (int ay : kSpineY) {
+        for (int ax : kLiftX) {
+            const int hubIdx = (ay >= 64 ? 2 : 0) + (ax >= 64 ? 1 : 0);
+            const CellType accent = hubAccent[hubIdx & 3];
+            for (int t = 0; t < kTierCount; ++t) {
+                const int wz0 = kTierWalkZ[t];
+                const int fz = wz0 - 1;
+                const int ceilZ = wz0 + kRoomH;
                 for (int dy = -inW; dy <= inW; ++dy) {
                     for (int dx = -inW; dx <= inW; ++dx) {
-                        if (hasLiftCenter && dx >= -kFastShaftR &&
-                            dx <= kFastShaftR && dy >= -kFastShaftR &&
-                            dy <= kFastShaftR)
+                        if (dx >= -kFastShaftR && dx <= kFastShaftR &&
+                            dy >= -kFastShaftR && dy <= kFastShaftR)
                             continue;
-                        CellType cellFl = flMat;
-                        if (hasLiftCenter &&
-                            (dx == -inW || dx == inW || dy == -inW ||
-                             dy == inW) &&
-                            dx != 0 && dy != 0)
-                            cellFl = mats().tread;
-                        put_bits(g, sm, cx + dx, cy + dy, wz0 - 1, 7, kAllBits,
-                                 cellFl);
+                        if (t == 1)
+                            put_cell(g, sm, ax + dx, ay + dy, fz, mats().concrete);
+                        put_bits(g, sm, ax + dx, ay + dy, fz, 7, kAllBits,
+                                 mats().terrazzo);
+                        put_cell(g, sm, ax + dx, ay + dy, ceilZ, mats().concrete);
+                    }
+                }
+                for (int sy : {-hw, hw}) {
+                    for (int sx : {-hw, hw}) {
+                        for (int z = fz; z <= ceilZ; ++z)
+                            put_cell(g, sm, ax + sx, ay + sy, z,
+                                     (z >= wz0 && z <= wz0 + 2)
+                                         ? accent
+                                         : ((z & 3) == 0 ? mats().rust : mats().concrete));
+                    }
+                }
+                for (int d = -inW; d <= inW; ++d) {
+                    put_cell(g, sm, ax + hw, ay + d, fz, mats().concrete);
+                    put_cell(g, sm, ax - hw, ay + d, fz, mats().concrete);
+                    put_cell(g, sm, ax + d, ay + hw, fz, mats().concrete);
+                    put_cell(g, sm, ax + d, ay - hw, fz, mats().concrete);
+                    for (int z = wz0; z <= ceilZ; ++z) {
+                        const bool isDoor = (d == 0) && (z == wz0 || z == wz0 + 1);
+                        const bool isLintel = (d == 0) && (z == wz0 + 2);
+                        const CellType wMat = z == ceilZ
+                            ? mats().concrete
+                            : (isLintel ? mats().door_hermetic
+                                        : (z == wz0 + 1 && (d == -2 || d == 2)
+                                               ? mats().glass
+                                               : mats().brick));
+                        if (!isDoor) {
+                            stamp_thin_wall(g, sm, ax + hw, ay + d, z, 0, wMat);
+                            stamp_thin_wall(g, sm, ax - hw, ay + d, z, 0, wMat);
+                            stamp_thin_wall(g, sm, ax + d, ay + hw, z, 1, wMat);
+                            stamp_thin_wall(g, sm, ax + d, ay - hw, z, 1, wMat);
+                        }
                     }
                 }
             }
-        }
-
-        for (int sy : {-halfW, halfW}) {
-            for (int sx : {-halfW, halfW}) {
-                fill_cell_clean(g, sm, cx + sx, cy + sy, z,
-                                (z & 3) == 0 ? ribMat : coreMat);
+            for (int d = hw + 1; d <= hw + 8; ++d) {
+                put_bits(g, sm, ax + d, ay, 2, 7, kWallY34, accent);
+                put_bits(g, sm, ax - d, ay, 2, 7, kWallY34, accent);
+                put_bits(g, sm, ax, ay + d, 2, 7, kWallX34, accent);
+                put_bits(g, sm, ax, ay - d, 2, 7, kWallX34, accent);
             }
-        }
-
-        const bool isFloorSlabZ = (z == 2 || z == 12);
-        if (isFloorSlabZ) {
-            const CellType trimMat = z == 2 ? mats().terrazzo : mats().tread;
-            for (int d = -inW; d <= inW; ++d) {
-                fill_cell_clean(g, sm, cx + halfW, cy + d, z, coreMat);
-                put_bits(g, sm, cx + halfW, cy + d, z, 7, kAllBits, trimMat);
-                fill_cell_clean(g, sm, cx - halfW, cy + d, z, coreMat);
-                put_bits(g, sm, cx - halfW, cy + d, z, 7, kAllBits, trimMat);
-                fill_cell_clean(g, sm, cx + d, cy + halfW, z, coreMat);
-                put_bits(g, sm, cx + d, cy + halfW, z, 7, kAllBits, trimMat);
-                fill_cell_clean(g, sm, cx + d, cy - halfW, z, coreMat);
-                put_bits(g, sm, cx + d, cy - halfW, z, 7, kAllBits, trimMat);
-            }
-            continue;
-        }
-
-        const bool inDoorZ = activeTier >= 0 &&
-                             (z == kTierWalkZ[activeTier] ||
-                              z == kTierWalkZ[activeTier] + 1);
-        const bool isHermRole = activeTier >= 0 &&
-                                (roles[activeTier] == kRoleLiftBunker ||
-                                 roles[activeTier] == kRoleDispatchBunker);
-        const bool isRepairRole = activeTier >= 0 &&
-                                  roles[activeTier] == kRoleRepairDock;
-        (void)glassWin;
-
-        if (activeTier < 0) {
-            const bool isBandZ = (z == 6 || z == 11 || z == 16 || z == 27);
-            for (int d = -inW; d <= inW; ++d) {
-                clear_cell_and_page(g, sm, cx + halfW, cy + d, z);
-                clear_cell_and_page(g, sm, cx - halfW, cy + d, z);
-                clear_cell_and_page(g, sm, cx + d, cy + halfW, z);
-                clear_cell_and_page(g, sm, cx + d, cy - halfW, z);
-                if (isBandZ) {
-                    const CellType bandMat = (z & 3) == 0 ? ribMat : wallMat;
-                    stamp_thin_wall_cell(g, sm, cx + halfW, cy + d, z, 0,
-                                         bandMat);
-                    stamp_thin_wall_cell(g, sm, cx - halfW, cy + d, z, 0,
-                                         bandMat);
-                    stamp_thin_wall_cell(g, sm, cx + d, cy + halfW, z, 1,
-                                         bandMat);
-                    stamp_thin_wall_cell(g, sm, cx + d, cy - halfW, z, 1,
-                                         bandMat);
-                }
-            }
-            continue;
-        }
-
-        const int wz0 = kTierWalkZ[activeTier];
-        const bool useArch = hasLiftCenter || isHermRole;
-
-        for (int d = -inW; d <= inW; ++d) {
-            auto stamp_side = [&](int wx, int wy, int axis, bool hasDoor) {
-                clear_cell_and_page(g, sm, wx, wy, z);
-                if (hasDoor && d == 0 && inDoorZ) return;
-                if (useArch) {
-                    stamp_depot_arch_wall(g, sm, wx, wy, z, axis, wz0, d, inW);
-                } else {
-                    stamp_depot_open_portal(g, sm, wx, wy, z, axis, wz0, d, inW,
-                                            hasDoor, isRepairRole);
-                }
-            };
-            stamp_side(cx + halfW, cy + d, 0, eastDoor);
-            stamp_side(cx - halfW, cy + d, 0, westDoor);
-            stamp_side(cx + d, cy + halfW, 1, northDoor);
-            stamp_side(cx + d, cy - halfW, 1, southDoor);
-        }
-    }
-}
-
-void stamp_freight_arteries(MacroGrid& g, SubField<CellType>& sm) {
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        const int cy = lattice_coord(ny);
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
-
-            for (int u = 5; u <= 27; ++u) {
-                const int x = cx + u;
-                put_bits(g, sm, x, cy - 1, 2, 7, kAllBits, mats().tread);
-                put_bits(g, sm, x, cy, 2, 7, kAllBits, mats().asphalt);
-                put_bits(g, sm, x, cy + 1, 2, 7, kAllBits, mats().asphalt);
-                put_bits(g, sm, x, cy + 2, 2, 7, kAllBits, mats().tread);
-
-                const bool branchOpen =
-                    (u == 12 || u == 13 || u == 15 || u == 16);
-                const bool beamSlot = (u == 10 || u == 16 || u == 22);
-                const int wz = kTierWalkZ[1];
-                const bool solidDeck = (u == 5 || u == 27 || beamSlot);
-                stamp_gantry_cell(g, sm, x, cy, wz, solidDeck);
-                stamp_gantry_cell(g, sm, x, cy + 1, wz, solidDeck);
-                if (!branchOpen) {
-                    stamp_industrial_rail(g, sm, x, cy, wz, kEdgeY0,
-                                          kRailPostsY0);
-                    stamp_industrial_rail(g, sm, x, cy + 1, wz, kEdgeY7,
-                                          kRailPostsY7);
-                }
-                if (beamSlot) {
-                    stamp_pendant_boom(g, sm, x, cy, 7, 12);
-                    stamp_pendant_boom(g, sm, x, cy + 1, 18, 25);
-                }
-            }
-
-            for (int v = 5; v <= 27; ++v) {
-                const int y = cy + v;
-                put_bits(g, sm, cx - 1, y, 2, 7, kAllBits, mats().tread);
-                put_bits(g, sm, cx, y, 2, 7, kAllBits, mats().asphalt);
-                put_bits(g, sm, cx + 1, y, 2, 7, kAllBits, mats().asphalt);
-                put_bits(g, sm, cx + 2, y, 2, 7, kAllBits, mats().tread);
-
-                const bool sideOpen =
-                    (v == 15 || v == 16 || v == 19 || v == 20);
-                const bool beamSlot = (v == 10 || v == 16 || v == 22);
-                const int wz = kTierWalkZ[1];
-                const bool solidDeck = (v == 5 || v == 27 || beamSlot);
-                stamp_gantry_cell(g, sm, cx, y, wz, solidDeck);
-                stamp_gantry_cell(g, sm, cx + 1, y, wz, solidDeck);
-                if (!sideOpen) {
-                    stamp_industrial_rail(g, sm, cx, y, wz, kEdgeX0,
-                                          kRailPostsX0);
-                    stamp_industrial_rail(g, sm, cx + 1, y, wz, kEdgeX7,
-                                          kRailPostsX7);
-                }
-                if (beamSlot) {
-                    stamp_pendant_boom(g, sm, cx, y, 7, 12);
-                    stamp_pendant_boom(g, sm, cx + 1, y, 18, 25);
+            for (int dy = -2; dy <= 2; ++dy) {
+                for (int dx = -2; dx <= 2; ++dx) {
+                    if (dx >= -kFastShaftR && dx <= kFastShaftR &&
+                        dy >= -kFastShaftR && dy <= kFastShaftR)
+                        continue;
+                    stamp_gantry_cell(g, sm, ax + dx, ay + dy, kCrownWalkZ, true);
                 }
             }
         }
     }
 }
 
-void stamp_freight_railcar_hull(MacroGrid& g, SubField<CellType>& sm, int ox,
-                                int oy, int u0, int v0, int w, int d) {
-    for (int z = 3; z <= 7; ++z) {
-        const bool isBogie = (z == 3);
-        const bool isRoof = (z == 7);
-        for (int dv = 0; dv < d; ++dv) {
-            for (int du = 0; du < w; ++du) {
-                const int x = ox + u0 + du;
-                const int y = oy + v0 + dv;
-                if (isBogie) {
-                    fill_cell_clean(g, sm, x, y, z, mats().rust);
-                } else if (isRoof) {
-                    fill_cell_clean(g, sm, x, y, z, mats().tread);
-                } else if (z == 5 && (dv == 1 || dv == d - 2)) {
-                    fill_cell_clean(g, sm, x, y, z, mats().shop_shutter);
-                } else if (z == 5 && (dv == 0 || dv == d - 1)) {
-                    fill_cell_clean(g, sm, x, y, z, mats().tin);
-                    if (dv == 0) {
-                        for (int wz = 2; wz <= 6; ++wz)
-                            put_bits(g, sm, x, y, z, wz, kEdgeY0, mats().glass);
-                    }
-                    if (dv == d - 1) {
-                        for (int wz = 2; wz <= 6; ++wz)
-                            put_bits(g, sm, x, y, z, wz, kEdgeY7, mats().glass);
-                    }
-                } else {
-                    fill_cell_clean(g, sm, x, y, z,
-                                    z == 4 ? mats().factory_wall
-                                           : mats().painted_concrete);
+void stamp_repair_docks(MacroGrid& g, SubField<CellType>& sm) {
+    for (const RepairDock& rd : kRepairDocks) {
+        for (int t = 0; t < kTierCount; ++t) {
+            const int wz0 = kTierWalkZ[t];
+            const int fz = wz0 - 1;
+            const int ceilZ = wz0 + kRoomH;
+            const std::uint8_t role = t == 0 ? rd.roleLow : rd.roleHigh;
+            const bool herm = (role == kRoleDispatchBunker);
+            for (int dy = -3; dy <= 3; ++dy) {
+                for (int dx = -3; dx <= 3; ++dx) {
+                    if (t == 1)
+                        put_cell(g, sm, rd.cx + dx, rd.cy + dy, fz,
+                                 mats().dirty_concrete);
+                    put_bits(g, sm, rd.cx + dx, rd.cy + dy, fz, 7, kAllBits,
+                             herm ? mats().terrazzo : mats().slab_tan);
+                    put_cell(g, sm, rd.cx + dx, rd.cy + dy, ceilZ,
+                             mats().concrete);
+                }
+            }
+            for (int z = wz0; z <= ceilZ; ++z) {
+                for (int d = -3; d <= 3; ++d) {
+                    auto side = [&](int wx, int wy, int axis, bool doorSide) {
+                        if (doorSide && d == 0 && (z == wz0 || z == wz0 + 1))
+                            return;
+                        const CellType mat = z == ceilZ
+                            ? mats().concrete
+                            : (doorSide && d == 0 && z == wz0 + 2
+                                   ? (herm ? mats().door_hermetic
+                                           : mats().shop_shutter)
+                                   : (z == wz0 + 1 && (d == -2 || d == 2)
+                                          ? mats().glass
+                                          : mats().brick));
+                        stamp_thin_wall(g, sm, wx, wy, z, axis, mat);
+                    };
+                    side(rd.cx + 4, rd.cy + d, 0, false);
+                    side(rd.cx - 4, rd.cy + d, 0, false);
+                    side(rd.cx + d, rd.cy + 4, 1, rd.doorDirY > 0);
+                    side(rd.cx + d, rd.cy - 4, 1, rd.doorDirY < 0);
                 }
             }
         }
     }
-    for (int z = 8; z <= 19; ++z) {
-        fill_cell_clean(g, sm, ox + u0, oy + v0 + 1, z,
-                        (z & 3) == 0 ? mats().pipe_metal : mats().rust);
-        fill_cell_clean(g, sm, ox + u0 + w - 1, oy + v0 + d - 2, z,
-                        (z & 3) == 0 ? mats().pipe_metal : mats().rust);
-    }
 }
 
-void stamp_overhead_cistern(MacroGrid& g, SubField<CellType>& sm, int ox,
-                            int oy, int cu, int cv) {
-    for (int dv = -1; dv <= 1; ++dv) {
-        for (int du = -1; du <= 1; ++du) {
-            const int x = ox + cu + du;
-            const int y = oy + cv + dv;
-            const bool corner = (du != 0 && dv != 0);
-            const bool center = (du == 0 && dv == 0);
+void stamp_overhead_cranes_and_shafts(MacroGrid& g, SubField<CellType>& sm,
+                                      const DepotPlan& plan) {
+    const int wz1 = kTierWalkZ[1];
 
-            if (corner) {
-                for (int z = 2; z <= 21; ++z) {
-                    fill_cell_clean(g, sm, x, y, z,
-                                    (z & 3) == 0 ? mats().pipe_metal
-                                                 : mats().rust);
+    for (int ci = 0; ci < 4; ++ci) {
+        const int cx = kCraneX[ci];
+        for (int y = 0; y < kDim; ++y) {
+            int sy = 0;
+            if (min_dist_to_pair(y, kSpineY, sy) <= 4) {
+                stamp_gantry_cell(g, sm, cx, y, wz1, true);
+                continue;
+            }
+            stamp_gantry_cell(g, sm, cx - 1, y, wz1, (y & 3) == 0);
+            stamp_gantry_cell(g, sm, cx, y, wz1, true);
+            stamp_gantry_cell(g, sm, cx + 1, y, wz1, (y & 3) == 0);
+            if ((y & 7) != 0) {
+                stamp_rail(g, sm, cx - 1, y, wz1, kEdgeX0, kRailPostsX0);
+                stamp_rail(g, sm, cx + 1, y, wz1, kEdgeX7, kRailPostsX7);
+            }
+            put_bits(g, sm, cx - 1, y, 16, 0, kAllBits, mats().rust);
+            put_bits(g, sm, cx + 1, y, 16, 0, kAllBits, mats().rust);
+            if ((y & 7) == 0) {
+                for (int wz = 0; wz < kSubDim; ++wz) {
+                    put_bits(g, sm, cx - 1, y, 14, wz, kConduit2x2, mats().rust);
+                    put_bits(g, sm, cx - 1, y, 15, wz, kConduit2x2, mats().rust);
+                    put_bits(g, sm, cx + 1, y, 14, wz, kConduit2x2, mats().rust);
+                    put_bits(g, sm, cx + 1, y, 15, wz, kConduit2x2, mats().rust);
                 }
-            } else if (center) {
-                stamp_service_pit_cell(g, sm, x, y, false);
-                clear_cell_and_page(g, sm, x, y, 3);
-                clear_cell_and_page(g, sm, x, y, 4);
-                fill_cell_clean(g, sm, x, y, 5, mats().tin);
-                for (int z = 6; z <= 10; ++z)
-                    clear_cell_and_page(g, sm, x, y, z);
-                fill_cell_clean(g, sm, x, y, 11, mats().tread);
-                for (int z = 12; z <= 23; ++z) {
-                    for (int wz = 0; wz < kSubDim; ++wz)
-                        put_bits(g, sm, x, y, z, wz, kConduit2x2,
-                                 mats().pipe_metal);
+            }
+        }
+
+        for (int ny : kNaveCenterY) {
+            for (int k = 0; k < 7; ++k) {
+                const int dz = 13 + k;
+                for (int wz = 0; wz < kSubDim; ++wz) {
+                    const int s = (k * kSubDim + wz) & 7;
+                    const std::uint64_t diagDot =
+                        std::uint64_t{3} << (s * kSubDim + (s < 7 ? s : 6));
+                    put_bits(g, sm, cx + 2 + k / 2, ny - 10 + k, dz, wz,
+                             diagDot, mats().rust);
+                    put_bits(g, sm, cx - 2 - k / 2, ny + 10 - k, dz, wz,
+                             diagDot, mats().rust);
                 }
+                stamp_gantry_cell(g, sm, cx + 2 + k, ny - 6 + k,
+                                  wz1 + k, true);
+            }
+        }
+
+        for (int ti = 0; ti < 6; ++ti) {
+            const int ty = kTrackY[ti];
+            const bool dropped =
+                (ci == 0 || ci == 2) && (((plan.droppedLoadMask >> ti) & 1) != 0);
+            if (dropped) {
+                for (int wz = 0; wz < 4; ++wz) {
+                    put_bits(g, sm, cx, ty - 2, 3, wz, kCargoBlock, mats().rust);
+                }
+                continue;
+            }
+            for (int z = 10; z <= 11; ++z) {
+                for (int wz = 0; wz < kSubDim; ++wz)
+                    put_bits(g, sm, cx, ty, z, wz, kThinBracket, mats().rust);
+            }
+            for (int wz = 1; wz <= 6; ++wz) {
+                put_bits(g, sm, cx, ty, 9, wz, kCargoBlock,
+                         (ty & 1) == 0 ? mats().tin : mats().rust);
+            }
+        }
+    }
+
+    for (int ny : kNaveCenterY) {
+        for (int x = 0; x < kDim; ++x) {
+            const bool hatch = ((x & 15) == 8);
+            if (hatch) {
+                put_bits(g, sm, x, ny, kCrownWalkZ - 1, 7, kAllBits, mats().tin);
             } else {
-                put_bits(g, sm, x, y, 2, 7, kAllBits, mats().tread);
-                clear_cell_and_page(g, sm, x, y, 3);
-                clear_cell_and_page(g, sm, x, y, 4);
-                fill_cell_clean(g, sm, x, y, 5, mats().tin);
-                const int axis = (du != 0) ? 0 : 1;
-                for (int z = 6; z <= 10; ++z) {
-                    clear_cell_and_page(g, sm, x, y, z);
-                    stamp_thin_wall_cell(g, sm, x, y, z, axis,
-                                         z == 8 ? mats().tin : mats().glass);
-                }
-                fill_cell_clean(g, sm, x, y, 11, mats().tin);
+                stamp_gantry_cell(g, sm, x, ny, kCrownWalkZ, (x & 3) == 0);
+            }
+            stamp_gantry_cell(g, sm, x, ny - 1, kCrownWalkZ, (x & 7) == 0);
+            stamp_gantry_cell(g, sm, x, ny + 1, kCrownWalkZ, (x & 7) == 0);
+            if ((x & 7) != 0) {
+                stamp_rail(g, sm, x, ny - 1, kCrownWalkZ, kEdgeY0, kRailPostsY0);
+                stamp_rail(g, sm, x, ny + 1, kCrownWalkZ, kEdgeY7, kRailPostsY7);
+            }
+            if ((x & 15) == 0) {
+                stamp_pendant(g, sm, x, ny - 10, 17, 22);
+                stamp_pendant(g, sm, x, ny + 10, 17, 22);
+            }
+            if ((x & 15) == 4) {
+                stamp_pendant(g, sm, x, ny, 8, 12);
+            }
+        }
+    }
+
+    for (int ax : kLiftX) {
+        for (int y = 0; y < kDim; ++y) {
+            int sy = 0;
+            if (min_dist_to_pair(y, kSpineY, sy) <= kLiftHalf) continue;
+            stamp_gantry_cell(g, sm, ax, y, wz1, true);
+            stamp_gantry_cell(g, sm, ax, y, kCrownWalkZ, true);
+            stamp_rail(g, sm, ax, y, wz1, kEdgeX0 | kEdgeX7,
+                       kRailPostsX0 | kRailPostsX7);
+            stamp_rail(g, sm, ax, y, kCrownWalkZ, kEdgeX0 | kEdgeX7,
+                       kRailPostsX0 | kRailPostsX7);
+        }
+    }
+
+    for (int ay : kSpineY) {
+        for (int x = 0; x < kDim; ++x) {
+            int sx = 0;
+            const int dx = min_dist_to_pair(x, kLiftX, sx);
+            if (dx <= kLiftHalf || dx > 14) continue;
+            const bool inStair = (sx >= 6 && sx <= 11);
+            if (!inStair) {
+                stamp_gantry_cell(g, sm, x, ay, wz1, true);
+                stamp_gantry_cell(g, sm, x, ay + 1, wz1, true);
+            } else {
+                stamp_gantry_cell(g, sm, x, ay - 2, wz1, true);
             }
         }
     }
 }
 
-void stamp_rail_repair_hall_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
-                                int oy) {
-    for (int v = 5; v <= 27; ++v) {
-        for (int u = 5; u <= 27; ++u) {
-            const bool onCross = (u >= 14 && u <= 18) || (v >= 14 && v <= 18);
-            const bool isPit =
-                (u == 11 || u == 21) && (v >= 6 && v <= 26) &&
-                !(v >= 14 && v <= 18);
-            const bool isRailBeam =
-                (u == 10 || u == 12 || u == 20 || u == 22) &&
-                (v >= 6 && v <= 26) && !(v >= 14 && v <= 18);
-            if (isPit) {
-                const bool bridge = (v == 6 || v == 10 || v == 22 || v == 26);
-                stamp_service_pit_cell(g, sm, ox + u, oy + v, bridge);
-            } else if (isRailBeam) {
-                put_bits(g, sm, ox + u, oy + v, 2, 7, kAllBits, mats().tread);
-            } else if (onCross) {
-                put_bits(g, sm, ox + u, oy + v, 2, 7, kAllBits,
-                         mats().dirty_concrete);
-            } else {
-                put_bits(g, sm, ox + u, oy + v, 2, 7, kAllBits, mats().asphalt);
-            }
-        }
-    }
-
-    stamp_freight_railcar_hull(g, sm, ox, oy, 12, 8, 2, 5);
-    stamp_freight_railcar_hull(g, sm, ox, oy, 19, 8, 2, 5);
-    stamp_freight_railcar_hull(g, sm, ox, oy, 12, 19, 2, 5);
-    stamp_freight_railcar_hull(g, sm, ox, oy, 19, 19, 2, 5);
-
-    stamp_overhead_cistern(g, sm, ox, oy, 8, 8);
-    stamp_overhead_cistern(g, sm, ox, oy, 24, 8);
-    stamp_overhead_cistern(g, sm, ox, oy, 8, 24);
-    stamp_overhead_cistern(g, sm, ox, oy, 24, 24);
-
-    for (int u = 8; u <= 24; ++u) {
-        fill_cell_clean(g, sm, ox + u, oy + 14, 20, mats().rust);
-        fill_cell_clean(g, sm, ox + u, oy + 17, 20, mats().rust);
-    }
-    for (int v = 14; v <= 17; ++v) {
-        for (int u = 15; u <= 17; ++u) {
-            fill_cell_clean(g, sm, ox + u, oy + v, 21, mats().tread);
-        }
-    }
-
-    const int wz = kTierWalkZ[1];
-    for (int v = 14; v <= 18; ++v) {
-        for (int u = 14; u <= 18; ++u) {
-            stamp_gantry_cell(g, sm, ox + u, oy + v, wz, true);
-        }
-    }
-    for (int u = 2; u <= 13; ++u) {
-        stamp_gantry_cell(g, sm, ox + u, oy + 15, wz, u >= 11);
-        stamp_gantry_cell(g, sm, ox + u, oy + 16, wz, u >= 11);
-        if (u != 10) {
-            stamp_industrial_rail(g, sm, ox + u, oy + 15, wz, kEdgeY0,
-                                  kRailPostsY0);
-            stamp_industrial_rail(g, sm, ox + u, oy + 16, wz, kEdgeY7,
-                                  kRailPostsY7);
-        }
-    }
-    for (int u = 19; u <= 31; ++u) {
-        stamp_gantry_cell(g, sm, ox + u, oy + 15, wz, u <= 21);
-        stamp_gantry_cell(g, sm, ox + u, oy + 16, wz, u <= 21);
-        if (u != 22) {
-            stamp_industrial_rail(g, sm, ox + u, oy + 15, wz, kEdgeY0,
-                                  kRailPostsY0);
-            stamp_industrial_rail(g, sm, ox + u, oy + 16, wz, kEdgeY7,
-                                  kRailPostsY7);
-        }
-    }
-    for (int v = 2; v <= 13; ++v) {
-        stamp_gantry_cell(g, sm, ox + 15, oy + v, wz, v >= 11);
-        stamp_gantry_cell(g, sm, ox + 16, oy + v, wz, v >= 11);
-        stamp_industrial_rail(g, sm, ox + 15, oy + v, wz, kEdgeX0, kRailPostsX0);
-        stamp_industrial_rail(g, sm, ox + 16, oy + v, wz, kEdgeX7, kRailPostsX7);
-    }
-    for (int v = 19; v <= 31; ++v) {
-        stamp_gantry_cell(g, sm, ox + 15, oy + v, wz, v <= 21);
-        stamp_gantry_cell(g, sm, ox + 16, oy + v, wz, v <= 21);
-        stamp_industrial_rail(g, sm, ox + 15, oy + v, wz, kEdgeX0, kRailPostsX0);
-        stamp_industrial_rail(g, sm, ox + 16, oy + v, wz, kEdgeX7, kRailPostsX7);
-    }
-
-    for (int u : {10, 22}) {
-        for (int v = 10; v <= 22; ++v) {
-            if (v == 15 || v == 16) continue;
-            stamp_gantry_cell(g, sm, ox + u, oy + v, wz, false);
-            stamp_industrial_rail(g, sm, ox + u, oy + v, wz, kEdgeX0 | kEdgeX7,
-                                  kRailPostsX0 | kRailPostsX7);
-        }
-        stamp_industrial_rail(g, sm, ox + u, oy + 10, wz, kEdgeY0,
-                              kRailPostsY0);
-        stamp_industrial_rail(g, sm, ox + u, oy + 22, wz, kEdgeY7,
-                              kRailPostsY7);
-    }
-
-    for (int p : {10, 22}) {
-        stamp_pendant_boom(g, sm, ox + p, oy + 15, 7, 12);
-        stamp_pendant_boom(g, sm, ox + 15, oy + p, 7, 12);
-        stamp_pendant_boom(g, sm, ox + p, oy + 16, 18, 24);
-        stamp_pendant_boom(g, sm, ox + 16, oy + p, 18, 25);
-    }
-}
-
-void stamp_switchback_yard_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
-                               int oy) {
-    for (int v = 5; v <= 27; ++v) {
-        for (int u = 5; u <= 27; ++u) {
-            const bool isDrain =
-                (u >= 16 && u <= 18) && (v >= 6 && v <= 11);
-            const bool isCurb =
-                (u == 15 || u == 19) && (v >= 6 && v <= 11);
-            if (isDrain) {
-                stamp_service_pit_cell(g, sm, ox + u, oy + v, v == 6 || v == 11);
-            } else if (isCurb) {
-                put_bits(g, sm, ox + u, oy + v, 2, 7, kAllBits, mats().tread);
-            } else if ((u >= 20 && v >= 18) || (v == 15 || v == 16)) {
-                put_bits(g, sm, ox + u, oy + v, 2, 7, kAllBits,
-                         mats().dirty_concrete);
-            } else {
-                put_bits(g, sm, ox + u, oy + v, 2, 7, kAllBits, mats().asphalt);
-            }
-        }
-    }
-
-    for (int u : {15, 19}) {
-        for (int v : {6, 11}) {
-            for (int z = 2; z <= 16; ++z)
-                fill_cell_clean(g, sm, ox + u, oy + v, z,
-                                (z & 3) == 0 ? mats().painted_concrete
-                                             : mats().brick);
-        }
-    }
-
-    for (int v = 6; v <= 11; ++v) {
-        for (int u = 15; u <= 19; ++u) {
-            const bool edge = (u == 15 || u == 19 || v == 6 || v == 11);
-            const bool corner = (u == 15 || u == 19) && (v == 6 || v == 11);
-            const bool divider = (u == 17 && v > 6 && v < 11);
-            if (edge) {
-                fill_cell_clean(g, sm, ox + u, oy + v, 12,
-                                mats().painted_concrete);
-                fill_cell_clean(g, sm, ox + u, oy + v, 16, mats().tin);
-            } else if (divider) {
-                fill_cell_clean(g, sm, ox + u, oy + v, 12, mats().tin);
-                fill_cell_clean(g, sm, ox + u, oy + v, 16, mats().tin);
-            } else {
-                clear_cell_and_page(g, sm, ox + u, oy + v, 12);
-                put_bits(g, sm, ox + u, oy + v, 12, 6, kAllBits, mats().glass);
-                put_bits(g, sm, ox + u, oy + v, 12, 7, kAllBits, mats().glass);
-                clear_cell_and_page(g, sm, ox + u, oy + v, 16);
-                put_bits(g, sm, ox + u, oy + v, 16, 0, kAllBits, mats().tread);
-            }
-            for (int z = 13; z <= 15; ++z) {
-                if (corner) {
-                    fill_cell_clean(g, sm, ox + u, oy + v, z, mats().rust);
-                } else if (divider) {
-                    fill_cell_clean(g, sm, ox + u, oy + v, z, mats().tin);
-                } else if (u == 15 || u == 19) {
-                    clear_cell_and_page(g, sm, ox + u, oy + v, z);
-                    stamp_thin_wall_cell(g, sm, ox + u, oy + v, z, 0,
-                                         mats().glass);
-                } else if (v == 6 || v == 11) {
-                    clear_cell_and_page(g, sm, ox + u, oy + v, z);
-                    stamp_thin_wall_cell(g, sm, ox + u, oy + v, z, 1,
-                                         mats().glass);
-                } else {
-                    clear_cell_and_page(g, sm, ox + u, oy + v, z);
-                }
-            }
-        }
-    }
-
-    const int x0 = ox + 6;
-    const int y0 = oy + 14;
-    for (int f = 0; f < 5; ++f) {
-        const int wz = kTierWalkZ[0] + 2 * f;
-        const bool goPosX = (f & 1) == 0;
-        const int landX = goPosX ? x0 : (x0 + 6);
-
-        for (int dy = 0; dy < 4; ++dy) {
-            for (int dx = 0; dx < 2; ++dx) {
-                put_bits(g, sm, landX + dx, y0 + dy, wz - 1, 6, kAllBits,
-                         mats().dirty_concrete);
-                put_bits(g, sm, landX + dx, y0 + dy, wz - 1, 7, kAllBits,
-                         mats().terrazzo);
-            }
-        }
-
-        const int laneY = goPosX ? y0 : (y0 + 2);
-        for (int t = 0; t < 32; ++t) {
-            const int topH = wz * kSubDim + kStepH[t];
-            const int cs = t >> 3;
-            const int inC = t & 7;
-            const int fx = goPosX ? (x0 + 2 + cs) : (x0 + 5 - cs);
-            const int sx = goPosX ? inC : (7 - inC);
-            std::uint64_t colMask = 0ull;
-            for (int sy = 0; sy < kSubDim; ++sy)
-                colMask |= std::uint64_t{1} << (sy * kSubDim + sx);
-
-            for (int row = 0; row < 2; ++row) {
-                for (int th = topH - 1; th <= topH; ++th) {
-                    const CellType mat =
-                        th == topH ? mats().tread : mats().dirty_concrete;
-                    put_bits(g, sm, fx, laneY + row, wrap_macro(th >> 3),
-                             th & 7, colMask, mat);
-                }
-            }
-        }
-    }
-
-    const int topZ = kTierWalkZ[1];
-    for (int dy = 0; dy < 4; ++dy) {
-        for (int dx = 0; dx < 2; ++dx) {
-            put_bits(g, sm, x0 + 6 + dx, y0 + dy, topZ - 1, 6, kAllBits,
-                     mats().dirty_concrete);
-            put_bits(g, sm, x0 + 6 + dx, y0 + dy, topZ - 1, 7, kAllBits,
-                     mats().terrazzo);
-        }
-    }
-
-    for (int v = 2; v <= 13; ++v) {
-        stamp_gantry_cell(g, sm, ox + 12, oy + v, topZ, v == 6 || v == 11);
-        stamp_gantry_cell(g, sm, ox + 13, oy + v, topZ, v == 6 || v == 11);
-        stamp_industrial_rail(g, sm, ox + 12, oy + v, topZ, kEdgeX0,
-                              kRailPostsX0);
-        stamp_industrial_rail(g, sm, ox + 13, oy + v, topZ, kEdgeX7,
-                              kRailPostsX7);
-    }
-    for (int v = 18; v <= 31; ++v) {
-        stamp_gantry_cell(g, sm, ox + 12, oy + v, topZ, v == 19 || v == 20);
-        stamp_gantry_cell(g, sm, ox + 13, oy + v, topZ, v == 19 || v == 20);
-        if (v != 19 && v != 20) {
-            stamp_industrial_rail(g, sm, ox + 12, oy + v, topZ, kEdgeX0,
-                                  kRailPostsX0);
-            stamp_industrial_rail(g, sm, ox + 13, oy + v, topZ, kEdgeX7,
-                                  kRailPostsX7);
-        }
-    }
-    for (int u = 14; u <= 31; ++u) {
-        stamp_gantry_cell(g, sm, ox + u, oy + 15, topZ, u == 17 || u == 24);
-        stamp_gantry_cell(g, sm, ox + u, oy + 16, topZ, u == 17 || u == 24);
-        stamp_industrial_rail(g, sm, ox + u, oy + 15, topZ, kEdgeY0,
-                              kRailPostsY0);
-        stamp_industrial_rail(g, sm, ox + u, oy + 16, topZ, kEdgeY7,
-                              kRailPostsY7);
-    }
-    for (int u = 2; u <= 11; ++u) {
-        stamp_gantry_cell(g, sm, ox + u, oy + 19, topZ, u == 6);
-        stamp_gantry_cell(g, sm, ox + u, oy + 20, topZ, u == 6);
-        stamp_industrial_rail(g, sm, ox + u, oy + 19, topZ, kEdgeY0,
-                              kRailPostsY0);
-        stamp_industrial_rail(g, sm, ox + u, oy + 20, topZ, kEdgeY7,
-                              kRailPostsY7);
-    }
-    for (int u = 14; u <= 26; ++u) {
-        stamp_gantry_cell(g, sm, ox + u, oy + 19, topZ, u >= 21);
-        stamp_gantry_cell(g, sm, ox + u, oy + 20, topZ, u >= 21);
-        if (u < 21) {
-            stamp_industrial_rail(g, sm, ox + u, oy + 19, topZ, kEdgeY0,
-                                  kRailPostsY0);
-            stamp_industrial_rail(g, sm, ox + u, oy + 20, topZ, kEdgeY7,
-                                  kRailPostsY7);
-        }
-    }
-
-    for (int v : {10, 22}) {
-        stamp_pendant_boom(g, sm, ox + 12, oy + v, 18, 25);
-    }
-    stamp_pendant_boom(g, sm, ox + 17, oy + 15, 7, 12);
-    stamp_pendant_boom(g, sm, ox + 17, oy + 20, 7, 12);
-    stamp_pendant_boom(g, sm, ox + 17, oy + 16, 18, 25);
-}
-
-void pour_depot_cisterns(World& world, const DepotPlan& plan) {
-
-    const CellType cFuel = mats().fuel;
-    const CellType cWater = mats().water;
-
-    for (int by = 0; by < kLatticeDim; ++by) {
-        const int oy = lattice_coord(by);
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            const int ox = lattice_coord(bx);
-            const DepotBayPlan& bp = plan.bays[by][bx];
-
-            if (bp.isRailHall) {
-                struct CisternSeed {
-                    int cu, cv;
-                    bool isFuel;
-                };
-                const CisternSeed cisterns[4] = {
-                    { 8,  8, true},
-                    {24,  8, false},
-                    { 8, 24, false},
-                    {24, 24, true},
-                };
-                for (const CisternSeed& cs : cisterns) {
-                    const CellType mat = cs.isFuel ? cFuel : cWater;
-                    for (int z = 6; z <= 10; ++z) {
-                        fill_liquid_cell(world, ox + cs.cu, oy + cs.cv, z, mat);
+void stamp_vertical_stairs(MacroGrid& g, SubField<CellType>& sm) {
+    for (int ay : kSpineY) {
+        for (int ax : kLiftX) {
+            const int x0 = ax + 6;
+            const int y0 = ay - 1;
+            for (int f = 0; f < 5; ++f) {
+                const int wz = kTierWalkZ[0] + 2 * f;
+                const bool goPosX = (f & 1) == 0;
+                const int landX = goPosX ? x0 : (x0 + 6);
+                for (int dy = 0; dy < 3; ++dy) {
+                    for (int dx = 0; dx < 2; ++dx) {
+                        put_bits(g, sm, landX + dx, y0 + dy, wz - 1, 6, kAllBits,
+                                 mats().dirty_concrete);
+                        put_bits(g, sm, landX + dx, y0 + dy, wz - 1, 7, kAllBits,
+                                 mats().tread);
                     }
                 }
+                const int laneY = goPosX ? y0 : (y0 + 2);
+                for (int t = 0; t < 32; ++t) {
+                    const int topH = wz * kSubDim + kStepH[t];
+                    const int cs = t >> 3;
+                    const int inC = t & 7;
+                    const int fx = goPosX ? (x0 + 2 + cs) : (x0 + 5 - cs);
+                    const int sx = goPosX ? inC : (7 - inC);
+                    std::uint64_t colMask = 0ull;
+                    for (int sy = 0; sy < kSubDim; ++sy)
+                        colMask |= std::uint64_t{1} << (sy * kSubDim + sx);
+                    for (int th = topH - 2; th <= topH; ++th) {
+                        if (th < 2 * kSubDim) continue;
+                        put_bits(g, sm, fx, laneY, wrap_macro(th >> 3), th & 7,
+                                 colMask,
+                                 th == topH ? mats().tread : mats().rust);
+                    }
+                }
+            }
+            for (int dy = 0; dy < 3; ++dy) {
+                for (int dx = 0; dx < 2; ++dx) {
+                    put_bits(g, sm, x0 + 6 + dx, y0 + dy, kTierWalkZ[1] - 1, 6,
+                             kAllBits, mats().rust);
+                    put_bits(g, sm, x0 + 6 + dx, y0 + dy, kTierWalkZ[1] - 1, 7,
+                             kAllBits, mats().tread);
+                }
+            }
+
+            const int ux0 = ax - 12;
+            const int uy0 = ay - 1;
+            for (int f = 0; f < 4; ++f) {
+                const int wz = kTierWalkZ[1] + 2 * f;
+                const bool goPosX = (f & 1) == 0;
+                const int landX = goPosX ? ux0 : (ux0 + 6);
+                for (int dy = 0; dy < 3; ++dy) {
+                    for (int dx = 0; dx < 2; ++dx) {
+                        put_bits(g, sm, landX + dx, uy0 + dy, wz - 1, 6,
+                                 kAllBits, mats().rust);
+                        put_bits(g, sm, landX + dx, uy0 + dy, wz - 1, 7,
+                                 kAllBits, mats().tread);
+                    }
+                }
+                const int laneY = goPosX ? uy0 : (uy0 + 2);
+                for (int t = 0; t < 32; ++t) {
+                    const int topH = wz * kSubDim + kStepH[t];
+                    if (topH >= kCrownWalkZ * kSubDim) continue;
+                    const int cs = t >> 3;
+                    const int inC = t & 7;
+                    const int fx = goPosX ? (ux0 + 2 + cs) : (ux0 + 5 - cs);
+                    const int sx = goPosX ? inC : (7 - inC);
+                    std::uint64_t colMask = 0ull;
+                    for (int sy = 0; sy < kSubDim; ++sy)
+                        colMask |= std::uint64_t{1} << (sy * kSubDim + sx);
+                    for (int th = topH - 2; th <= topH; ++th) {
+                        put_bits(g, sm, fx, laneY, wrap_macro(th >> 3), th & 7,
+                                 colMask,
+                                 th == topH ? mats().tread : mats().rust);
+                    }
+                }
+            }
+            for (int dy = 0; dy < 3; ++dy) {
+                for (int dx = 0; dx < 2; ++dx) {
+                    put_bits(g, sm, ux0 + dx, uy0 + dy, kCrownWalkZ - 1, 6,
+                             kAllBits, mats().rust);
+                    put_bits(g, sm, ux0 + dx, uy0 + dy, kCrownWalkZ - 1, 7,
+                             kAllBits, mats().tread);
+                }
+            }
+        }
+    }
+}
+
+void stamp_railcars(MacroGrid& g, SubField<CellType>& sm,
+                    const DepotPlan& plan) {
+    for (int ri = 0; ri < 12; ++ri) {
+        const RailcarSpec& rc = kRailcars[ri];
+        const bool isTilted =
+            rc.tilted ^ (((plan.tiltFlipMask >> ri) & 1u) != 0u);
+        const int y0 = rc.trackY - 1;
+        const int y1 = rc.trackY + 1;
+        for (int du = 0; du < rc.len; ++du) {
+            const int x = rc.x0 + du;
+            const bool endWall = (du == 0 || du == rc.len - 1);
+            const bool sideDoor = (du == rc.len / 2 || du == rc.len / 2 - 1);
+            const int tiltShift = (isTilted && du >= rc.len / 2) ? 1 : 0;
+
+            for (int y = y0; y <= y1; ++y) {
+                put_bits(g, sm, x, y, 3, 2 + tiltShift, kAllBits, mats().rust);
+                put_bits(g, sm, x, y, 3, 3 + tiltShift, kAllBits, mats().tread);
+                put_bits(g, sm, x, y, 6, 4 + tiltShift, kAllBits, mats().tin);
+                put_bits(g, sm, x, y, 6, 5 + tiltShift, kAllBits, mats().tread);
+            }
+
+            if (endWall) {
+                for (int z = 4; z <= 5; ++z) {
+                    stamp_thin_wall(g, sm, x, y0, z, 0, mats().factory_wall);
+                    stamp_thin_wall(g, sm, x, y1, z, 0, mats().factory_wall);
+                }
             } else {
-                const CellType leftMat = bp.fuelSide == 0 ? cFuel : cWater;
-                const CellType rightMat = bp.fuelSide == 0 ? cWater : cFuel;
-                for (int z = 13; z <= 14; ++z) {
-                    for (int v = 7; v <= 10; ++v) {
-                        fill_liquid_cell(world, ox + 16, oy + v, z, leftMat);
-                        fill_liquid_cell(world, ox + 18, oy + v, z, rightMat);
+                for (int z = 4; z <= 5; ++z) {
+                    if (!sideDoor) {
+                        const CellType smat = (z == 5 && (du & 1) == 0)
+                            ? mats().glass
+                            : mats().factory_wall;
+                        for (int wz = 0; wz < kSubDim; ++wz) {
+                            put_bits(g, sm, x, y0, z, wz, kEdgeY0, smat);
+                            put_bits(g, sm, x, y1, z, wz, kEdgeY7, smat);
+                        }
+                    } else if (z == 5) {
+                        for (int wz = 5; wz < kSubDim; ++wz) {
+                            put_bits(g, sm, x, y0, z, wz, kEdgeY0,
+                                     mats().shop_shutter);
+                            put_bits(g, sm, x, y1, z, wz, kEdgeY7,
+                                     mats().shop_shutter);
+                        }
                     }
                 }
             }
         }
     }
+}
+
+void stamp_secrets(MacroGrid& g, SubField<CellType>& sm,
+                   const DepotPlan& plan) {
+    for (int si = 0; si < 2; ++si) {
+        const SecretNiche& sn = kS1Candidates[plan.s1Pick[si]];
+        const int frontY = sn.cy + sn.openDirY * 4;
+        const std::uint64_t faceBits = sn.openDirY > 0 ? kEdgeY7 : kEdgeY0;
+        for (int dx = -1; dx <= 1; ++dx) {
+            for (int z = 3; z <= 5; ++z) {
+                for (int wz = 0; wz < kSubDim; ++wz) {
+                    const bool eyeSlit = (z == 4 && dx == 0 && (wz == 2 || wz == 3));
+                    const bool ventGlass = (z == 5 && dx == 0 && wz == 5);
+                    const bool ventBar = (z == 5 && dx == 0 && wz >= 6);
+                    const CellType mat = (eyeSlit || ventGlass)
+                        ? mats().glass
+                        : (ventBar ? mats().tread : mats().plaster);
+                    put_bits(g, sm, sn.cx + dx, frontY, z, wz, faceBits, mat);
+                }
+            }
+        }
+        for (int wz = 0; wz < 3; ++wz) {
+            put_bits(g, sm, sn.cx - 1, frontY + sn.openDirY, 3, wz,
+                     0x0000000000000003ull, mats().pipe_metal);
+        }
+    }
+
+    for (int vi = 0; vi < 2; ++vi) {
+        const int cx = kS2Candidates[plan.s2Pick[vi]][0];
+        const int cy = kS2Candidates[plan.s2Pick[vi]][1];
+        for (int s : {-4, 4}) {
+            for (int dx = -2; dx <= 2; ++dx) {
+                for (int z = 3; z <= 5; ++z) {
+                    const CellType mat = z <= 4
+                        ? ((dx == 0) ? mats().rust : mats().tin)
+                        : mats().dirty_concrete;
+                    stamp_thin_wall(g, sm, cx + dx, cy + s, z, 1, mat);
+                }
+            }
+        }
+    }
+}
+
+void fill_liquid_layers(World& world, int x, int y, int z, int szLo, int szHi,
+                        CellType mat) {
+    const SubMask& m =
+        world.grid().mask(wrap_macro(x), wrap_macro(y), wrap_macro(z));
+    for (int sz = szLo; sz <= szHi; ++sz)
+        for (int i = 0; i < 64; ++i)
+            if (((m.words[sz] >> i) & 1ull) == 0ull)
+                put_atom(world, x, y, z, i & 7, i >> 3, sz, mat);
 }
 
 void fill_declared_for_role(std::uint8_t role,
@@ -1066,43 +886,29 @@ void fill_declared_for_role(std::uint8_t role,
     switch (role) {
         case kRoleLiftBunker:
             decl[kVerbShelter] = 18;
-            decl[kVerbStore] = 10;
-            break;
-        case kRoleRepairDock:
-            decl[kVerbStore] = 18;
-            decl[kVerbSocial] = 8;
-            break;
-        case kRoleFuelPumpRoom:
-            decl[kVerbShelter] = 14;
-            decl[kVerbStore] = 14;
-            break;
-        case kRoleWashSanitary:
-            decl[kVerbDrink] = 18;
-            decl[kVerbToilet] = 20;
-            break;
-        case kRoleDispatchBunker:
-            decl[kVerbShelter] = 14;
-            decl[kVerbSocial] = 14;
             decl[kVerbStore] = 12;
             break;
-        case kRoleDepotCanteen:
-            decl[kVerbEat] = 18;
-            decl[kVerbDrink] = 14;
+        case kRoleDispatchBunker:
+            decl[kVerbShelter] = 16;
             decl[kVerbSocial] = 12;
+            decl[kVerbStore] = 14;
             break;
-        case kRoleCrewBunk:
-            decl[kVerbSleep] = 22;
-            decl[kVerbSocial] = 10;
+        case kRoleRepairDock:
+            decl[kVerbStore] = 22;
+            decl[kVerbDrink] = 10;
+            break;
+        case kRoleFuelPumpRoom:
+            decl[kVerbStore] = 18;
             break;
         default:
-            decl[kVerbStore] = 10;
+            decl[kVerbStore] = 16;
+            decl[kVerbDrink] = 12;
             break;
     }
 }
 
 bool role_is_hermetic(std::uint8_t role) {
-    return role == kRoleLiftBunker || role == kRoleFuelPumpRoom ||
-           role == kRoleDispatchBunker;
+    return role == kRoleLiftBunker || role == kRoleDispatchBunker;
 }
 
 }
@@ -1115,9 +921,23 @@ void depot_declare_rules(World& world, int, const FloorSpec&, std::uint32_t) {
 
 void depot_apply_rules(World& world, int number, const FloorSpec&,
                        std::uint32_t seed) {
-    DepotPlan plan;
-    build_depot_plan(plan, seed, number);
-    pour_depot_cisterns(world, plan);
+    const DepotPlan plan = build_depot_plan(seed, number);
+    const CellType cWater = mats().water;
+    const CellType cFuel = mats().fuel;
+    const CellType cAcid = mats().acid;
+
+    for (int ti = 0; ti < 6; ++ti) {
+        const int ty = kTrackY[ti];
+        const bool acidPocket = ((plan.acidPitMask >> ti) & 1u) != 0u;
+        for (int x = 0; x < kDim; ++x) {
+            if (!is_track_pit(x, ty)) continue;
+            fill_liquid_layers(world, x, ty, 1, 0, 7, cWater);
+            fill_liquid_layers(world, x, ty, 2, 0, 2, cWater);
+            const CellType topFluid =
+                (acidPocket && ((x & 31) >= 20 && (x & 31) <= 28)) ? cAcid : cFuel;
+            fill_liquid_layers(world, x, ty, 2, 3, 4, topFluid);
+        }
+    }
 }
 
 void generate_depot_floor(World& world, int number, const FloorSpec&,
@@ -1129,83 +949,46 @@ void generate_depot_floor(World& world, int number, const FloorSpec&,
     if (SubField<StainRGB>* st =
             world.subfields().find<StainRGB>(kStainFieldName))
         st->clear();
+    for (int z = 0; z < kDim; ++z)
+        for (int y = 0; y < kDim; ++y)
+            for (int x = 0; x < kDim; ++x) g.clear_cell(x, y, z);
 
-    DepotPlan plan;
-    build_depot_plan(plan, seed, number);
-
+    const DepotPlan plan = build_depot_plan(seed, number);
     sm.reserve_pages(240000);
-    stamp_base_strata(g, sm);
-    stamp_brick_barrel_vault(g, sm);
-
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        const int cy = lattice_coord(ny);
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
-            stamp_depot_tower(g, sm, cx, cy, kTowerHalf,
-                              is_lift_tower(nx, ny), true, true, true, true,
-                              !is_lift_tower(nx, ny), plan.towerRole[ny][nx]);
-        }
-    }
-
-    stamp_freight_arteries(g, sm);
-
-    for (int by = 0; by < kLatticeDim; ++by) {
-        const int oy = lattice_coord(by);
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            const int ox = lattice_coord(bx);
-            const DepotBayPlan& bp = plan.bays[by][bx];
-            if (bp.isRailHall) {
-                stamp_rail_repair_hall_bay(g, sm, ox, oy);
-            } else {
-                stamp_switchback_yard_bay(g, sm, ox, oy);
-                stamp_depot_tower(g, sm, ox + 23, oy + 24, 3, false, false,
-                                  false, false, true, true, bp.annexRole);
-            }
-        }
-    }
+    stamp_solid_shell(g, sm, plan);
+    stamp_lift_bunkers(g, sm);
+    stamp_repair_docks(g, sm);
+    stamp_overhead_cranes_and_shafts(g, sm, plan);
+    stamp_vertical_stairs(g, sm);
+    stamp_railcars(g, sm, plan);
+    stamp_secrets(g, sm, plan);
 }
 
-std::uint32_t depot_doorways(int number, std::uint32_t seed,
-                             std::vector<Doorway>& out) {
-    DepotPlan plan;
-    build_depot_plan(plan, seed, number);
-
+std::uint32_t depot_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
     const SubMask leafX = wall_section(0);
     const SubMask leafY = wall_section(1);
     std::uint32_t n = 0u;
 
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        const int cy = lattice_coord(ny);
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
+    for (int ay : kSpineY) {
+        for (int ax : kLiftX) {
             for (int t = 0; t < kTierCount; ++t) {
                 const std::uint8_t cz =
                     static_cast<std::uint8_t>(kTierWalkZ[t]);
-                out.push_back(
-                    Doorway{w8(cx + kTowerHalf), w8(cy), cz, 2u, 0u, leafX});
-                out.push_back(
-                    Doorway{w8(cx - kTowerHalf), w8(cy), cz, 2u, 0u, leafX});
-                out.push_back(
-                    Doorway{w8(cx), w8(cy + kTowerHalf), cz, 2u, 1u, leafY});
-                out.push_back(
-                    Doorway{w8(cx), w8(cy - kTowerHalf), cz, 2u, 1u, leafY});
+                out.push_back(Doorway{w8(ax + kLiftHalf), w8(ay), cz, 2u, 0u, leafX});
+                out.push_back(Doorway{w8(ax - kLiftHalf), w8(ay), cz, 2u, 0u, leafX});
+                out.push_back(Doorway{w8(ax), w8(ay + kLiftHalf), cz, 2u, 1u, leafY});
+                out.push_back(Doorway{w8(ax), w8(ay - kLiftHalf), cz, 2u, 1u, leafY});
                 n += 4u;
             }
         }
     }
 
-    for (int by = 0; by < kLatticeDim; ++by) {
-        const int oy = lattice_coord(by);
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            const int ox = lattice_coord(bx);
-            if (plan.bays[by][bx].isRailHall) continue;
-            for (int t = 0; t < kTierCount; ++t) {
-                const std::uint8_t cz =
-                    static_cast<std::uint8_t>(kTierWalkZ[t]);
-                out.push_back(
-                    Doorway{w8(ox + 23), w8(oy + 21), cz, 2u, 1u, leafY});
-                ++n;
-            }
+    for (const RepairDock& rd : kRepairDocks) {
+        for (int t = 0; t < kTierCount; ++t) {
+            const std::uint8_t cz = static_cast<std::uint8_t>(kTierWalkZ[t]);
+            out.push_back(Doorway{w8(rd.cx), w8(rd.cy + rd.doorDirY * 4), cz,
+                                  2u, 1u, leafY});
+            ++n;
         }
     }
     return n;
@@ -1213,64 +996,41 @@ std::uint32_t depot_doorways(int number, std::uint32_t seed,
 
 std::uint32_t depot_rooms(int number, std::uint32_t seed, FloorRooms& out,
                           const FloorSpec* spec) {
-    DepotPlan plan;
-    build_depot_plan(plan, seed, number);
-
     std::int16_t decl[kVerbCount] = {};
     std::uint32_t n = 0u;
 
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        const int cy = lattice_coord(ny);
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
-            const bool lift = is_lift_tower(nx, ny);
+    for (int ay : kSpineY) {
+        for (int ax : kLiftX) {
             for (int t = 0; t < kTierCount; ++t) {
-                const std::uint8_t role = plan.towerRole[ny][nx][t];
-                fill_declared_for_role(role, decl);
-                const std::uint16_t tag =
-                    role_is_hermetic(role) ? kRoomTagHermetic : 0u;
+                fill_declared_for_role(kRoleLiftBunker, decl);
+                const std::uint16_t tag = kRoomTagHermetic;
                 const std::uint16_t owner =
                     floor_room_owner(spec, seed, number, n, tag);
                 const std::uint8_t z0 =
                     static_cast<std::uint8_t>(kTierWalkZ[t]);
-                if (lift) {
-                    const RoomBox ring[4] = {
-                        RoomBox{w8(cx - 3), w8(cy - 3), z0, 7u, 2u, kRoomH},
-                        RoomBox{w8(cx - 3), w8(cy + 2), z0, 7u, 2u, kRoomH},
-                        RoomBox{w8(cx - 3), w8(cy - 1), z0, 2u, 3u, kRoomH},
-                        RoomBox{w8(cx + 2), w8(cy - 1), z0, 2u, 3u, kRoomH},
-                    };
-                    if (room_declare(out, ring, 4, tag, owner, decl) != kNoRoom)
-                        ++n;
-                } else {
-                    const RoomBox box{w8(cx - kTowerIn), w8(cy - kTowerIn), z0,
-                                      7u, 7u, kRoomH};
-                    if (room_declare(out, &box, 1, tag, owner, decl) != kNoRoom)
-                        ++n;
-                }
+                const RoomBox ring[4] = {
+                    RoomBox{w8(ax - 3), w8(ay - 3), z0, 7u, 2u, kRoomH},
+                    RoomBox{w8(ax - 3), w8(ay + 2), z0, 7u, 2u, kRoomH},
+                    RoomBox{w8(ax - 3), w8(ay - 1), z0, 2u, 3u, kRoomH},
+                    RoomBox{w8(ax + 2), w8(ay - 1), z0, 2u, 3u, kRoomH},
+                };
+                if (room_declare(out, ring, 4, tag, owner, decl) != kNoRoom)
+                    ++n;
             }
         }
     }
 
-    for (int by = 0; by < kLatticeDim; ++by) {
-        const int oy = lattice_coord(by);
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            const int ox = lattice_coord(bx);
-            const DepotBayPlan& bp = plan.bays[by][bx];
-            if (bp.isRailHall) continue;
-            for (int t = 0; t < kTierCount; ++t) {
-                const std::uint8_t role = bp.annexRole[t];
-                fill_declared_for_role(role, decl);
-                const std::uint16_t tag =
-                    role_is_hermetic(role) ? kRoomTagHermetic : 0u;
-                const std::uint16_t owner =
-                    floor_room_owner(spec, seed, number, n, tag);
-                const std::uint8_t z0 =
-                    static_cast<std::uint8_t>(kTierWalkZ[t]);
-                const RoomBox box{w8(ox + 21), w8(oy + 22), z0, 5u, 5u, kRoomH};
-                if (room_declare(out, &box, 1, tag, owner, decl) != kNoRoom)
-                    ++n;
-            }
+    for (const RepairDock& rd : kRepairDocks) {
+        for (int t = 0; t < kTierCount; ++t) {
+            const std::uint8_t role = t == 0 ? rd.roleLow : rd.roleHigh;
+            fill_declared_for_role(role, decl);
+            const std::uint16_t tag =
+                role_is_hermetic(role) ? kRoomTagHermetic : 0u;
+            const std::uint16_t owner =
+                floor_room_owner(spec, seed, number, n, tag);
+            const std::uint8_t z0 = static_cast<std::uint8_t>(kTierWalkZ[t]);
+            const RoomBox box{w8(rd.cx - 3), w8(rd.cy - 3), z0, 7u, 7u, kRoomH};
+            if (room_declare(out, &box, 1, tag, owner, decl) != kNoRoom) ++n;
         }
     }
     return n;

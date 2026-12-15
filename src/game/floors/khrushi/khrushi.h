@@ -1,7 +1,7 @@
 #pragma once
 
 #if !defined(GIGA_FLOOR_SELF_khrushi) && !defined(GIGA_FLOOR_SEAM)
-#error "khrushi.h: заголовок модуля этажа включён вне его папки и вне шва регистрации — модули этажей друг друга не видят (floors.md, Module folders)"
+#error "khrushi.h: floor module header included outside its folder and registration seam"
 #endif
 
 #include <cstdint>
@@ -26,11 +26,8 @@ inline constexpr FloorSpec kKhrushiRules{
     FloorKind::Khrushi, "Khrushi", 380, {7, 1, 1, 0, 1}, 0.10f, 1, 90
 };
 
-// поднимать рукой при правке выхода генератора или каркаса: иначе снимок ляжет на чужую геометрию
-inline constexpr std::uint32_t kKhrushiGenVersion = 7;
+inline constexpr std::uint32_t kKhrushiGenVersion = 9;
 
-// The street slab cell (one FULL cell of concrete, both faces real surfaces —
-// the top is the street, the bottom is the "sky" of the wrapped torus).
 inline constexpr int kKhrushiSlabZ = 2;
 
 void khrushi_declare_rules(World& world, int number, const FloorSpec& spec,
@@ -55,7 +52,6 @@ struct KhrushiPole {
     std::int8_t dx, dy;
 };
 
-// 5 m pole: hook arm sits at top sub-layer, lamp and wire both derive from this
 inline constexpr int kKhrushiPoleTopH = 20;
 
 struct KhrushiEntrance {
@@ -77,10 +73,17 @@ struct KhrushiRoof {
 std::uint32_t khrushi_roofs(std::uint32_t seed, int number,
                             std::vector<KhrushiRoof>& out);
 
+struct KhrushiSecretBox {
+    std::uint8_t x0, y0;
+    std::uint8_t z;
+};
+std::uint32_t khrushi_secrets(std::uint32_t seed, int number,
+                              std::vector<KhrushiSecretBox>& out);
+
 struct AntourageBake;
 void khrushi_bake_antourage(const World& world, int number, std::uint32_t seed,
                             AntourageBake& out);
 
 std::uint32_t khrushi_place(const FloorPlaceCtx& ctx);
 
-} // namespace giga::game
+}

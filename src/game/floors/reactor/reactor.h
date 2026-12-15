@@ -24,7 +24,7 @@ inline constexpr FloorSpec kReactorRules{
     FloorKind::Reactor, "Reactor", 52, {1, 3, 1, 5, 1}, 0.48f, 24, 64
 };
 
-inline constexpr std::uint32_t kReactorGenVersion = 5;
+inline constexpr std::uint32_t kReactorGenVersion = 6;
 
 void reactor_declare_rules(World& world, int number, const FloorSpec& spec,
                            std::uint32_t seed);

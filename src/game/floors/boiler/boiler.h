@@ -24,7 +24,7 @@ inline constexpr FloorSpec kBoilerRules{
     FloorKind::Boiler, "Boiler", 96, {3, 4, 1, 1, 1}, 0.45f, 20, 65
 };
 
-inline constexpr std::uint32_t kBoilerGenVersion = 5;
+inline constexpr std::uint32_t kBoilerGenVersion = 7;
 
 void boiler_declare_rules(World& world, int number, const FloorSpec& spec,
                           std::uint32_t seed);

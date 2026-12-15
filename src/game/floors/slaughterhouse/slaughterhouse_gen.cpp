@@ -11,8 +11,10 @@
 #include "world/types.h"
 #include "world/world.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <vector>
 
 namespace giga::game {
@@ -20,53 +22,72 @@ namespace giga::game {
 namespace {
 
 struct SlaMats {
+    CellType acid;
     CellType asbestos_slate;
+    CellType asphalt;
     CellType blood;
-    CellType ceramic_tile;
     CellType concrete;
     CellType dirty_concrete;
     CellType door_hermetic;
+    CellType flesh;
     CellType glass;
     CellType painted_concrete;
     CellType pipe_metal;
+    CellType plaster;
+    CellType plastic;
     CellType rubber_floor;
     CellType rust;
     CellType terrazzo;
     CellType tin;
     CellType tread;
-    CellType water;
-    CellType white_ceramic_tile;
+    CellType wood;
 };
 
 const SlaMats& sla_mats() {
     static const SlaMats m{
+        material_row("acid"),
         material_row("asbestos_slate"),
+        material_row("asphalt"),
         material_row("blood"),
-        material_row("ceramic_tile"),
         material_row("concrete"),
         material_row("dirty_concrete"),
         material_row("door_hermetic"),
+        material_row("flesh"),
         material_row("glass"),
         material_row("painted_concrete"),
         material_row("pipe_metal"),
+        material_row("plaster"),
+        material_row("plastic"),
         material_row("rubber_floor"),
         material_row("rust"),
         material_row("terrazzo"),
         material_row("tin"),
         material_row("tread"),
-        material_row("water"),
-        material_row("white_ceramic_tile")};
+        material_row("wood")};
     return m;
 }
 
 inline constexpr int kSlaDim = kMacroDim;
 inline constexpr int kSlaTierCount = 2;
 inline constexpr int kSlaTierWalkZ[kSlaTierCount] = {3, 12};
+inline constexpr int kSlaHighWalkZ = 18;
 inline constexpr int kSlaRoomH = 3;
-inline constexpr int kSlaVaultCeilZ = 24;
-inline constexpr int kSlaRoofTopZ = 27;
+inline constexpr int kSlaVaultTopZ = 26;
 inline constexpr int kSlaLiftHalf = 5;
-inline constexpr int kSlaTowerHalf = 4;
+
+inline constexpr int kSlaSpineX[2] = {16, 80};
+inline constexpr int kSlaLiftY[2] = {16, 80};
+inline constexpr int kSlaNaveCenterX[2] = {48, 112};
+inline constexpr int kSlaNaveHalfW = 26;
+inline constexpr int kSlaTroughX[4] = {36, 60, 100, 124};
+inline constexpr int kSlaVatY[4] = {16, 48, 80, 112};
+inline constexpr int kSlaMonorailX[6] = {30, 48, 66, 94, 112, 2};
+inline constexpr int kSlaChutePos[4][2] = {
+    {48,  32},
+    {48,  96},
+    {112, 32},
+    {112, 96},
+};
 
 inline constexpr std::uint64_t kSlaAllBits = ~std::uint64_t{0};
 inline constexpr std::uint64_t kSlaGrateBars = 0xFF81A58181A581FFull;
@@ -76,15 +97,16 @@ inline constexpr std::uint64_t kSlaEdgeY0 = 0x00000000000000FFull;
 inline constexpr std::uint64_t kSlaEdgeY7 = 0xFF00000000000000ull;
 inline constexpr std::uint64_t kSlaEdgeX0 = 0x0101010101010101ull;
 inline constexpr std::uint64_t kSlaEdgeX7 = 0x8080808080808080ull;
-inline constexpr std::uint64_t kSlaMidY34 = 0x000000FFFF000000ull;
 inline constexpr std::uint64_t kSlaPostsY0 = 0x0000000000000099ull;
 inline constexpr std::uint64_t kSlaPostsY7 = 0x9900000000000000ull;
 inline constexpr std::uint64_t kSlaPostsX0 = 0x0100000101000001ull;
 inline constexpr std::uint64_t kSlaPostsX7 = 0x8000008080000080ull;
 inline constexpr std::uint64_t kSlaFixture4x4 = 0x00003C3C3C3C0000ull;
-inline constexpr std::uint64_t kSlaRailX = 0x000000FFFF000000ull;
 inline constexpr std::uint64_t kSlaRailY = 0x1818181818181818ull;
 inline constexpr std::uint64_t kSlaHook2x2 = 0x0000001818000000ull;
+inline constexpr std::uint64_t kSlaThinHook = 0x0000001800000000ull;
+inline constexpr std::uint64_t kSlaCarcass = 0x003C7E7E7E7E3C00ull;
+inline constexpr std::uint64_t kSlaDiagMain = 0xC0E070381C0E0703ull;
 
 inline constexpr int kSlaStepH[32] = {
     0, 0, 1, 1, 2, 2, 3, 3,
@@ -104,959 +126,332 @@ inline SubMask sla_wall_section(int axis) {
     return m;
 }
 
-inline bool sla_is_lift_tower(int nx, int ny) {
-    return ((nx & 1) == 0) && ((ny & 1) == 0);
-}
-
-inline int sla_tower_half(int nx, int ny) {
-    return sla_is_lift_tower(nx, ny) ? kSlaLiftHalf : kSlaTowerHalf;
-}
-
 enum : std::uint8_t {
     kSlaRoleVetAirlock = 0,
     kSlaRoleColdVault = 1,
-    kSlaRoleButcherRoom = 2,
-    kSlaRoleWashDecontam = 3,
-    kSlaRoleVetLab = 4,
-    kSlaRoleShiftCanteen = 5,
-    kSlaRoleGuardPost = 6,
+    kSlaRoleVetLab = 2,
+    kSlaRoleButcherDock = 3,
+    kSlaRoleGuardPost = 4,
 };
 
-struct SlaBayPlan {
-    bool isButcherHall = false;
-    std::uint8_t variant = 0;
-    std::uint8_t annexRole[kSlaTierCount] = {};
+struct SlaSideChamber {
+    int cx;
+    int cy;
+    int doorDirX;
+    std::uint8_t roleLow;
+    std::uint8_t roleHigh;
+};
+
+inline constexpr SlaSideChamber kSlaChambers[8] = {
+    {16,  38, +1, kSlaRoleColdVault,   kSlaRoleVetLab},
+    {16,  56, -1, kSlaRoleButcherDock, kSlaRoleGuardPost},
+    {16, 102, +1, kSlaRoleColdVault,   kSlaRoleVetLab},
+    {16, 120, -1, kSlaRoleButcherDock, kSlaRoleGuardPost},
+    {80,  38, +1, kSlaRoleButcherDock, kSlaRoleGuardPost},
+    {80,  56, -1, kSlaRoleColdVault,   kSlaRoleVetLab},
+    {80, 102, +1, kSlaRoleButcherDock, kSlaRoleGuardPost},
+    {80, 120, -1, kSlaRoleColdVault,   kSlaRoleVetLab},
+};
+
+struct SlaSecretChamber {
+    int cx;
+    int cy;
+    int openDirX;
+};
+
+inline constexpr SlaSecretChamber kSlaS1Candidates[4] = {
+    {16,  47, +1},
+    {80, 111, +1},
+    {16, 111, -1},
+    {80,  47, -1},
 };
 
 struct SlaPlan {
     std::uint32_t salt = 0;
-    std::uint8_t towerRole[kLatticeDim][kLatticeDim][kSlaTierCount] = {};
-    SlaBayPlan bays[kLatticeDim][kLatticeDim];
+    int qTheme[4] = {0, 1, 2, 3};
+    int s1Pick[2] = {0, 1};
+    int crackedVatIdx = 0;
+    int chuteSlideDir[4] = {1, -1, -1, 1};
 };
 
-void sla_build_plan(SlaPlan& p, std::uint32_t seed, int number) {
+SlaPlan sla_build_plan(std::uint32_t seed, int number) {
+    SlaPlan p{};
     p.salt = hash_u32(seed ^ (static_cast<std::uint32_t>(number) * 0x9E3779B9u) ^
                       0x51A06130u);
     if (p.salt == 0u) p.salt = 0x51A06130u;
+    for (int i = 3; i > 0; --i) {
+        const int j = static_cast<int>(
+            hash_u32(p.salt ^ static_cast<std::uint32_t>(i * 97)) %
+            static_cast<std::uint32_t>(i + 1));
+        std::swap(p.qTheme[i], p.qTheme[j]);
+    }
+    p.s1Pick[0] = static_cast<int>(p.salt & 3u);
+    p.s1Pick[1] = (p.s1Pick[0] + 1 + static_cast<int>((p.salt >> 2) % 3u)) & 3;
+    p.crackedVatIdx = static_cast<int>((p.salt >> 5) & 15u);
+    for (int i = 0; i < 4; ++i) {
+        p.chuteSlideDir[i] = (((p.salt >> (10 + i)) & 1u) != 0u) ? 1 : -1;
+    }
+    return p;
+}
 
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const bool lift = sla_is_lift_tower(nx, ny);
-            for (int t = 0; t < kSlaTierCount; ++t) {
-                if (lift) {
-                    p.towerRole[ny][nx][t] = kSlaRoleVetAirlock;
-                    continue;
-                }
-                const std::uint32_t h = hash_u32(
-                    p.salt ^
-                    static_cast<std::uint32_t>((ny * 41 + nx * 23 + t * 59) *
-                                               2654435761u));
-                const int slot = (nx + ny + static_cast<int>(h & 3u)) % 3;
-                if (t == 0) {
-                    p.towerRole[ny][nx][t] = slot == 0
-                        ? kSlaRoleColdVault
-                        : (slot == 1 ? kSlaRoleButcherRoom
-                                     : kSlaRoleWashDecontam);
-                } else {
-                    p.towerRole[ny][nx][t] = slot == 0
-                        ? kSlaRoleVetLab
-                        : (slot == 1 ? kSlaRoleShiftCanteen
-                                     : kSlaRoleGuardPost);
-                }
-            }
+int sla_min_dist(int c, const int (&axes)[2], int& outSigned) {
+    const int d0 = wrap_delta(axes[0], c, kSlaDim);
+    const int d1 = wrap_delta(axes[1], c, kSlaDim);
+    const int a0 = std::abs(d0);
+    const int a1 = std::abs(d1);
+    if (a0 <= a1) {
+        outSigned = d0;
+        return a0;
+    }
+    outSigned = d1;
+    return a1;
+}
+
+bool sla_is_trough(int x, int y) {
+    const int wx = wrap_macro(x);
+    for (int tx : kSlaTroughX) {
+        if (wx == wrap_macro(tx)) {
+            const int ym = wrap_macro(y) & 15;
+            return ym != 0;
         }
     }
+    return false;
+}
 
-    for (int by = 0; by < kLatticeDim; ++by) {
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            SlaBayPlan& bp = p.bays[by][bx];
-            const std::uint32_t h = hash_u32(
-                p.salt ^ 0x3D91F4A7u ^
-                static_cast<std::uint32_t>((by * 19 + bx * 17) * 0x85EBCA6Bu));
-            bp.isButcherHall = ((bx + by) & 1) == 0;
-            bp.variant = static_cast<std::uint8_t>((h >> 4) & 3u);
-            for (int t = 0; t < kSlaTierCount; ++t) {
-                const std::uint32_t rh =
-                    hash_u32(h ^ (static_cast<std::uint32_t>(t) * 0x27220A95u));
-                if (t == 0) {
-                    bp.annexRole[t] = (rh & 1u) == 0u ? kSlaRoleGuardPost
-                                                      : kSlaRoleColdVault;
-                } else {
-                    bp.annexRole[t] = (rh & 1u) == 0u ? kSlaRoleVetLab
-                                                      : kSlaRoleGuardPost;
-                }
-            }
+bool sla_is_trough_grate(int x, int y) {
+    const int wx = wrap_macro(x);
+    for (int tx : kSlaTroughX) {
+        if (wx == wrap_macro(tx)) {
+            return (wrap_macro(y) & 15) == 0;
         }
     }
+    return false;
+}
+
+int sla_nave_ceil_z(int x) {
+    int sx = 0;
+    const int dx = sla_min_dist(x, kSlaNaveCenterX, sx);
+    if (dx > kSlaNaveHalfW) return 0;
+    const int drop = (dx * dx * 8) / (kSlaNaveHalfW * kSlaNaveHalfW);
+    return 24 - drop;
+}
+
+bool sla_in_lift_hub(int x, int y, int z) {
+    if (z < 3 || z > 21) return false;
+    int sx = 0, sy = 0;
+    const int dx = sla_min_dist(x, kSlaSpineX, sx);
+    const int dy = sla_min_dist(y, kSlaLiftY, sy);
+    return dx <= kSlaLiftHalf && dy <= kSlaLiftHalf;
+}
+
+bool sla_in_spine_void(const SlaPlan& plan, int x, int y, int z) {
+    if (z < 3 || z > 21) return false;
+    int sx = 0;
+    const int dx = sla_min_dist(x, kSlaSpineX, sx);
+    if (dx > 5) return false;
+    int sy = 0;
+    const int dy = sla_min_dist(y, kSlaLiftY, sy);
+    if (dy <= 14 && dx <= 4 && z <= 21) return true;
+    for (const SlaSideChamber& sc : kSlaChambers) {
+        if (std::abs(wrap_delta(sc.cx, x, kSlaDim)) <= 5 &&
+            std::abs(wrap_delta(sc.cy, y, kSlaDim)) <= 4 && z <= 16)
+            return true;
+    }
+    for (int si = 0; si < 2; ++si) {
+        const SlaSecretChamber& ss = kSlaS1Candidates[plan.s1Pick[si]];
+        const int dxS = wrap_delta(ss.cx, x, kSlaDim);
+        const bool inDepth = ss.openDirX > 0 ? (dxS >= -1 && dxS <= 5)
+                                             : (dxS >= -5 && dxS <= 1);
+        if (inDepth && std::abs(wrap_delta(ss.cy, y, kSlaDim)) <= 1 &&
+            z >= 3 && z <= 5)
+            return true;
+    }
+    return false;
+}
+
+bool sla_in_void(const SlaPlan& plan, int x, int y, int z) {
+    if (z <= 0 || z >= kSlaVaultTopZ - 1) return false;
+    if (sla_in_lift_hub(x, y, z)) return true;
+    if (sla_in_spine_void(plan, x, y, z)) return true;
+
+    const int ceilZ = sla_nave_ceil_z(x);
+    if (ceilZ > 0 && z < ceilZ) {
+        if (z <= 2) return false;
+        return true;
+    }
+    return false;
 }
 
 void sla_stamp_thin_wall(MacroGrid& g, SubField<CellType>& sm, int x, int y,
                          int z, int axis, CellType mat) {
     const std::uint64_t pat = axis == 0 ? kSlaWallX34 : kSlaWallY34;
-    for (int wz = 0; wz < kSubDim; ++wz)
-        put_bits(g, sm, x, y, z, wz, pat, mat);
+    for (int wz = 0; wz < kSubDim; ++wz) put_bits(g, sm, x, y, z, wz, pat, mat);
 }
 
-void sla_stamp_dado_wall(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                         int z, int axis, CellType lowMat, CellType highMat) {
-    const std::uint64_t pat = axis == 0 ? kSlaWallX34 : kSlaWallY34;
-    for (int wz = 0; wz < 5; ++wz) put_bits(g, sm, x, y, z, wz, pat, lowMat);
-    for (int wz = 5; wz < kSubDim; ++wz)
-        put_bits(g, sm, x, y, z, wz, pat, highMat);
-}
-
-void sla_stamp_glass_wall(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                          int z, int axis, bool withTopFrame,
-                          CellType frameMat) {
-    const std::uint64_t pat = axis == 0 ? kSlaWallX34 : kSlaWallY34;
-    const int glassTop = withTopFrame ? 6 : kSubDim;
-    for (int wz = 0; wz < glassTop; ++wz)
-        put_bits(g, sm, x, y, z, wz, pat, sla_mats().glass);
-    for (int wz = glassTop; wz < kSubDim; ++wz)
-        put_bits(g, sm, x, y, z, wz, pat, frameMat);
-}
-
-void sla_stamp_monorail_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                             int z, int axis, bool withHook) {
-    const std::uint64_t pat = axis == 0 ? kSlaRailX : kSlaRailY;
-    put_bits(g, sm, x, y, z, 6, pat, sla_mats().pipe_metal);
-    put_bits(g, sm, x, y, z, 7, pat, sla_mats().rust);
-    if (withHook) {
-        put_bits(g, sm, x, y, z, 4, kSlaHook2x2, sla_mats().rust);
-        put_bits(g, sm, x, y, z, 5, kSlaHook2x2, sla_mats().pipe_metal);
-    }
-}
-
-void sla_stamp_catwalk_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                            int walkZ, bool solidDeck) {
+void sla_stamp_catwalk(MacroGrid& g, SubField<CellType>& sm, int x, int y,
+                       int walkZ, bool solidDeck) {
     const int fz = walkZ - 1;
     const std::uint64_t topBits = solidDeck ? kSlaAllBits : kSlaGrateBars;
-    const std::uint64_t subBits = solidDeck
-        ? kSlaAllBits
-        : (kSlaGrateBars & (kSlaEdgeY0 | kSlaEdgeY7 | kSlaMidY34));
-    put_bits(g, sm, x, y, fz, 6, subBits, sla_mats().rust);
+    put_bits(g, sm, x, y, fz, 6,
+             solidDeck ? kSlaAllBits : (kSlaGrateBars & (kSlaEdgeY0 | kSlaEdgeY7)),
+             sla_mats().rust);
     put_bits(g, sm, x, y, fz, 7, topBits, sla_mats().tread);
 }
 
-void sla_stamp_steel_rail(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                          int walkZ, std::uint64_t edgeBits,
-                          std::uint64_t postBits) {
+void sla_stamp_fragile_wood_deck(MacroGrid& g, SubField<CellType>& sm, int x,
+                                 int y, int walkZ) {
+    put_bits(g, sm, x, y, walkZ - 1, 7, kSlaAllBits, sla_mats().wood);
+}
+
+void sla_stamp_rail(MacroGrid& g, SubField<CellType>& sm, int x, int y,
+                    int walkZ, std::uint64_t edgeBits,
+                    std::uint64_t postBits) {
     put_bits(g, sm, x, y, walkZ, 0, edgeBits, sla_mats().rust);
     put_bits(g, sm, x, y, walkZ, 1, postBits, sla_mats().pipe_metal);
     put_bits(g, sm, x, y, walkZ, 2, postBits, sla_mats().pipe_metal);
     put_bits(g, sm, x, y, walkZ, 3, edgeBits, sla_mats().tin);
 }
 
-void sla_stamp_pendant_boom(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                            int lampBaseZ, int topAnchorZ) {
+void sla_stamp_pendant(MacroGrid& g, SubField<CellType>& sm, int x, int y,
+                       int lampZ, int topZ) {
     for (int wz = 0; wz < kSubDim; ++wz)
-        put_bits(g, sm, x, y, lampBaseZ, wz, kSlaFixture4x4, sla_mats().tin);
-    for (int z = lampBaseZ + 1; z < topAnchorZ; ++z) {
+        put_bits(g, sm, x, y, lampZ, wz, kSlaFixture4x4, sla_mats().tin);
+    for (int z = lampZ + 1; z < topZ; ++z)
         for (int wz = 0; wz < kSubDim; ++wz)
             put_bits(g, sm, x, y, z, wz, kSlaHook2x2, sla_mats().pipe_metal);
-    }
 }
 
-void sla_pour_liquid_layers(World& world, int x, int y, int z, int szLo,
-                            int szHi, CellType mat) {
-    for (int sz = szLo; sz <= szHi; ++sz) {
-        for (int sy = 0; sy < kSubDim; ++sy) {
-            for (int sx = 0; sx < kSubDim; ++sx) {
-                put_atom(world, x, y, z, sx, sy, sz, mat);
-            }
-        }
-    }
-}
-
-bool sla_in_blood_trough(const SlaPlan& plan, int x, int y) {
-    const int bx = lattice_axis_of(x);
-    const int by = lattice_axis_of(y);
-    const int ox = lattice_coord(bx);
-    const int oy = lattice_coord(by);
-    int u = wrap_delta(ox, x, kSlaDim);
-    int v = wrap_delta(oy, y, kSlaDim);
-    int qbx = bx;
-    int qby = by;
-    if (u < 0) {
-        u += kLatticeSpacing;
-        qbx = (bx + kLatticeDim - 1) & (kLatticeDim - 1);
-    }
-    if (v < 0) {
-        v += kLatticeSpacing;
-        qby = (by + kLatticeDim - 1) & (kLatticeDim - 1);
-    }
-    if (!plan.bays[qby][qbx].isButcherHall) return false;
-    return (u == 14 || u == 18) && (v >= 8 && v <= 24);
-}
-
-void sla_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm,
+void sla_stamp_solid_shell(MacroGrid& g, SubField<CellType>& sm,
                            const SlaPlan& plan) {
-    const CellType conc = sla_mats().concrete;
-    const CellType dconc = sla_mats().dirty_concrete;
-    const CellType wtile = sla_mats().white_ceramic_tile;
-    const CellType turq = sla_mats().ceramic_tile;
-
-    for (int z = 0; z <= 1; ++z) {
-        for (int y = 0; y < kSlaDim; ++y)
-            for (int x = 0; x < kSlaDim; ++x) put_cell(g, sm, x, y, z, conc);
-    }
-    for (int y = 0; y < kSlaDim; ++y) {
-        for (int x = 0; x < kSlaDim; ++x) {
-            if (sla_in_blood_trough(plan, x, y)) {
-                for (int wz = 0; wz <= 4; ++wz)
-                    put_bits(g, sm, x, y, 2, wz, kSlaAllBits, conc);
-                put_bits(g, sm, x, y, 2, 5, kSlaAllBits, turq);
-            } else {
-                const bool seam = ((x & 3) == 0) || ((y & 3) == 0);
-                for (int wz = 0; wz < 7; ++wz)
-                    put_bits(g, sm, x, y, 2, wz, kSlaAllBits, conc);
-                put_bits(g, sm, x, y, 2, 7, kSlaAllBits, seam ? dconc : wtile);
-            }
-        }
-    }
-    for (int z = kSlaVaultCeilZ; z <= kSlaRoofTopZ; ++z) {
-        for (int y = 0; y < kSlaDim; ++y)
-            for (int x = 0; x < kSlaDim; ++x) put_cell(g, sm, x, y, z, conc);
-    }
-}
-
-void sla_stamp_abattoir_vault(MacroGrid& g, SubField<CellType>& sm) {
-    const CellType dconc = sla_mats().dirty_concrete;
-    const CellType rust = sla_mats().rust;
-    const CellType turq = sla_mats().ceramic_tile;
-    const CellType slate = sla_mats().asbestos_slate;
-
-    for (int by = 0; by < kLatticeDim; ++by) {
-        const int oy = lattice_coord(by);
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            const int ox = lattice_coord(bx);
-            for (int v = 6; v <= 26; ++v) {
-                const bool isTruss =
-                    (v == 8 || v == 12 || v == 16 || v == 20 || v == 24);
-                for (int u = 6; u <= 26; ++u) {
-                    const int du = u - 16;
-                    const int adu = du < 0 ? -du : du;
-                    const int botZ = adu >= 9 ? 21 : (adu >= 6 ? 22 : 23);
-                    const int lowZ = isTruss ? (botZ - 1) : botZ;
-                    for (int z = lowZ; z < kSlaVaultCeilZ; ++z) {
-                        const CellType mat =
-                            (isTruss && z == lowZ) ? rust : slate;
-                        put_cell(g, sm, ox + u, oy + v, z, mat);
+    for (int z = 0; z < kSlaVaultTopZ; ++z) {
+        for (int y = 0; y < kSlaDim; ++y) {
+            for (int x = 0; x < kSlaDim; ++x) {
+                if (sla_in_void(plan, x, y, z)) continue;
+                if (z == 2 && sla_in_void(plan, x, y, 3)) {
+                    if (sla_is_trough(x, y)) {
+                        for (int wz = 0; wz <= 3; ++wz)
+                            put_bits(g, sm, x, y, 2, wz, kSlaAllBits,
+                                     sla_mats().concrete);
+                        put_bits(g, sm, x, y, 2, 4, kSlaAllBits,
+                                 sla_mats().asphalt);
+                        continue;
                     }
-                }
-            }
-        }
-    }
-
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        const int cy = lattice_coord(ny);
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
-            const int u0 = sla_tower_half(nx, ny) + 1;
-            const int u1 = kLatticeSpacing -
-                           sla_tower_half((nx + 1) & (kLatticeDim - 1), ny) - 1;
-            for (int u = u0; u <= u1; ++u) {
-                const bool isRib = (u == 10 || u == 16 || u == 22);
-                for (int dy = -1; dy <= 2; ++dy) {
-                    const int lowZ =
-                        (dy == -1 || dy == 2) ? 21 : (isRib ? 22 : 23);
-                    for (int z = lowZ; z < kSlaVaultCeilZ; ++z) {
-                        put_cell(g, sm, cx + u, cy + dy, z,
-                                 (isRib && z == lowZ) ? turq : dconc);
+                    if (sla_is_trough_grate(x, y)) {
+                        for (int wz = 0; wz <= 3; ++wz)
+                            put_bits(g, sm, x, y, 2, wz, kSlaAllBits,
+                                     sla_mats().concrete);
+                        put_bits(g, sm, x, y, 2, 4, kSlaAllBits,
+                                 sla_mats().asphalt);
+                        put_bits(g, sm, x, y, 2, 7, kSlaGrateBars,
+                                 sla_mats().tread);
+                        continue;
                     }
-                }
-            }
-            const int v0 = sla_tower_half(nx, ny) + 1;
-            const int v1 = kLatticeSpacing -
-                           sla_tower_half(nx, (ny + 1) & (kLatticeDim - 1)) - 1;
-            for (int v = v0; v <= v1; ++v) {
-                const bool isRib = (v == 10 || v == 16 || v == 22);
-                for (int dx = -1; dx <= 2; ++dx) {
-                    const int lowZ =
-                        (dx == -1 || dx == 2) ? 21 : (isRib ? 22 : 23);
-                    for (int z = lowZ; z < kSlaVaultCeilZ; ++z) {
-                        put_cell(g, sm, cx + dx, cy + v, z,
-                                 (isRib && z == lowZ) ? turq : dconc);
-                    }
-                }
-            }
-        }
-    }
-}
-
-void sla_stamp_lift_airlock(MacroGrid& g, SubField<CellType>& sm, int cx,
-                            int cy) {
-    const int hw = kSlaLiftHalf;
-    const int inW = hw - 1;
-    const CellType conc = sla_mats().concrete;
-    const CellType wtile = sla_mats().white_ceramic_tile;
-    const CellType turq = sla_mats().ceramic_tile;
-    const CellType rust = sla_mats().rust;
-    const CellType pipe = sla_mats().pipe_metal;
-    const CellType tread = sla_mats().tread;
-    const CellType herm = sla_mats().door_hermetic;
-
-    for (int t = 0; t < kSlaTierCount; ++t) {
-        const int wz0 = kSlaTierWalkZ[t];
-        const int fz = wz0 - 1;
-        const int ceilZ = wz0 + kSlaRoomH;
-
-        for (int dy = -inW; dy <= inW; ++dy) {
-            for (int dx = -inW; dx <= inW; ++dx) {
-                if (dx >= -kFastShaftR && dx <= kFastShaftR &&
-                    dy >= -kFastShaftR && dy <= kFastShaftR) {
+                    put_cell(g, sm, x, y, 2, sla_mats().concrete);
+                    int sx = 0;
+                    const int dxSpine = sla_min_dist(x, kSlaSpineX, sx);
+                    const bool stealthFlank = (dxSpine >= 6 && dxSpine <= 8);
+                    const bool seam = ((x & 3) == 0) || ((y & 3) == 0);
+                    const CellType topMat = stealthFlank
+                        ? sla_mats().rubber_floor
+                        : (seam ? sla_mats().dirty_concrete : sla_mats().concrete);
+                    put_bits(g, sm, x, y, 2, 7, kSlaAllBits, topMat);
                     continue;
                 }
-                if (t == 1) {
-                    for (int wz = 0; wz < 7; ++wz)
-                        put_bits(g, sm, cx + dx, cy + dy, fz, wz, kSlaAllBits,
-                                 conc);
+                CellType mat = sla_mats().concrete;
+                const int qid = ((x >= 64) ? 1 : 0) + ((y >= 64) ? 2 : 0);
+                const int theme = plan.qTheme[qid];
+                if (z >= 17) {
+                    const bool truss = ((y & 3) == 0);
+                    mat = truss ? sla_mats().rust : sla_mats().asbestos_slate;
+                } else if (z >= 3) {
+                    const bool course = ((z & 3) == 0);
+                    if (theme == 0)
+                        mat = course ? sla_mats().rust : sla_mats().dirty_concrete;
+                    else if (theme == 1)
+                        mat = course ? sla_mats().asphalt : sla_mats().dirty_concrete;
+                    else if (theme == 2)
+                        mat = course ? sla_mats().tin : sla_mats().asbestos_slate;
+                    else
+                        mat = course ? sla_mats().rust : sla_mats().painted_concrete;
                 }
-                const bool drainAxis = (dx == 0 || dy == 0);
-                const bool gutter =
-                    (dx == -inW || dx == inW || dy == -inW || dy == inW);
-                put_bits(g, sm, cx + dx, cy + dy, fz, 7, kSlaAllBits,
-                         drainAxis ? tread : (gutter ? turq : wtile));
-
-                put_bits(g, sm, cx + dx, cy + dy, ceilZ, 0, kSlaAllBits, wtile);
-                for (int wz = 1; wz < kSubDim; ++wz)
-                    put_bits(g, sm, cx + dx, cy + dy, ceilZ, wz, kSlaAllBits,
-                             conc);
-            }
-        }
-
-        for (int d = -3; d <= 3; ++d) {
-            sla_stamp_monorail_cell(g, sm, cx + d, cy + 3, wz0 + 2, 0,
-                                    (d & 1) == 0);
-            sla_stamp_monorail_cell(g, sm, cx + d, cy - 3, wz0 + 2, 0,
-                                    (d & 1) == 0);
-            sla_stamp_monorail_cell(g, sm, cx + 3, cy + d, wz0 + 2, 1,
-                                    (d & 1) == 0);
-            sla_stamp_monorail_cell(g, sm, cx - 3, cy + d, wz0 + 2, 1,
-                                    (d & 1) == 0);
-        }
-
-        put_bits(g, sm, cx + hw, cy, fz, 6, kSlaAllBits, conc);
-        put_bits(g, sm, cx + hw, cy, fz, 7, kSlaAllBits, tread);
-        put_bits(g, sm, cx - hw, cy, fz, 6, kSlaAllBits, conc);
-        put_bits(g, sm, cx - hw, cy, fz, 7, kSlaAllBits, tread);
-        put_bits(g, sm, cx, cy + hw, fz, 6, kSlaAllBits, conc);
-        put_bits(g, sm, cx, cy + hw, fz, 7, kSlaAllBits, tread);
-        put_bits(g, sm, cx, cy - hw, fz, 6, kSlaAllBits, conc);
-        put_bits(g, sm, cx, cy - hw, fz, 7, kSlaAllBits, tread);
-
-        for (int z = wz0; z <= ceilZ; ++z) {
-            const bool isFloorLevel = (z == wz0);
-            const bool isMidLevel = (z == wz0 + 1);
-            const bool isTopLevel = (z == wz0 + 2);
-            const bool isDoorZ = isFloorLevel || isMidLevel;
-            const bool isCeilSlab = (z == ceilZ);
-
-            for (int d = -inW; d <= inW; ++d) {
-                const bool isViewWin = (d == -3 || d == -2 || d == 2 || d == 3);
-
-                auto stamp_side = [&](int wx, int wy, int axis) {
-                    if (isCeilSlab) {
-                        sla_stamp_thin_wall(g, sm, wx, wy, z, axis, conc);
-                    } else if (d == 0 && isDoorZ) {
-                        return;
-                    } else if (d == 0 && isTopLevel) {
-                        sla_stamp_thin_wall(g, sm, wx, wy, z, axis, herm);
-                    } else if (isViewWin && isFloorLevel) {
-                        const std::uint64_t pat =
-                            axis == 0 ? kSlaWallX34 : kSlaWallY34;
-                        for (int wz = 0; wz < 3; ++wz)
-                            put_bits(g, sm, wx, wy, z, wz, pat, turq);
-                        for (int wz = 3; wz < kSubDim; ++wz)
-                            put_bits(g, sm, wx, wy, z, wz, pat,
-                                     sla_mats().glass);
-                    } else if (isViewWin && isMidLevel) {
-                        sla_stamp_glass_wall(g, sm, wx, wy, z, axis, false,
-                                             rust);
-                    } else if (isViewWin && isTopLevel) {
-                        sla_stamp_glass_wall(g, sm, wx, wy, z, axis, true,
-                                             pipe);
-                    } else if ((d == -1 || d == 1) && !isFloorLevel) {
-                        sla_stamp_glass_wall(g, sm, wx, wy, z, axis,
-                                             isTopLevel, pipe);
-                    } else if (isFloorLevel) {
-                        sla_stamp_dado_wall(g, sm, wx, wy, z, axis, turq,
-                                            wtile);
-                    } else {
-                        sla_stamp_thin_wall(g, sm, wx, wy, z, axis, wtile);
-                    }
-                };
-
-                stamp_side(cx + hw, cy + d, 0);
-                stamp_side(cx - hw, cy + d, 0);
-                stamp_side(cx + d, cy + hw, 1);
-                stamp_side(cx + d, cy - hw, 1);
+                put_cell(g, sm, x, y, z, mat);
             }
         }
     }
-
-    for (int z = 2; z < kSlaVaultCeilZ; ++z) {
-        for (int sy : {-hw, hw}) {
-            for (int sx : {-hw, hw}) {
-                put_cell(g, sm, cx + sx, cy + sy, z,
-                         (z & 3) == 0 ? rust : conc);
+    for (int nx : kSlaNaveCenterX) {
+        for (int y = 4; y < kSlaDim; y += 16) {
+            for (int wz = 0; wz < 4; ++wz) {
+                put_bits(g, sm, nx - 5, y, 3, wz, kSlaEdgeX7,
+                         sla_mats().dirty_concrete);
+                put_bits(g, sm, nx + 5, y, 3, wz, kSlaEdgeX0,
+                         sla_mats().dirty_concrete);
             }
         }
-        if ((z >= 7 && z <= 10) || z >= 16) {
-            const CellType fascia =
-                (z & 3) == 0 ? rust : sla_mats().dirty_concrete;
-            for (int d = -inW; d <= inW; ++d) {
-                sla_stamp_thin_wall(g, sm, cx + hw, cy + d, z, 0, fascia);
-                sla_stamp_thin_wall(g, sm, cx - hw, cy + d, z, 0, fascia);
-                sla_stamp_thin_wall(g, sm, cx + d, cy + hw, z, 1, fascia);
-                sla_stamp_thin_wall(g, sm, cx + d, cy - hw, z, 1, fascia);
+    }
+    for (int sx : kSlaSpineX) {
+        for (int y = 0; y < kSlaDim; ++y) {
+            put_bits(g, sm, sx + 6, y, 3, 0, kSlaEdgeX0, sla_mats().dirty_concrete);
+            put_bits(g, sm, sx - 6, y, 3, 0, kSlaEdgeX7, sla_mats().dirty_concrete);
+            if ((y & 3) == 0) {
+                put_bits(g, sm, sx + 6, y, 5, 6, kSlaEdgeX0, sla_mats().pipe_metal);
+                put_bits(g, sm, sx - 6, y, 5, 6, kSlaEdgeX7, sla_mats().pipe_metal);
             }
         }
     }
 }
 
-void sla_stamp_process_tower(MacroGrid& g, SubField<CellType>& sm, int cx,
-                             int cy, int halfW, bool eastDoor, bool westDoor,
-                             bool northDoor, bool southDoor,
-                             const std::uint8_t (&roles)[kSlaTierCount]) {
-    const int inW = halfW - 1;
-    const CellType conc = sla_mats().concrete;
-    const CellType wtile = sla_mats().white_ceramic_tile;
-    const CellType turq = sla_mats().ceramic_tile;
-    const CellType herm = sla_mats().door_hermetic;
-
-    for (int t = 0; t < kSlaTierCount; ++t) {
-        const int wz0 = kSlaTierWalkZ[t];
-        const int fz = wz0 - 1;
-        const int ceilZ = wz0 + kSlaRoomH;
-        const std::uint8_t role = roles[t];
-        const bool isHerm =
-            (role == kSlaRoleColdVault || role == kSlaRoleVetLab ||
-             role == kSlaRoleGuardPost);
-
-        CellType flMat = wtile;
-        if (role == kSlaRoleColdVault)
-            flMat = sla_mats().tread;
-        else if (role == kSlaRoleWashDecontam)
-            flMat = turq;
-        else if (role == kSlaRoleVetLab)
-            flMat = sla_mats().terrazzo;
-        else if (role == kSlaRoleShiftCanteen)
-            flMat = sla_mats().terrazzo;
-        else if (role == kSlaRoleGuardPost)
-            flMat = sla_mats().rubber_floor;
-
-        CellType upperSkin = wtile;
-        if (role == kSlaRoleColdVault)
-            upperSkin = sla_mats().tin;
-        else if (role == kSlaRoleWashDecontam)
-            upperSkin = turq;
-        else if (role == kSlaRoleShiftCanteen)
-            upperSkin = sla_mats().painted_concrete;
-        else if (role == kSlaRoleGuardPost)
-            upperSkin = sla_mats().dirty_concrete;
-
-        for (int dy = -inW; dy <= inW; ++dy) {
-            for (int dx = -inW; dx <= inW; ++dx) {
-                if (t == 1) {
-                    for (int wz = 0; wz < 7; ++wz)
-                        put_bits(g, sm, cx + dx, cy + dy, fz, wz, kSlaAllBits,
-                                 conc);
-                }
-                put_bits(g, sm, cx + dx, cy + dy, fz, 7, kSlaAllBits, flMat);
-                put_bits(g, sm, cx + dx, cy + dy, ceilZ, 0, kSlaAllBits,
-                         role == kSlaRoleColdVault ? sla_mats().tin : wtile);
-                for (int wz = 1; wz < kSubDim; ++wz)
-                    put_bits(g, sm, cx + dx, cy + dy, ceilZ, wz, kSlaAllBits,
-                             conc);
-            }
-        }
-
-        const CellType thrMat = t == 0 ? sla_mats().terrazzo : sla_mats().tread;
-        if (eastDoor) {
-            put_bits(g, sm, cx + halfW, cy, fz, 6, kSlaAllBits, conc);
-            put_bits(g, sm, cx + halfW, cy, fz, 7, kSlaAllBits, thrMat);
-        }
-        if (westDoor) {
-            put_bits(g, sm, cx - halfW, cy, fz, 6, kSlaAllBits, conc);
-            put_bits(g, sm, cx - halfW, cy, fz, 7, kSlaAllBits, thrMat);
-        }
-        if (northDoor) {
-            put_bits(g, sm, cx, cy + halfW, fz, 6, kSlaAllBits, conc);
-            put_bits(g, sm, cx, cy + halfW, fz, 7, kSlaAllBits, thrMat);
-        }
-        if (southDoor) {
-            put_bits(g, sm, cx, cy - halfW, fz, 6, kSlaAllBits, conc);
-            put_bits(g, sm, cx, cy - halfW, fz, 7, kSlaAllBits, thrMat);
-        }
-
-        for (int z = wz0; z <= ceilZ; ++z) {
-            const bool isDoorZ = (z == wz0 || z == wz0 + 1);
-            const bool isWinZ = (z == wz0 + 1);
-            const bool isLintelZ = (z == wz0 + 2);
-            const bool isCeilSlab = (z == ceilZ);
-
-            for (int d = -inW; d <= inW; ++d) {
-                const bool isRibbonWin =
-                    isWinZ && (d == -2 || d == -1 || d == 1 || d == 2);
-
-                auto stamp_side = [&](int wx, int wy, int axis, bool hasDoor) {
-                    if (isCeilSlab) {
-                        sla_stamp_thin_wall(g, sm, wx, wy, z, axis, conc);
-                    } else if (hasDoor && d == 0 && isDoorZ) {
-                        return;
-                    } else if (hasDoor && d == 0 && isLintelZ && isHerm) {
-                        sla_stamp_thin_wall(g, sm, wx, wy, z, axis, herm);
-                    } else if (isRibbonWin) {
-                        sla_stamp_glass_wall(g, sm, wx, wy, z, axis, true,
-                                             sla_mats().tin);
-                    } else if (z == wz0) {
-                        sla_stamp_dado_wall(g, sm, wx, wy, z, axis, turq,
-                                            upperSkin);
-                    } else {
-                        sla_stamp_thin_wall(g, sm, wx, wy, z, axis, upperSkin);
-                    }
-                };
-
-                stamp_side(cx + halfW, cy + d, 0, eastDoor);
-                stamp_side(cx - halfW, cy + d, 0, westDoor);
-                stamp_side(cx + d, cy + halfW, 1, northDoor);
-                stamp_side(cx + d, cy - halfW, 1, southDoor);
-            }
-        }
-    }
-
-    for (int z = 2; z < kSlaVaultCeilZ; ++z) {
-        for (int sy : {-halfW, halfW}) {
-            for (int sx : {-halfW, halfW}) {
-                put_cell(g, sm, cx + sx, cy + sy, z,
-                         (z & 3) == 0 ? sla_mats().rust : conc);
-            }
-        }
-        if ((z >= 7 && z <= 10) || z >= 16) {
-            const CellType band =
-                (z & 3) == 0 ? sla_mats().rust : sla_mats().dirty_concrete;
-            for (int d = -inW; d <= inW; ++d) {
-                sla_stamp_thin_wall(g, sm, cx + halfW, cy + d, z, 0, band);
-                sla_stamp_thin_wall(g, sm, cx - halfW, cy + d, z, 0, band);
-                sla_stamp_thin_wall(g, sm, cx + d, cy + halfW, z, 1, band);
-                sla_stamp_thin_wall(g, sm, cx + d, cy - halfW, z, 1, band);
-            }
-        }
-    }
-}
-
-void sla_stamp_arteries(MacroGrid& g, SubField<CellType>& sm) {
-    const int wz1 = kSlaTierWalkZ[1];
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        const int cy = lattice_coord(ny);
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
-            const int u0 = sla_tower_half(nx, ny) + 1;
-            const int u1 = kLatticeSpacing -
-                           sla_tower_half((nx + 1) & (kLatticeDim - 1), ny) - 1;
-            for (int u = u0; u <= u1; ++u) {
-                const int x = cx + u;
-                put_bits(g, sm, x, cy - 1, 2, 7, kSlaAllBits,
-                         sla_mats().ceramic_tile);
-                put_bits(g, sm, x, cy, 2, 7, kSlaAllBits,
-                         sla_mats().white_ceramic_tile);
-                put_bits(g, sm, x, cy + 1, 2, 7, kSlaAllBits,
-                         sla_mats().white_ceramic_tile);
-                put_bits(g, sm, x, cy + 2, 2, 7, kSlaAllBits,
-                         sla_mats().ceramic_tile);
-
-                sla_stamp_monorail_cell(g, sm, x, cy, 6, 0, (u & 3) == 0);
-                sla_stamp_monorail_cell(g, sm, x, cy + 1, 16, 0, (u & 3) == 0);
-
-                const bool branchOpen = (u == 15 || u == 16);
-                const bool beamSlot = (u == 10 || u == 16 || u == 22);
-                const bool solidDeck = (u == u0 || u == u1 || beamSlot);
-                sla_stamp_catwalk_cell(g, sm, x, cy, wz1, solidDeck);
-                sla_stamp_catwalk_cell(g, sm, x, cy + 1, wz1, solidDeck);
-                if (!branchOpen) {
-                    sla_stamp_steel_rail(g, sm, x, cy, wz1, kSlaEdgeY0,
-                                         kSlaPostsY0);
-                    sla_stamp_steel_rail(g, sm, x, cy + 1, wz1, kSlaEdgeY7,
-                                         kSlaPostsY7);
-                }
-                if (beamSlot) {
-                    sla_stamp_pendant_boom(g, sm, x, cy, 7, 11);
-                    sla_stamp_pendant_boom(g, sm, x, cy + 1, 17, 22);
-                }
-            }
-
-            const int v0 = sla_tower_half(nx, ny) + 1;
-            const int v1 = kLatticeSpacing -
-                           sla_tower_half(nx, (ny + 1) & (kLatticeDim - 1)) - 1;
-            for (int v = v0; v <= v1; ++v) {
-                const int y = cy + v;
-                put_bits(g, sm, cx - 1, y, 2, 7, kSlaAllBits,
-                         sla_mats().ceramic_tile);
-                put_bits(g, sm, cx, y, 2, 7, kSlaAllBits,
-                         sla_mats().white_ceramic_tile);
-                put_bits(g, sm, cx + 1, y, 2, 7, kSlaAllBits,
-                         sla_mats().white_ceramic_tile);
-                put_bits(g, sm, cx + 2, y, 2, 7, kSlaAllBits,
-                         sla_mats().ceramic_tile);
-
-                sla_stamp_monorail_cell(g, sm, cx, y, 6, 1, (v & 3) == 0);
-                sla_stamp_monorail_cell(g, sm, cx + 1, y, 16, 1, (v & 3) == 0);
-
-                const bool sideOpen = (v == 15 || v == 16);
-                const bool beamSlot = (v == 10 || v == 16 || v == 22);
-                const bool solidDeck = (v == v0 || v == v1 || beamSlot);
-                sla_stamp_catwalk_cell(g, sm, cx, y, wz1, solidDeck);
-                sla_stamp_catwalk_cell(g, sm, cx + 1, y, wz1, solidDeck);
-                if (!sideOpen) {
-                    sla_stamp_steel_rail(g, sm, cx, y, wz1, kSlaEdgeX0,
-                                         kSlaPostsX0);
-                    sla_stamp_steel_rail(g, sm, cx + 1, y, wz1, kSlaEdgeX7,
-                                         kSlaPostsX7);
-                }
-                if (beamSlot) {
-                    sla_stamp_pendant_boom(g, sm, cx, y, 7, 11);
-                    sla_stamp_pendant_boom(g, sm, cx + 1, y, 17, 22);
-                }
-            }
-        }
-    }
-}
-
-void sla_stamp_cold_chamber(MacroGrid& g, SubField<CellType>& sm, int ox,
-                            int oy, int cu, int cv, bool doorEast) {
-    const CellType conc = sla_mats().concrete;
-    const CellType tin = sla_mats().tin;
-    const CellType turq = sla_mats().ceramic_tile;
-    const CellType tread = sla_mats().tread;
-    const CellType herm = sla_mats().door_hermetic;
-
-    for (int dv = -1; dv <= 1; ++dv) {
-        for (int du = -1; du <= 1; ++du) {
-            put_bits(g, sm, ox + cu + du, oy + cv + dv, 2, 7, kSlaAllBits,
-                     tread);
-            put_bits(g, sm, ox + cu + du, oy + cv + dv, 6, 0, kSlaAllBits, tin);
-            for (int wz = 1; wz < kSubDim; ++wz)
-                put_bits(g, sm, ox + cu + du, oy + cv + dv, 6, wz, kSlaAllBits,
-                         conc);
-        }
-    }
-
-    for (int sy : {-2, 2}) {
-        for (int sx : {-2, 2}) {
-            for (int z = 3; z <= 6; ++z)
-                put_cell(g, sm, ox + cu + sx, oy + cv + sy, z,
-                         z == 3 ? turq : tin);
-        }
-    }
-
-    for (int z = 3; z <= 6; ++z) {
-        for (int d = -1; d <= 1; ++d) {
-            auto side = [&](int wx, int wy, int axis, bool isDoorSide) {
-                if (z == 6) {
-                    sla_stamp_thin_wall(g, sm, wx, wy, z, axis, conc);
-                } else if (isDoorSide && d == 0 && (z == 3 || z == 4)) {
-                    return;
-                } else if (isDoorSide && d == 0 && z == 5) {
-                    sla_stamp_thin_wall(g, sm, wx, wy, z, axis, herm);
-                } else if (z == 3) {
-                    sla_stamp_dado_wall(g, sm, wx, wy, z, axis, turq, tin);
-                } else if (z == 4 && isDoorSide) {
-                    sla_stamp_glass_wall(g, sm, wx, wy, z, axis, false, tin);
-                } else {
-                    sla_stamp_thin_wall(g, sm, wx, wy, z, axis, tin);
-                }
-            };
-            side(ox + cu + 2, oy + cv + d, 0, doorEast);
-            side(ox + cu - 2, oy + cv + d, 0, !doorEast);
-            side(ox + cu + d, oy + cv + 2, 1, false);
-            side(ox + cu + d, oy + cv - 2, 1, false);
-        }
-    }
-}
-
-void sla_stamp_butcher_hall_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
-                                int oy, std::uint8_t variant) {
-    for (int v = 7; v <= 25; ++v) {
-        for (int u = 7; u <= 25; ++u) {
-            if ((u == 14 || u == 18) && (v >= 8 && v <= 24)) {
-                if (v == 10 || v == 16 || v == 22) {
-                    put_bits(g, sm, ox + u, oy + v, 2, 7, kSlaGrateBars,
-                             sla_mats().tread);
-                }
-                continue;
-            }
-            const bool cross = (u >= 15 && u <= 17) || (v >= 15 && v <= 17);
-            const bool gutterRim = (u == 13 || u == 15 || u == 17 || u == 19) &&
-                                   (v >= 8 && v <= 24);
-            put_bits(g, sm, ox + u, oy + v, 2, 7, kSlaAllBits,
-                     gutterRim ? sla_mats().dirty_concrete
-                               : (cross ? sla_mats().terrazzo
-                                        : sla_mats().white_ceramic_tile));
-        }
-    }
-
-    sla_stamp_cold_chamber(g, sm, ox, oy, 10, 10, true);
-    sla_stamp_cold_chamber(g, sm, ox, oy, 22, 10, false);
-    sla_stamp_cold_chamber(g, sm, ox, oy, 10, 22, true);
-    sla_stamp_cold_chamber(g, sm, ox, oy, 22, 22, false);
-
-    for (int z = 3; z <= 10; ++z) {
-        put_cell(g, sm, ox + 16, oy + 16, z,
-                 (z & 3) == 0 ? sla_mats().rust : sla_mats().pipe_metal);
-    }
-
-    for (int u = 8; u <= 24; ++u) {
-        sla_stamp_monorail_cell(g, sm, ox + u, oy + 14, 7, 0, (u & 1) == 0);
-        sla_stamp_monorail_cell(g, sm, ox + u, oy + 18, 7, 0, (u & 1) == 0);
-        sla_stamp_monorail_cell(g, sm, ox + u, oy + 15, 17, 0, (u & 3) == 0);
-    }
-    for (int v = 8; v <= 24; ++v) {
-        sla_stamp_monorail_cell(g, sm, ox + 14, oy + v, 8, 1, (v & 1) == 0);
-        sla_stamp_monorail_cell(g, sm, ox + 18, oy + v, 8, 1, (v & 1) == 0);
-        sla_stamp_monorail_cell(g, sm, ox + 16, oy + v, 17, 1, (v & 3) == 0);
-    }
-
-    const int wz1 = kSlaTierWalkZ[1];
-    for (int v = 15; v <= 16; ++v) {
-        for (int u = 15; u <= 16; ++u)
-            sla_stamp_catwalk_cell(g, sm, ox + u, oy + v, wz1, true);
-    }
-    for (int u = 2; u <= 14; ++u) {
-        sla_stamp_catwalk_cell(g, sm, ox + u, oy + 15, wz1, u >= 13);
-        sla_stamp_catwalk_cell(g, sm, ox + u, oy + 16, wz1, u >= 13);
-        sla_stamp_steel_rail(g, sm, ox + u, oy + 15, wz1, kSlaEdgeY0,
-                             kSlaPostsY0);
-        sla_stamp_steel_rail(g, sm, ox + u, oy + 16, wz1, kSlaEdgeY7,
-                             kSlaPostsY7);
-    }
-    for (int u = 17; u <= 31; ++u) {
-        sla_stamp_catwalk_cell(g, sm, ox + u, oy + 15, wz1, u <= 19);
-        sla_stamp_catwalk_cell(g, sm, ox + u, oy + 16, wz1, u <= 19);
-        sla_stamp_steel_rail(g, sm, ox + u, oy + 15, wz1, kSlaEdgeY0,
-                             kSlaPostsY0);
-        sla_stamp_steel_rail(g, sm, ox + u, oy + 16, wz1, kSlaEdgeY7,
-                             kSlaPostsY7);
-    }
-    for (int v = 2; v <= 14; ++v) {
-        sla_stamp_catwalk_cell(g, sm, ox + 15, oy + v, wz1, v >= 13);
-        sla_stamp_catwalk_cell(g, sm, ox + 16, oy + v, wz1, v >= 13);
-        sla_stamp_steel_rail(g, sm, ox + 15, oy + v, wz1, kSlaEdgeX0,
-                             kSlaPostsX0);
-        sla_stamp_steel_rail(g, sm, ox + 16, oy + v, wz1, kSlaEdgeX7,
-                             kSlaPostsX7);
-    }
-    for (int v = 17; v <= 31; ++v) {
-        sla_stamp_catwalk_cell(g, sm, ox + 15, oy + v, wz1, v <= 19);
-        sla_stamp_catwalk_cell(g, sm, ox + 16, oy + v, wz1, v <= 19);
-        sla_stamp_steel_rail(g, sm, ox + 15, oy + v, wz1, kSlaEdgeX0,
-                             kSlaPostsX0);
-        sla_stamp_steel_rail(g, sm, ox + 16, oy + v, wz1, kSlaEdgeX7,
-                             kSlaPostsX7);
-    }
-
-    for (int p : {10, 22}) {
-        sla_stamp_pendant_boom(g, sm, ox + p, oy + 15, 7, 11);
-        sla_stamp_pendant_boom(g, sm, ox + 15, oy + p, 7, 11);
-        sla_stamp_pendant_boom(g, sm, ox + p, oy + 16, 17, 22);
-        sla_stamp_pendant_boom(g, sm, ox + 16, oy + p, 17, 22);
-    }
-    if ((variant & 1u) != 0u) {
-        for (int u = 13; u <= 19; ++u)
-            sla_stamp_monorail_cell(g, sm, ox + u, oy + 16, 10, 0,
-                                    (u & 1) == 0);
-    }
-}
-
-void sla_stamp_sterilization_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
-                                 int oy, std::uint8_t variant) {
-    const CellType conc = sla_mats().concrete;
-    const CellType dconc = sla_mats().dirty_concrete;
-    const CellType turq = sla_mats().ceramic_tile;
-    const CellType wtile = sla_mats().white_ceramic_tile;
-    const CellType tread = sla_mats().tread;
-    const CellType rust = sla_mats().rust;
-    const CellType pipe = sla_mats().pipe_metal;
-    const CellType tin = sla_mats().tin;
-
-    for (int v = 7; v <= 25; ++v) {
-        for (int u = 7; u <= 25; ++u) {
-            const bool curb = ((u == 18 || u == 22) && (v >= 8 && v <= 11)) ||
-                              ((v == 8 || v == 11) && (u >= 18 && u <= 22));
-            put_bits(g, sm, ox + u, oy + v, 2, 7, kSlaAllBits,
-                     curb ? turq : dconc);
-        }
-    }
-
-    for (int v = 8; v <= 11; ++v) {
-        for (int u = 18; u <= 22; ++u) {
-            const bool corner = (u == 18 || u == 22) && (v == 8 || v == 11);
-            put_cell(g, sm, ox + u, oy + v, 6, tin);
-            for (int z = 3; z <= 5; ++z) {
-                if (corner) {
-                    put_cell(g, sm, ox + u, oy + v, z,
-                             z == 4 ? rust : pipe);
-                } else if (u == 18 || u == 22) {
-                    if (z == 3) {
-                        sla_stamp_dado_wall(g, sm, ox + u, oy + v, z, 0, turq,
-                                            wtile);
-                    } else {
-                        sla_stamp_glass_wall(g, sm, ox + u, oy + v, z, 0,
-                                             z == 5, pipe);
-                    }
-                } else if (v == 8 || v == 11) {
-                    if (z == 3) {
-                        sla_stamp_dado_wall(g, sm, ox + u, oy + v, z, 1, turq,
-                                            wtile);
-                    } else {
-                        sla_stamp_glass_wall(g, sm, ox + u, oy + v, z, 1,
-                                             z == 5, pipe);
+void sla_stamp_lift_airlocks(MacroGrid& g, SubField<CellType>& sm) {
+    const int hw = kSlaLiftHalf;
+    const int inW = hw - 1;
+    for (int ay : kSlaLiftY) {
+        for (int ax : kSlaSpineX) {
+            for (int t = 0; t < kSlaTierCount; ++t) {
+                const int wz0 = kSlaTierWalkZ[t];
+                const int fz = wz0 - 1;
+                const int ceilZ = wz0 + kSlaRoomH;
+                for (int dy = -inW; dy <= inW; ++dy) {
+                    for (int dx = -inW; dx <= inW; ++dx) {
+                        if (dx >= -kFastShaftR && dx <= kFastShaftR &&
+                            dy >= -kFastShaftR && dy <= kFastShaftR)
+                            continue;
+                        if (t == 1)
+                            put_cell(g, sm, ax + dx, ay + dy, fz,
+                                     sla_mats().concrete);
+                        const bool drain = (dx == 0 || dy == 0);
+                        put_bits(g, sm, ax + dx, ay + dy, fz, 7, kSlaAllBits,
+                                 drain ? sla_mats().tread : sla_mats().terrazzo);
+                        put_cell(g, sm, ax + dx, ay + dy, ceilZ,
+                                 sla_mats().concrete);
                     }
                 }
-            }
-        }
-    }
-
-    const int x0 = ox + 7;
-    const int y0 = oy + 14;
-    for (int z = 2; z <= 11; ++z) {
-        put_cell(g, sm, x0 - 1, y0, z, (z & 3) == 0 ? rust : conc);
-        put_cell(g, sm, x0 - 1, y0 + 3, z, (z & 3) == 0 ? rust : conc);
-    }
-    for (int z = 2; z <= 9; ++z) {
-        put_cell(g, sm, x0 + 7, y0 - 1, z, (z & 3) == 0 ? rust : conc);
-        put_cell(g, sm, x0 + 7, y0 + 4, z, (z & 3) == 0 ? rust : conc);
-    }
-
-    for (int f = 0; f < 4; ++f) {
-        const int baseSub = kSlaTierWalkZ[0] * kSubDim + 18 * f;
-        const bool goPosX = (f & 1) == 0;
-        const int landX = goPosX ? x0 : (x0 + 6);
-
-        if (f > 0) {
-            const int platTop = baseSub - 1;
-            for (int dy = 0; dy < 4; ++dy) {
-                for (int dx = 0; dx < 2; ++dx) {
-                    for (int th = platTop - 1; th <= platTop; ++th) {
-                        const CellType mat = th == platTop ? tread : dconc;
-                        put_bits(g, sm, landX + dx, y0 + dy,
-                                 wrap_macro(th >> 3), th & 7, kSlaAllBits, mat);
+                for (int sy : {-hw, hw}) {
+                    for (int sx : {-hw, hw}) {
+                        for (int z = fz; z <= ceilZ; ++z)
+                            put_cell(g, sm, ax + sx, ay + sy, z,
+                                     (z & 3) == 0 ? sla_mats().rust
+                                                  : sla_mats().concrete);
                     }
                 }
-            }
-        }
-
-        const int laneY = goPosX ? y0 : (y0 + 2);
-        for (int t = 0; t < 32; ++t) {
-            const int topH = baseSub + kSlaStepH[t];
-            const int cs = t >> 3;
-            const int inC = t & 7;
-            const int fx = goPosX ? (x0 + 2 + cs) : (x0 + 5 - cs);
-            const int sx = goPosX ? inC : (7 - inC);
-            std::uint64_t colMask = 0ull;
-            for (int sy = 0; sy < kSubDim; ++sy)
-                colMask |= std::uint64_t{1} << (sy * kSubDim + sx);
-
-            for (int row = 0; row < 2; ++row) {
-                for (int th = topH - 1; th <= topH; ++th) {
-                    const CellType mat = th == topH ? tread : dconc;
-                    put_bits(g, sm, fx, laneY + row, wrap_macro(th >> 3),
-                             th & 7, colMask, mat);
-                }
-            }
-        }
-    }
-
-    const int topZ = kSlaTierWalkZ[1];
-    for (int dy = 0; dy < 4; ++dy) {
-        for (int dx = 0; dx < 2; ++dx) {
-            put_bits(g, sm, x0 + dx, y0 + dy, topZ - 1, 6, kSlaAllBits, rust);
-            put_bits(g, sm, x0 + dx, y0 + dy, topZ - 1, 7, kSlaAllBits, tread);
-        }
-    }
-
-    for (int u = 2; u <= 6; ++u) {
-        sla_stamp_catwalk_cell(g, sm, ox + u, oy + 15, topZ, true);
-        sla_stamp_catwalk_cell(g, sm, ox + u, oy + 16, topZ, true);
-        sla_stamp_steel_rail(g, sm, ox + u, oy + 15, topZ, kSlaEdgeY0,
-                             kSlaPostsY0);
-        sla_stamp_steel_rail(g, sm, ox + u, oy + 16, topZ, kSlaEdgeY7,
-                             kSlaPostsY7);
-    }
-    for (int u = 7; u <= 14; ++u) {
-        sla_stamp_catwalk_cell(g, sm, ox + u, oy + 18, topZ, u <= 9);
-        sla_stamp_catwalk_cell(g, sm, ox + u, oy + 19, topZ, u <= 9);
-        if (u > 8)
-            sla_stamp_steel_rail(g, sm, ox + u, oy + 18, topZ, kSlaEdgeY0,
-                                 kSlaPostsY0);
-        sla_stamp_steel_rail(g, sm, ox + u, oy + 19, topZ, kSlaEdgeY7,
-                             kSlaPostsY7);
-    }
-    for (int v = 2; v <= 31; ++v) {
-        sla_stamp_catwalk_cell(g, sm, ox + 15, oy + v, topZ,
-                               v == 15 || v == 16 || v == 18 || v == 19);
-        sla_stamp_catwalk_cell(g, sm, ox + 16, oy + v, topZ,
-                               v == 15 || v == 16 || v == 18 || v == 19);
-        const bool westOpen = (v == 18 || v == 19);
-        const bool eastOpen = (v == 15 || v == 16 || v == 18);
-        if (!westOpen)
-            sla_stamp_steel_rail(g, sm, ox + 15, oy + v, topZ, kSlaEdgeX0,
-                                 kSlaPostsX0);
-        if (!eastOpen)
-            sla_stamp_steel_rail(g, sm, ox + 16, oy + v, topZ, kSlaEdgeX7,
-                                 kSlaPostsX7);
-    }
-    for (int u = 17; u <= 31; ++u) {
-        sla_stamp_catwalk_cell(g, sm, ox + u, oy + 15, topZ, u == 22);
-        sla_stamp_catwalk_cell(g, sm, ox + u, oy + 16, topZ, u == 22);
-        sla_stamp_steel_rail(g, sm, ox + u, oy + 15, topZ, kSlaEdgeY0,
-                             kSlaPostsY0);
-        if (u < 21 || u > 23)
-            sla_stamp_steel_rail(g, sm, ox + u, oy + 16, topZ, kSlaEdgeY7,
-                                 kSlaPostsY7);
-    }
-    for (int u = 17; u <= 23; ++u) {
-        sla_stamp_catwalk_cell(g, sm, ox + u, oy + 18, topZ, true);
-        if (u < 21 || u > 23)
-            sla_stamp_steel_rail(g, sm, ox + u, oy + 18, topZ, kSlaEdgeY0,
-                                 kSlaPostsY0);
-    }
-    for (int u = 21; u <= 23; ++u) {
-        sla_stamp_catwalk_cell(g, sm, ox + u, oy + 17, topZ, true);
-    }
-
-    sla_stamp_pendant_boom(g, sm, ox + 16, oy + 10, 17, 22);
-    sla_stamp_pendant_boom(g, sm, ox + 16, oy + 22, 17, 22);
-    sla_stamp_pendant_boom(g, sm, ox + 20, oy + 15, 7, 11);
-    if ((variant & 1u) != 0u) {
-        for (int u = 18; u <= 22; ++u)
-            sla_stamp_monorail_cell(g, sm, ox + u, oy + 13, 7, 0,
-                                    (u & 1) == 0);
-    }
-}
-
-void sla_pour_fluids(World& world, const SlaPlan& plan) {
-    const CellType cBlood = sla_mats().blood;
-    const CellType cWater = sla_mats().water;
-
-    for (int by = 0; by < kLatticeDim; ++by) {
-        const int oy = lattice_coord(by);
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            const int ox = lattice_coord(bx);
-            if (plan.bays[by][bx].isButcherHall) {
-                for (int v = 8; v <= 24; ++v) {
-                    const int hi = (v == 10 || v == 16 || v == 22) ? 6 : 7;
-                    sla_pour_liquid_layers(world, ox + 14, oy + v, 2, 5, hi,
-                                           cBlood);
-                    sla_pour_liquid_layers(world, ox + 18, oy + v, 2, 5, hi,
-                                           cBlood);
-                }
-            } else {
-                for (int z = 3; z <= 4; ++z) {
-                    for (int v = 9; v <= 10; ++v) {
-                        for (int u = 19; u <= 21; ++u) {
-                            sla_pour_liquid_layers(world, ox + u, oy + v, z, 0,
-                                                   7, cWater);
+                for (int d = -inW; d <= inW; ++d) {
+                    put_cell(g, sm, ax + hw, ay + d, fz, sla_mats().concrete);
+                    put_cell(g, sm, ax - hw, ay + d, fz, sla_mats().concrete);
+                    put_cell(g, sm, ax + d, ay + hw, fz, sla_mats().concrete);
+                    put_cell(g, sm, ax + d, ay - hw, fz, sla_mats().concrete);
+                    for (int z = wz0; z <= ceilZ; ++z) {
+                        const bool isDoor = (d == 0) && (z == wz0 || z == wz0 + 1);
+                        const bool isLintel = (d == 0) && (z == wz0 + 2);
+                        const bool isWin =
+                            (z == wz0 + 1) && (d == -3 || d == -2 || d == 2 || d == 3);
+                        const CellType wMat = z == ceilZ
+                            ? sla_mats().concrete
+                            : (isLintel ? sla_mats().door_hermetic
+                                        : (isWin ? sla_mats().glass
+                                                 : sla_mats().dirty_concrete));
+                        if (!isDoor) {
+                            sla_stamp_thin_wall(g, sm, ax + hw, ay + d, z, 0, wMat);
+                            sla_stamp_thin_wall(g, sm, ax - hw, ay + d, z, 0, wMat);
+                            sla_stamp_thin_wall(g, sm, ax + d, ay + hw, z, 1, wMat);
+                            sla_stamp_thin_wall(g, sm, ax + d, ay - hw, z, 1, wMat);
                         }
                     }
                 }
@@ -1065,53 +460,361 @@ void sla_pour_fluids(World& world, const SlaPlan& plan) {
     }
 }
 
-void sla_paint_stains(World& world, const SlaPlan& plan) {
-    const StainRGB bloodStain = kStainBlood;
-    const StainRGB grimeStain = stain_of(sla_mats().dirty_concrete, 52);
-    std::vector<std::uint32_t> dirty;
-    dirty.reserve(64);
-
-    for (int by = 0; by < kLatticeDim; ++by) {
-        const int oy = lattice_coord(by);
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            const int ox = lattice_coord(bx);
-            const std::uint32_t baySeed = hash_u32(
-                plan.salt ^ static_cast<std::uint32_t>(by * 31 + bx * 17));
-            if (plan.bays[by][bx].isButcherHall) {
-                for (int v = 8; v <= 24; v += 2) {
-                    const int side = ((v + static_cast<int>(baySeed)) & 2) ? 13 : 19;
-                    const int gx = (ox + side) * kSubDim + 4;
-                    const int gy = (oy + v) * kSubDim + 4;
-                    (void)stain_paint(world, gx, gy, 2 * kSubDim + 7,
-                                      bloodStain);
-                    (void)stain_paint(world, gx + 1, gy + 1, 2 * kSubDim + 7,
-                                      bloodStain);
+void sla_stamp_side_chambers(MacroGrid& g, SubField<CellType>& sm) {
+    for (const SlaSideChamber& sc : kSlaChambers) {
+        for (int t = 0; t < kSlaTierCount; ++t) {
+            const int wz0 = kSlaTierWalkZ[t];
+            const int fz = wz0 - 1;
+            const int ceilZ = wz0 + kSlaRoomH;
+            const std::uint8_t role = t == 0 ? sc.roleLow : sc.roleHigh;
+            const bool herm = (role == kSlaRoleColdVault || role == kSlaRoleVetLab ||
+                               role == kSlaRoleGuardPost);
+            for (int dy = -3; dy <= 3; ++dy) {
+                for (int dx = -3; dx <= 3; ++dx) {
+                    if (t == 1)
+                        put_cell(g, sm, sc.cx + dx, sc.cy + dy, fz,
+                                 sla_mats().concrete);
+                    put_bits(g, sm, sc.cx + dx, sc.cy + dy, fz, 7, kSlaAllBits,
+                             role == kSlaRoleColdVault
+                                 ? sla_mats().tread
+                                 : (role == kSlaRoleGuardPost
+                                        ? sla_mats().rubber_floor
+                                        : sla_mats().terrazzo));
+                    put_cell(g, sm, sc.cx + dx, sc.cy + dy, ceilZ,
+                             sla_mats().concrete);
                 }
-                const vec3 centerOrigin{
-                    (static_cast<float>(ox + 16) + 0.5f) * kCellSize,
-                    (static_cast<float>(oy + 16) + 0.5f) * kCellSize,
-                    3.2f * kCellSize};
-                (void)stain_splat(world, centerOrigin, vec3{0.0f, 0.0f, -0.6f},
-                                  4.8f, 18, bloodStain, baySeed ^ 0xB100Du,
-                                  dirty);
-                const vec3 drainOrigin{
-                    (static_cast<float>(ox + 14) + 0.5f) * kCellSize,
-                    (static_cast<float>(oy + 10) + 0.5f) * kCellSize,
-                    3.0f * kCellSize};
-                (void)stain_splat(world, drainOrigin, vec3{-0.4f, 0.0f, -0.7f},
-                                  3.6f, 12, bloodStain, baySeed ^ 0xD4A1u,
-                                  dirty);
-            } else {
-                const vec3 tankOrigin{
-                    (static_cast<float>(ox + 20) + 0.5f) * kCellSize,
-                    (static_cast<float>(oy + 11) + 0.5f) * kCellSize,
-                    3.4f * kCellSize};
-                (void)stain_splat(world, tankOrigin, vec3{0.0f, 0.2f, -0.6f},
-                                  3.6f, 10, grimeStain, baySeed ^ 0x57E4u,
-                                  dirty);
+            }
+            for (int z = wz0; z <= ceilZ; ++z) {
+                for (int d = -3; d <= 3; ++d) {
+                    auto side = [&](int wx, int wy, int axis, bool doorSide) {
+                        if (doorSide && d == 0 && (z == wz0 || z == wz0 + 1))
+                            return;
+                        const CellType mat = z == ceilZ
+                            ? sla_mats().concrete
+                            : (doorSide && d == 0 && z == wz0 + 2 && herm
+                                   ? sla_mats().door_hermetic
+                                   : (z == wz0 + 1 && (d == -2 || d == 2)
+                                          ? sla_mats().glass
+                                          : (role == kSlaRoleColdVault
+                                                 ? sla_mats().tin
+                                                 : sla_mats().dirty_concrete)));
+                        sla_stamp_thin_wall(g, sm, wx, wy, z, axis, mat);
+                    };
+                    side(sc.cx + 4, sc.cy + d, 0, sc.doorDirX > 0);
+                    side(sc.cx - 4, sc.cy + d, 0, sc.doorDirX < 0);
+                    side(sc.cx + d, sc.cy + 4, 1, false);
+                    side(sc.cx + d, sc.cy - 4, 1, false);
+                }
             }
         }
     }
+}
+
+void sla_stamp_suspended_acid_vats(MacroGrid& g, SubField<CellType>& sm,
+                                   const SlaPlan& plan) {
+    int vi = 0;
+    for (int tx : kSlaTroughX) {
+        for (int vy : kSlaVatY) {
+            const bool cracked = (vi == plan.crackedVatIdx);
+            for (int dv = -2; dv <= 2; ++dv) {
+                for (int du = -2; du <= 2; ++du) {
+                    const int x = tx + du;
+                    const int y = vy + dv;
+                    const bool edge = (du == -2 || du == 2 || dv == -2 || dv == 2);
+                    const bool corner = (du == -2 || du == 2) && (dv == -2 || dv == 2);
+                    if (edge) {
+                        put_cell(g, sm, x, y, 9, sla_mats().asphalt);
+                    } else {
+                        if (!(cracked && du == 0 && dv == 0)) {
+                            put_bits(g, sm, x, y, 9, 6, kSlaAllBits, sla_mats().glass);
+                            put_bits(g, sm, x, y, 9, 7, kSlaAllBits, sla_mats().plastic);
+                        }
+                    }
+                    for (int z = 10; z <= 12; ++z) {
+                        if (corner) {
+                            put_cell(g, sm, x, y, z, sla_mats().asphalt);
+                        } else if (du == -2 || du == 2) {
+                            sla_stamp_thin_wall(g, sm, x, y, z, 0,
+                                                z == 10 ? sla_mats().glass
+                                                        : sla_mats().plastic);
+                        } else if (dv == -2 || dv == 2) {
+                            sla_stamp_thin_wall(g, sm, x, y, z, 1,
+                                                z == 10 ? sla_mats().glass
+                                                        : sla_mats().plastic);
+                        }
+                    }
+                }
+            }
+            for (int s : {-2, 2}) {
+                for (int z = 13; z <= 21; ++z) {
+                    for (int wz = 0; wz < kSubDim; ++wz) {
+                        put_bits(g, sm, tx + s, vy + s, z, wz, kSlaHook2x2,
+                                 sla_mats().pipe_metal);
+                        put_bits(g, sm, tx + s, vy - s, z, wz, kSlaHook2x2,
+                                 sla_mats().pipe_metal);
+                    }
+                }
+            }
+            ++vi;
+        }
+    }
+}
+
+void sla_stamp_hooks_catwalks_and_chutes(MacroGrid& g, SubField<CellType>& sm,
+                                         const SlaPlan& plan) {
+    const int wz1 = kSlaTierWalkZ[1];
+
+    for (int mx : kSlaMonorailX) {
+        for (int y = 0; y < kSlaDim; ++y) {
+            put_bits(g, sm, mx, y, 7, 6, kSlaRailY, sla_mats().pipe_metal);
+            put_bits(g, sm, mx, y, 7, 7, kSlaRailY, sla_mats().rust);
+            put_bits(g, sm, mx, y, 17, 6, kSlaRailY, sla_mats().pipe_metal);
+            put_bits(g, sm, mx, y, 17, 7, kSlaRailY, sla_mats().rust);
+            if ((y & 7) == 4) {
+                for (int wz = 0; wz < 6; ++wz)
+                    put_bits(g, sm, mx, y, 7, wz, kSlaThinHook, sla_mats().rust);
+                for (int wz = 2; wz < kSubDim; ++wz)
+                    put_bits(g, sm, mx, y, 6, wz, kSlaCarcass, sla_mats().flesh);
+                for (int wz = 4; wz < kSubDim; ++wz)
+                    put_bits(g, sm, mx, y, 5, wz, kSlaCarcass, sla_mats().flesh);
+
+                if ((y & 15) == 4) {
+                    for (int wz = 0; wz < 6; ++wz)
+                        put_bits(g, sm, mx, y, 17, wz, kSlaThinHook,
+                                 sla_mats().rust);
+                    for (int wz = 2; wz < kSubDim; ++wz)
+                        put_bits(g, sm, mx, y, 16, wz, kSlaCarcass,
+                                 sla_mats().flesh);
+                }
+            }
+        }
+    }
+
+    for (int nx : kSlaNaveCenterX) {
+        for (int y = 0; y < kSlaDim; ++y) {
+            sla_stamp_catwalk(g, sm, nx - 1, y, wz1, (y & 3) == 0);
+            sla_stamp_catwalk(g, sm, nx, y, wz1, true);
+            sla_stamp_catwalk(g, sm, nx + 1, y, wz1, (y & 3) == 0);
+            if ((y & 7) != 0) {
+                sla_stamp_rail(g, sm, nx - 1, y, wz1, kSlaEdgeX0, kSlaPostsX0);
+                sla_stamp_rail(g, sm, nx + 1, y, wz1, kSlaEdgeX7, kSlaPostsX7);
+            }
+            if ((y & 15) == 8) {
+                sla_stamp_pendant(g, sm, nx, y, 8, 11);
+                sla_stamp_pendant(g, sm, nx, y, 19, 23);
+            }
+            const bool fragileHigh = ((y & 7) == 3 || (y & 7) == 4);
+            if (fragileHigh) {
+                sla_stamp_fragile_wood_deck(g, sm, nx, y, kSlaHighWalkZ);
+            } else {
+                sla_stamp_catwalk(g, sm, nx, y, kSlaHighWalkZ, (y & 3) == 0);
+            }
+            sla_stamp_rail(g, sm, nx, y, kSlaHighWalkZ,
+                           kSlaEdgeX0 | kSlaEdgeX7,
+                           kSlaPostsX0 | kSlaPostsX7);
+        }
+    }
+
+    for (int ay : kSlaLiftY) {
+        for (int x = 0; x < kSlaDim; ++x) {
+            int sx = 0;
+            if (sla_min_dist(x, kSlaSpineX, sx) <= kSlaLiftHalf) continue;
+            const bool overTrough =
+                (std::abs(wrap_delta(36, x, kSlaDim)) <= 2 ||
+                 std::abs(wrap_delta(60, x, kSlaDim)) <= 2 ||
+                 std::abs(wrap_delta(100, x, kSlaDim)) <= 2 ||
+                 std::abs(wrap_delta(124, x, kSlaDim)) <= 2);
+            if (overTrough) {
+                sla_stamp_fragile_wood_deck(g, sm, x, ay - 3, wz1);
+                sla_stamp_fragile_wood_deck(g, sm, x, ay + 3, wz1);
+            } else {
+                sla_stamp_catwalk(g, sm, x, ay, wz1, true);
+                sla_stamp_catwalk(g, sm, x, ay + 1, wz1, (x & 3) == 0);
+                sla_stamp_rail(g, sm, x, ay, wz1, kSlaEdgeY0, kSlaPostsY0);
+                sla_stamp_rail(g, sm, x, ay + 1, wz1, kSlaEdgeY7, kSlaPostsY7);
+            }
+            const int hiY = wrap_macro(ay - 6);
+            sla_stamp_catwalk(g, sm, x, hiY, kSlaHighWalkZ, (x & 3) == 0);
+            sla_stamp_rail(g, sm, x, hiY, kSlaHighWalkZ,
+                           kSlaEdgeY0 | kSlaEdgeY7,
+                           kSlaPostsY0 | kSlaPostsY7);
+        }
+    }
+
+    for (int y = 0; y < kSlaDim; y += 16) {
+        if (y == 16 || y == 80) continue;
+        for (int nx : kSlaNaveCenterX) {
+            for (int dx = -16; dx <= 16; ++dx) {
+                if (std::abs(dx) <= 1) continue;
+                sla_stamp_fragile_wood_deck(g, sm, nx + dx, y, wz1);
+            }
+        }
+    }
+
+    for (int ci = 0; ci < 4; ++ci) {
+        const int cx = kSlaChutePos[ci][0];
+        const int cy = kSlaChutePos[ci][1];
+        const int dir = plan.chuteSlideDir[ci];
+        for (int sy : {-2, 2}) {
+            for (int sx : {-2, 2}) {
+                for (int z = 3; z <= 19; ++z) {
+                    put_cell(g, sm, cx + sx, cy + sy, z,
+                             (z & 3) == 0 ? sla_mats().rust
+                                          : sla_mats().pipe_metal);
+                }
+            }
+        }
+        for (int d = -1; d <= 1; ++d) {
+            sla_stamp_catwalk(g, sm, cx + d, cy - 2, wz1, true);
+            sla_stamp_catwalk(g, sm, cx + d, cy + 2, wz1, true);
+            sla_stamp_catwalk(g, sm, cx + d, cy - 2, kSlaHighWalkZ, true);
+            sla_stamp_catwalk(g, sm, cx + d, cy + 2, kSlaHighWalkZ, true);
+        }
+        for (int k = 0; k < 6; ++k) {
+            const int rx = cx + (3 + k) * dir;
+            const int ry = cy + k * dir;
+            const int rz = 11 - k;
+            put_bits(g, sm, rx, ry, rz, 6, kSlaDiagMain, sla_mats().rust);
+            put_bits(g, sm, rx, ry, rz, 7, kSlaDiagMain, sla_mats().tin);
+            for (int wz = 0; wz < kSubDim; ++wz) {
+                const int s = (k * kSubDim + wz) & 7;
+                const std::uint64_t brace =
+                    std::uint64_t{3} << (s * kSubDim + (s < 7 ? s : 6));
+                put_bits(g, sm, cx + (3 + k) * dir, cy - 2, 15 + k, wz, brace,
+                         sla_mats().pipe_metal);
+            }
+        }
+    }
+}
+
+void sla_stamp_stairs(MacroGrid& g, SubField<CellType>& sm) {
+    for (int ay : kSlaLiftY) {
+        for (int ax : kSlaSpineX) {
+            const int x0 = ax - 2;
+            const int y0 = ay + 6;
+            for (int f = 0; f < 4; ++f) {
+                const int baseSub = kSlaTierWalkZ[0] * kSubDim + 18 * f;
+                const bool goPosY = (f & 1) == 0;
+                const int landY = goPosY ? y0 : (y0 + 6);
+                if (f > 0) {
+                    const int platTop = baseSub - 1;
+                    for (int dx = 0; dx < 4; ++dx) {
+                        for (int dy = 0; dy < 2; ++dy) {
+                            for (int th = platTop - 1; th <= platTop; ++th) {
+                                put_bits(g, sm, x0 + dx, landY + dy,
+                                         wrap_macro(th >> 3), th & 7,
+                                         kSlaAllBits,
+                                         th == platTop ? sla_mats().tread
+                                                       : sla_mats().dirty_concrete);
+                            }
+                        }
+                    }
+                }
+                const int laneX = goPosY ? x0 : (x0 + 2);
+                for (int t = 0; t < 32; ++t) {
+                    const int topH = baseSub + kSlaStepH[t];
+                    const int cs = t >> 3;
+                    const int inC = t & 7;
+                    const int fy = goPosY ? (y0 + 2 + cs) : (y0 + 5 - cs);
+                    const int sy = goPosY ? inC : (7 - inC);
+                    std::uint64_t rowMask = std::uint64_t{0xFF} << (sy * kSubDim);
+                    for (int col = 0; col < 2; ++col) {
+                        for (int th = topH - 1; th <= topH; ++th) {
+                            put_bits(g, sm, laneX + col, fy, wrap_macro(th >> 3),
+                                     th & 7, rowMask,
+                                     th == topH ? sla_mats().tread
+                                                : sla_mats().rust);
+                        }
+                    }
+                }
+            }
+            for (int dx = 0; dx < 4; ++dx) {
+                for (int dy = 0; dy < 2; ++dy) {
+                    put_bits(g, sm, x0 + dx, y0 + dy, kSlaTierWalkZ[1] - 1, 6,
+                             kSlaAllBits, sla_mats().rust);
+                    put_bits(g, sm, x0 + dx, y0 + dy, kSlaTierWalkZ[1] - 1, 7,
+                             kSlaAllBits, sla_mats().tread);
+                }
+            }
+
+            const int ux0 = ax - 2;
+            const int uy0 = ay - 13;
+            for (int f = 0; f < 3; ++f) {
+                const int baseSub = kSlaTierWalkZ[1] * kSubDim + 16 * f;
+                const bool goPosY = (f & 1) == 0;
+                const int landY = goPosY ? uy0 : (uy0 + 6);
+                if (f > 0) {
+                    const int platTop = baseSub - 1;
+                    for (int dx = 0; dx < 4; ++dx) {
+                        for (int dy = 0; dy < 2; ++dy) {
+                            for (int th = platTop - 1; th <= platTop; ++th) {
+                                put_bits(g, sm, ux0 + dx, landY + dy,
+                                         wrap_macro(th >> 3), th & 7,
+                                         kSlaAllBits,
+                                         th == platTop ? sla_mats().tread
+                                                       : sla_mats().rust);
+                            }
+                        }
+                    }
+                }
+                const int laneX = goPosY ? ux0 : (ux0 + 2);
+                for (int t = 0; t < 32; ++t) {
+                    const int topH = baseSub + (kSlaStepH[t] * 16) / 18;
+                    if (topH >= kSlaHighWalkZ * kSubDim) continue;
+                    const int cs = t >> 3;
+                    const int inC = t & 7;
+                    const int fy = goPosY ? (uy0 + 2 + cs) : (uy0 + 5 - cs);
+                    const int sy = goPosY ? inC : (7 - inC);
+                    std::uint64_t rowMask = std::uint64_t{0xFF} << (sy * kSubDim);
+                    for (int col = 0; col < 2; ++col) {
+                        for (int th = topH - 1; th <= topH; ++th) {
+                            put_bits(g, sm, laneX + col, fy, wrap_macro(th >> 3),
+                                     th & 7, rowMask,
+                                     th == topH ? sla_mats().tread
+                                                : sla_mats().rust);
+                        }
+                    }
+                }
+            }
+            for (int dx = 0; dx < 4; ++dx) {
+                for (int dy = 0; dy < 2; ++dy) {
+                    put_bits(g, sm, ux0 + dx, uy0 + 6 + dy, kSlaHighWalkZ - 1, 6,
+                             kSlaAllBits, sla_mats().rust);
+                    put_bits(g, sm, ux0 + dx, uy0 + 6 + dy, kSlaHighWalkZ - 1, 7,
+                             kSlaAllBits, sla_mats().tread);
+                }
+            }
+        }
+    }
+}
+
+void sla_stamp_s1_secrets(MacroGrid& g, SubField<CellType>& sm,
+                          const SlaPlan& plan) {
+    for (int si = 0; si < 2; ++si) {
+        const SlaSecretChamber& ss = kSlaS1Candidates[plan.s1Pick[si]];
+        const int frontX = ss.cx + ss.openDirX * 5;
+        const std::uint64_t faceBits = ss.openDirX > 0 ? kSlaEdgeX7 : kSlaEdgeX0;
+        for (int dy = -1; dy <= 1; ++dy) {
+            for (int z = 3; z <= 5; ++z) {
+                for (int wz = 0; wz < kSubDim; ++wz) {
+                    const CellType mat = (z == 5 && dy == 0 && wz >= 5)
+                        ? sla_mats().glass
+                        : sla_mats().plaster;
+                    put_bits(g, sm, frontX, ss.cy + dy, z, wz, faceBits, mat);
+                }
+            }
+        }
+    }
+}
+
+void sla_fill_liquid_layers(World& world, int x, int y, int z, int szLo,
+                            int szHi, CellType mat) {
+    const SubMask& m =
+        world.grid().mask(wrap_macro(x), wrap_macro(y), wrap_macro(z));
+    for (int sz = szLo; sz <= szHi; ++sz)
+        for (int i = 0; i < 64; ++i)
+            if (((m.words[sz] >> i) & 1ull) == 0ull)
+                put_atom(world, x, y, z, i & 7, i >> 3, sz, mat);
 }
 
 void sla_fill_declared(std::uint8_t role, std::int16_t (&decl)[kVerbCount]) {
@@ -1120,38 +823,24 @@ void sla_fill_declared(std::uint8_t role, std::int16_t (&decl)[kVerbCount]) {
         case kSlaRoleVetAirlock:
             decl[kVerbShelter] = 18;
             decl[kVerbStore] = 16;
-            decl[kVerbDrink] = 14;
-            decl[kVerbSocial] = 10;
+            decl[kVerbDrink] = 12;
             break;
         case kSlaRoleColdVault:
             decl[kVerbShelter] = 20;
             decl[kVerbStore] = 22;
-            break;
-        case kSlaRoleButcherRoom:
-            decl[kVerbStore] = 18;
-            decl[kVerbDrink] = 12;
-            break;
-        case kSlaRoleWashDecontam:
-            decl[kVerbDrink] = 18;
-            decl[kVerbToilet] = 20;
             break;
         case kSlaRoleVetLab:
             decl[kVerbShelter] = 18;
             decl[kVerbStore] = 18;
             decl[kVerbSocial] = 10;
             break;
-        case kSlaRoleShiftCanteen:
-            decl[kVerbEat] = 18;
-            decl[kVerbDrink] = 14;
-            decl[kVerbSocial] = 12;
-            break;
         case kSlaRoleGuardPost:
-            decl[kVerbShelter] = 22;
-            decl[kVerbSleep] = 18;
+            decl[kVerbShelter] = 20;
             decl[kVerbStore] = 16;
             break;
         default:
-            decl[kVerbStore] = 10;
+            decl[kVerbStore] = 18;
+            decl[kVerbDrink] = 12;
             break;
     }
 }
@@ -1172,10 +861,49 @@ void slaughterhouse_declare_rules(World& world, int, const FloorSpec&,
 
 void slaughterhouse_apply_rules(World& world, int number, const FloorSpec&,
                                 std::uint32_t seed) {
-    SlaPlan plan;
-    sla_build_plan(plan, seed, number);
-    sla_pour_fluids(world, plan);
-    sla_paint_stains(world, plan);
+    const SlaPlan plan = sla_build_plan(seed, number);
+    const CellType cBlood = sla_mats().blood;
+    const CellType cAcid = sla_mats().acid;
+
+    for (int tx : kSlaTroughX) {
+        for (int y = 0; y < kSlaDim; ++y) {
+            const int hi = sla_is_trough_grate(tx, y) ? 6 : 7;
+            sla_fill_liquid_layers(world, tx, y, 2, 5, hi, cBlood);
+        }
+    }
+
+    int vi = 0;
+    for (int tx : kSlaTroughX) {
+        for (int vy : kSlaVatY) {
+            for (int z = 10; z <= 11; ++z) {
+                for (int dv = -1; dv <= 1; ++dv) {
+                    for (int du = -1; du <= 1; ++du) {
+                        sla_fill_liquid_layers(world, tx + du, vy + dv, z, 0, 7,
+                                               cAcid);
+                    }
+                }
+            }
+            if (vi == plan.crackedVatIdx) {
+                sla_fill_liquid_layers(world, tx + 2, vy, 3, 0, 1, cAcid);
+            }
+            ++vi;
+        }
+    }
+
+    std::vector<std::uint32_t> dirty;
+    dirty.reserve(64);
+    for (int tx : kSlaTroughX) {
+        for (int y = 8; y < kSlaDim; y += 16) {
+            const vec3 origin{
+                (static_cast<float>(tx + 1) + 0.5f) * kCellSize,
+                (static_cast<float>(y) + 0.5f) * kCellSize,
+                3.1f * kCellSize};
+            (void)stain_splat(world, origin, vec3{0.2f, 0.0f, -0.7f}, 4.2f, 14,
+                              kStainBlood,
+                              spatial_hash(tx, y, 3, plan.salt ^ 0xB100Du),
+                              dirty);
+        }
+    }
 }
 
 void generate_slaughterhouse_floor(World& world, int number, const FloorSpec&,
@@ -1191,105 +919,47 @@ void generate_slaughterhouse_floor(World& world, int number, const FloorSpec&,
         for (int y = 0; y < kSlaDim; ++y)
             for (int x = 0; x < kSlaDim; ++x) g.clear_cell(x, y, z);
 
-    SlaPlan plan;
-    sla_build_plan(plan, seed, number);
-
+    const SlaPlan plan = sla_build_plan(seed, number);
     sm.reserve_pages(240000);
-    sla_stamp_base_strata(g, sm, plan);
-    sla_stamp_abattoir_vault(g, sm);
-
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        const int cy = lattice_coord(ny);
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
-            if (sla_is_lift_tower(nx, ny)) {
-                sla_stamp_lift_airlock(g, sm, cx, cy);
-            } else {
-                sla_stamp_process_tower(g, sm, cx, cy, kSlaTowerHalf, true,
-                                        true, true, true,
-                                        plan.towerRole[ny][nx]);
-            }
-        }
-    }
-
-    sla_stamp_arteries(g, sm);
-
-    for (int by = 0; by < kLatticeDim; ++by) {
-        const int oy = lattice_coord(by);
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            const int ox = lattice_coord(bx);
-            const SlaBayPlan& bp = plan.bays[by][bx];
-            if (bp.isButcherHall) {
-                sla_stamp_butcher_hall_bay(g, sm, ox, oy, bp.variant);
-            } else {
-                sla_stamp_sterilization_bay(g, sm, ox, oy, bp.variant);
-                sla_stamp_process_tower(g, sm, ox + 22, oy + 22, 3, false,
-                                        false, false, true, bp.annexRole);
-            }
-        }
-    }
+    sla_stamp_solid_shell(g, sm, plan);
+    sla_stamp_lift_airlocks(g, sm);
+    sla_stamp_side_chambers(g, sm);
+    sla_stamp_suspended_acid_vats(g, sm, plan);
+    sla_stamp_hooks_catwalks_and_chutes(g, sm, plan);
+    sla_stamp_stairs(g, sm);
+    sla_stamp_s1_secrets(g, sm, plan);
 }
 
-std::uint32_t slaughterhouse_doorways(int number, std::uint32_t seed,
+std::uint32_t slaughterhouse_doorways(int, std::uint32_t,
                                       std::vector<Doorway>& out) {
-    SlaPlan plan;
-    sla_build_plan(plan, seed, number);
-
     const SubMask leafX = sla_wall_section(0);
     const SubMask leafY = sla_wall_section(1);
     std::uint32_t n = 0u;
 
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        const int cy = lattice_coord(ny);
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
-            const int hw = sla_tower_half(nx, ny);
+    for (int ay : kSlaLiftY) {
+        for (int ax : kSlaSpineX) {
             for (int t = 0; t < kSlaTierCount; ++t) {
                 const std::uint8_t cz =
                     static_cast<std::uint8_t>(kSlaTierWalkZ[t]);
-                out.push_back(
-                    Doorway{sla_w8(cx + hw), sla_w8(cy), cz, 2u, 0u, leafX});
-                out.push_back(
-                    Doorway{sla_w8(cx - hw), sla_w8(cy), cz, 2u, 0u, leafX});
-                out.push_back(
-                    Doorway{sla_w8(cx), sla_w8(cy + hw), cz, 2u, 1u, leafY});
-                out.push_back(
-                    Doorway{sla_w8(cx), sla_w8(cy - hw), cz, 2u, 1u, leafY});
+                out.push_back(Doorway{sla_w8(ax + kSlaLiftHalf), sla_w8(ay), cz,
+                                      2u, 0u, leafX});
+                out.push_back(Doorway{sla_w8(ax - kSlaLiftHalf), sla_w8(ay), cz,
+                                      2u, 0u, leafX});
+                out.push_back(Doorway{sla_w8(ax), sla_w8(ay + kSlaLiftHalf), cz,
+                                      2u, 1u, leafY});
+                out.push_back(Doorway{sla_w8(ax), sla_w8(ay - kSlaLiftHalf), cz,
+                                      2u, 1u, leafY});
                 n += 4u;
             }
         }
     }
 
-    for (int by = 0; by < kLatticeDim; ++by) {
-        const int oy = lattice_coord(by);
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            const int ox = lattice_coord(bx);
-            if (plan.bays[by][bx].isButcherHall) {
-                const std::uint8_t cz =
-                    static_cast<std::uint8_t>(kSlaTierWalkZ[0]);
-                out.push_back(
-                    Doorway{sla_w8(ox + 12), sla_w8(oy + 10), cz, 2u, 0u,
-                            leafX});
-                out.push_back(
-                    Doorway{sla_w8(ox + 20), sla_w8(oy + 10), cz, 2u, 0u,
-                            leafX});
-                out.push_back(
-                    Doorway{sla_w8(ox + 12), sla_w8(oy + 22), cz, 2u, 0u,
-                            leafX});
-                out.push_back(
-                    Doorway{sla_w8(ox + 20), sla_w8(oy + 22), cz, 2u, 0u,
-                            leafX});
-                n += 4u;
-            } else {
-                for (int t = 0; t < kSlaTierCount; ++t) {
-                    const std::uint8_t cz =
-                        static_cast<std::uint8_t>(kSlaTierWalkZ[t]);
-                    out.push_back(
-                        Doorway{sla_w8(ox + 22), sla_w8(oy + 19), cz, 2u, 1u,
-                                leafY});
-                    ++n;
-                }
-            }
+    for (const SlaSideChamber& sc : kSlaChambers) {
+        for (int t = 0; t < kSlaTierCount; ++t) {
+            const std::uint8_t cz = static_cast<std::uint8_t>(kSlaTierWalkZ[t]);
+            out.push_back(Doorway{sla_w8(sc.cx + sc.doorDirX * 4),
+                                  sla_w8(sc.cy), cz, 2u, 0u, leafX});
+            ++n;
         }
     }
     return n;
@@ -1297,87 +967,46 @@ std::uint32_t slaughterhouse_doorways(int number, std::uint32_t seed,
 
 std::uint32_t slaughterhouse_rooms(int number, std::uint32_t seed,
                                    FloorRooms& out, const FloorSpec* spec) {
-    SlaPlan plan;
-    sla_build_plan(plan, seed, number);
-
     std::int16_t decl[kVerbCount] = {};
     std::uint32_t n = 0u;
 
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        const int cy = lattice_coord(ny);
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
-            const bool lift = sla_is_lift_tower(nx, ny);
+    for (int ay : kSlaLiftY) {
+        for (int ax : kSlaSpineX) {
             for (int t = 0; t < kSlaTierCount; ++t) {
-                const std::uint8_t role = plan.towerRole[ny][nx][t];
-                sla_fill_declared(role, decl);
-                const std::uint16_t tag =
-                    sla_role_hermetic(role) ? kRoomTagHermetic : 0u;
+                sla_fill_declared(kSlaRoleVetAirlock, decl);
+                const std::uint16_t tag = kRoomTagHermetic;
                 const std::uint16_t owner =
                     floor_room_owner(spec, seed, number, n, tag);
                 const std::uint8_t z0 =
                     static_cast<std::uint8_t>(kSlaTierWalkZ[t]);
-                if (lift) {
-                    const RoomBox ring[4] = {
-                        RoomBox{sla_w8(cx - 4), sla_w8(cy - 4), z0, 9u, 3u,
-                                kSlaRoomH},
-                        RoomBox{sla_w8(cx - 4), sla_w8(cy + 2), z0, 9u, 3u,
-                                kSlaRoomH},
-                        RoomBox{sla_w8(cx - 4), sla_w8(cy - 1), z0, 3u, 3u,
-                                kSlaRoomH},
-                        RoomBox{sla_w8(cx + 2), sla_w8(cy - 1), z0, 3u, 3u,
-                                kSlaRoomH},
-                    };
-                    if (room_declare(out, ring, 4, tag, owner, decl) != kNoRoom)
-                        ++n;
-                } else {
-                    const RoomBox box{sla_w8(cx - 3), sla_w8(cy - 3), z0, 7u,
-                                      7u, kSlaRoomH};
-                    if (room_declare(out, &box, 1, tag, owner, decl) != kNoRoom)
-                        ++n;
-                }
+                const RoomBox ring[4] = {
+                    RoomBox{sla_w8(ax - 4), sla_w8(ay - 4), z0, 9u, 3u,
+                            kSlaRoomH},
+                    RoomBox{sla_w8(ax - 4), sla_w8(ay + 2), z0, 9u, 3u,
+                            kSlaRoomH},
+                    RoomBox{sla_w8(ax - 4), sla_w8(ay - 1), z0, 3u, 3u,
+                            kSlaRoomH},
+                    RoomBox{sla_w8(ax + 2), sla_w8(ay - 1), z0, 3u, 3u,
+                            kSlaRoomH},
+                };
+                if (room_declare(out, ring, 4, tag, owner, decl) != kNoRoom)
+                    ++n;
             }
         }
     }
 
-    for (int by = 0; by < kLatticeDim; ++by) {
-        const int oy = lattice_coord(by);
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            const int ox = lattice_coord(bx);
-            const SlaBayPlan& bp = plan.bays[by][bx];
-            if (bp.isButcherHall) {
-                static constexpr int kChamberCenters[4][2] = {
-                    {10, 10}, {22, 10}, {10, 22}, {22, 22},
-                };
-                for (int bi = 0; bi < 4; ++bi) {
-                    sla_fill_declared(kSlaRoleColdVault, decl);
-                    const std::uint16_t tag = kRoomTagHermetic;
-                    const std::uint16_t owner =
-                        floor_room_owner(spec, seed, number, n, tag);
-                    const RoomBox box{
-                        sla_w8(ox + kChamberCenters[bi][0] - 1),
-                        sla_w8(oy + kChamberCenters[bi][1] - 1),
-                        static_cast<std::uint8_t>(kSlaTierWalkZ[0]), 3u, 3u,
-                        kSlaRoomH};
-                    if (room_declare(out, &box, 1, tag, owner, decl) != kNoRoom)
-                        ++n;
-                }
-            } else {
-                for (int t = 0; t < kSlaTierCount; ++t) {
-                    const std::uint8_t role = bp.annexRole[t];
-                    sla_fill_declared(role, decl);
-                    const std::uint16_t tag =
-                        sla_role_hermetic(role) ? kRoomTagHermetic : 0u;
-                    const std::uint16_t owner =
-                        floor_room_owner(spec, seed, number, n, tag);
-                    const std::uint8_t z0 =
-                        static_cast<std::uint8_t>(kSlaTierWalkZ[t]);
-                    const RoomBox box{sla_w8(ox + 20), sla_w8(oy + 20), z0, 5u,
-                                      5u, kSlaRoomH};
-                    if (room_declare(out, &box, 1, tag, owner, decl) != kNoRoom)
-                        ++n;
-                }
-            }
+    for (const SlaSideChamber& sc : kSlaChambers) {
+        for (int t = 0; t < kSlaTierCount; ++t) {
+            const std::uint8_t role = t == 0 ? sc.roleLow : sc.roleHigh;
+            sla_fill_declared(role, decl);
+            const std::uint16_t tag =
+                sla_role_hermetic(role) ? kRoomTagHermetic : 0u;
+            const std::uint16_t owner =
+                floor_room_owner(spec, seed, number, n, tag);
+            const std::uint8_t z0 = static_cast<std::uint8_t>(kSlaTierWalkZ[t]);
+            const RoomBox box{sla_w8(sc.cx - 3), sla_w8(sc.cy - 3), z0, 7u, 7u,
+                              kSlaRoomH};
+            if (room_declare(out, &box, 1, tag, owner, decl) != kNoRoom) ++n;
         }
     }
     return n;

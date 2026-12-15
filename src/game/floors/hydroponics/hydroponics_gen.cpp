@@ -1,9 +1,15 @@
 #include "game/floors/hydroponics/hydroponics.h"
 
+#include <array>
+#include <cstdint>
+#include <vector>
+
 #include "core/rng.h"
 #include "core/wrap.h"
 #include "world/destruct.h"
-#include "world/lattice.h"
+#include "world/gravity.h"
+#include "world/macro_grid.h"
+#include "world/material_props.h"
 #include "world/materials.h"
 #include "world/matter_stamp.h"
 #include "world/stain.h"
@@ -11,1045 +17,326 @@
 #include "world/types.h"
 #include "world/world.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <vector>
-
 namespace giga::game {
 
 namespace {
 
+inline constexpr int kHpDim = kMacroDim;
+inline constexpr int kHpCatwalkZ = 11;
+inline constexpr int kHpDomeCrownZ = 20;
+inline constexpr int kHpRoofCapZ = 22;
+
+inline constexpr std::uint64_t kHpAllBits = ~std::uint64_t{0};
+
+inline constexpr std::uint64_t hp_rect_mask(int x0, int x1, int y0, int y1) {
+    std::uint64_t m = 0ull;
+    for (int y = y0; y <= y1; ++y)
+        for (int x = x0; x <= x1; ++x)
+            m |= std::uint64_t{1} << (y * kSubDim + x);
+    return m;
+}
+
+inline constexpr std::uint64_t kHpPost4x4 = hp_rect_mask(2, 5, 2, 5);
+inline constexpr std::uint64_t kHpGlassX = hp_rect_mask(3, 4, 0, 7);
+inline constexpr std::uint64_t kHpGlassY = hp_rect_mask(0, 7, 3, 4);
+inline constexpr std::uint64_t kHpRailW = hp_rect_mask(0, 0, 0, 7);
+inline constexpr std::uint64_t kHpRailE = hp_rect_mask(7, 7, 0, 7);
+inline constexpr std::uint64_t kHpRailS = hp_rect_mask(0, 7, 0, 0);
+inline constexpr std::uint64_t kHpRailN = hp_rect_mask(0, 7, 7, 7);
+inline constexpr std::uint64_t kHpVentMask =
+    hp_rect_mask(0, 1, 1, 2) | hp_rect_mask(0, 1, 5, 6);
+
+inline constexpr std::uint8_t kHpStepH[32] = {
+    0,  0,  1,  1,  2,  2,  3,  3,  4,  4,  5,  5,  6,  6,  7,  7,
+    8,  8,  9,  9,  10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15,
+};
+
 struct HpMats {
-    CellType ceramic_tile;
     CellType concrete;
     CellType dirty_concrete;
-    CellType door_hermetic;
-    CellType factory_wall;
-    CellType glass;
-    CellType lino;
-    CellType neon_tube;
     CellType painted_concrete;
-    CellType parquet;
+    CellType ceramic_tile;
+    CellType white_ceramic_tile;
+    CellType terrazzo;
+    CellType tread;
+    CellType soil;
+    CellType glass;
     CellType pipe_metal;
+    CellType plastic;
+    CellType asphalt;
     CellType plaster;
     CellType rust;
-    CellType soil;
-    CellType terrazzo;
     CellType tin;
-    CellType tread;
+    CellType rubble;
     CellType water;
-    CellType white_ceramic_tile;
+    CellType acid;
+    CellType toxic_gas;
 };
 
 const HpMats& hp_mats() {
     static const HpMats m{
-        material_row("ceramic_tile"),
         material_row("concrete"),
         material_row("dirty_concrete"),
-        material_row("door_hermetic"),
-        material_row("factory_wall"),
-        material_row("glass"),
-        material_row("lino"),
-        material_row("neon_tube"),
         material_row("painted_concrete"),
-        material_row("parquet"),
+        material_row("ceramic_tile"),
+        material_row("white_ceramic_tile"),
+        material_row("terrazzo"),
+        material_row("tread"),
+        material_row("soil"),
+        material_row("glass"),
         material_row("pipe_metal"),
+        material_row("plastic"),
+        material_row("asphalt"),
         material_row("plaster"),
         material_row("rust"),
-        material_row("soil"),
-        material_row("terrazzo"),
         material_row("tin"),
-        material_row("tread"),
+        material_row("rubble"),
         material_row("water"),
-        material_row("white_ceramic_tile")};
+        material_row("acid"),
+        material_row("toxic_gas"),
+    };
     return m;
 }
 
-inline constexpr int kHpDim = kMacroDim;
-inline constexpr int kHpTierCount = 2;
-inline constexpr int kHpTierWalkZ[kHpTierCount] = {3, 11};
-inline constexpr int kHpRoomH = 3;
-inline constexpr int kHpRoofZ = 24;
-inline constexpr int kHpTowerHalf = 4;
-inline constexpr int kHpTowerIn = 3;
-
-inline constexpr std::uint64_t kHpAllBits = ~std::uint64_t{0};
-inline constexpr std::uint64_t kHpGrateBars = 0x5555555555555555ull;
-inline constexpr std::uint64_t kHpWallY34 = 0x000000FFFF000000ull;
-inline constexpr std::uint64_t kHpWallX34 = 0x1818181818181818ull;
-inline constexpr std::uint64_t kHpEdgeY0 = 0x00000000000000FFull;
-inline constexpr std::uint64_t kHpEdgeY7 = 0xFF00000000000000ull;
-inline constexpr std::uint64_t kHpEdgeX0 = 0x0101010101010101ull;
-inline constexpr std::uint64_t kHpEdgeX7 = 0x8080808080808080ull;
-inline constexpr std::uint64_t kHpMidY34 = 0x000000FFFF000000ull;
-inline constexpr std::uint64_t kHpFixture4x4 = 0x00003C3C3C3C0000ull;
-inline constexpr std::uint64_t kHpConduit2x2 = 0x0000001818000000ull;
-inline constexpr std::uint64_t kHpPostsY0 = 0x0000000000000099ull;
-inline constexpr std::uint64_t kHpPostsY7 = 0x9900000000000000ull;
-inline constexpr std::uint64_t kHpPostsX0 = 0x0100000101000001ull;
-inline constexpr std::uint64_t kHpPostsX7 = 0x8000008080000080ull;
-inline constexpr std::uint64_t kHpRimBits =
-    kHpEdgeY0 | kHpEdgeY7 | kHpEdgeX0 | kHpEdgeX7;
-inline constexpr std::uint64_t kHpCoreBits = ~kHpRimBits;
-
-inline constexpr int kHpStepH[32] = {
-    0, 0, 1, 1, 2, 2, 3, 3,
-    3, 3, 3, 3, 4, 5, 6, 7,
-    8, 8, 9, 9, 10, 10, 11, 11,
-    11, 11, 11, 11, 12, 13, 14, 15,
+struct HpRect {
+    int x0, y0, x1, y1;
 };
 
-inline std::uint8_t hp_w8(int c) {
-    return static_cast<std::uint8_t>(wrap_macro(c));
+inline bool hp_in_rect(int x, int y, const HpRect& r) {
+    return x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
 }
 
-inline SubMask hp_wall_section(int axis) {
-    SubMask m;
-    const std::uint64_t pat = axis == 0 ? kHpWallX34 : kHpWallY34;
-    for (std::size_t wz = 0u; wz < kSubMaskWords; ++wz) m.words[wz] = pat;
-    return m;
-}
-
-inline bool hp_is_lift_tower(int nx, int ny) {
-    return ((nx & 1) == 0) && ((ny & 1) == 0);
-}
-
-enum : std::uint8_t {
-    kHpRoleBioAirlock = 0,
-    kHpRolePhytoLab = 1,
-    kHpRolePumpStation = 2,
-    kHpRoleSanitaryBlock = 3,
-    kHpRoleAgroDispatch = 4,
-    kHpRoleBioCanteen = 5,
-    kHpRoleAgronomistBunk = 6,
+struct HpDome {
+    HpRect outer;
+    HpRect sump;
+    int midX;
+    int midY;
 };
 
-struct HpBayPlan {
-    bool isPhytotron = false;
-    std::uint8_t annexRole[kHpTierCount] = {};
+inline constexpr HpDome kHpDomes[3] = {
+    {{22, 22, 64, 64}, {38, 26, 46, 30}, 43, 43},
+    {{86, 4, 124, 42}, {100, 10, 108, 14}, 105, 23},
+    {{86, 86, 124, 124}, {100, 92, 108, 96}, 105, 105},
 };
 
-struct HpPlan {
-    std::uint32_t salt = 0u;
-    std::uint8_t towerRole[kLatticeDim][kLatticeDim][kHpTierCount] = {};
-    HpBayPlan bays[kLatticeDim][kLatticeDim];
+inline constexpr HpRect kHpSecretS1Cands[3] = {
+    {54, 96, 62, 104},
+    {6, 54, 14, 62},
+    {96, 56, 104, 64},
 };
 
-void hp_build_plan(HpPlan& p, std::uint32_t seed, int number) {
-    p.salt = hash_u32(seed ^ (static_cast<std::uint32_t>(number) * 0x9E3779B9u) ^
-                      0x91B10F09u);
-    if (p.salt == 0u) p.salt = 0x91B10F09u;
+inline HpRect hp_pick_s1(int number, std::uint32_t seed) {
+    const std::uint32_t ix =
+        hash3(static_cast<std::uint32_t>(number), seed, 0x9951u) % 3u;
+    return kHpSecretS1Cands[ix];
+}
 
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const bool lift = hp_is_lift_tower(nx, ny);
-            for (int t = 0; t < kHpTierCount; ++t) {
-                if (lift) {
-                    p.towerRole[ny][nx][t] = kHpRoleBioAirlock;
-                    continue;
-                }
-                const std::uint32_t h = hash_u32(
-                    p.salt ^
-                    static_cast<std::uint32_t>((ny * 31 + nx * 13 + t * 47) *
-                                               2654435761u));
-                const int slot = (nx + ny + static_cast<int>(h & 3u)) % 3;
-                if (t == 0) {
-                    p.towerRole[ny][nx][t] = slot == 0
-                        ? kHpRolePhytoLab
-                        : (slot == 1 ? kHpRolePumpStation
-                                     : kHpRoleSanitaryBlock);
-                } else {
-                    p.towerRole[ny][nx][t] = slot == 0
-                        ? kHpRoleAgroDispatch
-                        : (slot == 1 ? kHpRoleBioCanteen
-                                     : kHpRoleAgronomistBunk);
-                }
-            }
-        }
+struct HpHubInfo {
+    int cx;
+    int cy;
+    HpRect shelter;
+    int doorX;
+    int doorY;
+    std::uint8_t doorAxis;
+};
+
+inline constexpr HpHubInfo kHpHubs[4] = {
+    {16, 16, {4, 12, 9, 20}, 9, 16, 0u},
+    {80, 16, {68, 12, 73, 20}, 73, 16, 0u},
+    {16, 80, {4, 76, 9, 84}, 9, 80, 0u},
+    {80, 80, {68, 76, 73, 84}, 73, 80, 0u},
+};
+
+struct HpStairTower {
+    int x0;
+    int y0;
+};
+
+inline constexpr HpStairTower kHpStairs[6] = {
+    {12, 40}, {66, 40}, {76, 34}, {76, 94}, {26, 96}, {68, 112},
+};
+
+inline bool hp_in_any_dome(int x, int y) {
+    for (const HpDome& d : kHpDomes)
+        if (hp_in_rect(x, y, d.outer)) return true;
+    return false;
+}
+
+inline bool hp_in_any_sump(int x, int y) {
+    for (const HpDome& d : kHpDomes)
+        if (hp_in_rect(x, y, d.sump)) return true;
+    return false;
+}
+
+inline bool hp_in_any_lift_shaft(int x, int y) {
+    for (const HpHubInfo& h : kHpHubs) {
+        if (x >= h.cx - kFastShaftR && x <= h.cx + kFastShaftR &&
+            y >= h.cy - kFastShaftR && y <= h.cy + kFastShaftR)
+            return true;
     }
+    return false;
+}
 
-    for (int by = 0; by < kLatticeDim; ++by) {
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            HpBayPlan& bp = p.bays[by][bx];
-            const std::uint32_t h = hash_u32(
-                p.salt ^ 0x4E83C91Fu ^
-                static_cast<std::uint32_t>((by * 19 + bx * 17) * 0x85EBCA6Bu));
-            bp.isPhytotron = ((bx + by) & 1) == 0;
-            for (int t = 0; t < kHpTierCount; ++t) {
-                const std::uint32_t rh =
-                    hash_u32(h ^ (static_cast<std::uint32_t>(t) * 0x27220A95u));
-                if (t == 0) {
-                    bp.annexRole[t] = (rh & 1u) == 0u ? kHpRolePhytoLab
-                                                      : kHpRolePumpStation;
-                } else {
-                    bp.annexRole[t] = (rh & 1u) == 0u ? kHpRoleAgroDispatch
-                                                      : kHpRoleAgronomistBunk;
-                }
-            }
-        }
+inline bool hp_in_any_stair_well(int x, int y) {
+    for (const HpStairTower& st : kHpStairs) {
+        if (x >= st.x0 && x <= st.x0 + 7 && y >= st.y0 && y <= st.y0 + 3)
+            return true;
     }
+    return false;
 }
 
-void hp_clear_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z) {
-    const int wx = wrap_macro(x);
-    const int wy = wrap_macro(y);
-    const int wz = wrap_macro(z);
-    g.clear_cell(wx, wy, wz);
-    sm.drop_page(macro_index(wx, wy, wz));
-}
-
-void hp_fill_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z,
-                  CellType mat) {
-    put_cell(g, sm, x, y, z, mat);
-}
-
-void hp_fill_liquid_cell(World& world, int x, int y, int z, CellType mat) {
-    if (!world.grid().mask(wrap_macro(x), wrap_macro(y), wrap_macro(z)).empty())
-        return;
-    for (int b = 0; b < kSubVoxels; ++b)
-        put_atom(world, x, y, z, b & 7, (b >> 3) & 7, b >> 6, mat);
-}
-
-void hp_fill_liquid_layers(World& world, int x, int y, int z, int szLo,
-                           int szHi, CellType mat) {
-    const SubMask& m =
-        world.grid().mask(wrap_macro(x), wrap_macro(y), wrap_macro(z));
-    for (int sz = szLo; sz <= szHi; ++sz)
-        for (int i = 0; i < 64; ++i)
-            if (((m.words[sz] >> i) & 1ull) == 0ull)
-                put_atom(world, x, y, z, i & 7, i >> 3, sz, mat);
-}
-
-void hp_stamp_thin_wall(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                        int z, int axis, CellType mat) {
-    const std::uint64_t pat = axis == 0 ? kHpWallX34 : kHpWallY34;
-    for (int wz = 0; wz < kSubDim; ++wz) put_bits(g, sm, x, y, z, wz, pat, mat);
-}
-
-void hp_stamp_greenhouse_wall(MacroGrid& g, SubField<CellType>& sm, int x,
-                              int y, int z, int axis, int wz0, int d, int inW) {
-    const std::uint64_t pat = axis == 0 ? kHpWallX34 : kHpWallY34;
-    const int ad = d < 0 ? -d : d;
-    if (z == wz0) {
-        const int curbTop = ad == inW ? 2 : 1;
-        for (int wz = 0; wz < curbTop; ++wz)
-            put_bits(g, sm, x, y, z, wz, pat, hp_mats().ceramic_tile);
-        put_bits(g, sm, x, y, z, curbTop, pat, hp_mats().white_ceramic_tile);
-        for (int wz = curbTop + 1; wz < kSubDim; ++wz)
-            put_bits(g, sm, x, y, z, wz, pat, hp_mats().glass);
-    } else if (z == wz0 + 1) {
-        for (int wz = 0; wz < kSubDim; ++wz)
-            put_bits(g, sm, x, y, z, wz, pat, hp_mats().glass);
-    } else if (d == 0) {
-        for (int wz = 0; wz <= 4; ++wz)
-            put_bits(g, sm, x, y, z, wz, pat, hp_mats().glass);
-        put_bits(g, sm, x, y, z, 5, pat, hp_mats().door_hermetic);
-        for (int wz = 6; wz < kSubDim; ++wz)
-            put_bits(g, sm, x, y, z, wz, pat, hp_mats().white_ceramic_tile);
-    } else {
-        const int glassTop = ad == 1 ? 5 : (ad == 2 ? 4 : 2);
-        for (int wz = 0; wz <= glassTop; ++wz)
-            put_bits(g, sm, x, y, z, wz, pat, hp_mats().glass);
-        if (ad >= 2) {
-            put_bits(g, sm, x, y, z, glassTop + 1, pat, hp_mats().neon_tube);
-            for (int wz = glassTop + 2; wz < kSubDim; ++wz)
-                put_bits(g, sm, x, y, z, wz, pat,
-                         hp_mats().white_ceramic_tile);
-        } else {
-            for (int wz = glassTop + 1; wz < kSubDim; ++wz)
-                put_bits(g, sm, x, y, z, wz, pat,
-                         hp_mats().white_ceramic_tile);
-        }
-    }
-}
-
-void hp_stamp_open_gallery_wall(MacroGrid& g, SubField<CellType>& sm, int x,
-                                 int y, int z, int axis, int wz0, int d,
-                                 int inW, bool hasDoor) {
-    const int ad = d < 0 ? -d : d;
-    if (ad == inW) {
-        hp_stamp_greenhouse_wall(g, sm, x, y, z, axis, wz0, d, inW);
-        return;
-    }
-    const std::uint64_t pat = axis == 0 ? kHpWallX34 : kHpWallY34;
-    if (d == 0 && hasDoor) {
-        if (z == wz0 + 2) {
-            for (int wz = 5; wz < kSubDim; ++wz)
-                put_bits(g, sm, x, y, z, wz, pat,
-                         hp_mats().white_ceramic_tile);
-        }
-        return;
-    }
-    if (z == wz0) {
-        put_bits(g, sm, x, y, z, 0, pat, hp_mats().ceramic_tile);
-        put_bits(g, sm, x, y, z, 1, pat, hp_mats().white_ceramic_tile);
-    } else if (z == wz0 + 2) {
-        const int beamBot = ad <= 1 ? 6 : 5;
-        if (ad == 2) put_bits(g, sm, x, y, z, 4, pat, hp_mats().neon_tube);
-        for (int wz = beamBot; wz < kSubDim; ++wz)
-            put_bits(g, sm, x, y, z, wz, pat, hp_mats().white_ceramic_tile);
-    }
-}
-
-void hp_stamp_mezzanine_deck(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                             int walkZ, bool solidDeck) {
-    const int fz = walkZ - 1;
-    const std::uint64_t topBits = solidDeck ? kHpAllBits : kHpGrateBars;
-    const std::uint64_t subBits = solidDeck
-        ? kHpAllBits
-        : (kHpGrateBars & (kHpEdgeY0 | kHpEdgeY7 | kHpMidY34));
-    put_bits(g, sm, x, y, fz, 6, subBits, hp_mats().painted_concrete);
-    put_bits(g, sm, x, y, fz, 7, topBits,
-             solidDeck ? hp_mats().terrazzo : hp_mats().tread);
-}
-
-void hp_stamp_glass_rail(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                         int walkZ, std::uint64_t edgeBits,
-                         std::uint64_t postBits) {
-    put_bits(g, sm, x, y, walkZ, 0, edgeBits, hp_mats().ceramic_tile);
-    put_bits(g, sm, x, y, walkZ, 1, edgeBits, hp_mats().glass);
-    put_bits(g, sm, x, y, walkZ, 2, edgeBits, hp_mats().glass);
-    put_bits(g, sm, x, y, walkZ, 1, postBits, hp_mats().pipe_metal);
-    put_bits(g, sm, x, y, walkZ, 2, postBits, hp_mats().pipe_metal);
-    put_bits(g, sm, x, y, walkZ, 3, edgeBits, hp_mats().tin);
-}
-
-void hp_stamp_pendant_boom(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                           int lampBaseZ, int topAnchorZ) {
-    for (int wz = 0; wz < kSubDim; ++wz)
-        put_bits(g, sm, x, y, lampBaseZ, wz, kHpFixture4x4, hp_mats().tin);
-    for (int z = lampBaseZ + 1; z < topAnchorZ; ++z) {
-        for (int wz = 0; wz < kSubDim; ++wz)
-            put_bits(g, sm, x, y, z, wz, kHpConduit2x2, hp_mats().pipe_metal);
-    }
-}
-
-void hp_stamp_trough_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                          bool bridge) {
-    if (bridge) {
-        put_bits(g, sm, x, y, 2, 6, kHpAllBits, hp_mats().concrete);
-        put_bits(g, sm, x, y, 2, 7, kHpAllBits, hp_mats().terrazzo);
-        return;
-    }
-    hp_clear_cell(g, sm, x, y, 2);
-    for (int sz = 0; sz <= 3; ++sz)
-        put_bits(g, sm, x, y, 2, sz, kHpAllBits, hp_mats().concrete);
-    put_bits(g, sm, x, y, 2, 4, kHpAllBits, hp_mats().ceramic_tile);
+inline bool hp_is_sanitary_gallery(int x, int y) {
+    if (x >= 14 && x <= 18) return true;
+    if (x >= 78 && x <= 82) return true;
+    if (y >= 14 && y <= 18) return true;
+    if (y >= 78 && y <= 82) return true;
+    return false;
 }
 
 void hp_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm) {
-    const CellType baseMat = hp_mats().concrete;
-    for (int z = 0; z < kHpDim; ++z) {
-        if (z <= 2 || z >= kHpRoofZ) {
-            for (int y = 0; y < kHpDim; ++y)
-                for (int x = 0; x < kHpDim; ++x) g.fill_cell(x, y, z, baseMat);
-        } else {
-            for (int y = 0; y < kHpDim; ++y)
-                for (int x = 0; x < kHpDim; ++x) g.clear_cell(x, y, z);
-        }
-    }
+    const HpMats& m = hp_mats();
     for (int y = 0; y < kHpDim; ++y) {
         for (int x = 0; x < kHpDim; ++x) {
-            const bool border = ((x & 7) == 0) || ((y & 7) == 0);
-            put_bits(g, sm, x, y, 2, 7, kHpAllBits,
-                     border ? hp_mats().ceramic_tile
-                            : hp_mats().white_ceramic_tile);
-        }
-    }
-}
+            put_cell(g, sm, x, y, 0, m.concrete);
 
-void hp_stamp_conservatory_vault(MacroGrid& g, SubField<CellType>& sm) {
-    const CellType ribMat = hp_mats().white_ceramic_tile;
-    const CellType frameMat = hp_mats().painted_concrete;
-    const CellType glassMat = hp_mats().glass;
-    const CellType neonMat = hp_mats().neon_tube;
-
-    for (int by = 0; by < kLatticeDim; ++by) {
-        const int oy = lattice_coord(by);
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            const int ox = lattice_coord(bx);
-
-            for (int v = 5; v <= 27; ++v) {
-                const bool isRibV =
-                    (v == 8 || v == 12 || v == 16 || v == 20 || v == 24);
-                for (int u = 5; u <= 27; ++u) {
-                    const int du = u - 16;
-                    const int adu = du < 0 ? -du : du;
-                    const int vaultBot = adu >= 10
-                        ? 19
-                        : (adu >= 7 ? 20 : (adu >= 4 ? 21 : 22));
-                    const int lowZ = isRibV ? (vaultBot - 1) : vaultBot;
-                    for (int z = lowZ; z < kHpRoofZ; ++z) {
-                        CellType mat = frameMat;
-                        if (isRibV && z == lowZ) {
-                            mat = ribMat;
-                        } else if (!isRibV && z == vaultBot && adu <= 6) {
-                            mat = (adu == 0 || adu == 4) ? neonMat : glassMat;
-                        }
-                        hp_fill_cell(g, sm, ox + u, oy + v, z, mat);
-                    }
-                }
-            }
-        }
-    }
-
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        const int cy = lattice_coord(ny);
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
-
-            for (int u = 5; u <= 27; ++u) {
-                const bool isRib =
-                    (u == 8 || u == 12 || u == 16 || u == 20 || u == 24);
-                for (int dy = -2; dy <= 2; ++dy) {
-                    const int ady = dy < 0 ? -dy : dy;
-                    const int botZ = ady == 2 ? 20 : (ady == 1 ? 21 : 22);
-                    const int lowZ = isRib ? (botZ - 1) : botZ;
-                    for (int z = lowZ; z < kHpRoofZ; ++z) {
-                        const CellType mat = (isRib && z == lowZ)
-                            ? ribMat
-                            : ((!isRib && ady == 0 && z == botZ)
-                                   ? glassMat
-                                   : frameMat);
-                        hp_fill_cell(g, sm, cx + u, cy + dy, z, mat);
-                    }
-                }
-            }
-
-            for (int v = 5; v <= 27; ++v) {
-                const bool isRib =
-                    (v == 8 || v == 12 || v == 16 || v == 20 || v == 24);
-                for (int dx = -2; dx <= 2; ++dx) {
-                    const int adx = dx < 0 ? -dx : dx;
-                    const int botZ = adx == 2 ? 20 : (adx == 1 ? 21 : 22);
-                    const int lowZ = isRib ? (botZ - 1) : botZ;
-                    for (int z = lowZ; z < kHpRoofZ; ++z) {
-                        const CellType mat = (isRib && z == lowZ)
-                            ? ribMat
-                            : ((!isRib && adx == 0 && z == botZ)
-                                   ? glassMat
-                                   : frameMat);
-                        hp_fill_cell(g, sm, cx + dx, cy + v, z, mat);
-                    }
-                }
-            }
-        }
-    }
-}
-
-void hp_stamp_tower(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
-                    int halfW, bool hasLiftCenter, bool eastDoor, bool westDoor,
-                    bool northDoor, bool southDoor,
-                    const std::uint8_t (&roles)[kHpTierCount]) {
-    const int inW = halfW - 1;
-    const CellType coreMat = hp_mats().concrete;
-    const CellType tileMat = hp_mats().white_ceramic_tile;
-    const CellType ribMat = hp_mats().painted_concrete;
-
-    for (int z = 2; z < kHpRoofZ; ++z) {
-        int activeTier = -1;
-        for (int t = 0; t < kHpTierCount; ++t) {
-            if (z >= kHpTierWalkZ[t] && z < kHpTierWalkZ[t] + kHpRoomH) {
-                activeTier = t;
-                break;
-            }
-        }
-
-        if (activeTier < 0) {
-            const bool isTierCeil = (z == 6 || z == 14);
-            const bool isSubFloor = (z == 2 || z == 10);
-            for (int dy = -inW; dy <= inW; ++dy) {
-                for (int dx = -inW; dx <= inW; ++dx) {
-                    if (hasLiftCenter && dx >= -kFastShaftR &&
-                        dx <= kFastShaftR && dy >= -kFastShaftR &&
-                        dy <= kFastShaftR) {
-                        hp_fill_cell(g, sm, cx + dx, cy + dy, z,
-                                     isSubFloor ? coreMat : tileMat);
-                        continue;
-                    }
-                    if (isSubFloor) {
-                        hp_fill_cell(g, sm, cx + dx, cy + dy, z, coreMat);
-                    } else if (isTierCeil) {
-                        const int adx = dx < 0 ? -dx : dx;
-                        const int ady = dy < 0 ? -dy : dy;
-                        const bool beam = (dx == 0 || dy == 0 || adx == inW ||
-                                           ady == inW);
-                        hp_fill_cell(g, sm, cx + dx, cy + dy, z,
-                                     beam ? ribMat : hp_mats().glass);
-                        if (beam) {
-                            const bool lightBand =
-                                hasLiftCenter &&
-                                ((adx == 2 && ady <= 1) ||
-                                 (ady == 2 && adx <= 1));
-                            put_bits(g, sm, cx + dx, cy + dy, z, 0, kHpAllBits,
-                                     lightBand ? hp_mats().neon_tube
-                                               : tileMat);
-                        }
-                    } else {
-                        hp_clear_cell(g, sm, cx + dx, cy + dy, z);
-                    }
-                }
-            }
-        } else {
-            const std::uint8_t role = roles[activeTier];
-            const int wz0 = kHpTierWalkZ[activeTier];
-            for (int dy = -inW; dy <= inW; ++dy) {
-                for (int dx = -inW; dx <= inW; ++dx) {
-                    if (hasLiftCenter && dx >= -kFastShaftR &&
-                        dx <= kFastShaftR && dy >= -kFastShaftR &&
-                        dy <= kFastShaftR) {
-                        const bool outerShaft =
-                            dx == -kFastShaftR || dx == kFastShaftR ||
-                            dy == -kFastShaftR || dy == kFastShaftR;
-                        hp_fill_cell(g, sm, cx + dx, cy + dy, z,
-                                     outerShaft ? tileMat : coreMat);
-                        if (outerShaft && z == wz0) {
-                            for (int wz = 0; wz <= 2; ++wz)
-                                put_bits(g, sm, cx + dx, cy + dy, z, wz,
-                                         kHpAllBits, hp_mats().ceramic_tile);
-                        }
-                    } else {
-                        hp_clear_cell(g, sm, cx + dx, cy + dy, z);
-                    }
-                }
-            }
-            if (z == wz0) {
-                CellType flMat = hp_mats().white_ceramic_tile;
-                if (role == kHpRoleBioAirlock || role == kHpRoleAgroDispatch)
-                    flMat = hp_mats().terrazzo;
-                else if (role == kHpRolePumpStation ||
-                         role == kHpRoleSanitaryBlock)
-                    flMat = hp_mats().ceramic_tile;
-                else if (role == kHpRoleBioCanteen)
-                    flMat = hp_mats().lino;
-                else if (role == kHpRoleAgronomistBunk)
-                    flMat = hp_mats().parquet;
-                for (int dy = -inW; dy <= inW; ++dy) {
-                    for (int dx = -inW; dx <= inW; ++dx) {
-                        if (hasLiftCenter && dx >= -kFastShaftR &&
-                            dx <= kFastShaftR && dy >= -kFastShaftR &&
-                            dy <= kFastShaftR)
-                            continue;
-                        CellType cellFl = flMat;
-                        if (hasLiftCenter) {
-                            const int adx = dx < 0 ? -dx : dx;
-                            const int ady = dy < 0 ? -dy : dy;
-                            if ((adx == inW || ady == inW) && dx != 0 &&
-                                dy != 0)
-                                cellFl = hp_mats().ceramic_tile;
-                            else if ((adx == 2 && ady <= 1) ||
-                                     (ady == 2 && adx <= 1))
-                                cellFl = hp_mats().white_ceramic_tile;
-                        }
-                        put_bits(g, sm, cx + dx, cy + dy, wz0 - 1, 7,
-                                 kHpAllBits, cellFl);
-                    }
-                }
-                if (hasLiftCenter) {
-                    for (int sy : {-inW, inW}) {
-                        for (int sx : {-inW, inW}) {
-                            const int px = cx + sx;
-                            const int py = cy + sy;
-                            put_bits(g, sm, px, py, z, 0, kHpAllBits,
-                                     hp_mats().ceramic_tile);
-                            put_bits(g, sm, px, py, z, 1, kHpRimBits, tileMat);
-                            put_bits(g, sm, px, py, z, 1, kHpCoreBits,
-                                     hp_mats().soil);
+            if (hp_in_any_sump(x, y)) {
+                put_bits(g, sm, x, y, 0, 7, kHpAllBits, m.asphalt);
+                for (const HpDome& d : kHpDomes) {
+                    if (y >= d.sump.y0 + 1 && y <= d.sump.y0 + 2) {
+                        if (x == d.sump.x0) {
+                            for (int wz = 0; wz <= 3; ++wz)
+                                put_bits(g, sm, x, y, 1, wz,
+                                         hp_rect_mask(0, 3, 0, 7),
+                                         wz == 3 ? m.tread : m.concrete);
+                            for (int wz = 0; wz <= 7; ++wz)
+                                put_bits(g, sm, x, y, 1, wz,
+                                         hp_rect_mask(0, 1, 0, 7),
+                                         wz == 7 ? m.tread : m.concrete);
+                        } else if (x == d.sump.x1) {
+                            for (int wz = 0; wz <= 3; ++wz)
+                                put_bits(g, sm, x, y, 1, wz,
+                                         hp_rect_mask(4, 7, 0, 7),
+                                         wz == 3 ? m.tread : m.concrete);
+                            for (int wz = 0; wz <= 7; ++wz)
+                                put_bits(g, sm, x, y, 1, wz,
+                                         hp_rect_mask(6, 7, 0, 7),
+                                         wz == 7 ? m.tread : m.concrete);
                         }
                     }
                 }
-            } else if (hasLiftCenter && z == wz0 + 2) {
-                for (int sy : {-inW, inW}) {
-                    for (int sx : {-inW, inW}) {
-                        put_bits(g, sm, cx + sx, cy + sy, z, 6, kHpFixture4x4,
-                                 hp_mats().neon_tube);
-                        put_bits(g, sm, cx + sx, cy + sy, z, 7, kHpFixture4x4,
-                                 hp_mats().tin);
-                    }
-                }
-            }
-        }
-
-        for (int sy : {-halfW, halfW}) {
-            for (int sx : {-halfW, halfW}) {
-                hp_fill_cell(g, sm, cx + sx, cy + sy, z,
-                             (hasLiftCenter && activeTier >= 0)
-                                 ? tileMat
-                                 : ((z & 3) == 0 ? tileMat : coreMat));
-            }
-        }
-
-        const bool isFloorSlabZ = (z == 2 || z == 10);
-        if (isFloorSlabZ) {
-            const CellType trimMat =
-                hasLiftCenter ? hp_mats().terrazzo : hp_mats().ceramic_tile;
-            for (int d = -inW; d <= inW; ++d) {
-                hp_fill_cell(g, sm, cx + halfW, cy + d, z, coreMat);
-                put_bits(g, sm, cx + halfW, cy + d, z, 7, kHpAllBits, trimMat);
-                hp_fill_cell(g, sm, cx - halfW, cy + d, z, coreMat);
-                put_bits(g, sm, cx - halfW, cy + d, z, 7, kHpAllBits, trimMat);
-                hp_fill_cell(g, sm, cx + d, cy + halfW, z, coreMat);
-                put_bits(g, sm, cx + d, cy + halfW, z, 7, kHpAllBits, trimMat);
-                hp_fill_cell(g, sm, cx + d, cy - halfW, z, coreMat);
-                put_bits(g, sm, cx + d, cy - halfW, z, 7, kHpAllBits, trimMat);
-            }
-            continue;
-        }
-
-        const bool inDoorZ = activeTier >= 0 &&
-                             (z == kHpTierWalkZ[activeTier] ||
-                              z == kHpTierWalkZ[activeTier] + 1);
-        const bool isHermRole = activeTier >= 0 &&
-                                (roles[activeTier] == kHpRoleBioAirlock ||
-                                 roles[activeTier] == kHpRoleAgroDispatch);
-
-        if (activeTier < 0) {
-            const bool isBandZ = (z == 6 || z == 9 || z == 14 || z == 23);
-            for (int d = -inW; d <= inW; ++d) {
-                hp_clear_cell(g, sm, cx + halfW, cy + d, z);
-                hp_clear_cell(g, sm, cx - halfW, cy + d, z);
-                hp_clear_cell(g, sm, cx + d, cy + halfW, z);
-                hp_clear_cell(g, sm, cx + d, cy - halfW, z);
-                if (isBandZ) {
-                    const CellType bandMat =
-                        (z & 3) == 0 ? hp_mats().ceramic_tile : ribMat;
-                    hp_stamp_thin_wall(g, sm, cx + halfW, cy + d, z, 0,
-                                       bandMat);
-                    hp_stamp_thin_wall(g, sm, cx - halfW, cy + d, z, 0,
-                                       bandMat);
-                    hp_stamp_thin_wall(g, sm, cx + d, cy + halfW, z, 1,
-                                       bandMat);
-                    hp_stamp_thin_wall(g, sm, cx + d, cy - halfW, z, 1,
-                                       bandMat);
-                }
-            }
-            continue;
-        }
-
-        const int wz0 = kHpTierWalkZ[activeTier];
-        const bool useVitrine = hasLiftCenter || isHermRole;
-
-        for (int d = -inW; d <= inW; ++d) {
-            auto stamp_side = [&](int wx, int wy, int axis, bool hasDoor) {
-                hp_clear_cell(g, sm, wx, wy, z);
-                if (hasDoor && d == 0 && inDoorZ) return;
-                if (useVitrine) {
-                    hp_stamp_greenhouse_wall(g, sm, wx, wy, z, axis, wz0, d,
-                                             inW);
-                } else {
-                    hp_stamp_open_gallery_wall(g, sm, wx, wy, z, axis, wz0, d,
-                                               inW, hasDoor);
-                }
-            };
-            stamp_side(cx + halfW, cy + d, 0, eastDoor);
-            stamp_side(cx - halfW, cy + d, 0, westDoor);
-            stamp_side(cx + d, cy + halfW, 1, northDoor);
-            stamp_side(cx + d, cy - halfW, 1, southDoor);
-        }
-    }
-}
-
-void hp_stamp_sanitary_arteries(MacroGrid& g, SubField<CellType>& sm) {
-    const int wz = kHpTierWalkZ[1];
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        const int cy = lattice_coord(ny);
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
-
-            for (int u = 5; u <= 27; ++u) {
-                const int x = cx + u;
-                put_bits(g, sm, x, cy - 1, 2, 7, kHpAllBits,
-                         hp_mats().ceramic_tile);
-                put_bits(g, sm, x, cy, 2, 7, kHpAllBits, hp_mats().terrazzo);
-                put_bits(g, sm, x, cy + 1, 2, 7, kHpAllBits,
-                         hp_mats().terrazzo);
-                put_bits(g, sm, x, cy + 2, 2, 7, kHpAllBits,
-                         hp_mats().ceramic_tile);
-
-                const bool branchOpen =
-                    (u == 6 || u == 7 || u == 15 || u == 16);
-                const bool beamSlot = (u == 10 || u == 16 || u == 22);
-                const bool solidDeck = (u == 5 || u == 27 || beamSlot);
-                hp_stamp_mezzanine_deck(g, sm, x, cy, wz, solidDeck);
-                hp_stamp_mezzanine_deck(g, sm, x, cy + 1, wz, solidDeck);
-                if (!branchOpen) {
-                    hp_stamp_glass_rail(g, sm, x, cy, wz, kHpEdgeY0,
-                                        kHpPostsY0);
-                    hp_stamp_glass_rail(g, sm, x, cy + 1, wz, kHpEdgeY7,
-                                        kHpPostsY7);
-                }
-                if (beamSlot) {
-                    hp_stamp_pendant_boom(g, sm, x, cy, 7, 10);
-                    hp_stamp_pendant_boom(g, sm, x, cy + 1, 16, 21);
-                }
-            }
-
-            for (int v = 5; v <= 27; ++v) {
-                const int y = cy + v;
-                put_bits(g, sm, cx - 1, y, 2, 7, kHpAllBits,
-                         hp_mats().ceramic_tile);
-                put_bits(g, sm, cx, y, 2, 7, kHpAllBits, hp_mats().terrazzo);
-                put_bits(g, sm, cx + 1, y, 2, 7, kHpAllBits,
-                         hp_mats().terrazzo);
-                put_bits(g, sm, cx + 2, y, 2, 7, kHpAllBits,
-                         hp_mats().ceramic_tile);
-
-                const bool sideOpen =
-                    (v == 15 || v == 16 || v == 19 || v == 20);
-                const bool beamSlot = (v == 10 || v == 16 || v == 22);
-                const bool solidDeck = (v == 5 || v == 27 || beamSlot);
-                hp_stamp_mezzanine_deck(g, sm, cx, y, wz, solidDeck);
-                hp_stamp_mezzanine_deck(g, sm, cx + 1, y, wz, solidDeck);
-                if (!sideOpen) {
-                    hp_stamp_glass_rail(g, sm, cx, y, wz, kHpEdgeX0,
-                                        kHpPostsX0);
-                    hp_stamp_glass_rail(g, sm, cx + 1, y, wz, kHpEdgeX7,
-                                        kHpPostsX7);
-                }
-                if (beamSlot) {
-                    hp_stamp_pendant_boom(g, sm, cx, y, 7, 10);
-                    hp_stamp_pendant_boom(g, sm, cx + 1, y, 16, 21);
-                }
-            }
-        }
-    }
-}
-
-void hp_stamp_phyto_box(MacroGrid& g, SubField<CellType>& sm, int ox, int oy,
-                        int u0, int v0, int w, int d) {
-    for (int dv = 0; dv < d; ++dv) {
-        for (int du = 0; du < w; ++du) {
-            const int x = ox + u0 + du;
-            const int y = oy + v0 + dv;
-            const bool edgeU = (du == 0 || du == w - 1);
-            const bool edgeV = (dv == 0 || dv == d - 1);
-            const bool corner = edgeU && edgeV;
-
-            if (corner) {
-                for (int z = 3; z <= 8; ++z) {
-                    hp_clear_cell(g, sm, x, y, z);
-                    for (int wz = 0; wz < kSubDim; ++wz) {
-                        put_bits(g, sm, x, y, z, wz, kHpFixture4x4,
-                                 (z & 1) == 0 ? hp_mats().pipe_metal
-                                              : hp_mats().tin);
-                    }
-                }
-                hp_fill_cell(g, sm, x, y, 9, hp_mats().tin);
                 continue;
             }
 
-            hp_clear_cell(g, sm, x, y, 3);
-            put_bits(g, sm, x, y, 3, 0, kHpAllBits, hp_mats().ceramic_tile);
-            put_bits(g, sm, x, y, 3, 1, kHpRimBits, hp_mats().ceramic_tile);
-            put_bits(g, sm, x, y, 3, 2, kHpRimBits, hp_mats().ceramic_tile);
-            put_bits(g, sm, x, y, 3, 3, kHpRimBits, hp_mats().white_ceramic_tile);
-            put_bits(g, sm, x, y, 3, 1, kHpCoreBits, hp_mats().soil);
-            put_bits(g, sm, x, y, 3, 2, kHpCoreBits, hp_mats().soil);
-            put_bits(g, sm, x, y, 3, 3, kHpCoreBits, hp_mats().soil);
+            put_cell(g, sm, x, y, 1, m.dirty_concrete);
+            for (int wz = 0; wz < 7; ++wz)
+                put_bits(g, sm, x, y, 2, wz, kHpAllBits, m.concrete);
 
-            for (int z = 4; z <= 8; ++z) {
-                hp_clear_cell(g, sm, x, y, z);
-                if (z == 6) {
-                    put_bits(g, sm, x, y, z, 0, kHpAllBits, hp_mats().tin);
-                    put_bits(g, sm, x, y, z, 0, kHpFixture4x4,
-                             hp_mats().neon_tube);
-                    put_bits(g, sm, x, y, z, 1, kHpRimBits,
-                             hp_mats().ceramic_tile);
-                    put_bits(g, sm, x, y, z, 2, kHpRimBits,
-                             hp_mats().ceramic_tile);
-                    put_bits(g, sm, x, y, z, 1, kHpCoreBits, hp_mats().soil);
-                    put_bits(g, sm, x, y, z, 2, kHpCoreBits, hp_mats().soil);
-                }
-                const bool sideGlass =
-                    (edgeU && (dv == 1 || dv == d - 2)) ||
-                    (edgeV && (du == 1 || du == w - 2));
-                if (sideGlass) {
-                    hp_stamp_thin_wall(g, sm, x, y, z, edgeU ? 0 : 1,
-                                       hp_mats().glass);
-                }
+            CellType surf = m.terrazzo;
+            if (hp_in_any_dome(x, y)) {
+                surf = ((x + y) & 1) == 0 ? m.ceramic_tile : m.terrazzo;
+            } else if (hp_is_sanitary_gallery(x, y)) {
+                surf = ((x + y) & 1) == 0 ? m.white_ceramic_tile
+                                          : m.ceramic_tile;
+            } else {
+                surf = m.terrazzo;
             }
-
-            hp_clear_cell(g, sm, x, y, 9);
-            const bool isCenter = !edgeU && !edgeV;
-            put_bits(g, sm, x, y, 9, 0, kHpAllBits,
-                     isCenter ? hp_mats().neon_tube : hp_mats().glass);
-            if (!isCenter) {
-                put_bits(g, sm, x, y, 9, 0, kHpFixture4x4,
-                         hp_mats().neon_tube);
-            }
-            put_bits(g, sm, x, y, 9, 1, kHpAllBits, hp_mats().tin);
+            put_bits(g, sm, x, y, 2, 7, kHpAllBits, surf);
         }
     }
 }
 
-void hp_stamp_phytotron_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
-                            int oy) {
-    for (int v = 5; v <= 27; ++v) {
-        for (int u = 5; u <= 27; ++u) {
-            const bool onCross = (u >= 14 && u <= 18) || (v >= 14 && v <= 18);
-            const bool isCanal =
-                (u == 16) && (v >= 7 && v <= 25) && !(v >= 15 && v <= 17);
-            const bool isCurb =
-                (u == 15 || u == 17) && (v >= 6 && v <= 26) &&
-                !(v >= 15 && v <= 17);
-            if (isCanal) {
-                const bool bridge = (v == 11 || v == 21);
-                hp_stamp_trough_cell(g, sm, ox + u, oy + v, bridge);
-            } else if (isCurb) {
-                put_bits(g, sm, ox + u, oy + v, 2, 7, kHpAllBits,
-                         hp_mats().ceramic_tile);
-            } else if (onCross) {
-                put_bits(g, sm, ox + u, oy + v, 2, 7, kHpAllBits,
-                         hp_mats().terrazzo);
-            } else {
-                put_bits(g, sm, ox + u, oy + v, 2, 7, kHpAllBits,
-                         hp_mats().white_ceramic_tile);
-            }
-        }
-    }
+void hp_stamp_domes_and_ceilings(MacroGrid& g, SubField<CellType>& sm) {
+    const HpMats& m = hp_mats();
 
-    hp_stamp_phyto_box(g, sm, ox, oy, 8, 8, 5, 5);
-    hp_stamp_phyto_box(g, sm, ox, oy, 19, 8, 5, 5);
-    hp_stamp_phyto_box(g, sm, ox, oy, 8, 19, 5, 5);
-    hp_stamp_phyto_box(g, sm, ox, oy, 19, 19, 5, 5);
-
-    const int wz = kHpTierWalkZ[1];
-    for (int v = 14; v <= 18; ++v) {
-        for (int u = 14; u <= 18; ++u) {
-            hp_stamp_mezzanine_deck(g, sm, ox + u, oy + v, wz, true);
-        }
-    }
-    for (int u = 2; u <= 13; ++u) {
-        hp_stamp_mezzanine_deck(g, sm, ox + u, oy + 15, wz, u >= 11);
-        hp_stamp_mezzanine_deck(g, sm, ox + u, oy + 16, wz, u >= 11);
-        hp_stamp_glass_rail(g, sm, ox + u, oy + 15, wz, kHpEdgeY0, kHpPostsY0);
-        hp_stamp_glass_rail(g, sm, ox + u, oy + 16, wz, kHpEdgeY7, kHpPostsY7);
-    }
-    for (int u = 19; u <= 31; ++u) {
-        hp_stamp_mezzanine_deck(g, sm, ox + u, oy + 15, wz, u <= 21);
-        hp_stamp_mezzanine_deck(g, sm, ox + u, oy + 16, wz, u <= 21);
-        hp_stamp_glass_rail(g, sm, ox + u, oy + 15, wz, kHpEdgeY0, kHpPostsY0);
-        hp_stamp_glass_rail(g, sm, ox + u, oy + 16, wz, kHpEdgeY7, kHpPostsY7);
-    }
-    for (int v = 2; v <= 13; ++v) {
-        hp_stamp_mezzanine_deck(g, sm, ox + 15, oy + v, wz, v >= 11);
-        hp_stamp_mezzanine_deck(g, sm, ox + 16, oy + v, wz, v >= 11);
-        hp_stamp_glass_rail(g, sm, ox + 15, oy + v, wz, kHpEdgeX0, kHpPostsX0);
-        hp_stamp_glass_rail(g, sm, ox + 16, oy + v, wz, kHpEdgeX7, kHpPostsX7);
-    }
-    for (int v = 19; v <= 31; ++v) {
-        hp_stamp_mezzanine_deck(g, sm, ox + 15, oy + v, wz, v <= 21);
-        hp_stamp_mezzanine_deck(g, sm, ox + 16, oy + v, wz, v <= 21);
-        hp_stamp_glass_rail(g, sm, ox + 15, oy + v, wz, kHpEdgeX0, kHpPostsX0);
-        hp_stamp_glass_rail(g, sm, ox + 16, oy + v, wz, kHpEdgeX7, kHpPostsX7);
-    }
-
-    for (int p : {10, 22}) {
-        hp_stamp_pendant_boom(g, sm, ox + p, oy + 15, 7, 10);
-        hp_stamp_pendant_boom(g, sm, ox + 15, oy + p, 7, 10);
-        hp_stamp_pendant_boom(g, sm, ox + p, oy + 16, 16, 20);
-        hp_stamp_pendant_boom(g, sm, ox + 16, oy + p, 16, 21);
-    }
-}
-
-void hp_stamp_nursery_stair_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
-                                int oy) {
-    for (int v = 5; v <= 27; ++v) {
-        for (int u = 5; u <= 27; ++u) {
-            const bool isBasin =
-                (u >= 16 && u <= 19) && (v >= 7 && v <= 10);
-            const bool isCurb =
-                (u == 15 || u == 20) && (v >= 6 && v <= 11);
-            if (isBasin) {
-                hp_stamp_trough_cell(g, sm, ox + u, oy + v, false);
-            } else if (isCurb) {
-                put_bits(g, sm, ox + u, oy + v, 2, 7, kHpAllBits,
-                         hp_mats().ceramic_tile);
-            } else if ((u >= 20 && v >= 18) || (v == 15 || v == 16)) {
-                put_bits(g, sm, ox + u, oy + v, 2, 7, kHpAllBits,
-                         hp_mats().terrazzo);
-            } else {
-                put_bits(g, sm, ox + u, oy + v, 2, 7, kHpAllBits,
-                         hp_mats().white_ceramic_tile);
-            }
-        }
-    }
-
-    for (int u : {15, 20}) {
-        for (int v : {6, 11}) {
-            for (int z = 2; z <= 14; ++z)
-                hp_fill_cell(g, sm, ox + u, oy + v, z,
-                             (z & 3) == 0 ? hp_mats().ceramic_tile
-                                          : hp_mats().painted_concrete);
-        }
-    }
-
-    for (int v = 6; v <= 11; ++v) {
-        for (int u = 15; u <= 20; ++u) {
-            const bool edge = (u == 15 || u == 20 || v == 6 || v == 11);
-            const bool corner = (u == 15 || u == 20) && (v == 6 || v == 11);
-            if (edge) {
-                hp_fill_cell(g, sm, ox + u, oy + v, 10,
-                             hp_mats().painted_concrete);
-                hp_fill_cell(g, sm, ox + u, oy + v, 14, hp_mats().tin);
-            } else {
-                hp_clear_cell(g, sm, ox + u, oy + v, 10);
-                put_bits(g, sm, ox + u, oy + v, 10, 6, kHpAllBits,
-                         hp_mats().glass);
-                put_bits(g, sm, ox + u, oy + v, 10, 7, kHpAllBits,
-                         hp_mats().glass);
-                hp_clear_cell(g, sm, ox + u, oy + v, 14);
-                put_bits(g, sm, ox + u, oy + v, 14, 0, kHpAllBits,
-                         hp_mats().glass);
-            }
-            for (int z = 11; z <= 13; ++z) {
-                if (corner) {
-                    hp_fill_cell(g, sm, ox + u, oy + v, z,
-                                 hp_mats().pipe_metal);
-                } else if (u == 15 || u == 20) {
-                    hp_clear_cell(g, sm, ox + u, oy + v, z);
-                    hp_stamp_thin_wall(g, sm, ox + u, oy + v, z, 0,
-                                       hp_mats().glass);
-                } else if (v == 6 || v == 11) {
-                    hp_clear_cell(g, sm, ox + u, oy + v, z);
-                    hp_stamp_thin_wall(g, sm, ox + u, oy + v, z, 1,
-                                       hp_mats().glass);
-                } else {
-                    hp_clear_cell(g, sm, ox + u, oy + v, z);
+    for (int y = 0; y < kHpDim; ++y) {
+        for (int x = 0; x < kHpDim; ++x) {
+            int roofZ = 10;
+            bool inDome = false;
+            int edgeDist = 99;
+            for (const HpDome& d : kHpDomes) {
+                if (hp_in_rect(x, y, d.outer)) {
+                    inDome = true;
+                    const int dx0 = x - d.outer.x0;
+                    const int dx1 = d.outer.x1 - x;
+                    const int dy0 = y - d.outer.y0;
+                    const int dy1 = d.outer.y1 - y;
+                    const int minX = dx0 < dx1 ? dx0 : dx1;
+                    const int minY = dy0 < dy1 ? dy0 : dy1;
+                    edgeDist = minX < minY ? minX : minY;
+                    break;
                 }
             }
-        }
-    }
 
-    for (int v = 20; v <= 24; ++v) {
-        for (int u = 14; u <= 18; ++u) {
-            const int x = ox + u;
-            const int y = oy + v;
-            hp_clear_cell(g, sm, x, y, 3);
-            put_bits(g, sm, x, y, 3, 0, kHpAllBits, hp_mats().ceramic_tile);
-            put_bits(g, sm, x, y, 3, 1, kHpRimBits, hp_mats().ceramic_tile);
-            put_bits(g, sm, x, y, 3, 2, kHpRimBits, hp_mats().white_ceramic_tile);
-            put_bits(g, sm, x, y, 3, 1, kHpCoreBits, hp_mats().soil);
-            put_bits(g, sm, x, y, 3, 2, kHpCoreBits, hp_mats().soil);
-        }
-    }
+            if (inDome) {
+                int domeZ = kHpDomeCrownZ;
+                if (edgeDist <= 2) domeZ = 15;
+                else if (edgeDist <= 5) domeZ = 17;
+                else if (edgeDist <= 8) domeZ = 19;
+                else domeZ = kHpDomeCrownZ;
 
-    const int x0 = ox + 6;
-    const int y0 = oy + 14;
-    for (int f = 0; f < 4; ++f) {
-        const int wz = kHpTierWalkZ[0] + 2 * f;
-        const bool goPosX = (f & 1) == 0;
-        const int landX = goPosX ? x0 : (x0 + 6);
+                const bool archRib = ((x & 3) == 0 || (y & 3) == 0);
+                put_bits(g, sm, x, y, domeZ, 0, kHpAllBits,
+                         archRib ? m.pipe_metal : m.white_ceramic_tile);
+                put_bits(g, sm, x, y, domeZ, 1, kHpAllBits,
+                         archRib ? m.concrete : m.glass);
+                for (int wz = 2; wz < kSubDim; ++wz)
+                    put_bits(g, sm, x, y, domeZ, wz, kHpAllBits, m.concrete);
 
-        for (int dy = 0; dy < 4; ++dy) {
-            for (int dx = 0; dx < 2; ++dx) {
-                put_bits(g, sm, landX + dx, y0 + dy, wz - 1, 6, kHpAllBits,
-                         hp_mats().concrete);
-                put_bits(g, sm, landX + dx, y0 + dy, wz - 1, 7, kHpAllBits,
-                         hp_mats().terrazzo);
-            }
-        }
-
-        const int laneY = goPosX ? y0 : (y0 + 2);
-        for (int t = 0; t < 32; ++t) {
-            const int topH = wz * kSubDim + kHpStepH[t];
-            const int cs = t >> 3;
-            const int inC = t & 7;
-            const int fx = goPosX ? (x0 + 2 + cs) : (x0 + 5 - cs);
-            const int sx = goPosX ? inC : (7 - inC);
-            std::uint64_t colMask = 0ull;
-            for (int sy = 0; sy < kSubDim; ++sy)
-                colMask |= std::uint64_t{1} << (sy * kSubDim + sx);
-
-            for (int row = 0; row < 2; ++row) {
-                for (int th = topH - 1; th <= topH; ++th) {
-                    const CellType mat = th == topH ? hp_mats().terrazzo
-                                                    : hp_mats().painted_concrete;
-                    put_bits(g, sm, fx, laneY + row, wrap_macro(th >> 3),
-                             th & 7, colMask, mat);
-                }
-            }
-        }
-    }
-
-    const int topZ = kHpTierWalkZ[1];
-    for (int dy = 0; dy < 4; ++dy) {
-        for (int dx = 0; dx < 2; ++dx) {
-            put_bits(g, sm, x0 + dx, y0 + dy, topZ - 1, 6, kHpAllBits,
-                     hp_mats().concrete);
-            put_bits(g, sm, x0 + dx, y0 + dy, topZ - 1, 7, kHpAllBits,
-                     hp_mats().terrazzo);
-        }
-    }
-
-    for (int v = 2; v <= 13; ++v) {
-        hp_stamp_mezzanine_deck(g, sm, ox + 6, oy + v, topZ, v == 6 || v == 11);
-        hp_stamp_mezzanine_deck(g, sm, ox + 7, oy + v, topZ, v == 6 || v == 11);
-        hp_stamp_glass_rail(g, sm, ox + 6, oy + v, topZ, kHpEdgeX0, kHpPostsX0);
-        hp_stamp_glass_rail(g, sm, ox + 7, oy + v, topZ, kHpEdgeX7, kHpPostsX7);
-    }
-    for (int v = 18; v <= 31; ++v) {
-        hp_stamp_mezzanine_deck(g, sm, ox + 6, oy + v, topZ,
-                                v == 19 || v == 20);
-        hp_stamp_mezzanine_deck(g, sm, ox + 7, oy + v, topZ,
-                                v == 19 || v == 20);
-        if (v != 19 && v != 20) {
-            hp_stamp_glass_rail(g, sm, ox + 6, oy + v, topZ, kHpEdgeX0,
-                                kHpPostsX0);
-            hp_stamp_glass_rail(g, sm, ox + 7, oy + v, topZ, kHpEdgeX7,
-                                kHpPostsX7);
-        }
-    }
-    for (int u = 2; u <= 5; ++u) {
-        hp_stamp_mezzanine_deck(g, sm, ox + u, oy + 15, topZ, u == 5);
-        hp_stamp_mezzanine_deck(g, sm, ox + u, oy + 16, topZ, u == 5);
-        hp_stamp_glass_rail(g, sm, ox + u, oy + 15, topZ, kHpEdgeY0,
-                            kHpPostsY0);
-        hp_stamp_glass_rail(g, sm, ox + u, oy + 16, topZ, kHpEdgeY7,
-                            kHpPostsY7);
-    }
-    for (int u = 8; u <= 31; ++u) {
-        hp_stamp_mezzanine_deck(g, sm, ox + u, oy + 19, topZ, u >= 21);
-        hp_stamp_mezzanine_deck(g, sm, ox + u, oy + 20, topZ, u >= 21);
-        if (u < 21 || u > 25) {
-            hp_stamp_glass_rail(g, sm, ox + u, oy + 19, topZ, kHpEdgeY0,
-                                kHpPostsY0);
-            hp_stamp_glass_rail(g, sm, ox + u, oy + 20, topZ, kHpEdgeY7,
-                                kHpPostsY7);
-        }
-    }
-
-    hp_stamp_pendant_boom(g, sm, ox + 17, oy + 15, 7, 10);
-    hp_stamp_pendant_boom(g, sm, ox + 17, oy + 19, 16, 21);
-    hp_stamp_pendant_boom(g, sm, ox + 10, oy + 22, 16, 20);
-}
-
-void hp_pour_irrigation(World& world, const HpPlan& plan) {
-    const CellType cWater = hp_mats().water;
-
-    for (int by = 0; by < kLatticeDim; ++by) {
-        const int oy = lattice_coord(by);
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            const int ox = lattice_coord(bx);
-            const HpBayPlan& bp = plan.bays[by][bx];
-            if (bp.isPhytotron) {
-                for (int v = 7; v <= 25; ++v) {
-                    if ((v >= 15 && v <= 17) || v == 11 || v == 21) continue;
-                    hp_fill_liquid_layers(world, ox + 16, oy + v, 2, 5, 6,
-                                          cWater);
-                }
+                for (int z = domeZ + 1; z <= kHpRoofCapZ; ++z)
+                    put_cell(g, sm, x, y, z, m.concrete);
             } else {
-                for (int v = 7; v <= 10; ++v) {
-                    for (int u = 16; u <= 19; ++u) {
-                        hp_fill_liquid_layers(world, ox + u, oy + v, 2, 5, 6,
-                                              cWater);
-                    }
+                const bool stairZone = hp_in_any_stair_well(x, y);
+                roofZ = stairZone ? 17 : 10;
+                if (!stairZone &&
+                    (x >= 11 && x <= 74 && y >= 38 && y <= 46)) {
+                    roofZ = 17;
                 }
-                for (int z = 11; z <= 12; ++z) {
-                    for (int v = 7; v <= 10; ++v) {
-                        for (int u = 16; u <= 19; ++u) {
-                            hp_fill_liquid_cell(world, ox + u, oy + v, z,
-                                                cWater);
+                if (!stairZone &&
+                    (x >= 74 && x <= 86 && (y >= 28 || y <= 46))) {
+                    roofZ = 17;
+                }
+                put_bits(g, sm, x, y, roofZ, 0, kHpAllBits,
+                         m.white_ceramic_tile);
+                for (int wz = 1; wz < kSubDim; ++wz)
+                    put_bits(g, sm, x, y, roofZ, wz, kHpAllBits, m.concrete);
+                for (int z = roofZ + 1; z <= kHpRoofCapZ; ++z)
+                    put_cell(g, sm, x, y, z, m.concrete);
+            }
+        }
+    }
+
+    for (const HpDome& d : kHpDomes) {
+        for (int y = d.outer.y0; y <= d.outer.y1; ++y) {
+            for (int x = d.outer.x0; x <= d.outer.x1; ++x) {
+                const bool onW = (x == d.outer.x0);
+                const bool onE = (x == d.outer.x1);
+                const bool onS = (y == d.outer.y0);
+                const bool onN = (y == d.outer.y1);
+                if (!onW && !onE && !onS && !onN) continue;
+
+                const bool gateWE =
+                    (onW || onE) && (y >= d.midY - 2 && y <= d.midY + 2);
+                const bool gateSN =
+                    (onS || onN) && (x >= d.midX - 2 && x <= d.midX + 2);
+                const bool post =
+                    ((onW || onE) && ((y - d.outer.y0) % 4 == 0)) ||
+                    ((onS || onN) && ((x - d.outer.x0) % 4 == 0));
+
+                for (int z = 3; z <= 14; ++z) {
+                    const bool openWalk =
+                        (z == 3 || z == 4 || z == 5 || z == 11 || z == 12);
+                    if (openWalk && (gateWE || gateSN)) continue;
+                    if (post) {
+                        for (int wz = 0; wz < kSubDim; ++wz)
+                            put_bits(g, sm, x, y, z, wz, kHpPost4x4,
+                                     m.white_ceramic_tile);
+                    } else {
+                        const std::uint64_t gm =
+                            (onW || onE) ? kHpGlassX : kHpGlassY;
+                        for (int wz = 0; wz < kSubDim; ++wz) {
+                            const bool curb = (z == 3 && wz < 3);
+                            put_bits(g, sm, x, y, z, wz, gm,
+                                     curb ? m.ceramic_tile : m.glass);
                         }
                     }
                 }
@@ -1058,63 +345,312 @@ void hp_pour_irrigation(World& world, const HpPlan& plan) {
     }
 }
 
-void hp_fill_declared(std::uint8_t role, std::int16_t (&decl)[kVerbCount]) {
-    for (std::size_t i = 0u; i < kVerbCount; ++i) decl[i] = 0;
-    switch (role) {
-        case kHpRoleBioAirlock:
-            decl[kVerbShelter] = 18;
-            decl[kVerbStore] = 12;
-            break;
-        case kHpRolePhytoLab:
-            decl[kVerbStore] = 18;
-            decl[kVerbSocial] = 10;
-            break;
-        case kHpRolePumpStation:
-            decl[kVerbStore] = 16;
-            decl[kVerbDrink] = 10;
-            break;
-        case kHpRoleSanitaryBlock:
-            decl[kVerbDrink] = 18;
-            decl[kVerbToilet] = 20;
-            break;
-        case kHpRoleAgroDispatch:
-            decl[kVerbShelter] = 16;
-            decl[kVerbSocial] = 14;
-            decl[kVerbStore] = 12;
-            break;
-        case kHpRoleBioCanteen:
-            decl[kVerbEat] = 18;
-            decl[kVerbDrink] = 16;
-            decl[kVerbSocial] = 12;
-            break;
-        case kHpRoleAgronomistBunk:
-            decl[kVerbSleep] = 22;
-            decl[kVerbSocial] = 10;
-            break;
-        default:
-            decl[kVerbStore] = 10;
-            break;
+void hp_stamp_terraces_and_catwalks(MacroGrid& g, SubField<CellType>& sm) {
+    const HpMats& m = hp_mats();
+
+    for (const HpDome& d : kHpDomes) {
+        const int x0 = d.outer.x0 + 4;
+        const int x1 = d.outer.x1 - 4;
+        const int y0 = d.outer.y0 + 10;
+        const int y1 = d.outer.y1 - 4;
+
+        for (int y = y0; y <= y1; ++y) {
+            for (int x = x0; x <= x1; ++x) {
+                if (hp_in_rect(x, y, d.sump)) continue;
+                const bool mainWalkX = (y >= d.midY - 2 && y <= d.midY + 2);
+                const bool mainWalkY = (x >= d.midX - 2 && x <= d.midX + 2);
+                if (mainWalkX || mainWalkY) continue;
+
+                const int ly = y - y0;
+                const int row = ly % 6;
+                if (row == 0 || row == 5) continue;
+
+                if (row == 3) {
+                    const bool isAcidChannel = ((x > d.midX) && (y > d.midY));
+                    put_bits(g, sm, x, y, 2, 7, kHpAllBits,
+                             isAcidChannel ? m.asphalt : m.ceramic_tile);
+                    put_bits(g, sm, x, y - 1, 3, 0, hp_rect_mask(0, 7, 6, 7),
+                             isAcidChannel ? m.plastic : m.ceramic_tile);
+                    put_bits(g, sm, x, y + 1, 3, 0, hp_rect_mask(0, 7, 0, 1),
+                             isAcidChannel ? m.plastic : m.ceramic_tile);
+                    continue;
+                }
+
+                const int tierH = ((x < d.midX) ? 1 : 2);
+                for (int dz = 0; dz < tierH; ++dz) {
+                    const int z = 3 + dz;
+                    const bool rim = (x == x0 || x == x1 || row == 1 || row == 4);
+                    if (rim) {
+                        for (int wz = 0; wz < 6; ++wz)
+                            put_bits(g, sm, x, y, z, wz, kHpAllBits,
+                                     m.ceramic_tile);
+                    } else {
+                        for (int wz = 0; wz < 6; ++wz)
+                            put_bits(g, sm, x, y, z, wz, kHpAllBits, m.soil);
+                    }
+                }
+            }
+        }
+
+        for (int x = d.outer.x0; x <= d.outer.x1; ++x) {
+            for (int dy = -2; dy <= 2; ++dy) {
+                const int y = d.midY + dy;
+                put_bits(g, sm, x, y, kHpCatwalkZ - 1, 6, kHpAllBits,
+                         m.pipe_metal);
+                put_bits(g, sm, x, y, kHpCatwalkZ - 1, 7, kHpAllBits, m.tread);
+                if ((dy == -2 || dy == 2) && (x % 6) != 0) {
+                    const std::uint64_t rm = dy == -2 ? kHpRailS : kHpRailN;
+                    for (int rz = 0; rz < 4; ++rz)
+                        put_bits(g, sm, x, y, kHpCatwalkZ, rz, rm,
+                                 rz == 3 ? m.pipe_metal : m.glass);
+                }
+            }
+        }
+
+        for (int y = d.outer.y0; y <= d.outer.y1; ++y) {
+            for (int dx = -2; dx <= 2; ++dx) {
+                const int x = d.midX + dx;
+                put_bits(g, sm, x, y, kHpCatwalkZ - 1, 6, kHpAllBits,
+                         m.pipe_metal);
+                put_bits(g, sm, x, y, kHpCatwalkZ - 1, 7, kHpAllBits, m.tread);
+                if ((dx == -2 || dx == 2) && (y % 6) != 0 &&
+                    (y < d.midY - 2 || y > d.midY + 2)) {
+                    const std::uint64_t rm = dx == -2 ? kHpRailW : kHpRailE;
+                    for (int rz = 0; rz < 4; ++rz)
+                        put_bits(g, sm, x, y, kHpCatwalkZ, rz, rm,
+                                 rz == 3 ? m.pipe_metal : m.glass);
+                }
+            }
+        }
+
+        const int tx = d.midX + 6;
+        const int ty = d.midY + 6;
+        for (int dy = 0; dy <= 2; ++dy) {
+            for (int dx = 0; dx <= 2; ++dx) {
+                const bool wall = (dx == 0 || dx == 2 || dy == 0 || dy == 2);
+                put_bits(g, sm, tx + dx, ty + dy, 10, 7, kHpAllBits, m.plastic);
+                if (wall) {
+                    for (int z = 11; z <= 13; ++z)
+                        for (int wz = 0; wz < kSubDim; ++wz)
+                            put_bits(g, sm, tx + dx, ty + dy, z, wz,
+                                     (dx == 0 || dx == 2) ? kHpGlassX
+                                                          : kHpGlassY,
+                                     m.glass);
+                }
+            }
+        }
+    }
+
+    for (int x = 14; x <= 86; ++x) {
+        for (int y = 41; y <= 45; ++y) {
+            if (hp_in_any_stair_well(x, y)) continue;
+            put_bits(g, sm, x, y, kHpCatwalkZ - 1, 6, kHpAllBits, m.pipe_metal);
+            put_bits(g, sm, x, y, kHpCatwalkZ - 1, 7, kHpAllBits, m.tread);
+        }
     }
 }
 
-bool hp_role_hermetic(std::uint8_t role) {
-    return role == kHpRoleBioAirlock || role == kHpRoleAgroDispatch;
+void hp_stamp_hubs_secret_and_stairs(MacroGrid& g, SubField<CellType>& sm,
+                                     const HpRect& s) {
+    const HpMats& m = hp_mats();
+
+    for (const HpHubInfo& h : kHpHubs) {
+        for (int y = h.shelter.y0; y <= h.shelter.y1; ++y) {
+            for (int x = h.shelter.x0; x <= h.shelter.x1; ++x) {
+                const bool border = (x == h.shelter.x0 || x == h.shelter.x1 ||
+                                     y == h.shelter.y0 || y == h.shelter.y1);
+                if (!border) continue;
+                const bool isDoor = (x == h.doorX && y == h.doorY);
+                for (int z = 3; z <= 6; ++z) {
+                    if (isDoor && (z == 3 || z == 4)) continue;
+                    put_cell(g, sm, x, y, z,
+                             z == 3 ? m.ceramic_tile : m.white_ceramic_tile);
+                }
+            }
+        }
+        for (int y = h.shelter.y0; y <= h.shelter.y1; ++y)
+            for (int x = h.shelter.x0; x <= h.shelter.x1; ++x)
+                put_cell(g, sm, x, y, 7, m.concrete);
+    }
+
+    const int midY = (s.y0 + s.y1) / 2;
+    for (int y = s.y0; y <= s.y1; ++y) {
+        for (int x = s.x0; x <= s.x1; ++x) {
+            const bool border =
+                (x == s.x0 || x == s.x1 || y == s.y0 || y == s.y1);
+            if (!border) continue;
+            const bool falseWall =
+                (x == s.x0 && (y == midY - 1 || y == midY));
+            for (int z = 3; z <= 6; ++z) {
+                if (falseWall && (z == 3 || z == 4)) {
+                    for (int wz = 0; wz < kSubDim; ++wz) {
+                        if (z == 4 && (wz == 5 || wz == 6)) {
+                            put_bits(g, sm, x, y, z, wz, kHpVentMask, m.tread);
+                        } else {
+                            put_bits(g, sm, x, y, z, wz,
+                                     hp_rect_mask(0, 0, 0, 7),
+                                     m.white_ceramic_tile);
+                            put_bits(g, sm, x, y, z, wz,
+                                     hp_rect_mask(1, 1, 0, 7), m.plaster);
+                        }
+                    }
+                } else {
+                    put_cell(g, sm, x, y, z, m.concrete);
+                }
+            }
+        }
+    }
+    for (int y = s.y0; y <= s.y1; ++y)
+        for (int x = s.x0; x <= s.x1; ++x)
+            put_cell(g, sm, x, y, 7, m.concrete);
+
+    for (const HpStairTower& st : kHpStairs) {
+        const int x0 = st.x0;
+        const int y0 = st.y0;
+        for (int z = 3; z <= 14; ++z) {
+            put_cell(g, sm, x0, y0 - 1, z, m.concrete);
+            put_cell(g, sm, x0, y0 + 4, z, m.concrete);
+            put_cell(g, sm, x0 + 7, y0 - 1, z, m.concrete);
+            put_cell(g, sm, x0 + 7, y0 + 4, z, m.concrete);
+        }
+
+        for (int f = 0; f < 4; ++f) {
+            const int wz = 3 + 2 * f;
+            const bool goPosX = (f & 1) == 0;
+            const int landX = goPosX ? x0 : (x0 + 6);
+
+            if (f > 0) {
+                for (int dy = 0; dy < 4; ++dy) {
+                    for (int dx = 0; dx < 2; ++dx) {
+                        put_bits(g, sm, landX + dx, y0 + dy, wz - 1, 6,
+                                 kHpAllBits, m.pipe_metal);
+                        put_bits(g, sm, landX + dx, y0 + dy, wz - 1, 7,
+                                 kHpAllBits, m.tread);
+                    }
+                }
+            }
+
+            const int laneY = goPosX ? y0 : (y0 + 2);
+            for (int t = 0; t < 32; ++t) {
+                const int topH = wz * kSubDim + kHpStepH[t];
+                const int cs = t >> 3;
+                const int inC = t & 7;
+                const int fx = goPosX ? (x0 + 2 + cs) : (x0 + 5 - cs);
+                const int sx = goPosX ? inC : (7 - inC);
+                std::uint64_t colMask = 0ull;
+                for (int sy = 0; sy < kSubDim; ++sy)
+                    colMask |= std::uint64_t{1} << (sy * kSubDim + sx);
+                for (int dy = 0; dy < 2; ++dy) {
+                    for (int d = 0; d < 2; ++d) {
+                        const int h = topH - d;
+                        if (h < 0) continue;
+                        put_bits(g, sm, fx, laneY + dy, h >> 3, h & 7, colMask,
+                                 d == 0 ? m.tread : m.dirty_concrete);
+                    }
+                }
+            }
+        }
+    }
 }
 
 }
 
 void hydroponics_declare_rules(World& world, int, const FloorSpec&,
                                std::uint32_t) {
-    world.subfields().get_or_create<CellType>(kSubMaterialName);
-    world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
     world.gravity().regime = kHydroponicsGravity;
+    world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
+}
+
+void hp_stamp_diagonals_and_detail(MacroGrid& g, SubField<CellType>& sm,
+                                   int number, std::uint32_t seed) {
+    const HpMats& m = hp_mats();
+    const std::uint32_t h =
+        hash3(static_cast<std::uint32_t>(number), seed, 0x99D1u);
+
+    for (int di = 0; di < 3; ++di) {
+        const HpDome& d = kHpDomes[di];
+        const bool flip = ((h >> di) & 1u) != 0u;
+        const int span = d.outer.x1 - d.outer.x0 - 8;
+        for (int step = 0; step <= span; ++step) {
+            const int cx = d.outer.x0 + 4 + step;
+            const int cy =
+                flip ? (d.outer.y1 - 4 - step) : (d.outer.y0 + 4 + step);
+            if (cy < d.outer.y0 + 4 || cy > d.outer.y1 - 4) continue;
+            for (int w = -1; w <= 1; ++w) {
+                put_bits(g, sm, cx, cy + w, kHpCatwalkZ - 1, 6, kHpAllBits,
+                         m.pipe_metal);
+                put_bits(g, sm, cx, cy + w, kHpCatwalkZ - 1, 7, kHpAllBits,
+                         m.tread);
+            }
+            if ((step & 3) == 0) {
+                for (int wz = 0; wz < 4; ++wz)
+                    put_bits(g, sm, cx, cy, 16, wz, kHpPost4x4, m.glass);
+            }
+        }
+        for (int cx = d.outer.x0 + 6; cx <= d.outer.x1 - 6; cx += 8) {
+            if (cx >= d.midX - 2 && cx <= d.midX + 2) continue;
+            for (int wz = 0; wz < 4; ++wz)
+                put_bits(g, sm, cx, d.midY - 2, 3, wz,
+                         hp_rect_mask(1, 6, 2, 5),
+                         wz == 3 ? m.soil : m.ceramic_tile);
+        }
+    }
+
+    const int scarDome = static_cast<int>((h >> 4) % 3u);
+    const HpDome& sd = kHpDomes[scarDome];
+    for (int dx = -1; dx <= 1; ++dx) {
+        for (int wz = 0; wz < 3; ++wz)
+            put_bits(g, sm, sd.midX + 10 + dx, sd.midY + 3, 3, wz,
+                     hp_rect_mask(1, 6, 1, 6), wz == 2 ? m.rust : m.rubble);
+    }
 }
 
 void hydroponics_apply_rules(World& world, int number, const FloorSpec&,
                              std::uint32_t seed) {
-    HpPlan plan;
-    hp_build_plan(plan, seed, number);
-    hp_pour_irrigation(world, plan);
+    const HpMats& m = hp_mats();
+    const std::uint32_t acidDome =
+        hash3(static_cast<std::uint32_t>(number), seed, 0x99A1u) % 3u;
+
+    for (int di = 0; di < 3; ++di) {
+        const HpDome& d = kHpDomes[di];
+        for (int y = d.sump.y0; y <= d.sump.y1; ++y) {
+            for (int x = d.sump.x0; x <= d.sump.x1; ++x) {
+                for (int sz = 0; sz < 6; ++sz)
+                    for (int sy = 0; sy < kSubDim; sy += 2)
+                        for (int sx = 0; sx < kSubDim; sx += 2)
+                            put_atom(world, x, y, 1, sx, sy, sz, m.toxic_gas);
+            }
+        }
+
+        const int x0 = d.outer.x0 + 4;
+        const int x1 = d.outer.x1 - 4;
+        const int y0 = d.outer.y0 + 10;
+        const int y1 = d.outer.y1 - 4;
+        for (int y = y0; y <= y1; ++y) {
+            if (((y - y0) % 6) != 3) continue;
+            if (y >= d.midY - 2 && y <= d.midY + 2) continue;
+            for (int x = x0 + 1; x <= x1 - 1; ++x) {
+                if (x >= d.midX - 2 && x <= d.midX + 2) continue;
+                if (hp_in_rect(x, y, d.sump)) continue;
+                const bool acidZone =
+                    (static_cast<std::uint32_t>(di) == acidDome)
+                        ? (x > d.midX)
+                        : (x > d.midX && y > d.midY);
+                const CellType liq = acidZone ? m.acid : m.water;
+                for (int sy = 1; sy < kSubDim - 1; ++sy)
+                    for (int sx = 0; sx < kSubDim; ++sx)
+                        put_atom(world, x, y, 3, sx, sy, 0, liq);
+            }
+        }
+
+        const int tx = d.midX + 7;
+        const int ty = d.midY + 7;
+        for (int z = 11; z <= 12; ++z)
+            for (int sz = 0; sz < kSubDim; sz += 2)
+                for (int sy = 0; sy < kSubDim; sy += 2)
+                    for (int sx = 0; sx < kSubDim; sx += 2)
+                        put_atom(world, tx, ty, z, sx, sy, sz, m.water);
+    }
 }
 
 void generate_hydroponics_floor(World& world, int number, const FloorSpec&,
@@ -1126,157 +662,98 @@ void generate_hydroponics_floor(World& world, int number, const FloorSpec&,
     if (SubField<StainRGB>* st =
             world.subfields().find<StainRGB>(kStainFieldName))
         st->clear();
+    for (int z = 0; z < kHpDim; ++z)
+        for (int y = 0; y < kHpDim; ++y)
+            for (int x = 0; x < kHpDim; ++x) g.clear_cell(x, y, z);
 
-    HpPlan plan;
-    hp_build_plan(plan, seed, number);
-
+    const HpRect s1 = hp_pick_s1(number, seed);
     sm.reserve_pages(240000);
     hp_stamp_base_strata(g, sm);
-    hp_stamp_conservatory_vault(g, sm);
-
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        const int cy = lattice_coord(ny);
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
-            hp_stamp_tower(g, sm, cx, cy, kHpTowerHalf,
-                           hp_is_lift_tower(nx, ny), true, true, true, true,
-                           plan.towerRole[ny][nx]);
-        }
-    }
-
-    hp_stamp_sanitary_arteries(g, sm);
-
-    for (int by = 0; by < kLatticeDim; ++by) {
-        const int oy = lattice_coord(by);
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            const int ox = lattice_coord(bx);
-            const HpBayPlan& bp = plan.bays[by][bx];
-            if (bp.isPhytotron) {
-                hp_stamp_phytotron_bay(g, sm, ox, oy);
-            } else {
-                hp_stamp_nursery_stair_bay(g, sm, ox, oy);
-                hp_stamp_tower(g, sm, ox + 23, oy + 24, 3, false, false, false,
-                               false, true, bp.annexRole);
-            }
-        }
-    }
+    hp_stamp_domes_and_ceilings(g, sm);
+    hp_stamp_terraces_and_catwalks(g, sm);
+    hp_stamp_hubs_secret_and_stairs(g, sm, s1);
+    hp_stamp_diagonals_and_detail(g, sm, number, seed);
 }
 
-std::uint32_t hydroponics_doorways(int number, std::uint32_t seed,
+std::uint32_t hydroponics_doorways(int, std::uint32_t,
                                    std::vector<Doorway>& out) {
-    HpPlan plan;
-    hp_build_plan(plan, seed, number);
-
-    const SubMask leafX = hp_wall_section(0);
-    const SubMask leafY = hp_wall_section(1);
-    std::uint32_t n = 0u;
-
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        const int cy = lattice_coord(ny);
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
-            for (int t = 0; t < kHpTierCount; ++t) {
-                const std::uint8_t cz =
-                    static_cast<std::uint8_t>(kHpTierWalkZ[t]);
-                out.push_back(Doorway{hp_w8(cx + kHpTowerHalf), hp_w8(cy), cz,
-                                      2u, 0u, leafX});
-                out.push_back(Doorway{hp_w8(cx - kHpTowerHalf), hp_w8(cy), cz,
-                                      2u, 0u, leafX});
-                out.push_back(Doorway{hp_w8(cx), hp_w8(cy + kHpTowerHalf), cz,
-                                      2u, 1u, leafY});
-                out.push_back(Doorway{hp_w8(cx), hp_w8(cy - kHpTowerHalf), cz,
-                                      2u, 1u, leafY});
-                n += 4u;
-            }
-        }
+    out.clear();
+    const auto make_leaf = [](std::uint8_t axis) {
+        SubMask m;
+        const std::uint64_t bits = axis == 0u ? kHpGlassX : kHpGlassY;
+        for (int wz = 0; wz < kSubDim; ++wz) m.words[wz] = bits;
+        return m;
+    };
+    for (const HpHubInfo& h : kHpHubs) {
+        Doorway d;
+        d.cx = static_cast<std::uint8_t>(h.doorX);
+        d.cy = static_cast<std::uint8_t>(h.doorY);
+        d.cz = 3u;
+        d.h = 2u;
+        d.axis = h.doorAxis;
+        d.leaf = make_leaf(h.doorAxis);
+        out.push_back(d);
     }
-
-    for (int by = 0; by < kLatticeDim; ++by) {
-        const int oy = lattice_coord(by);
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            const int ox = lattice_coord(bx);
-            if (plan.bays[by][bx].isPhytotron) continue;
-            for (int t = 0; t < kHpTierCount; ++t) {
-                const std::uint8_t cz =
-                    static_cast<std::uint8_t>(kHpTierWalkZ[t]);
-                out.push_back(Doorway{hp_w8(ox + 23), hp_w8(oy + 21), cz, 2u,
-                                      1u, leafY});
-                ++n;
-            }
-        }
-    }
-    return n;
+    return static_cast<std::uint32_t>(out.size());
 }
 
 std::uint32_t hydroponics_rooms(int number, std::uint32_t seed, FloorRooms& out,
                                 const FloorSpec* spec) {
-    HpPlan plan;
-    hp_build_plan(plan, seed, number);
+    std::uint32_t count = 0u;
+    std::uint32_t idx = 0u;
 
-    std::int16_t decl[kVerbCount] = {};
-    std::uint32_t n = 0u;
+    auto decl = [&](int x, int y, int z, int sx, int sy, int sz,
+                    std::uint16_t tags,
+                    const std::array<std::int16_t, kVerbCount>& v) {
+        RoomBox b;
+        b.x = static_cast<std::uint8_t>(wrap_macro(x));
+        b.y = static_cast<std::uint8_t>(wrap_macro(y));
+        b.z = static_cast<std::uint8_t>(z);
+        b.sx = static_cast<std::uint8_t>(sx);
+        b.sy = static_cast<std::uint8_t>(sy);
+        b.sz = static_cast<std::uint8_t>(sz);
+        const std::uint16_t owner =
+            floor_room_owner(spec, seed, number, idx++, tags);
+        if (room_declare(out, &b, 1, tags, owner, v.data()) != kNoRoom)
+            ++count;
+    };
 
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        const int cy = lattice_coord(ny);
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
-            const bool lift = hp_is_lift_tower(nx, ny);
-            for (int t = 0; t < kHpTierCount; ++t) {
-                const std::uint8_t role = plan.towerRole[ny][nx][t];
-                hp_fill_declared(role, decl);
-                const std::uint16_t tag =
-                    hp_role_hermetic(role) ? kRoomTagHermetic : 0u;
-                const std::uint16_t owner =
-                    floor_room_owner(spec, seed, number, n, tag);
-                const std::uint8_t z0 =
-                    static_cast<std::uint8_t>(kHpTierWalkZ[t]);
-                if (lift) {
-                    const RoomBox ring[4] = {
-                        RoomBox{hp_w8(cx - 3), hp_w8(cy - 3), z0, 7u, 2u,
-                                kHpRoomH},
-                        RoomBox{hp_w8(cx - 3), hp_w8(cy + 2), z0, 7u, 2u,
-                                kHpRoomH},
-                        RoomBox{hp_w8(cx - 3), hp_w8(cy - 1), z0, 2u, 3u,
-                                kHpRoomH},
-                        RoomBox{hp_w8(cx + 2), hp_w8(cy - 1), z0, 2u, 3u,
-                                kHpRoomH},
-                    };
-                    if (room_declare(out, ring, 4, tag, owner, decl) != kNoRoom)
-                        ++n;
-                } else {
-                    const RoomBox box{hp_w8(cx - kHpTowerIn),
-                                      hp_w8(cy - kHpTowerIn), z0, 7u, 7u,
-                                      kHpRoomH};
-                    if (room_declare(out, &box, 1, tag, owner, decl) != kNoRoom)
-                        ++n;
-                }
-            }
-        }
+    std::array<std::int16_t, kVerbCount> vShelter{};
+    vShelter[kVerbShelter] = 44;
+    vShelter[kVerbStore] = 20;
+    vShelter[kVerbDrink] = 12;
+
+    std::array<std::int16_t, kVerbCount> vDome{};
+    vDome[kVerbEat] = 16;
+    vDome[kVerbDrink] = 16;
+    vDome[kVerbStore] = 18;
+
+    std::array<std::int16_t, kVerbCount> vGallery{};
+    vGallery[kVerbSocial] = 12;
+    vGallery[kVerbDrink] = 10;
+    vGallery[kVerbToilet] = 12;
+    vGallery[kVerbSleep] = 6;
+
+    for (const HpHubInfo& h : kHpHubs) {
+        decl(h.shelter.x0 + 1, h.shelter.y0 + 1, 3,
+             h.shelter.x1 - h.shelter.x0 - 1,
+             h.shelter.y1 - h.shelter.y0 - 1, 3, kRoomTagHermetic, vShelter);
+        decl(h.cx - 5, h.cy - 5, 3, 3, 10, 4, 0u, vGallery);
+        decl(h.cx + 3, h.cy - 5, 3, 3, 10, 4, 0u, vGallery);
     }
 
-    for (int by = 0; by < kLatticeDim; ++by) {
-        const int oy = lattice_coord(by);
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            const int ox = lattice_coord(bx);
-            const HpBayPlan& bp = plan.bays[by][bx];
-            if (bp.isPhytotron) continue;
-            for (int t = 0; t < kHpTierCount; ++t) {
-                const std::uint8_t role = bp.annexRole[t];
-                hp_fill_declared(role, decl);
-                const std::uint16_t tag =
-                    hp_role_hermetic(role) ? kRoomTagHermetic : 0u;
-                const std::uint16_t owner =
-                    floor_room_owner(spec, seed, number, n, tag);
-                const std::uint8_t z0 =
-                    static_cast<std::uint8_t>(kHpTierWalkZ[t]);
-                const RoomBox box{hp_w8(ox + 21), hp_w8(oy + 22), z0, 5u, 5u,
-                                  kHpRoomH};
-                if (room_declare(out, &box, 1, tag, owner, decl) != kNoRoom)
-                    ++n;
-            }
-        }
+    for (const HpDome& d : kHpDomes) {
+        const int w = d.outer.x1 - d.outer.x0 - 4;
+        const int h = d.outer.y1 - d.outer.y0 - 12;
+        decl(d.outer.x0 + 2, d.outer.y0 + 10, 3, w, h, 7, 0u, vDome);
+        decl(d.outer.x0 + 2, d.outer.y0 + 10, kHpCatwalkZ, w, h, 5, 0u, vDome);
     }
-    return n;
+
+    decl(26, 74, 3, 16, 14, 5, 0u, vGallery);
+    decl(46, 74, 3, 16, 14, 5, 0u, vGallery);
+    decl(88, 52, 3, 18, 22, 5, 0u, vGallery);
+
+    return count;
 }
 
 }

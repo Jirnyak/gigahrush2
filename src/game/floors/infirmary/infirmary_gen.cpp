@@ -1,9 +1,15 @@
 #include "game/floors/infirmary/infirmary.h"
 
+#include <array>
+#include <cstdint>
+#include <vector>
+
 #include "core/rng.h"
 #include "core/wrap.h"
 #include "world/destruct.h"
-#include "world/lattice.h"
+#include "world/gravity.h"
+#include "world/macro_grid.h"
+#include "world/material_props.h"
 #include "world/materials.h"
 #include "world/matter_stamp.h"
 #include "world/stain.h"
@@ -11,1033 +17,593 @@
 #include "world/types.h"
 #include "world/world.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <vector>
-
 namespace giga::game {
 
 namespace {
 
+inline constexpr int kInfDim = kMacroDim;
+inline constexpr int kInfTierCount = 4;
+inline constexpr int kInfTierWalkZ[kInfTierCount] = {3, 11, 19, 27};
+inline constexpr int kInfVaultZ = 33;
+inline constexpr int kInfRoofCapZ = 36;
+
+inline constexpr std::uint64_t kInfAllBits = ~std::uint64_t{0};
+
+inline constexpr std::uint64_t inf_rect_mask(int x0, int x1, int y0, int y1) {
+    std::uint64_t m = 0ull;
+    for (int y = y0; y <= y1; ++y)
+        for (int x = x0; x <= x1; ++x)
+            m |= std::uint64_t{1} << (y * kSubDim + x);
+    return m;
+}
+
+inline constexpr std::uint64_t kInfPost4x4 = inf_rect_mask(2, 5, 2, 5);
+inline constexpr std::uint64_t kInfGlassX = inf_rect_mask(3, 4, 0, 7);
+inline constexpr std::uint64_t kInfGlassY = inf_rect_mask(0, 7, 3, 4);
+inline constexpr std::uint64_t kInfGlassBrokenX =
+    inf_rect_mask(3, 4, 0, 1) | inf_rect_mask(3, 4, 6, 7);
+inline constexpr std::uint64_t kInfGlassBrokenY =
+    inf_rect_mask(0, 1, 3, 4) | inf_rect_mask(6, 7, 3, 4);
+inline constexpr std::uint64_t kInfRailW = inf_rect_mask(0, 0, 0, 7);
+inline constexpr std::uint64_t kInfRailE = inf_rect_mask(7, 7, 0, 7);
+inline constexpr std::uint64_t kInfRailS = inf_rect_mask(0, 7, 0, 0);
+inline constexpr std::uint64_t kInfRailN = inf_rect_mask(0, 7, 7, 7);
+inline constexpr std::uint64_t kInfVentMask =
+    inf_rect_mask(0, 1, 1, 2) | inf_rect_mask(0, 1, 5, 6);
+
+inline constexpr std::uint8_t kInfStepH[32] = {
+    0,  0,  1,  1,  2,  2,  3,  3,  4,  4,  5,  5,  6,  6,  7,  7,
+    8,  8,  9,  9,  10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15,
+};
+
 struct InfMats {
-    CellType blood;
-    CellType ceramic_tile;
     CellType concrete;
     CellType dirty_concrete;
-    CellType door_hermetic;
-    CellType glass;
-    CellType lino;
     CellType painted_concrete;
-    CellType parquet;
-    CellType pipe_metal;
-    CellType plaster;
-    CellType terrazzo;
-    CellType tin;
-    CellType tread;
-    CellType water;
     CellType white_ceramic_tile;
+    CellType ceramic_tile;
+    CellType terrazzo;
+    CellType tread;
+    CellType glass;
+    CellType plaster;
+    CellType pipe_metal;
+    CellType rust;
+    CellType tin;
+    CellType rubber_floor;
+    CellType rubble;
+    CellType alcohol;
+    CellType blood;
 };
 
 const InfMats& inf_mats() {
     static const InfMats m{
-        material_row("blood"),
-        material_row("ceramic_tile"),
         material_row("concrete"),
         material_row("dirty_concrete"),
-        material_row("door_hermetic"),
-        material_row("glass"),
-        material_row("lino"),
         material_row("painted_concrete"),
-        material_row("parquet"),
-        material_row("pipe_metal"),
-        material_row("plaster"),
+        material_row("white_ceramic_tile"),
+        material_row("ceramic_tile"),
         material_row("terrazzo"),
-        material_row("tin"),
         material_row("tread"),
-        material_row("water"),
-        material_row("white_ceramic_tile")};
+        material_row("glass"),
+        material_row("plaster"),
+        material_row("pipe_metal"),
+        material_row("rust"),
+        material_row("tin"),
+        material_row("rubber_floor"),
+        material_row("rubble"),
+        material_row("alcohol"),
+        material_row("blood"),
+    };
     return m;
 }
 
-inline constexpr int kInfDim = kMacroDim;
-inline constexpr int kInfTierCount = 2;
-inline constexpr int kInfTierWalkZ[kInfTierCount] = {3, 11};
-inline constexpr int kInfRoomH = 3;
-inline constexpr int kInfVaultCeilZ = 22;
-inline constexpr int kInfRoofTopZ = 25;
-inline constexpr int kInfLiftHalf = 6;
-inline constexpr int kInfTowerHalf = 4;
-
-inline constexpr std::uint64_t kInfAllBits = ~std::uint64_t{0};
-inline constexpr std::uint64_t kInfWallY34 = 0x000000FFFF000000ull;
-inline constexpr std::uint64_t kInfWallX34 = 0x1818181818181818ull;
-inline constexpr std::uint64_t kInfEdgeY0 = 0x00000000000000FFull;
-inline constexpr std::uint64_t kInfEdgeY7 = 0xFF00000000000000ull;
-inline constexpr std::uint64_t kInfEdgeX0 = 0x0101010101010101ull;
-inline constexpr std::uint64_t kInfEdgeX7 = 0x8080808080808080ull;
-inline constexpr std::uint64_t kInfFixture4x4 = 0x00003C3C3C3C0000ull;
-inline constexpr std::uint64_t kInfPier6x6 = 0x007E7E7E7E7E7E00ull;
-inline constexpr std::uint64_t kInfConduit2x2 = 0x0000001818000000ull;
-
-inline constexpr int kInfStepH[32] = {
-    0, 0, 1, 1, 2, 2, 3, 3,
-    3, 3, 3, 3, 4, 5, 6, 7,
-    8, 8, 9, 9, 10, 10, 11, 11,
-    11, 11, 11, 11, 12, 13, 14, 15,
+struct InfRect {
+    int x0, y0, x1, y1;
 };
 
-inline std::uint8_t inf_w8(int c) {
-    return static_cast<std::uint8_t>(wrap_macro(c));
+inline bool inf_in_rect(int x, int y, const InfRect& r) {
+    return x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
 }
 
-inline SubMask inf_wall_section(int axis) {
-    SubMask m;
-    const std::uint64_t pat = axis == 0 ? kInfWallX34 : kInfWallY34;
-    for (std::size_t wz = 0; wz < kSubMaskWords; ++wz) m.words[wz] = pat;
-    return m;
-}
-
-inline bool inf_is_lift_tower(int nx, int ny) {
-    return ((nx & 1) == 0) && ((ny & 1) == 0);
-}
-
-inline int inf_tower_half(int nx, int ny) {
-    return inf_is_lift_tower(nx, ny) ? kInfLiftHalf : kInfTowerHalf;
-}
-
-enum : std::uint8_t {
-    kInfRoleLiftReception = 0,
-    kInfRoleOperatingTheater = 1,
-    kInfRoleQuarantineWard = 2,
-    kInfRoleSanitaryDecontam = 3,
-    kInfRoleMedicalLab = 4,
-    kInfRoleHospitalCanteen = 5,
-    kInfRoleDutyQuarters = 6,
+struct InfAtrium {
+    InfRect outer;
+    InfRect well;
 };
 
-struct InfBayPlan {
-    bool isQuarantineGallery = false;
-    std::uint8_t annexRole[kInfTierCount] = {};
+inline constexpr InfAtrium kInfAtriums[2] = {
+    {{24, 24, 64, 64}, {34, 34, 54, 54}},
+    {{88, 24, 122, 64}, {96, 34, 114, 54}},
 };
 
-struct InfPlan {
-    std::uint32_t salt = 0;
-    std::uint8_t towerRole[kLatticeDim][kLatticeDim][kInfTierCount] = {};
-    InfBayPlan bays[kLatticeDim][kLatticeDim];
+inline constexpr InfRect kInfSurgicalWing{24, 88, 60, 118};
+inline constexpr InfRect kInfSecretVaultCands[3] = {
+    {66, 96, 76, 106},
+    {52, 6, 62, 16},
+    {114, 96, 124, 106},
 };
 
-void inf_build_plan(InfPlan& p, std::uint32_t seed, int number) {
-    p.salt = hash_u32(seed ^ (static_cast<std::uint32_t>(number) * 0x9E3779B9u) ^
-                      0x1DF14A10u);
-    if (p.salt == 0u) p.salt = 0x1DF14A10u;
+inline InfRect inf_pick_vault(int number, std::uint32_t seed) {
+    const std::uint32_t ix =
+        hash3(static_cast<std::uint32_t>(number), seed, 0x1251u) % 3u;
+    return kInfSecretVaultCands[ix];
+}
 
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const bool lift = inf_is_lift_tower(nx, ny);
-            for (int t = 0; t < kInfTierCount; ++t) {
-                if (lift) {
-                    p.towerRole[ny][nx][t] = kInfRoleLiftReception;
-                    continue;
-                }
-                const std::uint32_t h = hash_u32(
-                    p.salt ^
-                    static_cast<std::uint32_t>((ny * 31 + nx * 19 + t * 43) *
-                                               2654435761u));
-                const int slot = (nx + ny + static_cast<int>(h & 3u)) % 3;
-                if (t == 0) {
-                    p.towerRole[ny][nx][t] = slot == 0
-                        ? kInfRoleOperatingTheater
-                        : (slot == 1 ? kInfRoleQuarantineWard
-                                     : kInfRoleSanitaryDecontam);
-                } else {
-                    p.towerRole[ny][nx][t] = slot == 0
-                        ? kInfRoleMedicalLab
-                        : (slot == 1 ? kInfRoleHospitalCanteen
-                                     : kInfRoleDutyQuarters);
-                }
-            }
-        }
+struct InfHubInfo {
+    int cx;
+    int cy;
+    InfRect shelter;
+    int doorX;
+    int doorY;
+    std::uint8_t doorAxis;
+};
+
+inline constexpr InfHubInfo kInfHubs[4] = {
+    {16, 16, {4, 12, 9, 20}, 9, 16, 0u},
+    {80, 16, {68, 12, 73, 20}, 73, 16, 0u},
+    {16, 80, {4, 76, 9, 84}, 9, 80, 0u},
+    {80, 80, {68, 76, 73, 84}, 73, 80, 0u},
+};
+
+struct InfStairTower {
+    int x0;
+    int y0;
+};
+
+inline constexpr InfStairTower kInfStairs[6] = {
+    {26, 14}, {66, 40}, {90, 14}, {116, 68}, {34, 78}, {94, 78},
+};
+
+inline bool inf_in_any_well(int x, int y) {
+    for (const InfAtrium& a : kInfAtriums)
+        if (inf_in_rect(x, y, a.well)) return true;
+    return false;
+}
+
+inline bool inf_in_any_lift_shaft(int x, int y) {
+    for (const InfHubInfo& h : kInfHubs) {
+        if (x >= h.cx - kFastShaftR && x <= h.cx + kFastShaftR &&
+            y >= h.cy - kFastShaftR && y <= h.cy + kFastShaftR)
+            return true;
     }
+    return false;
+}
 
-    for (int by = 0; by < kLatticeDim; ++by) {
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            InfBayPlan& bp = p.bays[by][bx];
-            const std::uint32_t h = hash_u32(
-                p.salt ^ 0x41B29C31u ^
-                static_cast<std::uint32_t>((by * 23 + bx * 13) * 0x85EBCA6Bu));
-            bp.isQuarantineGallery = ((bx + by) & 1) == 0;
-            for (int t = 0; t < kInfTierCount; ++t) {
-                const std::uint32_t rh =
-                    hash_u32(h ^ (static_cast<std::uint32_t>(t) * 0x27220A95u));
-                if (t == 0) {
-                    bp.annexRole[t] = (rh & 1u) == 0u
-                        ? kInfRoleOperatingTheater
-                        : kInfRoleSanitaryDecontam;
-                } else {
-                    bp.annexRole[t] = (rh & 1u) == 0u
-                        ? kInfRoleMedicalLab
-                        : kInfRoleDutyQuarters;
-                }
-            }
-        }
+inline bool inf_in_any_stair_well(int x, int y) {
+    for (const InfStairTower& st : kInfStairs) {
+        if (x >= st.x0 && x <= st.x0 + 7 && y >= st.y0 && y <= st.y0 + 3)
+            return true;
     }
+    return false;
 }
 
-void inf_stamp_thin_wall(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                         int z, int axis, CellType mat) {
-    const std::uint64_t pat = axis == 0 ? kInfWallX34 : kInfWallY34;
-    for (int wz = 0; wz < kSubDim; ++wz)
-        put_bits(g, sm, x, y, z, wz, pat, mat);
+inline bool inf_is_reception_corridor(int x, int y) {
+    if (x >= 13 && x <= 19) return true;
+    if (x >= 77 && x <= 83) return true;
+    if (y >= 13 && y <= 19) return true;
+    if (y >= 77 && y <= 83) return true;
+    return false;
 }
 
-void inf_stamp_dado_wall(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                         int z, int axis, CellType lowMat, CellType highMat) {
-    const std::uint64_t pat = axis == 0 ? kInfWallX34 : kInfWallY34;
-    for (int wz = 0; wz < 5; ++wz) put_bits(g, sm, x, y, z, wz, pat, lowMat);
-    for (int wz = 5; wz < kSubDim; ++wz)
-        put_bits(g, sm, x, y, z, wz, pat, highMat);
-}
-
-void inf_stamp_glass_wall(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                          int z, int axis, bool withTopTransom,
-                          CellType frameMat) {
-    const std::uint64_t pat = axis == 0 ? kInfWallX34 : kInfWallY34;
-    const int glassTop = withTopTransom ? 6 : kSubDim;
-    for (int wz = 0; wz < glassTop; ++wz)
-        put_bits(g, sm, x, y, z, wz, pat, inf_mats().glass);
-    for (int wz = glassTop; wz < kSubDim; ++wz)
-        put_bits(g, sm, x, y, z, wz, pat, frameMat);
-}
-
-void inf_stamp_sill_glass_wall(MacroGrid& g, SubField<CellType>& sm, int x,
-                               int y, int z, int axis, CellType lowMat,
-                               CellType sillMat) {
-    const std::uint64_t pat = axis == 0 ? kInfWallX34 : kInfWallY34;
-    for (int wz = 0; wz < 2; ++wz) put_bits(g, sm, x, y, z, wz, pat, lowMat);
-    put_bits(g, sm, x, y, z, 2, pat, sillMat);
-    for (int wz = 3; wz < kSubDim; ++wz)
-        put_bits(g, sm, x, y, z, wz, pat, inf_mats().glass);
-}
-
-void inf_stamp_mezzanine_deck(MacroGrid& g, SubField<CellType>& sm, int x,
-                              int y, int walkZ) {
-    const int fz = walkZ - 1;
-    put_bits(g, sm, x, y, fz, 5, kInfAllBits, inf_mats().concrete);
-    put_bits(g, sm, x, y, fz, 6, kInfAllBits, inf_mats().white_ceramic_tile);
-    put_bits(g, sm, x, y, fz, 7, kInfAllBits, inf_mats().terrazzo);
-}
-
-void inf_stamp_glass_rail(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                          int walkZ, std::uint64_t edgeBits) {
-    put_bits(g, sm, x, y, walkZ, 0, edgeBits, inf_mats().white_ceramic_tile);
-    put_bits(g, sm, x, y, walkZ, 1, edgeBits, inf_mats().glass);
-    put_bits(g, sm, x, y, walkZ, 2, edgeBits, inf_mats().glass);
-    put_bits(g, sm, x, y, walkZ, 3, edgeBits, inf_mats().tin);
-}
-
-void inf_stamp_pendant_boom(MacroGrid& g, SubField<CellType>& sm, int x, int y,
-                            int lampBaseZ, int topAnchorZ) {
-    for (int wz = 0; wz < kSubDim; ++wz)
-        put_bits(g, sm, x, y, lampBaseZ, wz, kInfFixture4x4, inf_mats().tin);
-    for (int z = lampBaseZ + 1; z < topAnchorZ; ++z) {
-        for (int wz = 0; wz < kSubDim; ++wz)
-            put_bits(g, sm, x, y, z, wz, kInfConduit2x2,
-                     inf_mats().pipe_metal);
-    }
-}
-
-void inf_pour_liquid_layers(World& world, int x, int y, int z, int szLo,
-                            int szHi, CellType mat) {
-    for (int sz = szLo; sz <= szHi; ++sz) {
-        for (int sy = 0; sy < kSubDim; ++sy) {
-            for (int sx = 0; sx < kSubDim; ++sx) {
-                put_atom(world, x, y, z, sx, sy, sz, mat);
-            }
-        }
-    }
-}
-
-bool inf_in_decontam_basin(const InfPlan& plan, int x, int y) {
-    const int bx = lattice_axis_of(x);
-    const int by = lattice_axis_of(y);
-    const int ox = lattice_coord(bx);
-    const int oy = lattice_coord(by);
-    int u = wrap_delta(ox, x, kInfDim);
-    int v = wrap_delta(oy, y, kInfDim);
-    int qbx = bx;
-    int qby = by;
-    if (u < 0) {
-        u += kLatticeSpacing;
-        qbx = (bx + kLatticeDim - 1) & (kLatticeDim - 1);
-    }
-    if (v < 0) {
-        v += kLatticeSpacing;
-        qby = (by + kLatticeDim - 1) & (kLatticeDim - 1);
-    }
-    if (plan.bays[qby][qbx].isQuarantineGallery) return false;
-    return (u >= 19 && u <= 21) && (v >= 9 && v <= 10);
-}
-
-void inf_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm,
-                           const InfPlan& plan) {
-    const CellType conc = inf_mats().concrete;
-    const CellType tile = inf_mats().white_ceramic_tile;
-    const CellType ter = inf_mats().terrazzo;
-    const CellType turq = inf_mats().ceramic_tile;
-
-    for (int z = 0; z <= 1; ++z) {
-        for (int y = 0; y < kInfDim; ++y)
-            for (int x = 0; x < kInfDim; ++x) put_cell(g, sm, x, y, z, conc);
-    }
+void inf_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm) {
+    const InfMats& m = inf_mats();
     for (int y = 0; y < kInfDim; ++y) {
         for (int x = 0; x < kInfDim; ++x) {
-            if (inf_in_decontam_basin(plan, x, y)) {
-                for (int wz = 0; wz <= 4; ++wz)
-                    put_bits(g, sm, x, y, 2, wz, kInfAllBits, conc);
-                put_bits(g, sm, x, y, 2, 5, kInfAllBits, turq);
+            put_cell(g, sm, x, y, 0, m.concrete);
+            put_cell(g, sm, x, y, 1, m.dirty_concrete);
+            for (int wz = 0; wz < 7; ++wz)
+                put_bits(g, sm, x, y, 2, wz, kInfAllBits, m.concrete);
+
+            CellType surf = m.terrazzo;
+            if (inf_is_reception_corridor(x, y)) {
+                surf = ((x + y) & 1) == 0 ? m.white_ceramic_tile
+                                          : m.terrazzo;
+            } else if (inf_in_any_well(x, y) ||
+                       inf_in_rect(x, y, kInfSurgicalWing)) {
+                surf = ((x + y) & 1) == 0 ? m.white_ceramic_tile
+                                          : m.ceramic_tile;
+            } else if (inf_in_rect(x, y, kInfSecretVaultCands[0]) ||
+                       inf_in_rect(x, y, kInfSecretVaultCands[1]) ||
+                       inf_in_rect(x, y, kInfSecretVaultCands[2])) {
+                surf = m.rubber_floor;
+            } else if (x == 14 || x == 78 || y == 14 || y == 78) {
+                surf = m.rubber_floor;
             } else {
-                const bool seam = ((x & 3) == 0) || ((y & 3) == 0);
-                for (int wz = 0; wz < 7; ++wz)
-                    put_bits(g, sm, x, y, 2, wz, kInfAllBits, conc);
-                put_bits(g, sm, x, y, 2, 7, kInfAllBits, seam ? ter : tile);
+                surf = ((x & 3) == 0 || (y & 3) == 0) ? m.ceramic_tile
+                                                      : m.terrazzo;
             }
-        }
-    }
-    for (int z = kInfVaultCeilZ; z <= kInfRoofTopZ; ++z) {
-        for (int y = 0; y < kInfDim; ++y)
-            for (int x = 0; x < kInfDim; ++x) put_cell(g, sm, x, y, z, conc);
-    }
-}
-
-void inf_stamp_clinical_vault(MacroGrid& g, SubField<CellType>& sm) {
-    const CellType tile = inf_mats().white_ceramic_tile;
-    const CellType rib = inf_mats().painted_concrete;
-    const CellType turq = inf_mats().ceramic_tile;
-
-    for (int by = 0; by < kLatticeDim; ++by) {
-        const int oy = lattice_coord(by);
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            const int ox = lattice_coord(bx);
-            for (int v = 7; v <= 25; ++v) {
-                const bool isRib =
-                    (v == 8 || v == 12 || v == 16 || v == 20 || v == 24);
-                for (int u = 7; u <= 25; ++u) {
-                    const int du = u - 16;
-                    const int adu = du < 0 ? -du : du;
-                    const int botZ = adu >= 8 ? 19 : (adu >= 5 ? 20 : 21);
-                    const int lowZ = isRib ? (botZ - 1) : botZ;
-                    for (int z = lowZ; z < kInfVaultCeilZ; ++z) {
-                        const CellType mat =
-                            (isRib && z == lowZ) ? rib : tile;
-                        put_cell(g, sm, ox + u, oy + v, z, mat);
-                    }
-                }
-            }
-        }
-    }
-
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        const int cy = lattice_coord(ny);
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
-            const int u0 = inf_tower_half(nx, ny) + 1;
-            const int u1 = kLatticeSpacing -
-                           inf_tower_half((nx + 1) & (kLatticeDim - 1), ny) - 1;
-            for (int u = u0; u <= u1; ++u) {
-                const bool isRib = (u == 10 || u == 16 || u == 22);
-                for (int dy = -1; dy <= 2; ++dy) {
-                    const int lowZ = (dy == -1 || dy == 2) ? 19 : (isRib ? 20 : 21);
-                    for (int z = lowZ; z < kInfVaultCeilZ; ++z) {
-                        put_cell(g, sm, cx + u, cy + dy, z,
-                                 (isRib && z == lowZ) ? turq : tile);
-                    }
-                }
-            }
-            const int v0 = inf_tower_half(nx, ny) + 1;
-            const int v1 = kLatticeSpacing -
-                           inf_tower_half(nx, (ny + 1) & (kLatticeDim - 1)) - 1;
-            for (int v = v0; v <= v1; ++v) {
-                const bool isRib = (v == 10 || v == 16 || v == 22);
-                for (int dx = -1; dx <= 2; ++dx) {
-                    const int lowZ = (dx == -1 || dx == 2) ? 19 : (isRib ? 20 : 21);
-                    for (int z = lowZ; z < kInfVaultCeilZ; ++z) {
-                        put_cell(g, sm, cx + dx, cy + v, z,
-                                 (isRib && z == lowZ) ? turq : tile);
-                    }
-                }
-            }
+            put_bits(g, sm, x, y, 2, 7, kInfAllBits, surf);
         }
     }
 }
 
-void inf_stamp_lift_reception(MacroGrid& g, SubField<CellType>& sm, int cx,
-                              int cy) {
-    const int hw = kInfLiftHalf;
-    const int inW = hw - 1;
-    const CellType conc = inf_mats().concrete;
-    const CellType tile = inf_mats().white_ceramic_tile;
-    const CellType turq = inf_mats().ceramic_tile;
-    const CellType ter = inf_mats().terrazzo;
-    const CellType herm = inf_mats().door_hermetic;
+void inf_stamp_tiers_and_skylight_vault(MacroGrid& g, SubField<CellType>& sm) {
+    const InfMats& m = inf_mats();
 
-    for (int t = 0; t < kInfTierCount; ++t) {
-        const int wz0 = kInfTierWalkZ[t];
-        const int fz = wz0 - 1;
-        const int ceilZ = wz0 + kInfRoomH;
-
-        for (int dy = -inW; dy <= inW; ++dy) {
-            for (int dx = -inW; dx <= inW; ++dx) {
-                if (dx >= -kFastShaftR && dx <= kFastShaftR &&
-                    dy >= -kFastShaftR && dy <= kFastShaftR) {
+    for (int ti = 1; ti < kInfTierCount; ++ti) {
+        const int walkZ = kInfTierWalkZ[ti];
+        const int slabZ = walkZ - 1;
+        for (int y = 0; y < kInfDim; ++y) {
+            for (int x = 0; x < kInfDim; ++x) {
+                if (inf_in_any_lift_shaft(x, y)) continue;
+                if (inf_in_any_stair_well(x, y)) continue;
+                if (inf_in_any_well(x, y)) continue;
+                if (ti == 1 && inf_in_rect(x, y, kInfSurgicalWing) &&
+                    x >= 30 && x <= 54 && y >= 94 && y <= 112)
                     continue;
-                }
-                if (t == 1) {
-                    for (int wz = 0; wz < 7; ++wz)
-                        put_bits(g, sm, cx + dx, cy + dy, fz, wz, kInfAllBits,
-                                 conc);
-                }
-                const bool sterileCross =
-                    (dx >= -2 && dx <= 2) || (dy >= -2 && dy <= 2);
-                put_bits(g, sm, cx + dx, cy + dy, fz, 7, kInfAllBits,
-                         sterileCross ? tile : ter);
 
-                put_bits(g, sm, cx + dx, cy + dy, ceilZ, 0, kInfAllBits, tile);
+                put_bits(g, sm, x, y, slabZ, 0, kInfAllBits,
+                         m.white_ceramic_tile);
+                for (int wz = 1; wz < 7; ++wz)
+                    put_bits(g, sm, x, y, slabZ, wz, kInfAllBits, m.concrete);
+                put_bits(g, sm, x, y, slabZ, 7, kInfAllBits,
+                         inf_is_reception_corridor(x, y) ? m.terrazzo
+                                                         : m.white_ceramic_tile);
+            }
+        }
+    }
+
+    for (int y = 0; y < kInfDim; ++y) {
+        for (int x = 0; x < kInfDim; ++x) {
+            const bool rib = ((x & 7) == 0 || (y & 7) == 0);
+            if (rib) {
+                put_cell(g, sm, x, y, kInfVaultZ - 1, m.white_ceramic_tile);
+                put_cell(g, sm, x, y, kInfVaultZ, m.concrete);
+            } else {
+                put_bits(g, sm, x, y, kInfVaultZ, 0, kInfAllBits,
+                         m.white_ceramic_tile);
                 for (int wz = 1; wz < kSubDim; ++wz)
-                    put_bits(g, sm, cx + dx, cy + dy, ceilZ, wz, kInfAllBits,
-                             conc);
+                    put_bits(g, sm, x, y, kInfVaultZ, wz, kInfAllBits,
+                             m.concrete);
             }
+            for (int z = kInfVaultZ + 1; z <= kInfRoofCapZ; ++z)
+                put_cell(g, sm, x, y, z, m.concrete);
         }
+    }
+}
 
-        for (int sy : {-inW, inW}) {
-            for (int sx : {-inW, inW}) {
-                for (int wz = 0; wz < kSubDim; ++wz) {
-                    put_bits(g, sm, cx + sx, cy + sy, wz0, wz,
-                             kInfConduit2x2, turq);
-                    put_bits(g, sm, cx + sx, cy + sy, wz0 + 1, wz,
-                             kInfConduit2x2, tile);
-                    put_bits(g, sm, cx + sx, cy + sy, wz0 + 2, wz,
-                             kInfConduit2x2, tile);
-                }
-            }
-        }
+void inf_stamp_quarantine_atriums(MacroGrid& g, SubField<CellType>& sm,
+                                  std::uint32_t seed) {
+    const InfMats& m = inf_mats();
 
-        put_bits(g, sm, cx + hw, cy, fz, 6, kInfAllBits, conc);
-        put_bits(g, sm, cx + hw, cy, fz, 7, kInfAllBits, turq);
-        put_bits(g, sm, cx - hw, cy, fz, 6, kInfAllBits, conc);
-        put_bits(g, sm, cx - hw, cy, fz, 7, kInfAllBits, turq);
-        put_bits(g, sm, cx, cy + hw, fz, 6, kInfAllBits, conc);
-        put_bits(g, sm, cx, cy + hw, fz, 7, kInfAllBits, turq);
-        put_bits(g, sm, cx, cy - hw, fz, 6, kInfAllBits, conc);
-        put_bits(g, sm, cx, cy - hw, fz, 7, kInfAllBits, turq);
+    for (int ai = 0; ai < 2; ++ai) {
+        const InfAtrium& a = kInfAtriums[ai];
 
-        for (int z = wz0; z <= ceilZ; ++z) {
-            const bool isFloorLevel = (z == wz0);
-            const bool isMidLevel = (z == wz0 + 1);
-            const bool isTopLevel = (z == wz0 + 2);
-            const bool isDoorZ = isFloorLevel || isMidLevel;
-            const bool isCeilSlab = (z == ceilZ);
+        for (int ti = 0; ti < kInfTierCount; ++ti) {
+            const int wz0 = kInfTierWalkZ[ti];
+            const int topZ = wz0 + 6;
 
-            for (int d = -inW; d <= inW; ++d) {
-                const bool isGlassSpan =
-                    (d >= -4 && d <= -1) || (d >= 1 && d <= 4);
+            for (int y = a.well.y0 - 1; y <= a.well.y1 + 1; ++y) {
+                for (int x = a.well.x0 - 1; x <= a.well.x1 + 1; ++x) {
+                    const bool onW = (x == a.well.x0 - 1);
+                    const bool onE = (x == a.well.x1 + 1);
+                    const bool onS = (y == a.well.y0 - 1);
+                    const bool onN = (y == a.well.y1 + 1);
+                    if (!onW && !onE && !onS && !onN) continue;
+                    const bool corner = (onW || onE) && (onS || onN);
+                    const bool post =
+                        corner || ((onW || onE) && ((y - a.well.y0) % 5 == 0)) ||
+                        ((onS || onN) && ((x - a.well.x0) % 5 == 0));
 
-                auto stamp_side = [&](int wx, int wy, int axis) {
-                    if (isCeilSlab) {
-                        inf_stamp_thin_wall(g, sm, wx, wy, z, axis, conc);
-                    } else if (d == 0 && isDoorZ) {
-                        return;
-                    } else if (d == 0 && isTopLevel) {
-                        inf_stamp_thin_wall(g, sm, wx, wy, z, axis, herm);
-                    } else if (isGlassSpan && isFloorLevel) {
-                        const std::uint64_t pat =
-                            axis == 0 ? kInfWallX34 : kInfWallY34;
-                        put_bits(g, sm, wx, wy, z, 0, pat, turq);
-                        for (int wz = 1; wz < kSubDim; ++wz)
-                            put_bits(g, sm, wx, wy, z, wz, pat,
-                                     inf_mats().glass);
-                    } else if (isGlassSpan && isMidLevel) {
-                        inf_stamp_glass_wall(g, sm, wx, wy, z, axis, false,
-                                             tile);
-                    } else if (isGlassSpan && isTopLevel) {
-                        inf_stamp_glass_wall(g, sm, wx, wy, z, axis, true,
-                                             tile);
-                    } else if (isFloorLevel) {
-                        inf_stamp_dado_wall(g, sm, wx, wy, z, axis, turq, tile);
-                    } else {
-                        inf_stamp_thin_wall(g, sm, wx, wy, z, axis, tile);
+                    if (ti > 0) {
+                        const std::uint64_t rm =
+                            onW ? kInfRailE
+                                : (onE ? kInfRailW
+                                       : (onS ? kInfRailN : kInfRailS));
+                        for (int rz = 0; rz < 4; ++rz)
+                            put_bits(g, sm, x, y, wz0, rz, rm,
+                                     rz == 3 ? m.pipe_metal : m.glass);
                     }
-                };
-
-                stamp_side(cx + hw, cy + d, 0);
-                stamp_side(cx - hw, cy + d, 0);
-                stamp_side(cx + d, cy + hw, 1);
-                stamp_side(cx + d, cy - hw, 1);
-            }
-        }
-    }
-
-    for (int z = 2; z < kInfVaultCeilZ; ++z) {
-        for (int sy : {-hw, hw}) {
-            for (int sx : {-hw, hw}) {
-                put_cell(g, sm, cx + sx, cy + sy, z,
-                         (z & 3) == 0 ? turq : conc);
-            }
-        }
-        if (z >= 7 && z <= 9) {
-            for (int d = -inW; d <= inW; ++d) {
-                const CellType fascia = (z == 8) ? turq : tile;
-                inf_stamp_thin_wall(g, sm, cx + hw, cy + d, z, 0, fascia);
-                inf_stamp_thin_wall(g, sm, cx - hw, cy + d, z, 0, fascia);
-                inf_stamp_thin_wall(g, sm, cx + d, cy + hw, z, 1, fascia);
-                inf_stamp_thin_wall(g, sm, cx + d, cy - hw, z, 1, fascia);
-            }
-        }
-        if (z >= 15) {
-            for (int d = -inW; d <= inW; ++d) {
-                const CellType fascia = (z == 16) ? turq : inf_mats().painted_concrete;
-                inf_stamp_thin_wall(g, sm, cx + hw, cy + d, z, 0, fascia);
-                inf_stamp_thin_wall(g, sm, cx - hw, cy + d, z, 0, fascia);
-                inf_stamp_thin_wall(g, sm, cx + d, cy + hw, z, 1, fascia);
-                inf_stamp_thin_wall(g, sm, cx + d, cy - hw, z, 1, fascia);
-            }
-        }
-    }
-}
-
-void inf_stamp_ward_tower(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
-                          int halfW, bool eastDoor, bool westDoor,
-                          bool northDoor, bool southDoor,
-                          const std::uint8_t (&roles)[kInfTierCount]) {
-    const int inW = halfW - 1;
-    const CellType conc = inf_mats().concrete;
-    const CellType tile = inf_mats().white_ceramic_tile;
-    const CellType turq = inf_mats().ceramic_tile;
-    const CellType herm = inf_mats().door_hermetic;
-
-    for (int t = 0; t < kInfTierCount; ++t) {
-        const int wz0 = kInfTierWalkZ[t];
-        const int fz = wz0 - 1;
-        const int ceilZ = wz0 + kInfRoomH;
-        const std::uint8_t role = roles[t];
-        const bool isHerm =
-            (role == kInfRoleOperatingTheater || role == kInfRoleMedicalLab);
-
-        CellType flMat = tile;
-        if (role == kInfRoleOperatingTheater || role == kInfRoleMedicalLab)
-            flMat = inf_mats().terrazzo;
-        else if (role == kInfRoleSanitaryDecontam)
-            flMat = turq;
-        else if (role == kInfRoleQuarantineWard ||
-                 role == kInfRoleHospitalCanteen)
-            flMat = inf_mats().lino;
-        else if (role == kInfRoleDutyQuarters)
-            flMat = inf_mats().parquet;
-
-        CellType upperSkin = tile;
-        if (role == kInfRoleQuarantineWard || role == kInfRoleHospitalCanteen ||
-            role == kInfRoleDutyQuarters)
-            upperSkin = inf_mats().plaster;
-        else if (role == kInfRoleSanitaryDecontam)
-            upperSkin = turq;
-
-        for (int dy = -inW; dy <= inW; ++dy) {
-            for (int dx = -inW; dx <= inW; ++dx) {
-                if (t == 1) {
-                    for (int wz = 0; wz < 7; ++wz)
-                        put_bits(g, sm, cx + dx, cy + dy, fz, wz, kInfAllBits,
-                                 conc);
-                }
-                put_bits(g, sm, cx + dx, cy + dy, fz, 7, kInfAllBits, flMat);
-                put_bits(g, sm, cx + dx, cy + dy, ceilZ, 0, kInfAllBits, tile);
-                for (int wz = 1; wz < kSubDim; ++wz)
-                    put_bits(g, sm, cx + dx, cy + dy, ceilZ, wz, kInfAllBits,
-                             conc);
-            }
-        }
-
-        if (eastDoor) {
-            put_bits(g, sm, cx + halfW, cy, fz, 6, kInfAllBits, conc);
-            put_bits(g, sm, cx + halfW, cy, fz, 7, kInfAllBits, inf_mats().terrazzo);
-        }
-        if (westDoor) {
-            put_bits(g, sm, cx - halfW, cy, fz, 6, kInfAllBits, conc);
-            put_bits(g, sm, cx - halfW, cy, fz, 7, kInfAllBits, inf_mats().terrazzo);
-        }
-        if (northDoor) {
-            put_bits(g, sm, cx, cy + halfW, fz, 6, kInfAllBits, conc);
-            put_bits(g, sm, cx, cy + halfW, fz, 7, kInfAllBits, inf_mats().terrazzo);
-        }
-        if (southDoor) {
-            put_bits(g, sm, cx, cy - halfW, fz, 6, kInfAllBits, conc);
-            put_bits(g, sm, cx, cy - halfW, fz, 7, kInfAllBits, inf_mats().terrazzo);
-        }
-
-        for (int z = wz0; z <= ceilZ; ++z) {
-            const bool isDoorZ = (z == wz0 || z == wz0 + 1);
-            const bool isWinZ = (z == wz0 + 1);
-            const bool isLintelZ = (z == wz0 + 2);
-            const bool isCeilSlab = (z == ceilZ);
-
-            for (int d = -inW; d <= inW; ++d) {
-                const bool isWinSpan =
-                    (d == -2 || d == -1 || d == 1 || d == 2);
-                const bool isRibbonWin = isWinZ && isWinSpan;
-
-                auto stamp_side = [&](int wx, int wy, int axis, bool hasDoor) {
-                    if (isCeilSlab) {
-                        inf_stamp_thin_wall(g, sm, wx, wy, z, axis, conc);
-                    } else if (hasDoor && d == 0 && isDoorZ) {
-                        return;
-                    } else if (hasDoor && d == 0 && isLintelZ && isHerm) {
-                        inf_stamp_thin_wall(g, sm, wx, wy, z, axis, herm);
-                    } else if (isRibbonWin) {
-                        inf_stamp_glass_wall(g, sm, wx, wy, z, axis, true,
-                                             tile);
-                    } else if (z == wz0 && isWinSpan) {
-                        inf_stamp_sill_glass_wall(g, sm, wx, wy, z, axis, turq,
-                                                  upperSkin);
-                    } else if (z == wz0) {
-                        inf_stamp_dado_wall(g, sm, wx, wy, z, axis, turq,
-                                            upperSkin);
-                    } else {
-                        inf_stamp_thin_wall(g, sm, wx, wy, z, axis, upperSkin);
+                    if (post) {
+                        for (int z = wz0; z <= topZ; ++z)
+                            for (int wz = 0; wz < kSubDim; ++wz)
+                                put_bits(g, sm, x, y, z, wz, kInfPost4x4,
+                                         m.white_ceramic_tile);
                     }
-                };
-
-                stamp_side(cx + halfW, cy + d, 0, eastDoor);
-                stamp_side(cx - halfW, cy + d, 0, westDoor);
-                stamp_side(cx + d, cy + halfW, 1, northDoor);
-                stamp_side(cx + d, cy - halfW, 1, southDoor);
-            }
-        }
-    }
-
-    for (int z = 2; z < kInfVaultCeilZ; ++z) {
-        for (int sy : {-halfW, halfW}) {
-            for (int sx : {-halfW, halfW}) {
-                put_cell(g, sm, cx + sx, cy + sy, z,
-                         (z & 3) == 0 ? tile : conc);
-            }
-        }
-        if ((z >= 7 && z <= 9) || z >= 15) {
-            const CellType band = (z & 3) == 0 ? turq : inf_mats().painted_concrete;
-            for (int d = -inW; d <= inW; ++d) {
-                inf_stamp_thin_wall(g, sm, cx + halfW, cy + d, z, 0, band);
-                inf_stamp_thin_wall(g, sm, cx - halfW, cy + d, z, 0, band);
-                inf_stamp_thin_wall(g, sm, cx + d, cy + halfW, z, 1, band);
-                inf_stamp_thin_wall(g, sm, cx + d, cy - halfW, z, 1, band);
-            }
-        }
-    }
-}
-
-void inf_stamp_arteries(MacroGrid& g, SubField<CellType>& sm) {
-    const int wz1 = kInfTierWalkZ[1];
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        const int cy = lattice_coord(ny);
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
-            const int u0 = inf_tower_half(nx, ny) + 1;
-            const int u1 = kLatticeSpacing -
-                           inf_tower_half((nx + 1) & (kLatticeDim - 1), ny) - 1;
-            for (int u = u0; u <= u1; ++u) {
-                const int x = cx + u;
-                put_bits(g, sm, x, cy - 1, 2, 7, kInfAllBits,
-                         inf_mats().white_ceramic_tile);
-                put_bits(g, sm, x, cy, 2, 7, kInfAllBits, inf_mats().terrazzo);
-                put_bits(g, sm, x, cy + 1, 2, 7, kInfAllBits,
-                         inf_mats().terrazzo);
-                put_bits(g, sm, x, cy + 2, 2, 7, kInfAllBits,
-                         inf_mats().white_ceramic_tile);
-
-                inf_stamp_mezzanine_deck(g, sm, x, cy, wz1);
-                inf_stamp_mezzanine_deck(g, sm, x, cy + 1, wz1);
-                const bool branchOpen = (u == 15 || u == 16);
-                if (!branchOpen) {
-                    inf_stamp_glass_rail(g, sm, x, cy, wz1, kInfEdgeY0);
-                    inf_stamp_glass_rail(g, sm, x, cy + 1, wz1, kInfEdgeY7);
-                }
-                if (u == 10 || u == 16 || u == 22) {
-                    inf_stamp_pendant_boom(g, sm, x, cy, 7, 10);
-                    inf_stamp_pendant_boom(g, sm, x, cy + 1, 16, 20);
                 }
             }
 
-            const int v0 = inf_tower_half(nx, ny) + 1;
-            const int v1 = kLatticeSpacing -
-                           inf_tower_half(nx, (ny + 1) & (kLatticeDim - 1)) - 1;
-            for (int v = v0; v <= v1; ++v) {
-                const int y = cy + v;
-                put_bits(g, sm, cx - 1, y, 2, 7, kInfAllBits,
-                         inf_mats().white_ceramic_tile);
-                put_bits(g, sm, cx, y, 2, 7, kInfAllBits, inf_mats().terrazzo);
-                put_bits(g, sm, cx + 1, y, 2, 7, kInfAllBits,
-                         inf_mats().terrazzo);
-                put_bits(g, sm, cx + 2, y, 2, 7, kInfAllBits,
-                         inf_mats().white_ceramic_tile);
+            const int boxSideW[2] = {a.outer.x0, a.well.x1 + 5};
+            for (int side = 0; side < 2; ++side) {
+                const int bx0 = boxSideW[side];
+                const int bx1 = bx0 + 5;
+                for (int by0 = a.outer.y0 + 2; by0 + 6 <= a.outer.y1 - 2;
+                     by0 += 8) {
+                    const int by1 = by0 + 6;
+                    const std::uint32_t h =
+                        hash3(static_cast<std::uint32_t>(bx0 + ti * 13),
+                              static_cast<std::uint32_t>(by0 + ai * 29), seed);
+                    const bool breached = ((h & 3u) == 0u);
+                    const int faceX = (side == 0) ? bx1 : bx0;
+                    const int doorY = by0 + 3;
 
-                inf_stamp_mezzanine_deck(g, sm, cx, y, wz1);
-                inf_stamp_mezzanine_deck(g, sm, cx + 1, y, wz1);
-                const bool sideOpen = (v == 15 || v == 16);
-                if (!sideOpen) {
-                    inf_stamp_glass_rail(g, sm, cx, y, wz1, kInfEdgeX0);
-                    inf_stamp_glass_rail(g, sm, cx + 1, y, wz1, kInfEdgeX7);
-                }
-                if (v == 10 || v == 16 || v == 22) {
-                    inf_stamp_pendant_boom(g, sm, cx, y, 7, 10);
-                    inf_stamp_pendant_boom(g, sm, cx + 1, y, 16, 20);
+                    for (int y = by0; y <= by1; ++y) {
+                        for (int x = bx0; x <= bx1; ++x) {
+                            const bool onWall = (x == bx0 || x == bx1 ||
+                                                 y == by0 || y == by1);
+                            if (!onWall) continue;
+                            const bool isDoor = (x == faceX && y == doorY);
+                            const bool isGlassFront = (x == faceX && !isDoor);
+                            for (int z = wz0; z <= wz0 + 3; ++z) {
+                                if (isDoor && (z == wz0 || z == wz0 + 1))
+                                    continue;
+                                if (isGlassFront) {
+                                    const std::uint64_t gm =
+                                        (breached && (z == wz0 + 1))
+                                            ? kInfGlassBrokenX
+                                            : kInfGlassX;
+                                    for (int wz = 0; wz < kSubDim; ++wz) {
+                                        const bool sill =
+                                            (z == wz0 && wz < 3);
+                                        put_bits(g, sm, x, y, z, wz, gm,
+                                                 sill ? m.ceramic_tile
+                                                      : m.glass);
+                                    }
+                                } else {
+                                    put_cell(g, sm, x, y, z,
+                                             z == wz0 ? m.ceramic_tile
+                                                      : m.white_ceramic_tile);
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-void inf_stamp_isolation_box(MacroGrid& g, SubField<CellType>& sm, int ox,
-                             int oy, int cu, int cv, bool doorEast) {
-    const CellType conc = inf_mats().concrete;
-    const CellType tile = inf_mats().white_ceramic_tile;
-    const CellType turq = inf_mats().ceramic_tile;
-    const CellType lino = inf_mats().lino;
-    const CellType herm = inf_mats().door_hermetic;
+void inf_stamp_reception_partitions_and_surgical(MacroGrid& g,
+                                                 SubField<CellType>& sm,
+                                                 const InfRect& sv) {
+    const InfMats& m = inf_mats();
 
-    for (int dv = -1; dv <= 1; ++dv) {
-        for (int du = -1; du <= 1; ++du) {
-            put_bits(g, sm, ox + cu + du, oy + cv + dv, 2, 7, kInfAllBits,
-                     lino);
-            put_bits(g, sm, ox + cu + du, oy + cv + dv, 6, 0, kInfAllBits,
-                     tile);
-            for (int wz = 1; wz < kSubDim; ++wz)
-                put_bits(g, sm, ox + cu + du, oy + cv + dv, 6, wz, kInfAllBits,
-                         conc);
-        }
-    }
-
-    for (int sy : {-2, 2}) {
-        for (int sx : {-2, 2}) {
-            for (int z = 3; z <= 6; ++z)
-                put_cell(g, sm, ox + cu + sx, oy + cv + sy, z,
-                         z == 3 ? turq : tile);
-        }
-    }
-
-    for (int z = 3; z <= 6; ++z) {
-        for (int d = -1; d <= 1; ++d) {
-            auto side = [&](int wx, int wy, int axis, bool isDoorSide) {
-                if (z == 6) {
-                    inf_stamp_thin_wall(g, sm, wx, wy, z, axis, conc);
-                } else if (isDoorSide && d == 0 && (z == 3 || z == 4)) {
-                    return;
-                } else if (isDoorSide && d == 0 && z == 5) {
-                    inf_stamp_thin_wall(g, sm, wx, wy, z, axis, herm);
-                } else if (z == 3 && d != 0) {
-                    inf_stamp_sill_glass_wall(g, sm, wx, wy, z, axis, turq,
-                                              tile);
-                } else if (z == 3) {
-                    inf_stamp_dado_wall(g, sm, wx, wy, z, axis, turq, tile);
-                } else if (z == 4) {
-                    inf_stamp_glass_wall(g, sm, wx, wy, z, axis, false, tile);
+    for (const InfHubInfo& h : kInfHubs) {
+        const int px = (h.cx < 64) ? (h.cx + 6) : (h.cx - 6);
+        for (int dy = -6; dy <= 6; ++dy) {
+            if (dy >= -2 && dy <= 2) continue;
+            const int y = h.cy + dy;
+            const bool breached = (dy == -4 || dy == 4);
+            for (int z = 3; z <= 6; ++z) {
+                if (dy == -6 || dy == 6) {
+                    for (int wz = 0; wz < kSubDim; ++wz)
+                        put_bits(g, sm, px, y, z, wz, kInfPost4x4,
+                                 m.white_ceramic_tile);
                 } else {
-                    inf_stamp_glass_wall(g, sm, wx, wy, z, axis, true, tile);
+                    const std::uint64_t gm =
+                        (breached && z == 4) ? kInfGlassBrokenX : kInfGlassX;
+                    for (int wz = 0; wz < kSubDim; ++wz) {
+                        const bool sill = (z == 3 && wz < 2);
+                        put_bits(g, sm, px, y, z, wz, gm,
+                                 sill ? m.ceramic_tile : m.glass);
+                    }
                 }
-            };
-            side(ox + cu + 2, oy + cv + d, 0, doorEast);
-            side(ox + cu - 2, oy + cv + d, 0, !doorEast);
-            side(ox + cu + d, oy + cv + 2, 1, false);
-            side(ox + cu + d, oy + cv - 2, 1, false);
+            }
         }
-    }
-}
 
-void inf_stamp_quarantine_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
-                              int oy) {
-    for (int v = 7; v <= 25; ++v) {
-        for (int u = 7; u <= 25; ++u) {
-            const bool cross = (u >= 14 && u <= 18) || (v >= 14 && v <= 18);
-            put_bits(g, sm, ox + u, oy + v, 2, 7, kInfAllBits,
-                     cross ? inf_mats().terrazzo
-                           : inf_mats().white_ceramic_tile);
+        for (int y = h.shelter.y0; y <= h.shelter.y1; ++y) {
+            for (int x = h.shelter.x0; x <= h.shelter.x1; ++x) {
+                const bool border = (x == h.shelter.x0 || x == h.shelter.x1 ||
+                                     y == h.shelter.y0 || y == h.shelter.y1);
+                if (!border) continue;
+                const bool isDoor = (x == h.doorX && y == h.doorY);
+                for (int z = 3; z <= 6; ++z) {
+                    if (isDoor && (z == 3 || z == 4)) continue;
+                    put_cell(g, sm, x, y, z,
+                             z == 3 ? m.ceramic_tile : m.white_ceramic_tile);
+                }
+            }
         }
+        for (int y = h.shelter.y0; y <= h.shelter.y1; ++y)
+            for (int x = h.shelter.x0; x <= h.shelter.x1; ++x)
+                put_cell(g, sm, x, y, 7, m.concrete);
     }
 
-    inf_stamp_isolation_box(g, sm, ox, oy, 10, 10, true);
-    inf_stamp_isolation_box(g, sm, ox, oy, 22, 10, false);
-    inf_stamp_isolation_box(g, sm, ox, oy, 10, 22, true);
-    inf_stamp_isolation_box(g, sm, ox, oy, 22, 22, false);
-
-    for (int z = 3; z <= 5; ++z) {
-        put_cell(g, sm, ox + 16, oy + 16, z,
-                 z == 3 ? inf_mats().ceramic_tile
-                        : inf_mats().white_ceramic_tile);
-    }
-
-    const int wz1 = kInfTierWalkZ[1];
-    for (int v = 15; v <= 16; ++v) {
-        for (int u = 15; u <= 16; ++u)
-            inf_stamp_mezzanine_deck(g, sm, ox + u, oy + v, wz1);
-    }
-    for (int u = 2; u <= 14; ++u) {
-        inf_stamp_mezzanine_deck(g, sm, ox + u, oy + 15, wz1);
-        inf_stamp_mezzanine_deck(g, sm, ox + u, oy + 16, wz1);
-        inf_stamp_glass_rail(g, sm, ox + u, oy + 15, wz1, kInfEdgeY0);
-        inf_stamp_glass_rail(g, sm, ox + u, oy + 16, wz1, kInfEdgeY7);
-    }
-    for (int u = 17; u <= 31; ++u) {
-        inf_stamp_mezzanine_deck(g, sm, ox + u, oy + 15, wz1);
-        inf_stamp_mezzanine_deck(g, sm, ox + u, oy + 16, wz1);
-        inf_stamp_glass_rail(g, sm, ox + u, oy + 15, wz1, kInfEdgeY0);
-        inf_stamp_glass_rail(g, sm, ox + u, oy + 16, wz1, kInfEdgeY7);
-    }
-    for (int v = 2; v <= 14; ++v) {
-        inf_stamp_mezzanine_deck(g, sm, ox + 15, oy + v, wz1);
-        inf_stamp_mezzanine_deck(g, sm, ox + 16, oy + v, wz1);
-        inf_stamp_glass_rail(g, sm, ox + 15, oy + v, wz1, kInfEdgeX0);
-        inf_stamp_glass_rail(g, sm, ox + 16, oy + v, wz1, kInfEdgeX7);
-    }
-    for (int v = 17; v <= 31; ++v) {
-        inf_stamp_mezzanine_deck(g, sm, ox + 15, oy + v, wz1);
-        inf_stamp_mezzanine_deck(g, sm, ox + 16, oy + v, wz1);
-        inf_stamp_glass_rail(g, sm, ox + 15, oy + v, wz1, kInfEdgeX0);
-        inf_stamp_glass_rail(g, sm, ox + 16, oy + v, wz1, kInfEdgeX7);
-    }
-
-    for (int p : {10, 22}) {
-        inf_stamp_pendant_boom(g, sm, ox + p, oy + 15, 7, 10);
-        inf_stamp_pendant_boom(g, sm, ox + 15, oy + p, 7, 10);
-        inf_stamp_pendant_boom(g, sm, ox + p, oy + 16, 16, 20);
-        inf_stamp_pendant_boom(g, sm, ox + 16, oy + p, 16, 20);
-    }
-}
-
-void inf_stamp_surgical_stair_bay(MacroGrid& g, SubField<CellType>& sm, int ox,
-                                  int oy) {
-    const CellType conc = inf_mats().concrete;
-    const CellType tile = inf_mats().white_ceramic_tile;
-    const CellType turq = inf_mats().ceramic_tile;
-    const CellType ter = inf_mats().terrazzo;
-
-    for (int v = 7; v <= 25; ++v) {
-        for (int u = 7; u <= 25; ++u) {
-            if ((u >= 19 && u <= 21) && (v >= 9 && v <= 10)) continue;
-            const bool curb = ((u == 18 || u == 22) && (v >= 8 && v <= 11)) ||
-                              ((v == 8 || v == 11) && (u >= 18 && u <= 22));
-            put_bits(g, sm, ox + u, oy + v, 2, 7, kInfAllBits,
-                     curb ? turq : ter);
-        }
-    }
-
-    for (int u : {18, 22}) {
-        for (int v : {8, 11}) {
-            for (int z = 3; z <= 13; ++z)
-                put_cell(g, sm, ox + u, oy + v, z, (z & 3) == 0 ? turq : tile);
-        }
-    }
-    for (int v = 8; v <= 11; ++v) {
-        for (int u = 18; u <= 22; ++u) {
-            const bool edge = (u == 18 || u == 22 || v == 8 || v == 11);
-            const bool corner = (u == 18 || u == 22) && (v == 8 || v == 11);
-            put_cell(g, sm, ox + u, oy + v, 10, edge ? conc : tile);
-            put_cell(g, sm, ox + u, oy + v, 13, tile);
-            for (int z = 11; z <= 12; ++z) {
-                if (corner) {
-                    put_cell(g, sm, ox + u, oy + v, z, tile);
-                } else if (u == 18 || u == 22) {
-                    inf_stamp_thin_wall(g, sm, ox + u, oy + v, z, 0,
-                                        inf_mats().glass);
-                } else if (v == 8 || v == 11) {
-                    inf_stamp_thin_wall(g, sm, ox + u, oy + v, z, 1,
-                                        inf_mats().glass);
+    const InfRect& sw = kInfSurgicalWing;
+    for (int y = sw.y0; y <= sw.y1; ++y) {
+        for (int x = sw.x0; x <= sw.x1; ++x) {
+            const bool onW = (x == sw.x0);
+            const bool onE = (x == sw.x1);
+            const bool onS = (y == sw.y0);
+            const bool onN = (y == sw.y1);
+            if (!onW && !onE && !onS && !onN) continue;
+            const bool door =
+                ((onS || onN) && x >= 40 && x <= 44) ||
+                ((onW || onE) && y >= 101 && y <= 105);
+            for (int z = 3; z <= 14; ++z) {
+                if (door && (z == 3 || z == 4 || z == 11 || z == 12)) continue;
+                const std::uint64_t gm =
+                    (onW || onE) ? kInfGlassX : kInfGlassY;
+                for (int wz = 0; wz < kSubDim; ++wz) {
+                    const bool sill = (z == 3 && wz < 3) || (z == 11 && wz < 3);
+                    put_bits(g, sm, x, y, z, wz, gm,
+                             sill ? m.ceramic_tile : m.glass);
                 }
             }
         }
     }
 
-    const int x0 = ox + 7;
-    const int y0 = oy + 14;
-    for (int z = 3; z <= 10; ++z) {
-        put_cell(g, sm, x0 - 1, y0, z, tile);
-        put_cell(g, sm, x0 - 1, y0 + 3, z, tile);
-    }
-    for (int z = 3; z <= 8; ++z) {
-        put_cell(g, sm, x0 + 7, y0 - 1, z, tile);
-        put_cell(g, sm, x0 + 7, y0 + 4, z, tile);
-    }
-
-    for (int f = 0; f < 4; ++f) {
-        const int wz = kInfTierWalkZ[0] + 2 * f;
-        const bool goPosX = (f & 1) == 0;
-        const int landX = goPosX ? x0 : (x0 + 6);
-
-        if (f > 0) {
-            for (int dy = 0; dy < 4; ++dy) {
-                for (int dx = 0; dx < 2; ++dx) {
-                    put_bits(g, sm, landX + dx, y0 + dy, wz - 1, 6, kInfAllBits,
-                             conc);
-                    put_bits(g, sm, landX + dx, y0 + dy, wz - 1, 7, kInfAllBits,
-                             ter);
-                }
-            }
-        }
-
-        const int laneY = goPosX ? y0 : (y0 + 2);
-        for (int t = 0; t < 32; ++t) {
-            const int topH = wz * kSubDim + kInfStepH[t];
-            const int cs = t >> 3;
-            const int inC = t & 7;
-            const int fx = goPosX ? (x0 + 2 + cs) : (x0 + 5 - cs);
-            const int sx = goPosX ? inC : (7 - inC);
-            std::uint64_t colMask = 0ull;
-            for (int sy = 0; sy < kSubDim; ++sy)
-                colMask |= std::uint64_t{1} << (sy * kSubDim + sx);
-
-            for (int row = 0; row < 2; ++row) {
-                for (int th = topH - 1; th <= topH; ++th) {
-                    const CellType mat = th == topH ? ter : conc;
-                    put_bits(g, sm, fx, laneY + row, wrap_macro(th >> 3),
-                             th & 7, colMask, mat);
+    const int midX = (sv.x0 + sv.x1) / 2;
+    const int midY = (sv.y0 + sv.y1) / 2;
+    for (int y = sv.y0; y <= sv.y1; ++y) {
+        for (int x = sv.x0; x <= sv.x1; ++x) {
+            const bool border =
+                (x == sv.x0 || x == sv.x1 || y == sv.y0 || y == sv.y1);
+            if (!border) continue;
+            const bool s1Wall = (x == sv.x0 && (y == midY - 1 || y == midY));
+            const bool s2Vent = (y == sv.y0 && (x == midX - 1 || x == midX));
+            for (int z = 3; z <= 6; ++z) {
+                if (s1Wall && (z == 3 || z == 4)) {
+                    for (int wz = 0; wz < kSubDim; ++wz) {
+                        if (z == 4 && (wz == 5 || wz == 6)) {
+                            put_bits(g, sm, x, y, z, wz, kInfVentMask, m.tread);
+                        } else {
+                            put_bits(g, sm, x, y, z, wz,
+                                     inf_rect_mask(0, 0, 0, 7),
+                                     m.white_ceramic_tile);
+                            put_bits(g, sm, x, y, z, wz,
+                                     inf_rect_mask(1, 1, 0, 7), m.plaster);
+                        }
+                    }
+                } else if (s2Vent && (z == 3 || z == 4)) {
+                    for (int wz = 0; wz < kSubDim; ++wz) {
+                        put_bits(g, sm, x, y, z, wz,
+                                 inf_rect_mask(0, 7, 0, 0), m.rust);
+                        put_bits(g, sm, x, y, z, wz,
+                                 inf_rect_mask(0, 7, 1, 1), m.tin);
+                    }
+                } else {
+                    put_cell(g, sm, x, y, z, m.concrete);
                 }
             }
         }
     }
-
-    const int topZ = kInfTierWalkZ[1];
-    for (int dy = 0; dy < 4; ++dy) {
-        for (int dx = 0; dx < 2; ++dx) {
-            put_bits(g, sm, x0 + dx, y0 + dy, topZ - 1, 5, kInfAllBits, conc);
-            put_bits(g, sm, x0 + dx, y0 + dy, topZ - 1, 6, kInfAllBits, tile);
-            put_bits(g, sm, x0 + dx, y0 + dy, topZ - 1, 7, kInfAllBits, ter);
-        }
-    }
-
-    for (int u = 2; u <= 6; ++u) {
-        inf_stamp_mezzanine_deck(g, sm, ox + u, oy + 15, topZ);
-        inf_stamp_mezzanine_deck(g, sm, ox + u, oy + 16, topZ);
-        inf_stamp_glass_rail(g, sm, ox + u, oy + 15, topZ, kInfEdgeY0);
-        inf_stamp_glass_rail(g, sm, ox + u, oy + 16, topZ, kInfEdgeY7);
-    }
-    for (int u = 7; u <= 14; ++u) {
-        inf_stamp_mezzanine_deck(g, sm, ox + u, oy + 18, topZ);
-        inf_stamp_mezzanine_deck(g, sm, ox + u, oy + 19, topZ);
-        if (u > 8) inf_stamp_glass_rail(g, sm, ox + u, oy + 18, topZ, kInfEdgeY0);
-        inf_stamp_glass_rail(g, sm, ox + u, oy + 19, topZ, kInfEdgeY7);
-    }
-    for (int v = 2; v <= 31; ++v) {
-        inf_stamp_mezzanine_deck(g, sm, ox + 15, oy + v, topZ);
-        inf_stamp_mezzanine_deck(g, sm, ox + 16, oy + v, topZ);
-        const bool westOpen = (v == 18 || v == 19);
-        const bool eastOpen = (v == 15 || v == 16 || v == 18);
-        if (!westOpen)
-            inf_stamp_glass_rail(g, sm, ox + 15, oy + v, topZ, kInfEdgeX0);
-        if (!eastOpen)
-            inf_stamp_glass_rail(g, sm, ox + 16, oy + v, topZ, kInfEdgeX7);
-    }
-    for (int u = 17; u <= 31; ++u) {
-        inf_stamp_mezzanine_deck(g, sm, ox + u, oy + 15, topZ);
-        inf_stamp_mezzanine_deck(g, sm, ox + u, oy + 16, topZ);
-        inf_stamp_glass_rail(g, sm, ox + u, oy + 15, topZ, kInfEdgeY0);
-        if (u < 21 || u > 23)
-            inf_stamp_glass_rail(g, sm, ox + u, oy + 16, topZ, kInfEdgeY7);
-    }
-    for (int u = 17; u <= 23; ++u) {
-        inf_stamp_mezzanine_deck(g, sm, ox + u, oy + 18, topZ);
-        if (u < 21 || u > 23)
-            inf_stamp_glass_rail(g, sm, ox + u, oy + 18, topZ, kInfEdgeY0);
-    }
-    for (int u = 21; u <= 23; ++u) {
-        inf_stamp_mezzanine_deck(g, sm, ox + u, oy + 17, topZ);
-    }
-
-    inf_stamp_pendant_boom(g, sm, ox + 16, oy + 10, 16, 20);
-    inf_stamp_pendant_boom(g, sm, ox + 16, oy + 22, 16, 20);
-    inf_stamp_pendant_boom(g, sm, ox + 20, oy + 15, 7, 10);
+    for (int y = sv.y0; y <= sv.y1; ++y)
+        for (int x = sv.x0; x <= sv.x1; ++x)
+            put_cell(g, sm, x, y, 7, m.concrete);
 }
 
-void inf_pour_fluids(World& world, const InfPlan& plan) {
-    const CellType cWater = inf_mats().water;
-    const CellType cBlood = inf_mats().blood;
+void inf_stamp_stair_towers(MacroGrid& g, SubField<CellType>& sm) {
+    const InfMats& m = inf_mats();
+    for (const InfStairTower& st : kInfStairs) {
+        const int x0 = st.x0;
+        const int y0 = st.y0;
+        for (int z = 3; z <= 31; ++z) {
+            put_cell(g, sm, x0, y0 - 1, z, m.white_ceramic_tile);
+            put_cell(g, sm, x0, y0 + 4, z, m.white_ceramic_tile);
+            put_cell(g, sm, x0 + 7, y0 - 1, z, m.white_ceramic_tile);
+            put_cell(g, sm, x0 + 7, y0 + 4, z, m.white_ceramic_tile);
+        }
 
-    for (int by = 0; by < kLatticeDim; ++by) {
-        const int oy = lattice_coord(by);
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            const int ox = lattice_coord(bx);
-            if (plan.bays[by][bx].isQuarantineGallery) continue;
+        for (int f = 0; f < 12; ++f) {
+            const int wz = 3 + 2 * f;
+            const bool goPosX = (f & 1) == 0;
+            const int landX = goPosX ? x0 : (x0 + 6);
 
-            for (int v = 9; v <= 10; ++v) {
-                for (int u = 19; u <= 21; ++u) {
-                    inf_pour_liquid_layers(world, ox + u, oy + v, 2, 6, 7,
-                                           cWater);
+            if (f > 0) {
+                for (int dy = 0; dy < 4; ++dy) {
+                    for (int dx = 0; dx < 2; ++dx) {
+                        put_bits(g, sm, landX + dx, y0 + dy, wz - 1, 6,
+                                 kInfAllBits, m.concrete);
+                        put_bits(g, sm, landX + dx, y0 + dy, wz - 1, 7,
+                                 kInfAllBits, m.terrazzo);
+                    }
                 }
             }
-            for (int v = 9; v <= 10; ++v) {
-                inf_pour_liquid_layers(world, ox + 20, oy + v, 11, 0, 5,
-                                       cBlood);
+
+            const int laneY = goPosX ? y0 : (y0 + 2);
+            for (int t = 0; t < 32; ++t) {
+                const int topH = wz * kSubDim + kInfStepH[t];
+                const int cs = t >> 3;
+                const int inC = t & 7;
+                const int fx = goPosX ? (x0 + 2 + cs) : (x0 + 5 - cs);
+                const int sx = goPosX ? inC : (7 - inC);
+                std::uint64_t colMask = 0ull;
+                for (int sy = 0; sy < kSubDim; ++sy)
+                    colMask |= std::uint64_t{1} << (sy * kSubDim + sx);
+                for (int dy = 0; dy < 2; ++dy) {
+                    for (int d = 0; d < 2; ++d) {
+                        const int h = topH - d;
+                        if (h < 0) continue;
+                        put_bits(g, sm, fx, laneY + dy, h >> 3, h & 7, colMask,
+                                 d == 0 ? m.terrazzo : m.concrete);
+                    }
+                }
             }
         }
     }
-}
-
-void inf_fill_declared(std::uint8_t role, std::int16_t (&decl)[kVerbCount]) {
-    for (std::size_t i = 0; i < kVerbCount; ++i) decl[i] = 0;
-    switch (role) {
-        case kInfRoleLiftReception:
-            decl[kVerbShelter] = 20;
-            decl[kVerbStore] = 14;
-            decl[kVerbDrink] = 12;
-            decl[kVerbSleep] = 12;
-            decl[kVerbSocial] = 10;
-            break;
-        case kInfRoleOperatingTheater:
-            decl[kVerbShelter] = 16;
-            decl[kVerbStore] = 18;
-            decl[kVerbDrink] = 10;
-            break;
-        case kInfRoleQuarantineWard:
-            decl[kVerbSleep] = 22;
-            decl[kVerbDrink] = 12;
-            decl[kVerbStore] = 10;
-            break;
-        case kInfRoleSanitaryDecontam:
-            decl[kVerbDrink] = 18;
-            decl[kVerbToilet] = 20;
-            break;
-        case kInfRoleMedicalLab:
-            decl[kVerbShelter] = 14;
-            decl[kVerbStore] = 18;
-            decl[kVerbSocial] = 10;
-            break;
-        case kInfRoleHospitalCanteen:
-            decl[kVerbEat] = 18;
-            decl[kVerbDrink] = 14;
-            decl[kVerbSocial] = 12;
-            break;
-        case kInfRoleDutyQuarters:
-            decl[kVerbSleep] = 20;
-            decl[kVerbSocial] = 12;
-            break;
-        default:
-            decl[kVerbStore] = 10;
-            break;
-    }
-}
-
-bool inf_role_hermetic(std::uint8_t role) {
-    return role == kInfRoleLiftReception || role == kInfRoleOperatingTheater ||
-           role == kInfRoleMedicalLab;
 }
 
 }
 
 void infirmary_declare_rules(World& world, int, const FloorSpec&,
                              std::uint32_t) {
-    world.subfields().get_or_create<CellType>(kSubMaterialName);
-    world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
     world.gravity().regime = kInfirmaryGravity;
+    world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
 }
 
-void infirmary_apply_rules(World& world, int number, const FloorSpec&,
-                           std::uint32_t seed) {
-    InfPlan plan;
-    inf_build_plan(plan, seed, number);
-    inf_pour_fluids(world, plan);
+void infirmary_apply_rules(World& world, int, const FloorSpec&,
+                           std::uint32_t) {
+    const InfMats& m = inf_mats();
+
+    static constexpr InfRect kAlcoholSpills[3] = {
+        {38, 40, 44, 44},
+        {100, 40, 106, 44},
+        {34, 98, 42, 104},
+    };
+    for (const InfRect& r : kAlcoholSpills) {
+        for (int y = r.y0; y <= r.y1; ++y)
+            for (int x = r.x0; x <= r.x1; ++x)
+                for (int sy = 1; sy < kSubDim - 1; sy += 2)
+                    for (int sx = 1; sx < kSubDim - 1; sx += 2)
+                        put_atom(world, x, y, 3, sx, sy, 0, m.alcohol);
+    }
+
+    static constexpr InfRect kBloodPools[3] = {
+        {46, 46, 50, 50},
+        {106, 46, 110, 50},
+        {46, 102, 52, 106},
+    };
+    for (const InfRect& r : kBloodPools) {
+        for (int y = r.y0; y <= r.y1; ++y)
+            for (int x = r.x0; x <= r.x1; ++x)
+                for (int sy = 0; sy < kSubDim; sy += 2)
+                    for (int sx = 0; sx < kSubDim; sx += 2)
+                        put_atom(world, x, y, 3, sx, sy, 0, m.blood);
+    }
+}
+
+void inf_stamp_diagonals_and_acoustics(MacroGrid& g, SubField<CellType>& sm,
+                                       int number, std::uint32_t seed) {
+    const InfMats& m = inf_mats();
+    const std::uint32_t h =
+        hash3(static_cast<std::uint32_t>(number), seed, 0x12D1u);
+
+    for (int ai = 0; ai < 2; ++ai) {
+        const InfAtrium& a = kInfAtriums[ai];
+        const bool flip = ((h >> ai) & 1u) != 0u;
+        const int span = a.well.x1 - a.well.x0;
+        const int bridgeZs[2] = {11, 19};
+        for (int bi = 0; bi < 2; ++bi) {
+            const int bz = bridgeZs[bi];
+            const bool dirFlip = flip ^ (bi == 1);
+            for (int step = 0; step <= span; ++step) {
+                const int cx = a.well.x0 + step;
+                const int cy =
+                    dirFlip ? (a.well.y1 - step) : (a.well.y0 + step);
+                if (cy < a.well.y0 || cy > a.well.y1) continue;
+                for (int w = -1; w <= 1; ++w) {
+                    put_bits(g, sm, cx, cy + w, bz - 1, 6, kInfAllBits,
+                             m.white_ceramic_tile);
+                    put_bits(g, sm, cx, cy + w, bz - 1, 7, kInfAllBits,
+                             w == 0 ? m.rubber_floor : m.tread);
+                    if (w == -1 || w == 1) {
+                        for (int rz = 0; rz < 4; ++rz)
+                            put_bits(g, sm, cx, cy + w, bz, rz,
+                                     w == -1 ? kInfRailS : kInfRailN,
+                                     rz == 3 ? m.pipe_metal : m.glass);
+                    }
+                }
+            }
+        }
+        for (int s = 0; s < 5; ++s) {
+            const int gx = a.well.x0 + 3 + s * 3;
+            const int gy = a.well.y0 + 3 + s * 2;
+            put_bits(g, sm, gx, gy, 2, 7, inf_rect_mask(1, 6, 1, 6), m.glass);
+        }
+        for (int cx = a.well.x0 + 4; cx <= a.well.x1 - 4; cx += 6) {
+            for (int wz = 0; wz < 4; ++wz)
+                put_bits(g, sm, cx, a.well.y0 + 2, 3, wz,
+                         inf_rect_mask(1, 6, 2, 5),
+                         wz == 3 ? m.white_ceramic_tile : m.ceramic_tile);
+        }
+    }
+
+    for (int d = 0; d < 3; ++d) {
+        const int rx = 38 + d * 4 + static_cast<int>((h >> (d * 2)) & 3u);
+        const int ry = 44 + d * 2;
+        for (int wz = 0; wz < 2; ++wz)
+            put_bits(g, sm, rx, ry, 3, wz, inf_rect_mask(1, 5, 1, 5), m.rubble);
+    }
 }
 
 void generate_infirmary_floor(World& world, int number, const FloorSpec&,
@@ -1053,196 +619,118 @@ void generate_infirmary_floor(World& world, int number, const FloorSpec&,
         for (int y = 0; y < kInfDim; ++y)
             for (int x = 0; x < kInfDim; ++x) g.clear_cell(x, y, z);
 
-    InfPlan plan;
-    inf_build_plan(plan, seed, number);
-
+    const InfRect sv = inf_pick_vault(number, seed);
     sm.reserve_pages(240000);
-    inf_stamp_base_strata(g, sm, plan);
-    inf_stamp_clinical_vault(g, sm);
-
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        const int cy = lattice_coord(ny);
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
-            if (inf_is_lift_tower(nx, ny)) {
-                inf_stamp_lift_reception(g, sm, cx, cy);
-            } else {
-                inf_stamp_ward_tower(g, sm, cx, cy, kInfTowerHalf, true, true,
-                                     true, true, plan.towerRole[ny][nx]);
-            }
-        }
-    }
-
-    inf_stamp_arteries(g, sm);
-
-    for (int by = 0; by < kLatticeDim; ++by) {
-        const int oy = lattice_coord(by);
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            const int ox = lattice_coord(bx);
-            const InfBayPlan& bp = plan.bays[by][bx];
-            if (bp.isQuarantineGallery) {
-                inf_stamp_quarantine_bay(g, sm, ox, oy);
-            } else {
-                inf_stamp_surgical_stair_bay(g, sm, ox, oy);
-                inf_stamp_ward_tower(g, sm, ox + 22, oy + 22, 3, false, false,
-                                     false, true, bp.annexRole);
-            }
-        }
-    }
+    inf_stamp_base_strata(g, sm);
+    inf_stamp_tiers_and_skylight_vault(g, sm);
+    inf_stamp_quarantine_atriums(g, sm, seed);
+    inf_stamp_reception_partitions_and_surgical(g, sm, sv);
+    inf_stamp_diagonals_and_acoustics(g, sm, number, seed);
+    inf_stamp_stair_towers(g, sm);
 }
 
-std::uint32_t infirmary_doorways(int number, std::uint32_t seed,
+std::uint32_t infirmary_doorways(int, std::uint32_t,
                                  std::vector<Doorway>& out) {
-    InfPlan plan;
-    inf_build_plan(plan, seed, number);
+    out.clear();
+    const auto make_leaf = [](std::uint8_t axis) {
+        SubMask m;
+        const std::uint64_t bits = axis == 0u ? kInfGlassX : kInfGlassY;
+        for (int wz = 0; wz < kSubDim; ++wz) m.words[wz] = bits;
+        return m;
+    };
+    for (const InfHubInfo& h : kInfHubs) {
+        Doorway d;
+        d.cx = static_cast<std::uint8_t>(h.doorX);
+        d.cy = static_cast<std::uint8_t>(h.doorY);
+        d.cz = 3u;
+        d.h = 2u;
+        d.axis = h.doorAxis;
+        d.leaf = make_leaf(h.doorAxis);
+        out.push_back(d);
+    }
+    for (const InfAtrium& a : kInfAtriums) {
+        for (int ti = 0; ti < 3; ++ti) {
+            const int wz0 = kInfTierWalkZ[ti];
+            for (int by0 = a.outer.y0 + 2; by0 + 6 <= a.outer.y1 - 2;
+                 by0 += 8) {
+                Doorway dw;
+                dw.cx = static_cast<std::uint8_t>(a.outer.x0 + 5);
+                dw.cy = static_cast<std::uint8_t>(by0 + 3);
+                dw.cz = static_cast<std::uint8_t>(wz0);
+                dw.h = 2u;
+                dw.axis = 0u;
+                dw.leaf = make_leaf(0u);
+                out.push_back(dw);
 
-    const SubMask leafX = inf_wall_section(0);
-    const SubMask leafY = inf_wall_section(1);
-    std::uint32_t n = 0u;
-
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        const int cy = lattice_coord(ny);
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
-            const int hw = inf_tower_half(nx, ny);
-            for (int t = 0; t < kInfTierCount; ++t) {
-                const std::uint8_t cz =
-                    static_cast<std::uint8_t>(kInfTierWalkZ[t]);
-                out.push_back(
-                    Doorway{inf_w8(cx + hw), inf_w8(cy), cz, 2u, 0u, leafX});
-                out.push_back(
-                    Doorway{inf_w8(cx - hw), inf_w8(cy), cz, 2u, 0u, leafX});
-                out.push_back(
-                    Doorway{inf_w8(cx), inf_w8(cy + hw), cz, 2u, 1u, leafY});
-                out.push_back(
-                    Doorway{inf_w8(cx), inf_w8(cy - hw), cz, 2u, 1u, leafY});
-                n += 4u;
+                Doorway de = dw;
+                de.cx = static_cast<std::uint8_t>(a.well.x1 + 5);
+                out.push_back(de);
             }
         }
     }
-
-    for (int by = 0; by < kLatticeDim; ++by) {
-        const int oy = lattice_coord(by);
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            const int ox = lattice_coord(bx);
-            if (plan.bays[by][bx].isQuarantineGallery) {
-                const std::uint8_t cz =
-                    static_cast<std::uint8_t>(kInfTierWalkZ[0]);
-                out.push_back(
-                    Doorway{inf_w8(ox + 12), inf_w8(oy + 10), cz, 2u, 0u,
-                            leafX});
-                out.push_back(
-                    Doorway{inf_w8(ox + 20), inf_w8(oy + 10), cz, 2u, 0u,
-                            leafX});
-                out.push_back(
-                    Doorway{inf_w8(ox + 12), inf_w8(oy + 22), cz, 2u, 0u,
-                            leafX});
-                out.push_back(
-                    Doorway{inf_w8(ox + 20), inf_w8(oy + 22), cz, 2u, 0u,
-                            leafX});
-                n += 4u;
-            } else {
-                for (int t = 0; t < kInfTierCount; ++t) {
-                    const std::uint8_t cz =
-                        static_cast<std::uint8_t>(kInfTierWalkZ[t]);
-                    out.push_back(
-                        Doorway{inf_w8(ox + 22), inf_w8(oy + 19), cz, 2u, 1u,
-                                leafY});
-                    ++n;
-                }
-            }
-        }
-    }
-    return n;
+    return static_cast<std::uint32_t>(out.size());
 }
 
 std::uint32_t infirmary_rooms(int number, std::uint32_t seed, FloorRooms& out,
                               const FloorSpec* spec) {
-    InfPlan plan;
-    inf_build_plan(plan, seed, number);
+    std::uint32_t count = 0u;
+    std::uint32_t idx = 0u;
 
-    std::int16_t decl[kVerbCount] = {};
-    std::uint32_t n = 0u;
+    auto decl = [&](int x, int y, int z, int sx, int sy, int sz,
+                    std::uint16_t tags,
+                    const std::array<std::int16_t, kVerbCount>& v) {
+        RoomBox b;
+        b.x = static_cast<std::uint8_t>(wrap_macro(x));
+        b.y = static_cast<std::uint8_t>(wrap_macro(y));
+        b.z = static_cast<std::uint8_t>(z);
+        b.sx = static_cast<std::uint8_t>(sx);
+        b.sy = static_cast<std::uint8_t>(sy);
+        b.sz = static_cast<std::uint8_t>(sz);
+        const std::uint16_t owner =
+            floor_room_owner(spec, seed, number, idx++, tags);
+        if (room_declare(out, &b, 1, tags, owner, v.data()) != kNoRoom)
+            ++count;
+    };
 
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        const int cy = lattice_coord(ny);
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
-            const bool lift = inf_is_lift_tower(nx, ny);
-            for (int t = 0; t < kInfTierCount; ++t) {
-                const std::uint8_t role = plan.towerRole[ny][nx][t];
-                inf_fill_declared(role, decl);
-                const std::uint16_t tag =
-                    inf_role_hermetic(role) ? kRoomTagHermetic : 0u;
-                const std::uint16_t owner =
-                    floor_room_owner(spec, seed, number, n, tag);
-                const std::uint8_t z0 =
-                    static_cast<std::uint8_t>(kInfTierWalkZ[t]);
-                if (lift) {
-                    const RoomBox ring[4] = {
-                        RoomBox{inf_w8(cx - 5), inf_w8(cy - 5), z0, 11u, 4u,
-                                kInfRoomH},
-                        RoomBox{inf_w8(cx - 5), inf_w8(cy + 2), z0, 11u, 4u,
-                                kInfRoomH},
-                        RoomBox{inf_w8(cx - 5), inf_w8(cy - 1), z0, 4u, 3u,
-                                kInfRoomH},
-                        RoomBox{inf_w8(cx + 2), inf_w8(cy - 1), z0, 4u, 3u,
-                                kInfRoomH},
-                    };
-                    if (room_declare(out, ring, 4, tag, owner, decl) != kNoRoom)
-                        ++n;
-                } else {
-                    const RoomBox box{inf_w8(cx - 3), inf_w8(cy - 3), z0, 7u,
-                                      7u, kInfRoomH};
-                    if (room_declare(out, &box, 1, tag, owner, decl) != kNoRoom)
-                        ++n;
-                }
-            }
+    std::array<std::int16_t, kVerbCount> vShelter{};
+    vShelter[kVerbShelter] = 44;
+    vShelter[kVerbStore] = 20;
+    vShelter[kVerbDrink] = 12;
+
+    std::array<std::int16_t, kVerbCount> vWard{};
+    vWard[kVerbSleep] = 22;
+    vWard[kVerbDrink] = 12;
+    vWard[kVerbStore] = 16;
+
+    std::array<std::int16_t, kVerbCount> vReception{};
+    vReception[kVerbSocial] = 14;
+    vReception[kVerbDrink] = 12;
+    vReception[kVerbToilet] = 12;
+    vReception[kVerbEat] = 8;
+
+    for (const InfHubInfo& h : kInfHubs) {
+        decl(h.shelter.x0 + 1, h.shelter.y0 + 1, 3,
+             h.shelter.x1 - h.shelter.x0 - 1,
+             h.shelter.y1 - h.shelter.y0 - 1, 3, kRoomTagHermetic, vShelter);
+        decl(h.cx - 5, h.cy - 5, 3, 3, 10, 4, 0u, vReception);
+        decl(h.cx + 3, h.cy - 5, 3, 3, 10, 4, 0u, vReception);
+    }
+
+    for (const InfAtrium& a : kInfAtriums) {
+        decl(a.well.x0 + 1, a.well.y0 + 1, 3, a.well.x1 - a.well.x0 - 1,
+             a.well.y1 - a.well.y0 - 1, 7, 0u, vReception);
+        for (int ti = 0; ti < kInfTierCount; ++ti) {
+            const int z = kInfTierWalkZ[ti];
+            decl(a.outer.x0 + 1, a.outer.y0 + 2, z, 4, 34, 4, 0u, vWard);
+            decl(a.well.x1 + 6, a.outer.y0 + 2, z, 4, 34, 4, 0u, vWard);
         }
     }
 
-    for (int by = 0; by < kLatticeDim; ++by) {
-        const int oy = lattice_coord(by);
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            const int ox = lattice_coord(bx);
-            const InfBayPlan& bp = plan.bays[by][bx];
-            if (bp.isQuarantineGallery) {
-                static constexpr int kIsoCenters[4][2] = {
-                    {10, 10}, {22, 10}, {10, 22}, {22, 22},
-                };
-                for (int bi = 0; bi < 4; ++bi) {
-                    inf_fill_declared(kInfRoleQuarantineWard, decl);
-                    const std::uint16_t tag =
-                        (bi == 0 || bi == 3) ? kRoomTagHermetic : 0u;
-                    const std::uint16_t owner =
-                        floor_room_owner(spec, seed, number, n, tag);
-                    const RoomBox box{
-                        inf_w8(ox + kIsoCenters[bi][0] - 1),
-                        inf_w8(oy + kIsoCenters[bi][1] - 1),
-                        static_cast<std::uint8_t>(kInfTierWalkZ[0]), 3u, 3u,
-                        kInfRoomH};
-                    if (room_declare(out, &box, 1, tag, owner, decl) != kNoRoom)
-                        ++n;
-                }
-            } else {
-                for (int t = 0; t < kInfTierCount; ++t) {
-                    const std::uint8_t role = bp.annexRole[t];
-                    inf_fill_declared(role, decl);
-                    const std::uint16_t tag =
-                        inf_role_hermetic(role) ? kRoomTagHermetic : 0u;
-                    const std::uint16_t owner =
-                        floor_room_owner(spec, seed, number, n, tag);
-                    const std::uint8_t z0 =
-                        static_cast<std::uint8_t>(kInfTierWalkZ[t]);
-                    const RoomBox box{inf_w8(ox + 20), inf_w8(oy + 20), z0, 5u,
-                                      5u, kInfRoomH};
-                    if (room_declare(out, &box, 1, tag, owner, decl) != kNoRoom)
-                        ++n;
-                }
-            }
-        }
-    }
-    return n;
+    decl(26, 90, 3, 32, 26, 7, 0u, vWard);
+    decl(26, 90, 11, 32, 26, 5, 0u, vReception);
+    decl(88, 92, 3, 24, 24, 5, 0u, vWard);
+
+    return count;
 }
 
 }

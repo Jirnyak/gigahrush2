@@ -22,10 +22,13 @@ namespace giga::game {
 namespace {
 
 struct PadicMats {
+    CellType asbestos_slate;
     CellType brick;
     CellType ceramic_tile;
     CellType concrete;
     CellType dirty_concrete;
+    CellType door_steel;
+    CellType glass;
     CellType lino;
     CellType painted_concrete;
     CellType painted_wood;
@@ -33,7 +36,10 @@ struct PadicMats {
     CellType plaster;
     CellType rubber_floor;
     CellType rubble;
+    CellType rubble_concrete;
+    CellType rust;
     CellType terrazzo;
+    CellType tin;
     CellType tread;
     CellType wallpaper;
     CellType water;
@@ -42,10 +48,13 @@ struct PadicMats {
 
 const PadicMats& mats() {
     static const PadicMats m{
+        material_row("asbestos_slate"),
         material_row("brick"),
         material_row("ceramic_tile"),
         material_row("concrete"),
         material_row("dirty_concrete"),
+        material_row("door_steel"),
+        material_row("glass"),
         material_row("lino"),
         material_row("painted_concrete"),
         material_row("painted_wood"),
@@ -53,7 +62,10 @@ const PadicMats& mats() {
         material_row("plaster"),
         material_row("rubber_floor"),
         material_row("rubble"),
+        material_row("rubble_concrete"),
+        material_row("rust"),
         material_row("terrazzo"),
+        material_row("tin"),
         material_row("tread"),
         material_row("wallpaper"),
         material_row("water"),
@@ -61,42 +73,43 @@ const PadicMats& mats() {
     return m;
 }
 
+inline constexpr int kStorey = 3;
+inline constexpr int kLastBase = 123;
+inline constexpr int kCeilW = 6;
+inline constexpr int kFloorW = 7;
 
-inline constexpr int kStorey = 3;      // cells per storey
-inline constexpr int kLastBase = 123;  // storeys at b = 0,3,...,123; 126..127 attic
-inline constexpr int kCeilW = 6;       // sandwich: ceiling sub-layer == mask word 6
-inline constexpr int kFloorW = 7;      // sandwich: floor sub-layer  == mask word 7
+inline constexpr int kBasementTopZ = 35;
+inline constexpr int kHiveTopZ = 89;
 
-// слой sz маски — ровно одно u64 (бит = sx + 8·sy + 64·sz): штамп слоя — один OR
 inline constexpr std::uint64_t kAllBits = ~std::uint64_t{0};
-// Thin wall bits inside one layer: sy in {3,4} / sx in {3,4}.
 inline constexpr std::uint64_t kWallY34 = 0x000000FFFF000000ull;
 inline constexpr std::uint64_t kWallX34 = 0x1818181818181818ull;
-// Grate bars: sx even, every sy row ("1/8 0 1/8 0" along x).
-inline constexpr std::uint64_t kGrateBars = 0x5555555555555555ull;
-// Stair entry strip: sx in [0,5) — the shared landing at the shaft mouth.
+inline constexpr std::uint64_t kWallY3 = 0x00000000FF000000ull;
+inline constexpr std::uint64_t kWallX3 = 0x0808080808080808ull;
+inline constexpr std::uint64_t kGrateBars = 0xFF81A58181A581FFull;
 inline constexpr std::uint64_t kEntryX04 = 0x1F1F1F1F1F1F1F1Full;
+inline constexpr std::uint64_t kBeamCenter = 0x000000FFFF000000ull;
+inline constexpr std::uint64_t kEdgeRing = 0xFF818181818181FFull;
 
-// Corridor bands hug the lattice lines so every lobby is a corridor crossing.
-inline constexpr int kCorr0 = kLatticeHalf; // 16: corridor cells {16,17} etc.
+inline constexpr int kCorr0 = kLatticeHalf;
 
 inline std::uint32_t lcg(std::uint32_t& s) {
     s = s * 1664525u + 1013904223u;
     return s;
 }
-inline int rnd(std::uint32_t& s, int lo, int hi) { // inclusive
+inline int rnd(std::uint32_t& s, int lo, int hi) {
     return lo + static_cast<int>(lcg(s) % static_cast<std::uint32_t>(hi - lo + 1));
 }
 
 struct PlanWall {
-    std::uint8_t axis; // 0: wall line x==c spanning y; 1: wall line y==c spanning x
+    std::uint8_t axis;
     std::uint8_t c;
-    std::uint8_t a0;   // start along the span axis (wrapped)
-    std::uint8_t len;  // cells covered (unwrapped length)
+    std::uint8_t a0;
+    std::uint8_t len;
     std::uint8_t kind;
 };
 struct PlanStair {
-    std::uint8_t x, y; // box cells [x, x+3] times rows {y (flight A), y+1 (flight B)}
+    std::uint8_t x, y;
 };
 struct Rect {
     int x0, x1, y0, y1;
@@ -109,20 +122,35 @@ enum : std::uint8_t {
 };
 struct PlanRoom {
     Rect r;
-    std::uint8_t leaf; // kLeaf*
+    std::uint8_t leaf;
+};
+
+struct AtriumCollapse {
+    std::size_t roomIdx;
+    int bLo;
+    int bHi;
+};
+
+struct SecretChamber {
+    std::size_t roomIdx;
+    int b;
+    std::uint8_t kind;
+    int doorX;
+    int doorY;
 };
 
 struct Plan {
     std::vector<PlanWall> walls;
-    std::vector<Doorway> doors;      // z ignored here; stamped per storey
+    std::vector<Doorway> doors;
     std::vector<PlanStair> stairs;
-    std::vector<PlanRoom> rooms;     // все обитаемые листья — для объявления комнат
-    std::vector<CellType> floorMat;  // per plan cell; 0 = open shaft column
+    std::vector<PlanRoom> rooms;
+    std::vector<AtriumCollapse> atriums;
+    std::vector<SecretChamber> secrets;
+    std::vector<CellType> floorMat;
     std::vector<std::uint8_t> cellKind;
     std::vector<std::uint16_t> cellRoom;
-    std::vector<std::uint8_t> grate;     // corridor grate strips
-    std::vector<std::uint8_t> opening;   // doorway/entry-gap cells: no wall at z=b..b+1
-    // block index (0..15) of each cell, 0xFF = corridor — hole placement uses it
+    std::vector<std::uint8_t> grate;
+    std::vector<std::uint8_t> opening;
     std::vector<std::uint8_t> blockOf;
 };
 
@@ -192,7 +220,7 @@ void mark_room(Plan& p, const Rect& r, std::uint8_t kind, std::uint16_t rid) {
 void furnish_apartment(Plan& p, std::uint32_t& rng, const Rect& apt,
                        const Rect& block) {
     std::vector<Rect> rooms;
-    bsp(p, rng, apt, 5, /*doors=*/true, rooms);
+    bsp(p, rng, apt, 5, true, rooms);
     for (int pass = 0; pass < 2 && pass < static_cast<int>(rooms.size()); ++pass) {
         std::size_t best = 0;
         std::int32_t bestArea = 0x7FFFFFFF;
@@ -201,7 +229,7 @@ void furnish_apartment(Plan& p, std::uint32_t& rng, const Rect& apt,
                                    (rooms[i].y1 - rooms[i].y0);
             if (a < bestArea) { bestArea = a; best = i; }
         }
-        fill_mat(p, rooms[best], mats().lino, /*interiorOnly=*/true);
+        fill_mat(p, rooms[best], mats().lino, true);
         p.rooms.push_back({rooms[best],
                            pass == 0 ? kLeafToilet : kLeafKitchen});
         mark_room(p, rooms[best], pass == 0 ? 2 : 3,
@@ -226,6 +254,44 @@ void furnish_apartment(Plan& p, std::uint32_t& rng, const Rect& apt,
     else add_door(p, at, e.c, 1);
 }
 
+bool room_near_hub(const Rect& r) {
+    for (int y = r.y0; y <= r.y1; ++y)
+        for (int x = r.x0; x <= r.x1; ++x)
+            if (fast_hub_near(x, y) >= 0) return true;
+    return false;
+}
+
+bool is_room_excluded_at(const Plan& p, std::size_t ridx, int b) {
+    for (const AtriumCollapse& ac : p.atriums) {
+        if (ac.roomIdx == ridx && b >= ac.bLo && b <= ac.bHi) return true;
+    }
+    for (const SecretChamber& sc : p.secrets) {
+        if (sc.roomIdx == ridx && b == sc.b) return true;
+    }
+    return false;
+}
+
+inline bool is_lattice_shaft_cell(int x, int y) {
+    return (wrap_macro(x) & 31) == 16 && (wrap_macro(y) & 31) == 16;
+}
+
+bool is_torus_well(int x, int y) {
+    const int wx = wrap_macro(x);
+    const int wy = wrap_macro(y);
+    for (int ny = 0; ny < kLatticeDim; ++ny) {
+        const int cy = lattice_coord(ny);
+        for (int nx = 0; nx < kLatticeDim; ++nx) {
+            if (((nx & 1) == 0) && ((ny & 1) == 0)) continue;
+            const int cx = lattice_coord(nx);
+            if ((wx == cx || wx == wrap_macro(cx + 1)) &&
+                (wy == cy || wy == wrap_macro(cy + 1))) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 void build_plan(Plan& p, std::uint32_t seed, int number) {
     p.floorMat.assign(static_cast<std::size_t>(kMacroDim) * kMacroDim, mats().terrazzo);
     p.cellKind.assign(p.floorMat.size(), 0);
@@ -236,10 +302,8 @@ void build_plan(Plan& p, std::uint32_t seed, int number) {
     std::uint32_t rng = hash_u32(seed ^
                              (static_cast<std::uint32_t>(number) * 0x9E3779B9u) ^
                              0x7AD1Cu);
-    if (rng == 0) rng = 0x7AD1Cu; // an all-zero LCG stream is a degenerate plan
+    if (rng == 0) rng = 0x7AD1Cu;
 
-    // Corridor grates: bars every 16 cells along each corridor, both rows, off
-    // the lattice lines (x%16 in {8,9} never hits a corridor band).
     for (int i = 0; i < kLatticeDim; ++i) {
         const int c = kCorr0 + i * kLatticeSpacing;
         for (int t = 0; t < kMacroDim; ++t) {
@@ -250,7 +314,7 @@ void build_plan(Plan& p, std::uint32_t seed, int number) {
         }
     }
 
-    // Blocks: 4x4, each 30x30 wall lines, bounded by corridors on all sides.
+    std::vector<std::pair<std::size_t, int>> stripDoors;
     for (int bj = 0; bj < kLatticeDim; ++bj) {
         for (int bi = 0; bi < kLatticeDim; ++bi) {
             const int bx = kCorr0 + bi * kLatticeSpacing + 2;
@@ -263,7 +327,6 @@ void build_plan(Plan& p, std::uint32_t seed, int number) {
                     p.floorMat[p2(x, y)] = mats().parquet;
                     p.blockOf[p2(x, y)] = bIdx;
                 }
-            // Perimeter walls.
             add_wall(p, 0, block.x0, block.y0, block.y1, 1);
             add_wall(p, 0, block.x1, block.y0, block.y1, 1);
             add_wall(p, 1, block.y0, block.x0, block.x1, 1);
@@ -272,104 +335,274 @@ void build_plan(Plan& p, std::uint32_t seed, int number) {
             Rect main = block;
             const bool hasStair = ((bi + bj) & 1) == 0;
             if (hasStair) {
-                // Stair box on the north edge (facing the X-corridor): rows
-                // by+1, by+2 between ring walls, entry gap in the perimeter.
                 const int sx = bx + 13;
                 p.stairs.push_back({w8(sx), w8(by + 1)});
-                add_wall(p, 1, by + 3, block.x0, block.x1, 3); // strip boundary
-                add_wall(p, 0, sx - 1, by, by + 3, 2);          // shaft ring west
-                add_wall(p, 0, sx + 4, by, by + 3, 2);          // shaft ring east
-                p.opening[p2(sx, by)] = 1;                   // corridor mouth
+                add_wall(p, 1, by + 3, block.x0, block.x1, 3);
+                add_wall(p, 0, sx - 1, by, by + 3, 2);
+                add_wall(p, 0, sx + 4, by, by + 3, 2);
+                p.opening[p2(sx, by)] = 1;
                 for (int ly = by + 1; ly <= by + 2; ++ly)
                     for (int lx = sx; lx <= sx + 3; ++lx) {
-                        p.floorMat[p2(lx, ly)] = 0; // open shaft column
+                        p.floorMat[p2(lx, ly)] = 0;
                         p.cellKind[p2(lx, ly)] = 5;
                     }
-                // The two strip remainders beside the shaft become shallow
-                // corridor-facing rooms (storage, концьержки).
                 std::vector<Rect> strip;
                 bsp(p, rng, {block.x0, sx - 1, by, by + 3}, 6, true, strip);
                 bsp(p, rng, {sx + 4, block.x1, by, by + 3}, 6, true, strip);
                 for (const Rect& s : strip) {
                     const int at = rnd(rng, s.x0 + 1, s.x1 - 1);
-                    add_door(p, at, by, 1); // each opens onto the corridor
-                    fill_mat(p, s, mats().rubber_floor, /*interiorOnly=*/true);
+                    add_door(p, at, by, 1);
+                    fill_mat(p, s, mats().rubber_floor, true);
                     p.rooms.push_back({s, kLeafStrip});
+                    const std::size_t idx = p.rooms.size() - 1u;
                     mark_room(p, s, 4, static_cast<std::uint16_t>(p.rooms.size()));
+                    stripDoors.emplace_back(idx, at);
                 }
                 main.y0 = by + 3;
             }
 
-            // Apartments (solid between), then rooms (doored) inside each.
             std::vector<Rect> apts;
-            bsp(p, rng, main, 9, /*doors=*/false, apts);
+            bsp(p, rng, main, 9, false, apts);
             for (const Rect& a : apts) furnish_apartment(p, rng, a, block);
+        }
+    }
+
+    static constexpr int kAtriumBands[4][2] = {
+        {12, 30},
+        {33, 54},
+        {57, 78},
+        {81, 102},
+    };
+    int atriumCount = 0;
+    for (std::size_t i = 0; i < p.rooms.size() && atriumCount < 4; ++i) {
+        const PlanRoom& pr = p.rooms[i];
+        if (pr.leaf != kLeafDwelling) continue;
+        if ((pr.r.x1 - pr.r.x0) < 6 || (pr.r.y1 - pr.r.y0) < 6) continue;
+        if (room_near_hub(pr.r)) continue;
+        const int wantQuad = atriumCount;
+        const int qx = (wrap_macro(pr.r.x0) >= 64) ? 1 : 0;
+        const int qy = (wrap_macro(pr.r.y0) >= 64) ? 1 : 0;
+        if ((qy * 2 + qx) != wantQuad) continue;
+        p.atriums.push_back({i, kAtriumBands[atriumCount][0], kAtriumBands[atriumCount][1]});
+        ++atriumCount;
+    }
+
+    static constexpr int kS1Storeys[3] = {12, 45, 78};
+    int s1Placed = 0;
+    bool s3Placed = false;
+    for (const auto& [ridx, dx] : stripDoors) {
+        const PlanRoom& pr = p.rooms[ridx];
+        if (room_near_hub(pr.r)) continue;
+        if (s1Placed < 3) {
+            p.secrets.push_back({ridx, kS1Storeys[s1Placed], 1u, dx, pr.r.y0});
+            ++s1Placed;
+        } else if (!s3Placed) {
+            p.secrets.push_back({ridx, 39, 3u, dx, pr.r.y0});
+            s3Placed = true;
+            break;
         }
     }
 }
 
-// The sandwich of one storey, at cell layer zc (== b+2, or 127 for the attic).
 void stamp_sandwich(MacroGrid& g, SubField<CellType>& sm, const Plan& p,
                     int zc) {
-    const bool deep = zc < 18;
+    const bool basement = zc <= kBasementTopZ;
+    const bool attic = zc > kHiveTopZ;
     const std::uint32_t storeyIdx = static_cast<std::uint32_t>(zc / kStorey);
+    const int bAbove = (zc == kMacroDim - 1) ? 0 : (zc + 1);
+    const int bBelow = (zc == kMacroDim - 1) ? kLastBase : (zc - 2);
+
     for (int y = 0; y < kMacroDim; ++y) {
         for (int x = 0; x < kMacroDim; ++x) {
+            if (is_lattice_shaft_cell(x, y) || fast_hub_near(x, y) >= 0) continue;
             const std::size_t i2 = p2(x, y);
             const CellType mat = p.floorMat[i2];
-            if (mat == 0) continue; // stair shaft: open, landings stamped there
+            if (mat == 0) continue;
+
+            if (zc == kMacroDim - 1 && is_torus_well(x, y)) {
+                put_bits(g, sm, x, y, zc, kFloorW, kEdgeRing, mats().tread);
+                continue;
+            }
+
+            const std::uint16_t rid = p.cellRoom[i2];
+            if (rid > 0u) {
+                const std::size_t ridx = static_cast<std::size_t>(rid - 1u);
+                bool inAtrium = false;
+                for (const AtriumCollapse& ac : p.atriums) {
+                    if (ac.roomIdx == ridx && bAbove > ac.bLo && bAbove <= ac.bHi) {
+                        inAtrium = true;
+                        break;
+                    }
+                }
+                if (inAtrium) {
+                    const Rect& r = p.rooms[ridx].r;
+                    const int dxR = x - r.x0;
+                    const int dyR = y - r.y0;
+                    const bool onDiag = (dxR == dyR) || (dxR + dyR == (r.x1 - r.x0));
+                    const bool onEdge = (x == r.x0 + 1 || x == r.x1 - 1 ||
+                                         y == r.y0 + 1 || y == r.y1 - 1);
+                    if (onDiag && ((bAbove & 1) == 0)) {
+                        const std::uint64_t diagPat =
+                            (dxR == dyR) ? 0xC0E070381C0E0703ull
+                                         : 0x03070E1C3870E0C0ull;
+                        put_bits(g, sm, x, y, zc, kFloorW, diagPat,
+                                 mats().dirty_concrete);
+                    } else if (onEdge) {
+                        put_bits(g, sm, x, y, zc, kFloorW, kBeamCenter,
+                                 mats().rust);
+                    } else if (x == (r.x0 + r.x1) / 2) {
+                        put_bits(g, sm, x, y, zc, kFloorW, kWallX34,
+                                 mats().rust);
+                    }
+                    continue;
+                }
+
+                for (const SecretChamber& sc : p.secrets) {
+                    if (sc.kind == 3u && sc.roomIdx == ridx && bBelow == sc.b) {
+                        const Rect& r = p.rooms[ridx].r;
+                        const bool isHatch =
+                            (x == (r.x0 + r.x1) / 2) && (y == (r.y0 + r.y1) / 2);
+                        put_bits(g, sm, x, y, zc, kFloorW, kAllBits,
+                                 isHatch ? mats().tread : mats().lino);
+                        goto next_cell;
+                    }
+                }
+            }
+
             if (p.grate[i2]) {
                 put_bits(g, sm, x, y, zc, kFloorW, kGrateBars, mats().tread);
                 continue;
             }
-            const std::uint8_t ck = p.cellKind[i2];
-            const std::uint32_t rh = hash_u32(
-                static_cast<std::uint32_t>(p.cellRoom[i2]) * 0x9E3779B9u ^
-                storeyIdx * 0x85EBCA6Bu ^
-                static_cast<std::uint32_t>(p.blockOf[i2]) * 2654435761u);
-            CellType floorMat = mat;
-            CellType ceilMat = mats().plaster;
-            if (deep) {
-                ceilMat = mats().dirty_concrete;
-                if (ck == 0 || ck == 4) {
-                    floorMat = mats().rubber_floor;
-                } else {
+            {
+                const std::uint8_t ck = p.cellKind[i2];
+                const std::uint32_t rh = hash_u32(
+                    static_cast<std::uint32_t>(rid) * 0x9E3779B9u ^
+                    storeyIdx * 0x85EBCA6Bu ^
+                    static_cast<std::uint32_t>(p.blockOf[i2]) * 2654435761u);
+                CellType floorMat = mat;
+                CellType ceilMat = mats().plaster;
+                bool fragileFloor = false;
+                if (basement) {
+                    ceilMat = mats().dirty_concrete;
+                    if (ck == 0 || ck == 4) {
+                        floorMat = mats().dirty_concrete;
+                    } else {
+                        floorMat = (rh & 1u) != 0u ? mats().rubber_floor
+                                                   : mats().dirty_concrete;
+                    }
+                } else if (attic) {
+                    ceilMat = mats().asbestos_slate;
+                    floorMat = (ck == 0) ? mats().tread
+                                         : ((rh & 1u) != 0u ? mats().concrete
+                                                            : mats().tread);
+                } else if (ck == 0) {
+                    floorMat = mats().terrazzo;
+                    ceilMat = mats().painted_concrete;
+                } else if (ck == 1) {
+                    fragileFloor = (rh % 3u) == 0u;
+                    floorMat = fragileFloor
+                        ? ((rh & 4u) != 0u ? mats().plaster : mats().parquet)
+                        : ((rh % 3u) == 1u ? mats().lino : mats().parquet);
+                } else if (ck == 2) {
+                    floorMat = (rh & 1u) != 0u ? mats().white_ceramic_tile
+                                               : mats().ceramic_tile;
+                } else if (ck == 3) {
+                    floorMat = (rh & 1u) != 0u ? mats().lino : mats().ceramic_tile;
+                } else if (ck == 4) {
                     floorMat = (rh & 1u) != 0u ? mats().rubber_floor
                                                : mats().dirty_concrete;
+                    ceilMat = mats().dirty_concrete;
                 }
-            } else if (ck == 0) {
-                floorMat = mats().terrazzo;
-                ceilMat = mats().painted_concrete;
-            } else if (ck == 1) {
-                floorMat = (rh % 3u) == 0u ? mats().lino : mats().parquet;
-            } else if (ck == 2) {
-                floorMat = (rh & 1u) != 0u ? mats().white_ceramic_tile
-                                           : mats().ceramic_tile;
-            } else if (ck == 3) {
-                floorMat = (rh & 1u) != 0u ? mats().lino : mats().ceramic_tile;
-            } else if (ck == 4) {
-                floorMat = (rh & 1u) != 0u ? mats().rubber_floor
-                                           : mats().dirty_concrete;
-                ceilMat = mats().dirty_concrete;
+                put_bits(g, sm, x, y, zc, kFloorW, kAllBits, floorMat);
+                if (!fragileFloor)
+                    put_bits(g, sm, x, y, zc, kCeilW, kAllBits, ceilMat);
+                if (ck == 0 && (zc == 2 || (zc % 12) == 2)) {
+                    const CellType hubMats[4] = {
+                        mats().ceramic_tile,
+                        mats().lino,
+                        mats().door_steel,
+                        mats().brick,
+                    };
+                    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+                        std::uint8_t hx8 = 0u, hy8 = 0u;
+                        fast_hub_cell(hub, hx8, hy8);
+                        const int dxH = wrap_delta(static_cast<int>(hx8), x, kMacroDim);
+                        const int dyH = wrap_delta(static_cast<int>(hy8), y, kMacroDim);
+                        const int adx = dxH < 0 ? -dxH : dxH;
+                        const int ady = dyH < 0 ? -dyH : dyH;
+                        if (ady == 0 && adx >= 2 && adx <= 10) {
+                            put_bits(g, sm, x, y, zc, kFloorW, kWallY34, hubMats[hub]);
+                            put_bits(g, sm, x, y, zc, kCeilW, kWallY34, hubMats[hub]);
+                        } else if (adx == 0 && ady >= 2 && ady <= 10) {
+                            put_bits(g, sm, x, y, zc, kFloorW, kWallX34, hubMats[hub]);
+                            put_bits(g, sm, x, y, zc, kCeilW, kWallX34, hubMats[hub]);
+                        }
+                    }
+                }
             }
-            put_bits(g, sm, x, y, zc, kFloorW, kAllBits, floorMat);
-            put_bits(g, sm, x, y, zc, kCeilW, kAllBits, ceilMat);
+        next_cell:;
         }
     }
 }
 
-// Thin walls, floor to ceiling (22 sub-voxels), with door/entry gaps at
-// z = b..b+1 and the lintel kept at b+2.
 void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b) {
-    const bool deep = b < 18;
+    const bool basement = b <= kBasementTopZ;
+    const bool attic = b > kHiveTopZ;
     const std::uint32_t storeyIdx = static_cast<std::uint32_t>(b / kStorey);
     for (const PlanWall& w : p.walls) {
         const std::uint64_t pat = w.axis == 0 ? kWallX34 : kWallY34;
         for (int k = 0; k < w.len; ++k) {
             const int x = w.axis == 0 ? w.c : wrap_macro(w.a0 + k);
             const int y = w.axis == 0 ? wrap_macro(w.a0 + k) : w.c;
+            if (is_lattice_shaft_cell(x, y) || fast_hub_near(x, y) >= 0) continue;
             const std::size_t i2 = p2(x, y);
             const bool gap = p.opening[i2] != 0;
+
+            bool sealSecretS1 = false;
+            bool sealSecretS3 = false;
+            if (gap) {
+                for (const SecretChamber& sc : p.secrets) {
+                    if (sc.b == b && wrap_macro(sc.doorX) == wrap_macro(x) &&
+                        wrap_macro(sc.doorY) == wrap_macro(y)) {
+                        if (sc.kind == 1u) sealSecretS1 = true;
+                        else if (sc.kind == 3u) sealSecretS3 = true;
+                        break;
+                    }
+                }
+            }
+
+            if (sealSecretS1) {
+                const std::uint64_t thin = w.axis == 0 ? kWallX3 : kWallY3;
+                for (int wz = 0; wz < 8; ++wz) {
+                    put_bits(g, sm, x, y, b, wz, thin, mats().plaster);
+                    if (wz == 1 || wz == 6) {
+                        put_bits(g, sm, x, y, b + 1, wz, thin, mats().glass);
+                    } else if (wz == 7) {
+                        put_bits(g, sm, x, y, b + 1, wz, thin, mats().tread);
+                    } else {
+                        put_bits(g, sm, x, y, b + 1, wz, thin, mats().plaster);
+                    }
+                }
+                for (int wz = 0; wz < 6; ++wz)
+                    put_bits(g, sm, x, y, b + 2, wz, pat, mats().painted_concrete);
+                put_bits(g, sm, x, wrap_macro(y - 1), b, 0,
+                         0x0000000000001818ull, mats().rubble);
+                for (int wz = 0; wz < 3; ++wz)
+                    put_bits(g, sm, x, wrap_macro(y - 1), b, wz,
+                             0x0000000000000003ull, mats().rust);
+                continue;
+            }
+
+            if (sealSecretS3) {
+                for (int wz = 0; wz < 8; ++wz) {
+                    put_bits(g, sm, x, y, b, wz, pat, mats().brick);
+                    put_bits(g, sm, x, y, b + 1, wz, pat, mats().brick);
+                }
+                for (int wz = 0; wz < 6; ++wz)
+                    put_bits(g, sm, x, y, b + 2, wz, pat, mats().brick);
+                continue;
+            }
+
             const std::size_t i0 =
                 w.axis == 0 ? p2(x - 1, y) : p2(x, y - 1);
             const std::size_t i1 =
@@ -382,10 +615,21 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b) {
                 static_cast<std::uint32_t>(rid) * 0x9E3779B9u ^
                 storeyIdx * 0x85EBCA6Bu ^
                 static_cast<std::uint32_t>(w.c) * 374761393u);
+
+            bool communalBreach = false;
+            if (!basement && !attic && w.kind == 1 && !gap &&
+                (storeyIdx % 6u) == 3u && (k == 10 || k == 11)) {
+                communalBreach = true;
+            }
+
             CellType wmat = mats().plaster;
-            if (deep) {
+            if (basement) {
                 wmat = (w.kind == 2 || (wh & 1u) != 0u) ? mats().brick
                                                         : mats().dirty_concrete;
+            } else if (attic) {
+                wmat = (w.kind == 1 || w.kind == 2)
+                    ? mats().painted_concrete
+                    : ((wh & 1u) != 0u ? mats().tin : mats().asbestos_slate);
             } else if (w.kind == 1 || w.kind == 2) {
                 wmat = mats().painted_concrete;
             } else if (k0 == 2 || k1 == 2 || k0 == 3 || k1 == 3) {
@@ -396,11 +640,14 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b) {
             } else {
                 wmat = (wh % 3u) != 0u ? mats().wallpaper : mats().plaster;
             }
-            if (!gap) {
+            if (!gap && !communalBreach) {
                 for (int wz = 0; wz < 8; ++wz) {
                     put_bits(g, sm, x, y, b, wz, pat, wmat);
                     put_bits(g, sm, x, y, b + 1, wz, pat, wmat);
                 }
+            } else if (communalBreach) {
+                for (int wz = 0; wz < 3; ++wz)
+                    put_bits(g, sm, x, y, b, wz, pat, mats().rubble_concrete);
             }
             for (int wz = 0; wz < 6; ++wz)
                 put_bits(g, sm, x, y, b + 2, wz, pat, wmat);
@@ -411,10 +658,12 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b) {
 void stamp_stair(MacroGrid& g, SubField<CellType>& sm, const PlanStair& st,
                  int b, std::uint32_t storeyHash) {
     const int X = st.x, Y = st.y;
-    const bool deep = b < 18;
-    const CellType treadMat = deep ? mats().dirty_concrete : mats().terrazzo;
-    const CellType baseMat = deep ? mats().dirty_concrete : mats().concrete;
-    // Flight A (row Y, sub rows 0..7), rising +x: step i tops out at level i.
+    const bool basement = b <= kBasementTopZ;
+    const bool attic = b > kHiveTopZ;
+    const CellType treadMat = basement ? mats().dirty_concrete
+                                       : (attic ? mats().tread : mats().terrazzo);
+    const CellType baseMat = basement ? mats().dirty_concrete
+                                      : (attic ? mats().rust : mats().concrete);
     for (int i = 1; i <= 11; ++i) {
         for (int dx = 0; dx < 2; ++dx) {
             const int SX = 5 + 2 * (i - 1) + dx;
@@ -424,13 +673,11 @@ void stamp_stair(MacroGrid& g, SubField<CellType>& sm, const PlanStair& st,
                             L == i - 1 ? treadMat : baseMat);
         }
     }
-    // Mid landing: both rows, level 12 top, 2/8 thick.
     for (int SX = 27; SX < 32; ++SX)
         for (int SY = 0; SY < 16; ++SY)
             for (int L = 10; L < 12; ++L)
                 put_sub(g, sm, X, Y, b, SX, SY, L,
                         L == 11 ? treadMat : baseMat);
-    // Flight B (row Y+1, sub rows 8..15), rising -x from the mid landing.
     for (int k = 1; k <= 11; ++k) {
         for (int dx = 0; dx < 2; ++dx) {
             const int SX = 27 - 2 * k + dx;
@@ -443,11 +690,9 @@ void stamp_stair(MacroGrid& g, SubField<CellType>& sm, const PlanStair& st,
     for (int row = 0; row < 2; ++row) {
         put_bits(g, sm, X, Y + row, b + 2, kCeilW, kEntryX04, baseMat);
         put_bits(g, sm, X, Y + row, b + 2, kFloorW, kEntryX04,
-                 deep ? mats().rubber_floor : mats().terrazzo);
+                 basement ? mats().rubber_floor : treadMat);
     }
-    // Procedural blockage: ~1 flight in 7 is buried. A 2 m stepped rubble mound
-    // over the middle steps — impassable without carving through it.
-    if ((storeyHash & 7u) == 0u) {
+    if ((storeyHash & 7u) == 0u && b >= 6) {
         const bool onA = (storeyHash & 8u) == 0u;
         for (int i = 4; i <= 8; ++i) {
             for (int dx = 0; dx < 2; ++dx) {
@@ -455,104 +700,23 @@ void stamp_stair(MacroGrid& g, SubField<CellType>& sm, const PlanStair& st,
                 const int SY0 = onA ? 0 : 8;
                 const int Lb = onA ? i : 12 + i;
                 for (int SY = SY0; SY < SY0 + 8; ++SY)
-                    for (int L = Lb; L < Lb + 8; ++L)
+                    for (int L = Lb; L < Lb + 6; ++L)
                         put_sub(g, sm, X, Y, b, SX, SY, L, mats().rubble);
             }
         }
     }
 }
 
-// Ragged holes: unions of discs at sub-voxel resolution punched through both
-// sandwich layers — "не просто квадраты". Varies per storey by hash.
-void punch_holes(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int zc,
-                 std::uint32_t h) {
-    for (int blk = 0; blk < kLatticeDim * kLatticeDim; ++blk) {
-        std::uint32_t r = hash_u32(h ^ (0xB10Cu + static_cast<std::uint32_t>(blk)));
-        if ((r % 5u) >= 2u) continue; // 40% of blocks per storey get one hole
-        const int bi = blk % kLatticeDim, bj = blk / kLatticeDim;
-        const int bx = kCorr0 + bi * kLatticeSpacing + 2;
-        const int by = kCorr0 + bj * kLatticeSpacing + 2;
-        // Blob centre, in unwrapped sub-voxel coordinates, well inside the block.
-        r = hash_u32(r);
-        const int cxs = (bx + 4 + static_cast<int>(r % 22u)) * kSubDim + 4;
-        r = hash_u32(r);
-        const int cys = (by + 4 + static_cast<int>(r % 22u)) * kSubDim + 4;
-        struct Disc { int x, y, r; };
-        Disc d[4];
-        r = hash_u32(r);
-        const int nd = 2 + static_cast<int>(r % 3u);
-        int reach = 0;
-        for (int k = 0; k < nd; ++k) {
-            r = hash_u32(r);
-            d[k].x = cxs + static_cast<int>(r % 17u) - 8;
-            r = hash_u32(r);
-            d[k].y = cys + static_cast<int>(r % 17u) - 8;
-            r = hash_u32(r);
-            d[k].r = 5 + static_cast<int>(r % 8u);
-            const int e = (k == 0 ? 0 : 8) + d[k].r;
-            if (e > reach) reach = e;
-        }
-        const int c0x = (cxs - reach) >> 3, c1x = (cxs + reach) >> 3;
-        const int c0y = (cys - reach) >> 3, c1y = (cys + reach) >> 3;
-        for (int cy = c0y; cy <= c1y; ++cy) {
-            for (int cx = c0x; cx <= c1x; ++cx) {
-                if (p.floorMat[p2(cx, cy)] == 0) continue; // stair shaft
-                std::uint64_t cut = 0;
-                for (int sy = 0; sy < kSubDim; ++sy)
-                    for (int sx = 0; sx < kSubDim; ++sx) {
-                        const int ax = cx * kSubDim + sx, ay = cy * kSubDim + sy;
-                        for (int k = 0; k < nd; ++k) {
-                            const int dx = ax - d[k].x, dy = ay - d[k].y;
-                            if (dx * dx + dy * dy <= d[k].r * d[k].r) {
-                                cut |= std::uint64_t{1} << (sx + sy * kSubDim);
-                                break;
-                            }
-                        }
-                    }
-                if (!cut) continue;
-                const int wx = wrap_macro(cx), wy = wrap_macro(cy);
-                SubMask& m = g.mask(wx, wy, zc);
-                m.words[kCeilW] &= ~cut;
-                m.words[kFloorW] &= ~cut;
-                if (m.empty()) {
-                    const std::size_t ci = macro_index(wx, wy, zc);
-                    g.clear_cell(wx, wy, zc);
-                    sm.drop_page(ci);
-                }
-            }
-        }
-    }
 }
 
-void stamp_lattice(MacroGrid& g, SubField<CellType>& sm) {
-    constexpr int kShaftR = kFastShaftR;
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
-            const int cy = lattice_coord(ny);
-            for (int z = 0; z < kMacroDim; ++z)
-                for (int dy = -kShaftR; dy <= kShaftR; ++dy)
-                    for (int dx = -kShaftR; dx <= kShaftR; ++dx) {
-                        const int x = wrap_macro(cx + dx), y = wrap_macro(cy + dy);
-                        g.clear_cell(x, y, z);
-                        sm.drop_page(macro_index(x, y, z));
-                    }
-        }
-    }
-}
-
-} // namespace
-
-void padic_declare_rules(World& world, int /*number*/, const FloorSpec& /*spec*/,
-                         std::uint32_t /*seed*/) {
+void padic_declare_rules(World& world, int, const FloorSpec&,
+                         std::uint32_t) {
     world.subfields().get_or_create<CellType>(kSubMaterialName);
-
-    // значение при входе: тяжесть — закон модуля, в снимок этажа не едет, потребители её перечитывают
     world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
     world.gravity().regime = kPadicGravity;
 }
 
-void padic_apply_rules(World& world, int number, const FloorSpec& /*spec*/,
+void padic_apply_rules(World& world, int number, const FloorSpec&,
                        std::uint32_t seed) {
     Plan p;
     build_plan(p, seed, number);
@@ -572,23 +736,24 @@ void padic_apply_rules(World& world, int number, const FloorSpec& /*spec*/,
         }
     };
 
-
     for (int ny = 0; ny < kLatticeDim; ++ny) {
         for (int nx = 0; nx < kLatticeDim; ++nx) {
-            int cx = lattice_coord(nx);
-            int cy = lattice_coord(ny);
-            if (fast_hub_near(cx, cy) >= 0) continue; // столб лифта
+            const int cx = lattice_coord(nx);
+            const int cy = lattice_coord(ny);
+            if (fast_hub_near(cx, cy) >= 0) continue;
             for (int z = 0; z <= 2; ++z) pour_level(cx, cy, z, 0.8f);
+            pour_level(cx + 1, cy, 0, 0.45f);
+            pour_level(cx, cy + 1, 0, 0.45f);
+            pour_level(cx, cy, 3, 0.25f);
         }
     }
     for (const PlanStair& st : p.stairs)
         for (int row = 0; row < 2; ++row)
             for (int dx = 0; dx < 4; ++dx)
                 pour_level(st.x + dx, st.y + row, 1, 0.5f);
-
 }
 
-void generate_padic_floor(World& world, int number, const FloorSpec& /*spec*/,
+void generate_padic_floor(World& world, int number, const FloorSpec&,
                           std::uint32_t seed) {
     MacroGrid& g = world.grid();
     SubField<CellType>& sm =
@@ -613,7 +778,6 @@ void generate_padic_floor(World& world, int number, const FloorSpec& /*spec*/,
     for (int b = 0; b <= kLastBase; b += kStorey) {
         const std::uint32_t sh = hash_u32(floorSalt ^ static_cast<std::uint32_t>(b));
         stamp_sandwich(g, sm, p, b + 2);
-        punch_holes(g, sm, p, b + 2, sh);
         stamp_walls(g, sm, p, b);
         for (std::size_t s = 0; s < p.stairs.size(); ++s)
             stamp_stair(g, sm, p.stairs[s], b,
@@ -625,10 +789,8 @@ void generate_padic_floor(World& world, int number, const FloorSpec& /*spec*/,
             put_bits(g, sm, st.x, st.y + row, kMacroDim - 1, kCeilW, kEntryX04,
                      mats().concrete);
             put_bits(g, sm, st.x, st.y + row, kMacroDim - 1, kFloorW, kEntryX04,
-                     mats().terrazzo);
+                     mats().tread);
         }
-
-    stamp_lattice(g, sm);
 }
 
 std::uint32_t padic_doorways(int number, std::uint32_t seed,
@@ -636,15 +798,40 @@ std::uint32_t padic_doorways(int number, std::uint32_t seed,
     Plan p;
     build_plan(p, seed, number);
     std::uint32_t n = 0;
-    for (int b = 0; b <= kLastBase; b += kStorey)
+    for (int b = 0; b <= kLastBase; b += kStorey) {
         for (const Doorway& d : p.doors) {
+            bool sealed = false;
+            for (const SecretChamber& sc : p.secrets) {
+                if (sc.b == b && wrap_macro(sc.doorX) == d.cx &&
+                    wrap_macro(sc.doorY) == d.cy) {
+                    sealed = true;
+                    break;
+                }
+            }
+            if (sealed) continue;
             Doorway w = d;
             w.cz = static_cast<std::uint8_t>(b);
             w.h = 2;
             out.push_back(w);
             ++n;
         }
+    }
     return n;
+}
+
+std::uint32_t padic_secrets(int number, std::uint32_t seed,
+                            std::vector<PadicSecretSpot>& out) {
+    Plan p;
+    build_plan(p, seed, number);
+    for (const SecretChamber& sc : p.secrets) {
+        const Rect& r = p.rooms[sc.roomIdx].r;
+        out.push_back(PadicSecretSpot{
+            w8((r.x0 + r.x1) / 2),
+            w8((r.y0 + r.y1) / 2),
+            static_cast<std::uint8_t>(sc.b),
+            sc.kind});
+    }
+    return static_cast<std::uint32_t>(p.secrets.size());
 }
 
 std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out,
@@ -662,9 +849,11 @@ std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out,
     const std::uint16_t tags[4] = {0, 0, 0, 0};
 
     std::uint32_t n = 0;
-    for (int b = 0; b <= kLastBase; b += kStorey)
-        for (const PlanRoom& pr : p.rooms) {
-            const int sx = pr.r.x1 - pr.r.x0 - 1; // интерьер строго внутри линий
+    for (int b = 0; b <= kLastBase; b += kStorey) {
+        for (std::size_t ri = 0u; ri < p.rooms.size(); ++ri) {
+            if (is_room_excluded_at(p, ri, b)) continue;
+            const PlanRoom& pr = p.rooms[ri];
+            const int sx = pr.r.x1 - pr.r.x0 - 1;
             const int sy = pr.r.y1 - pr.r.y0 - 1;
             if (sx <= 0 || sy <= 0) continue;
             const RoomBox box{w8(pr.r.x0 + 1), w8(pr.r.y0 + 1),
@@ -679,7 +868,8 @@ std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out,
                              declared[pr.leaf]) != kNoRoom)
                 ++n;
         }
+    }
     return n;
 }
 
-} // namespace giga::game
+}

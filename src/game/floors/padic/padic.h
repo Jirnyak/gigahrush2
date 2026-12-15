@@ -1,9 +1,10 @@
 #pragma once
 
 #if !defined(GIGA_FLOOR_SELF_padic) && !defined(GIGA_FLOOR_SEAM)
-#error "padic.h: заголовок модуля этажа включён вне его папки и вне шва регистрации — модули этажей друг друга не видят (floors.md, Module folders)"
+#error "padic.h: floor module header included outside its folder and registration seam"
 #endif
 
+#include <cstdint>
 #include <vector>
 #include "game/floor_window.h"
 #include "ecs/registry.h"
@@ -18,15 +19,13 @@ namespace giga::game {
 
 inline constexpr GravityRegime kPadicGravity = GravityRegime::NegZ;
 
-// этаж — 3 клетки (воздух b, b+1, сэндвич b+2): первая клетка с опорой — 3, над сэндвичем этажа 0
 inline constexpr int kPadicGroundCoord = 3;
 
 inline constexpr FloorSpec kPadicRules{
     FloorKind::Padic, "Padic", 10, {0, 0, 1, 0, 9}, 1.00f, 20, 80
 };
 
-// поднимать рукой при правке выхода генератора или каркаса: иначе снимок ляжет на чужую геометрию
-inline constexpr std::uint32_t kPadicGenVersion = 4;
+inline constexpr std::uint32_t kPadicGenVersion = 6;
 
 void padic_declare_rules(World& world, int number, const FloorSpec& spec,
                          std::uint32_t seed);
@@ -44,6 +43,13 @@ struct FloorRooms;
 std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out,
                           const FloorSpec* spec = nullptr);
 
+struct PadicSecretSpot {
+    std::uint8_t x, y, z;
+    std::uint8_t kind;
+};
+std::uint32_t padic_secrets(int number, std::uint32_t seed,
+                            std::vector<PadicSecretSpot>& out);
+
 std::uint32_t padic_place(const FloorPlaceCtx& ctx);
 
-} // namespace giga::game
+}

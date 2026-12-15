@@ -1,736 +1,417 @@
 #include "game/floors/bazaar/bazaar.h"
 
+#include <array>
+#include <cstdint>
+#include <vector>
+
 #include "core/rng.h"
+#include "core/math.h"
 #include "core/wrap.h"
-#include "world/anchor.h"
-#include "world/gravity.h"
-#include "world/lattice.h"
+#include "world/materials.h"
 #include "world/surface.h"
 #include "world/types.h"
 #include "world/world.h"
-
-#include <cstddef>
-#include <cstdint>
-#include <utility>
-#include <vector>
 
 namespace giga::game {
 
 namespace {
 
-inline constexpr int kBazModTierCount = 2;
-inline constexpr int kBazModTierWalkZ[kBazModTierCount] = {3, 12};
-inline constexpr int kBazModLiftHalf = 6;
-inline constexpr int kBazModTowerHalf = 4;
+inline constexpr int kBazTierCount = 5;
+inline constexpr int kBazTierWalkZ[kBazTierCount] = {3, 8, 13, 18, 23};
+inline constexpr std::uint32_t kBazMaxLights = 228u;
+inline constexpr std::uint8_t kFacePosZ = 4u;
+inline constexpr std::uint8_t kFaceNegZ = 5u;
 
-inline bool baz_mod_is_lift(int nx, int ny) {
-    return ((nx & 1) == 0) && ((ny & 1) == 0);
-}
-
-inline int baz_mod_tower_half(int nx, int ny) {
-    return baz_mod_is_lift(nx, ny) ? kBazModLiftHalf : kBazModTowerHalf;
-}
-
-inline std::uint32_t baz_ci(int x, int y, int z) {
-    return static_cast<std::uint32_t>(
-        macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z)));
-}
-
-inline bool baz_bit_get(const std::vector<std::uint64_t>& bits,
-                        std::uint32_t ci) {
-    const std::size_t w = static_cast<std::size_t>(ci) >> 6;
-    return w < bits.size() && ((bits[w] >> (ci & 63u)) & 1ull) != 0ull;
-}
-
-inline void baz_bit_set(std::vector<std::uint64_t>& bits, std::uint32_t ci) {
-    const std::size_t w = static_cast<std::size_t>(ci) >> 6;
-    if (w < bits.size()) bits[w] |= 1ull << (ci & 63u);
-}
-
-inline bool baz_cell_empty(const MacroGrid& grid, std::uint32_t ci) {
-    return grid.types()[ci] == kCellAir || grid.masks()[ci].empty();
-}
-
-bool baz_cell_near_doorway(const MacroGrid& grid, int cx, int cy, int cz) {
-    if (!grid.mask(cx + 1, cy, cz).empty() &&
-        !grid.mask(cx - 1, cy, cz).empty())
-        return true;
-    if (!grid.mask(cx, cy + 1, cz).empty() &&
-        !grid.mask(cx, cy - 1, cz).empty())
-        return true;
-    static constexpr int kDir[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-    for (int d = 0; d < 4; ++d) {
-        const int nx = cx + kDir[d][0];
-        const int ny = cy + kDir[d][1];
-        if (!grid.mask(nx, ny, cz).empty()) continue;
-        const int px = kDir[d][1];
-        const int py = kDir[d][0];
-        if (!grid.mask(nx + px, ny + py, cz).empty() &&
-            !grid.mask(nx - px, ny - py, cz).empty())
-            return true;
-    }
-    return false;
-}
-
-bool baz_headroom_clear(const MacroGrid& grid, int x, int y, int z) {
-    const SubMask& up =
-        grid.mask(wrap_macro(x), wrap_macro(y), wrap_macro(z + 1));
-    return (up.words[0] | up.words[1] | up.words[2] | up.words[3]) == 0ull;
-}
-
-enum BazCratePreset : std::uint8_t {
-    kBazCrateNone = 0,
-    kBazCrateContraband = 1,
-    kBazCratePublicBox = 2,
-    kBazCrateRoomStash = 3,
-    kBazCrateTenantPantry = 4,
-    kBazCrateKitchenCupboard = 5,
-    kBazCrateWorkshopCab = 6,
-    kBazCrateShelterReserve = 7,
-    kBazCrateMedCabinet = 8,
-    kBazCrateTechCloset = 9,
+struct BazLightBudget {
+    std::uint32_t used = 0u;
 };
 
-void baz_attach_preset_crate(Registry& reg, Entity e, BazCratePreset preset,
-                             int floorNumber, std::uint32_t seed) {
-    switch (preset) {
-        case kBazCrateContraband:
-            (void)attach_crate(reg, e, container_row("contraband_stash"),
-                               floorNumber, seed);
-            break;
-        case kBazCratePublicBox:
-            (void)attach_crate(reg, e, container_row("public_box"),
-                               floorNumber, seed);
-            break;
-        case kBazCrateRoomStash:
-            (void)attach_crate(reg, e, container_row("room_stash"),
-                               floorNumber, seed);
-            break;
-        case kBazCrateTenantPantry:
-            (void)attach_crate(reg, e, container_row("tenant_pantry"),
-                               floorNumber, seed);
-            break;
-        case kBazCrateKitchenCupboard:
-            (void)attach_crate(reg, e, container_row("kitchen_cupboard"),
-                               floorNumber, seed);
-            break;
-        case kBazCrateWorkshopCab:
-            (void)attach_crate(reg, e, container_row("workshop_cabinet"),
-                               floorNumber, seed);
-            break;
-        case kBazCrateShelterReserve:
-            (void)attach_crate(reg, e, container_row("shelter_reserve"),
-                               floorNumber, seed);
-            break;
-        case kBazCrateMedCabinet:
-            (void)attach_crate(reg, e, container_row("med_cabinet"),
-                               floorNumber, seed);
-            break;
-        case kBazCrateTechCloset:
-            (void)attach_crate(reg, e, container_row("technical_closet"),
-                               floorNumber, seed);
-            break;
-        default:
-            break;
-    }
+Entity baz_place_light(const FloorPlaceCtx& ctx, BazLightBudget& budget, int cx,
+                       int cy, int cz, std::uint8_t face, PropId prop,
+                       LightId lid, float dropM) {
+    if (budget.used >= kBazMaxLights || lid == kNoLight) return entt::null;
+    const Entity e = place_prop_hanging(ctx.reg, ctx.world, ctx.layer, cx, cy,
+                                        cz, face, prop, dropM, 0.0f);
+    if (e == entt::null) return entt::null;
+    attach_prop_light(ctx.reg, e, lid);
+    ++budget.used;
+    return e;
 }
 
-Entity baz_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
-                              int wx, int wy, int wz, std::uint8_t wallFace,
-                              PropId pid, float depthM, float heightShiftM) {
-    const MacroGrid& grid = world.grid();
-    if (baz_cell_empty(grid, baz_ci(wx, wy, wz))) return entt::null;
-    const SurfaceFace sf = surface_face_at(grid, wx, wy, wz, wallFace);
-    if (sf.columns < 24) return entt::null;
-    const int ax = anchor_face_axis(wallFace);
-    const int dir = anchor_face_dir(wallFace);
-    const int rx = wrap_macro(wx + (ax == 0 ? dir : 0));
-    const int ry = wrap_macro(wy + (ax == 1 ? dir : 0));
-    const int rz = wrap_macro(wz + (ax == 2 ? dir : 0));
-    if (!baz_cell_empty(grid, baz_ci(rx, ry, rz))) return entt::null;
-    const float recess =
-        static_cast<float>(dir > 0 ? kSubDim - 1 - sf.layer : sf.layer) *
-        kVoxelSize;
-    const float slide = 0.5f * kCellSize - (0.5f * depthM + 0.02f);
-    vec3 pos{
-        (static_cast<float>(rx) + 0.5f) * kCellSize,
-        (static_cast<float>(ry) + 0.5f) * kCellSize,
-        (static_cast<float>(rz) + 0.5f) * kCellSize + heightShiftM,
-    };
-    if (ax == 0) pos.x += static_cast<float>(-dir) * (slide + recess);
-    else if (ax == 1) pos.y += static_cast<float>(-dir) * (slide + recess);
-    else pos.z += static_cast<float>(-dir) * (slide + recess);
-    constexpr float kHalfPi = 1.5707963267948966f;
-    constexpr float kPi = 3.1415926535897932f;
-    const float yaw = ax == 0 ? (dir > 0 ? kHalfPi : -kHalfPi)
-                              : (dir > 0 ? 0.0f : kPi);
-    return spawn_prop_from_id(reg, world, pos, anchor_from_surface(sf), pid,
-                              layer, yaw);
+Entity baz_place_stand(const FloorPlaceCtx& ctx, int cx, int cy, int floorZ,
+                       std::uint8_t backFace, PropId id) {
+    return place_prop_standing(ctx.reg, ctx.world, ctx.layer, cx, cy, floorZ,
+                               kFacePosZ, backFace, id);
 }
 
-bool baz_try_hang_light(Registry& reg, const World& world, LayerId layer,
-                        std::vector<std::uint64_t>& occupied,
-                        int supX, int supY, int supZ, std::uint8_t hangFace,
-                        PropId pid, LightId lid, float dropM, float yaw) {
-    const int ax = anchor_face_axis(hangFace);
-    const int dir = anchor_face_dir(hangFace);
-    const int wx = wrap_macro(supX);
-    const int wy = wrap_macro(supY);
-    const int wz = wrap_macro(supZ);
-    const MacroGrid& grid = world.grid();
-    if (baz_cell_empty(grid, baz_ci(wx, wy, wz))) return false;
-    const int airX = wrap_macro(wx + (ax == 0 ? dir : 0));
-    const int airY = wrap_macro(wy + (ax == 1 ? dir : 0));
-    const int airZ = wrap_macro(wz + (ax == 2 ? dir : 0));
-    const std::uint32_t ci = baz_ci(airX, airY, airZ);
-    if (baz_bit_get(occupied, ci)) return false;
-    if (!baz_cell_empty(grid, ci)) return false;
-    const SurfaceFace sf = surface_face_at(grid, wx, wy, wz, hangFace);
-    if (sf.columns < 16) return false;
-    const Entity e = place_prop_hanging(reg, world, layer, wx, wy, wz, hangFace,
-                                        pid, dropM, yaw);
-    if (e == entt::null) return false;
-    attach_prop_light(reg, e, lid);
-    baz_bit_set(occupied, ci);
-    return true;
+template <typename K>
+Entity baz_place_crate(const FloorPlaceCtx& ctx, int cx, int cy, int floorZ,
+                       std::uint8_t backFace, PropId id, K ckind,
+                       std::uint32_t salt) {
+    const Entity e = baz_place_stand(ctx, cx, cy, floorZ, backFace, id);
+    if (e == entt::null) return entt::null;
+    attach_crate(
+        ctx.reg, e, ckind, ctx.number,
+        hash3(ctx.seed, salt, static_cast<std::uint32_t>(cx * 131 + cy)));
+    return e;
 }
 
-bool baz_try_stand_prop(Registry& reg, const World& world, LayerId layer,
-                        std::vector<std::uint64_t>& occupied,
-                        int floorNumber, std::uint32_t crateSalt,
-                        int floorX, int floorY, int floorZ,
-                        std::uint8_t floorFace, std::uint8_t backFace,
-                        PropId pid, InteractId iid, LightId lid,
-                        BazCratePreset cratePreset) {
-    const int ax = anchor_face_axis(floorFace);
-    const int dir = anchor_face_dir(floorFace);
-    const int airX = wrap_macro(floorX + (ax == 0 ? dir : 0));
-    const int airY = wrap_macro(floorY + (ax == 1 ? dir : 0));
-    const int airZ = wrap_macro(floorZ + (ax == 2 ? dir : 0));
-    const std::uint32_t ci = baz_ci(airX, airY, airZ);
-    if (baz_bit_get(occupied, ci)) return false;
-    const MacroGrid& grid = world.grid();
-    if (!baz_cell_empty(grid, ci)) return false;
-    if (baz_cell_empty(grid, baz_ci(floorX, floorY, floorZ))) return false;
-    const SurfaceFace sff =
-        surface_face_at(grid, floorX, floorY, floorZ, floorFace);
-    if (sff.columns < 48 || sff.layer != kSubDim - 1) return false;
-    if (!baz_headroom_clear(grid, airX, airY, airZ)) return false;
-    if (baz_cell_near_doorway(grid, airX, airY, airZ)) return false;
-    const Entity e = place_prop_standing(reg, world, layer, floorX, floorY,
-                                         floorZ, floorFace, backFace, pid);
-    if (e == entt::null) return false;
-    if (cratePreset != kBazCrateNone) {
-        baz_attach_preset_crate(reg, e, cratePreset, floorNumber, crateSalt);
-    } else if (iid != kNoInteract) {
-        attach_prop_interact(reg, e, iid);
-    }
-    if (lid != kNoLight) {
-        attach_prop_light(reg, e, lid);
-    }
-    baz_bit_set(occupied, ci);
-    return true;
+Entity baz_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
+                           int wallCz, std::uint8_t face, PropId id) {
+    const SurfaceFace sf =
+        surface_face_at(ctx.world, wallCx, wallCy, wallCz, face);
+    if (sf.columns == 0u) return entt::null;
+    const SubVoxelAnchor anc = anchor_from_surface(sf);
+    vec3 pos{static_cast<float>(sf.cx) * kCellSize +
+                 (static_cast<float>(anc.subX) + 0.5f) * kVoxelSize,
+             static_cast<float>(sf.cy) * kCellSize +
+                 (static_cast<float>(anc.subY) + 0.5f) * kVoxelSize,
+             static_cast<float>(sf.cz) * kCellSize +
+                 (static_cast<float>(anc.subZ) + 0.5f) * kVoxelSize};
+    const int axis = anchor_face_axis(face);
+    const int dir = anchor_face_dir(face);
+    if (axis == 0) pos.x += static_cast<float>(dir) * (kVoxelSize * 0.5f + 0.04f);
+    else if (axis == 1) pos.y += static_cast<float>(dir) * (kVoxelSize * 0.5f + 0.04f);
+    else pos.z += static_cast<float>(dir) * (kVoxelSize * 0.5f + 0.04f);
+    const float yaw = (axis == 0) ? 1.5707963f : 0.0f;
+    return spawn_prop_from_id(ctx.reg, ctx.world, pos, anc, id, ctx.layer, yaw,
+                              0u, true);
 }
 
-struct BazWallFixtureSpec {
-    PropId pid;
-    float depthM;
-    float heightShiftM;
-    BazCratePreset crate;
-};
+void baz_place_hub_plazas(const FloorPlaceCtx& ctx, BazLightBudget& budget,
+                          std::uint32_t& placed) {
+    const LightId lRed = light_row("lift_beacon_red");
+    const LightId lCyan = light_row("lift_beacon_cyan");
+    const LightId lBulb = light_row("bare_bulb");
+    const LightId lFlat = light_row("flat_bulb");
+    const LightId lDuty = light_row("duty_lantern");
+    const LightId lDrl = light_row("drl_fluorescent");
+    const LightId lSodium = light_row("sodium_depot_lamp");
+    const LightId lEmerg = light_row("emergency_red_plafon");
+    const LightId lTerm = light_row("terminal");
+    const InteractId iCash = interact_row("cash_desk");
+    const InteractId iFountain = interact_row("drinking_fountain");
+    const InteractId iBench = interact_row("bench");
+    const InteractId iTable = interact_row("kitchen_table");
 
-constexpr BazWallFixtureSpec kBazWallFixtures[5] = {
-    {PropId::NoticeBoard, 0.080f, 0.24f, kBazCrateNone},
-    {PropId::MedicineCabinet, 0.159f, 0.26f, kBazCrateMedCabinet},
-    {PropId::ElectricalShield, 0.279f, 0.22f, kBazCrateNone},
-    {PropId::WaterValve, 0.177f, 0.16f, kBazCrateNone},
-    {PropId::Radiator, 0.160f, -0.56f, kBazCrateNone},
-};
+    const LightId quadMain[4] = {lBulb, lDrl, lDuty, lSodium};
+    const LightId quadFill[4] = {lDuty, lSodium, lFlat, lBulb};
 
-struct BazFurnSpec {
-    PropId prop;
-    InteractId interact;
-};
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t hx8 = 0u, hy8 = 0u;
+        fast_hub_cell(hub, hx8, hy8);
+        const int hx = static_cast<int>(hx8);
+        const int hy = static_cast<int>(hy8);
 
-constexpr BazFurnSpec kBazVerbFurn[] = {
-    {PropId::KitchenTable, interact_row("kitchen_table")},
-    {PropId::KitchenStove, interact_row("kitchen_stove")},
-    {PropId::Bench, interact_row("bench")},
-    {PropId::Sofa, interact_row("sofa")},
-    {PropId::BedCot, interact_row("bed_cot")},
-    {PropId::Sink, interact_row("sink")},
-    {PropId::DrinkingFountain, interact_row("drinking_fountain")},
-    {PropId::ToiletPan, interact_row("toilet_pan")},
-};
+        if (baz_place_light(ctx, budget, hx + 4, hy, 31, kFaceNegZ,
+                            PropId::FloodLamp, (hub & 1) == 0 ? lRed : lCyan,
+                            1.4f) != entt::null)
+            ++placed;
+        if (baz_place_light(ctx, budget, hx - 4, hy + 4, 31, kFaceNegZ,
+                            PropId::BareBulb, quadMain[hub], 1.8f) != entt::null)
+            ++placed;
+        if (baz_place_light(ctx, budget, hx + 4, hy - 4, 31, kFaceNegZ,
+                            PropId::BareBulb, quadFill[hub], 1.8f) != entt::null)
+            ++placed;
 
-std::uint32_t baz_dress_props_and_lights(const FloorPlaceCtx& ctx) {
-    Registry& reg = ctx.reg;
-    const World& world = ctx.world;
-    const MacroGrid& grid = world.grid();
-    const LayerId layer = ctx.layer;
-    const std::uint32_t salt =
-        hash_u32(ctx.seed ^ (static_cast<std::uint32_t>(ctx.number) * 0x9E3779B9u) ^
-                 0xBA2AD51u);
-
-    const GravityFrame gf = steer_frame_of(&world.gravity());
-    const std::uint8_t upFace = anchor_face_pack(gf.axis, gf.upSign);
-    const std::uint8_t downFace = anchor_face_pack(gf.axis, -gf.upSign);
-
-    std::vector<std::uint64_t> occupied(kMacroCells / 64u, 0ull);
-    constexpr float kHalfPi = 1.5707963267948966f;
-    std::uint32_t placed = 0u;
-
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        const int cy = lattice_coord(ny);
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
-            if (!baz_mod_is_lift(nx, ny)) continue;
-            const std::uint32_t lh =
-                spatial_hash(cx, cy, ctx.number, salt ^ 0xB42Au);
-
-            for (int t = 0; t < kBazModTierCount; ++t) {
-                const int wz = kBazModTierWalkZ[t];
-                const int fz = wz - 1;
-                const int lightSupZ = t == 0 ? 7 : 15;
-
-                if (t == 0) {
-                    if (baz_try_hang_light(reg, world, layer, occupied, cx + 3,
-                                           cy, 7, downFace, PropId::FloodLamp,
-                                           light_row("sodium_depot_lamp"), 0.16f,
-                                           0.0f))
-                        ++placed;
-                    if (baz_try_hang_light(reg, world, layer, occupied, cx - 3,
-                                           cy, 7, downFace, PropId::BareBulb,
-                                           light_row("duty_lantern"), 0.14f,
-                                           0.0f))
-                        ++placed;
-                    if (baz_try_hang_light(reg, world, layer, occupied, cx,
-                                           cy + 3, 7, downFace, PropId::BareBulb,
-                                           light_row("bare_bulb"), 0.14f,
-                                           0.0f))
-                        ++placed;
-                    if (baz_try_hang_light(reg, world, layer, occupied, cx,
-                                           cy - 3, 7, downFace, PropId::BareBulb,
-                                           light_row("emergency_red_plafon"),
-                                           0.14f, 0.0f))
-                        ++placed;
-                }
-                if (baz_try_hang_light(reg, world, layer, occupied, cx + 4,
-                                       cy + 4, lightSupZ, downFace,
-                                       PropId::BareBulb, light_row("bare_bulb"),
-                                       0.14f, 0.0f))
-                    ++placed;
-                if (baz_try_hang_light(reg, world, layer, occupied, cx - 4,
-                                       cy - 4, lightSupZ, downFace,
-                                       PropId::BareBulb, light_row("bare_bulb"),
-                                       0.14f, 0.0f))
-                    ++placed;
-
-                struct PierFix {
-                    int wx, wy, ax, ay;
-                    std::uint8_t face;
-                    std::size_t idx;
-                };
-                const PierFix pfix[8] = {
-                    {cx + 6, cy + 4, cx + 5, cy + 4, anchor_face_pack(0, -1), 0u},
-                    {cx - 6, cy + 4, cx - 5, cy + 4, anchor_face_pack(0, +1), 0u},
-                    {cx + 6, cy - 4, cx + 5, cy - 4, anchor_face_pack(0, -1), 4u},
-                    {cx - 6, cy - 4, cx - 5, cy - 4, anchor_face_pack(0, +1), 2u},
-                    {cx + 4, cy + 6, cx + 4, cy + 5, anchor_face_pack(1, -1), 0u},
-                    {cx - 4, cy - 6, cx - 4, cy - 5, anchor_face_pack(1, +1), 1u},
-                    {cx + 4, cy - 6, cx + 4, cy - 5, anchor_face_pack(1, +1), 3u},
-                    {cx - 4, cy + 6, cx - 4, cy + 5, anchor_face_pack(1, -1), 4u},
-                };
-                for (std::size_t fi = 0u; fi < 8u; ++fi) {
-                    const PierFix& pf = pfix[fi];
-                    const std::uint32_t fci = baz_ci(pf.ax, pf.ay, wz);
-                    if (baz_bit_get(occupied, fci)) continue;
-                    const BazWallFixtureSpec& wf = kBazWallFixtures[pf.idx];
-                    const Entity we = baz_place_wall_fixture(
-                        reg, world, layer, wrap_macro(pf.wx),
-                        wrap_macro(pf.wy), wz, pf.face, wf.pid, wf.depthM,
-                        wf.heightShiftM);
-                    if (we != entt::null) {
-                        if (wf.crate != kBazCrateNone) {
-                            baz_attach_preset_crate(
-                                reg, we, wf.crate, ctx.number,
-                                hash_u32(lh ^ static_cast<std::uint32_t>(
-                                                   t * 17 + fi)));
-                        }
-                        baz_bit_set(occupied, fci);
-                        ++placed;
-                    }
-                }
-
-                struct PassageProp {
-                    int dx, dy;
-                    std::uint8_t backFace;
-                    PropId pid;
-                    InteractId iid;
-                    LightId lid;
-                    BazCratePreset crate;
-                };
-                const PassageProp pprops[12] = {
-                    { 5,  3, anchor_face_pack(0, -1), PropId::Terminal,
-                     interact_row("cash_desk"), light_row("terminal"),
-                     kBazCrateNone},
-                    {-5, -3, anchor_face_pack(0, +1), PropId::Terminal,
-                     interact_row("terminal"), light_row("terminal"),
-                     kBazCrateNone},
-                    { 3, -5, anchor_face_pack(1, +1), PropId::Workbench,
-                     interact_row("workbench"), kNoLight, kBazCrateNone},
-                    {-3,  5, anchor_face_pack(1, -1), PropId::CableDrum,
-                     kNoInteract, kNoLight, kBazCrateTechCloset},
-                    { 5,  4, anchor_face_pack(0, -1), PropId::SupplyCrate,
-                     kNoInteract, kNoLight, kBazCrateContraband},
-                    {-5, -4, anchor_face_pack(0, +1), PropId::WoodBox,
-                     kNoInteract, kNoLight, kBazCrateTenantPantry},
-                    { 5, -2, anchor_face_pack(0, -1), PropId::DrinkingFountain,
-                     interact_row("drinking_fountain"), kNoLight,
-                     kBazCrateNone},
-                    {-5,  2, anchor_face_pack(0, +1), PropId::Bench,
-                     interact_row("bench"), kNoLight, kBazCrateNone},
-                    { 2,  5, anchor_face_pack(1, -1), PropId::Bench,
-                     interact_row("bench"), kNoLight, kBazCrateNone},
-                    {-2, -5, anchor_face_pack(1, +1), PropId::Bench,
-                     interact_row("bench"), kNoLight, kBazCrateNone},
-                    { 4, -5, anchor_face_pack(1, +1), PropId::SupplyCrate,
-                     kNoInteract, kNoLight, kBazCratePublicBox},
-                    {-4,  5, anchor_face_pack(1, -1), PropId::WoodBox,
-                     kNoInteract, kNoLight, kBazCrateShelterReserve},
-                };
-                for (std::size_t pi = 0u; pi < 12u; ++pi) {
-                    const PassageProp& pp = pprops[pi];
-                    if (baz_try_stand_prop(
-                            reg, world, layer, occupied, ctx.number,
-                            hash_u32(lh ^ static_cast<std::uint32_t>(
-                                               t * 31 + pi * 7)),
-                            cx + pp.dx, cy + pp.dy, fz, upFace, pp.backFace,
-                            pp.pid, pp.iid, pp.lid, pp.crate))
-                        ++placed;
-                }
+        const Entity desk =
+            baz_place_stand(ctx, hx + 4, hy - 3, 2, 3u, PropId::Terminal);
+        if (desk != entt::null) {
+            attach_prop_interact(ctx.reg, desk, iCash);
+            if (budget.used < kBazMaxLights && lTerm != kNoLight) {
+                attach_prop_light(ctx.reg, desk, lTerm);
+                ++budget.used;
             }
-        }
-    }
-
-    for (std::size_t ri = 0u; ri < ctx.rooms.size(); ++ri) {
-        const RoomId id = static_cast<RoomId>(ri + 1u);
-        const auto rboxes = ctx.rooms.room_boxes(id);
-        if (rboxes.empty()) continue;
-        const bool isLiftRing = rboxes.size() >= 4u;
-        if (isLiftRing) continue;
-
-        const auto decl = ctx.rooms.room_declared(id);
-        const bool herm = (ctx.rooms.room_tags(id) & kRoomTagHermetic) != 0u;
-        const std::uint32_t rh =
-            hash_u32(salt ^ (static_cast<std::uint32_t>(id) * 0x85EBCA6Bu));
-
-        const RoomBox& b0 = rboxes[0];
-        const int ceilZ = static_cast<int>(b0.z) + static_cast<int>(b0.sz);
-        const int mx = static_cast<int>(b0.x) + static_cast<int>(b0.sx) / 2;
-        const int my = static_cast<int>(b0.y) + static_cast<int>(b0.sy) / 2;
-
-        const LightId mainLid = herm
-            ? light_row("bunker_cage_lamp")
-            : (b0.sx <= 3u ? light_row("bare_bulb")
-                           : (decl[kVerbSleep] > 0
-                                  ? light_row("flat_bulb")
-                                  : light_row("duty_lantern")));
-        const PropId mainPid = PropId::BareBulb;
-        if (!baz_try_hang_light(reg, world, layer, occupied, mx, my, ceilZ,
-                                downFace, mainPid, mainLid, 0.14f,
-                                static_cast<float>(rh & 1u) * kHalfPi)) {
-            if (baz_try_hang_light(reg, world, layer, occupied, mx, my,
-                                   ceilZ + 1, downFace, mainPid, mainLid,
-                                   0.14f,
-                                   static_cast<float>(rh & 1u) * kHalfPi))
-                ++placed;
-        } else {
             ++placed;
         }
 
-        StandSpot spots[kMaxStandSpots];
-        const int nSpots = room_stand_spots(world, ctx.rooms, id,
-                                            rh ^ 0x51ED270Bu, spots,
-                                            kMaxStandSpots);
-        int used = 0;
+        const Entity tbl =
+            baz_place_stand(ctx, hx - 4, hy - 4, 2, 1u, PropId::KitchenTable);
+        if (tbl != entt::null) {
+            attach_prop_interact(ctx.reg, tbl, iTable);
+            ++placed;
+        }
+        const Entity bn =
+            baz_place_stand(ctx, hx + 5, hy + 4, 2, 0u, PropId::Bench);
+        if (bn != entt::null) {
+            attach_prop_interact(ctx.reg, bn, iBench);
+            ++placed;
+        }
+        const Entity fnt = baz_place_stand(ctx, hx - 5, hy + 4, 2, 1u,
+                                           PropId::DrinkingFountain);
+        if (fnt != entt::null) {
+            attach_prop_interact(ctx.reg, fnt, iFountain);
+            ++placed;
+        }
 
-        for (const BazFurnSpec& fs : kBazVerbFurn) {
-            if (used >= nSpots) break;
-            if (!interact_fits_room(fs.interact, decl)) continue;
-            for (int si = used; si < nSpots; ++si) {
-                const StandSpot& sp = spots[si];
-                if (baz_try_stand_prop(reg, world, layer, occupied, ctx.number,
-                                       rh, sp.cx, sp.cy, sp.cz, sp.floorFace,
-                                       sp.backFace, fs.prop, fs.interact,
-                                       kNoLight, kBazCrateNone)) {
-                    std::swap(spots[used], spots[si]);
-                    ++used;
+        if (baz_place_stand(ctx, hx + 5, hy - 5, 2, 0u, PropId::NoticeBoard) !=
+            entt::null)
+            ++placed;
+        if (baz_place_wall_prop(ctx, hx, hy - 1, 4, 2u, PropId::SignLiftShaft) !=
+            entt::null)
+            ++placed;
+
+        const int shX = (hub == 3) ? hx : (hx - 9);
+        const int shY = (hub == 3) ? (hy - 9) : hy;
+        if (baz_place_crate(ctx, shX, shY, 2, 0u, PropId::SupplyCrate,
+                            container_row("shelter_reserve"),
+                            100u + static_cast<std::uint32_t>(hub)) !=
+            entt::null)
+            ++placed;
+        if (baz_place_crate(ctx, shX + 1, shY, 2, 0u, PropId::WoodBox,
+                            container_row("contraband_stash"),
+                            110u + static_cast<std::uint32_t>(hub)) !=
+            entt::null)
+            ++placed;
+        if (baz_place_light(ctx, budget, shX, shY, 7, kFaceNegZ,
+                            PropId::BareBulb, lEmerg, 0.25f) != entt::null)
+            ++placed;
+    }
+}
+
+void baz_place_shanghai_wells_and_garlands(const FloorPlaceCtx& ctx,
+                                           BazLightBudget& budget,
+                                           std::uint32_t& placed) {
+    const LightId lBulb = light_row("bare_bulb");
+    const LightId lFlat = light_row("flat_bulb");
+    const LightId lDuty = light_row("duty_lantern");
+    const LightId lSodium = light_row("sodium_depot_lamp");
+    const LightId lTerm = light_row("terminal");
+    const InteractId iCash = interact_row("cash_desk");
+    const InteractId iBench = interact_row("bench");
+    const InteractId iTable = interact_row("kitchen_table");
+
+    struct WellDef {
+        int ox0, oy0, ox1, oy1, px0, py0, px1, py1;
+    };
+    static constexpr WellDef kWells[2] = {
+        {26, 26, 66, 66, 38, 38, 54, 54},
+        {86, 86, 122, 122, 96, 96, 112, 112},
+    };
+
+    for (int wi = 0; wi < 2; ++wi) {
+        const WellDef& w = kWells[wi];
+        const int midX = (w.px0 + w.px1) / 2;
+        const int midY = (w.py0 + w.py1) / 2;
+
+        if (baz_place_light(ctx, budget, midX, midY, 31, kFaceNegZ,
+                            PropId::FloodLamp, lSodium, 1.2f) != entt::null)
+            ++placed;
+        if (baz_place_light(ctx, budget, w.px0 + 2, w.py0 + 2, 31, kFaceNegZ,
+                            PropId::FloodLamp, lDuty, 1.4f) != entt::null)
+            ++placed;
+        if (baz_place_light(ctx, budget, w.px1 - 2, w.py1 - 2, 31, kFaceNegZ,
+                            PropId::FloodLamp, lDuty, 1.4f) != entt::null)
+            ++placed;
+
+        for (int ti = 0; ti < kBazTierCount; ++ti) {
+            const int floorZ = kBazTierWalkZ[ti] - 1;
+            const int ceilZ =
+                (ti + 1 < kBazTierCount) ? (kBazTierWalkZ[ti + 1] - 1) : 31;
+
+            const int bulbXs[3] = {w.ox0 + 6, midX, w.ox1 - 6};
+            const int bulbYs[3] = {w.oy0 + 6, midY, w.oy1 - 6};
+            for (int bx : bulbXs) {
+                if (baz_place_light(ctx, budget, bx, w.oy0 + 5, ceilZ, kFaceNegZ,
+                                    PropId::BareBulb,
+                                    ((ti & 1) == 0) ? lBulb : lFlat, 0.45f) !=
+                    entt::null)
                     ++placed;
-                    break;
-                }
+                if (baz_place_light(ctx, budget, bx, w.oy1 - 5, ceilZ, kFaceNegZ,
+                                    PropId::BareBulb,
+                                    ((ti & 1) == 0) ? lFlat : lBulb, 0.45f) !=
+                    entt::null)
+                    ++placed;
             }
-        }
+            for (int by : bulbYs) {
+                if (by == w.oy0 + 6 || by == w.oy1 - 6) continue;
+                if (baz_place_light(ctx, budget, w.ox0 + 5, by, ceilZ, kFaceNegZ,
+                                    PropId::BareBulb, lBulb, 0.45f) !=
+                    entt::null)
+                    ++placed;
+                if (baz_place_light(ctx, budget, w.ox1 - 5, by, ceilZ, kFaceNegZ,
+                                    PropId::BareBulb, lBulb, 0.45f) !=
+                    entt::null)
+                    ++placed;
+            }
 
-        if (used < nSpots && (herm || decl[kVerbStore] >= 14)) {
-            const StandSpot& sp = spots[used];
-            const bool useCash = !herm && ((rh & 1u) == 0u);
-            const bool useBench = herm && ((rh & 3u) == 1u);
-            const PropId pid = useBench ? PropId::Workbench : PropId::Terminal;
-            const InteractId iid = useBench
-                ? interact_row("workbench")
-                : (useCash ? interact_row("cash_desk")
-                           : interact_row("terminal"));
-            const LightId lid = useBench ? kNoLight : light_row("terminal");
-            if (baz_try_stand_prop(reg, world, layer, occupied, ctx.number, rh,
-                                   sp.cx, sp.cy, sp.cz, sp.floorFace,
-                                   sp.backFace, pid, iid, lid, kBazCrateNone)) {
-                ++used;
+            if (ti >= 1) {
+                const int wireZ = kBazTierWalkZ[ti] + 2;
+                if (baz_place_light(ctx, budget, midX - 2, midY, wireZ,
+                                    kFaceNegZ, PropId::BareBulb, lBulb,
+                                    0.35f) != entt::null)
+                    ++placed;
+                if (baz_place_light(ctx, budget, midX + 2, midY, wireZ,
+                                    kFaceNegZ, PropId::BareBulb, lDuty,
+                                    0.35f) != entt::null)
+                    ++placed;
+            }
+
+            if (baz_place_crate(
+                    ctx, w.ox0 + 7, w.oy0 + 6, floorZ, 2u, PropId::WoodBox,
+                    (ti & 1) == 0 ? container_row("public_box")
+                                  : container_row("contraband_stash"),
+                    300u + static_cast<std::uint32_t>(wi * 16 + ti)) !=
+                entt::null)
                 ++placed;
-            }
-        }
-
-        if (used < nSpots) {
-            const StandSpot& sp = spots[used];
-            BazCratePreset preset = kBazCrateRoomStash;
-            PropId cratePid = PropId::SupplyCrate;
-            if (decl[kVerbEat] > 0) {
-                preset = kBazCrateKitchenCupboard;
-                cratePid = PropId::WoodBox;
-            } else if (herm && (rh & 1u) == 0u) {
-                preset = kBazCrateContraband;
-                cratePid = PropId::SupplyCrate;
-            } else if (herm) {
-                preset = kBazCrateShelterReserve;
-                cratePid = PropId::SupplyCrate;
-            } else if (decl[kVerbSleep] > 0) {
-                preset = kBazCrateTenantPantry;
-                cratePid = PropId::WoodBox;
-            } else {
-                preset = (rh & 1u) == 0u ? kBazCrateContraband
-                                         : kBazCratePublicBox;
-                cratePid = (rh & 1u) == 0u ? PropId::SupplyCrate
-                                           : PropId::WoodBox;
-            }
-            if (baz_try_stand_prop(reg, world, layer, occupied, ctx.number,
-                                   hash_u32(rh ^ 0xC2B2AE35u), sp.cx, sp.cy,
-                                   sp.cz, sp.floorFace, sp.backFace, cratePid,
-                                   kNoInteract, kNoLight, preset)) {
-                ++used;
+            if (baz_place_crate(
+                    ctx, w.ox1 - 7, w.oy1 - 6, floorZ, 3u, PropId::SupplyCrate,
+                    (ti & 1) == 0 ? container_row("room_stash")
+                                  : container_row("public_box"),
+                    350u + static_cast<std::uint32_t>(wi * 16 + ti)) !=
+                entt::null)
                 ++placed;
-            }
-        }
 
-        if (used < nSpots) {
-            const StandSpot& sp = spots[used];
-            const int bAx = anchor_face_axis(sp.backFace);
-            const int bDir = anchor_face_dir(sp.backFace);
-            const int ax = sp.cx;
-            const int ay = sp.cy;
-            const int az = sp.cz + 1;
-            const int wx = wrap_macro(ax - (bAx == 0 ? bDir : 0));
-            const int wy = wrap_macro(ay - (bAx == 1 ? bDir : 0));
-            const std::uint32_t wci = baz_ci(ax, ay, az);
-            if (!baz_bit_get(occupied, wci) &&
-                !baz_cell_near_doorway(grid, ax, ay, az)) {
-                const std::size_t fIdx =
-                    decl[kVerbSleep] > 0 ? 4u : ((rh >> 5) % 5u);
-                const BazWallFixtureSpec& wf = kBazWallFixtures[fIdx];
-                const Entity we = baz_place_wall_fixture(
-                    reg, world, layer, wx, wy, az, sp.backFace, wf.pid,
-                    wf.depthM, wf.heightShiftM);
-                if (we != entt::null) {
-                    if (wf.crate != kBazCrateNone) {
-                        baz_attach_preset_crate(reg, we, wf.crate, ctx.number,
-                                                hash_u32(rh ^ 0x9E3779B9u));
+            if (ti == 0 || ti == 2) {
+                const Entity cd = baz_place_stand(ctx, midX, w.oy0 + 5, floorZ,
+                                                  2u, PropId::Terminal);
+                if (cd != entt::null) {
+                    attach_prop_interact(ctx.reg, cd, iCash);
+                    if (budget.used < kBazMaxLights && lTerm != kNoLight) {
+                        attach_prop_light(ctx.reg, cd, lTerm);
+                        ++budget.used;
                     }
-                    baz_bit_set(occupied, wci);
+                    ++placed;
+                }
+                const Entity bn = baz_place_stand(ctx, midX + 3, w.oy0 + 5,
+                                                  floorZ, 2u, PropId::Bench);
+                if (bn != entt::null) {
+                    attach_prop_interact(ctx.reg, bn, iBench);
+                    ++placed;
+                }
+                const Entity tb = baz_place_stand(
+                    ctx, midX - 3, w.oy1 - 5, floorZ, 3u, PropId::KitchenTable);
+                if (tb != entt::null) {
+                    attach_prop_interact(ctx.reg, tb, iTable);
                     ++placed;
                 }
             }
         }
     }
+}
 
-    for (int ny = 0; ny < kLatticeDim; ++ny) {
-        const int cy = lattice_coord(ny);
-        for (int nx = 0; nx < kLatticeDim; ++nx) {
-            const int cx = lattice_coord(nx);
-            const int hw = baz_mod_tower_half(nx, ny);
-            if (!baz_mod_is_lift(nx, ny) && ((nx + ny) & 1) == 0) {
-                if (baz_try_hang_light(reg, world, layer, occupied, cx + hw,
-                                       cy + 1, 5, anchor_face_pack(0, +1),
-                                       PropId::BareBulb,
-                                       light_row("duty_lantern"), 0.18f, 0.0f))
-                    ++placed;
-            }
+void baz_place_workshops_service_and_s1(const FloorPlaceCtx& ctx,
+                                        BazLightBudget& budget,
+                                        std::uint32_t& placed) {
+    const LightId lBulb = light_row("bare_bulb");
+    const LightId lDuty = light_row("duty_lantern");
+    const LightId lDrl = light_row("drl_fluorescent");
+    const InteractId iLathe = interact_row("lathe");
+    const InteractId iWb = interact_row("workbench");
+    const InteractId iToilet = interact_row("toilet_pan");
+    const InteractId iSink = interact_row("sink");
+    const InteractId iFountain = interact_row("drinking_fountain");
 
-            if (((nx + ny) & 1) == 0) {
-                const int u0 = hw + 1;
-                const int u1 =
-                    kLatticeSpacing -
-                    baz_mod_tower_half((nx + 1) & (kLatticeDim - 1), ny) - 1;
-                if (10 >= u0 && 10 <= u1) {
-                    if (baz_try_hang_light(reg, world, layer, occupied, cx + 10,
-                                           cy, 7, downFace, PropId::BareBulb,
-                                           light_row("duty_lantern"), 0.16f,
-                                           0.0f))
-                        ++placed;
-                }
-                if (16 >= u0 && 16 <= u1) {
-                    if (baz_try_hang_light(reg, world, layer, occupied, cx + 16,
-                                           cy, 7, downFace, PropId::BareBulb,
-                                           light_row("bare_bulb"), 0.16f, 0.0f))
-                        ++placed;
-                }
-                const int v0 = hw + 1;
-                const int v1 =
-                    kLatticeSpacing -
-                    baz_mod_tower_half(nx, (ny + 1) & (kLatticeDim - 1)) - 1;
-                if (16 >= v0 && 16 <= v1) {
-                    if (baz_try_hang_light(reg, world, layer, occupied, cx + 1,
-                                           cy + 16, 17, downFace,
-                                           PropId::FloodLamp,
-                                           light_row("sodium_depot_lamp"),
-                                           0.16f, 0.0f))
-                        ++placed;
-                }
-            }
-        }
+    const Entity latheA = baz_place_stand(ctx, 68, 79, 2, 0u, PropId::Lathe);
+    if (latheA != entt::null) {
+        attach_prop_interact(ctx.reg, latheA, iLathe);
+        ++placed;
+    }
+    const Entity wbA = baz_place_stand(ctx, 70, 79, 2, 0u, PropId::Workbench);
+    if (wbA != entt::null) {
+        attach_prop_interact(ctx.reg, wbA, iWb);
+        ++placed;
+    }
+    if (baz_place_crate(ctx, 72, 79, 2, 0u, PropId::SupplyCrate,
+                        container_row("workshop_cabinet"), 501u) != entt::null)
+        ++placed;
+    if (baz_place_stand(ctx, 68, 82, 2, 0u, PropId::CableDrum) != entt::null)
+        ++placed;
+    if (baz_place_light(ctx, budget, 69, 79, 7, kFaceNegZ, PropId::BareBulb,
+                        lDrl, 0.30f) != entt::null)
+        ++placed;
+
+    const Entity latheB = baz_place_stand(ctx, 100, 23, 2, 0u, PropId::Lathe);
+    if (latheB != entt::null) {
+        attach_prop_interact(ctx.reg, latheB, iLathe);
+        ++placed;
+    }
+    const Entity wbB = baz_place_stand(ctx, 103, 23, 2, 0u, PropId::Workbench);
+    if (wbB != entt::null) {
+        attach_prop_interact(ctx.reg, wbB, iWb);
+        ++placed;
+    }
+    if (baz_place_crate(ctx, 105, 23, 2, 0u, PropId::WoodBox,
+                        container_row("workshop_cabinet"), 502u) != entt::null)
+        ++placed;
+    if (baz_place_light(ctx, budget, 102, 24, 7, kFaceNegZ, PropId::BareBulb,
+                        lDrl, 0.30f) != entt::null)
+        ++placed;
+
+    const Entity tp = baz_place_stand(ctx, 40, 92, 2, 2u, PropId::ToiletPan);
+    if (tp != entt::null) {
+        attach_prop_interact(ctx.reg, tp, iToilet);
+        ++placed;
+    }
+    const Entity sk = baz_place_stand(ctx, 42, 92, 2, 2u, PropId::Sink);
+    if (sk != entt::null) {
+        attach_prop_interact(ctx.reg, sk, iSink);
+        ++placed;
+    }
+    const Entity df =
+        baz_place_stand(ctx, 44, 92, 2, 2u, PropId::DrinkingFountain);
+    if (df != entt::null) {
+        attach_prop_interact(ctx.reg, df, iFountain);
+        ++placed;
     }
 
-    for (int by = 0; by < kLatticeDim; ++by) {
-        const int oy = lattice_coord(by);
-        for (int bx = 0; bx < kLatticeDim; ++bx) {
-            const int ox = lattice_coord(bx);
-            const bool isStalls = ((bx + by) & 1) == 0;
-            const std::uint32_t bh =
-                spatial_hash(ox, oy, ctx.number, salt ^ 0xBA5Eu);
-
-            if (isStalls) {
-                if (baz_try_hang_light(reg, world, layer, occupied, ox + 15,
-                                       oy + 10, 5, downFace, PropId::BareBulb,
-                                       light_row("bare_bulb"), 0.14f, 0.0f) ||
-                    baz_try_hang_light(reg, world, layer, occupied, ox + 15,
-                                       oy + 10, 6, downFace, PropId::BareBulb,
-                                       light_row("bare_bulb"), 0.14f, 0.0f))
-                    ++placed;
-                if (baz_try_hang_light(reg, world, layer, occupied, ox + 16,
-                                       oy + 19, 6, downFace, PropId::BareBulb,
-                                       light_row("bare_bulb"), 0.14f, 0.0f) ||
-                    baz_try_hang_light(reg, world, layer, occupied, ox + 16,
-                                       oy + 19, 7, downFace, PropId::BareBulb,
-                                       light_row("bare_bulb"), 0.14f, 0.0f))
-                    ++placed;
-                if (baz_try_hang_light(reg, world, layer, occupied, ox + 11,
-                                       oy + 15, 6, downFace, PropId::BareBulb,
-                                       light_row("bare_bulb"), 0.14f, 0.0f) ||
-                    baz_try_hang_light(reg, world, layer, occupied, ox + 11,
-                                       oy + 15, 7, downFace, PropId::BareBulb,
-                                       light_row("bare_bulb"), 0.14f, 0.0f))
-                    ++placed;
-                if (baz_try_hang_light(reg, world, layer, occupied, ox + 16,
-                                       oy + 16, 17, downFace, PropId::FloodLamp,
-                                       light_row("sodium_depot_lamp"), 0.16f,
-                                       0.0f))
-                    ++placed;
-
-                struct MarketProp {
-                    int du, dv;
-                    std::uint8_t backFace;
-                    PropId pid;
-                    InteractId iid;
-                    LightId lid;
-                    BazCratePreset crate;
-                };
-                const MarketProp mprops[8] = {
-                    {17, 16, anchor_face_pack(0, +1), PropId::Terminal,
-                     interact_row("cash_desk"), light_row("terminal"),
-                     kBazCrateNone},
-                    {15, 16, anchor_face_pack(0, -1), PropId::KitchenTable,
-                     interact_row("kitchen_table"), kNoLight, kBazCrateNone},
-                    {16, 17, anchor_face_pack(1, +1), PropId::SupplyCrate,
-                     kNoInteract, kNoLight, kBazCrateContraband},
-                    {16, 15, anchor_face_pack(1, -1), PropId::DrinkingFountain,
-                     interact_row("drinking_fountain"), kNoLight,
-                     kBazCrateNone},
-                    {13,  9, anchor_face_pack(0, +1), PropId::KitchenTable,
-                     interact_row("kitchen_table"), kNoLight, kBazCrateNone},
-                    {19,  9, anchor_face_pack(0, -1), PropId::WoodBox,
-                     kNoInteract, kNoLight, kBazCrateTenantPantry},
-                    {13, 23, anchor_face_pack(0, +1), PropId::Bench,
-                     interact_row("bench"), kNoLight, kBazCrateNone},
-                    {19, 23, anchor_face_pack(0, -1), PropId::SupplyCrate,
-                     kNoInteract, kNoLight, kBazCratePublicBox},
-                };
-                for (std::size_t mi = 0u; mi < 8u; ++mi) {
-                    const MarketProp& mp = mprops[mi];
-                    if (baz_try_stand_prop(
-                            reg, world, layer, occupied, ctx.number,
-                            hash_u32(bh ^ static_cast<std::uint32_t>(mi * 13)),
-                            ox + mp.du, oy + mp.dv, 2, upFace, mp.backFace,
-                            mp.pid, mp.iid, mp.lid, mp.crate))
-                        ++placed;
-                }
-            } else {
-                if (baz_try_hang_light(reg, world, layer, occupied, ox + 16,
-                                       oy + 10, 17, downFace, PropId::FloodLamp,
-                                       light_row("sodium_depot_lamp"), 0.16f,
-                                       0.0f))
-                    ++placed;
-                if (baz_try_hang_light(reg, world, layer, occupied, ox + 20,
-                                       oy + 15, 7, downFace, PropId::BareBulb,
-                                       light_row("bare_bulb"), 0.16f, 0.0f))
-                    ++placed;
-
-                struct YardProp {
-                    int du, dv;
-                    std::uint8_t backFace;
-                    PropId pid;
-                    InteractId iid;
-                    LightId lid;
-                    BazCratePreset crate;
-                };
-                const YardProp yprops[8] = {
-                    {20, 18, anchor_face_pack(1, -1), PropId::Workbench,
-                     interact_row("workbench"), kNoLight, kBazCrateNone},
-                    {24, 18, anchor_face_pack(1, -1), PropId::Terminal,
-                     interact_row("terminal"), light_row("terminal"),
-                     kBazCrateNone},
-                    {18, 21, anchor_face_pack(0, -1), PropId::SupplyCrate,
-                     kNoInteract, kNoLight, kBazCrateWorkshopCab},
-                    {18, 23, anchor_face_pack(0, -1), PropId::DrinkingFountain,
-                     interact_row("drinking_fountain"), kNoLight,
-                     kBazCrateNone},
-                    {17,  8, anchor_face_pack(0, -1), PropId::WaterBarrel,
-                     kNoInteract, kNoLight, kBazCrateNone},
-                    {23,  8, anchor_face_pack(0, +1), PropId::FuelBarrel,
-                     kNoInteract, kNoLight, kBazCrateNone},
-                    {17, 11, anchor_face_pack(0, -1), PropId::WoodBox,
-                     kNoInteract, kNoLight, kBazCrateTechCloset},
-                    {23, 11, anchor_face_pack(0, +1), PropId::SupplyCrate,
-                     kNoInteract, kNoLight, kBazCrateContraband},
-                };
-                for (std::size_t yi = 0u; yi < 8u; ++yi) {
-                    const YardProp& yp = yprops[yi];
-                    if (baz_try_stand_prop(
-                            reg, world, layer, occupied, ctx.number,
-                            hash_u32(bh ^ static_cast<std::uint32_t>(yi * 19)),
-                            ox + yp.du, oy + yp.dv, 2, upFace, yp.backFace,
-                            yp.pid, yp.iid, yp.lid, yp.crate))
-                        ++placed;
-                }
-            }
-        }
+    static constexpr int kAlleyLights[8][2] = {
+        {16, 36}, {16, 56}, {16, 102}, {80, 36},
+        {80, 56}, {46, 16}, {46, 80},  {108, 16},
+    };
+    for (int i = 0; i < 8; ++i) {
+        if (baz_place_light(ctx, budget, kAlleyLights[i][0], kAlleyLights[i][1],
+                            6, kFaceNegZ, PropId::BareBulb,
+                            (i & 1) == 0 ? lBulb : lDuty, 0.30f) != entt::null)
+            ++placed;
     }
 
-    return placed;
+    if (baz_place_stand(ctx, 101, 91, 2, 2u, PropId::CableDrum) != entt::null)
+        ++placed;
+    if (baz_place_stand(ctx, 102, 91, 2, 2u, PropId::FuelBarrel) != entt::null)
+        ++placed;
+    if (baz_place_crate(ctx, 100, 91, 2, 2u, PropId::WoodBox,
+                        container_row("public_box"), 9599u) != entt::null)
+        ++placed;
+    static constexpr int kS1Origins[3][2] = {
+        {28, 56}, {113, 88}, {57, 28},
+    };
+    const std::uint32_t s1Ix =
+        hash3(static_cast<std::uint32_t>(ctx.number), ctx.seed, 0xB451u) % 3u;
+    const int sx = kS1Origins[s1Ix][0];
+    const int sy = kS1Origins[s1Ix][1];
+
+    if (baz_place_crate(ctx, sx - 1, sy + 2, 2, 0u, PropId::WoodBox,
+                        container_row("room_stash"), 9600u) != entt::null)
+        ++placed;
+    if (baz_place_stand(ctx, sx - 1, sy + 3, 2, 0u, PropId::NoticeBoard) !=
+        entt::null)
+        ++placed;
+
+    if (baz_place_crate(ctx, sx + 4, sy + 3, 2, 0u, PropId::SupplyCrate,
+                        container_row("bazaar_lockbox"), 9601u) != entt::null)
+        ++placed;
+    if (baz_place_crate(ctx, sx + 5, sy + 3, 2, 0u, PropId::WoodBox,
+                        container_row("contraband_stash"), 9602u) != entt::null)
+        ++placed;
+    if (baz_place_crate(ctx, sx + 4, sy + 4, 2, 0u, PropId::SupplyCrate,
+                        container_row("safe"), 9603u) != entt::null)
+        ++placed;
+    if (baz_place_light(ctx, budget, sx + 2, sy + 3, 6, kFaceNegZ,
+                        PropId::BareBulb, lDuty, 0.25f) != entt::null)
+        ++placed;
 }
 
 }
 
 std::uint32_t bazaar_place(const FloorPlaceCtx& ctx) {
     if (ctx.rooms.size() < 8u) return 0u;
-    return baz_dress_props_and_lights(ctx);
+    BazLightBudget budget;
+    std::uint32_t placed = 0u;
+    baz_place_hub_plazas(ctx, budget, placed);
+    baz_place_shanghai_wells_and_garlands(ctx, budget, placed);
+    baz_place_workshops_service_and_s1(ctx, budget, placed);
+    return placed;
 }
 
 }

@@ -1,7 +1,7 @@
 #pragma once
 
 #if !defined(GIGA_FLOOR_SELF_blame) && !defined(GIGA_FLOOR_SEAM)
-#error "blame.h: заголовок модуля этажа включён вне его папки и вне шва регистрации — модули этажей друг друга не видят (floors.md, Module folders)"
+#error "blame.h: module header included outside its folder and registration seam"
 #endif
 
 #include <cstdint>
@@ -24,8 +24,7 @@ inline constexpr FloorSpec kBlameRules{
     FloorKind::Blame, "Blame", 24, {1, 1, 2, 1, 5}, 0.80f, 16, 70
 };
 
-// поднимать рукой при правке выхода генератора или каркаса: иначе снимок ляжет на чужую геометрию
-inline constexpr std::uint32_t kBlameGenVersion = 6;
+inline constexpr std::uint32_t kBlameGenVersion = 8;
 
 void blame_declare_rules(World& world, int number, const FloorSpec& spec,
                          std::uint32_t seed);
@@ -46,4 +45,4 @@ std::uint32_t blame_rooms(int number, std::uint32_t seed, FloorRooms& out,
 
 std::uint32_t blame_place(const FloorPlaceCtx& ctx);
 
-} // namespace giga::game
+}
