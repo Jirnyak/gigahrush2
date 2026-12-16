@@ -97,6 +97,9 @@ kVerbCount                   # blame,khrushi,padic
 kVerbDrink                   # khrushi,padic
 kVerbEat                     # khrushi,padic
 kVerbShelter                 # blame
+kVerbWork                     # padic
+kVerbPatrol                   # padic
+kVerbWander                   # padic
 kVerbSleep                   # khrushi,padic
 kVerbSocial                  # khrushi
 kVerbStore                   # khrushi,padic
