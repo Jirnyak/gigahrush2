@@ -1442,6 +1442,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                     }
                 }
                 const int sd = kFastLobbyR + 8;
+                const int hubIdxL = (nj / 2) * 2 + (ni / 2);
                 const int lampOff[4][2] = {{sd, 1}, {-sd, -1}, {-1, sd}, {1, -sd}};
                 for (int li = 0; li < 4; ++li) {
                     const int gx = wrap_macro(rc + lampOff[li][0]);
@@ -1458,8 +1459,8 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                             anchor_face_pack(1, -1), PropId::StreetLamp);
                         le != entt::null) {
                         attach_prop_light(reg, le,
-                                          li < 2 ? hubPrimary[hubIdx & 3]
-                                                 : hubSecondary[hubIdx & 3]);
+                                          li < 2 ? hubPrimary[hubIdxL & 3]
+                                                 : hubSecondary[hubIdxL & 3]);
                         courtUsed.push_back(gci);
                         ++count;
                     }
@@ -1931,6 +1932,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
             furnished += cp;
             if (cp == 0u) ++noSpot;
             if (hasFloorInfo && declared[kVerbToilet] > 0) {
+                const int hFloor = floorCz * kSubDim + static_cast<int>(sff.layer) + 1;
                 const std::uint32_t mh = hash_u32(
                     salt ^ 0x4D454431u ^
                     (static_cast<std::uint32_t>(id) * 0x9E3779B9u));
@@ -1956,7 +1958,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
             if (hasFloorInfo && declared[kVerbEat] > 0) {
                 const std::uint32_t kh = hash_u32(
                     salt ^ 0x4B495443u ^ (static_cast<std::uint32_t>(id) * 0x9E3779B9u));
-                if ((kh & 3u) == 0u) {
+                {
                     const int hFloor = floorCz * kSubDim + static_cast<int>(sff.layer) + 1;
                     if (const Entity kc = try_place_room_item(
                             id, rboxes[0], floorCz, sff, hFloor, pl, kh,
@@ -1966,6 +1968,13 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                                      ctx.number, hash_u32(kh ^ 0xC2B2AE35u));
                         ++count;
                         ++crates;
+                    }
+                    if (try_place_room_item(
+                            id, rboxes[0], floorCz, sff, hFloor, pl,
+                            hash_u32(kh ^ 0x7A15u), PropId::MetalChair,
+                            0.460f, 0.460f, 0.840f) != entt::null) {
+                        ++count;
+                        ++furnished;
                     }
                 }
             }
@@ -1989,6 +1998,20 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 ++count;
                 ++furnished;
                 ++roomPlaced;
+            }
+        }
+        if (declared[kVerbEat] > 0) {
+            for (int ci = 0; ci < 2; ++ci) {
+                const std::uint32_t chh = hash_u32(
+                    salt ^ 0x53544131u ^
+                    (static_cast<std::uint32_t>(id) * 0x85EBCA6Bu) ^
+                    (ci != 0 ? 0x7A11u : 0u));
+                if (try_place_room_item(id, rboxes[0], floorCz, sff, hFloor,
+                                        pl, chh, PropId::MetalChair, 0.460f,
+                                        0.460f, 0.840f) != entt::null) {
+                    ++count;
+                    ++furnished;
+                }
             }
         }
         if (declared[kVerbSocial] > 0) {
