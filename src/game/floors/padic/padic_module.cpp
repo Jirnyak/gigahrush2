@@ -992,6 +992,33 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
     }
 
     std::uint32_t wingStashes = 0;
+    const std::uint32_t barrHash =
+        hash_u32(ctx.seed ^ 0x70616469u ^ 0x42525243u);
+    {
+        std::uint8_t hx2 = 0u, hy2 = 0u;
+        fast_hub_cell(2, hx2, hy2);
+        for (int k = 0; k < 4; ++k) {
+            const int b2 = 3 + ((static_cast<int>((barrHash >> (4 + 4 * k)) & 7u) + k) % 11) * kStorey;
+            const int px = static_cast<int>(hx2) + 5 + k;
+            const int py = static_cast<int>(hy2) + 1 + (k & 1);
+            const int floorZ = b2 - 1;
+            if (!grid.mask(px, py, b2).empty() ||
+                surface_face_at(grid, px, py, floorZ, upFace).columns < 56)
+                continue;
+            const PropId line[4] = {PropId::Sofa, PropId::WoodBox,
+                                    PropId::MetalChair, PropId::Bucket};
+            for (int j = 0; j < 4; ++j) {
+                const int lx = wrap_macro(px + j / 2);
+                const int ly = wrap_macro(py + (j & 1) - 1);
+                if (grid.mask(lx, ly, b2).empty() &&
+                    surface_face_at(grid, lx, ly, floorZ, upFace).columns >= 56 &&
+                    place_prop_standing(reg, world, layer, lx, ly, floorZ,
+                                        upFace, anchor_face_pack(1, -1),
+                                        line[j]) != entt::null)
+                    ++count;
+            }
+        }
+    }
     for (std::size_t i = 0; i < ctx.rooms.size(); ++i) {
         const RoomId id = static_cast<RoomId>(i + 1);
         const auto decl = ctx.rooms.room_declared(id);
