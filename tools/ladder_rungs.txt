@@ -134,6 +134,7 @@ faction_relations   L8   # матрица отношений и её двери
 witness             L8   # СМЕШАННЫЙ: дверь факта deed_publish зовут снизу
 chronicle           L8
 condition           L8   # оценщик условия: строка conditions.csv в момент вопроса (S34 Б10)
+trigger             L8   # каркас триггеров активного этажа: строки triggers.csv, журнал повторов (Б27)
 growth              L8   # трата очков тела без камеры: атрибуты и перки по условию строки
 desire              L8   # таблица желаний мира: заказчик, цель, исполнитель; сдача судит условие (S34 Б11)
 conversation        L8   # вход разговора: желание заказчика — его ступень (S34 Б11, Б13)
@@ -178,6 +179,8 @@ prop_table          T
 prop_net_table      T    # кодоген gen_prop_net_table: сетевая запись навеса prop_net.csv (форма Б24/Р10)
 perk_table          T    # кодоген gen_perk_table: строки perks.csv (S34 Б8)
 quest_table         T    # кодоген gen_quest_table: строки quests.csv (S34 Б11)
+brain_table         T    # кодоген gen_brain_table: черты мозгов из modules.csv (Б28)
+trigger_table       T    # кодоген gen_trigger_table: строки triggers.csv (Б27)
 prop_verb           T    # глагол вещи: аргмакс строки пропа по глаголам деяния
 quantity            T    # словарь величин тела и операций эффекта (S34 Б4)
 ranged_table        T
