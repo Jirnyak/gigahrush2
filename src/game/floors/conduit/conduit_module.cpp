@@ -87,6 +87,8 @@ void cn_place_hubs_and_aquariums(const FloorPlaceCtx& ctx,
     const LightId lTerm = light_row("terminal");
     const InteractId iTerm = interact_row("terminal");
     const InteractId iFountain = interact_row("drinking_fountain");
+    const InteractId iBench = interact_row("bench");
+    const InteractId iLab = interact_row("lab_bench");
 
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t hx8 = 0u, hy8 = 0u;
@@ -152,6 +154,35 @@ void cn_place_hubs_and_aquariums(const FloorPlaceCtx& ctx,
         if (cn_place_light(ctx, budget, shX, shY, 7, kFaceNegZ,
                            PropId::BareBulb, lEmerg, 0.25f) != entt::null)
             ++placed;
+
+        const Entity bnch =
+            cn_place_stand(ctx, hx - 3, hy + 4, 2, 0u, PropId::Bench);
+        if (bnch != entt::null) {
+            attach_prop_interact(ctx.reg, bnch, iBench);
+            ++placed;
+        }
+        if (cn_place_crate(ctx, hx - 5, hy - 2, 2, 1u, PropId::SupplyCrate,
+                           container_row("conduit_airlock_cache"),
+                           120u + static_cast<std::uint32_t>(hub)) !=
+            entt::null)
+            ++placed;
+
+        for (int arm = 0; arm < 4; ++arm) {
+            for (int k = 1; k <= 2; ++k) {
+                const int nx =
+                    hx + (arm == 0 ? 10 * k : (arm == 1 ? -10 * k : 0));
+                const int ny =
+                    hy + (arm == 2 ? 10 * k : (arm == 3 ? -10 * k : 0));
+                if (nx < 2 || nx > 125 || ny < 2 || ny > 125) continue;
+                const LightId lNav = arm == 0 ? lRed
+                                             : (arm == 1 ? lCyan
+                                                         : (arm == 2 ? lEmerg
+                                                                     : lCage));
+                if (cn_place_light(ctx, budget, nx, ny, 28, kFaceNegZ,
+                                   PropId::FloodLamp, lNav, 1.0f) != entt::null)
+                    ++placed;
+            }
+        }
     }
 
     static constexpr int kAquaOrigin[4][2] = {
@@ -203,6 +234,22 @@ void cn_place_hubs_and_aquariums(const FloorPlaceCtx& ctx,
         if (cn_place_crate(ctx, ox + 5, oy + 15, 2, 2u, PropId::MedicineCabinet,
                            container_row("med_cabinet"),
                            220u + static_cast<std::uint32_t>(i)) != entt::null)
+            ++placed;
+        if (cn_place_crate(ctx, ox + 3, oy + 15, 2, 2u, PropId::SupplyCrate,
+                           container_row("nii_locker"),
+                           230u + static_cast<std::uint32_t>(i)) != entt::null)
+            ++placed;
+        const Entity lab =
+            cn_place_stand(ctx, ox + 6, oy + 15, 2, 2u, PropId::LabBench);
+        if (lab != entt::null) {
+            attach_prop_interact(ctx.reg, lab, iLab);
+            ++placed;
+        }
+        if (cn_place_stand(ctx, ox + 8, oy + 15, 2, 2u, PropId::MetalChair) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, ox + 10, oy + 15, 2, 2u, PropId::Autoclave) !=
+            entt::null)
             ++placed;
     }
 }
@@ -285,6 +332,16 @@ void cn_place_labyrinth_and_secret_s2(const FloorPlaceCtx& ctx,
         if (cn_place_light(ctx, budget, px + 1, py + 1, 12, kFaceNegZ,
                            PropId::BareBulb, lCage, 0.30f) != entt::null)
             ++placed;
+    }
+
+    static constexpr int kAirlockCols[4] = {24, 44, 88, 108};
+    static constexpr int kAirlockRows[2] = {23, 87};
+    for (int ay : kAirlockRows) {
+        for (int ax : kAirlockCols) {
+            if (cn_place_light(ctx, budget, ax, ay + 1, 12, kFaceNegZ,
+                               PropId::BareBulb, lEmerg, 0.30f) != entt::null)
+                ++placed;
+        }
     }
 
     static constexpr int kOvbPosts[2][2] = {{36, 56}, {100, 56}};
@@ -379,6 +436,16 @@ void cn_place_labyrinth_and_secret_s2(const FloorPlaceCtx& ctx,
                            container_row("workshop_cabinet"),
                            450u + static_cast<std::uint32_t>(wi)) != entt::null)
             ++placed;
+        const Entity term =
+            cn_place_stand(ctx, wx - 2, wy - 2, 2, 2u, PropId::Terminal);
+        if (term != entt::null) {
+            attach_prop_interact(ctx.reg, term, iTerm);
+            if (budget.used < kCnMaxLights && lTerm != kNoLight) {
+                attach_prop_light(ctx.reg, term, lTerm);
+                ++budget.used;
+            }
+            ++placed;
+        }
     }
 
     static constexpr int kSanBlocks[2][2] = {{94, 102}, {92, 115}};
@@ -423,6 +490,12 @@ void cn_place_labyrinth_and_secret_s2(const FloorPlaceCtx& ctx,
         if (cn_place_stand(ctx, sx0 - 2, sy0, 2, 1u, PropId::WaterValve) !=
             entt::null)
             ++placed;
+        if (cn_place_stand(ctx, sx0 + 6, sy0, 2, 0u, PropId::WaterBarrel) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, sx0 + 6, sy0 + 2, 2, 2u,
+                           PropId::SignQuarantine) != entt::null)
+            ++placed;
     }
 
     static constexpr int kDeckSpots[8][2] = {
@@ -440,6 +513,16 @@ void cn_place_labyrinth_and_secret_s2(const FloorPlaceCtx& ctx,
                                             : PropId::GasCylinder) !=
                 entt::null)
                 ++placed;
+            if ((i & 3) == 0) {
+                if (cn_place_stand(ctx, dx + 1, dy - 1, fz, 2u,
+                                   PropId::AcidBarrel) != entt::null)
+                    ++placed;
+            }
+            if (i == 0) {
+                if (cn_place_stand(ctx, dx - 1, dy, fz, 2u,
+                                   PropId::SignBiohazard) != entt::null)
+                    ++placed;
+            }
             if (cn_place_stand(ctx, dx + 2, dy, fz, 0u,
                                (di == 0) ? PropId::CableDrum
                                          : PropId::WaterValve) != entt::null)
@@ -476,6 +559,14 @@ void cn_place_labyrinth_and_secret_s2(const FloorPlaceCtx& ctx,
         ++placed;
     if (cn_place_crate(ctx, sbx, sby + 3, 2, 3u, PropId::WoodBox,
                        container_row("conduit_liquidator_drop"), 590u) !=
+        entt::null)
+        ++placed;
+    if (cn_place_crate(ctx, sbx - 2, sby + 3, 2, 3u, PropId::SupplyCrate,
+                       container_row("conduit_caisson_stash"), 911u) !=
+        entt::null)
+        ++placed;
+    if (cn_place_crate(ctx, 61, 20, 2, 0u, PropId::SupplyCrate,
+                       container_row("conduit_caisson_stash"), 910u) !=
         entt::null)
         ++placed;
 
@@ -524,6 +615,40 @@ void cn_place_labyrinth_and_secret_s2(const FloorPlaceCtx& ctx,
     }
 }
 
+void cn_place_drain(const FloorPlaceCtx& ctx, CnLightBudget& budget,
+                    std::uint32_t& placed) {
+    const LightId lEmerg = light_row("emergency_red_plafon");
+    const InteractId iWb = interact_row("workbench");
+
+    for (int x = 28; x <= 108; x += 16) {
+        if (cn_place_light(ctx, budget, x, 64, 2, kFaceNegZ, PropId::BareBulb,
+                           lEmerg, 0.25f) != entt::null)
+            ++placed;
+    }
+
+    static constexpr int kDrainPosts[2][2] = {{40, 64}, {84, 64}};
+    for (int i = 0; i < 2; ++i) {
+        const int px = kDrainPosts[i][0];
+        const int py = kDrainPosts[i][1];
+        if (cn_place_stand(ctx, px, py - 1, 0, 2u, PropId::WaterValve) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, px + 1, py - 1, 0, 2u, PropId::GasCylinder) !=
+            entt::null)
+            ++placed;
+        const Entity wb =
+            cn_place_stand(ctx, px, py + 1, 0, 3u, PropId::Workbench);
+        if (wb != entt::null) {
+            attach_prop_interact(ctx.reg, wb, iWb);
+            ++placed;
+        }
+        if (cn_place_crate(ctx, px + 1, py + 1, 0, 3u, PropId::WoodBox,
+                           container_row("conduit_caisson_stash"),
+                           700u + static_cast<std::uint32_t>(i)) != entt::null)
+            ++placed;
+    }
+}
+
 }
 
 std::uint32_t conduit_place(const FloorPlaceCtx& ctx) {
@@ -532,6 +657,7 @@ std::uint32_t conduit_place(const FloorPlaceCtx& ctx) {
     std::uint32_t placed = 0u;
     cn_place_hubs_and_aquariums(ctx, budget, placed);
     cn_place_labyrinth_and_secret_s2(ctx, budget, placed);
+    cn_place_drain(ctx, budget, placed);
     return placed;
 }
 
