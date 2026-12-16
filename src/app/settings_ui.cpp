@@ -547,6 +547,29 @@ void tab_audio(SettingsCtx& c, SettingsRequest& req) {
     }
 }
 
+void tab_game(SettingsCtx&, SettingsRequest& req) {
+    const float availW = std::max(220.0f, ImGui::GetContentRegionAvail().x);
+    const float hintWrap = std::min(560.0f, availW);
+
+    ImGui::TextColored(crt::kPhosphor, "ВАХТА И ЗАПИСЬ");
+    if (ImGui::Checkbox("Режим Вахты (запись только в укрытиях)",
+                        &g_runtimeCfg.watchMode)) {
+        req.uiChanged = true;
+    }
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
+    ImGui::TextDisabled(
+        g_runtimeCfg.watchMode
+            ? "По уставу: F5 пишет журнал только за гермодверью, в лифте или "
+              "в опорном блоке. Под Самосбором запись запрещена."
+            : "Свободная запись: F5 сработает где угодно — смену можно "
+              "потерять вместе с этажом.");
+    ImGui::PopTextWrapPos();
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
+    ImGui::TextDisabled(
+        "Экстренная запись при чистом выходе и автоматика это не отменяют.");
+    ImGui::PopTextWrapPos();
+}
+
 struct SettingsTab {
     const char* id;
     const char* label;
@@ -556,6 +579,7 @@ struct SettingsTab {
 constexpr SettingsTab kTabs[] = {
     {"video",         "Экран",       tab_video},
     {"audio",         "Звук",        tab_audio},
+    {"game",          "Игра",        tab_game},
     {"controls",      "Управление",  tab_controls},
     {"accessibility", "Доступность", tab_accessibility},
 };
@@ -721,10 +745,13 @@ bool ui_cfg_load(const char* uiCfgPath, UiConfig& out, bool applyHud) {
             out.colorblindMode = iv;
             out.hasExtended = true;
         } else if (match_key(p, "fps_cap", rest) && parse_int_clamped(rest, 0, 240, iv)) {
-            out.fpsCap = iv;
+            out.fpsCap = (iv > 0 && iv < 15) ? 0 : iv;
             out.hasExtended = true;
         } else if (match_key(p, "pause_on_focus_lost", rest) && parse_bool_flag(rest, bv)) {
             out.pauseOnFocusLost = bv;
+            out.hasExtended = true;
+        } else if (match_key(p, "watch_mode", rest) && parse_bool_flag(rest, bv)) {
+            out.watchMode = bv;
             out.hasExtended = true;
         } else if (match_key(p, "gamepad_deadzone", rest) && parse_float_finite(rest, fv)) {
             out.gamepadDeadzone = std::clamp(fv, 0.05f, 0.40f);
@@ -772,6 +799,7 @@ bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg) {
         merged.colorblindMode = g_runtimeCfg.colorblindMode;
         merged.fpsCap = g_runtimeCfg.fpsCap;
         merged.pauseOnFocusLost = g_runtimeCfg.pauseOnFocusLost;
+        merged.watchMode = g_runtimeCfg.watchMode;
         merged.gamepadDeadzone = g_runtimeCfg.gamepadDeadzone;
         merged.gamepadSensitivity = g_runtimeCfg.gamepadSensitivity;
         merged.hasExtended = true;
@@ -830,7 +858,8 @@ bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg) {
                    "mouse_sens %.5f\ninvert_y %d\nui_scale %.2f\ngamma_lift %.3f\n"
                    "safe_no_flicker %d\ncrt_scanlines_on %d\ncrt_grain %.4f\n"
                    "crt_aberration %.5f\ncrt_vignette_on %d\ncolorblind_mode %d\n"
-                   "fps_cap %d\npause_on_focus_lost %d\ngamepad_deadzone %.3f\n"
+                   "fps_cap %d\npause_on_focus_lost %d\nwatch_mode %d\n"
+                   "gamepad_deadzone %.3f\n"
                    "gamepad_sens %.3f\n",
                    static_cast<double>(std::clamp(merged.mouseSensitivity, kSensMin, kSensMax)),
                    merged.invertY ? 1 : 0,
@@ -844,6 +873,7 @@ bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg) {
                    std::clamp(merged.colorblindMode, 0, 3),
                    std::clamp(merged.fpsCap, 0, 240),
                    merged.pauseOnFocusLost ? 1 : 0,
+                   merged.watchMode ? 1 : 0,
                    static_cast<double>(std::clamp(merged.gamepadDeadzone, 0.05f, 0.40f)),
                    static_cast<double>(std::clamp(merged.gamepadSensitivity, 0.30f, 3.00f))) >= 0);
     if (std::fflush(f) != 0) writeOk = false;

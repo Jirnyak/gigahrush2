@@ -56,6 +56,7 @@ struct UiConfig {
     int colorblindMode = 0;
     int fpsCap = 0;
     bool pauseOnFocusLost = true;
+    bool watchMode = true;
     float gamepadDeadzone = 0.15f;
     float gamepadSensitivity = 1.0f;
     bool hasExtended = false;
