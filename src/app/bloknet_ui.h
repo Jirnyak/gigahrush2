@@ -49,11 +49,17 @@ struct BloknetLiveSnap {
     bool safeNoFlicker = false;
 };
 
+enum class BloknetScopeFilter : std::uint8_t {
+    All = 0,
+    CurrentFloor,
+    CluesOnly,
+};
+
 struct BloknetUiState {
     bool loaded = false;
     bool loadedFromDisk = false;
     bool composeNewThread = false;
-    bool filterCurrentFloor = false;
+    BloknetScopeFilter scopeFilter = BloknetScopeFilter::All;
     BloknetBoard activeBoard = BloknetBoard::All;
     std::uint32_t selectedThreadId = 0;
     std::uint32_t nextLocalId = 9001;

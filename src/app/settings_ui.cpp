@@ -986,7 +986,7 @@ float settings_min_content_width() {
         ImGui::CalcTextSize("Качество поверхностей").x,
         ImGui::CalcTextSize("Ограничение кадров").x,
         ImGui::CalcTextSize("Палитра и дальтонизм").x,
-        ImGui::CalcTextSize("Межзрачковое (мм)").x,
+        ImGui::CalcTextSize("Расстояние между зрачками").x,
     });
     const float ctrlRowW = 240.0f + st.ItemInnerSpacing.x + maxCtrlLbl + 24.0f;
     const float resetW =
@@ -1025,8 +1025,8 @@ SettingsRequest settings_ui_draw(SettingsCtx& ctx, const char* selectTab) {
     }
     ImGui::Spacing();
     if (ImGui::Button("Сбросить графику и доступность по умолчанию"))
-        ImGui::OpenPopup("##reset_gfx_confirm");
-    if (ImGui::BeginPopupModal("Сбросить настройки?", nullptr,
+        ImGui::OpenPopup("Сбросить настройки?###reset_gfx_confirm");
+    if (ImGui::BeginPopupModal("Сбросить настройки?###reset_gfx_confirm", nullptr,
                                ImGuiWindowFlags_AlwaysAutoResize)) {
         ImGui::TextUnformatted(
             "Экран, интерфейс и доступность вернутся к заводским. "
