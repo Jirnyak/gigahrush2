@@ -264,14 +264,30 @@ void format_slot_meta(int slot, char* out, std::size_t cap) {
     out[0] = '\0';
     SlotMetaInfo meta{};
     if (slot_read_meta(slot, meta) && meta.valid) {
-        std::snprintf(out, cap, " — Эт.%d · %d/%d ЗДР · %d ₽",
-                      meta.floor, meta.hp, meta.maxHp,
-                      static_cast<int>(meta.accountRub));
+        if (meta.samosborCycles > 0u) {
+            std::snprintf(out, cap, " — Эт.%d · %d/%d ЗДР · %d ₽ · Самосборов: %u",
+                          meta.floor, meta.hp, meta.maxHp,
+                          static_cast<int>(meta.accountRub),
+                          static_cast<unsigned>(meta.samosborCycles));
+        } else {
+            std::snprintf(out, cap, " — Эт.%d · %d/%d ЗДР · %d ₽",
+                          meta.floor, meta.hp, meta.maxHp,
+                          static_cast<int>(meta.accountRub));
+        }
         return;
     }
     if (slot_occupied(slot)) {
         std::snprintf(out, cap, " (занят)");
     }
+}
+
+const char* save_reason_label_ru(const char* tag) {
+    if (std::strcmp(tag, "manual") == 0) return "F5";
+    if (std::strcmp(tag, "run_start") == 0) return "начало вахты";
+    if (std::strcmp(tag, "samosbor_end") == 0) return "после Самосбора";
+    if (std::strcmp(tag, "clean_exit") == 0) return "выход из игры";
+    if (std::strcmp(tag, "lift_arrival") == 0) return "прибытие лифта";
+    return tag;
 }
 
 const char* floor_title_ru(game::FloorKind kind) {
@@ -1163,7 +1179,7 @@ FloorRaidDossier floor_raid_dossier(game::FloorKind kind) {
         case game::FloorKind::Padic:
             return {"Тесные пролёты, бытовые стычки и засады в тамбурах.",
                     "Ближний бой / дробовик, фонарь, мел.",
-                    "Терминал Хрущнета, Лаборатория, Верстак, Касса, Койки.", false};
+                    "Терминал Хрущнета, Лаборатория, Токарка, Верстак, Касса, Койки.", false};
         case game::FloorKind::Blame:
             return {"БЕЗДНА и открытые обрывы — падение смертельно; стрелки на мостах.",
                     "Дальний бой, лёгкий груз (без перегруза!).",
@@ -1207,7 +1223,7 @@ FloorRaidDossier floor_raid_dossier(game::FloorKind kind) {
         case game::FloorKind::Bazaar:
             return {"Вооружённые торговцы — кража поднимет на уши весь сектор.",
                     "Наличные рубли, бумажные схемы и улики, свободный вес.",
-                    "Токарка, Верстак, Касса, торговые ряды (терминала нет).", false};
+                    "Терминал Хрущнета, Лаборатория, Токарка, Верстак, Касса, Койки.", false};
         case game::FloorKind::Slaughterhouse:
             return {"КРОВЬ + КИСЛОТА = ХЛОР! Тяжёлые твари и скользкие желоба.",
                     "Противогаз ИП-4, тяжёлая броня, мощный ствол, бинты.",
@@ -1722,6 +1738,35 @@ void draw_screens(GameUiDispatchCtx& ctx) {
             ImGui::TextColored(crt::kPhosphor, "НОВАЯ ВАХТА // СЛОТ");
             if (gpu::imgui_font_heading()) ImGui::PopFont();
             ImGui::Separator();
+            {
+                const bool wm = ui_runtime_config().watchMode;
+                ImGui::TextColored(crt::kPhosphorDim, "РЕЖИМ ЗАПИСИ:");
+                ImGui::SameLine();
+                if (ImGui::Button(wm ? "[ ВАХТА ]" : "  ВАХТА  ")) {
+                    if (!wm) {
+                        ui_runtime_config_mut().watchMode = true;
+                        (void)ui_cfg_save(app_paths().ui_config_file().c_str(),
+                                          ui_runtime_config());
+                    }
+                }
+                ImGui::SameLine();
+                if (ImGui::Button(!wm ? "[ СВОБОДНАЯ ]" : "  СВОБОДНАЯ  ")) {
+                    if (wm) {
+                        ui_runtime_config_mut().watchMode = false;
+                        (void)ui_cfg_save(app_paths().ui_config_file().c_str(),
+                                          ui_runtime_config());
+                    }
+                }
+                ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 340.0f);
+                if (wm)
+                    ImGui::TextDisabled(
+                        "Запись — за гермодверью, в лифте и в опорных блоках (#6/#14/#-1).");
+                else
+                    ImGui::TextDisabled(
+                        "Свободная запись: F5 срабатывает в любом месте этажа.");
+                ImGui::PopTextWrapPos();
+                ImGui::Spacing();
+            }
             if (pendingOverwriteSlot > 0) {
                 ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 280.0f);
                 ImGui::TextColored(
@@ -1920,6 +1965,22 @@ void draw_screens(GameUiDispatchCtx& ctx) {
 
     if (ctx.shell.screen == AppScreen::RunOver) {
         ctx.shell.death.hasSavedRun = slot_occupied(ctx.saveSlot);
+        if (ctx.shell.death.hasSavedRun) {
+            SlotMetaInfo sm{};
+            if (slot_read_meta(ctx.saveSlot, sm) && sm.valid) {
+                std::snprintf(
+                    ctx.shell.death.savedRunHint,
+                    sizeof ctx.shell.death.savedRunHint,
+                    "Эт.%d · %d/%d ЗДР · %d ₽ · запись: %s",
+                    sm.floor, sm.hp, sm.maxHp,
+                    static_cast<int>(sm.accountRub),
+                    save_reason_label_ru(sm.reason));
+            } else {
+                ctx.shell.death.savedRunHint[0] = '\0';
+            }
+        } else {
+            ctx.shell.death.savedRunHint[0] = '\0';
+        }
         const DeathScreenAction da =
             draw_death_screen_ui(ctx.shell, ctx.saveLine);
         if (da == DeathScreenAction::ContinueFromSave) {

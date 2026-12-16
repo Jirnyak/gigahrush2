@@ -83,6 +83,32 @@ struct CombatPulseState {
 
 CombatPulseState g_combatPulse{};
 
+// Пейсер кадра по ui_runtime_config().fpsCap: грубая часть — SDL_DelayNS,
+// хвост — короткий спин (<0.5 мс); во время --shot кадр не придерживаем.
+void pace_frame_to_cap() noexcept {
+    const int cap = std::clamp(ui_runtime_config().fpsCap, 0, 1000);
+    if (cap <= 0) return;
+    const double freq = static_cast<double>(SDL_GetPerformanceFrequency());
+    if (freq <= 0.0) return;
+    static double nextDeadline = 0.0;
+    const double now = static_cast<double>(SDL_GetPerformanceCounter()) / freq;
+    const double interval = 1.0 / static_cast<double>(cap);
+    if (nextDeadline == 0.0 || now - nextDeadline > 0.25) {
+        nextDeadline = now + interval;
+        return;
+    }
+    const double remain = nextDeadline - now;
+    if (remain > 0.0) {
+        const std::uint64_t sleepNs =
+            static_cast<std::uint64_t>((remain - 0.0005) * 1e9);
+        if (sleepNs > 0) SDL_DelayNS(sleepNs);
+        while (static_cast<double>(SDL_GetPerformanceCounter()) / freq <
+               nextDeadline) {
+        }
+    }
+    nextDeadline += interval;
+}
+
 std::uint32_t floor_biome_fog_id(int floorNum) noexcept {
     switch (floorNum) {
     case 5: return 1u;
@@ -735,7 +761,10 @@ bool render_frame_present_and_shot(RenderFrameState& st, ShotCaptureState& shot,
                      ma.static_unmasked);
     }
 
-    if (!ctx.shotPath) return false;
+    if (!ctx.shotPath) {
+        pace_frame_to_cap();
+        return false;
+    }
     if (!presented && !ctx.renderer.capture_done()) {
         if (ctx.renderer.deviceLost) {
             ctx.exitCode = 1;
