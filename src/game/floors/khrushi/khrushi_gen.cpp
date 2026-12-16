@@ -608,14 +608,41 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b) {
                 } else if (hs >= 3 && hs <= 8) {
                     put_hlayer(g, sm, x, y, H, band & ~win, faceMat);
                     put_hlayer(g, sm, x, y, H, band & win, mats().glass);
+                } else if (hs == 2 && (band & win) != 0u) {
+                    put_hlayer(g, sm, x, y, H, band, faceMat);
+                    put_hlayer(g, sm, x + (b.axis ? 0 : (side ? 1 : -1)),
+                               y + (b.axis ? (side ? 1 : -1) : 0), H,
+                               b.axis ? (side ? 0x000000000000007Eull
+                                              : 0x7E00000000000000ull)
+                                      : (side ? 0x0000010101010100ull
+                                              : 0x0000808080808080ull),
+                               mats().dirty_concrete);
                 } else {
                     put_hlayer(g, sm, x, y, H, band, faceMat);
+                    const std::uint32_t chip = hash_u32(
+                        bldgHash ^ static_cast<std::uint32_t>(H) * 0x85EBCA6Bu ^
+                        static_cast<std::uint32_t>(fa) * 0x27220A95u);
+                    if (hs >= 3 && (chip % 13u) == 0u) {
+                        const int czc = kKhrushiGroundCoord + (H >> 3);
+                        const int u = static_cast<int>(chip >> 8) % kSubDim;
+                        if (b.axis)
+                            put_sub(g, sm, x, y, czc, side ? kSubDim - 1 : 0, u,
+                                    H & 7, mats().plaster);
+                        else
+                            put_sub(g, sm, x, y, czc, u, side ? kSubDim - 1 : 0,
+                                    H & 7, mats().plaster);
+                    }
                 }
             }
             if (!breakCorner) {
                 for (int H = topH; H < topH + 2; ++H)
                     put_hlayer(g, sm, x, y, H, band,
                                H == topH ? mats().brick : mats().asbestos_slate);
+                put_hlayer(g, sm, x + (b.axis ? 0 : (side ? 1 : -1)),
+                           y + (b.axis ? (side ? 1 : -1) : 0), topH,
+                           b.axis ? (side ? kEdgeY0 : kEdgeY7)
+                                  : (side ? kEdgeX0 : kEdgeX7),
+                           mats().dirty_concrete);
             }
             if (entrance) {
                 const int cxOut = x + (b.axis ? b.courtSign : 0);
@@ -656,6 +683,11 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b) {
                 for (int H = topH; H < topH + 2; ++H)
                     put_hlayer(g, sm, x, y, H, band,
                                H == topH ? mats().brick : mats().asbestos_slate);
+                put_hlayer(g, sm, x + (b.axis ? (end ? 1 : -1) : 0),
+                           y + (b.axis ? 0 : (end ? 1 : -1)), topH,
+                           b.axis ? (end ? kEdgeX0 : kEdgeX7)
+                                  : (end ? kEdgeY0 : kEdgeY7),
+                           mats().dirty_concrete);
             }
         }
 
@@ -844,6 +876,31 @@ void stamp_yard_collector(MacroGrid& g, SubField<CellType>& sm,
                 }
             }
         }
+    }
+}
+
+void stamp_yard_rubble(const CityPlan& plan, MacroGrid& g,
+                       SubField<CellType>& sm, std::uint32_t seed,
+                       int number) {
+    const std::uint32_t salt = hash_u32(
+        seed ^ (static_cast<std::uint32_t>(number) * 0x9E3779B9u) ^ 0x7A1Du);
+    for (std::size_t di = 0; di < plan.doors.size(); ++di) {
+        const std::uint32_t h =
+            hash_u32(salt ^ static_cast<std::uint32_t>(di) * 0x9E3779B9u);
+        if ((h & 7u) != 0u) continue;
+        const Entrance& e = plan.doors[di];
+        const int ax = static_cast<int>(e.x) + 3 * static_cast<int>(e.dx);
+        const int ay = static_cast<int>(e.y) + 3 * static_cast<int>(e.dy);
+        const std::uint8_t s = plan.surf[p2(ax, ay)];
+        if (s != kSurfYard && s != kSurfPath) continue;
+        const std::uint64_t col = e.dy != 0
+            ? (((h >> 4) & 1u) != 0u ? 0x0F0F0F0F0F0F0F0Full
+                                     : 0xF0F0F0F0F0F0F0F0ull)
+            : (((h >> 4) & 1u) != 0u ? 0x00000000FFFFFFFFull
+                                     : 0xFFFFFFFF00000000ull);
+        for (int wz = 0; wz < 2; ++wz)
+            put_bits(g, sm, ax, ay, kKhrushiGroundCoord, wz, col,
+                     (wz & 1) == 0 ? mats().rubble_concrete : mats().rubble);
     }
 }
 
@@ -1109,6 +1166,7 @@ void generate_khrushi_floor(World& world, int number, const FloorSpec&,
     for (const Building& b : plan.bldgs) stamp_building(g, sm, b);
     for (const SkyBridge& br : plan.bridges) stamp_sky_bridge(g, sm, br);
     for (const KhrushiSecretBox& sb : plan.secrets) stamp_secret_penal(g, sm, sb);
+    stamp_yard_rubble(plan, g, sm, seed, number);
 
     std::vector<KhrushiPole> poles;
     khrushi_poles(seed, number, poles);
@@ -1147,6 +1205,14 @@ void generate_khrushi_floor(World& world, int number, const FloorSpec&,
                              0x1818181818181818ull, accent);
                     put_bits(g, sm, cx, cy - d, kKhrushiSlabZ, kSubDim - 1,
                              0x1818181818181818ull, accent);
+                    put_bits(g, sm, cx + d, cy, kKhrushiGroundCoord, 0,
+                             0x000000FFFF000000ull, mats().pipe_metal);
+                    put_bits(g, sm, cx - d, cy, kKhrushiGroundCoord, 0,
+                             0x000000FFFF000000ull, mats().pipe_metal);
+                    put_bits(g, sm, cx, cy + d, kKhrushiGroundCoord, 0,
+                             0x1818181818181818ull, mats().pipe_metal);
+                    put_bits(g, sm, cx, cy - d, kKhrushiGroundCoord, 0,
+                             0x1818181818181818ull, mats().pipe_metal);
                 }
             }
         }
@@ -1268,6 +1334,53 @@ std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out,
                 floor_room_owner(spec, seed, number, n, 0u);
             if (room_declare(out, &aveY, 1, 0u, ownerY, declAve) != kNoRoom)
                 ++n;
+        }
+    }
+
+    std::int16_t declWorkshop[kVerbCount] = {};
+    declWorkshop[kVerbStore] = 20;
+    declWorkshop[kVerbSocial] = 4;
+    std::int16_t declCommKitchen[kVerbCount] = {};
+    declCommKitchen[kVerbEat] = 10;
+    declCommKitchen[kVerbDrink] = 8;
+    std::int16_t declOuthouse[kVerbCount] = {};
+    declOuthouse[kVerbToilet] = 15;
+    declOuthouse[kVerbDrink] = 6;
+    std::int16_t declYard[kVerbCount] = {};
+    declYard[kVerbSocial] = 6;
+    std::int16_t declHut[kVerbCount] = {};
+    declHut[kVerbStore] = 12;
+    const std::uint8_t svcZ = static_cast<std::uint8_t>(kKhrushiGroundCoord);
+    for (int nj = 0; nj < kLatticeDim; nj += 2) {
+        const int cy = lattice_coord(nj);
+        for (int ni = 0; ni < kLatticeDim; ni += 2) {
+            const int cx = lattice_coord(ni);
+            const RoomBox svc[5] = {
+                RoomBox{static_cast<std::uint8_t>(wrap_macro(cx - 3)),
+                        static_cast<std::uint8_t>(wrap_macro(cy - 3)), svcZ,
+                        2u, 2u, 1u},
+                RoomBox{static_cast<std::uint8_t>(wrap_macro(cx + 2)),
+                        static_cast<std::uint8_t>(wrap_macro(cy - 3)), svcZ,
+                        2u, 2u, 1u},
+                RoomBox{static_cast<std::uint8_t>(wrap_macro(cx - 3)),
+                        static_cast<std::uint8_t>(wrap_macro(cy + 2)), svcZ,
+                        2u, 2u, 1u},
+                RoomBox{static_cast<std::uint8_t>(wrap_macro(cx + 2)),
+                        static_cast<std::uint8_t>(wrap_macro(cy + 2)), svcZ,
+                        2u, 2u, 1u},
+                RoomBox{static_cast<std::uint8_t>(wrap_macro(cx)),
+                        static_cast<std::uint8_t>(wrap_macro(cy + 2)), svcZ,
+                        2u, 1u, 1u},
+            };
+            const std::int16_t* svcDecl[5] = {
+                declWorkshop, declCommKitchen, declOuthouse, declYard, declHut};
+            for (int r = 0; r < 5; ++r) {
+                const std::uint16_t owner =
+                    floor_room_owner(spec, seed, number, n, 0u);
+                if (room_declare(out, &svc[r], 1, 0u, owner, svcDecl[r]) !=
+                    kNoRoom)
+                    ++n;
+            }
         }
     }
     return n;

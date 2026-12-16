@@ -26,7 +26,7 @@ inline constexpr FloorSpec kKhrushiRules{
     FloorKind::Khrushi, "Khrushi", 380, {7, 1, 1, 0, 1}, 0.10f, 1, 90
 };
 
-inline constexpr std::uint32_t kKhrushiGenVersion = 10;
+inline constexpr std::uint32_t kKhrushiGenVersion = 11;
 
 inline constexpr int kKhrushiSlabZ = 2;
 
