@@ -1,10 +1,5 @@
 #pragma once
 
-// Один общий заголовок проводных ширин блоба пула NPC (решение владельца
-// 16.12.2026, вилка №6): числа формата сейва живут ЗДЕСЬ и включаются обоими
-// источниками правды — npc_pool.cpp (писатель/читатель) и save.cpp (страйд,
-// ремап, бюджет). Поля пишутся поштучно LE, паддинг хоста в файл не едет.
-
 #include <cstddef>
 
 #include "game/inventory.h"
@@ -41,11 +36,8 @@ inline constexpr std::size_t kPoolHeadWire = 4 + 4 + 1 + 1;
 inline constexpr std::uint8_t kPoolFlagNames = 1u << 0;
 inline constexpr std::uint8_t kPoolFlagRelations = 1u << 1;
 
-// Фиксированная часть строки: flags 1 + faction 2 + мозг u8 (ключ modules.csv,
-// Б28 — после фракции, offset 3) + hp 2 + floor 2 + cx/cy/cz 3 + heightMm 2 +
-// age 1 + sex 1 + rpg 64 + gen 2 + account 4 + needs 15 + inv.
-// maxHp на проводе больше нет: максимум вычисляется на чтении из RPG-листа
-// (решение владельца 16.12.2026).
+// Фиксированная часть строки: flags 1 + faction 2 + мозг u8 (ключ modules.csv, после фракции, offset 3)
+// + hp 2 + floor 2 + cx/cy/cz 3 + heightMm 2 + age 1 + sex 1 + rpg 64 + gen 2 + account 4 + needs 15 + inv.
 inline constexpr std::size_t kPoolBrainWire = 1;
 inline constexpr std::size_t kPoolNeedsOff =
     1 + 2 + kPoolBrainWire + 2 + 2 + 3 + 2 + 1 + 1 + kRpgRowWire + 2 + 4;

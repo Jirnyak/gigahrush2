@@ -182,9 +182,8 @@ static void test_rpg_award_and_spend() {
     CHECK(r.level == 4);
     CHECK(r.xp == 1);
 
-    // A level-up raises max HP and credits the DIFFERENCE to current HP — it is not
-    // a full heal. Level 1->2 with 0 STR adds exactly 1 max HP (derived from the
-    // sheet — the maxHp column is gone, v52).
+    // A level-up raises max HP and credits the DIFFERENCE to current HP — not a full heal. Level 1->2
+    // with 0 STR adds exactly 1 max HP (derived from the sheet — the maxHp column is gone, v52).
     r = fresh_rpg(1);
     hp = 40;
     award_xp(r, 100, &hp);

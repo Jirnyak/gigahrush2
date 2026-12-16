@@ -411,7 +411,7 @@ const std::array<char, kNameLen>& NpcPool::surname(NpcId id) const {
 
 std::size_t NpcPool::resident_bytes() const {
     // Малые EAGER-колонки + LIVE + чанки + арена + таблицы соответствия;
-    // slotInBucket_ и корзины этажей считаются честно (аудит §3.6)
+    // slotInBucket_ и корзины этажей считаются честно (аудит, разб. 3.6)
     std::size_t buckets = 0;
     for (const std::vector<NpcId>& b : floorBuckets_)
         buckets += b.capacity() * sizeof(NpcId);
@@ -478,10 +478,8 @@ struct ByteReader {
 
 } // namespace
 
-// ---- Сейв v53 ([npcs.md]): needs — u16-фикспоинт (kNeedsWire = 15), maxHp со
-// провода снесён (вычисляется на чтении из rpg_), rel_ едет presence-битмапом.
-// Сейв читает через те же аксессоры, что и игра: связанная (горячая) строка —
-// из арены, холодная — из чанка.
+// ---- Сейв v53 ([npcs.md]): needs — u16-фикспоинт (kNeedsWire = 15), maxHp с провода снесён,
+// rel_ едет presence-битмапом. Сейв читает те же аксессоры: горячая строка — из арены, холодная — из чанка.
 
 void NpcPool::save_rows(std::vector<std::uint8_t>& out) const {
     out.clear();

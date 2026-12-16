@@ -187,9 +187,8 @@ static void test_npcpool_all() {
                                              sizeof(std::array<Relationship, kRelSlots>) +
                                              2u * kNameLen;
         constexpr std::size_t kHotArenaBytes = kHotRowBytes * kHotSlots;
-        // Мелкие eager-колонки (LIVE 5 Б + флаги/координаты/RPG): ≤ 40 Б/строку —
-        // всё тяжёлое (inventory 512, needs 16, имена 48, отношения 128) ушло в
-        // холодные DEMAND-чанки по 4096 строк
+        // Мелкие eager-колонки (LIVE 5 Б + флаги/координаты/RPG): ≤ 40 Б/строку — всё тяжёлое
+        // (inventory 512, needs 16, имена 48, отношения 128) ушло в холодные DEMAND-чанки по 4096 строк
         constexpr std::size_t kEagerPerRow = 40u;
 
         NpcPool pool;
@@ -529,9 +528,8 @@ static void test_npcpool_all() {
 
         CHECK(pool.arena_bind(a));
         CHECK(pool.arena_bound(a) && pool.arena_used() == 1);
-        // повторная связка — идемпотентный ноу-оп: горячая копия НЕ перечитывается
-        // из холода (иначе правки воплощённого тела затёрлись бы), израсходованных
-        // слотов не прибавляется
+        // повторная связка — идемпотентный ноу-оп: горячая копия НЕ перечитывается из холода (иначе
+        // правки воплощённого тела затёрлись бы), израсходованных слотов не прибавляется
         CHECK(pool.arena_bind(a));
         CHECK(pool.arena_used() == 1);
         pool.inventory(a).at(2, 3).count = 11; // правки идут в горячую копию
@@ -946,11 +944,8 @@ static void test_npcpool_all() {
         CHECK(allMatch);
         CHECK(allValidUtf8);
 
-        // Memory budget check: every touched window carries the full cold DEMAND row
-        // — inventory 512 B + needs 16 B + name/surname 48 B + relations 128 B =
-        // 704 B/row worst case (seeding прописывает и отношения), plus ~48 B of
-        // eager row bookkeeping (LIVE 5 + idSlot_/slotId_ + nextFree/slotInBucket);
-        // never-free chunks, so the 2^20 projection uses the worst touched row.
+        // Memory budget check: full cold DEMAND row = inv 512 + needs 16 + names 48 + rel 128 = 704 B/row
+        // worst case (seeding writes relations), plus ~48 B of eager bookkeeping; never-free 2^20 projection.
         using RelRow = std::array<Relationship, kRelSlots>;
         constexpr std::size_t kColdRowBytes = sizeof(Inventory) + sizeof(Needs) +
                                               2u * kNameLen + sizeof(RelRow); // 704

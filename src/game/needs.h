@@ -98,9 +98,8 @@ struct NeedsTick {
 // than a fresh roll each session.
 Needs needs_roll(std::uint32_t seed);
 
-// Плавный взгляд на целые бары ([npcs.md], решение владельца 16.12.2026):
-// Needs хранит u16-фикспоинт 0..65535 (65535 = 100% = kNeedMax); арифметика
-// тиков живёт в этих шести float, обратно — через pack с клампом и квантованием.
+// Плавный взгляд на целые бары ([npcs.md]): Needs хранит u16-фикспоинт 0..65535 (65535 = 100% = kNeedMax);
+// арифметика тиков живёт в этих шести float, обратно — через pack с клампом и квантованием.
 struct NeedsFloat {
     float food = 0.0f;
     float water = 0.0f;

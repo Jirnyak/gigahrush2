@@ -513,10 +513,8 @@ void remap_inventory(Inventory& inv, const std::vector<std::uint16_t>& remap) {
     }
 }
 
-// Проводные ширины блоба пула — из ОДНОГО общего заголовка npc_pool_wire.h
-// (вилка №6): kPoolHeadWire, kPoolRowWire, kPoolInvOff, kRelRowBlockWire,
-// kPoolFlags*. Строка v53: 612 Б с байтом мозга (после фракции), без maxHp —
-// он вычисляется на чтении из rpg_; rel — presence-битмапом.
+// Проводные ширины блоба пула — из ОДНОГО общего заголовка npc_pool_wire.h (вилка №6):
+// kPoolHeadWire, kPoolRowWire, kPoolInvOff, kRelRowBlockWire, kPoolFlags*; строка v53 — 612 Б с байтом мозга.
 
 bool parse_pool_blob_header(const std::vector<std::uint8_t>& blob,
                             std::uint32_t& countOut, std::size_t& strideOut) {

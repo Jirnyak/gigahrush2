@@ -134,9 +134,8 @@ float body_upkeep(const Registry& reg, Entity e, std::uint64_t tick) {
 void body_ceilings(Registry& reg, NpcPool& pool, Entity e, NpcId id, std::uint64_t tick) {
     RpgStats* rs = reg.try_get<RpgStats>(e);
     if (rs == nullptr || !pool.valid(id)) return;
-    // Эффект body-потолка ушёл вместе с колонкой maxHp_ (решение владельца
-    // 16.12.2026): максимум вычисляется на чтении из rpg_. Инвариант hp ≤ max
-    // держим тем же клампом, но уже от листа.
+    // Эффект body-потолка ушёл вместе с колонкой maxHp_: максимум вычисляется на чтении из rpg_.
+    // Инвариант hp ≤ max держим тем же клампом, но уже от листа.
     if (pool.hp(id) > pool.max_hp(id)) pool.hp(id) = pool.max_hp(id);
     const std::uint16_t psiCap = body_max_psi(reg, e, tick);
     if (rs->psi > psiCap) rs->psi = psiCap;
