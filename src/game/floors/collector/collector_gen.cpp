@@ -1278,6 +1278,61 @@ std::uint32_t collector_rooms(int number, std::uint32_t seed, FloorRooms& out,
                 ++n;
         }
     }
+
+    const int ix = kMainAxis[0];
+    const int iy = kMainAxis[0];
+
+    std::int16_t rotDecl[kVerbCount] = {};
+    rotDecl[kVerbSocial] = 20;
+    rotDecl[kVerbStore] = 8;
+    const std::uint16_t rotOwner = floor_room_owner(spec, seed, number, n, 0u);
+    const RoomBox rotundaBox{w8(ix - 4), w8(iy - 4), 3, 12u, 12u, 6u};
+    if (room_declare(out, &rotundaBox, 1, 0u, rotOwner, rotDecl) != kNoRoom)
+        ++n;
+
+    std::int16_t nodeDecl[kVerbCount] = {};
+    nodeDecl[kVerbDrink] = 8;
+    nodeDecl[kVerbStore] = 10;
+    nodeDecl[kVerbSocial] = 6;
+    const RoomBox nodeBoxes[4] = {
+        {w8(ix - 3), w8(iy - 19), 3, 8u, 6u, kRoomH},
+        {w8(ix - 3), w8(iy + 13), 3, 8u, 6u, kRoomH},
+        {w8(ix - 19), w8(iy - 3), 3, 6u, 8u, kRoomH},
+        {w8(ix + 13), w8(iy - 3), 3, 6u, 8u, kRoomH},
+    };
+    for (const RoomBox& nb : nodeBoxes) {
+        const std::uint16_t owner = floor_room_owner(spec, seed, number, n, 0u);
+        if (room_declare(out, &nb, 1, 0u, owner, nodeDecl) != kNoRoom) ++n;
+    }
+
+    std::int16_t bankDecl[kVerbCount] = {};
+    bankDecl[kVerbShelter] = 12;
+    bankDecl[kVerbSocial] = 8;
+    const RoomBox bankBoxes[2] = {
+        {w8(ix - 28), w8(iy - 8), 3, 14u, 3u, kRoomH},
+        {w8(ix - 28), w8(iy + 6), 3, 13u, 3u, kRoomH},
+    };
+    for (const RoomBox& bb : bankBoxes) {
+        const std::uint16_t owner = floor_room_owner(spec, seed, number, n, 0u);
+        if (room_declare(out, &bb, 1, 0u, owner, bankDecl) != kNoRoom) ++n;
+    }
+
+    std::int16_t sumpDecl[kVerbCount] = {};
+    sumpDecl[kVerbStore] = 12;
+    const RoomBox sumpBoxes[4] = {
+        {w8(kAcidDeadEnds[0].cx - 3), w8(kAcidDeadEnds[0].cy - 3), 3, 7u, 7u,
+         kRoomH},
+        {w8(kAcidDeadEnds[1].cx - 5), w8(kAcidDeadEnds[1].cy - 3), 3, 5u, 7u,
+         kRoomH},
+        {w8(kAcidDeadEnds[2].cx + 1), w8(kAcidDeadEnds[2].cy - 3), 3, 6u, 7u,
+         kRoomH},
+        {w8(kAcidDeadEnds[3].cx - 3), w8(kAcidDeadEnds[3].cy - 3), 3, 7u, 7u,
+         kRoomH},
+    };
+    for (const RoomBox& sb : sumpBoxes) {
+        const std::uint16_t owner = floor_room_owner(spec, seed, number, n, 0u);
+        if (room_declare(out, &sb, 1, 0u, owner, sumpDecl) != kNoRoom) ++n;
+    }
     return n;
 }
 
