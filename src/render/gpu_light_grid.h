@@ -146,6 +146,14 @@ public:
     // Клетки, перелившиеся В ПРОШЛОМ снятом кадре (атомарный счёт в
     // light_grid.comp, читается из заголовка светобуфера кадром позже).
     uint32_t cell_overflow() const noexcept { return cellOverflow_; }
+    uint32_t cell_overflow_peak() const noexcept { return cellOverflowPeak_; }
+    uint32_t overflow_frames() const noexcept { return overflowFrames_; }
+    // Пик числа динамических ламп в одном бакете (метрика "перелива кластера",
+    // растёт с kDynBucketSlots = 15 при густых скоплениях эмиттеров)
+    uint32_t dyn_bucket_peak_occupancy() const noexcept { return dynBucketPeak_; }
+    // Кадры, когда dispatch light_grid.comp пропущен по битовой маске живости:
+    // счётчик полезен для [gpu-shot] — лишний dispatch виден как отставание skips
+    uint32_t dispatches_skipped() const noexcept { return dispatchesSkipped_; }
     void set_adaptive_shadow_budget(float gpuMs) noexcept;
     void reset_adaptive_shadow_budget() noexcept;
     uint32_t adaptive_shadow_budget() const noexcept { return adaptiveShadowBudget_; }
@@ -192,6 +200,10 @@ private:
     uint32_t lastRayOverride_ = UINT32_MAX;
     uint32_t overflowDropped_ = 0;
     uint32_t cellOverflow_ = 0;
+    uint32_t cellOverflowPeak_ = 0;
+    uint32_t overflowFrames_ = 0;
+    uint32_t dispatchesSkipped_ = 0;
+    uint32_t dynBucketPeak_ = 0;
     uint32_t adaptiveShadowBudget_ = 0;
     float shadowPidIntegral_ = 0.0f;
     float shadowPidPrevErr_ = 0.0f;
@@ -200,6 +212,7 @@ private:
     uint32_t bakedGen_ = 0;
     bool bakedUploadPending_ = false;
     bool staticTableDirty_ = true;
+    bool staticIntensityDirty_ = true;
     bool bakedDirtyForDispatch_ = false;
     bool gridEverDispatched_ = false;
     bool gridDispatchedLastFrame_ = false;
