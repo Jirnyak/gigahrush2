@@ -24,12 +24,9 @@ inline constexpr int kVtTierCount = 4;
 inline constexpr int kVtTierWalkZ[kVtTierCount] = {3, 15, 27, 39};
 inline constexpr int kVtRoomH = 3;
 inline constexpr int kVtShaftCz = 64;
-inline constexpr int kVtShaftR = 14;
 inline constexpr int kVtMachEastX = 112;
 inline constexpr int kVtMachEastY = 64;
 inline constexpr int kVtMachWestX = 16;
-inline constexpr int kVtMachWestY = 64;
-inline constexpr int kVtBaseZ = 2;
 inline constexpr std::uint32_t kVtMaxLights = 300u;
 
 inline std::uint8_t w8(int c) {

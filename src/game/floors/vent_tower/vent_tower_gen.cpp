@@ -65,7 +65,6 @@ const VtMats& mats() {
 inline constexpr int kDim = kMacroDim;
 inline constexpr int kTierCount = 4;
 inline constexpr int kTierWalkZ[kTierCount] = {3, 15, 27, 39};
-inline constexpr int kRoomH = 3;
 inline constexpr int kShaftCz = 64;
 inline constexpr int kShaftR = 14;
 inline constexpr int kRingIn = 12;
