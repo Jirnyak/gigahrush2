@@ -8,6 +8,7 @@
 
 #include "game/action.h"
 #include "game/combat.h"
+#include "game/damage.h"
 #include "game/effect.h"
 #include "game/embody.h"
 #include "game/equip.h"
@@ -42,6 +43,42 @@ bool has_non_ws(const char* s) {
     return false;
 }
 
+struct LineFade {
+    char text[160] = {};
+    std::uint64_t lastSeenTick = 0;
+};
+
+LineFade g_speechFade{};
+LineFade g_rumourFade{};
+
+// 0.5 с плавного затухания строки после исчезновения источника
+constexpr std::uint64_t kFadeTicks = static_cast<std::uint64_t>(kSimHz) / 2u;
+
+bool line_fade_visible(const LineFade& f, const HudContext& c, float& alpha) {
+    if (f.text[0] != '\0' && c.tick - f.lastSeenTick < kFadeTicks) {
+        alpha = 1.0f - static_cast<float>(c.tick - f.lastSeenTick) /
+                          static_cast<float>(kFadeTicks);
+        return alpha > 0.0f;
+    }
+    alpha = 0.0f;
+    return false;
+}
+
+void line_fade_step(LineFade& f, const char* line, const HudContext& c, float& alpha) {
+    if (has_non_ws(line)) {
+        std::snprintf(f.text, sizeof f.text, "%s", line);
+        f.lastSeenTick = c.tick;
+        alpha = 1.0f;
+        return;
+    }
+    if (c.safeNoFlicker) {
+        f.text[0] = '\0';
+        alpha = 0.0f;
+        return;
+    }
+    line_fade_visible(f, c, alpha);
+}
+
 float hud_corner_wrap_w() {
     const float w = ImGui::GetIO().DisplaySize.x;
     if (w < 680.0f) return std::max(120.0f, w * 0.44f - 16.0f);
@@ -69,6 +106,7 @@ float hud_psi01(const HudContext& c) {
 }
 
 bool psi_fake_hp_active(const HudContext& c) {
+    if (c.safeNoFlicker) return false;
     const float p = hud_psi01(c);
     if (p >= 0.25f) return false;
     // Краткое фальшивое замирание ОЗ (Eternal Darkness): ~2.4 с каждые ~14 с
@@ -77,6 +115,7 @@ bool psi_fake_hp_active(const HudContext& c) {
 }
 
 bool psi_ammo_glitch_active(const HudContext& c) {
+    if (c.safeNoFlicker) return false;
     const float p = hud_psi01(c);
     if (p >= 0.25f) return false;
     const std::uint64_t phase = (c.tick / 16ull) % 29ull;
@@ -89,6 +128,32 @@ float wrap_angle_pi(float a) {
     a = std::fmod(a + kPi, kTwoPi);
     if (a < 0.0f) a += kTwoPi;
     return a - kPi;
+}
+
+bool reload_progress(const HudContext& c, float& frac, float& remS) {
+    const game::NpcRef* nr = live_ref(c);
+    if (!nr || !c.reg) return false;
+    const game::Inventory& inv = c.pool->inventory(nr->id);
+    const auto* eq = c.reg->try_get<game::Equipped>(c.player);
+    const auto* act = c.reg->try_get<game::Acting>(c.player);
+    if (!eq || !act) return false;
+    for (int h = 0; h < 2; ++h) {
+        const game::ItemId hi = game::equipped_hand(inv, *eq, h == 1);
+        const game::RangedDef* rd = game::ranged_for_item(hi);
+        if (!rd || game::ranged_is_thrown(hi)) continue;
+        const game::ActSlot hs = h == 1 ? game::ActSlot::HandR : game::ActSlot::HandL;
+        if (game::acting_what(*act, hs, c.tick) != game::kActReload) continue;
+        const game::ActWindow& rw = game::act_slot(*act, hs);
+        const std::uint64_t el = game::act_elapsed(rw, c.tick);
+        const std::uint64_t rem = el < rw.durTicks ? rw.durTicks - el : 0u;
+        frac = rw.durTicks > 0
+                   ? std::clamp(static_cast<float>(el) / static_cast<float>(rw.durTicks),
+                                0.0f, 1.0f)
+                   : 0.0f;
+        remS = static_cast<float>(rem) * static_cast<float>(giga::kSimStepMs) * 0.001f;
+        return true;
+    }
+    return false;
 }
 
 void step_and_draw_hp_flash(const HudContext& c) {
@@ -106,8 +171,8 @@ void step_and_draw_hp_flash(const HudContext& c) {
     } else if (hp != g_hpFlash.prevHp) {
         const int diff = static_cast<int>(hp) - static_cast<int>(g_hpFlash.prevHp);
         if (diff < 0) {
-            g_hpFlash.timer = 0.45f;
-            g_hpFlash.maxDur = 0.45f;
+            g_hpFlash.timer = 0.70f;
+            g_hpFlash.maxDur = 0.70f;
             g_hpFlash.delta = diff;
             g_hpFlash.isHeal = false;
         } else if (diff > 0 && g_hpFlash.prevHp > 0) {
@@ -207,17 +272,32 @@ void draw_crosshair(const HudContext& c) {
     dl->AddLine({center.x, center.y + kGap}, {center.x, center.y + kGap + kLen}, col, 1.25f);
 
     float tagY = center.y + 16.0f;
+    float reloadFrac = 0.0f, reloadRemS = 0.0f;
+    if (reload_progress(c, reloadFrac, reloadRemS)) {
+        constexpr float kReloadRadius = 26.0f;
+        constexpr float kHalfPi = 1.57079637050724029541f;
+        dl->PathClear();
+        dl->PathArcTo(center, kReloadRadius, -kHalfPi,
+                      -kHalfPi + 6.28318530717958647692f * reloadFrac, 24);
+        dl->PathStroke(crt::kAmberU32, 0, 2.5f);
+        char rTxt[32];
+        std::snprintf(rTxt, sizeof rTxt, "[ЗАРЯЖАНИЕ %.1fс]",
+                      static_cast<double>(reloadRemS));
+        const ImVec2 rsz = ImGui::CalcTextSize(rTxt);
+        dl->AddText(ImVec2(center.x - rsz.x * 0.5f, tagY), crt::kAmberU32, rTxt);
+        tagY += rsz.y + 2.0f;
+    }
     if (anyEmptyMag) {
         const char* tag = "[МАГАЗИН ПУСТ]";
         const ImVec2 sz = ImGui::CalcTextSize(tag);
         dl->AddText(ImVec2(center.x - sz.x * 0.5f, tagY), crt::kAmberU32, tag);
         tagY += sz.y + 2.0f;
     }
-    if (c.carryFrac > 0.88f) {
-        const char* tag = c.carryFrac > 1.0f ? "[ПЕРЕГРУЗ — ШАГ ТЯЖЁЛ]" : "[ТЯЖЁЛЫЙ ГРУЗ]";
+    if (c.carryFrac > 0.85f) {
+        const char* tag = c.carryFrac > 0.98f ? "[ПЕРЕГРУЗ — ШАГ ТЯЖЁЛ]" : "[ТЯЖЁЛЫЙ ГРУЗ]";
         const ImVec2 sz = ImGui::CalcTextSize(tag);
         dl->AddText(ImVec2(center.x - sz.x * 0.5f, tagY),
-                    c.carryFrac > 1.0f ? crt::kDangerU32 : crt::kAmberU32, tag);
+                    c.carryFrac > 0.98f ? crt::kDangerU32 : crt::kAmberU32, tag);
     }
 
     if (c.freeCursorHint) {
@@ -227,7 +307,7 @@ void draw_crosshair(const HudContext& c) {
                       "[%s] Курсор свободен — нажмите %s для возврата обзора", mk, mk);
         const ImVec2 bsz = ImGui::CalcTextSize(banner);
         const float bx = ds.x * 0.5f - bsz.x * 0.5f;
-        const float by = std::max(54.0f, ds.y * 0.12f);
+        const float by = std::max(62.0f, ds.y * 0.12f);
         dl->AddRectFilled(ImVec2(bx - 12.0f, by - 6.0f),
                           ImVec2(bx + bsz.x + 12.0f, by + bsz.y + 6.0f),
                           IM_COL32(8, 20, 10, 228), 2.0f);
@@ -338,7 +418,16 @@ void draw_hotbar(const HudContext& c) {
         const bool equipped = valid && eq != nullptr && game::equip_holds(*eq, static_cast<std::size_t>(s));
         if (valid) {
             const game::ItemSlot& sl = inv.slots[s];
-            if (sl.count > 1u) {
+            const game::RangedDef* rd = game::ranged_for_item(sl.item);
+            if (rd && !game::ranged_is_thrown(sl.item)) {
+                const std::uint32_t mag = game::charge_of(sl);
+                ImGui::TextColored(mag == 0u ? crt::kDanger
+                                             : (equipped ? crt::kAmber : crt::kPhosphor),
+                                   "[%zu] %.10s %u/%u", i + 1u,
+                                   game::item_name(sl.item),
+                                   static_cast<unsigned>(mag),
+                                   static_cast<unsigned>(rd->magazine));
+            } else if (sl.count > 1u) {
                 ImGui::TextColored(equipped ? crt::kAmber : crt::kPhosphor,
                                    "[%zu] %.10s ×%u", i + 1u,
                                    game::item_name(sl.item),
@@ -560,6 +649,13 @@ void draw_status(const HudContext& c) {
         (nr && eq &&
          game::equipped_intact_index(c.pool->inventory(nr->id), *eq,
                                      game::role_slot(game::FormRole::Sense)) >= 0);
+    int chemResist = -100;
+    if (c.reg && c.player != entt::null && c.reg->valid(c.player)) {
+        if (const auto* ar = c.reg->try_get<const game::Armour>(c.player)) {
+            chemResist = ar->resist[static_cast<std::size_t>(game::DamageChannel::Chemistry)];
+            if (chemResist > 95) chemResist = 95;
+        }
+    }
 
     // Плавное дыхание ~0.4 Гц без стробоскопа 3.5 Гц (и статика при safeNoFlicker)
     const float slowPulse =
@@ -577,9 +673,12 @@ void draw_status(const HudContext& c) {
     }
     if (c.gas.valid) {
         if (c.gas.gas > 0) {
-            if (headIntact && game::item_valid(headItem)) {
-                ImGui::TextColored(crt::kPhosphor, "[ГАЗ — ЗАЩИТА ДЕРЖИТ: %s]",
-                                   game::item_name(headItem));
+            const bool mask = headIntact && game::item_valid(headItem);
+            if (mask && chemResist >= 50) {
+                ImGui::TextColored(crt::kPhosphor, "[ГАЗ — ФИЛЬТР ДЕРЖИТ: %s · ХИМ %d%%]",
+                                   game::item_name(headItem), chemResist);
+            } else if (mask) {
+                ImGui::TextColored(crt::kAmber, "[ГАЗ — ЗАЩИТА СЛАБА: ХИМ %d%%]", chemResist);
             } else {
                 ImVec4 gc = crt::kDanger;
                 gc.w = slowPulse;
@@ -738,26 +837,38 @@ void draw_alerts(const HudContext& c) {
 }
 
 bool rumour_live(const HudContext& c) {
-    return has_non_ws(c.rumourLine);
+    if (has_non_ws(c.rumourLine)) return true;
+    float a = 0.0f;
+    return !c.safeNoFlicker && line_fade_visible(g_rumourFade, c, a);
 }
 
 void draw_rumour(const HudContext& c) {
-    if (!has_non_ws(c.rumourLine)) return;
+    float alpha = 0.0f;
+    line_fade_step(g_rumourFade, c.rumourLine, c, alpha);
+    if (alpha <= 0.0f) return;
     const float wrapW = hud_corner_wrap_w();
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrapW);
-    ImGui::TextColored(crt::kAmber, "\"%s\"", c.rumourLine);
+    ImVec4 col = crt::kAmber;
+    col.w *= alpha;
+    ImGui::TextColored(col, "\"%s\"", g_rumourFade.text);
     ImGui::PopTextWrapPos();
 }
 
 bool speech_live(const HudContext& c) {
-    return has_non_ws(c.speechLine);
+    if (has_non_ws(c.speechLine)) return true;
+    float a = 0.0f;
+    return !c.safeNoFlicker && line_fade_visible(g_speechFade, c, a);
 }
 
 void draw_speech(const HudContext& c) {
-    if (!has_non_ws(c.speechLine)) return;
+    float alpha = 0.0f;
+    line_fade_step(g_speechFade, c.speechLine, c, alpha);
+    if (alpha <= 0.0f) return;
     const float wrapW = hud_corner_wrap_w();
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrapW);
-    ImGui::TextColored(crt::kPhosphorDim, "%s", c.speechLine);
+    ImVec4 col = crt::kPhosphorDim;
+    col.w *= alpha;
+    ImGui::TextColored(col, "%s", g_speechFade.text);
     ImGui::PopTextWrapPos();
 }
 
