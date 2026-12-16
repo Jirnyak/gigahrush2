@@ -37,3 +37,7 @@ slaughterhouse_vault,safe,crate_slaughterhouse_vault,СЕЙФ УБОЙНОГО �
 reactor_core_safe,safe,crate_reactor_core_safe,СЕЙФ БЩУ РЕАКТОРА,"глубинный сейф блока №-2: редкие чертежи Т3, энергоячейки и артефакты Шва"
 metro_locker,locked_locker,crate_metro_locker,ШКАФ ДЕЖУРНОГО МЕТРО,"шкаф станции №-1 под замком: пропуска, ФОС, перевязка, инструмент и накладные"
 bazaar_lockbox,locked_locker,crate_bazaar_lockbox,КАССОВЫЙ ЯЩИК БАЗАРА,"запертый ларь рынка №14: контрабанда, редкие запчасти, патроны и наличные"
+bazaar_contraband_crate,crate,crate_bazaar_contraband,ЯЩИК КОНТРАБАНДЫ,"двойное дно тары с рынка №14: под галетами — то, что везут мимо досмотра"
+metro_armory_box,locked_locker,crate_metro_armory,ОРУЖЕЙНЫЙ ЯЩИК МЕТРО,"запас станции №-1 под замком: нарезное, спецпатроны, броня и ракетница"
+slaughter_cold_locker,locked_locker,crate_slaughter_cold_locker,ХОЛОДНЫЙ ШКАФ ЦЕХА,"морозильный шкаф цеха №15: мороженое мясо, пробы, ножи обвальщика и брезент"
+reactor_decon_case,crate,crate_reactor_decon,ЯЩИК ДЕЗАКТИВАЦИИ,"ящик саншлюза БЩУ #-2: сменное бельё, ИП-4, дозиметры и пакеты для грязного"
