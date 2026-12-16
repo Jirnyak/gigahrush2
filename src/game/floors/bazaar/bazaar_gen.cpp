@@ -67,6 +67,7 @@ struct BazMats {
     CellType tin;
     CellType rust;
     CellType plaster;
+    CellType glass;
     CellType rubble;
     CellType water;
 };
@@ -89,6 +90,7 @@ const BazMats& baz_mats() {
         material_row("tin"),
         material_row("rust"),
         material_row("plaster"),
+        material_row("glass"),
         material_row("rubble"),
         material_row("water"),
     };
@@ -151,6 +153,8 @@ inline void baz_pick_ramp_sides(int wi, std::uint32_t seed, int out[5]) {
 
 inline constexpr BazRect kBazWorkshopA{64, 74, 74, 84};
 inline constexpr BazRect kBazWorkshopB{96, 18, 108, 30};
+inline constexpr BazRect kBazBackroomS1{24, 6, 32, 12};
+inline constexpr BazRect kBazCageS2{86, 48, 94, 56};
 
 struct BazHubInfo {
     int cx;
@@ -450,11 +454,13 @@ void baz_stamp_shanghai_wells(MacroGrid& g, SubField<CellType>& sm,
                     const int stallH = 2 + static_cast<int>((h >> 1) & 1u);
                     const CellType wallMat =
                         ((h & 4u) == 0u)
-                            ? m.wood
+                            ? m.plaster
                             : (((h & 8u) == 0u) ? m.shop_shutter
                                                 : m.painted_wood);
                     const CellType roofMat =
                         ((h & 16u) == 0u) ? m.burlap : m.asbestos_slate;
+                    const bool hasGlassCase = ((h >> 3) & 1u) != 0u;
+                    const bool hasRustGrate = ((h >> 6) & 3u) == 0u;
 
                     int sx0 = 0, sy0 = 0;
                     if (side == 0) {
@@ -495,6 +501,9 @@ void baz_stamp_shanghai_wells(MacroGrid& g, SubField<CellType>& sm,
                                 (side == 2 && dx == 3) ||
                                 (side == 3 && dx == 0);
                             if (back || sideW) {
+                                const CellType panelMat =
+                                    back ? (((slot & 1) == 0) ? m.plaster : m.rust)
+                                         : wallMat;
                                 for (int dz = 0; dz < stallH; ++dz) {
                                     const std::uint64_t wm =
                                         (dx == 0)
@@ -503,15 +512,18 @@ void baz_stamp_shanghai_wells(MacroGrid& g, SubField<CellType>& sm,
                                                    ? kBazWallE1
                                                    : ((dy == 0) ? kBazWallS1
                                                                 : kBazWallN1));
-                                    for (int wz = 0; wz < kSubDim; ++wz)
+                                    for (int wz = 0; wz < kSubDim; ++wz) {
+                                        const bool slit =
+                                            back && dz == 1 && (wz == 2 || wz == 3);
                                         put_bits(g, sm, cx, cy, wz0 + dz, wz, wm,
-                                                 wallMat);
+                                                 slit ? m.glass : panelMat);
+                                    }
                                 }
                             } else if (counter) {
                                 const bool shuttered =
                                     (((h >> 5) & 3u) ==
                                      static_cast<std::uint32_t>(slot));
-                                if (shuttered) {
+                                if (shuttered || hasRustGrate) {
                                     for (int dz = 0; dz < 2; ++dz) {
                                         const std::uint64_t smask =
                                             (side == 0)
@@ -523,13 +535,21 @@ void baz_stamp_shanghai_wells(MacroGrid& g, SubField<CellType>& sm,
                                                               : kBazWallW1));
                                         for (int wz = 0; wz < kSubDim; ++wz)
                                             put_bits(g, sm, cx, cy, wz0 + dz,
-                                                     wz, smask, m.shop_shutter);
+                                                     wz, smask,
+                                                     hasRustGrate ? m.rust
+                                                                  : m.shop_shutter);
                                     }
                                 } else {
                                     for (int wz = 0; wz < 4; ++wz)
                                         put_bits(g, sm, cx, cy, wz0, wz,
                                                  baz_rect_mask(1, 6, 1, 6),
                                                  m.painted_wood);
+                                    if (hasGlassCase) {
+                                        for (int wz = 4; wz < 7; ++wz)
+                                            put_bits(g, sm, cx, cy, wz0, wz,
+                                                     baz_rect_mask(2, 5, 2, 5),
+                                                     m.glass);
+                                    }
                                 }
                             }
                             put_bits(g, sm, cx, cy, wz0 + stallH, 0,
@@ -653,8 +673,19 @@ void baz_stamp_street_stalls_workshops_and_s1(MacroGrid& g,
                      x <= midX + 1);
                 for (int z = 3; z <= 6; ++z) {
                     if (open && (z == 3 || z == 4)) continue;
-                    put_cell(g, sm, x, y, z,
-                             z == 3 ? m.brick : m.shop_shutter);
+                    const bool sideWin = !open && (z == 4) &&
+                                         ((x == ws.x0 || x == ws.x1) &&
+                                          ((y & 1) == 0));
+                    if (sideWin) {
+                        for (int wz = 0; wz < kSubDim; ++wz)
+                            put_bits(g, sm, x, y, z, wz,
+                                     x == ws.x0 ? kBazWallW1 : kBazWallE1,
+                                     m.glass);
+                    } else {
+                        put_cell(g, sm, x, y, z,
+                                 z == 3 ? m.brick
+                                        : ((z == 5) ? m.plaster : m.rust));
+                    }
                 }
             }
         }
@@ -703,6 +734,69 @@ void baz_stamp_street_stalls_workshops_and_s1(MacroGrid& g,
     for (int y = s1.y0; y <= s1.y1; ++y)
         for (int x = s1.x0; x <= s1.x1; ++x)
             put_cell(g, sm, x, y, 6, m.wood);
+
+    const BazRect& br = kBazBackroomS1;
+    const int brMidY = (br.y0 + br.y1) / 2;
+    for (int y = br.y0; y <= br.y1; ++y) {
+        for (int x = br.x0; x <= br.x1; ++x) {
+            const bool border =
+                (x == br.x0 || x == br.x1 || y == br.y0 || y == br.y1);
+            if (!border) continue;
+            const bool s1Wall = (x == br.x0 && (y == brMidY - 1 || y == brMidY));
+            const bool sideWin = (y == br.y1 && x >= br.x0 + 2 && x <= br.x1 - 2);
+            for (int z = 3; z <= 5; ++z) {
+                if (s1Wall && (z == 3 || z == 4)) {
+                    for (int wz = 0; wz < kSubDim; ++wz) {
+                        if (z == 4 && (wz == 1 || wz == 2)) {
+                            put_bits(g, sm, x, y, z, wz, kBazWallW1, m.glass);
+                        } else if (z == 4 && wz == 6) {
+                            put_bits(g, sm, x, y, z, wz, kBazVentSlit, m.rust);
+                        } else {
+                            put_bits(g, sm, x, y, z, wz, kBazWallW1, m.plaster);
+                        }
+                    }
+                } else if (sideWin && z == 4) {
+                    for (int wz = 0; wz < kSubDim; ++wz)
+                        put_bits(g, sm, x, y, z, wz, kBazWallN1, m.glass);
+                } else {
+                    put_cell(g, sm, x, y, z, m.brick);
+                }
+            }
+        }
+    }
+    for (int y = br.y0; y <= br.y1; ++y)
+        for (int x = br.x0; x <= br.x1; ++x)
+            put_cell(g, sm, x, y, 6, m.wood);
+    put_bits(g, sm, br.x0 - 1, brMidY, 3, 0, baz_rect_mask(4, 7, 2, 5), m.rubble);
+
+    const BazRect& cg = kBazCageS2;
+    const int cgMidY = (cg.y0 + cg.y1) / 2;
+    for (int y = cg.y0; y <= cg.y1; ++y) {
+        for (int x = cg.x0; x <= cg.x1; ++x) {
+            const bool border =
+                (x == cg.x0 || x == cg.x1 || y == cg.y0 || y == cg.y1);
+            if (!border) continue;
+            const bool rustGrate = (x == cg.x0 && y >= cgMidY - 1 && y <= cgMidY + 1);
+            const bool sideGlass = (x == cg.x1 && y >= cg.y0 + 2 && y <= cg.y1 - 2);
+            for (int z = 3; z <= 5; ++z) {
+                if (rustGrate && (z == 3 || z == 4)) {
+                    for (int wz = 0; wz < kSubDim; ++wz) {
+                        const bool bar = ((wz & 1) == 0);
+                        put_bits(g, sm, x, y, z, wz,
+                                 bar ? kBazWallW1 : kBazVentSlit, m.rust);
+                    }
+                } else if (sideGlass && z == 4) {
+                    for (int wz = 0; wz < kSubDim; ++wz)
+                        put_bits(g, sm, x, y, z, wz, kBazWallE1, m.glass);
+                } else {
+                    put_cell(g, sm, x, y, z, z == 3 ? m.brick : m.plaster);
+                }
+            }
+        }
+    }
+    for (int y = cg.y0; y <= cg.y1; ++y)
+        for (int x = cg.x0; x <= cg.x1; ++x)
+            put_cell(g, sm, x, y, 6, m.asbestos_slate);
 
     static constexpr int kAlleyCanopies[8][2] = {
         {16, 36}, {16, 56}, {16, 102}, {80, 36},
@@ -927,6 +1021,12 @@ std::uint32_t bazaar_rooms(int number, std::uint32_t seed, FloorRooms& out,
     decl(36, 4, 3, 18, 16, 5, 0u, vMarket);
     decl(96, 40, 3, 17, 17, 5, 0u, vMarket);
     decl(4, 40, 3, 17, 17, 5, 0u, vService);
+    decl(kBazBackroomS1.x0 + 1, kBazBackroomS1.y0 + 1, 3,
+         kBazBackroomS1.x1 - kBazBackroomS1.x0 - 1,
+         kBazBackroomS1.y1 - kBazBackroomS1.y0 - 1, 3, 0u, vWorkshop);
+    decl(kBazCageS2.x0 + 1, kBazCageS2.y0 + 1, 3,
+         kBazCageS2.x1 - kBazCageS2.x0 - 1,
+         kBazCageS2.y1 - kBazCageS2.y0 - 1, 3, 0u, vWorkshop);
 
     return count;
 }

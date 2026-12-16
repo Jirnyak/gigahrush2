@@ -278,6 +278,14 @@ void baz_place_shanghai_wells_and_garlands(const FloorPlaceCtx& ctx,
                                         1.1f) != entt::null)
                         ++placed;
                 }
+                if (baz_place_stand(ctx, midX - 6, w.oy1 - 5, floorZ, 3u,
+                                    wi == 0 ? PropId::FuelBarrel
+                                            : PropId::AcidBarrel) != entt::null)
+                    ++placed;
+                if (baz_place_stand(ctx, midX + 6, w.oy1 - 5, floorZ, 3u,
+                                    wi == 0 ? PropId::GasCylinder
+                                            : PropId::FuelBarrel) != entt::null)
+                    ++placed;
             }
 
             if (ti >= 1) {
@@ -425,6 +433,9 @@ void baz_place_shanghai_wells_and_garlands(const FloorPlaceCtx& ctx,
                 if (baz_place_stand(ctx, midX + 3, w.oy0 + 5, floorZ, 2u,
                                     PropId::WaterBarrel) != entt::null)
                     ++placed;
+                if (baz_place_stand(ctx, midX - 5, w.oy0 + 5, floorZ, 2u,
+                                    PropId::GasCylinder) != entt::null)
+                    ++placed;
                 if (baz_place_stand(ctx, midX - 3, w.oy0 + 5, floorZ, 2u,
                                     PropId::Radiator) != entt::null)
                     ++placed;
@@ -452,7 +463,7 @@ void baz_place_shanghai_wells_and_garlands(const FloorPlaceCtx& ctx,
                                     PropId::WaterBarrel) != entt::null)
                     ++placed;
                 if (baz_place_stand(ctx, midX + 4, w.oy0 + 5, floorZ, 2u,
-                                    PropId::AcidCanister) != entt::null)
+                                    PropId::AcidBarrel) != entt::null)
                     ++placed;
                 if (baz_place_stand(ctx, midX - 3, w.oy1 - 5, floorZ, 3u,
                                     PropId::ReagentSack) != entt::null)
@@ -583,6 +594,10 @@ void baz_place_workshops_service_and_s1(const FloorPlaceCtx& ctx,
         ++placed;
     if (baz_place_stand(ctx, 66, 82, 2, 1u, PropId::WaterBarrel) != entt::null)
         ++placed;
+    if (baz_place_stand(ctx, 72, 82, 2, 0u, PropId::FuelBarrel) != entt::null)
+        ++placed;
+    if (baz_place_stand(ctx, 66, 79, 2, 1u, PropId::GasCylinder) != entt::null)
+        ++placed;
     if (baz_place_light(ctx, budget, 69, 79, 7, kFaceNegZ, PropId::BareBulb,
                         lDrl, 0.30f) != entt::null)
         ++placed;
@@ -610,6 +625,10 @@ void baz_place_workshops_service_and_s1(const FloorPlaceCtx& ctx,
         ++placed;
     if (baz_place_stand(ctx, 98, 26, 2, 1u, PropId::ElectricalShield) !=
         entt::null)
+        ++placed;
+    if (baz_place_stand(ctx, 106, 26, 2, 0u, PropId::AcidBarrel) != entt::null)
+        ++placed;
+    if (baz_place_stand(ctx, 105, 21, 2, 0u, PropId::FuelBarrel) != entt::null)
         ++placed;
     if (baz_place_light(ctx, budget, 102, 24, 7, kFaceNegZ, PropId::BareBulb,
                         lDrl, 0.30f) != entt::null)
@@ -693,9 +712,12 @@ void baz_place_workshops_service_and_s1(const FloorPlaceCtx& ctx,
     };
     for (int i = 0; i < 12; ++i) {
         const int ceilZ = (i < 8) ? 6 : 7;
+        const LightId alleyLid =
+            (i % 3 == 0) ? light_row("sodium_depot_lamp")
+                         : ((i % 3 == 1) ? lDuty : light_row("bunker_cage_lamp"));
         if (baz_place_light(ctx, budget, kAlleyLights[i][0], kAlleyLights[i][1],
-                            ceilZ, kFaceNegZ, PropId::BareBulb,
-                            (i & 1) == 0 ? lBulb : lDuty, 0.30f) != entt::null)
+                            ceilZ, kFaceNegZ, PropId::BareBulb, alleyLid,
+                            0.30f) != entt::null)
             ++placed;
     }
 
@@ -738,6 +760,47 @@ void baz_place_workshops_service_and_s1(const FloorPlaceCtx& ctx,
         ++placed;
     if (baz_place_light(ctx, budget, sx + 2, sy + 3, 6, kFaceNegZ,
                         PropId::BareBulb, lDuty, 0.25f) != entt::null)
+        ++placed;
+
+    if (baz_place_stand(ctx, 23, 8, 2, 0u, PropId::Crowbar) != entt::null)
+        ++placed;
+    if (baz_place_crate(ctx, 23, 10, 2, 0u, PropId::WoodBox,
+                        container_row("public_box"), 9610u) != entt::null)
+        ++placed;
+    if (baz_place_crate(ctx, 27, 8, 2, 1u, PropId::SupplyCrate,
+                        container_row("bazaar_contraband_crate"), 9611u) !=
+        entt::null)
+        ++placed;
+    if (baz_place_crate(ctx, 29, 8, 2, 0u, PropId::WoodBox,
+                        container_row("bazaar_lockbox"), 9612u) != entt::null)
+        ++placed;
+    if (baz_place_crate(ctx, 29, 10, 2, 0u, PropId::SupplyCrate,
+                        container_row("contraband_stash"), 9613u) != entt::null)
+        ++placed;
+    if (baz_place_stand(ctx, 27, 10, 2, 3u, PropId::FuelCanister) != entt::null)
+        ++placed;
+    if (baz_place_light(ctx, budget, 28, 9, 6, kFaceNegZ, PropId::BareBulb,
+                        lBulb, 0.25f) != entt::null)
+        ++placed;
+
+    if (baz_place_stand(ctx, 84, 52, 2, 1u, PropId::AcidBarrel) != entt::null)
+        ++placed;
+    if (baz_place_stand(ctx, 84, 54, 2, 1u, PropId::AcidCanister) != entt::null)
+        ++placed;
+    if (baz_place_crate(ctx, 89, 51, 2, 2u, PropId::SupplyCrate,
+                        container_row("bazaar_lockbox"), 9620u) != entt::null)
+        ++placed;
+    if (baz_place_crate(ctx, 91, 51, 2, 2u, PropId::SupplyCrate,
+                        container_row("safe"), 9621u) != entt::null)
+        ++placed;
+    if (baz_place_crate(ctx, 89, 53, 2, 3u, PropId::WoodBox,
+                        container_row("bazaar_contraband_crate"), 9622u) !=
+        entt::null)
+        ++placed;
+    if (baz_place_stand(ctx, 92, 53, 2, 0u, PropId::FuelBarrel) != entt::null)
+        ++placed;
+    if (baz_place_light(ctx, budget, 90, 52, 6, kFaceNegZ, PropId::BareBulb,
+                        light_row("emergency_red_plafon"), 0.25f) != entt::null)
         ++placed;
 }
 

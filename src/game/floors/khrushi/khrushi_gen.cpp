@@ -981,12 +981,60 @@ void stamp_secret_penal(MacroGrid& g, SubField<CellType>& sm,
         put_bits(g, sm, x0 + 3, y0, z0, wz, 0x0000000000000003ull,
                  mats().pipe_metal);
     }
-    for (int offX : {3, 4, 6}) {
+    for (int dy = 0; dy < 2; ++dy) {
         for (int wz = 0; wz < 4; ++wz) {
-            put_bits(g, sm, x0 + offX, y0 + 3, z0, wz, kEdgeY0,
+            put_bits(g, sm, x0 - 1, y0 + dy, z0, wz, kEdgeX7,
                      wz == 3 ? mats().pipe_metal : mats().dirty_concrete);
         }
     }
+}
+
+void stamp_hub_kiosk(MacroGrid& g, SubField<CellType>& sm, int cx, int cy) {
+    const int x0 = wrap_macro(cx + 5);
+    const int y0 = wrap_macro(cy + 2);
+    const int z0 = kKhrushiGroundCoord;
+    for (int dy = 0; dy < 2; ++dy) {
+        for (int dx = 0; dx < 3; ++dx) {
+            const int x = wrap_macro(x0 + dx);
+            const int y = wrap_macro(y0 + dy);
+            put_bits(g, sm, x, y, kKhrushiSlabZ, kSubDim - 1,
+                     ~std::uint64_t{0}, mats().lino);
+            put_bits(g, sm, x, y, z0 + 2, 0, ~std::uint64_t{0},
+                     mats().dirty_concrete);
+            put_bits(g, sm, x, y, z0 + 2, 1, ~std::uint64_t{0},
+                     mats().asbestos_slate);
+            for (int z = z0; z <= z0 + 1; ++z) {
+                for (int wz = 0; wz < kSubDim; ++wz) {
+                    if (dx == 2)
+                        put_bits(g, sm, x, y, z, wz, kBandXHi, mats().brick);
+                    if (dy == 1)
+                        put_bits(g, sm, x, y, z, wz, kBandYHi, mats().brick);
+                    if (dy == 0) {
+                        const bool sideWin =
+                            (z == z0 + 1) && (dx == 1) && (wz >= 1 && wz <= 3);
+                        put_bits(g, sm, x, y, z, wz, kBandYLo,
+                                 sideWin ? mats().glass : mats().brick);
+                    }
+                    if (dx == 0) {
+                        const bool eyeSlit =
+                            (z == z0 + 1) && (wz == 0 || wz == 1 || wz == 2);
+                        const bool ventBar =
+                            (z == z0 + 1) && (dy == 0) && (wz == 5);
+                        if (eyeSlit) {
+                            put_bits(g, sm, x, y, z, wz, kEdgeX0, mats().glass);
+                        } else if (ventBar) {
+                            put_bits(g, sm, x, y, z, wz, kEdgeX0, mats().tread);
+                        } else {
+                            put_bits(g, sm, x, y, z, wz, kEdgeX0,
+                                     mats().plaster);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    put_bits(g, sm, wrap_macro(cx + 4), wrap_macro(cy + 3), z0, 0,
+             0x00000000C0C00000ull, mats().rubble);
 }
 
 }
@@ -1271,6 +1319,7 @@ void generate_khrushi_floor(World& world, int number, const FloorSpec&,
                                  0x000000FFFF000000ull, mats().pipe_metal);
                     }
                 }
+                stamp_hub_kiosk(g, sm, cx, cy);
             }
         }
 }
@@ -1417,20 +1466,20 @@ std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out,
         for (int ni = 0; ni < kLatticeDim; ni += 2) {
             const int cx = lattice_coord(ni);
             const RoomBox svc[5] = {
-                RoomBox{static_cast<std::uint8_t>(wrap_macro(cx - 3)),
+                RoomBox{static_cast<std::uint8_t>(wrap_macro(cx - 2)),
+                        static_cast<std::uint8_t>(wrap_macro(cy + 2)), svcZ,
+                        2u, 2u, 1u},
+                RoomBox{static_cast<std::uint8_t>(wrap_macro(cx + 1)),
                         static_cast<std::uint8_t>(wrap_macro(cy - 3)), svcZ,
                         2u, 2u, 1u},
-                RoomBox{static_cast<std::uint8_t>(wrap_macro(cx + 2)),
-                        static_cast<std::uint8_t>(wrap_macro(cy - 3)), svcZ,
-                        2u, 2u, 1u},
                 RoomBox{static_cast<std::uint8_t>(wrap_macro(cx - 3)),
-                        static_cast<std::uint8_t>(wrap_macro(cy + 2)), svcZ,
+                        static_cast<std::uint8_t>(wrap_macro(cy - 2)), svcZ,
                         2u, 2u, 1u},
                 RoomBox{static_cast<std::uint8_t>(wrap_macro(cx + 2)),
-                        static_cast<std::uint8_t>(wrap_macro(cy + 2)), svcZ,
+                        static_cast<std::uint8_t>(wrap_macro(cy + 1)), svcZ,
                         2u, 2u, 1u},
-                RoomBox{static_cast<std::uint8_t>(wrap_macro(cx)),
-                        static_cast<std::uint8_t>(wrap_macro(cy + 2)), svcZ,
+                RoomBox{static_cast<std::uint8_t>(wrap_macro(cx - 2)),
+                        static_cast<std::uint8_t>(wrap_macro(cy - 3)), svcZ,
                         2u, 1u, 1u},
             };
             const std::int16_t* svcDecl[5] = {

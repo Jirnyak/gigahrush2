@@ -747,19 +747,35 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                                         upFace, anchor_face_pack(1, -1),
                                         PropId::ElectricalShield) != entt::null)
                     ++count;
+                const int fx = wrap_macro(cx + 2);
+                const int fy = wrap_macro(cy - 2);
+                if (grid.mask(fx, fy, b).empty() &&
+                    surface_face_at(grid, fx, fy, b - 1, upFace).columns >= 56) {
+                    if (const Entity fe = place_prop_standing(
+                            reg, world, layer, fx, fy, b - 1, upFace,
+                            anchor_face_pack(1, -1), PropId::WoodBox);
+                        fe != entt::null) {
+                        attach_crate(reg, fe, container_row("padic_fuse_stash"),
+                                     ctx.number,
+                                     hash_u32(ctx.seed ^ 0x50465300u ^
+                                              static_cast<std::uint32_t>(hub)));
+                        ++count;
+                    }
+                }
             }
         }
     }
 
     std::uint32_t mouthFountains = 0;
-    constexpr std::uint32_t kPadicMaxStairLamps = 96u;
+    constexpr std::uint32_t kPadicMaxStairLamps = 128u;
     std::uint32_t stairLamps = 0;
     for (int b = 0; b <= kLastBase; b += kStorey) {
         const int storeyIdx = b / kStorey;
         const bool basement = b <= 35;
         const bool attic = b >= 90;
         const LightId mouthLid = basement
-            ? light_row("bunker_cage_lamp")
+            ? ((storeyIdx & 1) == 0 ? light_row("emergency_red_plafon")
+                                    : light_row("bunker_cage_lamp"))
             : (attic ? light_row("drl_fluorescent")
                      : light_row("padic_stair_bulb"));
         for (int bj = 0; bj < kLatticeDim; ++bj) {
@@ -780,8 +796,9 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                     if (((bi + bj + storeyIdx) & 1) == 0 &&
                         stairLamps < kPadicMaxStairLamps) {
                         if (try_spawn_bulb(sx, sy + 1, airZ,
-                                           attic ? light_row("duty_lantern")
-                                                 : light_row("padic_stair_bulb"))) {
+                                           basement ? light_row("quartz_uv_lamp")
+                                                    : (attic ? light_row("duty_lantern")
+                                                             : light_row("drl_fluorescent")))) {
                             ++count;
                             ++stairLamps;
                         }
@@ -796,7 +813,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 if (storeyIdx % 3 == 1 && stairLamps < kPadicMaxStairLamps &&
                     try_spawn_bulb(sx + 2, sy, airZ,
                                    basement ? light_row("duty_lantern")
-                                            : light_row("bare_bulb"))) {
+                                            : light_row("drl_fluorescent"))) {
                     ++count;
                     ++stairLamps;
                 }
@@ -865,6 +882,41 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                                                 anchor_face_pack(1, -1),
                                                 PropId::Radiator) != entt::null)
                             ++count;
+                    }
+                    if (b == 3 || b == 9 || b == 15 || b == 21 || b == 33) {
+                        const int scx2 = wrap_macro(sx - 3);
+                        const int scy2 = wrap_macro(by - 1);
+                        if (grid.mask(scx2, scy2, b).empty() &&
+                            surface_face_at(grid, scx2, scy2, b - 1, upFace).columns >= 56) {
+                            const std::uint32_t lh = hash_u32(
+                                ctx.seed ^ 0x53545348u ^
+                                static_cast<std::uint32_t>(bi * 17 + bj * 31 + b * 7));
+                            if ((lh & 1u) == 0u) {
+                                if (const Entity se = place_prop_standing(
+                                        reg, world, layer, scx2, scy2, b - 1, upFace,
+                                        anchor_face_pack(1, -1), PropId::WoodBox);
+                                    se != entt::null) {
+                                    attach_crate(reg, se,
+                                                 basement
+                                                     ? container_row("plumber_closet")
+                                                     : container_row("padic_fuse_stash"),
+                                                 ctx.number, lh ^ 0xC2B2AE35u);
+                                    ++count;
+                                }
+                            } else {
+                                const PropId haz =
+                                    basement
+                                        ? ((lh & 2u) == 0u ? PropId::AcidBarrel
+                                                           : PropId::FuelBarrel)
+                                        : ((lh & 2u) == 0u ? PropId::GasCylinder
+                                                           : PropId::WaterBarrel);
+                                if (place_prop_standing(reg, world, layer, scx2, scy2,
+                                                        b - 1, upFace,
+                                                        anchor_face_pack(1, -1),
+                                                        haz) != entt::null)
+                                    ++count;
+                            }
+                        }
                     }
                 }
 
@@ -1042,18 +1094,53 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 anchor_face_pack(1, +1), PropId::SupplyCrate);
             se != entt::null) {
             attach_crate(reg, se,
-                         ss.kind == 3u ? container_row("technical_closet")
-                                       : (si == 0u ? container_row("contraband_stash")
-                                                   : container_row("room_stash")),
+                         ss.kind == 3u
+                             ? container_row("technical_closet")
+                             : (ss.kind == 2u
+                                    ? container_row("safe")
+                                    : ((si & 1u) == 0u
+                                           ? container_row("padic_fuse_stash")
+                                           : container_row("contraband_stash"))),
                          ctx.number,
                          hash_u32(ctx.seed ^ 0x51530000u ^
                                   static_cast<std::uint32_t>(si)));
             ++count;
         }
+        const int bx2 = wrap_macro(static_cast<int>(ss.x) + 1);
+        if (grid.mask(bx2, ss.y, ss.z).empty() &&
+            surface_face_at(grid, bx2, ss.y, floorZ, upFace).columns >= 56) {
+            if (const Entity wb = place_prop_standing(
+                    reg, world, layer, bx2, ss.y, floorZ, upFace,
+                    anchor_face_pack(1, +1), PropId::WoodBox);
+                wb != entt::null) {
+                attach_crate(reg, wb,
+                             ss.kind == 2u ? container_row("switchboard_box")
+                                           : container_row("plumber_closet"),
+                             ctx.number,
+                             hash_u32(ctx.seed ^ 0x5153A000u ^
+                                      static_cast<std::uint32_t>(si)));
+                ++count;
+            }
+        }
+        if (ss.kind == 2u) {
+            const int ay = wrap_macro(static_cast<int>(ss.y) - 2);
+            for (int off : {0, 1, -1, 2}) {
+                const int ax = wrap_macro(static_cast<int>(ss.x) + off);
+                if (grid.mask(ax, ay, ss.z).empty() &&
+                    surface_face_at(grid, ax, ay, floorZ, upFace).columns >= 56) {
+                    if (place_prop_standing(reg, world, layer, ax, ay, floorZ,
+                                            upFace, anchor_face_pack(1, -1),
+                                            PropId::AcidBarrel) != entt::null) {
+                        ++count;
+                        break;
+                    }
+                }
+            }
+        }
         if (hang_lamp(ss.x, ss.y, static_cast<int>(ss.z) + 2, PropId::BareBulb,
                       0.25f,
-                      ss.kind == 3u ? light_row("emergency_red_plafon")
-                                    : light_row("duty_lantern")))
+                      ss.kind == 1u ? light_row("duty_lantern")
+                                    : light_row("emergency_red_plafon")))
             ++count;
     }
 
@@ -1113,11 +1200,20 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 const int lx = wrap_macro(px + j / 2);
                 const int ly = wrap_macro(py + (j & 1) - 1);
                 if (grid.mask(lx, ly, b2).empty() &&
-                    surface_face_at(grid, lx, ly, floorZ, upFace).columns >= 56 &&
-                    place_prop_standing(reg, world, layer, lx, ly, floorZ,
-                                        upFace, anchor_face_pack(1, -1),
-                                        line[j]) != entt::null)
-                    ++count;
+                    surface_face_at(grid, lx, ly, floorZ, upFace).columns >= 56) {
+                    if (const Entity be = place_prop_standing(
+                            reg, world, layer, lx, ly, floorZ, upFace,
+                            anchor_face_pack(1, -1), line[j]);
+                        be != entt::null) {
+                        if (j == 1) {
+                            attach_crate(reg, be, container_row("padic_fuse_stash"),
+                                         ctx.number,
+                                         hash_u32(barrHash ^
+                                                  static_cast<std::uint32_t>(k * 17 + j)));
+                        }
+                        ++count;
+                    }
+                }
             }
         }
     }
@@ -1232,6 +1328,19 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                                         PropId::MetalChair) != entt::null) {
                     ++count;
                     ++furnished;
+                    ++si;
+                }
+            }
+            if (si < n && declared[kVerbToilet] > 0 && (ch & 3u) == 0u) {
+                const StandSpot& s = spots[si];
+                if (const Entity mc = place_prop_standing(
+                        reg, world, layer, s.cx, s.cy, s.cz, s.floorFace,
+                        s.backFace, PropId::MedicineCabinet);
+                    mc != entt::null) {
+                    attach_crate(reg, mc, container_row("med_cabinet"),
+                                 ctx.number, hash_u32(ch ^ 0x4D454400u));
+                    ++count;
+                    ++crates;
                     ++si;
                 }
             }

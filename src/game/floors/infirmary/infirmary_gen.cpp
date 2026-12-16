@@ -118,6 +118,7 @@ inline constexpr InfAtrium kInfAtriums[2] = {
 };
 
 inline constexpr InfRect kInfSurgicalWing{24, 88, 60, 118};
+inline constexpr InfRect kInfProcRoom{64, 52, 72, 62};
 inline constexpr InfRect kInfSecretVaultCands[3] = {
     {66, 96, 76, 106},
     {50, 2, 60, 12},
@@ -511,6 +512,43 @@ void inf_stamp_reception_partitions_and_surgical(MacroGrid& g,
     for (int y = sv.y0; y <= sv.y1; ++y)
         for (int x = sv.x0; x <= sv.x1; ++x)
             put_cell(g, sm, x, y, 7, m.concrete);
+
+    const InfRect& pr = kInfProcRoom;
+    const int prMidY = (pr.y0 + pr.y1) / 2;
+    for (int y = pr.y0; y <= pr.y1; ++y) {
+        for (int x = pr.x0; x <= pr.x1; ++x) {
+            const bool border =
+                (x == pr.x0 || x == pr.x1 || y == pr.y0 || y == pr.y1);
+            if (!border) continue;
+            const bool s1Breach = (x == pr.x0 && (y == prMidY - 1 || y == prMidY));
+            const bool obsWindow = (x == pr.x1 && y >= pr.y0 + 2 && y <= pr.y1 - 2);
+            for (int z = 3; z <= 6; ++z) {
+                if (s1Breach && (z == 3 || z == 4)) {
+                    for (int wz = 0; wz < kSubDim; ++wz) {
+                        if (z == 4 && (wz == 1 || wz == 2)) {
+                            put_bits(g, sm, x, y, z, wz, inf_rect_mask(0, 0, 0, 7),
+                                     m.glass);
+                        } else if (z == 4 && (wz == 5 || wz == 6)) {
+                            put_bits(g, sm, x, y, z, wz, kInfVentMask, m.tread);
+                        } else {
+                            put_bits(g, sm, x, y, z, wz, inf_rect_mask(0, 0, 0, 7),
+                                     m.plaster);
+                        }
+                    }
+                } else if (obsWindow && z == 4) {
+                    for (int wz = 0; wz < kSubDim; ++wz)
+                        put_bits(g, sm, x, y, z, wz, kInfGlassX, m.glass);
+                } else {
+                    put_cell(g, sm, x, y, z,
+                             z == 3 ? m.ceramic_tile : m.white_ceramic_tile);
+                }
+            }
+        }
+    }
+    for (int y = pr.y0; y <= pr.y1; ++y)
+        for (int x = pr.x0; x <= pr.x1; ++x)
+            put_cell(g, sm, x, y, 7, m.concrete);
+    put_bits(g, sm, pr.x0 - 1, prMidY, 3, 0, inf_rect_mask(4, 7, 2, 5), m.rubble);
 }
 
 void inf_stamp_stair_towers(MacroGrid& g, SubField<CellType>& sm) {
@@ -647,8 +685,10 @@ void infirmary_apply_rules(World& world, int, const FloorSpec&,
                            std::uint32_t) {
     const InfMats& m = inf_mats();
 
-    static constexpr InfRect kAlcoholSpills[3] = {
+    static constexpr InfRect kAlcoholSpills[5] = {
+        {30, 29, 33, 33},
         {38, 40, 44, 44},
+        {94, 29, 96, 33},
         {100, 40, 106, 44},
         {34, 98, 42, 104},
     };
@@ -895,6 +935,9 @@ std::uint32_t infirmary_rooms(int number, std::uint32_t seed, FloorRooms& out,
     decl(88, 92, 11, 24, 24, 5, 0u, vWard);
     decl(30, 6, 3, 19, 11, 5, 0u, vReception);
     decl(96, 6, 3, 19, 11, 5, 0u, vReception);
+    decl(kInfProcRoom.x0 + 1, kInfProcRoom.y0 + 1, 3,
+         kInfProcRoom.x1 - kInfProcRoom.x0 - 1,
+         kInfProcRoom.y1 - kInfProcRoom.y0 - 1, 3, 0u, vWard);
 
     const InfRect sv = inf_pick_vault(number, seed);
     decl(sv.x0 + 1, sv.y0 + 1, 3, sv.x1 - sv.x0 - 1, sv.y1 - sv.y0 - 1, 3, 0u,

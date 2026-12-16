@@ -420,15 +420,20 @@ void build_plan(Plan& p, std::uint32_t seed, int number) {
         ++atriumCount;
     }
 
-    static constexpr int kS1Storeys[3] = {12, 45, 78};
+    static constexpr int kS1Storeys[5] = {3, 6, 12, 45, 78};
+    static constexpr int kS2Storeys[2] = {9, 21};
     int s1Placed = 0;
+    int s2Placed = 0;
     bool s3Placed = false;
     for (const auto& [ridx, dx] : stripDoors) {
         const PlanRoom& pr = p.rooms[ridx];
         if (room_near_hub(pr.r)) continue;
-        if (s1Placed < 3) {
+        if (s1Placed < 5) {
             p.secrets.push_back({ridx, kS1Storeys[s1Placed], 1u, dx, pr.r.y0});
             ++s1Placed;
+        } else if (s2Placed < 2) {
+            p.secrets.push_back({ridx, kS2Storeys[s2Placed], 2u, dx, pr.r.y0});
+            ++s2Placed;
         } else if (!s3Placed) {
             p.secrets.push_back({ridx, 39, 3u, dx, pr.r.y0});
             s3Placed = true;
@@ -597,6 +602,7 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b,
             const bool gap = p.opening[i2] != 0;
 
             bool sealSecretS1 = false;
+            bool sealSecretS2 = false;
             bool sealSecretS3 = false;
             bool sealStash = false;
             if (gap) {
@@ -604,11 +610,12 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b,
                     if (sc.b == b && wrap_macro(sc.doorX) == wrap_macro(x) &&
                         wrap_macro(sc.doorY) == wrap_macro(y)) {
                         if (sc.kind == 1u) sealSecretS1 = true;
+                        else if (sc.kind == 2u) sealSecretS2 = true;
                         else if (sc.kind == 3u) sealSecretS3 = true;
                         break;
                     }
                 }
-                if (!sealSecretS1 && !sealSecretS3) {
+                if (!sealSecretS1 && !sealSecretS2 && !sealSecretS3) {
                     for (const StashDoor& sd : p.stashDoors) {
                         if (b == 42 && (sd.roomIdx % 13u) == 0u &&
                             wrap_macro(sd.doorX) == wrap_macro(x) &&
@@ -650,6 +657,25 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b,
                 for (int wz = 0; wz < 3; ++wz)
                     put_bits(g, sm, x, wrap_macro(y - 1), b, wz,
                              0x0000000000000003ull, mats().rust);
+                continue;
+            }
+
+            if (sealSecretS2) {
+                const std::uint64_t thin = w.axis == 0 ? kWallX3 : kWallY3;
+                for (int wz = 0; wz < 8; ++wz) {
+                    put_bits(g, sm, x, y, b, wz, thin, mats().rust);
+                    if (wz == 6) {
+                        put_bits(g, sm, x, y, b + 1, wz, thin, mats().glass);
+                    } else if (wz == 7) {
+                        put_bits(g, sm, x, y, b + 1, wz, thin, mats().tread);
+                    } else {
+                        put_bits(g, sm, x, y, b + 1, wz, thin, mats().rust);
+                    }
+                }
+                for (int wz = 0; wz < 6; ++wz)
+                    put_bits(g, sm, x, y, b + 2, wz, pat, mats().dirty_concrete);
+                put_bits(g, sm, x, wrap_macro(y - 1), b, 0,
+                         0x0000000000001818ull, mats().rust);
                 continue;
             }
 
