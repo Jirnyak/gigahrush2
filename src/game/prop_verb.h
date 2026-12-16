@@ -9,9 +9,8 @@
 
 namespace giga::game {
 
-// Названное деяние навеса (Б6/Р5): строка interactables.csv называет действие
-// по имени (колонка `actions` → kInteractActs); пока имя не названо — прежняя
-// дверь словаря kVerbAction. Отказ — kActionCount, не тишина.
+// Названное деяние навеса (Б6/Р5): колонка `actions` → kInteractActs; без
+// имени — прежняя дверь словаря kVerbAction. Отказ — kActionCount, не тишина.
 inline ActionId serve_interact_act(InteractId id, VerbId v) {
     if (!interact_valid(id) || v >= kVerbCount)
         return static_cast<ActionId>(kActionCount);

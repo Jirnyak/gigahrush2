@@ -6,7 +6,7 @@
 #include "core/math.h"
 #include "ecs/registry.h"
 #include "game/demand.h"
-#include "game/action_table.h" // ActionId — деяние носителя по имени (Б6/Р5)
+#include "game/action_table.h"
 #include "game/item_table.h"
 #include "game/npc_pool.h"
 #include "game/prop_table.h"
