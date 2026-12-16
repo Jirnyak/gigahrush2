@@ -143,7 +143,7 @@ struct ProgramDiceRow {
 
 inline constexpr std::array<ProgramDiceRow, 2> kProgramDiceRows = {{
     ProgramDiceRow{2, 6, 21, 16, 8, 10},
-    ProgramDiceRow{2, 6, 31, 24, 10, 8},
+    ProgramDiceRow{2, 6, 31, 26, 10, 8},
 }};
 
 struct ProgramTapeDecryptRow {
@@ -155,8 +155,8 @@ struct ProgramTapeDecryptRow {
 };
 
 inline constexpr std::array<ProgramTapeDecryptRow, 2> kProgramTapeDecryptRows = {{
-    ProgramTapeDecryptRow{8, 6, 2, 4, 10},
-    ProgramTapeDecryptRow{8, 5, 3, 4, 6},
+    ProgramTapeDecryptRow{8, 6, 3, 4, 10},
+    ProgramTapeDecryptRow{8, 6, 4, 5, 5},
 }};
 
 struct ProgramRelayLogicRow {
@@ -169,8 +169,8 @@ struct ProgramRelayLogicRow {
 };
 
 inline constexpr std::array<ProgramRelayLogicRow, 2> kProgramRelayLogicRows = {{
-    ProgramRelayLogicRow{4, 8, 4, 7, 65535, 10},
-    ProgramRelayLogicRow{4, 9, 5, 8, 0, 8},
+    ProgramRelayLogicRow{3, 7, 3, 6, 511, 10},
+    ProgramRelayLogicRow{4, 8, 4, 7, 0, 6},
 }};
 
 struct ProgramSignalTunerRow {
@@ -181,8 +181,8 @@ struct ProgramSignalTunerRow {
 };
 
 inline constexpr std::array<ProgramSignalTunerRow, 2> kProgramSignalTunerRows = {{
-    ProgramSignalTunerRow{16, 10, 95, 10},
-    ProgramSignalTunerRow{32, 14, 97, 8},
+    ProgramSignalTunerRow{16, 9, 96, 10},
+    ProgramSignalTunerRow{32, 12, 99, 6},
 }};
 
 struct ProgramValveBalanceRow {
@@ -196,8 +196,8 @@ struct ProgramValveBalanceRow {
 };
 
 inline constexpr std::array<ProgramValveBalanceRow, 2> kProgramValveBalanceRows = {{
-    ProgramValveBalanceRow{45, 55, 6, 3, 30, 12, 10},
-    ProgramValveBalanceRow{48, 52, 3, 2, 40, 16, 8},
+    ProgramValveBalanceRow{45, 55, 6, 3, 32, 9, 10},
+    ProgramValveBalanceRow{48, 52, 3, 2, 44, 15, 6},
 }};
 
 inline const char* program_move_name(ProgramId p, std::uint8_t move) {
