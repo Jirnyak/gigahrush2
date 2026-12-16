@@ -13,40 +13,50 @@ using ProgramId = std::uint8_t;
 inline constexpr ProgramId kNoProgram = 0xFF;
 inline constexpr std::uint8_t kProgramNoSaid = 0xFF;
 inline constexpr std::uint8_t kProgramStartMove = 0;
-inline constexpr std::size_t kProgramCount = 2;
-inline constexpr std::size_t kProgramModuleCount = 1;
+inline constexpr std::size_t kProgramCount = 4;
+inline constexpr std::size_t kProgramModuleCount = 2;
 inline constexpr std::uint8_t kProgramSeats = 2;
 
 inline constexpr std::array<const char*, kProgramCount> kProgramIds = {{
     "dice",
     "dice_31",
+    "tape_decrypt",
+    "tape_decrypt_evm",
 }};
 
 inline constexpr std::array<std::uint8_t, kProgramCount> kProgramModule = {{
     0,  // dice
     0,  // dice_31
+    1,  // tape_decrypt
+    1,  // tape_decrypt_evm
 }};
 
 inline constexpr std::array<std::uint8_t, kProgramCount> kProgramSeatCount = {{
     2,  // dice
     2,  // dice_31
+    2,  // tape_decrypt
+    2,  // tape_decrypt_evm
 }};
 
 inline constexpr std::array<std::uint8_t, kProgramCount> kProgramRow = {{
     0,  // dice
     1,  // dice_31
+    0,  // tape_decrypt
+    1,  // tape_decrypt_evm
 }};
 
 inline constexpr std::array<const char*, kProgramModuleCount> kProgramModuleIds = {{
     "dice",
+    "tape_decrypt",
 }};
 
 inline constexpr std::array<std::uint8_t, kProgramModuleCount> kProgramLeave = {{
     3,  // dice
+    5,  // tape_decrypt
 }};
 
 inline constexpr std::array<std::uint16_t, kProgramModuleCount + 1> kProgramSlotAt = {{
-    0, 6,
+    0, 6, 13,
 }};
 
 inline constexpr const char* kProgramSlotNames[] = {
@@ -56,6 +66,13 @@ inline constexpr const char* kProgramSlotNames[] = {
     "a",
     "b",
     "paid",
+    "tape_wager",
+    "tape_target",
+    "tape_current",
+    "tape_moves",
+    "tape_matched",
+    "tape_payout",
+    "tape_bits",
 };
 
 struct ProgramDiceRow {
@@ -72,12 +89,29 @@ inline constexpr std::array<ProgramDiceRow, 2> kProgramDiceRows = {{
     ProgramDiceRow{2, 6, 31, 24, 10, 8},
 }};
 
+struct ProgramTapeDecryptRow {
+    std::int32_t bits;
+    std::int32_t moves;
+    std::int32_t scramble_lo;
+    std::int32_t scramble_hi;
+    std::int32_t stake_div;
+};
+
+inline constexpr std::array<ProgramTapeDecryptRow, 2> kProgramTapeDecryptRows = {{
+    ProgramTapeDecryptRow{8, 6, 2, 4, 10},
+    ProgramTapeDecryptRow{8, 5, 3, 5, 6},
+}};
+
 inline const char* program_move_name(ProgramId p, std::uint8_t move) {
     if (p >= kProgramCount) return "";
     switch (kProgramModule[p]) {
         case 0: {
             constexpr const char* kNames[] = {"start", "roll", "hold", "leave"};
             return move < 4 ? kNames[move] : "";
+        }
+        case 1: {
+            constexpr const char* kNames[] = {"start", "shift_l", "shift_r", "invert", "commit", "leave"};
+            return move < 6 ? kNames[move] : "";
         }
         default: break;
     }
@@ -100,6 +134,30 @@ inline const char* program_said_name(ProgramId p, std::uint8_t move, std::uint8_
             return said < 3 ? kNames[said] : "";
         }
         case 3: {
+            constexpr const char* kNames[] = {"lost"};
+            return said < 1 ? kNames[said] : "";
+        }
+        case 256: {
+            constexpr const char* kNames[] = {"ready", "partner_broke", "self_broke"};
+            return said < 3 ? kNames[said] : "";
+        }
+        case 257: {
+            constexpr const char* kNames[] = {"shifted", "over"};
+            return said < 2 ? kNames[said] : "";
+        }
+        case 258: {
+            constexpr const char* kNames[] = {"shifted", "over"};
+            return said < 2 ? kNames[said] : "";
+        }
+        case 259: {
+            constexpr const char* kNames[] = {"shifted", "over"};
+            return said < 2 ? kNames[said] : "";
+        }
+        case 260: {
+            constexpr const char* kNames[] = {"win", "lose"};
+            return said < 2 ? kNames[said] : "";
+        }
+        case 261: {
             constexpr const char* kNames[] = {"lost"};
             return said < 1 ? kNames[said] : "";
         }
