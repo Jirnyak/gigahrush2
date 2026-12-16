@@ -71,6 +71,8 @@ struct InfMats {
     CellType rubble;
     CellType alcohol;
     CellType blood;
+    CellType rubble_glass;
+    CellType toxic_gas;
 };
 
 const InfMats& inf_mats() {
@@ -91,6 +93,8 @@ const InfMats& inf_mats() {
         material_row("rubble"),
         material_row("alcohol"),
         material_row("blood"),
+        material_row("rubble_glass"),
+        material_row("toxic_gas"),
     };
     return m;
 }
@@ -126,6 +130,31 @@ inline InfRect inf_pick_vault(int number, std::uint32_t seed) {
     return kInfSecretVaultCands[ix];
 }
 
+struct InfBreaches {
+    std::uint32_t count;
+    std::uint32_t box[2];
+};
+
+inline std::uint32_t inf_box_index(int ai, int ti, int side, int byIdx) {
+    return static_cast<std::uint32_t>(ai * 32 + ti * 8 + side * 4 + byIdx);
+}
+
+inline InfBreaches inf_breach_boxes(int number, std::uint32_t seed) {
+    const std::uint32_t h =
+        hash3(static_cast<std::uint32_t>(number), seed, 0x12E1u);
+    InfBreaches br;
+    br.count = 1u + (h & 1u);
+    br.box[0] = (h >> 4) % 64u;
+    br.box[1] = ((h >> 12) % 64u + 7u) % 64u;
+    return br;
+}
+
+inline bool inf_box_breached(const InfBreaches& br, std::uint32_t idx) {
+    for (std::uint32_t b = 0; b < br.count; ++b)
+        if (br.box[b] == idx) return true;
+    return false;
+}
+
 struct InfHubInfo {
     int cx;
     int cy;
@@ -151,9 +180,24 @@ inline constexpr InfStairTower kInfStairs[6] = {
     {26, 14}, {66, 40}, {90, 14}, {116, 68}, {34, 78}, {94, 78},
 };
 
+inline constexpr InfRect kInfDrainGrates[3] = {
+    {12, 22, 15, 22},
+    {12, 86, 15, 86},
+    {90, 113, 94, 113},
+};
+
 inline bool inf_in_any_well(int x, int y) {
     for (const InfAtrium& a : kInfAtriums)
         if (inf_in_rect(x, y, a.well)) return true;
+    return false;
+}
+
+inline bool inf_in_well_gallery(int x, int y) {
+    for (const InfAtrium& a : kInfAtriums) {
+        const InfRect ring{a.well.x0 - 4, a.well.y0 - 4, a.well.x1 + 4,
+                           a.well.y1 + 4};
+        if (inf_in_rect(x, y, ring) && !inf_in_rect(x, y, a.well)) return true;
+    }
     return false;
 }
 
@@ -260,8 +304,9 @@ void inf_stamp_tiers_and_skylight_vault(MacroGrid& g, SubField<CellType>& sm) {
 }
 
 void inf_stamp_quarantine_atriums(MacroGrid& g, SubField<CellType>& sm,
-                                  std::uint32_t seed) {
+                                  int number, std::uint32_t seed) {
     const InfMats& m = inf_mats();
+    const InfBreaches breaches = inf_breach_boxes(number, seed);
 
     for (int ai = 0; ai < 2; ++ai) {
         const InfAtrium& a = kInfAtriums[ai];
@@ -304,13 +349,12 @@ void inf_stamp_quarantine_atriums(MacroGrid& g, SubField<CellType>& sm,
             for (int side = 0; side < 2; ++side) {
                 const int bx0 = boxSideW[side];
                 const int bx1 = bx0 + 5;
+                int byIdx = 0;
                 for (int by0 = a.outer.y0 + 2; by0 + 6 <= a.outer.y1 - 2;
-                     by0 += 8) {
+                     by0 += 8, ++byIdx) {
                     const int by1 = by0 + 6;
-                    const std::uint32_t h =
-                        hash3(static_cast<std::uint32_t>(bx0 + ti * 13),
-                              static_cast<std::uint32_t>(by0 + ai * 29), seed);
-                    const bool breached = ((h & 3u) == 0u);
+                    const bool breached = inf_box_breached(
+                        breaches, inf_box_index(ai, ti, side, byIdx));
                     const int faceX = (side == 0) ? bx1 : bx0;
                     const int doorY = by0 + 3;
 
@@ -334,7 +378,9 @@ void inf_stamp_quarantine_atriums(MacroGrid& g, SubField<CellType>& sm,
                                             (z == wz0 && wz < 3);
                                         put_bits(g, sm, x, y, z, wz, gm,
                                                  sill ? m.ceramic_tile
-                                                      : m.glass);
+                                                      : (breached && (z == wz0 + 1))
+                                                            ? m.rubble_glass
+                                                            : m.glass);
                                     }
                                 } else {
                                     put_cell(g, sm, x, y, z,
@@ -343,6 +389,13 @@ void inf_stamp_quarantine_atriums(MacroGrid& g, SubField<CellType>& sm,
                                 }
                             }
                         }
+                    }
+                    if (breached && ti == 0) {
+                        for (int y = doorY; y <= doorY + 1; ++y)
+                            for (int x = bx0 + 1; x <= bx0 + 4; ++x)
+                                put_bits(g, sm, x, y, 2, 7,
+                                         inf_rect_mask(2, 5, 2, 5),
+                                         m.rubble_glass);
                     }
                 }
             }
@@ -511,6 +564,68 @@ void inf_stamp_stair_towers(MacroGrid& g, SubField<CellType>& sm) {
     }
 }
 
+void inf_stamp_breach_spills(World& world, int number, std::uint32_t seed) {
+    const InfMats& m = inf_mats();
+    const InfBreaches br = inf_breach_boxes(number, seed);
+    for (std::uint32_t b = 0; b < br.count; ++b) {
+        const std::uint32_t idx = br.box[b];
+        const int ai = static_cast<int>(idx / 32u);
+        const int ti = static_cast<int>((idx % 32u) / 8u);
+        const int side = static_cast<int>((idx % 8u) / 4u);
+        const int byIdx = static_cast<int>(idx % 4u);
+        const InfAtrium& a = kInfAtriums[ai];
+        const int bx0 = (side == 0) ? a.outer.x0 : (a.well.x1 + 5);
+        const int by0 = a.outer.y0 + 2 + byIdx * 8;
+        const int pz = (ti == 0) ? 3 : kInfTierWalkZ[ti];
+        const CellType pool = (b & 1u) == 0u ? m.blood : m.toxic_gas;
+        for (int y = by0 + 2; y <= by0 + 4; ++y)
+            for (int x = bx0 + 2; x <= bx0 + 4; ++x)
+                for (int sy = 1; sy < kSubDim; sy += 2)
+                    for (int sx = 1; sx < kSubDim; sx += 2)
+                        put_atom(world, x, y, pz, sx, sy, 0, pool);
+    }
+}
+
+void inf_stamp_corridor_dressing(MacroGrid& g, SubField<CellType>& sm) {
+    const InfMats& m = inf_mats();
+    for (int y = 0; y < kInfDim; ++y) {
+        for (int x = 0; x < kInfDim; ++x) {
+            if (!inf_in_well_gallery(x, y)) continue;
+            const int nx[4] = {x + 1, x - 1, x, x};
+            const int ny[4] = {y, y, y + 1, y - 1};
+            for (int d = 0; d < 4; ++d) {
+                if (g.cell(nx[d], ny[d], 3) == m.glass) continue;
+                const SubMask& wm = g.mask(nx[d], ny[d], 3);
+                bool solid = false;
+                for (int w = 0; w < static_cast<int>(kSubMaskWords); ++w)
+                    solid = solid || wm.words[w] != 0ull;
+                if (!solid) continue;
+                const std::uint64_t faceCol =
+                    (d == 0)   ? inf_rect_mask(0, 0, 0, 7)
+                    : (d == 1) ? inf_rect_mask(7, 7, 0, 7)
+                    : (d == 2) ? inf_rect_mask(0, 7, 0, 0)
+                               : inf_rect_mask(0, 7, 7, 7);
+                for (int wz = 0; wz < 2; ++wz)
+                    put_bits(g, sm, nx[d], ny[d], 3, wz, faceCol,
+                             m.dirty_concrete);
+                for (int wz = 2; wz < 6; ++wz)
+                    put_bits(g, sm, nx[d], ny[d], 3, wz, faceCol,
+                             m.white_ceramic_tile);
+                const std::uint32_t chip =
+                    hash3(static_cast<std::uint32_t>(nx[d] * 128 + ny[d]), 3u,
+                          0x12F1u);
+                if ((chip & 7u) == 0u)
+                    put_bits(g, sm, nx[d], ny[d], 3, 3, faceCol, m.plaster);
+            }
+        }
+    }
+    for (const InfRect& r : kInfDrainGrates)
+        for (int y = r.y0; y <= r.y1; ++y)
+            for (int x = r.x0; x <= r.x1; ++x)
+                put_bits(g, sm, x, y, 2, 7, inf_rect_mask(1, 6, 3, 4),
+                         m.tread);
+}
+
 }
 
 void infirmary_declare_rules(World& world, int, const FloorSpec&,
@@ -657,10 +772,12 @@ void generate_infirmary_floor(World& world, int number, const FloorSpec&,
     sm.reserve_pages(240000);
     inf_stamp_base_strata(g, sm);
     inf_stamp_tiers_and_skylight_vault(g, sm);
-    inf_stamp_quarantine_atriums(g, sm, seed);
+    inf_stamp_quarantine_atriums(g, sm, number, seed);
     inf_stamp_reception_partitions_and_surgical(g, sm, sv);
     inf_stamp_diagonals_and_acoustics(g, sm, number, seed);
     inf_stamp_stair_towers(g, sm);
+    inf_stamp_corridor_dressing(g, sm);
+    inf_stamp_breach_spills(world, number, seed);
 }
 
 std::uint32_t infirmary_doorways(int, std::uint32_t,
