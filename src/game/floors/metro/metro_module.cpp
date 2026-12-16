@@ -78,6 +78,7 @@ enum MetCratePreset : std::uint8_t {
     kMetCrateDepotFreight = 9,
     kMetCrateDepotTool = 10,
     kMetCrateMetroLocker = 11,
+    kMetCrateMilitaryLocker = 12,
 };
 
 void met_attach_preset_crate(Registry& reg, Entity e, MetCratePreset preset,
@@ -125,6 +126,10 @@ void met_attach_preset_crate(Registry& reg, Entity e, MetCratePreset preset,
             break;
         case kMetCrateMetroLocker:
             (void)attach_crate(reg, e, container_row("metro_locker"),
+                               floorNumber, seed);
+            break;
+        case kMetCrateMilitaryLocker:
+            (void)attach_crate(reg, e, container_row("military_locker"),
                                floorNumber, seed);
             break;
         default:
@@ -478,6 +483,18 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                                anchor_face_pack(1, -1), PropId::MineCart,
                                kNoInteract, kNoLight, kMetCrateNone))
             ++placed;
+        if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                               salt ^ static_cast<std::uint32_t>(line * 97 + 4),
+                               stX1 - 6, yBase + 13, 2, upFace,
+                               anchor_face_pack(1, -1), PropId::GasCylinder,
+                               kNoInteract, kNoLight, kMetCrateNone))
+            ++placed;
+        if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                               salt ^ static_cast<std::uint32_t>(line * 97 + 5),
+                               stX1 - 4, yBase + 13, 2, upFace,
+                               anchor_face_pack(1, -1), PropId::WaterBarrel,
+                               kNoInteract, kNoLight, kMetCrateNone))
+            ++placed;
 
         const int carX0[3] = {
             line == 0 ? 10 : 74,
@@ -512,15 +529,24 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                                            : (ci == 1 ? PropId::CableDrum
                                                       : PropId::GasCylinder),
                                    kNoInteract, kNoLight,
-                                   ci == 0 ? kMetCrateDepotTool
+                                   ci == 0 ? kMetCratePublicBox
                                            : kMetCrateNone))
                 ++placed;
             if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
                                    ch ^ 2u, cx + 6, yBase + 2, 2, upFace,
                                    anchor_face_pack(1, -1), PropId::SupplyCrate,
                                    kNoInteract, kNoLight,
-                                   ci == 1 ? kMetCrateMetroLocker
-                                           : kMetCrateDepotFreight))
+                                   kMetCrateShelterReserve))
+                ++placed;
+            if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                                   ch ^ 5u, cx + 7, yBase + 2, 2, upFace,
+                                   anchor_face_pack(1, -1), PropId::BedCot,
+                                   kNoInteract, kNoLight, kMetCrateNone))
+                ++placed;
+            if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                                   ch ^ 6u, cx + 1, yBase + 2, 2, upFace,
+                                   anchor_face_pack(1, +1), PropId::Bucket,
+                                   kNoInteract, kNoLight, kMetCrateNone))
                 ++placed;
         }
 
@@ -651,6 +677,16 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
     if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
                            salt ^ 0x51D2u, s1aX0 + 3, 19, 2, upFace,
                            anchor_face_pack(1, -1), PropId::FuelBarrel,
+                           kNoInteract, kNoLight, kMetCrateNone))
+        ++placed;
+    if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                           salt ^ 0x51D3u, s1aX0 + 2, 19, 2, upFace,
+                           anchor_face_pack(1, -1), PropId::GasCylinder,
+                           kNoInteract, kNoLight, kMetCrateNone))
+        ++placed;
+    if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                           salt ^ 0x51D4u, s1aX0 + 4, 19, 2, upFace,
+                           anchor_face_pack(1, -1), PropId::WaterBarrel,
                            kNoInteract, kNoLight, kMetCrateNone))
         ++placed;
 
