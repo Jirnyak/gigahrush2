@@ -28,6 +28,7 @@
 #include "game/floors/slaughterhouse/slaughterhouse.h"
 #include "game/floors/metro/metro.h"
 #include "game/floors/reactor/reactor.h"
+#include "game/floors/vent_tower/vent_tower.h"
 
 namespace giga::game {
 
@@ -115,6 +116,10 @@ inline constexpr FloorModuleRow kFloorModules[] = {
                    reactor_apply_rules, reactor_rooms, reactor_doorways, reactor_place,
                    nullptr, kReactorGravity, kReactorGenVersion, kReactorGroundCoord,
                    &kReactorRules, material_row("door_hermetic"), material_row("concrete")},
+    FloorModuleRow{FloorKind::Vent_tower, generate_vent_tower_floor, vent_tower_declare_rules,
+                   vent_tower_apply_rules, vent_tower_rooms, vent_tower_doorways, vent_tower_place,
+                   nullptr, kVent_towerGravity, kVent_towerGenVersion, kVent_towerGroundCoord,
+                   &kVent_towerRules, material_row("door_hermetic"), material_row("concrete")},
 };
 GIGA_TABLE_BY_ENUM(kFloorModules, &FloorModuleRow::kind, FloorKind::Count);
 
