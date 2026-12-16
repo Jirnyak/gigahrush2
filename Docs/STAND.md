@@ -41,6 +41,12 @@
 - **Нашли:** `console.cpp:815–862` (`cmd_cut_link`: ближайший линк в радиусе 5 м, будит обе стороны `rigid_wake_body` до разруба, затем `destroy` линка), `prop_system.cpp:414` (`severedLinks`), `antourage.h:90` (FallClock, «severed THIS frame»).
 - **Результат:** PASS — расчленение действительно `destroy` JointLink одной дверью `cut_link`; JointLink — отдельная сущность-стык (`sim/rigid`), в `sim/anchor.h` его нет (якорь — моторное крепление к узлу носителя); в подвесном режиме `b = entt::null`, линк и есть подвес. Решение S28 подтверждено в коде.
 
+## 2026-12-16 — S33: ацикличность графа ступеней (ladder.md §6, блок ladder-acyclic)
+
+- **HEAD:** 25f1fab.
+- **Что:** `python3 tools/check_ladder_acyclic.py` (ctest ladder_acyclic).
+- **Результат:** PASS rungs=15 edges=21; мутации: циклы L1↔L2 / B→T→K→B / M↔S / петля T:T красные, висячая ссылка и рассинхрон с LADDER_CLASSES красные.
+
 ## ⏳ Открытые проверки (ждут хоста с SDK)
 
 | Проверка | Контекст | Примечание |
