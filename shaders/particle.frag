@@ -1,4 +1,5 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
 
 layout(push_constant) uniform Push {
     mat4 viewProj;
@@ -16,14 +17,17 @@ layout(location = 2) in vec2 vUv;
 layout(location = 3) in vec3 vWorldPos;
 layout(location = 0) out vec4 outColor;
 
+const float kParticleNearFade = 0.35; // м — плавный спад альфы у лица (0 жёстких квадратов в упор)
+
 void main() {
     float r = length(vUv);
     float disc = 1.0 - smoothstep(0.55, 1.0, r);
     float alpha = vMisc.y * disc;
+    vec3 toCam = wrap_nearest(vWorldPos - pc.camPos.xyz, pc.torus.x);
+    alpha *= smoothstep(0.0, kParticleNearFade, length(toCam));
     if (alpha < 0.004) discard;
 
-    const float kSphereAvg = 0.25;
-    vec3 albedo = pow(vColor, vec3(kGamma));
+    vec3 albedo = safe_pow3(vColor, kGamma);
     vec3 irr, bounce;
     dressing_light_with_bounce(vWorldPos, vec3(0.0), 0.0, albedo, pc.torus.x,
                                pc.fog.w, irr, bounce);

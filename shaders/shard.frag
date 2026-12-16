@@ -1,4 +1,5 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
 
 layout(push_constant) uniform Push {
     mat4 viewProj;
@@ -15,10 +16,10 @@ layout(location = 2) in vec3 vColor;
 layout(location = 0) out vec4 outColor;
 
 void main() {
-    const float kCylinderAvg = 0.318; // 1/π
     vec3 irr = dressing_light(vWorldPos, vec3(0.0), 0.0, pc.torus.x);
-    vec3 albedo = pow(vColor, vec3(kGamma));
-    vec3 lit = albedo * (bounce_light(vWorldPos, vec3(0.0), albedo, pc.torus.x, pc.fog.w) + irr * kCylinderAvg);
+    vec3 albedo = safe_pow3(vColor, kGamma);
+    vec3 lit = albedo * (bounce_light(vWorldPos, vec3(0.0), albedo, pc.torus.x, pc.fog.w)
+                         + irr * kCylinderAvg);
     lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y, gl_FragCoord.xy,
                        pc.torus.z, pc.torus.x, pc.fog.w);
     outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y,
