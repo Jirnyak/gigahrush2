@@ -24,9 +24,9 @@ const uint kMaterialCsvRows = 89u;
 //     2026-12-01: вариант «воздух 1.204, потом температура»): газ легче
 //     поднимается тем же законом плотности, частицы верле читают её
 //     отсюда, а не своей константой
-//   1 concrete             smooth   concrete_panel_soviet    CV 0.1040
+//   1 concrete             smooth   concrete_panel_soviet    CV 0.1041
 //     aged Soviet panel concrete; poured smooth, no panel seams
-//   2 soil                 smooth   brown_mud_02             CV 0.3705
+//   2 soil                 smooth   brown_mud_02             CV 0.3743
 //     organic earth / soil mottle
 //   3 water                generic  authored                 CV 0.0000
 //     вода — настоящая материя автомата (S16); референс текучести: flow
@@ -35,12 +35,12 @@ const uint kMaterialCsvRows = 89u;
 //     0.5 = самовыравнивание лужи: латеральный случайный шаг p*a^2*f/4 =
 //     0.5*0.0625*31.25/4 = 0.24 м2/с — фронт метра за ~4 с; у жиж
 //     diffusion = flow*0.5
-//   4 slab_tan             smooth   concrete_floor_worn_001  CV 0.0490
+//   4 slab_tan             smooth   concrete_floor_worn_001  CV 0.0525
 //     muted tan concrete slab
 //   5 door                 generic  rusty_metal_sheet        CV 0.1024
 //     полотно и рама двери; 65535 — просто число, защита — щит гермозоны
 //     (stamp_protection)
-//   6 hub_pad              tile     terrazzo_tiles           CV 0.1360
+//   6 hub_pad              tile     terrazzo_tiles           CV 0.1493
 //     метка холла лифта (Хрущи): только вид, системы её не читают; 65535 —
 //     просто число, защита — щит гермозоны
 //   7 plaster              plaster  plaster_peeling_soviet   CV 0.2649
@@ -62,13 +62,13 @@ const uint kMaterialCsvRows = 89u;
 //     chunk plateaus at 33 cm; already broken once; рыхлое: flow 1.0 —
 //     осыпь лавинна на масштабе подтика (владелец 2026-09-01); угол откоса
 //     держит геометрия ската Марголуса а не вероятность
-//  15 pipe_metal           ribbed   green_metal_rust         CV 0.1153
+//  15 pipe_metal           ribbed   green_metal_rust         CV 0.1083
 //     AUTHORED: baked wall-pipe runs (antourage) — painted steel conduit,
 //     dents and joint rings
 //  16 neon_tube            smooth   authored                 CV 0.0400
 //     неоновая трубка — светоматериал: лепи вывески/лампы вокселями, бейк
 //     кластеризует в эмиттеры (ddalight.md)
-//  17 glass                smooth   glass_wired_grimy        CV 0.1832
+//  17 glass                smooth   glass_wired_grimy        CV 0.1831
 //     стекло — первый потребитель колонки прозрачности: свет проходит
 //     (light_transparent), материя стоит; решение владельца 2026-08-24
 //     (neon-topology.md)
@@ -78,18 +78,18 @@ const uint kMaterialCsvRows = 89u;
 //     тяжёлый газ ползёт вдвое медленней воздуха-референса; твёрдость 0 —
 //     рассеивается любым касанием карва; свету не преграда; emissive_e3
 //     105 даёт мягкую читаемую дымку в темноте без лишних ламп light_grid
-//  19 asphalt              smooth   asphalt_02               CV 0.1979
+//  19 asphalt              smooth   asphalt_02               CV 0.1997
 //     AUTHORED: дорожное полотно хрущей — тёмный асфальт с широкими
 //     латками; твёрдость 224 между slab_tan 192 и concrete 256: битум
 //     мягче чистого бетона, полотно уплотнено катком; плотность
 //     асфальтобетона ~2300
-//  20 door_steel           smooth   blue_metal_plate         CV 0.2264
+//  20 door_steel           smooth   blue_metal_plate         CV 0.1997
 //     НОВАЯ ДВЕРЬ 2026-08-28: стальное полотно квартирной двери —
 //     настоящая материя мира (дверь = зарастание проёма субвокселями);
 //     твёрдость 384 между бетоном 256 и unbreakable: полотно ломается
 //     упорным карвом, но дольше стены; плотность стали листовой с рёбрами
 //     ~2900
-//  21 door_hermetic        smooth   door_hermetic_bunker     CV 0.2253
+//  21 door_hermetic        smooth   door_hermetic_bunker     CV 0.2260
 //     гермополотно; 65535 — просто число: гермодверь бережёт щит гермозоны
 //     над проёмом (stamp_protection); модуль сам решает, какой комнате
 //     гермо
@@ -138,19 +138,19 @@ const uint kMaterialCsvRows = 89u;
 //     взрывчатка (тротил) — твёрдое наполнение зарядов (ВСЁ — МАТЕРИЯ,
 //     blast_g_per_kg = 1000: тротиловый эквивалент тротила — единица по
 //     определению)
-//  29 wood                 plank    wood_table_worn          CV 0.2006
+//  29 wood                 plank    wood_table_worn          CV 0.2091
 //     мебельная доска и брус (сосна): твёрдость ниже паркета-дуба 48 —
 //     сосна мягче дуба; плотность сосны 500–550 кг/м³
 //  30 fabric               smooth   cloth_vatnik_quilted     CV 0.2124
 //     обивка и ватный матрас: режется втрое легче гипса 32; плотность
 //     ватного матраса ~300 кг/м³
-//  31 ceramic              smooth   porcelain_soviet_cracked CV 0.0299
+//  31 ceramic              smooth   porcelain_soviet_cracked CV 0.0300
 //     санфаянс (унитаз, раковина): хрупче стекла 96; плотность фаянса
 //     2300–2400 кг/м³
 //  32 plastic              smooth   plastic_bakelite_soviet  CV 0.1800
 //     корпус прибора (карболит, полиэтилен): режется как гипс 32;
 //     плотность 1050–1200 кг/м³
-//  33 tin                  smooth   metal_plate_02           CV 0.1753
+//  33 tin                  smooth   metal_plate_02           CV 0.1863
 //     листовая сталь (бочка, щиток, плита, корпус фонаря): между ставнем
 //     128 и стальной трубой 180; плотность стали 7850 кг/м³
 //  34 methane              generic  authored                 CV 0.0000
@@ -182,7 +182,7 @@ const uint kMaterialCsvRows = 89u;
 //     и держат удар плотнее ватной обивки 12; плотность мягких тканей
 //     1040–1060 кг/м³; альбедо и пятнистость — прежний вид сгустка (цвет
 //     строки пропа, поверхность почвы)
-//  38 rubber               smooth   rubberized_track         CV 0.0494
+//  38 rubber               smooth   rubberized_track         CV 0.0522
 //     резина шланговая кабельная (оболочка кабеля, шланг): режется как
 //     резиновая плитка lino 40; плотность 1250 кг/м³ — марка ШБМ-40
 //     (разброс марок 1190–1620); альбедо — прежний литерал провода
@@ -198,25 +198,25 @@ const uint kMaterialCsvRows = 89u;
 //     красный глиняный кирпич советской кладки на цементном растворе:
 //     твёрдость 224 чуть ниже литого бетона 256; плотность кладки 1800
 //     кг/м³; скорость продольной волны 3600 м/с, η=0.06
-//  41 terrazzo             tile     terrazzo_tiles           CV 0.1360
+//  41 terrazzo             tile     terrazzo_tiles           CV 0.1493
 //     советская мозаичная плитка терраццо (лестничные площадки и
 //     вестибюли): плотный цемент с каменной крошкой 2350 кг/м³, твёрдость
 //     240, шлифованная шершавость 0.38
-//  42 dirty_concrete       smooth   dirty_concrete           CV 0.2167
+//  42 dirty_concrete       smooth   dirty_concrete           CV 0.2259
 //     сырой выветренный подвальный бетон с подтёками и высолами: ослаблен
 //     относительно сухой панели 256 (твёрдость 208), плотность 2300 кг/м³
 //  43 ceramic_tile         tile     tile_turquoise_soviet    CV 0.1678
 //     советская бирюзовая глазурованная кафельная плитка (кухни, санузлы,
 //     медкабинеты): твёрдость 88 близка к санфаянсу 80 и стеклу 96;
 //     плотность плитки с раствором 2200 кг/м³
-//  44 burlap               smooth   hessian_230              CV 0.2467
+//  44 burlap               smooth   hessian_230              CV 0.2421
 //     грубая джутовая мешковина и рогожа (мешки с песком, транспортные
 //     мешки): твёрдость 14 чуть плотнее мягкой ватной обивки fabric 12;
 //     плотность 450 кг/м³
-//  45 painted_concrete     smooth   painted_concrete_02      CV 0.0657
+//  45 painted_concrete     smooth   painted_concrete_02      CV 0.0677
 //     крашеный бетон подъездов и технических панелей (эмаль/масляная
 //     краска по ж/б плите): основа — тот же бетон 256 и 2400 кг/м³
-//  46 painted_wood         plank    wood_peeling_paint_weathered CV 0.4860
+//  46 painted_wood         plank    wood_peeling_paint_weathered CV 0.4280
 //     крашеная облупленная древесина (деревянные дверные полотна, оконные
 //     рамы, обшивка): сосна/ель с выветренной краской — твёрдость 40 как
 //     wood, плотность 600 кг/м³
@@ -226,7 +226,7 @@ const uint kMaterialCsvRows = 89u;
 //  48 asbestos_slate       ribbed   asbestos_sheet_02        CV 0.1054
 //     советский волнистый асбестоцементный шифер (кровли, перегородки
 //     техшахт и котельных): хрупче бетона, плотность 1900 кг/м³
-//  49 white_ceramic_tile   tile     long_white_tiles         CV 0.2060
+//  49 white_ceramic_tile   tile     long_white_tiles         CV 0.2061
 //     советская белая вытянутая глазурованная кафельная плитка со следами
 //     грязи (медкабинеты, переходы, санузлы): твёрдость 88 как
 //     ceramic_tile, плотность 2200 кг/м³
@@ -234,17 +234,17 @@ const uint kMaterialCsvRows = 89u;
 //     выцветшие отсыревшие советские бумажные обои по штукатурке (жилые
 //     комнаты хрущёвок): мягче чистой штукатурки plaster 32, плотность 850
 //     кг/м³
-//  51 rubble_concrete      smooth   concrete_panel_soviet    CV 0.1040
+//  51 rubble_concrete      smooth   concrete_panel_soviet    CV 0.1041
 //     рыхлый двойник строки concrete: отрыв (transitions.csv, when=detach)
 //     меняет строку куска, автомат роняет; вид исходника, альбедо ×0.85
 //     (читаемость обвала), плотность ×0.75 (насыпная), твёрдость /8 (не
 //     меньше 8), осыпь лавинна (flow 1), изгиба нет (loss 1000), света нет
-//  52 rubble_soil          smooth   brown_mud_02             CV 0.3705
+//  52 rubble_soil          smooth   brown_mud_02             CV 0.3743
 //     рыхлый двойник строки soil: отрыв (transitions.csv, when=detach)
 //     меняет строку куска, автомат роняет; вид исходника, альбедо ×0.85
 //     (читаемость обвала), плотность ×0.75 (насыпная), твёрдость /8 (не
 //     меньше 8), осыпь лавинна (flow 1), изгиба нет (loss 1000), света нет
-//  53 rubble_slab_tan      smooth   concrete_floor_worn_001  CV 0.0490
+//  53 rubble_slab_tan      smooth   concrete_floor_worn_001  CV 0.0525
 //     рыхлый двойник строки slab_tan: отрыв (transitions.csv, when=detach)
 //     меняет строку куска, автомат роняет; вид исходника, альбедо ×0.85
 //     (читаемость обвала), плотность ×0.75 (насыпная), твёрдость /8 (не
@@ -254,7 +254,7 @@ const uint kMaterialCsvRows = 89u;
 //     меняет строку куска, автомат роняет; вид исходника, альбедо ×0.85
 //     (читаемость обвала), плотность ×0.75 (насыпная), твёрдость /8 (не
 //     меньше 8), осыпь лавинна (flow 1), изгиба нет (loss 1000), света нет
-//  55 rubble_hub_pad       tile     terrazzo_tiles           CV 0.1360
+//  55 rubble_hub_pad       tile     terrazzo_tiles           CV 0.1493
 //     рыхлый двойник строки hub_pad: отрыв (transitions.csv, when=detach)
 //     меняет строку куска, автомат роняет; вид исходника, альбедо ×0.85
 //     (читаемость обвала), плотность ×0.75 (насыпная), твёрдость /8 (не
@@ -296,7 +296,7 @@ const uint kMaterialCsvRows = 89u;
 //     меняет строку куска, автомат роняет; вид исходника, альбедо ×0.85
 //     (читаемость обвала), плотность ×0.75 (насыпная), твёрдость /8 (не
 //     меньше 8), осыпь лавинна (flow 1), изгиба нет (loss 1000), света нет
-//  63 rubble_pipe_metal    ribbed   green_metal_rust         CV 0.1153
+//  63 rubble_pipe_metal    ribbed   green_metal_rust         CV 0.1083
 //     рыхлый двойник строки pipe_metal: отрыв (transitions.csv,
 //     when=detach) меняет строку куска, автомат роняет; вид исходника,
 //     альбедо ×0.85 (читаемость обвала), плотность ×0.75 (насыпная),
@@ -308,23 +308,23 @@ const uint kMaterialCsvRows = 89u;
 //     альбедо ×0.85 (читаемость обвала), плотность ×0.75 (насыпная),
 //     твёрдость /8 (не меньше 8), осыпь лавинна (flow 1), изгиба нет (loss
 //     1000), света нет
-//  65 rubble_glass         smooth   glass_wired_grimy        CV 0.1832
+//  65 rubble_glass         smooth   glass_wired_grimy        CV 0.1831
 //     рыхлый двойник строки glass: отрыв (transitions.csv, when=detach)
 //     меняет строку куска, автомат роняет; вид исходника, альбедо ×0.85
 //     (читаемость обвала), плотность ×0.75 (насыпная), твёрдость /8 (не
 //     меньше 8), осыпь лавинна (flow 1), изгиба нет (loss 1000), света нет
-//  66 rubble_asphalt       smooth   asphalt_02               CV 0.1979
+//  66 rubble_asphalt       smooth   asphalt_02               CV 0.1997
 //     рыхлый двойник строки asphalt: отрыв (transitions.csv, when=detach)
 //     меняет строку куска, автомат роняет; вид исходника, альбедо ×0.85
 //     (читаемость обвала), плотность ×0.75 (насыпная), твёрдость /8 (не
 //     меньше 8), осыпь лавинна (flow 1), изгиба нет (loss 1000), света нет
-//  67 rubble_door_steel    smooth   blue_metal_plate         CV 0.2264
+//  67 rubble_door_steel    smooth   blue_metal_plate         CV 0.1997
 //     рыхлый двойник строки door_steel: отрыв (transitions.csv,
 //     when=detach) меняет строку куска, автомат роняет; вид исходника,
 //     альбедо ×0.85 (читаемость обвала), плотность ×0.75 (насыпная),
 //     твёрдость /8 (не меньше 8), осыпь лавинна (flow 1), изгиба нет (loss
 //     1000), света нет
-//  68 rubble_door_hermetic smooth   door_hermetic_bunker     CV 0.2253
+//  68 rubble_door_hermetic smooth   door_hermetic_bunker     CV 0.2260
 //     рыхлый двойник строки door_hermetic: отрыв (transitions.csv,
 //     when=detach) меняет строку куска, автомат роняет; вид исходника,
 //     альбедо ×0.85 (читаемость обвала), плотность ×0.75 (насыпная),
@@ -335,7 +335,7 @@ const uint kMaterialCsvRows = 89u;
 //     меняет строку куска, автомат роняет; вид исходника, альбедо ×0.85
 //     (читаемость обвала), плотность ×0.75 (насыпная), твёрдость /8 (не
 //     меньше 8), осыпь лавинна (flow 1), изгиба нет (loss 1000), света нет
-//  70 rubble_wood          plank    wood_table_worn          CV 0.2006
+//  70 rubble_wood          plank    wood_table_worn          CV 0.2091
 //     рыхлый двойник строки wood: отрыв (transitions.csv, when=detach)
 //     меняет строку куска, автомат роняет; вид исходника, альбедо ×0.85
 //     (читаемость обвала), плотность ×0.75 (насыпная), твёрдость /8 (не
@@ -345,7 +345,7 @@ const uint kMaterialCsvRows = 89u;
 //     меняет строку куска, автомат роняет; вид исходника, альбедо ×0.85
 //     (читаемость обвала), плотность ×0.75 (насыпная), твёрдость /8 (не
 //     меньше 8), осыпь лавинна (flow 1), изгиба нет (loss 1000), света нет
-//  72 rubble_ceramic       smooth   porcelain_soviet_cracked CV 0.0299
+//  72 rubble_ceramic       smooth   porcelain_soviet_cracked CV 0.0300
 //     рыхлый двойник строки ceramic: отрыв (transitions.csv, when=detach)
 //     меняет строку куска, автомат роняет; вид исходника, альбедо ×0.85
 //     (читаемость обвала), плотность ×0.75 (насыпная), твёрдость /8 (не
@@ -355,7 +355,7 @@ const uint kMaterialCsvRows = 89u;
 //     меняет строку куска, автомат роняет; вид исходника, альбедо ×0.85
 //     (читаемость обвала), плотность ×0.75 (насыпная), твёрдость /8 (не
 //     меньше 8), осыпь лавинна (flow 1), изгиба нет (loss 1000), света нет
-//  74 rubble_tin           smooth   metal_plate_02           CV 0.1753
+//  74 rubble_tin           smooth   metal_plate_02           CV 0.1863
 //     рыхлый двойник строки tin: отрыв (transitions.csv, when=detach)
 //     меняет строку куска, автомат роняет; вид исходника, альбедо ×0.85
 //     (читаемость обвала), плотность ×0.75 (насыпная), твёрдость /8 (не
@@ -365,7 +365,7 @@ const uint kMaterialCsvRows = 89u;
 //     меняет строку куска, автомат роняет; вид исходника, альбедо ×0.85
 //     (читаемость обвала), плотность ×0.75 (насыпная), твёрдость /8 (не
 //     меньше 8), осыпь лавинна (flow 1), изгиба нет (loss 1000), света нет
-//  76 rubble_rubber        smooth   rubberized_track         CV 0.0494
+//  76 rubble_rubber        smooth   rubberized_track         CV 0.0522
 //     рыхлый двойник строки rubber: отрыв (transitions.csv, when=detach)
 //     меняет строку куска, автомат роняет; вид исходника, альбедо ×0.85
 //     (читаемость обвала), плотность ×0.75 (насыпная), твёрдость /8 (не
@@ -380,12 +380,12 @@ const uint kMaterialCsvRows = 89u;
 //     меняет строку куска, автомат роняет; вид исходника, альбедо ×0.85
 //     (читаемость обвала), плотность ×0.75 (насыпная), твёрдость /8 (не
 //     меньше 8), осыпь лавинна (flow 1), изгиба нет (loss 1000), света нет
-//  79 rubble_terrazzo      tile     terrazzo_tiles           CV 0.1360
+//  79 rubble_terrazzo      tile     terrazzo_tiles           CV 0.1493
 //     рыхлый двойник строки terrazzo: отрыв (transitions.csv, when=detach)
 //     меняет строку куска, автомат роняет; вид исходника, альбедо ×0.85
 //     (читаемость обвала), плотность ×0.75 (насыпная), твёрдость /8 (не
 //     меньше 8), осыпь лавинна (flow 1), изгиба нет (loss 1000), света нет
-//  80 rubble_dirty_concrete smooth   dirty_concrete           CV 0.2167
+//  80 rubble_dirty_concrete smooth   dirty_concrete           CV 0.2259
 //     рыхлый двойник строки dirty_concrete: отрыв (transitions.csv,
 //     when=detach) меняет строку куска, автомат роняет; вид исходника,
 //     альбедо ×0.85 (читаемость обвала), плотность ×0.75 (насыпная),
@@ -397,18 +397,18 @@ const uint kMaterialCsvRows = 89u;
 //     альбедо ×0.85 (читаемость обвала), плотность ×0.75 (насыпная),
 //     твёрдость /8 (не меньше 8), осыпь лавинна (flow 1), изгиба нет (loss
 //     1000), света нет
-//  82 rubble_burlap        smooth   hessian_230              CV 0.2467
+//  82 rubble_burlap        smooth   hessian_230              CV 0.2421
 //     рыхлый двойник строки burlap: отрыв (transitions.csv, when=detach)
 //     меняет строку куска, автомат роняет; вид исходника, альбедо ×0.85
 //     (читаемость обвала), плотность ×0.75 (насыпная), твёрдость /8 (не
 //     меньше 8), осыпь лавинна (flow 1), изгиба нет (loss 1000), света нет
-//  83 rubble_painted_concrete smooth   painted_concrete_02      CV 0.0657
+//  83 rubble_painted_concrete smooth   painted_concrete_02      CV 0.0677
 //     рыхлый двойник строки painted_concrete: отрыв (transitions.csv,
 //     when=detach) меняет строку куска, автомат роняет; вид исходника,
 //     альбедо ×0.85 (читаемость обвала), плотность ×0.75 (насыпная),
 //     твёрдость /8 (не меньше 8), осыпь лавинна (flow 1), изгиба нет (loss
 //     1000), света нет
-//  84 rubble_painted_wood  plank    wood_peeling_paint_weathered CV 0.4860
+//  84 rubble_painted_wood  plank    wood_peeling_paint_weathered CV 0.4280
 //     рыхлый двойник строки painted_wood: отрыв (transitions.csv,
 //     when=detach) меняет строку куска, автомат роняет; вид исходника,
 //     альбедо ×0.85 (читаемость обвала), плотность ×0.75 (насыпная),
@@ -426,7 +426,7 @@ const uint kMaterialCsvRows = 89u;
 //     альбедо ×0.85 (читаемость обвала), плотность ×0.75 (насыпная),
 //     твёрдость /8 (не меньше 8), осыпь лавинна (flow 1), изгиба нет (loss
 //     1000), света нет
-//  87 rubble_white_ceramic_tile tile     long_white_tiles         CV 0.2060
+//  87 rubble_white_ceramic_tile tile     long_white_tiles         CV 0.2061
 //     рыхлый двойник строки white_ceramic_tile: отрыв (transitions.csv,
 //     when=detach) меняет строку куска, автомат роняет; вид исходника,
 //     альбедо ×0.85 (читаемость обвала), плотность ×0.75 (насыпная),
@@ -743,36 +743,36 @@ const vec3 kTexMeanLin[37] = vec3[37](
     vec3(0.0144, 0.0151, 0.0184),  //  3 rubber_tiles
     vec3(0.0986, 0.0236, 0.0097),  //  4 rusty_corrugated_iron
     vec3(0.238, 0.0968, 0.0076) ,  //  5 rusty_metal_03
-    vec3(0.2987, 0.2913, 0.2429),  //  6 concrete_panel_soviet
+    vec3(0.2954, 0.2925, 0.2392),  //  6 concrete_panel_soviet
     vec3(0.3194, 0.3493, 0.2789),  //  7 plaster_peeling_soviet
     vec3(0.2534, 0.386, 0.3501) ,  //  8 tile_turquoise_soviet
     vec3(0.2006, 0.0871, 0.0335),  //  9 floorboards_ochre_soviet
     vec3(0.2916, 0.153, 0.1074) ,  // 10 brick_soviet_red
-    vec3(0.394, 0.4178, 0.3499) ,  // 11 glass_wired_grimy
-    vec3(0.1424, 0.1445, 0.1101),  // 12 door_hermetic_bunker
+    vec3(0.3914, 0.4190, 0.3478),  // 11 glass_wired_grimy
+    vec3(0.1445, 0.1437, 0.1120),  // 12 door_hermetic_bunker
     vec3(0.0476, 0.0521, 0.0676),  // 13 cloth_vatnik_quilted
     vec3(0.2807, 0.081, 0.0712) ,  // 14 flesh_samosbor_meat
     vec3(0.7018, 0.4493, 0.343) ,  // 15 human_skin_pale
-    vec3(0.1047, 0.1031, 0.0911),  // 16 asphalt_02
-    vec3(0.0771, 0.0606, 0.04)  ,  // 17 brown_mud_02
-    vec3(0.0928, 0.0946, 0.0889),  // 18 concrete_floor_worn_001
-    vec3(0.0874, 0.029, 0.0076) ,  // 19 wood_table_worn
-    vec3(0.0498, 0.0739, 0.0342),  // 20 green_metal_rust
-    vec3(0.0232, 0.0493, 0.0735),  // 21 blue_metal_plate
-    vec3(0.0716, 0.0581, 0.0429),  // 22 wood_peeling_paint_weathered
-    vec3(0.0925, 0.0864, 0.0733),  // 23 painted_concrete_02
-    vec3(0.0897, 0.0666, 0.0482),  // 24 metal_plate_02
-    vec3(0.174, 0.0466, 0.0362) ,  // 25 rubberized_track
-    vec3(0.2692, 0.1913, 0.1021),  // 26 hessian_230
-    vec3(0.2511, 0.1531, 0.0957),  // 27 terrazzo_tiles
-    vec3(0.2519, 0.2304, 0.1904),  // 28 dirty_concrete
-    vec3(0.8213, 0.761, 0.622)  ,  // 29 porcelain_soviet_cracked
+    vec3(0.0911, 0.1031, 0.1047),  // 16 asphalt_02
+    vec3(0.0401, 0.0606, 0.0772),  // 17 brown_mud_02
+    vec3(0.0912, 0.0941, 0.0931),  // 18 concrete_floor_worn_001
+    vec3(0.0077, 0.0290, 0.0875),  // 19 wood_table_worn
+    vec3(0.0342, 0.0739, 0.0498),  // 20 green_metal_rust
+    vec3(0.0736, 0.0493, 0.0233),  // 21 blue_metal_plate
+    vec3(0.0429, 0.0581, 0.0716),  // 22 wood_peeling_paint_weathered
+    vec3(0.0715, 0.0874, 0.0891),  // 23 painted_concrete_02
+    vec3(0.0482, 0.0667, 0.0897),  // 24 metal_plate_02
+    vec3(0.0362, 0.0466, 0.1741),  // 25 rubberized_track
+    vec3(0.1022, 0.1913, 0.2693),  // 26 hessian_230
+    vec3(0.0958, 0.1531, 0.2511),  // 27 terrazzo_tiles
+    vec3(0.1904, 0.2305, 0.2520),  // 28 dirty_concrete
+    vec3(0.8257, 0.7595, 0.6279),  // 29 porcelain_soviet_cracked
     vec3(0.081, 0.0514, 0.037)  ,  // 30 plastic_bakelite_soviet
     vec3(0.1854, 0.1568, 0.0924),  // 31 rusty_metal_sheet
     vec3(0.4386, 0.2342, 0.0854),  // 32 old_linoleum_flooring_01
-    vec3(0.2262, 0.1787, 0.0651),  // 33 tnt_wax_paper_block
+    vec3(0.2287, 0.1778, 0.0666),  // 33 tnt_wax_paper_block
     vec3(0.1734, 0.1478, 0.1277),  // 34 asbestos_sheet_02
-    vec3(0.6183, 0.5754, 0.4808),  // 35 long_white_tiles
+    vec3(0.6203, 0.5756, 0.4814),  // 35 long_white_tiles
     vec3(0.1846, 0.1471, 0.1122)   // 36 decrepit_wallpaper
 );
 
@@ -914,12 +914,12 @@ const uint kMatFamily[89] = uint[89](
 // w = bump_scale (normal perturbation scale).
 const vec4 kMatSurface[89] = vec4[89](
     vec4(0.00000,   0.00, 0.00000, 0.00000),  //  0 air
-    vec4(0.10374,   1.00, 0.03000, 0.04000),  //  1 concrete
-    vec4(0.35864,   0.80, 0.12000, 0.10000),  //  2 soil
+    vec4(0.10378,   1.00, 0.03000, 0.04000),  //  1 concrete
+    vec4(0.36210,   0.80, 0.12000, 0.10000),  //  2 soil
     vec4(0.00000,   0.00, 0.00000, 0.00000),  //  3 water
-    vec4(0.04901,   1.00, 0.04000, 0.08000),  //  4 slab_tan
+    vec4(0.05242,   1.00, 0.04000, 0.08000),  //  4 slab_tan
     vec4(0.10212,   0.00, 0.00000, 0.00000),  //  5 door
-    vec4(0.13543,   4.00, 0.05000, 0.06000),  //  6 hub_pad
+    vec4(0.14851,   4.00, 0.05000, 0.06000),  //  6 hub_pad
     vec4(0.26042,   0.70, 0.08000, 0.12000),  //  7 plaster
     vec4(0.16559,  20.00, 0.07000, 0.18000),  //  8 parquet
     vec4(0.15105,  28.00, 0.05000, 0.40000),  //  9 shop_shutter
@@ -928,13 +928,13 @@ const vec4 kMatSurface[89] = vec4[89](
     vec4(0.19217,   8.00, 0.09000, 0.30000),  // 12 tread
     vec4(0.42165,   1.30, 0.18000, 0.25000),  // 13 rust
     vec4(0.42390,   6.00, 0.15000, 0.35000),  // 14 rubble
-    vec4(0.11493,  10.00, 0.06000, 0.30000),  // 15 pipe_metal
+    vec4(0.10797,  10.00, 0.06000, 0.30000),  // 15 pipe_metal
     vec4(0.03998,   0.00, 0.00000, 0.00000),  // 16 neon_tube
-    vec4(0.18165,   1.00, 0.02000, 0.02000),  // 17 glass
+    vec4(0.18158,   1.00, 0.02000, 0.02000),  // 17 glass
     vec4(0.00000,   0.00, 0.00000, 0.00000),  // 18 toxic_gas
-    vec4(0.19601,   1.10, 0.03000, 0.06000),  // 19 asphalt
-    vec4(0.22356,   1.00, 0.02000, 0.05000),  // 20 door_steel
-    vec4(0.22255,   1.00, 0.02000, 0.04000),  // 21 door_hermetic
+    vec4(0.19773,   1.10, 0.03000, 0.06000),  // 19 asphalt
+    vec4(0.19771,   1.00, 0.02000, 0.05000),  // 20 door_steel
+    vec4(0.22321,   1.00, 0.02000, 0.04000),  // 21 door_hermetic
     vec4(0.00000,   0.00, 0.00000, 0.00000),  // 22 urine
     vec4(0.00000,   0.00, 0.00000, 0.00000),  // 23 acid
     vec4(0.00000,   0.00, 0.00000, 0.00000),  // 24 smoke
@@ -942,33 +942,33 @@ const vec4 kMatSurface[89] = vec4[89](
     vec4(0.00000,   0.00, 0.00000, 0.00000),  // 26 fire
     vec4(0.00000,   0.00, 0.00000, 0.00000),  // 27 fuel
     vec4(0.13231,   1.00, 0.04000, 0.04000),  // 28 tnt
-    vec4(0.19867,  12.00, 0.07000, 0.16000),  // 29 wood
+    vec4(0.20686,  12.00, 0.07000, 0.16000),  // 29 wood
     vec4(0.21005,   1.00, 0.05000, 0.05000),  // 30 fabric
-    vec4(0.02984,   1.00, 0.02000, 0.02000),  // 31 ceramic
+    vec4(0.02996,   1.00, 0.02000, 0.02000),  // 31 ceramic
     vec4(0.17861,   1.00, 0.03000, 0.04000),  // 32 plastic
-    vec4(0.17393,   1.00, 0.04000, 0.08000),  // 33 tin
+    vec4(0.18467,   1.00, 0.04000, 0.08000),  // 33 tin
     vec4(0.00000,   0.00, 0.00000, 0.00000),  // 34 methane
     vec4(0.00000,   0.00, 0.00000, 0.00000),  // 35 alcohol
     vec4(0.00000,   0.00, 0.00000, 0.00000),  // 36 napalm
     vec4(0.53261,   0.80, 0.12000, 0.10000),  // 37 flesh
-    vec4(0.04933,   1.00, 0.03000, 0.04000),  // 38 rubber
+    vec4(0.05221,   1.00, 0.03000, 0.04000),  // 38 rubber
     vec4(0.05367,   1.00, 0.04000, 0.06000),  // 39 skin
     vec4(0.31309,   8.00, 0.06000, 0.18000),  // 40 brick
-    vec4(0.13543,   4.00, 0.05000, 0.08000),  // 41 terrazzo
-    vec4(0.21425,   1.00, 0.05000, 0.08000),  // 42 dirty_concrete
+    vec4(0.14851,   4.00, 0.05000, 0.08000),  // 41 terrazzo
+    vec4(0.22312,   1.00, 0.05000, 0.08000),  // 42 dirty_concrete
     vec4(0.16662,   8.00, 0.03000, 0.10000),  // 43 ceramic_tile
-    vec4(0.24311,   2.00, 0.06000, 0.14000),  // 44 burlap
-    vec4(0.06563,   1.00, 0.03000, 0.05000),  // 45 painted_concrete
-    vec4(0.46050,  12.00, 0.07000, 0.18000),  // 46 painted_wood
+    vec4(0.23871,   2.00, 0.06000, 0.14000),  // 44 burlap
+    vec4(0.06766,   1.00, 0.03000, 0.05000),  // 45 painted_concrete
+    vec4(0.41012,  12.00, 0.07000, 0.18000),  // 46 painted_wood
     vec4(0.07232,   4.00, 0.04000, 0.20000),  // 47 rubber_floor
     vec4(0.10512,  10.00, 0.05000, 0.30000),  // 48 asbestos_slate
-    vec4(0.20386,   8.00, 0.04000, 0.10000),  // 49 white_ceramic_tile
+    vec4(0.20398,   8.00, 0.04000, 0.10000),  // 49 white_ceramic_tile
     vec4(0.11304,   1.00, 0.06000, 0.08000),  // 50 wallpaper
-    vec4(0.10374,   1.00, 0.03000, 0.04000),  // 51 rubble_concrete
-    vec4(0.35864,   0.80, 0.12000, 0.10000),  // 52 rubble_soil
-    vec4(0.04901,   1.00, 0.04000, 0.08000),  // 53 rubble_slab_tan
+    vec4(0.10378,   1.00, 0.03000, 0.04000),  // 51 rubble_concrete
+    vec4(0.36210,   0.80, 0.12000, 0.10000),  // 52 rubble_soil
+    vec4(0.05242,   1.00, 0.04000, 0.08000),  // 53 rubble_slab_tan
     vec4(0.10212,   0.00, 0.00000, 0.00000),  // 54 rubble_door
-    vec4(0.13543,   4.00, 0.05000, 0.06000),  // 55 rubble_hub_pad
+    vec4(0.14851,   4.00, 0.05000, 0.06000),  // 55 rubble_hub_pad
     vec4(0.26042,   0.70, 0.08000, 0.12000),  // 56 rubble_plaster
     vec4(0.16559,  20.00, 0.07000, 0.18000),  // 57 rubble_parquet
     vec4(0.15105,  28.00, 0.05000, 0.40000),  // 58 rubble_shop_shutter
@@ -976,31 +976,31 @@ const vec4 kMatSurface[89] = vec4[89](
     vec4(0.22041,  13.00, 0.08000, 0.35000),  // 60 rubble_factory_wall
     vec4(0.19217,   8.00, 0.09000, 0.30000),  // 61 rubble_tread
     vec4(0.42165,   1.30, 0.18000, 0.25000),  // 62 rubble_rust
-    vec4(0.11493,  10.00, 0.06000, 0.30000),  // 63 rubble_pipe_metal
+    vec4(0.10797,  10.00, 0.06000, 0.30000),  // 63 rubble_pipe_metal
     vec4(0.03998,   0.00, 0.00000, 0.00000),  // 64 rubble_neon_tube
-    vec4(0.18165,   1.00, 0.02000, 0.02000),  // 65 rubble_glass
-    vec4(0.19601,   1.10, 0.03000, 0.06000),  // 66 rubble_asphalt
-    vec4(0.22356,   1.00, 0.02000, 0.05000),  // 67 rubble_door_steel
-    vec4(0.22255,   1.00, 0.02000, 0.04000),  // 68 rubble_door_hermetic
+    vec4(0.18158,   1.00, 0.02000, 0.02000),  // 65 rubble_glass
+    vec4(0.19773,   1.10, 0.03000, 0.06000),  // 66 rubble_asphalt
+    vec4(0.19771,   1.00, 0.02000, 0.05000),  // 67 rubble_door_steel
+    vec4(0.22321,   1.00, 0.02000, 0.04000),  // 68 rubble_door_hermetic
     vec4(0.13231,   1.00, 0.04000, 0.04000),  // 69 rubble_tnt
-    vec4(0.19867,  12.00, 0.07000, 0.16000),  // 70 rubble_wood
+    vec4(0.20686,  12.00, 0.07000, 0.16000),  // 70 rubble_wood
     vec4(0.21005,   1.00, 0.05000, 0.05000),  // 71 rubble_fabric
-    vec4(0.02984,   1.00, 0.02000, 0.02000),  // 72 rubble_ceramic
+    vec4(0.02996,   1.00, 0.02000, 0.02000),  // 72 rubble_ceramic
     vec4(0.17861,   1.00, 0.03000, 0.04000),  // 73 rubble_plastic
-    vec4(0.17393,   1.00, 0.04000, 0.08000),  // 74 rubble_tin
+    vec4(0.18467,   1.00, 0.04000, 0.08000),  // 74 rubble_tin
     vec4(0.53261,   0.80, 0.12000, 0.10000),  // 75 rubble_flesh
-    vec4(0.04933,   1.00, 0.03000, 0.04000),  // 76 rubble_rubber
+    vec4(0.05221,   1.00, 0.03000, 0.04000),  // 76 rubble_rubber
     vec4(0.05367,   1.00, 0.04000, 0.06000),  // 77 rubble_skin
     vec4(0.31309,   8.00, 0.06000, 0.18000),  // 78 rubble_brick
-    vec4(0.13543,   4.00, 0.05000, 0.08000),  // 79 rubble_terrazzo
-    vec4(0.21425,   1.00, 0.05000, 0.08000),  // 80 rubble_dirty_concrete
+    vec4(0.14851,   4.00, 0.05000, 0.08000),  // 79 rubble_terrazzo
+    vec4(0.22312,   1.00, 0.05000, 0.08000),  // 80 rubble_dirty_concrete
     vec4(0.16662,   8.00, 0.03000, 0.10000),  // 81 rubble_ceramic_tile
-    vec4(0.24311,   2.00, 0.06000, 0.14000),  // 82 rubble_burlap
-    vec4(0.06563,   1.00, 0.03000, 0.05000),  // 83 rubble_painted_concrete
-    vec4(0.46050,  12.00, 0.07000, 0.18000),  // 84 rubble_painted_wood
+    vec4(0.23871,   2.00, 0.06000, 0.14000),  // 82 rubble_burlap
+    vec4(0.06766,   1.00, 0.03000, 0.05000),  // 83 rubble_painted_concrete
+    vec4(0.41012,  12.00, 0.07000, 0.18000),  // 84 rubble_painted_wood
     vec4(0.07232,   4.00, 0.04000, 0.20000),  // 85 rubble_rubber_floor
     vec4(0.10512,  10.00, 0.05000, 0.30000),  // 86 rubble_asbestos_slate
-    vec4(0.20386,   8.00, 0.04000, 0.10000),  // 87 rubble_white_ceramic_tile
+    vec4(0.20398,   8.00, 0.04000, 0.10000),  // 87 rubble_white_ceramic_tile
     vec4(0.11304,   1.00, 0.06000, 0.08000)   // 88 rubble_wallpaper
 );
 
