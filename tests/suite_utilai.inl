@@ -38,7 +38,7 @@ inline Entity make_body(Registry& reg, NpcPool& pool, int cx, int cy, int cz,
     const NpcId id = pool.spawn();
     pool.faction(id) = static_cast<std::uint16_t>(f);
     pool.hp(id) = 100;
-    pool.max_hp(id) = 100;
+    pool.rpg(id) = RpgStats{};
     const Entity e = embody(reg, pool, id, kLayer);
     reg.get<Transform>(e).pos =
         vec3{(static_cast<float>(cx) + 0.5f) * kCellSize,
@@ -768,11 +768,9 @@ static void test_utilai_all() {
         std::fprintf(stdout,
                      "[utilai] memory footprint: trace %zu B, row %zu B (%d slots) "
                      "-> %.1f KiB resident after 1 write (%u rows); projected %.1f "
-                     "MiB at the 950k active target, %.1f MiB at the full 2^20\n",
+                     "MiB at the full 2^20 macro cap\n",
                      sizeof(MemoryTrace), sizeof(MemoryRow), kMemSlots,
                      static_cast<double>(mem.resident_bytes()) / 1024.0, mem.rows(),
-                     static_cast<double>(kNpcActiveTarget) *
-                         static_cast<double>(sizeof(MemoryRow)) / 1048576.0,
                      static_cast<double>(kNpcPoolSize) *
                          static_cast<double>(sizeof(MemoryRow)) / 1048576.0);
 

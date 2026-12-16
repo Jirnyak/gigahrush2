@@ -75,8 +75,7 @@ std::uint32_t perks_taken(const RpgStats& r);
 std::uint32_t perk_points(const RpgStats& r);
 bool take_perk(RpgStats& r, PerkId p, const PerkMask& allowed);
 PerkId pick_perk(const RpgStats& r, std::uint32_t seed, const PerkMask& allowed);
-void npc_spend_attrs(RpgStats& r, std::uint32_t seed, std::int16_t* hp = nullptr,
-                     std::int16_t* maxHp = nullptr);
+void npc_spend_attrs(RpgStats& r, std::uint32_t seed, std::int16_t* hp = nullptr);
 void npc_spend_perks(RpgStats& r, std::uint32_t seed, const PerkMask& allowed);
 static_assert(std::is_trivially_copyable_v<RpgStats>);
 
@@ -141,12 +140,11 @@ struct XpAward {
 };
 
 XpAward award_xp(RpgStats& r, std::uint32_t amount,
-                 std::int16_t* hp = nullptr, std::int16_t* maxHp = nullptr);
+                 std::int16_t* hp = nullptr);
 XpAward award_granted(RpgStats& r, std::uint32_t granted,
-                      std::int16_t* hp = nullptr, std::int16_t* maxHp = nullptr);
+                      std::int16_t* hp = nullptr);
 
-bool spend_attr_point(RpgStats& r, Attr a,
-                      std::int16_t* hp = nullptr, std::int16_t* maxHp = nullptr);
+bool spend_attr_point(RpgStats& r, Attr a, std::int16_t* hp = nullptr);
 
 void sheet_laws_print(const double attrSum[kAttrCount], double bodies, std::uint64_t tick,
                       int floor);

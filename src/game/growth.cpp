@@ -31,7 +31,7 @@ void growth_step(Registry& reg, NpcPool& pool, const EventBus& bus, const CondVi
             continue;
         if (sheet->attrPoints == 0 && perk_points(*sheet) == 0) continue;
         const std::uint32_t seed = hash2(ref->id, sheet->level);
-        npc_spend_attrs(*sheet, seed, &pool.hp(ref->id), &pool.max_hp(ref->id));
+        npc_spend_attrs(*sheet, seed, &pool.hp(ref->id));
         npc_spend_perks(*sheet, seed, perks_allowed({.view = &view, .self = actor}));
     }
 }

@@ -27,7 +27,7 @@ static void test_deathcause_all() {
     const auto resident = [&](const vec3& at) {
         const NpcId id = pool.spawn();
         pool.hp(id) = 0;
-        pool.max_hp(id) = 100;
+        pool.rpg(id) = RpgStats{};
         const Entity e = reg.create();
         reg.emplace<Transform>(e, Transform{at, 0});
         reg.emplace<NpcRef>(e, NpcRef{id});
@@ -121,7 +121,7 @@ static void test_deathcause_world_actor() {
 
     const NpcId id = pool.spawn();
     pool.hp(id) = 10;
-    pool.max_hp(id) = 100;
+    pool.rpg(id) = RpgStats{};
     const Entity body = reg.create();
     reg.emplace<Transform>(body, Transform{vec3{10, 10, 10}, 0});
     reg.emplace<NpcRef>(body, NpcRef{id});

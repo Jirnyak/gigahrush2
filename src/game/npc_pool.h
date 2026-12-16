@@ -16,12 +16,6 @@ inline constexpr std::uint32_t kNpcPoolBits = 20;
 inline constexpr std::uint32_t kNpcPoolSize = 1u << kNpcPoolBits; // 1,048,576
 inline constexpr std::uint32_t kNpcIdMask = kNpcPoolSize - 1;
 
-inline constexpr std::uint32_t kNpcActiveTarget = 950000;
-static_assert(kNpcActiveTarget < kNpcPoolSize,
-              "the reserve plast must be non-empty: the pool never reclaims a dead "
-              "slot, so every runtime spawn comes from kNpcPoolSize - "
-              "kNpcActiveTarget ([npcs.md])");
-
 using NpcId = std::uint32_t;
 inline constexpr NpcId kInvalidNpc = 0xFFFFFFFFu;
 
@@ -67,20 +61,117 @@ struct Relationship {
 };
 static_assert(sizeof(Relationship) == 8, "Relationship must stay a tight 8-byte edge");
 static_assert(alignof(Relationship) == 4);
+// Масштаб фикспоинта: 65535 = 100% = kNeedMax (demand.h static_assert ниже)
+inline constexpr std::uint32_t kNeedsFixedMax = 65535;
+inline constexpr float kNeedsBarFull = 100.0f;
 
-// В строке пула: тело пересоздаётся из записи; нули — seeded == 0, «не катилось», не голод
+// Детерминированный dither 0..1 из текущего raw бара (splitmix-финализация): округление срезает
+// дробную часть кванта в одну сторону, dither делает ошибку случайной — интеграл сходится к точному.
+inline float needs_dither01(std::uint16_t raw) {
+    std::uint32_t h = static_cast<std::uint32_t>(raw) * 2654435761u;
+    h ^= h >> 16;
+    h *= 0x7feb352du;
+    h ^= h >> 15;
+    return static_cast<float>(h >> 8) * (1.0f / 16777216.0f);
+}
+
+// Целый бар ([npcs.md]): u16-фикспоинт 0..65535, где 65535 = 100%. Плавная арифметика
+// (тики, тесты) идёт через конверсию туда-обратно; квант одной упаковки ≤ 0,0008 полосы.
+struct NeedsBar {
+    std::uint16_t raw = 0;
+
+    NeedsBar() = default;
+    NeedsBar& operator=(float v) { return assign(v, raw); }
+    // Упаковка с ВНЕШНЕЙ солью (тик симуляции): dither-ключ меняется каждый тик, поэтому слив за тик
+    // меньше кванта не застревает в неподвижной точке — интеграл расхода сходится случайно, без смещения
+    NeedsBar& assign(float v, std::uint32_t salt) {
+        const double scaled =
+            static_cast<double>(v) * kNeedsFixedMax / kNeedsBarFull;
+        // floor(scaled + dither) вместо round: dither разваливает систематическую
+        // дробную часть слива (см. needs_dither01), долгий интеграл — точный
+        const double d = needs_dither01(salt);
+        const int q = static_cast<int>(scaled + d >= 0.0
+                                           ? scaled + d
+                                           : scaled + d - 1.0); // floor для отрицательных
+        raw = static_cast<std::uint16_t>(
+            q < 0 ? 0 : (q > static_cast<int>(kNeedsFixedMax) ? kNeedsFixedMax : q));
+        return *this;
+    }
+    NeedsBar& operator+=(float v) { return *this = static_cast<float>(*this) + v; }
+    NeedsBar& operator-=(float v) { return *this = static_cast<float>(*this) - v; }
+    operator float() const {
+        return static_cast<float>(static_cast<double>(raw) * kNeedsBarFull /
+                                  static_cast<double>(kNeedsFixedMax));
+    }
+};
+
+// В строке пула: тело пересоздаётся из записи; нули — seeded == 0, «не катилось», не голод.
+// Нужды — ЦЕЛЫЕ бары: u16-фикспоинт 0..65535 (=100%), вмещает и hpDebt; плавная арифметика — NeedsFloat.
 struct Needs {
-    float food = 0.0f;
-    float water = 0.0f;
-    float sleep = 0.0f;
-    float pee = 0.0f;
-    float poo = 0.0f;
-    float hpDebt = 0.0f;
+    NeedsBar food;
+    NeedsBar water;
+    NeedsBar sleep;
+    NeedsBar pee;
+    NeedsBar poo;
+    NeedsBar hpDebt;
     std::uint8_t seeded = 0;
     std::uint8_t pad_[3] = {};
 };
-static_assert(sizeof(Needs) == 28, "Needs must stay a tight 28-byte row");
-static_assert(alignof(Needs) == 4);
+static_assert(sizeof(Needs) == 16, "Needs must stay a tight 16-byte row");
+static_assert(alignof(Needs) == 2);
+
+// DEMAND-чанки ([npcs.md]): ТОЛЬКО холодные колонки — отрезки id-строк по 4096, выделение по
+// первому касанию, никогда не реаллокуются и не освобождаются (кроме init()). К этажу отношения не имеют.
+inline constexpr std::uint32_t kNpcLazyChunk = 4096;
+inline constexpr std::uint32_t kNpcChunkBits = 12;
+inline constexpr std::uint32_t kNpcChunkRows = kNpcLazyChunk;
+static_assert(kNpcLazyChunk == (1u << kNpcChunkBits),
+              "чанк — степень двойки: индекс строки маской, без деления");
+inline constexpr std::uint32_t kNpcChunkCount = kNpcPoolBits - kNpcChunkBits; // 256
+
+// Холодная DEMAND-колонка: отрезки id-строк по kNpcChunkRows, выделение чанка по первому касанию.
+// Никогда не реаллокуются (стабильность ссылок) и не освобождаются — кроме init().
+template <class T>
+struct NpcChunkedColumn {
+    std::array<T*, kNpcChunkCount> chunks{};   // nullptr — чанка нет
+
+    // Касание: единственное место аллокации на колонку; чанк — один кусок
+    T& at(NpcId id) {
+        T*& chunk = chunks[id >> kNpcChunkBits];
+        if (chunk == nullptr) chunk = new T[kNpcChunkRows]();
+        return chunk[id & (kNpcChunkRows - 1u)];
+    }
+    // Чтение без касания: nullptr — чанка нет (строка честно равна T{})
+    const T* peek(NpcId id) const {
+        const T* chunk = chunks[id >> kNpcChunkBits];
+        return chunk == nullptr ? nullptr : chunk + (id & (kNpcChunkRows - 1u));
+    }
+    T* peek(NpcId id) {
+        T* chunk = chunks[id >> kNpcChunkBits];
+        return chunk == nullptr ? nullptr : chunk + (id & (kNpcChunkRows - 1u));
+    }
+    void clear() {
+        for (T*& c : chunks) {
+            delete[] c;
+            c = nullptr;
+        }
+    }
+    bool any() const {
+        for (const T* c : chunks)
+            if (c != nullptr) return true;
+        return false;
+    }
+    std::uint32_t live_chunks() const {
+        std::uint32_t n = 0;
+        for (const T* c : chunks)
+            if (c != nullptr) ++n;
+        return n;
+    }
+    std::size_t resident_bytes() const {
+        return std::size_t(live_chunks()) * kNpcChunkRows * sizeof(T) +
+               sizeof(chunks);
+    }
+};
 
 inline constexpr std::int16_t kRelAffinityMin = -127;
 inline constexpr std::int16_t kRelAffinityMax =  127;
@@ -96,7 +187,21 @@ enum NpcFlag : std::uint8_t {
 
 enum NpcSex : std::uint8_t { SexUnset = 0, SexMale = 1, SexFemale = 2 };
 
-inline constexpr std::uint32_t kNpcLazyChunk = 4096;
+// Горячая арена ([npcs.md]): кап АКТИВНОГО этажа = 2^14 тел; арена выделена ОДИН РАЗ при загрузке
+// игры, пересменка этажей только переписывает значения. Пустые слоты — норма: ёмкость от капа, не от населения.
+inline constexpr std::uint32_t kHotSlotBits = 14;
+inline constexpr std::uint32_t kHotSlots = 1u << kHotSlotBits; // 16 384
+// Маркер «не в арене» для idSlot_ (валидных слотов ровно kHotSlots)
+inline constexpr std::uint32_t kInvalidHotSlot = kHotSlots;
+
+// Бюджет воплощения: арена = kHotSlots × (inv 512 + rel 128 + имена 48 +
+// needs 16 + таблицы 2×4) ≈ 11,1 МиБ — один платёж при загрузке игры
+static_assert(kHotSlots * (sizeof(Inventory) + sizeof(Needs) +
+                           sizeof(std::array<Relationship, kRelSlots>) +
+                           2 * kNameLen + 2 * sizeof(NpcId)) <=
+                  12u * 1024u * 1024u,
+              "горячая арена дороже бюджета ~11,1 МиБ — проверить kHotSlots и "
+              "размеры строк ([npcs.md])");
 
 inline constexpr std::array<char, kNameLen> kBlankName{};
 
@@ -191,8 +296,11 @@ public:
     std::uint8_t   brain(NpcId id) const { return brain_[id]; }
     std::int16_t&  hp(NpcId id)      { return hp_[id]; }
     std::int16_t   hp(NpcId id) const { return hp_[id]; }
-    std::int16_t&  max_hp(NpcId id)  { return maxHp_[id]; }
-    std::int16_t   max_hp(NpcId id) const { return maxHp_[id]; }
+    // Максимум — производная RPG-листа, как в MMORPG: колонки-носителя больше нет, вычисляется на чтении.
+    std::int16_t   max_hp(NpcId id) const {
+        const std::uint16_t cap = giga::game::max_hp(rpg_[id]);
+        return static_cast<std::int16_t>(cap > 32767u ? 32767u : cap);
+    }
 
     std::uint8_t&  cx(NpcId id)      { return cx_[id]; }
     std::uint8_t&  cy(NpcId id)      { return cy_[id]; }
@@ -216,31 +324,63 @@ public:
     std::int32_t&  account(NpcId id)       { return account_[id]; }
     std::int32_t   account(NpcId id) const { return account_[id]; }
 
-    Inventory&     inventory(NpcId id) { return inv_[id]; }
+    Inventory&     inventory(NpcId id) { return hot_or_cold_inv(id); }
     // Const read side, same rule as faction() above: the equip decider scores
     // the bag without earning write access to it.
-    const Inventory& inventory(NpcId id) const { return inv_[id]; }
+    const Inventory& inventory(NpcId id) const { return hot_or_cold_inv(id); }
     // The survival clock. Canonical here, not on the entity, so it survives the
     // body swap an elevator ride performs ([needs.h]).
-    Needs&         needs(NpcId id)     { return needs_[id]; }
-    const Needs&   needs(NpcId id) const { return needs_[id]; }
+    Needs&         needs(NpcId id)     { return hot_or_cold_needs(id); }
+    const Needs&   needs(NpcId id) const { return hot_or_cold_needs(id); }
     std::array<Relationship, kRelSlots>& relations(NpcId id);
     const std::array<Relationship, kRelSlots>* relations_if_present(NpcId id) const;
-    bool has_names() const { return !name_.empty(); }
+    bool has_names() const { return name_.any(); }
     bool set_relation(NpcId a, NpcId b, std::int16_t affinity,
                       RelKind kind = RelKind::None);
     NpcId find_relation(NpcId id, RelKind kind, bool requireAlive = true) const;
     std::uint32_t count_relations(NpcId id, RelKind kind,
                                   bool requireAlive = true) const;
-    const std::array<char, kNameLen>& name(NpcId id) const {
-        return id < name_.size() ? name_[id] : kBlankName;
-    }
-    const std::array<char, kNameLen>& surname(NpcId id) const {
-        return id < surname_.size() ? surname_[id] : kBlankName;
-    }
+    const std::array<char, kNameLen>& name(NpcId id) const;
+    const std::array<char, kNameLen>& surname(NpcId id) const;
+
+    // ---- Шов воплощения ([npcs.md]) ----
+    // DEMAND-строки воплощённого тела живут в арене (канонический носитель); false — арена исчерпана.
+    bool arena_bind(NpcId id);
+    // Арена → холодный чанк, слот освобождён (переписывание, не аллокация);
+    // для не связанного id — тиший no-op.
+    void arena_fold_back(NpcId id);
+    // Пересменка: вернуть ВСЕ горячие строки в холод (вызывается из
+    // ensure_loaded перед воплощением нового этажа).
+    void arena_fold_all();
+    std::uint32_t arena_used() const { return arenaUsed_; }
+    bool arena_bound(NpcId id) const { return idSlot_[id] != kInvalidHotSlot; }
 
 private:
     void grow_live_columns(std::uint32_t rows);
+
+    // Двухъярусный доступ: связанный id читает/пишет арену, холодный — чанк
+    Inventory& hot_or_cold_inv(NpcId id) {
+        const std::uint32_t s = idSlot_[id];
+        return s != kInvalidHotSlot ? arenaInv_[s] : inv_.at(id);
+    }
+    const Inventory& hot_or_cold_inv(NpcId id) const {
+        const std::uint32_t s = idSlot_[id];
+        if (s != kInvalidHotSlot) return arenaInv_[s];
+        const Inventory* row = inv_.peek(id);
+        static const Inventory kDefault{};
+        return row != nullptr ? *row : kDefault;
+    }
+    Needs& hot_or_cold_needs(NpcId id) {
+        const std::uint32_t s = idSlot_[id];
+        return s != kInvalidHotSlot ? arenaNeeds_[s] : needs_.at(id);
+    }
+    const Needs& hot_or_cold_needs(NpcId id) const {
+        const std::uint32_t s = idSlot_[id];
+        if (s != kInvalidHotSlot) return arenaNeeds_[s];
+        const Needs* row = needs_.peek(id);
+        static const Needs kDefault{};
+        return row != nullptr ? *row : kDefault;
+    }
 
     void reset_row(NpcId id);
 
@@ -256,7 +396,6 @@ private:
     std::vector<std::uint16_t> faction_;
     std::vector<std::uint8_t>  brain_;  // ключ modules.csv
     std::vector<std::int16_t>  hp_;
-    std::vector<std::int16_t>  maxHp_;
     std::vector<std::int16_t>  floor_;  // signed logical floor label ([floors.md])
     std::vector<std::uint8_t>  cx_, cy_, cz_;  // macro cell within the floor
     std::vector<std::uint8_t>  age_;    // LIVE — years, 1..100
@@ -264,12 +403,26 @@ private:
     std::vector<std::uint16_t> heightMm_; // stature in mm; drives embodied AABB
     std::vector<RpgStats>      rpg_;
     std::vector<std::int32_t>  account_;
-    std::vector<std::array<char, kNameLen>> name_;      // DEMAND
-    std::vector<std::array<char, kNameLen>> surname_;   // DEMAND
-    std::vector<std::array<Relationship, kRelSlots>> rel_; // DEMAND — 128 B/row
-    std::vector<Inventory> inv_;
+    // DEMAND-колонки — чанками по 4096 строк ([npcs.md]); арена держит
+    // горячие строки воплощённых тел активного этажа.
+    NpcChunkedColumn<std::array<char, kNameLen>> name_;
+    NpcChunkedColumn<std::array<char, kNameLen>> surname_;
+    NpcChunkedColumn<std::array<Relationship, kRelSlots>> rel_;
+    NpcChunkedColumn<Inventory> inv_;
+    NpcChunkedColumn<Needs> needs_;
 
-    std::vector<Needs> needs_;
+    // Горячая арена: плоские массивы на кап этажа, выделены ОДИН РАЗ в init(); заселение и пересменка
+    // только переписывают значения. Канонический носитель DEMAND-строк, пока тело воплощено.
+    std::vector<Inventory> arenaInv_;
+    std::vector<Needs> arenaNeeds_;
+    std::vector<std::array<Relationship, kRelSlots>> arenaRel_;
+    std::vector<std::array<char, kNameLen>> arenaName_;
+    std::vector<std::array<char, kNameLen>> arenaSurname_;
+    std::vector<NpcId> slotId_;        // hot slot → NpcId (kInvalidNpc — пусто)
+    std::vector<std::uint32_t> idSlot_; // NpcId → hot slot (kInvalidHotSlot — холодный)
+    std::vector<std::uint32_t> arenaFree_; // стек свободных слотов, преаллокован
+    std::uint32_t arenaUsed_ = 0;
+
     std::uint32_t alive_ = 0;
 
     std::vector<std::uint16_t> gen_;

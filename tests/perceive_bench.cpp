@@ -106,7 +106,7 @@ Run measure(const World& world, const std::vector<Spot>& spots, int n,
         } else {
             const NpcId id = pool.spawn();
             pool.hp(id) = 100;
-            pool.max_hp(id) = 100;
+            pool.rpg(id) = RpgStats{};
             pool.faction(id) = static_cast<std::uint16_t>(kMix[i % 10]);
             pool.height_mm(id) = 1750;
             reg.emplace<NpcRef>(e, NpcRef{id});

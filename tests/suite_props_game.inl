@@ -1359,7 +1359,6 @@ static void test_corpse_and_loot_are_interactable() {
 
     NpcId pid = pool.spawn();
     pool.hp(pid) = 500;
-    pool.max_hp(pid) = 500;
     Entity player = embody_as_player(reg, pool, pid, /*layer=*/0);
     const vec3 ppos = reg.get<Transform>(player).pos;
 

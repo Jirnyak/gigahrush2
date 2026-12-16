@@ -22,7 +22,7 @@ int main() {
         pool.set_floor(id, static_cast<std::int16_t>(i % 64u));
         pool.faction(id) = static_cast<std::uint16_t>(i % 4u);
         pool.height_mm(id) = 1700;
-        pool.max_hp(id) = 100;
+        pool.rpg(id) = RpgStats{};
         pool.hp(id) = 100;
         pool.level(id) = 1;
     }

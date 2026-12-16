@@ -142,7 +142,7 @@ struct Stand {
     Entity resident(Faction f, const vec3& at) {
         const NpcId id = pool.spawn();
         pool.hp(id) = 100;
-        pool.max_hp(id) = 100;
+        pool.rpg(id) = RpgStats{};
         pool.faction(id) = static_cast<std::uint16_t>(f);
         pool.height_mm(id) = 1750;
         const Entity e = reg.create();
@@ -965,7 +965,7 @@ static void test_perceive_all() {
         const vec3 mobAt{42.1f, y, kStandZ};
         const NpcId pid = st.pool.spawn();
         st.pool.hp(pid) = 100;
-        st.pool.max_hp(pid) = 100;
+        st.pool.rpg(pid) = RpgStats{};
         st.pool.height_mm(pid) = 1750;
         st.pool.faction(pid) = static_cast<std::uint16_t>(Faction::Citizens);
         const Entity man = embody_as_player(st.reg, st.pool, pid, st.layer);

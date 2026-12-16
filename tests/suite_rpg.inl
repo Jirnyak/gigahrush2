@@ -147,8 +147,8 @@ static void test_rpg_xp_sources() {
 static void test_rpg_award_and_spend() {
     // One level-up at exactly the threshold, with the remainder carried.
     RpgStats r = fresh_rpg(1);
-    std::int16_t hp = 100, maxHp = 100;
-    XpAward a = award_xp(r, 100, &hp, &maxHp);
+    std::int16_t hp = 100;
+    XpAward a = award_xp(r, 100, &hp);
     CHECK(a.granted == 100);
     CHECK(a.levelsGained == 1);
     CHECK(a.newLevel == 2);
@@ -182,13 +182,11 @@ static void test_rpg_award_and_spend() {
     CHECK(r.level == 4);
     CHECK(r.xp == 1);
 
-    // A level-up raises max HP and credits the DIFFERENCE to current HP — it is not
-    // a full heal. Level 1->2 with 0 STR adds exactly 1 max HP.
+    // A level-up raises max HP and credits the DIFFERENCE to current HP — not a full heal. Level 1->2
+    // with 0 STR adds exactly 1 max HP (derived from the sheet — the maxHp column is gone, v52).
     r = fresh_rpg(1);
     hp = 40;
-    maxHp = 100;
-    award_xp(r, 100, &hp, &maxHp);
-    CHECK(maxHp == 101);
+    award_xp(r, 100, &hp);
     CHECK(hp == 41);                      // +1, NOT refilled to 101
 
     // PSI, by contrast, IS refilled on level-up — the reference's one exception.
@@ -240,11 +238,9 @@ static void test_rpg_award_and_spend() {
     r = fresh_rpg(1);
     r.attrPoints = 3;
     hp = 50;
-    maxHp = 100;
-    CHECK(spend_attr_point(r, Attr::Vit, &hp, &maxHp));
+    CHECK(spend_attr_point(r, Attr::Vit, &hp));
     CHECK(r.attrPoints == 2);
     CHECK(r.attr[static_cast<std::size_t>(Attr::Vit)] == 1);
-    CHECK(maxHp == static_cast<std::int16_t>(max_hp(r)));
     CHECK(hp >= 50);                      // credited, never reduced
 
     // WIL spend raises max PSI and credits the gain to current PSI.
@@ -261,10 +257,7 @@ static void test_rpg_award_and_spend() {
     r.attrPoints = 1;
     r.psi = 7;
     hp = 60;
-    maxHp = static_cast<std::int16_t>(max_hp(r));
-    const std::int16_t maxHpBefore = maxHp;
-    CHECK(spend_attr_point(r, Attr::Str, &hp, &maxHp));
-    CHECK(maxHp == maxHpBefore);
+    CHECK(spend_attr_point(r, Attr::Str, &hp));
     CHECK(hp == 60);
     CHECK(r.psi == 7);
 
@@ -420,10 +413,10 @@ static void test_rpg_one_door_of_embodiment() {
         pool.rpg(killerId) = *ks0;
     }
     RpgStats expect = pool.rpg(killerId);
-    std::int16_t hp = pool.hp(killerId), maxHp = pool.max_hp(killerId);
-    (void)award_xp(expect, xp_for_npc_kill(liveLevel), &hp, &maxHp);
+    std::int16_t hp = pool.hp(killerId);
+    (void)award_xp(expect, xp_for_npc_kill(liveLevel), &hp);
     if (!pool.is_player(killerId))
-        npc_spend_attrs(expect, hash2(killerId, expect.level), &hp, &maxHp);
+        npc_spend_attrs(expect, hash2(killerId, expect.level), &hp);
     reg.emplace<Dead>(victim, Dead{killer, 0});
     CHECK(finalize_deaths(reg, deathStack, pool, bus, 1) == 1u);
     // Опыт кладёт дверь деяний (verbs-xp О2), а не сама смерть.
@@ -618,7 +611,7 @@ static void test_rpg_combat_wire() {
 
         const NpcId sid = pool.spawn();
         pool.hp(sid) = 100;
-        pool.max_hp(sid) = 100;
+        pool.rpg(sid) = RpgStats{};
 
         const Entity self = reg.create();
         Transform st;
@@ -661,7 +654,7 @@ static void test_rpg_combat_wire() {
 
         const NpcId sid = pool.spawn();
         pool.hp(sid) = 100;
-        pool.max_hp(sid) = 100;
+        pool.rpg(sid) = RpgStats{};
 
         const Entity self = reg.create();
         Transform st;
@@ -719,7 +712,7 @@ static void test_rpg_combat_wire() {
 
         const NpcId sid = pool.spawn();
         pool.hp(sid) = 100;
-        pool.max_hp(sid) = 100;
+        pool.rpg(sid) = RpgStats{};
 
         ItemId gun = kInvalidItem;
         const RangedDef* def = nullptr;
@@ -767,7 +760,7 @@ static void test_rpg_combat_wire() {
 
         const NpcId sid = pool.spawn();
         pool.hp(sid) = 100;
-        pool.max_hp(sid) = 100;
+        pool.rpg(sid) = RpgStats{};
 
         ItemId gun = kInvalidItem;
         const RangedDef* def = nullptr;
@@ -914,7 +907,7 @@ static void test_xp_one_door_of_deeds() {
     const auto person = [&](const vec3& at, std::uint8_t level, NpcId& id) {
         id = pool.spawn();
         pool.hp(id) = 50;
-        pool.max_hp(id) = 100;
+        pool.rpg(id) = RpgStats{};
         const Entity e = reg.create();
         reg.emplace<Transform>(e, Transform{at, 0});
         reg.emplace<NpcRef>(e, NpcRef{id});

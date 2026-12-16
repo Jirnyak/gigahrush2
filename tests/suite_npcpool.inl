@@ -181,19 +181,30 @@ static void test_npcpool_all() {
         // every figure here is just a row width.
         constexpr std::size_t kRow = static_cast<std::size_t>(kNpcPoolSize);
         constexpr std::size_t kOldTable = 740u * kRow;   // all 16 columns assign()ed
-        constexpr std::size_t kEagerTable = 554u * kRow; // what init() still writes
+        // Горячая арена 2^14 — единственный монолит: ряд целиком (inv + needs +
+        // rel + имена) преаллокирован при init() и больше никогда не аллокируется
+        constexpr std::size_t kHotRowBytes = sizeof(Inventory) + sizeof(Needs) +
+                                             sizeof(std::array<Relationship, kRelSlots>) +
+                                             2u * kNameLen;
+        constexpr std::size_t kHotArenaBytes = kHotRowBytes * kHotSlots;
+        // Мелкие eager-колонки (LIVE 5 Б + флаги/координаты/RPG): ≤ 40 Б/строку — всё тяжёлое
+        // (inventory 512, needs 16, имена 48, отношения 128) ушло в холодные DEMAND-чанки по 4096 строк
+        constexpr std::size_t kEagerPerRow = 40u;
 
         NpcPool pool;
         pool.init();
         const std::size_t afterInit = pool.resident_bytes();
-        std::printf("  npcpool: init() holds %.1f MiB (was %.1f MiB; %.1f MiB of "
-                    "reader-less columns no longer allocated)\n",
+        std::printf("  npcpool: init() holds %.1f MiB (hot arena %.1f MiB + "
+                    "eager ≤ %zu B/row; was %.1f MiB monolith)\n",
                     static_cast<double>(afterInit) / (1024.0 * 1024.0),
-                    static_cast<double>(kOldTable) / (1024.0 * 1024.0),
-                    static_cast<double>(kOldTable - afterInit) / (1024.0 * 1024.0));
-        CHECK(afterInit >= kEagerTable);
-        CHECK(afterInit <= kEagerTable + 4u * kRow);
-        CHECK(kOldTable - afterInit >= 172u * kRow); // 179 B/row is the paper figure
+                    static_cast<double>(kHotArenaBytes) / (1024.0 * 1024.0),
+                    kEagerPerRow,
+                    static_cast<double>(kOldTable) / (1024.0 * 1024.0));
+        // Нижняя граница — сам монолит: арена обязана лежать целиком сразу
+        CHECK(afterInit >= kHotArenaBytes);
+        // Верхняя — монолит + мелкие eager-колонки с запасом на корзины этажей
+        CHECK(afterInit <= kHotArenaBytes + kEagerPerRow * kRow + 8u * 1024u * 1024u);
+        CHECK(kOldTable - afterInit >= 554u * kRow - kEagerPerRow * kRow); // ≥ 514 Б/строку
 
         const NpcId id = pool.spawn();
         const std::size_t afterSpawn = pool.resident_bytes();
@@ -416,7 +427,7 @@ static void test_npcpool_all() {
 
         pool.faction(a) = 4;
         pool.hp(a) = 77;
-        pool.max_hp(a) = 99;
+        pool.rpg(a).level = 3; // вычисляемый максимум 102 — отличим от чистого листа
         pool.cx(a) = 11;
         pool.cy(a) = 22;
         pool.cz(a) = 33;
@@ -460,7 +471,9 @@ static void test_npcpool_all() {
         CHECK(!pool.embodied(reborn));
         CHECK(!pool.is_player(reborn));            // NpcPlayer must not come back
         CHECK(pool.faction(reborn) == 0);
-        CHECK(pool.hp(reborn) == 0 && pool.max_hp(reborn) == 0);
+        // Максимум — вычисляемый ([npcs.md]): у чистого листа это 100, не ноль;
+        // ноль остаётся только у hp.
+        CHECK(pool.hp(reborn) == 0 && pool.max_hp(reborn) == 100);
         CHECK(pool.cx(reborn) == 0 && pool.cy(reborn) == 0 && pool.cz(reborn) == 0);
         CHECK(pool.height_mm(reborn) == 0);
         CHECK(pool.inventory(reborn).empty());
@@ -490,7 +503,7 @@ static void test_npcpool_all() {
         // ...and the neighbour was not touched by any of it.
         CHECK(std::strcmp(pool.name(keep).data(), "Anna") == 0);
         CHECK(pool.level(keep) == 7);
-        CHECK(pool.needs(keep).food == 50.0f);
+        CHECK(std::fabs(pool.needs(keep).food - 50.0f) < 0.01f);
         CHECK(pool.relations(keep)[0].target == a);
         CHECK(pool.floor(keep) == -50);
 
@@ -502,6 +515,51 @@ static void test_npcpool_all() {
         CHECK(pool.floor_bucket(-50).size() == 1u);
         CHECK(pool.floor_bucket(-50)[0] == keep);
         CHECK(pool.floor_bucket(0).size() == 1u);
+    }
+
+    { // ---- Горячая арена ([npcs.md]): связать — изменить — вернуть в холод ----
+        NpcPool pool;
+        pool.init();
+        CHECK(pool.arena_used() == 0);
+        const NpcId a = pool.spawn();
+        pool.set_name(a, "Вера", "Топор");
+        pool.inventory(a).at(2, 3).count = 9;
+        pool.needs(a).food = 40.0f;
+
+        CHECK(pool.arena_bind(a));
+        CHECK(pool.arena_bound(a) && pool.arena_used() == 1);
+        // повторная связка — идемпотентный ноу-оп: горячая копия НЕ перечитывается из холода (иначе
+        // правки воплощённого тела затёрлись бы), израсходованных слотов не прибавляется
+        CHECK(pool.arena_bind(a));
+        CHECK(pool.arena_used() == 1);
+        pool.inventory(a).at(2, 3).count = 11; // правки идут в горячую копию
+        pool.needs(a).food = 60.0f;
+        pool.arena_fold_back(a); // возврат в холодные чанки
+        CHECK(!pool.arena_bound(a) && pool.arena_used() == 0);
+        CHECK(pool.inventory(a).at(2, 3).count == 11);
+        CHECK(std::fabs(pool.needs(a).food - 60.0f) < 0.01f);
+        CHECK(std::strcmp(pool.name(a).data(), "Вера") == 0);
+    }
+
+    { // ---- Холодные DEMAND-чанки: выделение по касанию, ссылки не умирают ----
+        NpcPool pool;
+        pool.init();
+        const NpcId a = pool.spawn();
+        pool.needs(a).water = 5.0f;
+        pool.inventory(a).at(1, 1).count = 7;
+        const Needs* coldRow = &pool.needs(a);
+        const Inventory* coldInv = &pool.inventory(a);
+        // Прокатываем все id-строки соседних чанков: ни ссылка, ни данные
+        // не должны сдвинуться — чанки никогда не реаллокуются ([npcs.md]).
+        for (std::uint32_t i = 0; i < kNpcLazyChunk * 2 + 5; ++i) {
+            const NpcId t = pool.spawn();
+            pool.needs(t).food = 1.0f;
+            (void)t;
+        }
+        CHECK(coldRow == &pool.needs(a));
+        CHECK(coldInv == &pool.inventory(a));
+        CHECK(std::fabs(pool.needs(a).water - 5.0f) < 0.01f);
+        CHECK(pool.inventory(a).at(1, 1).count == 7);
     }
 
     { // ---- a reused id is DISTINGUISHABLE: the generation counter ----
@@ -886,15 +944,22 @@ static void test_npcpool_all() {
         CHECK(allMatch);
         CHECK(allValidUtf8);
 
-        // Memory budget check: LIVE (5 B) + name_ (24 B) + surname_ (24 B) = 53 B/row
-        // across kNpcLazyChunk (4096), well under 256 B/live row and 1 GiB at 2^20.
+        // Memory budget check: full cold DEMAND row = inv 512 + needs 16 + names 48 + rel 128 = 704 B/row
+        // worst case (seeding writes relations), plus ~48 B of eager bookkeeping; never-free 2^20 projection.
+        using RelRow = std::array<Relationship, kRelSlots>;
+        constexpr std::size_t kColdRowBytes = sizeof(Inventory) + sizeof(Needs) +
+                                              2u * kNameLen + sizeof(RelRow); // 704
         const std::size_t after = p1.resident_bytes();
         CHECK(after > eager);
-        const double perRowAt4k =
-            static_cast<double>(after - eager) / static_cast<double>(kNpcLazyChunk);
-        CHECK(perRowAt4k <= 256.0);
+        const std::size_t windows =
+            (static_cast<std::size_t>(spec.population) + kNpcLazyChunk - 1u) /
+            kNpcLazyChunk;
+        CHECK(after - eager <=
+              windows * kNpcLazyChunk * kColdRowBytes +
+              static_cast<std::size_t>(spec.population) * 48u);
         const double proj2e20 =
-            static_cast<double>(eager) + perRowAt4k * static_cast<double>(kNpcPoolSize);
-        CHECK(proj2e20 <= 1024.0 * 1024.0 * 1024.0);
+            static_cast<double>(eager) +
+            static_cast<double>(kColdRowBytes) * static_cast<double>(kNpcPoolSize);
+        CHECK(proj2e20 <= 1024.0 * 1024.0 * 1024.0); // 704 Б/строку — 738 МиБ, ≤ 1 ГиБ
     }
 }

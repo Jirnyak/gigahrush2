@@ -396,16 +396,17 @@ bool cmd_attr(ConsoleContext& ctx, int argc, const char* const* argv,
         return argc < 2;
     }
     std::int16_t* hp = nullptr;
-    std::int16_t* maxHp = nullptr;
+    std::int16_t maxHp = 0;
     if (const auto* nr = ctx.ecs->try_get<NpcRef>(ctx.player);
         nr != nullptr && ctx.pool != nullptr && ctx.pool->valid(nr->id)) {
         hp = &ctx.pool->hp(nr->id);
-        maxHp = &ctx.pool->max_hp(nr->id);
+        // Максимум вычисляется на чтении из листа ([npcs.md])
+        maxHp = ctx.pool->max_hp(nr->id);
     }
-    const bool ok = spend_attr_point(*rs, static_cast<Attr>(a), hp, maxHp);
+    const bool ok = spend_attr_point(*rs, static_cast<Attr>(a), hp);
     std::snprintf(out, cap, "attr %s: %s, теперь %u, очков %u, HP %u, пси %u/%u", kAttrTag[a],
                   ok ? "+1" : "отказ: очков нет или потолок", rs->attr[a], rs->attrPoints,
-                  maxHp != nullptr && *maxHp > 0 ? static_cast<std::uint32_t>(*maxHp) : 0u,
+                  maxHp > 0 ? static_cast<std::uint32_t>(maxHp) : 0u,
                   rs->psi, body_max_psi(*ctx.ecs, ctx.player, ctx.tick));
     return ok;
 }
@@ -1677,11 +1678,11 @@ bool cmd_need(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
               std::size_t cap) {
     struct Band {
         const char* name;
-        float Needs::* field;
+        int field; // 0..4 = food/water/sleep/pee/poo ([needs.h] needs_band)
     };
-    static constexpr Band kBands[] = {{"food", &Needs::food},   {"water", &Needs::water},
-                                      {"sleep", &Needs::sleep}, {"pee", &Needs::pee},
-                                      {"poo", &Needs::poo}};
+    static constexpr Band kBands[] = {{"food", 0},   {"water", 1},
+                                      {"sleep", 2}, {"pee", 3},
+                                      {"poo", 4}};
     const Band* band = nullptr;
     for (const Band& b : kBands)
         if (argc >= 2 && text_eq(argv[1], b.name)) band = &b;
@@ -1706,9 +1707,8 @@ bool cmd_need(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
         put(out, cap, "need: у цели нет записи с нуждами (цель — self или npc)");
         return false;
     }
-    float& slot = ctx.pool->needs(ref->id).*(band->field);
-    const float was = slot;
-    slot = value;
+    const float was = needs_band(ctx.pool->needs(ref->id), band->field);
+    needs_set_band(ctx.pool->needs(ref->id), band->field, value);
     char who[48];
     describe_body(ctx, target, who, sizeof who);
     if (out && cap)

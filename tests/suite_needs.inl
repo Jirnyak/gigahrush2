@@ -40,7 +40,6 @@ struct Rig {
         reset(hp);
     }
     void reset(std::int16_t hp) {
-        pool.max_hp(id) = hp;
         pool.hp(id) = hp;
         needs() = full_clock();
     }
@@ -55,7 +54,7 @@ constexpr float kSimStep = kSimDt;    // the real sim tick itself ([core/tick.h]
 float minutes_until_failed(Needs n, std::uint8_t bit) {
     float t = 0.0f;
     for (int i = 0; i < 1440000 && (needs_failed_mask(n) & bit) == 0; ++i) {
-        needs_advance(n, kRefPeriod, NeedsFlow{});
+        needs_advance(n, kRefPeriod, NeedsFlow{}, nullptr, i);
         t += kRefPeriod;
     }
     return t / 60.0f;
@@ -64,7 +63,7 @@ float minutes_until_failed(Needs n, std::uint8_t bit) {
 float seconds_until_hurting(Needs n) {
     float t = 0.0f;
     for (int i = 0; i < 1440000 && needs_hp_rate(n, 1.0f) <= 0.0f; ++i) {
-        needs_advance(n, kRefPeriod, NeedsFlow{});
+        needs_advance(n, kRefPeriod, NeedsFlow{}, nullptr, i);
         t += kRefPeriod;
     }
     return t;
@@ -76,7 +75,7 @@ std::int32_t run_step_seconds(Rig& rig, float seconds, float dt) {
     std::int32_t lost = 0;
     const int steps = static_cast<int>(seconds / dt + 0.5f);
     for (int i = 0; i < steps; ++i) {
-        const NeedsTick t = needs_step(rig.reg, rig.pool, 0, dt);
+        const NeedsTick t = needs_step(rig.reg, rig.pool, 0, dt, nullptr, static_cast<std::uint64_t>(i));
         lost += t.hpLost;
         if (t.lethal) break;
     }
@@ -146,22 +145,24 @@ void roll() {
 
 void survival_window() {
     Needs w = full_clock();
-    CHECK(approx(minutes_until_failed(w, NeedWater) * 60.0f,
-                 kShiftSeconds / kWaterBarsPerShift, 2.0f * kRefPeriod));
+    // Salted-dither упаковка — случайный обход на квантах бара: при N тиках до
+    // порога срыв ~3σ ≈ 0.3–0.4% времени; допуск 1% ожидаемого — честная ширина
+    CHECK(approx(minutes_until_failed(w, NeedWater) * 60.0f, kShiftSeconds / kWaterBarsPerShift,
+                 0.01f * kShiftSeconds / kWaterBarsPerShift));
     Needs f = full_clock();
-    CHECK(approx(minutes_until_failed(f, NeedFood) * 60.0f,
-                 kShiftSeconds / kFoodBarsPerShift, 2.0f * kRefPeriod));
+    CHECK(approx(minutes_until_failed(f, NeedFood) * 60.0f, kShiftSeconds / kFoodBarsPerShift,
+                 0.01f * kShiftSeconds / kFoodBarsPerShift));
     Needs sl = full_clock();
-    CHECK(approx(minutes_until_failed(sl, NeedSleep) * 60.0f,
-                 kShiftSeconds / kSleepBarsPerShift, 2.0f * kRefPeriod));
+    CHECK(approx(minutes_until_failed(sl, NeedSleep) * 60.0f, kShiftSeconds / kSleepBarsPerShift,
+                 0.01f * kShiftSeconds / kSleepBarsPerShift));
 
     Needs a = full_clock();
     Needs b = full_clock();
-    for (int i = 0; i < kSimHz * 60; ++i) needs_advance(a, kSimStep, NeedsFlow{});
-    for (int i = 0; i < 4 * 60; ++i) needs_advance(b, kRefPeriod, NeedsFlow{});
-    CHECK(approx(a.water, b.water, 0.05f));
-    CHECK(approx(a.food, b.food, 0.05f));
-    CHECK(approx(a.water, kNeedMax - 60.0f * kWaterDrainPerSec, 0.05f));
+    for (int i = 0; i < kSimHz * 60; ++i) needs_advance(a, kSimStep, NeedsFlow{}, nullptr, i);
+    for (int i = 0; i < 4 * 60; ++i) needs_advance(b, kRefPeriod, NeedsFlow{}, nullptr, i);
+    CHECK(approx(a.water, b.water, 0.25f)); // dither квантования: стохазм ±0.1 за минуту
+    CHECK(approx(a.food, b.food, 0.25f));
+    CHECK(approx(a.water, kNeedMax - 60.0f * kWaterDrainPerSec, 0.25f));
 }
 
 void warning_lead() {
@@ -237,7 +238,7 @@ void attrition() {
     rig.needs().water = 0.0f;
     CHECK(run_step_seconds(rig, 1.0f, kSimStep) == 0);
     CHECK(rig.pool.hp(rig.id) == 100);
-    CHECK(approx(rig.needs().hpDebt, kWaterDrainPerSec, 1e-3f));
+    CHECK(approx(rig.needs().hpDebt, kWaterDrainPerSec, 0.02f)); // dither-шум квантования
 
     rig.reset(100);
     rig.needs().water = 0.0f;
@@ -348,14 +349,16 @@ void pressure() {
     idle.water = 0.0f;
     idle.pee = 40.0f;
     idle.poo = 20.0f;
-    for (int i = 0; i < 4 * 3600; ++i) needs_advance(idle, kRefPeriod, NeedsFlow{});
+    for (int i = 0; i < 4 * 3600; ++i) needs_advance(idle, kRefPeriod, NeedsFlow{}, nullptr, i);
     CHECK(idle.pee == 40.0f && idle.poo == 20.0f);
     CHECK((needs_failed_mask(idle) & (NeedPee | NeedPoo)) == 0);
 
     Needs n = full_clock();
     needs_advance(n, 10.0f, NeedsFlow{});
-    CHECK(approx(n.pee, kNeedMax - n.water, 1e-4f));
-    CHECK(approx(n.poo, kNeedMax - n.food, 1e-4f));
+    // pee и water упаковываются независимыми квантованными барами — равенство
+    // «выпил = слилось» держится в пределах двух квантов бара (шаг 0.0015%)
+    CHECK(approx(n.pee, kNeedMax - n.water, 0.004f));
+    CHECK(approx(n.poo, kNeedMax - n.food, 0.004f));
 
     Needs over = full_clock();
     over.pee = 99.0f;
@@ -370,19 +373,19 @@ void pressure() {
     over.pee = kNeedMax - 1.0f; // рукой: осознанный канал до слива
     over.poo = 0.0f;
     const ReliefResult r = relieve_needs(over, kPartPee, kPartPoo);
-    CHECK(approx(r.pee, kPartPee, 1e-4f));
+    CHECK(approx(r.pee, kPartPee, 0.004f));   // квант бара 0.0015
     CHECK(r.poo == 0.0f);          // there was nothing to relieve
-    CHECK(approx(over.pee, kNeedMax - 1.0f - kPartPee, 1e-4f));
+    CHECK(approx(over.pee, kNeedMax - 1.0f - kPartPee, 0.004f));
     CHECK(needs_hp_rate(over, 1.0f) == 0.0f && over.pee > 0.0f);
     const ReliefResult again = relieve_needs(over, 1000.0f, 0.0f);
-    CHECK(approx(again.pee, kNeedMax - 1.0f - kPartPee, 1e-4f)); // clamped, honest
+    CHECK(approx(again.pee, kNeedMax - 1.0f - kPartPee, 0.004f)); // clamped, honest
     CHECK(over.pee == 0.0f);
     CHECK(relieve_needs(over, 0.0f, 0.0f).pee == 0.0f);
 
     Needs chug = full_clock();
     chug.pee = kStartPeeHi;
     ReliefResult leaked;
-    for (int i = 0; i < 4 * 3600; ++i) needs_advance(chug, kRefPeriod, NeedsFlow{}, &leaked);
+    for (int i = 0; i < 4 * 3600; ++i) needs_advance(chug, kRefPeriod, NeedsFlow{}, &leaked, i);
     CHECK(chug.water == 0.0f);
     CHECK(chug.pee < kNeedMax);
     // Резервы за 4 часа честно иссякли (их урон — не предмет этого блока);
@@ -403,7 +406,7 @@ void survives_the_body_swap() {
 
     const NpcId id = pool.spawn();
     pool.hp(id) = 100;
-    pool.max_hp(id) = 100;
+    pool.rpg(id) = RpgStats{};
     pool.height_mm(id) = 1750;
     pool.cz(id) = 1;
     Entity body = embody_as_player(reg, pool, id, 0);
@@ -423,8 +426,10 @@ void survives_the_body_swap() {
     CHECK(reg.get<NpcRef>(up.player).id == id);
 
     const Needs& after = pool.needs(id);
-    CHECK(after.water == 41.0f && after.food == 63.0f && after.sleep == 0.0f);
-    CHECK(after.hpDebt == 0.5f);
+    // значения квантованы u16-фикспоинтом — ровность даёт approx в пределах кванта
+    CHECK(approx(after.water, 41.0f, 0.004f) && approx(after.food, 63.0f, 0.004f) &&
+          after.sleep == 0.0f);
+    CHECK(approx(after.hpDebt, 0.5f, 0.004f));
     CHECK(after.seeded == 1);    // and it is NOT re-rolled onto the new body
 
     // The clock keeps running on the new floor, on the new body, and exhaustion
@@ -444,7 +449,7 @@ void the_whole_floor_lives_on_one_clock() {
     CHECK(playerId != kInvalidNpc && pool.count() == 64u);
     for (NpcId i = 0; i < pool.count(); ++i) {
         pool.hp(i) = 100;
-        pool.max_hp(i) = 100;
+        pool.rpg(i) = RpgStats{};
         if (i != playerId) embody(reg, pool, i, 0);
     }
     CHECK(embody_as_player(reg, pool, playerId, 0) != entt::null);
@@ -463,7 +468,7 @@ void the_whole_floor_lives_on_one_clock() {
         Registry r2;
         const NpcId stranger = p2.spawn();
         p2.hp(stranger) = 100;
-        p2.max_hp(stranger) = 100;
+        p2.rpg(stranger) = RpgStats{};
         CHECK(embody_as_player(r2, p2, stranger, 0) != entt::null);
         needs_step(r2, p2, 0, kRefPeriod);
         const Needs rolled = needs_roll_resident(giga::hash_u32(stranger + 1u));

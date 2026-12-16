@@ -1817,7 +1817,7 @@ static void test_damage_reports_applied_not_raw() {
     Registry reg;
     NpcId id = pool.spawn();
     pool.hp(id) = 100;
-    pool.max_hp(id) = 100;
+    pool.rpg(id) = RpgStats{};
     Entity e = embody(reg, pool, id, 0);
 
     DamageResult r = apply_damage(reg, pool, e, 30, DamageChannel::Kinetic,
@@ -1872,7 +1872,6 @@ static void test_death_goes_through_one_finalizer() {
 
     NpcId id = pool.spawn();
     pool.hp(id) = 10;
-    pool.max_hp(id) = 10;
     Entity e = embody(reg, pool, id, 0);
 
     DamageResult r = apply_damage(reg, pool, e, 50, DamageChannel::Kinetic,
@@ -1918,7 +1917,6 @@ static void test_melee_cooldown_and_reach() {
 
     NpcId pid = pool.spawn();
     pool.hp(pid) = 30000;         // enough to survive the whole test
-    pool.max_hp(pid) = 30000;
     Entity player = embody_as_player(reg, pool, pid, 0);
     const vec3 ppos = reg.get<Transform>(player).pos;
 
@@ -2076,7 +2074,6 @@ static void test_loot_drops_before_the_corpse_is_gone() {
 
     NpcId pid = pool.spawn();
     pool.hp(pid) = 500;
-    pool.max_hp(pid) = 500;
     Entity player = embody_as_player(reg, pool, pid, 0);
     const vec3 ppos = reg.get<Transform>(player).pos;
 
@@ -2223,7 +2220,6 @@ static void test_loadout_changes_the_numbers() {
     Registry reg;
     NpcId id = pool.spawn();
     pool.hp(id) = 1000;
-    pool.max_hp(id) = 1000;
     Entity e = embody(reg, pool, id, 0);
 
     // Unarmoured baseline.
@@ -2284,7 +2280,6 @@ static void test_ranged_windup_and_deadzone() {
 
     NpcId pid = pool.spawn();
     pool.hp(pid) = 30000;
-    pool.max_hp(pid) = 30000;
     Entity player = embody_as_player(reg, pool, pid, layer);
     const vec3 ppos = reg.get<Transform>(player).pos;
 
@@ -2377,7 +2372,6 @@ static void test_ranged_windup_and_deadzone() {
     p2.init();
     NpcId pid2 = p2.spawn();
     p2.hp(pid2) = 30000;
-    p2.max_hp(pid2) = 30000;
     Entity pl2 = embody_as_player(r2, p2, pid2, layer);
     const vec3 pp2 = r2.get<Transform>(pl2).pos;
 
@@ -2715,7 +2709,7 @@ static void test_player_shoots() {
     // singleton, so this is exactly how the game does it.
     NpcId sid = pool.spawn();
     pool.hp(sid) = 100;
-    pool.max_hp(sid) = 100;
+    pool.rpg(sid) = RpgStats{};
 
     ItemId gun = kInvalidItem;
     for (const ItemId i : item_rows())
@@ -2870,7 +2864,7 @@ static void test_player_shoots() {
         const NpcId civId = pool.spawn();
         reg.emplace<NpcRef>(civ, NpcRef{civId});
         pool.hp(civId) = 100;
-        pool.max_hp(civId) = 100;
+        pool.rpg(civId) = RpgStats{};
         const std::int16_t civHp0 = pool.hp(civId);
         CHECK(civHp0 > 0);
         Entity pShot = reg.create();
@@ -2905,7 +2899,6 @@ static void test_player_shoots() {
             p.init();
             NpcId id = p.spawn();
             p.hp(id) = 500;
-            p.max_hp(id) = 500;
             p.height_mm(id) = static_cast<std::uint16_t>(mm);
             Entity who = embody_as_player(r, p, id, layer);
             const Transform& wt = r.get<Transform>(who);
@@ -2927,7 +2920,6 @@ static void test_player_shoots() {
         p.init();
         NpcId id = p.spawn();
         p.hp(id) = 500;
-        p.max_hp(id) = 500;
         Entity me = embody_as_player(r, p, id, layer);
         r.get<Transform>(me).pos = vec3{40.0f, 41.0f, 42.0f};
         const vec3 mine = r.get<Transform>(me).pos;
@@ -3138,7 +3130,6 @@ static void test_grenade() {
         EventBus bus;
         NpcId tid = pool.spawn();
         pool.hp(tid) = 30000;      // survives, so "hurt" can be told from "deleted"
-        pool.max_hp(tid) = 30000;
         Entity me = embody_as_player(reg, pool, tid, layer);
         Transform& mt = reg.get<Transform>(me);
         mt.pos = vec3{44.0f, 41.0f, 42.0f};   // cell (22, 20, 21), inside the room
@@ -3352,7 +3343,6 @@ static void test_grenade() {
         EventBus bus;
         NpcId tid = pool.spawn();
         pool.hp(tid) = 30000;
-        pool.max_hp(tid) = 30000;
         Entity me = embody_as_player(reg, pool, tid, layer);
         Transform& mt = reg.get<Transform>(me);
         mt.pos = vec3{44.0f, 41.0f, 42.0f};
@@ -3464,7 +3454,6 @@ static void test_grenade() {
         EventBus bus;
         NpcId tid = pool.spawn();
         pool.hp(tid) = 30000;
-        pool.max_hp(tid) = 30000;
         Entity me = embody_as_player(reg, pool, tid, layer);
         reg.get<Transform>(me).pos = vec3{44.0f, 41.0f, 42.0f};
 
@@ -4150,7 +4139,7 @@ static void test_stream_migration_reembodies() {
 
     NpcId newcomer = pool.spawn();
     pool.height_mm(newcomer) = 1700;
-    pool.max_hp(newcomer) = 100; pool.hp(newcomer) = 100;
+    pool.rpg(newcomer) = RpgStats{}; pool.hp(newcomer) = 100;
     pool.set_floor(newcomer, 0);                 // migrated IN
     NpcId emigrant = lo;                         // the first seeded resident
     pool.set_floor(emigrant, 1);                 // migrated OUT
@@ -4240,7 +4229,6 @@ static void test_wave3a_regressions() {
         for (NpcId id : {actorId, corpseId, victimId}) {
             pool.set_floor(id, 0);
             pool.hp(id) = 40;
-            pool.max_hp(id) = 40;
         }
         pool.faction(actorId) = static_cast<std::uint16_t>(Faction::Citizens);
         pool.faction(corpseId) = static_cast<std::uint16_t>(Faction::Liquidators);
@@ -4351,7 +4339,6 @@ static void test_wave3a_regressions() {
         CHECK(pid != kInvalidNpc);
         pool.set_floor(pid, 0);
         pool.hp(pid) = 40;
-        pool.max_hp(pid) = 40;
         const Entity pEnt = embody_as_player(ecs, pool, pid, 0);
         CHECK(ecs.all_of<Controller>(pEnt));
         CHECK(inventory_give(pool.inventory(pid), item_of_row(1), 2) == 0);
@@ -4462,7 +4449,6 @@ static void test_wave3a_regressions() {
             const NpcId id = pool.spawn();
             pool.set_floor(id, 0);
             pool.hp(id) = 1000;
-            pool.max_hp(id) = 1000;
             const Entity e = embody(ecs, pool, id, lid);
             ecs.get<Transform>(e).pos = vec3{x, y, z};
             return std::pair<NpcId, Entity>{id, e};
@@ -4506,7 +4492,7 @@ static void test_wave3a_regressions() {
         const NpcId heirId = pool.spawn();
         pool.set_floor(heirId, 0);
         pool.hp(heirId) = 100;
-        pool.max_hp(heirId) = 100;
+        pool.rpg(heirId) = RpgStats{};
         const Entity corpse = ecs.create();
         ecs.emplace<Transform>(corpse, Transform{vec3{13.0f, 13.0f, 9.0f}, lid});
         ecs.emplace<AABB>(corpse, AABB{vec3{0.4f, 0.4f, 0.9f}});

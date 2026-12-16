@@ -98,6 +98,27 @@ struct NeedsTick {
 // than a fresh roll each session.
 Needs needs_roll(std::uint32_t seed);
 
+// Плавный взгляд на целые бары ([npcs.md]): Needs хранит u16-фикспоинт 0..65535 (65535 = 100% = kNeedMax);
+// арифметика тиков живёт в этих шести float, обратно — через pack с клампом и квантованием.
+struct NeedsFloat {
+    float food = 0.0f;
+    float water = 0.0f;
+    float sleep = 0.0f;
+    float pee = 0.0f;
+    float poo = 0.0f;
+    float hpDebt = 0.0f;
+    std::uint8_t seeded = 0;
+};
+
+NeedsFloat needs_unpack(const Needs& n);
+// salt — соль dither-упаковки (тик симуляции): ключ обязан меняться каждый тик,
+// иначе слив за тик меньше кванта застревает в неподвижной точке (см. NeedsBar::assign)
+void needs_pack(Needs& n, const NeedsFloat& v, std::uint32_t salt = 0);
+
+// Полосы по номеру (0..4 = food/water/sleep/pee/poo) — для консоли и оверлеев
+float needs_band(const Needs& n, int band);
+void needs_set_band(Needs& n, int band, float v);
+
 Needs needs_row_for(NpcPool& pool, NpcId id);
 
 void needs_new_trip(NpcPool& pool, NpcId id);
@@ -113,7 +134,8 @@ float body_upkeep(const Registry& reg, Entity e, std::uint64_t tick);
 
 void body_ceilings(Registry& reg, NpcPool& pool, Entity e, NpcId id, std::uint64_t tick);
 
-void needs_advance(Needs& n, float dt, const NeedsFlow& flow, ReliefResult* voided = nullptr);
+void needs_advance(Needs& n, float dt, const NeedsFlow& flow,
+                   ReliefResult* voided = nullptr, std::uint64_t tick = 0);
 
 std::uint8_t needs_failed_mask(const Needs& n);
 std::uint8_t needs_warn_mask(const Needs& n);

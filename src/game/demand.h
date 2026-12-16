@@ -10,6 +10,10 @@
 namespace giga::game {
 
 inline constexpr float kNeedMax = 100.0f;
+// Бар потребности — целый u16-фикспоинт ([npc_pool.h] NeedsBar): 65535 = 100%
+static_assert(kNeedMax == kNeedsBarFull,
+              "полная полоса бара и максимум потребности — ОДНО число, записанное "
+              "дважды ([npcs.md])");
 // шкала недостатка референса: бар «пуст» на 72 единицах убыли, дальше кривая на полке
 inline constexpr float kNeedShortageScale = 72.0f;
 

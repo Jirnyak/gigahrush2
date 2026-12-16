@@ -1,5 +1,6 @@
 #include "game/save.h"
 
+#include <bit>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -207,13 +208,19 @@ void visit_ledger(Ar& ar, L& led) {
 
 template <class Ar, class N>
 void visit_needs(Ar& ar, N& n) {
-    ar.f32(n.food);
-    ar.f32(n.water);
-    ar.f32(n.sleep);
-    ar.f32(n.pee);
-    ar.f32(n.poo);
-    ar.f32(n.hpDebt);
+    // u16-фикспоинт 0..65535 (65535 = 100%) + seeded + 2 запасных = kNeedsWire
+    ar.u16(n.food.raw);
+    ar.u16(n.water.raw);
+    ar.u16(n.sleep.raw);
+    ar.u16(n.pee.raw);
+    ar.u16(n.poo.raw);
+    ar.u16(n.hpDebt.raw);
     ar.u8(n.seeded);
+    std::uint8_t spare0 = 0, spare1 = 0;
+    ar.u8(spare0);
+    ar.u8(spare1);
+    (void)spare0;
+    (void)spare1;
 }
 
 template <class Ar, class I>
@@ -506,35 +513,39 @@ void remap_inventory(Inventory& inv, const std::vector<std::uint16_t>& remap) {
     }
 }
 
-constexpr std::size_t kPoolHeadWire = 10u;
-constexpr std::size_t kPoolRpgRowWire =
-    4u + 2u + 1u + 1u + kAttrCount + kPerkWords * 4u;
-// В строке пула после фракции лежит u8 мозга — валидатор и remap_pool_blob
-// обязаны считать ту же раскладку, что и writer (NpcPool::save_rows), offset 3.
-constexpr std::size_t kPoolBrainWire = 1u;
-constexpr std::size_t kPoolNeedsOff = 18u + kPoolRpgRowWire + 4u + kPoolBrainWire;
-constexpr std::size_t kPoolInvOff = kPoolNeedsOff + kNeedsWire;
-constexpr std::size_t kPoolRowWire = kPoolInvOff + kInventoryWire;
-static_assert(kPoolNeedsOff == 87u && kPoolInvOff == 112u &&
-              kPoolRowWire == 624u);
+// Проводные ширины блоба пула — из ОДНОГО общего заголовка npc_pool_wire.h (вилка №6):
+// kPoolHeadWire, kPoolRowWire, kPoolInvOff, kRelRowBlockWire, kPoolFlags*; строка v53 — 612 Б с байтом мозга.
 
 bool parse_pool_blob_header(const std::vector<std::uint8_t>& blob,
                             std::uint32_t& countOut, std::size_t& strideOut) {
     if (blob.size() < kPoolHeadWire) return false;
     Reader hr(blob.data(), kPoolHeadWire);
     std::uint32_t count = 0u, recycled = 0u;
-    std::uint8_t recycle = 0u, names = 0u;
+    std::uint8_t recycle = 0u, colFlags = 0u;
     hr.u32(count);
     hr.u32(recycled);
     hr.u8(recycle);
-    hr.u8(names);
+    hr.u8(colFlags);
     (void)recycled;
-    if (!hr.ok() || count > kNpcPoolSize || recycle > 1u || names > 1u)
+    if (!hr.ok() || count > kNpcPoolSize || recycle > 1u ||
+        (colFlags & ~static_cast<std::uint8_t>(kPoolFlagNames | kPoolFlagRelations)) != 0u)
         return false;
+    const bool names = (colFlags & kPoolFlagNames) != 0u;
+    const bool relations = (colFlags & kPoolFlagRelations) != 0u;
+    const std::size_t bitmapBytes =
+        relations ? (static_cast<std::size_t>(count) + 7) / 8 : 0u;
+    if (blob.size() < kPoolHeadWire + bitmapBytes) return false;
+    std::size_t relBlocks = 0;
+    for (std::size_t b = 0; b < bitmapBytes; ++b)
+        relBlocks += static_cast<std::size_t>(
+            std::popcount(blob[kPoolHeadWire + b]));
     const std::size_t stride =
-        kPoolRowWire + (names ? 2u * static_cast<std::size_t>(kNameLen) : 0u);
-    const std::size_t body = blob.size() - kPoolHeadWire;
-    if (body % stride != 0u || body / stride != static_cast<std::size_t>(count))
+        kPoolRowWire + (names ? kPoolNamesTailWire : 0u);
+    const std::size_t body = blob.size() - kPoolHeadWire - bitmapBytes;
+    if (body < relBlocks * kRelRowBlockWire) return false;
+    const std::size_t rowsBody = body - relBlocks * kRelRowBlockWire;
+    if (rowsBody % stride != 0u ||
+        rowsBody / stride != static_cast<std::size_t>(count))
         return false;
     countOut = count;
     strideOut = stride;
@@ -553,10 +564,30 @@ void remap_pool_blob(std::vector<std::uint8_t>& blob,
     std::uint32_t count = 0u;
     std::size_t stride = 0u;
     if (!parse_pool_blob_header(blob, count, stride)) return;
+    // Геометрия v52: битмап отношений за шапкой, затем строки; перед строкой i
+    // лежит ровно popcount(бит[0..i-1]) блоков отношений по 112 Б
+    const bool relations =
+        blob.size() > kPoolHeadWire &&
+        // флаг в шапке — 4-й байт; перечитываем его, чтобы не менять контракт parse
+        (([&] {
+             Reader hr(blob.data(), kPoolHeadWire);
+             std::uint32_t c = 0u, r = 0u;
+             std::uint8_t rc = 0u, fl = 0u;
+             hr.u32(c);
+             hr.u32(r);
+             hr.u8(rc);
+             hr.u8(fl);
+             return (fl & kPoolFlagRelations) != 0u;
+         })());
+    const std::size_t bitmapBytes =
+        relations ? (static_cast<std::size_t>(count) + 7) / 8 : 0u;
     std::uint32_t remapped = 0u, cleared = 0u;
+    std::size_t relBefore = 0u;
     for (std::uint32_t i = 0; i < count; ++i) {
-        const std::size_t invBase =
-            kPoolHeadWire + static_cast<std::size_t>(i) * stride + kPoolInvOff;
+        const std::size_t rowBase = kPoolHeadWire + bitmapBytes +
+                                    static_cast<std::size_t>(i) * stride +
+                                    relBefore * kRelRowBlockWire;
+        const std::size_t invBase = rowBase + kPoolInvOff;
         for (int s = 0; s < kInvSlots; ++s) {
             const std::size_t off =
                 invBase + static_cast<std::size_t>(s) * kItemSlotWire;
@@ -584,6 +615,10 @@ void remap_pool_blob(std::vector<std::uint8_t>& blob,
                 ++remapped;
             }
         }
+        // Блок отношений строки i лежит ПЕРЕД строкой i+1 — учёт после обработки
+        if (relations &&
+            ((blob[kPoolHeadWire + (i >> 3)] >> (i & 7)) & 1u) != 0u)
+            ++relBefore;
     }
     if (remapped > 0u || cleared > 0u) {
         std::fprintf(stderr,
@@ -666,7 +701,7 @@ static_assert(sizeof(SaveHeader) == kSaveHeaderWire,
               "SaveHeader happens to have no padding; if that changes, the wire size "
               "stays kSaveHeaderWire and only this assert needs relaxing");
 static_assert(kLedgerWire == 4 + 1);
-static_assert(kNeedsWire == 6 * 4 + 1);
+static_assert(kNeedsWire == 6 * 2 + 1 + 2);
 static_assert(kInventoryWire == 64 * 8);
 static_assert(kRangedWire == 16);
 static_assert(kCombatSaveWire == 75); // + kActingWire 54 (три окна по 18 Б)
@@ -682,7 +717,7 @@ static_assert(kSaveFixedWire ==
                   kFastTravelWire);
 static_assert(kFactionWire == 36);
 static_assert(kSaveHeaderWire + kSaveFixedWire + kFactionWire ==
-              842 + kCraftingWire + kEffectWire);
+              832 + kCraftingWire + kEffectWire); // 76 + 720 + 36
 
 static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 
@@ -2415,9 +2450,8 @@ void apply_player_snapshot(NpcPool& pool, NpcId id, const PlayerSnapshot& snap) 
     pool.needs(id) = snap.clock;
     pool.inventory(id) = snap.inv;
     pool.hp(id) = clamp_i16(snap.hp);
-    // See the header: a zero maximum would make `entity_health` report 0/0 and every
-    // heal a no-op, so a save that carries none leaves the row's own maximum alone.
-    if (snap.maxHp > 0) pool.max_hp(id) = clamp_i16(snap.maxHp);
+    // Максимум вычисляется на чтении из rpg_ ([npcs.md]): снапшотное maxHp
+    // игнорируется — колонки-носителя больше нет, лечить нечего.
 }
 
 } // namespace giga::game

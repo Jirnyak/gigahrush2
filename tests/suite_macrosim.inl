@@ -671,14 +671,14 @@ static void test_macrosim_all() {
         const NpcId actorId = pool.spawn();
         pool.faction(actorId) = static_cast<std::uint16_t>(Faction::Own);
         pool.hp(actorId) = 100;
-        pool.max_hp(actorId) = 100;
+        pool.rpg(actorId) = RpgStats{};
         const Entity actor = embody_as_player(reg, pool, actorId, 0);
         reg.get<Transform>(actor).pos = vec3{1.0f, 40.0f, 4.0f};
 
         const NpcId witId = pool.spawn();
         pool.faction(witId) = static_cast<std::uint16_t>(Faction::Citizens);
         pool.hp(witId) = 100;
-        pool.max_hp(witId) = 100;
+        pool.rpg(witId) = RpgStats{};
         const Entity wit = embody(reg, pool, witId, 0);
         reg.get<Transform>(wit).pos = vec3{kWorldExtent - 1.0f, 40.0f, 4.0f};
 
@@ -738,7 +738,7 @@ static void test_macrosim_all() {
         const NpcId freshWitId = pool.spawn();
         pool.faction(freshWitId) = static_cast<std::uint16_t>(Faction::Citizens);
         pool.hp(freshWitId) = 100;
-        pool.max_hp(freshWitId) = 100;
+        pool.rpg(freshWitId) = RpgStats{};
         const Entity freshWit = embody(reg, pool, freshWitId, 0);
         reg.get<Transform>(freshWit).pos = vec3{3.0f, 40.0f, 4.0f};
 
@@ -770,11 +770,11 @@ static void test_macrosim_all() {
 
         const NpcId pid = pool.spawn();
         pool.hp(pid) = 100;
-        pool.max_hp(pid) = 100;
+        pool.rpg(pid) = RpgStats{};
         const Entity pBody = embody_as_player(reg, pool, pid, 0);
 
         const NpcId cid = pool.spawn();
-        pool.max_hp(cid) = 100;
+        pool.rpg(cid) = RpgStats{};
         pool.hp(cid) = 30;
         pool.set_floor(cid, 0);
         (void)embody(reg, pool, cid, 0);
@@ -835,12 +835,12 @@ static void test_macrosim_all() {
 
         const NpcId pid = pool.spawn();
         pool.hp(pid) = 100;
-        pool.max_hp(pid) = 100;
+        pool.rpg(pid) = RpgStats{};
         const Entity pBody = embody_as_player(reg, pool, pid, 0);
 
         const NpcId cid = pool.spawn();
         pool.hp(cid) = 100;
-        pool.max_hp(cid) = 100;
+        pool.rpg(cid) = RpgStats{};
         pool.set_floor(cid, 0);
         const Entity cBody = embody(reg, pool, cid, 0);
 
@@ -923,9 +923,9 @@ static void test_macrosim_all() {
         const NpcId pid = pool.spawn();
         const NpcId nid = pool.spawn();
         pool.hp(pid) = 100;
-        pool.max_hp(pid) = 100;
+        pool.rpg(pid) = RpgStats{};
         pool.hp(nid) = 100;
-        pool.max_hp(nid) = 100;
+        pool.rpg(nid) = RpgStats{};
         const ItemId rub = money_unit();
         if (rub != kInvalidItem) {
             (void)inventory_give(pool.inventory(pid), rub, 500u);

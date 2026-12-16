@@ -1,5 +1,7 @@
 #include "game/demand.h"
 
+#include "game/needs.h"
+
 #include <cmath>
 
 namespace giga::game {
@@ -10,6 +12,7 @@ void demand_from_needs_table(const Needs& n, std::size_t verbCount,
                              const std::int16_t* floorE3,
                              const VerbId* patienceSource, DemandE3* out) {
     if (out == nullptr || verbCount == 0) return;
+    const NeedsFloat nd = needs_unpack(n);
     for (std::size_t v = 0; v < verbCount; ++v) {
         const std::uint8_t mask = needMask != nullptr ? needMask[v] : 0u;
         float p = 0.0f;
@@ -18,23 +21,23 @@ void demand_from_needs_table(const Needs& n, std::size_t verbCount,
                                     ? patienceSource[v]
                                     : static_cast<VerbId>(v);
             if (mask & kVerbNeedFood) {
-                const float f = needs_low_pressure(pvid, n.food);
+                const float f = needs_low_pressure(pvid, nd.food);
                 if (f > p) p = f;
             }
             if (mask & kVerbNeedWater) {
-                const float w = needs_low_pressure(pvid, n.water);
+                const float w = needs_low_pressure(pvid, nd.water);
                 if (w > p) p = w;
             }
             if (mask & kVerbNeedSleep) {
-                const float s = needs_low_pressure(pvid, n.sleep);
+                const float s = needs_low_pressure(pvid, nd.sleep);
                 if (s > p) p = s;
             }
             if (mask & kVerbNeedPee) {
-                const float u = needs_high_pressure(pvid, n.pee);
+                const float u = needs_high_pressure(pvid, nd.pee);
                 if (u > p) p = u;
             }
             if (mask & kVerbNeedPoo) {
-                const float o = needs_high_pressure(pvid, n.poo);
+                const float o = needs_high_pressure(pvid, nd.poo);
                 if (o > p) p = o;
             }
         }

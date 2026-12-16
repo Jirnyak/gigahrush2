@@ -83,8 +83,11 @@ The pool is **fixed at `2^20 = 1,048,576` slots** (`kNpcPoolSize`) — a power o
 two so an id masks/indexes without a divide and the table is a fixed rectangle.
 **The id *is* the slot index**, stable for the NPC's whole life, so lookup is
 O(1) and the arrays stay dense. Slots are **bump-allocated** from a monotonic
-high-water mark (`count()`); ~950k (`kNpcActiveTarget`) are populated at world
-start and the tail is a **reserve plast** of blanks for runtime spawns.
+high-water mark (`count()`); кап макропопуляции — сам прямоугольник пула
+(`kNpcPoolSize = 2^20`, решение владельца 16.12.2026): отдельной константы
+«активного населения» больше нет — `kNpcActiveTarget` снесён, его доктрина
+живёт здесь, а не в коде. Незаполненный хвост — резерв пустых строк под
+спавн во время игры.
 
 **The dead are never reclaimed BY DEFAULT.** `kill()` clears the `NpcAlive` bit but
 keeps the slot and id forever; new NPCs come from the reserve (bump the tail), not by
@@ -109,17 +112,36 @@ Each NPC row carries (`src/game/npc_pool.h`):
   (target id + signed `affinity` + generation check in `pad`). A hard cap keeps
   the row fixed-size and the table a flat rectangle — no per-NPC allocation, O(1)
   to scan an NPC's relations.
-- **State** — flags, hp/max_hp, faction, floor label + macro cell (cx/cy/cz),
-  plus `Needs` (`40 B`, `kNeedsWire = 37`).
+- **State** — flags, hp, faction, floor label + macro cell (cx/cy/cz),
+  plus `Needs` (`16 Б`, `kNeedsWire = 15` — шесть u16-фикспоинтов 0..65535,
+  где 65535 = 100%, + seeded; решение владельца 16.12.2026). Максимум HP —
+  **вычисляемый** ([npcs.md], решение владельца 16.12.2026): источник один —
+  `max_hp(id)` читается из RPG-листа записи, как в MMORPG; колонка
+  `maxHp_` и её body-потолок снесены вместе с ней.
 - **Inventory** — a full **inline 8×8 `Inventory`** ([items.md](items.md)),
-  carried by *every* NPC in the macro row, not just embodied ones (`384 B` =
-  `6 B × 64` slots with `u16 count` and `u8 condition`). No macro/embodied
+  carried by *every* NPC in the macro row, not just embodied ones (`512 B` =
+  `8 B × 64` slots with `u16 count` and `u16 charge`). No macro/embodied
   special case: embodiment shares the same pool row. See [src/game/inventory.h](src/game/inventory.h).
 
 Because the tables are flat and dense they **serialize verbatim** with the save
-(`NpcPool::save_rows` / `load_rows`, `kPoolRowWire = 386` / `434` with names;
-save `v31` serializes all `RpgStats` sheets inside `NpcPool` rows via
-`sheets_to_rows`, with no separate `kRpgWire` tail).
+(`NpcPool::save_rows` / `load_rows`; v53: строка пула — 612 Б с байтом мозга
+(Б28, после фракции) и без имён,
+`kPoolFixedWire` из [src/game/npc_pool_wire.h](src/game/npc_pool_wire.h) —
+все числа формата сейва в одном заголовке; имена — хвостом под флагом,
+блоки отношений — по presence-битмапу строк).
+
+### Горячая арена и холодные DEMAND-чанки (решение владельца 16.12.2026)
+
+Память пула двухъярусная. **Холодные колонки** (инвентарь, нужды, имена,
+отношения) нарезаны на **DEMAND-чанки по `kNpcLazyChunk = 4096` id-строк**:
+чанк выделяется первым касанием, никогда не реаллокуется (ссылки стабильны)
+и не освобождается (LRU не делать) — кроме `init()`. **Горячая арена** —
+монолитная преаллокация на кап этажа `kArenaCapacity = 2^14` тел (≈11,1 МиБ),
+ноль аллокаций в игре: `embody` связывает строку в арену (`arena_bind`),
+`fold_back` возвращает её в холод (`arena_fold_back`), шов пересева —
+`repurpose_hot_arena` в `ensure_loaded` (`floor_stream`). Все константы —
+в `src/game/npc_pool.h` под static_assert'ами, включая бюджет-ассерт
+воплощения.
 
 ## Character-sheet fields (live SoA)
 
@@ -232,8 +254,8 @@ growing per visit.
   run, Froude law, `guide_step`), and XP (`deed_xp_step`) are identical for every body; the
   player is not privileged ([ecs.md](ecs.md)).
 - **Embodied brain (#12 — [ai.md](ai.md); #12a/#12b/#12c BUILT — the crowd
-  moves).** On the live floor each embodied NPC runs a **utility-AI**: 0..100 needs
-  decay (`40 B` `Needs`), `perceive_step` fills `Senses`, a pure scorer ranks 13
+  moves).** On the live floor each embodied NPC runs a **utility-AI**: needs
+  decay (`16 Б` `Needs`: шесть целых баров u16 0..65535 = 100%), `perceive_step` fills `Senses`, a pure scorer ranks 13
   intents, argmax + hysteresis picks one, and per-frame steering passes (`ai_step`,
   `ai_patrol_step`, `place_errand_step`, `ai_fight_step`, `perceive_step`,
   `wander_step`) submit ranked `Steer` claims to the single horizontal `Velocity`
