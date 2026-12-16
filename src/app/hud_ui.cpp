@@ -67,6 +67,19 @@ bool line_fade_visible(const LineFade& f, const HudContext& c, float& alpha) {
 void line_fade_step(LineFade& f, const char* line, const HudContext& c, float& alpha) {
     if (has_non_ws(line)) {
         std::snprintf(f.text, sizeof f.text, "%s", line);
+        std::size_t len = std::strlen(f.text);
+        const unsigned char last = static_cast<unsigned char>(f.text[len - 1]);
+        if (last >= 0x80u) {
+            std::size_t lead = len;
+            while (lead > 0 && static_cast<unsigned char>(f.text[lead - 1]) >= 0x80u &&
+                   static_cast<unsigned char>(f.text[lead - 1]) < 0xC0u)
+                --lead;
+            if (lead > 0) {
+                const unsigned char b = static_cast<unsigned char>(f.text[lead - 1]);
+                const std::size_t need = b < 0xE0u ? 2u : (b < 0xF0u ? 3u : 4u);
+                if (len - lead < need - 1) f.text[lead - 1] = '\0';
+            }
+        }
         f.lastSeenTick = c.tick;
         alpha = 1.0f;
         return;
