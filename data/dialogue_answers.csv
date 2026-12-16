@@ -282,6 +282,7 @@ ask_standing,ЧТО ОБО МНЕ ПОМНЯТ,,,,,deed_fork,проверка п
 ask_standing,КТО Я ПО ВЫСЛУГЕ,,,,,rank_fork,проверка уровня говорящего
 ask_standing,ЧИСТАЯ СОВЕСТЬ,deed_clean_hands,,,,lore_deed_clean,чистая летопись без убийств и грабежа
 ask_standing,КТО ВЫ ТАКИЕ?,,,,,partner_faction_fork,рассказ о фракции собеседника
+ask_standing,НАВОДКА ДЛЯ СВОИХ,high_reputation_ally,,,,lore_rel_trusted,свои по высшему разряду (отношение не ниже 70)
 ask_standing,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
 partner_faction_fork,,partner_citizen,,,,lore_who_citizens,собеседник из жильцов
 partner_faction_fork,,partner_liquidator,,,,lore_who_liquidators,собеседник из ликвидаторов

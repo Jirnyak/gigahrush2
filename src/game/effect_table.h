@@ -61,10 +61,10 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Psi, EffectOp::Bar, 10.0f, 0u, kNoCond, kPerNone},  // psi_holy: святая вода: +10 ПСИ — число из текста строки предмета
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.25f, 0u, 81, kPerNone},  // spore_haze: за засовом пока Самосбор скребёт створку — +25% запаса ПСИ; стены держат и ты держись
     EffectDef{Quantity::Cooldown, EffectOp::Pct, 0.22f, 0u, 49, kPerNone},  // spore_cough: после отбоя Самосбора руки ещё гуляют: +22% к откату удара и выстрела
-    EffectDef{Quantity::Upkeep, EffectOp::Pct, 0.45f, 750u, 23, kPerNone},  // spore_exhaust: ускоренный расход воды и еды на +45% без противогаза ИП-4 и без брони ликвидатора
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.35f, 0u, 111, kPerNone},  // spore_exhaust: перк: ускорение отката тяжёлого удара с топором аварийной группы в руках (1/1.35)
     EffectDef{Quantity::Spread, EffectOp::Inv, 0.25f, 0u, 29, kPerNone},  // gas_choke: в самой буре прицел наоборот ровный: -20% разброса (1/1.25); кто паникует — тот мажет
     EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, 45, kPerNone},  // gas_blur: в загазованных пролётах руки свои: +18% силы ног и хвата
-    EffectDef{Quantity::Spread, EffectOp::Pct, 0.35f, 500u, 20, kPerNone},  // smoke_cough: дым мешает целиться (+35% разброса) без противогаза ИП-4
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.25f, 0u, 112, kPerNone},  // smoke_cough: перк: +25% запаса здоровья при ношении Сердечного Зажима Шва
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.22f, 0u, 21, kPerNone},  // gasmask_seal: стоячий эффект надетого противогаза ИП-4: ровное дыхание снижает расход запасов
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.22f, 0u, 21, kPerNone},  // gasmask_seal_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.22f, 0u, 21, kPerNone},  // gasmask_seal_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
@@ -74,8 +74,8 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.1f, 1250u, kNoCond, kPerNone},  // antispore_clear: противоспоровый ингалятор: +10% скорости хода на 10 с
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 1875u, kNoCond, kPerNone},  // stim_focus: боевой фокус на 15 с: -20% разброса
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.15f, 1875u, kNoCond, kPerNone},  // stim_rush: ускорение хода на +15% на 15 с
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.2f, 1500u, kNoCond, kPerNone},  // adrenaline_melee: усиленный замах +20% на 12 с
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.25f, 2500u, kNoCond, kPerNone},  // field_insight: +25% к опыту за деяния на 20 с (читает deed_xp_step через body_quantity)
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.28f, 0u, 110, kPerNone},  // adrenaline_melee: перк: +28% урона в ближнем бою с пожарным топором в руках
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.3f, 0u, 113, kPerNone},  // field_insight: перк: +30% к опыту за деяния при ношении Глазницы Веретара
     EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // iron_constitution: перк: +15% к максимуму здоровья
     EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // iron_constitution_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.18f, 0u, 28, kPerNone},  // hermetic_fortitude: перк: +18% к запасу здоровья внутри гермозоны
@@ -206,7 +206,7 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // siren_mind: перк: +22% к запасу ПСИ при предупреждении самосбора
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // siren_mind_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.2f, 0u, 28, kPerNone},  // hermetic_pack: перк: +20% к переносимому весу внутри гермозоны
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pit_vigor: перк: +18% к максимуму здоровья
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 114, kPerNone},  // pit_vigor: перк: +28% запаса здоровья при ношении Медного Якоря Ликвидатора
     EffectDef{Quantity::Force, EffectOp::Pct, 0.3f, 0u, kNoCond, kPerNone},  // pit_vigor_2: билд-перк: +30% силы ног и хвата ценой опыта
     EffectDef{Quantity::Xp, EffectOp::Pct, -0.1f, 0u, kNoCond, kPerNone},  // pit_fury: цена «Железного хвата»: -10% опыта за деяния — всё время в кузне недоучился
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.22f, 0u, 26, kPerNone},  // smoke_brawl: перк: +22% урона в ближнем бою в дыму
@@ -575,10 +575,10 @@ inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
     "Благодать",
     "Засов за спиной",
     "Руки после бури",
-    "Споровая одышка",
+    "Замах ГУСЛ",
     "Глаз бури",
     "Метановая закалка",
-    "Задымление",
+    "Резонанс Зажима",
     "Изоляция ИП-4",
     "Изоляция ИП-4 2",
     "Изоляция ИП-4 3",
@@ -588,8 +588,8 @@ inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
     "Чистые лёгкие",
     "Стимулятор: фокус",
     "Стимулятор: рывок",
-    "Прилив сил",
-    "Полевой навык",
+    "Пожарный размах",
+    "Выписка Веретара",
     "Крепкая закалка",
     "Крепкая закалка 2",
     "Покой за гермой",
@@ -720,7 +720,7 @@ inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
     "Ясный счёт при сирене",
     "Ясный счёт при сирене 2",
     "Стеллажный вьюк",
-    "Запас прочности",
+    "Опора Якоря",
     "Железный хват",
     "Недоучка",
     "Удар вслепую",

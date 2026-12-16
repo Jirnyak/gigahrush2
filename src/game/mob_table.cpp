@@ -467,8 +467,8 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 85000, 7,
              {10, kNoMobAct, kNoMobAct} },
     // [41] BORSHCHEVIK
-    MobDef{ 0u,
-             72, 15, 350, 1350, 2700,
+    MobDef{ f(AiFlag::Immobile),
+             72, 15, 0, 1350, 2700,
              0, 12,
              0, 0, 0,
              u8(MobKind::Borshchevik), u8(MobTier::Heavy),
@@ -709,8 +709,8 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              32, 40000, 6,
              {4, kNoMobAct, kNoMobAct} },
     // [63] BLOOD_PLANT
-    MobDef{ 0u,
-             110, 22, 350, 1750, 2800,
+    MobDef{ f(AiFlag::Immobile),
+             110, 22, 0, 1750, 2800,
              0, 2,
              0, 0, 0,
              u8(MobKind::BloodPlant), u8(MobTier::Heavy),
