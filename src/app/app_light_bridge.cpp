@@ -5,6 +5,7 @@
 #include <cstdlib>
 
 #include "app/app_prof_stats.h"
+#include "app/settings_ui.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/combat.h"
@@ -159,6 +160,8 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
                                             const vec3& camPos, float timeSec,
                                             const Registry& reg,
                                             LayerId activeLayer) {
+    // Safe Mode (GH2-0836): мерцание света глушится — все профили дают нейтральную 1.0.
+    const bool safeNoFlicker = ui_runtime_config().safeNoFlicker;
     if (lightTableUploadedGen_ != staticTableGen) {
         grid.set_static_table(
             staticLightBase_.data(),
@@ -204,9 +207,11 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
             grid.add_light(
                 tr.pos, radiusM, game::light_color(ld),
                 static_cast<float>(ld.intensityE3) * 0.001f *
-                    game::flicker_factor(
-                        static_cast<game::FlickerProfile>(ld.flicker), tr.pos,
-                        timeSec));
+                    (safeNoFlicker
+                         ? 1.0f
+                         : game::flicker_factor(
+                               static_cast<game::FlickerProfile>(ld.flicker),
+                               tr.pos, timeSec)));
     }
 
     std::uint32_t dbgTotal = 0, dbgLit = 0, dbgInactive = 0, dbgCulled = 0;
@@ -224,8 +229,12 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
             }
 
             const vec3 pos = game::lamp_point(reg, e, tr.pos, pl);
-            const float flicker = game::flicker_factor(
-                static_cast<game::FlickerProfile>(pl.flicker), pos, timeSec);
+            const float flicker =
+                safeNoFlicker
+                    ? 1.0f
+                    : game::flicker_factor(
+                          static_cast<game::FlickerProfile>(pl.flicker), pos,
+                          timeSec);
 
             if (reg.all_of<game::StaticPropTag>(e)) {
                 if (pl.slot < lampTable.level.size())
@@ -260,8 +269,11 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
         if (!light_reaches_view(h.pos, h.radiusM)) continue;
         const float intensity =
             h.level *
-            game::flicker_factor(static_cast<game::FlickerProfile>(h.flicker),
-                                 h.pos, timeSec);
+            (safeNoFlicker
+                 ? 1.0f
+                 : game::flicker_factor(
+                       static_cast<game::FlickerProfile>(h.flicker), h.pos,
+                       timeSec));
         if (h.cosOuter > -1.5f)
             grid.add_light(h.pos, h.radiusM, h.color, intensity, h.dir,
                            h.cosOuter);
