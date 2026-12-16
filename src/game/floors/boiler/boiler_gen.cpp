@@ -1369,15 +1369,10 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
                      declPump) != kNoRoom)
         ++n;
 
-    // GH2-0260: добор именованных зон до >= 14 — машзал котлов, третья
-    // сателлитная галерея, диспетчерская кочегара, насосная, склад ГСМ,
-    // слесарка, санблок, 4 паровых шлюза, тайник S1. Владельцы — через
-    // floor_room_owner (микс котельной: Citizens/Liquidators).
     std::int16_t declZone[kVerbCount] = {};
     declZone[kVerbWork] = 12;
     declZone[kVerbStore] = 10;
 
-    // Машзал котлов — центральный цилиндр на нижнем ярусе.
     const RoomBox machBox{w8(kMainBoilerX - 6), w8(kMainBoilerY - 6), 3u, 13u,
                           13u, kRoomH};
     if (room_declare(out, &machBox, 1, 0u,
@@ -1385,7 +1380,6 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
                      declZone) != kNoRoom)
         ++n;
 
-    // Третья сателлитная галерея — турбинный блок (юго-восток).
     const RoomBox satThird{w8(kTurbineX - 4), w8(kTurbineY - 4), 3u, 9u, 9u,
                            kRoomH};
     if (room_declare(out, &satThird, 1, 0u,
@@ -1393,7 +1387,6 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
                      declZone) != kNoRoom)
         ++n;
 
-    // Диспетчерская кочегара — у герметичного бокса первого хаба.
     std::int16_t declDisp[kVerbCount] = {};
     declDisp[kVerbSocial] = 12;
     declDisp[kVerbWork] = 10;
@@ -1405,7 +1398,6 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
                      declDisp) != kNoRoom)
         ++n;
 
-    // Насосная — у юго-западной лестничной башни.
     const RoomBox pumpHall{w8(kMainBoilerX - 22), w8(kMainBoilerY - 36), 3u,
                            8u, 6u, kRoomH};
     if (room_declare(out, &pumpHall, 1, 0u,
@@ -1413,7 +1405,6 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
                      declZone) != kNoRoom)
         ++n;
 
-    // Склад ГСМ — восточная галерея нижнего яруса.
     const RoomBox fuelStore{w8(kMainBoilerX + 14), w8(kMainBoilerY - 4), 3u,
                             8u, 9u, kRoomH};
     if (room_declare(out, &fuelStore, 1, 0u,
@@ -1421,7 +1412,6 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
                      declZone) != kNoRoom)
         ++n;
 
-    // Слесарная мастерская — у турбины.
     const RoomBox locksmith{w8(kTurbineX - 12), w8(kTurbineY - 8), 3u, 7u, 7u,
                             kRoomH};
     if (room_declare(out, &locksmith, 1, 0u,
@@ -1429,7 +1419,6 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
                      declZone) != kNoRoom)
         ++n;
 
-    // Санблок кочегаров — рядом с тайником S1.
     std::int16_t declSan[kVerbCount] = {};
     declSan[kVerbToilet] = 20;
     declSan[kVerbDrink] = 8;
@@ -1439,7 +1428,6 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
                      declSan) != kNoRoom)
         ++n;
 
-    // 4 паровых шлюза — по углам тора (лестничные башни).
     static constexpr int kAirlockCorners[4][2] = {
         {28, 14}, {92, 14}, {28, 78}, {92, 78},
     };
@@ -1451,7 +1439,6 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
             ++n;
     }
 
-    // Тайник S1 — замурованная зольниковая ниша (не герметичная).
     std::int16_t declS1[kVerbCount] = {};
     declS1[kVerbStore] = 16;
     declS1[kVerbShelter] = 8;

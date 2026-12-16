@@ -333,7 +333,6 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                   0.177f, 0.18f, kBoCrateNone, ctx.number,
                                   lh) != entt::null)
             ++placed;
-        // Ящик под рапорт смены #7 — у вентильной сборки (GH2-0262).
         if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
                               lh ^ 0xD110u, cx - 1, cy - 1, 2, upFace,
                               anchor_face_pack(0, -1), PropId::SupplyCrate,
@@ -369,7 +368,6 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
             entt::null)
             ++placed;
 
-        // Диспетчерская кочегара: быт + радиаторы (GH2-0265, GH2-0267).
         {
             const int dtx = cx - 3;
             const int dty = dyHerm + 1;
@@ -501,7 +499,6 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                   anchor_face_pack(0, s), PropId::FloodLamp,
                                   light_row("welding_floodlight"), 0.18f, 0.0f))
                 ++placed;
-            // Укрытия верхних сателлитных галерей (GH2-0270).
             const BoCrateKind galCk =
                 s > 0 ? kBoCrateBoilerBox : kBoCratePublic;
             const PropId galProps[4] = {PropId::WoodBox, PropId::CableDrum,
@@ -583,7 +580,6 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
         }
     }
 
-    // Радиаторы по периметру ярусных площадок (GH2-0265).
     for (int t = 1; t < kBoModTierCount; ++t) {
         const int deckZ = kBoModTierWalkZ[t] - 1;
         for (int line : {16, 80}) {
@@ -662,7 +658,6 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                           anchor_face_pack(1, -1), PropId::CableDrum,
                           kNoInteract, kNoLight, kBoCrateNone) != entt::null)
         ++placed;
-    // Терминал слесарной — третий тип станции мастерской (GH2-0264).
     if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
                           salt ^ 0x8005u, 80, 106, 2, upFace,
                           anchor_face_pack(1, -1), PropId::Terminal,
@@ -717,7 +712,6 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
         entt::null)
         ++placed;
 
-    // Санблок кочегаров у S1 (GH2-0269).
     {
         const BoFurnSpec sanFurn[5] = {
             {PropId::ToiletPan, interact_row("toilet_pan")},
@@ -757,7 +751,6 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                   0.14f, 0.0f))
                 ++placed;
         }
-        // Таблички у лестничных башен (GH2-0268).
         if (bo_place_wall_fixture(reg, world, layer, st[0], st[1] - 1, 6,
                                   anchor_face_pack(1, -1),
                                   PropId::SignDanger6000v, 0.040f, 0.28f,
