@@ -6,6 +6,7 @@
 #include "core/math.h"
 #include "ecs/registry.h"
 #include "game/demand.h"
+#include "game/action_table.h" // ActionId — деяние носителя по имени (Б6/Р5)
 #include "game/item_table.h"
 #include "game/npc_pool.h"
 #include "game/prop_table.h"
@@ -69,7 +70,8 @@ const char* serve_refusal_text(ServeRefusal r);
 
 ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
                          const vec3& pos, VerbId verb, ItemId item,
-                         ServeTick& out);
+                         ServeTick& out,
+                         ActionId namedAct = static_cast<ActionId>(kActionCount));
 
 VerbId serve_item_verb(ItemId item);
 

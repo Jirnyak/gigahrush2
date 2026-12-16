@@ -82,6 +82,33 @@ const std::array<std::array<std::int16_t, kVerbCount>, kInteractCount> kInteract
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // locked_locker
 }};
 
+const std::array<std::array<ActionId, kInteractActsMax>, kInteractCount> kInteractActs = {{
+    {{kNoInteractAct, kNoInteractAct}},  // terminal
+    {{kNoInteractAct, kNoInteractAct}},  // light_bulb
+    {{kNoInteractAct, kNoInteractAct}},  // corpse
+    {{kNoInteractAct, kNoInteractAct}},  // loot
+    {{kNoInteractAct, kNoInteractAct}},  // npc
+    {{kNoInteractAct, kNoInteractAct}},  // crate
+    {{kNoInteractAct, kNoInteractAct}},  // lift_call
+    {{kNoInteractAct, kNoInteractAct}},  // lift_panel
+    {{kNoInteractAct, kNoInteractAct}},  // workbench
+    {{kNoInteractAct, kNoInteractAct}},  // lathe
+    {{kNoInteractAct, kNoInteractAct}},  // lab_bench
+    {{kNoInteractAct, kNoInteractAct}},  // serve
+    {{7, kNoInteractAct}},  // kitchen_stove
+    {{7, kNoInteractAct}},  // kitchen_table
+    {{9, kNoInteractAct}},  // toilet_pan
+    {{6, kNoInteractAct}},  // bed_cot
+    {{6, kNoInteractAct}},  // sofa
+    {{8, kNoInteractAct}},  // sink
+    {{kNoInteractAct, kNoInteractAct}},  // safe
+    {{kNoInteractAct, kNoInteractAct}},  // cash_desk
+    {{8, kNoInteractAct}},  // drinking_fountain
+    {{6, kNoInteractAct}},  // bench
+    {{kNoInteractAct, kNoInteractAct}},  // medicine_cabinet
+    {{kNoInteractAct, kNoInteractAct}},  // locked_locker
+}};
+
 const std::array<std::uint16_t, kInteractKindCount> kInteractKindDefaultRow = {{
     0u,  // Terminal
     1u,  // LightBulb

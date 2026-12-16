@@ -169,7 +169,8 @@ const char* focus_prompt(const Focus& f, const World& w, const Doors& doors,
             if (const Interactable* ia = reg->try_get<Interactable>(f.entity)) {
                 if (f.kind == Interactable::Kind::Serve) {
                     const VerbId v = serve_interact_verb(ia->row);
-                    if (v < kVerbCount) return kActionNames[kVerbAction[v]];
+                    if (v < kVerbCount)
+                        return kActionNames[serve_interact_act(ia->row, v)];
                 }
                 if (interact_valid(ia->row))
                     return interact_def(ia->row).prompt;

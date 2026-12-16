@@ -169,8 +169,12 @@ VerbId serve_item_verb(ItemId item) {
 
 ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
                          const vec3& pos, VerbId verb, ItemId item,
-                         ServeTick& out) {
-    if (verb >= kVerbCount || kVerbAction[verb] >= kActionCount)
+                         ServeTick& out, const ActionId namedAct) {
+    // ДЕЯНИЕ НОСИТЕЛЯ (Б6/Р5): названное навесом обязано держать глагол окна;
+    // без имени — прежняя дверь словаря kVerbAction.
+    if (verb >= kVerbCount) return ServeRefusal::NoRow;
+    const ActionId a = namedAct < kActionCount ? namedAct : kVerbAction[verb];
+    if (a >= kActionCount || (namedAct < kActionCount && kActionVerb[a] != verb))
         return ServeRefusal::NoRow;
     Acting* act = ctx.reg.try_get<Acting>(e);
     if (act != nullptr && act_open(act_slot(*act, ActSlot::Body), ctx.tick))
@@ -209,7 +213,6 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
             return ServeRefusal::NoPlace;
     }
 
-    const ActionId a = kVerbAction[verb];
     if (act == nullptr) act = &ctx.reg.emplace<Acting>(e);
     const ActCarrier carrier{
         .lenMs = item != kInvalidItem ? item_use_ms(item) : 0u, .item = item};

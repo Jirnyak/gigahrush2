@@ -947,7 +947,8 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                     deed_say(ctx,
                              game::serve_start(sc, ctx.player, nrF->id, ppos, v,
                                                game::kInvalidItem,
-                                               ctx.serveTick),
+                                               ctx.serveTick,
+                                               game::serve_interact_act(ia->row, v)),
                              v);
                 }
             }
