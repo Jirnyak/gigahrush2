@@ -15,7 +15,7 @@
 
 namespace giga::game {
 
-inline constexpr std::uint8_t kLootProfileCount = 155u;
+inline constexpr std::uint8_t kLootProfileCount = 159u;
 
 struct LootProfile {
     const char* id;
@@ -345,6 +345,14 @@ inline constexpr LootProfile kLootProfiles[kLootProfileCount] = {
     {"scientists_reactor", Faction::Scientists, "Reactor", 200, 1, 3, 1, {190, 45, 70, 340, 110, 300, 100, 120, 260}, 90, 6, ItemId{342}, 70},
     // глубинный рейдёр #-2 Реактора: тяжёлый ствол, спецпатроны, броня и редкие схемы
     {"wild_reactor", Faction::Wild, "Reactor", 400, 1, 3, 2, {160, 1480, 80, 220, 180, 220, 100, 130, 200}, 100, 3, ItemId{342}, 0},
+    // двойное дно тары рынка №14: контрабанда, чертежи, фальшивые пропуска, спецпатроны и наличные
+    {"crate_bazaar_contraband", Faction::Count, "", 460, 2, 4, 2, {300, 260, 80, 160, 260, 200, 80, 80, 280}, 220, 22, ItemId{342}, 0},
+    // оружейный запас станции №-1: нарезное, спецпатроны, броня и ракетница
+    {"crate_metro_armory", Faction::Count, "", 800, 2, 4, 2, {220, 340, 60, 180, 300, 200, 60, 120, 240}, 220, 14, ItemId{342}, 0},
+    // морозильный шкаф убойного цеха №15: мясные туши и пробы, ножи, брезент и наличные с реализации
+    {"crate_slaughter_cold_locker", Faction::Count, "", 380, 2, 4, 1, {320, 160, 240, 140, 120, 260, 100, 60, 180}, 140, 10, ItemId{342}, 0},
+    // ящик саншлюза БЩУ #-2: ИП-4, дозиметры, сменное бельё, ПСИ-стабилизаторы и пакеты для грязного
+    {"crate_reactor_decon", Faction::Count, "", 700, 2, 4, 2, {260, 120, 140, 300, 180, 180, 120, 140, 300}, 180, 14, ItemId{342}, 0},
 };
 
 } // namespace giga::game

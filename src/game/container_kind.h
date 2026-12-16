@@ -9,7 +9,7 @@
 
 namespace giga::game {
 
-inline constexpr std::uint8_t kContainerKindCount = 38u;
+inline constexpr std::uint8_t kContainerKindCount = 42u;
 
 enum class ContainerKind : std::uint8_t {
     PublicBox,
@@ -50,6 +50,10 @@ enum class ContainerKind : std::uint8_t {
     ReactorCoreSafe,
     MetroLocker,
     BazaarLockbox,
+    BazaarContrabandCrate,
+    MetroArmoryBox,
+    SlaughterColdLocker,
+    ReactorDeconCase,
     Count
 };
 
@@ -137,6 +141,14 @@ inline constexpr ContainerDef kContainerDefs[kContainerKindCount] = {
     {"metro_locker", interact_row("locked_locker"), 123, "ШКАФ ДЕЖУРНОГО МЕТРО"},
     // запертый ларь рынка №14: контрабанда, редкие запчасти, патроны и наличные
     {"bazaar_lockbox", interact_row("locked_locker"), 124, "КАССОВЫЙ ЯЩИК БАЗАРА"},
+    // двойное дно тары с рынка №14: под галетами — то, что везут мимо досмотра
+    {"bazaar_contraband_crate", interact_row("crate"), 155, "ЯЩИК КОНТРАБАНДЫ"},
+    // запас станции №-1 под замком: нарезное, спецпатроны, броня и ракетница
+    {"metro_armory_box", interact_row("locked_locker"), 156, "ОРУЖЕЙНЫЙ ЯЩИК МЕТРО"},
+    // морозильный шкаф цеха №15: мороженое мясо, пробы, ножи обвальщика и брезент
+    {"slaughter_cold_locker", interact_row("locked_locker"), 157, "ХОЛОДНЫЙ ШКАФ ЦЕХА"},
+    // ящик саншлюза БЩУ #-2: сменное бельё, ИП-4, дозиметры и пакеты для грязного
+    {"reactor_decon_case", interact_row("crate"), 158, "ЯЩИК ДЕЗАКТИВАЦИИ"},
 };
 
 inline const ContainerDef& container_def(ContainerKind k) {
