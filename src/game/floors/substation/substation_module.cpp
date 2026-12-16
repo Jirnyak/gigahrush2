@@ -277,6 +277,18 @@ void sub_place_cathedral_machinery(const FloorPlaceCtx& ctx, SubLightState& st,
         }
     }
 
+    for (const SubTransformerBank& b : kSubBanks) {
+        if (sub_place_stand(ctx, b.cx - 5, b.cy - 4, 14, 0u,
+                            PropId::FuelBarrel) != entt::null)
+            ++placed;
+        if (sub_place_stand(ctx, b.cx + 5, b.cy + 4, 14, 2u,
+                            PropId::GasCylinder) != entt::null)
+            ++placed;
+        if (sub_place_stand(ctx, b.cx + 5, b.cy - 4, 14, 2u,
+                            PropId::FuelBarrel) != entt::null)
+            ++placed;
+    }
+
     for (int x = 8; x < kMacroDim; x += 16) {
         const std::uint8_t ph = static_cast<std::uint8_t>((x >> 4) & 3);
         if (sub_place_light(ctx, st, x, 30, 26, kFaceNegZ, PropId::BareBulb,

@@ -131,16 +131,6 @@ inline constexpr SubHubInfo kSubHubs[4] = {
     {80, 80, {74, 74, 86, 86}, {87, 76, 92, 84}, 87, 80, 0u},
 };
 
-struct SubTransformerBank {
-    int cx;
-    int cy;
-};
-
-inline constexpr SubTransformerBank kSubBanks[8] = {
-    {12, 38}, {44, 38}, {76, 38}, {108, 38},
-    {12, 58}, {44, 58}, {76, 58}, {108, 58},
-};
-
 struct SubStairTower {
     int x0;
     int y0;
