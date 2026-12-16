@@ -812,6 +812,29 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
     }
 
     std::uint32_t corridorLamps = 0;
+    const std::uint32_t spotHash =
+        hash_u32(ctx.seed ^ 0x70616469u ^ 0x53503054u);
+    {
+        std::uint8_t hx1 = 0u, hy1 = 0u;
+        fast_hub_cell(1, hx1, hy1);
+        const int s4x = static_cast<int>(hx1) + 6;
+        const int s4y = static_cast<int>(hy1) + 1;
+        const int s4b = 12 + static_cast<int>((spotHash >> 4) % 5u) * kStorey;
+        if (grid.mask(s4x, s4y, s4b).empty() &&
+            surface_face_at(grid, s4x, s4y, s4b - 1, upFace).columns >= 56 &&
+            place_prop_standing(reg, world, layer, s4x, s4y, s4b - 1, upFace,
+                                anchor_face_pack(1, -1),
+                                PropId::FuelBarrel) != entt::null)
+            ++count;
+        const int s2x = static_cast<int>(hx1) - 6;
+        const int s2b = static_cast<int>((spotHash >> 12) % 5u) * kStorey;
+        if (grid.mask(s2x, s4y, s2b).empty() &&
+            surface_face_at(grid, s2x, s4y, s2b - 1, upFace).columns >= 56 &&
+            place_prop_standing(reg, world, layer, s2x, s4y, s2b - 1, upFace,
+                                anchor_face_pack(1, -1),
+                                PropId::AcidCanister) != entt::null)
+            ++count;
+    }
     const std::uint32_t liqHash =
         hash_u32(ctx.seed ^ 0x70616469u ^ 0x4C495155u);
     const int liqStorey = 1 + static_cast<int>((liqHash >> 4) % 11u);
