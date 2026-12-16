@@ -49,8 +49,10 @@
 
 cmake_minimum_required(VERSION 3.20)
 
-if(NOT DEFINED GIGA_ROOT)
+if(NOT DEFINED GIGA_ROOT OR GIGA_ROOT STREQUAL "")
     get_filename_component(GIGA_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
+else()
+    get_filename_component(GIGA_ROOT "${GIGA_ROOT}" ABSOLUTE)
 endif()
 
 set(LADDER_FAILURES "")

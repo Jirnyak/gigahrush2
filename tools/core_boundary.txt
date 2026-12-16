@@ -29,6 +29,7 @@ shaders/medium_sim.comp     core
 shaders/verlet_sim.comp     core
 shaders/bitmask_stand.comp  core
 tools/                      core
+tools/capture_showcase.py   shell
 tests/                      core
 data/                       open
 data/verbs.csv              core
