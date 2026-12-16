@@ -42,6 +42,7 @@ imgui.ini
 # save backups are regenerated output.
 !assets/models/*/*_atlas.png
 !assets/models/*/*_mask.png
+!Docs/staged/props_weapons/*_atlas.png
 *.blend1
 /assets/models/showcase.blend
 
