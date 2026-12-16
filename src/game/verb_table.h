@@ -43,8 +43,10 @@ inline constexpr VerbId kVerbKill = 17;  // деяние S19; rel = прежни
 inline constexpr VerbId kVerbRob = 18;  // деяние S19; rel = kill/2; продюсер — сделка без согласия (S14.2 при посадке)
 inline constexpr VerbId kVerbCraft = 19;  // интеракция-навес (2026-11-07): предоставляют станки/терминал; станция — сам навес с этим глаголом, рецепт называет его id; плановое дело — терпение как у work
 inline constexpr VerbId kVerbFulfil = 20;  // деяние: желание заказчика исполнено; цена опыта — строка quests.csv (как у убийства моба — его строка); patience не читается — деяние не хотят
+inline constexpr VerbId kVerbSamosbor = 21;  // факт начала самосбора в летописи этажа (Б27): сирена-навес читает плавающее окно; rep-дельта — только цена окна памяти
+inline constexpr VerbId kVerbSamosborEnd = 22;  // факт конца самосбора в ленте этажа (Б27): гасит сирену-навес; окно памяти — самая короткая пауза до следующей волны
 
-inline constexpr std::size_t kVerbCount = 21;
+inline constexpr std::size_t kVerbCount = 23;
 
 // Patience x1000 (S13.5), CSV column patience_e3.
 inline constexpr std::uint16_t kVerbPatienceE3[kVerbCount] = {
@@ -69,6 +71,8 @@ inline constexpr std::uint16_t kVerbPatienceE3[kVerbCount] = {
     1000,  // rob
     900,  // craft
     1000,  // fulfil
+    0,  // samosbor
+    0,  // samosbor_end
 };
 
 // СПРОС ОТ НУЖД (У1.9): какая нужда, вес и пол питают глагол в data/verbs.csv.
@@ -101,6 +105,8 @@ inline constexpr std::uint8_t kVerbNeedMask[kVerbCount] = {
     0x00u,  // rob (none)
     0x00u,  // craft (none)
     0x00u,  // fulfil (none)
+    0x00u,  // samosbor (none)
+    0x00u,  // samosbor_end (none)
 };
 
 inline constexpr std::uint16_t kVerbDemandWeightE3[kVerbCount] = {
@@ -125,6 +131,8 @@ inline constexpr std::uint16_t kVerbDemandWeightE3[kVerbCount] = {
     0,  // rob
     0,  // craft
     0,  // fulfil
+    0,  // samosbor
+    0,  // samosbor_end
 };
 
 inline constexpr std::int16_t kVerbDemandFloorE3[kVerbCount] = {
@@ -149,6 +157,8 @@ inline constexpr std::int16_t kVerbDemandFloorE3[kVerbCount] = {
     0,  // rob
     0,  // craft
     0,  // fulfil
+    0,  // samosbor
+    0,  // samosbor_end
 };
 
 // ЦЕНЫ ДЕЯНИЙ (CANON S19.2) — колонки CSV, кодоген как materials.csv:
@@ -179,6 +189,8 @@ inline constexpr std::int8_t kVerbRelDelta[kVerbCount] = {
     -5,  // rob
     0,  // craft
     0,  // fulfil
+    0,  // samosbor
+    0,  // samosbor_end
 };
 
 inline constexpr std::int16_t kVerbRepDelta[kVerbCount] = {
@@ -203,6 +215,8 @@ inline constexpr std::int16_t kVerbRepDelta[kVerbCount] = {
     -12,  // rob
     0,  // craft
     0,  // fulfil
+    -16,  // samosbor
+    1,  // samosbor_end
 };
 
 inline constexpr std::uint16_t kVerbTurfMultE3[kVerbCount] = {
@@ -227,6 +241,8 @@ inline constexpr std::uint16_t kVerbTurfMultE3[kVerbCount] = {
     1500,  // rob
     1000,  // craft
     1000,  // fulfil
+    1000,  // samosbor
+    1000,  // samosbor_end
 };
 
 inline constexpr std::uint16_t kVerbVictimMultE3[kVerbCount] = {
@@ -251,6 +267,8 @@ inline constexpr std::uint16_t kVerbVictimMultE3[kVerbCount] = {
     1500,  // rob
     1000,  // craft
     1000,  // fulfil
+    1000,  // samosbor
+    1000,  // samosbor_end
 };
 
 // ЗВУК ДЕЯНИЯ — колонка sound: строка sounds.csv по имени; Count — деяние беззвучно.
@@ -276,6 +294,8 @@ inline constexpr SoundRow kVerbSound[kVerbCount] = {
     SoundRow::CorpseSearch,  // rob
     SoundRow::Count,  // craft
     SoundRow::Count,  // fulfil
+    SoundRow::Count,  // samosbor
+    SoundRow::Count,  // samosbor_end
 };
 
 // ЦЕНА ОПЫТА деяния (markoaudit/plans/verbs-xp.md О1) — колонка xp. База до
@@ -303,6 +323,8 @@ inline constexpr std::uint16_t kVerbXp[kVerbCount] = {
     0,  // rob
     0,  // craft
     0,  // fulfil
+    0,  // samosbor
+    0,  // samosbor_end
 };
 
 // CSV tokens — for sibling generators' column names and debug output.
@@ -328,6 +350,8 @@ inline constexpr const char* kVerbIds[kVerbCount] = {
     "rob",
     "craft",
     "fulfil",
+    "samosbor",
+    "samosbor_end",
 };
 
 // Display names — text for the player, never a lookup key (S13.9).
@@ -353,6 +377,8 @@ inline constexpr const char* kVerbNames[kVerbCount] = {
     "обобрать",
     "мастерить",
     "исполнить желание",
+    "самосбор",
+    "самосбор отгулял",
 };
 
 } // namespace giga::game

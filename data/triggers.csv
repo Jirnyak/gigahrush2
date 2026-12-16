@@ -1,0 +1,4 @@
+id,source,filter,cond,where,target,door,args,repeat,enabled,note
+samosbor_fact,bus:SamosborPhase,a=1,,,,file_fact,verb=samosbor,every,1,«самосбор начался» — лента этажа получает факт при ударе Warning; сирена-навес читает окно (В2); a=1 — SamosborBeat::Warning в payload шины
+samosbor_end_fact,bus:SamosborPhase,a=4,,,,file_fact,verb=samosbor_end,every,1,«самосбор отгулял» — гасит сирену на похмелье; a=4 — SamosborBeat::Clear; окно 65.5 с гаснет раньше ближайшей следующей волны
+floor_siren,poll:125,,siren_howling,,,sound_now,sound=siren_active,every,1,сирена-навес: воет с якоря этажа, пока в ленте свеж «начался» и «отгулял» уже нет (В2); опрос раз в секунду держит вой непрерывным

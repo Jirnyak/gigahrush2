@@ -28,6 +28,14 @@ const NpcRef* record_of(const BodyView& v, Entity e) {
 bool faction_answer(const CondCtx& c, const CondAtom& a, Entity who, std::int32_t& out) {
     out = 0;
     const CondView& v = *c.view;
+    if (a.kind == CondAtomKind::ChronicleFloor) {
+        // плавающее окно летописи ЭТАЖА (Б27): телу отвечать не надо — род и этаж
+        if (v.chron == nullptr || v.body.tick == nullptr || a.arg >= kVerbCount)
+            return false;
+        out = static_cast<std::int32_t>(chronicle_floor_recent(
+            *v.chron, c.floor, static_cast<VerbId>(a.arg), *v.body.tick));
+        return true;
+    }
     if (v.body.reg == nullptr || !v.body.reg->valid(who)) return false;
     switch (a.kind) {
         case CondAtomKind::Relation: {

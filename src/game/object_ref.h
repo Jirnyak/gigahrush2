@@ -9,6 +9,9 @@ enum class ObjectKind : std::uint8_t {
     Item,
     Room,
     CtxItem,
+    Zone,
+    SpawnPoint,
+    Interactor,
     Count
 };
 

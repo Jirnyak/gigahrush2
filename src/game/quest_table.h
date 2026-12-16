@@ -20,14 +20,14 @@ enum class QuestSource : std::uint8_t {
 };
 
 struct QuestDef {
-    CondId success;
+    CondId success;      // u16 с marko/core-u16-ids: строка была 10 Б, стала 12
     QuestSource source;
     std::uint16_t fulfilXp;
     std::uint16_t bonusValue;
     std::uint16_t stockItemRow;
     std::uint16_t stockAmount;
 };
-static_assert(sizeof(QuestDef) == 10);
+static_assert(sizeof(QuestDef) == 12);
 
 inline constexpr std::array<QuestDef, kQuestCount> kQuestTable = {{
     QuestDef{2, QuestSource::Need, 45u, 35u, 0u, 0u},  // fetch_need: принеси то чего заказчику остро не хватает; цель и сколько называет его нужда; награда 45 XP и 35 ₽ сверху

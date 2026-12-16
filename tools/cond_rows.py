@@ -220,6 +220,9 @@ NAMED = {
     "deed": lambda it, pk, vb, rm, fa, rt, ph, mt: (
         {v: vb[v] for v in rm}, 1, 4096,
         "a verb the chronicle remembers (rep_delta != 0 in data/verbs.csv)"),
+    "chroniclefloor": lambda it, pk, vb, rm, fa, rt, ph, mt: (
+        {v: vb[v] for v in rm}, 1, 4096,
+        "a verb the chronicle remembers (rep_delta != 0 in data/verbs.csv)"),
 }
 
 

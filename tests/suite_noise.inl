@@ -1223,37 +1223,55 @@ static void test_sound_hooks() {
     NoiseField nf;
     const vec3 pos{10.0f, 10.0f, 3.0f};
 
+    // Системной сирены НЕТ: факт «самосбор начался» кладёт в ленту bus-строка
+    // samosbor_fact, воет poll-строка floor_siren — пока «отгулял» ещё нет.
     constexpr std::uint32_t kSeed = 0x5A303B0Du;
     constexpr int kFloor = -50;
     const SamosborScheduleSample wave = samosbor_sample_at(kSeed, kFloor, 0ull);
     SamosborState st{};
     samosbor_sync_floor(st, kSeed, kFloor, wave.waveStartTick - 1ull);
-    const SamosborTransition trW = samosbor_step_floor(
-        st, kSeed, kFloor, wave.waveStartTick - 1ull, wave.waveStartTick,
-        &bus, &nf, 0u, &pos);
+    Chronicle chron;
+    chron.init();
+    TriggerWalk walk;
+    walk.birth(kFloor, kSeed, wave.waveStartTick - 1ull);
+    // Удар Warning: машина публикует фазу в шину — сирена ещё молчит
+    const SamosborTransition trW = walk.frame(
+        st, kSeed, kFloor, wave.waveStartTick - 1ull, wave.waveStartTick, &chron);
     CHECK(trW.warningBegan);
-    CHECK(bus.cycle_count(EventType::SamosborPhase) == 1u);
-    CHECK(has_sound(nf, SoundRow::SirenWarn));
+    CHECK(walk.bus.cycle_count(EventType::SamosborPhase) == 1u);
+    CHECK(!has_sound(walk.noise, SoundRow::SirenActive));
 
-    noise_clear(nf);
-    const SamosborTransition trA = samosbor_step_floor(
-        st, kSeed, kFloor, wave.activeStartTick - 1ull, wave.activeStartTick,
-        &bus, &nf, 0u, &pos);
-    CHECK(trA.activeBegan);
-    CHECK(has_sound(nf, SoundRow::SirenActive));
+    // Следующие кадры: дрен видит событие фазы — строка samosbor_fact кладёт
+    // факт в ленту; на ближайшем такте опроса (раз в секунду) сирена воет.
+    bool howled = false;
+    for (std::uint64_t t = wave.waveStartTick;
+         t < wave.waveStartTick + 2000ull && !howled; ++t) {
+        walk.frame(st, kSeed, kFloor, t, t + 1ull, &chron);
+        if (has_sound(walk.noise, SoundRow::SirenActive)) howled = true;
+    }
+    CHECK(howled);
+    CHECK(chronicle_floor_recent(chron, kFloor, kVerbSamosbor,
+                                 wave.waveStartTick + 1999ull) > 0u);
 
-    noise_clear(nf);
-    const SamosborTransition trS = samosbor_step_floor(
-        st, kSeed, kFloor, wave.sealTick - 1ull, wave.sealTick,
-        &bus, &nf, 0u, &pos);
-    CHECK(trS.sealed);
-    CHECK(has_sound(nf, SoundRow::SirenSeal));
-
-    const SamosborTransition trE = samosbor_step_floor(
-        st, kSeed, kFloor, wave.activeEndTick - 1ull, wave.activeEndTick,
-        &bus, &nf, 0u, &pos);
-    CHECK(trE.activeEnded);
-    CHECK(bus.cycle_count(EventType::SamosborPhase) == 4u);
+    // Факт конца гасит вой: удары Clear+CycleEnd дают «отгулял», условие
+    // siren_howling больше не открывается на тактах опроса.
+    {
+        const std::uint64_t tEnd = wave.cycleEndTick + 1ull;
+        // дожить до конца волны; граница ложится на тик машины cycleEndTick —
+        // кадр (tEnd-2 -> tEnd-1), дрен за тик до неё
+        for (std::uint64_t t = wave.waveStartTick + 2000ull; t < tEnd - 2ull; ++t)
+            walk.frame(st, kSeed, kFloor, t, t + 1ull, &chron);
+        noise_clear(walk.noise);
+        CHECK(walk.frame(st, kSeed, kFloor, tEnd - 2ull, tEnd - 1ull, &chron)
+                  .cycleEnded);
+        noise_clear(walk.noise);
+        bool stillHowls = false;
+        for (std::uint64_t t = tEnd; t < tEnd + 1000ull && !stillHowls; ++t) {
+            walk.frame(st, kSeed, kFloor, t, t + 1ull, &chron);
+            if (has_sound(walk.noise, SoundRow::SirenActive)) stillHowls = true;
+        }
+        CHECK(!stillHowls);
+    }
 
     Registry reg;
     NpcPool pool;

@@ -139,6 +139,12 @@ std::uint32_t chronicle_near_kind(const Chronicle& ch, std::int16_t floor,
                                   RoomId room, VerbId kind, std::uint64_t now,
                                   const Fact** newest = nullptr);
 
+// «Рядом на этаже»: плавающее окно летописи одного этажа без комнаты —
+// род фильтруется, участник не важен. Читается сиреной-навесом.
+std::uint32_t chronicle_floor_recent(const Chronicle& ch, std::int16_t floor,
+                                     VerbId kind, std::uint64_t now,
+                                     const Fact** newest = nullptr);
+
 std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
                       char* out, std::size_t cap);
 
