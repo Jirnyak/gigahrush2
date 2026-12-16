@@ -17,9 +17,9 @@ namespace giga::game {
 
 using DialogueId = std::uint8_t;
 inline constexpr DialogueId kNoDialogue = 0xFF;
-inline constexpr std::size_t kDialogueCount = 238;
-inline constexpr std::size_t kDialogueNodeRows = 1263;
-inline constexpr std::size_t kDialogueAnswerCount = 279;
+inline constexpr std::size_t kDialogueCount = 247;
+inline constexpr std::size_t kDialogueNodeRows = 1317;
+inline constexpr std::size_t kDialogueAnswerCount = 290;
 inline constexpr std::size_t kDialogueEntryCount = 1;
 inline constexpr std::size_t kDialogueAnyOf = 2;
 
@@ -278,15 +278,24 @@ inline constexpr std::array<DialogueNode, kDialogueCount> kDialogueNodes = {{
     DialogueNode{264, 4, DialogueShow::Text},  // lore_reactor_bshu
     DialogueNode{264, 4, DialogueShow::Text},  // lore_reactor_moat
     DialogueNode{264, 4, DialogueShow::Text},  // lore_reactor_dose
-    DialogueNode{268, 3, DialogueShow::Text},  // ask_upper_floors
-    DialogueNode{271, 4, DialogueShow::Text},  // ask_infirmary
-    DialogueNode{271, 4, DialogueShow::Text},  // lore_infirmary_quarantine
-    DialogueNode{271, 4, DialogueShow::Text},  // lore_infirmary_autoclave
-    DialogueNode{271, 4, DialogueShow::Text},  // lore_infirmary_storage
-    DialogueNode{275, 4, DialogueShow::Text},  // ask_substation
-    DialogueNode{275, 4, DialogueShow::Text},  // lore_substation_oil
-    DialogueNode{275, 4, DialogueShow::Text},  // lore_substation_cables
-    DialogueNode{275, 4, DialogueShow::Text},  // lore_substation_rust_tin
+    DialogueNode{268, 5, DialogueShow::Text},  // ask_upper_floors
+    DialogueNode{273, 4, DialogueShow::Text},  // ask_infirmary
+    DialogueNode{273, 4, DialogueShow::Text},  // lore_infirmary_quarantine
+    DialogueNode{273, 4, DialogueShow::Text},  // lore_infirmary_autoclave
+    DialogueNode{273, 4, DialogueShow::Text},  // lore_infirmary_storage
+    DialogueNode{277, 4, DialogueShow::Text},  // ask_substation
+    DialogueNode{277, 4, DialogueShow::Text},  // lore_substation_oil
+    DialogueNode{277, 4, DialogueShow::Text},  // lore_substation_cables
+    DialogueNode{277, 4, DialogueShow::Text},  // lore_substation_rust_tin
+    DialogueNode{281, 5, DialogueShow::Text},  // ask_bazaar
+    DialogueNode{281, 5, DialogueShow::Text},  // lore_bazaar_shanghai
+    DialogueNode{281, 5, DialogueShow::Text},  // lore_bazaar_lavki
+    DialogueNode{281, 5, DialogueShow::Text},  // lore_bazaar_lathe
+    DialogueNode{281, 5, DialogueShow::Text},  // lore_bazaar_smuggle
+    DialogueNode{286, 4, DialogueShow::Text},  // ask_slaughterhouse
+    DialogueNode{286, 4, DialogueShow::Text},  // lore_slaughter_drains
+    DialogueNode{286, 4, DialogueShow::Text},  // lore_slaughter_blood_acid
+    DialogueNode{286, 4, DialogueShow::Text},  // lore_slaughter_water
 }};
 
 inline constexpr std::array<const char*, kDialogueCount> kDialogueIds = {{
@@ -528,6 +537,15 @@ inline constexpr std::array<const char*, kDialogueCount> kDialogueIds = {{
     "lore_substation_oil",
     "lore_substation_cables",
     "lore_substation_rust_tin",
+    "ask_bazaar",
+    "lore_bazaar_shanghai",
+    "lore_bazaar_lavki",
+    "lore_bazaar_lathe",
+    "lore_bazaar_smuggle",
+    "ask_slaughterhouse",
+    "lore_slaughter_drains",
+    "lore_slaughter_blood_acid",
+    "lore_slaughter_water",
 }};
 
 inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = {
@@ -769,6 +787,15 @@ inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = 
     {"Масло в трансформаторах, как похлёбка. Хватит одной искры — и весь зал в огне.", "Масляные ванны #13 горят без пощады. Огня в зал — никакого, лампу и ту берут взрывобезопасную.", "Масло #13 — чёрная купель. Оно помнит каждую дугу, что в нём тонула.", "Трансформаторное масло #13 держит дугу и жар. Сливайте при работах — иначе пожар.", "Масло из ванн #13 — валюта: им и огонь гасят, и костёр растопят. Только набирай тихо.", "Масляные ванны #13 — трансформаторы стоят в масле. Искра там — и горит весь зал, если рядом бочка топлива."},  // lore_substation_oil
     {"Под залом #13 кабельная дыра на весь квартал. Электрики туда спускались и не все выходили.", "Кабельное подполье #13 — метан и изоляция. Без замера воздуха спуск запрещён.", "Под полом #13 провода сплетаются, как жилы. Шов слышен там лучше всего.", "Кабельный уровень #13 накапливает метан. Прибор на газ — обязательный, без него не спускаемся.", "В подполье #13 кабели рвём и медь тащим. Только спичку там не держи — сгоришь с потрохами.", "Кабельное подполье тянется от зала #13 вглубь стояка. Свод низкий, изоляция старая — в метане там не чиркать."},  // lore_substation_cables
     {"У бочки кислоты на #13 ржавая жесть. Пролил — и панель раскрывается, как жестянка.", "Ржавый стык на #13 проедаем кислотой. Под жестью — оловянный шов, он держится дольше, но тоже уходит.", "Ржавчина #13 держится словом, кислота его смывает. За жестью — медный Якорь.", "Панель #13: слой ржавчины, под ним олово. Кислота растворяет ржавчину и открывает нишу за минуту.", "Хочешь в шкаф на #13? Лей кислоту на ржавчину — жесть осыпется, олово подденешь ломом.", "На панели #13 ржавая жесть с оловом под ней. Кислота проедает ржавчину — стык расходится, и панель открывается."},  // lore_substation_rust_tin
+    {"На базар мы только за солью ходим. Спрашивай, что тебе надо — народ там всякий.", "По #14 доложу скупо: режимный торг, свои порядки. Что именно нужно?", "Базар шумит, как улей перед грозой. О чём хочешь услышать?", "Базар — узел снабжения всего стояка. Уточните направление.", "Базар — мой второй дом и первая обида. Спрашивай, тут я мастер.", "#14 Базар — колодец, где всё продаётся, кроме совести. Что интересует: ярусы, лавки, токаря или контрабанду?"},  // ask_bazaar
+    {"На базаре пять этажей лавок, и все похожие. Без метки на стене выйдешь к той же кассе, да без денег.", "Шанхай #14 — пять ярусов. Патруль ходит по внешнему кольцу, внутри — сам чёрт ногу сломал.", "Колодец #14 складывает ярусы, как ладони. Кто спешит — ходит кругами до самой тишины.", "Ярусы #14 повторяются в планировке, без метки блуждаешь по одинаковым залам. Отмечайте путь мелом.", "Пять ярусов шанхая — и в каждом свой закон. Внизу торгуют жратвой, наверху — тем, что с трупов.", "Базар — пять ярусов шанхая: ярус на ярусе, лавка на лавке. Без мела там ходишь кругами, пока не обчистят."},  // lore_bazaar_shanghai
+    {"В оружейной лавке патроны дают не каждому, а химы вообще цапаются. Обращайся вежливо.", "Лавки #14 проверены: ствол и патроны — по предъявлению, кислота — по счёту. Наряд смотрит за этим строже.", "В химовой лавке #14 кислота стоит, как свеча. Смотри, чтоб она не жгла тебе карман.", "Оружейная лавка #14 ведёт учёт патронов, химовая — кислот и реактивов. Цены меняются с волной.", "Лавочник на #14 просит вдвое, если видит, что ты зелен. Торги веди спокойно, ствол в зачёт не свети.", "Оружейная и химовая лавки #14 работают без лишних глаз. Патроны — из-под полы, кислота — по предъявлению дела."},  // lore_bazaar_lavki
+    {"Токарь на #14 — золотые руки. Он нам щиток подлатал, пока соседи в очереди стояли.", "Ремонт у токаря #14 — по прейскуранту. Инструмент после его рук держит дольше заводского.", "Токарь #14 снимает с железа дурь. После его стружки клинок поёт чисто.", "Токарка #14 восстанавливает детали по образцу. Несите изношенное целым комплектом.", "Токарь чинит всё, кроме репутации. За честную железяку — возьмёт мало, за палёную — не возьмёт вовсе.", "У токаря #14 точат и чинят всё — от ключа до спуска. Работа в срок, но за хлам доплатишь."},  // lore_bazaar_lathe
+    {"Всё, что сверху украдено, у нас и оседает. Только глаза не задирай — сядешь по уши.", "Контрабанда через #14 — статья. То, что спустили с #12 и #15, мы изымаем. Но знать маршруты надо.", "Товар с верхних ярусов приходит через чужие руки. Часть цены оседает у порога — у нашего.", "Дефицит с #12 Санчасти и спирт с #15 идут контрабандой через #14. Спрос на оба — стабильный.", "С верхних ярусов тащат лекарство и патроны — у нас это товар. Кто несёт — с тем я в долю, кто спрашивает — тот покупает.", "Контрабанда с верхних ярусов идёт через #14 сплошняком. Что с #15 и #12 не унесли сторожа, то всплывает на базаре."},  // lore_bazaar_smuggle
+    {"Скотобойню мы называем тихо — а то приманю. Спрашивай, только без упоминаний.", "По #15 доложу по уставу: желоба, химия, вода. Выбирай.", "Скотобойня — тот край, где плоть ещё честнее духа. О чём хочешь услышать?", "Скотобойня #15 — опасная химическая среда. Уточните интересующий вопрос.", "На #15 я падал в желоб и вылезал с добычей. Спрашивай, кто лучше расскажет?", "#15 Скотобойня — верхний ярус, где кровь течёт по желобам. Что интересует: желоба, химию или воду?"},  // ask_slaughterhouse
+    {"На #15 кровь по желобам — по колено. После неё сапоги не отмываются, а память — тем паче.", "Желоба #15 — открытый след. Обход по ним выдаёт тебя каждой твари на ярусе. Держись перекрытий.", "Кровь в желобах #15 поёт. Кто идёт вдоль — вступает в разговор не в свою очередь.", "Желоба #15 держат постоянную влажность и запах. Биологическая среда — благоприятная для спор.", "Желоб на #15 — как тропа для зверя: по нему и ходишь, и след оставляешь. Хочешь жизни — держись выше.", "Желоба крови #15 тянутся через весь неф. Идти вдоль них — значит оставить след, который прочитает каждый."},  // lore_slaughter_drains
+    {"Лей кислоту в кровь — газ такой, что глаза слезятся через две двери. Не смей, слышишь?", "Кислота по крови на #15 — удушающий газ на весь неф. Только по приказу и в ИП-4.", "Кровь и кислота рожают дыхание Шва. Дыши молча — или не дыши вовсе.", "Смешение крови с кислотой на #15 даёт токсичный газ. Вода осаждает его обратно в жидкость.", "Прольёшь кислоту в желоб на #15 — газ всех выкосит, кто без маски. В том и промысел, и беда.", "Кровь с кислотой на #15 даёт удушливый газ. Стоит пролить кислоту в желоб — весь неф накроет облаком."},  // lore_slaughter_blood_acid
+    {"Воду на #15 не разливай — она там дороже патронов. Ею газ и тушат, и жизнь гонят.", "Водные бочки #15 — штатное средство против газа. Плеснуть в облако — оно осядет. Не стрелять по ним!", "Вода на #15 усмиряет дыхание Шва. Бочка целая — живой и ярус целый.", "Вода связывает токсичный газ #15 в безвредную жижу. Держите бочки целыми — это ваш фильтр.", "Бочки с водой на #15 — жизнь для своих и ловушка для дураков. Прострелишь — сам же и задохнёшься.", "Бочки с водой на #15 — спасение: плесни в газовое облако, и оно осядет. Разбивать их — брать грех на душу."},  // lore_slaughter_water
 };
 
 inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswers = {{
@@ -1042,6 +1069,8 @@ inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswe
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 220},  // ask_reactor
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 230},  // ask_upper_floors
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 234},  // ask_upper_floors
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 238},  // ask_upper_floors
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 243},  // ask_upper_floors
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 118},  // ask_upper_floors
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 231},  // ask_infirmary
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 232},  // ask_infirmary
@@ -1051,6 +1080,15 @@ inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswe
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 236},  // ask_substation
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 237},  // ask_substation
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 229},  // ask_substation
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 239},  // ask_bazaar
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 240},  // ask_bazaar
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 241},  // ask_bazaar
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 242},  // ask_bazaar
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 229},  // ask_bazaar
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 244},  // ask_slaughterhouse
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 245},  // ask_slaughterhouse
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 246},  // ask_slaughterhouse
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 229},  // ask_slaughterhouse
 }};
 
 inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerText = {{
@@ -1324,6 +1362,8 @@ inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerTe
     "НАЗАД",
     "ПРО САНЧАСТЬ (#12)",
     "ПРО ПОДСТАНЦИЮ (#13)",
+    "ПРО БАЗАР (#14)",
+    "ПРО СКОТОБОЙНЮ (#15)",
     "НАЗАД",
     "ПРО КАРАНТИН",
     "ПРО АВТОКЛАВНУЮ",
@@ -1332,6 +1372,15 @@ inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerTe
     "ПРО МАСЛЯНЫЕ ВАННЫ",
     "ПРО КАБЕЛЬНОЕ ПОДПОЛЬЕ",
     "ПРО РЖАВЫЙ СТЫК",
+    "НАЗАД",
+    "ПРО ШАНХАЙ",
+    "ПРО ЛАВКИ",
+    "ПРО ТОКАРЯ",
+    "ПРО КОНТРАБАНДУ",
+    "НАЗАД",
+    "ПРО ЖЕЛОБА КРОВИ",
+    "ПРО КРОВЬ С КИСЛОТОЙ",
+    "ПРО БОЧКИ С ВОДОЙ",
     "НАЗАД",
 }};
 

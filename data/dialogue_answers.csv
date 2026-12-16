@@ -218,6 +218,17 @@ ask_routes,СВОДКА ПО ВАШЕЙ СЛУЖБЕ,,,,,brief_faction,как ф
 ask_routes,ПРО ВЕРХНИЕ ЯРУСЫ,,,,,ask_upper_floors,подменю #12 #13 #14 #15
 ask_upper_floors,ПРО САНЧАСТЬ (#12),,,,,ask_infirmary,карантин автоклавная медсклад
 ask_upper_floors,ПРО ПОДСТАНЦИЮ (#13),,,,,ask_substation,масло подполье ржавый стык
+ask_upper_floors,ПРО БАЗАР (#14),,,,,ask_bazaar,шанхай лавки токарь контрабанда
+ask_upper_floors,ПРО СКОТОБОЙНЮ (#15),,,,,ask_slaughterhouse,желоба кровь кислота вода
+ask_bazaar,ПРО ШАНХАЙ,,,,,lore_bazaar_shanghai,пять ярусов лавок
+ask_bazaar,ПРО ЛАВКИ,,,,,lore_bazaar_lavki,оружейные и химовые лавки
+ask_bazaar,ПРО ТОКАРЯ,,,,,lore_bazaar_lathe,ремонт и заточка
+ask_bazaar,ПРО КОНТРАБАНДУ,,,,,lore_bazaar_smuggle,товар с верхних ярусов
+ask_bazaar,НАЗАД,,,,,ask_upper_floors,вернуться к верхним ярусам
+ask_slaughterhouse,ПРО ЖЕЛОБА КРОВИ,,,,,lore_slaughter_drains,следы в нефе
+ask_slaughterhouse,ПРО КРОВЬ С КИСЛОТОЙ,,,,,lore_slaughter_blood_acid,газ от смеси
+ask_slaughterhouse,ПРО БОЧКИ С ВОДОЙ,,,,,lore_slaughter_water,чем осадить газ
+ask_slaughterhouse,НАЗАД,,,,,ask_upper_floors,вернуться к верхним ярусам
 ask_upper_floors,НАЗАД,,,,,ask_routes,вернуться к связкам стояка
 ask_infirmary,ПРО КАРАНТИН,,,,,lore_infirmary_quarantine,изоляторы и бокс №2
 ask_infirmary,ПРО АВТОКЛАВНУЮ,,,,,lore_infirmary_autoclave,спиртовая стерилизация
