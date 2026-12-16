@@ -6,10 +6,12 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "core/math.h"
 #include "core/tick.h"
 #include "ecs/registry.h"
 #include "game/faction.h"
 #include "game/npc_pool.h"
+#include "world/level_stack.h"
 
 namespace giga::game {
 
@@ -40,7 +42,8 @@ inline constexpr std::size_t kSpeechFactionSlots = kSocietyCount + 1u;
 
 inline constexpr float kSpeechWoundedHpFrac = 0.5f;
 
-// 3 с, а не 2 с слухов: на одних часах две строки худа читались бы одним мерцанием
+inline constexpr float kSpeechRange = 6.0f;
+
 inline constexpr std::uint32_t kSpeechCooldownTicks =
     3u * static_cast<std::uint32_t>(kSimHz);   // 375 ticks = 3 s, exactly
 static_assert(kSpeechCooldownTicks * static_cast<std::uint32_t>(kSimStepMs) == 3000u,
@@ -100,6 +103,9 @@ struct SpeechMemory {
 const char* speech_say(SpeechMemory& mem, NpcId speaker, SpeechSituation s,
                        std::uint16_t faction, std::uint32_t seed,
                        std::uint16_t* outIndex = nullptr);
+
+NpcId nearest_speaker(const Registry& reg, LayerId layer, const vec3& earPos,
+                      Entity self = entt::null);
 
 const char* speech_say(SpeechMemory& mem, const NpcPool& pool, NpcId speaker,
                        const SpeechContext& ctx, std::uint32_t seed,

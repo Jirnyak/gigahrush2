@@ -143,93 +143,28 @@ static void test_samosbor2_all() {
             CHECK(surfIdleSum / surfIdleN > (deepIdleSum / deepIdleN) * 3u);
     }
 
-    { // ---- test_samosbor2_kind_gate_excludes_at_count_zero ------------------
-        const MobDef& guard = mob_def(MobKind::Safeguard);
-        CHECK(guard.minSamosbor == 7);
-        CHECK(!samosbor_allows_kind(guard, 0));
-        CHECK(!samosbor_allows_kind(guard, 6));
-        CHECK(samosbor_allows_kind(guard, 7));
-        CHECK(samosbor_allows_kind(guard, 8));
-
-        // The 99 sentinel means never, within any reachable count.
-        CHECK(!samosbor_allows_kind(mob_def(MobKind::Creator), 98));
-        CHECK(mob_def(MobKind::Creator).minSamosbor == 99);
-    }
-
-    { // ---- test_samosbor2_fog_roster_relaxation -----------------------------
-        CHECK(mob_def(MobKind::Sculpture).spawnWeightX10 == 1);
-        CHECK(mob_def(MobKind::Sculpture).minSamosbor == 2);
-
-        const FogRoster deep0 = samosbor_fog_roster(-50, 0);
-        CHECK(deep0.n > 0u);
-        CHECK(deep0.effCount > 0);
-        CHECK(deep0.relaxed);
-        CHECK(deep0.total > 0u);
-        CHECK(deep0.total == deep0.cumWeight[deep0.n - 1u]);
-
-        const FogRoster deep1 = samosbor_fog_roster(-50, 1);
-        CHECK(deep1.n == deep0.n);
-        CHECK(deep1.effCount == deep0.effCount);
-        CHECK(deep1.relaxed == (1 < deep0.effCount));
-
-        // At the floor's own minimum the gate stops being relaxed and starts being
-        // the gate. Same roster, different reason — which is the point.
-        const FogRoster deepMin =
-            samosbor_fog_roster(-50, static_cast<std::uint16_t>(deep0.effCount));
-        CHECK(deepMin.n == deep0.n);
-        CHECK(deepMin.effCount == deep0.effCount);
-        CHECK(!deepMin.relaxed);
-
-        CHECK(samosbor_fog_roster(-50, 3).n >= deepMin.n);
-        CHECK(samosbor_fog_roster(-50, 7).n > deepMin.n);
-        CHECK(samosbor_fog_roster(-50, 99).n >= samosbor_fog_roster(-50, 7).n);
+    { // ---- test_samosbor2_fog_roster ----------------------------------------
+        const FogRoster deep = samosbor_fog_roster(-50);
+        CHECK(deep.n > 0u);
+        CHECK(deep.total > 0u);
+        CHECK(deep.total == deep.cumWeight[deep.n - 1u]);
 
         auto roster_has = [](const FogRoster& r, MobKind k) {
             for (std::uint32_t i = 0; i < r.n; ++i)
                 if (r.kind[i] == static_cast<std::uint8_t>(k)) return true;
             return false;
         };
-        CHECK(!roster_has(deep0, MobKind::Safeguard));
-        CHECK(roster_has(samosbor_fog_roster(-50, 7), MobKind::Safeguard));
-        // The two kinds a fresh run at ZMinus50 actually gets.
-        CHECK(roster_has(deep0, MobKind::Shadow));
-        CHECK(roster_has(deep0, MobKind::TonkayaTen));
-        // CREATOR is habitat-legal at ZMinus50 and must never appear: spawn weight 0
-        // means hand-placed, and the weight filter runs before the unlock.
-        CHECK(!roster_has(samosbor_fog_roster(-50, 99), MobKind::Creator));
-        CHECK(roster_has(samosbor_fog_roster(-50, 99), MobKind::Sculpture));
+        CHECK(roster_has(deep, MobKind::Safeguard));
+        CHECK(roster_has(deep, MobKind::Shadow));
+        CHECK(!roster_has(deep, MobKind::Creator));
+        CHECK(roster_has(deep, MobKind::Sculpture));
 
         const int kAnchors[] = {-50, -36, -26, 0, 14, 30};
-        bool monotone = true;
-        bool neverEmpty = true;
-        for (int z : kAnchors) {
-            std::uint32_t prev = 0;
-            for (int c = 0; c <= 8; ++c) {
-                const FogRoster r = samosbor_fog_roster(z, static_cast<std::uint16_t>(c));
-                if (r.n < prev) monotone = false;
-                if (r.n == 0u) neverEmpty = false;
-                prev = r.n;
-            }
-        }
-        CHECK(monotone);
-        CHECK(neverEmpty);
-
-        const FogRoster mid0 = samosbor_fog_roster(-26, 0);
-        const FogRoster midAll = samosbor_fog_roster(-26, 98);
-        std::uint16_t midLowest = 0xFFFFu;
-        for (std::uint32_t i = 0; i < midAll.n; ++i)
-            midLowest = std::min<std::uint16_t>(midLowest, kMobTable[midAll.kind[i]].minSamosbor);
-        CHECK(mid0.n > 0u);
-        CHECK(mid0.effCount == midLowest);
-        CHECK(mid0.relaxed == (midLowest > 0u));
-        CHECK(roster_has(samosbor_fog_roster(-26, mob_def(MobKind::Betonoed).minSamosbor),
-                         MobKind::Betonoed));
-        CHECK(samosbor_fog_roster(-26, 99).n > mid0.n);
         int badAnchors = 0;
-        for (int z : {-36, 0, 14, 30}) {
-            const std::uint32_t n0 = samosbor_fog_roster(z, 0).n;
-            const std::uint32_t n99 = samosbor_fog_roster(z, 99).n;
-            CHECK_LOOP(badAnchors, n0 > 0u && n99 >= n0);
+        for (int z : kAnchors) {
+            const FogRoster r = samosbor_fog_roster(z);
+            CHECK_LOOP(badAnchors, r.n > 0u && r.total > 0u &&
+                                       r.total == r.cumWeight[r.n - 1u]);
         }
         CHECK(badAnchors == 0);
     }
@@ -276,12 +211,10 @@ static void test_samosbor2_all() {
         const FogTickReport forced = samosbor_fog_tick_at(
             reg, w, act, began, layer, anchor, -50, danger,
             kFogSpawnPeriodTicks + 1u);
-        const FogRoster deepRef = samosbor_fog_roster(-50, 0);
+        const FogRoster deepRef = samosbor_fog_roster(-50);
         CHECK(forced.censused);
         CHECK(forced.target == 7);                 // lerp(3,7,1.0) * classic 1.00
         CHECK(forced.rosterN == deepRef.n);
-        CHECK(forced.effCount == deepRef.effCount);
-        CHECK(forced.relaxed == deepRef.relaxed);
 
         // 4. An invalid anchor is a no-op rather than a crash, so main.cpp needs no
         //    reg.valid(player) guard around the call.

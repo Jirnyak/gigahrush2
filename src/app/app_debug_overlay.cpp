@@ -621,8 +621,6 @@ void draw_debug_overlay(const DebugOverlayCtx& ctx) {
                     nd.pee, nd.poo, ctx.needs.speedScale, ctx.needsHpLost);
     }
 
-    if (ctx.rumourLine && ctx.rumourLine[0])
-        ImGui::TextColored(crt::kPhosphor, "\"%s\"", ctx.rumourLine);
     if (ctx.speechLine != nullptr)
         ImGui::TextColored(crt::kAmber, "[%s] %s",
                            game::speech_situation_name(ctx.speechSit),
