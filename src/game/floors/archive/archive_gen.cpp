@@ -658,10 +658,11 @@ void ar_stamp_mainframe_cable_trays(MacroGrid& g, SubField<CellType>& sm) {
             const int x = hx + dx * t;
             const int y = hy + dy * t;
             if (x == hx && y == hy) continue;
-            put_bits(g, sm, x, y, 2, 6, kArAisleLane,
-                     ((h & 1u) == 0u) ? m.pipe_metal : m.rust);
-            put_bits(g, sm, x, y, 2, 7, kArAisleLane,
-                     ((h & 1u) == 0u) ? m.rubber : m.tin);
+            const CellType sheath[4] = {m.pipe_metal, m.rust, m.plastic,
+                                        m.painted_wood};
+            const CellType insul[4] = {m.rubber, m.tin, m.lino, m.tread};
+            put_bits(g, sm, x, y, 2, 6, kArAisleLane, sheath[h]);
+            put_bits(g, sm, x, y, 2, 7, kArAisleLane, insul[h]);
         }
     }
 }
