@@ -90,6 +90,7 @@
 #include "game/network.h"
 #include "game/speech.h"
 #include "game/samosbor.h"
+#include "game/trigger.h"
 #include "game/barter.h"
 #include "game/conversation.h"
 #include "game/desire.h"
@@ -555,6 +556,8 @@ int main(int argc, char** argv) {
     std::uint32_t supplyMoved = 0;
     game::Chronicle chron;
     chron.init();
+    game::TriggerSystem triggers;
+    triggers.init();
     game::NoiseField noiseField;
     game::FloorRegistry registry;
 
@@ -716,6 +719,7 @@ int main(int argc, char** argv) {
         .nav = nav,
         .bus = bus,
         .chron = chron,
+        .triggers = triggers,
         .macroSim = macroSim,
         .macroStats = macroStats,
         .factionRel = factionRel,
@@ -1306,6 +1310,54 @@ int main(int argc, char** argv) {
         }
         supplyMoved += game::supply_cells_follow(reg, activeLayer, bus);
         game::rooms_supply_step(floorRooms, bus);
+        // Дрен триггеров — до bus.clear(), по снапшоту пачки событий.
+        // Якорь сирены — клетка ближайшего хаба этажа (сирена — poll-строка).
+        game::SamosborTransition triggerSamosborDrain{};
+        {
+            vec3 sirenPos{0.0f, 0.0f, 0.0f};
+            if (reg.valid(player)) {
+                if (const Transform* pt = reg.try_get<const Transform>(player)) {
+                    sirenPos = pt->pos;
+                    World& trigWorld = stack.layer(activeLayer);
+                    const GravityFrame sgf = steer_frame_of(&trigWorld.gravity());
+                    const int pa = cell_of_metres(sgf.tanA == 0 ? pt->pos.x : (sgf.tanA == 1 ? pt->pos.y : pt->pos.z));
+                    const int pb = cell_of_metres(sgf.tanB == 0 ? pt->pos.x : (sgf.tanB == 1 ? pt->pos.y : pt->pos.z));
+                    const int ph = cell_of_metres(sgf.axis == 0 ? pt->pos.x : (sgf.axis == 1 ? pt->pos.y : pt->pos.z));
+                    int nh = -1;
+                    int bestD2 = 1 << 30;
+                    for (int hi = 0; hi < game::kFastHubsPerFloor; ++hi) {
+                        std::uint8_t hx = 0u, hy = 0u;
+                        game::fast_hub_cell(hi, hx, hy);
+                        const int da = wrap_delta(pa, static_cast<int>(hx), kMacroDim);
+                        const int db = wrap_delta(pb, static_cast<int>(hy), kMacroDim);
+                        const int d2 = da * da + db * db;
+                        if (d2 < bestD2) { bestD2 = d2; nh = hi; }
+                    }
+                    if (nh >= 0) {
+                        const game::CabinCell hc = game::lift_cabin_cell(
+                            sgf, nh, static_cast<std::uint8_t>(wrap_macro(ph)));
+                        sirenPos = vec3{
+                            (static_cast<float>(hc.cx) + 0.5f) * kCellSize,
+                            (static_cast<float>(hc.cy) + 0.5f) * kCellSize,
+                            (static_cast<float>(hc.cz) + 0.5f) * kCellSize};
+                    }
+                }
+            }
+            game::TriggerCtx tctx;
+            tctx.bus = &bus;
+            tctx.chron = &chron;
+            tctx.noise = &noiseField;
+            tctx.view = &condView;
+            tctx.samosbor = &samosbor;
+            tctx.emitterPos = &sirenPos;
+            tctx.layer = activeLayer;
+            tctx.floor = static_cast<std::int16_t>(currentFloor);
+            tctx.simTick = simTick;
+            tctx.self = player;
+            game::TriggerDrainReport triggerReport{};
+            triggers.drain(tctx, triggerReport);
+            triggerSamosborDrain = triggerReport.samosbor;
+        }
         bus.clear();
         // 10 с сима: копия FloorRooms (~4 МиБ) и пересчёт — не каждый тик
         if (simTick >= supplyAuditAt) {
@@ -1661,43 +1713,13 @@ int main(int argc, char** argv) {
                 (void)game::input_steer_step(reg, activeLayer, &activeWorld.gravity(), simTick);
                 prof_add(kProfController, profCtlT0);
                 // Самосбор — до ходоков и физики: печать бьёт до finalize_deaths, спавн попадает в физику тика
-                {
-                    vec3 sirenPos{0.0f, 0.0f, 0.0f};
-                    const vec3* sirenAt = nullptr;
-                    if (reg.valid(player)) {
-                        if (const Transform* pt = reg.try_get<const Transform>(player)) {
-                            sirenPos = pt->pos;
-                            const GravityFrame sgf = steer_frame_of(&activeWorld.gravity());
-                            const int pa = cell_of_metres(sgf.tanA == 0 ? pt->pos.x : (sgf.tanA == 1 ? pt->pos.y : pt->pos.z));
-                            const int pb = cell_of_metres(sgf.tanB == 0 ? pt->pos.x : (sgf.tanB == 1 ? pt->pos.y : pt->pos.z));
-                            const int ph = cell_of_metres(sgf.axis == 0 ? pt->pos.x : (sgf.axis == 1 ? pt->pos.y : pt->pos.z));
-                            int nh = -1;
-                            int bestD2 = 1 << 30;
-                            for (int hi = 0; hi < game::kFastHubsPerFloor; ++hi) {
-                                std::uint8_t hx = 0u, hy = 0u;
-                                game::fast_hub_cell(hi, hx, hy);
-                                const int da = wrap_delta(pa, static_cast<int>(hx), kMacroDim);
-                                const int db = wrap_delta(pb, static_cast<int>(hy), kMacroDim);
-                                const int d2 = da * da + db * db;
-                                if (d2 < bestD2) { bestD2 = d2; nh = hi; }
-                            }
-                            if (nh >= 0) {
-                                const game::CabinCell hc = game::lift_cabin_cell(
-                                    sgf, nh, static_cast<std::uint8_t>(wrap_macro(ph)));
-                                sirenPos = vec3{
-                                    (static_cast<float>(hc.cx) + 0.5f) * kCellSize,
-                                    (static_cast<float>(hc.cy) + 0.5f) * kCellSize,
-                                    (static_cast<float>(hc.cz) + 0.5f) * kCellSize};
-                            }
-                            sirenAt = &sirenPos;
-                        }
-                    }
-                    const game::SamosborTransition tr_ =
-                        game::samosbor_step_floor(
-                            samosbor,
-                            streamer.floor_seed_of(registry, currentFloor),
-                            currentFloor, simTick, simTick + 1ull,
-                            &bus, &noiseField, activeLayer, sirenAt);
+                // Переходы кадра приходят из дрена — машина их только публикует
+                const game::SamosborTransition tr_ =
+                    game::samosbor_step_floor(
+                        samosbor,
+                        streamer.floor_seed_of(registry, currentFloor),
+                        currentFloor, simTick, simTick + 1ull,
+                        &triggerSamosborDrain, &bus);
                     if (tr_.activeEnded && !autoStand && !shotPath &&
                         reg.valid(player) && reg.all_of<Controller>(player)) {
                         samosborAutosaveWanted = true;
