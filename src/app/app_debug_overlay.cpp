@@ -121,7 +121,7 @@ void draw_debug_overlay(const DebugOverlayCtx& ctx) {
                                                                      : "low")),
                     ui.texMipSkip, ui.hasTexMipSkip ? "" : " (cfg default)");
         if (ctx.renderer.dev) {
-            const VramBudgetInfo vb = ctx.renderer.dev->query_vram_budget();
+            const gpu::VramBudgetInfo vb = ctx.renderer.dev->query_vram_budget();
             ImGui::Text("vram: %.1f / %.1f MiB%s",
                         static_cast<double>(vb.usageBytes) / (1024.0 * 1024.0),
                         static_cast<double>(vb.budgetBytes) / (1024.0 * 1024.0),

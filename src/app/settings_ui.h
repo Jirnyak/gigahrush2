@@ -56,7 +56,6 @@ struct UiConfig {
     int colorblindMode = 0;
     int fpsCap = 0;
     bool pauseOnFocusLost = true;
-    bool watchMode = true;
     float gamepadDeadzone = 0.15f;
     float gamepadSensitivity = 1.0f;
     // Вахта: ручная запись только в укрытиях и опорных блоках (ENV GIGA_FREE_SAVE/GIGA_WATCH_MODE сильнее).

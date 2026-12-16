@@ -1089,7 +1089,8 @@ std::uint32_t depot_rooms(int number, std::uint32_t seed, FloorRooms& out,
         decl[kVerbToilet] = 20;
         const std::uint16_t sbOwner =
             floor_room_owner(spec, seed, number, n, 0u);
-        const RoomBox sanBox{w8(51), w8(ny - 7), kTierWalkZ[0], 3u, 3u,
+        const std::uint8_t z0 = static_cast<std::uint8_t>(kTierWalkZ[0]);
+        const RoomBox sanBox{w8(51), w8(ny - 7), z0, 3u, 3u,
                              kRoomH};
         if (room_declare(out, &sanBox, 1, 0u, sbOwner, decl) != kNoRoom) ++n;
     }
@@ -1099,7 +1100,8 @@ std::uint32_t depot_rooms(int number, std::uint32_t seed, FloorRooms& out,
         decl[kVerbStore] = 8;
         const std::uint16_t pitOwner =
             floor_room_owner(spec, seed, number, n, 0u);
-        const RoomBox pitBox{0u, w8(ty - 1), kTierWalkZ[0], kMacroDim, 3u,
+        const std::uint8_t z0 = static_cast<std::uint8_t>(kTierWalkZ[0]);
+        const RoomBox pitBox{0u, w8(ty - 1), z0, kMacroDim, 3u,
                              kRoomH};
         if (room_declare(out, &pitBox, 1, 0u, pitOwner, decl) != kNoRoom) ++n;
     }
@@ -1111,9 +1113,10 @@ std::uint32_t depot_rooms(int number, std::uint32_t seed, FloorRooms& out,
         decl[kVerbSocial] = 10;
         const std::uint16_t naveOwner =
             floor_room_owner(spec, seed, number, n, 0u);
+        const std::uint8_t z0 = static_cast<std::uint8_t>(kTierWalkZ[0]);
         const RoomBox naveBoxes[2] = {
-            RoomBox{0u, w8(ny - 13), kTierWalkZ[0], kMacroDim, 11u, kRoomH},
-            RoomBox{0u, w8(ny + 3), kTierWalkZ[0], kMacroDim, 11u, kRoomH},
+            RoomBox{0u, w8(ny - 13), z0, kMacroDim, 11u, kRoomH},
+            RoomBox{0u, w8(ny + 3), z0, kMacroDim, 11u, kRoomH},
         };
         if (room_declare(out, naveBoxes, 2, 0u, naveOwner, decl) != kNoRoom)
             ++n;
@@ -1125,9 +1128,10 @@ std::uint32_t depot_rooms(int number, std::uint32_t seed, FloorRooms& out,
         decl[kVerbStore] = 24;
         const std::uint16_t s1Owner =
             floor_room_owner(spec, seed, number, n, 0u);
+        const std::uint8_t z0 = static_cast<std::uint8_t>(kTierWalkZ[0]);
         const RoomBox s1Box{w8(sn.cx - 1),
                             w8(sn.openDirY > 0 ? sn.cy - 1 : sn.cy - 4),
-                            kTierWalkZ[0], 3u, 6u, kRoomH};
+                            z0, 3u, 6u, kRoomH};
         if (room_declare(out, &s1Box, 1, 0u, s1Owner, decl) != kNoRoom) ++n;
     }
 
@@ -1137,7 +1141,8 @@ std::uint32_t depot_rooms(int number, std::uint32_t seed, FloorRooms& out,
         decl[kVerbStore] = 20;
         const std::uint16_t s2Owner =
             floor_room_owner(spec, seed, number, n, 0u);
-        const RoomBox s2Box{w8(sv[0] - 2), w8(sv[1] - 4), kTierWalkZ[0], 5u, 9u,
+        const std::uint8_t z0 = static_cast<std::uint8_t>(kTierWalkZ[0]);
+        const RoomBox s2Box{w8(sv[0] - 2), w8(sv[1] - 4), z0, 5u, 9u,
                             kRoomH};
         if (room_declare(out, &s2Box, 1, 0u, s2Owner, decl) != kNoRoom) ++n;
     }

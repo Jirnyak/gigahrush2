@@ -2091,7 +2091,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
         }
         if (declared[kVerbSleep] > 0) {
             const std::uint32_t rh2 = hash_u32(
-                salt ^ 0x4241544152u ^
+                salt ^ 0x42415441u ^
                 (static_cast<std::uint32_t>(id) * 0x27220A95u));
             if (try_place_room_item(id, rboxes[0], floorCz, sff, hFloor, pl,
                                     rh2, PropId::Radiator, 0.860f, 0.180f,
