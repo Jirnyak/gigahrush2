@@ -8,6 +8,7 @@
 
 #include "game/action.h"
 #include "game/combat.h"
+#include "game/damage.h"
 #include "game/effect.h"
 #include "game/embody.h"
 #include "game/equip.h"
@@ -417,7 +418,16 @@ void draw_hotbar(const HudContext& c) {
         const bool equipped = valid && eq != nullptr && game::equip_holds(*eq, static_cast<std::size_t>(s));
         if (valid) {
             const game::ItemSlot& sl = inv.slots[s];
-            if (sl.count > 1u) {
+            const game::RangedDef* rd = game::ranged_for_item(sl.item);
+            if (rd && !game::ranged_is_thrown(sl.item)) {
+                const std::uint32_t mag = game::charge_of(sl);
+                ImGui::TextColored(mag == 0u ? crt::kDanger
+                                             : (equipped ? crt::kAmber : crt::kPhosphor),
+                                   "[%zu] %.10s %u/%u", i + 1u,
+                                   game::item_name(sl.item),
+                                   static_cast<unsigned>(mag),
+                                   static_cast<unsigned>(rd->magazine));
+            } else if (sl.count > 1u) {
                 ImGui::TextColored(equipped ? crt::kAmber : crt::kPhosphor,
                                    "[%zu] %.10s ×%u", i + 1u,
                                    game::item_name(sl.item),
@@ -639,6 +649,13 @@ void draw_status(const HudContext& c) {
         (nr && eq &&
          game::equipped_intact_index(c.pool->inventory(nr->id), *eq,
                                      game::role_slot(game::FormRole::Sense)) >= 0);
+    int chemResist = -100;
+    if (c.reg && c.player != entt::null && c.reg->valid(c.player)) {
+        if (const auto* ar = c.reg->try_get<const game::Armour>(c.player)) {
+            chemResist = ar->resist[static_cast<std::size_t>(game::DamageChannel::Chemistry)];
+            if (chemResist > 95) chemResist = 95;
+        }
+    }
 
     // Плавное дыхание ~0.4 Гц без стробоскопа 3.5 Гц (и статика при safeNoFlicker)
     const float slowPulse =
@@ -656,9 +673,12 @@ void draw_status(const HudContext& c) {
     }
     if (c.gas.valid) {
         if (c.gas.gas > 0) {
-            if (headIntact && game::item_valid(headItem)) {
-                ImGui::TextColored(crt::kPhosphor, "[ГАЗ — ЗАЩИТА ДЕРЖИТ: %s]",
-                                   game::item_name(headItem));
+            const bool mask = headIntact && game::item_valid(headItem);
+            if (mask && chemResist >= 50) {
+                ImGui::TextColored(crt::kPhosphor, "[ГАЗ — ФИЛЬТР ДЕРЖИТ: %s · ХИМ %d%%]",
+                                   game::item_name(headItem), chemResist);
+            } else if (mask) {
+                ImGui::TextColored(crt::kAmber, "[ГАЗ — ЗАЩИТА СЛАБА: ХИМ %d%%]", chemResist);
             } else {
                 ImVec4 gc = crt::kDanger;
                 gc.w = slowPulse;
