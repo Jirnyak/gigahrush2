@@ -58,9 +58,10 @@ DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
         const float colW = std::min(210.0f, std::max(110.0f, (maxWinW - 36.0f) * 0.5f));
         const float contentW = colW * 2.0f;
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + contentW);
-        if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
+        ImFont* hf = gpu::imgui_font_heading();
+        if (hf) ImGui::PushFont(hf);
         ImGui::TextColored(crt::kDanger, "ЭВМ-86 // НОСИТЕЛЬ УТРАЧЕН");
-        if (gpu::imgui_font_heading()) ImGui::PopFont();
+        if (hf) ImGui::PopFont();
         ImGui::TextColored(crt::kAmber, "ПРИЧИНА: %s", death_cause_label_ru(d.cause));
         ImGui::PopTextWrapPos();
         ImGui::Separator();
