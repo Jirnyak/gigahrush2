@@ -892,6 +892,8 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
         break;
     }
     case InvUiRequest::Kind::Equip: {
+        if (r.slot >= game::kInvSlots) break;
+        const auto slotIdx = static_cast<std::uint8_t>(r.slot);
         bool handBusy = false;
         if (game::hand_accepts(r.eqSlot)) {
             handBusy = anchor_loaded(
@@ -902,11 +904,11 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
         const bool ok =
             !handBusy &&
             (game::hand_accepts(r.eqSlot)
-                 ? game::equip_hand(pinv, peq, r.slot,
+                 ? game::equip_hand(pinv, peq, slotIdx,
                                     r.eqSlot == game::hand_slot(true))
                  : (r.eqSlot != game::EquipSlot::None
-                        ? game::equip_to(pinv, peq, r.slot, r.eqSlot)
-                        : game::equip_item(pinv, peq, r.slot)));
+                        ? game::equip_to(pinv, peq, slotIdx, r.eqSlot)
+                        : game::equip_item(pinv, peq, slotIdx)));
         if (ok)
             game::sync_armour(ctx.reg, ctx.pool, ctx.player);
         break;

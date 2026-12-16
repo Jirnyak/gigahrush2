@@ -28,7 +28,7 @@ SAMOSBOR_H = os.path.join(REPO, "src", "game", "samosbor.h")
 MATERIALS_CSV = os.path.join(REPO, "data", "materials.csv")
 
 EXPECTED_COLS = ["id", "atoms", "note"]
-NO_COND = 0xFF
+NO_COND = 0xFFFF
 RUNG_END = "BodyRungEnd"
 
 
@@ -99,7 +99,7 @@ def load():
     if not rows:
         raise CondError("no rows")
     if len(rows) >= NO_COND:
-        raise CondError("%d rows: CondId is u8 and 0x%X is kNoCond" % (len(rows), NO_COND))
+        raise CondError("%d rows: CondId is u16 and 0x%X is kNoCond" % (len(rows), NO_COND))
 
     out, order = {}, []
     for i, r in enumerate(rows):
@@ -184,8 +184,8 @@ def load():
                         raise CondError("%s: %s %r is not %s (%s)" % (
                             cid, kind, obj, what, ", ".join(sorted(names)) if
                             len(names) < 24 else "see the table"))
-                    if names[obj] > 255:
-                        raise CondError("%s: %s %r has index %d > 255 (u8 argument)"
+                    if names[obj] > 0xFFFF:
+                        raise CondError("%s: %s %r has index %d > 65535 (u16 argument)"
                                         % (cid, kind, obj, names[obj]))
                     a.attr = names[obj]
                 if a.n is None or not (n_lo <= a.n <= n_hi):

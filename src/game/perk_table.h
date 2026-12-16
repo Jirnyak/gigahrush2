@@ -11,8 +11,8 @@
 
 namespace giga::game {
 
-using PerkId = std::uint8_t;
-inline constexpr PerkId kNoPerk = 0xFF;
+using PerkId = std::uint16_t;
+inline constexpr PerkId kNoPerk = 0xFFFFu;
 inline constexpr std::size_t kPerkCount = 253;
 inline constexpr std::size_t kPerkEffectsMax = 3;
 static_assert(kPerkCount <= kNoPerk, "PerkId loops p < kPerkCount never end past kNoPerk");

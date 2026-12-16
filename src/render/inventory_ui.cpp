@@ -1562,7 +1562,7 @@ void draw_character_sheet(InvUiState& st, const InvUiPolicy& policy, InvUiReques
                 ImGui::SameLine();
                 if (ImGui::SmallButton("+") && req.kind == InvUiRequest::Kind::None) {
                     req.kind = InvUiRequest::Kind::AddAttr;
-                    req.slot = static_cast<std::uint8_t>(a);
+                    req.slot = static_cast<std::uint16_t>(a);
                 }
             }
             char lawBuf[160] = {};
@@ -1629,7 +1629,7 @@ void draw_character_sheet(InvUiState& st, const InvUiPolicy& policy, InvUiReques
                     if (ImGui::SmallButton("Взять") &&
                         req.kind == InvUiRequest::Kind::None) {
                         req.kind = InvUiRequest::Kind::TakePerk;
-                        req.slot = static_cast<std::uint8_t>(p);
+                        req.slot = static_cast<std::uint16_t>(p);
                     }
                 }
                 for (const game::EffectId eid : pd.effects) {

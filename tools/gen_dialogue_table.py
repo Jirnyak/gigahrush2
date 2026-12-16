@@ -57,7 +57,7 @@ ENTRY_COLS = ["verb", "cover", "cond", "node", "note"]
 
 SHOWS = {"text": "Text", "fork": "Fork"}
 COVERS = {"npc": "Npc"}
-NO_DIALOGUE = 0xFF
+NO_DIALOGUE = 0xFFFF
 ANY_OF = 2
 # буфер реплики оболочки 512 Б: текст узла плюс имя предмета и два числа в слотах
 MAX_TEXT_BYTES = 240
@@ -179,7 +179,7 @@ def main():
                      "voice": {}, "answers": []}
         order.append(nid)
     if len(order) >= NO_DIALOGUE:
-        die("%d nodes: DialogueId is u8 and 0x%X is kNoDialogue" % (len(order), NO_DIALOGUE))
+        die("%d nodes: DialogueId is u16 and 0x%X is kNoDialogue" % (len(order), NO_DIALOGUE))
     for r in node_rows:
         if not r["voice"]:
             continue
@@ -448,8 +448,8 @@ def main():
           "#include \"game/program_table.h\"\n"
           "#include \"game/verb_table.h\"\n\n"
           "namespace giga::game {\n\n"
-          "using DialogueId = std::uint8_t;\n"
-          "inline constexpr DialogueId kNoDialogue = 0x%X;\n"
+          "using DialogueId = std::uint16_t;\n"
+          "inline constexpr DialogueId kNoDialogue = 0x%Xu;\n"
           "inline constexpr std::size_t kDialogueCount = %d;\n"
           "inline constexpr std::size_t kDialogueNodeRows = %d;\n"
           "inline constexpr std::size_t kDialogueAnswerCount = %d;\n"
