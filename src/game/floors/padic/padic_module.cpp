@@ -698,10 +698,45 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                                         PropId::Radiator) != entt::null)
                     ++count;
             }
+            if (b == 3) {
+                const int nx = wrap_macro(cx - 2);
+                const int ny2 = wrap_macro(cy - 1);
+                if (grid.mask(nx, ny2, b).empty()) {
+                    const SurfaceFace snf = surface_face_at(
+                        grid, nx, ny2, b, anchor_face_pack(1, -1));
+                    if (snf.columns >= 32) {
+                        const float rec =
+                            static_cast<float>(snf.layer) * kVoxelSize;
+                        const float slide =
+                            0.5f * kCellSize - (0.5f * 0.080f + 0.02f);
+                        const vec3 npos{
+                            (static_cast<float>(nx) + 0.5f) * kCellSize,
+                            (static_cast<float>(ny2) + 0.5f) * kCellSize -
+                                (slide + rec),
+                            (static_cast<float>(b) + 0.5f) * kCellSize + 0.24f,
+                        };
+                        if (spawn_prop_from_id(reg, world, npos,
+                                               anchor_from_surface(snf),
+                                               PropId::NoticeBoard, layer,
+                                               0.0f) != entt::null)
+                            ++count;
+                    }
+                }
+                const int ex = wrap_macro(cx + 1);
+                const int ey2 = wrap_macro(cy - 2);
+                if (grid.mask(ex, ey2, b).empty() &&
+                    surface_face_at(grid, ex, ey2, b - 1, upFace).columns >= 56 &&
+                    place_prop_standing(reg, world, layer, ex, ey2, b - 1,
+                                        upFace, anchor_face_pack(1, -1),
+                                        PropId::ElectricalShield) != entt::null)
+                    ++count;
+            }
         }
     }
 
     std::uint32_t mouthFountains = 0;
+    constexpr std::uint32_t kPadicMaxStairLamps = 96u;
+    std::uint32_t stairLamps = 0;
     for (int b = 0; b <= kLastBase; b += kStorey) {
         const int storeyIdx = b / kStorey;
         const bool basement = b <= 35;
@@ -720,17 +755,34 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
 
                 const int airZ = b + 1;
                 if ((b <= 36 && (storeyIdx & 1) == 0) || (storeyIdx % 3) == 0 || b == 3) {
-                    if (try_spawn_bulb(sx, by, airZ, mouthLid)) ++count;
-                    if (((bi + bj + storeyIdx) & 1) == 0) {
+                    if (stairLamps < kPadicMaxStairLamps &&
+                        try_spawn_bulb(sx, by, airZ, mouthLid)) {
+                        ++count;
+                        ++stairLamps;
+                    }
+                    if (((bi + bj + storeyIdx) & 1) == 0 &&
+                        stairLamps < kPadicMaxStairLamps) {
                         if (try_spawn_bulb(sx, sy + 1, airZ,
                                            attic ? light_row("duty_lantern")
-                                                 : light_row("padic_stair_bulb")))
+                                                 : light_row("padic_stair_bulb"))) {
                             ++count;
+                            ++stairLamps;
+                        }
                     }
                 }
-                if (b == 3 && try_spawn_bulb(sx, sy, airZ,
-                                             light_row("padic_stair_bulb")))
+                if (b == 3 && stairLamps < kPadicMaxStairLamps &&
+                    try_spawn_bulb(sx, sy, airZ,
+                                   light_row("padic_stair_bulb"))) {
                     ++count;
+                    ++stairLamps;
+                }
+                if (storeyIdx % 3 == 1 && stairLamps < kPadicMaxStairLamps &&
+                    try_spawn_bulb(sx + 2, sy, airZ,
+                                   basement ? light_row("duty_lantern")
+                                            : light_row("bare_bulb"))) {
+                    ++count;
+                    ++stairLamps;
+                }
 
                 if ((storeyIdx % 2) == 0 && b >= kStorey) {
                     const int cx = wrap_macro(sx - 1);
@@ -812,6 +864,29 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
     }
 
     std::uint32_t corridorLamps = 0;
+    const std::uint32_t spotHash =
+        hash_u32(ctx.seed ^ 0x70616469u ^ 0x53503054u);
+    {
+        std::uint8_t hx1 = 0u, hy1 = 0u;
+        fast_hub_cell(1, hx1, hy1);
+        const int s4x = static_cast<int>(hx1) + 6;
+        const int s4y = static_cast<int>(hy1) + 1;
+        const int s4b = 12 + static_cast<int>((spotHash >> 4) % 5u) * kStorey;
+        if (grid.mask(s4x, s4y, s4b).empty() &&
+            surface_face_at(grid, s4x, s4y, s4b - 1, upFace).columns >= 56 &&
+            place_prop_standing(reg, world, layer, s4x, s4y, s4b - 1, upFace,
+                                anchor_face_pack(1, -1),
+                                PropId::FuelBarrel) != entt::null)
+            ++count;
+        const int s2x = static_cast<int>(hx1) - 6;
+        const int s2b = static_cast<int>((spotHash >> 12) % 5u) * kStorey;
+        if (grid.mask(s2x, s4y, s2b).empty() &&
+            surface_face_at(grid, s2x, s4y, s2b - 1, upFace).columns >= 56 &&
+            place_prop_standing(reg, world, layer, s2x, s4y, s2b - 1, upFace,
+                                anchor_face_pack(1, -1),
+                                PropId::AcidCanister) != entt::null)
+            ++count;
+    }
     const std::uint32_t liqHash =
         hash_u32(ctx.seed ^ 0x70616469u ^ 0x4C495155u);
     const int liqStorey = 1 + static_cast<int>((liqHash >> 4) % 11u);
@@ -842,6 +917,55 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
             place_prop_standing(reg, world, layer, bx2, py, floorZ, upFace,
                                 anchor_face_pack(1, -1),
                                 PropId::MetalChair) != entt::null)
+            ++count;
+    }
+    {
+        std::uint8_t hx4 = 0u, hy4 = 0u;
+        fast_hub_cell(3, hx4, hy4);
+        const int attB = 123;
+        const int attFloor = attB - 1;
+        const int tpx = static_cast<int>(hx4) + 6;
+        const int tpy = static_cast<int>(hy4) + 1;
+        if (grid.mask(tpx, tpy, attB).empty() &&
+            surface_face_at(grid, tpx, tpy, attFloor, upFace).columns >= 56 &&
+            place_prop_standing(reg, world, layer, tpx, tpy, attFloor, upFace,
+                                anchor_face_pack(1, -1),
+                                PropId::PowerTransformer) != entt::null)
+            ++count;
+        const int shx = static_cast<int>(hx4) + 8;
+        if (grid.mask(shx, tpy, attB).empty() &&
+            surface_face_at(grid, shx, tpy, attFloor, upFace).columns >= 56 &&
+            place_prop_standing(reg, world, layer, shx, tpy, attFloor, upFace,
+                                anchor_face_pack(1, -1),
+                                PropId::ElectricalShield) != entt::null)
+            ++count;
+        const int wbx = static_cast<int>(hx4) + 6;
+        const int wby = static_cast<int>(hy4) + 3;
+        if (grid.mask(wbx, wby, attB).empty() &&
+            surface_face_at(grid, wbx, wby, attFloor, upFace).columns >= 56) {
+            const Entity wb = place_prop_standing(
+                reg, world, layer, wbx, wby, attFloor, upFace,
+                anchor_face_pack(1, -1), PropId::Workbench);
+            if (wb != entt::null) {
+                attach_prop_interact(reg, wb, interact_row("workbench"));
+                ++count;
+            }
+        }
+        const int bbx = static_cast<int>(hx4) + 8;
+        const int bby = static_cast<int>(hy4) + 3;
+        if (grid.mask(bbx, bby, attB).empty() &&
+            surface_face_at(grid, bbx, bby, attFloor, upFace).columns >= 56) {
+            const Entity bb = place_prop_standing(
+                reg, world, layer, bbx, bby, attFloor, upFace,
+                anchor_face_pack(1, -1), PropId::WoodBox);
+            if (bb != entt::null) {
+                attach_crate(reg, bb, container_row("switchboard_box"),
+                             ctx.number, hash_u32(liqHash ^ 0x41545449u));
+                ++count;
+            }
+        }
+        if (hang_lamp(tpx, tpy, attB + 2, PropId::FloodLamp, 0.2f,
+                      light_row("drl_fluorescent")))
             ++count;
     }
     for (int b = 0; b <= kLastBase; b += kStorey) {
@@ -916,6 +1040,99 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
             ++count;
     }
 
+    std::uint32_t wingStashes = 0;
+    const std::uint32_t plumHash =
+        hash_u32(ctx.seed ^ 0x70616469u ^ 0x504C554Du);
+    {
+        std::uint8_t hx3 = 0u, hy3 = 0u;
+        fast_hub_cell(3, hx3, hy3);
+        for (int k = 0; k < 4; ++k) {
+            const int px = static_cast<int>(hx3) + 3 + 2 * k;
+            const int py = static_cast<int>(hy3) - 1 - (k & 1);
+            const int floorZ = kStorey - 1;
+            if (!grid.mask(px, py, kStorey).empty() ||
+                surface_face_at(grid, px, py, floorZ, upFace).columns < 56)
+                continue;
+            const PropId kit[4] = {PropId::WaterValve, PropId::CableDrum,
+                                   PropId::GasCylinder, PropId::SupplyCrate};
+            for (int j = 0; j < 4; ++j) {
+                const int lx = wrap_macro(px + j / 2);
+                const int ly = wrap_macro(py + (j & 1));
+                if (grid.mask(lx, ly, kStorey).empty() &&
+                    surface_face_at(grid, lx, ly, floorZ, upFace).columns >= 56) {
+                    const Entity ek = place_prop_standing(
+                        reg, world, layer, lx, ly, floorZ, upFace,
+                        anchor_face_pack(1, -1), kit[j]);
+                    if (ek != entt::null) {
+                        if (j == 3)
+                            attach_crate(reg, ek,
+                                         container_row("plumber_closet"),
+                                         ctx.number,
+                                         hash_u32(plumHash ^
+                                                  (static_cast<std::uint32_t>(k) *
+                                                   0x9E3779B9u)));
+                        ++count;
+                    }
+                }
+            }
+        }
+    }
+    const std::uint32_t barrHash =
+        hash_u32(ctx.seed ^ 0x70616469u ^ 0x42525243u);
+    {
+        std::uint8_t hx2 = 0u, hy2 = 0u;
+        fast_hub_cell(2, hx2, hy2);
+        for (int k = 0; k < 4; ++k) {
+            const int b2 = 3 + ((static_cast<int>((barrHash >> (4 + 4 * k)) & 7u) + k) % 11) * kStorey;
+            const int px = static_cast<int>(hx2) + 5 + k;
+            const int py = static_cast<int>(hy2) + 1 + (k & 1);
+            const int floorZ = b2 - 1;
+            if (!grid.mask(px, py, b2).empty() ||
+                surface_face_at(grid, px, py, floorZ, upFace).columns < 56)
+                continue;
+            const PropId line[4] = {PropId::Sofa, PropId::WoodBox,
+                                    PropId::MetalChair, PropId::Bucket};
+            for (int j = 0; j < 4; ++j) {
+                const int lx = wrap_macro(px + j / 2);
+                const int ly = wrap_macro(py + (j & 1) - 1);
+                if (grid.mask(lx, ly, b2).empty() &&
+                    surface_face_at(grid, lx, ly, floorZ, upFace).columns >= 56 &&
+                    place_prop_standing(reg, world, layer, lx, ly, floorZ,
+                                        upFace, anchor_face_pack(1, -1),
+                                        line[j]) != entt::null)
+                    ++count;
+            }
+        }
+    }
+    for (std::size_t i = 0; i < ctx.rooms.size(); ++i) {
+        const RoomId id = static_cast<RoomId>(i + 1);
+        const auto decl = ctx.rooms.room_declared(id);
+        if (decl[kVerbSleep] != 30) continue;
+        const auto rboxes = ctx.rooms.room_boxes(id);
+        if (rboxes.empty()) continue;
+        const RoomBox& bx = rboxes[0];
+        const std::uint32_t sh = hash_u32(
+            ctx.seed ^ 0x57414C4Cu ^ (static_cast<std::uint32_t>(id) * 0x9E3779B9u));
+        if ((sh & 3u) != 0u) continue;
+        const int px = bx.x + bx.sx / 2;
+        const int py = bx.y + bx.sy / 2;
+        const int floorZ = static_cast<int>(bx.z) - 1;
+        if (grid.mask(px, py, bx.z).empty() &&
+            surface_face_at(grid, px, py, floorZ, upFace).columns >= 56) {
+            if (const Entity es = place_prop_standing(
+                    reg, world, layer, px, py, floorZ, upFace,
+                    anchor_face_pack(1, +1), PropId::SupplyCrate);
+                es != entt::null) {
+                attach_crate(reg, es,
+                             (sh & 4u) != 0u ? container_row("safe")
+                                             : container_row("room_stash"),
+                             ctx.number, hash_u32(sh ^ 0x53544153u));
+                ++count;
+                ++wingStashes;
+            }
+        }
+    }
+
     const std::uint32_t salt = ctx.seed ^ 0x70616469u;
     StandSpot spots[kMaxStandSpots];
     std::uint32_t crates = 0;
@@ -952,18 +1169,30 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 salt ^ 0x43524154u ^ (static_cast<std::uint32_t>(id) * 0x9E3779B9u));
             const bool kitchen = declared[kVerbEat] > 0 && (ch & 3u) == 0u;
             const bool closet = declared[kVerbSleep] > 0 && (ch & 15u) == 0u;
-            if (si < n && (kitchen || closet)) {
+            const bool communal = declared[kVerbEat] >= 24;
+            if (si < n && (kitchen || closet || communal)) {
                 const StandSpot& s = spots[si];
                 if (const Entity ec = place_prop_standing(
                         reg, world, layer, s.cx, s.cy, s.cz, s.floorFace,
                         s.backFace, PropId::SupplyCrate);
                     ec != entt::null) {
                     attach_crate(reg, ec,
-                                 kitchen ? container_row("kitchen_cupboard")
-                                         : container_row("residential_closet"),
+                                 (kitchen || communal)
+                                     ? container_row("kitchen_cupboard")
+                                     : container_row("residential_closet"),
                                  ctx.number, hash_u32(ch ^ 0xC2B2AE35u));
                     ++count;
                     ++crates;
+                    ++si;
+                }
+            }
+            if (si < n && communal) {
+                const StandSpot& s = spots[si];
+                if (place_prop_standing(reg, world, layer, s.cx, s.cy, s.cz,
+                                        s.floorFace, s.backFace,
+                                        PropId::WaterBarrel) != entt::null) {
+                    ++count;
+                    ++furnished;
                     ++si;
                 }
             }
@@ -978,7 +1207,18 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                     ++si;
                 }
             }
-            if (si < n && declared[kVerbSleep] > 0 && (ch & 7u) == 2u) {
+            if (si < n && (declared[kVerbEat] > 0 || declared[kVerbSleep] > 0) &&
+                (ch & 3u) == 2u) {
+                const StandSpot& s = spots[si];
+                if (place_prop_standing(reg, world, layer, s.cx, s.cy, s.cz,
+                                        s.floorFace, s.backFace,
+                                        PropId::MetalChair) != entt::null) {
+                    ++count;
+                    ++furnished;
+                    ++si;
+                }
+            }
+            if (si < n && declared[kVerbSleep] > 0 && (ch & 7u) != 0u) {
                 const StandSpot& s = spots[si];
                 if (place_prop_standing(reg, world, layer, s.cx, s.cy, s.cz,
                                         s.floorFace, s.backFace,
@@ -1067,9 +1307,9 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
     }
     std::printf("[padic] мебель: %u вещей из %u заказанных, зон %zu, из них "
                 "без места %u; ламп комнат %u (перегорело %u), коридоров %u; "
-                "фонтанчиков у лестниц %u; ящиков %u\n",
+                "фонтанчиков у лестниц %u; ящиков %u; тайников крыл %u\n",
                 furnished, wanted, ctx.rooms.size(), noSpot, roomLamps, burntLamps,
-                corridorLamps, mouthFountains, crates);
+                corridorLamps, mouthFountains, crates, wingStashes);
     padic_build_networks(ctx);
     return count;
 }

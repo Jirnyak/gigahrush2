@@ -86,6 +86,10 @@ session_types       L7   # строка сеанса — компонент па
 program_window      L7   # окно модуля программы: что ему видно
 program_modules     L7   # кодоген gen_program_table: модули программ по строкам programs.csv
 programs/dice       L7   # модуль программы: кости до 21
+programs/tape_decrypt L7   # модуль программы: расшифровка перфолент
+programs/relay_logic L7    # модуль программы: релейная логика
+programs/signal_tuner L7   # модуль программы: настройка сигнала
+programs/valve_balance L7  # модуль программы: балансировка давления
 economy             L7   # кошелёк рана
 door_crowd          L7   # тело у двери: житель открывает закрытую сам
 demand              L7
