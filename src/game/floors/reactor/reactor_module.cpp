@@ -562,6 +562,24 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                            PropId::Workbench, interact_row("workbench"),
                            kNoLight, kReaCrateNone))
         ++placed;
+    if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                           salt ^ 0xB301u, kReaModCoreX + 13,
+                           kReaModCoreY + 13, 13, upFace,
+                           anchor_face_pack(0, +1), PropId::WoodBox,
+                           kNoInteract, kNoLight, kReaCrateGuardLocker))
+        ++placed;
+    if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                           salt ^ 0xB302u, kReaModCoreX - 13,
+                           kReaModCoreY - 13, 13, upFace,
+                           anchor_face_pack(0, -1), PropId::AcidCanister,
+                           kNoInteract, kNoLight, kReaCrateNone))
+        ++placed;
+    if (rea_place_wall_fixture(reg, world, layer, kReaModCoreX + 22,
+                               kReaModCoreY + 4, 16, anchor_face_pack(0, -1),
+                               PropId::SignHighVoltage, 0.040f, 0.28f,
+                               kReaCrateNone, ctx.number,
+                               salt ^ 0xB303u) != entt::null)
+        ++placed;
 
     for (int t = 0; t < 2; ++t) {
         const int ceilZ = t == 0 ? 8 : 19;
@@ -871,6 +889,32 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                     ++used;
                     ++placed;
                     break;
+                }
+            }
+        }
+        if (herm) {
+            static constexpr ReaFurnSpec kReaShelterKit[] = {
+                {PropId::BedCot, kNoInteract},
+                {PropId::MedicineCabinet, kNoInteract},
+                {PropId::Radiator, kNoInteract},
+            };
+            for (const ReaFurnSpec& sk : kReaShelterKit) {
+                if (used >= nSpots) break;
+                const ReaCratePreset crate =
+                    sk.prop == PropId::MedicineCabinet ? kReaCrateShelterReserve
+                                                       : kReaCrateNone;
+                for (int si = used; si < nSpots; ++si) {
+                    const StandSpot& sp = spots[si];
+                    if (rea_try_stand_prop(reg, world, layer, occupied,
+                                           ctx.number, rh ^ 0x9E3779B9u,
+                                           sp.cx, sp.cy, sp.cz, sp.floorFace,
+                                           sp.backFace, sk.prop, kNoInteract,
+                                           kNoLight, crate)) {
+                        std::swap(spots[used], spots[si]);
+                        ++used;
+                        ++placed;
+                        break;
+                    }
                 }
             }
         }
