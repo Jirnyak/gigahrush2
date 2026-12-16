@@ -196,6 +196,33 @@ bool bo_try_hang_light(Registry& reg, const World& world, LayerId layer,
     return true;
 }
 
+constexpr float bo_prop_half_h(PropId id) {
+    switch (id) {
+        case PropId::Terminal: return 0.690f;
+        case PropId::KitchenTable: return 0.400f;
+        case PropId::ToiletPan: return 0.390f;
+        case PropId::SupplyCrate: return 0.227f;
+        case PropId::FuelBarrel: return 0.440f;
+        case PropId::Workbench: return 0.478f;
+        case PropId::Lathe: return 0.650f;
+        case PropId::Sink: return 0.425f;
+        case PropId::AcidBarrel: return 0.440f;
+        case PropId::GasCylinder: return 0.400f;
+        case PropId::NapalmCanister: return 0.237f;
+        case PropId::WaterBarrel: return 0.434f;
+        case PropId::WoodBox: return 0.167f;
+        case PropId::Radiator: return 0.300f;
+        case PropId::DrinkingFountain: return 0.500f;
+        case PropId::Bench: return 0.425f;
+        case PropId::MedicineCabinet: return 0.225f;
+        case PropId::MetalChair: return 0.391f;
+        case PropId::BoilerUnit: return 0.775f;
+        case PropId::PowerTransformer: return 0.985f;
+        case PropId::CableDrum: return 0.567f;
+        default: return 0.400f;
+    }
+}
+
 Entity bo_try_stand_prop(Registry& reg, const World& world, LayerId layer,
                          std::vector<std::uint64_t>& occupied,
                          std::uint32_t& lightCount, int number,
@@ -206,21 +233,41 @@ Entity bo_try_stand_prop(Registry& reg, const World& world, LayerId layer,
     if (lid != kNoLight && lightCount >= kBoMaxLights) lid = kNoLight;
     const int ax = anchor_face_axis(floorFace);
     const int dir = anchor_face_dir(floorFace);
-    const int airX = wrap_macro(floorX + (ax == 0 ? dir : 0));
-    const int airY = wrap_macro(floorY + (ax == 1 ? dir : 0));
-    const int airZ = wrap_macro(floorZ + (ax == 2 ? dir : 0));
+    const int fx = wrap_macro(floorX);
+    const int fy = wrap_macro(floorY);
+    const int fz = wrap_macro(floorZ);
+    const int airX = wrap_macro(fx + (ax == 0 ? dir : 0));
+    const int airY = wrap_macro(fy + (ax == 1 ? dir : 0));
+    const int airZ = wrap_macro(fz + (ax == 2 ? dir : 0));
     const std::uint32_t ci = bo_ci(airX, airY, airZ);
     if (bo_bit_get(occupied, ci)) return entt::null;
     const MacroGrid& grid = world.grid();
     if (!bo_cell_empty(grid, ci)) return entt::null;
-    if (bo_cell_empty(grid, bo_ci(floorX, floorY, floorZ))) return entt::null;
-    const SurfaceFace sff =
-        surface_face_at(grid, floorX, floorY, floorZ, floorFace);
-    if (sff.columns < 40 || sff.layer != kSubDim - 1) return entt::null;
+    if (bo_cell_empty(grid, bo_ci(fx, fy, fz))) return entt::null;
+    const SurfaceFace sff = surface_face_at(grid, fx, fy, fz, floorFace);
+    if (sff.columns < 16u) return entt::null;
     if (!bo_headroom_clear(grid, airX, airY, airZ)) return entt::null;
     if (bo_cell_near_doorway(grid, airX, airY, airZ)) return entt::null;
-    const Entity e = place_prop_standing(reg, world, layer, floorX, floorY,
-                                         floorZ, floorFace, backFace, pid);
+    Entity e = place_prop_standing(reg, world, layer, fx, fy, fz, floorFace,
+                                   backFace, pid);
+    if (e == entt::null) {
+        const float standM =
+            static_cast<float>(fz) * kCellSize +
+            static_cast<float>(sff.layer + 1u) * kVoxelSize;
+        const vec3 pos{
+            (static_cast<float>(airX) + 0.5f) * kCellSize,
+            (static_cast<float>(airY) + 0.5f) * kCellSize,
+            standM + bo_prop_half_h(pid) + 0.01f,
+        };
+        const int bax = anchor_face_axis(backFace);
+        const int bdir = anchor_face_dir(backFace);
+        constexpr float kHalfPi = 1.5707963267948966f;
+        constexpr float kPi = 3.1415926535897932f;
+        const float yaw = (bax == 0) ? (bdir > 0 ? kHalfPi : -kHalfPi)
+                                     : (bdir > 0 ? 0.0f : kPi);
+        e = spawn_prop_from_id(reg, world, pos, anchor_from_surface(sff), pid,
+                               layer, yaw, 0u, true);
+    }
     if (e == entt::null) return entt::null;
     if (iid != kNoInteract) attach_prop_interact(reg, e, iid);
     if (lid != kNoLight) {
@@ -359,6 +406,22 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                               cy - 5, 22, anchor_face_pack(0, +1),
                               PropId::FloodLamp,
                               light_row("sodium_depot_lamp"), 0.20f, 0.0f))
+            ++placed;
+        if (bo_try_hang_light(reg, world, layer, occupied, lights, cx + 3,
+                              cy + 3, 7, downFace, PropId::FloodLamp,
+                              light_row("sodium_depot_lamp"), 0.16f, 0.0f))
+            ++placed;
+        if (bo_try_hang_light(reg, world, layer, occupied, lights, cx - 3,
+                              cy - 3, 7, downFace, PropId::FloodLamp,
+                              light_row("drl_fluorescent"), 0.16f, 0.0f))
+            ++placed;
+        if (bo_try_hang_light(reg, world, layer, occupied, lights, cx + 3,
+                              cy - 3, 7, downFace, PropId::BareBulb,
+                              hubAxisLight[hub & 3], 0.16f, 0.0f))
+            ++placed;
+        if (bo_try_hang_light(reg, world, layer, occupied, lights, cx - 3,
+                              cy + 3, 7, downFace, PropId::BareBulb,
+                              light_row("welding_floodlight"), 0.16f, 0.0f))
             ++placed;
         if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
                               lh ^ 0xD110u, cx - 3, cy - 3, 2, upFace,

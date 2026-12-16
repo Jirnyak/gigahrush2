@@ -22,7 +22,56 @@ inline constexpr std::uint8_t kFaceNegZ = 5u;
 
 struct LabLightState {
     std::uint32_t used = 0u;
+    std::vector<std::uint64_t> occupied =
+        std::vector<std::uint64_t>(kMacroCells / 64u, 0ull);
 };
+
+inline std::uint32_t lab_ci(int x, int y, int z) {
+    return static_cast<std::uint32_t>(
+        macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z)));
+}
+
+inline bool lab_bit_get(const std::vector<std::uint64_t>& bits,
+                        std::uint32_t ci) {
+    const std::size_t w = static_cast<std::size_t>(ci) >> 6;
+    return w < bits.size() && ((bits[w] >> (ci & 63u)) & 1ull) != 0ull;
+}
+
+inline void lab_bit_set(std::vector<std::uint64_t>& bits, std::uint32_t ci) {
+    const std::size_t w = static_cast<std::size_t>(ci) >> 6;
+    if (w < bits.size()) bits[w] |= 1ull << (ci & 63u);
+}
+
+inline bool lab_cell_empty(const MacroGrid& grid, std::uint32_t ci) {
+    return grid.types()[ci] == kCellAir || grid.masks()[ci].empty();
+}
+
+constexpr float lab_prop_half_h(PropId id) {
+    switch (id) {
+        case PropId::Terminal: return 0.690f;
+        case PropId::KitchenTable: return 0.400f;
+        case PropId::ToiletPan: return 0.390f;
+        case PropId::SupplyCrate: return 0.227f;
+        case PropId::LabBench: return 0.440f;
+        case PropId::Sink: return 0.425f;
+        case PropId::AcidBarrel: return 0.440f;
+        case PropId::BloodBlob: return 0.225f;
+        case PropId::WaterBarrel: return 0.434f;
+        case PropId::WoodBox: return 0.167f;
+        case PropId::Radiator: return 0.300f;
+        case PropId::DrinkingFountain: return 0.500f;
+        case PropId::Bench: return 0.425f;
+        case PropId::MedicineCabinet: return 0.225f;
+        case PropId::WaterValve: return 0.094f;
+        case PropId::NoticeBoard: return 0.425f;
+        case PropId::Bucket: return 0.150f;
+        case PropId::ReagentSack: return 0.044f;
+        case PropId::MetalChair: return 0.391f;
+        case PropId::Autoclave: return 0.731f;
+        case PropId::HospitalGurney: return 0.824f;
+        default: return 0.400f;
+    }
+}
 
 Entity lab_place_light(const FloorPlaceCtx& ctx, LabLightState& st, int cx,
                        int cy, int cz, std::uint8_t face, PropId prop,
@@ -36,17 +85,49 @@ Entity lab_place_light(const FloorPlaceCtx& ctx, LabLightState& st, int cx,
     return e;
 }
 
-Entity lab_place_stand(const FloorPlaceCtx& ctx, int cx, int cy, int floorZ,
-                       std::uint8_t backFace, PropId id) {
-    return place_prop_standing(ctx.reg, ctx.world, ctx.layer, cx, cy, floorZ,
-                               kFacePosZ, backFace, id);
+Entity lab_place_stand(const FloorPlaceCtx& ctx, LabLightState& st, int cx,
+                       int cy, int floorZ, std::uint8_t backFace, PropId id) {
+    const int fx = wrap_macro(cx);
+    const int fy = wrap_macro(cy);
+    const int fz = wrap_macro(floorZ);
+    const int az = wrap_macro(floorZ + 1);
+    const std::uint32_t aci = lab_ci(fx, fy, az);
+    if (lab_bit_get(st.occupied, aci)) return entt::null;
+    const MacroGrid& grid = ctx.world.grid();
+    if (!lab_cell_empty(grid, aci)) return entt::null;
+    if (lab_cell_empty(grid, lab_ci(fx, fy, fz))) return entt::null;
+    const SurfaceFace sff = surface_face_at(grid, fx, fy, fz, kFacePosZ);
+    if (sff.columns < 16u) return entt::null;
+    Entity e = place_prop_standing(ctx.reg, ctx.world, ctx.layer, fx, fy, fz,
+                                   kFacePosZ, backFace, id);
+    if (e == entt::null) {
+        const float standM =
+            static_cast<float>(fz) * kCellSize +
+            static_cast<float>(sff.layer + 1u) * kVoxelSize;
+        const vec3 pos{
+            (static_cast<float>(fx) + 0.5f) * kCellSize,
+            (static_cast<float>(fy) + 0.5f) * kCellSize,
+            standM + lab_prop_half_h(id) + 0.01f,
+        };
+        const int bax = anchor_face_axis(backFace);
+        const int bdir = anchor_face_dir(backFace);
+        constexpr float kHalfPi = 1.5707963267948966f;
+        constexpr float kPi = 3.1415926535897932f;
+        const float yaw = (bax == 0) ? (bdir > 0 ? kHalfPi : -kHalfPi)
+                                     : (bdir > 0 ? 0.0f : kPi);
+        e = spawn_prop_from_id(ctx.reg, ctx.world, pos,
+                               anchor_from_surface(sff), id, ctx.layer, yaw, 0u,
+                               true);
+    }
+    if (e != entt::null) lab_bit_set(st.occupied, aci);
+    return e;
 }
 
 template <typename K>
-Entity lab_place_crate(const FloorPlaceCtx& ctx, int cx, int cy, int floorZ,
-                       std::uint8_t backFace, PropId id, K ckind,
-                       std::uint32_t salt) {
-    const Entity e = lab_place_stand(ctx, cx, cy, floorZ, backFace, id);
+Entity lab_place_crate(const FloorPlaceCtx& ctx, LabLightState& st, int cx,
+                       int cy, int floorZ, std::uint8_t backFace, PropId id,
+                       K ckind, std::uint32_t salt) {
+    const Entity e = lab_place_stand(ctx, st, cx, cy, floorZ, backFace, id);
     if (e == entt::null) return entt::null;
     attach_crate(
         ctx.reg, e, ckind, ctx.number,
@@ -96,15 +177,22 @@ void lab_place_foyers(const FloorPlaceCtx& ctx, LabLightState& st,
         const int hx = static_cast<int>(hx8);
         const int hy = static_cast<int>(hy8);
 
-        if (lab_place_light(ctx, st, hx + 4, hy, 8, kFaceNegZ,
-                            PropId::FloodLamp, beacons[hub & 1], 0.35f) !=
+        if (lab_place_light(ctx, st, hx + 3, hy, 6, kFaceNegZ,
+                            PropId::FloodLamp, beacons[hub & 1], 0.20f) !=
             entt::null)
             ++placed;
-        if (lab_place_light(ctx, st, hx - 4, hy, 8, kFaceNegZ, PropId::BareBulb,
-                            companions[hub & 3], 0.30f) != entt::null)
+        if (lab_place_light(ctx, st, hx - 3, hy, 6, kFaceNegZ,
+                            PropId::FloodLamp, companions[hub & 3], 0.20f) !=
+            entt::null)
+            ++placed;
+        if (lab_place_light(ctx, st, hx, hy + 3, 6, kFaceNegZ, PropId::BareBulb,
+                            companions[(hub + 1) & 3], 0.18f) != entt::null)
+            ++placed;
+        if (lab_place_light(ctx, st, hx, hy - 3, 6, kFaceNegZ, PropId::BareBulb,
+                            companions[(hub + 2) & 3], 0.18f) != entt::null)
             ++placed;
 
-        const Entity term = lab_place_stand(ctx, hx + 4, hy - 3, 2, 3u,
+        const Entity term = lab_place_stand(ctx, st, hx + 4, hy - 3, 2, 3u,
                                             PropId::Terminal);
         if (term != entt::null) {
             attach_prop_interact(ctx.reg, term, iTerm);
@@ -115,38 +203,44 @@ void lab_place_foyers(const FloorPlaceCtx& ctx, LabLightState& st,
             ++placed;
         }
 
-        if (lab_place_stand(ctx, hx - 4, hy + 2, 2, 1u, PropId::MetalChair) !=
+        if (lab_place_stand(ctx, st, hx - 4, hy + 2, 2, 1u,
+                            PropId::MetalChair) != entt::null)
+            ++placed;
+        if (lab_place_stand(ctx, st, hx - 4, hy - 2, 2, 1u, PropId::Radiator) !=
             entt::null)
             ++placed;
-        if (lab_place_stand(ctx, hx - 4, hy - 2, 2, 1u, PropId::Radiator) !=
-            entt::null)
+        if (lab_place_stand(ctx, st, hx + 4, hy + 2, 2, 0u,
+                            PropId::LabBench) != entt::null)
             ++placed;
-        if (lab_place_stand(ctx, hx + 5, hy + 2, 2, 0u, PropId::NoticeBoard) !=
-            entt::null)
-            ++placed;
-        if (lab_place_stand(ctx, hx - 5, hy - 4, 2, 1u, PropId::WaterValve) !=
-            entt::null)
+        if (lab_place_stand(ctx, st, hx - 3, hy - 4, 2, 2u,
+                            PropId::WaterValve) != entt::null)
             ++placed;
         const Entity bn =
-            lab_place_stand(ctx, hx - 5, hy + 4, 2, 1u, PropId::Bench);
+            lab_place_stand(ctx, st, hx - 4, hy + 4, 2, 1u, PropId::Bench);
         if (bn != entt::null) {
             attach_prop_interact(ctx.reg, bn, iBench);
             ++placed;
         }
-        if (lab_place_wall_prop(ctx, hx, hy - 4, 4, 2u,
+        if (lab_place_wall_prop(ctx, hx + 5, hy - 5, 4, 1u,
                                 PropId::SignLiftShaft) != entt::null)
             ++placed;
-        if (lab_place_wall_prop(ctx, hx + 5, hy - 2, 4, 3u,
+        if (lab_place_wall_prop(ctx, hx - 5, hy + 5, 4, 0u,
                                 PropId::SignQuarantine) != entt::null)
             ++placed;
 
-        if (lab_place_crate(ctx, hx + 2, hy + 4, 2, 0u, PropId::SupplyCrate,
+        if (lab_place_crate(ctx, st, hx + 2, hy + 4, 2, 0u, PropId::SupplyCrate,
                             container_row("nii_locker"),
                             110u + static_cast<std::uint32_t>(hub)) !=
             entt::null)
             ++placed;
-        if (lab_place_light(ctx, st, hx + 2, hy + 4, 8, kFaceNegZ,
-                            PropId::BareBulb, lEmerg, 0.25f) != entt::null)
+        if (lab_place_crate(ctx, st, hx - 2, hy + 4, 2, 2u,
+                            PropId::MedicineCabinet,
+                            container_row("med_cabinet"),
+                            120u + static_cast<std::uint32_t>(hub)) !=
+            entt::null)
+            ++placed;
+        if (lab_place_light(ctx, st, hx + 2, hy + 4, 6, kFaceNegZ,
+                            PropId::BareBulb, lEmerg, 0.18f) != entt::null)
             ++placed;
     }
 }
@@ -162,14 +256,14 @@ void lab_place_cameras(const FloorPlaceCtx& ctx, LabLightState& st,
         const ClinicCamera& c = kClinicCameras[cam];
         const bool isBreach = (cam == breach);
 
-        if (lab_place_stand(ctx, c.cx, c.cy - 2, 2, 1u,
+        if (lab_place_stand(ctx, st, c.cx, c.cy - 3, 2, 1u,
                             PropId::HospitalGurney) != entt::null)
             ++placed;
-        if (lab_place_stand(ctx, c.cx + 3, c.cy + 3, 2, 0u, PropId::Bucket) !=
-            entt::null)
+        if (lab_place_stand(ctx, st, c.cx + 3, c.cy + 3, 2, 0u,
+                            PropId::Bucket) != entt::null)
             ++placed;
-        if (lab_place_stand(ctx, c.cx - 4, c.cy + 3, 2, 1u, PropId::MetalChair) !=
-            entt::null)
+        if (lab_place_stand(ctx, st, c.cx - 4, c.cy + 3, 2, 1u,
+                            PropId::MetalChair) != entt::null)
             ++placed;
         if (lab_place_wall_prop(ctx, c.cx - kClinicCameraHalf + 1, c.cy - 2, 4,
                                 0u,
@@ -178,8 +272,8 @@ void lab_place_cameras(const FloorPlaceCtx& ctx, LabLightState& st,
             entt::null)
             ++placed;
         if (isBreach) {
-            const Entity tp =
-                lab_place_stand(ctx, c.cx - 3, c.cy - 4, 2, 2u, PropId::ToiletPan);
+            const Entity tp = lab_place_stand(ctx, st, c.cx - 3, c.cy - 4, 2,
+                                              2u, PropId::ToiletPan);
             if (tp != entt::null) {
                 attach_prop_interact(ctx.reg, tp, iToilet);
                 ++placed;
@@ -190,15 +284,74 @@ void lab_place_cameras(const FloorPlaceCtx& ctx, LabLightState& st,
             if (lab_place_light(ctx, st, c.cx - 3, c.cy + 2, 9, kFaceNegZ,
                                 PropId::BareBulb, lRed, 0.3f) != entt::null)
                 ++placed;
-            if (lab_place_stand(ctx, c.cx + 2, c.cy - 4, 2, 0u,
+            if (lab_place_stand(ctx, st, c.cx + 2, c.cy - 4, 2, 0u,
                                 PropId::BloodBlob) != entt::null)
                 ++placed;
         } else {
             if (lab_place_light(ctx, st, c.cx, c.cy, 9, kFaceNegZ,
                                 PropId::BareBulb, lUv, 0.35f) != entt::null)
                 ++placed;
-            if (lab_place_stand(ctx, c.cx - 3, c.cy + 4, 2, 1u,
+            if (lab_place_stand(ctx, st, c.cx - 3, c.cy + 4, 2, 1u,
                                 PropId::ReagentSack) != entt::null)
+                ++placed;
+        }
+    }
+
+    const LightId lDrl = light_row("drl_fluorescent");
+    const InteractId iLab = interact_row("lab_bench");
+    const InteractId iTerm = interact_row("terminal");
+    const LightId lTerm = light_row("terminal");
+    if (const Entity cb1 = lab_place_stand(ctx, st, 60, 62, 2, 2u,
+                                           PropId::LabBench);
+        cb1 != entt::null) {
+        attach_prop_interact(ctx.reg, cb1, iLab);
+        ++placed;
+    }
+    if (const Entity cb2 = lab_place_stand(ctx, st, 66, 62, 2, 2u,
+                                           PropId::LabBench);
+        cb2 != entt::null) {
+        attach_prop_interact(ctx.reg, cb2, iLab);
+        ++placed;
+    }
+    if (lab_place_stand(ctx, st, 63, 60, 2, 2u, PropId::Autoclave) !=
+        entt::null)
+        ++placed;
+    if (lab_place_stand(ctx, st, 63, 66, 2, 3u, PropId::HospitalGurney) !=
+        entt::null)
+        ++placed;
+    if (const Entity ct =
+            lab_place_stand(ctx, st, 63, 63, 2, 2u, PropId::Terminal);
+        ct != entt::null) {
+        attach_prop_interact(ctx.reg, ct, iTerm);
+        if (st.used < kLabMaxLights && lTerm != kNoLight) {
+            attach_prop_light(ctx.reg, ct, lTerm);
+            ++st.used;
+        }
+        ++placed;
+    }
+    if (lab_place_stand(ctx, st, 61, 65, 2, 0u, PropId::MetalChair) !=
+        entt::null)
+        ++placed;
+    if (lab_place_stand(ctx, st, 65, 65, 2, 1u, PropId::MetalChair) !=
+        entt::null)
+        ++placed;
+    if (lab_place_crate(ctx, st, 58, 64, 2, 0u, PropId::SupplyCrate,
+                        container_row("nii_locker"), 160u) != entt::null)
+        ++placed;
+    if (lab_place_crate(ctx, st, 68, 64, 2, 1u, PropId::WoodBox,
+                        container_row("infirmary_triage_tray"), 161u) !=
+        entt::null)
+        ++placed;
+    if (lab_place_crate(ctx, st, 60, 68, 2, 3u, PropId::MedicineCabinet,
+                        container_row("med_cabinet"), 162u) != entt::null)
+        ++placed;
+    if (lab_place_stand(ctx, st, 66, 68, 2, 3u, PropId::WaterBarrel) !=
+        entt::null)
+        ++placed;
+    for (int lx : {56, 70}) {
+        for (int ly : {56, 70}) {
+            if (lab_place_light(ctx, st, lx, ly, 16, kFaceNegZ,
+                                PropId::FloodLamp, lDrl, 0.35f) != entt::null)
                 ++placed;
         }
     }
@@ -221,23 +374,23 @@ void lab_place_labs_and_wings(const FloorPlaceCtx& ctx, LabLightState& st,
         const int lx = labOrigins[li][0];
         const int ly = labOrigins[li][1];
 
-        const Entity b1 = lab_place_stand(ctx, lx + 2, ly + 2, 2, 3u,
+        const Entity b1 = lab_place_stand(ctx, st, lx + 2, ly + 2, 2, 3u,
                                           PropId::LabBench);
         if (b1 != entt::null) {
             attach_prop_interact(ctx.reg, b1, iLab);
             ++placed;
         }
-        const Entity b2 = lab_place_stand(ctx, lx + 6, ly + 2, 2, 3u,
+        const Entity b2 = lab_place_stand(ctx, st, lx + 6, ly + 2, 2, 3u,
                                           PropId::LabBench);
         if (b2 != entt::null) {
             attach_prop_interact(ctx.reg, b2, iLab);
             ++placed;
         }
-        if (lab_place_stand(ctx, lx + 10, ly + 2, 2, 3u, PropId::Autoclave) !=
-            entt::null)
+        if (lab_place_stand(ctx, st, lx + 10, ly + 2, 2, 3u,
+                            PropId::Autoclave) != entt::null)
             ++placed;
         const Entity term =
-            lab_place_stand(ctx, lx + 12, ly + 10, 2, 2u, PropId::Terminal);
+            lab_place_stand(ctx, st, lx + 12, ly + 10, 2, 2u, PropId::Terminal);
         if (term != entt::null) {
             attach_prop_interact(ctx.reg, term, iTerm);
             if (st.used < kLabMaxLights && lTerm != kNoLight) {
@@ -246,28 +399,28 @@ void lab_place_labs_and_wings(const FloorPlaceCtx& ctx, LabLightState& st,
             }
             ++placed;
         }
-        if (lab_place_stand(ctx, lx + 2, ly + 10, 2, 1u, PropId::MetalChair) !=
-            entt::null)
+        if (lab_place_stand(ctx, st, lx + 2, ly + 10, 2, 1u,
+                            PropId::MetalChair) != entt::null)
             ++placed;
-        if (lab_place_stand(ctx, lx + 13, ly + 5, 2, 0u, PropId::Radiator) !=
-            entt::null)
+        if (lab_place_stand(ctx, st, lx + 13, ly + 5, 2, 0u,
+                            PropId::Radiator) != entt::null)
             ++placed;
-        const Entity sk = lab_place_stand(ctx, lx + 6, ly + 11, 2, 1u,
+        const Entity sk = lab_place_stand(ctx, st, lx + 6, ly + 11, 2, 1u,
                                           PropId::Sink);
         if (sk != entt::null) {
             attach_prop_interact(ctx.reg, sk, iSink);
             ++placed;
         }
-        if (lab_place_crate(ctx, lx + 13, ly + 11, 2, 0u,
+        if (lab_place_crate(ctx, st, lx + 13, ly + 11, 2, 0u,
                             PropId::MedicineCabinet,
                             container_row("med_cabinet"),
                             210u + static_cast<std::uint32_t>(li)) != entt::null)
             ++placed;
-        if (lab_place_stand(ctx, lx + 4, ly + 6, 2, 2u, PropId::ReagentSack) !=
-            entt::null)
+        if (lab_place_stand(ctx, st, lx + 4, ly + 6, 2, 2u,
+                            PropId::ReagentSack) != entt::null)
             ++placed;
-        if (lab_place_stand(ctx, lx + 8, ly + 6, 2, 0u, PropId::WaterBarrel) !=
-            entt::null)
+        if (lab_place_stand(ctx, st, lx + 8, ly + 6, 2, 0u,
+                            PropId::WaterBarrel) != entt::null)
             ++placed;
         if (lab_place_wall_prop(ctx, lx + 7, ly - 1, 4, 2u,
                                 PropId::SignBiohazard) != entt::null)
@@ -285,7 +438,8 @@ void lab_place_labs_and_wings(const FloorPlaceCtx& ctx, LabLightState& st,
                             PropId::BareBulb, lUv, 0.3f) != entt::null)
             ++placed;
         if (li == 0) {
-            if (lab_place_crate(ctx, lx + 1, ly + 12, 2, 0u, PropId::WoodBox,
+            if (lab_place_crate(ctx, st, lx + 1, ly + 12, 2, 0u,
+                                PropId::WoodBox,
                                 container_row("workshop_cabinet"), 215u) !=
                 entt::null)
                 ++placed;
@@ -293,28 +447,30 @@ void lab_place_labs_and_wings(const FloorPlaceCtx& ctx, LabLightState& st,
     }
 
     const Entity og1 =
-        lab_place_stand(ctx, 59, 11, 2, 3u, PropId::HospitalGurney);
+        lab_place_stand(ctx, st, 59, 11, 2, 3u, PropId::HospitalGurney);
     if (og1 != entt::null) ++placed;
     const Entity og2 =
-        lab_place_stand(ctx, 66, 11, 2, 3u, PropId::HospitalGurney);
+        lab_place_stand(ctx, st, 66, 11, 2, 3u, PropId::HospitalGurney);
     if (og2 != entt::null) ++placed;
-    if (lab_place_stand(ctx, 62, 9, 2, 3u, PropId::Autoclave) != entt::null)
+    if (lab_place_stand(ctx, st, 62, 9, 2, 3u, PropId::Autoclave) != entt::null)
         ++placed;
-    if (lab_place_crate(ctx, 70, 9, 2, 0u, PropId::MedicineCabinet,
+    if (lab_place_crate(ctx, st, 70, 9, 2, 0u, PropId::MedicineCabinet,
                         container_row("med_cabinet"), 220u) != entt::null)
         ++placed;
-    if (lab_place_crate(ctx, 56, 9, 2, 0u, PropId::WoodBox,
+    if (lab_place_crate(ctx, st, 56, 9, 2, 0u, PropId::WoodBox,
                         container_row("infirmary_triage_tray"), 221u) !=
         entt::null)
         ++placed;
-    const Entity oTerm = lab_place_stand(ctx, 72, 17, 2, 2u, PropId::Terminal);
+    const Entity oTerm =
+        lab_place_stand(ctx, st, 72, 17, 2, 2u, PropId::Terminal);
     if (oTerm != entt::null) {
         attach_prop_interact(ctx.reg, oTerm, iTerm);
         ++placed;
     }
-    if (lab_place_stand(ctx, 56, 17, 2, 2u, PropId::MetalChair) != entt::null)
+    if (lab_place_stand(ctx, st, 56, 17, 2, 2u, PropId::MetalChair) !=
+        entt::null)
         ++placed;
-    const Entity oSink = lab_place_stand(ctx, 70, 17, 2, 2u, PropId::Sink);
+    const Entity oSink = lab_place_stand(ctx, st, 70, 17, 2, 2u, PropId::Sink);
     if (oSink != entt::null) {
         attach_prop_interact(ctx.reg, oSink, iSink);
         ++placed;
@@ -326,49 +482,53 @@ void lab_place_labs_and_wings(const FloorPlaceCtx& ctx, LabLightState& st,
                         0.3f) != entt::null)
         ++placed;
 
-    const Entity slBench = lab_place_stand(ctx, 9, 10, 2, 0u, PropId::Bench);
+    const Entity slBench = lab_place_stand(ctx, st, 5, 6, 2, 0u, PropId::Bench);
     if (slBench != entt::null) {
         attach_prop_interact(ctx.reg, slBench, iBench);
         ++placed;
     }
-    if (lab_place_crate(ctx, 12, 12, 2, 0u, PropId::SupplyCrate,
+    if (lab_place_crate(ctx, st, 8, 8, 2, 0u, PropId::SupplyCrate,
                         container_row("infirmary_pharma_safe"), 230u) !=
         entt::null)
         ++placed;
-    if (lab_place_light(ctx, st, 11, 11, 8, kFaceNegZ, PropId::BareBulb, lDrl,
+    if (lab_place_light(ctx, st, 7, 7, 8, kFaceNegZ, PropId::BareBulb, lDrl,
                         0.2f) != entt::null)
         ++placed;
 
     const Entity pTable =
-        lab_place_stand(ctx, 11, 112, 2, 2u, PropId::KitchenTable);
+        lab_place_stand(ctx, st, 11, 112, 2, 2u, PropId::KitchenTable);
     if (pTable != entt::null) {
         attach_prop_interact(ctx.reg, pTable, iTable);
         ++placed;
     }
-    const Entity pBench = lab_place_stand(ctx, 16, 112, 2, 2u, PropId::Bench);
+    const Entity pBench =
+        lab_place_stand(ctx, st, 16, 112, 2, 2u, PropId::Bench);
     if (pBench != entt::null) {
         attach_prop_interact(ctx.reg, pBench, iBench);
         ++placed;
     }
-    const Entity pTerm = lab_place_stand(ctx, 18, 118, 2, 1u, PropId::Terminal);
+    const Entity pTerm =
+        lab_place_stand(ctx, st, 18, 118, 2, 1u, PropId::Terminal);
     if (pTerm != entt::null) {
         attach_prop_interact(ctx.reg, pTerm, iTerm);
         ++placed;
     }
-    if (lab_place_stand(ctx, 9, 117, 2, 1u, PropId::MetalChair) != entt::null)
+    if (lab_place_stand(ctx, st, 9, 117, 2, 1u, PropId::MetalChair) !=
+        entt::null)
         ++placed;
-    if (lab_place_stand(ctx, 13, 118, 2, 1u, PropId::WaterBarrel) != entt::null)
+    if (lab_place_stand(ctx, st, 13, 118, 2, 1u, PropId::WaterBarrel) !=
+        entt::null)
         ++placed;
     const Entity pFnt =
-        lab_place_stand(ctx, 10, 114, 2, 1u, PropId::DrinkingFountain);
+        lab_place_stand(ctx, st, 10, 114, 2, 1u, PropId::DrinkingFountain);
     if (pFnt != entt::null) {
         attach_prop_interact(ctx.reg, pFnt, iFountain);
         ++placed;
     }
-    if (lab_place_crate(ctx, 18, 111, 2, 0u, PropId::SupplyCrate,
+    if (lab_place_crate(ctx, st, 18, 111, 2, 0u, PropId::SupplyCrate,
                         container_row("military_locker"), 231u) != entt::null)
         ++placed;
-    if (lab_place_crate(ctx, 14, 110, 2, 0u, PropId::WoodBox,
+    if (lab_place_crate(ctx, st, 14, 110, 2, 0u, PropId::WoodBox,
                         container_row("kitchen_cupboard"), 232u) != entt::null)
         ++placed;
     if (lab_place_light(ctx, st, 14, 114, 8, kFaceNegZ, PropId::BareBulb, lDrl,
@@ -402,41 +562,45 @@ void lab_place_gallery_and_secrets(const FloorPlaceCtx& ctx, LabLightState& st,
             ++placed;
     }
 
-    const Entity gTerm = lab_place_stand(ctx, 25, 34, 8, 0u, PropId::Terminal);
+    const Entity gTerm =
+        lab_place_stand(ctx, st, 25, 34, 8, 0u, PropId::Terminal);
     if (gTerm != entt::null) {
         attach_prop_interact(ctx.reg, gTerm, iTerm);
         ++placed;
     }
-    const Entity gBench = lab_place_stand(ctx, 102, 92, 8, 2u, PropId::Bench);
+    const Entity gBench =
+        lab_place_stand(ctx, st, 102, 92, 8, 2u, PropId::Bench);
     if (gBench != entt::null) {
         attach_prop_interact(ctx.reg, gBench, iBench);
         ++placed;
     }
-    if (lab_place_crate(ctx, 25, 92, 8, 0u, PropId::SupplyCrate,
+    if (lab_place_crate(ctx, st, 25, 92, 8, 0u, PropId::SupplyCrate,
                         container_row("public_box"), 310u) != entt::null)
         ++placed;
-    if (lab_place_crate(ctx, 102, 34, 8, 0u, PropId::WoodBox,
+    if (lab_place_crate(ctx, st, 102, 34, 8, 0u, PropId::WoodBox,
                         container_row("public_box"), 311u) != entt::null)
         ++placed;
 
-    const Entity aTerm = lab_place_stand(ctx, 34, 43, 8, 0u, PropId::Terminal);
+    const Entity aTerm =
+        lab_place_stand(ctx, st, 34, 43, 8, 0u, PropId::Terminal);
     if (aTerm != entt::null) {
         attach_prop_interact(ctx.reg, aTerm, iTerm);
         ++placed;
     }
-    if (lab_place_crate(ctx, 30, 43, 8, 0u, PropId::WoodBox,
+    if (lab_place_crate(ctx, st, 30, 43, 8, 0u, PropId::WoodBox,
                         container_row("room_stash"), 312u) != entt::null)
         ++placed;
-    if (lab_place_stand(ctx, 36, 45, 8, 2u, PropId::MetalChair) != entt::null)
+    if (lab_place_stand(ctx, st, 36, 45, 8, 2u, PropId::MetalChair) !=
+        entt::null)
         ++placed;
     if (lab_place_light(ctx, st, 33, 43, 16, kFaceNegZ, PropId::BareBulb, lDrl,
                         0.3f) != entt::null)
         ++placed;
 
-    if (lab_place_crate(ctx, 107, 61, 8, 0u, PropId::SupplyCrate,
+    if (lab_place_crate(ctx, st, 107, 61, 8, 0u, PropId::SupplyCrate,
                         container_row("safe"), 320u) != entt::null)
         ++placed;
-    if (lab_place_crate(ctx, 109, 63, 8, 0u, PropId::MedicineCabinet,
+    if (lab_place_crate(ctx, st, 109, 63, 8, 0u, PropId::MedicineCabinet,
                         container_row("infirmary_pharma_safe"), 321u) !=
         entt::null)
         ++placed;
@@ -469,14 +633,15 @@ void lab_place_s2(const FloorPlaceCtx& ctx, LabLightState& st,
     const ClinicRect s2 = clinic_lab_s2(ctx.number, ctx.seed);
     const int midY = (s2.y0 + s2.y1) / 2;
 
-    if (lab_place_crate(ctx, s2.x0 + 2, midY - 1, 2, 0u, PropId::SupplyCrate,
-                        container_row("safe"), 330u) != entt::null)
+    if (lab_place_crate(ctx, st, s2.x0 + 2, midY - 1, 2, 0u,
+                        PropId::SupplyCrate, container_row("safe"), 330u) !=
+        entt::null)
         ++placed;
-    if (lab_place_crate(ctx, s2.x1 - 2, midY - 1, 2, 0u, PropId::WoodBox,
+    if (lab_place_crate(ctx, st, s2.x1 - 2, midY - 1, 2, 0u, PropId::WoodBox,
                         container_row("military_locker"), 331u) != entt::null)
         ++placed;
-    if (lab_place_stand(ctx, s2.x0 + 2, s2.y1 - 2, 2, 1u, PropId::AcidBarrel) !=
-        entt::null)
+    if (lab_place_stand(ctx, st, s2.x0 + 2, s2.y1 - 2, 2, 1u,
+                        PropId::AcidBarrel) != entt::null)
         ++placed;
     if (lab_place_light(ctx, st, s2.x0 + 4, midY + 1, 8, kFaceNegZ,
                         PropId::BareBulb, lDuty, 0.25f) != entt::null)

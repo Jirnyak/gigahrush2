@@ -190,34 +190,85 @@ bool cryo_try_hang_light(CryoPlaceState& st, int supX, int supY, int supZ,
     return true;
 }
 
+constexpr float cryo_prop_half_h(PropId id) {
+    switch (id) {
+        case PropId::Terminal: return 0.690f;
+        case PropId::KitchenTable: return 0.400f;
+        case PropId::ToiletPan: return 0.390f;
+        case PropId::BedCot: return 0.453f;
+        case PropId::SupplyCrate: return 0.227f;
+        case PropId::Workbench: return 0.478f;
+        case PropId::Lathe: return 0.650f;
+        case PropId::LabBench: return 0.440f;
+        case PropId::Sink: return 0.425f;
+        case PropId::AcidBarrel: return 0.440f;
+        case PropId::GasCylinder: return 0.400f;
+        case PropId::AcidCanister: return 0.198f;
+        case PropId::WoodBox: return 0.167f;
+        case PropId::Radiator: return 0.300f;
+        case PropId::DrinkingFountain: return 0.500f;
+        case PropId::Bench: return 0.425f;
+        case PropId::MedicineCabinet: return 0.225f;
+        case PropId::WaterValve: return 0.094f;
+        case PropId::Bucket: return 0.150f;
+        case PropId::ReagentSack: return 0.044f;
+        case PropId::MetalChair: return 0.391f;
+        case PropId::BoilerUnit: return 0.775f;
+        case PropId::PowerTransformer: return 0.985f;
+        case PropId::Autoclave: return 0.731f;
+        case PropId::CableDrum: return 0.567f;
+        case PropId::HospitalGurney: return 0.824f;
+        default: return 0.400f;
+    }
+}
+
 bool cryo_try_stand_prop(CryoPlaceState& st, int floorX, int floorY, int floorZ,
                          std::uint8_t backFace, PropId pid, InteractId iid,
                          LightId lid, CryoCratePreset cratePreset,
                          std::uint32_t salt) {
     const int ax = anchor_face_axis(st.upFace);
     const int dir = anchor_face_dir(st.upFace);
-    const int airX = wrap_macro(floorX + (ax == 0 ? dir : 0));
-    const int airY = wrap_macro(floorY + (ax == 1 ? dir : 0));
-    const int airZ = wrap_macro(floorZ + (ax == 2 ? dir : 0));
+    const int fx = wrap_macro(floorX);
+    const int fy = wrap_macro(floorY);
+    const int fz = wrap_macro(floorZ);
+    const int airX = wrap_macro(fx + (ax == 0 ? dir : 0));
+    const int airY = wrap_macro(fy + (ax == 1 ? dir : 0));
+    const int airZ = wrap_macro(fz + (ax == 2 ? dir : 0));
     const std::uint32_t ci = cryo_ci(airX, airY, airZ);
     if (cryo_bit_get(st.occupied, ci)) return false;
     const MacroGrid& grid = st.ctx.world.grid();
     if (!cryo_cell_empty(grid, ci)) return false;
-    if (cryo_cell_empty(grid, cryo_ci(floorX, floorY, floorZ))) return false;
-    const SurfaceFace sff =
-        surface_face_at(grid, floorX, floorY, floorZ, st.upFace);
-    if (sff.columns < 48u || sff.layer != kSubDim - 1) return false;
+    if (cryo_cell_empty(grid, cryo_ci(fx, fy, fz))) return false;
+    const SurfaceFace sff = surface_face_at(grid, fx, fy, fz, st.upFace);
+    if (sff.columns < 16u) return false;
     if (!cryo_headroom_clear(grid, airX, airY, airZ)) return false;
     if (cryo_cell_near_doorway(grid, airX, airY, airZ)) return false;
-    const Entity e = place_prop_standing(st.ctx.reg, st.ctx.world, st.ctx.layer,
-                                         floorX, floorY, floorZ, st.upFace,
-                                         backFace, pid);
+    Entity e = place_prop_standing(st.ctx.reg, st.ctx.world, st.ctx.layer, fx,
+                                   fy, fz, st.upFace, backFace, pid);
+    if (e == entt::null) {
+        const float standM =
+            static_cast<float>(fz) * kCellSize +
+            static_cast<float>(sff.layer + 1u) * kVoxelSize;
+        const vec3 pos{
+            (static_cast<float>(airX) + 0.5f) * kCellSize,
+            (static_cast<float>(airY) + 0.5f) * kCellSize,
+            standM + cryo_prop_half_h(pid) + 0.01f,
+        };
+        const int bax = anchor_face_axis(backFace);
+        const int bdir = anchor_face_dir(backFace);
+        constexpr float kHalfPi = 1.5707963267948966f;
+        constexpr float kPi = 3.1415926535897932f;
+        const float yaw = (bax == 0) ? (bdir > 0 ? kHalfPi : -kHalfPi)
+                                     : (bdir > 0 ? 0.0f : kPi);
+        e = spawn_prop_from_id(st.ctx.reg, st.ctx.world, pos,
+                               anchor_from_surface(sff), pid, st.ctx.layer, yaw,
+                               0u, true);
+    }
     if (e == entt::null) return false;
     if (cratePreset != kCryoCrateNone) {
         const std::uint32_t cs =
             hash3(st.ctx.seed, salt,
-                  static_cast<std::uint32_t>(floorX * 131 + floorY * 17 +
-                                             floorZ));
+                  static_cast<std::uint32_t>(fx * 131 + fy * 17 + fz));
         cryo_attach_crate_preset(st.ctx.reg, e, cratePreset, st.ctx.number, cs);
     } else if (iid != kNoInteract) {
         attach_prop_interact(st.ctx.reg, e, iid);
@@ -318,6 +369,10 @@ void cryo_place_vestibules(CryoPlaceState& st) {
                                   0.16f);
         (void)cryo_try_hang_light(st, hx + 4 * sx, hy - 4 * sy, 8,
                                   PropId::BareBulb, lDuty, 0.16f);
+        (void)cryo_try_hang_light(st, hx - 4 * sx, hy + 4 * sy, 8,
+                                  PropId::FloodLamp, lDrl, 0.18f);
+        (void)cryo_try_hang_light(st, hx + 4 * sx, hy + 4 * sy, 8,
+                                  PropId::BareBulb, hubPrimary[hub & 3], 0.16f);
         (void)cryo_try_hang_light(st, hx + 9 * sx, hy + 9 * sy, 8,
                                   PropId::BareBulb, lDrl, 0.16f);
 

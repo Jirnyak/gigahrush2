@@ -610,7 +610,8 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b,
                 }
                 if (!sealSecretS1 && !sealSecretS3) {
                     for (const StashDoor& sd : p.stashDoors) {
-                        if (b % 12 == 6 && wrap_macro(sd.doorX) == wrap_macro(x) &&
+                        if (b == 42 && (sd.roomIdx % 13u) == 0u &&
+                            wrap_macro(sd.doorX) == wrap_macro(x) &&
                             wrap_macro(sd.doorY) == wrap_macro(y)) {
                             sealStash = true;
                             break;
@@ -702,12 +703,17 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b,
                 wmat = (wh % 3u) != 0u ? mats().wallpaper : mats().plaster;
             }
             if (!gap && !communalBreach) {
+                const CellType cur0 = g.cell(x, y, b);
+                const CellType cur1 = g.cell(x, y, b + 1);
+                const CellType mat0 = (cur0 != kCellAir) ? cur0 : wmat;
+                const CellType mat1 = (cur1 != kCellAir) ? cur1 : wmat;
                 for (int wz = 0; wz < 8; ++wz) {
-                    put_bits(g, sm, x, y, b, wz, pat, wmat);
-                    put_bits(g, sm, x, y, b + 1, wz, pat, wmat);
+                    put_bits(g, sm, x, y, b, wz, pat, mat0);
+                    put_bits(g, sm, x, y, b + 1, wz, pat, mat1);
                 }
                 if (!basement && !attic && w.kind == 0 &&
-                    (wh & 7u) == 3u && w.len > 2 && k > 0 && k < w.len - 1) {
+                    (wh & 7u) == 3u && w.len > 2 && k > 0 && k < w.len - 1 &&
+                    cur0 == kCellAir) {
                     const std::uint64_t chip =
                         0x0000000000307878ull >> static_cast<int>((wh >> 8) & 7u);
                     put_bits(g, sm, x, y, b, 0, chip & pat, mats().plaster);
@@ -737,18 +743,6 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b,
                 put_bits(g, sm, rx, ry, b, wz,
                          wz < 2 ? 0x003C7E7E7E3C0000ull : 0x00003C3C3C000000ull,
                          (wz & 1) == 0 ? mats().rubble_concrete : mats().rubble);
-            }
-        }
-    }
-
-    if (basement) {
-        for (int i = 0; i < kLatticeDim; ++i) {
-            const int c = kCorr0 + i * kLatticeSpacing;
-            for (int t = 0; t < kMacroDim; ++t) {
-                if (fast_hub_near(t, c) < 0 && !is_lattice_shaft_cell(t, c))
-                    put_bits(g, sm, t, c, b, 7, 0x0000000000000C0Cull, mats().rust);
-                if (fast_hub_near(c, t) < 0 && !is_lattice_shaft_cell(c, t))
-                    put_bits(g, sm, c, t, b, 7, 0x0000000000000C0Cull, mats().rust);
             }
         }
     }
@@ -929,6 +923,16 @@ std::uint32_t padic_doorways(int number, std::uint32_t seed,
                     wrap_macro(sc.doorY) == d.cy) {
                     sealed = true;
                     break;
+                }
+            }
+            if (!sealed && b == 42) {
+                for (const StashDoor& sd : p.stashDoors) {
+                    if ((sd.roomIdx % 13u) == 0u &&
+                        wrap_macro(sd.doorX) == d.cx &&
+                        wrap_macro(sd.doorY) == d.cy) {
+                        sealed = true;
+                        break;
+                    }
                 }
             }
             if (sealed) continue;

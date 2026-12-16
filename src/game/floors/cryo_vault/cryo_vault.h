@@ -24,7 +24,7 @@ inline constexpr FloorSpec kCryo_vaultRules{
     FloorKind::Cryo_vault, "CryoVault", 36, {1, 3, 1, 4, 2}, 0.45f, 24, 58
 };
 
-inline constexpr std::uint32_t kCryo_vaultGenVersion = 2;
+inline constexpr std::uint32_t kCryo_vaultGenVersion = 3;
 
 inline constexpr int kCryoAtriumCx = 48;
 inline constexpr int kCryoAtriumCy = 48;

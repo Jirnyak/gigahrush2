@@ -64,6 +64,7 @@ struct LdMats {
     CellType water;
     CellType acid;
     CellType smoke;
+    CellType asphalt;
 };
 
 const LdMats& ld_mats() {
@@ -83,6 +84,7 @@ const LdMats& ld_mats() {
         material_row("water"),
         material_row("acid"),
         material_row("smoke"),
+        material_row("asphalt"),
     };
     return m;
 }
@@ -211,7 +213,15 @@ void ld_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm) {
     for (int y = 0; y < kLdDim; ++y) {
         for (int x = 0; x < kLdDim; ++x) {
             put_cell(g, sm, x, y, 0, m.concrete);
-            if (ld_in_channel(x, y)) continue;
+            if (ld_in_channel(x, y)) {
+                const bool weirX =
+                    (x == 53 || x == 74) && (y >= 60 && y <= 67);
+                const bool weirY =
+                    (y == 53 || y == 74) && (x >= 60 && x <= 67);
+                if (weirX || weirY)
+                    put_cell(g, sm, x, y, 1, m.dirty_concrete);
+                continue;
+            }
             put_cell(g, sm, x, y, 1, m.dirty_concrete);
             if (ld_in_trench(x, y)) {
                 for (int wz = 0; wz < 6; ++wz)
@@ -316,7 +326,14 @@ void ld_stamp_loft(MacroGrid& g, SubField<CellType>& sm) {
             bool steamFloor = false;
             for (const LdRect& s : kLdSteam)
                 if (ld_in_rect(x, y, s)) steamFloor = true;
+            bool tankBase = false;
+            for (const LdRect& t : kLdTanks)
+                if (ld_in_rect(x, y, t)) tankBase = true;
             if (!band && !steamFloor) continue;
+            if (tankBase) {
+                put_cell(g, sm, x, y, kLdLoftSlabZ, m.asphalt);
+                continue;
+            }
             put_bits(g, sm, x, y, kLdLoftSlabZ, 6, kLdAllBits, m.rust);
             put_bits(g, sm, x, y, kLdLoftSlabZ, 7, kLdAllBits,
                      steamFloor ? m.white_tile : m.tread);
@@ -682,15 +699,19 @@ void laundry_declare_rules(World& world, int, const FloorSpec&,
 void laundry_apply_rules(World& world, int number, const FloorSpec&,
                          std::uint32_t seed) {
     const LdMats& m = ld_mats();
+    const MacroGrid& g = world.grid();
     const std::uint32_t h =
         hash3(static_cast<std::uint32_t>(number), seed, 0x1AA7u);
 
-    for (int y = 0; y < kLdDim; ++y) {
-        for (int x = 0; x < kLdDim; ++x) {
-            if (!ld_in_channel(x, y) || ld_in_ramp(x, y)) continue;
-            for (int sz = 0; sz < 4; ++sz)
-                for (int sy = 0; sy < kSubDim; sy += 2)
-                    for (int sx = 0; sx < kSubDim; sx += 2)
+    for (int y = 54; y <= 73; ++y) {
+        for (int x = 54; x <= 73; ++x) {
+            const bool inCross =
+                (x >= 60 && x <= 67) || (y >= 60 && y <= 67);
+            if (!inCross || ld_in_ramp(x, y)) continue;
+            if (!g.mask(x, y, 1).empty()) continue;
+            for (int sz = 0; sz < 3; ++sz)
+                for (int sy = 0; sy < kSubDim; ++sy)
+                    for (int sx = 0; sx < kSubDim; ++sx)
                         put_atom(world, x, y, 1, sx, sy, sz, m.water);
         }
     }
@@ -706,14 +727,15 @@ void laundry_apply_rules(World& world, int number, const FloorSpec&,
     }
 
     for (const LdRect& s : kLdSteam) {
-        for (int y = s.y0; y <= s.y1; ++y) {
-            for (int x = s.x0; x <= s.x1; ++x) {
-                for (int z = kLdLoftZ; z <= kLdLoftZ + 2; ++z) {
-                    for (int sz = 0; sz < kSubDim; sz += 2)
-                        for (int sy = 0; sy < kSubDim; sy += 2)
-                            for (int sx = 0; sx < kSubDim; sx += 2)
-                                put_atom(world, x, y, z, sx, sy, sz, m.smoke);
-                }
+        const int cx = (s.x0 + s.x1) / 2;
+        const int cy = (s.y0 + s.y1) / 2;
+        for (int y = cy - 1; y <= cy + 2; ++y) {
+            for (int x = cx - 1; x <= cx + 2; ++x) {
+                for (int sz = 5; sz < kSubDim; ++sz)
+                    for (int sy = 0; sy < kSubDim; ++sy)
+                        for (int sx = 0; sx < kSubDim; ++sx)
+                            put_atom(world, x, y, kLdLoftZ + 3, sx, sy, sz,
+                                     m.smoke);
             }
         }
     }
@@ -872,36 +894,23 @@ std::uint32_t laundry_rooms(int number, std::uint32_t seed, FloorRooms& out,
     std::array<std::int16_t, kVerbCount> vDrain{};
     vDrain[kVerbStore] = 10;
 
-    std::array<std::int16_t, kVerbCount> vAirlock{};
-    vAirlock[kVerbShelter] = 24;
-    vAirlock[kVerbSocial] = 8;
-
-    decl(25, 25, kLdGroundZ, 14, 14, 4, 0u, vWash);
-    decl(89, 25, kLdGroundZ, 14, 14, 4, 0u, vWash);
-    decl(25, 89, kLdGroundZ, 14, 14, 4, 0u, vWash);
-    decl(89, 89, kLdGroundZ, 14, 14, 4, 0u, vWash);
-    decl(26, 26, kLdDeckZ, 12, 12, 3, 0u, vDry);
+    decl(28, 28, kLdGroundZ, 11, 11, 4, 0u, vWash);
+    decl(92, 28, kLdGroundZ, 11, 11, 4, 0u, vWash);
+    decl(28, 92, kLdGroundZ, 11, 11, 4, 0u, vWash);
+    decl(92, 92, kLdGroundZ, 11, 11, 4, 0u, vWash);
+    decl(28, 28, kLdDeckZ, 10, 10, 3, 0u, vDry);
     decl(51, 11, kLdGroundZ, 24, 6, 4, 0u, vShower);
     decl(51, 110, kLdGroundZ, 24, 6, 4, 0u, vShower);
     decl(45, 59, kLdLoftZ, 10, 10, 3, 0u, vSteam);
     decl(73, 59, kLdLoftZ, 10, 10, 3, 0u, vSteam);
     decl(13, 25, kLdGroundZ, 6, 6, 4, kRoomTagHermetic, vSan);
-    decl(70, 70, kLdGroundZ, 7, 7, 4, 0u, vPost);
+    decl(46, 76, kLdGroundZ, 8, 8, 4, 0u, vPost);
     decl(38, 48, kLdGroundZ, 54, 2, 1, 0u, vCrawl);
     decl(61, 61, 1, 6, 6, 2, 0u, vDrain);
 
     const LdRect s1 = ld_pick_s1(number, seed);
     decl(s1.x0, s1.y0, kLdGroundZ, s1.x1 - s1.x0 + 1, s1.y1 - s1.y0 + 1, 4, 0u,
          vStash);
-
-    for (const auto& h : kLdHubXY) {
-        const int cx = h[0];
-        const int cy = h[1];
-        decl(cx - 3, cy - 3, kLdGroundZ, 7, 2, 4, kRoomTagHermetic, vAirlock);
-        decl(cx - 3, cy + 2, kLdGroundZ, 7, 2, 4, kRoomTagHermetic, vAirlock);
-        decl(cx - 3, cy - 1, kLdGroundZ, 2, 3, 4, kRoomTagHermetic, vAirlock);
-        decl(cx + 2, cy - 1, kLdGroundZ, 2, 3, 4, kRoomTagHermetic, vAirlock);
-    }
 
     return count;
 }

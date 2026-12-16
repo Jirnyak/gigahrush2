@@ -25,7 +25,7 @@ inline constexpr FloorSpec kPadicRules{
     FloorKind::Padic, "Padic", 10, {0, 0, 1, 0, 9}, 1.00f, 20, 80
 };
 
-inline constexpr std::uint32_t kPadicGenVersion = 9;
+inline constexpr std::uint32_t kPadicGenVersion = 10;
 
 void padic_declare_rules(World& world, int number, const FloorSpec& spec,
                          std::uint32_t seed);

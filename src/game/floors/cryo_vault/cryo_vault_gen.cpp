@@ -416,12 +416,24 @@ void cryo_stamp_vestibule_architecture(MacroGrid& g, SubField<CellType>& sm) {
             if (cryo_abs(s) <= 1) continue;
             const int vx = hx + (13 + (s > 0 ? 1 : 0)) * sx;
             const int vy = hy + (13 + (s < 0 ? 1 : 0)) * sy;
-            for (int baseZ : {3, 9}) {
-                put_cell(g, sm, vx, vy, baseZ, m.painted_concrete);
-                put_cell(g, sm, vx, vy, baseZ + 1, m.glass);
-                put_cell(g, sm, vx, vy, baseZ + 2, m.glass);
-                put_cell(g, sm, vx, vy, baseZ + 3, m.glass);
-                put_cell(g, sm, vx, vy, baseZ + 4, m.tin);
+            put_cell(g, sm, vx, vy, 3, m.painted_concrete);
+            put_cell(g, sm, vx, vy, 4, m.painted_concrete);
+            put_cell(g, sm, vx, vy, 5, m.glass);
+            put_cell(g, sm, vx, vy, 6, m.glass);
+            put_cell(g, sm, vx, vy, 7, m.tin);
+            put_cell(g, sm, vx, vy, 8, m.tin);
+            put_cell(g, sm, vx, vy, 9, m.painted_concrete);
+            put_cell(g, sm, vx, vy, 10, m.painted_concrete);
+            put_cell(g, sm, vx, vy, 11, m.glass);
+            put_cell(g, sm, vx, vy, 12, m.glass);
+            put_cell(g, sm, vx, vy, 13, m.tin);
+        }
+        for (int p : {-3, 3}) {
+            for (int z = 3; z <= 7; ++z) {
+                const CellType pm =
+                    (z == 3 || z == 7) ? m.tin : m.painted_concrete;
+                put_bits(g, sm, hx - 6 * sx, hy + p * sy, z, 0, kCryoAllBits, pm);
+                put_bits(g, sm, hx + p * sx, hy - 6 * sy, z, 0, kCryoAllBits, pm);
             }
         }
     }
@@ -449,16 +461,30 @@ void cryo_stamp_drain_underpass(MacroGrid& g, SubField<CellType>& sm) {
     for (int y = 36; y <= 60; ++y) {
         if (y >= 46 && y <= 50) continue;
         for (int x : {46, 50}) {
-            put_bits(g, sm, x, y, 3, 0,
-                     x == 46 ? kCryoEdgeX0 : kCryoEdgeX7, m.rubber);
+            std::uint64_t rim = kCryoEdgeX0 | kCryoEdgeX7;
+            if (y == 36 || y == 51) rim |= kCryoEdgeY0;
+            if (y == 45 || y == 60) rim |= kCryoEdgeY7;
+            put_bits(g, sm, x, y, 3, 0, rim, m.rubber);
         }
     }
     for (int x = 36; x <= 60; ++x) {
         if (x >= 46 && x <= 50) continue;
         for (int y : {46, 50}) {
-            put_bits(g, sm, x, y, 3, 0,
-                     y == 46 ? kCryoEdgeY0 : kCryoEdgeY7, m.rubber);
+            std::uint64_t rim = kCryoEdgeY0 | kCryoEdgeY7;
+            if (x == 36 || x == 51) rim |= kCryoEdgeX0;
+            if (x == 45 || x == 60) rim |= kCryoEdgeX7;
+            put_bits(g, sm, x, y, 3, 0, rim, m.rubber);
         }
+    }
+    for (int x = 95; x <= 99; ++x) {
+        for (int wz = 0; wz <= 1; ++wz) {
+            put_bits(g, sm, x, 62, 3, wz, kCryoEdgeY7, m.rubber);
+            put_bits(g, sm, x, 64, 3, wz, kCryoEdgeY0, m.rubber);
+        }
+    }
+    for (int wz = 0; wz <= 1; ++wz) {
+        put_bits(g, sm, 95, 63, 3, wz, kCryoEdgeX7, m.rubber);
+        put_bits(g, sm, 99, 63, 3, wz, kCryoEdgeX0, m.rubber);
     }
 }
 
@@ -482,7 +508,7 @@ void cryo_stamp_tanks(MacroGrid& g, SubField<CellType>& sm) {
                 put_cell(g, sm, x, y, 7, border ? m.tin : m.glass);
 
                 if (corner) {
-                    for (int wz = 0; wz < 6; ++wz)
+                    for (int wz = 0; wz < kSubDim; ++wz)
                         put_bits(g, sm, x, y, 8, wz, kCryoConduit2x2,
                                  m.pipe_metal);
                 }
@@ -787,16 +813,15 @@ void cryo_vault_apply_rules(World& world, int number, const FloorSpec&,
         const CryoRect& t = kCryoTanks[i];
         const bool isGas = (i == 0 || i == 3);
         const CellType fill = isGas ? m.toxic_gas : m.acid;
-        const int zLo = isGas ? 4 : 3;
-        const int zHi = isGas ? 5 : 4;
+        const int zFill = isGas ? 6 : 3;
+        const int szLo = isGas ? 2 : 0;
+        const int szHi = isGas ? 7 : 5;
         for (int y = t.y0 + 1; y <= t.y1 - 1; ++y) {
             for (int x = t.x0 + 1; x <= t.x1 - 1; ++x) {
-                for (int z = zLo; z <= zHi; ++z) {
-                    for (int sz = 0; sz < 6; ++sz)
-                        for (int sy = 1; sy < 7; ++sy)
-                            for (int sx = 1; sx < 7; ++sx)
-                                put_atom(world, x, y, z, sx, sy, sz, fill);
-                }
+                for (int sz = szLo; sz <= szHi; ++sz)
+                    for (int sy = 0; sy < kSubDim; ++sy)
+                        for (int sx = 0; sx < kSubDim; ++sx)
+                            put_atom(world, x, y, zFill, sx, sy, sz, fill);
             }
         }
     }
@@ -804,30 +829,25 @@ void cryo_vault_apply_rules(World& world, int number, const FloorSpec&,
     for (int y = 36; y <= 60; ++y) {
         for (int x = 36; x <= 60; ++x) {
             if (!cryo_in_drain_gutter(x, y)) continue;
-            const CellType fill =
-                (((x * 7 + y * 13) % 9) == 0) ? m.acid : m.water;
             for (int sy = 1; sy < 7; ++sy)
                 for (int sx = 1; sx < 7; ++sx)
-                    put_atom(world, x, y, 3, sx, sy, 0, fill);
+                    put_atom(world, x, y, 3, sx, sy, 0, m.water);
         }
     }
 
-    for (int x = 96; x <= 99; ++x) {
-        for (int y = 62; y <= 64; ++y) {
-            for (int sy = 2; sy < 6; ++sy)
-                for (int sx = 1; sx < 7; ++sx)
-                    put_atom(world, x, y, 3, sx, sy, 0, m.acid);
-        }
+    for (int x = 96; x <= 98; ++x) {
+        for (int sy = 0; sy < kSubDim; ++sy)
+            for (int sx = 0; sx < kSubDim; ++sx)
+                put_atom(world, x, 63, 3, sx, sy, 0, m.acid);
     }
 
     for (const CryoRect& c : kCryoS3Cabinets) {
         const int cx = (c.x0 + c.x1) / 2;
         const int cy = (c.y0 + c.y1) / 2;
-        for (int z = 4; z <= 5; ++z)
-            for (int sz = 0; sz < 6; ++sz)
-                for (int sy = 2; sy < 6; ++sy)
-                    for (int sx = 2; sx < 6; ++sx)
-                        put_atom(world, cx, cy, z, sx, sy, sz, m.toxic_gas);
+        for (int sz = 2; sz < kSubDim; ++sz)
+            for (int sy = 0; sy < kSubDim; ++sy)
+                for (int sx = 0; sx < kSubDim; ++sx)
+                    put_atom(world, cx, cy, 5, sx, sy, sz, m.toxic_gas);
     }
 
     const std::uint32_t salt =

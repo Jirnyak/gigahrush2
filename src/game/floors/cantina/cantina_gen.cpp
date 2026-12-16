@@ -183,9 +183,17 @@ void ca_stamp_base_and_cellar(MacroGrid& g, SubField<CellType>& sm) {
         }
     }
 
-    for (int z = kGalleryCeilZ; z < kDim; ++z) {
+    for (int z = kGalleryCeilZ; z <= kGalleryCeilZ + 3; ++z) {
         for (int y = 0; y < kDim; ++y)
             for (int x = 0; x < kDim; ++x) put_cell(g, sm, x, y, z, mats().concrete);
+    }
+    for (int dy = -6; dy <= 6; ++dy) {
+        for (int dx = -6; dx <= 6; ++dx) {
+            if (ca_abs(dx) != 6 && ca_abs(dy) != 6) continue;
+            for (int wz = 0; wz < 4; ++wz)
+                put_bits(g, sm, kCellarX + dx, kCellarY + dy, 1, wz, kAllBits,
+                         mats().dirty_concrete);
+        }
     }
 }
 
@@ -493,28 +501,20 @@ void cantina_apply_rules(World& world, int, const FloorSpec&, std::uint32_t) {
     for (int y = kKitchenY - 10; y <= kKitchenY + 8; y += 18) {
         for (int x = kKitchenX - 12; x <= kKitchenX + 12; x += 6) {
             const CellType liquid = ((x + y) & 7) != 0 ? waterMat : fuelMat;
-            for (int sz = 2; sz <= 5; ++sz)
-                for (int sy = 2; sy <= 5; ++sy)
-                    for (int sx = 2; sx <= 5; ++sx)
+            for (int sz = 2; sz <= 4; ++sz)
+                for (int sy = 1; sy <= 6; ++sy)
+                    for (int sx = 1; sx <= 6; ++sx)
                         put_atom(world, x, y, 3, sx, sy, sz, liquid);
         }
     }
 
-    for (int y = kCellarY - 12; y <= kCellarY + 12; ++y) {
-        for (int x = kCellarX - 12; x <= kCellarX + 12; ++x) {
+    for (int y = kCellarY - 5; y <= kCellarY + 5; ++y) {
+        for (int x = kCellarX - 5; x <= kCellarX + 5; ++x) {
             if (!g.mask(wrap_macro(x), wrap_macro(y), 1).empty()) continue;
-            for (int sz = 0; sz <= 3; ++sz)
-                for (int sy = 1; sy < 7; sy += 2)
-                    for (int sx = 1; sx < 7; sx += 2)
+            for (int sz = 0; sz <= 2; ++sz)
+                for (int sy = 0; sy < kSubDim; ++sy)
+                    for (int sx = 0; sx < kSubDim; ++sx)
                         put_atom(world, x, y, 1, sx, sy, sz, waterMat);
-        }
-    }
-    for (int y = kCellarY - 2; y <= kCellarY + 2; ++y) {
-        for (int x = kCellarX - 2; x <= kCellarX + 2; ++x) {
-            for (int sz = 4; sz <= 5; ++sz)
-                for (int sy = 2; sy < 6; ++sy)
-                    for (int sx = 2; sx < 6; ++sx)
-                        put_atom(world, x, y, 1, sx, sy, sz, fuelMat);
         }
     }
 }
@@ -598,9 +598,9 @@ std::uint32_t cantina_rooms(int number, std::uint32_t seed, FloorRooms& out,
     const int galLines[4] = {16, 80, 16, 80};
     const bool galAlongX[4] = {true, true, false, false};
     for (int line = 0; line < 4; ++line) {
-        const int segStart[3] = {0, 26, 90};
-        const int segLen[3] = {7, 45, 30};
-        for (int seg = 0; seg < 3; ++seg) {
+        const int segStart[2] = {29, 93};
+        const int segLen[2] = {38, 22};
+        for (int seg = 0; seg < 2; ++seg) {
             if (galAlongX[line]) {
                 decl(segStart[seg], galLines[line], kGalleryWalkZ, segLen[seg],
                      2, 3, 0u, vGal);
@@ -615,12 +615,12 @@ std::uint32_t cantina_rooms(int number, std::uint32_t seed, FloorRooms& out,
     vHall[kVerbEat] = 20;
     vHall[kVerbSocial] = 16;
     vHall[kVerbDrink] = 12;
-    decl(24, 24, 3, 35, 35, 3, 0u, vHall);
+    decl(28, 28, 3, 31, 31, 3, 0u, vHall);
 
     std::int16_t vKitchen[kVerbCount] = {};
     vKitchen[kVerbStore] = 24;
     vKitchen[kVerbSocial] = 6;
-    decl(74, 26, 3, 29, 29, 3, 0u, vKitchen);
+    decl(74, 29, 3, 29, 26, 3, 0u, vKitchen);
 
     std::int16_t vCold[kVerbCount] = {};
     vCold[kVerbStore] = 22;
@@ -649,7 +649,7 @@ std::uint32_t cantina_rooms(int number, std::uint32_t seed, FloorRooms& out,
     std::int16_t vCellar[kVerbCount] = {};
     vCellar[kVerbStore] = 12;
     vCellar[kVerbSocial] = 4;
-    decl(kCellarX - 14, kCellarY - 14, 1, 29, 29, 2, 0u, vCellar);
+    decl(29, kCellarY - 14, 1, 26, 26, 2, 0u, vCellar);
 
     std::int16_t vHerm[kVerbCount] = {};
     vHerm[kVerbShelter] = 16;

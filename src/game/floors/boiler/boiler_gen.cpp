@@ -613,6 +613,11 @@ void stamp_lift_vestibule(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
                 put_cell(g, sm, cx + dx, cy + dy, fz, mats().dirty_concrete);
                 const CellType top = (dx == 0 || dy == 0) ? mats().tread : deckMat;
                 put_bits(g, sm, cx + dx, cy + dy, fz, 7, kAllBits, top);
+                if (t == 0) {
+                    put_cell(g, sm, cx + dx, cy + dy, 7, mats().concrete);
+                    put_bits(g, sm, cx + dx, cy + dy, 7, 0, kAllBits,
+                             mats().painted_concrete);
+                }
             }
         }
         for (int d = -(halfW - 1); d <= (halfW - 1); ++d) {
@@ -620,11 +625,16 @@ void stamp_lift_vestibule(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
             put_bits(g, sm, cx + d, cy - halfW, wz + 4, 7, kWallY34, mats().pipe_metal);
             put_bits(g, sm, cx + halfW, cy + d, wz + 4, 7, kWallX34, mats().pipe_metal);
             put_bits(g, sm, cx - halfW, cy + d, wz + 4, 7, kWallX34, mats().pipe_metal);
-            if (t == 0 && bo_abs(d) <= 2) {
-                put_cell(g, sm, cx + d, cy + halfW, wz + 2, mats().dirty_concrete);
-                put_cell(g, sm, cx + halfW, cy + d, wz + 2, mats().dirty_concrete);
-                put_cell(g, sm, cx + d, cy - halfW, wz + 2, mats().dirty_concrete);
-                put_cell(g, sm, cx - halfW, cy + d, wz + 2, mats().dirty_concrete);
+            if (t == 0) {
+                const int archBot = (bo_abs(d) >= 3) ? 3 : 5;
+                for (int az = archBot; az <= 6; ++az) {
+                    const CellType am =
+                        (az == 3) ? mats().brick : mats().painted_concrete;
+                    put_cell(g, sm, cx + d, cy + halfW, az, am);
+                    put_cell(g, sm, cx + halfW, cy + d, az, am);
+                    put_cell(g, sm, cx + d, cy - halfW, az, am);
+                    put_cell(g, sm, cx - halfW, cy + d, az, am);
+                }
             }
             if (t > 0 && bo_abs(d) >= 2) {
                 stamp_rail_bits(g, sm, cx + d, cy + halfW, wz, kEdgeY7);
@@ -1082,43 +1092,33 @@ void boiler_apply_rules(World& world, int number, const FloorSpec&,
     const CellType waterMat = mats().water;
     const CellType bloodMat = mats().blood;
 
-    auto pour_firebox = [&](int cx, int cy, int axis, int side, int innerD0,
-                            int innerD1) {
-        for (int w = -1; w <= 1; ++w) {
-            for (int d = innerD0; d <= innerD1; ++d) {
-                const int px = wrap_macro(axis == 0 ? (cx + side * d) : (cx + w));
-                const int py = wrap_macro(axis == 1 ? (cy + side * d) : (cy + w));
-                for (int sz = 0; sz < 5; ++sz) {
-                    for (int sy = 1; sy < 7; ++sy) {
-                        for (int sx = 1; sx < 7; ++sx) {
-                            const int b = (sz << 6) | (sy << 3) | sx;
-                            if (g.mask(px, py, 3).test(b)) continue;
-                            put_atom(world, px, py, 3, sx, sy, sz, fireMat);
-                        }
-                    }
+    auto pour_firebox = [&](int cx, int cy, int axis, int side, int innerD0) {
+        const int px = wrap_macro(axis == 0 ? (cx + side * innerD0) : cx);
+        const int py = wrap_macro(axis == 1 ? (cy + side * innerD0) : cy);
+        for (int sz = 0; sz < 2; ++sz) {
+            for (int sy = 2; sy < 6; ++sy) {
+                for (int sx = 2; sx < 6; ++sx) {
+                    const int b = (sz << 6) | (sy << 3) | sx;
+                    if (g.mask(px, py, 3).test(b)) continue;
+                    put_atom(world, px, py, 3, sx, sy, sz, fireMat);
                 }
             }
         }
     };
 
-    pour_firebox(kMainBoilerX, kMainBoilerY, 0, +1, 5, 6);
-    pour_firebox(kMainBoilerX, kMainBoilerY, 0, -1, 5, 6);
-    pour_firebox(kMainBoilerX, kMainBoilerY, 1, +1, 5, 6);
-    pour_firebox(kMainBoilerX, kMainBoilerY, 1, -1, 5, 6);
-
-    pour_firebox(kSatEastX, kSatEastY, 0, +1, 3, 4);
-    pour_firebox(kSatEastX, kSatEastY, 0, -1, 3, 4);
-    pour_firebox(kSatNorthX, kSatNorthY, 1, +1, 3, 4);
-    pour_firebox(kSatNorthX, kSatNorthY, 1, -1, 3, 4);
+    pour_firebox(kMainBoilerX, kMainBoilerY, 0, +1, 5);
+    pour_firebox(kMainBoilerX, kMainBoilerY, 0, -1, 5);
+    pour_firebox(kMainBoilerX, kMainBoilerY, 1, +1, 5);
+    pour_firebox(kMainBoilerX, kMainBoilerY, 1, -1, 5);
 
     auto pour_gas_cell = [&](int x, int y, int z) {
         const int wx = wrap_macro(x);
         const int wy = wrap_macro(y);
         const int wz = wrap_macro(z);
         if (!g.mask(wx, wy, wz).empty()) return;
-        for (int sz = 0; sz < kSubDim; sz += 2) {
-            for (int sy = 0; sy < kSubDim; sy += 2) {
-                for (int sx = 0; sx < kSubDim; sx += 2) {
+        for (int sz = 4; sz < kSubDim; ++sz) {
+            for (int sy = 0; sy < kSubDim; ++sy) {
+                for (int sx = 0; sx < kSubDim; ++sx) {
                     put_atom(world, wx, wy, wz, sx, sy, sz, methaneMat);
                 }
             }
@@ -1126,67 +1126,35 @@ void boiler_apply_rules(World& world, int number, const FloorSpec&,
     };
 
     if ((lay.gasBits & 1u) != 0u) {
-        for (int y = 24; y <= 27; ++y) {
-            for (int x = 36; x <= 60; ++x) {
-                pour_gas_cell(x, y, 12);
-                pour_gas_cell(x, y, 13);
-            }
-        }
-    }
-    if ((lay.gasBits & 2u) != 0u) {
-        for (int y = 69; y <= 72; ++y) {
-            for (int x = 36; x <= 60; ++x) {
-                pour_gas_cell(x, y, 12);
-                pour_gas_cell(x, y, 13);
-            }
-        }
+        for (int y = 24; y <= 27; ++y)
+            for (int x = 42; x <= 54; ++x) pour_gas_cell(x, y, 13);
+    } else {
+        for (int y = 69; y <= 72; ++y)
+            for (int x = 42; x <= 54; ++x) pour_gas_cell(x, y, 13);
     }
     if ((lay.gasBits & 4u) != 0u) {
-        for (int y = 36; y <= 60; ++y) {
-            for (int x = 69; x <= 72; ++x) {
-                pour_gas_cell(x, y, 24);
-                pour_gas_cell(x, y, 25);
-            }
-        }
+        for (int y = 42; y <= 54; ++y)
+            for (int x = 69; x <= 72; ++x) pour_gas_cell(x, y, 25);
+    } else {
+        for (int y = 42; y <= 54; ++y)
+            for (int x = 24; x <= 27; ++x) pour_gas_cell(x, y, 25);
     }
-    if ((lay.gasBits & 8u) != 0u) {
-        for (int y = 36; y <= 60; ++y) {
-            for (int x = 24; x <= 27; ++x) {
-                pour_gas_cell(x, y, 24);
-                pour_gas_cell(x, y, 25);
-            }
-        }
-    }
-    for (int dy = -10; dy <= 10; ++dy) {
-        for (int dx = -10; dx <= 10; ++dx) {
+    for (int dy = -9; dy <= 9; ++dy) {
+        for (int dx = -9; dx <= 9; ++dx) {
             const int r2 = dx * dx + dy * dy;
-            if (r2 >= 25 && r2 <= 100) {
-                pour_gas_cell(kMainBoilerX + dx, kMainBoilerY + dy, 43);
+            if (r2 >= 36 && r2 <= 81)
                 pour_gas_cell(kMainBoilerX + dx, kMainBoilerY + dy, 44);
-            }
-        }
-    }
-    for (const auto& sc : {std::pair<int, int>{kSatEastX, kSatEastY},
-                           std::pair<int, int>{kSatNorthX, kSatNorthY}}) {
-        for (int dy = -6; dy <= 6; ++dy) {
-            for (int dx = -6; dx <= 6; ++dx) {
-                const int r2 = dx * dx + dy * dy;
-                if (r2 >= 16 && r2 <= 42) {
-                    pour_gas_cell(sc.first + dx, sc.second + dy, 38);
-                    pour_gas_cell(sc.first + dx, sc.second + dy, 39);
-                }
-            }
         }
     }
 
-    for (int dy = -5; dy <= 5; ++dy) {
-        for (int dx = -5; dx <= 5; ++dx) {
+    for (int dy = -6; dy <= 6; ++dy) {
+        for (int dx = -6; dx <= 6; ++dx) {
             const int px = wrap_macro(kTurbineX + dx);
             const int py = wrap_macro(kTurbineY + dy);
             if (!g.mask(px, py, 1).empty()) continue;
-            for (int sz = 0; sz < 6; ++sz) {
-                for (int sy = 0; sy < kSubDim; sy += 2) {
-                    for (int sx = 0; sx < kSubDim; sx += 2) {
+            for (int sz = 0; sz < 2; ++sz) {
+                for (int sy = 0; sy < kSubDim; ++sy) {
+                    for (int sx = 0; sx < kSubDim; ++sx) {
                         put_atom(world, px, py, 1, sx, sy, sz, waterMat);
                     }
                 }
