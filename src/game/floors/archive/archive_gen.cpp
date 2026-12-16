@@ -254,9 +254,16 @@ struct ArBarricade {
     bool alongX;
 };
 
-inline constexpr ArBarricade kArBarricades[2][3] = {
-    {{{30, 50, 6, true}, {70, 84, 5, false}, {100, 60, 6, true}},
-     {{30, 50, 6, true}, {44, 96, 5, true}, {100, 60, 6, true}}},
+inline constexpr ArBarricade kArBarricades[3][3] = {
+    {
+        {30, 50, 6, true}, {70, 84, 5, false}, {100, 60, 6, true},
+    },
+    {
+        {30, 50, 6, true}, {44, 96, 5, true}, {100, 60, 6, true},
+    },
+    {
+        {36, 28, 5, false}, {86, 56, 6, true}, {58, 100, 5, false},
+    },
 };
 
 void ar_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm) {
@@ -663,7 +670,7 @@ void ar_stamp_barricades(MacroGrid& g, SubField<CellType>& sm, int number,
                          std::uint32_t seed) {
     const ArMats& m = ar_mats();
     const std::uint32_t variant =
-        hash3(static_cast<std::uint32_t>(number), seed, 0xA871u) & 1u;
+        hash3(static_cast<std::uint32_t>(number), seed, 0xA871u) % 3u;
     for (const ArBarricade& b : kArBarricades[variant]) {
         for (int t = 0; t < b.len; ++t) {
             const int x = b.alongX ? b.x + t : b.x;
