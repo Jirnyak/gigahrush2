@@ -326,10 +326,15 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 sp.backFace, cratePid, kNoInteract, kNoLight);
             if (ce != entt::null) {
                 const auto ck = herm
-                    ? container_row("shelter_reserve")
-                    : (cratePid == PropId::SupplyCrate
-                           ? container_row("depot_tool_bay")
-                           : container_row("depot_fuel_crib"));
+                    ? ((rh & 4u) != 0u ? container_row("guard_locker")
+                                       : container_row("shelter_reserve"))
+                    : (decl[kVerbSocial] > 0
+                           ? container_row("public_box")
+                           : ((rh & 4u) != 0u
+                                  ? container_row("workshop_cabinet")
+                                  : (cratePid == PropId::SupplyCrate
+                                         ? container_row("depot_tool_bay")
+                                         : container_row("depot_fuel_crib"))));
                 (void)attach_crate(reg, ce, ck, ctx.number, rh ^ 0xD20101u);
                 ++used;
                 ++placed;
