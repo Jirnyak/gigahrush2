@@ -79,9 +79,27 @@ std::uint8_t form_sockets(const FormDef& def) {
     return n < kMaxFormSockets ? n : static_cast<std::uint8_t>(kMaxFormSockets);
 }
 
+inline constexpr std::uint8_t kNoAim = 0xFFu;
+
+bool seg_matches(const FormSegDef& sd, FormRole driver, std::uint8_t socket,
+                 std::uint8_t sockets, std::uint8_t holder) {
+    if (sd.partRole != driver) return false;
+    if (socket == kPoseEverySocket) return true;
+    return sd.socket != kFormNoSocket && sockets != 0u &&
+           sd.socket == static_cast<std::uint8_t>((holder + socket) % sockets);
+}
+
+std::uint8_t aim_target(const FormDef& fd, const PoseSeg& ps, std::uint8_t sockets,
+                        std::uint8_t holder, std::uint16_t self) {
+    for (std::uint16_t i = 0; i < fd.count; ++i)
+        if (i != self && seg_matches(kFormSegs[fd.first + i], ps.aim, ps.aimSocket, sockets, holder))
+            return static_cast<std::uint8_t>(i);
+    return kNoAim;
+}
+
 std::uint32_t lay_pose(const FormDef& fd, std::uint8_t sockets, const PoseDef& def,
                        std::uint16_t phaseE3, std::uint8_t holder, std::uint32_t reach,
-                       float lookPitch, JointAngles& out, std::uint32_t& posed) {
+                       float lookPitch, JointAngles& out, std::uint8_t* aim, std::uint32_t& posed) {
     const PoseWave w = wave_at(def, phaseE3);
     std::uint32_t laid = 0;
     for (std::uint16_t i = 0; i < fd.count; ++i) {
@@ -100,6 +118,7 @@ std::uint32_t lay_pose(const FormDef& fd, std::uint8_t sockets, const PoseDef& d
             const float side = seg_side(sd);
             out.pitch[i] = ps.pitch * w.wave + ps.swing * w.osc - ps.look * lookPitch;
             out.yaw[i] = (side != 0.0f ? -side : 1.0f) * ps.yaw;
+            aim[i] = ps.aim == FormRole::Count ? kNoAim : aim_target(fd, ps, sockets, holder, i);
             posed |= 1u << i;
         }
     }
@@ -147,6 +166,32 @@ std::uint16_t assemble_form_pose(FormId form, BodyScale s, const BodyFrame& f, v
         p.pos = joint - quat_rotate(p.q, pj.inPart);
     }
     return def.count;
+}
+
+void aim_seg(FormId form, BodyScale s, const PartPose* pose, std::uint16_t i, std::uint8_t t,
+             JointAngles& out) {
+    const FormSegDef& sd = kFormSegs[form_def(form).first + i];
+    const PartPose& par = pose[sd.parent];
+    const PartJoint pj = form_part_joint(form, s, i);
+    const vec3 target = pose[t].pos - quat_rotate(pose[t].q, form_part_joint(form, s, t).inPart);
+    const vec3 to = target - (par.pos + quat_rotate(par.q, pj.inParent));
+    const float len = length(to);
+    const float arm = length(pj.inPart);
+    if (!(len > 1e-4f) || !(arm > 1e-4f)) return;
+    const vec3 d = quat_rotate(quat_conj(par.q), to * (1.0f / len));
+    const vec3 a = pj.inPart * (-1.0f / arm);
+    const float r = std::sqrt(a.x * a.x + a.z * a.z);
+    if (!(r > 1e-4f)) return;
+    // Ветвь +acos — «вперёд»: вторая даёт ту же ось через рыскание на π, и мотор выворачивал бы руку назад
+    const float pitch = std::remainder(
+        std::acos(std::fmax(-1.0f, std::fmin(1.0f, d.z / r))) - std::atan2(a.x, a.z), kPoseTwoPi);
+    const float c = std::cos(pitch);
+    const float sn = std::sin(pitch);
+    const vec3 v{a.x * c + a.z * sn, a.y, a.z * c - a.x * sn};
+    out.pitch[i] = pitch;
+    out.yaw[i] = v.x * v.x + v.y * v.y > 1e-8f && d.x * d.x + d.y * d.y > 1e-8f
+                     ? std::remainder(std::atan2(d.y, d.x) - std::atan2(v.y, v.x), kPoseTwoPi)
+                     : 0.0f;
 }
 
 } // namespace
@@ -241,12 +286,14 @@ const PoseDef& action_pose_def(ActionId id) {
     return id < kActionCount ? kPoseTable[static_cast<std::size_t>(kActionPose[id])] : kEmptyPose;
 }
 
-void form_pose_targets(FormId form, const GaitState& g, const ActingPoseState& act,
+void form_pose_targets(FormId form, BodyScale bs, const GaitState& g, const ActingPoseState& act,
                        JointAngles& out) {
     const FormDef& fd = form_def(form);
     const std::uint8_t sockets = form_sockets(fd);
     const std::uint32_t every = (1u << sockets) - 1u;
     out = JointAngles{};
+    std::uint8_t aim[kMaxFormSegs];
+    for (std::uint8_t& a : aim) a = kNoAim;
     std::uint32_t posed = 0;
     std::uint32_t held = 0;
     for (std::uint8_t s = 0; s < sockets; ++s)
@@ -255,17 +302,17 @@ void form_pose_targets(FormId form, const GaitState& g, const ActingPoseState& a
     for (std::uint8_t s = 0; s < sockets; ++s)
         if (act.hold[s] != nullptr)
             holdLaid[s] = lay_pose(fd, sockets, *act.hold[s], 0u, s, (every & ~held) | (1u << s),
-                                   act.lookPitch, out, posed);
+                                   act.lookPitch, out, aim, posed);
     if (act.body.active) {
         std::uint8_t holder = 0;
         while (holder < sockets && (held & (1u << holder)) == 0u) ++holder;
         lay_pose(fd, sockets, action_pose_def(act.body.action), act.body.phaseE3,
-                 holder < sockets ? holder : std::uint8_t{0}, every, act.lookPitch, out, posed);
+                 holder < sockets ? holder : std::uint8_t{0}, every, act.lookPitch, out, aim, posed);
     }
     for (std::uint8_t s = 0; s < sockets; ++s)
         if (act.hand[s].active)
             lay_pose(fd, sockets, action_pose_def(act.hand[s].action), act.hand[s].phaseE3, s,
-                     (1u << s) | holdLaid[s], act.lookPitch, out, posed);
+                     (1u << s) | holdLaid[s], act.lookPitch, out, aim, posed);
     const float swing = gait_swing(form, g);
     const float standBlend = std::fmax(0.0f, 1.0f - clamp01(finite_or_zero(g.amp)));
     for (std::uint16_t i = 0; i < fd.count; ++i) {
@@ -275,6 +322,12 @@ void form_pose_targets(FormId form, const GaitState& g, const ActingPoseState& a
             out.pitch[i] *= standBlend;
         else if (sd.partRole == FormRole::Grasp && (posed & (1u << i)) == 0u)
             out.pitch[i] = -seg_side(sd) * swing;
+    }
+    for (std::uint16_t i = 0; i < fd.count; ++i) {
+        if (aim[i] == kNoAim) continue;
+        PartPose pose[kMaxFormSegs];
+        assemble_form_pose(form, bs, BodyFrame{}, vec3{0.0f, 0.0f, 0.0f}, g, out, act.lookPitch, pose);
+        aim_seg(form, bs, pose, i, aim[i], out);
     }
 }
 
@@ -288,7 +341,7 @@ std::uint16_t form_action_pose(FormId form, BodyScale s, const BodyFrame& f,
                                vec3 rootPos, const GaitState& g,
                                const ActingPoseState& act, PartPose* out) {
     JointAngles target;
-    form_pose_targets(form, g, act, target);
+    form_pose_targets(form, s, g, act, target);
     return assemble_form_pose(form, s, f, rootPos, g, target, act.lookPitch, out);
 }
 

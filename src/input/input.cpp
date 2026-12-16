@@ -335,7 +335,7 @@ void InputState::apply(Registry& reg, float dt) {
 
     const float safeDt = (std::isfinite(dt) && dt > 0.0f) ? dt : 0.0f;
     if (avatar != entt::null) {
-        const auto* ga = reg.try_get<GravityAffected>(avatar);
+        const auto* ga = reg.try_get<const GravityAffected>(avatar);
         const bool groundedNow = ga != nullptr && ga->grounded;
         game::PlayerCommand cmd = build_command(reg, avatar, dt);
         game::apply_player_command(reg, avatar, cmd, dt);

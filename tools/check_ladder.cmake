@@ -1,12 +1,13 @@
-# ЛЕСТНИЦА — гейт закона зависимости (CANON S33). Текстовый, без компилятора, той
-# же формы, что source_rules: одинаков на macOS и на MSVC.
+# ЛЕСТНИЦА — гейт закона зависимости (CANON S33). Шесть правил текстовые, без
+# компилятора, той же формы, что source_rules; седьмое (board) читает объектные
+# файлы сборки там, где есть nm.
 #
 # ЗАКОН (владелец 2026-12-01, по образцу timaert ЗАКОН ГЕНЕРАЦИИ п.6): архитектура —
 # АЦИКЛИЧЕСКИЙ граф ступеней снизу вверх. Верхняя ступень вправе знать нижние,
 # нижняя о верхней НЕ ЗНАЕТ. Исключения режутся; пока не срезаны — заморожены
 # ведомостью, которая только тает.
 #
-# ЧТО СУДИТ (шесть правил; у четырёх первых свой род строки, две стены — на нуле):
+# ЧТО СУДИТ (семь правил; у четырёх первых свой род строки, стены — на нуле):
 #   W  СТЕНА КАТАЛОГОВ, пин 0. core < world < ecs < sim < game <
 #      {audio | input | render} < app; соседи audio/input/render друг друга не знают.
 #      Включение в каталог выше или в соседний — красный. Ведомости нет.
@@ -20,6 +21,13 @@
 #   hcycle ЦИКЛЫ ЗАГОЛОВКОВ во всём src/, стена на нуле (метод timaert R41).
 #   scycle ЦИКЛЫ МОДУЛЕЙ ВНЕ src/game (модуль — пара .h/.cpp одного имени), стена
 #      на нуле: внутри src/game циклы судит род cycle, вне его ведомости нет.
+#   board ДОСКА ЯДРА (core-closure §00.6, этап 1 замыкания): прибор tools/code_map.py
+#      --numbers. Лестница на линкере — вызовы вверх и циклы вызовов между модулями,
+#      стены на нуле; двери ядра (всего, только тесты, без читателя снаружи файла) и
+#      лишние писатели столбцов реестра — храповики GIGA_BOARD_*_CEILING из
+#      tools/check_source_rules.cmake (их рост тем же шагом краснит core_lock). Линкер
+#      мерится по объектным файлам сборки GIGA_BUILD через nm; без GIGA_BUILD (копия
+#      дерева, MSVC) — только писатели, строка PASS печатает board=off.
 #
 # «ЗНАНИЕ» В C++ НАЧИНАЕТСЯ С ВКЛЮЧЕНИЯ: назвать тип, позвать функцию, прочесть
 # поле верхней ступени нельзя, не включив её заголовок прямо или через цепочку.
@@ -384,6 +392,71 @@ foreach(_p IN LISTS _ledger_faction)
     endif()
 endforeach()
 
+# ---- board: доска ядра -----------------------------------------------------------
+if(NOT DEFINED GIGA_PYTHON OR GIGA_PYTHON STREQUAL "")
+    find_program(GIGA_PYTHON NAMES python3 python)
+endif()
+set(_board "none")
+set(_board_line "")
+if(NOT GIGA_PYTHON)
+    list(APPEND LADDER_FAILURES "доска ядра: нет python — tools/code_map.py не запущен, без питона гейт краснеет, а не молчит")
+else()
+    set(_board_build "-")
+    if(DEFINED GIGA_BUILD AND NOT GIGA_BUILD STREQUAL "")
+        set(_board_build "${GIGA_BUILD}")
+    endif()
+    execute_process(
+        COMMAND "${GIGA_PYTHON}" "${GIGA_ROOT}/tools/code_map.py" --numbers "${_board_build}"
+        WORKING_DIRECTORY "${GIGA_ROOT}"
+        RESULT_VARIABLE _brc OUTPUT_VARIABLE _bout ERROR_VARIABLE _berr)
+    string(REGEX MATCH "GIGA_BOARD [^\n]*" _board_line "${_bout}")
+    if(NOT _brc EQUAL 0 OR _board_line STREQUAL "")
+        list(APPEND LADDER_FAILURES "доска ядра: прибор упал (код ${_brc}): ${_berr}")
+    else()
+        string(REGEX MATCH "link=([a-z-]+)" _m "${_board_line}")
+        set(_board "${CMAKE_MATCH_1}")
+        foreach(_k up cycles doors test_doors orphan_doors writers)
+            set(_b_${_k} "")
+            if(_board_line MATCHES " ${_k}=([0-9]+)")
+                set(_b_${_k} "${CMAKE_MATCH_1}")
+            endif()
+        endforeach()
+        file(STRINGS "${GIGA_ROOT}/tools/check_source_rules.cmake" _bceil
+             REGEX "^set\\(GIGA_BOARD_[A-Z_]+_CEILING [0-9]+\\)")
+        foreach(_c IN LISTS _bceil)
+            if(_c MATCHES "^set\\(GIGA_BOARD_([A-Z_]+)_CEILING ([0-9]+)\\)")
+                string(TOLOWER "${CMAKE_MATCH_1}" _ck)
+                set(_cap_${_ck} "${CMAKE_MATCH_2}")
+            endif()
+        endforeach()
+        set(_board_keys writers)
+        if(_board STREQUAL "on")
+            list(APPEND _board_keys doors test_doors orphan_doors)
+            if(NOT _b_up STREQUAL "0")
+                list(APPEND LADDER_FAILURES "ЛЕСТНИЦА НА ЛИНКЕРЕ: вызовов вверх ${_b_up} — стена на нуле, пары печатает python3 tools/code_map.py --core")
+            endif()
+            if(NOT _b_cycles STREQUAL "0")
+                list(APPEND LADDER_FAILURES "ЛЕСТНИЦА НА ЛИНКЕРЕ: циклов вызовов между модулями ${_b_cycles} — стена на нуле, состав печатает python3 tools/code_map.py --core")
+            endif()
+        elseif(NOT _board_build STREQUAL "-")
+            list(APPEND LADDER_FAILURES "доска ядра ослепла: link=${_board} при GIGA_BUILD=${_board_build} — нет объектных файлов сборки или nm")
+        endif()
+        foreach(_k IN LISTS _board_keys)
+            if(NOT DEFINED _cap_${_k} OR _b_${_k} STREQUAL "")
+                list(APPEND LADDER_FAILURES "доска ядра: нет числа или потолка ${_k} (прибор или tools/check_source_rules.cmake)")
+            elseif(_b_${_k} GREATER _cap_${_k})
+                string(TOUPPER "${_k}" _ku)
+                list(APPEND LADDER_FAILURES "ДОСКА ЯДРА: ${_k} ${_b_${_k}} > потолка ${_cap_${_k}} — число только вниз: новая дверь, новый писатель столбца — вопрос владельцу и подъём GIGA_BOARD_${_ku}_CEILING отдельным шагом")
+            endif()
+        endforeach()
+    endif()
+endif()
+if(_board STREQUAL "on")
+    set(_board_pass "board=on link_up=${_b_up} link_cycles=${_b_cycles} doors=${_b_doors}/${_cap_doors} test_doors=${_b_test_doors}/${_cap_test_doors} orphan_doors=${_b_orphan_doors}/${_cap_orphan_doors} writers=${_b_writers}/${_cap_writers}")
+else()
+    set(_board_pass "board=${_board} writers=${_b_writers}/${_cap_writers}")
+endif()
+
 # ---- вердикт -----------------------------------------------------------------------
 list(LENGTH LADDER_FAILURES _fail_count)
 if(_fail_count GREATER 0)
@@ -397,4 +470,4 @@ if(_fail_count GREATER 0)
 endif()
 
 # Одна строка: вердикт и числа живого долга рядом (см. ГРАНИЦА В ВЕРДИКТЕ).
-message("GIGA_LADDER=PASS files=${_files} modules=${_mod_count} wall=${_wall} up=${_up_count} cycle=${_cycle_count} faction=${_faction_lines} hcycle=${_hcycle_count} scycle=${_scycle_count}")
+message("GIGA_LADDER=PASS files=${_files} modules=${_mod_count} wall=${_wall} up=${_up_count} cycle=${_cycle_count} faction=${_faction_lines} hcycle=${_hcycle_count} scycle=${_scycle_count} ${_board_pass}")

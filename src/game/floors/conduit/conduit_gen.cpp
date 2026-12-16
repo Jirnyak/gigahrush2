@@ -46,8 +46,6 @@ inline constexpr std::uint64_t kCnPipeSingleX = cn_rect_mask(0, 7, 2, 5);
 inline constexpr std::uint64_t kCnPipeSingleY = cn_rect_mask(2, 5, 0, 7);
 inline constexpr std::uint64_t kCnGlassX = cn_rect_mask(3, 4, 0, 7);
 inline constexpr std::uint64_t kCnGlassY = cn_rect_mask(0, 7, 3, 4);
-inline constexpr std::uint64_t kCnRailW = cn_rect_mask(0, 0, 0, 7);
-inline constexpr std::uint64_t kCnRailE = cn_rect_mask(7, 7, 0, 7);
 inline constexpr std::uint64_t kCnRailS = cn_rect_mask(0, 7, 0, 0);
 inline constexpr std::uint64_t kCnRailN = cn_rect_mask(0, 7, 7, 7);
 

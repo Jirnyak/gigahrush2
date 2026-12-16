@@ -39,7 +39,8 @@ struct LightCensus {
 LightCensus light_census(const Registry& reg, LayerId layer);
 
 struct PropMeshInstance {
-    std::uint8_t shape     = 0;
+    std::uint16_t mesh     = kMeshNone;
+    std::uint16_t layer    = 0;
     vec3         origin{0.0f, 0.0f, 0.0f};
     quat         rot{};
     vec3         color{0.8f, 0.8f, 0.8f};

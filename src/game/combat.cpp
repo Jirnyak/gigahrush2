@@ -675,10 +675,7 @@ Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
                         friction_from_hardness(hardness));
     // Сборщику тел нужен AABB — без него заряд невидим (закон детача).
     reg.emplace<AABB>(e, AABB{half});
-    reg.emplace<Renderable>(
-        e, Renderable{prop_color(def), def.shape < kMeshCount
-                                           ? static_cast<std::uint16_t>(def.shape)
-                                           : kMeshNone});
+    reg.emplace<Renderable>(e, prop_renderable(def));
 
     // Потенциал ВВ выведен из наполнения модели (проп); фитиль — абсолютный
     // сим-тик, взводит бросающий (мс → тики, вверх: фитиль не короче авторского).

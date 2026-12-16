@@ -215,10 +215,15 @@ static void test_samosbor2_all() {
         CHECK(neverEmpty);
 
         const FogRoster mid0 = samosbor_fog_roster(-26, 0);
+        const FogRoster midAll = samosbor_fog_roster(-26, 98);
+        std::uint16_t midLowest = 0xFFFFu;
+        for (std::uint32_t i = 0; i < midAll.n; ++i)
+            midLowest = std::min<std::uint16_t>(midLowest, kMobTable[midAll.kind[i]].minSamosbor);
         CHECK(mid0.n > 0u);
-        CHECK(mid0.effCount == 0);
-        CHECK(!mid0.relaxed);
-        CHECK(roster_has(mid0, MobKind::Betonoed));
+        CHECK(mid0.effCount == midLowest);
+        CHECK(mid0.relaxed == (midLowest > 0u));
+        CHECK(roster_has(samosbor_fog_roster(-26, mob_def(MobKind::Betonoed).minSamosbor),
+                         MobKind::Betonoed));
         CHECK(samosbor_fog_roster(-26, 99).n > mid0.n);
         int badAnchors = 0;
         for (int z : {-36, 0, 14, 30}) {

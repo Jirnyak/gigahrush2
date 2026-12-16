@@ -333,6 +333,9 @@ foreach(_floor_dir IN LISTS GIGA_FLOOR_MODULE_DIRS)
         file(GLOB_RECURSE _floor_srcs CONFIGURE_DEPENDS "${_floor_dir}/*.cpp")
         set_property(SOURCE ${_floor_srcs} APPEND PROPERTY
             COMPILE_DEFINITIONS "GIGA_FLOOR_SELF_${_floor_name}")
+        # Предупреждение в модуле этажа — ошибка сборки на обеих платформах (этап 1 замыкания, владелец 2026-12-15)
+        set_property(SOURCE ${_floor_srcs} APPEND PROPERTY
+            COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/WX,-Werror>")
     endif()
 endforeach()
 # Шов — РОВНО эти два файла, и обе строки закреплены дословно в source_rules:
@@ -713,7 +716,7 @@ if(GIGA_BUILD_TESTS)
     giga_target_flags(game_test OFF)
     add_test(NAME game_test COMMAND game_test)
     set_tests_properties(game_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "game_test: 84024 checks, 0 failures")
+        PASS_REGULAR_EXPRESSION "game_test: 84066 checks, 0 failures")
 
 
 
@@ -889,12 +892,22 @@ if(GIGA_BUILD_TESTS)
     # Пин: `wall=0` точно — стена; долг (`up`, `cycle`, `faction`) пинит сама
     # ведомость построчно, поэтому здесь он диапазоном — регексп сторожит лишь
     # то, что прибор не ослеп (файлов трёхзначно, модулей двузначно и больше).
+    # Доска ядра (правило board): линкер мерится по объектным файлам этой сборки через nm;
+    # у MSVC объектов .o и nm нет — там судятся только писатели, и пин это допускает.
+    if(MSVC)
+        set(_giga_board_build "")
+        set(_giga_board_pin "board=off writers=[0-9]+/[0-9]+")
+    else()
+        set(_giga_board_build "-DGIGA_BUILD=${CMAKE_CURRENT_BINARY_DIR}")
+        set(_giga_board_pin "board=on link_up=0 link_cycles=0 doors=[0-9]+/[0-9]+ test_doors=[0-9]+/[0-9]+ orphan_doors=[0-9]+/[0-9]+ writers=[0-9]+/[0-9]+")
+    endif()
     add_test(NAME ladder
         COMMAND ${CMAKE_COMMAND} -DGIGA_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+                -DGIGA_PYTHON=${Python3_EXECUTABLE} ${_giga_board_build}
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_ladder.cmake)
     set_tests_properties(ladder PROPERTIES
         PASS_REGULAR_EXPRESSION
-        "GIGA_LADDER=PASS files=[0-9][0-9][0-9]+ modules=[0-9][0-9]+ wall=0 up=[0-9]+ cycle=[0-9]+ faction=[0-9]+ hcycle=0 scycle=0")
+        "GIGA_LADDER=PASS files=[0-9][0-9][0-9]+ modules=[0-9][0-9]+ wall=0 up=[0-9]+ cycle=[0-9]+ faction=[0-9]+ hcycle=0 scycle=0 ${_giga_board_pin}")
 
     # Класс каждого файла, отпечатки запертых файлов ядра и шапок таблиц, потолки против HEAD.
     # Числа пинятся диапазоном: точный счёт краснел бы на каждом новом файле и замке;

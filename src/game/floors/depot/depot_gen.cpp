@@ -98,7 +98,6 @@ inline constexpr std::uint64_t kEdgeY0 = 0x00000000000000FFull;
 inline constexpr std::uint64_t kEdgeY7 = 0xFF00000000000000ull;
 inline constexpr std::uint64_t kEdgeX0 = 0x0101010101010101ull;
 inline constexpr std::uint64_t kEdgeX7 = 0x8080808080808080ull;
-inline constexpr std::uint64_t kRailY16 = 0x00FF00000000FF00ull;
 inline constexpr std::uint64_t kFixture4x4 = 0x00003C3C3C3C0000ull;
 inline constexpr std::uint64_t kConduit2x2 = 0x0000001818000000ull;
 inline constexpr std::uint64_t kThinBracket = 0x0000001800000000ull;

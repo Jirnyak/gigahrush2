@@ -130,6 +130,18 @@
 >    их не читают, кроме одной сверки каждой новой пачки линией А только на чтение: дыры ядра —
 >    кандидатами в `core-closure.md` на слово владельца, ложь о коде — строкой в ответ marko
 >    (владелец 2026-12-10, ночь).
+> 6. **Рой закрывает дыры ядра сам — ветками `marko/core-<тема>` (владелец 2026-12-15: «поощрить рой
+>    закрывать дыры ядра, дубликаты, легаси … уменьшать код — однозначно благо»).** Договор держит
+>    техника: строка `writer marko1olo open shell gen` в `tools/core_boundary.txt` — гейт `core_lock`
+>    краснеет на правке файла `core` этим автором. Правка ядра — короткая ветка от свежего `main`
+>    (на ней красен только `core_lock` по строке писателя, остальные 10 тестов — зелёные); ведущий
+>    судит её законом базиса и вносит своим squash-коммитом с `Co-authored-by`, ветку удаляет.
+>    Поощряется: слить две системы ядра в одну, снести мёртвую дверь, дверь ради теста, литерал
+>    вместо строки, легаси; убрать строки ядра при той же игре. Тело коммита — элемент базиса, числа
+>    `python3 tools/code_map.py --core` до и после. Новая дверь, новый писатель столбца, новое значение
+>    закрытого словаря, новый вид модуля — не правкой, а вопросом владельцу. Повтор кода между
+>    модулями этажей по-прежнему благо, не цель чистки. Полный доступ к ядру — после стен этапов 1–2
+>    (`markoaudit/plans/marko-wave-2026-12-15.md` §5).
 
 > **ЛЕСТНИЦА — ЗАКОН ЯДРА (владелец, 2026-12-01) — читать до первого коммита.**
 > Архитектура — АЦИКЛИЧЕСКИЙ граф ступеней, снизу вверх: каркас (тор 128³) → материя
@@ -147,7 +159,10 @@
 > фракций снизу (включение вверх ещё и не собирается: `tools/ladder_wall.cmake` даёт единице
 > сборки заголовки только её ступени и нижних) и — стенами на нуле, без ведомости — на цикле заголовков во всём `src/`
 > и цикле модулей вне `src/game` (пара `.h`/`.cpp` — один модуль); ведомость `tools/ladder_ledger.txt` только тает — срезал исключение,
-> вычеркни строку тем же коммитом, а рост — лишь словом владельца.
+> вычеркни строку тем же коммитом, а рост — лишь словом владельца. Тот же гейт судит доску ядра
+> (`python3 tools/code_map.py --numbers`, 2026-12-15): вызов вверх и цикл вызовов на линкере —
+> стены на нуле; двери ядра и лишние писатели столбцов — потолки `GIGA_BOARD_*_CEILING` в
+> `tools/check_source_rules.cmake`, число только вниз, подъём — отдельным шагом со словом владельца.
 
 > **ВЕТКА РАЗРАБОТКИ — `main`** (решение владельца 2026-09-13, «возвращение
 > короля»). Работаем и коммитим ПРЯМО В НЕЁ. Ветка `torus`, бывшая линией
@@ -172,6 +187,8 @@
 >   (разбор — [markoaudit/plans/marko-vr-pick.md](markoaudit/plans/marko-vr-pick.md)).
 > * Работа от базы старше недели требует перебазирования ДО пуша. Месяц
 >   расхождения не сливается текстом — он переносится по смыслу.
+> * Исключение одно (владелец 2026-12-15): короткие ветки предложений роя в ядро
+>   `marko/core-<тема>` — живут до внесения ведущим и удаляются (договор ядра и роя, п. 6).
 
 > **GRAF IRNYAK (KLAUS SCHWAB) ARCHITECTURAL MANIFESTO:**
 > - **Feature not based on any fundamental core system = DECLINED.**
@@ -517,7 +534,8 @@ Measure per-frame cost by the SLOPE of two `--shot` runs at different `--frames`
 (load is ~2.5 s Release / ~21 s Debug and swamps a single run). Never quote a
 frame time from one run, and never quote one at all without naming the build type.
 
-Ensure **zero warnings**. That is `-Wall -Wextra -Wno-unused-parameter` on
+Ensure **zero warnings**. Floor modules (`src/game/floors/`) are compiled with `-Werror`
+(MSVC `/WX`) since 2026-12-15 — there the law is a compiler wall. That is `-Wall -Wextra -Wno-unused-parameter` on
 Clang/GCC and `/W4 /wd4100` on MSVC, applied by the single `giga_target_flags()`
 function in the top-level `CMakeLists.txt`; vendored Dear ImGui lives in its own
 `giga_imgui` target with default warnings so the policy never has to be relaxed

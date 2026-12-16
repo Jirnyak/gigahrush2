@@ -152,24 +152,8 @@ void ParticleBridgeState::merge_ecs_prop_meshes(
         propInstsScratch_.size() + (ab != nullptr ? ab->instances.size() : 0u);
     propMergeCache_.reserve(expected);
 
-    auto view = reg.view<const Transform, const game::PropMesh,
-                         const game::StaticPropTag>();
-    std::size_t idx = 0;
-    for (auto e : view) {
-        if (view.get<const Transform>(e).layer != layer) continue;
-        if (idx >= propInstsScratch_.size()) break;
-        const auto& m = propInstsScratch_[idx++];
-        std::uint16_t meshIdx = m.shape;
-        std::uint32_t lookLayer = 0u;
-        if (const auto* po = reg.try_get<const game::PropOf>(e);
-            po != nullptr && game::prop_valid(po->id)) {
-            const game::PropDef& pd = game::prop_def(po->id);
-            if (pd.model < game::kPropModelCount) {
-                meshIdx = game::prop_mesh(pd);
-                lookLayer = game::prop_layer(pd);
-            }
-        }
-        if (meshIdx >= kMeshCount) continue;
+    for (const game::PropMeshInstance& m : propInstsScratch_) {
+        if (m.mesh >= kMeshCount) continue;
         gpu::PropInstance pi{};
         pi.origin = m.origin;
         pi.rot = m.rot;
@@ -177,11 +161,11 @@ void ParticleBridgeState::merge_ecs_prop_meshes(
         pi.scale = m.scale;
         pi.matId = m.matId;
         pi.flags = m.flags;
-        pi.look = lookLayer;
+        pi.look = m.layer;
         pi.lightSlot = m.lightSlot < gpu::kNoGlowSlot
                            ? static_cast<std::uint16_t>(m.lightSlot)
                            : gpu::kNoGlowSlot;
-        propMergeCache_.push_back(CachedPropInstance{meshIdx, pi});
+        propMergeCache_.push_back(CachedPropInstance{m.mesh, pi});
     }
     if (ab == nullptr) {
         emit_prop_instances(propPass, falling);

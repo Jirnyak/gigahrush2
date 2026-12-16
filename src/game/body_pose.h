@@ -94,7 +94,7 @@ struct JointAngles {
     float yaw[kMaxFormSegs]{};
 };
 
-void form_pose_targets(FormId form, const GaitState& g, const ActingPoseState& act,
+void form_pose_targets(FormId form, BodyScale s, const GaitState& g, const ActingPoseState& act,
                        JointAngles& out);
 
 struct PoseDrive {

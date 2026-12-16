@@ -2124,7 +2124,8 @@ static void floor_delta_persistence_gates() {
     live.grid().fill_cell(22, 22, 10, giga::material_row("concrete"));
     for (int sx = 0; sx < 4; ++sx)
         giga::set_sub_material(live, 22, 22, 10, sx, 1, 2, giga::material_row("plaster"));
-    live.grid().clear_cell(23, 22, 10);
+    for (int wz = 0; wz < giga::kSubDim; ++wz)
+        giga::write_matter_bits(live, 23, 22, 10, wz, ~std::uint64_t{0}, giga::kCellAir);
     for (int sx = 0; sx < 6; ++sx)
         giga::set_sub_material(live, 23, 22, 10, sx, 0, 0, giga::material_row("water"));
     live.grid().clear_cell(61, 61, 61);

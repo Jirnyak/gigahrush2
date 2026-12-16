@@ -722,18 +722,13 @@ Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
     if (kind != Interactable::Kind::Count)
         reg.emplace<Interactable>(prop, kind, true);
     reg.emplace<PropFallMode>(prop, fallMode);
-    // Номер меша строки (И5б-3): сорванный проп рисуется своей формой, а не
-    // формой физики (бочка — цилиндром, не кубом). Статику рисует PropMesh.
     reg.emplace<Renderable>(
         prop, Renderable{prop_material_color(matId), meshKind < kMeshCount
                                     ? static_cast<std::uint16_t>(meshKind)
                                     : kMeshNone});
     reg.emplace<StaticPropTag>(prop);
     reg.emplace<PropMeshTag>(prop);
-    // PropMesh carries PropShape ordinal + instance payload for PropPass skin.
     PropMesh mesh{};
-    mesh.shape     = meshKind < 256u ? static_cast<std::uint8_t>(meshKind)
-                                     : std::uint8_t{0};
     mesh.matId     = matId;
     mesh.flags     = flags;
     reg.emplace<PropMesh>(prop, mesh);
@@ -751,10 +746,11 @@ Entity spawn_prop_from_id(Registry& reg, const World& world, const vec3& worldPo
     Entity e = spawn_prop(reg, world, worldPos, anchor,
                           Interactable::Kind::Count,
                           fall_mode_from_u8(d.fallMode),
-                          d.shape,
+                          prop_mesh(d),
                           layer, yaw, d.matId, flags,
                           gateAnchor);
     if (e == entt::null) return entt::null;
+    reg.get<Renderable>(e) = prop_renderable(d);
     reg.emplace<PropOf>(e, PropOf{id});
     reg.emplace_or_replace<Mass>(e, Mass{static_cast<float>(d.massG) * 0.001f});
     if (auto* pm = reg.try_get<PropMesh>(e))
@@ -776,9 +772,8 @@ Entity spawn_prop_body(Registry& reg, LayerId layer, const vec3& pos,
     attach_prop_form(reg, e, half, d.matId, true,
                      massKg > 0.0f ? massKg : static_cast<float>(d.massG) * 0.001f);
     reg.emplace<AABB>(e, AABB{half});
-    reg.emplace<Renderable>(e, Renderable{prop_color(d), prop_mesh(d), prop_layer(d)});
+    reg.emplace<Renderable>(e, prop_renderable(d));
     PropMesh mesh{};
-    mesh.shape = d.shape;
     mesh.scale = vec3{static_cast<float>(d.sizeXMm) * 0.001f,
                       static_cast<float>(d.sizeYMm) * 0.001f,
                       static_cast<float>(d.sizeZMm) * 0.001f};

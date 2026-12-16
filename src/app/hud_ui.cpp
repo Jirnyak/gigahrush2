@@ -478,7 +478,7 @@ void draw_hands(const HudContext& c) {
                         const float jx = ((c.tick & 1u) != 0u) ? 1.5f : -1.5f;
                         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + jx);
                     }
-                    ImGui::TextColored(crt::kAmber, "%s: %s  ??/%u", tag,
+                    ImGui::TextColored(crt::kAmber, "%s: %s  \?\?/%u", tag,
                                        game::item_name(hi), rd->magazine);
                 } else {
                     ImGui::TextColored(mag == 0u ? crt::kDanger : crt::kPhosphor,

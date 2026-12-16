@@ -576,13 +576,17 @@ static void test_renderable_mesh_bridge() {
             reg, world, pos, anchor, game::PropId::FuelBarrel, 3);
         CHECK(reg.valid(barrel) && reg.all_of<Renderable>(barrel) &&
               reg.get<Renderable>(barrel).mesh ==
-                  game::prop_def(game::PropId::FuelBarrel).shape);
+                  game::prop_mesh(game::prop_def(game::PropId::FuelBarrel)) &&
+              reg.get<Renderable>(barrel).layer ==
+                  game::prop_layer(game::prop_def(game::PropId::FuelBarrel)));
         const Entity gr = game::spawn_grenade(
             reg, 3, pos, vec3{1.0f, 0.0f, 0.0f}, game::PropId::Grenade, 10000,
             entt::null, 3000, 0);
         CHECK(reg.valid(gr) && reg.all_of<Renderable>(gr) &&
               reg.get<Renderable>(gr).mesh ==
-                  game::prop_def(game::PropId::Grenade).shape);
+                  game::prop_mesh(game::prop_def(game::PropId::Grenade)) &&
+              reg.get<Renderable>(gr).layer ==
+                  game::prop_layer(game::prop_def(game::PropId::Grenade)));
     }
     LevelStack stack;
     const LayerId g = stack.push_layer();

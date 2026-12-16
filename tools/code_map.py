@@ -1,6 +1,7 @@
 import collections
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -421,7 +422,7 @@ def window_board(files):
         len(raw), ", ".join("%s×%d" % (n, total[n]) for n in sorted(raw, key=lambda n: -total[n]))))
 
 
-def writer_board(files):
+def writer_board(files, quiet=False):
     writers = collections.defaultdict(set)
     for rel, text in files.items():
         unit = unit_of(rel)
@@ -457,10 +458,13 @@ def writer_board(files):
     pairs = sum(len(w) for w in writers.values())
     excess = sum(max(0, len(w) - 1) for w in writers.values())
     single = sum(1 for w in writers.values() if len(w) <= 1)
+    if quiet:
+        return excess
     print("ХОЗЯИН СОСТОЯНИЯ — типов в обращениях к реестру %d, с одним писателем %d; пар «тип — модуль с изменяемым доступом» %d, избыток над одним хозяином %d." % (
         len(writers), single, pairs, excess))
     top = sorted(writers, key=lambda n: (-len(writers[n]), n))[:12]
     print("  больше всех писателей: " + ", ".join("%s×%d" % (n, len(writers[n])) for n in top))
+    return excess
 
 
 def symbols(obj, flags):
@@ -468,8 +472,12 @@ def symbols(obj, flags):
     return [line for line in out.splitlines() if line.strip()]
 
 
-def link_board(rung_of):
-    base = os.path.join(ROOT, "build", "CMakeFiles")
+def link_board(rung_of, build=None, quiet=False):
+    if build == "-":
+        return {"link": "off"}
+    base = os.path.join(build or os.path.join(ROOT, "build"), "CMakeFiles")
+    if shutil.which("nm") is None or shutil.which("c++filt") is None:
+        return {"link": "off-nm"}
     groups = collections.defaultdict(list)
     for target in sorted(os.listdir(base)) if os.path.isdir(base) else []:
         root = os.path.join(base, target)
@@ -480,8 +488,9 @@ def link_board(rung_of):
                     groups[target].append((os.path.join(cur, name), rel[:-2]))
     core = groups.get("giga_core.dir", []) + groups.get("giga_game.dir", [])
     if not core:
-        print("ДВЕРИ — объектных файлов сборки нет (build/CMakeFiles/giga_game.dir): собери и повтори.")
-        return
+        if not quiet:
+            print("ДВЕРИ — объектных файлов сборки нет (build/CMakeFiles/giga_game.dir): собери и повтори.")
+        return {"link": "off-objects"}
     above = [o for t, objs in groups.items() for o in objs
              if t in ("giga_audio.dir", "gigahrush2.dir")]
     tests = [o for t, objs in groups.items() for o in objs
@@ -514,6 +523,10 @@ def link_board(rung_of):
             continue
         tally["зовёт игра" if users else "только тесты" if sym in test_use else "никто снаружи своего файла"] += 1
     cyc = [c for c in sccs(sorted(set(graph) | {v for vs in graph.values() for v in vs}), graph) if len(c) > 1]
+    out = {"link": "on", "up": len(up), "cycles": len(cyc), "doors": sum(tally.values()),
+           "test_doors": tally["только тесты"], "orphan_doors": tally["никто снаружи своего файла"]}
+    if quiet:
+        return out
     print("ДВЕРИ — внешних функций ядра (core, world, ecs, sim, game без тел модулей этажей) %d: зовёт игра %d, только тесты %d, никто снаружи своего файла %d." % (
         sum(tally.values()), tally["зовёт игра"], tally["только тесты"], tally["никто снаружи своего файла"]))
     print("ЛЕСТНИЦА НА ЛИНКЕРЕ — вызовов вверх (пар модулей) %d, циклов вызовов между модулями %d." % (len(up), len(cyc)))
@@ -523,6 +536,7 @@ def link_board(rung_of):
             ", ".join(sorted(syms))))
     for comp in cyc:
         print("  ⇄ " + ", ".join(comp))
+    return out
 
 
 def core_board(files, rung_of):
@@ -532,12 +546,22 @@ def core_board(files, rung_of):
     link_board(rung_of)
 
 
+def board_numbers(files, rung_of, build):
+    nums = link_board(rung_of, build, quiet=True)
+    nums["writers"] = writer_board(files, quiet=True)
+    keys = ["link", "up", "cycles", "doors", "test_doors", "orphan_doors", "writers"]
+    print("GIGA_BOARD " + " ".join("%s=%s" % (k, nums[k]) for k in keys if k in nums))
+
+
 def main():
     files = load_files()
     graph = file_graph(files)
     rung_of = rungs()
     if len(sys.argv) > 1 and sys.argv[1] == "--core":
         core_board(files, rung_of)
+        return 0
+    if len(sys.argv) > 1 and sys.argv[1] == "--numbers":
+        board_numbers(files, rung_of, sys.argv[2] if len(sys.argv) > 2 else None)
         return 0
     doors = law_doors(files)
     arg = sys.argv[1] if len(sys.argv) > 1 else ""

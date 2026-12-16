@@ -155,15 +155,6 @@ inline bool baz_in_any_well(int x, int y) {
     return false;
 }
 
-inline bool baz_in_any_lift_shaft(int x, int y) {
-    for (const BazHubInfo& h : kBazHubs) {
-        if (x >= h.cx - kFastShaftR && x <= h.cx + kFastShaftR &&
-            y >= h.cy - kFastShaftR && y <= h.cy + kFastShaftR)
-            return true;
-    }
-    return false;
-}
-
 inline bool baz_is_hub_plaza(int x, int y) {
     for (const BazHubInfo& h : kBazHubs) {
         if (x >= h.cx - 6 && x <= h.cx + 6 && y >= h.cy - 6 && y <= h.cy + 6)

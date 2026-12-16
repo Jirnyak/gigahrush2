@@ -42,8 +42,6 @@ inline constexpr std::uint64_t kInfGlassX = inf_rect_mask(3, 4, 0, 7);
 inline constexpr std::uint64_t kInfGlassY = inf_rect_mask(0, 7, 3, 4);
 inline constexpr std::uint64_t kInfGlassBrokenX =
     inf_rect_mask(3, 4, 0, 1) | inf_rect_mask(3, 4, 6, 7);
-inline constexpr std::uint64_t kInfGlassBrokenY =
-    inf_rect_mask(0, 1, 3, 4) | inf_rect_mask(6, 7, 3, 4);
 inline constexpr std::uint64_t kInfRailW = inf_rect_mask(0, 0, 0, 7);
 inline constexpr std::uint64_t kInfRailE = inf_rect_mask(7, 7, 0, 7);
 inline constexpr std::uint64_t kInfRailS = inf_rect_mask(0, 7, 0, 0);

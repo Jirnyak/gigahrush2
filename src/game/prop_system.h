@@ -38,13 +38,16 @@ struct Interactable {
     InteractId row = kNoInteract; // строка смысла data/interactables.csv (П4б)
 };
 
+inline Renderable prop_renderable(const PropDef& d) {
+    return Renderable{prop_color(d), prop_mesh(d), prop_layer(d)};
+}
+
 using StaticPropTag  = giga::StaticPropTag;
 using DynamicBodyTag = giga::DynamicBodyTag;
 using PropMeshTag    = giga::PropMeshTag;
 
 
 struct PropMesh {
-    std::uint8_t shape     = 0;
     vec3         scale{1.0f, 1.0f, 1.0f}; // authored size (props.csv size_*_m)
     std::uint8_t matId     = 0;
     std::uint8_t flags     = 0;

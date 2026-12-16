@@ -298,15 +298,6 @@ const char* floor_title_for_no(int floorNo) {
     return sp ? floor_title_ru(sp->kind) : "Сектор";
 }
 
-const char* floor_danger_suffix(int floorNo) {
-    const game::FloorSpec* sp = spec_for_floor(floorNo);
-    if (!sp) return "";
-    if (sp->kind == game::FloorKind::Blame) return " (ОПАСНО: обрывы и пустота!)";
-    if (sp->hostility >= 0.65f) return " (ОПАСНО)";
-    if (sp->hostility >= 0.40f) return " (повышенная угроза)";
-    return "";
-}
-
 const char* bind_key_name(const game::KeybindTable& binds, const char* action) {
     const game::KeyBind* kb = binds.find(action);
     const char* name =

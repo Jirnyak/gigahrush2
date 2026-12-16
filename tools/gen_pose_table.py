@@ -5,7 +5,9 @@
 углы. `id` называют глагол (поза глагола — строка с его именем), `actions.csv:pose` и
 `items.csv:carry`. Порядок строк — номер позы.
 
-`segs` — сегменты через `|`, каждый `водитель[:n]=pitch[/yaw[/swing[/look]]]`:
+`segs` — сегменты через `|`, каждый `водитель[:n]=pitch[/yaw[/swing[/look]]]` (задать
+местный поворот) или `водитель[:n]→водитель[:m]` (навести ось сегмента на узел своего
+дерева — Б25, второе слово позы):
   водитель — значение закрытого словаря `data/prop_forms.csv:role` (core, rigid, sense,
   grasp, support, chain); без номера — все сегменты этого водителя;
   `:n` — только у водителя с гнёздами: номер гнезда, считая от гнезда, которое держит
@@ -16,10 +18,15 @@
   swing — рад, размах качания (`motion` = cycle, `cycle_freq` качаний за окно);
   look — доля наклона взгляда, на которую сегмент идёт за ним (1 — целиком).
 Пропущенные хвостовые числа — нули. `motion` — огибающая окна: hold | cycle | strike.
+Наведение: ось сегмента (от сустава к дальнему концу) смотрит на дальний конец целевого
+узла той же формы; `:m` у цели считается от держащего гнезда, как и `:n` у источника
+(`grasp:1→grasp:0` — вторая рука на кисть держащей). Углы наведённого сегмента
+выводит ядро из позы цели; чисел у него нет.
 
 Отказы: дубль или не-идентификатор `id`; сегмент не по грамматике; водитель не из
 словаря; номер у водителя без гнёзд или за числом гнёзд формы; угол вне ±π; `look` вне
-±2; `motion` не из словаря; глагол без своей строки.
+±2; цель наведения — сам сегмент или водитель с гнёздами без номера; `motion` не из
+словаря; глагол без своей строки.
 
     python tools/gen_pose_table.py
 """
@@ -44,6 +51,7 @@ PI = 3.14159265
 NUM = r"-?\d+(?:\.\d+)?"
 SEG_RE = re.compile(r"([a-z]+)(?::(\d+))?=(%s)(?:/(%s))?(?:/(%s))?(?:/(%s))?$"
                     % (NUM, NUM, NUM, NUM))
+AIM_RE = re.compile(r"([a-z]+)(?::(\d+))?→([a-z]+)(?::(\d+))?$")
 
 
 def die(msg):
@@ -69,30 +77,46 @@ def socket_drivers():
     return drivers, max((len(v) for v in per_form.values()), default=0)
 
 
+def check_driver(where, drv, num, drivers, most):
+    if drv not in ROLES:
+        die("%s: driver %r — one of %s (data/prop_forms.csv:role)"
+            % (where, drv, "|".join(ROLES)))
+    if num is not None:
+        if drv not in drivers:
+            die("%s: %s has no sockets in data/prop_forms.csv — drop :%s" % (where, drv, num))
+        if int(num) >= most:
+            die("%s: %s:%s — forms have at most %d sockets" % (where, drv, num, most))
+
+
 def parse_segs(where, text, drivers, most):
     segs = []
     if not text:
         return segs
     for part in text.split("|"):
+        a = AIM_RE.match(part.strip())
+        if a:
+            drv, num, tdrv, tnum = a.groups()
+            check_driver(where, drv, num, drivers, most)
+            check_driver(where, tdrv, tnum, drivers, most)
+            if tdrv in drivers and tnum is None:
+                die("%s: %s — target %s has sockets, name one: %s:n" % (where, part, tdrv, tdrv))
+            if (drv, num) == (tdrv, tnum):
+                die("%s: %s aims at itself" % (where, part))
+            segs.append((drv, num, ["0", "0", "0", "0"], (tdrv, tnum)))
+            continue
         m = SEG_RE.match(part.strip())
         if not m:
-            die("%s: segment %r — want driver[:n]=pitch[/yaw[/swing[/look]]]" % (where, part))
+            die("%s: segment %r — want driver[:n]=pitch[/yaw[/swing[/look]]] "
+                "or driver[:n]→driver[:m]" % (where, part))
         drv, num, *vals = m.groups()
-        if drv not in ROLES:
-            die("%s: driver %r — one of %s (data/prop_forms.csv:role)"
-                % (where, drv, "|".join(ROLES)))
-        if num is not None:
-            if drv not in drivers:
-                die("%s: %s has no sockets in data/prop_forms.csv — drop :%s" % (where, drv, num))
-            if int(num) >= most:
-                die("%s: %s:%s — forms have at most %d sockets" % (where, drv, num, most))
+        check_driver(where, drv, num, drivers, most)
         vals = [v if v is not None else "0" for v in vals]
         for name, v in zip(("pitch", "yaw", "swing"), vals[:3]):
             if abs(float(v)) > PI:
                 die("%s: %s %s %s is beyond ±π rad" % (where, part, name, v))
         if abs(float(vals[3])) > 2.0:
             die("%s: %s look %s is beyond ±2" % (where, part, vals[3]))
-        segs.append((drv, num, vals))
+        segs.append((drv, num, vals, None))
     return segs
 
 
@@ -138,6 +162,10 @@ def lit(text):
     return repr(float(text)) + "f"
 
 
+def sock_lit(num):
+    return ("%su" % num) if num is not None else "kPoseEverySocket"
+
+
 def main():
     rows = load_rows()
     poses = {r["id"] for r in rows}
@@ -176,6 +204,8 @@ def main():
     L.append("    float yaw = 0.0f;   // рад к оси тела, у боковых сегментов зеркально")
     L.append("    float swing = 0.0f; // рад, размах качания (Cycle)")
     L.append("    float look = 0.0f;  // доля наклона взгляда, на которую сегмент идёт за ним")
+    L.append("    FormRole aim = FormRole::Count; // наведение: водитель цели, Count — углы строки")
+    L.append("    std::uint8_t aimSocket = kPoseEverySocket; // гнездо цели от держащего вещь")
     L.append("};")
     L.append("")
     L.append("struct PoseDef {")
@@ -195,10 +225,12 @@ def main():
     L.append("inline constexpr PoseDef kPoseTable[kPoseCount] = {")
     for r in rows:
         cells = []
-        for drv, num, vals in r["segs"]:
-            cells.append("{FormRole::%s, %s, %s, %s, %s, %s}"
-                         % (camel(drv), ("%su" % num) if num is not None else "kPoseEverySocket",
-                            lit(vals[0]), lit(vals[1]), lit(vals[2]), lit(vals[3])))
+        for drv, num, vals, aim in r["segs"]:
+            cells.append("{FormRole::%s, %s, %s, %s, %s, %s, FormRole::%s, %s}"
+                         % (camel(drv), sock_lit(num),
+                            lit(vals[0]), lit(vals[1]), lit(vals[2]), lit(vals[3]),
+                            camel(aim[0]) if aim else "Count",
+                            sock_lit(aim[1] if aim else None)))
         tail = ("  // " + r["id"] + (": " + r["note"] if r["note"] else ""))
         L.append("    {{%s}, %d, %sf, PoseMotion::%s},%s"
                  % (", ".join(cells), len(r["segs"]), r["cycle_freq"], MOTIONS[r["motion"]], tail))

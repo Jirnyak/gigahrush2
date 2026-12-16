@@ -210,7 +210,7 @@ void step_focus_pick(ConsoleShellState& st, ConsoleShellCtx& ctx) {
         vec3 eyeF = trF.pos;
         float reachF = game::body_reach(0);
         const auto* nrF = ctx.reg.try_get<game::NpcRef>(ctx.player);
-        const auto* aabbF = ctx.reg.try_get<AABB>(ctx.player);
+        const auto* aabbF = ctx.reg.try_get<const AABB>(ctx.player);
         if (aabbF != nullptr) {
             eyeF = game::body_eye(trF.pos, aabbF->half, gf);
         }

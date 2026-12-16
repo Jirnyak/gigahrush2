@@ -204,7 +204,7 @@ PoseDriveTick pose_drive_step(Registry& reg, const NpcPool& pool, const LevelSta
         PoseInput in;
         pose_input(reg, pool, gf, e, form, view.get<const AABB>(e).half, tick, in);
         JointAngles target;
-        form_pose_targets(form, in.gait, in.act, target);
+        form_pose_targets(form, in.scale, in.gait, in.act, target);
         PoseDrive& d = reg.get_or_emplace<PoseDrive>(e);
         if (d.count != def.count) {
             d.at = target;

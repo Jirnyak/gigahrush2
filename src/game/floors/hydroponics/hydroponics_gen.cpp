@@ -168,15 +168,6 @@ inline bool hp_in_any_sump(int x, int y) {
     return false;
 }
 
-inline bool hp_in_any_lift_shaft(int x, int y) {
-    for (const HpHubInfo& h : kHpHubs) {
-        if (x >= h.cx - kFastShaftR && x <= h.cx + kFastShaftR &&
-            y >= h.cy - kFastShaftR && y <= h.cy + kFastShaftR)
-            return true;
-    }
-    return false;
-}
-
 inline bool hp_in_any_stair_well(int x, int y) {
     for (const HpStairTower& st : kHpStairs) {
         if (x >= st.x0 && x <= st.x0 + 7 && y >= st.y0 && y <= st.y0 + 3)
@@ -291,8 +282,7 @@ void hp_stamp_domes_and_ceilings(MacroGrid& g, SubField<CellType>& sm) {
                     (x >= 11 && x <= 74 && y >= 38 && y <= 46)) {
                     roofZ = 17;
                 }
-                if (!stairZone &&
-                    (x >= 74 && x <= 86 && (y >= 28 || y <= 46))) {
+                if (!stairZone && x >= 74 && x <= 86) {
                     roofZ = 17;
                 }
                 put_bits(g, sm, x, y, roofZ, 0, kHpAllBits,

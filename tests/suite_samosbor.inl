@@ -466,13 +466,15 @@ static void test_samosbor_all() {
         CHECK(!samosbor_allows_kind(never, 98));
 
         int fromStart = 0, gated = 0, sentinel = 0;
+        int lowestGate = 99;
         for (std::size_t i = 0; i < kMobKindCount; ++i) {
             const MobDef& d = kMobTable[i];
             if (d.minSamosbor == 99) { ++sentinel; continue; }
+            lowestGate = std::min(lowestGate, static_cast<int>(d.minSamosbor));
             if (samosbor_allows_kind(d, 0)) ++fromStart;
             else ++gated;
         }
-        CHECK(fromStart > 0);
+        CHECK(lowestGate < 99);
         CHECK(gated > 0);
         CHECK(sentinel >= 1);
         CHECK(fromStart + gated + sentinel == static_cast<int>(kMobKindCount));

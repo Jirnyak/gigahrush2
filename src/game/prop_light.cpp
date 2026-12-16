@@ -149,15 +149,17 @@ std::uint32_t collect_static_prop_mesh_instances(const Registry& reg, LayerId la
         if (tr.layer != layer) continue;
         const auto& mesh = view.get<const PropMesh>(e);
         PropMeshInstance inst{};
-        inst.shape     = mesh.shape;
         inst.origin    = tr.pos;
         inst.rot       = tr.q;
         inst.scale     = mesh.scale;
         inst.matId     = mesh.matId;
         inst.flags     = mesh.flags;
         if (const auto* pl = reg.try_get<const PropLight>(e)) inst.lightSlot = pl->slot;
-        if (const auto* r = reg.try_get<const Renderable>(e))
+        if (const auto* r = reg.try_get<const Renderable>(e)) {
             inst.color = r->color;
+            inst.mesh = r->mesh;
+            inst.layer = r->layer;
+        }
         out.push_back(inst);
         ++n;
     }

@@ -79,6 +79,16 @@ LOOK_KINDS = ("outfit", "hair")  # строки, которые становят
 REF_HEIGHT_M = 1.8  # рост эталонного тела авторов (bodies.md)
 REF_WIDTH_M = 0.8   # ширина коллайдера = 2 * kBodyHalfWidth (embody.h)
 
+# Кисть у гнезда (CANON S32.3 «точка руки одна», S28.5 «меш вписан в бокс»): у части с
+# гнездом центр вершин её последнего поперечника (от дальнего конца на два наименьших
+# полугабарита к суставу) обязан лежать в боксе строки плана — туда ставит вещь
+# form_socket_frame. Ведомость ниже — части, которые сегодня мимо; она только тает:
+# новая часть мимо гнезда и строка без нарушения — отказ генерации.
+HAND_OFF_LEDGER = {
+    "resident_m/arm_l", "resident_m/arm_r",   # CC0 f639a0f4: кисть согнута вперёд,
+    "resident_f/arm_l", "resident_f/arm_r",   # выпрямить — marko-wave-2026-12-15.md §5
+}
+
 # Процедурные формы рендера — первые номера каталога, в порядке PropShape
 # (src/render/prop_mesh.h); строки props.csv и модули хранят эти числа.
 PROCEDURAL = ["Box", "CylinderX", "CylinderY", "CylinderZ", "Sphere"]
@@ -305,6 +315,48 @@ def to_unit(mesh, r):
     return verts, idx
 
 
+def hand_off(mesh, r):
+    """Вылет центра кисти части с гнездом за бокс строки плана, метры по осям кадра
+    тела (перёд, лево, верх); None — кисть в боксе."""
+    pos = mesh[0]
+    c, h = seg_box(r)
+    j = seg_joint(r)
+    ax = tuple(2.0 * (c[k] - j[k]) for k in range(3))
+    reach = math.sqrt(sum(a * a for a in ax))
+    if reach <= 1e-6:
+        return None
+    u = tuple(a / reach for a in ax)
+    band = 2.0 * min(h)
+    B = [(p[2] + j[0], p[0] + j[1], p[1] + j[2]) for p in pos]
+    hand = [b for b in B if sum((b[k] - j[k]) * u[k] for k in range(3)) >= reach - band]
+    if not hand:
+        return tuple(reach for _ in range(3))
+    cen = tuple(sum(b[k] for b in hand) / len(hand) for k in range(3))
+    off = tuple(cen[k] - c[k] for k in range(3))
+    out = tuple(math.copysign(max(0.0, abs(off[k]) - h[k]), off[k]) for k in range(3))
+    return out if any(abs(x) > 1e-6 for x in out) else None
+
+
+def judge_hands(found, socketed):
+    """found — {«силуэт/часть»: вылет}; ведомость HAND_OFF_LEDGER только тает."""
+    names = ("вперёд", "влево", "вверх")
+    for key in sorted(found):
+        if key not in HAND_OFF_LEDGER:
+            off = found[key]
+            die("%s: кисть мимо гнезда — центр кисти за боксом строки плана на %s м. "
+                "Рука висит прямо от сустава, кисть на оси у дальнего торца бокса "
+                "(bodies.md «Формат для авторов», CANON S32.3)"
+                % (key, ", ".join("%s %+.3f" % (n, x) for n, x in zip(names, off) if x)))
+    stale = sorted(HAND_OFF_LEDGER - set(found))
+    if stale:
+        die("HAND_OFF_LEDGER: кисть уже у гнезда — вычеркни %s" % ", ".join(stale))
+    sys.stderr.write("gen_mesh_pack: кисть у гнезда — частей с гнездом %d, мимо %d "
+                     "(ведомость %d)%s\n"
+                     % (socketed, len(found), len(HAND_OFF_LEDGER),
+                        "".join("; %s вперёд %+.3f м" % (k, found[k][0])
+                                for k in sorted(found))))
+
+
 def read_look_rows():
     with open(LOOKS_CSV, encoding="utf-8", newline="") as fh:
         return list(csv.DictReader(fh))
@@ -461,13 +513,26 @@ def main():
     meshes = []      # (имя, вершины, индексы)
     sil_rows = []    # (силуэт, форма, первый меш, сегментов)
     variants = []    # (силуэт, сегмент-индекс, раскладка, меш)
+    hands_off = {}
+    socketed = 0
+
+    def part_mesh(path, seg, r, key):
+        nonlocal socketed
+        mesh = node_mesh(path, seg)
+        if r["socket"].strip():
+            socketed += 1
+            off = hand_off(mesh, r)
+            if off is not None:
+                hands_off[key] = off
+        return to_unit(mesh, r)
+
     for sil, form, sex, _ in sil_defs:
         d = os.path.join(MODELS, sil)
         rows = forms[form]
         first = len(PROCEDURAL) + len(meshes)
         for r in rows:
             seg = r["seg"].strip()
-            v, i = to_unit(node_mesh(os.path.join(d, seg + ".glb"), seg), r)
+            v, i = part_mesh(os.path.join(d, seg + ".glb"), seg, r, "%s/%s" % (sil, seg))
             meshes.append(("%s.%s" % (sil, seg), v, i))
         segs = [r["seg"].strip() for r in rows]
         # Сегмент, носящий слой причёски: его раскладка (looks.csv) названа
@@ -488,9 +553,11 @@ def main():
                 die("%s: вариант должен нести ровно один узел-сегмент, их %d"
                     % (rel(path), len(names)))
             si = segs.index(names[0])
-            v, i = to_unit(node_mesh(path, names[0]), rows[si])
+            v, i = part_mesh(path, names[0], rows[si], "%s/%s" % (sil, lay))
             variants.append((sil, si, lay, len(PROCEDURAL) + len(meshes)))
             meshes.append(("%s.%s" % (sil, lay), v, i))
+
+    judge_hands(hands_off, socketed)
 
     props = []   # (id, меш, центр, полугабарит, точки) — кадр вещи, метры
     for pid, v, i, c, h, points in read_prop_models():
