@@ -17,6 +17,12 @@ layout(push_constant) uniform PostPush {
 
 const vec3 kCrtPhosphor = vec3(0.349, 0.949, 0.400);
 const vec3 kRec709 = vec3(0.2126, 0.7152, 0.0722);
+const mat3 kLmsFromRgb = mat3(17.8824, 3.4557, 0.02996,
+                              43.5151, 27.1554, 0.18431,
+                              4.11935, 0.96714, 1.06867);
+const mat3 kRgbFromLms = mat3(0.08110903, -0.01030395, -0.00049679,
+                              -0.12864111, 0.05339503, -0.00560243,
+                              -0.19622756, -0.00860404, 0.94272768);
 
 float sanitize_param(float v, float lo, float hi) {
     return (isnan(v) || isinf(v)) ? 0.0 : clamp(v, lo, hi);
@@ -66,6 +72,25 @@ vec3 filmic_grade(vec3 disp, float psiSevere) {
 
 vec3 soft_shoulder(vec3 c) {
     return c / (1.0 + max(c - vec3(0.94), vec3(0.0)) * 0.85);
+}
+
+vec3 colorblind_correct(vec3 lin, uint mode) {
+    if (mode == 1u) {
+        float m = dot(lin, kRec709);
+        return max(m + (lin - vec3(m)) * 1.3, vec3(0.0));
+    }
+    vec3 lms = kLmsFromRgb * lin;
+    vec3 res = lms;
+    float err = 0.0;
+    if (mode == 2u) {
+        res.g = 0.494207 * lms.r + 1.24827 * lms.b;
+        err = 0.5 * (lms.g - res.g);
+    } else {
+        res.b = -0.395913 * lms.r + 0.801109 * lms.g;
+        err = 0.5 * (lms.b - res.b);
+    }
+    res.r = max(lms.r + err, 0.0);
+    return kRgbFromLms * res;
 }
 
 void main() {
@@ -124,6 +149,13 @@ void main() {
         }
     }
     color = sanitize_color(color);
+
+    uint cbMode = uint(sanitize_param(pc.style1.z, 0.0, 3.0) + 0.5);
+    if (cbMode > 3u) cbMode = 3u;
+    if (cbMode > 0u) {
+        vec3 cbLin = max(color, vec3(0.0)) * max(color, vec3(0.0));
+        color = sqrt(max(colorblind_correct(cbLin, cbMode), vec3(0.0)));
+    }
 
     vec3 col = filmic_grade(color, psiSevere);
     float gammaLift = sanitize_param(pc.style0.y, 0.70, 1.45);
