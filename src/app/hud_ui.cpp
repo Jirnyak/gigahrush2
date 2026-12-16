@@ -105,6 +105,7 @@ float hud_psi01(const HudContext& c) {
 }
 
 bool psi_fake_hp_active(const HudContext& c) {
+    if (c.safeNoFlicker) return false;
     const float p = hud_psi01(c);
     if (p >= 0.25f) return false;
     // Краткое фальшивое замирание ОЗ (Eternal Darkness): ~2.4 с каждые ~14 с
@@ -113,6 +114,7 @@ bool psi_fake_hp_active(const HudContext& c) {
 }
 
 bool psi_ammo_glitch_active(const HudContext& c) {
+    if (c.safeNoFlicker) return false;
     const float p = hud_psi01(c);
     if (p >= 0.25f) return false;
     const std::uint64_t phase = (c.tick / 16ull) % 29ull;
@@ -125,6 +127,32 @@ float wrap_angle_pi(float a) {
     a = std::fmod(a + kPi, kTwoPi);
     if (a < 0.0f) a += kTwoPi;
     return a - kPi;
+}
+
+bool reload_progress(const HudContext& c, float& frac, float& remS) {
+    const game::NpcRef* nr = live_ref(c);
+    if (!nr || !c.reg) return false;
+    const game::Inventory& inv = c.pool->inventory(nr->id);
+    const auto* eq = c.reg->try_get<game::Equipped>(c.player);
+    const auto* act = c.reg->try_get<game::Acting>(c.player);
+    if (!eq || !act) return false;
+    for (int h = 0; h < 2; ++h) {
+        const game::ItemId hi = game::equipped_hand(inv, *eq, h == 1);
+        const game::RangedDef* rd = game::ranged_for_item(hi);
+        if (!rd || game::ranged_is_thrown(hi)) continue;
+        const game::ActSlot hs = h == 1 ? game::ActSlot::HandR : game::ActSlot::HandL;
+        if (game::acting_what(*act, hs, c.tick) != game::kActReload) continue;
+        const game::ActWindow& rw = game::act_slot(*act, hs);
+        const std::uint64_t el = game::act_elapsed(rw, c.tick);
+        const std::uint64_t rem = el < rw.durTicks ? rw.durTicks - el : 0u;
+        frac = rw.durTicks > 0
+                   ? std::clamp(static_cast<float>(el) / static_cast<float>(rw.durTicks),
+                                0.0f, 1.0f)
+                   : 0.0f;
+        remS = static_cast<float>(rem) * static_cast<float>(giga::kSimStepMs) * 0.001f;
+        return true;
+    }
+    return false;
 }
 
 void step_and_draw_hp_flash(const HudContext& c) {
@@ -142,8 +170,8 @@ void step_and_draw_hp_flash(const HudContext& c) {
     } else if (hp != g_hpFlash.prevHp) {
         const int diff = static_cast<int>(hp) - static_cast<int>(g_hpFlash.prevHp);
         if (diff < 0) {
-            g_hpFlash.timer = 0.45f;
-            g_hpFlash.maxDur = 0.45f;
+            g_hpFlash.timer = 0.70f;
+            g_hpFlash.maxDur = 0.70f;
             g_hpFlash.delta = diff;
             g_hpFlash.isHeal = false;
         } else if (diff > 0 && g_hpFlash.prevHp > 0) {
@@ -243,6 +271,21 @@ void draw_crosshair(const HudContext& c) {
     dl->AddLine({center.x, center.y + kGap}, {center.x, center.y + kGap + kLen}, col, 1.25f);
 
     float tagY = center.y + 16.0f;
+    float reloadFrac = 0.0f, reloadRemS = 0.0f;
+    if (reload_progress(c, reloadFrac, reloadRemS)) {
+        constexpr float kReloadRadius = 26.0f;
+        constexpr float kHalfPi = 1.57079637050724029541f;
+        dl->PathClear();
+        dl->PathArcTo(center, kReloadRadius, -kHalfPi,
+                      -kHalfPi + 6.28318530717958647692f * reloadFrac, 24);
+        dl->PathStroke(crt::kAmberU32, 0, 2.5f);
+        char rTxt[32];
+        std::snprintf(rTxt, sizeof rTxt, "[ЗАРЯЖАНИЕ %.1fс]",
+                      static_cast<double>(reloadRemS));
+        const ImVec2 rsz = ImGui::CalcTextSize(rTxt);
+        dl->AddText(ImVec2(center.x - rsz.x * 0.5f, tagY), crt::kAmberU32, rTxt);
+        tagY += rsz.y + 2.0f;
+    }
     if (anyEmptyMag) {
         const char* tag = "[МАГАЗИН ПУСТ]";
         const ImVec2 sz = ImGui::CalcTextSize(tag);
