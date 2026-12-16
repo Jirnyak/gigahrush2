@@ -1110,7 +1110,18 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                     ++si;
                 }
             }
-            if (si < n && declared[kVerbSleep] > 0 && (ch & 7u) == 2u) {
+            if (si < n && (declared[kVerbEat] > 0 || declared[kVerbSleep] > 0) &&
+                (ch & 3u) == 2u) {
+                const StandSpot& s = spots[si];
+                if (place_prop_standing(reg, world, layer, s.cx, s.cy, s.cz,
+                                        s.floorFace, s.backFace,
+                                        PropId::MetalChair) != entt::null) {
+                    ++count;
+                    ++furnished;
+                    ++si;
+                }
+            }
+            if (si < n && declared[kVerbSleep] > 0 && (ch & 7u) != 0u) {
                 const StandSpot& s = spots[si];
                 if (place_prop_standing(reg, world, layer, s.cx, s.cy, s.cz,
                                         s.floorFace, s.backFace,
