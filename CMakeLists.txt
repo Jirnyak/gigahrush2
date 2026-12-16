@@ -719,14 +719,15 @@ if(GIGA_BUILD_TESTS)
         PASS_REGULAR_EXPRESSION "16310/16310 checks passed"
     )
     # Пин запекается при конфигурации: после его правки — cmake -S . -B build, иначе ctest судит старым.
-    add_executable(game_test tests/game_test.cpp)
+    add_executable(game_test tests/game_test.cpp
+        src/app/bloknet_proc.cpp src/app/bloknet_grammar_table.cpp)
     target_link_libraries(game_test PRIVATE giga_game)
     # Пропуск через стену модулей этажей: тесты модулей зовут их функции.
     target_compile_definitions(game_test PRIVATE GIGA_FLOOR_SEAM)
     giga_target_flags(game_test OFF)
     add_test(NAME game_test COMMAND game_test)
     set_tests_properties(game_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "game_test: 84167 checks, 0 failures")
+        PASS_REGULAR_EXPRESSION "game_test: 84188 checks, 0 failures")
 
 
 
@@ -875,7 +876,7 @@ if(GIGA_BUILD_TESTS)
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_csv_columns.cmake)
     set_tests_properties(csv_columns PROPERTIES
         PASS_REGULAR_EXPRESSION
-        "GIGA_CSV_COLUMNS=PASS covered=30/42 columns=284 live=229 gen=45 writeonly=2 dead=8")
+        "GIGA_CSV_COLUMNS=PASS covered=31/46 columns=294 live=237 gen=47 writeonly=2 dead=8")
 
     # ПОЛНОТА КОНТУРА СТРОКИ МИРА. Разделение труда: ЗАКОН формы типа судит
     # компилятор (`GIGA_ROW@src/core/row_law.h` — vector/string/map/unique_ptr/

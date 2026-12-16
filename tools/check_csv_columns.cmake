@@ -173,6 +173,7 @@ set(GIGA_CSV_COVERED
     "anomalies.csv"
     "networks.csv"
     "poses.csv"
+    "bloknet_grammar.csv"
 )
 set(GIGA_CSV_UNCOVERED
     "craft_recipes.csv"
@@ -532,6 +533,15 @@ set(GIGA_CSV_COLUMNS
     "networks.csv:max_hops:LIVE:.maxHops"
     "networks.csv:name_ru:LIVE:kNetworkNamesRu"
     "networks.csv:note:GEN:вывод параметров домена — комментарий строки в заголовке"
+    "bloknet_grammar.csv:id:GEN:ключ строки грамматики Хрущнета — уникальность и порядок в gen_bloknet_grammar.py"
+    "bloknet_grammar.csv:slot:LIVE:.slot"
+    "bloknet_grammar.csv:topic:LIVE:.topic"
+    "bloknet_grammar.csv:archetype:LIVE:.archetype"
+    "bloknet_grammar.csv:board:LIVE:.board"
+    "bloknet_grammar.csv:floor_filter:LIVE:.floorFilter"
+    "bloknet_grammar.csv:weight:LIVE:.weight"
+    "bloknet_grammar.csv:text_ru:LIVE:.textRu"
+    "bloknet_grammar.csv:note:GEN:довод строки грамматики — комментарий в таблице"
 )
 
 # Разбиение строк, переживающее `;` И `[ ]`. Перенесено из check_source_rules.cmake,

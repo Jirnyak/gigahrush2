@@ -156,10 +156,45 @@ struct BloknetViewCache {
 struct LiveSnapCache {
     bool initialized = false;
     std::uint64_t generation = 0;
+    std::uint64_t procDirtyKey = 0;
     BloknetLiveSnap prev{};
     std::vector<BloknetPost> posts;
     std::string summaryText;
 };
+
+BloknetBoard map_proc_board(BloknetProcBoard b) noexcept {
+    switch (b) {
+    case BloknetProcBoard::Bred:       return BloknetBoard::Bred;
+    case BloknetProcBoard::Samosbor:   return BloknetBoard::Samosbor;
+    case BloknetProcBoard::Liquidator: return BloknetBoard::Liquidator;
+    case BloknetProcBoard::Trade:      return BloknetBoard::Trade;
+    case BloknetProcBoard::Zhek:       return BloknetBoard::Zhek;
+    case BloknetProcBoard::Any:
+    case BloknetProcBoard::Count:      break;
+    }
+    return BloknetBoard::Bred;
+}
+
+BloknetProcInput make_proc_input(const BloknetLiveSnap& snap) {
+    BloknetProcInput in{};
+    in.runSeed = snap.runSeed;
+    in.currentFloor = snap.floor;
+    in.simTick = snap.simTick;
+    in.samosborWarning = snap.samosborWarning;
+    in.samosborActive = snap.samosborActive;
+    in.samosborAftermath = snap.samosborAftermath;
+    in.samosborCount = snap.samosborCount;
+    in.powerOutages = snap.powerOutages;
+    in.waterBreaches = snap.waterBreaches;
+    in.psi01 = snap.psi01;
+    const std::size_t nEv =
+        std::min(snap.procEventCount, BloknetProcInput::kMaxEvents);
+    in.eventCount = nEv;
+    for (std::size_t i = 0u; i < nEv; ++i) {
+        in.events[i] = snap.procEvents[i];
+    }
+    return in;
+}
 
 const char* board_code(BloknetBoard b) {
     switch (b) {
@@ -959,8 +994,10 @@ void build_live_posts(const BloknetLiveSnap& snap, const FeedArchiveCache& cache
     }
 }
 
-bool live_cache_matches(const LiveSnapCache& cache, const BloknetLiveSnap& snap) {
+bool live_cache_matches(const LiveSnapCache& cache, const BloknetLiveSnap& snap,
+                        std::uint64_t procKey) {
     if (!cache.initialized) return false;
+    if (cache.procDirtyKey != procKey) return false;
     const BloknetLiveSnap& p = cache.prev;
     if (p.floor != snap.floor ||
         p.samosborWarning != snap.samosborWarning ||
@@ -984,8 +1021,15 @@ bool live_cache_matches(const LiveSnapCache& cache, const BloknetLiveSnap& snap)
 
 bool update_live_cache(LiveSnapCache& cache, const BloknetLiveSnap& snap,
                        const FeedArchiveCache& feedCache) {
-    if (live_cache_matches(cache, snap)) return false;
+    const std::uint64_t procKey = bloknet_proc_dirty_key_raw(
+        snap.runSeed, snap.floor, snap.simTick, snap.samosborWarning,
+        snap.samosborActive, snap.samosborAftermath, snap.samosborCount,
+        snap.powerOutages, snap.waterBreaches, snap.psi01,
+        snap.procEvents.data(), snap.procEventCount);
+    if (live_cache_matches(cache, snap, procKey)) return false;
+    const BloknetProcInput procInput = make_proc_input(snap);
     cache.initialized = true;
+    cache.procDirtyKey = procKey;
     cache.prev.floor = snap.floor;
     cache.prev.samosborWarning = snap.samosborWarning;
     cache.prev.samosborActive = snap.samosborActive;
@@ -1003,6 +1047,22 @@ bool update_live_cache(LiveSnapCache& cache, const BloknetLiveSnap& snap,
         cache.prev.chronicleLines[i] = snap.chronicleLines[i];
     }
     build_live_posts(snap, feedCache, cache.posts);
+    std::vector<BloknetProcPost> procPosts;
+    bloknet_proc_generate(procInput, procPosts);
+    for (BloknetProcPost& pp : procPosts) {
+        if (contains_post_id(cache.posts, pp.id)) continue;
+        BloknetPost post{};
+        post.id = pp.id;
+        post.parentId = pp.parentId;
+        post.board = map_proc_board(pp.board);
+        post.floorTag = std::move(pp.floorTag);
+        post.authorTag = std::move(pp.authorTag);
+        post.title = std::move(pp.title);
+        post.body = std::move(pp.body);
+        post.pinned = pp.pinned;
+        post.liveSynth = true;
+        cache.posts.push_back(std::move(post));
+    }
     ++cache.generation;
     cache.summaryText.clear();
     const std::size_t nSum =
@@ -1252,10 +1312,11 @@ void draw_sector_summary(const std::string& text, bool safeNoFlicker) {
     const double elapsed = safeNoFlicker
                                ? fullTime
                                : (ImGui::GetTime() - s_revealStart);
-    const std::size_t shown =
+    const std::size_t rawShown =
         (elapsed >= fullTime)
             ? text.size()
             : static_cast<std::size_t>(elapsed * kTeletypeCharsPerSec);
+    const std::size_t shown = bloknet_proc_truncate_utf8(text, rawShown).size();
     if (shown == 0u) return;
 
     const float lineH = ImGui::GetTextLineHeightWithSpacing();
@@ -1734,6 +1795,10 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                     tagCol = crt::kDanger;
                 } else if (op->liveSynth && op->pinned) {
                     tagText = "[СВОДКА]";
+                    tagCol = crt::kAmber;
+                } else if (op->liveSynth && op->id >= kBloknetProcIdBase &&
+                           op->id <= kBloknetProcIdMax) {
+                    tagText = "[ЭФИР]";
                     tagCol = crt::kAmber;
                 } else if (op->pinned) {
                     tagText = "[ЗАКРЕП]";
