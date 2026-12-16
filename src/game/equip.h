@@ -44,6 +44,8 @@ static_assert(equip_slot_valid(kTorsoSlot), "у формы людей есть �
 inline constexpr EquipSlot kSenseSlot = role_slot(FormRole::Sense);
 static_assert(equip_slot_valid(kSenseSlot), "у формы людей есть сегмент role=sense");
 
+inline constexpr bool hand_accepts(EquipSlot s) { return slot_role(s) == FormRole::Grasp; }
+
 inline std::uint8_t equip_cell(const Equipped& eq, EquipSlot s) {
     return equip_slot_valid(s) ? eq.at[slot_row(s)] : kEquipNone;
 }

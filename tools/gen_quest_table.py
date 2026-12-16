@@ -147,7 +147,7 @@ def main():
             "    std::uint16_t stockItemRow;\n"
             "    std::uint16_t stockAmount;\n"
             "};\n"
-            "static_assert(sizeof(QuestDef) == 10);\n"
+            "static_assert(sizeof(QuestDef) == 12);\n"
             "\n"
             "inline constexpr std::array<QuestDef, kQuestCount> kQuestTable = {{\n"
             % (NO_QUEST, len(rows)))

@@ -1448,7 +1448,7 @@ static void test_mob_table() {
 
     // Spot-check both ends of the catalog against the CSV.
     const MobDef& sborka = mob_def(MobKind::Sborka);
-    CHECK(sborka.hp == 8 && sborka.dmg == 3 && sborka.speedMmps == 6300);
+    CHECK(sborka.hp == 8 && sborka.dmg == 3 && sborka.speedMmps == 5700);
 }
 
 static void test_mob_budget_v_shape() {

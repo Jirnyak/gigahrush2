@@ -504,7 +504,7 @@ static void test_faction2_all() {
             const Entity body = embody(reg, pool, nid, dropLayer);
             reg.get<Transform>(body).pos = vec3{20.0f, 20.0f, 10.0f};
             Inventory& inv = pool.inventory(nid);
-            Equipped& eq = reg.get<Equipped>(body);
+            Equipped& eq = reg.get_or_emplace<Equipped>(body);
             inv.slots[0] = ItemSlot{vest, 1u, kChargeNew};
             CHECK(equip_item(inv, eq, 0));
             reg.emplace<Dead>(body, Dead{kWorldActor, 0});

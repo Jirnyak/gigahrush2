@@ -27,7 +27,7 @@ struct QuestDef {
     std::uint16_t stockItemRow;
     std::uint16_t stockAmount;
 };
-static_assert(sizeof(QuestDef) == 10);
+static_assert(sizeof(QuestDef) == 12);
 
 inline constexpr std::array<QuestDef, kQuestCount> kQuestTable = {{
     QuestDef{2, QuestSource::Need, 45u, 35u, 0u, 0u},  // fetch_need: принеси то чего заказчику остро не хватает; цель и сколько называет его нужда; награда 45 XP и 35 ₽ сверху
