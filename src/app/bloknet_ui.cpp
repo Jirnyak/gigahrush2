@@ -180,7 +180,7 @@ const char* board_name(BloknetBoard b) {
     case BloknetBoard::Samosbor:   return "САМОСБОР";
     case BloknetBoard::Liquidator: return "ЛИКВИДАТОРЫ";
     case BloknetBoard::Trade:      return "БАРАХОЛКА";
-    case BloknetBoard::Zhek:       return "ЖЭК";
+    case BloknetBoard::Zhek:       return "ХОЗЧАСТЬ";
     case BloknetBoard::All:
     case BloknetBoard::Count:      break;
     }
@@ -837,10 +837,10 @@ void build_live_posts(const BloknetLiveSnap& snap, const FeedArchiveCache& cache
         ghost1.board = BloknetBoard::Samosbor;
         ghost1.floorTag = flTagBuf;
         ghost1.authorTag = "Анон [Терминал]";
-        ghost1.title = "Не открывай гермодверь — это я пишу";
-        ghost1.body = std::string("Если ты читаешь это на ") + flTagBuf +
-                      " — не верь счётчику. Я уже проверял коридор за лифтом пять минут назад.\n"
-                      "Там никого нет, но шаги всё ещё идут прямо за спиной. Не оборачивайся.";
+        ghost1.title = "Не открывай гермодверь, это я пишу";
+        ghost1.body = std::string("Если читаешь это на ") + flTagBuf +
+                      ", не верь счётчику. Я проверял коридор за лифтом пять минут назад.\n"
+                      "Там пусто, но шаги всё ещё идут прямо за спиной. Не оборачивайся.";
         ghost1.pinned = true;
         ghost1.liveSynth = true;
         ghost1.userAuthored = true;
@@ -853,10 +853,10 @@ void build_live_posts(const BloknetLiveSnap& snap, const FeedArchiveCache& cache
         ghost2.board = BloknetBoard::Bred;
         ghost2.floorTag = flTagBuf;
         ghost2.authorTag = "Анон [Терминал]";
-        ghost2.title = "Почему я не помню, как это отправил?";
+        ghost2.title = "Не помню, как отправил это";
         ghost2.body = std::string("Узел ") + flTagBuf +
-                      " показывает мой же номер терминала. Я не подходил к клавиатуре.\n"
-                      "Кто-то печатает от моего имени быстрее, чем я успеваю читать.";
+                      " светит мой же номер, хотя я к терминалу не подходил.\n"
+                      "Кто-то набивает с моей клавиатуры быстрее, чем я читаю.";
         ghost2.pinned = false;
         ghost2.liveSynth = true;
         ghost2.userAuthored = true;
@@ -868,7 +868,7 @@ void build_live_posts(const BloknetLiveSnap& snap, const FeedArchiveCache& cache
         ghost3.board = BloknetBoard::Samosbor;
         ghost3.floorTag = flTagBuf;
         ghost3.authorTag = "Анон [Терминал]";
-        ghost3.body = ">>99001\nЯ же сказал — не смотри в табло. Счётчик врёт, створка уже приоткрыта.";
+        ghost3.body = ">>99001\nЯ же писал: не смотри на табло. Счётчик врёт, створка уже приоткрыта.";
         ghost3.pinned = false;
         ghost3.liveSynth = true;
         ghost3.userAuthored = true;
@@ -1017,7 +1017,7 @@ bool update_live_cache(LiveSnapCache& cache, const BloknetLiveSnap& snap,
     }
     if (snap.samosborCount > 0u) {
         if (!firstSum) cache.summaryText += "  ///  ";
-        cache.summaryText += "Самосборов пережито с начала смены: ";
+        cache.summaryText += "Пережили самосборов за смену: ";
         append_u32_text(cache.summaryText, snap.samosborCount);
     }
     return true;
@@ -1031,7 +1031,7 @@ void seed_minimal_isolated_fallback(BloknetUiState& state) {
     p.floorTag = "УЗЕЛ";
     p.authorTag = "Дежурный узла";
     p.title = "[НЕТ СВЯЗИ С АРХИВОМ]";
-    p.body = "Магистральный архив блока недоступен.\nРаботает локальный буфер терминала в пределах текущей смены.";
+    p.body = "Магистральный архив блока не отвечает.\nТерминал держит только записи этой смены.";
     state.archivePosts.push_back(std::move(p));
     if (state.nextLocalId <= 8001u) state.nextLocalId = 8002u;
 }
@@ -1086,7 +1086,7 @@ void render_ref_token(std::uint32_t refId,
             ImGui::TextWrapped("%s", target->body.c_str());
             if (target->parentId == 0u && target->id != state.selectedThreadId) {
                 ImGui::Separator();
-                ImGui::TextColored(crt::kPhosphorDim, "Нажмите для перехода к треду");
+                ImGui::TextColored(crt::kPhosphorDim, "Нажмите, чтобы открыть тред");
             }
             ImGui::PopTextWrapPos();
             ImGui::EndTooltip();
@@ -1456,7 +1456,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
     }
     if (!state.loadedFromDisk) {
         ImGui::TextColored(crt::kAmber,
-                           "АРХИВ УЗЛА НЕДОСТУПЕН — РЕЖИМ ЛОКАЛЬНОГО БУФЕРА");
+                           "АРХИВ БЛОКА НЕ ОТВЕЧАЕТ · ЛОКАЛЬНЫЕ ЗАПИСИ");
     }
     ImGui::PopTextWrapPos();
     draw_sector_summary(s_liveCache.summaryText, snap.safeNoFlicker);
@@ -1643,18 +1643,18 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                     lastFloorKey = fkey;
                     if (fkey == kThreadFloorNone) {
                         ImGui::TextColored(crt::kPhosphorDim,
-                                           "ОБЩИЙ КАНАЛ СТОЯКА");
+                                           "ОБЩИЙ КАНАЛ БЛОКА");
                     } else {
                         const char* fn = floor_name_short(fkey);
                         const bool isHere = (fkey == snap.floor);
                         if (fn) {
                             ImGui::TextColored(isHere ? crt::kPhosphor : crt::kAmber,
-                                               "ЭТАЖ #%d · %s%s", fkey, fn,
-                                               isHere ? " [ВАШ СЕКТОР]" : "");
+                                               "ЭТАЖ %d · %s%s", fkey, fn,
+                                               isHere ? " [ВЫ ЗДЕСЬ]" : "");
                         } else {
                             ImGui::TextColored(isHere ? crt::kPhosphor : crt::kAmber,
-                                               "ЭТАЖ #%d%s", fkey,
-                                               isHere ? " [ВАШ СЕКТОР]" : "");
+                                               "ЭТАЖ %d%s", fkey,
+                                               isHere ? " [ВЫ ЗДЕСЬ]" : "");
                         }
                     }
                     ImGui::Separator();
@@ -1869,7 +1869,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                 ImGui::InputTextWithHint("##bn_title", "Заголовок темы...",
                                          state.titleInput, sizeof state.titleInput);
             } else {
-                ImGui::TextColored(crt::kPhosphor, "ОТВЕТ В ТРЕД #%u [%s]",
+                ImGui::TextColored(crt::kPhosphor, "ОТВЕТ В ТРЕД %u [%s]",
                                    static_cast<unsigned>(selectedOp->id),
                                    board_code(selectedOp->board));
             }
@@ -1889,9 +1889,9 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                 const std::string title = trim_copy(state.titleInput);
                 const bool makeThread = state.composeNewThread || !selectedOp;
                 if (body.empty()) {
-                    state.statusMsg = "Пустое сообщение не принято узлом.";
+                    state.statusMsg = "Пустое сообщение узел не примет: напишите текст.";
                 } else if (makeThread && title.empty()) {
-                    state.statusMsg = "Укажите заголовок нового треда.";
+                    state.statusMsg = "Напишите заголовок темы.";
                 } else {
                     BloknetPost np{};
                     np.id = state.nextLocalId++;
@@ -1911,7 +1911,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                     state.titleInput[0] = '\0';
                     state.bodyInput[0] = '\0';
                     char msg[96];
-                    std::snprintf(msg, sizeof msg, "Запись #%u принята и сохранена в локальном узле.",
+                    std::snprintf(msg, sizeof msg, "Запись %u ушла в память узла.",
                                   static_cast<unsigned>(newId));
                     state.statusMsg = msg;
                 }

@@ -165,8 +165,8 @@ void draw_console_ui(bool* p_open,
     if (narrow) ImGui::PushTextWrapPos(0.0f);
     if (log.empty()) {
         ImGui::TextDisabled(
-            narrow ? "Консоль. Введите help, Tab — дополнение."
-                   : "Служебная консоль. Введите help — список команд, Tab — дополнение.");
+            narrow ? "Консоль. Введите help, Tab дополнит имя."
+                   : "Служебная консоль. Команда help покажет команды, Tab дополнит имя.");
     } else if (narrow) {
         for (const std::string& s : log) {
             if (s.size() >= 2 && s[0] == '>' && s[1] == ' ') {
@@ -212,7 +212,7 @@ void draw_console_ui(bool* p_open,
     if (ImGui::InputTextWithHint("##console_in",
                                  winW < 520.0f
                                      ? "Команда (help)..."
-                                     : "Команда (help — справка, Tab — дополнение)...",
+                                     : "Введите команду (help: список, Tab: дополнить)...",
                                  inputBuf, inputCap, flags,
                                  ConsoleInputCallback, &ui)) {
         if (inputBuf[0]) {

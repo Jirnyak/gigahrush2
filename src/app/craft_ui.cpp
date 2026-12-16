@@ -27,13 +27,13 @@ const char* station_short_badge(game::InteractId st) {
 
 const char* station_floors_hint(game::InteractId st) {
     if (st == game::interact_row("workbench"))
-        return "#6 Хрущи, #4 Падик, #7 Котельная, #14 Базар, #17 Вентбашня, #20 Криосвод";
+        return "Хрущи, Падик, Котельная, Рынок, Вентбашня, Криосвод";
     if (st == game::interact_row("lathe"))
-        return "#6 Хрущи, #2 Депо, #7 Котельная, #14 Базар, #-1 Метро, #17 Вентбашня, #20 Криосвод";
+        return "Хрущи, Депо, Котельная, Рынок, Метро, Вентбашня, Криосвод";
     if (st == game::interact_row("lab_bench"))
-        return "#4 Падик, #8 Архив, #9 Гидропоника, #12 Санчасть, #16 Закрытый корпус, #20 Криосвод";
+        return "Падик, Спецархив, Гидропоника, Санчасть, Закрытый корпус, Криосвод";
     if (st == game::interact_row("terminal"))
-        return "Все 20 этажей стояка";
+        return "Терминалы на каждом этаже";
     return nullptr;
 }
 
@@ -642,7 +642,7 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                 ImGui::PopTextWrapPos();
                 ImGui::Separator();
 
-                ImGui::Text("Требуемые материалы:");
+                ImGui::Text("Нужные узлы:");
                 int matRows = 0;
                 for (std::size_t i = 0; i < game::kCraftMaterials; ++i)
                     if (cost[i] != 0) ++matRows;
@@ -696,9 +696,9 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                 ImGui::EndDisabled();
                 if (maxBatch > 0) {
                     if (lim.byBag < lim.byMats)
-                        ImGui::SetItemTooltip("Дальше упирается место в сумке");
+                        ImGui::SetItemTooltip("Больше не влезет в сумку");
                     else if (lim.limitAxis < game::kCraftMaterials)
-                        ImGui::SetItemTooltip("Ограничение по узлу: %s",
+                        ImGui::SetItemTooltip("Не хватает узла: %s",
                                               game::kCraftAxisNames[lim.limitAxis]);
                 }
                 ImGui::PushItemWidth(std::min(180.0f, std::max(80.0f, detailW - 104.0f)));
@@ -764,10 +764,10 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
         }
 
         if (ImGui::BeginTabItem("Разбор")) {
-            ImGui::TextWrapped("Разбор предметов из сумки на базовые узлы (возврат ~50%% стоимости).");
+            ImGui::TextWrapped("Разбирает вещи из сумки на узлы и возвращает около половины цены.");
             if (!game::interact_disassembles(currentStation)) {
                 ImGui::TextColored(crt::kDanger,
-                                   "На этом месте разбор невозможен — подойдите к верстаку, токарке, лабстолу или терминалу.");
+                                   "Здесь нечем разбирать: встаньте к верстаку, токарному, химстолу или терминалу.");
             }
             ImGui::Separator();
 
@@ -846,7 +846,7 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                         std::uint32_t dHi[game::kCraftMaterials] = {};
                         disassemble_yield_range(s.item, dLo, dHi);
                         ImGui::BeginTooltip();
-                        ImGui::TextColored(crt::kAmber, "Выход при разборе (~50%%):");
+                        ImGui::TextColored(crt::kAmber, "Выход с разбора:");
                         for (std::size_t i = 0; i < game::kCraftMaterials; ++i) {
                             if (dLo[i] == 0u && dHi[i] == 0u) continue;
                             if (dLo[i] == dHi[i])
@@ -857,7 +857,7 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                         if (protectedItem) {
                             ImGui::Separator();
                             ImGui::TextColored(crt::kDanger,
-                                               "Уникальная вещь — спросит подтверждение.");
+                                               "Редкая вещь: перед разбором попросит подтвердить.");
                         }
                         ImGui::EndTooltip();
                     }
@@ -876,13 +876,13 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                     ImGui::EndPopup();
                 } else {
                     const bool psGift = item_is_gift_of_seam(ps.item);
-                    ImGui::Text("«%s» — 1 шт.", game::item_name(ps.item));
-                    ImGui::TextDisabled("Обратной сборки из узлов не будет.");
+                    ImGui::Text("«%s», 1 шт.", game::item_name(ps.item));
+                    ImGui::TextDisabled("Узлы обратно в целую вещь не сложатся.");
                     std::uint32_t pLo[game::kCraftMaterials] = {};
                     std::uint32_t pHi[game::kCraftMaterials] = {};
                     disassemble_yield_range(ps.item, pLo, pHi);
                     ImGui::Separator();
-                    ImGui::Text("Выход (~50%%):");
+                    ImGui::Text("Получите узлы:");
                     for (std::size_t i = 0; i < game::kCraftMaterials; ++i) {
                         if (pLo[i] == 0u && pHi[i] == 0u) continue;
                         if (pLo[i] == pHi[i])
@@ -896,7 +896,7 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                                            "Дар Шва. Шва не отпускает своё дважды.");
                     else
                         ImGui::TextColored(crt::kDanger,
-                                           "Записка сгорит целиком — с ней уйдёт и нить.");
+                                           "Записка сгорит целиком, а с ней и нить.");
                     if (ImGui::Button("Разобрать") &&
                         req.kind == CraftUiRequest::Kind::None) {
                         req.kind = CraftUiRequest::Kind::Disassemble;

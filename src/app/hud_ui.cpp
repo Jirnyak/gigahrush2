@@ -309,7 +309,7 @@ void draw_crosshair(const HudContext& c) {
         char banner[128];
         const char* mk = (c.keyMouselook && c.keyMouselook[0]) ? c.keyMouselook : "Tab";
         std::snprintf(banner, sizeof banner,
-                      "[%s] Курсор свободен — нажмите %s для возврата обзора", mk, mk);
+                      "[%s] Курсор свободен: нажмите %s, чтобы вернуть обзор", mk, mk);
         const ImVec2 bsz = ImGui::CalcTextSize(banner);
         const float bx = ds.x * 0.5f - bsz.x * 0.5f;
         const float by = std::max(62.0f, ds.y * 0.12f);
@@ -773,10 +773,10 @@ void draw_status(const HudContext& c) {
     if (player_critically_wounded(c)) {
         ImVec4 wc = crt::kDanger;
         wc.w = slowPulse;
-        ImGui::TextColored(wc, "[ТЯЖЁЛОЕ РАНЕНИЕ — ПРИМЕНИТЕ АПТЕЧКУ]");
+        ImGui::TextColored(wc, "[ТЯЖЁЛАЯ РАНА: ПРИМЕНИТЕ АПТЕЧКУ]");
     }
     if (c.carryFrac > 1.0f) {
-        ImGui::TextColored(crt::kDanger, "[ПЕРЕГРУЗ — ШАГ ТЯЖЁЛ И ШУМЕН]");
+        ImGui::TextColored(crt::kDanger, "[ПЕРЕГРУЗ: ШАГ ТЯЖЕЛЕЕ И ГРОМЧЕ]");
     } else if (c.carryFrac > 0.90f) {
         ImGui::TextColored(crt::kAmber, "[ТЯЖЁЛЫЙ ГРУЗ]");
     }
@@ -798,20 +798,20 @@ void draw_status(const HudContext& c) {
         if (c.gas.gas > 0) {
             const bool mask = headIntact && game::item_valid(headItem);
             if (mask && chemResist >= 50) {
-                ImGui::TextColored(crt::kPhosphor, "[ГАЗ — ФИЛЬТР ДЕРЖИТ: %s · ХИМ %d%%]",
+                ImGui::TextColored(crt::kPhosphor, "[ГАЗ · ФИЛЬТР ДЕРЖИТ: %s · ХИМ %d%%]",
                                    game::item_name(headItem), chemResist);
             } else if (mask) {
-                ImGui::TextColored(crt::kAmber, "[ГАЗ — ЗАЩИТА СЛАБА: ХИМ %d%%]", chemResist);
+                ImGui::TextColored(crt::kAmber, "[ГАЗ · ЗАЩИТА СЛАБА: ХИМ %d%%]", chemResist);
             } else {
                 ImVec4 gc = crt::kDanger;
                 gc.w = slowPulse;
-                ImGui::TextColored(gc, "[ОПАСНЫЙ ГАЗ — НЕТ ЗАЩИТЫ ИП-4!]");
+                ImGui::TextColored(gc, "[ОПАСНЫЙ ГАЗ · НЕТ ЗАЩИТЫ ИП-4!]");
             }
         }
         if (c.gas.water >= kWaterWarnSubs) {
             const bool deep = c.gas.water >= static_cast<std::uint16_t>(kSubVoxels / 2);
             ImGui::TextColored(deep ? crt::kDanger : crt::kAmber,
-                               deep ? "[ЗАТОПЛЕНИЕ — ГЛУБОКО]" : "[ВОДА ПО КОЛЕНО]");
+                               deep ? "[ЗАТОПЛЕНИЕ: ГЛУБОКО]" : "[ВОДА ПО КОЛЕНО]");
         }
     }
     if (const game::EffectSlots* fx = hud_effects(c)) {
@@ -899,7 +899,7 @@ bool alerts_live(const HudContext& c) {
 void draw_samosbor_shelter_badge(bool sheltered, float pulseEff, bool safeNoFlicker) {
     ImFont* hf = gpu::imgui_font_heading();
     if (hf) ImGui::PushFont(hf);
-    const char* txt = sheltered ? "УКРЫТ (ГЕРМА)" : "ОТКРЫТ — В УБЕЖИЩЕ!";
+    const char* txt = sheltered ? "В УКРЫТИИ (ГЕРМА)" : "СНАРУЖИ: БЕГИ В ГЕРМУ!";
     const ImVec2 ds = ImGui::GetIO().DisplaySize;
     const ImVec2 tsz = ImGui::CalcTextSize(txt);
     const float px = ds.x * 0.5f - tsz.x * 0.5f;
@@ -969,11 +969,11 @@ void draw_alerts(const HudContext& c) {
     if (!c.safeNoFlicker && hud_psi01(c) < 0.20f) {
         const std::uint64_t mod = c.tick % (35ull * static_cast<std::uint64_t>(kSimHz));
         if (mod < static_cast<std::uint64_t>(kSimHz / 2u)) {
-            ImGui::TextColored(crt::kDanger, "!! ГЕРМА ПРОБИТА — НЕ ОГЛЯДЫВАЙСЯ !!");
+            ImGui::TextColored(crt::kDanger, "!! ГЕРМА ПРОБИТА: НЕ ОГЛЯДЫВАЙСЯ !!");
         }
     }
     if (c.needsTick && c.needsTick->failed != 0)
-        ImGui::TextColored(crt::kDanger, "ИСТОЩЕНИЕ: ПОТЕРЯ ЗДОРОВЬЯ");
+        ImGui::TextColored(crt::kDanger, "ИСТОЩЕНИЕ: ТЕРЯЕТЕ ЗДОРОВЬЕ");
     ImGui::PopTextWrapPos();
 }
 
