@@ -248,6 +248,13 @@ void tab_accessibility(SettingsCtx&, SettingsRequest& req) {
             sync_imgui_from_cfg(g_runtimeCfg);
             req.uiChanged = true;
         }
+        int gammaPct = static_cast<int>(std::lround(
+            std::clamp(g_runtimeCfg.gammaLift, kGammaMin, kGammaMax) * 100.0f));
+        if (ImGui::SliderInt("Яркость / Гамма###gamma_acc", &gammaPct, -30, 40,
+                             "%+d%%")) {
+            g_runtimeCfg.gammaLift = static_cast<float>(gammaPct) * 0.01f;
+            req.uiChanged = true;
+        }
     }
     ImGui::PopItemWidth();
 
@@ -382,18 +389,25 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
             constexpr double kMiB = 1024.0 * 1024.0;
             const double usedMiB = static_cast<double>(c.vramUsageBytes) / kMiB;
             const double budgetMiB = static_cast<double>(c.vramBudgetBytes) / kMiB;
-            const double ratio =
-                static_cast<double>(c.vramUsageBytes) /
-                static_cast<double>(c.vramBudgetBytes);
-            if (ratio > 0.88) {
-                ImGui::TextColored(crt::kDanger, "Видеопамять: %.0f / %.0f МБ",
-                                   usedMiB, budgetMiB);
-            } else if (ratio > 0.78) {
-                ImGui::TextColored(crt::kAmber, "Видеопамять: %.0f / %.0f МБ",
-                                   usedMiB, budgetMiB);
-            } else {
-                ImGui::TextDisabled("Видеопамять: %.0f / %.0f МБ",
-                                    usedMiB, budgetMiB);
+            const double ratio = budgetMiB > 0.0 ? usedMiB / budgetMiB : 0.0;
+            char vramLabel[48];
+            std::snprintf(vramLabel, sizeof vramLabel,
+                          "Видеопамять: %.0f / %.0f МиБ", usedMiB, budgetMiB);
+            const ImVec4 barCol =
+                (ratio > 0.88) ? crt::kDanger
+                               : ((ratio > 0.78) ? crt::kAmber : crt::kPhosphor);
+            ImGui::PushStyleColor(ImGuiCol_PlotHistogram, barCol);
+            ImGui::ProgressBar(
+                static_cast<float>(std::clamp(ratio, 0.0, 1.0)),
+                ImVec2(std::min(300.0f, availW * 0.8f), 0.0f), vramLabel);
+            ImGui::PopStyleColor();
+            if (ratio > 0.85) {
+                ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
+                ImGui::TextColored(
+                    crt::kAmber,
+                    "Памяти впритык: выберите «Качество поверхностей» — "
+                    "«Среднее» или «Низкое» (особенно на картах 4 ГБ).");
+                ImGui::PopTextWrapPos();
             }
         }
         ImGui::Separator();
@@ -632,6 +646,45 @@ bool parse_float_finite(const char* p, float& out) {
     if (*end != '\0' || !std::isfinite(fv)) return false;
     out = fv;
     return true;
+}
+
+void reset_gfx_defaults(SettingsCtx& c, SettingsRequest& req) {
+    if (c.crtEnabled) *c.crtEnabled = true;
+    if (c.fullscreen) *c.fullscreen = false;
+    if (c.vrMode) *c.vrMode = false;
+    if (c.vrIpd) *c.vrIpd = kDefaultIpd;
+    if (c.texQuality) {
+        *c.texQuality = kTexQualityAuto;
+        req.texQualityChanged = true;
+    }
+    if (c.texMipSkip) {
+        *c.texMipSkip = crt::CrtConfigLimits::kTexMipSkipDef;
+        req.texQualityChanged = true;
+    }
+    if (c.crtScanline) *c.crtScanline = crt::CrtConfigLimits::kScanlineDef;
+    if (c.crtCurvature) *c.crtCurvature = crt::CrtConfigLimits::kCurvatureDef;
+    if (c.crtVignette) *c.crtVignette = crt::CrtConfigLimits::kVignetteDef;
+    g_runtimeCfg.gammaLift = 0.0f;
+    g_runtimeCfg.crtScanlines = true;
+    g_runtimeCfg.crtScanline = crt::CrtConfigLimits::kScanlineDef;
+    g_runtimeCfg.crtCurvature = crt::CrtConfigLimits::kCurvatureDef;
+    g_runtimeCfg.crtGrain = kGrainDef;
+    g_runtimeCfg.crtAberration =
+        crt::CrtConfigLimits::kChromaticAberrationDef;
+    g_runtimeCfg.crtVignetteEnabled = true;
+    g_runtimeCfg.crtVignette = crt::CrtConfigLimits::kVignetteDef;
+    g_runtimeCfg.fpsCap = 0;
+    g_runtimeCfg.uiScale = 1.0f;
+    g_runtimeCfg.colorblindMode = 0;
+    g_runtimeCfg.safeNoFlicker = false;
+    g_runtimeCfg.pauseOnFocusLost = true;
+    std::size_t n = 0;
+    HudElement* els = hud_elements(n);
+    if (els) {
+        for (std::size_t i = 0; i < n; ++i) els[i].on = true;
+    }
+    sync_imgui_from_cfg(g_runtimeCfg);
+    req.uiChanged = true;
 }
 
 }
@@ -917,6 +970,24 @@ SettingsRequest settings_ui_draw(SettingsCtx& ctx, const char* selectTab) {
             *ctx.rebindCapture = -1;
         }
         ImGui::EndTabBar();
+    }
+    ImGui::Spacing();
+    if (ImGui::Button("Сбросить графику и доступность по умолчанию"))
+        ImGui::OpenPopup("##reset_gfx_confirm");
+    if (ImGui::BeginPopupModal("Сбросить настройки?", nullptr,
+                               ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::TextUnformatted(
+            "Экран, интерфейс и доступность вернутся к заводским. "
+            "Клавиши и звук не тронем.");
+        ImGui::Spacing();
+        if (ImGui::Button("Сбросить", ImVec2(120.0f, 0.0f))) {
+            reset_gfx_defaults(ctx, req);
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Отмена", ImVec2(120.0f, 0.0f)))
+            ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
     }
     return req;
 }
