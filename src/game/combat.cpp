@@ -677,15 +677,15 @@ Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
     reg.emplace<AABB>(e, AABB{half});
     reg.emplace<Renderable>(e, prop_renderable(def));
 
-    // Потенциал ВВ выведен из наполнения модели (проп); фитиль — абсолютный
-    // сим-тик, взводит бросающий (мс → тики, вверх: фитиль не короче авторского).
-    const std::uint64_t fuseTicks =
-        (static_cast<std::uint64_t>(fuseMs) * kSimHz + 999u) / 1000u;
-    const std::uint64_t maxTick = std::numeric_limits<std::uint64_t>::max();
-    const std::uint64_t atTick =
-        fuseTicks > maxTick - tick ? maxTick : tick + fuseTicks;
     reg.emplace<PropOf>(e, PropOf{prop});
-    reg.emplace<ChargeArmed>(e, ChargeArmed{atTick, source, channel});
+    if (fuseMs > 0) {
+        const std::uint64_t fuseTicks =
+            (static_cast<std::uint64_t>(fuseMs) * kSimHz + 999u) / 1000u;
+        const std::uint64_t maxTick = std::numeric_limits<std::uint64_t>::max();
+        const std::uint64_t atTick =
+            fuseTicks > maxTick - tick ? maxTick : tick + fuseTicks;
+        reg.emplace<ChargeArmed>(e, ChargeArmed{atTick, source, channel});
+    }
     return e;
 }
 
@@ -1556,7 +1556,7 @@ std::uint32_t player_throw_step(Registry& reg, NpcPool& pool, LayerId layer,
         if (item == kInvalidItem && !isR && wantBag && eqThrownR == kInvalidItem)
             item = equipped_throwable(inv);
         const RangedDef* def = ranged_for_item(item);
-        if (!def || !ranged_is_explosive(*def)) continue;
+        if (!def || !ranged_is_thrown_prop(*def)) continue;
 
         ItemSlot* from = nullptr;
         for (ItemSlot& sl : inv.slots)

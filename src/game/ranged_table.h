@@ -49,8 +49,12 @@ inline bool ranged_is_thrown(ItemId id) {
     return d != nullptr && d->ammo == id;
 }
 
-inline bool ranged_is_explosive(const RangedDef& d) {
+inline bool ranged_is_thrown_prop(const RangedDef& d) {
     return d.thrownPropId != 255;
+}
+
+inline bool ranged_is_explosive(const RangedDef& d) {
+    return d.thrownPropId != 255 && d.fuseDs > 0;
 }
 
 // Damage-per-second of a whole burst, for choosing which gun in the inventory to

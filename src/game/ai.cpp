@@ -810,7 +810,7 @@ void ai_equip_step(Registry& reg, const NpcPool& pool, LayerId layer,
                     !item_valid(s.item))
                     continue;
                 const RangedDef* rd = ranged_for_item(s.item);
-                if (!rd || !ranged_is_thrown(s.item)) continue;
+                if (!rd || !ranged_is_thrown(s.item) || !ranged_is_explosive(*rd)) continue;
                 const float sc = static_cast<float>(rd->dmg) + 1.0f;
                 if (bestThr < 0 || sc > bestThrScore) {
                     bestThr = i;
