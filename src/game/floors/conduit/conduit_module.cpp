@@ -478,6 +478,14 @@ void cn_place_labyrinth_and_secret_s2(const FloorPlaceCtx& ctx,
                        container_row("conduit_liquidator_drop"), 590u) !=
         entt::null)
         ++placed;
+    if (cn_place_crate(ctx, sbx - 2, sby + 3, 2, 3u, PropId::SupplyCrate,
+                       container_row("conduit_caisson_stash"), 911u) !=
+        entt::null)
+        ++placed;
+    if (cn_place_crate(ctx, 61, 20, 2, 0u, PropId::SupplyCrate,
+                       container_row("conduit_caisson_stash"), 910u) !=
+        entt::null)
+        ++placed;
 
     static constexpr int kS2Origins[3][2] = {
         {56, 52}, {56, 36}, {56, 112},
@@ -524,6 +532,40 @@ void cn_place_labyrinth_and_secret_s2(const FloorPlaceCtx& ctx,
     }
 }
 
+void cn_place_drain(const FloorPlaceCtx& ctx, CnLightBudget& budget,
+                    std::uint32_t& placed) {
+    const LightId lEmerg = light_row("emergency_red_plafon");
+    const InteractId iWb = interact_row("workbench");
+
+    for (int x = 28; x <= 108; x += 16) {
+        if (cn_place_light(ctx, budget, x, 64, 2, kFaceNegZ, PropId::BareBulb,
+                           lEmerg, 0.25f) != entt::null)
+            ++placed;
+    }
+
+    static constexpr int kDrainPosts[2][2] = {{40, 64}, {84, 64}};
+    for (int i = 0; i < 2; ++i) {
+        const int px = kDrainPosts[i][0];
+        const int py = kDrainPosts[i][1];
+        if (cn_place_stand(ctx, px, py - 1, 0, 2u, PropId::WaterValve) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, px + 1, py - 1, 0, 2u, PropId::GasCylinder) !=
+            entt::null)
+            ++placed;
+        const Entity wb =
+            cn_place_stand(ctx, px, py + 1, 0, 3u, PropId::Workbench);
+        if (wb != entt::null) {
+            attach_prop_interact(ctx.reg, wb, iWb);
+            ++placed;
+        }
+        if (cn_place_crate(ctx, px + 1, py + 1, 0, 3u, PropId::WoodBox,
+                           container_row("conduit_caisson_stash"),
+                           700u + static_cast<std::uint32_t>(i)) != entt::null)
+            ++placed;
+    }
+}
+
 }
 
 std::uint32_t conduit_place(const FloorPlaceCtx& ctx) {
@@ -532,6 +574,7 @@ std::uint32_t conduit_place(const FloorPlaceCtx& ctx) {
     std::uint32_t placed = 0u;
     cn_place_hubs_and_aquariums(ctx, budget, placed);
     cn_place_labyrinth_and_secret_s2(ctx, budget, placed);
+    cn_place_drain(ctx, budget, placed);
     return placed;
 }
 
