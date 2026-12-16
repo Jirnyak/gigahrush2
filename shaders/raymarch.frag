@@ -605,7 +605,7 @@ void surface_env_and_spec(vec3 P, vec3 N, vec3 V, float specPow,
             }
         }
     }
-    vec3 floorTint = vec3(0.014, 0.015, 0.017) * fog_biome_tint(fogFlags);
+    vec3 floorTint = vec3(0.036, 0.039, 0.044) * fog_biome_tint(fogFlags);
     outEnv = max(envSum, floorTint);
     outSpec = specSum;
 }
@@ -697,7 +697,7 @@ vec3 gas_volume_light(vec3 P, vec3 rd, float wrapPeriod, float fogFlags) {
         float fwd = 0.58 + 0.42 * max(dot(rd, L), 0.0);
         sum += lt.colorIntensity.rgb * (lt.colorIntensity.w * a * a * cone * fwd);
     }
-    vec3 floorTint = vec3(0.014, 0.015, 0.017) * fog_biome_tint(fogFlags);
+    vec3 floorTint = vec3(0.036, 0.039, 0.044) * fog_biome_tint(fogFlags);
     return max(sum, floorTint);
 }
 
@@ -895,7 +895,7 @@ void main() {
 
     float ndv = clamp(dot(n, V), 0.0, 1.0);
     float rimW = (1.0 - ndv) * (1.0 - ndv);
-    lit += vec3(0.010, 0.013, 0.018) * (rimW * ao);
+    lit += vec3(0.016, 0.020, 0.026) * (rimW * ao);
 
     float samosborPulse = ub.timeParams.y;
     float timeSec = ub.timeParams.x;

@@ -37,6 +37,13 @@ constexpr float kAberrationMax = 0.010f;
 constexpr float kGammaMin = -0.30f;
 constexpr float kGammaMax = 0.40f;
 
+float settings_btn_width(const char* label, float availW, float minW = kBtnW) {
+    const float textW =
+        ImGui::CalcTextSize(label, nullptr, true).x +
+        ImGui::GetStyle().FramePadding.x * 2.0f + 16.0f;
+    return std::min(availW, std::max(minW, textW));
+}
+
 UiConfig g_runtimeCfg{};
 
 void sync_imgui_from_cfg(const UiConfig& cfg) noexcept {
@@ -219,7 +226,7 @@ void tab_controls(SettingsCtx& c, SettingsRequest& req) {
         }
     }
     ImGui::EndChild();
-    if (ImGui::Button("Сбросить управление", ImVec2(std::min(kBtnW, availW), 0.0f))) {
+    if (ImGui::Button("Сбросить управление", ImVec2(settings_btn_width("Сбросить управление", availW), 0.0f))) {
         g_runtimeCfg.mouseSensitivity = kSensDef;
         g_runtimeCfg.invertY = false;
         g_runtimeCfg.gamepadDeadzone = 0.15f;
@@ -248,7 +255,7 @@ void tab_accessibility(SettingsCtx&, SettingsRequest& req) {
         }
 
         static constexpr const char* kCbLabels[] = {
-            "Стандарт (фосфор CRT)",
+            "Стандарт (фосфор ЭЛТ)",
             "Протанопия (синий / жёлтый)",
             "Дейтеранопия (бирюза / золото)",
             "Тританопия (бирюза / коралл)",
@@ -269,11 +276,11 @@ void tab_accessibility(SettingsCtx&, SettingsRequest& req) {
     }
     ImGui::PopItemWidth();
 
-    if (ImGui::Checkbox("Безопасный режим (без мерцаний 3.5 Гц и резких вспышек)", &g_runtimeCfg.safeNoFlicker)) {
+    if (ImGui::Checkbox("Безопасный режим (без мерцаний и резких вспышек)", &g_runtimeCfg.safeNoFlicker)) {
         req.uiChanged = true;
     }
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
-    ImGui::TextDisabled("Отключает строб тумана Самосбора, резкие ПСИ-вспышки и смягчает вспышку урона.");
+    ImGui::TextDisabled("Отключает строб тумана Самосбора, мерцание ламп, резкие ПСИ-вспышки и смягчает вспышку урона.");
     ImGui::PopTextWrapPos();
 
     if (ImGui::Checkbox("Авто-пауза при сворачивании (Alt-Tab)", &g_runtimeCfg.pauseOnFocusLost)) {
@@ -284,7 +291,7 @@ void tab_accessibility(SettingsCtx&, SettingsRequest& req) {
     ImGui::Separator();
     std::size_t n = 0;
     HudElement* els = hud_elements(n);
-    ImGui::TextColored(crt::kPhosphor, "ЭЛЕМЕНТЫ ИНДИКАЦИИ (HUD)");
+    ImGui::TextColored(crt::kPhosphor, "ЭЛЕМЕНТЫ ИНДИКАЦИИ");
     if (!els || n == 0) {
         ImGui::TextDisabled("Элементы индикации недоступны");
     } else {
@@ -296,7 +303,9 @@ void tab_accessibility(SettingsCtx&, SettingsRequest& req) {
         ImGui::EndChild();
     }
     ImGui::Spacing();
-    if (ImGui::Button("Сбросить доступность и HUD", ImVec2(std::min(kBtnW, availW), 0.0f))) {
+    const float resetBtnW = settings_btn_width("Сбросить доступность и индикацию", availW);
+    const float logsBtnW = settings_btn_width("Открыть папку журналов", availW);
+    if (ImGui::Button("Сбросить доступность и индикацию", ImVec2(resetBtnW, 0.0f))) {
         g_runtimeCfg.uiScale = 1.0f;
         g_runtimeCfg.colorblindMode = 0;
         g_runtimeCfg.safeNoFlicker = false;
@@ -307,8 +316,10 @@ void tab_accessibility(SettingsCtx&, SettingsRequest& req) {
         }
         req.uiChanged = true;
     }
-    ImGui::SameLine();
-    if (ImGui::Button("Открыть папку журналов", ImVec2(std::min(kBtnW, availW), 0.0f))) {
+    if (resetBtnW + ImGui::GetStyle().ItemSpacing.x + logsBtnW <= availW) {
+        ImGui::SameLine();
+    }
+    if (ImGui::Button("Открыть папку журналов", ImVec2(logsBtnW, 0.0f))) {
         const std::string logsDir = app::app_paths().logs_dir();
         if (!app::ensure_directory(logsDir)) {
             std::fprintf(stderr, "[settings] failed to create logs dir: %s\n",
@@ -341,9 +352,14 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
         ImGui::TextUnformatted("Видео недоступно");
         return;
     }
-    const float availW = std::max(200.0f, ImGui::GetContentRegionAvail().x);
-    const float hintWrap = std::min(520.0f, availW);
-    const float ctrlW = std::min(220.0f, std::max(110.0f, availW * 0.48f));
+    const float availW = std::max(240.0f, ImGui::GetContentRegionAvail().x);
+    const float hintWrap = std::min(560.0f, availW);
+    const float maxLblW = std::max(
+        ImGui::CalcTextSize("Качество поверхностей").x,
+        ImGui::CalcTextSize("Ограничение кадров").x);
+    const float ctrlW = std::clamp(
+        availW - maxLblW - ImGui::GetStyle().ItemInnerSpacing.x - 16.0f,
+        150.0f, 260.0f);
     if (c.texQuality || c.texMipSkip || c.vramBudgetBytes > 0) {
         if (c.texQuality) {
             static constexpr const char* kSurfaceQualityLabels[] = {
@@ -401,16 +417,21 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
             const double usedMiB = static_cast<double>(c.vramUsageBytes) / kMiB;
             const double budgetMiB = static_cast<double>(c.vramBudgetBytes) / kMiB;
             const double ratio = budgetMiB > 0.0 ? usedMiB / budgetMiB : 0.0;
-            char vramLabel[48];
+            char vramLabel[64];
             std::snprintf(vramLabel, sizeof vramLabel,
                           "Видеопамять: %.0f / %.0f МиБ", usedMiB, budgetMiB);
+            char vramPct[16];
+            std::snprintf(vramPct, sizeof vramPct, "%d%%",
+                          static_cast<int>(std::lround(std::clamp(ratio, 0.0, 1.0) * 100.0)));
             const ImVec4 barCol =
                 (ratio > 0.88) ? crt::kDanger
                                : ((ratio > 0.78) ? crt::kAmber : crt::kPhosphor);
+            ImGui::TextColored(barCol, "%s", vramLabel);
             ImGui::PushStyleColor(ImGuiCol_PlotHistogram, barCol);
             ImGui::ProgressBar(
                 static_cast<float>(std::clamp(ratio, 0.0, 1.0)),
-                ImVec2(std::min(300.0f, availW * 0.8f), 0.0f), vramLabel);
+                ImVec2(std::min(340.0f, availW), std::max(16.0f, ImGui::GetFontSize() + 2.0f)),
+                vramPct);
             ImGui::PopStyleColor();
             if (ratio > 0.85) {
                 ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
@@ -430,7 +451,7 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
     {
         static constexpr int kFpsValues[] = {0, 30, 40, 60, 90, 120, 144};
         static constexpr const char* kFpsLabels[] = {
-            "Без лимита", "30 FPS", "40 FPS (Deck)", "60 FPS", "90 FPS", "120 FPS", "144 FPS"
+            "Без лимита", "30 кадр/с", "40 кадр/с (Deck)", "60 кадр/с", "90 кадр/с", "120 кадр/с", "144 кадр/с"
         };
         int fpsIdx = 0;
         for (int i = 0; i < 7; ++i) {
@@ -522,7 +543,7 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
         ImGui::TreePop();
     }
     ImGui::Spacing();
-    if (ImGui::Button("Сбросить экран", ImVec2(std::min(kBtnW, availW), 0.0f))) {
+    if (ImGui::Button("Сбросить экран", ImVec2(settings_btn_width("Сбросить экран", availW), 0.0f))) {
         if (c.crtEnabled) *c.crtEnabled = true;
         if (c.fullscreen) *c.fullscreen = false;
         if (c.vrMode) *c.vrMode = false;
@@ -564,7 +585,7 @@ void tab_audio(SettingsCtx& c, SettingsRequest& req) {
     if (slider_pct("Окружение", &c.audio->ambientGain, 1.0f, def.ambientGain)) req.uiChanged = true;
     ImGui::PopItemWidth();
     ImGui::Spacing();
-    if (ImGui::Button("Сбросить звук", ImVec2(std::min(kBtnW, availW), 0.0f))) {
+    if (ImGui::Button("Сбросить звук", ImVec2(settings_btn_width("Сбросить звук", availW), 0.0f))) {
         c.audio->masterGain = def.masterGain;
         c.audio->sfxGain = def.sfxGain;
         c.audio->ambientGain = def.ambientGain;
@@ -954,13 +975,34 @@ int settings_read_tex_mip_skip(const char* uiCfgPath) {
     return cfg.texMipSkip;
 }
 
+float settings_min_content_width() {
+    const ImGuiStyle& st = ImGui::GetStyle();
+    float tabsW = 0.0f;
+    for (const SettingsTab& t : kTabs) {
+        tabsW += ImGui::CalcTextSize(t.label).x + st.FramePadding.x * 2.0f +
+                 st.ItemInnerSpacing.x + 8.0f;
+    }
+    const float maxCtrlLbl = std::max({
+        ImGui::CalcTextSize("Качество поверхностей").x,
+        ImGui::CalcTextSize("Ограничение кадров").x,
+        ImGui::CalcTextSize("Палитра и дальтонизм").x,
+        ImGui::CalcTextSize("Межзрачковое (мм)").x,
+    });
+    const float ctrlRowW = 240.0f + st.ItemInnerSpacing.x + maxCtrlLbl + 24.0f;
+    const float resetW =
+        ImGui::CalcTextSize("Сбросить графику и доступность по умолчанию").x +
+        st.FramePadding.x * 2.0f + 20.0f;
+    const float innerW = std::max({tabsW + 24.0f, ctrlRowW, resetW, 540.0f});
+    return innerW + st.WindowPadding.x * 2.0f + st.ScrollbarSize;
+}
+
 SettingsRequest settings_ui_draw(SettingsCtx& ctx, const char* selectTab) {
     SettingsRequest req;
     const char* mappedTab =
         (selectTab && std::strcmp(selectTab, "interface") == 0)
             ? "accessibility"
             : selectTab;
-    if (ImGui::BeginTabBar("##settings_tabs")) {
+    if (ImGui::BeginTabBar("##settings_tabs", ImGuiTabBarFlags_FittingPolicyScroll)) {
         bool controlsActive = false;
         bool anyTabOpen = false;
         for (const SettingsTab& t : kTabs) {

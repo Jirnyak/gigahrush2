@@ -680,12 +680,16 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
     if (!p_open || !*p_open) return req;
 
     const ImGuiViewport* vp = ImGui::GetMainViewport();
-    const float maxW = std::max(280.0f, vp->WorkSize.x - 16.0f);
-    const float maxH = std::max(240.0f, vp->WorkSize.y - 16.0f);
-    const float initW = std::clamp(vp->WorkSize.x * 0.72f, std::min(520.0f, maxW), std::min(880.0f, maxW));
+    const float maxW = std::max(320.0f, vp->WorkSize.x - 16.0f);
+    const float maxH = std::max(260.0f, vp->WorkSize.y - 16.0f);
+    const float initW = std::clamp(vp->WorkSize.x * 0.72f, std::min(560.0f, maxW), std::min(880.0f, maxW));
     const float initH = std::clamp(vp->WorkSize.y * 0.78f, std::min(420.0f, maxH), std::min(620.0f, maxH));
-    ImGui::SetNextWindowSize(ImVec2(initW, initH), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSizeConstraints(ImVec2(std::min(280.0f, maxW), std::min(240.0f, maxH)),
+    ImGui::SetNextWindowPos(
+        ImVec2(vp->WorkPos.x + vp->WorkSize.x * 0.5f,
+               vp->WorkPos.y + vp->WorkSize.y * 0.5f),
+        ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(initW, initH), ImGuiCond_Appearing);
+    ImGui::SetNextWindowSizeConstraints(ImVec2(std::min(420.0f, maxW), std::min(260.0f, maxH)),
                                         ImVec2(maxW, maxH));
     if (!ImGui::Begin("ВЕРСТАК И СБОРКА###craft_station_win", p_open)) {
         ImGui::End();

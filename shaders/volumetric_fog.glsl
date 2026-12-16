@@ -217,7 +217,7 @@ vec3 bounce_light(vec3 P, vec3 N, vec3 albedo, float wrapPeriod, float fogFlags)
 #endif
         sum += lt.colorIntensity.rgb * (lt.colorIntensity.w * att);
     }
-    vec3 floorTint = vec3(0.014, 0.015, 0.017) * fog_biome_tint(fogFlags);
+    vec3 floorTint = vec3(0.036, 0.039, 0.044) * fog_biome_tint(fogFlags);
     return max(sum, floorTint) + albedo * 0.0;
 }
 
@@ -273,7 +273,7 @@ void dressing_light_with_bounce(vec3 P, vec3 N, float nWeight, vec3 albedo,
         bounceSum += rad * spot_flux_fraction(lt.dirCone);
     }
     outIrr = irrSum;
-    vec3 floorTint = vec3(0.014, 0.015, 0.017) * fog_biome_tint(fogFlags);
+    vec3 floorTint = vec3(0.036, 0.039, 0.044) * fog_biome_tint(fogFlags);
     outBounce = max(bounceSum, floorTint) + albedo * 0.0;
 }
 

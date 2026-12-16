@@ -487,7 +487,8 @@ void draw_health(const HudContext& c) {
             const std::uint32_t pts =
                 static_cast<std::uint32_t>(rs->attrPoints) + game::perk_points(*rs);
             if (pts > 0u) {
-                ImGui::TextColored(crt::kAmber, "УР. %u (+%u) [%s]",
+                ImGui::SameLine();
+                ImGui::TextColored(crt::kAmber, "· УР. %u (+%u) [%s]",
                                    static_cast<unsigned>(rs->level),
                                    static_cast<unsigned>(pts),
                                    c.keyInventory ? c.keyInventory : "I");
@@ -967,11 +968,10 @@ HudElement g_elements[] = {
     {"alerts",    "Тревоги",            HudSlot::Center,       true, draw_alerts, alerts_live},
 };
 
-void begin_slot_window(HudSlot slot) {
+void begin_slot_window(HudSlot slot, float speechBottomY) {
     const ImVec2 ds = ImGui::GetIO().DisplaySize;
     // 0.75 × кегль: 12 px при базовых 16 px, тянется за uiScale 0.85..1.35
     const float kPad = std::clamp(ImGui::GetFontSize() * 0.75f, 8.0f, 24.0f);
-    const float lineH = ImGui::GetTextLineHeightWithSpacing();
     ImVec2 pos{0.0f, 0.0f}, pivot{0.0f, 0.0f};
     const char* id = "";
     switch (slot) {
@@ -982,9 +982,9 @@ void begin_slot_window(HudSlot slot) {
     case HudSlot::TopRight:
         pos = {ds.x - kPad, kPad}; pivot = {1, 0}; id = "##hud_tr"; break;
     case HudSlot::SpeechFeed:
-        // Отдельный контейнер строго выше фиксированного блока Здоровье/Нужды/ПСИ —
-        // появление реплик и слухов никогда не сдвигает полосы здоровья.
-        pos = {kPad, std::max(80.0f, ds.y - kPad - lineH * 5.6f - 28.0f)};
+        // Отдельный контейнер строго выше фактического верхнего края BottomLeft —
+        // появление реплик и слухов никогда не перекрывает и не сдвигает виталы.
+        pos = {kPad, std::max(80.0f, speechBottomY)};
         pivot = {0, 1}; id = "##hud_sf"; break;
     case HudSlot::BottomLeft:
         pos = {kPad, ds.y - kPad}; pivot = {0, 1}; id = "##hud_bl"; break;
@@ -1017,8 +1017,13 @@ HudElement* hud_elements(std::size_t& count) {
 void hud_ui_draw(const HudContext& ctx) {
     if (ctx.stereo3d) return;
     step_and_draw_hp_flash(ctx);
+    const ImVec2 ds = ImGui::GetIO().DisplaySize;
+    const float kPad = std::clamp(ImGui::GetFontSize() * 0.75f, 8.0f, 24.0f);
+    const float lineH = ImGui::GetTextLineHeightWithSpacing();
+    float speechBottomY = std::max(80.0f, ds.y - kPad - lineH * 5.6f - 28.0f);
+    // BottomLeft рисуется раньше SpeechFeed, чтобы SpeechFeed встал точно над его реальной высотой.
     constexpr HudSlot kSlots[] = {HudSlot::TopLeft, HudSlot::TopCenter, HudSlot::TopRight,
-                                  HudSlot::SpeechFeed, HudSlot::BottomLeft,
+                                  HudSlot::BottomLeft, HudSlot::SpeechFeed,
                                   HudSlot::BottomCenter, HudSlot::BottomRight,
                                   HudSlot::Center};
     for (HudSlot slot : kSlots) {
@@ -1030,10 +1035,13 @@ void hud_ui_draw(const HudContext& ctx) {
                 if (!ctx.hideCrosshair) el.draw(ctx);
                 continue;
             }
-            if (!opened) { begin_slot_window(slot); opened = true; }
+            if (!opened) { begin_slot_window(slot, speechBottomY); opened = true; }
             el.draw(ctx);
         }
         if (opened) {
+            if (slot == HudSlot::BottomLeft) {
+                speechBottomY = std::max(80.0f, ImGui::GetWindowPos().y - kPad);
+            }
             ImGui::End();
         }
     }

@@ -1636,19 +1636,25 @@ void draw_tape_bits(const char* label, std::int32_t mask, std::int32_t ref,
     const ImU32 off = ImGui::GetColorU32(crt::kMuted);
     const ImU32 bad = ImGui::GetColorU32(crt::kDanger);
     ImDrawList* dl = ImGui::GetWindowDrawList();
+    ImGui::PushID(label);
     ImGui::TextUnformatted(label);
-    const float x0 = ImGui::GetCursorScreenPos().x;
+    const float x0 = ImGui::GetCursorPosX();
+    const float gap = 2.0f;
     for (std::int32_t b = bits - 1; b >= 0; --b) {
-        if (b != bits - 1) ImGui::SameLine(x0 + static_cast<float>(bits - 1 - b) * cell);
+        if (b != bits - 1)
+            ImGui::SameLine(x0 + static_cast<float>(bits - 1 - b) * (cell + gap));
         const ImVec2 p = ImGui::GetCursorScreenPos();
         dl->AddRectFilled(p, ImVec2(p.x + cell, p.y + cell), crt::kCellBgU32);
         const bool bit = ((mask >> b) & 1) != 0;
         const bool same = (((mask ^ ref) >> b) & 1) == 0;
+        ImGui::PushID(b);
         ImGui::PushStyleColor(
             ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(bit ? (same ? on : bad) : off));
         ImGui::Button(bit ? "\xE2\x96\x88" : "\xE2\x96\x91", ImVec2(cell, cell));
         ImGui::PopStyleColor();
+        ImGui::PopID();
     }
+    ImGui::PopID();
 }
 
 void draw_program_verdict(const GameUiDispatchCtx& ctx, Entity session,
@@ -1682,9 +1688,12 @@ void draw_tape_board(GameUiDispatchCtx& ctx) {
     const std::int32_t paid = slotv(game::TapeDecryptSlot::TapePayout);
     const bool myTurn = program_board_turn(ctx, session, seat);
     if (begin_program_window("ЕС-1045 // ДЕШИФРАТОР ЛЕНТ###tape_board", 420.0f,
-                             300.0f)) {
-        const float cell = (ImGui::GetContentRegionAvail().x - 120.0f) /
-                           static_cast<float>(bits > 0 ? bits : 1);
+                             320.0f)) {
+        const int nBits = bits > 0 ? bits : 1;
+        const float availW = std::max(120.0f, ImGui::GetContentRegionAvail().x);
+        const float cell = std::clamp(
+            (availW - static_cast<float>(nBits - 1) * 2.0f) / static_cast<float>(nBits),
+            20.0f, 40.0f);
         draw_tape_bits("ЭТАЛОН", target, target, bits, cell);
         draw_tape_bits("ЛЕНТА", cur, target, bits, cell);
         ImGui::Text("ХОДЫ: %d", moves);
@@ -1853,30 +1862,39 @@ void draw_tuner_board(GameUiDispatchCtx& ctx) {
         ImGui::EndChild();
         ImGui::Text("УРОВЕНЬ: %d %%   ДИАПАЗОН: 0..%d", snr, range > 0 ? range - 1 : 0);
         ImGui::BeginDisabled(!myTurn || moves <= 0);
-        for (int ch = 0; ch < 3; ++ch) {
-            if (ch != 0) ImGui::SameLine();
-            ImGui::PushID(ch);
-            ImGui::Text("КАН-%d: %d", ch + 1, freq[ch]);
-            if (ImGui::Button("-", ImVec2(56.0f, 40.0f)))
-                game::session_move(
-                    ctx.reg, ctx.pool, session, seat,
-                    static_cast<std::uint8_t>(game::tuner_down_base + ch * 2u));
-            ImGui::SameLine();
-            if (ImGui::Button("+", ImVec2(56.0f, 40.0f)))
-                game::session_move(
-                    ctx.reg, ctx.pool, session, seat,
-                    static_cast<std::uint8_t>(game::tuner_up_base + ch * 2u));
-            ImGui::SameLine();
-            if (ImGui::Button("+3", ImVec2(56.0f, 40.0f)))
-                game::session_move(
-                    ctx.reg, ctx.pool, session, seat,
-                    static_cast<std::uint8_t>(game::tuner_coarse_base + ch));
-            ImGui::PopID();
+        if (ImGui::BeginTable("##tuner_ch", 3, ImGuiTableFlags_SizingStretchSame)) {
+            ImGui::TableNextRow();
+            const float sp = ImGui::GetStyle().ItemSpacing.x;
+            for (int ch = 0; ch < 3; ++ch) {
+                ImGui::TableSetColumnIndex(ch);
+                ImGui::PushID(ch);
+                ImGui::Text("КАН-%d: %d", ch + 1, freq[ch]);
+                const float colW = std::max(84.0f, ImGui::GetContentRegionAvail().x);
+                const float bw = std::max(26.0f, std::floor((colW - sp * 2.0f) / 3.0f));
+                if (ImGui::Button("-", ImVec2(bw, 38.0f)))
+                    game::session_move(
+                        ctx.reg, ctx.pool, session, seat,
+                        static_cast<std::uint8_t>(game::tuner_down_base + ch * 2u));
+                ImGui::SameLine();
+                if (ImGui::Button("+", ImVec2(bw, 38.0f)))
+                    game::session_move(
+                        ctx.reg, ctx.pool, session, seat,
+                        static_cast<std::uint8_t>(game::tuner_up_base + ch * 2u));
+                ImGui::SameLine();
+                if (ImGui::Button("+3", ImVec2(bw, 38.0f)))
+                    game::session_move(
+                        ctx.reg, ctx.pool, session, seat,
+                        static_cast<std::uint8_t>(game::tuner_coarse_base + ch));
+                ImGui::PopID();
+            }
+            ImGui::EndTable();
         }
         ImGui::EndDisabled();
         ImGui::Spacing();
         ImGui::BeginDisabled(!myTurn);
-        if (ImGui::Button("ЗАХВАТ", ImVec2(96.0f, 40.0f)))
+        const float capW = std::max(
+            110.0f, ImGui::CalcTextSize("ЗАХВАТ").x + ImGui::GetStyle().FramePadding.x * 2.0f + 24.0f);
+        if (ImGui::Button("ЗАХВАТ", ImVec2(capW, 40.0f)))
             game::session_move(ctx.reg, ctx.pool, session, seat,
                                static_cast<std::uint8_t>(game::SignalTunerMove::Commit));
         ImGui::EndDisabled();
@@ -1888,9 +1906,13 @@ void draw_valve_gauge(const char* label, std::int32_t value, std::int32_t lo,
                       std::int32_t hi, float w, float h) {
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const ImVec2 p0 = ImGui::GetCursorScreenPos();
-    const float barX = p0.x + ImGui::CalcTextSize(label).x + 8.0f;
-    const float barW = w - (barX - p0.x) - 34.0f;
+    const float lblW = ImGui::CalcTextSize(label).x;
+    const float valW = ImGui::CalcTextSize("100").x + 6.0f;
+    const float barX = p0.x + lblW + 6.0f;
+    const float barW = std::max(18.0f, w - (barX - p0.x) - valW - 6.0f);
     const float barH = h;
+    dl->AddText(ImVec2(p0.x, p0.y + (barH - ImGui::GetTextLineHeight()) * 0.5f),
+                crt::kPhosphorDimU32, label);
     dl->AddRectFilled(ImVec2(barX, p0.y), ImVec2(barX + barW, p0.y + barH),
                       crt::kCellBgU32);
     const float loF = std::clamp(static_cast<float>(lo), 0.0f, 100.0f);
@@ -1913,13 +1935,9 @@ void draw_valve_gauge(const char* label, std::int32_t value, std::int32_t lo,
                 inNorm ? crt::kPhosphorU32 : crt::kDangerU32, 3.0f);
     char txt[16] = {};
     std::snprintf(txt, sizeof txt, "%d", value);
-    dl->AddText(ImVec2(barX + barW + 8.0f, p0.y + barH * 0.5f - 8.0f),
+    dl->AddText(ImVec2(barX + barW + 6.0f, p0.y + (barH - ImGui::GetTextLineHeight()) * 0.5f),
                 inNorm ? crt::kPhosphorU32 : crt::kDangerU32, txt);
     ImGui::Dummy(ImVec2(w, h));
-    ImGui::SameLine();
-    ImGui::BeginGroup();
-    ImGui::TextUnformatted(label);
-    ImGui::EndGroup();
 }
 
 void draw_valve_board(GameUiDispatchCtx& ctx) {
@@ -1938,43 +1956,48 @@ void draw_valve_board(GameUiDispatchCtx& ctx) {
     const std::int32_t paid = slotv(game::ValveBalanceSlot::ValvePayout);
     const bool myTurn = program_board_turn(ctx, session, seat);
     if (begin_program_window("КОНТУР ДАВЛЕНИЯ // БАЛАНСИР###valve_board",
-                             460.0f, 420.0f)) {
+                             480.0f, 420.0f)) {
         ImGui::Text("ХОДЫ: %d  СТАВКА: %d", moves, stake);
         draw_program_verdict(ctx, session, seat, paid);
         ImGui::Spacing();
-        const float gw = ImGui::GetContentRegionAvail().x / 4.0f;
-        for (std::uint8_t i = 0; i < 4; ++i) {
-            if (i != 0) ImGui::SameLine();
-            const std::int32_t bar = slotv(static_cast<game::ValveBalanceSlot>(
-                static_cast<std::uint8_t>(game::ValveBalanceSlot::ValveBar0) + i));
-            char lbl[8] = {};
-            std::snprintf(lbl, sizeof lbl, "М-%d", i + 1);
-            draw_valve_gauge(lbl, bar, lo, hi, gw, 180.0f);
+        if (ImGui::BeginTable("##valve_cols", 4, ImGuiTableFlags_SizingStretchSame)) {
+            ImGui::TableNextRow();
+            for (std::uint8_t i = 0; i < 4; ++i) {
+                ImGui::TableSetColumnIndex(static_cast<int>(i));
+                const std::int32_t bar = slotv(static_cast<game::ValveBalanceSlot>(
+                    static_cast<std::uint8_t>(game::ValveBalanceSlot::ValveBar0) + i));
+                char lbl[8] = {};
+                std::snprintf(lbl, sizeof lbl, "М-%d", i + 1);
+                draw_valve_gauge(lbl, bar, lo, hi,
+                                 std::max(80.0f, ImGui::GetContentRegionAvail().x), 175.0f);
+            }
+            ImGui::TableNextRow();
+            ImGui::BeginDisabled(!myTurn || moves <= 0);
+            const float sp = ImGui::GetStyle().ItemSpacing.x;
+            for (std::uint8_t i = 0; i < 4; ++i) {
+                ImGui::TableSetColumnIndex(static_cast<int>(i));
+                ImGui::PushID(static_cast<int>(i));
+                const float colW = std::max(72.0f, ImGui::GetContentRegionAvail().x);
+                const float bw = std::max(22.0f, std::floor((colW - sp * 2.0f) / 3.0f));
+                if (ImGui::Button("+", ImVec2(bw, 36.0f)))
+                    game::session_move(
+                        ctx.reg, ctx.pool, session, seat,
+                        static_cast<std::uint8_t>(game::valve_pump_base + i));
+                ImGui::SameLine();
+                if (ImGui::Button("-", ImVec2(bw, 36.0f)))
+                    game::session_move(
+                        ctx.reg, ctx.pool, session, seat,
+                        static_cast<std::uint8_t>(game::valve_drain_base + i));
+                ImGui::SameLine();
+                if (ImGui::Button("=", ImVec2(bw, 36.0f)))
+                    game::session_move(
+                        ctx.reg, ctx.pool, session, seat,
+                        static_cast<std::uint8_t>(game::valve_link_base + i));
+                ImGui::PopID();
+            }
+            ImGui::EndDisabled();
+            ImGui::EndTable();
         }
-        ImGui::Spacing();
-        ImGui::BeginDisabled(!myTurn || moves <= 0);
-        for (std::uint8_t i = 0; i < 4; ++i) {
-            if (i != 0) ImGui::SameLine();
-            ImGui::BeginGroup();
-            ImGui::PushID(static_cast<int>(i));
-            if (ImGui::Button("+", ImVec2(48.0f, 40.0f)))
-                game::session_move(
-                    ctx.reg, ctx.pool, session, seat,
-                    static_cast<std::uint8_t>(game::valve_pump_base + i));
-            ImGui::SameLine();
-            if (ImGui::Button("-", ImVec2(48.0f, 40.0f)))
-                game::session_move(
-                    ctx.reg, ctx.pool, session, seat,
-                    static_cast<std::uint8_t>(game::valve_drain_base + i));
-            ImGui::SameLine();
-            if (ImGui::Button("=", ImVec2(48.0f, 40.0f)))
-                game::session_move(
-                    ctx.reg, ctx.pool, session, seat,
-                    static_cast<std::uint8_t>(game::valve_link_base + i));
-            ImGui::PopID();
-            ImGui::EndGroup();
-        }
-        ImGui::EndDisabled();
         ImGui::Spacing();
         ImGui::TextDisabled("+ НАКАЧАТЬ  - СБРОС  = ПЕРЕПУСК");
     }
@@ -2072,19 +2095,44 @@ void draw_screens(GameUiDispatchCtx& ctx) {
         mdl->AddRectFilled(ImVec2(0, 0), io.DisplaySize, crt::kBackdropU32);
         ctx.introFx.step_draw(mdl, io.DisplaySize.x, io.DisplaySize.y,
                               io.DeltaTime);
+        const ImGuiStyle& st = ImGui::GetStyle();
+        const float maxWinW = std::max(260.0f, io.DisplaySize.x - 16.0f);
+        const float maxWinH = std::max(220.0f, io.DisplaySize.y - 16.0f);
+        const float minBtnLabelW =
+            ImGui::CalcTextSize("Продолжить (Слот 8)").x + st.FramePadding.x * 2.0f + 20.0f;
+        const ImVec2 btn(
+            std::min(maxWinW - st.WindowPadding.x * 2.0f,
+                     std::max(240.0f, minBtnLabelW)),
+            0.0f);
+        const bool wantMenuHints =
+            ctx.shell.menuPage == 0 && io.DisplaySize.y >= 640.0f &&
+            io.DisplaySize.x >= 500.0f;
+        float minWinW = std::min(maxWinW, btn.x + st.WindowPadding.x * 2.0f);
+        float minWinH = 0.0f;
+        if (ctx.shell.menuPage == 3) {
+            minWinW = std::min(maxWinW, settings_min_content_width());
+            minWinH = std::min(maxWinH, ImGui::GetFrameHeightWithSpacing() * 11.0f);
+        } else if (ctx.shell.menuPage == 1 || ctx.shell.menuPage == 2) {
+            minWinW = std::min(maxWinW, std::max(minWinW, 440.0f));
+        } else {
+            minWinH = std::min(maxWinH, ImGui::GetFrameHeightWithSpacing() * 7.5f + st.WindowPadding.y * 2.0f);
+        }
+        const float menuAnchorY = wantMenuHints
+            ? std::clamp(io.DisplaySize.y * 0.34f,
+                         16.0f + minWinH * 0.5f,
+                         io.DisplaySize.y * 0.45f)
+            : (io.DisplaySize.y * 0.5f);
         ImGui::SetNextWindowPos(
-            ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
+            ImVec2(io.DisplaySize.x * 0.5f, menuAnchorY),
             ImGuiCond_Always, ImVec2(0.5f, 0.5f));
         ImGui::SetNextWindowSizeConstraints(
-            ImVec2(0.0f, 0.0f),
-            ImVec2(std::max(260.0f, io.DisplaySize.x - 16.0f),
-                   std::max(220.0f, io.DisplaySize.y - 16.0f)));
+            ImVec2(minWinW, minWinH),
+            ImVec2(maxWinW, maxWinH));
         ImGui::Begin("##mainmenu", nullptr,
                      ImGuiWindowFlags_AlwaysAutoResize |
                          ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove |
                          ImGuiWindowFlags_NoTitleBar |
                          ImGuiWindowFlags_NoSavedSettings);
-        const ImVec2 btn(std::min(240.0f, std::max(180.0f, io.DisplaySize.x - 48.0f)), 0.0f);
         if (ctx.shell.menuPage == 0) {
             if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
             ImGui::TextColored(crt::kPhosphor, "ЭВМ-86 // ДОПУСК");
@@ -2278,16 +2326,17 @@ void draw_screens(GameUiDispatchCtx& ctx) {
                 ctx.rebindCapture = -1;
             }
         }
+        const float mainMenuBottomY = ImGui::GetWindowPos().y + ImGui::GetWindowSize().y;
         ImGui::End();
 
-        if (ctx.shell.menuPage == 0 && io.DisplaySize.y >= 640.0f &&
-            io.DisplaySize.x >= 500.0f) {
-            const float hintMaxW = std::min(680.0f, io.DisplaySize.x - 24.0f);
+        const float availHintH = (io.DisplaySize.y - 16.0f) - (mainMenuBottomY + 14.0f);
+        if (wantMenuHints && availHintH >= 150.0f) {
+            const float hintW = std::min(700.0f, std::max(380.0f, io.DisplaySize.x - 32.0f));
             ImGui::SetNextWindowPos(
                 ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y - 16.0f),
                 ImGuiCond_Always, ImVec2(0.5f, 1.0f));
             ImGui::SetNextWindowSizeConstraints(
-                ImVec2(0.0f, 0.0f), ImVec2(hintMaxW, io.DisplaySize.y * 0.34f));
+                ImVec2(hintW, 0.0f), ImVec2(hintW, availHintH));
             ImGui::Begin("##menu_hints", nullptr,
                          ImGuiWindowFlags_AlwaysAutoResize |
                              ImGuiWindowFlags_NoCollapse |
@@ -2298,9 +2347,37 @@ void draw_screens(GameUiDispatchCtx& ctx) {
             ImGui::TextColored(crt::kPhosphor,
                                "ПАМЯТКА ЖИЛЬЦА // ПЕРВЫЕ ШАГИ");
             ImGui::Separator();
+            char moveBuf[64], lookBuf[48], actBuf[48], invBuf[48], saveBuf[48];
+            std::snprintf(moveBuf, sizeof moveBuf, "[%s/%s/%s/%s] + [%s]",
+                          bind_key_name(ctx.binds, "move_fwd"),
+                          bind_key_name(ctx.binds, "move_left"),
+                          bind_key_name(ctx.binds, "move_back"),
+                          bind_key_name(ctx.binds, "move_right"),
+                          bind_key_name(ctx.binds, "jump"));
+            std::snprintf(lookBuf, sizeof lookBuf, "Мышь / [%s]",
+                          bind_key_name(ctx.binds, "mouselook"));
+            std::snprintf(actBuf, sizeof actBuf, "[%s]",
+                          bind_key_name(ctx.binds, "interact"));
+            std::snprintf(invBuf, sizeof invBuf, "[%s] / [%s] / [%s]",
+                          bind_key_name(ctx.binds, "inventory"),
+                          bind_key_name(ctx.binds, "journal"),
+                          bind_key_name(ctx.binds, "relief"));
+            std::snprintf(saveBuf, sizeof saveBuf, "[%s] / [%s] / [%s]",
+                          bind_key_name(ctx.binds, "save"),
+                          bind_key_name(ctx.binds, "load"),
+                          bind_key_name(ctx.binds, "menu"));
+            const float maxKeyW = std::max({
+                ImGui::CalcTextSize(moveBuf).x,
+                ImGui::CalcTextSize(lookBuf).x,
+                ImGui::CalcTextSize(actBuf).x,
+                ImGui::CalcTextSize(invBuf).x,
+                ImGui::CalcTextSize(saveBuf).x,
+                ImGui::CalcTextSize("Самосбор").x,
+            });
+            const float keyColW = std::clamp(maxKeyW + 18.0f, 120.0f, hintW * 0.38f);
             if (ImGui::BeginTable("##hint_rows", 2,
                                   ImGuiTableFlags_SizingStretchProp)) {
-                ImGui::TableSetupColumn("##k", ImGuiTableColumnFlags_WidthFixed, 170.0f);
+                ImGui::TableSetupColumn("##k", ImGuiTableColumnFlags_WidthFixed, keyColW);
                 ImGui::TableSetupColumn("##d", ImGuiTableColumnFlags_WidthStretch, 1.0f);
                 auto hint_row = [](const char* keys, const char* desc) {
                     ImGui::TableNextRow();
@@ -2309,26 +2386,6 @@ void draw_screens(GameUiDispatchCtx& ctx) {
                     ImGui::TableSetColumnIndex(1);
                     ImGui::TextWrapped("%s", desc);
                 };
-                char moveBuf[64], lookBuf[48], actBuf[48], invBuf[48],
-                    saveBuf[48];
-                std::snprintf(moveBuf, sizeof moveBuf, "[%s/%s/%s/%s] + [%s]",
-                              bind_key_name(ctx.binds, "move_fwd"),
-                              bind_key_name(ctx.binds, "move_left"),
-                              bind_key_name(ctx.binds, "move_back"),
-                              bind_key_name(ctx.binds, "move_right"),
-                              bind_key_name(ctx.binds, "jump"));
-                std::snprintf(lookBuf, sizeof lookBuf, "Мышь / [%s]",
-                              bind_key_name(ctx.binds, "mouselook"));
-                std::snprintf(actBuf, sizeof actBuf, "[%s]",
-                              bind_key_name(ctx.binds, "interact"));
-                std::snprintf(invBuf, sizeof invBuf, "[%s] / [%s] / [%s]",
-                              bind_key_name(ctx.binds, "inventory"),
-                              bind_key_name(ctx.binds, "journal"),
-                              bind_key_name(ctx.binds, "relief"));
-                std::snprintf(saveBuf, sizeof saveBuf, "[%s] / [%s] / [%s]",
-                              bind_key_name(ctx.binds, "save"),
-                              bind_key_name(ctx.binds, "load"),
-                              bind_key_name(ctx.binds, "menu"));
                 hint_row(moveBuf, "Движение и прыжок");
                 hint_row(lookBuf, "Обзор / освободить курсор");
                 hint_row(actBuf,
@@ -2347,19 +2404,35 @@ void draw_screens(GameUiDispatchCtx& ctx) {
 
     if (ctx.shell.screen == AppScreen::Pause) {
         ImGuiIO& io = ImGui::GetIO();
+        const ImGuiStyle& st = ImGui::GetStyle();
+        const float maxWinW = std::max(260.0f, io.DisplaySize.x - 16.0f);
+        const float maxWinH = std::max(220.0f, io.DisplaySize.y - 16.0f);
+        const float minBtnLabelW =
+            ImGui::CalcTextSize("В главное меню").x + st.FramePadding.x * 2.0f + 24.0f;
+        const ImVec2 btn(
+            std::min(maxWinW - st.WindowPadding.x * 2.0f,
+                     std::max(220.0f, minBtnLabelW)),
+            0.0f);
+        float minWinW = std::min(maxWinW, btn.x + st.WindowPadding.x * 2.0f);
+        float minWinH = 0.0f;
+        if (ctx.shell.menuPage != 0) {
+            minWinW = std::min(maxWinW, settings_min_content_width());
+            minWinH = std::min(maxWinH, ImGui::GetFrameHeightWithSpacing() * 11.0f);
+        } else if (!pendingPauseLoad) {
+            minWinH = std::min(maxWinH,
+                               ImGui::GetFrameHeightWithSpacing() * 9.5f + st.WindowPadding.y * 2.0f);
+        }
         ImGui::SetNextWindowPos(
             ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
             ImGuiCond_Always, ImVec2(0.5f, 0.5f));
         ImGui::SetNextWindowSizeConstraints(
-            ImVec2(0.0f, 0.0f),
-            ImVec2(std::max(260.0f, io.DisplaySize.x - 16.0f),
-                   std::max(220.0f, io.DisplaySize.y - 16.0f)));
+            ImVec2(minWinW, minWinH),
+            ImVec2(maxWinW, maxWinH));
         ImGui::Begin("Menu", nullptr,
                      ImGuiWindowFlags_AlwaysAutoResize |
                          ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove |
                          ImGuiWindowFlags_NoTitleBar |
                          ImGuiWindowFlags_NoSavedSettings);
-        const ImVec2 btn(std::min(220.0f, std::max(180.0f, io.DisplaySize.x - 48.0f)), 0.0f);
         if (ctx.shell.menuPage == 0) {
             if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
             ImGui::TextColored(crt::kPhosphor, "ЭВМ-86 // ПАУЗА");
