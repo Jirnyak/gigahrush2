@@ -147,6 +147,9 @@ void sub_place_hubs_and_shelters(const FloorPlaceCtx& ctx, SubLightState& st,
         if (sub_place_wall_prop(ctx, hx, hy - 1, 4, 2u, PropId::SignLiftShaft) !=
             entt::null)
             ++placed;
+        if (sub_place_wall_prop(ctx, hx + 1, hy - 1, 4, 2u,
+                                PropId::SignDanger6000v) != entt::null)
+            ++placed;
         if (sub_place_stand(ctx, hx + 4, hy - 2, 2, 3u, PropId::MetalChair) !=
             entt::null)
             ++placed;
@@ -377,6 +380,9 @@ void sub_place_relay_wings_and_secrets(const FloorPlaceCtx& ctx,
     if (sub_place_stand(ctx, 10, 108, 2, 1u, PropId::Radiator) != entt::null)
         ++placed;
     if (sub_place_stand(ctx, 12, 108, 2, 1u, PropId::WaterValve) != entt::null)
+        ++placed;
+    if (sub_place_stand(ctx, 18, 108, 2, 1u, PropId::WaterBarrel) !=
+        entt::null)
         ++placed;
     if (sub_place_crate(ctx, 16, 104, 2, 0u, PropId::MedicineCabinet,
                         container_row("med_cabinet"), 409u) != entt::null)
