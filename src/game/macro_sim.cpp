@@ -618,6 +618,7 @@ MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
             pool.cy(baby) = pool.cy(parent);
             pool.cz(baby) = pool.cz(parent);
             pool.faction(baby) = pool.faction(parent);
+            pool.brain(baby) = pool.brain(parent); // мозг наследуется с домом (Б28 §5.2)
             give_sheet(pool, baby, random_rpg(1, baby));
             if (assignNames) {
                 const std::array<char, kNameLen> parentSur = pool.surname(parent);

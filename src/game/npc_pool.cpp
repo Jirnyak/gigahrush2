@@ -34,6 +34,7 @@ void drop_column(std::vector<T>& col) {
 void NpcPool::init() {
     flags_.assign(kNpcPoolSize, 0);
     faction_.assign(kNpcPoolSize, 0);
+    brain_.assign(kNpcPoolSize, 0);
     hp_.assign(kNpcPoolSize, 0);
     maxHp_.assign(kNpcPoolSize, 0);
     floor_.assign(kNpcPoolSize, 0);
@@ -131,6 +132,7 @@ void NpcPool::reset_row(NpcId id) {
 
     flags_[id] = 0;
     faction_[id] = 0;
+    brain_[id] = 0;
     hp_[id] = 0;
     maxHp_[id] = 0;
     cx_[id] = 0;
@@ -373,7 +375,8 @@ struct ByteReader {
 
 inline constexpr std::size_t kRpgRowWire = 4 + 2 + 1 + 1 + kAttrCount + kPerkWords * 4;
 static_assert(kRpgRowWire == 64);
-inline constexpr std::size_t kPoolRowWire = (18 + kRpgRowWire + 4) + (6 * 4 + 1) + kInvSlots * (4 + 2 + 2);
+// +1: brain_ (Б28 §5.2) — ключ modules.csv, пишется u8 после фракции.
+inline constexpr std::size_t kPoolRowWire = (18 + kRpgRowWire + 4) + (6 * 4 + 1) + kInvSlots * (4 + 2 + 2) + 1;
 inline constexpr std::size_t kPoolHeadWire = 4 + 4 + 1 + 1;
 
 } // namespace
@@ -392,6 +395,7 @@ void NpcPool::save_rows(std::vector<std::uint8_t>& out) const {
         // Embodiment is a property of a BODY, and bodies never survive a save.
         put_u8(out, flags_[id] & static_cast<std::uint8_t>(~NpcEmbodied));
         put_u16(out, faction_[id]);
+        put_u8(out, brain_[id]);
         put_i16(out, hp_[id]);
         put_i16(out, maxHp_[id]);
         put_i16(out, floor_[id]);
@@ -464,6 +468,7 @@ bool NpcPool::load_rows(const std::uint8_t* bytes, std::size_t n) {
                                      : static_cast<std::uint8_t>(~NpcPlayer));
         flags_[id] = fl;
         faction_[id] = r.u16();
+        brain_[id] = r.u8();
         hp_[id] = r.i16();
         maxHp_[id] = r.i16();
         const std::int16_t label = r.i16();

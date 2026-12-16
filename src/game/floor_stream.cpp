@@ -157,6 +157,7 @@ void FloorStreamer::embody_crowd(Registry& ecs, NpcPool& pool, const World& worl
         // ГЕРОЙ НОВОЙ ИГРЫ — «СВОИ» (Ш3) ДО места: доселение судит хозяина
         // земли по фракции, и повторный вход обязан поставить героя туда же.
         pool.faction(designate) = kFactionOwn;
+        pool.brain(designate) = kBrainOwn; // мозг героя — профиль «Своих» (Б28 §5.2)
     }
     for (NpcId id : crowd)
         if (!(needPlayer && id == designate)) order.push_back(id);
@@ -186,6 +187,7 @@ void FloorStreamer::embody_crowd(Registry& ecs, NpcPool& pool, const World& worl
             if (id != designate) fm.candidate = pool.handle(id);
             needs_new_trip(pool, id);
             pool.faction(id) = kFactionOwn;
+            pool.brain(id) = kBrainOwn; // мозг «Своих» (Б28 §5.2)
         }
         fm.bodies.push_back(e);
 

@@ -118,7 +118,7 @@ float foe_combat_power(const Registry& reg, NpcPool& pool, Entity foeEnt) noexce
 
 void score_intents(const Perception& p, const Needs& needs,
                    float out[kIntentCount]) {
-    const FactionTraits& tr = faction_traits(p.faction);
+    const BrainTraits& tr = brain_traits(p.brainId);
 
     const float threat = compute_threat_pressure(p);
     const float hpP = needs_health_pressure(p.hp, p.maxHp);
@@ -146,6 +146,17 @@ void score_intents(const Perception& p, const Needs& needs,
         return p.currentIntent == intent ? p.stickinessAmount : 0.0f;
     };
 
+    // Б28 ЭТАП 1 (§2): веса девяти нужд — колонки verbs.csv (base/urgent/threat),
+    // литералы прежнего кода. Умножение коммутативно в IEEE точно, порядок
+    // слагаемых сохранён дословно — золотой дамп байт-в-байт.
+    // Составная база (вторые слагаемые модуля) — арифметика сложения черт,
+    // остаётся кодом по плану §2; пока единственные в словаре.
+    constexpr float kWorkDriveW = 18.0f;  // work: drive_work прежних черт
+    constexpr float kPatrolDutyW = 18.0f; // patrol: duty прежних черт
+    const auto baseW = [](VerbId v) { return static_cast<float>(kVerbBaseW[v]); };
+    const auto urgentW = [](VerbId v) { return static_cast<float>(kVerbUrgentW[v]); };
+    const auto threatW = [](VerbId v) { return static_cast<float>(kVerbThreatW[v]); };
+
     out[IntentSafety] = clamp_score(
         threat * 44.0f +
         local(IntentSafety) + stick(IntentSafety) - tpen(IntentSafety));
@@ -164,39 +175,44 @@ void score_intents(const Perception& p, const Needs& needs,
         local(IntentFlee) + stick(IntentFlee) - tpen(IntentFlee));
 
     out[IntentToilet] =
-        clamp_score(toiletP * 92.0f + local(IntentToilet) +
-                    stick(IntentToilet) - threat * 18.0f - tpen(IntentToilet));
+        clamp_score(toiletP * baseW(kVerbToilet) + local(IntentToilet) +
+                    stick(IntentToilet) - threatW(kVerbToilet) * threat -
+                    tpen(IntentToilet));
 
     out[IntentDrink] =
-        clamp_score(drinkP * 88.0f + local(IntentDrink) +
-                    stick(IntentDrink) - threat * 16.0f - tpen(IntentDrink));
+        clamp_score(drinkP * baseW(kVerbDrink) + local(IntentDrink) +
+                    stick(IntentDrink) - threatW(kVerbDrink) * threat -
+                    tpen(IntentDrink));
 
-    out[IntentEat] = clamp_score(eatP * 86.0f + local(IntentEat) +
-                                 stick(IntentEat) - threat * 16.0f -
+    out[IntentEat] = clamp_score(eatP * baseW(kVerbEat) + local(IntentEat) +
+                                 stick(IntentEat) - threatW(kVerbEat) * threat -
                                  tpen(IntentEat));
 
     out[IntentSleep] = clamp_score(
-        sleepP * 76.0f +
-        local(IntentSleep) + stick(IntentSleep) - threat * 30.0f -
+        sleepP * baseW(kVerbSleep) +
+        local(IntentSleep) + stick(IntentSleep) - threatW(kVerbSleep) * threat -
         tpen(IntentSleep));
 
     out[IntentWork] = clamp_score(
-        tr.duty * 34.0f + tr.workDrive * 18.0f + local(IntentWork) +
-        stick(IntentWork) - urgent * 30.0f - threat * 42.0f -
+        tr.duty * baseW(kVerbWork) + tr.driveWork * kWorkDriveW +
+        local(IntentWork) +
+        stick(IntentWork) - urgentW(kVerbWork) * urgent - threatW(kVerbWork) * threat -
         tpen(IntentWork));
 
     out[IntentHeal] = clamp_score(
-        hpP * 105.0f /* + occupation heal-idle bonus (0: no occupations) */ +
-        local(IntentHeal) + stick(IntentHeal) - threat * 10.0f - tpen(IntentHeal));
+        hpP * baseW(kVerbHeal) /* + occupation heal-idle bonus (0: no occupations) */ +
+        local(IntentHeal) + stick(IntentHeal) - threatW(kVerbHeal) * threat -
+        tpen(IntentHeal));
 
     out[IntentSocial] = clamp_score(
-        tr.sociability * 29.0f + local(IntentSocial) +
-        stick(IntentSocial) - urgent * 15.0f - threat * 34.0f -
+        tr.sociability * baseW(kVerbSocial) + local(IntentSocial) +
+        stick(IntentSocial) - urgentW(kVerbSocial) * urgent - threatW(kVerbSocial) * threat -
         tpen(IntentSocial));
 
     out[IntentPatrol] = clamp_score(
-        tr.patrolDrive * 36.0f + tr.duty * 18.0f + threat * 10.0f +
-        local(IntentPatrol) + stick(IntentPatrol) - urgent * 18.0f -
+        tr.drivePatrol * baseW(kVerbPatrol) + tr.duty * kPatrolDutyW -
+        threatW(kVerbPatrol) * threat + // угроза питает: threat_w = -10 в CSV
+        local(IntentPatrol) + stick(IntentPatrol) - urgentW(kVerbPatrol) * urgent -
         tpen(IntentPatrol));
 
     out[IntentFactionAssault] = 0.0f;
@@ -206,9 +222,9 @@ void score_intents(const Perception& p, const Needs& needs,
     const float wanderJitter =
         jitter_signed(channel_seed(p.idSeed, "wander_score"), 3.0f);
     out[IntentWander] = clamp_score(
-        9.0f + wanderJitter +
-        local(IntentWander) + stick(IntentWander) - urgent * 12.0f -
-        threat * 22.0f - tpen(IntentWander));
+        baseW(kVerbWander) + wanderJitter +
+        local(IntentWander) + stick(IntentWander) - urgentW(kVerbWander) * urgent -
+        threatW(kVerbWander) * threat - tpen(IntentWander));
 
     for (std::uint8_t i = 0; i < kIntentCount; ++i) {
         out[i] = clamp_score(
@@ -388,12 +404,12 @@ MemoryRecall ai_recall(const AiMemory& mem, NpcId id, int cx, int cy, int cz,
     return out;
 }
 
-void apply_recall(const MemoryRecall& r, std::uint16_t faction, Perception& p) {
+void apply_recall(const MemoryRecall& r, std::uint8_t brainId, Perception& p) {
     p.rememberedThreat = r.threat;
     p.grudge = r.grudge;
 
     if (r.grudge > 0.0f) {
-        const FactionTraits& tr = faction_traits(faction);
+        const BrainTraits& tr = brain_traits(brainId);
         const float bonus = r.grudge * kMemAffordanceCap;
         p.localScore[IntentCombat] += bonus * tr.risk;
         p.localScore[IntentFlee] += bonus * (1.0f - tr.risk);
@@ -495,7 +511,7 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
         if (wantReplan) {
             Perception p;
             p.idSeed = idSeed;
-            p.faction = pool.faction(id);
+            p.brainId = pool.brain(id);
             p.hp = static_cast<float>(hpNow);
             p.maxHp = static_cast<float>(pool.max_hp(id));
             p.danger = dangerHere;
@@ -532,7 +548,7 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
             // differ in exactly the mechanism under test and nothing else.
             p.stickinessAmount =
                 cfg.hysteresis ? stickiness_amount(brain.stateTimer) : 0.0f;
-            if (haveRecall) apply_recall(recall, p.faction, p);
+            if (haveRecall) apply_recall(recall, p.brainId, p);
             // Every other Perception field stays at its stubbed default, so its
             // scorer term contributes 0 — the faithful-port invariant.
 
@@ -735,8 +751,8 @@ void ai_panic_publish_step(Registry& reg, const NpcPool& pool,
             const NpcId id = view.get<const NpcRef>(e).id;
             if (!pool.valid(id)) continue;
 
-            const FactionTraits& ft = faction_traits(pool.faction(id));
-            const float emitAmount = kPanicEmit * dt * ft.panic;
+            const BrainTraits& mt = brain_traits(pool.brain(id));
+            const float emitAmount = kPanicEmit * dt * mt.panic;
             if (emitAmount > 0.0f) {
                 diffusion_driver_add_at(driver, world, tr.pos, emitAmount, kDangerField);
             }

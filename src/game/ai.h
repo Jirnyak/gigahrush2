@@ -11,6 +11,7 @@
 #include "game/mob_spawn.h"
 #include "game/faction.h"
 #include "game/guide.h"
+#include "game/brain_table.h"
 #include "game/npc_pool.h"
 #include "game/zone_nav.h"
 #include "world/level_stack.h"
@@ -113,29 +114,9 @@ inline float jitter_signed(std::uint32_t channelSeed, float amp) {
     return (rand01(channelSeed) * 2.0f - 1.0f) * amp;
 }
 
-inline constexpr std::size_t kAiTraitRows = kFactionCount;
-struct FactionTraits {
-    float duty;
-    float sociability;
-    float risk;
-    float panic;
-    float patrolDrive;
-    float workDrive;
-};
-inline constexpr FactionTraits kFactionTraits[kAiTraitRows] = {
-    /* Citizens    */ {0.55f, 0.48f, 0.32f, 0.50f, 0.08f, 0.50f},
-    /* Liquidators */ {0.82f, 0.48f, 0.74f, 0.22f, 0.82f, 0.50f},
-    /* Cultists    */ {0.62f, 0.32f, 0.60f, 0.35f, 0.58f, 0.50f},
-    /* Scientists  */ {0.74f, 0.48f, 0.32f, 0.50f, 0.08f, 0.50f},
-    /* Wild        */ {0.55f, 0.25f, 0.60f, 0.35f, 0.42f, 0.50f},
-    /* Own (Свои)  */ {0.55f, 0.48f, 0.32f, 0.50f, 0.08f, 0.50f},
-};
-// Clamp rather than modulo: folding an out-of-range faction onto Citizens would
-// repeat the `faction & 3` bug that silently made Wild behave like a citizen.
-inline const FactionTraits& faction_traits(std::uint16_t faction) {
-    const std::size_t i = static_cast<std::size_t>(faction);
-    return kFactionTraits[i < kAiTraitRows ? i : kAiTraitRows - 1];
-}
+// Б28 §5.2: черты мозга переехали в data/modules.csv (brain_table.h,
+// brain_traits) — kFactionTraits/faction_traits снесены; фракция чертами
+// больше не занимается, только матрицы отношений (faction_relations).
 
 enum MemoryKind : std::uint8_t {
     MemNone = 0,  // empty slot
@@ -339,7 +320,7 @@ MemoryRecall ai_recall(const AiMemory& mem, NpcId id, int cx, int cy, int cz,
 struct Perception {
     // -- live today --
     std::uint32_t idSeed = 0;  // identity_seed(NpcId)
-    std::uint16_t faction = 0; // -> faction_traits()
+    std::uint8_t brainId = 0; // -> brain_traits() (Б28 §5.2)
     float hp = 0.0f;
     float maxHp = 0.0f;
     float danger = 0.0f; // the diffusion "danger" field at the body's cell
@@ -365,7 +346,7 @@ struct Perception {
 
 };
 
-void apply_recall(const MemoryRecall& r, std::uint16_t faction, Perception& p);
+void apply_recall(const MemoryRecall& r, std::uint8_t brainId, Perception& p);
 
 // 7 — отгружаемый порог FSM эталона, не дефолт 8: на 8 выбор расходится на границе гистерезиса
 inline constexpr float kSwitchMargin = 7.0f;
