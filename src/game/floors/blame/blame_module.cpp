@@ -6,6 +6,7 @@
 #include "world/anchor.h"
 #include "world/gravity.h"
 #include "world/lattice.h"
+#include "world/materials.h"
 #include "world/surface.h"
 #include "world/types.h"
 #include "world/world.h"
@@ -815,7 +816,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         const int tB = bl_rnd(prng, 18, 22);
         const int slit = bl_rnd(prng, 3, 4);
         const int pPlat0 = tA + gap + tB + slit;
-        (void)bl_rnd(prng, 18, 24);
+        const int zPlat = bl_rnd(prng, 18, 24);
         const int backW = kMacroDim - pPlat0;
         const int tC = bl_rnd(prng, 12, 16);
         (void)backW;
@@ -829,14 +830,19 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         const int wellW = bl_rnd(prng, 10, 13);
         (void)bl_rnd(prng, 4, tA - wellW - 4);
         (void)bl_rnd(prng, 0, kMacroDim - 1);
-        for (int i = 0; i < 7; ++i) (void)bl_rnd(prng, 0, 5);
+        int deckZ[8];
+        for (int i = 0; i < 7; ++i) deckZ[i] = 10 + i * 16 + bl_rnd(prng, 0, 5);
+        deckZ[7] = zPlat - 6;
+        int boreY[3];
+        int boreZ[3];
         for (int i = 0; i < 3; ++i) {
-            (void)bl_rnd(prng, 0, kMacroDim - 4);
-            (void)bl_rnd(prng, 24, kMacroDim - 16);
+            boreY[i] = bl_pick_clear_y(bl_rnd(prng, 0, kMacroDim - 4), 5);
+            boreZ[i] = bl_rnd(prng, zPlat + 6, kMacroDim - 16);
         }
 
         const int secretS1Y = bl_pick_clear_y(yc1 + 18, 6);
         const int secretS2Y = bl_pick_clear_y(yc1 + 42, 6);
+        const int bypassBore = static_cast<int>(hash_u32(ctx.seed ^ 0x5AFEu) % 3u);
         const int s1x = wrap_macro(rot + tA - 3);
         if (bl_try_hang_light(reg, world, layer, occupied, lightBudget, s1x,
                               wrap_macro(secretS1Y + 1), 6, downFace,
@@ -873,6 +879,34 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                               anchor_face_pack(0, +1), PropId::AcidBarrel,
                               kNoInteract, kNoLight) != entt::null)
             ++placed;
+        if (const Entity te = bl_try_stand_prop(
+                reg, world, layer, occupied, wrap_macro(rot + tA - 3),
+                wrap_macro(secretS1Y + 1), 2, upFace, anchor_face_pack(0, +1),
+                PropId::WoodBox, kNoInteract, kNoLight);
+            te != entt::null) {
+            attach_crate(reg, te, container_row("technical_closet"), ctx.number,
+                         salt ^ 0x51A3u);
+            ++placed;
+        }
+        if (bl_try_stand_prop(reg, world, layer, occupied,
+                              wrap_macro(rot + tA + gap),
+                              wrap_macro(boreY[bypassBore] + 1),
+                              wrap_macro(boreZ[bypassBore] - 1), upFace,
+                              anchor_face_pack(0, +1), PropId::AcidCanister,
+                              kNoInteract, kNoLight) != entt::null)
+            ++placed;
+        if (const Entity se = bl_try_stand_prop(
+                reg, world, layer, occupied,
+                wrap_macro(rot + tA + gap + tB / 2 + 1),
+                wrap_macro(boreY[bypassBore] + 1),
+                wrap_macro(boreZ[bypassBore] - 1), upFace,
+                anchor_face_pack(0, +1), PropId::SupplyCrate, kNoInteract,
+                kNoLight);
+            se != entt::null) {
+            attach_crate(reg, se, container_row("safe"), ctx.number,
+                         salt ^ 0x5AFEu);
+            ++placed;
+        }
 
         static constexpr int kCraneZ[4] = {16, 40, 68, 96};
         for (int ci = 0; ci < 4; ++ci) {
@@ -921,6 +955,99 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 }
                 ++placed;
             }
+
+            if (place_prop_hanging(reg, world, layer, wrap_macro(cxMid),
+                                   wrap_macro(cy + 1), boomZ, downFace,
+                                   (ci & 1) == 0 ? PropId::AcidBarrel
+                                                 : PropId::GasCylinder,
+                                   1.0f, 0.0f) != entt::null)
+                ++placed;
+            if (place_prop_hanging(reg, world, layer, wrap_macro(cxMid),
+                                   wrap_macro(cy), boomZ, downFace,
+                                   (ci & 1) == 0 ? PropId::FuelBarrel
+                                                 : PropId::AcidBarrel,
+                                   1.0f, 0.0f) != entt::null)
+                ++placed;
+
+            if (ci == 1 || ci == 3) {
+                if (bl_try_stand_prop(reg, world, layer, occupied,
+                                      wrap_macro(cxMid + 1), cy, cageZ0,
+                                      upFace, anchor_face_pack(0, -1),
+                                      PropId::Workbench,
+                                      interact_row("workbench"),
+                                      kNoLight) != entt::null)
+                    ++placed;
+                if (bl_try_stand_prop(reg, world, layer, occupied,
+                                      wrap_macro(cxMid + 1),
+                                      wrap_macro(cy + 1), cageZ0, upFace,
+                                      anchor_face_pack(0, -1), PropId::Lathe,
+                                      interact_row("lathe"),
+                                      kNoLight) != entt::null)
+                    ++placed;
+                const bool hasCeil = lightBudget > 0u;
+                if (bl_try_stand_prop(reg, world, layer, occupied,
+                                      wrap_macro(cxMid - 1),
+                                      wrap_macro(cy + 1), cageZ0, upFace,
+                                      anchor_face_pack(0, -1),
+                                      PropId::Terminal,
+                                      interact_row("terminal"),
+                                      hasCeil ? light_row("terminal")
+                                              : kNoLight) != entt::null) {
+                    if (hasCeil) --lightBudget;
+                    ++placed;
+                }
+                if (bl_try_stand_prop(reg, world, layer, occupied,
+                                      wrap_macro(cxMid),
+                                      wrap_macro(cy + 2), cageZ0, upFace,
+                                      anchor_face_pack(0, -1),
+                                      PropId::DrinkingFountain,
+                                      interact_row("drinking_fountain"),
+                                      kNoLight) != entt::null)
+                    ++placed;
+            }
+            if (ci == 0 || ci == 2) {
+                if (bl_try_stand_prop(reg, world, layer, occupied,
+                                      wrap_macro(cxMid + 1), cy, cageZ0,
+                                      upFace, anchor_face_pack(0, -1),
+                                      PropId::Workbench,
+                                      interact_row("workbench"),
+                                      kNoLight) != entt::null)
+                    ++placed;
+                if (bl_try_stand_prop(reg, world, layer, occupied,
+                                      wrap_macro(cxMid + 1),
+                                      wrap_macro(cy + 1), cageZ0, upFace,
+                                      anchor_face_pack(0, -1), PropId::Lathe,
+                                      interact_row("lathe"),
+                                      kNoLight) != entt::null)
+                    ++placed;
+                if (bl_try_stand_prop(reg, world, layer, occupied,
+                                      wrap_macro(cxMid - 1),
+                                      wrap_macro(cy + 1), cageZ0, upFace,
+                                      anchor_face_pack(0, -1),
+                                      PropId::CableDrum, kNoInteract,
+                                      kNoLight) != entt::null)
+                    ++placed;
+                if (const Entity wb = bl_try_stand_prop(
+                        reg, world, layer, occupied, wrap_macro(cxMid),
+                        wrap_macro(cy + 2), cageZ0, upFace,
+                        anchor_face_pack(0, -1), PropId::WoodBox, kNoInteract,
+                        kNoLight);
+                    wb != entt::null) {
+                    attach_crate(reg, wb, container_row("workshop_cabinet"),
+                                 ctx.number, salt ^ 0x5E17u);
+                    ++placed;
+                }
+                for (const int dz : {1, 2}) {
+                    if (bl_place_wall_fixture(
+                            reg, world, layer, wrap_macro(rot + tA - 1),
+                            wrap_macro(cy), wrap_macro(boomZ - dz),
+                            anchor_face_pack(0, +1), PropId::WaterValve,
+                            0.177f, 0.18f) != entt::null) {
+                        ++placed;
+                        break;
+                    }
+                }
+            }
         }
 
         static constexpr int kButtYOff[4] = {0, 32, 64, 96};
@@ -936,7 +1063,127 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                   0.22f, 0.0f))
                 ++placed;
         }
+
+        const CellType treadMat = material_row("tread");
+        const CellType rubberMat = material_row("rubber_floor");
+        std::uint32_t shelves = 0u;
+        std::uint32_t guardPosts = 0u;
+        static constexpr PropId kShelfProps[4] = {
+            PropId::CableDrum, PropId::GasCylinder, PropId::FuelBarrel,
+            PropId::SupplyCrate};
+        for (int di = 0; di < 8 && (shelves < 20u || guardPosts < 6u); ++di) {
+            const int z = deckZ[di];
+            if (z < 4 || z > kMacroDim - 4) continue;
+            for (int yy = 0; yy < kMacroDim; ++yy) {
+                const int yr = wrap_macro(yy + 1);
+                for (int x = 0;
+                     x < kMacroDim && (shelves < 20u || guardPosts < 6u);
+                     ++x) {
+                    if (bl_in_lattice_box(x, yy, kFastLobbyR)) continue;
+                    const CellType fm1 = grid.cell(x, yy, z - 1);
+                    if (fm1 != treadMat && fm1 != rubberMat) continue;
+                    const CellType fm2 = grid.cell(x, yr, z - 1);
+                    if (fm2 != treadMat && fm2 != rubberMat) continue;
+                    if (grid.mask(x, yy, z - 1).empty() ||
+                        grid.mask(x, yr, z - 1).empty())
+                        continue;
+                    if (!grid.mask(x, yy, z).empty() ||
+                        !grid.mask(x, yr, z).empty() ||
+                        !grid.mask(x, yy, z + 1).empty())
+                        continue;
+
+                    if (!grid.mask(wrap_macro(x - 1), yy, z).empty() &&
+                        guardPosts < 6u) {
+                        if (bl_try_stand_prop(
+                                reg, world, layer, occupied, x, yy, z - 1,
+                                upFace, anchor_face_pack(0, +1),
+                                PropId::KitchenTable,
+                                interact_row("kitchen_table"),
+                                kNoLight) != entt::null) {
+                            ++placed;
+                            (void)bl_try_stand_prop(
+                                reg, world, layer, occupied, x, yr, z - 1,
+                                upFace, anchor_face_pack(0, +1),
+                                PropId::MetalChair, kNoInteract, kNoLight);
+                            (void)bl_try_stand_prop(
+                                reg, world, layer, occupied,
+                                wrap_macro(x + 1), yy, z - 1, upFace,
+                                anchor_face_pack(1, -1), PropId::MetalChair,
+                                kNoInteract, kNoLight);
+                            if (const Entity cr = bl_try_stand_prop(
+                                    reg, world, layer, occupied,
+                                    wrap_macro(x + 1), yr, z - 1, upFace,
+                                    anchor_face_pack(1, -1),
+                                    PropId::SupplyCrate, kNoInteract,
+                                    kNoLight);
+                                cr != entt::null) {
+                                attach_crate(
+                                    reg, cr, container_row("guard_locker"),
+                                    ctx.number,
+                                    hash_u32(salt ^ (0x6050u +
+                                                     static_cast<std::uint32_t>(
+                                                         guardPosts))));
+                            }
+                            if (bl_place_wall_fixture(
+                                    reg, world, layer, wrap_macro(x - 1), yy,
+                                    z, anchor_face_pack(0, +1),
+                                    PropId::NoticeBoard, 0.040f,
+                                    0.26f) != entt::null)
+                                ++placed;
+                            if (bl_place_wall_fixture(
+                                    reg, world, layer, wrap_macro(x - 1), yr,
+                                    z, anchor_face_pack(0, +1),
+                                    PropId::SignDanger6000v, 0.040f,
+                                    0.26f) != entt::null)
+                                ++placed;
+                            ++guardPosts;
+                        }
+                    } else if ((x % 16) == 5 && shelves < 20u) {
+                        const PropId sp = kShelfProps[shelves & 3u];
+                        if (const Entity sh = bl_try_stand_prop(
+                                reg, world, layer, occupied, x, yy, z - 1,
+                                upFace, anchor_face_pack(0, +1), sp,
+                                kNoInteract, kNoLight);
+                            sh != entt::null) {
+                            if (sp == PropId::SupplyCrate)
+                                attach_crate(reg, sh,
+                                             container_row("public_box"),
+                                             ctx.number,
+                                             hash_u32(salt ^ (0x60B0u +
+                                                              shelves)));
+                            ++shelves;
+                            ++placed;
+                        }
+                    }
+                }
+            }
+        }
     }
+
+    const LightId hubAxisLight[4] = {
+        light_row("lift_beacon_cyan"),
+        light_row("sodium_depot_lamp"),
+        light_row("quartz_uv_lamp"),
+        light_row("lift_beacon_red"),
+    };
+    std::uint32_t sanBlocks = 0u;
+
+    auto bl_beacon_near = [&](int px, int py) -> LightId {
+        int bestHub = 0;
+        int bestD = 0x7FFFFFFF;
+        for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+            std::uint8_t ha = 0u, hb = 0u;
+            fast_hub_cell(hub, ha, hb);
+            const int d =
+                std::abs(wrap_delta(px, static_cast<int>(ha), kMacroDim)) +
+                std::abs(wrap_delta(py, static_cast<int>(hb), kMacroDim));
+            if (d < bestD) {
+                bestD = d;
+                bestHub = hub;
+            }
+        }
+        return hubAxisLight[bestHub & 3];
+    };
 
     for (std::size_t ri = 0u; ri < ctx.rooms.size(); ++ri) {
         const RoomId id = static_cast<RoomId>(ri + 1u);
@@ -969,12 +1216,6 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         const float yaw = static_cast<float>(rh & 3u) * kHalfPi;
         const int liftHub = fast_hub_near(cx, cy);
         const bool isLiftNode = liftHub >= 0;
-        const LightId hubAxisLight[4] = {
-            light_row("lift_beacon_cyan"),
-            light_row("sodium_depot_lamp"),
-            light_row("quartz_uv_lamp"),
-            light_row("lift_beacon_red"),
-        };
 
         auto hang_lobby_ceil = [&](int lx, int ly, PropId pid, LightId lid,
                                    float lyaw, bool allowStepUp) -> bool {
@@ -1073,6 +1314,77 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     ++placed;
                 }
             }
+        }
+
+        auto bl_stand_at = [&](int ox, int oy, PropId pid, InteractId iid,
+                               LightId lid) -> bool {
+            if (surface_face_at(grid, wrap_macro(cx + ox), wrap_macro(cy + oy),
+                                wrap_macro(floorCz), upFace)
+                    .columns == 0)
+                return false;
+            return bl_try_stand_prop(reg, world, layer, occupied,
+                                     wrap_macro(cx + ox), wrap_macro(cy + oy),
+                                     wrap_macro(floorCz), upFace,
+                                     anchor_face_pack(0, +1), pid, iid,
+                                     lid) != entt::null;
+        };
+        auto bl_wall_at = [&](int ox, int oy, int faceAxis, int faceDir,
+                              PropId pid, float depth, float shift) -> bool {
+            return bl_place_wall_fixture(reg, world, layer, wrap_macro(cx + ox),
+                                         wrap_macro(cy + oy), wrap_macro(cz),
+                                         anchor_face_pack(faceAxis, faceDir),
+                                         pid, depth,
+                                         shift) != entt::null;
+        };
+
+        if (band == 0 && isLiftNode) {
+            if (bl_stand_at(-2, 2, PropId::Bench, interact_row("bench"),
+                            kNoLight))
+                ++placed;
+            if (bl_stand_at(2, 2, PropId::DrinkingFountain,
+                            interact_row("drinking_fountain"), kNoLight))
+                ++placed;
+        }
+        if (isLiftNode && (band & 3) == 0) {
+            if (bl_wall_at(-3, 0, 0, +1, PropId::Radiator, 0.14f, 0.26f))
+                ++placed;
+        }
+        if (band == 0 && !isLiftNode && (rh % 3u) == 0u && sanBlocks < 4u) {
+            std::uint32_t pieces = 0u;
+            if (bl_stand_at(-2, -2, PropId::ToiletPan, kNoInteract, kNoLight))
+                ++pieces;
+            if (bl_stand_at(2, -2, PropId::Sink, interact_row("sink"),
+                            kNoLight))
+                ++pieces;
+            if (bl_wall_at(-3, 0, 0, +1, PropId::Radiator, 0.14f, 0.26f))
+                ++pieces;
+            if (bl_wall_at(3, 0, 0, -1, PropId::SignBiohazard, 0.040f, 0.26f))
+                ++pieces;
+            if (pieces >= 3u) ++sanBlocks;
+            placed += pieces;
+        }
+        if (band == 0 && !isLiftNode && (rh % 3u) != 0u) {
+            if (bl_try_stand_prop(reg, world, layer, occupied,
+                                  wrap_macro(cx - 2), wrap_macro(cy - 2),
+                                  wrap_macro(floorCz), upFace,
+                                  anchor_face_pack(0, +1), PropId::BedCot,
+                                  kNoInteract, kNoLight) != entt::null)
+                ++placed;
+            if (const Entity bn = bl_try_stand_prop(
+                    reg, world, layer, occupied, wrap_macro(cx + 2),
+                    wrap_macro(cy - 2), wrap_macro(floorCz), upFace,
+                    anchor_face_pack(0, +1), PropId::Bench,
+                    interact_row("bench"), kNoLight);
+                bn != entt::null) {
+                attach_crate(reg, bn, container_row("shelter_reserve"),
+                             ctx.number, salt ^ 0x5E53u);
+                ++placed;
+            }
+            if (bl_stand_at(-2, 2, PropId::WaterBarrel, kNoInteract, kNoLight))
+                ++placed;
+            if (bl_wall_at(-3, 0, 0, +1, PropId::MedicineCabinet, 0.159f,
+                           0.28f))
+                ++placed;
         }
 
         struct ShaftSlot {
@@ -1309,6 +1621,25 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                         }
                     }
                 }
+
+                if ((x % 32) == 8 && hasWall && lightBudget > 0u &&
+                    !bl_bit_get(occupied,
+                                bl_ci(x, wallLo ? ay - 1 : ay + 1,
+                                      walkZ + 1))) {
+                    const int bwy = wallLo ? ay - 1 : ay + 1;
+                    const std::uint8_t bface =
+                        anchor_face_pack(1, wallLo ? +1 : -1);
+                    if (const Entity be = bl_place_wall_fixture(
+                            reg, world, layer, x, wrap_macro(bwy), walkZ + 1,
+                            bface, PropId::FloodLamp, 0.10f, 0.30f);
+                        be != entt::null) {
+                        attach_prop_light(reg, be, bl_beacon_near(x, ay));
+                        bl_bit_set(occupied,
+                                   bl_ci(x, wrap_macro(bwy), walkZ + 1));
+                        --lightBudget;
+                        ++placed;
+                    }
+                }
             }
         }
         for (int col = 0; col < kLatticeDim; ++col) {
@@ -1359,6 +1690,25 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                                  : light_row("sodium_depot_lamp"),
                                           0.16f, 0.0f)) {
                         lightBins[bl_bin4_idx(ax, y, walkZ + 1)] = 1u;
+                        ++placed;
+                    }
+                }
+
+                if ((y % 32) == 8 && hasWall && lightBudget > 0u &&
+                    !bl_bit_get(occupied,
+                                bl_ci(wallLo ? ax - 1 : ax + 1, y,
+                                      walkZ + 1))) {
+                    const int bwx = wallLo ? ax - 1 : ax + 1;
+                    const std::uint8_t bface =
+                        anchor_face_pack(0, wallLo ? +1 : -1);
+                    if (const Entity be = bl_place_wall_fixture(
+                            reg, world, layer, wrap_macro(bwx), y, walkZ + 1,
+                            bface, PropId::FloodLamp, 0.10f, 0.30f);
+                        be != entt::null) {
+                        attach_prop_light(reg, be, bl_beacon_near(ax, y));
+                        bl_bit_set(occupied,
+                                   bl_ci(wrap_macro(bwx), y, walkZ + 1));
+                        --lightBudget;
                         ++placed;
                     }
                 }

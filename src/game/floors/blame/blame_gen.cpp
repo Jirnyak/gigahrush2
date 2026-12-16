@@ -11,6 +11,7 @@
 #include "world/world.h"
 
 #include <cstdint>
+#include <cstdlib>
 #include <vector>
 
 namespace giga::game {
@@ -33,6 +34,7 @@ struct BlameMats {
     CellType rubber;
     CellType rubber_floor;
     CellType rubble;
+    CellType rubble_concrete;
     CellType rust;
     CellType shop_shutter;
     CellType slab_tan;
@@ -57,6 +59,7 @@ const BlameMats& mats() {
         material_row("rubber"),
         material_row("rubber_floor"),
         material_row("rubble"),
+        material_row("rubble_concrete"),
         material_row("rust"),
         material_row("shop_shutter"),
         material_row("slab_tan"),
@@ -617,8 +620,36 @@ void stamp_deck_row(MacroGrid& g, SubField<CellType>& sm, int x0, int x1,
         }
 }
 
+struct BlBridgeSpan {
+    int deck;
+    int y;
+    int x0;
+    int x1;
+    bool side;
+    bool forced;
+};
+
+bool bl_gap_side(const Plan& p, int x0, int x1) {
+    return x0 < p.tA + p.gap && x1 > p.tA;
+}
+
+bool bl_span_reroute(const std::vector<BlBridgeSpan>& spans,
+                     const Plan& p, int idx) {
+    const BlBridgeSpan& a = spans[static_cast<std::size_t>(idx)];
+    for (int j = 0; j < static_cast<int>(spans.size()); ++j) {
+        if (j == idx) continue;
+        const BlBridgeSpan& b = spans[static_cast<std::size_t>(j)];
+        if (b.deck == a.deck || !b.side) continue;
+        if (std::abs(p.deckZ[b.deck] - p.deckZ[a.deck]) > 24) continue;
+        if (std::abs(b.y - a.y) > 2) continue;
+        if (b.x0 < a.x1 && a.x0 < b.x1) return true;
+    }
+    return false;
+}
+
 void stamp_bridges(MacroGrid& g, SubField<CellType>& sm, Sculpt& s,
-                   const Plan& p, std::uint32_t& rng) {
+                   const Plan& p, std::uint32_t& rng, std::uint32_t seed,
+                   std::vector<BlBridgeSpan>& spans) {
     const int r = p.rot;
     for (int i = 0; i < p.nDecks; ++i) {
         const int z = p.deckZ[i];
@@ -640,23 +671,132 @@ void stamp_bridges(MacroGrid& g, SubField<CellType>& sm, Sculpt& s,
                 if (!clear || b >= kDim) { x = b + 1; continue; }
                 const int len = b - x;
                 if (len >= 3 && len <= 44 && rnd(rng, 0, 2) != 0) {
-                    const bool rubberDeck = ((i + y) & 1) != 0;
-                    const bool broken = (len >= 8 && rnd(rng, 0, 3) == 0);
-                    const int bx = broken ? (r + x + len / 2) : -9999;
-                    stamp_deck_row(g, sm, r + x, r + b, y, 2, z,
-                                   rubberDeck ? mats().rubber_floor
-                                              : mats().tread,
-                                   rubberDeck ? kAllBits : kGrateBars, bx);
-                    if (broken) {
-                        for (int row = 0; row < 2; ++row) {
-                            put_bits(g, sm, bx - 1, y + row, z - 1, 7,
-                                     0x8080808080808080ull, mats().rubble);
-                            put_bits(g, sm, bx + 1, y + row, z - 1, 7,
-                                     0x0101010101010101ull, mats().rubble);
-                        }
-                    }
+                    spans.push_back(BlBridgeSpan{i, y, x, b,
+                                                 bl_gap_side(p, x, b), false});
                 }
                 x = b + 1;
+            }
+        }
+    }
+
+    std::uint32_t crng = hash_u32(seed ^ 0xB10D3C01u);
+    const int nCollapses = 1 + static_cast<int>(crng % 2u);
+    int collapsed = 0;
+    for (int i = 0;
+         i < static_cast<int>(spans.size()) && collapsed < nCollapses; ++i) {
+        BlBridgeSpan& sp = spans[static_cast<std::size_t>(i)];
+        if (!sp.side || sp.x1 - sp.x0 < 10 || sp.forced) continue;
+        bool deckTaken = false;
+        for (const BlBridgeSpan& o : spans)
+            if (o.forced && o.deck == sp.deck) deckTaken = true;
+        if (deckTaken) continue;
+        if (!bl_span_reroute(spans, p, i)) continue;
+        sp.forced = true;
+        ++collapsed;
+    }
+
+    for (const BlBridgeSpan& sp : spans) {
+        const int z = p.deckZ[sp.deck];
+        const bool rubberDeck = ((sp.deck + sp.y) & 1) != 0;
+        const bool broken = sp.forced ||
+                            (sp.x1 - sp.x0 >= 8 && rnd(rng, 0, 3) == 0);
+        if (!broken) {
+            stamp_deck_row(g, sm, r + sp.x0, r + sp.x1, sp.y, 2, z,
+                           rubberDeck ? mats().rubber_floor : mats().tread,
+                           rubberDeck ? kAllBits : kGrateBars, -9999);
+            continue;
+        }
+        const int mid = sp.forced ? r + p.tA + p.gap / 2 : r + sp.x0 + (sp.x1 - sp.x0) / 2;
+        const int bx = mid >= r + sp.x0 + 2 && mid < r + sp.x1 - 1
+                           ? mid : r + sp.x0 + (sp.x1 - sp.x0) / 2;
+        stamp_deck_row(g, sm, r + sp.x0, r + sp.x1, sp.y, 2, z,
+                       rubberDeck ? mats().rubber_floor : mats().tread,
+                       rubberDeck ? kAllBits : kGrateBars, bx);
+        const CellType tooth = sp.forced ? mats().rubble_concrete : mats().rubble;
+        for (int row = 0; row < 2; ++row) {
+            put_bits(g, sm, bx - 1, sp.y + row, z - 1, 7,
+                     0x8080808080808080ull, tooth);
+            put_bits(g, sm, bx + 1, sp.y + row, z - 1, 7,
+                     0x0101010101010101ull, tooth);
+        }
+    }
+}
+
+void stamp_buttress_ribs(MacroGrid& g, SubField<CellType>& sm, const Plan& p) {
+    const int r = p.rot;
+    static constexpr int kButtYOff[4] = {0, 32, 64, 96};
+    static constexpr int kButtZ0[4] = {10, 40, 70, 96};
+    for (int bi = 0; bi < 4; ++bi) {
+        const int y0 = pick_clear_y(p.yc1 + kButtYOff[bi] + 10, 6);
+        const int z0 = kButtZ0[bi];
+        const bool rising = (bi & 1) == 0;
+        for (int step = 0; step < p.gap + 2; ++step) {
+            const int x = r + p.tA - 1 + step;
+            const int dz = (step * 3) / 4;
+            const int z = wrap_macro(rising ? (z0 + dz) : (z0 + 12 - dz));
+            for (int dy = 0; dy < 4; ++dy) {
+                const int y = wrap_macro(y0 + dy);
+                if (dy != 0 && dy != 3) continue;
+                for (int wz = 0; wz < kSubDim; ++wz)
+                    put_bits(g, sm, x, y, z, wz, kThinX01,
+                             wz < 2 ? mats().tread : mats().concrete);
+                put_bits(g, sm, x, y, wrap_macro(z - 2), 0, kThinX34,
+                         mats().dirty_concrete);
+            }
+        }
+    }
+}
+
+void stamp_deck_ascents(MacroGrid& g, SubField<CellType>& sm, Sculpt& s,
+                        const Plan& p,
+                        const std::vector<BlBridgeSpan>& spans) {
+    static constexpr int kArteryZ[4] = {3, 35, 67, 99};
+    const int r = p.rot;
+    for (const BlBridgeSpan& sp : spans) {
+        if (!sp.side || sp.x1 - sp.x0 < 6) continue;
+        const int z = p.deckZ[sp.deck];
+        int targetZ = 0;
+        int bestRise = 13;
+        for (const int az : kArteryZ) {
+            const int rise = az - z;
+            if (rise > 0 && rise < bestRise) {
+                bestRise = rise;
+                targetZ = az;
+            }
+        }
+        if (targetZ == 0) continue;
+        int bestAy = 0;
+        int bestDy = kDim;
+        for (int ny = 0; ny < kLatticeDim; ++ny) {
+            const int ay = lattice_coord(ny) + 2;
+            const int dy = wrap_delta(sp.y, ay, kDim);
+            if (std::abs(dy) < bestDy) {
+                bestDy = std::abs(dy);
+                bestAy = ay;
+            }
+        }
+        if (bestDy > 20) continue;
+        const int dyv = wrap_delta(sp.y, bestAy, kDim);
+        const int steps = std::max(bestRise, std::abs(dyv));
+        if (steps < 2) continue;
+        const int x0 = wrap_macro(r + ((sp.deck & 1) != 0 ? sp.x1 - 1 : sp.x0));
+        bool clear = true;
+        for (int t = 1; t <= steps && clear; ++t) {
+            const int yy = wrap_macro(sp.y + (dyv * t) / steps);
+            const int zz = wrap_macro(z + (bestRise * t) / steps);
+            for (int hz = 0; hz < 3 && clear; ++hz)
+                clear = !s.solid(x0, yy, zz + hz);
+        }
+        if (!clear) continue;
+        const bool wide = (sp.deck & 1) == 0;
+        for (int t = 1; t <= steps; ++t) {
+            const int yy = wrap_macro(sp.y + (dyv * t) / steps);
+            const int zz = wrap_macro(z + (bestRise * t) / steps);
+            for (int row = 0; row < (wide ? 2 : 1); ++row) {
+                put_bits(g, sm, x0, yy + row, wrap_macro(zz - 1), 6, kAllBits,
+                         mats().dirty_concrete);
+                put_bits(g, sm, x0, yy + row, wrap_macro(zz - 1), 7, kAllBits,
+                         mats().tread);
             }
         }
     }
@@ -732,6 +872,91 @@ void stamp_cranes_and_hanging_cages(MacroGrid& g, SubField<CellType>& sm,
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+void stamp_crane_artery_beams(MacroGrid& g, SubField<CellType>& sm, Sculpt& s,
+                              const Plan& p) {
+    static constexpr int kArteryZ[4] = {3, 35, 67, 99};
+    static constexpr int kCraneZ[4] = {16, 40, 68, 96};
+    for (int ci = 0; ci < 4; ++ci) {
+        const int cy = pick_clear_y(p.yc1 + ci * 32 + 22, 7);
+        const int cageZ0 = kCraneZ[ci] - 7;
+        const int cxMid = wrap_macro(p.rot + p.tA + p.gap / 2);
+        if (in_any_lattice_footprint(cxMid, cy)) continue;
+        int targetZ = 0;
+        int bestRise = 13;
+        for (const int az : kArteryZ) {
+            const int rise = az - cageZ0;
+            if (rise > 0 && rise < bestRise) {
+                bestRise = rise;
+                targetZ = az;
+            }
+        }
+        if (targetZ == 0) continue;
+        int bestAy = 0;
+        int bestDy = kDim;
+        for (int ny = 0; ny < kLatticeDim; ++ny) {
+            const int ay = lattice_coord(ny) + 2;
+            const int dy = wrap_delta(cy, ay, kDim);
+            if (std::abs(dy) < bestDy) {
+                bestDy = std::abs(dy);
+                bestAy = ay;
+            }
+        }
+        if (bestDy > 20 || in_any_lattice_footprint(cxMid, bestAy)) continue;
+        const int dyv = wrap_delta(cy, bestAy, kDim);
+        const int steps = std::max(bestRise, std::abs(dyv));
+        if (steps < 2) continue;
+        bool clear = true;
+        for (int t = 1; t <= steps && clear; ++t) {
+            const int yy = wrap_macro(cy + (dyv * t) / steps);
+            const int zz = wrap_macro(cageZ0 + (bestRise * t) / steps);
+            for (int hz = 0; hz < 3 && clear; ++hz)
+                clear = !s.solid(cxMid, yy, zz + hz) &&
+                        !s.solid(cxMid + 1, yy, zz + hz);
+        }
+        if (!clear) continue;
+        for (int t = 1; t <= steps; ++t) {
+            const int yy = wrap_macro(cy + (dyv * t) / steps);
+            const int zz = wrap_macro(cageZ0 + (bestRise * t) / steps);
+            for (int dx = 0; dx < 2; ++dx) {
+                put_bits(g, sm, cxMid + dx, yy, wrap_macro(zz - 1), 6, kAllBits,
+                         mats().dirty_concrete);
+                put_bits(g, sm, cxMid + dx, yy, wrap_macro(zz - 1), 7, kAllBits,
+                         mats().tread);
+            }
+            put_bits(g, sm, cxMid, yy, wrap_macro(zz - 1), 0, kThinX34,
+                     mats().pipe_metal);
+        }
+    }
+}
+
+void stamp_pylon_slits_and_grates(World& world, MacroGrid& g,
+                                  SubField<CellType>& sm,
+                                  const NodeInfo (&nodes)[kLatticeDim][kLatticeDim]) {
+    for (int ny = 0; ny < kLatticeDim; ++ny) {
+        for (int nx = 0; nx < kLatticeDim; ++nx) {
+            if (!nodes[ny][nx].pylon) continue;
+            const int cx = lattice_coord(nx), cy = lattice_coord(ny);
+            for (int k = 0; k < 16; k += 4) {
+                const int walkZ = 8 * k + 3;
+                for (int z = walkZ; z <= walkZ + 1; ++z) {
+                    for (int wz = 2; wz <= 5; ++wz) {
+                        for (int sy = 3; sy <= 4; ++sy) {
+                            put_atom(world, cx + 3, cy, z, 4, sy, wz, kCellAir);
+                            put_atom(world, cx - 3, cy, z, 3, sy, wz, kCellAir);
+                            put_atom(world, cx, cy + 3, z, 3, 4, wz, kCellAir);
+                            put_atom(world, cx, cy - 3, z, 3, 4, wz, kCellAir);
+                        }
+                    }
+                }
+                put_bits(g, sm, cx + 2, cy, walkZ - 1, 7, kGrateBars,
+                         mats().tread);
+                put_bits(g, sm, cx - 2, cy, walkZ - 1, 7, kGrateBars,
+                         mats().tread);
             }
         }
     }
@@ -1038,6 +1263,47 @@ void stamp_lattice_arteries(MacroGrid& g, SubField<CellType>& sm, Sculpt& s) {
     }
 }
 
+void stamp_beacon_cable_trunks(MacroGrid& g, SubField<CellType>& sm) {
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t hx8 = 0u, hy8 = 0u;
+        fast_hub_cell(hub, hx8, hy8);
+        const int hx = static_cast<int>(hx8);
+        const int hy = static_cast<int>(hy8);
+        for (const int k : {0, 4, 8, 12}) {
+            const int cz = 8 * k + 5;
+            const int ay = wrap_macro(hy + 2);
+            const int ax = wrap_macro(hx - 2);
+            for (int d = 3; d <= 30; ++d) {
+                if (g.mask(wrap_macro(hx + d), ay, cz).empty())
+                    put_bits(g, sm, hx + d, ay, cz, 0, kThinX34,
+                             mats().pipe_metal);
+                if (g.mask(wrap_macro(hx - d), ay, cz).empty())
+                    put_bits(g, sm, hx - d, ay, cz, 0, kThinX34,
+                             mats().pipe_metal);
+                if (g.mask(ax, wrap_macro(hy + d), cz).empty())
+                    put_bits(g, sm, ax, hy + d, cz, 0, kThinX34,
+                             mats().pipe_metal);
+                if (g.mask(ax, wrap_macro(hy - d), cz).empty())
+                    put_bits(g, sm, ax, hy - d, cz, 0, kThinX34,
+                             mats().pipe_metal);
+            }
+        }
+    }
+}
+
+void stamp_acid_bypass_bulkhead(World& world, const Plan& p,
+                                std::uint32_t seed) {
+    const int bore = static_cast<int>(hash_u32(seed ^ 0x5AFEu) % 3u);
+    MacroGrid& g = world.grid();
+    SubField<CellType>& sm =
+        world.subfields().get_or_create<CellType>(kSubMaterialName);
+    const int x0 = p.rot + p.tA + p.gap + p.tB / 2;
+    for (int y = p.boreY[bore]; y < p.boreY[bore] + 3; ++y)
+        for (int z = p.boreZ[bore]; z < p.boreZ[bore] + 3; ++z)
+            put_cell(g, sm, x0, y, z, ((z ^ y) & 1) != 0 ? mats().tin
+                                                          : mats().rust);
+}
+
 void pour_hanging_acid_and_gas(World& world, const Plan& p) {
     const int r = p.rot;
     const CellType cAcid = mats().acid;
@@ -1098,6 +1364,7 @@ void blame_apply_rules(World& world, int number, const FloorSpec&,
     Plan p;
     build_plan(p, seed, number);
     pour_hanging_acid_and_gas(world, p);
+    stamp_acid_bypass_bulkhead(world, p, seed);
 }
 
 void generate_blame_floor(World& world, int number, const FloorSpec&,
@@ -1141,22 +1408,38 @@ void generate_blame_floor(World& world, int number, const FloorSpec&,
     sm.reserve_pages(200000);
     stamp_sculpt(g, sm, s);
 
-    stamp_bridges(g, sm, s, p, deckRng);
+    std::vector<BlBridgeSpan> bridgeSpans;
+    stamp_bridges(g, sm, s, p, deckRng, seed, bridgeSpans);
+    stamp_buttress_ribs(g, sm, p);
     stamp_cranes_and_hanging_cages(g, sm, s, p);
+    stamp_crane_artery_beams(g, sm, s, p);
     stamp_secret_barriers(g, sm, p);
     stamp_catwalks(g, sm, s, nodes);
+    stamp_deck_ascents(g, sm, s, p, bridgeSpans);
     stamp_faces(g, sm, p, faceRng);
     stamp_roofs(g, sm, roofs);
     stamp_drift_catwalks(g, sm, s, drifts);
     stamp_lattice_spirals(g, sm);
     stamp_lattice_arteries(g, sm, s);
+    stamp_beacon_cable_trunks(g, sm);
+    stamp_pylon_slits_and_grates(world, g, sm, nodes);
 }
 
-std::uint32_t blame_rooms(int, std::uint32_t, FloorRooms& out,
-                          const FloorSpec*) {
+std::uint32_t blame_rooms(int number, std::uint32_t seed, FloorRooms& out,
+                          const FloorSpec* spec) {
+    Plan p;
+    build_plan(p, seed, number);
+    const int r = p.rot;
     std::int16_t declared[kVerbCount] = {};
     declared[kVerbShelter] = 10;
     std::uint32_t n = 0u;
+    std::uint32_t idx = 0u;
+    auto declare_zone = [&](const RoomBox& box, std::uint16_t tags,
+                            const std::int16_t* verbs) {
+        const std::uint16_t owner =
+            floor_room_owner(spec, seed, number, idx++, tags);
+        if (room_declare(out, &box, 1, tags, owner, verbs) != kNoRoom) ++n;
+    };
     for (int ny = 0; ny < kLatticeDim; ++ny)
         for (int nx = 0; nx < kLatticeDim; ++nx) {
             const int cx = lattice_coord(nx), cy = lattice_coord(ny);
@@ -1165,11 +1448,51 @@ std::uint32_t blame_rooms(int, std::uint32_t, FloorRooms& out,
                                   static_cast<std::uint8_t>(wrap_macro(cy - 2)),
                                   static_cast<std::uint8_t>(8 * k + 3),
                                   5, 5, 2};
-                if (room_declare(out, &box, 1, kRoomTagHermetic, 0,
-                                 declared) != kNoRoom)
-                    ++n;
+                declare_zone(box, kRoomTagHermetic, declared);
             }
         }
+
+    std::int16_t bastionVerbs[kVerbCount] = {};
+    bastionVerbs[kVerbShelter] = 4;
+    std::int16_t postVerbs[kVerbCount] = {};
+    postVerbs[kVerbPatrol] = 4;
+    std::int16_t craneVerbs[kVerbCount] = {};
+    craneVerbs[kVerbWork] = 4;
+    std::int16_t relayVerbs[kVerbCount] = {};
+    relayVerbs[kVerbStore] = 4;
+
+    for (int bi = 0; bi < 4; ++bi) {
+        const int y = pick_clear_y(p.yc1 + bi * 32 + 10, 6);
+        const RoomBox box{static_cast<std::uint8_t>(wrap_macro(r + 2)),
+                          static_cast<std::uint8_t>(wrap_macro(y)),
+                          3, 8, 4, 2};
+        declare_zone(box, 0u, bastionVerbs);
+    }
+    for (int di = 0; di < 4; ++di) {
+        const int deck = 2 * di + 1;
+        const int y = pick_clear_y(p.yc1 + di * 32 + 20, 6);
+        const RoomBox box{
+            static_cast<std::uint8_t>(wrap_macro(r + p.tA + 1)),
+            static_cast<std::uint8_t>(wrap_macro(y)),
+            static_cast<std::uint8_t>(p.deckZ[deck]), 3, 3, 2};
+        declare_zone(box, 0u, postVerbs);
+    }
+    static constexpr int kCraneZ[4] = {16, 40, 68, 96};
+    for (int ci = 0; ci < 4; ++ci) {
+        const int cy = pick_clear_y(p.yc1 + ci * 32 + 22, 7);
+        const RoomBox box{
+            static_cast<std::uint8_t>(wrap_macro(r + p.tA + p.gap / 2)),
+            static_cast<std::uint8_t>(wrap_macro(cy)),
+            static_cast<std::uint8_t>(kCraneZ[ci] - 7), 3, 3, 2};
+        declare_zone(box, 0u, craneVerbs);
+    }
+    for (int i = 0; i < 2; ++i) {
+        const int y = pick_clear_y(p.secretS1Y + 12 + i * 20, 6);
+        const RoomBox box{
+            static_cast<std::uint8_t>(wrap_macro(r + p.tA + p.gap + 2)),
+            static_cast<std::uint8_t>(wrap_macro(y)), 3, 4, 3, 2};
+        declare_zone(box, 0u, relayVerbs);
+    }
     return n;
 }
 
