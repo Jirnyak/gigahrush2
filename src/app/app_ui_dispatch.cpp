@@ -1085,8 +1085,12 @@ void draw_craft_modal(GameUiDispatchCtx& ctx) {
                             ImGuiWindowFlags_NoScrollWithMouse)
                          : ImGuiWindowFlags_None);
                 // Единое окно терминала с уникальным ID ###terminal_win (без коллизии с craft_ui)
-                if (ImGui::Begin("ТЕРМИНАЛ // ХРУЩНЕТ И СБОРКА###terminal_win", &craftOpen,
+                if (ImGui::Begin("ТЕРМИНАЛ // ЭВМ-86###terminal_win", &craftOpen,
                                  tflags)) {
+                    if (ImGui::Button(ctx.terminalTab == 2 ? "[ ПРОГРАММЫ ]"
+                                                           : "  ПРОГРАММЫ  "))
+                        ctx.terminalTab = 2;
+                    ImGui::SameLine();
                     if (ImGui::Button(ctx.terminalTab == 1 ? "[ ХРУЩНЕТ ]"
                                                            : "  ХРУЩНЕТ  "))
                         ctx.terminalTab = 1;
@@ -1098,6 +1102,23 @@ void draw_craft_modal(GameUiDispatchCtx& ctx) {
                     if (ctx.terminalTab == 1) {
                         const BloknetLiveSnap bsnap = make_bloknet_snap(ctx);
                         draw_bloknet_panel(ctx.bloknetUi, bsnap);
+                    } else if (ctx.terminalTab == 2) {
+                        if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
+                        ImGui::TextColored(crt::kPhosphor, "ПРОГРАММЫ ЭВМ");
+                        if (gpu::imgui_font_heading()) ImGui::PopFont();
+                        ImGui::Separator();
+                        ImGui::BulletText(
+                            "КОСТИ (2d6 до 21) — игровой стол на двоих: ставка, "
+                            "очерёдность, честные кости");
+                        ImGui::BulletText(
+                            "КОСТИ (2d6 до 31) — высокий стол: тот же порядок, "
+                            "порог выше");
+                        ImGui::Spacing();
+                        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 420.0f);
+                        ImGui::TextDisabled(
+                            "Сеанс открывает разговор: спросите жильца о программе — "
+                            "стол накроют при согласии и ставке.");
+                        ImGui::PopTextWrapPos();
                     } else {
                         const game::Equipped* ceq =
                             ctx.reg.try_get<const game::Equipped>(ctx.player);
@@ -1377,9 +1398,13 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                     const bool isHere = (f == ctx.currentFloor);
                     const bool unlocked = isHere || ctx.fastTravel.unlocked(f);
                     const game::FloorSpec* fsp = spec_for_floor(f);
-                    const bool highRisk = fsp && (fsp->hostility >= 0.65f || fsp->kind == game::FloorKind::Blame);
-                    char row[128];
-                    std::snprintf(row, sizeof row, "%s #%d  %s##ft%d",
+                    const bool deepFloor = f <= 1 || f == 15;
+                    const bool highRisk =
+                        fsp && (fsp->hostility >= 0.65f ||
+                                fsp->kind == game::FloorKind::Blame || deepFloor);
+                    char row[160];
+                    std::snprintf(row, sizeof row, "%s%s #%d  %s##ft%d",
+                                  f == game::kStartFloorNumber ? "[СТАРТ] " : "",
                                   isHere ? "[ЗДЕСЬ]" : (unlocked ? "[ВЫЗОВ]" : "[ЗАКРЫТ]"),
                                   f, floor_title_for_no(f), f);
                     const bool canJump = !isHere && unlocked && cabin >= 0 && cabinPower;
@@ -1662,12 +1687,17 @@ void draw_screens(GameUiDispatchCtx& ctx) {
                 char contLabel[48];
                 std::snprintf(contLabel, sizeof contLabel,
                               "Продолжить (Слот %d)", continueSlot);
+                ImGui::PushStyleColor(ImGuiCol_Text, crt::kPhosphor);
                 if (ImGui::Button(contLabel, btn)) {
                     ctx.saveSlot = continueSlot;
                     ctx.loadWanted = true;
                 }
+                ImGui::PopStyleColor();
             }
+            ImGui::PushStyleColor(ImGuiCol_Text, crt::kPhosphor);
             if (ImGui::Button("Новая игра", btn)) ctx.shell.menuPage = 2;
+            ImGui::PopStyleColor();
+            ImGui::PushStyleColor(ImGuiCol_Text, crt::kPhosphorDim);
             if (ImGui::Button("Загрузить", btn)) ctx.shell.menuPage = 1;
             if (ImGui::Button("Управление", btn)) {
                 ctx.shell.menuPage = 3;
@@ -1679,6 +1709,7 @@ void draw_screens(GameUiDispatchCtx& ctx) {
             }
             ImGui::Spacing();
             if (ImGui::Button("Выход", btn)) ctx.running = false;
+            ImGui::PopStyleColor();
         } else if (ctx.shell.menuPage == 1) {
             if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
             ImGui::TextColored(crt::kPhosphor, "ЗАГРУЗИТЬ");
@@ -1879,6 +1910,8 @@ void draw_screens(GameUiDispatchCtx& ctx) {
                 hint_row(lookBuf, "Обзор / освободить курсор");
                 hint_row(actBuf,
                          "Взаимодействие (двери, ящики, жильцы, станки сборки/разбора, терминал Хрущнета, лифт)");
+                hint_row("Хрущнет",
+                         "Блокнет и доски стояка — на терминалах этажей; программы ЭВМ — через разговор с жильцом");
                 hint_row(invBuf, "Рюкзак (клик — экипировка) и навыки / журнал / облегчение");
                 hint_row("Самосбор",
                          "При сирене укройтесь в кабине лифта (закройте створку) или в гермоотсеке");
@@ -1928,8 +1961,11 @@ void draw_screens(GameUiDispatchCtx& ctx) {
                 }
                 ImGui::PopStyleColor();
             } else {
+                ImGui::PushStyleColor(ImGuiCol_Text, crt::kPhosphor);
                 if (ImGui::Button("Продолжить", btn))
                     exec_console_cmd(ctx, "menu");
+                ImGui::PopStyleColor();
+                ImGui::PushStyleColor(ImGuiCol_Text, crt::kPhosphorDim);
                 if (ImGui::Button("Сохранить", btn))
                     exec_console_cmd(ctx, "save");
                 if (ImGui::Button("Загрузить", btn))
@@ -1946,6 +1982,7 @@ void draw_screens(GameUiDispatchCtx& ctx) {
                 if (ImGui::Button("В главное меню", btn))
                     ctx.pauseMenuReturnWanted = true;
                 if (ImGui::Button("Выйти", btn)) exec_console_cmd(ctx, "quit");
+                ImGui::PopStyleColor();
             }
         } else {
             if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
