@@ -1084,7 +1084,8 @@ endforeach()
 set(_win_want
     "game/antourage/antourage.h" "game/fast_travel.h" "game/floor_crates.h" "game/floor_seam.h"
     "game/floor_spec.h" "game/interact_table.h" "game/light_table.h"
-    "game/mob_spawn.h" "game/network.h" "game/prop_light.h" "game/prop_system.h" "game/room.h")
+    "game/mob_spawn.h" "game/network.h" "game/prop_light.h" "game/prop_net_table.h"
+    "game/prop_system.h" "game/room.h")
 file(STRINGS "${GIGA_ROOT}/src/game/floor_window.h" _win_incs ENCODING UTF-8
      REGEX "^[ \t]*#[ \t]*include")
 set(_win_have "")

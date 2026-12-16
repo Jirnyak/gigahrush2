@@ -10,5 +10,6 @@
 #include "game/mob_spawn.h"
 #include "game/network.h"
 #include "game/prop_light.h"
+#include "game/prop_net_table.h"
 #include "game/prop_system.h"
 #include "game/room.h"

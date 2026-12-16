@@ -176,6 +176,7 @@ speech_count        T    # кодоген: число строк speech_lines.cs
 particle_table      T
 prop_form_table     T
 prop_table          T
+prop_net_table      T    # кодоген gen_prop_net_table: сетевая запись навеса prop_net.csv (форма Б24/Р10)
 perk_table          T    # кодоген gen_perk_table: строки perks.csv (S34 Б8)
 quest_table         T    # кодоген gen_quest_table: строки quests.csv (S34 Б11)
 prop_verb           T    # глагол вещи: аргмакс строки пропа по глаголам деяния

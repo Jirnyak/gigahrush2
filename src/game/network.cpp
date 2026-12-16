@@ -274,7 +274,8 @@ void network_add_route_mask(NetworkTopology& topo, NetworkDomain domain,
 std::uint16_t network_add_source(NetworkTopology& topo, NetworkDomain domain,
                                  int cx, int cy, int cz,
                                  std::uint8_t supplyLevel, bool enabled,
-                                 std::uint32_t userTag) {
+                                 std::uint32_t userTag,
+                                 std::uint16_t capacity) {
     if (!network_valid(domain) || topo.nodes.size() >= kNoNetworkNode)
         return kNoNetworkNode;
     NetworkNode nd{};
@@ -285,6 +286,7 @@ std::uint16_t network_add_source(NetworkTopology& topo, NetworkDomain domain,
     nd.kind = static_cast<std::uint8_t>(NetworkNodeKind::Source);
     nd.enabled = enabled ? 1u : 0u;
     nd.supplyLevel = supplyLevel;
+    nd.capacity = capacity;
     const std::uint16_t id = static_cast<std::uint16_t>(topo.nodes.size());
     topo.nodes.push_back(nd);
     return id;
@@ -302,6 +304,7 @@ std::uint16_t network_add_switch(NetworkTopology& topo, NetworkDomain domain,
     nd.domain = static_cast<std::uint8_t>(domain);
     nd.kind = static_cast<std::uint8_t>(NetworkNodeKind::Switch);
     nd.enabled = enabled ? 1u : 0u;
+    nd.capacity = 0u;
     const std::uint16_t id = static_cast<std::uint16_t>(topo.nodes.size());
     topo.nodes.push_back(nd);
     return id;
@@ -319,6 +322,7 @@ std::uint16_t network_add_consumer(NetworkTopology& topo, NetworkDomain domain,
     nd.domain = static_cast<std::uint8_t>(domain);
     nd.kind = static_cast<std::uint8_t>(NetworkNodeKind::Consumer);
     nd.enabled = 1u;
+    nd.capacity = 0u;
     const std::uint16_t id = static_cast<std::uint16_t>(topo.nodes.size());
     topo.nodes.push_back(nd);
     return id;

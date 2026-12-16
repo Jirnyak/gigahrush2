@@ -170,7 +170,9 @@ struct PadicNetBuilder {
             return false;
         if (!padic_bit_get(routed, ci)) {
             padic_bit_set(routed, ci);
-            network_add_route_cell(topo, dom, wx, wy, wz);
+            // Форма Б24/Р10: маршрут — маска атомов клетки на момент прокладки;
+            // карв любого её атома снимает бит и рвёт маршрут.
+            network_add_route_mask(topo, dom, wx, wy, wz, grid.masks()[ci]);
         }
         return true;
     }
@@ -255,7 +257,7 @@ struct PadicNetBuilder {
         const std::uint16_t srcId =
             network_add_source(topo, dom, src.x, src.y, src.z, 0u, true, tag);
         if (srcId == kNoNetworkNode) return kNoNetworkNode;
-        network_add_route_cell(topo, dom, src.x, src.y, src.z);
+        network_add_route_mask(topo, dom, src.x, src.y, src.z, grid.masks()[sci]);
         padic_bit_set(forbidden, sci);
         for (int d = 0; d < 6; ++d) {
             const std::uint32_t nci = padic_ci(src.x + kPadicNetDir[d][0],
@@ -265,7 +267,7 @@ struct PadicNetBuilder {
         }
         (void)network_add_switch(topo, dom, sw.x, sw.y, sw.z, true, tag);
         padic_bit_set(routed, swci);
-        network_add_route_cell(topo, dom, sw.x, sw.y, sw.z);
+        network_add_route_mask(topo, dom, sw.x, sw.y, sw.z, grid.masks()[swci]);
         return srcId;
     }
 
@@ -537,19 +539,34 @@ void padic_build_networks(const FloorPlaceCtx& ctx) {
     };
 
     lay_padic_trunk(NetworkDomain::Power, 2, 2, 1, true);
+    // Лампа — consumer-навес (форма Б24/Р10): узел рождает строка пропа
+    // в data/prop_net.csv (домен/род/ёмкость), не слово модуля.
     auto lightView = ctx.reg.view<const Transform, const PropLight>();
     for (auto e : lightView) {
         const Transform& tr = lightView.get<const Transform>(e);
         if (tr.layer != ctx.layer) continue;
+        const PropOf* po = ctx.reg.try_get<const PropOf>(e);
+        if (po == nullptr) continue;
+        const PropNet& net = prop_net(po->id);
+        if (!prop_net_node(net) ||
+            net.kind != static_cast<std::uint8_t>(NetworkNodeKind::Consumer))
+            continue;
+        const auto dom = static_cast<NetworkDomain>(net.domain);
+        // Смещение ствола домена — как в wire_room_domain: power (2,2),
+        // water (3,2), gas (2,3); у vent ствола нет — наводка пустая.
+        int offA = 2, offB = 2;
+        if (net.domain == 1u) { offA = 3; offB = 2; }
+        else if (net.domain == 2u) { offA = 2; offB = 3; }
+        else if (net.domain == 3u) continue;
         const SubVoxelAnchor* anc = ctx.reg.try_get<const SubVoxelAnchor>(e);
         if (anc == nullptr) continue;
         const PadicNetCell pos{cell_of_metres(tr.pos.x), cell_of_metres(tr.pos.y),
                                cell_of_metres(tr.pos.z)};
         PadicNetCell wall{};
         if (!nb.find_anchor(grid, pos, anc, wall)) continue;
-        const PadicNetCell hint = padic_nearest_trunk(gf, wall, 2, 2);
-        if (nb.connect_spur(topo, NetworkDomain::Power, grid, wall, hint, 256u)) {
-            (void)nb.add_consumer_once(topo, NetworkDomain::Power, pos.x, pos.y, pos.z,
+        const PadicNetCell hint = padic_nearest_trunk(gf, wall, offA, offB);
+        if (nb.connect_spur(topo, dom, grid, wall, hint, 256u)) {
+            (void)nb.add_consumer_once(topo, dom, pos.x, pos.y, pos.z,
                                        static_cast<std::uint32_t>(entt::to_integral(e)));
         }
     }

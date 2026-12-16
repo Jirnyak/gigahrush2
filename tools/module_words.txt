@@ -54,10 +54,12 @@ MobKind                      # khrushi
 spawn_mob_at                 # khrushi
 
 # --- game/network.h
+NetworkNodeKind              # padic
 NetworkTopology              # blame,khrushi,padic
 kNoNetworkNode               # blame,khrushi,padic
 network_add_consumer         # blame,khrushi,padic
-network_add_route_cell       # blame,khrushi,padic
+network_add_route_cell       # blame,khrushi
+network_add_route_mask       # padic
 network_add_source           # blame,khrushi,padic
 network_add_switch           # blame,khrushi,padic
 network_set_source_phases    # blame,khrushi,padic
@@ -69,7 +71,13 @@ NetworkDomain                # blame,khrushi,padic
 PropLight                    # blame,khrushi,padic
 attach_prop_light            # khrushi,padic
 
+# --- game/prop_net_table.h
+PropNet                      # padic
+prop_net                     # padic
+prop_net_node                # padic
+
 # --- game/prop_system.h
+PropOf                       # padic
 StandSpot                    # khrushi,padic
 anchor_from_surface          # khrushi
 attach_prop_interact         # khrushi,padic
