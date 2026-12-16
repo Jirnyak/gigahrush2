@@ -12,7 +12,7 @@
 | body_atlas.ktx2 | 1 | 36.3 |
 | **ИТОГО** | **112** | **243.7** |
 
-Форматы: albedo — 24 UASTC 4x4 (vkFormat UNDEFINED, DFD cm166) и 12 BC7_SRGB, все 2048² 12 mip, Zstd (в файле метка ss=2 — фреймы ZSTD);
+Форматы (на момент замера GH2-0693): albedo — 24 UASTC 4x4 (vkFormat UNDEFINED) и 12 BC7_SRGB, все 2048² 12 mip, Zstd (в файле метка ss=2 — фреймы ZSTD);
 normal/roughness — BC7_UNORM 1024², 11 mip, Zstd-суперкомпрессия; body_atlas — R8G8B8A8_UNORM 256², 145 слоёв, без суперкомпрессии.
 
 ## Топ-20 самых тяжёлых
@@ -165,3 +165,13 @@ normal/roughness — BC7_UNORM 1024², 11 mip, Zstd-суперкомпресси
 | wood_table_worn.ktx2 | 4040461 | 3.85 | 2048x2048 | 0 | 12 | BC7_SRGB | 2 |
 | wood_table_worn_normal.ktx2 | 932649 | 0.89 | 1024x1024 | 0 | 11 | BC7_UNORM | 2 |
 | wood_table_worn_roughness.ktx2 | 857305 | 0.82 | 1024x1024 | 0 | 11 | BC7_UNORM | 2 |
+
+## После перепаковки (GH2-0694..0702, слот A4)
+
+Выполнено: все 37 albedo конвертированы в ETC1S (BasisLZ, qlevel 255, clevel 2) — это и есть «BasisU» из тикетов; гейт PSNR ≥ 32 dB против декода прежнего файла. normal/roughness НЕ тронуты: пробная перепаковка в UASTC+Zstd дала ОБРАТНЫЙ эффект (metal_grate_rusty_normal 0.11→0.16 МиБ, roughness 0.86→0.99 — BC7+Zstd жмётся лучше; сам BC7 перевоспроизвести нечем — toktx/ktx create не кодируют BC7).
+
+Итог: **243.7 → 133.3 МиБ** (112 файлов, `ktx2_inspect`). Состав: 34 albedo ETC1S+Zstd... точнее BasisLZ (ss=1), 3 albedo BC7_SRGB (отклонены гейтом: dirty_concrete 29.5 dB, terrazzo_tiles 29.7, asphalt_02 26.8 — остались как были), 74 BC7_UNORM 1K, body_atlas R8G8B8A8.
+
+Отклонённые гейтом три файла — кандидаты на перерисовку источника (высокочастотный шум/зерно, худший вход для ETC1S), см. tile_seams.md — все три также в топе швов.
+
+Замечание о регенерации: `tools/fetch_textures.py --format` по умолчанию `uastc` — следующая регенерация вернёт UASTC (и вес ~244 МиБ). Зафиксировать ETC1S как дефолт — правка `tools/` (класс core), вне скоупа A4.
