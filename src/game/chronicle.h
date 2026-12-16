@@ -158,6 +158,10 @@ std::uint32_t chronicle_macro_recent(const Chronicle& ch, MacroEventKind kind,
 std::size_t macro_event_line(const MacroEvent& e, const NpcPool& pool,
                              char* out, std::size_t cap);
 
+bool chronicle_record_host_death(Chronicle& ch, std::uint64_t tick,
+                                 NpcHandle victim, NpcHandle killer,
+                                 std::int16_t floor, RoomId room);
+
 } // namespace giga::game
 
 #include "core/row_law.h"

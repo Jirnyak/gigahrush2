@@ -33,6 +33,9 @@ struct SlotMetaInfo {
     std::int64_t timestampSec = 0;
     char reason[32]{};
     bool watchMode = true;
+    std::uint8_t deathMode = 0;
+    bool runDead = false;
+    std::uint16_t deathCount = 0;
     bool valid = false;
 };
 

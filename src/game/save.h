@@ -79,7 +79,7 @@ struct SaveHeader {
     std::uint32_t mobFingerprint = 0;     // 24  mob id hash       (strong)
     std::uint32_t containerCount = 0;     // 28  reserved 0 (legacy slot)
     std::uint16_t ledgerBytes = 0;        // 32  sizeof(RunLedger) in the writing build
-    std::uint16_t reserved34_ = 0;
+    std::uint16_t runMeta = 0;            // 34  pack_run_meta_u16(RunLedger); 0 в старых v53 сейвах
     std::uint16_t needsBytes = 0;         // 36  sizeof(Needs)
     std::uint16_t invBytes = 0;           // 38  sizeof(Inventory)
     std::uint32_t payloadBytes = 0;       // 40

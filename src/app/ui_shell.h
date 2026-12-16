@@ -2,6 +2,9 @@
 
 #include <cstdint>
 
+#include "game/economy.h"
+#include "game/npc_pool.h"
+
 namespace giga {
 
 enum class AppScreen : std::uint8_t {
@@ -46,7 +49,17 @@ inline const char* death_cause_label_ru(DeathScreenCause cause) {
     return "Причина не установлена";
 }
 
+inline const char* death_mode_label_ru(game::DeathMode mode) {
+    switch (mode) {
+    case game::DeathMode::Reload:      return "Откат к сохранению";
+    case game::DeathMode::Reincarnate: return "Переселение в соседа";
+    case game::DeathMode::IronMan:     return "Одна жизнь";
+    }
+    return "Откат к сохранению";
+}
+
 struct DeathSummary {
+    game::DeathMode mode = game::DeathMode::Reload;
     DeathScreenCause cause = DeathScreenCause::Unknown;
     std::int32_t floor = 0;
     std::int32_t deepestFloor = 0;
@@ -57,12 +70,23 @@ struct DeathSummary {
     std::int32_t containerTake = 0;
     std::uint64_t survivedTicks = 0;
     bool hasSavedRun = false;
+    bool runDead = false;
+    bool houseExtinct = false;
+    bool canReincarnate = false;
+    bool nextHostNeedsFloorSwitch = false;
+    std::int32_t nextHostFloor = 0;
+    game::NpcId prevNpcId = game::kInvalidNpc;
+    game::NpcId nextHostId = game::kInvalidNpc;
+    std::uint16_t nextHostFaction = 0;
+    char prevName[64] = {};
+    char nextHostName[64] = {};
     // Человеку под кнопкой отката: этаж, здоровье и повод записи снимка.
     char savedRunHint[128] = {};
 };
 
 enum class DeathScreenAction : std::uint8_t {
     None = 0,
+    Reincarnate,
     ContinueFromSave,
     NewRun,
     MainMenu,
@@ -114,8 +138,14 @@ struct UiShell {
     DeathScreenAction resolve_death_action(DeathScreenAction action) {
         if (screen != AppScreen::RunOver) return DeathScreenAction::None;
         switch (action) {
+        case DeathScreenAction::Reincarnate:
+            if (!death.canReincarnate || death.runDead)
+                return DeathScreenAction::None;
+            return DeathScreenAction::Reincarnate;
         case DeathScreenAction::ContinueFromSave:
-            if (!death.hasSavedRun) return DeathScreenAction::None;
+            if (death.runDead || !death.hasSavedRun ||
+                death.mode != game::DeathMode::Reload)
+                return DeathScreenAction::None;
             return DeathScreenAction::ContinueFromSave;
         case DeathScreenAction::NewRun:
             return DeathScreenAction::NewRun;

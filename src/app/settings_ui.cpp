@@ -614,6 +614,45 @@ void tab_game(SettingsCtx&, SettingsRequest& req) {
     ImGui::TextDisabled(
         "Экстренная запись при чистом выходе и автоматика это не отменяют.");
     ImGui::PopTextWrapPos();
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+    ImGui::TextColored(crt::kPhosphor, "ПОСЛЕ СМЕРТИ (ДЛЯ НОВЫХ ЗАБЕГОВ)");
+    const int dm = std::clamp(g_runtimeCfg.deathMode, 0, 2);
+    if (ImGui::Button(dm == 1 ? "[ ПЕРЕСЕЛЕНИЕ ]" : "  ПЕРЕСЕЛЕНИЕ  ")) {
+        if (dm != 1) {
+            g_runtimeCfg.deathMode = 1;
+            req.uiChanged = true;
+        }
+    }
+    ImGui::SameLine();
+    if (ImGui::Button(dm == 0 ? "[ ОТКАТ ]" : "  ОТКАТ  ")) {
+        if (dm != 0) {
+            g_runtimeCfg.deathMode = 0;
+            req.uiChanged = true;
+        }
+    }
+    ImGui::SameLine();
+    if (ImGui::Button(dm == 2 ? "[ ОДНА ЖИЗНЬ ]" : "  ОДНА ЖИЗНЬ  ")) {
+        if (dm != 2) {
+            g_runtimeCfg.deathMode = 2;
+            req.uiChanged = true;
+        }
+    }
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
+    if (dm == 1) {
+        ImGui::TextDisabled(
+            "Переселение: после гибели продолжаете за случайного живого соседа "
+            "со своими вещами и фракцией. Старое тело и рюкзак лежат там, где вы погибли.");
+    } else if (dm == 2) {
+        ImGui::TextDisabled(
+            "Одна жизнь: быстрый откат F9 отключён, а гибель закрывает слот навсегда.");
+    } else {
+        ImGui::TextDisabled(
+            "Откат: после гибели можно загрузить последнее сохранение.");
+    }
+    ImGui::PopTextWrapPos();
 }
 
 struct SettingsTab {
@@ -838,6 +877,9 @@ bool ui_cfg_load(const char* uiCfgPath, UiConfig& out, bool applyHud) {
         } else if (match_key(p, "watch_mode", rest) && parse_bool_flag(rest, bv)) {
             out.watchMode = bv;
             out.hasExtended = true;
+        } else if (match_key(p, "death_mode", rest) && parse_int_clamped(rest, 0, 2, iv)) {
+            out.deathMode = iv;
+            out.hasExtended = true;
         } else if (match_key(p, "gamepad_deadzone", rest) && parse_float_finite(rest, fv)) {
             out.gamepadDeadzone = std::clamp(fv, 0.05f, 0.40f);
             out.hasExtended = true;
@@ -885,6 +927,7 @@ bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg) {
         merged.fpsCap = g_runtimeCfg.fpsCap;
         merged.pauseOnFocusLost = g_runtimeCfg.pauseOnFocusLost;
         merged.watchMode = g_runtimeCfg.watchMode;
+        merged.deathMode = g_runtimeCfg.deathMode;
         merged.gamepadDeadzone = g_runtimeCfg.gamepadDeadzone;
         merged.gamepadSensitivity = g_runtimeCfg.gamepadSensitivity;
         merged.hasExtended = true;
@@ -944,7 +987,7 @@ bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg) {
                    "safe_no_flicker %d\ncrt_scanlines_on %d\ncrt_grain %.4f\n"
                    "crt_aberration %.5f\ncrt_vignette_on %d\ncolorblind_mode %d\n"
                    "fps_cap %d\npause_on_focus_lost %d\ngamepad_deadzone %.3f\n"
-                   "gamepad_sens %.3f\nwatch_mode %d\n",
+                   "gamepad_sens %.3f\nwatch_mode %d\ndeath_mode %d\n",
                    static_cast<double>(std::clamp(merged.mouseSensitivity, kSensMin, kSensMax)),
                    merged.invertY ? 1 : 0,
                    static_cast<double>(std::clamp(merged.uiScale, 0.75f, 1.75f)),
@@ -959,7 +1002,8 @@ bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg) {
                    merged.pauseOnFocusLost ? 1 : 0,
                    static_cast<double>(std::clamp(merged.gamepadDeadzone, 0.05f, 0.40f)),
                    static_cast<double>(std::clamp(merged.gamepadSensitivity, 0.30f, 3.00f)),
-                   merged.watchMode ? 1 : 0) >= 0);
+                   merged.watchMode ? 1 : 0,
+                   std::clamp(merged.deathMode, 0, 2)) >= 0);
     if (std::fflush(f) != 0) writeOk = false;
     if (std::ferror(f) != 0) writeOk = false;
     if (std::fclose(f) != 0) writeOk = false;

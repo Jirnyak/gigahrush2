@@ -269,15 +269,23 @@ void format_slot_meta(int slot, char* out, std::size_t cap) {
     out[0] = '\0';
     SlotMetaInfo meta{};
     if (slot_read_meta(slot, meta) && meta.valid) {
+        const char* modeTag = "";
+        if (meta.runDead) modeTag = " [ПОГИБ · ОДНА ЖИЗНЬ]";
+        else if (meta.deathMode == static_cast<std::uint8_t>(game::DeathMode::Reincarnate))
+            modeTag = " [ПЕРЕСЕЛЕНИЕ]";
+        else if (meta.deathMode == static_cast<std::uint8_t>(game::DeathMode::IronMan))
+            modeTag = " [ОДНА ЖИЗНЬ]";
         if (meta.samosborCycles > 0u) {
-            std::snprintf(out, cap, " — Эт.%d · %d/%d ЗДР · %d ₽ · Самосборов: %u",
+            std::snprintf(out, cap, " — Эт.%d · %d/%d ЗДР · %d ₽ · Самосборов: %u%s",
                           meta.floor, meta.hp, meta.maxHp,
                           static_cast<int>(meta.accountRub),
-                          static_cast<unsigned>(meta.samosborCycles));
+                          static_cast<unsigned>(meta.samosborCycles),
+                          modeTag);
         } else {
-            std::snprintf(out, cap, " — Эт.%d · %d/%d ЗДР · %d ₽",
+            std::snprintf(out, cap, " — Эт.%d · %d/%d ЗДР · %d ₽%s",
                           meta.floor, meta.hp, meta.maxHp,
-                          static_cast<int>(meta.accountRub));
+                          static_cast<int>(meta.accountRub),
+                          modeTag);
         }
         return;
     }
@@ -2241,10 +2249,15 @@ void draw_screens(GameUiDispatchCtx& ctx) {
             if (gpu::imgui_font_heading()) ImGui::PopFont();
             ImGui::TextColored(crt::kPhosphorDim, "ТЕРМИНАЛ ГИГАХРУЩА");
             ImGui::Separator();
-            int continueSlot = slot_occupied(ctx.saveSlot) ? ctx.saveSlot : 0;
+            auto slot_playable = [](int s) {
+                if (!slot_occupied(s)) return false;
+                SlotMetaInfo sm{};
+                return !(slot_read_meta(s, sm) && sm.valid && sm.runDead);
+            };
+            int continueSlot = slot_playable(ctx.saveSlot) ? ctx.saveSlot : 0;
             if (continueSlot == 0) {
                 for (int s = 1; s <= kMaxSaveSlots; ++s) {
-                    if (slot_occupied(s)) {
+                    if (slot_playable(s)) {
                         continueSlot = s;
                         break;
                     }
@@ -2311,14 +2324,18 @@ void draw_screens(GameUiDispatchCtx& ctx) {
                 for (int s = 1; s <= kMaxSaveSlots; ++s) {
                     if (!slot_occupied(s)) continue;
                     any = true;
-                    char meta[96] = {};
+                    SlotMetaInfo sm{};
+                    const bool deadRun = slot_read_meta(s, sm) && sm.valid && sm.runDead;
+                    char meta[128] = {};
                     format_slot_meta(s, meta, sizeof meta);
-                    char label[144];
+                    char label[176];
                     std::snprintf(label, sizeof label, "Слот %d%s##load_%d", s, meta, s);
+                    ImGui::BeginDisabled(deadRun);
                     if (ImGui::Button(label, ImVec2(slotBtnW, 0.0f))) {
                         ctx.saveSlot = s;
                         ctx.loadWanted = true;
                     }
+                    ImGui::EndDisabled();
                     ImGui::SameLine();
                     char delLbl[24];
                     std::snprintf(delLbl, sizeof delLbl, "×##del_%d", s);
@@ -2365,6 +2382,44 @@ void draw_screens(GameUiDispatchCtx& ctx) {
                 else
                     ImGui::TextDisabled(
                         "Свободная запись: F5 срабатывает в любом месте этажа.");
+                ImGui::PopTextWrapPos();
+                ImGui::Spacing();
+
+                const int dm = std::clamp(ui_runtime_config().deathMode, 0, 2);
+                ImGui::TextColored(crt::kPhosphorDim, "ПОСЛЕ СМЕРТИ:");
+                if (ImGui::Button(dm == 1 ? "[ ПЕРЕСЕЛЕНИЕ ]" : "  ПЕРЕСЕЛЕНИЕ  ")) {
+                    if (dm != 1) {
+                        ui_runtime_config_mut().deathMode = 1;
+                        (void)ui_cfg_save(app_paths().ui_config_file().c_str(),
+                                          ui_runtime_config());
+                    }
+                }
+                ImGui::SameLine();
+                if (ImGui::Button(dm == 0 ? "[ ОТКАТ ]" : "  ОТКАТ  ")) {
+                    if (dm != 0) {
+                        ui_runtime_config_mut().deathMode = 0;
+                        (void)ui_cfg_save(app_paths().ui_config_file().c_str(),
+                                          ui_runtime_config());
+                    }
+                }
+                ImGui::SameLine();
+                if (ImGui::Button(dm == 2 ? "[ ОДНА ЖИЗНЬ ]" : "  ОДНА ЖИЗНЬ  ")) {
+                    if (dm != 2) {
+                        ui_runtime_config_mut().deathMode = 2;
+                        (void)ui_cfg_save(app_paths().ui_config_file().c_str(),
+                                          ui_runtime_config());
+                    }
+                }
+                ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 380.0f);
+                if (dm == 1)
+                    ImGui::TextDisabled(
+                        "Переселение: после гибели продолжаете за живого соседа. Старое тело и вещи остаются в мире.");
+                else if (dm == 2)
+                    ImGui::TextDisabled(
+                        "Одна жизнь: без быстрого отката; гибель закрывает забег навсегда.");
+                else
+                    ImGui::TextDisabled(
+                        "Откат: после гибели можно загрузить последнее сохранение.");
                 ImGui::PopTextWrapPos();
                 ImGui::Spacing();
             }
@@ -2569,8 +2624,12 @@ void draw_screens(GameUiDispatchCtx& ctx) {
                 ImGui::PushStyleColor(ImGuiCol_Text, crt::kPhosphorDim);
                 if (ImGui::Button("Сохранить", btn))
                     exec_console_cmd(ctx, "save");
+                const bool ironMan =
+                    game::death_mode(ctx.ledger) == game::DeathMode::IronMan;
+                ImGui::BeginDisabled(ironMan);
                 if (ImGui::Button("Загрузить", btn))
                     pendingPauseLoad = true;
+                ImGui::EndDisabled();
                 if (ImGui::Button("Управление", btn)) {
                     ctx.shell.menuPage = 3;
                     ctx.shell.settingsTab = "controls";
@@ -2602,17 +2661,25 @@ void draw_screens(GameUiDispatchCtx& ctx) {
     }
 
     if (ctx.shell.screen == AppScreen::RunOver) {
-        ctx.shell.death.hasSavedRun = slot_occupied(ctx.saveSlot);
+        const bool reloadMode =
+            ctx.shell.death.mode == game::DeathMode::Reload &&
+            !ctx.shell.death.runDead;
+        ctx.shell.death.hasSavedRun = reloadMode && slot_occupied(ctx.saveSlot);
         if (ctx.shell.death.hasSavedRun) {
             SlotMetaInfo sm{};
             if (slot_read_meta(ctx.saveSlot, sm) && sm.valid) {
-                std::snprintf(
-                    ctx.shell.death.savedRunHint,
-                    sizeof ctx.shell.death.savedRunHint,
-                    "Эт.%d · %d/%d ЗДР · %d ₽ · запись: %s",
-                    sm.floor, sm.hp, sm.maxHp,
-                    static_cast<int>(sm.accountRub),
-                    save_reason_label_ru(sm.reason));
+                if (sm.runDead) {
+                    ctx.shell.death.hasSavedRun = false;
+                    ctx.shell.death.savedRunHint[0] = '\0';
+                } else {
+                    std::snprintf(
+                        ctx.shell.death.savedRunHint,
+                        sizeof ctx.shell.death.savedRunHint,
+                        "Эт.%d · %d/%d ЗДР · %d ₽ · запись: %s",
+                        sm.floor, sm.hp, sm.maxHp,
+                        static_cast<int>(sm.accountRub),
+                        save_reason_label_ru(sm.reason));
+                }
             } else {
                 ctx.shell.death.savedRunHint[0] = '\0';
             }
@@ -2621,7 +2688,9 @@ void draw_screens(GameUiDispatchCtx& ctx) {
         }
         const DeathScreenAction da =
             draw_death_screen_ui(ctx.shell, ctx.saveLine);
-        if (da == DeathScreenAction::ContinueFromSave) {
+        if (da == DeathScreenAction::Reincarnate) {
+            ctx.reincarnateWanted = true;
+        } else if (da == DeathScreenAction::ContinueFromSave) {
             ctx.loadWanted = true;
         } else if (da == DeathScreenAction::NewRun) {
             ctx.newRunWanted = true;
