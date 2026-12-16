@@ -28,14 +28,18 @@ inline constexpr bool light_phase_border(std::uint64_t prev, std::uint64_t now) 
 
 inline constexpr std::uint16_t kNoNetworkNode = 0xFFFFu;
 inline constexpr std::uint8_t kNoNetworkSource = 0u;
+// Форма Б24/Р10: ёмкость узла u16 — 0 = пустой, 0xFFFF = бесконечный
+// источник/магистраль (аккумулятор — source с конечной ёмкостью).
+inline constexpr std::uint16_t kCapInfinite = 0xFFFFu;
 inline constexpr std::size_t kMaxNetworkSources = 255u;
 inline constexpr std::size_t kMaxNetworkBreaches = 64u;
 inline constexpr std::size_t kMaxNetworkOutages = 64u;
 
+// Закрытый словарь рода узла (форма Б24/Р10): 0=source, 1=consumer, 2=switch.
 enum class NetworkNodeKind : std::uint8_t {
     Source = 0,
-    Switch = 1,
-    Consumer = 2,
+    Consumer = 1,
+    Switch = 2,
     Count
 };
 
@@ -60,7 +64,7 @@ struct NetworkNode {
     std::uint8_t phasePct[kLightPhases] = {100u, 100u, 100u, 100u};
     std::uint8_t phaseOffset = 0u;
     std::uint8_t sourceSlot = 0xFFu;
-    std::uint8_t pad_[2] = {};
+    std::uint16_t capacity = 0u;
 };
 static_assert(sizeof(NetworkNode) == 20 &&
               std::is_trivially_copyable_v<NetworkNode>);
@@ -150,7 +154,8 @@ std::uint16_t network_add_source(NetworkTopology& topo, NetworkDomain domain,
                                  int cx, int cy, int cz,
                                  std::uint8_t supplyLevel = 0u,
                                  bool enabled = true,
-                                 std::uint32_t userTag = 0u);
+                                 std::uint32_t userTag = 0u,
+                                 std::uint16_t capacity = kCapInfinite);
 
 std::uint16_t network_add_switch(NetworkTopology& topo, NetworkDomain domain,
                                  int cx, int cy, int cz, bool enabled = true,

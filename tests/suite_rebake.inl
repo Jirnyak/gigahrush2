@@ -739,6 +739,66 @@ void network_system_end_to_end() {
           (!s.network()->built() && s.network()->bytes() == 0u));
 }
 
+// Форма Б24/Р10, главный критерий пробы: карв субвокселя с атомом маски рвёт
+// маршрут — поле за разрывом обнуляется, лампа гаснет.
+void network_mask_carve_lamp_goes_dark() {
+    World w;
+    for (int x = 10; x <= 14; ++x)
+        w.grid().fill_cell(x, 10, 5, material_row("concrete"));
+
+    NetworkTopology topo;
+    // Маршрут — маска: разрешены атомы клетки на момент прокладки (как кладёт
+    // padic); карв любого из них снимает бит и рвёт маршрут.
+    for (int x = 10; x <= 14; ++x)
+        network_add_route_mask(topo, NetworkDomain::Power, x, 10, 5,
+                               w.grid().mask(x, 10, 5));
+    // Магистраль — source с бесконечной ёмкостью; consumer — пустой (0).
+    const std::uint16_t srcId =
+        network_add_source(topo, NetworkDomain::Power, 10, 10, 5);
+    CHECK(srcId != kNoNetworkNode);
+    CHECK(topo.nodes[srcId].capacity == kCapInfinite);
+    const std::uint16_t consId =
+        network_add_consumer(topo, NetworkDomain::Power, 14, 10, 5, 99u);
+    CHECK(consId != kNoNetworkNode);
+    CHECK(topo.nodes[consId].capacity == 0u);
+    // Закрытый словарь рода узла — слова владельца: 0=source, 1=consumer, 2=switch.
+    CHECK(static_cast<std::uint8_t>(NetworkNodeKind::Source) == 0u);
+    CHECK(static_cast<std::uint8_t>(NetworkNodeKind::Consumer) == 1u);
+    CHECK(static_cast<std::uint8_t>(NetworkNodeKind::Switch) == 2u);
+
+    NetworkField field;
+    bake_network_field(topo, w.grid(), field);
+    CHECK(field.built());
+    CHECK(network_cell_powered(field, NetworkDomain::Power, 14, 10, 5, 0u));
+
+    Registry reg;
+    const LayerId layer = 0;
+    const Entity lampEnt = reg.create();
+    reg.emplace<Transform>(lampEnt,
+                           Transform{vec3{14.5f * kCellSize, 10.5f * kCellSize,
+                                          5.5f * kCellSize},
+                                     layer});
+    reg.emplace<StaticPropTag>(lampEnt);
+    attach_prop_light(reg, lampEnt, light_row("bare_bulb"));
+    reg.get<PropLight>(lampEnt).slot = 0u;
+
+    LampTable lampTable;
+    lampTable.lamps.resize(1u);
+    lampTable.base.assign(1u, 0.0f);
+    lamp_levels_step(reg, layer, lampTable, &field, 0u);
+    CHECK(lampTable.level[0] > 0.0f);
+
+    // Карв одного атома маски в промежуточной клетке — маршрут рвётся.
+    const std::uint32_t ci12 = macro_index(12, 10, 5);
+    w.grid().masks_mut()[ci12].clear(sub_bit(3, 3, 3));
+    CHECK(network_patch_cells(field, w.grid(), &ci12, 1u, 0u, false) != 0ull);
+    CHECK(!network_cell_powered(field, NetworkDomain::Power, 14, 10, 5, 0u));
+
+    // Лампа за разрывом погасла.
+    lamp_levels_step(reg, layer, lampTable, &field, 0u);
+    CHECK(lampTable.level[0] == 0.0f);
+}
+
 } // namespace rebake_test
 
 void test_rebake_all() {
@@ -746,4 +806,5 @@ void test_rebake_all() {
     rebake_test::fresh_light_bakes_in_worker();
     rebake_test::light_cache_miss_hit_and_invalidation();
     rebake_test::network_system_end_to_end();
+    rebake_test::network_mask_carve_lamp_goes_dark();
 }
