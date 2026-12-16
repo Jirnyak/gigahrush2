@@ -654,6 +654,14 @@ void hp_stamp_diagonals_and_detail(MacroGrid& g, SubField<CellType>& sm,
                      hp_rect_mask(1, 6, 1, 6), wz == 2 ? m.rust : m.rubble);
     }
 
+    const int ductY = sd.outer.y0 + 10;
+    for (int x = sd.outer.x0 + 6; x <= sd.midX - 8; ++x) {
+        put_bits(g, sm, x, ductY - 1, 3, 6, kHpAllBits, m.tin);
+        put_bits(g, sm, x, ductY - 1, 3, 7, kHpAllBits, m.tin);
+        put_bits(g, sm, x, ductY, 4, 7, kHpAllBits,
+                 x <= sd.outer.x0 + 7 ? m.wood : m.tread);
+    }
+
     const int roleShift = static_cast<int>((h >> 6) % 3u);
     for (int di = 0; di < 3; ++di) {
         const HpDome& d = kHpDomes[di];
@@ -679,6 +687,10 @@ void hp_stamp_diagonals_and_detail(MacroGrid& g, SubField<CellType>& sm,
                              hp_rect_mask(1, 6, 1, 6),
                              wz == 3 ? m.rust : m.rubble);
             }
+            for (int dy = -7; dy <= -6; ++dy)
+                for (int dz = 5; dz <= 7; ++dz)
+                    put_bits(g, sm, d.midX - 2, d.midY + dy, 10, dz,
+                             kHpAllBits, dz == 7 ? m.rubble : m.rust);
         }
     }
 
