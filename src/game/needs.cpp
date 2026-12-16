@@ -315,14 +315,14 @@ SatisfyResult needs_satisfy(Needs& n, VerbId verb, float amount) {
             fill(v.water);
             break;
         case kVerbToilet: {
-            if (amount <= 0.0f) break;
+            if (amount <= 0.0f) return out;
             const ReliefResult r = relieve_needs(n, amount, amount);
             out.gained = r.pee + r.poo;
             out.relievedPee = r.pee;
             // «Нечего снимать» — тоже отказ значением: пустое тело не
             // облегчается, и вызывающий не начнёт деяния, которое ничего не даст.
             out.served = out.gained > 0.0f;
-            break;
+            return out;
         }
         default:
             break;

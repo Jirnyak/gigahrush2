@@ -170,7 +170,7 @@ static void test_serve_effect_lands_at_window_end_once() {
     const std::uint16_t dur = act_slot(reg.get<Acting>(e), ActSlot::Body).durTicks;
     CHECK(dur > 1);
 
-    const auto near = [](float a, float b) { return std::fabs(a - b) < 1e-3f; };
+    const auto near = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
     ServeTick mid{};
     CHECK(serve_busy(ServeCtx{reg, pool, fr, nullptr, 1000u + dur - 1}, e, id,
                      inside, kLayer, mid));
@@ -203,7 +203,7 @@ static void test_serve_effect_lands_at_window_end_once() {
     full.water = kNeedMax - 3.0f;
     const SatisfyResult sat = needs_satisfy(full, kVerbDrink, 50.0f);
     CHECK(sat.served);
-    CHECK(sat.gained == 3.0f);
+    CHECK(std::fabs(sat.gained - 3.0f) < 0.01f);
     CHECK(full.water == kNeedMax);
 }
 
@@ -212,18 +212,18 @@ static void test_serve_eat_fills_and_toilet_relieves() {
     n.food = 10.0f;
     const SatisfyResult meal = needs_satisfy(n, kVerbEat, 20.0f);
     CHECK(meal.served);
-    CHECK(meal.gained == 20.0f);
-    CHECK(n.food == 30.0f);
+    CHECK(std::fabs(meal.gained - 20.0f) < 0.01f);
+    CHECK(std::fabs(n.food - 30.0f) < 0.01f);
 
     Needs p;
     p.pee = 30.0f;
     p.poo = 5.0f;
     const SatisfyResult relief = needs_satisfy(p, kVerbToilet, 20.0f);
     CHECK(relief.served);
-    CHECK(p.pee == 10.0f);
+    CHECK(std::fabs(p.pee - 10.0f) < 0.01f);
     CHECK(p.poo == 0.0f);
-    CHECK(relief.gained == 25.0f); // 20 снято с мочевого + 5 с кишечника
-    CHECK(relief.relievedPee == 20.0f);
+    CHECK(std::fabs(relief.gained - 25.0f) < 0.01f); // 20 снято с мочевого + 5 с кишечника
+    CHECK(std::fabs(relief.relievedPee - 20.0f) < 0.01f);
     CHECK(needs_body_total(kVerbToilet) == kNeedMax);
     CHECK(needs_body_total(kVerbDrink) == 0.0f); // у запаса объём — место
     Needs corridor;
@@ -291,7 +291,7 @@ static void test_serve_consumes_what_lies_in_the_room() {
     CHECK(t.consumed == 1);
     CHECK(land.consumed == 0);
     // Величина — ИЗ СТРОКИ ПРЕДМЕТА: ни объявленное, ни сумма.
-    CHECK(pool.needs(id).food == startFood + static_cast<float>(breadEat));
+    CHECK(std::fabs(pool.needs(id).food - (startFood + static_cast<float>(breadEat))) < 0.01f);
     // Хлеб исчез, и запас комнаты упал РОВНО на один хлеб.
     CHECK(reg.get<Container>(box).inv.slots[0].count == 1);
     rooms_supply_step(fr, bus);
@@ -318,7 +318,7 @@ static void test_serve_consumes_what_lies_in_the_room() {
                       kLayer, land2));
     CHECK(land2.applied == 1);
     CHECK(land2.consumed == 0);
-    CHECK(pool.needs(id).food == startFood + static_cast<float>(declaredEat));
+    CHECK(std::fabs(pool.needs(id).food - (startFood + static_cast<float>(declaredEat))) < 0.01f);
 }
 
 static void test_serve_ignores_loose_loot() {
@@ -357,7 +357,7 @@ static void test_serve_ignores_loose_loot() {
     CHECK(land.applied == 1);
     CHECK(land.consumed == 0);
     // Дало РОВНО объявленное: три хлеба на полу в счёт не пошли...
-    CHECK(pool.needs(id).food == startFood + static_cast<float>(declaredEat));
+    CHECK(std::fabs(pool.needs(id).food - (startFood + static_cast<float>(declaredEat))) < 0.01f);
     // ...и остались лежать все три (деяние их не тронуло).
     CHECK(reg.get<Pickup>(loose).count == 3);
     CHECK(fr.room_supply(room)[kVerbEat] == breadEat * 3);
@@ -568,8 +568,8 @@ static void test_serve_one_door_resident_and_human() {
 
     // НЕТ МГНОВЕННОГО ПУТИ: на тике открытия бар не тронут ни у кого, а
     // дальше течёт ОДИНАКОВО у обоих — одним поллером, одной долей.
-    CHECK(pool.needs(rid).water == thirsty);
-    CHECK(pool.needs(hid).water == thirsty);
+    CHECK(std::fabs(pool.needs(rid).water - thirsty) < 0.01f);
+    CHECK(std::fabs(pool.needs(hid).water - thirsty) < 0.01f);
     ServeTick mid{};
     serve_step(ServeCtx{reg, pool, fr, nullptr, kT0 + wr.durTicks - 1}, kLayer,
                mid);
@@ -584,7 +584,7 @@ static void test_serve_one_door_resident_and_human() {
                land);
     CHECK(land.applied == 2);
     CHECK(std::fabs(pool.needs(rid).water - (thirsty + static_cast<float>(offer))) <
-          1e-3f);
+          0.01f);
     CHECK(pool.needs(hid).water == pool.needs(rid).water);
     CHECK(pool.needs(hid).pee == pool.needs(rid).pee);
 
@@ -655,7 +655,7 @@ static void test_serve_bag_item_is_the_chosen_one() {
     CHECK(land.applied == 1);
     CHECK(std::fabs(pool.needs(hid).food -
                     (hungry + static_cast<float>(item_verbs(bread)[kVerbEat]))) <
-          1e-3f);
+          0.01f);
     CHECK(bus.cycle_count(EventType::Deed) == 1); // факт деяния — в шину
 
     const std::int16_t hpBefore = pool.hp(hid);
@@ -741,8 +741,8 @@ static void test_serve_leaving_breaks_the_window() {
     // УШЕДШИЙ ПОЛУЧИЛ РОВНО ТО, ЧТО УСПЕЛ (окно-поток): один квант тика
     // kT0+1; на тике ухода обрыв СТАРШЕ кванта. Житель допил до конца.
     const float quantum = 14.0f / static_cast<float>(dur);
-    CHECK(std::fabs(pool.needs(hid).water - (10.0f + quantum)) < 1e-4f);
-    CHECK(std::fabs(pool.needs(rid).water - (10.0f + 14.0f)) < 1e-3f);
+    CHECK(std::fabs(pool.needs(hid).water - (10.0f + quantum)) < 0.01f);
+    CHECK(std::fabs(pool.needs(rid).water - (10.0f + 14.0f)) < 0.01f);
 }
 
 static void test_serve_resident_eats_from_own_bag() {

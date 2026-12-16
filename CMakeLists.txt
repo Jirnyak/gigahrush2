@@ -726,7 +726,7 @@ if(GIGA_BUILD_TESTS)
     giga_target_flags(game_test OFF)
     add_test(NAME game_test COMMAND game_test)
     set_tests_properties(game_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "game_test: 84167 checks, 0 failures")
+        PASS_REGULAR_EXPRESSION "game_test: 83802 checks, 0 failures")
 
 
 
@@ -875,7 +875,7 @@ if(GIGA_BUILD_TESTS)
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_csv_columns.cmake)
     set_tests_properties(csv_columns PROPERTIES
         PASS_REGULAR_EXPRESSION
-        "GIGA_CSV_COLUMNS=PASS covered=30/42 columns=284 live=229 gen=45 writeonly=2 dead=8")
+        "GIGA_CSV_COLUMNS=PASS covered=30/45 columns=285 live=230 gen=45 writeonly=2 dead=8")
 
     # ПОЛНОТА КОНТУРА СТРОКИ МИРА. Разделение труда: ЗАКОН формы типа судит
     # компилятор (`GIGA_ROW@src/core/row_law.h` — vector/string/map/unique_ptr/

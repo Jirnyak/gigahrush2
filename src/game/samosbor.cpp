@@ -42,6 +42,63 @@ std::uint32_t lerp_ms(std::uint32_t a, std::uint32_t b, float t) {
     return static_cast<std::uint32_t>(v + 0.5);
 }
 
+std::uint64_t find_prev_cycle_end(std::uint32_t floorSeed, int floorZ,
+                                  std::uint64_t startSlot) {
+    const std::uint64_t limit =
+        startSlot > kIdleLookbackSlots ? startSlot - kIdleLookbackSlots : 0ull;
+    for (std::uint64_t s = startSlot;; --s) {
+        SamosborWave w;
+        samosbor_wave(floorSeed, floorZ, s, w);
+        if (w.hasWave) return w.cycleEndTick;
+        if (s == limit) break;
+    }
+    return limit << kSamosborSlotShift;
+}
+
+std::uint64_t find_next_wave_start(std::uint32_t floorSeed, int floorZ,
+                                   std::uint64_t startSlot) {
+    if (startSlot >= kMaxSamosborSlot) return ~std::uint64_t{0};
+    for (std::uint64_t i = 0; i < kIdleLookbackSlots; ++i) {
+        if (i >= kMaxSamosborSlot - startSlot) return ~std::uint64_t{0};
+        SamosborWave w;
+        samosbor_wave(floorSeed, floorZ, startSlot + i, w);
+        if (w.hasWave) return w.waveStartTick;
+    }
+    if (kIdleLookbackSlots >= kMaxSamosborSlot - startSlot)
+        return ~std::uint64_t{0};
+    return (startSlot + kIdleLookbackSlots) << kSamosborSlotShift;
+}
+
+void cell_coords(std::uint32_t ci, int& x, int& y, int& z) {
+    x = static_cast<int>(ci % static_cast<std::uint32_t>(kMacroDim));
+    y = static_cast<int>((ci / static_cast<std::uint32_t>(kMacroDim)) %
+                         static_cast<std::uint32_t>(kMacroDim));
+    z = static_cast<int>(
+        (ci / static_cast<std::uint32_t>(kMacroDim * kMacroDim)) %
+        static_cast<std::uint32_t>(kMacroDim));
+}
+
+bool door_touches_room(const FloorRooms& rooms, const MaskGroup& g, RoomId rid) {
+    static constexpr int kDirs[7][3] = {
+        {0, 0, 0},  {1, 0, 0},  {-1, 0, 0}, {0, 1, 0},
+        {0, -1, 0}, {0, 0, 1},  {0, 0, -1},
+    };
+    for (const MaskCell& mc : g.cells) {
+        if (mc.ci >= kMacroCells) continue;
+        int cx = 0;
+        int cy = 0;
+        int cz = 0;
+        cell_coords(mc.ci, cx, cy, cz);
+        for (const auto& d : kDirs) {
+            if (room_at(rooms, cx + d[0], cy + d[1], cz + d[2]) == rid)
+                return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
 // Расписание самосбора: волна одного слота; хеш-цепочка base→gate→rng
 // не менялась ни битом — детерминизм этажей сохранён.
 void samosbor_wave(std::uint32_t floorSeed, int floorZ,
@@ -114,63 +171,6 @@ void samosbor_wave(std::uint32_t floorSeed, int floorZ,
     out.afterMs = kSamosborAftermathMs;
     out.hasWave = true;
 }
-
-std::uint64_t find_prev_cycle_end(std::uint32_t floorSeed, int floorZ,
-                                  std::uint64_t startSlot) {
-    const std::uint64_t limit =
-        startSlot > kIdleLookbackSlots ? startSlot - kIdleLookbackSlots : 0ull;
-    for (std::uint64_t s = startSlot;; --s) {
-        SamosborWave w;
-        samosbor_wave(floorSeed, floorZ, s, w);
-        if (w.hasWave) return w.cycleEndTick;
-        if (s == limit) break;
-    }
-    return limit << kSamosborSlotShift;
-}
-
-std::uint64_t find_next_wave_start(std::uint32_t floorSeed, int floorZ,
-                                   std::uint64_t startSlot) {
-    if (startSlot >= kMaxSamosborSlot) return ~std::uint64_t{0};
-    for (std::uint64_t i = 0; i < kIdleLookbackSlots; ++i) {
-        if (i >= kMaxSamosborSlot - startSlot) return ~std::uint64_t{0};
-        SamosborWave w;
-        samosbor_wave(floorSeed, floorZ, startSlot + i, w);
-        if (w.hasWave) return w.waveStartTick;
-    }
-    if (kIdleLookbackSlots >= kMaxSamosborSlot - startSlot)
-        return ~std::uint64_t{0};
-    return (startSlot + kIdleLookbackSlots) << kSamosborSlotShift;
-}
-
-void cell_coords(std::uint32_t ci, int& x, int& y, int& z) {
-    x = static_cast<int>(ci % static_cast<std::uint32_t>(kMacroDim));
-    y = static_cast<int>((ci / static_cast<std::uint32_t>(kMacroDim)) %
-                         static_cast<std::uint32_t>(kMacroDim));
-    z = static_cast<int>(
-        (ci / static_cast<std::uint32_t>(kMacroDim * kMacroDim)) %
-        static_cast<std::uint32_t>(kMacroDim));
-}
-
-bool door_touches_room(const FloorRooms& rooms, const MaskGroup& g, RoomId rid) {
-    static constexpr int kDirs[7][3] = {
-        {0, 0, 0},  {1, 0, 0},  {-1, 0, 0}, {0, 1, 0},
-        {0, -1, 0}, {0, 0, 1},  {0, 0, -1},
-    };
-    for (const MaskCell& mc : g.cells) {
-        if (mc.ci >= kMacroCells) continue;
-        int cx = 0;
-        int cy = 0;
-        int cz = 0;
-        cell_coords(mc.ci, cx, cy, cz);
-        for (const auto& d : kDirs) {
-            if (room_at(rooms, cx + d[0], cy + d[1], cz + d[2]) == rid)
-                return true;
-        }
-    }
-    return false;
-}
-
-} // namespace
 
 SamosborVariant samosbor_pick_variant(SamosborRng& rng) {
     const std::uint32_t roll = samosbor_rand(rng) % kSamosborWeightTotal;

@@ -1729,12 +1729,13 @@ int main(int argc, char** argv) {
                 prof_add(kProfController, profCtlT0);
                 // Самосбор — до ходоков и физики: печать бьёт до finalize_deaths, спавн попадает в физику тика
                 // Переходы кадра приходят из дрена — машина их только публикует
-                const game::SamosborTransition tr_ =
-                    game::samosbor_step_floor(
-                        samosbor,
-                        streamer.floor_seed_of(registry, currentFloor),
-                        currentFloor, simTick, simTick + 1ull,
-                        &triggerSamosborDrain, &bus);
+                {
+                    const game::SamosborTransition tr_ =
+                        game::samosbor_step_floor(
+                            samosbor,
+                            streamer.floor_seed_of(registry, currentFloor),
+                            currentFloor, simTick, simTick + 1ull,
+                            &triggerSamosborDrain, &bus);
                     if (tr_.activeEnded && !autoStand && !shotPath &&
                         reg.valid(player) && reg.all_of<Controller>(player)) {
                         samosborAutosaveWanted = true;

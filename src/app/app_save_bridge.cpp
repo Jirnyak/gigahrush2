@@ -19,7 +19,6 @@
 #include "app/app_particle_bridge.h"
 #include "app/app_paths.h"
 #include "app/app_prof_stats.h"
-#include "app/settings_ui.h"
 #include "app/crash_log.h"
 #include "app/settings_ui.h"
 #include "core/wrap.h"
@@ -57,6 +56,7 @@
 #include "game/samosbor.h"
 #include "game/session.h"
 #include "game/settle.h"
+#include "game/trigger.h"
 #include "input/input.h"
 #include "render/gpu_medium_pass.h"
 #include "render/intro_ui.h"
@@ -241,9 +241,9 @@ bool fill_run_state(SaveBridgeCtx& ctx) {
     // Журнал повторов триггеров — вторая правда сейва (В1)
     {
         std::size_t journalCount = 0;
-        ctx.runState.triggerJournal.resize(kTriggerJournalMax);
+        ctx.runState.triggerJournal.resize(game::kTriggerJournalMax);
         ctx.triggers.save_journal(ctx.runState.triggerJournal.data(),
-                                  kTriggerJournalMax, journalCount);
+                                  game::kTriggerJournalMax, journalCount);
         ctx.runState.triggerJournal.resize(journalCount);
     }
     ctx.runState.instances = ctx.itemInstances.rows;

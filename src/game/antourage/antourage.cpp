@@ -119,8 +119,8 @@ inline std::size_t state_of(std::size_t cellIdx, int face) {
 
 bool can_hug(const MacroGrid& g, const WalkCell& c, int face) {
     if (!is_air(g, c)) return false;
-    const int ax = anchor_face_axis(face);
-    const int dr = anchor_face_dir(face);
+    const int ax = anchor_face_axis(static_cast<std::uint8_t>(face));
+    const int dr = anchor_face_dir(static_cast<std::uint8_t>(face));
     const WalkCell anchor = stepped(c, ax, -dr);
     if (is_air(g, anchor)) return false;
     return g.mask(anchor.x, anchor.y, anchor.z).face_layer(ax, dr, true) >= 0;
@@ -129,8 +129,8 @@ bool can_hug(const MacroGrid& g, const WalkCell& c, int face) {
 // The world point a pipe sits at inside `c` on `face`: cell centre on the two
 // free axes, the REAL surface plus a radius on the third.
 vec3 pipe_point(const MacroGrid& g, const WalkCell& c, int face) {
-    const int ax = anchor_face_axis(face);
-    const int dr = anchor_face_dir(face);
+    const int ax = anchor_face_axis(static_cast<std::uint8_t>(face));
+    const int dr = anchor_face_dir(static_cast<std::uint8_t>(face));
     vec3 p{static_cast<float>(c.x) * kCellSize + 1.0f,
            static_cast<float>(c.y) * kCellSize + 1.0f,
            static_cast<float>(c.z) * kCellSize + 1.0f};
@@ -146,7 +146,8 @@ vec3 pipe_point(const MacroGrid& g, const WalkCell& c, int face) {
 }
 
 WalkCell face_anchor(const WalkCell& c, int face) {
-    return stepped(c, anchor_face_axis(face), -anchor_face_dir(face));
+    return stepped(c, anchor_face_axis(static_cast<std::uint8_t>(face)),
+                   -anchor_face_dir(static_cast<std::uint8_t>(face)));
 }
 
 // Два (грань, опора) — фитинг колена честно держится за ОБЕ грани, которые
@@ -237,7 +238,7 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
             const std::size_t ci = st / 6u;
             const int face = static_cast<int>(st % 6u);
             const WalkCell c = cell_of(ci);
-            const int fax = anchor_face_axis(face);
+            const int fax = anchor_face_axis(static_cast<std::uint8_t>(face));
             auto relax = [&](std::size_t ns, std::uint32_t cost, int axis) {
                 if (net[ns].pred == -2) return;             // not a place a pipe fits
                 const std::uint32_t nd = d + cost;
@@ -271,7 +272,10 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
 
     std::uint32_t cells = 0;
     std::vector<std::int32_t> path;
-    for (int o = 0; o < kPipeOutlets && cells < static_cast<std::uint32_t>(budget); ++o) {
+    const int outlets = (kPipeOutlets * budget) / kPipeCellBudget > 0
+                            ? (kPipeOutlets * budget) / kPipeCellBudget
+                            : 1;
+    for (int o = 0; o < outlets && cells < static_cast<std::uint32_t>(budget); ++o) {
         const std::uint32_t h = hash_u32(fseed ^ 0x5BD1E995u ^
                                          (static_cast<std::uint32_t>(o) * 0x9E3779B9u));
         std::int32_t cur = static_cast<std::int32_t>(nodes[h % nodes.size()]);
@@ -311,7 +315,7 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
         const std::size_t ci = st / 6u;
         const int face = static_cast<int>(st % 6u);
         const WalkCell c = cell_of(ci);
-        const int fax = anchor_face_axis(face);
+        const int fax = anchor_face_axis(static_cast<std::uint8_t>(face));
         const vec3 a = pipe_point(g, c, face);
         const WalkCell an = face_anchor(c, face);
         const float d = 2.0f * kPipeRadius;
@@ -410,7 +414,7 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
         if (++sinceBracket >= kPipeBracketEvery) {
             sinceBracket = 0;
             vec3 clamp = a;
-            vec_add(clamp, fax, static_cast<float>(-anchor_face_dir(face)) *
+            vec_add(clamp, fax, static_cast<float>(-anchor_face_dir(static_cast<std::uint8_t>(face))) *
                                     kPipeRadius);
             push_box(out, clamp, vec3{1.5f * kPipeRadius, 1.5f * kPipeRadius,
                                       1.5f * kPipeRadius},

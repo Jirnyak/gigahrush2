@@ -282,7 +282,8 @@ def main():
         "// fails on drift.\n"
         "#pragma once\n\n"
         "#include <array>\n#include <cstddef>\n#include <cstdint>\n\n"
-        "#include \"game/trigger.h\"\n\n"
+        "#include \"game/event_bus.h\"\n"
+        "#include \"game/trigger_row.h\"\n\n"
         "namespace giga::game {\n\n"
         "inline constexpr std::size_t kTriggerTableCount = %d;\n"
         "static_assert(kTriggerTableCount <= kTriggerRowsMax,\n"
@@ -299,8 +300,8 @@ def main():
 
 
 def enum_members_from_door_dict():
-    # Словарь дверей читается из самого trigger.h — единственного его места.
-    return enum_members(os.path.join(REPO, "src", "game", "trigger.h"),
+    # Словарь дверей читается из trigger_row.h — единственного его места.
+    return enum_members(os.path.join(REPO, "src", "game", "trigger_row.h"),
                         "TriggerDoor")
 
 

@@ -2130,6 +2130,8 @@ static void floor_delta_persistence_gates() {
         giga::write_matter_bits(live, 23, 22, 10, wz, ~std::uint64_t{0}, giga::kCellAir);
     for (int sx = 0; sx < 6; ++sx)
         giga::set_sub_material(live, 23, 22, 10, sx, 0, 0, giga::material_row("water"));
+    if (auto* sf = live.subfields().find<giga::CellType>(giga::kSubMaterialName))
+        sf->drop_page(giga::macro_index(61, 61, 61));
     live.grid().clear_cell(61, 61, 61);
     live.grid().set_cell(61, 61, 61, giga::material_row("water"));
 

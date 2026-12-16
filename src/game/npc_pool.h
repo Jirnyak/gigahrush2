@@ -89,7 +89,7 @@ struct NeedsBar {
             static_cast<double>(v) * kNeedsFixedMax / kNeedsBarFull;
         // floor(scaled + dither) вместо round: dither разваливает систематическую
         // дробную часть слива (см. needs_dither01), долгий интеграл — точный
-        const double d = needs_dither01(salt);
+        const double d = needs_dither01(static_cast<std::uint16_t>(salt));
         const int q = static_cast<int>(scaled + d >= 0.0
                                            ? scaled + d
                                            : scaled + d - 1.0); // floor для отрицательных
@@ -127,7 +127,10 @@ inline constexpr std::uint32_t kNpcChunkBits = 12;
 inline constexpr std::uint32_t kNpcChunkRows = kNpcLazyChunk;
 static_assert(kNpcLazyChunk == (1u << kNpcChunkBits),
               "чанк — степень двойки: индекс строки маской, без деления");
-inline constexpr std::uint32_t kNpcChunkCount = kNpcPoolBits - kNpcChunkBits; // 256
+inline constexpr std::uint32_t kNpcChunkCount =
+    1u << (kNpcPoolBits - kNpcChunkBits); // 256
+static_assert(kNpcChunkCount * kNpcChunkRows == kNpcPoolSize,
+              "чанки обязаны покрывать весь kNpcPoolSize без выхода за массив");
 
 // Холодная DEMAND-колонка: отрезки id-строк по kNpcChunkRows, выделение чанка по первому касанию.
 // Никогда не реаллокуются (стабильность ссылок) и не освобождаются — кроме init().

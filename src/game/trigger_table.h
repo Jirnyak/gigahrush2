@@ -7,7 +7,8 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "game/trigger.h"
+#include "game/event_bus.h"
+#include "game/trigger_row.h"
 
 namespace giga::game {
 

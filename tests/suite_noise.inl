@@ -1416,6 +1416,7 @@ static void test_noise_decoy_throw_distracts() {
     reg.emplace<Look>(mob, Look{vec3{0.0f, 1.0f, 0.0f}});
     reg.emplace<AABB>(mob, AABB{vec3{0.4f, 0.4f, 0.9f}});
 
+    noise_step(nf, kFlightMs);
     std::uint32_t sawFoe = 0;
     std::uint32_t heardCount = 0;
     std::uint32_t claimNoise = 0;
