@@ -119,9 +119,9 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.2f, 0u, 28, kPerNone},  // hermetic_calm_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 24, kPerNone},  // gas_nerve: перк: +22% к запасу ПСИ в удушливом газе
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.22f, 0u, 39, kPerNone},  // crowbar_leverage_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // brawler_knuckle: перк: +18% к урону любого ближнего удара
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.3f, 0u, kNoCond, kPerNone},  // brawler_knuckle: билд-перк: +30% урона в ближнем бою ценой скорости хода
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // brawler_knuckle_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // brawler_knuckle_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
+    EffectDef{Quantity::Speed, EffectOp::Pct, -0.12f, 0u, kNoCond, kPerNone},  // brawler_knuckle_3: цена «Тяжёлого хвата»: -12% скорости хода
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.22f, 0u, 22, kPerNone},  // suit_gauntlet: перк: +22% к урону в ближнем бою в броне ликвидатора
     EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // heavy_blow_rhythm_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // heavy_blow_rhythm_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
@@ -207,8 +207,8 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // siren_mind_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.2f, 0u, 28, kPerNone},  // hermetic_pack: перк: +20% к переносимому весу внутри гермозоны
     EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pit_vigor: перк: +18% к максимуму здоровья
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pit_vigor_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.2f, 0u, kNoCond, kPerNone},  // pit_fury: перк: +20% урона в ближнем бою
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.3f, 0u, kNoCond, kPerNone},  // pit_vigor_2: билд-перк: +30% силы ног и хвата ценой опыта
+    EffectDef{Quantity::Xp, EffectOp::Pct, -0.1f, 0u, kNoCond, kPerNone},  // pit_fury: цена «Железного хвата»: -10% опыта за деяния — всё время в кузне недоучился
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.22f, 0u, 26, kPerNone},  // smoke_brawl: перк: +22% урона в ближнем бою в дыму
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.22f, 0u, 26, kPerNone},  // smoke_brawl_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.24f, 0u, 29, kPerNone},  // samosbor_brawl: перк: +24% урона в ближнем бою во время активного самосбора
@@ -633,9 +633,9 @@ inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
     "Глухая створка 2",
     "Выдержка в газе",
     "Рычаг лома 2",
-    "Тяжёлый кулак",
+    "Тяжёлый хват",
     "Тяжёлый кулак 2",
-    "Тяжёлый кулак 3",
+    "Тяжёлый шаг",
     "Рукавица ГУСЛ",
     "Ритм тяжёлого удара 2",
     "Ритм тяжёлого удара 3",
@@ -721,8 +721,8 @@ inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
     "Ясный счёт при сирене 2",
     "Стеллажный вьюк",
     "Запас прочности",
-    "Запас прочности 2",
-    "Злой размах",
+    "Железный хват",
+    "Недоучка",
     "Удар вслепую",
     "Удар вслепую 2",
     "Ярость в тумане",
