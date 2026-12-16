@@ -85,7 +85,7 @@ vec3 vWorldPos;
 float vAo;
 
 #include "eye_medium.glsl"
-EyeMedium gMedium = EyeMedium(0.0, vec3(0.0), vec3(0.0), false);
+EyeMedium gMedium = EyeMedium(0.0, vec3(0.0), vec3(0.0), vec3(0.0), false);
 bool  gGlassHit = false;
 float gGlassT = 0.0;
 float gGlassDepth = 0.0;
