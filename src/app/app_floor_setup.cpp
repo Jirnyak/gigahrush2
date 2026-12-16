@@ -99,38 +99,8 @@ void npc_title(const game::NpcPool& pool, game::NpcId id, char* out,
         std::snprintf(out, cap, "%s", fac);
 }
 
-std::uint32_t refresh_floor_mobs(Registry& reg, const World& world,
-                                 int floorNumber, LayerId layer,
-                                 std::uint64_t tick) {
-    game::despawn_layer_mobs(reg, layer);
-    const game::FloorKind kind = kind_for_floor(floorNumber);
-    const game::FloorSpec& spec = game::floor_spec(kind);
-    const std::uint32_t count = game::spawn_floor_mobs(
-        reg, world, floorNumber, game::danger_for_hostility(spec.hostility),
-        layer,
-        0xB0B5EEDu ^ static_cast<std::uint32_t>(floorNumber) * 0x9e3779b9u,
-        tick, kMobSpawnCap);
-
-    std::uint32_t heads = 0, standing = 0, inSolid = 0, inAir = 0;
-    for (auto e : reg.view<const game::MobRef, const Transform, const AABB>()) {
-        const Transform& tr = reg.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        ++heads;
-        const StandProbe p =
-            stand_probe(world, tr.pos, reg.get<const AABB>(e).half);
-        if (!p.fits)
-            ++inSolid;
-        else if (!p.supported)
-            ++inAir;
-        else
-            ++standing;
-    }
-    std::fprintf(stderr,
-                 "[mobs] этаж %d: голов %u, стоят %u, в тверди %u, в "
-                 "воздухе %u\n",
-                 floorNumber, heads, standing, inSolid, inAir);
-    return count;
-}
+// Легаси-заселение снесено (Б14/З11): refresh_floor_mobs удалён. Жителей воплощает
+// embody_crowd при загрузке модуля; прибытие — arrive_settle без респавна.
 
 std::uint32_t place_floor_content(Registry& reg, const World& world,
                                   int floorNumber, LayerId layer,

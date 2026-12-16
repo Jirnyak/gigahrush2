@@ -35,15 +35,8 @@ enum class ProjType : std::uint8_t { Bullet = 0, Web, Grenade, Count };
 inline constexpr std::size_t kMobActsMax = 3;
 inline constexpr ActionId kNoMobAct = static_cast<ActionId>(kActionCount);
 
-enum class FloorBit : std::uint8_t {
-    ZMinus50 = 1u << 0,
-    ZMinus36 = 1u << 1,
-    ZMinus26 = 1u << 2,
-    Z0       = 1u << 3,
-    ZPlus14  = 1u << 4,
-    ZPlus30  = 1u << 5,
-};
-
+// Легаси-заселение снесено (Б14/З11): FloorBit/floorMask, spawnWeightX10,
+// mob_count_for_floor и mob_level_for_floor ушли со спавном — жителей выдаёт макропоп.
 struct MobDef {
     std::uint32_t aiFlags;         //  0  AiFlag bitmask
     std::uint16_t hp;              //  4  8..1000
@@ -52,26 +45,24 @@ struct MobDef {
     std::uint16_t attackCdMs;      // 10  seconds * 1000, 240..3800
     std::uint16_t meleeReachMm;    // 12  м * 1000 (мм), 2100..3100
     std::uint16_t projSpeedDmps;   // 14  дм/с, proj_speed_mps; 0 = melee only
-    std::uint16_t spawnWeightX10;  // 16  ecology.spawnWeight * 10, 0..85
-    std::uint16_t shotRangeMm;     // 18  м * 1000 (мм), 0 = melee only
-    std::uint16_t minRangeMm;      // 20  dead zone; inside it a ranged kind closes
-    std::uint16_t windupMs;        // 22  telegraph before the shot leaves
-    std::uint8_t kind;             // 24  MobKind; must equal the row index
-    std::uint8_t tier;             // 25  MobTier, derived
-    std::uint8_t projType;         // 26  ProjType
-    std::uint8_t floorMask;        // 27  FloorBit bitmask
-    std::uint8_t packMode;         // 28  MobPackMode
-    std::uint8_t packMin;          // 29  1..8
-    std::uint8_t packMax;          // 30  1..16
-    std::uint8_t packSpread;       // 31  клетки сетки (2 м), 0..10
-    std::uint16_t killXp;          // 32
+    std::uint16_t shotRangeMm;     // 16  м * 1000 (мм), 0 = melee only
+    std::uint16_t minRangeMm;      // 18  dead zone; inside it a ranged kind closes
+    std::uint16_t windupMs;        // 20  telegraph before the shot leaves
+    std::uint8_t kind;             // 22  MobKind; must equal the row index
+    std::uint8_t tier;             // 23  MobTier, derived
+    std::uint8_t projType;         // 24  ProjType
+    std::uint8_t packMode;         // 25  MobPackMode
+    std::uint8_t packMin;          // 26  1..8
+    std::uint8_t packMax;          // 27  1..16
+    std::uint8_t packSpread;       // 28  клетки сетки (2 м), 0..10
+    std::uint16_t killXp;          // 30
     // Граммы, как у пропов и предметов: u32 вмещает от патрона до кабины лифта
-    std::uint32_t massG;           // 36
-    std::uint8_t lootProfile;      // 40
-    ActionId acts[kMobActsMax];    // 41  строки actions.csv по имени, хвост — kNoMobAct
+    std::uint32_t massG;           // 32
+    std::uint8_t lootProfile;      // 36
+    ActionId acts[kMobActsMax];    // 37  строки actions.csv по имени, хвост — kNoMobAct
 };
-static_assert(sizeof(MobDef) == 44, "MobDef must stay a tight 44-byte row");
-static_assert(offsetof(MobDef, massG) == 36 && offsetof(MobDef, lootProfile) == 40,
+static_assert(sizeof(MobDef) == 40, "MobDef must stay a tight 40-byte row");
+static_assert(offsetof(MobDef, massG) == 32 && offsetof(MobDef, lootProfile) == 36,
               "смещения в комментариях — правда");
 static_assert(alignof(MobDef) == 4);
 static_assert(std::is_trivially_copyable_v<MobDef>);
@@ -112,13 +103,9 @@ MobKind mob_kind_from_token(const char* token);
 inline constexpr int kFloorZSpan = 50;      // |z| at which the curve saturates
 inline constexpr int kMobBudgetCap = 4096;  // shared live-actor pool
 
-// clamp(|z| / 50, 0, 1) — the single depth input both budgets share.
+// clamp(|z| / 50, 0, 1) — the samosbor schedule's one depth input (safe_depth01,
+// базис Б2). The spawn budgets that once read it went with the legacy spawner.
 float mob_depth01(int floorZ);
-
-// Resolved monster head-count for a floor. Saturates at kMobBudgetCap.
-int mob_count_for_floor(int floorZ, std::uint8_t danger);
-
-std::uint8_t mob_level_for_floor(int floorZ, std::uint8_t danger);
 
 std::uint16_t mob_hp_at_level(std::uint16_t baseHp, std::uint8_t level);
 

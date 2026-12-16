@@ -100,6 +100,15 @@ bool craft_station_ok(InteractId want, InteractId at) {
     return want == kNoInteract || (interact_valid(want) && want == at);
 }
 
+void craft_missing(const CraftingState& st, ItemId id, std::uint32_t* out) {
+    if (!out) return;
+    for (std::size_t i = 0; i < kCraftMaterials; ++i) out[i] = 0;
+    std::uint32_t cost[kCraftMaterials];
+    craft_cost(id, cost);
+    for (std::size_t i = 0; i < kCraftMaterials; ++i)
+        if (st.mat[i] < cost[i]) out[i] = cost[i] - st.mat[i];
+}
+
 CraftFail craft_check(const CraftingState& st, const Inventory& inv, ItemId id,
                       InteractId at) {
     if (!item_valid(id)) return CraftFail::UnknownItem;

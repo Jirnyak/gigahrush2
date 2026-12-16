@@ -29,7 +29,6 @@ class LightBridgeState;
 
 // Самосбор сжимает дальность тумана, а не красит его: туман в чёрное прячет шов тора
 inline constexpr float kSamosborFogSqueeze = 0.34f;
-inline constexpr std::uint32_t kMobSpawnCap = 600;
 
 const game::FloorCatalog& floor_catalog();
 float samosbor_fog_scale(const game::SamosborState& st);
@@ -38,10 +37,6 @@ game::FloorKind kind_for_floor(int number);
 
 void npc_title(const game::NpcPool& pool, game::NpcId id, char* out,
                std::size_t cap);
-
-std::uint32_t refresh_floor_mobs(Registry& reg, const World& world,
-                                 int floorNumber, LayerId layer,
-                                 std::uint64_t tick);
 
 std::uint32_t place_floor_content(Registry& reg, const World& world,
                                   int floorNumber, LayerId layer,

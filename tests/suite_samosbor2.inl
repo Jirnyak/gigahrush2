@@ -35,6 +35,15 @@ inline giga::game::SamosborTransition quiet_tr() {
     return giga::game::SamosborTransition{};
 }
 
+// SamosborState parked in its Active phase with the Classic variant — the shape
+// the fog tick expects while the wave is running.
+inline giga::game::SamosborState active_samosbor() {
+    giga::game::SamosborState act{};
+    act.phase = static_cast<std::uint8_t>(giga::game::SamosborPhase::Active);
+    act.variant = static_cast<std::uint8_t>(giga::game::SamosborVariant::Classic);
+    return act;
+}
+
 inline float torus_dist(const giga::vec3& a, const giga::vec3& b) {
     const float dx = giga::wrap_delta_f(a.x, b.x, giga::kWorldExtent);
     const float dy = giga::wrap_delta_f(a.y, b.y, giga::kWorldExtent);
@@ -143,30 +152,33 @@ static void test_samosbor2_all() {
             CHECK(surfIdleSum / surfIdleN > (deepIdleSum / deepIdleN) * 3u);
     }
 
-    { // ---- test_samosbor2_fog_roster ----------------------------------------
-        const FogRoster deep = samosbor_fog_roster(-50);
-        CHECK(deep.n > 0u);
-        CHECK(deep.total > 0u);
-        CHECK(deep.total == deep.cumWeight[deep.n - 1u]);
+    { // ---- test_samosbor2_fog_bucket ------------------------------------------
+        // The FogRoster died with the exhaustive spawner (Б14/З11); the fog's
+        // candidate set is now the pool's per-floor bucket, floor-disjoint.
+        NpcPool pool;
+        pool.init();
+        seed_floor_population(pool, /*floor=*/-50, /*n=*/12, /*seed=*/3u);
+        seed_floor_population(pool, /*floor=*/0, /*n=*/8, /*seed=*/4u);
 
-        auto roster_has = [](const FogRoster& r, MobKind k) {
-            for (std::uint32_t i = 0; i < r.n; ++i)
-                if (r.kind[i] == static_cast<std::uint8_t>(k)) return true;
-            return false;
-        };
-        CHECK(roster_has(deep, MobKind::Safeguard));
-        CHECK(roster_has(deep, MobKind::Shadow));
-        CHECK(!roster_has(deep, MobKind::Creator));
-        CHECK(roster_has(deep, MobKind::Sculpture));
+        const std::vector<NpcId>& deep = pool.floor_bucket(-50);
+        CHECK(deep.size() == 12u);
+        const std::vector<NpcId>& surface = pool.floor_bucket(0);
+        CHECK(surface.size() == 8u);
 
-        const int kAnchors[] = {-50, -36, -26, 0, 14, 30};
-        int badAnchors = 0;
-        for (int z : kAnchors) {
-            const FogRoster r = samosbor_fog_roster(z);
-            CHECK_LOOP(badAnchors, r.n > 0u && r.total > 0u &&
-                                       r.total == r.cumWeight[r.n - 1u]);
+        int badBucket = 0;
+        for (const NpcId id : deep) {
+            CHECK_LOOP(badBucket, pool.valid(id) && pool.alive(id));
+            CHECK_LOOP(badBucket, pool.floor(id) == -50);
         }
-        CHECK(badAnchors == 0);
+        for (const NpcId id : surface) {
+            CHECK_LOOP(badBucket, pool.valid(id) && pool.alive(id));
+            CHECK_LOOP(badBucket, pool.floor(id) == 0);
+        }
+        CHECK(badBucket == 0);
+
+        // An uninhabited floor has an empty bucket: the fog tick there is a
+        // structural no-op, not a crash.
+        CHECK(pool.floor_bucket(30).empty());
     }
 
     { // ---- test_samosbor2_fog_tick_gates ------------------------------------
@@ -180,48 +192,54 @@ static void test_samosbor2_all() {
         CHECK(danger >= kFogHighRiskDanger);
 
         Registry reg;
+        NpcPool pool;
+        pool.init();
+        seed_floor_population(pool, /*floor=*/-50, /*n=*/40, /*seed=*/11u);
+        FloorRooms fr;
+        rooms_declare(fr, -50, spec, 11u);
         const LayerId layer = 0;
         const vec3 anchor = ground_pos(64, 64);    // centre cell, ground storey
         CHECK(annulus_air(w, 64, 64) > 200);
 
         // 1. Not Active -> nothing, and no census either. The Idle/Warning/Aftermath
         //    phases are 100% of a surface floor's wall clock minus 1.6%.
-        SamosborState idle;
-        const FogTickReport off =
-            samosbor_fog_tick_at(reg, w, idle, quiet_tr(), layer, anchor, -50, danger,
-                                 kFogSpawnPeriodTicks);
+        SamosborState idle{};
+        const FogTickReport off = samosbor_fog_tick_at(
+            reg, pool, w, fr, idle, quiet_tr(), layer, anchor, -50, danger,
+            kFogSpawnPeriodTicks);
         CHECK(!off.censused);
-        CHECK(off.spawned == 0u);
-        CHECK(off.despawned == 0u);
+        CHECK(off.arrived == 0u);
+        CHECK(off.folded == 0u);
 
         // 2. Active but off cadence -> nothing, and again no O(n) sweep. This is 249
         //    of every 250 ticks, so it is the branch that actually runs.
         const SamosborState act = active_state(SamosborVariant::Classic, 0);
         const FogTickReport skipped = samosbor_fog_tick_at(
-            reg, w, act, quiet_tr(), layer, anchor, -50, danger,
+            reg, pool, w, fr, act, quiet_tr(), layer, anchor, -50, danger,
             kFogSpawnPeriodTicks + 1u);
         CHECK(!skipped.censused);
-        CHECK(skipped.spawned == 0u);
+        CHECK(skipped.arrived == 0u);
 
-        SamosborTransition began;
+        // 3. An activeBegan edge forces the cadence gate: the wave's first tick
+        //    must census and draw from the pool even off the 2 s beat.
+        SamosborTransition began{};
         began.changed = true;
         began.steps = 1;
         began.activeBegan = true;
         began.to = static_cast<std::uint8_t>(SamosborPhase::Active);
         const FogTickReport forced = samosbor_fog_tick_at(
-            reg, w, act, began, layer, anchor, -50, danger,
+            reg, pool, w, fr, act, began, layer, anchor, -50, danger,
             kFogSpawnPeriodTicks + 1u);
-        const FogRoster deepRef = samosbor_fog_roster(-50);
         CHECK(forced.censused);
         CHECK(forced.target == 7);                 // lerp(3,7,1.0) * classic 1.00
-        CHECK(forced.rosterN == deepRef.n);
+        CHECK(forced.arrived > 0u);                // the bridge embodied pool records
 
         // 4. An invalid anchor is a no-op rather than a crash, so main.cpp needs no
         //    reg.valid(player) guard around the call.
-        const FogTickReport noAnchor =
-            samosbor_fog_tick(reg, w, act, began, layer, entt::null, -50, danger,
-                              kFogSpawnPeriodTicks);
-        CHECK(noAnchor.spawned == 0u);
+        const FogTickReport noAnchor = samosbor_fog_tick(
+            reg, pool, w, fr, act, began, layer, entt::null, -50, danger,
+            kFogSpawnPeriodTicks);
+        CHECK(noAnchor.arrived == 0u);
         CHECK(!noAnchor.censused);
     }
 
@@ -238,88 +256,97 @@ static void test_samosbor2_all() {
                                                            danger >= kFogHighRiskDanger);
         CHECK(target == 7);
 
+        // --- AT the target: seven census bodies at 30 m leave no demand —
+        //     embodiment refuses on pressure, not on the near brake.
         {
             Registry reg;
-            for (int i = 0; i < 7; ++i) {
-                Entity e = reg.create();
-                Transform tr;
-                // 30 m out: inside the 40 m outer radius, outside the 24 m near one,
-                // so withinNear stays 0 and the near brake cannot be what refuses.
-                tr.pos = vec3{anchor.x + static_cast<float>(i) * 0.1f, anchor.y + 30.0f,
-                              anchor.z};
-                tr.layer = layer;
-                reg.emplace<Transform>(e, tr);
-                reg.emplace<MobRef>(e, MobRef{0, 1, 10, 10});
+            NpcPool pool;
+            pool.init();
+            seed_floor_population(pool, /*floor=*/-50, /*n=*/40, /*seed=*/21u);
+            FloorRooms fr;
+            rooms_declare(fr, -50, spec, 11u);
+            // The crowd is pool embodiment too: seven residents parked 30 m out.
+            for (NpcId id = 0; id < 7; ++id) {
+                const Entity e = embody(reg, pool, id, layer);
+                CHECK(e != entt::null);
+                if (e == entt::null) continue;
+                Transform& tr = reg.get<Transform>(e);
+                tr.pos = vec3{anchor.x + static_cast<float>(id) * 0.1f,
+                              anchor.y + 30.0f, anchor.z};
             }
             const FogTickReport full = samosbor_fog_tick_at(
-                reg, w, act, quiet_tr(), layer, anchor, -50, danger,
+                reg, pool, w, fr, act, quiet_tr(), layer, anchor, -50, danger,
                 kFogSpawnPeriodTicks);
             CHECK(full.censused);
             CHECK(full.census.withinOuter == 7);
             CHECK(full.census.withinNear == 0);
             CHECK(full.headroom > 0);          // the back-off would have allowed more
             CHECK(full.wanted == 0);           // demand is what refuses
-            CHECK(full.spawned == 0u);
-            CHECK(count_layer_fog_mobs(reg, layer) == 0u);
+            CHECK(full.arrived == 0u);
+            CHECK(count_layer_fog_records(reg, layer) == 0u);
         }
 
-        // --- BELOW the target: three hostiles at 30 m leaves demand 4 and headroom
-        //     min(10-3, 4-0) = 4, so the tick spawns.
+        // --- BELOW the target: three bodies at 30 m leaves demand 4 and headroom
+        //     min(10-3, 4-0) = 4, so the tick embodies FROM THE POOL.
         {
             Registry reg;
-            for (int i = 0; i < 3; ++i) {
-                Entity e = reg.create();
-                Transform tr;
-                tr.pos = vec3{anchor.x + static_cast<float>(i) * 0.1f, anchor.y + 30.0f,
-                              anchor.z};
-                tr.layer = layer;
-                reg.emplace<Transform>(e, tr);
-                reg.emplace<MobRef>(e, MobRef{0, 1, 10, 10});
+            NpcPool pool;
+            pool.init();
+            seed_floor_population(pool, /*floor=*/-50, /*n=*/40, /*seed=*/22u);
+            FloorRooms fr;
+            rooms_declare(fr, -50, spec, 11u);
+            for (NpcId id = 0; id < 3; ++id) {
+                const Entity e = embody(reg, pool, id, layer);
+                CHECK(e != entt::null);
+                if (e == entt::null) continue;
+                Transform& tr = reg.get<Transform>(e);
+                tr.pos = vec3{anchor.x + static_cast<float>(id) * 0.1f,
+                              anchor.y + 30.0f, anchor.z};
             }
             const FogTickReport open = samosbor_fog_tick_at(
-                reg, w, act, quiet_tr(), layer, anchor, -50, danger,
+                reg, pool, w, fr, act, quiet_tr(), layer, anchor, -50, danger,
                 kFogSpawnPeriodTicks);
-            CHECK(open.census.withinOuter == 3);
+            CHECK(open.census.withinOuter == 3 + static_cast<int>(open.arrived));
             CHECK(open.headroom == 4);
             CHECK(open.wanted == 4);
-            CHECK(open.spawned > 0u);
-            CHECK(open.spawned <= 4u);
-            CHECK(count_layer_fog_mobs(reg, layer) == open.spawned);
+            CHECK(open.arrived > 0u);
+            CHECK(open.arrived <= 4u);
+            CHECK(count_layer_fog_records(reg, layer) == open.arrived);
 
             std::vector<Entity> fogHeads;
             for (auto e : reg.view<const FogSpawn>()) fogHeads.push_back(e);
-            CHECK(static_cast<std::uint32_t>(fogHeads.size()) == open.spawned);
+            CHECK(static_cast<std::uint32_t>(fogHeads.size()) == open.arrived);
 
-            bool wholeMob = true;
+            bool wholeBody = true;
             bool inAnnulus = true;
             bool steered = true;
             for (Entity e : fogHeads) {
-                if (!reg.all_of<Transform, Velocity, AABB, Renderable, MobRef,
-                                Acting>(e))
-                    wholeMob = false;
-                const MobRef& m = reg.get<const MobRef>(e);
-                if (m.pack != 0) wholeMob = false;          // fog arrivals walk alone
-                if (m.maxHp <= 0 || m.hp != m.maxHp) wholeMob = false;
+                if (!reg.all_of<Transform, Velocity, AABB, Renderable, NpcRef,
+                                RpgStats, Interactable>(e))
+                    wholeBody = false;
+                const NpcRef& ref = reg.get<const NpcRef>(e);
+                if (!npc_ref_current(pool, ref) || !pool.embodied(ref.id))
+                    wholeBody = false;              // every arrival is a live pool body
                 const float d = torus_dist(anchor, reg.get<const Transform>(e).pos);
                 if (d < kThreatNearRadiusM - 0.01f) inAnnulus = false;
                 if (d > kThreatOuterRadiusM + 0.01f) inAnnulus = false;
-                if (!has_flag(kMobTable[m.kind].aiFlags, AiFlag::Immobile) &&
-                    !reg.all_of<WanderTarget>(e))
-                    steered = false;
+                if (!reg.all_of<GravityAffected>(e) || !reg.all_of<Jump>(e))
+                    steered = false;                // a body, not a fixture
             }
-            CHECK(wholeMob);
+            CHECK(wholeBody);
             CHECK(inAnnulus);
             CHECK(steered);
 
             const ThreatCensus after = samosbor_census(reg, layer, anchor);
-            CHECK(static_cast<std::uint32_t>(after.withinOuter) == 3u + open.spawned);
+            CHECK(static_cast<std::uint32_t>(after.withinOuter) ==
+                  static_cast<std::uint32_t>(target));
 
             // Run the cadence forward and the population CONVERGES on the target
             // rather than oscillating around it or climbing past it.
             std::uint32_t maxSeen = after.withinOuter;
             for (std::uint32_t k = 2; k <= 40; ++k) {
                 const FogTickReport rep = samosbor_fog_tick_at(
-                    reg, w, act, quiet_tr(), layer, anchor, -50, danger,
+                    reg, pool, w, fr, act, quiet_tr(), layer, anchor, -50, danger,
                     kFogSpawnPeriodTicks * k);
                 if (static_cast<std::uint32_t>(rep.census.withinOuter) > maxSeen)
                     maxSeen = rep.census.withinOuter;
@@ -327,14 +354,14 @@ static void test_samosbor2_all() {
             const ThreatCensus settled = samosbor_census(reg, layer, anchor);
             CHECK(settled.withinOuter == target);
             CHECK(maxSeen <= static_cast<std::uint32_t>(target));
-            CHECK(count_layer_fog_mobs(reg, layer) ==
+            CHECK(count_layer_fog_records(reg, layer) ==
                   static_cast<std::uint32_t>(target) - 3u);
             // And once settled it stays settled: the next tick is a pure no-op.
             const FogTickReport quiet = samosbor_fog_tick_at(
-                reg, w, act, quiet_tr(), layer, anchor, -50, danger,
+                reg, pool, w, fr, act, quiet_tr(), layer, anchor, -50, danger,
                 kFogSpawnPeriodTicks * 41u);
             CHECK(quiet.wanted == 0);
-            CHECK(quiet.spawned == 0u);
+            CHECK(quiet.arrived == 0u);
         }
     }
 
@@ -346,14 +373,18 @@ static void test_samosbor2_all() {
         const LayerId layer = 0;
 
         Registry reg;
-        rooms_declare(reg.ctx().emplace<FloorRooms>(), -50, spec, 11u);
-        // A real floor population underneath, capped, so the despawn has something
-        // it must NOT touch.
-        const std::uint32_t floorHeads =
-            spawn_floor_mobs(reg, w, -50, danger, layer, /*seed=*/77u,
-                             /*tick=*/0, /*cap=*/24u);
-        CHECK(floorHeads > 0u);
-        CHECK(count_layer_fog_mobs(reg, layer) == 0u);
+        FloorRooms& fr = reg.ctx().emplace<FloorRooms>();
+        rooms_declare(fr, -50, spec, 11u);
+        // A real resident baseline underneath (pool embodiment), so the fold has
+        // bodies it must NOT touch: only tagged FogSpawn records go.
+        NpcPool pool;
+        pool.init();
+        seed_floor_population(pool, /*floor=*/-50, /*n=*/40, /*seed=*/77u);
+        std::uint32_t residents = 0;
+        for (NpcId id = 0; id < 24; ++id)
+            if (embody(reg, pool, id, layer) != entt::null) ++residents;
+        CHECK(residents == 24u);
+        CHECK(count_layer_fog_records(reg, layer) == 0u);
 
         vec3 anchor{0.0f, 0.0f, 0.0f};
         bool haveAnchor = false;
@@ -370,48 +401,56 @@ static void test_samosbor2_all() {
         const SamosborState act = active_state(SamosborVariant::Classic, 3);
         std::uint32_t added = 0;
         for (std::uint32_t k = 1; k <= 20; ++k)
-            added += samosbor_fog_tick_at(reg, w, act, quiet_tr(), layer, anchor, -50,
-                                          danger, kFogSpawnPeriodTicks * k)
-                         .spawned;
+            added += samosbor_fog_tick_at(reg, pool, w, fr, act, quiet_tr(), layer,
+                                          anchor, -50, danger,
+                                          kFogSpawnPeriodTicks * k).arrived;
         CHECK(added > 0u);
-        CHECK(count_layer_fog_mobs(reg, layer) == added);
-        CHECK(count_layer_mobs(reg, layer) == floorHeads + added);
+        CHECK(count_layer_fog_records(reg, layer) == added);
 
-        // activeEnded despawns the fog population and only the fog population.
-        SamosborTransition ended;
+        // activeEnded folds the fog records and only the fog records: every
+        // resident body stays, every arrival returns to the cold pool.
+        SamosborTransition ended{};
         ended.changed = true;
         ended.steps = 1;
         ended.activeEnded = true;
         SamosborState after = act;
         after.phase = static_cast<std::uint8_t>(SamosborPhase::Aftermath);
         const FogTickReport cleared = samosbor_fog_tick_at(
-            reg, w, after, ended, layer, anchor, -50, danger,
+            reg, pool, w, fr, after, ended, layer, anchor, -50, danger,
             kFogSpawnPeriodTicks * 21u);
-        CHECK(cleared.despawned == added);
-        CHECK(cleared.spawned == 0u);
-        CHECK(count_layer_fog_mobs(reg, layer) == 0u);
-        CHECK(count_layer_mobs(reg, layer) == floorHeads);
+        CHECK(cleared.folded == added);
+        CHECK(cleared.arrived == 0u);
+        CHECK(count_layer_fog_records(reg, layer) == 0u);
+        std::uint32_t bodiesLeft = 0;
+        for (auto e : reg.view<const NpcRef, const Transform>())
+            if (reg.get<const Transform>(e).layer == layer) ++bodiesLeft;
+        CHECK(bodiesLeft == residents);
 
+        // Stragglers accumulate again, and a warningBegan edge sweeps them the
+        // same way — the Warning phase is not Active, so it never censuses.
         for (std::uint32_t k = 30; k <= 34; ++k)
-            samosbor_fog_tick_at(reg, w, act, quiet_tr(), layer, anchor, -50, danger,
-                                 kFogSpawnPeriodTicks * k);
-        const std::uint32_t stragglers = count_layer_fog_mobs(reg, layer);
+            samosbor_fog_tick_at(reg, pool, w, fr, act, quiet_tr(), layer, anchor,
+                                 -50, danger, kFogSpawnPeriodTicks * k);
+        const std::uint32_t stragglers = count_layer_fog_records(reg, layer);
         CHECK(stragglers > 0u);
 
-        SamosborTransition warned;
+        SamosborTransition warned{};
         warned.changed = true;
         warned.steps = 1;
         warned.warningBegan = true;
         SamosborState warning = act;
         warning.phase = static_cast<std::uint8_t>(SamosborPhase::Warning);
         const FogTickReport swept = samosbor_fog_tick_at(
-            reg, w, warning, warned, layer, anchor, -50, danger,
+            reg, pool, w, fr, warning, warned, layer, anchor, -50, danger,
             kFogSpawnPeriodTicks * 40u);
-        CHECK(swept.despawned == stragglers);
-        CHECK(swept.spawned == 0u);
+        CHECK(swept.folded == stragglers);
+        CHECK(swept.arrived == 0u);
         CHECK(!swept.censused);                     // Warning is not Active
-        CHECK(count_layer_fog_mobs(reg, layer) == 0u);
-        CHECK(count_layer_mobs(reg, layer) == floorHeads);
+        CHECK(count_layer_fog_records(reg, layer) == 0u);
+        bodiesLeft = 0;
+        for (auto e : reg.view<const NpcRef, const Transform>())
+            if (reg.get<const Transform>(e).layer == layer) ++bodiesLeft;
+        CHECK(bodiesLeft == residents);
     }
 
     { // ---- test_samosbor2_unsheltered_damage_is_still_one_shot --------------

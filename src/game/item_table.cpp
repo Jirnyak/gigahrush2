@@ -1025,7 +1025,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(81) },
     // [251] id 252  noise_can  (200 g)
     ItemDef{ 12, 200, 700, 6, 0, 65535,
-             u8(ItemCategory::Misc), FormRole::Count,
+             u8(ItemCategory::Misc), FormRole::Grasp,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(69) },
     // [252] id 253  nosin_rifle  (4000 g)
     ItemDef{ 5000, 4000, 160, 1, 0, 65535,

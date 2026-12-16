@@ -10,7 +10,6 @@
 #include "game/event_bus.h"
 #include "game/fast_travel.h"
 #include "game/noise.h"
-#include "game/trigger.h"
 #include "world/los.h"
 #include "world/mask.h"
 #include "world/world.h"
@@ -43,13 +42,86 @@ std::uint32_t lerp_ms(std::uint32_t a, std::uint32_t b, float t) {
     return static_cast<std::uint32_t>(v + 0.5);
 }
 
+// Расписание самосбора: волна одного слота; хеш-цепочка base→gate→rng
+// не менялась ни битом — детерминизм этажей сохранён.
+void samosbor_wave(std::uint32_t floorSeed, int floorZ,
+                   std::uint64_t slot, SamosborWave& out) {
+    out = SamosborWave{};
+    const std::uint64_t kMaxSlot = (~std::uint64_t{0}) >> kSamosborSlotShift;
+    if (slot >= kMaxSlot) return;
+
+    const std::uint32_t sLo = static_cast<std::uint32_t>(slot);
+    const std::uint32_t sHi = static_cast<std::uint32_t>(slot >> 32);
+    const std::uint32_t zU = static_cast<std::uint32_t>(floorZ);
+    const std::uint32_t base = hash3(floorSeed ^ sHi, zU, sLo ^ 0x5A303B0Du);
+
+    if (slot > 0ull) {
+        const double slotMs = static_cast<double>(kSamosborSlotTicks) *
+                              static_cast<double>(kSimStepMs);
+        const double meanCycleMs =
+            static_cast<double>(samosbor_duration_mean_ms(floorZ)) +
+            static_cast<double>(samosbor_cooldown_mean_ms(floorZ));
+        const double pWave = slotMs / meanCycleMs;
+        if (pWave < 1.0) {
+            SamosborRng gateRng{hash2(base, 0x11112222u)};
+            if (static_cast<double>(samosbor_rand01(gateRng)) >= pWave) return;
+        }
+    }
+
+    SamosborRng rng{hash2(base, 0x33334444u)};
+    out.variant = samosbor_pick_variant(rng);
+    const std::uint32_t durMs =
+        samosbor_duration_ms(floorZ, out.variant, rng);
+    const std::uint64_t warnTicks = ms_to_ticks(kSamosborWarningMs);
+    const std::uint64_t afterTicks = ms_to_ticks(kSamosborAftermathMs);
+    const std::uint64_t minLeadTicks = ms_to_ticks(kSamosborMinIdleMs);
+    const std::uint64_t maxActiveTicks =
+        kSamosborSlotTicks - minLeadTicks - warnTicks - afterTicks;
+    const std::uint64_t activeTicks =
+        std::min<std::uint64_t>(ms_to_ticks(durMs), maxActiveTicks);
+    const std::uint64_t cycleTicks = warnTicks + activeTicks + afterTicks;
+    const std::uint64_t slackTicks = kSamosborSlotTicks - minLeadTicks - cycleTicks;
+    const std::uint64_t maxOffset = minLeadTicks + slackTicks;
+
+    std::uint64_t lo = minLeadTicks;
+    std::uint64_t hi = maxOffset;
+    if (slot == 0ull) {
+        const std::uint64_t firstMin =
+            ms_to_ticks(kSamosborFirstTimerMinMs - kSamosborWarningMs);
+        const std::uint64_t firstMax =
+            ms_to_ticks(kSamosborFirstTimerMaxMs - kSamosborWarningMs);
+        if (maxOffset >= firstMin) {
+            lo = std::max(minLeadTicks, firstMin);
+            hi = std::min(maxOffset, firstMax);
+        }
+    }
+    const std::uint64_t span = hi > lo ? (hi - lo + 1ull) : 1ull;
+    std::uint64_t startOffset =
+        lo + static_cast<std::uint64_t>(static_cast<double>(samosbor_rand01(rng)) *
+                                        static_cast<double>(span));
+    if (startOffset > hi) startOffset = hi;
+
+    const std::uint64_t slotStart = slot << kSamosborSlotShift;
+    out.waveStartTick = slotStart + startOffset;
+    out.activeStartTick = out.waveStartTick + warnTicks;
+    out.activeEndTick = out.activeStartTick + activeTicks;
+    const std::uint64_t sealBefore =
+        ms_to_ticks(samosbor_seal_before_end_ms(out.variant));
+    out.sealTick = out.activeEndTick - std::min(activeTicks, sealBefore);
+    out.cycleEndTick = out.activeEndTick + afterTicks;
+    out.warnMs = kSamosborWarningMs;
+    out.activeMs = static_cast<std::uint32_t>(activeTicks * kSimStepMs);
+    out.afterMs = kSamosborAftermathMs;
+    out.hasWave = true;
+}
+
 std::uint64_t find_prev_cycle_end(std::uint32_t floorSeed, int floorZ,
                                   std::uint64_t startSlot) {
     const std::uint64_t limit =
         startSlot > kIdleLookbackSlots ? startSlot - kIdleLookbackSlots : 0ull;
     for (std::uint64_t s = startSlot;; --s) {
-        TriggerSamosborWave w;
-        trigger_samosbor_wave(floorSeed, floorZ, s, w);
+        SamosborWave w;
+        samosbor_wave(floorSeed, floorZ, s, w);
         if (w.hasWave) return w.cycleEndTick;
         if (s == limit) break;
     }
@@ -61,8 +133,8 @@ std::uint64_t find_next_wave_start(std::uint32_t floorSeed, int floorZ,
     if (startSlot >= kMaxSamosborSlot) return ~std::uint64_t{0};
     for (std::uint64_t i = 0; i < kIdleLookbackSlots; ++i) {
         if (i >= kMaxSamosborSlot - startSlot) return ~std::uint64_t{0};
-        TriggerSamosborWave w;
-        trigger_samosbor_wave(floorSeed, floorZ, startSlot + i, w);
+        SamosborWave w;
+        samosbor_wave(floorSeed, floorZ, startSlot + i, w);
         if (w.hasWave) return w.waveStartTick;
     }
     if (kIdleLookbackSlots >= kMaxSamosborSlot - startSlot)
@@ -150,8 +222,8 @@ SamosborScheduleSample samosbor_sample_at(std::uint32_t floorSeed, int floorZ,
                                           std::uint64_t simTick) {
     SamosborScheduleSample out;
     const std::uint64_t slot = simTick >> kSamosborSlotShift;
-    TriggerSamosborWave w;
-    trigger_samosbor_wave(floorSeed, floorZ, slot, w);
+    SamosborWave w;
+    samosbor_wave(floorSeed, floorZ, slot, w);
     out.slot = slot;
     out.waveStartTick = w.waveStartTick;
     out.activeStartTick = w.activeStartTick;

@@ -1,69 +1,69 @@
-id,name_ru,hp,dmg,speed_mps,attack_cd_s,melee_reach_m,is_ranged,proj_speed_mps,proj_type,tier_derived,spawn_weight,pack_mode,pack_min,pack_max,pack_spread,floors_z,shot_range_m,min_range_m,windup_s,mass_g,xp,actions,loot
-SBORKA,Сборка,8,3,5.7,1.15,2.4,0,0,,TRASH,8.5,crowd,8,16,5,30|14|0|-26|-36,0,0,0,12000,10,maul,mob_trash
-TVAR,Тварь,56,14,3.4,1.10,3.1,0,0,,MEDIUM,6.2,loner,1,1,0,14|0|-26|-36,0,0,0,85000,50,maul,mob_medium
-POLZUN,Ползун,180,24,1.6,1.85,2.8,0,0,,ELITE,4.3,loner,1,1,0,0|-26|-36,0,0,0,400000,205,maul,mob_elite
-BETONNIK,Бетонник,1000,42,1.45,2.4,2.8,0,0,,BOSS,0.65,loner,1,1,0,30|0|-26|-36|-50,0,0,0,900000,240,maul,mob_boss
-ZOMBIE,Мертвяк,36,9,2.8,1.45,2.4,0,0,,MEDIUM,3.4,crowd,5,10,6,30|14|0|-26|-36,0,0,0,85000,38,maul,mob_medium
-EYE,Глаз,22,14,4.4,1.8,2.4,1,20,,LIGHT,3.1,loner,1,1,0,30|14|0|-26|-36|-50,30,2.5,0.85,40000,38,maul|shot,mob_light
-NIGHTMARE,Кошмарище,270,30,2.8,1.40,2.6,0,0,,ELITE,1.4,loner,1,1,0,30|14|0|-26|-36|-50,0,0,0,400000,310,maul,mob_elite
-SHADOW,Теневик,52,15,5.2,0.90,2.4,0,0,,MEDIUM,3.6,loner,1,1,0,30|14|0|-36|-50,0,0,0,85000,78,maul,mob_spectral_medium
-REBAR,Арматура,220,26,1.60,1.9,2.7,0,0,,ELITE,1.1,loner,1,1,0,14|0|-26|-36|-50,0,0,0,400000,235,maul,mob_tech_elite
-MATKA,Матка,380,26,0.85,2.0,2.6,0,0,,BOSS,0.45,loner,1,1,0,-26|-36|-50,0,0,0,900000,430,maul,mob_boss
-IDOL,Идол,115,32,0,1.95,2.4,1,26,,HEAVY,0.9,loner,1,1,0,30|14|0|-36|-50,34,2.2,0.95,220000,140,maul|shot,mob_cult_heavy
-JIRNYAK,Жирняк,440,44,1.45,2.7,2.8,1,15,,BOSS,0.32,loner,1,1,0,-26|-36,30,2.6,1.0,900000,400,maul|shot,mob_boss
-HERALD,Вестник,280,32,2.8,1.85,2.5,1,18,,BOSS,0.28,loner,1,1,0,-36,34,2.5,0.85,900000,390,maul|shot,mob_cult_boss
-CREATOR,Творец,580,48,2.2,2.1,2.6,1,20,,BOSS,0,loner,1,1,0,-50,38,2.8,1.15,900000,10000,maul|shot,mob_cult_boss
-SPIRIT,Дух,44,18,4.4,1.30,2.4,0,0,,MEDIUM,1.1,loner,1,1,0,30|14|-36|-50,0,0,0,85000,90,maul,mob_spectral_medium
-ROBOT,Робот,75,20,3.4,1.55,2.4,1,24,,HEAVY,1.4,loner,1,1,0,30|14|0|-26,32,2.4,0.60,220000,88,maul|shot,mob_tech_heavy
-SHOVNIK,Шовник,46,12,4.4,1.05,2.4,0,0,,MEDIUM,3.2,loner,1,1,0,30|14|0,0,0,0,85000,66,maul,mob_tech_medium
-LAMPOVY,Ламповый,40,12,3.7,0.95,2.4,0,0,,MEDIUM,2.8,loner,1,1,0,30|14|0|-26,0,0,0,85000,60,maul,mob_tech_medium
-PECHATEED,Печатеед,60,11,3.3,1.40,2.4,0,0,,MEDIUM,2.6,loner,1,1,0,30|14|0,0,0,0,85000,78,maul,mob_archive_medium
-PARAGRAPH,Параграф,50,16,2.2,1.65,2.4,1,17,,MEDIUM,1.5,loner,1,1,0,30|14|-50,30,2.4,0.75,85000,82,maul_clause|shot_clause,mob_archive_medium
-NELYUD,Нелюдь,88,19,3.5,1.50,2.5,0,0,,HEAVY,1.2,crowd,5,10,6,30|14|0,0,0,0,220000,110,maul,mob_heavy
-KRYSNOZHKA,Крысоножка,14,4,5.3,0.95,2.3,0,0,,LIGHT,3.2,crowd,8,16,5,14|0|-26,0,0,0,40000,24,maul,mob_light
-KOSTOREZ,Косторез,165,28,3.2,1.65,2.7,0,0,,ELITE,0.35,loner,1,1,0,14|-26|-36,0,0,0,400000,210,maul,mob_tech_elite
-SAFEGUARD,Сейфгард,210,28,4.1,1.65,2.6,0,0,,ELITE,0.18,loner,1,1,0,-26|-50,0,0,0,400000,260,maul,mob_liquidator_elite
-BLACK_LIQUIDATOR,Черный ликвидатор,105,19,2.6,1.55,2.7,0,0,,HEAVY,0.25,roamer,2,3,8,30|14|0,0,0,0,220000,145,maul,mob_liquidator_heavy
-KHOROVAYA_MATKA,Хоровая Матка,450,28,0.60,2.1,2.6,0,0,,BOSS,0.34,crowd,8,16,5,-36,0,0,0,900000,490,maul,mob_boss
-SLIMEVIK,Слизневик,20,6,2.1,1.35,2.4,0,0,,LIGHT,1.15,loner,1,1,0,14|0|-26,0,0,0,40000,22,maul,mob_spore_light
-SOBRANNYY,Собранный человек,275,28,2.2,2.1,2.7,0,0,,ELITE,0.28,crowd,5,10,6,14|0|-26|-36,0,0,0,400000,315,maul,mob_elite
-ZHORNAYA_TVAR,Жорная Тварь,74,21,3.4,1.65,2.5,0,0,,HEAVY,2.2,territorial,2,4,4,14|0|-36,0,0,0,220000,98,maul,mob_organic_heavy
-BEZEKHIY,Безэхий,58,11,2.7,1.40,2.4,0,0,,MEDIUM,1.55,loner,1,1,0,0|14|30,0,0,0,85000,64,maul,mob_spectral_medium
-PSEUDOLIFT,Псевдолифт,145,28,1.35,1.25,2.8,0,0,,ELITE,0.4,loner,1,1,0,14|0|-26|-36,0,0,0,400000,210,maul,mob_liquidator_elite
-SLEPOGLAZ,Слепоглаз,56,20,1.4,1.75,2.5,0,0,,MEDIUM,1.05,loner,1,1,0,14|-26|-36,0,0,0,85000,74,maul,mob_medium
-OLGOY,Олгой-Хорхой,135,25,1.85,2.1,3.0,0,0,,HEAVY,0.82,loner,1,1,0,-26|-36,0,0,0,220000,175,maul,mob_organic_heavy
-VODYANOY_KOSHMAR,Водяной кошмар,92,13,2.7,1.15,2.5,0,0,,HEAVY,1.15,loner,1,1,0,0|-26,0,0,0,220000,110,maul,mob_spore_heavy
-LAMPOGLAZ,Лампоглаз,46,13,0.6,1.5,2.4,1,26,,MEDIUM,2.2,loner,1,1,0,14|0|30,34,1.8,0.85,85000,68,maul|shot,mob_tech_medium
-TUMANNIK,Туманник,64,12,4.2,0.72,2.4,0,0,,HEAVY,1.35,loner,1,1,0,14|0|-36,0,0,0,220000,98,maul,mob_spore_heavy
-CHERNOSLIZ,Чернослиз,22,12,1.1,1.75,2.4,1,20,,LIGHT,1.4,loner,1,1,0,14|0|-26,30,1.5,0.50,40000,34,maul_slime|spit_slime,mob_spore_light
-RZHAVNIK,Ржавник,78,15,2.7,1.45,2.4,0,0,,HEAVY,0.85,loner,1,1,0,14|0|-26,0,0,0,220000,90,maul,mob_tech_heavy
-BETONOED,Бетоноед,380,32,1.85,2.0,2.7,0,0,,BOSS,0.12,loner,1,1,0,-26,0,0,0,900000,440,maul,mob_boss
-PANELNIK,Панельник,108,18,2.0,1.5,2.4,0,0,,HEAVY,1.7,loner,1,1,0,14|0|-26,0,0,0,220000,10,maul,mob_tech_heavy
-PAUPSINA,Паупсина,34,0,4.0,1.85,2.4,1,21,WEB,MEDIUM,1.2,loner,1,1,0,14|0|-26,26,2.5,0.42,85000,10,spit_web,mob_medium
-BORSHCHEVIK,Борщевик,72,15,0,1.35,2.7,0,0,,HEAVY,1.15,loner,1,1,0,14|0|-26,0,0,0,220000,82,maul,mob_organic_heavy
-OBZHIVALSHCHIK,Комнатный обживальщик,96,17,2.1,1.5,2.4,0,0,,HEAVY,0.72,loner,1,1,0,14|0,0,0,0,220000,108,maul,mob_merchant_heavy
-HEAD_SLUG,Головной слизень,58,12,3.1,1.10,2.4,0,0,,MEDIUM,0.36,loner,1,1,0,0|14|30|-26,0,0,0,85000,68,maul,mob_spore_medium
-PROTOKOLNIK,Протокольник,118,17,2.1,1.65,2.4,0,0,,HEAVY,0.72,loner,1,1,0,30|14,0,0,0,220000,130,maul,mob_archive_heavy
-DIKIY_MERTVYAK,Дикий Мертвяк,24,8,5.2,1.15,2.4,0,0,,LIGHT,2.15,crowd,5,10,6,14|0,0,0,0,40000,26,maul,mob_light
-KONTORSHCHIK,Конторщик,74,13,1.9,1.6,2.4,0,0,,HEAVY,0.95,loner,1,1,0,30|14|0,0,0,0,220000,84,maul,mob_merchant_heavy
-TONKAYA_TEN,Тонкая Тень,30,14,5.8,1.0,2.4,0,0,,MEDIUM,1.15,loner,1,1,0,30|14|0|-50,0,0,0,85000,62,maul,mob_spectral_medium
-KANTSELYARSKIY_IDOL,Канцелярский Идол,85,20,0,1.95,2.4,1,18,,HEAVY,0.68,loner,1,1,0,30|14,32,2.2,0.90,220000,110,maul_idol|shot_idol,mob_archive_heavy
-LOZHNYY_DUKH,Ложный Дух,38,13,4.8,1.35,2.4,0,0,,MEDIUM,0.72,loner,1,1,0,30|14|0|-50,0,0,0,85000,98,maul,mob_spectral_medium
-CHERVIE_AVATAR,Червие,125,20,2.9,1.65,2.4,1,16,,HEAVY,0.42,loner,1,1,0,30|14|-26|-50,32,2.4,0.65,220000,165,maul|shot,mob_cult_heavy
-POMOYNY_ROY,Помойный Рой,20,4,4.7,0.80,2.3,0,0,,MEDIUM,2.9,crowd,8,16,5,14|0|-26,0,0,0,85000,28,maul,mob_scavenger_medium
-SCULPTURE,Скульптура,250,58,5.9,1.55,2.5,0,0,,ELITE,0.1,loner,1,1,0,-26|-36|-50,0,0,0,400000,350,maul,mob_elite
-TRUBNYY_AVTOMAT,Трубный Автомат,160,26,1.7,1.65,2.4,1,28,,ELITE,1.25,loner,1,1,0,14|0|-26,38,2.4,0.80,400000,200,maul|shot,mob_liquidator_elite
-LOTOCHNIK,Лоточник,76,14,2.5,1.25,2.4,0,0,,HEAVY,2.1,loner,1,1,0,14|-26|0,0,0,0,220000,88,maul,mob_merchant_heavy
-TRESKOTNIK,Трескотник,20,17,5.8,1.45,2.4,0,0,,LIGHT,2.4,loner,1,1,0,14|0|-36,0,0,0,40000,32,maul,mob_light
-ZAKALENNAYA_ARMATURA,Закаленная Арматура,280,34,1.25,2.1,2.7,0,0,,ELITE,0.28,loner,1,1,0,-26|-36,0,0,0,400000,290,maul,mob_tech_elite
-GLUBINNAYA_TEN,Глубинная Тень,72,22,4.1,1.4,2.5,0,0,,HEAVY,0.62,loner,1,1,0,-36|-50,0,0,0,220000,140,maul,mob_spore_heavy
-GREEN_DOG,Зеленая собака,36,10,5.5,1.0,2.4,0,0,,MEDIUM,2.4,crowd,3,6,6,14|0|-26,0,0,0,85000,45,maul,mob_scavenger_medium
-SLIME_WOMAN,Жижевая женщина,125,19,2.3,1.50,2.8,0,0,,HEAVY,0.42,loner,1,1,0,14|-26|0,0,0,0,220000,145,maul,mob_spore_heavy
-GNILUSHKA,Гнилушка,78,17,2.9,1.05,2.4,0,0,,HEAVY,0.18,loner,1,1,0,0|14,0,0,0,220000,115,maul,mob_spore_heavy
-MUKHOZHUK_HOST,Мухожук-носитель,122,15,2.6,1.25,2.4,0,0,,HEAVY,0.18,loner,1,1,0,30|14|-26,0,0,0,220000,125,maul,mob_spore_heavy
-FOG_SHARK,Туманная акула,22,15,6.0,1.05,2.4,0,0,,LIGHT,0.95,roamer,2,4,10,14|0|-26|-36,0,0,0,40000,32,maul,mob_light
-BLOOD_PLANT,Кровавое Растение,110,22,0,1.75,2.8,0,0,,HEAVY,0.16,territorial,1,3,3,14|0|-26|-36,0,0,0,220000,135,maul,mob_organic_heavy
-SWARM,Рой,10,2,5.8,0.60,2.1,0,0,,TRASH,1.15,crowd,8,16,5,14|-26|-36,0,0,0,12000,10,maul,mob_trash
-SPORE_CARPET,Ковер,26,7,1.65,1.25,2.4,0,0,,LIGHT,0.72,loner,1,1,0,30|14|0|-26,0,0,0,40000,26,maul,mob_spore_light
-LISHENNYY,Лишенный,82,14,3.6,1.0,2.4,0,0,,HEAVY,0.58,loner,1,1,0,-36|-50,0,0,0,220000,115,maul,mob_cult_heavy
-GNOME,Гном,24,9,5.8,1.0,2.4,0,0,,LIGHT,1.5,crowd,3,6,6,-26|14|0,0,0,0,40000,30,maul,mob_hoarder_light
+id,name_ru,hp,dmg,speed_mps,attack_cd_s,melee_reach_m,is_ranged,proj_speed_mps,proj_type,tier_derived,pack_mode,pack_min,pack_max,pack_spread,shot_range_m,min_range_m,windup_s,mass_g,xp,actions,loot
+SBORKA,Сборка,8,3,5.7,1.15,2.4,0,0,,TRASH,crowd,8,16,5,0,0,0,12000,10,maul,mob_trash
+TVAR,Тварь,56,14,3.4,1.10,3.1,0,0,,MEDIUM,loner,1,1,0,0,0,0,85000,50,maul,mob_medium
+POLZUN,Ползун,180,24,1.6,1.85,2.8,0,0,,ELITE,loner,1,1,0,0,0,0,400000,205,maul,mob_elite
+BETONNIK,Бетонник,1000,42,1.45,2.4,2.8,0,0,,BOSS,loner,1,1,0,0,0,0,900000,240,maul,mob_boss
+ZOMBIE,Мертвяк,36,9,2.8,1.45,2.4,0,0,,MEDIUM,crowd,5,10,6,0,0,0,85000,38,maul,mob_medium
+EYE,Глаз,22,14,4.4,1.8,2.4,1,20,,LIGHT,loner,1,1,0,30,2.5,0.85,40000,38,maul|shot,mob_light
+NIGHTMARE,Кошмарище,270,30,2.8,1.40,2.6,0,0,,ELITE,loner,1,1,0,0,0,0,400000,310,maul,mob_elite
+SHADOW,Теневик,52,15,5.2,0.90,2.4,0,0,,MEDIUM,loner,1,1,0,0,0,0,85000,78,maul,mob_spectral_medium
+REBAR,Арматура,220,26,1.60,1.9,2.7,0,0,,ELITE,loner,1,1,0,0,0,0,400000,235,maul,mob_tech_elite
+MATKA,Матка,380,26,0.85,2.0,2.6,0,0,,BOSS,loner,1,1,0,0,0,0,900000,430,maul,mob_boss
+IDOL,Идол,115,32,0,1.95,2.4,1,26,,HEAVY,loner,1,1,0,34,2.2,0.95,220000,140,maul|shot,mob_cult_heavy
+JIRNYAK,Жирняк,440,44,1.45,2.7,2.8,1,15,,BOSS,loner,1,1,0,30,2.6,1.0,900000,400,maul|shot,mob_boss
+HERALD,Вестник,280,32,2.8,1.85,2.5,1,18,,BOSS,loner,1,1,0,34,2.5,0.85,900000,390,maul|shot,mob_cult_boss
+CREATOR,Творец,580,48,2.2,2.1,2.6,1,20,,BOSS,loner,1,1,0,38,2.8,1.15,900000,10000,maul|shot,mob_cult_boss
+SPIRIT,Дух,44,18,4.4,1.30,2.4,0,0,,MEDIUM,loner,1,1,0,0,0,0,85000,90,maul,mob_spectral_medium
+ROBOT,Робот,75,20,3.4,1.55,2.4,1,24,,HEAVY,loner,1,1,0,32,2.4,0.60,220000,88,maul|shot,mob_tech_heavy
+SHOVNIK,Шовник,46,12,4.4,1.05,2.4,0,0,,MEDIUM,loner,1,1,0,0,0,0,85000,66,maul,mob_tech_medium
+LAMPOVY,Ламповый,40,12,3.7,0.95,2.4,0,0,,MEDIUM,loner,1,1,0,0,0,0,85000,60,maul,mob_tech_medium
+PECHATEED,Печатеед,60,11,3.3,1.40,2.4,0,0,,MEDIUM,loner,1,1,0,0,0,0,85000,78,maul,mob_archive_medium
+PARAGRAPH,Параграф,50,16,2.2,1.65,2.4,1,17,,MEDIUM,loner,1,1,0,30,2.4,0.75,85000,82,maul_clause|shot_clause,mob_archive_medium
+NELYUD,Нелюдь,88,19,3.5,1.50,2.5,0,0,,HEAVY,crowd,5,10,6,0,0,0,220000,110,maul,mob_heavy
+KRYSNOZHKA,Крысоножка,14,4,5.3,0.95,2.3,0,0,,LIGHT,crowd,8,16,5,0,0,0,40000,24,maul,mob_light
+KOSTOREZ,Косторез,165,28,3.2,1.65,2.7,0,0,,ELITE,loner,1,1,0,0,0,0,400000,210,maul,mob_tech_elite
+SAFEGUARD,Сейфгард,210,28,4.1,1.65,2.6,0,0,,ELITE,loner,1,1,0,0,0,0,400000,260,maul,mob_liquidator_elite
+BLACK_LIQUIDATOR,Черный ликвидатор,105,19,2.6,1.55,2.7,0,0,,HEAVY,roamer,2,3,8,0,0,0,220000,145,maul,mob_liquidator_heavy
+KHOROVAYA_MATKA,Хоровая Матка,450,28,0.60,2.1,2.6,0,0,,BOSS,crowd,8,16,5,0,0,0,900000,490,maul,mob_boss
+SLIMEVIK,Слизневик,20,6,2.1,1.35,2.4,0,0,,LIGHT,loner,1,1,0,0,0,0,40000,22,maul,mob_spore_light
+SOBRANNYY,Собранный человек,275,28,2.2,2.1,2.7,0,0,,ELITE,crowd,5,10,6,0,0,0,400000,315,maul,mob_elite
+ZHORNAYA_TVAR,Жорная Тварь,74,21,3.4,1.65,2.5,0,0,,HEAVY,territorial,2,4,4,0,0,0,220000,98,maul,mob_organic_heavy
+BEZEKHIY,Безэхий,58,11,2.7,1.40,2.4,0,0,,MEDIUM,loner,1,1,0,0,0,0,85000,64,maul,mob_spectral_medium
+PSEUDOLIFT,Псевдолифт,145,28,1.35,1.25,2.8,0,0,,ELITE,loner,1,1,0,0,0,0,400000,210,maul,mob_liquidator_elite
+SLEPOGLAZ,Слепоглаз,56,20,1.4,1.75,2.5,0,0,,MEDIUM,loner,1,1,0,0,0,0,85000,74,maul,mob_medium
+OLGOY,Олгой-Хорхой,135,25,1.85,2.1,3.0,0,0,,HEAVY,loner,1,1,0,0,0,0,220000,175,maul,mob_organic_heavy
+VODYANOY_KOSHMAR,Водяной кошмар,92,13,2.7,1.15,2.5,0,0,,HEAVY,loner,1,1,0,0,0,0,220000,110,maul,mob_spore_heavy
+LAMPOGLAZ,Лампоглаз,46,13,0.6,1.5,2.4,1,26,,MEDIUM,loner,1,1,0,34,1.8,0.85,85000,68,maul|shot,mob_tech_medium
+TUMANNIK,Туманник,64,12,4.2,0.72,2.4,0,0,,HEAVY,loner,1,1,0,0,0,0,220000,98,maul,mob_spore_heavy
+CHERNOSLIZ,Чернослиз,22,12,1.1,1.75,2.4,1,20,,LIGHT,loner,1,1,0,30,1.5,0.50,40000,34,maul_slime|spit_slime,mob_spore_light
+RZHAVNIK,Ржавник,78,15,2.7,1.45,2.4,0,0,,HEAVY,loner,1,1,0,0,0,0,220000,90,maul,mob_tech_heavy
+BETONOED,Бетоноед,380,32,1.85,2.0,2.7,0,0,,BOSS,loner,1,1,0,0,0,0,900000,440,maul,mob_boss
+PANELNIK,Панельник,108,18,2.0,1.5,2.4,0,0,,HEAVY,loner,1,1,0,0,0,0,220000,10,maul,mob_tech_heavy
+PAUPSINA,Паупсина,34,0,4.0,1.85,2.4,1,21,WEB,MEDIUM,loner,1,1,0,26,2.5,0.42,85000,10,spit_web,mob_medium
+BORSHCHEVIK,Борщевик,72,15,0,1.35,2.7,0,0,,HEAVY,loner,1,1,0,0,0,0,220000,82,maul,mob_organic_heavy
+OBZHIVALSHCHIK,Комнатный обживальщик,96,17,2.1,1.5,2.4,0,0,,HEAVY,loner,1,1,0,0,0,0,220000,108,maul,mob_merchant_heavy
+HEAD_SLUG,Головной слизень,58,12,3.1,1.10,2.4,0,0,,MEDIUM,loner,1,1,0,0,0,0,85000,68,maul,mob_spore_medium
+PROTOKOLNIK,Протокольник,118,17,2.1,1.65,2.4,0,0,,HEAVY,loner,1,1,0,0,0,0,220000,130,maul,mob_archive_heavy
+DIKIY_MERTVYAK,Дикий Мертвяк,24,8,5.2,1.15,2.4,0,0,,LIGHT,crowd,5,10,6,0,0,0,40000,26,maul,mob_light
+KONTORSHCHIK,Конторщик,74,13,1.9,1.6,2.4,0,0,,HEAVY,loner,1,1,0,0,0,0,220000,84,maul,mob_merchant_heavy
+TONKAYA_TEN,Тонкая Тень,30,14,5.8,1.0,2.4,0,0,,MEDIUM,loner,1,1,0,0,0,0,85000,62,maul,mob_spectral_medium
+KANTSELYARSKIY_IDOL,Канцелярский Идол,85,20,0,1.95,2.4,1,18,,HEAVY,loner,1,1,0,32,2.2,0.90,220000,110,maul_idol|shot_idol,mob_archive_heavy
+LOZHNYY_DUKH,Ложный Дух,38,13,4.8,1.35,2.4,0,0,,MEDIUM,loner,1,1,0,0,0,0,85000,98,maul,mob_spectral_medium
+CHERVIE_AVATAR,Червие,125,20,2.9,1.65,2.4,1,16,,HEAVY,loner,1,1,0,32,2.4,0.65,220000,165,maul|shot,mob_cult_heavy
+POMOYNY_ROY,Помойный Рой,20,4,4.7,0.80,2.3,0,0,,MEDIUM,crowd,8,16,5,0,0,0,85000,28,maul,mob_scavenger_medium
+SCULPTURE,Скульптура,250,58,5.9,1.55,2.5,0,0,,ELITE,loner,1,1,0,0,0,0,400000,350,maul,mob_elite
+TRUBNYY_AVTOMAT,Трубный Автомат,160,26,1.7,1.65,2.4,1,28,,ELITE,loner,1,1,0,38,2.4,0.80,400000,200,maul|shot,mob_liquidator_elite
+LOTOCHNIK,Лоточник,76,14,2.5,1.25,2.4,0,0,,HEAVY,loner,1,1,0,0,0,0,220000,88,maul,mob_merchant_heavy
+TRESKOTNIK,Трескотник,20,17,5.8,1.45,2.4,0,0,,LIGHT,loner,1,1,0,0,0,0,40000,32,maul,mob_light
+ZAKALENNAYA_ARMATURA,Закаленная Арматура,280,34,1.25,2.1,2.7,0,0,,ELITE,loner,1,1,0,0,0,0,400000,290,maul,mob_tech_elite
+GLUBINNAYA_TEN,Глубинная Тень,72,22,4.1,1.4,2.5,0,0,,HEAVY,loner,1,1,0,0,0,0,220000,140,maul,mob_spore_heavy
+GREEN_DOG,Зеленая собака,36,10,5.5,1.0,2.4,0,0,,MEDIUM,crowd,3,6,6,0,0,0,85000,45,maul,mob_scavenger_medium
+SLIME_WOMAN,Жижевая женщина,125,19,2.3,1.50,2.8,0,0,,HEAVY,loner,1,1,0,0,0,0,220000,145,maul,mob_spore_heavy
+GNILUSHKA,Гнилушка,78,17,2.9,1.05,2.4,0,0,,HEAVY,loner,1,1,0,0,0,0,220000,115,maul,mob_spore_heavy
+MUKHOZHUK_HOST,Мухожук-носитель,122,15,2.6,1.25,2.4,0,0,,HEAVY,loner,1,1,0,0,0,0,220000,125,maul,mob_spore_heavy
+FOG_SHARK,Туманная акула,22,15,6.0,1.05,2.4,0,0,,LIGHT,roamer,2,4,10,0,0,0,40000,32,maul,mob_light
+BLOOD_PLANT,Кровавое Растение,110,22,0,1.75,2.8,0,0,,HEAVY,territorial,1,3,3,0,0,0,220000,135,maul,mob_organic_heavy
+SWARM,Рой,10,2,5.8,0.60,2.1,0,0,,TRASH,crowd,8,16,5,0,0,0,12000,10,maul,mob_trash
+SPORE_CARPET,Ковер,26,7,1.65,1.25,2.4,0,0,,LIGHT,loner,1,1,0,0,0,0,40000,26,maul,mob_spore_light
+LISHENNYY,Лишенный,82,14,3.6,1.0,2.4,0,0,,HEAVY,loner,1,1,0,0,0,0,220000,115,maul,mob_cult_heavy
+GNOME,Гном,24,9,5.8,1.0,2.4,0,0,,LIGHT,crowd,3,6,6,0,0,0,40000,30,maul,mob_hoarder_light

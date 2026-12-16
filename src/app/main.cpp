@@ -1760,24 +1760,23 @@ int main(int argc, char** argv) {
                     }
                     {
                         const game::FogTickReport fog = game::samosbor_fog_tick(
-                            reg, activeWorld, samosbor, tr_, activeLayer, player,
-                            currentFloor,
+                            reg, pool, activeWorld, floorRooms, samosbor, tr_,
+                            activeLayer, player, currentFloor,
                             game::danger_for_hostility(
                                 spec_for_floor(currentFloor)->hostility),
                             simTick);
-                        if (fog.spawned != 0 || fog.despawned != 0) {
+                        if (fog.arrived != 0 || fog.folded != 0) {
                             std::fprintf(stderr,
                                          "[fog] tick=%llu floor=%d +%u -%u "
                                          "target=%u headroom=%u "
-                                         "wanted=%u roster=%u\n",
+                                         "wanted=%u\n",
                                          static_cast<unsigned long long>(simTick),
                                          currentFloor,
-                                         static_cast<unsigned>(fog.spawned),
-                                         static_cast<unsigned>(fog.despawned),
+                                         static_cast<unsigned>(fog.arrived),
+                                         static_cast<unsigned>(fog.folded),
                                          static_cast<unsigned>(fog.target),
                                          static_cast<unsigned>(fog.headroom),
-                                         static_cast<unsigned>(fog.wanted),
-                                         static_cast<unsigned>(fog.rosterN));
+                                         static_cast<unsigned>(fog.wanted));
                         }
                     }
 

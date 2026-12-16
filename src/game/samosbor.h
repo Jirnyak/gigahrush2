@@ -8,6 +8,7 @@
 
 #include "core/math.h"
 #include "core/rng.h"
+#include "core/tick.h"
 #include "ecs/registry.h"
 #include "game/anomaly_table.h"
 #include "game/mob_table.h"
@@ -172,6 +173,28 @@ inline bool samosbor_active(const SamosborState& st) {
 }
 
 float samosbor_phase01(const SamosborState& st);
+
+// Расписание самосбора как источник строк: чистая функция floorSeed×floorZ×slot
+// → волна — единственная правда о временах: её читают и строки, и синк-проекция.
+inline constexpr std::uint32_t kSamosborScheduleSlots = 4u; // горизонт строк
+
+struct SamosborWave {
+    std::uint64_t waveStartTick = 0;
+    std::uint64_t activeStartTick = 0;
+    std::uint64_t sealTick = 0;
+    std::uint64_t activeEndTick = 0;
+    std::uint64_t cycleEndTick = 0;
+    std::uint32_t warnMs = 0;
+    std::uint32_t activeMs = 0;
+    std::uint32_t afterMs = 0;
+    SamosborVariant variant = SamosborVariant::Classic;
+    bool hasWave = false;
+};
+
+// Одна волна слота. Детерминизм от floorSeed — тот же, что у снесённого
+// slot_wave; читатели: генератор дефолтных строк и samosbor_sample_at.
+void samosbor_wave(std::uint32_t floorSeed, int floorZ,
+                   std::uint64_t slot, SamosborWave& out);
 
 enum class SamosborBeat : std::uint8_t {
     None = 0,

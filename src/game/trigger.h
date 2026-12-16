@@ -109,34 +109,8 @@ struct TriggerDrainReport {
     SamosborTransition samosbor;
     std::uint32_t fired = 0;
 };
-
-// Расписание самосбора как источник строк: чистая функция floorSeed×floorZ×slot
-// → волна — единственная правда о временах: её читают и строки, и синк-проекция.
-inline constexpr std::uint32_t kSamosborScheduleSlots = 4u; // горизонт строк
-
-struct TriggerSamosborWave {
-    std::uint64_t waveStartTick = 0;
-    std::uint64_t activeStartTick = 0;
-    std::uint64_t sealTick = 0;
-    std::uint64_t activeEndTick = 0;
-    std::uint64_t cycleEndTick = 0;
-    std::uint32_t warnMs = 0;
-    std::uint32_t activeMs = 0;
-    std::uint32_t afterMs = 0;
-    SamosborVariant variant = SamosborVariant::Classic;
-    bool hasWave = false;
-};
-
-// Одна волна слота. Детерминизм от floorSeed — тот же, что у снесённого
-// slot_wave; читатели: генератор дефолтных строк и samosbor_sample_at.
-void trigger_samosbor_wave(std::uint32_t floorSeed, int floorZ,
-                           std::uint64_t slot, TriggerSamosborWave& out);
-
-// Дефолтные самосборные строки ОДНОГО слота (до 5 границ волны). Рождаются
-// при загрузке этажа внутри триггерной системы, а не хардкодом аномалий.
-std::size_t trigger_samosbor_rows(std::uint32_t floorSeed, int floorZ,
-                                  std::uint64_t slot, TriggerRow* out,
-                                  std::size_t cap);
+// Расписание самосбора живёт в samosbor.h (SamosborWave); здесь — только
+// генерация строк из волны.
 
 // Стабильный id строки из имени (общие CSV-строки; совпадает с генератором).
 constexpr std::uint32_t trigger_row_id(const char* name) {
@@ -147,6 +121,12 @@ constexpr std::uint32_t trigger_row_id(const char* name) {
     }
     return h;
 }
+
+// Дефолтные самосборные строки ОДНОГО слота (до 5 границ волны). Рождаются
+// при загрузке этажа внутри триггерной системы, а не хардкодом аномалий.
+std::size_t trigger_samosbor_rows(std::uint32_t floorSeed, int floorZ,
+                                  std::uint64_t slot, TriggerRow* out,
+                                  std::size_t cap);
 
 // Вся память преаллоцирована при init — после него ни одной аллокации
 // (закон горячего этажа). Дрен — один вызов в кадре до bus.clear().
