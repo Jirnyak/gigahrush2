@@ -42,6 +42,42 @@ bool has_non_ws(const char* s) {
     return false;
 }
 
+struct LineFade {
+    char text[160] = {};
+    std::uint64_t lastSeenTick = 0;
+};
+
+LineFade g_speechFade{};
+LineFade g_rumourFade{};
+
+// 0.5 с плавного затухания строки после исчезновения источника
+constexpr std::uint64_t kFadeTicks = static_cast<std::uint64_t>(kSimHz) / 2u;
+
+bool line_fade_visible(const LineFade& f, const HudContext& c, float& alpha) {
+    if (f.text[0] != '\0' && c.tick - f.lastSeenTick < kFadeTicks) {
+        alpha = 1.0f - static_cast<float>(c.tick - f.lastSeenTick) /
+                          static_cast<float>(kFadeTicks);
+        return alpha > 0.0f;
+    }
+    alpha = 0.0f;
+    return false;
+}
+
+void line_fade_step(LineFade& f, const char* line, const HudContext& c, float& alpha) {
+    if (has_non_ws(line)) {
+        std::snprintf(f.text, sizeof f.text, "%s", line);
+        f.lastSeenTick = c.tick;
+        alpha = 1.0f;
+        return;
+    }
+    if (c.safeNoFlicker) {
+        f.text[0] = '\0';
+        alpha = 0.0f;
+        return;
+    }
+    line_fade_visible(f, c, alpha);
+}
+
 float hud_corner_wrap_w() {
     const float w = ImGui::GetIO().DisplaySize.x;
     if (w < 680.0f) return std::max(120.0f, w * 0.44f - 16.0f);
@@ -213,11 +249,11 @@ void draw_crosshair(const HudContext& c) {
         dl->AddText(ImVec2(center.x - sz.x * 0.5f, tagY), crt::kAmberU32, tag);
         tagY += sz.y + 2.0f;
     }
-    if (c.carryFrac > 0.88f) {
-        const char* tag = c.carryFrac > 1.0f ? "[ПЕРЕГРУЗ — ШАГ ТЯЖЁЛ]" : "[ТЯЖЁЛЫЙ ГРУЗ]";
+    if (c.carryFrac > 0.85f) {
+        const char* tag = c.carryFrac > 0.98f ? "[ПЕРЕГРУЗ — ШАГ ТЯЖЁЛ]" : "[ТЯЖЁЛЫЙ ГРУЗ]";
         const ImVec2 sz = ImGui::CalcTextSize(tag);
         dl->AddText(ImVec2(center.x - sz.x * 0.5f, tagY),
-                    c.carryFrac > 1.0f ? crt::kDangerU32 : crt::kAmberU32, tag);
+                    c.carryFrac > 0.98f ? crt::kDangerU32 : crt::kAmberU32, tag);
     }
 
     if (c.freeCursorHint) {
@@ -227,7 +263,7 @@ void draw_crosshair(const HudContext& c) {
                       "[%s] Курсор свободен — нажмите %s для возврата обзора", mk, mk);
         const ImVec2 bsz = ImGui::CalcTextSize(banner);
         const float bx = ds.x * 0.5f - bsz.x * 0.5f;
-        const float by = std::max(54.0f, ds.y * 0.12f);
+        const float by = std::max(62.0f, ds.y * 0.12f);
         dl->AddRectFilled(ImVec2(bx - 12.0f, by - 6.0f),
                           ImVec2(bx + bsz.x + 12.0f, by + bsz.y + 6.0f),
                           IM_COL32(8, 20, 10, 228), 2.0f);
@@ -738,26 +774,38 @@ void draw_alerts(const HudContext& c) {
 }
 
 bool rumour_live(const HudContext& c) {
-    return has_non_ws(c.rumourLine);
+    if (has_non_ws(c.rumourLine)) return true;
+    float a = 0.0f;
+    return !c.safeNoFlicker && line_fade_visible(g_rumourFade, c, a);
 }
 
 void draw_rumour(const HudContext& c) {
-    if (!has_non_ws(c.rumourLine)) return;
+    float alpha = 0.0f;
+    line_fade_step(g_rumourFade, c.rumourLine, c, alpha);
+    if (alpha <= 0.0f) return;
     const float wrapW = hud_corner_wrap_w();
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrapW);
-    ImGui::TextColored(crt::kAmber, "\"%s\"", c.rumourLine);
+    ImVec4 col = crt::kAmber;
+    col.w *= alpha;
+    ImGui::TextColored(col, "\"%s\"", g_rumourFade.text);
     ImGui::PopTextWrapPos();
 }
 
 bool speech_live(const HudContext& c) {
-    return has_non_ws(c.speechLine);
+    if (has_non_ws(c.speechLine)) return true;
+    float a = 0.0f;
+    return !c.safeNoFlicker && line_fade_visible(g_speechFade, c, a);
 }
 
 void draw_speech(const HudContext& c) {
-    if (!has_non_ws(c.speechLine)) return;
+    float alpha = 0.0f;
+    line_fade_step(g_speechFade, c.speechLine, c, alpha);
+    if (alpha <= 0.0f) return;
     const float wrapW = hud_corner_wrap_w();
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrapW);
-    ImGui::TextColored(crt::kPhosphorDim, "%s", c.speechLine);
+    ImVec4 col = crt::kPhosphorDim;
+    col.w *= alpha;
+    ImGui::TextColored(col, "%s", g_speechFade.text);
     ImGui::PopTextWrapPos();
 }
 
