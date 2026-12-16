@@ -28,7 +28,7 @@ struct LookRuleDef {
     float ruleWeight;
 };
 
-inline constexpr std::uint16_t kLookRuleCount = 66u;
+inline constexpr std::uint16_t kLookRuleCount = 103u;
 inline constexpr LookRuleDef kLookRules[kLookRuleCount] = {
     {LookKind::Outfit, 0, "m_tank", 1, 0, 255, "", 0.5f},  // майка — у ликвидатора редкость
     {LookKind::Outfit, 0, "m_tank", kLookAnyFaction, 0, 255, "", 4.0f},  // майка
@@ -40,7 +40,15 @@ inline constexpr LookRuleDef kLookRules[kLookRuleCount] = {
     {LookKind::Hair, 0, "m_short", kLookAnyFaction, 0, 255, "", 4.0f},  // коротко
     {LookKind::Hair, 0, "m_bald", kLookAnyFaction, 41, 255, "", 3.0f},  // лысина — после 40
     {LookKind::Hair, 0, "m_long", kLookAnyFaction, 0, 44, "", 2.0f},  // длинные — до 45
+    {LookKind::Head, 0, "head", kLookAnyFaction, 0, 255, "m_ushanka", 0.0f},  // ушанка требует 3D-голову head_ushanka
+    {LookKind::Head, 0, "head", kLookAnyFaction, 0, 255, "m_gasmask", 0.0f},  // противогаз требует 3D-голову head_gasmask
+    {LookKind::Head, 0, "head", kLookAnyFaction, 0, 255, "m_cap", 0.0f},  // кепка требует 3D-голову head_cap
+    {LookKind::Head, 0, "head", kLookAnyFaction, 0, 255, "m_helmet", 0.0f},  // каска СШ-68 требует 3D-голову head_helmet
     {LookKind::Head, 0, "head", kLookAnyFaction, 0, 255, "", 1.0f},
+    {LookKind::Head, 0, "head_round", kLookAnyFaction, 0, 255, "m_ushanka", 0.0f},  // ушанка требует 3D-голову head_ushanka
+    {LookKind::Head, 0, "head_round", kLookAnyFaction, 0, 255, "m_gasmask", 0.0f},  // противогаз требует 3D-голову head_gasmask
+    {LookKind::Head, 0, "head_round", kLookAnyFaction, 0, 255, "m_cap", 0.0f},  // кепка требует 3D-голову head_cap
+    {LookKind::Head, 0, "head_round", kLookAnyFaction, 0, 255, "m_helmet", 0.0f},  // каска СШ-68 требует 3D-голову head_helmet
     {LookKind::Head, 0, "head_round", kLookAnyFaction, 0, 255, "", 1.0f},
     {LookKind::Outfit, 1, "f_robe", 1, 0, 255, "", 0.5f},
     {LookKind::Outfit, 1, "f_robe", kLookAnyFaction, 0, 255, "", 4.0f},  // халат
@@ -54,7 +62,9 @@ inline constexpr LookRuleDef kLookRules[kLookRuleCount] = {
     {LookKind::Hair, 1, "f_platok", kLookAnyFaction, 46, 255, "", 4.0f},  // косынка — после 45 чаще
     {LookKind::Hair, 1, "f_platok", kLookAnyFaction, 16, 45, "", 0.7f},  // косынка — взрослым реже
     {LookKind::Head, 1, "head", kLookAnyFaction, 0, 255, "f_curls", 0.0f},  // кудри не ложатся на голову без пучка
+    {LookKind::Head, 1, "head", kLookAnyFaction, 0, 255, "f_kerchief", 0.0f},  // косынка требует 3D-голову head_kerchief
     {LookKind::Head, 1, "head", kLookAnyFaction, 0, 255, "", 3.0f},
+    {LookKind::Head, 1, "head_bun", kLookAnyFaction, 0, 255, "f_kerchief", 0.0f},  // косынка требует 3D-голову head_kerchief
     {LookKind::Head, 1, "head_bun", kLookAnyFaction, 0, 255, "", 1.0f},  // голова с пучком
     {LookKind::Outfit, 0, "m_work", 3, 16, 255, "", 6.0f},  // лабораторная спецовка учёных
     {LookKind::Outfit, 0, "m_shirt", 3, 0, 255, "", 3.0f},  // рубашка научного сотрудника
@@ -96,6 +106,33 @@ inline constexpr LookRuleDef kLookRules[kLookRuleCount] = {
     {LookKind::Outfit, 1, "f_lift", 5, 16, 255, "", 2.0f},  // дежурная лифта — служебный пиджак с красной повязкой
     {LookKind::Outfit, 1, "f_lift", 3, 16, 255, "", 2.0f},  // дежурная лифта — служебный пиджак с красной повязкой
     {LookKind::Outfit, 1, "f_rags", 4, 16, 255, "", 4.0f},  // дикая — лоскутная куртка и обмотки
+    {LookKind::Outfit, 0, "m_ozk", 3, 16, 255, "", 2.0f},  // ОЗК — прорезиненный плащ со шпеньками
+    {LookKind::Outfit, 0, "m_ozk", 5, 16, 255, "", 2.0f},  // ОЗК — прорезиненный плащ со шпеньками
+    {LookKind::Outfit, 0, "m_depot", 5, 16, 255, "", 3.0f},  // дебаркадер — промасленная стёганая фуфайка с сигнальным кантом
+    {LookKind::Outfit, 0, "m_depot", 4, 16, 255, "", 3.0f},  // дебаркадер — промасленная стёганая фуфайка с сигнальным кантом
+    {LookKind::Outfit, 0, "m_metro", 5, 16, 255, "", 2.0f},  // метро — синий китель со светлыми пуговицами
+    {LookKind::Outfit, 0, "m_metro", 3, 16, 255, "", 2.0f},  // метро — синий китель со светлыми пуговицами
+    {LookKind::Outfit, 0, "m_rags", 4, 16, 255, "", 4.0f},  // дикий — грубовязаный свитер с заплатками мешковины
+    {LookKind::Hair, 0, "m_ushanka", 5, 16, 255, "", 2.5f},  // 3D-ушанка — свои
+    {LookKind::Hair, 0, "m_ushanka", 4, 16, 255, "", 2.0f},  // 3D-ушанка — дикие
+    {LookKind::Hair, 0, "m_gasmask", 3, 16, 255, "", 2.5f},  // 3D-противогаз ГП-5 — учёные
+    {LookKind::Hair, 0, "m_gasmask", 5, 16, 255, "", 1.5f},  // 3D-противогаз ГП-5 — свои
+    {LookKind::Hair, 0, "m_cap", 5, 16, 255, "", 2.5f},  // 3D-кепка — свои
+    {LookKind::Hair, 0, "m_cap", 4, 16, 255, "", 2.0f},  // 3D-кепка — дикие
+    {LookKind::Hair, 0, "m_cap", 2, 16, 255, "", 2.0f},  // 3D-кепка — культисты
+    {LookKind::Hair, 0, "m_helmet", 5, 16, 255, "", 2.0f},  // 3D-каска СШ-68 — свои
+    {LookKind::Hair, 0, "m_helmet", 3, 16, 255, "", 1.5f},  // 3D-каска СШ-68 — учёные
+    {LookKind::Head, 0, "head_ushanka", kLookAnyFaction, 0, 255, "m_ushanka", 1.0f},  // 3D-ушанка
+    {LookKind::Head, 0, "head_gasmask", kLookAnyFaction, 0, 255, "m_gasmask", 1.0f},  // 3D-противогаз ГП-5
+    {LookKind::Head, 0, "head_cap", kLookAnyFaction, 0, 255, "m_cap", 1.0f},  // 3D-кепка
+    {LookKind::Head, 0, "head_helmet", kLookAnyFaction, 0, 255, "m_helmet", 1.0f},  // 3D-каска СШ-68
+    {LookKind::Hair, 1, "f_kerchief", 5, 16, 255, "", 2.5f},  // 3D-косынка — свои
+    {LookKind::Hair, 1, "f_kerchief", 4, 16, 255, "", 2.0f},  // 3D-косынка — дикие
+    {LookKind::Hair, 1, "f_kerchief", 3, 16, 255, "", 2.0f},  // 3D-косынка — санчасть и учёные
+    {LookKind::Head, 1, "head_kerchief", kLookAnyFaction, 0, 255, "f_kerchief", 1.0f},  // 3D-косынка
+    {LookKind::Head, 1, "head_platok", 5, 16, 255, "f_platok", 6.0f},  // 3D-платок — свои
+    {LookKind::Head, 1, "head_platok", 4, 16, 255, "f_platok", 6.0f},  // 3D-платок — дикие
+    {LookKind::Head, 1, "head_platok", 2, 16, 255, "f_platok", 6.0f},  // 3D-платок — культистки
 };
 
 } // namespace giga::game

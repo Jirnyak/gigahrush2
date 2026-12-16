@@ -28,8 +28,7 @@ void take_pult(Registry& reg, NpcPool& pool, Entity e, NpcId id) {
 Entity embody_settled(Registry& reg, NpcPool& pool, NpcId id, LayerId layer,
                       Settlement& s, std::uint32_t floorSeed, bool asPlayer) {
     if (!pool.valid(id)) return entt::null;
-    const vec3 half{kBodyHalfWidth, kBodyHalfWidth,
-                    body_half_height(pool.height_mm(id))};
+    const vec3 half = body_half_of(pool.height_mm(id));
     const std::uint32_t key =
         static_cast<std::uint32_t>(id) * 0x9E3779B9u ^ floorSeed;
     vec3 centre{};

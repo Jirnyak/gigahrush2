@@ -13,7 +13,7 @@ namespace {
 // Соли выбора — те же, что у look_of генератора: наряд 1, причёска 2,
 // голова 3 (голова после причёски: правило `with`).
 constexpr std::uint32_t kSaltOf[3] = {1u, 2u, 3u};
-constexpr std::size_t kMaxCandidates = 16;
+constexpr std::size_t kMaxCandidates = 32;
 
 bool same(const char* a, const char* b) { return std::strcmp(a, b) == 0; }
 

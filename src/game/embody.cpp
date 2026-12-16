@@ -28,7 +28,10 @@ float body_half_height(std::uint16_t height_mm) {
 }
 
 vec3 body_half_of(std::uint16_t height_mm) {
-    return vec3{kBodyHalfWidth, kBodyHalfWidth, body_half_height(height_mm)};
+    const float scale = static_cast<float>(resolved_height_mm(height_mm)) /
+                        static_cast<float>(kDefaultHeightMm);
+    const float hw = kBodyHalfWidth * scale;
+    return vec3{hw, hw, body_half_height(height_mm)};
 }
 
 float body_mass_kg(std::uint16_t height_mm) {
@@ -71,8 +74,7 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     reg.emplace<Transform>(e, tr);
     reg.emplace<Velocity>(e);
 
-    // Stature drives the collider: half-width one for all (kBodyHalfWidth —
-    // из него же выведен клиренс-габарит), half-height from height.
+    // Stature drives the collider proportionally (width scales with height/1.8m).
     reg.emplace<AABB>(e, AABB{body_half_of(pool.height_mm(id))});
     reg.emplace<Mass>(e, Mass{body_mass_kg(pool.height_mm(id))});
     reg.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
