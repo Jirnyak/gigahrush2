@@ -490,6 +490,19 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                                    kNoInteract, kNoLight, kReaCrateNone))
                 ++placed;
         }
+        if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                               salt ^ 0xB2A1u, kReaModCoreX - 16,
+                               kReaModCoreY + 2, fz, upFace,
+                               anchor_face_pack(0, +1), PropId::KitchenTable,
+                               interact_row("kitchen_table"), kNoLight,
+                               kReaCrateNone))
+            ++placed;
+        if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                               salt ^ 0xB2A2u, kReaModCoreX + 16,
+                               kReaModCoreY - 2, fz, upFace,
+                               anchor_face_pack(0, -1), PropId::SupplyCrate,
+                               kNoInteract, kNoLight, kReaCrateCoreSafe))
+            ++placed;
     }
 
     static constexpr int kHallWallLights[12][4] = {
@@ -527,6 +540,20 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                                    fdepth, 0.24f, kReaCrateNone, ctx.number,
                                    salt ^ static_cast<std::uint32_t>(wi * 17)) !=
             entt::null)
+            ++placed;
+    }
+
+    static constexpr int kEastPocket[4][2] = {
+        { 22,  -6}, { 22,   6}, { 20, -14}, { 20,  14},
+    };
+    for (int ei = 0; ei < 4; ++ei) {
+        if (rea_try_hang_light(reg, world, layer, occupied,
+                               kReaModCoreX + kEastPocket[ei][0],
+                               kReaModCoreY + kEastPocket[ei][1], 6, downFace,
+                               PropId::FloodLamp,
+                               (ei & 1) == 0 ? light_row("quartz_uv_lamp")
+                                             : light_row("duty_lantern"),
+                               0.16f, 0.0f))
             ++placed;
     }
 
@@ -580,6 +607,29 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                                kReaCrateNone, ctx.number,
                                salt ^ 0xB303u) != entt::null)
         ++placed;
+
+    static constexpr int kCoreSignPts[12][2] = {
+        { 12,  0}, {-12,  0}, { 0, 12}, { 0, -12},
+        { 12,  8}, {-12,  8}, {12, -8}, {-12, -8},
+        { 20,  0}, {-20,  0}, { 0, 20}, { 0, -20},
+    };
+    for (int si = 0; si < 12; ++si) {
+        const int sx = kReaModCoreX + kCoreSignPts[si][0];
+        const int sy = kReaModCoreY + kCoreSignPts[si][1];
+        const std::uint8_t sf =
+            kCoreSignPts[si][0] == 0
+                ? anchor_face_pack(1, kCoreSignPts[si][1] > 0 ? +1 : -1)
+                : anchor_face_pack(0, kCoreSignPts[si][0] > 0 ? -1 : +1);
+        const PropId sp = (si % 4) == 0 ? PropId::SignDanger6000v
+            : ((si % 4) == 1 ? PropId::SignHighVoltage
+                             : ((si % 4) == 2 ? PropId::SignBiohazard
+                                              : PropId::SignLiftShaft));
+        if (rea_place_wall_fixture(reg, world, layer, sx, sy, 4, sf, sp,
+                                   0.040f, 0.28f, kReaCrateNone, ctx.number,
+                                   salt ^ static_cast<std::uint32_t>(si * 23)) !=
+            entt::null)
+            ++placed;
+    }
 
     for (int t = 0; t < 2; ++t) {
         const int ceilZ = t == 0 ? 8 : 19;
