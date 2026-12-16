@@ -36,6 +36,7 @@ imgui.ini
 # The fetch tool's download cache is already covered by `.cache/` above.
 *.png
 !assets/*.png
+!assets/portraits/*.png
 !docs/*.png
 # Blender model generator (assets/models/src/build_models.py): the atlases are
 # committed model assets; its renders (previews/), the viewing scene and Blender's
