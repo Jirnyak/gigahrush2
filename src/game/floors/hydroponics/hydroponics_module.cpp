@@ -163,6 +163,44 @@ void hp_place_hubs_and_galleries(const FloorPlaceCtx& ctx,
     }
 }
 
+struct HpBeaconRoute {
+    int x0;
+    int y0;
+    int x1;
+    int y1;
+};
+
+inline constexpr HpBeaconRoute kHpBeaconRoutes[4][2] = {
+    {{16, 16, 43, 16}, {43, 16, 43, 43}},
+    {{80, 16, 105, 16}, {105, 16, 105, 23}},
+    {{16, 80, 43, 80}, {43, 80, 43, 43}},
+    {{80, 80, 105, 80}, {105, 80, 105, 105}},
+};
+
+void hp_place_irrigation_beacons(const FloorPlaceCtx& ctx,
+                                 HpLightBudget& budget,
+                                 std::uint32_t& placed) {
+    const LightId lColors[4] = {light_row("lift_beacon_cyan"),
+                                light_row("lift_beacon_red"),
+                                light_row("quartz_uv_lamp"),
+                                light_row("sodium_depot_lamp")};
+    for (int ri = 0; ri < 4; ++ri) {
+        for (int leg = 0; leg < 2; ++leg) {
+            const HpBeaconRoute& r = kHpBeaconRoutes[ri][leg];
+            const int dx = (r.x1 > r.x0) - (r.x1 < r.x0);
+            const int dy = (r.y1 > r.y0) - (r.y1 < r.y0);
+            const int steps = (r.x1 - r.x0) * dx + (r.y1 - r.y0) * dy;
+            for (int t = 4; t <= steps; t += 5) {
+                if (hp_place_light(ctx, budget, r.x0 + dx * t,
+                                   r.y0 + dy * t, 10, kFaceNegZ,
+                                   PropId::BareBulb, lColors[ri],
+                                   0.30f) != entt::null)
+                    ++placed;
+            }
+        }
+    }
+}
+
 void hp_place_domes(const FloorPlaceCtx& ctx, HpLightBudget& budget,
                     std::uint32_t& placed) {
     const LightId lUv = light_row("quartz_uv_lamp");
@@ -564,6 +602,7 @@ std::uint32_t hydroponics_place(const FloorPlaceCtx& ctx) {
     HpLightBudget budget;
     std::uint32_t placed = 0u;
     hp_place_hubs_and_galleries(ctx, budget, placed);
+    hp_place_irrigation_beacons(ctx, budget, placed);
     hp_place_domes(ctx, budget, placed);
     hp_place_service_and_secret_s1(ctx, budget, placed);
     return placed;
