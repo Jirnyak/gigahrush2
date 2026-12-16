@@ -227,6 +227,7 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         if (rboxes.empty()) continue;
         const auto decl = ctx.rooms.room_declared(id);
         const bool herm = (ctx.rooms.room_tags(id) & kRoomTagHermetic) != 0u;
+        const bool isSanblock = decl[kVerbToilet] > 0;
         const std::uint32_t rh =
             hash_u32(salt ^ (static_cast<std::uint32_t>(id) * 0x85EBCA6Bu));
 
@@ -263,10 +264,11 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         } else {
             const int mx = static_cast<int>(b0.x) + static_cast<int>(b0.sx) / 2;
             const int my = static_cast<int>(b0.y) + static_cast<int>(b0.sy) / 2;
-            const LightId mainLid = herm
-                ? light_row("sodium_depot_lamp")
-                : (decl[kVerbSocial] > 0 ? light_row("drl_fluorescent")
-                                         : light_row("welding_floodlight"));
+            const LightId mainLid = isSanblock
+                ? light_row("duty_lantern")
+                : (herm ? light_row("sodium_depot_lamp")
+                        : (decl[kVerbSocial] > 0 ? light_row("drl_fluorescent")
+                                                 : light_row("welding_floodlight")));
             if (dp_try_hang_prop(reg, world, layer, occupied, mx, my, ceilZ,
                                  downFace, PropId::FloodLamp, mainLid, 0.16f,
                                  static_cast<float>(rh & 1u) * kHalfPi))
@@ -278,6 +280,52 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                             rh ^ 0x51ED270Bu, spots,
                                             kMaxStandSpots);
         int used = 0;
+
+        const int roomArea = static_cast<int>(b0.sx) * static_cast<int>(b0.sy);
+        if (isSanblock) {
+            const PropId sanSeq[3] = {PropId::ToiletPan, PropId::Sink,
+                                      PropId::Radiator};
+            const InteractId sanIid[3] = {interact_row("toilet_pan"),
+                                          kNoInteract, kNoInteract};
+            for (int qi = 0; qi < 3 && used < nSpots; ++qi) {
+                const StandSpot& sp = spots[used];
+                if (dp_try_stand_prop(reg, world, layer, occupied, sp.cx,
+                                      sp.cy, sp.cz, sp.floorFace, sp.backFace,
+                                      sanSeq[qi], sanIid[qi],
+                                      kNoLight) != entt::null) {
+                    ++used;
+                    ++placed;
+                }
+            }
+            if (used < nSpots) {
+                const StandSpot& sp = spots[used];
+                const int fAx = anchor_face_axis(sp.backFace);
+                const int fDir = anchor_face_dir(sp.backFace);
+                const int fx = sp.cx;
+                const int fy = sp.cy;
+                const int fz = sp.cz + 1;
+                const int wx = wrap_macro(fx - (fAx == 0 ? fDir : 0));
+                const int wy = wrap_macro(fy - (fAx == 1 ? fDir : 0));
+                const std::uint32_t wci = dp_ci(fx, fy, fz);
+                if (!dp_bit_get(occupied, wci) &&
+                    !dp_cell_near_doorway(grid, fx, fy, fz)) {
+                    const Entity we = dp_place_wall_fixture(
+                        reg, world, layer, wx, wy, fz, sp.backFace,
+                        PropId::MedicineCabinet, 0.159f, 0.26f);
+                    if (we != entt::null) {
+                        (void)attach_crate(reg, we,
+                                           container_row("med_cabinet"),
+                                           ctx.number, rh ^ 0xD20404u);
+                        dp_bit_set(occupied, wci);
+                        ++placed;
+                    }
+                }
+            }
+            continue;
+        }
+        if (roomArea <= 45 && decl[kVerbSocial] == 0 &&
+            decl[kVerbDrink] == 0)
+            continue;
 
         for (const DpFurnSpec& fs : kDpVerbFurn) {
             if (used >= nSpots) break;
@@ -295,26 +343,64 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             }
         }
 
-        if (used < nSpots) {
+        for (int mi = 0; mi < 2; ++mi) {
+            if (used >= nSpots) break;
             const StandSpot& sp = spots[used];
             PropId pid = PropId::Lathe;
             InteractId iid = interact_row("lathe");
             LightId lid = kNoLight;
             if (herm) {
+                if (mi > 0) break;
                 pid = PropId::Terminal;
                 iid = (isLiftRing && b0.z == kDpTierWalkZ[0] && (rh & 1u) != 0u)
                     ? interact_row("cash_desk")
                     : interact_row("terminal");
                 lid = light_row("terminal");
-            } else if ((rh & 1u) == 0u) {
-                pid = PropId::Workbench;
-                iid = interact_row("workbench");
+            } else if (mi == 0) {
+                if ((rh & 1u) == 0u) {
+                    pid = PropId::Workbench;
+                    iid = interact_row("workbench");
+                }
+            } else if ((rh & 8u) != 0u) {
+                pid = PropId::PowerTransformer;
+                iid = kNoInteract;
+            } else {
+                pid = PropId::Terminal;
+                iid = interact_row("terminal");
+                lid = light_row("terminal");
             }
             if (dp_try_stand_prop(reg, world, layer, occupied, sp.cx, sp.cy,
                                   sp.cz, sp.floorFace, sp.backFace, pid, iid,
                                   lid) != entt::null) {
                 ++used;
                 ++placed;
+            }
+        }
+
+        if (herm && decl[kVerbSocial] > 0) {
+            const PropId messSeq[3] = {PropId::KitchenTable, PropId::MetalChair,
+                                       PropId::MetalChair};
+            const InteractId messIid[3] = {interact_row("kitchen_table"),
+                                           kNoInteract, kNoInteract};
+            for (int qi = 0; qi < 3 && used < nSpots; ++qi) {
+                const StandSpot& sp = spots[used];
+                if (dp_try_stand_prop(reg, world, layer, occupied, sp.cx,
+                                      sp.cy, sp.cz, sp.floorFace, sp.backFace,
+                                      messSeq[qi], messIid[qi],
+                                      kNoLight) != entt::null) {
+                    ++used;
+                    ++placed;
+                }
+            }
+            if (used < nSpots) {
+                const StandSpot& sp = spots[used];
+                if (dp_try_stand_prop(reg, world, layer, occupied, sp.cx,
+                                      sp.cy, sp.cz, sp.floorFace, sp.backFace,
+                                      PropId::Radiator, kNoInteract,
+                                      kNoLight) != entt::null) {
+                    ++used;
+                    ++placed;
+                }
             }
         }
 
@@ -371,7 +457,10 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             const std::uint32_t wci = dp_ci(ax, ay, az);
             if (!dp_bit_get(occupied, wci) &&
                 !dp_cell_near_doorway(grid, ax, ay, az)) {
-                const DpWallFixtureSpec& wf = kDpWallFixtures[(rh >> 6) % 4u];
+                const DpWallFixtureSpec& wf =
+                    kDpWallFixtures[(herm && decl[kVerbSocial] > 0)
+                                        ? 1u
+                                        : ((rh >> 6) % 4u)];
                 const Entity we = dp_place_wall_fixture(
                     reg, world, layer, wx, wy, az, sp.backFace, wf.pid,
                     wf.depthM, wf.heightShiftM);
