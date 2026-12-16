@@ -786,6 +786,30 @@ bool alerts_live(const HudContext& c) {
     return c.needsTick && c.needsTick->failed != 0;
 }
 
+void draw_samosbor_shelter_badge(bool sheltered, float pulseEff, bool safeNoFlicker) {
+    ImFont* hf = gpu::imgui_font_heading();
+    if (hf) ImGui::PushFont(hf);
+    const char* txt = sheltered ? "УКРЫТ (ГЕРМА)" : "ОТКРЫТ — В УБЕЖИЩЕ!";
+    const ImVec2 ds = ImGui::GetIO().DisplaySize;
+    const ImVec2 tsz = ImGui::CalcTextSize(txt);
+    const float px = ds.x * 0.5f - tsz.x * 0.5f;
+    const float py = std::max(96.0f, ds.y * 0.16f);
+    const float padX = tsz.y * 0.8f;
+    const float padY = tsz.y * 0.5f;
+    const float aMul = safeNoFlicker ? 1.0f : (0.72f + 0.28f * pulseEff);
+    const int a = static_cast<int>(255.0f * std::clamp(aMul, 0.0f, 1.0f));
+    const ImU32 txtCol = sheltered ? IM_COL32(89, 242, 102, a) : IM_COL32(240, 75, 85, a);
+    const ImU32 bgCol = sheltered ? IM_COL32(8, 20, 10, a) : IM_COL32(30, 6, 8, a);
+    const ImU32 borCol = sheltered ? IM_COL32(89, 242, 102, a) : IM_COL32(230, 79, 92, a);
+    ImDrawList* fg = ImGui::GetForegroundDrawList();
+    fg->AddRectFilled(ImVec2(px - padX, py - padY),
+                      ImVec2(px + tsz.x + padX, py + tsz.y + padY), bgCol);
+    fg->AddRect(ImVec2(px - padX, py - padY),
+                ImVec2(px + tsz.x + padX, py + tsz.y + padY), borCol, 0.0f, 0, 2.0f);
+    fg->AddText(ImVec2(px, py), txtCol, txt);
+    if (hf) ImGui::PopFont();
+}
+
 void draw_alerts(const HudContext& c) {
     const float maxAlertW =
         std::min(560.0f, std::max(200.0f, ImGui::GetIO().DisplaySize.x * 0.65f));
@@ -806,8 +830,10 @@ void draw_alerts(const HudContext& c) {
             col.w = 0.65f + 0.35f * pulseEff;
             if (urgent && c.shelterValid) {
                 if (c.sheltered) {
+                    draw_samosbor_shelter_badge(true, pulseEff, c.safeNoFlicker);
                     ImGui::TextColored(crt::kPhosphor, "[ГЕРМА: УКРЫТ]");
                 } else {
+                    draw_samosbor_shelter_badge(false, pulseEff, c.safeNoFlicker);
                     ImGui::TextColored(col, "[НЕТ УКРЫТИЯ — В ГЕРМУ!]");
                 }
             }
@@ -943,7 +969,8 @@ HudElement g_elements[] = {
 
 void begin_slot_window(HudSlot slot) {
     const ImVec2 ds = ImGui::GetIO().DisplaySize;
-    constexpr float kPad = 12.0f;
+    // 0.75 × кегль: 12 px при базовых 16 px, тянется за uiScale 0.85..1.35
+    const float kPad = std::clamp(ImGui::GetFontSize() * 0.75f, 8.0f, 24.0f);
     const float lineH = ImGui::GetTextLineHeightWithSpacing();
     ImVec2 pos{0.0f, 0.0f}, pivot{0.0f, 0.0f};
     const char* id = "";
