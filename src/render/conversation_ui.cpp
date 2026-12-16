@@ -118,12 +118,16 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
 
     const bool navAllowed = !ImGui::GetIO().WantTextInput;
     bool navMoved = false;
-    if (navAllowed && (ImGui::IsKeyPressed(ImGuiKey_UpArrow) || ImGui::IsKeyPressed(ImGuiKey_W))) {
+    if (navAllowed && ((ImGui::IsKeyPressed(ImGuiKey_UpArrow) ||
+                        ImGui::IsKeyPressed(ImGuiKey_W)) ||
+                       ImGui::IsKeyPressed(ImGuiKey_GamepadDpadUp))) {
         if (st.sel > 0) --st.sel;
         else st.sel = static_cast<int>(n - 1u);
         navMoved = true;
     }
-    if (navAllowed && (ImGui::IsKeyPressed(ImGuiKey_DownArrow) || ImGui::IsKeyPressed(ImGuiKey_S))) {
+    if (navAllowed && ((ImGui::IsKeyPressed(ImGuiKey_DownArrow) ||
+                        ImGui::IsKeyPressed(ImGuiKey_S)) ||
+                       ImGui::IsKeyPressed(ImGuiKey_GamepadDpadDown))) {
         if (st.sel + 1 < static_cast<int>(n)) ++st.sel;
         else st.sel = 0;
         navMoved = true;
@@ -134,6 +138,14 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
     }
     if (navAllowed && ImGui::IsKeyPressed(ImGuiKey_PageDown)) {
         st.sel = std::min(static_cast<int>(n - 1u), st.sel + 5);
+        navMoved = true;
+    }
+    if (navAllowed && ImGui::IsKeyPressed(ImGuiKey_Home)) {
+        st.sel = 0;
+        navMoved = true;
+    }
+    if (navAllowed && ImGui::IsKeyPressed(ImGuiKey_End)) {
+        st.sel = static_cast<int>(n - 1u);
         navMoved = true;
     }
 
@@ -232,12 +244,19 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
     ImGui::Separator();
     if (n > 9u) {
         ImGui::TextColored(crt::kPhosphorDim,
-                           "[1-9] быстрый выбор | W/S / Стрелки (%d/%zu) + Enter/E | Esc уйти",
+                           "[1-9] быстрый выбор | W/S / Стрелки / Крестовина (%d/%zu) | PgUp PgDn Home End | Enter/E | Esc уйти",
                            st.sel + 1, n);
     } else {
         ImGui::TextColored(crt::kPhosphorDim,
-                           "[1-%zu] ответ | W/S / Стрелки + Enter/E | ЛКМ | Esc уйти",
+                           "[1-%zu] ответ | W/S / Стрелки / Крестовина + Enter/E | ЛКМ | Esc уйти",
                            keyCap);
+    }
+    const bool anyMarked =
+        std::any_of(options, options + n,
+                    [](const game::ConvOption& o) { return o.marked; });
+    if (anyMarked) {
+        ImGui::TextColored(crt::kAmber,
+                           "«!» — у этого жильца готовое к сдаче дело");
     }
     ImGui::PopTextWrapPos();
     ImGui::End();
