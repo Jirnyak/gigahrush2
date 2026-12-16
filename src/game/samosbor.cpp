@@ -496,7 +496,6 @@ bool room_hermetic_sealed(const World& w, const FloorRooms& rooms,
     if (rid == kNoRoom || doorClosed == nullptr) return false;
     if ((rooms.room_tags(rid) & kRoomTagHermetic) == 0u) return false;
     for (const MaskGroup& g : doors) {
-        if (g.mechanism != 0u) continue;
         if (!door_touches_room(rooms, g, rid)) continue;
         if (!doorClosed(w, g)) return false;
     }
@@ -554,7 +553,6 @@ bool body_is_sheltered(const World& w, const FloorRooms& rooms,
     const int sb = sub_bit(sub_coord(wp.x), sub_coord(wp.y), sub_coord(wp.z));
     if (w.masks().shielded(ci, sb)) {
         for (const MaskGroup& g : doors) {
-            if (g.mechanism != 0u) continue;
             for (const MaskCell& mc : g.cells) {
                 if (mc.ci >= kMacroCells) continue;
                 int gx = 0;
