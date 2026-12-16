@@ -1,6 +1,7 @@
 #include "game/floors/cryo_vault/cryo_vault.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -20,8 +21,7 @@ namespace giga::game {
 
 namespace {
 
-inline constexpr int kSubDimG = kMacroDim;
-
+inline constexpr int kCryoDim = kMacroDim;
 inline constexpr std::uint64_t kCryoAllBits = ~std::uint64_t{0};
 
 inline constexpr std::uint64_t cryo_rect_mask(int x0, int x1, int y0, int y1) {
@@ -32,10 +32,18 @@ inline constexpr std::uint64_t cryo_rect_mask(int x0, int x1, int y0, int y1) {
     return m;
 }
 
-inline constexpr std::uint64_t kCryoLeafA = cryo_rect_mask(0, 7, 0, 0);
-inline constexpr std::uint64_t kCryoLeafB = cryo_rect_mask(0, 0, 0, 7);
-inline constexpr std::uint64_t kCryoRailX = cryo_rect_mask(0, 7, 3, 4);
-inline constexpr std::uint64_t kCryoRailY = cryo_rect_mask(3, 4, 0, 7);
+inline constexpr std::uint64_t kCryoWallX34 = cryo_rect_mask(3, 4, 0, 7);
+inline constexpr std::uint64_t kCryoWallY34 = cryo_rect_mask(0, 7, 3, 4);
+inline constexpr std::uint64_t kCryoEdgeY0 = cryo_rect_mask(0, 7, 0, 0);
+inline constexpr std::uint64_t kCryoEdgeY7 = cryo_rect_mask(0, 7, 7, 7);
+inline constexpr std::uint64_t kCryoEdgeX0 = cryo_rect_mask(0, 0, 0, 7);
+inline constexpr std::uint64_t kCryoEdgeX7 = cryo_rect_mask(7, 7, 0, 7);
+inline constexpr std::uint64_t kCryoPostsY0 = 0x0000000000000099ull;
+inline constexpr std::uint64_t kCryoPostsY7 = 0x9900000000000000ull;
+inline constexpr std::uint64_t kCryoPostsX0 = 0x0100000101000001ull;
+inline constexpr std::uint64_t kCryoPostsX7 = 0x8000008080000080ull;
+inline constexpr std::uint64_t kCryoConduit2x2 = cryo_rect_mask(3, 4, 3, 4);
+inline constexpr std::uint64_t kCryoSlitVentY = 0x0000005555000000ull;
 
 struct CryoMats {
     CellType concrete;
@@ -43,6 +51,7 @@ struct CryoMats {
     CellType painted_concrete;
     CellType slab_tan;
     CellType plaster;
+    CellType brick;
     CellType glass;
     CellType rust;
     CellType tin;
@@ -52,7 +61,13 @@ struct CryoMats {
     CellType tread;
     CellType pipe_metal;
     CellType white_tile;
+    CellType ceramic_tile;
+    CellType rubber;
     CellType rubber_floor;
+    CellType asphalt;
+    CellType terrazzo;
+    CellType rubble;
+    CellType neon_tube;
 };
 
 const CryoMats& cryo_mats() {
@@ -62,6 +77,7 @@ const CryoMats& cryo_mats() {
         material_row("painted_concrete"),
         material_row("slab_tan"),
         material_row("plaster"),
+        material_row("brick"),
         material_row("glass"),
         material_row("rust"),
         material_row("tin"),
@@ -71,360 +87,694 @@ const CryoMats& cryo_mats() {
         material_row("tread"),
         material_row("pipe_metal"),
         material_row("white_ceramic_tile"),
+        material_row("ceramic_tile"),
+        material_row("rubber"),
         material_row("rubber_floor"),
+        material_row("asphalt"),
+        material_row("terrazzo"),
+        material_row("rubble"),
+        material_row("neon_tube"),
     };
     return m;
 }
 
-inline bool cryo_in_rect(int x, int y, const CryoHall& r) {
+inline int cryo_abs(int v) { return v < 0 ? -v : v; }
+
+inline std::uint8_t cryo_w8(int c) {
+    return static_cast<std::uint8_t>(wrap_macro(c));
+}
+
+inline bool cryo_in_rect(int x, int y, const CryoRect& r) {
     return (x >= r.x0) && (x <= r.x1) && (y >= r.y0) && (y <= r.y1);
 }
 
-inline bool cryo_in_hall(int x, int y) {
-    for (const CryoHall& h : kCryoHalls)
-        if (cryo_in_rect(x, y, h)) return true;
-    return false;
+inline bool cryo_in_rect_pad(int x, int y, const CryoRect& r, int pad) {
+    return (x >= r.x0 - pad) && (x <= r.x1 + pad) && (y >= r.y0 - pad) &&
+           (y <= r.y1 + pad);
 }
 
-inline bool cryo_in_hall_shell(int x, int y) {
-    for (const CryoHall& h : kCryoHalls)
-        if (cryo_in_rect(x, y, {h.x0 - 1, h.y0 - 1, h.x1 + 1, h.y1 + 1}))
-            return true;
-    return false;
-}
-
-inline bool cryo_in_control(int x, int y) {
-    return (x >= kCryoHallCx0) && (x <= kCryoHallCx1) &&
-           (y >= kCryoHallCy0) && (y <= kCryoHallCy1);
-}
-
-inline bool cryo_in_channel(int x, int y) {
-    const int dx = wrap_delta(63, x, kMacroDim);
-    const int dy = wrap_delta(63, y, kMacroDim);
-    return (dx == 0 || dx == 1 || dy == 0 || dy == 1);
-}
-
-inline bool cryo_in_hatch(int x, int y) {
-    return ((x >= 30) && (x <= 31) && (y == 63)) ||
-           ((x >= 96) && (x <= 97) && (y == 63)) ||
-           ((x == 63) && (y >= 30) && (y <= 31)) ||
-           ((x == 63) && (y >= 96) && (y <= 97));
-}
-
-inline bool cryo_in_well(int x, int y) {
-    return cryo_in_rect(x, y, {44, 62, 51, 63}) ||
-           cryo_in_rect(x, y, {76, 62, 83, 63}) ||
-           cryo_in_rect(x, y, {62, 44, 63, 51}) ||
-           cryo_in_rect(x, y, {62, 76, 63, 83});
+inline SubMask cryo_wall_section(int axis) {
+    SubMask m;
+    const std::uint64_t pat = (axis == 0) ? kCryoWallX34 : kCryoWallY34;
+    for (std::size_t wz = 0; wz < kSubMaskWords; ++wz) m.words[wz] = pat;
+    return m;
 }
 
 inline bool cryo_in_lift_shaft(int x, int y) {
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t hx8 = 0u, hy8 = 0u;
         fast_hub_cell(hub, hx8, hy8);
-        const int dx = wrap_delta(static_cast<int>(hx8), x, kMacroDim);
-        const int dy = wrap_delta(static_cast<int>(hy8), y, kMacroDim);
-        if ((dx >= -kFastShaftR) && (dx <= kFastShaftR) && (dy >= -kFastShaftR) &&
-            (dy <= kFastShaftR))
+        const int dx = cryo_abs(wrap_delta(static_cast<int>(hx8), x, kCryoDim));
+        const int dy = cryo_abs(wrap_delta(static_cast<int>(hy8), y, kCryoDim));
+        if (dx <= kFastShaftR && dy <= kFastShaftR) return true;
+    }
+    return false;
+}
+
+inline bool cryo_in_lift_vestibule(int x, int y, int z) {
+    if (!((z >= 3 && z <= 7) || (z >= 9 && z <= 13))) return false;
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t hx8 = 0u, hy8 = 0u;
+        fast_hub_cell(hub, hx8, hy8);
+        const int dx = cryo_abs(wrap_delta(static_cast<int>(hx8), x, kCryoDim));
+        const int dy = cryo_abs(wrap_delta(static_cast<int>(hy8), y, kCryoDim));
+        if (dx <= 6 && dy <= 6) return true;
+    }
+    return false;
+}
+
+inline bool cryo_in_diag_vista(int x, int y, int z) {
+    if (!((z >= 3 && z <= 7) || (z >= 9 && z <= 13))) return false;
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t hx8 = 0u, hy8 = 0u;
+        fast_hub_cell(hub, hx8, hy8);
+        const int hx = static_cast<int>(hx8);
+        const int hy = static_cast<int>(hy8);
+        const int sx = (kCryoAtriumCx > hx) ? 1 : -1;
+        const int sy = (kCryoAtriumCy > hy) ? 1 : -1;
+        const int ox = (x - hx) * sx;
+        const int oy = (y - hy) * sy;
+        if (ox >= 6 && ox <= 15 && oy >= 6 && oy <= 15 &&
+            cryo_abs(ox - oy) <= 2)
             return true;
     }
     return false;
 }
 
-inline bool cryo_in_s1(int x, int y) {
+inline bool cryo_in_atrium_open(int x, int y, int z) {
+    if (z < 3 || z >= kCryoCapLoZ) return false;
+    return cryo_in_rect(x, y, kCryoAtrium);
+}
+
+inline bool cryo_in_ring_corridor(int x, int y, int z) {
+    const bool t1 = (z >= 3 && z <= 7);
+    const bool t2 = (z >= 9 && z <= 13);
+    if (!t1 && !t2) return false;
+
+    const int dx16 = cryo_abs(wrap_delta(16, x, kCryoDim));
+    const int dx80 = cryo_abs(wrap_delta(80, x, kCryoDim));
+    const int dy16 = cryo_abs(wrap_delta(16, y, kCryoDim));
+    const int dy80 = cryo_abs(wrap_delta(80, y, kCryoDim));
+    if (dx16 <= 2 || dx80 <= 2 || dy16 <= 2 || dy80 <= 2) return true;
+
+    const int dx48 = cryo_abs(wrap_delta(kCryoAtriumCx, x, kCryoDim));
+    const int dy48 = cryo_abs(wrap_delta(kCryoAtriumCy, y, kCryoDim));
+    if (t1 && (dx48 <= 2 || dy48 <= 2)) return true;
+    if (t2 && dx48 <= 2 && y >= 14 && y <= 82) return true;
+    if (t2 && dy48 <= 2 && x >= 14 && x <= 82) return true;
+
+    const int dx112 = cryo_abs(wrap_delta(kCryoPlantCx, x, kCryoDim));
+    const int dy112 = cryo_abs(wrap_delta(kCryoPlantCy, y, kCryoDim));
+    if (t1 && (dx112 <= 2 || dy112 <= 2)) return true;
+
+    if (t1 && x >= 80 && x <= 99 && y >= 62 && y <= 64) return true;
+
+    return false;
+}
+
+inline bool cryo_in_wing_interior(int x, int y, int z) {
+    if (z < 3 || z > 7) return false;
+    for (const CryoRect& r : kCryoWings)
+        if (cryo_in_rect(x, y, r)) return true;
+    return false;
+}
+
+inline bool cryo_in_deep_hall_interior(int x, int y, int z) {
+    if (z < 3 || z > 7) return false;
+    for (const CryoRect& r : kCryoDeepHalls)
+        if (cryo_in_rect(x, y, r)) return true;
+    return false;
+}
+
+inline bool cryo_in_plant_interior(int x, int y, int z) {
+    if (z < 3 || z > 7) return false;
+    for (const CryoRect& r : kCryoPlantRooms)
+        if (cryo_in_rect(x, y, r)) return true;
+    return false;
+}
+
+inline bool cryo_in_s1_interior(int x, int y, int z) {
+    if (z < kCryoTier2WalkZ || z > 12) return false;
     return cryo_in_rect(x, y, kCryoS1Stash);
 }
 
-inline bool cryo_in_s2(int x, int y) {
-    return cryo_in_rect(x, y, kCryoS2Cell);
+inline bool cryo_in_s2_interior(int x, int y, int z) {
+    if (z < 3 || z > 7) return false;
+    return cryo_in_rect(x, y, kCryoS2Vault);
 }
 
-inline bool cryo_in_wing_room(int x, int y) {
-    return cryo_in_rect(x, y, {82, 58, 92, 68}) ||
-           cryo_in_rect(x, y, {82, 78, 94, 88}) ||
-           cryo_in_rect(x, y, {56, 82, 66, 92}) ||
-           cryo_in_rect(x, y, {56, 34, 64, 42});
+inline bool cryo_in_s3_niche(int x, int y, int z) {
+    if (z < 3 || z > 7) return false;
+    for (const CryoRect& c : kCryoS3Cabinets)
+        if (cryo_in_rect_pad(x, y, c, 2)) return true;
+    return false;
 }
 
-inline bool cryo_in_wing_shell(int x, int y) {
-    return cryo_in_rect(x, y, {81, 57, 93, 69}) ||
-           cryo_in_rect(x, y, {81, 77, 95, 89}) ||
-           cryo_in_rect(x, y, {55, 81, 67, 93}) ||
-           cryo_in_rect(x, y, {55, 33, 65, 43});
+inline bool cryo_is_open(int x, int y, int z) {
+    if (z <= 2 || z >= kCryoCapLoZ) return false;
+    if (cryo_in_atrium_open(x, y, z)) return true;
+    if (cryo_in_lift_vestibule(x, y, z)) return true;
+    if (cryo_in_diag_vista(x, y, z)) return true;
+    if (cryo_in_ring_corridor(x, y, z)) return true;
+    if (cryo_in_wing_interior(x, y, z)) return true;
+    if (cryo_in_deep_hall_interior(x, y, z)) return true;
+    if (cryo_in_plant_interior(x, y, z)) return true;
+    if (cryo_in_s1_interior(x, y, z)) return true;
+    if (cryo_in_s2_interior(x, y, z)) return true;
+    if (cryo_in_s3_niche(x, y, z)) return true;
+    return false;
 }
 
-inline bool cryo_wing_door(int x, int y) {
-    return ((x == 81) && (y == 63)) || ((x == 81) && (y == 83)) ||
-           ((x == 61) && (y == 81)) || ((x == 60) && (y == 43));
+inline bool cryo_in_any_tank(int x, int y) {
+    for (const CryoRect& t : kCryoTanks)
+        if (cryo_in_rect(x, y, t)) return true;
+    return false;
 }
 
-inline bool cryo_control_door(int x, int y) {
-    const int mx0 = 63, mx1 = 64;
-    return ((y == kCryoHallCy0 - 1) && (x >= mx0) && (x <= mx1)) ||
-           ((y == kCryoHallCy1 + 1) && (x >= mx0) && (x <= mx1)) ||
-           ((x == kCryoHallCx0 - 1) && (y >= mx0 - 1) && (y <= mx1 - 1)) ||
-           ((x == kCryoHallCx1 + 1) && (y >= mx0 - 1) && (y <= mx1 - 1));
+inline bool cryo_in_drain_gutter(int x, int y) {
+    if (!cryo_in_rect(x, y, {35, 35, 61, 61})) return false;
+    if (cryo_in_any_tank(x, y)) return false;
+    const bool ns = (x == 46 || x == 50) && (y >= 36 && y <= 60);
+    const bool ew = (y == 46 || y == 50) && (x >= 36 && x <= 60);
+    return ns || ew;
 }
 
-inline bool cryo_hall_door(int hall, int x, int y) {
-    const CryoHall& h = kCryoHalls[hall];
-    const int mid = (h.x0 + h.x1) / 2;
-    return (y == h.y1 + 1) && (x >= mid) && (x <= mid + 1);
+inline bool cryo_in_s2_trough(int x, int y) {
+    return (x >= 95 && x <= 99 && y >= 62 && y <= 64);
 }
 
-inline constexpr CryoHall kCryoS3Boxes[3] = {
-    {30, 20, 33, 23},
-    {117, 20, 120, 23},
-    {30, 117, 33, 120},
-};
-
-inline constexpr int kCryoS2DoorY0 = 112;
-inline constexpr int kCryoS2DoorY1 = 113;
-
-}  // namespace
-
-int cryo_vault_blocked_hall(int number, std::uint32_t seed) {
-    return static_cast<int>(
-        hash3(static_cast<std::uint32_t>(number), seed, 0xC9u) % 3u);
+inline bool cryo_in_tier2_ring(int x, int y) {
+    if (!cryo_in_rect(x, y, kCryoAtrium)) return false;
+    return (x <= 33 || x >= 63 || y <= 33 || y >= 63);
 }
 
-CryoHall cryo_vault_s3_box(int number, std::uint32_t seed, int index) {
-    (void)number;
-    (void)seed;
-    return kCryoS3Boxes[index];
+inline bool cryo_in_tier2_diag_bridge(int x, int y) {
+    const int dx = x - kCryoAtriumCx;
+    const int dy = y - kCryoAtriumCy;
+    const int ax = cryo_abs(dx);
+    const int ay = cryo_abs(dy);
+    if (ax < 3 || ax > 15 || ay < 3 || ay > 15) return false;
+    return cryo_abs(ax - ay) <= 1;
 }
 
-namespace {
-
-void cryo_stamp_hall_shell(MacroGrid& g, SubField<CellType>& sm,
-                           const CryoMats& m, int hall, int blocked) {
-    const CryoHall& h = kCryoHalls[hall];
-    const CryoHall shell{h.x0 - 1, h.y0 - 1, h.x1 + 1, h.y1 + 1};
-    for (int y = shell.y0; y <= shell.y1; ++y) {
-        for (int x = shell.x0; x <= shell.x1; ++x) {
-            if (cryo_in_rect(x, y, h)) continue;
-            if (cryo_in_lift_shaft(x, y)) continue;
-            const bool door = cryo_hall_door(hall, x, y);
-            const bool plug = (hall == blocked) && door;
-            for (int z = 3; z <= 7; ++z) {
-                if (door && (z == 3 || z == 4)) continue;
-                put_cell(g, sm, x, y, z, m.slab_tan);
-            }
-            if (plug) {
-                for (int z = 3; z <= 4; ++z) put_cell(g, sm, x, y, z, m.plaster);
-            }
-        }
-    }
+inline bool cryo_in_tier2_landing(int x, int y) {
+    if (cryo_in_rect(x, y, {44, 34, 45, 35})) return true;
+    if (cryo_in_rect(x, y, {51, 61, 52, 62})) return true;
+    if (cryo_in_rect(x, y, {34, 44, 35, 45})) return true;
+    if (cryo_in_rect(x, y, {61, 51, 62, 52})) return true;
+    if (cryo_in_rect(x, y, {49, 34, 50, 36})) return true;
+    if (cryo_in_rect(x, y, {34, 49, 36, 50})) return true;
+    return false;
 }
 
-void cryo_stamp_base(MacroGrid& g, SubField<CellType>& sm, int number,
-                     std::uint32_t seed) {
+inline bool cryo_in_tier2_deck(int x, int y) {
+    return cryo_in_tier2_ring(x, y) || cryo_in_rect(x, y, kCryoBshuDeck) ||
+           cryo_in_tier2_diag_bridge(x, y) || cryo_in_tier2_landing(x, y);
+}
+
+inline bool cryo_in_tier3_deck(int x, int y) {
+    if (!cryo_in_rect(x, y, {32, 32, 64, 64})) return false;
+    const bool ring = (x <= 34 || x >= 62 || y <= 34 || y >= 62);
+    const bool crossNs = (x >= 47 && x <= 49);
+    const bool crossEw = (y >= 47 && y <= 49);
+    const bool landA = cryo_in_rect(x, y, {59, 35, 61, 36});
+    const bool landB = cryo_in_rect(x, y, {35, 59, 36, 61});
+    return ring || crossNs || crossEw || landA || landB;
+}
+
+void cryo_stamp_rail(MacroGrid& g, SubField<CellType>& sm, int x, int y,
+                     int walkZ, std::uint64_t edgeBits,
+                     std::uint64_t postBits) {
     const CryoMats& m = cryo_mats();
-    const int blocked = cryo_vault_blocked_hall(number, seed);
+    put_bits(g, sm, x, y, walkZ, 0, edgeBits, m.rust);
+    put_bits(g, sm, x, y, walkZ, 1, postBits, m.rust);
+    put_bits(g, sm, x, y, walkZ, 2, postBits, m.pipe_metal);
+    put_bits(g, sm, x, y, walkZ, 3, edgeBits, m.tin);
+}
 
-    for (const CryoHall& h : kCryoHalls) {
-        const CryoHall shell{h.x0 - 1, h.y0 - 1, h.x1 + 1, h.y1 + 1};
-        for (int y = shell.y0; y <= shell.y1; ++y)
-            for (int x = shell.x0; x <= shell.x1; ++x)
-                put_cell(g, sm, x, y, 8, m.slab_tan);
-    }
+void cryo_stamp_shell_and_floors(MacroGrid& g, SubField<CellType>& sm) {
+    const CryoMats& m = cryo_mats();
 
-    for (int y = 0; y < kSubDimG; ++y) {
-        for (int x = 0; x < kSubDimG; ++x) {
-            put_cell(g, sm, x, y, 0, m.concrete);
+    for (int y = 0; y < kCryoDim; ++y) {
+        for (int x = 0; x < kCryoDim; ++x) {
+            const bool acidSafe = cryo_in_any_tank(x, y) ||
+                                  cryo_in_drain_gutter(x, y) ||
+                                  cryo_in_s2_trough(x, y);
+            put_cell(g, sm, x, y, 0, acidSafe ? m.asphalt : m.concrete);
+            put_cell(g, sm, x, y, 1, acidSafe ? m.asphalt : m.concrete);
 
-            if (cryo_in_channel(x, y) && !cryo_in_hatch(x, y)) continue;
-            put_cell(g, sm, x, y, 1, m.dirty_concrete);
-
-            if (cryo_in_hatch(x, y)) continue;
-
-            CellType floor0 = m.dirty_concrete;
-            if (cryo_in_control(x, y)) floor0 = m.rubber_floor;
-            if (cryo_in_hall(x, y)) floor0 = m.white_tile;
             for (int wz = 0; wz < 7; ++wz)
-                put_bits(g, sm, x, y, 2, wz, kCryoAllBits, m.concrete);
-            put_bits(g, sm, x, y, 2, 7, kCryoAllBits, floor0);
+                put_bits(g, sm, x, y, 2, wz, kCryoAllBits,
+                         acidSafe ? m.asphalt : m.concrete);
+
+            CellType topMat = m.dirty_concrete;
+            if (acidSafe) {
+                topMat = m.rubber;
+            } else if (cryo_in_rect(x, y, kCryoAtrium)) {
+                const bool centerPath =
+                    ((x >= 47 && x <= 49) || (y >= 47 && y <= 49));
+                const bool grid = ((x & 7) == 0) || ((y & 7) == 0);
+                topMat = centerPath ? m.tread
+                                    : (grid ? m.white_tile : m.rubber_floor);
+            } else if (cryo_in_lift_vestibule(x, y, 3)) {
+                topMat = m.terrazzo;
+            } else if (cryo_in_deep_hall_interior(x, y, 3) ||
+                       cryo_in_wing_interior(x, y, 3)) {
+                topMat = m.white_tile;
+            } else if (cryo_in_plant_interior(x, y, 3)) {
+                topMat = (y >= 114 && x <= 110) ? m.ceramic_tile : m.rubber_floor;
+            } else if (cryo_in_s2_interior(x, y, 3)) {
+                topMat = m.slab_tan;
+            }
+            put_bits(g, sm, x, y, 2, 7, kCryoAllBits, topMat);
         }
     }
 
-    for (int hall = 0; hall < 3; ++hall)
-        cryo_stamp_hall_shell(g, sm, m, hall, blocked);
-
-    for (int y = kCryoHallCy0 - 1; y <= kCryoHallCy1 + 1; ++y) {
-        for (int x = kCryoHallCx0 - 1; x <= kCryoHallCx1 + 1; ++x) {
-            const bool border = (x == kCryoHallCx0 - 1) ||
-                                (x == kCryoHallCx1 + 1) ||
-                                (y == kCryoHallCy0 - 1) ||
-                                (y == kCryoHallCy1 + 1);
-            if (!border || cryo_in_lift_shaft(x, y)) continue;
-            const bool door = cryo_control_door(x, y);
-            for (int z = 3; z <= 7; ++z) {
-                if (door && (z == 3 || z == 4)) continue;
-                put_cell(g, sm, x, y, z, m.painted_concrete);
+    for (int z = 3; z < kCryoCapLoZ; ++z) {
+        for (int y = 0; y < kCryoDim; ++y) {
+            for (int x = 0; x < kCryoDim; ++x) {
+                if (cryo_is_open(x, y, z)) continue;
+                bool touches = false;
+                if (cryo_is_open(x, y, z - 1) || cryo_is_open(x, y, z + 1) ||
+                    cryo_is_open(wrap_macro(x + 1), y, z) ||
+                    cryo_is_open(wrap_macro(x - 1), y, z) ||
+                    cryo_is_open(x, wrap_macro(y + 1), z) ||
+                    cryo_is_open(x, wrap_macro(y - 1), z))
+                    touches = true;
+                if (!touches && z > 8 && z < kCryoCapLoZ - 1) continue;
+                CellType mat = m.concrete;
+                if (z == 8) {
+                    mat = m.painted_concrete;
+                } else if (touches) {
+                    if (z == 4 || z == 10) mat = m.painted_concrete;
+                    else if (z == 6 || z == 12 || z == 16) mat = m.tin;
+                    else mat = m.dirty_concrete;
+                }
+                put_cell(g, sm, x, y, z, mat);
+                if (z == 8 && cryo_is_open(x, y, 9))
+                    put_bits(g, sm, x, y, 8, 7, kCryoAllBits, m.tread);
             }
         }
     }
 
-    for (int y = 0; y < kSubDimG; ++y) {
-        for (int x = 0; x < kSubDimG; ++x) {
-            if (cryo_in_lift_shaft(x, y)) continue;
-            if (cryo_in_well(x, y)) continue;
-            if (cryo_in_wing_shell(x, y) && !cryo_in_wing_room(x, y) &&
-                !cryo_wing_door(x, y)) {
+    for (int z = kCryoCapLoZ; z <= kCryoCapHiZ; ++z) {
+        for (int y = 0; y < kCryoDim; ++y)
+            for (int x = 0; x < kCryoDim; ++x) {
+                const bool rib =
+                    (z == kCryoCapLoZ) && cryo_in_rect(x, y, kCryoAtrium) &&
+                    (((x - kCryoAtriumCx) & 3) == 0 ||
+                     ((y - kCryoAtriumCy) & 3) == 0);
+                put_cell(g, sm, x, y, z, rib ? m.tin : m.concrete);
+            }
+    }
+}
+
+void cryo_stamp_vestibule_architecture(MacroGrid& g, SubField<CellType>& sm) {
+    const CryoMats& m = cryo_mats();
+
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t hx8 = 0u, hy8 = 0u;
+        fast_hub_cell(hub, hx8, hy8);
+        const int hx = static_cast<int>(hx8);
+        const int hy = static_cast<int>(hy8);
+        const int sx = (kCryoAtriumCx > hx) ? 1 : -1;
+        const int sy = (kCryoAtriumCy > hy) ? 1 : -1;
+
+        for (int cdy : {-5, 5}) {
+            for (int cdx : {-5, 5}) {
+                if ((cdx * sx > 0) && (cdy * sy > 0)) continue;
                 for (int z = 3; z <= 7; ++z)
-                    put_cell(g, sm, x, y, z, m.painted_concrete);
-                put_cell(g, sm, x, y, 8, m.painted_concrete);
-                put_bits(g, sm, x, y, 8, 7, kCryoAllBits, m.tread);
-                continue;
+                    put_cell(g, sm, hx + cdx, hy + cdy, z,
+                             (z == 3 || z == 7) ? m.tin : m.painted_concrete);
+                for (int z = 9; z <= 13; ++z)
+                    put_cell(g, sm, hx + cdx, hy + cdy, z,
+                             (z == 9 || z == 13) ? m.tin : m.painted_concrete);
             }
-            if (cryo_in_hall_shell(x, y) || cryo_in_s2(x, y)) continue;
-            put_cell(g, sm, x, y, 8, m.painted_concrete);
-            put_bits(g, sm, x, y, 8, 7, kCryoAllBits, m.tread);
         }
-    }
 
-    for (const CryoHall& w : kCryoS3Boxes) {
-        for (int y = w.y0; y <= w.y1; ++y) {
-            for (int x = w.x0; x <= w.x1; ++x) {
-                const bool border = (x == w.x0) || (x == w.x1) ||
-                                    (y == w.y0) || (y == w.y1);
-                if (!border) continue;
-                for (int z = 3; z <= 5; ++z)
-                    put_cell(g, sm, x, y, z, m.tin);
+        for (int s = -2; s <= 2; ++s) {
+            if (cryo_abs(s) <= 1) continue;
+            const int vx = hx + (13 + (s > 0 ? 1 : 0)) * sx;
+            const int vy = hy + (13 + (s < 0 ? 1 : 0)) * sy;
+            for (int baseZ : {3, 9}) {
+                put_cell(g, sm, vx, vy, baseZ, m.painted_concrete);
+                put_cell(g, sm, vx, vy, baseZ + 1, m.glass);
+                put_cell(g, sm, vx, vy, baseZ + 2, m.glass);
+                put_cell(g, sm, vx, vy, baseZ + 3, m.glass);
+                put_cell(g, sm, vx, vy, baseZ + 4, m.tin);
             }
         }
     }
 }
 
-void cryo_stamp_structure(MacroGrid& g, SubField<CellType>& sm) {
+void cryo_stamp_drain_underpass(MacroGrid& g, SubField<CellType>& sm) {
     const CryoMats& m = cryo_mats();
 
-    for (int y = 0; y < kSubDimG; ++y) {
-        for (int x = 0; x < kSubDimG; ++x) {
-            if (cryo_in_lift_shaft(x, y) || cryo_in_well(x, y)) continue;
-
-            if (!cryo_in_s1(x, y) &&
-                (cryo_in_s1(x, y - 1) || cryo_in_s1(x, y + 1) ||
-                 cryo_in_s1(x - 1, y) || cryo_in_s1(x + 1, y))) {
-                const bool door = (x >= 63) && (x <= 64) &&
-                                  (y == kCryoS1Stash.y1 + 1);
-                for (int z = kCryoVaultWalkZ; z <= kCryoVaultWalkTopZ; ++z) {
-                    if (door) continue;
-                    put_cell(g, sm, x, y, z, m.plaster);
-                }
+    auto stamp_low_bridge = [&](int x0, int y0, int x1, int y1) {
+        for (int y = y0; y <= y1; ++y) {
+            for (int x = x0; x <= x1; ++x) {
+                for (int wz = 0; wz < 6; ++wz)
+                    put_bits(g, sm, x, y, 5, wz, kCryoAllBits, m.concrete);
+                put_bits(g, sm, x, y, 5, 6, kCryoAllBits, m.rust);
+                put_bits(g, sm, x, y, 5, 7, kCryoAllBits, m.tread);
             }
+        }
+    };
 
-            for (int z = kCryoVaultWalkTopZ + 1; z <= kCryoVaultCapZ; ++z)
-                put_cell(g, sm, x, y, z, m.concrete);
+    stamp_low_bridge(46, 30, 50, 33);
+    stamp_low_bridge(46, 63, 50, 66);
+    stamp_low_bridge(30, 46, 33, 50);
+    stamp_low_bridge(63, 46, 66, 50);
+
+    for (int y = 36; y <= 60; ++y) {
+        if (y >= 46 && y <= 50) continue;
+        for (int x : {46, 50}) {
+            put_bits(g, sm, x, y, 3, 0,
+                     x == 46 ? kCryoEdgeX0 : kCryoEdgeX7, m.rubber);
         }
     }
+    for (int x = 36; x <= 60; ++x) {
+        if (x >= 46 && x <= 50) continue;
+        for (int y : {46, 50}) {
+            put_bits(g, sm, x, y, 3, 0,
+                     y == 46 ? kCryoEdgeY0 : kCryoEdgeY7, m.rubber);
+        }
+    }
+}
+
+void cryo_stamp_tanks(MacroGrid& g, SubField<CellType>& sm) {
+    const CryoMats& m = cryo_mats();
 
     for (int i = 0; i < 4; ++i) {
-        const int tx = (i & 1) ? 71 : 53;
-        const int ty = (i < 2) ? 53 : 71;
-        for (int y = ty; y <= ty + 3; ++y) {
-            for (int x = tx; x <= tx + 3; ++x) {
-                const bool border = (x == tx) || (x == tx + 3) ||
-                                    (y == ty) || (y == ty + 3);
-                if (!border) continue;
-                for (int z = 3; z <= 6; ++z) put_cell(g, sm, x, y, z, m.glass);
+        const CryoRect& t = kCryoTanks[i];
+        for (int y = t.y0; y <= t.y1; ++y) {
+            for (int x = t.x0; x <= t.x1; ++x) {
+                const bool corner =
+                    ((x == t.x0 || x == t.x1) && (y == t.y0 || y == t.y1));
+                const bool border =
+                    (x == t.x0 || x == t.x1 || y == t.y0 || y == t.y1);
+
+                if (border) {
+                    for (int z = 3; z <= 6; ++z)
+                        put_cell(g, sm, x, y, z, corner ? m.tin : m.glass);
+                }
+
+                put_cell(g, sm, x, y, 7, border ? m.tin : m.glass);
+
+                if (corner) {
+                    for (int wz = 0; wz < 6; ++wz)
+                        put_bits(g, sm, x, y, 8, wz, kCryoConduit2x2,
+                                 m.pipe_metal);
+                }
             }
         }
     }
 }
 
-void cryo_stamp_s2(MacroGrid& g, SubField<CellType>& sm) {
+void cryo_stamp_bulkheads_and_halls(MacroGrid& g, SubField<CellType>& sm) {
     const CryoMats& m = cryo_mats();
-    const CryoHall& s2 = kCryoS2Cell;
-    const CryoHall shell{s2.x0 - 1, s2.y0 - 1, s2.x1 + 1, s2.y1 + 1};
-    for (int y = shell.y0; y <= shell.y1; ++y) {
-        for (int x = shell.x0; x <= shell.x1; ++x) {
-            if (cryo_in_s2(x, y)) continue;
-            const bool acidDoor =
-                (x == s2.x0 - 1) && (y >= kCryoS2DoorY0) && (y <= kCryoS2DoorY1);
-            for (int z = 3; z <= 7; ++z) {
-                if (acidDoor && (z == 3 || z == 4)) continue;
-                put_cell(g, sm, x, y, z, (z == 7) ? m.tin : m.rust);
+
+    auto stamp_box_walls = [&](const CryoRect& r, CellType wallMat, int zLo,
+                               int zHi, auto isDoor) {
+        for (int y = r.y0 - 1; y <= r.y1 + 1; ++y) {
+            for (int x = r.x0 - 1; x <= r.x1 + 1; ++x) {
+                if (cryo_in_rect(x, y, r)) continue;
+                const bool door = isDoor(x, y);
+                for (int z = zLo; z <= zHi; ++z) {
+                    if (door && (z == zLo || z == zLo + 1)) continue;
+                    put_cell(g, sm, x, y, z,
+                             (z == zHi) ? m.tin : wallMat);
+                }
+            }
+        }
+    };
+
+    stamp_box_walls(kCryoWings[0], m.painted_concrete, 3, 7, [](int x, int y) {
+        return (x == 48 && (y == 23 || y == 29));
+    });
+    stamp_box_walls(kCryoWings[1], m.painted_concrete, 3, 7, [](int x, int y) {
+        return (x == 48 && (y == 67 || y == 73));
+    });
+    stamp_box_walls(kCryoWings[2], m.painted_concrete, 3, 7, [](int x, int y) {
+        return (y == 48 && (x == 23 || x == 29));
+    });
+    stamp_box_walls(kCryoWings[3], m.painted_concrete, 3, 7, [](int x, int y) {
+        return (y == 48 && (x == 67 || x == 73));
+    });
+
+    stamp_box_walls(kCryoDeepHalls[0], m.slab_tan, 3, 7, [](int x, int y) {
+        return (x == 103 && y == 48) || (x == 112 && y == 39);
+    });
+    stamp_box_walls(kCryoDeepHalls[1], m.slab_tan, 3, 7, [](int x, int y) {
+        return (x == 48 && y == 103) || (x == 39 && y == 112);
+    });
+
+    for (int hi = 0; hi < 2; ++hi) {
+        const CryoRect& h = kCryoDeepHalls[hi];
+        const int cx = (h.x0 + h.x1) / 2;
+        const int cy = (h.y0 + h.y1) / 2;
+        for (int d : {-4, 4}) {
+            for (int k : {-4, 4}) {
+                for (int z = 3; z <= 6; ++z)
+                    put_cell(g, sm, cx + d, cy + k, z,
+                             z == 3 ? m.tin : m.glass);
+                put_cell(g, sm, cx + d, cy + k, 7, m.tin);
             }
         }
     }
-    for (int y = shell.y0; y <= shell.y1; ++y)
-        for (int x = shell.x0; x <= shell.x1; ++x)
-            put_cell(g, sm, x, y, 8, m.rust);
+
+    stamp_box_walls(kCryoPlantRooms[0], m.painted_concrete, 3, 7,
+                    [](int x, int y) { return x == 110 && y == 105; });
+    stamp_box_walls(kCryoPlantRooms[1], m.painted_concrete, 3, 7,
+                    [](int x, int y) { return x == 114 && y == 105; });
+    stamp_box_walls(kCryoPlantRooms[2], m.painted_concrete, 3, 7,
+                    [](int x, int y) { return x == 110 && y == 119; });
+    stamp_box_walls(kCryoPlantRooms[3], m.slab_tan, 3, 7,
+                    [](int x, int y) { return x == 114 && y == 119; });
 }
 
-void cryo_stamp_rails(MacroGrid& g, SubField<CellType>& sm) {
+void cryo_stamp_decks_and_bridges(MacroGrid& g, SubField<CellType>& sm) {
     const CryoMats& m = cryo_mats();
-    for (int y = 0; y < kSubDimG; ++y) {
-        for (int x = 0; x < kSubDimG; ++x) {
-            if (cryo_in_lift_shaft(x, y) || cryo_in_well(x, y)) continue;
-            if (cryo_in_s1(x, y)) continue;
-            if (cryo_in_well(x, y - 1))
-                put_bits(g, sm, x, y, kCryoVaultWalkZ, 4, kCryoRailX,
-                         m.pipe_metal);
-            if (cryo_in_well(x, y + 1))
-                put_bits(g, sm, x, y, kCryoVaultWalkZ, 4, kCryoRailX,
-                         m.pipe_metal);
-            if (cryo_in_well(x - 1, y))
-                put_bits(g, sm, x, y, kCryoVaultWalkZ, 4, kCryoRailY,
-                         m.pipe_metal);
-            if (cryo_in_well(x + 1, y))
-                put_bits(g, sm, x, y, kCryoVaultWalkZ, 4, kCryoRailY,
-                         m.pipe_metal);
+
+    for (int y = kCryoAtrium.y0; y <= kCryoAtrium.y1; ++y) {
+        for (int x = kCryoAtrium.x0; x <= kCryoAtrium.x1; ++x) {
+            if (cryo_in_tier2_deck(x, y)) {
+                const bool diag = cryo_in_tier2_diag_bridge(x, y) &&
+                                  !cryo_in_tier2_ring(x, y) &&
+                                  !cryo_in_rect(x, y, kCryoBshuDeck);
+                if (diag) {
+                    put_bits(g, sm, x, y, 8, 6, kCryoAllBits, m.rust);
+                    put_bits(g, sm, x, y, 8, 7, kCryoAllBits, m.tread);
+                } else {
+                    for (int wz = 0; wz < 7; ++wz)
+                        put_bits(g, sm, x, y, 8, wz, kCryoAllBits,
+                                 m.painted_concrete);
+                    put_bits(g, sm, x, y, 8, 7, kCryoAllBits,
+                             cryo_in_rect(x, y, kCryoBshuDeck) ? m.rubber_floor
+                                                               : m.tread);
+                }
+            }
+            if (cryo_in_tier3_deck(x, y)) {
+                for (int wz = 5; wz < 7; ++wz)
+                    put_bits(g, sm, x, y, 14, wz, kCryoAllBits, m.rust);
+                put_bits(g, sm, x, y, 14, 7, kCryoAllBits, m.tread);
+            }
+        }
+    }
+
+    for (int y = kCryoAtrium.y0; y <= kCryoAtrium.y1; ++y) {
+        for (int x = kCryoAtrium.x0; x <= kCryoAtrium.x1; ++x) {
+            if (cryo_in_tier2_deck(x, y) && !cryo_in_tier2_landing(x, y)) {
+                const bool onRampEdge =
+                    (x >= 43 && x <= 45 && y == 33) ||
+                    (x >= 51 && x <= 53 && y == 63) ||
+                    (y >= 43 && y <= 45 && x == 33) ||
+                    (y >= 51 && y <= 53 && x == 63) ||
+                    (x >= 49 && x <= 50 && y == 33) ||
+                    (y >= 49 && y <= 50 && x == 33);
+                if (!onRampEdge) {
+                    if (y > kCryoAtrium.y0 && !cryo_in_tier2_deck(x, y - 1))
+                        cryo_stamp_rail(g, sm, x, y, kCryoTier2WalkZ,
+                                        kCryoEdgeY0, kCryoPostsY0);
+                    if (y < kCryoAtrium.y1 && !cryo_in_tier2_deck(x, y + 1))
+                        cryo_stamp_rail(g, sm, x, y, kCryoTier2WalkZ,
+                                        kCryoEdgeY7, kCryoPostsY7);
+                    if (x > kCryoAtrium.x0 && !cryo_in_tier2_deck(x - 1, y))
+                        cryo_stamp_rail(g, sm, x, y, kCryoTier2WalkZ,
+                                        kCryoEdgeX0, kCryoPostsX0);
+                    if (x < kCryoAtrium.x1 && !cryo_in_tier2_deck(x + 1, y))
+                        cryo_stamp_rail(g, sm, x, y, kCryoTier2WalkZ,
+                                        kCryoEdgeX7, kCryoPostsX7);
+                }
+            }
+            if (cryo_in_tier3_deck(x, y)) {
+                const bool t3RampEdge =
+                    (x >= 58 && x <= 62 && y == 34) ||
+                    (y >= 58 && y <= 62 && x == 34) ||
+                    (x == 62 && y >= 35 && y <= 36) ||
+                    (y == 62 && x >= 35 && x <= 36);
+                if (!t3RampEdge) {
+                    if (y > 32 && !cryo_in_tier3_deck(x, y - 1))
+                        cryo_stamp_rail(g, sm, x, y, kCryoTier3WalkZ,
+                                        kCryoEdgeY0, kCryoPostsY0);
+                    if (y < 64 && !cryo_in_tier3_deck(x, y + 1))
+                        cryo_stamp_rail(g, sm, x, y, kCryoTier3WalkZ,
+                                        kCryoEdgeY7, kCryoPostsY7);
+                    if (x > 32 && !cryo_in_tier3_deck(x - 1, y))
+                        cryo_stamp_rail(g, sm, x, y, kCryoTier3WalkZ,
+                                        kCryoEdgeX0, kCryoPostsX0);
+                    if (x < 64 && !cryo_in_tier3_deck(x + 1, y))
+                        cryo_stamp_rail(g, sm, x, y, kCryoTier3WalkZ,
+                                        kCryoEdgeX7, kCryoPostsX7);
+                }
+            }
+        }
+    }
+
+    for (int side : {33, 63}) {
+        for (int z = 3; z <= 18; ++z) {
+            put_cell(g, sm, side, 33, z, (z & 3) == 0 ? m.tin : m.concrete);
+            put_cell(g, sm, side, 63, z, (z & 3) == 0 ? m.tin : m.concrete);
         }
     }
 }
 
-void cryo_stamp_ramp(MacroGrid& g, SubField<CellType>& sm, const CryoMats& m,
-                     int x0, int y0, int dx, int dy, int len) {
-    const int groundTop = kCryo_vaultGroundCoord * kSubDim - 1;
-    const int walkTop = (kCryoVaultWalkZ - 1) * kSubDim + 7;
+void cryo_stamp_ramp(MacroGrid& g, SubField<CellType>& sm, int x0, int y0,
+                     int dx, int dy, int len, int lowFloorZ, int highFloorZ) {
+    const CryoMats& m = cryo_mats();
+    const int h0 = lowFloorZ * kSubDim + (kSubDim - 1);
+    const int h1 = highFloorZ * kSubDim + (kSubDim - 1);
     const int total = len * kSubDim;
+
     for (int i = 0; i < len; ++i) {
         for (int lane = 0; lane < 2; ++lane) {
-            const int x = x0 + dx * i + ((dy != 0) ? lane : 0);
-            const int y = y0 + dy * i + ((dx != 0) ? lane : 0);
-            if (cryo_in_lift_shaft(x, y)) continue;
-            for (int sx = 0; sx < kSubDim; ++sx) {
-                const int s = i * kSubDim + sx;
-                const int h =
-                    groundTop + ((s + 1) * (walkTop - groundTop)) / total;
-                const int z = h >> 3;
-                const int wz = h & 7;
-                for (int zz = (groundTop >> 3) + 1; zz < z; ++zz)
-                    put_cell(g, sm, x, y, zz, m.concrete);
-                for (int w2 = 0; w2 < wz; ++w2)
-                    put_bits(g, sm, x, y, z, w2, kCryoAllBits, m.concrete);
-                put_bits(g, sm, x, y, z, wz, cryo_rect_mask(sx, sx, 0, 7),
-                         m.tread);
+            const int cx = x0 + dx * i + ((dy != 0) ? lane : 0);
+            const int cy = y0 + dy * i + ((dx != 0) ? lane : 0);
+            for (int step = 0; step < kSubDim; ++step) {
+                const int s = i * kSubDim + step;
+                const int topH = h0 + ((s + 1) * (h1 - h0)) / total;
+                std::uint64_t sliceMask = 0ull;
+                if (dx != 0) {
+                    const int sx = (dx > 0) ? step : (kSubDim - 1 - step);
+                    sliceMask = cryo_rect_mask(sx, sx, 0, kSubDim - 1);
+                } else {
+                    const int sy = (dy > 0) ? step : (kSubDim - 1 - step);
+                    sliceMask = cryo_rect_mask(0, kSubDim - 1, sy, sy);
+                }
+                for (int h = topH - 2; h <= topH; ++h) {
+                    if (h < 0) continue;
+                    const CellType mat =
+                        (h == topH) ? m.tread
+                                    : ((h == topH - 1) ? m.rust : m.concrete);
+                    put_bits(g, sm, cx, cy, h >> 3, h & 7, sliceMask, mat);
+                }
             }
         }
     }
 }
 
-void cryo_stamp_ramps(MacroGrid& g, SubField<CellType>& sm) {
-    const CryoMats& m = cryo_mats();
-    cryo_stamp_ramp(g, sm, m, 44, 62, 1, 0, 8);
-    cryo_stamp_ramp(g, sm, m, 83, 62, -1, 0, 8);
-    cryo_stamp_ramp(g, sm, m, 62, 44, 0, 1, 8);
-    cryo_stamp_ramp(g, sm, m, 62, 83, 0, -1, 8);
+void cryo_stamp_all_ramps(MacroGrid& g, SubField<CellType>& sm) {
+    cryo_stamp_ramp(g, sm, 36, 34, 1, 0, 8, 2, 8);
+    cryo_stamp_ramp(g, sm, 60, 61, -1, 0, 8, 2, 8);
+    cryo_stamp_ramp(g, sm, 34, 36, 0, 1, 8, 2, 8);
+    cryo_stamp_ramp(g, sm, 61, 60, 0, -1, 8, 2, 8);
+
+    cryo_stamp_ramp(g, sm, 51, 35, 1, 0, 8, 8, 14);
+    cryo_stamp_ramp(g, sm, 35, 51, 0, 1, 8, 8, 14);
 }
 
-void cryo_stamp_hatch_steps(MacroGrid& g, SubField<CellType>& sm) {
+void cryo_stamp_secrets(MacroGrid& g, SubField<CellType>& sm) {
     const CryoMats& m = cryo_mats();
-    for (int y = 0; y < kSubDimG; ++y) {
-        for (int x = 0; x < kSubDimG; ++x) {
-            if (!cryo_in_hatch(x, y)) continue;
-            for (int wz = 0; wz <= 3; ++wz)
-                put_bits(g, sm, x, y, 1, wz, kCryoAllBits, m.tread);
+
+    const int s1WallY = kCryoS1Stash.y1 + 1;
+    for (int x = kCryoS1Stash.x0 - 1; x <= kCryoS1Stash.x1 + 1; ++x) {
+        for (int z = kCryoTier2WalkZ; z <= 12; ++z) {
+            const bool plug = (x >= 36 && x <= 38 && z <= 11);
+            if (!plug) {
+                put_cell(g, sm, x, s1WallY, z,
+                         z == 12 ? m.tin : m.painted_concrete);
+                continue;
+            }
+            for (int wz = 0; wz < kSubDim; ++wz) {
+                const bool eyeSlit = (x == 37 && z == 10 && (wz == 2 || wz == 3));
+                const bool topVent = (x == 37 && z == 11 && (wz >= 4 && wz <= 5));
+                if (topVent) {
+                    put_bits(g, sm, x, s1WallY, z, wz, kCryoSlitVentY, m.tread);
+                } else {
+                    put_bits(g, sm, x, s1WallY, z, wz, kCryoWallY34,
+                             eyeSlit ? m.glass : m.plaster);
+                }
+            }
+        }
+    }
+    put_bits(g, sm, 37, s1WallY + 1, kCryoTier2WalkZ, 0, kCryoConduit2x2,
+             m.rubble);
+    for (int wz = 0; wz < 4; ++wz)
+        put_bits(g, sm, 36, s1WallY + 1, kCryoTier2WalkZ, wz,
+                 0x0000000000000303ull, m.pipe_metal);
+
+    for (int y = kCryoS2Vault.y0 - 1; y <= kCryoS2Vault.y1 + 1; ++y) {
+        for (int x = kCryoS2Vault.x0 - 1; x <= kCryoS2Vault.x1 + 1; ++x) {
+            if (cryo_in_rect(x, y, kCryoS2Vault)) continue;
+            const bool acidWall =
+                (x == kCryoS2Vault.x0 - 1) && (y >= 62) && (y <= 64);
+            for (int z = 3; z <= 7; ++z) {
+                if (acidWall && (z == 3 || z == 4)) {
+                    for (int wz = 0; wz < kSubDim; ++wz)
+                        put_bits(g, sm, x, y, z, wz, kCryoWallX34, m.rust);
+                } else {
+                    put_cell(g, sm, x, y, z, z == 7 ? m.tin : m.asphalt);
+                }
+            }
+        }
+    }
+
+    for (const CryoRect& c : kCryoS3Cabinets) {
+        for (int y = c.y0; y <= c.y1; ++y) {
+            for (int x = c.x0; x <= c.x1; ++x) {
+                const bool border =
+                    (x == c.x0 || x == c.x1 || y == c.y0 || y == c.y1);
+                const bool corner =
+                    ((x == c.x0 || x == c.x1) && (y == c.y0 || y == c.y1));
+                if (border) {
+                    for (int z = 3; z <= 5; ++z)
+                        put_cell(g, sm, x, y, z, corner ? m.tin : m.glass);
+                }
+                put_cell(g, sm, x, y, 6, m.tin);
+            }
         }
     }
 }
 
-}  // namespace
+void cryo_paint_stains(World& world, std::uint32_t salt) {
+    const StainRGB grime = stain_of(cryo_mats().dirty_concrete, 52);
+    std::vector<std::uint32_t> dirty;
+    dirty.reserve(32);
+    static constexpr int kPts[4][2] = {
+        {48, 38}, {48, 58}, {38, 48}, {58, 48},
+    };
+    for (int i = 0; i < 4; ++i) {
+        const vec3 origin{
+            (static_cast<float>(kPts[i][0]) + 0.5f) * kCellSize,
+            (static_cast<float>(kPts[i][1]) + 0.5f) * kCellSize,
+            3.2f * kCellSize,
+        };
+        (void)stain_splat(world, origin, vec3{0.0f, 0.0f, -0.7f}, 3.4f, 10,
+                          grime,
+                          hash_u32(salt ^ static_cast<std::uint32_t>(i * 37)),
+                          dirty);
+    }
+}
+
+void cryo_clear_decl(std::int16_t (&decl)[kVerbCount]) {
+    for (std::size_t i = 0; i < kVerbCount; ++i) decl[i] = 0;
+}
+
+}
 
 void cryo_vault_declare_rules(World& world, int, const FloorSpec&,
                               std::uint32_t) {
+    world.subfields().get_or_create<CellType>(kSubMaterialName);
     world.gravity().regime = kCryo_vaultGravity;
     world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
 }
@@ -432,55 +782,62 @@ void cryo_vault_declare_rules(World& world, int, const FloorSpec&,
 void cryo_vault_apply_rules(World& world, int number, const FloorSpec&,
                             std::uint32_t seed) {
     const CryoMats& m = cryo_mats();
-    (void)number;
-    (void)seed;
-
-    for (int y = 0; y < kSubDimG; ++y) {
-        for (int x = 0; x < kSubDimG; ++x) {
-            if (!cryo_in_channel(x, y) || cryo_in_hatch(x, y)) continue;
-            const CellType fill =
-                (((x * 7 + y * 13) % 11) == 0) ? m.acid : m.water;
-            for (int sx = 0; sx < kSubDim; ++sx)
-                for (int sy = 0; sy < kSubDim; ++sy)
-                    for (int sz = 0; sz < 4; ++sz)
-                        put_atom(world, x, y, 1, sx, sy, sz, fill);
-        }
-    }
 
     for (int i = 0; i < 4; ++i) {
-        const int tx = (i & 1) ? 71 : 53;
-        const int ty = (i < 2) ? 53 : 71;
-        const CellType fill = (i < 2) ? m.toxic_gas : m.acid;
-        for (int y = ty + 1; y <= ty + 2; ++y)
-            for (int x = tx + 1; x <= tx + 2; ++x)
-                for (int z = 4; z <= 6; ++z)
-                    for (int sx = 0; sx < kSubDim; ++sx)
-                        for (int sy = 0; sy < kSubDim; ++sy)
-                            for (int sz = 0; sz < kSubDim; ++sz)
+        const CryoRect& t = kCryoTanks[i];
+        const bool isGas = (i == 0 || i == 3);
+        const CellType fill = isGas ? m.toxic_gas : m.acid;
+        const int zLo = isGas ? 4 : 3;
+        const int zHi = isGas ? 5 : 4;
+        for (int y = t.y0 + 1; y <= t.y1 - 1; ++y) {
+            for (int x = t.x0 + 1; x <= t.x1 - 1; ++x) {
+                for (int z = zLo; z <= zHi; ++z) {
+                    for (int sz = 0; sz < 6; ++sz)
+                        for (int sy = 1; sy < 7; ++sy)
+                            for (int sx = 1; sx < 7; ++sx)
                                 put_atom(world, x, y, z, sx, sy, sz, fill);
-    }
-
-    for (const CryoHall& w : kCryoS3Boxes) {
-        for (int y = w.y0 + 1; y <= w.y1 - 1; ++y)
-            for (int x = w.x0 + 1; x <= w.x1 - 1; ++x)
-                for (int z = 4; z <= 5; ++z)
-                    for (int sx = 2; sx < 6; ++sx)
-                        for (int sy = 2; sy < 6; ++sy)
-                            for (int sz = 0; sz < kSubDim; ++sz)
-                                put_atom(world, x, y, z, sx, sy, sz,
-                                         m.toxic_gas);
-    }
-
-    for (int x = kCryoS2Cell.x0 - 7; x < kCryoS2Cell.x0 - 1; ++x) {
-        for (int y = kCryoS2DoorY0; y <= kCryoS2DoorY1; ++y) {
-            for (int sy = 2; sy < 6; ++sy)
-                put_atom(world, x, y, 3, 3, sy, 0, m.acid);
+                }
+            }
         }
     }
+
+    for (int y = 36; y <= 60; ++y) {
+        for (int x = 36; x <= 60; ++x) {
+            if (!cryo_in_drain_gutter(x, y)) continue;
+            const CellType fill =
+                (((x * 7 + y * 13) % 9) == 0) ? m.acid : m.water;
+            for (int sy = 1; sy < 7; ++sy)
+                for (int sx = 1; sx < 7; ++sx)
+                    put_atom(world, x, y, 3, sx, sy, 0, fill);
+        }
+    }
+
+    for (int x = 96; x <= 99; ++x) {
+        for (int y = 62; y <= 64; ++y) {
+            for (int sy = 2; sy < 6; ++sy)
+                for (int sx = 1; sx < 7; ++sx)
+                    put_atom(world, x, y, 3, sx, sy, 0, m.acid);
+        }
+    }
+
+    for (const CryoRect& c : kCryoS3Cabinets) {
+        const int cx = (c.x0 + c.x1) / 2;
+        const int cy = (c.y0 + c.y1) / 2;
+        for (int z = 4; z <= 5; ++z)
+            for (int sz = 0; sz < 6; ++sz)
+                for (int sy = 2; sy < 6; ++sy)
+                    for (int sx = 2; sx < 6; ++sx)
+                        put_atom(world, cx, cy, z, sx, sy, sz, m.toxic_gas);
+    }
+
+    const std::uint32_t salt =
+        hash_u32(seed ^ (static_cast<std::uint32_t>(number) * 0x9E3779B9u) ^
+                 0xC4107A15u);
+    cryo_paint_stains(world, salt);
 }
 
-void generate_cryo_vault_floor(World& world, int number, const FloorSpec&,
-                               std::uint32_t seed) {
+void generate_cryo_vault_floor(World& world, int, const FloorSpec&,
+                               std::uint32_t) {
     MacroGrid& g = world.grid();
     SubField<CellType>& sm =
         world.subfields().get_or_create<CellType>(kSubMaterialName);
@@ -488,151 +845,173 @@ void generate_cryo_vault_floor(World& world, int number, const FloorSpec&,
     if (SubField<StainRGB>* st =
             world.subfields().find<StainRGB>(kStainFieldName))
         st->clear();
-    for (int z = 0; z < kSubDimG; ++z)
-        for (int y = 0; y < kSubDimG; ++y)
-            for (int x = 0; x < kSubDimG; ++x) g.clear_cell(x, y, z);
+    for (int z = 0; z < kCryoDim; ++z)
+        for (int y = 0; y < kCryoDim; ++y)
+            for (int x = 0; x < kCryoDim; ++x) g.clear_cell(x, y, z);
 
-    sm.reserve_pages(180000);
-    cryo_stamp_base(g, sm, number, seed);
-    cryo_stamp_structure(g, sm);
-    cryo_stamp_s2(g, sm);
-    cryo_stamp_ramps(g, sm);
-    cryo_stamp_hatch_steps(g, sm);
-    cryo_stamp_rails(g, sm);
+    sm.reserve_pages(200000);
+    cryo_stamp_shell_and_floors(g, sm);
+    cryo_stamp_vestibule_architecture(g, sm);
+    cryo_stamp_drain_underpass(g, sm);
+    cryo_stamp_tanks(g, sm);
+    cryo_stamp_bulkheads_and_halls(g, sm);
+    cryo_stamp_decks_and_bridges(g, sm);
+    cryo_stamp_all_ramps(g, sm);
+    cryo_stamp_secrets(g, sm);
 }
 
-std::uint32_t cryo_vault_doorways(int number, std::uint32_t seed,
+std::uint32_t cryo_vault_doorways(int, std::uint32_t,
                                   std::vector<Doorway>& out) {
-    (void)number;
-    (void)seed;
     out.clear();
+    const SubMask leafX = cryo_wall_section(0);
+    const SubMask leafY = cryo_wall_section(1);
     auto add = [&](int cx, int cy, std::uint8_t axis) {
-        Doorway d;
-        d.cx = static_cast<std::uint8_t>(wrap_macro(cx));
-        d.cy = static_cast<std::uint8_t>(wrap_macro(cy));
-        d.cz = 3u;
-        d.h = 2u;
-        d.axis = axis;
-        SubMask leaf;
-        for (int wz = 0; wz < kSubDim; ++wz)
-            leaf.words[wz] = (axis == 0u) ? kCryoLeafA : kCryoLeafB;
-        d.leaf = leaf;
-        out.push_back(d);
+        out.push_back(Doorway{cryo_w8(cx), cryo_w8(cy), 3u, 2u, axis,
+                              axis == 0u ? leafX : leafY});
     };
 
-    for (int hall = 0; hall < 3; ++hall) {
-        const CryoHall& h = kCryoHalls[hall];
-        const int mid = (h.x0 + h.x1) / 2;
-        add(mid, h.y1 + 1, 1u);
-    }
-    add(63, kCryoHallCy0 - 1, 1u);
-    add(63, kCryoHallCy1 + 1, 1u);
-    add(kCryoHallCx0 - 1, 62, 0u);
-    add(kCryoHallCx1 + 1, 62, 0u);
-    add(81, 63, 0u);
-    add(81, 83, 0u);
-    add(61, 81, 1u);
-    add(60, 43, 1u);
-    add(kCryoS2Cell.x0 - 1, 112, 0u);
+    add(48, 29, 1u);
+    add(48, 23, 1u);
+    add(48, 67, 1u);
+    add(48, 73, 1u);
+    add(29, 48, 0u);
+    add(23, 48, 0u);
+    add(67, 48, 0u);
+    add(73, 48, 0u);
 
-    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
-        std::uint8_t hx8 = 0u, hy8 = 0u;
-        fast_hub_cell(hub, hx8, hy8);
-        add(static_cast<int>(hx8) - kFastShaftR - 1, static_cast<int>(hy8), 0u);
-    }
+    add(103, 48, 0u);
+    add(112, 39, 1u);
+    add(48, 103, 1u);
+    add(39, 112, 0u);
+
+    add(110, 105, 0u);
+    add(114, 105, 0u);
+    add(110, 119, 0u);
+    add(114, 119, 0u);
+
     return static_cast<std::uint32_t>(out.size());
 }
 
 std::uint32_t cryo_vault_rooms(int number, std::uint32_t seed, FloorRooms& out,
                                const FloorSpec* spec) {
+    std::int16_t decl[kVerbCount] = {};
     std::uint32_t count = 0u;
     std::uint32_t idx = 0u;
 
-    auto decl = [&](int x, int y, int z, int sx, int sy, int sz,
-                    std::uint16_t tags,
-                    const std::array<std::int16_t, kVerbCount>& v) {
-        RoomBox b;
-        b.x = static_cast<std::uint8_t>(wrap_macro(x));
-        b.y = static_cast<std::uint8_t>(wrap_macro(y));
-        b.z = static_cast<std::uint8_t>(z);
-        b.sx = static_cast<std::uint8_t>(sx);
-        b.sy = static_cast<std::uint8_t>(sy);
-        b.sz = static_cast<std::uint8_t>(sz);
+    auto push = [&](int x, int y, int z, int sx, int sy, int sz,
+                    std::uint16_t tags) {
+        const RoomBox b{
+            cryo_w8(x),
+            cryo_w8(y),
+            static_cast<std::uint8_t>(z),
+            static_cast<std::uint8_t>(sx),
+            static_cast<std::uint8_t>(sy),
+            static_cast<std::uint8_t>(sz),
+        };
         const std::uint16_t owner =
             floor_room_owner(spec, seed, number, idx++, tags);
-        if (room_declare(out, &b, 1, tags, owner, v.data()) != kNoRoom) ++count;
+        if (room_declare(out, &b, 1, tags, owner, decl) != kNoRoom) ++count;
     };
 
-    std::array<std::int16_t, kVerbCount> vHall{};
-    vHall[kVerbSleep] = 10;
-    vHall[kVerbStore] = 12;
-    vHall[kVerbShelter] = 8;
+    cryo_clear_decl(decl);
+    decl[kVerbPatrol] = 16;
+    decl[kVerbWork] = 14;
+    decl[kVerbStore] = 10;
+    push(32, 32, 3, 14, 14, 5, 0u);
+    push(51, 32, 3, 14, 14, 5, 0u);
+    push(32, 51, 3, 14, 14, 5, 0u);
+    push(51, 51, 3, 14, 14, 5, 0u);
 
-    std::array<std::int16_t, kVerbCount> vControl{};
-    vControl[kVerbWork] = 30;
-    vControl[kVerbStore] = 16;
-    vControl[kVerbSocial] = 8;
+    cryo_clear_decl(decl);
+    decl[kVerbPatrol] = 10;
+    decl[kVerbStore] = 14;
+    push(47, 32, 3, 3, 33, 2, 0u);
+    push(32, 47, 3, 14, 3, 2, 0u);
+    push(51, 47, 3, 14, 3, 2, 0u);
 
-    std::array<std::int16_t, kVerbCount> vArmory{};
-    vArmory[kVerbStore] = 24;
-    vArmory[kVerbShelter] = 20;
+    cryo_clear_decl(decl);
+    decl[kVerbShelter] = 36;
+    decl[kVerbSocial] = 14;
+    decl[kVerbDrink] = 12;
+    decl[kVerbStore] = 12;
+    push(42, 24, 3, 13, 5, 5, kRoomTagHermetic);
 
-    std::array<std::int16_t, kVerbCount> vLab{};
-    vLab[kVerbStore] = 20;
-    vLab[kVerbEat] = 8;
-    vLab[kVerbDrink] = 8;
+    cryo_clear_decl(decl);
+    decl[kVerbShelter] = 36;
+    decl[kVerbToilet] = 18;
+    decl[kVerbDrink] = 14;
+    decl[kVerbStore] = 14;
+    push(42, 68, 3, 13, 5, 5, kRoomTagHermetic);
 
-    std::array<std::int16_t, kVerbCount> vSan{};
-    vSan[kVerbShelter] = 40;
-    vSan[kVerbToilet] = 12;
-    vSan[kVerbStore] = 10;
+    cryo_clear_decl(decl);
+    decl[kVerbWork] = 28;
+    decl[kVerbStore] = 20;
+    push(24, 42, 3, 5, 13, 5, 0u);
 
-    std::array<std::int16_t, kVerbCount> vLoop{};
-    vLoop[kVerbStore] = 20;
+    cryo_clear_decl(decl);
+    decl[kVerbWork] = 24;
+    decl[kVerbStore] = 22;
+    decl[kVerbEat] = 8;
+    push(68, 42, 3, 5, 13, 5, 0u);
 
-    std::array<std::int16_t, kVerbCount> vFoyer{};
-    vFoyer[kVerbSocial] = 8;
-    vFoyer[kVerbDrink] = 6;
-    vFoyer[kVerbStore] = 8;
+    cryo_clear_decl(decl);
+    decl[kVerbStore] = 24;
+    decl[kVerbShelter] = 22;
+    decl[kVerbPatrol] = 14;
+    push(104, 40, 3, 17, 17, 5, kRoomTagHermetic);
+    push(40, 104, 3, 17, 17, 5, kRoomTagHermetic);
 
-    std::array<std::int16_t, kVerbCount> vStash{};
-    vStash[kVerbStore] = 32;
+    cryo_clear_decl(decl);
+    decl[kVerbWork] = 30;
+    decl[kVerbStore] = 18;
+    push(100, 100, 3, 10, 10, 5, 0u);
 
-    std::array<std::int16_t, kVerbCount> vDeck{};
-    vDeck[kVerbPatrol] = 10;
-    vDeck[kVerbWander] = 8;
+    cryo_clear_decl(decl);
+    decl[kVerbWork] = 24;
+    decl[kVerbStore] = 22;
+    decl[kVerbDrink] = 10;
+    push(115, 100, 3, 10, 10, 5, 0u);
 
-    for (const CryoHall& h : kCryoHalls)
-        decl(h.x0, h.y0, 3, h.x1 - h.x0 + 1, h.y1 - h.y0 + 1, 5,
-             kRoomTagHermetic, vHall);
+    cryo_clear_decl(decl);
+    decl[kVerbShelter] = 32;
+    decl[kVerbSleep] = 18;
+    decl[kVerbToilet] = 18;
+    decl[kVerbDrink] = 16;
+    push(100, 115, 3, 10, 10, 5, kRoomTagHermetic);
 
-    decl(kCryoHallCx0, kCryoHallCy0, 3, kCryoHallCx1 - kCryoHallCx0 + 1,
-         kCryoHallCy1 - kCryoHallCy0 + 1, 5, 0u, vControl);
+    cryo_clear_decl(decl);
+    decl[kVerbShelter] = 28;
+    decl[kVerbStore] = 32;
+    push(115, 115, 3, 10, 10, 5, kRoomTagHermetic);
 
-    decl(82, 58, 3, 11, 11, 5, 0u, vArmory);
-    decl(82, 78, 3, 13, 11, 5, 0u, vLab);
-    decl(56, 82, 3, 11, 11, 5, 0u, vLab);
-    decl(56, 34, 3, 9, 9, 5, kRoomTagHermetic, vSan);
+    cryo_clear_decl(decl);
+    decl[kVerbStore] = 36;
+    push(101, 61, 3, 7, 5, 5, 0u);
 
-    decl(40, 63, 1, 48, 2, 1, 0u, vLoop);
-    decl(63, 40, 1, 2, 48, 1, 0u, vLoop);
+    cryo_clear_decl(decl);
+    decl[kVerbWork] = 32;
+    decl[kVerbSocial] = 14;
+    decl[kVerbStore] = 18;
+    push(45, 45, kCryoTier2WalkZ, 7, 7, 4, 0u);
 
-    decl(kCryoS1Stash.x0, kCryoS1Stash.y0, kCryoVaultWalkZ,
-         kCryoS1Stash.x1 - kCryoS1Stash.x0 + 1,
-         kCryoS1Stash.y1 - kCryoS1Stash.y0 + 1, 2, kRoomTagHermetic, vStash);
+    cryo_clear_decl(decl);
+    decl[kVerbPatrol] = 16;
+    decl[kVerbWander] = 12;
+    push(32, 30, kCryoTier2WalkZ, 33, 4, 4, 0u);
+    push(32, 63, kCryoTier2WalkZ, 33, 4, 4, 0u);
+    push(30, 34, kCryoTier2WalkZ, 4, 29, 4, 0u);
+    push(63, 34, kCryoTier2WalkZ, 4, 29, 4, 0u);
 
-    decl(kCryoS2Cell.x0, kCryoS2Cell.y0, 3, kCryoS2Cell.x1 - kCryoS2Cell.x0 + 1,
-         kCryoS2Cell.y1 - kCryoS2Cell.y0 + 1, 5, 0u, vStash);
+    cryo_clear_decl(decl);
+    decl[kVerbStore] = 40;
+    decl[kVerbShelter] = 24;
+    push(34, 24, kCryoTier2WalkZ, 7, 5, 4, kRoomTagHermetic);
 
-    decl(24, 28, kCryoVaultWalkZ, 6, 72, 2, 0u, vDeck);
-    decl(98, 28, kCryoVaultWalkZ, 6, 72, 2, 0u, vDeck);
-
-    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
-        std::uint8_t hx8 = 0u, hy8 = 0u;
-        fast_hub_cell(hub, hx8, hy8);
-        decl(static_cast<int>(hx8) - 3, static_cast<int>(hy8) - 3, 3, 7, 7, 4,
-             0u, vFoyer);
-    }
+    cryo_clear_decl(decl);
+    decl[kVerbPatrol] = 14;
+    decl[kVerbWork] = 14;
+    push(33, 32, kCryoTier3WalkZ, 31, 3, 3, 0u);
+    push(33, 62, kCryoTier3WalkZ, 31, 3, 3, 0u);
 
     return count;
 }

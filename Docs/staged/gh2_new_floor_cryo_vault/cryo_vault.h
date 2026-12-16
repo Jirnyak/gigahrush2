@@ -21,49 +21,65 @@ inline constexpr GravityRegime kCryo_vaultGravity = GravityRegime::NegZ;
 inline constexpr int kCryo_vaultGroundCoord = 3;
 
 inline constexpr FloorSpec kCryo_vaultRules{
-    FloorKind::Cryo_vault, "CryoVault", 30, {1, 2, 1, 4, 2}, 0.45f, 25, 55
+    FloorKind::Cryo_vault, "CryoVault", 36, {1, 3, 1, 4, 2}, 0.45f, 24, 58
 };
 
-inline constexpr std::uint32_t kCryo_vaultGenVersion = 1;
+inline constexpr std::uint32_t kCryo_vaultGenVersion = 2;
 
-inline constexpr int kCryoVaultWalkZ = 9;
-inline constexpr int kCryoVaultWalkTopZ = 10;
-inline constexpr int kCryoVaultCapZ = 12;
+inline constexpr int kCryoAtriumCx = 48;
+inline constexpr int kCryoAtriumCy = 48;
+inline constexpr int kCryoPlantCx = 112;
+inline constexpr int kCryoPlantCy = 112;
+inline constexpr int kCryoTier1WalkZ = 3;
+inline constexpr int kCryoTier2WalkZ = 9;
+inline constexpr int kCryoTier3WalkZ = 15;
+inline constexpr int kCryoCapLoZ = 19;
+inline constexpr int kCryoCapHiZ = 21;
 
-struct CryoHall {
+struct CryoRect {
     int x0;
     int y0;
     int x1;
     int y1;
 };
 
-inline constexpr int kCryoHallHalf = 6;
+inline constexpr CryoRect kCryoAtrium{30, 30, 66, 66};
+inline constexpr CryoRect kCryoBshuDeck{45, 45, 51, 51};
 
-inline constexpr CryoHall kCryoHalls[3] = {
-    {14, 14, 26, 26},
-    {101, 14, 113, 26},
-    {14, 101, 26, 113},
+inline constexpr CryoRect kCryoTanks[4] = {
+    {39, 39, 42, 42},
+    {54, 39, 57, 42},
+    {39, 54, 42, 57},
+    {54, 54, 57, 57},
 };
 
-inline constexpr int kCryoHallCx0 = 52;
-inline constexpr int kCryoHallCx1 = 75;
-inline constexpr int kCryoHallCy0 = 52;
-inline constexpr int kCryoHallCy1 = 75;
+inline constexpr CryoRect kCryoWings[4] = {
+    {42, 24, 54, 28},
+    {42, 68, 54, 72},
+    {24, 42, 28, 54},
+    {68, 42, 72, 54},
+};
 
-inline constexpr CryoHall kCryoS1Stash{60, 20, 66, 26};
-inline constexpr CryoHall kCryoS2Cell{108, 108, 118, 118};
+inline constexpr CryoRect kCryoDeepHalls[2] = {
+    {104, 40, 120, 56},
+    {40, 104, 56, 120},
+};
 
-struct Doorway;
-std::uint32_t cryo_vault_doorways(int number, std::uint32_t seed,
-                                  std::vector<Doorway>& out);
+inline constexpr CryoRect kCryoPlantRooms[4] = {
+    {100, 100, 109, 109},
+    {115, 100, 124, 109},
+    {100, 115, 109, 124},
+    {115, 115, 124, 124},
+};
 
-struct FloorRooms;
-std::uint32_t cryo_vault_rooms(int number, std::uint32_t seed, FloorRooms& out,
-                               const FloorSpec* spec = nullptr);
+inline constexpr CryoRect kCryoS1Stash{34, 24, 40, 28};
+inline constexpr CryoRect kCryoS2Vault{101, 61, 107, 65};
 
-int cryo_vault_blocked_hall(int number, std::uint32_t seed);
-
-CryoHall cryo_vault_s3_box(int number, std::uint32_t seed, int index);
+inline constexpr CryoRect kCryoS3Cabinets[3] = {
+    {31, 111, 33, 113},
+    {111, 31, 113, 33},
+    {63, 111, 65, 113},
+};
 
 void cryo_vault_declare_rules(World& world, int number, const FloorSpec& spec,
                               std::uint32_t seed);
@@ -73,6 +89,14 @@ void cryo_vault_apply_rules(World& world, int number, const FloorSpec& spec,
 
 void generate_cryo_vault_floor(World& world, int number, const FloorSpec& spec,
                                std::uint32_t seed);
+
+struct Doorway;
+std::uint32_t cryo_vault_doorways(int number, std::uint32_t seed,
+                                  std::vector<Doorway>& out);
+
+struct FloorRooms;
+std::uint32_t cryo_vault_rooms(int number, std::uint32_t seed, FloorRooms& out,
+                               const FloorSpec* spec = nullptr);
 
 std::uint32_t cryo_vault_place(const FloorPlaceCtx& ctx);
 
