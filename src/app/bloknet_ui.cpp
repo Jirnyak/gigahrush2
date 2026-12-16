@@ -24,6 +24,9 @@ namespace giga {
 namespace {
 
 constexpr std::size_t kMaxTsvBytes = 4u * 1024u * 1024u;
+constexpr int kThreadFloorLo = -2;
+constexpr int kThreadFloorHi = 15;
+constexpr int kThreadFloorNone = kThreadFloorHi + 1;
 constexpr const char* kLoreRelDir = "assets/lore";
 constexpr const char* kBoardTsvFile = "bloknet_board.tsv";
 constexpr const char* kFeedTsvFile = "bloknet_feed.tsv";
@@ -369,6 +372,14 @@ FloorMatch thread_floor_match(const BloknetPost& op, int floor) {
     if (text_mentions_floor(op.title, floor)) return FloorMatch::ByMention;
     return text_mentions_floor(op.body, floor) ? FloorMatch::ByMention
                                                : FloorMatch::None;
+}
+
+int thread_floor_key(const BloknetPost& p) {
+    int f = 0;
+    if (!parse_floor_tag(p.floorTag, f) || f < kThreadFloorLo ||
+        f > kThreadFloorHi)
+        return kThreadFloorNone;
+    return f;
 }
 
 bool read_file_utf8(const std::string& utf8Path, std::string& out) {
@@ -1268,6 +1279,11 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
         s_ops.push_back(p);
     }
 
+    std::stable_sort(s_ops.begin(), s_ops.end(),
+                     [](const BloknetPost* a, const BloknetPost* b) {
+                         return thread_floor_key(*a) < thread_floor_key(*b);
+                     });
+
     auto count_replies = [&](std::uint32_t opId) -> std::size_t {
         std::size_t c = 0;
         for (const BloknetPost* p : s_allPosts) {
@@ -1379,8 +1395,19 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
             const float textW = std::max(80.0f, availW - kCardPadX * 2.0f);
             const float lineH = ImGui::GetTextLineHeight();
             ImDrawList* dl = ImGui::GetWindowDrawList();
+            int lastFloorKey = kThreadFloorNone + 1;
 
             for (const BloknetPost* op : s_ops) {
+                const int fkey = thread_floor_key(*op);
+                if (fkey != lastFloorKey) {
+                    lastFloorKey = fkey;
+                    if (fkey == kThreadFloorNone)
+                        ImGui::TextColored(crt::kPhosphorDim,
+                                           "БЕЗ ПРИВЯЗКИ К ЭТАЖУ");
+                    else
+                        ImGui::TextColored(crt::kAmber, "ЭТАЖ #%d", fkey);
+                    ImGui::Separator();
+                }
                 ImGui::PushID(static_cast<int>(op->id));
                 const bool isSel = (selectedOp != nullptr && op->id == selectedOp->id);
                 const std::size_t nRep = count_replies(op->id);
@@ -1400,6 +1427,20 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                 if (s_navScrollPending && op->id == state.selectedThreadId) {
                     ImGui::SetScrollHereY(0.5f);
                     s_navScrollPending = false;
+                }
+                if (ImGui::IsItemHovered()) {
+                    ImGui::BeginTooltip();
+                    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 32.0f);
+                    if (!op->floorTag.empty())
+                        ImGui::TextColored(crt::kPhosphorDim, "[%s]",
+                                           op->floorTag.c_str());
+                    ImGui::TextUnformatted(title);
+                    if (!op->body.empty()) {
+                        ImGui::Separator();
+                        ImGui::TextWrapped("%s", op->body.c_str());
+                    }
+                    ImGui::PopTextWrapPos();
+                    ImGui::EndTooltip();
                 }
                 const ImVec2 afterCard = ImGui::GetCursorPos();
 

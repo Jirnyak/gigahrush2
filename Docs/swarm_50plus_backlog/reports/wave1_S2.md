@@ -36,3 +36,17 @@
 ## GCC 14 кандидаты из памяти Q7 — подтверждены
 
 Пункт «неподтверждённый GCC 14-кандидат» подтверждён и закрыт: `samosbor.cpp:328` (см. выше). Полный Linux-сборочный гейт main больше не падает.
+
+## Добор S2b — GH2-0806, группировка записок Блокнета (todo_eZ1yVYf1)
+
+Блокер S2 («GH2-0806 невыполнимо без правки `app_ui_dispatch.cpp`») снят иначе, чем предполагалось: группировка живёт в `bloknet_ui.cpp`, где рисуется сам список тредов; `app_ui_dispatch.cpp` не потребовался — он только собирает `BloknetLiveSnap` и зовёт `draw_bloknet_panel`, скоуп файла не тронут.
+
+1. **Группировка тредов по этажу (`bloknet_ui.cpp`).** Список тредов левой панели Блокнета стабильно сортируется по номеру этажа из `floorTag` (парсится существующим `parse_floor_tag`, диапазон `#-2..#15`); треды без привязки к этажу уходят в хвост под заголовком «БЕЗ ПРИВЯЗКИ К ЭТАЖУ». При смене группы выводится заголовок «ЭТАЖ #N» с сепаратором. `stable_sort` сохраняет прежний порядок тредов внутри группы; клавиатурная навигация и счётчик ответов работают по тому же списку.
+2. **Полный текст наведения.** Наведение мыши на карточку треда показывает tooltip: `floorTag`, тема и полное тело поста через `TextWrapped` — UTF-8 целиком, без обрезания по буферу. Прокрутка длинных текстов сохранена: карточки остаются в скролле панели (`AlwaysVerticalScrollbar`), лента чтения не менялась.
+
+Верификация (Linux GCC 14.2):
+
+- `g++ -fsyntax-only -std=c++23 -Wall -Wextra -Isrc -I<imgui> -I<SDL3>/include src/app/bloknet_ui.cpp` — **EXIT 0, 0 warnings**; в 41 добавленной строке 0 `//`-комментариев.
+- `cmake -P tools/check_source_rules.cmake` — **EXIT 0 (PASS)**.
+- `cmake -DGIGA_ROOT=. -P tools/check_core_lock.cmake` — **`GIGA_CORE_LOCK=PASS`** files=1463 rules=25 core=407 open=877 shell=132 gen=47 locked=17 ratchets=9.
+- `cmake -P tools/check_ladder.cmake` — **`GIGA_LADDER=PASS`** files=491 modules=220 wall=0 up=0 cycle=6 faction=0 hcycle=0 scycle=0 board=off writers=237/240.
