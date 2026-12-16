@@ -13,8 +13,8 @@ using ProgramId = std::uint8_t;
 inline constexpr ProgramId kNoProgram = 0xFF;
 inline constexpr std::uint8_t kProgramNoSaid = 0xFF;
 inline constexpr std::uint8_t kProgramStartMove = 0;
-inline constexpr std::size_t kProgramCount = 6;
-inline constexpr std::size_t kProgramModuleCount = 3;
+inline constexpr std::size_t kProgramCount = 8;
+inline constexpr std::size_t kProgramModuleCount = 4;
 inline constexpr std::uint8_t kProgramSeats = 2;
 
 inline constexpr std::array<const char*, kProgramCount> kProgramIds = {{
@@ -24,6 +24,8 @@ inline constexpr std::array<const char*, kProgramCount> kProgramIds = {{
     "tape_decrypt_evm",
     "relay_logic",
     "relay_logic_shitok",
+    "signal_tuner",
+    "signal_tuner_dv",
 }};
 
 inline constexpr std::array<std::uint8_t, kProgramCount> kProgramModule = {{
@@ -33,6 +35,8 @@ inline constexpr std::array<std::uint8_t, kProgramCount> kProgramModule = {{
     1,  // tape_decrypt_evm
     2,  // relay_logic
     2,  // relay_logic_shitok
+    3,  // signal_tuner
+    3,  // signal_tuner_dv
 }};
 
 inline constexpr std::array<std::uint8_t, kProgramCount> kProgramSeatCount = {{
@@ -42,6 +46,8 @@ inline constexpr std::array<std::uint8_t, kProgramCount> kProgramSeatCount = {{
     2,  // tape_decrypt_evm
     2,  // relay_logic
     2,  // relay_logic_shitok
+    2,  // signal_tuner
+    2,  // signal_tuner_dv
 }};
 
 inline constexpr std::array<std::uint8_t, kProgramCount> kProgramRow = {{
@@ -51,22 +57,26 @@ inline constexpr std::array<std::uint8_t, kProgramCount> kProgramRow = {{
     1,  // tape_decrypt_evm
     0,  // relay_logic
     1,  // relay_logic_shitok
+    0,  // signal_tuner
+    1,  // signal_tuner_dv
 }};
 
 inline constexpr std::array<const char*, kProgramModuleCount> kProgramModuleIds = {{
     "dice",
     "tape_decrypt",
     "relay_logic",
+    "signal_tuner",
 }};
 
 inline constexpr std::array<std::uint8_t, kProgramModuleCount> kProgramLeave = {{
     3,  // dice
     5,  // tape_decrypt
     17,  // relay_logic
+    11,  // signal_tuner
 }};
 
 inline constexpr std::array<std::uint16_t, kProgramModuleCount + 1> kProgramSlotAt = {{
-    0, 6, 13, 20,
+    0, 6, 13, 20, 31,
 }};
 
 inline constexpr const char* kProgramSlotNames[] = {
@@ -90,6 +100,17 @@ inline constexpr const char* kProgramSlotNames[] = {
     "relay_closed",
     "relay_payout",
     "relay_side",
+    "tuner_wager",
+    "tuner_freq0",
+    "tuner_freq1",
+    "tuner_freq2",
+    "tuner_target0",
+    "tuner_target1",
+    "tuner_target2",
+    "tuner_snr",
+    "tuner_moves",
+    "tuner_payout",
+    "tuner_range",
 };
 
 struct ProgramDiceRow {
@@ -133,6 +154,18 @@ inline constexpr std::array<ProgramRelayLogicRow, 2> kProgramRelayLogicRows = {{
     ProgramRelayLogicRow{4, 9, 5, 8, 0, 8},
 }};
 
+struct ProgramSignalTunerRow {
+    std::int32_t range;
+    std::int32_t moves;
+    std::int32_t lock_pct;
+    std::int32_t stake_div;
+};
+
+inline constexpr std::array<ProgramSignalTunerRow, 2> kProgramSignalTunerRows = {{
+    ProgramSignalTunerRow{16, 10, 95, 10},
+    ProgramSignalTunerRow{32, 14, 97, 8},
+}};
+
 inline const char* program_move_name(ProgramId p, std::uint8_t move) {
     if (p >= kProgramCount) return "";
     switch (kProgramModule[p]) {
@@ -147,6 +180,10 @@ inline const char* program_move_name(ProgramId p, std::uint8_t move) {
         case 2: {
             constexpr const char* kNames[] = {"start", "toggle0", "toggle1", "toggle2", "toggle3", "toggle4", "toggle5", "toggle6", "toggle7", "toggle8", "toggle9", "toggle10", "toggle11", "toggle12", "toggle13", "toggle14", "toggle15", "leave"};
             return move < 18 ? kNames[move] : "";
+        }
+        case 3: {
+            constexpr const char* kNames[] = {"start", "up0", "down0", "up1", "down1", "up2", "down2", "coarse0", "coarse1", "coarse2", "commit", "leave"};
+            return move < 12 ? kNames[move] : "";
         }
         default: break;
     }
@@ -265,6 +302,54 @@ inline const char* program_said_name(ProgramId p, std::uint8_t move, std::uint8_
             return said < 2 ? kNames[said] : "";
         }
         case 529: {
+            constexpr const char* kNames[] = {"lost"};
+            return said < 1 ? kNames[said] : "";
+        }
+        case 768: {
+            constexpr const char* kNames[] = {"ready", "partner_broke", "self_broke"};
+            return said < 3 ? kNames[said] : "";
+        }
+        case 769: {
+            constexpr const char* kNames[] = {"tuned", "over"};
+            return said < 2 ? kNames[said] : "";
+        }
+        case 770: {
+            constexpr const char* kNames[] = {"tuned", "over"};
+            return said < 2 ? kNames[said] : "";
+        }
+        case 771: {
+            constexpr const char* kNames[] = {"tuned", "over"};
+            return said < 2 ? kNames[said] : "";
+        }
+        case 772: {
+            constexpr const char* kNames[] = {"tuned", "over"};
+            return said < 2 ? kNames[said] : "";
+        }
+        case 773: {
+            constexpr const char* kNames[] = {"tuned", "over"};
+            return said < 2 ? kNames[said] : "";
+        }
+        case 774: {
+            constexpr const char* kNames[] = {"tuned", "over"};
+            return said < 2 ? kNames[said] : "";
+        }
+        case 775: {
+            constexpr const char* kNames[] = {"tuned", "over"};
+            return said < 2 ? kNames[said] : "";
+        }
+        case 776: {
+            constexpr const char* kNames[] = {"tuned", "over"};
+            return said < 2 ? kNames[said] : "";
+        }
+        case 777: {
+            constexpr const char* kNames[] = {"tuned", "over"};
+            return said < 2 ? kNames[said] : "";
+        }
+        case 778: {
+            constexpr const char* kNames[] = {"win", "lose"};
+            return said < 2 ? kNames[said] : "";
+        }
+        case 779: {
             constexpr const char* kNames[] = {"lost"};
             return said < 1 ? kNames[said] : "";
         }

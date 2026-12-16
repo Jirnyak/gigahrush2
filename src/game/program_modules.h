@@ -11,6 +11,7 @@
 #include "game/programs/dice.h"
 #include "game/programs/tape_decrypt.h"
 #include "game/programs/relay_logic.h"
+#include "game/programs/signal_tuner.h"
 
 namespace giga::game {
 
@@ -24,6 +25,7 @@ inline constexpr std::array<ProgramModule, kProgramModuleCount> kProgramModules 
     ProgramModule{&dice_start, &dice_move, &dice_slot},
     ProgramModule{&tape_decrypt_start, &tape_decrypt_move, &tape_decrypt_slot},
     ProgramModule{&relay_logic_start, &relay_logic_move, &relay_logic_slot},
+    ProgramModule{&signal_tuner_start, &signal_tuner_move, &signal_tuner_slot},
 }};
 
 } // namespace giga::game
