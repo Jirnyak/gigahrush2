@@ -604,15 +604,20 @@ void stamp_diagonal_rotunda_bridges_and_struts(MacroGrid& g,
     }
 }
 
-void stamp_lift_caissons(MacroGrid& g, SubField<CellType>& sm) {
-    const int hw = kLiftHalf;
-    const int inW = hw - 1;
-    const CellType hubAccent[4] = {
+const CellType* hub_accents() {
+    static const CellType a[4] = {
         mats().ceramic_tile,
         mats().lino,
         mats().door_steel,
         mats().brick,
     };
+    return a;
+}
+
+void stamp_lift_caissons(MacroGrid& g, SubField<CellType>& sm) {
+    const int hw = kLiftHalf;
+    const int inW = hw - 1;
+    const CellType* hubAccent = hub_accents();
     for (int ay : kLiftAxis) {
         for (int ax : kLiftAxis) {
             const int hubIdx = (ay >= 64 ? 2 : 0) + (ax >= 64 ? 1 : 0);
@@ -858,6 +863,133 @@ void stamp_stairs_to_upper(MacroGrid& g, SubField<CellType>& sm) {
     }
 }
 
+bool co_on_main_axis(int c) {
+    return c == kMainAxis[0] || c == kMainAxis[1];
+}
+void stamp_vat_drip_tray(MacroGrid& g, SubField<CellType>& sm, int cx, int cy) {
+    for (int dy = -2; dy <= 2; ++dy)
+        for (int dx = -2; dx <= 2; ++dx)
+            put_bits(g, sm, cx + dx, cy + dy, 11, 7, kAllBits, mats().rust);
+}
+
+void stamp_vat_service_spur(MacroGrid& g, SubField<CellType>& sm, int cx,
+                            int cy) {
+    const bool alongY = co_on_main_axis(cx);
+    int line = 0;
+    int best = 1 << 30;
+    for (int ay : kMainAxis) {
+        for (int cand : {ay - 4, ay + 4}) {
+            const int d = std::abs(cand - cy);
+            if (d < best) {
+                best = d;
+                line = cand;
+            }
+        }
+    }
+    if (alongY) {
+        const int dir = line > cy ? 1 : -1;
+        for (int y = cy + dir * 3; y != line - dir; y += dir) {
+            for (int dx = 0; dx < 2; ++dx) {
+                stamp_catwalk(g, sm, cx + dx, y, 13, (y & 3) == 0);
+                if (dx == 0) stamp_rail(g, sm, cx, y, 13, kEdgeX0);
+                else stamp_rail(g, sm, cx + 1, y, 13, kEdgeX7);
+            }
+        }
+    } else {
+        int lineX = 0;
+        int bestX = 1 << 30;
+        for (int ax : kMainAxis) {
+            for (int cand : {ax - 4, ax + 4}) {
+                const int d = std::abs(cand - cx);
+                if (d < bestX) {
+                    bestX = d;
+                    lineX = cand;
+                }
+            }
+        }
+        const int dir = lineX > cx ? 1 : -1;
+        for (int x = cx + dir * 3; x != lineX - dir; x += dir) {
+            for (int dy = 0; dy < 2; ++dy) {
+                stamp_catwalk(g, sm, x, cy + dy, 13, (x & 3) == 0);
+                if (dy == 0) stamp_rail(g, sm, x, cy, 13, kEdgeY7);
+                else stamp_rail(g, sm, x, cy + 1, 13, kEdgeY0);
+            }
+        }
+    }
+}
+
+void stamp_rotunda_lift_marking(MacroGrid& g, SubField<CellType>& sm) {
+    const int ix = kMainAxis[0];
+    const int iy = kMainAxis[0];
+    const CellType* hubAccent = hub_accents();
+    for (int qy : {-1, 1}) {
+        for (int qx : {-1, 1}) {
+            const int ax = qx < 0 ? kLiftAxis[0] : kLiftAxis[1];
+            const int ay = qy < 0 ? kLiftAxis[0] : kLiftAxis[1];
+            const int hubIdx = (ay >= 64 ? 2 : 0) + (ax >= 64 ? 1 : 0);
+            const CellType accent = hubAccent[hubIdx & 3];
+            const int px = ix + qx * 7;
+            const int py = iy + qy * 5;
+            for (int z = 3; z <= 10; ++z)
+                for (int wz = 0; wz < kSubDim; ++wz)
+                    put_bits(g, sm, px, py, z, wz, kConduit2x2, accent);
+            put_cell(g, sm, px, py, 2, accent);
+        }
+    }
+}
+
+void stamp_rotunda_arches_gutters_streaks(MacroGrid& g, SubField<CellType>& sm) {
+    const int ix = kMainAxis[0];
+    const int iy = kMainAxis[0];
+    for (int arm = 0; arm < 4; ++arm) {
+        const int sxDir = arm == 0 ? 1 : (arm == 1 ? -1 : 0);
+        const int syDir = arm == 2 ? 1 : (arm == 3 ? -1 : 0);
+        for (int d = -4; d <= 4; ++d) {
+            const int cx = ix + (sxDir != 0 ? sxDir * 8 : d);
+            const int cy = iy + (syDir != 0 ? syDir * 8 : d);
+            for (int u2 = 0; u2 < kSubDim; ++u2) {
+                const int u = u2 < 4 ? u2 : (7 - u2);
+                for (int band = 3; band <= 4; ++band) {
+                    const int su = sxDir != 0 ? u2 : band;
+                    const int sv = sxDir != 0 ? band : u2;
+                    put_sub(g, sm, cx, cy, 4, su, sv, u * u,
+                            mats().dirty_concrete);
+                    if (u < 3)
+                        put_sub(g, sm, cx, cy, 4, su, sv, u * u + 1,
+                                mats().dirty_concrete);
+                }
+            }
+        }
+    }
+    for (int c = 0; c < kDim; ++c) {
+        for (int ay : kMainAxis) {
+            for (int side : {-4, 4}) {
+                const int b = ay + side;
+                const int face = side < 0 ? b + 1 : b - 1;
+                if (in_collector_void(c, b, 1) ||
+                    !in_canal_channel(c, face) ||
+                    is_bridge_over_canal(c, face))
+                    continue;
+                if ((spatial_hash(c, b, 0, 0xC011u) & 3u) < 2u) {
+                    const int su = static_cast<int>(
+                        spatial_hash(c, b, 1, 0xC012u) & 7u);
+                    for (int k = 0; k < 3; ++k)
+                        put_sub(g, sm, c, b, 1, su, side < 0 ? 7 : 0, 13 + k,
+                                mats().rust);
+                }
+                if ((spatial_hash(c, b, 2, 0xC013u) & 3u) < 2u) {
+                    for (int su = 0; su < kSubDim; ++su) {
+                        put_sub(g, sm, c, b, 2, su, side < 0 ? 7 : 0, 7,
+                                mats().tread);
+                        put_sub(g, sm, c, b, 2, su, side < 0 ? 4 : 3, 7,
+                                mats().tread);
+                    }
+                }
+            }
+        }
+    }
+}
+
 void stamp_suspended_vats(MacroGrid& g, SubField<CellType>& sm,
                           const CollectorPlan& plan) {
     for (int vi = 0; vi < 8; ++vi) {
@@ -904,6 +1036,8 @@ void stamp_suspended_vats(MacroGrid& g, SubField<CellType>& sm,
                 }
             }
         }
+        stamp_vat_drip_tray(g, sm, v.cx, v.cy);
+        stamp_vat_service_spur(g, sm, v.cx, v.cy);
     }
 }
 
@@ -1067,6 +1201,8 @@ void generate_collector_floor(World& world, int number, const FloorSpec&,
     stamp_stairs_to_upper(g, sm);
     stamp_suspended_vats(g, sm, plan);
     stamp_s2_shortcuts(g, sm, plan);
+    stamp_rotunda_lift_marking(g, sm);
+    stamp_rotunda_arches_gutters_streaks(g, sm);
 }
 
 std::uint32_t collector_doorways(int, std::uint32_t,
