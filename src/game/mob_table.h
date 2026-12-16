@@ -34,6 +34,7 @@ enum class ProjType : std::uint8_t { Bullet = 0, Web, Grenade, Count };
 
 inline constexpr std::size_t kMobActsMax = 3;
 inline constexpr ActionId kNoMobAct = static_cast<ActionId>(kActionCount);
+inline constexpr std::uint8_t kMobNoSilhouette = 0xFFu;
 
 enum class FloorBit : std::uint8_t {
     ZMinus50 = 1u << 0,
@@ -65,6 +66,7 @@ struct MobDef {
     std::uint8_t packMin;          // 30  1..8
     std::uint8_t packMax;          // 31  1..16
     std::uint8_t packSpread;       // 32  клетки сетки (2 м), 0..10
+    std::uint8_t silhouette;       // 33  индекс data/silhouettes.csv (kMobNoSilhouette = примитив)
     std::uint16_t killXp;          // 34
     // Граммы, как у пропов и предметов: u32 вмещает от патрона до кабины лифта
     std::uint32_t massG;           // 36

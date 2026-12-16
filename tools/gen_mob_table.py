@@ -111,6 +111,16 @@ def loot_profile(r, i, profile_index):
     return profile_index[tok]
 
 
+def mob_silhouette(r, i, sil_index):
+    tok = (r.get("silhouette") or "").strip()
+    if not tok:
+        return "kMobNoSilhouette"
+    if tok not in sil_index:
+        die("row %d (%s): silhouette %r is not a row in data/silhouettes.csv"
+            % (i, r["id"], tok))
+    return "%du" % sil_index[tok]
+
+
 def cpp_string(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
@@ -127,6 +137,9 @@ def main():
     prof_csv = os.path.join(os.path.dirname(CSV_PATH), "loot_profiles.csv")
     with open(prof_csv, encoding="utf-8", newline="") as fh:
         profile_index = {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
+    sil_csv = os.path.join(os.path.dirname(CSV_PATH), "silhouettes.csv")
+    with open(sil_csv, encoding="utf-8", newline="") as fh:
+        sil_index = {r["silhouette"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
     action_index = action_rows.load()
     if "actions" not in rows[0]:
         die("data/mobs.csv has no 'actions' column — the mob would know no action")
@@ -160,7 +173,7 @@ def main():
              u8(MobKind::{kind}), u8(MobTier::{tier}),
              u8(ProjType::{proj}),
              {samo}, static_cast<std::uint8_t>({floors}),
-             u8(MobPackMode::{pack}), {pmin}, {pmax}, {pspread},
+             u8(MobPackMode::{pack}), {pmin}, {pmax}, {pspread}, {sil},
              {xp}, {massx10}, {loot},
              {{{acts}}} }},"""
             .format(
@@ -185,6 +198,7 @@ def main():
                 pmin=fixed(r["pack_min"], 1, "pack_min", i, 0, 8),
                 pmax=fixed(r["pack_max"], 1, "pack_max", i, 0, 16),
                 pspread=fixed(r["pack_spread"], 1, "pack_spread", i, 0, 10),
+                sil=mob_silhouette(r, i, sil_index),
                 # (nav_*_sub/nav_fly columns cut 2026-08-27 — write-only since
                 # birth; clearance from body size is the one traversal law now.)
                 # Universal mass, kg x10 (blank = 80 kg placeholder).
