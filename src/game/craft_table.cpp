@@ -4,7 +4,7 @@
 //
 // 484 recipes, one per item id, carrying 5838 authored composition units in total.
 //
-// 157 knowledge sources teaching 1088 recipes between them.
+// 167 knowledge sources teaching 1185 recipes between them.
 //
 // This file carries Cyrillic string literals (the source flavour text), which is
 // what makes /utf-8 load-bearing on MSVC rather than merely defensive — the same
@@ -1518,7 +1518,7 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     CraftSource{ {ItemId{87u}, ItemId{63u}, ItemId{7u}, ItemId{8u}, ItemId{9u}, ItemId{23u}, ItemId{172u}, ItemId{143u}, kInvalidItem},
                  ItemId{429u}, 8, 1 },
     // [5] item_homemade_ammo_instruction  kind Item  teaches 5
-    CraftSource{ {ItemId{186u}, ItemId{12u}, ItemId{188u}, ItemId{9u}, ItemId{8u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+    CraftSource{ {ItemId{186u}, ItemId{11u}, ItemId{188u}, ItemId{9u}, ItemId{8u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  ItemId{187u}, 5, 0 },
     // [6] item_track_diagram_scrap  kind Item  teaches 4
     CraftSource{ {ItemId{316u}, ItemId{317u}, ItemId{110u}, ItemId{446u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
@@ -1535,9 +1535,9 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     // [10] item_hermodoor_journal  kind Item  teaches 4
     CraftSource{ {ItemId{183u}, ItemId{36u}, ItemId{48u}, ItemId{110u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  ItemId{184u}, 4, 0 },
-    // [11] item_pressure_logbook  kind Item  teaches 3
-    CraftSource{ {ItemId{227u}, ItemId{159u}, ItemId{196u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{282u}, 3, 0 },
+    // [11] item_pressure_logbook  kind Item  teaches 6
+    CraftSource{ {ItemId{227u}, ItemId{159u}, ItemId{136u}, ItemId{137u}, ItemId{196u}, ItemId{145u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{282u}, 6, 0 },
     // [12] item_siren_instruction  kind Item  teaches 4
     CraftSource{ {ItemId{408u}, ItemId{195u}, ItemId{393u}, ItemId{67u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  ItemId{364u}, 4, 0 },
@@ -1547,11 +1547,11 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     // [14] item_chernobog_liquidator_memo  kind Item  teaches 7
     CraftSource{ {ItemId{33u}, ItemId{35u}, ItemId{23u}, ItemId{10u}, ItemId{9u}, ItemId{8u}, ItemId{366u}, kInvalidItem, kInvalidItem},
                  ItemId{82u}, 7, 0 },
-    // [15] item_lift_scheme  kind Item  teaches 3
-    CraftSource{ {ItemId{21u}, ItemId{17u}, ItemId{32u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{212u}, 3, 0 },
+    // [15] item_lift_scheme  kind Item  teaches 6
+    CraftSource{ {ItemId{21u}, ItemId{17u}, ItemId{32u}, ItemId{448u}, ItemId{63u}, ItemId{453u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{212u}, 6, 0 },
     // [16] item_book  kind Item  teaches 7
-    CraftSource{ {ItemId{182u}, ItemId{339u}, ItemId{353u}, ItemId{133u}, ItemId{91u}, ItemId{446u}, ItemId{449u}, kInvalidItem, kInvalidItem},
+    CraftSource{ {ItemId{182u}, ItemId{121u}, ItemId{353u}, ItemId{133u}, ItemId{91u}, ItemId{446u}, ItemId{449u}, kInvalidItem, kInvalidItem},
                  ItemId{57u}, 7, 0 },
     // [17] item_pump_passport  kind Item  teaches 5
     CraftSource{ {ItemId{307u}, ItemId{426u}, ItemId{139u}, ItemId{341u}, ItemId{123u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
@@ -1638,7 +1638,7 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     CraftSource{ {ItemId{45u}, ItemId{4u}, ItemId{244u}, ItemId{76u}, ItemId{213u}, ItemId{231u}, ItemId{343u}, ItemId{188u}, ItemId{62u}},
                  ItemId{351u}, 9, 0 },
     // [45] item_ammo_coupon_9mm  kind Item  teaches 8
-    CraftSource{ {ItemId{12u}, ItemId{186u}, ItemId{188u}, ItemId{226u}, ItemId{200u}, ItemId{436u}, ItemId{280u}, ItemId{386u}, kInvalidItem},
+    CraftSource{ {ItemId{11u}, ItemId{186u}, ItemId{188u}, ItemId{226u}, ItemId{200u}, ItemId{436u}, ItemId{280u}, ItemId{386u}, kInvalidItem},
                  ItemId{14u}, 8, 1 },
     // [46] item_ammo_coupon_shells  kind Item  teaches 9
     CraftSource{ {ItemId{45u}, ItemId{23u}, ItemId{9u}, ItemId{8u}, ItemId{7u}, ItemId{309u}, ItemId{100u}, ItemId{87u}, ItemId{325u}},
@@ -1647,7 +1647,7 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     CraftSource{ {ItemId{10u}, ItemId{333u}, ItemId{222u}, ItemId{402u}, ItemId{306u}, ItemId{4u}, ItemId{240u}, ItemId{253u}, ItemId{130u}},
                  ItemId{22u}, 9, 1 },
     // [48] item_ammo_issue_order  kind Item  teaches 9
-    CraftSource{ {ItemId{12u}, ItemId{11u}, ItemId{20u}, ItemId{23u}, ItemId{10u}, ItemId{21u}, ItemId{13u}, ItemId{444u}, ItemId{445u}},
+    CraftSource{ {ItemId{9u}, ItemId{11u}, ItemId{20u}, ItemId{23u}, ItemId{10u}, ItemId{21u}, ItemId{13u}, ItemId{444u}, ItemId{445u}},
                  ItemId{19u}, 9, 1 },
     // [49] item_terminal_order_receipt  kind Item  teaches 9
     CraftSource{ {ItemId{275u}, ItemId{160u}, ItemId{44u}, ItemId{37u}, ItemId{174u}, ItemId{16u}, ItemId{89u}, ItemId{350u}, ItemId{204u}},
@@ -1713,7 +1713,7 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     CraftSource{ {ItemId{90u}, ItemId{257u}, ItemId{310u}, ItemId{24u}, ItemId{25u}, ItemId{28u}, ItemId{349u}, ItemId{465u}, ItemId{367u}},
                  ItemId{311u}, 9, 0 },
     // [70] item_child_map  kind Item  teaches 9
-    CraftSource{ {ItemId{88u}, ItemId{281u}, ItemId{400u}, ItemId{163u}, ItemId{77u}, ItemId{213u}, ItemId{343u}, ItemId{231u}, ItemId{2u}},
+    CraftSource{ {ItemId{88u}, ItemId{281u}, ItemId{400u}, ItemId{163u}, ItemId{252u}, ItemId{213u}, ItemId{343u}, ItemId{231u}, ItemId{2u}},
                  ItemId{86u}, 9, 0 },
     // [71] item_govnyak_sample  kind Item  teaches 8
     CraftSource{ {ItemId{167u}, ItemId{165u}, ItemId{164u}, ItemId{61u}, ItemId{238u}, ItemId{404u}, ItemId{2u}, ItemId{382u}, kInvalidItem},
@@ -1749,7 +1749,7 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     CraftSource{ {ItemId{36u}, ItemId{183u}, ItemId{353u}, ItemId{446u}, ItemId{452u}, ItemId{458u}, ItemId{459u}, kInvalidItem, kInvalidItem},
                  ItemId{227u}, 7, 0 },
     // [82] item_asbestos_cord  kind Item  teaches 6
-    CraftSource{ {ItemId{183u}, ItemId{182u}, ItemId{339u}, ItemId{133u}, ItemId{120u}, ItemId{48u}, kInvalidItem, kInvalidItem, kInvalidItem},
+    CraftSource{ {ItemId{183u}, ItemId{182u}, ItemId{260u}, ItemId{133u}, ItemId{120u}, ItemId{48u}, kInvalidItem, kInvalidItem, kInvalidItem},
                  ItemId{36u}, 6, 0 },
     // [83] item_pump_impeller  kind Item  teaches 7
     CraftSource{ {ItemId{426u}, ItemId{341u}, ItemId{460u}, ItemId{452u}, ItemId{434u}, ItemId{232u}, ItemId{392u}, kInvalidItem, kInvalidItem},
@@ -1776,7 +1776,7 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     CraftSource{ {ItemId{34u}, ItemId{196u}, ItemId{159u}, ItemId{215u}, ItemId{219u}, ItemId{217u}, ItemId{417u}, kInvalidItem, kInvalidItem},
                  ItemId{221u}, 7, 0 },
     // [91] item_shelter_seat_card  kind Item  teaches 7
-    CraftSource{ {ItemId{359u}, ItemId{339u}, ItemId{183u}, ItemId{182u}, ItemId{136u}, ItemId{453u}, ItemId{465u}, kInvalidItem, kInvalidItem},
+    CraftSource{ {ItemId{359u}, ItemId{159u}, ItemId{183u}, ItemId{182u}, ItemId{136u}, ItemId{453u}, ItemId{465u}, kInvalidItem, kInvalidItem},
                  ItemId{357u}, 7, 0 },
     // [92] item_shelter_tally  kind Item  teaches 8
     CraftSource{ {ItemId{126u}, ItemId{461u}, ItemId{462u}, ItemId{463u}, ItemId{139u}, ItemId{464u}, ItemId{408u}, ItemId{357u}, kInvalidItem},
@@ -1791,7 +1791,7 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     CraftSource{ {ItemId{301u}, ItemId{299u}, ItemId{291u}, ItemId{296u}, ItemId{31u}, ItemId{197u}, ItemId{185u}, ItemId{421u}, kInvalidItem},
                  ItemId{83u}, 8, 1 },
     // [96] item_chernobog_external_cell_index  kind Item  teaches 7
-    CraftSource{ {ItemId{84u}, ItemId{80u}, ItemId{334u}, ItemId{94u}, ItemId{77u}, ItemId{388u}, ItemId{480u}, kInvalidItem, kInvalidItem},
+    CraftSource{ {ItemId{84u}, ItemId{80u}, ItemId{334u}, ItemId{94u}, ItemId{197u}, ItemId{388u}, ItemId{480u}, kInvalidItem, kInvalidItem},
                  ItemId{81u}, 7, 0 },
     // [97] item_nii_contraband_manifest  kind Item  teaches 6
     CraftSource{ {ItemId{248u}, ItemId{249u}, ItemId{50u}, ItemId{442u}, ItemId{158u}, ItemId{418u}, kInvalidItem, kInvalidItem, kInvalidItem},
@@ -1809,19 +1809,19 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     CraftSource{ {ItemId{451u}, ItemId{210u}, ItemId{460u}, ItemId{276u}, ItemId{74u}, ItemId{207u}, ItemId{135u}, kInvalidItem, kInvalidItem},
                  ItemId{181u}, 7, 0 },
     // [102] item_magazine_part  kind Item  teaches 8
-    CraftSource{ {ItemId{42u}, ItemId{175u}, ItemId{392u}, ItemId{161u}, ItemId{75u}, ItemId{12u}, ItemId{23u}, ItemId{10u}, kInvalidItem},
+    CraftSource{ {ItemId{42u}, ItemId{175u}, ItemId{392u}, ItemId{161u}, ItemId{75u}, ItemId{11u}, ItemId{23u}, ItemId{10u}, kInvalidItem},
                  ItemId{224u}, 8, 0 },
     // [103] item_ozk_patch  kind Item  teaches 7
     CraftSource{ {ItemId{340u}, ItemId{341u}, ItemId{121u}, ItemId{283u}, ItemId{454u}, ItemId{33u}, ItemId{35u}, kInvalidItem, kInvalidItem},
                  ItemId{260u}, 7, 0 },
     // [104] item_water_reservoir_quota  kind Item  teaches 6
-    CraftSource{ {ItemId{426u}, ItemId{139u}, ItemId{56u}, ItemId{424u}, ItemId{59u}, ItemId{428u}, kInvalidItem, kInvalidItem, kInvalidItem},
+    CraftSource{ {ItemId{426u}, ItemId{139u}, ItemId{56u}, ItemId{468u}, ItemId{59u}, ItemId{428u}, kInvalidItem, kInvalidItem, kInvalidItem},
                  ItemId{427u}, 6, 0 },
     // [105] item_labor_shift_card  kind Item  teaches 7
     CraftSource{ {ItemId{180u}, ItemId{123u}, ItemId{449u}, ItemId{178u}, ItemId{38u}, ItemId{110u}, ItemId{366u}, kInvalidItem, kInvalidItem},
                  ItemId{209u}, 7, 0 },
     // [106] item_resident_identity_stub  kind Item  teaches 7
-    CraftSource{ {ItemId{332u}, ItemId{58u}, ItemId{202u}, ItemId{193u}, ItemId{252u}, ItemId{387u}, ItemId{433u}, kInvalidItem, kInvalidItem},
+    CraftSource{ {ItemId{332u}, ItemId{58u}, ItemId{202u}, ItemId{193u}, ItemId{252u}, ItemId{387u}, ItemId{408u}, kInvalidItem, kInvalidItem},
                  ItemId{331u}, 7, 0 },
     // [107] zhek_office_folder  kind Item  teaches 8
     CraftSource{ {ItemId{437u}, ItemId{152u}, ItemId{236u}, ItemId{323u}, ItemId{101u}, ItemId{47u}, ItemId{57u}, ItemId{266u}, kInvalidItem},
@@ -1848,10 +1848,10 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     CraftSource{ {ItemId{446u}, ItemId{341u}, ItemId{353u}, ItemId{426u}, ItemId{460u}, ItemId{458u}, ItemId{459u}, kInvalidItem, kInvalidItem},
                  ItemId{452u}, 7, 0 },
     // [115] civil_defense_filter_card  kind Item  teaches 7
-    CraftSource{ {ItemId{196u}, ItemId{159u}, ItemId{136u}, ItemId{137u}, ItemId{145u}, ItemId{6u}, ItemId{433u}, kInvalidItem, kInvalidItem},
+    CraftSource{ {ItemId{196u}, ItemId{159u}, ItemId{136u}, ItemId{137u}, ItemId{145u}, ItemId{6u}, ItemId{24u}, kInvalidItem, kInvalidItem},
                  ItemId{261u}, 7, 1 },
     // [116] paint_camouflage_notes  kind Item  teaches 7
-    CraftSource{ {ItemId{336u}, ItemId{77u}, ItemId{192u}, ItemId{352u}, ItemId{73u}, ItemId{94u}, ItemId{388u}, kInvalidItem, kInvalidItem},
+    CraftSource{ {ItemId{336u}, ItemId{121u}, ItemId{192u}, ItemId{352u}, ItemId{73u}, ItemId{94u}, ItemId{388u}, kInvalidItem, kInvalidItem},
                  ItemId{2u}, 7, 1 },
     // [117] alkali_neutralizer_guide  kind Item  teaches 7
     CraftSource{ {ItemId{115u}, ItemId{214u}, ItemId{67u}, ItemId{28u}, ItemId{271u}, ItemId{468u}, ItemId{334u}, kInvalidItem, kInvalidItem},
@@ -1872,7 +1872,7 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     CraftSource{ {ItemId{156u}, ItemId{457u}, ItemId{450u}, ItemId{451u}, ItemId{454u}, ItemId{181u}, ItemId{276u}, ItemId{478u}, kInvalidItem},
                  ItemId{456u}, 8, 1 },
     // [123] corridor_cleanup_manual  kind Item  teaches 8
-    CraftSource{ {ItemId{115u}, ItemId{388u}, ItemId{433u}, ItemId{384u}, ItemId{219u}, ItemId{343u}, ItemId{336u}, ItemId{65u}, kInvalidItem},
+    CraftSource{ {ItemId{115u}, ItemId{388u}, ItemId{283u}, ItemId{384u}, ItemId{219u}, ItemId{343u}, ItemId{336u}, ItemId{65u}, kInvalidItem},
                  ItemId{91u}, 8, 0 },
     // [124] tongs_sample_handling  kind Item  teaches 7
     CraftSource{ {ItemId{250u}, ItemId{128u}, ItemId{347u}, ItemId{394u}, ItemId{355u}, ItemId{158u}, ItemId{391u}, kInvalidItem, kInvalidItem},
@@ -1890,7 +1890,7 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     CraftSource{ {ItemId{24u}, ItemId{28u}, ItemId{67u}, ItemId{349u}, ItemId{283u}, ItemId{136u}, ItemId{476u}, kInvalidItem, kInvalidItem},
                  ItemId{115u}, 7, 1 },
     // [129] field_patch_notes  kind Item  teaches 8
-    CraftSource{ {ItemId{182u}, ItemId{183u}, ItemId{339u}, ItemId{133u}, ItemId{340u}, ItemId{260u}, ItemId{120u}, ItemId{48u}, kInvalidItem},
+    CraftSource{ {ItemId{182u}, ItemId{183u}, ItemId{91u}, ItemId{133u}, ItemId{340u}, ItemId{260u}, ItemId{120u}, ItemId{48u}, kInvalidItem},
                  ItemId{121u}, 8, 1 },
     // [130] welding_depot_guide  kind Item  teaches 8
     CraftSource{ {ItemId{449u}, ItemId{232u}, ItemId{326u}, ItemId{75u}, ItemId{161u}, ItemId{392u}, ItemId{448u}, ItemId{366u}, kInvalidItem},
@@ -1902,25 +1902,25 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     CraftSource{ {ItemId{33u}, ItemId{35u}, ItemId{32u}, ItemId{34u}, ItemId{31u}, ItemId{276u}, ItemId{74u}, kInvalidItem, kInvalidItem},
                  ItemId{460u}, 7, 1 },
     // [133] quiet_door_craft  kind Item  teaches 8
-    CraftSource{ {ItemId{339u}, ItemId{182u}, ItemId{459u}, ItemId{252u}, ItemId{387u}, ItemId{205u}, ItemId{447u}, ItemId{472u}, kInvalidItem},
+    CraftSource{ {ItemId{121u}, ItemId{182u}, ItemId{459u}, ItemId{252u}, ItemId{387u}, ItemId{43u}, ItemId{447u}, ItemId{472u}, kInvalidItem},
                  ItemId{133u}, 8, 1 },
     // [134] terminal_board_spec  kind Item  teaches 8
     CraftSource{ {ItemId{204u}, ItemId{350u}, ItemId{16u}, ItemId{301u}, ItemId{275u}, ItemId{160u}, ItemId{145u}, ItemId{414u}, kInvalidItem},
                  ItemId{89u}, 8, 1 },
     // [135] alcohol_bottle_sterile  kind Item  teaches 7
-    CraftSource{ {ItemId{40u}, ItemId{393u}, ItemId{349u}, ItemId{195u}, ItemId{108u}, ItemId{467u}, ItemId{404u}, kInvalidItem, kInvalidItem},
+    CraftSource{ {ItemId{408u}, ItemId{393u}, ItemId{349u}, ItemId{195u}, ItemId{108u}, ItemId{467u}, ItemId{404u}, kInvalidItem, kInvalidItem},
                  ItemId{5u}, 7, 1 },
     // [136] acid_etching_notes  kind Item  teaches 8
     CraftSource{ {ItemId{115u}, ItemId{6u}, ItemId{384u}, ItemId{55u}, ItemId{112u}, ItemId{7u}, ItemId{67u}, ItemId{475u}, kInvalidItem},
                  ItemId{1u}, 8, 1 },
     // [137] soap_sanitary_sheet  kind Item  teaches 6
-    CraftSource{ {ItemId{433u}, ItemId{91u}, ItemId{94u}, ItemId{108u}, ItemId{211u}, ItemId{115u}, kInvalidItem, kInvalidItem, kInvalidItem},
+    CraftSource{ {ItemId{28u}, ItemId{91u}, ItemId{94u}, ItemId{108u}, ItemId{211u}, ItemId{115u}, kInvalidItem, kInvalidItem, kInvalidItem},
                  ItemId{388u}, 6, 1 },
     // [138] hermetic_gasket_guide  kind Item  teaches 7
-    CraftSource{ {ItemId{182u}, ItemId{339u}, ItemId{340u}, ItemId{36u}, ItemId{353u}, ItemId{120u}, ItemId{48u}, kInvalidItem, kInvalidItem},
+    CraftSource{ {ItemId{182u}, ItemId{260u}, ItemId{340u}, ItemId{36u}, ItemId{353u}, ItemId{120u}, ItemId{48u}, kInvalidItem, kInvalidItem},
                  ItemId{183u}, 7, 1 },
     // [139] filter_canister_repack  kind Item  teaches 7
-    CraftSource{ {ItemId{196u}, ItemId{159u}, ItemId{137u}, ItemId{468u}, ItemId{108u}, ItemId{433u}, ItemId{145u}, kInvalidItem, kInvalidItem},
+    CraftSource{ {ItemId{196u}, ItemId{159u}, ItemId{137u}, ItemId{468u}, ItemId{108u}, ItemId{24u}, ItemId{145u}, kInvalidItem, kInvalidItem},
                  ItemId{136u}, 7, 1 },
     // [140] rubber_tube_plumbing  kind Item  teaches 7
     CraftSource{ {ItemId{307u}, ItemId{426u}, ItemId{139u}, ItemId{56u}, ItemId{446u}, ItemId{452u}, ItemId{353u}, kInvalidItem, kInvalidItem},
@@ -1935,44 +1935,74 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     CraftSource{ {ItemId{446u}, ItemId{452u}, ItemId{459u}, ItemId{353u}, ItemId{36u}, ItemId{419u}, ItemId{227u}, ItemId{473u}, kInvalidItem},
                  ItemId{458u}, 8, 1 },
     // [144] graphited_gun_grease  kind Item  teaches 8
-    CraftSource{ {ItemId{120u}, ItemId{183u}, ItemId{339u}, ItemId{226u}, ItemId{412u}, ItemId{243u}, ItemId{4u}, ItemId{409u}, kInvalidItem},
+    CraftSource{ {ItemId{120u}, ItemId{183u}, ItemId{91u}, ItemId{226u}, ItemId{412u}, ItemId{243u}, ItemId{4u}, ItemId{409u}, kInvalidItem},
                  ItemId{459u}, 8, 1 },
     // [145] field_aseptic_notes  kind Item  teaches 4
     CraftSource{ {ItemId{393u}, ItemId{195u}, ItemId{5u}, ItemId{404u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  ItemId{254u}, 4, 0 },
-    // [146] water_filter_leaflet  kind Item  teaches 3
-    CraftSource{ {ItemId{139u}, ItemId{56u}, ItemId{468u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{137u}, 3, 1 },
-    // [147] sanpost_hygiene_card  kind Item  teaches 3
-    CraftSource{ {ItemId{211u}, ItemId{401u}, ItemId{162u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{90u}, 3, 0 },
-    // [148] battle_chem_notes  kind Item  teaches 3
-    CraftSource{ {ItemId{7u}, ItemId{8u}, ItemId{67u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{276u}, 3, 1 },
-    // [149] bullet_casting_order  kind Item  teaches 3
-    CraftSource{ {ItemId{9u}, ItemId{10u}, ItemId{186u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{415u}, 3, 0 },
-    // [150] incendiary_reload_note  kind Item  teaches 2
-    CraftSource{ {ItemId{8u}, ItemId{7u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{259u}, 2, 0 },
+    // [146] water_filter_leaflet  kind Item  teaches 6
+    CraftSource{ {ItemId{139u}, ItemId{56u}, ItemId{468u}, ItemId{426u}, ItemId{271u}, ItemId{24u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{137u}, 6, 1 },
+    // [147] sanpost_hygiene_card  kind Item  teaches 7
+    CraftSource{ {ItemId{211u}, ItemId{401u}, ItemId{162u}, ItemId{466u}, ItemId{393u}, ItemId{408u}, ItemId{467u}, kInvalidItem, kInvalidItem},
+                 ItemId{90u}, 7, 0 },
+    // [148] battle_chem_notes  kind Item  teaches 7
+    CraftSource{ {ItemId{7u}, ItemId{8u}, ItemId{67u}, ItemId{115u}, ItemId{6u}, ItemId{1u}, ItemId{260u}, kInvalidItem, kInvalidItem},
+                 ItemId{276u}, 7, 1 },
+    // [149] bullet_casting_order  kind Item  teaches 7
+    CraftSource{ {ItemId{9u}, ItemId{10u}, ItemId{186u}, ItemId{23u}, ItemId{11u}, ItemId{20u}, ItemId{362u}, kInvalidItem, kInvalidItem},
+                 ItemId{415u}, 7, 0 },
+    // [150] incendiary_reload_note  kind Item  teaches 6
+    CraftSource{ {ItemId{8u}, ItemId{7u}, ItemId{17u}, ItemId{245u}, ItemId{387u}, ItemId{143u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{259u}, 6, 0 },
     // [151] depot_forge_notes  kind Item  teaches 5
     CraftSource{ {ItemId{110u}, ItemId{366u}, ItemId{446u}, ItemId{326u}, ItemId{447u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  ItemId{232u}, 5, 1 },
     // [152] door_repair_scrapbook  kind Item  teaches 4
     CraftSource{ {ItemId{120u}, ItemId{48u}, ItemId{340u}, ItemId{353u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  ItemId{73u}, 4, 1 },
-    // [153] istotit_psalter_scrap  kind Item  teaches 3
-    CraftSource{ {ItemId{197u}, ItemId{185u}, ItemId{301u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{225u}, 3, 0 },
-    // [154] nerves_brew_recipe  kind Item  teaches 3
-    CraftSource{ {ItemId{68u}, ItemId{26u}, ItemId{367u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{88u}, 3, 0 },
-    // [155] grenade_warrant_reuse  kind Item  teaches 3
-    CraftSource{ {ItemId{172u}, ItemId{97u}, ItemId{63u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{264u}, 3, 0 },
-    // [156] trap_wire_notes  kind Item  teaches 2
-    CraftSource{ {ItemId{252u}, ItemId{387u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{75u}, 2, 1 },
+    // [153] istotit_psalter_scrap  kind Item  teaches 6
+    CraftSource{ {ItemId{197u}, ItemId{185u}, ItemId{301u}, ItemId{31u}, ItemId{299u}, ItemId{291u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{225u}, 6, 0 },
+    // [154] nerves_brew_recipe  kind Item  teaches 6
+    CraftSource{ {ItemId{68u}, ItemId{26u}, ItemId{367u}, ItemId{363u}, ItemId{466u}, ItemId{239u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{88u}, 6, 0 },
+    // [155] grenade_warrant_reuse  kind Item  teaches 6
+    CraftSource{ {ItemId{172u}, ItemId{97u}, ItemId{63u}, ItemId{143u}, ItemId{444u}, ItemId{85u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{264u}, 6, 0 },
+    // [156] trap_wire_notes  kind Item  teaches 5
+    CraftSource{ {ItemId{252u}, ItemId{387u}, ItemId{340u}, ItemId{121u}, ItemId{63u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{75u}, 5, 0 },
+    // [157] note_khrushi_craft  kind Item  teaches 6
+    CraftSource{ {ItemId{121u}, ItemId{353u}, ItemId{142u}, ItemId{252u}, ItemId{91u}, ItemId{408u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{472u}, 6, 0 },
+    // [158] note_padic_craft  kind Item  teaches 6
+    CraftSource{ {ItemId{133u}, ItemId{120u}, ItemId{197u}, ItemId{68u}, ItemId{447u}, ItemId{186u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{480u}, 6, 0 },
+    // [159] note_blame_craft  kind Item  teaches 6
+    CraftSource{ {ItemId{145u}, ItemId{414u}, ItemId{314u}, ItemId{483u}, ItemId{16u}, ItemId{301u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{481u}, 6, 0 },
+    // [160] note_boiler_craft  kind Item  teaches 6
+    CraftSource{ {ItemId{36u}, ItemId{183u}, ItemId{67u}, ItemId{227u}, ItemId{446u}, ItemId{366u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{473u}, 6, 0 },
+    // [161] note_collector_craft  kind Item  teaches 6
+    CraftSource{ {ItemId{6u}, ItemId{115u}, ItemId{260u}, ItemId{283u}, ItemId{426u}, ItemId{484u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{475u}, 6, 0 },
+    // [162] note_archive_craft  kind Item  teaches 6
+    CraftSource{ {ItemId{89u}, ItemId{350u}, ItemId{204u}, ItemId{450u}, ItemId{451u}, ItemId{301u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{474u}, 6, 0 },
+    // [163] note_depot_craft  kind Item  teaches 6
+    CraftSource{ {ItemId{448u}, ItemId{123u}, ItemId{110u}, ItemId{23u}, ItemId{9u}, ItemId{63u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{479u}, 6, 0 },
+    // [164] note_hydro_craft  kind Item  teaches 6
+    CraftSource{ {ItemId{24u}, ItemId{28u}, ItemId{137u}, ItemId{159u}, ItemId{139u}, ItemId{349u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{476u}, 6, 0 },
+    // [165] note_infirmary_craft  kind Item  teaches 6
+    CraftSource{ {ItemId{465u}, ItemId{239u}, ItemId{393u}, ItemId{466u}, ItemId{25u}, ItemId{482u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{477u}, 6, 0 },
+    // [166] note_substation_craft  kind Item  teaches 6
+    CraftSource{ {ItemId{454u}, ItemId{457u}, ItemId{456u}, ItemId{455u}, ItemId{361u}, ItemId{453u}, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{478u}, 6, 0 },
 }};
 
 const std::array<const char*, kCraftSourceCount> kCraftSourceIds = {{
@@ -2133,26 +2163,36 @@ const std::array<const char*, kCraftSourceCount> kCraftSourceIds = {{
     "nerves_brew_recipe",
     "grenade_warrant_reuse",
     "trap_wire_notes",
+    "note_khrushi_craft",
+    "note_padic_craft",
+    "note_blame_craft",
+    "note_boiler_craft",
+    "note_collector_craft",
+    "note_archive_craft",
+    "note_depot_craft",
+    "note_hydro_craft",
+    "note_infirmary_craft",
+    "note_substation_craft",
 }};
 
 const std::array<const char*, kCraftSourceCount> kCraftSourceText = {{
     "Базовые приёмы выживания: паёк, вода, бинт, мокрая повязка, нож, мел, патрон 9мм и дверной клин.",
     "Папка Т1 (верстак): изолента, пробка, ремкомплект, фонарь, чистка, фильтр ИП-4, спирт и гермолента.",
-    "Папка Т2 (химстол и приборы): платы, детекторы тумана/нелюдей, фильтр воды, противоожоговый гель, ингалятор и перевязка.",
-    "Папка Т3 (глубокий контур): ПСИ-стабилизатор, энергоячейки, гравипушка, ИП-4, дары Шва. Верстак, токарка, химстол; гравипушка — терминал.",
+    "Папка Т2 (верстак, токарка и химстол): платы, детекторы тумана/нелюдей, фильтр воды, противоожоговый гель, ингалятор и перевязка.",
+    "Папка Т3 (глубокий контур): ПСИ-стабилизатор, энергоячейки, гравипушка, ИП-4, дары Шва. Верстак, токарка, химстол; энергоячейки, гравипушка и Глазница — терминал.",
     "Оружейная схема Т2 (токарка и химстол): Чиж-3, заряд пролома, все спецпатроны 12к (хим/зажиг/пуля/дробь) и гранаты.",
-    "Инструкция по кустарным патронам: самокрут 9мм, самопал, пуля и зажигательный 12к. Пуля — на токарке, зажигательный — на химстоле.",
-    "Обрывок депо: сигнальная лампа, рельсовые костыли, лом и трубный ключ. Лом и ключ — с токарки, лампа — с терминала.",
+    "Инструкция по кустарным патронам: самокрут 9мм, 7.62 ТТ, самопал, пуля и зажигательный 12к. Патроны — на токарке, зажигательный — на химстоле.",
+    "Обрывок депо: сигнальная лампа, рельсовые костыли, лом и трубный ключ. Костыли, лом и ключ — с токарки, лампа — с терминала.",
     "Осколок криозоны: холодная проба, фазовый след, химзащита, стабилизатор и сердечный зажим Шва.",
     "Корпус техника КИП: пищалка, глушилка, плата, Крона, тестер и паяльник. Всё на верстаке.",
     "Схема реле: сигнальная лампа, медная обмотка, пускатель ПМЕ-211, тестер и предохранители. Верстак, лампа — с терминала.",
     "Журнал гермодверей: прокладки, асбест, укрепитель проёма и лом обходчика. Верстак и токарка.",
-    "Вахтенный журнал давления: манометр, сухой фильтр и сборка маски ИП-4.",
+    "Вахтенный журнал давления: манометр, фильтры и слои ИП-4, сборка маски и газоанализатор тумана.",
     "Памятка при сирене: жгут, йод, стерильный бинт и противоожоговый гель. Всё — на химстоле.",
     "Вскрытый срез капсулы: ингалятор от спор, антибиотик, мазь и саннабор.",
     "Директива группы Ч: бронежилеты, дробь, пули 12к, 7.62 и кувалда пролома. Верстак, токарка и химстол.",
-    "Синька лифтовых шахт: гвозди, канистра топлива и щитки тяжёлой брони. Верстак и токарка.",
-    "Справочник мастера ЖЭК: герметизация стыков, дверные клинья и инструмент слесаря.",
+    "Синька лифтовых шахт: гвозди, канистра топлива, тяжёлая броня, болторез, заряд пролома и фонарь ФОС.",
+    "Справочник мастера ЖЭК: герметизация стыков, изолента, уход за стволом и инструмент слесаря.",
     "Паспорт насоса 2К-20/30: крыльчатка, регулятор фильтра, чистая вода и электроды.",
     "Индекс фонда ГУСЛ: инвентарь зачистки, прожекторы и пенобетонные установки.",
     "Штамп санобработки: щёлочь, известь, щипцы, скребок и фартук химзащиты.",
@@ -2181,10 +2221,10 @@ const std::array<const char*, kCraftSourceCount> kCraftSourceText = {{
     "Обрывок ГУСЛ: тяжёлые огнемёты, пулемёты, ПТРС и штурмовые комплексы зачистки.",
     "Оружейная бирка: армейские стволы, пулемёты, гвоздомёт и инвентарь пирамиды.",
     "Сбитая оружейная бирка: перебитая дробь, пилы, самопалы и кастеты подполья.",
-    "Талон на 9мм: штатные пистолеты, ППШ и снаряжение девятки.",
+    "Талон на пистолетный патрон: штатные пистолеты, ППШ, 7.62 ТТ и самокрут девятки.",
     "Талон на дробь: все калибры 12-го, спецзаряды и гладкоствольные ружья.",
     "Талон на 7.62: нарезные винтовки, полимерные болты и тяжёлые карабины.",
-    "Ордер ОВБ на боеприпасы: полная линейка патронов, лент и выстрелов.",
+    "Ордер ОВБ на боеприпасы: полная линейка штатных и спецпатронов, лент и выстрелов.",
     "Квитанция НЕТ-терминала: плазма, гаусс, БАУ-69 и терминальная электроника.",
     "Пустотный архивный ордер: мета-установки нижних ярусов и пустотные сгустки. Всё собирается на терминале.",
     "ПСИ-пыль: базовые и защитные ПСИ-сгустки из полевого набора НИИ.",
@@ -2206,7 +2246,7 @@ const std::array<const char*, kCraftSourceCount> kCraftSourceText = {{
     "Штамп выдачи топлива: бензин, напалм, зажигалка, бензопила и огнемёты.",
     "Бирка водолазного маршрута: гарпун, крыльчатка, вода коллектора и фонарь ФОС.",
     "Карантинная медкарта: справки санкордона, антибиотики, ингаляторы и аптечка АИ-2.",
-    "Карта детей: мел, зажигалка, сахар, красняк, стекло и подсобный хлам коридоров.",
+    "Карта детей: шумовые банки, зажигалка, сахар, красняк, стекло и подсобный хлам коридоров.",
     "Проба говняка НИИ: расфасовка говняка, брага, спирт и рыночная контрабанда.",
     "Копия личного дела: архивные дела, корешки паспортов, перехват почты и весы.",
     "Опечатанная пневмокапсула: тубусы связи, перехват почты, доносы и карты путей.",
@@ -2218,7 +2258,7 @@ const std::array<const char*, kCraftSourceCount> kCraftSourceText = {{
     "Пропавшее личное дело: восстановление справок, корешков, чернил и сургучных печатей.",
     "Протокол сверки архива: фотоаппарат, перлюстрация, жалобы и учётные папки.",
     "Манометр котельной №7: асбестовые уплотнения, трубные ключи, пакля и смазка фланцев.",
-    "Асбестовая подмотка теплоузла: герметизация паровых шлюзов, клинья и дверные комплекты.",
+    "Асбестовая подмотка теплоузла: герметизация паровых шлюзов, заплаты ОЗК и дверные комплекты.",
     "Крыльчатка дренажного насоса №3: ремонт регуляторов воды, трубок и узлов коллектора.",
     "Катушка пускателя ПМЕ-211: перемотка щитовых, пробки-автоматы, пайка и диэлектрики.",
     "Наряд на подъёмник: обходные схемы шахт, реле пускателей и аккумуляторный свет ФОС.",
@@ -2227,12 +2267,12 @@ const std::array<const char*, kCraftSourceCount> kCraftSourceText = {{
     "Ордер ОВБ на обыск: спецсредства досмотра, бронежилет, рация и гарнитура смены.",
     "Ордер на изъятие: бирки конфиската, санитарные мешки, жетоны и дезраствор.",
     "Жетон группы ГУСЛ: полный санитарно-штурмовой комплект, УФ-прожектор и ИП-4.",
-    "Талон места в убежище: укладка гермошлюза, фильтры, фонарь ФОС и аптечка АИ-2.",
+    "Талон места в убежище: укладка гермошлюза, фильтры ИП-4, фонарь ФОС и аптечка АИ-2.",
     "Ведомость укрытых: раскладка неприкосновенного запаса убежища и перевязки.",
     "Долговая бумага кассы ЖЭК: весы, квитанции расчёта, пайковые и водные квоты.",
     "Квитанция погашения долга: расписки смены, тушёнка, чай и сахарный паёк.",
     "Вымаранная записка ЧБ: защитные ПСИ-сгустки, ряса, истотитные свечи и стабилизатор.",
-    "Индекс внешней ячейки: соль против грибницы, ткань, мел разметки и протоколы ЧБ.",
+    "Индекс внешней ячейки: соль против грибницы, истотитные свечи, ткань, мыло и протоколы ЧБ.",
     "Ведомость утечки НИИ: герметизация редких проб, газовые ампулы и пылесос тумана.",
     "Окаменевший скол слизи: нейтрализация щёлочью и известью, скребок и санитарные щипцы.",
     "Замороженное ядро из криозоны №8: противоспоровые ингаляторы, мази, гель и саннабор.",
@@ -2240,9 +2280,9 @@ const std::array<const char*, kCraftSourceCount> kCraftSourceText = {{
     "Спираль нагревателя: сборка паяльников, корпусов из пластика, ламп и батарей.",
     "Детали магазина: пружины, узлы подачи и переснаряжение основных калибров.",
     "Заплата ОЗК: ремонт резиновой химзащиты, перчаток, фартуков и лёгких бронежилетов.",
-    "Квота резервуара ГО: очистка и кипячение воды коллектора, тара и регуляторы.",
+    "Квота резервуара ГО: очистка и кипячение воды коллектора, сорбент угля, тара и регуляторы.",
     "Карта трудовой смены: электроды, сварочный молоток, лом, топор и кувалда цеха.",
-    "Корешок удостоверения жильца: дубликаты ключей, зеркальце, дымовые шашки и повязки.",
+    "Корешок удостоверения жильца: дубликаты ключей, зеркальце, дымовые шашки и жгут.",
     "Паспортный корешок: печати ЖЭК, министерские клише, штемпельные подушки и казённые бланки.",
     "Бирка конфиската ОВБ: патронные талоны, оружейные чертежи Т2 и акты выдачи 6П10.",
     "Подшивка дежурного ГО: ведомости ликвидации, графики тревог, журналы герм и медкарты.",
@@ -2251,48 +2291,58 @@ const std::array<const char*, kCraftSourceCount> kCraftSourceText = {{
     "Акт изъятия ЧБ-0: схемы ячеек, фрагменты ГУСЛ, списки ячейки и редкие трофеи.",
     "Подшивка справочников смены: памятки электрика, слесаря, фельдшера и индекс ГУСЛ.",
     "Труборез депо: сборка и ремонт трубных ключей, уплотнений, эпоксидки и регуляторов воды. Верстак, токарка и химстол.",
-    "Квитанция 8П14: маски ИП-4, сменные коробки, фильтры ФПП-15 и газоанализаторы.",
-    "Рецептура маляра ЖЭК: валики, разметка мелом, чернила, сургуч и бытовые расходники.",
+    "Квитанция 8П14: маски ИП-4, сменные коробки, фильтры ФПП-15, ингалятор от спор и газоанализатор.",
+    "Рецептура маляра ЖЭК: валики, изолента, чернила, сургуч и бытовые расходники.",
     "Инструкция по щёлочи: дезрастворы, известь, противоожоговый гель и сорбенты.",
     "Укладка санитарной бригады: фартуки, щипцы, скребки, стерильные мазки, зелёнка и сердечный зажим Шва.",
     "Запись автоклава НИИ: обезвреживание слизи, спирт, кислота и ампульная тара.",
     "Схема фонаря ФОС: сборка прожекторов, УФ-ламп, батарей и медной разводки.",
     "Схема аппаратуры разведки: зеркальца, детекторы тумана и нелюдей, рации и глушилки.",
     "Таблица подстанции: плавкие пробки, пускатели ПМЕ-211, паяльники и диэлектрики.",
-    "Памятка уборки сектора: каустик, мыло, скребки и грабли зачистки.",
+    "Памятка уборки сектора: каустик, мыло, защитный фартук, скребки и грабли зачистки.",
     "Руководство по щипцам: герметичные контейнеры проб, пломбы и газовые ампулы.",
     "Премиальный талон: спецпайки, килька, термос цикория, кофе и энергетик Сирена.",
     "Схема намотки: катушки пускателей, платы, излучатели, шоковые узлы и Медный Якорь Ликвидатора.",
     "Бирка морга: санитарные мешки, антибиотики, обезболивающие и шприцы.",
     "Формула дезраствора: ингаляторы от спор, мази, ожоговый гель и фильтры.",
-    "Полевой ремонт изолентой: гермоленты, прокладки, клинья и комплекты дверей.",
+    "Полевой ремонт изолентой: гермоленты, прокладки, заплаты ОЗК, чистка и комплекты дверей.",
     "Сварочный лист депо: шлакоотбойники, листовой металл, арматура и болторезы.",
     "Схема бака РОКС: заправка напалмом и бензином, ремонт коридорных огнемётов.",
     "Карта склейки ЭДП: ремонт и сборка бронежилетов, химброни и композитных вставок.",
-    "Памятка тихого прохода: войлок, смазка петель, шумовые банки и заточки.",
+    "Памятка тихого прохода: войлок, изолента, смазка петель, шумовые банки, штык и заточки.",
     "Спецификация платы: узлы НЕТ-терминала, энергоячейки, ПСИ-стабилизатор и опытные стволы.",
-    "Спирт технический: обработка ран, стерильные бинты, вата, йод и зелёнка санпоста.",
+    "Спирт технический: обработка ран, жгут, стерильные бинты, вата, йод и зелёнка санпоста.",
     "Бутыль кислоты: дезраствор, нейтрализация щёлочью, химпатроны и мазь от ожогов.",
-    "Мыло хозяйственное: мокрые повязки, чистящий комплект, дезраствор и гигиена блока.",
-    "Гермопрокладка: ленты, дверные клинья, асбест, герметик и укрепление проёмов.",
-    "Фильтр-канистра: маски ИП-4, сменные слои ФПП-15, угольный сорбент и газоанализатор.",
+    "Мыло хозяйственное: противогрибковая мазь, чистящий комплект, дезраствор и гигиена блока.",
+    "Гермопрокладка: ленты, заплата ОЗК, асбест, герметик и укрепление проёмов.",
+    "Фильтр-канистра: маски ИП-4, сменные слои ФПП-15, угольный сорбент, ингалятор и газоанализатор.",
     "Резиновая трубка: водяные насосы, регуляторы фильтра, очистка воды и слесарный ключ.",
     "Батарейка Крона: питание фонарей ФОС, детекторов тумана, раций и сигнализаторов.",
     "Диэлектрические перчатки: щитовой допуск, индикатор фазы, пробки, пускатели и пайка.",
     "Моток пакли: подмотка резьбы, трубный ключ, графитка, манометры и арматура стояков.",
-    "Графитная смазка: тихий ход петель гермы, дверные клинья и уход за стволами.",
-    "Памятка асептики с санпоста: стерильный бинт, йод, спирт и техспирт. Стол химический, спирт — с верстака.",
-    "Листок очистки воды: фильтрованный слой, уголь, кипяток. Без фильтра — через тряпку и дважды.",
-    "Оборот сансправки: чем травить вшей, как стерилизовать шприц и ампулу. Всё на верстаке.",
-    "Химтара с подписью «боевое»: химпатрон 12к, зажигательная дробь, ожоговый гель. Только химстол.",
-    "Приказ без подписи: сдать свинец. Кто не сдал — лей пули сам: 12к, 7.62 и самокрут 9мм, всё на токарке.",
-    "Кадр со вспышкой, на обороте рецепт: зажигательная и химическая дробь 12к. Замешивать на химстоле.",
+    "Графитная смазка: тихий ход петель гермы, ремкомплекты и уход за стволами.",
+    "Памятка асептики с санпоста: стерильный бинт, йод, спирт и техспирт. Химстол, спирт — с верстака.",
+    "Листок очистки воды: регулятор фильтра, уголь, марганцовка, ингалятор и кипяток в полевых условиях.",
+    "Оборот сансправки: стерилизация шприцев и ампул, нашатырь, жгут, стерильный бинт и зелёнка.",
+    "Химтара с подписью «боевое»: химпатроны и зажигательная 12к, ожоговый гель, дезраствор, кислота и заплата ОЗК.",
+    "Приказ без подписи: сдать свинец. Кто не сдал — лей пули, дробь, 7.62 и самокрут 9мм сам, всё на токарке.",
+    "Кадр со вспышкой, на обороте рецепт: зажигательные и химпатроны 12к, напалм, дымовая шашка и пена 6П10.",
     "Кузня депо: лист металла на усиление. Лом, кувалда, ключ, арматура и заточенный напильник — с токарки.",
     "Картонные вырезки про ремонт: дверной и блочный комплект, резина, герметик. Всё на верстаке.",
-    "Перехваченное письмо в Истотита: свеча на трёх химикатах, святая вода и стабилизатор. Химстол, и не спрашивай.",
-    "На обороте пачки — отвар на нервы: успокоительный, антидепрессант, снотворное. Варить, а не курить.",
-    "Партбилет взрывчатку не заменяет, но учит: граната, бетонобой и заряд пролома. Токарка.",
-    "Цепь на растяжку: шумовая банка и дымовая шашка на привязи. Верстак.",
+    "Перехваченное письмо в Истотита: свечи, святая вода, ряса, ПСИ-стабилизатор и защитные сгустки.",
+    "На обороте пачки — рецепты на нервы и тонус: отвар, антидепрессант, энергетик, нашатырь и морфин.",
+    "Партбилет взрывчатку не заменяет, но учит: гранаты, пена 6П10, ВОГ-25, заряд пролома и фугас. Токарка.",
+    "Цепь на растяжку: шумовая банка, дымовая шашка, стяжки, изолента и заряд пролома.",
+    "Записка жильца №6 Хрущей: дворовый минимум — изолента, герметик, фонарик, шумовая банка, чистка и жгут.",
+    "Меловая памятка №4 Падика: тихие прокладки, дверной комплект, свечи, успокоительный отвар, заточка и самокрут 9мм.",
+    "Шифровка реле №5 Блейма: детекторы тумана и нелюдей, глушилка, Глазница Веретара, энергоячейки и ПСИ-стабилизатор.",
+    "Рапорт смены №7 Котельной: асбест, гермопрокладка, ожоговый гель, манометр, трубный ключ и кувалда.",
+    "Заметка обходчика №3 Коллектора: щёлочь, дезраствор, заплата ОЗК, фартук, фильтр воды и Медный Якорь.",
+    "Опись потерь №8 Архива: платы, экраны и клавиатуры ЭВМ, индикатор, паяльник и ПСИ-стабилизатор.",
+    "Накладная №2 Депо: болторез, электроды, лом, дробь и пуля 12к, заряд пролома.",
+    "Приказ карантина №9 Гидропоники: противоспоровый ингалятор, мазь, фильтры ИП-4, чистая вода и саннабор.",
+    "Журнал приёма №12 Санчасти: аптечка АИ-2, морфин, стерильный бинт, нашатырь, антибиотик и Сердечный Зажим Шва.",
+    "Журнал дуги №13 Подстанции: диэлектрические перчатки, пускатель ПМЕ-211, пробки, медь, шокер и фонарь ФОС.",
 }};
 
 } // namespace giga::game

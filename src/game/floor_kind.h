@@ -79,7 +79,7 @@ inline constexpr std::array<FloorClaimRow, kFloorClaimCount> kFloorClaims = {{
     FloorClaimRow{-2, FloorKind::Reactor},
     FloorClaimRow{17, FloorKind::Vent_tower},
     FloorClaimRow{18, FloorKind::Laundry},
-    FloorClaimRow{10, FloorKind::Cantina},
+    FloorClaimRow{19, FloorKind::Cantina},
     FloorClaimRow{16, FloorKind::Clinic_lab},
 }};
 
