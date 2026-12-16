@@ -56,12 +56,9 @@ GRIP_PROPS = frozenset({
     "ak47", "makarov", "flashlight", "knife", "crowbar", "axe", "hammer",
     "wrench", "rebar", "bolt_rifle", "hand_tool",
 })
-REQUIRED_SOCKETS = {
-    "ak47": ("muzzle", "grip2"),
-    "bolt_rifle": ("muzzle", "grip2"),
-    "makarov": ("muzzle",),
-    "flashlight": ("lamp",),
-}
+# NEXT_SESSION.md, очередь 4 (2026-12-15): точки muzzle/grip2/lamp сносятся,
+# пустышки в .glb оружия сняты — обязательных сокетов больше нет.
+REQUIRED_SOCKETS = {}
 REPO_ORIGINAL_SOURCES = frozenset({"repo-blender", "repo-original"})
 
 
