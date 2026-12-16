@@ -275,6 +275,8 @@ void cn_stamp_ceiling_and_decks(MacroGrid& g, SubField<CellType>& sm) {
 void cn_stamp_gas_aquariums(MacroGrid& g, SubField<CellType>& sm) {
     const CnMats& m = cn_mats();
     for (const CnRect& a : kCnAquas) {
+        const int cx = (a.x0 + a.x1) / 2;
+        const int cy = (a.y0 + a.y1) / 2;
         for (int y = a.y0; y <= a.y1; ++y) {
             for (int x = a.x0; x <= a.x1; ++x) {
                 const bool onW = (x == a.x0);
@@ -287,18 +289,41 @@ void cn_stamp_gas_aquariums(MacroGrid& g, SubField<CellType>& sm) {
                     corner || ((onW || onE) && ((y - a.y0) % 4 == 0)) ||
                     ((onS || onN) && ((x - a.x0) % 4 == 0));
 
-                put_cell(g, sm, x, y, 18, m.concrete);
-
                 if (!border) {
                     const bool viewPort =
                         (x >= a.x0 + 3 && x <= a.x1 - 3 && y >= a.y0 + 3 &&
                          y <= a.y1 - 3);
-                    put_bits(g, sm, x, y, 10, 3, kCnAllBits,
-                             viewPort ? m.glass : m.concrete);
-                    put_bits(g, sm, x, y, 10, 4, kCnAllBits,
-                             viewPort ? m.glass : m.concrete);
+                    const bool tierRing =
+                        viewPort &&
+                        (x == a.x0 + 3 || x == a.x1 - 3 || y == a.y0 + 3 ||
+                         y == a.y1 - 3);
+                    const bool tierHatch =
+                        viewPort && !tierRing && (y == cy) &&
+                        (x == cx - 2 || x == cx + 1);
+                    if (tierRing) {
+                        put_bits(g, sm, x, y, 10, 3, kCnAllBits, m.tread);
+                        put_bits(g, sm, x, y, 10, 4, kCnAllBits, m.tread);
+                    } else if (!tierHatch) {
+                        put_bits(g, sm, x, y, 10, 3, kCnAllBits,
+                                 viewPort ? m.glass : m.concrete);
+                        put_bits(g, sm, x, y, 10, 4, kCnAllBits,
+                                 viewPort ? m.glass : m.concrete);
+                    }
+                    const bool roofHatch =
+                        (y == cy) && (x == cx - 3 || x == cx + 2);
+                    if (!roofHatch) {
+                        put_bits(g, sm, x, y, 18, 6, kCnAllBits, m.concrete);
+                        put_bits(g, sm, x, y, 18, 7, kCnAllBits, m.tread);
+                        if ((y - a.y0) % 4 == 0) {
+                            for (int wz = 0; wz < 6; ++wz)
+                                put_bits(g, sm, x, y, 18, wz, kCnAllBits,
+                                         m.concrete);
+                        }
+                    }
                     continue;
                 }
+
+                put_cell(g, sm, x, y, 18, m.concrete);
 
                 for (int z = 3; z <= 17; ++z) {
                     if (mullion) {
@@ -319,6 +344,33 @@ void cn_stamp_gas_aquariums(MacroGrid& g, SubField<CellType>& sm) {
                     }
                 }
             }
+        }
+
+        for (int i = 0; i < 7; ++i) {
+            const int top = 26 + 2 * i;
+            for (int dy = 0; dy < 2; ++dy) {
+                for (int h = top; h > top - 2; --h)
+                    put_bits(g, sm, a.x0 - 4 + i, a.y0 - 2 + dy, h >> 3,
+                             h & 7, kCnAllBits, m.tread);
+            }
+        }
+        for (int i = 0; i < 6; ++i) {
+            for (int dy = 0; dy < 2; ++dy) {
+                put_bits(g, sm, a.x0 + 3 + i, a.y0 - 2 + dy, 4, 6, kCnAllBits,
+                         m.tread);
+                put_bits(g, sm, a.x0 + 3 + i, a.y0 - 2 + dy, 4, 7, kCnAllBits,
+                         m.tread);
+            }
+        }
+        for (int i = 0; i < 6; i += 3) {
+            for (int wz = 0; wz < 4; ++wz)
+                put_bits(g, sm, a.x0 + 3 + i, a.y0 - 1, 4, wz, kCnAllBits,
+                         m.concrete);
+        }
+        for (int i = 2; i < 6; ++i) {
+            for (int wz = 0; wz < 3; ++wz)
+                put_bits(g, sm, a.x0 + 3 + i, a.y0 - 2, 5, wz, kCnAllBits,
+                         m.rust);
         }
     }
 }
@@ -359,11 +411,41 @@ void cn_stamp_hub_shelters_and_secret_s2(MacroGrid& g,
                     if (isDoor && (z == 3 || z == 4)) continue;
                     put_cell(g, sm, x, y, z, m.concrete);
                 }
+                const bool cnr =
+                    (x == h.shelter.x0 || x == h.shelter.x1) &&
+                    (y == h.shelter.y0 || y == h.shelter.y1);
+                if (!isDoor && !cnr) {
+                    const int nx =
+                        x == h.shelter.x0 ? x + 1 : (x == h.shelter.x1 ? x - 1 : x);
+                    const int ny =
+                        y == h.shelter.y0 ? y + 1 : (y == h.shelter.y1 ? y - 1 : y);
+                    const std::uint32_t dh = hash3(static_cast<std::uint32_t>(x),
+                                                   static_cast<std::uint32_t>(y),
+                                                   0x0D01u);
+                    const std::uint64_t strip =
+                        (nx != x) ? ((nx > x) ? cn_rect_mask(0, 0, 0, 7)
+                                              : cn_rect_mask(7, 7, 0, 7))
+                                  : ((ny > y) ? cn_rect_mask(0, 7, 0, 0)
+                                              : cn_rect_mask(0, 7, 7, 7));
+                    const CellType det =
+                        (dh & 3u) == 0u
+                            ? m.dirty_concrete
+                            : ((dh & 3u) == 1u ? m.rust : m.concrete);
+                    if (det != m.concrete) {
+                        for (int z = 4; z <= 6; ++z)
+                            for (int wz = 0; wz < kSubDim; ++wz)
+                                put_bits(g, sm, nx, ny, z, wz, strip, det);
+                    }
+                }
             }
         }
         for (int y = h.shelter.y0; y <= h.shelter.y1; ++y)
             for (int x = h.shelter.x0; x <= h.shelter.x1; ++x)
                 put_cell(g, sm, x, y, 7, m.concrete);
+        for (int y = h.shelter.y0 + 1; y <= h.shelter.y1 - 1; ++y)
+            for (int x = h.shelter.x0 + 1; x <= h.shelter.x1 - 1; ++x)
+                if (((y - h.shelter.y0) & 1) == 0)
+                    put_bits(g, sm, x, y, 6, 7, kCnAllBits, m.pipe_metal);
     }
 
     const int midX = (s.x0 + s.x1) / 2;
