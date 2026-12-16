@@ -27,10 +27,11 @@ enum class FloorKind : std::uint8_t {
     Vent_tower,
     Laundry,
     Cantina,
+    Clinic_lab,
     Count,
 };
 
-inline constexpr std::size_t kFloorKindCount = 18;
+inline constexpr std::size_t kFloorKindCount = 19;
 inline constexpr std::array<const char*, kFloorKindCount> kFloorKindNames = {{
     "padic",
     "blame",
@@ -50,6 +51,7 @@ inline constexpr std::array<const char*, kFloorKindCount> kFloorKindNames = {{
     "vent_tower",
     "laundry",
     "cantina",
+    "clinic_lab",
 }};
 
 struct FloorClaimRow {
@@ -58,7 +60,7 @@ struct FloorClaimRow {
 };
 static_assert(sizeof(FloorClaimRow) == 8, "FloorClaimRow ABI: 8 bytes");
 
-inline constexpr std::size_t kFloorClaimCount = 18;
+inline constexpr std::size_t kFloorClaimCount = 19;
 inline constexpr std::array<FloorClaimRow, kFloorClaimCount> kFloorClaims = {{
     FloorClaimRow{4, FloorKind::Padic},
     FloorClaimRow{5, FloorKind::Blame},
@@ -78,6 +80,7 @@ inline constexpr std::array<FloorClaimRow, kFloorClaimCount> kFloorClaims = {{
     FloorClaimRow{17, FloorKind::Vent_tower},
     FloorClaimRow{18, FloorKind::Laundry},
     FloorClaimRow{10, FloorKind::Cantina},
+    FloorClaimRow{16, FloorKind::Clinic_lab},
 }};
 
 inline constexpr std::array<std::uint32_t, kFloorClaimCount> kFloorRideMs = {{
@@ -99,6 +102,7 @@ inline constexpr std::array<std::uint32_t, kFloorClaimCount> kFloorRideMs = {{
     4200u,
     4400u,
     4500u,
+    3900u,
 }};
 
 inline constexpr int kStartFloorNumber = 6;
