@@ -1,0 +1,1938 @@
+row_idx,situation,faction,text_en
+0,AMBIENT,CITIZENS,Mud tracked all over the stairs again. Nobody ever touches a mop around here.
+1,AMBIENT,CITIZENS,"Hey, you seen where our shift relief disappeared to since morning?"
+2,AMBIENT,CITIZENS,"Crowded in the kitchen again... what, are they giving out butter?"
+3,AMBIENT,CITIZENS,"Cut that bread quieter, stop banging the knife or the neighbors will hammer the door."
+4,AMBIENT,CITIZENS,The blast door clicked shut on its own. Nothing good starts like that.
+5,AMBIENT,CITIZENS,"Elevator wall's running hot again, and I'm sure as hell not getting in."
+6,AMBIENT,CITIZENS,"Kettle's whistling, shame there's no tea leaves left. Just rusty hot water."
+7,AMBIENT,CITIZENS,Who scratched up the hall cabinet again? Looked fine yesterday!
+8,AMBIENT,CITIZENS,"Why you standing in the doorway? Come in or step out, the draft off the shaft is freezing."
+9,AMBIENT,CITIZENS,"Keep your voice down, these walls are cardboard. Everybody hears everything."
+10,AMBIENT,CITIZENS,Block warden's been scowling all morning. Think they're gonna seal us from above?
+11,AMBIENT,CITIZENS,Tolik and I made a deal: whoever hears the siren first holds the bulkhead.
+12,AMBIENT,CITIZENS,They scrambled the door numbers again! Walked into the storage closet and found somebody's cot.
+13,AMBIENT,CITIZENS,"Promised to fix the pipes last Wednesday, and all they handed out was rags."
+14,AMBIENT,CITIZENS,"Neighbors' radio went quiet yesterday. Better go knock, see if they're still breathing."
+15,AMBIENT,CITIZENS,"Can barely read this pass anymore, all crumpled up. Hope I don't drop it in a rush."
+16,AMBIENT,CITIZENS,"Electrician went down to the breaker box yesterday, and the lights still flicker just the same."
+17,AMBIENT,CITIZENS,Burst pipe behind the wall again! Whole stairwell's ankle-deep in soap suds.
+18,AMBIENT,CITIZENS,"Bastards filed the scale weights at the Market! Pay for a kilo, walk home with half a brick."
+19,AMBIENT,CITIZENS,Med post was empty again. Gave me green antiseptic and told me not to cough.
+20,AMBIENT,CITIZENS,"Sure, the courtyard's wide, just good luck beating the siren to a shelter across it."
+21,AMBIENT,CITIZENS,Kitchen's hoarding the salt again. Soup tastes like boiled gravel.
+22,AMBIENT,CITIZENS,They're handing out candles door to door... don't tell me they're cutting power tonight?
+23,AMBIENT,CITIZENS,"If the boilers die before dark, the whole landing will huddle round one hotplate."
+24,AMBIENT,CITIZENS,"Neighbor went upstairs for a permit, came back blue in the face and wouldn't say a word."
+25,AMBIENT,CITIZENS,Water's running orange again. Three more days and every filter on the landing clogs.
+26,AMBIENT,CITIZENS,Stokers say for a tin of condensed milk they might push some heat up the pipes tonight.
+27,AMBIENT,CITIZENS,"Seems quiet here, yet cold still creeps up out of that shaft till your teeth ache."
+28,AMBIENT,CITIZENS,Someone messed with the basement shutoff valve last night. Tag's lying right on the floor.
+29,AMBIENT,CITIZENS,"That towel's been hanging by the radiator three days straight, still wet enough to wring."
+30,AMBIENT,CITIZENS,"For clean spirits at the Market these days, you can even trade for a warm padded coat."
+31,AMBIENT,CITIZENS,"Down in the rail cars it's warm enough, only the doors snap shut by themselves sometimes."
+32,AMBIENT,CITIZENS,I ain't stepping into an elevator with no call buttons. I'd like to keep breathing.
+33,AMBIENT,CITIZENS,You ever been below the rail platform? Folks who went down came back gray-haired.
+34,AMBIENT,CITIZENS,"Spot fresh plaster on a wall, give it a tap. People hide stashes behind that stuff."
+35,AMBIENT,CITIZENS,"Lift came down by itself with a blank display! Don't get in, stay right here."
+36,AMBIENT,CITIZENS,"Don't linger near that statue, gives you a spinning head..."
+37,AMBIENT,CITIZENS,Old woman stepped into an empty cab yesterday and the doors slammed shut right on her. Gives me chills.
+38,AMBIENT,CITIZENS,Nobody gets sent up to the Cold Vault for fun. It freezes your spit mid-air.
+39,AMBIENT,CITIZENS,"Canteen line stretches halfway down the hall, and I bet it's just thin broth anyway."
+40,AMBIENT,CITIZENS,"Cook from the Canteen vanished somewhere, left a hot ladle sitting right on the stove."
+41,AMBIENT,CITIZENS,"They boil sheets in the Washhouse round the clock, and those stains still bleed back through."
+42,AMBIENT,CITIZENS,Hear that? Exhaust fan cut out. Bad news if the shaft loses draft.
+43,AMBIENT,CITIZENS,Don't poke into the sealed wing without papers. Guards there bite first.
+44,AMBIENT,CITIZENS,"Hear what the Market pays for black Canteen rations now? A full magazine, believe it?"
+45,AMBIENT,CITIZENS,Thank goodness the Washhouse gave out lye soap. Least the puddles won't eat our boots now.
+46,AMBIENT,CITIZENS,Boiler Room lost draft again... don't tell me the main starter burned out?
+47,AMBIENT,LIQUIDATORS,Bent another probe! Either the rookie's clumsy or something heavy got on the end of it.
+48,AMBIENT,LIQUIDATORS,"You don't log fatigue. Stairwell number, timestamp, move on."
+49,AMBIENT,LIQUIDATORS,"Beat a soaked filter against the wall all you want, you still won't pull air through it."
+50,AMBIENT,LIQUIDATORS,Sergeant hasn't spoken since dawn. Either counting heads or counting rounds in his pouches.
+51,AMBIENT,LIQUIDATORS,Foam concrete sets faster than these locals figure out we bricked the bulkhead.
+52,AMBIENT,LIQUIDATORS,"Watch your step, don't spill that canister! Post hasn't got a spare."
+53,AMBIENT,LIQUIDATORS,Don't enter the fifth bay without chalk. In the Fog you'll lose the exit in two steps.
+54,AMBIENT,LIQUIDATORS,Bullets won't drop that red rot. Roll a drum of diesel over and toss a match.
+55,AMBIENT,LIQUIDATORS,"They've started wearing our helmets... hear static crackle on the radio, open fire?"
+56,AMBIENT,LIQUIDATORS,"Door wedge under the leaf is worn flat. Swap it before the siren, not after."
+57,AMBIENT,LIQUIDATORS,"Catch a sweet whiff drifting up from below? Mask up on your own, don't wait for orders."
+58,AMBIENT,LIQUIDATORS,Whoever turned in an empty canteen yesterday pulls tail watch today.
+59,AMBIENT,LIQUIDATORS,Lower panels are all flooded out. Hand torches only from here down.
+60,AMBIENT,LIQUIDATORS,Hold formation on the catwalks. Slip off the edge and we're not fishing you out.
+61,AMBIENT,LIQUIDATORS,Door drive squeals dry as bone. Somebody grease that bolt before general alarm.
+62,AMBIENT,LIQUIDATORS,Keep your mouth shut about a double surge. Last thing we need is a stampede.
+63,AMBIENT,LIQUIDATORS,"Filters came in fresh, sure, except the mask straps rot right in your hands."
+64,AMBIENT,LIQUIDATORS,Bridge patrol made it back in one piece. Quiet out there for now.
+65,AMBIENT,LIQUIDATORS,Four fuel lines run side by side in the Boiler Room. Don't you dare strike a match near the bunker oil!
+66,AMBIENT,LIQUIDATORS,Never climb into the lower sump without waders and a dry canister.
+67,AMBIENT,LIQUIDATORS,"Archive racks are locked down tight. No clearance, stay clear of the safes."
+68,AMBIENT,LIQUIDATORS,Lower hanging airlocks are rusted clean through. Watch your muzzle down there.
+69,AMBIENT,LIQUIDATORS,"Pump hall's awful quiet... go check the relay terminals, will you?"
+70,AMBIENT,LIQUIDATORS,Drainage team went down the culvert and never checked in... holding at the airlock.
+71,AMBIENT,LIQUIDATORS,"Check your mask threads ahead of time. Once the siren blows, your hands won't screw them straight."
+72,AMBIENT,LIQUIDATORS,Diesel's ankle-deep in the Depot bay. One stray spark and we cook alive.
+73,AMBIENT,LIQUIDATORS,Reactor down below hums so hard the fillings ache in your molars.
+74,AMBIENT,LIQUIDATORS,"Sure, acid chews through rubble, just don't waste the jar on nothing."
+75,AMBIENT,LIQUIDATORS,Look inside the lift before you step in! Never know who's sitting in the dark.
+76,AMBIENT,LIQUIDATORS,Idiots firing right under a methane main... then they wonder why the ceiling drops.
+77,AMBIENT,LIQUIDATORS,Don't splash acid into blood. Chlorine gas will choke us long before we reach the seal.
+78,AMBIENT,LIQUIDATORS,Smells like ozone in the lobby... means that empty cab stopped by again.
+79,AMBIENT,LIQUIDATORS,"That concrete hulk isn't on any inventory sheet, yet it stands there breathing."
+80,AMBIENT,LIQUIDATORS,"Your pass won't open that lift anyway, and there's nothing good inside."
+81,AMBIENT,LIQUIDATORS,"Not a word about those things in the manuals... officially they don't exist, so walk past."
+82,AMBIENT,LIQUIDATORS,Unclipped the harness off a corpse and the bastard stood right up. Nearly soiled my boots.
+83,AMBIENT,LIQUIDATORS,Don't hold that glass shard up to the light. Your eyes won't feel like yours after.
+84,AMBIENT,LIQUIDATORS,"In the Cold Vault, without alcohol and a dry mask, your exhale valve freezes solid in sixty seconds."
+85,AMBIENT,LIQUIDATORS,Keep order in the Canteen: start a brawl by the kettles and you lose your ration.
+86,AMBIENT,LIQUIDATORS,"Haul your gear straight to the Washhouse after sweep, or spores will sprout by morning."
+87,AMBIENT,LIQUIDATORS,"Grip the handrail tight in the Vent Tower. Draft'll yank you clean off, pack and all."
+88,AMBIENT,LIQUIDATORS,Double panes in the Vivarium... crack even one and the whole shift faces tribunal.
+89,AMBIENT,LIQUIDATORS,Only dry filters left are in the Cold Vault. Don't drop down the shaft without them.
+90,AMBIENT,LIQUIDATORS,Shift went into the Cold Vault for samples. We cover their haul back.
+91,AMBIENT,LIQUIDATORS,They tossed us double rations before the Abattoir sweep... never a good sign.
+92,AMBIENT,CULTISTS,The warmth from this pipe is so gentle... stay close to the wall.
+93,AMBIENT,CULTISTS,Leave the loaf on the end of the shelf. It waits for someone coming home late.
+94,AMBIENT,CULTISTS,"Do you hear it too, how the concrete breathes softly under your palm?"
+95,AMBIENT,CULTISTS,"Cup your sleeve around the candle, dear. The hall draft is unkind tonight."
+96,AMBIENT,CULTISTS,Step closer to the doorframe... the chalk here still holds an old kindness.
+97,AMBIENT,CULTISTS,Don't pound your fist on the seal. The house opens by itself once you stop being angry.
+98,AMBIENT,CULTISTS,After lights-out we pour the water evenly for those who sat quiet by the door.
+99,AMBIENT,CULTISTS,Don't say your own name out loud for nothing. The walls already remember everyone.
+100,AMBIENT,CULTISTS,Bulb blinked three times toward the lift? Then we're expecting nobody from down there.
+101,AMBIENT,CULTISTS,Pipe in the corner's singing steady... tonight the floor spares us.
+102,AMBIENT,CULTISTS,Don't fear the fog beyond the door. Just hold your breath and listen to the hush.
+103,AMBIENT,CULTISTS,Whoever scrapes a neighbor's chalk mark off the threshold forgets the way home.
+104,AMBIENT,CULTISTS,"By the old boilers it's warm as a quilt, just don't fall asleep on the grate."
+105,AMBIENT,CULTISTS,Can't you see how the mold creeps straight toward the places where people wept?
+106,AMBIENT,CULTISTS,Don't stare into the green water on the third tier. It pulls your eyes in and keeps them.
+107,AMBIENT,CULTISTS,Magnetic tapes downstairs still murmur in the voices of folks who stayed behind on shift.
+108,AMBIENT,CULTISTS,"The cold inside the Cold Vault keeps memory intact, while the living make far too much noise."
+109,AMBIENT,CULTISTS,Going down to the drains without white chalk? You'll come back to strangers' doors and know none of them.
+110,AMBIENT,CULTISTS,"If a cab arrives empty and smells of ozone, step back to the wall and shut your eyes."
+111,AMBIENT,CULTISTS,"At night the old Canteen smells of baking bread, though the ovens went cold years ago."
+112,AMBIENT,CULTISTS,"The lab folks locked a living wall behind cloudy glass, and that glass is thin."
+113,AMBIENT,CULTISTS,Rest your palm on the bulkhead. Feel that faint tremor? The provider is waking up.
+114,AMBIENT,CULTISTS,A spare lantern shouts louder than a voice in the dark. Turn the wick down.
+115,AMBIENT,CULTISTS,"We never fight the concrete slab, so it spares us when the bad minute comes."
+116,AMBIENT,CULTISTS,Salt on the jamb gone damp? White mist will creep along the baseboard soon.
+117,AMBIENT,CULTISTS,"Door clicked shut behind your back? Don't look round, keep walking ahead."
+118,AMBIENT,CULTISTS,"Draft smells sweet today, as if someone walked out of the greenhouse."
+119,AMBIENT,CULTISTS,"Whoever left the prayer room last, why did you leave your boots at the sill?"
+120,AMBIENT,CULTISTS,"Warm concrete against your cheek calms you better than any needle, doesn't it?"
+121,AMBIENT,CULTISTS,Don't argue with the old man by the radiator. He knew this floor before the great noise.
+122,AMBIENT,CULTISTS,"If you hear your own voice behind the partition, never answer back."
+123,AMBIENT,CULTISTS,A wet rag across the face and a quiet step; that's all the wisdom we need today.
+124,AMBIENT,CULTISTS,"Down below, rails run into the dark, and sometimes something rolls quietly along them."
+125,AMBIENT,CULTISTS,"Brass weight in the pouch pulls downward, as if the floor beneath our feet grew hungry."
+126,AMBIENT,CULTISTS,Blank display above the shaft isn't broken. It's simply watching us right now.
+127,AMBIENT,CULTISTS,"Sleep easy, neighbor. I'll sit by the crack with a small flame till dawn."
+128,AMBIENT,CULTISTS,Threshold's swept and salted. Time to set the kettle coil going.
+129,AMBIENT,CULTISTS,Whose mug is sitting on the sill since last week? Leave it be.
+130,AMBIENT,CULTISTS,"Glass jar in the corner's still warm, though nobody's walked near it."
+131,AMBIENT,CULTISTS,Don't scold the old door for creaking. It only warns the ones who listen.
+132,AMBIENT,CULTISTS,"Washhouse steam cleans the coveralls, yet only sleep in silence washes the soul."
+133,AMBIENT,CULTISTS,"Across the long bridges, wind carries old promises... hear how it hums?"
+134,AMBIENT,CULTISTS,Give your spare crust to whoever sits silent in the corner. You'll breathe easier yourself.
+135,AMBIENT,CULTISTS,Don't rush past a dead-end niche. Someone might be waiting quietly for a kind word.
+136,AMBIENT,CULTISTS,All of us join the warm wall someday... so why hurry?
+137,AMBIENT,SCIENTISTS,"Colleague, the chart recorder is spiking again with no sample loaded. Log the exact minute."
+138,AMBIENT,SCIENTISTS,That test tube turned cloudy right in the rack. Do not lick your fingers after touching it!
+139,AMBIENT,SCIENTISTS,Who left the incubator lid ajar? A whole week's culture ruined for nothing.
+140,AMBIENT,SCIENTISTS,Optical filter went green in thirty seconds. Cover the instrument and fetch a tech.
+141,AMBIENT,SCIENTISTS,Left flank of the canister feels warm. The reaction inside has not burned out yet.
+142,AMBIENT,SCIENTISTS,Lab chief went to fetch the board and left us with a jar nobody dares shake.
+143,AMBIENT,SCIENTISTS,"Fresh dent pushed outward from inside the steel cabinet, and the assistant stays dead silent."
+144,AMBIENT,SCIENTISTS,"Case is dry outside, yet brown dew has beaded all along the inner gasket."
+145,AMBIENT,SCIENTISTS,"Without a fresh filter, I do not advise dipping even a boot heel into those acid drains."
+146,AMBIENT,SCIENTISTS,Slime slice revived in the dish ahead of schedule! Get it off the bench right now.
+147,AMBIENT,SCIENTISTS,"Commission demands a clean curve, while our mercury column stays glued to the scale."
+148,AMBIENT,SCIENTISTS,Mercury lamp hums on a low harmonic. Phase drift is throwing off every reading.
+149,AMBIENT,SCIENTISTS,Boiler Room water carries excess alkali. Do not brew tea with it.
+150,AMBIENT,SCIENTISTS,"Has anyone seen my field notebook? Blue cover, singed along one corner..."
+151,AMBIENT,SCIENTISTS,Med post is nearly out of sterile gauze. We are tearing old sheets into strips.
+152,AMBIENT,SCIENTISTS,"Ampoules are numbered, though dampness peels the labels off overnight."
+153,AMBIENT,SCIENTISTS,Draft from the vent throws off the balance scale! Seal that gap already.
+154,AMBIENT,SCIENTISTS,Steam pressure in the main keeps surging. Hope the flange holds till morning.
+155,AMBIENT,SCIENTISTS,Acidity on the third tier doubled since yesterday's titration.
+156,AMBIENT,SCIENTISTS,"Cryo loop still holds subzero, though the line seals have already stiffened."
+157,AMBIENT,SCIENTISTS,Magnetic reels in the pump hall logged a fault an hour before our siren blew.
+158,AMBIENT,SCIENTISTS,"Without an intact impeller, seventh-tier pumps will not hold backpressure by shift change."
+159,AMBIENT,SCIENTISTS,Terminal screens blink every five seconds. Check the main fuse!
+160,AMBIENT,SCIENTISTS,Two jerrycans of lab alcohol sit in the infirmary. One spark and the whole bay lights.
+161,AMBIENT,SCIENTISTS,Oil burns for days at the Substation. Keep the walkway clear!
+162,AMBIENT,SCIENTISTS,Methane pooled under the Boiler Room vault. Fire one shot and drop the ceiling.
+163,AMBIENT,SCIENTISTS,"If a diesel drum leaks across the floor, do not even scuff your boot."
+164,AMBIENT,SCIENTISTS,Another pulse came up the trunk cable from below. Who is sitting by the panel?
+165,AMBIENT,SCIENTISTS,That cab throws an ozone spike on approach. The sensor is right; the display lies.
+166,AMBIENT,SCIENTISTS,"Radiation spikes in waves beside the concrete statue, though it never moves a muscle."
+167,AMBIENT,SCIENTISTS,"My meter burned out on contact, straight past the top of its rated scale."
+168,AMBIENT,SCIENTISTS,Gravimetry here lies shamelessly. Switched three instruments and got the same drift.
+169,AMBIENT,SCIENTISTS,Washhouse steam chamber still holds pressure. At least one unit works.
+170,AMBIENT,SCIENTISTS,"The Vent Tower holds air pressure across floors. If it stalls, we suffocate."
+171,AMBIENT,SCIENTISTS,Vivarium drain empties into the common sump. Check the sluice gate right now!
+172,AMBIENT,SCIENTISTS,"Vivarium pens are holding, though two interns already put in for transfer."
+173,AMBIENT,SCIENTISTS,A frozen core from the Cold Vault cools the loop faster than ammonia.
+174,AMBIENT,SCIENTISTS,"Excuse me, did you take the adjustable wrench off my bench? That relay needs tightening."
+175,AMBIENT,SCIENTISTS,Who set a mug of stewed fruit on the transformer again? I will throttle them.
+176,AMBIENT,SCIENTISTS,Previous team's notes broke off mid-word. Dampness smeared the ink.
+177,AMBIENT,SCIENTISTS,"Loud outside, dead silent inside the pressure chamber. Makes your ears pop."
+178,AMBIENT,SCIENTISTS,"Glasses fogged over again, blast it. Cannot read a tick mark or spot a door."
+179,AMBIENT,SCIENTISTS,We do not need to understand what this stuff is. Just give me a predictable cycle.
+180,AMBIENT,SCIENTISTS,"If I last till dawn, first thing I do is rewrite the field manual for rookies."
+181,AMBIENT,SCIENTISTS,A crack wide as a finger in this pane. Who assembled this isolator?
+182,AMBIENT,WILD,Don't open your sack near strangers. They'll swarm like flies on roadkill.
+183,AMBIENT,WILD,Quit shining lights into other folks' cracks. Somebody's watching from that corner too.
+184,AMBIENT,WILD,Wiped the barrel clean at dawn. That's my whole meal ticket tonight.
+185,AMBIENT,WILD,"Uniforms patrol upstairs, bones rot downstairs, and we take ours in the middle."
+186,AMBIENT,WILD,"Lathes in the workshop roar nonstop. Slip them two bottles of spirits, they'll mill anything."
+187,AMBIENT,WILD,Fuel drums sit three deep in the Depot. One bullet and goodnight.
+188,AMBIENT,WILD,"Look at that outsider strutting with a shiny key, doesn't even check his corners."
+189,AMBIENT,WILD,Dry boots and a clean mug means he just got off the stairs.
+190,AMBIENT,WILD,Wave a torch around in the dark and you're plating yourself for dinner.
+191,AMBIENT,WILD,Folks love hiding stashes inside dead breaker boxes. Just check if the line's live first.
+192,AMBIENT,WILD,Pull the breaker at the right second and you clear the storeroom without firing once.
+193,AMBIENT,WILD,Traders at the Market will strip boots off a stiff for a clean water jug.
+194,AMBIENT,WILD,"Long catwalks look empty, yet nobody touched the crates on the high beams."
+195,AMBIENT,WILD,Decent pipe wrench used to sit behind the shop locker... unless someone swapped the padlock.
+196,AMBIENT,WILD,"Crowbar under the coat keeps you colder than sheepskin, sure, yet pops any closet quiet."
+197,AMBIENT,WILD,"Down in the Boiler Room under turbine roar, you could grind a safe open and nobody'd hear."
+198,AMBIENT,WILD,Clean relay and an intact circuit board fetch buckshot and salt at the Market right now.
+199,AMBIENT,WILD,Thin partition gives in two crowbar hits. Watch for fresh mortar patches.
+200,AMBIENT,WILD,"Track crews left crates down on the rails, though the guards there shoot fast."
+201,AMBIENT,WILD,"Plenty of scrap down in the deeps, except without a tight filter your brains leak out your ears."
+202,AMBIENT,WILD,"Knife loses its edge flat out near that concrete woman. Tested it myself, don't lie to me."
+203,AMBIENT,WILD,Smell ozone out of the shaft? Empty cab's cruising the floors on its own again.
+204,AMBIENT,WILD,"Cold Vault freezes your spit, sure, yet the safes under the walkways are still untouched."
+205,AMBIENT,WILD,"While the crowd crushes at the Canteen hatch, not a soul watches the cellar below."
+206,AMBIENT,WILD,"Under the Washhouse drum racket, pop that padlock free. Nobody outside hears a thing."
+207,AMBIENT,WILD,"Where the vent ducts cross, draft drowns out footsteps... prime spot."
+208,AMBIENT,WILD,"Medkits sit behind glass upstairs in the Vivarium, just don't shatter the pane for nothing."
+209,AMBIENT,WILD,"Sure got sturdy boots there, pal... how long you been prowling these halls?"
+210,AMBIENT,WILD,Bulging pack on that passerby. Think I'll go ask what's heavy.
+211,AMBIENT,WILD,"Short on shells, sharp on steel. We'll scrape by somehow."
+212,AMBIENT,WILD,"Our crew smokes in that corner. Outsider walks in uninvited, that's on him."
+213,AMBIENT,WILD,"Matches went damp, damn it... anybody carrying dry tinder?"
+214,AMBIENT,WILD,Who pulled the tripwire in the crossover yesterday? Could've at least left the tin can.
+215,AMBIENT,WILD,Market dealer jacked salt prices again. Hope he chokes on his own sack.
+216,AMBIENT,WILD,"Keep quiet, idiot. Somebody's heel taps are clicking down the stairs."
+217,AMBIENT,WILD,"While patrol breaks down a door in the next wing, we clean out the basement."
+218,AMBIENT,WILD,Limpy went toward the pump room and never came back. Guess I'll go claim his bag.
+219,AMBIENT,WILD,Fresh paint on a wall in a dump like this? Bet they plastered over a crawlspace.
+220,AMBIENT,WILD,Might as well pour wet powder in your ear for all the good it does. Better dry it by a radiator.
+221,AMBIENT,WILD,"Look at four-eyes over there: pockets bulging out, shaking like a birch leaf."
+222,AMBIENT,WILD,"Never turn your back in a corridor, even if you split tinned beef together."
+223,AMBIENT,WILD,Good piece of stiff wire beats a rifle when you need a lock picked.
+224,AMBIENT,WILD,Don't dip your spoon in somebody else's pot. They'll scald you and never ask your name.
+225,AMBIENT,WILD,"Pulled these boots off a stiff yesterday. Pinch a bit, yet bone dry inside."
+226,AMBIENT,WILD,"Dog's life inside these walls, though folks say it's colder still up top."
+227,AMBIENT,WILD,First one to the crate keeps the haul. Show up late and keep walking.
+228,AMBIENT,WILD,Gravel underfoot crunches louder than a siren. Should break the legs of whoever dumped it.
+229,AMBIENT,WILD,Yell too loud in the dark and buckshot answers back.
+230,AMBIENT,ANY,"Step back from that breaker box, see the blue arc crawling across the housing!"
+231,AMBIENT,ANY,Pump's been coughing dry for two hours... don't tell me they're shutting the water off again?
+232,AMBIENT,ANY,Who plugged a hotplate into the jury-rigged line? Breakers tripped three times this shift!
+233,AMBIENT,ANY,"Found a key, sure, now try guessing which door in this cursed block it fits."
+234,AMBIENT,ANY,"Radiator's barely lukewarm at one end, though it still thaws your fingers."
+235,AMBIENT,ANY,Something sour drifts up out of that shaft. Keep away from the grate.
+236,AMBIENT,ANY,Somebody lined up every jar by height in the closet... best not mess with it.
+237,AMBIENT,ANY,Elevator cable groaned on the next landing and stalled between floors. Stairs again.
+238,AMBIENT,ANY,Someone's hammering a wall in the side wing again. Hope they don't drop the ceiling on us.
+239,AMBIENT,ANY,Trash chute stinks like sour mash. Time to swap the vent filter.
+240,AMBIENT,ANY,"Plaster flaked off overnight, showed an old red arrow painted underneath."
+241,AMBIENT,ANY,"Last week a guy stepped into the wrong cab... lift took off, left one boot behind."
+242,AMBIENT,ANY,"Mail hasn't run down here in ten years, yet they paste fresh flyers up every week."
+243,AMBIENT,ANY,That bulb over the doorway flickers so bad it splits your skull by dusk.
+244,AMBIENT,ANY,Dampness bloomed green in that corner overnight. Don't go near the wall without salt tomorrow.
+245,AMBIENT,ANY,Water's trickling under the floorboards. Hope the sumps don't flood by morning.
+246,AMBIENT,ANY,Don't tell me they skipped lantern deliveries this shift too? We're stumbling stairs blind.
+247,AMBIENT,ANY,Who left an empty canteen right beneath the main switch? Got a death wish?
+248,AMBIENT,ANY,"Paint's peeling off the jamb in sheets, concrete underneath soaked right through."
+249,AMBIENT,ANY,"If the hall goes dead quiet and smells of ozone, turn around and walk."
+250,AMBIENT,ANY,Word is the last Samosbor crept in without a siren. Lights didn't even blink.
+251,AMBIENT,ANY,Boiler Room flange is bleeding live steam. Don't touch that valve without heavy mitts.
+252,AMBIENT,ANY,"Freezing overhead, scalding pipes underfoot, and a permanent draft slicing your ankles."
+253,AMBIENT,ANY,Cable along the baseboard feels warm to the touch. Half an hour till it smokes.
+254,AMBIENT,ANY,Bare shelf and a busted padlock. Somebody cleaned out this closet before we got here.
+255,AMBIENT,ANY,Tap fresh mortar with a crowbar: hollow ring means a void behind it.
+256,AMBIENT,ANY,"Wonder what they're whispering by the crossover, slipping sideways past the grates..."
+257,AMBIENT,ANY,"A decent vent map beats a rifle these days; a round kills once, a duct saves you twice."
+258,AMBIENT,ANY,Pack too much scrap iron and you bury yourself the second you have to sprint.
+259,AMBIENT,ANY,Dead filter tastes sweet on the exhale... swap it while you still have light!
+260,AMBIENT,ANY,"Catch a sweet whiff of gas from below, don't strike a light while walking."
+261,AMBIENT,ANY,Door hinge swelled up from the damp. Soon that leaf jams shut for good.
+262,AMBIENT,ANY,"Kettles sit dry in the big Canteen, yet something's knocking inside the walk-in cooler."
+263,AMBIENT,ANY,Breath freezes crisp in the Cold Vault. Fingers stick right to the bolt.
+264,AMBIENT,ANY,Duct overhead howled and died. Another damper jammed shut somewhere.
+265,AMBIENT,ANY,"Watch your boots by the grate, bare wires lying straight in the puddle."
+266,AMBIENT,ANY,See that fresh foam round the pipe? Bet someone's old pack is walled up behind it.
+267,AMBIENT,ANY,"One extra pot in your sack feels fine walking, until something chases you."
+268,AMBIENT,ANY,Endless stairwells leave your knees aching by evening. Just want to sit on a step.
+269,AMBIENT,ANY,"Drip, drip, drip in that far dead end two days straight... saws right through your nerves."
+270,AMBIENT,ANY,Stay out of the yellow sludge in the trough. Chews through boot soles in three minutes.
+271,AMBIENT,ANY,"Above the Deep Turbines, roar gets so thick you can scream in someone's ear for nothing."
+272,AMBIENT,ANY,"Down on the lower rails, ore carts roll by themselves sometimes with nobody around."
+273,AMBIENT,ANY,Gotta dry my boots by the radiator again. Sloshed through puddles the whole walk.
+274,AMBIENT,ANY,"Whose note is pinned by the door? Scrawled crooked, pencil tip snapped..."
+275,AMBIENT,ANY,"Hold on, quiet... did you hear metal scrape down that side passage?"
+276,AMBIENT,ANY,"Hallway wiring needs redoing, shame there isn't one roll of tape on the whole floor."
+277,AMBIENT,ANY,"Draft blows north one minute, straight out of the shaft the next. Block can't pick a lung."
+278,AMBIENT,ANY,"See that fresh cement patch? Wasn't there yesterday, mark my words."
+279,AMBIENT,ANY,"While the landing's quiet, check your pouches and cinch those straps tight."
+280,AMBIENT,ANY,"Dry basements still turn up old medkits, if the rats haven't chewed them first."
+281,AMBIENT,ANY,Bulb blew at the crossover. Time to climb over crates blind again.
+282,AMBIENT,ANY,"Dust on the floor's scuffed fresh. Somebody walked past ten minutes ago, tops."
+283,AMBIENT,ANY,"They boarded that locker shut for a reason — empty cavity, or something inside."
+284,AMBIENT,ANY,"Anyone with a working spine, haul those crates clear of the emergency exit."
+285,AMBIENT,ANY,"Great, washbasin tap blew again. Corridor's ankle-deep from wall to wall."
+286,AMBIENT,ANY,So freezing my ears ache under my hat. Almost tempted to jog laps.
+287,AMBIENT,ANY,"If bad air climbs from the lower tiers, chlorine hits us up here last."
+288,AMBIENT,ANY,Half hour of lamp oil left... hope I make the living wing before it dies.
+289,AMBIENT,ANY,Trust another man's route notes at your own risk. Never know where he really led.
+290,AMBIENT,ANY,Catch your toe on those old rail ties in the dark and you kiss the concrete.
+291,AMBIENT,ANY,Noise behind the wall cut off sharp. Quiet like that at noon spells trouble.
+292,AMBIENT,ANY,Powder spoils fast in a damp pocket. Keep your shells close to your ribs.
+293,AMBIENT,ANY,Just once I'd love a full shift with no siren wailing and no pipe bursting.
+294,AMBIENT,ANY,"Third lock they've swapped on this door, still never survives till dawn."
+295,HUNGER,CITIZENS,"They rewrote the porridge roster again, and me at the tail end got nothing but dishwater."
+296,HUNGER,CITIZENS,Gave my last crust to the kid. Now I sit here swallowing air.
+297,HUNGER,CITIZENS,Neighbor fried something on a hotplate last night. Smelled good enough to kick his door in.
+298,HUNGER,CITIZENS,They're already scraping the pot bottom at serving! Dragged ourselves across the Block for nothing.
+299,HUNGER,CITIZENS,Some stew today: cloudy swill and two lonely peas in the whole bowl.
+300,HUNGER,CITIZENS,Just give me a spoon of fat or oil. Dry groats won't even go down my throat anymore.
+301,HUNGER,CITIZENS,"Guys down by the boilers promised to bring up a loaf, still no sign of them."
+302,HUNGER,CITIZENS,Quit staring at my satchel. Been empty since two days back.
+303,HUNGER,CITIZENS,You wouldn't happen to have an onion spare? Trade you half a mug of boiled water.
+304,HUNGER,CITIZENS,Sprats in tomato sauce again. That oil gives me heartburn till sunrise.
+305,HUNGER,CITIZENS,Could at least mix powdered milk for the kids. Grown folks can tough it out.
+306,HUNGER,CITIZENS,Whoever pinched the last tinned beef out of the cupboard last night — that ain't human!
+307,HUNGER,CITIZENS,"Cold gruel makes my teeth ache, yet you can't plug in a hotplate or the fuses blow."
+308,HUNGER,CITIZENS,If my mother saw me sweeping crumbs off a table like this... what a shame.
+309,HUNGER,CITIZENS,"If the kitchen's empty again tonight, I'm heading to the crossroads to barter."
+310,HUNGER,CITIZENS,Stomach's knotted so bad even tobacco makes me sick. Nothing left to kill the sour taste.
+311,HUNGER,CITIZENS,"Heard they had sauerkraut down near the Boiler Room, though who's crazy enough to go there?"
+312,HUNGER,CITIZENS,Soaked a hardtack biscuit in warm water and called it a feast. Look how far we've fallen.
+313,HUNGER,CITIZENS,"Eyes out of my mess tin, friend. That ration was measured out at dawn."
+314,HUNGER,CITIZENS,Bread crumb tastes sour today. Flour must've gone damp in storage again.
+315,HUNGER,CITIZENS,Kill for one potato baked in ash. Almost forgot what real food tastes like.
+316,HUNGER,LIQUIDATORS,"Starving like a dog, and three hours left standing watch."
+317,HUNGER,LIQUIDATORS,"Third day on dry rations, feels like a brick wedged in my throat."
+318,HUNGER,LIQUIDATORS,Wish I could heat a tin somewhere. Sick of scraping cold beef fat with a spoon.
+319,HUNGER,LIQUIDATORS,Gut's growling louder than the radio on post. Embarrassing in front of the locals.
+320,HUNGER,LIQUIDATORS,"After a culvert sweep your stomach turns at food, yet you still have to refuel."
+321,HUNGER,LIQUIDATORS,Who pulled my biscuit out of my chest rig?! Time to check pockets!
+322,HUNGER,LIQUIDATORS,Strength's dropping to zero. Without hot food we'll keel over right on post by shift end.
+323,HUNGER,LIQUIDATORS,Quartermaster hoarded the sugar again. One tea leaf and two crackers for twenty-four hours.
+324,HUNGER,LIQUIDATORS,"Say, Sergeant, any porridge left in the guardhouse? Haven't eaten since morning."
+325,HUNGER,LIQUIDATORS,"Boots rubbed raw, helmet chafed my brow, and an empty belly since the siren blew."
+326,HUNGER,LIQUIDATORS,Ration rotted in the lower airlock damp. Had to dump the whole pack.
+327,HUNGER,LIQUIDATORS,"If this watch drags past midnight, we'll be pulling guard on hard candies alone."
+328,HUNGER,LIQUIDATORS,"Locals grumble in the bread line, meanwhile we've been stuck on plain barley since yesterday."
+329,HUNGER,LIQUIDATORS,"Give me just a slab of cured fat and bread, I'll stand double watch on this stairwell."
+330,HUNGER,LIQUIDATORS,Inside a sealed suit you can't even pop a sweet until you peel the hood off at clean post.
+331,HUNGER,LIQUIDATORS,"Empty-stomach nausea since dawn, and this lousy filter tastes like soot."
+332,HUNGER,LIQUIDATORS,Who left rations on the radiator? Fat'll melt and seize right onto the ribs.
+333,HUNGER,LIQUIDATORS,Hot soup after a sweep would help; hands shake too bad reloading as it is.
+334,HUNGER,LIQUIDATORS,"If we had boiling water I'd mix the soup cube, except the post tap rusted shut."
+335,HUNGER,LIQUIDATORS,Don't climb to the second tier on an empty stomach. You'll black out coming back.
+336,HUNGER,CULTISTS,Don't snatch the bread in haste. Let it rest a moment by the warm pipe.
+337,HUNGER,CULTISTS,"When you're hungry, you hear the concrete breathing under your palms much clearer."
+338,HUNGER,CULTISTS,"A full belly stomps loud and misses the threshold, while we have nowhere to rush."
+339,HUNGER,CULTISTS,Take my heel of bread. I can manage fine till evening.
+340,HUNGER,CULTISTS,"Up in the cold hall, even stale crumb warms your palms."
+341,HUNGER,CULTISTS,"When your belly is empty, your eyes see deeper. Haven't you noticed?"
+342,HUNGER,CULTISTS,We'll finish eating after lights-out. Better sit quietly by the jamb for now.
+343,HUNGER,CULTISTS,Whoever hides crusts under a pillow wakes up with mice trampling their sleep.
+344,HUNGER,CULTISTS,Share your spare crust with whoever keeps quiet by the door. It lifts the weight off you.
+345,HUNGER,CULTISTS,"That earthy taste in your mouth keeps you steady even without bread, if you don't fret."
+346,HUNGER,CULTISTS,"Smell of frying from the upper landing tempts the weak, yet we turn away from it."
+347,HUNGER,CULTISTS,A meager bowl teaches gratitude for warmth instead of grumbling at the cold.
+348,HUNGER,CULTISTS,Whoever eats from a stranger's hand unasked loses their own voice later.
+349,HUNGER,CULTISTS,"Don't scatter crumbs on the sill, dear. Crumbs call the small, hungry things here."
+350,HUNGER,CULTISTS,"Body begs for salt and oil, yet stillness in the chest matters more than supper."
+351,HUNGER,CULTISTS,Plain groats boiled in unsalted water smell like home when you eat with eyes shut.
+352,HUNGER,CULTISTS,We never complain about an empty table. It draws no unwanted guests.
+353,HUNGER,CULTISTS,Press your palm to your belly and breathe even. Hunger settles down by midnight.
+354,HUNGER,CULTISTS,"If someone left a bowl near the elevator, never touch it."
+355,HUNGER,CULTISTS,Let's gather the last crumbs into one kerchief. Maybe there's enough for everyone.
+356,HUNGER,SCIENTISTS,"Blood sugar plummeted, hands are shaking already. Cannot even steady a pipette."
+357,HUNGER,SCIENTISTS,"Hours without a bite, and every line in my notebook is swimming together."
+358,HUNGER,SCIENTISTS,Got a biscuit anywhere? On an empty stomach these acid fumes turn my gut immediately.
+359,HUNGER,SCIENTISTS,"Took a tea break, no leaves left. Back to drinking plain boiled water."
+360,HUNGER,SCIENTISTS,"Body demands calories, and the supply clerk issued two crackers for a full day."
+361,HUNGER,SCIENTISTS,Mold got into the Canteen grain again. Better off gnawing dry hardtack.
+362,HUNGER,SCIENTISTS,"Do not bother me right now. I need hot broth, not foolish questions."
+363,HUNGER,SCIENTISTS,Cognitive error rates double on an empty stomach. Note that in the log.
+364,HUNGER,SCIENTISTS,"Colleague, do you recall if we ate lunch today, or did we work straight through shift?"
+365,HUNGER,SCIENTISTS,Instruments calibrate far cleaner when the tech's stomach is not cramping.
+366,HUNGER,SCIENTISTS,One thought of fried fish and I am ready to drop this inventory and walk to the kettles.
+367,HUNGER,SCIENTISTS,Who ate my apple out of the bottom drawer?! I was saving it as an acidity control!
+368,HUNGER,SCIENTISTS,Dry concentrates without fat sit like lead. Whole department will be down with gastritis soon.
+369,HUNGER,SCIENTISTS,Snap of a cracker carries through three doors in a quiet chamber. Embarrassing to chew.
+370,HUNGER,SCIENTISTS,"Dry ration is pure soy and starch, though at least its shelf life is thirty years."
+371,HUNGER,SCIENTISTS,"If the lab chief doesn't pry extra rations loose, assistants will start chasing alcohol with sugar cubes."
+372,HUNGER,SCIENTISTS,My ears ring louder from starvation than from your decibel meter.
+373,HUNGER,SCIENTISTS,"Feed the duty operator at the console first, then demand tidy graphs."
+374,HUNGER,SCIENTISTS,"Dried-out tinned meat from the last run isn't half bad, if only it had less salt."
+375,HUNGER,SCIENTISTS,Never thought I would catch myself daydreaming about schoolhouse semolina porridge.
+376,HUNGER,WILD,"Hey buddy, toss me a tin. Gut's been twisting itself in knots for three days."
+377,HUNGER,WILD,That four-eyes has tinned meat clinking in his pack. Heard it plain at the corner.
+378,HUNGER,WILD,Got anything to eat? For a decent biscuit I'll show you a stash that'll drop your jaw.
+379,HUNGER,WILD,"Trade a clean circuit board for two tins of condensed milk, right here, right now."
+380,HUNGER,WILD,Smells like somebody's meat roasting behind that door. Makes my jaw ache with spite.
+381,HUNGER,WILD,Canteen cooks used to stash extras behind the freezer. Time to pay a visit.
+382,HUNGER,WILD,So hungry my vision's swimming. Somebody's gonna push their luck today.
+383,HUNGER,WILD,Chew those rock-hard crackers yourself. I want real meat with fat on it.
+384,HUNGER,WILD,"What's crinkling in that pocket? Empty it out, let's see how rich you are!"
+385,HUNGER,WILD,Smells like someone's rendering lard on a burner. Find him and take it!
+386,HUNGER,WILD,"If I don't scare up grain by dusk, I'm shaking down folks walking back from the Market."
+387,HUNGER,WILD,"Nothing to eat, nothing to smoke, and upstairs still trims the rations!"
+388,HUNGER,WILD,"Listen, share that loaf nicely, or do we have to shake you down?"
+389,HUNGER,WILD,Three days on bare crusts. Soon I'll be eyeing the rats in the drain.
+390,HUNGER,WILD,Smirking with a full belly? Let's hear how you sing without water or tins.
+391,HUNGER,WILD,For one tin of pork I'll tear half this floor apart for you. Just point.
+392,HUNGER,WILD,Scooped raw buckwheat straight off the floor yesterday. Grit's still between my teeth.
+393,HUNGER,WILD,"Somebody cracked open a ration pack in that corner! I'd smell it a mile off, don't play dumb."
+394,HUNGER,WILD,What you staring at my hands for? Go three days without food and see how you shake.
+395,HUNGER,WILD,"Hand over a piece nice and quiet, or don't cry when your pack vanishes tonight."
+396,HUNGER,ANY,Stomach's twisted so tight I could chew raw nails!
+397,HUNGER,ANY,Salted sprats again. This cursed oil gives me blistering heartburn.
+398,HUNGER,ANY,"Say, you don't have a spare biscuit rattling around in a pocket?"
+399,HUNGER,ANY,Brain shuts down on an empty gut. Everything keeps slipping right through my fingers.
+400,HUNGER,ANY,When do we get one hot meal in this whole damned week?
+401,HUNGER,ANY,"Kitchen smell teased the whole corridor, yet the pot's probably empty again."
+402,HUNGER,ANY,Give anything for a skillet of fried potatoes with onions and crispy pork fat right now!
+403,HUNGER,ANY,"Cinched my belt to the last notch, and my pants still slide down."
+404,HUNGER,ANY,Nothing left but rock-hard crackers. Snap every tooth in your head without hot water.
+405,HUNGER,ANY,Feels like cats clawing inside my ribs. Ears ringing from sheer weakness.
+406,HUNGER,ANY,Two more hours and I start gnawing raw pearl barley straight from the sack.
+407,HUNGER,ANY,What you chewing on the sly round that corner? Share at least a crust with a pal.
+408,HUNGER,ANY,"Sick to death of this thin slop. No salt in it, not a trace of meat."
+409,HUNGER,ANY,Not a crumb since dawn. Knees keep buckling right under me as I walk.
+410,HUNGER,ANY,"Fine, I'll hold out till evening serving, long as they don't shut the kitchen early."
+411,HUNGER,ANY,Who took the last tin off the top shelf? Own up straight right now.
+412,HUNGER,ANY,Hunger turns me mean as a stray dog. Can't even stand myself like this.
+413,HUNGER,ANY,Swallowing spit on an empty belly. Wish I could dig up even an edible root.
+414,HUNGER,ANY,"After a march like that I'd eat half an ox, except good luck finding beef under all this concrete."
+415,HUNGER,ANY,Stare at an empty bowl and wonder: can I really make it to Wednesday on water alone?
+416,HUNGER,ANY,Let's sit on that crate and split the last cracker. My legs won't go another step.
+417,HUNGER,ANY,Just one sugar lump under my tongue would help. Legs feel stuffed with cotton.
+418,THIRST,CITIZENS,Standpipe valve froze up again. Waiting on the plumber since sunrise.
+419,THIRST,CITIZENS,"Insiders drained all the boiled water into thermoses, leaving us to haul from the tank."
+420,THIRST,CITIZENS,"Kid's begging for a drink, and my milk can has two drops rattling at the bottom."
+421,THIRST,CITIZENS,Neighbor boiled water in an old linseed oil tin. Stench makes your eyes water.
+422,THIRST,CITIZENS,"Water line's longer than the bread line, and folks are shoving by the tap again."
+423,THIRST,CITIZENS,"Run down to the Boiler Room, maybe you can tap half a mug from the clean return pipe."
+424,THIRST,CITIZENS,"Boil dirty water twice, or your gut cramps so bad you won't stand back up."
+425,THIRST,CITIZENS,Got a swallow left in your canteen? Mouth's been dry as dust since morning.
+426,THIRST,CITIZENS,Tap's hissing air with nothing coming out. Did the main line burst downstairs again?
+427,THIRST,CITIZENS,"Strain that murky stuff through gauze first, else grit crunches straight between your teeth."
+428,THIRST,CITIZENS,Shame you can't haul clean snow in from outside. Forgot what cold water tastes like.
+429,THIRST,CITIZENS,Old timer in the corner's fading fast without a drink. Let him have a mug ahead of the line!
+430,THIRST,CITIZENS,"Run stairs all day long, come evening you down half a liter without blinking."
+431,THIRST,CITIZENS,Somebody dumped salt in the communal tank?! Break the hands off whoever pulled that stunt!
+432,THIRST,CITIZENS,"Those salted crackers make you twice as thirsty, and my mug's bone dry."
+433,THIRST,CITIZENS,Two hours hauling water up from the lower tier leaves your back bent for a week.
+434,THIRST,CITIZENS,"If the tap doesn't run by evening, we'll be melting frost off the Cold Vault."
+435,THIRST,CITIZENS,"Kids drink first, then the sick, and grown men wait till next shift."
+436,THIRST,CITIZENS,My whole family stretches one liter till tomorrow. Don't spill a drop by accident!
+437,THIRST,CITIZENS,Right now I'd work an extra shift out of turn just for a glass of cool stewed fruit.
+438,THIRST,LIQUIDATORS,Throat goes parched inside a gas mask in five minutes. Makes you want to howl.
+439,THIRST,LIQUIDATORS,Canteen's been bone dry since yesterday's detail. Reporting to the commander right after sweep.
+440,THIRST,LIQUIDATORS,Sweated buckets inside this chem suit by the boilers. Where's the drinking tank around here?
+441,THIRST,LIQUIDATORS,Bastard! Who punched shrapnel through my canteen?! Just filled it to the brim this morning.
+442,THIRST,LIQUIDATORS,That brackish water only makes the thirst bite harder. No relief in it.
+443,THIRST,LIQUIDATORS,Just gotta push on to the forward post. There's a sealed spare jerrycan waiting there.
+444,THIRST,LIQUIDATORS,Don't gulp on the run. Catch your breath first and rinse your mouth with one sip.
+445,THIRST,LIQUIDATORS,"Helmet slips over my brow, sweat stings my eyes, and not one drop rattles in the canteen."
+446,THIRST,LIQUIDATORS,Gasket's leaking on this issue canteen. Tunic's soaked through and still nothing to drink.
+447,THIRST,LIQUIDATORS,"Anyone carrying alcohol wipes, don't be stupid and drink them. You'll go blind on post."
+448,THIRST,LIQUIDATORS,"Third tier's sloshing ankle-deep in muck, yet one clean mouthful is worth its weight in gold."
+449,THIRST,LIQUIDATORS,After a smoke screen your throat scrapes like sandpaper till you tilt a cup back.
+450,THIRST,LIQUIDATORS,Water cart from the upper landing's overdue. Don't tell me the passage caved in again?
+451,THIRST,LIQUIDATORS,"Soldier, don't swill raw water from the fire hose! Nothing inside there but rusty slime."
+452,THIRST,LIQUIDATORS,"Let me wet my whistle before shift, else all they'll hear on the radio is croaking."
+453,THIRST,LIQUIDATORS,Old filter pulls stiff as mud. Hauling breath through it dried my mouth clean out by patrol end.
+454,THIRST,LIQUIDATORS,"Give me boiling water in an aluminum mug. Don't care if it tastes like iron, long as it's hot."
+455,THIRST,LIQUIDATORS,Orders are orders: last swallow in the squad goes to the medic and the wounded.
+456,THIRST,LIQUIDATORS,"Steams like a bathhouse inside the hood, yet you can't take a sip till you're behind a closed bulkhead."
+457,THIRST,LIQUIDATORS,"Going to check depot reserves. If those shelves are dry, I'm sending men to the cisterns."
+458,THIRST,CULTISTS,Don't drink out of the bottom ditch. Your lips will burn till morning.
+459,THIRST,CULTISTS,Wait patiently for the shared mug. A dry throat chatters less nonsense down the corridor.
+460,THIRST,CULTISTS,"Drops seeping from the seam look clear and sweet, though never touch your tongue to them."
+461,THIRST,CULTISTS,Whoever held the bulkhead longest always drinks from the ladle first.
+462,THIRST,CULTISTS,"Damp walls weep in every corner, yet inside your mouth it still feels packed with ash."
+463,THIRST,CULTISTS,"Water sank deep below, down where we have never lit a candle yet."
+464,THIRST,CULTISTS,"Give your spare sip to a neighbor, and the path to a warm corner stays clear."
+465,THIRST,CULTISTS,Never look at your reflection in a still puddle while thirst gnaws. Water keeps strangers' memories.
+466,THIRST,CULTISTS,"Take tiny sips and don't clatter your teeth on the rim, lest you wake the quiet."
+467,THIRST,CULTISTS,"When pipes sing overhead while the tap stays dry, that means the house itself is drinking."
+468,THIRST,CULTISTS,Ice from the Cold Vault tastes hollow and sharp. It never fools real thirst.
+469,THIRST,CULTISTS,Don't ask for extra water before checking whether the elders in the corner have enough.
+470,THIRST,CULTISTS,"If you hear water splashing behind a dry partition, step back. That isn't our spring."
+471,THIRST,CULTISTS,Bitter tea steeped from dried herbs quenches thirst better than raw boiled water.
+472,THIRST,CULTISTS,Dab your lips with a damp rag and breathe through your nose. You'll last till morning ration.
+473,THIRST,CULTISTS,"Warm radiator water smells of iron, yet it keeps a living soul upright."
+474,THIRST,CULTISTS,"Each drop follows the pipe to its resting place, while we wait our turn in silence."
+475,THIRST,CULTISTS,Whoever spills clean water across the threshold in anger will beg for a sip tomorrow.
+476,THIRST,CULTISTS,Thirst scrubs pride right out of your eyes. Sit against the wall and let it pass.
+477,THIRST,CULTISTS,Don't cast jealous eyes on a neighbor's canteen. Your own road will water you when it's time.
+478,THIRST,SCIENTISTS,Distilled water all went into rinsing flasks. Nearly ready to drain the tubing drips.
+479,THIRST,SCIENTISTS,Dehydration already impairs coordination. I can barely separate tick marks on the gauge.
+480,THIRST,SCIENTISTS,Dry cryo-unit air parches mucous membranes worse than the Boiler Room. Water needed immediately.
+481,THIRST,SCIENTISTS,"Boil that condensate through activated carbon. Unfiltered, it carries heavy impurities."
+482,THIRST,SCIENTISTS,Brown precipitate settled on the bottom of my mug. Did the cooling loop breach again?
+483,THIRST,SCIENTISTS,Who drank the water off my bench?! That was my titration control solution!
+484,THIRST,SCIENTISTS,"Spare two swallows, please. Concrete dust already has me coughing dry."
+485,THIRST,SCIENTISTS,"Blood viscosity climbs fast without fluids, and then cognition drops off a cliff."
+486,THIRST,SCIENTISTS,"Colleague, do you have a spare saline ampoule? Thirst is getting unbearable."
+487,THIRST,SCIENTISTS,Ammonia fumes leave pure bitterness on the tongue. Not even strong tea cuts through it.
+488,THIRST,SCIENTISTS,"If tap service is not restored by shift change, we will have to melt frost off the cryo walls."
+489,THIRST,SCIENTISTS,Do not drink condensate off copper tubing! You will poison yourself with heavy metals.
+490,THIRST,SCIENTISTS,"Dry rations without a full glass of water are a straight ticket to ulcers, yet nobody listens."
+491,THIRST,SCIENTISTS,I would trade half the Archives right now for one bottle of warm canteen lemonade.
+492,THIRST,SCIENTISTS,Kettle's coated with a finger-thick crust of scale again. Wish they issued descaling tablets.
+493,THIRST,SCIENTISTS,Lips are splitting from dry chlorine air. Need petroleum jelly before they bleed.
+494,THIRST,SCIENTISTS,Drinking industrial alcohol for thirst is strictly forbidden! How many times must I repeat that?!
+495,THIRST,SCIENTISTS,Alkali concentration in this sample sits three orders above norm. Do not even sniff it.
+496,THIRST,SCIENTISTS,"Leave me half a cup for the evening assay, then take whatever remains."
+497,THIRST,SCIENTISTS,"Until we repair the still, we drink boiled reserves out of the backup tanks."
+498,THIRST,WILD,Throat feels like rough sandpaper. Kill for a mug of lukewarm Boiler Room water right now.
+499,THIRST,WILD,"Hey pal, spare a drink? I'll trade you an intact flashlight minus batteries."
+500,THIRST,WILD,"Hand over that canteen nice and easy, or you'll be licking drops off the concrete later."
+501,THIRST,WILD,One full milk can of clean water buys half an ammo locker at the Market these days.
+502,THIRST,WILD,Those folks behind the steel bulkhead definitely have water. Heard the pipe humming myself.
+503,THIRST,WILD,Can't even force tinned meat down dry. Might as well keel over right here.
+504,THIRST,WILD,Drink quiet and stop slurping like that. Three pairs of hungry eyes are counting every swallow.
+505,THIRST,WILD,"Hear that canteen sloshing on your hip? Share like a pal, or I'll check it myself."
+506,THIRST,WILD,"Thought about draining a radiator? That's antifreeze, idiot, blinds you inside an hour!"
+507,THIRST,WILD,Ceiling was dripping in that basement yesterday. Think I'll set my mess tin underneath.
+508,THIRST,WILD,"Market rat charged half a pack of smokes for three sips from someone else's canteen, bastard."
+509,THIRST,WILD,Tongue swelled up so thick I can barely talk. Anybody got a single drop left?
+510,THIRST,WILD,"If they don't open water to our tier, we're marching down to the pump room with crowbars."
+511,THIRST,WILD,"Hide your water deeper than your ammo. Without a drink, two days puts you flat."
+512,THIRST,WILD,"Look, that passerby's got two canteens jingling on his belt. Let's corner him round the bend."
+513,THIRST,WILD,"Quit spilling past the cup, butterfingers! Every drop costs more than gold right now."
+514,THIRST,WILD,"Sour stuff in this jerrycan, sure, still beats swallowing dry spit."
+515,THIRST,WILD,"Pass that milk can over. I drink first, you keep watch on the stairwell."
+516,THIRST,WILD,Give me five minutes with whoever ripped the shower tap off. I'd dunk his head in a barrel.
+517,THIRST,WILD,Cold beer from a corner stand sounds like heaven compared to sucking rusty pipe sludge.
+518,THIRST,ANY,Feels like my mouth is stuffed with dry wool. Anybody got a swallow of water?
+519,THIRST,ANY,Second day squeezing one drop at a time from a dry tap. Pure misery...
+520,THIRST,ANY,So parched my dry tongue is literally stuck to the roof of my mouth.
+521,THIRST,ANY,Don't drink out of that puddle by your boots. Washed mud off my heels in it yesterday.
+522,THIRST,ANY,"Empty canteen clangs on my hip, and the nearest working standpipe is two flights up."
+523,THIRST,ANY,Rusty silt pouring out of the pipe again. Might have to strain it through a clean shirt.
+524,THIRST,ANY,Just one sip to wet my throat. Can barely force a normal word out.
+525,THIRST,ANY,"When there's nothing to drink, you don't even want a smoke. Just dry bitterness in your mouth."
+526,THIRST,ANY,"Washhouse floor's underwater everywhere, yet none of it's drinkable — pure soap and lye."
+527,THIRST,ANY,Sweated every drop out in the Boiler Room heat. Give anything for a mug of ice water...
+528,THIRST,ANY,Wish this boiling water would cool down already. Tired of scalding my tongue.
+529,THIRST,ANY,Who took the last drink from the shared milk can? Why's the bottom bone dry?!
+530,THIRST,ANY,Won't get far without clean water. Everyone's legs will give out by evening.
+531,THIRST,ANY,Canteen filter clogged solid. Only orange silt pushes through the mesh.
+532,THIRST,ANY,"Lips cracked till they bleed, and clean water's nowhere to be found in the Block."
+533,THIRST,ANY,"Hey, leave at least two swallows at the bottom. Don't drain the whole bottle in one go!"
+534,THIRST,ANY,"Dry cough's choking me, and nothing to chase it with. Just swallowing air."
+535,THIRST,ANY,"If dust scratches your throat, try breathing only through a damp cloth."
+536,THIRST,ANY,Checked the whole stairwell for a working tap. Every last one has dry caps.
+537,THIRST,ANY,Let's split the last swallow between us. Somehow we'll scrape through till night shift.
+538,THIRST,ANY,Don't mix up the jerrycans in the dark. The left one holds lamp diesel.
+539,SLEEP,CITIZENS,"Kid just drifted off on the mattress, keep it down for god's sake."
+540,SLEEP,CITIZENS,"My husband and I sleep in shifts, someone's gotta watch the door."
+541,SLEEP,CITIZENS,"Neighbors banged stools around all night again, didn't shut an eye."
+542,SLEEP,CITIZENS,"Our medic fell asleep sitting right on his stool, dropped his bandage."
+543,SLEEP,CITIZENS,"Bunks in the corner are all taken, guess I'm curling up in my coat."
+544,SLEEP,CITIZENS,"Kept hearing someone rattle the handle outside all night, couldn't sleep."
+545,SLEEP,CITIZENS,"Tucked the kids near the warm pipe, while we sit up till morning."
+546,SLEEP,CITIZENS,"Siren wailed three times last night, now I'm stumbling round half-dead."
+547,SLEEP,CITIZENS,"Wrap up in that old blanket by the wall, I'll watch the kettle."
+548,SLEEP,CITIZENS,"Can't get proper rest, keep dreaming of endless stairs with no rails."
+549,SLEEP,CITIZENS,Who's stomping boots out in the hall? Night shift just lay down!
+550,SLEEP,CITIZENS,"If I don't catch two hours before rounds, I'll drop right by the lathe."
+551,SLEEP,CITIZENS,"Can't lie on cold concrete long, your kidneys seize up before dawn."
+552,SLEEP,CITIZENS,"Leave a dim lamp in the corner, the little ones cry in pitch dark."
+553,SLEEP,CITIZENS,"Mattress springs poke right through my ribs, don't care, just wanna sleep."
+554,SLEEP,CITIZENS,"I'll shove my rucksack under my head, beats raw concrete anyway."
+555,SLEEP,CITIZENS,"Bay sounds quiet enough, till you shut your eyes and wait for sirens."
+556,SLEEP,CITIZENS,"Wake me in two hours, yeah? Still gotta queue up for grain."
+557,SLEEP,CITIZENS,Old woman on that cot snores louder than the vent shaft.
+558,SLEEP,CITIZENS,"Eyelids are shutting on the move, gonna nod off right at the threshold."
+559,SLEEP,LIQUIDATORS,"Fourth shift straight without real shut-eye, vision's all gray fog."
+560,SLEEP,LIQUIDATORS,"Hand off the post to relief and drop, rifle's already dipping to the floor."
+561,SLEEP,LIQUIDATORS,"Guard duty in an empty stairwell drains you worse than a sweep, makes me sick."
+562,SLEEP,LIQUIDATORS,"Nod off on active watch and you wake up on the missing list, rookie."
+563,SLEEP,LIQUIDATORS,Where the hell is my relief? Legs are buckling under this armor.
+564,SLEEP,LIQUIDATORS,"After patrolling the drain line, my boots feel like lead weights."
+565,SLEEP,LIQUIDATORS,"Could prop my eyelids up with matchsticks, and lights-out is still hours off."
+566,SLEEP,LIQUIDATORS,"Learned to sleep standing back in training, just don't lean on the stock."
+567,SLEEP,LIQUIDATORS,"If your partner nods off on watch, wake him fast, no report up the chain."
+568,SLEEP,LIQUIDATORS,"Took the helmet off, feels like dropping a sack of bricks. Ten minutes' rest."
+569,SLEEP,LIQUIDATORS,"Chief swore relief would arrive by midnight, so where is that crew?"
+570,SLEEP,LIQUIDATORS,"Gotta sleep in full rig with boots laced, just in case the siren blows."
+571,SLEEP,LIQUIDATORS,"Pipe behind my back hums so steady it rocks you... stay sharp, don't fade."
+572,SLEEP,LIQUIDATORS,"Eyes red as coals from smoke and zero sleep, give me one hour flat."
+573,SLEEP,LIQUIDATORS,Who spilled diesel on the bunks yesterday? Stinks too foul to lie down!
+574,SLEEP,LIQUIDATORS,"Weak coffee doesn't touch it anymore, only cold water in the face works."
+575,SLEEP,LIQUIDATORS,"Curl up by the breaker box, and within an hour you're stiff as a board."
+576,SLEEP,LIQUIDATORS,Don't dare shut your eyes in this sector. Last guy lost his carbine.
+577,SLEEP,LIQUIDATORS,"Every rustle on watch sounds like boots, while my chin hits my chest."
+578,SLEEP,LIQUIDATORS,"Gonna splash ice water on my face, or I'll plant right onto the console."
+579,SLEEP,CULTISTS,"Do not sleep by the iron grate, you might wander into another landing."
+580,SLEEP,CULTISTS,Anyone who sleeps facing a cold wall wakes up wearing someone else's name.
+581,SLEEP,CULTISTS,"Three days without sleep now, and still I hear the doors swapping places."
+582,SLEEP,CULTISTS,"Never lie down before common quiet, the Block dislikes those who turn away."
+583,SLEEP,CULTISTS,"Do not doze above the sluice, you will roll into sour water without a sound."
+584,SLEEP,CULTISTS,"Fall asleep in the cold hall, and frost takes you softly without pain."
+585,SLEEP,CULTISTS,"Sleep here is thin spring ice, press too hard and down you slip."
+586,SLEEP,CULTISTS,"Before resting, mend the chalk by the door and whisper your name to keep it."
+587,SLEEP,CULTISTS,"Deep sleep is worse than the Fog, dark halls pull sleepers toward them."
+588,SLEEP,CULTISTS,"Sit with your back to a warm seam, nothing touches you while the candle lasts."
+589,SLEEP,CULTISTS,"I dreamed of a long bridge with no rails, and someone beneath calling us to supper."
+590,SLEEP,CULTISTS,"Do not wake the old man if he mutters in sleep, he listens to lower pipes."
+591,SLEEP,CULTISTS,"Sleep softly, and keep your boots tucked close beside the bench just in case."
+592,SLEEP,CULTISTS,"Rest now, dear one, I will sit by the threshold with a stub until lamps shift."
+593,SLEEP,CULTISTS,"When you sleep in the shared room, the walls hold everyone safe from the chill."
+594,SLEEP,CULTISTS,"Never sleep in muddy boots, fresh tracks lead unwanted guests right to your bed."
+595,SLEEP,CULTISTS,Those who never sleep start hearing voices inside the steady vent hum.
+596,SLEEP,CULTISTS,"Shut your eyes a while, but keep one palm on warm stone to remember home."
+597,SLEEP,CULTISTS,"At night it is quieter beneath concrete, and dreams come straight without static."
+598,SLEEP,CULTISTS,"Fold your hands over your chest and do not fear dark, nothing comes till dawn."
+599,SLEEP,SCIENTISTS,"Filling out a third logbook under emergency light, letters are blurring together."
+600,SLEEP,SCIENTISTS,"Without sleep my handwriting goes sideways, I cannot tell a zero from an eight."
+601,SLEEP,SCIENTISTS,"Green screen burns my eyes, while punch tape keeps creeping out onto the floor."
+602,SLEEP,SCIENTISTS,"Sleep schedule is wrecked again, my cognitive curve is sliding straight downhill."
+603,SLEEP,SCIENTISTS,"Give me two hours of rest, or I will mix up reagents with pure ethanol."
+604,SLEEP,SCIENTISTS,Sleep loss skews reading accuracy worse than interference from power mains.
+605,SLEEP,SCIENTISTS,"Coffee ran out two days ago, we are running on sheer stubbornness and ammonia."
+606,SLEEP,SCIENTISTS,"Dozed off for ten minutes over the microscope, forehead still aches from it."
+607,SLEEP,SCIENTISTS,"If I dream about pressure drop charts one more time, I am quitting tomorrow."
+608,SLEEP,SCIENTISTS,"Someone must watch the thermostat, the rest may lie down until three."
+609,SLEEP,SCIENTISTS,"Do not set a loud alarm in the lab, reagents are sensitive to vibration."
+610,SLEEP,SCIENTISTS,"Forty-eight hours awake, and now I am holding conversations with the test rig."
+611,SLEEP,SCIENTISTS,"Closing my eyes for fifteen minutes, wake me the moment the plotter clicks."
+612,SLEEP,SCIENTISTS,"My back is locked so stiff I cannot straighten up, need to crawl onto a cot."
+613,SLEEP,SCIENTISTS,Remarkable how the brain still tries to plot curves while half-asleep.
+614,SLEEP,SCIENTISTS,"Put a lab coat under your head, it is going into decon laundry anyway."
+615,SLEEP,SCIENTISTS,"While the team sleeps, I will recheck yesterday's logs in peace and quiet."
+616,SLEEP,SCIENTISTS,Do not sleep near an active autoclave! Did everyone forget the last incident?
+617,SLEEP,SCIENTISTS,"That damned lamp flickers at forty hertz, no curtain can block it out."
+618,SLEEP,SCIENTISTS,"Nodding off sitting up, colleague, cover the console for half an hour please."
+619,SLEEP,WILD,"Sleep with one eye cracked and a blade up my sleeve, that's our resort."
+620,SLEEP,WILD,"Would kill to crash behind the boiler drums, at least the pipe stays warm."
+621,SLEEP,WILD,"Pass out in an open corridor, wake up barefoot, pantless, with an empty pack."
+622,SLEEP,WILD,"Never kip in someone else's corner, they'll slit your throat for two tin cans."
+623,SLEEP,WILD,"Find a dry utility closet, wedge the door with a crowbar, and drop till dawn."
+624,SLEEP,WILD,"Eyes are slamming shut, gotta lean against this wall while it's quiet."
+625,SLEEP,WILD,First idiot to snore in the room gets stripped clean before daylight.
+626,SLEEP,WILD,"Wake me for anything stupid and you take a pistol butt to the teeth, got it?"
+627,SLEEP,WILD,"Hit the bunks, I'll watch the door with my sawn-off first hour, then we swap."
+628,SLEEP,WILD,"Screw your lights-out, my legs ache bad enough to drop dead right here."
+629,SLEEP,WILD,Sleep on iron grates and your ribs come up checkered like cheap salami.
+630,SLEEP,WILD,Who swiped my old boots for the night? Ain't stepping barefoot on concrete!
+631,SLEEP,WILD,"Toss your padded jacket on the crates and lie down, stop pacing like a stray."
+632,SLEEP,WILD,"Hear the tin can rattle on the tripwire, wake me fast and shut your trap."
+633,SLEEP,WILD,"Got maybe four hours sleep in three days, could pass out behind that crate."
+634,SLEEP,WILD,"Feet throbbing, back cracking, haven't seen a real pillow since last spring."
+635,SLEEP,WILD,"Quit wheezing right in my ear, moron! Nerves are frayed thin enough already."
+636,SLEEP,WILD,"Would shut my eyes an hour, yeah, but who around here watches you for free?"
+637,SLEEP,WILD,"Roll into tarp by the pipe, just keep your boots off hot metal or they melt."
+638,SLEEP,WILD,Anyone who sleeps heavy in this block doesn't stick around this world long.
+639,SLEEP,ANY,"Already asleep on my feet, one more minute and my skull hits concrete."
+640,SLEEP,ANY,"Just half an hour curled in a dry alcove, my legs feel like wet cotton."
+641,SLEEP,ANY,"Feels like dry sand under my eyelids, but no way can I sleep in this hall."
+642,SLEEP,ANY,"Second straight shift awake, already hearing voices that aren't even there."
+643,SLEEP,ANY,Overhead bulb buzzes so steady it pulls my eyelids down like lead.
+644,SLEEP,ANY,"Just wanna lean on a warm pipe two minutes, long as I don't sit down."
+645,SLEEP,ANY,Three nights without sleep and that steady vent hum starts sounding like a siren.
+646,SLEEP,ANY,"Brain's cooked from exhaustion, let me sit on this crate for five minutes."
+647,SLEEP,ANY,"Soon as I shut my eyes, feels like somebody behind me taps my shoulder."
+648,SLEEP,ANY,"Stepping into the corner two minutes to catch my breath, nudge me if anything moves."
+649,SLEEP,ANY,"When do we ever sleep like normal people, without these endless sirens and rounds?"
+650,SLEEP,ANY,"Got no strength left, yet lying on bare concrete chills your spine by morning."
+651,SLEEP,ANY,"Don't let me pass out, keep talking about anything, for god's sake!"
+652,SLEEP,ANY,Lie down for one single second and you drop straight down like falling into a pit.
+653,SLEEP,ANY,One thought in my head: make it to a dry mattress and crash until dawn.
+654,SLEEP,ANY,"Talking right at you while half asleep, already dreaming on my feet."
+655,SLEEP,ANY,"Just need to survive till shift end, then I'll drop dead-asleep on bare planks."
+656,SLEEP,ANY,"Yawned so hard I nearly dislocated my jaw, gotta splash cold water."
+657,SLEEP,ANY,"We'll manage without pillows somehow, just need to live till things go quiet."
+658,SLEEP,ANY,"Keep it down in the hall, let folks rest an hour before the next watch."
+659,RELIEF,CITIZENS,"Floor lead walked off with the washroom key again, what's wrong with people!"
+660,RELIEF,CITIZENS,"Neighbors fouled right round the corner, can't walk there in the dark, shameless."
+661,RELIEF,CITIZENS,"Washhouse pipe burst, boiling steam everywhere, scared to even step inside."
+662,RELIEF,CITIZENS,Gonna slip into the empty utility room by the lift while folks fetch water.
+663,RELIEF,CITIZENS,"So many people packed in one block, and only one working toilet left on the floor."
+664,RELIEF,CITIZENS,"Stall bulb blew out again, gotta feel my way in with a pocket torch."
+665,RELIEF,CITIZENS,Knock three times before yanking the handle! Can't you see it's latched inside?
+666,RELIEF,CITIZENS,"No paper, no water, door hanging off one hinge, what a way to live."
+667,RELIEF,CITIZENS,"Kid's desperate to go, let us skip the queue for god's sake, don't torture him!"
+668,RELIEF,CITIZENS,"Raw tap water's got my gut twisting all day, can't step far from the stall."
+669,RELIEF,CITIZENS,Who leaves the door swung open? Stench drifts right down the living hall!
+670,RELIEF,CITIZENS,"Oughta twist some wire round that latch, everyone barges in without knocking."
+671,RELIEF,CITIZENS,"By the time the queue moves, you forget why you ran from the far end of the block."
+672,RELIEF,CITIZENS,"Wait outside the door a minute, just hitching my trousers up and coming out."
+673,RELIEF,CITIZENS,"They dumped bleach lime in the corner, can't even breathe, stings your eyes."
+674,RELIEF,CITIZENS,"Heading to the old drain behind storage, at least nobody's hanging round there."
+675,RELIEF,CITIZENS,"Somebody dropped a boot straight in the drain, now water's ankle-deep."
+676,RELIEF,CITIZENS,"After that thin gruel, half the block's queueing by the latrine till evening."
+677,RELIEF,CITIZENS,"Had to go right before the siren blew, just my rotten luck!"
+678,RELIEF,CITIZENS,"Hold the door from outside a second, that stupid latch broke right off."
+679,RELIEF,LIQUIDATORS,"Cover the turn two minutes, gotta drop my rig and take a leak."
+680,RELIEF,LIQUIDATORS,"Corner's clear, stepping behind the bulkhead, keep your safety off."
+681,RELIEF,LIQUIDATORS,"Stepping off a minute to relieve myself, keep eyes on the main stairwell."
+682,RELIEF,LIQUIDATORS,"Head on this landing got smashed to bits, have to hike to the far airlock."
+683,RELIEF,LIQUIDATORS,"Hold my radio, back in a flash, just don't bump the channel dial."
+684,RELIEF,LIQUIDATORS,"By the time you unbuckle this rig and chem-suit, easier to foul your pants."
+685,RELIEF,LIQUIDATORS,Riskiest minute on patrol is sitting in a stall with your trousers down.
+686,RELIEF,LIQUIDATORS,"Got you covered, make it quick, just don't set your rifle down far."
+687,RELIEF,LIQUIDATORS,"Drain line stinks no different from a latrine anyway, step behind the pillar."
+688,RELIEF,LIQUIDATORS,"Don't step in there without a lamp, the cellar grate gave out yesterday."
+689,RELIEF,LIQUIDATORS,"Two minutes tops, trooper, still got the whole fourth flight to sweep."
+690,RELIEF,LIQUIDATORS,"Tight belt jammed at the worst moment, nearly cut the buckle off with my knife."
+691,RELIEF,LIQUIDATORS,"Hey, outside the door! Friendly in here, don't roll a frag through the crack!"
+692,RELIEF,LIQUIDATORS,Nature calls on duty and all your parade discipline goes straight to hell.
+693,RELIEF,LIQUIDATORS,Who stacked crates inside the old latrine? Can't even turn or squat in here.
+694,RELIEF,LIQUIDATORS,"Found an empty corner at least, mind keeping watch a minute?"
+695,RELIEF,LIQUIDATORS,"Thank god you can step in without a gas mask, or I'd suffocate."
+696,RELIEF,LIQUIDATORS,"Hurry it up in there, relief's coming down the stairs, time to form up."
+697,RELIEF,LIQUIDATORS,"Ducking behind the drum two minutes, whistle low if anyone hits the stairs."
+698,RELIEF,LIQUIDATORS,"Water's freezing solid in the drain, better sprinkle salt before watch ends."
+699,RELIEF,CULTISTS,"I step into shadow behind the pipe, honor the dry threshold, spare the seam."
+700,RELIEF,CULTISTS,"Clean behind the boilers in the far corner, just do not bring a candle after me."
+701,RELIEF,CULTISTS,"Hear water murmuring in the old pipes? Good, they have not run dry yet."
+702,RELIEF,CULTISTS,"Keep filth off living concrete, foul tracks draw bad things behind them."
+703,RELIEF,CULTISTS,I will tend my need quietly behind the partition and return to the door.
+704,RELIEF,CULTISTS,"Water carries the excess down below, where even stone forgives everything."
+705,RELIEF,CULTISTS,"Leave no trace near clean walls, walk over to the far drainage grate."
+706,RELIEF,CULTISTS,"Hang tarp across the doorway, living eyes have no reason to watch human need."
+707,RELIEF,CULTISTS,Turn toward the light a moment while I step into the dark blind corner.
+708,RELIEF,CULTISTS,"The Washhouse drain sits open and warm water hums, nobody bothers you there."
+709,RELIEF,CULTISTS,Whoever defiles the prayer threshold will never be let back out of the hall.
+710,RELIEF,CULTISTS,"Step over where old cast iron hums, water takes everything away quickly there."
+711,RELIEF,CULTISTS,"Keep quiet a moment, do not call my name until I walk back into the light."
+712,RELIEF,CULTISTS,Even a body in silence needs its own quiet corner away from strangers' eyes.
+713,RELIEF,CULTISTS,Bring a handful of lime afterward so the air behind the door stays clean.
+714,RELIEF,CULTISTS,"Do not rattle the bolt for nothing, that old door barely clings to its hinges."
+715,RELIEF,CULTISTS,Warm steam hides a person from staring eyes better than any steel leaf.
+716,RELIEF,CULTISTS,"Never walk barefoot across wet closet tile, you will catch cold from the slab."
+717,RELIEF,CULTISTS,"Stepping to the grate a minute, if the siren cries, whisper for me."
+718,RELIEF,CULTISTS,"Back soon, just rinsing road dust off my hands in the clean runoff."
+719,RELIEF,SCIENTISTS,"Brief sanitary break, do not touch the test tubes on my bench without me!"
+720,RELIEF,SCIENTISTS,"Stepping into the washroom two minutes, do not bump my rig calibration."
+721,RELIEF,SCIENTISTS,"Physiology wins out, the daily schedule can wait five minutes."
+722,RELIEF,SCIENTISTS,"Tap in the stall is dry, though the drain still works, I will be quick."
+723,RELIEF,SCIENTISTS,"Leave the autoclave untouched, pressure is dialed in! Gone two minutes."
+724,RELIEF,SCIENTISTS,"Colleague, cover the plotter for me, your water has wrecked my gut since dawn."
+725,RELIEF,SCIENTISTS,Who poured reagent into the washroom sink? It will melt the plastic pipes!
+726,RELIEF,SCIENTISTS,"Must hike to the next wing, our washroom has been welded shut since yesterday."
+727,RELIEF,SCIENTISTS,"Remove your glasses before stepping in that closet, drop them and they are gone."
+728,RELIEF,SCIENTISTS,"Impossible to work five straight hours on a bursting bladder, excuse me."
+729,RELIEF,SCIENTISTS,"Just washing my hands in clean water, then straight back to magnetic tapes."
+730,RELIEF,SCIENTISTS,Hope at least one bulb works inside that closet behind the stairwell today?
+731,RELIEF,SCIENTISTS,"Since drinking tea from the Boiler Room, I run to the corner every forty minutes."
+732,RELIEF,SCIENTISTS,"Pull the door tighter from outside, draft cuts straight across the lower back."
+733,RELIEF,SCIENTISTS,"Hit right in the middle of a trial, watch the timer for me, please!"
+734,RELIEF,SCIENTISTS,"Our med-post ran out of filter paper too, might have to grab shop rags."
+735,RELIEF,SCIENTISTS,"Sanitation first, grand science second, without a toilet any station halts."
+736,RELIEF,SCIENTISTS,"Peel your gloves off before stepping behind the screen, keep chemicals off clothes!"
+737,RELIEF,SCIENTISTS,Someone latched it inside for forty minutes! Is he asleep on the bowl?
+738,RELIEF,SCIENTISTS,"Ducking into the utility room a second, if the lab chief calls, say breaker box."
+739,RELIEF,WILD,Anyone sticks their head round that corner gets a wrench across the teeth!
+740,RELIEF,WILD,"Quit peeking, smartass, I'm taking a leak, not putting on a show."
+741,RELIEF,WILD,Got to go so bad I might squat right outside their locked door.
+742,RELIEF,WILD,"Ducking behind the pipes a minute, watch my bag so it doesn't grow legs."
+743,RELIEF,WILD,"What are you gawking at? Keep moving down the hall, don't hover."
+744,RELIEF,WILD,Need a dry corner fast before the rifle patrol drops from the upper bridge.
+745,RELIEF,WILD,"Keep watch on the corner, pal, whistle if a torch flashes, don't bolt on me."
+746,RELIEF,WILD,"Damn it, nearly dropped my pants fumbling with an empty drain in the dark."
+747,RELIEF,WILD,"Beat it! Occupied here, go find yourself another hole in the floor."
+748,RELIEF,WILD,Nature hits you on someone else's turf and you hold your gun in your teeth.
+749,RELIEF,WILD,Just one dry scrap of paper! Gotta tear old flyers off the wall again?
+750,RELIEF,WILD,"Least my boots stayed dry, that trench back there was filled knee-deep."
+751,RELIEF,WILD,"Soon as you squat behind a crate, somebody always tramps right past!"
+752,RELIEF,WILD,"Move it behind that partition, I ain't standing outside forever either."
+753,RELIEF,WILD,"Nearly squatted straight over an open manhole in the dark, what a laugh."
+754,RELIEF,WILD,"Quit bouncing your leg, man, I'm quick, let me buckle my belt by feel."
+755,RELIEF,WILD,Yesterday's tinned meat twisted me up so bad I might live in the basement.
+756,RELIEF,WILD,"Someone fouled straight inside an empty locker, living like swine round here."
+757,RELIEF,WILD,"Back off a bit, reeks from the last visitors so hard it stings your eyes."
+758,RELIEF,WILD,"Head on, I'll duck behind the Boiler Room and catch you at the fork."
+759,RELIEF,ANY,"Need to reach a corner fast, not stand here jawing with you."
+760,RELIEF,ANY,"Bad timing as ever, and the nearest dry stall is two flights down!"
+761,RELIEF,ANY,"Face the wall a second, can't hold it in much longer."
+762,RELIEF,ANY,Where do folks even go round here? Latrine lock got ripped out again.
+763,RELIEF,ANY,"This water wrecked my stomach, keep talking without me."
+764,RELIEF,ANY,"Don't go behind the screen right now, someone's already in there!"
+765,RELIEF,ANY,"Wish the stall door actually latched, draft blows straight on your bare back."
+766,RELIEF,ANY,"Can hold it a bit longer, just keep it brief and quiet."
+767,RELIEF,ANY,"Third floor's flooded ankle-deep, can't find one dry corner anywhere."
+768,RELIEF,ANY,"This chill hits my bladder every half hour, sick and tired of it."
+769,RELIEF,ANY,Line for the toilet today is longer than breakfast porridge.
+770,RELIEF,ANY,"Slipping behind the breaker bay a minute, watch the hall right here."
+771,RELIEF,ANY,"Don't look over there, back in two minutes, damned cold."
+772,RELIEF,ANY,"Where's your washbasin here? Stinks to high heaven, and tap's probably dry again."
+773,RELIEF,ANY,"Latch is busted again, gotta hold the door shut with one hand."
+774,RELIEF,ANY,"Can't linger in this freeze, do your business and run back to the pipe."
+775,RELIEF,ANY,"Hey, anyone alive in there? Hurry up out, I gotta go too!"
+776,RELIEF,ANY,Garbage dry rations leave your gut aching for two days straight.
+777,RELIEF,ANY,"Keep walking down the hall, can't you see someone's squatting in the corner?"
+778,RELIEF,ANY,Nothing worse than a rat running right over your boot in a dark latrine.
+779,WOUNDED,CITIZENS,Bandage! Hurry!
+780,WOUNDED,CITIZENS,My leg! Can't stand!
+781,WOUNDED,CITIZENS,Help! Bleeding!
+782,WOUNDED,CITIZENS,"Bring bandages, why are you standing there?! I'm soaking the floor!"
+783,WOUNDED,CITIZENS,"Press a clean rag on it, medic's god knows where right now!"
+784,WOUNDED,CITIZENS,"Stop dripping blood on the floor, things'll smell it down the whole floor!"
+785,WOUNDED,CITIZENS,"Somebody help me, begging you, I'll give up my whole ration!"
+786,WOUNDED,CITIZENS,"Sleeve's soaked through with blood, and all that kit has is iodine."
+787,WOUNDED,CITIZENS,"Boot's sloshing full of blood, won't make it to the medbay myself, lads."
+788,WOUNDED,CITIZENS,"Tear my shirt into strips! Who'll run for the doctor, for god's sake?"
+789,WOUNDED,CITIZENS,Steam scalded me so hard skin's peeling! Anyone got salve in their pocket?
+790,WOUNDED,CITIZENS,"Don't leave me in this dark corner, drag me to the next door at least!"
+791,WOUNDED,CITIZENS,"Caught me deep in the side... if I don't make it, give my matches to my boy."
+792,WOUNDED,CITIZENS,"Ah, my leg! Think the bone's cracked, can't put weight on it at all..."
+793,WOUNDED,CITIZENS,"Give me water to wet my lips, head's spinning and my ears are ringing."
+794,WOUNDED,CITIZENS,Somebody cinch a belt above my elbow! Dark blood's pumping out!
+795,WOUNDED,CITIZENS,"Leave the splinter alone, let the med-post pull it or I'll bleed out."
+796,WOUNDED,CITIZENS,"Everything's going black... grab my shoulder, please, I'm going down."
+797,WOUNDED,CITIZENS,"Worked quiet my whole life, and now a gut shot for nothing..."
+798,WOUNDED,CITIZENS,Anyone got painkillers or spirits? I'll bite down on a stick if I have to!
+799,WOUNDED,CITIZENS,"Rag soaked straight through, hand me another and press harder!"
+800,WOUNDED,CITIZENS,Just no infection... do we even have antibiotics left in the block?
+801,WOUNDED,CITIZENS,"Help me crawl behind the concrete pillar, they'll finish me in the open!"
+802,WOUNDED,LIQUIDATORS,Tourniquet! Move!
+803,WOUNDED,LIQUIDATORS,Clipped me! Cover!
+804,WOUNDED,LIQUIDATORS,Medic! Over here!
+805,WOUNDED,LIQUIDATORS,"Medic, tourniquet fast! Just leave this crap out of the report for now."
+806,WOUNDED,LIQUIDATORS,"Armor plate's punched... hit me with painkillers, I can still return fire."
+807,WOUNDED,LIQUIDATORS,"Clipped my shoulder! Cover the right angle, crawling into cover!"
+808,WOUNDED,LIQUIDATORS,"Too early to write me off, sarge, still standing on my own two feet."
+809,WOUNDED,LIQUIDATORS,"Plate buckled straight into my ribs, hard to breathe... give me a second."
+810,WOUNDED,LIQUIDATORS,"Pop the field dressing, cut's deep, cinch the tourniquet right over my sleeve!"
+811,WOUNDED,LIQUIDATORS,"Shrapnel tore my side... give me a shot and hold the stairwell, trooper!"
+812,WOUNDED,LIQUIDATORS,"Acid ate right through my cuff! Wash it off fast, burning to the bone!"
+813,WOUNDED,LIQUIDATORS,"Rib's cracked, every breath stabs like a knife... not leaving my post."
+814,WOUNDED,LIQUIDATORS,"Visor cracked, blood's flooding my eyes! Cover me till I wipe it clear!"
+815,WOUNDED,LIQUIDATORS,"Quit fussing over me, suppress that firing point first, then wrap it!"
+816,WOUNDED,LIQUIDATORS,"Twisted my ankle in a floor hole... cover the pull-back, I can't hop fast."
+817,WOUNDED,LIQUIDATORS,"Collarbone's shattered, can't shoulder the rifle, drawing my sidearm."
+818,WOUNDED,LIQUIDATORS,"Don't spare the peroxide, pour it straight in and wrap the bandage tight."
+819,WOUNDED,LIQUIDATORS,"Concussed to hell... ears just ringing solid, speak louder, can't hear!"
+820,WOUNDED,LIQUIDATORS,"Pass-through or still inside? Check my back, jacket's all sticky."
+821,WOUNDED,LIQUIDATORS,"Don't pull my boot off, if my foot swells we'll never jam it back in."
+822,WOUNDED,LIQUIDATORS,"Long as my fingers move and pull a trigger, I ain't leaving the line."
+823,WOUNDED,LIQUIDATORS,"Toss a spare bandage from your pouch, mine's soaked crimson already."
+824,WOUNDED,LIQUIDATORS,"Quit dragging my bad arm! Grab the back rig strap, idiot!"
+825,WOUNDED,CULTISTS,Dry cloth... quick.
+826,WOUNDED,CULTISTS,Hot... ah!
+827,WOUNDED,CULTISTS,"Do not waste clean water on me, just give a dry rag."
+828,WOUNDED,CULTISTS,"Do not drip blood on the slab seam, hear me? Press your palm tight..."
+829,WOUNDED,CULTISTS,"Hold my hand... feel how warm the blood runs, alive today."
+830,WOUNDED,CULTISTS,"Sprinkle clean salt along the edge, it seals into a crust faster."
+831,WOUNDED,CULTISTS,"Nothing serious, just the outer shell... just do not stain the clean floor."
+832,WOUNDED,CULTISTS,"Lay charcoal on the burn and sit still by the wall, pain leaves on its own."
+833,WOUNDED,CULTISTS,"Walls dislike when people scream from pain... bear it quietly, brother."
+834,WOUNDED,CULTISTS,"Scorched myself on an old pipe, no matter, palm still holds a spoon."
+835,WOUNDED,CULTISTS,"Do not call the doctor with iron tools, he only knows how to cut and jab."
+836,WOUNDED,CULTISTS,Tie the kerchief tight and sit quiet... the pounding in my ears will settle.
+837,WOUNDED,CULTISTS,Whoever spills blood by the threshold binds themselves to this flight long.
+838,WOUNDED,CULTISTS,"Splinter passed clean through... thank mercy, no strange iron stayed inside."
+839,WOUNDED,CULTISTS,"Rest your brow against cool stone, dizziness drains right out of your head."
+840,WOUNDED,CULTISTS,"Fingers went numb from cold, did not even feel scraping my hand on the jamb."
+841,WOUNDED,CULTISTS,"Dust the scrape with warm ash and forget it, heals by morning itself."
+842,WOUNDED,CULTISTS,"Do not weep over a split knee, silence mends better than bitter wailing."
+843,WOUNDED,CULTISTS,"Cloth dried into the wound, do not rip it free, soak it loose with warm steam."
+844,WOUNDED,CULTISTS,"If a foot twisted in the dark, there was no reason to run there."
+845,WOUNDED,CULTISTS,"I will reach the warm corner alone, do not lift me, just hold the candle."
+846,WOUNDED,CULTISTS,Bitter to breathe after that blow... sitting by the radiator till air returns.
+847,WOUNDED,SCIENTISTS,Coagulant! Fast!
+848,WOUNDED,SCIENTISTS,Artery! Clamp it!
+849,WOUNDED,SCIENTISTS,"Inject coagulant now, black spots are already swimming across my vision!"
+850,WOUNDED,SCIENTISTS,Protective suit breached! Log exact contact time and do not touch the wound!
+851,WOUNDED,SCIENTISTS,"Forget my shot arm, is the sample case still intact?!"
+852,WOUNDED,SCIENTISTS,"Take the sample tube from my bag, I cannot carry it with a hole in my leg!"
+853,WOUNDED,SCIENTISTS,"Dirty laceration, sepsis sets in within an hour... where is sterile alcohol?!"
+854,WOUNDED,SCIENTISTS,"Head spinning from these acid fumes, give me ammonia and clean gauze."
+855,WOUNDED,SCIENTISTS,"Pinch off the artery, or you will be scraping your data off the floor!"
+856,WOUNDED,SCIENTISTS,"Chemical burn on the wrist! Flush with running water, do not scrub with cloth!"
+857,WOUNDED,SCIENTISTS,"Glove tore straight inside the alkali... run for the sink, it eats skin!"
+858,WOUNDED,SCIENTISTS,"Shock setting in, pulse over one thirty, I need an analgesic shot!"
+859,WOUNDED,SCIENTISTS,"Glass shard lodged deep in the forearm, better not pull without forceps."
+860,WOUNDED,SCIENTISTS,"Bone seems intact, just sprained a ligament falling down the steps..."
+861,WOUNDED,SCIENTISTS,"If I lose consciousness before debrief, blue folder is in my inside pocket."
+862,WOUNDED,SCIENTISTS,"Do not breathe over my wound, air in here is full of spores already!"
+863,WOUNDED,SCIENTISTS,Someone cracked my rib in that crush... every inhale stabs sharp.
+864,WOUNDED,SCIENTISTS,"Tourniquet is applied wrong! Loosen it slightly, you will kill my hand!"
+865,WOUNDED,SCIENTISTS,"Glasses shattered right on my face, pluck the sliver by my brow gently."
+866,WOUNDED,SCIENTISTS,Blood loss is critical now... I cannot make it to the aid post alone.
+867,WOUNDED,SCIENTISTS,"Swab the edges with iodine and tape it shut, keep mold from settling."
+868,WOUNDED,SCIENTISTS,"Keep my folder in sight! An injured lab tech is replaceable, samples are not."
+869,WOUNDED,WILD,Damn it! Tagged me!
+870,WOUNDED,WILD,Ah! My leg!
+871,WOUNDED,WILD,"Rip that shirt into strips fast, still gotta drag myself to the airlock!"
+872,WOUNDED,WILD,"Rats, leave me here to croak and I'll crawl out of hell for you!"
+873,WOUNDED,WILD,"Haul me to the corner and keep your paws off my pack, crystal clear?!"
+874,WOUNDED,WILD,"Give me some pill for the pain, I can still squeeze off a couple rounds!"
+875,WOUNDED,WILD,"Wrap blue tape right over the rag, I'll limp to the Market somehow."
+876,WOUNDED,WILD,"Patch my side with duct tape even, ain't dying in this gutter."
+877,WOUNDED,WILD,"Split my shin on rusty rebar... grab a strap, quit gawking!"
+878,WOUNDED,WILD,"Poured spirits on it, tied it with clean rag, I'll crawl to my stash solo."
+879,WOUNDED,WILD,"Clipped me, damn... cinch that belt tighter or I leak dry!"
+880,WOUNDED,WILD,"Ow, bastard nearly took my finger! Wrap it quick, blood's gushing!"
+881,WOUNDED,WILD,"Keep your filthy mitts off me! I'll wrap it myself, just hold the torch."
+882,WOUNDED,WILD,"Hell, got me square in the knee... lend a shoulder, let's move!"
+883,WOUNDED,WILD,"Nail punched straight through my boot sole, who dumped planks here, swine?!"
+884,WOUNDED,WILD,"Hey, got a medkit? Won't stiff you on shells for a real bandage."
+885,WOUNDED,WILD,Head's booming like a sledgehammer hit it... splash water in my eyes.
+886,WOUNDED,WILD,Why you standing like a post? Drag me by the collar behind those crates!
+887,WOUNDED,WILD,"Screw the scratch, long as the boot held, no boots means dead meat here."
+888,WOUNDED,WILD,"If I croak here, whoever hauls me to the corner keeps my sawn-off."
+889,WOUNDED,WILD,"Shaking all over with chills... blood loss or frost, hell if I know."
+890,WOUNDED,WILD,"Lemme tie off this leg and I'll settle that bastard myself, get clear!"
+891,WOUNDED,ANY,I'm hit!
+892,WOUNDED,ANY,Bandage! Anybody!
+893,WOUNDED,ANY,Everything's fading!
+894,WOUNDED,ANY,"I'm hit! Hand me a clean bandage, not your useless advice."
+895,WOUNDED,ANY,"Blood's pouring out, press on it! Can't reach it with one hand."
+896,WOUNDED,ANY,Anyone here actually know how to wrap this? Think I'm springing a leak...
+897,WOUNDED,ANY,"Clamp the wound shut first, then we can argue about who's to blame."
+898,WOUNDED,ANY,One more scrape like this and I won't walk anywhere on my own two legs.
+899,WOUNDED,ANY,"Pour spirits on it and wrap tight, aid station's still two flights off."
+900,WOUNDED,ANY,"Dab antiseptic and pack cotton on it, medbay queue reaches the lift."
+901,WOUNDED,ANY,"Cinch a belt above my elbow, can't feel my fingers on this hand anymore..."
+902,WOUNDED,ANY,"Running right down my trouser leg, give water or rags to wipe the blood."
+903,WOUNDED,ANY,Pipe steam scalded me! Anyone got salve or a cold wet rag?
+904,WOUNDED,ANY,"Acid splashed my face! Flush with clean water fast, my eyes burn!"
+905,WOUNDED,ANY,Cut went way deeper than I thought... whole room's spinning round.
+906,WOUNDED,ANY,"Shine the torch closer, can't see a damn thing where that splinter went in."
+907,WOUNDED,ANY,"Can't dig at a wound in this filth, bind it tight and move toward light."
+908,WOUNDED,ANY,"Lean all your weight on me, we'll make it to the aid station slowly."
+909,WOUNDED,ANY,"Don't look down at the puddle... watch my eyes and breathe steady, you'll live."
+910,WOUNDED,ANY,"Ribs ache like I got hit by a train, gotta catch my breath against the wall."
+911,WOUNDED,ANY,"Who's got a rubber tourniquet handy? Cloth won't hold, still seeping through."
+912,WOUNDED,ANY,Ears ringing and gut turning... must've slammed my head hard on concrete.
+913,WOUNDED,ANY,"Sit still and quit squirming, tying this dressing off and moving out."
+914,WOUNDED,ANY,"Ah, it'll heal up someday... just gotta limp as far as a living post."
+915,WOUNDED,ANY,"Press something cold to my forehead, lump's swelling up big as a fist."
+916,FEAR,CITIZENS,Run! Hurry!
+917,FEAR,CITIZENS,Drop the bolt!
+918,FEAR,CITIZENS,Who's there?!
+919,FEAR,CITIZENS,"Only stepped out for water! Get the kids deeper inside, fast!"
+920,FEAR,CITIZENS,"Into the living bay, run, and wedge the bolt on both pins!"
+921,FEAR,CITIZENS,"Pockets are empty, no bread, no coin, move along!"
+922,FEAR,CITIZENS,Someone hit every button in the lift... and the cab's dead empty.
+923,FEAR,CITIZENS,Hear that thin hiss behind the wall? Steam pipe's about to blow!
+924,FEAR,CITIZENS,Grab the kids and run for the blast door! Don't wait for the rest!
+925,FEAR,CITIZENS,Lift came up from below covered in green foam... take the stairs up!
+926,FEAR,CITIZENS,"Hall light blinked and died, get behind the bulkhead, quick!"
+927,FEAR,CITIZENS,"God, they dropped him right on our doorstep! Call the patrol now!"
+928,FEAR,CITIZENS,"Gunfire round the corner! Drop behind crates, slugs are ripping plaster!"
+929,FEAR,CITIZENS,Bulbs are flickering again... cold draft's pouring from the tunnel under us.
+930,FEAR,CITIZENS,Who's pacing down that corridor?! I hear boots... and nobody's there!
+931,FEAR,CITIZENS,"That flicker ain't on schedule, not on schedule at all... run!"
+932,FEAR,CITIZENS,"Whose footsteps are behind me?! Hey, answer up, stop staying quiet!"
+933,FEAR,CITIZENS,Hum from below makes my teeth ache... is another Surge starting?
+934,FEAR,CITIZENS,"Door's shivering, like somebody's leaning a shoulder hard outside..."
+935,FEAR,CITIZENS,"Don't leave me alone in the dark by the shaft, I'm begging you!"
+936,FEAR,CITIZENS,"Something just shifted in that alcove without a torch, get out of here!"
+937,FEAR,CITIZENS,"Baby won't stop screaming... he senses it before we do, run!"
+938,FEAR,CITIZENS,Knees are buckling from that scraping behind the air duct...
+939,FEAR,CITIZENS,Shut the door before it pulls us in! Can't you see dust crawling along the floor?!
+940,FEAR,CITIZENS,"Step back from the grate, for god's sake! Something's gonna lunge out!"
+941,FEAR,LIQUIDATORS,Against the wall!
+942,FEAR,LIQUIDATORS,Fall back! Move!
+943,FEAR,LIQUIDATORS,Masks on! Pull back!
+944,FEAR,LIQUIDATORS,"Write the report later! Fall back down the hall to cover, double time!"
+945,FEAR,LIQUIDATORS,Sector won't hold! Pull back to the nearest airlock single file!
+946,FEAR,LIQUIDATORS,"Radio just caught yesterday's missing shift... muzzles up, hug the wall!"
+947,FEAR,LIQUIDATORS,"Upper bridge signal cut mid-word, ready the seal for drop!"
+948,FEAR,LIQUIDATORS,Lost contact with the forward post! Check masks and fall back to the stairs!
+949,FEAR,LIQUIDATORS,Cold loop rupture! Freezing vapor pouring straight down the landing!
+950,FEAR,LIQUIDATORS,Lead team went dark on comms... hold the passage and stay sharp!
+951,FEAR,LIQUIDATORS,"Fresh corpse in the passage, still warm! Weapons hot, clear the corners!"
+952,FEAR,LIQUIDATORS,"Wet blood on concrete... clear the firing line, cover our rear!"
+953,FEAR,LIQUIDATORS,"Third day without relief, nerves are stretched tight as steel cable..."
+954,FEAR,LIQUIDATORS,"Corridor's dead empty, yet heavy boots are stomping clear as day!"
+955,FEAR,LIQUIDATORS,Lights jumped again... either power's surging or something's chewing cables.
+956,FEAR,LIQUIDATORS,"Floor hum vibrates right through issue boots, nothing good coming."
+957,FEAR,LIQUIDATORS,Blade tore loose in the Vent Tower! Backdraft's pumping sludge down the shaft!
+958,FEAR,LIQUIDATORS,"Back off the shaft, sapper! Those cables are humming like they'll snap."
+959,FEAR,LIQUIDATORS,"Quit staring at the blank board, push forward and cover left flank!"
+960,FEAR,LIQUIDATORS,"Sweet scorched stink rising under the floor... seal filters, squad!"
+961,FEAR,LIQUIDATORS,"Half a mag left, and two more shapes crawling out of the dark..."
+962,FEAR,LIQUIDATORS,"Lost count in this pitch black, how many of our squad are even left?!"
+963,FEAR,LIQUIDATORS,"Smack the radio, why's it hissing?! Something jamming us up ahead?!"
+964,FEAR,LIQUIDATORS,"Grip's sweating inside my glove... hold formation, cut the panic!"
+965,FEAR,LIQUIDATORS,Pulling back to the fallback line before they cut our route to the lifts!
+966,FEAR,CULTISTS,Hush... freeze!
+967,FEAR,CULTISTS,Kill the light!
+968,FEAR,CULTISTS,Hold your breath!
+969,FEAR,CULTISTS,"Do not stare at the slab seam, and do not count extra steps behind us."
+970,FEAR,CULTISTS,"It hunts living voices in the dark, so stay quiet and do not cough."
+971,FEAR,CULTISTS,Wet fur smell drifting through the seam... stand still and speak no names.
+972,FEAR,CULTISTS,"Another flight opened in the stairwell, do not cross the chalk line!"
+973,FEAR,CULTISTS,Shadows stretched longer than the lamp... snuff the light and keep still.
+974,FEAR,CULTISTS,"Tape ran out empty, yet the press keeps pounding by itself, get behind the door!"
+975,FEAR,CULTISTS,Concrete hums fine tremors beneath our boots... drop your gaze and stay silent.
+976,FEAR,CULTISTS,"Fresh blood still steams on the floor, and whoever struck stands close by."
+977,FEAR,CULTISTS,Deep beneath our soles the wall breathes softly... do not linger on this seam.
+978,FEAR,CULTISTS,"Heavy steps overhead stopped, which means it is coming down our stairs now..."
+979,FEAR,CULTISTS,"When lamps blink one by one, never turn round when you hear your name."
+980,FEAR,CULTISTS,"Pressure swells harder at the back of my skull, you stood too close to the cold seam."
+981,FEAR,CULTISTS,Hear someone in the corner whispering in our voice? Plug your ears and walk on.
+982,FEAR,CULTISTS,Candle went out with no draft at all... press tight against the warm pipe!
+983,FEAR,CULTISTS,"Do not touch the wet door handle, it just turned from the inside by itself..."
+984,FEAR,CULTISTS,"Sharp stale ozone hits the nose, did we climb onto the wrong floor?"
+985,FEAR,CULTISTS,"Grip my sleeve tighter, mist is creeping right around our ankles!"
+986,FEAR,CULTISTS,Threshold beneath our feet went soft like dough... run for dry stone!
+987,FEAR,CULTISTS,Why did we come down here without chalk? Not even an echo comes back here!
+988,FEAR,CULTISTS,"Bury your face in your collar and step light, so the walls do not remember us."
+989,FEAR,CULTISTS,"Something knocks from the far side of solid concrete... leave now, for mercy's sake!"
+990,FEAR,CULTISTS,Wind just blew out of a blind dead-end where no window could ever exist!
+991,FEAR,SCIENTISTS,Meter pegged! Run!
+992,FEAR,SCIENTISTS,To the door! Drop everything!
+993,FEAR,SCIENTISTS,Readings blew past full scale! Pack up now without arguing!
+994,FEAR,SCIENTISTS,"Leave the test tube right there! We log data later, get to the door!"
+995,FEAR,SCIENTISTS,Dosimeter needle slammed the pin with zero source near... evacuate immediately!
+996,FEAR,SCIENTISTS,Air pressure in the bay is dropping! Check the vent damper right now!
+997,FEAR,SCIENTISTS,"Background jumped tenfold! Drop the heavy crates, get behind the bulkhead!"
+998,FEAR,SCIENTISTS,Methane sensor tripped by the boilers! One stray spark brings the whole hall down!
+999,FEAR,SCIENTISTS,"Fresh body with a gunshot wound! Pull out, this sector is unsafe for fieldwork!"
+1000,FEAR,SCIENTISTS,"That is no background noise, colleague, that is a true phase shift, run!"
+1001,FEAR,SCIENTISTS,"Airlock pressure is plummeting fast... no time to record, I am leaving!"
+1002,FEAR,SCIENTISTS,"Flickering is not in the bulb anymore, it is in my eyes... mind breaking first!"
+1003,FEAR,SCIENTISTS,"Footsteps behind me stopped the instant I turned! Done, abort measurements!"
+1004,FEAR,SCIENTISTS,Observation glass cracked in the Vivarium! Seal the decon airlock at once!
+1005,FEAR,SCIENTISTS,"Wait, it reacts straight to our flashlight beam! Kill the lights!"
+1006,FEAR,SCIENTISTS,Negative thermal gradient at the threshold... that precedes a breach!
+1007,FEAR,SCIENTISTS,Oxygen alarm is screaming nonstop! Who left the main valve cracked?!
+1008,FEAR,SCIENTISTS,"Plotter draws a flat zero line, yet the pipe still vibrates, how?!"
+1009,FEAR,SCIENTISTS,"Keep clear of the containment box, glass just spidered from the inside!"
+1010,FEAR,SCIENTISTS,"Left my aid kit in the next lab... forget it, run for the lift!"
+1011,FEAR,SCIENTISTS,Acoustic wave is hammering our eardrums! Cover your ears and take cover!
+1012,FEAR,SCIENTISTS,"Colleague, where is lab tech Sidorov?! He stood by that cabinet a minute ago!"
+1013,FEAR,SCIENTISTS,Stride geometry feels wrong down this hall... I am afraid to walk on alone!
+1014,FEAR,SCIENTISTS,Plastic gauge housing is melting right before our eyes! Head for the side exit!
+1015,FEAR,WILD,Clear out! Move!
+1016,FEAR,WILD,Scatter! Run!
+1017,FEAR,WILD,Kill the torch!
+1018,FEAR,WILD,"Drop the haul where it sits, your hide's worth more than scrap!"
+1019,FEAR,WILD,"Crawl into that Fog yourself without a fresh filter, I ain't stepping in!"
+1020,FEAR,WILD,"Rifle patrol stomping this way, pack up fast and duck into the side crawl!"
+1021,FEAR,WILD,Shut up! Somebody's prowling our landing... kill that torch right now!
+1022,FEAR,WILD,"Hallway went dead silent too fast, someone's definitely sitting in ambush!"
+1023,FEAR,WILD,"Something's climbing the pipe from the flooded sump! Scramble upstairs, boys!"
+1024,FEAR,WILD,Sweet burnt stink drifting under the floor! Bolt before they shut the exit!
+1025,FEAR,WILD,"Someone just got dropped right here... duck low, shooter might still be perched!"
+1026,FEAR,WILD,"Damn, chills running down my whole spine... get the hell off this flight!"
+1027,FEAR,WILD,"Hate this tomb-dead quiet, in our line of work it scares worse than gunfire."
+1028,FEAR,WILD,"Bulbs blinking faster now... either chow time or run time, definitely run!"
+1029,FEAR,WILD,"Something's creeping right above the ceiling, and sure ain't using stairs!"
+1030,FEAR,WILD,"Drop the crowbar, quit clanging! Hear something huge scraping behind that wall?!"
+1031,FEAR,WILD,"Damn it, where'd this door come from?! Wasn't standing here yesterday!"
+1032,FEAR,WILD,"Legs won't carry worth crap, yet gotta sprint like hell... where's the exit?!"
+1033,FEAR,WILD,"Bail out, moron, before it caves that partition straight inward!"
+1034,FEAR,WILD,"Watch your boots, that puddle's twitching on its own, and it ain't a draft!"
+1035,FEAR,WILD,"Shells tangled in my pocket again, and something's wheezing out in the dark!"
+1036,FEAR,WILD,"Whole pack of rats sprinted past the other way... bad sign, we're out!"
+1037,FEAR,WILD,Shadow darted round the corner without one sound! Ain't walking down there!
+1038,FEAR,WILD,Who's breathing that loud in the pitch dark?! Speak up or I open fire!
+1039,FEAR,WILD,"Trapped like rats in a sack... both exits caved in, and air's running thin!"
+1040,FEAR,ANY,Back! Run!
+1041,FEAR,ANY,Quiet! Freeze!
+1042,FEAR,ANY,Who's coming?!
+1043,FEAR,ANY,"Back, back! Something's scratching inside the vent duct right above us!"
+1044,FEAR,ANY,Hear that sound?! Like wet meat slapping straight onto bare concrete!
+1045,FEAR,ANY,"Quiet... inside that black doorway, tapping just turned into footsteps."
+1046,FEAR,ANY,Lamps are flickering down the whole landing! It already crossed into our block!
+1047,FEAR,ANY,Filter turned jet black in under a minute! Get out while we're still breathing!
+1048,FEAR,ANY,"Too quiet round here... either everyone cleared out, or it's too late to run."
+1049,FEAR,ANY,"Get out of that puddle under the blinking bulb, wire could snap any second!"
+1050,FEAR,ANY,"If a pipe calls out your last name, keep shut and don't look back!"
+1051,FEAR,ANY,"Lights died off schedule! Someone killed the breaker, hug the right wall!"
+1052,FEAR,ANY,"Echo vanished by the door, hear that?! Dead cotton silence! Stay off the sill!"
+1053,FEAR,ANY,"Siren hasn't blown yet, and cold violet damp is already creeping across the floor!"
+1054,FEAR,ANY,"Breaker popped with a shower of sparks and died, whole landing in pitch black!"
+1055,FEAR,ANY,Vents howled without any wind... something big's crawling through the shaft!
+1056,FEAR,ANY,Hold still! Something sweet and icy just drifted up out of the shaft!
+1057,FEAR,ANY,"Gauge dropped dead to zero, main steam line's about to blow, run!"
+1058,FEAR,ANY,"Airlock overhead is cracking! Off the catwalk now, acid's gonna spill!"
+1059,FEAR,ANY,Smells like methane near the ceiling! Don't fire and ditch that lighter fast!
+1060,FEAR,ANY,"Hear that? Someone behind the grate is breathing straight into the pipe, waiting..."
+1061,FEAR,ANY,"Fresh body by the lift, still warm! Shooter's hiding close round the corner!"
+1062,FEAR,ANY,"Fresh brass casings scattered on the floor, still reeks of powder! Who shot?!"
+1063,FEAR,ANY,Blood's dripping straight down through the grate above! Step off the catwalk!
+1064,FEAR,ANY,"Bloknet shows a post under my name, and I haven't touched a terminal in three days..."
+1065,FEAR,ANY,Psy-static punches straight through terminals now? Nowhere left to catch a breath!
+1066,FEAR,ANY,"Cryo loop pipe split open! White vapor's hugging the floor, legs are seizing!"
+1067,FEAR,ANY,Whose shadow is that on the wall with nobody standing there?! Run for light!
+1068,FEAR,ANY,"Ain't no coward, but I'm not crawling down that hole without a rifle and real lamp!"
+1069,FEAR,ANY,Something heavy dropped at the far end of the hall... get low and kill your beam!
+1070,FEAR,ANY,"Oh god, an icy hand just brushed straight across my back!"
+1071,FEAR,ANY,Stay right behind me! Get lost in this murk and nobody ever finds you!
+1072,FEAR,ANY,Hold the door! Something outside is trying to force the latch!
+1073,COMBAT,CITIZENS,Help! Over here!
+1074,COMBAT,CITIZENS,Grab the crowbar!
+1075,COMBAT,CITIZENS,Stay back!
+1076,COMBAT,CITIZENS,Help! They're killing us!
+1077,COMBAT,CITIZENS,"Get away from our rations, bastard! You're not taking our last grain!"
+1078,COMBAT,CITIZENS,Don't touch the blast door! We've got kids and old folks in here!
+1079,COMBAT,CITIZENS,"I swear, we've got nothing left! Nothing worth taking!"
+1080,COMBAT,CITIZENS,"Get out of here, we don't have any supplies left!"
+1081,COMBAT,CITIZENS,"Men, I'm begging you, don't shoot near the kitchen!"
+1082,COMBAT,CITIZENS,Leave the med room alone! Those are the last bandages on the block!
+1083,COMBAT,CITIZENS,That's our water and our corner! Crawl back down your shaft!
+1084,COMBAT,CITIZENS,Don't shoot the pumps! Without water the whole floor dies by morning!
+1085,COMBAT,CITIZENS,Get out of our wing! Nobody invited armed strangers here!
+1086,COMBAT,CITIZENS,"Help, he's shooting our own! Hit him with the crowbar while he reloads!"
+1087,COMBAT,CITIZENS,Help! Patrol! Get this lunatic away from my door!
+1088,COMBAT,CITIZENS,This crowbar's heavy! Come closer and I'll swing blind!
+1089,COMBAT,CITIZENS,"Hey, anyone alive around that corner? Help us, we're pinned down!"
+1090,COMBAT,CITIZENS,The door's barely holding! Jam a crate under it or we're dead!
+1091,COMBAT,CITIZENS,"Back off! This pipe's solid steel, I'll shatter your ribs!"
+1092,COMBAT,CITIZENS,Save me! Something's dragging my leg into the dark!
+1093,COMBAT,CITIZENS,"Neighbor, bring your axe! They'll strangle us one by one!"
+1094,COMBAT,CITIZENS,"Take my coat, take my boots, just don't shoot, please!"
+1095,COMBAT,CITIZENS,"It's crawling out of the floor crack! Smash its head, keep it down!"
+1096,COMBAT,CITIZENS,Why're you baring your teeth at me? One step and you get iron between the eyes!
+1097,COMBAT,CITIZENS,"Away from the mess counter! That's our bread and porridge, you animals!"
+1098,COMBAT,CITIZENS,"Women and kids behind the partition! Men, hold the doorway!"
+1099,COMBAT,CITIZENS,"Duck, that gas tank by the door's gonna blow! Hit the concrete!"
+1100,COMBAT,CITIZENS,"Smash his hands with the stool, knock that sawed-off loose!"
+1101,COMBAT,CITIZENS,"I'll bash your face bloody for my boy, you bastard!"
+1102,COMBAT,LIQUIDATORS,Weapon on the floor!
+1103,COMBAT,LIQUIDATORS,Drop the iron!
+1104,COMBAT,LIQUIDATORS,Against the wall! Move!
+1105,COMBAT,LIQUIDATORS,Cover me! Reloading!
+1106,COMBAT,LIQUIDATORS,Down! Open fire!
+1107,COMBAT,LIQUIDATORS,"Weapons down, hands behind your head! Liquidation squad!"
+1108,COMBAT,LIQUIDATORS,Left corner clear! Check the doors and alcoves!
+1109,COMBAT,LIQUIDATORS,Short bursts only! Save your state-issue rounds!
+1110,COMBAT,LIQUIDATORS,"Fall back behind me, I'll cover this doorway!"
+1111,COMBAT,LIQUIDATORS,"Filters locked, masks on! Smoke's coming through!"
+1112,COMBAT,LIQUIDATORS,"Armed threat confirmed! Fire for effect, move!"
+1113,COMBAT,LIQUIDATORS,"Pin them to the wall! Frag in the doorway, watch shrapnel!"
+1114,COMBAT,LIQUIDATORS,"Breach by the boiler room! Cover that valve, don't let steam flood the hall!"
+1115,COMBAT,LIQUIDATORS,Seal the main stairwell! Keep everyone off the blast door!
+1116,COMBAT,LIQUIDATORS,Block the machine hall entry! Do not shoot the control racks!
+1117,COMBAT,LIQUIDATORS,"He didn't drop the gun! Shoot to kill, hold your distance!"
+1118,COMBAT,LIQUIDATORS,"They're breaching the wall! Behind the load column, move!"
+1119,COMBAT,LIQUIDATORS,"Freeze, damn you! Hands out of your pockets, face the concrete!"
+1120,COMBAT,LIQUIDATORS,Pass in the light! Reach for your belt and I drop you here!
+1121,COMBAT,LIQUIDATORS,"Detail, hold the sector! Don't let him slip into the side airlock!"
+1122,COMBAT,LIQUIDATORS,"Combat alert! Lock down the corridor, nobody gets out!"
+1123,COMBAT,LIQUIDATORS,"Cover the left flank! I'm pushing the landing, you hold the corner!"
+1124,COMBAT,LIQUIDATORS,"Commandant detail! Drop your steel on the concrete, now!"
+1125,COMBAT,LIQUIDATORS,Hold the blast door approach! Shift tags only!
+1126,COMBAT,LIQUIDATORS,"Two's pulling back, I'm laying fire! See a muzzle flash, hit the deck!"
+1127,COMBAT,LIQUIDATORS,Hold the line! Anyone retreats without orders faces tribunal!
+1128,COMBAT,LIQUIDATORS,Where are those hands going? Raise them slow to eye level!
+1129,COMBAT,LIQUIDATORS,"Pinned at the entry! Shoot the flashes, watch the tanks by your feet!"
+1130,COMBAT,LIQUIDATORS,"Swapping mags! Cover me for three seconds, keep his head down!"
+1131,COMBAT,LIQUIDATORS,"Take that one alive, drop the rest! Sweep the flank!"
+1132,COMBAT,CULTISTS,"Be gone, faithless flesh."
+1133,COMBAT,CULTISTS,"Wall this carrion into concrete, gently now, don't stain the clean seams."
+1134,COMBAT,CULTISTS,Lie down quietly on the cold floor. Your shouting only frightens the children.
+1135,COMBAT,CULTISTS,Who raises a hand to the chalked threshold becomes part of it.
+1136,COMBAT,CULTISTS,Came from another section bearing iron? Then here is where you lie down.
+1137,COMBAT,CULTISTS,No unclean boot crosses our line. Shepherd them gently back to the shaft.
+1138,COMBAT,CULTISTS,Spill no hot blood by the boilers. Lead the stranger back into the dark.
+1139,COMBAT,CULTISTS,You brought loud strife into a quiet span. Now the stone will answer.
+1140,COMBAT,CULTISTS,Noise has stolen your mind. Lay the iron down and grow cool.
+1141,COMBAT,CULTISTS,The wall sees all you do... do not make it shut your door.
+1142,COMBAT,CULTISTS,"Step back from the warm joint, before I break your hands with this plank."
+1143,COMBAT,CULTISTS,"Do not profane the old pipes. Stand still where you are, fool."
+1144,COMBAT,CULTISTS,We do not wish your death. We only turn trouble from the threshold.
+1145,COMBAT,CULTISTS,"Where do you tread in filthy boots? Take them off, or turn back."
+1146,COMBAT,CULTISTS,Your clamor has woken the lower stair. Lie on the concrete and hush.
+1147,COMBAT,CULTISTS,Do not fire in the old hall. The plaster will come down on us all.
+1148,COMBAT,CULTISTS,Leave the threshold.
+1149,COMBAT,CULTISTS,Lay down the iron.
+1150,COMBAT,CULTISTS,Rest upon the concrete.
+1151,COMBAT,CULTISTS,Give up the rifle kindly. A loud shot only angers the stillness.
+1152,COMBAT,CULTISTS,Who breaks the candle at the entry turns the light away from himself.
+1153,COMBAT,CULTISTS,"Strike with the blunt edge, so we do not spatter the clean doorframe."
+1154,COMBAT,CULTISTS,Do not wake the sleeper in the corner. He has done none of you harm.
+1155,COMBAT,CULTISTS,Return to your noisy floor. Guests like you are not welcome here.
+1156,COMBAT,CULTISTS,"Step away from our radiator, before I fetch the pitchfork from storage."
+1157,COMBAT,CULTISTS,You called trouble with your own gunshot... now endure it.
+1158,COMBAT,CULTISTS,Lower the barrel. An iron tongue persuades no one here.
+1159,COMBAT,CULTISTS,"The slab won't hold you, listen. Go now, while the floor stays whole."
+1160,COMBAT,SCIENTISTS,Shield the canister!
+1161,COMBAT,SCIENTISTS,Security! Over here!
+1162,COMBAT,SCIENTISTS,Stand back! Hold your fire!
+1163,COMBAT,SCIENTISTS,The specimen's at risk! Protect the steel containment drum!
+1164,COMBAT,SCIENTISTS,"Don't aim at the live tissue, shoot strictly for the lower limbs!"
+1165,COMBAT,SCIENTISTS,Research team under attack! Open fire per protocol!
+1166,COMBAT,SCIENTISTS,"Lab security, cover the sample cabinets! Aim for the legs!"
+1167,COMBAT,SCIENTISTS,I need the tissue intact for the board report! No grenades!
+1168,COMBAT,SCIENTISTS,Aggressive contact! Keep distance and shield the test rig!
+1169,COMBAT,SCIENTISTS,"Careful near the glass tubing! Shoot low, miss the instruments!"
+1170,COMBAT,SCIENTISTS,Guard the ampoule case! Keep them off the workbench!
+1171,COMBAT,SCIENTISTS,Stop shooting near the gas cylinders! You'll blow us sky-high!
+1172,COMBAT,SCIENTISTS,"Guards! Subject has a firearm, seal the equipment bay right now!"
+1173,COMBAT,SCIENTISTS,"Someone save the analyzer unit, it costs more than all of us combined!"
+1174,COMBAT,SCIENTISTS,Don't twitch! Assessment is simple: fall back to the airlock!
+1175,COMBAT,SCIENTISTS,Carry the instruments out first! Come back for me if you've hands left!
+1176,COMBAT,SCIENTISTS,"Stay put! The specimen's still moving, I won't leave the logbook!"
+1177,COMBAT,SCIENTISTS,Stay off the instrument rack! That's three annual department budgets!
+1178,COMBAT,SCIENTISTS,Get the spectrometer behind the door! That machine'll outlive us all!
+1179,COMBAT,SCIENTISTS,Hold right there! One sudden move and I pull the bolt!
+1180,COMBAT,SCIENTISTS,Keep your filthy hands off the console! Everyone behind the glass bay now!
+1181,COMBAT,SCIENTISTS,"Specimen breached the chamber! Shoot to kill, keep it off the lifts!"
+1182,COMBAT,SCIENTISTS,Cover me while I pull the magnetic tapes off the recorder!
+1183,COMBAT,SCIENTISTS,"Shoot that thing already, it's chewing through the power cable!"
+1184,COMBAT,SCIENTISTS,"Colleague, grab the extinguisher and bash its face while I load!"
+1185,COMBAT,SCIENTISTS,Don't let them shatter the Dewar! Liquid nitrogen will flood the hall!
+1186,COMBAT,SCIENTISTS,Pin the attacker in the doorway and call the orderlies with stretchers!
+1187,COMBAT,SCIENTISTS,"I'm a researcher, not a target! One more step and you get flask acid!"
+1188,COMBAT,WILD,Drop the piece!
+1189,COMBAT,WILD,Put him down!
+1190,COMBAT,WILD,"Die, you rat!"
+1191,COMBAT,WILD,Run for it!
+1192,COMBAT,WILD,Peel off that fresh mask and drop it! Maybe you walk out breathing!
+1193,COMBAT,WILD,"Tins, shells, and matches on the concrete! Now, while I'm feeling nice!"
+1194,COMBAT,WILD,"Drop him, boys! Fresh filter and a clean coat on that one!"
+1195,COMBAT,WILD,"Toss the flask and medkit down, then crawl back into your hole!"
+1196,COMBAT,WILD,Carve them in the dark! Don't waste good shells!
+1197,COMBAT,WILD,Drop the pack and walk away whole! You won't get asked twice!
+1198,COMBAT,WILD,"Keep off that belt, sucker! Around here we shoot before asking!"
+1199,COMBAT,WILD,"Stray on our landing! Clip his legs, we only take dry goods!"
+1200,COMBAT,WILD,Tip him off the catwalk down the shaft! Let him fall till morning!
+1201,COMBAT,WILD,Smash the lamp overhead! We'll take them warm in the dark!
+1202,COMBAT,WILD,Keep it short: drop your iron and turn out those pockets!
+1203,COMBAT,WILD,Shoot the drum beside them! Let them dance in their own fire!
+1204,COMBAT,WILD,"Crack his skull, boys! Grab those boots while they're still warm!"
+1205,COMBAT,WILD,"Freeze, freak! Point that lamp at the floor and show your hands!"
+1206,COMBAT,WILD,"That pack's mine, hear me? Hand it over or I'll spool your guts on a pipe!"
+1207,COMBAT,WILD,"Thinking of running? One way out, and I'm standing right in it!"
+1208,COMBAT,WILD,"Your filter's foul, but that knife looks sharp! Come over here!"
+1209,COMBAT,WILD,"Out of the way, gimpy! Or leave your other leg on these stairs!"
+1210,COMBAT,WILD,Smash the glass above them! Let them choke on their own sour smoke!
+1211,COMBAT,WILD,"Gotcha, sweetie! Spill what you dragged up from the lower levels!"
+1212,COMBAT,WILD,Think that scares me? Still got two buckshot shells in this sawed-off!
+1213,COMBAT,WILD,"Slip through the side crawlway, I've got him pinned on the corner!"
+1214,COMBAT,WILD,"Stay off our drums, scum, or I'll roast you boots and all!"
+1215,COMBAT,WILD,Give up the bag quiet and walk off while your head's still attached!
+1216,COMBAT,WILD,"Shoot then, bitch, you're missing anyway! Wait till my blade reaches you!"
+1217,COMBAT,ANY,Get down!
+1218,COMBAT,ANY,Hold that corner!
+1219,COMBAT,ANY,Changing mags!
+1220,COMBAT,ANY,Grenade! Take cover!
+1221,COMBAT,ANY,Shoot for the legs!
+1222,COMBAT,ANY,"Shoot or get out, there's no third option here!"
+1223,COMBAT,ANY,"Hold the right corner, I'll watch the middle!"
+1224,COMBAT,ANY,Hug the walls! Don't spray blindly down the long hall!
+1225,COMBAT,ANY,Hit that yellow drum by the wall! Let them burn in diesel!
+1226,COMBAT,ANY,Don't bunch in the open doorway! Step back and fire short bursts!
+1227,COMBAT,ANY,"Kill the breaker in that box, we'll sort them in the dark!"
+1228,COMBAT,ANY,Drop behind the concrete pillar! They're flanking off the side stairs!
+1229,COMBAT,ANY,Aim low and hold the corner! Don't let them close the gap!
+1230,COMBAT,ANY,"Don't shoot the fuel drums, idiot! You'll roast us with the ceiling!"
+1231,COMBAT,ANY,"Knock them straight off the gantry, don't let them climb up!"
+1232,COMBAT,ANY,Quit crowding the doorway! Spread out to the corners!
+1233,COMBAT,ANY,Dry! Cover me two seconds while I swap mags!
+1234,COMBAT,ANY,"Frag out! Hit the floor, cover your ears!"
+1235,COMBAT,ANY,Cut off the second one while the first ducks behind that crate!
+1236,COMBAT,ANY,"Who's peeking past that pipe? Eat this, bastard!"
+1237,COMBAT,ANY,Keep your head out of the light! Rifleman watching from the far end!
+1238,COMBAT,ANY,Smoke's choking the whole landing! Watch both flanks!
+1239,COMBAT,ANY,"They're rushing us! Crowbar or rifle butt, hold the passage!"
+1240,COMBAT,ANY,Breach the door from both sides! They're running dry in there!
+1241,COMBAT,ANY,Help! Pinned in a dead end! Need suppressing fire!
+1242,COMBAT,ANY,Down! Burst went right over us! Plaster's in my eyes!
+1243,COMBAT,ANY,"Smash their helmet lamps, blind them!"
+1244,COMBAT,ANY,Who's creeping on the left? Freeze! I see a shadow behind that pillar!
+1245,COMBAT,ANY,"Keep them ten paces back! If they lunge, you won't shake them off!"
+1246,COMBAT,ANY,Hold the lift! Nowhere left to run anyway!
+1247,COMBAT,ANY,"Back to the stairwell one by one, I'm covering the lane!"
+1248,COMBAT,ANY,That rattled them! Push a little harder and they'll break!
+1249,COMBAT,ANY,Damn damp jammed my gun... anyone got a spare knife?
+1250,HIDE,CITIZENS,Inside the block! Bolt the door!
+1251,HIDE,CITIZENS,Dog the hatches! Nobody else gets in!
+1252,HIDE,CITIZENS,Stuff wet rags in the cracks! The fog's already in the hall!
+1253,HIDE,CITIZENS,Shh! Don't breathe so loud!
+1254,HIDE,CITIZENS,"If the lamp flickers, drop flat and don't move a muscle."
+1255,HIDE,CITIZENS,Everyone accounted for? Drop the wedge! We wait for nobody!
+1256,HIDE,CITIZENS,Leave your bag by the pipe and get inside! The leaf's already sliding!
+1257,HIDE,CITIZENS,"All lamps out! Into the dark, backs to the far wall!"
+1258,HIDE,CITIZENS,"Let me in! I'm from the next landing! Open up, don't be monsters!"
+1259,HIDE,CITIZENS,"The gasket's pinched! Two shoulders on it, or the draft pulls us open!"
+1260,HIDE,CITIZENS,Step away from the wedge! That isn't people knocking anymore!
+1261,HIDE,CITIZENS,Shh... don't move. Something's scratching the other side of the steel.
+1262,HIDE,CITIZENS,"Kill that flashlight, idiot! Everything crawls toward light!"
+1263,HIDE,CITIZENS,Press a rag under the sill so the draft stops blowing dust in.
+1264,HIDE,CITIZENS,"Stay silent... even if it uses your neighbor's voice, don't open!"
+1265,HIDE,CITIZENS,"Cover the child's mouth gently... don't let him cry, not right now."
+1266,HIDE,CITIZENS,Crawl under the table and hold your breath until the lamp turns green.
+1267,HIDE,CITIZENS,"Get in the locker, tuck your knees, hold the latch from inside!"
+1268,HIDE,CITIZENS,Stay back from the door!
+1269,HIDE,CITIZENS,"Press your back to the dry corner, less draft over there."
+1270,HIDE,CITIZENS,Need to cough? Bury your face in your cap and stay quiet!
+1271,HIDE,CITIZENS,"Please God, just let this old bolt hold against the pressure..."
+1272,HIDE,LIQUIDATORS,Cinch those straps! Wedge under the door!
+1273,HIDE,LIQUIDATORS,"Check the locks! Barrels to your chest, radio silence!"
+1274,HIDE,LIQUIDATORS,Surge alert! Dog the airlock bulkhead immediately!
+1275,HIDE,LIQUIDATORS,Hold the interior perimeter! Not a sound!
+1276,HIDE,LIQUIDATORS,First one to panic faces tribunal after the all-clear!
+1277,HIDE,LIQUIDATORS,"Check the seal ring! Wedge is seated, wait for green!"
+1278,HIDE,LIQUIDATORS,"Second team, upper lock, move! Dog the hatches!"
+1279,HIDE,LIQUIDATORS,"Last man in, sealing! Regulations say nobody waits!"
+1280,HIDE,LIQUIDATORS,"Leak on the rim! Anyone without a mask, far wall, move!"
+1281,HIDE,LIQUIDATORS,Bolt's seated tight... reload and keep eyes on the viewport.
+1282,HIDE,LIQUIDATORS,No outsiders inside. Not even the commandant with signed orders.
+1283,HIDE,LIQUIDATORS,"Silence in the bay. Whisper only, and strictly on duty."
+1284,HIDE,LIQUIDATORS,"Cold lock, move! Latch is icing up, shoulder it till it clicks!"
+1285,HIDE,LIQUIDATORS,Kill the lights!
+1286,HIDE,LIQUIDATORS,Everyone down! Check your mask seals!
+1287,HIDE,LIQUIDATORS,"Something's crawling inside the duct above... aim up, hold fire."
+1288,HIDE,LIQUIDATORS,"Swap your canister now, won't have room to twist it once we pack in."
+1289,HIDE,LIQUIDATORS,"Quit working that bolt, steel carries far in dead air."
+1290,HIDE,LIQUIDATORS,Keep your eyes open! Count seconds silently and watch the seam.
+1291,HIDE,LIQUIDATORS,Leave clearance by that crate in case we bail through the vent.
+1292,HIDE,LIQUIDATORS,"Anyone pushes that door without the countersign, fire over the wedge."
+1293,HIDE,LIQUIDATORS,Just hold out these twenty minutes... then we sweep the hall.
+1294,HIDE,CULTISTS,"Snuff the candle. Behind the frame, softly."
+1295,HIDE,CULTISTS,Do not breathe by the grate. Stone keeps only the quiet ones...
+1296,HIDE,CULTISTS,Tuck the notes inside your coats. Cold already creeps down the ducts.
+1297,HIDE,CULTISTS,"Press the seal with your shoulder and hold the bolt with both hands, brother."
+1298,HIDE,CULTISTS,Put out the light at once. Darkness hides us from stray eyes.
+1299,HIDE,CULTISTS,"Go still against the warm wall... while we keep silent, concrete will not betray us."
+1300,HIDE,CULTISTS,"Behind the lintel now. It is cool there, and no one peers inside."
+1301,HIDE,CULTISTS,Press into the corner and hold your breath until the Surge passes by.
+1302,HIDE,CULTISTS,Never unbolt for a known voice... the dead always call gentler than the living.
+1303,HIDE,CULTISTS,The bolt is home... breathe through the nose and do not count the knocks.
+1304,HIDE,CULTISTS,Sit meekly in the shadow. It will sniff the crack and drift downstairs.
+1305,HIDE,CULTISTS,Pray without a sound. What scrapes outside hunts the living voice.
+1306,HIDE,CULTISTS,"The door leaf is just a seam, and a seam must not be woken early."
+1307,HIDE,CULTISTS,Hush now. Hide.
+1308,HIDE,CULTISTS,"Fold your hands in your lap and do not watch the handle, even if it turns."
+1309,HIDE,CULTISTS,"Hold a pinch of salt on your tongue, so your throat won't tickle and cough."
+1310,HIDE,CULTISTS,Do not fear the cold floor... all that matters is they do not hear from above.
+1311,HIDE,CULTISTS,Shut your eyes and think of quiet bread. Fear smells sharper than sweat.
+1312,HIDE,CULTISTS,"If fingers touch your shoulder in the dark, count your own in a whisper first."
+1313,HIDE,CULTISTS,Our own do not scratch nails across iron... sit and wait for the steady bell.
+1314,HIDE,CULTISTS,"Three of us fit in this alcove, just tuck your boots beneath you."
+1315,HIDE,CULTISTS,Let it beat on the empty utility room next door and pass our corner by.
+1316,HIDE,SCIENTISTS,Seal the autoclaves! Tag the tubes!
+1317,HIDE,SCIENTISTS,Dog the lab bulkhead! Pressure's still holding nominal!
+1318,HIDE,SCIENTISTS,Positive pressure on the hoods! Samples in the safe!
+1319,HIDE,SCIENTISTS,"Emergency lock engaged! No outsiders inside, zero capacity!"
+1320,HIDE,SCIENTISTS,Log readings minute by minute while the bulkhead still holds!
+1321,HIDE,SCIENTISTS,"Override to manual stop! Everyone inside, logbook in the sealed case!"
+1322,HIDE,SCIENTISTS,Lock the mag tapes in the safe and bolt the airlock from inside!
+1323,HIDE,SCIENTISTS,"Cap the vials, kill the scopes, and get under the bench!"
+1324,HIDE,SCIENTISTS,"Someone's tapping the viewport! That's not our relief shift, hands off the lever!"
+1325,HIDE,SCIENTISTS,Pulse near a hundred and forty... logging heavy external vibration.
+1326,HIDE,SCIENTISTS,"Metal scraping glass... looks like mechanical contact, stay quiet!"
+1327,HIDE,SCIENTISTS,"No time to debate bolt shear strength, brace the frame with me!"
+1328,HIDE,SCIENTISTS,"Safer in here than the corridor, certainly... statistically speaking."
+1329,HIDE,SCIENTISTS,"Get behind the steel cabinet! The gear will survive, we have to hide!"
+1330,HIDE,SCIENTISTS,Are my glasses glinting in the dark? Keep your face away from the sill crack!
+1331,HIDE,SCIENTISTS,Hope the backup battery lasts the full cycle without dropping out...
+1332,HIDE,SCIENTISTS,"If the seal fails, grab the spare masks from the crate immediately."
+1333,HIDE,SCIENTISTS,"Colleague, stop clicking that pen! Everyone's nerves are frayed!"
+1334,HIDE,SCIENTISTS,Quiet! Hear that? The hum pitched down an octave... it's close.
+1335,HIDE,SCIENTISTS,"Don't click your pocket torch, not even to check your watch!"
+1336,HIDE,SCIENTISTS,Cover the vent grille with a binder and weigh it down with the calibration weights.
+1337,HIDE,SCIENTISTS,Just don't let these damned pocket ampoules shatter from my shaking...
+1338,HIDE,WILD,In the corner! Shut your trap!
+1339,HIDE,WILD,Pile the haul! Everybody into the cracks!
+1340,HIDE,WILD,"Anyone makes a peep, I toss you into the hall first! Got it?"
+1341,HIDE,WILD,Jam something under the door! Let it chew concrete instead!
+1342,HIDE,WILD,"Kill that light, moron! Hears us breathing and it'll pry us like a tin!"
+1343,HIDE,WILD,"Who didn't make the blast door, tough luck! Shut it!"
+1344,HIDE,WILD,Crawl under the workbench and bite your cap! The wall's humming already!
+1345,HIDE,WILD,Hop in the dry duct above the pipes! Keeps out the Fog and the patrol!
+1346,HIDE,WILD,Duck behind the iron locker and don't breathe till the green light hits!
+1347,HIDE,WILD,Room for three and we're five... chuck the extra pack outside!
+1348,HIDE,WILD,"Hold still, rat! Once the Surge passes, we'll pick the hall clean."
+1349,HIDE,WILD,"Tight as a dog kennel, sure, better than coughing lungs out in chlorine."
+1350,HIDE,WILD,"Whoever's wheezing in the corner drinks last from the jug, bastard!"
+1351,HIDE,WILD,"Polite knocking, you say? One of ours? Drop that rot and shut up!"
+1352,HIDE,WILD,"Knife ready! If they crack the frame, stab right through the gap!"
+1353,HIDE,WILD,Behind the locker! Move!
+1354,HIDE,WILD,"Shut the hell up, I'm listening if those boots walked on or stopped outside!"
+1355,HIDE,WILD,"Crawlspace behind those drums... get in, I'll slide the plywood over."
+1356,HIDE,WILD,"If someone rattles the latch, play dead till they clear off."
+1357,HIDE,WILD,"Quit crinkling that cracker wrapper, idiot! Eat later!"
+1358,HIDE,WILD,"Slide deeper under the stairs, shadow's thick enough they'll miss us."
+1359,HIDE,WILD,Just hope this rotten latch holds while they prowl the hall...
+1360,HIDE,ANY,To the blast door! Fast!
+1361,HIDE,ANY,Lamps out!
+1362,HIDE,ANY,Hold the bolt!
+1363,HIDE,ANY,Plug every gap tight! Leave zero clearance!
+1364,HIDE,ANY,"If something scratches outside in your mother's voice, clamp your ears and hush!"
+1365,HIDE,ANY,"Fog's pouring out the pipes! Hit the deck, faces down!"
+1366,HIDE,ANY,Lean into the gasket and pray it's a short cycle...
+1367,HIDE,ANY,Wait for the green lamp! Never open for knocking!
+1368,HIDE,ANY,Even the boldest check where the nearest seal is a minute before the siren.
+1369,HIDE,ANY,"Drop that heavy pack, fool, you won't make it! Stay alive, find another!"
+1370,HIDE,ANY,"Wedge is hammered tight. No coughing, no lights, no moving."
+1371,HIDE,ANY,"Klaxon's up! Into cover, wedge in the slot, not a single sound!"
+1372,HIDE,ANY,"Still outside? Run for the next bay, our bulkhead's closing!"
+1373,HIDE,ANY,Kill the boiler burner and get in the airlock! Surge is already up the shaft!
+1374,HIDE,ANY,"Cut power to the racks, bolt the door! It's on our landing already!"
+1375,HIDE,ANY,Roll the dice softly on the floor so we don't hear the howling outside...
+1376,HIDE,ANY,Play silent: whatever's past that steel hears sharper than we do.
+1377,HIDE,ANY,Step out before the green lamp and nobody lets you back inside.
+1378,HIDE,ANY,Duck behind the crates! Beams from the junction are sweeping right at us!
+1379,HIDE,ANY,Don't breathe... a shadow just slid past the window.
+1380,HIDE,ANY,"Crawl under the corner pipes, nobody can spot us from the hall."
+1381,HIDE,ANY,Tuck that white rag inside your coat! Glows a mile off in the dark!
+1382,HIDE,ANY,Sitting like moles in the dark... wish someone knew how long till all-clear.
+1383,HIDE,ANY,"If that hatch lid clinks once, we're dead meat."
+1384,HIDE,ANY,"Steady hands, damn it... jam that wedge all the way home!"
+1385,FOG,CITIZENS,Masks on yet?
+1386,FOG,CITIZENS,Stay off the crack!
+1387,FOG,CITIZENS,Kids in the corner! Against the wall!
+1388,FOG,CITIZENS,Shove a wet rag under the door! It's seeping under the sill!
+1389,FOG,CITIZENS,Keep back from the lock until the green bulb comes on!
+1390,FOG,CITIZENS,Smell that? Sweet draft under the door... everybody quiet!
+1391,FOG,CITIZENS,"Oh God, it's clawing the iron outside... don't breathe so loud!"
+1392,FOG,CITIZENS,"If this old door gives way, where do we run? There's only the shaft!"
+1393,FOG,CITIZENS,Hear that? Something's wheezing right into the keyhole!
+1394,FOG,CITIZENS,My throat burns till my eyes water... everyone's mask tight?
+1395,FOG,CITIZENS,"Don't wait out there, fool! Sprint for the airlock before the leaf drops!"
+1396,FOG,CITIZENS,Siren's wailing! Drop the bags and get to the steel door!
+1397,FOG,CITIZENS,"Reeks of iodine, stings the eyes... inside the sealed lock, hurry!"
+1398,FOG,CITIZENS,"Lights died, and violet smoke's already pooling around our boots, God..."
+1399,FOG,CITIZENS,Don't open! Don't look through the peephole!
+1400,FOG,CITIZENS,Water in the mug's rippling... means that filth is right at the door.
+1401,FOG,CITIZENS,"Lost your scarf? Take my spare and soak it from the flask, quick!"
+1402,FOG,CITIZENS,"That sweet stench makes my head spin... shallow breaths, women!"
+1403,FOG,CITIZENS,Scratching... scraping right across our door like claws on tin!
+1404,FOG,CITIZENS,"Don't answer! That's not Uncle Kolya calling, he missed his shift yesterday!"
+1405,FOG,CITIZENS,"Sweetheart, cover your ears and look only at mama..."
+1406,FOG,CITIZENS,"The rim gasket's bubbling! Put your weight on that wedge, men!"
+1407,FOG,CITIZENS,How long is that haze gonna hang outside? We've stood here two hours!
+1408,FOG,LIQUIDATORS,Masks on! Move!
+1409,FOG,LIQUIDATORS,She's leaking! Hold the wedge!
+1410,FOG,LIQUIDATORS,Radios off! Eye contact roll call!
+1411,FOG,LIQUIDATORS,"Thick fog, muzzles down! No blind firing at shadows!"
+1412,FOG,LIQUIDATORS,Seat your masks tight. Wait until it settles outside.
+1413,FOG,LIQUIDATORS,Dead quiet in the hall. Hold the bolt till the green lamp.
+1414,FOG,LIQUIDATORS,Frost's seizing the mask valve... just hold out past the Surge.
+1415,FOG,LIQUIDATORS,"Off the doorway! Even if they pry it with iron, orders say stay shut!"
+1416,FOG,LIQUIDATORS,Door leaf's ringing like a bell in my teeth... hold the steel wedge!
+1417,FOG,LIQUIDATORS,Fog's rolling! Bolt the blast door!
+1418,FOG,LIQUIDATORS,"Gas masks sealed? Corridor's written off, hold the inner perimeter!"
+1419,FOG,LIQUIDATORS,"To the airlock! Anyone without a mask, center of the bay!"
+1420,FOG,LIQUIDATORS,Violet filth's seeping again... crank that intake valve shut!
+1421,FOG,LIQUIDATORS,"Quit shoving, steady pace to the seal! Everyone gets inside!"
+1422,FOG,LIQUIDATORS,Mask up! Everyone into shelter!
+1423,FOG,LIQUIDATORS,Filter's whistling on inhale! Ready your spare canister in the dark!
+1424,FOG,LIQUIDATORS,Lamp won't cut two paces through this murk. Thick as milk.
+1425,FOG,LIQUIDATORS,Sweet copper stink. Textbook. Things from below'll rush any second.
+1426,FOG,LIQUIDATORS,Someone coughing past the partition? Check your buddy's canister!
+1427,FOG,LIQUIDATORS,Viewport frosted over from inside. Can't see a damn thing in the hall.
+1428,FOG,LIQUIDATORS,Deck steel went ice cold from the Fog... keep flexing so you don't freeze.
+1429,FOG,LIQUIDATORS,"Stay sharp on that bolt! Soon as green blinks, pull the wedge and move."
+1430,FOG,LIQUIDATORS,"If the haze eats through the rubber, hit the dump valve and fall back to the lifts."
+1431,FOG,CULTISTS,Hush. It is at the door.
+1432,FOG,CULTISTS,Pinch out the candle.
+1433,FOG,CULTISTS,Stand still. The rooms are changing places.
+1434,FOG,CULTISTS,"Shh... nails on the iron outside. Keep still, and it will pass."
+1435,FOG,CULTISTS,"Do not answer the knock, though it calls you in your own voice."
+1436,FOG,CULTISTS,See how the floor candle went out by itself? It stands at the threshold.
+1437,FOG,CULTISTS,All at once the far wall went quiet as deep water... the Surge is near.
+1438,FOG,CULTISTS,"Look, the handle turned alone, yet the bolt holds. Do not blink."
+1439,FOG,CULTISTS,"Outside they are reading names off the old roster... stay silent, hear me."
+1440,FOG,CULTISTS,"The concrete hums low and long... step inside, do not linger on the landing."
+1441,FOG,CULTISTS,"The air grew sweet and heavy. Hold your breath, it passes soon."
+1442,FOG,CULTISTS,Only the shifting of rooms... lock from within and do not hinder the hall.
+1443,FOG,CULTISTS,Iodine through the seam? Good thing we drew the door leaf in time.
+1444,FOG,CULTISTS,"Heavy air presses from above... sit on the floor, lower down breathes easier."
+1445,FOG,CULTISTS,Quiet. It listens for breath.
+1446,FOG,CULTISTS,"While the Fog crawls the floor, old locks unlatch themselves unless wedged."
+1447,FOG,CULTISTS,Do not peer through the crack at that violet glow. Your eyes will ache for three days.
+1448,FOG,CULTISTS,Those left outside will not knock on our door like people anymore.
+1449,FOG,CULTISTS,The warm wall shelters us while white haze gnaws the iron outside.
+1450,FOG,CULTISTS,"Hold your neighbor's hand in the dark, lest the silence misplace you."
+1451,FOG,CULTISTS,Sticky dew beads on the cold latch... never touch it with bare fingers.
+1452,FOG,CULTISTS,"Last time a child wept outside, and when we opened, only steam stood there."
+1453,FOG,CULTISTS,"When the haze settles, first draw dry chalk across the threshold."
+1454,FOG,SCIENTISTS,Did you shut the valve?
+1455,FOG,SCIENTISTS,Meter's pegged! Count by wristwatch!
+1456,FOG,SCIENTISTS,Plotter died at peak Surge! Mark the time! Write it on your sleeve!
+1457,FOG,SCIENTISTS,"Draft dropped to zero instantly! Vials in the safe, step off the seam!"
+1458,FOG,SCIENTISTS,Light's gone viscous. Wonder what the optical density of this aerosol is...
+1459,FOG,SCIENTISTS,Every gauge is overloaded! Sit still and conserve oxygen!
+1460,FOG,SCIENTISTS,Did we shut the exhaust in time? Active mist is pushing through the crack!
+1461,FOG,SCIENTISTS,Violet haze is weeping past the rubber! Crank the scrubbers to max!
+1462,FOG,SCIENTISTS,"Pressure's dropping fast! Check the latch, the seal's bleeding!"
+1463,FOG,SCIENTISTS,Ozone tripled! Who checked the intake valve last?
+1464,FOG,SCIENTISTS,"No panic, colleagues! Full containment first, log the curves later!"
+1465,FOG,SCIENTISTS,Iodine's spiking! Grab the field binder and get into the airlock!
+1466,FOG,SCIENTISTS,"My dosimeter's gone haywire, but I'm not leaving the steel case behind!"
+1467,FOG,SCIENTISTS,Observing moisture crystallizing straight onto the viewport glass...
+1468,FOG,SCIENTISTS,Don't breathe that sweet vapor unfiltered! Pulmonary edema in three minutes!
+1469,FOG,SCIENTISTS,Hear that static crackle? The aerosol's ionizing as it rolls in!
+1470,FOG,SCIENTISTS,Glass flasks are humming in the rack... acoustic resonance with the Surge!
+1471,FOG,SCIENTISTS,"Which intern's still outside? No, we cannot unseal right now!"
+1472,FOG,SCIENTISTS,Breathe by the gauge! Tank reserves give us one hour at most!
+1473,FOG,SCIENTISTS,This haze bends the torch beam at an acute angle... extraordinary!
+1474,FOG,SCIENTISTS,"If the test strip turns blue, switch straight to closed-circuit air!"
+1475,FOG,SCIENTISTS,Quiet as a pressure chamber... just my pulse hammering like a pendulum.
+1476,FOG,WILD,Into the airlock! Move!
+1477,FOG,WILD,We'll choke! Run!
+1478,FOG,WILD,Hug your bag! Don't breathe!
+1479,FOG,WILD,"Sweet stink from the shaft! Drop the heavy scrap, run for the door!"
+1480,FOG,WILD,"Stub that smoke on your boot, moron! Let that filth crawl past our cubby!"
+1481,FOG,WILD,"Care more about junk than your hide, go choke in the Fog yourself!"
+1482,FOG,WILD,Back against the warm tank and shut up... we'll ride it out.
+1483,FOG,WILD,Quiet as a rat under the floorboards! Something's shuffling out there!
+1484,FOG,WILD,Anyone sneezes right now goes outside to check if the Fog's cleared!
+1485,FOG,WILD,Siren's screaming! Dump the crates and scramble for the iron door!
+1486,FOG,WILD,"Iodine's pouring through every crack! To the lock, boys, or we burn!"
+1487,FOG,WILD,Siren's howling and you're still rummaging? Grab your junk later!
+1488,FOG,WILD,Ozone's stinging my nose again... looks like we're sleeping in this cramped lock.
+1489,FOG,WILD,Move to the door! What're you gawking at? It won't wait for you!
+1490,FOG,WILD,Slap that respirator on! Now!
+1491,FOG,WILD,"Stray coughing outside... let him in, or leave him so he doesn't leak gas?"
+1492,FOG,WILD,Old filter's choking up... ten more minutes and I'm out of air.
+1493,FOG,WILD,Who's digging in my pocket in the dark? I'll hack your arm off at the elbow!
+1494,FOG,WILD,Hear that Fog hissing outside like it's alive? Stay off the lock!
+1495,FOG,WILD,"Drop dead already, damned haze! Our flasks are running dry!"
+1496,FOG,WILD,"Damn, can't even feel a wall in this soup! Blind past one step!"
+1497,FOG,WILD,"Boys, if the door blows, feel your way into the air shaft!"
+1498,FOG,WILD,Baking alive inside this mask... when's that green light coming on?
+1499,FOG,ANY,Who's breathing over there?
+1500,FOG,ANY,Into the airlock! Hurry!
+1501,FOG,ANY,Don't twitch! Sit still as furniture!
+1502,FOG,ANY,Wait... that was blank concrete a minute ago! Where'd this doorway come from?
+1503,FOG,ANY,"No filter? Breathe through a wet rag, and stay silent till all-clear."
+1504,FOG,ANY,Sounds like someone's dragging heavy crates outside... gives me the creeps.
+1505,FOG,ANY,Grab the iron rail! The floor just went soft under my boots!
+1506,FOG,ANY,"Listen to the old pipes, not the voices outside. Voices lie right now."
+1507,FOG,ANY,Fog's licking straight along the steel hinges outside... hope the door holds!
+1508,FOG,ANY,"Violet haze is creeping under the sill! Cram rags in the gap, fast!"
+1509,FOG,ANY,"Stop squirming, don't burn up the last oxygen in this box!"
+1510,FOG,ANY,"Sill seems tight, not even whistling... hang on a bit longer."
+1511,FOG,ANY,Fog mixed with hot steam! Can't see my own hand at arm's length!
+1512,FOG,ANY,Violet frost's crusting the glass... don't touch that lock bare-handed!
+1513,FOG,ANY,"Scraping right beneath the door! Shut up, stay clear of the bolt!"
+1514,FOG,ANY,Vents reversed intake! It's sucking that poison straight under the door!
+1515,FOG,ANY,Tie a rag over your face! Move!
+1516,FOG,ANY,Shh! Someone's standing outside the door!
+1517,FOG,ANY,Tasting sweet on my lips... get to a mask before it hits your throat!
+1518,FOG,ANY,Can't see a thing ahead... where are you? Grab my hand in this Fog!
+1519,FOG,ANY,Door bulb's barely glowing red... the haze swallowed everything else.
+1520,FOG,ANY,Hear that hissing? Like oil spitting in a pan down the whole hall.
+1521,FOG,ANY,How much longer locked in here? My legs went dead numb ten minutes ago.
+1522,FOG,ANY,Never pull the wedge before the bell! Killed a whole stairwell six months back.
+1523,FOG,ANY,Dark thick water's seeping under the door... lift your gear off the floor!
+1524,FOG,ANY,At least the five of us made it... nobody on that far landing did.
+1525,FOG,ANY,"Breathe steady, don't panic. Panic burns air faster than sprinting."
+1526,AFTER,CITIZENS,"Count your own first, then pack your bags."
+1527,AFTER,CITIZENS,"Floor's still wet with blood, and not a peep from the warden."
+1528,AFTER,CITIZENS,"Everyone alive? Family roll call first, tea and water after."
+1529,AFTER,CITIZENS,"Fresh slime on the landing. Stick to the dry edge, don't track it."
+1530,AFTER,CITIZENS,Check the duty clerk's lists. Somebody always goes missing after a Surge.
+1531,AFTER,CITIZENS,"Someone didn't make the door. Boots by the sill, nobody in 'em."
+1532,AFTER,CITIZENS,"Another one caught outside the bulkhead. Toss a coat over him, makes my stomach turn."
+1533,AFTER,CITIZENS,Dead man right in the hallway and nobody moves him. Tomorrow that's us.
+1534,AFTER,CITIZENS,Took his tag and walked off. That's all a person's worth around here.
+1535,AFTER,CITIZENS,Reeks of chlorine. Poor soul choked right up against the shut seal.
+1536,AFTER,CITIZENS,"Made it through, thank God. Maybe the taps will run now the Surge's passed."
+1537,AFTER,CITIZENS,Leave that pack by the wall alone. Might be whoever owns it just stepped round the corner.
+1538,AFTER,CITIZENS,Walls are weeping straight through again. Scatter salt on 'em before the mold sets in.
+1539,AFTER,CITIZENS,"Whew, dodged that one. Legs are still jelly, let me sit on a crate a minute."
+1540,AFTER,CITIZENS,Anyone seen the boy from the fourth flight? Went for water right before the siren.
+1541,AFTER,CITIZENS,Bulb above the entry's smashed. Might as well carry a pine splinter down this hall.
+1542,AFTER,CITIZENS,"Air's clearing up, sort of. Still stinks of burnt meat and wet iron."
+1543,AFTER,CITIZENS,Help me drag the body over by the shaft. Kids gotta walk past here.
+1544,AFTER,CITIZENS,Hands shook so bad it took me three tries to throw the latch.
+1545,AFTER,CITIZENS,Check the utility room lock. Every Surge warps the frames out of true.
+1546,AFTER,CITIZENS,"Thank heaven all ours are whole. Come on, let's get the kettle going."
+1547,AFTER,CITIZENS,"Caught your breath? Grab a rag then, we gotta scrub this purple muck off the hall."
+1548,AFTER,LIQUIDATORS,"Clear the passage of slime first, ask names second."
+1549,AFTER,LIQUIDATORS,Bag the weapons for inventory. Don't touch spent casings till inspection.
+1550,AFTER,LIQUIDATORS,Check every seam and vent duct. Nobody leaves post without reporting in.
+1551,AFTER,LIQUIDATORS,"Slime burned off, filter's choked solid. Swap canisters right now."
+1552,AFTER,LIQUIDATORS,Inspect the suspended airlocks and turbine hall. Radio in any leaks.
+1553,AFTER,LIQUIDATORS,"Swap your filter, test the deadbolt, and report fresh collapses upstairs."
+1554,AFTER,LIQUIDATORS,"Sweep the casings, log the casualties in the watch book. Shift's not over."
+1555,AFTER,LIQUIDATORS,"Body right at the junction. Pull the tag, mark it on the roster."
+1556,AFTER,LIQUIDATORS,Hands off the corpse till decon! That film on the skin hasn't cooled yet.
+1557,AFTER,LIQUIDATORS,"Inventory by the book: dog tag, boots, then pocket contents."
+1558,AFTER,LIQUIDATORS,"Surge's clear. Headcount, fresh canisters, then out into the corridor."
+1559,AFTER,LIQUIDATORS,"Trooper, check behind the shaft. Somebody always tucks in there after the Fog."
+1560,AFTER,LIQUIDATORS,Comms up with the third tier yet? Tell 'em our block held.
+1561,AFTER,LIQUIDATORS,Fresh breach in the stairwell bulkhead. Who was hammering from that side?
+1562,AFTER,LIQUIDATORS,"Face's white as chalk, didn't even unscrew his filter. Shame about the kid."
+1563,AFTER,LIQUIDATORS,Wipe that purple filth off your boots. Don't track it into the clean vestibule.
+1564,AFTER,LIQUIDATORS,"Still kicking, you bastards? Dust off, sling rifles, let's walk the sector."
+1565,AFTER,LIQUIDATORS,First man out checks corridor draft and airlock pressure.
+1566,AFTER,LIQUIDATORS,Shells everywhere like a firing range. Who was shooting right before the siren?
+1567,AFTER,LIQUIDATORS,"Stay sharp after all-clear! Samosbor pulls back, scavs crawl straight out."
+1568,AFTER,LIQUIDATORS,Latches jam after every Surge. Hand me the crowbar to true this hinge.
+1569,AFTER,LIQUIDATORS,Check your canteen and hit the bunk once relief arrives. We're spent.
+1570,AFTER,CULTISTS,Whoever came back first ought to hold the door for the next wanderer.
+1571,AFTER,CULTISTS,Stone keeps a long memory for the first one to fire a shot in the quiet.
+1572,AFTER,CULTISTS,Next landing round the bend is empty. Stay clear till the fresh chalk dries.
+1573,AFTER,CULTISTS,Leave a crust of bread at the sill. Those who missed the door won't need it now.
+1574,AFTER,CULTISTS,"The Surge sank downward, and strange rooms bled back onto the old maps."
+1575,AFTER,CULTISTS,Redraw the white chalk by the jamb. The old line flaked away overnight.
+1576,AFTER,CULTISTS,"The seam has cooled, yet a fresh puddle sits by the shaft. Did someone pay twice today?"
+1577,AFTER,CULTISTS,Concrete took him quiet and level. Take nothing from the dead without salt.
+1578,AFTER,CULTISTS,Do not drag him by the heels over a clean floor. Lift by the shoulders with care.
+1579,AFTER,CULTISTS,"The threshold should have been washed before dawn, not after someone's grief."
+1580,AFTER,CULTISTS,"Sit a while by the warm pipe. Don't rush up yet, let the quiet settle."
+1581,AFTER,CULTISTS,Old man's face is peaceful. Must have slipped away in his sleep before the sirens.
+1582,AFTER,CULTISTS,Someone left a lit candle on an empty crate. Are their own still coming back?
+1583,AFTER,CULTISTS,"Look, the door eased ajar without a squeak. We are permitted to step out."
+1584,AFTER,CULTISTS,Do not step on the brown stains by the skirting. They still remember a warm stride.
+1585,AFTER,CULTISTS,Write the dead man's name in charcoal on the beam so paper won't lose him.
+1586,AFTER,CULTISTS,Dampness slips back down to the crawlspace. Today it passed our sill by.
+1587,AFTER,CULTISTS,Breathe deep and thank the stout deadbolt. It kept us safe till morning.
+1588,AFTER,CULTISTS,"Masterless boots sitting by the stairs. Do not put them on, that road leads nowhere."
+1589,AFTER,CULTISTS,"Warm stillness after the storm is always sweet, like first water after a fast."
+1590,AFTER,CULTISTS,Search the corners by candlelight. Someone hurt might have rolled under a bench.
+1591,AFTER,CULTISTS,Do not scold those who missed entry. Each soul has its hour and its own door.
+1592,AFTER,SCIENTISTS,"A recurring trace on the wall. That is no longer chance, that is a stable sample."
+1593,AFTER,SCIENTISTS,"Readings onto paper, boots into limewash, and only then the full report."
+1594,AFTER,SCIENTISTS,Scrape the white residue off the leaf into a vial before humidity drops.
+1595,AFTER,SCIENTISTS,"Crystallization tracks on the concrete after the Surge. Logbook and forceps, now."
+1596,AFTER,SCIENTISTS,Fresh crystal growth on the cold tubes after all-clear. Collect samples immediately.
+1597,AFTER,SCIENTISTS,Take a sterile swab off the jamb before the condensation evaporates.
+1598,AFTER,SCIENTISTS,Post-Surge air is far too caustic. Measure residual background before stepping out.
+1599,AFTER,SCIENTISTS,"Fresh cadaver. Characteristic mucosal burn, consistent with heavy chlorine vapor."
+1600,AFTER,SCIENTISTS,"Only an autopsy gives the exact cause, though who around here still cares?"
+1601,AFTER,SCIENTISTS,Chemical burns on both palms. Poor devil grabbed a superheated bolt.
+1602,AFTER,SCIENTISTS,Log it as a specimen for now. We will call him a man once the shock wears off.
+1603,AFTER,SCIENTISTS,Frost on the cryo-chamber glass formed a peculiar lattice. Not ordinary ice.
+1604,AFTER,SCIENTISTS,Who survived? Sign the attendance sheet so we can update the duty lab roster.
+1605,AFTER,SCIENTISTS,"Instruments held together, though the barometer needle bent all to hell."
+1606,AFTER,SCIENTISTS,"Remarkably low residual reading, and absurdly high airborne moisture."
+1607,AFTER,SCIENTISTS,Sweep up the shattered flasks before someone slices through a boot sole.
+1608,AFTER,SCIENTISTS,Where did all the metal on that cabinet vanish to? Dissolved without a trace.
+1609,AFTER,SCIENTISTS,"Colleague, your hands are trembling. Let me decant the sample into the tube."
+1610,AFTER,SCIENTISTS,Inspect the cable insulation before throwing the main breaker.
+1611,AFTER,SCIENTISTS,This Surge cleared half an hour faster than the last. Check the chart.
+1612,AFTER,SCIENTISTS,Move the body out of the aisle before we trip and drop the spectrometer crate.
+1613,AFTER,SCIENTISTS,"Do not touch that pink crystal bare-handed! Tongs only, straight into the jar."
+1614,AFTER,WILD,Crawl out and see what's lying loose while the wardens check their lists.
+1615,AFTER,WILD,Fog's receded. Time to check who got left unattended out on the bridge.
+1616,AFTER,WILD,Gone quiet. Slip out and rifle the crates while patrol fiddles with the panel.
+1617,AFTER,WILD,First one onto the stairs after all-clear claims the fresh medkits.
+1618,AFTER,WILD,All-clear sounded! Run the boiler room and turbine hall before guards do roll call.
+1619,AFTER,WILD,Folks are barely unbolting doors. Prime time to strip unclaimed corner shelves.
+1620,AFTER,WILD,"While the patrol counts stiffs, we can pry open that far storeroom."
+1621,AFTER,WILD,"Whoa, fresh stiff! Check his pockets for a clean filter or stray rounds."
+1622,AFTER,WILD,Look at those sturdy boots on him. Hold me back before I lace 'em up myself.
+1623,AFTER,WILD,"Pockets picked clean on this poor sap. Oh well, better luck next round."
+1624,AFTER,WILD,Turned my back one minute for a bandage and somebody lifted my bag. Animals!
+1625,AFTER,WILD,Green lamp's lit! First out the airlock takes the prize.
+1626,AFTER,WILD,"Missed us again, bastards! Everybody breathing? Let's smoke and split the haul."
+1627,AFTER,WILD,Somebody dropped a satchel behind that pipe running blind. Let's see whose.
+1628,AFTER,WILD,"Ugh, this stiff reeks of acid. Not sticking my hands in those pockets."
+1629,AFTER,WILD,Surge bowed the wall clean inward. Opened a brand-new cut straight into storage.
+1630,AFTER,WILD,"Anybody still alive? Crawl out from under the benches, the lamp's back on!"
+1631,AFTER,WILD,"Corpse's flashlight is still glowing dim. Grab it, batteries always pay."
+1632,AFTER,WILD,"Patrol asks what we're poking around for, say we're looking for a missing brother."
+1633,AFTER,WILD,"Quit shaking in the corner! Over and done, get up and stretch your legs."
+1634,AFTER,WILD,Bring a prybar along. Half these old locks seize dead shut after a Surge.
+1635,AFTER,WILD,Sat that one out quick! Last time we nearly starved behind the bulkhead.
+1636,AFTER,ANY,"After all-clear, test the exit bolt first, then go looking for people."
+1637,AFTER,ANY,"Surge passed, and the shelter roll's short two names again?"
+1638,AFTER,ANY,"After a siren I jump at any rustle, even my own sleeve brushing the wall."
+1639,AFTER,ANY,A strange door can open straight onto your own hall. Always check the numbers.
+1640,AFTER,ANY,"All-clear rang, yet purple slime still gleams along the skirting. Watch your step."
+1641,AFTER,ANY,An extra hatch appeared in the ceiling after the Surge. Give that spot a wide berth.
+1642,AFTER,ANY,"Lights blinked and came back, though the next stairwell went awful quiet."
+1643,AFTER,ANY,"All-clear's sounded, yet the air still bites your throat. Crack the leaf for a draft."
+1644,AFTER,ANY,Test the bolt and keyhole. Old keys often won't seat after the Fog.
+1645,AFTER,ANY,Check the gauge and piping first. The Surge loves tearing old elbow joints.
+1646,AFTER,ANY,"All-clear passed, yet sludge in the lower drain rose another step."
+1647,AFTER,ANY,"Don't rush the exit yet. Check hinges and locks first, and sniff the air."
+1648,AFTER,ANY,"Everyone whole? Look around, nobody pinned under the fallen crates?"
+1649,AFTER,ANY,"Whew. Breathe easy, you can loosen your masks a bit. Air's clean."
+1650,AFTER,ANY,Too quiet out on the landings after a storm like that. Like everybody vanished.
+1651,AFTER,ANY,Either glass or salt crunching underfoot. Careful not to slice your soles.
+1652,AFTER,ANY,"Well, lived to see another all-clear. Come on, let's put the tea on."
+1653,AFTER,ANY,"Want a smoke, stay clear of the gas mains. Everything leaks after a Surge!"
+1654,AFTER,ANY,That cursed siren howl is still ringing inside my skull like a live thing.
+1655,AFTER,ANY,"Ease that wedge out slow, or the warped door'll drop right off its hinges onto you."
+1656,AFTER,ANY,Count the dead later. Drag the wounded to the nearest aid post first.
+1657,AFTER,ANY,"Water running from the tap, or just rusty air hissing again? Gotta check."
+1658,AFTER,ANY,"Hear that? Neighbors past the wall are alive, tapping the pipe. Tap back!"
+1659,AFTER,ANY,"Good thing we didn't poke out early. Look, the trail in the hall's still smoking."
+1660,AFTER,ANY,Brush the dust off your coat and move. Half a floor left to walk before shift change.
+1661,SOCIAL,CITIZENS,Block matron didn't put you down for debt. She put you down as reliable.
+1662,SOCIAL,CITIZENS,"Shared crate only gets opened with witnesses, so nobody starts wagging tongues."
+1663,SOCIAL,CITIZENS,"Bring bandages and charcoal to the aid post, and the whole floor'll remember you kindly."
+1664,SOCIAL,CITIZENS,"Help a neighbor haul her water can, and folks'll hold the door for you at siren."
+1665,SOCIAL,CITIZENS,"Our landing's got no time for idlers, though anyone handy is welcome enough."
+1666,SOCIAL,CITIZENS,"Keep tight with the boiler room and medbay, and we'll ride out the cold just fine."
+1667,SOCIAL,CITIZENS,"Sling that gun behind your back, for pity's sake! There's kids behind thin drywall."
+1668,SOCIAL,CITIZENS,"Put that barrel away! We barely scraped through yesterday, quit spooking folks."
+1669,SOCIAL,CITIZENS,Got a sip of clean water to spare? Pipe's spat nothing but rusty foam since yesterday.
+1670,SOCIAL,CITIZENS,Got spare alcohol? I'll trade a solid flashlight and a fresh pan-fried patty.
+1671,SOCIAL,CITIZENS,"Don't chuck that spent mask filter. Hand it here, I'll roast the charcoal at home."
+1672,SOCIAL,CITIZENS,Heard what's on Bloknet lately? Nothing but missing notices all over again.
+1673,SOCIAL,CITIZENS,"Trade a pinch of rough tobacco for coarse salt. Going cheap, soup's bare tonight."
+1674,SOCIAL,CITIZENS,"Neighbor, spot me a couple dry matches. I'll pay back half a box off tomorrow's ration."
+1675,SOCIAL,CITIZENS,"Swap two wax candles for an unbroken filter. Straight deal, no tricks."
+1676,SOCIAL,CITIZENS,"Don't trust half the chalk on the walls. Yesterday it promised bread, led straight to rubble."
+1677,SOCIAL,CITIZENS,Cook upstairs stashes home-brew in the cellar. Pours plenty if you bring copper.
+1678,SOCIAL,CITIZENS,"Step by the pipe and thaw out. Kettle's boiled, enough for everyone to wet a whistle."
+1679,SOCIAL,CITIZENS,"Saw your nephew over by the washhouse yesterday. Alive and well, quit fretting."
+1680,SOCIAL,CITIZENS,Don't buy grain off that one-eyed bloke at the market. Cuts it with concrete dust.
+1681,SOCIAL,CITIZENS,You wouldn't have a needle and stout thread? Boot seam's split clean open.
+1682,SOCIAL,CITIZENS,"Hey, if you're heading down a flight, look in on the old woman by flat eight."
+1683,SOCIAL,CITIZENS,"Bless you, kind soul. Without your salt, that porridge wasn't fit for troughs."
+1684,SOCIAL,CITIZENS,"Hush, don't blurt out where you found that canister. Somebody'll swipe it come dark."
+1685,SOCIAL,CITIZENS,"Drop by after an all-clear sometime. Wife fries press-cake fritters, we'll sit a spell."
+1686,SOCIAL,LIQUIDATORS,"Friendlies up front: muzzle to the deck, eyes on the corners."
+1687,SOCIAL,LIQUIDATORS,"Simple rule around here: clean report first, fresh filter and relief second."
+1688,SOCIAL,LIQUIDATORS,"Bring intact filter tins and play straight with passes, and we'll get along fine."
+1689,SOCIAL,LIQUIDATORS,"Papers and canister in order? Move through, don't bottleneck the landing."
+1690,SOCIAL,LIQUIDATORS,"Plain duty: keep the peace in the stairwell, and we'll back you when things go south."
+1691,SOCIAL,LIQUIDATORS,"Heading to lower tiers? Double-check clearance, fresh canister, and lamp."
+1692,SOCIAL,LIQUIDATORS,Keep your pass dry and your mouth shut. Nobody here cares for chatterboxes.
+1693,SOCIAL,LIQUIDATORS,"Drop that muzzle, now! You don't ride a trigger inside residential flats."
+1694,SOCIAL,LIQUIDATORS,"Papers into the light, stand steady, and get those hands out of deep pockets."
+1695,SOCIAL,LIQUIDATORS,"Weapon slung, citizen! There won't be a second warning."
+1696,SOCIAL,LIQUIDATORS,"Where'd you step out from, and what's weighing down that pack? Rough shift, don't joke."
+1697,SOCIAL,LIQUIDATORS,Quiet watch for you? Lucky bastard. Down in the drain they were firing all night.
+1698,SOCIAL,LIQUIDATORS,"Hold the pass to the lamp. Nothing personal, sergeant'll skin us alive."
+1699,SOCIAL,LIQUIDATORS,"Don't try slipping one past the airlock guard. Never sleeps, knows every bootstep."
+1700,SOCIAL,LIQUIDATORS,Patrol walked past and barely glanced. Means our paperwork checks out clean.
+1701,SOCIAL,LIQUIDATORS,You owe me one. Left your name clear out of the morning watch log.
+1702,SOCIAL,LIQUIDATORS,Anyone keeping boiler pressure steady is worth his weight in brass on this floor.
+1703,SOCIAL,LIQUIDATORS,"Fix the draft at the vent tower, and the flats'll stop choking on fumes."
+1704,SOCIAL,LIQUIDATORS,"Once the drains are scrubbed, haul decon straight to sickbay. Medics are waiting."
+1705,SOCIAL,LIQUIDATORS,Got a smoke? Soaked my whole pouch in a ditch last watch.
+1706,SOCIAL,LIQUIDATORS,Keep clear of the reactor bulkhead without orders. Sentry there shoots without hailing.
+1707,SOCIAL,LIQUIDATORS,Clean takedown on that scav in the stairwell. Section chief'll take note.
+1708,SOCIAL,LIQUIDATORS,"Spot an abandoned stenciled crate, keep hands off and call ordnance."
+1709,SOCIAL,LIQUIDATORS,"Alright, on your way then. Just check back through our post on the return."
+1710,SOCIAL,CULTISTS,"Gentle folk lend a hand in silence, so nobody has to haggle over gratitude."
+1711,SOCIAL,CULTISTS,Keep your voice low by the seams. Living ears aren't the only ones behind the wall.
+1712,SOCIAL,CULTISTS,"Brought a candle or dry rags? Sit closer to the radiator, there's room for all."
+1713,SOCIAL,CULTISTS,"Upper and lower tiers share one old pipe. Help out there, and it answers here."
+1714,SOCIAL,CULTISTS,Whoever shares a crust without clamor always keeps a warm spot against the wall.
+1715,SOCIAL,CULTISTS,Loud iron in your grip shouts ahead of you. Lower the barrel and go unnoticed.
+1716,SOCIAL,CULTISTS,No one enters our quiet wing cocked and ready. Leave anger outside the door.
+1717,SOCIAL,CULTISTS,"Peace to this sill. Let me pass, I come gently and in no hurry."
+1718,SOCIAL,CULTISTS,Did you feel that low hum underfoot today? I did. Means the house is still breathing.
+1719,SOCIAL,CULTISTS,"Went still around dawn. When it grows too quiet, best look slowly over your shoulder."
+1720,SOCIAL,CULTISTS,"Spare a lump of white chalk, and I'll give two fresh tapers back, brother to brother."
+1721,SOCIAL,CULTISTS,Hear the concrete cooling before dark settles? Good. Your ears haven't closed yet.
+1722,SOCIAL,CULTISTS,Whoever carries an old ledger from the Cold Vault isn't hurried by frost.
+1723,SOCIAL,CULTISTS,An empty tin on a string guards sleep truer than any gunshot.
+1724,SOCIAL,CULTISTS,Be slow to judge the quiet one by the lift. Maybe he's only saving his voice.
+1725,SOCIAL,CULTISTS,Where did you wander in from with eyes that clear? Been a long while since you saw topside.
+1726,SOCIAL,CULTISTS,Sip warm water from the thermos. Crossing those bridges must have chilled you through.
+1727,SOCIAL,CULTISTS,Leave no wet prints near the shrine. Sit by the jamb and change your boots first.
+1728,SOCIAL,CULTISTS,"Find a stray child in a dead end, take their hand and lead them to our door."
+1729,SOCIAL,CULTISTS,We hold no grudge against riflemen. They are only frightened of full silence.
+1730,SOCIAL,CULTISTS,Carry this little mirror down the passage. It shows who waits round the bend.
+1731,SOCIAL,CULTISTS,"Thank you, traveler. May the stone beneath your sole stay firm and kind."
+1732,SOCIAL,CULTISTS,Sit with us five minutes before setting out. Haste never brought anyone home.
+1733,SOCIAL,SCIENTISTS,"A precise observation beats panic, provided panic does not outrun us."
+1734,SOCIAL,SCIENTISTS,"The board expects a crisp summary and gets nothing but damp, warped logbooks."
+1735,SOCIAL,SCIENTISTS,Observed fresh residue on lower tiers? Describe hue and odor without embellishment.
+1736,SOCIAL,SCIENTISTS,We have no use for rumors. Give us the exact bay number and exhaust temperature.
+1737,SOCIAL,SCIENTISTS,"Should you recover an intact reel or vial, bring it straight upstairs to us."
+1738,SOCIAL,SCIENTISTS,Brought a sample with its seal intact? Step inside and set it on the bench.
+1739,SOCIAL,SCIENTISTS,Point that hardware toward the floor! You are skewing baseline readings and alarming staff.
+1740,SOCIAL,SCIENTISTS,Do not approach the reagent cabinet without clearance. Protocol is strict.
+1741,SOCIAL,SCIENTISTS,"What do the dials read? As usual: fascinating, and thoroughly terrifying."
+1742,SOCIAL,SCIENTISTS,"Please do not detain me. If I am jogging with a sample tube, it is not for exercise."
+1743,SOCIAL,SCIENTISTS,Where did you come from? Your coat smells of a corridor we have not surveyed.
+1744,SOCIAL,SCIENTISTS,"Read the morning bulletin? Metrics are creeping downward, though far too slowly."
+1745,SOCIAL,SCIENTISTS,"Good day, colleague. Cannot linger, my culture in the incubator is cooling."
+1746,SOCIAL,SCIENTISTS,Know how to read skewed data tapes? The turbine hall would snatch you right up.
+1747,SOCIAL,SCIENTISTS,A sealed ampoule from the lower archive bridge outweighs a rifle in value.
+1748,SOCIAL,SCIENTISTS,Do not discard springs or batteries. The workshop can put them to good use.
+1749,SOCIAL,SCIENTISTS,"Excuse me, did you happen to spot a blue reference manual out in the corridor?"
+1750,SOCIAL,SCIENTISTS,"For a sound spool of copper wire, our team will trade two fresh canisters."
+1751,SOCIAL,SCIENTISTS,Thank you for assisting. Rare to meet someone who does not shake a test vial.
+1752,SOCIAL,SCIENTISTS,Maintain silence along the wall. We are recording the shaft's acoustic baseline.
+1753,SOCIAL,SCIENTISTS,Mark any warm floor patches in chalk if you come across them on your route.
+1754,SOCIAL,SCIENTISTS,Forgive the clutter on the bench. Three days now with no time to boil a kettle.
+1755,SOCIAL,SCIENTISTS,Do not drink from that tap unboiled. Mineral salinity is off the charts.
+1756,SOCIAL,WILD,"Put food out in plain sight, and keep your dumb questions pinned behind your teeth."
+1757,SOCIAL,WILD,Quit peeking inside my sack unless you're ready to pay for snooping.
+1758,SOCIAL,WILD,"Stay out of other folks' stashes, and maybe your own padlock lasts till dawn."
+1759,SOCIAL,WILD,Got spirits or dry rounds? Sit down and talk. Empty pockets don't buy bench space.
+1760,SOCIAL,WILD,Smart folks buy cheap in the cellars and move it triple price up at the Market.
+1761,SOCIAL,WILD,Tuck that iron out of sight unless you fancy wasting your last round in the ceiling.
+1762,SOCIAL,WILD,"Our swap meet works one way: goods on the crate first, hands where I see 'em. Clear?"
+1763,SOCIAL,WILD,"Got alcohol, an intact filter, or buckshot? Nobody trades for paper slips anymore."
+1764,SOCIAL,WILD,"Still holding alcohol? I'll pour you dry shells for it, not one misfire all month."
+1765,SOCIAL,WILD,"Water going cheap! Whole tank's mine, never mind whose tap I drained last night."
+1766,SOCIAL,WILD,Everybody breathing needs fresh filters. You look mostly breathing. Let's deal.
+1767,SOCIAL,WILD,Want the chatter off Bloknet? I'll spill the latest for a couple hardtack biscuits.
+1768,SOCIAL,WILD,"Stout boots for a clean canteen. Square swap, zero crooked business."
+1769,SOCIAL,WILD,"Got salvage straight off the bottom flights, and all I'm asking is stew and water."
+1770,SOCIAL,WILD,Heavy crowbar and quick boots mean you never walk empty-handed to the Market.
+1771,SOCIAL,WILD,"Want ammo, shake down the cellar past the canteen and haul what's left to traders."
+1772,SOCIAL,WILD,"Quit hugging the corner, step by the fire. Just pull both hands out of your coat."
+1773,SOCIAL,WILD,"Well, pal, bring anything back from the crossing, or strolling empty again?"
+1774,SOCIAL,WILD,You look sharp enough. Want to hit the boiler room tomorrow and strip copper pipes?
+1775,SOCIAL,WILD,Wouldn't give you a moldy rusk for that bent blade. Bring something with an edge.
+1776,SOCIAL,WILD,Tough jacket you've got there. Selling by any chance? I'll throw in a tin on top.
+1777,SOCIAL,WILD,Rules on our stretch are short: keep off others' gear and don't lie to your own.
+1778,SOCIAL,WILD,Keep walking if you've got nothing to trade. Stop wasting breath around here.
+1779,SOCIAL,WILD,"Remember this mug and stay clear of that doorway after dark, keeps your hide whole."
+1780,SOCIAL,ANY,Hauled water and held the blast door when it mattered. Rare habit in folks these days.
+1781,SOCIAL,ANY,"People talk up your help over at the main depot, not just muttering in corners."
+1782,SOCIAL,ANY,"You can be trusted at least as far as the next bulkhead, which beats most here."
+1783,SOCIAL,ANY,Easy talking with you out under the lamps instead of ducking into lockers.
+1784,SOCIAL,ANY,"Don't know your face, and that's plenty reason not to drop my guard."
+1785,SOCIAL,ANY,"Keep both hands where they're plain to see, makes our talk a whole lot shorter."
+1786,SOCIAL,ANY,"Folks wag all sorts of tales about you, though I'll stick to my own two eyes."
+1787,SOCIAL,ANY,A sharp fitter outranks any commander in the Block. Pipes never forgive mistakes.
+1788,SOCIAL,ANY,"With a real tradesman, folks winter in peace. Without one, everybody freezes."
+1789,SOCIAL,ANY,"Good tools don't go out on credit. Square deposit for the shift, nothing less."
+1790,SOCIAL,ANY,Quit shoving in the narrow passage. Everybody's hauling dead weight on raw nerves.
+1791,SOCIAL,ANY,"Haul an impeller up from the lower tier, and the boiler crew'll treat you like kin."
+1792,SOCIAL,ANY,An honest mechanic with a full wrench roll beats any brass hat down here.
+1793,SOCIAL,ANY,"Afternoon, neighbor. How's the next flight looking, calm or howling again?"
+1794,SOCIAL,ANY,"Flatten against the wall, let me squeeze this crate past! Arms are falling off."
+1795,SOCIAL,ANY,Got a match for a light? Every last one of mine went limp in this damp.
+1796,SOCIAL,ANY,You happen to know if the ration window upstairs is still open?
+1797,SOCIAL,ANY,"Be a pal and prop that door a second, just gotta relace my boot."
+1798,SOCIAL,ANY,"Easy there, no stampede! We'll all make it across the bridge one at a time."
+1799,SOCIAL,ANY,"Take care then. Watch your footing by the shaft, that grating's rotted straight through."
+1800,SOCIAL,ANY,"Say, seen that fellow in the blue jacket lately? Swore he'd be back by nightfall."
+1801,SOCIAL,ANY,"Give us a lift with this cabinet, will you? Bust a gut trying it solo."
+1802,SOCIAL,ANY,"Don't take offense if I snapped earlier. Brutal shift, head's pure porridge."
+1803,WORK,CITIZENS,"Our shift ends by morning, though that water line ain't going anywhere."
+1804,WORK,CITIZENS,Patching door hinges before the sirens blow. Too late to flail around once it starts.
+1805,WORK,CITIZENS,"Shimming the door leaf tight before alarm, else the night draft freezes us solid."
+1806,WORK,CITIZENS,Anyone hauling buckets to the boiler gets an extra ladle of stew from the kitchen.
+1807,WORK,CITIZENS,"Rinsing the mesh strainers after that silt, otherwise tea tastes like ditchwater."
+1808,WORK,CITIZENS,"Touch up the jamb, snug the screws. Without living hands this whole block falls apart."
+1809,WORK,CITIZENS,Caulking the kitchen crack before shaft draft freezes our soup right in the pot.
+1810,WORK,CITIZENS,My turn watching the main pipe tonight. Sit still and listen for drips.
+1811,WORK,CITIZENS,"Recounted the ration roll again: two extra mouths showed up, not a crumb more bread."
+1812,WORK,CITIZENS,Walked the whole pipe bay wrench in hand. Not one drip or whistle. Ain't that rare.
+1813,WORK,CITIZENS,Wringing rags at the washhouse dawn to dusk. A dry cloth's worth more than soap.
+1814,WORK,CITIZENS,Wrapping gauze round filter cores. Every last canister counts before the horn.
+1815,WORK,CITIZENS,Hammering bent nails straight when I get a breather. Nothing goes to waste here.
+1816,WORK,CITIZENS,Which halfwit walked off with the sixteen wrench and left the peg bare again?!
+1817,WORK,CITIZENS,"Air out the pantry while it's calm, or the mildew'll choke us all."
+1818,WORK,CITIZENS,"Checked the vestibule lamp: bulb's fine, lead just shook loose."
+1819,WORK,CITIZENS,Gotta haul two crates to the side bulkhead before my lower back snaps clean.
+1820,WORK,CITIZENS,Feeding scrap slats to the stove so at least the kids eat supper warm tonight.
+1821,WORK,CITIZENS,Melting candle stubs down into a tin can. Should stretch us two more evenings.
+1822,WORK,CITIZENS,"Don't grease that door pin now, three of us won't budge it come tomorrow."
+1823,WORK,CITIZENS,Picking grit out of the groats. Eyes are shot under this miserable dim bulb.
+1824,WORK,CITIZENS,"Sweep the hall quick, whole landing crunches underfoot after patrol marched through."
+1825,WORK,LIQUIDATORS,"Pulled the panel seal, checked positive pressure. Moving on down the route."
+1826,WORK,LIQUIDATORS,Daily sector summary's complete and entered in the watch log.
+1827,WORK,LIQUIDATORS,"Switchroom checked, fuses fresh, emergency lamp's sitting on the charger."
+1828,WORK,LIQUIDATORS,"Weld that grate and chip scale off the hinges, else the door won't seat."
+1829,WORK,LIQUIDATORS,Check the pressure gauge and swap that valve gasket while the floor's quiet.
+1830,WORK,LIQUIDATORS,Welding the airlock breach and dumping fresh lime over that acid pool.
+1831,WORK,LIQUIDATORS,"Scrub the terminals, test the draft, and grease steel wedges before the siren!"
+1832,WORK,LIQUIDATORS,Verify roster and lead seals. Entry to the reactor bay is strictly by list.
+1833,WORK,LIQUIDATORS,"Papers, pockets, stated business. Move it, don't stall the detail!"
+1834,WORK,LIQUIDATORS,Scheduled sector sweep underway. Oncoming traffic keeps passes visible!
+1835,WORK,LIQUIDATORS,"Clearing the stairwell collapse: stack heavy scrap by the wall, keep lanes open."
+1836,WORK,LIQUIDATORS,Switchboard techs are betting tobacco over who jumps the busbars fastest.
+1837,WORK,LIQUIDATORS,Tape reader in the turbine hall hums till dawn. Don't sit at it half-asleep.
+1838,WORK,LIQUIDATORS,Wiping the bolt dry after the Cold Vault. Heavy grease freezes solid in there.
+1839,WORK,LIQUIDATORS,Loading a spare mag. Never push a breach with fouled brass.
+1840,WORK,LIQUIDATORS,"Gotta cinch these suit straps down, flops like a scarecrow at a sprint."
+1841,WORK,LIQUIDATORS,Checking cable sheathing along the flight. One more arc and the whole line shorts.
+1842,WORK,LIQUIDATORS,"Trooper, quit standing like a post! Help drop this hatch cover back into place."
+1843,WORK,LIQUIDATORS,Counted canisters in depot. Stock holds exactly two days under alert.
+1844,WORK,LIQUIDATORS,Setting a tripwire in the side dead-end. Pass word so ours stay clear.
+1845,WORK,LIQUIDATORS,"Scrubbing greasy soot off the lamp lens, else you're blind past twenty paces."
+1846,WORK,LIQUIDATORS,Need to relieve the sentry at the boiler room door. Guy's been standing four hours.
+1847,WORK,CULTISTS,"Steady work holds a shut door fast, no worse than any long prayer."
+1848,WORK,CULTISTS,"Wax lays smooth, seam is dry. While hands stay busy, fear finds no purchase."
+1849,WORK,CULTISTS,"Chalk crumbles fast, yet the white line at the sill must be renewed before dark."
+1850,WORK,CULTISTS,Bind the bolt with wire. Quiet labor saves truer than loud shouting.
+1851,WORK,CULTISTS,Copying old ledgers onto fresh sheets before the ink thickens.
+1852,WORK,CULTISTS,Measured work at the bench anchors the mind firmer than hollow arguments.
+1853,WORK,CULTISTS,"Tapers counted, chalk refreshed on the jamb, evening watch turns as it ought."
+1854,WORK,CULTISTS,"Walked the far seams by candlelight. Only one corner weeps, the rest hold tight."
+1855,WORK,CULTISTS,Dealt the bread in turn. Standing a patient line is its own kind of service here.
+1856,WORK,CULTISTS,Writing the departed names in a thick notebook so memory keeps them whole.
+1857,WORK,CULTISTS,Sweeping the stone floor before supper. A clean sill gladdens the eye.
+1858,WORK,CULTISTS,Tying dry splints with twine. No telling when the lamps will go out again.
+1859,WORK,CULTISTS,"Greasing the hinges with tallow so the door warns with a whisper, not a shriek."
+1860,WORK,CULTISTS,"Stitching a patch onto an old padded coat. While thread runs even, heart stays calm."
+1861,WORK,CULTISTS,Stacking firewood along the dry pipe in the corner to season before the freeze.
+1862,WORK,CULTISTS,Sorting medicine phials and pasting fresh labels where damp loosened the old ones.
+1863,WORK,CULTISTS,"Wiping mist from the lantern glass with a soft cloth, unhurried."
+1864,WORK,CULTISTS,Scouring scale off the cast-iron hook with fine sand so hands stay clean.
+1865,WORK,CULTISTS,Do not rush to finish. Steady rhythm of hands soothes a restless house.
+1866,WORK,CULTISTS,Slipped a wooden shim under the wobbly table. At least writing feels steady now.
+1867,WORK,CULTISTS,"Let us check the storeroom lock, then go drink hot water with everyone else."
+1868,WORK,CULTISTS,Every neatly sealed crack holds back the chill for one more evening.
+1869,WORK,SCIENTISTS,"The obtained data remain highly ambiguous, which in our conditions always means trouble."
+1870,WORK,SCIENTISTS,Calibrating the rig right after a phase spike. Instrument casing is still warm.
+1871,WORK,SCIENTISTS,"Autoclave hums steady, solution has not boiled over. This watch was not wasted."
+1872,WORK,SCIENTISTS,Zeroing the gas analyzer on clean air while the bulkhead remains sealed tight.
+1873,WORK,SCIENTISTS,Logging samples into the ledger. Without strict accounting we poison ourselves tomorrow.
+1874,WORK,SCIENTISTS,Cross-checking mainframe tapes and tuning pressure gauges for the whole living wing.
+1875,WORK,SCIENTISTS,Test panel phase with the probe and trim the sensor while the sector is quiet.
+1876,WORK,SCIENTISTS,Mixing blood and acid inside the hood is forbidden. Chlorine evolves instantly.
+1877,WORK,SCIENTISTS,Daily readings are tabulated. Conclusion is the usual dismal one.
+1878,WORK,SCIENTISTS,"Instruments inspected in full: two functional, third running on sheer stubbornness."
+1879,WORK,SCIENTISTS,I carry sealed seam samples more carefully than my own work record book.
+1880,WORK,SCIENTISTS,Punch tape jammed in the reader! Shift the mask left and stop rushing input.
+1881,WORK,SCIENTISTS,Flip that toggle on the relay board and it cross-switches both power buses.
+1882,WORK,SCIENTISTS,Direction finder locks a clean carrier only when all three dials converge.
+1883,WORK,SCIENTISTS,Reconciling reagent stock against the Cold Vault. Everything spoils without frost.
+1884,WORK,SCIENTISTS,Recording the barograph. Pressure drops exactly two millimeters every hour.
+1885,WORK,SCIENTISTS,Swabbing lenses with alcohol. Soot leaves nothing visible through the microscope.
+1886,WORK,SCIENTISTS,Resoldering a loose thermocouple lead. Soldering iron barely heats off this grid.
+1887,WORK,SCIENTISTS,Must label fresh ampoules in paint before paper tags turn to pulp.
+1888,WORK,SCIENTISTS,Zeroing the analytical balance. Even a doorway draft skews the beam.
+1889,WORK,SCIENTISTS,Transferring distillate to a sealed flask so airborne spores cannot contaminate it.
+1890,WORK,SCIENTISTS,Verify on the schematic which breaker feeds the cryo-loop pump.
+1891,WORK,WILD,"Pay decent rations, I work. Short me once, I walk out with the tools."
+1892,WORK,WILD,"Lathe's screaming, sparks flying. Means the workshop's earning its keep."
+1893,WORK,WILD,Grind that prybar tip quiet. Blunt iron won't crack a rusted padlock.
+1894,WORK,WILD,Sort my shells and test that valve before the patrol drops down from upstairs.
+1895,WORK,WILD,"Filing a key for the archive cabinet. Delicate work, quit hovering over my elbow!"
+1896,WORK,WILD,"File rasps, vise bites dead solid. By dusk I'll have another pick ready."
+1897,WORK,WILD,Swap meet's dead slow today. Right time to sort brass by grain weight.
+1898,WORK,WILD,"Sorted the whole haul: dead junk into the stove, usable scrap in the sack."
+1899,WORK,WILD,"Walked my perimeter loop. Quiet now, though company'll show up by dark."
+1900,WORK,WILD,"Counted shot twice, came up short both times. Gotta visit the lathe man."
+1901,WORK,WILD,Spin all three knobs on that receiver: catch the band and the rubles are yours!
+1902,WORK,WILD,"Bet fitters over valve routing, lost my salt, walked away knowing the pipes."
+1903,WORK,WILD,Honing bolt cutters in the corner. Cold Vault locks won't pop themselves open.
+1904,WORK,WILD,Oiling the old sawn-off. Iron turns rust-red overnight in damp like this.
+1905,WORK,WILD,Riveting my boot sole with copper wire. Should hold out till next week.
+1906,WORK,WILD,Wrapping tape round the knife grip so it stays put in a wet palm.
+1907,WORK,WILD,Boarding up that wall hole. Done letting stray eyes peek into my den.
+1908,WORK,WILD,Hammering a bent spoon flat. Ain't scooping tin meat off bare concrete.
+1909,WORK,WILD,Drying powder atop the turbine casing. Better not blink before it flashes.
+1910,WORK,WILD,Wiring my torch onto the helmet. Gotta keep both hands free in crawlspaces.
+1911,WORK,WILD,Hefting copper lugs in my palm. Market'll trade two tins easy for this sack.
+1912,WORK,WILD,Patching a split mess tin with solder. Rough running without one hot mug.
+1913,WORK,ANY,"Shop keeps turning only so long as clean metal, water, and living hands feed it."
+1914,WORK,ANY,Lathes turn out parts way slower than the queue downstairs strips them bare.
+1915,WORK,ANY,"Line's running smooth! Ain't a good omen, shift just hasn't ended yet."
+1916,WORK,ANY,Foreman swore he'd tan anyone touching that steam hose without thick mitts.
+1917,WORK,ANY,Rookie asked where the stop switch sits. They pointed silently at the injury book.
+1918,WORK,ANY,"Around high-voltage boards, find dry duckboards first, reach for live lugs second."
+1919,WORK,ANY,"Pipe knocks steady, stay on watch. Starts bucking, crank that valve shut!"
+1920,WORK,ANY,Out of tape. Holding those contacts together with dry cloth and kind prayers.
+1921,WORK,ANY,"Oakum's dry, graphite grease ready. Can we bolt this flange tight before alarm?"
+1922,WORK,ANY,"Long as the motor spins true and oil stays cool, our shift keeps this floor afloat."
+1923,WORK,ANY,"Don't drop that wrench down the sump, won't find another on the whole landing!"
+1924,WORK,ANY,"Wrenching down flange nuts. While the packing holds, scalding water stays out of the hall."
+1925,WORK,ANY,Swapping the pump impeller before both lower tiers flood knee-deep by nightfall.
+1926,WORK,ANY,"Resoldering the terminal board. Fingers numb in the draft, though the circuit lives."
+1927,WORK,ANY,Wrap those threads thicker with tow so a pressure spike doesn't blow the joint.
+1928,WORK,ANY,Who walked off with the hacksaw off the bench and left the hook empty again?!
+1929,WORK,ANY,"Angle that lamp a touch left, can't see a single lug in this shadow."
+1930,WORK,ANY,Fetch two scoops of dry sand by the breaker box in case that sheathing smokes.
+1931,WORK,ANY,"Gotta clear the drain grate, trash choked it solid overnight."
+1932,WORK,ANY,"Blast, this steel gate valve weighs a ton. Four of us heave together on three."
+1933,WORK,ANY,Cinch that hose clamp down proper. Last thing we need is losing pressure.
+1934,WORK,ANY,Going to check the relay next landing over while it's calm. Stretches the legs too.
+1935,WORK,ANY,"Nut seized dead, drip a little kerosene on it and give it five minutes."
+1936,WORK,ANY,"Smoke break's over, lads. Relief arrives in an hour and half the board's apart."

@@ -1,0 +1,1540 @@
+row_idx,id,voice,en
+0,meeting,,
+1,meeting,citizens,"Why are you standing in the doorway? Ask quick, before the hot-water line breaks up."
+2,meeting,liquidators,"Eight hours in this mask, rubber's chewing my ears raw. You got business or just loitering?"
+3,meeting,cultists,"Don't stomp near the radiator. Hear the water muttering in the iron? Go on, tell me what brought you."
+4,meeting,scientists,"Touching the logbook again... Are your gloves clean? Make it quick, I have a sample cooling on the bench."
+5,meeting,wild,Hands out of your pockets. I remember your face from that stairwell run. Here to deal or to snoop?
+6,chat,,{bark}
+7,quest,,
+8,q_silent,,Says nothing and looks past you.
+9,q_idle,,
+10,q_nowork,,No errands right now. Check the barter shelf or ask around down the hall.
+11,q_nowork,citizens,"We managed on our own today, even hauled the trash. Ask closer to the kitchen, they're always short a pair of hands."
+12,q_nowork,liquidators,"Shifts are filled since morning, no extra bodies needed on this span. Check back later."
+13,q_nowork,cultists,"The slab is quiet today, nothing to ask for. If your bag feels light, look over what's laid out for trade."
+14,q_nowork,scientists,"No spare hands needed, we can carry our own vials. Unless you have something to trade?"
+15,q_nowork,wild,"Handling my own end, don't need strangers in the cut. Got something to offload, show me."
+16,q_broke,,Not a ruble on me. Can only swap item for item.
+17,q_broke,citizens,"Don't keep spare coin indoors, every kopeck went to salt and matches. Want to trade out of our bags?"
+18,q_broke,liquidators,"Till's been dry since Wednesday. No payouts, depot swaps gear for gear only."
+19,q_broke,cultists,"Paper in a pocket gives no warmth, and I carry none. Set what you need on the shelf, take what answers it."
+20,q_broke,scientists,"The budget was zeroed before the last siren, even alcohol is rationed by weight. Barter only, no cash."
+21,q_broke,wild,"Got no cash, never did. Either we trade hand to hand, or keep walking."
+22,q_ask_heal,,"Took a bad hit, nothing left to dress it with. Help me out? Need {item}, {n} of them."
+23,q_ask_heal,citizens,"Blood's soaking through my sleeve, and all that's in the cabinet is dried iodine. Help a neighbor out, need {item} x{n}."
+24,q_ask_heal,liquidators,"Caught a tear under the shoulder blade, burned my own kit back in the airlock. Haul me {item} x{n}, I'll make it good."
+25,q_ask_heal,cultists,"The cut won't close, skin refuses to knit on its own. Bring {item}, {n} of them, before the warmth drains out."
+26,q_ask_heal,scientists,"Sepsis will set in if I do not close this soon, and the cabinet is bare. Acquire {item} x{n}, I will settle from the shelf."
+27,q_ask_heal,wild,"Side's laid open, no thread and not an inch of gauze. Bring {item} x{n}, I'll pay you back heavy."
+28,q_ask_water,,"Pipes been bone dry since last night, throat's scraping. Got anything to drink? Need {item} x{n}."
+29,q_ask_water,citizens,"Kettle's sitting empty, can't even boil porridge for the kids. Drop off {item}, {n} of them, I'll owe you one."
+30,q_ask_water,liquidators,"Canteen rattles dry and the shift's nowhere near done. Toss me {item} x{n}, we'll square up."
+31,q_ask_water,cultists,"Nothing in my mouth but lime dust. Spare {item}, {n} of them, and we'll hold the seal open for you."
+32,q_ask_water,scientists,"Cannot wash my hands or dilute the brine, the whole batch stalled. I require {item} x{n}."
+33,q_ask_water,wild,"So parched I can't spit. Drag me {item} x{n}, you won't regret it."
+34,q_ask_food,,"Stores ran out, pantry's bare. If you've got anything edible stashed, bring {item} x{n}."
+35,q_ask_food,citizens,"Grain ran out yesterday, just cloudy water in the pot now. Help with food? Really need {item}, {n} of them."
+36,q_ask_food,liquidators,"Rations soaked through down below, had to bin the lot. Kick in {item} x{n}, we'll settle square."
+37,q_ask_food,cultists,"Belly's hollow, not even a crust left behind the radiator. Bring {item}, {n} of them, we'll split it down the middle."
+38,q_ask_food,scientists,"Brain refuses to function without sugar, I am rechecking the same formula twice. Need {item} x{n}."
+39,q_ask_food,wild,"Starving enough my vision's going dark. Drop {item} x{n}, and I won't sell you out on the landing."
+40,q_ask_ammo,,"Gun's sitting empty, nothing to feed it. Find any spare rounds, bring {item} x{n}."
+41,q_ask_ammo,citizens,"The men by the door are standing watch with empty mags, it's scary. Bring {item}, {n} of them, I'll take them straight off you."
+42,q_ask_ammo,liquidators,"Shot my whole load in the corridor, they won't let me back on post dry. Need {item} x{n}."
+43,q_ask_ammo,cultists,"Iron stays quiet when there's no lead inside it. Bring {item}, {n} of them, if your path crosses some."
+44,q_ask_ammo,scientists,Security pulled out and the chamber is empty... Feels steadier loaded. Could you bring {item} x{n}?
+45,q_ask_ammo,wild,"Empty piece scares nobody. Haul me {item} x{n}, I'll pay fair."
+46,q_ask_gear,,"Tools fell apart in my hands, nothing to patch them with. Can you bring {item} x{n}?"
+47,q_ask_gear,citizens,"Everything around the place is splitting at the seams, nothing to fix it with. Help out, need {item}, {n} of them."
+48,q_ask_gear,liquidators,"Kit's battered, holding together on tape till the next impact. Need {item} x{n}, I'll swap from stores."
+49,q_ask_gear,cultists,"Old gear grows tired of serving and asks to be replaced. Bring {item}, {n} of them, if it crosses your hand."
+50,q_ask_gear,scientists,"Cannot go out for readings without intact gear, it ruins the instrument. Fetch {item} x{n}, I will pay."
+51,q_ask_gear,wild,"Everything's crumbling to rust, chewing up my palms. Drag me {item} x{n}, I'll make it worth your while."
+52,q_wait,,Haven't forgotten our deal. Still waiting on {item} x{n}.
+53,q_wait,citizens,"Well, no luck yet? Still waiting on {item}, {n} of them."
+54,q_wait,liquidators,"Requisition's still open under your name, don't drag it out. Need {item} x{n}."
+55,q_wait,cultists,"There's room waiting on the shelf. Bring {item}, {n} of them, when your feet carry you back."
+56,q_wait,scientists,"The request still stands, I urgently need {item} x{n}. Can you make it before shift change?"
+57,q_wait,wild,Came back empty-handed? I told you plain: {item} x{n}.
+58,q_done,,"Got {item} x{n}, much obliged. That puts {debt} rubles your way, pick from trade."
+59,q_done,citizens,"Oh, thank you, lifesaver! Taking {item} x{n}. Pick out {debt} rubles worth from my stock, don't be shy."
+60,q_done,liquidators,"Logged {item} x{n}, big help. Take {debt} rubles worth out of stores."
+61,q_done,cultists,"Arrived right on the hour: {item}, {n} of them. Take {debt} rubles off our shelf, you earned it."
+62,q_done,scientists,"Good, {item} x{n} right on time! Take the equivalent of {debt} rubles, all strictly accounted."
+63,q_done,wild,"Job's done: {item} x{n}. I owe you {debt} rubles, grab whatever catches your eye."
+64,q_owed,,Still owe you {debt} rubles. Look over what's up for trade.
+65,q_owed,citizens,"I haven't forgotten the tab, {debt} rubles on my end. Check the shelf, maybe something's useful."
+66,q_owed,liquidators,"Still have {debt} rubles on the books for you. Take it in gear, I don't keep spare change."
+67,q_owed,cultists,Unforgotten: {debt} rubles sit by the threshold for you. Choose.
+68,q_owed,scientists,"Your credit stands, {debt} rubles recorded to your name. Check the crate to see what remains."
+69,q_owed,wild,"I remember the {debt} rubles and I don't stiff folks, so take scrap up to the full tab."
+70,q_rest,,"Thanks, we're set for now... Drop by a bit later."
+71,q_rest,citizens,"Oh, we've got about everything we need right now, bless you. Sit a spell if you're beat."
+72,q_rest,liquidators,"Board's clear for now, nothing needed. Move along."
+73,q_rest,cultists,Today holds enough and the quiet sits level. Come back to us tomorrow.
+74,q_rest,scientists,"Already handled that, hands are free. Come by after shift change."
+75,q_rest,wild,Need nothing from you right now. Beat it.
+76,q_notgiven,,"Can't take it: either you've got {item} equipped, or my bag's full."
+77,q_notgiven,citizens,"Take {item} off yourself first, or hold on, I haven't got an inch of room here."
+78,play,,We can roll dice. Put your money on the table and no sleight of hand.
+79,play,citizens,"Let's throw a round by the pipe, take our minds off things. Just don't cheat!"
+80,play,liquidators,"Span's quiet for once, could toss a quick round. Regs say no, sure, but who's watching?"
+81,play,cultists,"Sit down, let's watch how the bone lands. In silence it rarely lies."
+82,play,scientists,A short game clears the head better than lab alcohol. Shall we start?
+83,play,wild,"We'll play if your coin's burning a hole, just no tabs. Saying it upfront."
+84,dice,,
+85,d_partner,,"Clean out of cash right now, nothing to bet."
+86,d_partner,citizens,"Pockets turned inside out, not even enough for a matchbox... Sorry, next time."
+87,d_partner,liquidators,"Empty on my end, zero in the pocket, and I don't roll on credit."
+88,d_partner,cultists,"The pouch is hollow, and nobody lays dice onto bare concrete."
+89,d_partner,scientists,"Spent my last coins yesterday, nothing to wager. Come back later."
+90,d_partner,wild,"Not a copper to my name, and I don't roll for fun."
+91,d_self,,You've got nothing to bet. Scrape up some coin first.
+92,d_self,citizens,Your own pockets are empty! Scrape together some change and come back.
+93,d_self,liquidators,"No stake, no table. Find some rubles first."
+94,d_self,cultists,Come back when you have something to set beside the dice.
+95,d_self,scientists,Nothing to cover the ante. We will not waste time.
+96,d_self,wild,Don't step up with empty pockets... Come back when you can cover the bet.
+97,d_turn,,"Pot's {stake} rubles. Roll the dice, playing to twenty-one."
+98,d_turn,citizens,"Ante's {stake} rubles. Counting to twenty-one, throw first."
+99,d_turn,liquidators,"Pot is {stake} rubles, ceiling twenty-one, your roll."
+100,d_turn,cultists,"{stake} rubles on the slab, we walk toward twenty-one. Begin."
+101,d_turn,scientists,"Wager is {stake} rubles, limit twenty-one. Your roll."
+102,d_turn,wild,"{stake} rubles in the pot, twenty-one wins. Throw 'em."
+103,d_roll,,
+104,d_rolled,,"Rolled {a} and {b}, sitting at {my}. Take another?"
+105,d_rolled,citizens,"Landed {a} and {b}, that's {my}. Want another?"
+106,d_rolled,liquidators,"Got {a} plus {b}, makes {my}. Hitting again or holding?"
+107,d_rolled,cultists,"The bone gave {a} and {b}, you hold {my}. Will you stop?"
+108,d_rolled,scientists,"Came up {a} and {b}, sum is {my}. Will you continue?"
+109,d_rolled,wild,"Rolled {a} and {b}, puts you at {my}. Watch you don't push past."
+110,d_bust,,"Rolled {a} and {b}, makes {my}. Bust, lost {paid} rubles."
+111,d_bust,citizens,"Oof, {a} and {b} make {my}, busted! Shame, there go {paid} rubles."
+112,d_hold,,
+113,d_win,,"I got {their}, you got {my}. Yours takes it: {paid} rubles to you."
+114,d_win,citizens,"I had {their}, your {my} beats it! Take your {paid} rubles, lucky devil."
+115,d_win,liquidators,"{their} against your {my}. Won it clean, take {paid} rubles."
+116,d_win,cultists,{their} to your {my}. The bones favor you tonight: {paid} rubles.
+117,d_win,scientists,"{their} versus {my}. Error was not in my favor, collect {paid} rubles."
+118,d_win,wild,"My {their} falls short of {my}. Fine, take {paid} rubles, just don't flash 'em in the hall."
+119,d_lose,,"I got {their}, you got {my}. That's {paid} rubles gone."
+120,d_lose,citizens,"My {their} tops your {my}, sorry friend, I'm taking the {paid} rubles."
+121,d_lose,liquidators,{their} against your {my}. Your {paid} rubles cross the table.
+122,d_lose,cultists,"{their} to {my}. Pay the {paid} rubles, no one argues with the bones."
+123,d_lose,scientists,"{their} versus {my}. The sample converged on me, {paid} rubles are mine."
+124,d_lose,wild,"My {their} against your {my}, so cough up the {paid} rubles quick."
+125,d_draw,,"{my} to {their}, dead even. Keep your own."
+126,d_draw,citizens,"{my} and {their}, a tie! Well, nobody walks out sore."
+127,d_leave,,
+128,d_lost,,"Walked out mid-hand, forfeited {paid} rubles."
+129,d_lost,citizens,Walking off before we finish? Then the {paid} rubles on the table are mine.
+130,samosbor_warn,,"Hear that siren?! Get behind the nearest blast door, the Fog's in the shafts!"
+131,samosbor_warn,citizens,"Lord, it started! Drop everything and run for the bulkhead, a flat door won't hold!"
+132,samosbor_warn,liquidators,"Active Surge alert! Fall back to the nearest seal, clock is ticking!"
+133,samosbor_warn,cultists,The seams have opened and the air turned heavy. Step behind steel before the hall stands on end.
+134,samosbor_warn,scientists,"The wave is coming down the vents! Run for the hermetic lock, leave everything!"
+135,samosbor_warn,wild,"Hear it howling?! Haul ass behind a blast door, I ain't waiting on you!"
+136,gasmask_ack,,Solid mask on you. With an IP-4 you can walk straight into gas.
+137,gasmask_ack,citizens,"An IP-4 on your face... I'm jealous, our whole stairwell has two rotting filters left between us."
+138,gasmask_ack,liquidators,"Standard-issue IP-4, sits tight. Don't forget to swap the cartridge when the draw gets heavy."
+139,gasmask_ack,cultists,"Hiding your face behind rubber and glass. Easier to breathe that way, harder to hear the others."
+140,gasmask_ack,scientists,Closed-circuit rig holds back both chlorine and fine particulates. Just watch the corrugated hose.
+141,gasmask_ack,wild,"Serious mask, that'd cost half a pack at the Market. Don't go taking it off."
+142,q_notgiven,liquidators,"Take your gear off first, or wait. My rig is packed to the brim."
+143,q_notgiven,cultists,"While you wear {item}, my hand cannot take it, and my sack is filled to the lip."
+144,q_notgiven,scientists,"Clear {item} from your slot or wait, I literally have nowhere to put it."
+145,q_notgiven,wild,"Pull {item} off or stop shoving it in my face, I'm stuffed to the collar myself."
+146,d_bust,liquidators,"Came up {a} and {b}, total {my}, that's a bust. Writing off {paid} rubles."
+147,d_bust,cultists,"Overstepped. {a} and {b} settled on {my}, leaving {paid} rubles on the slab."
+148,d_bust,scientists,"Total {my} after {a} and {b}, over the limit, so {paid} rubles pass to me."
+149,d_bust,wild,"{a} and {b}, makes {my}! Bust, hand over {paid} rubles."
+150,d_draw,liquidators,"{my} on {their}, a draw. Pull your stakes back."
+151,d_draw,cultists,"{my} against {their}, the scales sit level. Take back what is yours."
+152,d_draw,scientists,"{my} to {their}, parity. Returning the wager."
+153,d_draw,wild,"{my} on {their}, dead even. Grab your coin and split."
+154,d_lost,liquidators,"Folded before tally, {paid} rubles stay with the post."
+155,d_lost,cultists,"Stepped out of the circle early, so {paid} rubles remain here."
+156,d_lost,scientists,"You terminated the round unilaterally, therefore {paid} rubles are mine."
+157,d_lost,wild,"Ran from the table? Then I'm pocketing {paid} rubles, and don't whine."
+158,dice31,,
+159,d31_turn,,"High table: {stake} rubles in, playing to thirty-one."
+160,d31_turn,citizens,"Playing big now, {stake} rubles on the pot, climbing to thirty-one. Throw!"
+161,d31_turn,liquidators,"Heavy pot, {stake} rubles, ceiling thirty-one, your roll."
+162,d31_turn,cultists,"Deep tally, {stake} rubles on concrete, we climb to thirty-one. Begin."
+163,d31_turn,scientists,"Extended round to thirty-one, stake {stake} rubles. Your turn."
+164,d31_turn,wild,"Fat pot, {stake} rubles, thirty-one takes it. Roll."
+165,d31_roll,,
+166,d31_rolled,,"Rolled {a} and {b}, total {my} out of thirty-one."
+167,d31_rolled,citizens,"Landed {a} and {b}, already {my} out of thirty-one. Risking another?"
+168,d31_rolled,liquidators,"Got {a} and {b}, sum {my} out of thirty-one."
+169,d31_rolled,cultists,"Showed {a} and {b}, standing at {my} of thirty-one. Take more?"
+170,d31_rolled,scientists,"Rolled {a} and {b}, total {my}, ceiling thirty-one. Continue?"
+171,d31_rolled,wild,"Threw {a} and {b}, puts you at {my} out of thirty-one. Going on?"
+172,d31_hold,,
+173,d31_leave,,
+174,liq_armor_ack,,"Heavy armor, makes stepping near acid a lot less scary."
+175,liq_armor_ack,citizens,"Whoa, a real decon suit! You must go down into the lower spans too?"
+176,liq_armor_ack,liquidators,"Decent rig, cinch the shoulder straps up though. Saves your back on long shifts."
+177,liq_armor_ack,cultists,"Heavy plated hide. Clattering across the whole floor, the concrete hears you a mile off."
+178,liq_armor_ack,scientists,"Alkali- and gas-treated plates, expensive piece of kit... Watch the cuff seals."
+179,liq_armor_ack,wild,Thick coat... Tells anyone right away you ain't walking around with empty pockets. Watch your back.
+180,hermetic_talk,,"Quieter behind the blast door, though the edge gasket's old and lets a draft through."
+181,hermetic_talk,citizens,"Whew, behind thick steel my heart finally slows down. Crammed in like a tin can, sure, but alive."
+182,hermetic_talk,liquidators,"Airlock's holding. Check the bolt, and don't crack it for anyone knocking outside, no matter who calls."
+183,hermetic_talk,cultists,Here the walls stop breathing and the draft stops whispering... Good place to wait in silence.
+184,hermetic_talk,scientists,"The loop is sealed, which means oxygen drops fast in here. Cannot sit inside too long either."
+185,hermetic_talk,wild,"Stout iron, stops a bullet clean. Just hope no joker props the bolt shut from outside."
+186,gas_warn,,"Gas creeping along the floor! Climb higher, it'll eat your eyes out here."
+187,gas_warn,citizens,"Ow, my eyes are stinging! Run up the stairs, another pipe blew out here!"
+188,gas_warn,liquidators,Gas pooling low! Seal your mask tighter and move toward the clean lock.
+189,gas_warn,cultists,"Bitter vapor rising from the cellar, do not swallow it, climb up the stairs!"
+190,gas_warn,scientists,"Toxic cloud density is climbing, remaining without sealed breathing is untenable!"
+191,gas_warn,wild,"Ptuh, choking my throat shut! Clear out before we drop!"
+192,smoke_warn,,"Thick smoke pouring in, can't see two paces ahead."
+193,smoke_warn,citizens,"Somebody fried the wiring again, can't breathe! Can't even tell which way you're walking."
+194,smoke_warn,liquidators,"Span's smoked out. Stay low, hug the wall, and keep a thumb on your safety."
+195,smoke_warn,cultists,Black soot hides a stranger's step. Walk slow and listen to the floor...
+196,smoke_warn,scientists,Dense soot throws off aim and dries the membranes. Need to reach an exhaust vent.
+197,smoke_warn,wild,Smoking like a furnace... Easy to walk straight onto a knife in soup like this.
+198,flood_warn,,"Knee-deep water, burst pipe somewhere. Hard slogging, though at least you won't burn."
+199,flood_warn,citizens,"Flooded again, boots sloshing full! Might as well take a rowboat instead of the lift."
+200,flood_warn,liquidators,"Flooding! Probe the floor with your toe, won't spot an open hatch under this muck."
+201,flood_warn,cultists,Cold water stands ankle-deep and remembers every step. Do not splash without cause.
+202,flood_warn,scientists,Standing water cuts walking speed in half. Also check for downed live cables.
+203,flood_warn,wild,"Turned the hall into a swamp, freezing my toes off. And all sorts of filth loves hiding underwater."
+204,ask_block,,"Ask while it's quiet. Walls are thin here, keep your voice down."
+205,ask_block,citizens,"Just keep it low, alright? That old woman behind the door listens to everything, half the stairwell will know by dark."
+206,ask_block,liquidators,"If it's about sector business, keep it brief. Still have a span to hand over."
+207,ask_block,cultists,"Speak in half-voices, the halls hold sound far too long today..."
+208,ask_block,scientists,"Fine, I can spare a minute. What specifically do you need to know about the Block?"
+209,ask_block,wild,"Ask, just don't drag it out... Nobody sings here for free."
+210,lore_floor,,Pipes have been leaking for two days and the panel lamp's flickering. Electrician went out this morning and never came back.
+211,lore_floor,citizens,"Water's been running rusty since Monday, and power's been dead since noon. Keep promising a repairman, sure, from where?"
+212,lore_floor,liquidators,"Pump is choking and the phase is swinging wild on that panel. Reach in without rubber gloves and a wrench, you'll drop yourself."
+213,lore_floor,cultists,"Water knocks unevenly inside the wall, lamps wink off and on. The Block is sorting its own veins, leave it be."
+214,lore_floor,scientists,"Line spikes burn through boards one after another, and the damp turns even terminal lugs green."
+215,lore_floor,wild,"When the voltage jumps and the breaker box drips, half the maglocks on the storerooms jam wide open. Catch the window."
+216,lore_filters,,Fresh IP-4 cartridges are the first thing gone before a siren. Wet charcoal won't hold in the Fog.
+217,lore_filters,citizens,We stash a spare canister wrapped in dry rag up in the loft. Neighbors let theirs get damp and nearly suffocated last Surge.
+218,lore_filters,liquidators,Walk onto a span with a half-spent cartridge and you signed your own tag. Check the threads and gasket before the siren.
+219,lore_filters,cultists,"Clean charcoal behind the mask keeps foreign breath outside. Let it drink damp, and nothing closes you off."
+220,lore_filters,scientists,"In spore suspension, filter life drops twice as fast as rated. Carry at least one sealed spare in your pack."
+221,lore_filters,wild,"Right before a siren, a dry filter buys canned beef and rounds both. Guard yours, gouge triple for spares."
+222,lore_missing,,Morning detail headed toward the far airlock. All anyone found was a smashed lantern and an empty helmet.
+223,lore_missing,citizens,"Such young lads, too... Walked past the kitchen cracking jokes, and then gone, like the floor swallowed them."
+224,lore_missing,liquidators,"Two missed noon check-in. Spot their packs or papers, haul them to the post so we can at least close the roster."
+225,lore_missing,cultists,They knocked on a shut door after curfew. Anyone who trusts a strange knock doesn't walk back.
+226,lore_missing,scientists,"The escort detail vanished near the Collector airlock, taking two crates of sealed samples with them."
+227,lore_missing,wild,"Liquidators went down somewhere in a dead-end span, and their rigs are sitting ownerless. Got nerve, go collect."
+228,lore_samples,,"Lab techs pay well for fresh slime and zhelemish, just don't reach for them bare-handed."
+229,lore_samples,citizens,"Ugh, don't even talk about touching that filth! Let them crawl around the basements with their jars themselves."
+230,lore_samples,liquidators,"Spot fresh slime, burn it with diesel or dump lye on it. If you did tube some up, turn it in on a signed slip."
+231,lore_samples,cultists,Warm slime in glass hates strange eyes. Set it beside bread and both will spoil.
+232,lore_samples,scientists,"We need intact tubes of slime and spores, no hairline cracks in the glass. Good seals get generous barter."
+233,lore_samples,wild,Whitecoats will trade half a medkit for one cloudy vial. Main trick is not cracking the glass on the walk back.
+234,lore_smuggle,,"High-proof alcohol, dry smokes, and nine-mil spend steadier than cash. Watch who's hurting for what."
+235,lore_smuggle,citizens,"Paper bills buy nothing these days, while a flask of alcohol or a pack of smokes opens any lock."
+236,lore_smuggle,liquidators,"Bootleg spirits and hot rounds only last till the first bag check. Catch you at the post with that, it'll be short."
+237,lore_smuggle,cultists,"Trade water for bread, and a candle for quiet. Anything extra just drags your pocket down."
+238,lore_smuggle,scientists,"Alcohol vanishes fast wiping lenses and contacts here, so I will take a full canteen at honest weight."
+239,lore_smuggle,wild,"Spirits, smokes, and ammo move on any tier. Haul anything else and you're only breaking your own back."
+240,lore_hermetic,,Solid blast doors sit at the elevator vestibules and stairwells. Check the wedge and hinges ahead of time.
+241,lore_hermetic,citizens,"Apartment doors hold back the Fog like wet cardboard! Soon as it hums, we grab our bags and run for stairwell steel."
+242,lore_hermetic,liquidators,"Grease the hinges and test the dog-bolts early. If a leaf warps mid-Surge, the whole span drops."
+243,lore_hermetic,cultists,"Heavy iron obeys a steady hand. Slide the bolt home, and stay silent till green lights above."
+244,lore_hermetic,scientists,Five seconds in an unsealed airlock is enough for pulmonary edema. Always keep a door wedge within reach.
+245,lore_hermetic,wild,"When a bulkhead drags heavy and bolts from inside, there's food and people behind it. Prybar or a charge settles it."
+246,lore_shortcuts,,"Dry ducts and service crawlways cut the trip short, though it's pitch black and dead easy to snap your neck."
+247,lore_shortcuts,citizens,"Kids were saying there's a crawlway behind the trash chute to the next stairwell, wouldn't go in there for a sack of grain."
+248,lore_shortcuts,liquidators,"Patrols stay out of the ducts, that's where pests breed. Crawl in without a lamp and a blade, you're feed."
+249,lore_shortcuts,cultists,"Narrow seams lead faster than wide halls, if your spine doesn't fear tight stone."
+250,lore_shortcuts,scientists,"Service passages save minutes, yet there is zero draft. Gas settles there in dense pockets."
+251,lore_shortcuts,wild,"In the Depot, diesel slicks float right on the water. Drop a match and cut off your tail. Soft plaster hides stashes, pry it."
+252,ask_floors,,"Which level are you asking about? Concrete changes every tier, and habits along with it."
+253,ask_floors,citizens,"I barely step past my own stairs, though folks bring talk down from the levels. Which one?"
+254,ask_floors,liquidators,Conditions shift from tier to tier. Where are you headed?
+255,ask_floors,cultists,Every level keeps its own voice and its own temper. Where are your feet pulling you?
+256,ask_floors,scientists,"Got a whole folder of readings across levels, even if my hands shake after shift. Which tier?"
+257,ask_floors,wild,I've poked around plenty of this Block. Where you aiming?
+258,lore_padic,,"The Stairwell loops back on itself, without chalk you end up at the same door. Folks spotted a bundle behind the burned panel on landing three."
+259,lore_padic,citizens,In the Stairwell you stay turned around: head for the kitchen and walk straight back into your own mailbox.
+260,lore_padic,liquidators,"The Stairwell runs tight flights and damp panels. Don't linger there, keep the route to the lift in your head."
+261,lore_padic,cultists,The Stairwell bends its steps back onto itself. Whoever slows down and listens to the pipe finds the way out.
+262,lore_padic,scientists,Layout in the Stairwell is tangled and the lift drags. Pack an extra canteen of water.
+263,lore_padic,wild,"Stairwell's packed with cubbies at every turn, and patrols bog down on the landings. Good hunting if you chalk your trail."
+264,lore_khrushi,,"In the Flats, apartment doors won't hold, run for the vestibule or stairs. Spot fresh plaster, hit it with a crowbar, there's a stash."
+265,lore_khrushi,citizens,"In the Flats, always keep the nearest lift or stairwell blast door in mind. Closest run when it hits."
+266,lore_khrushi,liquidators,In the Flats we only hold lift vestibules and stair locks. Can't save folks scattered door by door.
+267,lore_khrushi,cultists,Ordinary doors in the Flats cannot hold the Samosbor. Shelter behind steel at the lift or the landing.
+268,lore_khrushi,scientists,"Residential wings in the Flats leak badly, breathable air holds only inside lift vestibules and stairwells."
+269,lore_khrushi,wild,"In the Flats, watch for damp plaster and gaps right under the ceiling. Crowbar or acid pops a walled-up niche clean."
+270,lore_blame,,Empty Halls is all bare bridges over a pit. One slip without chalk and nobody finds you. Relay booths there still hum with dead-line ciphers.
+271,lore_blame,citizens,"Regular folks don't go to Empty Halls: no real walls, no corner to hide, just iron catwalks over nothing."
+272,lore_blame,liquidators,"Beams in Empty Halls run narrow, crosswinds knock you sideways, and sealed bays sit far apart. Watch your footing."
+273,lore_blame,cultists,"In Empty Halls the silence rings louder than a horn, so keep one hand by the rail and don't look down."
+274,lore_blame,scientists,"The spans run long, air is dry and dusty. Do not enter without spare filters and a wrench."
+275,lore_blame,wild,"Empty Halls puts hair on your neck, sure, but the far booths sit full of untouched gear. Make it there, you come back heavy."
+276,lore_lifts,,"Tell shafts by their lamps: red, blue, amber, white. In the dark, boiler hum guides you. Relay buzzing with no cab, find the stairs."
+277,lore_lifts,citizens,We don't ride the freight lift unless we have to: one blink in the lights and you're stuck between floors till morning.
+278,lore_lifts,liquidators,"The hoist runs on worn starter relays. Lights drop, check the panel, and stay out of the shaft."
+279,lore_lifts,cultists,"Sometimes the elevator arrives empty and warm. Let one trip pass, step in only on the next."
+280,lore_lifts,scientists,"After shorts at the Substation, shaft relays misfire more often. Check the starter and an alternate descent."
+281,lore_lifts,wild,"Through the old lift room you can bypass any post, if you know which contacts to jump with a screwdriver."
+282,ask_infra,,"Everything hangs together on spit and prayer. Asking about lights, water, or airflow?"
+283,ask_infra,citizens,"First the lights die, then the pipe howls like a factory whistle. Which headache do you want to hear about?"
+284,ask_infra,liquidators,"Regarding sector lines and locks, what specifically?"
+285,ask_infra,cultists,"The Block's veins are copper, water, and draft... What do you ask about?"
+286,ask_infra,scientists,"Utilities are crumbling faster than the walls, name the node before my lamp dies."
+287,ask_infra,wild,Whoever knows the breaker and the shutoff valve owns the hallway. What's your question?
+288,lore_power,,"Fuses blow every other day, panels crackle with twisted splices. Don't touch live phase without dry gloves."
+289,lore_power,citizens,"Come evening everyone plugs hotplates in at once, and the whole stairwell sits in candle-dark. Pitch black."
+290,lore_power,liquidators,"Phase drops, vents stall and the hall goes black in one second. Never start a shift without a spare lamp and cells."
+291,lore_power,cultists,"When the lamp blinks three times and goes still, snuff your candles and listen to the threshold."
+292,lore_power,scientists,"Spikes fry boards. At the six-kilovolt panel, cross-phase trips the relays, and a finder catches Bloknet at ninety-five percent."
+293,lore_power,wild,Throw the breaker in the switch room and the whole hall panics blind for ten minutes. Just don't eat an arc yourself.
+294,lore_pipes,,"Pipes are rotted, boiler pressure jumps. Oakum and a pipe wrench beat any stamped paper."
+295,lore_pipes,citizens,"Red foam comes out the tap, boil it twice! Folks who skipped boiling spent two days hugging a bucket."
+296,lore_pipes,liquidators,Burst steam line shuts down a span fast as gas. Memorize where the shutoff sits on your beat.
+297,lore_pipes,cultists,"Pipes knock beforehand. When brown ice-water runs from the tap, the horn will soon follow."
+298,lore_pipes,scientists,Boiler scale clogs filters solid in a single shift. Keep charcoal stocked and boil your drinking water.
+299,lore_pipes,wild,Methane hangs right under the ceiling in the Boiler Room! Strike a match or fire upward and the whole tier goes sky-high.
+300,lore_vent,,"Exhaust stalls, trouble follows. Test the draft with smoke, never a bare nose."
+301,lore_vent,citizens,"Right before a siren, the grate by the kitchen always starts humming backward. Hear that drone, I start packing."
+302,lore_vent,liquidators,"Before a Surge, vents switch to positive pressure. Hear scraping in the duct, ready a weapon and grab a wedge."
+303,lore_vent,cultists,"The grate brings smells from strangers' rooms. Once soft tapping begins along the tin, shut the damper."
+304,lore_vent,scientists,"In the Abattoir, never mix acid with blood pools! Yellow chlorine gas rises and burns out lungs in two breaths."
+305,lore_vent,wild,Wide ducts let you crawl right past a locked bulkhead. Just don't wedge your shoulders on the bends.
+306,lore_bunker,,"Public shelter takes folks in turn till the door jams. Miss the siren, you stay outside."
+307,lore_bunker,citizens,"Shoulder to shoulder in there, and the watchman's still checking slips while the Fog's right behind people!"
+308,lore_bunker,liquidators,"Airlock rule is plain: keep quiet, stay off the gasket, light nothing till the green indicator."
+309,lore_bunker,cultists,Behind thick steel nobody stands higher than another. Pour water first for whoever held the bolt.
+310,lore_bunker,scientists,"In a packed bay, oxygen drops in thirty minutes and nerves fray. Without water and hardtack you cannot wait it out."
+311,lore_bunker,wild,Public shelter is cramped and full of nosy eyes. Smarter to hold your own quiet nook with a stout bolt.
+312,ask_survival,,"Simple rules, yet one slip costs your hide. Asking about the medpost, barter, or workbenches?"
+313,ask_survival,citizens,"Keep your mouth shut and watch your step, you might see next winter. What do you need tips on?"
+314,ask_survival,liquidators,"Want to make it to shift change, pay attention. Dressing wounds, barter, or repairs?"
+315,ask_survival,cultists,How to keep the body whole and not lose the quiet inside? Ask.
+316,ask_survival,scientists,"Without a medkit, a bench, and cold math you will not last until evening here. What do you need?"
+317,ask_survival,wild,"Wanna avoid dying your first week down here, listen close. What's on your mind?"
+318,lore_medpost,,"Medic at the post's dropping on his feet. Bandages and charcoal run out mid-shift, carry your own."
+319,lore_medpost,citizens,"Line's pressed tight against that door since dawn. By the time a bandage turns up, you'll wrap it in whatever's handy."
+320,lore_medpost,liquidators,"Don't wait for a medic in the hall, none's coming. Keep a tourniquet, AI-2, and ammonia in your chest pocket."
+321,lore_medpost,cultists,"Dry cough from spores eats the chest unseen. Don't waste clean gauze on scrapes, save your charcoal."
+322,lore_medpost,scientists,Doctors are on their third straight shift and mixing up dosages. Better to know basic dressing yourself.
+323,lore_medpost,wild,"Official post's always clean out, while a friendly dealer finds you both a tourniquet and morphine for a tin of condensed milk."
+324,lore_barter_prices,,"Rubles spend, yet goods hold truer. Alcohol, condensed milk, mask cartridges, and nine-mil always move."
+325,lore_barter_prices,citizens,Traders lost all shame: filing down the scale weights and demanding half a ration for one tin of meat.
+326,lore_barter_prices,liquidators,"Get ammo and filters from our own at the post. With Market stalls, always inspect the lids and crimps."
+327,lore_barter_prices,cultists,"Honest trade needs no shouting: water for bread, a candle for shelter. Greed pulls downward first."
+328,lore_barter_prices,scientists,Intact test tubes and circuit boards fetch top rate here. Keep dented tin and empty jars off our scale.
+329,lore_barter_prices,wild,"Fools haul fifty-pound scrap, smart ones sit on spirits and dry filters till the siren blows. Price doubles right then."
+330,lore_craft_benches,,"Workbenches patch gear, lathes turn steel, and chemistry mixes on a lab bench. Without a blueprint you won't get far."
+331,lore_craft_benches,citizens,Someone with steady hands and live tools can fix a camp stove and file a door latch himself.
+332,lore_craft_benches,liquidators,"Don't leave scrap and bent iron on the floor, break it into parts at the bench. You'll need it later."
+333,lore_craft_benches,cultists,Old notebooks and manuals keep what the masters have already forgotten. Never throw out written paper.
+334,lore_craft_benches,scientists,"Complex electronics require a network terminal, and reagents go straight to waste without a lab bench."
+335,lore_craft_benches,wild,"Find an electrician's or fitter's manual, read it right away. Building it yourself costs a third of Market prices."
+336,lore_samosbor_signs,,"Before a wave, pipes go dead quiet, cracks smell of iodine, and lamps shiver. Don't wait for the horn, get behind steel."
+337,lore_samosbor_signs,citizens,"Soon as the pipes go mute and you catch iodine, grab your bag and run for the blast door! By the siren, the hall's already shut."
+338,samosbor_warn_talk,,Horn's howling down the whole span. Get behind a blast door before the leaf dogs shut.
+339,samosbor_warn_talk,citizens,"Hear that wailing?! They'll start dropping the locks any second, run for the stairs!"
+340,samosbor_warn_talk,liquidators,Surge warning across the level! Clear the hall and double-time to the hermetic post!
+341,samosbor_warn_talk,cultists,"The pipes are singing before the storm. Step behind iron, no sense standing in the draft."
+342,samosbor_warn_talk,scientists,The siren precedes the Fog discharge by two minutes. Move into the airlock!
+343,samosbor_warn_talk,wild,Hear that drone? Everything here's about to get buried. Sprint for the bulkhead!
+344,unmasked_fork,,
+345,gas_unmasked_warn,,You're standing in raw poison without a mask! Clamp a rag over your mouth and climb!
+346,gas_unmasked_warn,citizens,"Walked in here with no gas mask?! Get upstairs right now, you'll cough up blood!"
+347,gas_unmasked_warn,liquidators,"Mask on, move! Bare lungs won't last sixty seconds in gas this thick!"
+348,gas_unmasked_warn,cultists,You breathe fire out of the pipes with no shield at all. Climb higher while your legs still carry you!
+349,gas_unmasked_warn,scientists,You are sustaining chemical burns to your bronchi! Exit the cloud immediately!
+350,gas_unmasked_warn,wild,"Out of your mind stepping into gas bare-faced? Scramble upstairs, I ain't hauling you out!"
+351,smoke_unmasked_warn,,"Soot cuts straight into your throat without a filter, get out of the smoke."
+352,smoke_unmasked_warn,citizens,"Eyes are burning, you're coughing already! Come on to clean air, quit standing here!"
+353,smoke_unmasked_warn,liquidators,Drop low and move toward the intake draft! Without a filter this smoke puts you down.
+354,smoke_unmasked_warn,cultists,Smoke claws down the throat and tangles the path... Find clean draft quickly.
+355,smoke_unmasked_warn,scientists,Carbon monoxide and soot collapse breathing in moments. Vacate the smoke-filled bay!
+356,smoke_unmasked_warn,wild,Start hacking loud enough to echo down the hall and somebody around the corner drops you. Get out!
+357,station_fork,,
+358,workshop_talk,,"Workbench is solid and the vise holds true. Got spare parts, you can patch up your kit."
+359,workshop_talk,citizens,"A real bench with a vise is worth its weight in gold here: give us power, and you can true up an old wrench."
+360,workshop_talk,liquidators,"Don't pocket tools off the bench, everything's tallied. Fix yours and put it back."
+361,workshop_talk,cultists,"Iron respects a calm hand. Don't hammer blindly, and the piece will seat flush."
+362,workshop_talk,scientists,"The lathe is aligned true. Do not spill acid on the ways, it jams the spindle afterward."
+363,workshop_talk,wild,"Good workbench beats a crate of ammo. Touch up your edge and move on, don't build a line."
+364,medbay_talk,,At the medpost there's at least a clean table and alcohol within reach.
+365,medbay_talk,citizens,"At least there's somewhere decent to wrap a cut, shame bandages are always scraping bottom..."
+366,medbay_talk,liquidators,"Med corner's open, just don't camp here. Wrap it up and clear the table."
+367,medbay_talk,cultists,"They stitch skin here, yet the weariness stays inside you. Don't sit long beneath the lamp."
+368,medbay_talk,scientists,"Cleanliness is nominal, though the antiseptic still holds potency. Treat any scratches before heading out."
+369,medbay_talk,wild,"Tourniquet, alcohol, and clean rag. Patch yourself and scram, this ain't a bunkhouse."
+370,lore_flashlight,,"Good flashlight both saves you in the dark and gives you away. Hear strange steps, cup the lens."
+371,lore_flashlight,citizens,"On the stairs you'll break your neck without a lamp, though around strangers I palm the beam shut."
+372,lore_flashlight,liquidators,"Point it straight at your boots, don't blind your partner's visor. Save batteries for the walk back."
+373,lore_flashlight,cultists,Whoever shines a beam into a deep breach invites eyes right back out of it.
+374,lore_flashlight,scientists,"A narrow beam cuts dust well, yet exposes you two spans away. Pulse it in short flashes."
+375,lore_flashlight,wild,Flood the whole corridor with light and you live till the first corner. Only flick it where the floor drops out.
+376,tools_fork,,
+377,lore_wrench,,"Got a heavy wrench on you, means you can crank a valve shut or tighten a bulkhead bolt."
+378,lore_wrench,citizens,"With a decent adjustable wrench, any stairwell will feed you: everyone's radiators leak and nobody's left to fix 'em."
+379,lore_wrench,liquidators,Pipe wrench stays handy around the airlocks. Snug down the locknuts on the clamp before it blows.
+380,lore_wrench,cultists,"The wrench tames water and holds pressure. Without it, the pipes speak up first."
+381,lore_wrench,scientists,That jaw size fits every old flange in the Block. Do not leave it lying by the pump.
+382,lore_wrench,wild,Wrench like that spins off a pipe plug and cracks a helmet in a dark corner if push comes to shove.
+383,lore_crowbar,,Heavy crowbar pries open nailed crates and forces jammed blast doors alike.
+384,lore_crowbar,citizens,Nice crowbar... Even good for wedging the vestibule door at night once someone rips the lock out.
+385,lore_crowbar,liquidators,"Crowbar is unbeatable on a warped door leaf, just don't snap the hinges in a rush or it won't shut again."
+386,lore_crowbar,cultists,"Iron breaks another's lock, though its ring carries through three tiers."
+387,lore_crowbar,scientists,Excellent lever for sprung doors and nailed crating. Strips old wall plaster cleanly too.
+388,lore_crowbar,wild,"With a bar like that in hand, every locked cabinet on the floor becomes yours."
+389,rig_fork,,
+390,lore_scout_rig,,Light hands and a clear head make crawling ducts easier. Just don't weigh yourself down with junk.
+391,lore_scout_rig,citizens,"Quick on your feet, sharp eyes too... Just don't cram your pack with scrap iron, you'll wedge in a crawlway."
+392,lore_scout_rig,liquidators,"Dead weight kills maneuver. With your agility, run a light kit and two spare mask cartridges."
+393,lore_scout_rig,cultists,Quiet soles and a fast thought slip past the maw. Jingling metal in a pocket only betrays you.
+394,lore_scout_rig,scientists,Your mind tracks clean and your step is light. Just chalk the walls in the tangles so you find the way back.
+395,lore_scout_rig,wild,"Fast legs and a working head. Your job's slipping into breaches, not rolling drums across the floor."
+396,lore_heavy_rig,,"Broad shoulders, you can haul heavy sheet metal or an extra crate. Just mind your back on the stairs."
+397,lore_heavy_rig,citizens,With arms like yours you can lug a gas cylinder or drag a neighbor out from under a fallen slab.
+398,lore_heavy_rig,liquidators,Strong spine suits assault plate and heavy door bolts. Don't blow your wind sprinting.
+399,lore_heavy_rig,cultists,A heavy frame holds the wedge at the bulkhead while the rest shelter behind your back.
+400,lore_heavy_rig,scientists,"Solid strength reserve, you can haul heavy tools and cylinders without losing wind."
+401,lore_heavy_rig,wild,"Look at the shoulders on you... Built like that, you could rip a locked door clean out of its frame."
+402,ask_deep,,Few ask about the deep tiers and nerve. Fewer still go down twice.
+403,ask_deep,citizens,Makes me sick just looking down there... Stories about that cold give me chills on their own.
+404,ask_deep,liquidators,Deep sectors aren't for rookies. No business going down without a cool head and spare filters.
+405,ask_deep,cultists,Whoever crosses the lower seams and returns whole hears silence differently after.
+406,ask_deep,scientists,"Minds crack before the suits down there, I am on sedative drops three shifts running. What are you asking?"
+407,ask_deep,wild,"Rich pickings down low, sure, only folks come back up from there acting... knocked sideways. What do you want to know?"
+408,lore_will_seam,,"When your temples throb and pipes call out in your own voice, count your steps and never answer."
+409,lore_will_seam,citizens,"Head starts buzzing, stare at the floor and count the buttons on your coat! Don't look into dark corners, it pulls you in."
+410,lore_will_seam,liquidators,"Voices in your head mean a hot pocket nearby. Eyes on your sights, mind on your weapon, and climb."
+411,lore_will_seam,cultists,The Seam speaks gently only to the weak. Whoever keeps their own name close is left untouched.
+412,lore_will_seam,scientists,"During auditory hallucinations, counting and fine motor tasks help. Do not stare toward the sound source."
+413,lore_will_seam,wild,"Wall starts saying hello, spit on the floor, squeeze your eyes shut, and bolt straight upstairs."
+414,lore_signals,,"Radio picks up chatter where nobody stands, something's wrong nearby. Change your route."
+415,lore_signals,citizens,Yesterday a neighbor's receiver started speaking in his missing brother's voice. Smashed it straight against the radiator.
+416,lore_signals,liquidators,Phantom callsigns on dead air mean an anomalous pocket. Mark the spot and skirt around.
+417,lore_signals,cultists,Old frequencies never vanish. They only wait for someone to press an ear to the speaker.
+418,lore_signals,scientists,Signal attenuation and frequency drift indicate spatial distortion ahead. Do not enter without cause.
+419,lore_signals,wild,"Hear breathing over an empty channel, ahead lies either an ambush or something uglier."
+420,lore_blame_core,,"Empty Halls trusses stretch with no end. Without mapping the way back, whole squads vanish there."
+421,lore_blame_core,citizens,Heard smart folks can tell by the girders where a stairwell leads. I'd be glad just not getting lost on the way to the kitchen.
+422,lore_blame_core,liquidators,"In Empty Halls, check which way things fall before every jump. Gravity drifts in spots there."
+423,lore_blame_core,cultists,Whoever reads the pattern of steel girders sees where a corridor folds back into itself.
+424,lore_blame_core,scientists,"Span geometry repeats, yet localized fields alter ballistics and stride. Stay observant."
+425,lore_blame_core,wild,Know your way around those bridges? Up top there are storerooms nobody's set foot in for decades.
+426,lore_endurance,,"On a long march without water, even the tough break. Keep a steady pace, don't tear your wind."
+427,lore_endurance,citizens,"We're used to standing on our feet all day and night, yet running up and down stairs nonstop wears anyone down."
+428,lore_endurance,liquidators,"Breathe even and don't overload your pack, or your hands shake before you raise your rifle."
+429,lore_endurance,cultists,An enduring traveler never sits to rest where the concrete dislikes guests.
+430,lore_endurance,scientists,"On a long trek without water, arms turn to cotton. You seem to be holding up steadily."
+431,lore_endurance,wild,Someone who can sprint three spans without wheezing won't get caught by a patrol or a crawler.
+432,lore_vitality,,"Solid frame takes a hit, yet you still won't get far bleeding open."
+433,lore_vitality,citizens,"Tough as a stray alley cat, you are. Anyone else with a cut like that would be lying in sickbay."
+434,lore_vitality,liquidators,"Thick hide shrugs off an extra nick, just don't put off dressing it."
+435,lore_vitality,cultists,Flesh keeps its warmth right up until the acid reaches it.
+436,lore_vitality,scientists,"Your constitution is strong, you absorb an initial blow well, though it will not stop blood loss."
+437,lore_vitality,wild,"Hard to put you down, anyone can see that. Weak ones get carved into pieces down low."
+438,lore_survivor,,"Even in thick Fog you can pull through, long as you don't panic and clamp the wound in time."
+439,lore_survivor,citizens,"All the sirens we've lived through, and you're still on your feet! Must be bolted out of good iron."
+440,lore_survivor,liquidators,"With toughness like yours, nobody's ashamed to put you first in the breach stack."
+441,lore_survivor,cultists,"Even beside a cold seam, plenty of living warmth remains in you."
+442,lore_survivor,scientists,Remarkable stamina. Most people would have collapsed long ago under that chlorine dose.
+443,lore_survivor,wild,Even a concrete brute won't drop you in one swing. Takes real grit to stand through that.
+444,lore_instinct,,"Hear an ambush two paces before the corner, you're the one deciding when to draw."
+445,lore_instinct,citizens,Sharp eyes on you and steady hands too. Feels safer on the stairs with someone like that.
+446,lore_instinct,liquidators,A step heard in the dark in time saves you surer than thick armor.
+447,lore_instinct,cultists,The eye catches a shadow before it rustles behind your back.
+448,lore_instinct,scientists,"Your hearing is acute, you catch a rustle ahead of the sensor. In the dark that beats ammunition."
+449,lore_instinct,wild,Keep your ears peeled and strike first. That's how you stay breathing.
+450,lore_upper_beams,,Narrow girders under the ceiling hold whoever walks soft and doesn't jerk.
+451,lore_upper_beams,citizens,"Makes my knees weak just looking up at those rusty rafters, yet nimble folks run along them for tinned meat."
+452,lore_upper_beams,liquidators,"Upper beams let you bypass rubble, though slip once and nobody's catching you down below."
+453,lore_upper_beams,cultists,Thin steel over emptiness forgives a quiet tread and shakes off the hasty.
+454,lore_upper_beams,scientists,"Crossing along upper trusses saves time, yet pack weight shifts your center of gravity. Keep that in mind."
+455,lore_upper_beams,wild,From up high you see every boot stomping the hall below like an open palm. Just don't take a dive.
+456,lore_shaft_jumps,,"You can clear a gap with a running jump, just check first that the lip isn't crumbling."
+457,lore_shaft_jumps,citizens,"Oh, don't go leaping across shafts... Yesterday a fellow missed the next landing, they're still looking."
+458,lore_shaft_jumps,liquidators,Only jump pits running light and when you see clean footing on the far side.
+459,lore_shaft_jumps,cultists,Only someone who refuses to look down can step across emptiness.
+460,lore_shaft_jumps,scientists,"When judging a jump, factor in pack weight and gravity anomalies near Empty Halls."
+461,lore_shaft_jumps,wild,"Spot solid concrete on the far side, jump and don't blink. No patrol's chasing you across."
+462,breach_fork,,
+463,lore_breach_agility,,"Muscle shifts a concrete block, while knack pulls the stone so the ceiling doesn't drop on your skull."
+464,lore_breach_agility,citizens,"Pull the right brick free, the passage opens and the slab over your ears doesn't even crack."
+465,lore_breach_agility,liquidators,"Clear rubble from the edge, never under the load beam, or the whole pile comes down on top."
+466,lore_breach_agility,cultists,Heavy stone yields to whoever feels what the pile rests upon.
+467,lore_breach_agility,scientists,Combining strength and precision lets you clear scree without collapsing the ceiling slab.
+468,lore_breach_agility,wild,"Pop the breach open and crawl out in one piece, clean work."
+469,lore_breach_force,,"Jammed door or caved-in hall, grab a heavier crowbar and hit it straight on."
+470,lore_breach_force,citizens,"With shoulders like yours, you could tear a stuck door off its hinges in a pinch."
+471,lore_breach_force,liquidators,"An old bolt or rotted plank can be forced by brute strength, just don't snap your tool."
+472,lore_breach_force,cultists,"A blunt blow opens the path at once, though the clang rolls three tiers upward."
+473,lore_breach_force,scientists,That much impact suffices to bring down a brittle partition or a rotted door leaf.
+474,lore_breach_force,wild,"Won't open the door, punch straight through the wall beside it. Easier with arms like yours."
+475,lore_heavy_seal,,"Only a real heavyweight shifts a warped blast door solo, you have to pull that lever till your bones creak."
+476,lore_heavy_seal,citizens,"Door in our walkway froze solid, three of us couldn't budge it. Someone like you might've cracked it."
+477,lore_heavy_seal,liquidators,"Leaf jammed, drive a wedge in the bottom track and lean on the lever till the rubber seats tight."
+478,lore_heavy_seal,cultists,"Heavy iron remembers a strong hand. Drive the bolt home, buy yourself one more cycle."
+479,lore_heavy_seal,scientists,"When the frame warps, sealing it requires maximum torque on the locking lever."
+480,lore_heavy_seal,wild,"With grip like that, you can slam a bulkhead right in a whole mob's face."
+481,lore_no_gasmask,,"Without an IP-4, even faint smoke and spores double you over in two minutes. Find a mask first thing."
+482,lore_no_gasmask,citizens,Don't go down there without a gas mask! Two young lads went into the cellar like that and never came back.
+483,lore_no_gasmask,liquidators,Stepping past the airlock unmasked is forbidden. Hit a gas pocket and there won't be much left to haul out.
+484,lore_no_gasmask,cultists,A bare face catches the first spore in the dark. Find a mask and dry filter before the horn.
+485,lore_no_gasmask,scientists,"Without respiratory protection, even a minor chlorine leak is fatal. Acquire an IP-4 immediately."
+486,lore_no_gasmask,wild,Won't get far bare-faced. Hoard scrap and trade for an IP-4 before the next siren spikes prices.
+487,lore_no_chem_gear,,"Without a mask and chem suit, give green puddles and toxic mist a wide berth."
+488,lore_no_chem_gear,citizens,"Don't walk near the acid pipes in a plain jacket, eats your boot right down to the heel in one step."
+489,lore_no_chem_gear,liquidators,"No suit, no mask on you. Don't even poke your nose into hot spans, you'll drop first step."
+490,lore_no_chem_gear,cultists,"Without thick hide, acid strips skin faster than you can jump back."
+491,lore_no_chem_gear,scientists,Working near ruptured lines and plumes without chemical protection is simply impossible.
+492,lore_no_chem_gear,wild,Nobody strolls the lower tiers in plain rags. You'll leave your boot soles in the first puddle.
+493,lore_samosbor_signs,liquidators,"Spot violet dampness along the baseboard or your radio swimming in static, wrap up patrol. Siren's right around the corner."
+494,lore_samosbor_signs,cultists,"First the footsteps fade behind the partition, then the radiator chills under your palm. Take your wedge and shut the door."
+495,lore_samosbor_signs,scientists,"The gas analyzer begins clicking two minutes before the siren, and static creeps across monitors. Evacuate immediately."
+496,lore_samosbor_signs,wild,"Catch a sweetish whiff coming out of a grate, dump dead weight and run for steel. Late by one breath and you're done."
+497,ask_boiler,,"Boiler Room's hot, loud, and live steam slashes out of seams without asking. What do you want to know?"
+498,ask_boiler,citizens,"Warm down by the boilers, though better not get close: fitters there are nasty and steam blasts straight from the pipes."
+499,ask_boiler,liquidators,Heat plant keeps the whole Block running. What specifically about the Boiler Room?
+500,ask_boiler,cultists,The boilers beat like the Block's hot heart. Ask what draws you toward the Boiler Room.
+501,ask_boiler,scientists,"Steam whistles from every flange in the Boiler Room, blink and you scald yourself. What is your question?"
+502,ask_boiler,wild,"Boiler Room's packed with tools and fuel cans, though getting boiled alive takes two seconds. Spit it out."
+503,lore_boiler_steam,,"Three tiers of boilers drive steam through the Block. Gauge drops, trouble hits below. Report on a stripped valve is still lying by the boilers."
+504,lore_boiler_steam,citizens,"Soon as the boilers quiet down, within an hour we can see our own breath in the Flats."
+505,lore_boiler_steam,liquidators,"Boiler pressure drops, airlock overpressure fails. Check the gauges on every sweep."
+506,lore_boiler_steam,cultists,"When steam grows quiet inside the iron, the concrete starts listening to us closer."
+507,lore_boiler_steam,scientists,Pressure drops cause water hammer. The balancer holds four branches between forty-five and fifty-five bar via bypass valves.
+508,lore_boiler_steam,wild,"While stokers run around the kettle waving wrenches, crates sit unguarded in the next cubby over."
+509,lore_boiler_mains,,"Four lines meet in one hall: water, steam, power, and fuel oil. Punch through one, drags the rest behind it."
+510,lore_boiler_mains,citizens,"Everything in the Boiler Room runs on oakum and spit. Turn one valve upstairs, scalding water floods a span below."
+511,lore_boiler_mains,liquidators,Keep switchboards and fuel pipes dry alongside each other. One spark near fuel oil burns the whole tier.
+512,lore_boiler_mains,cultists,Four veins braid together in the Boiler Room. Whoever cuts them in haste wakes a great fire.
+513,lore_boiler_mains,scientists,Networks in the Boiler Room are tightly coupled: rupture one flange and cascading failures hit the entire grid.
+514,lore_boiler_mains,wild,"Shut the water or throw a breaker in the Boiler Room, and half the tier drops their posts running to patch it."
+515,boiler_gear_fork,,
+516,lore_boiler_valve,,A heating-line tag is solid proof. Someone bled the steam by hand; it didn't blow from overpressure.
+517,lore_boiler_valve,citizens,"Whoa, a tag off the main gate valve! Don't flash that near the fitters, or they'll pin the whole blowout on you."
+518,lore_boiler_valve,liquidators,A snapped seal goes straight into security's report. Keep your hands off the valves without an order.
+519,lore_boiler_valve,cultists,The brass tag remembers the hand that let the steam go. Keep it close until the hour comes.
+520,lore_boiler_valve,scientists,The valve stamping confirms a manual loop bleed. That is a very significant document.
+521,lore_boiler_valve,wild,With a tag like that you can march straight to the stokers and shake down tools or hot water ahead of the line.
+522,lore_boiler_manometer,,An intact pressure gauge in the Boiler Room is worth more than a round: shows where a flange is about to split.
+523,lore_boiler_manometer,citizens,Any stairwell elder'll pour you tea for a working gauge. Folks smashed nearly all the dials long ago.
+524,lore_boiler_manometer,liquidators,A good pressure gauge keeps the shift alive during line testing. Don't crack the glass in a scramble.
+525,lore_boiler_manometer,cultists,The needle trembles before the pipe starts to roar... Watch its face often.
+526,lore_boiler_manometer,scientists,A calibrated gauge lets you bleed pressure steadily and pull a sample without scalding yourself.
+527,lore_boiler_manometer,wild,Mechanics in the Boiler Room will hand over a fuel jerrycan and a pass for an unbroken dial.
+528,lore_boiler_shift,,"A pipe wrench by the boilers keeps you fed: tighten a clamp, pack the oakum, and the shift respects you."
+529,lore_boiler_shift,citizens,A handy fitter by the boilers always stays warm with hot water on tap. Folks respect them more than the bosses.
+530,lore_boiler_shift,liquidators,Wear thick gloves in the boiler hall and keep your weapon dry of condensation.
+531,lore_boiler_shift,cultists,Whoever keeps the warm pipe whole feeds the entire block. Work without hurry.
+532,lore_boiler_shift,scientists,The Boiler Room fitters maintain power for the Special Archive above; without them the mainframes go dark.
+533,lore_boiler_shift,wild,With a wrench like that by the boilers you can turn a stubborn valve or sit an arrogant guard right down.
+534,ask_collector,,"Down in the Flooded Collector the water's waist-deep, acid runs in the trenches, and the sluices are barely holding."
+535,ask_collector,citizens,"Residents don't go near the Collector: eats through boots in an hour, and something keeps splashing in the dark."
+536,ask_collector,liquidators,The Collector is classified as a hot chem zone. Entry without an IP-4 rebreather and rubber boots is prohibited.
+537,ask_collector,cultists,All the Block's heavy water gathers down there... Walk the dry catwalks and listen to how the steel answers.
+538,ask_collector,scientists,Lower drainage circuit. Electrolyte and spore concentrations in the water and air remain dangerously high.
+539,ask_collector,wild,"Stinks like hell in the Collector, sure, but patrols never go down there and the sluices are packed with forgotten crates."
+540,lore_collector_acid,,Acid channels glow in the murky water. A line walker left a patrol note; people spotted it in the crates by the trestles.
+541,lore_collector_acid,citizens,They say whole rivers of green poison flow down there! One wrong step and your boot burns right to the bone.
+542,lore_collector_acid,liquidators,Watch your ceiling line around the overhead tanks. Punch through a bottom plate and you bring down an acid shower.
+543,lore_collector_acid,cultists,Green light beneath the grates warms the standing water. Don't stare too long; stay on the dry planking.
+544,lore_collector_acid,scientists,Spent electrolyte drains there from the upper workshops. Open a sluice gate and the level surges at once.
+545,lore_collector_acid,wild,Pop a hole in an overhead tank while another crew's underneath and you won't even waste a bullet on them.
+546,lore_collector_divers,,"Divers walk the dry catwalks with heavy beam lamps, clear the grates, and haul pump impellers up from the bottom."
+547,lore_collector_divers,citizens,"The old divers don't talk much. Crawl up out of the sump coated in silt, grab a bottle of spirits, and drop right back down."
+548,lore_collector_divers,liquidators,"The drainage crew keeps the pumps running. If they stall, the basements in the Flats and the Stairwell flood out."
+549,lore_collector_divers,cultists,The divers know passages below where even the Fog rarely reaches. Treat their tags with respect.
+550,lore_collector_divers,scientists,Collector line walkers bring up rare sump samples and pump parts needed for the boilers.
+551,lore_collector_divers,wild,"Divers always keep harpoons, searchlights, and dry stashes tucked right above the waterline."
+552,collector_gear_fork,,
+553,lore_collector_diver_tag,,A brass dive-team tag! That notch means you made it into the lower sluices.
+554,lore_collector_diver_tag,citizens,A real diver's tag?! They say three notches on one means even standing sump water won't take you.
+555,lore_collector_diver_tag,liquidators,Drainage shift token. Log which sluice gate is still passable so the next crew knows.
+556,lore_collector_diver_tag,cultists,Cold brass out of black silt. The lower sluices let you back up alive.
+557,lore_collector_diver_tag,scientists,That route tag confirms the trestles down there still bear weight. A valuable find.
+558,lore_collector_diver_tag,wild,Flash a tag like that at the Market or the Stairwell and you get a discount; folks respect anyone who wades into acid.
+559,lore_collector_impeller,,"An unbroken pump impeller is worth its weight in gold to the Boiler Room and Collector. Without it, the water stalls."
+560,lore_collector_impeller,citizens,"A pump wheel? Get it to the fitters fast, maybe the tap water'll finally run a bit cleaner."
+561,lore_collector_impeller,liquidators,Standard two-K-twenty impeller. Turn it in at the Boiler Room shop or trade with the mechanics.
+562,lore_collector_impeller,cultists,Heavy wheel for the water. Set it back in its housing and the pipes will sing steady again.
+563,lore_collector_impeller,scientists,A scarce pumping assembly. Mechanics and water-treatment crews pay generously for an intact impeller.
+564,lore_collector_impeller,wild,"Hauling it breaks your back, sure, but the Boiler Room boys will bury you in canned meat and ammo for one."
+565,lore_collector_acid_warn,,Acid's hissing under your sole! Jump onto the dry planking and rinse your boot before it bites through.
+566,lore_collector_acid_warn,citizens,"Hey, stay out of that green muck! Hop back onto the catwalk right now!"
+567,lore_collector_acid_warn,liquidators,Chemical burn on the boots! Get onto dry grating and neutralize with alkali or burn gel!
+568,lore_collector_acid_warn,cultists,Bitter water is eating your sole. Climb onto the iron walkway while it still holds.
+569,lore_collector_acid_warn,scientists,Electrolyte on your footwear! Without protection it eats skin in seconds. Step onto dry grating at once!
+570,lore_collector_acid_warn,wild,"Your boots are smoking, idiot! Climb on a crate or the planks before you melt right there!"
+571,ask_archive,,"The Special Archive houses the mainframe hall. It's freezing, tapes hiss all day, and every entry hits the log."
+572,ask_archive,citizens,"Always bitter cold up on tier eight, with those machines clattering away. Regular tenants aren't allowed past the threshold."
+573,ask_archive,liquidators,"The Special Archive is under strict guard. Clearance, manifest sign-off, and zero open flame near the racks."
+574,ask_archive,cultists,The machines in the Archive keep the names of everyone struck from the floor rosters. Listen to them quietly.
+575,ask_archive,scientists,"Your fingers freeze to the steel in the mainframe hall, yet all the schematics and tape reels are stored there. What do you need?"
+576,ask_archive,wild,"Freezing cold in the Special Archive, yeah, but it's packed with blank forms, circuit boards, and keys folks kill for."
+577,lore_archive_evm,,Old mainframe cabinets spin reels day and night. Elevator wiring and tenant rosters sit encoded on those magnetic tapes.
+578,lore_archive_evm,citizens,Folks gossip that those iron cabinets decide on their own who gets rations and who gets a bolted door.
+579,lore_archive_evm,liquidators,The mainframe terminals maintain comms and clearances. Blow one board and tier accounting grinds to a halt.
+580,lore_archive_evm,cultists,Magnetic tapes rustle like dried leaves. Now and then the plotter punches an apartment number that never existed.
+581,lore_archive_evm,scientists,ES-1045 racks spin tape on an eight-bit key. The decoder shifts and flips the mask; one slip costs you your stake.
+582,lore_archive_evm,wild,Those old cabinets are stuffed with intact chips and toggle switches. Just don't let the guards catch your sleeve.
+583,lore_archive_cryo,,A cryo loop keeps the mainframes from overheating. Frosty vapor and rime pour out of a punctured line.
+584,lore_archive_cryo,citizens,"Without a fur hat and hot tea in the Archive's cold hall, your fingers stick to the iron in ten minutes."
+585,lore_archive_cryo,liquidators,Ruptured cryo line; skirt the steaming pipe. Coolant blinds your sights and blisters skin worse than boiling water.
+586,lore_archive_cryo,cultists,The frost in the mainframe hall puts even the slime to sleep. Breathe that rime too long and you forget why you came.
+587,lore_archive_cryo,scientists,Nitrogen lines cool the computers and the stored samples. Do not touch them; thawing ruins the entire batch.
+588,lore_archive_cryo,wild,"The frozen bays in the Archive hold rich crates. While everyone else shivers by the door, clean them out first."
+589,archive_gear_fork,,
+590,lore_archive_permit,,Holding a real archive clearance is rare. That paper buys you fewer questions on tier eight.
+591,lore_archive_permit,citizens,A real pass for up there?! Check where they wrote off my neighbor after the last alert while you're at it.
+592,lore_archive_permit,liquidators,Clearance checks out. Watch yourself inside and don't walk out with sealed files unsigned.
+593,lore_archive_permit,cultists,"Paper opens the cabinets, though it cannot hide you from the ledger's eyes. Mind whose name you read."
+594,lore_archive_permit,scientists,Excellent; with a clearance pass we can copy schematics cleanly and cross-check the Samosbor logs.
+595,lore_archive_permit,wild,With a slip like that you stroll into the Archive like you own the place and walk off with half a rack.
+596,lore_archive_board,,"A whole relay circuit board! Without boards like this, tier eight terminals blink out one by one."
+597,lore_archive_board,citizens,"I don't know head or tail about those gizmos, but the techs on eight will trade you real food for an intact board."
+598,lore_archive_board,liquidators,Scarce comms component. Hold onto it for repairing a terminal or a fog detector.
+599,lore_archive_board,cultists,A green plate veined with copper feeds the machines better than bread.
+600,lore_archive_board,scientists,"Clean board, zero oxidation. Suitable for terminal repair or assembling new detectors."
+601,lore_archive_board,wild,Circuit boards fly off the shelf at the Market and the mainframe hall. Just keep the contacts dry.
+602,lore_archive_vault,,Deep inside the Special Archive stand safes holding missing-shift dossiers. The night shift's inventory stayed by rack 4-B.
+603,lore_archive_vault,citizens,People whisper that those vaults hold the lists of everybody who lived in the Block before the first rebuild.
+604,lore_archive_vault,liquidators,"Letter-B safes are sealed by security. Off-limits without orders, though everyone cracks them once the siren blows."
+605,lore_archive_vault,cultists,The deep racks remember names that were rewritten. Never read them aloud.
+606,lore_archive_vault,scientists,The Special Archive compiles reports from the entire Block: from the Abattoir and Market up to the Deep Turbines.
+607,lore_archive_vault,wild,"Those tier eight vaults are the fattest score on the whole stack, if you've got keys or bolt cutters."
+608,ask_routes,,The whole Block runs on elevators and shortages. Ask whatever you want about which floor feeds which.
+609,ask_routes,citizens,"We're all stuck in the same pipe, from Old Metro below up to the Canteen and Cold Vault. Without each other we're dead."
+610,ask_routes,liquidators,"Twenty tiers on one loop; wherever a breach hits, we throw crews there. Pick which link you want briefed on."
+611,ask_routes,cultists,Twenty tiers from the heat of the Reactor to the ice of the Cold Vault breathe in a single beat. Learn that circle and you leave alive.
+612,ask_routes,scientists,This entire Block operates as one closed loop from the Reactor to the Cold Vault. Which link interests you?
+613,ask_routes,wild,Anyone riding from Old Metro to the Cold Vault with a working brain stays flush in cash and rounds. Which branch do you mean?
+614,route_khrushi_boiler,,"Rations and bandages go up from the Flats; boiling water, wrenches, and gaskets come back from the Boiler Room."
+615,route_khrushi_boiler,citizens,"We haul condensed milk and bread up to the stokers, and they keep our pipes warm and fix our door locks."
+616,route_khrushi_boiler,liquidators,The Flats supply manpower and bunks; the Boiler Room supplies steam and tools. Solid run for gear repair.
+617,route_khrushi_boiler,cultists,"The courtyards of the Flats feed the flesh, while the boilers above drive warmth through chilled concrete."
+618,route_khrushi_boiler,scientists,The Flats offer the easiest staging point into the Boiler Room for fitter hardware and fuel-oil samples.
+619,route_khrushi_boiler,wild,You buy food and spirits cheap in the Flats and flip them in the Boiler Room for diesel and a heavy wrench.
+620,route_boiler_collector,,"Pressure drops in the Boiler Room and the Collector floods at once. Impellers, filters, and acid samples come back up from tier three."
+621,route_boiler_collector,citizens,The fitters on seven and the divers down below are forever blaming each other over who flooded whose pipe.
+622,route_boiler_collector,liquidators,"Grab gaskets and a wrench in the Boiler Room, then drop to the Collector to clear the sluices and pull filters."
+623,route_boiler_collector,cultists,"The fire of the Boiler Room and the water of the Collector hold each other in check. Break one, and the other wakes."
+624,route_boiler_collector,scientists,"Pump parts from the Collector save our boilers, while alkali and steam from tier seven neutralize the acid below."
+625,route_boiler_collector,wild,"Pull an impeller and a beam lamp on three, haul them to seven, and the stokers pay you in fuel and a tough coat."
+626,route_collector_padic,,"Divers from tier three fence their haul to Stairwell brokers: spirits, forged papers, and dry filters change hands there."
+627,route_collector_padic,citizens,"Scrap comes up from the Collector into the Stairwell, and dry quilted jackets and bread coupons go back down."
+628,route_collector_padic,liquidators,Main smuggling lane runs between the Collector and the Stairwell. Keep your eyes peeled stepping off the lift.
+629,route_collector_padic,cultists,The damp of tier three seeps into the twisted stairs of the Stairwell. Easy enough to slip out of sight there.
+630,route_collector_padic,scientists,In the Stairwell you can always trade for fresh chemical samples and spare parts divers hauled off the bottom.
+631,route_collector_padic,wild,The Stairwell is top fence for anything dragged out of the Collector. They take tags and spirits with zero questions asked.
+632,route_padic_blame,,"From the cramped Stairwell, scavs push onto the spans of the Empty Halls: chalk, water, batteries, and a long barrel go in."
+633,route_padic_blame,citizens,Anyone who settles in the Stairwell and puts a solid pack together risks climbing the Empty Halls bridges for richer haul.
+634,route_padic_blame,liquidators,"Zero reason to enter the Empty Halls without chalk, water, and optics. Kit up in the Stairwell and tighten your straps."
+635,route_padic_blame,cultists,The Stairwell tangle teaches you to count your steps so you don't lose the way back on the bare bridges of the Empty Halls.
+636,route_padic_blame,scientists,"Tier four is the cleanest staging point for mounting an Empty Halls run after relays, radios, and outer samples."
+637,route_padic_blame,wild,"Stock up on chalk and rounds in the Stairwell, then strip the untouched relay booths hanging over the Empty Halls drop."
+638,route_blame_archive,,Boards and memory cells from Empty Halls relay booths travel up to tier eight; the Special Archive pays well for live electronics.
+639,route_blame_archive,citizens,Old-timers say every wire from the Empty Halls spans leads straight into the mainframe racks on tier eight.
+640,route_blame_archive,liquidators,Relays and radios off the Empty Halls fill our Archive parts gap. Watch your cargo through the gravity shifts.
+641,route_blame_archive,cultists,The iron trusses of the Empty Halls lead up to the cold mind of the Special Archive. Answers to old rosters lie there.
+642,route_blame_archive,scientists,Boards off the Empty Halls fit our tier eight mainframe racks with no rework; rare schematics from there go straight into service.
+643,route_blame_archive,wild,"Pull relays and boards off the Empty Halls, haul them to the mainframe hall: they'll hand you clearances and real stamps."
+644,route_archive_khrushi,,"Shelter rosters, medical cards, and rough siren schedules drop down from the Special Archive to the Flats."
+645,route_archive_khrushi,citizens,"Without fresh sheets from tier eight, they barely hand out rations in the Flats or check the missing list."
+646,route_archive_khrushi,liquidators,Mainframe dispatches close the loop: we post Flats guards and check siren timing straight off those sheets.
+647,route_archive_khrushi,cultists,The circle closes in our home courtyard. Whatever is punched on paper in the cold of tier eight comes to pass below.
+648,route_archive_khrushi,scientists,Schedules from the Special Archive go directly to the Flats and medposts. That is how we survive the next Surge at all.
+649,route_archive_khrushi,wild,Swipe a stamped blank form from tier eight and doors in the Flats swing open for you ahead of the queue.
+650,hazard_gasfire_fork,,
+651,lore_methane_warn,,"Rotten gas hanging under the ceiling! Don't strike a match or fire a shot, we'll go sky-high!"
+652,lore_methane_warn,citizens,"Smell that sweet stink?! Methane's pooling under the ceiling, kill that candle right now!"
+653,lore_methane_warn,liquidators,"Methane pocket! Kill open flame, hold all fire, pull back cold toward the vent!"
+654,lore_methane_warn,cultists,Thin gas has gathered under the ceiling; do not wake a spark before the draft clears it!
+655,lore_methane_warn,scientists,Methane at explosive concentration! Any spark or gunshot will trigger a fuel-air blast!
+656,lore_methane_warn,wild,"Methane's hanging overhead, dummy! Put away the lighter and gun unless you want to ride up without the lift!"
+657,lore_fire_warn,,Fire's running across the fuel oil! Knock it down with water or get behind an iron bulkhead before smoke seals the door.
+658,lore_fire_warn,citizens,Fire!! Throw whatever water you've got on it and get folks out of the hall!
+659,lore_fire_warn,liquidators,"Live fire! Shut off the fuel feed, keep flames off the pressure cylinders!"
+660,lore_fire_warn,cultists,Fire is eating the oil and timber. Step back toward bare stone until the heat dies down.
+661,lore_fire_warn,scientists,Flames burn through oxygen fast and drive toxic smoke upward. Fall back down-draft!
+662,lore_fire_warn,wild,Roasting like a furnace in here! Get clear of those drums before they blow the walls out!
+663,lore_aftermath_check,,"The all-clear sounded, don't rush out yet: check the corner for slime and check your filter."
+664,lore_aftermath_check,citizens,"Sounds like it passed... Hold on a minute, let the dust settle, then we'll go look for ours."
+665,lore_aftermath_check,liquidators,"Floor all-clear. Weapons ready, clear the corners, and mark fresh slime pockets."
+666,lore_aftermath_check,cultists,"The wave has drawn back, yet the stone is still warm. Take your first step over the threshold in silence, unhurried."
+667,lore_aftermath_check,scientists,"Right after the all-clear gives the cleanest samples, though residual aerosol still hangs in the corridor."
+668,lore_aftermath_check,wild,"Prime picking time: while everybody's too scared to poke a nose out, you can strip the open crates clean."
+669,lore_acid_survival,,"A Liquidator suit, alkali, and burn gel keep acid off you. Don't wade into green puddles in plain boots."
+670,lore_acid_survival,citizens,"A lad slipped into a trench in the Collector, burned his boot clean to the bone. Always carry burn gel."
+671,lore_acid_survival,liquidators,"Kill acid with alkali powder, coat bare skin with gel right away. Inspect your suit seams before dropping down."
+672,lore_acid_survival,cultists,Green water forgives no misstep. Walk the grates and guard an intact sole.
+673,lore_acid_survival,scientists,"Electrolyte neutralizes with alkali. If it hits your trouser leg, exit the trough at once."
+674,lore_acid_survival,wild,Put on chem armor or hop crate to crate; patching acid burns costs twice as much later.
+675,lore_charisma_barter,,"Speak calmly and they'll cut you a break at the counter, and nobody at the Market will short-weigh you."
+676,lore_charisma_barter,citizens,"Easy doing business with you: no yelling, no grabbing extra. People remember that."
+677,lore_charisma_barter,liquidators,"A steady tone at a checkpoint clears half the trouble: state your business clean, move on faster."
+678,lore_charisma_barter,cultists,A calm word opens doors where a crowbar snaps.
+679,lore_charisma_barter,scientists,"When someone sticks to the facts, requisitions clear without pointless red tape."
+680,lore_charisma_barter,wild,Smooth tongue you've got. With talk like that you can squeeze an extra tin out of the stingiest fence.
+681,ask_depot,,"Underground in the Depot you've got brick vaults, rail lines, and overhead tanks. What are you asking about?"
+682,ask_depot,citizens,"The Depot's damp, stinks of fuel oil and rusted iron. Nobody goes down there unless they have to."
+683,ask_depot,liquidators,The rail Depot holds heavy tools and fuel. State clearly what you're after.
+684,ask_depot,cultists,Footsteps carry long under the brick arches of the Depot. I am listening.
+685,ask_depot,scientists,"The Depot has wet inspection pits, rails, and fuel oil underfoot. Ask quickly before my sample goes stale."
+686,ask_depot,wild,"The Depot's packed with tools, diesel, and dead railcars. What are you scouting?"
+687,lore_depot_tunnels,,"Vaulted tunnels run beside deep inspection pits. That dead-end railcar is quiet, and folks say its tool chest is still intact."
+688,lore_depot_tunnels,citizens,Men say the pits under the tracks drop deep. Step wrong in the dark and you'll snap both legs.
+689,lore_depot_tunnels,liquidators,Sightlines down the tunnels run long. Hug the brick wall and watch your footing near the pits.
+690,lore_depot_tunnels,cultists,Iron track runs into the dark without end; step square along the ties and you will not stray.
+691,lore_depot_tunnels,scientists,"Brick arches hold the ceiling well, though heavy gas pools low inside the deep inspection pits."
+692,lore_depot_tunnels,wild,Those inspection pits always have dry corners for waiting out a patrol or sorting your haul.
+693,lore_depot_cranes,,Overhead bridge cranes and tanks of fuel and water hang under the arches. One spark lights up the whole bay.
+694,lore_depot_cranes,citizens,Tanks hang so thick over the tracks you're scared to look up. Feels like a drum could tear loose any second.
+695,lore_depot_cranes,liquidators,Hold high fire in the repair bay. Punch a tank and diesel floods the entire run.
+696,lore_depot_cranes,cultists,Fire and water sleep in iron drums beneath the arch. Do not wake them with a gunshot.
+697,lore_depot_cranes,scientists,Suppression water tanks and fuel drums hang side by side over the rails. One stray round guarantees a blaze.
+698,lore_depot_cranes,wild,"From the bridge crane you see the whole bay laid out, and a punctured fuel tank clears a passage fast."
+699,depot_gear_fork,,
+700,lore_depot_pass,,An oil-stained driver's pass! Paper like that keeps questions short around the Depot shacks.
+701,lore_depot_pass,citizens,A real Depot pass? Heard there's still a railcar sitting on the siding down there.
+702,lore_depot_pass,liquidators,Track-crew pass is valid. Just keep your hands off the switches without an order.
+703,lore_depot_pass,cultists,An oiled rail mark opens quiet sidings. Keep it sheltered from damp.
+704,lore_depot_pass,scientists,That card grants access to the repair pits and track gauges. A useful piece to carry.
+705,lore_depot_pass,wild,With papers like that you walk right through the Depot cars and the watchmen take you for crew.
+706,lore_depot_switch,,A heavy yellow switch lever! You can't budge a Depot track turnout without it.
+707,lore_depot_switch,citizens,Hefty chunk of iron! Good for throwing a track switch or beating back a crawler in the dark.
+708,lore_depot_switch,liquidators,Standard switchman's lever. Finish throwing the line and turn it in to the shack lead.
+709,lore_depot_switch,cultists,The yellow lever turns the iron road. Remember which way you threw the track before the siren.
+710,lore_depot_switch,scientists,A scarce turnout actuator. Handy for clearing sealed rail tunnels.
+711,lore_depot_switch,wild,Depot fitters will pay good rounds and diesel for an unbroken switch lever.
+712,lore_depot_welding,,"Bolt cutters and epoxy always find work in the Depot: padlocks, pipe clamps, and cracked housings."
+713,lore_depot_welding,citizens,With tools like that in a repair pit you're worth your weight; you'll never sit idle.
+714,lore_depot_welding,liquidators,Bolt cutters and EDP resin speed up both forced entry and bulkhead patching. Keep them dry.
+715,lore_depot_welding,cultists,"Iron bites old locks, resin closes the seam. Mend carefully."
+716,lore_depot_welding,scientists,A cutting and resin kit saves real trouble when repairing assemblies on site.
+717,lore_depot_welding,wild,With bolt cutters on tier two every locked container becomes yours in under a minute.
+718,ask_hydroponics,,"Up in Hydroponics you've got glass galleries, wet peat, and white decon locks. What are you asking?"
+719,ask_hydroponics,citizens,"At least there's greens and clean water in the greenhouse, though don't walk the bays without a mask or you'll cough your lungs up."
+720,ask_hydroponics,liquidators,"Greenhouse is under quarantine protocol: pass, mask, and clean boots, or you don't step through."
+721,ask_hydroponics,cultists,Quiet mushrooms and warm moss grow under glass up there. What do you ask?
+722,ask_hydroponics,scientists,"The greenery is alive up there, yes, though spore counts hang thick in the air. Go ahead."
+723,ask_hydroponics,wild,"Hydroponics is stacked with food, meds, and thin glass. Just don't breathe too deep of the pollen."
+724,lore_hydro_galleries,,"Glass galleries run alongside irrigation pipes and grow beds. Bright lights, humid air."
+725,lore_hydro_galleries,citizens,All the grain and mushroom porridge for the kitchen comes down from tier nine. Just pray the pumps don't freeze.
+726,lore_hydro_galleries,liquidators,Glass galleries offer zero cover and straight sightlines. Watch your stray shots around the frames.
+727,lore_hydro_galleries,cultists,"Beneath the glass, soil remembers warmth and water... Do not trample the beds that feed the Block."
+728,lore_hydro_galleries,scientists,The irrigation system keeps tier nine crops alive. Lose a pump and the harvest spoils within a day.
+729,lore_hydro_galleries,wild,Smash a pane and cut straight across the grow beds with a full sack of food.
+730,lore_hydro_sanlock,,"White decon locks wall off the greenhouses from living corridors. A quarantine order hangs by the door, with charcoal stacked beside it."
+731,lore_hydro_sanlock,citizens,"Always smells of disinfectant and charcoal by those white doors, though you breathe easier past them."
+732,lore_hydro_sanlock,liquidators,Wipe down and swap your filter leaving the greenhouses. Don't drag spores into the shared lift.
+733,lore_hydro_sanlock,cultists,White tile washes pollen from boots and hands; never skirt the threshold.
+734,lore_hydro_sanlock,scientists,Sanitary airlocks on tier nine trap airborne spore clouds inside the greenhouse loop.
+735,lore_hydro_sanlock,wild,"Those white cabinets by the lock always hold clean bandages, ointments, and inhalers."
+736,hydro_gear_fork,,
+737,lore_hydro_spore,,A clean spore print! Agronomists start a whole new rack off a culture like that.
+738,lore_hydro_spore,citizens,Purple smudge on a sheet? Don't pack it next to bread or it'll sprout right inside your bag!
+739,lore_hydro_spore,liquidators,Biomaterial under manifest. Do not carry it through residential halls unsealed.
+740,lore_hydro_spore,cultists,The cap's imprint holds the force of growth; on tier nine they will receive it gently.
+741,lore_hydro_spore,scientists,An exceptionally clean strain on filter paper; the greenhouse team will pay well for it.
+742,lore_hydro_spore,wild,Agronomists in the greenhouses will trade meds and hard cash for a slip like that.
+743,lore_hydro_substrate,,"A sack of damp limed substrate. Heavy haul, though tier nine gives fresh rations for it."
+744,lore_hydro_substrate,citizens,A whole sack of peat! Haul it to tier nine and they'll set you up with porridge and clean water.
+745,lore_hydro_substrate,liquidators,Greenhouse cargo. Check for hidden contraband inside and sign it through the manifest.
+746,lore_hydro_substrate,cultists,Warm earth mixed with lime feeds the mycelium; do not spill it needlessly across the floor.
+747,lore_hydro_substrate,scientists,Prepared substrate speeds up grow-box yield; the greenhouse crew will snap it up at once.
+748,lore_hydro_substrate,wild,"Breaks your back hauling it, sure, but Hydroponics takes a sack like that with zero haggling."
+749,lore_hydro_lab,,Institute labs in Hydroponics brew anti-spore mixes and clean dressings right beside the grow beds.
+750,lore_hydro_lab,citizens,"Charcoal and salves trickle out of the greenhouse now and then, though regular folks aren't let near the white benches."
+751,lore_hydro_lab,liquidators,"Greenhouse lab is under guard. No clearance and mask, no stepping across the threshold."
+752,lore_hydro_lab,cultists,Behind glass they raise mold that does not fear Samosbor. Leave their jars untouched.
+753,lore_hydro_lab,scientists,"The greenhouse holds lab benches for compounding anti-spore mixtures, activated charcoal, and sterile bandages."
+754,lore_hydro_lab,wild,"If you know your way around flasks, tier nine turns out the cleanest medicine in the whole Block."
+755,ask_conduit,,"The Deep Conduit on tier one: thick caissons, staged airlocks, and gas sealed behind glass."
+756,ask_conduit,citizens,I'm scared just thinking about dropping below two! On tier one the air itself feels heavy and wrong.
+757,ask_conduit,liquidators,"Tier one is the front line of containment. Don't go down without an IP-4, chem armor, and real hours under your belt."
+758,ask_conduit,cultists,In the Deep Conduit you can hear the whole slab breathing. What have you come to ask?
+759,ask_conduit,scientists,The primary Samosbor wave strikes tier one first. Lethal-risk zone.
+760,ask_conduit,wild,"Death sits behind every bulkhead on tier one, yeah, but the military caches down there are the richest around."
+761,lore_conduit_caissons,,"Thick caissons absorb the wave's shock. Blast doors stand in cascade: if the first gives way, the second holds."
+762,lore_conduit_caissons,citizens,"Walls down there are two arm-spans thick, and the siren sounds muffled, like it's ringing underwater."
+763,lore_conduit_caissons,liquidators,"In Conduit cascade locks, never crack the second door until the first is sealed behind you. The blast will clear the post."
+764,lore_conduit_caissons,cultists,The caissons slice the road into separate breaths; honor the steel between them.
+765,lore_conduit_caissons,scientists,Cascading chambers damp pressure spikes between the Conduit and upper tiers.
+766,lore_conduit_caissons,wild,Liquidator packs get ditched in caisson vestibules all the time. Check behind the inner doors.
+767,lore_conduit_pockets,,Pockets of chlorine and methane sit trapped behind reinforced glass. Shatter one pane and the whole hall fills.
+768,lore_conduit_pockets,citizens,"Makes my skin crawl, sitting beside a whole room of poison held back by glass... Don't you dare fire a shot there!"
+769,lore_conduit_pockets,liquidators,Watch your bursts in the Conduit! Break an observation window and methane plus toxic gas floods the hall.
+770,lore_conduit_pockets,cultists,Yellow fog and hidden fire doze behind clouded glass. Do not strike the cage.
+771,lore_conduit_pockets,scientists,Sealed gas pockets serve as both buffer and hazard. Keep shrapnel away from the panes.
+772,lore_conduit_pockets,wild,Put a round through a pane over another squad and toss a match; clears the hall in one second flat.
+773,lore_conduit_catwalks,,"Maintenance catwalks hug the walls above the drops. Narrow and slick, yet high above the heavy gas."
+774,lore_conduit_catwalks,citizens,"Knees go weak walking grates over a drop like that, though down on the floor you can't breathe at all."
+775,lore_conduit_catwalks,liquidators,"Heavy chlorine hugs the deck, so we run the upper catwalks. Test every grating before putting weight on it."
+776,lore_conduit_catwalks,cultists,"The high path leads clear of low poison, though steel rings under a heel. Tread softly."
+777,lore_conduit_catwalks,scientists,"Chlorine settles below air, leaving the upper grates passable outside the dense plume."
+778,lore_conduit_catwalks,wild,Upper catwalks let you skip the gas and size up the whole hall from above.
+779,conduit_vet_fork,,
+780,lore_conduit_vet,,"I can tell a veteran by the hands and stride. Mask fitted tight, steady pace; the Conduit won't break you."
+781,lore_conduit_vet,citizens,Anyone can tell you've been around; even an alert feels less grim with you nearby. Come back up from one alive.
+782,lore_conduit_vet,liquidators,"Bearing of an old hand. On tier one, people like you are worth gold; keep comms open."
+783,lore_conduit_vet,cultists,You have outlasted many sealed nights; the Deep Conduit will know your step.
+784,lore_conduit_vet,scientists,Your Samosbor readiness meets tier-one standard. Conserve your filters during readings.
+785,lore_conduit_vet,wild,"Hardened bastard, I can tell. Just don't daydream down there; a haul won't wait around for you."
+786,lore_conduit_diver,,Drainage diver's stride! Anyone who walked the Collector's acid trenches won't flinch at caissons.
+787,lore_conduit_diver,citizens,You're one of those gutsy ones who wade the acid troughs?! Nerves like steel cable.
+788,lore_conduit_diver,liquidators,Collector experience pays off on tier one: you already know how to skirt pools and save your soles.
+789,lore_conduit_diver,cultists,Whoever walked the green water of tier three will not tremble at the first threshold.
+790,lore_conduit_diver,scientists,Familiarity with corrosive environments saves lives in the Conduit. Just verify your alkali reserve.
+791,lore_conduit_diver,wild,"A diver, huh? Then you won't burn or drown down there. Grab a searchlight and strip the vestibules."
+792,lore_conduit_rookie,,Don't drop onto tier one without real alerts and Collector runs under your belt. Build skill and armor first.
+793,lore_conduit_rookie,citizens,"Don't ride down there yet! Settle in upstairs, find a decent gas mask and a solid weapon first."
+794,lore_conduit_rookie,liquidators,Too green for tier one. Pull a couple shifts in the Collector or Boiler Room first.
+795,lore_conduit_rookie,cultists,Do not hurry toward the first seam. Learn to listen to the siren and guard your breath first.
+796,lore_conduit_rookie,scientists,Descending to tier one without gas and Samosbor conditioning is far too dangerous.
+797,lore_conduit_rookie,wild,"Way too green for tier one, rookie. Down there they'll part you out in two minutes."
+798,route_collector_depot,,"Impellers and filters move from the Collector to the Depot; bolt cutters, welding rods, and fuel come back up."
+799,route_collector_depot,citizens,Depot mechanics and Collector divers share the same pipes. Lose one and both floors stall together.
+800,route_collector_depot,liquidators,"Pick up heavy tools and diesel in the Depot, then trade in the Collector for mask canisters and samples."
+801,route_collector_depot,cultists,The rails of two and the water of three hold the Block's foundation. Walk steady between them.
+802,route_collector_depot,scientists,"Welding stock and wrenches head down from the Depot, while pump parts and acid rise back up."
+803,route_collector_depot,wild,"Grabbed welding rods and fuel in the Depot, dropped to the Collector, traded for a harpoon and beam lamp. Clean profit."
+804,route_depot_conduit,,"From the repair Depot a cage drops straight into the Deep Conduit. Charges, wedges, and fresh filters ride down."
+805,route_depot_conduit,citizens,Awful ride: straight out of the echoing Depot into that bottom well where the siren always starts.
+806,route_depot_conduit,liquidators,"The Depot is the last repair hub before the Conduit. Check your armor, bolt cutters, and IP-4 before dropping."
+807,route_depot_conduit,cultists,From the rails of tier two lies the final step toward the Deep Conduit. Search your soul before you descend.
+808,route_depot_conduit,scientists,The Depot serves as the staging base for tier-one sorties; it sits closest to the blast locks.
+809,route_depot_conduit,wild,"Stock up on wedges and fuel in the Depot, then ride straight down to tier one for Liquidator military crates."
+810,route_archive_hydro,,Irrigation schedules and boards go from the mainframe hall to Hydroponics; samples and anti-spore mixes come back down.
+811,route_archive_hydro,citizens,"They count quotas on eight and grow food on nine. Honestly, those upper tiers keep the whole stairwell fed."
+812,route_archive_hydro,liquidators,"That link keeps comms and medicine alive: haul boards up to the greenhouse, grab AI-2 kits on the trip down."
+813,route_archive_hydro,cultists,The cold cabinets of eight measure living growth under the glass of nine. Both halves hold the top.
+814,route_archive_hydro,scientists,"Mainframes regulate greenhouse climate, while Hydroponics supplies fresh biosamples and anti-spore compounds."
+815,route_archive_hydro,wild,"Drop boards at the Archive, climb one flight for morphine and inhalers. Sweet little loop."
+816,route_hydro_khrushi,,"Grain, mushroom paste, and salves come down from the greenhouse to the Flats; jars, salt, and paperwork go back up."
+817,route_hydro_khrushi,citizens,"When the lift from nine lands with sacks, our kitchen throws a feast; actual thick porridge on the table."
+818,route_hydro_khrushi,liquidators,Direct sanitary corridor from the greenhouses to the living courts. Keep quarantine slips checked at the airlock.
+819,route_hydro_khrushi,cultists,"The fruits of the heights come down to the Flats courtyards, while salt and bread return above."
+820,route_hydro_khrushi,scientists,"Hydroponics covers food and bandage shortages below; without it, tier six would have starved long ago."
+821,route_hydro_khrushi,wild,"Buy cheap salt and empty jars in the Flats, then swap them on tier nine for inhalers and solid rations."
+822,ask_standing,,Memory runs long in GigaHrush: folks remember who pulled them out and who came swinging a knife. What are you asking?
+823,ask_standing,citizens,"Neighbors notice everything: who gave away their last bandage, and who rifled through someone else's pack."
+824,ask_standing,liquidators,"Every sector keeps a book on you: past deeds, how the shift regards you, and time served."
+825,ask_standing,cultists,Both people and walls remember the print of your hands. Care to hear what is spoken of you?
+826,ask_standing,scientists,Your record and service time make it clear at once whether you can be trusted behind a closed door.
+827,ask_standing,wild,"Round here you're judged by what you've done, not sweet talk... Go on, ask what people take you for?"
+828,relation_fork,,
+829,lore_rel_trusted,,Folks trust you like one of their own. We don't keep a hand on the holster behind your back; we've got your back if trouble hits.
+830,lore_rel_trusted,citizens,"You're one of us, tried and tested. Hot water's always waiting for you, and our door stays open."
+831,lore_rel_trusted,liquidators,"The shift trusts you completely. With someone like you, a sweep goes smooth with zero second-guessing."
+832,lore_rel_trusted,cultists,The threshold knows your name as good; step inside with no fear.
+833,lore_rel_trusted,scientists,"I would even trust you with the autoclave keys. For our own, barter and sample runs skip the queue."
+834,lore_rel_trusted,wild,Respect. You don't throw empty words to the wind; a man can run real business with you.
+835,lore_rel_friendly,,"You're solid to work with: no pointless fuss, and you don't sell people short."
+836,lore_rel_friendly,citizens,"You're a good neighbor; easy standing in line with you, and easy sitting out a wave behind the same blast door."
+837,lore_rel_friendly,liquidators,Clean marks on the post. You keep order; keep it up.
+838,lore_rel_friendly,cultists,"Your step is even and does not trouble the walls, and kindness lingers long in memory."
+839,lore_rel_friendly,scientists,Working alongside you is calm: you do not disrupt readings or pocket bench gear. Come by again.
+840,lore_rel_friendly,wild,"Decent guy, no cheap swagger. We'll trade neighborly with zero markup."
+841,lore_rel_hostile,,"We've got long memories, and you asked for it. Keep your hands in sight and don't linger."
+842,lore_rel_hostile,citizens,"Step away from our door! After the stunts you pulled, neighbors won't let you across the sill."
+843,lore_rel_hostile,liquidators,"We know your record. Hands where I can see them, talk fast while patrol's in earshot."
+844,lore_rel_hostile,cultists,A foul trail follows behind you. Leave the threshold before the silence answers back.
+845,lore_rel_hostile,scientists,"There is zero trust left for you after past incidents. Wait for security, not conversation."
+846,lore_rel_hostile,wild,Got the nerve to walk up again?! Take one step closer and we settle this the ugly way.
+847,lore_rel_neutral,,Still sizing you up. Time'll tell what you're actually worth when it counts.
+848,lore_rel_neutral,citizens,"Plain enough stranger; haven't heard bad about you, haven't heard much good either."
+849,lore_rel_neutral,liquidators,Nothing on you in the dispatches. Keep your nose clean and we won't have issues.
+850,lore_rel_neutral,cultists,You have not yet named yourself by a deed... We will see whose guest you are.
+851,lore_rel_neutral,scientists,"Observing for now. Help with samples or avoid disrupting the shift, and we can talk further."
+852,lore_rel_neutral,wild,"You're nothing to me yet. Got goods to trade, lay them out; otherwise keep walking."
+853,deed_fork,,
+854,lore_deed_healer,,People remember you dragged the wounded out. In this Block a steady hand with a bandage is worth more than gold.
+855,lore_deed_healer,citizens,"Heard you were binding folks up right on the landing! God bless you, rare to find heart like that."
+856,lore_deed_healer,liquidators,Your aid to the wounded made the log. A capable medic in a hall counts higher than another rifle.
+857,lore_deed_healer,cultists,Whoever binds another's wound shields the entire floor from unraveling.
+858,lore_deed_healer,scientists,"They say you stitched people up right under the siren. Inside this concrete, hands with a bandage beat any instrument."
+859,lore_deed_healer,wild,Word is you patch up strays? Useful trade; folks won't jump you for nothing.
+860,lore_deed_killer,,Dark talk travels the floors: there's already blood on you. People give you a wide berth.
+861,lore_deed_killer,citizens,"Folks whisper you put somebody down... I keep my head down, just leave ours alone, for God's sake."
+862,lore_deed_killer,liquidators,There's a body hanging on your dispatch file. Duty guards keep you in their sights; know that.
+863,lore_deed_killer,cultists,Blood dries slow on concrete. The Block remembers every borrowed breath you cut short.
+864,lore_deed_killer,scientists,I heard you already have blood on your hands... Keep your muzzle pointed at the floor while we speak.
+865,lore_deed_killer,wild,"So you don't mind getting your hands dirty. Comes in handy below, just watch your back twice as hard."
+866,lore_deed_robber,,Word says your fingers stick to other people's gear. That gets judged fast around here.
+867,lore_deed_robber,citizens,Folks say you lift out of other people's pockets! I'm not taking my bag off my shoulder around you.
+868,lore_deed_robber,liquidators,We've got a theft flag in this sector. Get caught at inspection and it'll be a short talk.
+869,lore_deed_robber,cultists,Stolen bread tastes bitter in the dark; do not take another's keep under living eyes.
+870,lore_deed_robber,scientists,So you are the one rummaging through other people's lockers? Keep your hands off my test tubes right now!
+871,lore_deed_robber,wild,"Slick fingers, huh? Watch yourself: on this floor they beat rats to death for stealing from their own."
+872,lore_deed_brawler,,Folks know you're quick with a fist. Brawlers don't last long in tight corridors.
+873,lore_deed_brawler,citizens,Hear you're always swinging your fists. We've got enough bruises without you; keep quiet.
+874,lore_deed_brawler,liquidators,Hands itching? Start one more brawl on post and you'll scrub the drains without a mask.
+875,lore_deed_brawler,cultists,A blow brings another blow and useless shouting in the hall... Still your fists.
+876,lore_deed_brawler,scientists,I heard you pick fights with people. Save your strength for the creatures; the corridors are crowded enough.
+877,lore_deed_brawler,wild,"Love a scrap, do you? Pays off below sometimes, so long as you don't walk into a barrel."
+878,lore_deed_clean,,"No blood behind you, no thieving either; rare clean slate these days."
+879,lore_deed_clean,citizens,"You're an honest sort, no filth on you... Not scary living next to someone like you."
+880,lore_deed_clean,liquidators,"Clean service file, zero complaints. Stay that way."
+881,lore_deed_clean,cultists,Your hands are unstained by another's grief; in this Block that is a rare shield.
+882,lore_deed_clean,scientists,Neither violence nor theft appears on your record. Refreshing to deal with a decent person.
+883,lore_deed_clean,wild,"Squeaky clean, aren't you... Either a saint or damn good at burying the evidence."
+884,rank_fork,,
+885,lore_rank_elder,,Tenure like yours in GigaHrush doesn't come cheap; you've seen more than half this Block put together.
+886,lore_rank_elder,citizens,You're a real old-timer! Hate to think how many Samosbors you've lived through.
+887,lore_rank_elder,liquidators,Serious time served. No point reciting regs to you; you already know the drill.
+888,lore_rank_elder,cultists,Many cycles have settled onto your shoulders... The walls already know your stride from afar.
+889,lore_rank_elder,scientists,Surviving that many alerts without breaking is rare. People listen when you speak here.
+890,lore_rank_elder,wild,"Old wolf... With miles like yours, nobody on any tier's taking you bare-handed."
+891,lore_rank_seasoned,,"Not green anymore; knocked around the floors enough to know the price of water, a filter, and a shut door."
+892,lore_rank_seasoned,citizens,"Tell right away you've been around: steady eyes, no scrambling over nothing."
+893,lore_rank_seasoned,liquidators,You've got mileage and passed the shakedown; ready for tougher runs.
+894,lore_rank_seasoned,cultists,You have outlived more than one winter in concrete; walk onward without pride.
+895,lore_rank_seasoned,scientists,Clearly you have walked the tiers and know which way chlorine drafts. You will manage lower down.
+896,lore_rank_seasoned,wild,"Blooded already, no wet-eared kid. You know where to grab and when to bail."
+897,lore_rank_green,,"Fresh off the lift, shows in your eyes. Listen to the pipes, pack a bandage, and never argue with the siren."
+898,lore_rank_green,citizens,New around here? Don't freeze up; stick close to the kitchen and memorize the way to the blast door.
+899,lore_rank_green,liquidators,"Still wet behind the ears. Take simple errands, check your kit, and stay off the deep tiers for now."
+900,lore_rank_green,cultists,"The first step down a long hall rings loudest. Listen more, speak less."
+901,lore_rank_green,scientists,"New to the Block? Learn the workbench, keep water on you, and do not descend without a mask."
+902,lore_rank_green,wild,Green as fresh paint! Watch they don't leave you barefoot around the very first corner.
+903,lore_ai2_kit,,"That orange AI-2 case is a lifesaver: the tubes kill pain, shock, and steady your hand."
+904,lore_ai2_kit,citizens,"Oh, guard that orange medkit! Nobody in our stairwell's seen a full AI-2 since winter."
+905,lore_ai2_kit,liquidators,Regulation AI-2. Keep it in a quick pocket; in a firefight it saves crucial seconds.
+906,lore_ai2_kit,cultists,The orange case drives tremor from the hands and pain from the chest. Do not waste it on a scratch.
+907,lore_ai2_kit,scientists,The AI-2 loadout covers everything for initial stabilization. Excellent reserve for a long sortie.
+908,lore_ai2_kit,wild,A full AI-2?! Don't sell it for peanuts; that box pulls you out of corners others never leave.
+909,lore_ammonia_field,,"An ammonia ampoule knocks the fog out in one breath: snap it, sniff it, and your legs carry you straight to the door."
+910,lore_ammonia_field,citizens,"Nasty stuff, brings tears straight to your eyes! Puts you back on your feet from fumes or fainting in a blink, though."
+911,lore_ammonia_field,liquidators,Save ammonia for concussion or a last dash to the airlock. Snap it under your nose and run.
+912,lore_ammonia_field,cultists,The sharp bite clears heavy murk from the mind and restores steadiness to your stride.
+913,lore_ammonia_field,scientists,"Ammonia vapor sharply stimulates the respiratory center, restoring clarity and pace for a minute."
+914,lore_ammonia_field,wild,A solid kick up the nose when you need to haul ass out from under a collapse faster than a bullet.
+915,lore_fog_detector,,"A fog detector starts clicking before the siren blows. When it chatters fast, hunt for a steel door right away."
+916,lore_fog_detector,citizens,Soon as that little box starts ticking my heart drops into my boots... Still beats getting caught in the stampede.
+917,lore_fog_detector,liquidators,A working GK-3 gas analyzer buys an extra minute to seal a corridor. Watch the battery charge.
+918,lore_fog_detector,cultists,The box senses the wave's breath before people do; do not argue with its clicking.
+919,lore_fog_detector,scientists,The sensor picks up leading aerosol a couple minutes ahead of the siren. Most reliable warning in the Block.
+920,lore_fog_detector,wild,With a squeaker like that you can strip a room clean and bolt yourself in before the crowd even bolts.
+921,lore_radio_band,,A radio picks up guard posts and alerts across every floor. Just don't key the mic in the dark for nothing.
+922,lore_radio_band,citizens,Can you hear what's happening in the next stairwells on it? We're sitting here like we're welded inside a tin can.
+923,lore_radio_band,liquidators,Security monitors the working frequency. Keep chatter off the air and don't step on roll call.
+924,lore_radio_band,cultists,"The radio carries living voices, yet on an empty band the previous shift sometimes answers."
+925,lore_radio_band,scientists,Leave the channel on receive so we can track dispatches from upper and lower tiers.
+926,lore_radio_band,wild,Listen to the band quiet-like: tells you right away where a squad walked off and which storeroom sits empty.
+927,lore_alarm_schedule,,"The schedule lists drill sirens. If one wails off the clock, drop everything and run behind a blast door."
+928,lore_alarm_schedule,citizens,We had a sheet like that pinned over the stove till someone tore it for kindling. There's never a drill siren at night!
+929,lore_alarm_schedule,liquidators,Check the clock against the schedule. An unscheduled horn means a live wave; don't linger on post.
+930,lore_alarm_schedule,cultists,"People write timetables on paper, yet the Block howls whenever its seams grow tight."
+931,lore_alarm_schedule,scientists,Comparing the schedule against terminal logs shows right away whether an alert is a drill or a real Surge.
+932,lore_alarm_schedule,wild,Handy little sheet: tells you right when every sucker drops their stall and bolts for cover.
+933,lore_veretar_probe,,"Sealed Veretar sand fetches good trade in the Vivarium and at the Market, just don't break the seal."
+934,lore_veretar_probe,citizens,"Don't bring that white filth from under the Empty Halls home; turns your stomach. The lab block pays well for a bag of it, though."
+935,lore_veretar_probe,liquidators,Hazardous sample. Keep it strictly inside the sealed pouch and turn it over to the scientists; don't haul it loose.
+936,lore_veretar_probe,cultists,"White sand holds the hum of the lower seams. So long as it stays locked in glass, it will not stir."
+937,lore_veretar_probe,scientists,An intact Veretar sample in a hermetic pouch! The laboratory will pay top rate for this.
+938,lore_veretar_probe,wild,Now that's a score! Don't you dare tear that pouch; the eggheads will empty their cabinet for an unbroken seal.
+939,lore_epoxy_seal,,"EDP epoxy grips cracks in housings and plates rock-solid, so long as everything stays dry."
+940,lore_epoxy_seal,citizens,Tough stuff! Folks patched our kitchen water tank with it; third year running and not a single drip.
+941,lore_epoxy_seal,liquidators,Solid compound for field gear repair and sealing seams.
+942,lore_epoxy_seal,cultists,Two liquids pour together into stone and hold the crack shut. Guard the hardener from frost.
+943,lore_epoxy_seal,scientists,EDP resin is indispensable for insulating cracked casings and repairing instruments.
+944,lore_epoxy_seal,wild,With epoxy at a workbench you can patch your armor and put broken gear back into action.
+945,lore_starter_coil,,A PME-211 starter goes into breaker panels and lift winches. Keeps the lights from dying.
+946,lore_starter_coil,citizens,"Whoa, heavy coil! Take it to the electrician at the breaker box; maybe our landing bulb'll finally stop flickering."
+947,lore_starter_coil,liquidators,Scarce assembly for pumps and elevators. Keep it dry; worth gold to our crew.
+948,lore_starter_coil,cultists,Copper winding holds current inside iron; without it the lifts pause mid-word.
+949,lore_starter_coil,scientists,A working magnetic starter is required to bring substations and network terminals online.
+950,lore_starter_coil,wild,Electricians and the mainframe hall will pay a fat stack for an unbroken PME-211; rare part.
+951,lore_nest_warn,,We're right inside a creature nest! Don't sweep your light into corners and back out quietly toward a clean door.
+952,lore_nest_warn,citizens,"Lord, that's their nest right here! Don't breathe loud; hug the wall and back out!"
+953,lore_nest_warn,liquidators,Walked onto a nest! Don't string out; keep sights on the doorway and pull back!
+954,lore_nest_warn,cultists,This room breathes raw meat... Do not tread on another's rug; leave at once!
+955,lore_nest_warn,scientists,High bioactivity; a clutch is close! Fall back to the airlock without making noise.
+956,lore_nest_warn,wild,"Stepped right in it... Either we drop them now before they wake, or we slip out quiet."
+957,lore_boiler_stoker_ack,,Scorched gauntlets and calloused hands mark a stoker right away. Neither steam nor methane scares you.
+958,lore_boiler_stoker_ack,citizens,A real stoker! Thank you for keeping our heat running on tier seven; we'd have frozen solid without you.
+959,lore_boiler_stoker_ack,liquidators,Boiler hand; one of our own. Nobody worries heading into a hot breach with you along.
+960,lore_boiler_stoker_ack,cultists,Whoever makes peace with boiler and wrench knows the Block's warmth from the inside.
+961,lore_boiler_stoker_ack,scientists,Experience in steam and methane bays is rare. The entire heating loop relies on people like you.
+962,lore_boiler_stoker_ack,wild,"Stoker, huh? Then you know every hidden valve and fuel can on tier seven."
+963,lore_archive_sysop_ack,,"Know a mainframe operator anywhere: hands smell of rosin, eyes read punch cards at a glance."
+964,lore_archive_sysop_ack,citizens,You one of those sharp folks who talk to the machines on eight? Wish you'd fix our lift board while you're by.
+965,lore_archive_sysop_ack,liquidators,Mainframe operator. Keep the terminals up; without them floor-to-floor comms go blind.
+966,lore_archive_sysop_ack,cultists,You understand the chatter of paper tapes that makes other heads ache. Listen to them gently.
+967,lore_archive_sysop_ack,scientists,A colleague from the mainframe hall! Someone with your soldering and logging skill is priceless in the Special Archive.
+968,lore_archive_sysop_ack,wild,Mainframe operator? Then you can crack a terminal and solder any board on your knee.
+969,lore_hs,,We'll wait behind the blast door until the Fog settles past the wall.
+970,lore_hs,citizens,Thank God we made it inside! Stay quiet and wait; just pray the kids upstairs didn't get caught out.
+971,lore_hs,liquidators,"Bulkhead's shut, seal's holding. Soon as the green lamp lights, we step out and clear the hall."
+972,lore_hs,cultists,The door took the noise onto itself. Listen to dust settling beyond the iron and wait.
+973,lore_hs,scientists,The sealed bay cut off the aerosol. Mark the clock; right after the all-clear gives the cleanest samples.
+974,lore_hs,wild,"Made it in under the wire, damn it! Keep a barrel on the door, and soon as it quiets we bolt first."
+975,brief_faction,,"We keep comms open across all twenty tiers, from the Deep Turbines to the Cold Vault. Loners rarely last long here."
+976,brief_faction,citizens,"Give us heat from the Boiler Room, porridge from the Canteen, bandages from the Infirmary, and a quiet road to the Market. Nothing else to ask for."
+977,brief_faction,liquidators,"We hold airlocks from the Flats and Vent Tower down to the Deep Turbines and Cold Vault. Shift after shift, no letup."
+978,brief_faction,cultists,In the Stairwell and the Empty Halls we listen to the walls; in the Vivarium and Cold Vault we guard the silence of old ice.
+979,brief_faction,scientists,"We pull samples from the Vivarium and Cold Vault, tapes from the Special Archive, readings from the Substation. The work never ends."
+980,brief_faction,wild,"Sell at the Market, scrub the grime off in the Washhouse, and pull the biggest scores out of the Cold Vault and Deep Turbines."
+981,react_note_khrushi,,Handwriting from the Flats: tenants finally worked out that a flat door lock won't save them; you have to run to the lift lobby.
+982,react_note_khrushi,citizens,"Wait, my neighbor on six wrote that! He really did stash bandages and water inside that landing crate."
+983,react_note_khrushi,liquidators,Sound memo: ducking into a lift lobby or stairwell blast door cuts casualties way down.
+984,react_note_khrushi,cultists,A tenant on six learned the stone's truth: wood cannot hold back a wave; only lock steel holds.
+985,react_note_khrushi,scientists,The note matches our measurements: living sections only stay sealed inside lift lobbies and stairwells.
+986,react_note_khrushi,wild,Tip on a stash by the Flats landing! First one to that crate gets the bandage and water.
+987,react_note_boiler,,Boiler Room report: someone forced the third gate valve by hand; blowout in the steam hall and switchgear room.
+988,react_note_boiler,citizens,Messing with the Boiler Room valves again! After stunts like that our water runs ice-cold for three days.
+989,react_note_boiler,liquidators,Report from seven smells like sabotage. Don't go near steaming panels without a flashlight and a rope.
+990,react_note_boiler,cultists,Hot steam in the Boiler Room cried out before the siren because a human hand opened the gate.
+991,react_note_boiler,scientists,Forcing the third valve explains why the Boiler Room switchgear flooded. That bay needs drying out at once.
+992,react_note_boiler,wild,Boiler Room switchgear flooded and the fitters bolted. Means tools are lying unguarded by the pipes.
+993,react_note_archive,,"Manifest from the Special Archive! Night shift locked themselves in the vault room, left the tapes and roster by rack 4-B."
+994,react_note_archive,citizens,Creepy paper from the Archive... Word is that night shift never came back out through the vent duct.
+995,react_note_archive,liquidators,An ammo ledger from the Special Archive is solid intel. Should still be a spare-parts kit on rack 4-B.
+996,react_note_archive,cultists,The tier-eight mainframe hall remembers the lost shift. Do not lift their cards off the table without need.
+997,react_note_archive,scientists,The manifest confirms magnetic tapes are still sitting on rack 4-B in the Archive.
+998,react_note_archive,wild,Rack 4-B and the vault room in the Special Archive! That's where you bring bolt cutters while guards look the other way.
+999,react_note_collector,,A tag out of the Collector! They left a whole dive crate and air tanks sitting in a side alcove.
+1000,react_note_collector,citizens,Acid melts your boots straight off in the Collector; scary enough just thinking about dropping down without dive gear.
+1001,react_note_collector,liquidators,"Report from three: sump's overflowing, though spare gear is still stowed in a side alcove."
+1002,react_note_collector,cultists,"Acid below washes away strangers' tracks, while the breath of old divers still rests inside the alcove."
+1003,react_note_collector,scientists,The tag confirms a leak on tier three. That dive crate in the alcove will get you across the channels dry.
+1004,react_note_collector,wild,A full repair-kit crate sitting in a Collector alcove? Sweet score right beside the acid.
+1005,react_note_hydro,,Hydroponics order: they sealed the seed bay and left a charcoal stash right outside the white decon lock.
+1006,react_note_hydro,citizens,"If the greenhouse is quarantined, spores are hanging thick in the air! Don't go in without charcoal and a mask."
+1007,react_note_hydro,liquidators,Greenhouse sector is sealed off. Grab charcoal by the sanitary airlock if you're heading inside.
+1008,react_note_hydro,cultists,"The greenhouse sleeps beneath yellow pollen. Charcoal guards the chest, and the seeds bide their time."
+1009,react_note_hydro,scientists,Tier-nine quarantine held: they actually left a charcoal pack and sample vials at the decon lock.
+1010,react_note_hydro,wild,A sealed box in the greenhouses and a white airlock! Prime spot to score clean meds.
+1011,react_note_infirmary,,"Slip from the Infirmary! The medic headed toward Old Metro, and the AI-2 reserve sits locked behind the staff room."
+1012,react_note_infirmary,citizens,"You can't beg a bandage out of the Infirmary anymore, and now even the doctors went down toward the rails..."
+1013,react_note_infirmary,liquidators,"Infirmary staff pulled back toward Old Metro, though the emergency AI-2 reserve stayed locked in the cabinet."
+1014,react_note_infirmary,cultists,"White coats walked down from twelve toward the underground tracks, leaving locked cabinets behind."
+1015,react_note_infirmary,scientists,"According to case history four-eighteen, the AI-2 reserve in the Infirmary sits untouched. Force the cabinet."
+1016,react_note_infirmary,wild,A locked cabinet in the Infirmary packed with whole AI-2 kits?! At the Market they'll hand over ammo with zero haggling.
+1017,react_note_substation,,Substation log: an arc blew out the six-kilovolt busbar; stay out without gloves. The feeder cable runs down to the Reactor.
+1018,react_note_substation,citizens,"So that's why our lights keep blinking, an arc at the Substation! Hate to think what's going on down in the Reactor..."
+1019,react_note_substation,liquidators,Substation fault: passage toward the Reactor requires insulated gloves only.
+1020,react_note_substation,cultists,"Substation lightning strikes bare palms, while the thick cable runs straight down to the Reactor."
+1021,react_note_substation,scientists,Arc faults at the Substation prove line overload toward the Reactor. Do not go near without insulation.
+1022,react_note_substation,wild,Blown cabinets at the Substation are loaded with copper and fuses. Just don't forget rubber gloves.
+1023,react_note_depot,,Stub from the Depot! A railcar at the dead end before the Deep Conduit holds a crate of tools and ammo.
+1024,react_note_depot,citizens,"If a Depot railcar made it all the way to the Conduit, the tracks are still good, though going alone gives me the creeps."
+1025,react_note_depot,liquidators,"Depot waybill: the dead-end railcar holds spare parts, nine-millimeter rounds, and grease for stiff blast doors."
+1026,react_note_depot,cultists,An iron railcar in the Depot halted at the Conduit's threshold. Both wrench and rounds lie locked inside.
+1027,react_note_depot,scientists,"Per the waybill, tools and airlock grease were loaded into the dead-end car just ahead of the Conduit."
+1028,react_note_depot,wild,A Depot freight car packed with ammo and a wrench! Grab that crate before the dealers clean it out.
+1029,react_note_padic,,"Stairwell notice: cultist chalk marks the landing, and a spare filter sits behind the burnt breaker box before the Deep Turbines."
+1030,react_note_padic,citizens,"Can't even walk through the Stairwell for all their chalk crosses, though at least someone tucked a spare bundle behind the fuse box."
+1031,react_note_padic,liquidators,Stairwell marker: chalk layout by the landing and a spare filter behind the burnt breaker panel ahead of Deep Turbines.
+1032,react_note_padic,cultists,Chalk in the Stairwell guides only those who keep their flame lit before stepping onto the bridges of Deep Turbines.
+1033,react_note_padic,scientists,Note from the Stairwell: a spare filter is stashed behind the charred breaker box. You will need it before entering Deep Turbines.
+1034,react_note_padic,wild,A filter and matches behind the Stairwell fuse box look like scraps till you step into Deep Turbines without them.
+1035,react_note_blame,,"Punch tape from Deep Turbines: the relay hums without power, and past the Market down in the Abattoir, all comms are dead."
+1036,react_note_blame,citizens,"Below the Market in the Abattoir, even the old shifts have gone quiet... Don't go down there unarmed."
+1037,react_note_blame,liquidators,Dispatch from Deep Turbines: relay interference and lost posts in the Abattoir. Go in full combat kit.
+1038,react_note_blame,cultists,"The tape from Deep Turbines sings without current, and past the Market, deep in the Abattoir, silence has already settled."
+1039,react_note_blame,scientists,"Relay oscillations in Deep Turbines require measurement, while all contact with the Abattoir has been severed."
+1040,react_note_blame,wild,"Rare boards sit inside the Deep Turbines relays, and anyone who pushes past the Market into the Abattoir walks out rich."
+1041,ask_status,,"Listen to the floor, watch the lamps, and know where the nearest blast door sits."
+1042,ask_status,citizens,"Looks quiet enough, but the lights could die or a pipe could burst any minute. What did you spot?"
+1043,ask_status,liquidators,"Post is manned, perimeter's clear for now. What's troubling you, air quality or a passage?"
+1044,ask_status,cultists,"The concrete feels heavy today, and the air sits damp. What struck you as wrong?"
+1045,ask_status,scientists,"Eyes sting from the soot, needle keeps jumping... Go ahead, tell me what you saw out there."
+1046,ask_status,wild,"Want to see morning, watch under your boots and watch the lamp over the door. What's the word?"
+1047,status_calm,,"Check the floor number on the lift display before stepping in, and tap fresh plaster with a crowbar."
+1048,status_calm,citizens,Colored pipes along the wall lead straight to the lifts. Just don't step into a cab with a blank display!
+1049,status_calm,liquidators,Water from a burst pipe knocks down chlorine mist and smoke fast. And heavy plate carries two flights down.
+1050,status_calm,cultists,"The false lift comes uncalled, smelling of thunder. Behind fresh mortar, people often wall up their keepsakes."
+1051,status_calm,scientists,"Thin plaster breaks easily under a crowbar, often hiding wall niches. Keep every blueprint you find; they trade higher than ammo."
+1052,status_calm,wild,"Haul too much scrap iron and they'll hear you half a block off. Dump the junk, grab papers; those pay real money."
+1053,ask_gear_tips,,Good tools and sound armor save you better than talk. What do you need checked?
+1054,ask_gear_tips,citizens,Looks like you're packed right for a run. What piece of gear do you want to ask about?
+1055,ask_gear_tips,liquidators,Questions on kit or tools? Show me what you're carrying.
+1056,ask_gear_tips,cultists,What you hold in your hands speaks louder than words. Which tool do you ask about?
+1057,ask_gear_tips,scientists,Without reliable equipment you will not last till the first siren. Show me what you have.
+1058,ask_gear_tips,wild,Not a cheap rig you're wearing. Show me what's in your hands and we'll talk.
+1059,lore_bunker_lantern,,A battery FOS flood-lantern cuts through smoke and dark shafts far better than a pocket torch. Guard the lens.
+1060,lore_bunker_lantern,citizens,Now that's a proper beam! With an FOS lamp like that you could stroll a flooded cellar bright as noon.
+1061,lore_bunker_lantern,liquidators,Regulation FOS lantern. Amber beam slices smoke cleanly without blinding the squad. Check charge beforehand.
+1062,lore_bunker_lantern,cultists,The heavy amber eye of the FOS wakes shadows in the corners. Kill the beam when you hear footsteps.
+1063,lore_bunker_lantern,scientists,The rechargeable FOS holds up reliably in damp air and particulates. Fine light for the lower stairwells.
+1064,lore_bunker_lantern,wild,Thick beam on that... Down in the Depot or Collector they'll trade a box of shells for a working FOS without blinking.
+1065,lore_soldering_iron,,An EPSN-40 soldering iron repairs boards and relays in the Special Archive and Substation.
+1066,lore_soldering_iron,citizens,Carry a soldering iron and any stairwell will feed you till you're full: everyone's wall radios are dead.
+1067,lore_soldering_iron,liquidators,Signaler's tool. Needed for resoldering relays and terminals across the sectors.
+1068,lore_soldering_iron,cultists,The hot tip stitches dead copper back together. Work quietly and don't waste the rosin.
+1069,lore_soldering_iron,scientists,The EPSN-40 is essential for restoring computer logic boards and heavy starters. Protect the tip.
+1070,lore_soldering_iron,wild,Bring that iron to the Special Archive or Substation and you'll pull expensive boards for trade.
+1071,lore_cultist_robe,,"The Quiet robe barely rustles when you walk and keeps in the warmth, though it stops lead poorly."
+1072,lore_cultist_robe,citizens,Why'd you put on one of their shrouds?! Folks in the hall bolt the door soon as they spot that hood.
+1073,lore_cultist_robe,liquidators,"Wall-Touched garb. Sentries won't take their eyes off that coat, so keep your hands where we can see them."
+1074,lore_cultist_robe,cultists,One of ours. Soft step and clean cut; the door knows you before you knock.
+1075,lore_cultist_robe,scientists,"The treated fabric dampens psy-static slightly, yet offers almost no protection from shrapnel or acid."
+1076,lore_cultist_robe,wild,"Dressed like a psalm-reader! Keeps you quiet in the dark, sure, but your own friends might shoot you by mistake."
+1077,lore_heavy_armor,,"Heavy assault rig takes bullets well, yet clanks and drags you back on every step."
+1078,lore_heavy_armor,citizens,Look at that iron shell on you! How do you even climb a flight of stairs in all that weight?
+1079,lore_heavy_armor,liquidators,"Assault plate. Stops rounds reliably, just mind the weight when the siren wails or you'll miss the airlock."
+1080,lore_heavy_armor,cultists,"Heavy iron strikes loud against the slabs. Down below, they'll hear you long before you meet."
+1081,lore_heavy_armor,scientists,"It stops bullets, yes, though without a respirator chlorine and acid will still reach your skin."
+1082,lore_heavy_armor,wild,Walking tank! Wait till the alarm howls and you're hauling that bucket toward a blast door.
+1083,ask_floors_living,,"Residential courts and the Market: crowds, barter, and caches behind old plaster."
+1084,ask_floors_living,citizens,"On the living tiers you can at least catch your breath, offload spares, and draw clean water."
+1085,ask_floors_living,liquidators,"The Stairwell, the Flats, and the Market. We keep order there, chase off strays, and check passes."
+1086,ask_floors_living,cultists,Behind residential walls the air is thick with voices and small secrets. Which place do you ask of?
+1087,ask_floors_living,scientists,"At least people are still alive in the Stairwell, Flats, and Market, filthy and smoky as they are. Where are you headed?"
+1088,ask_floors_living,wild,"Money and stashes move through the Stairwell, the Flats, and the Market. Which floor are we talking?"
+1089,ask_floors_industrial,,"The industrial belt of Depot, Collector, and Boiler Room: scalding steam, diesel slicks, and acid trenches."
+1090,ask_floors_industrial,citizens,Don't go near the rails or boilers without a solid crowbar and a mask.
+1091,ask_floors_industrial,liquidators,"Industrial belt covers Depot, Flooded Collector, and Boiler Room. Which one are you heading into?"
+1092,ask_floors_industrial,cultists,"Steam, acid, and black oil hum down there. Which vein do you want to know?"
+1093,ask_floors_industrial,scientists,"Steam carries electrolyte through the Depot, Collector, and Boiler Room; wear rubber boots. What do you need to know?"
+1094,ask_floors_industrial,wild,"Best tools and chemicals sit in the industrial belt, if you don't boil alive first. Which spot?"
+1095,ask_floors_upper,,"Upper belt: Archive, Greenhouse, Infirmary, Substation, Vivarium, Washhouse, and Canteen. What do you need?"
+1096,ask_floors_upper,citizens,"Brighter up top, with real medicine to be found, just don't step into Hydroponics or the Infirmary bare-faced."
+1097,ask_floors_upper,liquidators,Upper wards from the Special Archive to the Canteen. Plenty of bleach and loose creatures both. Which tier?
+1098,ask_floors_upper,cultists,"Cabinets hum upstairs, arcs sing, and spores sleep in the warmth. Where are you drawn?"
+1099,ask_floors_upper,scientists,"That is where science and supply live: Archive, Hydroponics, medics, Vent Tower, Washhouse, Canteen. Which sector?"
+1100,ask_floors_upper,wild,"Expensive boards, medkits, and starters sit upstairs. Which floor are you hitting?"
+1101,ask_floors_deep,,"The far tiers: Deep Turbines, Conduit, Old Metro, Reactor, Abattoir, and Cold Vault. Emptiness, chlorine, radiation, dead ice."
+1102,ask_floors_deep,citizens,Folks speak of those tiers in whispers... Half the ones who went down never made it back to the lift.
+1103,ask_floors_deep,liquidators,"Restricted depths and Cold Vault. Without an IP-4, armor, and a heater you drop in a minute. Where are you headed?"
+1104,ask_floors_deep,cultists,"The slabs grow thin down there, and the Seam breathes straight onto your neck. Which edge do you ask about?"
+1105,ask_floors_deep,scientists,"Down there and in the Cold Vault, instruments lose their minds faster than people. Which pit do you want briefed?"
+1106,ask_floors_deep,wild,That's where real hauls and Seam Gifts sit! Go in empty-handed and you're meat inside a minute.
+1107,lore_infirmary,,Alcohol is spilled around the Infirmary glass booths. One spark and the whole ward goes up.
+1108,lore_infirmary,citizens,Infected folks are locked behind that glass! Don't you dare crack a pane or strike a match.
+1109,lore_infirmary,liquidators,"Infirmary's under quarantine: medicine safe behind the duty room, and decon gas hanging in the hall."
+1110,lore_infirmary,cultists,White wards smell of spirit and stale fear. Behind fresh plaster by the wall sits someone's cache.
+1111,lore_infirmary,scientists,"AI-2 kits, morphine, and psy-sedatives remain in the Infirmary. Work strictly in a respirator."
+1112,lore_infirmary,wild,Toss a spark onto the spilled spirit and the whole ward clears in one second. Bring a crowbar for the duty-room cabinet.
+1113,lore_substation,,"Oil burns in the long Substation hall, and a stash hides behind rusted tin near the acid drum."
+1114,lore_substation,citizens,Arcs snap right off the upper catwalks! Better stay out unless you've got a proper lantern.
+1115,lore_substation,liquidators,Watch the rusted sheet metal by the Substation cable shaft; acid eats through it without noise.
+1116,lore_substation,cultists,The tall hall of the Substation hums like a hollow bell. The Copper Anchor sleeps inside the high-voltage cabinet.
+1117,lore_substation,scientists,PME-211 starters and a six-kilovolt panel sit there. Cross the busbars cleanly and the line holds load again.
+1118,lore_substation,wild,There's an acid drum right beside the rusted bulkhead in the Substation. Splash the hinges and the cabinet's yours.
+1119,lore_metro,,"In Old Metro, a grate glows behind plaster across from the cars, and the repair-bay door is rusted next to an acid drum."
+1120,lore_metro,citizens,"Down underground sits a real marble hall and ticket booth, only strangers squat inside those dark tunnels."
+1121,lore_metro,liquidators,"Old Metro is a sealed line. Duty locker holds passes, FOS lanterns, and cartridges."
+1122,lore_metro,cultists,"Under Metro vaults the trains stay silent, yet red light beckons from behind a thin wall."
+1123,lore_metro,scientists,"In Old Metro, access to the lathe bay is eaten open by acid from the drum beside the tracks."
+1124,lore_metro,wild,"In Old Metro, smash the plaster across from the cars with a crowbar, and douse the rusted repair door in acid."
+1125,lore_reactor,,"Four acid vats hang over the Reactor bridges, and a niche hides behind a crate along the control gallery."
+1126,lore_reactor,citizens,The background click alone splits your skull before any siren! Don't go down there without pills.
+1127,lore_reactor,liquidators,Lethal levels in the Reactor; bring an IP-4 and armor. Rare blueprints and Seam Gifts sit inside the console safe.
+1128,lore_reactor,cultists,At the Reactor's heart the Seam stands wide open. Behind an abandoned crate on the ring gallery waits a niche.
+1129,lore_reactor,scientists,"The terminal, lab bench, and lathe still run down there, though the mental strain is extreme."
+1130,lore_reactor,wild,Shoot down an overhead acid vat above the Reactor bridge and every beast underneath cooks on the spot.
+1131,lore_slaughterhouse,,"In the Abattoir, acid mixing with blood raises a chlorine fog. Burst a water pipe and it drops the cloud right away."
+1132,lore_slaughterhouse,citizens,"Glass acid vats hang right over the blood troughs... For God's sake, don't shoot upward!"
+1133,lore_slaughterhouse,liquidators,"Without an IP-4, chlorine on the kill floor drops you in seconds. Water from a burst pipe kills both gas and smoke."
+1134,lore_slaughterhouse,cultists,"In the nave of the Abattoir, an acid drum sits opposite a plastered wall. Behind it sleeps the Heart Clamp of the Seam."
+1135,lore_slaughterhouse,scientists,"Blood and acid in the troughs generate dense chlorine gas, while water binds it out of the air again."
+1136,lore_slaughterhouse,wild,"Shoot an acid vat above a pack on the kill floor, and the yellow fog sweeps out anyone without a mask."
+1137,kitchen_talk,,"The stove is barely warm, though it's enough to boil water and heat up gruel."
+1138,kitchen_talk,citizens,"The kitchen always smells of cabbage and scorched oil, yet at least your own people stand beside you."
+1139,kitchen_talk,liquidators,"Keep order by the stove: no gas cylinders near open flame, and no home-distilling."
+1140,kitchen_talk,cultists,"While water boils, everyone sits equal at the table. Just never leave a burner unwatched."
+1141,kitchen_talk,scientists,Do not drink tap water unboiled; heavy salts run thick through it. At least boiled water here is clean.
+1142,kitchen_talk,wild,"While folks chatter around the pots, someone sometimes leaves a forgotten tin of meat in the far cupboard."
+1143,partner_faction_fork,,
+1144,lore_who_citizens,,"Just ordinary residents: we stick by our stairwell, patch pipes as we can, and stretch food until the next siren."
+1145,lore_who_liquidators,,"GUSL Liquidator detail: we clear breaches after a Surge, hold the airlocks, and keep order along the landings."
+1146,lore_who_cultists,,We are the Quiet at the threshold. We listen to concrete and seams so we may outlast what walks behind the wall.
+1147,lore_who_scientists,,"I am with the OVS Institute: we gather samples, spin computer tapes, and look for any pattern inside Samosbor."
+1148,lore_who_wild,,I walk on my own. Whoever picks the lock first and reaches the blast door alive keeps the haul.
+1149,ask_metro,,"Old Metro is dry stone at the very bottom. What do you want to hear about: the station, the cars, or the cave-ins?"
+1150,ask_metro,citizens,"Old Metro... My grandfather worked the switches down there. Ask about the hall, or the ones locked inside."
+1151,ask_metro,liquidators,"Breakdown for Old Metro is simple: main hall, armored railcars on the tracks, cave-ins. Take your pick."
+1152,ask_metro,cultists,Marble beneath the earth remembers a noisy crowd. What draws you down to the rails?
+1153,ask_metro,scientists,"The station is dry and has a working bench, though side tunnels are unstable. What would you like to know?"
+1154,ask_metro,wild,"Old Metro has fed me more than once. Pick one: the hall, the bunker cars, or the cave-ins."
+1155,lore_metro_marble,,"A station of real marble. Columns still stand, though water sits knee-deep across parts of the floor."
+1156,lore_metro_marble,citizens,"They told us it looked just like the old city: tall marble, ticket booth, station clock... My granddad kept post there."
+1157,lore_metro_marble,liquidators,"The Metro hall holds order: ticket booth, marble pillars, and the duty locker with spare passes."
+1158,lore_metro_marble,cultists,Marble remembers ten thousand vanished footsteps. Now those who stand by the pillars listen to the Seam.
+1159,lore_metro_marble,scientists,The stone cladding held up remarkably well. A solid staging point with a workbench and cash desk for deep runs.
+1160,lore_metro_marble,wild,"Don't mess around by the pillars: rules are tight there, and folks with sawn-offs sit round the tunnel corners."
+1161,lore_metro_vagons,,"Plate-welded bunker cars sit on the rails. Narrow doors, so folks hole up inside and ride it out."
+1162,lore_metro_vagons,citizens,"Someone welded thick iron over the old train cars. Folks live inside like beetles under bark, never stepping out."
+1163,lore_metro_vagons,liquidators,The cars on the rails belong to another stronghold. We don't knock without cause; let them stay behind their steel.
+1164,lore_metro_vagons,cultists,Train cars turned into iron arks for those who fear silence. Their walls protect them for a season.
+1165,lore_metro_vagons,scientists,"Old rolling stock converted into pillboxes with firing slits, though air circulation inside barely pulls."
+1166,lore_metro_vagons,wild,"Rich pickings in those cars, and mean owners. Nobody climbs in there without a lamp and backup at their heels."
+1167,lore_metro_zavaly,,Tunnels collapsed in a couple spots. Clear them with a crowbar and acid; a rusted joint parts in a minute.
+1168,lore_metro_zavaly,citizens,Cave-in after cave-in down those tunnels. Men went walking along the rails on a run and never all came back.
+1169,lore_metro_zavaly,liquidators,"Work Metro cave-ins from the top with a crowbar, and burn rusted joints with acid. Watch your footing."
+1170,lore_metro_zavaly,cultists,"The collapse took those who hurried. Now and then the Seam returns them, though never quite the same."
+1171,lore_metro_zavaly,scientists,"Tunnel collapses have mostly settled, yet rotted rebar hangs by a single thread."
+1172,lore_metro_zavaly,wild,"Crack a cave-in with acid and a crowbar, and behind it sits a whole untouched repair bay."
+1173,ask_reactor,,"The Reactor isn't dead, only buried. What are you asking about: the control deck, the moat, or radiation?"
+1174,ask_reactor,citizens,"Scares me just saying the Reactor's name out loud... Ask away though, if you're set on going."
+1175,ask_reactor,liquidators,"Reactor's short and blunt: main control gallery, acid moat, background dose. Pick one."
+1176,ask_reactor,cultists,The Reactor is the wound through which the Seam first entered the Block. What do you ask?
+1177,ask_reactor,scientists,"Down on that tier the dosimeter pegs right outside the lift door. Control deck, moat, or dose?"
+1178,ask_reactor,wild,"The Reactor works one way: either you walk out hauling a sack of cash, or you stay forever. Ask."
+1179,lore_reactor_bshu,,Above the hall runs the control gallery where everything was run. The safe up there still holds under a heavy lock.
+1180,lore_reactor_bshu,citizens,Behind that glass the toggles and green bulbs still sit... Granddad said it was the heart of the whole station.
+1181,lore_reactor_bshu,liquidators,Control gallery is the key point. Safe holds blueprints; dosimeter hangs by the window. Better worked in pairs.
+1182,lore_reactor_bshu,cultists,Behind the console panels slumbers the force that carved the Seam. Whoever wakes it should tread softly.
+1183,lore_reactor_bshu,scientists,Shift logs and classified blueprints survived in the control gallery safe. Papers like that are worth the risk.
+1184,lore_reactor_bshu,wild,The console safe holds blueprints that fetch a full year's haul back at the Market.
+1185,lore_reactor_moat,,"A ring moat of acid circles the reactor hall. Catwalks hold in places, so watch every step."
+1186,lore_reactor_moat,citizens,A whole ditch of boiling acid circling the hall! You can hear it hissing behind the door; nobody could live by that.
+1187,lore_reactor_moat,liquidators,Cross the acid moat strictly along the narrow catwalks. One slip and armor won't save you.
+1188,lore_reactor_moat,cultists,The ring of acid lies like a chained hound at the Seam's threshold. It admits no idlers.
+1189,lore_reactor_moat,scientists,Acid in that moat never goes flat over the years. Its fumes chew through mask filters twice as fast.
+1190,lore_reactor_moat,wild,The Reactor moat is a gift in a fight: shove a creature off the catwalk and you're done. Just don't slip yourself.
+1191,lore_reactor_dose,,"The dosimeter crackles on approach. Going in without an IP-4 and heavy plate isn't bravery, it's stupidity."
+1192,lore_reactor_dose,citizens,"They say counters chatter down there nonstop, like dry rattles! Our folks never poke a nose inside."
+1193,lore_reactor_dose,liquidators,"Readings peg the scale. Dosimeter on chest, IP-4 on face, plate on shoulders. No order sends you down without them."
+1194,lore_reactor_dose,cultists,The rapid ticking of the meter is the voice of the deep itself. It warns those who listen.
+1195,lore_reactor_dose,scientists,"Closer to the console, dose climbs by the minute. Move in fast; time there is not measured in hours."
+1196,lore_reactor_dose,wild,"When the counter screams at full throat, you know fat prize sits close by. Without protection, though, instant coffin."
+1197,ask_upper_floors,,"The upper tiers live by their own rules: trade, guards, and meat. Which floor do you want?"
+1198,ask_upper_floors,citizens,"Folks like us barely get passage to the upper rows, though word travels down. What are you asking about?"
+1199,ask_upper_floors,liquidators,"Light on intel up top, though I know the basics. Pick a tier."
+1200,ask_upper_floors,cultists,"Loud and crowded upstairs, yet the Seam wears paper-thin there. What do you wish to know?"
+1201,ask_upper_floors,scientists,"Alcohol, copper, and blood in the troughs up there... What exactly interests you?"
+1202,ask_upper_floors,wild,"I've turned over every corner upstairs. Pick: Infirmary, Substation, Market, or Abattoir."
+1203,ask_infirmary,,"White walls and quarantine in the Infirmary. Asking about the booths, the autoclave, or the med store?"
+1204,ask_infirmary,citizens,"They put folks in there when things look real bad. Ask quietly, mind you, it's quarantine."
+1205,ask_infirmary,liquidators,"Infirmary layout is clear: isolation booths, autoclave room, supply store. What do you need?"
+1206,ask_infirmary,cultists,White wards remember spirit and quiet dread. What do you ask of?
+1207,ask_infirmary,scientists,"White tile, spirit, and the locked second booth in the Infirmary. What can I tell you?"
+1208,ask_infirmary,wild,"Enough medicine up in the Infirmary to shovel by the spadeful, if you know which lock gives easy. Ask."
+1209,lore_infirmary_quarantine,,"Quarantine booths behind glass. Booth Two is bolted from the inside, and whatever holds it shut isn't a cold."
+1210,lore_infirmary_quarantine,citizens,Infected sit inside those booths. Number two's been bolted since spring; even doctors won't say what's waiting there.
+1211,lore_infirmary_quarantine,liquidators,Isolation booths stay locked. Booth Two is barred from inside; only entry-log staff go near it.
+1212,lore_infirmary_quarantine,cultists,Inside the second booth sits one who heard the whole Seam at once. Glass keeps their silence whole.
+1213,lore_infirmary_quarantine,scientists,"Booth Two is locked from within. Samples taken there are remarkably pure, yet enter strictly masked."
+1214,lore_infirmary_quarantine,wild,They even cut peep-slots out of Booth Two. The nurse keeps the log under her pillow; lift it quietly.
+1215,lore_infirmary_autoclave,,The autoclave room is the one spot on the tier with spirit and boiling water on schedule. Smell carries down the hall.
+1216,lore_infirmary_autoclave,citizens,"Alcohol fumes hit you three doors down from the autoclave! Good thing too, at least bandages and blades get boiled."
+1217,lore_infirmary_autoclave,liquidators,Autoclave room always holds spirit and live steam. Tools come out shining like new.
+1218,lore_infirmary_autoclave,cultists,They wash skin and steel alike in spirit there... Cleanliness is its own ward.
+1219,lore_infirmary_autoclave,scientists,"Strict cycle in there: spirit, steam, pressure. Break the schedule and everything spoils."
+1220,lore_infirmary_autoclave,wild,They guard the autoclave tighter than a till: try walking off with a jug of spirit and they'll drop you at the door.
+1221,lore_infirmary_storage,,The med-store sits behind a seized old door. Acid eats the hinges apart in a minute.
+1222,lore_infirmary_storage,citizens,Storage door rusted shut so tight no crowbar budges it. One fellow poured acid on the hinges and hauled out a whole bag!
+1223,lore_infirmary_storage,liquidators,Med-store hinges are welded shut by rust. Pour acid straight into the seam and step clear of the leaf.
+1224,lore_infirmary_storage,cultists,Salvation lies behind that rust-red door. Acid yields to anyone willing to singe a sleeve.
+1225,lore_infirmary_storage,scientists,The storage door's hinges are rotted through. Medkits and morphine sit inside; check cap seals before use.
+1226,lore_infirmary_storage,wild,A pharma cabinet sits stuffed behind that old Infirmary door. Pour acid and keep a crowbar handy; noise draws everyone.
+1227,ask_substation,,"Oil and copper hum in the Substation. Asking about the oil baths, the underfloor crawl, or the rusted joint?"
+1228,ask_substation,citizens,Our kind aren't allowed near the Substation; current kills you flat. Only listen from outside. What about it?
+1229,ask_substation,liquidators,"Substation rundown: oil-cooled transformers, cable crawlspace, rusted seam. Take your pick."
+1230,ask_substation,cultists,That upper hall rings like a bronze bell. What calls you in there?
+1231,ask_substation,scientists,"Six-kilovolt busbars sing so loud your fillings ache. Oil, cables, or the rusted seam?"
+1232,ask_substation,wild,"Copper and oil in the Substation, treasure and grave in the same hall. Ask."
+1233,lore_substation_oil,,Transformers sit in oil baths. One spark near a fuel drum and the whole hall goes up in flames.
+1234,lore_substation_oil,citizens,That oil simmers like broth in a kettle! One flick of a lighter and the whole place blows sky-high.
+1235,lore_substation_oil,liquidators,Oil baths flash over instantly. No open flame inside the hall; even our lanterns stay sealed.
+1236,lore_substation_oil,cultists,Black oil in the vats remembers every arc that ever drowned in it.
+1237,lore_substation_oil,scientists,"Transformer oil suppresses arcs, yet ignites like a torch on breakdown. Drain it carefully."
+1238,lore_substation_oil,wild,Substation oil sells fast: douses flames or feeds a stove. Just scoop it out quietly.
+1239,lore_substation_cables,,"Beneath the Substation floor, a cable pit runs deep into the block. Low ceiling, rotted insulation, and methane forgives no spark."
+1240,lore_substation_cables,citizens,There's a wire-choked crawl running a whole block under that hall! Techs climbed down and not all climbed back.
+1241,lore_substation_cables,liquidators,Methane pools in the cable crawlspace while insulation rots. Entry without a gas meter is prohibited.
+1242,lore_substation_cables,cultists,"Under the slabs the cables braid like veins, and the Seam sounds clearest from below."
+1243,lore_substation_cables,scientists,Methane accumulates in the subfloor pit. Going down without a gas analyzer is pure suicide.
+1244,lore_substation_cables,wild,"We chop cable down there and strip the copper. Just don't strike a match, or you burn before you scream."
+1245,lore_substation_rust_tin,,"Thick rusted tin covers the panel over tin solder. Acid strips the crust, parts the seam, and opens the niche."
+1246,lore_substation_rust_tin,citizens,There's a tin patch hanging right by the Substation acid drum. Splashed some on it and the thing fell off like a lid.
+1247,lore_substation_rust_tin,liquidators,"Burn rusted seams with acid. Tin solder underneath holds a moment longer, then gives way too."
+1248,lore_substation_rust_tin,cultists,"Orange crust holds by stubbornness alone, until acid washes it away. Behind the tin sleeps the Copper Anchor."
+1249,lore_substation_rust_tin,scientists,"Oxide scale on top, tin solder beneath. Acid strips the outer layer within a minute and exposes the alcove."
+1250,lore_substation_rust_tin,wild,"Want that Substation locker? Splash acid on the orange sheet metal till it flakes, then pry the solder with a crowbar."
+1251,ask_bazaar,,"The Market climbs five tiers up and down. Schematics and tags fetch more than rifles, and a safe hides behind fresh plaster by the walls."
+1252,ask_bazaar,citizens,"The Market's got a lathe and a till, sure, just don't take a crowbar to someone's crate or folks drop you where you stand."
+1253,ask_bazaar,liquidators,"Market guards hit thieves on sight, no warning shout. Tiers, stalls, machinist, smuggling, what do you need?"
+1254,ask_bazaar,cultists,The noisy well of the Market. Behind fresh plaster by the notice board hides a safe. What do you ask?
+1255,ask_bazaar,scientists,"At the Market, twenty-gram blueprints and rare samples yield the best return. What are you looking for?"
+1256,ask_bazaar,wild,The Market is my home turf! Check the fresh plaster by the notice board; there's a strongbox behind it. Ask away.
+1257,lore_bazaar_shanghai,,"Five tiers of stalls stacked atop one another. Chalk your corners as you go, or you will circle like a blind man."
+1258,lore_bazaar_shanghai,citizens,"Five decks of counters, every single one identical! Without chalk on the wall you end up back at the same empty till."
+1259,lore_bazaar_shanghai,liquidators,"Five tiers of shanty stalls inside the Market. Patrols walk the outer ring; inside, nobody makes sense of the maze."
+1260,lore_bazaar_shanghai,cultists,The well folds its tiers like cupped hands. Anyone in a rush wanders there till silence falls.
+1261,lore_bazaar_shanghai,scientists,Each deck repeats the exact same layout; without wall marks you lose your bearings fast. Carry chalk.
+1262,lore_bazaar_shanghai,wild,"Five floors of crush and each has its own rules. Food down bottom, and up top they sell what they stripped off the dead."
+1263,lore_bazaar_lavki,,"The gun stall and chem stall run away from prying eyes. Under-the-counter shells, acid strictly for work."
+1264,lore_bazaar_lavki,citizens,"Gun dealer won't sell ammo to just anyone, and the chemists are plain mean. Keep your tone civil."
+1265,lore_bazaar_lavki,liquidators,"Stalls under inspection: arms and ammo by permit, acid counted by the bottle. Guard keeps close watch."
+1266,lore_bazaar_lavki,cultists,"At the chemists' counter, acid sells like wax candles. Mind that the bottle doesn't burn through your pocket."
+1267,lore_bazaar_lavki,scientists,The gunsmith stocks ammunition while the chemists hold acid and reagents. Prices jump after every siren.
+1268,lore_bazaar_lavki,wild,Counter shark doubles the price soon as he smells a greenhorn. Haggle steady and keep your barrel pointed down.
+1269,lore_bazaar_lathe,,"The Market machinist turns and fixes anything from a key to a trigger. Delivers on time, refuses junk."
+1270,lore_bazaar_lathe,citizens,That lathe operator's got golden hands! Fixed our lock and stove plate in half an hour while the queue drank tea.
+1271,lore_bazaar_lathe,liquidators,Machinist works to a fixed tariff. Tools from his lathe outlast factory-new.
+1272,lore_bazaar_lathe,cultists,"The craftsman shaves every stray burr off the iron; after his lathe, a blade sings clean."
+1273,lore_bazaar_lathe,scientists,The machine shop turns replacement parts to pattern. Bring the broken piece whole; he will not work without fragments.
+1274,lore_bazaar_lathe,wild,"Lathe man fixes anything short of a rotten conscience. Fair price on honest iron, and he smells stolen goods a mile off."
+1275,lore_bazaar_smuggle,,Contraband from the upper bays drains down to the Market. Whatever watchmen pocket in the Abattoir or Infirmary turns up on trays.
+1276,lore_bazaar_smuggle,citizens,"Everything that goes missing upstairs lands on a lower counter. Just don't ask loud, or they tuck it back away fast."
+1277,lore_bazaar_smuggle,liquidators,We confiscate hot goods out of the Infirmary and Abattoir. Knowing who moves it and how is part of the job.
+1278,lore_bazaar_smuggle,cultists,Things from the upper tiers pass through strangers' palms. Part of their price always lingers on the threshold.
+1279,lore_bazaar_smuggle,scientists,Shortage meds from the Infirmary and spirit from the Abattoir vanish off Market trays instantly. Demand never dips.
+1280,lore_bazaar_smuggle,wild,"Morphine and shells trickle down from upstairs, and that moves fast here. Whoever brings it gets a clean cut."
+1281,ask_slaughterhouse,,"Blood stands in the Abattoir troughs. Asking about the troughs, the acid, or the water?"
+1282,ask_slaughterhouse,citizens,"We barely even say that place's name above a whisper... Ask, just keep your voice low."
+1283,ask_slaughterhouse,liquidators,"Abattoir breaks down simple: floor drains, chemicals, water drums. Which one?"
+1284,ask_slaughterhouse,cultists,The Abattoir is where flesh stays more honest than speech. Which corner do you ask of?
+1285,ask_slaughterhouse,scientists,"Blood mixed with acid makes that air unbreathable in a single lungful. Troughs, reaction, or water?"
+1286,ask_slaughterhouse,wild,I tumbled straight into an Abattoir trough once and climbed out with a full bag. Ask.
+1287,lore_slaughter_drains,,Blood troughs cut across the entire hall. Wade straight through them and you leave a trail anyone can read.
+1288,lore_slaughter_drains,citizens,"Blood sits ankle-deep in those gutters! Takes a month to scrub off your boots, and you still dream about it."
+1289,lore_slaughter_drains,liquidators,Step through the trough and you announce yourself to every beast on the tier. Stick to the upper walkways.
+1290,lore_slaughter_drains,cultists,Blood in the channels never cools. Whoever wades through it invites company behind them.
+1291,lore_slaughter_drains,scientists,Constant warmth and damp sit inside those troughs. Every spore and mold takes hold there immediately.
+1292,lore_slaughter_drains,wild,That gutter's a game trail: walk in it and you drag a tail behind you. Stay on the grating if you want to live.
+1293,lore_slaughter_blood_acid,,Blood mixed with acid throws off stinging chlorine gas. Splash a trough and it chokes out the whole hall.
+1294,lore_slaughter_blood_acid,citizens,Spill acid into that gutter and the gas eats your eyes through two closed doors! Don't even think about it!
+1295,lore_slaughter_blood_acid,liquidators,Acid in blood raises a chlorine cloud across the hall. Enter strictly in an IP-4.
+1296,lore_slaughter_blood_acid,cultists,Blood and acid together birth the yellow breath of the Seam. Never draw it in once.
+1297,lore_slaughter_blood_acid,scientists,The reaction yields dense toxic gas. Only clean water from the drums knocks it back out of the air.
+1298,lore_slaughter_blood_acid,wild,"Crack acid into a blood trough and chlorine drops everyone without a mask in seconds. Handy, and lethal."
+1299,lore_slaughter_water,,Water drums in the hall save lives: splash them into the gas and the cloud drops. Smashing them is fool's work.
+1300,lore_slaughter_water,citizens,Don't waste water down there! In the Abattoir it's worth more than bullets; that's how you beat down the gas.
+1301,lore_slaughter_water,liquidators,Water drums are regulation countermeasure for chlorine fog. Do not fire near the drums!
+1302,lore_slaughter_water,cultists,Water stills the yellow breath of the hall; an unbroken drum shields the whole tier.
+1303,lore_slaughter_water,scientists,Water binds chlorine into safe runoff. Protect those drums; they are your sole shield in that hall.
+1304,lore_slaughter_water,wild,Water drums save your skin and drop fools. Shoot one by accident and you choke right alongside them.
+1305,lore_pseudolift,,"You spot a false lift right away: arrived uncalled, smells like lightning, red glow in the slit, display smashed. Step back and wait."
+1306,lore_pseudolift,citizens,"Lift showed up when nobody pushed the button? Smells like ozone with a red crack? Back against the wall, it'll leave on its own!"
+1307,lore_pseudolift,liquidators,"Mimic cab protocol: no call logged, ozone odor, red light at the seam, shattered display. Do not enter; wait for departure."
+1308,lore_pseudolift,cultists,"Not every cab climbs upward. To the one that comes unbidden smelling of storm, yield not a single step."
+1309,lore_pseudolift,scientists,"That is a cab mimic: ozone, red luminescence in the gap, broken indicator. Keep clear until it cycles away."
+1310,lore_pseudolift,wild,"Lift shows up uncalled reeking of ozone with a red slit? Spit on the floor, take the stairs, and let it clear out."
+1311,lore_samosbor_kinds,,"Waves vary: slime and dead quiet one time, pipe-knocks or creeping walls the next. One law holds: keep bolted until the green light."
+1312,lore_samosbor_kinds,citizens,Once the walls shifted inward; next time silent slime crept across the floor. Both times we waited behind the airlock bolt.
+1313,lore_samosbor_kinds,liquidators,"Signs differ, orders don't: hermetic bay, wedge the bolt, stay silent till green indicator. Then sweep the corners."
+1314,lore_samosbor_kinds,cultists,"The Surge comes howling or wrapped in sweet stillness. Hold the bolt for the sign, not until fear lets go."
+1315,lore_samosbor_kinds,scientists,"Manifestations shift: aerosol, slime, structural drift. One protocol works: remain inside a sealed bay until all-clear."
+1316,lore_samosbor_kinds,wild,"Slime or sliding walls, makes no difference to me. Throw the bolt, aim at the door, walk out alive."
+1317,lore_stone_threats,,"Fear three things made of stone: the Concrete-Breaker smashes walls, the Statue wakes up close, and the Floor-Eater gnaws slabs to a drop."
+1318,lore_stone_threats,citizens,"Run straight off from a Concrete-Breaker! And wherever a Floor-Eater passed, one step puts you through a hole in the ceiling below."
+1319,lore_stone_threats,liquidators,"Concrete-Breaker charges head-on, Statue plays dead till arm's reach, Floor-Eater chews slabs. Pack fire and acid."
+1320,lore_stone_threats,cultists,"The Breaker batters walls, the Statue mimics memory, the Eater devours footing. Never linger in one spot."
+1321,lore_stone_threats,scientists,"Three lithic forms: Breaker breaches partitions, Statue ambushes at point-blank range, Floor-Eater undermines decking. Watch your step."
+1322,lore_stone_threats,wild,"Mistook a Statue for an old monument once and barely made it out. Spot Floor-Eaters by floor pits, Breakers by the thunder."
+1323,hermetic_panic,,"The wave rolls outside while we sit behind steel. Stay silent, breathe slow, keep off the bolt."
+1324,hermetic_panic,citizens,"Oh, my hands won't stop shaking... Sit on the floor, shut your eyes, don't knock! Once the horn stops, we'll go."
+1325,hermetic_panic,liquidators,"Stay put and step back from the door. No matter who screams outside, it isn't ours."
+1326,hermetic_panic,cultists,It paces along the leaf waiting for someone to speak. Keep silent and let it pass by.
+1327,hermetic_panic,scientists,"Seal holds, exterior sensors are pegged. Limit movement and conserve oxygen."
+1328,hermetic_panic,wild,"Shut your mouths and sit still. Anyone touches that handle, I twist their neck myself."
+1329,hermetic_debate,,Unbolt before the green display and you let in everything we hid from. Silence outside is a lie.
+1330,hermetic_debate,citizens,"Have you lost your mind?! Last month somebody stepped out early into the quiet, and they're still missing."
+1331,hermetic_debate,liquidators,"Belay that. Nobody touches the bolt until the green lamp, or it kills everyone in here."
+1332,hermetic_debate,cultists,Silence behind the door calls softer than any voice. Open now and you invite it indoors.
+1333,hermetic_debate,scientists,Post-peak aerosol lingers in the corridor another three minutes. Only the indicator gives all-clear; sit tight!
+1334,hermetic_debate,wild,"Want to die, climb out a ceiling hatch on your own. Nobody touches this bolt while the lamp stays red."
+1335,lore_cryo_vault,,"The Cold Vault is three frozen tiers and four massive tanks. Drainage below, catwalks above, and old folders locked inside the safes."
+1336,lore_cryo_vault,citizens,Breath freezes mid-air down in the Cold Vault! Neighbor's boy went in after haul and only his lantern came back.
+1337,lore_cryo_vault,liquidators,"Cold Vault's an old cold-storage plant. Four tanks, catwalks over the pit, and locked safes. Keep moving or you freeze fast."
+1338,lore_cryo_vault,cultists,"In the Cold Vault, the Seam sleeps beneath blue frost. Ice preserves old bodies whole; do not wake them with gunfire."
+1339,lore_cryo_vault,scientists,Deep sub-zero across four reservoirs. Intact folders and rare samples still rest in the upper sealed bays.
+1340,lore_cryo_vault,wild,"Your teeth chatter straight out of your jaw in the Cold Vault, yet the far safe holds the richest haul in the Block. Pack a key and spirit."
+1341,lore_upper_new,,"Above the Abattoir stand the Vivarium, Vent Tower, Washhouse, and Canteen. They moved the mess hall up top long ago."
+1342,lore_upper_new,citizens,"We hit the Canteen for grain and boil linens at the Washhouse, while folks won't even go near the Vivarium or Vent Tower!"
+1343,lore_upper_new,liquidators,"Vivarium's glass booths, Vent Tower's main draft, Washhouse decon, and the Canteen. Every one has its own blast doors."
+1344,lore_upper_new,cultists,"Wind sings in the Vent Tower, lye scours the Washhouse, the Canteen feeds the hungry, and behind Vivarium glass something never sleeps."
+1345,lore_upper_new,scientists,"Vivarium holds containment chambers, Vent Tower pulls block air, Washhouse handles decon, and the mess hall sits just above."
+1346,lore_upper_new,wild,"Grab dry rations in the Canteen, chemicals in the Washhouse, and good guns or gear inside the Vent Tower and Vivarium."
+1347,lore_seam_gifts,,"Wearing a Seam Gift, the Clamp, Lens, or Copper Anchor! Plenty of power in it, yet it drains your health without asking."
+1348,lore_seam_gifts,citizens,"Lord, tuck that Seam iron under your jacket! Makes my teeth ache just looking at it."
+1349,lore_seam_gifts,liquidators,"Seam-borne piece, strictly off-regulation! On paper that's a firing squad, though out in the fog, truth be told, it pulls weight."
+1350,lore_seam_gifts,cultists,"You took a Seam Gift onto your body... It lends strength, yet steals sleep and peace behind your door. Remember the cost."
+1351,lore_seam_gifts,scientists,A living Seam artifact?! My dosimeter just went haywire! How do you even endure the kickback?
+1352,lore_seam_gifts,wild,"Nerve of iron, strapping a thing like that right to yourself! Folks at the Market would trade half a warehouse for it, if you live."
+1353,lore_axes,,A solid axe in hand splits boards and drops beasts alike. Just watch the wall in narrow halls.
+1354,lore_axes,citizens,"Whoa, easy swinging that axe around! Still, carrying iron like that takes the edge off heading down to the lift at night."
+1355,lore_axes,liquidators,"A GUSL rescue axe never jams: asks no ammo, pries jammed doors, and cracks chitin."
+1356,lore_axes,cultists,A heavy blade takes wood and bone alike. Yet every blow on steel rings down the whole flight.
+1357,lore_axes,scientists,Reliable lever for prying jammed partitions wherever a knife blade snaps cleanly off.
+1358,lore_axes,wild,Heavy argument! Walk into the Market with an axe like that on your belt and folks suddenly talk polite.
+1359,ask_clinic_lab,,"The Vivarium is a sealed wing of chambers and reagents. Asking about the chambers, the acid seam, or the contract?"
+1360,ask_clinic_lab,citizens,"We steer clear of the Vivarium; beasts behind that glass, even if the cabinets are packed with meds. What do you want to know?"
+1361,ask_clinic_lab,liquidators,"Vivarium rundown: containment chambers, rusted seam, supply contract. Take your pick."
+1362,ask_clinic_lab,cultists,Behind cloudy Vivarium glass the Seam draws breath. What do you seek to know?
+1363,ask_clinic_lab,scientists,"The sealed wing is our primary bio-block. Asking about the chambers, the seam bypass, or the Cold Loop?"
+1364,ask_clinic_lab,wild,"Morphine and psy-pills up to your knees in the Vivarium, just don't crack the glass. Ask away."
+1365,lore_clinic_chambers,,"Chambers behind glass, with bio-cabinets, a med-post, and decon locks along the second ring. Don't enter unmasked."
+1366,lore_clinic_chambers,citizens,"Word is the upper ring holds whole cabinets of medkits, while down below the spores choke you dead."
+1367,lore_clinic_chambers,liquidators,We patrol the second ring. Bio-sump sits underneath; nobody steps down there without an IP-4.
+1368,lore_clinic_chambers,cultists,Vivarium glass holds another's breath. Walk the upper circle and never tap the panes.
+1369,lore_clinic_chambers,scientists,"The chambers stay sealed, though door gaskets have dried brittle. Pack inhalers and sterile swabs."
+1370,lore_clinic_chambers,wild,"Sweep the upper ring clean: medkits, inhalers, and ampoules. Never climb down below without a respirator."
+1371,lore_clinic_acid_s2,,Near the bio-waste drain sits a rusted hatch. Pour acid on the seam and pull reagents out without a key.
+1372,lore_clinic_acid_s2,citizens,A sharp hand doesn't bother with Vivarium locks; just pours acid across the rusted hatch by the drain.
+1373,lore_clinic_acid_s2,liquidators,"Correct: the rusted bulkhead by the drain yields to acid, with spare ampoules stacked right behind it."
+1374,lore_clinic_acid_s2,cultists,Acid gnaws old rust beside the chambers. Behind the hatch rests a sample smelling of emptiness.
+1375,lore_clinic_acid_s2,scientists,Sound calculation: the service box seam is rusted through. Acid opens direct access to the reagents.
+1376,lore_clinic_acid_s2,wild,Good head on you! Splash acid onto the orange hatch by the drain and grab the psy-shield ampoules.
+1377,lore_clinic_contract,,Cold Loop: Vivarium reagents spoil without a frozen slime core from the Cold Vault. Deliver one and payment runs high.
+1378,lore_clinic_contract,citizens,Medics in the Infirmary and Vivarium are hunting an ice core from the Cold Vault. Promising a whole shelf in trade.
+1379,lore_clinic_contract,liquidators,"Active requisition: Vivarium needs a Cold Vault core, and the Reactor wants a psy-stabilizer. Pay is solid."
+1380,lore_clinic_contract,cultists,Ice from the Cold Vault cools the flesh of the Vivarium. Locked shelves open before whoever brings the cold core.
+1381,lore_clinic_contract,scientists,Without an ice core from the Cold Vault our chambers lose chill! Bring one and we will settle generously.
+1382,lore_clinic_contract,wild,Haul a frozen core down from the top and a stabilizer out of the Vivarium. Those two pay half a pack's worth for them.
+1383,ask_vent_tower,,"The Vent Tower holds the Block's main draft: dampers and long ladders. Shafts, the quick bypass, or relays?"
+1384,ask_vent_tower,citizens,"Wind knocks you flat on the Vent Tower, yet folks haul parts there for the Boiler Room. What do you want to hear?"
+1385,ask_vent_tower,liquidators,"Tower keeps positive pressure on upper tiers. Dampers, bypass route, or relay cabinets, which one?"
+1386,ask_vent_tower,cultists,Wind inside the Vent Tower scatters voices from every tier. What draws your interest?
+1387,ask_vent_tower,scientists,"Airflow is everything in that tower: dampers, draft pressure, relay panels. Which node do you need?"
+1388,ask_vent_tower,wild,"Vent Tower's heaven for runners and copper-strippers. Asking about the shaft, the crawlway, or the cabinets?"
+1389,lore_vent_shafts,,Tiers of plenum chambers with check-dampers and condensate. Keep to the grating and listen for the draft shift.
+1390,lore_vent_shafts,citizens,"Soon as those tower blades stall, soot and decon stink drift down every stairwell. Watch your step around the pits."
+1391,lore_vent_shafts,liquidators,"Watch the check-dampers: when airflow reverses, wind drives gas straight toward the lift."
+1392,lore_vent_shafts,cultists,Tower shutters beat in time with the Block's breath. Pause on the inhale and slip between blows.
+1393,lore_vent_shafts,scientists,"Mid-tier galleries hold cabinets stocked with batteries, bolt cutters, and gas analyzers."
+1394,lore_vent_shafts,wild,Nobody hears you over the roar of those fans. Crack the breaker rooms and strip the metal in peace.
+1395,lore_vent_speed_route,,"With your speed, you can slip past the damper before it slams shut and cross the upper gallery straight to the Market unguarded."
+1396,lore_vent_speed_route,citizens,Quick on your feet! Runners cut right through the tower's upper grate straight into the Market with zero eyes on them.
+1397,lore_vent_speed_route,liquidators,Clean pace: you'll clear the shutter before draft reversal and reach the blast door untouched.
+1398,lore_vent_speed_route,cultists,A light step outpaces the iron leaf. Never glance back at the whistle behind you and you pass clean.
+1399,lore_vent_speed_route,scientists,At your pace you clear the valve cycle in a single beat and cut straight over to the switchboard bay.
+1400,lore_vent_speed_route,wild,"Fast, aren't you! Sprint the top catwalk while the damper's wide; not a soul between there and the Market!"
+1401,lore_vent_relay_secret,,Shaft draft: switchboards in the Vent Tower and Substation hold PME-211 starters and relay schematics. Haul them to the Boiler Room.
+1402,lore_vent_relay_secret,citizens,"Without a starter from the Vent Tower, blast doors freeze up in the Boiler Room. Mechanics pay clinking coin for those."
+1403,lore_vent_relay_secret,liquidators,Starters and relay schematics from Vent Tower and Deep Turbines are needed at the boilers and Archive. Spares sit behind thin plaster by the panel.
+1404,lore_vent_relay_secret,cultists,Draft schematics rest inside the iron cabinet. Knock away thin plaster beside the riser to uncover the key.
+1405,lore_vent_relay_secret,scientists,Relay schematics and a PME-211 starter restore pressure in the Boiler Room. Turn them in per requisition promptly.
+1406,lore_vent_relay_secret,wild,"Crack the plaster patch beside the tower panel! Batteries, springs, and a starter sit inside; Boiler Room snaps them right up."
+1407,ask_laundry,,"Decon chambers, live steam, and dry rags in the Washhouse. Asking about the wash vats, lye, or the mezzanine?"
+1408,ask_laundry,citizens,"Steam stings your eyes up in the Washhouse, though rags, soap, and decon wash are always on hand. What do you need?"
+1409,ask_laundry,liquidators,"Washhouse handles post-shift decontamination. Decon bays, lye stores, or upper mezzanine?"
+1410,ask_laundry,cultists,"Hot steam washes filth off skin, while salt guards the threshold. What do you ask of?"
+1411,ask_laundry,scientists,"The Washhouse holds our main stock of lye, lime, and disinfectant. What specifically interests you?"
+1412,ask_laundry,wild,Over the clatter of those wash drums you can stash goods and run a still in peace. Ask.
+1413,lore_laundry_decon,,"Ring wash halls and a ramped drainage cross. Cabinets hold cloth, soap, patches, and decon wash."
+1414,lore_laundry_decon,citizens,After a filthy patrol we head up there for clean cloth and soap. Makes proper mask filters back at the bench.
+1415,lore_laundry_decon,liquidators,Keep your boots dry on those ramps. Lime and cloth rolls are the best stock for patching chem-suits.
+1416,lore_laundry_decon,cultists,"In white steam strangers go unseen, though dripping pipes tell where you stand. Take the cloth and leave."
+1417,lore_laundry_decon,scientists,Lime and clean cloth from the Washhouse let you assemble filters and chem-gear right on the spot.
+1418,lore_laundry_decon,wild,"Haul lime, cloth rolls, and industrial spirit out of the Washhouse. Stitch your own armor and skip paying markup."
+1419,lore_laundry_acid_chem,,Lye and decon wash from the Washhouse kill brown slime. They save crews after breaches in the Collector and Abattoir.
+1420,lore_laundry_acid_chem,citizens,After a spill in the Collector everyone sprints up for lye and decon solution. Haul it three packs at a time!
+1421,lore_laundry_acid_chem,liquidators,Smart move: three packs of lye or two jugs of solution close out a requisition after the Collector or Abattoir.
+1422,lore_laundry_acid_chem,cultists,Lye stills the rot of the lower drains. Carry it to the post and debt turns into a sturdy coat.
+1423,lore_laundry_acid_chem,scientists,Lye and disinfectant neutralize bio-sludge from the Collector on contact. Bring them in batches.
+1424,lore_laundry_acid_chem,wild,"Two jugs of decon solution after an Abattoir sweep pay like a rifle, and weigh next to nothing."
+1425,lore_laundry_stash_s1,,With your quickness you can dart across the Washhouse mezzanine between steam vents: loose plaster behind the boiler hides a chem-suit cache.
+1426,lore_laundry_stash_s1,citizens,"An ordinary resident gets scalded flat on that mezzanine, while you could slip to the bricked niche in two seconds!"
+1427,lore_laundry_stash_s1,liquidators,You've got the pace to clear the steam vent along the mezzanine. Break the plaster behind the boiler for a spare chem-suit.
+1428,lore_laundry_stash_s1,cultists,Steam exhales once every five heartbeats. Step into the stillness between and claim the cache behind gypsum.
+1429,lore_laundry_stash_s1,scientists,"The gap between steam discharges is brief, yet at your pace you can easily open that thin partition."
+1430,lore_laundry_stash_s1,wild,Bolt across the mezzanine the second that valve hisses! An untouched decon crew stash sits right behind the soft wall.
+1431,ask_cantina,,"Serving line upstairs, cold lockers, and cellar stores in the Canteen. The hall, Market trade, or the cold lockers?"
+1432,ask_cantina,citizens,"Always a crush at the serving counter, yet cases of condensed milk and tinned meat still sit down in the cellar. What about it?"
+1433,ask_cantina,liquidators,"Mess block feeds the whole upper belt. Serving hall, Market barter, or cellar cold rooms?"
+1434,ask_cantina,cultists,The smell of porridge and home-brew draws hungry folk and beasts alike. What do you ask?
+1435,ask_cantina,scientists,"In the Canteen, tracking shelf life and dark-ration stocks for deep runs is vital. What do you need?"
+1436,ask_cantina,wild,Canteen's a gold vein of grub and mash! Anyone who knows that cellar walks out of the Market with a full bandolier.
+1437,lore_cantina_hall,,"Serving line in the center, while the real haul sits in cold lockers and the cellar: black Liquidator rations, condensed milk, mash, and knives."
+1438,lore_cantina_hall,citizens,Condensed milk and a black ration from the Canteen hold off hunger and jitters longer than white bread. Tuck them deep.
+1439,lore_cantina_hall,liquidators,Grab black field rations and industrial spirit from the back room. Never climb into the Cold Vault without heavy calories.
+1440,lore_cantina_hall,cultists,"Down in the cool cellar under the kitchen, tins still rest untouched by mold or spore dust."
+1441,lore_cantina_hall,scientists,Dense rations with chicory do wonders to keep your head steady in the deep tiers. Stock extra.
+1442,lore_cantina_hall,wild,"Don't elbow crowds at the stew pots; dive straight into the cellar for mash, condensed milk, and black rations!"
+1443,lore_cantina_barter_deal,,"With your tongue, haul three black rations and spirit to the Market: you'll squeeze out boxes of seven-six-two and assault buckshot!"
+1444,lore_cantina_barter_deal,citizens,You sure know how to talk folks round! At the Market they'll swap bullets for three black rations and still toss in change.
+1445,lore_cantina_barter_deal,liquidators,Solid trade: Market sentries and shock squads snap up black rations for ammo every time.
+1446,lore_cantina_barter_deal,cultists,"A filling word at the Market weighs heavier than lead. Bring rations and spirit, and return with cartridges."
+1447,lore_cantina_barter_deal,scientists,Clean circuit: Canteen provisions trade readily at the Market for Deep Turbines and Abattoir ammunition.
+1448,lore_cantina_barter_deal,wild,Sharp hustle! Haul rations and mash to the Market; dealers pour out seven-six-two and buckshot without arguing.
+1449,lore_cantina_cold_stash,,"With hands like yours you can pry the frozen door on the far cold locker: a crate of spirit, knives, and untouched shift rations inside."
+1450,lore_cantina_cold_stash,citizens,Three of us pulled on that frozen door and it wouldn't budge an inch! You've got real iron in those arms.
+1451,lore_cantina_cold_stash,liquidators,Break the ice seal off the locker door and take the emergency reserve of technical spirit and field rations.
+1452,lore_cantina_cold_stash,cultists,Frostbound iron yields to a steady shoulder; clean bread without rot rests behind it.
+1453,lore_cantina_cold_stash,scientists,"The rubber gasket froze solid to the frame, though with your strength and a crowbar it will pop right open."
+1454,lore_cantina_cold_stash,wild,Built like an ox! Rip the far cold locker open; there's enough spirit and meat in there for three runs!
+1455,ask_cryo_vault,,"Cold Vault sits up top: three tiers of frost, four tanks, and locked safes. Tanks, filters, safes, or catwalks?"
+1456,ask_cryo_vault,citizens,"Cold up in the Vault slices right to living bone, yet folks still climb there for the biggest hauls. What do you want to hear?"
+1457,ask_cryo_vault,liquidators,"Briefing on the Cold Vault: cryo tanks, filter boxes, sealed safes, or catwalks. Choose."
+1458,ask_cryo_vault,cultists,Blue frost in the Cold Vault keeps the old Seam at rest. What do you seek to know?
+1459,ask_cryo_vault,scientists,"Cold Vault holds our main stock of clean samples, filters, and rare folders. Which section?"
+1460,ask_cryo_vault,wild,"Cold Vault's the biggest jackpot in the Block! Ask about the tanks, mask boxes, safes, or catwalks."
+1461,lore_cryo_tanks,,"Three tiers of atrium and four cryo tanks. Drainage sits below, while every entry shows cleanly from the diagonal catwalks."
+1462,lore_cryo_tanks,citizens,Four huge tanks drone so loud your teeth rattle! Mind you don't slip off the top grates into the pit.
+1463,lore_cryo_tanks,liquidators,The atrium has clear fields of fire from the diagonal catwalks. Hold the upper deck and watch the doors.
+1464,lore_cryo_tanks,cultists,A frosty echo wanders between the four tanks. Fire carelessly and you wake the entire hall.
+1465,lore_cryo_tanks,scientists,Four tanks maintain deep cold. Intact frozen specimens still turn up in the lower drainage trench now and then.
+1466,lore_cryo_tanks,wild,Every beast below stands plain as day from the diagonal catwalks. Toss a loud tin into the drain and crack the safes in peace!
+1467,lore_cryo_filters,,Dry IP-4 canisters and frozen slime cores rest inside the Cold Vault freeze. With your grit you'll reach the far tanks.
+1468,lore_cryo_filters,citizens,"Tough sort, aren't you! Pull a dry filter and a slime core out of there; the Vivarium pays triple for them."
+1469,lore_cryo_filters,liquidators,You'll take the frost. Grab dry IP-4 filters; without them the Reactor and Conduit mean certain death.
+1470,lore_cryo_filters,cultists,Cold cannot break an enduring frame. A dry filter and a sip of spirit carry you through the rime.
+1471,lore_cryo_filters,scientists,Sub-zero storage kept those filters and slime cores factory-fresh. Nothing finer for the Vivarium or Reactor.
+1472,lore_cryo_filters,wild,Hard to kill! Haul dry filters and an ice core down from the Vault; Vivarium and Market are waiting with cash.
+1473,lore_cryo_t3_secret,,Top safes in the Cold Vault and the Reactor console hold master blueprints and Seam Gifts. With your head you'll get top value for them.
+1474,lore_cryo_t3_secret,citizens,"Folks only whisper about it: for a classified folder out of the Cold Vault, the Market pays half an armory!"
+1475,lore_cryo_t3_secret,liquidators,First-grade clearance: upper safes and the control deck hold master schematics and Seam artifacts. Payout is massive.
+1476,lore_cryo_t3_secret,cultists,Behind thick steel sleep the Seam's blueprints and its Gifts. Only the sharp or silver-tongued turn them to strength.
+1477,lore_cryo_t3_secret,scientists,A classified folder from the Cold Vault or Reactor console is the crown of all finds. We pay top tier!
+1478,lore_cryo_t3_secret,wild,Top shelf! Haul a classified folder out of the Cold Vault or Reactor deck and the Market will even cough up a gauss rifle!
+1479,lore_cryo_rush,,At your sprint you cross the diagonal catwalks before creatures climb out of the pit. Enough time to crack a safe before the horn!
+1480,lore_cryo_rush,citizens,Wind in your heels! At that pace you outrun both the beasts and a slamming heavy door.
+1481,lore_cryo_rush,liquidators,Sharp tempo: you clear the upper catwalks before ambushes trigger and make it back to the blast door clean.
+1482,lore_cryo_rush,cultists,Rime cannot remember the name of one who runs faster than frost across the high bridges.
+1483,lore_cryo_rush,scientists,You outpace local fauna reaction times. Dart to the upper safe and straight back to the lift.
+1484,lore_cryo_rush,wild,"Pure lightning! Run light across the diagonal, scoop the safe, and slam the lift call button!"
+1485,lore_bazaar_cha4,,"With a tongue like that, Market stalls buy without haggling: they pay triple for black rations, Vivarium reagents, and starters."
+1486,lore_bazaar_cha4,citizens,"Easy talking with you! Tip from me: Market traders are hunting black rations and Washhouse lye, paying top coin."
+1487,lore_bazaar_cha4,liquidators,You know how to deal. Closed tills are posting orders for Cold Vault filters and Vent Tower starters.
+1488,lore_bazaar_cha4,cultists,Your voice unlocks latched chests. Bring Canteen spirit and Vivarium samples here; you will reach terms.
+1489,lore_bazaar_cha4,scientists,"You handle trade well. Quietly now, Market buyers are taking gas samples from Deep Turbines and Vivarium, plus relay schematics."
+1490,lore_bazaar_cha4,wild,"One of ours! Listen up: Market stalls are paying crazy rates for rations, Vault filters, and decon wash right now!"
+1491,lore_bazaar_cha6,,"With your clout at the Market, a single word waves off inspection and moves classified folders with zero cut."
+1492,lore_bazaar_cha6,citizens,Even the Market Boss knows you by name now! Any sentry waves you straight through without peeking in your bag.
+1493,lore_bazaar_cha6,liquidators,"With standing like yours, guards snap upright. Your priority orders clear here ahead of every line."
+1494,lore_bazaar_cha6,cultists,Barrels dip before your word even along the upper rows. Take what is yours by right.
+1495,lore_bazaar_cha6,scientists,With your name at the Market you can buy out restricted reserves and turn in top folders at peak tariff.
+1496,lore_bazaar_cha6,wild,King of the crush! Say one word and patrols stare at their boots while you offload Reactor and Cold Vault hauls!
+1497,lore_deep_will6,,"With iron nerve like yours, Seam Gifts won't crack your skull, not even deep inside Deep Turbines or the Reactor."
+1498,lore_deep_will6,citizens,"Look at those eyes, steady as stone... No whisper out of a pipe is getting inside a head like that."
+1499,lore_deep_will6,liquidators,With nerves like yours you can march straight to the Reactor console hauling a Seam Gift and keep your head intact.
+1500,lore_deep_will6,cultists,"You hear the Seam whole without flinching. Clamp, Lens, and Anchor alike obey you without a tremor."
+1501,lore_deep_will6,scientists,"Of everyone I saw near Deep Turbines, only a handful bear the strain so levelly. That calm is priceless in the Cold Vault."
+1502,lore_deep_will6,wild,Skull like granite! Hang Veretar's Lens or the Seam Clamp on your belt and not even the bottom tiers shake you!
+1503,lore_deep_end6,,"Lungs like forge bellows: you'll pull through Deep Conduit gas, Reactor acid, and Cold Vault frost without dropping."
+1504,lore_deep_end6,citizens,"Must be cast iron inside! Anybody else boils dead in the Boiler Room, while you keep walking without a wheeze."
+1505,lore_deep_end6,liquidators,"Conditioned like old guard: heavy plate, chem-suit, and a long march into the Reactor are all within your reach."
+1506,lore_deep_end6,cultists,Your breath stays even and deep. Neither boiler heat nor Cold Vault frost can break your stride.
+1507,lore_deep_end6,scientists,"Deep reserves: through corrosive air in the Collector, Abattoir, and Reactor you move with minimal loss."
+1508,lore_deep_end6,wild,How do you even breathe down there?! Walk straight into the Cold Vault and Reactor in heavy plate and haul the whole safe back!
+1509,lore_deep_vit6,,Constitution like a concrete piling: you'll shrug off Vivarium blight and field stitching without faltering.
+1510,lore_deep_vit6,citizens,Neither Vivarium spores nor Collector damp touch you! Medics would trade their souls for blood like yours.
+1511,lore_deep_vit6,liquidators,Rare grit: after a heavy wound in the Abattoir or Vivarium you get back on your feet twice as fast as the rest.
+1512,lore_deep_vit6,cultists,Your flesh holds firmer than rebar. Even a ruptured seam in the Vivarium cannot drain your warmth.
+1513,lore_deep_vit6,scientists,"With tolerance like that, you sustain workloads in the Vivarium and Greenhouse where others collapse inside a minute."
+1514,lore_deep_vit6,wild,"Hide like a rhino! Splash acid on you or shower you in spores, you just dust off and keep emptying safes!"
+1515,route_clinic_cryo,,"Cold Loop: pull an ice slime core and dry filters in the Cold Vault, then trade at the Vivarium for reagents and psy-shields."
+1516,route_clinic_cryo,citizens,"Folks haul ice and filters down from the Cold Vault to the Vivarium, and bring medkits back out. Both bays stall without it."
+1517,route_clinic_cryo,liquidators,"That lane keeps the block shielded: filters from Cold Vault, psy-stabilizers out of Vivarium, then delivery to the Reactor."
+1518,route_clinic_cryo,cultists,Cold Vault frost lulls the flesh of the Vivarium. Whoever walks between them holds the key to the upper seams.
+1519,route_clinic_cryo,scientists,"Direct research line: slime cores chill the Vivarium, while its ampoules protect crews at the Reactor control console."
+1520,route_clinic_cryo,wild,"Golden loop! Grab ampoules in the Vivarium, sprint the Cold Vault for an ice core and safe folder, and your pockets bulge."
+1521,route_vent_boiler,,Shaft draft: PME-211 starters and relay schematics from Vent Tower and Substation keep Boiler Room blast doors running.
+1522,route_vent_boiler,citizens,"Without starters from the Vent Tower and Substation, stokers lose steam pressure fast. They wait on parts every shift."
+1523,route_vent_boiler,liquidators,Draft loop is simple: haul relays and parts from the tower and Deep Turbines down to the Boiler Room and Special Archive.
+1524,route_vent_boiler,cultists,Wind above feeds the fire below. Let a relay fail and both tiers choke in soot.
+1525,route_vent_boiler,scientists,Active loop: Vent Tower and Substation starters plus relay schematics are vital for Boiler Room pressure.
+1526,route_vent_boiler,wild,"Strip panels in the tower and Substation, haul the parts to the Boiler Room and Archive. They buy without haggling!"
+1527,route_laundry_collector,,"Shift decon: lye, lime, and decon wash from the Washhouse kill slime in the Collector and acid in the Abattoir."
+1528,route_laundry_collector,citizens,"Climb out of the filthy Collector and head straight to the Washhouse for lye, dry rags, and clean water."
+1529,route_laundry_collector,liquidators,Sanitation loop: Washhouse chemicals and suit patches cover every loss in the Collector and Abattoir.
+1530,route_laundry_collector,cultists,Washhouse steam scrubs black filth from the lower drains. Never descend without lye and cloth.
+1531,route_laundry_collector,scientists,"Lye, lime, and disinfectant from the Washhouse are the primary counter to acidic slime below and in the Abattoir."
+1532,route_laundry_collector,wild,"Stuff a bag with lye and wash at the Washhouse, and after a Collector breach you sell it all for double!"
+1533,route_cantina_bazaar,,"Ration run: black field rations, condensed milk, and spirit from the Canteen trade at the Market for Abattoir and Deep Turbines ammo."
+1534,route_cantina_bazaar,citizens,"Anyone hauling tinned meat, condensed milk, and rations from the Canteen to the Market stays flush with cash and shells."
+1535,route_cantina_bazaar,liquidators,"Supply line: Canteen food feeds Market guards, and ammo flows back out for assaults on the Abattoir and Deep Turbines."
+1536,route_cantina_bazaar,cultists,"Bread of the Canteen feeds the noisy Market, and the Market forges lead for those bound for Deep Turbines."
+1537,route_cantina_bazaar,scientists,Straightforward trade: calories and spirit from the Canteen convert directly into ammo and schematics at the Market.
+1538,route_cantina_bazaar,wild,"Sure-fire circuit: clean out the Canteen cellar, swap at the Market for seven-six-two, then go hit the Abattoir!"
