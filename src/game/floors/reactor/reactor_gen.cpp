@@ -306,8 +306,8 @@ void rea_stamp_shell_and_floors(MacroGrid& g, SubField<CellType>& sm,
             const bool moat = rea_in_acid_moat(dx, dy);
             if (moat) {
                 put_cell(g, sm, x, y, 0, asphalt);
-                for (int wz = 0; wz <= 1; ++wz)
-                    put_bits(g, sm, x, y, 1, wz, kReaAllBits, rubber);
+                put_cell(g, sm, x, y, 1, asphalt);
+                put_bits(g, sm, x, y, 1, 7, kReaAllBits, rubber);
                 continue;
             }
             put_cell(g, sm, x, y, 0, conc);
@@ -315,16 +315,28 @@ void rea_stamp_shell_and_floors(MacroGrid& g, SubField<CellType>& sm,
             const bool nearMoat =
                 rea_in_acid_moat(dx + 1, dy) || rea_in_acid_moat(dx - 1, dy) ||
                 rea_in_acid_moat(dx, dy + 1) || rea_in_acid_moat(dx, dy - 1);
+            const bool inS2Acid =
+                (x >= 110 && x <= 114 && y >= 76 && y <= 90);
+            const bool inTrapPad =
+                (rea_abs(dx) <= 2 && rea_abs(rea_abs(dy) - 18) <= 2) ||
+                (rea_abs(dy) <= 2 && rea_abs(rea_abs(dx) - 18) <= 2);
+            const bool inSpillPad =
+                (rea_abs(dx - 14) <= 2 && rea_abs(dy - 9) <= 2) ||
+                (rea_abs(dx + 9) <= 2 && rea_abs(dy - 14) <= 2) ||
+                (rea_abs(dx + 14) <= 2 && rea_abs(dy + 9) <= 2) ||
+                (rea_abs(dx - 9) <= 2 && rea_abs(dy + 14) <= 2);
+            const bool acidFloor =
+                nearMoat || inS2Acid || inTrapPad || inSpillPad;
             for (int wz = 0; wz < 7; ++wz)
                 put_bits(g, sm, x, y, 2, wz, kReaAllBits,
-                         nearMoat ? asphalt : conc);
+                         acidFloor ? asphalt : conc);
             const bool bridge =
                 !rea_in_active_core(dx, dy) && (dx * dx + dy * dy <= 196) &&
                 (rea_abs(dx) <= 1 || rea_abs(dy) <= 1);
             const bool gridLine = ((x & 7) == 0) || ((y & 7) == 0);
             CellType topMat = rub;
             if (bridge) topMat = tread;
-            else if (nearMoat) topMat = rubber;
+            else if (acidFloor) topMat = rubber;
             else if (gridLine) topMat = wtile;
             put_bits(g, sm, x, y, 2, 7, kReaAllBits, topMat);
         }
@@ -361,7 +373,7 @@ void rea_stamp_shell_and_floors(MacroGrid& g, SubField<CellType>& sm,
 
     auto stamp_moat_escape = [&](int x0, int y0, int dyStep) {
         for (int s = 0; s < 14; ++s) {
-            const int topH = 10 + s;
+            const int topH = 16 + (s * 7) / 13;
             const int cellOff = s >> 3;
             const int subOff = s & 7;
             const int by = y0 + dyStep * cellOff;
@@ -370,7 +382,7 @@ void rea_stamp_shell_and_floors(MacroGrid& g, SubField<CellType>& sm,
             for (int sx = 0; sx < kSubDim; ++sx)
                 rowMask |= std::uint64_t{1} << (sy * kSubDim + sx);
             for (int lane = 0; lane < 2; ++lane) {
-                for (int h = 10; h <= topH; ++h) {
+                for (int h = 16; h <= topH; ++h) {
                     const CellType mat = h == topH ? rubber : asphalt;
                     put_bits(g, sm, x0 + lane, by, h >> 3, h & 7, rowMask, mat);
                 }
@@ -799,17 +811,17 @@ void rea_stamp_sleeve_collapse(MacroGrid& g, SubField<CellType>& sm,
 }
 
 void rea_stamp_s2_passage(MacroGrid& g, SubField<CellType>& sm) {
-    const CellType rust = rea_mats().rust;
+    const CellType curb = rea_mats().asphalt;
     for (int y = 76; y <= 90; ++y) {
         for (int x : {109, 115}) {
             for (int wz = 0; wz < 4; ++wz)
-                put_bits(g, sm, x, y, 3, wz, kReaAllBits, rust);
+                put_bits(g, sm, x, y, 3, wz, kReaAllBits, curb);
         }
     }
     for (int y : {76, 90}) {
         for (int x : {110, 111, 113, 114}) {
             for (int wz = 0; wz < 4; ++wz)
-                put_bits(g, sm, x, y, 3, wz, kReaAllBits, rust);
+                put_bits(g, sm, x, y, 3, wz, kReaAllBits, curb);
         }
     }
 }
@@ -823,16 +835,12 @@ void rea_pour_acid_and_traps(World& world, const ReaSeedLayout& lay) {
             if (!rea_in_acid_moat(dx, dy)) continue;
             const int x = kReaCoreX + dx;
             const int y = kReaCoreY + dy;
-            for (int z = 1; z <= 2; ++z) {
-                const int szLo = z == 1 ? 2 : 0;
-                const int szHi = z == 2 ? 5 : 7;
-                for (int sz = szLo; sz <= szHi; ++sz) {
-                    for (int sy = 0; sy < kSubDim; ++sy) {
-                        for (int sx = 0; sx < kSubDim; ++sx) {
-                            const int b = (sz << 6) | (sy << 3) | sx;
-                            if (world.grid().mask(x, y, z).test(b)) continue;
-                            put_atom(world, x, y, z, sx, sy, sz, cAcid);
-                        }
+            for (int sz = 0; sz <= 3; ++sz) {
+                for (int sy = 0; sy < kSubDim; ++sy) {
+                    for (int sx = 0; sx < kSubDim; ++sx) {
+                        const int b = (sz << 6) | (sy << 3) | sx;
+                        if (world.grid().mask(x, y, 2).test(b)) continue;
+                        put_atom(world, x, y, 2, sx, sy, sz, cAcid);
                     }
                 }
             }
@@ -1054,18 +1062,18 @@ std::uint32_t reactor_rooms(int number, std::uint32_t seed, FloorRooms& out,
     }
 
     const RoomBox techCorridors[18] = {
-        RoomBox{15u, 25u, 3u, 3u, 22u, 3u},
-        RoomBox{15u, 48u, 3u, 3u, 24u, 3u},
-        RoomBox{15u, 89u, 3u, 3u, 19u, 3u},
-        RoomBox{79u, 25u, 3u, 3u, 22u, 3u},
-        RoomBox{79u, 48u, 3u, 3u, 24u, 3u},
-        RoomBox{79u, 89u, 3u, 3u, 19u, 3u},
-        RoomBox{25u, 15u, 3u, 21u, 3u, 3u},
-        RoomBox{51u, 15u, 3u, 21u, 3u, 3u},
-        RoomBox{89u, 15u, 3u, 19u, 3u, 3u},
-        RoomBox{25u, 79u, 3u, 21u, 3u, 3u},
-        RoomBox{51u, 79u, 3u, 21u, 3u, 3u},
-        RoomBox{89u, 79u, 3u, 19u, 3u, 3u},
+        RoomBox{15u, 28u, 3u, 3u, 19u, 3u},
+        RoomBox{15u, 48u, 3u, 3u, 21u, 3u},
+        RoomBox{15u, 92u, 3u, 3u, 16u, 3u},
+        RoomBox{79u, 28u, 3u, 3u, 19u, 3u},
+        RoomBox{79u, 48u, 3u, 3u, 21u, 3u},
+        RoomBox{79u, 92u, 3u, 3u, 16u, 3u},
+        RoomBox{28u, 15u, 3u, 18u, 3u, 3u},
+        RoomBox{51u, 15u, 3u, 18u, 3u, 3u},
+        RoomBox{92u, 15u, 3u, 16u, 3u, 3u},
+        RoomBox{28u, 79u, 3u, 18u, 3u, 3u},
+        RoomBox{51u, 79u, 3u, 18u, 3u, 3u},
+        RoomBox{92u, 79u, 3u, 16u, 3u, 3u},
         RoomBox{111u, 25u, 3u, 3u, 47u, 3u},
         RoomBox{25u, 111u, 3u, 47u, 3u, 3u},
         RoomBox{79u, 25u, 14u, 3u, 47u, 3u},

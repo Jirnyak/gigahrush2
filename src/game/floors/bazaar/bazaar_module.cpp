@@ -18,7 +18,7 @@ namespace {
 
 inline constexpr int kBazTierCount = 5;
 inline constexpr int kBazTierWalkZ[kBazTierCount] = {3, 8, 13, 18, 23};
-inline constexpr std::uint32_t kBazMaxLights = 320u;
+inline constexpr std::uint32_t kBazMaxLights = 168u;
 inline constexpr std::uint8_t kFacePosZ = 4u;
 inline constexpr std::uint8_t kFaceNegZ = 5u;
 
@@ -254,8 +254,7 @@ void baz_place_shanghai_wells_and_garlands(const FloorPlaceCtx& ctx,
                 (ti + 1 < kBazTierCount) ? (kBazTierWalkZ[ti + 1] - 1) : 31;
             const int theme = (ti + wi * 2 + seedOff) % 5;
 
-            const int bulbXs[3] = {w.ox0 + 6, midX, w.ox1 - 6};
-            const int bulbYs[3] = {w.oy0 + 6, midY, w.oy1 - 6};
+            const int bulbXs[2] = {w.ox0 + 8, w.ox1 - 8};
             for (int bx : bulbXs) {
                 if (baz_place_light(ctx, budget, bx, w.oy0 + 5, ceilZ, kFaceNegZ,
                                     PropId::BareBulb,
@@ -268,19 +267,8 @@ void baz_place_shanghai_wells_and_garlands(const FloorPlaceCtx& ctx,
                     entt::null)
                     ++placed;
             }
-            for (int by : bulbYs) {
-                if (by == w.oy0 + 6 || by == w.oy1 - 6) continue;
-                if (baz_place_light(ctx, budget, w.ox0 + 5, by, ceilZ, kFaceNegZ,
-                                    PropId::BareBulb, lBulb, 0.45f) !=
-                    entt::null)
-                    ++placed;
-                if (baz_place_light(ctx, budget, w.ox1 - 5, by, ceilZ, kFaceNegZ,
-                                    PropId::BareBulb, lBulb, 0.45f) !=
-                    entt::null)
-                    ++placed;
-            }
 
-            if (ti == 0 || ti == 4) {
+            if (ti == 0) {
                 const LightId beacon[4] = {lRed, lCyan, lSodium, lBulb};
                 const int bqx[4] = {w.ox0 + 4, w.ox1 - 4, w.ox1 - 4, w.ox0 + 4};
                 const int bqy[4] = {w.oy0 + 4, w.oy0 + 4, w.oy1 - 4, w.oy1 - 4};
@@ -309,7 +297,7 @@ void baz_place_shanghai_wells_and_garlands(const FloorPlaceCtx& ctx,
             if (baz_place_crate(
                     ctx, w.ox0 + 7, w.oy0 + 6, floorZ, 2u, PropId::WoodBox,
                     (ti & 1) == 0 ? container_row("public_box")
-                                  : container_row("contraband_stash"),
+                                  : container_row("bazaar_contraband_crate"),
                     saltBase) != entt::null)
                 ++placed;
             if (baz_place_crate(
@@ -692,7 +680,7 @@ void baz_place_workshops_service_and_s1(const FloorPlaceCtx& ctx,
             entt::null)
             ++placed;
         if (baz_place_crate(ctx, mx + 3, my - 2, 2, 2u, PropId::WoodBox,
-                            (mi == 0) ? container_row("contraband_stash")
+                            (mi == 0) ? container_row("bazaar_contraband_crate")
                                       : container_row("public_box"),
                             540u + static_cast<std::uint32_t>(mi)) != entt::null)
             ++placed;
@@ -704,8 +692,9 @@ void baz_place_workshops_service_and_s1(const FloorPlaceCtx& ctx,
         {88, 90}, {98, 90},  {108, 90}, {116, 90},
     };
     for (int i = 0; i < 12; ++i) {
+        const int ceilZ = (i < 8) ? 6 : 7;
         if (baz_place_light(ctx, budget, kAlleyLights[i][0], kAlleyLights[i][1],
-                            6, kFaceNegZ, PropId::BareBulb,
+                            ceilZ, kFaceNegZ, PropId::BareBulb,
                             (i & 1) == 0 ? lBulb : lDuty, 0.30f) != entt::null)
             ++placed;
     }
@@ -718,7 +707,7 @@ void baz_place_workshops_service_and_s1(const FloorPlaceCtx& ctx,
                         container_row("public_box"), 9599u) != entt::null)
         ++placed;
     static constexpr int kS1Origins[3][2] = {
-        {28, 56}, {113, 88}, {57, 28},
+        {28, 56}, {100, 4}, {57, 28},
     };
     const std::uint32_t s1Ix =
         hash3(static_cast<std::uint32_t>(ctx.number), ctx.seed, 0xB451u) % 3u;
@@ -736,7 +725,7 @@ void baz_place_workshops_service_and_s1(const FloorPlaceCtx& ctx,
                         container_row("bazaar_lockbox"), 9601u) != entt::null)
         ++placed;
     if (baz_place_crate(ctx, sx + 5, sy + 3, 2, 0u, PropId::WoodBox,
-                        container_row("contraband_stash"), 9602u) != entt::null)
+                        container_row("bazaar_contraband_crate"), 9602u) != entt::null)
         ++placed;
     if (baz_place_crate(ctx, sx + 5, sy + 5, 2, 0u, PropId::SupplyCrate,
                         container_row("safe"), 9603u) != entt::null)
@@ -744,7 +733,7 @@ void baz_place_workshops_service_and_s1(const FloorPlaceCtx& ctx,
     if (baz_place_crate(ctx, sx + 2, sy + 5, 2, 0u, PropId::WoodBox,
                         container_row("contraband_stash"), 9604u) != entt::null)
         ++placed;
-    if (baz_place_stand(ctx, sx + 6, sy + 6, 2, 0u, PropId::AcidCanister) !=
+    if (baz_place_stand(ctx, sx + 6, sy + 4, 2, 0u, PropId::AcidCanister) !=
         entt::null)
         ++placed;
     if (baz_place_light(ctx, budget, sx + 2, sy + 3, 6, kFaceNegZ,
@@ -853,22 +842,23 @@ void baz_place_market_nooks(const FloorPlaceCtx& ctx, std::uint32_t& placed) {
 
         if (wi == 1) {
             const int wzToilet = kBazTierWalkZ[3] - 1;
+            const int yN = w.oy0 + 5;
             const Entity tpN =
-                baz_place_stand(ctx, xR, yS, wzToilet, 2u, PropId::ToiletPan);
+                baz_place_stand(ctx, xR, yN, wzToilet, 3u, PropId::ToiletPan);
             if (tpN != entt::null) {
                 attach_prop_interact(ctx.reg, tpN, iToilet);
                 ++placed;
             }
             const Entity skN =
-                baz_place_stand(ctx, xR2, yS, wzToilet, 2u, PropId::Sink);
+                baz_place_stand(ctx, xR2, yN, wzToilet, 3u, PropId::Sink);
             if (skN != entt::null) {
                 attach_prop_interact(ctx.reg, skN, iSink);
                 ++placed;
             }
-            if (baz_place_stand(ctx, xR3, yS, wzToilet, 2u, PropId::Radiator) !=
+            if (baz_place_stand(ctx, xR3, yN, wzToilet, 3u, PropId::Radiator) !=
                 entt::null)
                 ++placed;
-            if (baz_place_stand(ctx, xL2, yS, wzToilet, 2u,
+            if (baz_place_stand(ctx, xL2, yN, wzToilet, 3u,
                                 PropId::SignBiohazard) != entt::null)
                 ++placed;
         }

@@ -381,6 +381,8 @@ void sla_stamp_solid_shell(MacroGrid& g, SubField<CellType>& sm,
                                      sla_mats().concrete);
                         put_bits(g, sm, x, y, 2, 4, kSlaAllBits,
                                  sla_mats().asphalt);
+                        put_bits(g, sm, x, y, 2, 5, kSlaAllBits,
+                                 sla_mats().asphalt);
                         continue;
                     }
                     if (sla_is_trough_grate(x, y)) {
@@ -389,8 +391,10 @@ void sla_stamp_solid_shell(MacroGrid& g, SubField<CellType>& sm,
                                      sla_mats().concrete);
                         put_bits(g, sm, x, y, 2, 4, kSlaAllBits,
                                  sla_mats().asphalt);
+                        put_bits(g, sm, x, y, 2, 5, kSlaAllBits,
+                                 sla_mats().asphalt);
                         if (sla_sluis_open_at(plan, x, y))
-                            put_bits(g, sm, x, y, 2, 5,
+                            put_bits(g, sm, x, y, 2, 6,
                                      kSlaGrateBars &
                                          (kSlaEdgeY0 | kSlaEdgeY7),
                                      sla_mats().rubble_wood);
@@ -400,6 +404,17 @@ void sla_stamp_solid_shell(MacroGrid& g, SubField<CellType>& sm,
                         continue;
                     }
                     put_cell(g, sm, x, y, 2, sla_mats().concrete);
+                    const int crackTx = kSlaTroughX[plan.crackedVatIdx / 4];
+                    const int crackVy = kSlaVatY[plan.crackedVatIdx % 4];
+                    const bool nearCrack =
+                        std::abs(wrap_delta(crackTx + 2, x, kSlaDim)) <= 2 &&
+                        std::abs(wrap_delta(crackVy, y, kSlaDim)) <= 2;
+                    if (nearCrack) {
+                        for (int wz = 0; wz < kSubDim; ++wz)
+                            put_bits(g, sm, x, y, 2, wz, kSlaAllBits,
+                                     sla_mats().asphalt);
+                        continue;
+                    }
                     int sx = 0;
                     const int dxSpine = sla_min_dist(x, kSlaSpineX, sx);
                     const bool stealthFlank = (dxSpine >= 6 && dxSpine <= 8);
@@ -702,6 +717,14 @@ void sla_stamp_hooks_catwalks_and_chutes(MacroGrid& g, SubField<CellType>& sm,
                            kSlaEdgeY0 | kSlaEdgeY7,
                            kSlaPostsY0 | kSlaPostsY7);
         }
+        for (int tx : kSlaTroughX) {
+            for (int side : {-3, 3}) {
+                const int cx = wrap_macro(tx + side);
+                for (int dy = -3; dy <= 3; ++dy) {
+                    sla_stamp_catwalk(g, sm, cx, wrap_macro(ay + dy), wz1, true);
+                }
+            }
+        }
     }
 
     for (int y = 0; y < kSlaDim; y += 16) {
@@ -893,14 +916,17 @@ void sla_stamp_vat_exits(MacroGrid& g, SubField<CellType>& sm) {
             for (int s = 0; s < 2; ++s) {
                 const int sx = s == 0 ? 1 : -1;
                 const int sy = s == 0 ? 1 : -1;
-                for (int wz = 0; wz <= 1; ++wz) {
+                for (int wz = 0; wz <= 1; ++wz)
                     put_bits(g, sm, tx + sx, vy + sy, 10, wz, kSlaAllBits,
-                             sla_mats().tread);
+                             sla_mats().asphalt);
+                for (int wz = 5; wz <= 6; ++wz)
+                    put_bits(g, sm, tx + sx, vy + sy, 10, wz, kSlaAllBits,
+                             sla_mats().asphalt);
+                for (int wz = 2; wz <= 3; ++wz)
                     put_bits(g, sm, tx + sx, vy + sy, 11, wz, kSlaAllBits,
-                             sla_mats().tread);
-                }
-                put_bits(g, sm, tx + sx, vy + sy, 11, 2, kSlaAllBits,
-                         sla_mats().tread);
+                             sla_mats().asphalt);
+                put_bits(g, sm, tx + sx, vy + sy, 11, 4, kSlaAllBits,
+                         sla_mats().plastic);
             }
         }
     }
@@ -924,7 +950,10 @@ void sla_stamp_high_crossings(MacroGrid& g, SubField<CellType>& sm) {
 void sla_stamp_nave_detail(MacroGrid& g, SubField<CellType>& sm) {
     for (int nx : kSlaNaveCenterX) {
         for (int y = 0; y < kSlaDim; ++y) {
+            int sy = 0;
+            if (sla_min_dist(y, kSlaLiftY, sy) <= kSlaLiftHalf) continue;
             const std::uint64_t streak = kSlaThinHook >> ((y & 7) * 8);
+            if (streak == 0ull) continue;
             for (int z = 3; z <= 6; ++z) {
                 put_bits(g, sm, nx + kSlaNaveHalfW + 1, y, z, 7, streak,
                          sla_mats().rust);
@@ -1014,19 +1043,17 @@ void slaughterhouse_apply_rules(World& world, int number, const FloorSpec&,
                             !sla_sluis_open_at(plan, tx, y))
                                ? 6
                                : 7;
-            sla_fill_liquid_layers(world, tx, y, 2, 5, hi, cBlood);
+            sla_fill_liquid_layers(world, tx, y, 2, 6, hi, cBlood);
         }
     }
 
     int vi = 0;
     for (int tx : kSlaTroughX) {
         for (int vy : kSlaVatY) {
-            for (int z = 10; z <= 11; ++z) {
-                for (int dv = -1; dv <= 1; ++dv) {
-                    for (int du = -1; du <= 1; ++du) {
-                        sla_fill_liquid_layers(world, tx + du, vy + dv, z, 0, 7,
-                                               cAcid);
-                    }
+            for (int dv = -1; dv <= 1; ++dv) {
+                for (int du = -1; du <= 1; ++du) {
+                    sla_fill_liquid_layers(world, tx + du, vy + dv, 10, 0, 5,
+                                           cAcid);
                 }
             }
             if (vi == plan.crackedVatIdx) {

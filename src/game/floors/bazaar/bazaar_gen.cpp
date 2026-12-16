@@ -115,7 +115,7 @@ inline constexpr BazWell kBazWells[2] = {
 
 inline constexpr BazRect kBazSecretS1Cands[3] = {
     {28, 56, 35, 62},
-    {113, 88, 120, 94},
+    {100, 4, 107, 10},
     {57, 28, 64, 34},
 };
 
@@ -346,7 +346,8 @@ void baz_stamp_shanghai_wells(MacroGrid& g, SubField<CellType>& sm,
                         continue;
 
                     const bool isRampGap =
-                        baz_in_ramp_gap(x, y, w, rampSide[ti]);
+                        baz_in_ramp_gap(x, y, w, rampSide[ti]) ||
+                        baz_in_ramp_gap(x, y, w, (rampSide[ti] + 2) % 4);
                     if (isRampGap) continue;
 
                     const bool fragileEdge =
@@ -378,37 +379,31 @@ void baz_stamp_shanghai_wells(MacroGrid& g, SubField<CellType>& sm,
         }
 
         for (int ti = 1; ti < kBazTierCount; ++ti) {
-            const int side = rampSide[ti];
             const int baseZ = kBazTierWalkZ[ti - 1];
-            int rx = 0, ry = 0, dx = 0, dy = 0;
-            if (side == 0) {
-                rx = w.pit.x0;
-                ry = w.pit.y0 - 2;
-                dx = +1;
-            } else if (side == 1) {
-                rx = w.pit.x1 + 1;
-                ry = w.pit.y0;
-                dy = +1;
-            } else if (side == 2) {
-                rx = w.pit.x1;
-                ry = w.pit.y1 + 1;
-                dx = -1;
-            } else {
-                rx = w.pit.x0 - 2;
-                ry = w.pit.y1;
-                dy = -1;
+            for (int pair = 0; pair < 2; ++pair) {
+                const int side = (rampSide[ti] + pair * 2) % 4;
+                int rx = 0, ry = 0, dx = 0, dy = 0;
+                if (side == 0) {
+                    rx = w.pit.x0;
+                    ry = w.pit.y0 - 2;
+                    dx = +1;
+                } else if (side == 1) {
+                    rx = w.pit.x1 + 1;
+                    ry = w.pit.y0;
+                    dy = +1;
+                } else if (side == 2) {
+                    rx = w.pit.x1;
+                    ry = w.pit.y1 + 1;
+                    dx = -1;
+                } else {
+                    rx = w.pit.x0 - 2;
+                    ry = w.pit.y1;
+                    dy = -1;
+                }
+                baz_stamp_ramp_run(g, sm, rx, ry, dx, dy, baseZ, 10,
+                                   pair == 0 ? m.wood : m.tread);
             }
-            baz_stamp_ramp_run(g, sm, rx, ry, dx, dy, baseZ, 10, m.wood);
         }
-
-        baz_stamp_ramp_run(g, sm, w.outer.x0 + 2, w.outer.y1 - 3, +1, 0, 3, 10,
-                           m.tread);
-        baz_stamp_ramp_run(g, sm, w.outer.x1 - 3, w.outer.y1 - 3, 0, -1, 8, 10,
-                           m.tread);
-        baz_stamp_ramp_run(g, sm, w.outer.x1 - 3, w.outer.y0 + 2, -1, 0, 13, 10,
-                           m.tread);
-        baz_stamp_ramp_run(g, sm, w.outer.x0 + 2, w.outer.y0 + 2, 0, +1, 18, 10,
-                           m.tread);
 
         for (int ti = 1; ti < kBazTierCount; ++ti) {
             const int bz = kBazTierWalkZ[ti] - 1;
@@ -720,7 +715,7 @@ void baz_stamp_street_stalls_workshops_and_s1(MacroGrid& g,
             hash3(static_cast<std::uint32_t>(cx), static_cast<std::uint32_t>(cy),
                   seed);
         const CellType cmat = ((h & 1u) == 0u) ? m.burlap : m.asbestos_slate;
-        const int roofZ = 6 + static_cast<int>((h >> 1) & 1u);
+        const int roofZ = 6;
         for (int dy = -2; dy <= 2; ++dy) {
             for (int dx = -2; dx <= 2; ++dx) {
                 put_bits(g, sm, cx + dx, cy + dy, roofZ, 0, kBazAllBits, cmat);
@@ -906,9 +901,10 @@ std::uint32_t bazaar_rooms(int number, std::uint32_t seed, FloorRooms& out,
         decl(h.shelter.x0 + 1, h.shelter.y0 + 1, 3,
              h.shelter.x1 - h.shelter.x0 - 1,
              h.shelter.y1 - h.shelter.y0 - 1, 3, kRoomTagHermetic, vShelter);
-        decl(h.cx - 5, h.cy - 5, 3, 3, 10, 4, 0u, vMarket);
-        decl(h.cx + 3, h.cy - 5, 3, 3, 10, 4, 0u, vMarket);
     }
+
+    decl(26, 70, 3, 36, 5, 5, 0u, vMarket);
+    decl(68, 30, 3, 24, 34, 5, 0u, vMarket);
 
     for (const BazWell& w : kBazWells) {
         const int sideSy = (w.outer.y1 - 8) - (w.outer.y0 + 8) + 1;

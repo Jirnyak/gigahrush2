@@ -16,7 +16,7 @@ namespace giga::game {
 
 namespace {
 
-inline constexpr std::uint32_t kSubMaxLights = 284u;
+inline constexpr std::uint32_t kSubMaxLights = 168u;
 inline constexpr std::uint8_t kFacePosZ = 4u;
 inline constexpr std::uint8_t kFaceNegZ = 5u;
 
@@ -281,13 +281,14 @@ void sub_place_cathedral_machinery(const FloorPlaceCtx& ctx, SubLightState& st,
     }
 
     for (const SubTransformerBank& b : kSubBanks) {
-        if (sub_place_stand(ctx, b.cx - 5, b.cy - 4, 14, 0u,
+        const int edgeY = (b.cy == 38) ? 30 : 66;
+        if (sub_place_stand(ctx, b.cx - 5, edgeY, 14, 0u,
                             PropId::FuelBarrel) != entt::null)
             ++placed;
-        if (sub_place_stand(ctx, b.cx + 5, b.cy + 4, 14, 2u,
+        if (sub_place_stand(ctx, b.cx + 5, edgeY, 14, 2u,
                             PropId::GasCylinder) != entt::null)
             ++placed;
-        if (sub_place_stand(ctx, b.cx + 5, b.cy - 4, 14, 2u,
+        if (sub_place_stand(ctx, b.cx + 5, 48, 14, 2u,
                             PropId::FuelBarrel) != entt::null)
             ++placed;
     }
@@ -452,8 +453,10 @@ void sub_place_relay_wings_and_secrets(const FloorPlaceCtx& ctx,
                             404u + static_cast<std::uint32_t>(ci)) !=
             entt::null)
             ++placed;
-        if (sub_place_light(ctx, st, cx, cy + 2, 9, kFaceNegZ,
-                            PropId::BareBulb, lDrl, 0.3f,
+        const bool inHighHall =
+            (cy + 2 >= 28 && cy + 2 <= 68) || (cx >= 28 && cx <= 68);
+        if (sub_place_light(ctx, st, cx, cy + 2, inHighHall ? 44 : 26,
+                            kFaceNegZ, PropId::FloodLamp, lDrl, 1.4f,
                             static_cast<std::uint8_t>(ci + 3u)) != entt::null)
             ++placed;
     }
@@ -499,19 +502,19 @@ void sub_place_relay_wings_and_secrets(const FloorPlaceCtx& ctx,
                         container_row("substation_hv_locker"), 423u) !=
         entt::null)
         ++placed;
-    if (sub_place_stand(ctx, 47, 25, 14, 0u, PropId::MetalChair) != entt::null)
+    if (sub_place_stand(ctx, 46, 28, 14, 0u, PropId::MetalChair) != entt::null)
         ++placed;
-    if (sub_place_stand(ctx, 49, 25, 14, 0u, PropId::MetalChair) != entt::null)
+    if (sub_place_stand(ctx, 49, 28, 14, 0u, PropId::MetalChair) != entt::null)
         ++placed;
-    if (sub_place_stand(ctx, 44, 24, 14, 0u, PropId::Radiator) != entt::null)
+    if (sub_place_stand(ctx, 43, 26, 14, 2u, PropId::Radiator) != entt::null)
         ++placed;
-    if (sub_place_stand(ctx, 50, 24, 14, 0u, PropId::NoticeBoard) !=
+    if (sub_place_stand(ctx, 50, 26, 14, 2u, PropId::NoticeBoard) !=
         entt::null)
         ++placed;
     if (sub_place_stand(ctx, 48, 29, 14, 3u, PropId::WaterValve) !=
         entt::null)
         ++placed;
-    if (sub_place_crate(ctx, 55, 25, 14, 2u, PropId::WoodBox,
+    if (sub_place_crate(ctx, 54, 27, 14, 0u, PropId::WoodBox,
                         container_row("switchboard_box"), 424u) != entt::null)
         ++placed;
     if (sub_place_light(ctx, st, 45, 27, 19, kFaceNegZ, PropId::BareBulb, lDrl,
@@ -712,26 +715,38 @@ void sub_place_guard_post_and_s3_room(const FloorPlaceCtx& ctx,
                         container_row("military_locker"), 9502u) !=
         entt::null)
         ++placed;
-    if (sub_place_light(ctx, st, 32, 100, 9, kFaceNegZ, PropId::BareBulb,
-                        lDrl, 0.3f, 0u) != entt::null)
+    if (sub_place_light(ctx, st, 32, 100, 44, kFaceNegZ, PropId::FloodLamp,
+                        lDrl, 1.8f, 0u) != entt::null)
         ++placed;
 
-    if (sub_place_stand(ctx, 60, 46, 1, 0u, PropId::CableDrum) != entt::null)
+    if (sub_place_stand(ctx, 60, 46, 0, 0u, PropId::CableDrum) != entt::null)
         ++placed;
-    if (sub_place_stand(ctx, 62, 50, 1, 2u, PropId::ElectricalShield) !=
+    if (sub_place_stand(ctx, 62, 50, 0, 2u, PropId::ElectricalShield) !=
         entt::null)
         ++placed;
-    if (sub_place_crate(ctx, 61, 48, 1, 0u, PropId::WoodBox,
+    if (sub_place_crate(ctx, 59, 48, 0, 0u, PropId::WoodBox,
                         container_row("safe"), 9510u) != entt::null)
         ++placed;
-    if (sub_place_stand(ctx, 59, 50, 1, 2u, PropId::CableDrum) != entt::null)
+    if (sub_place_stand(ctx, 59, 50, 0, 2u, PropId::CableDrum) != entt::null)
         ++placed;
-    if (sub_place_crate(ctx, 62, 47, 1, 0u, PropId::WoodBox,
+    if (sub_place_crate(ctx, 62, 47, 0, 0u, PropId::WoodBox,
                         container_row("substation_cable_drum"), 9511u) !=
         entt::null)
         ++placed;
-    if (sub_place_light(ctx, st, 60, 48, 3, kFaceNegZ, PropId::BareBulb, lUv,
-                        0.25f, 1u) != entt::null)
+    if (sub_place_light(ctx, st, 61, 50, 2, kFaceNegZ, PropId::BareBulb, lUv,
+                        0.15f, 1u) != entt::null)
+        ++placed;
+
+    if (sub_place_crate(ctx, 43, 28, 2, 0u, PropId::SupplyCrate,
+                        container_row("substation_hv_locker"), 9520u) !=
+        entt::null)
+        ++placed;
+    if (sub_place_crate(ctx, 44, 28, 2, 0u, PropId::WoodBox,
+                        container_row("safe"), 9521u) != entt::null)
+        ++placed;
+    if (sub_place_light(ctx, st, 43, 27, 8, kFaceNegZ, PropId::BareBulb,
+                        light_row("emergency_red_plafon"), 0.25f, 2u) !=
+        entt::null)
         ++placed;
 }
 

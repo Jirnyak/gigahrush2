@@ -18,7 +18,7 @@ namespace {
 
 inline constexpr int kInfTierCount = 4;
 inline constexpr int kInfTierWalkZ[kInfTierCount] = {3, 11, 19, 27};
-inline constexpr std::uint32_t kInfMaxLights = 280u;
+inline constexpr std::uint32_t kInfMaxLights = 168u;
 inline constexpr std::uint8_t kFacePosZ = 4u;
 inline constexpr std::uint8_t kFaceNegZ = 5u;
 
@@ -498,10 +498,13 @@ void inf_place_surgical_and_secrets(const FloorPlaceCtx& ctx,
         if (inf_place_light(ctx, budget, sx, 102, 18, kFaceNegZ,
                             PropId::FloodLamp, lUv, 0.8f) != entt::null)
             ++placed;
-        if (inf_place_light(ctx, budget, sx, 94, 10, kFaceNegZ,
+        if (inf_place_light(ctx, budget, sx, 92, 10, kFaceNegZ,
                             PropId::BareBulb, lDrl, 0.30f) != entt::null)
             ++placed;
     }
+    if (inf_place_light(ctx, budget, 42, 114, 18, kFaceNegZ, PropId::BareBulb,
+                        lEmerg, 0.45f) != entt::null)
+        ++placed;
 
     if (inf_place_stand(ctx, 42, 103, 2, 0u, PropId::HospitalGurney) !=
         entt::null)
@@ -692,7 +695,7 @@ void inf_place_surgical_and_secrets(const FloorPlaceCtx& ctx,
     if (inf_place_crate(ctx, 52, 108, 2, 0u, PropId::SupplyCrate,
                         container_row("infirmary_quarantine_bin"), 501u) != entt::null)
         ++placed;
-    if (inf_place_crate(ctx, 98, 106, 2, 0u, PropId::MedicineCabinet,
+    if (inf_place_crate(ctx, 97, 108, 2, 0u, PropId::MedicineCabinet,
                         container_row("med_cabinet"), 502u) != entt::null)
         ++placed;
 
@@ -717,7 +720,7 @@ void inf_place_surgical_and_secrets(const FloorPlaceCtx& ctx,
                         container_row("infirmary_triage_tray"), 9498u) != entt::null)
         ++placed;
     static constexpr int kVaultOrigins[3][2] = {
-        {66, 96}, {52, 6}, {114, 96},
+        {66, 96}, {50, 2}, {114, 96},
     };
     const std::uint32_t vIx =
         hash3(static_cast<std::uint32_t>(ctx.number), ctx.seed, 0x1251u) % 3u;
@@ -728,7 +731,7 @@ void inf_place_surgical_and_secrets(const FloorPlaceCtx& ctx,
                         container_row("infirmary_quarantine_bin"), 9499u) !=
         entt::null)
         ++placed;
-    if (inf_place_stand(ctx, vx + 4, vy - 3, 2, 3u, PropId::AcidBarrel) !=
+    if (inf_place_stand(ctx, vx + 4, vy - 1, 2, 3u, PropId::AcidBarrel) !=
         entt::null)
         ++placed;
 

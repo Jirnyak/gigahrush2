@@ -24,7 +24,7 @@ inline constexpr FloorSpec kInfirmaryRules{
     FloorKind::Infirmary, "Infirmary", 78, {3, 2, 1, 4, 1}, 0.34f, 18, 66
 };
 
-inline constexpr std::uint32_t kInfirmaryGenVersion = 7;
+inline constexpr std::uint32_t kInfirmaryGenVersion = 8;
 
 void infirmary_declare_rules(World& world, int number, const FloorSpec& spec,
                              std::uint32_t seed);
