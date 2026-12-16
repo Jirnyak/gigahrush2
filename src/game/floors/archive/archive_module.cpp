@@ -165,6 +165,41 @@ void ar_place_lift_beacons_and_foyers(const FloorPlaceCtx& ctx,
                            PropId::BareBulb, light_row("emergency_red_plafon"),
                            0.25f) != entt::null)
             ++placed;
+
+        switch (hub) {
+        case 0:
+            if (ar_place_stand(ctx, hx - 5, hy - 2, 2, 1u, PropId::Sofa) !=
+                entt::null)
+                ++placed;
+            if (ar_place_stand(ctx, hx - 5, hy + 3, 2, 1u, PropId::Bucket) !=
+                entt::null)
+                ++placed;
+            break;
+        case 1:
+            if (ar_place_stand(ctx, hx + 6, hy - 2, 2, 0u, PropId::LabBench) !=
+                entt::null)
+                ++placed;
+            if (ar_place_stand(ctx, hx + 6, hy + 3, 2, 0u,
+                               PropId::VacuumCleaner) != entt::null)
+                ++placed;
+            break;
+        case 2:
+            if (ar_place_stand(ctx, hx - 5, hy - 2, 2, 1u,
+                               PropId::BoilerUnit) != entt::null)
+                ++placed;
+            if (ar_place_stand(ctx, hx - 5, hy + 3, 2, 1u,
+                               PropId::WaterBarrel) != entt::null)
+                ++placed;
+            break;
+        case 3:
+            if (ar_place_stand(ctx, hx + 6, hy - 2, 2, 0u, PropId::BedCot) !=
+                entt::null)
+                ++placed;
+            if (ar_place_stand(ctx, hx + 6, hy + 3, 2, 0u, PropId::Bench) !=
+                entt::null)
+                ++placed;
+            break;
+        }
     }
 }
 
