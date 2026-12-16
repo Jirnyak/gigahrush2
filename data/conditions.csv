@@ -109,3 +109,8 @@ has_note_depot,bag:self:note_depot_dead_drop:1,в сумке есть накла
 has_note_padic,bag:self:note_padic_cult_chalk:1,в сумке есть меловая памятка #4 Падика
 has_note_blame,bag:self:note_blame_relay_cipher:1,в сумке есть шифровка реле #5 Блейма
 high_reputation_ally,relation:partner::70,собеседник своих принимает по высшему разряду (отношение не ниже 70) — редкий слух и скидка в герме
+holding_axe,worn:self:axe:1,в руках пожарный топор
+holding_liquidator_axe,worn:self:liquidator_axe:1,в руках тяжёлый топор аварийной группы
+wearing_seam_heart_clamp,worn:self:seam_heart_clamp:1,на теле Сердечный Зажим Шва — Дар Шва
+wearing_veretar_lens,worn:self:veretar_lens:1,на теле Глазница Веретара — Дар Шва
+wearing_copper_anchor_belt,worn:self:copper_anchor_belt:1,на теле Медный Якорь Ликвидатора — Дар Шва
