@@ -702,6 +702,8 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
     }
 
     std::uint32_t mouthFountains = 0;
+    constexpr std::uint32_t kPadicMaxStairLamps = 96u;
+    std::uint32_t stairLamps = 0;
     for (int b = 0; b <= kLastBase; b += kStorey) {
         const int storeyIdx = b / kStorey;
         const bool basement = b <= 35;
@@ -720,17 +722,34 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
 
                 const int airZ = b + 1;
                 if ((b <= 36 && (storeyIdx & 1) == 0) || (storeyIdx % 3) == 0 || b == 3) {
-                    if (try_spawn_bulb(sx, by, airZ, mouthLid)) ++count;
-                    if (((bi + bj + storeyIdx) & 1) == 0) {
+                    if (stairLamps < kPadicMaxStairLamps &&
+                        try_spawn_bulb(sx, by, airZ, mouthLid)) {
+                        ++count;
+                        ++stairLamps;
+                    }
+                    if (((bi + bj + storeyIdx) & 1) == 0 &&
+                        stairLamps < kPadicMaxStairLamps) {
                         if (try_spawn_bulb(sx, sy + 1, airZ,
                                            attic ? light_row("duty_lantern")
-                                                 : light_row("padic_stair_bulb")))
+                                                 : light_row("padic_stair_bulb"))) {
                             ++count;
+                            ++stairLamps;
+                        }
                     }
                 }
-                if (b == 3 && try_spawn_bulb(sx, sy, airZ,
-                                             light_row("padic_stair_bulb")))
+                if (b == 3 && stairLamps < kPadicMaxStairLamps &&
+                    try_spawn_bulb(sx, sy, airZ,
+                                   light_row("padic_stair_bulb"))) {
                     ++count;
+                    ++stairLamps;
+                }
+                if (storeyIdx % 3 == 1 && stairLamps < kPadicMaxStairLamps &&
+                    try_spawn_bulb(sx + 2, sy, airZ,
+                                   basement ? light_row("duty_lantern")
+                                            : light_row("bare_bulb"))) {
+                    ++count;
+                    ++stairLamps;
+                }
 
                 if ((storeyIdx % 2) == 0 && b >= kStorey) {
                     const int cx = wrap_macro(sx - 1);
