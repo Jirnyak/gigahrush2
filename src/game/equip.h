@@ -43,10 +43,6 @@ static_assert(equip_slot_valid(kTorsoSlot), "у формы людей есть �
 
 inline constexpr bool hand_accepts(EquipSlot s) { return slot_role(s) == FormRole::Grasp; }
 
-inline FormRole item_equip_role(ItemId id) {
-    return item_valid(id) ? item_def(id).equipRole : kNoEquipRole;
-}
-
 inline std::uint8_t equip_cell(const Equipped& eq, EquipSlot s) {
     return equip_slot_valid(s) ? eq.at[slot_row(s)] : kEquipNone;
 }

@@ -128,8 +128,6 @@ public:
     const AntourageBake* antourage_at_layer(const FloorRegistry& reg,
                                             LayerId layer) const;
 
-    int keep_radius() const { return keepRadius_; }
-
     const StreamerDiagnostics& diagnostics() const { return diag_; }
     std::size_t free_slot_count() const { return freeSlots_.size(); }
 

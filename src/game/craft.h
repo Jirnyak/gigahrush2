@@ -119,10 +119,6 @@ bool craft_station_ok(InteractId want, InteractId at);
 CraftFail craft_check(const CraftingState& st, const Inventory& inv, ItemId id,
                       InteractId at);
 
-// Per-axis shortfall for a recipe, into `out[kCraftMaterials]`. Zero where the
-// bank covers the cost. What a craft menu draws in red.
-void craft_missing(const CraftingState& st, ItemId id, std::uint32_t* out);
-
 struct CraftResult {
     CraftFail fail = CraftFail::None;
     ItemId item = kInvalidItem;   // what was built

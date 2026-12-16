@@ -267,16 +267,23 @@ def main():
           "#include <array>\n#include <cstdint>\n\n"
           "#include \"ecs/registry.h\"\n"
           "#include \"game/npc_pool.h\"\n"
-          "#include \"game/program_table.h\"\n")
+          "#include \"game/program_table.h\"\n"
+          "#include \"game/program_window.h\"\n")
         w("".join("#include \"game/programs/%s.h\"\n" % m for m in order))
         w("\nnamespace giga::game {\n\n"
           "struct ProgramModule {\n"
-          "    std::uint8_t (*start)(Registry&, NpcPool&, Entity);\n"
-          "    std::uint8_t (*move)(Registry&, NpcPool&, Entity, std::uint8_t, std::uint8_t);\n"
+          "    std::uint8_t (*start)(Registry&, NpcPool&, Entity, Session&, SessionBoard&);\n"
+          "    std::uint8_t (*move)(Registry&, NpcPool&, Entity, Session&, SessionBoard&, std::uint8_t, std::uint8_t);\n"
           "    std::int32_t (*slot)(const Registry&, Entity, std::uint8_t, std::uint8_t);\n"
+          "    std::uint8_t (*ai_move)(const Registry&, const NpcPool&, Entity, std::uint8_t);\n"
+          "    std::uint8_t winSaid;\n"
+          "    std::uint8_t loseSaid;\n"
+          "    std::uint8_t drawSaid;\n"
           "};\n\n"
           "inline constexpr std::array<ProgramModule, kProgramModuleCount> kProgramModules = {{\n")
-        w("\n".join("    ProgramModule{&%s_start, &%s_move, &%s_slot}," % (m, m, m) for m in order))
+        w("\n".join("    ProgramModule{&%s_start, &%s_move, &%s_slot, &%s_ai_move, 0, 1, %d},"
+                    % (m, m, m, m, 2 if any("draw" in v for v in modules[m]["said"].values()) else 1)
+                    for m in order))
         w("\n}};\n\n"
           "} // namespace giga::game\n")
 

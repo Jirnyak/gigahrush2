@@ -41,10 +41,6 @@ bool abort_if_seat_dead(Registry& reg, const NpcPool& pool, Entity session) {
     Session& s = reg.get<Session>(session);
     SessionBoard& b = reg.get<SessionBoard>(session);
     if (seats_alive(reg, pool, s)) return false;
-    if (const SessionProgramHooks* h = reg.try_get<SessionProgramHooks>(session);
-        h != nullptr && h->abort != nullptr) {
-        h->abort(reg, session);
-    }
     s.phase = SessionPhase::Over;
     b.activeSeat = kNoSeat;
     b.winner = kNoSeat;
@@ -96,9 +92,9 @@ SessionStart session_open(Registry& reg, NpcPool& pool, ProgramId program,
     }
     if (!seats_alive(reg, pool, s) || !seats_distinct(s)) return out;
     out.session = reg.create();
-    reg.emplace<Session>(out.session, s);
-    reg.emplace<SessionBoard>(out.session, board);
-    out.said = module_of(s).start(reg, pool, out.session);
+    Session& sRef = reg.emplace<Session>(out.session, s);
+    SessionBoard& bRef = reg.emplace<SessionBoard>(out.session, board);
+    out.said = module_of(sRef).start(reg, pool, out.session, sRef, bRef);
     return out;
 }
 
@@ -129,11 +125,8 @@ SessionActResult session_poll(Registry& reg, NpcPool& pool, Entity session,
         (nowTick - b.turnStartTick) >= b.timeoutTicks) {
         const std::uint8_t timedOut = b.activeSeat;
         std::uint8_t said = kProgramNoSaid;
-        if (const SessionProgramHooks* h = reg.try_get<SessionProgramHooks>(session);
-            h != nullptr && h->forfeit != nullptr && timedOut < s.seats) {
-            said = h->forfeit(reg, pool, session, timedOut);
-        } else if (timedOut < s.seats) {
-            said = module_of(s).move(reg, pool, session, timedOut,
+        if (timedOut < s.seats) {
+            said = module_of(s).move(reg, pool, session, s, b, timedOut,
                                      kProgramLeave[kProgramModule[s.program]]);
         }
         s.phase = SessionPhase::Over;
@@ -156,7 +149,7 @@ SessionActResult session_act(Registry& reg, NpcPool& pool, Entity session, std::
     if (seat >= s.seats) return reject_result(reg, session);
     const std::uint8_t leaveMove = kProgramLeave[kProgramModule[s.program]];
     if (move == leaveMove) {
-        const std::uint8_t said = module_of(s).move(reg, pool, session, seat, move);
+        const std::uint8_t said = module_of(s).move(reg, pool, session, s, b, seat, move);
         s.phase = SessionPhase::Over;
         b.activeSeat = kNoSeat;
         b.endReason = SessionEndReason::Leave;
@@ -164,7 +157,7 @@ SessionActResult session_act(Registry& reg, NpcPool& pool, Entity session, std::
     }
     if (seat != b.activeSeat) return reject_result(reg, session);
     const std::uint8_t prevSeat = b.activeSeat;
-    const std::uint8_t said = module_of(s).move(reg, pool, session, seat, move);
+    const std::uint8_t said = module_of(s).move(reg, pool, session, s, b, seat, move);
     if (s.phase != SessionPhase::Live) {
         b.activeSeat = kNoSeat;
         if (b.endReason == SessionEndReason::None) b.endReason = SessionEndReason::Normal;
@@ -186,9 +179,9 @@ std::uint8_t session_ai_pick(const Registry& reg, const NpcPool& pool, Entity se
     if (!session_live(reg, session)) return kNoMove;
     const Session& s = reg.get<const Session>(session);
     if (seat >= s.seats) return kNoMove;
-    const SessionProgramHooks* h = reg.try_get<const SessionProgramHooks>(session);
-    if (h == nullptr || h->ai_move == nullptr) return kNoMove;
-    return h->ai_move(reg, pool, session, seat);
+    const ProgramModule& pm = module_of(s);
+    if (pm.ai_move == nullptr) return kNoMove;
+    return pm.ai_move(reg, pool, session, seat);
 }
 
 SessionActResult session_ai_turn(Registry& reg, NpcPool& pool, Entity session,
@@ -223,10 +216,12 @@ std::uint8_t session_move(Registry& reg, NpcPool& pool, Entity session, std::uin
                     break;
             }
             if (!session_live(reg, session)) {
-                if (const SessionProgramHooks* h = reg.try_get<const SessionProgramHooks>(session);
-                    h != nullptr && h->outcome_for != nullptr) {
-                    return h->outcome_for(reg, session, seat);
-                }
+                if (seat >= kProgramSeats) return kProgramNoSaid;
+                const Session& s = reg.get<const Session>(session);
+                const SessionBoard& cb = reg.get<const SessionBoard>(session);
+                const ProgramModule& pm = module_of(s);
+                if (cb.winner >= kProgramSeats) return pm.drawSaid;
+                return cb.winner == seat ? pm.winSaid : pm.loseSaid;
             }
         }
     }
@@ -246,12 +241,6 @@ std::uint8_t session_seat_of(const Registry& reg, Entity session, Entity body) {
     for (std::uint8_t i = 0; i < s->seats; ++i)
         if (s->body[i] == body) return i;
     return kNoSeat;
-}
-
-SeatControl session_seat_control(const Registry& reg, Entity session, std::uint8_t seat) {
-    if (!reg.valid(session) || seat >= kProgramSeats) return SeatControl::External;
-    const SessionBoard* b = reg.try_get<const SessionBoard>(session);
-    return b != nullptr ? b->control[seat] : SeatControl::External;
 }
 
 SessionEndReason session_end_reason(const Registry& reg, Entity session) {
@@ -296,7 +285,7 @@ bool session_live(const Registry& reg, Entity session) {
 
 std::uint8_t session_leave(Registry& reg, NpcPool& pool, Entity session, std::uint8_t seat) {
     if (!session_live(reg, session)) return kProgramNoSaid;
-    const Session& s = reg.get<Session>(session);
+    const Session& s = reg.get<const Session>(session);
     const std::uint8_t leaveMove = kProgramLeave[kProgramModule[s.program]];
     return session_act(reg, pool, session, seat, leaveMove, 0).said;
 }

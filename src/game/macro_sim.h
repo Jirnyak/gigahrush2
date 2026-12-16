@@ -174,7 +174,6 @@ public:
 
     const MacroEvent* last_events() const { return stepEvents_; }
     std::uint32_t last_event_count() const { return stepEventCount_; }
-    std::uint32_t recent_event_count() const { return recentCount_; }
     const MacroEvent* recent_event_at(std::uint32_t i) const;
 
     std::uint64_t cum_births() const { return cumBirths_; }

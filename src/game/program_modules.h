@@ -8,6 +8,7 @@
 #include "ecs/registry.h"
 #include "game/npc_pool.h"
 #include "game/program_table.h"
+#include "game/program_window.h"
 #include "game/programs/dice.h"
 #include "game/programs/tape_decrypt.h"
 #include "game/programs/relay_logic.h"
@@ -17,17 +18,21 @@
 namespace giga::game {
 
 struct ProgramModule {
-    std::uint8_t (*start)(Registry&, NpcPool&, Entity);
-    std::uint8_t (*move)(Registry&, NpcPool&, Entity, std::uint8_t, std::uint8_t);
+    std::uint8_t (*start)(Registry&, NpcPool&, Entity, Session&, SessionBoard&);
+    std::uint8_t (*move)(Registry&, NpcPool&, Entity, Session&, SessionBoard&, std::uint8_t, std::uint8_t);
     std::int32_t (*slot)(const Registry&, Entity, std::uint8_t, std::uint8_t);
+    std::uint8_t (*ai_move)(const Registry&, const NpcPool&, Entity, std::uint8_t);
+    std::uint8_t winSaid;
+    std::uint8_t loseSaid;
+    std::uint8_t drawSaid;
 };
 
 inline constexpr std::array<ProgramModule, kProgramModuleCount> kProgramModules = {{
-    ProgramModule{&dice_start, &dice_move, &dice_slot},
-    ProgramModule{&tape_decrypt_start, &tape_decrypt_move, &tape_decrypt_slot},
-    ProgramModule{&relay_logic_start, &relay_logic_move, &relay_logic_slot},
-    ProgramModule{&signal_tuner_start, &signal_tuner_move, &signal_tuner_slot},
-    ProgramModule{&valve_balance_start, &valve_balance_move, &valve_balance_slot},
+    ProgramModule{&dice_start, &dice_move, &dice_slot, &dice_ai_move, 0, 1, 2},
+    ProgramModule{&tape_decrypt_start, &tape_decrypt_move, &tape_decrypt_slot, &tape_decrypt_ai_move, 0, 1, 1},
+    ProgramModule{&relay_logic_start, &relay_logic_move, &relay_logic_slot, &relay_logic_ai_move, 0, 1, 1},
+    ProgramModule{&signal_tuner_start, &signal_tuner_move, &signal_tuner_slot, &signal_tuner_ai_move, 0, 1, 1},
+    ProgramModule{&valve_balance_start, &valve_balance_move, &valve_balance_slot, &valve_balance_ai_move, 0, 1, 1},
 }};
 
 } // namespace giga::game
