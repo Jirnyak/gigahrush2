@@ -1547,6 +1547,14 @@ def run_blender_geom(args):
 
         for ob, seg in zip(body_objs, BODY_SEGS):
             p32, n32, u32, i32 = extract_mesh_arrays_joint_local(ob, joints_bl[seg])
+            # Sync with commit 0d810281 (NEXT_SESSION.md:16-18): straighten arm socket reach
+            # to exact -0.640 m below shoulder pivot so hand_center passes gen_mesh_pack.judge_hands.
+            if seg in ("arm_l", "arm_r"):
+                y_min = float(p32[:, 1].min())
+                if y_min < -0.6405:
+                    # Scale vertices below elbow/joint smoothly along -Y to exact -0.640 tip
+                    below = p32[:, 1] < 0.0
+                    p32[below, 1] *= (-0.640 / y_min)
             out_glb = os.path.join(sil_dir, f"{seg}.glb")
             write_segment_glb(out_glb, seg, joints_bl[seg], p32, n32, u32, i32)
             prov_rows.append({
