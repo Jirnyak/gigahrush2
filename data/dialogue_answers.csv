@@ -7,6 +7,12 @@ meeting,ОБСТАНОВКА,,,,,ask_status,оценка среды снаряг
 meeting,ИГРАТЬ,has_dice|partner_has_dice,,,,play,раздел мини-игр; условие — объединение условий игр раздела
 meeting,САМОСБОР,samosbor_active,,,,samosbor_warn,активная фаза самосбора на этаже
 meeting,СИРЕНА СБОРА,samosbor_warning,,,,samosbor_warn_talk,на этаже воет сирена предупреждения о скором самосборе
+meeting,В ГЕРМОТРЕВОГЕ,in_hermetic_samosbor,,,,hermetic_panic,в гермоотсеке во время активного сбора
+hermetic_panic,А ЕСЛИ ОТКРЫТЬ ЗАСОВ?,,,,,hermetic_debate,спор об открытии засова
+hermetic_panic,ПЕРЕЖДЁМ В ТИШИНЕ,,,,,lore_hs,пережидать волну
+hermetic_panic,НАЗАД,,,,,meeting,вернуться к разговору
+hermetic_debate,ПЕРЕЖДЁМ В ТИШИНЕ,,,,,lore_hs,засов держать
+hermetic_debate,НАЗАД,,,,,hermetic_panic,вернуться к тревоге
 meeting,УЙТИ,,,,,,
 ask_status,ЧТО ВОКРУГ,,,,,status_calm,текущая оценка обстановки и примет безопасности
 ask_status,ХИМЗАЩИТА,wearing_gasmask,,,,gasmask_ack,на говорящем надет противогаз ИП-4
@@ -141,6 +147,9 @@ ask_survival,ПРО АПТЕЧКУ АИ-2,has_ai2_medkit,,,,lore_ai2_kit,укл�
 ask_survival,ПРО НАШАТЫРЬ,has_ammonia,,,,lore_ammonia_field,применение нашатыря на вылазке
 ask_survival,ШЛЮЗ ПРИ СБОРЕ,in_hermetic_samosbor,,,,lore_hs,разговор внутри гермозоны во время активного самосбора
 ask_survival,ЛОГОВО ТВАРЕЙ,in_nest_room,,,,lore_nest_warn,разговор в комнате с логовом тварей
+ask_survival,ПРО ПОДМЕШЕННЫЙ ЛИФТ,,,,,lore_pseudolift,приметы мимика-лифта
+ask_survival,ПРО РАЗНЫЙ САМОСБОР,,,,,lore_samosbor_kinds,проявления и правило засова
+ask_survival,ПРО КАМЕННЫХ ТВАРЕЙ,,,,,lore_stone_threats,бетонник скульптура бетоноед
 ask_survival,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
 unmasked_fork,,in_toxic_gas_unmasked,,,,gas_unmasked_warn,удушливый газ без ИП-4
 unmasked_fork,,,,,,smoke_unmasked_warn,дым без ИП-4
@@ -177,6 +186,8 @@ ask_reactor,ПРО БЩУ,,,,,lore_reactor_bshu,панельная галере�
 ask_reactor,ПРО КИСЛОТНЫЙ РОВ,,,,,lore_reactor_moat,кольцевой ров вокруг зала
 ask_reactor,ПРО ДОЗИМЕТРИЮ,,,,,lore_reactor_dose,фон и счётчики
 ask_reactor,НАЗАД,,,,,ask_deep_floors,вернуться к глубинным ярусам
+ask_deep,ПРО ЖИЛКУ И ТЕРПЕНЬЕ,int_wil_3,,,,lore_soldering_iron,ум и воля не ниже трёх
+ask_deep,ПРО КРЕПКОЕ ТЕЛО,end_vit_3,,,,lore_endurance,выносливость и живучесть не ниже трёх
 ask_deep,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
 ask_boiler,ПРО КОТЛЫ И ПАР,,,,,lore_boiler_steam,три яруса котлов и давление пара
 ask_boiler,ПРО МАГИСТРАЛИ,,,,,lore_boiler_mains,четыре домена сетей котельной
@@ -289,3 +300,13 @@ deed_fork,,,,,,lore_deed_clean,летопись чиста
 rank_fork,,veteran_lv10,,,,lore_rank_elder,уровень не ниже 10
 rank_fork,,veteran_lv5,,,,lore_rank_seasoned,уровень не ниже 5
 rank_fork,,,,,,lore_rank_green,уровень ниже 5
+d_win,СЫГРАТЬ ЕЩЁ,has_dice|partner_has_dice,,,,play,новый кон
+d_win,ЧТО БАНКИР СКАЖЕТ?,,,,,d_win2,вторая фраза выигрыша
+d_win,ХВАТИТ,,,,,meeting,кончить игру
+d_win2,СЫГРАТЬ ЕЩЁ,has_dice|partner_has_dice,,,,play,новый кон
+d_win2,ХВАТИТ,,,,,meeting,кончить игру
+d_lose,СЫГРАТЬ ЕЩЁ,has_dice|partner_has_dice,,,,play,реванш
+d_lose,ЧТО СКАЖЕШЬ?,,,,,d_lose2,вторая фраза проигрыша
+d_lose,ХВАТИТ,,,,,meeting,кончить игру
+d_lose2,СЫГРАТЬ ЕЩЁ,has_dice|partner_has_dice,,,,play,реванш
+d_lose2,ХВАТИТ,,,,,meeting,кончить игру
