@@ -992,6 +992,42 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
     }
 
     std::uint32_t wingStashes = 0;
+    const std::uint32_t plumHash =
+        hash_u32(ctx.seed ^ 0x70616469u ^ 0x504C554Du);
+    {
+        std::uint8_t hx3 = 0u, hy3 = 0u;
+        fast_hub_cell(3, hx3, hy3);
+        for (int k = 0; k < 4; ++k) {
+            const int px = static_cast<int>(hx3) + 3 + 2 * k;
+            const int py = static_cast<int>(hy3) - 1 - (k & 1);
+            const int floorZ = kStorey - 1;
+            if (!grid.mask(px, py, kStorey).empty() ||
+                surface_face_at(grid, px, py, floorZ, upFace).columns < 56)
+                continue;
+            const PropId kit[4] = {PropId::WaterValve, PropId::CableDrum,
+                                   PropId::GasCylinder, PropId::SupplyCrate};
+            for (int j = 0; j < 4; ++j) {
+                const int lx = wrap_macro(px + j / 2);
+                const int ly = wrap_macro(py + (j & 1));
+                if (grid.mask(lx, ly, kStorey).empty() &&
+                    surface_face_at(grid, lx, ly, floorZ, upFace).columns >= 56) {
+                    const Entity ek = place_prop_standing(
+                        reg, world, layer, lx, ly, floorZ, upFace,
+                        anchor_face_pack(1, -1), kit[j]);
+                    if (ek != entt::null) {
+                        if (j == 3)
+                            attach_crate(reg, ek,
+                                         container_row("plumber_closet"),
+                                         ctx.number,
+                                         hash_u32(plumHash ^
+                                                  (static_cast<std::uint32_t>(k) *
+                                                   0x9E3779B9u)));
+                        ++count;
+                    }
+                }
+            }
+        }
+    }
     const std::uint32_t barrHash =
         hash_u32(ctx.seed ^ 0x70616469u ^ 0x42525243u);
     {
