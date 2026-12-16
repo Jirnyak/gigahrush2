@@ -707,13 +707,9 @@ void stamp_overhead_cranes_and_shafts(MacroGrid& g, SubField<CellType>& sm,
                 }
                 continue;
             }
-            for (int z = 10; z <= 11; ++z) {
+            for (int z = 9; z <= 10; ++z) {
                 for (int wz = 0; wz < kSubDim; ++wz)
                     put_bits(g, sm, cx, ty, z, wz, kThinBracket, mats().rust);
-            }
-            for (int wz = 1; wz <= 6; ++wz) {
-                put_bits(g, sm, cx, ty, 9, wz, kCargoBlock,
-                         (ty & 1) == 0 ? mats().tin : mats().rust);
             }
         }
     }
@@ -780,6 +776,27 @@ void stamp_overhead_cranes_and_shafts(MacroGrid& g, SubField<CellType>& sm,
                 stamp_gantry_cell(g, sm, x, ay - 2, wz1, true);
             }
         }
+    }
+}
+
+void stamp_sanitary_blocks(MacroGrid& g, SubField<CellType>& sm) {
+    for (int ny : kNaveCenterY) {
+        const int y0 = ny - 8;
+        for (int z = 3; z <= 5; ++z) {
+            for (int d = 0; d < 5; ++d) {
+                const int x = 50 + d;
+                if (!(d == 2 && z <= 4))
+                    stamp_thin_wall(g, sm, x, y0, z, 1, mats().brick);
+                stamp_thin_wall(g, sm, x, y0 + 4, z, 1, mats().brick);
+            }
+            for (int d = 1; d < 4; ++d) {
+                stamp_thin_wall(g, sm, 50, y0 + d, z, 0, mats().brick);
+                stamp_thin_wall(g, sm, 54, y0 + d, z, 0, mats().brick);
+            }
+        }
+        for (int dy2 = 0; dy2 < 5; ++dy2)
+            for (int dx2 = 0; dx2 < 5; ++dx2)
+                put_cell(g, sm, 50 + dx2, y0 + dy2, 6, mats().concrete);
     }
 }
 
@@ -989,6 +1006,7 @@ void generate_depot_floor(World& world, int number, const FloorSpec&,
     stamp_lift_bunkers(g, sm);
     stamp_repair_docks(g, sm, plan);
     stamp_overhead_cranes_and_shafts(g, sm, plan);
+    stamp_sanitary_blocks(g, sm);
     stamp_vertical_stairs(g, sm);
     stamp_railcars(g, sm, plan);
     stamp_secrets(g, sm, plan);
@@ -1062,6 +1080,66 @@ std::uint32_t depot_rooms(int number, std::uint32_t seed, FloorRooms& out,
             const RoomBox box{w8(rd.cx - 3), w8(rd.cy - 3), z0, 7u, 7u, kRoomH};
             if (room_declare(out, &box, 1, tag, owner, decl) != kNoRoom) ++n;
         }
+    }
+
+    const DepotPlan plan = build_depot_plan(seed, number);
+
+    for (int ny : kNaveCenterY) {
+        for (std::size_t i = 0; i < kVerbCount; ++i) decl[i] = 0;
+        decl[kVerbToilet] = 20;
+        const std::uint16_t sbOwner =
+            floor_room_owner(spec, seed, number, n, 0u);
+        const RoomBox sanBox{w8(51), w8(ny - 7), kTierWalkZ[0], 3u, 3u,
+                             kRoomH};
+        if (room_declare(out, &sanBox, 1, 0u, sbOwner, decl) != kNoRoom) ++n;
+    }
+
+    for (int ty : kTrackY) {
+        for (std::size_t i = 0; i < kVerbCount; ++i) decl[i] = 0;
+        decl[kVerbStore] = 8;
+        const std::uint16_t pitOwner =
+            floor_room_owner(spec, seed, number, n, 0u);
+        const RoomBox pitBox{0u, w8(ty - 1), kTierWalkZ[0], kMacroDim, 3u,
+                             kRoomH};
+        if (room_declare(out, &pitBox, 1, 0u, pitOwner, decl) != kNoRoom) ++n;
+    }
+
+    for (int ny : kNaveCenterY) {
+        for (std::size_t i = 0; i < kVerbCount; ++i) decl[i] = 0;
+        decl[kVerbStore] = 10;
+        decl[kVerbDrink] = 8;
+        decl[kVerbSocial] = 10;
+        const std::uint16_t naveOwner =
+            floor_room_owner(spec, seed, number, n, 0u);
+        const RoomBox naveBoxes[2] = {
+            RoomBox{0u, w8(ny - 13), kTierWalkZ[0], kMacroDim, 11u, kRoomH},
+            RoomBox{0u, w8(ny + 3), kTierWalkZ[0], kMacroDim, 11u, kRoomH},
+        };
+        if (room_declare(out, naveBoxes, 2, 0u, naveOwner, decl) != kNoRoom)
+            ++n;
+    }
+
+    for (int si = 0; si < 2; ++si) {
+        const SecretNiche& sn = kS1Candidates[plan.s1Pick[si]];
+        for (std::size_t i = 0; i < kVerbCount; ++i) decl[i] = 0;
+        decl[kVerbStore] = 24;
+        const std::uint16_t s1Owner =
+            floor_room_owner(spec, seed, number, n, 0u);
+        const RoomBox s1Box{w8(sn.cx - 1),
+                            w8(sn.openDirY > 0 ? sn.cy - 1 : sn.cy - 4),
+                            kTierWalkZ[0], 3u, 6u, kRoomH};
+        if (room_declare(out, &s1Box, 1, 0u, s1Owner, decl) != kNoRoom) ++n;
+    }
+
+    for (int vi = 0; vi < 2; ++vi) {
+        const int* sv = kS2Candidates[plan.s2Pick[vi]];
+        for (std::size_t i = 0; i < kVerbCount; ++i) decl[i] = 0;
+        decl[kVerbStore] = 20;
+        const std::uint16_t s2Owner =
+            floor_room_owner(spec, seed, number, n, 0u);
+        const RoomBox s2Box{w8(sv[0] - 2), w8(sv[1] - 4), kTierWalkZ[0], 5u, 9u,
+                            kRoomH};
+        if (room_declare(out, &s2Box, 1, 0u, s2Owner, decl) != kNoRoom) ++n;
     }
     return n;
 }
