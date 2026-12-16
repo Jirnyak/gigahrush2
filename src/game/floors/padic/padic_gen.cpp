@@ -464,6 +464,10 @@ void stamp_sandwich(MacroGrid& g, SubField<CellType>& sm, const Plan& p,
                     } else if (x == (r.x0 + r.x1) / 2) {
                         put_bits(g, sm, x, y, zc, kFloorW, kWallX34,
                                  mats().rust);
+                    } else if ((bAbove & 1) != 0 &&
+                               (dyR == 0 || dxR == 0)) {
+                        put_bits(g, sm, x, y, zc, kFloorW, 0x000000003C3C0000ull,
+                                 mats().wood);
                     }
                     continue;
                 }
@@ -753,6 +757,8 @@ void stamp_stair(MacroGrid& g, SubField<CellType>& sm, const PlanStair& st,
                 for (int SY = SY0; SY < SY0 + 8; ++SY)
                     for (int L = Lb; L < Lb + 6; ++L)
                         put_sub(g, sm, X, Y, b, SX, SY, L, mats().rubble);
+                for (int SY = SY0 + 3; SY < SY0 + 5; ++SY)
+                    put_sub(g, sm, X, Y, b, SX, SY, Lb + 6, mats().wood);
             }
         }
     }
