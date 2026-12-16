@@ -39,6 +39,11 @@ struct SlaMats {
     CellType rust;
     CellType terrazzo;
     CellType tin;
+    CellType ceramic;
+    CellType ceramic_tile;
+    CellType white_ceramic_tile;
+    CellType rubble_wood;
+    CellType slab_tan;
     CellType tread;
     CellType wood;
 };
@@ -62,6 +67,11 @@ const SlaMats& sla_mats() {
         material_row("rust"),
         material_row("terrazzo"),
         material_row("tin"),
+        material_row("ceramic"),
+        material_row("ceramic_tile"),
+        material_row("white_ceramic_tile"),
+        material_row("rubble_wood"),
+        material_row("slab_tan"),
         material_row("tread"),
         material_row("wood")};
     return m;
@@ -168,10 +178,12 @@ inline constexpr SlaSecretChamber kSlaS1Candidates[4] = {
 
 struct SlaPlan {
     std::uint32_t salt = 0;
+    std::uint32_t deckSalt = 0;
     int qTheme[4] = {0, 1, 2, 3};
     int s1Pick[2] = {0, 1};
     int crackedVatIdx = 0;
     int chuteSlideDir[4] = {1, -1, -1, 1};
+    int sluiceSection[4] = {3, 3, 3, 3};
 };
 
 SlaPlan sla_build_plan(std::uint32_t seed, int number) {
@@ -190,6 +202,13 @@ SlaPlan sla_build_plan(std::uint32_t seed, int number) {
     p.crackedVatIdx = static_cast<int>((p.salt >> 5) & 15u);
     for (int i = 0; i < 4; ++i) {
         p.chuteSlideDir[i] = (((p.salt >> (10 + i)) & 1u) != 0u) ? 1 : -1;
+    }
+    p.deckSalt = hash_u32(seed ^ (static_cast<std::uint32_t>(number) * 0x9E3779B9u) ^
+                          0x51A0DE70u);
+    if (p.deckSalt == 0u) p.deckSalt = 0x51A0DE70u;
+    for (int i = 0; i < 4; ++i) {
+        p.sluiceSection[i] =
+            static_cast<int>((p.deckSalt >> (14 + 3 * i)) & 7u);
     }
     return p;
 }
@@ -226,6 +245,25 @@ bool sla_is_trough_grate(int x, int y) {
         }
     }
     return false;
+}
+
+inline constexpr int kSlaSluiceSections = 8;
+
+bool sla_sluis_open_at(const SlaPlan& plan, int x, int y) {
+    const int wx = wrap_macro(x);
+    for (int ti = 0; ti < 4; ++ti) {
+        if (wx != wrap_macro(kSlaTroughX[ti])) continue;
+        return static_cast<int>((wrap_macro(y) / 16) % kSlaSluiceSections) ==
+               plan.sluiceSection[ti];
+    }
+    return false;
+}
+
+bool sla_deck_broken(const SlaPlan& plan, int kind, int i) {
+    return (hash_u32(plan.deckSalt ^
+                     (static_cast<std::uint32_t>(kind * 29 + i + 1) *
+                      0x9E3779B9u)) &
+            3u) == 0u;
 }
 
 int sla_nave_ceil_z(int x) {
@@ -303,6 +341,15 @@ void sla_stamp_fragile_wood_deck(MacroGrid& g, SubField<CellType>& sm, int x,
     put_bits(g, sm, x, y, walkZ - 1, 7, kSlaAllBits, sla_mats().wood);
 }
 
+void sla_stamp_broken_wood_deck(MacroGrid& g, SubField<CellType>& sm, int x,
+                                int y, int walkZ) {
+    put_bits(g, sm, x, y, walkZ - 1, 6, kSlaEdgeY0 | kSlaEdgeY7,
+             sla_mats().rubble_wood);
+    put_bits(g, sm, x, y, walkZ - 1, 7,
+             kSlaGrateBars & (kSlaEdgeY0 | kSlaEdgeY7),
+             sla_mats().rubble_wood);
+}
+
 void sla_stamp_rail(MacroGrid& g, SubField<CellType>& sm, int x, int y,
                     int walkZ, std::uint64_t edgeBits,
                     std::uint64_t postBits) {
@@ -342,8 +389,14 @@ void sla_stamp_solid_shell(MacroGrid& g, SubField<CellType>& sm,
                                      sla_mats().concrete);
                         put_bits(g, sm, x, y, 2, 4, kSlaAllBits,
                                  sla_mats().asphalt);
-                        put_bits(g, sm, x, y, 2, 7, kSlaGrateBars,
-                                 sla_mats().tread);
+                        if (sla_sluis_open_at(plan, x, y))
+                            put_bits(g, sm, x, y, 2, 5,
+                                     kSlaGrateBars &
+                                         (kSlaEdgeY0 | kSlaEdgeY7),
+                                     sla_mats().rubble_wood);
+                        else
+                            put_bits(g, sm, x, y, 2, 7, kSlaGrateBars,
+                                     sla_mats().tread);
                         continue;
                     }
                     put_cell(g, sm, x, y, 2, sla_mats().concrete);
@@ -496,7 +549,7 @@ void sla_stamp_side_chambers(MacroGrid& g, SubField<CellType>& sm) {
                                    : (z == wz0 + 1 && (d == -2 || d == 2)
                                           ? sla_mats().glass
                                           : (role == kSlaRoleColdVault
-                                                 ? sla_mats().tin
+                                                 ? sla_mats().white_ceramic_tile
                                                  : sla_mats().dirty_concrete)));
                         sla_stamp_thin_wall(g, sm, wx, wy, z, axis, mat);
                     };
@@ -605,7 +658,10 @@ void sla_stamp_hooks_catwalks_and_chutes(MacroGrid& g, SubField<CellType>& sm,
             }
             const bool fragileHigh = ((y & 7) == 3 || (y & 7) == 4);
             if (fragileHigh) {
-                sla_stamp_fragile_wood_deck(g, sm, nx, y, kSlaHighWalkZ);
+                if (sla_deck_broken(plan, 0, wrap_macro(y) >> 3))
+                    sla_stamp_broken_wood_deck(g, sm, nx, y, kSlaHighWalkZ);
+                else
+                    sla_stamp_fragile_wood_deck(g, sm, nx, y, kSlaHighWalkZ);
             } else {
                 sla_stamp_catwalk(g, sm, nx, y, kSlaHighWalkZ, (y & 3) == 0);
             }
@@ -625,8 +681,15 @@ void sla_stamp_hooks_catwalks_and_chutes(MacroGrid& g, SubField<CellType>& sm,
                  std::abs(wrap_delta(100, x, kSlaDim)) <= 2 ||
                  std::abs(wrap_delta(124, x, kSlaDim)) <= 2);
             if (overTrough) {
-                sla_stamp_fragile_wood_deck(g, sm, x, ay - 3, wz1);
-                sla_stamp_fragile_wood_deck(g, sm, x, ay + 3, wz1);
+                const int di = (wrap_macro(x) >> 2) & 31;
+                if (sla_deck_broken(plan, 1, di))
+                    sla_stamp_broken_wood_deck(g, sm, x, ay - 3, wz1);
+                else
+                    sla_stamp_fragile_wood_deck(g, sm, x, ay - 3, wz1);
+                if (sla_deck_broken(plan, 2, di))
+                    sla_stamp_broken_wood_deck(g, sm, x, ay + 3, wz1);
+                else
+                    sla_stamp_fragile_wood_deck(g, sm, x, ay + 3, wz1);
             } else {
                 sla_stamp_catwalk(g, sm, x, ay, wz1, true);
                 sla_stamp_catwalk(g, sm, x, ay + 1, wz1, (x & 3) == 0);
@@ -646,7 +709,10 @@ void sla_stamp_hooks_catwalks_and_chutes(MacroGrid& g, SubField<CellType>& sm,
         for (int nx : kSlaNaveCenterX) {
             for (int dx = -16; dx <= 16; ++dx) {
                 if (std::abs(dx) <= 1) continue;
-                sla_stamp_fragile_wood_deck(g, sm, nx + dx, y, wz1);
+                if (sla_deck_broken(plan, 3, (y >> 4) * 33 + dx + 16))
+                    sla_stamp_broken_wood_deck(g, sm, nx + dx, y, wz1);
+                else
+                    sla_stamp_fragile_wood_deck(g, sm, nx + dx, y, wz1);
             }
         }
     }
@@ -799,9 +865,86 @@ void sla_stamp_s1_secrets(MacroGrid& g, SubField<CellType>& sm,
                 for (int wz = 0; wz < kSubDim; ++wz) {
                     const CellType mat = (z == 5 && dy == 0 && wz >= 5)
                         ? sla_mats().glass
-                        : sla_mats().plaster;
+                        : (z == 3 ? sla_mats().ceramic_tile
+                                  : sla_mats().plaster);
                     put_bits(g, sm, frontX, ss.cy + dy, z, wz, faceBits, mat);
                 }
+            }
+        }
+    }
+}
+
+void sla_stamp_trough_exits(MacroGrid& g, SubField<CellType>& sm) {
+    for (int tx : kSlaTroughX) {
+        for (int y = 0; y < kSlaDim; ++y) {
+            const int my = wrap_macro(y) & 15;
+            if (my != 8 && my != 9) continue;
+            put_bits(g, sm, tx, y, 2, 5, kSlaAllBits, sla_mats().tread);
+            put_bits(g, sm, tx, y, 2, 6, kSlaAllBits, sla_mats().tread);
+            if (my == 9)
+                put_bits(g, sm, tx, y, 2, 7, kSlaAllBits, sla_mats().tread);
+        }
+    }
+}
+
+void sla_stamp_vat_exits(MacroGrid& g, SubField<CellType>& sm) {
+    for (int tx : kSlaTroughX) {
+        for (int vy : kSlaVatY) {
+            for (int s = 0; s < 2; ++s) {
+                const int sx = s == 0 ? 1 : -1;
+                const int sy = s == 0 ? 1 : -1;
+                for (int wz = 0; wz <= 1; ++wz) {
+                    put_bits(g, sm, tx + sx, vy + sy, 10, wz, kSlaAllBits,
+                             sla_mats().tread);
+                    put_bits(g, sm, tx + sx, vy + sy, 11, wz, kSlaAllBits,
+                             sla_mats().tread);
+                }
+                put_bits(g, sm, tx + sx, vy + sy, 11, 2, kSlaAllBits,
+                         sla_mats().tread);
+            }
+        }
+    }
+}
+
+void sla_stamp_high_crossings(MacroGrid& g, SubField<CellType>& sm) {
+    for (int nx : kSlaNaveCenterX) {
+        for (int y = 8; y < kSlaDim; y += 16) {
+            for (int dx = 2; dx <= 7; ++dx) {
+                sla_stamp_catwalk(g, sm, nx + dx, y, kSlaHighWalkZ, dx == 7);
+                sla_stamp_catwalk(g, sm, nx - dx, y, kSlaHighWalkZ, dx == 7);
+            }
+            sla_stamp_rail(g, sm, nx + 7, y, kSlaHighWalkZ, kSlaEdgeY7,
+                           kSlaPostsY7);
+            sla_stamp_rail(g, sm, nx - 7, y, kSlaHighWalkZ, kSlaEdgeY0,
+                           kSlaPostsY0);
+        }
+    }
+}
+
+void sla_stamp_nave_detail(MacroGrid& g, SubField<CellType>& sm) {
+    for (int nx : kSlaNaveCenterX) {
+        for (int y = 0; y < kSlaDim; ++y) {
+            const std::uint64_t streak = kSlaThinHook >> ((y & 7) * 8);
+            for (int z = 3; z <= 6; ++z) {
+                put_bits(g, sm, nx + kSlaNaveHalfW + 1, y, z, 7, streak,
+                         sla_mats().rust);
+                put_bits(g, sm, nx - kSlaNaveHalfW - 1, y, z, 7, streak,
+                         sla_mats().rust);
+            }
+        }
+    }
+    for (int tx : kSlaTroughX) {
+        for (int y = 0; y < kSlaDim; ++y) {
+            if (sla_is_trough(tx + 1, y) || sla_is_trough(tx - 1, y)) continue;
+            put_bits(g, sm, tx + 1, y, 2, 7, kSlaEdgeY0 | kSlaEdgeY7,
+                     sla_mats().ceramic_tile);
+            put_bits(g, sm, tx - 1, y, 2, 7, kSlaEdgeY0 | kSlaEdgeY7,
+                     sla_mats().ceramic_tile);
+            if ((y & 7) == 0) {
+                put_bits(g, sm, tx + 1, y, 2, 6, kSlaEdgeY0 | kSlaEdgeY7,
+                         sla_mats().slab_tan);
+                put_bits(g, sm, tx - 1, y, 2, 6, kSlaEdgeY0 | kSlaEdgeY7,
+                         sla_mats().slab_tan);
             }
         }
     }
@@ -867,7 +1010,10 @@ void slaughterhouse_apply_rules(World& world, int number, const FloorSpec&,
 
     for (int tx : kSlaTroughX) {
         for (int y = 0; y < kSlaDim; ++y) {
-            const int hi = sla_is_trough_grate(tx, y) ? 6 : 7;
+            const int hi = (sla_is_trough_grate(tx, y) &&
+                            !sla_sluis_open_at(plan, tx, y))
+                               ? 6
+                               : 7;
             sla_fill_liquid_layers(world, tx, y, 2, 5, hi, cBlood);
         }
     }
@@ -926,6 +1072,10 @@ void generate_slaughterhouse_floor(World& world, int number, const FloorSpec&,
     sla_stamp_side_chambers(g, sm);
     sla_stamp_suspended_acid_vats(g, sm, plan);
     sla_stamp_hooks_catwalks_and_chutes(g, sm, plan);
+    sla_stamp_high_crossings(g, sm);
+    sla_stamp_trough_exits(g, sm);
+    sla_stamp_vat_exits(g, sm);
+    sla_stamp_nave_detail(g, sm);
     sla_stamp_stairs(g, sm);
     sla_stamp_s1_secrets(g, sm, plan);
 }
@@ -967,6 +1117,7 @@ std::uint32_t slaughterhouse_doorways(int, std::uint32_t,
 
 std::uint32_t slaughterhouse_rooms(int number, std::uint32_t seed,
                                    FloorRooms& out, const FloorSpec* spec) {
+    const SlaPlan plan = sla_build_plan(seed, number);
     std::int16_t decl[kVerbCount] = {};
     std::uint32_t n = 0u;
 
@@ -1008,6 +1159,33 @@ std::uint32_t slaughterhouse_rooms(int number, std::uint32_t seed,
                               kSlaRoomH};
             if (room_declare(out, &box, 1, tag, owner, decl) != kNoRoom) ++n;
         }
+    }
+
+    for (int nx : kSlaNaveCenterX) {
+        for (int half = 0; half < 2; ++half) {
+            const int y0 = half == 0 ? 8 : 72;
+            sla_fill_declared(kSlaRoleButcherDock, decl);
+            const RoomBox box{sla_w8(nx - 6), sla_w8(y0), 3u, 13u, 56u,
+                              kSlaRoomH};
+            const std::uint16_t owner =
+                floor_room_owner(spec, seed, number, n, 0u);
+            if (room_declare(out, &box, 1, 0u, owner, decl) != kNoRoom) ++n;
+        }
+        sla_fill_declared(kSlaRoleGuardPost, decl);
+        const RoomBox hbox{sla_w8(nx - 1), sla_w8(8), kSlaHighWalkZ, 3u, 112u,
+                           kSlaRoomH};
+        const std::uint16_t ownerH =
+            floor_room_owner(spec, seed, number, n, 0u);
+        if (room_declare(out, &hbox, 1, 0u, ownerH, decl) != kNoRoom) ++n;
+    }
+
+    for (int si = 0; si < 2; ++si) {
+        const SlaSecretChamber& ss = kSlaS1Candidates[plan.s1Pick[si]];
+        sla_fill_declared(kSlaRoleVetLab, decl);
+        const int x0 = ss.openDirX > 0 ? ss.cx - 1 : ss.cx - 4;
+        const RoomBox box{sla_w8(x0), sla_w8(ss.cy - 1), 3u, 6u, 3u, kSlaRoomH};
+        const std::uint16_t owner = floor_room_owner(spec, seed, number, n, 0u);
+        if (room_declare(out, &box, 1, 0u, owner, decl) != kNoRoom) ++n;
     }
     return n;
 }
