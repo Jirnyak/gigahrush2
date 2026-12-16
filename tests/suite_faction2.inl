@@ -419,4 +419,101 @@ static void test_faction2_all() {
         bus.clear();
         CHECK(bus.dropped() == 2);                    // since-init, on purpose
     }
+
+    {
+        Registry reg;
+        NpcPool pool;
+        pool.init();
+        EventBus bus;
+        bus.init();
+        World w;
+        FloorRooms rooms;
+        Chronicle chron;
+        FactionRelations rel = kBaseFactionMatrix;
+        rel.at(kPly, kCit) = 50;
+        rel.at(kCit, kPly) = 50;
+
+        const vec3 home{40.0f, 40.0f, 10.0f};
+        NpcId defId = 0;
+        Entity def = make_body(reg, pool, Faction::Own, home, 100, defId);
+        NpcId witId = 0;
+        make_body(reg, pool, Faction::Citizens, vec3{home.x + 2.0f, home.y, home.z}, 100, witId);
+
+        {
+            NpcId aggId = 0;
+            Entity agg = make_body(reg, pool, Faction::Citizens, home, 100, aggId);
+            const NpcHandle aggH = npc_handle(aggId, reg.get<NpcRef>(agg).gen);
+            const DamageResult hit1 = apply_damage(
+                reg, pool, def, 10, DamageChannel::Kinetic, agg,
+                nullptr, nullptr, nullptr, 0u, nullptr, 10u);
+            CHECK(hit1.applied == 10);
+            const Offence* defOff = reg.try_get<const Offence>(def);
+            CHECK(defOff != nullptr && defOff->whoHandle == aggH && !defOff->retaliatory);
+
+            const DamageResult kill1 = apply_damage(
+                reg, pool, agg, 200, DamageChannel::Kinetic, def,
+                nullptr, nullptr, nullptr, 0u, nullptr, 11u);
+            CHECK(kill1.lethal);
+            pool.kill(aggId);
+            deed_publish(bus, kVerbKill, def, aggH, home, 11u);
+            const std::int8_t before = rel.at(kPly, kCit);
+            const WitnessTick wt = witness_step(
+                reg, pool, rel, bus, rooms, chron, w, kLayer, 0, 11u);
+            CHECK(wt.witnessed == 1);
+            CHECK(wt.changes == 0);
+            CHECK(rel.at(kPly, kCit) == before);
+            bus.clear();
+        }
+
+        {
+            NpcId vicId = 0;
+            Entity vic = make_body(reg, pool, Faction::Citizens, home, 100, vicId);
+            const NpcHandle vicH = npc_handle(vicId, reg.get<NpcRef>(vic).gen);
+            (void)apply_damage(reg, pool, vic, 10, DamageChannel::Kinetic, def,
+                               nullptr, nullptr, nullptr, 0u, nullptr, 20u);
+            (void)apply_damage(reg, pool, def, 10, DamageChannel::Kinetic, vic,
+                               nullptr, nullptr, nullptr, 0u, nullptr, 21u);
+            const Offence* aggOff = reg.try_get<const Offence>(def);
+            CHECK(aggOff != nullptr && aggOff->whoHandle == vicH && aggOff->retaliatory);
+
+            pool.kill(vicId);
+            deed_publish(bus, kVerbKill, def, vicH, home, 22u);
+            const std::int8_t before = rel.at(kPly, kCit);
+            const WitnessTick wt = witness_step(
+                reg, pool, rel, bus, rooms, chron, w, kLayer, 0, 22u);
+            CHECK(wt.changes == 1);
+            CHECK(rel.at(kPly, kCit) < before);
+            bus.clear();
+        }
+
+        {
+            LevelStack stack;
+            const LayerId dropLayer = stack.push_layer();
+            ItemId vest = kInvalidItem;
+            for (std::uint32_t i = 1; i <= kItemCount; ++i) {
+                const ItemId id = item_of_row(i);
+                if (item_def(id).equipRole == FormRole::Rigid) {
+                    vest = id;
+                    break;
+                }
+            }
+            CHECK(item_valid(vest));
+            const NpcId nid = pool.spawn();
+            pool.hp(nid) = 100;
+            pool.max_hp(nid) = 100;
+            const Entity body = embody(reg, pool, nid, dropLayer);
+            reg.get<Transform>(body).pos = vec3{20.0f, 20.0f, 10.0f};
+            Inventory& inv = pool.inventory(nid);
+            Equipped& eq = reg.get<Equipped>(body);
+            inv.slots[0] = ItemSlot{vest, 1u, kChargeNew};
+            CHECK(equip_item(inv, eq, 0));
+            reg.emplace<Dead>(body, Dead{kWorldActor, 0});
+            const std::uint32_t dropped = drop_dead_hands(reg, pool, stack, dropLayer);
+            CHECK(dropped == 1u);
+            bool sawVest = false;
+            for (auto pe : reg.view<const Pickup>())
+                if (reg.get<const Pickup>(pe).item == vest) sawVest = true;
+            CHECK(sawVest && equip_cell(eq, kTorsoSlot) == kEquipNone);
+        }
+    }
 }

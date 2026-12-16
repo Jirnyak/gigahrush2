@@ -175,8 +175,17 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
     if (tick != kNoTick && out.applied > 0 && source != target && reg.valid(source) &&
         reg.any_of<NpcRef, MobRef>(source))
         if (const Transform* st = reg.try_get<const Transform>(source);
-            st != nullptr && vec3_finite(st->pos))
-            reg.emplace_or_replace<Offence>(target, Offence{source, st->pos, tick});
+            st != nullptr && vec3_finite(st->pos)) {
+            NpcHandle srcHandle = kInvalidHandle;
+            if (const NpcRef* sr = reg.try_get<const NpcRef>(source);
+                sr != nullptr && npc_ref_current(pool, *sr))
+                srcHandle = npc_handle(sr->id, sr->gen);
+            const Offence* srcOff = reg.try_get<const Offence>(source);
+            const bool retaliatory = srcOff != nullptr && srcOff->who == target &&
+                                     !srcOff->retaliatory;
+            reg.emplace_or_replace<Offence>(
+                target, Offence{source, st->pos, tick, srcHandle, retaliatory});
+        }
 
     const bool bleeds = stain != nullptr && stain->world != nullptr && stain->dirty != nullptr;
     if ((particles || bleeds) && out.applied > 0 && ch != DamageChannel::Psi) {

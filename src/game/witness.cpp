@@ -111,6 +111,11 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         const bool hasVictim = victimHandle != kInvalidHandle && pool.handle_owns_row(victimHandle);
         const bool overSelf = hasVictim && victimHandle == actorHandle;
         const std::uint8_t rowV = hasVictim ? rel_row(pool, victim) : 0;
+        const bool combatVerb = (verb == kVerbStrike || verb == kVerbKill);
+        const Offence* actorOff = combatVerb ? reg.try_get<const Offence>(actor) : nullptr;
+        const bool selfDefense = hasVictim && actorOff != nullptr &&
+                                 actorOff->whoHandle == victimHandle &&
+                                 !actorOff->retaliatory;
 
         const RoomId rid = room_at(rooms, dx, dy, dz);
         const bool validRoom = (rid != kNoRoom && rid <= rooms.records.size());
@@ -179,6 +184,7 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
             // Жертва, ВРАЖДЕБНАЯ свидетелю, зануляет цену для него:
             // лечишь врага — не заслуга, бьёшь врага — не преступление.
             if (hasVictim && rel.at(rowW, rowV) < 0) continue;
+            if (selfDefense) continue;
 
             int delta = kVerbRelDelta[verb];
             if (rec != nullptr && rec->owner >= 1 &&
@@ -197,7 +203,7 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
 
         if (anyWitness) {
             ++out.witnessed;
-            if (rec != nullptr && !overSelf) {
+            if (rec != nullptr && !overSelf && !selfDefense) {
                 const int nr = rec->rep + kVerbRepDelta[verb];
                 rec->rep = static_cast<std::int16_t>(
                     nr < -32000 ? -32000 : (nr > 32000 ? 32000 : nr));

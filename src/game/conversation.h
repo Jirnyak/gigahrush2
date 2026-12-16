@@ -56,7 +56,7 @@ struct ConvOption {
     ConvDoor door = ConvDoor::None;
 };
 
-inline constexpr std::size_t kConvMaxOptions = 16;
+inline constexpr std::size_t kConvMaxOptions = 24;
 
 // текст узла пишется в ctx.line ОДИН раз, на входе в узел: слот реплики тянет память речи и повторный вызов сменил бы фразу
 bool conv_enter(ConvContext& ctx, VerbId verb, ConvState& st);

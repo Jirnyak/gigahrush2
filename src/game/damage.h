@@ -72,6 +72,8 @@ struct Offence {
     Entity who = entt::null;
     vec3 from{0.0f, 0.0f, 0.0f};
     std::uint64_t tick = 0;
+    NpcHandle whoHandle = kInvalidHandle;
+    bool retaliatory = false;
 };
 
 inline constexpr std::uint64_t kNoTick = ~std::uint64_t{0};
