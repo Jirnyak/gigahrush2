@@ -169,6 +169,8 @@ NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
         give_sheet(pool, id,
                    random_rpg(static_cast<std::uint8_t>(1 + (r % 10u)), id));
         pool.faction(id) = sample_faction(spec.factionMix, hash_u32(r ^ 0x51ed270bu));
+// Мозг — из профиля спавна, а не из фракции. Пока у анкеты нет своего поля, профиль берётся той же строкой factionMix (порядок строк modules.csv зеркалит прежний kFactionTraits).
+        pool.brain(id) = static_cast<std::uint8_t>(pool.faction(id));
         seed_pocket(pool, id, floor, spec, r);
         ++placed;
     }

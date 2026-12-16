@@ -124,7 +124,8 @@ Each NPC row carries (`src/game/npc_pool.h`):
   special case: embodiment shares the same pool row. See [src/game/inventory.h](src/game/inventory.h).
 
 Because the tables are flat and dense they **serialize verbatim** with the save
-(`NpcPool::save_rows` / `load_rows`; v52: строка пула — 611 Б без имён,
+(`NpcPool::save_rows` / `load_rows`; v53: строка пула — 612 Б с байтом мозга
+(Б28, после фракции) и без имён,
 `kPoolFixedWire` из [src/game/npc_pool_wire.h](src/game/npc_pool_wire.h) —
 все числа формата сейва в одном заголовке; имена — хвостом под флагом,
 блоки отношений — по presence-битмапу строк).

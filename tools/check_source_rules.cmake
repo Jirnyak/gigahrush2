@@ -1961,7 +1961,7 @@ set(GIGA_TEST_FILES
     suite_zonenav.inl verlet_test.cpp world_test.cpp zone_fixture.inl)
 set(GIGA_TEST_NAMES
     world_test medium_test verlet_test game_test source_rules wired tables_fresh
-    csv_columns row_law ladder core_lock)
+    csv_columns row_law ladder ladder_acyclic core_lock)
 file(GLOB _gt_found RELATIVE "${GIGA_ROOT}/tests" "${GIGA_ROOT}/tests/*")
 foreach(_f IN LISTS _gt_found)
     list(FIND GIGA_TEST_FILES "${_f}" _gti)

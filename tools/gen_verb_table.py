@@ -37,7 +37,18 @@ OUT_PATH = os.path.join(REPO, "src", "game", "verb_table.h")
 
 EXPECTED_COLS = ["id", "name", "patience_e3", "need", "demand_weight_e3",
                  "demand_floor_e3", "rel_delta", "rep_delta", "turf_mult_e3",
-                 "victim_mult_e3", "sound", "xp", "note"]
+                 "victim_mult_e3", "sound", "xp", "note",
+                 # Б28 ЭТАП 1 (§1): «намерение = строка + что ищет» + класс
+                 # исполнения + веса режима + TTL памяти + группа речи.
+                 "target", "steer", "base_w_e3", "urgent_w_e3",
+                 "threat_w_e3", "mem_ttl_s", "speech_group"]
+
+# Род цели глагола (план §1: none|zone|interact|npc|cell).
+TARGETS = ["none", "zone", "interact", "npc", "cell"]
+# Класс исполнения — как тело ведёт себя, исполняя глагол.
+STEERS = ["none", "to_zone", "to_interact", "to_npc", "away", "pursue", "hold"]
+# Группа для speech_situation (план §1).
+SPEECH_GROUPS = ["none", "fear", "care", "work", "alarm", "smalltalk"]
 
 # Битовая маска нужд (lockstep с NeedBit в src/game/needs.h — place.cpp
 # проверяет совпадение static_assert'ами).
@@ -134,6 +145,30 @@ def main():
                 die("%r: %s %r is not an integer" % (vid, col, row[col]))
             if not (lo <= val <= hi):
                 die("%r: %s %d out of [%d, %d]" % (vid, col, val, lo, hi))
+        # Б28 ЭТАП 1: цель, класс исполнения, веса режима, TTL памяти, группа речи.
+        for col, allowed in (("target", TARGETS), ("steer", STEERS),
+                             ("speech_group", SPEECH_GROUPS)):
+            tok = (row[col] or "").strip()
+            if tok not in allowed:
+                die("%r: %s %r is not one of %s"
+                    % (vid, col, tok, "|".join(allowed)))
+        # Веса — целые литералы весовой функции score_intents (план §1:
+        # «- urgent*30, - threat*42 ... по строкам»; threat может быть
+        # отрицательным — строка patrol питается угрозой, а не гасится ей).
+        for col in ("base_w_e3", "urgent_w_e3", "threat_w_e3"):
+            try:
+                wv = int(row[col])
+            except ValueError:
+                die("%r: %s %r is not an integer" % (vid, col, row[col]))
+            if not (-1000 <= wv <= 4000):
+                die("%r: %s %d out of [-1000, 4000]" % (vid, col, wv))
+        try:
+            ttl = int(row["mem_ttl_s"])
+        except ValueError:
+            die("%r: mem_ttl_s %r is not an integer"
+                % (vid, row["mem_ttl_s"]))
+        if not (0 <= ttl <= 65535):
+            die("%r: mem_ttl_s %d out of [0, 65535]" % (vid, ttl))
 
     lines = []
     w = lines.append
@@ -160,6 +195,26 @@ def main():
     w("")
     w("// Ordinal into every verb-indexed vector (demand, offer, declared, price).")
     w("using VerbId = std::uint8_t;")
+    w("")
+    w("// Б28 ЭТАП 1 (§1): род цели глагола — «что ищет» (решение владельца:")
+    w("// намерение = строка verbs.csv + что ищет).")
+    w("enum class VerbTarget : std::uint8_t {")
+    for t in TARGETS:
+        w("    %s," % camel(t))
+    w("};")
+    w("")
+    w("// Класс исполнения — как тело ведёт себя, исполняя глагол (план §1;")
+    w("// замена switch по IntentId в ai_step/ai_patrol_step/ai_fight_step).")
+    w("enum class VerbSteer : std::uint8_t {")
+    for s in STEERS:
+        w("    %s," % camel(s))
+    w("};")
+    w("")
+    w("// Группа речи для speech_situation (план §1; none = речевой ситуации нет).")
+    w("enum class VerbSpeechGroup : std::uint8_t {")
+    for g in SPEECH_GROUPS:
+        w("    %s," % camel(g))
+    w("};")
     w("")
     for i, row in enumerate(rows):
         vid = row["id"].strip()
@@ -236,6 +291,52 @@ def main():
         w("    %s,  // %s" % (row["xp"].strip(), row["id"].strip()))
     w("};")
     w("")
+    w("// Б28 ЭТАП 1 (§1): словарь исполнения глагола — род цели («что ищет»),")
+    w("// класс исполнения (как ведёт себя тело), веса режима, TTL факта памяти,")
+    w("// группа речи. Веса — ЦЕЛЫЕ литералы весовой функции score_intents как в")
+    w("// коде (план §1 «- urgent*30, - threat*42 ... по строкам»); суффикс _e3 —")
+    w("// из плана, деления на 1000 при чтении НЕТ. Отрицательный threat_w_e3")
+    w("// (patrol) означает, что угроза питает глагол, а не гасит его.")
+    w("inline constexpr VerbTarget kVerbTarget[kVerbCount] = {")
+    for row in rows:
+        w("    VerbTarget::%s,  // %s" % (camel((row["target"] or "none").strip()), row["id"].strip()))
+    w("};")
+    w("")
+    w("inline constexpr VerbSteer kVerbSteer[kVerbCount] = {")
+    for row in rows:
+        w("    VerbSteer::%s,  // %s" % (camel((row["steer"] or "none").strip()), row["id"].strip()))
+    w("};")
+    w("")
+    w("inline constexpr std::int16_t kVerbBaseW[kVerbCount] = {")
+    for row in rows:
+        w("    %s,  // %s" % (row["base_w_e3"].strip(), row["id"].strip()))
+    w("};")
+    w("")
+    w("inline constexpr std::int16_t kVerbUrgentW[kVerbCount] = {")
+    for row in rows:
+        w("    %s,  // %s" % (row["urgent_w_e3"].strip(), row["id"].strip()))
+    w("};")
+    w("")
+    w("inline constexpr std::int16_t kVerbThreatW[kVerbCount] = {")
+    for row in rows:
+        w("    %s,  // %s" % (row["threat_w_e3"].strip(), row["id"].strip()))
+    w("};")
+    w("")
+    w("// TTL факта памяти этого глагола, секунд (0 = глагол памяти не заводит).")
+    w("inline constexpr std::uint16_t kVerbMemTtlS[kVerbCount] = {")
+    for row in rows:
+        w("    %s,  // %s" % (row["mem_ttl_s"].strip(), row["id"].strip()))
+    w("};")
+    w("")
+    w("inline constexpr VerbSpeechGroup kVerbSpeechGroup[kVerbCount] = {")
+    for row in rows:
+        w("    VerbSpeechGroup::%s,  // %s" % (camel((row["speech_group"] or "none").strip()), row["id"].strip()))
+    w("};")
+    w("")
+    w("// «Нет назначенного глагола» — 0xFF-стиль прежнего kIntentNone (решение")
+    w("// владельца §5.6: тип не сужается).")
+    w("inline constexpr VerbId kVerbNone = 255;")
+    w("")
     w("// CSV tokens — for sibling generators' column names and debug output.")
     w("inline constexpr const char* kVerbIds[kVerbCount] = {")
     for row in rows:
@@ -246,6 +347,14 @@ def main():
     w("inline constexpr const char* kVerbNames[kVerbCount] = {")
     for row in rows:
         w("    \"%s\"," % row["name"].strip())
+    w("};")
+    w("")
+    w("// Каналы дрожжа скоринга (бывш. kIntentScoreChannel): \"score:\" + id.")
+    w("// Решение владельца §5.5: имена НЕ фиксируются — внутренние, переименование")
+    w("// глагола не ломает сейвы.")
+    w("inline constexpr const char* kVerbScoreChannel[kVerbCount] = {")
+    for row in rows:
+        w("    \"score:%s\"," % row["id"].strip())
     w("};")
     w("")
     w("} // namespace giga::game")

@@ -36,6 +36,7 @@ void drop_column(std::vector<T>& col) {
 void NpcPool::init() {
     flags_.assign(kNpcPoolSize, 0);
     faction_.assign(kNpcPoolSize, 0);
+    brain_.assign(kNpcPoolSize, 0);
     hp_.assign(kNpcPoolSize, 0);
     floor_.assign(kNpcPoolSize, 0);
     cx_.assign(kNpcPoolSize, 0);
@@ -207,6 +208,7 @@ void NpcPool::reset_row(NpcId id) {
 
     flags_[id] = 0;
     faction_[id] = 0;
+    brain_[id] = 0;
     hp_[id] = 0;
     cx_[id] = 0;
     cy_[id] = 0;
@@ -476,7 +478,7 @@ struct ByteReader {
 
 } // namespace
 
-// ---- Сейв v52 ([npcs.md]): needs — u16-фикспоинт (kNeedsWire = 15), maxHp со
+// ---- Сейв v53 ([npcs.md]): needs — u16-фикспоинт (kNeedsWire = 15), maxHp со
 // провода снесён (вычисляется на чтении из rpg_), rel_ едет presence-битмапом.
 // Сейв читает через те же аксессоры, что и игра: связанная (горячая) строка —
 // из арены, холодная — из чанка.
@@ -522,6 +524,7 @@ void NpcPool::save_rows(std::vector<std::uint8_t>& out) const {
         // Embodiment is a property of a BODY, and bodies never survive a save.
         put_u8(out, flags_[id] & static_cast<std::uint8_t>(~NpcEmbodied));
         put_u16(out, faction_[id]);
+        put_u8(out, brain_[id]);
         put_i16(out, hp_[id]);
         put_i16(out, floor_[id]);
         put_u8(out, cx_[id]);
@@ -609,6 +612,7 @@ bool NpcPool::load_rows(const std::uint8_t* bytes, std::size_t n) {
                                      : static_cast<std::uint8_t>(~NpcPlayer));
         flags_[id] = fl;
         faction_[id] = r.u16();
+        brain_[id] = r.u8();
         hp_[id] = r.i16();
         const std::int16_t label = r.i16();
         cx_[id] = r.u8();
@@ -634,7 +638,7 @@ bool NpcPool::load_rows(const std::uint8_t* bytes, std::size_t n) {
         nd.poo.raw = r.u16();
         nd.hpDebt.raw = r.u16();
         nd.seeded = r.u8();
-        r.u8(); // запасные байты v52
+        r.u8(); // запасные байты v53
         r.u8();
         Inventory& inv = inventory(id);
         for (int s = 0; s < kInvSlots; ++s) {

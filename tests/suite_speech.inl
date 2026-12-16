@@ -248,7 +248,7 @@ void test_situation_ladder() {
     // nearly dead. Nobody gossips through a siren.
     {
         SpeechContext c;
-        c.intent = IntentCombat;
+        c.verb = kVerbCombat;
         c.hp = 1;
         c.maxHp = 100;
         c.needs.seeded = 1;
@@ -264,15 +264,15 @@ void test_situation_ladder() {
         SpeechContext c;
         c.hp = 1;
         c.maxHp = 100;  // wounded by any measure...
-        c.intent = IntentCombat;
+        c.verb = kVerbCombat;
         CHECK(speech_situation(c) == SpeechSituation::Combat);  // ...but fighting wins
-        c.intent = IntentFactionAssault;
+        c.verb = kVerbCombat;
         CHECK(speech_situation(c) == SpeechSituation::Combat);
-        c.intent = IntentFlee;
+        c.verb = kVerbFlee;
         CHECK(speech_situation(c) == SpeechSituation::Fear);
-        c.intent = IntentSafety;
+        c.verb = kVerbSafety;
         CHECK(speech_situation(c) == SpeechSituation::Fear);
-        c.intent = kIntentNone;
+        c.verb = kVerbNone;
         CHECK(speech_situation(c) == SpeechSituation::Wounded);  // now the state shows
     }
 
@@ -309,23 +309,23 @@ void test_situation_ladder() {
     // than re-deriving it, so there is only one owner of "this body is hungry".
     {
         SpeechContext c;
-        c.intent = IntentEat;
+        c.verb = kVerbEat;
         CHECK(speech_situation(c) == SpeechSituation::Hunger);
-        c.intent = IntentDrink;
+        c.verb = kVerbDrink;
         CHECK(speech_situation(c) == SpeechSituation::Thirst);
-        c.intent = IntentSleep;
+        c.verb = kVerbSleep;
         CHECK(speech_situation(c) == SpeechSituation::Sleep);
-        c.intent = IntentToilet;
+        c.verb = kVerbToilet;
         CHECK(speech_situation(c) == SpeechSituation::Relief);
-        c.intent = IntentHeal;
+        c.verb = kVerbHeal;
         CHECK(speech_situation(c) == SpeechSituation::Wounded);
-        c.intent = IntentSocial;
+        c.verb = kVerbSocial;
         CHECK(speech_situation(c) == SpeechSituation::Social);
-        c.intent = IntentWork;
+        c.verb = kVerbWork;
         CHECK(speech_situation(c) == SpeechSituation::Work);
-        c.intent = IntentPatrol;
+        c.verb = kVerbPatrol;
         CHECK(speech_situation(c) == SpeechSituation::Work);
-        c.intent = IntentWander;
+        c.verb = kVerbWander;
         CHECK(speech_situation(c) == SpeechSituation::Ambient);
     }
 
@@ -433,7 +433,7 @@ void test_pool_entry() {
     SpeechContext ca;
     ca.hp = pool.hp(a);
     ca.maxHp = pool.max_hp(a);
-    ca.intent = IntentWork;
+    ca.verb = kVerbWork;
 
     SpeechSituation sa = SpeechSituation::Count;
     const char* la = speech_say(mem, pool, a, ca, 0x77u, &sa);
@@ -458,12 +458,12 @@ void test_pool_entry() {
     Entity ea = reg.create();
     reg.emplace<NpcRef>(ea, NpcRef{a});
     AiBrain brain;
-    brain.currentIntent = IntentSocial;
+    brain.currentVerb = kVerbSocial;
     reg.emplace<AiBrain>(ea, brain);
 
     {
         const SpeechContext c = speech_context(reg, pool, a, 0u);
-        CHECK(c.intent == IntentSocial);           // read off the embodied entity
+        CHECK(c.verb == kVerbSocial);           // read off the embodied entity
         CHECK(c.hp == 100 && c.maxHp == 100);      // read off the pool columns
         CHECK(c.samosborPhase == 0);
         CHECK(speech_situation(c) == SpeechSituation::Social);
@@ -476,9 +476,9 @@ void test_pool_entry() {
     }
     {
         // A record with no embodied entity (brain dormant, or not yet embodied) gets
-        // kIntentNone and falls through to the pool state — here, low HP.
+        // kVerbNone and falls through to the pool state — here, low HP.
         const SpeechContext c = speech_context(reg, pool, b, 0u);
-        CHECK(c.intent == kIntentNone);
+        CHECK(c.verb == kVerbNone);
         CHECK(c.hp == 10 && c.maxHp == 100);
         CHECK(speech_situation(c) == SpeechSituation::Wounded);
     }

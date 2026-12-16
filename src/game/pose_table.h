@@ -58,23 +58,28 @@ enum class PoseId : std::uint8_t {
     Rob = 18,
     Craft = 19,
     Fulfil = 20,
-    Shoot = 21,
-    Reload = 22,
-    Hurl = 23,
-    Swing = 24,
-    Maul = 25,
-    Shot = 26,
-    Ready = 27,
-    Torch = 28,
-    PistolReady = 29,
-    MeleeHold = 30,
-    GrenadeHold = 31,
-    ToolHold = 32,
-    MedHold = 33,
-    BottleHold = 34,
+    Safety = 21,
+    Combat = 22,
+    Flee = 23,
+    Shoot = 24,
+    Reload = 25,
+    Hurl = 26,
+    Swing = 27,
+    Maul = 28,
+    Shot = 29,
+    Ready = 30,
+    Torch = 31,
+    PistolReady = 32,
+    MeleeHold = 33,
+    GrenadeHold = 34,
+    ToolHold = 35,
+    MedHold = 36,
+    BottleHold = 37,
+    Samosbor = 38,
+    SamosborEnd = 39,
     Count
 };
-inline constexpr std::size_t kPoseCount = 35u;
+inline constexpr std::size_t kPoseCount = 40u;
 
 inline constexpr PoseDef kPoseTable[kPoseCount] = {
     {{{FormRole::Rigid, kPoseEverySocket, 0.42f, 0.0f, 0.008f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.28f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Support, kPoseEverySocket, 0.12f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.55f, 0.15f, 0.04f, 0.0f, FormRole::Count, kPoseEverySocket}}, 4, 2.0f, PoseMotion::Cycle},  // sleep: спит: корпус и голова опущены, руки сведены, медленное дыхание
@@ -98,6 +103,9 @@ inline constexpr PoseDef kPoseTable[kPoseCount] = {
     {{{FormRole::Rigid, kPoseEverySocket, 0.3f, 0.0f, 0.04f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.2f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -1.1f, 0.3f, 0.2f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 2.5f, PoseMotion::Cycle},  // rob
     {{{FormRole::Rigid, kPoseEverySocket, 0.25f, 0.0f, 0.044f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.24f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -1.25f, 0.32f, 0.22f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 2.5f, PoseMotion::Cycle},  // craft
     {{{FormRole::Rigid, kPoseEverySocket, 0.08f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.05f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.75f, 0.22f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Hold},  // fulfil
+    {{{FormRole::Rigid, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Hold},  // safety: Б28: модуляция без собственной позы — тела ведёт пеленг/градиент; нейтраль как у wander, визуальной позы пока нет
+    {{{FormRole::Rigid, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Hold},  // combat: Б28: модуляция без собственной позы — бой ведёт ai_fight_step (aim/swing своим действием); нейтраль как у wander
+    {{{FormRole::Rigid, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Hold},  // flee: Б28: модуляция без собственной позы — бегство ведёт градиент поля опасности; нейтраль как у wander
     {{{FormRole::Rigid, kPoseEverySocket, 0.04f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, 0u, -1.55f, 0.12f, 0.0f, 1.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, 1u, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Grasp, 0u}}, 3, 0.0f, PoseMotion::Hold},  // shoot: выстрел: держащая рука идёт за наклоном взгляда, голова по линии огня; вторая рука наведена на кисть держащей — если вещь двуручная и рука свободна
     {{{FormRole::Rigid, kPoseEverySocket, 0.075f, 0.0f, 0.022f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.11f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, 0u, -1.2f, 0.35f, 0.22f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, 1u, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Grasp, 0u}}, 4, 2.0f, PoseMotion::Cycle},  // reload: перезарядка: держащая рука сведена к оси, взгляд на оружие; вторая наведена на неё — у двуручной вещи
     {{{FormRole::Rigid, kPoseEverySocket, 0.09f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.025f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, 0u, -1.45f, 0.1f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Strike},  // hurl
@@ -112,10 +120,12 @@ inline constexpr PoseDef kPoseTable[kPoseCount] = {
     {{{FormRole::Grasp, 0u, -0.48f, 0.2f, 0.0f, 1.0f, FormRole::Count, kPoseEverySocket}}, 1, 0.0f, PoseMotion::Hold},  // tool_hold: прибор или инструмент в руке: держится у груди для чтения шкалы и работы
     {{{FormRole::Grasp, 0u, -0.5f, 0.24f, 0.0f, 1.0f, FormRole::Count, kPoseEverySocket}}, 1, 0.0f, PoseMotion::Hold},  // med_hold: аптечка или бинт в руке: прижаты к оси тела наготове к перевязке
     {{{FormRole::Grasp, 0u, -0.46f, 0.22f, 0.0f, 1.0f, FormRole::Count, kPoseEverySocket}}, 1, 0.0f, PoseMotion::Hold},  // bottle_hold: бутылка, термос или банка в руке: вертикальный хват у бедра и груди
+    {{{FormRole::Rigid, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.25f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Hold},  // samosbor: факт-глагол (Б27): тело не воплощается — поза-заглушка
+    {{{FormRole::Rigid, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.25f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Hold},  // samosbor_end: факт-глагол (Б27): тело не воплощается — поза-заглушка
 };
 
 // Поза глагола — строка с его именем; порядок — data/verbs.csv.
-inline constexpr PoseId kVerbPose[21] = {
+inline constexpr PoseId kVerbPose[26] = {
     PoseId::Sleep,
     PoseId::Eat,
     PoseId::Drink,
@@ -137,6 +147,11 @@ inline constexpr PoseId kVerbPose[21] = {
     PoseId::Rob,
     PoseId::Craft,
     PoseId::Fulfil,
+    PoseId::Safety,
+    PoseId::Combat,
+    PoseId::Flee,
+    PoseId::Samosbor,
+    PoseId::SamosborEnd,
 };
 
 } // namespace giga::game

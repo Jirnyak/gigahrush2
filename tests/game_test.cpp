@@ -26,9 +26,11 @@
 #include "game/serve_step.h"
 #include "game/settle.h"
 #include "game/elevator.h"
+#include "game/impact.h"
 #include "game/fast_travel.h"
 
 #include "game/event_bus.h"
+#include "game/trigger.h"
 #include "game/faction.h"
 #include "game/floor_gen.h"
 #include "game/floor_registry.h"
@@ -149,6 +151,49 @@ inline std::uint32_t swing_hand(Registry& reg, NpcPool& pool, LayerId layer,
 static void nav_lattice(const MacroGrid& g, GravityRegime r, StandField& out) {
     out.build(g, stand_box(body_half_of(kDefaultHeightMm)), r);
 }
+
+// Прогон кадра: дрен триггеров (строки самосбора рождаются в set_floor)
+// + тик-проекция машины — замена шагу, детектировавшему границы самому.
+struct TriggerWalk {
+    TriggerSystem triggers;
+    EventBus bus;
+    NoiseField noise;
+    const vec3 anchor{1.0f, 1.0f, 1.0f};
+
+    void birth(int floorZ, std::uint32_t seed, std::uint64_t tick = 0) {
+        triggers.init();
+        bus.init(); // публикации шага идут в эту шину — как в кадре игры
+        triggers.set_floor(static_cast<std::int16_t>(floorZ), seed, tick);
+    }
+
+    SamosborTransition frame(SamosborState& st, std::uint32_t seed, int floorZ,
+                             std::uint64_t t, std::uint64_t t1,
+                             Chronicle* chron = nullptr) {
+        // заглушка CondView: условию сирены нужны только chron и tick
+        std::uint64_t nowTick = t;
+        const std::uint32_t liveLayer = 0u;
+        CondView view;
+        view.chron = chron;
+        view.body.tick = &nowTick;
+        view.body.liveLayer = &liveLayer;
+        TriggerCtx c;
+        c.bus = &bus;
+        c.chron = chron;
+        c.noise = &noise;
+        c.view = &view;
+        c.samosbor = &st;
+        c.emitterPos = &anchor;
+        c.layer = 0;
+        c.floor = static_cast<std::int16_t>(floorZ);
+        c.simTick = t;
+        TriggerDrainReport rep{};
+        triggers.drain(c, rep);
+        // Порядок кадра игры: дрен до bus.clear(); публикации шага
+        // читает дрен следующего кадра.
+        bus.clear();
+        return samosbor_step_floor(st, seed, floorZ, t, t1, &rep.samosbor, &bus);
+    }
+};
 
 #include "suite_props_game.inl"
 #include "suite_needs.inl"

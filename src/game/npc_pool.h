@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "game/inventory.h"
+#include "game/brain_table.h"
 #include "game/rpg.h"
 #include "game/floor_registry.h"
 
@@ -305,6 +306,9 @@ public:
     // Const read side, for passes that take `const NpcPool&` (the panic
     // publisher reads faction traits and must not be handed write access).
     std::uint16_t  faction(NpcId id) const { return faction_[id]; }
+    // Модуль — ИИ-мозг NPC: ключ modules.csv, фракция чертами не занимается.
+    std::uint8_t&  brain(NpcId id)  { return brain_[id]; }
+    std::uint8_t   brain(NpcId id) const { return brain_[id]; }
     std::int16_t&  hp(NpcId id)      { return hp_[id]; }
     std::int16_t   hp(NpcId id) const { return hp_[id]; }
     // Максимум — производная RPG-листа, как в MMORPG (решение владельца
@@ -410,6 +414,7 @@ private:
     // Parallel SoA arrays: EAGER sized to kNpcPoolSize, LIVE to count_, DEMAND on touch.
     std::vector<std::uint8_t>  flags_;
     std::vector<std::uint16_t> faction_;
+    std::vector<std::uint8_t>  brain_;  // ключ modules.csv
     std::vector<std::int16_t>  hp_;
     std::vector<std::int16_t>  floor_;  // signed logical floor label ([floors.md])
     std::vector<std::uint8_t>  cx_, cy_, cz_;  // macro cell within the floor

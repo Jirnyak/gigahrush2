@@ -100,6 +100,7 @@ struct SaveBridgeCtx {
     game::RebakeScheduler& nav;
     game::EventBus& bus;
     game::Chronicle& chron;
+    game::TriggerSystem& triggers;
     game::MacroSim& macroSim;
     game::MacroStats& macroStats;
     game::FactionRelations& factionRel;

@@ -235,7 +235,7 @@ void flee_quit_claims_an_exit() {
         cfg.enabled = true;
         (void)ai_step(reg, pool, &danger, grid, 0u, 0.0, kSimDt, cfg, nullptr,
                       nullptr, nullptr, nullptr, 1, &zn);
-        CHECK(reg.get<AiBrain>(e).currentIntent == IntentFlee);
+        CHECK(reg.get<AiBrain>(e).currentVerb == kVerbFlee);
         const Steer& s = reg.get<Steer>(e);
         CHECK(s.rank == SteerRank::Flee);
         if (quitting != 0) {

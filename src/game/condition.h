@@ -22,6 +22,9 @@ struct CondCtx {
     Entity partner = entt::null;
     ItemId item = kInvalidItem;
     std::int32_t amount = 0;
+    // этаж контекста — читается атомом ChronicleFloor (сирена-навес, Б27);
+    // читатели без этажа оставляют 0: ни одна их строка атом не называет
+    std::int16_t floor = 0;
 };
 
 bool cond_ask(const CondCtx& ctx, const CondAtom& a, std::int32_t& out);

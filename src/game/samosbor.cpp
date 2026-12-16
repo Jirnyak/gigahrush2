@@ -10,6 +10,7 @@
 #include "game/event_bus.h"
 #include "game/fast_travel.h"
 #include "game/noise.h"
+#include "game/trigger.h"
 #include "world/los.h"
 #include "world/mask.h"
 #include "world/world.h"
@@ -35,16 +36,6 @@ std::uint32_t ticks_to_ms_sat(std::uint64_t ticks) {
         ticks * static_cast<std::uint64_t>(kSimStepMs));
 }
 
-struct SlotWave {
-    std::uint64_t waveStartTick = 0;
-    std::uint64_t activeStartTick = 0;
-    std::uint64_t sealTick = 0;
-    std::uint64_t activeEndTick = 0;
-    std::uint64_t cycleEndTick = 0;
-    SamosborVariant variant = SamosborVariant::Classic;
-    bool hasWave = false;
-};
-
 std::uint32_t lerp_ms(std::uint32_t a, std::uint32_t b, float t) {
     const double da = static_cast<double>(a);
     const double db = static_cast<double>(b);
@@ -52,97 +43,13 @@ std::uint32_t lerp_ms(std::uint32_t a, std::uint32_t b, float t) {
     return static_cast<std::uint32_t>(v + 0.5);
 }
 
-std::uint32_t samosbor_rand(SamosborRng& rng) {
-    return giga::hash_u32(rng.state += 0x9e3779b9u);
-}
-
-float samosbor_rand01(SamosborRng& rng) {
-    // Старшие 24 бита мантиссы float — лучшее распределение хеша
-    return static_cast<float>(samosbor_rand(rng) >> 8) * (1.0f / 16777216.0f);
-}
-
-float jitter_mult(SamosborRng& rng) {
-    return 1.0f - kSamosborJitter + samosbor_rand01(rng) * (2.0f * kSamosborJitter);
-}
-
-std::uint32_t scale_ms(std::uint32_t base, float mult, std::uint32_t floorMs) {
-    const double v = static_cast<double>(base) * static_cast<double>(mult);
-    if (!(v > 0.0)) return floorMs;
-    const std::uint32_t r = static_cast<std::uint32_t>(v + 0.5);
-    return r < floorMs ? floorMs : r;
-}
-
-SlotWave slot_wave(std::uint32_t floorSeed, int floorZ, std::uint64_t slot) {
-    SlotWave w;
-    if (slot >= kMaxSamosborSlot) return w;
-    const std::uint32_t sLo = static_cast<std::uint32_t>(slot);
-    const std::uint32_t sHi = static_cast<std::uint32_t>(slot >> 32);
-    const std::uint32_t zU = static_cast<std::uint32_t>(floorZ);
-    const std::uint32_t base = hash3(floorSeed ^ sHi, zU, sLo ^ 0x5A303B0Du);
-
-    if (slot > 0ull) {
-        const double slotMs =
-            static_cast<double>(kSamosborSlotTicks) * static_cast<double>(kSimStepMs);
-        const double meanCycleMs =
-            static_cast<double>(samosbor_duration_mean_ms(floorZ)) +
-            static_cast<double>(samosbor_cooldown_mean_ms(floorZ));
-        const double pWave = slotMs / meanCycleMs;
-        if (pWave < 1.0) {
-            SamosborRng gateRng{hash2(base, 0x11112222u)};
-            if (static_cast<double>(samosbor_rand01(gateRng)) >= pWave) return w;
-        }
-    }
-
-    SamosborRng rng{hash2(base, 0x33334444u)};
-    w.variant = samosbor_pick_variant(rng);
-    const std::uint32_t durMs = samosbor_duration_ms(floorZ, w.variant, rng);
-    const std::uint64_t warnTicks = ms_to_ticks(kSamosborWarningMs);
-    const std::uint64_t afterTicks = ms_to_ticks(kSamosborAftermathMs);
-    const std::uint64_t minLeadTicks = ms_to_ticks(kSamosborMinIdleMs);
-    const std::uint64_t maxActiveTicks =
-        kSamosborSlotTicks - minLeadTicks - warnTicks - afterTicks;
-    const std::uint64_t activeTicks =
-        std::min<std::uint64_t>(ms_to_ticks(durMs), maxActiveTicks);
-    const std::uint64_t cycleTicks = warnTicks + activeTicks + afterTicks;
-    const std::uint64_t slackTicks = kSamosborSlotTicks - minLeadTicks - cycleTicks;
-    const std::uint64_t maxOffset = minLeadTicks + slackTicks;
-
-    std::uint64_t lo = minLeadTicks;
-    std::uint64_t hi = maxOffset;
-    if (slot == 0ull) {
-        const std::uint64_t firstMin =
-            ms_to_ticks(kSamosborFirstTimerMinMs - kSamosborWarningMs);
-        const std::uint64_t firstMax =
-            ms_to_ticks(kSamosborFirstTimerMaxMs - kSamosborWarningMs);
-        if (maxOffset >= firstMin) {
-            lo = std::max(minLeadTicks, firstMin);
-            hi = std::min(maxOffset, firstMax);
-        }
-    }
-    const std::uint64_t span = hi > lo ? (hi - lo + 1ull) : 1ull;
-    std::uint64_t startOffset =
-        lo + static_cast<std::uint64_t>(static_cast<double>(samosbor_rand01(rng)) *
-                                        static_cast<double>(span));
-    if (startOffset > hi) startOffset = hi;
-
-    const std::uint64_t slotStart = slot << kSamosborSlotShift;
-    w.waveStartTick = slotStart + startOffset;
-    w.activeStartTick = w.waveStartTick + warnTicks;
-    w.activeEndTick = w.activeStartTick + activeTicks;
-    const std::uint64_t sealBefore =
-        ms_to_ticks(samosbor_seal_before_end_ms(w.variant));
-    w.sealTick = w.activeEndTick - std::min(activeTicks, sealBefore);
-    w.cycleEndTick = w.activeEndTick + afterTicks;
-    w.hasWave = true;
-    return w;
-}
-
 std::uint64_t find_prev_cycle_end(std::uint32_t floorSeed, int floorZ,
                                   std::uint64_t startSlot) {
     const std::uint64_t limit =
         startSlot > kIdleLookbackSlots ? startSlot - kIdleLookbackSlots : 0ull;
     for (std::uint64_t s = startSlot;; --s) {
-        const SlotWave w = slot_wave(floorSeed, floorZ, s);
+        TriggerSamosborWave w;
+        trigger_samosbor_wave(floorSeed, floorZ, s, w);
         if (w.hasWave) return w.cycleEndTick;
         if (s == limit) break;
     }
@@ -154,7 +61,8 @@ std::uint64_t find_next_wave_start(std::uint32_t floorSeed, int floorZ,
     if (startSlot >= kMaxSamosborSlot) return ~std::uint64_t{0};
     for (std::uint64_t i = 0; i < kIdleLookbackSlots; ++i) {
         if (i >= kMaxSamosborSlot - startSlot) return ~std::uint64_t{0};
-        const SlotWave w = slot_wave(floorSeed, floorZ, startSlot + i);
+        TriggerSamosborWave w;
+        trigger_samosbor_wave(floorSeed, floorZ, startSlot + i, w);
         if (w.hasWave) return w.waveStartTick;
     }
     if (kIdleLookbackSlots >= kMaxSamosborSlot - startSlot)
@@ -223,9 +131,9 @@ float samosbor_duty01(int floorZ) {
 std::uint32_t samosbor_duration_ms(int floorZ, SamosborVariant variant,
                                   SamosborRng& rng) {
     const SamosborVariantDef& def = samosbor_variant_def(variant);
-    const float mult = jitter_mult(rng) *
+    const float mult = samosbor_jitter_mult(rng) *
                        (static_cast<float>(def.durationMultX100) * 0.01f);
-    return scale_ms(samosbor_duration_mean_ms(floorZ), mult, kSamosborDurationFloorMs);
+    return samosbor_scale_ms(samosbor_duration_mean_ms(floorZ), mult, kSamosborDurationFloorMs);
 }
 
 const char* samosbor_phase_name(SamosborPhase p) {
@@ -242,7 +150,8 @@ SamosborScheduleSample samosbor_sample_at(std::uint32_t floorSeed, int floorZ,
                                           std::uint64_t simTick) {
     SamosborScheduleSample out;
     const std::uint64_t slot = simTick >> kSamosborSlotShift;
-    const SlotWave w = slot_wave(floorSeed, floorZ, slot);
+    TriggerSamosborWave w;
+    trigger_samosbor_wave(floorSeed, floorZ, slot, w);
     out.slot = slot;
     out.waveStartTick = w.waveStartTick;
     out.activeStartTick = w.activeStartTick;
@@ -309,88 +218,132 @@ void samosbor_sync_floor(SamosborState& st, std::uint32_t floorSeed, int floorZ,
     const SamosborScheduleSample s = samosbor_sample_at(floorSeed, floorZ, simTick);
     samosbor_project(st, s, simTick);
     st.sealed = (s.phase == SamosborPhase::Active) ? s.sealPassed : false;
+    // тик-проекция step_floor продолжает отсчёт от точки синка
+    st.lastBeatTick = simTick;
+    st.beatTotalMs = st.phaseTotalMs;
+}
+
+SamosborTransition samosbor_force_phase(SamosborState& st, SamosborBeat beat,
+                                        SamosborVariant variant,
+                                        std::uint32_t warnMs,
+                                        std::uint32_t activeMs,
+                                        std::uint32_t afterMs,
+                                        std::uint64_t nowTick) {
+    SamosborTransition out;
+    out.from = st.phase;
+    out.variant = static_cast<std::uint8_t>(variant);
+    st.variant = out.variant;
+    switch (beat) {
+        case SamosborBeat::Warning:
+            st.phase = static_cast<std::uint8_t>(SamosborPhase::Warning);
+            st.beatTotalMs = warnMs;
+            st.lastBeatTick = nowTick;
+            out.warningBegan = true;
+            ++out.steps;
+            break;
+        case SamosborBeat::Impact:
+            st.phase = static_cast<std::uint8_t>(SamosborPhase::Active);
+            st.beatTotalMs = activeMs;
+            st.activeMs = activeMs;
+            st.lastBeatTick = nowTick;
+            st.sealed = false;
+            out.activeBegan = true;
+            ++out.steps;
+            break;
+        case SamosborBeat::Seal:
+            if (!st.sealed) {
+                st.sealed = true;
+                out.sealed = true;
+                // печатка — бит внутри Active, не граница фазы: в прежней
+                // машине её переход не поднимал steps/changed
+            }
+            break;
+        case SamosborBeat::Clear:
+            st.phase = static_cast<std::uint8_t>(SamosborPhase::Aftermath);
+            st.beatTotalMs = afterMs;
+            st.lastBeatTick = nowTick;
+            st.sealed = false;
+            out.activeEnded = true;
+            ++out.steps;
+            break;
+        case SamosborBeat::CycleEnd:
+            if (st.count < 0xFFFFu) ++st.count;
+            st.phase = static_cast<std::uint8_t>(SamosborPhase::Idle);
+            st.beatTotalMs = 0;
+            st.lastBeatTick = nowTick;
+            out.cycleEnded = true;
+            ++out.steps;
+            break;
+        case SamosborBeat::None:
+        case SamosborBeat::Count:
+            break;
+    }
+    out.to = st.phase;
+    out.changed = out.steps != 0;
+    return out;
 }
 
 SamosborTransition samosbor_step_floor(SamosborState& st, std::uint32_t floorSeed,
                                        int floorZ, std::uint64_t prevTick,
                                        std::uint64_t simTick,
-                                       EventBus* bus, NoiseField* noise,
-                                       LayerId layer, const vec3* emitterPos) {
+                                       const SamosborTransition* forced,
+                                       EventBus* bus) {
     SamosborTransition out;
-    out.from = st.phase;
-    const SamosborScheduleSample cur = samosbor_sample_at(floorSeed, floorZ, simTick);
-    if (simTick <= prevTick) {
+    out.from = (forced != nullptr && forced->steps != 0)
+                   ? forced->from   // фаза до первого удара дрена
+                   : st.phase;
+    out.variant = st.variant;
+
+    if (forced != nullptr && bus != nullptr) {
+        // Переходы дрена публикуются здесь — тем же окном жизни событий,
+        // что у прежнего хардкода: читатель следующего кадра видит их до clear.
+        const auto fz = static_cast<std::uint32_t>(floorZ);
+        const auto var = static_cast<std::uint32_t>(st.variant);
+        if (forced->warningBegan)
+            bus->publish(EventType::SamosborPhase,
+                         static_cast<std::uint32_t>(SamosborBeat::Warning), fz,
+                         var, simTick);
+        if (forced->activeBegan)
+            bus->publish(EventType::SamosborPhase,
+                         static_cast<std::uint32_t>(SamosborBeat::Impact), fz,
+                         var, simTick);
+        if (forced->sealed)
+            bus->publish(EventType::SamosborPhase,
+                         static_cast<std::uint32_t>(SamosborBeat::Seal), fz,
+                         var, simTick);
+        if (forced->activeEnded)
+            bus->publish(EventType::SamosborPhase,
+                         static_cast<std::uint32_t>(SamosborBeat::Clear), fz,
+                         var, simTick);
+    }
+    out.warningBegan = forced != nullptr && forced->warningBegan;
+    out.activeBegan = forced != nullptr && forced->activeBegan;
+    out.sealed = forced != nullptr && forced->sealed;
+    out.activeEnded = forced != nullptr && forced->activeEnded;
+    out.cycleEnded = forced != nullptr && forced->cycleEnded;
+    out.steps = forced != nullptr ? forced->steps : 0;
+
+    if (st.phase == static_cast<std::uint8_t>(SamosborPhase::Idle)) {
+        // Idle: обратный отсчёт до волны — с живого расписания (строки не
+        // тикают в Idle; единственный способ держать phaseMs честным)
+        const SamosborScheduleSample cur =
+            samosbor_sample_at(floorSeed, floorZ, simTick);
         samosbor_project(st, cur, simTick);
-        if (simTick < prevTick || cur.phase != SamosborPhase::Active)
-            st.sealed = (cur.phase == SamosborPhase::Active) ? cur.sealPassed : false;
-        out.to = st.phase;
-        out.variant = st.variant;
-        return out;
+        st.beatTotalMs = st.phaseTotalMs;
+        st.lastBeatTick = simTick;
+    } else if (st.beatTotalMs > 0u) {
+        // фаза, заданная дверью, тикает вниз от последнего удара
+        const std::uint64_t elapsed =
+            simTick > st.lastBeatTick ? simTick - st.lastBeatTick : 0ull;
+        const std::uint64_t elapsedMs = elapsed * static_cast<std::uint64_t>(kSimStepMs);
+        st.phaseTotalMs = st.beatTotalMs;
+        st.phaseMs = elapsedMs >= st.beatTotalMs
+                         ? 0u
+                         : st.beatTotalMs - static_cast<std::uint32_t>(elapsedMs);
     }
-
-    const std::uint64_t s0 = prevTick >> kSamosborSlotShift;
-    const std::uint64_t s1 = std::min(cur.slot, s0 + std::uint64_t{4});
-    for (std::uint64_t s = s0; s <= s1; ++s) {
-        const SlotWave w = slot_wave(floorSeed, floorZ, s);
-        if (!w.hasWave) continue;
-        if (prevTick < w.waveStartTick && simTick >= w.waveStartTick) {
-            out.warningBegan = true;
-            ++out.steps;
-        }
-        if (prevTick < w.activeStartTick && simTick >= w.activeStartTick) {
-            out.activeBegan = true;
-            ++out.steps;
-            st.sealed = false;
-        }
-        if (prevTick < w.sealTick && simTick >= w.sealTick && !st.sealed) {
-            st.sealed = true;
-            out.sealed = true;
-        }
-        if (prevTick < w.activeEndTick && simTick >= w.activeEndTick) {
-            out.activeEnded = true;
-            ++out.steps;
-            st.sealed = false;
-        }
-        if (prevTick < w.cycleEndTick && simTick >= w.cycleEndTick) {
-            if (st.count < 0xFFFFu) ++st.count;
-            out.cycleEnded = true;
-            ++out.steps;
-        }
-    }
-
-    samosbor_project(st, cur, simTick);
-    st.sealed = (cur.phase == SamosborPhase::Active) ? cur.sealPassed : false;
     out.to = st.phase;
     out.variant = st.variant;
     out.changed = out.steps != 0;
-
-    if (bus != nullptr) {
-        const auto fz = static_cast<std::uint32_t>(floorZ);
-        const auto var = static_cast<std::uint32_t>(out.variant);
-        if (out.warningBegan)
-            bus->publish(EventType::SamosborPhase,
-                         static_cast<std::uint32_t>(SamosborBeat::Warning), fz, var, simTick);
-        if (out.activeBegan)
-            bus->publish(EventType::SamosborPhase,
-                         static_cast<std::uint32_t>(SamosborBeat::Impact), fz, var, simTick);
-        if (out.sealed)
-            bus->publish(EventType::SamosborPhase,
-                         static_cast<std::uint32_t>(SamosborBeat::Seal), fz, var, simTick);
-        if (out.activeEnded)
-            bus->publish(EventType::SamosborPhase,
-                         static_cast<std::uint32_t>(SamosborBeat::Clear), fz, var, simTick);
-    }
-    if (noise != nullptr && layer != kInvalidLayer && emitterPos != nullptr) {
-        if (out.warningBegan)
-            noise_publish(*noise, layer, *emitterPos,
-                          sound_noise(SoundRow::SirenWarn), kNoiseAnonActor);
-        if (out.activeBegan)
-            noise_publish(*noise, layer, *emitterPos,
-                          sound_noise(SoundRow::SirenActive), kNoiseAnonActor);
-        if (out.sealed)
-            noise_publish(*noise, layer, *emitterPos,
-                          sound_noise(SoundRow::SirenSeal), kNoiseAnonActor);
-    }
     return out;
 }
 
