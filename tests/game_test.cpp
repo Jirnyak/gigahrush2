@@ -2550,6 +2550,11 @@ static void test_ranged_table() {
             CHECK_LOOP(badRanged, d->dmg == 0);
             CHECK_LOOP(badRanged, prop_blast_eq_g(
                                       prop_def(static_cast<PropId>(d->thrownPropId))) > 0);
+        } else if (ranged_is_thrown_prop(*d)) {
+            CHECK_LOOP(badRanged, d->dmg == 0);
+            CHECK_LOOP(badRanged, prop_valid(static_cast<PropId>(d->thrownPropId)));
+            CHECK_LOOP(badRanged, prop_blast_eq_g(
+                                      prop_def(static_cast<PropId>(d->thrownPropId))) == 0);
         } else {
             CHECK_LOOP(badRanged, d->dmg > 0);
         }
