@@ -215,6 +215,18 @@ ask_routes,ДЕПО И СТВОЛ,,,,,route_depot_conduit,спуск из Деп
 ask_routes,АРХИВ И ГИДРОПОНИКА,,,,,route_archive_hydro,связка Спецархива #8 и Гидропоники #9
 ask_routes,ГИДРОПОНИКА И ХРУЩИ,,,,,route_hydro_khrushi,доставка пайков с Гидропоники #9 в Хрущи #6
 ask_routes,СВОДКА ПО ВАШЕЙ СЛУЖБЕ,,,,,brief_faction,как фракция собеседника держит этажи
+ask_routes,ПРО ВЕРХНИЕ ЯРУСЫ,,,,,ask_upper_floors,подменю #12 #13 #14 #15
+ask_upper_floors,ПРО САНЧАСТЬ (#12),,,,,ask_infirmary,карантин автоклавная медсклад
+ask_upper_floors,ПРО ПОДСТАНЦИЮ (#13),,,,,ask_substation,масло подполье ржавый стык
+ask_upper_floors,НАЗАД,,,,,ask_routes,вернуться к связкам стояка
+ask_infirmary,ПРО КАРАНТИН,,,,,lore_infirmary_quarantine,изоляторы и бокс №2
+ask_infirmary,ПРО АВТОКЛАВНУЮ,,,,,lore_infirmary_autoclave,спиртовая стерилизация
+ask_infirmary,ПРО МЕДСКЛАД,,,,,lore_infirmary_storage,склад за ржавой дверью
+ask_infirmary,НАЗАД,,,,,ask_upper_floors,вернуться к верхним ярусам
+ask_substation,ПРО МАСЛЯНЫЕ ВАННЫ,,,,,lore_substation_oil,трансформаторы в масле
+ask_substation,ПРО КАБЕЛЬНОЕ ПОДПОЛЬЕ,,,,,lore_substation_cables,кабельная дыра под залом
+ask_substation,ПРО РЖАВЫЙ СТЫК,,,,,lore_substation_rust_tin,кислота по ржавчине и олову
+ask_substation,НАЗАД,,,,,ask_upper_floors,вернуться к верхним ярусам
 ask_routes,НАЗАД,,,,,ask_floors,вернуться к выбору этажей
 hazard_gasfire_fork,,in_methane,,,,lore_methane_warn,тело стоит в облаке метана
 hazard_gasfire_fork,,,,,,lore_fire_warn,тело стоит в открытом огне
