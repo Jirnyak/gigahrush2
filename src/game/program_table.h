@@ -13,20 +13,13 @@ using ProgramId = std::uint8_t;
 inline constexpr ProgramId kNoProgram = 0xFF;
 inline constexpr std::uint8_t kProgramNoSaid = 0xFF;
 inline constexpr std::uint8_t kProgramStartMove = 0;
-<<<<<<< HEAD
-inline constexpr std::size_t kProgramCount = 2;
-inline constexpr std::size_t kProgramModuleCount = 1;
-=======
 inline constexpr std::size_t kProgramCount = 10;
 inline constexpr std::size_t kProgramModuleCount = 5;
->>>>>>> origin/swarm/programs-all
 inline constexpr std::uint8_t kProgramSeats = 2;
 
 inline constexpr std::array<const char*, kProgramCount> kProgramIds = {{
     "dice",
     "dice_31",
-<<<<<<< HEAD
-=======
     "tape_decrypt",
     "tape_decrypt_evm",
     "relay_logic",
@@ -35,14 +28,11 @@ inline constexpr std::array<const char*, kProgramCount> kProgramIds = {{
     "signal_tuner_dv",
     "valve_balance",
     "valve_balance_tight",
->>>>>>> origin/swarm/programs-all
 }};
 
 inline constexpr std::array<std::uint8_t, kProgramCount> kProgramModule = {{
     0,  // dice
     0,  // dice_31
-<<<<<<< HEAD
-=======
     1,  // tape_decrypt
     1,  // tape_decrypt_evm
     2,  // relay_logic
@@ -51,14 +41,11 @@ inline constexpr std::array<std::uint8_t, kProgramCount> kProgramModule = {{
     3,  // signal_tuner_dv
     4,  // valve_balance
     4,  // valve_balance_tight
->>>>>>> origin/swarm/programs-all
 }};
 
 inline constexpr std::array<std::uint8_t, kProgramCount> kProgramSeatCount = {{
     2,  // dice
     2,  // dice_31
-<<<<<<< HEAD
-=======
     2,  // tape_decrypt
     2,  // tape_decrypt_evm
     2,  // relay_logic
@@ -67,14 +54,11 @@ inline constexpr std::array<std::uint8_t, kProgramCount> kProgramSeatCount = {{
     2,  // signal_tuner_dv
     2,  // valve_balance
     2,  // valve_balance_tight
->>>>>>> origin/swarm/programs-all
 }};
 
 inline constexpr std::array<std::uint8_t, kProgramCount> kProgramRow = {{
     0,  // dice
     1,  // dice_31
-<<<<<<< HEAD
-=======
     0,  // tape_decrypt
     1,  // tape_decrypt_evm
     0,  // relay_logic
@@ -83,28 +67,18 @@ inline constexpr std::array<std::uint8_t, kProgramCount> kProgramRow = {{
     1,  // signal_tuner_dv
     0,  // valve_balance
     1,  // valve_balance_tight
->>>>>>> origin/swarm/programs-all
 }};
 
 inline constexpr std::array<const char*, kProgramModuleCount> kProgramModuleIds = {{
     "dice",
-<<<<<<< HEAD
-=======
     "tape_decrypt",
     "relay_logic",
     "signal_tuner",
     "valve_balance",
->>>>>>> origin/swarm/programs-all
 }};
 
 inline constexpr std::array<std::uint8_t, kProgramModuleCount> kProgramLeave = {{
     3,  // dice
-<<<<<<< HEAD
-}};
-
-inline constexpr std::array<std::uint16_t, kProgramModuleCount + 1> kProgramSlotAt = {{
-    0, 6,
-=======
     5,  // tape_decrypt
     17,  // relay_logic
     11,  // signal_tuner
@@ -113,7 +87,6 @@ inline constexpr std::array<std::uint16_t, kProgramModuleCount + 1> kProgramSlot
 
 inline constexpr std::array<std::uint16_t, kProgramModuleCount + 1> kProgramSlotAt = {{
     0, 6, 13, 20, 31, 40,
->>>>>>> origin/swarm/programs-all
 }};
 
 inline constexpr const char* kProgramSlotNames[] = {
@@ -123,8 +96,6 @@ inline constexpr const char* kProgramSlotNames[] = {
     "a",
     "b",
     "paid",
-<<<<<<< HEAD
-=======
     "tape_wager",
     "tape_target",
     "tape_current",
@@ -159,7 +130,6 @@ inline constexpr const char* kProgramSlotNames[] = {
     "valve_payout",
     "valve_norm_lo",
     "valve_norm_hi",
->>>>>>> origin/swarm/programs-all
 };
 
 struct ProgramDiceRow {
@@ -176,8 +146,6 @@ inline constexpr std::array<ProgramDiceRow, 2> kProgramDiceRows = {{
     ProgramDiceRow{2, 6, 31, 24, 10, 8},
 }};
 
-<<<<<<< HEAD
-=======
 struct ProgramTapeDecryptRow {
     std::int32_t bits;
     std::int32_t moves;
@@ -232,7 +200,6 @@ inline constexpr std::array<ProgramValveBalanceRow, 2> kProgramValveBalanceRows 
     ProgramValveBalanceRow{48, 52, 3, 2, 40, 16, 8},
 }};
 
->>>>>>> origin/swarm/programs-all
 inline const char* program_move_name(ProgramId p, std::uint8_t move) {
     if (p >= kProgramCount) return "";
     switch (kProgramModule[p]) {
@@ -240,8 +207,6 @@ inline const char* program_move_name(ProgramId p, std::uint8_t move) {
             constexpr const char* kNames[] = {"start", "roll", "hold", "leave"};
             return move < 4 ? kNames[move] : "";
         }
-<<<<<<< HEAD
-=======
         case 1: {
             constexpr const char* kNames[] = {"start", "shift_l", "shift_r", "invert", "commit", "leave"};
             return move < 6 ? kNames[move] : "";
@@ -258,7 +223,6 @@ inline const char* program_move_name(ProgramId p, std::uint8_t move) {
             constexpr const char* kNames[] = {"start", "pump0", "pump1", "pump2", "pump3", "drain0", "drain1", "drain2", "drain3", "link0", "link1", "link2", "link3", "leave"};
             return move < 14 ? kNames[move] : "";
         }
->>>>>>> origin/swarm/programs-all
         default: break;
     }
     return "";
@@ -283,8 +247,6 @@ inline const char* program_said_name(ProgramId p, std::uint8_t move, std::uint8_
             constexpr const char* kNames[] = {"lost"};
             return said < 1 ? kNames[said] : "";
         }
-<<<<<<< HEAD
-=======
         case 256: {
             constexpr const char* kNames[] = {"ready", "partner_broke", "self_broke"};
             return said < 3 ? kNames[said] : "";
@@ -485,7 +447,6 @@ inline const char* program_said_name(ProgramId p, std::uint8_t move, std::uint8_
             constexpr const char* kNames[] = {"lost"};
             return said < 1 ? kNames[said] : "";
         }
->>>>>>> origin/swarm/programs-all
         default: break;
     }
     return "";
