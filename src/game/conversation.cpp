@@ -155,10 +155,29 @@ void say_node(const ConvContext& ctx, const ConvState& st) {
                 put(num);
                 break;
             case DialogueSlot::Bark:
-                put(ctx.speech != nullptr
-                        ? speech_say(*ctx.speech, ctx.npc, SpeechSituation::Ambient, faction,
-                                     ctx.seed)
-                        : nullptr);
+                if (ctx.speech != nullptr) {
+                    char barkBuf[kSpeechComposeCap] = {};
+                    SpeechContext sc = (ctx.reg != nullptr)
+                                           ? speech_context(*ctx.reg, *ctx.pool, ctx.npc, 0u)
+                                           : SpeechContext{};
+                    if (ctx.reg == nullptr) {
+                        sc.hp = ctx.pool->hp(ctx.npc);
+                        sc.maxHp = ctx.pool->max_hp(ctx.npc);
+                        sc.needs = ctx.pool->needs(ctx.npc);
+                        const RpgStats& r = ctx.pool->rpg(ctx.npc);
+                        sc.psi = r.psi;
+                        sc.maxPsi = max_psi(r);
+                        const std::int16_t fl = ctx.pool->floor(ctx.npc);
+                        sc.floorZ = (fl == kNoFloorLabel) ? 0 : fl;
+                    }
+                    if (speech_compose(*ctx.speech, ctx.npc, sc, faction, ctx.seed,
+                                       barkBuf, sizeof(barkBuf)) > 0) {
+                        put(barkBuf);
+                    } else {
+                        put(speech_say(*ctx.speech, ctx.npc, SpeechSituation::Ambient, faction,
+                                       ctx.seed));
+                    }
+                }
                 break;
             case DialogueSlot::Count: break;
         }
