@@ -16,7 +16,7 @@ namespace giga::game {
 
 namespace {
 
-inline constexpr std::uint32_t kCnMaxLights = 280u;
+inline constexpr std::uint32_t kCnMaxLights = 155u;
 inline constexpr std::uint8_t kFacePosZ = 4u;
 inline constexpr std::uint8_t kFaceNegZ = 5u;
 
@@ -96,9 +96,9 @@ void cn_place_hubs_and_aquariums(const FloorPlaceCtx& ctx,
         const int hx = static_cast<int>(hx8);
         const int hy = static_cast<int>(hy8);
 
-        if (cn_place_light(ctx, budget, hx + 4, hy, 29, kFaceNegZ,
+        if (cn_place_light(ctx, budget, hx + 4, hy, 7, kFaceNegZ,
                            PropId::FloodLamp, (hub & 1) == 0 ? lRed : lCyan,
-                           1.4f) != entt::null)
+                           0.35f) != entt::null)
             ++placed;
 
         const Entity term =
@@ -119,7 +119,7 @@ void cn_place_hubs_and_aquariums(const FloorPlaceCtx& ctx,
             ++placed;
         }
 
-        if (cn_place_wall_prop(ctx, hx, hy - 1, 4, 2u, PropId::SignLiftShaft) !=
+        if (cn_place_wall_prop(ctx, hx, hy - 1, 4, 3u, PropId::SignLiftShaft) !=
             entt::null)
             ++placed;
         if (cn_place_stand(ctx, hx + 4, hy - 2, 2, 3u, PropId::MetalChair) !=
@@ -166,23 +166,6 @@ void cn_place_hubs_and_aquariums(const FloorPlaceCtx& ctx,
                            120u + static_cast<std::uint32_t>(hub)) !=
             entt::null)
             ++placed;
-
-        for (int arm = 0; arm < 4; ++arm) {
-            for (int k = 1; k <= 2; ++k) {
-                const int nx =
-                    hx + (arm == 0 ? 10 * k : (arm == 1 ? -10 * k : 0));
-                const int ny =
-                    hy + (arm == 2 ? 10 * k : (arm == 3 ? -10 * k : 0));
-                if (nx < 2 || nx > 125 || ny < 2 || ny > 125) continue;
-                const LightId lNav = arm == 0 ? lRed
-                                             : (arm == 1 ? lCyan
-                                                         : (arm == 2 ? lEmerg
-                                                                     : lCage));
-                if (cn_place_light(ctx, budget, nx, ny, 28, kFaceNegZ,
-                                   PropId::FloodLamp, lNav, 1.0f) != entt::null)
-                    ++placed;
-            }
-        }
     }
 
     static constexpr int kAquaOrigin[4][2] = {
@@ -397,7 +380,7 @@ void cn_place_labyrinth_and_secret_s2(const FloorPlaceCtx& ctx,
         if (cn_place_stand(ctx, ox + 4, oy + 2, 2, 3u, PropId::CableDrum) !=
             entt::null)
             ++placed;
-        if (cn_place_light(ctx, budget, ox, oy, 12, kFaceNegZ, PropId::BareBulb,
+        if (cn_place_light(ctx, budget, ox, oy, 7, kFaceNegZ, PropId::BareBulb,
                            lDuty, 0.35f) != entt::null)
             ++placed;
     }
@@ -568,6 +551,11 @@ void cn_place_labyrinth_and_secret_s2(const FloorPlaceCtx& ctx,
     if (cn_place_crate(ctx, 61, 20, 2, 0u, PropId::SupplyCrate,
                        container_row("conduit_caisson_stash"), 910u) !=
         entt::null)
+        ++placed;
+    if (cn_place_light(ctx, budget, 61, 20, 7, kFaceNegZ, PropId::BareBulb,
+                       lDuty, 0.30f) != entt::null)
+        ++placed;
+    if (cn_place_stand(ctx, 61, 17, 2, 2u, PropId::Crowbar) != entt::null)
         ++placed;
 
     static constexpr int kS2Origins[3][2] = {

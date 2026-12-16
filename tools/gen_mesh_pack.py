@@ -82,12 +82,15 @@ REF_WIDTH_M = 0.8   # ширина коллайдера = 2 * kBodyHalfWidth (em
 # Кисть у гнезда (CANON S32.3 «точка руки одна», S28.5 «меш вписан в бокс»): у части с
 # гнездом центр вершин её последнего поперечника (от дальнего конца на два наименьших
 # полугабарита к суставу) обязан лежать в боксе строки плана — туда ставит вещь
-# form_socket_frame. Ведомость ниже — части, которые сегодня мимо; она только тает:
-# новая часть мимо гнезда и строка без нарушения — отказ генерации.
-HAND_OFF_LEDGER = {
-    "resident_m/arm_l", "resident_m/arm_r",   # CC0 f639a0f4: кисть согнута вперёд,
-    "resident_f/arm_l", "resident_f/arm_r",   # выпрямить — marko-wave-2026-12-15.md §5
-}
+# form_socket_frame; новая часть мимо — отказ генерации.
+
+# Хват «обе кисти у рукояти»: зазор центров кистей пары arm_l/arm_r в покое.
+# Бокс строки плана даёт покой 0,30–0,50 м (сейчас 0,31 по замеру мешей); шире —
+# предплечье развёрнуто наружу и кисть не приходит к рукояти (замер владельца:
+# зазор кистей в хвате 8,6 см в shoot, 9,5 см в ready), уже — кулаки перекрещиваются.
+HAND_GAP_MIN = 0.10
+HAND_GAP_MAX = 0.40
+HAND_MIRROR_TOL = 0.01
 
 # Процедурные формы рендера — первые номера каталога, в порядке PropShape
 # (src/render/prop_mesh.h); строки props.csv и модули хранят эти числа.
@@ -315,9 +318,10 @@ def to_unit(mesh, r):
     return verts, idx
 
 
-def hand_off(mesh, r):
-    """Вылет центра кисти части с гнездом за бокс строки плана, метры по осям кадра
-    тела (перёд, лево, верх); None — кисть в боксе."""
+def hand_center(mesh, r):
+    """Центр кисти части с гнездом — центр вершин последнего поперечника
+    (от дальнего конца на два наименьших полугабарита к суставу), метры в кадре
+    тела (перёд, лево, верх)."""
     pos = mesh[0]
     c, h = seg_box(r)
     j = seg_joint(r)
@@ -330,31 +334,52 @@ def hand_off(mesh, r):
     B = [(p[2] + j[0], p[0] + j[1], p[1] + j[2]) for p in pos]
     hand = [b for b in B if sum((b[k] - j[k]) * u[k] for k in range(3)) >= reach - band]
     if not hand:
-        return tuple(reach for _ in range(3))
-    cen = tuple(sum(b[k] for b in hand) / len(hand) for k in range(3))
+        return tuple(j[k] + u[k] * reach for k in range(3))
+    return tuple(sum(b[k] for b in hand) / len(hand) for k in range(3))
+
+
+def box_off(cen, r):
+    """Вылет точки за бокс строки плана, метры по осям кадра тела; None — внутри."""
+    c, h = seg_box(r)
     off = tuple(cen[k] - c[k] for k in range(3))
     out = tuple(math.copysign(max(0.0, abs(off[k]) - h[k]), off[k]) for k in range(3))
     return out if any(abs(x) > 1e-6 for x in out) else None
 
 
-def judge_hands(found, socketed):
-    """found — {«силуэт/часть»: вылет}; ведомость HAND_OFF_LEDGER только тает."""
+def judge_hands(hands, socketed):
+    """hands — {«силуэт/часть»: (центр кисти, вылет)}; гнездо, сторона, зеркало
+    и зазор пары arm_l/arm_r — хват «обе кисти у рукояти»."""
     names = ("вперёд", "влево", "вверх")
-    for key in sorted(found):
-        if key not in HAND_OFF_LEDGER:
-            off = found[key]
+    for key in sorted(hands):
+        off = hands[key][1]
+        if off is not None:
             die("%s: кисть мимо гнезда — центр кисти за боксом строки плана на %s м. "
                 "Рука висит прямо от сустава, кисть на оси у дальнего торца бокса "
                 "(bodies.md «Формат для авторов», CANON S32.3)"
                 % (key, ", ".join("%s %+.3f" % (n, x) for n, x in zip(names, off) if x)))
-    stale = sorted(HAND_OFF_LEDGER - set(found))
-    if stale:
-        die("HAND_OFF_LEDGER: кисть уже у гнезда — вычеркни %s" % ", ".join(stale))
-    sys.stderr.write("gen_mesh_pack: кисть у гнезда — частей с гнездом %d, мимо %d "
-                     "(ведомость %d)%s\n"
-                     % (socketed, len(found), len(HAND_OFF_LEDGER),
-                        "".join("; %s вперёд %+.3f м" % (k, found[k][0])
-                                for k in sorted(found))))
+    gaps = []
+    for sil in sorted({key.split("/")[0] for key in hands}):
+        l, r = hands.get(sil + "/arm_l"), hands.get(sil + "/arm_r")
+        if l is None or r is None:
+            continue
+        xl, xr = l[0][1], r[0][1]
+        if xl <= xr:
+            die("%s: кисти перевёрнуты — левая кисть (лево %+.3f м) не левее правой "
+                "(лево %+.3f м). Меши arm_l/arm_r зеркальны, +X кадра тела — лево "
+                "(bodies.md «Формат для авторов»)" % (sil, xl, xr))
+        mirror = abs(xl + xr)
+        if mirror > HAND_MIRROR_TOL:
+            die("%s: руки не зеркальны — |x_l − (−x_r)| = %.3f м при допуске %.2f м. "
+                "ЛКМ и ПКМ симметричны (решение владельца)" % (sil, mirror, HAND_MIRROR_TOL))
+        gap = math.sqrt((l[0][0] - r[0][0]) ** 2 + (l[0][1] - r[0][1]) ** 2)
+        if not HAND_GAP_MIN <= gap <= HAND_GAP_MAX:
+            die("%s: зазор кистей пары %.3f м вне хвата «обе кисти у рукояти» — "
+                "покой %.2f–%.2f м (замер владельца: 8,6 см в shoot, 9,5 см в ready)"
+                % (sil, gap, HAND_GAP_MIN, HAND_GAP_MAX))
+        gaps.append((sil, gap))
+    sys.stderr.write("gen_mesh_pack: кисть у гнезда — частей с гнездом %d%s\n"
+                     % (socketed, "".join("; %s зазор пары %.3f м" % (s, g)
+                                          for s, g in gaps)))
 
 
 def read_look_rows():
@@ -513,7 +538,7 @@ def main():
     meshes = []      # (имя, вершины, индексы)
     sil_rows = []    # (силуэт, форма, первый меш, сегментов)
     variants = []    # (силуэт, сегмент-индекс, раскладка, меш)
-    hands_off = {}
+    hands = {}
     socketed = 0
 
     def part_mesh(path, seg, r, key):
@@ -521,9 +546,10 @@ def main():
         mesh = node_mesh(path, seg)
         if r["socket"].strip():
             socketed += 1
-            off = hand_off(mesh, r)
-            if off is not None:
-                hands_off[key] = off
+            cen = hand_center(mesh, r)
+            if cen is None:
+                die("%s: бокс строки плана вырожден — сустав в центре бокса" % key)
+            hands[key] = (cen, box_off(cen, r))
         return to_unit(mesh, r)
 
     for sil, form, sex, _ in sil_defs:
@@ -557,7 +583,7 @@ def main():
             variants.append((sil, si, lay, len(PROCEDURAL) + len(meshes)))
             meshes.append(("%s.%s" % (sil, lay), v, i))
 
-    judge_hands(hands_off, socketed)
+    judge_hands(hands, socketed)
 
     props = []   # (id, меш, центр, полугабарит, точки) — кадр вещи, метры
     for pid, v, i, c, h, points in read_prop_models():

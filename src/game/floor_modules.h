@@ -32,6 +32,7 @@
 #include "game/floors/laundry/laundry.h"
 #include "game/floors/cantina/cantina.h"
 #include "game/floors/clinic_lab/clinic_lab.h"
+#include "game/floors/cryo_vault/cryo_vault.h"
 
 namespace giga::game {
 
@@ -135,6 +136,10 @@ inline constexpr FloorModuleRow kFloorModules[] = {
                    clinic_lab_apply_rules, clinic_lab_rooms, clinic_lab_doorways, clinic_lab_place,
                    nullptr, kClinic_labGravity, kClinic_labGenVersion, kClinic_labGroundCoord,
                    &kClinic_labRules, material_row("door_hermetic"), material_row("concrete")},
+    FloorModuleRow{FloorKind::Cryo_vault, generate_cryo_vault_floor, cryo_vault_declare_rules,
+                   cryo_vault_apply_rules, cryo_vault_rooms, cryo_vault_doorways, cryo_vault_place,
+                   nullptr, kCryo_vaultGravity, kCryo_vaultGenVersion, kCryo_vaultGroundCoord,
+                   &kCryo_vaultRules, material_row("door_hermetic"), material_row("concrete")},
 };
 GIGA_TABLE_BY_ENUM(kFloorModules, &FloorModuleRow::kind, FloorKind::Count);
 

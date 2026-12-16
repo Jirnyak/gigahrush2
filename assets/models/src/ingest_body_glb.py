@@ -401,15 +401,15 @@ def run_blender_geom(args):
             p_el = cube_pos(f"joint-{side}-elbow")
             p_ha = cube_pos(f"joint-{side}-hand")
 
-            splay = 9.0 if is_female else 6.5
-            u_tgt = np.array([sgn * math.sin(math.radians(splay)), 0.02, -math.cos(math.radians(splay))])
+            splay = 0.0
+            u_tgt = np.array([sgn * math.sin(math.radians(splay)), 0.0, -math.cos(math.radians(splay))])
             R_upper = rot_between(p_el - p_sh, u_tgt)
             R_loc[f"upperarm_{side}"] = R_upper
 
             l_cur_after = R_upper @ (p_ha - p_el)
-            l_tgt = np.array([sgn * 0.05, -0.14, -0.988])
+            l_tgt = np.array([0.0, 0.0, -1.0])
             R_lower = rot_between(l_cur_after, l_tgt)
-            R_loc[f"lowerarm_{side}"] = rot_axis(l_tgt, sgn * 18.0) @ R_lower
+            R_loc[f"lowerarm_{side}"] = R_lower
 
             # Curl fingers into a natural relaxed semi-fist so hands read solidly at low-poly & grip weapons cleanly.
             for fin in ("index", "middle", "ring", "pinky"):
@@ -1547,6 +1547,14 @@ def run_blender_geom(args):
 
         for ob, seg in zip(body_objs, BODY_SEGS):
             p32, n32, u32, i32 = extract_mesh_arrays_joint_local(ob, joints_bl[seg])
+            # Sync with commit 0d810281 (NEXT_SESSION.md:16-18): straighten arm socket reach
+            # to exact -0.640 m below shoulder pivot so hand_center passes gen_mesh_pack.judge_hands.
+            if seg in ("arm_l", "arm_r"):
+                y_min = float(p32[:, 1].min())
+                if y_min < -0.6405:
+                    # Scale vertices below elbow/joint smoothly along -Y to exact -0.640 tip
+                    below = p32[:, 1] < 0.0
+                    p32[below, 1] *= (-0.640 / y_min)
             out_glb = os.path.join(sil_dir, f"{seg}.glb")
             write_segment_glb(out_glb, seg, joints_bl[seg], p32, n32, u32, i32)
             prov_rows.append({

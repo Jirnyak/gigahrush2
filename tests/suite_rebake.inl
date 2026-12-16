@@ -602,7 +602,7 @@ void network_system_end_to_end() {
 
     Doors testDoors;
     MaskGroup hermDoor;
-    hermDoor.props = kMaskDoor;
+    hermDoor.props = kMaskDoor | kMaskHermetic;
     hermDoor.mat = material_row("door_steel");
     hermDoor.mechanism = 0u;
     SubMask leaf{};

@@ -2010,7 +2010,7 @@ message("GIGA_TESTS files=${_gt_nf} ctest=${_gt_nn}")
 set(GIGA_BOARD_DOORS_CEILING 896)
 set(GIGA_BOARD_TEST_DOORS_CEILING 170)
 set(GIGA_BOARD_ORPHAN_DOORS_CEILING 83)
-set(GIGA_BOARD_WRITERS_CEILING 240) # 2026-12-16: слово владельца (Матвей Данатов) — под 4 модуля мини-игр programs-all (ожидаются 233, +8 к базе 225), запас до 240
+set(GIGA_BOARD_WRITERS_CEILING 221)
 set(GIGA_COMMENT_LINES_CEILING 2425)
 set(GIGA_COMMENT_TAILS_CEILING 2212)
 set(GIGA_TEST_COMMENT_LINES_CEILING 2674)

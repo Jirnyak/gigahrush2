@@ -1,5 +1,9 @@
 # Core RFC: Подключение второй программы сеансов `tape_decrypt` (`X5-OPEN-4`)
 
+> **СТАТУС: СНЯТ (ALREADY_DONE, 2026-12-16).** Все 4 программы (`tape_decrypt`, `relay_logic`, `signal_tuner`, `valve_balance`) уже влиты в `src/game/programs/`, зарегистрированы в `data/programs.csv` (строки 4–11), `tools/ladder_rungs.txt` (строки 89–92) и `tools/check_csv_columns.cmake` (`b51bc83`). Копия в `Docs/core_rfc/tape_decrypt/` устарела (отличается от живых `src/game/programs/tape_decrypt.{h,cpp}` и `data/program_tape_decrypt.csv`) и помечена на `git rm`.
+>
+> **Реальный незакрытый остаток (см. `Docs/design_audits/NEON20_AUDIO_STAGED_AND_B26_ARCHITECTURE.md` §4):** 4 программы не имеют входов из `data/dialogue_answers.csv` / `data/dialogue_entries.csv`, зашиты на 2-местную денежную дуэль (`seats=2`, `money_move`) и не пишут факт победы в `Chronicle`/`EventBus`, поэтому их системное подключение к терминалам/щиткам/вентилям идёт через **Б26 (единый граф взаимодействия: 3-компонентный вход `(деяние, носитель, окно/зона)`) + Б27 (триггеры)**!
+
 ## 1. Почему код вынесен в `Docs/core_rfc/tape_decrypt/` (не ломая `ctest`)
 Генератор `tools/gen_program_table.py` уже полностью агностичен и сам генерирует `src/game/program_table.h` + `src/game/program_modules.h` по `data/programs.csv` и `src/game/programs/<module>.h`.
 

@@ -16,7 +16,7 @@ namespace giga::game {
 
 namespace {
 
-inline constexpr std::uint32_t kHpMaxLights = 288u;
+inline constexpr std::uint32_t kHpMaxLights = 165u;
 inline constexpr std::uint8_t kFacePosZ = 4u;
 inline constexpr std::uint8_t kFaceNegZ = 5u;
 
@@ -94,14 +94,16 @@ void hp_place_hubs_and_galleries(const FloorPlaceCtx& ctx,
         const int hx = static_cast<int>(hx8);
         const int hy = static_cast<int>(hy8);
 
-        if (hp_place_light(ctx, budget, hx + 4, hy, 10, kFaceNegZ,
-                           PropId::BareBulb, lCyan, 0.35f) != entt::null)
+        const int hubCeilZ = (hx >= 74 && hx <= 86) ? 17 : 10;
+        const float hubDrop = hubCeilZ == 17 ? 1.20f : 0.35f;
+        if (hp_place_light(ctx, budget, hx + 4, hy, hubCeilZ, kFaceNegZ,
+                           PropId::BareBulb, lCyan, hubDrop) != entt::null)
             ++placed;
-        if (hp_place_light(ctx, budget, hx - 4, hy + 4, 10, kFaceNegZ,
-                           PropId::FloodLamp, lSodium, 0.40f) != entt::null)
+        if (hp_place_light(ctx, budget, hx - 4, hy + 4, hubCeilZ, kFaceNegZ,
+                           PropId::FloodLamp, lSodium, hubDrop + 0.05f) != entt::null)
             ++placed;
-        if (hp_place_light(ctx, budget, hx + 4, hy - 4, 10, kFaceNegZ,
-                           PropId::BareBulb, lDrl, 0.35f) != entt::null)
+        if (hp_place_light(ctx, budget, hx + 4, hy - 4, hubCeilZ, kFaceNegZ,
+                           PropId::BareBulb, lDrl, hubDrop) != entt::null)
             ++placed;
 
         const Entity term =
@@ -128,7 +130,7 @@ void hp_place_hubs_and_galleries(const FloorPlaceCtx& ctx,
             ++placed;
         }
 
-        if (hp_place_wall_prop(ctx, hx, hy - 1, 4, 2u, PropId::SignLiftShaft) !=
+        if (hp_place_wall_prop(ctx, hx, hy - 1, 4, 3u, PropId::SignLiftShaft) !=
             entt::null)
             ++placed;
         if (hp_place_stand(ctx, hx + 4, hy - 2, 2, 3u, PropId::MetalChair) !=
@@ -190,11 +192,18 @@ void hp_place_irrigation_beacons(const FloorPlaceCtx& ctx,
             const int dx = (r.x1 > r.x0) - (r.x1 < r.x0);
             const int dy = (r.y1 > r.y0) - (r.y1 < r.y0);
             const int steps = (r.x1 - r.x0) * dx + (r.y1 - r.y0) * dy;
-            for (int t = 4; t <= steps; t += 5) {
-                if (hp_place_light(ctx, budget, r.x0 + dx * t,
-                                   r.y0 + dy * t, 10, kFaceNegZ,
+            for (int t = 6; t <= steps; t += 8) {
+                const int lx = r.x0 + dx * t;
+                const int ly = r.y0 + dy * t;
+                const bool inDome =
+                    (lx >= 22 && lx <= 64 && ly >= 22 && ly <= 64) ||
+                    (lx >= 86 && lx <= 124 && ly >= 4 && ly <= 42) ||
+                    (lx >= 86 && lx <= 124 && ly >= 86 && ly <= 124);
+                if (inDome) continue;
+                const int cz = (lx >= 74 && lx <= 86) ? 17 : 10;
+                if (hp_place_light(ctx, budget, lx, ly, cz, kFaceNegZ,
                                    PropId::BareBulb, lColors[ri],
-                                   0.30f) != entt::null)
+                                   cz == 17 ? 1.10f : 0.30f) != entt::null)
                     ++placed;
             }
         }
@@ -233,6 +242,7 @@ void hp_place_domes(const FloorPlaceCtx& ctx, HpLightBudget& budget,
 
         for (int gy = -1; gy <= 1; ++gy) {
             for (int gx = -1; gx <= 1; ++gx) {
+                if (((gx + gy) & 1) != 0) continue;
                 const int lx = d.midX + gx * 10;
                 const int ly = d.midY + gy * 10;
                 const bool center = (gx == 0 && gy == 0);
@@ -257,16 +267,16 @@ void hp_place_domes(const FloorPlaceCtx& ctx, HpLightBudget& budget,
                 ++placed;
         }
 
-        if (hp_place_light(ctx, budget, d.x0 + 3, d.midY, 15, kFaceNegZ,
+        if (hp_place_light(ctx, budget, d.x0 + 3, d.midY, 17, kFaceNegZ,
                            PropId::FloodLamp, lSodium, 0.8f) != entt::null)
             ++placed;
-        if (hp_place_light(ctx, budget, d.x1 - 3, d.midY, 15, kFaceNegZ,
+        if (hp_place_light(ctx, budget, d.x1 - 3, d.midY, 17, kFaceNegZ,
                            PropId::FloodLamp, lSodium, 0.8f) != entt::null)
             ++placed;
-        if (hp_place_light(ctx, budget, d.midX, d.y0 + 3, 15, kFaceNegZ,
+        if (hp_place_light(ctx, budget, d.midX, d.y0 + 3, 17, kFaceNegZ,
                            PropId::FloodLamp, lSodium, 0.8f) != entt::null)
             ++placed;
-        if (hp_place_light(ctx, budget, d.midX, d.y1 - 3, 15, kFaceNegZ,
+        if (hp_place_light(ctx, budget, d.midX, d.y1 - 3, 17, kFaceNegZ,
                            PropId::FloodLamp, lSodium, 0.8f) != entt::null)
             ++placed;
 
@@ -572,11 +582,12 @@ void hp_place_service_and_secret_s1(const FloorPlaceCtx& ctx,
         if (hp_place_light(ctx, budget, 16, i, 10, kFaceNegZ, PropId::BareBulb,
                            lDrl, 0.35f) != entt::null)
             ++placed;
-        if (hp_place_light(ctx, budget, 80, i, 10, kFaceNegZ, PropId::BareBulb,
-                           lDrl, 0.35f) != entt::null)
+        if (hp_place_light(ctx, budget, 80, i, 17, kFaceNegZ, PropId::BareBulb,
+                           lDrl, 1.20f) != entt::null)
             ++placed;
-        if (hp_place_light(ctx, budget, i, 80, 10, kFaceNegZ, PropId::BareBulb,
-                           lSodium, 0.35f) != entt::null)
+        if (hp_place_light(ctx, budget, i, 80, (i >= 74 && i <= 86) ? 17 : 10,
+                           kFaceNegZ, PropId::BareBulb, lSodium,
+                           (i >= 74 && i <= 86) ? 1.20f : 0.35f) != entt::null)
             ++placed;
     }
 
@@ -652,6 +663,10 @@ void hp_place_service_and_secret_s1(const FloorPlaceCtx& ctx,
             hp_place_stand(ctx, bx + 5, by, 2, 2u, PropId::Terminal);
         if (brTerm != entt::null) {
             attach_prop_interact(ctx.reg, brTerm, iTerm);
+            if (budget.used < kHpMaxLights) {
+                attach_prop_light(ctx.reg, brTerm, light_row("terminal"));
+                ++budget.used;
+            }
             ++placed;
         }
         if (hp_place_crate(ctx, bx + 4, by + 2, 2, 3u, PropId::SupplyCrate,

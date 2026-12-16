@@ -753,8 +753,10 @@ void RaymarchPass::record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
     sync_pool_binding();
     const VkExtent2D he{(fullExtent.width + 1u) / 2u, (fullExtent.height + 1u) / 2u};
     if (he.width != halfExtent_.width || he.height != halfExtent_.height) {
-        if (vkDeviceWaitIdle(dev_->device) != VK_SUCCESS) return;
-        destroy_half_targets();
+        if (halfExtent_.width != 0u || halfExtent_.height != 0u) {
+            if (vkDeviceWaitIdle(dev_->device) != VK_SUCCESS) return;
+            destroy_half_targets();
+        }
         if (!create_half_targets(he)) {
             std::fprintf(stderr, "[raymarch] half-light targets FAILED\n");
             return;

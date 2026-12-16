@@ -1,6 +1,7 @@
 #include "app/bloknet_ui.h"
 
 #include "app/app_paths.h"
+#include "game/floor_kind.h"
 #include "render/crt_style.h"
 #include "render/imgui_layer.h"
 
@@ -24,6 +25,21 @@ namespace giga {
 namespace {
 
 constexpr std::size_t kMaxTsvBytes = 4u * 1024u * 1024u;
+constexpr int thread_floor_lo() noexcept {
+    int lo = game::kFloorClaims[0].number;
+    for (const game::FloorClaimRow& r : game::kFloorClaims)
+        if (r.number < lo) lo = r.number;
+    return lo;
+}
+constexpr int thread_floor_hi() noexcept {
+    int hi = game::kFloorClaims[0].number;
+    for (const game::FloorClaimRow& r : game::kFloorClaims)
+        if (r.number > hi) hi = r.number;
+    return hi;
+}
+constexpr int kThreadFloorLo = thread_floor_lo();
+constexpr int kThreadFloorHi = thread_floor_hi();
+constexpr int kThreadFloorNone = kThreadFloorHi + 1;
 constexpr const char* kLoreRelDir = "assets/lore";
 constexpr const char* kBoardTsvFile = "bloknet_board.tsv";
 constexpr const char* kFeedTsvFile = "bloknet_feed.tsv";
@@ -118,10 +134,31 @@ struct LiveTemplateVars {
     std::string_view chronicleLine;
 };
 
+struct BloknetViewCache {
+    bool valid = false;
+    std::size_t archiveCount = 0;
+    std::size_t sessionCount = 0;
+    std::uint64_t liveGen = 0;
+    int floor = -9999;
+    BloknetBoard activeBoard = BloknetBoard::All;
+    BloknetScopeFilter scopeFilter = BloknetScopeFilter::All;
+    std::size_t boardThreads[static_cast<std::size_t>(BloknetBoard::Count)] = {};
+    std::size_t allThreads = 0;
+    std::size_t thisFloorThreads = 0;
+    std::size_t clueThreads = 0;
+    std::vector<const BloknetPost*> allPosts;
+    std::vector<const BloknetPost*> ops;
+    std::vector<std::size_t> opReplyCounts;
+    std::uint32_t cachedRepliesFor = 0;
+    std::vector<const BloknetPost*> replies;
+};
+
 struct LiveSnapCache {
     bool initialized = false;
+    std::uint64_t generation = 0;
     BloknetLiveSnap prev{};
     std::vector<BloknetPost> posts;
+    std::string summaryText;
 };
 
 const char* board_code(BloknetBoard b) {
@@ -369,6 +406,81 @@ FloorMatch thread_floor_match(const BloknetPost& op, int floor) {
     if (text_mentions_floor(op.title, floor)) return FloorMatch::ByMention;
     return text_mentions_floor(op.body, floor) ? FloorMatch::ByMention
                                                : FloorMatch::None;
+}
+
+const char* floor_name_short(int floorNo) noexcept {
+    for (const game::FloorClaimRow& r : game::kFloorClaims) {
+        if (r.number != floorNo) continue;
+        switch (r.kind) {
+            case game::FloorKind::Padic:          return "ПАДИК";
+            case game::FloorKind::Blame:          return "БЛЕЙМ";
+            case game::FloorKind::Khrushi:        return "ХРУЩИ";
+            case game::FloorKind::Boiler:         return "КОТЕЛЬНАЯ";
+            case game::FloorKind::Collector:      return "КОЛЛЕКТОР";
+            case game::FloorKind::Archive:        return "СПЕЦАРХИВ ЭВМ";
+            case game::FloorKind::Depot:          return "ДЕПО";
+            case game::FloorKind::Hydroponics:    return "ГИДРОПОНИКА";
+            case game::FloorKind::Conduit:        return "ГЛУБИННЫЙ СТВОЛ";
+            case game::FloorKind::Infirmary:      return "САНЧАСТЬ";
+            case game::FloorKind::Substation:     return "ПОДСТАНЦИЯ";
+            case game::FloorKind::Bazaar:         return "РЫНОК СЕКТОРОВ";
+            case game::FloorKind::Slaughterhouse: return "СКОТОБОЙНЯ";
+            case game::FloorKind::Metro:          return "МЕТРО";
+            case game::FloorKind::Reactor:        return "РЕАКТОР";
+            case game::FloorKind::Vent_tower:     return "ВЕНТБАШНЯ";
+            case game::FloorKind::Laundry:        return "ПРАЧЕЧНАЯ";
+            case game::FloorKind::Cantina:        return "СТОЛОВАЯ";
+            case game::FloorKind::Clinic_lab:     return "ЗАКРЫТЫЙ КОРПУС";
+            case game::FloorKind::Cryo_vault:     return "КРИОСВОД";
+            case game::FloorKind::Count:          break;
+        }
+    }
+    return nullptr;
+}
+
+bool text_has_clue_keyword(std::string_view sv) noexcept {
+    if (sv.empty()) return false;
+    static constexpr const char* kClues[] = {
+        "тайник", "Тайник", "схрон", "Схрон", "сейф", "Сейф",
+        "штукатурк", "Штукатурк", "переборк", "Переборк", "закладк", "Закладк",
+        "ниша", "нишу", "нише", "ниш", "наводк", "Наводк",
+        "примет", "Примет", "Зажим", "Глазниц", "Медн", "Дар Шва",
+        "лючок", "лоток", "бочка кислот", "кислотн", "ломом",
+        "шкаф", "Шкаф", "кладовк", "Кладовк",
+    };
+    for (const char* kw : kClues) {
+        if (sv.find(kw) != std::string_view::npos) return true;
+    }
+    return false;
+}
+
+bool thread_is_clue(const BloknetPost& op) noexcept {
+    return text_has_clue_keyword(op.title) || text_has_clue_keyword(op.body);
+}
+
+bool thread_passes_scope(const BloknetPost& op, const BloknetUiState& state,
+                         int currentFloor) {
+    if (state.scopeFilter == BloknetScopeFilter::CurrentFloor)
+        return thread_floor_match(op, currentFloor) != FloorMatch::None;
+    if (state.scopeFilter == BloknetScopeFilter::CluesOnly)
+        return thread_is_clue(op);
+    return true;
+}
+
+const BloknetPost* find_post_by_id(const std::vector<const BloknetPost*>& allPosts,
+                                   std::uint32_t id) noexcept {
+    for (const BloknetPost* p : allPosts) {
+        if (p->id == id) return p;
+    }
+    return nullptr;
+}
+
+int thread_floor_key(const BloknetPost& p) {
+    int f = 0;
+    if (!parse_floor_tag(p.floorTag, f) || f < kThreadFloorLo ||
+        f > kThreadFloorHi)
+        return kThreadFloorNone;
+    return f;
 }
 
 bool read_file_utf8(const std::string& utf8Path, std::string& out) {
@@ -891,6 +1003,23 @@ bool update_live_cache(LiveSnapCache& cache, const BloknetLiveSnap& snap,
         cache.prev.chronicleLines[i] = snap.chronicleLines[i];
     }
     build_live_posts(snap, feedCache, cache.posts);
+    ++cache.generation;
+    cache.summaryText.clear();
+    const std::size_t nSum =
+        std::min(snap.chronicleCount, BloknetLiveSnap::kMaxChronicleLines);
+    bool firstSum = true;
+    for (std::size_t i = 0; i < nSum; ++i) {
+        const std::string line = trim_copy(snap.chronicleLines[i]);
+        if (line.empty()) continue;
+        if (!firstSum) cache.summaryText += "  ///  ";
+        cache.summaryText += line;
+        firstSum = false;
+    }
+    if (snap.samosborCount > 0u) {
+        if (!firstSum) cache.summaryText += "  ///  ";
+        cache.summaryText += "Самосборов пережито с начала смены: ";
+        append_u32_text(cache.summaryText, snap.samosborCount);
+    }
     return true;
 }
 
@@ -933,7 +1062,46 @@ void append_quote_to_input(BloknetUiState& state, std::uint32_t postId) {
     state.composeNewThread = false;
 }
 
-void render_post_body(std::string_view body) {
+void render_ref_token(std::uint32_t refId,
+                      const std::vector<const BloknetPost*>& allPosts,
+                      BloknetUiState& state) {
+    char tok[32];
+    std::snprintf(tok, sizeof tok, ">>%u", static_cast<std::uint32_t>(refId));
+    const BloknetPost* target = find_post_by_id(allPosts, refId);
+    ImGui::PushStyleColor(ImGuiCol_Text, target ? crt::kAmber : crt::kPhosphorDim);
+    ImGui::TextUnformatted(tok);
+    ImGui::PopStyleColor();
+    if (target) {
+        if (ImGui::IsItemHovered()) {
+            ImGui::BeginTooltip();
+            ImGui::PushTextWrapPos(ImGui::GetFontSize() * 30.0f);
+            ImGui::TextColored(crt::kAmber, "#%u · %s [%s]",
+                               static_cast<std::uint32_t>(target->id),
+                               target->authorTag.c_str(),
+                               target->floorTag.c_str());
+            if (!target->title.empty()) {
+                ImGui::TextColored(crt::kPhosphor, "%s", target->title.c_str());
+            }
+            ImGui::Separator();
+            ImGui::TextWrapped("%s", target->body.c_str());
+            if (target->parentId == 0u && target->id != state.selectedThreadId) {
+                ImGui::Separator();
+                ImGui::TextColored(crt::kPhosphorDim, "Нажмите для перехода к треду");
+            }
+            ImGui::PopTextWrapPos();
+            ImGui::EndTooltip();
+        }
+        if (ImGui::IsItemClicked() && target->parentId == 0u &&
+            target->id != state.selectedThreadId) {
+            state.selectedThreadId = target->id;
+            state.composeNewThread = false;
+        }
+    }
+}
+
+void render_post_body(std::string_view body,
+                      const std::vector<const BloknetPost*>& allPosts,
+                      BloknetUiState& state) {
     std::size_t pos = 0;
     while (pos <= body.size()) {
         const std::size_t nl = body.find('\n', pos);
@@ -944,12 +1112,44 @@ void render_post_body(std::string_view body) {
             const bool isRefQuote =
                 line.size() >= 3 && line[0] == '>' && line[1] == '>' &&
                 line[2] >= '0' && line[2] <= '9';
-            const ImVec4 lineCol =
-                isRefQuote ? crt::kPhosphor
-                           : (line[0] == '>' ? crt::kPhosphorDim : crt::kText);
-            ImGui::PushStyleColor(ImGuiCol_Text, lineCol);
-            ImGui::TextWrapped("%.*s", static_cast<int>(line.size()), line.data());
-            ImGui::PopStyleColor();
+            if (isRefQuote) {
+                std::size_t cur = 0;
+                bool firstTok = true;
+                while (cur < line.size()) {
+                    while (cur < line.size() && line[cur] == ' ') ++cur;
+                    if (cur + 2 < line.size() && line[cur] == '>' &&
+                        line[cur + 1] == '>' && line[cur + 2] >= '0' &&
+                        line[cur + 2] <= '9') {
+                        std::size_t dEnd = cur + 2;
+                        while (dEnd < line.size() && line[dEnd] >= '0' &&
+                               line[dEnd] <= '9')
+                            ++dEnd;
+                        std::uint32_t refId = 0u;
+                        if (parse_u32_strict(line.substr(cur + 2, dEnd - (cur + 2)),
+                                             refId)) {
+                            if (!firstTok) ImGui::SameLine();
+                            firstTok = false;
+                            render_ref_token(refId, allPosts, state);
+                            cur = dEnd;
+                            continue;
+                        }
+                    }
+                    const std::string_view rest = line.substr(cur);
+                    if (!rest.empty()) {
+                        if (!firstTok) ImGui::SameLine();
+                        ImGui::PushStyleColor(ImGuiCol_Text, crt::kPhosphor);
+                        ImGui::TextWrapped("%.*s", static_cast<int>(rest.size()),
+                                           rest.data());
+                        ImGui::PopStyleColor();
+                    }
+                    break;
+                }
+            } else {
+                const ImVec4 lineCol = line[0] == '>' ? crt::kPhosphorDim : crt::kText;
+                ImGui::PushStyleColor(ImGuiCol_Text, lineCol);
+                ImGui::TextWrapped("%.*s", static_cast<int>(line.size()), line.data());
+                ImGui::PopStyleColor();
+            }
         }
         if (nl == std::string_view::npos) break;
         pos = nl + 1;
@@ -957,7 +1157,8 @@ void render_post_body(std::string_view body) {
 }
 
 void render_post_card(const BloknetPost& post, bool isOp,
-                      const BloknetLiveSnap& snap, BloknetUiState& state) {
+                      const BloknetLiveSnap& snap, BloknetUiState& state,
+                      const std::vector<const BloknetPost*>& allPosts) {
     ImGui::PushID(static_cast<int>(post.id));
     if (!isOp) ImGui::Indent(16.0f);
 
@@ -1017,7 +1218,7 @@ void render_post_card(const BloknetPost& post, bool isOp,
         ImGui::PopStyleColor();
     }
 
-    render_post_body(post.body);
+    render_post_body(post.body, allPosts, state);
 
     if (!isOp) ImGui::Unindent(16.0f);
     ImGui::Separator();
@@ -1035,28 +1236,7 @@ std::size_t fnv1a_hash(std::string_view sv) {
     return static_cast<std::size_t>(h);
 }
 
-std::string sector_summary_text(const BloknetLiveSnap& snap) {
-    std::string out;
-    const std::size_t nChron =
-        std::min(snap.chronicleCount, BloknetLiveSnap::kMaxChronicleLines);
-    bool first = true;
-    for (std::size_t i = 0; i < nChron; ++i) {
-        const std::string line = trim_copy(snap.chronicleLines[i]);
-        if (line.empty()) continue;
-        if (!first) out += "  ///  ";
-        out += line;
-        first = false;
-    }
-    if (snap.samosborCount > 0u) {
-        if (!first) out += "  ///  ";
-        out += "Самосборов пережито с начала смены: ";
-        append_u32_text(out, snap.samosborCount);
-    }
-    return out;
-}
-
-void draw_sector_summary(const BloknetLiveSnap& snap) {
-    const std::string text = sector_summary_text(snap);
+void draw_sector_summary(const std::string& text, bool safeNoFlicker) {
     if (text.empty()) return;
 
     static std::size_t s_textHash = 0u;
@@ -1069,7 +1249,7 @@ void draw_sector_summary(const BloknetLiveSnap& snap) {
 
     const double fullTime =
         static_cast<double>(text.size()) / kTeletypeCharsPerSec;
-    const double elapsed = snap.safeNoFlicker
+    const double elapsed = safeNoFlicker
                                ? fullTime
                                : (ImGui::GetTime() - s_revealStart);
     const std::size_t shown =
@@ -1144,50 +1324,142 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
     static bool s_navScrollPending = false;
     static bool s_focusBodyPending = false;
 
-    static std::vector<const BloknetPost*> s_allPosts;
-    s_allPosts.clear();
-    const std::size_t totalCount =
-        s_liveCache.posts.size() + state.sessionPosts.size() + state.archivePosts.size();
-    if (s_allPosts.capacity() < totalCount) s_allPosts.reserve(totalCount);
-    for (const BloknetPost& p : s_liveCache.posts) s_allPosts.push_back(&p);
-    for (const BloknetPost& p : state.sessionPosts) s_allPosts.push_back(&p);
-    for (const BloknetPost& p : state.archivePosts) s_allPosts.push_back(&p);
+    static BloknetViewCache s_view{};
+    const bool viewDirty =
+        !s_view.valid || liveRebuilt ||
+        s_view.archiveCount != state.archivePosts.size() ||
+        s_view.sessionCount != state.sessionPosts.size() ||
+        s_view.liveGen != s_liveCache.generation ||
+        s_view.floor != snap.floor ||
+        s_view.activeBoard != state.activeBoard ||
+        s_view.scopeFilter != state.scopeFilter;
+    if (viewDirty) {
+        s_view.valid = true;
+        s_view.archiveCount = state.archivePosts.size();
+        s_view.sessionCount = state.sessionPosts.size();
+        s_view.liveGen = s_liveCache.generation;
+        s_view.floor = snap.floor;
+        s_view.activeBoard = state.activeBoard;
+        s_view.scopeFilter = state.scopeFilter;
+        s_view.cachedRepliesFor = 0u;
+
+        s_view.allPosts.clear();
+        const std::size_t totalCount =
+            s_liveCache.posts.size() + state.sessionPosts.size() + state.archivePosts.size();
+        if (s_view.allPosts.capacity() < totalCount) s_view.allPosts.reserve(totalCount);
+        for (const BloknetPost& p : s_liveCache.posts) s_view.allPosts.push_back(&p);
+        for (const BloknetPost& p : state.sessionPosts) s_view.allPosts.push_back(&p);
+        for (const BloknetPost& p : state.archivePosts) s_view.allPosts.push_back(&p);
+
+        for (std::size_t& c : s_view.boardThreads) c = 0u;
+        s_view.allThreads = 0u;
+        s_view.thisFloorThreads = 0u;
+        s_view.clueThreads = 0u;
+        s_view.ops.clear();
+        if (s_view.ops.capacity() < s_view.allPosts.size())
+            s_view.ops.reserve(s_view.allPosts.size());
+
+        for (const BloknetPost* p : s_view.allPosts) {
+            if (p->parentId != 0u) continue;
+            if (state.activeBoard == BloknetBoard::All || p->board == state.activeBoard) {
+                if (thread_floor_match(*p, snap.floor) != FloorMatch::None)
+                    ++s_view.thisFloorThreads;
+                if (thread_is_clue(*p)) ++s_view.clueThreads;
+            }
+            if (thread_passes_scope(*p, state, snap.floor)) {
+                const std::size_t bIdx = static_cast<std::size_t>(p->board);
+                if (bIdx < static_cast<std::size_t>(BloknetBoard::Count)) {
+                    ++s_view.boardThreads[bIdx];
+                    ++s_view.allThreads;
+                }
+                if (state.activeBoard == BloknetBoard::All ||
+                    p->board == state.activeBoard) {
+                    s_view.ops.push_back(p);
+                }
+            }
+        }
+
+        const int curFl = snap.floor;
+        std::stable_sort(s_view.ops.begin(), s_view.ops.end(),
+                         [curFl](const BloknetPost* a, const BloknetPost* b) {
+                             const bool aLive = a->liveSynth && a->pinned;
+                             const bool bLive = b->liveSynth && b->pinned;
+                             if (aLive != bLive) return aLive;
+                             const int fa = thread_floor_key(*a);
+                             const int fb = thread_floor_key(*b);
+                             const bool aHere = (fa == curFl);
+                             const bool bHere = (fb == curFl);
+                             if (aHere != bHere) return aHere;
+                             return fa < fb;
+                         });
+
+        s_view.opReplyCounts.assign(s_view.ops.size(), 0u);
+        for (const BloknetPost* p : s_view.allPosts) {
+            if (p->parentId == 0u) continue;
+            for (std::size_t oi = 0u; oi < s_view.ops.size(); ++oi) {
+                if (s_view.ops[oi]->id == p->parentId) {
+                    ++s_view.opReplyCounts[oi];
+                    break;
+                }
+            }
+        }
+    }
+    const auto& s_allPosts = s_view.allPosts;
+    const auto& s_ops = s_view.ops;
 
     char flTagBuf[24];
     format_floor_tag(snap.floor, flTagBuf, sizeof flTagBuf);
 
     ImGui::PushTextWrapPos(0.0f);
+    const float hdrAvailW = ImGui::GetContentRegionAvail().x;
+    const float hdrSp = ImGui::GetStyle().ItemSpacing.x;
     if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
     ImGui::TextColored(crt::kPhosphor, "ХРУЩНЕТ :: ЛОКАЛЬНЫЙ ИНТРАНЕТ БЛОКА");
     if (gpu::imgui_font_heading()) ImGui::PopFont();
-    ImGui::SameLine();
-    ImGui::TextColored(crt::kPhosphorDim, "| УЗЕЛ %s | ПОСТОВ: %zu",
-                       flTagBuf, s_allPosts.size());
+    float hdrX = ImGui::GetItemRectSize().x;
+    auto hdr_chip = [&](const ImVec4& col, const char* txt) {
+        const float cw = ImGui::CalcTextSize(txt).x;
+        if (hdrX > 0.0f && hdrX + hdrSp + cw <= hdrAvailW) {
+            ImGui::SameLine();
+            hdrX += hdrSp + cw;
+        } else {
+            hdrX = cw;
+        }
+        ImGui::TextColored(col, "%s", txt);
+    };
+    {
+        char nodeBuf[96];
+        const char* fn = floor_name_short(snap.floor);
+        if (fn)
+            std::snprintf(nodeBuf, sizeof nodeBuf, "| УЗЕЛ %s (%s) | ЗАПИСЕЙ: %zu",
+                          flTagBuf, fn, s_allPosts.size());
+        else
+            std::snprintf(nodeBuf, sizeof nodeBuf, "| УЗЕЛ %s | ЗАПИСЕЙ: %zu",
+                          flTagBuf, s_allPosts.size());
+        hdr_chip(crt::kPhosphorDim, nodeBuf);
+    }
     if (snap.psi01 < 0.30f) {
-        ImGui::SameLine();
-        ImGui::TextColored(crt::kDanger, "| СИНХРО-СДВИГ ЭФИРА");
+        hdr_chip(crt::kDanger, "| СИНХРО-СДВИГ ЭФИРА");
     } else if (snap.psi01 < 0.50f) {
-        ImGui::SameLine();
-        ImGui::TextColored(crt::kAmber, "| ПОМЕХИ УЗЛА");
+        hdr_chip(crt::kAmber, "| ПОМЕХИ УЗЛА");
     }
     if (snap.samosborActive) {
-        ImGui::SameLine();
-        ImGui::TextColored(crt::kDanger, "| [!] САМОСБОР");
+        hdr_chip(crt::kDanger, "| [!] САМОСБОР");
     } else if (snap.samosborWarning) {
-        ImGui::SameLine();
-        ImGui::TextColored(crt::kAmber, "| [!] СИРЕНА");
+        hdr_chip(crt::kAmber, "| [!] СИРЕНА");
     } else if (snap.powerOutages > 0u || snap.waterBreaches > 0u) {
-        ImGui::SameLine();
-        ImGui::TextColored(crt::kAmber, "| АВАРИИ: ЭЛ %u / ВОДА %u",
-                           static_cast<unsigned>(snap.powerOutages),
-                           static_cast<unsigned>(snap.waterBreaches));
+        char avBuf[64];
+        std::snprintf(avBuf, sizeof avBuf, "| АВАРИИ: ЭЛ %u / ВОДА %u",
+                      static_cast<std::uint32_t>(snap.powerOutages),
+                      static_cast<std::uint32_t>(snap.waterBreaches));
+        hdr_chip(crt::kAmber, avBuf);
     }
     if (!state.loadedFromDisk) {
         ImGui::TextColored(crt::kAmber,
                            "АРХИВ УЗЛА НЕДОСТУПЕН — РЕЖИМ ЛОКАЛЬНОГО БУФЕРА");
     }
     ImGui::PopTextWrapPos();
-    draw_sector_summary(snap);
+    draw_sector_summary(s_liveCache.summaryText, snap.safeNoFlicker);
     ImGui::Separator();
 
     const BloknetBoard kTabOrder[] = {
@@ -1198,19 +1470,10 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
         BloknetBoard::Zhek,
         BloknetBoard::All,
     };
-    std::size_t boardThreads[static_cast<std::size_t>(BloknetBoard::Count)] = {};
-    std::size_t allThreads = 0u;
-    for (const BloknetPost* p : s_allPosts) {
-        if (p->parentId != 0u) continue;
-        if (state.filterCurrentFloor &&
-            thread_floor_match(*p, snap.floor) == FloorMatch::None)
-            continue;
-        const std::size_t bIdx = static_cast<std::size_t>(p->board);
-        if (bIdx < static_cast<std::size_t>(BloknetBoard::Count)) {
-            ++boardThreads[bIdx];
-            ++allThreads;
-        }
-    }
+    const auto& boardThreads = s_view.boardThreads;
+    const std::size_t allThreads = s_view.allThreads;
+    const std::size_t thisFloorThreads = s_view.thisFloorThreads;
+    const std::size_t clueThreads = s_view.clueThreads;
     const ImGuiStyle& style = ImGui::GetStyle();
     const float availTabW = ImGui::GetContentRegionAvail().x;
     float rowTabX = 0.0f;
@@ -1240,41 +1503,33 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
         }
     }
     {
-        char flBtn[64];
-        std::snprintf(flBtn, sizeof flBtn,
-                      state.filterCurrentFloor ? "[ ★ ТОЛЬКО ЭТОТ ЭТАЖ (%s) ]"
-                                               : "[ ТОЛЬКО ЭТОТ ЭТАЖ ]",
-                      flTagBuf);
-        const float btnW = ImGui::CalcTextSize(flBtn).x + style.FramePadding.x * 2.0f;
-        if (rowTabX + style.ItemSpacing.x + btnW <= availTabW) {
-            ImGui::SameLine();
-        }
-        if (crt_button(flBtn, state.filterCurrentFloor ? crt::kAmber : crt::kPhosphorDim)) {
-            state.filterCurrentFloor = !state.filterCurrentFloor;
-        }
+        auto scope_btn = [&](const char* lbl, BloknetScopeFilter target,
+                             const ImVec4& activeCol, bool firstScope) {
+            const float btnW = ImGui::CalcTextSize(lbl).x + style.FramePadding.x * 2.0f;
+            if (!firstScope && rowTabX + style.ItemSpacing.x + btnW <= availTabW) {
+                ImGui::SameLine();
+                rowTabX += style.ItemSpacing.x + btnW;
+            } else if (firstScope && rowTabX + style.ItemSpacing.x + btnW <= availTabW) {
+                ImGui::SameLine();
+                rowTabX += style.ItemSpacing.x + btnW;
+            } else {
+                rowTabX = btnW;
+            }
+            const bool active = (state.scopeFilter == target);
+            if (crt_button(lbl, active ? activeCol : crt::kPhosphorDim)) {
+                state.scopeFilter = target;
+            }
+        };
+        char flBtn[64], clueBtn[64];
+        std::snprintf(flBtn, sizeof flBtn, "[ ЭТОТ ЭТАЖ %s · %zu ]",
+                      flTagBuf, thisFloorThreads);
+        std::snprintf(clueBtn, sizeof clueBtn, "[ НАВОДКИ И ТАЙНИКИ · %zu ]",
+                      clueThreads);
+        scope_btn("[ ВСЕ ЭТАЖИ ]", BloknetScopeFilter::All, crt::kAmber, true);
+        scope_btn(flBtn, BloknetScopeFilter::CurrentFloor, crt::kAmber, false);
+        scope_btn(clueBtn, BloknetScopeFilter::CluesOnly, crt::kPhosphor, false);
     }
     ImGui::Separator();
-
-    static std::vector<const BloknetPost*> s_ops;
-    s_ops.clear();
-    if (s_ops.capacity() < s_allPosts.size()) s_ops.reserve(s_allPosts.size());
-    for (const BloknetPost* p : s_allPosts) {
-        if (p->parentId != 0u) continue;
-        if (state.activeBoard != BloknetBoard::All && p->board != state.activeBoard)
-            continue;
-        if (state.filterCurrentFloor &&
-            thread_floor_match(*p, snap.floor) == FloorMatch::None)
-            continue;
-        s_ops.push_back(p);
-    }
-
-    auto count_replies = [&](std::uint32_t opId) -> std::size_t {
-        std::size_t c = 0;
-        for (const BloknetPost* p : s_allPosts) {
-            if (p->parentId == opId) ++c;
-        }
-        return c;
-    };
 
     const BloknetPost* selectedOp = nullptr;
     for (const BloknetPost* op : s_ops) {
@@ -1379,11 +1634,34 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
             const float textW = std::max(80.0f, availW - kCardPadX * 2.0f);
             const float lineH = ImGui::GetTextLineHeight();
             ImDrawList* dl = ImGui::GetWindowDrawList();
+            int lastFloorKey = kThreadFloorNone + 1;
 
-            for (const BloknetPost* op : s_ops) {
+            for (std::size_t opIdx = 0u; opIdx < s_ops.size(); ++opIdx) {
+                const BloknetPost* op = s_ops[opIdx];
+                const int fkey = thread_floor_key(*op);
+                if (fkey != lastFloorKey) {
+                    lastFloorKey = fkey;
+                    if (fkey == kThreadFloorNone) {
+                        ImGui::TextColored(crt::kPhosphorDim,
+                                           "ОБЩИЙ КАНАЛ СТОЯКА");
+                    } else {
+                        const char* fn = floor_name_short(fkey);
+                        const bool isHere = (fkey == snap.floor);
+                        if (fn) {
+                            ImGui::TextColored(isHere ? crt::kPhosphor : crt::kAmber,
+                                               "ЭТАЖ #%d · %s%s", fkey, fn,
+                                               isHere ? " [ВАШ СЕКТОР]" : "");
+                        } else {
+                            ImGui::TextColored(isHere ? crt::kPhosphor : crt::kAmber,
+                                               "ЭТАЖ #%d%s", fkey,
+                                               isHere ? " [ВАШ СЕКТОР]" : "");
+                        }
+                    }
+                    ImGui::Separator();
+                }
                 ImGui::PushID(static_cast<int>(op->id));
                 const bool isSel = (selectedOp != nullptr && op->id == selectedOp->id);
-                const std::size_t nRep = count_replies(op->id);
+                const std::size_t nRep = s_view.opReplyCounts[opIdx];
                 const char* title = op->title.empty() ? "(без темы)" : op->title.c_str();
                 const ImVec2 titleSz = ImGui::CalcTextSize(title, nullptr, false, textW);
                 const float cardH = kCardPadY + titleSz.y + kMetaGapY + lineH + kCardPadY;
@@ -1400,6 +1678,20 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                 if (s_navScrollPending && op->id == state.selectedThreadId) {
                     ImGui::SetScrollHereY(0.5f);
                     s_navScrollPending = false;
+                }
+                if (ImGui::IsItemHovered()) {
+                    ImGui::BeginTooltip();
+                    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 32.0f);
+                    if (!op->floorTag.empty())
+                        ImGui::TextColored(crt::kPhosphorDim, "[%s]",
+                                           op->floorTag.c_str());
+                    ImGui::TextUnformatted(title);
+                    if (!op->body.empty()) {
+                        ImGui::Separator();
+                        ImGui::TextWrapped("%s", op->body.c_str());
+                    }
+                    ImGui::PopTextWrapPos();
+                    ImGui::EndTooltip();
                 }
                 const ImVec2 afterCard = ImGui::GetCursorPos();
 
@@ -1451,33 +1743,48 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                     tagCol = crt::kAmber;
                 }
 
+                char repBuf[32];
+                std::snprintf(repBuf, sizeof repBuf, "%zu отв.", nRep);
+                const float repW = ImGui::CalcTextSize(repBuf).x;
+                const float rightLimit = cardStart.x + kCardPadX + textW;
+                const float maxLeftX = rightLimit - repW - 8.0f;
+
                 ImGui::SetCursorPos(ImVec2(cardStart.x + kCardPadX, metaY));
                 ImGui::TextColored(crt::kPhosphorDim, "%s", leftMeta);
                 float curX = cardStart.x + kCardPadX + ImGui::CalcTextSize(leftMeta).x;
                 if (tagText != nullptr) {
-                    curX += 8.0f;
-                    ImGui::SetCursorPos(ImVec2(curX, metaY));
-                    ImGui::TextColored(tagCol, "%s", tagText);
-                    curX += ImGui::CalcTextSize(tagText).x;
+                    const float tagW = ImGui::CalcTextSize(tagText).x;
+                    if (curX + 6.0f + tagW <= maxLeftX) {
+                        curX += 6.0f;
+                        ImGui::SetCursorPos(ImVec2(curX, metaY));
+                        ImGui::TextColored(tagCol, "%s", tagText);
+                        curX += tagW;
+                    }
                 }
                 char mentionBuf[48];
                 mentionBuf[0] = '\0';
-                if (state.filterCurrentFloor &&
+                if (state.scopeFilter == BloknetScopeFilter::CurrentFloor &&
                     thread_floor_match(*op, snap.floor) == FloorMatch::ByMention) {
-                    std::snprintf(mentionBuf, sizeof mentionBuf, "[УПОМИНАЕТ %s]",
+                    std::snprintf(mentionBuf, sizeof mentionBuf, "[УПОМ. %s]",
                                   flTagBuf);
+                } else if (state.scopeFilter != BloknetScopeFilter::CluesOnly &&
+                           thread_is_clue(*op)) {
+                    std::snprintf(mentionBuf, sizeof mentionBuf, "[НАВОДКА]");
                 }
                 if (mentionBuf[0] != '\0') {
-                    curX += 8.0f;
-                    ImGui::SetCursorPos(ImVec2(curX, metaY));
-                    ImGui::TextColored(crt::kPhosphorDim, "%s", mentionBuf);
-                    curX += ImGui::CalcTextSize(mentionBuf).x;
+                    const float menW = ImGui::CalcTextSize(mentionBuf).x;
+                    if (curX + 6.0f + menW <= maxLeftX) {
+                        curX += 6.0f;
+                        ImGui::SetCursorPos(ImVec2(curX, metaY));
+                        ImGui::TextColored(
+                            state.scopeFilter == BloknetScopeFilter::CurrentFloor
+                                ? crt::kPhosphorDim
+                                : crt::kPhosphor,
+                            "%s", mentionBuf);
+                    }
                 }
 
-                char repBuf[32];
-                std::snprintf(repBuf, sizeof repBuf, "%zu отв.", nRep);
-                const float repW = ImGui::CalcTextSize(repBuf).x;
-                const float repX = std::max(curX + 8.0f, cardStart.x + kCardPadX + textW - repW);
+                const float repX = std::max(cardStart.x + kCardPadX, rightLimit - repW);
                 ImGui::SetCursorPos(ImVec2(repX, metaY));
                 ImGui::TextColored(isSel ? crt::kAmber : crt::kPhosphorDim, "%s", repBuf);
 
@@ -1525,20 +1832,22 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                 ImGui::TextColored(crt::kPhosphorDim,
                                    "Выберите тред слева или создайте новый.");
             } else {
-                render_post_card(*selectedOp, true, snap, state);
-                static std::vector<const BloknetPost*> s_replies;
-                s_replies.clear();
-                for (const BloknetPost* p : s_allPosts) {
-                    if (p->parentId == selectedOp->id) {
-                        s_replies.push_back(p);
+                render_post_card(*selectedOp, true, snap, state, s_allPosts);
+                if (s_view.cachedRepliesFor != selectedOp->id) {
+                    s_view.cachedRepliesFor = selectedOp->id;
+                    s_view.replies.clear();
+                    for (const BloknetPost* p : s_allPosts) {
+                        if (p->parentId == selectedOp->id) {
+                            s_view.replies.push_back(p);
+                        }
                     }
+                    std::sort(s_view.replies.begin(), s_view.replies.end(),
+                              [](const BloknetPost* a, const BloknetPost* b) {
+                                  return a->id < b->id;
+                              });
                 }
-                std::sort(s_replies.begin(), s_replies.end(),
-                          [](const BloknetPost* a, const BloknetPost* b) {
-                              return a->id < b->id;
-                          });
-                for (const BloknetPost* rep : s_replies) {
-                    render_post_card(*rep, false, snap, state);
+                for (const BloknetPost* rep : s_view.replies) {
+                    render_post_card(*rep, false, snap, state, s_allPosts);
                 }
             }
             s_feedScrollY = ImGui::GetScrollY();

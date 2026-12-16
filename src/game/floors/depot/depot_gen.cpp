@@ -417,14 +417,31 @@ void stamp_solid_shell(MacroGrid& g, SubField<CellType>& sm,
         }
     }
 
-    for (int ty : kTrackY) {
+    for (int ti = 0; ti < 6; ++ti) {
+        const int ty = kTrackY[ti];
+        const bool acidPocket = ((plan.acidPitMask >> ti) & 1u) != 0u;
         for (int x = 0; x < kDim; ++x) {
+            const int xm = x & 31;
+            const bool inAcid = acidPocket && xm >= 20 && xm <= 28 &&
+                                is_track_pit(x, ty);
+            if (inAcid) {
+                put_bits(g, sm, x, ty, 0, 7, kAllBits, mats().asphalt);
+                put_cell(g, sm, x, ty - 1, 1, mats().asphalt);
+                put_cell(g, sm, x, ty + 1, 1, mats().asphalt);
+                put_cell(g, sm, x, ty - 1, 2, mats().asphalt);
+                put_cell(g, sm, x, ty + 1, 2, mats().asphalt);
+            } else if (acidPocket && (xm == 19 || xm == 29) &&
+                       is_track_pit(x, ty)) {
+                put_cell(g, sm, x, ty, 1, mats().asphalt);
+                for (int wz = 0; wz <= 5; ++wz)
+                    put_bits(g, sm, x, ty, 2, wz, kAllBits, mats().asphalt);
+            }
             put_bits(g, sm, x, ty - 1, 3, 0, kEdgeY7, mats().pipe_metal);
             put_bits(g, sm, x, ty + 1, 3, 0, kEdgeY0, mats().pipe_metal);
-            if ((x & 3) == 2 && is_track_pit(x, ty)) {
+            if (!inAcid && (x & 3) == 2 && is_track_pit(x, ty)) {
                 put_bits(g, sm, x, ty, 2, 6, kWallX34, mats().rust);
             }
-            if ((x & 3) == 0) {
+            if (!inAcid && (x & 3) == 0) {
                 for (int sy = -1; sy <= 1; ++sy)
                     put_bits(g, sm, x, ty + sy, 2, 0, kAllBits, mats().wood);
             }
@@ -978,11 +995,16 @@ void depot_apply_rules(World& world, int number, const FloorSpec&,
         const bool acidPocket = ((plan.acidPitMask >> ti) & 1u) != 0u;
         for (int x = 0; x < kDim; ++x) {
             if (!is_track_pit(x, ty)) continue;
+            const int xm = x & 31;
+            if (acidPocket && (xm == 19 || xm == 29)) continue;
+            if (acidPocket && xm >= 20 && xm <= 28) {
+                fill_liquid_layers(world, x, ty, 1, 0, 7, cAcid);
+                fill_liquid_layers(world, x, ty, 2, 0, 4, cAcid);
+                continue;
+            }
             fill_liquid_layers(world, x, ty, 1, 0, 7, cWater);
             fill_liquid_layers(world, x, ty, 2, 0, 2, cWater);
-            const CellType topFluid =
-                (acidPocket && ((x & 31) >= 20 && (x & 31) <= 28)) ? cAcid : cFuel;
-            fill_liquid_layers(world, x, ty, 2, 3, 4, topFluid);
+            fill_liquid_layers(world, x, ty, 2, 3, 4, cFuel);
         }
     }
 }
@@ -1114,11 +1136,13 @@ std::uint32_t depot_rooms(int number, std::uint32_t seed, FloorRooms& out,
         const std::uint16_t naveOwner =
             floor_room_owner(spec, seed, number, n, 0u);
         const std::uint8_t z0 = static_cast<std::uint8_t>(kTierWalkZ[0]);
-        const RoomBox naveBoxes[2] = {
-            RoomBox{0u, w8(ny - 13), z0, kMacroDim, 11u, kRoomH},
+        const RoomBox naveBoxes[4] = {
+            RoomBox{0u, w8(ny - 13), z0, 50u, 11u, kRoomH},
+            RoomBox{55u, w8(ny - 13), z0, 73u, 11u, kRoomH},
+            RoomBox{50u, w8(ny - 13), z0, 5u, 5u, kRoomH},
             RoomBox{0u, w8(ny + 3), z0, kMacroDim, 11u, kRoomH},
         };
-        if (room_declare(out, naveBoxes, 2, 0u, naveOwner, decl) != kNoRoom)
+        if (room_declare(out, naveBoxes, 4, 0u, naveOwner, decl) != kNoRoom)
             ++n;
     }
 

@@ -60,7 +60,7 @@ OUT_COUNT_H = os.path.join(REPO, "src", "game", "ranged_count.h")
 # not a default: the whole point of the column is that a row states what it fires,
 # and a typo silently falling through to "bullet" would ship a grenade that is a
 # tracer. `web` is absent on purpose — no WEAPON spits one; it is a monster row.
-PROJ_TYPES = {"normal": 0, "grenade": 2}
+PROJ_TYPES = {"normal": 0, "grenade": 2, "lob": 2}
 
 
 def die(msg):
@@ -88,6 +88,7 @@ def main():
     item_cat = {r["id"]: (r.get("category") or "").strip().upper() for r in items}
     item_stack = {r["id"]: int((r.get("stack_max") or "1").strip() or "1") for r in items}
     item_dur = {r["id"]: (r.get("durability") or "").strip() for r in items}
+    item_prop = {r["id"]: (r.get("prop") or "").strip() for r in items}
 
     # props.csv — для резолюции «метательное → проп-заряд» (thrownPropId).
     # Индекс нулевой (PropId — прямой индекс таблицы пропов).
@@ -170,7 +171,10 @@ def main():
         # ranged_is_thrown выводится из ammo == self, а не объявляется.
         fuseDs = fixed(r, "fuse_s", 10, 0, 255)
         explosive = projTok == "grenade"
+        lob = projTok == "lob"
+        thrown_prop = explosive or lob
         thrownProp = 255
+        prop_name = ""
         if explosive:
             if fuseDs == 0:
                 die("%r: proj_type=grenade needs fuse_s — заряд без фитиля "
@@ -178,6 +182,7 @@ def main():
             if name not in prop_index:
                 die("%r: proj_type=grenade has no props.csv row with the same "
                     "id — метательному нечем стать после броска" % name)
+            prop_name = name
             thrownProp = prop_index[name]
             if int(prop_explosive[name]) <= 0:
                 die("%r: props.csv row %r carries 0 TNT-equivalent filling — бросаемый "
@@ -186,6 +191,21 @@ def main():
                 die("%r: proj_type=grenade must carry dmg=0 — урон выводится "
                     "из массы ВВ пропа, вторая цифра в оружейной строке "
                     "разошлась бы с первой" % name)
+        elif lob:
+            if ammo != name:
+                die("%r: proj_type=lob must be its own ammunition (ammo_item == item_id)" % name)
+            if fuseDs != 0:
+                die("%r: proj_type=lob must carry no fuse_s (got %d)" % (name, fuseDs))
+            if fixed(r, "dmg", 1, 0, 4000) != 0:
+                die("%r: proj_type=lob must carry dmg=0 — удар считает физика пропа" % name)
+            prop_name = name if name in prop_index else item_prop.get(name, "")
+            if prop_name not in prop_index:
+                die("%r: proj_type=lob has no matching props.csv row (id or items.csv prop=%r)"
+                    % (name, prop_name))
+            if int(prop_explosive[prop_name]) > 0:
+                die("%r: proj_type=lob resolves to explosive prop %r — use proj_type=grenade"
+                    % (name, prop_name))
+            thrownProp = prop_index[prop_name]
         elif fuseDs:
             die("%r: proj_type=%s carries fuse=%d, which nothing reads"
                 % (name, projTok, fuseDs))
@@ -193,8 +213,8 @@ def main():
         # ствол стреляет снарядом и платит зарядом магазина, метательное уходит из руки само
         action, err = action_rows.check(
             action_index, (r.get("action") or "").strip(), slot="hand",
-            deliveries=("throw",) if explosive else ("projectile",),
-            cost="carrier" if explosive else "charge")
+            deliveries=("throw",) if thrown_prop else ("projectile",),
+            cost="carrier" if thrown_prop else "charge")
         if err:
             die("%r: %s" % (name, err))
 
@@ -204,11 +224,11 @@ def main():
             "    // [%2d] %-24s %s x%d%s%s\n"
             "    RangedDef{ ItemId{%du}, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d }," % (
                 i, name, ammo, pellets,
-                (" prop %s fuse %.1f s" % (name, fuseDs * 0.1))
-                if explosive else "",
+                (" prop %s fuse %.1f s" % (prop_name, fuseDs * 0.1))
+                if explosive else ((" prop %s lob" % prop_name) if lob else ""),
                 (" | " + note) if note else "",
                 ammoId,
-                fixed(r, "dmg", 1, 0 if explosive else 1, 4000),
+                fixed(r, "dmg", 1, 0 if thrown_prop else 1, 4000),
                 fixed(r, "cooldown_s", 1000, 20, 20000),
                 fixed(r, "proj_speed_mps", 10, 10, 65000),  # дм/с (м/с * 10), u16 до 6500 м/с
                 # 1e-4 rad, NOT milliradians: ptrs_liquidator is 0.0015 rad, which

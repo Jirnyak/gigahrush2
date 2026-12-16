@@ -449,17 +449,24 @@ void stamp_solid_shell(MacroGrid& g, SubField<CellType>& sm,
             }
         }
     }
-    for (int y = 0; y < kDim; ++y) {
-        for (int x = 0; x < kDim; ++x) {
-            if (in_acid_dead_end(x, y, 1)) {
-                put_bits(g, sm, x, y, 0, 7, kAllBits, mats().asphalt);
+    for (const AcidDeadEnd& ad : kAcidDeadEnds) {
+        for (int dy = -4; dy <= 4; ++dy) {
+            for (int dx = -4; dx <= 4; ++dx) {
+                const int x = ad.cx + dx;
+                const int y = ad.cy + dy;
+                if (std::abs(dx) <= 3 && std::abs(dy) <= 3) {
+                    put_bits(g, sm, x, y, 0, 7, kAllBits, mats().asphalt);
+                } else {
+                    put_cell(g, sm, x, y, 1, mats().asphalt);
+                    put_cell(g, sm, x, y, 2, mats().asphalt);
+                }
             }
         }
     }
 }
 
 void stamp_ramp_y(MacroGrid& g, SubField<CellType>& sm, int x0, int yStart,
-                  int dirY) {
+                  int dirY, CellType stepMat, CellType baseMat) {
     for (int dx = 0; dx < 2; ++dx) {
         for (int c = 0; c < 2; ++c) {
             const int y = yStart + c * dirY;
@@ -469,15 +476,20 @@ void stamp_ramp_y(MacroGrid& g, SubField<CellType>& sm, int x0, int yStart,
                 const std::uint64_t row = std::uint64_t{0xFF} << (sy * kSubDim);
                 for (int th = 0; th <= h; ++th) {
                     put_bits(g, sm, x0 + dx, y, 1 + (th >> 3), th & 7, row,
-                             th == h ? mats().tread : mats().dirty_concrete);
+                             th == h ? stepMat : baseMat);
                 }
             }
         }
     }
 }
 
+void stamp_ramp_y(MacroGrid& g, SubField<CellType>& sm, int x0, int yStart,
+                  int dirY) {
+    stamp_ramp_y(g, sm, x0, yStart, dirY, mats().tread, mats().dirty_concrete);
+}
+
 void stamp_ramp_x(MacroGrid& g, SubField<CellType>& sm, int xStart, int y0,
-                  int dirX) {
+                  int dirX, CellType stepMat, CellType baseMat) {
     for (int dy = 0; dy < 2; ++dy) {
         for (int c = 0; c < 2; ++c) {
             const int x = xStart + c * dirX;
@@ -489,11 +501,16 @@ void stamp_ramp_x(MacroGrid& g, SubField<CellType>& sm, int xStart, int y0,
                     col |= std::uint64_t{1} << (sy * kSubDim + sx);
                 for (int th = 0; th <= h; ++th) {
                     put_bits(g, sm, x, y0 + dy, 1 + (th >> 3), th & 7, col,
-                             th == h ? mats().tread : mats().dirty_concrete);
+                             th == h ? stepMat : baseMat);
                 }
             }
         }
     }
+}
+
+void stamp_ramp_x(MacroGrid& g, SubField<CellType>& sm, int xStart, int y0,
+                  int dirX) {
+    stamp_ramp_x(g, sm, xStart, y0, dirX, mats().tread, mats().dirty_concrete);
 }
 
 void stamp_canal_ring_stairs(MacroGrid& g, SubField<CellType>& sm) {
@@ -573,8 +590,10 @@ void stamp_canal_exit_ramps_and_cover(MacroGrid& g, SubField<CellType>& sm) {
         }
     }
     for (const AcidDeadEnd& ad : kAcidDeadEnds) {
-        stamp_ramp_x(g, sm, ad.cx + 1, ad.cy - 1, +1);
-        stamp_ramp_y(g, sm, ad.cx - 1, ad.cy + 1, +1);
+        stamp_ramp_x(g, sm, ad.cx + 1, ad.cy - 1, +1, mats().plastic,
+                     mats().asphalt);
+        stamp_ramp_y(g, sm, ad.cx - 1, ad.cy + 1, +1, mats().plastic,
+                     mats().asphalt);
     }
 }
 
@@ -877,10 +896,12 @@ void stamp_stairs_to_upper(MacroGrid& g, SubField<CellType>& sm) {
 bool co_on_main_axis(int c) {
     return c == kMainAxis[0] || c == kMainAxis[1];
 }
-void stamp_vat_drip_tray(MacroGrid& g, SubField<CellType>& sm, int cx, int cy) {
+void stamp_vat_drip_tray(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
+                         bool isAcid) {
+    const CellType trayMat = isAcid ? mats().asphalt : mats().rust;
     for (int dy = -2; dy <= 2; ++dy)
         for (int dx = -2; dx <= 2; ++dx)
-            put_bits(g, sm, cx + dx, cy + dy, 11, 7, kAllBits, mats().rust);
+            put_bits(g, sm, cx + dx, cy + dy, 11, 7, kAllBits, trayMat);
 }
 
 void stamp_vat_service_spur(MacroGrid& g, SubField<CellType>& sm, int cx,
@@ -1047,7 +1068,7 @@ void stamp_suspended_vats(MacroGrid& g, SubField<CellType>& sm,
                 }
             }
         }
-        stamp_vat_drip_tray(g, sm, v.cx, v.cy);
+        stamp_vat_drip_tray(g, sm, v.cx, v.cy, isAcid);
         stamp_vat_service_spur(g, sm, v.cx, v.cy);
     }
 }
@@ -1179,9 +1200,17 @@ void collector_apply_rules(World& world, int number, const FloorSpec&,
             }
         }
         if (vi == plan.crackedVat) {
-            for (int dv = -2; dv <= 2; ++dv)
-                for (int du = -2; du <= 2; ++du)
-                    fill_liquid_layers(world, v.cx + du, v.cy + dv, 2, 5, 6, vMat);
+            if (vMat == cAcid) {
+                for (int dv = -1; dv <= 1; ++dv)
+                    for (int du = -1; du <= 1; ++du)
+                        fill_liquid_layers(world, v.cx + du, v.cy + dv, 12, 0,
+                                           1, cAcid);
+            } else {
+                for (int dv = -2; dv <= 2; ++dv)
+                    for (int du = -2; du <= 2; ++du)
+                        fill_liquid_layers(world, v.cx + du, v.cy + dv, 2, 5, 6,
+                                           vMat);
+            }
         }
     }
 }

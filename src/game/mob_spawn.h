@@ -22,6 +22,11 @@ namespace giga::game {
 // id стаи — байт по кругу: совпадение безвредно, общий id даёт лишь общую цель прогулки
 inline constexpr std::uint32_t kPackIdSpan = 255;
 
+// 9 клеток (18 м): холл лифта 6 м + запас за пределами ближней атаки (3.1 м) и мгновенного агра
+inline constexpr int kMobHubSafeRadiusCells = 9;
+// 8 клеток (16 м): дистанция защиты вокруг уже стоящих живых тел слоя
+inline constexpr int kMobBodySafeRadiusCells = 8;
+
 // FloorSpec stores hostility as 0..1; the budgets want danger 1..5.
 std::uint8_t danger_for_hostility(float hostility);
 
@@ -57,11 +62,9 @@ struct FogRoster {
     std::uint32_t cumWeight[kMobKindCount] = {};  // running spawnWeightX10, parallel to kind
     std::uint32_t n = 0;                          // rows used
     std::uint32_t total = 0;                      // cumWeight[n-1]; 0 when n == 0
-    std::uint16_t effCount = 0;                   // the count the gate was evaluated at
-    bool relaxed = false;                         // effCount != the count asked for
 };
 
-FogRoster samosbor_fog_roster(int floorNumber, std::uint16_t samosborCount);
+FogRoster samosbor_fog_roster(int floorNumber);
 
 // What one fog tick did. Every field is an observation, so a HUD or a test can see
 // why nothing spawned without re-deriving the decision.
@@ -72,9 +75,7 @@ struct FogTickReport {
     std::uint8_t target = 0;      // samosbor_threat_target for this floor + variant
     std::uint8_t headroom = 0;    // samosbor_threat_headroom at entry
     std::uint8_t wanted = 0;      // min(target - withinOuter, headroom)
-    std::uint8_t rosterN = 0;     // kinds the unlock left available
-    std::uint16_t effCount = 0;   // FogRoster::effCount
-    bool relaxed = false;         // FogRoster::relaxed
+    std::uint8_t rosterN = 0;     // kinds available on this floor
     bool censused = false;        // the O(n) sweep ran (i.e. this tick was on cadence)
 };
 

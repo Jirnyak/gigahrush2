@@ -222,7 +222,6 @@ public:
     const Needs&   needs(NpcId id) const { return needs_[id]; }
     std::array<Relationship, kRelSlots>& relations(NpcId id);
     const std::array<Relationship, kRelSlots>* relations_if_present(NpcId id) const;
-    bool has_relations() const { return !rel_.empty(); }
     bool has_names() const { return !name_.empty(); }
     bool set_relation(NpcId a, NpcId b, std::int16_t affinity,
                       RelKind kind = RelKind::None);

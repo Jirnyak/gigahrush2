@@ -159,7 +159,7 @@ def main():
              {shot}, {minr}, {wind},
              u8(MobKind::{kind}), u8(MobTier::{tier}),
              u8(ProjType::{proj}),
-             {samo}, static_cast<std::uint8_t>({floors}),
+             static_cast<std::uint8_t>({floors}),
              u8(MobPackMode::{pack}), {pmin}, {pmax}, {pspread},
              {xp}, {massx10}, {loot},
              {{{acts}}} }},"""
@@ -179,7 +179,6 @@ def main():
                 wind=fixed(r["windup_s"], 1000, "windup_s", i),
                 kind=kinds[i],
                 tier=TIER[tier], proj=PROJ[proj],
-                samo=fixed(r["min_samosbor"], 1, "min_samosbor", i, 0, 99),
                 floors=mask(r["floors_z"], FLOOR, "FloorBit", "floors_z", i),
                 pack=PACK[pack],
                 pmin=fixed(r["pack_min"], 1, "pack_min", i, 0, 8),

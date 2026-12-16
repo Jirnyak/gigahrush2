@@ -10,9 +10,9 @@
 
 namespace giga::game {
 
-using CondId = std::uint8_t;
-inline constexpr CondId kNoCond = 0xFF;
-inline constexpr std::size_t kCondCount = 115;
+using CondId = std::uint16_t;
+inline constexpr CondId kNoCond = 0xFFFFu;
+inline constexpr std::size_t kCondCount = 116;
 
 inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::CtxItem, 0, 0, 0u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // own_item: предмет этого навеса (ключ своего замка) в сумке у открывающего
@@ -130,6 +130,7 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 482u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // wearing_seam_heart_clamp: на теле Сердечный Зажим Шва — Дар Шва
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 483u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // wearing_veretar_lens: на теле Глазница Веретара — Дар Шва
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 484u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // wearing_copper_anchor_belt: на теле Медный Якорь Ликвидатора — Дар Шва
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 247u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_contraband_manifest: в сумке есть ведомость утечки НИИ для контрабандной доставки
 }};
 
 inline constexpr std::array<const char*, kCondCount> kCondIds = {{
@@ -248,6 +249,7 @@ inline constexpr std::array<const char*, kCondCount> kCondIds = {{
     "wearing_seam_heart_clamp",
     "wearing_veretar_lens",
     "wearing_copper_anchor_belt",
+    "has_contraband_manifest",
 }};
 
 } // namespace giga::game

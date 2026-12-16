@@ -1210,6 +1210,208 @@ static void test_noise_pass_cost(MacroGrid& grid) {
     CHECK(loudUs < tickUs);
 }
 
+static void test_sound_hooks() {
+    auto has_sound = [](const NoiseField& f, SoundRow row) {
+        const std::uint8_t want = static_cast<std::uint8_t>(row);
+        for (const Noise& n : f.slot)
+            if (n.id != 0u && n.sound == want) return true;
+        return false;
+    };
+
+    EventBus bus;
+    bus.init();
+    NoiseField nf;
+    const vec3 pos{10.0f, 10.0f, 3.0f};
+
+    constexpr std::uint32_t kSeed = 0x5A303B0Du;
+    constexpr int kFloor = -50;
+    const SamosborScheduleSample wave = samosbor_sample_at(kSeed, kFloor, 0ull);
+    SamosborState st{};
+    samosbor_sync_floor(st, kSeed, kFloor, wave.waveStartTick - 1ull);
+    const SamosborTransition trW = samosbor_step_floor(
+        st, kSeed, kFloor, wave.waveStartTick - 1ull, wave.waveStartTick,
+        &bus, &nf, 0u, &pos);
+    CHECK(trW.warningBegan);
+    CHECK(bus.cycle_count(EventType::SamosborPhase) == 1u);
+    CHECK(has_sound(nf, SoundRow::SirenWarn));
+
+    noise_clear(nf);
+    const SamosborTransition trA = samosbor_step_floor(
+        st, kSeed, kFloor, wave.activeStartTick - 1ull, wave.activeStartTick,
+        &bus, &nf, 0u, &pos);
+    CHECK(trA.activeBegan);
+    CHECK(has_sound(nf, SoundRow::SirenActive));
+
+    noise_clear(nf);
+    const SamosborTransition trS = samosbor_step_floor(
+        st, kSeed, kFloor, wave.sealTick - 1ull, wave.sealTick,
+        &bus, &nf, 0u, &pos);
+    CHECK(trS.sealed);
+    CHECK(has_sound(nf, SoundRow::SirenSeal));
+
+    const SamosborTransition trE = samosbor_step_floor(
+        st, kSeed, kFloor, wave.activeEndTick - 1ull, wave.activeEndTick,
+        &bus, &nf, 0u, &pos);
+    CHECK(trE.activeEnded);
+    CHECK(bus.cycle_count(EventType::SamosborPhase) == 4u);
+
+    Registry reg;
+    NpcPool pool;
+    pool.init();
+    const GravityFrame gf = regime_frame(GravityRegime::NegZ);
+    const CabinCell c0{16u, 16u, 4u};
+    const CabinCell c1{16u, 16u, 4u};
+    CabinCargo cargo;
+    noise_clear(nf);
+    CHECK(cabin_depart(reg, pool, 0u, c0, gf, true, entt::null, cargo, &nf));
+    CHECK(has_sound(nf, SoundRow::LiftHum));
+    noise_clear(nf);
+    CHECK(cabin_arrive(reg, pool, cargo, 1, 1u, c1, gf, nullptr, 0u, nullptr, &nf).moved);
+    CHECK(has_sound(nf, SoundRow::LiftBell));
+
+    const NpcId sid = pool.spawn();
+    pool.hp(sid) = 100;
+    pool.max_hp(sid) = 100;
+    const Entity shooter = embody_as_player(reg, pool, sid, 0u);
+    ItemId gun = kInvalidItem;
+    for (const ItemId id : item_rows()) {
+        const RangedDef* d = ranged_for_item(id);
+        if (d != nullptr && !ranged_is_thrown(id)) { gun = id; break; }
+    }
+    Inventory& sinv = pool.inventory(sid);
+    sinv.slots[0] = ItemSlot{gun, 1, 0u};
+    equip_item(sinv, reg.get<Equipped>(shooter), 0u);
+    noise_clear(nf);
+    hand_trigger(reg, shooter, 10u, 1u);
+    (void)ranged_step(reg, pool, 0u, kSimDt, 10u, nullptr, nullptr, &nf);
+    CHECK(has_sound(nf, SoundRow::DryFire));
+    noise_clear(nf);
+    hand_trigger(reg, shooter, 11u, 1u);
+    (void)ranged_step(reg, pool, 0u, kSimDt, 11u, nullptr, nullptr, &nf);
+    CHECK(nf.quiet());
+
+    const Entity box = reg.create();
+    reg.emplace<Transform>(box, Transform{pos, 0u});
+    Container& bc = reg.emplace<Container>(box);
+    bc.inv.slots[0] = ItemSlot{gun, 1, 0u};
+    Inventory dstBag{};
+    noise_clear(nf);
+    const std::uint16_t moved = container_take_slot(reg, box, dstBag, 0, 1u, &bus, &nf);
+    CHECK(moved == 1u);
+    CHECK(has_sound(nf, SoundRow::CrateOpen));
+
+    Armour arm{};
+    arm.resist[static_cast<std::size_t>(DamageChannel::Kinetic)] = 50;
+    reg.emplace_or_replace<Armour>(shooter, arm);
+    noise_clear(nf);
+    (void)apply_damage(reg, pool, shooter, 20, DamageChannel::Kinetic, entt::null,
+                       nullptr, nullptr, nullptr, 0u, nullptr, kNoTick, &nf);
+    CHECK(has_sound(nf, SoundRow::ArmorHit));
+    CHECK(has_sound(nf, SoundRow::PlayerHurt));
+
+    reg.remove<Armour>(shooter);
+    noise_clear(nf);
+    (void)apply_damage(reg, pool, shooter, 9999, DamageChannel::Kinetic, entt::null,
+                       nullptr, nullptr, nullptr, 0u, nullptr, kNoTick, &nf);
+    CHECK(!has_sound(nf, SoundRow::PlayerHurt));
+}
+
+static void test_noise_decoy_throw_distracts() {
+    LevelStack stack;
+    const LayerId layer = stack.push_layer();
+    World& w = stack.layer(layer);
+    for (int y = 16; y <= 26; ++y)
+        for (int x = 16; x <= 28; ++x)
+            w.grid().fill_cell(x, y, 19, material_row("concrete"));
+    for (int z = 20; z <= 22; ++z)
+        for (int y = 16; y <= 26; ++y)
+            w.grid().fill_cell(24, y, z, material_row("concrete"));
+
+    ItemId decoy = kInvalidItem;
+    const RangedDef* ddef = nullptr;
+    for (const ItemId id : item_rows()) {
+        const RangedDef* d = ranged_for_item(id);
+        if (d != nullptr && ranged_is_thrown_prop(*d) && !ranged_is_explosive(*d)) {
+            decoy = id;
+            ddef = d;
+            break;
+        }
+    }
+    CHECK(decoy != kInvalidItem && ddef != nullptr && ranged_is_thrown(decoy) &&
+          !ranged_is_explosive(*ddef));
+    if (ddef == nullptr) return;
+
+    Registry reg;
+    NpcPool pool;
+    pool.init();
+    const NpcId pid = pool.spawn();
+    pool.hp(pid) = 100;
+    pool.max_hp(pid) = 100;
+    const Entity player = embody_as_player(reg, pool, pid, layer);
+    reg.get<Transform>(player).pos = vec3{37.0f, 41.0f, 40.9f};
+    Controller& cam = reg.get<Controller>(player);
+    cam.yaw = 0.0f;
+    cam.pitch = -0.15f;
+    (void)look_step(reg, layer, steer_frame_of(&w.gravity()), 40u);
+
+    Inventory& inv = pool.inventory(pid);
+    inv.slots[0] = ItemSlot{decoy, 2};
+    Equipped& eq = reg.get_or_emplace<Equipped>(player);
+    CHECK(equip_hand(inv, eq, 0, true));
+
+    CHECK(player_throw_step(reg, pool, layer, false, true, false, 40u, &w.gravity()) == 1u);
+    CHECK(inv.slots[0].count == 1u);
+
+    Entity can = entt::null;
+    for (auto e : reg.view<const PropOf, const RigidBody>())
+        if (e != player) can = e;
+    CHECK(can != entt::null && reg.all_of<RigidBody>(can) && !reg.all_of<ChargeArmed>(can));
+
+    NoiseField nf;
+    bool decoyHeard = false;
+    SoundRow decoyRow = SoundRow::Count;
+    float decoyDb = 0.0f;
+    for (int t = 0; t < 250 && !decoyHeard; ++t) {
+        rigid_body_step(reg, stack, giga::kSimDt);
+        (void)impact_damage_step(reg, pool, nullptr, &w.gravity(), &nf);
+        for (const Noise& s : nf.slot) {
+            if (s.id != 0 && static_cast<NoiseSource>(s.source) == NoiseSource::Decoy) {
+                decoyHeard = true;
+                decoyRow = static_cast<SoundRow>(s.sound);
+                decoyDb = s.levelDb;
+                break;
+            }
+        }
+    }
+    CHECK(decoyHeard && decoyRow == SoundRow::CanClatter && decoyDb > kHearingFloorDb &&
+          reg.valid(can) && !reg.all_of<ChargeArmed>(can));
+
+    ZoneNav zn;
+    zone_fixture::arm_zones_one(zn);
+    FactionRelations rel = kBaseFactionMatrix;
+    const Entity mob = reg.create();
+    reg.emplace<Transform>(mob, Transform{vec3{43.0f, 47.0f, 40.9f}, layer});
+    reg.emplace<Velocity>(mob, Velocity{});
+    reg.emplace<MobRef>(
+        mob, MobRef{static_cast<std::uint8_t>(MobKind::Zombie), 1, 40, 40});
+    reg.emplace<Look>(mob, Look{vec3{0.0f, 1.0f, 0.0f}});
+    reg.emplace<AABB>(mob, AABB{vec3{0.4f, 0.4f, 0.9f}});
+
+    std::uint32_t sawFoe = 0;
+    std::uint32_t heardCount = 0;
+    std::uint32_t claimNoise = 0;
+    for (std::uint64_t t = 0; t < kPerceivePeriod; ++t) {
+        const PerceiveTick pt =
+            perceive_step(reg, w.grid(), nf, pool, foe_masks(rel), layer, t,
+                          &w.gravity(), &zn);
+        sawFoe += pt.sawFoe;
+        heardCount += pt.heard;
+        claimNoise += pt.claimNoise;
+    }
+    CHECK(sawFoe == 0u && heardCount > 0u && claimNoise > 0u);
+    CHECK(reg.try_get<Steer>(mob) != nullptr);
+}
+
 static void test_noise_all() {
     test_noise_field_bounds();
     test_noise_fades();
@@ -1223,4 +1425,6 @@ static void test_noise_all() {
         test_noise_pass_cost(grid);
     }
     test_noise_moves_a_monster_that_cannot_see_you();
+    test_sound_hooks();
+    test_noise_decoy_throw_distracts();
 }

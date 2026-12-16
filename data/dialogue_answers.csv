@@ -77,7 +77,7 @@ ask_block,ПРО ПРОБЫ НИИ,smart_2,,,,lore_samples,пробы слизи
 ask_block,ПРО ОБМЕН,,,,,lore_smuggle,контрабанда спирта и патронов
 ask_block,ПРО ГЕРМУ,strong_2,,,,lore_hermetic,проверка гермошлюзов и уплотнителей
 ask_block,ПРО ЛАЗЫ,agile,,,,lore_shortcuts,обходные проходы по трубам и приямкам
-ask_block,ПРО ЭТАЖИ СТОЯКА,,,,,ask_floors,расспросы про все 15 этажей стояка
+ask_block,ПРО ЭТАЖИ СТОЯКА,,,,,ask_floors,расспросы про все 20 этажей стояка
 ask_block,ПРО КОММУНИКАЦИИ,,,,,ask_infra,расспросы про щитки котельную и воду
 ask_block,ПРО ВЫЖИВАНИЕ,,,,,ask_survival,расспросы про медицину бартер и крафт
 ask_block,ПРО СНАРЯГУ И ИНСТРУМЕНТ,,,,,ask_gear_tips,подменю про инструмент броню и фонарь
@@ -91,11 +91,14 @@ ask_gear_tips,ПРО ПАЯЛЬНИК ЭПСН-40,holding_soldering_iron,,,,lore
 ask_gear_tips,ПРО РЯСУ КУЛЬТИСТА,wearing_cultist_robe,,,,lore_cultist_robe,реакция на надетую рясу культиста
 ask_gear_tips,ПРО ТЯЖЁЛУЮ БРОНЮ,wearing_heavy_armor,,,,lore_heavy_armor,реакция на тяжёлый бронекомплект
 ask_gear_tips,ПРО СНАРЯГУ И ХОД,str_agi_2|agi_int_2,,,,rig_fork,про снаряжение на вылазке и разведку пролётов
+ask_gear_tips,ПРО ТОПОР В РУКАХ,holding_axe|holding_liquidator_axe,,,,lore_axes,реакция на пожарный топор или топор аварийной группы ГУСЛ
+ask_gear_tips,ПРО ДАР ШВА (ЗАЖИМ/ГЛАЗНИЦА),wearing_seam_heart_clamp|wearing_veretar_lens,,,,lore_seam_gifts,реакция на надетый Сердечный Зажим Шва или Глазницу Веретара
+ask_gear_tips,ПРО МЕДНЫЙ ЯКОРЬ ШВА,wearing_copper_anchor_belt,,,,lore_seam_gifts,реакция на надетый Медный Якорь Ликвидатора
 ask_gear_tips,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
 ask_floors,ЖИЛЫЕ И БАЗАР (#4/#6/#14),,,,,ask_floors_living,Падик Хрущи и Базар
 ask_floors,ПРОМЗОНА (#2/#3/#7),,,,,ask_floors_industrial,Депо Коллектор и Котельная
-ask_floors,ВЕРХНИЕ (#8/#9/#12/#13),,,,,ask_floors_upper,Архив Гидропоника Санчасть и Подстанция
-ask_floors,ГЛУБИНЫ (#5/#1/#-1/#-2/#15),,,,,ask_floors_deep,Блейм Ствол Метро Реактор и Скотобойня
+ask_floors,ВЕРХНИЕ (#8/#9/#12/#13/#16..#19),,,,,ask_floors_upper,Архив Гидропоника Санчасть Подстанция Виварий Вентбашня Прачечная и Столовая
+ask_floors,ГЛУБИНЫ И КРИОСВОД (#5/#1/#-1/#-2/#15/#20),,,,,ask_floors_deep,Блейм Ствол Метро Реактор Скотобойня и Криосвод #20
 ask_floors,ПРО ЛИФТЫ,smart_2,,,,lore_lifts,лифтовые шахты и лишние кнопки
 ask_floors,ПРО ВЕРХНИЕ БАЛКИ,agile_4,,,,lore_upper_beams,переходы по узким балкам и перилам
 ask_floors,ПРО ПРЫЖКИ В ШАХТАХ,agile_6,,,,lore_shaft_jumps,рискованные прыжки через провалы и колодцы
@@ -104,7 +107,7 @@ ask_floors,ПРО СВЯЗЬ ЭТАЖЕЙ,,,,,ask_routes,межэтажная с
 ask_floors,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
 ask_floors_living,ПРО ПАДИК (#4),,,,,lore_padic,устройство ярусов Падика
 ask_floors_living,ПРО ХРУЩИ (#6),,,,,lore_khrushi,открытый микрорайон Хрущи
-ask_floors_living,ПРО БАЗАР (#14),,,,,lore_bazaar,торговые колодцы и цена бумажных схем
+ask_floors_living,ПРО БАЗАР (#14),,,,,ask_bazaar,торговые колодцы лавки токарь и контрабанда #14
 ask_floors_living,ПОКАЗАТЬ ЗАПИСКУ #6 ХРУЩЕЙ,has_note_khrushi,,,,react_note_khrushi,WR-08 реакция на записку #6 Хрущей
 ask_floors_living,ПОКАЗАТЬ ПАМЯТКУ #4 ПАДИКА,has_note_padic,,,,react_note_padic,WR-08 реакция на памятку #4 Падика
 ask_floors_living,НАЗАД,,,,,ask_floors,вернуться к выбору групп этажей
@@ -118,12 +121,16 @@ ask_floors_upper,ПРО САНЧАСТЬ (#12),,,,,lore_infirmary,каранти
 ask_floors_upper,ПРО ПОДСТАНЦИЮ (#13),,,,,lore_substation,трансформаторный зал масло и ржавый стык #13
 ask_floors_upper,ПОКАЗАТЬ ЛИСТОК #12 САНЧАСТИ,has_note_infirmary,,,,react_note_infirmary,WR-08 реакция на листок #12 Санчасти
 ask_floors_upper,ПОКАЗАТЬ ЖУРНАЛ #13 ПОДСТАНЦИИ,has_note_substation,,,,react_note_substation,WR-08 реакция на журнал #13 Подстанции
+ask_floors_upper,ПРО ЦЕХА И СТОЛОВУЮ (#16..#19),,,,,lore_upper_new,Виварий #16 Вентбашня #17 Прачечная #18 и Столовая #19
 ask_floors_upper,НАЗАД,,,,,ask_floors,вернуться к выбору групп этажей
 ask_floors_deep,ПРО БЛЕЙМ (#5),,,,,lore_blame,мегаструктура Блейм
 ask_floors_deep,ПРО ГЛУБИННЫЙ СТВОЛ (#1),,,,,ask_conduit,расспросы про этаж Глубинный Ствол №1
 ask_floors_deep,ПРО МЕТРО (#-1),,,,,lore_metro,станция метро тайники и ржавая створка #-1
 ask_floors_deep,ПРО РЕАКТОР (#-2),,,,,lore_reactor,кольцевая галерея БЩУ баки кислоты и фон #-2
 ask_floors_deep,ПРО СКОТОБОЙНЮ (#15),,,,,lore_slaughterhouse,кровь с кислотой хлорный туман и вода #15
+ask_floors_deep,ПРО МЕТРО (#-1): СТАНЦИЯ И ВАГОНЫ,,,,,ask_metro,подменю #-1 Метро: мрамор вагоны-бункеры завалы
+ask_floors_deep,ПРО РЕАКТОР (#-2): БЩУ И РОВ,,,,,ask_reactor,подменю #-2 Реактор: БЩУ кислотный ров дозиметрия
+ask_floors_deep,ПРО КРИОСВОД (#20),,,,,lore_cryo_vault,подземный криобукнер #20 Криосвод: 3 яруса льда и сейфы Т3
 ask_floors_deep,НАЗАД,,,,,ask_floors,вернуться к выбору групп этажей
 ask_infra,ПРО ЩИТКИ И СВЕТ,,,,,lore_power,электросеть и блэкауты
 ask_infra,ПРО СТОЯКИ И ВОДУ,,,,,lore_pipes,котельная и прорывы труб
@@ -173,19 +180,15 @@ ask_deep,ПРО РАЦИЮ И ЭФИР,has_radio,,,,lore_radio_band,прослу
 ask_deep,ПРО ГРАФИК ТРЕВОГ,has_samosbor_schedule,,,,lore_alarm_schedule,сверка учебных и боевых сигналов ГО
 ask_deep,ПРО ПЕСОК ВЕРЕТАРА,has_veretar_sand,,,,lore_veretar_probe,обращение с герметичной пробой Веретара
 ask_deep,ПОКАЗАТЬ ШИФРОВКУ #5 БЛЕЙМА,has_note_blame,,,,react_note_blame,WR-08 реакция на шифровку #5 Блейма
-ask_deep,ПРО ГЛУБИННЫЕ ЯРУСЫ,,,,,ask_deep_floors,подменю про #-1 Метро #-2 Реактор и Ствол
-ask_deep_floors,ПРО МЕТРО (#-1),,,,,ask_metro,мраморная станция вагоны завалы
-ask_deep_floors,ПРО РЕАКТОР (#-2),,,,,ask_reactor,БЩУ ров кислоты дозиметрия
-ask_deep_floors,ПРО СТВОЛ (#1),,,,,ask_conduit,глубинный ствол №1
-ask_deep_floors,НАЗАД,,,,,ask_deep,вернуться к глубинным расспросам
+ask_deep,ПРО ГЛУБИННЫЕ ЯРУСЫ,,,,,ask_floors_deep,подменю про #-1 Метро #-2 Реактор Ствол и #20 Криосвод
 ask_metro,ПРО СТАНЦИЮ,,,,,lore_metro_marble,мраморный зал и касса
 ask_metro,ПРО ВАГОНЫ-БУНКЕРЫ,,,,,lore_metro_vagons,стальные убежища на путях
 ask_metro,ПРО ЗАВАЛЫ,,,,,lore_metro_zavaly,обвалы тоннелей и проходы
-ask_metro,НАЗАД,,,,,ask_deep_floors,вернуться к глубинным ярусам
+ask_metro,НАЗАД,,,,,ask_floors_deep,вернуться к глубинным ярусам
 ask_reactor,ПРО БЩУ,,,,,lore_reactor_bshu,панельная галерея и сейф
 ask_reactor,ПРО КИСЛОТНЫЙ РОВ,,,,,lore_reactor_moat,кольцевой ров вокруг зала
 ask_reactor,ПРО ДОЗИМЕТРИЮ,,,,,lore_reactor_dose,фон и счётчики
-ask_reactor,НАЗАД,,,,,ask_deep_floors,вернуться к глубинным ярусам
+ask_reactor,НАЗАД,,,,,ask_floors_deep,вернуться к глубинным ярусам
 ask_deep,ПРО ЖИЛКУ И ТЕРПЕНЬЕ,int_wil_3,,,,lore_soldering_iron,ум и воля не ниже трёх
 ask_deep,ПРО КРЕПКОЕ ТЕЛО,end_vit_3,,,,lore_endurance,выносливость и живучесть не ниже трёх
 ask_deep,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
@@ -227,6 +230,7 @@ ask_routes,АРХИВ И ГИДРОПОНИКА,,,,,route_archive_hydro,связ
 ask_routes,ГИДРОПОНИКА И ХРУЩИ,,,,,route_hydro_khrushi,доставка пайков с Гидропоники #9 в Хрущи #6
 ask_routes,СВОДКА ПО ВАШЕЙ СЛУЖБЕ,,,,,brief_faction,как фракция собеседника держит этажи
 ask_routes,ПРО ВЕРХНИЕ ЯРУСЫ,,,,,ask_upper_floors,подменю #12 #13 #14 #15
+ask_routes,ПРО ЦВЕТА И ЗВУК СТОЯКОВ,,,,,lore_lifts,памятка BS-04: цвета лифтовых стояков и звуковой компас
 ask_upper_floors,ПРО САНЧАСТЬ (#12),,,,,ask_infirmary,карантин автоклавная медсклад
 ask_upper_floors,ПРО ПОДСТАНЦИЮ (#13),,,,,ask_substation,масло подполье ржавый стык
 ask_upper_floors,ПРО БАЗАР (#14),,,,,ask_bazaar,шанхай лавки токарь контрабанда
@@ -281,6 +285,7 @@ ask_standing,ЧТО ОБО МНЕ ПОМНЯТ,,,,,deed_fork,проверка п
 ask_standing,КТО Я ПО ВЫСЛУГЕ,,,,,rank_fork,проверка уровня говорящего
 ask_standing,ЧИСТАЯ СОВЕСТЬ,deed_clean_hands,,,,lore_deed_clean,чистая летопись без убийств и грабежа
 ask_standing,КТО ВЫ ТАКИЕ?,,,,,partner_faction_fork,рассказ о фракции собеседника
+ask_standing,НАВОДКА ДЛЯ СВОИХ,high_reputation_ally,,,,lore_rel_trusted,свои по высшему разряду (отношение не ниже 70)
 ask_standing,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
 partner_faction_fork,,partner_citizen,,,,lore_who_citizens,собеседник из жильцов
 partner_faction_fork,,partner_liquidator,,,,lore_who_liquidators,собеседник из ликвидаторов
@@ -301,12 +306,6 @@ rank_fork,,veteran_lv10,,,,lore_rank_elder,уровень не ниже 10
 rank_fork,,veteran_lv5,,,,lore_rank_seasoned,уровень не ниже 5
 rank_fork,,,,,,lore_rank_green,уровень ниже 5
 d_win,СЫГРАТЬ ЕЩЁ,has_dice|partner_has_dice,,,,play,новый кон
-d_win,ЧТО БАНКИР СКАЖЕТ?,,,,,d_win2,вторая фраза выигрыша
 d_win,ХВАТИТ,,,,,meeting,кончить игру
-d_win2,СЫГРАТЬ ЕЩЁ,has_dice|partner_has_dice,,,,play,новый кон
-d_win2,ХВАТИТ,,,,,meeting,кончить игру
 d_lose,СЫГРАТЬ ЕЩЁ,has_dice|partner_has_dice,,,,play,реванш
-d_lose,ЧТО СКАЖЕШЬ?,,,,,d_lose2,вторая фраза проигрыша
 d_lose,ХВАТИТ,,,,,meeting,кончить игру
-d_lose2,СЫГРАТЬ ЕЩЁ,has_dice|partner_has_dice,,,,play,реванш
-d_lose2,ХВАТИТ,,,,,meeting,кончить игру

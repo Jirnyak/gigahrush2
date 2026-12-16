@@ -196,26 +196,30 @@ void stamp_rail_bits(MacroGrid& g, SubField<CellType>& sm, int x, int y,
         put_bits(g, sm, x, y, walkZ, sz, edgeBits, mats().pipe_metal);
 }
 
+inline bool bo_in_turbine_pit(int x, int y) {
+    return bo_abs(x - kTurbineX) <= 6 && bo_abs(y - kTurbineY) <= 6;
+}
+
 void stamp_base_strata_and_vault(MacroGrid& g, SubField<CellType>& sm) {
     const CellType baseMat = mats().dirty_concrete;
     const CellType ceilMat = mats().concrete;
     for (int z = 0; z < kDim; ++z) {
         if (z <= 2) {
             for (int y = 0; y < kDim; ++y)
-                for (int x = 0; x < kDim; ++x)
+                for (int x = 0; x < kDim; ++x) {
+                    if (z >= 1 && bo_in_turbine_pit(x, y)) continue;
                     put_cell(g, sm, x, y, z, baseMat);
+                }
         } else if (z >= kVaultCeilZ) {
             for (int y = 0; y < kDim; ++y)
                 for (int x = 0; x < kDim; ++x)
                     put_cell(g, sm, x, y, z, ceilMat);
-        } else {
-            for (int y = 0; y < kDim; ++y)
-                for (int x = 0; x < kDim; ++x) g.clear_cell(x, y, z);
         }
     }
 
     for (int y = 0; y < kDim; ++y) {
         for (int x = 0; x < kDim; ++x) {
+            if (bo_in_turbine_pit(x, y)) continue;
             const bool rib = ((x & 7) == 0) || ((y & 7) == 0);
             if (rib) put_bits(g, sm, x, y, 2, 7, kAllBits, mats().slab_tan);
         }
@@ -271,6 +275,19 @@ void stamp_cylinder_boiler(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
                            bool alongYOnly) {
     const int cSubX = 4;
     const int cSubY = 4;
+    const int fbOuterD = (rBotSub + 4) / kSubDim;
+    const int fbInnerD0 = fbOuterD - 2;
+    const bool fbAxisX = fourFireboxes || !alongYOnly;
+    const bool fbAxisY = fourFireboxes || alongYOnly;
+    auto in_firebox = [&](int du, int dv) -> bool {
+        if (fbAxisX && bo_abs(dv) <= 1 && bo_abs(du) >= fbInnerD0 &&
+            bo_abs(du) <= fbOuterD + 1)
+            return true;
+        if (fbAxisY && bo_abs(du) <= 1 && bo_abs(dv) >= fbInnerD0 &&
+            bo_abs(dv) <= fbOuterD + 1)
+            return true;
+        return false;
+    };
     for (int z = 2; z < zCeil; ++z) {
         const int rSub = z < zMid ? rBotSub : (z < zTop ? rMidSub : rTopSub);
         const int r2 = rSub * rSub;
@@ -289,6 +306,7 @@ void stamp_cylinder_boiler(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
 
         for (int dv = -rCells; dv <= rCells; ++dv) {
             for (int du = -rCells; du <= rCells; ++du) {
+                if (z >= 3 && z <= 5 && in_firebox(du, dv)) continue;
                 const int minDx = du * kSubDim - cSubX;
                 const int maxDx = minDx + 7;
                 const int minDy = dv * kSubDim - cSubY;
@@ -326,15 +344,6 @@ void stamp_cylinder_boiler(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
         const int outerD = (rBotSub + 4) / kSubDim;
         const int innerD0 = outerD - 2;
         const int innerD1 = outerD - 1;
-        for (int z = 3; z <= 5; ++z) {
-            for (int w = -1; w <= 1; ++w) {
-                for (int d = innerD0; d <= outerD + 1; ++d) {
-                    const int px = axis == 0 ? (cx + side * d) : (cx + w);
-                    const int py = axis == 1 ? (cy + side * d) : (cy + w);
-                    g.clear_cell(wrap_macro(px), wrap_macro(py), z);
-                }
-            }
-        }
         for (int w = -1; w <= 1; ++w) {
             for (int d = innerD0; d <= innerD1; ++d) {
                 const int px = axis == 0 ? (cx + side * d) : (cx + w);
@@ -670,7 +679,9 @@ void stamp_tactical_cover_and_dioramas(MacroGrid& g, SubField<CellType>& sm,
     }
 }
 
-void stamp_hermetic_dispatch(MacroGrid& g, SubField<CellType>& sm, int cx, int cy) {
+void stamp_hermetic_dispatch(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
+                             int dSign) {
+    const int doorDy = -dSign * 3;
     for (int dy = -3; dy <= 3; ++dy) {
         for (int dx = -4; dx <= 4; ++dx) {
             const bool isWall = (dx == -4 || dx == 4 || dy == -3 || dy == 3);
@@ -678,7 +689,6 @@ void stamp_hermetic_dispatch(MacroGrid& g, SubField<CellType>& sm, int cx, int c
             put_cell(g, sm, cx + dx, cy + dy, 6, mats().concrete);
             for (int z = 3; z <= 5; ++z) {
                 if (!isWall) {
-                    g.clear_cell(wrap_macro(cx + dx), wrap_macro(cy + dy), z);
                     if (z == 5 && (dx == 0 || dy == 0))
                         put_bits(g, sm, cx + dx, cy + dy, 5, 7,
                                  dx == 0 ? kWallX34 : kWallY34, mats().pipe_metal);
@@ -689,11 +699,10 @@ void stamp_hermetic_dispatch(MacroGrid& g, SubField<CellType>& sm, int cx, int c
                     }
                     continue;
                 }
-                if (dy == 3 && dx == 0 && (z == 3 || z == 4)) {
-                    g.clear_cell(wrap_macro(cx + dx), wrap_macro(cy + dy), z);
+                if (dy == doorDy && dx == 0 && (z == 3 || z == 4)) {
                     continue;
                 }
-                const bool window = (dy == 3 && bo_abs(dx) >= 1 && bo_abs(dx) <= 2 && z == 4);
+                const bool window = (dy == doorDy && bo_abs(dx) >= 1 && bo_abs(dx) <= 2 && z == 4);
                 if (window) {
                     stamp_thin_wall(g, sm, cx + dx, cy + dy, z, 1, mats().glass);
                 } else {
@@ -782,8 +791,6 @@ void stamp_turbine_pit_and_coal(MacroGrid& g, SubField<CellType>& sm) {
         for (int dx = -6; dx <= 6; ++dx) {
             const int px = kTurbineX + dx;
             const int py = kTurbineY + dy;
-            g.clear_cell(wrap_macro(px), wrap_macro(py), 2);
-            g.clear_cell(wrap_macro(px), wrap_macro(py), 1);
             put_cell(g, sm, px, py, 0, mats().asphalt);
         }
     }
@@ -967,11 +974,8 @@ void stamp_secrets(MacroGrid& g, SubField<CellType>& sm,
             put_cell(g, sm, x, y, 6, mats().dirty_concrete);
             if (!outer) {
                 put_bits(g, sm, x, y, 2, 7, kAllBits, mats().terrazzo);
-                for (int z = 3; z <= 5; ++z)
-                    g.clear_cell(wrap_macro(x), wrap_macro(y), z);
             } else if (y == s1FrontY && x > s1x0 && x < s1x0 + 6) {
                 for (int z = 3; z <= 5; ++z) {
-                    g.clear_cell(wrap_macro(x), wrap_macro(y), z);
                     if (x == s1VentX && z == 5) {
                         for (int wz = 0; wz < kSubDim; ++wz) {
                             if ((wz & 1) == 0)
@@ -1011,7 +1015,6 @@ void stamp_secrets(MacroGrid& g, SubField<CellType>& sm,
                 }
                 put_bits(g, sm, x, y, 2, 7, kAllBits, mats().tread);
                 for (int z = 3; z <= 5; ++z) {
-                    g.clear_cell(wrap_macro(x), wrap_macro(y), z);
                     if (x == 48 && y >= 14 && y <= 18) {
                         const CellType acidWall = ((y + z) & 1) == 0 ? mats().rust
                                                                      : mats().tin;
@@ -1033,7 +1036,6 @@ void stamp_secrets(MacroGrid& g, SubField<CellType>& sm,
                 }
                 put_bits(g, sm, x, y, 2, 7, kAllBits, mats().tread);
                 for (int z = 3; z <= 5; ++z) {
-                    g.clear_cell(wrap_macro(x), wrap_macro(y), z);
                     if (y == 48 && x > s2x0 && x < s2x0 + 6) {
                         const CellType acidWall = ((x + z) & 1) == 0 ? mats().rust
                                                                      : mats().tin;
@@ -1223,6 +1225,9 @@ void generate_boiler_floor(World& world, int number, const FloorSpec&,
         st->clear();
 
     sm.reserve_pages(240000);
+    for (int z = 0; z < kDim; ++z)
+        for (int y = 0; y < kDim; ++y)
+            for (int x = 0; x < kDim; ++x) g.clear_cell(x, y, z);
     stamp_base_strata_and_vault(g, sm);
 
     stamp_cylinder_boiler(g, sm, kMainBoilerX, kMainBoilerY, 56, 44, 28, 20, 34,
@@ -1248,7 +1253,7 @@ void generate_boiler_floor(World& world, int number, const FloorSpec&,
         const int cy = static_cast<int>(hy);
         stamp_lift_vestibule(g, sm, cx, cy, hub);
         const int dSign = bo_dispatch_sign(cy);
-        stamp_hermetic_dispatch(g, sm, cx, cy + dSign * 11);
+        stamp_hermetic_dispatch(g, sm, cx, cy + dSign * 11, dSign);
     }
 
     stamp_switchback_tower(g, sm, 28, 14);
@@ -1367,6 +1372,82 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
     if (room_declare(out, &pumpBox, 1, 0u,
                      floor_room_owner(spec, seed, number, n, 0u),
                      declPump) != kNoRoom)
+        ++n;
+
+    const BoSeedLayout lay = bo_layout_of(seed, number);
+    std::int16_t declZone[kVerbCount] = {};
+    declZone[kVerbWork] = 12;
+    declZone[kVerbStore] = 10;
+
+    const RoomBox machBox{34u, 34u, 3u, 6u, 6u, kRoomH};
+    if (room_declare(out, &machBox, 1, 0u,
+                     floor_room_owner(spec, seed, number, n, 0u),
+                     declZone) != kNoRoom)
+        ++n;
+
+    const RoomBox satThird{119u, 106u, 3u, 7u, 13u, kRoomH};
+    if (room_declare(out, &satThird, 1, 0u,
+                     floor_room_owner(spec, seed, number, n, 0u),
+                     declZone) != kNoRoom)
+        ++n;
+
+    std::int16_t declDisp[kVerbCount] = {};
+    declDisp[kVerbSocial] = 12;
+    declDisp[kVerbWork] = 10;
+    declDisp[kVerbEat] = 8;
+    const RoomBox dispBox{26u, 71u, 3u, 8u, 6u, kRoomH};
+    if (room_declare(out, &dispBox, 1, 0u,
+                     floor_room_owner(spec, seed, number, n, 0u),
+                     declDisp) != kNoRoom)
+        ++n;
+
+    const RoomBox pumpHall{38u, 3u, 3u, 8u, 7u, kRoomH};
+    if (room_declare(out, &pumpHall, 1, 0u,
+                     floor_room_owner(spec, seed, number, n, 0u),
+                     declZone) != kNoRoom)
+        ++n;
+
+    const RoomBox fuelStore{71u, 34u, 3u, 5u, 10u, kRoomH};
+    if (room_declare(out, &fuelStore, 1, 0u,
+                     floor_room_owner(spec, seed, number, n, 0u),
+                     declZone) != kNoRoom)
+        ++n;
+
+    const RoomBox locksmith{88u, 104u, 3u, 7u, 7u, kRoomH};
+    if (room_declare(out, &locksmith, 1, 0u,
+                     floor_room_owner(spec, seed, number, n, 0u),
+                     declZone) != kNoRoom)
+        ++n;
+
+    std::int16_t declSan[kVerbCount] = {};
+    declSan[kVerbToilet] = 20;
+    declSan[kVerbDrink] = 8;
+    const RoomBox sanBlock{68u, 10u, 3u, 6u, 6u, kRoomH};
+    if (room_declare(out, &sanBlock, 1, 0u,
+                     floor_room_owner(spec, seed, number, n, 0u),
+                     declSan) != kNoRoom)
+        ++n;
+
+    static constexpr int kAirlockCorners[4][2] = {
+        {28, 18}, {92, 18}, {28, 82}, {92, 82},
+    };
+    for (const auto& al : kAirlockCorners) {
+        const RoomBox airlock{w8(al[0]), w8(al[1]), 3u, 5u, 4u, kRoomH};
+        if (room_declare(out, &airlock, 1, 0u,
+                         floor_room_owner(spec, seed, number, n, 0u),
+                         declZone) != kNoRoom)
+            ++n;
+    }
+
+    std::int16_t declS1[kVerbCount] = {};
+    declS1[kVerbStore] = 16;
+    declS1[kVerbShelter] = 8;
+    const int s1x0 = lay.s1Idx == 2 ? 111 : 61;
+    const int s1y0 = lay.s1Idx == 1 ? 75 : 11;
+    const RoomBox s1Box{w8(s1x0 + 1), w8(s1y0 + 1), 3u, 5u, 5u, kRoomH};
+    if (room_declare(out, &s1Box, 1, 0u,
+                     floor_room_owner(spec, seed, number, n, 0u),
+                     declS1) != kNoRoom)
         ++n;
 
     return n;

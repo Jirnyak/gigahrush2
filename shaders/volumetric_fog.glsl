@@ -138,22 +138,25 @@ void surface_light(vec3 P, vec3 N, vec3 viewDir, float specPow,
         uint lightIdx = uGridCells[cellIdx].lightIndices[k];
         if (lightIdx >= uPointLightCount) continue;
         PointLight lt = uPointLights[lightIdx];
+        if (lt.colorIntensity.w <= 0.0) continue;
 
         vec3 toL = wrap_nearest(lt.posRadius.xyz - P, wrapPeriod);
         float dSq = dot(toL, toL);
         float radius = lt.posRadius.w;
         if (radius <= 0.0 || dSq >= radius * radius) continue;
 
+        float ndotlRaw = dot(N, toL);
+        if (ndotlRaw <= 0.0) continue;
+
         float invD = inversesqrt(max(dSq, 1e-6));
         float d = dSq * invD;
         vec3 L = toL * invD;
-
-        float ndotl = dot(N, L);
-        if (ndotl <= 0.0) continue;
+        float ndotl = min(ndotlRaw * invD, 1.0);
 
         float a = max(1.0 - d / radius, 0.0);
-        float att = a * a * spot_factor(lt.dirCone, -L);
-        float power = lt.colorIntensity.w * att;
+        float cone = spot_factor(lt.dirCone, -L);
+        float nearRoll = (lt.dirCone.w > -1.5) ? mix(0.58, 1.0, smoothstep(0.35, 2.4, d)) : 1.0;
+        float power = lt.colorIntensity.w * a * a * cone * nearRoll;
         if (power <= 0.0) continue;
 
         budget--;
@@ -192,6 +195,7 @@ vec3 bounce_light(vec3 P, vec3 N, vec3 albedo, float wrapPeriod, float fogFlags)
         uint lightIdx = uGridCells[cellIdx].lightIndices[k];
         if (lightIdx >= uPointLightCount) continue;
         PointLight lt = uPointLights[lightIdx];
+        if (lt.colorIntensity.w <= 0.0) continue;
         vec3 toL = wrap_nearest(lt.posRadius.xyz - P, wrapPeriod);
         float dSq = dot(toL, toL);
         float radius = min(lt.posRadius.w, 22.0);
@@ -207,7 +211,7 @@ vec3 bounce_light(vec3 P, vec3 N, vec3 albedo, float wrapPeriod, float fogFlags)
                                         : (0.18 * clamp(1.0 + ndotl * 2.85, 0.0, 1.0)))
                         : 0.72;
         float coneB = mix(spot_flux_fraction(lt.dirCone),
-                          spot_factor(lt.dirCone, -L), 0.35);
+                          spot_factor(lt.dirCone, -L), 0.20);
         float att = a * a * coneB * ang;
 #ifdef GIGA_BOUNCE_OCCLUDER
         if (occBudget > 0u && att * lt.colorIntensity.w > 1e-3) {
@@ -217,7 +221,7 @@ vec3 bounce_light(vec3 P, vec3 N, vec3 albedo, float wrapPeriod, float fogFlags)
 #endif
         sum += lt.colorIntensity.rgb * (lt.colorIntensity.w * att);
     }
-    vec3 floorTint = vec3(0.014, 0.015, 0.017) * fog_biome_tint(fogFlags);
+    vec3 floorTint = vec3(0.036, 0.039, 0.044) * fog_biome_tint(fogFlags);
     return max(sum, floorTint) + albedo * 0.0;
 }
 
@@ -273,7 +277,7 @@ void dressing_light_with_bounce(vec3 P, vec3 N, float nWeight, vec3 albedo,
         bounceSum += rad * spot_flux_fraction(lt.dirCone);
     }
     outIrr = irrSum;
-    vec3 floorTint = vec3(0.014, 0.015, 0.017) * fog_biome_tint(fogFlags);
+    vec3 floorTint = vec3(0.036, 0.039, 0.044) * fog_biome_tint(fogFlags);
     outBounce = max(bounceSum, floorTint) + albedo * 0.0;
 }
 
@@ -308,19 +312,17 @@ float sample_volumetric_fog_density(vec3 pos) {
     return kFogBaseDensity * sample_volumetric_fog_noise(pos.xy);
 }
 
-float march_volumetric_fog(
+float march_volumetric_fog_jittered(
     vec3 rayOrigin,
     vec3 rayDir,
     float maxDist,
-    vec2 fragCoord,
+    float jitter,
     float samosborPulse
 ) {
     if (maxDist <= 0.0) return 1.0;
     const int kNumSteps = 12;
     const float kFogOpaqueDepth = 4.6051702; // -ln(0.01): порог пропускания < 1%
-    float jitter = ign_jitter(fragCoord);
     float stepSize = maxDist / float(kNumSteps);
-    // Dynamic extinction scaling when Samosbor hazard strikes (samosbor.pulse)
     float kAbsorption = 0.035 * (1.0 + clamp(samosborPulse, 0.0, 1.0) * 3.5);
     float scale = kFogBaseDensity * kAbsorption * stepSize;
     float rawCap = kFogOpaqueDepth / max(scale, 1e-6);
@@ -336,41 +338,58 @@ float march_volumetric_fog(
     return exp(-rawDepth * scale);
 }
 
+float march_volumetric_fog(
+    vec3 rayOrigin,
+    vec3 rayDir,
+    float maxDist,
+    vec2 fragCoord,
+    float samosborPulse
+) {
+    return march_volumetric_fog_jittered(
+        rayOrigin, rayDir, maxDist, ign_jitter(fragCoord), samosborPulse);
+}
+
 vec3 volumetric_inscatter(vec3 rayOrigin, vec3 rayDir, float maxDist,
                             float jitter, float samosborPulse,
                             float wrapPeriod, float fogFlags) {
     const int kScatterSteps = 5;
+    const float invSteps = 1.0 / float(kScatterSteps);
     float d = min(maxDist, 48.0);
     if (d <= 0.25) return vec3(0.0);
-    float stepSize = d / float(kScatterSteps);
+    float dStep = d * invSteps;
     vec3 acc = vec3(0.0);
     float densBoost = 1.0 + clamp(samosborPulse, 0.0, 1.0) * 1.35;
     for (int i = 0; i < kScatterSteps; ++i) {
-        vec3 sp = rayOrigin + rayDir * ((float(i) + jitter) * stepSize);
+        float u = (float(i) + jitter) * invSteps;
+        float sampleDist = d * (u * u);
+        float stepWeight = (2.0 * u) * dStep;
+        vec3 sp = rayOrigin + rayDir * sampleDist;
         uint cellIdx = light_cell_index(sp);
         uint n = min(uGridCells[cellIdx].count, 4u);
+        float nearCone = smoothstep(0.20, 1.6, sampleDist);
         for (uint k = 0u; k < n; ++k) {
             uint lightIdx = uGridCells[cellIdx].lightIndices[k];
             if (lightIdx >= uPointLightCount) continue;
             PointLight lt = uPointLights[lightIdx];
+            if (lt.colorIntensity.w <= 0.0) continue;
             vec3 toL = wrap_nearest(lt.posRadius.xyz - sp, wrapPeriod);
             float r = lt.posRadius.w;
             float dSq = dot(toL, toL);
             if (r <= 0.0 || dSq >= r * r) continue;
             float invD = inversesqrt(max(dSq, 1e-4));
-            float dist = dSq * invD;
-            float a = max(1.0 - dist / r, 0.0);
             vec3 L = toL * invD;
             float cone = spot_factor(lt.dirCone, -L);
             if (cone <= 1e-4) continue;
+            float dist = dSq * invD;
+            float a = max(1.0 - dist / r, 0.0);
             float cosT = max(dot(rayDir, L), 0.0);
             float phase = 0.72 + 0.58 * (cosT * cosT);
-            float coneScale = (lt.dirCone.w > -1.5) ? 0.062 : 0.007;
-            acc += lt.colorIntensity.rgb * (lt.colorIntensity.w * a * a * cone * phase * coneScale);
+            float coneScale = (lt.dirCone.w > -1.5) ? (0.048 * nearCone) : 0.007;
+            acc += lt.colorIntensity.rgb * (lt.colorIntensity.w * a * a * cone * phase * coneScale * stepWeight);
         }
     }
     vec3 airTint = mix(vec3(1.0), fog_biome_tint(fogFlags), 0.35);
-    return min(acc * airTint * (stepSize * 0.13 * densBoost), vec3(0.42));
+    return min(acc * airTint * (0.13 * densBoost), vec3(0.42));
 }
 
 vec3 eye_transmit(vec3 lit, vec3 P, vec3 camPos, float fogEnd, vec2 fragCoord,
@@ -381,8 +400,9 @@ vec3 eye_transmit(vec3 lit, vec3 P, vec3 camPos, float fogEnd, vec2 fragCoord,
     float invD = inversesqrt(dSq);
     float d = min(dSq * invD, fogEnd);
     vec3 rd = v * invD;
-    float tr = march_volumetric_fog(camPos, rd, d, fragCoord, samosborPulse);
-    vec3 insc = volumetric_inscatter(camPos, rd, d, ign_jitter(fragCoord),
+    float jitter = ign_jitter(fragCoord);
+    float tr = march_volumetric_fog_jittered(camPos, rd, d, jitter, samosborPulse);
+    vec3 insc = volumetric_inscatter(camPos, rd, d, jitter,
                                      samosborPulse, wrapPeriod, fogFlags);
     return lit * tr + insc;
 }

@@ -71,7 +71,7 @@
 #include "game/witness.h"
 #include "game/xp.h"
 #include "game/growth.h"
-#include "game/rumour.h"
+#include "game/speech.h"
 #include "game/door.h"
 #include "game/door_crowd.h"
 #include "game/place.h"
@@ -375,35 +375,11 @@ static void test_floor_spec() {
     der.hostility = 0.90f;
     CHECK(res.hostility < der.hostility);
 
-    CHECK(floor_depth01(0) == 0.0f);
-    CHECK(floor_depth01(25) == 1.0f);
-    CHECK(floor_depth01(-25) == 1.0f);
-    CHECK(floor_depth01(50) == 1.0f);               // clamped past the extreme
-    CHECK(floor_depth01(12) == floor_depth01(-12)); // symmetric magnitude
-    CHECK(floor_depth01(8) > floor_depth01(4));     // monotone in |floor|
-
-    // danger: hub safe (1), rises with depth, DESCENDING deadlier than ascending.
-    // Anchored to the reference's hand-authored design danger (hub 1, roof 2, void 5).
-    CHECK(floor_danger(0) == 1);
-    CHECK(floor_danger(25) == 2);                // roof anchor
-    CHECK(floor_danger(-25) == 5);               // void anchor
-    CHECK(floor_danger(-8) > floor_danger(8));   // down deadlier at equal depth
-    CHECK(floor_danger(-20) > floor_danger(-4)); // deeper = more dangerous
-    for (int f = -40; f <= 40; ++f) {
-        const int d = floor_danger(f);
-        CHECK(d >= 1 && d <= 5);
-    }
-
-    // count: always within the live budget; sparse near the hub, dense deep; a
-    // hostile floor is never sparser than a safe one at the same depth.
-
-    // tier: 1 at the hub, rises with depth, clamped [1,12], never below danger.
     CHECK(floor_mob_tier(0) == 1);
     CHECK(floor_mob_tier(24) > floor_mob_tier(0));
     for (int f = -40; f <= 40; ++f) {
         const int t = floor_mob_tier(f);
         CHECK(t >= 1 && t <= 12);
-        CHECK(t >= floor_danger(f)); // design floor: level floored at danger
     }
 }
 
@@ -1453,7 +1429,6 @@ static void test_mob_table() {
         CHECK_LOOP(badMob, m.attackCdMs >= 240 && m.attackCdMs <= 3800);
         CHECK_LOOP(badMob, m.meleeReachMm >= 2100 && m.meleeReachMm <= 3100);  // м × 1000
         CHECK_LOOP(badMob, m.spawnWeightX10 <= 850);
-        CHECK_LOOP(badMob, m.minSamosbor <= 99);
         CHECK_LOOP(badMob, m.packMin >= 1 && m.packMax >= m.packMin && m.packMax <= 16);
         CHECK_LOOP(badMob, m.packSpread <= 10);
 
@@ -1626,9 +1601,95 @@ static void test_mob_spawn() {
         // pinned is that every head stands on a real floor.
         CHECK_LOOP(badSpawn, floor_standable(w, cx, cy, cz));
 
+        // No mob may spawn inside the lift-hub safe exclusion radius.
+        const GravityFrame gf = regime_frame(w.gravity().regime);
+        const int mobCell[3] = {cx, cy, cz};
+        const int ca = wrap_macro(mobCell[gf.tanA]);
+        const int cb = wrap_macro(mobCell[gf.tanB]);
+        constexpr int kHubR2 = kMobHubSafeRadiusCells * kMobHubSafeRadiusCells;
+        for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+            std::uint8_t ha = 0, hb = 0;
+            fast_hub_cell(hub, ha, hb);
+            const int da = wrap_delta(static_cast<int>(ha), ca, kMacroDim);
+            const int db = wrap_delta(static_cast<int>(hb), cb, kMacroDim);
+            CHECK_LOOP(badSpawn, da * da + db * db >= kHubR2);
+        }
+
         // Immobile kinds are architecture, not bodies: no gravity component.
         const bool immobile = has_flag(kMobTable[m.kind].aiFlags, AiFlag::Immobile);
         CHECK_LOOP(badSpawn, reg.all_of<GravityAffected>(e) == !immobile);
+    }
+
+    // Spawn exclusion around lift hubs and live bodies (Reactor + synthetic rooms).
+    {
+        World rw;
+        const FloorSpec& rspec = floor_spec(FloorKind::Reactor);
+        generate_floor(rw, -2, rspec, 7u);
+        Registry rreg;
+        rooms_declare(rreg.ctx().emplace<FloorRooms>(), -2, rspec, 7u);
+        const GravityFrame rgf = regime_frame(rw.gravity().regime);
+        const std::uint32_t rn =
+            spawn_floor_mobs(rreg, rw, -2, danger_for_hostility(rspec.hostility), 0, 19u, 0);
+        CHECK_LOOP(badSpawn, rn > 0);
+        constexpr int kHubR2 = kMobHubSafeRadiusCells * kMobHubSafeRadiusCells;
+        for (auto e : rreg.view<const MobRef, const Transform>()) {
+            const vec3& p = rreg.get<const Transform>(e).pos;
+            const int mc[3] = {cell_of_metres(p.x), cell_of_metres(p.y), cell_of_metres(p.z)};
+            const int ca = wrap_macro(mc[rgf.tanA]);
+            const int cb = wrap_macro(mc[rgf.tanB]);
+            for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+                std::uint8_t ha = 0, hb = 0;
+                fast_hub_cell(hub, ha, hb);
+                const int da = wrap_delta(static_cast<int>(ha), ca, kMacroDim);
+                const int db = wrap_delta(static_cast<int>(hb), cb, kMacroDim);
+                CHECK_LOOP(badSpawn, da * da + db * db >= kHubR2);
+            }
+        }
+    }
+    {
+        World sw;
+        sw.gravity().regime = GravityRegime::NegZ;
+        std::uint8_t h0x = 0, h0y = 0;
+        fast_hub_cell(0, h0x, h0y);
+        const CellType concrete = material_row("concrete");
+        for (int dy = -4; dy <= 4; ++dy)
+            for (int dx = -4; dx <= 4; ++dx)
+                sw.grid().fill_cell(wrap_macro(static_cast<int>(h0x) + dx),
+                                    wrap_macro(static_cast<int>(h0y) + dy), 2, concrete);
+        Registry hubReg;
+        FloorRooms& hfr = hubReg.ctx().emplace<FloorRooms>();
+        rooms_reset(hfr);
+        const RoomBox hubBox{
+            static_cast<std::uint8_t>(wrap_macro(static_cast<int>(h0x) - 3)),
+            static_cast<std::uint8_t>(wrap_macro(static_cast<int>(h0y) - 3)),
+            3u, 7u, 7u, 1u};
+        room_declare(hfr, &hubBox, 1, 0u, 0u);
+        const std::uint32_t hubN = spawn_floor_mobs(hubReg, sw, 4, 5, 0, 101u, 0, 16u);
+        CHECK_LOOP(badSpawn, hubN == 0u);
+
+        for (int dy = 45; dy <= 52; ++dy)
+            for (int dx = 45; dx <= 52; ++dx)
+                sw.grid().fill_cell(dx, dy, 2, concrete);
+        Registry bodyReg;
+        FloorRooms& bfr = bodyReg.ctx().emplace<FloorRooms>();
+        rooms_reset(bfr);
+        const RoomBox farBox{46u, 46u, 3u, 5u, 5u, 1u};
+        room_declare(bfr, &farBox, 1, 0u, 0u);
+        NpcPool pool;
+        pool.init();
+        const NpcId nid = pool.spawn();
+        const Entity liveBody = embody(bodyReg, pool, nid, 0);
+        bodyReg.get<Transform>(liveBody).pos = vec3{48.5f * kCellSize, 48.5f * kCellSize,
+                                                    3.5f * kCellSize};
+        CHECK_LOOP(badSpawn, spawn_floor_mobs(bodyReg, sw, 4, 5, 0, 102u, 0, 12u) == 0u);
+
+        bodyReg.get<Transform>(liveBody).layer = 1;
+        CHECK_LOOP(badSpawn, spawn_floor_mobs(bodyReg, sw, 4, 5, 0, 102u, 0, 12u) > 0u);
+        despawn_layer_mobs(bodyReg, 0);
+
+        bodyReg.get<Transform>(liveBody).layer = 0;
+        bodyReg.emplace<Dead>(liveBody);
+        CHECK_LOOP(badSpawn, spawn_floor_mobs(bodyReg, sw, 4, 5, 0, 102u, 0, 12u) > 0u);
     }
     CHECK(badSpawn == 0);
 
@@ -2489,6 +2550,11 @@ static void test_ranged_table() {
             CHECK_LOOP(badRanged, d->dmg == 0);
             CHECK_LOOP(badRanged, prop_blast_eq_g(
                                       prop_def(static_cast<PropId>(d->thrownPropId))) > 0);
+        } else if (ranged_is_thrown_prop(*d)) {
+            CHECK_LOOP(badRanged, d->dmg == 0);
+            CHECK_LOOP(badRanged, prop_valid(static_cast<PropId>(d->thrownPropId)));
+            CHECK_LOOP(badRanged, prop_blast_eq_g(
+                                      prop_def(static_cast<PropId>(d->thrownPropId))) == 0);
         } else {
             CHECK_LOOP(badRanged, d->dmg > 0);
         }
@@ -4194,7 +4260,7 @@ static void test_wave3a_regressions() {
         CHECK(pg == nullptr || pg[0] == kCellAir);
     }
 
-    // 3. Dead/Corpse exclusion & negative-coord floor() wrap in witness/place/door/rumour + dangling foe in ai_step.
+    // 3. Dead/Corpse exclusion & negative-coord floor() wrap in witness/place/door/speech + dangling foe in ai_step.
     {
         World w;
         Registry reg;
@@ -4420,6 +4486,11 @@ static void test_wave3a_regressions() {
         CHECK(liqArmor != kInvalidItem);
         CHECK(item_def(liqArmor).resist[static_cast<std::size_t>(
                   DamageChannel::Chemistry)] == 75);
+        const ItemId gasmask = item_by_string("ip4_gasmask");
+        CHECK(gasmask != kInvalidItem);
+        CHECK(item_def(gasmask).equipRole == FormRole::Sense);
+        CHECK(item_def(gasmask).resist[static_cast<std::size_t>(
+                  DamageChannel::Chemistry)] == 85);
 
         auto body = [&](float x, float y, float z) {
             const NpcId id = pool.spawn();
@@ -4436,15 +4507,28 @@ static void test_wave3a_regressions() {
         const auto [wetId, wet] = body(25.0f, 13.0f, 9.0f);
         const auto [gasId, gas] = body(49.0f, 13.0f, 9.0f);
         const auto [gasArmId, gasArm] = body(49.0f, 13.0f, 9.0f);
+        const auto [gasMaskId, gasMask] = body(49.0f, 13.0f, 9.0f);
+        const auto [gasMaskOffId, gasMaskOff] = body(49.0f, 13.0f, 9.0f);
+        const auto [gasMaskRuinedId, gasMaskRuined] = body(49.0f, 13.0f, 9.0f);
+        const auto [acidMaskId, acidMask] = body(13.0f, 13.0f, 9.0f);
         const auto [atomId, atom] = body(61.0f, 13.0f, 9.0f);
         const auto [ankleId, ankle] = body(73.0f, 13.0f, 9.0f);
         // Ноги в кислотной клетке (z 8..10), голова — в чистой над ней.
         const auto [feetId, feet] = body(13.0f, 13.0f, 10.4f);
-        (void)bare; (void)wet; (void)gas; (void)atom; (void)ankle; (void)feet;
+        (void)bare; (void)wet; (void)gas; (void)gasMaskOff; (void)atom; (void)ankle; (void)feet;
         pool.inventory(armId).slots[0] = ItemSlot{liqArmor, 1};
         sync_armour(ecs, pool, arm);
         pool.inventory(gasArmId).slots[0] = ItemSlot{liqArmor, 1};
         sync_armour(ecs, pool, gasArm);
+        pool.inventory(gasMaskId).slots[0] = ItemSlot{gasmask, 1};
+        CHECK(equip_item(pool.inventory(gasMaskId), ecs.emplace<Equipped>(gasMask), 0u));
+        CHECK(equipped_item(pool.inventory(gasMaskId), ecs.get<Equipped>(gasMask), kSenseSlot) == gasmask);
+        pool.inventory(gasMaskOffId).slots[0] = ItemSlot{gasmask, 1};
+        ecs.emplace<Equipped>(gasMaskOff);
+        pool.inventory(gasMaskRuinedId).slots[0] = ItemSlot{gasmask, 1, 0u};
+        CHECK(equip_item(pool.inventory(gasMaskRuinedId), ecs.emplace<Equipped>(gasMaskRuined), 0u));
+        pool.inventory(acidMaskId).slots[0] = ItemSlot{gasmask, 1};
+        CHECK(equip_item(pool.inventory(acidMaskId), ecs.emplace<Equipped>(acidMask), 0u));
 
         const std::uint8_t borsh = static_cast<std::uint8_t>(MobKind::Borshchevik);
         const std::int16_t borshHp = static_cast<std::int16_t>(mob_def(MobKind::Borshchevik).hp);
@@ -4484,6 +4568,11 @@ static void test_wave3a_regressions() {
         CHECK(loss(gasId) >= static_cast<int>(tox * (T - 0.26f)) - 1);
         CHECK(loss(gasArmId) <= static_cast<int>(tox * T * 0.25f));
         CHECK(loss(gasArmId) >= static_cast<int>(tox * (T - 0.26f) * 0.25f) - 1);
+        CHECK(loss(gasMaskId) <= static_cast<int>(tox * T * 0.16f));
+        CHECK(loss(gasMaskId) < loss(gasId) / 3);
+        CHECK(loss(gasMaskOffId) == loss(gasId));
+        CHECK(loss(gasMaskRuinedId) == loss(gasId));
+        CHECK(loss(acidMaskId) == loss(bareId));
         CHECK(loss(wetId) == 0);                       // вода безвредна
         CHECK(loss(atomId) == 0);   // ОДИН атом — 1/512 дозы: «субвоксель тела не читают»
         // По щиколотку (слой 1/8): восьмая доля дозы.

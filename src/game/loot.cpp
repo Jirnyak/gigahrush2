@@ -116,7 +116,10 @@ std::uint32_t drop_dead_hands(Registry& reg, NpcPool& pool, const LevelStack& st
         const Velocity* vel = reg.try_get<const Velocity>(e);
         for (std::size_t r = 0; r < kPersonSlots; ++r) {
             const EquipSlot slot = slot_of_row(r);
-            if (slot_seg(slot).socket == kFormNoSocket) continue;
+            const FormRole role = slot_role(slot);
+            if (role != FormRole::Grasp && role != FormRole::Rigid &&
+                role != FormRole::Sense)
+                continue;
             const int idx = equipped_index(inv, eq, slot);
             if (idx < 0) continue;
             const ItemSlot thing = inv.slots[idx];

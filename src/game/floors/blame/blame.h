@@ -24,7 +24,7 @@ inline constexpr FloorSpec kBlameRules{
     FloorKind::Blame, "Blame", 24, {1, 1, 2, 1, 5}, 0.80f, 16, 70
 };
 
-inline constexpr std::uint32_t kBlameGenVersion = 9;
+inline constexpr std::uint32_t kBlameGenVersion = 11;
 
 void blame_declare_rules(World& world, int number, const FloorSpec& spec,
                          std::uint32_t seed);

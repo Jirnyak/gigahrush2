@@ -90,8 +90,8 @@ def main():
         rows = list(reader)
     if not rows:
         die("no rows")
-    if len(rows) > 0xFE:
-        die("%d rows: EffectId is u8 and 0xFF is kNoEffect" % len(rows))
+    if len(rows) > 0xFFFE:
+        die("%d rows: EffectId is u16 and 0xFFFF is kNoEffect" % len(rows))
 
     defs, ids, names, seen = [], [], [], set()
     for i, r in enumerate(rows):
@@ -199,8 +199,8 @@ def main():
             "\n"
             "namespace giga::game {\n"
             "\n"
-            "using EffectId = std::uint8_t;\n"
-            "inline constexpr EffectId kNoEffect = 0xFF;\n"
+            "using EffectId = std::uint16_t;\n"
+            "inline constexpr EffectId kNoEffect = 0xFFFFu;\n"
             "inline constexpr std::uint8_t kPerNone = 0xFF;\n"
             "inline constexpr std::size_t kEffectCount = %d;\n"
             "\n"

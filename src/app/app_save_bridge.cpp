@@ -264,8 +264,6 @@ LayerId arrive_head(SaveBridgeCtx& ctx, game::RideResult ride, int landHub) {
     const LayerId pl = ctx.reg.get<Transform>(ctx.player).layer;
     diffusion_driver_on_floor_built(ctx.diffusionDriver, ctx.stack.layer(pl),
                                     pl);
-    if (ctx.rumourLine && ctx.rumourLineCap > 0) ctx.rumourLine[0] = '\0';
-    ctx.rumourAt = 0;
     game::noise_clear(ctx.noiseField);
     stop_spatial_audio(ctx);
     ctx.currentSpec = spec_for_floor(ctx.currentFloor);
@@ -303,7 +301,8 @@ void arrive_doors_nav(SaveBridgeCtx& ctx, const LiftRideState& lift, LayerId nl,
     const auto tD1 = std::chrono::steady_clock::now();
     game::floor_declare_doors(
         ctx.doors, ctx.currentFloor, *spec_for_floor(ctx.currentFloor),
-        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor));
+        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor),
+        &ctx.floorRooms);
     const auto tD2 = std::chrono::steady_clock::now();
     if (!lift.arrivedRestored) dress_lift_portals(ctx, nl);
     const auto tD3 = std::chrono::steady_clock::now();
@@ -385,7 +384,7 @@ game::RideResult lift_swap(SaveBridgeCtx& ctx, LiftRideState& lift, int dst,
         !ctx.streamer.cabin_depart(
             ctx.stack, ctx.registry, ctx.reg, ctx.pool, ctx.player, fromFloor,
             hub, lift_cabin_coord(ctx.streamer, ctx.registry, fromFloor, hub),
-            lift.cargo))
+            lift.cargo, &ctx.noiseField))
         return ride;
     leave_current_floor(ctx, lift, fromLayer);
     const game::FloorSpec* fromSpec = ctx.currentSpec;
@@ -396,7 +395,7 @@ game::RideResult lift_swap(SaveBridgeCtx& ctx, LiftRideState& lift, int dst,
     ctx.currentSpec = fromSpec;
     ride = ctx.streamer.cabin_arrive(
         ctx.stack, ctx.registry, ctx.reg, ctx.pool, lift.cargo, dst, hub,
-        lift_cabin_coord(ctx.streamer, ctx.registry, dst, hub));
+        lift_cabin_coord(ctx.streamer, ctx.registry, dst, hub), &ctx.noiseField);
     ctx.streamer.keep_only(ctx.stack, ctx.registry, ctx.reg, ctx.pool, dst);
     std::fprintf(
         stderr,
@@ -520,7 +519,8 @@ void load_floor_initial(SaveBridgeCtx& ctx, LiftRideState& lift, int floorNo,
         report_floor_places(ctx.reg, ctx.floorRooms, l0, ctx.currentFloor);
         game::floor_declare_doors(
             ctx.doors, ctx.currentFloor, *spec_for_floor(ctx.currentFloor),
-            ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor));
+            ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor),
+            &ctx.floorRooms);
         if (!lift.arrivedRestored) dress_lift_portals(ctx, l0);
         begin_floor_nav(ctx.stack.layer(l0), ctx.currentFloor, ctx.nav,
                         ctx.lightBridge, ctx.prof.frameMark, &ctx.floorRooms,
@@ -878,8 +878,6 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
     ctx.scrapped = 0;
     ctx.recipesLearned = 0;
     ctx.needsHpLost = 0;
-    if (ctx.rumourLine && ctx.rumourLineCap > 0) ctx.rumourLine[0] = '\0';
-    ctx.rumourAt = 0;
     if (ctx.saveLine && ctx.saveLineCap > 0) ctx.saveLine[0] = '\0';
     ctx.saveLineAt = 0;
     clear_transient_ui_and_world(ctx, lift);
@@ -1110,8 +1108,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
                      ctx.runState.facts.size());
         ctx.chron.init();
     }
-    if (ctx.rumourLine && ctx.rumourLineCap > 0) ctx.rumourLine[0] = '\0';
-    ctx.rumourAt = 0;
     game::noise_clear(ctx.noiseField);
     stop_spatial_audio(ctx);
     game::rooms_declare(
@@ -1128,7 +1124,8 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     report_floor_places(ctx.reg, ctx.floorRooms, nl, ctx.currentFloor);
     game::floor_declare_doors(
         ctx.doors, ctx.currentFloor, *spec_for_floor(ctx.currentFloor),
-        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor));
+        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor),
+        &ctx.floorRooms);
     if (!lift.arrivedRestored) dress_lift_portals(ctx, nl);
     draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand,
                        "ЗАГРУЗКА СОХРАНЕНИЯ: НАВИГАЦИЯ И СВЕТ...", 0.60f);

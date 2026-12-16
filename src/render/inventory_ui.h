@@ -19,7 +19,7 @@ struct InvUiRequest {
         Offer, Commit, AddAttr, TakePerk, BalanceRubles, MoveSlot, Sort
     };
     Kind kind = Kind::None;
-    std::uint8_t slot = 0;               // индекс клетки 0..63 или attr/perk индекс
+    std::uint16_t slot = 0;              // индекс клетки 0..63 или attr/perk индекс
     game::EquipSlot eqSlot = game::EquipSlot::None;  // для Unequip/Equip
     bool other = false;
     std::int32_t n = 0;

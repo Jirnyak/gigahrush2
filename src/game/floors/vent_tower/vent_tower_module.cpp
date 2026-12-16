@@ -33,6 +33,10 @@ inline std::uint8_t w8(int c) {
     return static_cast<std::uint8_t>(wrap_macro(c));
 }
 
+inline int vt_dispatch_sign(int cy) {
+    return cy <= 48 ? -1 : 1;
+}
+
 inline std::uint32_t vt_ci(int x, int y, int z) {
     return static_cast<std::uint32_t>(
         macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z)));
@@ -75,6 +79,7 @@ enum VtCrateKind : std::uint8_t {
     kVtCrateWorkshop = 4,
     kVtCrateMed = 5,
     kVtCratePublic = 6,
+    kVtCrateMilitary = 7,
 };
 
 void vt_attach_crate_kind(Registry& reg, Entity e, VtCrateKind kind, int number,
@@ -102,6 +107,10 @@ void vt_attach_crate_kind(Registry& reg, Entity e, VtCrateKind kind, int number,
             break;
         case kVtCratePublic:
             (void)attach_crate(reg, e, container_row("public_box"), number, seed);
+            break;
+        case kVtCrateMilitary:
+            (void)attach_crate(reg, e, container_row("military_locker"), number,
+                               seed);
             break;
         default:
             break;
@@ -255,7 +264,9 @@ std::uint32_t vent_tower_rooms(int number, std::uint32_t seed, FloorRooms& out,
         declHerm[kVerbShelter] = 16;
         declHerm[kVerbSocial] = 10;
         declHerm[kVerbStore] = 10;
-        const RoomBox hermBox{w8(cx - 3), w8(cy - 13), 3u, 7u, 5u, kVtRoomH};
+        const int dSign = vt_dispatch_sign(cy);
+        const RoomBox hermBox{w8(cx - 3), w8(cy + dSign * 11 - 2), 3u, 7u, 5u,
+                              kVtRoomH};
         const std::uint16_t hOwner =
             floor_room_owner(spec, seed, number, n, kRoomTagHermetic);
         if (room_declare(out, &hermBox, 1, kRoomTagHermetic, hOwner, declHerm) !=
@@ -405,27 +416,62 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                   0.177f, 0.18f, kVtCrateNone, ctx.number,
                                   lh) != entt::null)
             ++placed;
+        if (vt_place_wall_fixture(reg, world, layer, cx, cy + 1, 4,
+                                  anchor_face_pack(1, +1), PropId::NoticeBoard,
+                                  0.080f, 0.26f, kVtCrateNone, ctx.number,
+                                  lh ^ 0xE109u) != entt::null)
+            ++placed;
 
-        const int dyHerm = cy - 11;
+        const int dSign = vt_dispatch_sign(cy);
+        const int dyHerm = cy + dSign * 11;
+        const int backY = dyHerm + dSign * 2;
+        const std::uint8_t backFace = anchor_face_pack(1, -dSign);
         if (vt_try_hang_light(reg, world, layer, occupied, lights, cx, dyHerm, 6,
                               downFace, PropId::FloodLamp,
                               light_row("drl_fluorescent"), 0.14f, 0.0f))
             ++placed;
         if (vt_try_hang_light(reg, world, layer, occupied, lights, cx - 2,
-                              dyHerm - 1, 6, downFace, PropId::BareBulb,
+                              dyHerm - dSign, 6, downFace, PropId::BareBulb,
                               light_row("emergency_red_plafon"), 0.14f, 0.0f))
             ++placed;
         if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
-                              lh ^ 0xE101u, cx - 2, dyHerm - 1, 2, upFace,
-                              anchor_face_pack(1, +1), PropId::Terminal,
+                              lh ^ 0xE101u, cx - 2, dyHerm - dSign, 2, upFace,
+                              anchor_face_pack(1, dSign), PropId::Terminal,
                               interact_row("terminal"), light_row("terminal"),
                               kVtCrateNone) != entt::null)
             ++placed;
         if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
-                              lh ^ 0xE102u, cx + 2, dyHerm - 1, 2, upFace,
-                              anchor_face_pack(1, +1), PropId::SupplyCrate,
-                              kNoInteract, kNoLight, kVtCrateGuard) !=
+                              lh ^ 0xE102u, cx + 2, dyHerm - dSign, 2, upFace,
+                              anchor_face_pack(1, dSign), PropId::SupplyCrate,
+                              kNoInteract, kNoLight,
+                              (hub & 1) == 0 ? kVtCrateGuard : kVtCrateMilitary) !=
             entt::null)
+            ++placed;
+        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                              lh ^ 0xE104u, cx, dyHerm, 2, upFace, backFace,
+                              PropId::KitchenTable,
+                              interact_row("kitchen_table"), kNoLight,
+                              kVtCrateNone) != entt::null)
+            ++placed;
+        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                              lh ^ 0xE105u, cx - 1, dyHerm, 2, upFace,
+                              anchor_face_pack(0, +1), PropId::MetalChair,
+                              kNoInteract, kNoLight, kVtCrateNone) != entt::null)
+            ++placed;
+        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                              lh ^ 0xE106u, cx + 1, dyHerm, 2, upFace,
+                              anchor_face_pack(0, -1), PropId::MetalChair,
+                              kNoInteract, kNoLight, kVtCrateNone) != entt::null)
+            ++placed;
+        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                              lh ^ 0xE107u, cx - 2, backY, 2, upFace, backFace,
+                              PropId::Radiator, kNoInteract, kNoLight,
+                              kVtCrateNone) != entt::null)
+            ++placed;
+        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                              lh ^ 0xE108u, cx + 2, backY, 2, upFace, backFace,
+                              PropId::Radiator, kNoInteract, kNoLight,
+                              kVtCrateNone) != entt::null)
             ++placed;
         if (vt_place_wall_fixture(reg, world, layer, cx + 4, dyHerm, 4,
                                   anchor_face_pack(0, -1),
@@ -433,28 +479,42 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                   kVtCrateMed, ctx.number, lh ^ 0xE103u) !=
             entt::null)
             ++placed;
+        if (vt_place_wall_fixture(reg, world, layer, cx - 4, dyHerm, 4,
+                                  anchor_face_pack(0, +1), PropId::NoticeBoard,
+                                  0.080f, 0.26f, kVtCrateNone, ctx.number,
+                                  lh ^ 0xE10Au) != entt::null)
+            ++placed;
+        if (vt_place_wall_fixture(reg, world, layer, cx, dyHerm + dSign * 3, 4,
+                                  backFace, PropId::SignDanger6000v, 0.040f,
+                                  0.28f, kVtCrateNone, ctx.number,
+                                  lh ^ 0xE10Bu) != entt::null)
+            ++placed;
     }
 
-    static constexpr int kShaftLights[4][2] = {
-        { 9,  0}, {-9,  0}, { 0,  9}, { 0, -9},
+    static constexpr int kShaftWallLights[4][4] = {
+        { 15,  0, 0, -1}, {-15,  0, 0, +1},
+        {  0, 15, 1, -1}, {  0, -15, 1, +1},
     };
     for (int t = 0; t < kVtTierCount; ++t) {
         for (int si = 0; si < 4; ++si) {
-            const LightId lid = (t + si) % 2 == 0
+            const LightId lid = ((t + si) & 1) == 0
                 ? light_row("welding_floodlight")
-                : light_row("bunker_cage_lamp");
+                : light_row("sodium_depot_lamp");
+            const std::uint8_t face = anchor_face_pack(kShaftWallLights[si][2],
+                                                       kShaftWallLights[si][3]);
             if (vt_try_hang_light(reg, world, layer, occupied, lights,
-                                  kVtShaftCz + kShaftLights[si][0],
-                                  kVtShaftCz + kShaftLights[si][1],
-                                  kVtTierWalkZ[t] + 2, downFace,
+                                  kVtShaftCz + kShaftWallLights[si][0],
+                                  kVtShaftCz + kShaftWallLights[si][1],
+                                  kVtTierWalkZ[t] + 4, face,
                                   PropId::FloodLamp, lid, 0.20f, 0.0f))
                 ++placed;
         }
     }
 
-    static constexpr int kMachProps[8][3] = {
+    static constexpr int kMachProps[10][3] = {
         { 4,  4, 0}, {-4,  4, 1}, { 4, -4, 2}, {-4, -4, 3},
-        { 0,  6, 4}, { 6,  0, 5}, {-6,  0, 6}, { 0, -6, 7},
+        { 5,  2, 4}, { 5, -2, 5}, {-5, -2, 6}, {-5,  2, 7},
+        { 0, -6, 8}, { 2, -6, 9},
     };
     for (int mx : {kVtMachWestX, kVtMachEastX}) {
         for (const auto& mp : kMachProps) {
@@ -463,14 +523,18 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
             VtCrateKind ck = kVtCrateNone;
             switch (mp[2]) {
                 case 0: pid = PropId::PowerTransformer; break;
-                case 1: pid = PropId::ElectricalShield; break;
+                case 1: pid = PropId::Bench;
+                        iid = interact_row("bench"); break;
                 case 2: pid = PropId::CableDrum; break;
                 case 3: pid = PropId::GasCylinder; break;
-                case 4: pid = PropId::WaterValve; break;
+                case 4: pid = PropId::KitchenTable;
+                        iid = interact_row("kitchen_table"); break;
                 case 5: pid = PropId::Workbench;
                         iid = interact_row("workbench"); break;
                 case 6: pid = PropId::Lathe;
                         iid = interact_row("lathe"); break;
+                case 7: pid = PropId::MetalChair; break;
+                case 8: pid = PropId::Radiator; break;
                 default: pid = PropId::SupplyCrate;
                          ck = kVtCrateSwitchboard; break;
             }
@@ -483,21 +547,42 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                   ck) != entt::null)
                 ++placed;
         }
-        if (vt_place_wall_fixture(reg, world, layer, mx + 7, kVtMachEastY - 3, 4,
+        if (vt_place_wall_fixture(reg, world, layer, mx + 8, kVtMachEastY - 3, 4,
                                   anchor_face_pack(0, -1),
                                   PropId::SignDanger6000v, 0.040f, 0.28f,
                                   kVtCrateNone, ctx.number,
                                   salt ^ 0xE201u) != entt::null)
             ++placed;
-        if (vt_place_wall_fixture(reg, world, layer, mx + 7, kVtMachEastY + 3, 4,
+        if (vt_place_wall_fixture(reg, world, layer, mx + 8, kVtMachEastY + 3, 4,
                                   anchor_face_pack(0, -1),
                                   PropId::SignHighVoltage, 0.040f, 0.28f,
                                   kVtCrateNone, ctx.number,
                                   salt ^ 0xE202u) != entt::null)
             ++placed;
-        if (vt_try_hang_light(reg, world, layer, occupied, lights, mx,
-                              kVtMachEastY, 6, downFace, PropId::FloodLamp,
-                              light_row("welding_floodlight"), 0.20f, 0.0f))
+        if (vt_place_wall_fixture(reg, world, layer, mx - 8, kVtMachEastY - 3, 4,
+                                  anchor_face_pack(0, +1),
+                                  PropId::ElectricalShield, 0.279f, 0.22f,
+                                  kVtCrateSwitchboard, ctx.number,
+                                  salt ^ 0xE203u) != entt::null)
+            ++placed;
+        if (vt_place_wall_fixture(reg, world, layer, mx - 8, kVtMachEastY + 3, 4,
+                                  anchor_face_pack(0, +1),
+                                  PropId::NoticeBoard, 0.080f, 0.26f,
+                                  kVtCrateNone, ctx.number,
+                                  salt ^ 0xE204u) != entt::null)
+            ++placed;
+        if (vt_place_wall_fixture(reg, world, layer, mx, kVtMachEastY + 8, 4,
+                                  anchor_face_pack(1, -1), PropId::WaterValve,
+                                  0.177f, 0.18f, kVtCrateNone, ctx.number,
+                                  salt ^ 0xE205u) != entt::null)
+            ++placed;
+        if (vt_try_hang_light(reg, world, layer, occupied, lights, mx - 4,
+                              kVtMachEastY - 4, 6, downFace, PropId::FloodLamp,
+                              light_row("drl_fluorescent"), 0.20f, 0.0f))
+            ++placed;
+        if (vt_try_hang_light(reg, world, layer, occupied, lights, mx + 4,
+                              kVtMachEastY + 4, 6, downFace, PropId::FloodLamp,
+                              light_row("sodium_depot_lamp"), 0.20f, 0.0f))
             ++placed;
     }
 
@@ -536,8 +621,8 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
         ++placed;
 
     const int s1cx = s1Idx == 2 ? 114 : 64;
-    const int s1cy = s1Idx == 1 ? 78 : 14;
-    const int s1LeadY = s1Idx == 1 ? 73 : 19;
+    const int s1cy = s1Idx == 1 ? 99 : 14;
+    const int s1LeadY = s1Idx == 1 ? 94 : 19;
     if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
                           salt ^ 0xE401u, s1cx - 1, s1LeadY, 2, upFace,
                           anchor_face_pack(1, +1), PropId::WoodBox,

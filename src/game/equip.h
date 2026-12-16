@@ -41,11 +41,8 @@ inline constexpr std::uint8_t hand_bit(bool right) { return slot_bit(hand_slot(r
 inline constexpr EquipSlot kTorsoSlot = role_slot(FormRole::Rigid);
 static_assert(equip_slot_valid(kTorsoSlot), "у формы людей есть сегмент role=rigid");
 
-inline constexpr bool hand_accepts(EquipSlot s) { return slot_role(s) == FormRole::Grasp; }
-
-inline FormRole item_equip_role(ItemId id) {
-    return item_valid(id) ? item_def(id).equipRole : kNoEquipRole;
-}
+inline constexpr EquipSlot kSenseSlot = role_slot(FormRole::Sense);
+static_assert(equip_slot_valid(kSenseSlot), "у формы людей есть сегмент role=sense");
 
 inline std::uint8_t equip_cell(const Equipped& eq, EquipSlot s) {
     return equip_slot_valid(s) ? eq.at[slot_row(s)] : kEquipNone;

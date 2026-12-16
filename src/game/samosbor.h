@@ -11,6 +11,7 @@
 #include "game/anomaly_table.h"
 #include "game/mob_table.h"
 #include "game/room.h"
+#include "world/level_stack.h"
 #include "world/types.h"
 
 namespace giga {
@@ -20,6 +21,9 @@ class World;
 } // namespace giga
 
 namespace giga::game {
+
+class EventBus;
+struct NoiseField;
 
 inline constexpr std::uint32_t kSamosborDurationAtSurfaceMs = 30u * 1000u;
 inline constexpr std::uint32_t kSamosborDurationAtDepthMs = 15u * 60u * 1000u;
@@ -136,7 +140,11 @@ void samosbor_sync_floor(SamosborState& st, std::uint32_t floorSeed, int floorZ,
 
 SamosborTransition samosbor_step_floor(SamosborState& st, std::uint32_t floorSeed,
                                        int floorZ, std::uint64_t prevTick,
-                                       std::uint64_t simTick);
+                                       std::uint64_t simTick,
+                                       EventBus* bus = nullptr,
+                                       NoiseField* noise = nullptr,
+                                       LayerId layer = kInvalidLayer,
+                                       const vec3* emitterPos = nullptr);
 
 inline bool samosbor_active(const SamosborState& st) {
     return st.phase == static_cast<std::uint8_t>(SamosborPhase::Active);
@@ -274,7 +282,5 @@ void samosbor_census_add(ThreatCensus& out, vec3 around, vec3 target,
 
 ThreatCensus samosbor_census_points(std::span<const vec3> targets, vec3 around,
                                     const MacroGrid* grid = nullptr);
-
-bool samosbor_allows_kind(const MobDef& def, std::uint16_t samosborCount);
 
 } // namespace giga::game

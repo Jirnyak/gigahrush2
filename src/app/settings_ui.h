@@ -99,5 +99,6 @@ int settings_read_tex_mip_skip(const char* uiCfgPath);
 
 SettingsRequest settings_ui_draw(SettingsCtx& ctx,
                                    const char* selectTab = nullptr);
+float settings_min_content_width();
 
 }

@@ -1326,63 +1326,64 @@ bool MaterialTextures::reload_tier(const VulkanDevice& dev, int requestedMipSkip
 }
 
 bool MaterialTextures::check_vram_governor(const VulkanDevice& dev, bool stallOk) {
-    if (stallOk && governorPendingSkip_ != 0u) {
-        const std::uint32_t pending = governorPendingSkip_;
-        governorPendingSkip_ = 0u;
-        return reload_tier(dev, static_cast<int>(pending));
-    }
+    std::uint32_t pending = 0u;
     std::uint32_t nextSkip = 0u;
     {
         std::lock_guard<std::mutex> lock(reloadMutex_);
-        if (!autoGovernorEnabled_ || !textured_ || governorPendingSkip_ != 0u ||
-            albedo_.mipSkip >= kMaxAutoMipSkip)
+        if (stallOk && governorPendingSkip_ != 0u) {
+            pending = governorPendingSkip_;
+            governorPendingSkip_ = 0u;
+        } else if (!autoGovernorEnabled_ || !textured_ || governorPendingSkip_ != 0u ||
+                   albedo_.mipSkip >= kMaxAutoMipSkip) {
             return false;
+        } else {
+            const auto now = std::chrono::steady_clock::now();
+            if (lastGovernorPoll_.time_since_epoch().count() != 0) {
+                const double sincePoll =
+                    std::chrono::duration<double>(now - lastGovernorPoll_).count();
+                if (sincePoll < kGovernorPollSec) return false;
+            }
+            lastGovernorPoll_ = now;
 
-        const auto now = std::chrono::steady_clock::now();
-        if (lastGovernorPoll_.time_since_epoch().count() != 0) {
-            const double sincePoll =
-                std::chrono::duration<double>(now - lastGovernorPoll_).count();
-            if (sincePoll < kGovernorPollSec) return false;
-        }
-        lastGovernorPoll_ = now;
+            if (lastGovernorAction_.time_since_epoch().count() != 0) {
+                const double sinceAct =
+                    std::chrono::duration<double>(now - lastGovernorAction_).count();
+                if (sinceAct < kGovernorCooldownSec) return false;
+            }
 
-        if (lastGovernorAction_.time_since_epoch().count() != 0) {
-            const double sinceAct =
-                std::chrono::duration<double>(now - lastGovernorAction_).count();
-            if (sinceAct < kGovernorCooldownSec) return false;
-        }
+            const VramBudgetInfo vb = dev.query_vram_budget();
+            if (!vb.hasExtBudget || vb.budgetBytes == 0) return false;
 
-        const VramBudgetInfo vb = dev.query_vram_budget();
-        if (!vb.hasExtBudget || vb.budgetBytes == 0) return false;
-
-        const double ratio =
-            static_cast<double>(vb.usageBytes) / static_cast<double>(vb.budgetBytes);
-        if (ratio > kGovernorHighWatermark) {
-            ++governorOverHits_;
-            if (governorOverHits_ >= kGovernorConsecutiveHits) {
-                governorOverHits_ = 0u;
-                lastGovernorAction_ = now;
-                nextSkip = albedo_.mipSkip + 1u;
-                std::fprintf(stderr,
-                             "[cube] vram governor: usage %.0f / %.0f MiB (%.0f%% > %.0f%%) "
-                             "-> mipSkip %u -> %u%s\n",
-                             static_cast<double>(vb.usageBytes) / static_cast<double>(kMiB),
-                             static_cast<double>(vb.budgetBytes) / static_cast<double>(kMiB),
-                             ratio * 100.0, kGovernorHighWatermark * 100.0,
-                             albedo_.mipSkip, nextSkip,
-                             stallOk ? "" : " (до остановки сима)");
+            const double ratio =
+                static_cast<double>(vb.usageBytes) / static_cast<double>(vb.budgetBytes);
+            if (ratio > kGovernorHighWatermark) {
+                ++governorOverHits_;
+                if (governorOverHits_ >= kGovernorConsecutiveHits) {
+                    governorOverHits_ = 0u;
+                    lastGovernorAction_ = now;
+                    nextSkip = albedo_.mipSkip + 1u;
+                    std::fprintf(stderr,
+                                 "[cube] vram governor: usage %.0f / %.0f MiB (%.0f%% > %.0f%%) "
+                                 "-> mipSkip %u -> %u%s\n",
+                                 static_cast<double>(vb.usageBytes) / static_cast<double>(kMiB),
+                                 static_cast<double>(vb.budgetBytes) / static_cast<double>(kMiB),
+                                 ratio * 100.0, kGovernorHighWatermark * 100.0,
+                                 albedo_.mipSkip, nextSkip,
+                                 stallOk ? "" : " (до остановки сима)");
+                    if (!stallOk) {
+                        governorPendingSkip_ = nextSkip;
+                        return false;
+                    }
+                } else {
+                    return false;
+                }
             } else {
+                if (ratio < kGovernorLowWatermark) governorOverHits_ = 0u;
                 return false;
             }
-        } else {
-            if (ratio < kGovernorLowWatermark) governorOverHits_ = 0u;
-            return false;
         }
     }
-    if (!stallOk) {
-        governorPendingSkip_ = nextSkip;
-        return false;
-    }
+    if (pending != 0u) return reload_tier(dev, static_cast<int>(pending));
     return reload_tier(dev, static_cast<int>(nextSkip));
 }
 
@@ -1468,6 +1469,9 @@ void MaterialTextures::destroy() {
     textured_ = false;
     autoGovernorEnabled_ = true;
     governorOverHits_ = 0u;
+    governorPendingSkip_ = 0u;
+    lastGovernorPoll_ = {};
+    lastGovernorAction_ = {};
     texDir_.clear();
     dev_ = nullptr;
 }

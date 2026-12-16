@@ -24,7 +24,7 @@ inline constexpr FloorSpec kDepotRules{
     FloorKind::Depot, "Depot", 80, {3, 4, 1, 1, 2}, 0.48f, 20, 62
 };
 
-inline constexpr std::uint32_t kDepotGenVersion = 11;
+inline constexpr std::uint32_t kDepotGenVersion = 12;
 
 void depot_declare_rules(World& world, int number, const FloorSpec& spec,
                          std::uint32_t seed);

@@ -12,20 +12,43 @@ namespace giga::game {
 
 using QuestId = std::uint8_t;
 inline constexpr QuestId kNoQuest = 0xFF;
-inline constexpr std::size_t kQuestCount = 1;
+inline constexpr std::size_t kQuestCount = 8;
+
+enum class QuestSource : std::uint8_t {
+    Need = 0,
+    Stock = 1,
+};
 
 struct QuestDef {
     CondId success;
+    QuestSource source;
     std::uint16_t fulfilXp;
     std::uint16_t bonusValue;
+    std::uint16_t stockItemRow;
+    std::uint16_t stockAmount;
 };
+static_assert(sizeof(QuestDef) == 10);
 
 inline constexpr std::array<QuestDef, kQuestCount> kQuestTable = {{
-    QuestDef{2, 45u, 35u},  // fetch_need: принеси то чего заказчику остро не хватает; цель и сколько называет его нужда; награда 45 XP и 35 ₽ сверху («спасибо» заметно покрывает дорогу) — для квестов помимо need требуется core-расширение gen_quest_table.py
+    QuestDef{2, QuestSource::Need, 45u, 35u, 0u, 0u},  // fetch_need: принеси то чего заказчику остро не хватает; цель и сколько называет его нужда; награда 45 XP и 35 ₽ сверху
+    QuestDef{69, QuestSource::Stock, 40u, 25u, 465u, 1u},  // fetch_heal: доставка штатной аптечки АИ-2 для санчасти и обхода; успех: аптечка в сумке исполнителя
+    QuestDef{71, QuestSource::Stock, 45u, 30u, 460u, 1u},  // fetch_parts: доставка комплекта эпоксидной смолы ЭДП для ремонта щитков и шлюзов; успех: комплект в сумке исполнителя
+    QuestDef{70, QuestSource::Stock, 50u, 30u, 466u, 1u},  // fetch_reagent: доставка ампул нашатыря для химпоста и приведения в чувство после газа; успех: ампулы в сумке исполнителя
+    QuestDef{57, QuestSource::Stock, 45u, 30u, 419u, 1u},  // fetch_patrol_supply: доставка бирки вентиля теплотрассы для патрульного обхода узлов; успех: бирка в сумке исполнителя
+    QuestDef{56, QuestSource::Stock, 35u, 20u, 29u, 1u},  // fetch_dossier: доставка пропуска доступа в архив по служебной заявке; успех: допуск в сумке исполнителя
+    QuestDef{115, QuestSource::Stock, 70u, 45u, 247u, 1u},  // fetch_contraband: доставка ведомости утечки НИИ в обход ревизии ОВБ; успех: ведомость контрабанды в сумке исполнителя
+    QuestDef{80, QuestSource::Stock, 90u, 50u, 355u, 1u},  // fetch_seam_relic: доставка герметичного белого песка Веретара с глубины Шва; успех: песок Веретара в сумке исполнителя
 }};
 
 inline constexpr std::array<const char*, kQuestCount> kQuestIds = {{
     "fetch_need",
+    "fetch_heal",
+    "fetch_parts",
+    "fetch_reagent",
+    "fetch_patrol_supply",
+    "fetch_dossier",
+    "fetch_contraband",
+    "fetch_seam_relic",
 }};
 
 inline constexpr QuestId kQuestFromNeed = 0;

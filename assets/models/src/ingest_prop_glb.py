@@ -1532,18 +1532,14 @@ def ingest_one(args):
             args.detail_atlas, pos, nrm, uv, faces, atlas_rgba
         )
 
-    sockets = {}
-    for spec in args.socket or ():
-        sname, coords = spec.split("=", 1)
-        sname = sname.strip()
-        if sname not in PROP_POINTS:
-            raise RuntimeError(f"Unknown socket {sname!r}, expected one of {PROP_POINTS}")
-        ex, ey, ez = [float(x) for x in coords.split(",")]
-        sockets[sname] = (ex, ey, ez)
-
+    if args.socket:
+        raise RuntimeError(
+            "--socket (muzzle/grip2/lamp) is banned per NEXT_SESSION.md:194-196; "
+            "all props must export 1 clean node with 0 child empty sockets."
+        )
     glb_out = os.path.join(PROPS_DIR, f"{prop_id}.glb")
     atlas_out = os.path.join(PROPS_DIR, f"{prop_id}_atlas.png")
-    write_glb(glb_out, prop_id, pos, nrm, uv, faces, sockets=sockets or None)
+    write_glb(glb_out, prop_id, pos, nrm, uv, faces, sockets=None)
     Image.fromarray(atlas_rgba, mode="RGBA").save(atlas_out, format="PNG")
 
     # Resolve provenance metadata if source_meta.json sits alongside input.
@@ -1733,9 +1729,11 @@ def verify_all(expected_header_sha256=None, raw_root=None):
             raise RuntimeError(f"{pid}: tris mismatch ({pr['tris']} != {tris})")
         if pid not in GRIP_PROPS and max(abs(c) for c in center) > 1e-5:
             raise RuntimeError(f"{pid}: standing prop center not zeroed: {center}")
-        for req_pt in REQUIRED_SOCKETS.get(pid, ()):
-            if req_pt not in points:
-                raise RuntimeError(f"{pid}: missing required socket {req_pt!r}")
+        if points:
+            raise RuntimeError(
+                f"{pid}: forbidden child sockets {sorted(points)} present "
+                "(muzzle/grip2/lamp removed per NEXT_SESSION.md:194-196)"
+            )
 
         sp = (pr.get("src_path") or "").strip()
         sh = (pr.get("src_sha256") or "").strip()

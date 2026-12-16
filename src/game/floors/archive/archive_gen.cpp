@@ -138,7 +138,7 @@ inline constexpr ArRect kArAquaEast{88, 72, 118, 104};
 inline constexpr ArRect kArSecretS1Cands[3] = {
     {62, 54, 67, 58},
     {100, 46, 105, 50},
-    {30, 106, 35, 110},
+    {22, 106, 27, 110},
 };
 
 inline ArRect ar_pick_s1(int number, std::uint32_t seed) {
@@ -152,7 +152,7 @@ inline constexpr ArRect kArSecretS3EastTray{92, 86, 108, 90};
 inline constexpr ArRect kArSecretS3EastRoom{109, 84, 113, 92};
 
 inline constexpr ArRect kArCryoYards[4] = {
-    {62, 62, 66, 66}, {100, 100, 104, 104},
+    {62, 62, 66, 66}, {100, 106, 104, 110},
     {20, 60, 24, 64}, {92, 20, 96, 24},
 };
 
@@ -658,10 +658,11 @@ void ar_stamp_mainframe_cable_trays(MacroGrid& g, SubField<CellType>& sm) {
             const int x = hx + dx * t;
             const int y = hy + dy * t;
             if (x == hx && y == hy) continue;
-            put_bits(g, sm, x, y, 2, 6, kArAisleLane,
-                     ((h & 1u) == 0u) ? m.pipe_metal : m.rust);
-            put_bits(g, sm, x, y, 2, 7, kArAisleLane,
-                     ((h & 1u) == 0u) ? m.rubber : m.tin);
+            const CellType sheath[4] = {m.pipe_metal, m.rust, m.plastic,
+                                        m.painted_wood};
+            const CellType insul[4] = {m.rubber, m.tin, m.lino, m.tread};
+            put_bits(g, sm, x, y, 2, 6, kArAisleLane, sheath[h]);
+            put_bits(g, sm, x, y, 2, 7, kArAisleLane, insul[h]);
         }
     }
 }
@@ -744,7 +745,7 @@ void ar_stamp_shelving_labyrinth(MacroGrid& g, SubField<CellType>& sm,
                     if (ar_in_any_hub_foyer(x, y)) continue;
                     if (ar_in_any_shelter(x, y)) continue;
                     if (ar_in_cryo_yard(x, y)) continue;
-                    if (x >= 64 && x <= 74 && y >= 30 && y <= 40) continue;
+                    if (x >= 56 && x <= 74 && y >= 29 && y <= 40) continue;
                     if (x >= 32 && x <= 42 && y >= 62 && y <= 72) continue;
                     if (x >= s1.x0 - 2 && x <= s1.x1 + 2 &&
                         y >= s1.y0 - 2 && y <= s1.y1 + 2)
@@ -1019,9 +1020,12 @@ std::uint32_t archive_rooms(int number, std::uint32_t seed, FloorRooms& out,
         decl(h.shelter.x0 + 1, h.shelter.y0 + 1, 3,
              h.shelter.x1 - h.shelter.x0 - 1,
              h.shelter.y1 - h.shelter.y0 - 1, 3, kRoomTagHermetic, vShelter);
-        decl(h.foyer.x0 + 1, h.foyer.y0 + 1, 3, 4, 10, 4, 0u, vFoyer);
-        decl(h.foyer.x1 - 4, h.foyer.y0 + 1, 3, 4, 10, 4, 0u, vFoyer);
     }
+
+    decl(34, 46, 3, 8, 5, 4, 0u, vFoyer);
+    decl(68, 46, 3, 8, 5, 4, 0u, vFoyer);
+    decl(34, 78, 3, 8, 6, 4, 0u, vFoyer);
+    decl(96, 62, 3, 8, 6, 4, 0u, vFoyer);
 
     decl(kArAquaWest.x0 + 2, kArAquaWest.y0 + 2, 3, 26, 28, 7, 0u, vAqua);
     decl(kArAquaEast.x0 + 2, kArAquaEast.y0 + 2, 3, 26, 28, 7, 0u, vAqua);
@@ -1030,7 +1034,7 @@ std::uint32_t archive_rooms(int number, std::uint32_t seed, FloorRooms& out,
 
     static constexpr int kZoneCoords[8][2] = {
         {64, 30}, {100, 12}, {102, 50}, {32, 62},
-        {32, 106}, {64, 100}, {12, 48}, {110, 112},
+        {42, 106}, {64, 100}, {12, 48}, {110, 112},
     };
     for (int i = 0; i < 8; ++i) {
         for (int ti = 0; ti < kArTierCount; ++ti) {
@@ -1055,7 +1059,7 @@ std::uint32_t archive_rooms(int number, std::uint32_t seed, FloorRooms& out,
     const ArRect s1Zone = ar_pick_s1(number, seed);
     decl(s1Zone.x0, s1Zone.y0, 3, s1Zone.x1 - s1Zone.x0,
          s1Zone.y1 - s1Zone.y0, 4, kRoomTagHermetic, vStack);
-    decl(60, 30, 3, 6, 5, 4, 0u, vChief);
+    decl(57, 30, 3, 6, 5, 4, 0u, vChief);
 
     return count;
 }

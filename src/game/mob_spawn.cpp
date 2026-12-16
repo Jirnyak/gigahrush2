@@ -10,6 +10,8 @@
 #include "ecs/components.h"
 #include "game/body_pose.h"
 #include "game/combat.h"
+#include "game/fast_travel.h"
+#include "game/npc_ref.h"
 #include "game/room.h"
 #include "game/room_supply.h"
 #include "game/wander.h"
@@ -35,6 +37,59 @@ bool placeable(const std::uint32_t* wet, const World& w, int x, int y, int z) {
     const std::size_t ci =
         macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z));
     return (wet[ci] & 0xFFFFu) < kWetQuanta;
+}
+
+struct LiveBodyCell {
+    int c[3];
+};
+
+std::vector<LiveBodyCell> collect_live_bodies(const Registry& reg, LayerId layer) {
+    std::vector<LiveBodyCell> out;
+    auto view = reg.view<const NpcRef, const Transform>();
+    for (auto e : view) {
+        if (reg.any_of<Dead, Corpse>(e)) continue;
+        const Transform& tr = view.get<const Transform>(e);
+        if (tr.layer != layer) continue;
+        out.push_back(LiveBodyCell{{
+            cell_of_metres(tr.pos.x),
+            cell_of_metres(tr.pos.y),
+            cell_of_metres(tr.pos.z),
+        }});
+    }
+    return out;
+}
+
+bool cell_in_hub_safe_zone(const GravityFrame& gf, const int cell[3]) {
+    constexpr int kR2 = kMobHubSafeRadiusCells * kMobHubSafeRadiusCells;
+    const int ca = wrap_macro(cell[gf.tanA]);
+    const int cb = wrap_macro(cell[gf.tanB]);
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t ha = 0, hb = 0;
+        fast_hub_cell(hub, ha, hb);
+        const int da = wrap_delta(static_cast<int>(ha), ca, kMacroDim);
+        const int db = wrap_delta(static_cast<int>(hb), cb, kMacroDim);
+        if (da * da + db * db < kR2) return true;
+    }
+    return false;
+}
+
+bool cell_in_body_safe_zone(const std::vector<LiveBodyCell>& bodies, const int cell[3]) {
+    constexpr int kR2 = kMobBodySafeRadiusCells * kMobBodySafeRadiusCells;
+    const int cx = wrap_macro(cell[0]);
+    const int cy = wrap_macro(cell[1]);
+    const int cz = wrap_macro(cell[2]);
+    for (const LiveBodyCell& b : bodies) {
+        const int dx = wrap_delta(b.c[0], cx, kMacroDim);
+        const int dy = wrap_delta(b.c[1], cy, kMacroDim);
+        const int dz = wrap_delta(b.c[2], cz, kMacroDim);
+        if (dx * dx + dy * dy + dz * dz < kR2) return true;
+    }
+    return false;
+}
+
+bool safe_mob_cell(const GravityFrame& gf, const std::vector<LiveBodyCell>& bodies,
+                   const int cell[3]) {
+    return !cell_in_hub_safe_zone(gf, cell) && !cell_in_body_safe_zone(bodies, cell);
 }
 
 struct Roster {
@@ -240,11 +295,13 @@ std::uint32_t spawn_floor_mobs(Registry& reg, const World& world,
     std::vector<std::uint8_t> packsInRoom(fr->size() + 1, 0u);
 
     const GravityFrame gf = regime_frame(world.gravity().regime);
+    const std::vector<LiveBodyCell> liveBodies = collect_live_bodies(reg, layer);
 
     std::uint32_t spawned = 0;
     std::uint32_t packSeq = 0;
+    const std::uint32_t maxAttempts = want * 4u;
 
-    for (std::uint32_t p = 0; p < want && spawned < want; ++p) {
+    for (std::uint32_t p = 0; p < maxAttempts && spawned < want; ++p) {
         const std::uint32_t r =
             hash_u32(seed ^ (p * 0x9e3779b9u) ^
                 static_cast<std::uint32_t>(floorNumber) * 0x85ebca6bu);
@@ -257,8 +314,6 @@ std::uint32_t spawn_floor_mobs(Registry& reg, const World& world,
                 1u + h % static_cast<std::uint32_t>(fr->size()));
             if (packsInRoom[room] == 0) break;
         }
-        std::uint8_t& roomUse = packsInRoom[room];
-        if (roomUse < 0xFFu) ++roomUse;
         const RoomFeature& rm = fr->features[room - 1u];
 
         const Roster& rs = floorRoster;
@@ -299,12 +354,16 @@ std::uint32_t spawn_floor_mobs(Registry& reg, const World& world,
             anchor[gf.tanA] = wrap_macro(boxOrig[gf.tanA] + aoA);
             anchor[gf.tanB] = wrap_macro(boxOrig[gf.tanB] + aoB);
             anchor[gf.axis] = wrap_macro(boxOrig[gf.axis] + aoH);
-            if (placeable(wet, world, anchor[0], anchor[1], anchor[2])) {
+            if (placeable(wet, world, anchor[0], anchor[1], anchor[2]) &&
+                safe_mob_cell(gf, liveBodies, anchor)) {
                 haveAnchor = true;
                 break;
             }
         }
-        if (!haveAnchor) continue;  // a room filled solid with rubble
+        if (!haveAnchor) continue;  // a room filled solid with rubble or inside safe exclusion
+
+        std::uint8_t& roomUse = packsInRoom[room];
+        if (roomUse < 0xFFu) ++roomUse;
 
         const std::uint8_t packId =
             static_cast<std::uint8_t>(packSeq % kPackIdSpan + 1u);
@@ -330,7 +389,8 @@ std::uint32_t spawn_floor_mobs(Registry& reg, const World& world,
                     cell[gf.tanB] = wrap_macro(
                         boxOrig[gf.tanB] +
                         std::clamp(aoB + db, 0, boxSpan[gf.tanB] - 1));
-                    if (placeable(wet, world, cell[0], cell[1], cell[2])) {
+                    if (placeable(wet, world, cell[0], cell[1], cell[2]) &&
+                        safe_mob_cell(gf, liveBodies, cell)) {
                         placed = true;
                         break;
                     }
@@ -381,32 +441,15 @@ std::uint32_t fog_phase_cleanup(Registry& reg, const SamosborTransition& tr,
 
 } // namespace
 
-FogRoster samosbor_fog_roster(int floorNumber, std::uint16_t samosborCount) {
+FogRoster samosbor_fog_roster(int floorNumber) {
     const std::uint8_t floorBit =
         static_cast<std::uint8_t>(anchor_for_floor(floorNumber));
 
-    std::uint16_t lowest = 0xFFFFu;
-    std::uint32_t habitatN = 0;
-    for (std::size_t i = 0; i < kMobKindCount; ++i) {
-        const MobDef& m = kMobTable[i];
-        if ((m.floorMask & floorBit) == 0) continue;
-        if (m.spawnWeightX10 == 0) continue;
-        ++habitatN;
-        const std::uint16_t need = static_cast<std::uint16_t>(m.minSamosbor);
-        if (need < lowest) lowest = need;
-    }
-
     FogRoster out;
-    if (habitatN == 0) return out;  // no kind is authored for this anchor at all
-
-    out.effCount = samosborCount >= lowest ? samosborCount : lowest;
-    out.relaxed = out.effCount != samosborCount;
-
     for (std::size_t i = 0; i < kMobKindCount; ++i) {
         const MobDef& m = kMobTable[i];
         if ((m.floorMask & floorBit) == 0) continue;
         if (m.spawnWeightX10 == 0) continue;
-        if (!samosbor_allows_kind(m, out.effCount)) continue;
         out.total += m.spawnWeightX10;
         out.kind[out.n] = static_cast<std::uint8_t>(i);
         out.cumWeight[out.n] = out.total;
@@ -466,10 +509,8 @@ FogTickReport samosbor_fog_tick_at(Registry& reg, const World& world,
     out.target = samosbor_threat_target(floorNumber, variant, highRisk);
     out.headroom = samosbor_threat_headroom(out.census, highRisk);
 
-    const FogRoster roster = samosbor_fog_roster(floorNumber, st.count);
+    const FogRoster roster = samosbor_fog_roster(floorNumber);
     out.rosterN = static_cast<std::uint8_t>(roster.n);
-    out.effCount = roster.effCount;
-    out.relaxed = roster.relaxed;
 
     const std::uint8_t demand =
         out.census.withinOuter < out.target
@@ -560,7 +601,7 @@ FogTickReport samosbor_fog_tick(Registry& reg, const World& world,
                                 Entity anchor, int floorNumber,
                                 std::uint8_t danger, std::uint64_t simTick) {
     const Transform* tf =
-        reg.valid(anchor) ? reg.try_get<Transform>(anchor) : nullptr;
+        reg.valid(anchor) ? reg.try_get<const Transform>(anchor) : nullptr;
     if (tf == nullptr || tf->layer != layer) {
         // Якоря нет, но уборка фазы обязательна: смерть посреди самосбора оставила бы туман-мобов
         FogTickReport out;

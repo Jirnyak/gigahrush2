@@ -7,12 +7,9 @@
 #include "world/subfield.h"
 #include <SDL3/SDL.h>
 #include <cstdio>
-#include <cstdlib>
 #include <algorithm>
 #include <cmath>
-#include <filesystem>
 #include <string>
-#include <system_error>
 
 namespace giga::audio {
 
@@ -64,26 +61,6 @@ bool can_reach_floor(float sourceDb, float directM) {
     return sourceDb - 20.0f * std::log10(std::max(directM, 1.0f)) > game::kHearingFloorDb;
 }
 
-bool is_dir(const std::string& utf8) {
-    std::error_code ec;
-    const std::u8string u8(utf8.begin(), utf8.end());
-    return std::filesystem::is_directory(std::filesystem::path(u8), ec);
-}
-
-std::string resolve_sound_dir() {
-    if (const char* env = std::getenv("GIGA_SOUND_DIR"); env && *env && is_dir(env)) return env;
-    if (const char* base = SDL_GetBasePath(); base && *base) {
-        for (const char* rel : {"data/sounds", "../data/sounds"}) {
-            const std::string p = std::string(base) + rel;
-            if (is_dir(p)) return p;
-        }
-    }
-    for (const char* rel : {"data/sounds", "../data/sounds", "../../data/sounds"}) {
-        if (is_dir(rel)) return rel;
-    }
-    return {};
-}
-
 }
 
 AudioSystem::AudioSystem() {
@@ -93,7 +70,7 @@ AudioSystem::~AudioSystem() {
     shutdown();
 }
 
-bool AudioSystem::init() {
+bool AudioSystem::init(const char* soundDir) {
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
         std::fprintf(stderr, "[audio] SDL_InitSubSystem(SDL_INIT_AUDIO) failed: %s (running headless/silent)\n",
                      SDL_GetError());
@@ -101,7 +78,7 @@ bool AudioSystem::init() {
         return true;
     }
 
-    load_sound_files();
+    load_sound_files(soundDir);
 
     SDL_AudioSpec spec;
     spec.format = SDL_AUDIO_F32;
@@ -121,11 +98,11 @@ bool AudioSystem::init() {
     return true;
 }
 
-void AudioSystem::load_sound_files() {
+void AudioSystem::load_sound_files(const char* soundDir) {
     int named = 0;
     for (const game::SoundDef& snd : game::kSoundDefs) named += snd.takeCount;
     if (named == 0) return;
-    const std::string dir = resolve_sound_dir();
+    const std::string dir = (soundDir != nullptr) ? std::string(soundDir) : std::string{};
     if (dir.empty()) {
         std::fprintf(stderr, "[звук] каталог data/sounds не найден — %d файлов не загружено, "
                              "звучит синтез строк\n", named);

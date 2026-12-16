@@ -21,6 +21,8 @@ class World;
 
 namespace giga::game {
 
+struct NoiseField;
+
 struct Armour {
     std::int8_t resist[kDamageChannels] = {};
 };
@@ -70,6 +72,8 @@ struct Offence {
     Entity who = entt::null;
     vec3 from{0.0f, 0.0f, 0.0f};
     std::uint64_t tick = 0;
+    NpcHandle whoHandle = kInvalidHandle;
+    bool retaliatory = false;
 };
 
 inline constexpr std::uint64_t kNoTick = ~std::uint64_t{0};
@@ -81,10 +85,13 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                           const GravityField* gravity = nullptr,
                           std::uint8_t flags = 0u,
                           const StainSink* stain = nullptr,
-                          std::uint64_t tick = kNoTick);
+                          std::uint64_t tick = kNoTick,
+                          NoiseField* noise = nullptr);
 
 std::int16_t apply_heal(Registry& reg, NpcPool& pool, Entity target, std::int16_t amount);
 
-float armour_keep(const Registry& reg, Entity target, DamageChannel ch);
+float armour_keep(const Registry& reg, Entity target, DamageChannel ch,
+                  const NpcPool* pool = nullptr,
+                  FormRole extraRole = FormRole::Count);
 
 }

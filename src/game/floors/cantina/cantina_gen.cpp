@@ -136,6 +136,11 @@ inline bool ca_in_cellar(int x, int y) {
            ca_abs(y - kCellarY) <= kCellarHalf;
 }
 
+inline bool ca_in_cellar_stair_well(int x, int y) {
+    if (y != 88 && y != 89) return false;
+    return (x >= 23 && x <= 30) || (x >= 50 && x <= 57);
+}
+
 void stamp_thin_wall(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z,
                      int axis, CellType mat) {
     const std::uint64_t pat = axis == 0 ? kWallX34 : kWallY34;
@@ -152,7 +157,7 @@ void ca_stamp_base_and_cellar(MacroGrid& g, SubField<CellType>& sm) {
     for (int y = 0; y < kDim; ++y) {
         for (int x = 0; x < kDim; ++x) {
             put_cell(g, sm, x, y, 0, mats().concrete);
-            if (ca_in_cellar(x, y)) {
+            if (ca_in_cellar(x, y) || ca_in_cellar_stair_well(x, y)) {
                 put_bits(g, sm, x, y, 0, 7, kAllBits, mats().dirty_concrete);
                 continue;
             }
@@ -172,6 +177,7 @@ void ca_stamp_base_and_cellar(MacroGrid& g, SubField<CellType>& sm) {
 
     for (int y = 0; y < kDim; ++y) {
         for (int x = 0; x < kDim; ++x) {
+            if (ca_in_cellar(x, y) || ca_in_cellar_stair_well(x, y)) continue;
             const bool rib = ((x & 7) == 0) || ((y & 7) == 0);
             if (rib) put_bits(g, sm, x, y, 2, 7, kAllBits, mats().slab_tan);
         }
@@ -190,31 +196,23 @@ void ca_stamp_hall_walls(MacroGrid& g, SubField<CellType>& sm) {
     const int y1 = kMainHallY + kMainHallHalf;
     for (int x = x0; x <= x1; ++x) {
         for (int z = 3; z <= 12; ++z) {
+            const bool door = (x == kMainHallX && z <= 4);
+            const bool galPass =
+                (x >= kMainHallX - 1 && x <= kMainHallX + 1 && z >= 8 && z <= 10);
+            if (door || galPass) continue;
             put_cell(g, sm, x, y0, z, mats().brick);
             put_cell(g, sm, x, y1, z, mats().brick);
         }
     }
     for (int y = y0; y <= y1; ++y) {
         for (int z = 3; z <= 12; ++z) {
+            if (y == kMainHallY && z <= 4) continue;
             put_cell(g, sm, x0, y, z, mats().brick);
             put_cell(g, sm, x1, y, z, mats().brick);
         }
     }
     for (int y = y0; y <= y1; ++y)
         for (int x = x0; x <= x1; ++x) put_cell(g, sm, x, y, 13, mats().concrete);
-
-    for (int z = 3; z <= 4; ++z) {
-        g.clear_cell(wrap_macro(kMainHallX), wrap_macro(y0), z);
-        g.clear_cell(wrap_macro(kMainHallX), wrap_macro(y1), z);
-        g.clear_cell(wrap_macro(x0), wrap_macro(kMainHallY), z);
-        g.clear_cell(wrap_macro(x1), wrap_macro(kMainHallY), z);
-    }
-    for (int px = kMainHallX - 1; px <= kMainHallX + 1; ++px) {
-        for (int pz = 8; pz <= 10; ++pz) {
-            g.clear_cell(wrap_macro(px), wrap_macro(y0), pz);
-            g.clear_cell(wrap_macro(px), wrap_macro(y1), pz);
-        }
-    }
 }
 
 void ca_stamp_kitchen_block(MacroGrid& g, SubField<CellType>& sm) {
@@ -225,28 +223,28 @@ void ca_stamp_kitchen_block(MacroGrid& g, SubField<CellType>& sm) {
     for (int x = x0; x <= x1; ++x) {
         for (int z = 3; z <= 7; ++z) {
             put_cell(g, sm, x, y0, z, mats().white_ceramic_tile);
-            put_cell(g, sm, x, y1, z, mats().white_ceramic_tile);
+            const bool northDoor =
+                (x >= kKitchenX - 2 && x <= kKitchenX + 2 && z <= 5);
+            if (!northDoor) put_cell(g, sm, x, y1, z, mats().white_ceramic_tile);
         }
     }
     for (int y = y0; y <= y1; ++y) {
         for (int z = 3; z <= 7; ++z) {
-            put_cell(g, sm, x0, y, z, mats().white_ceramic_tile);
             put_cell(g, sm, x1, y, z, mats().white_ceramic_tile);
+            const bool westDoor =
+                (y >= kKitchenY - 2 && y <= kKitchenY + 2 && z <= 5);
+            const bool passOpen = (y >= 34 && y <= 42 && z <= 4);
+            const bool passGlass = (y >= 34 && y <= 42 && z == 5);
+            if (westDoor || passOpen) continue;
+            if (passGlass) {
+                stamp_thin_wall(g, sm, x0, y, 5, 0, mats().glass);
+                continue;
+            }
+            put_cell(g, sm, x0, y, z, mats().white_ceramic_tile);
         }
     }
     for (int y = y0; y <= y1; ++y)
         for (int x = x0; x <= x1; ++x) put_cell(g, sm, x, y, 8, mats().concrete);
-
-    for (int t = -2; t <= 2; ++t) {
-        for (int z = 3; z <= 5; ++z) {
-            g.clear_cell(wrap_macro(x0), wrap_macro(kKitchenY + t), z);
-            g.clear_cell(wrap_macro(kKitchenX + t), wrap_macro(y1), z);
-        }
-    }
-    for (int y = 34; y <= 42; ++y) {
-        for (int z = 3; z <= 4; ++z) g.clear_cell(wrap_macro(x0), wrap_macro(y), z);
-        stamp_thin_wall(g, sm, x0, y, 5, 0, mats().glass);
-    }
 }
 
 void ca_stamp_cold_store(MacroGrid& g, SubField<CellType>& sm, int x0, int y0,
@@ -261,14 +259,13 @@ void ca_stamp_cold_store(MacroGrid& g, SubField<CellType>& sm, int x0, int y0,
     }
     for (int y = y0; y <= y1; ++y) {
         for (int z = 3; z <= 6; ++z) {
-            put_cell(g, sm, x0, y, z, mats().white_ceramic_tile);
+            if (!(y == y0 + half && z <= 5))
+                put_cell(g, sm, x0, y, z, mats().white_ceramic_tile);
             put_cell(g, sm, x1, y, z, mats().white_ceramic_tile);
         }
     }
     for (int y = y0; y <= y1; ++y)
         for (int x = x0; x <= x1; ++x) put_cell(g, sm, x, y, 7, mats().concrete);
-    for (int z = 3; z <= 5; ++z)
-        g.clear_cell(wrap_macro(x0), wrap_macro(y0 + half), z);
     for (int y = y0 + 2; y <= y1 - 2; y += 3) {
         for (int x = x0 + 2; x <= x1 - 2; x += 3)
             put_bits(g, sm, x, y, 6, 0, kAllBits, mats().glass);
@@ -342,8 +339,6 @@ void ca_stamp_cellar_stairs(MacroGrid& g, SubField<CellType>& sm, int x0,
             mask |= std::uint64_t{1} << (sy * kSubDim + sx);
         for (int lane = 0; lane < 2; ++lane) {
             const int ly = y0 + lane;
-            for (int h = topH + 1; h <= 23; ++h)
-                g.clear_cell(wrap_macro(bx), wrap_macro(ly), h >> 3);
             for (int h = topH - 1; h <= topH; ++h) {
                 if (h < 0) continue;
                 const CellType mat =
@@ -368,6 +363,16 @@ void ca_stamp_lift_vestibules(MacroGrid& g, SubField<CellType>& sm,
         const int cx = static_cast<int>(hx);
         const int cy = static_cast<int>(hy);
         const CellType accent = navAccent[(hub + lay.navRot) & 3];
+
+        for (int z = 3; z < kGalleryCeilZ; ++z) {
+            for (int dy = -1; dy <= 1; ++dy) {
+                for (int dx = -1; dx <= 1; ++dx) {
+                    const bool outer = (dx == -1 || dx == 1 || dy == -1 || dy == 1);
+                    put_cell(g, sm, cx + dx, cy + dy, z,
+                             outer ? accent : mats().concrete);
+                }
+            }
+        }
 
         for (int dy = -4; dy <= 4; ++dy) {
             for (int dx = -4; dx <= 4; ++dx) {
@@ -526,6 +531,9 @@ void generate_cantina_floor(World& world, int number, const FloorSpec&,
         st->clear();
 
     sm.reserve_pages(240000);
+    for (int z = 0; z < kDim; ++z)
+        for (int y = 0; y < kDim; ++y)
+            for (int x = 0; x < kDim; ++x) g.clear_cell(x, y, z);
     ca_stamp_base_and_cellar(g, sm);
     ca_stamp_hall_walls(g, sm);
     ca_stamp_kitchen_block(g, sm);
@@ -641,7 +649,7 @@ std::uint32_t cantina_rooms(int number, std::uint32_t seed, FloorRooms& out,
     std::int16_t vCellar[kVerbCount] = {};
     vCellar[kVerbStore] = 12;
     vCellar[kVerbSocial] = 4;
-    decl(kCellarX - 14, kCellarY - 14, 0, 29, 29, 2, 0u, vCellar);
+    decl(kCellarX - 14, kCellarY - 14, 1, 29, 29, 2, 0u, vCellar);
 
     std::int16_t vHerm[kVerbCount] = {};
     vHerm[kVerbShelter] = 16;

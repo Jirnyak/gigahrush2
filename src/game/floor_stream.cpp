@@ -558,20 +558,21 @@ bool FloorStreamer::cabin_depart(LevelStack& stack, const FloorRegistry& reg,
                                  Registry& ecs, const NpcPool& pool,
                                  Entity rider, int fromFloor, int hub,
                                  std::uint8_t cabinCoord,
-                                 CabinCargo& out) const {
+                                 CabinCargo& out, NoiseField* noise) const {
     const LayerId fromLayer = reg.layer_at(fromFloor);
     if (fromLayer == kInvalidLayer) return false;
     const GravityFrame frame = steer_frame_of(&stack.layer(fromLayer).gravity());
     const CabinCell from = ride_from_cell(ecs, rider, hub, cabinCoord, frame);
     return game::cabin_depart(ecs, pool, fromLayer, from, frame, hub >= 0,
-                              rider, out);
+                              rider, out, noise);
 }
 
 RideResult FloorStreamer::cabin_arrive(LevelStack& stack,
                                        const FloorRegistry& reg, Registry& ecs,
                                        NpcPool& pool, const CabinCargo& cargo,
                                        int toFloor, int hub,
-                                       std::uint8_t cabinCoord) {
+                                       std::uint8_t cabinCoord,
+                                       NoiseField* noise) {
     const LayerId dstLayer = reg.layer_at(toFloor);
     if (dstLayer == kInvalidLayer) {
         RideResult r;
@@ -586,7 +587,7 @@ RideResult FloorStreamer::cabin_arrive(LevelStack& stack,
     RideResult ride = game::cabin_arrive(
         ecs, pool, cargo, toFloor, dstLayer,
         ride_to_cell(cargo.from, hub, cabinCoord, dstFrame), dstFrame,
-        movedBodies, kMovedBufCap, &movedWritten);
+        movedBodies, kMovedBufCap, &movedWritten, noise);
     bool riderListed = false;
     for (std::uint32_t i = 0u; i < movedWritten; ++i) {
         add_body(reg, toFloor, movedBodies[i]);

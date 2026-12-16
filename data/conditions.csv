@@ -114,3 +114,4 @@ holding_liquidator_axe,worn:self:liquidator_axe:1,в руках тяжёлый �
 wearing_seam_heart_clamp,worn:self:seam_heart_clamp:1,на теле Сердечный Зажим Шва — Дар Шва
 wearing_veretar_lens,worn:self:veretar_lens:1,на теле Глазница Веретара — Дар Шва
 wearing_copper_anchor_belt,worn:self:copper_anchor_belt:1,на теле Медный Якорь Ликвидатора — Дар Шва
+has_contraband_manifest,bag:self:nii_contraband_manifest:1,в сумке есть ведомость утечки НИИ для контрабандной доставки

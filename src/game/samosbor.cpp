@@ -7,7 +7,9 @@
 #include "core/rng.h"
 #include "core/tick.h"
 #include "core/wrap.h"
+#include "game/event_bus.h"
 #include "game/fast_travel.h"
+#include "game/noise.h"
 #include "world/los.h"
 #include "world/mask.h"
 #include "world/world.h"
@@ -311,7 +313,9 @@ void samosbor_sync_floor(SamosborState& st, std::uint32_t floorSeed, int floorZ,
 
 SamosborTransition samosbor_step_floor(SamosborState& st, std::uint32_t floorSeed,
                                        int floorZ, std::uint64_t prevTick,
-                                       std::uint64_t simTick) {
+                                       std::uint64_t simTick,
+                                       EventBus* bus, NoiseField* noise,
+                                       LayerId layer, const vec3* emitterPos) {
     SamosborTransition out;
     out.from = st.phase;
     const SamosborScheduleSample cur = samosbor_sample_at(floorSeed, floorZ, simTick);
@@ -325,7 +329,7 @@ SamosborTransition samosbor_step_floor(SamosborState& st, std::uint32_t floorSee
     }
 
     const std::uint64_t s0 = prevTick >> kSamosborSlotShift;
-    const std::uint64_t s1 = std::min<std::uint64_t>(cur.slot, s0 + 4ull);
+    const std::uint64_t s1 = std::min(cur.slot, s0 + std::uint64_t{4});
     for (std::uint64_t s = s0; s <= s1; ++s) {
         const SlotWave w = slot_wave(floorSeed, floorZ, s);
         if (!w.hasWave) continue;
@@ -359,6 +363,34 @@ SamosborTransition samosbor_step_floor(SamosborState& st, std::uint32_t floorSee
     out.to = st.phase;
     out.variant = st.variant;
     out.changed = out.steps != 0;
+
+    if (bus != nullptr) {
+        const auto fz = static_cast<std::uint32_t>(floorZ);
+        const auto var = static_cast<std::uint32_t>(out.variant);
+        if (out.warningBegan)
+            bus->publish(EventType::SamosborPhase,
+                         static_cast<std::uint32_t>(SamosborBeat::Warning), fz, var, simTick);
+        if (out.activeBegan)
+            bus->publish(EventType::SamosborPhase,
+                         static_cast<std::uint32_t>(SamosborBeat::Impact), fz, var, simTick);
+        if (out.sealed)
+            bus->publish(EventType::SamosborPhase,
+                         static_cast<std::uint32_t>(SamosborBeat::Seal), fz, var, simTick);
+        if (out.activeEnded)
+            bus->publish(EventType::SamosborPhase,
+                         static_cast<std::uint32_t>(SamosborBeat::Clear), fz, var, simTick);
+    }
+    if (noise != nullptr && layer != kInvalidLayer && emitterPos != nullptr) {
+        if (out.warningBegan)
+            noise_publish(*noise, layer, *emitterPos,
+                          sound_noise(SoundRow::SirenWarn), kNoiseAnonActor);
+        if (out.activeBegan)
+            noise_publish(*noise, layer, *emitterPos,
+                          sound_noise(SoundRow::SirenActive), kNoiseAnonActor);
+        if (out.sealed)
+            noise_publish(*noise, layer, *emitterPos,
+                          sound_noise(SoundRow::SirenSeal), kNoiseAnonActor);
+    }
     return out;
 }
 
@@ -496,7 +528,6 @@ bool room_hermetic_sealed(const World& w, const FloorRooms& rooms,
     if (rid == kNoRoom || doorClosed == nullptr) return false;
     if ((rooms.room_tags(rid) & kRoomTagHermetic) == 0u) return false;
     for (const MaskGroup& g : doors) {
-        if (g.mechanism != 0u) continue;
         if (!door_touches_room(rooms, g, rid)) continue;
         if (!doorClosed(w, g)) return false;
     }
@@ -554,7 +585,6 @@ bool body_is_sheltered(const World& w, const FloorRooms& rooms,
     const int sb = sub_bit(sub_coord(wp.x), sub_coord(wp.y), sub_coord(wp.z));
     if (w.masks().shielded(ci, sb)) {
         for (const MaskGroup& g : doors) {
-            if (g.mechanism != 0u) continue;
             for (const MaskCell& mc : g.cells) {
                 if (mc.ci >= kMacroCells) continue;
                 int gx = 0;
@@ -669,10 +699,6 @@ ThreatCensus samosbor_census_points(std::span<const vec3> targets, vec3 around,
     ThreatCensus out;
     for (const vec3& p : targets) samosbor_census_add(out, around, p, grid);
     return out;
-}
-
-bool samosbor_allows_kind(const MobDef& def, std::uint16_t samosborCount) {
-    return samosborCount >= static_cast<std::uint16_t>(def.minSamosbor);
 }
 
 } // namespace giga::game

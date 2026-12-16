@@ -1062,6 +1062,16 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                                 : light_row("quartz_uv_lamp"),
                                   0.22f, 0.0f))
                 ++placed;
+            const int midStep = gap / 2 + 1;
+            const int midDz = (midStep * 3) / 4;
+            const bool rising = (bi & 1) == 0;
+            const int underZ = wrap_macro(
+                (rising ? (kButtZ0[bi] + midDz) : (kButtZ0[bi] + 12 - midDz)) - 2);
+            if (bl_try_hang_light(reg, world, layer, occupied, lightBudget, bx,
+                                  wrap_macro(by + 1), underZ, downFace,
+                                  PropId::FloodLamp,
+                                  light_row("welding_floodlight"), 0.22f, 0.0f))
+                ++placed;
         }
 
         const CellType treadMat = material_row("tread");
@@ -1118,7 +1128,10 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                     kNoLight);
                                 cr != entt::null) {
                                 attach_crate(
-                                    reg, cr, container_row("guard_locker"),
+                                    reg, cr,
+                                    (guardPosts & 1u) != 0u
+                                        ? container_row("military_locker")
+                                        : container_row("guard_locker"),
                                     ctx.number,
                                     hash_u32(salt ^ (0x6050u +
                                                      static_cast<std::uint32_t>(
@@ -1344,9 +1357,24 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             if (bl_stand_at(2, 2, PropId::DrinkingFountain,
                             interact_row("drinking_fountain"), kNoLight))
                 ++placed;
+            if (bl_stand_at(-2, -2, PropId::MetalChair, kNoInteract, kNoLight))
+                ++placed;
+            if (bl_wall_at(0, -3, 1, +1, PropId::NoticeBoard, 0.080f, 0.26f))
+                ++placed;
+            if (const Entity ml = bl_try_stand_prop(
+                    reg, world, layer, occupied, wrap_macro(cx + 2),
+                    wrap_macro(cy - 2), wrap_macro(floorCz), upFace,
+                    anchor_face_pack(1, +1), PropId::SupplyCrate, kNoInteract,
+                    kNoLight);
+                ml != entt::null) {
+                attach_crate(reg, ml, container_row("military_locker"),
+                             ctx.number, hash_u32(rh ^ 0x4D494C01u));
+                ++placed;
+            }
         }
         if (isLiftNode && (band & 3) == 0) {
-            if (bl_wall_at(-3, 0, 0, +1, PropId::Radiator, 0.14f, 0.26f))
+            if (bl_wall_at(-3, 0, 0, +1, PropId::Radiator, 0.14f, 0.26f) ||
+                bl_wall_at(0, 3, 1, -1, PropId::Radiator, 0.14f, 0.26f))
                 ++placed;
         }
         if (band == 0 && !isLiftNode && (rh % 3u) == 0u && sanBlocks < 4u) {
@@ -1356,9 +1384,11 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             if (bl_stand_at(2, -2, PropId::Sink, interact_row("sink"),
                             kNoLight))
                 ++pieces;
-            if (bl_wall_at(-3, 0, 0, +1, PropId::Radiator, 0.14f, 0.26f))
+            if (bl_wall_at(-3, 0, 0, +1, PropId::Radiator, 0.14f, 0.26f) ||
+                bl_wall_at(0, -3, 1, +1, PropId::Radiator, 0.14f, 0.26f))
                 ++pieces;
-            if (bl_wall_at(3, 0, 0, -1, PropId::SignBiohazard, 0.040f, 0.26f))
+            if (bl_wall_at(3, 0, 0, -1, PropId::SignBiohazard, 0.040f, 0.26f) ||
+                bl_wall_at(0, 3, 1, -1, PropId::SignBiohazard, 0.040f, 0.26f))
                 ++pieces;
             if (pieces >= 3u) ++sanBlocks;
             placed += pieces;
@@ -1382,8 +1412,14 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             }
             if (bl_stand_at(-2, 2, PropId::WaterBarrel, kNoInteract, kNoLight))
                 ++placed;
+            if (bl_stand_at(2, 2, PropId::MetalChair, kNoInteract, kNoLight))
+                ++placed;
             if (bl_wall_at(-3, 0, 0, +1, PropId::MedicineCabinet, 0.159f,
                            0.28f))
+                ++placed;
+            if (bl_wall_at(0, -3, 1, +1, PropId::Radiator, 0.14f, 0.26f))
+                ++placed;
+            if (bl_wall_at(3, -1, 0, -1, PropId::NoticeBoard, 0.080f, 0.26f))
                 ++placed;
         }
 

@@ -195,6 +195,8 @@ private:
     std::vector<uint32_t> touchedDynBuckets_;
     uint32_t staticCount_ = 0;
     uint32_t dynamicCount_ = 0;
+    uint32_t dirtyStaticLo_ = UINT32_MAX;
+    uint32_t dirtyStaticHi_ = 0;
     uint32_t lastUploadedStatic_ = 0;
     uint32_t lastUploadedDynamic_ = 0;
     uint32_t lastRayOverride_ = UINT32_MAX;

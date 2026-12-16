@@ -120,7 +120,7 @@ inline constexpr InfAtrium kInfAtriums[2] = {
 inline constexpr InfRect kInfSurgicalWing{24, 88, 60, 118};
 inline constexpr InfRect kInfSecretVaultCands[3] = {
     {66, 96, 76, 106},
-    {52, 6, 62, 16},
+    {50, 2, 60, 12},
     {114, 96, 124, 106},
 };
 
@@ -177,7 +177,7 @@ struct InfStairTower {
 };
 
 inline constexpr InfStairTower kInfStairs[6] = {
-    {26, 14}, {66, 40}, {90, 14}, {116, 68}, {34, 78}, {94, 78},
+    {26, 20}, {66, 40}, {90, 20}, {116, 68}, {34, 84}, {94, 84},
 };
 
 inline constexpr InfRect kInfDrainGrates[3] = {
@@ -409,7 +409,7 @@ void inf_stamp_reception_partitions_and_surgical(MacroGrid& g,
     const InfMats& m = inf_mats();
 
     for (const InfHubInfo& h : kInfHubs) {
-        const int px = (h.cx < 64) ? (h.cx + 6) : (h.cx - 6);
+        const int px = h.cx + 6;
         for (int dy = -6; dy <= 6; ++dy) {
             if (dy >= -2 && dy <= 2) continue;
             const int y = h.cy + dy;
@@ -559,6 +559,15 @@ void inf_stamp_stair_towers(MacroGrid& g, SubField<CellType>& sm) {
                                  d == 0 ? m.terrazzo : m.concrete);
                     }
                 }
+            }
+        }
+        const int topSlabZ = kInfTierWalkZ[kInfTierCount - 1] - 1;
+        for (int dy = 0; dy < 4; ++dy) {
+            for (int dx = 0; dx < 2; ++dx) {
+                put_bits(g, sm, x0 + dx, y0 + dy, topSlabZ, 6, kInfAllBits,
+                         m.concrete);
+                put_bits(g, sm, x0 + dx, y0 + dy, topSlabZ, 7, kInfAllBits,
+                         m.terrazzo);
             }
         }
     }
@@ -863,9 +872,10 @@ std::uint32_t infirmary_rooms(int number, std::uint32_t seed, FloorRooms& out,
         decl(h.shelter.x0 + 1, h.shelter.y0 + 1, 3,
              h.shelter.x1 - h.shelter.x0 - 1,
              h.shelter.y1 - h.shelter.y0 - 1, 3, kRoomTagHermetic, vShelter);
-        decl(h.cx - 5, h.cy - 5, 3, 3, 10, 4, 0u, vReception);
-        decl(h.cx + 3, h.cy - 5, 3, 3, 10, 4, 0u, vReception);
     }
+
+    decl(30, 68, 3, 28, 7, 5, 0u, vReception);
+    decl(90, 68, 3, 24, 7, 5, 0u, vReception);
 
     for (const InfAtrium& a : kInfAtriums) {
         decl(a.well.x0 + 1, a.well.y0 + 1, 3, a.well.x1 - a.well.x0 - 1,

@@ -134,7 +134,7 @@ struct GameUiDispatchCtx {
     const game::Chronicle& chron;
     const game::AiTick& aiTick;
     const game::PlaceTick& placeTick;
-    const game::NoiseField& noiseField;
+    game::NoiseField& noiseField;
     const game::KeybindTable& binds;
     int& rebindCapture;
     const game::CondView& condView;
@@ -178,7 +178,6 @@ struct GameUiDispatchCtx {
 
     const char* deedNote = nullptr;
     std::uint64_t deedNoteAt = 0;
-    const char* rumourLine = nullptr;
     const char* speechLine = nullptr;
     game::SpeechSituation speechSit = game::SpeechSituation::Ambient;
     const char* saveLine = nullptr;

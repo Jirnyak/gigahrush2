@@ -147,7 +147,7 @@ inline MetSeedLayout met_layout_of(std::uint32_t seed, int number) {
     const std::uint32_t s = met_seed_salt(seed, number);
     return MetSeedLayout{
         (s & 1u) == 0u ? 28 : 38,
-        ((s >> 1) & 1u) == 0u ? 54 : 114,
+        ((s >> 1) & 1u) == 0u ? 76 : 96,
         static_cast<int>((s >> 2) & 1u),
         static_cast<int>((s >> 3) & 3u),
         static_cast<int>((s >> 5) & 3u),
@@ -215,11 +215,12 @@ inline bool met_in_kiosk(int x, int y) {
 }
 
 inline bool met_in_secret_s1a(int x, int y, const MetSeedLayout& lay) {
-    return x >= lay.s1aX0 && x <= lay.s1aX0 + 4 && y >= 13 && y <= 16;
+    if (x < lay.s1aX0 || x > lay.s1aX0 + 4) return false;
+    return (y >= 13 && y <= 16) || y == 18;
 }
 
 inline bool met_in_secret_s1b(int x, int y, const MetSeedLayout& lay) {
-    return x >= lay.s1bX0 && x <= lay.s1bX0 + 4 && y >= 101 && y <= 104;
+    return x >= lay.s1bX0 && x <= lay.s1bX0 + 4 && y >= 106 && y <= 109;
 }
 
 inline bool met_in_secret_s2(int x, int y, const MetSeedLayout& lay) {
@@ -519,31 +520,45 @@ void met_stamp_track_stairs(MacroGrid& g, SubField<CellType>& sm) {
 void met_stamp_platform_gallery(MacroGrid& g, SubField<CellType>& sm) {
     const CellType tread = met_mats().tread;
     const CellType pipe = met_mats().pipe_metal;
+    const CellType rust = met_mats().rust;
     for (int line = 0; line < 2; ++line) {
         const MetStationSpec& st = kMetStations[line];
-        const int yS = st.yPlatS0 + 2;
-        const int yN = st.yPlatN1 - 2;
+        const int yS = st.yPlatS0;
+        const int yN = st.yPlatN1;
         const int bx = st.x0 + 36;
         for (int side = 0; side < 2; ++side) {
             const int yRow = side == 0 ? yS : yN;
-            for (int i = 0; i < 31; ++i) {
-                const int h = 2 * (i + 1) < 56 ? 2 * (i + 1) : 56;
-                for (int rem = h, zz = 3; rem > 0; zz += 1) {
-                    const int take = rem < 8 ? rem : 8;
-                    for (int wz = 0; wz < take; ++wz)
-                        put_bits(g, sm, bx - 32 + i, yRow, zz, wz,
-                                 kMetAllBits, tread);
-                    rem -= take;
+            constexpr int kRampCells = 12;
+            constexpr int kTotalSteps = kRampCells * kSubDim;
+            constexpr int kRiseSub = 6 * kSubDim;
+            for (int s = 0; s < kTotalSteps; ++s) {
+                const int h = (s * kRiseSub) / kTotalSteps;
+                const int cx = bx - 1 - kRampCells + (s >> 3);
+                const int sx = s & 7;
+                std::uint64_t colMask = 0ull;
+                for (int sy = 0; sy < kSubDim; ++sy)
+                    colMask |= std::uint64_t{1} << (sy * kSubDim + sx);
+                const int topH = 3 * kSubDim + h;
+                for (int d = 0; d < 2; ++d) {
+                    const int hz = topH - d;
+                    if (hz < 0) continue;
+                    put_bits(g, sm, cx, yRow, hz >> 3, hz & 7, colMask,
+                             d == 0 ? tread : rust);
                 }
             }
         }
-        for (int y = yS; y <= yN; ++y)
-            for (int dx = -1; dx <= 1; ++dx)
-                put_cell(g, sm, bx + dx, y, 9, tread);
-        for (int dx = -1; dx <= 1; ++dx) {
-            for (int wz = 5; wz < 7; ++wz) {
-                put_bits(g, sm, bx + dx, yS, 10, wz, kMetAllBits, pipe);
-                put_bits(g, sm, bx + dx, yN, 10, wz, kMetAllBits, pipe);
+        for (int y = yS; y <= yN; ++y) {
+            for (int dx = -1; dx <= 1; ++dx) {
+                put_bits(g, sm, bx + dx, y, 8, 6, kMetAllBits, rust);
+                put_bits(g, sm, bx + dx, y, 8, 7, kMetAllBits, tread);
+            }
+            if (y > yS && y < yN) {
+                for (int wz = 0; wz < 4; ++wz) {
+                    put_bits(g, sm, bx - 1, y, 9, wz, kMetSkirtX0,
+                             wz == 3 ? pipe : rust);
+                    put_bits(g, sm, bx + 1, y, 9, wz, kMetSkirtX7,
+                             wz == 3 ? pipe : rust);
+                }
             }
         }
     }
@@ -723,23 +738,23 @@ void met_stamp_secrets(MacroGrid& g, SubField<CellType>& sm,
         for (int z = 3; z <= 5; ++z) {
             if (z == 5 && x == lay.s1bX0 + 2) {
                 for (int wz = 0; wz < 4; ++wz)
-                    put_bits(g, sm, x, 100, z, wz, kMetThinY34, plaster);
+                    put_bits(g, sm, x, 105, z, wz, kMetThinY34, plaster);
                 for (int wz = 4; wz <= 6; ++wz)
-                    put_bits(g, sm, x, 100, z, wz, kMetVentBars, tread);
-                put_bits(g, sm, x, 100, z, 7, kMetThinY34, brick);
+                    put_bits(g, sm, x, 105, z, wz, kMetVentBars, tread);
+                put_bits(g, sm, x, 105, z, 7, kMetThinY34, brick);
             } else {
                 for (int wz = 0; wz < kSubDim; ++wz) {
                     const bool eyeSlit =
                         (z == 4 && x == lay.s1bX0 + 2 && (wz == 2 || wz == 3));
-                    put_bits(g, sm, x, 100, z, wz, kMetThinY34,
+                    put_bits(g, sm, x, 105, z, wz, kMetThinY34,
                              eyeSlit ? glass : (breakPanel ? plaster : brick));
                 }
             }
         }
     }
-    put_bits(g, sm, lay.s1bX0 + 2, 99, 3, 0, 0x0000001818000000ull, rubble);
+    put_bits(g, sm, lay.s1bX0 + 2, 104, 3, 0, 0x0000001818000000ull, rubble);
     for (int wz = 0; wz < 4; ++wz)
-        put_bits(g, sm, lay.s1bX0 + 2, 99, 3, wz, 0x0303000000000000ull, pipe);
+        put_bits(g, sm, lay.s1bX0 + 2, 104, 3, wz, 0x0303000000000000ull, pipe);
 
     const int s2x0 = lay.s2North != 0 ? 58 : 45;
     const int s2yBar = lay.s2North != 0 ? 78 : 43;

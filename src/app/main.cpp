@@ -88,7 +88,6 @@
 #include "game/needs.h"
 #include "game/needs_step.h"
 #include "game/network.h"
-#include "game/rumour.h"
 #include "game/speech.h"
 #include "game/samosbor.h"
 #include "game/barter.h"
@@ -326,6 +325,11 @@ int main(int argc, char** argv) {
     const int startFloor =
         giga::app::resolve_start_floor(cli.shotFloorWanted, cli.shotFloor);
     const bool autoStand = shotPath != nullptr;
+    auto report_fatal = [&](SDL_Window* win, const char* msg) {
+        std::fprintf(stderr, "%s\n", msg);
+        if (!autoStand)
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "gigahrush2", msg, win);
+    };
 
     // прибор --shot пишет рядом с собой: в каталоге пользователя он затёр бы слот игрока и гонялся бы с другой линией
     char* const sdlPref = autoStand ? nullptr : SDL_GetPrefPath("TenevikGames", "gigahrush2");
@@ -353,7 +357,9 @@ int main(int argc, char** argv) {
                  giga::app::crash_log_path());
 
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
-        std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
+        char errBuf[256];
+        std::snprintf(errBuf, sizeof errBuf, "SDL_Init: %s", SDL_GetError());
+        report_fatal(nullptr, errBuf);
         return 1;
     }
 
@@ -366,7 +372,9 @@ int main(int argc, char** argv) {
     SDL_Window* window =
         SDL_CreateWindow("gigahrush2 — voxel core", kWinW, kWinH, winFlags);
     if (!window) {
-        std::fprintf(stderr, "SDL_CreateWindow: %s\n", SDL_GetError());
+        char errBuf[256];
+        std::snprintf(errBuf, sizeof errBuf, "SDL_CreateWindow: %s", SDL_GetError());
+        report_fatal(nullptr, errBuf);
         SDL_Quit();
         return 1;
     }
@@ -386,7 +394,7 @@ int main(int argc, char** argv) {
     const bool wantValidation = true;
 #endif
     if (!device.init(window, wantValidation)) {
-        std::fprintf(stderr, "Vulkan device init failed\n");
+        report_fatal(window, "Vulkan device init failed");
         SDL_DestroyWindow(window);
         SDL_Quit();
         return 1;
@@ -397,7 +405,7 @@ int main(int argc, char** argv) {
 
     gpu::VulkanRenderer renderer;
     if (!renderer.init(device, window, shaderDir.c_str())) {
-        std::fprintf(stderr, "Renderer init failed\n");
+        report_fatal(window, "Renderer init failed");
         device.destroy();
         SDL_DestroyWindow(window);
         SDL_Quit();
@@ -414,7 +422,7 @@ int main(int argc, char** argv) {
 
     gpu::VoxelMirror voxelMirror;
     if (!voxelMirror.init(device)) {
-        std::fprintf(stderr, "Voxel mirror init failed\n");
+        report_fatal(window, "Voxel mirror init failed");
         lightGrid.destroy();
         renderer.destroy();
         device.destroy();
@@ -435,7 +443,7 @@ int main(int argc, char** argv) {
     gpu::MaterialTextures materialTex;
     if (!materialTex.init(device, lightGrid.descriptor_set_layout(),
                        voxelMirror.shadow_set_layout())) {
-        std::fprintf(stderr, "Cube pass init failed\n");
+        report_fatal(window, "Cube pass init failed");
         voxelMirror.destroy();
         lightGrid.destroy();
         renderer.destroy();
@@ -449,7 +457,7 @@ int main(int argc, char** argv) {
     if (!raymarchPass.init(device, renderer.renderPass, shaderDir.c_str(),
                            voxelMirror, materialTex,
                            lightGrid.descriptor_set_layout())) {
-        std::fprintf(stderr, "Raymarch pass init failed\n");
+        report_fatal(window, "Raymarch pass init failed");
         voxelMirror.destroy();
         materialTex.destroy();
         lightGrid.destroy();
@@ -466,7 +474,7 @@ int main(int argc, char** argv) {
                        materialTex.textured()
                            ? materialTex.texture_descriptor_set()
                            : VK_NULL_HANDLE)) {
-        std::fprintf(stderr, "Mesh pass (props + bodies) init failed\n");
+        report_fatal(window, "Mesh pass (props + bodies) init failed");
         propPass.destroy();
         raymarchPass.destroy();
         voxelMirror.destroy();
@@ -509,7 +517,7 @@ int main(int argc, char** argv) {
     gpu::ImGuiLayer hud;
     if (!hud.init(device, window, renderer.postRenderPass,
                   static_cast<std::uint32_t>(renderer.swap().images.size()))) {
-        std::fprintf(stderr, "ImGui init failed\n");
+        report_fatal(window, "ImGui init failed");
         raymarchPass.destroy();
         voxelMirror.destroy();
         materialTex.destroy();
@@ -608,8 +616,6 @@ int main(int argc, char** argv) {
     std::uint32_t samosborCycles = 0;
     std::int16_t samosborDamage = 0;
     game::SaveState runState;
-    char rumourLine[160] = {};
-    std::uint64_t rumourAt = 0;
     const char* speechLine = nullptr;
     game::SpeechSituation speechSit = game::SpeechSituation::Ambient;
     game::SpeechMemory speechMem;
@@ -811,9 +817,6 @@ int main(int argc, char** argv) {
         .pauseMenuReturnWanted = pauseMenuReturnWanted,
         .pendingTeleport = pendingTeleport,
         .pendingLandHub = pendingLandHub,
-        .rumourLine = rumourLine,
-        .rumourLineCap = sizeof rumourLine,
-        .rumourAt = rumourAt,
         .speechLine = speechLine,
         .speechAt = speechAt,
         .saveLine = saveLine,
@@ -834,7 +837,7 @@ int main(int argc, char** argv) {
     giga::app::load_floor_initial(saveCtx, liftRide, startFloor, true);
 
     if (player == entt::null) {
-        std::fprintf(stderr, "population seeding failed to embody a player\n");
+        report_fatal(window, "population seeding failed to embody a player");
         hud.destroy();
         raymarchPass.destroy();
         voxelMirror.destroy();
@@ -903,9 +906,15 @@ int main(int argc, char** argv) {
     int terminalTab = 0;
     audio::AudioSystem audioSys;
     const bool soundOn = cliSoundSet ? cliSound : !autoStand;
-    if (soundOn)
-        audioSys.init();
-    else
+    if (soundOn) {
+        const char* soundProbe =
+            (game::kSoundCount > 0 && game::kSoundDefs[0].takeCount > 0)
+                ? game::kSoundDefs[0].take[0]
+                : nullptr;
+        const std::string soundDir = giga::app::resolve_resource_dir(
+            "GIGA_SOUND_DIR", "data/sounds", SDL_GetBasePath(), soundProbe, "");
+        audioSys.init(soundDir.c_str());
+    } else
         std::fprintf(stderr, "[audio] звук ВЫКЛЮЧЕН (%s) — устройство не открыто\n",
                      cliSoundSet ? "--no-sound" : "--shot; вернуть: --sound");
 
@@ -1653,11 +1662,42 @@ int main(int argc, char** argv) {
                 prof_add(kProfController, profCtlT0);
                 // Самосбор — до ходоков и физики: печать бьёт до finalize_deaths, спавн попадает в физику тика
                 {
+                    vec3 sirenPos{0.0f, 0.0f, 0.0f};
+                    const vec3* sirenAt = nullptr;
+                    if (reg.valid(player)) {
+                        if (const Transform* pt = reg.try_get<const Transform>(player)) {
+                            sirenPos = pt->pos;
+                            const GravityFrame sgf = steer_frame_of(&activeWorld.gravity());
+                            const int pa = cell_of_metres(sgf.tanA == 0 ? pt->pos.x : (sgf.tanA == 1 ? pt->pos.y : pt->pos.z));
+                            const int pb = cell_of_metres(sgf.tanB == 0 ? pt->pos.x : (sgf.tanB == 1 ? pt->pos.y : pt->pos.z));
+                            const int ph = cell_of_metres(sgf.axis == 0 ? pt->pos.x : (sgf.axis == 1 ? pt->pos.y : pt->pos.z));
+                            int nh = -1;
+                            int bestD2 = 1 << 30;
+                            for (int hi = 0; hi < game::kFastHubsPerFloor; ++hi) {
+                                std::uint8_t hx = 0u, hy = 0u;
+                                game::fast_hub_cell(hi, hx, hy);
+                                const int da = wrap_delta(pa, static_cast<int>(hx), kMacroDim);
+                                const int db = wrap_delta(pb, static_cast<int>(hy), kMacroDim);
+                                const int d2 = da * da + db * db;
+                                if (d2 < bestD2) { bestD2 = d2; nh = hi; }
+                            }
+                            if (nh >= 0) {
+                                const game::CabinCell hc = game::lift_cabin_cell(
+                                    sgf, nh, static_cast<std::uint8_t>(wrap_macro(ph)));
+                                sirenPos = vec3{
+                                    (static_cast<float>(hc.cx) + 0.5f) * kCellSize,
+                                    (static_cast<float>(hc.cy) + 0.5f) * kCellSize,
+                                    (static_cast<float>(hc.cz) + 0.5f) * kCellSize};
+                            }
+                            sirenAt = &sirenPos;
+                        }
+                    }
                     const game::SamosborTransition tr_ =
                         game::samosbor_step_floor(
                             samosbor,
                             streamer.floor_seed_of(registry, currentFloor),
-                            currentFloor, simTick, simTick + 1ull);
+                            currentFloor, simTick, simTick + 1ull,
+                            &bus, &noiseField, activeLayer, sirenAt);
                     if (tr_.activeEnded && !autoStand && !shotPath &&
                         reg.valid(player) && reg.all_of<Controller>(player)) {
                         samosborAutosaveWanted = true;
@@ -1951,7 +1991,7 @@ int main(int argc, char** argv) {
                 // Контакт с опасной материей (кислота, огонь, газ из
                 // materials.csv) — один закон на все тела без спец-кода.
                 game::material_damage_step(reg, pool, stack, activeLayer,
-                                           kSimDt, &particleBursts);
+                                           kSimDt, &particleBursts, &noiseField);
                 prof_add(kProfImpact, profImpactT0);
                 consoleShellCtx.activeLayer = activeLayer;
                 consoleShellCtx.currentFloor = currentFloor;
@@ -2010,7 +2050,7 @@ int main(int argc, char** argv) {
                                                   (handR ? 2u : 0u)));
                 game::ranged_step(reg, pool, activeLayer, kSimDt, simTick,
                                   &stack.layer(activeLayer).gravity(),
-                                  &boiWindow);
+                                  &boiWindow, &noiseField);
                 game::hand_switch_step(reg, pool, simTick);
                 game::player_throw_step(reg, pool, activeLayer, throwHandL,
                                         throwHandR, throwWanted, simTick,
@@ -2023,7 +2063,7 @@ int main(int argc, char** argv) {
                                  &stack.layer(activeLayer).grid(), &combatCarves,
                                  &particleBursts,
                                  &stack.layer(activeLayer).gravity(), &boiWindow,
-                                 &woundStain, &swingLog);
+                                 &woundStain, &swingLog, &noiseField);
                 for (std::uint32_t si = 0; si < swingLog.count; ++si) {
                     const game::SwingRecord& sr = swingLog.rec[si];
                     if (sr.self != player) continue;
@@ -2074,7 +2114,7 @@ int main(int argc, char** argv) {
                                    pool, bus, activeLayer, simTick,
                                    &particleBursts,
                                    &stack.layer(activeLayer).gravity(),
-                                   &woundStain, &boiWindow);
+                                   &woundStain, &boiWindow, &noiseField);
                 const std::uint32_t propDetachedBeforeShots =
                     bus.cycle_count(game::EventType::PropDetached);
                 meleeHits += game::projectile_step(
@@ -2216,18 +2256,6 @@ int main(int argc, char** argv) {
                                     simTick / game::kSpeechCooldownTicks),
                                 &speechSit);
                             speechAt = simTick;
-                        }
-                    }
-                    if (simTick - rumourAt >= game::kOverhearCooldownTicks) {
-                        const game::NpcId sp = game::nearest_speaker(
-                            reg, activeLayer, earTr->pos, player);
-                        if (sp != game::kInvalidNpc) {
-                            const game::Rumour ru = game::rumour_for(
-                                reg, pool, sp, activeLayer, currentFloor,
-                                samosbor);
-                            if (game::rumour_text(ru, rumourLine,
-                                                  sizeof(rumourLine)))
-                                rumourAt = simTick;
                         }
                     }
                 }
@@ -2535,7 +2563,6 @@ int main(int argc, char** argv) {
                 .tellerEntity = tellerEntity,
                 .deedNote = deedNote,
                 .deedNoteAt = deedNoteAt,
-                .rumourLine = rumourLine,
                 .speechLine = speechLine,
                 .speechSit = speechSit,
                 .saveLine = saveLine,

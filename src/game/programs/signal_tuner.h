@@ -69,12 +69,10 @@ inline constexpr std::uint8_t tuner_up_base = static_cast<std::uint8_t>(SignalTu
 inline constexpr std::uint8_t tuner_down_base = static_cast<std::uint8_t>(SignalTunerMove::Down0);
 inline constexpr std::uint8_t tuner_coarse_base = static_cast<std::uint8_t>(SignalTunerMove::Coarse0);
 
-std::int32_t tuner_snr_of(const std::uint8_t* freq, const std::uint8_t* target,
-                          std::int32_t range);
-
-std::uint8_t signal_tuner_start(Registry& reg, NpcPool& pool, Entity session);
-std::uint8_t signal_tuner_move(Registry& reg, NpcPool& pool, Entity session, std::uint8_t seat,
-                               std::uint8_t move);
+std::uint8_t signal_tuner_start(Registry& reg, NpcPool& pool, Entity session, Session& s,
+                                SessionBoard& b);
+std::uint8_t signal_tuner_move(Registry& reg, NpcPool& pool, Entity session, Session& s,
+                               SessionBoard& b, std::uint8_t seat, std::uint8_t move);
 std::int32_t signal_tuner_slot(const Registry& reg, Entity session, std::uint8_t seat,
                                std::uint8_t slot);
 std::uint8_t signal_tuner_ai_move(const Registry& reg, const NpcPool& pool, Entity session,

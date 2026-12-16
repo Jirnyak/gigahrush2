@@ -52,10 +52,31 @@ float impact_kg(const Registry& reg, Entity e) {
     return 0.0f;
 }
 
+// добротность Q = 1/loss >= 50 (loss <= 0.02) и c >= 4000 м/с — звонкий металл/стекло/фарфор ≤ 1 кг
+constexpr std::uint32_t kDecoyMaxMassG = 1000u;
+constexpr float kDecoyMinSoundMps = 4000.0f;
+constexpr float kDecoyMaxLoss = 0.02f;
+
+SoundRow impact_sound_row(const Registry& reg, Entity e, CellType mat) {
+    if (!reg.any_of<NpcRef, MobRef>(e)) {
+        if (const PropOf* po = reg.try_get<const PropOf>(e);
+            po != nullptr && prop_valid(po->id)) {
+            const PropDef& pd = prop_def(po->id);
+            if (pd.massG <= kDecoyMaxMassG && !prop_has_filling(pd) &&
+                pd.matId < kMatCount &&
+                kMatSoundMps[pd.matId] >= kDecoyMinSoundMps &&
+                kMatLossFactor[pd.matId] <= kDecoyMaxLoss)
+                return SoundRow::CanClatter;
+        }
+    }
+    return mat < kMaterialStepCount ? kMaterialImpact[mat] : SoundRow::Count;
+}
+
 // Живое тело звучит той же энергией, что и ранит: без даровой скорости ведение без инерции стучало бы о каждый угол
 float impact_energy(const Registry& reg, Entity e) {
     const Impact& im = reg.get<const Impact>(e);
-    if (im.mat >= kMaterialStepCount || kMaterialImpact[im.mat] == SoundRow::Count) return 0.0f;
+    if (im.mat >= kMaterialStepCount || impact_sound_row(reg, e, im.mat) == SoundRow::Count)
+        return 0.0f;
     const float kg = impact_kg(reg, e);
     if (!(kg > 0.0f)) return 0.0f;
     const float v = reg.any_of<NpcRef, MobRef>(e)
@@ -87,7 +108,9 @@ std::uint32_t impact_sound(Registry& reg, NoiseField& noise,
         }
         if (loudest == entt::null) continue;
         const Impact& im = reg.get<const Impact>(loudest);
-        const NoiseProfile np = sound_noise_energy(kMaterialImpact[im.mat], energy);
+        const SoundRow row = impact_sound_row(reg, loudest, im.mat);
+        if (row == SoundRow::Count) continue;
+        const NoiseProfile np = sound_noise_energy(row, energy);
         if (!(np.levelDb > kHearingFloorDb)) continue;
         const Transform* tr = reg.try_get<const Transform>(loudest);
         if (tr == nullptr) continue;

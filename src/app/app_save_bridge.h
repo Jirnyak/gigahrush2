@@ -209,9 +209,6 @@ struct SaveBridgeCtx {
     int& pendingTeleport;
     int& pendingLandHub;
 
-    char* rumourLine = nullptr;
-    std::size_t rumourLineCap = 0;
-    std::uint64_t& rumourAt;
     const char*& speechLine;
     std::uint64_t& speechAt;
     char* saveLine = nullptr;

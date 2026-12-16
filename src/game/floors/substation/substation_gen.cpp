@@ -137,12 +137,17 @@ struct SubStairTower {
 };
 
 inline constexpr SubStairTower kSubStairs[6] = {
-    {24, 30}, {72, 30}, {24, 62}, {72, 62}, {34, 96}, {100, 74},
+    {24, 30}, {72, 30}, {24, 62}, {72, 62}, {26, 46}, {68, 46},
 };
 
 inline constexpr SubRect kSubSecretS3Tray{34, 46, 57, 50};
 inline constexpr SubRect kSubSecretS3Branch{54, 24, 58, 45};
 inline constexpr SubRect kSubSecretS3Room{58, 44, 63, 52};
+inline constexpr SubRect kSubSecretS3North{54, 8, 58, 24};
+inline constexpr SubRect kSubSecretS3South{44, 51, 48, 84};
+inline constexpr int kSubWingPostsDecl[4][2] = {
+    {38, 14}, {56, 14}, {38, 80}, {56, 80},
+};
 inline constexpr SubRect kSubS1Vault{42, 26, 45, 29};
 inline constexpr SubRect kSubSecretS2Cands[3] = {
     {96, 96, 106, 106},
@@ -187,7 +192,9 @@ inline bool sub_in_any_transformer_core(int x, int y) {
 inline bool sub_in_s3_subfloor(int x, int y) {
     return sub_in_rect(x, y, kSubSecretS3Tray) ||
            sub_in_rect(x, y, kSubSecretS3Branch) ||
-           sub_in_rect(x, y, kSubSecretS3Room);
+           sub_in_rect(x, y, kSubSecretS3Room) ||
+           sub_in_rect(x, y, kSubSecretS3North) ||
+           sub_in_rect(x, y, kSubSecretS3South);
 }
 
 inline bool sub_in_s1_vault_wall(int x, int y) {
@@ -197,7 +204,8 @@ inline bool sub_in_s1_vault_wall(int x, int y) {
 
 inline bool sub_is_s3_hatch(int x, int y) {
     return (x == 35 && y == 48) || (x == 62 && y == 45) ||
-           (x == 56 && y == 26);
+           (x == 56 && y == 26) || (x == 56 && y == 12) ||
+           (x == 46 && y == 78);
 }
 
 inline bool sub_is_s3_hatch_open(int x, int y, int number,
@@ -205,11 +213,15 @@ inline bool sub_is_s3_hatch_open(int x, int y, int number,
     if (!sub_is_s3_hatch(x, y)) return false;
     const std::uint32_t h =
         hash3(static_cast<std::uint32_t>(number), seed, 0x5C48u);
-    const int ix = (x == 35 && y == 48) ? 0 : ((x == 62 && y == 45) ? 1 : 2);
-    const int first = static_cast<int>(h % 3u);
+    int ix = 0;
+    if (x == 62 && y == 45) ix = 1;
+    else if (x == 56 && y == 26) ix = 2;
+    else if (x == 56 && y == 12) ix = 3;
+    else if (x == 46 && y == 78) ix = 4;
+    const int first = static_cast<int>(h % 5u);
     if (ix == first) return true;
     const bool second = ((h >> 4) & 1u) != 0u;
-    return second && ix == ((first + 1) % 3);
+    return second && ix == ((first + 1) % 5);
 }
 
 inline bool sub_in_any_lift_shaft(int x, int y) {
@@ -249,7 +261,8 @@ void sub_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm, int number,
                 put_cell(g, sm, x, y, 1, m.dirty_concrete);
             } else {
                 if ((x == 36 && y == 48) || (x == 62 && y == 46) ||
-                    (x == 56 && y == 27)) {
+                    (x == 56 && y == 27) || (x == 56 && y == 13) ||
+                    (x == 46 && y == 77)) {
                     for (int wz = 0; wz <= 3; ++wz)
                         put_bits(g, sm, x, y, 1, wz, sub_rect_mask(0, 3, 1, 6),
                                  m.tread);
@@ -267,9 +280,9 @@ void sub_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm, int number,
                 }
             }
 
-            if (sub_is_s3_hatch(x, y) &&
-                !sub_is_s3_hatch_open(x, y, number, seed)) {
-                put_bits(g, sm, x, y, 2, 7, kSubAllBits, m.rubber_floor);
+            if (sub_is_s3_hatch(x, y)) {
+                if (!sub_is_s3_hatch_open(x, y, number, seed))
+                    put_bits(g, sm, x, y, 2, 7, kSubAllBits, m.rubber_floor);
                 continue;
             }
 
@@ -508,11 +521,24 @@ void sub_stamp_secret_s2_and_relay_wings(MacroGrid& g, SubField<CellType>& sm,
     for (int y = kSubS1Vault.y0; y <= kSubS1Vault.y1; ++y) {
         for (int x = kSubS1Vault.x0; x <= kSubS1Vault.x1; ++x) {
             const bool wall = sub_in_s1_vault_wall(x, y);
-            for (int z = 3; z <= 8; ++z)
-                put_cell(g, sm, x, y, z, wall ? m.plaster : m.concrete);
-            if (!wall) continue;
-            for (int wz = 0; wz < kSubDim; ++wz)
-                put_bits(g, sm, x, y, 9, wz, kSubAllBits, m.plaster);
+            const bool breach =
+                (y == kSubS1Vault.y0 && (x == kSubS1Vault.x0 + 1 ||
+                                         x == kSubS1Vault.x0 + 2));
+            if (wall) {
+                for (int z = 3; z <= 7; ++z) {
+                    if (breach && (z == 3 || z == 4)) {
+                        for (int wz = 0; wz < kSubDim; ++wz) {
+                            const bool slit = (z == 4 && wz == 6);
+                            put_bits(g, sm, x, y, z, wz,
+                                     sub_rect_mask(0, 7, 0, 1),
+                                     slit ? m.tread : m.plaster);
+                        }
+                    } else {
+                        put_cell(g, sm, x, y, z, m.concrete);
+                    }
+                }
+            }
+            put_cell(g, sm, x, y, 8, m.concrete);
         }
     }
 
@@ -580,8 +606,9 @@ void sub_stamp_stair_towers(MacroGrid& g, SubField<CellType>& sm) {
     for (const SubStairTower& st : kSubStairs) {
         const int x0 = st.x0;
         const int y0 = st.y0;
-        const int maxZ = (y0 >= 70) ? 17 : 29;
-        const int flights = (y0 >= 70) ? 6 : 12;
+        const bool midTower = (y0 == 46);
+        const int maxZ = midTower ? 17 : 29;
+        const int flights = midTower ? 6 : 12;
 
         for (int z = 3; z <= maxZ; ++z) {
             put_cell(g, sm, x0, y0 - 1, z, (z & 3) == 0 ? m.rust : m.concrete);
@@ -626,6 +653,15 @@ void sub_stamp_stair_towers(MacroGrid& g, SubField<CellType>& sm) {
                                  d == 0 ? m.tread : m.dirty_concrete);
                     }
                 }
+            }
+        }
+        const int topSlabZ = 3 + 2 * flights - 1;
+        for (int dy = 0; dy < 4; ++dy) {
+            for (int dx = 0; dx < 2; ++dx) {
+                put_bits(g, sm, x0 + dx, y0 + dy, topSlabZ, 6, kSubAllBits,
+                         m.dirty_concrete);
+                put_bits(g, sm, x0 + dx, y0 + dy, topSlabZ, 7, kSubAllBits,
+                         m.tread);
             }
         }
     }
@@ -719,14 +755,14 @@ void sub_stamp_diagonals_and_detail(MacroGrid& g, SubField<CellType>& sm,
         for (int x = 40; x <= 56; ++x) {
             put_bits(g, sm, x, y, kSubCatwalkZ1 - 1, 6, kSubAllBits,
                      m.concrete);
-            put_bits(g, sm, x, y, kSubCatwalkZ1 - 1, 7, kSubAllBits,
-                     m.rubber_floor);
+            put_bits(g, sm, x, y, kSubCatwalkZ1 - 1, 7, kSubAllBits, m.tread);
             put_bits(g, sm, x, y, kSubCatwalkZ1 + 4, 0, kSubAllBits,
                      m.concrete);
             const bool border = (x == 40 || x == 56 || y == 25 || y == 30);
             if (!border) continue;
             const bool sideDoor = ((x == 40 || x == 56) && (y == 28 || y == 29));
-            const bool viewGlass = (y == 30 && x >= 42 && x <= 54);
+            const bool viewGlass =
+                (y == 30 || y == 25) && x >= 42 && x <= 54;
             for (int z = kSubCatwalkZ1; z <= kSubCatwalkZ1 + 3; ++z) {
                 if (sideDoor && (z == kSubCatwalkZ1 || z == kSubCatwalkZ1 + 1))
                     continue;
@@ -832,13 +868,25 @@ std::uint32_t substation_rooms(int number, std::uint32_t seed, FloorRooms& out,
     vRelay[kVerbDrink] = 12;
     vRelay[kVerbToilet] = 14;
     vRelay[kVerbSleep] = 6;
+    vRelay[kVerbPatrol] = 12;
+    vRelay[kVerbSocial] = 6;
+
+    std::array<std::int16_t, kVerbCount> vWorkshop{};
+    vWorkshop[kVerbWork] = 30;
+    vWorkshop[kVerbStore] = 28;
+    vWorkshop[kVerbDrink] = 12;
+    vWorkshop[kVerbEat] = 8;
+
+    std::array<std::int16_t, kVerbCount> vSan{};
+    vSan[kVerbToilet] = 20;
+    vSan[kVerbDrink] = 14;
+    vSan[kVerbSleep] = 6;
+    vSan[kVerbStore] = 20;
 
     for (const SubHubInfo& h : kSubHubs) {
         decl(h.shelter.x0 + 1, h.shelter.y0 + 1, 3,
              h.shelter.x1 - h.shelter.x0 - 1,
              h.shelter.y1 - h.shelter.y0 - 1, 3, kRoomTagHermetic, vShelter);
-        decl(h.gallery.x0 + 1, h.gallery.y0 + 1, 3, 4, 10, 5, 0u, vGallery);
-        decl(h.gallery.x1 - 4, h.gallery.y0 + 1, 3, 4, 10, 5, 0u, vGallery);
     }
 
     for (int i = 0; i < 4; ++i) {
@@ -849,8 +897,8 @@ std::uint32_t substation_rooms(int number, std::uint32_t seed, FloorRooms& out,
         decl(bx, 46, 27, 24, 6, 6, 0u, vHall);
     }
 
-    decl(97, 9, 3, 20, 12, 5, 0u, vRelay);
-    decl(5, 97, 3, 16, 20, 5, 0u, vRelay);
+    decl(97, 9, 3, 20, 12, 5, 0u, vWorkshop);
+    decl(5, 97, 3, 16, 20, 5, 0u, vSan);
     decl(75, 97, 3, 14, 20, 5, 0u, vRelay);
 
     decl(41, 26, kSubCatwalkZ1, 15, 4, 4, 0u, vRelay);
@@ -861,10 +909,14 @@ std::uint32_t substation_rooms(int number, std::uint32_t seed, FloorRooms& out,
     decl(32, 74, 3, 15, 13, 5, 0u, vRelay);
     decl(50, 74, 3, 15, 13, 5, 0u, vRelay);
 
+    decl(kSubS1Vault.x0 + 1, kSubS1Vault.y0 + 1, 3, 2, 2, 4, 0u, vHall);
+
     const SubRect s2 = sub_pick_s2(number, seed);
     decl(s2.x0 + 1, s2.y0 + 1, 3, s2.x1 - s2.x0 - 1, s2.y1 - s2.y0 - 1, 4, 0u,
          vHall);
 
+    (void)kSubWingPostsDecl;
+    (void)vGallery;
     return count;
 }
 

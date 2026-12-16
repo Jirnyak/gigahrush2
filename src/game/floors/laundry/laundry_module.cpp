@@ -304,9 +304,10 @@ void ld_place_showers(const FloorPlaceCtx& ctx, LdLightBudget& budget,
     const InteractId iBench = interact_row("bench");
 
     for (int wi = 0; wi < 2; ++wi) {
-        const int propY = (wi == 0) ? 10 : 110;
-        const int wallY = (wi == 0) ? 9 : 109;
-        const std::uint8_t backFace = 2u;
+        const int propY = (wi == 0) ? 10 : 117;
+        const int wallY = (wi == 0) ? 9 : 118;
+        const int lightY = (wi == 0) ? 13 : 114;
+        const std::uint8_t backFace = (wi == 0) ? 2u : 3u;
 
         const Entity tp =
             ld_place_stand(ctx, 53, propY, 2, backFace, PropId::ToiletPan);
@@ -333,24 +334,24 @@ void ld_place_showers(const FloorPlaceCtx& ctx, LdLightBudget& budget,
             entt::null)
             ++placed;
 
-        if (ld_place_wall_crate(ctx, 63, wallY, 4, 2u,
+        if (ld_place_wall_crate(ctx, 63, wallY, 4, backFace,
                                 PropId::MedicineCabinet,
                                 container_row("med_cabinet"),
                                 300u + static_cast<std::uint32_t>(wi)) !=
             entt::null)
             ++placed;
-        if (ld_place_wall_prop(ctx, 68, wallY, 4, 2u,
+        if (ld_place_wall_prop(ctx, 68, wallY, 4, backFace,
                                PropId::NoticeBoard) != entt::null)
             ++placed;
-        if (ld_place_wall_prop(ctx, 74, wallY, 4, 2u,
+        if (ld_place_wall_prop(ctx, 74, wallY, 4, backFace,
                                PropId::SignQuarantine) != entt::null)
             ++placed;
 
-        if (ld_place_light(ctx, budget, 55, wallY, 8,
+        if (ld_place_light(ctx, budget, 55, lightY, 8,
                            kLdFaceNegZ, PropId::BareBulb, lUv, 0.3f) !=
             entt::null)
             ++placed;
-        if (ld_place_light(ctx, budget, 70, wallY, 8,
+        if (ld_place_light(ctx, budget, 70, lightY, 8,
                            kLdFaceNegZ, PropId::BareBulb, lUv, 0.3f) !=
             entt::null)
             ++placed;
@@ -364,29 +365,29 @@ void ld_place_service(const FloorPlaceCtx& ctx, LdLightBudget& budget,
     const InteractId iToilet = interact_row("toilet_pan");
     const InteractId iSink = interact_row("sink");
 
-    const Entity tp = ld_place_stand(ctx, 21, 22, 2, 0u, PropId::ToiletPan);
+    const Entity tp = ld_place_stand(ctx, 13, 26, 2, 0u, PropId::ToiletPan);
     if (tp != entt::null) {
         attach_prop_interact(ctx.reg, tp, iToilet);
         ++placed;
     }
-    const Entity sk = ld_place_stand(ctx, 21, 24, 2, 0u, PropId::Sink);
+    const Entity sk = ld_place_stand(ctx, 13, 28, 2, 0u, PropId::Sink);
     if (sk != entt::null) {
         attach_prop_interact(ctx.reg, sk, iSink);
         ++placed;
     }
-    if (ld_place_stand(ctx, 25, 26, 2, 3u, PropId::Radiator) != entt::null)
+    if (ld_place_stand(ctx, 17, 30, 2, 3u, PropId::Radiator) != entt::null)
         ++placed;
-    if (ld_place_wall_crate(ctx, 23, 20, 4, 2u, PropId::MedicineCabinet,
+    if (ld_place_wall_crate(ctx, 15, 24, 4, 2u, PropId::MedicineCabinet,
                             container_row("med_cabinet"), 320u) != entt::null)
         ++placed;
-    if (ld_place_wall_crate(ctx, 25, 20, 4, 2u, PropId::SupplyCrate,
-                            container_row("hydro_sanitary_lock"), 321u) !=
+    if (ld_place_crate(ctx, 17, 25, 2, 2u, PropId::SupplyCrate,
+                       container_row("hydro_sanitary_lock"), 321u) !=
         entt::null)
         ++placed;
-    if (ld_place_wall_prop(ctx, 21, 20, 4, 2u, PropId::SignQuarantine) !=
+    if (ld_place_wall_prop(ctx, 13, 24, 4, 2u, PropId::SignQuarantine) !=
         entt::null)
         ++placed;
-    if (ld_place_light(ctx, budget, 24, 24, 8, kLdFaceNegZ, PropId::BareBulb,
+    if (ld_place_light(ctx, budget, 16, 28, 8, kLdFaceNegZ, PropId::BareBulb,
                        lEmerg, 0.3f) != entt::null)
         ++placed;
 

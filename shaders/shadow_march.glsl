@@ -186,7 +186,7 @@ float giga_shadow(vec3 ro, vec3 rd, float dist) {
             if (t > dist) return 1.0;
             bvec3 hitA = bvec3(bxMin, byMin, !bxMin && !byMin);
             ivec3 maxS = mix(c - (bc << 3), (bc << 3) + 7 - c, posStp);
-            ivec3 advS = clamp(ivec3(floor((vec3(t) - tMax) / tDelta)) + 1, ivec3(0), maxS);
+            ivec3 advS = clamp(ivec3(floor((vec3(t) - tMax) * (abs(rd) * kSmInvCell))) + 1, ivec3(0), maxS);
             ivec3 nonAxisS = mix(ivec3(0), advS, greaterThanEqual(vec3(t), tMax));
             c += stp * mix(nonAxisS, rem, hitA);
             tMax = mix(tMax + vec3(nonAxisS) * tDelta, bMax + tDelta, hitA);
@@ -250,7 +250,7 @@ EyeMedium eye_medium_march(vec3 ro, vec3 p) {
             if (t > dist) return m;
             bvec3 hitA = bvec3(bxMin, byMin, !bxMin && !byMin);
             ivec3 maxS = mix(c - (bc << 3), (bc << 3) + 7 - c, posStp);
-            ivec3 advS = clamp(ivec3(floor((vec3(t) - tMax) / tDelta)) + 1, ivec3(0), maxS);
+            ivec3 advS = clamp(ivec3(floor((vec3(t) - tMax) * (abs(rd) * kSmInvCell))) + 1, ivec3(0), maxS);
             ivec3 nonAxisS = mix(ivec3(0), advS, greaterThanEqual(vec3(t), tMax));
             c += stp * mix(nonAxisS, rem, hitA);
             tMax = mix(tMax + vec3(nonAxisS) * tDelta, bMax + tDelta, hitA);

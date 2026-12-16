@@ -104,6 +104,35 @@ bool can_hand_over(const DesireCtx& c, const Desire& d, NpcHandle me) {
                                                      item)) >= d.amount;
 }
 
+struct StockAsk {
+    QuestId quest = kNoQuest;
+    ItemId target = kInvalidItem;
+    std::uint16_t amount = 0;
+};
+
+StockAsk desire_stock(const NpcPool& pool, NpcId id, std::uint32_t seed) {
+    if (!pool.valid(id) || !pool.alive(id)) return {};
+    const Inventory& inv = pool.inventory(id);
+    std::size_t eligible = 0;
+    for (std::size_t i = 0; i < kQuestCount; ++i) {
+        const QuestDef& q = kQuestTable[i];
+        if (q.source != QuestSource::Stock || q.stockAmount == 0) continue;
+        const ItemId item = item_of_row(q.stockItemRow);
+        if (!item_valid(item) || inventory_count(inv, item) >= q.stockAmount) continue;
+        ++eligible;
+    }
+    if (eligible == 0) return {};
+    std::size_t pick = static_cast<std::size_t>(seed) % eligible;
+    for (std::size_t i = 0; i < kQuestCount; ++i) {
+        const QuestDef& q = kQuestTable[i];
+        if (q.source != QuestSource::Stock || q.stockAmount == 0) continue;
+        const ItemId item = item_of_row(q.stockItemRow);
+        if (!item_valid(item) || inventory_count(inv, item) >= q.stockAmount) continue;
+        if (pick-- == 0) return StockAsk{static_cast<QuestId>(i), item, q.stockAmount};
+    }
+    return {};
+}
+
 }
 
 NeedAsk desire_need(const NpcPool& pool, NpcId id, std::uint32_t seed) {
@@ -198,10 +227,25 @@ DesireTalk desire_talk(const DesireCtx& c) {
 
     Desire* d = desire_row(*c.desires, customer);
     if (d == nullptr) {
-        const NeedAsk ask =
-            desire_need(pool, c.customer, hash2(customer, static_cast<std::uint32_t>(c.tick)));
+        const std::uint32_t seed = hash2(customer, static_cast<std::uint32_t>(c.tick));
+        const NeedAsk ask = desire_need(pool, c.customer, seed);
+        QuestId qid = kNoQuest;
+        ItemId target = kInvalidItem;
+        std::uint16_t amount = 0;
+        Urgent urgent = Urgent::None;
+        if (ask.need != Urgent::None) {
+            qid = kQuestFromNeed;
+            target = ask.target;
+            amount = ask.amount;
+            urgent = ask.need;
+        } else {
+            const StockAsk st = desire_stock(pool, c.customer, seed);
+            qid = st.quest;
+            target = st.target;
+            amount = st.amount;
+        }
         out.outcome = DesireOutcome::NoNeed;
-        if (ask.need == Urgent::None) return out;
+        if (qid == kNoQuest || !item_valid(target) || amount == 0) return out;
         if (c.desires->rows.size() >= kDesireCap) {
             std::fprintf(stderr, "[желание] ОТКАЗ: таблица полна (%zu)\n",
                          c.desires->rows.size());
@@ -211,14 +255,14 @@ DesireTalk desire_talk(const DesireCtx& c) {
         row.since = c.tick;
         row.customer = customer;
         row.executor = me;
-        row.target = ObjectRef{ObjectKind::Item, 0, 0, item_row(ask.target)};
-        row.amount = ask.amount;
-        row.quest = kQuestFromNeed;
+        row.target = ObjectRef{ObjectKind::Item, 0, 0, item_row(target)};
+        row.amount = amount;
+        row.quest = qid;
         c.desires->rows.push_back(row);
         out.outcome = DesireOutcome::Asked;
-        out.need = ask.need;
-        out.target = ask.target;
-        out.amount = ask.amount;
+        out.need = urgent;
+        out.target = target;
+        out.amount = amount;
         out.xp = kQuestTable[row.quest].fulfilXp;
         return out;
     }
@@ -271,16 +315,20 @@ bool desire_marked(const DesireCtx& c) {
     const NpcHandle me = body_handle(c);
     const NpcHandle customer = c.pool->handle(c.customer);
     if (me == kInvalidHandle || me == customer) return false;
+    const auto has_offer = [&]() {
+        return desire_need(*c.pool, c.customer, 0).need != Urgent::None ||
+               desire_stock(*c.pool, c.customer, 0).quest != kNoQuest;
+    };
     for (const Desire& d : c.desires->rows) {
         if (d.customer != customer) continue;
         if (d.quest >= kQuestCount || d.target.kind != ObjectKind::Item) continue;
         if (d.amount == 0)
             return (d.executor == me && d.debt > 0) ||
                    (d.debt == 0 && c.tick >= d.since && (c.tick - d.since) >= kDesireRestTicks &&
-                    desire_need(*c.pool, c.customer, 0).need != Urgent::None);
+                    has_offer());
         return can_hand_over(c, d, me);
     }
-    return desire_need(*c.pool, c.customer, 0).need != Urgent::None;
+    return has_offer();
 }
 
 }

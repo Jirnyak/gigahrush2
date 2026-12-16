@@ -59,13 +59,12 @@ struct MobDef {
     std::uint8_t kind;             // 24  MobKind; must equal the row index
     std::uint8_t tier;             // 25  MobTier, derived
     std::uint8_t projType;         // 26  ProjType
-    std::uint8_t minSamosbor;      // 27  ecology.minSamosborCount; 99 = never
-    std::uint8_t floorMask;        // 28  FloorBit bitmask
-    std::uint8_t packMode;         // 29  MobPackMode
-    std::uint8_t packMin;          // 30  1..8
-    std::uint8_t packMax;          // 31  1..16
-    std::uint8_t packSpread;       // 32  клетки сетки (2 м), 0..10
-    std::uint16_t killXp;          // 34
+    std::uint8_t floorMask;        // 27  FloorBit bitmask
+    std::uint8_t packMode;         // 28  MobPackMode
+    std::uint8_t packMin;          // 29  1..8
+    std::uint8_t packMax;          // 30  1..16
+    std::uint8_t packSpread;       // 31  клетки сетки (2 м), 0..10
+    std::uint16_t killXp;          // 32
     // Граммы, как у пропов и предметов: u32 вмещает от патрона до кабины лифта
     std::uint32_t massG;           // 36
     std::uint8_t lootProfile;      // 40
