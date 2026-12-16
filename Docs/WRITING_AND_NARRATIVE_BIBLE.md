@@ -1215,3 +1215,84 @@
   - `scientists`: `Никаких дел для вас нет, все пробирки я сам унёс. Можете разве что хлам свой показать, если есть.`
   - `cultists`: `Ничего не нужно мне сейчас. Дверь сама знает, кого позвать. Проходи тихо.`
   - `wild`: `Работу тебе дать? У нас тут лишних ртов и так навалом. Товар есть — показывай, нету — проваливай.`
+
+---
+
+## ЧАСТЬ XIX. АНГЛИЙСКАЯ ВЕРСИЯ (TRANSCREATION), CANON S27.4 И ТЕКСТ ПОД RU/EN ОЗВУЧКУ
+
+По [`CANON.md`](../CANON.md) **S27.4**, в ГигаХруще изначально закладываются две равноправные основные локализации — **русская (`ru`) и английская (`en`)**, с единой дверью переключения языка в таблицах `data/*.csv` (столбцы `text_ru`, `text_en`, `name_ru`, `name_en`, `desc_ru`, `desc_en` — ноль литералов в C++). Подробная инженерная архитектура дубляжа (офлайн TTS, Opus, вес пакетов, DSP) вынесена в [`Docs/VOICEOVER_AND_LOCALIZATION_PIPELINE.md`](VOICEOVER_AND_LOCALIZATION_PIPELINE.md). Ниже — жёсткий писательский закон для английского текста и для любых реплик, которые пойдут в озвучку.
+
+### 19.1. Главный закон английской версии: Transcreation, а не буквальный перевод и не клюква
+
+Английский ГигаХруща должен звучать так, как звучат **Pathologic 2**, **Disco Elysium**, **Papers, Please**, **Darkwood**, **Half-Life 2** и переводы Стругацких на хороший сухой английский: мрачный, предметный, усталый, телесный, с живым ритмом устной речи.
+
+**Три абсолютных запрета для английского текста (`en`):**
+1. **Бан на клюкву «Comrade Boris»:** никаких *«Ah, comrade, vodka and motherland!»*, ломаного английского с пропущенными артиклями (*«You go to boiler room, yes?»*), *«babushka»*, *«blyat»* в каждой строчке. Персонажи говорят на своём родном языке — для англоязычного игрока этот родной язык передаётся живым, жёстким, приземлённым английским, а не карикатурой с русским акцентом.
+2. **Бан на голливудский MCU / Marvel / Netflix-трёп:** никаких *«Well, THAT just happened»*, *«You've got to be kidding me»*, *«Let's do this!»*, *«Are you okay? — Never better»*, *«Listen to me, we're gonna get through this»*, *«Copy that, moving to intercept!»*. В ГигаХруще нет американских копов и супергероев.
+3. **Бан на английский ИИ-слоп (ChatGPT/Claude-лексику):**
+   - Мёртвые глаголы и существительные: `delve`, `tapestry`, `testament`, `underscore`, `beacon`, `unleash`, `realm`, `crucible`, `labyrinthine`, `symphony`, `foster`, `leverage`, `facilitate`, `utilize`, `ensure`, `seamless`, `nuanced`, `intricate`, `enigmatic`, `unyielding`, `relentless`.
+   - Дешёвый нейро-пафос: `whispers of...`, `echoes of...`, `in the shadows of...`, `a stark reminder of...`, `more than just X — it's Y`, `not just X, it's Y`, `it isn't X; it's Y`, `at its core`, `a grim tapestry of survival`.
+   - Английский тире-метроном: длинное тире `—` не более `10–12%` строк; запрещено строить каждый абзац вики/описания по схеме `Claim — dramatic twist`.
+
+### 19.2. Канонический глоссарий мира (EN) — единые имена для всех CSV и дубляжа
+
+Чтобы 10 агентов и переводчиков не наплодили пять разных названий одного термина, в английской версии фиксируется **единый глоссарий**:
+
+| Русский термин | Канон EN (UI / субтитры / речь) | Что ЗАПРЕЩЕНО писать в EN |
+|---|---|---|
+| ГигаХрущ | **GigaHrush** (в устной речи жителей чаще **The Block** / **The Megastructure**) | *Giga-Khrushchevka*, *Soviet Tower* |
+| Самосбор | **Samosbor** (имя собственное, не переводится! В народе: *the Surge*, *the Fog*, *it's rolling in*) | *Self-Assembly*, *Auto-Gathering*, *The Event* |
+| Блокнет / Хрущнет | **Bloknet** (внутриигровой терминал: **House Net** / **Block Board**) | *Internet*, *Forum*, *Chat App* |
+| Гермодверь / герма | **Blast Door** / **Hermetic Door** (в устной речи коротко: **the seal**, **the bulkhead**) | *Safety Door*, *Metal Gate* |
+| Ликвидаторы | **Liquidators** (в устной речи: *the suits*, *cleaners*, *hazmat*) | *Soldiers*, *Marines*, *SWAT* |
+| Жильцы | **Residents** / **Tenants** (в устной речи: *locals*, *neighbors*, *folks*) | *Civilians*, *NPCs*, *Townsfolk* |
+| Учёные / НИИ | **Lab Techs** / **Researchers** / **Institute** (в устной речи: *eggheads*, *whitecoats*, *the lab*) | *Wizards*, *Professors* |
+| Культисты | **The Wall-Touched** / **Cultists** (в устной речи: *the whisperers*, *concrete-heads*) | *Satanists*, *Dark Brotherhood* |
+| Дикие / Мародёры | **Ferals** / **Scavs** / **Strays** | *Bandits*, *Raiders* (из Fallout) |
+| Хрущи (`#6`) | **The Flats** / **Sixth Residential** | *Floor #6*, *Zone 6* |
+| Падик (`#4`) | **The Stairwell** / **Old Dorms** | *Floor #4*, *Lobby* |
+| Котельная (`#7`) | **The Boiler Room** / **Heat Plant** | *Floor #7*, *Furnace Level* |
+| Криосвод (`#20`) | **The Cold Vault** / **Cryo Block** | *Floor #20*, *Ice Dungeon* |
+| Столовая (`#19`) | **The Canteen** / **Mess Hall** | *Floor #19*, *Restaurant* |
+| Прачечная (`#18`) | **The Washhouse** / **Decon Laundry** | *Floor #18*, *Dry Cleaners* |
+| Виварий (`#16`) | **The Vivarium** / **Closed Lab** | *Floor #16*, *Clinic Boss Room* |
+| Вентбашня (`#17`) | **The Air Shaft** / **Vent Tower** | *Floor #17*, *Wind Level* |
+| Базар (`#14`) | **The Market** / **Barter Floor** | *Floor #14*, *Shop Hub* |
+| Подстанция (`#13`) | **The Substation** / **Transformer Hall** | *Floor #13*, *Power Plant* |
+| Скотобойня (`#15`) | **The Abattoir** / **Hook Floor** | *Floor #15*, *Meat Room* |
+| Реактор (`#-2`) | **The Deep Turbines** / **Reactor Sump** | *Floor #-2*, *Basement 2* |
+
+### 19.3. Разница 5 фракций в английской речи (живые эталоны RU ⇄ EN)
+
+Английский перевод делается **по смыслу, ритму и характеру**, а не калькой слов:
+
+| Ситуация / Фракция | Русский оригинал | Уёбищная калька (БАН) | Живой английский (КАНОН EN) |
+|---|---|---|---|
+| `COMBAT` / `Liquidators` | *Слева заходит, прикрой проём!* | *He enters from left, cover opening!* | *Left flank! Hold the doorway!* |
+| `FOG` / `Citizens` | *Туман пошёл! Бегом к герме, пока не закрыли!* | *Fog went! Run to hermetic door until closed!* | *Samosbor! Move—get to the seal before it locks!* |
+| `HUNGER` / `Citizens` | *Брюхо так скрутило, хоть гвозди жуй...* | *Belly twisted so much, even chew nails...* | *Stomach's eating itself. I'd chew drywall at this point.* |
+| `WOUNDED` / `Wild` | *Сука, цепануло... прижми кто-нибудь тряпкой!* | *Bitch, it hooked me... press somebody with rag!* | *Dammit, clipped me—get a rag on it, now!* |
+| `HIDE` / `ANY` | *Тс-с... не шевелись, пусть мимо пройдёт.* | *Shh... do not move, let it walk past.* | *Shh. Don't breathe. Let it pass.* |
+| `AMBIENT` / `Scientists` | *Опять датчик врёт, калибровать нечем.* | *Again sensor lies, nothing to calibrate with.* | *Gauge is drifting again, and half the kit's rusted shut.* |
+| `AMBIENT` / `Cultists` | *Слышишь, как плита греется? Она нас помнит.* | *Do you hear how slab warms? She remembers us.* | *Put your palm on the concrete. It's warm. It knows you're here.* |
+| `TRADE` / `Citizens` | *Лишней работы нет — иди в торг.* | *No extra work — go to trade.* | *Got nothing for you. Try the barter stalls if you've got scrap.* |
+
+### 19.4. Закон письма «под ухо и под TTS-дубляж» (обязателен для RU и EN!)
+
+Каждая реплика в `data/speech_lines.csv`, `data/dialogue_nodes.csv` и громкоговорителях Самосбора обязана чисто читаться **вслух** — и живым актёром, и локальной нейросетью (Qwen3-TTS / ElevenLabs):
+
+1. **Буква `ё` в русском ОБЯЗАТЕЛЬНА всегда:** `ещё`, `всё`, `идёт`, `жжёт`, `замёрз`, `перекрёсток`, `приём`, `чёрный`. Для TTS разница между `все` и `всё`, `передохнем` и `передохнём` ломает ударение и смысл фразы намертво.
+2. **Ноль непроизносимых сокращений и цифр в устной речи:**
+   - В `speech_lines.csv` цифр уже нет по контракту генератора; в `dialogue_nodes.csv` и монологах громкоговорителя пиши словами всё, что должно звучать (`три этажа`, `полчаса`, `две банки`, `восьмой блок`), а не `3 эт.`, `30 мин.`, `т.д.`, `шт.`, `№6`, `15м`.
+3. **Пунктуация как партитура дыхания (для актёра и TTS):**
+   - Короткая пауза/запинка в стрессе: `...` (*«Тс-с... не шевелись.»* / *«Wait... did you hear that?»*).
+   - Резкий обрыв или выкрик в бою: `!` и короткие клаузы по 1–4 слова (*«Сюда! Дверь держи!»* / *«Hold the seal! Now!»*).
+   - Вопрос с живым подъёмом интонации: `?` (а не точка в конце вопросительной реплики).
+   - Не пиши КАПСОМ целые предложения в озвучиваемых репликах (нейро-TTS часто читает `СТОЙ ТАМ` по буквам как аббревиатуру `С-Т-О-Й`!). Выделяй крик тегом ситуации (`COMBAT`/`FOG`/`WOUNDED`) и восклицательным знаком, а не капсом.
+4. **Длина под темп живой сцены:**
+   - **Боевые / тревожные выкрики (`COMBAT`, `WOUNDED`, `FEAR`, `FOG`, `HIDE`):** `1–7` слов (`0.8–2.5` сек вслух) — реплика должна успеть отзвучать ДО того, как NPC умрёт или забежит за угол.
+   - **Бытовые реплики (`AMBIENT`, `HUNGER`, `THIRST`, `SLEEP`, `WORK`, `SOCIAL`):** `5–14` слов (`2.0–4.5` сек вслух) — достаточно на короткую бытовую деталь, но без нудных лекций.
+   - **Диалоги (`dialogue_nodes.csv`):** `1–2` живые фразы на экран (`3–7` сек вслух); игрок не будет слушать 30-секундную стену текста, пока сзади идёт самосбор.
+5. **Единые ID строк для привязки аудио (S27.4):**
+   - Аудиоклип привязывается строго к стабильному ключу строки (`speech_id` / `node_id` + код языка `ru`/`en`), а **НЕ** к тексту фразы и не к номеру строки в CSV — чтобы правка запятой в субтитрах не ломала биндинг аудиофайлов, а дифф-сборка перегенерировала только изменившиеся реплики по SHA256 текста.
+
