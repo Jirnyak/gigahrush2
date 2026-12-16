@@ -18,6 +18,18 @@ static_assert(kActorContract == static_cast<std::uint32_t>(game::kMobBudgetCap),
 
 namespace {
 
+bool vec3_finite(const vec3& v) {
+    return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+}
+
+bool quat_valid(const quat& q) {
+    if (!std::isfinite(q.x) || !std::isfinite(q.y) ||
+        !std::isfinite(q.z) || !std::isfinite(q.w))
+        return false;
+    const float n2 = q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w;
+    return std::isfinite(n2) && n2 > 1e-8f;
+}
+
 void stamp_look(PropInstance& inst, const Appearance* ap, std::uint16_t layer) {
     inst.seed = ap != nullptr ? ap->seed : 0u;
     if (layer == 0) {
@@ -94,11 +106,12 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
             for (std::uint8_t i = 0; i < partCount; ++i) {
                 const BodyPart& p = bp->part[i];
                 if (e == seatOf && seatNode == i) continue;
-                stamp_look(inst, ap, p.layer);
+                if (!vec3_finite(p.pos) || !vec3_finite(p.half) || !quat_valid(p.q)) continue;
+                stamp_look(inst, p.matId != 0 ? nullptr : ap, p.layer);
                 inst.matId = p.matId;
                 inst.color = p.matId != 0 ? game::prop_material_color(p.matId) : rr.color;
                 inst.origin = p.pos + shift;
-                inst.rot = p.q;
+                inst.rot = quat_normalize(p.q);
                 inst.scale = p.half * 2.0f;
                 if (!out.add_dynamic(p.mesh, inst)) {
                     const std::uint32_t rem =
