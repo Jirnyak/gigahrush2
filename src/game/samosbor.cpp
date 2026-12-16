@@ -325,7 +325,7 @@ SamosborTransition samosbor_step_floor(SamosborState& st, std::uint32_t floorSee
     }
 
     const std::uint64_t s0 = prevTick >> kSamosborSlotShift;
-    const std::uint64_t s1 = std::min<std::uint64_t>(cur.slot, s0 + 4ull);
+    const std::uint64_t s1 = std::min(cur.slot, s0 + std::uint64_t{4});
     for (std::uint64_t s = s0; s <= s1; ++s) {
         const SlotWave w = slot_wave(floorSeed, floorZ, s);
         if (!w.hasWave) continue;
