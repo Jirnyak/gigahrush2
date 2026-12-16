@@ -50,10 +50,12 @@ struct MacroStats;
 struct NeedsTick;
 struct NoiseField;
 struct PlaceTick;
+struct ProgramWorldState;
 class RebakeScheduler;
 struct RelationTick;
 struct RunLedger;
 struct SamosborState;
+class TriggerSystem;
 }
 namespace gpu {
 class GpuCullPass;
@@ -109,8 +111,8 @@ struct GameUiDispatchCtx {
 
     const game::FloorStreamer& streamer;
     const game::FloorRegistry& registry;
-    const game::RebakeScheduler& nav;
-    const game::Doors& doors;
+    game::RebakeScheduler& nav;
+    game::Doors& doors;
     const game::FloorRooms& floorRooms;
     const game::Focus& focus;
     const game::SamosborState& samosbor;
@@ -131,10 +133,13 @@ struct GameUiDispatchCtx {
     const game::MacroSim& macroSim;
     const game::MacroStats& macroStats;
     const game::RelationTick& relTick;
-    const game::Chronicle& chron;
+    game::Chronicle& chron;
     const game::AiTick& aiTick;
     const game::PlaceTick& placeTick;
     game::NoiseField& noiseField;
+    game::TriggerSystem& triggers;
+    game::ProgramWorldState& programWorld;
+    std::vector<std::uint32_t>& doorDirty;
     const game::KeybindTable& binds;
     int& rebindCapture;
     const game::CondView& condView;

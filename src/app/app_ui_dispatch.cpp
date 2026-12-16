@@ -63,6 +63,7 @@
 #include "game/rpg.h"
 #include "game/samosbor.h"
 #include "game/session.h"
+#include "game/trigger.h"
 #include "input/input.h"
 #include "render/crt_style.h"
 #include "render/gpu_timer.h"
@@ -349,6 +350,14 @@ BloknetLiveSnap make_bloknet_snap(const GameUiDispatchCtx& ctx) {
     sn.samosborCount = ctx.samosbor.count;
     const game::SamosborAlarm al = game::samosbor_alarm(ctx.samosbor);
     if (al.on && al.text[0] != '\0') sn.samosborAlarmText = al.text;
+    char forecastLine[192] = {};
+    if (ctx.programWorld.forecast.valid &&
+        game::program_format_forecast_ru(ctx.programWorld.forecast, ctx.simTick,
+                                         forecastLine, sizeof forecastLine) > 0u) {
+        if (sn.samosborAlarmText.empty()) sn.samosborAlarmText = forecastLine;
+        if (sn.chronicleCount < BloknetLiveSnap::kMaxChronicleLines)
+            sn.chronicleLines[sn.chronicleCount++] = forecastLine;
+    }
     if (const game::NetworkField* nf = ctx.nav.network();
         nf != nullptr && nf->built()) {
         for (std::uint16_t i = 0; i < nf->outageCount; ++i) {
@@ -363,10 +372,10 @@ BloknetLiveSnap make_bloknet_snap(const GameUiDispatchCtx& ctx) {
         }
     }
     const std::uint32_t live = ctx.chron.live();
+    const std::size_t remSlots =
+        BloknetLiveSnap::kMaxChronicleLines - sn.chronicleCount;
     const std::uint32_t take =
-        live < BloknetLiveSnap::kMaxChronicleLines
-            ? live
-            : static_cast<std::uint32_t>(BloknetLiveSnap::kMaxChronicleLines);
+        live < remSlots ? live : static_cast<std::uint32_t>(remSlots);
     for (std::uint32_t i = 0; i < take; ++i) {
         if (const game::Fact* f = ctx.chron.nth(live - 1u - i)) {
             char line[192] = {};
@@ -1317,9 +1326,17 @@ void draw_journal_modal(GameUiDispatchCtx& ctx) {
     char chronBufs[kMaxChron][192] = {};
     const char* chronPtrs[kMaxChron] = {};
     std::size_t chronN = 0;
+    if (ctx.programWorld.forecast.valid &&
+        game::program_format_forecast_ru(ctx.programWorld.forecast, ctx.simTick,
+                                         chronBufs[chronN],
+                                         sizeof chronBufs[chronN]) > 0u) {
+        chronPtrs[chronN] = chronBufs[chronN];
+        ++chronN;
+    }
     const std::uint32_t liveChron = ctx.chron.live();
+    const std::size_t remChron = kMaxChron - chronN;
     const std::uint32_t takeChron =
-        liveChron < kMaxChron ? liveChron : static_cast<std::uint32_t>(kMaxChron);
+        liveChron < remChron ? liveChron : static_cast<std::uint32_t>(remChron);
     for (std::uint32_t i = 0; i < takeChron; ++i) {
         if (const game::Fact* f = ctx.chron.nth(liveChron - 1u - i)) {
             if (game::fact_line(*f, ctx.pool, ctx.simTick, chronBufs[chronN],
@@ -1759,9 +1776,55 @@ void draw_tape_bits(const char* label, std::int32_t mask, std::int32_t ref,
     ImGui::PopID();
 }
 
-void draw_program_verdict(const GameUiDispatchCtx& ctx, Entity session,
+Entity g_lastProgramConsequenceSession = entt::null;
+char g_lastProgramConsequenceLine[192] = {};
+
+void settle_program_board_consequence(GameUiDispatchCtx& ctx, Entity session,
+                                      std::uint8_t seat) {
+    if (!ctx.reg.valid(session) || game::session_live(ctx.reg, session)) return;
+    vec3 origin{0.0f, 0.0f, 0.0f};
+    if (ctx.reg.valid(ctx.convEntity)) {
+        if (const auto* t = ctx.reg.try_get<const Transform>(ctx.convEntity))
+            origin = t->pos;
+    } else if (ctx.reg.valid(ctx.player)) {
+        if (const auto* t = ctx.reg.try_get<const Transform>(ctx.player))
+            origin = t->pos;
+    }
+    game::ProgramWorldCtx pctx;
+    pctx.reg = &ctx.reg;
+    pctx.pool = &ctx.pool;
+    pctx.world = ctx.activeLayer != kInvalidLayer
+                     ? &ctx.stack.layer(ctx.activeLayer)
+                     : nullptr;
+    pctx.network = ctx.nav.network_mut();
+    pctx.doors = &ctx.doors;
+    pctx.rooms = &ctx.floorRooms;
+    pctx.bus = &ctx.bus;
+    pctx.chron = &ctx.chron;
+    pctx.noise = &ctx.noiseField;
+    pctx.triggers = &ctx.triggers;
+    pctx.state = &ctx.programWorld;
+    pctx.dirtyCells = &ctx.doorDirty;
+    pctx.actor = ctx.player;
+    pctx.carrier = ctx.convEntity;
+    pctx.pos = origin;
+    pctx.layer = ctx.activeLayer;
+    pctx.floor = static_cast<std::int16_t>(ctx.currentFloor);
+    pctx.floorSeed = ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor);
+    pctx.simTick = ctx.simTick;
+    const game::ProgramConsequenceReport rep =
+        game::program_apply_session_consequence(pctx, session, seat);
+    if (rep.applied || rep.alreadySolved) {
+        g_lastProgramConsequenceSession = session;
+        (void)game::program_format_report_ru(rep, g_lastProgramConsequenceLine,
+                                             sizeof g_lastProgramConsequenceLine);
+    }
+}
+
+void draw_program_verdict(GameUiDispatchCtx& ctx, Entity session,
                           std::uint8_t seat, std::int32_t paid) {
     if (game::session_live(ctx.reg, session)) return;
+    settle_program_board_consequence(ctx, session, seat);
     const std::uint8_t winner = game::session_winner(ctx.reg, session);
     if (winner == seat) {
         ImGui::TextColored(crt::kPhosphor, "ЗАЧТЕНО. ВЫПЛАТА: %d", paid);
@@ -1769,6 +1832,11 @@ void draw_program_verdict(const GameUiDispatchCtx& ctx, Entity session,
         ImGui::TextColored(crt::kDanger, "ПРОВАЛ. ВЫПЛАТА: %d", paid);
     } else {
         ImGui::TextDisabled("СЕАНС ПРЕРВАН");
+    }
+    if (g_lastProgramConsequenceSession == session &&
+        g_lastProgramConsequenceLine[0] != '\0') {
+        ImGui::TextColored(winner == seat ? crt::kAmber : crt::kDanger, "%s",
+                           g_lastProgramConsequenceLine);
     }
 }
 
@@ -2111,6 +2179,12 @@ void draw_program_boards(GameUiDispatchCtx& ctx) {
     draw_relay_board(ctx);
     draw_tuner_board(ctx);
     draw_valve_board(ctx);
+    if (ctx.reg.valid(ctx.convState.session) &&
+        !game::session_live(ctx.reg, ctx.convState.session)) {
+        const std::uint8_t seat = program_board_seat(ctx, ctx.convState.session);
+        if (seat < game::kProgramSeats)
+            settle_program_board_consequence(ctx, ctx.convState.session, seat);
+    }
 }
 
 void draw_conversation_modal(GameUiDispatchCtx& ctx) {

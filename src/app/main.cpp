@@ -558,6 +558,7 @@ int main(int argc, char** argv) {
     chron.init();
     game::TriggerSystem triggers;
     triggers.init();
+    game::ProgramWorldState programWorld{};
     game::NoiseField noiseField;
     game::FloorRegistry registry;
 
@@ -1836,7 +1837,6 @@ int main(int argc, char** argv) {
                         samosborDamage = static_cast<std::int16_t>(
                             samosborDamage + sctx.observedDmg);
                     }
-                }
                 if (reg.valid(player)) {
                     if (auto* ctl_ = reg.try_get<Controller>(player)) {
                         const float sm =
@@ -2560,6 +2560,9 @@ int main(int argc, char** argv) {
                 .aiTick = aiTick,
                 .placeTick = placeTick,
                 .noiseField = noiseField,
+                .triggers = triggers,
+                .programWorld = programWorld,
+                .doorDirty = doorDirty,
                 .binds = binds,
                 .rebindCapture = rebindCapture,
                 .condView = condView,

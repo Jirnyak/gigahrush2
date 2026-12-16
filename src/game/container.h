@@ -27,6 +27,10 @@ struct SupplyCell {
 
 CondId container_lock(const Registry& reg, Entity e);
 
+Entity container_unlock_near(Registry& reg, LayerId layer, const vec3& pos,
+                             Entity preferred = entt::null,
+                             EventBus* bus = nullptr);
+
 void publish_item_supply(Registry& reg, Entity holder, ItemId item,
                          std::int32_t delta, EventBus* bus = nullptr);
 

@@ -40,7 +40,7 @@ std::uint8_t draw_u8(Session& s, std::uint32_t bound) {
 }
 
 void settle_tuner(Session& s, SessionBoard& b, SignalTunerState& d, NpcPool& pool,
-                  std::uint8_t winner) {
+                  std::uint8_t winner, bool solved) {
     if (d.settled != 0) {
         s.phase = SessionPhase::Over;
         b.activeSeat = kNoSeat;
@@ -48,6 +48,11 @@ void settle_tuner(Session& s, SessionBoard& b, SignalTunerState& d, NpcPool& poo
     }
     d.settled = 1;
     d.winner = winner;
+    const std::uint8_t quality =
+        solved ? static_cast<std::uint8_t>(clamp_i32(d.snr, 0, 100)) : 0u;
+    const std::uint8_t severity =
+        solved ? 0u : static_cast<std::uint8_t>(clamp_i32(100 - d.snr, 35, 100));
+    session_record_outcome(b, ProgramEffectKind::SignalIntel, quality, severity);
     d.paid = session_settle(s, b, pool, d.stake, winner);
 }
 
@@ -199,16 +204,16 @@ std::uint8_t signal_tuner_move(Registry& reg, NpcPool& pool, Entity session, Ses
     const Turn kind = turn_kind(move);
     if (kind == Turn::None) return kProgramNoSaid;
     if (kind == Turn::Leave) {
-        settle_tuner(s, b, d, pool, other_seat(seat));
+        settle_tuner(s, b, d, pool, other_seat(seat), false);
         return static_cast<std::uint8_t>(SignalTunerLeaveSaid::Lost);
     }
     if (seat != b.activeSeat) return kProgramNoSaid;
     if (kind == Turn::Commit) {
         if (d.snr >= r.lock_pct) {
-            settle_tuner(s, b, d, pool, seat);
+            settle_tuner(s, b, d, pool, seat, true);
             return static_cast<std::uint8_t>(SignalTunerCommitSaid::Win);
         }
-        settle_tuner(s, b, d, pool, other_seat(seat));
+        settle_tuner(s, b, d, pool, other_seat(seat), false);
         return static_cast<std::uint8_t>(SignalTunerCommitSaid::Lose);
     }
     if (d.moves_left <= 0) return kProgramNoSaid;
@@ -218,10 +223,10 @@ std::uint8_t signal_tuner_move(Registry& reg, NpcPool& pool, Entity session, Ses
     const bool locked = d.snr >= r.lock_pct;
     const bool lastMove = d.moves_left <= 0;
     if (locked) {
-        if (lastMove) settle_tuner(s, b, d, pool, seat);
+        if (lastMove) settle_tuner(s, b, d, pool, seat, true);
         return static_cast<std::uint8_t>(SignalTunerUp0Said::Tuned);
     }
-    if (lastMove) settle_tuner(s, b, d, pool, other_seat(seat));
+    if (lastMove) settle_tuner(s, b, d, pool, other_seat(seat), false);
     else b.activeSeat = other_seat(seat);
     return static_cast<std::uint8_t>(lastMove ? SignalTunerUp0Said::Over
                                               : SignalTunerUp0Said::Tuned);

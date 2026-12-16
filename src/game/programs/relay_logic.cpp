@@ -102,6 +102,13 @@ void settle_relay(Session& s, SessionBoard& b, RelayLogicState& d, NpcPool& pool
     }
     d.settled = 1;
     d.winner = winner;
+    const bool solved = (d.grid == d.goal);
+    const std::int32_t diff = std::popcount(static_cast<std::uint16_t>(d.grid ^ d.goal));
+    const std::uint8_t quality =
+        solved ? static_cast<std::uint8_t>(clamp_i32(50 + d.moves_left * 10, 50, 100)) : 0u;
+    const std::uint8_t severity =
+        solved ? 0u : static_cast<std::uint8_t>(clamp_i32(45 + diff * 4, 45, 100));
+    session_record_outcome(b, ProgramEffectKind::PowerGrid, quality, severity);
     d.paid = session_settle(s, b, pool, d.stake, winner);
 }
 

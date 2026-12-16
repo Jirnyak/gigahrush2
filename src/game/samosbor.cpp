@@ -44,8 +44,8 @@ std::uint32_t lerp_ms(std::uint32_t a, std::uint32_t b, float t) {
 
 // Расписание самосбора: волна одного слота; хеш-цепочка base→gate→rng
 // не менялась ни битом — детерминизм этажей сохранён.
-void samosbor_wave(std::uint32_t floorSeed, int floorZ,
-                   std::uint64_t slot, SamosborWave& out) {
+void samosbor_wave_impl(std::uint32_t floorSeed, int floorZ,
+                        std::uint64_t slot, SamosborWave& out) {
     out = SamosborWave{};
     const std::uint64_t kMaxSlot = (~std::uint64_t{0}) >> kSamosborSlotShift;
     if (slot >= kMaxSlot) return;
@@ -121,7 +121,7 @@ std::uint64_t find_prev_cycle_end(std::uint32_t floorSeed, int floorZ,
         startSlot > kIdleLookbackSlots ? startSlot - kIdleLookbackSlots : 0ull;
     for (std::uint64_t s = startSlot;; --s) {
         SamosborWave w;
-        samosbor_wave(floorSeed, floorZ, s, w);
+        samosbor_wave_impl(floorSeed, floorZ, s, w);
         if (w.hasWave) return w.cycleEndTick;
         if (s == limit) break;
     }
@@ -134,7 +134,7 @@ std::uint64_t find_next_wave_start(std::uint32_t floorSeed, int floorZ,
     for (std::uint64_t i = 0; i < kIdleLookbackSlots; ++i) {
         if (i >= kMaxSamosborSlot - startSlot) return ~std::uint64_t{0};
         SamosborWave w;
-        samosbor_wave(floorSeed, floorZ, startSlot + i, w);
+        samosbor_wave_impl(floorSeed, floorZ, startSlot + i, w);
         if (w.hasWave) return w.waveStartTick;
     }
     if (kIdleLookbackSlots >= kMaxSamosborSlot - startSlot)
@@ -171,6 +171,11 @@ bool door_touches_room(const FloorRooms& rooms, const MaskGroup& g, RoomId rid) 
 }
 
 } // namespace
+
+void samosbor_wave(std::uint32_t floorSeed, int floorZ,
+                   std::uint64_t slot, SamosborWave& out) {
+    samosbor_wave_impl(floorSeed, floorZ, slot, out);
+}
 
 SamosborVariant samosbor_pick_variant(SamosborRng& rng) {
     const std::uint32_t roll = samosbor_rand(rng) % kSamosborWeightTotal;

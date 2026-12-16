@@ -67,6 +67,9 @@ std::uint8_t session_winner(const Registry& reg, Entity session);
 
 std::int32_t session_paid(const Registry& reg, Entity session);
 
+bool session_claim_outcome(Registry& reg, Entity session, std::uint8_t actorSeat,
+                           ProgramOutcome& out);
+
 bool session_slot(const Registry& reg, Entity session, std::uint8_t seat, const char* name,
                   std::size_t len, std::int32_t& value);
 

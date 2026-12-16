@@ -20,6 +20,35 @@ enum class SessionEndReason : std::uint8_t {
     SeatDead,
 };
 
+enum class ProgramOutcomeKind : std::uint8_t {
+    None = 0,
+    Won,
+    Lost,
+    Draw,
+    Aborted,
+};
+
+enum class ProgramEffectKind : std::uint8_t {
+    None = 0,
+    PowerGrid,
+    PressureVent,
+    SignalIntel,
+    TapeAccess,
+};
+
+struct ProgramOutcome {
+    ProgramId program = kNoProgram;
+    std::uint8_t module = 0xFFu;
+    ProgramOutcomeKind kind = ProgramOutcomeKind::None;
+    ProgramEffectKind effect = ProgramEffectKind::None;
+    std::uint8_t actorSeat = kNoSeat;
+    std::uint8_t winner = kNoSeat;
+    std::uint8_t quality = 0;
+    std::uint8_t severity = 0;
+    SessionEndReason endReason = SessionEndReason::None;
+    std::int32_t paid = 0;
+};
+
 struct SessionSeat {
     Entity body = entt::null;
     SeatControl control = SeatControl::External;
@@ -35,7 +64,18 @@ struct SessionBoard {
     SessionEndReason endReason = SessionEndReason::None;
     std::int32_t paid = 0;
     std::uint8_t autoFinishAi = 0;
+    std::uint8_t outcomeEffect = 0;
+    std::uint8_t outcomeQuality = 0;
+    std::uint8_t outcomeSeverity = 0;
+    std::uint8_t consequenceApplied = 0;
 };
+
+inline void session_record_outcome(SessionBoard& b, ProgramEffectKind effect,
+                                   std::uint8_t quality, std::uint8_t severity) {
+    b.outcomeEffect = static_cast<std::uint8_t>(effect);
+    b.outcomeQuality = quality > 100u ? 100u : quality;
+    b.outcomeSeverity = severity > 100u ? 100u : severity;
+}
 
 inline std::int32_t session_settle(Session& s, SessionBoard& b, NpcPool& pool,
                                    std::int32_t stake, std::uint8_t winner) {
@@ -56,6 +96,7 @@ inline std::int32_t session_settle(Session& s, SessionBoard& b, NpcPool& pool,
     return b.paid;
 }
 
+static_assert(std::is_trivially_copyable_v<ProgramOutcome>);
 static_assert(std::is_trivially_copyable_v<SessionSeat>);
 static_assert(std::is_trivially_copyable_v<SessionBoard>);
 
