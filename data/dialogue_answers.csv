@@ -122,6 +122,10 @@ ask_floors_upper,ПРО ПОДСТАНЦИЮ (#13),,,,,lore_substation,тран�
 ask_floors_upper,ПОКАЗАТЬ ЛИСТОК #12 САНЧАСТИ,has_note_infirmary,,,,react_note_infirmary,WR-08 реакция на листок #12 Санчасти
 ask_floors_upper,ПОКАЗАТЬ ЖУРНАЛ #13 ПОДСТАНЦИИ,has_note_substation,,,,react_note_substation,WR-08 реакция на журнал #13 Подстанции
 ask_floors_upper,ПРО ЦЕХА И СТОЛОВУЮ (#16..#19),,,,,lore_upper_new,Виварий #16 Вентбашня #17 Прачечная #18 и Столовая #19
+ask_floors_upper,ПРО ВИВАРИЙ (#16): КАМЕРЫ И КОНТРАКТ,,,,,ask_clinic_lab,подменю #16 Закрытый корпус: камеры кислота S2 и Холодный контур
+ask_floors_upper,ПРО ВЕНТБАШНЮ (#17): ШАХТЫ И РЕЛЕ,,,,,ask_vent_tower,подменю #17 Вентбашня: тяга быстрый обход и ПМЕ-211
+ask_floors_upper,ПРО ПРАЧЕЧНУЮ (#18): ХИМИЯ И ШЛЮЗ,,,,,ask_laundry,подменю #18 Прачечная: дезкамеры щёлочь и тайник антресоли
+ask_floors_upper,ПРО СТОЛОВУЮ (#19): ПАЙКИ И ТОРГ,,,,,ask_cantina,подменю #19 Столовая: пищеблок обмен на Базаре и холодильники
 ask_floors_upper,НАЗАД,,,,,ask_floors,вернуться к выбору групп этажей
 ask_floors_deep,ПРО БЛЕЙМ (#5),,,,,lore_blame,мегаструктура Блейм
 ask_floors_deep,ПРО ГЛУБИННЫЙ СТВОЛ (#1),,,,,ask_conduit,расспросы про этаж Глубинный Ствол №1
@@ -131,6 +135,7 @@ ask_floors_deep,ПРО СКОТОБОЙНЮ (#15),,,,,lore_slaughterhouse,кро
 ask_floors_deep,ПРО МЕТРО (#-1): СТАНЦИЯ И ВАГОНЫ,,,,,ask_metro,подменю #-1 Метро: мрамор вагоны-бункеры завалы
 ask_floors_deep,ПРО РЕАКТОР (#-2): БЩУ И РОВ,,,,,ask_reactor,подменю #-2 Реактор: БЩУ кислотный ров дозиметрия
 ask_floors_deep,ПРО КРИОСВОД (#20),,,,,lore_cryo_vault,подземный криобукнер #20 Криосвод: 3 яруса льда и сейфы Т3
+ask_floors_deep,ПРО КРИОСВОД (#20): РЕЗЕРВУАРЫ И СЕЙФЫ,,,,,ask_cryo_vault,подменю #20 Криосвод: криофильтры сейфы Т3 и быстрый проход
 ask_floors_deep,НАЗАД,,,,,ask_floors,вернуться к выбору групп этажей
 ask_infra,ПРО ЩИТКИ И СВЕТ,,,,,lore_power,электросеть и блэкауты
 ask_infra,ПРО СТОЯКИ И ВОДУ,,,,,lore_pipes,котельная и прорывы труб
@@ -191,6 +196,9 @@ ask_reactor,ПРО ДОЗИМЕТРИЮ,,,,,lore_reactor_dose,фон и счёт
 ask_reactor,НАЗАД,,,,,ask_floors_deep,вернуться к глубинным ярусам
 ask_deep,ПРО ЖИЛКУ И ТЕРПЕНЬЕ,int_wil_3,,,,lore_soldering_iron,ум и воля не ниже трёх
 ask_deep,ПРО КРЕПКОЕ ТЕЛО,end_vit_3,,,,lore_endurance,выносливость и живучесть не ниже трёх
+ask_deep,ТИШИНА ЗА ШВОМ,willful_6,,,,lore_deep_will6,высшая воля 6 (В4): Дары Шва без срыва
+ask_deep,СТАЛЬНОЕ ДЫХАНИЕ,enduring_6,,,,lore_deep_end6,высшая выносливость 6 (В4): марш через газ кислоту и мороз
+ask_deep,ЖИВУЧИЙ КАК БЕТОН,vital_6,,,,lore_deep_vit6,высшая живучесть 6 (В4): полевые протоколы реанимации вивария
 ask_deep,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
 ask_boiler,ПРО КОТЛЫ И ПАР,,,,,lore_boiler_steam,три яруса котлов и давление пара
 ask_boiler,ПРО МАГИСТРАЛИ,,,,,lore_boiler_mains,четыре домена сетей котельной
@@ -231,6 +239,10 @@ ask_routes,ГИДРОПОНИКА И ХРУЩИ,,,,,route_hydro_khrushi,дост
 ask_routes,СВОДКА ПО ВАШЕЙ СЛУЖБЕ,,,,,brief_faction,как фракция собеседника держит этажи
 ask_routes,ПРО ВЕРХНИЕ ЯРУСЫ,,,,,ask_upper_floors,подменю #12 #13 #14 #15
 ask_routes,ПРО ЦВЕТА И ЗВУК СТОЯКОВ,,,,,lore_lifts,памятка BS-04: цвета лифтовых стояков и звуковой компас
+ask_routes,ВИВАРИЙ И КРИОСВОД (#16 ↔ #20),,,,,route_clinic_cryo,маршрут Холодный контур: реагенты #16 и ядра из #20 Криосвода
+ask_routes,ВЕНТБАШНЯ И КОТЕЛЬНАЯ (#17 → #7),,,,,route_vent_boiler,маршрут Тяга в шахте: пускатели #17/#13 на гермы #7 Котельной
+ask_routes,ПРАЧЕЧНАЯ И КОЛЛЕКТОР (#18 ↔ #3),,,,,route_laundry_collector,маршрут Дезактивация смены: дезраствор и щёлочь #18 в стоки #3
+ask_routes,СТОЛОВАЯ И БАЗАР (#19 → #14 → #15),,,,,route_cantina_bazaar,маршрут Срыв пайка: сухпаи #19 на патроны #14 для штурма #15/#5
 ask_upper_floors,ПРО САНЧАСТЬ (#12),,,,,ask_infirmary,карантин автоклавная медсклад
 ask_upper_floors,ПРО ПОДСТАНЦИЮ (#13),,,,,ask_substation,масло подполье ржавый стык
 ask_upper_floors,ПРО БАЗАР (#14),,,,,ask_bazaar,шанхай лавки токарь контрабанда
@@ -239,6 +251,8 @@ ask_bazaar,ПРО ШАНХАЙ,,,,,lore_bazaar_shanghai,пять ярусов л
 ask_bazaar,ПРО ЛАВКИ,,,,,lore_bazaar_lavki,оружейные и химовые лавки
 ask_bazaar,ПРО ТОКАРЯ,,,,,lore_bazaar_lathe,ремонт и заточка
 ask_bazaar,ПРО КОНТРАБАНДУ,,,,,lore_bazaar_smuggle,товар с верхних ярусов
+ask_bazaar,ЗАКРЫТЫЙ ЗАКАЗ БАЗАРА,cha_4,,,,lore_bazaar_cha4,харизма 4 (В4): закрытые контракты на дефицит #16/#19/#20
+ask_bazaar,ОРДЕР БЕЗ ДОСМОТРА,cha_6,,,,lore_bazaar_cha6,харизма 6 (В4): обход досмотра ОВБ и сбыт папок Т3
 ask_bazaar,НАЗАД,,,,,ask_upper_floors,вернуться к верхним ярусам
 ask_slaughterhouse,ПРО ЖЕЛОБА КРОВИ,,,,,lore_slaughter_drains,следы в нефе
 ask_slaughterhouse,ПРО КРОВЬ С КИСЛОТОЙ,,,,,lore_slaughter_blood_acid,газ от смеси
@@ -309,3 +323,24 @@ d_win,СЫГРАТЬ ЕЩЁ,has_dice|partner_has_dice,,,,play,новый кон
 d_win,ХВАТИТ,,,,,meeting,кончить игру
 d_lose,СЫГРАТЬ ЕЩЁ,has_dice|partner_has_dice,,,,play,реванш
 d_lose,ХВАТИТ,,,,,meeting,кончить игру
+ask_clinic_lab,ПРО СТЕКЛЯННЫЕ КАМЕРЫ,,,,,lore_clinic_chambers,устройство камер содержания и шлюзов #16 Вивария
+ask_clinic_lab,ПРО КИСЛОТНЫЙ СТЫК И ТАЙНИК,smart_2,,,,lore_clinic_acid_s2,интеллект 2 (В4): кислота по ржавчине и реагенты #16
+ask_clinic_lab,ПРО КОНТРАКТ «ХОЛОДНЫЙ КОНТУР»,vital_2|cha_2,,,,lore_clinic_contract,живучесть/харизма 2 (В4): связка #16 и #20 Криосвода
+ask_clinic_lab,НАЗАД,,,,,ask_floors_upper,вернуться к верхним этажам
+ask_vent_tower,ПРО КЛАПАНЫ И ТЯГУ,,,,,lore_vent_shafts,ярусы венткамер и обратные клапаны #17 Вентбашни
+ask_vent_tower,ПРО БЫСТРЫЙ ОБХОД ШЛЮЗОВ,fast_2,,,,lore_vent_speed_route,скорость 2 (В4): обход затворов #17 для бегунков до Базара
+ask_vent_tower,ПРО РЕЛЕ ПМЕ И ПРОЛОМ,smart_4|strong_2,,,,lore_vent_relay_secret,интеллект 4 / сила 2 (В4): пускатели #17 для #7 Котельной
+ask_vent_tower,НАЗАД,,,,,ask_floors_upper,вернуться к верхним этажам
+ask_laundry,ПРО ДЕЗКАМЕРЫ И ХЛОР,,,,,lore_laundry_decon,кольцевые стиральные залы и дренажный крест #18
+ask_laundry,ПРО ЩЁЛОЧЬ ДЛЯ КОЛЛЕКТОРА,enduring_2|smart_2,,,,lore_laundry_acid_chem,выносливость/интеллект 2 (В4): дезактивация после прорыва #3
+ask_laundry,ПРО РЫВОК ПО АНТРЕСОЛИ,fast_4,,,,lore_laundry_stash_s1,скорость 4 (В4): проскок парового узла и S1-тайник #18
+ask_laundry,НАЗАД,,,,,ask_floors_upper,вернуться к верхним этажам
+ask_cantina,ПРО ПИЩЕБЛОК И СКЛАДЫ,,,,,lore_cantina_hall,раздаточные холодильные камеры и подвалы #19 Столовой
+ask_cantina,ПРО ОБМЕН ПАЙКОВ НА БАЗАРЕ,cha_4,,,,lore_cantina_barter_deal,харизма 4 (В4): выгодный обмен сухпаев #19 на патроны #14
+ask_cantina,ПРО ЗАКЛИНИВШИЕ ХОЛОДИЛЬНИКИ,strong_4,,,,lore_cantina_cold_stash,сила 4 (В4): силовой вскрытый склад и спирт #19
+ask_cantina,НАЗАД,,,,,ask_floors_upper,вернуться к верхним этажам
+ask_cryo_vault,ПРО ЧЕТЫРЕ КРИОРЕЗЕРВУАРА,,,,,lore_cryo_tanks,три яруса Крио-Атриума мостики и дренаж #20 Криосвода
+ask_cryo_vault,ПРО ФИЛЬТРЫ И ЯДРО СЛИЗИ,enduring_4|vital_4,,,,lore_cryo_filters,выносливость/живучесть 4 (В4): ИП-4 спирт и Холодный контур
+ask_cryo_vault,ПРО СЕЙФЫ Т3 И ДАРЫ ШВА,cha_6|smart_6,,,,lore_cryo_t3_secret,харизма/интеллект 6 (В4): эндгейм-ордер Т3 и артефакты #20
+ask_cryo_vault,ПРО ПРОСКОК ПО МОСТИКАМ,fast_6,,,,lore_cryo_rush,скорость 6 (В4): скоростной проход диагональных мостиков #20
+ask_cryo_vault,НАЗАД,,,,,ask_floors_deep,вернуться к глубинным этажам

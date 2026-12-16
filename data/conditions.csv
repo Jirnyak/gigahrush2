@@ -117,3 +117,22 @@ wearing_copper_anchor_belt,worn:self:copper_anchor_belt:1,на теле Медн
 has_contraband_manifest,bag:self:nii_contraband_manifest:1,в сумке есть ведомость утечки НИИ для контрабандной доставки
 samosbor_recent,chroniclefloor:self:samosbor:1,факт самосбора в плавающем окне летописи ЭТОГО этажа (Б27 В2): сирена-навес воет, пока окно свежо
 siren_howling,chroniclefloor:self:samosbor:1|!chroniclefloor:self:samosbor_end:1,сирена-навес (Б27 В2): «самосбор начался» свеж и «отгулял» ещё нет
+cha_4,attr:self:cha:4,харизма не ниже 4: закрытые контрабандные сделки и выкуп долгов
+cha_6,attr:self:cha:6,харизма не ниже 6: перехват фракционных ордеров и мирный отвод патруля
+fast_2,attr:self:spd:2,скорость не ниже 2: рывок в закрывающийся шлюз и уход из засады
+fast_4,attr:self:spd:4,скорость не ниже 4: обгон волны на переходе и приоритетный сбор на отбое
+fast_6,attr:self:spd:6,скорость не ниже 6: рекордный проход сквозь аварийные шлюзы
+willful_6,attr:self:wil:6,воля не ниже 6: полная выдержка у старых швов и при ношении Даров Шва
+enduring_6,attr:self:end:6,выносливость не ниже 6: марш сквозь газ кислоту и глубокий минус без срыва
+vital_6,attr:self:vit:6,живучесть не ниже 6: устойчивость организма в очагах биозаражения вивария
+has_frozen_slime_core,bag:self:frozen_slime_core:1,в сумке есть замороженное ядро слизи из #20 Криосвода
+has_psi_stabilizer,bag:self:psi_stabilizer:1,в сумке есть ПСИ-стабилизатор НИИ для вывода из срыва
+has_anti_spore_inhaler_2,bag:self:anti_spore_inhaler:2,в сумке не меньше двух противоспоровых ингаляторов
+has_relay_diagram,bag:self:relay_diagram:1,в сумке есть схема реле перепада давления с #17 или #5
+has_decon_fluid_2,bag:self:decon_fluid:2,в сумке не меньше двух канистр обеззараживающей жидкости
+has_alkali_powder_3,bag:self:alkali_powder:3,в сумке не меньше трёх пакетов щёлочной присыпки из #18
+has_liquidator_ration_3,bag:self:liquidator_ration:3,в сумке не меньше трёх чёрных сухпаев ликвидатора из #19
+has_technical_spirit_2,bag:self:technical_spirit:2,в сумке не меньше двух бутылей технического спирта
+has_gasmask_filter,bag:self:gasmask_filter:1,в сумке есть сухой сменный фильтр противогаза ИП-4
+has_gas_sample_ampoule,bag:self:gas_sample_ampoule:1,в сумке есть запаянная ампула газовой пробы из #5 или #16
+has_blueprint_t3,bag:self:blueprint_t3_folder:1,в сумке есть закрытая папка чертежей Т3 из #20 или #-2

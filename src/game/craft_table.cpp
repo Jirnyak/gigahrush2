@@ -4,7 +4,7 @@
 //
 // 484 recipes, one per item id, carrying 5838 authored composition units in total.
 //
-// 167 knowledge sources teaching 1197 recipes between them.
+// 179 knowledge sources teaching 1303 recipes between them.
 //
 // This file carries Cyrillic string literals (the source flavour text), which is
 // what makes /utf-8 load-bearing on MSVC rather than merely defensive — the same
@@ -2003,6 +2003,42 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     // [166] note_substation_craft  kind Item  teaches 6
     CraftSource{ {ItemId{454u}, ItemId{457u}, ItemId{456u}, ItemId{455u}, ItemId{361u}, ItemId{453u}, kInvalidItem, kInvalidItem, kInvalidItem},
                  ItemId{478u}, 6, 0 },
+    // [167] endgame_clinic_chem_protocol  kind Item  teaches 8
+    CraftSource{ {ItemId{301u}, ItemId{24u}, ItemId{67u}, ItemId{465u}, ItemId{26u}, ItemId{115u}, ItemId{159u}, ItemId{196u}, kInvalidItem},
+                 ItemId{158u}, 8, 1 },
+    // [168] endgame_clinic_bio_triage  kind Item  teaches 8
+    CraftSource{ {ItemId{239u}, ItemId{25u}, ItemId{393u}, ItemId{408u}, ItemId{466u}, ItemId{27u}, ItemId{28u}, ItemId{349u}, kInvalidItem},
+                 ItemId{394u}, 8, 1 },
+    // [169] endgame_vent_relay_rig  kind Item  teaches 9
+    CraftSource{ {ItemId{145u}, ItemId{414u}, ItemId{312u}, ItemId{313u}, ItemId{389u}, ItemId{314u}, ItemId{252u}, ItemId{387u}, ItemId{453u}},
+                 ItemId{135u}, 9, 1 },
+    // [170] endgame_vent_field_repair  kind Item  teaches 9
+    CraftSource{ {ItemId{42u}, ItemId{224u}, ItemId{175u}, ItemId{448u}, ItemId{446u}, ItemId{110u}, ItemId{87u}, ItemId{4u}, ItemId{35u}},
+                 ItemId{392u}, 9, 1 },
+    // [171] endgame_laundry_decon_mix  kind Item  teaches 9
+    CraftSource{ {ItemId{115u}, ItemId{6u}, ItemId{283u}, ItemId{260u}, ItemId{34u}, ItemId{196u}, ItemId{136u}, ItemId{159u}, ItemId{91u}},
+                 ItemId{214u}, 9, 1 },
+    // [172] endgame_laundry_textile_kit  kind Item  teaches 9
+    CraftSource{ {ItemId{433u}, ItemId{137u}, ItemId{393u}, ItemId{108u}, ItemId{133u}, ItemId{183u}, ItemId{33u}, ItemId{31u}, ItemId{339u}},
+                 ItemId{94u}, 9, 1 },
+    // [173] endgame_cantina_highcal_rations  kind Item  teaches 9
+    CraftSource{ {ItemId{220u}, ItemId{328u}, ItemId{131u}, ItemId{70u}, ItemId{463u}, ItemId{464u}, ItemId{363u}, ItemId{68u}, ItemId{139u}},
+                 ItemId{461u}, 9, 1 },
+    // [174] endgame_cantina_moonshine_craft  kind Item  teaches 9
+    CraftSource{ {ItemId{5u}, ItemId{404u}, ItemId{245u}, ItemId{17u}, ItemId{252u}, ItemId{387u}, ItemId{68u}, ItemId{26u}, ItemId{1u}},
+                 ItemId{61u}, 9, 1 },
+    // [175] endgame_cryo_vault_armor  kind Item  teaches 9
+    CraftSource{ {ItemId{34u}, ItemId{32u}, ItemId{196u}, ItemId{159u}, ItemId{136u}, ItemId{301u}, ItemId{182u}, ItemId{120u}, ItemId{48u}},
+                 ItemId{396u}, 9, 1 },
+    // [176] endgame_cryo_ordnance_kit  kind Item  teaches 9
+    CraftSource{ {ItemId{252u}, ItemId{172u}, ItemId{143u}, ItemId{97u}, ItemId{63u}, ItemId{7u}, ItemId{8u}, ItemId{9u}, ItemId{10u}},
+                 ItemId{387u}, 9, 1 },
+    // [177] endgame_reactor_meta_rig  kind Item  teaches 9
+    CraftSource{ {ItemId{16u}, ItemId{301u}, ItemId{482u}, ItemId{483u}, ItemId{484u}, ItemId{275u}, ItemId{160u}, ItemId{417u}, ItemId{313u}},
+                 ItemId{372u}, 9, 1 },
+    // [178] endgame_blame_field_tactics  kind Item  teaches 9
+    CraftSource{ {ItemId{252u}, ItemId{63u}, ItemId{120u}, ItemId{48u}, ItemId{183u}, ItemId{448u}, ItemId{130u}, ItemId{240u}, ItemId{337u}},
+                 ItemId{339u}, 9, 1 },
 }};
 
 const std::array<const char*, kCraftSourceCount> kCraftSourceIds = {{
@@ -2173,6 +2209,18 @@ const std::array<const char*, kCraftSourceCount> kCraftSourceIds = {{
     "note_hydro_craft",
     "note_infirmary_craft",
     "note_substation_craft",
+    "endgame_clinic_chem_protocol",
+    "endgame_clinic_bio_triage",
+    "endgame_vent_relay_rig",
+    "endgame_vent_field_repair",
+    "endgame_laundry_decon_mix",
+    "endgame_laundry_textile_kit",
+    "endgame_cantina_highcal_rations",
+    "endgame_cantina_moonshine_craft",
+    "endgame_cryo_vault_armor",
+    "endgame_cryo_ordnance_kit",
+    "endgame_reactor_meta_rig",
+    "endgame_blame_field_tactics",
 }};
 
 const std::array<const char*, kCraftSourceCount> kCraftSourceText = {{
@@ -2343,6 +2391,18 @@ const std::array<const char*, kCraftSourceCount> kCraftSourceText = {{
     "Приказ карантина №9 Гидропоники: противоспоровый ингалятор, мазь, фильтры ИП-4, чистая вода и саннабор.",
     "Журнал приёма №12 Санчасти: аптечка АИ-2, морфин, стерильный бинт, нашатырь, антибиотик и Сердечный Зажим Шва.",
     "Журнал дуги №13 Подстанции: диэлектрические перчатки, пускатель ПМЕ-211, пробки, медь, шокер и фонарь ФОС.",
+    "Протокол #16 Вивария: химзащита ИП-4, фильтры, ПСИ-стабилизатор, ингалятор от спор, гель и дезраствор.",
+    "Стерильная укладка #16/#12: морфин, антибиотик, нашатырь, стерильный бинт, жгут, мазь и саннабор.",
+    "Схема приборов #17 Вентбашни: газоанализаторы, связь, приманка-банка, дымовая шашка и фонарь ФОС.",
+    "Ремонтная раскладка #17/#7: детали стволов и магазинов, болторез, ключ, лом, ЧИЖ-3, АК-47 и броня 6Б2.",
+    "Рецептура дезкамер #18 Прачечной: дезраствор, щёлочь, ОЗК, броня ликвидатора, ИП-4 и фильтры.",
+    "Текстильный крой #18 Прачечной: слои ФПП-15, стерильная перевязка, прокладки герм, лёгкая броня и ряса.",
+    "Раскладка пищеблока #19 Столовой: чёрный сухпай, концентраты, тушёнка, килька, цикорий, энергетик и отвар.",
+    "Перегонный лист #19/#14: техспирт, напалм, топливо, шумовая банка, дымовая шашка, отвар и кислота.",
+    "Укладка #20 Криосвода: тяжёлая и химброня, ИП-4 с фильтрами, ПСИ-стабилизатор и комплекты герметизации.",
+    "Штурмовая раскладка #20/#5: приманка-банка, пена 6П10, заряд пролома, спецпатроны 12к и 7.62.",
+    "Глубинная схема #-2 Реактора: энергоячейки, ПСИ-стабилизатор, Дары Шва, плазма, гаусс и УФ-прожектор.",
+    "Тактика прорыва #5 Блейма: шумовая приманка, пролом и герметизация, болторез, автоматы и РПЛ-23.",
 }};
 
 } // namespace giga::game

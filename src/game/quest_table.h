@@ -12,7 +12,7 @@ namespace giga::game {
 
 using QuestId = std::uint8_t;
 inline constexpr QuestId kNoQuest = 0xFF;
-inline constexpr std::size_t kQuestCount = 8;
+inline constexpr std::size_t kQuestCount = 20;
 
 enum class QuestSource : std::uint8_t {
     Need = 0,
@@ -38,6 +38,18 @@ inline constexpr std::array<QuestDef, kQuestCount> kQuestTable = {{
     QuestDef{56, QuestSource::Stock, 35u, 20u, 29u, 1u},  // fetch_dossier: доставка пропуска доступа в архив по служебной заявке; успех: допуск в сумке исполнителя
     QuestDef{115, QuestSource::Stock, 70u, 45u, 247u, 1u},  // fetch_contraband: доставка ведомости утечки НИИ в обход ревизии ОВБ; успех: ведомость контрабанды в сумке исполнителя
     QuestDef{80, QuestSource::Stock, 90u, 50u, 355u, 1u},  // fetch_seam_relic: доставка герметичного белого песка Веретара с глубины Шва; успех: песок Веретара в сумке исполнителя
+    QuestDef{126, QuestSource::Stock, 110u, 180u, 154u, 1u},  // cryo_contour_core: холодный контур (#16 Виварий -> #20 Криосвод): замороженное ядро слизи для стабилизации камер и реагентов
+    QuestDef{127, QuestSource::Stock, 125u, 260u, 301u, 1u},  // clinic_psi_serum: шоковый протокол (#16 Закрытый корпус -> #-2 Реактор): ПСИ-стабилизатор для вывода смены БЩУ из срыва
+    QuestDef{128, QuestSource::Stock, 75u, 120u, 24u, 2u},  // clinic_antispore_pack: чистый вдох бокса (#16 Виварий / #9 -> #18 Прачечная): пара ингаляторов от спор на карантинный шлюз
+    QuestDef{79, QuestSource::Stock, 70u, 110u, 457u, 1u},  // vent_shaft_starter: тяга в шахте (#17 Вентбашня / #13 Подстанция -> #7 Котельная): пускатель ПМЕ-211 для привода гермоконтура
+    QuestDef{129, QuestSource::Stock, 140u, 350u, 330u, 1u},  // vent_relay_circuit: реле перепада (#17 Вентбашня / #5 Блейм -> #8 Архив): схема реле ФВУ для восстановления тяги стояка
+    QuestDef{130, QuestSource::Stock, 80u, 135u, 115u, 2u},  // laundry_decon_batch: дезактивация смены (#18 Прачечная -> #3 Коллектор / #15 Скотобойня): две канистры дезраствора после кислотного прорыва
+    QuestDef{131, QuestSource::Stock, 65u, 105u, 6u, 3u},  // laundry_alkali_shift: щелочной барьер (#18 Прачечная -> #3 Коллектор / #7 Котельная): три пакета щёлочи на гашение бурой слизи
+    QuestDef{132, QuestSource::Stock, 65u, 125u, 220u, 3u},  // cantina_ration_supply: срыв пайка (#19 Столовая -> #14 Базар -> штурм #15/#5): три чёрных сухпая ликвидатора под обмен на боеприпас
+    QuestDef{133, QuestSource::Stock, 70u, 120u, 404u, 2u},  // cantina_spirit_barter: спирт на мороз (#19 Столовая / #18 -> #14 Базар / #20 Криосвод): две бутыли техспирта на автоклав и обход криозоны
+    QuestDef{134, QuestSource::Stock, 95u, 175u, 159u, 1u},  // cryo_gasmask_filter: сухая коробка ИП-4 (#20 Криосвод / #17 -> #1 Ствол / #-2 Реактор): свежий фильтр противогаза для глубокого спуска
+    QuestDef{135, QuestSource::Stock, 105u, 190u, 158u, 1u},  // blame_gas_telemetry: проба пустоты (#5 Блейм / #16 Виварий -> #8 Архив / #-2): запаянная газовая ампула для замера Шва
+    QuestDef{136, QuestSource::Stock, 220u, 650u, 53u, 1u},  // reactor_tier3_dossier: эндгейм-ордер Т3 (#20 Криосвод / #-2 Реактор -> #14 Базар / #8 Архив): закрытая папка чертежей Т3 — главный куш стояка
 }};
 
 inline constexpr std::array<const char*, kQuestCount> kQuestIds = {{
@@ -49,6 +61,18 @@ inline constexpr std::array<const char*, kQuestCount> kQuestIds = {{
     "fetch_dossier",
     "fetch_contraband",
     "fetch_seam_relic",
+    "cryo_contour_core",
+    "clinic_psi_serum",
+    "clinic_antispore_pack",
+    "vent_shaft_starter",
+    "vent_relay_circuit",
+    "laundry_decon_batch",
+    "laundry_alkali_shift",
+    "cantina_ration_supply",
+    "cantina_spirit_barter",
+    "cryo_gasmask_filter",
+    "blame_gas_telemetry",
+    "reactor_tier3_dossier",
 }};
 
 inline constexpr QuestId kQuestFromNeed = 0;

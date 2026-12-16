@@ -9,7 +9,7 @@
 
 namespace giga::game {
 
-inline constexpr std::uint8_t kContainerKindCount = 56u;
+inline constexpr std::uint8_t kContainerKindCount = 61u;
 
 enum class ContainerKind : std::uint8_t {
     PublicBox,
@@ -68,6 +68,11 @@ enum class ContainerKind : std::uint8_t {
     PadicFuseStash,
     KhrushiCourtyardCache,
     KhrushiBasementStash,
+    ClinicBioLocker,
+    VentRelayCabinet,
+    LaundryDeconChest,
+    CantinaRationFreezer,
+    CryoVaultSafe,
     Count
 };
 
@@ -191,6 +196,16 @@ inline constexpr ContainerDef kContainerDefs[kContainerKindCount] = {
     {"khrushi_courtyard_cache", interact_row("crate"), 89, "ДВОРОВЫЙ СХРОН"},
     // подвальная кладовка Хрущей №6: лом, бутылки кислоты, вода для тушения, записки и хозяйственный запас
     {"khrushi_basement_stash", interact_row("crate"), 90, "ПОДВАЛЬНЫЙ СХРОН"},
+    // закрытый биошкаф корпуса №16 под замком (key): реагенты, газовые пробы, ПСИ-стабилизатор, ингаляторы и АИ-2
+    {"clinic_bio_locker", interact_row("locked_locker"), 184, "БИОШКАФ ВИВАРИЯ"},
+    // шкаф клапанов и реле Вентбашни №17: пускатели ПМЕ-211, схемы реле, электроинструмент, болторезы и фильтры
+    {"vent_relay_cabinet", interact_row("crate"), 185, "ШКАФ РЕЛЕ ТЯГИ"},
+    // дезъящик фабры-прачечной №18: дезрастворы, щёлочь, ведро извести, ткани, заплаты ОЗК и сменная защита
+    {"laundry_decon_chest", interact_row("crate"), 186, "ЯЩИК ДЕЗКАМЕРЫ"},
+    // складской холодильник Столовой №19: чёрные сухпаи, тушёнка, сгущёнка, техспирт, ножи и термосы
+    {"cantina_ration_freezer", interact_row("crate"), 187, "ХОЛОДИЛЬНИК ПАЙКОВ"},
+    // гермосейф Криосвода №20 под замком (key): криофильтры ИП-4, замороженные пробы, Дары Шва, чертежи Т3 и спецпатроны
+    {"cryo_vault_safe", interact_row("safe"), 188, "СЕЙФ КРИОСВОДА"},
 };
 
 inline const ContainerDef& container_def(ContainerKind k) {

@@ -12,7 +12,7 @@ namespace giga::game {
 
 using CondId = std::uint16_t;
 inline constexpr CondId kNoCond = 0xFFFFu;
-inline constexpr std::size_t kCondCount = 118;
+inline constexpr std::size_t kCondCount = 137;
 
 inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::CtxItem, 0, 0, 0u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // own_item: предмет этого навеса (ключ своего замка) в сумке у открывающего
@@ -133,6 +133,25 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 247u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_contraband_manifest: в сумке есть ведомость утечки НИИ для контрабандной доставки
     CondDef{{CondAtom{CondAtomKind::ChronicleFloor, CondRole::Self, false, 24, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // samosbor_recent: факт самосбора в плавающем окне летописи ЭТОГО этажа (Б27 В2): сирена-навес воет
     CondDef{{CondAtom{CondAtomKind::ChronicleFloor, CondRole::Self, false, 24, 1, ObjectRef{}}, CondAtom{CondAtomKind::ChronicleFloor, CondRole::Self, true, 25, 1, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // siren_howling: сирена-навес (Б27 В2): «самосбор начался» свеж и «отгулял» ещё нет
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 3, 4, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // cha_4: харизма не ниже 4: закрытые контрабандные сделки и выкуп долгов
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 3, 6, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // cha_6: харизма не ниже 6: перехват фракционных ордеров и мирный отвод патруля
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 7, 2, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // fast_2: скорость не ниже 2: рывок в закрывающийся шлюз и уход из засады
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 7, 4, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // fast_4: скорость не ниже 4: обгон волны на переходе и приоритетный сбор на отбое
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 7, 6, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // fast_6: скорость не ниже 6: рекордный проход сквозь аварийные шлюзы
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 4, 6, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // willful_6: воля не ниже 6: полная выдержка у старых швов и при ношении Даров Шва
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 5, 6, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // enduring_6: выносливость не ниже 6: марш сквозь газ кислоту и глубокий минус без срыва
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 6, 6, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // vital_6: живучесть не ниже 6: устойчивость организма в очагах биозаражения вивария
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 154u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_frozen_slime_core: в сумке есть замороженное ядро слизи из #20 Криосвода
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 301u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_psi_stabilizer: в сумке есть ПСИ-стабилизатор НИИ для вывода из срыва
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 2, ObjectRef{ObjectKind::Item, 0, 0, 24u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_anti_spore_inhaler_2: в сумке не меньше двух противоспоровых ингаляторов
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 330u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_relay_diagram: в сумке есть схема реле перепада давления с #17 или #5
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 2, ObjectRef{ObjectKind::Item, 0, 0, 115u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_decon_fluid_2: в сумке не меньше двух канистр обеззараживающей жидкости
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 3, ObjectRef{ObjectKind::Item, 0, 0, 6u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_alkali_powder_3: в сумке не меньше трёх пакетов щёлочной присыпки из #18
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 3, ObjectRef{ObjectKind::Item, 0, 0, 220u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_liquidator_ration_3: в сумке не меньше трёх чёрных сухпаев ликвидатора из #19
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 2, ObjectRef{ObjectKind::Item, 0, 0, 404u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_technical_spirit_2: в сумке не меньше двух бутылей технического спирта
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 159u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_gasmask_filter: в сумке есть сухой сменный фильтр противогаза ИП-4
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 158u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_gas_sample_ampoule: в сумке есть запаянная ампула газовой пробы из #5 или #16
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 53u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_blueprint_t3: в сумке есть закрытая папка чертежей Т3 из #20 или #-2
 }};
 
 inline constexpr std::array<const char*, kCondCount> kCondIds = {{
@@ -254,6 +273,25 @@ inline constexpr std::array<const char*, kCondCount> kCondIds = {{
     "has_contraband_manifest",
     "samosbor_recent",
     "siren_howling",
+    "cha_4",
+    "cha_6",
+    "fast_2",
+    "fast_4",
+    "fast_6",
+    "willful_6",
+    "enduring_6",
+    "vital_6",
+    "has_frozen_slime_core",
+    "has_psi_stabilizer",
+    "has_anti_spore_inhaler_2",
+    "has_relay_diagram",
+    "has_decon_fluid_2",
+    "has_alkali_powder_3",
+    "has_liquidator_ration_3",
+    "has_technical_spirit_2",
+    "has_gasmask_filter",
+    "has_gas_sample_ampoule",
+    "has_blueprint_t3",
 }};
 
 } // namespace giga::game
