@@ -134,17 +134,44 @@ std::uint8_t tape_decrypt_start(Registry& reg, NpcPool& pool, Entity session) {
     if (stake > 0x7FFFFFFF) stake = 0x7FFFFFFF;
     d.stake = static_cast<std::int32_t>(stake);
     const std::uint8_t bits = static_cast<std::uint8_t>(clamp_i32(r.bits, 1, 8));
-    d.target = draw_bits(s, bits);
-    const std::int32_t lo = clamp_i32(r.scramble_lo, 1, r.moves);
-    const std::int32_t hi = clamp_i32(r.scramble_hi, lo, r.moves);
-    const std::uint8_t k = static_cast<std::uint8_t>(
-        lo + draw_u8(s, static_cast<std::uint32_t>(hi - lo + 1)));
-    std::uint8_t cur = d.target;
-    for (std::uint8_t i = 0; i < k; ++i) {
-        cur = tape_apply(cur, static_cast<std::uint8_t>(draw_u8(s, 3)), bits);
+    const std::uint8_t mask = tape_full(bits);
+    std::uint8_t target = draw_bits(s, bits);
+    if (bits >= 4) {
+        const std::uint8_t half = static_cast<std::uint8_t>(bits / 2u);
+        bool good = false;
+        for (std::uint8_t tries = 0; tries < 32; ++tries) {
+            std::uint8_t rh = target;
+            for (std::uint8_t j = 0; j < half; ++j) rh = tape_rotl(rh, bits);
+            if (rh != target && rh != tape_flip(target, bits)) {
+                good = true;
+                break;
+            }
+            target = draw_bits(s, bits);
+        }
+        if (!good) target = static_cast<std::uint8_t>(0xA3u & mask);
     }
-    d.cur = cur;
-    d.moves_left = r.moves;
+    d.target = target;
+    const std::int32_t maxMoves = r.moves > 1 ? r.moves - 1 : 1;
+    const std::int32_t hi = clamp_i32(r.scramble_hi, 1, maxMoves);
+    const std::int32_t lo = clamp_i32(r.scramble_lo, 1, hi);
+    std::uint8_t cands[256];
+    std::uint32_t candN = 0;
+    for (std::uint32_t m = 0; m <= mask; ++m) {
+        const std::uint8_t dist = tape_dist(static_cast<std::uint8_t>(m), target, bits);
+        if (dist >= static_cast<std::uint8_t>(lo) && dist <= static_cast<std::uint8_t>(hi)) {
+            cands[candN++] = static_cast<std::uint8_t>(m);
+        }
+    }
+    if (candN == 0) {
+        for (std::uint32_t m = 0; m <= mask; ++m) {
+            const std::uint8_t dist = tape_dist(static_cast<std::uint8_t>(m), target, bits);
+            if (dist >= 1 && dist <= static_cast<std::uint8_t>(maxMoves)) {
+                cands[candN++] = static_cast<std::uint8_t>(m);
+            }
+        }
+    }
+    d.cur = candN > 0 ? cands[draw_u8(s, candN)] : tape_flip(target, bits);
+    d.moves_left = r.moves > 1 ? r.moves : 2;
     d.ops = 0;
     d.winner = kNoSeat;
     d.settled = 0;
@@ -168,26 +195,34 @@ std::uint8_t tape_decrypt_move(Registry& reg, NpcPool& pool, Entity session, std
         case TapeDecryptMove::ShiftL:
         case TapeDecryptMove::ShiftR:
         case TapeDecryptMove::Invert: {
-            if (seat != b.activeSeat) return kProgramNoSaid;
+            if (seat != b.activeSeat || d.moves_left <= 0) return kProgramNoSaid;
             const std::uint8_t op = move == static_cast<std::uint8_t>(TapeDecryptMove::ShiftL)   ? 0
                                     : move == static_cast<std::uint8_t>(TapeDecryptMove::ShiftR) ? 1
                                                                                           : 2;
             d.cur = tape_apply(d.cur, op, bits);
             --d.moves_left;
             ++d.ops;
+            const bool matched = d.cur == d.target;
             const bool lastMove = d.moves_left <= 0;
-            if (lastMove) settle_tape(s, b, d, pool, other_seat(seat));
-            else b.activeSeat = other_seat(seat);
+            bool failed = false;
+            if (matched) {
+                if (lastMove) settle_tape(s, b, d, pool, seat);
+            } else if (lastMove) {
+                settle_tape(s, b, d, pool, other_seat(seat));
+                failed = true;
+            } else {
+                b.activeSeat = other_seat(seat);
+            }
             if (move == static_cast<std::uint8_t>(TapeDecryptMove::ShiftL)) {
-                return static_cast<std::uint8_t>(lastMove ? TapeDecryptShiftLSaid::Over
-                                                          : TapeDecryptShiftLSaid::Shifted);
+                return static_cast<std::uint8_t>(failed ? TapeDecryptShiftLSaid::Over
+                                                        : TapeDecryptShiftLSaid::Shifted);
             }
             if (move == static_cast<std::uint8_t>(TapeDecryptMove::ShiftR)) {
-                return static_cast<std::uint8_t>(lastMove ? TapeDecryptShiftRSaid::Over
-                                                          : TapeDecryptShiftRSaid::Shifted);
+                return static_cast<std::uint8_t>(failed ? TapeDecryptShiftRSaid::Over
+                                                        : TapeDecryptShiftRSaid::Shifted);
             }
-            return static_cast<std::uint8_t>(lastMove ? TapeDecryptInvertSaid::Over
-                                                      : TapeDecryptInvertSaid::Shifted);
+            return static_cast<std::uint8_t>(failed ? TapeDecryptInvertSaid::Over
+                                                    : TapeDecryptInvertSaid::Shifted);
         }
         case TapeDecryptMove::Commit:
             if (seat != b.activeSeat) return kProgramNoSaid;
@@ -217,14 +252,25 @@ std::uint8_t tape_decrypt_ai_move(const Registry& reg, const NpcPool& pool, Enti
     const ProgramTapeDecryptRow& r = row_of(*s);
     const std::uint8_t bits = static_cast<std::uint8_t>(clamp_i32(r.bits, 1, 8));
     if (d->cur == d->target) return static_cast<std::uint8_t>(TapeDecryptMove::Commit);
+    const std::uint8_t curDist = tape_dist(d->cur, d->target, bits);
     std::uint8_t bestOp = 0xFF;
-    std::uint8_t bestDist = tape_dist(d->cur, d->target, bits);
+    std::uint8_t bestDist = curDist;
+    std::uint8_t stallOp = 0xFF;
     for (std::uint8_t op = 0; op < 3; ++op) {
-        const std::uint8_t nd = tape_dist(tape_apply(d->cur, op, bits), d->target, bits);
+        const std::uint8_t next = tape_apply(d->cur, op, bits);
+        const std::uint8_t nd = tape_dist(next, d->target, bits);
         if (nd < bestDist) {
             bestDist = nd;
             bestOp = op;
+        } else if (next != d->cur && nd >= 2 && nd < d->moves_left) {
+            stallOp = op;
         }
+    }
+    if (curDist == 2 && d->moves_left >= 4 && stallOp != 0xFF) {
+        const std::uint32_t h =
+            hash_u32(s->rng ^ static_cast<std::uint32_t>(s->npc[seat]) ^
+                     static_cast<std::uint32_t>(d->cur) ^ static_cast<std::uint32_t>(d->ops));
+        if ((h & 1u) != 0u) bestOp = stallOp;
     }
     if (bestOp == 0xFF) bestOp = 0;
     return static_cast<std::uint8_t>(bestOp == 0   ? TapeDecryptMove::ShiftL

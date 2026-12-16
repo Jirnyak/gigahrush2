@@ -685,28 +685,19 @@ void VerletPass::record_sim(VkCommandBuffer cmd, float dt, vec3 gravity) {
     p.grav = vec4{gravity.x, gravity.y, gravity.z,
                   static_cast<float>(bodyCount_)};
 
-    VkBufferMemoryBarrier preBar[4]{};
-    const VkBuffer preBufs[4] = {points_.buffer, elems_.buffer, bodies_.buffer,
-                                 aux_.buffer};
-    for (int i = 0; i < 4; ++i) {
-        preBar[i].sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
-        preBar[i].srcAccessMask =
-            VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_HOST_WRITE_BIT;
-        preBar[i].dstAccessMask =
-            i == 0 ? (VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT)
-                   : VK_ACCESS_SHADER_READ_BIT;
-        preBar[i].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        preBar[i].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        preBar[i].buffer = preBufs[i];
-        preBar[i].offset = 0;
-        preBar[i].size = VK_WHOLE_SIZE;
-    }
-    vkCmdPipelineBarrier(cmd,
-                         VK_PIPELINE_STAGE_VERTEX_SHADER_BIT |
-                             VK_PIPELINE_STAGE_HOST_BIT,
-                         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT |
-                             VK_PIPELINE_STAGE_VERTEX_SHADER_BIT,
-                         0, 0, nullptr, 4, preBar, 0, nullptr);
+    VkBufferMemoryBarrier preBar{};
+    preBar.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
+    preBar.srcAccessMask = 0;
+    preBar.dstAccessMask =
+        VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT;
+    preBar.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    preBar.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    preBar.buffer = points_.buffer;
+    preBar.offset = 0;
+    preBar.size = VK_WHOLE_SIZE;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_VERTEX_SHADER_BIT,
+                         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0, nullptr, 1,
+                         &preBar, 0, nullptr);
 
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, simPipeline_);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, simLayout_, 0,

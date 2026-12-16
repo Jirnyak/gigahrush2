@@ -156,7 +156,7 @@ struct ProgramTapeDecryptRow {
 
 inline constexpr std::array<ProgramTapeDecryptRow, 2> kProgramTapeDecryptRows = {{
     ProgramTapeDecryptRow{8, 6, 2, 4, 10},
-    ProgramTapeDecryptRow{8, 5, 3, 5, 6},
+    ProgramTapeDecryptRow{8, 5, 3, 4, 6},
 }};
 
 struct ProgramRelayLogicRow {
