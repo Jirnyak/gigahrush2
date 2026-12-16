@@ -29,7 +29,9 @@ struct ReaMats {
     CellType concrete;
     CellType dirty_concrete;
     CellType door_hermetic;
+    CellType door_steel;
     CellType glass;
+    CellType lino;
     CellType neon_tube;
     CellType painted_concrete;
     CellType pipe_metal;
@@ -54,7 +56,9 @@ const ReaMats& rea_mats() {
         material_row("concrete"),
         material_row("dirty_concrete"),
         material_row("door_hermetic"),
+        material_row("door_steel"),
         material_row("glass"),
+        material_row("lino"),
         material_row("neon_tube"),
         material_row("painted_concrete"),
         material_row("pipe_metal"),
@@ -505,11 +509,18 @@ void rea_stamp_bshu_ring_and_bridges(MacroGrid& g, SubField<CellType>& sm) {
         }
     }
 
+    const CellType hubMats[4] = {
+        rea_mats().ceramic_tile,
+        rea_mats().lino,
+        rea_mats().door_steel,
+        rea_mats().brick,
+    };
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t hx = 0u, hy = 0u;
         fast_hub_cell(hub, hx, hy);
         const int cx = static_cast<int>(hx);
         const int cy = static_cast<int>(hy);
+        const CellType accent = hubMats[hub & 3];
         for (int dy = -5; dy <= 5; ++dy) {
             for (int dx = -5; dx <= 5; ++dx) {
                 if (rea_abs(dx) <= kFastShaftR && rea_abs(dy) <= kFastShaftR)
@@ -518,6 +529,23 @@ void rea_stamp_bshu_ring_and_bridges(MacroGrid& g, SubField<CellType>& sm) {
                     put_bits(g, sm, cx + dx, cy + dy, 13, wz, kReaAllBits, conc);
                 put_bits(g, sm, cx + dx, cy + dy, 13, 6, kReaAllBits, tin);
                 put_bits(g, sm, cx + dx, cy + dy, 13, 7, kReaAllBits, rub);
+            }
+        }
+        for (int fz : {2, 13}) {
+            for (int d = 4; d <= 10; ++d) {
+                put_bits(g, sm, cx + d, cy, fz, 7, kReaWallY34, accent);
+                put_bits(g, sm, cx - d, cy, fz, 7, kReaWallY34, accent);
+                put_bits(g, sm, cx, cy + d, fz, 7, kReaWallX34, accent);
+                put_bits(g, sm, cx, cy - d, fz, 7, kReaWallX34, accent);
+            }
+        }
+        for (int sx : {-5, 5}) {
+            for (int sy : {-5, 5}) {
+                for (int cz : {4, 15}) {
+                    for (int wz = 3; wz <= 6; ++wz)
+                        put_bits(g, sm, cx + sx, cy + sy, cz, wz, kReaAllBits,
+                                 accent);
+                }
             }
         }
     }
@@ -680,12 +708,21 @@ void rea_stamp_stairs_and_traps(MacroGrid& g, SubField<CellType>& sm,
                         put_bits(g, sm, wx, y, z, wz, kReaVentX, tread);
                     put_bits(g, sm, wx, y, z, 7, kReaWallX34, brick);
                 } else {
-                    for (int wz = 0; wz < kSubDim; ++wz)
+                    for (int wz = 0; wz < kSubDim; ++wz) {
+                        const bool eyeSlit =
+                            (z == 4 && y == ventY && (wz == 2 || wz == 3));
                         put_bits(g, sm, wx, y, z, wz, kReaWallX34,
-                                 (y >= y0 + 1 && y <= y0 + 3) ? plaster : brick);
+                                 eyeSlit ? glass
+                                         : ((y >= y0 + 1 && y <= y0 + 3) ? plaster
+                                                                         : brick));
+                    }
                 }
             }
         }
+        const int outX = lay.s1Idx == 0 ? (wx + 1) : (wx - 1);
+        put_bits(g, sm, outX, ventY, 3, 0, 0x0000001818000000ull, rubble);
+        for (int wz = 0; wz < 4; ++wz)
+            put_bits(g, sm, outX, ventY, 3, wz, 0x0000000000000303ull, pipe);
     } else {
         const int wy = lay.s1Idx == 2 ? 26 : 70;
         const int x0 = lay.s1Idx == 2 ? 36 : 56;
@@ -700,12 +737,21 @@ void rea_stamp_stairs_and_traps(MacroGrid& g, SubField<CellType>& sm,
                                  tread);
                     put_bits(g, sm, x, wy, z, 7, kReaWallY34, brick);
                 } else {
-                    for (int wz = 0; wz < kSubDim; ++wz)
+                    for (int wz = 0; wz < kSubDim; ++wz) {
+                        const bool eyeSlit =
+                            (z == 4 && x == ventX && (wz == 2 || wz == 3));
                         put_bits(g, sm, x, wy, z, wz, kReaWallY34,
-                                 (x >= x0 + 1 && x <= x0 + 3) ? plaster : brick);
+                                 eyeSlit ? glass
+                                         : ((x >= x0 + 1 && x <= x0 + 3) ? plaster
+                                                                         : brick));
+                    }
                 }
             }
         }
+        const int outY = lay.s1Idx == 2 ? (wy + 1) : (wy - 1);
+        put_bits(g, sm, ventX, outY, 3, 0, 0x0000001818000000ull, rubble);
+        for (int wz = 0; wz < 4; ++wz)
+            put_bits(g, sm, ventX, outY, 3, wz, 0x0000000000000303ull, pipe);
     }
 }
 
@@ -940,6 +986,33 @@ std::uint32_t reactor_rooms(int number, std::uint32_t seed, FloorRooms& out,
         const std::uint16_t owner =
             floor_room_owner(spec, seed, number, n, 0u);
         if (room_declare(out, &nwUpper, 1, 0u, owner, decl) != kNoRoom) ++n;
+    }
+
+    const RoomBox techCorridors[18] = {
+        RoomBox{15u, 22u, 3u, 3u, 25u, 3u},
+        RoomBox{15u, 48u, 3u, 3u, 26u, 3u},
+        RoomBox{15u, 86u, 3u, 3u, 22u, 3u},
+        RoomBox{79u, 22u, 3u, 3u, 25u, 3u},
+        RoomBox{79u, 48u, 3u, 3u, 26u, 3u},
+        RoomBox{79u, 86u, 3u, 3u, 22u, 3u},
+        RoomBox{22u, 15u, 3u, 24u, 3u, 3u},
+        RoomBox{51u, 15u, 3u, 23u, 3u, 3u},
+        RoomBox{86u, 15u, 3u, 22u, 3u, 3u},
+        RoomBox{22u, 79u, 3u, 24u, 3u, 3u},
+        RoomBox{51u, 79u, 3u, 23u, 3u, 3u},
+        RoomBox{86u, 79u, 3u, 22u, 3u, 3u},
+        RoomBox{111u, 22u, 3u, 3u, 52u, 3u},
+        RoomBox{22u, 111u, 3u, 52u, 3u, 3u},
+        RoomBox{79u, 22u, 14u, 3u, 52u, 3u},
+        RoomBox{22u, 15u, 14u, 52u, 3u, 3u},
+        RoomBox{22u, 79u, 14u, 52u, 3u, 3u},
+        RoomBox{15u, 48u, 14u, 3u, 26u, 3u},
+    };
+    rea_clear_decl(decl);
+    decl[kVerbStore] = 8;
+    for (int ci = 0; ci < 18; ++ci) {
+        if (room_declare(out, &techCorridors[ci], 1, 0u, 0u, decl) != kNoRoom)
+            ++n;
     }
 
     return n;

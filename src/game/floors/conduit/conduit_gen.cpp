@@ -561,6 +561,58 @@ void cn_stamp_diagonals_and_detail(MacroGrid& g, SubField<CellType>& sm,
                      wz == 3 ? m.rust : m.rubble);
         put_bits(g, sm, breachX, breachY, 4, 0, kCnPost4x4, m.rust);
     }
+
+    static constexpr int kSeedBlock[4][2] = {
+        {46, 58}, {110, 58}, {46, 118}, {110, 118},
+    };
+    const int bIdx = static_cast<int>((h >> 11) & 3u);
+    const int bx = kSeedBlock[bIdx][0];
+    const int by = kSeedBlock[bIdx][1];
+    for (int dx = -1; dx <= 1; ++dx) {
+        if (cn_in_rect(bx + dx, by, s2) || cn_in_any_stair_pad(bx + dx, by))
+            continue;
+        for (int z = 3; z <= 4; ++z) {
+            for (int wz = 0; wz < kSubDim; ++wz) {
+                put_bits(g, sm, bx + dx, by, z, wz, cn_rect_mask(0, 7, 2, 2),
+                         m.rust);
+                put_bits(g, sm, bx + dx, by, z, wz, cn_rect_mask(0, 7, 3, 3),
+                         m.tin);
+            }
+        }
+        for (int wz = 0; wz < 3; ++wz)
+            put_bits(g, sm, bx + dx, by + 1, 3, wz, cn_rect_mask(1, 6, 1, 5),
+                     m.rubble);
+    }
+
+    for (int x = 30; x <= 36; ++x) {
+        if (!cn_in_rect(x, 44, s2)) {
+            for (int wz = 5; wz < kSubDim; ++wz)
+                put_bits(g, sm, x, 44, 3, wz, kCnPipeSingleX, m.pipe_metal);
+        }
+    }
+    for (int x = 94; x <= 100; ++x) {
+        if (!cn_in_rect(x, 108, s2)) {
+            for (int wz = 5; wz < kSubDim; ++wz)
+                put_bits(g, sm, x, 108, 3, wz, kCnPipeSingleX, m.pipe_metal);
+        }
+    }
+
+    static constexpr int kOvbPosts[2][2] = {{36, 56}, {100, 56}};
+    for (int pi = 0; pi < 2; ++pi) {
+        const int px = kOvbPosts[pi][0];
+        const int py = kOvbPosts[pi][1];
+        for (int dx = -2; dx <= 2; ++dx) {
+            if (dx == 0) continue;
+            for (int wz = 0; wz < 4; ++wz) {
+                put_bits(g, sm, px + dx, py - 3, 3, wz,
+                         cn_rect_mask(0, 7, 2, 5),
+                         wz == 3 ? m.pipe_metal : m.concrete);
+                put_bits(g, sm, px + dx, py + 3, 3, wz,
+                         cn_rect_mask(0, 7, 2, 5),
+                         wz == 3 ? m.pipe_metal : m.concrete);
+            }
+        }
+    }
 }
 
 void conduit_apply_rules(World& world, int number, const FloorSpec&,
@@ -723,6 +775,19 @@ std::uint32_t conduit_rooms(int number, std::uint32_t seed, FloorRooms& out,
         decl(kPipeZones[i][0], kPipeZones[i][1], kCnGantryZ, 14, 12, 5, 0u,
              vCaisson);
     }
+
+    decl(32, 52, 3, 11, 11, 5, 0u, vPost);
+    decl(96, 52, 3, 11, 11, 5, 0u, vPost);
+    decl(26, 112, 3, 13, 9, 5, 0u, vCaisson);
+    decl(88, 112, 3, 11, 9, 5, 0u, vPost);
+    decl(25, 23, kCnMidZ, 19, 4, 4, 0u, vAirlock);
+    decl(89, 87, kCnMidZ, 19, 4, 4, 0u, vAirlock);
+    decl(25, 23, kCnGantryZ, 19, 4, 4, 0u, vAirlock);
+    decl(89, 87, kCnGantryZ, 19, 4, 4, 0u, vAirlock);
+
+    const CnRect s2 = cn_pick_s2(number, seed);
+    decl(s2.x0 + 1, s2.y0 + 1, 3, s2.x1 - s2.x0 - 1, s2.y1 - s2.y0 - 1, 4, 0u,
+         vCaisson);
 
     return count;
 }

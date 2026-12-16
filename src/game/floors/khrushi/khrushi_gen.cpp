@@ -461,7 +461,9 @@ void stamp_section_flats(MacroGrid& g, SubField<CellType>& sm,
             if (shelterDoor && st == 0) {
                 mat = hs >= 8 ? mats().door_hermetic : mats().concrete;
             } else if (role == 0) {
-                mat = (h % 3u) != 0u ? mats().wallpaper : mats().plaster;
+                mat = (h % 3u) == 0u ? mats().wallpaper
+                                     : ((h % 3u) == 1u ? mats().plaster
+                                                       : mats().painted_concrete);
             } else if (role == 1) {
                 mat = (h & 1u) != 0u ? mats().ceramic_tile
                                      : mats().white_ceramic_tile;
@@ -1233,6 +1235,39 @@ std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out,
                     }
                 }
             }
+        }
+    }
+
+    std::int16_t declAve[kVerbCount] = {};
+    declAve[kVerbSocial] = 2;
+    for (int nj = 0; nj < kLatticeDim; ++nj) {
+        const int cy = lattice_coord(nj);
+        for (int ni = 0; ni < kLatticeDim; ++ni) {
+            const int cx = lattice_coord(ni);
+            const RoomBox aveX{
+                static_cast<std::uint8_t>(wrap_macro(cx + 4)),
+                static_cast<std::uint8_t>(wrap_macro(cy - 2)),
+                static_cast<std::uint8_t>(kKhrushiGroundCoord),
+                24u, 4u, 2u};
+            const std::uint16_t ownerX =
+                floor_room_owner(spec, seed, number, n, 0u);
+            if (room_declare(out, &aveX, 1, 0u, ownerX, declAve) != kNoRoom)
+                ++n;
+        }
+    }
+    for (int nj = 0; nj < kLatticeDim; nj += 2) {
+        const int cy = lattice_coord(nj);
+        for (int ni = 0; ni < kLatticeDim; ni += 2) {
+            const int cx = lattice_coord(ni);
+            const RoomBox aveY{
+                static_cast<std::uint8_t>(wrap_macro(cx - 2)),
+                static_cast<std::uint8_t>(wrap_macro(cy + 4)),
+                static_cast<std::uint8_t>(kKhrushiGroundCoord),
+                4u, 24u, 2u};
+            const std::uint16_t ownerY =
+                floor_room_owner(spec, seed, number, n, 0u);
+            if (room_declare(out, &aveY, 1, 0u, ownerY, declAve) != kNoRoom)
+                ++n;
         }
     }
     return n;

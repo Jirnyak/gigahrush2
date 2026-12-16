@@ -570,6 +570,22 @@ void ar_stamp_diagonals_and_detail(MacroGrid& g, SubField<CellType>& sm,
         put_bits(g, sm, rx, ry, 4, 0, ar_rect_mask(2, 5, 3, 4), m.rust);
     }
 
+    static constexpr int kCollapseSpots[4][2] = {
+        {48, 56}, {86, 42}, {48, 102}, {88, 114},
+    };
+    for (int ci = 0; ci < 4; ++ci) {
+        const std::uint32_t ch =
+            hash3(static_cast<std::uint32_t>(number + ci * 23), seed, 0xA8F1u);
+        const int cx = kCollapseSpots[ci][0] + static_cast<int>(ch & 3u);
+        const int cy = kCollapseSpots[ci][1] + static_cast<int>((ch >> 2) & 3u);
+        if (ar_is_main_aisle(cx, cy) || ar_in_stair_footprint(cx, cy)) continue;
+        for (int dx = 0; dx <= 1; ++dx) {
+            for (int wz = 0; wz < 4; ++wz)
+                put_bits(g, sm, cx + dx, cy, 3, wz, ar_rect_mask(1, 6, 1, 6),
+                         wz == 3 ? m.wallpaper : (wz == 2 ? m.wood : m.rubble));
+        }
+    }
+
     for (const ArHubInfo& h : kArHubs) {
         for (int dy = -5; dy <= 5; ++dy) {
             put_bits(g, sm, h.foyer.x0, h.cy + dy, 3, 0, kArWallW2,
@@ -627,6 +643,8 @@ void ar_stamp_shelving_labyrinth(MacroGrid& g, SubField<CellType>& sm,
                 if (ti == 0) {
                     if (ar_in_any_hub_foyer(x, y)) continue;
                     if (ar_in_any_shelter(x, y)) continue;
+                    if (x >= 64 && x <= 74 && y >= 30 && y <= 40) continue;
+                    if (x >= 32 && x <= 42 && y >= 62 && y <= 72) continue;
                     if (x >= s1.x0 - 2 && x <= s1.x1 + 2 &&
                         y >= s1.y0 - 2 && y <= s1.y1 + 2)
                         continue;
@@ -863,6 +881,12 @@ std::uint32_t archive_rooms(int number, std::uint32_t seed, FloorRooms& out,
     vBreak[kVerbToilet] = 14;
     vBreak[kVerbSleep] = 8;
 
+    std::array<std::int16_t, kVerbCount> vReading{};
+    vReading[kVerbSocial] = 16;
+    vReading[kVerbStore] = 22;
+    vReading[kVerbDrink] = 10;
+    vReading[kVerbSleep] = 6;
+
     for (const ArHubInfo& h : kArHubs) {
         decl(h.shelter.x0 + 1, h.shelter.y0 + 1, 3,
              h.shelter.x1 - h.shelter.x0 - 1,
@@ -883,10 +907,18 @@ std::uint32_t archive_rooms(int number, std::uint32_t seed, FloorRooms& out,
     for (int i = 0; i < 8; ++i) {
         for (int ti = 0; ti < kArTierCount; ++ti) {
             const int z = kArTierWalkZ[ti];
-            const auto& verbs = (i == 1 || i == 4) && ti == 0 ? vBreak : vStack;
+            const auto& verbs =
+                ((i == 1 || i == 4) && ti == 0)
+                    ? vBreak
+                    : (((i == 0 || i == 3) && ti == 0) ? vReading : vStack);
             decl(kZoneCoords[i][0], kZoneCoords[i][1], z, 10, 10, 4, 0u, verbs);
         }
     }
+
+    decl(29, 22, 1, 20, 5, 1, 0u, vStack);
+    decl(93, 86, 1, 20, 5, 1, 0u, vStack);
+    decl(11, 11, 19, 4, 10, 4, 0u, vFoyer);
+    decl(75, 75, 19, 4, 10, 4, 0u, vFoyer);
 
     return count;
 }

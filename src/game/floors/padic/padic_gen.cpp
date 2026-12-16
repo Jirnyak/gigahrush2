@@ -516,7 +516,7 @@ void stamp_sandwich(MacroGrid& g, SubField<CellType>& sm, const Plan& p,
                 put_bits(g, sm, x, y, zc, kFloorW, kAllBits, floorMat);
                 if (!fragileFloor)
                     put_bits(g, sm, x, y, zc, kCeilW, kAllBits, ceilMat);
-                if (ck == 0 && (zc == 2 || (zc % 12) == 2)) {
+                if (ck == 0 && (zc == 2 || zc == 5 || zc == kMacroDim - 1 || (zc % 12) == 2)) {
                     const CellType hubMats[4] = {
                         mats().ceramic_tile,
                         mats().lino,
@@ -545,7 +545,8 @@ void stamp_sandwich(MacroGrid& g, SubField<CellType>& sm, const Plan& p,
     }
 }
 
-void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b) {
+void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b,
+                 std::uint32_t floorSalt) {
     const bool basement = b <= kBasementTopZ;
     const bool attic = b > kHiveTopZ;
     const std::uint32_t storeyIdx = static_cast<std::uint32_t>(b / kStorey);
@@ -617,8 +618,10 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b) {
                 static_cast<std::uint32_t>(w.c) * 374761393u);
 
             bool communalBreach = false;
+            const int breachK = 6 + static_cast<int>((wh >> 5) % 12u);
             if (!basement && !attic && w.kind == 1 && !gap &&
-                (storeyIdx % 6u) == 3u && (k == 10 || k == 11)) {
+                ((storeyIdx + (floorSalt & 3u)) % 5u) == 2u &&
+                (k == breachK || k == breachK + 1)) {
                 communalBreach = true;
             }
 
@@ -633,7 +636,7 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b) {
             } else if (w.kind == 1 || w.kind == 2) {
                 wmat = mats().painted_concrete;
             } else if (k0 == 2 || k1 == 2 || k0 == 3 || k1 == 3) {
-                wmat = (wh & 1u) != 0u ? mats().white_ceramic_tile
+                wmat = (wh & 3u) != 0u ? mats().white_ceramic_tile
                                        : mats().ceramic_tile;
             } else if (w.kind == 3 || k0 == 4 || k1 == 4) {
                 wmat = (wh & 1u) != 0u ? mats().brick : mats().painted_wood;
@@ -646,11 +649,30 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b) {
                     put_bits(g, sm, x, y, b + 1, wz, pat, wmat);
                 }
             } else if (communalBreach) {
-                for (int wz = 0; wz < 3; ++wz)
-                    put_bits(g, sm, x, y, b, wz, pat, mats().rubble_concrete);
+                for (int wz = 0; wz < 2; ++wz)
+                    put_bits(g, sm, x, y, b, wz, pat,
+                             wz == 1 ? mats().painted_wood : mats().rubble_concrete);
             }
             for (int wz = 0; wz < 6; ++wz)
                 put_bits(g, sm, x, y, b + 2, wz, pat, wmat);
+        }
+    }
+
+    if (b >= 6 && (storeyIdx % 4u) == (floorSalt & 3u)) {
+        const std::uint32_t bh = hash_u32(floorSalt ^ (storeyIdx * 0x85EBCA6Bu));
+        const int ci = static_cast<int>(bh & 3u);
+        const int corrC = kCorr0 + ci * kLatticeSpacing;
+        const int along = kCorr0 + static_cast<int>((bh >> 4) & 3u) * kLatticeSpacing + 6;
+        const bool alongX = ((bh >> 8) & 1u) == 0u;
+        const int rx = alongX ? wrap_macro(along) : wrap_macro(corrC);
+        const int ry = alongX ? wrap_macro(corrC) : wrap_macro(along);
+        if (fast_hub_near(rx, ry) < 0 && !is_lattice_shaft_cell(rx, ry) &&
+            !is_torus_well(rx, ry) && p.grate[p2(rx, ry)] == 0u) {
+            for (int wz = 0; wz < 4; ++wz) {
+                put_bits(g, sm, rx, ry, b, wz,
+                         wz < 2 ? 0x003C7E7E7E3C0000ull : 0x00003C3C3C000000ull,
+                         (wz & 1) == 0 ? mats().rubble_concrete : mats().rubble);
+            }
         }
     }
 }
@@ -778,7 +800,7 @@ void generate_padic_floor(World& world, int number, const FloorSpec&,
     for (int b = 0; b <= kLastBase; b += kStorey) {
         const std::uint32_t sh = hash_u32(floorSalt ^ static_cast<std::uint32_t>(b));
         stamp_sandwich(g, sm, p, b + 2);
-        stamp_walls(g, sm, p, b);
+        stamp_walls(g, sm, p, b, floorSalt);
         for (std::size_t s = 0; s < p.stairs.size(); ++s)
             stamp_stair(g, sm, p.stairs[s], b,
                         hash_u32(sh ^ (0x57A12u + static_cast<std::uint32_t>(s))));
@@ -848,8 +870,21 @@ std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out,
     declared[kLeafToilet][kVerbDrink] = 10;
     const std::uint16_t tags[4] = {0, 0, 0, 0};
 
+    std::int16_t declStair[kVerbCount] = {};
+    declStair[kVerbSocial] = 2;
     std::uint32_t n = 0;
     for (int b = 0; b <= kLastBase; b += kStorey) {
+        for (const PlanStair& st : p.stairs) {
+            const RoomBox landing{
+                w8(static_cast<int>(st.x) - 2),
+                w8(static_cast<int>(st.y) - 3),
+                static_cast<std::uint8_t>(b),
+                6u, 2u, static_cast<std::uint8_t>(kStorey)};
+            const std::uint16_t owner =
+                floor_room_owner(spec, seed, number, n, 0u);
+            if (room_declare(out, &landing, 1, 0u, owner, declStair) != kNoRoom)
+                ++n;
+        }
         for (std::size_t ri = 0u; ri < p.rooms.size(); ++ri) {
             if (is_room_excluded_at(p, ri, b)) continue;
             const PlanRoom& pr = p.rooms[ri];

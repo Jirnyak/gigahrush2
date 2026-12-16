@@ -263,7 +263,6 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
     const int s1aX0 = (laySalt & 1u) == 0u ? 28 : 38;
     const int s1bX0 = ((laySalt >> 1) & 1u) == 0u ? 54 : 114;
     const int s2North = static_cast<int>((laySalt >> 2) & 1u);
-    const int quadRot = static_cast<int>((laySalt >> 5) & 3u);
 
     const GravityFrame gf = steer_frame_of(&world.gravity());
     const std::uint8_t upFace = anchor_face_pack(gf.axis, gf.upSign);
@@ -273,6 +272,18 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
     constexpr float kHalfPi = 1.5707963267948966f;
     std::uint32_t placed = 0u;
 
+    const LightId hubPrimary[4] = {
+        light_row("lift_beacon_cyan"),
+        light_row("sodium_depot_lamp"),
+        light_row("quartz_uv_lamp"),
+        light_row("lift_beacon_red"),
+    };
+    const LightId hubSecondary[4] = {
+        light_row("drl_fluorescent"),
+        light_row("duty_lantern"),
+        light_row("quartz_uv_lamp"),
+        light_row("emergency_red_plafon"),
+    };
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t hx = 0u, hy = 0u;
         fast_hub_cell(hub, hx, hy);
@@ -283,15 +294,11 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
 
         if (met_try_hang_light(reg, world, layer, occupied, cx, cy + 3, 9,
                                downFace, PropId::BareBulb,
-                               light_row("lift_beacon_cyan"), 0.14f, 0.0f))
+                               hubPrimary[hub & 3], 0.14f, 0.0f))
             ++placed;
-        const int qStyle = (hub + quadRot) & 3;
-        const LightId hubAux = qStyle == 0 ? light_row("bunker_cage_lamp")
-            : (qStyle == 1 ? light_row("sodium_depot_lamp")
-                           : (qStyle == 2 ? light_row("drl_fluorescent")
-                                          : light_row("welding_floodlight")));
         if (met_try_hang_light(reg, world, layer, occupied, cx - 3, cy - 3, 9,
-                               downFace, PropId::BareBulb, hubAux, 0.14f, 0.0f))
+                               downFace, PropId::BareBulb,
+                               hubSecondary[hub & 3], 0.14f, 0.0f))
             ++placed;
 
         if (met_place_wall_fixture(reg, world, layer, cx - 6, cy, 4,
@@ -302,6 +309,16 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
         if (met_place_wall_fixture(reg, world, layer, cx + 6, cy, 4,
                                    anchor_face_pack(0, -1),
                                    PropId::SignLiftShaft, 0.040f, 0.24f,
+                                   kMetCrateNone, ctx.number, lh) != entt::null)
+            ++placed;
+        if (met_place_wall_fixture(reg, world, layer, cx - 6, cy + 2, 4,
+                                   anchor_face_pack(0, +1),
+                                   PropId::NoticeBoard, 0.080f, 0.24f,
+                                   kMetCrateNone, ctx.number, lh) != entt::null)
+            ++placed;
+        if (met_place_wall_fixture(reg, world, layer, cx + 6, cy - 2, 4,
+                                   anchor_face_pack(0, -1),
+                                   PropId::ElectricalShield, 0.279f, 0.20f,
                                    kMetCrateNone, ctx.number, lh) != entt::null)
             ++placed;
 
@@ -322,27 +339,63 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                                anchor_face_pack(0, -1), PropId::SupplyCrate,
                                kNoInteract, kNoLight, kMetCratePublicBox))
             ++placed;
+        if (met_try_stand_prop(reg, world, layer, occupied, ctx.number, lh ^ 4u,
+                               cx - 4, cy + 3, 2, upFace,
+                               anchor_face_pack(0, +1), PropId::Radiator,
+                               kNoInteract, kNoLight, kMetCrateNone))
+            ++placed;
+        if (met_try_stand_prop(reg, world, layer, occupied, ctx.number, lh ^ 5u,
+                               cx + 3, cy - 3, 2, upFace,
+                               anchor_face_pack(0, -1), PropId::MetalChair,
+                               kNoInteract, kNoLight, kMetCrateNone))
+            ++placed;
     }
 
     for (int line = 0; line < 2; ++line) {
         const int yBase = line == 0 ? 25 : 89;
         const int stX0 = line == 0 ? 6 : 70;
         const int stX1 = line == 0 ? 49 : 113;
+        const int yPlatSCol = line == 0 ? 20 : 84;
+        const int yPlatNCol = line == 0 ? 39 : 103;
+        const int yPlatSWall = line == 0 ? 18 : 82;
+        const int yPlatNWall = line == 0 ? 41 : 105;
+
+        for (int x = stX0 + 2; x <= stX1 - 1; x += 8) {
+            const bool warm = ((x >> 3) & 1) == 0;
+            const LightId platLid =
+                warm ? light_row("sodium_depot_lamp")
+                     : light_row("drl_fluorescent");
+            const LightId oppLid =
+                warm ? light_row("drl_fluorescent")
+                     : light_row("duty_lantern");
+            if (met_try_hang_light(reg, world, layer, occupied, x, yPlatSCol, 6,
+                                   anchor_face_pack(1, +1), PropId::FloodLamp,
+                                   platLid, 0.14f, 0.0f))
+                ++placed;
+            if (met_try_hang_light(reg, world, layer, occupied, x, yPlatNCol, 6,
+                                   anchor_face_pack(1, -1), PropId::FloodLamp,
+                                   oppLid, 0.14f, 0.0f))
+                ++placed;
+        }
 
         for (int x = 2; x < kMacroDim; x += 12) {
             const bool inSt = (x >= stX0 && x <= stX1);
             if (inSt) {
                 if (met_try_hang_light(reg, world, layer, occupied, x,
-                                       yBase - 3, 14, downFace,
+                                       yBase - 3, 16, downFace,
                                        PropId::FloodLamp,
-                                       light_row("sodium_depot_lamp"), 0.16f,
-                                       0.0f))
+                                       ((x / 12) & 1) == 0
+                                           ? light_row("drl_fluorescent")
+                                           : light_row("sodium_depot_lamp"),
+                                       0.16f, 0.0f))
                     ++placed;
                 if (met_try_hang_light(reg, world, layer, occupied, x,
-                                       yBase + 12, 14, downFace,
+                                       yBase + 12, 16, downFace,
                                        PropId::FloodLamp,
-                                       light_row("sodium_depot_lamp"), 0.16f,
-                                       0.0f))
+                                       ((x / 12) & 1) == 0
+                                           ? light_row("sodium_depot_lamp")
+                                           : light_row("drl_fluorescent"),
+                                       0.16f, 0.0f))
                     ++placed;
             } else {
                 if (met_try_hang_light(reg, world, layer, occupied, x,
@@ -360,7 +413,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
             }
         }
 
-        for (int x = stX0 + 4; x <= stX1 - 4; x += 8) {
+        for (int x = stX0 + 4; x <= stX1 - 4; x += 6) {
             if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
                                    hash_u32(salt ^ static_cast<std::uint32_t>(x * 13 + line)),
                                    x, yBase - 4, 2, upFace,
@@ -376,6 +429,55 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                                    kMetCrateNone))
                 ++placed;
         }
+        for (int x = stX0 + 5; x <= stX1 - 5; x += 14) {
+            if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                                   salt ^ static_cast<std::uint32_t>(x * 29),
+                                   x, yPlatSCol - 1, 2, upFace,
+                                   anchor_face_pack(1, +1), PropId::Radiator,
+                                   kNoInteract, kNoLight, kMetCrateNone))
+                ++placed;
+            if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                                   salt ^ static_cast<std::uint32_t>(x * 31),
+                                   x, yPlatNCol + 1, 2, upFace,
+                                   anchor_face_pack(1, -1), PropId::Radiator,
+                                   kNoInteract, kNoLight, kMetCrateNone))
+                ++placed;
+            if (met_place_wall_fixture(reg, world, layer, x + 2, yPlatSWall, 4,
+                                       anchor_face_pack(1, +1),
+                                       ((x / 14) & 1) == 0
+                                           ? PropId::NoticeBoard
+                                           : PropId::SignMetroShelter,
+                                       0.080f, 0.24f, kMetCrateNone,
+                                       ctx.number, salt) != entt::null)
+                ++placed;
+            if (met_place_wall_fixture(reg, world, layer, x + 2, yPlatNWall, 4,
+                                       anchor_face_pack(1, -1),
+                                       ((x / 14) & 1) == 0
+                                           ? PropId::SignMetroShelter
+                                           : PropId::NoticeBoard,
+                                       0.080f, 0.24f, kMetCrateNone,
+                                       ctx.number, salt) != entt::null)
+                ++placed;
+        }
+        if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                               salt ^ static_cast<std::uint32_t>(line * 97 + 1),
+                               stX0 + 3, yBase - 4, 2, upFace,
+                               anchor_face_pack(1, +1), PropId::DrinkingFountain,
+                               interact_row("drinking_fountain"), kNoLight,
+                               kMetCrateNone))
+            ++placed;
+        if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                               salt ^ static_cast<std::uint32_t>(line * 97 + 2),
+                               stX1 - 3, yBase + 13, 2, upFace,
+                               anchor_face_pack(1, -1), PropId::CableDrum,
+                               kNoInteract, kNoLight, kMetCrateNone))
+            ++placed;
+        if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                               salt ^ static_cast<std::uint32_t>(line * 97 + 3),
+                               stX1 - 5, yBase + 13, 2, upFace,
+                               anchor_face_pack(1, -1), PropId::MineCart,
+                               kNoInteract, kNoLight, kMetCrateNone))
+            ++placed;
 
         const int carX0[3] = {
             line == 0 ? 10 : 74,
@@ -388,13 +490,30 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                 hash_u32(salt ^ static_cast<std::uint32_t>(line * 71 + ci * 19));
             if (met_try_hang_light(reg, world, layer, occupied, cx + 4,
                                    yBase + 1, 5, downFace, PropId::BareBulb,
-                                   light_row("duty_lantern"), 0.12f, 0.0f))
+                                   ci == 1 ? light_row("drl_fluorescent")
+                                           : light_row("duty_lantern"),
+                                   0.12f, 0.0f))
                 ++placed;
             if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
                                    ch ^ 1u, cx + 3, yBase + 2, 2, upFace,
                                    anchor_face_pack(1, -1), PropId::Bench,
                                    interact_row("bench"), kNoLight,
                                    kMetCrateNone))
+                ++placed;
+            if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                                   ch ^ 3u, cx + 1, yBase + 2, 2, upFace,
+                                   anchor_face_pack(1, -1), PropId::MetalChair,
+                                   kNoInteract, kNoLight, kMetCrateNone))
+                ++placed;
+            if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                                   ch ^ 4u, cx + 5, yBase + 2, 2, upFace,
+                                   anchor_face_pack(1, -1),
+                                   ci == 0 ? PropId::WoodBox
+                                           : (ci == 1 ? PropId::CableDrum
+                                                      : PropId::GasCylinder),
+                                   kNoInteract, kNoLight,
+                                   ci == 0 ? kMetCrateDepotTool
+                                           : kMetCrateNone))
                 ++placed;
             if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
                                    ch ^ 2u, cx + 6, yBase + 2, 2, upFace,
@@ -461,6 +580,36 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                            48, 65, 2, upFace, anchor_face_pack(1, +1),
                            PropId::Terminal, interact_row("terminal"),
                            light_row("terminal"), kMetCrateNone))
+        ++placed;
+    if (met_try_stand_prop(reg, world, layer, occupied, ctx.number, salt ^ 18u,
+                           49, 65, 2, upFace, anchor_face_pack(1, +1),
+                           PropId::MetalChair, kNoInteract, kNoLight,
+                           kMetCrateNone))
+        ++placed;
+    if (met_try_stand_prop(reg, world, layer, occupied, ctx.number, salt ^ 19u,
+                           45, 65, 2, upFace, anchor_face_pack(0, +1),
+                           PropId::Radiator, kNoInteract, kNoLight,
+                           kMetCrateNone))
+        ++placed;
+    if (met_try_stand_prop(reg, world, layer, occupied, ctx.number, salt ^ 20u,
+                           47, 57, 2, upFace, anchor_face_pack(0, +1),
+                           PropId::MetalChair, kNoInteract, kNoLight,
+                           kMetCrateNone))
+        ++placed;
+    if (met_try_stand_prop(reg, world, layer, occupied, ctx.number, salt ^ 21u,
+                           58, 53, 2, upFace, anchor_face_pack(1, +1),
+                           PropId::ToiletPan, interact_row("toilet_pan"),
+                           kNoLight, kMetCrateNone))
+        ++placed;
+    if (met_try_stand_prop(reg, world, layer, occupied, ctx.number, salt ^ 22u,
+                           60, 53, 2, upFace, anchor_face_pack(1, +1),
+                           PropId::Sink, interact_row("sink"), kNoLight,
+                           kMetCrateNone))
+        ++placed;
+    if (met_try_stand_prop(reg, world, layer, occupied, ctx.number, salt ^ 23u,
+                           58, 58, 2, upFace, anchor_face_pack(1, -1),
+                           PropId::Radiator, kNoInteract, kNoLight,
+                           kMetCrateNone))
         ++placed;
     if (met_try_stand_prop(reg, world, layer, occupied, ctx.number, salt ^ 17u,
                            58, 65, 2, upFace, anchor_face_pack(0, -1),
@@ -599,10 +748,30 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                 ++placed;
             }
         }
+        if (used < nSpots && herm && b0.sz >= 3u) {
+            const StandSpot& sp = spots[used];
+            if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                                   rh ^ 0x102u, sp.cx, sp.cy, sp.cz,
+                                   sp.floorFace, sp.backFace, PropId::MetalChair,
+                                   kNoInteract, kNoLight, kMetCrateNone)) {
+                ++used;
+                ++placed;
+            }
+        }
+        if (used < nSpots && b0.sz >= 3u) {
+            const StandSpot& sp = spots[used];
+            if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                                   rh ^ 0x103u, sp.cx, sp.cy, sp.cz,
+                                   sp.floorFace, sp.backFace, PropId::Radiator,
+                                   kNoInteract, kNoLight, kMetCrateNone)) {
+                ++used;
+                ++placed;
+            }
+        }
         if (used < nSpots) {
             const StandSpot& sp = spots[used];
             const MetCratePreset pr = herm
-                ? kMetCrateGuardLocker
+                ? kMetCrateMetroLocker
                 : (decl[kVerbToilet] > 0 ? kMetCrateMedicalCrate
                                          : kMetCratePlumberCloset);
             if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,

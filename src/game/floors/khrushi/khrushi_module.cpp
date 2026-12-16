@@ -1385,6 +1385,45 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                         ++count;
                     }
                 }
+                const int cdx = wrap_macro(rc - kFastLobbyR + 1);
+                const int cdy = wrap_macro(cc - kFastLobbyR);
+                const std::uint32_t cdci = kh_ci(cdx, cdy, kKhrushiGroundCoord);
+                if (!court_busy(cdci) &&
+                    grid.mask(cdx, cdy, kKhrushiGroundCoord).empty() &&
+                    grid.mask(cdx, cdy, kKhrushiGroundCoord + 1).empty() &&
+                    surface_face_at(grid, cdx, cdy, kKhrushiSlabZ, upFace).columns >= 56) {
+                    if (place_prop_standing(reg, world, layer, cdx, cdy,
+                                            kKhrushiSlabZ, upFace,
+                                            anchor_face_pack(0, +1),
+                                            PropId::CableDrum) != entt::null) {
+                        courtUsed.push_back(cdci);
+                        ++count;
+                    }
+                }
+                const int spx = wrap_macro(rc + kFastLobbyR);
+                const int spy = wrap_macro(cc + kFastLobbyR);
+                const int sax = wrap_macro(spx - 1);
+                const std::uint32_t spci = kh_ci(sax, spy, kKhrushiGroundCoord);
+                const SurfaceFace spfw = surface_face_at(
+                    grid, spx, spy, kKhrushiGroundCoord, anchor_face_pack(0, -1));
+                if (!court_busy(spci) &&
+                    grid.mask(sax, spy, kKhrushiGroundCoord).empty() &&
+                    spfw.columns >= 32) {
+                    const float rec = static_cast<float>(spfw.layer) * kVoxelSize;
+                    const float slide = 0.5f * kCellSize - (0.02f + 0.02f);
+                    const vec3 spos{
+                        (static_cast<float>(sax) + 0.5f) * kCellSize + (slide + rec),
+                        (static_cast<float>(spy) + 0.5f) * kCellSize,
+                        (static_cast<float>(kKhrushiGroundCoord) + 0.5f) * kCellSize + 0.28f,
+                    };
+                    if (spawn_prop_from_id(reg, world, spos,
+                                           anchor_from_surface(spfw),
+                                           PropId::SignLiftShaft, layer,
+                                           -kKhHalfPi) != entt::null) {
+                        courtUsed.push_back(spci);
+                        ++count;
+                    }
+                }
             }
         }
     }
@@ -1433,8 +1472,21 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 ++count;
             }
         }
-        const int dxFuel = wrap_macro(static_cast<int>(sb.x0) + 4);
+        const int dxAcid = wrap_macro(static_cast<int>(sb.x0) + 3);
         const int dyFuel = wrap_macro(static_cast<int>(sb.y0) + 2);
+        const std::uint32_t aci = kh_ci(dxAcid, dyFuel, pz);
+        if (!court_busy(aci) && grid.mask(dxAcid, dyFuel, pz).empty() &&
+            grid.mask(dxAcid, dyFuel, pz + 1).empty() &&
+            surface_face_at(grid, dxAcid, dyFuel, kKhrushiSlabZ, upFace).columns >= 56) {
+            if (place_prop_standing(reg, world, layer, dxAcid, dyFuel,
+                                    kKhrushiSlabZ, upFace,
+                                    anchor_face_pack(1, -1),
+                                    PropId::AcidCanister) != entt::null) {
+                courtUsed.push_back(aci);
+                ++count;
+            }
+        }
+        const int dxFuel = wrap_macro(static_cast<int>(sb.x0) + 4);
         const std::uint32_t fci = kh_ci(dxFuel, dyFuel, pz);
         if (!court_busy(fci) && grid.mask(dxFuel, dyFuel, pz).empty() &&
             grid.mask(dxFuel, dyFuel, pz + 1).empty() &&
@@ -1504,6 +1556,40 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                                        anchor_from_surface(sfw), fpid, layer,
                                        fyaw) != entt::null) {
                     courtUsed.push_back(afci);
+                    ++count;
+                }
+            }
+        }
+
+        const int lwx = wrap_macro(static_cast<int>(e.x) - fdx);
+        const int lwy = wrap_macro(static_cast<int>(e.y) - fdy);
+        const int lax = wrap_macro(lwx + e.dx);
+        const int lay = wrap_macro(lwy + e.dy);
+        const std::uint32_t laci = kh_ci(lax, lay, wz);
+        if (!court_busy(laci) && grid.mask(lax, lay, wz).empty() &&
+            surface_face_at(grid, lax, lay, kKhrushiSlabZ, upFace).columns >= 48) {
+            const SurfaceFace lsfn = surface_face_at(grid, lwx, lwy, wz, wallFace);
+            if (lsfn.columns >= 32) {
+                const PropId lpid = ((di & 3u) == 0u) ? PropId::SignDanger6000v
+                                                      : PropId::SignLiftShaft;
+                const float recess =
+                    static_cast<float>(dir > 0 ? kSubDim - 1 - lsfn.layer : lsfn.layer) *
+                    kVoxelSize;
+                const float slide = 0.5f * kCellSize - (0.02f + 0.02f);
+                vec3 lpos{
+                    (static_cast<float>(lax) + 0.5f) * kCellSize,
+                    (static_cast<float>(lay) + 0.5f) * kCellSize,
+                    (static_cast<float>(wz) + 0.5f) * kCellSize + 0.30f,
+                };
+                if (axis == 0) lpos.x += static_cast<float>(-dir) * (slide + recess);
+                else lpos.y += static_cast<float>(-dir) * (slide + recess);
+                const float lyaw = axis == 0
+                    ? (dir > 0 ? kKhHalfPi : -kKhHalfPi)
+                    : (dir > 0 ? 0.0f : kKhPi);
+                if (spawn_prop_from_id(reg, world, lpos,
+                                       anchor_from_surface(lsfn), lpid, layer,
+                                       lyaw) != entt::null) {
+                    courtUsed.push_back(laci);
                     ++count;
                 }
             }
@@ -1630,11 +1716,13 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
         return entt::null;
     };
 
+    constexpr std::uint32_t kKhMaxRoomLamps = 175u;
     for (std::size_t i = 0; i < ctx.rooms.size(); ++i) {
         const RoomId id = static_cast<RoomId>(i + 1);
         const auto declared = ctx.rooms.room_declared(id);
         const auto rboxes = ctx.rooms.room_boxes(id);
         if (rboxes.empty()) continue;
+        if (rboxes[0].sx >= 8u || rboxes[0].sy >= 8u) continue;
 
         int floorCz = -1;
         SurfaceFace sff{};
@@ -1646,27 +1734,30 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
             const int ceilCz = hCeil >> 3;
             const std::uint32_t lh = hash_u32(
                 salt ^ 0x4C414D50u ^ (static_cast<std::uint32_t>(id) * 0x9E3779B9u));
+            const bool lowStorey = rboxes[0].z <= 8u;
             bool wantLamp = false;
             LightId roomLid = light_row("flat_bulb");
-            if (declared[kVerbShelter] > 0) {
-                wantLamp = (lh % 3u) == 0u;
-                roomLid = light_row("bunker_cage_lamp");
-            } else if (declared[kVerbSocial] > 0) {
-                wantLamp = (lh % 23u) == 0u;
-                roomLid = light_row("flat_bulb");
-            } else if (declared[kVerbEat] > 0) {
-                wantLamp = (lh % 29u) == 0u;
-                roomLid = (lh & 8u) != 0u ? light_row("drl_fluorescent")
-                                          : light_row("flat_bulb");
-            } else if (declared[kVerbSleep] > 0) {
-                wantLamp = (lh % 37u) == 0u;
-                roomLid = light_row("flat_bulb");
-            } else if (declared[kVerbToilet] > 0) {
-                wantLamp = (lh % 43u) == 0u;
-                roomLid = light_row("bunker_cage_lamp");
-            } else if (declared[kVerbStore] > 0) {
-                wantLamp = (lh % 47u) == 0u;
-                roomLid = light_row("duty_lantern");
+            if (roomLamps < kKhMaxRoomLamps) {
+                if (declared[kVerbShelter] > 0) {
+                    wantLamp = (lh % (lowStorey ? 2u : 3u)) == 0u;
+                    roomLid = light_row("bunker_cage_lamp");
+                } else if (declared[kVerbSocial] > 0) {
+                    wantLamp = (lh % (lowStorey ? 3u : 11u)) == 0u;
+                    roomLid = light_row("flat_bulb");
+                } else if (declared[kVerbEat] > 0) {
+                    wantLamp = (lh % (lowStorey ? 5u : 17u)) == 0u;
+                    roomLid = (lh & 8u) != 0u ? light_row("drl_fluorescent")
+                                              : light_row("flat_bulb");
+                } else if (declared[kVerbSleep] > 0) {
+                    wantLamp = (lh % (lowStorey ? 6u : 23u)) == 0u;
+                    roomLid = light_row("flat_bulb");
+                } else if (declared[kVerbToilet] > 0) {
+                    wantLamp = (lh % (lowStorey ? 7u : 29u)) == 0u;
+                    roomLid = light_row("bunker_cage_lamp");
+                } else if (declared[kVerbStore] > 0) {
+                    wantLamp = (lh % (lowStorey ? 9u : 37u)) == 0u;
+                    roomLid = light_row("duty_lantern");
+                }
             }
             if (wantLamp) {
                 const int lx = wrap_macro(static_cast<int>(rboxes[0].x) +
@@ -1808,6 +1899,21 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
         if (declared[kVerbSocial] > 0) {
             const std::uint32_t ch = hash_u32(
                 salt ^ 0x43524154u ^ (static_cast<std::uint32_t>(id) * 0x9E3779B9u));
+            if (rboxes[0].z <= 12u) {
+                if (try_place_room_item(id, rboxes[0], floorCz, sff, hFloor, pl,
+                                        ch ^ 0x43484152u, PropId::MetalChair,
+                                        0.460f, 0.460f, 0.840f) != entt::null) {
+                    ++count;
+                    ++furnished;
+                }
+                if ((ch & 1u) == 0u &&
+                    try_place_room_item(id, rboxes[0], floorCz, sff, hFloor, pl,
+                                        ch ^ 0x52414449u, PropId::Radiator,
+                                        0.860f, 0.180f, 0.620f) != entt::null) {
+                    ++count;
+                    ++furnished;
+                }
+            }
             if ((ch & 3u) == 0u) {
                 const std::uint32_t role = (ch >> 2) & 3u;
                 if (role == 0u) {
@@ -1853,6 +1959,16 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                         ++furnished;
                     }
                 }
+            }
+        }
+        if (declared[kVerbSleep] >= 25 && rboxes[0].z <= 10u && (id & 1u) == 0u) {
+            const std::uint32_t rh = hash_u32(
+                salt ^ 0x52414442u ^ (static_cast<std::uint32_t>(id) * 0x85EBCA6Bu));
+            if (try_place_room_item(id, rboxes[0], floorCz, sff, hFloor, pl,
+                                    rh, PropId::Radiator,
+                                    0.860f, 0.180f, 0.620f) != entt::null) {
+                ++count;
+                ++furnished;
             }
         }
         if (roomPlaced == 0u) ++noSpot;

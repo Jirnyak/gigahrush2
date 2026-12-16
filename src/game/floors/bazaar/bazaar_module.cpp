@@ -18,7 +18,7 @@ namespace {
 
 inline constexpr int kBazTierCount = 5;
 inline constexpr int kBazTierWalkZ[kBazTierCount] = {3, 8, 13, 18, 23};
-inline constexpr std::uint32_t kBazMaxLights = 228u;
+inline constexpr std::uint32_t kBazMaxLights = 264u;
 inline constexpr std::uint8_t kFacePosZ = 4u;
 inline constexpr std::uint8_t kFaceNegZ = 5u;
 
@@ -90,6 +90,7 @@ void baz_place_hub_plazas(const FloorPlaceCtx& ctx, BazLightBudget& budget,
     const LightId lEmerg = light_row("emergency_red_plafon");
     const LightId lTerm = light_row("terminal");
     const InteractId iCash = interact_row("cash_desk");
+    const InteractId iTerm = interact_row("terminal");
     const InteractId iFountain = interact_row("drinking_fountain");
     const InteractId iBench = interact_row("bench");
     const InteractId iTable = interact_row("kitchen_table");
@@ -124,6 +125,16 @@ void baz_place_hub_plazas(const FloorPlaceCtx& ctx, BazLightBudget& budget,
             }
             ++placed;
         }
+        const Entity netTerm =
+            baz_place_stand(ctx, hx - 4, hy - 2, 2, 1u, PropId::Terminal);
+        if (netTerm != entt::null) {
+            attach_prop_interact(ctx.reg, netTerm, iTerm);
+            if (budget.used < kBazMaxLights && lTerm != kNoLight) {
+                attach_prop_light(ctx.reg, netTerm, lTerm);
+                ++budget.used;
+            }
+            ++placed;
+        }
 
         const Entity tbl =
             baz_place_stand(ctx, hx - 4, hy - 4, 2, 1u, PropId::KitchenTable);
@@ -131,6 +142,21 @@ void baz_place_hub_plazas(const FloorPlaceCtx& ctx, BazLightBudget& budget,
             attach_prop_interact(ctx.reg, tbl, iTable);
             ++placed;
         }
+        if (baz_place_stand(ctx, hx - 3, hy - 4, 2, 1u, PropId::MetalChair) !=
+            entt::null)
+            ++placed;
+        if (baz_place_stand(ctx, hx - 5, hy - 4, 2, 0u, PropId::MetalChair) !=
+            entt::null)
+            ++placed;
+        if (baz_place_stand(ctx, hx + 4, hy + 2, 2, 0u, PropId::Radiator) !=
+            entt::null)
+            ++placed;
+        if (baz_place_stand(ctx, hx - 5, hy + 2, 2, 1u,
+                            PropId::ElectricalShield) != entt::null)
+            ++placed;
+        if (baz_place_stand(ctx, hx + 4, hy - 5, 2, 2u, PropId::WaterValve) !=
+            entt::null)
+            ++placed;
         const Entity bn =
             baz_place_stand(ctx, hx + 5, hy + 4, 2, 0u, PropId::Bench);
         if (bn != entt::null) {
@@ -178,8 +204,14 @@ void baz_place_shanghai_wells_and_garlands(const FloorPlaceCtx& ctx,
     const LightId lSodium = light_row("sodium_depot_lamp");
     const LightId lTerm = light_row("terminal");
     const InteractId iCash = interact_row("cash_desk");
+    const InteractId iTerm = interact_row("terminal");
     const InteractId iBench = interact_row("bench");
     const InteractId iTable = interact_row("kitchen_table");
+    const InteractId iStove = interact_row("kitchen_stove");
+    const InteractId iWb = interact_row("workbench");
+    const InteractId iLab = interact_row("lab_bench");
+    const InteractId iBed = interact_row("bed_cot");
+    const InteractId iSofa = interact_row("sofa");
 
     struct WellDef {
         int ox0, oy0, ox1, oy1, px0, py0, px1, py1;
@@ -188,6 +220,8 @@ void baz_place_shanghai_wells_and_garlands(const FloorPlaceCtx& ctx,
         {26, 26, 66, 66, 38, 38, 54, 54},
         {86, 86, 122, 122, 96, 96, 112, 112},
     };
+    const int seedOff = static_cast<int>(
+        hash3(static_cast<std::uint32_t>(ctx.number), ctx.seed, 0xB477u) % 5u);
 
     for (int wi = 0; wi < 2; ++wi) {
         const WellDef& w = kWells[wi];
@@ -208,6 +242,7 @@ void baz_place_shanghai_wells_and_garlands(const FloorPlaceCtx& ctx,
             const int floorZ = kBazTierWalkZ[ti] - 1;
             const int ceilZ =
                 (ti + 1 < kBazTierCount) ? (kBazTierWalkZ[ti + 1] - 1) : 31;
+            const int theme = (ti + wi * 2 + seedOff) % 5;
 
             const int bulbXs[3] = {w.ox0 + 6, midX, w.ox1 - 6};
             const int bulbYs[3] = {w.oy0 + 6, midY, w.oy1 - 6};
@@ -247,22 +282,22 @@ void baz_place_shanghai_wells_and_garlands(const FloorPlaceCtx& ctx,
                     ++placed;
             }
 
+            const std::uint32_t saltBase =
+                300u + static_cast<std::uint32_t>(wi * 40 + ti * 8);
             if (baz_place_crate(
                     ctx, w.ox0 + 7, w.oy0 + 6, floorZ, 2u, PropId::WoodBox,
                     (ti & 1) == 0 ? container_row("public_box")
                                   : container_row("contraband_stash"),
-                    300u + static_cast<std::uint32_t>(wi * 16 + ti)) !=
-                entt::null)
+                    saltBase) != entt::null)
                 ++placed;
             if (baz_place_crate(
                     ctx, w.ox1 - 7, w.oy1 - 6, floorZ, 3u, PropId::SupplyCrate,
-                    (ti & 1) == 0 ? container_row("room_stash")
-                                  : container_row("public_box"),
-                    350u + static_cast<std::uint32_t>(wi * 16 + ti)) !=
-                entt::null)
+                    (ti & 1) == 0 ? container_row("bazaar_lockbox")
+                                  : container_row("room_stash"),
+                    saltBase + 1u) != entt::null)
                 ++placed;
 
-            if (ti == 0 || ti == 2) {
+            if (theme == 0) {
                 const Entity cd = baz_place_stand(ctx, midX, w.oy0 + 5, floorZ,
                                                   2u, PropId::Terminal);
                 if (cd != entt::null) {
@@ -273,10 +308,14 @@ void baz_place_shanghai_wells_and_garlands(const FloorPlaceCtx& ctx,
                     }
                     ++placed;
                 }
-                const Entity bn = baz_place_stand(ctx, midX + 3, w.oy0 + 5,
-                                                  floorZ, 2u, PropId::Bench);
-                if (bn != entt::null) {
-                    attach_prop_interact(ctx.reg, bn, iBench);
+                const Entity nt = baz_place_stand(ctx, midX + 2, w.oy1 - 5,
+                                                  floorZ, 3u, PropId::Terminal);
+                if (nt != entt::null) {
+                    attach_prop_interact(ctx.reg, nt, iTerm);
+                    if (budget.used < kBazMaxLights && lTerm != kNoLight) {
+                        attach_prop_light(ctx.reg, nt, lTerm);
+                        ++budget.used;
+                    }
                     ++placed;
                 }
                 const Entity tb = baz_place_stand(
@@ -285,7 +324,205 @@ void baz_place_shanghai_wells_and_garlands(const FloorPlaceCtx& ctx,
                     attach_prop_interact(ctx.reg, tb, iTable);
                     ++placed;
                 }
+                if (baz_place_stand(ctx, midX - 2, w.oy1 - 5, floorZ, 3u,
+                                    PropId::MetalChair) != entt::null)
+                    ++placed;
+                if (baz_place_stand(ctx, midX - 4, w.oy1 - 5, floorZ, 3u,
+                                    PropId::MetalChair) != entt::null)
+                    ++placed;
+                const Entity bn = baz_place_stand(ctx, midX + 3, w.oy0 + 5,
+                                                  floorZ, 2u, PropId::Bench);
+                if (bn != entt::null) {
+                    attach_prop_interact(ctx.reg, bn, iBench);
+                    ++placed;
+                }
+                if (baz_place_stand(ctx, midX - 4, w.oy0 + 5, floorZ, 2u,
+                                    PropId::NoticeBoard) != entt::null)
+                    ++placed;
+                if (baz_place_stand(ctx, midX + 5, w.oy0 + 5, floorZ, 2u,
+                                    PropId::Radiator) != entt::null)
+                    ++placed;
+                if (baz_place_stand(ctx, midX + 5, w.oy1 - 5, floorZ, 3u,
+                                    PropId::CableDrum) != entt::null)
+                    ++placed;
+                if (baz_place_crate(ctx, midX - 6, w.oy0 + 5, floorZ, 2u,
+                                    PropId::SupplyCrate,
+                                    container_row("bazaar_lockbox"),
+                                    saltBase + 2u) != entt::null)
+                    ++placed;
+            } else if (theme == 1) {
+                const Entity wb = baz_place_stand(
+                    ctx, midX, w.oy0 + 5, floorZ, 2u, PropId::Workbench);
+                if (wb != entt::null) {
+                    attach_prop_interact(ctx.reg, wb, iWb);
+                    ++placed;
+                }
+                if (baz_place_stand(ctx, midX + 2, w.oy0 + 5, floorZ, 2u,
+                                    PropId::MetalChair) != entt::null)
+                    ++placed;
+                if (baz_place_crate(ctx, midX - 3, w.oy0 + 5, floorZ, 2u,
+                                    PropId::WoodBox,
+                                    container_row("weapon_crate"),
+                                    saltBase + 2u) != entt::null)
+                    ++placed;
+                if (baz_place_crate(ctx, midX - 3, w.oy1 - 5, floorZ, 3u,
+                                    PropId::SupplyCrate,
+                                    wi == 0 ? container_row("military_locker")
+                                            : container_row("contraband_stash"),
+                                    saltBase + 3u) != entt::null)
+                    ++placed;
+                if (baz_place_stand(ctx, midX + 3, w.oy1 - 5, floorZ, 3u,
+                                    PropId::CableDrum) != entt::null)
+                    ++placed;
+                if (baz_place_stand(ctx, midX + 5, w.oy0 + 5, floorZ, 2u,
+                                    PropId::ElectricalShield) != entt::null)
+                    ++placed;
+                if (baz_place_stand(ctx, midX, w.oy1 - 5, floorZ, 3u,
+                                    PropId::Radiator) != entt::null)
+                    ++placed;
+                if (baz_place_stand(ctx, midX + 5, w.oy1 - 5, floorZ, 3u,
+                                    PropId::SignDanger6000v) != entt::null)
+                    ++placed;
+            } else if (theme == 2) {
+                const Entity stv = baz_place_stand(
+                    ctx, midX, w.oy0 + 5, floorZ, 2u, PropId::KitchenStove);
+                if (stv != entt::null) {
+                    attach_prop_interact(ctx.reg, stv, iStove);
+                    ++placed;
+                }
+                const Entity tb = baz_place_stand(
+                    ctx, midX - 3, w.oy1 - 5, floorZ, 3u, PropId::KitchenTable);
+                if (tb != entt::null) {
+                    attach_prop_interact(ctx.reg, tb, iTable);
+                    ++placed;
+                }
+                if (baz_place_stand(ctx, midX - 2, w.oy1 - 5, floorZ, 3u,
+                                    PropId::MetalChair) != entt::null)
+                    ++placed;
+                if (baz_place_stand(ctx, midX - 4, w.oy1 - 5, floorZ, 3u,
+                                    PropId::MetalChair) != entt::null)
+                    ++placed;
+                const Entity bn = baz_place_stand(ctx, midX + 3, w.oy1 - 5,
+                                                  floorZ, 3u, PropId::Bench);
+                if (bn != entt::null) {
+                    attach_prop_interact(ctx.reg, bn, iBench);
+                    ++placed;
+                }
+                if (baz_place_stand(ctx, midX + 3, w.oy0 + 5, floorZ, 2u,
+                                    PropId::WaterBarrel) != entt::null)
+                    ++placed;
+                if (baz_place_stand(ctx, midX - 3, w.oy0 + 5, floorZ, 2u,
+                                    PropId::Radiator) != entt::null)
+                    ++placed;
+                if (baz_place_crate(ctx, midX + 5, w.oy0 + 5, floorZ, 2u,
+                                    PropId::SupplyCrate,
+                                    container_row("kitchen_cupboard"),
+                                    saltBase + 2u) != entt::null)
+                    ++placed;
+                if (baz_place_crate(ctx, midX + 5, w.oy1 - 5, floorZ, 3u,
+                                    PropId::WoodBox,
+                                    container_row("room_stash"),
+                                    saltBase + 3u) != entt::null)
+                    ++placed;
+            } else if (theme == 3) {
+                const Entity lb = baz_place_stand(
+                    ctx, midX, w.oy0 + 5, floorZ, 2u, PropId::LabBench);
+                if (lb != entt::null) {
+                    attach_prop_interact(ctx.reg, lb, iLab);
+                    ++placed;
+                }
+                if (baz_place_stand(ctx, midX + 2, w.oy0 + 5, floorZ, 2u,
+                                    PropId::MetalChair) != entt::null)
+                    ++placed;
+                if (baz_place_stand(ctx, midX - 3, w.oy0 + 5, floorZ, 2u,
+                                    PropId::WaterBarrel) != entt::null)
+                    ++placed;
+                if (baz_place_stand(ctx, midX + 4, w.oy0 + 5, floorZ, 2u,
+                                    PropId::AcidCanister) != entt::null)
+                    ++placed;
+                if (baz_place_stand(ctx, midX - 3, w.oy1 - 5, floorZ, 3u,
+                                    PropId::ReagentSack) != entt::null)
+                    ++placed;
+                if (baz_place_stand(ctx, midX, w.oy1 - 5, floorZ, 3u,
+                                    PropId::WaterValve) != entt::null)
+                    ++placed;
+                if (baz_place_stand(ctx, midX + 4, w.oy1 - 5, floorZ, 3u,
+                                    PropId::SignBiohazard) != entt::null)
+                    ++placed;
+                if (baz_place_crate(ctx, midX - 5, w.oy1 - 5, floorZ, 3u,
+                                    PropId::SupplyCrate,
+                                    container_row("contraband_stash"),
+                                    saltBase + 2u) != entt::null)
+                    ++placed;
+                if (baz_place_crate(ctx, midX + 2, w.oy1 - 5, floorZ, 3u,
+                                    PropId::WoodBox,
+                                    container_row("bazaar_lockbox"),
+                                    saltBase + 3u) != entt::null)
+                    ++placed;
+            } else {
+                if (baz_place_crate(ctx, midX, w.oy0 + 5, floorZ, 2u,
+                                    PropId::MedicineCabinet,
+                                    container_row("med_cabinet"),
+                                    saltBase + 2u) != entt::null)
+                    ++placed;
+                const Entity bd = baz_place_stand(
+                    ctx, midX - 3, w.oy0 + 5, floorZ, 2u, PropId::BedCot);
+                if (bd != entt::null) {
+                    attach_prop_interact(ctx.reg, bd, iBed);
+                    ++placed;
+                }
+                const Entity sf = baz_place_stand(
+                    ctx, midX + 3, w.oy1 - 5, floorZ, 3u, PropId::Sofa);
+                if (sf != entt::null) {
+                    attach_prop_interact(ctx.reg, sf, iSofa);
+                    ++placed;
+                }
+                if (baz_place_stand(ctx, midX - 2, w.oy1 - 5, floorZ, 3u,
+                                    PropId::MetalChair) != entt::null)
+                    ++placed;
+                if (baz_place_stand(ctx, midX + 3, w.oy0 + 5, floorZ, 2u,
+                                    PropId::Radiator) != entt::null)
+                    ++placed;
+                if (baz_place_stand(ctx, midX - 5, w.oy1 - 5, floorZ, 3u,
+                                    PropId::NoticeBoard) != entt::null)
+                    ++placed;
+                if (baz_place_stand(ctx, midX + 5, w.oy0 + 5, floorZ, 2u,
+                                    PropId::SignQuarantine) != entt::null)
+                    ++placed;
+                if (baz_place_crate(ctx, midX, w.oy1 - 5, floorZ, 3u,
+                                    PropId::WoodBox,
+                                    container_row("bazaar_lockbox"),
+                                    saltBase + 3u) != entt::null)
+                    ++placed;
             }
+
+            if (baz_place_stand(ctx, w.ox0 + 5, midY - 2, floorZ, 1u,
+                                PropId::CableDrum) != entt::null)
+                ++placed;
+            if (baz_place_stand(ctx, w.ox0 + 5, midY + 2, floorZ, 1u,
+                                PropId::MetalChair) != entt::null)
+                ++placed;
+            if (baz_place_crate(ctx, w.ox0 + 5, midY, floorZ, 1u,
+                                PropId::WoodBox,
+                                (ti & 1) == 0 ? container_row("public_box")
+                                              : container_row("room_stash"),
+                                saltBase + 4u) != entt::null)
+                ++placed;
+            if (baz_place_stand(ctx, w.ox1 - 5, midY - 2, floorZ, 0u,
+                                PropId::NoticeBoard) != entt::null)
+                ++placed;
+            const Entity sideBn = baz_place_stand(
+                ctx, w.ox1 - 5, midY + 2, floorZ, 0u, PropId::Bench);
+            if (sideBn != entt::null) {
+                attach_prop_interact(ctx.reg, sideBn, iBench);
+                ++placed;
+            }
+            if (baz_place_crate(ctx, w.ox1 - 5, midY, floorZ, 0u,
+                                PropId::SupplyCrate,
+                                (ti & 1) == 0 ? container_row("contraband_stash")
+                                              : container_row("bazaar_lockbox"),
+                                saltBase + 5u) != entt::null)
+                ++placed;
         }
     }
 }
@@ -301,6 +538,8 @@ void baz_place_workshops_service_and_s1(const FloorPlaceCtx& ctx,
     const InteractId iToilet = interact_row("toilet_pan");
     const InteractId iSink = interact_row("sink");
     const InteractId iFountain = interact_row("drinking_fountain");
+    const InteractId iTable = interact_row("kitchen_table");
+    const InteractId iBench = interact_row("bench");
 
     const Entity latheA = baz_place_stand(ctx, 68, 79, 2, 0u, PropId::Lathe);
     if (latheA != entt::null) {
@@ -316,6 +555,15 @@ void baz_place_workshops_service_and_s1(const FloorPlaceCtx& ctx,
                         container_row("workshop_cabinet"), 501u) != entt::null)
         ++placed;
     if (baz_place_stand(ctx, 68, 82, 2, 0u, PropId::CableDrum) != entt::null)
+        ++placed;
+    if (baz_place_stand(ctx, 70, 82, 2, 3u, PropId::MetalChair) != entt::null)
+        ++placed;
+    if (baz_place_stand(ctx, 66, 77, 2, 1u, PropId::Radiator) != entt::null)
+        ++placed;
+    if (baz_place_stand(ctx, 72, 77, 2, 0u, PropId::ElectricalShield) !=
+        entt::null)
+        ++placed;
+    if (baz_place_stand(ctx, 66, 82, 2, 1u, PropId::WaterBarrel) != entt::null)
         ++placed;
     if (baz_place_light(ctx, budget, 69, 79, 7, kFaceNegZ, PropId::BareBulb,
                         lDrl, 0.30f) != entt::null)
@@ -333,6 +581,17 @@ void baz_place_workshops_service_and_s1(const FloorPlaceCtx& ctx,
     }
     if (baz_place_crate(ctx, 105, 23, 2, 0u, PropId::WoodBox,
                         container_row("workshop_cabinet"), 502u) != entt::null)
+        ++placed;
+    if (baz_place_stand(ctx, 100, 26, 2, 3u, PropId::CableDrum) != entt::null)
+        ++placed;
+    if (baz_place_stand(ctx, 103, 26, 2, 3u, PropId::MetalChair) != entt::null)
+        ++placed;
+    if (baz_place_stand(ctx, 98, 21, 2, 1u, PropId::Radiator) != entt::null)
+        ++placed;
+    if (baz_place_stand(ctx, 106, 21, 2, 0u, PropId::NoticeBoard) != entt::null)
+        ++placed;
+    if (baz_place_stand(ctx, 98, 26, 2, 1u, PropId::ElectricalShield) !=
+        entt::null)
         ++placed;
     if (baz_place_light(ctx, budget, 102, 24, 7, kFaceNegZ, PropId::BareBulb,
                         lDrl, 0.30f) != entt::null)
@@ -353,6 +612,60 @@ void baz_place_workshops_service_and_s1(const FloorPlaceCtx& ctx,
     if (df != entt::null) {
         attach_prop_interact(ctx.reg, df, iFountain);
         ++placed;
+    }
+    if (baz_place_stand(ctx, 40, 95, 2, 3u, PropId::Radiator) != entt::null)
+        ++placed;
+    if (baz_place_stand(ctx, 42, 95, 2, 3u, PropId::WaterValve) != entt::null)
+        ++placed;
+    if (baz_place_crate(ctx, 44, 95, 2, 3u, PropId::MedicineCabinet,
+                        container_row("med_cabinet"), 509u) != entt::null)
+        ++placed;
+    if (baz_place_stand(ctx, 46, 92, 2, 2u, PropId::NoticeBoard) != entt::null)
+        ++placed;
+    const Entity sBn = baz_place_stand(ctx, 46, 95, 2, 3u, PropId::Bench);
+    if (sBn != entt::null) {
+        attach_prop_interact(ctx.reg, sBn, iBench);
+        ++placed;
+    }
+
+    static constexpr int kStreetMarkets[3][2] = {
+        {104, 48}, {12, 48}, {44, 12},
+    };
+    for (int mi = 0; mi < 3; ++mi) {
+        const int mx = kStreetMarkets[mi][0];
+        const int my = kStreetMarkets[mi][1];
+        const Entity mTbl =
+            baz_place_stand(ctx, mx, my, 2, 2u, PropId::KitchenTable);
+        if (mTbl != entt::null) {
+            attach_prop_interact(ctx.reg, mTbl, iTable);
+            ++placed;
+        }
+        if (baz_place_stand(ctx, mx - 1, my, 2, 0u, PropId::MetalChair) !=
+            entt::null)
+            ++placed;
+        if (baz_place_stand(ctx, mx + 1, my, 2, 1u, PropId::MetalChair) !=
+            entt::null)
+            ++placed;
+        const Entity mBn =
+            baz_place_stand(ctx, mx + 3, my + 2, 2, 3u, PropId::Bench);
+        if (mBn != entt::null) {
+            attach_prop_interact(ctx.reg, mBn, iBench);
+            ++placed;
+        }
+        if (baz_place_stand(ctx, mx - 3, my + 2, 2, 3u, PropId::CableDrum) !=
+            entt::null)
+            ++placed;
+        if (baz_place_stand(ctx, mx, my + 3, 2, 3u, PropId::NoticeBoard) !=
+            entt::null)
+            ++placed;
+        if (baz_place_stand(ctx, mx - 3, my - 2, 2, 2u, PropId::WaterBarrel) !=
+            entt::null)
+            ++placed;
+        if (baz_place_crate(ctx, mx + 3, my - 2, 2, 2u, PropId::WoodBox,
+                            (mi == 0) ? container_row("contraband_stash")
+                                      : container_row("public_box"),
+                            540u + static_cast<std::uint32_t>(mi)) != entt::null)
+            ++placed;
     }
 
     static constexpr int kAlleyLights[8][2] = {

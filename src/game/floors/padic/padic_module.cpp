@@ -653,12 +653,46 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t hx = 0u, hy = 0u;
         fast_hub_cell(hub, hx, hy);
-        if (hang_lamp(static_cast<int>(hx) + 2, static_cast<int>(hy), 5,
-                      PropId::BareBulb, 0.25f, hubPrimary[hub & 3]))
+        const int cx = static_cast<int>(hx);
+        const int cy = static_cast<int>(hy);
+        if (hang_lamp(cx + 2, cy, 5, PropId::BareBulb, 0.25f,
+                      hubPrimary[hub & 3]))
             ++count;
-        if (hang_lamp(static_cast<int>(hx), static_cast<int>(hy) + 2, 5,
-                      PropId::BareBulb, 0.25f, hubSecondary[hub & 3]))
+        if (hang_lamp(cx, cy + 2, 5, PropId::BareBulb, 0.25f,
+                      hubSecondary[hub & 3]))
             ++count;
+        for (int b : {3, 12, 24, 36}) {
+            const int wx = wrap_macro(cx + 2);
+            const int wy = wrap_macro(cy + 2);
+            const int ay = wrap_macro(cy + 1);
+            if (grid.mask(wx, ay, b).empty()) {
+                const SurfaceFace sfw = surface_face_at(
+                    grid, wx, wy, b, anchor_face_pack(1, -1));
+                if (sfw.columns >= 32) {
+                    const float rec = static_cast<float>(sfw.layer) * kVoxelSize;
+                    const float slide = 0.5f * kCellSize - (0.02f + 0.02f);
+                    const vec3 spos{
+                        (static_cast<float>(wx) + 0.5f) * kCellSize,
+                        (static_cast<float>(ay) + 0.5f) * kCellSize + (slide + rec),
+                        (static_cast<float>(b) + 0.5f) * kCellSize + 0.28f,
+                    };
+                    if (spawn_prop_from_id(reg, world, spos,
+                                           anchor_from_surface(sfw),
+                                           PropId::SignLiftShaft, layer,
+                                           3.1415926535897932f) != entt::null)
+                        ++count;
+                }
+            }
+            const int rx = wrap_macro(cx - 2);
+            const int ry = wrap_macro(cy + 1);
+            if (grid.mask(rx, ry, b).empty() &&
+                surface_face_at(grid, rx, ry, b - 1, upFace).columns >= 56) {
+                if (place_prop_standing(reg, world, layer, rx, ry, b - 1,
+                                        upFace, anchor_face_pack(1, -1),
+                                        PropId::Radiator) != entt::null)
+                    ++count;
+            }
+        }
     }
 
     std::uint32_t mouthFountains = 0;
@@ -679,7 +713,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 const int sy = by + 1;
 
                 const int airZ = b + 1;
-                if ((storeyIdx % 3) == 0 || b == 3) {
+                if ((b <= 36 && (storeyIdx & 1) == 0) || (storeyIdx % 3) == 0 || b == 3) {
                     if (try_spawn_bulb(sx, by, airZ, mouthLid)) ++count;
                     if (((bi + bj + storeyIdx) & 1) == 0) {
                         if (try_spawn_bulb(sx, sy + 1, airZ,
@@ -689,7 +723,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                     }
                 }
 
-                if ((storeyIdx % 3) == 0 && b >= kStorey) {
+                if ((storeyIdx % 2) == 0 && b >= kStorey) {
                     const int cx = wrap_macro(sx - 1);
                     const int cy = wrap_macro(by);
                     const int wy = wrap_macro(by - 1);
@@ -721,6 +755,38 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                                 ++count;
                             }
                         }
+                    }
+                    const int scx = wrap_macro(sx + 1);
+                    const int scy = wrap_macro(by - 1);
+                    if (grid.mask(scx, scy, b).empty() &&
+                        surface_face_at(grid, scx, scy, b - 1, upFace).columns >= 56) {
+                        const SurfaceFace sfs =
+                            surface_face_at(grid, scx, wrap_macro(by), b,
+                                            anchor_face_pack(1, -1));
+                        if (sfs.columns >= 32) {
+                            const float rec = static_cast<float>(sfs.layer) * kVoxelSize;
+                            const float slide = 0.5f * kCellSize - (0.02f + 0.02f);
+                            const vec3 spos{
+                                (static_cast<float>(scx) + 0.5f) * kCellSize,
+                                (static_cast<float>(scy) + 0.5f) * kCellSize + (slide + rec),
+                                (static_cast<float>(b) + 0.5f) * kCellSize + 0.28f,
+                            };
+                            if (spawn_prop_from_id(reg, world, spos,
+                                                   anchor_from_surface(sfs),
+                                                   PropId::SignLiftShaft, layer,
+                                                   3.1415926535897932f) != entt::null)
+                                ++count;
+                        }
+                    }
+                    const int rcx = wrap_macro(sx - 2);
+                    const int rcy = wrap_macro(by - 1);
+                    if (grid.mask(rcx, rcy, b).empty() &&
+                        surface_face_at(grid, rcx, rcy, b - 1, upFace).columns >= 56) {
+                        if (place_prop_standing(reg, world, layer, rcx, rcy,
+                                                b - 1, upFace,
+                                                anchor_face_pack(1, -1),
+                                                PropId::Radiator) != entt::null)
+                            ++count;
                     }
                 }
 
@@ -758,15 +824,23 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
     count += corridorLamps;
 
     std::uint32_t roomLamps = 0, burntLamps = 0;
+    constexpr std::uint32_t kPadicMaxRoomLamps = 210u;
     for (std::size_t i = 0; i < ctx.rooms.size(); ++i) {
-        const auto rboxes = ctx.rooms.room_boxes(static_cast<RoomId>(i + 1));
+        const RoomId id = static_cast<RoomId>(i + 1);
+        const auto rboxes = ctx.rooms.room_boxes(id);
         if (rboxes.empty()) continue;
-        if ((hash_u32(ctx.seed ^ 0x4C414D50u ^
-                      (static_cast<std::uint32_t>(i + 1) * 0x9E3779B9u)) % 19u) != 0u) {
+        const RoomBox& bx = rboxes[0];
+        if (bx.sx == 6u && bx.sy == 2u && ctx.rooms.room_declared(id)[kVerbSocial] == 2)
+            continue;
+        const auto decl = ctx.rooms.room_declared(id);
+        const std::uint32_t lh = hash_u32(ctx.seed ^ 0x4C414D50u ^
+                      (static_cast<std::uint32_t>(i + 1) * 0x9E3779B9u));
+        const std::uint32_t mod =
+            (bx.z <= 24u || (decl[kVerbToilet] > 0 && bx.z <= 48u)) ? 7u : 19u;
+        if (roomLamps >= kPadicMaxRoomLamps || (lh % mod) != 0u) {
             ++burntLamps;
             continue;
         }
-        const RoomBox& bx = rboxes[0];
         const LightId rLid = bx.z <= 35u
             ? light_row("bunker_cage_lamp")
             : (bx.z >= 90u ? light_row("duty_lantern") : light_row("flat_bulb"));
@@ -849,6 +923,28 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                                  ctx.number, hash_u32(ch ^ 0xC2B2AE35u));
                     ++count;
                     ++crates;
+                    ++si;
+                }
+            }
+            if (si < n && (declared[kVerbEat] > 0 || declared[kVerbSleep] > 0) &&
+                (ch & 3u) == 1u) {
+                const StandSpot& s = spots[si];
+                if (place_prop_standing(reg, world, layer, s.cx, s.cy, s.cz,
+                                        s.floorFace, s.backFace,
+                                        PropId::MetalChair) != entt::null) {
+                    ++count;
+                    ++furnished;
+                    ++si;
+                }
+            }
+            if (si < n && declared[kVerbSleep] > 0 && (ch & 7u) == 2u) {
+                const StandSpot& s = spots[si];
+                if (place_prop_standing(reg, world, layer, s.cx, s.cy, s.cz,
+                                        s.floorFace, s.backFace,
+                                        PropId::Radiator) != entt::null) {
+                    ++count;
+                    ++furnished;
+                    ++si;
                 }
             }
             continue;
@@ -870,7 +966,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
             PropId::WaterBarrel, PropId::FuelBarrel, PropId::AcidBarrel};
         static constexpr PropId kCanisters[4] = {
             PropId::FuelCanister, PropId::AcidCanister,
-            PropId::SupplyCrate, PropId::WoodBox};
+            PropId::MetalChair, PropId::CableDrum};
         const std::uint32_t kind = rh & 7u;
         FurniturePair primary{PropId::WoodBox, kNoInteract};
         switch (kind) {

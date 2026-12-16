@@ -474,10 +474,29 @@ void baz_stamp_shanghai_wells(MacroGrid& g, SubField<CellType>& sm,
                                                  wallMat);
                                 }
                             } else if (counter) {
-                                for (int wz = 0; wz < 4; ++wz)
-                                    put_bits(g, sm, cx, cy, wz0, wz,
-                                             baz_rect_mask(1, 6, 1, 6),
-                                             m.painted_wood);
+                                const bool shuttered =
+                                    (((h >> 5) & 3u) ==
+                                     static_cast<std::uint32_t>(slot));
+                                if (shuttered) {
+                                    for (int dz = 0; dz < 2; ++dz) {
+                                        const std::uint64_t smask =
+                                            (side == 0)
+                                                ? kBazWallN1
+                                                : ((side == 1)
+                                                       ? kBazWallS1
+                                                       : ((side == 2)
+                                                              ? kBazWallE1
+                                                              : kBazWallW1));
+                                        for (int wz = 0; wz < kSubDim; ++wz)
+                                            put_bits(g, sm, cx, cy, wz0 + dz,
+                                                     wz, smask, m.shop_shutter);
+                                    }
+                                } else {
+                                    for (int wz = 0; wz < 4; ++wz)
+                                        put_bits(g, sm, cx, cy, wz0, wz,
+                                                 baz_rect_mask(1, 6, 1, 6),
+                                                 m.painted_wood);
+                                }
                             }
                             put_bits(g, sm, cx, cy, wz0 + stallH, 0,
                                      kBazAllBits, roofMat);
@@ -647,6 +666,18 @@ void baz_stamp_street_stalls_workshops_and_s1(MacroGrid& g,
                          wz == 3 ? m.burlap : m.wood);
         }
     }
+
+    static constexpr int kAlleyDebris[3][2] = {
+        {16, 46}, {80, 46}, {54, 16},
+    };
+    const int dIx = static_cast<int>((dh >> 10) % 3u);
+    for (int dx = -1; dx <= 1; ++dx) {
+        if (dx == 0) continue;
+        for (int wz = 0; wz < 4; ++wz)
+            put_bits(g, sm, kAlleyDebris[dIx][0] + dx, kAlleyDebris[dIx][1], 3,
+                     wz, baz_rect_mask(1, 6, 1, 6),
+                     wz == 3 ? m.wood : m.rubble);
+    }
 }
 
 }
@@ -773,12 +804,17 @@ std::uint32_t bazaar_rooms(int number, std::uint32_t seed, FloorRooms& out,
     }
 
     for (const BazWell& w : kBazWells) {
+        const int sideSy = (w.outer.y1 - 8) - (w.outer.y0 + 8) + 1;
         for (int ti = 0; ti < kBazTierCount; ++ti) {
             const int z = kBazTierWalkZ[ti];
             decl(w.outer.x0 + 2, w.outer.y0 + 2, z, w.outer.x1 - w.outer.x0 - 4,
                  6, 3, 0u, vMarket);
             decl(w.outer.x0 + 2, w.outer.y1 - 7, z, w.outer.x1 - w.outer.x0 - 4,
                  6, 3, 0u, vMarket);
+            decl(w.outer.x0 + 2, w.outer.y0 + 8, z, 6, sideSy, 3, 0u,
+                 (ti & 1) == 0 ? vWorkshop : vMarket);
+            decl(w.outer.x1 - 7, w.outer.y0 + 8, z, 6, sideSy, 3, 0u,
+                 (ti & 1) == 0 ? vService : vMarket);
         }
     }
 
@@ -786,6 +822,8 @@ std::uint32_t bazaar_rooms(int number, std::uint32_t seed, FloorRooms& out,
     decl(97, 19, 3, 10, 10, 4, 0u, vWorkshop);
     decl(36, 86, 3, 18, 18, 5, 0u, vService);
     decl(36, 4, 3, 18, 16, 5, 0u, vMarket);
+    decl(96, 40, 3, 17, 17, 5, 0u, vMarket);
+    decl(4, 40, 3, 17, 17, 5, 0u, vService);
 
     return count;
 }

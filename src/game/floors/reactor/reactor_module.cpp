@@ -272,7 +272,6 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                  0x5EAC705Eu);
     if (laySalt == 0u) laySalt = 0x5EAC705Eu;
     const int s1Idx = static_cast<int>(laySalt & 3u);
-    const int quadRot = static_cast<int>((laySalt >> 2) & 3u);
     const int dioramaSide = static_cast<int>((laySalt >> 8) & 3u);
 
     const GravityFrame gf = steer_frame_of(&world.gravity());
@@ -283,6 +282,18 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
     constexpr float kHalfPi = 1.5707963267948966f;
     std::uint32_t placed = 0u;
 
+    const LightId hubPrimary[4] = {
+        light_row("lift_beacon_cyan"),
+        light_row("sodium_depot_lamp"),
+        light_row("quartz_uv_lamp"),
+        light_row("lift_beacon_red"),
+    };
+    const LightId hubSecondary[4] = {
+        light_row("drl_fluorescent"),
+        light_row("duty_lantern"),
+        light_row("quartz_uv_lamp"),
+        light_row("emergency_red_plafon"),
+    };
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t hx = 0u, hy = 0u;
         fast_hub_cell(hub, hx, hy);
@@ -298,18 +309,11 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
 
             if (rea_try_hang_light(reg, world, layer, occupied, cx + 3, cy + 3,
                                    ceilZ, downFace, PropId::BareBulb,
-                                   t == 0 ? light_row("lift_beacon_red")
-                                          : light_row("quartz_uv_lamp"),
-                                   0.14f, 0.0f))
+                                   hubPrimary[hub & 3], 0.14f, 0.0f))
                 ++placed;
-            const int qStyle = (hub + quadRot) & 3;
-            const LightId hubAux = qStyle == 0 ? light_row("drl_fluorescent")
-                : (qStyle == 1 ? light_row("quartz_uv_lamp")
-                               : (qStyle == 2 ? light_row("sodium_depot_lamp")
-                                              : light_row("bunker_cage_lamp")));
             if (rea_try_hang_light(reg, world, layer, occupied, cx - 3, cy - 3,
-                                   ceilZ, downFace, PropId::FloodLamp, hubAux,
-                                   0.14f, 0.0f))
+                                   ceilZ, downFace, PropId::FloodLamp,
+                                   hubSecondary[hub & 3], 0.14f, 0.0f))
                 ++placed;
 
             if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
@@ -320,11 +324,23 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                                    light_row("terminal"), kReaCrateNone))
                 ++placed;
             if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                                   lh ^ static_cast<std::uint32_t>(t * 17 + 4),
+                                   cx + 3, cy + 3, fz, upFace,
+                                   anchor_face_pack(0, -1), PropId::MetalChair,
+                                   kNoInteract, kNoLight, kReaCrateNone))
+                ++placed;
+            if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
                                    lh ^ static_cast<std::uint32_t>(t * 17 + 2),
                                    cx - 4, cy + 3, fz, upFace,
                                    anchor_face_pack(0, +1), PropId::LabBench,
                                    interact_row("lab_bench"), kNoLight,
                                    kReaCrateNone))
+                ++placed;
+            if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                                   lh ^ static_cast<std::uint32_t>(t * 17 + 5),
+                                   cx - 4, cy - 3, fz, upFace,
+                                   anchor_face_pack(0, +1), PropId::Radiator,
+                                   kNoInteract, kNoLight, kReaCrateNone))
                 ++placed;
             if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
                                    lh ^ static_cast<std::uint32_t>(t * 17 + 3),
@@ -343,6 +359,21 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
         if (rea_place_wall_fixture(reg, world, layer, cx - 6, cy - 4, 4,
                                    anchor_face_pack(0, +1),
                                    PropId::SignBiohazard, 0.040f, 0.28f,
+                                   kReaCrateNone, ctx.number, lh) != entt::null)
+            ++placed;
+        if (rea_place_wall_fixture(reg, world, layer, cx + 6, cy - 4, 4,
+                                   anchor_face_pack(0, -1),
+                                   PropId::ElectricalShield, 0.279f, 0.20f,
+                                   kReaCrateNone, ctx.number, lh) != entt::null)
+            ++placed;
+        if (rea_place_wall_fixture(reg, world, layer, cx - 6, cy + 4, 4,
+                                   anchor_face_pack(0, +1),
+                                   PropId::NoticeBoard, 0.080f, 0.24f,
+                                   kReaCrateNone, ctx.number, lh) != entt::null)
+            ++placed;
+        if (rea_place_wall_fixture(reg, world, layer, cx + 6, cy + 4, 15,
+                                   anchor_face_pack(0, -1),
+                                   PropId::SignLiftShaft, 0.040f, 0.28f,
                                    kReaCrateNone, ctx.number, lh) != entt::null)
             ++placed;
     }
@@ -400,7 +431,60 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                                    cx, cy, fz, upFace, bf, pid, iid, lid,
                                    kReaCrateNone))
                 ++placed;
+            const int chx = cx + (kBshuConsoles[ci][2] == 0 ? dir : 1);
+            const int chy = cy + (kBshuConsoles[ci][2] == 1 ? dir : 1);
+            if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                                   hash_u32(salt ^ static_cast<std::uint32_t>(t * 71 + ci)),
+                                   chx, chy, fz, upFace, bf, PropId::MetalChair,
+                                   kNoInteract, kNoLight, kReaCrateNone))
+                ++placed;
+            const int rx = cx + (kBshuConsoles[ci][2] == 0 ? -dir * 3 : 2);
+            const int ry = cy + (kBshuConsoles[ci][2] == 1 ? -dir * 3 : 2);
+            if ((ci & 1) == 0 &&
+                rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                                   hash_u32(salt ^ static_cast<std::uint32_t>(t * 89 + ci)),
+                                   rx, ry, fz, upFace, bf, PropId::Radiator,
+                                   kNoInteract, kNoLight, kReaCrateNone))
+                ++placed;
         }
+    }
+
+    static constexpr int kHallWallLights[12][4] = {
+        { 22,   4, 0, -1}, { 22,  -4, 0, -1},
+        {-22,   4, 0, +1}, {-22,  -4, 0, +1},
+        {  4,  22, 1, -1}, { -4,  22, 1, -1},
+        {  4, -22, 1, +1}, { -4, -22, 1, +1},
+        { 16,  16, 0, -1}, { 16, -16, 0, -1},
+        {-16,  16, 0, +1}, {-16, -16, 0, +1},
+    };
+    for (int wi = 0; wi < 12; ++wi) {
+        const int wx = kReaModCoreX + kHallWallLights[wi][0];
+        const int wy = kReaModCoreY + kHallWallLights[wi][1];
+        const std::uint8_t wf =
+            anchor_face_pack(kHallWallLights[wi][2], kHallWallLights[wi][3]);
+        const LightId lid = (wi % 3) == 0
+            ? light_row("duty_lantern")
+            : ((wi % 3) == 1 ? light_row("drl_fluorescent")
+                             : light_row("quartz_uv_lamp"));
+        if (rea_try_hang_light(reg, world, layer, occupied, wx, wy, 6, wf,
+                               PropId::FloodLamp, lid, 0.16f, 0.0f))
+            ++placed;
+        if (wi >= 8 &&
+            rea_try_hang_light(reg, world, layer, occupied, wx, wy, 17, wf,
+                               PropId::FloodLamp, light_row("drl_fluorescent"),
+                               0.16f, 0.0f))
+            ++placed;
+        const PropId fpid = (wi % 4) == 0 ? PropId::SignDanger6000v
+            : ((wi % 4) == 1 ? PropId::NoticeBoard
+                             : ((wi % 4) == 2 ? PropId::ElectricalShield
+                                              : PropId::SignHighVoltage));
+        const float fdepth = fpid == PropId::ElectricalShield ? 0.279f
+            : (fpid == PropId::NoticeBoard ? 0.080f : 0.040f);
+        if (rea_place_wall_fixture(reg, world, layer, wx, wy, 4, wf, fpid,
+                                   fdepth, 0.24f, kReaCrateNone, ctx.number,
+                                   salt ^ static_cast<std::uint32_t>(wi * 17)) !=
+            entt::null)
+            ++placed;
     }
 
     for (int t = 0; t < 2; ++t) {
@@ -442,10 +526,41 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                            kReaCrateNone))
         ++placed;
     if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                           salt ^ 0x1403u, 11, 26, 13, upFace,
+                           anchor_face_pack(1, +1), PropId::MetalChair,
+                           kNoInteract, kNoLight, kReaCrateNone))
+        ++placed;
+    if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                           salt ^ 0x1404u, 7, 25, 13, upFace,
+                           anchor_face_pack(1, +1), PropId::Radiator,
+                           kNoInteract, kNoLight, kReaCrateNone))
+        ++placed;
+    if (rea_place_wall_fixture(reg, world, layer, 3, 28, 15,
+                               anchor_face_pack(0, +1), PropId::NoticeBoard,
+                               0.080f, 0.24f, kReaCrateNone, ctx.number,
+                               salt ^ 0x1405u) != entt::null)
+        ++placed;
+    if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
                            salt ^ 0x1402u, 11, 31, 13, upFace,
                            anchor_face_pack(1, -1), PropId::SupplyCrate,
                            kNoInteract, kNoLight, kReaCrateCoreSafe))
         ++placed;
+
+    static constexpr int kAuxWallLights[4][4] = {
+        { 96, 105, 0, +1}, { 96, 119, 0, +1},
+        {105,  96, 1, +1}, {119,  96, 1, +1},
+    };
+    for (int i = 0; i < 4; ++i) {
+        if (rea_try_hang_light(reg, world, layer, occupied,
+                               kAuxWallLights[i][0], kAuxWallLights[i][1], 6,
+                               anchor_face_pack(kAuxWallLights[i][2],
+                                                kAuxWallLights[i][3]),
+                               PropId::FloodLamp,
+                               (i & 1) == 0 ? light_row("drl_fluorescent")
+                                            : light_row("sodium_depot_lamp"),
+                               0.16f, 0.0f))
+            ++placed;
+    }
 
     static constexpr int kAuxLights[4][2] = {
         {105, 105}, {119, 105}, {105, 119}, {119, 119},
@@ -474,6 +589,36 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                            salt ^ 0xA03u, 116, 108, 2, upFace,
                            anchor_face_pack(1, -1), PropId::Workbench,
                            interact_row("workbench"), kNoLight, kReaCrateNone))
+        ++placed;
+    if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                           salt ^ 0xA07u, 115, 108, 2, upFace,
+                           anchor_face_pack(1, -1), PropId::MetalChair,
+                           kNoInteract, kNoLight, kReaCrateNone))
+        ++placed;
+    if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                           salt ^ 0xA08u, 102, 118, 2, upFace,
+                           anchor_face_pack(0, +1), PropId::ToiletPan,
+                           interact_row("toilet_pan"), kNoLight, kReaCrateNone))
+        ++placed;
+    if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                           salt ^ 0xA09u, 104, 118, 2, upFace,
+                           anchor_face_pack(0, +1), PropId::Sink,
+                           interact_row("sink"), kNoLight, kReaCrateNone))
+        ++placed;
+    if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                           salt ^ 0xA0Au, 102, 121, 2, upFace,
+                           anchor_face_pack(0, +1), PropId::Radiator,
+                           kNoInteract, kNoLight, kReaCrateNone))
+        ++placed;
+    if (rea_place_wall_fixture(reg, world, layer, 96, 108, 4,
+                               anchor_face_pack(0, +1), PropId::ElectricalShield,
+                               0.279f, 0.20f, kReaCrateNone, ctx.number,
+                               salt ^ 0xA0Bu) != entt::null)
+        ++placed;
+    if (rea_place_wall_fixture(reg, world, layer, 96, 116, 4,
+                               anchor_face_pack(0, +1), PropId::SignHighVoltage,
+                               0.040f, 0.28f, kReaCrateNone, ctx.number,
+                               salt ^ 0xA0Cu) != entt::null)
         ++placed;
     if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
                            salt ^ 0xA04u, 118, 118, 2, upFace,
@@ -543,6 +688,11 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
     if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
                            salt ^ 0xD102u, dpx + 1, dpy - 1, 2, upFace,
                            anchor_face_pack(0, +1), PropId::AcidBarrel,
+                           kNoInteract, kNoLight, kReaCrateNone))
+        ++placed;
+    if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                           salt ^ 0xD103u, dpx - 1, dpy + 1, 2, upFace,
+                           anchor_face_pack(0, +1), PropId::WaterBarrel,
                            kNoInteract, kNoLight, kReaCrateNone))
         ++placed;
     if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,

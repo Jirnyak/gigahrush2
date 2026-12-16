@@ -24,7 +24,7 @@ inline constexpr FloorSpec kBazaarRules{
     FloorKind::Bazaar, "Bazaar", 92, {6, 1, 2, 1, 1}, 0.22f, 18, 72
 };
 
-inline constexpr std::uint32_t kBazaarGenVersion = 6;
+inline constexpr std::uint32_t kBazaarGenVersion = 7;
 
 void bazaar_declare_rules(World& world, int number, const FloorSpec& spec,
                           std::uint32_t seed);

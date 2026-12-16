@@ -602,6 +602,42 @@ void inf_stamp_diagonals_and_acoustics(MacroGrid& g, SubField<CellType>& sm,
         for (int wz = 0; wz < 2; ++wz)
             put_bits(g, sm, rx, ry, 3, wz, inf_rect_mask(1, 5, 1, 5), m.rubble);
     }
+
+    for (int y = 92; y <= 115; ++y) {
+        const bool doorGap = (y >= 96 && y <= 98) || (y >= 108 && y <= 110);
+        for (int z = 3; z <= 6; ++z) {
+            if (doorGap && (z == 3 || z == 4)) continue;
+            if (z == 4 && y >= 93 && y <= 101) {
+                for (int wz = 0; wz < kSubDim; ++wz)
+                    put_bits(g, sm, 99, y, z, wz, kInfGlassX, m.glass);
+            } else {
+                put_cell(g, sm, 99, y, z,
+                         z == 3 ? m.ceramic_tile : m.white_ceramic_tile);
+            }
+        }
+    }
+    for (int x = 88; x <= 111; ++x) {
+        const bool doorGap = (x >= 92 && x <= 94) || (x >= 104 && x <= 106);
+        for (int z = 3; z <= 6; ++z) {
+            if (doorGap && (z == 3 || z == 4)) continue;
+            if (z == 4 && !doorGap) {
+                for (int wz = 0; wz < kSubDim; ++wz)
+                    put_bits(g, sm, x, 103, z, wz, kInfGlassY, m.glass);
+            } else {
+                put_cell(g, sm, x, 103, z,
+                         z == 3 ? m.ceramic_tile : m.white_ceramic_tile);
+            }
+        }
+    }
+
+    const int breachAtrium = static_cast<int>((h >> 7) & 1u);
+    const InfAtrium& ba = kInfAtriums[breachAtrium];
+    for (int dx = -2; dx <= 2; ++dx) {
+        for (int wz = 0; wz < 3; ++wz)
+            put_bits(g, sm, ba.well.x0 + 6 + dx, ba.well.y1 - 3, 3, wz,
+                     inf_rect_mask(1, 6, 1, 6),
+                     wz == 2 ? m.glass : m.rubble);
+    }
 }
 
 void generate_infirmary_floor(World& world, int number, const FloorSpec&,
@@ -726,7 +762,16 @@ std::uint32_t infirmary_rooms(int number, std::uint32_t seed, FloorRooms& out,
 
     decl(26, 90, 3, 32, 26, 7, 0u, vWard);
     decl(26, 90, 11, 32, 26, 5, 0u, vReception);
-    decl(88, 92, 3, 24, 24, 5, 0u, vWard);
+    decl(88, 92, 3, 11, 11, 5, 0u, vWard);
+    decl(100, 92, 3, 12, 11, 5, 0u, vWard);
+    decl(88, 104, 3, 24, 12, 5, 0u, vReception);
+    decl(88, 92, 11, 24, 24, 5, 0u, vWard);
+    decl(30, 6, 3, 19, 11, 5, 0u, vReception);
+    decl(96, 6, 3, 19, 11, 5, 0u, vReception);
+
+    const InfRect sv = inf_pick_vault(number, seed);
+    decl(sv.x0 + 1, sv.y0 + 1, 3, sv.x1 - sv.x0 - 1, sv.y1 - sv.y0 - 1, 3, 0u,
+         vWard);
 
     return count;
 }

@@ -28,6 +28,7 @@ struct MetMats {
     CellType door_hermetic;
     CellType door_steel;
     CellType glass;
+    CellType lino;
     CellType neon_tube;
     CellType painted_concrete;
     CellType pipe_metal;
@@ -54,6 +55,7 @@ const MetMats& met_mats() {
         material_row("door_hermetic"),
         material_row("door_steel"),
         material_row("glass"),
+        material_row("lino"),
         material_row("neon_tube"),
         material_row("painted_concrete"),
         material_row("pipe_metal"),
@@ -461,6 +463,10 @@ void met_stamp_tubing_and_tracks(MacroGrid& g, SubField<CellType>& sm) {
                         put_cell(g, sm, x, st.yPlatS0 + 1, z, pm);
                         put_cell(g, sm, x, st.yPlatN1 - 1, z, pm);
                     }
+                    put_bits(g, sm, x, st.yPlatS0 + 2, 6, 6, kMetEdgeY0, tin);
+                    put_bits(g, sm, x, st.yPlatS0 + 2, 6, 7, kMetEdgeY0, pipe);
+                    put_bits(g, sm, x, st.yPlatN1 - 2, 6, 6, kMetEdgeY7, tin);
+                    put_bits(g, sm, x, st.yPlatN1 - 2, 6, 7, kMetEdgeY7, pipe);
                 }
                 if ((x & 7) == 4) {
                     put_bits(g, sm, x, yBase + 4, 14, 2, kMetChandelierX, neon);
@@ -623,38 +629,89 @@ void met_stamp_secrets(MacroGrid& g, SubField<CellType>& sm,
                     put_bits(g, sm, x, 17, z, wz, kMetVentBars, tread);
                 put_bits(g, sm, x, 17, z, 7, kMetThinY34, brick);
             } else {
-                for (int wz = 0; wz < kSubDim; ++wz)
+                for (int wz = 0; wz < kSubDim; ++wz) {
+                    const bool eyeSlit =
+                        (z == 4 && x == lay.s1aX0 + 2 && (wz == 2 || wz == 3));
                     put_bits(g, sm, x, 17, z, wz, kMetThinY34,
-                             breakPanel ? plaster : brick);
+                             eyeSlit ? glass : (breakPanel ? plaster : brick));
+                }
             }
         }
     }
+    put_bits(g, sm, lay.s1aX0 + 2, 18, 3, 0, 0x0000001818000000ull, rubble);
+    for (int wz = 0; wz < 4; ++wz)
+        put_bits(g, sm, lay.s1aX0 + 2, 18, 3, wz, 0x0000000000000303ull, pipe);
 
     for (int x = lay.s1bX0; x <= lay.s1bX0 + 4; ++x) {
         const bool breakPanel = (x >= lay.s1bX0 + 1 && x <= lay.s1bX0 + 3);
         for (int z = 3; z <= 5; ++z) {
             if (z == 5 && x == lay.s1bX0 + 2) {
                 for (int wz = 0; wz < 4; ++wz)
-                    put_bits(g, sm, x, 100, z, wz, kMetThinY34, brick);
+                    put_bits(g, sm, x, 100, z, wz, kMetThinY34, plaster);
                 for (int wz = 4; wz <= 6; ++wz)
                     put_bits(g, sm, x, 100, z, wz, kMetVentBars, tread);
-                put_bits(g, sm, x, 100, z, 7, kMetThinY34, plaster);
+                put_bits(g, sm, x, 100, z, 7, kMetThinY34, brick);
             } else {
-                for (int wz = 0; wz < kSubDim; ++wz)
+                for (int wz = 0; wz < kSubDim; ++wz) {
+                    const bool eyeSlit =
+                        (z == 4 && x == lay.s1bX0 + 2 && (wz == 2 || wz == 3));
                     put_bits(g, sm, x, 100, z, wz, kMetThinY34,
-                             breakPanel ? brick : plaster);
+                             eyeSlit ? glass : (breakPanel ? plaster : brick));
+                }
             }
         }
     }
+    put_bits(g, sm, lay.s1bX0 + 2, 99, 3, 0, 0x0000001818000000ull, rubble);
+    for (int wz = 0; wz < 4; ++wz)
+        put_bits(g, sm, lay.s1bX0 + 2, 99, 3, wz, 0x0303000000000000ull, pipe);
 
     const int s2x0 = lay.s2North != 0 ? 58 : 45;
     const int s2yBar = lay.s2North != 0 ? 78 : 43;
     for (int x = s2x0; x <= s2x0 + 3; ++x) {
         for (int z = 3; z <= 5; ++z) {
             const CellType m = ((x + z) & 1) == 0 ? rust : tin;
-            for (int wz = 0; wz < kSubDim; ++wz)
-                put_bits(g, sm, x, s2yBar, z, wz, kMetThinY01, m);
+            for (int wz = 0; wz < kSubDim; ++wz) {
+                const bool eyeSlit =
+                    (z == 4 && x == s2x0 + 1 && (wz == 2 || wz == 3));
+                put_bits(g, sm, x, s2yBar, z, wz, kMetThinY01,
+                         eyeSlit ? glass : m);
+            }
         }
+    }
+
+    const CellType hubMats[4] = {
+        met_mats().ceramic_tile,
+        met_mats().lino,
+        met_mats().door_steel,
+        met_mats().brick,
+    };
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t hx = 0u, hy = 0u;
+        fast_hub_cell(hub, hx, hy);
+        const int cx = static_cast<int>(hx);
+        const int cy = static_cast<int>(hy);
+        const CellType accent = hubMats[hub & 3];
+        for (int d = 2; d <= 8; ++d) {
+            put_bits(g, sm, cx, cy + d, 2, 7, kMetWallX34, accent);
+            if (d <= 5) {
+                put_bits(g, sm, cx + d, cy, 2, 7, kMetWallY34, accent);
+                put_bits(g, sm, cx - d, cy, 2, 7, kMetWallY34, accent);
+            }
+        }
+        for (int sx : {-5, 5}) {
+            for (int sy : {-5, 5}) {
+                for (int wz = 3; wz <= 6; ++wz)
+                    put_bits(g, sm, cx + sx, cy + sy, 4, wz, kMetAllBits, accent);
+            }
+        }
+    }
+
+    const int blockX = lay.rubbleX == 16 ? 122 : 58;
+    for (int dy = 0; dy <= 1; ++dy) {
+        for (int wz = 0; wz < 5; ++wz)
+            put_bits(g, sm, blockX, 26 + dy, 3, wz,
+                     wz < 3 ? kMetAllBits : 0x003C7E7E3C000000ull,
+                     (wz & 1) == 0 ? rubble : rust);
     }
 
     for (int line = 0; line < 2; ++line) {

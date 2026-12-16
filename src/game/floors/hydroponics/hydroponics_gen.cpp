@@ -593,6 +593,45 @@ void hp_stamp_diagonals_and_detail(MacroGrid& g, SubField<CellType>& sm,
             put_bits(g, sm, sd.midX + 10 + dx, sd.midY + 3, 3, wz,
                      hp_rect_mask(1, 6, 1, 6), wz == 2 ? m.rust : m.rubble);
     }
+
+    const int roleShift = static_cast<int>((h >> 6) % 3u);
+    for (int di = 0; di < 3; ++di) {
+        const HpDome& d = kHpDomes[di];
+        const int role = (di + roleShift) % 3;
+        if (role == 0) {
+            for (int bx = d.outer.x0 + 5; bx <= d.outer.x0 + 11; ++bx) {
+                for (int wz = 0; wz < 4; ++wz)
+                    put_bits(g, sm, bx, d.outer.y0 + 5, 3, wz,
+                             hp_rect_mask(1, 6, 1, 6),
+                             wz == 3 ? m.soil : m.ceramic_tile);
+            }
+        } else if (role == 1) {
+            for (int dy = -2; dy <= 2; ++dy) {
+                if (dy == 0) continue;
+                for (int wz = 0; wz < 5; ++wz)
+                    put_bits(g, sm, d.outer.x1 - 6, d.midY + 6 + dy, 3, wz,
+                             kHpGlassX, wz == 0 ? m.ceramic_tile : m.glass);
+            }
+        } else {
+            for (int dx = -2; dx <= 2; ++dx) {
+                for (int wz = 0; wz < 4; ++wz)
+                    put_bits(g, sm, d.midX - 8 + dx, d.midY - 6, 3, wz,
+                             hp_rect_mask(1, 6, 1, 6),
+                             wz == 3 ? m.rust : m.rubble);
+            }
+        }
+    }
+
+    static constexpr int kCorridorDebris[3][2] = {
+        {38, 78}, {54, 12}, {114, 62},
+    };
+    const int debIx = static_cast<int>((h >> 9) % 3u);
+    for (int dx = -1; dx <= 1; ++dx) {
+        for (int wz = 0; wz < 3; ++wz)
+            put_bits(g, sm, kCorridorDebris[debIx][0] + dx,
+                     kCorridorDebris[debIx][1], 3, wz,
+                     hp_rect_mask(1, 6, 1, 6), wz == 2 ? m.plaster : m.rubble);
+    }
 }
 
 void hydroponics_apply_rules(World& world, int number, const FloorSpec&,
@@ -640,6 +679,20 @@ void hydroponics_apply_rules(World& world, int number, const FloorSpec&,
                 for (int sy = 0; sy < kSubDim; sy += 2)
                     for (int sx = 0; sx < kSubDim; sx += 2)
                         put_atom(world, tx, ty, z, sx, sy, sz, m.water);
+
+        const std::uint32_t roleH =
+            hash3(static_cast<std::uint32_t>(number), seed, 0x99D1u);
+        const int role = (di + static_cast<int>((roleH >> 6) % 3u)) % 3;
+        if (role == 1) {
+            for (int dy = -2; dy <= 2; ++dy)
+                for (int dx = -2; dx <= 2; ++dx)
+                    for (int sz = 0; sz < 4; sz += 2)
+                        for (int sy = 0; sy < kSubDim; sy += 2)
+                            for (int sx = 0; sx < kSubDim; sx += 2)
+                                put_atom(world, d.outer.x1 - 8 + dx,
+                                         d.midY + 6 + dy, 3, sx, sy, sz,
+                                         m.toxic_gas);
+        }
     }
 }
 
@@ -724,6 +777,17 @@ std::uint32_t hydroponics_rooms(int number, std::uint32_t seed, FloorRooms& out,
     vGallery[kVerbToilet] = 12;
     vGallery[kVerbSleep] = 6;
 
+    std::array<std::int16_t, kVerbCount> vLab{};
+    vLab[kVerbStore] = 24;
+    vLab[kVerbDrink] = 12;
+    vLab[kVerbEat] = 8;
+    vLab[kVerbSocial] = 8;
+
+    std::array<std::int16_t, kVerbCount> vSanitary{};
+    vSanitary[kVerbToilet] = 22;
+    vSanitary[kVerbDrink] = 16;
+    vSanitary[kVerbSleep] = 6;
+
     for (const HpHubInfo& h : kHpHubs) {
         decl(h.shelter.x0 + 1, h.shelter.y0 + 1, 3,
              h.shelter.x1 - h.shelter.x0 - 1,
@@ -737,11 +801,20 @@ std::uint32_t hydroponics_rooms(int number, std::uint32_t seed, FloorRooms& out,
         const int h = d.outer.y1 - d.outer.y0 - 12;
         decl(d.outer.x0 + 2, d.outer.y0 + 10, 3, w, h, 7, 0u, vDome);
         decl(d.outer.x0 + 2, d.outer.y0 + 10, kHpCatwalkZ, w, h, 5, 0u, vDome);
+        decl(d.outer.x0 + 2, d.outer.y0 + 2, 3, 12, 7, 5, 0u, vLab);
+        decl(d.outer.x1 - 13, d.outer.y0 + 2, 3, 12, 7, 5, 0u, vDome);
     }
 
-    decl(26, 74, 3, 16, 14, 5, 0u, vGallery);
-    decl(46, 74, 3, 16, 14, 5, 0u, vGallery);
-    decl(88, 52, 3, 18, 22, 5, 0u, vGallery);
+    decl(26, 74, 3, 16, 14, 5, 0u, vSanitary);
+    decl(46, 74, 3, 16, 14, 5, 0u, vLab);
+    decl(26, 4, 3, 15, 11, 5, 0u, vSanitary);
+    decl(46, 4, 3, 15, 11, 5, 0u, vSanitary);
+    decl(88, 52, 3, 7, 22, 5, 0u, vGallery);
+    decl(107, 52, 3, 16, 21, 5, 0u, vSanitary);
+
+    const HpRect s1 = hp_pick_s1(number, seed);
+    decl(s1.x0 + 1, s1.y0 + 1, 3, s1.x1 - s1.x0 - 1, s1.y1 - s1.y0 - 1, 3, 0u,
+         vDome);
 
     return count;
 }

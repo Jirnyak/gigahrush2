@@ -145,6 +145,7 @@ inline constexpr SubStairTower kSubStairs[6] = {
 };
 
 inline constexpr SubRect kSubSecretS3Tray{34, 46, 57, 50};
+inline constexpr SubRect kSubSecretS3Branch{54, 24, 58, 45};
 inline constexpr SubRect kSubSecretS3Room{58, 44, 63, 52};
 inline constexpr SubRect kSubSecretS2Cands[3] = {
     {96, 96, 106, 106},
@@ -179,11 +180,13 @@ inline bool sub_in_any_transformer_core(int x, int y) {
 
 inline bool sub_in_s3_subfloor(int x, int y) {
     return sub_in_rect(x, y, kSubSecretS3Tray) ||
+           sub_in_rect(x, y, kSubSecretS3Branch) ||
            sub_in_rect(x, y, kSubSecretS3Room);
 }
 
 inline bool sub_is_s3_hatch(int x, int y) {
-    return (x == 35 && y == 48) || (x == 62 && y == 45);
+    return (x == 35 && y == 48) || (x == 62 && y == 45) ||
+           (x == 56 && y == 26);
 }
 
 inline bool sub_in_any_lift_shaft(int x, int y) {
@@ -221,7 +224,8 @@ void sub_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm) {
             if (!subCavity) {
                 put_cell(g, sm, x, y, 1, m.dirty_concrete);
             } else {
-                if ((x == 36 && y == 48) || (x == 62 && y == 46)) {
+                if ((x == 36 && y == 48) || (x == 62 && y == 46) ||
+                    (x == 56 && y == 27)) {
                     for (int wz = 0; wz <= 3; ++wz)
                         put_bits(g, sm, x, y, 1, wz, sub_rect_mask(0, 3, 1, 6),
                                  m.tread);
@@ -232,6 +236,10 @@ void sub_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm) {
                 if (y == 46 || y == 50) {
                     put_bits(g, sm, x, y, 1, 2, kSubCableX, m.rubber);
                     put_bits(g, sm, x, y, 1, 1, kSubBusX, m.pipe_metal);
+                }
+                if (x == 54 || x == 58) {
+                    put_bits(g, sm, x, y, 1, 2, kSubCableY, m.rubber);
+                    put_bits(g, sm, x, y, 1, 1, kSubBusY, m.pipe_metal);
                 }
             }
 
@@ -581,8 +589,8 @@ void substation_declare_rules(World& world, int, const FloorSpec&,
     world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
 }
 
-void substation_apply_rules(World& world, int, const FloorSpec&,
-                            std::uint32_t) {
+void substation_apply_rules(World& world, int number, const FloorSpec&,
+                            std::uint32_t seed) {
     const CellType fuel = sub_mats().fuel;
     for (const SubTransformerBank& b : kSubBanks) {
         for (int dy = -3; dy <= 3; ++dy) {
@@ -596,6 +604,14 @@ void substation_apply_rules(World& world, int, const FloorSpec&,
                             put_atom(world, cx, cy, 2, sx, sy, sz, fuel);
             }
         }
+    }
+    const std::uint32_t h =
+        hash3(static_cast<std::uint32_t>(number), seed, 0x5BD1u);
+    const SubTransformerBank& bb = kSubBanks[(h >> 2) & 7u];
+    for (int dx = -2; dx <= 2; ++dx) {
+        for (int sy = 1; sy < kSubDim - 1; sy += 2)
+            for (int sx = 1; sx < kSubDim - 1; sx += 2)
+                put_atom(world, bb.cx + dx, bb.cy + 4, 3, sx, sy, 0, fuel);
     }
 }
 
@@ -646,6 +662,36 @@ void sub_stamp_diagonals_and_detail(MacroGrid& g, SubField<CellType>& sm,
                      m.rubber);
             put_bits(g, sm, hu.gallery.x0, hu.cy + dy, 6, 6, kSubRailW,
                      m.pipe_metal);
+        }
+    }
+
+    for (int y = 25; y <= 30; ++y) {
+        for (int x = 40; x <= 56; ++x) {
+            put_bits(g, sm, x, y, kSubCatwalkZ1 - 1, 6, kSubAllBits,
+                     m.concrete);
+            put_bits(g, sm, x, y, kSubCatwalkZ1 - 1, 7, kSubAllBits,
+                     m.rubber_floor);
+            put_bits(g, sm, x, y, kSubCatwalkZ1 + 4, 0, kSubAllBits,
+                     m.concrete);
+            const bool border = (x == 40 || x == 56 || y == 25 || y == 30);
+            if (!border) continue;
+            const bool sideDoor = ((x == 40 || x == 56) && (y == 28 || y == 29));
+            const bool viewGlass = (y == 30 && x >= 42 && x <= 54);
+            for (int z = kSubCatwalkZ1; z <= kSubCatwalkZ1 + 3; ++z) {
+                if (sideDoor && (z == kSubCatwalkZ1 || z == kSubCatwalkZ1 + 1))
+                    continue;
+                if (viewGlass && (z == kSubCatwalkZ1 || z == kSubCatwalkZ1 + 1)) {
+                    for (int wz = 0; wz < kSubDim; ++wz) {
+                        const bool sill = (z == kSubCatwalkZ1 && wz < 3);
+                        put_bits(g, sm, x, y, z, wz, kSubLeafY,
+                                 sill ? m.painted_concrete : m.glass);
+                    }
+                } else {
+                    put_cell(g, sm, x, y, z,
+                             z == kSubCatwalkZ1 ? m.painted_concrete
+                                                : m.concrete);
+                }
+            }
         }
     }
 }
@@ -756,6 +802,18 @@ std::uint32_t substation_rooms(int number, std::uint32_t seed, FloorRooms& out,
     decl(97, 9, 3, 20, 12, 5, 0u, vRelay);
     decl(5, 97, 3, 16, 20, 5, 0u, vRelay);
     decl(75, 97, 3, 14, 20, 5, 0u, vRelay);
+
+    decl(41, 26, kSubCatwalkZ1, 15, 4, 4, 0u, vRelay);
+    decl(35, 47, 1, 22, 3, 1, 0u, vHall);
+    decl(58, 45, 1, 5, 7, 1, 0u, vHall);
+    decl(32, 8, 3, 15, 13, 5, 0u, vRelay);
+    decl(50, 8, 3, 15, 13, 5, 0u, vRelay);
+    decl(32, 74, 3, 15, 13, 5, 0u, vRelay);
+    decl(50, 74, 3, 15, 13, 5, 0u, vRelay);
+
+    const SubRect s2 = sub_pick_s2(number, seed);
+    decl(s2.x0 + 1, s2.y0 + 1, 3, s2.x1 - s2.x0 - 1, s2.y1 - s2.y0 - 1, 4, 0u,
+         vHall);
 
     return count;
 }

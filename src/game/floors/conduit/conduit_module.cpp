@@ -16,7 +16,7 @@ namespace giga::game {
 
 namespace {
 
-inline constexpr std::uint32_t kCnMaxLights = 248u;
+inline constexpr std::uint32_t kCnMaxLights = 280u;
 inline constexpr std::uint8_t kFacePosZ = 4u;
 inline constexpr std::uint8_t kFaceNegZ = 5u;
 
@@ -120,6 +120,24 @@ void cn_place_hubs_and_aquariums(const FloorPlaceCtx& ctx,
         if (cn_place_wall_prop(ctx, hx, hy - 1, 4, 2u, PropId::SignLiftShaft) !=
             entt::null)
             ++placed;
+        if (cn_place_stand(ctx, hx + 4, hy - 2, 2, 3u, PropId::MetalChair) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, hx - 4, hy - 3, 2, 1u, PropId::Radiator) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, hx - 4, hy + 3, 2, 1u,
+                           PropId::ElectricalShield) != entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, hx + 5, hy - 4, 2, 0u, PropId::NoticeBoard) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, hx - 4, hy + 5, 2, 1u, PropId::WaterValve) !=
+            entt::null)
+            ++placed;
+        if (cn_place_wall_prop(ctx, hx - 7, hy + 2, 4, 1u,
+                               PropId::SignDanger6000v) != entt::null)
+            ++placed;
 
         const int shX = hx - 9;
         const int shY = hy;
@@ -170,6 +188,22 @@ void cn_place_hubs_and_aquariums(const FloorPlaceCtx& ctx,
         if (cn_place_stand(ctx, ox + 7, oy + 15, 2, 2u, PropId::GasCylinder) !=
             entt::null)
             ++placed;
+        if (cn_place_stand(ctx, ox + 4, oy + 15, 2, 2u,
+                           PropId::ElectricalShield) != entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, ox + 9, oy + 15, 2, 2u, PropId::AcidCanister) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, ox + 1, oy + 15, 2, 2u, PropId::Radiator) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, ox + 13, oy + 15, 2, 2u, PropId::NoticeBoard) !=
+            entt::null)
+            ++placed;
+        if (cn_place_crate(ctx, ox + 5, oy + 15, 2, 2u, PropId::MedicineCabinet,
+                           container_row("med_cabinet"),
+                           220u + static_cast<std::uint32_t>(i)) != entt::null)
+            ++placed;
     }
 }
 
@@ -179,11 +213,17 @@ void cn_place_labyrinth_and_secret_s2(const FloorPlaceCtx& ctx,
     const LightId lSodium = light_row("sodium_depot_lamp");
     const LightId lCage = light_row("bunker_cage_lamp");
     const LightId lEmerg = light_row("emergency_red_plafon");
+    const LightId lDuty = light_row("duty_lantern");
+    const LightId lTerm = light_row("terminal");
     const InteractId iLathe = interact_row("lathe");
     const InteractId iWb = interact_row("workbench");
     const InteractId iToilet = interact_row("toilet_pan");
     const InteractId iSink = interact_row("sink");
     const InteractId iBench = interact_row("bench");
+    const InteractId iTable = interact_row("kitchen_table");
+    const InteractId iBed = interact_row("bed_cot");
+    const InteractId iTerm = interact_row("terminal");
+    const InteractId iFountain = interact_row("drinking_fountain");
 
     for (int x = 10; x < kMacroDim; x += 20) {
         if (cn_place_light(ctx, budget, x, 25, 12, kFaceNegZ, PropId::BareBulb,
@@ -206,31 +246,238 @@ void cn_place_labyrinth_and_secret_s2(const FloorPlaceCtx& ctx,
             ++placed;
     }
 
-    const Entity lathe = cn_place_stand(ctx, 30, 40, 2, 0u, PropId::Lathe);
-    if (lathe != entt::null) {
-        attach_prop_interact(ctx.reg, lathe, iLathe);
-        ++placed;
+    static constexpr int kPumpPosts[8][2] = {
+        {26, 23}, {40, 23}, {90, 23}, {104, 23},
+        {26, 87}, {40, 87}, {90, 87}, {104, 87},
+    };
+    for (int i = 0; i < 8; ++i) {
+        const int px = kPumpPosts[i][0];
+        const int py = kPumpPosts[i][1];
+        if (cn_place_stand(ctx, px, py, 2, 2u, PropId::WaterValve) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, px + 1, py, 2, 2u, PropId::GasCylinder) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, px + 2, py, 2, 2u, PropId::AcidCanister) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, px + 3, py, 2, 2u, PropId::ElectricalShield) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, px, py + 3, 2, 3u, PropId::Radiator) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, px + 2, py + 3, 2, 3u,
+                           (i & 1) == 0 ? PropId::SignDanger6000v
+                                        : PropId::SignHighVoltage) !=
+            entt::null)
+            ++placed;
+        if (cn_place_crate(
+                ctx, px + 3, py + 3, 2, 3u,
+                (i & 1) == 0 ? PropId::WoodBox : PropId::SupplyCrate,
+                (i % 3) == 0 ? container_row("plumber_closet")
+                             : ((i % 3) == 1
+                                    ? container_row("switchboard_box")
+                                    : container_row("conduit_caisson_stash")),
+                310u + static_cast<std::uint32_t>(i)) != entt::null)
+            ++placed;
+        if (cn_place_light(ctx, budget, px + 1, py + 1, 12, kFaceNegZ,
+                           PropId::BareBulb, lCage, 0.30f) != entt::null)
+            ++placed;
     }
-    const Entity wb = cn_place_stand(ctx, 32, 40, 2, 0u, PropId::Workbench);
-    if (wb != entt::null) {
-        attach_prop_interact(ctx.reg, wb, iWb);
-        ++placed;
+
+    static constexpr int kOvbPosts[2][2] = {{36, 56}, {100, 56}};
+    for (int pi = 0; pi < 2; ++pi) {
+        const int ox = kOvbPosts[pi][0];
+        const int oy = kOvbPosts[pi][1];
+        const Entity tbl =
+            cn_place_stand(ctx, ox, oy, 2, 2u, PropId::KitchenTable);
+        if (tbl != entt::null) {
+            attach_prop_interact(ctx.reg, tbl, iTable);
+            ++placed;
+        }
+        if (cn_place_stand(ctx, ox - 1, oy, 2, 0u, PropId::MetalChair) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, ox + 1, oy, 2, 1u, PropId::MetalChair) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, ox - 2, oy + 2, 2, 3u, PropId::Radiator) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, ox + 2, oy + 2, 2, 3u, PropId::NoticeBoard) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, ox + 2, oy - 2, 2, 2u,
+                           PropId::ElectricalShield) != entt::null)
+            ++placed;
+        const Entity term =
+            cn_place_stand(ctx, ox - 2, oy - 2, 2, 2u, PropId::Terminal);
+        if (term != entt::null) {
+            attach_prop_interact(ctx.reg, term, iTerm);
+            if (budget.used < kCnMaxLights && lTerm != kNoLight) {
+                attach_prop_light(ctx.reg, term, lTerm);
+                ++budget.used;
+            }
+            ++placed;
+        }
+        const Entity bed =
+            cn_place_stand(ctx, ox + 4, oy, 2, 1u, PropId::BedCot);
+        if (bed != entt::null) {
+            attach_prop_interact(ctx.reg, bed, iBed);
+            ++placed;
+        }
+        if (cn_place_crate(ctx, ox - 4, oy - 1, 2, 0u, PropId::SupplyCrate,
+                           pi == 0 ? container_row("military_locker")
+                                   : container_row("guard_locker"),
+                           410u + static_cast<std::uint32_t>(pi)) != entt::null)
+            ++placed;
+        if (cn_place_crate(ctx, ox - 4, oy + 1, 2, 0u, PropId::WoodBox,
+                           container_row("conduit_caisson_stash"),
+                           420u + static_cast<std::uint32_t>(pi)) != entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, ox + 4, oy + 2, 2, 3u, PropId::CableDrum) !=
+            entt::null)
+            ++placed;
+        if (cn_place_light(ctx, budget, ox, oy, 12, kFaceNegZ, PropId::BareBulb,
+                           lDuty, 0.35f) != entt::null)
+            ++placed;
     }
-    const Entity tp = cn_place_stand(ctx, 94, 102, 2, 0u, PropId::ToiletPan);
-    if (tp != entt::null) {
-        attach_prop_interact(ctx.reg, tp, iToilet);
-        ++placed;
+
+    static constexpr int kWorkshops[2][2] = {{30, 40}, {30, 115}};
+    for (int wi = 0; wi < 2; ++wi) {
+        const int wx = kWorkshops[wi][0];
+        const int wy = kWorkshops[wi][1];
+        const Entity lathe = cn_place_stand(ctx, wx, wy, 2, 0u, PropId::Lathe);
+        if (lathe != entt::null) {
+            attach_prop_interact(ctx.reg, lathe, iLathe);
+            ++placed;
+        }
+        const Entity wb =
+            cn_place_stand(ctx, wx + 2, wy, 2, 0u, PropId::Workbench);
+        if (wb != entt::null) {
+            attach_prop_interact(ctx.reg, wb, iWb);
+            ++placed;
+        }
+        if (cn_place_stand(ctx, wx + 4, wy, 2, 0u, PropId::CableDrum) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, wx, wy + 2, 2, 2u, PropId::WaterBarrel) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, wx + 2, wy + 2, 2, 2u, PropId::FuelBarrel) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, wx + 4, wy + 2, 2, 2u, PropId::MetalChair) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, wx - 2, wy + 1, 2, 1u, PropId::Radiator) !=
+            entt::null)
+            ++placed;
+        if (cn_place_crate(ctx, wx - 2, wy, 2, 1u, PropId::SupplyCrate,
+                           container_row("workshop_cabinet"),
+                           450u + static_cast<std::uint32_t>(wi)) != entt::null)
+            ++placed;
     }
-    const Entity sk = cn_place_stand(ctx, 96, 102, 2, 0u, PropId::Sink);
-    if (sk != entt::null) {
-        attach_prop_interact(ctx.reg, sk, iSink);
-        ++placed;
+
+    static constexpr int kSanBlocks[2][2] = {{94, 102}, {92, 115}};
+    for (int si = 0; si < 2; ++si) {
+        const int sx0 = kSanBlocks[si][0];
+        const int sy0 = kSanBlocks[si][1];
+        const Entity tp =
+            cn_place_stand(ctx, sx0, sy0, 2, 0u, PropId::ToiletPan);
+        if (tp != entt::null) {
+            attach_prop_interact(ctx.reg, tp, iToilet);
+            ++placed;
+        }
+        const Entity sk =
+            cn_place_stand(ctx, sx0 + 2, sy0, 2, 0u, PropId::Sink);
+        if (sk != entt::null) {
+            attach_prop_interact(ctx.reg, sk, iSink);
+            ++placed;
+        }
+        const Entity bn =
+            cn_place_stand(ctx, sx0 + 4, sy0, 2, 0u, PropId::Bench);
+        if (bn != entt::null) {
+            attach_prop_interact(ctx.reg, bn, iBench);
+            ++placed;
+        }
+        const Entity df = cn_place_stand(ctx, sx0 + 4, sy0 + 2, 2, 2u,
+                                         PropId::DrinkingFountain);
+        if (df != entt::null) {
+            attach_prop_interact(ctx.reg, df, iFountain);
+            ++placed;
+        }
+        if (cn_place_stand(ctx, sx0, sy0 + 2, 2, 2u, PropId::Radiator) !=
+            entt::null)
+            ++placed;
+        if (cn_place_crate(ctx, sx0 + 2, sy0 + 2, 2, 2u,
+                           PropId::MedicineCabinet,
+                           container_row("med_cabinet"),
+                           480u + static_cast<std::uint32_t>(si)) != entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, sx0 - 2, sy0 + 1, 2, 1u, PropId::NoticeBoard) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, sx0 - 2, sy0, 2, 1u, PropId::WaterValve) !=
+            entt::null)
+            ++placed;
     }
-    const Entity bn = cn_place_stand(ctx, 98, 102, 2, 0u, PropId::Bench);
-    if (bn != entt::null) {
-        attach_prop_interact(ctx.reg, bn, iBench);
-        ++placed;
+
+    static constexpr int kDeckSpots[8][2] = {
+        {28, 25}, {40, 25}, {92, 25}, {104, 25},
+        {28, 89}, {40, 89}, {92, 89}, {104, 89},
+    };
+    const int deckFloorZs[2] = {12, 20};
+    for (int di = 0; di < 2; ++di) {
+        const int fz = deckFloorZs[di];
+        for (int i = 0; i < 8; ++i) {
+            const int dx = kDeckSpots[i][0];
+            const int dy = kDeckSpots[i][1];
+            if (cn_place_stand(ctx, dx, dy - 1, fz, 2u,
+                               (i & 1) == 0 ? PropId::ToxicCanister
+                                            : PropId::GasCylinder) !=
+                entt::null)
+                ++placed;
+            if (cn_place_stand(ctx, dx + 2, dy, fz, 0u,
+                               (di == 0) ? PropId::CableDrum
+                                         : PropId::WaterValve) != entt::null)
+                ++placed;
+            if ((i & 1) == 0) {
+                if (cn_place_crate(
+                        ctx, dx + 3, dy, fz, 0u, PropId::WoodBox,
+                        (di == 0) ? container_row("conduit_liquidator_drop")
+                                  : container_row("technical_closet"),
+                        510u + static_cast<std::uint32_t>(di * 16 + i)) !=
+                    entt::null)
+                    ++placed;
+            } else {
+                if (cn_place_stand(ctx, dx + 3, dy, fz, 0u,
+                                   PropId::MetalChair) != entt::null)
+                    ++placed;
+            }
+        }
     }
+
+    const std::uint32_t bh =
+        hash3(static_cast<std::uint32_t>(ctx.number), ctx.seed, 0xC1D1u);
+    static constexpr int kSeedBlock[4][2] = {
+        {46, 58}, {110, 58}, {46, 118}, {110, 118},
+    };
+    const int sbIdx = static_cast<int>((bh >> 11) & 3u);
+    const int sbx = kSeedBlock[sbIdx][0];
+    const int sby = kSeedBlock[sbIdx][1];
+    if (cn_place_stand(ctx, sbx - 1, sby - 2, 2, 2u, PropId::AcidCanister) !=
+        entt::null)
+        ++placed;
+    if (cn_place_stand(ctx, sbx + 1, sby - 2, 2, 2u, PropId::SignDanger6000v) !=
+        entt::null)
+        ++placed;
+    if (cn_place_crate(ctx, sbx, sby + 3, 2, 3u, PropId::WoodBox,
+                       container_row("conduit_liquidator_drop"), 590u) !=
+        entt::null)
+        ++placed;
 
     static constexpr int kS2Origins[3][2] = {
         {56, 52}, {56, 36}, {56, 112},
