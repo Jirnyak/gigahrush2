@@ -1006,6 +1006,15 @@ std::uint32_t archive_rooms(int number, std::uint32_t seed, FloorRooms& out,
     vCryo[kVerbStore] = 18;
     vCryo[kVerbDrink] = 8;
 
+    std::array<std::int16_t, kVerbCount> vWc{};
+    vWc[kVerbToilet] = 22;
+    vWc[kVerbDrink] = 6;
+
+    std::array<std::int16_t, kVerbCount> vChief{};
+    vChief[kVerbSocial] = 14;
+    vChief[kVerbStore] = 20;
+    vChief[kVerbSleep] = 6;
+
     for (const ArHubInfo& h : kArHubs) {
         decl(h.shelter.x0 + 1, h.shelter.y0 + 1, 3,
              h.shelter.x1 - h.shelter.x0 - 1,
@@ -1041,6 +1050,12 @@ std::uint32_t archive_rooms(int number, std::uint32_t seed, FloorRooms& out,
 
     for (const ArRect& cy : kArCryoYards)
         decl(cy.x0, cy.y0, 3, 5, 5, 3, 0u, vCryo);
+
+    decl(33, 107, 3, 8, 5, 3, 0u, vWc);
+    const ArRect s1Zone = ar_pick_s1(number, seed);
+    decl(s1Zone.x0, s1Zone.y0, 3, s1Zone.x1 - s1Zone.x0,
+         s1Zone.y1 - s1Zone.y0, 4, kRoomTagHermetic, vStack);
+    decl(60, 30, 3, 6, 5, 4, 0u, vChief);
 
     return count;
 }
