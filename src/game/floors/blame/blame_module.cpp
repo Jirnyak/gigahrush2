@@ -667,6 +667,33 @@ bool bl_try_hang_light(Registry& reg, const World& world, LayerId layer,
     return true;
 }
 
+constexpr float bl_prop_half_h(PropId id) {
+    switch (id) {
+        case PropId::Terminal: return 0.690f;
+        case PropId::KitchenTable: return 0.400f;
+        case PropId::ToiletPan: return 0.390f;
+        case PropId::BedCot: return 0.453f;
+        case PropId::SupplyCrate: return 0.227f;
+        case PropId::Workbench: return 0.478f;
+        case PropId::Lathe: return 0.650f;
+        case PropId::LabBench: return 0.440f;
+        case PropId::Sink: return 0.425f;
+        case PropId::AcidBarrel: return 0.440f;
+        case PropId::WaterBarrel: return 0.440f;
+        case PropId::FuelBarrel: return 0.440f;
+        case PropId::GasCylinder: return 0.400f;
+        case PropId::AcidCanister: return 0.198f;
+        case PropId::WoodBox: return 0.167f;
+        case PropId::Radiator: return 0.300f;
+        case PropId::DrinkingFountain: return 0.500f;
+        case PropId::Bench: return 0.425f;
+        case PropId::MedicineCabinet: return 0.225f;
+        case PropId::MetalChair: return 0.391f;
+        case PropId::CableDrum: return 0.567f;
+        default: return 0.400f;
+    }
+}
+
 Entity bl_try_stand_prop(Registry& reg, const World& world, LayerId layer,
                          std::vector<std::uint64_t>& occupied,
                          int floorX, int floorY, int floorZ,
@@ -674,13 +701,39 @@ Entity bl_try_stand_prop(Registry& reg, const World& world, LayerId layer,
                          PropId pid, InteractId iid, LightId lid) {
     const int ax = anchor_face_axis(floorFace);
     const int dir = anchor_face_dir(floorFace);
-    const int airX = wrap_macro(floorX + (ax == 0 ? dir : 0));
-    const int airY = wrap_macro(floorY + (ax == 1 ? dir : 0));
-    const int airZ = wrap_macro(floorZ + (ax == 2 ? dir : 0));
+    const int fx = wrap_macro(floorX);
+    const int fy = wrap_macro(floorY);
+    const int fz = wrap_macro(floorZ);
+    const int airX = wrap_macro(fx + (ax == 0 ? dir : 0));
+    const int airY = wrap_macro(fy + (ax == 1 ? dir : 0));
+    const int airZ = wrap_macro(fz + (ax == 2 ? dir : 0));
     const std::uint32_t ci = bl_ci(airX, airY, airZ);
     if (bl_bit_get(occupied, ci)) return entt::null;
-    const Entity e = place_prop_standing(reg, world, layer, floorX, floorY,
-                                         floorZ, floorFace, backFace, pid);
+    const MacroGrid& grid = world.grid();
+    if (!bl_cell_empty(grid, ci)) return entt::null;
+    if (bl_cell_empty(grid, bl_ci(fx, fy, fz))) return entt::null;
+    const SurfaceFace sff = surface_face_at(grid, fx, fy, fz, floorFace);
+    if (sff.columns < 24u) return entt::null;
+    Entity e = place_prop_standing(reg, world, layer, fx, fy, fz, floorFace,
+                                   backFace, pid);
+    if (e == entt::null) {
+        const float standM =
+            static_cast<float>(fz) * kCellSize +
+            static_cast<float>(sff.layer + 1u) * kVoxelSize;
+        const vec3 pos{
+            (static_cast<float>(airX) + 0.5f) * kCellSize,
+            (static_cast<float>(airY) + 0.5f) * kCellSize,
+            standM + bl_prop_half_h(pid) + 0.01f,
+        };
+        const int bax = anchor_face_axis(backFace);
+        const int bdir = anchor_face_dir(backFace);
+        constexpr float kHalfPi = 1.5707963267948966f;
+        constexpr float kPi = 3.1415926535897932f;
+        const float yaw = (bax == 0) ? (bdir > 0 ? kHalfPi : -kHalfPi)
+                                     : (bdir > 0 ? 0.0f : kPi);
+        e = spawn_prop_from_id(reg, world, pos, anchor_from_surface(sff), pid,
+                               layer, yaw, 0u, true);
+    }
     if (e == entt::null) return entt::null;
     if (iid != kNoInteract) attach_prop_interact(reg, e, iid);
     if (lid != kNoLight) attach_prop_light(reg, e, lid);
@@ -780,24 +833,27 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             }
             return;
         }
-        switch (h % 7u) {
+        switch (h % 8u) {
             case 0u:
-                attach_crate(reg, ce, container_row("room_stash"), ctx.number, cseed);
+                attach_crate(reg, ce, container_row("blame_relay_pod"), ctx.number, cseed);
                 break;
             case 1u:
                 attach_crate(reg, ce, container_row("weapon_crate"), ctx.number, cseed);
                 break;
             case 2u:
-                attach_crate(reg, ce, container_row("technical_closet"), ctx.number, cseed);
+                attach_crate(reg, ce, container_row("conduit_liquidator_drop"), ctx.number, cseed);
                 break;
             case 3u:
                 attach_crate(reg, ce, container_row("switchboard_box"), ctx.number, cseed);
                 break;
             case 4u:
-                attach_crate(reg, ce, container_row("boiler_box"), ctx.number, cseed);
+                attach_crate(reg, ce, container_row("conduit_airlock_cache"), ctx.number, cseed);
                 break;
             case 5u:
                 attach_crate(reg, ce, container_row("workshop_cabinet"), ctx.number, cseed);
+                break;
+            case 6u:
+                attach_crate(reg, ce, container_row("technical_closet"), ctx.number, cseed);
                 break;
             default:
                 attach_crate(reg, ce, container_row("contraband_stash"), ctx.number, cseed);
@@ -854,7 +910,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 wrap_macro(secretS1Y + 1), 2, upFace, anchor_face_pack(0, +1),
                 PropId::SupplyCrate, kNoInteract, kNoLight);
             ce != entt::null) {
-            attach_crate(reg, ce, container_row("weapon_crate"), ctx.number,
+            attach_crate(reg, ce, container_row("blame_relay_pod"), ctx.number,
                          salt ^ 0x51A1u);
             ++placed;
         }
@@ -879,12 +935,36 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                               anchor_face_pack(0, +1), PropId::AcidBarrel,
                               kNoInteract, kNoLight) != entt::null)
             ++placed;
+        if (bl_try_hang_light(reg, world, layer, occupied, lightBudget,
+                              wrap_macro(rot + tA + gap + 3),
+                              wrap_macro(secretS2Y), 6, downFace,
+                              PropId::BareBulb,
+                              light_row("emergency_red_plafon"), 0.14f, 0.0f))
+            ++placed;
+        if (const Entity s2Pod = bl_try_stand_prop(
+                reg, world, layer, occupied, wrap_macro(rot + tA + gap + 3),
+                wrap_macro(secretS2Y), 2, upFace, anchor_face_pack(0, -1),
+                PropId::SupplyCrate, kNoInteract, kNoLight);
+            s2Pod != entt::null) {
+            attach_crate(reg, s2Pod, container_row("blame_relay_pod"),
+                         ctx.number, salt ^ 0x52A1u);
+            ++placed;
+        }
+        if (const Entity s2Drop = bl_try_stand_prop(
+                reg, world, layer, occupied, wrap_macro(rot + tA + gap + 4),
+                wrap_macro(secretS2Y + 1), 2, upFace, anchor_face_pack(0, -1),
+                PropId::WoodBox, kNoInteract, kNoLight);
+            s2Drop != entt::null) {
+            attach_crate(reg, s2Drop, container_row("conduit_liquidator_drop"),
+                         ctx.number, salt ^ 0x52A2u);
+            ++placed;
+        }
         if (const Entity te = bl_try_stand_prop(
                 reg, world, layer, occupied, wrap_macro(rot + tA - 3),
                 wrap_macro(secretS1Y + 1), 2, upFace, anchor_face_pack(0, +1),
                 PropId::WoodBox, kNoInteract, kNoLight);
             te != entt::null) {
-            attach_crate(reg, te, container_row("technical_closet"), ctx.number,
+            attach_crate(reg, te, container_row("weapon_crate"), ctx.number,
                          salt ^ 0x51A3u);
             ++placed;
         }
@@ -903,9 +983,55 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 anchor_face_pack(0, +1), PropId::SupplyCrate, kNoInteract,
                 kNoLight);
             se != entt::null) {
-            attach_crate(reg, se, container_row("safe"), ctx.number,
+            attach_crate(reg, se, container_row("blame_relay_pod"), ctx.number,
                          salt ^ 0x5AFEu);
             ++placed;
+        }
+
+        static constexpr int kPerchHorizons[4] = {0, 4, 8, 12};
+        const int perchX = wrap_macro(rot + tA);
+        for (int pi = 0; pi < 4; ++pi) {
+            const int walkZ = 8 * kPerchHorizons[pi] + 3;
+            const int fz = wrap_macro(walkZ - 1);
+            const int ay = lattice_coord(pi % kLatticeDim) + 2;
+            const int dirY = (pi & 1) == 0 ? 1 : -1;
+            const int endY = wrap_macro(ay + dirY * 8);
+            const int endY2 = wrap_macro(ay + dirY * 9);
+            if (const Entity pPod = bl_try_stand_prop(
+                    reg, world, layer, occupied, perchX, endY, fz, upFace,
+                    anchor_face_pack(0, +1), PropId::SupplyCrate, kNoInteract,
+                    kNoLight);
+                pPod != entt::null) {
+                attach_crate(
+                    reg, pPod,
+                    (pi & 1) == 0 ? container_row("blame_relay_pod")
+                                  : container_row("conduit_liquidator_drop"),
+                    ctx.number,
+                    hash_u32(salt ^ (0x7E20u + static_cast<std::uint32_t>(pi))));
+                ++placed;
+            }
+            if (const Entity pBox = bl_try_stand_prop(
+                    reg, world, layer, occupied, wrap_macro(perchX + 1), endY2,
+                    fz, upFace, anchor_face_pack(0, -1), PropId::WoodBox,
+                    kNoInteract, kNoLight);
+                pBox != entt::null) {
+                attach_crate(
+                    reg, pBox,
+                    (pi & 1) == 0 ? container_row("conduit_airlock_cache")
+                                  : container_row("weapon_crate"),
+                    ctx.number,
+                    hash_u32(salt ^ (0x7E40u + static_cast<std::uint32_t>(pi))));
+                ++placed;
+            }
+            if (bl_try_hang_light(reg, world, layer, occupied, lightBudget,
+                                  wrap_macro(perchX - 1), endY,
+                                  wrap_macro(walkZ + 1),
+                                  anchor_face_pack(0, +1), PropId::BareBulb,
+                                  (pi & 1) == 0
+                                      ? light_row("lift_beacon_red")
+                                      : light_row("cherenkov_blue"),
+                                  0.18f, 0.0f))
+                ++placed;
         }
 
         static constexpr int kCraneZ[4] = {16, 40, 68, 96};
@@ -944,10 +1070,11 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     PropId::SupplyCrate, kNoInteract, kNoLight);
                 ce != entt::null) {
                 if (ci == 3) {
-                    attach_crate(reg, ce, container_row("weapon_crate"),
+                    attach_crate(reg, ce, container_row("blame_relay_pod"),
                                  ctx.number, salt ^ 0xC301u);
                 } else if (ci == 2) {
-                    attach_crate(reg, ce, container_row("contraband_stash"),
+                    attach_crate(reg, ce,
+                                 container_row("conduit_liquidator_drop"),
                                  ctx.number, salt ^ 0xC201u);
                 } else {
                     attach_blame_crate(
@@ -1400,23 +1527,25 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                   anchor_face_pack(0, +1), PropId::BedCot,
                                   kNoInteract, kNoLight) != entt::null)
                 ++placed;
-            if (const Entity bn = bl_try_stand_prop(
-                    reg, world, layer, occupied, wrap_macro(cx + 2),
-                    wrap_macro(cy - 2), wrap_macro(floorCz), upFace,
-                    anchor_face_pack(0, +1), PropId::Bench,
-                    interact_row("bench"), kNoLight);
-                bn != entt::null) {
-                attach_crate(reg, bn, container_row("shelter_reserve"),
-                             ctx.number, salt ^ 0x5E53u);
+            if (bl_try_stand_prop(reg, world, layer, occupied,
+                                  wrap_macro(cx + 2), wrap_macro(cy - 2),
+                                  wrap_macro(floorCz), upFace,
+                                  anchor_face_pack(0, +1), PropId::Bench,
+                                  interact_row("bench"), kNoLight) != entt::null)
                 ++placed;
-            }
             if (bl_stand_at(-2, 2, PropId::WaterBarrel, kNoInteract, kNoLight))
                 ++placed;
             if (bl_stand_at(2, 2, PropId::MetalChair, kNoInteract, kNoLight))
                 ++placed;
-            if (bl_wall_at(-3, 0, 0, +1, PropId::MedicineCabinet, 0.159f,
-                           0.28f))
+            if (const Entity lmc = bl_place_wall_fixture(
+                    reg, world, layer, wrap_macro(cx - 3), wrap_macro(cy),
+                    wrap_macro(cz), anchor_face_pack(0, +1),
+                    PropId::MedicineCabinet, 0.159f, 0.28f);
+                lmc != entt::null) {
+                attach_crate(reg, lmc, container_row("med_cabinet"), ctx.number,
+                             hash_u32(rh ^ 0x4D454409u));
                 ++placed;
+            }
             if (bl_wall_at(0, -3, 1, +1, PropId::Radiator, 0.14f, 0.26f))
                 ++placed;
             if (bl_wall_at(3, -1, 0, -1, PropId::NoticeBoard, 0.080f, 0.26f))

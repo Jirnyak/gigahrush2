@@ -181,6 +181,7 @@ struct SlaPlan {
     std::uint32_t deckSalt = 0;
     int qTheme[4] = {0, 1, 2, 3};
     int s1Pick[2] = {0, 1};
+    int s2Pick = 2;
     int crackedVatIdx = 0;
     int chuteSlideDir[4] = {1, -1, -1, 1};
     int sluiceSection[4] = {3, 3, 3, 3};
@@ -199,6 +200,12 @@ SlaPlan sla_build_plan(std::uint32_t seed, int number) {
     }
     p.s1Pick[0] = static_cast<int>(p.salt & 3u);
     p.s1Pick[1] = (p.s1Pick[0] + 1 + static_cast<int>((p.salt >> 2) % 3u)) & 3;
+    int rem[2] = {0, 0};
+    int remN = 0;
+    for (int k = 0; k < 4; ++k) {
+        if (k != p.s1Pick[0] && k != p.s1Pick[1]) rem[remN++] = k;
+    }
+    p.s2Pick = rem[((p.salt >> 4) & 1u) != 0u ? 1 : 0];
     p.crackedVatIdx = static_cast<int>((p.salt >> 5) & 15u);
     for (int i = 0; i < 4; ++i) {
         p.chuteSlideDir[i] = (((p.salt >> (10 + i)) & 1u) != 0u) ? 1 : -1;
@@ -295,8 +302,9 @@ bool sla_in_spine_void(const SlaPlan& plan, int x, int y, int z) {
             std::abs(wrap_delta(sc.cy, y, kSlaDim)) <= 4 && z <= 16)
             return true;
     }
-    for (int si = 0; si < 2; ++si) {
-        const SlaSecretChamber& ss = kSlaS1Candidates[plan.s1Pick[si]];
+    for (int si = 0; si < 3; ++si) {
+        const int pick = si < 2 ? plan.s1Pick[si] : plan.s2Pick;
+        const SlaSecretChamber& ss = kSlaS1Candidates[pick];
         const int dxS = wrap_delta(ss.cx, x, kSlaDim);
         const bool inDepth = ss.openDirX > 0 ? (dxS >= -1 && dxS <= 5)
                                              : (dxS >= -5 && dxS <= 1);
@@ -407,9 +415,15 @@ void sla_stamp_solid_shell(MacroGrid& g, SubField<CellType>& sm,
                     const int crackTx = kSlaTroughX[plan.crackedVatIdx / 4];
                     const int crackVy = kSlaVatY[plan.crackedVatIdx % 4];
                     const bool nearCrack =
-                        std::abs(wrap_delta(crackTx + 2, x, kSlaDim)) <= 2 &&
-                        std::abs(wrap_delta(crackVy, y, kSlaDim)) <= 2;
-                    if (nearCrack) {
+                        std::abs(wrap_delta(crackTx, x, kSlaDim)) <= 3 &&
+                        std::abs(wrap_delta(crackVy, y, kSlaDim)) <= 3;
+                    const SlaSecretChamber& s2 = kSlaS1Candidates[plan.s2Pick];
+                    const int dxS2 = wrap_delta(s2.cx, x, kSlaDim);
+                    const bool nearS2Acid =
+                        (s2.openDirX > 0 ? (dxS2 >= -1 && dxS2 <= 7)
+                                         : (dxS2 >= -7 && dxS2 <= 1)) &&
+                        std::abs(wrap_delta(s2.cy, y, kSlaDim)) <= 2;
+                    if (nearCrack || nearS2Acid) {
                         for (int wz = 0; wz < kSubDim; ++wz)
                             put_bits(g, sm, x, y, 2, wz, kSlaAllBits,
                                      sla_mats().asphalt);
@@ -554,24 +568,41 @@ void sla_stamp_side_chambers(MacroGrid& g, SubField<CellType>& sm) {
             }
             for (int z = wz0; z <= ceilZ; ++z) {
                 for (int d = -3; d <= 3; ++d) {
-                    auto side = [&](int wx, int wy, int axis, bool doorSide) {
+                    auto side = [&](int wx, int wy, int axis, bool doorSide,
+                                    bool flankExitSide) {
                         if (doorSide && d == 0 && (z == wz0 || z == wz0 + 1))
                             return;
+                        const bool flankGlass =
+                            flankExitSide && d == 0 &&
+                            (z == wz0 || z == wz0 + 1);
                         const CellType mat = z == ceilZ
                             ? sla_mats().concrete
                             : (doorSide && d == 0 && z == wz0 + 2 && herm
                                    ? sla_mats().door_hermetic
-                                   : (z == wz0 + 1 && (d == -2 || d == 2)
+                                   : ((flankGlass ||
+                                       (z == wz0 + 1 && (d == -2 || d == 2)))
                                           ? sla_mats().glass
                                           : (role == kSlaRoleColdVault
                                                  ? sla_mats().white_ceramic_tile
                                                  : sla_mats().dirty_concrete)));
                         sla_stamp_thin_wall(g, sm, wx, wy, z, axis, mat);
                     };
-                    side(sc.cx + 4, sc.cy + d, 0, sc.doorDirX > 0);
-                    side(sc.cx - 4, sc.cy + d, 0, sc.doorDirX < 0);
-                    side(sc.cx + d, sc.cy + 4, 1, false);
-                    side(sc.cx + d, sc.cy - 4, 1, false);
+                    side(sc.cx + 4, sc.cy + d, 0, sc.doorDirX > 0,
+                         sc.doorDirX < 0);
+                    side(sc.cx - 4, sc.cy + d, 0, sc.doorDirX < 0,
+                         sc.doorDirX > 0);
+                    side(sc.cx + d, sc.cy + 4, 1, false, false);
+                    side(sc.cx + d, sc.cy - 4, 1, false, false);
+                }
+            }
+            if (t == 0 &&
+                (role == kSlaRoleColdVault || role == kSlaRoleButcherDock)) {
+                for (int ox : {-1, 1}) {
+                    for (int wz = 0; wz <= 2; ++wz)
+                        put_bits(g, sm, sc.cx + ox, sc.cy - 2, wz0, wz,
+                                 kSlaFixture4x4, sla_mats().white_ceramic_tile);
+                    put_bits(g, sm, sc.cx + ox, sc.cy - 2, wz0, 3,
+                             kSlaFixture4x4, sla_mats().tin);
                 }
             }
         }
@@ -593,9 +624,15 @@ void sla_stamp_suspended_acid_vats(MacroGrid& g, SubField<CellType>& sm,
                     if (edge) {
                         put_cell(g, sm, x, y, 9, sla_mats().asphalt);
                     } else {
-                        if (!(cracked && du == 0 && dv == 0)) {
-                            put_bits(g, sm, x, y, 9, 6, kSlaAllBits, sla_mats().glass);
-                            put_bits(g, sm, x, y, 9, 7, kSlaAllBits, sla_mats().plastic);
+                        if (du == 0 && dv == 0) {
+                            if (!cracked)
+                                put_bits(g, sm, x, y, 9, 6, kSlaAllBits,
+                                         sla_mats().glass);
+                        } else {
+                            put_bits(g, sm, x, y, 9, 6, kSlaAllBits,
+                                     sla_mats().glass);
+                            put_bits(g, sm, x, y, 9, 7, kSlaAllBits,
+                                     sla_mats().plastic);
                         }
                     }
                     for (int z = 10; z <= 12; ++z) {
@@ -623,6 +660,7 @@ void sla_stamp_suspended_acid_vats(MacroGrid& g, SubField<CellType>& sm,
                     }
                 }
             }
+            sla_stamp_pendant(g, sm, tx, vy, 16, 20);
             ++vi;
         }
     }
@@ -895,6 +933,20 @@ void sla_stamp_s1_secrets(MacroGrid& g, SubField<CellType>& sm,
             }
         }
     }
+    const SlaSecretChamber& s2 = kSlaS1Candidates[plan.s2Pick];
+    const int s2FrontX = s2.cx + s2.openDirX * 5;
+    for (int dy = -1; dy <= 1; ++dy) {
+        for (int z = 3; z <= 5; ++z) {
+            for (int wz = 0; wz < kSubDim; ++wz) {
+                const CellType mat =
+                    (z == 5)
+                        ? ((dy == 0 && wz >= 3 && wz <= 5) ? sla_mats().glass
+                                                           : sla_mats().asphalt)
+                        : sla_mats().rust;
+                put_bits(g, sm, s2FrontX, s2.cy + dy, z, wz, kSlaWallX34, mat);
+            }
+        }
+    }
 }
 
 void sla_stamp_trough_exits(MacroGrid& g, SubField<CellType>& sm) {
@@ -974,6 +1026,20 @@ void sla_stamp_nave_detail(MacroGrid& g, SubField<CellType>& sm) {
                          sla_mats().slab_tan);
                 put_bits(g, sm, tx - 1, y, 2, 6, kSlaEdgeY0 | kSlaEdgeY7,
                          sla_mats().slab_tan);
+            }
+            if ((y & 31) == 4) {
+                sla_stamp_pendant(g, sm, tx, y, 8, 12);
+            }
+        }
+    }
+    for (int nx : kSlaNaveCenterX) {
+        for (int y = 4; y < kSlaDim; y += 16) {
+            for (int ox : {-6, 6}) {
+                for (int wz = 0; wz <= 2; ++wz)
+                    put_bits(g, sm, nx + ox, y, 3, wz, kSlaFixture4x4,
+                             sla_mats().white_ceramic_tile);
+                put_bits(g, sm, nx + ox, y, 3, 3, kSlaFixture4x4,
+                         sla_mats().tin);
             }
         }
     }
@@ -1180,8 +1246,9 @@ std::uint32_t slaughterhouse_rooms(int number, std::uint32_t seed,
         if (room_declare(out, &hbox, 1, 0u, ownerH, decl) != kNoRoom) ++n;
     }
 
-    for (int si = 0; si < 2; ++si) {
-        const SlaSecretChamber& ss = kSlaS1Candidates[plan.s1Pick[si]];
+    for (int si = 0; si < 3; ++si) {
+        const int pick = si < 2 ? plan.s1Pick[si] : plan.s2Pick;
+        const SlaSecretChamber& ss = kSlaS1Candidates[pick];
         sla_fill_declared(kSlaRoleVetLab, decl);
         const int x0 = ss.openDirX > 0 ? ss.cx - 1 : ss.cx - 4;
         const RoomBox box{sla_w8(x0), sla_w8(ss.cy - 1), 3u, 6u, 3u, kSlaRoomH};

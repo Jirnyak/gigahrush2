@@ -76,6 +76,8 @@ inline constexpr std::uint64_t kThinX34 = 0x1818181818181818ull;
 inline constexpr std::uint64_t kThinX01 = 0x0303030303030303ull;
 inline constexpr std::uint64_t kEdgeX0 = 0x0101010101010101ull;
 inline constexpr std::uint64_t kEdgeX7 = 0x8080808080808080ull;
+inline constexpr std::uint64_t kEdgeY0 = 0x00000000000000FFull;
+inline constexpr std::uint64_t kEdgeY7 = 0xFF00000000000000ull;
 inline constexpr std::uint64_t kVentX = 0x1800180018001800ull;
 inline constexpr std::uint64_t kBracketBeamY = 0x0000001818000000ull;
 
@@ -710,11 +712,14 @@ void stamp_bridges(MacroGrid& g, SubField<CellType>& sm, Sculpt& s,
         ++collapsed;
     }
 
-    for (const BlBridgeSpan& sp : spans) {
+    for (int idx = 0; idx < static_cast<int>(spans.size()); ++idx) {
+        const BlBridgeSpan& sp = spans[static_cast<std::size_t>(idx)];
         const int z = p.deckZ[sp.deck];
         const bool rubberDeck = ((sp.deck + sp.y) & 1) != 0;
+        const bool canBreak = !sp.side || bl_span_reroute(spans, p, idx);
         const bool broken = sp.forced ||
-                            (sp.x1 - sp.x0 >= 8 && rnd(rng, 0, 3) == 0);
+                            (sp.x1 - sp.x0 >= 8 && canBreak &&
+                             rnd(rng, 0, 3) == 0);
         if (!broken) {
             stamp_deck_row(g, sm, r + sp.x0, r + sp.x1, sp.y, 2, z,
                            rubberDeck ? mats().rubber_floor : mats().tread,
@@ -723,6 +728,26 @@ void stamp_bridges(MacroGrid& g, SubField<CellType>& sm, Sculpt& s,
                 if ((x & 3) == 0) {
                     put_bits(g, sm, x, sp.y, z - 1, 6, kThinX34, mats().rust);
                     put_bits(g, sm, x, sp.y + 1, z - 1, 6, kThinX34, mats().rust);
+                }
+            }
+            if (sp.x1 - sp.x0 >= 10) {
+                const int midX = r + sp.x0 + (sp.x1 - sp.x0) / 2;
+                const int pocketY = wrap_macro(sp.y - 1);
+                if (!in_any_lattice_footprint(midX, pocketY) &&
+                    !in_any_lattice_footprint(midX + 1, pocketY) &&
+                    !s.solid(midX, pocketY, z) &&
+                    !s.solid(midX + 1, pocketY, z) &&
+                    !s.solid(midX, pocketY, z + 1) &&
+                    !s.solid(midX + 1, pocketY, z + 1)) {
+                    for (int px = midX; px <= midX + 1; ++px) {
+                        put_bits(g, sm, px, pocketY, z - 1, 6, kAllBits,
+                                 mats().rust);
+                        put_bits(g, sm, px, pocketY, z - 1, 7, kAllBits,
+                                 mats().tread);
+                        for (int wz = 0; wz < 4; ++wz)
+                            put_bits(g, sm, px, pocketY, z, wz, kEdgeY0,
+                                     wz == 3 ? mats().pipe_metal : mats().rust);
+                    }
                 }
             }
             continue;
@@ -1052,8 +1077,11 @@ void stamp_secret_barriers(MacroGrid& g, SubField<CellType>& sm, const Plan& p) 
         put_bits(g, sm, s2x + 1, y, 2, 7, kAllBits, mats().rubber);
         for (int z = 3; z <= 5; ++z) {
             const CellType m = ((dy + z) & 1) == 0 ? rust : tin;
-            for (int wz = 0; wz < kSubDim; ++wz)
-                put_bits(g, sm, s2x, y, z, wz, kThinX01, m);
+            for (int wz = 0; wz < kSubDim; ++wz) {
+                const bool slit = (z == 5 && dy == 0 && wz >= 2 && wz <= 4);
+                put_bits(g, sm, s2x, y, z, wz, kThinX01,
+                         slit ? mats().glass : m);
+            }
         }
     }
     put_bits(g, sm, r + p.tA + p.gap - 1, p.secretS2Y, 2, 7, kEdgeX7,
@@ -1101,8 +1129,74 @@ void stamp_catwalks(MacroGrid& g, SubField<CellType>& sm, Sculpt& s,
                                    rubberDeck ? mats().rubber_floor
                                               : mats().tread,
                                    rubberDeck ? kAllBits : kGrateBars, -9999);
+                    if (x1 - x0 >= 8) {
+                        const int midX = (x0 + x1) / 2;
+                        const int bayY = wrap_macro(cy + 1);
+                        if (!in_any_lattice_footprint(midX, bayY) &&
+                            !in_any_lattice_footprint(midX + 1, bayY) &&
+                            !s.solid(midX, bayY, z) &&
+                            !s.solid(midX + 1, bayY, z) &&
+                            !s.solid(midX, bayY, z + 1) &&
+                            !s.solid(midX + 1, bayY, z + 1)) {
+                            for (int px = midX; px <= midX + 1; ++px) {
+                                put_bits(g, sm, px, bayY, z - 1, 6, kAllBits,
+                                         mats().rust);
+                                put_bits(g, sm, px, bayY, z - 1, 7, kAllBits,
+                                         mats().tread);
+                                for (int wz = 0; wz < 4; ++wz)
+                                    put_bits(g, sm, px, bayY, z, wz, kEdgeY7,
+                                             wz == 3 ? mats().pipe_metal
+                                                     : mats().rust);
+                            }
+                        }
+                    }
                 }
             }
+        }
+    }
+}
+
+void stamp_abyss_perches(MacroGrid& g, SubField<CellType>& sm, Sculpt& s,
+                         const Plan& p) {
+    static constexpr int kPerchHorizons[4] = {0, 4, 8, 12};
+    const int faceX = wrap_macro(p.rot + p.tA);
+    for (int pi = 0; pi < 4; ++pi) {
+        const int walkZ = 8 * kPerchHorizons[pi] + 3;
+        const int fz = wrap_macro(walkZ - 1);
+        const int ny = pi % kLatticeDim;
+        const int ay = lattice_coord(ny) + 2;
+        const int dirY = (pi & 1) == 0 ? 1 : -1;
+        bool ok = true;
+        for (int step = 1; step <= 9 && ok; ++step) {
+            const int py = wrap_macro(ay + dirY * step);
+            if (in_any_lattice_footprint(faceX, py)) ok = false;
+            for (int hz = 0; hz < 3 && ok; ++hz)
+                if (s.solid(faceX, py, wrap_macro(walkZ + hz))) ok = false;
+        }
+        const int endY = wrap_macro(ay + dirY * 8);
+        const int endY2 = wrap_macro(ay + dirY * 9);
+        if (!ok || in_any_lattice_footprint(wrap_macro(faceX + 1), endY) ||
+            in_any_lattice_footprint(wrap_macro(faceX + 1), endY2))
+            continue;
+        for (int dy : {endY, endY2}) {
+            for (int hz = 0; hz < 3 && ok; ++hz)
+                if (s.solid(wrap_macro(faceX + 1), dy, wrap_macro(walkZ + hz)))
+                    ok = false;
+        }
+        if (!ok) continue;
+        for (int step = 1; step <= 7; ++step) {
+            const int py = wrap_macro(ay + dirY * step);
+            put_bits(g, sm, faceX, py, fz, 7, kGrateBars, mats().tread);
+        }
+        for (int dy : {endY, endY2}) {
+            for (int dx = 0; dx <= 1; ++dx) {
+                const int px = wrap_macro(faceX + dx);
+                put_bits(g, sm, px, dy, fz, 6, kAllBits, mats().rust);
+                put_bits(g, sm, px, dy, fz, 7, kAllBits, mats().tread);
+            }
+            for (int wz = 0; wz < 4; ++wz)
+                put_bits(g, sm, wrap_macro(faceX + 1), dy, walkZ, wz, kEdgeX7,
+                         wz == 3 ? mats().pipe_metal : mats().rust);
         }
     }
 }
@@ -1496,6 +1590,7 @@ void generate_blame_floor(World& world, int number, const FloorSpec&,
     stamp_crane_artery_beams(g, sm, s, p);
     stamp_secret_barriers(g, sm, p);
     stamp_catwalks(g, sm, s, nodes);
+    stamp_abyss_perches(g, sm, s, p);
     stamp_deck_ascents(g, sm, s, p, bridgeSpans);
     stamp_faces(g, sm, p, faceRng);
     stamp_roofs(g, sm, p, roofs);
