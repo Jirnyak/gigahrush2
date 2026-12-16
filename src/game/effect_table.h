@@ -59,11 +59,11 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.03f, 0u, kNoCond, 7},  // spd_speed: 0.03: при 0.01 скорость в походке не видна
     EffectDef{Quantity::Psi, EffectOp::Bar, 3.0f, 0u, kNoCond, kPerNone},  // psi_calm: таблетки и крашеное яйцо: +3 ПСИ — число из текста строки предмета
     EffectDef{Quantity::Psi, EffectOp::Bar, 10.0f, 0u, kNoCond, kPerNone},  // psi_holy: святая вода: +10 ПСИ — число из текста строки предмета
-    EffectDef{Quantity::Speed, EffectOp::Pct, -0.35f, 750u, 20, kPerNone},  // spore_haze: споры замедляют любое тело на 35%; надетый противогаз ИП-4 снимает эффект контекстом
-    EffectDef{Quantity::Spread, EffectOp::Pct, 0.6f, 750u, 20, kPerNone},  // spore_cough: споры сбивают точность стрельбы на +60% без противогаза ИП-4
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.25f, 0u, 81, kPerNone},  // spore_haze: за засовом пока Самосбор скребёт створку — +25% запаса ПСИ; стены держат и ты держись
+    EffectDef{Quantity::Cooldown, EffectOp::Pct, 0.22f, 0u, 49, kPerNone},  // spore_cough: после отбоя Самосбора руки ещё гуляют: +22% к откату удара и выстрела
     EffectDef{Quantity::Upkeep, EffectOp::Pct, 0.45f, 750u, 23, kPerNone},  // spore_exhaust: ускоренный расход воды и еды на +45% без противогаза ИП-4 и без брони ликвидатора
-    EffectDef{Quantity::Speed, EffectOp::Pct, -0.4f, 625u, 20, kPerNone},  // gas_choke: тяжёлый газ режет скорость хода на 40% телу без противогаза ИП-4
-    EffectDef{Quantity::Spread, EffectOp::Pct, 0.75f, 625u, 20, kPerNone},  // gas_blur: газ сбивает прицел на +75% телу без противогаза ИП-4
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.25f, 0u, 29, kPerNone},  // gas_choke: в самой буре прицел наоборот ровный: -20% разброса (1/1.25); кто паникует — тот мажет
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, 45, kPerNone},  // gas_blur: в загазованных пролётах руки свои: +18% силы ног и хвата
     EffectDef{Quantity::Spread, EffectOp::Pct, 0.35f, 500u, 20, kPerNone},  // smoke_cough: дым мешает целиться (+35% разброса) без противогаза ИП-4
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.22f, 0u, 21, kPerNone},  // gasmask_seal: стоячий эффект надетого противогаза ИП-4: ровное дыхание снижает расход запасов
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.22f, 0u, 21, kPerNone},  // gasmask_seal_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
@@ -119,9 +119,9 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.2f, 0u, 28, kPerNone},  // hermetic_calm_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 24, kPerNone},  // gas_nerve: перк: +22% к запасу ПСИ в удушливом газе
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.22f, 0u, 39, kPerNone},  // crowbar_leverage_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // brawler_knuckle: перк: +18% к урону любого ближнего удара
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.3f, 0u, kNoCond, kPerNone},  // brawler_knuckle: билд-перк: +30% урона в ближнем бою ценой скорости хода
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // brawler_knuckle_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // brawler_knuckle_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
+    EffectDef{Quantity::Speed, EffectOp::Pct, -0.12f, 0u, kNoCond, kPerNone},  // brawler_knuckle_3: цена «Тяжёлого хвата»: -12% скорости хода
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.22f, 0u, 22, kPerNone},  // suit_gauntlet: перк: +22% к урону в ближнем бою в броне ликвидатора
     EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // heavy_blow_rhythm_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // heavy_blow_rhythm_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
@@ -207,8 +207,8 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // siren_mind_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.2f, 0u, 28, kPerNone},  // hermetic_pack: перк: +20% к переносимому весу внутри гермозоны
     EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pit_vigor: перк: +18% к максимуму здоровья
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pit_vigor_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.2f, 0u, kNoCond, kPerNone},  // pit_fury: перк: +20% урона в ближнем бою
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.3f, 0u, kNoCond, kPerNone},  // pit_vigor_2: билд-перк: +30% силы ног и хвата ценой опыта
+    EffectDef{Quantity::Xp, EffectOp::Pct, -0.1f, 0u, kNoCond, kPerNone},  // pit_fury: цена «Железного хвата»: -10% опыта за деяния — всё время в кузне недоучился
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.22f, 0u, 26, kPerNone},  // smoke_brawl: перк: +22% урона в ближнем бою в дыму
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.22f, 0u, 26, kPerNone},  // smoke_brawl_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.24f, 0u, 29, kPerNone},  // samosbor_brawl: перк: +24% урона в ближнем бою во время активного самосбора
@@ -573,11 +573,11 @@ inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
     "Скорость: ход",
     "Тишина в голове",
     "Благодать",
-    "Споровая дымка",
-    "Споровый кашель",
+    "Засов за спиной",
+    "Руки после бури",
     "Споровая одышка",
-    "Удушье от газа",
-    "Резь в глазах",
+    "Глаз бури",
+    "Метановая закалка",
     "Задымление",
     "Изоляция ИП-4",
     "Изоляция ИП-4 2",
@@ -633,9 +633,9 @@ inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
     "Глухая створка 2",
     "Выдержка в газе",
     "Рычаг лома 2",
-    "Тяжёлый кулак",
+    "Тяжёлый хват",
     "Тяжёлый кулак 2",
-    "Тяжёлый кулак 3",
+    "Тяжёлый шаг",
     "Рукавица ГУСЛ",
     "Ритм тяжёлого удара 2",
     "Ритм тяжёлого удара 3",
@@ -721,8 +721,8 @@ inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
     "Ясный счёт при сирене 2",
     "Стеллажный вьюк",
     "Запас прочности",
-    "Запас прочности 2",
-    "Злой размах",
+    "Железный хват",
+    "Недоучка",
     "Удар вслепую",
     "Удар вслепую 2",
     "Ярость в тумане",
