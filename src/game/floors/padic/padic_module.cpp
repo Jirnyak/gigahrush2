@@ -722,6 +722,9 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                             ++count;
                     }
                 }
+                if (b == 3 && try_spawn_bulb(sx, sy, airZ,
+                                             light_row("padic_stair_bulb")))
+                    ++count;
 
                 if ((storeyIdx % 2) == 0 && b >= kStorey) {
                     const int cx = wrap_macro(sx - 1);

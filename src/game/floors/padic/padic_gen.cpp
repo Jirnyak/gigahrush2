@@ -33,17 +33,21 @@ struct PadicMats {
     CellType painted_concrete;
     CellType painted_wood;
     CellType parquet;
+    CellType pipe_metal;
     CellType plaster;
     CellType rubber_floor;
     CellType rubble;
     CellType rubble_concrete;
+    CellType rubble_plaster;
     CellType rust;
     CellType terrazzo;
     CellType tin;
     CellType tread;
+    CellType urine;
     CellType wallpaper;
     CellType water;
     CellType white_ceramic_tile;
+    CellType wood;
 };
 
 const PadicMats& mats() {
@@ -59,17 +63,21 @@ const PadicMats& mats() {
         material_row("painted_concrete"),
         material_row("painted_wood"),
         material_row("parquet"),
+        material_row("pipe_metal"),
         material_row("plaster"),
         material_row("rubber_floor"),
         material_row("rubble"),
         material_row("rubble_concrete"),
+        material_row("rubble_plaster"),
         material_row("rust"),
         material_row("terrazzo"),
         material_row("tin"),
         material_row("tread"),
+        material_row("urine"),
         material_row("wallpaper"),
         material_row("water"),
-        material_row("white_ceramic_tile")};
+        material_row("white_ceramic_tile"),
+        material_row("wood")};
     return m;
 }
 
@@ -201,6 +209,13 @@ void bsp(Plan& p, std::uint32_t& rng, Rect r, int minSpan, bool doors,
     }
 }
 
+bool room_near_hub(const Rect& r) {
+    for (int y = r.y0; y <= r.y1; ++y)
+        for (int x = r.x0; x <= r.x1; ++x)
+            if (fast_hub_near(x, y) >= 0) return true;
+    return false;
+}
+
 void fill_mat(Plan& p, const Rect& r, CellType mat, bool interiorOnly) {
     const int pad = interiorOnly ? 1 : 0;
     for (int y = r.y0 + pad; y <= r.y1 - pad; ++y)
@@ -230,9 +245,12 @@ void furnish_apartment(Plan& p, std::uint32_t& rng, const Rect& apt,
             if (a < bestArea) { bestArea = a; best = i; }
         }
         fill_mat(p, rooms[best], mats().lino, true);
-        p.rooms.push_back({rooms[best],
-                           pass == 0 ? kLeafToilet : kLeafKitchen});
-        mark_room(p, rooms[best], pass == 0 ? 2 : 3,
+        const bool hubView = pass == 0 && room_near_hub(rooms[best]);
+        const std::uint8_t leaf = hubView ? kLeafDwelling
+                                          : (pass == 0 ? kLeafToilet
+                                                       : kLeafKitchen);
+        p.rooms.push_back({rooms[best], leaf});
+        mark_room(p, rooms[best], hubView ? 1 : (pass == 0 ? 2 : 3),
                   static_cast<std::uint16_t>(p.rooms.size()));
         rooms.erase(rooms.begin() + static_cast<std::ptrdiff_t>(best));
     }
@@ -252,13 +270,6 @@ void furnish_apartment(Plan& p, std::uint32_t& rng, const Rect& apt,
     const int at = rnd(rng, e.lo + 1, e.hi - 1);
     if (e.axis == 0) add_door(p, e.c, at, 0);
     else add_door(p, at, e.c, 1);
-}
-
-bool room_near_hub(const Rect& r) {
-    for (int y = r.y0; y <= r.y1; ++y)
-        for (int x = r.x0; x <= r.x1; ++x)
-            if (fast_hub_near(x, y) >= 0) return true;
-    return false;
 }
 
 bool is_room_excluded_at(const Plan& p, std::size_t ridx, int b) {
@@ -648,6 +659,13 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b,
                     put_bits(g, sm, x, y, b, wz, pat, wmat);
                     put_bits(g, sm, x, y, b + 1, wz, pat, wmat);
                 }
+                if (!basement && !attic && w.kind == 0 &&
+                    (wh & 7u) == 3u && w.len > 2 && k > 0 && k < w.len - 1) {
+                    const std::uint64_t chip =
+                        0x0000000000307878ull >> static_cast<int>((wh >> 8) & 7u);
+                    put_bits(g, sm, x, y, b, 0, chip & pat, mats().plaster);
+                    put_bits(g, sm, x, y, b, 1, chip & pat, mats().rubble_plaster);
+                }
             } else if (communalBreach) {
                 for (int wz = 0; wz < 2; ++wz)
                     put_bits(g, sm, x, y, b, wz, pat,
@@ -672,6 +690,17 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b,
                 put_bits(g, sm, rx, ry, b, wz,
                          wz < 2 ? 0x003C7E7E7E3C0000ull : 0x00003C3C3C000000ull,
                          (wz & 1) == 0 ? mats().rubble_concrete : mats().rubble);
+            }
+        }
+    }
+
+    if (basement) {
+        for (int i = 0; i < kLatticeDim; ++i) {
+            const int c = kCorr0 + i * kLatticeSpacing;
+            for (int t = 0; t < kMacroDim; ++t) {
+                if (fast_hub_near(t, c) >= 0 || is_lattice_shaft_cell(t, c)) continue;
+                put_bits(g, sm, t, c, b, 7, 0x0000000000000C0Cull, mats().pipe_metal);
+                put_bits(g, sm, c, t, b, 7, 0x0000000000000C0Cull, mats().pipe_metal);
             }
         }
     }
@@ -773,6 +802,28 @@ void padic_apply_rules(World& world, int number, const FloorSpec&,
         for (int row = 0; row < 2; ++row)
             for (int dx = 0; dx < 4; ++dx)
                 pour_level(st.x + dx, st.y + row, 1, 0.5f);
+
+    const std::uint32_t drainSalt =
+        hash_u32(seed ^ (static_cast<std::uint32_t>(number) * 0x0D3A1E0u));
+    for (int bj = 0; bj < kLatticeDim; ++bj) {
+        for (int bi = 0; bi < kLatticeDim; ++bi) {
+            const int bx = kCorr0 + bi * kLatticeSpacing + 2;
+            const int by = kCorr0 + bj * kLatticeSpacing + 2;
+            const std::uint32_t nh =
+                hash_u32(drainSalt ^ (static_cast<std::uint32_t>(bj * kLatticeDim + bi) *
+                                      0x9E3779B9u));
+            const int px = bx + 4 + static_cast<int>((nh >> 4) & 15u);
+            const int py = by + 4 + static_cast<int>((nh >> 12) & 15u);
+            const int pz = static_cast<int>((nh >> 20) & 7u);
+            const CellType drop = ((nh >> 28) & 3u) == 0u ? mats().urine
+                                                          : mats().water;
+            if (world.grid().cell(px, py, pz) != kCellAir) continue;
+            for (int dz = 0; dz < 3; ++dz)
+                for (int dy = 0; dy < 2; ++dy)
+                    for (int dx = 0; dx < 2; ++dx)
+                        put_atom(world, px + dx, py + dy, pz + dz, 3, 3, 3, drop);
+        }
+    }
 }
 
 void generate_padic_floor(World& world, int number, const FloorSpec&,
