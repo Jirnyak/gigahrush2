@@ -87,6 +87,7 @@ void cn_place_hubs_and_aquariums(const FloorPlaceCtx& ctx,
     const LightId lTerm = light_row("terminal");
     const InteractId iTerm = interact_row("terminal");
     const InteractId iFountain = interact_row("drinking_fountain");
+    const InteractId iBench = interact_row("bench");
 
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t hx8 = 0u, hy8 = 0u;
@@ -152,6 +153,35 @@ void cn_place_hubs_and_aquariums(const FloorPlaceCtx& ctx,
         if (cn_place_light(ctx, budget, shX, shY, 7, kFaceNegZ,
                            PropId::BareBulb, lEmerg, 0.25f) != entt::null)
             ++placed;
+
+        const Entity bnch =
+            cn_place_stand(ctx, hx - 3, hy + 4, 2, 0u, PropId::Bench);
+        if (bnch != entt::null) {
+            attach_prop_interact(ctx.reg, bnch, iBench);
+            ++placed;
+        }
+        if (cn_place_crate(ctx, hx - 5, hy - 2, 2, 1u, PropId::SupplyCrate,
+                           container_row("conduit_airlock_cache"),
+                           120u + static_cast<std::uint32_t>(hub)) !=
+            entt::null)
+            ++placed;
+
+        for (int arm = 0; arm < 4; ++arm) {
+            for (int k = 1; k <= 2; ++k) {
+                const int nx =
+                    hx + (arm == 0 ? 10 * k : (arm == 1 ? -10 * k : 0));
+                const int ny =
+                    hy + (arm == 2 ? 10 * k : (arm == 3 ? -10 * k : 0));
+                if (nx < 2 || nx > 125 || ny < 2 || ny > 125) continue;
+                const LightId lNav = arm == 0 ? lRed
+                                             : (arm == 1 ? lCyan
+                                                         : (arm == 2 ? lEmerg
+                                                                     : lCage));
+                if (cn_place_light(ctx, budget, nx, ny, 28, kFaceNegZ,
+                                   PropId::FloodLamp, lNav, 1.0f) != entt::null)
+                    ++placed;
+            }
+        }
     }
 
     static constexpr int kAquaOrigin[4][2] = {
@@ -287,6 +317,16 @@ void cn_place_labyrinth_and_secret_s2(const FloorPlaceCtx& ctx,
             ++placed;
     }
 
+    static constexpr int kAirlockCols[4] = {24, 44, 88, 108};
+    static constexpr int kAirlockRows[2] = {23, 87};
+    for (int ay : kAirlockRows) {
+        for (int ax : kAirlockCols) {
+            if (cn_place_light(ctx, budget, ax, ay + 1, 12, kFaceNegZ,
+                               PropId::BareBulb, lEmerg, 0.30f) != entt::null)
+                ++placed;
+        }
+    }
+
     static constexpr int kOvbPosts[2][2] = {{36, 56}, {100, 56}};
     for (int pi = 0; pi < 2; ++pi) {
         const int ox = kOvbPosts[pi][0];
@@ -379,6 +419,16 @@ void cn_place_labyrinth_and_secret_s2(const FloorPlaceCtx& ctx,
                            container_row("workshop_cabinet"),
                            450u + static_cast<std::uint32_t>(wi)) != entt::null)
             ++placed;
+        const Entity term =
+            cn_place_stand(ctx, wx - 2, wy - 2, 2, 2u, PropId::Terminal);
+        if (term != entt::null) {
+            attach_prop_interact(ctx.reg, term, iTerm);
+            if (budget.used < kCnMaxLights && lTerm != kNoLight) {
+                attach_prop_light(ctx.reg, term, lTerm);
+                ++budget.used;
+            }
+            ++placed;
+        }
     }
 
     static constexpr int kSanBlocks[2][2] = {{94, 102}, {92, 115}};
