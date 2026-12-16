@@ -389,6 +389,23 @@ void hp_place_domes(const FloorPlaceCtx& ctx, HpLightBudget& budget,
                            390u + static_cast<std::uint32_t>(i)) != entt::null)
             ++placed;
 
+        if (role == 1 &&
+            hp_place_stand(ctx, d.x1 - 9, d.midY + 6, 2, 0u,
+                           PropId::WaterBarrel) != entt::null)
+            ++placed;
+
+        const int catPairX = d.midX + 14;
+        if (i < 2) {
+            if (hp_place_stand(ctx, catPairX, d.midY - 1, 10, 2u,
+                               PropId::AcidBarrel) != entt::null)
+                ++placed;
+            if (hp_place_stand(ctx, catPairX, d.midY + 1, 10, 2u,
+                               PropId::ToxicCanister) != entt::null)
+                ++placed;
+        } else if (hp_place_stand(ctx, catPairX, d.midY, 10, 2u,
+                                  PropId::ToxicCanister) != entt::null)
+            ++placed;
+
         const Entity domeTerm =
             hp_place_stand(ctx, d.x0 + 10, d.y0 + 3, 2, 2u, PropId::Terminal);
         if (domeTerm != entt::null) {
@@ -455,6 +472,53 @@ void hp_place_domes(const FloorPlaceCtx& ctx, HpLightBudget& budget,
                            330u + static_cast<std::uint32_t>(i)) != entt::null)
             ++placed;
     }
+}
+
+void hp_place_central_lab(const FloorPlaceCtx& ctx, HpLightBudget& budget,
+                          std::uint32_t& placed) {
+    const LightId lDrl = light_row("drl_fluorescent");
+    const LightId lTerm = light_row("terminal");
+    const InteractId iLab = interact_row("lab_bench");
+    const InteractId iWb = interact_row("workbench");
+    const InteractId iTerm = interact_row("terminal");
+
+    if (hp_place_light(ctx, budget, 70, 60, 10, kFaceNegZ, PropId::BareBulb,
+                       lDrl, 0.35f) != entt::null)
+        ++placed;
+    if (hp_place_light(ctx, budget, 74, 66, 10, kFaceNegZ, PropId::BareBulb,
+                       lDrl, 0.35f) != entt::null)
+        ++placed;
+
+    const Entity lb = hp_place_stand(ctx, 70, 62, 2, 2u, PropId::LabBench);
+    if (lb != entt::null) {
+        attach_prop_interact(ctx.reg, lb, iLab);
+        ++placed;
+    }
+    const Entity wb = hp_place_stand(ctx, 72, 62, 2, 2u, PropId::Workbench);
+    if (wb != entt::null) {
+        attach_prop_interact(ctx.reg, wb, iWb);
+        ++placed;
+    }
+    const Entity term = hp_place_stand(ctx, 74, 62, 2, 2u, PropId::Terminal);
+    if (term != entt::null) {
+        attach_prop_interact(ctx.reg, term, iTerm);
+        if (budget.used < kHpMaxLights && lTerm != kNoLight) {
+            attach_prop_light(ctx.reg, term, lTerm);
+            ++budget.used;
+        }
+        ++placed;
+    }
+    if (hp_place_stand(ctx, 70, 64, 2, 2u, PropId::Autoclave) != entt::null)
+        ++placed;
+    if (hp_place_stand(ctx, 73, 64, 2, 1u, PropId::MetalChair) != entt::null)
+        ++placed;
+    if (hp_place_stand(ctx, 74, 64, 2, 2u, PropId::ReagentSack) != entt::null)
+        ++placed;
+    if (hp_place_crate(ctx, 72, 64, 2, 2u, PropId::SupplyCrate,
+                       container_row("hydro_nii_bench"), 810u) != entt::null)
+        ++placed;
+    if (hp_place_stand(ctx, 70, 66, 2, 0u, PropId::WaterBarrel) != entt::null)
+        ++placed;
 }
 
 void hp_place_service_and_secret_s1(const FloorPlaceCtx& ctx,
@@ -574,6 +638,24 @@ void hp_place_service_and_secret_s1(const FloorPlaceCtx& ctx,
     const int sx = kS1Origins[s1Ix][0];
     const int sy = kS1Origins[s1Ix][1];
 
+    static constexpr int kDomeBounds[3][4] = {
+        {22, 22, 64, 64}, {86, 4, 124, 42}, {86, 86, 124, 124},
+    };
+    const std::uint32_t roleH =
+        hash3(static_cast<std::uint32_t>(ctx.number), ctx.seed, 0x99D1u);
+    const int ductDome = static_cast<int>((roleH >> 4) % 3u);
+    const int ductX0 = kDomeBounds[ductDome][0];
+    const int ductY = kDomeBounds[ductDome][1] + 10;
+    if (hp_place_crate(ctx, ductX0 + 8, ductY, 2, 0u, PropId::SupplyCrate,
+                       container_row("hydro_seed_vault"), 820u) != entt::null)
+        ++placed;
+    if (hp_place_light(ctx, budget, ductX0 + 10, ductY, 4, kFaceNegZ,
+                       PropId::BareBulb, lUv, 0.25f) != entt::null)
+        ++placed;
+
+    if (hp_place_stand(ctx, sx + 2, sy + 2, 2, 0u,
+                       PropId::SignQuarantine) != entt::null)
+        ++placed;
     if (hp_place_stand(ctx, sx - 1, sy + 3, 2, 0u, PropId::ReagentSack) !=
         entt::null)
         ++placed;
@@ -604,6 +686,7 @@ std::uint32_t hydroponics_place(const FloorPlaceCtx& ctx) {
     hp_place_hubs_and_galleries(ctx, budget, placed);
     hp_place_irrigation_beacons(ctx, budget, placed);
     hp_place_domes(ctx, budget, placed);
+    hp_place_central_lab(ctx, budget, placed);
     hp_place_service_and_secret_s1(ctx, budget, placed);
     return placed;
 }

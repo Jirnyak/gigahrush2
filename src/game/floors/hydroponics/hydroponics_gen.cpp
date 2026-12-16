@@ -884,6 +884,7 @@ std::uint32_t hydroponics_rooms(int number, std::uint32_t seed, FloorRooms& out,
     decl(46, 4, 3, 15, 11, 5, 0u, vSanitary);
     decl(88, 52, 3, 7, 22, 5, 0u, vGallery);
     decl(107, 52, 3, 16, 21, 5, 0u, vSanitary);
+    decl(66, 58, 3, 12, 12, 5, 0u, vLab);
 
     const HpRect s1 = hp_pick_s1(number, seed);
     decl(s1.x0 + 1, s1.y0 + 1, 3, s1.x1 - s1.x0 - 1, s1.y1 - s1.y0 - 1, 3, 0u,
