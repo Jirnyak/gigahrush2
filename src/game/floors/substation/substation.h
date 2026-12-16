@@ -24,7 +24,17 @@ inline constexpr FloorSpec kSubstationRules{
     FloorKind::Substation, "Substation", 66, {2, 5, 1, 2, 1}, 0.44f, 22, 60
 };
 
-inline constexpr std::uint32_t kSubstationGenVersion = 4;
+inline constexpr std::uint32_t kSubstationGenVersion = 5;
+
+struct SubTransformerBank {
+    int cx;
+    int cy;
+};
+
+inline constexpr SubTransformerBank kSubBanks[8] = {
+    {12, 38}, {44, 38}, {76, 38}, {108, 38},
+    {12, 58}, {44, 58}, {76, 58}, {108, 58},
+};
 
 void substation_declare_rules(World& world, int number, const FloorSpec& spec,
                               std::uint32_t seed);

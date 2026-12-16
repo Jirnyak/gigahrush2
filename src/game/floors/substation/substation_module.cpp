@@ -80,6 +80,8 @@ void sub_place_hubs_and_shelters(const FloorPlaceCtx& ctx, SubLightState& st,
                                  std::uint32_t& placed) {
     const LightId lRed = light_row("lift_beacon_red");
     const LightId lCyan = light_row("lift_beacon_cyan");
+    const LightId lWeld = light_row("welding_floodlight");
+    const LightId lDrl = light_row("drl_fluorescent");
     const LightId lSodium = light_row("sodium_depot_lamp");
     const LightId lEmerg = light_row("emergency_red_plafon");
     const LightId lTerm = light_row("terminal");
@@ -94,8 +96,16 @@ void sub_place_hubs_and_shelters(const FloorPlaceCtx& ctx, SubLightState& st,
         const int hy = static_cast<int>(hy8);
 
         if (sub_place_light(ctx, st, hx + 4, hy, 26, kFaceNegZ,
-                            PropId::FloodLamp, (hub & 1) == 0 ? lRed : lCyan,
-                            1.2f, static_cast<std::uint8_t>(hub & 3)) !=
+                            PropId::FloodLamp,
+                            (hub & 1) == 0 ? lRed : lCyan, 1.2f,
+                            static_cast<std::uint8_t>(hub & 3)) !=
+            entt::null)
+            ++placed;
+
+        if (sub_place_light(ctx, st, hx - 4, hy, 26, kFaceNegZ,
+                            PropId::FloodLamp,
+                            (hub & 1) == 0 ? lWeld : lDrl, 1.2f,
+                            static_cast<std::uint8_t>((hub + 2) & 3)) !=
             entt::null)
             ++placed;
 
@@ -136,6 +146,9 @@ void sub_place_hubs_and_shelters(const FloorPlaceCtx& ctx, SubLightState& st,
 
         if (sub_place_wall_prop(ctx, hx, hy - 1, 4, 2u, PropId::SignLiftShaft) !=
             entt::null)
+            ++placed;
+        if (sub_place_wall_prop(ctx, hx + 1, hy - 1, 4, 2u,
+                                PropId::SignDanger6000v) != entt::null)
             ++placed;
         if (sub_place_stand(ctx, hx + 4, hy - 2, 2, 3u, PropId::MetalChair) !=
             entt::null)
@@ -267,6 +280,18 @@ void sub_place_cathedral_machinery(const FloorPlaceCtx& ctx, SubLightState& st,
         }
     }
 
+    for (const SubTransformerBank& b : kSubBanks) {
+        if (sub_place_stand(ctx, b.cx - 5, b.cy - 4, 14, 0u,
+                            PropId::FuelBarrel) != entt::null)
+            ++placed;
+        if (sub_place_stand(ctx, b.cx + 5, b.cy + 4, 14, 2u,
+                            PropId::GasCylinder) != entt::null)
+            ++placed;
+        if (sub_place_stand(ctx, b.cx + 5, b.cy - 4, 14, 2u,
+                            PropId::FuelBarrel) != entt::null)
+            ++placed;
+    }
+
     for (int x = 8; x < kMacroDim; x += 16) {
         const std::uint8_t ph = static_cast<std::uint8_t>((x >> 4) & 3);
         if (sub_place_light(ctx, st, x, 30, 26, kFaceNegZ, PropId::BareBulb,
@@ -355,6 +380,9 @@ void sub_place_relay_wings_and_secrets(const FloorPlaceCtx& ctx,
     if (sub_place_stand(ctx, 10, 108, 2, 1u, PropId::Radiator) != entt::null)
         ++placed;
     if (sub_place_stand(ctx, 12, 108, 2, 1u, PropId::WaterValve) != entt::null)
+        ++placed;
+    if (sub_place_stand(ctx, 18, 108, 2, 1u, PropId::WaterBarrel) !=
+        entt::null)
         ++placed;
     if (sub_place_crate(ctx, 16, 104, 2, 0u, PropId::MedicineCabinet,
                         container_row("med_cabinet"), 409u) != entt::null)

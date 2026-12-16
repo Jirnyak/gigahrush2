@@ -55,6 +55,10 @@ inline constexpr std::uint64_t kSubCableY =
     sub_rect_mask(2, 2, 0, 7) | sub_rect_mask(5, 5, 0, 7);
 inline constexpr std::uint64_t kSubLeafX = sub_rect_mask(3, 4, 0, 7);
 inline constexpr std::uint64_t kSubLeafY = sub_rect_mask(0, 7, 3, 4);
+inline constexpr std::uint64_t kSubLipW = sub_rect_mask(0, 1, 0, 7);
+inline constexpr std::uint64_t kSubLipE = sub_rect_mask(6, 7, 0, 7);
+inline constexpr std::uint64_t kSubLipS = sub_rect_mask(0, 7, 0, 1);
+inline constexpr std::uint64_t kSubLipN = sub_rect_mask(0, 7, 6, 7);
 
 inline constexpr std::uint8_t kSubStepH[32] = {
     0,  0,  1,  1,  2,  2,  3,  3,  4,  4,  5,  5,  6,  6,  7,  7,
@@ -77,6 +81,7 @@ struct SubMats {
     CellType asphalt;
     CellType rubble;
     CellType fuel;
+    CellType plaster;
 };
 
 const SubMats& sub_mats() {
@@ -96,6 +101,7 @@ const SubMats& sub_mats() {
         material_row("asphalt"),
         material_row("rubble"),
         material_row("fuel"),
+        material_row("plaster"),
     };
     return m;
 }
@@ -125,16 +131,6 @@ inline constexpr SubHubInfo kSubHubs[4] = {
     {80, 80, {74, 74, 86, 86}, {87, 76, 92, 84}, 87, 80, 0u},
 };
 
-struct SubTransformerBank {
-    int cx;
-    int cy;
-};
-
-inline constexpr SubTransformerBank kSubBanks[8] = {
-    {12, 38}, {44, 38}, {76, 38}, {108, 38},
-    {12, 58}, {44, 58}, {76, 58}, {108, 58},
-};
-
 struct SubStairTower {
     int x0;
     int y0;
@@ -147,6 +143,7 @@ inline constexpr SubStairTower kSubStairs[6] = {
 inline constexpr SubRect kSubSecretS3Tray{34, 46, 57, 50};
 inline constexpr SubRect kSubSecretS3Branch{54, 24, 58, 45};
 inline constexpr SubRect kSubSecretS3Room{58, 44, 63, 52};
+inline constexpr SubRect kSubS1Vault{42, 26, 45, 29};
 inline constexpr SubRect kSubSecretS2Cands[3] = {
     {96, 96, 106, 106},
     {96, 108, 106, 118},
@@ -170,6 +167,15 @@ inline bool sub_in_any_oil_bath(int x, int y) {
     return false;
 }
 
+inline bool sub_on_oil_bath_lip(int x, int y) {
+    for (const SubTransformerBank& b : kSubBanks) {
+        if (x >= b.cx - 4 && x <= b.cx + 4 && y >= b.cy - 3 && y <= b.cy + 3)
+            return (x == b.cx - 4) || (x == b.cx + 4) ||
+                   (y == b.cy - 3) || (y == b.cy + 3);
+    }
+    return false;
+}
+
 inline bool sub_in_any_transformer_core(int x, int y) {
     for (const SubTransformerBank& b : kSubBanks) {
         if (x >= b.cx - 2 && x <= b.cx + 2 && y >= b.cy - 1 && y <= b.cy + 1)
@@ -184,9 +190,26 @@ inline bool sub_in_s3_subfloor(int x, int y) {
            sub_in_rect(x, y, kSubSecretS3Room);
 }
 
+inline bool sub_in_s1_vault_wall(int x, int y) {
+    return x == kSubS1Vault.x0 || x == kSubS1Vault.x1 ||
+           y == kSubS1Vault.y0 || y == kSubS1Vault.y1;
+}
+
 inline bool sub_is_s3_hatch(int x, int y) {
     return (x == 35 && y == 48) || (x == 62 && y == 45) ||
            (x == 56 && y == 26);
+}
+
+inline bool sub_is_s3_hatch_open(int x, int y, int number,
+                                 std::uint32_t seed) {
+    if (!sub_is_s3_hatch(x, y)) return false;
+    const std::uint32_t h =
+        hash3(static_cast<std::uint32_t>(number), seed, 0x5C48u);
+    const int ix = (x == 35 && y == 48) ? 0 : ((x == 62 && y == 45) ? 1 : 2);
+    const int first = static_cast<int>(h % 3u);
+    if (ix == first) return true;
+    const bool second = ((h >> 4) & 1u) != 0u;
+    return second && ix == ((first + 1) % 3);
 }
 
 inline bool sub_in_any_lift_shaft(int x, int y) {
@@ -214,7 +237,8 @@ inline bool sub_is_rubber_walkway(int x, int y) {
     return false;
 }
 
-void sub_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm) {
+void sub_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm, int number,
+                           std::uint32_t seed) {
     const SubMats& m = sub_mats();
     for (int y = 0; y < kSubDimG; ++y) {
         for (int x = 0; x < kSubDimG; ++x) {
@@ -243,7 +267,8 @@ void sub_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm) {
                 }
             }
 
-            if (sub_is_s3_hatch(x, y)) {
+            if (sub_is_s3_hatch(x, y) &&
+                !sub_is_s3_hatch_open(x, y, number, seed)) {
                 put_bits(g, sm, x, y, 2, 7, kSubAllBits, m.rubber_floor);
                 continue;
             }
@@ -251,6 +276,8 @@ void sub_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm) {
             if (sub_in_any_oil_bath(x, y) && !sub_in_any_transformer_core(x, y)) {
                 for (int wz = 0; wz < 4; ++wz)
                     put_bits(g, sm, x, y, 2, wz, kSubAllBits, m.asphalt);
+                if (sub_on_oil_bath_lip(x, y))
+                    put_bits(g, sm, x, y, 2, 7, kSubAllBits, m.concrete);
                 continue;
             }
 
@@ -266,6 +293,15 @@ void sub_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm) {
                 surf = m.dirty_concrete;
             }
             put_bits(g, sm, x, y, 2, 7, kSubAllBits, surf);
+
+            if (sub_is_rubber_walkway(x, y)) {
+                std::uint64_t curb = 0ull;
+                if (sub_in_any_oil_bath(x, y - 1)) curb |= kSubLipS;
+                if (sub_in_any_oil_bath(x, y + 1)) curb |= kSubLipN;
+                if (sub_in_any_oil_bath(x - 1, y)) curb |= kSubLipW;
+                if (sub_in_any_oil_bath(x + 1, y)) curb |= kSubLipE;
+                if (curb != 0ull) put_bits(g, sm, x, y, 2, 7, curb, m.rubber);
+            }
         }
     }
 }
@@ -353,12 +389,14 @@ void sub_stamp_transformer_banks_and_cables(MacroGrid& g,
     for (int x = 0; x < kSubDimG; ++x) {
         const int sag = ((x % 16) >= 5 && (x % 16) <= 10) ? -1 : 0;
         const int busYs[3] = {38, 48, 58};
+        const CellType busMat =
+            (x < 64) ? ((x % 128 < 64) ? m.pipe_metal : m.tin) : m.rust;
         for (int by : busYs) {
-            put_bits(g, sm, x, by, 19, 3, kSubBusX, m.pipe_metal);
-            put_bits(g, sm, x, by, 19, 4, kSubBusX, m.pipe_metal);
+            put_bits(g, sm, x, by, 19, 3, kSubBusX, busMat);
+            put_bits(g, sm, x, by, 19, 4, kSubBusX, busMat);
             put_bits(g, sm, x, by, 27 + sag, 4, kSubCableX, m.rubber);
-            put_bits(g, sm, x, by, 27 + sag, 5, kSubCableX, m.pipe_metal);
-            put_bits(g, sm, x, by, 35, 3, kSubBusX, m.pipe_metal);
+            put_bits(g, sm, x, by, 27 + sag, 5, kSubCableX, busMat);
+            put_bits(g, sm, x, by, 35, 3, kSubBusX, busMat);
             if ((x % 8) == 0) {
                 for (int wz = 0; wz < kSubDim; ++wz) {
                     put_bits(g, sm, x, by, 20, wz, kSubPost2x2, m.ceramic);
@@ -371,10 +409,11 @@ void sub_stamp_transformer_banks_and_cables(MacroGrid& g,
     for (int y = 0; y < kSubDimG; ++y) {
         const int sag = ((y % 16) >= 5 && (y % 16) <= 10) ? -1 : 0;
         const int busXs[2] = {40, 56};
+        const CellType busMat = (y < 64) ? m.tin : m.rust;
         for (int bx : busXs) {
             put_bits(g, sm, bx, y, 22 + sag, 4, kSubCableY, m.rubber);
-            put_bits(g, sm, bx, y, 22 + sag, 5, kSubCableY, m.pipe_metal);
-            put_bits(g, sm, bx, y, 31, 4, kSubBusY, m.pipe_metal);
+            put_bits(g, sm, bx, y, 22 + sag, 5, kSubCableY, busMat);
+            put_bits(g, sm, bx, y, 31, 4, kSubBusY, busMat);
         }
     }
 }
@@ -465,6 +504,17 @@ void sub_stamp_secret_s2_and_relay_wings(MacroGrid& g, SubField<CellType>& sm,
                                          const SubRect& s) {
     const SubMats& m = sub_mats();
     const int midY = (s.y0 + s.y1) / 2;
+
+    for (int y = kSubS1Vault.y0; y <= kSubS1Vault.y1; ++y) {
+        for (int x = kSubS1Vault.x0; x <= kSubS1Vault.x1; ++x) {
+            const bool wall = sub_in_s1_vault_wall(x, y);
+            for (int z = 3; z <= 8; ++z)
+                put_cell(g, sm, x, y, z, wall ? m.plaster : m.concrete);
+            if (!wall) continue;
+            for (int wz = 0; wz < kSubDim; ++wz)
+                put_bits(g, sm, x, y, 9, wz, kSubAllBits, m.plaster);
+        }
+    }
 
     for (int y = s.y0; y <= s.y1; ++y) {
         for (int x = s.x0; x <= s.x1; ++x) {
@@ -711,7 +761,7 @@ void generate_substation_floor(World& world, int number, const FloorSpec&,
 
     const SubRect s2 = sub_pick_s2(number, seed);
     sm.reserve_pages(240000);
-    sub_stamp_base_strata(g, sm);
+    sub_stamp_base_strata(g, sm, number, seed);
     sub_stamp_cathedral_vault(g, sm);
     sub_stamp_transformer_banks_and_cables(g, sm);
     sub_stamp_catwalks(g, sm);
