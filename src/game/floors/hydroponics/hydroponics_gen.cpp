@@ -71,6 +71,7 @@ struct HpMats {
     CellType water;
     CellType acid;
     CellType toxic_gas;
+    CellType wood;
 };
 
 const HpMats& hp_mats() {
@@ -94,6 +95,7 @@ const HpMats& hp_mats() {
         material_row("water"),
         material_row("acid"),
         material_row("toxic_gas"),
+        material_row("wood"),
     };
     return m;
 }
@@ -154,6 +156,20 @@ struct HpStairTower {
 
 inline constexpr HpStairTower kHpStairs[6] = {
     {12, 40}, {66, 40}, {76, 34}, {76, 94}, {26, 96}, {68, 112},
+};
+
+struct HpPipeRoute {
+    int x0;
+    int y0;
+    int x1;
+    int y1;
+};
+
+inline constexpr HpPipeRoute kHpPipeRoutes[4][2] = {
+    {{16, 16, 43, 16}, {43, 16, 43, 43}},
+    {{80, 16, 105, 16}, {105, 16, 105, 23}},
+    {{16, 80, 43, 80}, {43, 80, 43, 43}},
+    {{80, 80, 105, 80}, {105, 80, 105, 105}},
 };
 
 inline bool hp_in_any_dome(int x, int y) {
@@ -283,6 +299,12 @@ void hp_stamp_domes_and_ceilings(MacroGrid& g, SubField<CellType>& sm) {
                     roofZ = 17;
                 }
                 if (!stairZone && x >= 74 && x <= 86) {
+                    roofZ = 17;
+                }
+                if (!stairZone && x >= 87 && x <= 110 && y >= 41 && y <= 45) {
+                    roofZ = 17;
+                }
+                if (!stairZone && x >= 101 && x <= 109 && y >= 45 && y <= 85) {
                     roofZ = 17;
                 }
                 put_bits(g, sm, x, y, roofZ, 0, kHpAllBits,
@@ -438,6 +460,28 @@ void hp_stamp_terraces_and_catwalks(MacroGrid& g, SubField<CellType>& sm) {
             put_bits(g, sm, x, y, kHpCatwalkZ - 1, 7, kHpAllBits, m.tread);
         }
     }
+
+    for (int x = 87; x <= 108; ++x) {
+        for (int y = 41; y <= 45; ++y) {
+            if (y == 42 && (x < 103 || x > 107)) continue;
+            put_bits(g, sm, x, y, kHpCatwalkZ - 1, 6, kHpAllBits, m.pipe_metal);
+            put_bits(g, sm, x, y, kHpCatwalkZ - 1, 7, kHpAllBits, m.tread);
+        }
+    }
+    for (int y = 43; y <= 86; ++y) {
+        for (int x = 103; x <= 107; ++x) {
+            put_bits(g, sm, x, y, kHpCatwalkZ - 1, 6, kHpAllBits, m.pipe_metal);
+            put_bits(g, sm, x, y, kHpCatwalkZ - 1, 7, kHpAllBits, m.tread);
+        }
+        if (y > 45 && ((y - 46) % 5) == 0) {
+            for (int wz = 0; wz < 4; ++wz) {
+                put_bits(g, sm, 101, y, kHpCatwalkZ, wz, kHpRailW,
+                         wz == 3 ? m.pipe_metal : m.glass);
+                put_bits(g, sm, 109, y, kHpCatwalkZ, wz, kHpRailE,
+                         wz == 3 ? m.pipe_metal : m.glass);
+            }
+        }
+    }
 }
 
 void hp_stamp_hubs_secret_and_stairs(MacroGrid& g, SubField<CellType>& sm,
@@ -551,6 +595,22 @@ void hydroponics_declare_rules(World& world, int, const FloorSpec&,
     world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
 }
 
+void hp_stamp_irrigation_pipes(MacroGrid& g, SubField<CellType>& sm) {
+    const HpMats& m = hp_mats();
+    for (int ri = 0; ri < 4; ++ri) {
+        for (int leg = 0; leg < 2; ++leg) {
+            const HpPipeRoute& r = kHpPipeRoutes[ri][leg];
+            const int dx = (r.x1 > r.x0) - (r.x1 < r.x0);
+            const int dy = (r.y1 > r.y0) - (r.y1 < r.y0);
+            const int steps = (r.x1 - r.x0) * dx + (r.y1 - r.y0) * dy;
+            for (int t = 0; t <= steps; ++t) {
+                put_bits(g, sm, r.x0 + dx * t, r.y0 + dy * t, 3, 0, kHpAllBits,
+                         m.plastic);
+            }
+        }
+    }
+}
+
 void hp_stamp_diagonals_and_detail(MacroGrid& g, SubField<CellType>& sm,
                                    int number, std::uint32_t seed) {
     const HpMats& m = hp_mats();
@@ -594,6 +654,14 @@ void hp_stamp_diagonals_and_detail(MacroGrid& g, SubField<CellType>& sm,
                      hp_rect_mask(1, 6, 1, 6), wz == 2 ? m.rust : m.rubble);
     }
 
+    const int ductY = sd.outer.y0 + 10;
+    for (int x = sd.outer.x0 + 6; x <= sd.midX - 8; ++x) {
+        put_bits(g, sm, x, ductY - 1, 3, 6, kHpAllBits, m.tin);
+        put_bits(g, sm, x, ductY - 1, 3, 7, kHpAllBits, m.tin);
+        put_bits(g, sm, x, ductY, 4, 7, kHpAllBits,
+                 x <= sd.outer.x0 + 7 ? m.wood : m.tread);
+    }
+
     const int roleShift = static_cast<int>((h >> 6) % 3u);
     for (int di = 0; di < 3; ++di) {
         const HpDome& d = kHpDomes[di];
@@ -619,6 +687,10 @@ void hp_stamp_diagonals_and_detail(MacroGrid& g, SubField<CellType>& sm,
                              hp_rect_mask(1, 6, 1, 6),
                              wz == 3 ? m.rust : m.rubble);
             }
+            for (int dy = -7; dy <= -6; ++dy)
+                for (int dz = 5; dz <= 7; ++dz)
+                    put_bits(g, sm, d.midX - 2, d.midY + dy, 10, dz,
+                             kHpAllBits, dz == 7 ? m.rubble : m.rust);
         }
     }
 
@@ -716,6 +788,7 @@ void generate_hydroponics_floor(World& world, int number, const FloorSpec&,
     hp_stamp_terraces_and_catwalks(g, sm);
     hp_stamp_hubs_secret_and_stairs(g, sm, s1);
     hp_stamp_diagonals_and_detail(g, sm, number, seed);
+    hp_stamp_irrigation_pipes(g, sm);
 }
 
 std::uint32_t hydroponics_doorways(int, std::uint32_t,
@@ -811,6 +884,7 @@ std::uint32_t hydroponics_rooms(int number, std::uint32_t seed, FloorRooms& out,
     decl(46, 4, 3, 15, 11, 5, 0u, vSanitary);
     decl(88, 52, 3, 7, 22, 5, 0u, vGallery);
     decl(107, 52, 3, 16, 21, 5, 0u, vSanitary);
+    decl(66, 58, 3, 12, 12, 5, 0u, vLab);
 
     const HpRect s1 = hp_pick_s1(number, seed);
     decl(s1.x0 + 1, s1.y0 + 1, 3, s1.x1 - s1.x0 - 1, s1.y1 - s1.y0 - 1, 3, 0u,
