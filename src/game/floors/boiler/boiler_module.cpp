@@ -32,6 +32,10 @@ inline constexpr int kBoModTurbineX = 112;
 inline constexpr int kBoModTurbineY = 112;
 inline constexpr std::uint32_t kBoMaxLights = 260u;
 
+inline int bo_dispatch_sign(int cy) {
+    return cy <= kBoModMainY ? -1 : 1;
+}
+
 inline std::uint32_t bo_ci(int x, int y, int z) {
     return static_cast<std::uint32_t>(
         macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z)));
@@ -311,7 +315,7 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                   lh) != entt::null)
             ++placed;
 
-        const int dyHerm = cy - 11;
+        const int dyHerm = cy + bo_dispatch_sign(cy) * 11;
         if (bo_try_hang_light(reg, world, layer, occupied, lights, cx, dyHerm, 6,
                               downFace, PropId::FloodLamp,
                               light_row("drl_fluorescent"), 0.14f, 0.0f))

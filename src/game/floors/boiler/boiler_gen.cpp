@@ -37,6 +37,7 @@ struct BoilerMats {
     CellType pipe_metal;
     CellType plaster;
     CellType rubble;
+    CellType rubble_concrete;
     CellType rubber_floor;
     CellType rust;
     CellType slab_tan;
@@ -64,6 +65,7 @@ const BoilerMats& mats() {
         material_row("pipe_metal"),
         material_row("plaster"),
         material_row("rubble"),
+        material_row("rubble_concrete"),
         material_row("rubber_floor"),
         material_row("rust"),
         material_row("slab_tan"),
@@ -87,6 +89,16 @@ inline constexpr int kSatNorthX = 48;
 inline constexpr int kSatNorthY = 112;
 inline constexpr int kTurbineX = 112;
 inline constexpr int kTurbineY = 112;
+
+inline constexpr int kBoRampCorners[4][2] = {
+    {-11, -11}, { 11, -11}, { 11,  11}, {-11,  11},
+};
+inline constexpr int kBoRampEdgeDir[4][2] = {
+    { 1,  0}, { 0,  1}, {-1,  0}, { 0, -1},
+};
+inline constexpr int kBoRampOutDir[4][2] = {
+    { 0, -1}, { 1,  0}, { 0,  1}, {-1,  0},
+};
 
 inline constexpr std::uint64_t kAllBits = ~std::uint64_t{0};
 inline constexpr std::uint64_t kGrateBars = 0x5555555555555555ull;
@@ -126,6 +138,8 @@ struct BoSeedLayout {
     int brokenBridge;
     std::uint32_t gasBits;
     int dioramaHub;
+    int satBurst;
+    int rampCollapse;
 };
 
 inline BoSeedLayout bo_layout_of(std::uint32_t seed, int number) {
@@ -137,10 +151,16 @@ inline BoSeedLayout bo_layout_of(std::uint32_t seed, int number) {
         static_cast<int>((s >> 6) & 3u),
         (s >> 8) | 5u,
         static_cast<int>((s >> 12) & 3u),
+        static_cast<int>((s >> 16) & 1u),
+        static_cast<int>((s >> 17) & 3u),
     };
 }
 
 inline int bo_abs(int v) { return v < 0 ? -v : v; }
+
+inline int bo_dispatch_sign(int cy) {
+    return cy <= kMainBoilerY ? -1 : 1;
+}
 
 inline SubMask wall_section(int axis) {
     SubMask m;
@@ -360,16 +380,10 @@ void stamp_cylinder_boiler(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
 }
 
 void stamp_spiral_ramp(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
-                       int brokenBridge) {
-    static constexpr int kCorners[4][2] = {
-        {-11, -11}, { 11, -11}, { 11,  11}, {-11,  11},
-    };
-    static constexpr int kEdgeDir[4][2] = {
-        { 1,  0}, { 0,  1}, {-1,  0}, { 0, -1},
-    };
-    static constexpr int kOutDir[4][2] = {
-        { 0, -1}, { 1,  0}, { 0,  1}, {-1,  0},
-    };
+                       int brokenBridge, int rampCollapse) {
+    const int (*kCorners)[2] = kBoRampCorners;
+    const int (*kEdgeDir)[2] = kBoRampEdgeDir;
+    const int (*kOutDir)[2] = kBoRampOutDir;
 
     for (int ci = 0; ci < 4; ++ci) {
         const int pcx = cx + kCorners[ci][0];
@@ -402,6 +416,8 @@ void stamp_spiral_ramp(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
             const int startY = c0y + dyStep * 2;
             const int lenCells = 18;
             const int totalSub = lenCells * kSubDim;
+            const bool collapsedLeg =
+                (rampCollapse == leg && turn == 1);
 
             for (int s = 0; s < totalSub; ++s) {
                 const int topH = zStart * kSubDim + (s * 24) / totalSub;
@@ -426,10 +442,16 @@ void stamp_spiral_ramp(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
                     }
                 }
 
+                const int lowTh = breachSeg ? topH : (topH - 1);
                 for (int lane = 0; lane <= 1; ++lane) {
                     const int lx = bx - outX * lane;
                     const int ly = by - outY * lane;
-                    const int lowTh = breachSeg ? topH : (topH - 1);
+                    if (collapsedLeg && cellOff >= 6 && cellOff <= 11) {
+                        for (int th = lowTh; th <= topH; ++th)
+                            put_bits(g, sm, lx, ly, wrap_macro(th >> 3), th & 7,
+                                     sliceMask, mats().rubble_concrete);
+                        continue;
+                    }
                     for (int th = lowTh; th <= topH; ++th) {
                         const CellType mat = th == topH ? mats().tread : mats().dirty_concrete;
                         put_bits(g, sm, lx, ly, wrap_macro(th >> 3), th & 7,
@@ -717,7 +739,8 @@ void stamp_main_arteries(MacroGrid& g, SubField<CellType>& sm) {
     }
 }
 
-void stamp_satellite_galleries(MacroGrid& g, SubField<CellType>& sm, int cx, int cy) {
+void stamp_satellite_galleries(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
+                               int satBurst) {
     for (int t = 1; t < kTierCount; ++t) {
         const int wz = kTierWalkZ[t];
         for (int dv = -8; dv <= 8; ++dv) {
@@ -737,6 +760,19 @@ void stamp_satellite_galleries(MacroGrid& g, SubField<CellType>& sm, int cx, int
             stamp_catwalk_cell(g, sm, cx - u, cy + 1, wz, !breach, breach);
             stamp_catwalk_cell(g, sm, cx, cy - u, wz, !breach, breach);
             stamp_catwalk_cell(g, sm, cx + 1, cy - u, wz, !breach, breach);
+        }
+    }
+
+    const int burstLeg = satBurst & 3;
+    const int (*kCorners)[2] = kBoRampCorners;
+    const int bx = cx + kCorners[burstLeg][0];
+    const int by = cy + kCorners[burstLeg][1];
+    for (int z = 30; z <= 44; ++z) {
+        for (int dy = -1; dy <= 1; ++dy) {
+            for (int dx = -1; dx <= 1; ++dx) {
+                if (dx == 0 && dy == 0) continue;
+                put_cell(g, sm, bx + dx, by + dy, z, mats().rubble);
+            }
         }
     }
 }
@@ -1191,14 +1227,15 @@ void generate_boiler_floor(World& world, int number, const FloorSpec&,
 
     stamp_cylinder_boiler(g, sm, kMainBoilerX, kMainBoilerY, 56, 44, 28, 20, 34,
                           kVaultCeilZ, true, false);
-    stamp_spiral_ramp(g, sm, kMainBoilerX, kMainBoilerY, lay.brokenBridge);
+    stamp_spiral_ramp(g, sm, kMainBoilerX, kMainBoilerY, lay.brokenBridge,
+                      lay.rampCollapse);
 
     stamp_cylinder_boiler(g, sm, kSatEastX, kSatEastY, 38, 30, 22, 16, 28, 40,
                           false, false);
     stamp_cylinder_boiler(g, sm, kSatNorthX, kSatNorthY, 38, 30, 22, 16, 28, 40,
                           false, true);
-    stamp_satellite_galleries(g, sm, kSatEastX, kSatEastY);
-    stamp_satellite_galleries(g, sm, kSatNorthX, kSatNorthY);
+    stamp_satellite_galleries(g, sm, kSatEastX, kSatEastY, lay.satBurst);
+    stamp_satellite_galleries(g, sm, kSatNorthX, kSatNorthY, lay.satBurst);
 
     stamp_turbine_pit_and_coal(g, sm);
     stamp_methane_traps(g, sm);
@@ -1210,7 +1247,8 @@ void generate_boiler_floor(World& world, int number, const FloorSpec&,
         const int cx = static_cast<int>(hx);
         const int cy = static_cast<int>(hy);
         stamp_lift_vestibule(g, sm, cx, cy, hub);
-        stamp_hermetic_dispatch(g, sm, cx, cy - 11);
+        const int dSign = bo_dispatch_sign(cy);
+        stamp_hermetic_dispatch(g, sm, cx, cy + dSign * 11);
     }
 
     stamp_switchback_tower(g, sm, 28, 14);
@@ -1231,7 +1269,8 @@ std::uint32_t boiler_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
         fast_hub_cell(hub, hx, hy);
         const int cx = static_cast<int>(hx);
         const int cy = static_cast<int>(hy);
-        out.push_back(Doorway{w8(cx), w8(cy - 8), 3u, 2u, 1u, leafY});
+        const int dSign = bo_dispatch_sign(cy);
+        out.push_back(Doorway{w8(cx), w8(cy + dSign * 8), 3u, 2u, 1u, leafY});
         ++n;
     }
     return n;
@@ -1267,7 +1306,9 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
         declHerm[kVerbShelter] = 16;
         declHerm[kVerbSocial] = 10;
         declHerm[kVerbStore] = 10;
-        const RoomBox hermBox{w8(cx - 3), w8(cy - 13), 3u, 7u, 5u, kRoomH};
+        const int dSign = bo_dispatch_sign(cy);
+        const RoomBox hermBox{w8(cx - 3), w8(cy + dSign * 11 - 2), 3u, 7u, 5u,
+                              kRoomH};
         const std::uint16_t hOwner =
             floor_room_owner(spec, seed, number, n, kRoomTagHermetic);
         if (room_declare(out, &hermBox, 1, kRoomTagHermetic, hOwner, declHerm) !=
