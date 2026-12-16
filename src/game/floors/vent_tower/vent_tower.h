@@ -24,7 +24,7 @@ inline constexpr FloorSpec kVent_towerRules{
     FloorKind::Vent_tower, "VentTower", 96, {3, 4, 1, 1, 1}, 0.5f, 20, 65
 };
 
-inline constexpr std::uint32_t kVent_towerGenVersion = 2;
+inline constexpr std::uint32_t kVent_towerGenVersion = 3;
 
 void vent_tower_declare_rules(World& world, int number, const FloorSpec& spec,
                               std::uint32_t seed);
