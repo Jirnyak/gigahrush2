@@ -12,7 +12,7 @@ namespace giga::game {
 
 using CondId = std::uint8_t;
 inline constexpr CondId kNoCond = 0xFF;
-inline constexpr std::size_t kCondCount = 109;
+inline constexpr std::size_t kCondCount = 110;
 
 inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::CtxItem, 0, 0, 0u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // own_item: предмет этого навеса (ключ своего замка) в сумке у открывающего
@@ -124,6 +124,7 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 479u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_depot: в сумке есть накладная #2 Депо
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 480u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_padic: в сумке есть меловая памятка #4 Падика
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 481u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_blame: в сумке есть шифровка реле #5 Блейма
+    CondDef{{CondAtom{CondAtomKind::Relation, CondRole::Partner, false, 0, 70, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // high_reputation_ally: собеседник своих принимает по высшему разряду (отношение не ниже 70) — редкий слух и скидка в герме
 }};
 
 inline constexpr std::array<const char*, kCondCount> kCondIds = {{
@@ -236,6 +237,7 @@ inline constexpr std::array<const char*, kCondCount> kCondIds = {{
     "has_note_depot",
     "has_note_padic",
     "has_note_blame",
+    "high_reputation_ally",
 }};
 
 } // namespace giga::game
