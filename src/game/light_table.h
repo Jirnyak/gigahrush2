@@ -21,7 +21,7 @@ enum class LightId : std::uint16_t {};
 
 inline constexpr std::uint16_t kNoLightId = 0xFFFFu;
 inline constexpr LightId kNoLight = static_cast<LightId>(kNoLightId);
-inline constexpr std::uint16_t kLightCount = 18u;
+inline constexpr std::uint16_t kLightCount = 20u;
 
 struct LightDef {
     std::uint16_t radiusMm;    // 0  дальность, мм (> 0)
@@ -73,6 +73,10 @@ inline constexpr std::array<LightDef, kLightCount> kLightTable = {{
     LightDef{ 28000, 5800, 1000, 130, 70, 0, 3 },
     // [17] lift_beacon_cyan
     LightDef{ 24000, 3200, 420, 800, 820, 0, 0 },
+    // [18] candle_warm
+    LightDef{ 3500, 700, 1000, 600, 250, 0, 3 },
+    // [19] cherenkov_blue
+    LightDef{ 20000, 2900, 600, 850, 1000, 0, 0 },
 }};
 
 inline constexpr std::array<const char*, kLightCount> kLightIds = {
@@ -94,6 +98,8 @@ inline constexpr std::array<const char*, kLightCount> kLightIds = {
     "flat_bulb",
     "lift_beacon_red",
     "lift_beacon_cyan",
+    "candle_warm",
+    "cherenkov_blue",
 };
 
 inline bool light_valid(LightId id) {
