@@ -1645,15 +1645,30 @@ int main(int argc, char** argv) {
                                  aiTick.memoryFled, aiMem.rows(),
                                  aiMem.writes(), aiMem.coalesced(),
                                  aiMem.evictions(), aiMem.resident_bytes());
+                    // Б28 §5.8: top-N активных глаголов, не весь словарь подряд —
+                    // строка не должна пережить 256 Б на растущем словаре.
                     char intents[256] = {};
                     std::size_t at = 0;
-                    for (std::uint8_t i = 0; i < game::kIntentCount; ++i) {
-                        if (aiTick.byIntent[i] == 0) continue;
-                        giga::app::append_fmt(intents, sizeof intents, at,
-                                              " %s=%u", game::kIntentName[i],
-                                              aiTick.byIntent[i]);
+                    {
+                        std::pair<std::uint32_t, std::uint8_t> top[game::kVerbCount];
+                        std::size_t topN = 0;
+                        for (std::size_t v = 0; v < game::kVerbCount; ++v) {
+                            if (aiTick.byVerb[v] == 0) continue;
+                            top[topN++] = {aiTick.byVerb[v], static_cast<std::uint8_t>(v)};
+                        }
+                        std::sort(top, top + topN,
+                                  [](const auto& a, const auto& b) {
+                                      return a.first > b.first; // убывание счёта
+                                  });
+                        constexpr std::size_t kTopVerbs = 8;
+                        const std::size_t n = topN < kTopVerbs ? topN : kTopVerbs;
+                        for (std::size_t k = 0; k < n; ++k) {
+                            giga::app::append_fmt(intents, sizeof intents, at,
+                                                  " %s=%u", game::kVerbIds[top[k].second],
+                                                  top[k].first);
+                        }
                     }
-                    std::fprintf(stderr, "[aimem] INTENT tick=%llu%s\n",
+                    std::fprintf(stderr, "[aimem] VERB tick=%llu%s\n",
                                  static_cast<unsigned long long>(simTick), intents);
                 }
                 const auto profCtlT0 = prof_now();

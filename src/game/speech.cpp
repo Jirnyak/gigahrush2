@@ -4,7 +4,7 @@
 #include "core/rng.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
-#include "game/ai.h"
+#include "game/ai.h" // AiBrain::currentVerb в speech_context
 #include "game/combat.h"
 #include "game/embody.h"
 #include "game/needs.h"
@@ -13,14 +13,9 @@
 
 namespace giga::game {
 
-static_assert(IntentSafety == 0 && IntentCombat == 1 && IntentFlee == 2 &&
-                  IntentToilet == 3 && IntentDrink == 4 && IntentEat == 5 &&
-                  IntentSleep == 6 && IntentWork == 7 && IntentHeal == 8 &&
-                  IntentSocial == 9 && IntentPatrol == 10 &&
-                  IntentFactionAssault == 11 && IntentWander == 12,
-              "speech_situation maps IntentId by value; ai.h reordered its enum");
-static_assert(kIntentNone == 0xFFu,
-              "SpeechContext::intent defaults to kIntentNone; ai.h changed it");
+// Б28 §3 этап 4: static_assert на НОМЕРА IntentId снесён вместе с самим enum —
+// глагольные ситуации идут через колонку speech_group (verbs.csv), порядок
+// ситуаций стережёт сверка с SITUATIONS генератора speech-таблицы.
 static_assert(static_cast<std::uint8_t>(SamosborPhase::Idle) == 0 &&
                   static_cast<std::uint8_t>(SamosborPhase::Warning) == 1 &&
                   static_cast<std::uint8_t>(SamosborPhase::Active) == 2 &&
@@ -127,11 +122,11 @@ SpeechContext speech_context(const Registry& reg, const NpcPool& pool, NpcId spe
         c.needs = p.needs(speaker);   // `seeded` travels with it, and gates the fallback
     }
 
-    // The committed intent lives on the embodied entity, not the record. One linear
+    // The committed verb lives on the embodied entity, not the record. One linear
     // pass over the embodied set, at most once per kSpeechCooldownTicks.
     for (auto e : reg.view<const NpcRef, const AiBrain>()) {
         if (reg.get<const NpcRef>(e).id != speaker) continue;
-        c.intent = reg.get<const AiBrain>(e).currentIntent;
+        c.verb = reg.get<const AiBrain>(e).currentVerb;
         break;
     }
     return c;
@@ -143,14 +138,19 @@ SpeechSituation speech_situation(const SpeechContext& c) {
     if (c.samosborPhase == static_cast<std::uint8_t>(SamosborPhase::Active))
         return SpeechSituation::Fog;
 
-    // Порога опасности нет: бегство решает score_intents, второй порог разошёлся бы с мозгом
-    if (c.intent == IntentCombat || c.intent == IntentFactionAssault)
-        return SpeechSituation::Combat;
-    if (c.intent == IntentFlee || c.intent == IntentSafety)
-        return SpeechSituation::Fear;
+    // Б28 §1: глагольные ситуации — из колонки speech_group (verbs.csv).
+    // Порядок прежний: бой/бегство раньше крови, кровь раньше нужд, работа —
+    // после нужд. none/неизвестный глагол — выпадает вниз, как раньше.
+    const bool haveVerb = c.verb < kVerbCount;
+    const VerbSpeechGroup group =
+        haveVerb ? kVerbSpeechGroup[c.verb] : VerbSpeechGroup::None;
+
+    // Порога опасности нет: бегство решает score_verbs, второй порог разошёлся бы с мозгом
+    if (group == VerbSpeechGroup::Alarm) return SpeechSituation::Combat;
+    if (group == VerbSpeechGroup::Fear) return SpeechSituation::Fear;
 
     // 3. Hurt. Checked before the needs because blood outranks lunch.
-    if (c.intent == IntentHeal) return SpeechSituation::Wounded;
+    if (group == VerbSpeechGroup::Care) return SpeechSituation::Wounded;
     if (c.maxHp > 0 &&
         static_cast<float>(c.hp) <=
             static_cast<float>(c.maxHp) * kSpeechWoundedHpFrac)
@@ -160,13 +160,16 @@ SpeechSituation speech_situation(const SpeechContext& c) {
     if (c.samosborPhase == static_cast<std::uint8_t>(SamosborPhase::Aftermath))
         return SpeechSituation::After;
 
-    // 5. Needs, from the committed intent first.
-    switch (c.intent) {
-        case IntentEat:    return SpeechSituation::Hunger;
-        case IntentDrink:  return SpeechSituation::Thirst;
-        case IntentSleep:  return SpeechSituation::Sleep;
-        case IntentToilet: return SpeechSituation::Relief;
-        default: break;
+    // 5. Needs, from the committed verb first. Позиция прежнего switch по
+    // IntentId — ДО severity-фолбэка, поэтому нужды НЕ в speech_group.
+    if (haveVerb) {
+        switch (c.verb) {
+            case kVerbEat:    return SpeechSituation::Hunger;
+            case kVerbDrink:  return SpeechSituation::Thirst;
+            case kVerbSleep:  return SpeechSituation::Sleep;
+            case kVerbToilet: return SpeechSituation::Relief;
+            default: break;
+        }
     }
 
     if (c.needs.seeded != 0) {
@@ -193,9 +196,8 @@ SpeechSituation speech_situation(const SpeechContext& c) {
     }
 
     // 6. What it was doing.
-    if (c.intent == IntentSocial) return SpeechSituation::Social;
-    if (c.intent == IntentWork || c.intent == IntentPatrol)
-        return SpeechSituation::Work;
+    if (group == VerbSpeechGroup::Smalltalk) return SpeechSituation::Social;
+    if (group == VerbSpeechGroup::Work) return SpeechSituation::Work;
 
     return SpeechSituation::Ambient;
 }
