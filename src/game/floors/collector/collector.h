@@ -24,7 +24,7 @@ inline constexpr FloorSpec kCollectorRules{
     FloorKind::Collector, "Collector", 48, {2, 4, 1, 1, 3}, 0.55f, 18, 60
 };
 
-inline constexpr std::uint32_t kCollectorGenVersion = 6;
+inline constexpr std::uint32_t kCollectorGenVersion = 7;
 
 void collector_declare_rules(World& world, int number, const FloorSpec& spec,
                              std::uint32_t seed);
