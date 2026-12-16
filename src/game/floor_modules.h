@@ -29,6 +29,8 @@
 #include "game/floors/metro/metro.h"
 #include "game/floors/reactor/reactor.h"
 #include "game/floors/vent_tower/vent_tower.h"
+#include "game/floors/laundry/laundry.h"
+#include "game/floors/cantina/cantina.h"
 
 namespace giga::game {
 
@@ -120,6 +122,14 @@ inline constexpr FloorModuleRow kFloorModules[] = {
                    vent_tower_apply_rules, vent_tower_rooms, vent_tower_doorways, vent_tower_place,
                    nullptr, kVent_towerGravity, kVent_towerGenVersion, kVent_towerGroundCoord,
                    &kVent_towerRules, material_row("door_hermetic"), material_row("concrete")},
+    FloorModuleRow{FloorKind::Laundry, generate_laundry_floor, laundry_declare_rules,
+                   laundry_apply_rules, laundry_rooms, laundry_doorways, laundry_place,
+                   nullptr, kLaundryGravity, kLaundryGenVersion, kLaundryGroundCoord,
+                   &kLaundryRules, material_row("door_hermetic"), material_row("concrete")},
+    FloorModuleRow{FloorKind::Cantina, generate_cantina_floor, cantina_declare_rules,
+                   cantina_apply_rules, cantina_rooms, cantina_doorways, cantina_place,
+                   nullptr, kCantinaGravity, kCantinaGenVersion, kCantinaGroundCoord,
+                   &kCantinaRules, material_row("door_steel"), material_row("concrete")},
 };
 GIGA_TABLE_BY_ENUM(kFloorModules, &FloorModuleRow::kind, FloorKind::Count);
 
