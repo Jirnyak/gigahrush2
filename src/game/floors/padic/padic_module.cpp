@@ -1084,18 +1084,30 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 salt ^ 0x43524154u ^ (static_cast<std::uint32_t>(id) * 0x9E3779B9u));
             const bool kitchen = declared[kVerbEat] > 0 && (ch & 3u) == 0u;
             const bool closet = declared[kVerbSleep] > 0 && (ch & 15u) == 0u;
-            if (si < n && (kitchen || closet)) {
+            const bool communal = declared[kVerbEat] >= 24;
+            if (si < n && (kitchen || closet || communal)) {
                 const StandSpot& s = spots[si];
                 if (const Entity ec = place_prop_standing(
                         reg, world, layer, s.cx, s.cy, s.cz, s.floorFace,
                         s.backFace, PropId::SupplyCrate);
                     ec != entt::null) {
                     attach_crate(reg, ec,
-                                 kitchen ? container_row("kitchen_cupboard")
-                                         : container_row("residential_closet"),
+                                 (kitchen || communal)
+                                     ? container_row("kitchen_cupboard")
+                                     : container_row("residential_closet"),
                                  ctx.number, hash_u32(ch ^ 0xC2B2AE35u));
                     ++count;
                     ++crates;
+                    ++si;
+                }
+            }
+            if (si < n && communal) {
+                const StandSpot& s = spots[si];
+                if (place_prop_standing(reg, world, layer, s.cx, s.cy, s.cz,
+                                        s.floorFace, s.backFace,
+                                        PropId::WaterBarrel) != entt::null) {
+                    ++count;
+                    ++furnished;
                     ++si;
                 }
             }
