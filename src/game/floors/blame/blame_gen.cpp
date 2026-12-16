@@ -1430,8 +1430,6 @@ std::uint32_t blame_rooms(int number, std::uint32_t seed, FloorRooms& out,
     Plan p;
     build_plan(p, seed, number);
     const int r = p.rot;
-    std::int16_t declared[kVerbCount] = {};
-    declared[kVerbShelter] = 10;
     std::uint32_t n = 0u;
     std::uint32_t idx = 0u;
     auto declare_zone = [&](const RoomBox& box, std::uint16_t tags,
@@ -1440,6 +1438,56 @@ std::uint32_t blame_rooms(int number, std::uint32_t seed, FloorRooms& out,
             floor_room_owner(spec, seed, number, idx++, tags);
         if (room_declare(out, &box, 1, tags, owner, verbs) != kNoRoom) ++n;
     };
+
+    // Мезо-роли (GH2-0043) не заводят отдельных комнат — контракт этажа:
+    // ровно kLatticeDim^2*16 гермозон с shelter 10; роль = добавочный глагол.
+    static constexpr int kBastionCount = 4;
+    static constexpr int kPostCount = 4;
+    static constexpr int kCraneCount = 4;
+    static constexpr int kRelayCount = 2;
+    RoomBox bastionBoxes[kBastionCount];
+    for (int bi = 0; bi < kBastionCount; ++bi) {
+        const int y = pick_clear_y(p.yc1 + bi * 32 + 10, 6);
+        bastionBoxes[bi] = RoomBox{static_cast<std::uint8_t>(wrap_macro(r + 2)),
+                                   static_cast<std::uint8_t>(wrap_macro(y)),
+                                   3, 8, 4, 2};
+    }
+    RoomBox postBoxes[kPostCount];
+    for (int di = 0; di < kPostCount; ++di) {
+        const int deck = 2 * di + 1;
+        const int y = pick_clear_y(p.yc1 + di * 32 + 20, 6);
+        postBoxes[di] = RoomBox{
+            static_cast<std::uint8_t>(wrap_macro(r + p.tA + 1)),
+            static_cast<std::uint8_t>(wrap_macro(y)),
+            static_cast<std::uint8_t>(p.deckZ[deck]), 3, 3, 2};
+    }
+    static constexpr int kCraneZ[kCraneCount] = {16, 40, 68, 96};
+    RoomBox craneBoxes[kCraneCount];
+    for (int ci = 0; ci < kCraneCount; ++ci) {
+        const int cy = pick_clear_y(p.yc1 + ci * 32 + 22, 7);
+        craneBoxes[ci] = RoomBox{
+            static_cast<std::uint8_t>(wrap_macro(r + p.tA + p.gap / 2)),
+            static_cast<std::uint8_t>(wrap_macro(cy)),
+            static_cast<std::uint8_t>(kCraneZ[ci] - 7), 3, 3, 2};
+    }
+    RoomBox relayBoxes[kRelayCount];
+    for (int i = 0; i < kRelayCount; ++i) {
+        const int y = pick_clear_y(p.secretS1Y + 12 + i * 20, 6);
+        relayBoxes[i] = RoomBox{
+            static_cast<std::uint8_t>(wrap_macro(r + p.tA + p.gap + 2)),
+            static_cast<std::uint8_t>(wrap_macro(y)), 3, 4, 3, 2};
+    }
+    const auto spans = [&](const RoomBox* boxes, int count, int verb,
+                           const RoomBox& box, std::int16_t* zoneVerbs) {
+        for (int i = 0; i < count; ++i) {
+            const RoomBox& a = boxes[i];
+            if (a.x < box.x + box.sx && box.x < a.x + a.sx &&
+                a.y < box.y + box.sy && box.y < a.y + a.sy &&
+                a.z < box.z + box.sz && box.z < a.z + a.sz)
+                zoneVerbs[verb] = static_cast<std::int16_t>(zoneVerbs[verb] + 4);
+        }
+    };
+
     for (int ny = 0; ny < kLatticeDim; ++ny)
         for (int nx = 0; nx < kLatticeDim; ++nx) {
             const int cx = lattice_coord(nx), cy = lattice_coord(ny);
@@ -1448,51 +1496,16 @@ std::uint32_t blame_rooms(int number, std::uint32_t seed, FloorRooms& out,
                                   static_cast<std::uint8_t>(wrap_macro(cy - 2)),
                                   static_cast<std::uint8_t>(8 * k + 3),
                                   5, 5, 2};
-                declare_zone(box, kRoomTagHermetic, declared);
+                std::int16_t zoneVerbs[kVerbCount] = {};
+                zoneVerbs[kVerbShelter] = 10;
+                // Бастионы/посты/краны/реле усиляют гермозону своим глаголом.
+                spans(bastionBoxes, kBastionCount, kVerbPatrol, box, zoneVerbs);
+                spans(postBoxes, kPostCount, kVerbPatrol, box, zoneVerbs);
+                spans(craneBoxes, kCraneCount, kVerbWork, box, zoneVerbs);
+                spans(relayBoxes, kRelayCount, kVerbStore, box, zoneVerbs);
+                declare_zone(box, kRoomTagHermetic, zoneVerbs);
             }
         }
-
-    std::int16_t bastionVerbs[kVerbCount] = {};
-    bastionVerbs[kVerbShelter] = 4;
-    std::int16_t postVerbs[kVerbCount] = {};
-    postVerbs[kVerbPatrol] = 4;
-    std::int16_t craneVerbs[kVerbCount] = {};
-    craneVerbs[kVerbWork] = 4;
-    std::int16_t relayVerbs[kVerbCount] = {};
-    relayVerbs[kVerbStore] = 4;
-
-    for (int bi = 0; bi < 4; ++bi) {
-        const int y = pick_clear_y(p.yc1 + bi * 32 + 10, 6);
-        const RoomBox box{static_cast<std::uint8_t>(wrap_macro(r + 2)),
-                          static_cast<std::uint8_t>(wrap_macro(y)),
-                          3, 8, 4, 2};
-        declare_zone(box, 0u, bastionVerbs);
-    }
-    for (int di = 0; di < 4; ++di) {
-        const int deck = 2 * di + 1;
-        const int y = pick_clear_y(p.yc1 + di * 32 + 20, 6);
-        const RoomBox box{
-            static_cast<std::uint8_t>(wrap_macro(r + p.tA + 1)),
-            static_cast<std::uint8_t>(wrap_macro(y)),
-            static_cast<std::uint8_t>(p.deckZ[deck]), 3, 3, 2};
-        declare_zone(box, 0u, postVerbs);
-    }
-    static constexpr int kCraneZ[4] = {16, 40, 68, 96};
-    for (int ci = 0; ci < 4; ++ci) {
-        const int cy = pick_clear_y(p.yc1 + ci * 32 + 22, 7);
-        const RoomBox box{
-            static_cast<std::uint8_t>(wrap_macro(r + p.tA + p.gap / 2)),
-            static_cast<std::uint8_t>(wrap_macro(cy)),
-            static_cast<std::uint8_t>(kCraneZ[ci] - 7), 3, 3, 2};
-        declare_zone(box, 0u, craneVerbs);
-    }
-    for (int i = 0; i < 2; ++i) {
-        const int y = pick_clear_y(p.secretS1Y + 12 + i * 20, 6);
-        const RoomBox box{
-            static_cast<std::uint8_t>(wrap_macro(r + p.tA + p.gap + 2)),
-            static_cast<std::uint8_t>(wrap_macro(y)), 3, 4, 3, 2};
-        declare_zone(box, 0u, relayVerbs);
-    }
     return n;
 }
 

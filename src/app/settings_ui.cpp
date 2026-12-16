@@ -823,9 +823,6 @@ bool ui_cfg_load(const char* uiCfgPath, UiConfig& out, bool applyHud) {
         } else if (match_key(p, "gamepad_sens", rest) && parse_float_finite(rest, fv)) {
             out.gamepadSensitivity = std::clamp(fv, 0.30f, 3.00f);
             out.hasExtended = true;
-        } else if (match_key(p, "watch_mode", rest) && parse_bool_flag(rest, bv)) {
-            out.watchMode = bv;
-            out.hasExtended = true;
         }
     }
     const bool readErr = std::ferror(f) != 0;
@@ -869,7 +866,6 @@ bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg) {
         merged.watchMode = g_runtimeCfg.watchMode;
         merged.gamepadDeadzone = g_runtimeCfg.gamepadDeadzone;
         merged.gamepadSensitivity = g_runtimeCfg.gamepadSensitivity;
-        merged.watchMode = g_runtimeCfg.watchMode;
         merged.hasExtended = true;
     }
     g_runtimeCfg = merged;
@@ -940,7 +936,6 @@ bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg) {
                    std::clamp(merged.colorblindMode, 0, 3),
                    std::clamp(merged.fpsCap, 0, 240),
                    merged.pauseOnFocusLost ? 1 : 0,
-                   merged.watchMode ? 1 : 0,
                    static_cast<double>(std::clamp(merged.gamepadDeadzone, 0.05f, 0.40f)),
                    static_cast<double>(std::clamp(merged.gamepadSensitivity, 0.30f, 3.00f)),
                    merged.watchMode ? 1 : 0) >= 0);

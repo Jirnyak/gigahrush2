@@ -561,6 +561,14 @@ void cn_stamp_pipe_labyrinth(MacroGrid& g, SubField<CellType>& sm,
                 for (int wz = 2; wz <= 6; ++wz)
                     put_bits(g, sm, x, py, 3, wz, kCnPipeCoreX, pmat);
             }
+            if (lowDuck && !doorwayGap) {
+                put_bits(g, sm, x, py, 3, 5, kCnPipeSingleX, m.pipe_metal);
+                put_bits(g, sm, x, py, 3, 6, kCnPipeSingleX, m.pipe_metal);
+                if ((x & 7) == 0) {
+                    put_bits(g, sm, x, py, 3, 7, kCnPipeSingleX, m.pipe_metal);
+                    put_bits(g, sm, x, py, 4, 0, kCnPipeSingleX, m.pipe_metal);
+                }
+            }
             for (int wz = 2; wz <= 6; ++wz)
                 put_bits(g, sm, x, py, 5, wz, kCnPipeSingleX, pmat);
             for (int wz = 1; wz <= 5; ++wz)
@@ -576,6 +584,10 @@ void cn_stamp_pipe_labyrinth(MacroGrid& g, SubField<CellType>& sm,
                     for (int wz = 0; wz < kSubDim; ++wz)
                         put_bits(g, sm, x, py, z, wz, kCnPost4x4, m.concrete);
                 }
+            }
+            if (lowDuck) {
+                for (int wz = 5; wz < kSubDim; ++wz)
+                    put_bits(g, sm, x, py, 1, wz, kCnPipeSingleX, m.dirty_concrete);
             }
         }
     }
@@ -596,6 +608,29 @@ void cn_stamp_pipe_labyrinth(MacroGrid& g, SubField<CellType>& sm,
                 put_bits(g, sm, px, y, 17, wz, kCnPipeCoreY, pmat);
             for (int wz = 2; wz <= 5; ++wz)
                 put_bits(g, sm, px, y, 25, wz, kCnPipeSingleY, pmat);
+        }
+    }
+}
+
+void cn_stamp_ring_partitions(MacroGrid& g, SubField<CellType>& sm,
+                              int number, std::uint32_t seed) {
+    const CnMats& m = cn_mats();
+    static constexpr int kRingGaps[4][2] = {
+        {39, 44}, {91, 44}, {39, 68}, {91, 68},
+    };
+    const std::uint32_t h =
+        hash3(static_cast<std::uint32_t>(number), seed, 0xC155u);
+    const int closed = static_cast<int>(h & 3u);
+    for (int i = 0; i < 4; ++i) {
+        if (i != closed) continue;
+        const int gx = kRingGaps[i][0];
+        const int gy = kRingGaps[i][1];
+        for (int dx = 0; dx < 2; ++dx) {
+            for (int z = 3; z <= 7; ++z) {
+                for (int wz = 0; wz < kSubDim; ++wz)
+                    put_bits(g, sm, gx + dx, gy, z, wz, kCnAllBits,
+                             z == 3 ? m.tin : m.rust);
+            }
         }
     }
 }
@@ -821,6 +856,7 @@ void generate_conduit_floor(World& world, int number, const FloorSpec&,
     cn_stamp_plaster_stash(g, sm);
     cn_stamp_pipe_labyrinth(g, sm, s2);
     cn_stamp_diagonals_and_detail(g, sm, s2, number, seed);
+    cn_stamp_ring_partitions(g, sm, number, seed);
     cn_stamp_stair_towers(g, sm);
 }
 

@@ -1293,6 +1293,33 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
         return std::find(courtUsed.begin(), courtUsed.end(), ci) !=
                courtUsed.end();
     };
+    auto yard_corner = [&](int cx0, int cy0, int sx, int sy,
+                           const PropId (&kit)[3], int crateIdx,
+                           std::uint32_t csalt) {
+        const std::uint8_t yardFace = anchor_face_pack(1, -1);
+        for (int k = 0; k < 3; ++k) {
+            const int px = wrap_macro(cx0);
+            const int py = wrap_macro(cy0);
+            const std::uint32_t pci = kh_ci(px, py, kKhrushiGroundCoord);
+            if (court_busy(pci) ||
+                !grid.mask(px, py, kKhrushiGroundCoord).empty() ||
+                !grid.mask(px, py, kKhrushiGroundCoord + 1).empty() ||
+                surface_face_at(grid, px, py, kKhrushiSlabZ, upFace).columns <
+                    56)
+                return;
+            const Entity pe = place_prop_standing(
+                reg, world, layer, px, py, kKhrushiSlabZ, upFace, yardFace,
+                kit[k]);
+            if (pe == entt::null) return;
+            if (k == crateIdx)
+                attach_crate(reg, pe, container_row("public_box"), ctx.number,
+                             csalt);
+            courtUsed.push_back(pci);
+            ++count;
+            cx0 += sx;
+            cy0 += sy;
+        }
+    };
     for (int nj = 0; nj < kLatticeDim; ++nj) {
         for (int ni = 0; ni < kLatticeDim; ++ni) {
             const int rc = lattice_coord(ni);
@@ -1625,8 +1652,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
             surface_face_at(grid, lax, lay, kKhrushiSlabZ, upFace).columns >= 48) {
             const SurfaceFace lsfn = surface_face_at(grid, lwx, lwy, wz, wallFace);
             if (lsfn.columns >= 32) {
-                const PropId lpid = ((di & 3u) == 0u) ? PropId::SignDanger6000v
-                                                      : PropId::SignLiftShaft;
+                const PropId lpid = PropId::SignLiftShaft;
                 const float recess =
                     static_cast<float>(dir > 0 ? kSubDim - 1 - lsfn.layer : lsfn.layer) *
                     kVoxelSize;
@@ -1648,6 +1674,53 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                     ++count;
                 }
             }
+        }
+
+        const int cfx = wrap_macro(wfx + fdx);
+        const int cfy = wrap_macro(wfy + fdy);
+        const int cax = wrap_macro(cfx + e.dx);
+        const int cay = wrap_macro(cfy + e.dy);
+        const std::uint32_t caci = kh_ci(cax, cay, wz);
+        if (!court_busy(caci) && grid.mask(cax, cay, wz).empty() &&
+            surface_face_at(grid, cfx, cfy, wz, wallFace).columns >= 32) {
+            const SurfaceFace cfs =
+                surface_face_at(grid, cfx, cfy, wz, wallFace);
+            const bool board2 = (di & 1u) != 0u;
+            const PropId cpid =
+                board2 ? PropId::NoticeBoard : PropId::ElectricalShield;
+            const float depth2 = board2 ? 0.080f : 0.279f;
+            const float shift2 = board2 ? 0.26f : 0.22f;
+            const float recess2 =
+                static_cast<float>(dir > 0 ? kSubDim - 1 - cfs.layer
+                                           : cfs.layer) *
+                kVoxelSize;
+            const float slide2 = 0.5f * kCellSize - (0.5f * depth2 + 0.02f);
+            vec3 cpos{
+                (static_cast<float>(cax) + 0.5f) * kCellSize,
+                (static_cast<float>(cay) + 0.5f) * kCellSize,
+                (static_cast<float>(wz) + 0.5f) * kCellSize + shift2,
+            };
+            if (axis == 0)
+                cpos.x += static_cast<float>(-dir) * (slide2 + recess2);
+            else
+                cpos.y += static_cast<float>(-dir) * (slide2 + recess2);
+            const float cyaw = axis == 0
+                ? (dir > 0 ? kKhHalfPi : -kKhHalfPi)
+                : (dir > 0 ? 0.0f : kKhPi);
+            if (spawn_prop_from_id(reg, world, cpos,
+                                   anchor_from_surface(cfs), cpid, layer,
+                                   cyaw) != entt::null) {
+                courtUsed.push_back(caci);
+                ++count;
+            }
+        }
+
+        if (const Entity pl = place_prop_hanging(
+                reg, world, layer, e.x, e.y, kKhrushiGroundCoord + 1, downFace,
+                PropId::BareBulb, 0.35f);
+            pl != entt::null) {
+            attach_prop_light(reg, pl, light_row("emergency_red_plafon"));
+            ++count;
         }
 
         const int bwX = wrap_macro(static_cast<int>(e.x) + 2 * fdx);
@@ -1752,6 +1825,24 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                     ++count;
                 }
             }
+        }
+
+        if ((di & 1u) == 0u) {
+            static constexpr PropId kRepairKit[3] = {
+                PropId::WaterBarrel, PropId::CableDrum, PropId::WoodBox};
+            yard_corner(static_cast<int>(e.x) - 4 * fdx - e.dx,
+                        static_cast<int>(e.y) - 4 * fdy - e.dy, fdy, fdx,
+                        kRepairKit, 2,
+                        hash_u32(salt ^ 0x52455041u ^
+                                 static_cast<std::uint32_t>(di)));
+        } else {
+            static constexpr PropId kHazardKit[3] = {
+                PropId::FuelBarrel, PropId::AcidCanister, PropId::WoodBox};
+            yard_corner(static_cast<int>(e.x) + 4 * fdx - e.dx,
+                        static_cast<int>(e.y) + 4 * fdy - e.dy, -fdy, -fdx,
+                        kHazardKit, 2,
+                        hash_u32(salt ^ 0x48415A31u ^
+                                 static_cast<std::uint32_t>(di)));
         }
     }
 

@@ -191,17 +191,22 @@
 ## Проверка сборки
 
 - `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release` (Clang 19, Linux) — CONF_EXIT=0.
-- Оба TU инфирмария собраны под стеной этажей `-Werror` с 0 warnings и 0 errors
-  (`build/CMakeFiles/giga_game.dir/src/game/floors/infirmary/*.cpp.o` — свежие,
-  ни одного «infirmary.*error|warning» в логе сборки).
-- Гейты скриптов на правленом дереве: `source_rules PASS`, `core_lock PASS`,
-  `ladder PASS wall=0 up=0`, `csv_columns PASS` (см. шапку отчёта).
-- Полный `ctest` НА ЭТОМ ДЕРЕВЕ НЕВОЗМОЖЕН НЕ ПО ВИНЕ F4: `game_test`/`e2e_test`
-  линкуют `giga_game`, а он на `HEAD` красный по ЧУЖИМ скоупам:
-  (а) конфликтные маркеры в генерате `program_table.h`/`program_modules.h`
-  (мерж `7c58da9`, RFC выше); (б) unused const в `vent_tower` (свежее включение
-  этажа `21125e3`, фикс — у слота S1B, в работе). F4 эти файлы не трогал
-  (запрет скоупа).
+- Полная сборка на финальном HEAD (`0a4360d` + чужие фиксы `fe3028a`/`a7826d0`,
+  вошедшие в main): `cmake --build build -j 8` — BUILD_EXIT=0, 0 warnings.
+- `ctest --test-dir build --output-on-failure --no-tests=error -E "medium_test|verlet_test"`
+  (GPU-сюиты не гоняются без GPU): **6/9 PASS** — source_rules, wired, row_law,
+  ladder, core_lock, world_test (16310/16310 checks). Три падения — НЕ F4:
+  (а) `game_test`: 82112 checks, 21 failure — атрибуция доказана прогоном того
+  же game_test на ЧИСТОЙ базе `856e88a` (worktree, + cherry-pick чужих фиксов
+  fe3028a/a7826d0, без правок F4): те же 82112/21, наборы FAIL совпали
+  ПОБАЙТОВО (antourage pipeMatCells, saveload water/medium, perceive Borshchevik,
+  cat.claimed(10) этажа #10) — базовые, Q7 их уже видел; (б) `tables_fresh`:
+  7 отставших генератов — вся цепочка mesh/atlas (mesh_catalog.h,
+  body_mesh_table.h, prop_table.cpp, mesh_pack_data.cpp, body_look.glsl,
+  material_surface.glsl, body_atlas.ktx2) — известная L1-задача из W2Q8,
+  0 упоминаний infirmary; (в) `csv_columns`: фактический вывод
+  `GIGA_CSV_COLUMNS=PASS covered=30/42` — тест упал из-за УСТАРЕВШЕГО regex
+  ожидания в harness (26/38), контент улучшился.
 - Локально перегенерированные `program_table.h`/`program_modules.h` (RFC-факт
   корректного разрешения) В КОМИТ НЕ ВОШЛИ — класс `core`.
 - Изменение генерации этажа — `kInfirmaryGenVersion` 6 → 7 (`infirmary.h`).

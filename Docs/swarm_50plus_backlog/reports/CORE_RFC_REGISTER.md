@@ -95,3 +95,12 @@
 - RFC-01 / samosbor.cpp:328 std::min — СНЯТ `a7826d0` (std::min<std::uint64_t>).
 - RFC-16 / settings_ui.h дубль watchMode — СНЯТ `ce1a4f5`: на HEAD ровно 1 член (строка 62).
 Живые P0 из Q7 остаются: 21 падение game_test (antourage padic_gen.cpp:751-752, perceive Borshchevik Immobile <- gen_mob_table.py:141 + 6955dae, saveload roundtrip, пин cat.claimed(10)), app_debug_overlay.cpp VramBudgetInfo на GCC 14.
+
+## Дополнение 2 (оркестратор, 02:16) — новые RFC из доборов и runtime
+
+- csv_columns harness: устаревший пин columns=254 в CMakeLists.txt при фактических 284 (F8 + независимо F4: устаревший regex 26/38 vs 30/42). Чинить пин/regex, не гейт. ЖИВОЙ.
+- ladder-гейт ослепляет при относительном cmake -P (0 файлов src без -DGIGA_ROOT=$(pwd)) — S1B. tools/ = core. ЖИВОЙ.
+- CANDIDATE-RFC-02 (Q3): панель Памятки перекрывает кнопки меню при узком окне. ЖИВОЙ, UI.
+- RFC-03 (Q3): тёмная сцена со спавна. ЖИВОЙ, UX.
+- RFC-04 (Q3): первое открытие узких окон — автоширина не по контенту (вкладки Экр…/Зв…, 3 из 7 кнопок паузы обрезаны). ЖИВОЙ, UI.
+- GH2-0951: диалог-сценарий не пройден автономно (нет NPC-доступа в среде) — протокол ручного прогона в wave1_Q3.md. ЖДЁТ ВЛАДЕЛЬЦА.

@@ -85,6 +85,7 @@ void ar_place_lift_beacons_and_foyers(const FloorPlaceCtx& ctx,
     const LightId lCyan = light_row("lift_beacon_cyan");
     const LightId lRed = light_row("lift_beacon_red");
     const LightId lDuty = light_row("duty_lantern");
+    const LightId lBulb = light_row("flat_bulb");
     const LightId lTerm = light_row("terminal");
     const InteractId iTerm = interact_row("terminal");
     const InteractId iFountain = interact_row("drinking_fountain");
@@ -96,9 +97,10 @@ void ar_place_lift_beacons_and_foyers(const FloorPlaceCtx& ctx,
         const int hx = static_cast<int>(hx8);
         const int hy = static_cast<int>(hy8);
 
-        const LightId beacon = (hub & 1) == 0 ? lCyan : lRed;
+        const LightId beacon[4] = {lCyan, lRed, lDuty, lBulb};
         if (ar_place_light(ctx, budget, hx + 4, hy, 10, kFaceNegZ,
-                           PropId::BareBulb, beacon, 0.35f) != entt::null)
+                           PropId::BareBulb, beacon[hub & 3], 0.35f) !=
+            entt::null)
             ++placed;
 
         if (ar_place_light(ctx, budget, hx - 4, hy + 4, 10, kFaceNegZ,
@@ -132,6 +134,20 @@ void ar_place_lift_beacons_and_foyers(const FloorPlaceCtx& ctx,
 
         if (ar_place_wall_sign(ctx, hx, hy - 1, 4, 2u, PropId::SignLiftShaft) !=
             entt::null)
+            ++placed;
+
+        const int trayDx = (hx < 58) - (hx > 58);
+        const int trayDy = (hy < 80) - (hy > 80);
+        const int ex = hx + trayDx * 8;
+        const int ey = hy + trayDy * 8;
+        const int towardMidX = 58 - ex;
+        const int towardMidY = 80 - ey;
+        const std::uint8_t indexFace =
+            (towardMidY > towardMidX) ? 2u
+                                      : ((towardMidY < -towardMidX) ? 3u
+                                                                    : (towardMidX >= 0 ? 0u : 1u));
+        if (ar_place_wall_sign(ctx, ex, ey, 4, indexFace,
+                               PropId::SignLiftShaft) != entt::null)
             ++placed;
         if (ar_place_stand(ctx, hx + 4, hy - 2, 2, 3u, PropId::MetalChair) !=
             entt::null)
