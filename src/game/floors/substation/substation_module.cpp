@@ -80,6 +80,8 @@ void sub_place_hubs_and_shelters(const FloorPlaceCtx& ctx, SubLightState& st,
                                  std::uint32_t& placed) {
     const LightId lRed = light_row("lift_beacon_red");
     const LightId lCyan = light_row("lift_beacon_cyan");
+    const LightId lWeld = light_row("welding_floodlight");
+    const LightId lDrl = light_row("drl_fluorescent");
     const LightId lSodium = light_row("sodium_depot_lamp");
     const LightId lEmerg = light_row("emergency_red_plafon");
     const LightId lTerm = light_row("terminal");
@@ -94,8 +96,16 @@ void sub_place_hubs_and_shelters(const FloorPlaceCtx& ctx, SubLightState& st,
         const int hy = static_cast<int>(hy8);
 
         if (sub_place_light(ctx, st, hx + 4, hy, 26, kFaceNegZ,
-                            PropId::FloodLamp, (hub & 1) == 0 ? lRed : lCyan,
-                            1.2f, static_cast<std::uint8_t>(hub & 3)) !=
+                            PropId::FloodLamp,
+                            (hub & 1) == 0 ? lRed : lCyan, 1.2f,
+                            static_cast<std::uint8_t>(hub & 3)) !=
+            entt::null)
+            ++placed;
+
+        if (sub_place_light(ctx, st, hx - 4, hy, 26, kFaceNegZ,
+                            PropId::FloodLamp,
+                            (hub & 1) == 0 ? lWeld : lDrl, 1.2f,
+                            static_cast<std::uint8_t>((hub + 2) & 3)) !=
             entt::null)
             ++placed;
 

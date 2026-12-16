@@ -375,12 +375,14 @@ void sub_stamp_transformer_banks_and_cables(MacroGrid& g,
     for (int x = 0; x < kSubDimG; ++x) {
         const int sag = ((x % 16) >= 5 && (x % 16) <= 10) ? -1 : 0;
         const int busYs[3] = {38, 48, 58};
+        const CellType busMat =
+            (x < 64) ? ((x % 128 < 64) ? m.pipe_metal : m.tin) : m.rust;
         for (int by : busYs) {
-            put_bits(g, sm, x, by, 19, 3, kSubBusX, m.pipe_metal);
-            put_bits(g, sm, x, by, 19, 4, kSubBusX, m.pipe_metal);
+            put_bits(g, sm, x, by, 19, 3, kSubBusX, busMat);
+            put_bits(g, sm, x, by, 19, 4, kSubBusX, busMat);
             put_bits(g, sm, x, by, 27 + sag, 4, kSubCableX, m.rubber);
-            put_bits(g, sm, x, by, 27 + sag, 5, kSubCableX, m.pipe_metal);
-            put_bits(g, sm, x, by, 35, 3, kSubBusX, m.pipe_metal);
+            put_bits(g, sm, x, by, 27 + sag, 5, kSubCableX, busMat);
+            put_bits(g, sm, x, by, 35, 3, kSubBusX, busMat);
             if ((x % 8) == 0) {
                 for (int wz = 0; wz < kSubDim; ++wz) {
                     put_bits(g, sm, x, by, 20, wz, kSubPost2x2, m.ceramic);
@@ -393,10 +395,11 @@ void sub_stamp_transformer_banks_and_cables(MacroGrid& g,
     for (int y = 0; y < kSubDimG; ++y) {
         const int sag = ((y % 16) >= 5 && (y % 16) <= 10) ? -1 : 0;
         const int busXs[2] = {40, 56};
+        const CellType busMat = (y < 64) ? m.tin : m.rust;
         for (int bx : busXs) {
             put_bits(g, sm, bx, y, 22 + sag, 4, kSubCableY, m.rubber);
-            put_bits(g, sm, bx, y, 22 + sag, 5, kSubCableY, m.pipe_metal);
-            put_bits(g, sm, bx, y, 31, 4, kSubBusY, m.pipe_metal);
+            put_bits(g, sm, bx, y, 22 + sag, 5, kSubCableY, busMat);
+            put_bits(g, sm, bx, y, 31, 4, kSubBusY, busMat);
         }
     }
 }
