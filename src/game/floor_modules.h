@@ -28,6 +28,7 @@
 #include "game/floors/slaughterhouse/slaughterhouse.h"
 #include "game/floors/metro/metro.h"
 #include "game/floors/reactor/reactor.h"
+#include "game/floors/clinic_lab/clinic_lab.h"
 
 namespace giga::game {
 
@@ -115,6 +116,10 @@ inline constexpr FloorModuleRow kFloorModules[] = {
                    reactor_apply_rules, reactor_rooms, reactor_doorways, reactor_place,
                    nullptr, kReactorGravity, kReactorGenVersion, kReactorGroundCoord,
                    &kReactorRules, material_row("door_hermetic"), material_row("concrete")},
+    FloorModuleRow{FloorKind::Clinic_lab, generate_clinic_lab_floor, clinic_lab_declare_rules,
+                   clinic_lab_apply_rules, clinic_lab_rooms, clinic_lab_doorways, clinic_lab_place,
+                   nullptr, kClinic_labGravity, kClinic_labGenVersion, kClinic_labGroundCoord,
+                   &kClinic_labRules, material_row("door_hermetic"), material_row("concrete")},
 };
 GIGA_TABLE_BY_ENUM(kFloorModules, &FloorModuleRow::kind, FloorKind::Count);
 
