@@ -15,6 +15,8 @@
 
 namespace giga::game {
 
+struct NoiseField;
+
 struct RideResult {
     Entity player = entt::null;
     LayerId layer = kInvalidLayer;
@@ -51,13 +53,14 @@ CabinCell ride_to_cell(CabinCell from, int hub, std::uint8_t coord,
 // Груз уходит со слоя (layer = kInvalidLayer) до cabin_arrive: этаж отправления пишется без него, назначения готовится до него
 bool cabin_depart(Registry& reg, const NpcPool& pool, LayerId fromLayer,
                   CabinCell from, const GravityFrame& fromFrame, bool sweep,
-                  Entity rider, CabinCargo& out);
+                  Entity rider, CabinCargo& out, NoiseField* noise = nullptr);
 RideResult cabin_arrive(Registry& reg, NpcPool& pool, const CabinCargo& cargo,
                         int dstFloor, LayerId dstLayer, CabinCell dst,
                         const GravityFrame& dstFrame,
                         Entity* outMovedBodies = nullptr,
                         std::uint32_t outMovedCap = 0,
-                        std::uint32_t* outMovedWritten = nullptr);
+                        std::uint32_t* outMovedWritten = nullptr,
+                        NoiseField* noise = nullptr);
 
 RideResult ride_elevator_cabin(Registry& reg, NpcPool& pool,
                                const FloorRegistry& registry,
@@ -69,7 +72,8 @@ RideResult ride_elevator_cabin(Registry& reg, NpcPool& pool,
                                std::uint32_t outMovedCap = 0,
                                std::uint32_t* outMovedWritten = nullptr,
                                const NetworkField* network = nullptr,
-                               std::uint64_t simTick = 0u);
+                               std::uint64_t simTick = 0u,
+                               NoiseField* noise = nullptr);
 
 RideResult ride_elevator(Registry& reg, NpcPool& pool,
                          const FloorRegistry& registry, Entity rider,
@@ -81,6 +85,7 @@ RideResult ride_elevator(Registry& reg, NpcPool& pool,
                          std::uint32_t outMovedCap = 0,
                          std::uint32_t* outMovedWritten = nullptr,
                          const NetworkField* network = nullptr,
-                         std::uint64_t simTick = 0u);
+                         std::uint64_t simTick = 0u,
+                         NoiseField* noise = nullptr);
 
 } // namespace giga::game

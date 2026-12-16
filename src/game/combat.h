@@ -101,7 +101,7 @@ inline void hand_trigger(Registry& reg, Entity e, std::uint64_t tick,
 inline bool hand_triggered(const Registry& reg, Entity e, std::uint64_t tick,
                            int socket) {
     if (!reg.valid(e) || socket < 0 || socket >= 8) return false;
-    const HandTrigger* t = reg.try_get<HandTrigger>(e);
+    const HandTrigger* t = reg.try_get<const HandTrigger>(e);
     return t != nullptr && t->tick == static_cast<std::uint32_t>(tick) &&
            (t->sockets & (1u << socket)) != 0;
 }
@@ -145,6 +145,7 @@ struct LandCtx {
     BoiTally* boi = nullptr;
     EventBus* bus = nullptr;
     vec3 at{0.0f, 0.0f, 0.0f};
+    NoiseField* noise = nullptr;
 };
 
 struct Landing {
@@ -194,7 +195,8 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                              ParticleBurstQueue* particles = nullptr,
                              const GravityField* gravity = nullptr,
                              const StainSink* stain = nullptr,
-                             BoiTally* boi = nullptr);
+                             BoiTally* boi = nullptr,
+                             NoiseField* noise = nullptr);
 
 void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
                       const vec3& to, std::int16_t dmg,
@@ -315,7 +317,8 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
 std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                           float dt, std::uint64_t tick,
                           const GravityField* gravity = nullptr,
-                          BoiTally* boi = nullptr);
+                          BoiTally* boi = nullptr,
+                          NoiseField* noise = nullptr);
 
 const MeleeDef& hand_melee(const Inventory* inv, const Equipped* eq, bool right);
 
@@ -343,7 +346,8 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                          const GravityField* gravity = nullptr,
                          BoiTally* boi = nullptr,
                          const StainSink* stain = nullptr,
-                         SwingLog* log = nullptr);
+                         SwingLog* log = nullptr,
+                         NoiseField* noise = nullptr);
 
 // Current/maximum HP of an entity, wherever its HP lives. Returns false if it
 // holds none. For HUD and tests.
@@ -358,6 +362,7 @@ struct MatterExposure {
 std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
                                    const LevelStack& stack, LayerId layer,
                                    float dt,
-                                   ParticleBurstQueue* particles = nullptr);
+                                   ParticleBurstQueue* particles = nullptr,
+                                   NoiseField* noise = nullptr);
 
 } // namespace giga::game

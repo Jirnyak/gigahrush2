@@ -30,7 +30,7 @@ public:
     AudioSystem(const AudioSystem&) = delete;
     AudioSystem& operator=(const AudioSystem&) = delete;
 
-    bool init();
+    bool init(const char* soundDir = nullptr);
 
     void update(float dt, const vec3& listenerPos, float listenerYaw, float listenerPitch,
                 const MacroGrid& grid, const game::NoiseField& noiseField,
@@ -50,7 +50,7 @@ public:
     bool is_device_open() const { return deviceOpen_; }
 
 private:
-    void load_sound_files();
+    void load_sound_files(const char* soundDir);
     void print_take_stats();
 
     AudioMixer mixer_;

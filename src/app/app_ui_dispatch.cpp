@@ -763,7 +763,7 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
         const std::uint16_t moved = game::container_take_slot(
             ctx.reg, ctx.lootEntity, pinv, i,
             static_cast<std::uint16_t>(want < kWholeStack ? want : kWholeStack),
-            &ctx.bus);
+            &ctx.bus, &ctx.noiseField);
         ctx.containerTake += game::item_def(it).value * moved;
     };
     auto publish_rob_if_owned = [&](std::int32_t takenBefore) {
@@ -888,7 +888,7 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
             game::container_put(
                 ctx.reg, ctx.lootEntity, s,
                 static_cast<std::uint16_t>(r.n < kWholeStack ? r.n : kWholeStack),
-                &ctx.bus) > 0u)
+                &ctx.bus, &ctx.noiseField) > 0u)
             game::sync_armour(ctx.reg, ctx.pool, ctx.player);
         break;
     }

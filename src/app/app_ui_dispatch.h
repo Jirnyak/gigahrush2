@@ -134,7 +134,7 @@ struct GameUiDispatchCtx {
     const game::Chronicle& chron;
     const game::AiTick& aiTick;
     const game::PlaceTick& placeTick;
-    const game::NoiseField& noiseField;
+    game::NoiseField& noiseField;
     const game::KeybindTable& binds;
     int& rebindCapture;
     const game::CondView& condView;

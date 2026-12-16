@@ -385,7 +385,7 @@ game::RideResult lift_swap(SaveBridgeCtx& ctx, LiftRideState& lift, int dst,
         !ctx.streamer.cabin_depart(
             ctx.stack, ctx.registry, ctx.reg, ctx.pool, ctx.player, fromFloor,
             hub, lift_cabin_coord(ctx.streamer, ctx.registry, fromFloor, hub),
-            lift.cargo))
+            lift.cargo, &ctx.noiseField))
         return ride;
     leave_current_floor(ctx, lift, fromLayer);
     const game::FloorSpec* fromSpec = ctx.currentSpec;
@@ -396,7 +396,7 @@ game::RideResult lift_swap(SaveBridgeCtx& ctx, LiftRideState& lift, int dst,
     ctx.currentSpec = fromSpec;
     ride = ctx.streamer.cabin_arrive(
         ctx.stack, ctx.registry, ctx.reg, ctx.pool, lift.cargo, dst, hub,
-        lift_cabin_coord(ctx.streamer, ctx.registry, dst, hub));
+        lift_cabin_coord(ctx.streamer, ctx.registry, dst, hub), &ctx.noiseField);
     ctx.streamer.keep_only(ctx.stack, ctx.registry, ctx.reg, ctx.pool, dst);
     std::fprintf(
         stderr,

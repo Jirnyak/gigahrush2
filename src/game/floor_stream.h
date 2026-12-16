@@ -84,11 +84,12 @@ public:
     bool cabin_depart(LevelStack& stack, const FloorRegistry& reg,
                       Registry& ecs, const NpcPool& pool, Entity rider,
                       int fromFloor, int hub, std::uint8_t cabinCoord,
-                      CabinCargo& out) const;
+                      CabinCargo& out, NoiseField* noise = nullptr) const;
     RideResult cabin_arrive(LevelStack& stack, const FloorRegistry& reg,
                             Registry& ecs, NpcPool& pool,
                             const CabinCargo& cargo, int toFloor, int hub,
-                            std::uint8_t cabinCoord);
+                            std::uint8_t cabinCoord,
+                            NoiseField* noise = nullptr);
 
     RideResult ride_cabin(LevelStack& stack, const FloorRegistry& reg,
                           Registry& ecs, NpcPool& pool, Entity rider,

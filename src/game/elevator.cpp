@@ -9,6 +9,7 @@
 #include "game/embody.h"
 #include "game/fast_travel.h"
 #include "game/floor_kind.h"
+#include "game/noise.h"
 #include "game/prop_system.h"
 
 namespace giga::game {
@@ -143,7 +144,7 @@ CabinCell ride_to_cell(CabinCell from, int hub, std::uint8_t coord,
 
 bool cabin_depart(Registry& reg, const NpcPool& pool, LayerId fromLayer,
                   CabinCell from, const GravityFrame& fromFrame, bool sweep,
-                  Entity rider, CabinCargo& out) {
+                  Entity rider, CabinCargo& out, NoiseField* noise) {
     out.e.clear();
     out.clampToCabin.clear();
     out.from = from;
@@ -216,6 +217,9 @@ bool cabin_depart(Registry& reg, const NpcPool& pool, LayerId fromLayer,
         const Transform* rt = reg.try_get<const Transform>(bs.root);
         if (rt != nullptr && rt->layer == kInvalidLayer) take(e, false);
     }
+    if (noise != nullptr)
+        noise_publish(*noise, fromLayer, cabin_centre(from),
+                      sound_noise(SoundRow::LiftHum), kNoiseAnonActor);
     return true;
 }
 
@@ -223,7 +227,8 @@ RideResult cabin_arrive(Registry& reg, NpcPool& pool, const CabinCargo& cargo,
                         int dstFloor, LayerId dstLayer, CabinCell dst,
                         const GravityFrame& dstFrame, Entity* outMovedBodies,
                         std::uint32_t outMovedCap,
-                        std::uint32_t* outMovedWritten) {
+                        std::uint32_t* outMovedWritten,
+                        NoiseField* noise) {
     RideResult r;
     r.player = cargo.rider;
     r.floor = dstFloor;
@@ -302,6 +307,9 @@ RideResult cabin_arrive(Registry& reg, NpcPool& pool, const CabinCargo& cargo,
     }
 
     if (outMovedWritten) *outMovedWritten = written;
+    if (noise != nullptr)
+        noise_publish(*noise, dstLayer, dstCentre,
+                      sound_noise(SoundRow::LiftBell), kNoiseAnonActor);
     r.moved = true;
     return r;
 }
@@ -316,7 +324,8 @@ RideResult ride_elevator_cabin(Registry& reg, NpcPool& pool,
                                std::uint32_t outMovedCap,
                                std::uint32_t* outMovedWritten,
                                const NetworkField* network,
-                               std::uint64_t simTick) {
+                               std::uint64_t simTick,
+                               NoiseField* noise) {
     RideResult r;
     r.floor = fromFloor;
     if (outMovedWritten) *outMovedWritten = 0u;
@@ -330,11 +339,11 @@ RideResult ride_elevator_cabin(Registry& reg, NpcPool& pool,
 
     CabinCargo cargo;
     if (!cabin_depart(reg, pool, fromLayer, fromCabin, fromFrame, true,
-                      entt::null, cargo))
+                      entt::null, cargo, noise))
         return r;
     return cabin_arrive(reg, pool, cargo, dstFloor, dstLayer, dstCabin,
                         dstFrame, outMovedBodies, outMovedCap,
-                        outMovedWritten);
+                        outMovedWritten, noise);
 }
 
 RideResult ride_elevator(Registry& reg, NpcPool& pool,
@@ -345,7 +354,8 @@ RideResult ride_elevator(Registry& reg, NpcPool& pool,
                          Entity* outMovedBodies, std::uint32_t outMovedCap,
                          std::uint32_t* outMovedWritten,
                          const NetworkField* network,
-                         std::uint64_t simTick) {
+                         std::uint64_t simTick,
+                         NoiseField* noise) {
     RideResult r;
     r.player = rider;
     r.floor = fromFloor;
@@ -367,12 +377,12 @@ RideResult ride_elevator(Registry& reg, NpcPool& pool,
     if (!elevator_cabin_powered(network, fromCabin, simTick)) return r;
     CabinCargo cargo;
     if (!cabin_depart(reg, pool, fromLayer, fromCabin, fromFrame,
-                      landHub >= 0, rider, cargo))
+                      landHub >= 0, rider, cargo, noise))
         return r;
     RideResult out = cabin_arrive(
         reg, pool, cargo, dstFloor, dstLayer,
         ride_to_cell(fromCabin, landHub, arrivalCoord, dstFrame), dstFrame,
-        outMovedBodies, outMovedCap, outMovedWritten);
+        outMovedBodies, outMovedCap, outMovedWritten, noise);
     out.player = rider;
     return out;
 }

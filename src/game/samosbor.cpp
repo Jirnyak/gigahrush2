@@ -7,7 +7,9 @@
 #include "core/rng.h"
 #include "core/tick.h"
 #include "core/wrap.h"
+#include "game/event_bus.h"
 #include "game/fast_travel.h"
+#include "game/noise.h"
 #include "world/los.h"
 #include "world/mask.h"
 #include "world/world.h"
@@ -311,7 +313,9 @@ void samosbor_sync_floor(SamosborState& st, std::uint32_t floorSeed, int floorZ,
 
 SamosborTransition samosbor_step_floor(SamosborState& st, std::uint32_t floorSeed,
                                        int floorZ, std::uint64_t prevTick,
-                                       std::uint64_t simTick) {
+                                       std::uint64_t simTick,
+                                       EventBus* bus, NoiseField* noise,
+                                       LayerId layer, const vec3* emitterPos) {
     SamosborTransition out;
     out.from = st.phase;
     const SamosborScheduleSample cur = samosbor_sample_at(floorSeed, floorZ, simTick);
@@ -359,6 +363,34 @@ SamosborTransition samosbor_step_floor(SamosborState& st, std::uint32_t floorSee
     out.to = st.phase;
     out.variant = st.variant;
     out.changed = out.steps != 0;
+
+    if (bus != nullptr) {
+        const auto fz = static_cast<std::uint32_t>(floorZ);
+        const auto var = static_cast<std::uint32_t>(out.variant);
+        if (out.warningBegan)
+            bus->publish(EventType::SamosborPhase,
+                         static_cast<std::uint32_t>(SamosborBeat::Warning), fz, var, simTick);
+        if (out.activeBegan)
+            bus->publish(EventType::SamosborPhase,
+                         static_cast<std::uint32_t>(SamosborBeat::Impact), fz, var, simTick);
+        if (out.sealed)
+            bus->publish(EventType::SamosborPhase,
+                         static_cast<std::uint32_t>(SamosborBeat::Seal), fz, var, simTick);
+        if (out.activeEnded)
+            bus->publish(EventType::SamosborPhase,
+                         static_cast<std::uint32_t>(SamosborBeat::Clear), fz, var, simTick);
+    }
+    if (noise != nullptr && layer != kInvalidLayer && emitterPos != nullptr) {
+        if (out.warningBegan)
+            noise_publish(*noise, layer, *emitterPos,
+                          sound_noise(SoundRow::SirenWarn), kNoiseAnonActor);
+        if (out.activeBegan)
+            noise_publish(*noise, layer, *emitterPos,
+                          sound_noise(SoundRow::SirenActive), kNoiseAnonActor);
+        if (out.sealed)
+            noise_publish(*noise, layer, *emitterPos,
+                          sound_noise(SoundRow::SirenSeal), kNoiseAnonActor);
+    }
     return out;
 }
 
