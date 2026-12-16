@@ -137,17 +137,26 @@ const char* board_code(BloknetBoard b) {
     return "/all/";
 }
 
-const char* board_tab_label(BloknetBoard b) {
+const char* board_name(BloknetBoard b) {
     switch (b) {
-    case BloknetBoard::Bred:       return "[ /b/ БРЕД ]";
-    case BloknetBoard::Samosbor:   return "[ /sam/ САМОСБОР ]";
-    case BloknetBoard::Liquidator: return "[ /liq/ ЛИКВИДАТОРЫ ]";
-    case BloknetBoard::Trade:      return "[ /trd/ БАРАХОЛКА ]";
-    case BloknetBoard::Zhek:       return "[ /zhek/ ЖЭК ]";
-    case BloknetBoard::All:        return "[ ВСЕ ]";
+    case BloknetBoard::Bred:       return "БРЕД";
+    case BloknetBoard::Samosbor:   return "САМОСБОР";
+    case BloknetBoard::Liquidator: return "ЛИКВИДАТОРЫ";
+    case BloknetBoard::Trade:      return "БАРАХОЛКА";
+    case BloknetBoard::Zhek:       return "ЖЭК";
+    case BloknetBoard::All:
     case BloknetBoard::Count:      break;
     }
-    return "[ ВСЕ ]";
+    return "ВСЕ";
+}
+
+void format_board_tab(BloknetBoard b, std::size_t threads, char* buf,
+                      std::size_t cap) {
+    if (b == BloknetBoard::All)
+        std::snprintf(buf, cap, "[ ВСЕ · %zu ]", threads);
+    else
+        std::snprintf(buf, cap, "[ %s %s · %zu ]", board_code(b), board_name(b),
+                      threads);
 }
 
 bool parse_board_strict(std::string_view code, BloknetBoard& out) {
@@ -1118,12 +1127,29 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
         BloknetBoard::Zhek,
         BloknetBoard::All,
     };
+    std::size_t boardThreads[static_cast<std::size_t>(BloknetBoard::Count)] = {};
+    std::size_t allThreads = 0u;
+    for (const BloknetPost* p : s_allPosts) {
+        if (p->parentId != 0u) continue;
+        if (state.filterCurrentFloor &&
+            thread_floor_match(*p, snap.floor) == FloorMatch::None)
+            continue;
+        const std::size_t bIdx = static_cast<std::size_t>(p->board);
+        if (bIdx < static_cast<std::size_t>(BloknetBoard::Count)) {
+            ++boardThreads[bIdx];
+            ++allThreads;
+        }
+    }
     const ImGuiStyle& style = ImGui::GetStyle();
     const float availTabW = ImGui::GetContentRegionAvail().x;
     float rowTabX = 0.0f;
     for (std::size_t i = 0; i < sizeof(kTabOrder) / sizeof(kTabOrder[0]); ++i) {
         const BloknetBoard b = kTabOrder[i];
-        const char* label = board_tab_label(b);
+        const std::size_t cnt = (b == BloknetBoard::All)
+                                    ? allThreads
+                                    : boardThreads[static_cast<std::size_t>(b)];
+        char label[48];
+        format_board_tab(b, cnt, label, sizeof label);
         const float btnW = ImGui::CalcTextSize(label).x + style.FramePadding.x * 2.0f;
         if (i > 0 && rowTabX + style.ItemSpacing.x + btnW <= availTabW) {
             ImGui::SameLine();
