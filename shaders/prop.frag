@@ -202,13 +202,15 @@ void main() {
         lit += envEnergy * rimColor * (rimPow * rimStrength);
         if (hasAtlas && lookSlot == 1u)
             lit += directDiffuse * (vec3(0.14, 0.045, 0.025) * aoDirect * (0.35 + 0.65 * oneMinusV));
-        if (pc.fog.z > 0.5) {
+        if (pc.fog.z > 0.5 || !hasAtlas) {
             float envLum = dot(envEnergy, vec3(0.2126, 0.7152, 0.0722));
             float darkNeed = 1.0 - smoothstep(0.02, 0.18, envLum);
             float nearFade = 1.0 - smoothstep(10.0, 24.0, d);
             vec3 bodyRimTint = mix(vec3(0.14, 0.17, 0.19) * fog_biome_tint(pc.fog.w),
                                    albedo * 0.55 + vec3(0.08), 0.42);
-            lit += bodyRimTint * (rimPow * darkNeed * nearFade * 0.13);
+            float rimK = 0.13;
+            if (pc.fog.z <= 0.5) rimK = 0.07; // статичный проп — вдвое тише тела
+            lit += bodyRimTint * (rimPow * darkNeed * nearFade * rimK);
         }
     }
 
