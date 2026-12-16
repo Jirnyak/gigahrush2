@@ -96,11 +96,10 @@ inline std::uint8_t relay_open_count(std::uint16_t grid) {
     return static_cast<std::uint8_t>(std::popcount(grid));
 }
 
-std::uint16_t relay_solution(std::uint16_t grid, std::uint16_t goal, std::uint8_t side);
-
-std::uint8_t relay_logic_start(Registry& reg, NpcPool& pool, Entity session);
-std::uint8_t relay_logic_move(Registry& reg, NpcPool& pool, Entity session, std::uint8_t seat,
-                              std::uint8_t move);
+std::uint8_t relay_logic_start(Registry& reg, NpcPool& pool, Entity session, Session& s,
+                               SessionBoard& b);
+std::uint8_t relay_logic_move(Registry& reg, NpcPool& pool, Entity session, Session& s,
+                              SessionBoard& b, std::uint8_t seat, std::uint8_t move);
 std::int32_t relay_logic_slot(const Registry& reg, Entity session, std::uint8_t seat,
                               std::uint8_t slot);
 std::uint8_t relay_logic_ai_move(const Registry& reg, const NpcPool& pool, Entity session,

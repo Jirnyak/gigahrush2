@@ -74,11 +74,10 @@ inline constexpr std::uint8_t tape_matched(std::uint8_t a, std::uint8_t b, std::
     return n;
 }
 
-std::uint8_t tape_dist(std::uint8_t from, std::uint8_t to, std::uint8_t bits);
-
-std::uint8_t tape_decrypt_start(Registry& reg, NpcPool& pool, Entity session);
-std::uint8_t tape_decrypt_move(Registry& reg, NpcPool& pool, Entity session, std::uint8_t seat,
-                               std::uint8_t move);
+std::uint8_t tape_decrypt_start(Registry& reg, NpcPool& pool, Entity session, Session& s,
+                                SessionBoard& b);
+std::uint8_t tape_decrypt_move(Registry& reg, NpcPool& pool, Entity session, Session& s,
+                               SessionBoard& b, std::uint8_t seat, std::uint8_t move);
 std::int32_t tape_decrypt_slot(const Registry& reg, Entity session, std::uint8_t seat,
                                std::uint8_t slot);
 std::uint8_t tape_decrypt_ai_move(const Registry& reg, const NpcPool& pool, Entity session,

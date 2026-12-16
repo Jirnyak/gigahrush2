@@ -61,8 +61,6 @@ std::uint8_t session_active_seat(const Registry& reg, Entity session);
 
 std::uint8_t session_seat_of(const Registry& reg, Entity session, Entity body);
 
-SeatControl session_seat_control(const Registry& reg, Entity session, std::uint8_t seat);
-
 SessionEndReason session_end_reason(const Registry& reg, Entity session);
 
 std::uint8_t session_winner(const Registry& reg, Entity session);

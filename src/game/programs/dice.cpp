@@ -35,57 +35,14 @@ void cast_dice(Session& s, DiceState& d, const ProgramDiceRow& r, std::uint8_t s
 }
 
 void settle_dice(Session& s, SessionBoard& b, DiceState& d, NpcPool& pool, std::uint8_t winner) {
-    s.phase = SessionPhase::Over;
-    b.activeSeat = kNoSeat;
-    if (d.settled != 0) return;
+    if (d.settled != 0) {
+        s.phase = SessionPhase::Over;
+        b.activeSeat = kNoSeat;
+        return;
+    }
     d.settled = 1;
     d.winner = winner;
-    b.winner = winner;
-    if (winner >= s.seats) {
-        d.paid = 0;
-        b.paid = 0;
-        return;
-    }
-    const std::uint8_t loser = other_seat(winner);
-    if (s.npc[loser] == s.npc[winner] || !pool.valid(s.npc[loser]) || !pool.valid(s.npc[winner])) {
-        d.paid = 0;
-        b.paid = 0;
-        return;
-    }
-    d.paid = static_cast<std::int32_t>(
-        money_move(pool.inventory(s.npc[loser]), pool.inventory(s.npc[winner]), d.stake));
-    b.paid = d.paid;
-}
-
-std::uint8_t dice_forfeit(Registry& reg, NpcPool& pool, Entity session, std::uint8_t seat) {
-    Session& s = reg.get<Session>(session);
-    SessionBoard& b = reg.get<SessionBoard>(session);
-    DiceState& d = reg.get<DiceState>(session);
-    if (seat >= s.seats) return kProgramNoSaid;
-    settle_dice(s, b, d, pool, other_seat(seat));
-    return static_cast<std::uint8_t>(DiceLeaveSaid::Lost);
-}
-
-void dice_abort(Registry& reg, Entity session) {
-    if (Session* s = reg.try_get<Session>(session)) s->phase = SessionPhase::Over;
-    if (SessionBoard* b = reg.try_get<SessionBoard>(session)) {
-        b->activeSeat = kNoSeat;
-        b->winner = kNoSeat;
-        b->paid = 0;
-        b->endReason = SessionEndReason::SeatDead;
-    }
-    if (DiceState* d = reg.try_get<DiceState>(session)) {
-        d->settled = 1;
-        d->winner = kNoSeat;
-        d->paid = 0;
-    }
-}
-
-std::uint8_t dice_outcome_for(const Registry& reg, Entity session, std::uint8_t seat) {
-    const DiceState* d = reg.try_get<const DiceState>(session);
-    if (d == nullptr || seat >= kProgramSeats) return kProgramNoSaid;
-    if (d->winner >= kProgramSeats) return static_cast<std::uint8_t>(DiceHoldSaid::Draw);
-    return static_cast<std::uint8_t>(d->winner == seat ? DiceHoldSaid::Win : DiceHoldSaid::Lose);
+    d.paid = session_settle(s, b, pool, d.stake, winner);
 }
 
 std::int32_t clamp_i32(std::int32_t v, std::int32_t lo, std::int32_t hi) {
@@ -141,13 +98,9 @@ std::int32_t dice_risk_profile(const Session& s, const DiceState& d, const NpcPo
 
 } // namespace
 
-std::uint8_t dice_start(Registry& reg, NpcPool& pool, Entity session) {
-    Session& s = reg.get<Session>(session);
-    SessionBoard& b = reg.get<SessionBoard>(session);
+std::uint8_t dice_start(Registry& reg, NpcPool& pool, Entity session, Session& s, SessionBoard& b) {
     const ProgramDiceRow& r = row_of(s);
     DiceState& d = reg.emplace_or_replace<DiceState>(session);
-    reg.emplace_or_replace<SessionProgramHooks>(
-        session, SessionProgramHooks{&dice_ai_move, &dice_forfeit, &dice_abort, &dice_outcome_for});
     const std::uint8_t first = b.firstSeat < s.seats ? b.firstSeat : 0;
     const std::uint8_t second = other_seat(first);
     b.activeSeat = kNoSeat;
@@ -170,10 +123,8 @@ std::uint8_t dice_start(Registry& reg, NpcPool& pool, Entity session) {
     return static_cast<std::uint8_t>(DiceStartSaid::Ready);
 }
 
-std::uint8_t dice_move(Registry& reg, NpcPool& pool, Entity session, std::uint8_t seat,
-                       std::uint8_t move) {
-    Session& s = reg.get<Session>(session);
-    SessionBoard& b = reg.get<SessionBoard>(session);
+std::uint8_t dice_move(Registry& reg, NpcPool& pool, Entity session, Session& s, SessionBoard& b,
+                       std::uint8_t seat, std::uint8_t move) {
     DiceState& d = reg.get<DiceState>(session);
     const ProgramDiceRow& r = row_of(s);
     if (s.phase != SessionPhase::Live || seat >= s.seats) return kProgramNoSaid;

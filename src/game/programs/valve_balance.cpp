@@ -4,14 +4,14 @@
 
 namespace giga::game {
 
+namespace {
+
 bool valve_in_norm(const ValveBalanceState& d) {
     for (std::uint8_t i = 0; i < 4; ++i) {
         if (d.bar[i] < d.norm_lo || d.bar[i] > d.norm_hi) return false;
     }
     return true;
 }
-
-namespace {
 
 constexpr std::uint8_t other_seat(std::uint8_t seat) {
     return seat == 0 ? 1 : 0;
@@ -34,58 +34,14 @@ std::uint8_t draw_u8(Session& s, std::uint32_t bound) {
 
 void settle_valve(Session& s, SessionBoard& b, ValveBalanceState& d, NpcPool& pool,
                   std::uint8_t winner) {
-    s.phase = SessionPhase::Over;
-    b.activeSeat = kNoSeat;
-    if (d.settled != 0) return;
+    if (d.settled != 0) {
+        s.phase = SessionPhase::Over;
+        b.activeSeat = kNoSeat;
+        return;
+    }
     d.settled = 1;
     d.winner = winner;
-    b.winner = winner;
-    if (winner >= s.seats) {
-        d.paid = 0;
-        b.paid = 0;
-        return;
-    }
-    const std::uint8_t loser = other_seat(winner);
-    if (s.npc[loser] == s.npc[winner] || !pool.valid(s.npc[loser]) || !pool.valid(s.npc[winner])) {
-        d.paid = 0;
-        b.paid = 0;
-        return;
-    }
-    d.paid = static_cast<std::int32_t>(
-        money_move(pool.inventory(s.npc[loser]), pool.inventory(s.npc[winner]), d.stake));
-    b.paid = d.paid;
-}
-
-std::uint8_t valve_forfeit(Registry& reg, NpcPool& pool, Entity session, std::uint8_t seat) {
-    Session& s = reg.get<Session>(session);
-    SessionBoard& b = reg.get<SessionBoard>(session);
-    ValveBalanceState& d = reg.get<ValveBalanceState>(session);
-    if (seat >= s.seats) return kProgramNoSaid;
-    settle_valve(s, b, d, pool, other_seat(seat));
-    return static_cast<std::uint8_t>(ValveBalanceLeaveSaid::Lost);
-}
-
-void valve_abort(Registry& reg, Entity session) {
-    if (Session* s = reg.try_get<Session>(session)) s->phase = SessionPhase::Over;
-    if (SessionBoard* b = reg.try_get<SessionBoard>(session)) {
-        b->activeSeat = kNoSeat;
-        b->winner = kNoSeat;
-        b->paid = 0;
-        b->endReason = SessionEndReason::SeatDead;
-    }
-    if (ValveBalanceState* d = reg.try_get<ValveBalanceState>(session)) {
-        d->settled = 1;
-        d->winner = kNoSeat;
-        d->paid = 0;
-    }
-}
-
-std::uint8_t valve_outcome_for(const Registry& reg, Entity session, std::uint8_t seat) {
-    const ValveBalanceState* d = reg.try_get<const ValveBalanceState>(session);
-    if (d == nullptr || seat >= kProgramSeats) return kProgramNoSaid;
-    if (d->winner >= kProgramSeats) return static_cast<std::uint8_t>(ValveBalancePump0Said::Over);
-    return static_cast<std::uint8_t>(d->winner == seat ? ValveBalancePump0Said::Bled
-                                                       : ValveBalancePump0Said::Over);
+    d.paid = session_settle(s, b, pool, d.stake, winner);
 }
 
 enum class ValveTurn : std::uint8_t { Pump = 0, Drain, Link, Leave, None };
@@ -177,14 +133,10 @@ std::int32_t valve_greedy_steps(ValveBalanceState sim, std::int32_t pump_step,
 
 } // namespace
 
-std::uint8_t valve_balance_start(Registry& reg, NpcPool& pool, Entity session) {
-    Session& s = reg.get<Session>(session);
-    SessionBoard& b = reg.get<SessionBoard>(session);
+std::uint8_t valve_balance_start(Registry& reg, NpcPool& pool, Entity session, Session& s,
+                                 SessionBoard& b) {
     const ProgramValveBalanceRow& r = row_of(s);
     ValveBalanceState& d = reg.emplace_or_replace<ValveBalanceState>(session);
-    reg.emplace_or_replace<SessionProgramHooks>(
-        session, SessionProgramHooks{&valve_balance_ai_move, &valve_forfeit, &valve_abort,
-                                     &valve_outcome_for});
     const std::uint8_t first = b.firstSeat < s.seats ? b.firstSeat : 0;
     const std::uint8_t second = other_seat(first);
     b.activeSeat = kNoSeat;
@@ -252,10 +204,8 @@ std::uint8_t valve_balance_start(Registry& reg, NpcPool& pool, Entity session) {
     return static_cast<std::uint8_t>(ValveBalanceStartSaid::Ready);
 }
 
-std::uint8_t valve_balance_move(Registry& reg, NpcPool& pool, Entity session, std::uint8_t seat,
-                                std::uint8_t move) {
-    Session& s = reg.get<Session>(session);
-    SessionBoard& b = reg.get<SessionBoard>(session);
+std::uint8_t valve_balance_move(Registry& reg, NpcPool& pool, Entity session, Session& s,
+                                SessionBoard& b, std::uint8_t seat, std::uint8_t move) {
     ValveBalanceState& d = reg.get<ValveBalanceState>(session);
     const ProgramValveBalanceRow& r = row_of(s);
     if (s.phase != SessionPhase::Live || seat >= s.seats || d.settled != 0) return kProgramNoSaid;

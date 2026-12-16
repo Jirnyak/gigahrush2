@@ -87,11 +87,9 @@ public:
     void sync_sound_doors(const World& world, const Doors& doors);
 
     void set_rebake_threads(int t) { rebakeThreads_ = t; }
-    int rebake_threads() const { return rebakeThreads_; }
 
     bool baking() const { return running_; }
     bool ready() const { return zones_.built(); }
-    bool sound_ready() const { return soundField_.built(); }
 
     void forget_live_graph() {
         if (running_ && mode_ != Mode::Prebuild) cancel();

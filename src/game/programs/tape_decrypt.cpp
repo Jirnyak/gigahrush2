@@ -4,6 +4,8 @@
 
 namespace giga::game {
 
+namespace {
+
 std::uint8_t tape_dist(std::uint8_t from, std::uint8_t to, std::uint8_t bits) {
     const std::uint8_t mask = tape_full(bits);
     std::uint8_t dist[256];
@@ -25,8 +27,6 @@ std::uint8_t tape_dist(std::uint8_t from, std::uint8_t to, std::uint8_t bits) {
     }
     return dist[from & mask];
 }
-
-namespace {
 
 static_assert(kProgramSeats >= 2);
 
@@ -55,70 +55,22 @@ std::uint8_t draw_bits(Session& s, std::uint8_t bits) {
 
 void settle_tape(Session& s, SessionBoard& b, TapeDecryptState& d, NpcPool& pool,
                  std::uint8_t winner) {
-    s.phase = SessionPhase::Over;
-    b.activeSeat = kNoSeat;
-    if (d.settled != 0) return;
+    if (d.settled != 0) {
+        s.phase = SessionPhase::Over;
+        b.activeSeat = kNoSeat;
+        return;
+    }
     d.settled = 1;
     d.winner = winner;
-    b.winner = winner;
-    if (winner >= s.seats) {
-        d.paid = 0;
-        b.paid = 0;
-        return;
-    }
-    const std::uint8_t loser = other_seat(winner);
-    if (s.npc[loser] == s.npc[winner] || !pool.valid(s.npc[loser]) || !pool.valid(s.npc[winner])) {
-        d.paid = 0;
-        b.paid = 0;
-        return;
-    }
-    d.paid = static_cast<std::int32_t>(
-        money_move(pool.inventory(s.npc[loser]), pool.inventory(s.npc[winner]), d.stake));
-    b.paid = d.paid;
-}
-
-std::uint8_t tape_forfeit(Registry& reg, NpcPool& pool, Entity session, std::uint8_t seat) {
-    Session& s = reg.get<Session>(session);
-    SessionBoard& b = reg.get<SessionBoard>(session);
-    TapeDecryptState& d = reg.get<TapeDecryptState>(session);
-    if (seat >= s.seats) return kProgramNoSaid;
-    settle_tape(s, b, d, pool, other_seat(seat));
-    return static_cast<std::uint8_t>(TapeDecryptLeaveSaid::Lost);
-}
-
-void tape_abort(Registry& reg, Entity session) {
-    if (Session* s = reg.try_get<Session>(session)) s->phase = SessionPhase::Over;
-    if (SessionBoard* b = reg.try_get<SessionBoard>(session)) {
-        b->activeSeat = kNoSeat;
-        b->winner = kNoSeat;
-        b->paid = 0;
-        b->endReason = SessionEndReason::SeatDead;
-    }
-    if (TapeDecryptState* d = reg.try_get<TapeDecryptState>(session)) {
-        d->settled = 1;
-        d->winner = kNoSeat;
-        d->paid = 0;
-    }
-}
-
-std::uint8_t tape_outcome_for(const Registry& reg, Entity session, std::uint8_t seat) {
-    const TapeDecryptState* d = reg.try_get<const TapeDecryptState>(session);
-    if (d == nullptr || seat >= kProgramSeats) return kProgramNoSaid;
-    if (d->winner >= kProgramSeats) return static_cast<std::uint8_t>(TapeDecryptCommitSaid::Lose);
-    return static_cast<std::uint8_t>(d->winner == seat ? TapeDecryptCommitSaid::Win
-                                                      : TapeDecryptCommitSaid::Lose);
+    d.paid = session_settle(s, b, pool, d.stake, winner);
 }
 
 } // namespace
 
-std::uint8_t tape_decrypt_start(Registry& reg, NpcPool& pool, Entity session) {
-    Session& s = reg.get<Session>(session);
-    SessionBoard& b = reg.get<SessionBoard>(session);
+std::uint8_t tape_decrypt_start(Registry& reg, NpcPool& pool, Entity session, Session& s,
+                                SessionBoard& b) {
     const ProgramTapeDecryptRow& r = row_of(s);
     TapeDecryptState& d = reg.emplace_or_replace<TapeDecryptState>(session);
-    reg.emplace_or_replace<SessionProgramHooks>(
-        session,
-        SessionProgramHooks{&tape_decrypt_ai_move, &tape_forfeit, &tape_abort, &tape_outcome_for});
     const std::uint8_t first = b.firstSeat < s.seats ? b.firstSeat : 0;
     const std::uint8_t second = other_seat(first);
     b.activeSeat = kNoSeat;
@@ -183,10 +135,8 @@ std::uint8_t tape_decrypt_start(Registry& reg, NpcPool& pool, Entity session) {
     return static_cast<std::uint8_t>(TapeDecryptStartSaid::Ready);
 }
 
-std::uint8_t tape_decrypt_move(Registry& reg, NpcPool& pool, Entity session, std::uint8_t seat,
-                               std::uint8_t move) {
-    Session& s = reg.get<Session>(session);
-    SessionBoard& b = reg.get<SessionBoard>(session);
+std::uint8_t tape_decrypt_move(Registry& reg, NpcPool& pool, Entity session, Session& s,
+                               SessionBoard& b, std::uint8_t seat, std::uint8_t move) {
     TapeDecryptState& d = reg.get<TapeDecryptState>(session);
     const ProgramTapeDecryptRow& r = row_of(s);
     if (s.phase != SessionPhase::Live || seat >= s.seats || d.settled != 0) return kProgramNoSaid;

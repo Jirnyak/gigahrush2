@@ -4,6 +4,8 @@
 
 namespace giga::game {
 
+namespace {
+
 std::int32_t tuner_snr_of(const std::uint8_t* freq, const std::uint8_t* target,
                           std::int32_t range) {
     if (range <= 1) return 100;
@@ -17,8 +19,6 @@ std::int32_t tuner_snr_of(const std::uint8_t* freq, const std::uint8_t* target,
     if (err >= maxErr) return 0;
     return ((maxErr - err) * 100) / maxErr;
 }
-
-namespace {
 
 constexpr std::uint8_t other_seat(std::uint8_t seat) {
     return seat == 0 ? 1 : 0;
@@ -41,58 +41,14 @@ std::uint8_t draw_u8(Session& s, std::uint32_t bound) {
 
 void settle_tuner(Session& s, SessionBoard& b, SignalTunerState& d, NpcPool& pool,
                   std::uint8_t winner) {
-    s.phase = SessionPhase::Over;
-    b.activeSeat = kNoSeat;
-    if (d.settled != 0) return;
+    if (d.settled != 0) {
+        s.phase = SessionPhase::Over;
+        b.activeSeat = kNoSeat;
+        return;
+    }
     d.settled = 1;
     d.winner = winner;
-    b.winner = winner;
-    if (winner >= s.seats) {
-        d.paid = 0;
-        b.paid = 0;
-        return;
-    }
-    const std::uint8_t loser = other_seat(winner);
-    if (s.npc[loser] == s.npc[winner] || !pool.valid(s.npc[loser]) || !pool.valid(s.npc[winner])) {
-        d.paid = 0;
-        b.paid = 0;
-        return;
-    }
-    d.paid = static_cast<std::int32_t>(
-        money_move(pool.inventory(s.npc[loser]), pool.inventory(s.npc[winner]), d.stake));
-    b.paid = d.paid;
-}
-
-std::uint8_t tuner_forfeit(Registry& reg, NpcPool& pool, Entity session, std::uint8_t seat) {
-    Session& s = reg.get<Session>(session);
-    SessionBoard& b = reg.get<SessionBoard>(session);
-    SignalTunerState& d = reg.get<SignalTunerState>(session);
-    if (seat >= s.seats) return kProgramNoSaid;
-    settle_tuner(s, b, d, pool, other_seat(seat));
-    return static_cast<std::uint8_t>(SignalTunerLeaveSaid::Lost);
-}
-
-void tuner_abort(Registry& reg, Entity session) {
-    if (Session* s = reg.try_get<Session>(session)) s->phase = SessionPhase::Over;
-    if (SessionBoard* b = reg.try_get<SessionBoard>(session)) {
-        b->activeSeat = kNoSeat;
-        b->winner = kNoSeat;
-        b->paid = 0;
-        b->endReason = SessionEndReason::SeatDead;
-    }
-    if (SignalTunerState* d = reg.try_get<SignalTunerState>(session)) {
-        d->settled = 1;
-        d->winner = kNoSeat;
-        d->paid = 0;
-    }
-}
-
-std::uint8_t tuner_outcome_for(const Registry& reg, Entity session, std::uint8_t seat) {
-    const SignalTunerState* d = reg.try_get<const SignalTunerState>(session);
-    if (d == nullptr || seat >= kProgramSeats) return kProgramNoSaid;
-    if (d->winner >= kProgramSeats) return static_cast<std::uint8_t>(SignalTunerCommitSaid::Lose);
-    return static_cast<std::uint8_t>(d->winner == seat ? SignalTunerCommitSaid::Win
-                                                       : SignalTunerCommitSaid::Lose);
+    d.paid = session_settle(s, b, pool, d.stake, winner);
 }
 
 enum class Turn : std::uint8_t { Step = 0, Coarse, Commit, Leave, None };
@@ -159,14 +115,10 @@ std::uint8_t tuner_apply(SignalTunerState& d, std::uint8_t move) {
 
 } // namespace
 
-std::uint8_t signal_tuner_start(Registry& reg, NpcPool& pool, Entity session) {
-    Session& s = reg.get<Session>(session);
-    SessionBoard& b = reg.get<SessionBoard>(session);
+std::uint8_t signal_tuner_start(Registry& reg, NpcPool& pool, Entity session, Session& s,
+                                SessionBoard& b) {
     const ProgramSignalTunerRow& r = row_of(s);
     SignalTunerState& d = reg.emplace_or_replace<SignalTunerState>(session);
-    reg.emplace_or_replace<SessionProgramHooks>(
-        session, SessionProgramHooks{&signal_tuner_ai_move, &tuner_forfeit, &tuner_abort,
-                                     &tuner_outcome_for});
     const std::uint8_t first = b.firstSeat < s.seats ? b.firstSeat : 0;
     const std::uint8_t second = other_seat(first);
     b.activeSeat = kNoSeat;
@@ -239,10 +191,8 @@ std::uint8_t signal_tuner_start(Registry& reg, NpcPool& pool, Entity session) {
     return static_cast<std::uint8_t>(SignalTunerStartSaid::Ready);
 }
 
-std::uint8_t signal_tuner_move(Registry& reg, NpcPool& pool, Entity session, std::uint8_t seat,
-                               std::uint8_t move) {
-    Session& s = reg.get<Session>(session);
-    SessionBoard& b = reg.get<SessionBoard>(session);
+std::uint8_t signal_tuner_move(Registry& reg, NpcPool& pool, Entity session, Session& s,
+                               SessionBoard& b, std::uint8_t seat, std::uint8_t move) {
     SignalTunerState& d = reg.get<SignalTunerState>(session);
     const ProgramSignalTunerRow& r = row_of(s);
     if (s.phase != SessionPhase::Live || seat >= s.seats || d.settled != 0) return kProgramNoSaid;

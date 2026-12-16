@@ -179,10 +179,6 @@ inline SeedCell seed_step(int x, int y, int z, int axis, int d) {
     return c;
 }
 
-inline bool is_solid_cell(CellType type) { return type != kCellAir; }
-
-
-
 void prop_make_dynamic(Registry& reg, Entity prop, EventBus& bus);
 
 Entity link_attach_world(Registry& reg, Entity body, const vec3& anchorA,

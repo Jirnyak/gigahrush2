@@ -70,11 +70,10 @@ inline constexpr std::uint8_t valve_pump_base = static_cast<std::uint8_t>(ValveB
 inline constexpr std::uint8_t valve_drain_base = static_cast<std::uint8_t>(ValveBalanceMove::Drain0);
 inline constexpr std::uint8_t valve_link_base = static_cast<std::uint8_t>(ValveBalanceMove::Link0);
 
-bool valve_in_norm(const ValveBalanceState& d);
-
-std::uint8_t valve_balance_start(Registry& reg, NpcPool& pool, Entity session);
-std::uint8_t valve_balance_move(Registry& reg, NpcPool& pool, Entity session, std::uint8_t seat,
-                                std::uint8_t move);
+std::uint8_t valve_balance_start(Registry& reg, NpcPool& pool, Entity session, Session& s,
+                                 SessionBoard& b);
+std::uint8_t valve_balance_move(Registry& reg, NpcPool& pool, Entity session, Session& s,
+                                SessionBoard& b, std::uint8_t seat, std::uint8_t move);
 std::int32_t valve_balance_slot(const Registry& reg, Entity session, std::uint8_t seat,
                                 std::uint8_t slot);
 std::uint8_t valve_balance_ai_move(const Registry& reg, const NpcPool& pool, Entity session,

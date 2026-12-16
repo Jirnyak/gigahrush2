@@ -50,8 +50,6 @@ void stamp_protection(World& world, const FloorRooms& rooms,
 void stamp_protection(World& world, const FloorRooms& rooms, int number,
                       const FloorSpec& spec, unsigned seed);
 
-GravityRegime floor_gravity_regime(FloorKind kind);
-
 int floor_ground_z();
 
 std::uint32_t floor_doorways(int number, const FloorSpec& spec, unsigned seed,

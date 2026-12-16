@@ -6,6 +6,8 @@
 
 namespace giga::game {
 
+namespace {
+
 std::uint16_t relay_solution(std::uint16_t grid, std::uint16_t goal, std::uint8_t side) {
     const std::uint8_t n = static_cast<std::uint8_t>(side * side);
     std::uint16_t rows[16];
@@ -72,8 +74,6 @@ std::uint16_t relay_solution(std::uint16_t grid, std::uint16_t goal, std::uint8_
     return sol;
 }
 
-namespace {
-
 constexpr std::uint8_t other_seat(std::uint8_t seat) {
     return seat == 0 ? 1 : 0;
 }
@@ -95,71 +95,22 @@ std::uint8_t draw_u8(Session& s, std::uint32_t bound) {
 
 void settle_relay(Session& s, SessionBoard& b, RelayLogicState& d, NpcPool& pool,
                   std::uint8_t winner) {
-    s.phase = SessionPhase::Over;
-    b.activeSeat = kNoSeat;
-    if (d.settled != 0) return;
+    if (d.settled != 0) {
+        s.phase = SessionPhase::Over;
+        b.activeSeat = kNoSeat;
+        return;
+    }
     d.settled = 1;
     d.winner = winner;
-    b.winner = winner;
-    if (winner >= s.seats) {
-        d.paid = 0;
-        b.paid = 0;
-        return;
-    }
-    const std::uint8_t loser = other_seat(winner);
-    if (s.npc[loser] == s.npc[winner] || !pool.valid(s.npc[loser]) || !pool.valid(s.npc[winner])) {
-        d.paid = 0;
-        b.paid = 0;
-        return;
-    }
-    d.paid = static_cast<std::int32_t>(
-        money_move(pool.inventory(s.npc[loser]), pool.inventory(s.npc[winner]), d.stake));
-    b.paid = d.paid;
-}
-
-std::uint8_t relay_forfeit(Registry& reg, NpcPool& pool, Entity session, std::uint8_t seat) {
-    Session& s = reg.get<Session>(session);
-    SessionBoard& b = reg.get<SessionBoard>(session);
-    RelayLogicState& d = reg.get<RelayLogicState>(session);
-    if (seat >= s.seats) return kProgramNoSaid;
-    settle_relay(s, b, d, pool, other_seat(seat));
-    return static_cast<std::uint8_t>(RelayLogicLeaveSaid::Lost);
-}
-
-void relay_abort(Registry& reg, Entity session) {
-    if (Session* s = reg.try_get<Session>(session)) s->phase = SessionPhase::Over;
-    if (SessionBoard* b = reg.try_get<SessionBoard>(session)) {
-        b->activeSeat = kNoSeat;
-        b->winner = kNoSeat;
-        b->paid = 0;
-        b->endReason = SessionEndReason::SeatDead;
-    }
-    if (RelayLogicState* d = reg.try_get<RelayLogicState>(session)) {
-        d->settled = 1;
-        d->winner = kNoSeat;
-        d->paid = 0;
-    }
-}
-
-std::uint8_t relay_outcome_for(const Registry& reg, Entity session, std::uint8_t seat) {
-    const RelayLogicState* d = reg.try_get<const RelayLogicState>(session);
-    if (d == nullptr || seat >= kProgramSeats) return kProgramNoSaid;
-    if (d->winner >= kProgramSeats) return static_cast<std::uint8_t>(RelayLogicToggle0Said::Over);
-    return static_cast<std::uint8_t>(d->winner == seat ? RelayLogicToggle0Said::Toggled
-                                                       : RelayLogicToggle0Said::Over);
+    d.paid = session_settle(s, b, pool, d.stake, winner);
 }
 
 } // namespace
 
-std::uint8_t relay_logic_start(Registry& reg, NpcPool& pool, Entity session) {
-    Session& s = reg.get<Session>(session);
-    SessionBoard& b = reg.get<SessionBoard>(session);
+std::uint8_t relay_logic_start(Registry& reg, NpcPool& pool, Entity session, Session& s,
+                               SessionBoard& b) {
     const ProgramRelayLogicRow& r = row_of(s);
     RelayLogicState& d = reg.emplace_or_replace<RelayLogicState>(session);
-    reg.emplace_or_replace<SessionProgramHooks>(
-        session,
-        SessionProgramHooks{&relay_logic_ai_move, &relay_forfeit, &relay_abort,
-                            &relay_outcome_for});
     const std::uint8_t first = b.firstSeat < s.seats ? b.firstSeat : 0;
     const std::uint8_t second = other_seat(first);
     b.activeSeat = kNoSeat;
@@ -229,10 +180,8 @@ std::uint8_t relay_logic_start(Registry& reg, NpcPool& pool, Entity session) {
     return static_cast<std::uint8_t>(RelayLogicStartSaid::Ready);
 }
 
-std::uint8_t relay_logic_move(Registry& reg, NpcPool& pool, Entity session, std::uint8_t seat,
-                              std::uint8_t move) {
-    Session& s = reg.get<Session>(session);
-    SessionBoard& b = reg.get<SessionBoard>(session);
+std::uint8_t relay_logic_move(Registry& reg, NpcPool& pool, Entity session, Session& s,
+                              SessionBoard& b, std::uint8_t seat, std::uint8_t move) {
     RelayLogicState& d = reg.get<RelayLogicState>(session);
     if (s.phase != SessionPhase::Live || seat >= s.seats || d.settled != 0) return kProgramNoSaid;
     const std::uint8_t cells = static_cast<std::uint8_t>(d.side * d.side);

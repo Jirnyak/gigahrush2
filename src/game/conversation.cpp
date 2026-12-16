@@ -306,7 +306,7 @@ ConvStep conv_leave(ConvContext& ctx, ConvState& st) {
         return step;
     }
     if (session_live(*ctx.reg, st.session)) {
-        const ProgramId prog = ctx.reg->get<Session>(st.session).program;
+        const ProgramId prog = ctx.reg->get<const Session>(st.session).program;
         step.chosen = true;
         step.door = ConvDoor::Program;
         step.program = prog;

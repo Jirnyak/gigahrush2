@@ -37,15 +37,26 @@ struct SessionBoard {
     std::uint8_t autoFinishAi = 0;
 };
 
-struct SessionProgramHooks {
-    std::uint8_t (*ai_move)(const Registry&, const NpcPool&, Entity, std::uint8_t) = nullptr;
-    std::uint8_t (*forfeit)(Registry&, NpcPool&, Entity, std::uint8_t) = nullptr;
-    void (*abort)(Registry&, Entity) = nullptr;
-    std::uint8_t (*outcome_for)(const Registry&, Entity, std::uint8_t) = nullptr;
-};
+inline std::int32_t session_settle(Session& s, SessionBoard& b, NpcPool& pool,
+                                   std::int32_t stake, std::uint8_t winner) {
+    s.phase = SessionPhase::Over;
+    b.activeSeat = kNoSeat;
+    b.winner = winner;
+    if (winner >= s.seats) {
+        b.paid = 0;
+        return 0;
+    }
+    const std::uint8_t loser = winner == 0 ? 1 : 0;
+    if (s.npc[loser] == s.npc[winner] || !pool.valid(s.npc[loser]) || !pool.valid(s.npc[winner])) {
+        b.paid = 0;
+        return 0;
+    }
+    b.paid = static_cast<std::int32_t>(
+        money_move(pool.inventory(s.npc[loser]), pool.inventory(s.npc[winner]), stake));
+    return b.paid;
+}
 
 static_assert(std::is_trivially_copyable_v<SessionSeat>);
 static_assert(std::is_trivially_copyable_v<SessionBoard>);
-static_assert(std::is_trivially_copyable_v<SessionProgramHooks>);
 
 } // namespace giga::game

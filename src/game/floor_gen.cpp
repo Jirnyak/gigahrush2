@@ -64,10 +64,6 @@ void floor_declare_rules(World& world, int number, const FloorSpec& spec,
     kFloorModules[kind_row(spec)].declareRules(world, number, spec, seed);
 }
 
-GravityRegime floor_gravity_regime(FloorKind kind) {
-    return kFloorModules[kind_row(kind)].gravity;
-}
-
 LiftEntrances floor_lift_entrances(FloorKind kind, int number, unsigned seed) {
     LiftEntrances out{};
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub)
