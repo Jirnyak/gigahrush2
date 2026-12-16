@@ -79,7 +79,7 @@ std::uint16_t speech_line_index(NpcId speaker, SpeechSituation s,
 const char* speech_text(std::uint16_t index);
 
 struct SpeechContext {
-    // Б28 §3 этап 4: глагол вместо IntentId; kVerbNone — «назначенного нет».
+    // Глагол вместо IntentId; kVerbNone — «назначенного нет».
     std::uint8_t verb = kVerbNone;
     // `SamosborPhase`. 0 == Idle, which is what a caller with no clock should pass.
     std::uint8_t samosborPhase = 0;

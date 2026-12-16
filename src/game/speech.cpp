@@ -4,7 +4,7 @@
 #include "core/rng.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
-#include "game/ai.h" // AiBrain::currentVerb в speech_context
+#include "game/ai.h"
 #include "game/combat.h"
 #include "game/embody.h"
 #include "game/needs.h"
@@ -13,8 +13,7 @@
 
 namespace giga::game {
 
-// Б28 §3 этап 4: static_assert на НОМЕРА IntentId снесён вместе с самим enum —
-// глагольные ситуации идут через колонку speech_group (verbs.csv), порядок
+// Глагольные ситуации идут через колонку speech_group (verbs.csv); порядок
 // ситуаций стережёт сверка с SITUATIONS генератора speech-таблицы.
 static_assert(static_cast<std::uint8_t>(SamosborPhase::Idle) == 0 &&
                   static_cast<std::uint8_t>(SamosborPhase::Warning) == 1 &&
@@ -138,9 +137,8 @@ SpeechSituation speech_situation(const SpeechContext& c) {
     if (c.samosborPhase == static_cast<std::uint8_t>(SamosborPhase::Active))
         return SpeechSituation::Fog;
 
-    // Б28 §1: глагольные ситуации — из колонки speech_group (verbs.csv).
-    // Порядок прежний: бой/бегство раньше крови, кровь раньше нужд, работа —
-    // после нужд. none/неизвестный глагол — выпадает вниз, как раньше.
+    // Глагольные ситуации — из колонки speech_group (verbs.csv). Порядок прежний:
+    // бой/бегство раньше крови, кровь раньше нужд; none/неизвестный глагол — вниз.
     const bool haveVerb = c.verb < kVerbCount;
     const VerbSpeechGroup group =
         haveVerb ? kVerbSpeechGroup[c.verb] : VerbSpeechGroup::None;

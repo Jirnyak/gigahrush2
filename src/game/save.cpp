@@ -506,11 +506,14 @@ void remap_inventory(Inventory& inv, const std::vector<std::uint16_t>& remap) {
 constexpr std::size_t kPoolHeadWire = 10u;
 constexpr std::size_t kPoolRpgRowWire =
     4u + 2u + 1u + 1u + kAttrCount + kPerkWords * 4u;
-constexpr std::size_t kPoolNeedsOff = 18u + kPoolRpgRowWire + 4u;
+// В строке пула после фракции лежит u8 мозга — валидатор и remap_pool_blob
+// обязаны считать ту же раскладку, что и writer (NpcPool::save_rows), offset 3.
+constexpr std::size_t kPoolBrainWire = 1u;
+constexpr std::size_t kPoolNeedsOff = 18u + kPoolRpgRowWire + 4u + kPoolBrainWire;
 constexpr std::size_t kPoolInvOff = kPoolNeedsOff + kNeedsWire;
 constexpr std::size_t kPoolRowWire = kPoolInvOff + kInventoryWire;
-static_assert(kPoolNeedsOff == 86u && kPoolInvOff == 111u &&
-              kPoolRowWire == 623u);
+static_assert(kPoolNeedsOff == 87u && kPoolInvOff == 112u &&
+              kPoolRowWire == 624u);
 
 bool parse_pool_blob_header(const std::vector<std::uint8_t>& blob,
                             std::uint32_t& countOut, std::size_t& strideOut) {

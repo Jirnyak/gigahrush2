@@ -186,8 +186,7 @@ public:
     // Const read side, for passes that take `const NpcPool&` (the panic
     // publisher reads faction traits and must not be handed write access).
     std::uint16_t  faction(NpcId id) const { return faction_[id]; }
-    // Б28 §5.2: модуль — ИИ-мозг; фракция чертами не занимается. Ключ
-    // modules.csv — этот байт; заполнение при спавне — из профиля спавна.
+    // Модуль — ИИ-мозг NPC: ключ modules.csv, фракция чертами не занимается.
     std::uint8_t&  brain(NpcId id)  { return brain_[id]; }
     std::uint8_t   brain(NpcId id) const { return brain_[id]; }
     std::int16_t&  hp(NpcId id)      { return hp_[id]; }
@@ -255,7 +254,7 @@ private:
     // Parallel SoA arrays: EAGER sized to kNpcPoolSize, LIVE to count_, DEMAND on touch.
     std::vector<std::uint8_t>  flags_;
     std::vector<std::uint16_t> faction_;
-    std::vector<std::uint8_t>  brain_;  // EAGER — ключ modules.csv (Б28 §5.2)
+    std::vector<std::uint8_t>  brain_;  // ключ modules.csv
     std::vector<std::int16_t>  hp_;
     std::vector<std::int16_t>  maxHp_;
     std::vector<std::int16_t>  floor_;  // signed logical floor label ([floors.md])

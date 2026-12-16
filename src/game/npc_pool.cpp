@@ -375,7 +375,7 @@ struct ByteReader {
 
 inline constexpr std::size_t kRpgRowWire = 4 + 2 + 1 + 1 + kAttrCount + kPerkWords * 4;
 static_assert(kRpgRowWire == 64);
-// +1: brain_ (Б28 §5.2) — ключ modules.csv, пишется u8 после фракции.
+// +1: мозг NPC — ключ modules.csv, пишется u8 после фракции.
 inline constexpr std::size_t kPoolRowWire = (18 + kRpgRowWire + 4) + (6 * 4 + 1) + kInvSlots * (4 + 2 + 2) + 1;
 inline constexpr std::size_t kPoolHeadWire = 4 + 4 + 1 + 1;
 

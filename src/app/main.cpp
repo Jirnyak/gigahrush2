@@ -1645,7 +1645,7 @@ int main(int argc, char** argv) {
                                  aiTick.memoryFled, aiMem.rows(),
                                  aiMem.writes(), aiMem.coalesced(),
                                  aiMem.evictions(), aiMem.resident_bytes());
-                    // Б28 §5.8: top-N активных глаголов, не весь словарь подряд —
+                    // top-N активных глаголов, не весь словарь подряд —
                     // строка не должна пережить 256 Б на растущем словаре.
                     char intents[256] = {};
                     std::size_t at = 0;

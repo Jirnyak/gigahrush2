@@ -65,8 +65,7 @@ inline float compute_threat_pressure(const Perception& p) {
     return giga::clamp01(m);
 }
 
-// Б28 этап 5: таблица kSiteIntents снесена — факт памяти уже несёт СВОЙ глагол
-// (FactVerbFirst + VerbId), карте «вид памяти → намерение» больше нет места.
+// Решения памяти ключуются VerbId (data/verbs.csv): факт несёт СВОЙ глагол.
 
 // Оценка боевой силы жителя по доле HP, вооружённости и шву capability.
 float npc_combat_power(const Registry& reg, Entity ent, float hp, float maxHp,
@@ -111,7 +110,7 @@ void score_verbs(const Perception& p, const Needs& needs,
                  float out[kVerbCount]) {
     const BrainTraits& tr = brain_traits(p.brainId);
 
-    // Деяния и плановые дела — не выбор мозга (S19): не выбираются, дрожжа нет.
+    // Деяния и плановые дела — не выбор мозга: не выбираются, дрожжа нет.
     for (std::size_t v = 0; v < kVerbCount; ++v) out[v] = -1.0f;
 
     const float threat = compute_threat_pressure(p);
@@ -140,11 +139,8 @@ void score_verbs(const Perception& p, const Needs& needs,
         return p.currentVerb == intent ? p.stickinessAmount : 0.0f;
     };
 
-    // Б28 ЭТАП 1 (§2): веса девяти нужд — колонки verbs.csv (base/urgent/threat),
-    // литералы прежнего кода. Умножение коммутативно в IEEE точно, порядок
-    // слагаемых сохранён дословно — золотой дамп байт-в-байт.
-    // Составная база (вторые слагаемые модуля) — арифметика сложения черт,
-    // остаётся кодом по плану §2; пока единственные в словаре.
+    // Веса девяти нужд — колонки verbs.csv (base/urgent/threat), литералы
+    // прежнего кода: порядок слагаемых сохранён дословно — золотой дамп байт-в-байт.
     constexpr float kWorkDriveW = 18.0f;  // work: drive_work прежних черт
     constexpr float kPatrolDutyW = 18.0f; // patrol: duty прежних черт
     const auto baseW = [](VerbId v) { return static_cast<float>(kVerbBaseW[v]); };
@@ -218,8 +214,7 @@ void score_verbs(const Perception& p, const Needs& needs,
         local(kVerbWander) + stick(kVerbWander) - urgentW(kVerbWander) * urgent -
         threatW(kVerbWander) * threat - tpen(kVerbWander));
 
-    // Дрожж канала "score:<id>" — только решающим глаголам (бывш.
-    // kIntentScoreChannel, §5.5: имена каналов не фиксируются).
+    // Дрожж канала "score:<id>" — только решающим глаголам: имена каналов не фиксируются.
     for (std::size_t d = 0; d < kDecisionVerbCount; ++d) {
         const VerbId v = kDecisionVerbs[d];
         out[v] = clamp_score(
@@ -376,7 +371,7 @@ MemoryRecall ai_recall(const AiMemory& mem, NpcId id, int cx, int cy, int cz,
         // 1 at the cell itself, 0 at the recall radius.
         const float prox = 1.0f - dist / static_cast<float>(kMemRecallCells);
 
-        if (kind == FactThreat) { // бывшие MemDanger/MemHurt — один факт угрозы (§5.3)
+        if (kind == FactThreat) { // один факт угрозы
             const float th = giga::clamp01(str * prox * fresh);
             if (th > out.threat) out.threat = th;
             sumX -= static_cast<float>(dx) * th;
@@ -411,10 +406,8 @@ void apply_recall(const MemoryRecall& r, std::uint8_t brainId, Perception& p) {
         p.localScore[kVerbFlee] += bonus * (1.0f - tr.risk);
     }
 
-    // Факт памяти несёт свой глагол: аффорданс добавляется ЕМУ (+= и не =:
-    // будущая модель комнатных аффордансов наполнит те же слоты, и знание,
-    // где кухня, должно ДОБАВЛЯТЬ к стоянию в ней). Дальность — прежний
-    // targetPenalty эталона: clamp01(d/96)*24, одна макроклетка — kCellSize м.
+    // Аффорданс добавляется факту памяти (+= не =): знание, где кухня, должно
+    // ДОБАВЛЯТЬ к стоянию в ней. Дальность — прежний targetPenalty: clamp01(d/96)*24.
     for (std::size_t v = 0; v < kVerbCount; ++v) {
         const float s = r.siteStrength[v];
         if (s <= 0.0f) continue;
@@ -580,9 +573,8 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
         vec3 dir{0.0f, 0.0f, 0.0f};
         bool owned = false;
         bool viaMemory = false;
-        // ДИСПЕТЧЕР ПО STEER-КЛАССУ (Б28 §1): класс исполнения читается из
-        // verbs.csv, а не switch'ом по enum'у. Away — только у flee, поведение
-        // то же, что у прежнего switch по IntentFlee.
+        // Класс исполнения — колонка steer из verbs.csv, не switch по enum'у:
+        // away — поведение прежнего switch по IntentFlee.
         if (brain.currentVerb < kVerbCount &&
             kVerbSteer[brain.currentVerb] == VerbSteer::Away) {
             if (!owned && danger != nullptr) {
@@ -629,8 +621,7 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
 
         ++out.aiOwned;
         if (viaMemory) ++out.memoryFled;
-        // Скорость бегства — политика исполнителя (план §2), не колонка:
-        // kFleeSpeed у flee и safety, дела — шагом.
+        // Скорость бегства — политика исполнителя, не колонка: kFleeSpeed у flee и safety, дела — шагом.
         const float speed = (brain.currentVerb == kVerbFlee ||
                              brain.currentVerb == kVerbSafety)
                                 ? kFleeSpeed
@@ -658,7 +649,7 @@ PatrolTick ai_patrol_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         if (tr.layer != layer) continue;
         if (decider_of(reg, e) != Decider::Resident) continue;
         AiBrain& brain = view.get<AiBrain>(e);
-        // Диспетчер по steer-классу (Б28 §1): to_zone — только у patrol.
+        // to_zone — только у patrol.
         if (brain.currentVerb >= kVerbCount ||
             kVerbSteer[brain.currentVerb] != VerbSteer::ToZone)
             continue;
@@ -860,7 +851,7 @@ std::uint32_t ai_fight_step(Registry& reg, const NpcPool& pool, LayerId layer,
     for (auto e : view) {
         if (view.get<const Transform>(e).layer != layer) continue;
         if (decider_of(reg, e) != Decider::Resident) continue;
-        // Диспетчер по steer-классу (Б28 §1): pursue — только у combat.
+        // pursue — только у combat.
         if (view.get<const AiBrain>(e).currentVerb >= kVerbCount ||
             kVerbSteer[view.get<const AiBrain>(e).currentVerb] != VerbSteer::Pursue)
             continue;

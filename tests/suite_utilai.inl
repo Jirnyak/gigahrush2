@@ -77,7 +77,7 @@ inline std::uint32_t digest_memory(const AiMemory& mem, NpcId id,
 inline Perception calm_citizen(std::uint32_t npcId, Faction f = Faction::Citizens) {
     Perception p;
     p.idSeed = identity_seed(npcId);
-    // Б28 §5.2: мозг — профиль спавна; в тесте — та же строка, что у фракции
+    // Мозг — профиль спавна; в тесте — та же строка, что у фракции
     // (порядок modules.csv зеркалит kFactionTraits).
     p.brainId = static_cast<std::uint8_t>(f);
     p.hp = 100.0f;

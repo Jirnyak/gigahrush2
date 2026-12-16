@@ -27,12 +27,9 @@ class World;
 
 namespace giga::game {
 
-// Б28 ЭТАП 1 (§3, этап 6): параллельный enum IntentId снесён — решения
-// ключуются VerbId (data/verbs.csv). Дорожка одна.
+// Решения ключуются VerbId (data/verbs.csv) — дорожка одна.
 
-// Решающий словарь score_verbs: глаголы, выбираемые мозгом. Деяния
-// (strike/kill/rob/...) и плановые дела (trade/store/craft/...) мозгу не
-// подчиняются — их ведут взаимодействия и квесты (S19), score_verbs не выдаёт.
+// Решающий словарь score_verbs: деяния и плановые дела мозгу не подчиняются — их ведут взаимодействия и квесты.
 inline constexpr VerbId kDecisionVerbs[] = {
     kVerbSafety, kVerbCombat, kVerbFlee, kVerbToilet, kVerbDrink, kVerbEat,
     kVerbSleep,  kVerbWork,   kVerbHeal,  kVerbSocial, kVerbPatrol, kVerbWander,
@@ -93,13 +90,10 @@ inline float jitter_signed(std::uint32_t channelSeed, float amp) {
     return (rand01(channelSeed) * 2.0f - 1.0f) * amp;
 }
 
-// Б28 §5.2: черты мозга переехали в data/modules.csv (brain_table.h,
-// brain_traits) — kFactionTraits/faction_traits снесены; фракция чертами
-// больше не занимается, только матрицы отношений (faction_relations).
+// Черты мозга — в data/modules.csv (brain_table.h, brain_traits): фракция чертами не занимается, только матрицы отношений.
 
-// ФАКТ ПАМЯТИ (Б28 этап 1, §3 этап 5; решение §5.3): kind = угроза ИЛИ глагол.
-// MemDanger и MemHurt слиты в один FactThreat — одно «здесь опасно, мне вредили»;
-// сайты keyed на глагол, который они afford'ят: fact = FactVerbFirst + VerbId.
+// ФАКТ ПАМЯТИ: kind = угроза ИЛИ глагол. MemDanger и MemHurt слиты в один FactThreat —
+// одно «здесь опасно, мне вредили»; сайты keyed на глагол, который они afford'ят.
 enum FactKind : std::uint8_t {
     FactNone = 0,      // empty slot
     FactThreat,        // the danger field was hot here AND/OR I lost HP here
@@ -123,8 +117,7 @@ inline constexpr bool fact_is_actor(std::uint8_t kind) {
     return v < kVerbCount && kVerbTarget[v] == VerbTarget::Npc;
 }
 
-// TTL факта: угроза — 900 с (бывшие MemDanger/MemHurt), у глагольных фактов —
-// колонка mem_ttl_s глагола (verbs.csv, Б28 §1).
+// TTL факта: угроза — 900 с, у глагольных — колонка mem_ttl_s глагола (verbs.csv).
 inline constexpr float kFactThreatTtlSec = 900.0f;
 inline constexpr float mem_ttl_sec(std::uint8_t kind) {
     if (kind == FactThreat) return kFactThreatTtlSec;
@@ -146,9 +139,8 @@ inline constexpr float mem_freshness(float ageSec) {
 inline constexpr std::uint32_t kMemPayloadBits = 21;
 inline constexpr std::uint32_t kMemPayloadMask = (1u << kMemPayloadBits) - 1u;
 inline constexpr std::uint32_t kMemKindShift = kMemPayloadBits;      // 21
-// Б28 §5.7: kind 5 битов (решение владельца) — FactVerbFirst + 24 глагола
-// помещается в 32; strength ужимается до 6 битов, трейс остаётся 8 байт
-// (бюджет 64 Б/житель держится).
+// kind 5 битов: FactVerbFirst + 24 глагола помещается в 32; strength ужимается до 6 битов,
+// трейс остаётся 8 байт (бюджет 64 Б/житель держится).
 inline constexpr std::uint32_t kMemStrengthShift = kMemKindShift + 5; // 26
 inline constexpr std::uint32_t kMemStrengthMax = 63;                  // 6 bits
 
@@ -292,9 +284,8 @@ struct MemoryRecall {
     float awayX = 0.0f;
     float awayY = 0.0f;
     bool haveAway = false;
-    // Nearest live site of each kind: its strength 0..1 and its distance in
-    // cells. `siteStrength[v] == 0` means "no live fact for verb v".
-    // Б28 этап 5: переиндексированы на VerbId (было — по MemoryKind).
+    // Nearest live site of each kind: its strength 0..1 and its distance in cells.
+    // `siteStrength[v] == 0` means "no live fact for verb v" (индекс — VerbId).
     float siteStrength[kVerbCount] = {};
     float siteDistCells[kVerbCount] = {};
     std::uint32_t live = 0; // non-expired traces seen
@@ -306,7 +297,7 @@ MemoryRecall ai_recall(const AiMemory& mem, NpcId id, int cx, int cy, int cz,
 struct Perception {
     // -- live today --
     std::uint32_t idSeed = 0;  // identity_seed(NpcId)
-    std::uint8_t brainId = 0; // -> brain_traits() (Б28 §5.2)
+    std::uint8_t brainId = 0; // -> brain_traits()
     float hp = 0.0f;
     float maxHp = 0.0f;
     float danger = 0.0f; // the diffusion "danger" field at the body's cell
