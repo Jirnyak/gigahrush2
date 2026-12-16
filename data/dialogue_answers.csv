@@ -164,6 +164,19 @@ ask_deep,ПРО РАЦИЮ И ЭФИР,has_radio,,,,lore_radio_band,прослу
 ask_deep,ПРО ГРАФИК ТРЕВОГ,has_samosbor_schedule,,,,lore_alarm_schedule,сверка учебных и боевых сигналов ГО
 ask_deep,ПРО ПЕСОК ВЕРЕТАРА,has_veretar_sand,,,,lore_veretar_probe,обращение с герметичной пробой Веретара
 ask_deep,ПОКАЗАТЬ ШИФРОВКУ #5 БЛЕЙМА,has_note_blame,,,,react_note_blame,WR-08 реакция на шифровку #5 Блейма
+ask_deep,ПРО ГЛУБИННЫЕ ЯРУСЫ,,,,,ask_deep_floors,подменю про #-1 Метро #-2 Реактор и Ствол
+ask_deep_floors,ПРО МЕТРО (#-1),,,,,ask_metro,мраморная станция вагоны завалы
+ask_deep_floors,ПРО РЕАКТОР (#-2),,,,,ask_reactor,БЩУ ров кислоты дозиметрия
+ask_deep_floors,ПРО СТВОЛ (#1),,,,,ask_conduit,глубинный ствол №1
+ask_deep_floors,НАЗАД,,,,,ask_deep,вернуться к глубинным расспросам
+ask_metro,ПРО СТАНЦИЮ,,,,,lore_metro_marble,мраморный зал и касса
+ask_metro,ПРО ВАГОНЫ-БУНКЕРЫ,,,,,lore_metro_vagons,стальные убежища на путях
+ask_metro,ПРО ЗАВАЛЫ,,,,,lore_metro_zavaly,обвалы тоннелей и проходы
+ask_metro,НАЗАД,,,,,ask_deep_floors,вернуться к глубинным ярусам
+ask_reactor,ПРО БЩУ,,,,,lore_reactor_bshu,панельная галерея и сейф
+ask_reactor,ПРО КИСЛОТНЫЙ РОВ,,,,,lore_reactor_moat,кольцевой ров вокруг зала
+ask_reactor,ПРО ДОЗИМЕТРИЮ,,,,,lore_reactor_dose,фон и счётчики
+ask_reactor,НАЗАД,,,,,ask_deep_floors,вернуться к глубинным ярусам
 ask_deep,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
 ask_boiler,ПРО КОТЛЫ И ПАР,,,,,lore_boiler_steam,три яруса котлов и давление пара
 ask_boiler,ПРО МАГИСТРАЛИ,,,,,lore_boiler_mains,четыре домена сетей котельной
@@ -202,6 +215,29 @@ ask_routes,ДЕПО И СТВОЛ,,,,,route_depot_conduit,спуск из Деп
 ask_routes,АРХИВ И ГИДРОПОНИКА,,,,,route_archive_hydro,связка Спецархива #8 и Гидропоники #9
 ask_routes,ГИДРОПОНИКА И ХРУЩИ,,,,,route_hydro_khrushi,доставка пайков с Гидропоники #9 в Хрущи #6
 ask_routes,СВОДКА ПО ВАШЕЙ СЛУЖБЕ,,,,,brief_faction,как фракция собеседника держит этажи
+ask_routes,ПРО ВЕРХНИЕ ЯРУСЫ,,,,,ask_upper_floors,подменю #12 #13 #14 #15
+ask_upper_floors,ПРО САНЧАСТЬ (#12),,,,,ask_infirmary,карантин автоклавная медсклад
+ask_upper_floors,ПРО ПОДСТАНЦИЮ (#13),,,,,ask_substation,масло подполье ржавый стык
+ask_upper_floors,ПРО БАЗАР (#14),,,,,ask_bazaar,шанхай лавки токарь контрабанда
+ask_upper_floors,ПРО СКОТОБОЙНЮ (#15),,,,,ask_slaughterhouse,желоба кровь кислота вода
+ask_bazaar,ПРО ШАНХАЙ,,,,,lore_bazaar_shanghai,пять ярусов лавок
+ask_bazaar,ПРО ЛАВКИ,,,,,lore_bazaar_lavki,оружейные и химовые лавки
+ask_bazaar,ПРО ТОКАРЯ,,,,,lore_bazaar_lathe,ремонт и заточка
+ask_bazaar,ПРО КОНТРАБАНДУ,,,,,lore_bazaar_smuggle,товар с верхних ярусов
+ask_bazaar,НАЗАД,,,,,ask_upper_floors,вернуться к верхним ярусам
+ask_slaughterhouse,ПРО ЖЕЛОБА КРОВИ,,,,,lore_slaughter_drains,следы в нефе
+ask_slaughterhouse,ПРО КРОВЬ С КИСЛОТОЙ,,,,,lore_slaughter_blood_acid,газ от смеси
+ask_slaughterhouse,ПРО БОЧКИ С ВОДОЙ,,,,,lore_slaughter_water,чем осадить газ
+ask_slaughterhouse,НАЗАД,,,,,ask_upper_floors,вернуться к верхним ярусам
+ask_upper_floors,НАЗАД,,,,,ask_routes,вернуться к связкам стояка
+ask_infirmary,ПРО КАРАНТИН,,,,,lore_infirmary_quarantine,изоляторы и бокс №2
+ask_infirmary,ПРО АВТОКЛАВНУЮ,,,,,lore_infirmary_autoclave,спиртовая стерилизация
+ask_infirmary,ПРО МЕДСКЛАД,,,,,lore_infirmary_storage,склад за ржавой дверью
+ask_infirmary,НАЗАД,,,,,ask_upper_floors,вернуться к верхним ярусам
+ask_substation,ПРО МАСЛЯНЫЕ ВАННЫ,,,,,lore_substation_oil,трансформаторы в масле
+ask_substation,ПРО КАБЕЛЬНОЕ ПОДПОЛЬЕ,,,,,lore_substation_cables,кабельная дыра под залом
+ask_substation,ПРО РЖАВЫЙ СТЫК,,,,,lore_substation_rust_tin,кислота по ржавчине и олову
+ask_substation,НАЗАД,,,,,ask_upper_floors,вернуться к верхним ярусам
 ask_routes,НАЗАД,,,,,ask_floors,вернуться к выбору этажей
 hazard_gasfire_fork,,in_methane,,,,lore_methane_warn,тело стоит в облаке метана
 hazard_gasfire_fork,,,,,,lore_fire_warn,тело стоит в открытом огне
