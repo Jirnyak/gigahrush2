@@ -4,7 +4,7 @@
 //
 // 484 recipes, one per item id, carrying 5838 authored composition units in total.
 //
-// 167 knowledge sources teaching 1185 recipes between them.
+// 167 knowledge sources teaching 1197 recipes between them.
 //
 // This file carries Cyrillic string literals (the source flavour text), which is
 // what makes /utf-8 load-bearing on MSVC rather than merely defensive — the same
@@ -1973,33 +1973,33 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     // [156] trap_wire_notes  kind Item  teaches 5
     CraftSource{ {ItemId{252u}, ItemId{387u}, ItemId{340u}, ItemId{121u}, ItemId{63u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  ItemId{75u}, 5, 0 },
-    // [157] note_khrushi_craft  kind Item  teaches 6
-    CraftSource{ {ItemId{121u}, ItemId{353u}, ItemId{142u}, ItemId{252u}, ItemId{91u}, ItemId{408u}, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{472u}, 6, 0 },
-    // [158] note_padic_craft  kind Item  teaches 6
-    CraftSource{ {ItemId{133u}, ItemId{120u}, ItemId{197u}, ItemId{68u}, ItemId{447u}, ItemId{186u}, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{480u}, 6, 0 },
-    // [159] note_blame_craft  kind Item  teaches 6
-    CraftSource{ {ItemId{145u}, ItemId{414u}, ItemId{314u}, ItemId{483u}, ItemId{16u}, ItemId{301u}, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{481u}, 6, 0 },
-    // [160] note_boiler_craft  kind Item  teaches 6
-    CraftSource{ {ItemId{36u}, ItemId{183u}, ItemId{67u}, ItemId{227u}, ItemId{446u}, ItemId{366u}, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{473u}, 6, 0 },
-    // [161] note_collector_craft  kind Item  teaches 6
-    CraftSource{ {ItemId{6u}, ItemId{115u}, ItemId{260u}, ItemId{283u}, ItemId{426u}, ItemId{484u}, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{475u}, 6, 0 },
-    // [162] note_archive_craft  kind Item  teaches 6
-    CraftSource{ {ItemId{89u}, ItemId{350u}, ItemId{204u}, ItemId{450u}, ItemId{451u}, ItemId{301u}, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{474u}, 6, 0 },
-    // [163] note_depot_craft  kind Item  teaches 6
-    CraftSource{ {ItemId{448u}, ItemId{123u}, ItemId{110u}, ItemId{23u}, ItemId{9u}, ItemId{63u}, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{479u}, 6, 0 },
+    // [157] note_khrushi_craft  kind Item  teaches 8
+    CraftSource{ {ItemId{121u}, ItemId{353u}, ItemId{142u}, ItemId{252u}, ItemId{91u}, ItemId{408u}, ItemId{1u}, ItemId{159u}, kInvalidItem},
+                 ItemId{472u}, 8, 0 },
+    // [158] note_padic_craft  kind Item  teaches 8
+    CraftSource{ {ItemId{133u}, ItemId{120u}, ItemId{197u}, ItemId{68u}, ItemId{447u}, ItemId{186u}, ItemId{412u}, ItemId{429u}, kInvalidItem},
+                 ItemId{480u}, 8, 0 },
+    // [159] note_blame_craft  kind Item  teaches 7
+    CraftSource{ {ItemId{145u}, ItemId{414u}, ItemId{314u}, ItemId{483u}, ItemId{16u}, ItemId{301u}, ItemId{53u}, kInvalidItem, kInvalidItem},
+                 ItemId{481u}, 7, 0 },
+    // [160] note_boiler_craft  kind Item  teaches 8
+    CraftSource{ {ItemId{36u}, ItemId{183u}, ItemId{67u}, ItemId{227u}, ItemId{446u}, ItemId{366u}, ItemId{110u}, ItemId{136u}, kInvalidItem},
+                 ItemId{473u}, 8, 0 },
+    // [161] note_collector_craft  kind Item  teaches 7
+    CraftSource{ {ItemId{6u}, ItemId{115u}, ItemId{260u}, ItemId{283u}, ItemId{426u}, ItemId{484u}, ItemId{196u}, kInvalidItem, kInvalidItem},
+                 ItemId{475u}, 7, 0 },
+    // [162] note_archive_craft  kind Item  teaches 7
+    CraftSource{ {ItemId{89u}, ItemId{350u}, ItemId{204u}, ItemId{450u}, ItemId{451u}, ItemId{301u}, ItemId{52u}, kInvalidItem, kInvalidItem},
+                 ItemId{474u}, 7, 0 },
+    // [163] note_depot_craft  kind Item  teaches 8
+    CraftSource{ {ItemId{448u}, ItemId{123u}, ItemId{110u}, ItemId{23u}, ItemId{9u}, ItemId{63u}, ItemId{280u}, ItemId{240u}, kInvalidItem},
+                 ItemId{479u}, 8, 0 },
     // [164] note_hydro_craft  kind Item  teaches 6
     CraftSource{ {ItemId{24u}, ItemId{28u}, ItemId{137u}, ItemId{159u}, ItemId{139u}, ItemId{349u}, kInvalidItem, kInvalidItem, kInvalidItem},
                  ItemId{476u}, 6, 0 },
-    // [165] note_infirmary_craft  kind Item  teaches 6
-    CraftSource{ {ItemId{465u}, ItemId{239u}, ItemId{393u}, ItemId{466u}, ItemId{25u}, ItemId{482u}, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{477u}, 6, 0 },
+    // [165] note_infirmary_craft  kind Item  teaches 7
+    CraftSource{ {ItemId{465u}, ItemId{239u}, ItemId{393u}, ItemId{466u}, ItemId{25u}, ItemId{482u}, ItemId{301u}, kInvalidItem, kInvalidItem},
+                 ItemId{477u}, 7, 0 },
     // [166] note_substation_craft  kind Item  teaches 6
     CraftSource{ {ItemId{454u}, ItemId{457u}, ItemId{456u}, ItemId{455u}, ItemId{361u}, ItemId{453u}, kInvalidItem, kInvalidItem, kInvalidItem},
                  ItemId{478u}, 6, 0 },
@@ -2334,12 +2334,12 @@ const std::array<const char*, kCraftSourceCount> kCraftSourceText = {{
     "Партбилет взрывчатку не заменяет, но учит: гранаты, пена 6П10, ВОГ-25, заряд пролома и фугас. Токарка.",
     "Цепь на растяжку: шумовая банка, дымовая шашка, стяжки, изолента и заряд пролома.",
     "Записка жильца №6 Хрущей: дворовый минимум — изолента, герметик, фонарик, шумовая банка, чистка и жгут.",
-    "Меловая памятка №4 Падика: тихие прокладки, дверной комплект, свечи, успокоительный отвар, заточка и самокрут 9мм.",
+    "Меловая памятка №4 Падика: тихие прокладки, дверной комплект, свечи, успокоительный отвар, заточка, самокрут, ТТ и оружейная схема Т2.",
     "Шифровка реле №5 Блейма: детекторы тумана и нелюдей, глушилка, Глазница Веретара, энергоячейки и ПСИ-стабилизатор.",
     "Рапорт смены №7 Котельной: асбест, гермопрокладка, ожоговый гель, манометр, трубный ключ и кувалда.",
     "Заметка обходчика №3 Коллектора: щёлочь, дезраствор, заплата ОЗК, фартук, фильтр воды и Медный Якорь.",
     "Опись потерь №8 Архива: платы, экраны и клавиатуры ЭВМ, индикатор, паяльник и ПСИ-стабилизатор.",
-    "Накладная №2 Депо: болторез, электроды, лом, дробь и пуля 12к, заряд пролома.",
+    "Накладная №2 Депо: болторез, электроды, лом, дробь и пуля 12к, заряд пролома, ППШ и винтовка Москвина.",
     "Приказ карантина №9 Гидропоники: противоспоровый ингалятор, мазь, фильтры ИП-4, чистая вода и саннабор.",
     "Журнал приёма №12 Санчасти: аптечка АИ-2, морфин, стерильный бинт, нашатырь, антибиотик и Сердечный Зажим Шва.",
     "Журнал дуги №13 Подстанции: диэлектрические перчатки, пускатель ПМЕ-211, пробки, медь, шокер и фонарь ФОС.",

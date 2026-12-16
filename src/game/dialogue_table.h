@@ -19,7 +19,7 @@ using DialogueId = std::uint8_t;
 inline constexpr DialogueId kNoDialogue = 0xFF;
 inline constexpr std::size_t kDialogueCount = 254;
 inline constexpr std::size_t kDialogueNodeRows = 1359;
-inline constexpr std::size_t kDialogueAnswerCount = 313;
+inline constexpr std::size_t kDialogueAnswerCount = 310;
 inline constexpr std::size_t kDialogueEntryCount = 1;
 inline constexpr std::size_t kDialogueAnyOf = 2;
 
@@ -75,234 +75,234 @@ inline constexpr std::array<DialogueNode, kDialogueCount> kDialogueNodes = {{
     DialogueNode{34, 3, DialogueShow::Text},  // d_rolled
     DialogueNode{24, 3, DialogueShow::Text},  // d_bust
     DialogueNode{37, 3, DialogueShow::Fork},  // d_hold
-    DialogueNode{40, 3, DialogueShow::Text},  // d_win
-    DialogueNode{43, 3, DialogueShow::Text},  // d_lose
+    DialogueNode{40, 2, DialogueShow::Text},  // d_win
+    DialogueNode{42, 2, DialogueShow::Text},  // d_lose
     DialogueNode{24, 3, DialogueShow::Text},  // d_draw
-    DialogueNode{46, 1, DialogueShow::Fork},  // d_leave
+    DialogueNode{44, 1, DialogueShow::Fork},  // d_leave
     DialogueNode{24, 3, DialogueShow::Text},  // d_lost
     DialogueNode{0, 10, DialogueShow::Text},  // samosbor_warn
-    DialogueNode{222, 11, DialogueShow::Text},  // gasmask_ack
-    DialogueNode{47, 3, DialogueShow::Fork},  // dice31
-    DialogueNode{50, 2, DialogueShow::Text},  // d31_turn
-    DialogueNode{52, 2, DialogueShow::Fork},  // d31_roll
-    DialogueNode{54, 3, DialogueShow::Text},  // d31_rolled
-    DialogueNode{57, 3, DialogueShow::Fork},  // d31_hold
-    DialogueNode{60, 1, DialogueShow::Fork},  // d31_leave
-    DialogueNode{222, 11, DialogueShow::Text},  // liq_armor_ack
-    DialogueNode{222, 11, DialogueShow::Text},  // hermetic_talk
-    DialogueNode{222, 11, DialogueShow::Text},  // gas_warn
-    DialogueNode{222, 11, DialogueShow::Text},  // smoke_warn
-    DialogueNode{222, 11, DialogueShow::Text},  // flood_warn
-    DialogueNode{61, 14, DialogueShow::Text},  // ask_block
-    DialogueNode{61, 14, DialogueShow::Text},  // lore_floor
-    DialogueNode{61, 14, DialogueShow::Text},  // lore_filters
-    DialogueNode{61, 14, DialogueShow::Text},  // lore_missing
-    DialogueNode{61, 14, DialogueShow::Text},  // lore_samples
-    DialogueNode{61, 14, DialogueShow::Text},  // lore_smuggle
-    DialogueNode{61, 14, DialogueShow::Text},  // lore_hermetic
-    DialogueNode{61, 14, DialogueShow::Text},  // lore_shortcuts
-    DialogueNode{75, 10, DialogueShow::Text},  // ask_floors
-    DialogueNode{241, 6, DialogueShow::Text},  // lore_padic
-    DialogueNode{241, 6, DialogueShow::Text},  // lore_khrushi
-    DialogueNode{258, 6, DialogueShow::Text},  // lore_blame
-    DialogueNode{75, 10, DialogueShow::Text},  // lore_lifts
-    DialogueNode{85, 10, DialogueShow::Text},  // ask_infra
-    DialogueNode{85, 10, DialogueShow::Text},  // lore_power
-    DialogueNode{85, 10, DialogueShow::Text},  // lore_pipes
-    DialogueNode{85, 10, DialogueShow::Text},  // lore_vent
-    DialogueNode{85, 10, DialogueShow::Text},  // lore_bunker
-    DialogueNode{95, 16, DialogueShow::Text},  // ask_survival
-    DialogueNode{95, 16, DialogueShow::Text},  // lore_medpost
-    DialogueNode{95, 16, DialogueShow::Text},  // lore_barter_prices
-    DialogueNode{95, 16, DialogueShow::Text},  // lore_craft_benches
-    DialogueNode{95, 16, DialogueShow::Text},  // lore_samosbor_signs
+    DialogueNode{220, 11, DialogueShow::Text},  // gasmask_ack
+    DialogueNode{45, 3, DialogueShow::Fork},  // dice31
+    DialogueNode{48, 2, DialogueShow::Text},  // d31_turn
+    DialogueNode{50, 2, DialogueShow::Fork},  // d31_roll
+    DialogueNode{52, 3, DialogueShow::Text},  // d31_rolled
+    DialogueNode{55, 3, DialogueShow::Fork},  // d31_hold
+    DialogueNode{58, 1, DialogueShow::Fork},  // d31_leave
+    DialogueNode{220, 11, DialogueShow::Text},  // liq_armor_ack
+    DialogueNode{220, 11, DialogueShow::Text},  // hermetic_talk
+    DialogueNode{220, 11, DialogueShow::Text},  // gas_warn
+    DialogueNode{220, 11, DialogueShow::Text},  // smoke_warn
+    DialogueNode{220, 11, DialogueShow::Text},  // flood_warn
+    DialogueNode{59, 14, DialogueShow::Text},  // ask_block
+    DialogueNode{59, 14, DialogueShow::Text},  // lore_floor
+    DialogueNode{59, 14, DialogueShow::Text},  // lore_filters
+    DialogueNode{59, 14, DialogueShow::Text},  // lore_missing
+    DialogueNode{59, 14, DialogueShow::Text},  // lore_samples
+    DialogueNode{59, 14, DialogueShow::Text},  // lore_smuggle
+    DialogueNode{59, 14, DialogueShow::Text},  // lore_hermetic
+    DialogueNode{59, 14, DialogueShow::Text},  // lore_shortcuts
+    DialogueNode{73, 10, DialogueShow::Text},  // ask_floors
+    DialogueNode{242, 6, DialogueShow::Text},  // lore_padic
+    DialogueNode{242, 6, DialogueShow::Text},  // lore_khrushi
+    DialogueNode{260, 9, DialogueShow::Text},  // lore_blame
+    DialogueNode{73, 10, DialogueShow::Text},  // lore_lifts
+    DialogueNode{83, 10, DialogueShow::Text},  // ask_infra
+    DialogueNode{83, 10, DialogueShow::Text},  // lore_power
+    DialogueNode{83, 10, DialogueShow::Text},  // lore_pipes
+    DialogueNode{83, 10, DialogueShow::Text},  // lore_vent
+    DialogueNode{83, 10, DialogueShow::Text},  // lore_bunker
+    DialogueNode{93, 16, DialogueShow::Text},  // ask_survival
+    DialogueNode{93, 16, DialogueShow::Text},  // lore_medpost
+    DialogueNode{93, 16, DialogueShow::Text},  // lore_barter_prices
+    DialogueNode{93, 16, DialogueShow::Text},  // lore_craft_benches
+    DialogueNode{93, 16, DialogueShow::Text},  // lore_samosbor_signs
     DialogueNode{0, 10, DialogueShow::Text},  // samosbor_warn_talk
-    DialogueNode{111, 2, DialogueShow::Fork},  // unmasked_fork
-    DialogueNode{222, 11, DialogueShow::Text},  // gas_unmasked_warn
-    DialogueNode{222, 11, DialogueShow::Text},  // smoke_unmasked_warn
-    DialogueNode{113, 2, DialogueShow::Fork},  // station_fork
-    DialogueNode{222, 11, DialogueShow::Text},  // workshop_talk
-    DialogueNode{222, 11, DialogueShow::Text},  // medbay_talk
-    DialogueNode{233, 8, DialogueShow::Text},  // lore_flashlight
-    DialogueNode{115, 2, DialogueShow::Fork},  // tools_fork
-    DialogueNode{233, 8, DialogueShow::Text},  // lore_wrench
-    DialogueNode{233, 8, DialogueShow::Text},  // lore_crowbar
-    DialogueNode{117, 2, DialogueShow::Fork},  // rig_fork
-    DialogueNode{233, 8, DialogueShow::Text},  // lore_scout_rig
-    DialogueNode{233, 8, DialogueShow::Text},  // lore_heavy_rig
-    DialogueNode{119, 16, DialogueShow::Text},  // ask_deep
-    DialogueNode{119, 16, DialogueShow::Text},  // lore_will_seam
-    DialogueNode{119, 16, DialogueShow::Text},  // lore_signals
-    DialogueNode{119, 16, DialogueShow::Text},  // lore_blame_core
-    DialogueNode{119, 16, DialogueShow::Text},  // lore_endurance
-    DialogueNode{119, 16, DialogueShow::Text},  // lore_vitality
-    DialogueNode{119, 16, DialogueShow::Text},  // lore_survivor
-    DialogueNode{119, 16, DialogueShow::Text},  // lore_instinct
-    DialogueNode{75, 10, DialogueShow::Text},  // lore_upper_beams
-    DialogueNode{75, 10, DialogueShow::Text},  // lore_shaft_jumps
-    DialogueNode{135, 2, DialogueShow::Fork},  // breach_fork
-    DialogueNode{75, 10, DialogueShow::Text},  // lore_breach_agility
-    DialogueNode{75, 10, DialogueShow::Text},  // lore_breach_force
-    DialogueNode{85, 10, DialogueShow::Text},  // lore_heavy_seal
-    DialogueNode{95, 16, DialogueShow::Text},  // lore_no_gasmask
-    DialogueNode{95, 16, DialogueShow::Text},  // lore_no_chem_gear
-    DialogueNode{137, 7, DialogueShow::Text},  // ask_boiler
-    DialogueNode{137, 7, DialogueShow::Text},  // lore_boiler_steam
-    DialogueNode{137, 7, DialogueShow::Text},  // lore_boiler_mains
-    DialogueNode{144, 2, DialogueShow::Fork},  // boiler_gear_fork
-    DialogueNode{137, 7, DialogueShow::Text},  // lore_boiler_valve
-    DialogueNode{137, 7, DialogueShow::Text},  // lore_boiler_manometer
-    DialogueNode{137, 7, DialogueShow::Text},  // lore_boiler_shift
-    DialogueNode{146, 6, DialogueShow::Text},  // ask_collector
-    DialogueNode{146, 6, DialogueShow::Text},  // lore_collector_acid
-    DialogueNode{146, 6, DialogueShow::Text},  // lore_collector_divers
-    DialogueNode{152, 2, DialogueShow::Fork},  // collector_gear_fork
-    DialogueNode{146, 6, DialogueShow::Text},  // lore_collector_diver_tag
-    DialogueNode{146, 6, DialogueShow::Text},  // lore_collector_impeller
-    DialogueNode{146, 6, DialogueShow::Text},  // lore_collector_acid_warn
-    DialogueNode{154, 7, DialogueShow::Text},  // ask_archive
-    DialogueNode{154, 7, DialogueShow::Text},  // lore_archive_evm
-    DialogueNode{154, 7, DialogueShow::Text},  // lore_archive_cryo
-    DialogueNode{161, 2, DialogueShow::Fork},  // archive_gear_fork
-    DialogueNode{154, 7, DialogueShow::Text},  // lore_archive_permit
-    DialogueNode{154, 7, DialogueShow::Text},  // lore_archive_board
-    DialogueNode{154, 7, DialogueShow::Text},  // lore_archive_vault
-    DialogueNode{163, 14, DialogueShow::Text},  // ask_routes
-    DialogueNode{163, 14, DialogueShow::Text},  // route_khrushi_boiler
-    DialogueNode{163, 14, DialogueShow::Text},  // route_boiler_collector
-    DialogueNode{163, 14, DialogueShow::Text},  // route_collector_padic
-    DialogueNode{163, 14, DialogueShow::Text},  // route_padic_blame
-    DialogueNode{163, 14, DialogueShow::Text},  // route_blame_archive
-    DialogueNode{163, 14, DialogueShow::Text},  // route_archive_khrushi
-    DialogueNode{177, 2, DialogueShow::Fork},  // hazard_gasfire_fork
-    DialogueNode{85, 10, DialogueShow::Text},  // lore_methane_warn
-    DialogueNode{85, 10, DialogueShow::Text},  // lore_fire_warn
-    DialogueNode{85, 10, DialogueShow::Text},  // lore_aftermath_check
-    DialogueNode{95, 16, DialogueShow::Text},  // lore_acid_survival
-    DialogueNode{95, 16, DialogueShow::Text},  // lore_charisma_barter
-    DialogueNode{179, 6, DialogueShow::Text},  // ask_depot
-    DialogueNode{179, 6, DialogueShow::Text},  // lore_depot_tunnels
-    DialogueNode{179, 6, DialogueShow::Text},  // lore_depot_cranes
-    DialogueNode{185, 2, DialogueShow::Fork},  // depot_gear_fork
-    DialogueNode{179, 6, DialogueShow::Text},  // lore_depot_pass
-    DialogueNode{179, 6, DialogueShow::Text},  // lore_depot_switch
-    DialogueNode{179, 6, DialogueShow::Text},  // lore_depot_welding
-    DialogueNode{187, 6, DialogueShow::Text},  // ask_hydroponics
-    DialogueNode{187, 6, DialogueShow::Text},  // lore_hydro_galleries
-    DialogueNode{187, 6, DialogueShow::Text},  // lore_hydro_sanlock
-    DialogueNode{193, 2, DialogueShow::Fork},  // hydro_gear_fork
-    DialogueNode{187, 6, DialogueShow::Text},  // lore_hydro_spore
-    DialogueNode{187, 6, DialogueShow::Text},  // lore_hydro_substrate
-    DialogueNode{187, 6, DialogueShow::Text},  // lore_hydro_lab
-    DialogueNode{195, 5, DialogueShow::Text},  // ask_conduit
-    DialogueNode{195, 5, DialogueShow::Text},  // lore_conduit_caissons
-    DialogueNode{195, 5, DialogueShow::Text},  // lore_conduit_pockets
-    DialogueNode{195, 5, DialogueShow::Text},  // lore_conduit_catwalks
-    DialogueNode{200, 3, DialogueShow::Fork},  // conduit_vet_fork
-    DialogueNode{195, 5, DialogueShow::Text},  // lore_conduit_vet
-    DialogueNode{195, 5, DialogueShow::Text},  // lore_conduit_diver
-    DialogueNode{195, 5, DialogueShow::Text},  // lore_conduit_rookie
-    DialogueNode{163, 14, DialogueShow::Text},  // route_collector_depot
-    DialogueNode{163, 14, DialogueShow::Text},  // route_depot_conduit
-    DialogueNode{163, 14, DialogueShow::Text},  // route_archive_hydro
-    DialogueNode{163, 14, DialogueShow::Text},  // route_hydro_khrushi
-    DialogueNode{203, 7, DialogueShow::Text},  // ask_standing
-    DialogueNode{210, 4, DialogueShow::Fork},  // relation_fork
-    DialogueNode{203, 7, DialogueShow::Text},  // lore_rel_trusted
-    DialogueNode{203, 7, DialogueShow::Text},  // lore_rel_friendly
-    DialogueNode{203, 7, DialogueShow::Text},  // lore_rel_hostile
-    DialogueNode{203, 7, DialogueShow::Text},  // lore_rel_neutral
-    DialogueNode{214, 5, DialogueShow::Fork},  // deed_fork
-    DialogueNode{203, 7, DialogueShow::Text},  // lore_deed_healer
-    DialogueNode{203, 7, DialogueShow::Text},  // lore_deed_killer
-    DialogueNode{203, 7, DialogueShow::Text},  // lore_deed_robber
-    DialogueNode{203, 7, DialogueShow::Text},  // lore_deed_brawler
-    DialogueNode{203, 7, DialogueShow::Text},  // lore_deed_clean
-    DialogueNode{219, 3, DialogueShow::Fork},  // rank_fork
-    DialogueNode{203, 7, DialogueShow::Text},  // lore_rank_elder
-    DialogueNode{203, 7, DialogueShow::Text},  // lore_rank_seasoned
-    DialogueNode{203, 7, DialogueShow::Text},  // lore_rank_green
-    DialogueNode{95, 16, DialogueShow::Text},  // lore_ai2_kit
-    DialogueNode{95, 16, DialogueShow::Text},  // lore_ammonia_field
-    DialogueNode{119, 16, DialogueShow::Text},  // lore_fog_detector
-    DialogueNode{119, 16, DialogueShow::Text},  // lore_radio_band
-    DialogueNode{119, 16, DialogueShow::Text},  // lore_alarm_schedule
-    DialogueNode{119, 16, DialogueShow::Text},  // lore_veretar_probe
-    DialogueNode{85, 10, DialogueShow::Text},  // lore_epoxy_seal
-    DialogueNode{85, 10, DialogueShow::Text},  // lore_starter_coil
+    DialogueNode{109, 2, DialogueShow::Fork},  // unmasked_fork
+    DialogueNode{220, 11, DialogueShow::Text},  // gas_unmasked_warn
+    DialogueNode{220, 11, DialogueShow::Text},  // smoke_unmasked_warn
+    DialogueNode{111, 2, DialogueShow::Fork},  // station_fork
+    DialogueNode{220, 11, DialogueShow::Text},  // workshop_talk
+    DialogueNode{220, 11, DialogueShow::Text},  // medbay_talk
+    DialogueNode{231, 11, DialogueShow::Text},  // lore_flashlight
+    DialogueNode{113, 2, DialogueShow::Fork},  // tools_fork
+    DialogueNode{231, 11, DialogueShow::Text},  // lore_wrench
+    DialogueNode{231, 11, DialogueShow::Text},  // lore_crowbar
+    DialogueNode{115, 2, DialogueShow::Fork},  // rig_fork
+    DialogueNode{231, 11, DialogueShow::Text},  // lore_scout_rig
+    DialogueNode{231, 11, DialogueShow::Text},  // lore_heavy_rig
+    DialogueNode{117, 16, DialogueShow::Text},  // ask_deep
+    DialogueNode{117, 16, DialogueShow::Text},  // lore_will_seam
+    DialogueNode{117, 16, DialogueShow::Text},  // lore_signals
+    DialogueNode{117, 16, DialogueShow::Text},  // lore_blame_core
+    DialogueNode{117, 16, DialogueShow::Text},  // lore_endurance
+    DialogueNode{117, 16, DialogueShow::Text},  // lore_vitality
+    DialogueNode{117, 16, DialogueShow::Text},  // lore_survivor
+    DialogueNode{117, 16, DialogueShow::Text},  // lore_instinct
+    DialogueNode{73, 10, DialogueShow::Text},  // lore_upper_beams
+    DialogueNode{73, 10, DialogueShow::Text},  // lore_shaft_jumps
+    DialogueNode{133, 2, DialogueShow::Fork},  // breach_fork
+    DialogueNode{73, 10, DialogueShow::Text},  // lore_breach_agility
+    DialogueNode{73, 10, DialogueShow::Text},  // lore_breach_force
+    DialogueNode{83, 10, DialogueShow::Text},  // lore_heavy_seal
+    DialogueNode{93, 16, DialogueShow::Text},  // lore_no_gasmask
+    DialogueNode{93, 16, DialogueShow::Text},  // lore_no_chem_gear
+    DialogueNode{135, 7, DialogueShow::Text},  // ask_boiler
+    DialogueNode{135, 7, DialogueShow::Text},  // lore_boiler_steam
+    DialogueNode{135, 7, DialogueShow::Text},  // lore_boiler_mains
+    DialogueNode{142, 2, DialogueShow::Fork},  // boiler_gear_fork
+    DialogueNode{135, 7, DialogueShow::Text},  // lore_boiler_valve
+    DialogueNode{135, 7, DialogueShow::Text},  // lore_boiler_manometer
+    DialogueNode{135, 7, DialogueShow::Text},  // lore_boiler_shift
+    DialogueNode{144, 6, DialogueShow::Text},  // ask_collector
+    DialogueNode{144, 6, DialogueShow::Text},  // lore_collector_acid
+    DialogueNode{144, 6, DialogueShow::Text},  // lore_collector_divers
+    DialogueNode{150, 2, DialogueShow::Fork},  // collector_gear_fork
+    DialogueNode{144, 6, DialogueShow::Text},  // lore_collector_diver_tag
+    DialogueNode{144, 6, DialogueShow::Text},  // lore_collector_impeller
+    DialogueNode{144, 6, DialogueShow::Text},  // lore_collector_acid_warn
+    DialogueNode{152, 7, DialogueShow::Text},  // ask_archive
+    DialogueNode{152, 7, DialogueShow::Text},  // lore_archive_evm
+    DialogueNode{152, 7, DialogueShow::Text},  // lore_archive_cryo
+    DialogueNode{159, 2, DialogueShow::Fork},  // archive_gear_fork
+    DialogueNode{152, 7, DialogueShow::Text},  // lore_archive_permit
+    DialogueNode{152, 7, DialogueShow::Text},  // lore_archive_board
+    DialogueNode{152, 7, DialogueShow::Text},  // lore_archive_vault
+    DialogueNode{161, 14, DialogueShow::Text},  // ask_routes
+    DialogueNode{161, 14, DialogueShow::Text},  // route_khrushi_boiler
+    DialogueNode{161, 14, DialogueShow::Text},  // route_boiler_collector
+    DialogueNode{161, 14, DialogueShow::Text},  // route_collector_padic
+    DialogueNode{161, 14, DialogueShow::Text},  // route_padic_blame
+    DialogueNode{161, 14, DialogueShow::Text},  // route_blame_archive
+    DialogueNode{161, 14, DialogueShow::Text},  // route_archive_khrushi
+    DialogueNode{175, 2, DialogueShow::Fork},  // hazard_gasfire_fork
+    DialogueNode{83, 10, DialogueShow::Text},  // lore_methane_warn
+    DialogueNode{83, 10, DialogueShow::Text},  // lore_fire_warn
+    DialogueNode{83, 10, DialogueShow::Text},  // lore_aftermath_check
+    DialogueNode{93, 16, DialogueShow::Text},  // lore_acid_survival
+    DialogueNode{93, 16, DialogueShow::Text},  // lore_charisma_barter
+    DialogueNode{177, 6, DialogueShow::Text},  // ask_depot
+    DialogueNode{177, 6, DialogueShow::Text},  // lore_depot_tunnels
+    DialogueNode{177, 6, DialogueShow::Text},  // lore_depot_cranes
+    DialogueNode{183, 2, DialogueShow::Fork},  // depot_gear_fork
+    DialogueNode{177, 6, DialogueShow::Text},  // lore_depot_pass
+    DialogueNode{177, 6, DialogueShow::Text},  // lore_depot_switch
+    DialogueNode{177, 6, DialogueShow::Text},  // lore_depot_welding
+    DialogueNode{185, 6, DialogueShow::Text},  // ask_hydroponics
+    DialogueNode{185, 6, DialogueShow::Text},  // lore_hydro_galleries
+    DialogueNode{185, 6, DialogueShow::Text},  // lore_hydro_sanlock
+    DialogueNode{191, 2, DialogueShow::Fork},  // hydro_gear_fork
+    DialogueNode{185, 6, DialogueShow::Text},  // lore_hydro_spore
+    DialogueNode{185, 6, DialogueShow::Text},  // lore_hydro_substrate
+    DialogueNode{185, 6, DialogueShow::Text},  // lore_hydro_lab
+    DialogueNode{193, 5, DialogueShow::Text},  // ask_conduit
+    DialogueNode{193, 5, DialogueShow::Text},  // lore_conduit_caissons
+    DialogueNode{193, 5, DialogueShow::Text},  // lore_conduit_pockets
+    DialogueNode{193, 5, DialogueShow::Text},  // lore_conduit_catwalks
+    DialogueNode{198, 3, DialogueShow::Fork},  // conduit_vet_fork
+    DialogueNode{193, 5, DialogueShow::Text},  // lore_conduit_vet
+    DialogueNode{193, 5, DialogueShow::Text},  // lore_conduit_diver
+    DialogueNode{193, 5, DialogueShow::Text},  // lore_conduit_rookie
+    DialogueNode{161, 14, DialogueShow::Text},  // route_collector_depot
+    DialogueNode{161, 14, DialogueShow::Text},  // route_depot_conduit
+    DialogueNode{161, 14, DialogueShow::Text},  // route_archive_hydro
+    DialogueNode{161, 14, DialogueShow::Text},  // route_hydro_khrushi
+    DialogueNode{201, 7, DialogueShow::Text},  // ask_standing
+    DialogueNode{208, 4, DialogueShow::Fork},  // relation_fork
+    DialogueNode{201, 7, DialogueShow::Text},  // lore_rel_trusted
+    DialogueNode{201, 7, DialogueShow::Text},  // lore_rel_friendly
+    DialogueNode{201, 7, DialogueShow::Text},  // lore_rel_hostile
+    DialogueNode{201, 7, DialogueShow::Text},  // lore_rel_neutral
+    DialogueNode{212, 5, DialogueShow::Fork},  // deed_fork
+    DialogueNode{201, 7, DialogueShow::Text},  // lore_deed_healer
+    DialogueNode{201, 7, DialogueShow::Text},  // lore_deed_killer
+    DialogueNode{201, 7, DialogueShow::Text},  // lore_deed_robber
+    DialogueNode{201, 7, DialogueShow::Text},  // lore_deed_brawler
+    DialogueNode{201, 7, DialogueShow::Text},  // lore_deed_clean
+    DialogueNode{217, 3, DialogueShow::Fork},  // rank_fork
+    DialogueNode{201, 7, DialogueShow::Text},  // lore_rank_elder
+    DialogueNode{201, 7, DialogueShow::Text},  // lore_rank_seasoned
+    DialogueNode{201, 7, DialogueShow::Text},  // lore_rank_green
+    DialogueNode{93, 16, DialogueShow::Text},  // lore_ai2_kit
+    DialogueNode{93, 16, DialogueShow::Text},  // lore_ammonia_field
+    DialogueNode{117, 16, DialogueShow::Text},  // lore_fog_detector
+    DialogueNode{117, 16, DialogueShow::Text},  // lore_radio_band
+    DialogueNode{117, 16, DialogueShow::Text},  // lore_alarm_schedule
+    DialogueNode{117, 16, DialogueShow::Text},  // lore_veretar_probe
+    DialogueNode{83, 10, DialogueShow::Text},  // lore_epoxy_seal
+    DialogueNode{83, 10, DialogueShow::Text},  // lore_starter_coil
     DialogueNode{0, 10, DialogueShow::Text},  // lore_nest_warn
-    DialogueNode{137, 7, DialogueShow::Text},  // lore_boiler_stoker_ack
-    DialogueNode{154, 7, DialogueShow::Text},  // lore_archive_sysop_ack
+    DialogueNode{135, 7, DialogueShow::Text},  // lore_boiler_stoker_ack
+    DialogueNode{152, 7, DialogueShow::Text},  // lore_archive_sysop_ack
     DialogueNode{0, 10, DialogueShow::Text},  // lore_hs
-    DialogueNode{163, 14, DialogueShow::Text},  // brief_faction
-    DialogueNode{241, 6, DialogueShow::Text},  // react_note_khrushi
-    DialogueNode{137, 7, DialogueShow::Text},  // react_note_boiler
-    DialogueNode{154, 7, DialogueShow::Text},  // react_note_archive
-    DialogueNode{146, 6, DialogueShow::Text},  // react_note_collector
-    DialogueNode{187, 6, DialogueShow::Text},  // react_note_hydro
-    DialogueNode{251, 7, DialogueShow::Text},  // react_note_infirmary
-    DialogueNode{251, 7, DialogueShow::Text},  // react_note_substation
-    DialogueNode{179, 6, DialogueShow::Text},  // react_note_depot
-    DialogueNode{241, 6, DialogueShow::Text},  // react_note_padic
-    DialogueNode{119, 16, DialogueShow::Text},  // react_note_blame
-    DialogueNode{222, 11, DialogueShow::Text},  // ask_status
-    DialogueNode{222, 11, DialogueShow::Text},  // status_calm
-    DialogueNode{233, 8, DialogueShow::Text},  // ask_gear_tips
-    DialogueNode{233, 8, DialogueShow::Text},  // lore_bunker_lantern
-    DialogueNode{233, 8, DialogueShow::Text},  // lore_soldering_iron
-    DialogueNode{233, 8, DialogueShow::Text},  // lore_cultist_robe
-    DialogueNode{233, 8, DialogueShow::Text},  // lore_heavy_armor
-    DialogueNode{241, 6, DialogueShow::Text},  // ask_floors_living
-    DialogueNode{247, 4, DialogueShow::Text},  // ask_floors_industrial
-    DialogueNode{251, 7, DialogueShow::Text},  // ask_floors_upper
-    DialogueNode{258, 6, DialogueShow::Text},  // ask_floors_deep
-    DialogueNode{241, 6, DialogueShow::Text},  // lore_bazaar
-    DialogueNode{251, 7, DialogueShow::Text},  // lore_infirmary
-    DialogueNode{251, 7, DialogueShow::Text},  // lore_substation
-    DialogueNode{258, 6, DialogueShow::Text},  // lore_metro
-    DialogueNode{258, 6, DialogueShow::Text},  // lore_reactor
-    DialogueNode{258, 6, DialogueShow::Text},  // lore_slaughterhouse
-    DialogueNode{222, 11, DialogueShow::Text},  // kitchen_talk
-    DialogueNode{264, 6, DialogueShow::Fork},  // partner_faction_fork
-    DialogueNode{203, 7, DialogueShow::Text},  // lore_who_citizens
-    DialogueNode{203, 7, DialogueShow::Text},  // lore_who_liquidators
-    DialogueNode{203, 7, DialogueShow::Text},  // lore_who_cultists
-    DialogueNode{203, 7, DialogueShow::Text},  // lore_who_scientists
-    DialogueNode{203, 7, DialogueShow::Text},  // lore_who_wild
-    DialogueNode{270, 4, DialogueShow::Text},  // ask_deep_floors
-    DialogueNode{274, 4, DialogueShow::Text},  // ask_metro
-    DialogueNode{274, 4, DialogueShow::Text},  // lore_metro_marble
-    DialogueNode{274, 4, DialogueShow::Text},  // lore_metro_vagons
-    DialogueNode{274, 4, DialogueShow::Text},  // lore_metro_zavaly
-    DialogueNode{278, 4, DialogueShow::Text},  // ask_reactor
-    DialogueNode{278, 4, DialogueShow::Text},  // lore_reactor_bshu
-    DialogueNode{278, 4, DialogueShow::Text},  // lore_reactor_moat
-    DialogueNode{278, 4, DialogueShow::Text},  // lore_reactor_dose
-    DialogueNode{282, 5, DialogueShow::Text},  // ask_upper_floors
-    DialogueNode{287, 4, DialogueShow::Text},  // ask_infirmary
-    DialogueNode{287, 4, DialogueShow::Text},  // lore_infirmary_quarantine
-    DialogueNode{287, 4, DialogueShow::Text},  // lore_infirmary_autoclave
-    DialogueNode{287, 4, DialogueShow::Text},  // lore_infirmary_storage
-    DialogueNode{291, 4, DialogueShow::Text},  // ask_substation
-    DialogueNode{291, 4, DialogueShow::Text},  // lore_substation_oil
-    DialogueNode{291, 4, DialogueShow::Text},  // lore_substation_cables
-    DialogueNode{291, 4, DialogueShow::Text},  // lore_substation_rust_tin
-    DialogueNode{295, 5, DialogueShow::Text},  // ask_bazaar
-    DialogueNode{295, 5, DialogueShow::Text},  // lore_bazaar_shanghai
-    DialogueNode{295, 5, DialogueShow::Text},  // lore_bazaar_lavki
-    DialogueNode{295, 5, DialogueShow::Text},  // lore_bazaar_lathe
-    DialogueNode{295, 5, DialogueShow::Text},  // lore_bazaar_smuggle
-    DialogueNode{300, 4, DialogueShow::Text},  // ask_slaughterhouse
-    DialogueNode{300, 4, DialogueShow::Text},  // lore_slaughter_drains
-    DialogueNode{300, 4, DialogueShow::Text},  // lore_slaughter_blood_acid
-    DialogueNode{300, 4, DialogueShow::Text},  // lore_slaughter_water
-    DialogueNode{95, 16, DialogueShow::Text},  // lore_pseudolift
-    DialogueNode{95, 16, DialogueShow::Text},  // lore_samosbor_kinds
-    DialogueNode{95, 16, DialogueShow::Text},  // lore_stone_threats
-    DialogueNode{304, 3, DialogueShow::Text},  // hermetic_panic
-    DialogueNode{307, 2, DialogueShow::Text},  // hermetic_debate
-    DialogueNode{309, 2, DialogueShow::Text},  // d_win2
-    DialogueNode{311, 2, DialogueShow::Text},  // d_lose2
+    DialogueNode{161, 14, DialogueShow::Text},  // brief_faction
+    DialogueNode{242, 6, DialogueShow::Text},  // react_note_khrushi
+    DialogueNode{135, 7, DialogueShow::Text},  // react_note_boiler
+    DialogueNode{152, 7, DialogueShow::Text},  // react_note_archive
+    DialogueNode{144, 6, DialogueShow::Text},  // react_note_collector
+    DialogueNode{185, 6, DialogueShow::Text},  // react_note_hydro
+    DialogueNode{252, 8, DialogueShow::Text},  // react_note_infirmary
+    DialogueNode{252, 8, DialogueShow::Text},  // react_note_substation
+    DialogueNode{177, 6, DialogueShow::Text},  // react_note_depot
+    DialogueNode{242, 6, DialogueShow::Text},  // react_note_padic
+    DialogueNode{117, 16, DialogueShow::Text},  // react_note_blame
+    DialogueNode{220, 11, DialogueShow::Text},  // ask_status
+    DialogueNode{220, 11, DialogueShow::Text},  // status_calm
+    DialogueNode{231, 11, DialogueShow::Text},  // ask_gear_tips
+    DialogueNode{231, 11, DialogueShow::Text},  // lore_bunker_lantern
+    DialogueNode{231, 11, DialogueShow::Text},  // lore_soldering_iron
+    DialogueNode{231, 11, DialogueShow::Text},  // lore_cultist_robe
+    DialogueNode{231, 11, DialogueShow::Text},  // lore_heavy_armor
+    DialogueNode{242, 6, DialogueShow::Text},  // ask_floors_living
+    DialogueNode{248, 4, DialogueShow::Text},  // ask_floors_industrial
+    DialogueNode{252, 8, DialogueShow::Text},  // ask_floors_upper
+    DialogueNode{260, 9, DialogueShow::Text},  // ask_floors_deep
+    DialogueNode{252, 8, DialogueShow::Text},  // lore_infirmary
+    DialogueNode{252, 8, DialogueShow::Text},  // lore_substation
+    DialogueNode{260, 9, DialogueShow::Text},  // lore_metro
+    DialogueNode{260, 9, DialogueShow::Text},  // lore_reactor
+    DialogueNode{260, 9, DialogueShow::Text},  // lore_slaughterhouse
+    DialogueNode{220, 11, DialogueShow::Text},  // kitchen_talk
+    DialogueNode{269, 6, DialogueShow::Fork},  // partner_faction_fork
+    DialogueNode{201, 7, DialogueShow::Text},  // lore_who_citizens
+    DialogueNode{201, 7, DialogueShow::Text},  // lore_who_liquidators
+    DialogueNode{201, 7, DialogueShow::Text},  // lore_who_cultists
+    DialogueNode{201, 7, DialogueShow::Text},  // lore_who_scientists
+    DialogueNode{201, 7, DialogueShow::Text},  // lore_who_wild
+    DialogueNode{275, 4, DialogueShow::Text},  // ask_metro
+    DialogueNode{275, 4, DialogueShow::Text},  // lore_metro_marble
+    DialogueNode{275, 4, DialogueShow::Text},  // lore_metro_vagons
+    DialogueNode{275, 4, DialogueShow::Text},  // lore_metro_zavaly
+    DialogueNode{279, 4, DialogueShow::Text},  // ask_reactor
+    DialogueNode{279, 4, DialogueShow::Text},  // lore_reactor_bshu
+    DialogueNode{279, 4, DialogueShow::Text},  // lore_reactor_moat
+    DialogueNode{279, 4, DialogueShow::Text},  // lore_reactor_dose
+    DialogueNode{283, 5, DialogueShow::Text},  // ask_upper_floors
+    DialogueNode{288, 4, DialogueShow::Text},  // ask_infirmary
+    DialogueNode{288, 4, DialogueShow::Text},  // lore_infirmary_quarantine
+    DialogueNode{288, 4, DialogueShow::Text},  // lore_infirmary_autoclave
+    DialogueNode{288, 4, DialogueShow::Text},  // lore_infirmary_storage
+    DialogueNode{292, 4, DialogueShow::Text},  // ask_substation
+    DialogueNode{292, 4, DialogueShow::Text},  // lore_substation_oil
+    DialogueNode{292, 4, DialogueShow::Text},  // lore_substation_cables
+    DialogueNode{292, 4, DialogueShow::Text},  // lore_substation_rust_tin
+    DialogueNode{296, 5, DialogueShow::Text},  // ask_bazaar
+    DialogueNode{296, 5, DialogueShow::Text},  // lore_bazaar_shanghai
+    DialogueNode{296, 5, DialogueShow::Text},  // lore_bazaar_lavki
+    DialogueNode{296, 5, DialogueShow::Text},  // lore_bazaar_lathe
+    DialogueNode{296, 5, DialogueShow::Text},  // lore_bazaar_smuggle
+    DialogueNode{301, 4, DialogueShow::Text},  // ask_slaughterhouse
+    DialogueNode{301, 4, DialogueShow::Text},  // lore_slaughter_drains
+    DialogueNode{301, 4, DialogueShow::Text},  // lore_slaughter_blood_acid
+    DialogueNode{301, 4, DialogueShow::Text},  // lore_slaughter_water
+    DialogueNode{93, 16, DialogueShow::Text},  // lore_pseudolift
+    DialogueNode{93, 16, DialogueShow::Text},  // lore_samosbor_kinds
+    DialogueNode{93, 16, DialogueShow::Text},  // lore_stone_threats
+    DialogueNode{305, 3, DialogueShow::Text},  // hermetic_panic
+    DialogueNode{308, 2, DialogueShow::Text},  // hermetic_debate
+    DialogueNode{260, 9, DialogueShow::Text},  // lore_cryo_vault
+    DialogueNode{252, 8, DialogueShow::Text},  // lore_upper_new
+    DialogueNode{231, 11, DialogueShow::Text},  // lore_seam_gifts
+    DialogueNode{231, 11, DialogueShow::Text},  // lore_axes
 }};
 
 inline constexpr std::array<const char*, kDialogueCount> kDialogueIds = {{
@@ -513,7 +513,6 @@ inline constexpr std::array<const char*, kDialogueCount> kDialogueIds = {{
     "ask_floors_industrial",
     "ask_floors_upper",
     "ask_floors_deep",
-    "lore_bazaar",
     "lore_infirmary",
     "lore_substation",
     "lore_metro",
@@ -526,7 +525,6 @@ inline constexpr std::array<const char*, kDialogueCount> kDialogueIds = {{
     "lore_who_cultists",
     "lore_who_scientists",
     "lore_who_wild",
-    "ask_deep_floors",
     "ask_metro",
     "lore_metro_marble",
     "lore_metro_vagons",
@@ -558,12 +556,14 @@ inline constexpr std::array<const char*, kDialogueCount> kDialogueIds = {{
     "lore_stone_threats",
     "hermetic_panic",
     "hermetic_debate",
-    "d_win2",
-    "d_lose2",
+    "lore_cryo_vault",
+    "lore_upper_new",
+    "lore_seam_gifts",
+    "lore_axes",
 }};
 
 inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = {
-    {"Очередь длинная, дел по горло — говори коротко, чего надо.", "Сектор на контроле. Докладывай коротко, без лишних слов.", "Порог бережёт тихих. Зачем подошёл?", "Прибор пишет фон, время дорого. Вопрос по делу?", "Руки на виду держи — тогда и поговорим.", ""},  // meeting
+    {"Очередь длинная, стояк течёт — говори коротко, чего надо, пока место не увели.", "Сектор на контроле. Докладывай коротко, без лишних слов.", "Порог бережёт тихих. Зачем подошёл?", "Самописец опять врёт, руки в кислоте... Говори по делу, времени в обрез.", "Руки на виду держи — тогда и поговорим.", ""},  // meeting
     {nullptr, nullptr, nullptr, nullptr, nullptr, "{bark}"},  // chat
     {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // quest
     {nullptr, nullptr, nullptr, nullptr, nullptr, "Ответа нет."},  // q_silent
@@ -579,11 +579,11 @@ inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = 
     {"Спасибо, сосед — принял {item} ×{n}. За мной {debt} ₽, бери нужным в торге.", "Принято: {item} ×{n}. На тебе зачёт {debt} ₽ — забирай товаром в торге.", "Принесено: {item} ×{n}. За нами {debt} ₽ — возьми причитающееся в торге.", "Проба принята: {item} ×{n}. Зачтено {debt} ₽ — выбери эквивалент в торге.", "Годно: {item} ×{n}. Вишу тебе {debt} ₽ — бери с полки в торге.", "Выручил — {item} ×{n}. Должен тебе {debt} ₽ — выбирай в торге."},  // q_done
     {"Помню, что должен тебе {debt} ₽ — глянь у меня в торге.", "За мной ведомость на {debt} ₽ — выбирай со склада в торге.", "За дверью числится {debt} ₽ — бери свою долю в торге.", "Остаток кредита {debt} ₽ — выбери в торге.", "Помню про {debt} ₽ — гляди товар в торге.", "Должен тебе {debt} ₽ — выбирай в торге."},  // q_owed
     {"Пока хватает всего, спасибо. Загляни позже.", "Пост закрыт — пока новых заявок нет.", "Чаша полна, иди с миром.", "Пока всё есть, спасибо. Заглядывай после смены.", "Хватит пока, сам разберусь.", "Выручил уже — пока ничего не нужно."},  // q_rest
-    {"Сними {item} с себя или обожди — сумки забиты под завязку.", "Сдай вещь из рук или освободи мне сумку — принять по акту некуда.", "{item} ещё на тебе или мешок мой полон. Освободи место и подойди снова.", "Передача невозможна: {item} экипирован либо мой контейнер заполнен.", "Сними {item} с себя или обожди — мне сунуть некуда.", "Не передать: {item} на тебе, или мне некуда взять."},  // q_notgiven
+    {"Сними {item} с себя или обожди — сумки забиты под завязку.", "Сдай вещь из рук или освободи мне сумку — принять по акту некуда.", "{item} ещё на тебе или мешок мой полон. Освободи место и подойди снова.", "Сними {item} с себя или обожди — у меня оба кармана пробирками забиты.", "Сними {item} с себя или обожди — мне сунуть некуда.", "Не передать: {item} на тебе, или мне некуда взять."},  // q_notgiven
     {"Можно и перекинуться у батареи, только по-честному, без фокусов.", "Пока смена не дёрнула — кон-другой. По уставу не положено.", "Кости знают больше нас. Садись и спроси их.", "Азарт — тоже выборка. Проверим распределение.", "Играть? Ставь, коль не жалко. Долг не прощаю.", "Сыграть можно. Кости на стол, и без шулерства."},  // play
     {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // dice
-    {"Карман у меня вывернут — ставить нечем, прости.", "На счету ноль, в долг не играю.", "Мешок пуст — кости не лягут на голый бетон.", "Свободных средств в наличии нет, партия невозможна.", "Пусто в кармане. На интерес не кидаю.", "Ставить ему нечего — карман пуст."},  // d_partner
-    {"Нечем тебе ставку крыть — подкопи сначала.", "Без обеспечения кон не открывается. Тащи наличку.", "Приходи с тем, что можно положить на стол.", "Ваш бюджет ниже минимальной ставки.", "С пустым карманом к столу не суйся.", "Тебе нечем крыть его ставку."},  // d_self
+    {"Карман у меня вывернут — ставить нечем, прости.", "На счету ноль, в долг не играю.", "Мешок пуст — кости не лягут на голый бетон.", "У самого в кармане ветер свистит, последнюю мелочь на спирт отдал. Нечем ставить.", "Пусто в кармане. На интерес не кидаю.", "Ставить ему нечего — карман пуст."},  // d_partner
+    {"Нечем тебе ставку крыть — подкопи сначала.", "Без обеспечения кон не открывается. Тащи наличку.", "Приходи с тем, что можно положить на стол.", "Карман у тебя пустой — на интерес я кости метать не буду, время дорого.", "С пустым карманом к столу не суйся.", "Тебе нечем крыть его ставку."},  // d_self
     {"На кону {stake} ₽. Собираем до двадцати одного — кидай первый.", "Кон {stake} ₽. Предел двадцать один — бросок.", "На столе {stake} ₽. Идём к двадцати одному — мечи.", "Ставка {stake} ₽. Порог двадцать один — ваш бросок.", "Банк {stake} ₽. До двадцати одного — кидай кости.", "Ставка {stake} ₽. До двадцати одного — бросай."},  // d_turn
     {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // d_roll
     {"Легло {a} и {b}, всего {my}. Думай, брать ещё или хватит.", "Результат {a}+{b}, сумма {my}. Решение?", "Кости показали {a} и {b} — у тебя {my}.", "Выборка {a}+{b}, итого {my}. Продолжите?", "Вышло {a}+{b}, в сумме {my}. Не зарывайся.", "Выпало {a}+{b}. У тебя {my}."},  // d_rolled
@@ -593,7 +593,7 @@ inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = 
     {"Мои {their} старше твоих {my}. Прости, {paid} ₽ забираю.", "{their} против {my}. Списано {paid} ₽ в кассу смены.", "{their} к {my}. Отдай {paid} ₽ — долг костям не прощают.", "{their} против {my}. Статистика не в твою пользу: −{paid} ₽.", "{their} к {my}. Выкладывай {paid} ₽ без разговоров.", "У него {their}, у тебя {my}. Продул {paid} ₽. Кости помнят."},  // d_lose
     {"{my} против {their} — ровно вышло. Каждый при своих.", "{my} на {their} — по нулям. Расходимся при своих.", "{my} к {their} — равновесие. Каждый уносит свою долю.", "{my} против {their} — паритет. Ставки возвращены.", "{my} на {their} — ровняк. Ладно, забирай своё обратно.", "{my} на {their} — ничья. Деньги по карманам."},  // d_draw
     {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // d_leave
-    {"Ушёл раньше конца — значит, {paid} ₽ остаются на столе.", "Ушёл со стола раньше счёта — {paid} ₽ ушли в штраф.", "Покинул круг до конца — {paid} ₽ остались у стола.", "Досрочный выход из партии. {paid} ₽ списаны по правилам.", "Сбежал с кона? Тогда {paid} ₽ мои, и без обид.", "Встал из-за стола. Ставка {paid} ₽ ушла ему."},  // d_lost
+    {"Ушёл раньше конца — значит, {paid} ₽ остаются на столе.", "Ушёл со стола раньше счёта — {paid} ₽ ушли в штраф.", "Покинул круг до конца — {paid} ₽ остались у стола.", "Сбежал из-за стола — значит, {paid} ₽ мои. Порядок есть порядок.", "Сбежал с кона? Тогда {paid} ₽ мои, и без обид.", "Встал из-за стола. Ставка {paid} ₽ ушла ему."},  // d_lost
     {"Бросай дела и иди к лифтовому шлюзу или в гермопост у лестницы! Квартирная дверь не спасёт!", "Тревога по этажу! В гермоотсек, затворы закрывать немедленно.", "Самосбор стучится в швы. Запри герму и пережди тишину.", "Зафиксирована активная фаза. Немедленная эвакуация в гермозону.", "Слышишь вой? Хватай своё и дуй за гермодверь, если жить хочешь.", "Сирена не шутит — беги в лифтовый тамбур или к гермопосту на лестнице, пока туман не накрыл пролёт."},  // samosbor_warn
     {"Завидую тебе с таким ИП-4. Наши фильтры в очереди давно разобрали.", "Уставной ИП-4, порядок. Следи за ресурсом фильтра.", "Дышишь сквозь резину — споры пройдут мимо тебя.", "Изолирующий ИП-4 гасит аэрозоль и хлор. Верный выбор для пролёта.", "С противогазом живётся дольше, но в обмене за него дерут втридорога.", "Хорошая маска — с ИП-4 в спорах и газе не задохнёшься."},  // gasmask_ack
     {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // dice31
@@ -615,7 +615,7 @@ inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = 
     {"Талоны рвутся, а пузырь спирта или пачка папирос всегда в цене — особенно перед тревогой.", "Неучтённый спирт и перебитые патроны — статья ОВБ. Не свети таким перед нарядом.", "В обмене цена честная: вода к воде, хлеб к хлебу. Лишних бумажек мы не любим.", "Спирт идёт на очистку оптики и контактов, так что спрос на него стабильно высокий.", "Спирт, талоны и патроны — твёрдая валюта этажа. Всё остальное только место жрёт.", "Спирт, сухие сигареты и девятка ходят лучше рублей. В торге смотри, что кому горит."},  // lore_smuggle
     {"Обычная дверь не спасёт — все наши при сирене бегут за стальную створку в тамбур или шлюз.", "Петли гермы смазывай и проверяй уплотнитель до сирены. Перекосит створку — конец блоку.", "Тяжёлая створка слушается крепкого плеча. Закрыл засов — молчи до зелёного табло.", "Разгерметизация тамбура за пять секунд впускает аэрозоль. Клин под дверь обязателен.", "Если створка тугая — значит, за ней кто-то сидит со жратвой. Нужен лом или заряд.", "Надёжная герма — в лифтовом тамбуре или на лестничном шлюзе. Проверяй уплотнитель и клин."},  // lore_hermetic
     {"Ребятня говорит, за мусоропроводом есть лаз к соседнему подъезду, но я туда не полезу.", "Венткороба и приямки не патрулируются — там гнёзда тварей. Без света не лезь.", "Узкие швы между блоками выводят быстрее лестниц, если не боишься тесноты.", "Технические галереи сокращают путь между секциями, но там чаще скапливается газ.", "В #2 Депо солярка плавает плёнкой по воде — кинь спичку и отрежь погоню. В тайники лезь через тонкую штукатурку.", "По сухим трубам и техпроходам можно обойти затор, но там темно и легко сорваться."},  // lore_shortcuts
-    {"Я дальше пары лестниц не выбираюсь, но народ разное рассказывает. О каком этаже?", "По другим ярусам доложу коротко — выбирай направление.", "У каждого этажа свой голос и свой шов. О чём хочешь слышать?", "Данные по смежным горизонтам есть в сводках. Уточни сектор.", "Я по многим ярусам ходил. Спрашивай, куда сунуться думаешь.", "Про какие этажи спрашиваешь? Везде бетон свой, и привычки разные."},  // ask_floors
+    {"Я дальше пары лестниц не выбираюсь, но народ разное рассказывает. О каком этаже?", "По другим ярусам доложу коротко — выбирай направление.", "У каждого этажа свой голос и свой шов. О чём хочешь слышать?", "По другим ярусам у меня полная папка замеров, хоть руки и трясутся. Про какой этаж?", "Я по многим ярусам ходил. Спрашивай, куда сунуться думаешь.", "Про какие этажи спрашиваешь? Везде бетон свой, и привычки разные."},  // ask_floors
     {"В Падике вечно заблудишься — идёшь на кухню, а выходишь обратно к своему же щитку.", "В Падике тесные марши и мокрые щитки. Работай коротко и держи в голове обратный путь к лифту.", "Падик складывает лестницы сам на себя. Кто не спешит и слушает стояк, тот находит выход.", "Геометрия Падика даёт петли между ярусами — лебёдка там тянет долго, бери запас воды.", "В Падике кладовок тьма и патруль вязнет на лестницах. Отличное место, если не заблудишься.", "Падик складывает лестницы кругом — без мела выйдешь к той же двери. За сгоревшим щитком на третьей площадке видели свёрток."},  // lore_padic
     {"В #6 Хрущах держи в уме ближайший лифтовый тамбур и лестничную герму — до них бежать ближе всего.", "На #6 Хрущах периметр держим по лифтовым тамбурам и лестничным шлюзам. Одиночных дверей не прикрываем.", "Двери #6 Хрущей не держат Сбор — укрытие только в бетонных тамбурах лифта и за сталью марша.", "Планировка #6 Хрущей уязвима; герметизация обеспечена только в лифтовых тамбурах и узлах лестниц.", "В #6 Хрущах ищи заплатку сырой штукатурки и щёлку под потолком — лом или кислота вскрывают замурованный тайник.", "В Хрущах двери квартир не держат — беги в тамбур у лифта или к герме на лестнице. Свежая заплатка у марша — бей ломом: за ней тайник."},  // lore_khrushi
     {"На Блейм обычные люди не суются — там и стен родных нет, одни железные мосты над ямой.", "Мегаструктура не прощает спешки: узкие балки, резкий ветер и гермоотсеки далеко друг от друга.", "На Блейме тишина звенит громче сирены. Иди вдоль перил и не гляди вниз в пустоту.", "Перегоны на Блейме длинные, а воздух сухой. Без запаса фильтров и инструмента туда не ходи.", "На Блейме жутко, зато в дальних будках лежит нетронутый хабар. Смелые возвращаются богатыми.", "Блейм — голые мосты над пустотой. Оступился без мела — никто не найдёт. В релейных будках гудит шифровка без питания — не сняли её."},  // lore_blame
@@ -625,12 +625,12 @@ inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = 
     {"Если из крана пошла бурая пена — кипяти дважды, иначе с животом сляжешь до утра.", "Прорыв горячей трубы перекрывает марш не хуже газа. Знай, где стоит задвижка на твоём пролёте.", "Труба стучит перед бедой. Если вода пошла бурая и холодная — скоро завоет ревун.", "Ржавый осадок из котельной забивает фильтры за смену. Кипяти воду и держи уголь в запасе.", "В #7 Котельной метан висит под потолком мутной пеленой. Чиркнешь искрой или пальнёшь вверх — сгорит весь пролёт.", "Стояки ржавые, в котельной давление скачет. Пакля, труборез и смазка спасают этаж лучше приказов."},  // lore_pipes
     {"Перед тревогой решётка у кухни начинает гудеть в обратную сторону — верная примета.", "Перед тревогой ФВУ переводят на подпор. Слышишь скрежет в коробе — готовь ствол и клин.", "Из решётки тянет запахом чужих комнат. Закрой заслонку, когда начнётся перестук.", "На #15 Скотобойне не лей кислоту в лужи крови — пойдёт жёлтый хлорный дым, разъест лёгкие за секунды без фильтра.", "По широким коробам можно проползти за закрытую герму, если не боишься застрять в темноте.", "Если решётка перестала тянуть — беда. Проверяй тягу дымовой шашкой, а не носом."},  // lore_vent
     {"В казённом убежище не протолкнуться, а старший ещё и списки проверяет, пока люди в дверь ломятся.", "Внутри гермоотсека железный порядок: тишина, сухой уплотнитель и никакого огня до зелёного табло.", "За толстой створкой все равны перед тишиной. Делись водой с тем, кто держал засов.", "Долгая отсидка в бункере сажает кислород и нервы. Запас консервов и галет спасает смену.", "В казённом бункере тесно и глаза лишние. Лучше иметь свой тихий угол с крепкой дверью.", "В убежище пускают по списку и до первого клина. Кто опоздал на вой — остаётся в коридоре."},  // lore_bunker
-    {"Кто бережётся и лишнего не болтает — тот дольше живёт. Что именно интересно?", "По обеспечению и выживанию на маршруте — уточняй вопрос.", "Как сберечь тело и не потерять разум в коридорах? Спрашивай.", "Полевая медицина, обмен и ремонт — основа работы на горизонтах. Что нужно?", "Хочешь протянуть дольше недели — слушай внимательно. О чём речь?", "Жить здесь — наука простая, но ошибки дорогие. О медицине, торге или верстаках спросишь?"},  // ask_survival
+    {"Кто бережётся и лишнего не болтает — тот дольше живёт. Что именно интересно?", "Хочешь дожить до следующей смены — слушай. Медицина, обмен или верстак?", "Как сберечь тело и не потерять разум в коридорах? Спрашивай.", "Без бинта, верстака и трезвой головы тут и суток не протянешь. Про что подсказать?", "Хочешь протянуть дольше недели — слушай внимательно. О чём речь?", "Жить здесь — наука простая, но ошибки дорогие. О медицине, торге или верстаках спросишь?"},  // ask_survival
     {"У медпоста очередь с утра стоит. Бинтов не дождёшься — тащи свой, если порезался.", "На вылазке не жди санитара: жгут, аптечка АИ-2 и нашатырь должны лежать под рукой.", "Кашель от спор выедает лёгкие тихо. Не трать чистый бинт на пустяки, береги уголь.", "Переутомление медперсонала ведёт к ошибкам сортировки. Освой базовую перевязку сам.", "В санпосту всё по талонам, а у своих за банку сгущёнки и морфин найдёшь, и зелёнку.", "В санпосту фельдшер валится с ног. Бинтов, зелёнки и угля вечно не хватает — тащи свою аптечку."},  // lore_medpost
     {"Перекупы совсем совесть потеряли: за банку тушёнки полпайки просят и весы подкручивают.", "У казённых постов бери расходники и боезапас, а с рыночными перекупами проверяй пломбы.", "Честный обмен держится на слове: вода за хлеб, свеча за тишину. Лишняя жадность губит.", "За герметичные пробы и электронику платят щедро, а битые банки и мусор никому не нужны.", "Лохи таскают железо, а умные меняют талоны, спирт и сухие фильтры прямо перед сиреной.", "Рубль ходит, да товар вернее. Спирт, сгущёнка, фильтры и девятка всегда в цене — смотри за весами."},  // lore_barter_prices
     {"У кого инструмент живой да руки на месте, тот и старый примус починит, и замок врежет.", "Лишний хлам не бросай — разбирай на верстаке. Металл и расходники потом спасут в ремонте.", "Читай старые памятки и журналы — в них спрятаны приёмы, которых уже никто не помнит.", "Сложная электроника требует сетевого терминала, а медицина и реагенты — лабораторного стола.", "Найдёшь справочник монтёра или слесаря — сразу читай. Своими руками собрать дешевле, чем купить.", "На верстаке чинят быт, на станке точат металл, а на лабстоле мешают химию. Без схемы много не соберёшь."},  // lore_craft_benches
     {"Как трубы смолкнут и пахнет йодом из щелей — хватай детей и беги за железную дверь, не жди гудка.", "Заметил фиолетовую сырость у плинтуса или сбой рации — тревога близко, сворачивай обход.", "Сначала замолкают шаги за стеной, потом холодеет батарея. Вот тогда бери клин и запирайся.", "Детектор тумана срабатывает раньше сирены, а статика на экране терминала растёт за пару минут.", "Почуял сладкий дым из вентрешётки — бросай лишний вес и рви к ближайшей стальной двери.", "Перед Самосбором стихают трубы, пахнет йодом, а лампы дрожат. Не жди ревуна — иди к герме сразу."},  // lore_samosbor_signs
-    {"Слышишь рёв?! Бегом в лифтовый тамбур или за стальную герму на марше, сейчас створки задраят!", "Подана тревога! Оставляем коридор и задраиваем ближайший тамбур!", "Колокол загудел из труб. Уходим за сталь, пока швы не открылись.", "Внимание, фаза предупреждения. Немедленно переходите в герметичный контур.", "Вой пошёл! Ноги в руки и к герме, пока не замело!", "Сирена уже завыла — туман на подходе! Поторопись к ближайшему гермошлюзу."},  // samosbor_warn_talk
+    {"Слышишь рёв?! Бегом в лифтовый тамбур или за стальную герму на марше, сейчас створки задраят!", "Подана тревога! Оставляем коридор и задраиваем ближайший тамбур!", "Колокол загудел из труб. Уходим за сталь, пока швы не открылись.", "Ревун орёт, пробирки бросай — бегом за сталь, пока туман лёгкие не сжёг!", "Вой пошёл! Ноги в руки и к герме, пока не замело!", "Сирена уже завыла — туман на подходе! Поторопись к ближайшему гермошлюзу."},  // samosbor_warn_talk
     {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // unmasked_fork
     {"Без маски в такую отраву?! Выбегай наверх, лёгкие выплюнешь!", "Надеть ИП-4 немедленно! В загазованной зоне без изолирующей маски — труп!", "Горький пар пьёшь голым горлом. Уйди из низины, пока глаза видят.", "Вы в токсичном аэрозоле без защиты! Эвакуируйтесь или наденьте ИП-4.", "Ты сдурел без маски сюда лезть? Рви наверх, пока не свалился!", "Ты без ИП-4 в едком газе! Зажимай рот тряпкой и выбирайся на чистый воздух."},  // gas_unmasked_warn
     {"Гарь ест глаза, а ты без маски! Пошли отсюда, тут не продохнуть.", "Задымление! Без противогаза дышать у пола нельзя — уходи к вытяжке!", "Дым щиплет веки и прячет ступень. Выбирайся к свежему сквозняку.", "Взвесь копоти без фильтра сажает дыхание. Выйдите из задымлённого участка.", "Кашлять начнёшь — тебя из-за угла сразу снимут. Вылезай из дыма!", "Сажа и копоть без фильтра режут горло. Не задерживайся в дыму."},  // smoke_unmasked_warn
@@ -642,16 +642,16 @@ inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = 
     {"С хорошим ключом тебя в любой квартире встретят с благодарностью — трубы у всех текут.", "Слесарный инструмент всегда нужен у шлюзов. Проверяй контргайки на затворах.", "Ключ отпускает воду и держит давление. Без него трубы заговорят первыми.", "Универсальный ключ подходит ко всем фланцам старого контура. Не потеряйте.", "Ключом и гайку открутишь, и в узком коридоре по каске дашь, если прижмёт.", "Гаечный ключ в порядке — и вентиль закроешь, и болт на герме подтянешь."},  // lore_wrench
     {"С таким ломом хотя бы дверь подъезда подопрёшь, если замок опять заест.", "Лом — главный аргумент против заклинившей гермы. Только петли сгоряча не выломай.", "Железо вскрывает чужие тайники, но шум от него слышен за три пролёта.", "Удобный рычаг для аварийного вскрытия перекошенных шлюзов и тары.", "С таким ломом в кармане любой запертый шкаф становится общим.", "Тяжёлым ломом и ящик сбитый вскроешь, и заклинившую створку отжать можно."},  // lore_crowbar
     {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // rig_fork
-    {"Шустрый ты и смышлёный — только не тащи на себе целый шкаф, застрянешь в трубе.", "Масса снаряжения режет манёвр. С таким чутьём бери лёгкий комплект и запас фильтров.", "Тихий шаг и быстрая мысль выводят мимо пасти. Лишнее железо только звенит.", "Оптимальное сочетание подвижности и анализа обстановки. Фиксируйте маршруты мелом.", "Голова варит, ноги лёгкие — тебе в проломы ходить, а не бочки катать.", "С лёгкой рукой и ясной головой по коробам лазать проще — главное не набрать лишнего груза."},  // lore_scout_rig
+    {"Шустрый ты и смышлёный — только не тащи на себе целый шкаф, застрянешь в трубе.", "Масса снаряжения режет манёвр. С таким чутьём бери лёгкий комплект и запас фильтров.", "Тихий шаг и быстрая мысль выводят мимо пасти. Лишнее железо только звенит.", "Голова варит и ноги не вязнут — с таким набором выживают дольше. Только стены мелом помечай.", "Голова варит, ноги лёгкие — тебе в проломы ходить, а не бочки катать.", "С лёгкой рукой и ясной головой по коробам лазать проще — главное не набрать лишнего груза."},  // lore_scout_rig
     {"С такой хваткой можно и баллон донести, и соседа из-под завала вытащить.", "Крепкая спина нужна для штурмовой брони и тяжёлых затворов. Береги дыхание на маршах.", "Сильное тело держит клин, пока остальные прячутся за спиной.", "Высокая переносимая масса позволяет брать тяжёлый инструмент и баллоны без потери темпа.", "Здоровый ты бугай — с таким плечом и в лобовую пойти не грех.", "Плечи крепкие — утащишь и тяжёлый лист, и лишний ящик, только спину в провалах береги."},  // lore_heavy_rig
-    {"Туда, вниз, редко кто живым возвращается. У меня голова гудит от одних рассказов.", "Глубокие сектора — для опытных звеньев. Не суйся без выдержки и холодной головы.", "Тот, кто прошёл нижние швы и не сломался, слышит дом иначе.", "Глубинные горизонты требуют высокой психофизической устойчивости. Опишите вопрос.", "Внизу хабар жирный, но оттуда многие с пустым взглядом вылезают. Что знать хочешь?", "Про дальние ярусы и внутреннюю хватку спрашивают редко — обычно туда не ходят дважды."},  // ask_deep
+    {"Туда, вниз, редко кто живым возвращается. У меня голова гудит от одних рассказов.", "Глубокие сектора — для опытных звеньев. Не суйся без выдержки и холодной головы.", "Тот, кто прошёл нижние швы и не сломался, слышит дом иначе.", "В глубине психика трещит раньше брони, я сам вторую смену на таблетках. Что знать хочешь?", "Внизу хабар жирный, но оттуда многие с пустым взглядом вылезают. Что знать хочешь?", "Про дальние ярусы и внутреннюю хватку спрашивают редко — обычно туда не ходят дважды."},  // ask_deep
     {"Как загудит в висках — считай про себя талоны и не смотри на тёмный угол, иначе утянет.", "Помехи в голове — первый признак пси-очага. Переключай внимание на ствол и уходи вверх.", "Голос шва ласков только к слабым. Твёрдая воля оставляет его за дверью.", "При росте пси-нагрузки помогают чёткие моторные задачи и отсутствие визуального контакта с источником.", "Если стена начала с тобой здороваться — плюнь, зажмурься и вали оттуда наверх.", "Когда плита давит на голову и из трубы зовут твоим голосом — держись за счёт шагов и не отвечай."},  // lore_will_seam
     {"У соседа приёмник вчера заговорил голосом его покойного брата — он его молотком разбил.", "Фантомный эфир в секторе означает аномальный карман. Фиксируй квадрат и уходи.", "Старые частоты не гаснут — они просто ждут, пока кто-то поднесёт ухо к динамику.", "Затухание сигнала и сдвиг гармоник указывают на искажение плотности среды впереди.", "Если на пустой частоте кто-то дышит — значит, там засада или похуже чего.", "Если рация ловит старую перекличку без людей поблизости — рядом нечисто. Меняй маршрут."},  // lore_signals
     {"Говорят, умные люди умеют по швам считать, куда выведет лестница — нам бы просто до кухни дойти.", "На мегаструктуре проверяй вектор падения перед каждым прыжком — гравитация там гуляет.", "Тот, кто понял узор балок, видит, как этаж складывается сам в себя.", "Геометрия пролётов циклична, но локальные поля гравитации меняют баллистику и шаг.", "Умник, значит? Разберёшься в верхних мостах — найдёшь склады, куда сто лет никто не заглядывал.", "Несущие фермы Блейма тянутся за горизонт тора. Без точного расчёта обратного пути там теряются даже звенья."},  // lore_blame_core
-    {"Мы привычные сутками на ногах стоять, но по лестницам без отдыха всё равно тяжело.", "Дыши ровно, не перегружай ранец — иначе к концу зачистки руки задрожат раньше затвора.", "Выносливое тело не просит лишней остановки там, где стены не любят гостей.", "Длительная нагрузка без восполнения жидкости резко снижает скорость реакции.", "Кто умеет бежать три пролёта без одышки, того ни патруль, ни ползун не догонят.", "На долгом переходе без воды и сна ломаются самые крепкие. Держи ровный шаг и не рви дыхание."},  // lore_endurance
-    {"Живучий ты, как кошка. Другой бы от такой царапины давно в санпосту лежал.", "Крепкая шкура выдержит лишний удар, но с кровотечением всё равно не затягивай.", "Плоть крепкая держит тепло, пока её не пожрёт кислота.", "Повышенная сопротивляемость помогает пережить первичный шок, но не заменяет терапию.", "Тебя просто так не свалишь — это хорошо. Внизу мягких быстро разбирают.", "От старых порезов и синяков спасает плотное тело — но и ему без перевязки долго не протянуть."},  // lore_vitality
-    {"Сколько циклов прошло, а ты всё на ногах — видать, крепко сделан.", "С таким запасом прочности тебя и в первую тройку штурма ставить не стыдно.", "Даже у самого края шва в тебе ещё много живого огня.", "Ваша переносимость травм и токсической нагрузки заметно выше средней по блоку.", "Тебя, похоже, и бетонник с первого раза не сложит. Уважаю.", "Даже в самом грязном тумане человек может выкарабкаться, если не поддался панике и прижал рану."},  // lore_survivor
-    {"И взгляд у тебя быстрый, и рука не дёргается — с таким не пропадёшь.", "Правильная реакция на звук шага спасает жизнь быстрее толстой пластины.", "Глаз ловит тень раньше, чем она зашуршит за спиной.", "Высокая скорость оценки угрозы минимизирует риск внезапного контакта.", "Не зеваешь по сторонам и бьёшь первым — вот и весь секрет выживания.", "Кто чует засаду за два шага до угла, тот сам решает, когда доставать ствол."},  // lore_instinct
+    {"Мы привычные сутками на ногах стоять, но по лестницам без отдыха всё равно тяжело.", "Дыши ровно, не перегружай ранец — иначе к концу зачистки руки задрожат раньше затвора.", "Выносливое тело не просит лишней остановки там, где стены не любят гостей.", "Без воды на длинном марше руки ватные становятся, а ты ещё держишься. Уважаю.", "Кто умеет бежать три пролёта без одышки, того ни патруль, ни ползун не догонят.", "На долгом переходе без воды и сна ломаются самые крепкие. Держи ровный шаг и не рви дыхание."},  // lore_endurance
+    {"Живучий ты, как кошка. Другой бы от такой царапины давно в санпосту лежал.", "Крепкая шкура выдержит лишний удар, но с кровотечением всё равно не затягивай.", "Плоть крепкая держит тепло, пока её не пожрёт кислота.", "Крепкий организм, первый удар держишь, но без бинта всё равно истечёшь кровью.", "Тебя просто так не свалишь — это хорошо. Внизу мягких быстро разбирают.", "От старых порезов и синяков спасает плотное тело — но и ему без перевязки долго не протянуть."},  // lore_vitality
+    {"Сколько циклов прошло, а ты всё на ногах — видать, крепко сделан.", "С таким запасом прочности тебя и в первую тройку штурма ставить не стыдно.", "Даже у самого края шва в тебе ещё много живого огня.", "Живучий ты, чёрт возьми — другой бы с такой дозой хлора давно в морге лежал.", "Тебя, похоже, и бетонник с первого раза не сложит. Уважаю.", "Даже в самом грязном тумане человек может выкарабкаться, если не поддался панике и прижал рану."},  // lore_survivor
+    {"И взгляд у тебя быстрый, и рука не дёргается — с таким не пропадёшь.", "Правильная реакция на звук шага спасает жизнь быстрее толстой пластины.", "Глаз ловит тень раньше, чем она зашуршит за спиной.", "Глаз намётан, шаги слышишь раньше датчика — в тёмном коридоре это лучше брони.", "Не зеваешь по сторонам и бьёшь первым — вот и весь секрет выживания.", "Кто чует засаду за два шага до угла, тот сам решает, когда доставать ствол."},  // lore_instinct
     {"Нам на эти железки и смотреть страшно, а шустрые ребята по ним за банками бегают.", "Верхние связи открывают обход над заторами, но при срыве никто не подстрахует.", "Тонкая балка над пустотой прощает лёгкий шаг и карает спешку.", "Проходы по верхним фермам экономят время, но требуют точного баланса массы.", "Сверху отлично видно, кто внизу по коридору топает. Главное — не сорваться.", "Узкие балки и карнизы выдерживают того, кто идёт мягко и не дёргается на ветру."},  // lore_upper_beams
     {"Ох, не прыгал бы ты над шахтой — вчера один так до соседнего яруса не долетел.", "Прыжки через колодцы допускаются только налегке и при видимом месте приземления.", "Перешагнуть пустоту дано лишь тому, кто не глядит вниз.", "При расчёте прыжка учитывайте массу груза и возможное изменение вектора тяжести.", "Если знаешь, куда приземлиться — прыгай смело, патруль за тобой туда не полезет.", "Через пробитый пролёт можно перемахнуть с разбегу, только проверь под ногами сухой край."},  // lore_shaft_jumps
     {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // breach_fork
@@ -660,7 +660,7 @@ inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = 
     {"У нас в секции затвор намертво засел — только такие здоровяки, как ты, и могли бы его сдвинуть.", "Заела створка — бей в нижний паз и не отпускай рычаг до полного прижима уплотнителя.", "Тяжёлое железо узнаёт крепкую руку. Задвинул засов — значит, пережил ещё один цикл.", "При перекосе рамы требуется максимальное усилие для герметизации контура.", "С такой силищей ты герму перед носом у самой толпы закроешь, если захочешь.", "Перекошенную гермодверь в одиночку сдвинет только богатырь — клин туда забивают со всей дури."},  // lore_heavy_seal
     {"Не ходи вниз без противогаза — у нас в подъезде двое так без маски вышли и больше не дышат.", "Выход за шлюз без уставного ИП-4 — прямое нарушение и быстрая смерть в облаке газа.", "Голое лицо в тумане слышит спору первым. Найди резину и фильтр до сирены.", "Отсутствие средств защиты органов дыхания делает любую утечку хлора и спор критической.", "Без противогаза далеко не уйдёшь — копи хабар и бери ИП-4, пока цены не взлетели.", "Без противогаза ИП-4 даже слабый дым и споровая взвесь быстро садят дыхание — ищи маску в первую очередь."},  // lore_no_gasmask
     {"В одной телогрейке к кислотным трубам не суйся — прожигает до костей за миг.", "На тебе ни химзащиты, ни ИП-4. В очаги поражения даже не смотри — прикроет на первом шаге.", "Без толстой шкуры и маски кислота сдирает кожу быстрее, чем успеешь отпрыгнуть.", "Полное отсутствие химзащиты исключает работу у прорывов кислоты и в токсичных шлейфах.", "В тряпье по нижним маршам не гуляют — обдерёшься в первой же луже.", "Без маски и без защитного костюма обходи кислотные лужи и зелёный туман за десятую дверь."},  // lore_no_chem_gear
-    {"На седьмом тепло, но к котлам близко не подходи — там слесари злые и пар свистит.", "Теплоузел держит весь стояк. По седьмому горизонту доложу коротко.", "Котлы бьются, как горячее сердце дома. Что хочешь знать о седьмом ярусе?", "Седьмой горизонт — узел теплообмена и магистралей. Уточняй запрос.", "В котельной много инструмента и канистр, да обжечься проще простого. Спрашивай.", "В котельной на седьмом жарко, шумно и пар сечёт без предупреждения. О чём спросишь?"},  // ask_boiler
+    {"На седьмом тепло, но к котлам близко не подходи — там слесари злые и пар свистит.", "Теплоузел держит весь стояк. По седьмому горизонту доложу коротко.", "Котлы бьются, как горячее сердце дома. Что хочешь знать о седьмом ярусе?", "На седьмом пар свистит из каждого фланца — чуть зевнёшь и сваришься. Что нужно?", "В котельной много инструмента и канистр, да обжечься проще простого. Спрашивай.", "В котельной на седьмом жарко, шумно и пар сечёт без предупреждения. О чём спросишь?"},  // ask_boiler
     {"Если на седьмом котлы затихли, у нас в Хрущах батареи через час леденеют.", "Срыв давления в котельной режет подпор шлюзов. Проверяй манометры на каждом обходе.", "Когда пар стихает в трубах, стены начинают слушать нас внимательнее.", "Падение давления в котлах вызывает гидроудары. Балансировщик держит четыре магистрали в коридоре 45..55 бар перепуском вентилей.", "Когда кочегары носятся с ключами вокруг котла, в соседней подсобке никто не стережёт ящики.", "Три яруса котлов гонят пар по блоку. Падает стрелка манометра — жди беды внизу. Рапорт смены про сорванную задвижку лежит у котлов."},  // lore_boiler_steam
     {"В котельной всё на соплях и пакле — одну задвижку тронешь, а внизу пролёт заливает.", "Узлы тока и топлива в котельной держи сухими. Искра рядом с мазутом сжигает сектор.", "Четыре жилы переплелись на седьмом ярусе. Тот, кто режет их без нужды, будит пожар.", "Связанные домены сетей на седьмом этаже создают цепные отказы при разрыве фланца.", "Перекроешь воду или дёрнешь рубильник в котельной — и пол-этажа бежит чинить, а не караулить.", "Четыре магистрали сходятся в одном зале: вода, пар, ток и горючее. Пробьёшь трубу — потянет каскадом."},  // lore_boiler_mains
     {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // boiler_gear_fork
@@ -674,14 +674,14 @@ inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = 
     {"Настоящая бирка снизу? Говорят, у кого три зарубки, того сама вода не берёт.", "Жетон дренажной партии. Отметь пройденный шлюз в журнале, чтобы смена знала чистый путь.", "Холодная латунь в чёрном иле. Значит, нижние шлюзы тебя выпустили живым.", "Маршрутная бирка подтверждает проходимость эстакад третьего горизонта. Ценные сведения.", "Водолазная бирка на рынке в цене — с ней и в Падике уважают, и за проход меньше берут.", "Латунная бирка водолазной партии! С такой зарубкой видно, что ты реально ходил по третьему ярусу."},  // lore_collector_diver_tag
     {"Ого, насосная деталь! Отнесёшь слесарям — может, хоть на шестом вода снова пойдёт чистая.", "Штатная крыльчатка 2К-20. Сдай в ремцех котельной или держи на обмен у механиков.", "Тяжёлое железо для водяного колеса. С ним трубы снова запоют ровно.", "Редкий узел перекачки. В котельной и на постах водоподготовки за него платят щедро.", "Тяжёлая штука, зато за неё в котельной и тушёнкой, и патронами отсыплют с горкой.", "Целая крыльчатка от насоса — золото для котельной и коллектора. Без неё стояки встанут."},  // lore_collector_impeller
     {"Стой, не наступай в зелёное! Выпрыгивай на мостки, живо!", "Химическое поражение! На сухую площадку и нейтрализовать щёлочью или гелем!", "Живой яд ест подошву. Уйди выше по решётке, пока нога держит.", "Контакт с электролитом! Без химкостюма ткани разрушаются за секунды — отходите!", "Ноги горят, дурень! Лезь на ящик или эстакаду, иначе останешься тут!", "Под ногами кислота шипит! Выбирайся на сухую эстакаду и промой сапоги, пока кожу не прожгло."},  // lore_collector_acid_warn
-    {"На восьмом вечный холод и стрекот перфокарт. Обычному жильцу без пропуска там и делать нечего.", "Спецархив под особой охраной ОВБ. Допуск, опись и никакого открытого огня рядом со стойками.", "Машины на восьмом помнят имена тех, кого уже нет на списках этажей. Слушай их гул тихо.", "Восьмой горизонт — вычислительный центр и картотека. Главный источник плат, схем и протоколов.", "В спецархиве холодно, но там лежат чистые печати, платы и ключи, за которые дают целое состояние.", "Восьмой этаж — машзал ЭВМ и спецархив. Холодно, гудят бобины лент, и каждый шаг пишется в журнал."},  // ask_archive
+    {"На восьмом вечный холод и стрекот перфокарт. Обычному жильцу без пропуска там и делать нечего.", "Спецархив под особой охраной ОВБ. Допуск, опись и никакого открытого огня рядом со стойками.", "Машины на восьмом помнят имена тех, кого уже нет на списках этажей. Слушай их гул тихо.", "На восьмом пальцы к шкафам ЭВМ примерзают, зато там все схемы и ленты. Что ищешь?", "В спецархиве холодно, но там лежат чистые печати, платы и ключи, за которые дают целое состояние.", "Восьмой этаж — машзал ЭВМ и спецархив. Холодно, гудят бобины лент, и каждый шаг пишется в журнал."},  // ask_archive
     {"Говорят, эти шкафы сами считают, кому сколько пайка выдать, а кому дверь на ночь закрыть.", "Терминалы машзала держат связь и пропуска. Выйдет плата из строя — встанет учёт по блокам.", "Ленты шелестят, как чужой шёпот. Иногда принтер выбивает номер квартиры, которой ещё нет.", "Стойки ЕС-1045 крутят ленты с 8-битным ключом. Дешифратор сдвигает и инвертирует маску — промах по вводу стоит ставки.", "На старых стойках полно годных микросхем и экранов — главное, чтобы охрана за руку не поймала.", "Советские шкафы ЭВМ крутят магнитные ленты сутками. В старых бобинах зашиты схемы лифтов и списки секций."},  // lore_archive_evm
     {"В холодном машзале #8 Архива без чая и шапки пальцы к железу примерзают за десять минут.", "При пробое криоконтура обходи парящие трубки: хладагент режет обзор и обжигает кожу не хуже пара.", "Мороз в #8 Архиве усыпляет даже слизь. Кто долго дышит инеем, забывает, зачем спускался.", "Азотные трубки держат стойки ЭВМ и криопробы. Не ломай трубы — разморозка погубит штаммы.", "В криоотсеках #8 Архива лежат жирные ящики — пока жильцы мёрзнут у входа, выноси всё первым.", "Контур крио-охлаждения держит машины от перегрева. Из пробитой трубки валит морозный пар и иней."},  // lore_archive_cryo
     {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // archive_gear_fork
     {"Настоящий пропуск в литер Б? Посмотри там заодно, куда моего брата после волны перевели.", "Документ по форме. Соблюдай регламент спецархива и не выноси опечатанные дела без акта.", "Бумага открывает шкафы, но не прячет от глаз картотеки. Смотри, чьё имя прочтёшь.", "Отлично, с допуском можно легально снять копии схем и сверить журнал Самосборов.", "С таким пропуском можно спокойно зайти на восьмой и вынести полстеллажа без шума.", "Допуск в картотеку на руках — это редкая бумага. С ней и в спецархиве меньше вопросов задают."},  // lore_archive_permit
     {"Я в этих дорожках не смыслю, но техники с восьмого за целую плату пайком расплатятся.", "Дефицитный узел связи. Сбереги для ремонта терминала или детектора тумана.", "Зелёная пластина с медными жилами — для машин она как хлеб для жильца.", "Отличная плата без окислов. Пригодится на лабстоле, в терминале или для сборки детекторов.", "Микросхемы на барахолке и на восьмом идут влёт — береги контакты от сырости.", "Живая микросхема с реле! На восьмом без таких плат терминалы глохнут один за другим."},  // lore_archive_board
     {"Шёпотом говорят, там лежат списки всех, кто жил в блоке до первой перестройки.", "Сейфы литер Б в #8 Архиве опечатаны ОВБ. Вскрытие без ордера карается, но в тревогу лезут все.", "Стеллажи #8 Архива хранят имена переписанных при перестройке. Лучше не читай лишнего вслух.", "В #8 Архиве сведены отчёты всего стояка: от #15 Скотобойни и #14 Базара до #-2 Реактора.", "Сейфы на восьмом — самая жирная цель во всём стояке, если есть ключи или болторез.", "В глубине спецархива — сейфовые стеллажи с делами пропавших смен. Опись ночной смены так и осталась в сейфовой у стеллажа 4-Б."},  // lore_archive_vault
-    {"Мы тут все в одной трубе сидим: от #-1 Метро до #14 Базара, без котельной мёрзнем, без архива без списков.", "Ярусов в стояке пятнадцать: от #-1 Метро и #-2 Реактора до #15. Где обвал — перегон меняется. Выбирай, объясню расклад.", "Ярусы от глубины #-2 до скотобойни дышат в один такт. Поймёшь их круг — найдёшь дорогу в шторм.", "Межэтажный обмен держит весь стояк — от реакторного контура #-2 до верхних цехов. Какая связка нужна?", "Кто катается по всему стволу от #-1 Метро до #15 с головой, тот всегда при стволе и рублях. Выбирай ветку.", "Весь стояк от #-2 Реактора до #15 Скотобойни связан лифтом и дефицитом: что добыли на одном ярусе, спасает на другом."},  // ask_routes
+    {"Мы все в одной трубе сидим: от #-1 Метро до #19 Столовой и #20 Криосвода. Без соседей сдохнешь.", "Двадцать ярусов в стояке: от #-2 Реактора до #20 Криосвода. Где прорыв — туда и кидают. Выбирай ветку.", "Двадцать ярусов от жара #-2 до льда #20 дышат в один такт. Поймёшь круг — выйдешь живым.", "Весь стояк на двадцати горизонтах завязан как один контур — от #-2 до #20 Криосвода. Что тебя грызёт?", "Кто катается от #-1 Метро до #20 Криосвода с головой, тот всегда при стволе и рублях. Выбирай ветку.", "Весь стояк — двадцать ярусов от #-2 Реактора до #20 Криосвода — держится на лифте и дефиците."},  // ask_routes
     {"Мы кочегарам сгущёнку и хлеб, а они нам стояк держат тёплым и ключи чинят.", "Шестой — база и жильё, седьмой — энергия и тепло. Надёжный маршрут для пополнения инструмента.", "Дворы Хрущей кормят тела, а котлы седьмого гонят тепло сквозь холодный бетон.", "Из Хрущей удобно заходить в котельную за слесарным инвентарём и пробами мазута.", "В Хрущах берёшь еду и спирт подешевле, а в котельной меняешь на топливо и тяжёлые ключи.", "Из Хрущей на седьмой везут пайки и бинты, а обратно из котельной тянут кипяток, инструмент и прокладки."},  // route_khrushi_boiler
     {"Слесари с седьмого и водолазы с третьего вечно ругаются, кто кому трубу залил.", "В котельной бери инструмент и прокладки, спускайся в коллектор за фильтрами и зачисткой шлюзов.", "Огонь седьмого и вода третьего держат равновесие. Сорвёшь один — проснётся второй.", "Детали насосов из коллектора критичны для котельной, а реагенты котельной гасят кислоту внизу.", "На третьем дёргаешь крыльчатки, гарпуны и фонари ФОС, на седьмом сбываешь за топливо и броню.", "Падает напор в котельной — топит нижний коллектор. С третьего несут крыльчатки, фильтры и пробы кислоты."},  // route_boiler_collector
     {"Из коллектора в Падик тащат сырьё, а обратно поднимают сухую одежду и талоны.", "Между третьим и четвёртым идёт основной поток контрабанды. Проверяй карманы на выходе с лифта.", "Вода третьего уходит в кручёные лестницы Падика. Там легко спрятаться от чужих глаз.", "В Падике можно выменять редкие химпробы и запчасти, поднятые из нижнего коллектора.", "Четвёртый — лучший рынок для хабара с третьего: дельцы берут и бирки, и спирт без вопросов.", "Водолазы с третьего сбывают находки дельцам в Падике — там в ходу спирт, фальшивые бумаги и сухие фильтры."},  // route_collector_padic
@@ -694,14 +694,14 @@ inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = 
     {"Слава богу, пронесло. Подожди минуту, пусть воздух осядет — потом уже пойдём смотреть, кто уцелел.", "Фаза отбоя. Оружие наизготовку, проверяем углы и отмечаем новые очаги слизи в журнале.", "Волна ушла, но след ещё тёплый. Первый шаг после отбоя делай медленно и молча.", "После волны максимальный выход свежих образцов, но остаточная токсичность ещё держится.", "Самое золотое время: пока все трусятся за дверями, можно успеть обчистить открытые пролёты.", "Отбой прозвучал, но не спеши: проверь засов, осмотри плинтус на слизь и пересчитай свои фильтры."},  // lore_aftermath_check
     {"У нас парень на третьем оступился в канаву — сапог сгорел до пятки. Держи гель под рукой.", "Кислоту гаси щёлочной присыпкой, кожу мажь ожоговым гелем. Химкостюм проверяй на швы до спуска.", "Зелёная вода не прощает спешки. Иди по решёткам и береги целую резину.", "Электролит нейтрализуется щёлочью. При попадании на экипировку немедленно покиньте лоток.", "Надень броню ликвидатора или прыгай по ящикам — лечить ожоги потом вдвое дороже.", "От кислоты спасает броня ликвидатора, щёлочь и гель от ожогов. В обычных сапогах в зелёные лужи не лезь."},  // lore_acid_survival
     {"С тобой приятно дело иметь — и весы не прячешь, и словом не давишь. Соседи это помнят.", "Спокойный тон на посту снимает половину вопросов. Чёткий доклад экономит всем время.", "Мягкое слово открывает те двери, перед которыми бессилен тяжёлый лом.", "Грамотная аргументация ускоряет согласование заявок и обмен пробами без бюрократии.", "Язык у тебя подвешен складно — с таким и у жадного барыги лишнюю банку выторгуешь.", "Умеешь говорить ровно и без суеты — тебя слушают и у кассы, и на барахолке. Свои люди всегда уступят."},  // lore_charisma_barter
-    {"В депо сыро, пахнет мазутом и железом — без нужды туда мало кто спускается.", "Путевое депо — узел снабжения и тяжёлого инструмента. Спрашивай коротко.", "Под кирпичными сводами депо эхо держит шаги дольше обычного. Слушаю тебя.", "Второй горизонт — ремонтные доки и рельсовый контур. Уточни вопрос.", "В депо полно инструмента, горючего и глухих вагонов. Что тебя интересует?", "На втором этаже подземное депо: кирпичные своды, рельсы и цистерны над головой. О чём спросишь?"},  // ask_depot
+    {"В депо сыро, пахнет мазутом и железом — без нужды туда мало кто спускается.", "Путевое депо — узел снабжения и тяжёлого инструмента. Спрашивай коротко.", "Под кирпичными сводами депо эхо держит шаги дольше обычного. Слушаю тебя.", "На втором — сырые доки, рельсы и мазут по колено. Спрашивай быстро, пока проба не остыла.", "В депо полно инструмента, горючего и глухих вагонов. Что тебя интересует?", "На втором этаже подземное депо: кирпичные своды, рельсы и цистерны над головой. О чём спросишь?"},  // ask_depot
     {"Мужики говорят, внизу под рельсами канавы глубокие — оступишься без света и ноги сломаешь.", "В тоннелях депо длинные прострелы. Иди вдоль кирпичной стенки, проверяй смотровые ямы.", "Железная колея уходит в темноту без конца. Кто идёт по шпалам ровно, не теряет дорогу.", "Кирпичные своды депо хорошо держат нагрузку, но в канавах часто скапливается тяжёлый газ.", "В смотровых ямах депо всегда есть тихие углы — пересидеть патруль или перебрать добычу.", "Сводчатые тоннели тянутся вдоль смотровых канав. У тупикового вагона тихо, а ЗИП в нём, сказывают, жив."},  // lore_depot_tunnels
     {"Над путями такие махины висят, что страшно идти — того и гляди бочка с керосином сорвётся.", "Не стреляй вверх в ремонтном зале: пробьёшь подвесную цистерну — зальёт горючим весь прогон.", "Под потолком дремлют огонь и вода в стальных бочках. Не буди их лишним выстрелом.", "Подвесные ёмкости пожаротушения и ГСМ сбалансированы в одном пролёте. Соблюдайте осторожность.", "С мостового крана весь док как на ладони, а пробитый бак с топливом быстро расчищает путь.", "На втором ярусе висят мостовые краны и баки с горючим и водой. Одна искра — и док вспыхнет."},  // lore_depot_cranes
     {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // depot_gear_fork
     {"Настоящий билет в депо? Говорят, там до сих пор дрезина стоит на запасном пути.", "Пропуск путевой смены в порядке. Соблюдай график и не трогай стрелки без ордера.", "Масляная печать путей открывает тихие перегоны. Береги её от сырости.", "Карточка депо подтверждает доступ к ремонтным докам и рельсовым приборам. Ценная вещь.", "С таким пропуском можно спокойно рыться в вагонах депо — сторожа примут за своего.", "Промасленный пропуск машиниста депо! С таким документом у стрелочных будок меньше вопросов."},  // lore_depot_pass
     {"Тяжёлая железка — с такой и путь переведёшь, и от ползуна в тоннеле отобьёшься.", "Штатная рукоять перевода. Если снял со стрелки — верни в будку или сдай старшему смены.", "Жёлтый рычаг меняет дорогу стали. Помни, куда переводишь путь перед тревогой.", "Механический привод стрелки — редкая деталь депо. Пригодится при разблокировке тоннелей.", "За целый стрелочный рычаг механики депо отсыплют и патронов, и канистру топлива.", "Тяжёлый жёлтый рычаг стрелочного перевода! Без него путевую стрелку в депо не сдвинешь."},  // lore_depot_switch
     {"Золотые руки и добрый инструмент — в ремдоке без таких мастеров всё давно бы развалилось.", "Аварийный болторез и смола ЭДП ускоряют вскрытие и починку шлюзов. Держи в исправности.", "Железо режет замок, смола лечит трещину. Тот, кто чинит, дольше живёт в бетоне.", "Наличие режущего инструмента и эпоксидного компаунда расширяет возможности ремонта узлов.", "С болторезом на втором этаже любой запертый контейнер становится твоим за минуту.", "С болторезом и эпоксидкой в депо работа найдётся всегда: замки, хомуты и пробитые кожухи."},  // lore_depot_welding
-    {"На девятом хоть зелень и чистая вода есть, только в теплицы без маски лучше не лезть.", "Био-оранжерея — объект под санитарным режимом. Пропуск, маска и чистые руки.", "Наверху растёт тихий гриб и тёплый мох под белым стеклом. О чём спросишь?", "Девятый горизонт — фито-боксы и лаборатории НИИ ОВС. Задавай вопрос по делу.", "В оранжерее полно жратвы, лекарств и хрупкого стекла — главное не надышаться спорами.", "Девятый этаж — био-оранжерея и гидропоника. Стеклянные галереи, сырой грунт и белые саншлюзы."},  // ask_hydroponics
+    {"На девятом хоть зелень и чистая вода есть, только в теплицы без маски лучше не лезть.", "Био-оранжерея — объект под санитарным режимом. Пропуск, маска и чистые руки.", "Наверху растёт тихий гриб и тёплый мох под белым стеклом. О чём спросишь?", "На девятом хоть зелень растёт, но без маски споры мигом в лёгких осядут. Спрашивай.", "В оранжерее полно жратвы, лекарств и хрупкого стекла — главное не надышаться спорами.", "Девятый этаж — био-оранжерея и гидропоника. Стеклянные галереи, сырой грунт и белые саншлюзы."},  // ask_hydroponics
     {"Говорят, с девятого идёт вся крупа и грибная масса для пищеблока. Лишь бы трубы не перемёрзли.", "В стеклянных галереях обзор сквозной, но укрытий мало. Не разбей перегородку при стрельбе.", "Под стеклом земля помнит воду и свет. Не топчи грядку, которая кормит весь дом.", "Орошение фито-боксов поддерживает биомассу на девятом. Сбой насоса губит урожай за сутки.", "Разбил стекло — и ушёл коротким путём прямо через грядки с полным мешком пайков.", "Сводчатые стеклянные галереи тянутся вдоль гряд с субстратом и трубами орошения. Свет яркий, воздух влажный."},  // lore_hydro_galleries
     {"У белых шлюзов всегда пахнет хлоркой и углём — зато после них кашель отпускает.", "При выходе из фито-зоны проходи санобработку и меняй фильтр. Споры в лифт не тащить.", "Белый кафель смывает пыль с сапог и рук. Не обходи порог очищения.", "Саншлюзы девятого горизонта удерживают споровую взвесь внутри контура оранжереи.", "В белых шкафчиках саншлюза всегда лежат свежие ингаляторы, мази и чистые бинты.", "Белые саншлюзы отделяют оранжерею от жилых пролётов. Приказ о карантине висит у шлюза, с ним и запас угля."},  // lore_hydro_sanlock
     {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // hydro_gear_fork
@@ -722,20 +722,20 @@ inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = 
     {"Как лифт с девятого приходит с мешками — у нашей кухни праздник, хоть каша густая.", "Прямой санитарный коридор от оранжереи к жилому массиву. Следи за карантинными справками.", "Плоды верха спускаются во дворы Хрущей, а соль и хлеб возвращаются наверх.", "Гидропоника закрывает продовольственный и санитарный дефицит жилого шестого горизонта.", "Берёшь в Хрущах дешёвую соль и банки, на девятом меняешь на ингаляторы и спецпай.", "С био-оранжереи в Хрущи спускают крупу, грибную массу и мази, а наверх тянут тару, соль и бытовые бланки."},  // route_hydro_khrushi
     {"Соседи всё замечают — кто бинтом поделился, а кто чужой шкаф обчистил.", "На каждого в секторе есть учёт: отношение смены, поступки и выслуга.", "Стены и люди помнят след твоих рук. Хочешь услышать, что о тебе говорят?", "Репутация и накопленный опыт определяют уровень доверия на горизонтах.", "Здесь встречают по делам, а не по красивым словам. Ну, спрашивай, как на тебя смотрят.", "В Гигахруще память длинная: здесь помнят и кто выручил, и кто с ножом ходил. Что спросишь?"},  // ask_standing
     {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // relation_fork
-    {"Свой ты человек, проверенный. Для тебя и кипяток найдётся, и дверь всегда откроем.", "Полное доверие смены. С тобой можно идти в зачистку без оглядки на спину.", "Дверь знает твоё имя как доброе. Заходи к нашему порогу без страха.", "Высокий индекс доверия. Лаборатория готова делиться данными и приоритетным обменом.", "Уважаю. Ты слов на ветер не бросаешь — с тобой можно и крупное дело крутить.", "Тебе здесь верят как своему. За спиной ствол не держим — если прижмёт, прикроем."},  // lore_rel_trusted
-    {"Хороший ты сосед — с тобой спокойно и в очереди стоять, и за одной гермой сидеть.", "Нареканий по смене нет, держишь порядок. Продолжай в том же духе.", "Твой шаг ровный и не тревожит швы. Мы помним доброе отношение.", "Сотрудничество с вами продуктивно. Продолжайте сдавать пробы и держать порядок.", "Нормальный ты парень — без гнилых понтов. Поторгуем без наценки.", "С тобой дело иметь можно — лишнего шума не поднимаешь, людей не подставляешь."},  // lore_rel_friendly
+    {"Свой ты человек, проверенный. Для тебя и кипяток найдётся, и дверь всегда откроем.", "Полное доверие смены. С тобой можно идти в зачистку без оглядки на спину.", "Дверь знает твоё имя как доброе. Заходи к нашему порогу без страха.", "Тебе можно доверить даже ключи от автоклава. Для своих у нас и пробы, и обмен без очереди.", "Уважаю. Ты слов на ветер не бросаешь — с тобой можно и крупное дело крутить.", "Тебе здесь верят как своему. За спиной ствол не держим — если прижмёт, прикроем."},  // lore_rel_trusted
+    {"Хороший ты сосед — с тобой спокойно и в очереди стоять, и за одной гермой сидеть.", "Нареканий по смене нет, держишь порядок. Продолжай в том же духе.", "Твой шаг ровный и не тревожит швы. Мы помним доброе отношение.", "С тобой спокойно работать — не мешаешь замерам и не тянешь чужое со стола. Заходи ещё.", "Нормальный ты парень — без гнилых понтов. Поторгуем без наценки.", "С тобой дело иметь можно — лишнего шума не поднимаешь, людей не подставляешь."},  // lore_rel_friendly
     {"Отойди от нашего тамбура! После твоих выходок соседи тебя к порогу не подпустят.", "Знаем мы твои делишки. Руки на виду и говори быстро, пока смена терпит.", "За тобой тянется дурной след. Уйди с порога, пока тишина не ответила тебе.", "Протокол тебе не писан? Доверия — ниже плинтуса, жди конвой, а не разговор.", "Ты ещё смеешь подходить? Ещё шаг ближе — и разойдёмся по-плохому.", "Память у нас крепкая — сам виноват. Руки на виду, говори быстро и не задерживайся."},  // lore_rel_hostile
-    {"Жилец как жилец — ни плохого, ни особого добра пока не видел.", "В сводках не засвечен. Соблюдай режим — и проблем не будет.", "Ты ещё не назвал себя поступком. Время покажет, чей ты гость.", "Статистика по вам нейтральна. Проявите себя в работе с сектором.", "Пока мне на тебя плевать. Есть товар — показывай, нет — проходи мимо.", "Пока присматриваемся. Поживём-увидим, чего ты стоишь на деле."},  // lore_rel_neutral
+    {"Жилец как жилец — ни плохого, ни особого добра пока не видел.", "В сводках не засвечен. Соблюдай режим — и проблем не будет.", "Ты ещё не назвал себя поступком. Время покажет, чей ты гость.", "Присматриваюсь пока. Принесёшь целую пробу или не сорвёшь смену — тогда поговорим по-свойски.", "Пока мне на тебя плевать. Есть товар — показывай, нет — проходи мимо.", "Пока присматриваемся. Поживём-увидим, чего ты стоишь на деле."},  // lore_rel_neutral
     {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // deed_fork
-    {"Слыхал, ты людей вытаскивал, перевязывал — дай тебе бог здоровья, таких тут мало.", "Отмечено оказание помощи в секторе. Полевой медик на марше ценится выше стрелка.", "Кто закрывает чужую рану, укрепляет весь блок против волны.", "Зафиксировано оказание медпомощи. Ваша выживаемость и польза для блока высоки.", "Ты, говорят, народ штопаешь? Полезный навык — трогать тебя лишний раз не станут.", "Люди помнят, что ты перевязывал раненых. В этом доме живая рука с бинтом дороже золота."},  // lore_deed_healer
-    {"Шёпотом говорят, ты человека положил... Я в твои дела не лезу, только нас не трогай.", "По сводке за тобой числится труп. Патруль держит тебя на мушке — учти.", "Кровь на бетоне не высыхает быстро. Дом помнит каждый отнятый вдох.", "В летописи сектора отмечен летальный инцидент с вашим участием. Буду предельно осторожен.", "Значит, не боишься руки марать. Внизу это полезно, но спину теперь береги вдвойне.", "Слух по этажам ходит тяжёлый — за тобой уже тянется кровь. Люди обходят тебя стороной."},  // lore_deed_killer
-    {"Народ говорит, ты чужие карманы чистишь! При тебе свой мешок из рук не выпущу.", "Отмечен факт грабежа в секторе. Попадёшься на досмотре — спишем без протокола.", "Украденный хлеб горчит в темноте. Не бери чужое на глазах у блока.", "Зафиксировано хищение имущества. Доступ к открытым складам вам закрыт.", "Ловко чужое подрезаешь, но смотри — у своих на районе за крысятничество бьют больно.", "Про тебя шепчутся, что к чужому добру руки липнут. Здесь за такое быстро судят."},  // lore_deed_robber
-    {"Ты, говорят, драться любишь — у нас и без тебя синяков хватает, веди себя тише.", "Зафиксировано нарушение порядка и рукоприкладство. Остуди пыл, пока не закрыли.", "Удар рождает ответный удар и зовёт шум в коридор. Уйми руку.", "Отмечена агрессивная модель поведения. Рекомендую беречь силы для реальных угроз.", "Любишь махаться? В яме бы оценили, только смотри на ствол не нарвись.", "Знают, что ты скор на кулак. В тесных коридорах горячие долго не живут."},  // lore_deed_brawler
-    {"Честный ты человек, без тёмных пятен. С таким не страшно рядом жить.", "Личное дело чистое, нарушений нет. Так держать.", "Руки твои не запятнаны чужой бедой. Это редкий щит в Гигахруще.", "Отсутствие криминальных записей повышает ваш статус благонадёжности.", "Чистенький какой — ни крови, ни краж. Либо святой, либо хорошо прячешь концы.", "За тобой грязи в летописи не числится — ни крови, ни воровства. Редкая чистота по нашим временам."},  // lore_deed_clean
+    {"Слыхал, ты людей вытаскивал, перевязывал — дай тебе бог здоровья, таких тут мало.", "Отмечено оказание помощи в секторе. Полевой медик на марше ценится выше стрелка.", "Кто закрывает чужую рану, укрепляет весь блок против волны.", "Слышал, ты наших штопал прямо в пролёте. В этом бетоне живые руки с бинтом дороже любого прибора.", "Ты, говорят, народ штопаешь? Полезный навык — трогать тебя лишний раз не станут.", "Люди помнят, что ты перевязывал раненых. В этом доме живая рука с бинтом дороже золота."},  // lore_deed_healer
+    {"Шёпотом говорят, ты человека положил... Я в твои дела не лезу, только нас не трогай.", "По сводке за тобой числится труп. Патруль держит тебя на мушке — учти.", "Кровь на бетоне не высыхает быстро. Дом помнит каждый отнятый вдох.", "За тобой, говорят, уже труп числится... Держи ствол в пол, пока разговариваем.", "Значит, не боишься руки марать. Внизу это полезно, но спину теперь береги вдвойне.", "Слух по этажам ходит тяжёлый — за тобой уже тянется кровь. Люди обходят тебя стороной."},  // lore_deed_killer
+    {"Народ говорит, ты чужие карманы чистишь! При тебе свой мешок из рук не выпущу.", "Отмечен факт грабежа в секторе. Попадёшься на досмотре — спишем без протокола.", "Украденный хлеб горчит в темноте. Не бери чужое на глазах у блока.", "Это ты, значит, чужие шкафы чистишь? Убери руки от моих пробирок, пока охрану не кликнул!", "Ловко чужое подрезаешь, но смотри — у своих на районе за крысятничество бьют больно.", "Про тебя шепчутся, что к чужому добру руки липнут. Здесь за такое быстро судят."},  // lore_deed_robber
+    {"Ты, говорят, драться любишь — у нас и без тебя синяков хватает, веди себя тише.", "Кулаки чешутся? Ещё раз устроишь драку на марше — пойдёшь чистить коллектор без фильтра.", "Удар рождает ответный удар и зовёт шум в коридор. Уйми руку.", "Слышал, ты на людей кидаешься. Поберёг бы дурь для тварей — тут и без твоих кулаков тесно.", "Любишь махаться? В яме бы оценили, только смотри на ствол не нарвись.", "Знают, что ты скор на кулак. В тесных коридорах горячие долго не живут."},  // lore_deed_brawler
+    {"Честный ты человек, без тёмных пятен. С таким не страшно рядом жить.", "Личное дело чистое, нарушений нет. Так держать.", "Руки твои не запятнаны чужой бедой. Это редкий щит в Гигахруще.", "Ни крови за тобой, ни краж — редкий зверь в нашем стояке. Приятно иметь дело.", "Чистенький какой — ни крови, ни краж. Либо святой, либо хорошо прячешь концы.", "За тобой грязи в летописи не числится — ни крови, ни воровства. Редкая чистота по нашим временам."},  // lore_deed_clean
     {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // rank_fork
-    {"Ты ж настоящий старожил! Сколько самосборов ты уже пережил, страшно подумать.", "Серьёзная выслуга. Такому бойцу устав зачитывать не нужно — сам всё знаешь.", "Много циклов легло на твои плечи. Стены уже узнают твою поступь.", "Ваш полевой стаж превышает норму по сектору. Ваша оценка обстановки ценна.", "Матёрый зверь! С таким стажем тебя ни на одном этаже голыми руками не возьмёшь.", "Десять ступеней в Гигахруще просто так не набирают. Ты видел больше, чем половина этого стояка."},  // lore_rank_elder
-    {"Видно, что давно тут крутишься — взгляд спокойный, по мелочам не дёргаешься.", "Опыт есть, базовую обкатку прошёл. Можно доверять более сложные перегоны.", "Ты уже пережил первые зимы в бетоне. Иди дальше без гордыни.", "Средний уровень адаптации достигнут. Вы способны работать на смежных горизонтах.", "Обстрелянный уже, не салабон. Значит, знаешь, где брать и когда сваливать.", "Уже не новичок — обтёрся по этажам, знаешь цену воде, фильтру и вовремя закрытой двери."},  // lore_rank_seasoned
-    {"Новенький, что ли? Не робей, держись поближе к кухне и учи дорогу до убежища.", "Новобранец. Выполняй мелкие наряды, проверь снарягу и в глубину пока не суйся.", "Первый шаг в длинном коридоре самый шумный. Слушай больше, говори меньше.", "Начальная подготовка. Освой базовую сборку на станке и следи за запасом воды.", "Зелёный совсем! Смотри, чтобы на первом же углу тебя без сапог не оставили.", "Свежий ещё — по глазам видно. Слушай трубы, держи бинт и не спорь с сиреной."},  // lore_rank_green
+    {"Ты ж настоящий старожил! Сколько самосборов ты уже пережил, страшно подумать.", "Серьёзная выслуга. Такому бойцу устав зачитывать не нужно — сам всё знаешь.", "Много циклов легло на твои плечи. Стены уже узнают твою поступь.", "Столько циклов пережить и не свихнуться — это надо уметь. На твоё слово тут полагаются.", "Матёрый зверь! С таким стажем тебя ни на одном этаже голыми руками не возьмёшь.", "Десять ступеней в Гигахруще просто так не набирают. Ты видел больше, чем половина этого стояка."},  // lore_rank_elder
+    {"Видно, что давно тут крутишься — взгляд спокойный, по мелочам не дёргаешься.", "Опыт есть, базовую обкатку прошёл. Можно доверять более сложные перегоны.", "Ты уже пережил первые зимы в бетоне. Иди дальше без гордыни.", "Видно, что уже обтёрся по этажам и знаешь, откуда тянет хлором. Справишься и глубже.", "Обстрелянный уже, не салабон. Значит, знаешь, где брать и когда сваливать.", "Уже не новичок — обтёрся по этажам, знаешь цену воде, фильтру и вовремя закрытой двери."},  // lore_rank_seasoned
+    {"Новенький, что ли? Не робей, держись поближе к кухне и учи дорогу до убежища.", "Новобранец. Выполняй мелкие наряды, проверь снарягу и в глубину пока не суйся.", "Первый шаг в длинном коридоре самый шумный. Слушай больше, говори меньше.", "Совсем свежий ещё... Освой верстак, держи воду под рукой и не лезь вниз без маски.", "Зелёный совсем! Смотри, чтобы на первом же углу тебя без сапог не оставили.", "Свежий ещё — по глазам видно. Слушай трубы, держи бинт и не спорь с сиреной."},  // lore_rank_green
     {"Береги эту оранжевую коробочку — в нашем блоке целую АИ-2 уже полгода никто не видел.", "Штатная аптечка ГО. Держи в быстром доступе — в горячем секторе спасает секунды.", "Малый пенал гражданской обороны отводит боль и дрожь. Не трать его на царапину.", "АИ-2 даёт комплексную стабилизацию и фокус. Оптимальный резерв для глубоких вылазок.", "Целая АИ-2? Не продавай за гроши — она тебе жизнь спасёт, когда прижмут в тупике.", "Оранжевая коробочка АИ-2 — лучший друг на вылазке: пеналы гасят боль, шок и выравнивают руку."},  // lore_ai2_kit
     {"Резкая штука, аж слёзы текут, зато после обморока и духоты мигом в чувство приводит.", "Нашатырь держи на случай резкого рывка или контузии. Разбил, вдохнул — и вперёд.", "Острый дух прогоняет сонную муть и возвращает ясность шага.", "Пары аммиака рефлекторно стимулируют дыхательный центр и кратко повышают темп.", "Хороший пинок под нос, когда надо рвануть сквозь коридор быстрее пули.", "Ампула нашатыря сшибает дурман за секунду: один вдох — и ноги снова несут к герме."},  // lore_ammonia_field
     {"Ой, как эта коробочка трещит — аж мороз по коже! Зато заранее знаешь, когда бежать.", "Исправный газоанализатор ГХ-3 даёт лишнюю минуту на задраивание отсека. Береги батарею.", "Прибор чует дыхание волны раньше человеческого носа. Не игнорируй его голос.", "Детектор регистрирует первичный аэрозольный фронт за две минуты до фазы волны.", "С такой пищалкой ты успеешь обчистить комнату и закрыть герму раньше остальных.", "Детектор тумана щёлкает раньше сирены. Услышал частый треск — не жди гудка, ищи стальную створку."},  // lore_fog_detector
@@ -748,7 +748,7 @@ inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = 
     {"Настоящий кочегар! Спасибо, что держишь нам тепло на седьмом — без тебя бы вымерзли.", "Машинист котельной — нужный человек. С тобой не страшно лезть в горячий прорыв.", "Тот, кто дружит с котлом и трубным ключом, знает жар дома изнутри.", "Опыт работы в высокотемпературном и метановом контуре редок и крайне ценен.", "Кочегар? Значит, знаешь все тайные задвижки и бочки с горючим на седьмом.", "По обгоревшим крагам и хватке сразу видно кочегара теплоузла — тебя паром и метаном не испугаешь."},  // lore_boiler_stoker_ack
     {"Ты из тех грамотных, что на восьмом с машинами говорят? Починил бы нам табло у лифта.", "Оператор спецмашзала. Держи терминалы в строю — без них связь между блоками слепнет.", "Ты понимаешь стрекот лент, от которого у других гудит голова. Слушай их бережно.", "Коллега по машзалу! С таким навыком пайки и учёта вы незаменимы в спецархиве.", "Оператор ЭВМ? Значит, и терминал взломаешь, и любую плату в темноте соберёшь.", "Узнаю оператора ЭВМ — руки пахнут канифолью, а глаз сразу читает перфокарты и стойки."},  // lore_archive_sysop_ack
     {"Слава богу, успели за герму! Молчи, не стучи — переждём вой и посмотрим, кто уцелел.", "Створка задраена, контур держит. Ждём зелёного табло — и сразу выходим на зачистку очагов.", "Герма отсекла коридор. Слушай, как за сталью оседает пыль, и не откликайся на стук.", "Гермозона отсекла аэрозоль. Фиксируем длительность волны — после отбоя пробы будут свежайшими.", "Успели нырнуть за железо! Сидим тихо, держим стволы на проём — как стихнет, рвём первыми.", "За гермой в тамбуре переждём волну, пока снаружи гудит туман."},  // lore_hs
-    {"Наш интерес: тепло с #7 Котельной, лекарства с #12 Санчасти и мирный путь на #14 Базар.", "Держим шлюзы от #6 Хрущей и #8 Архива до #13 Подстанции и #-1 Метро — порядок прежде всего.", "На #4 Падике и #5 Блейме слушаем швы, а на #9 Гидропонике и #-2 Реакторе чтим глубину.", "Собираем пробы с #3 Коллектора и #9 Гидропоники, ленты с #8 Архива и замеры с #13 Подстанции.", "На #14 Базаре и #2 Депо берём патроны, а за сталью в #8 Архиве срываем лучший хабар.", "Держим связь от #-2 Реактора до #15 Скотобойни — кто не делится припасом, тот не дойдёт."},  // brief_faction
+    {"Нам бы тепло с #7 Котельной, кашу с #19 Столовой, бинты с #12 да мирный путь на #14 Базар.", "Кроем шлюзы от #6 Хрущей и #17 Вентбашни до #-2 Реактора и #20 Криосвода. Смена не кончается.", "На #4 Падике и #5 Блейме слушаем швы, а в #16 Виварии и #20 Криосводе чтим тишину льда.", "Тянем пробы из #16 Вивария и #20 Криосвода, ленты с #8 Архива и замеры с #13 Подстанции.", "На #14 Базаре сбываем, в #18 Прачечной отмываемся, а в #20 Криосводе и #-2 Реакторе срываем куш.", "Держим связь на всех двадцати ярусах — от #-2 Реактора до #20 Криосвода. Одиночки тут долго не ходят."},  // brief_faction
     {"Сосед с шестого писал! В ящике на площадке он и правда оставлял бинты и воду.", "Верная памятка: уход в лифтовый тамбур или к лестничной герме снижает потери.", "Человек с шестого услышал правду бетона: дерево не держит, спасает лишь сталь шлюза.", "Записка подтверждает замеры: герметичность жилых блоков есть только в тамбурах.", "Наводка на заначку у площадки #6 Хрущей — кто первый проверит ящик, того и бинт.", "Почерк из #6 Хрущей: жильцы поняли, что дверь квартиры не держит, а спасает тамбур у лифта."},  // react_note_khrushi
     {"Опять полезли к вентилям в #7 Котельной! После таких аварий по три дня вода холодная.", "Рапорт с #7 Котельной — улика саботажа. Без фонаря и верёвки к парящим щитам не лезь.", "Горячий пар в #7 Котельной заговорил раньше сирены — слесарь открыл затвор сам.", "Срыв задвижки № 3 объясняет залив щитовой на #7 Котельной. Нужна термоизоляция.", "В #7 Котельной щитовую залило, слесари ушли — у коллектора лежит бесхозный инструмент.", "Рапорт с #7 Котельной: задвижку № 3 сорвали руками, у парового коллектора и щитовой беда."},  // react_note_boiler
     {"Жуткая бумага из #8 Архива… Говорят, архивариусы из венткороба так и не вышли.", "Табель боеприпасов из #8 Архива — ценная вещь. На стеллаже 4-Б должен остаться ЗИП.", "Машзал #8 Архива помнит ушедшую смену. Не забирай их имена из картотеки без нужды.", "Опись #8 Архива подтверждает наличие магнитной ленты на стеллаже 4-Б.", "Стеллаж 4-Б и сейф в #8 Архиве — вот куда идти с болторезом, пока охрана занята.", "Опись из #8 Архива! Ночная смена заперлась в сейфовой, оставив ленты и табель на 4-Б."},  // react_note_archive
@@ -759,18 +759,17 @@ inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = 
     {"Если дрезина из #2 Депо дошла до #1 Кондуита, пути ещё держат — одному идти жутко.", "Накладная #2 Депо: в тупиковом вагоне лежит ЗИП, девятка и смазка для тугих герм.", "Железный вагон в #2 Депо встал у порога #1 Кондуита. В его чреве заперты ключ и патроны.", "Накладная #2 Депо фиксирует переброску инструмента и смазки к входу #1 Кондуита.", "Товарный вагон в #2 Депо с девяткой и ключом! Бери ящик ЗИПа, пока барыги не сняли.", "Корешок с #2 Депо! В вагоне у тупика перед #1 Кондуитом оставлен ящик ЗИПа с патронами."},  // react_note_depot
     {"В #4 Падике от этих крестов житья нет, хоть свёрток за щитком кому-то жизнь спасёт.", "Отметка #4 Падика: разметка у пролёта и тайник за сгоревшим щитком перед #5 Блеймом.", "Мел на марше #4 Падика ведёт лишь тех, кто не гасит свет перед #5 Блеймом.", "Записка #4 Падика: резервный фильтр за щитком пригодится при спуске в #5 Блейм.", "Фильтр и спички за щитком в #4 Падике — мелочь, а на входе в #5 Блейм дороже золота.", "Памятка #4 Падика: на пролёте мел сектантов, а за щитком лежит фильтр перед #5 Блеймом."},  // react_note_padic
     {"Ниже #14 Базара, на #15 Скотобойне, даже старые смены молчат… Без ствола не ходи.", "Шифровка #5 Блейма: фон в реле и потеря постов на #15 Скотобойне. Иди в полном боевом.", "Лента #5 Блейма поёт без тока, а за #14 Базаром, в глубине #15 Скотобойни, уже тихо.", "Осцилляция реле #5 Блейма требует замера; уровень #15 Скотобойни остаётся без связи.", "На #5 Блейме в реле редкие платы, а кто пройдёт ниже #14 Базара на #15 Скотобойню — сорвёт куш.", "Перфолента #5 Блейма: реле гудит без питания, а ниже #14 Базара, на #15 Скотобойне, связь пропала."},  // react_note_blame
-    {"Пока спокойно, но на нашем этаже за минуту всё меняется. Что приметил?", "Доклад по обстановке на точке: воздух, экипировка, укрытие.", "Прислушайся к плитам и воздуху. Что тревожит тебя здесь?", "Оценка локальной среды и защиты носителя. Уточни параметр.", "Смотри под ноги и на табло лифта — тогда доживёшь до смены.", "Оглянись: слушай шаг, проверяй трубы и держи герму в уме."},  // ask_status
+    {"Пока спокойно, но на нашем этаже за минуту всё меняется. Что приметил?", "Доклад по обстановке на точке: воздух, экипировка, укрытие.", "Прислушайся к плитам и воздуху. Что тревожит тебя здесь?", "Глаза от гари режет, дозиметр врёт, а ты ещё с вопросами... Ладно, что заметил?", "Смотри под ноги и на табло лифта — тогда доживёшь до смены.", "Оглянись: слушай шаг, проверяй трубы и держи герму в уме."},  // ask_status
     {"Держись цветных труб стояков — по ним легко выйти к лифту. В лифт без номера на табло не заходи!", "Тяжёлый шаг выдаёт на весь пролёт. Хлор и дым сбивай пробитой трубой с водой.", "Лифт, пришедший сам с запахом озона, — не кабина. А за тонкой штукатуркой часто прячут тайник.", "Штукатурка вскрывается ломом, вода осаждает хлорный туман, а редкие схемы стоят дороже ствола.", "Перегруз слышно за два коридора. Бери лёгкий ствол и схемы — за двадцать граммов бумаги дадут куш.", "Проверяй номер на табло лифта против Псевдолифта и стучи ломом по свежей штукатурке."},  // status_calm
-    {"Вижу, ты не с пустыми руками ходишь. О чём подсказать по снаряге?", "Осмотр экипировки и инструмента. Что интересует по комплекту?", "Вещи в руках говорят громче имени. Про какой знак спросишь?", "Правильный комплект решает исход вылазки. Уточните предмет.", "С таким добром на тебе есть о чём перетереть. Выкладывай.", "Хороший инструмент и броня спасают в пролёте вернее слов. Про что спросишь?"},  // ask_gear_tips
+    {"Вижу, ты не с пустыми руками ходишь. О чём подсказать по снаряге?", "Осмотр экипировки и инструмента. Что интересует по комплекту?", "Вещи в руках говорят громче имени. Про какой знак спросишь?", "Без толковой снаряги тут до первой сирены. Показывай, что в руках держишь.", "С таким добром на тебе есть о чём перетереть. Выкладывай.", "Хороший инструмент и броня спасают в пролёте вернее слов. Про что спросишь?"},  // ask_gear_tips
     {"Ого, настоящий ФОС! С таким прожектором хоть по затопленному подвалу гуляй.", "Штатный ФОС ликвидации. Янтарный луч не слепит звено и держит сырость.", "Тяжёлый жёлтый глаз ФОСа будит тени в углах. Гаси его, когда слышишь шаг.", "Аккумуляторный ФОС стабилен в пыли и аэрозоле. Отличный прибор для глубины.", "Жирный фонарь! В депо и коллекторе за живой ФОС отдадут пачку патронов.", "Аккумуляторный ФОС пробивает дым и тёмные шахты лучше карманного. Береги стекло."},  // lore_bunker_lantern
     {"С паяльником тебя в любом подъезде накормят — радиоточки у всех сдохли.", "Инструмент связиста. Пригодится для перепайки реле и терминалов сектора.", "Горячее жало сшивает мёртвую медь. Работай тихо и не жги канифоль зря.", "ЭПСН-40 незаменим для восстановления схем ЭВМ и силовых пускателей.", "С паяльником на #8 Архиве и #13 Подстанции соберёшь дорогие платы на обмен.", "Паяльник ЭПСН-40 чинит платы и реле в машзале #8 и на #13 Подстанции."},  // lore_soldering_iron
     {"Ты в их рясе ходишь? Не пугай соседей на лестнице, у нас и так нервы ни к чёрту.", "Культовое облачение. ОВБ за такое держит на особом контроле — руки на виду.", "Свой покров. Тихий шаг и чистая ткань — дверь узнает тебя без стука.", "Пропитанная ткань снижает пси-наводку, но слаба против кинетики и кислоты.", "В такой хламиде тебя свои за сектанта примут. Зато не гремишь железом.", "Ряса тихих не шумит при ходьбе и хранит тепло, но пулю держит плохо."},  // lore_cultist_robe
     {"Ну и броня на тебе! Как ты вообще по лестнице в таком железе поднимаешься?", "Штурмовой комплект. Надёжен под огнём, но на сирене следи за перегрузом!", "Тяжёлое железо громко бьёт в бетон. Внизу тебя услышат раньше, чем увидят.", "Высокая кинетическая стойкость, но без ИП-4 хлор и кислота всё равно опасны.", "Танк ходячий! Только если завоет сирена, в таком панцире к герме не успеешь.", "Тяжёлый бронекомплект держит пули, но вес режет шаг и гремит на весь пролёт."},  // lore_heavy_armor
-    {"На жилых ярусах проще всего отдышаться, продать хабар и набрать воды.", "Жилой пояс #4, #6 и торговый #14 — держим там порядок и проверяем документы.", "В жилых стенах тесно от голосов и тайн. О каком ярусе спросишь?", "Сектора #4, #6 и #14 — основные узлы обмена и снабжения. Уточните этаж.", "В общаге, Хрущах и на Базаре крутятся деньги и тайники. Про какой этаж?", "Жилые ярусы и рынок — там люди, бартер и спрятанные за штукатуркой заначки."},  // ask_floors_living
-    {"Вниз к трубам и рельсам без лома и маски лучше вообще не соваться.", "Промышленный пояс #2 Депо, #3 Коллектор и #7 Котельная. Выбирай сектор.", "Там бьются пар, кислота и масло. О какой жиле дома хочешь слышать?", "Инженерный контур #2, #3 и #7 критичен для всего стояка. Уточните ярус.", "В промзоне лучший инструмент и химия — если сам не сгоришь. О чём речь?", "Промзона этажей #2, #3 и #7: горячий пар, солярка на воде и кислотные лотки."},  // ask_floors_industrial
-    {"Наверху и светлее, и лекарства есть, но без маски в оранжерею и санчасть не ходи.", "Спецобъекты верхнего пояса: #8, #9, #12 и #13. По какому сектору сводка?", "Наверху гудят машины, поёт дуга и спят споры. Какой порог тебя зовёт?", "Научно-энергетический пояс #8–#13: архив, био-блок, санчасть и подстанция.", "Наверху лежат самые дорогие схемы, АИ-2 и пускатели. Куда нацелился?", "Верхние ярусы #8, #9, #12 и #13: машины ЭВМ, купола спор, изоляторы и высоковольтные залы."},  // ask_floors_upper
-    {"Про те этажи у нас шёпотом говорят — оттуда половина ушедших не возвращается.", "Глубинные режимные зоны #5, #1, #-1, #-2 и #15. Без ИП-4 и брони не лезь.", "Там стены тонкие и Шов дышит прямо в затылок. О какой глубине спросишь?", "Сектора повышенного риска с аномальной активностью. Выберите горизонт.", "Вот где настоящий куш и Дары Шва! Только с пустыми руками там сдохнешь.", "Дальние ярусы #5, #1, #-1, #-2 и #15: бездна, хлор, тоннели и реакторный фон."},  // ask_floors_deep
-    {"На #14 Базаре есть токарка, верстак и касса, но к чужим ларям с ломом не лезь!", "На #14 Базаре охрана стреляет за кражу без предупреждения. Сделки веди чисто.", "Шумный колодец #14 Базара. За свежей штукатуркой у доски объявлений прячут сейф.", "На #14 Базаре выгодно сбывать редкие описи и чертежи весом в двадцать граммов.", "В #14 Базаре ищи штукатурку рядом с доской объявлений — за ней кассовый ларь и сейф.", "#14 Базар — пять ярусов колодцев. Обрывок путевой схемы, синька реле, бирка с задвижки — бумажные улики там дороже стволов."},  // lore_bazaar
+    {"На жилых ярусах проще всего отдышаться, продать хабар и набрать воды.", "Жилой пояс #4, #6 и торговый #14 — держим там порядок и проверяем документы.", "В жилых стенах тесно от голосов и тайн. О каком ярусе спросишь?", "На четвёртом, шестом и Базаре хоть люди живые, но толкучка и грязь. Про какой ярус?", "В общаге, Хрущах и на Базаре крутятся деньги и тайники. Про какой этаж?", "Жилые ярусы и рынок — там люди, бартер и спрятанные за штукатуркой заначки."},  // ask_floors_living
+    {"Вниз к трубам и рельсам без лома и маски лучше вообще не соваться.", "Промышленный пояс #2 Депо, #3 Коллектор и #7 Котельная. Выбирай сектор.", "Там бьются пар, кислота и масло. О какой жиле дома хочешь слышать?", "На втором, третьем и седьмом — пар, кислота и мазут. Не суйся без сапог. О чём спросишь?", "В промзоне лучший инструмент и химия — если сам не сгоришь. О чём речь?", "Промзона этажей #2, #3 и #7: горячий пар, солярка на воде и кислотные лотки."},  // ask_floors_industrial
+    {"Наверху и светлее, и лекарства есть, но без маски в оранжерею и санчасть не ходи.", "Верхний пояс от #8 Архива до #19 Столовой. Хватает и хлорки, и беглых проб. По какому сектору?", "Наверху гудят машины, поёт дуга и спят споры. Какой порог тебя зовёт?", "Сверху вся наука и быт: #8 ЭВМ, #9 оранжерея, #12–#16 медики, #17 тяга, #18–#19 цеха. О чём речь?", "Наверху лежат самые дорогие схемы, АИ-2 и пускатели. Куда нацелился?", "Верхний пояс #8, #9, #12, #13 и дальние цеха #16–#19: машины, споры, изоляторы, прачечная и столовая."},  // ask_floors_upper
+    {"Про те этажи у нас шёпотом говорят — оттуда половина ушедших не возвращается.", "Режимные глубины и #20 Криосвод. Без ИП-4, брони и грелки там ляжешь на первой минуте. Куда лезешь?", "Там стены тонкие и Шов дышит прямо в затылок. О какой глубине спросишь?", "Внизу и в #20 Криосводе приборы сходят с ума быстрее людей. Про какую дыру тебе рассказать?", "Вот где настоящий куш и Дары Шва! Только с пустыми руками там сдохнешь.", "Крайние ярусы #5, #1, #-1, #-2, #15 и #20 Криосвод: бездна, хлор, реакторный фон и мёртвый лёд."},  // ask_floors_deep
     {"На #12 Санчасти в боксах заперты заражённые. Не бей стекло и не чиркай огнём!", "#12 Санчасть на карантине: аптечный сейф за ординаторской, в коридоре дезгаз.", "Белые палаты #12 Санчасти пахнут спиртом и страхом. За свежей штукатуркой есть схрон.", "В #12 Санчасти хранятся АИ-2, морфин и ПСИ-стабилизаторы. Работайте в ИП-4.", "Бросил искру в спирт #12 Санчасти — и очистил палату. А фармшкаф забирай с ломом.", "В #12 Санчасти вокруг стеклянных боксов разлит спирт — от искры сгорит вся палата."},  // lore_infirmary
     {"На #13 Подстанции дуга бьёт с верхних мостков, без фонаря ФОС туда не ходи.", "На #13 Подстанции ищи проржавевшую жесть у кабельной шахты — кислота проедает стык.", "Высокий зал #13 Подстанции гудит как колокол. Медный Якорь спит в высоковольтном шкафу.", "На #13 Подстанции пускатели ПМЕ-211 и релейный щиток 6 кВ: замкнёшь все шины крестом тумблеров — и линия держит нагрузку.", "Рядом с ржавой переборкой #13 Подстанции стоит бочка кислоты — плеснул и забрал шкаф!", "На #13 Подстанции в 50-метровом зале горит масло; тайник закрыт ржавой жестью у бочки кислоты."},  // lore_substation
     {"На #-1 Метро мраморный зал, верстак и касса, но в тёмных тоннелях сидят засады.", "#-1 Метро — режимный перегон. В шкафу дежурного лежат пропуска, ФОС и патроны.", "Под сводами #-1 Метро поезда молчат, а красный свет зовёт из-за тонкой штукатурки.", "На #-1 Метро проход к токарному цеху проедается кислотой из стоящей рядом бочки.", "В #-1 Метро бей ломом штукатурку напротив вагонов и лей кислоту в ржавую створку к ремцеху.", "В #-1 Метро напротив вагонов светится решётка за штукатуркой, а к ремцеху — ржавчина у кислоты."},  // lore_metro
@@ -783,30 +782,29 @@ inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = 
     {nullptr, nullptr, nullptr, nullptr, nullptr, "Мы из тихих у порога: слушаем бетон и швы, чтобы пережить то, что движется за стеной."},  // lore_who_cultists
     {nullptr, nullptr, nullptr, nullptr, nullptr, "Сотрудник НИИ ОВС: собираем пробы, ведём ленты ЭВМ и ищем закономерность Самосбора."},  // lore_who_scientists
     {nullptr, nullptr, nullptr, nullptr, nullptr, "Сам по себе хожу: кто успел вскрыть тайник и добежать до гермы — того и хабар."},  // lore_who_wild
-    {"Ниже четвёртого и сам не бывал, да и не тянет. Но про глубину всякое слыхал. О чём спрашиваешь?", "По глубоким ярусам докладываю коротко: метро, реактор, ствол. Выбирай.", "Чем ниже — тем ближе шов. О какой глубине хочешь услышать?", "Ниже четвёртого — особые условия: фон, герметичность. Уточните ярус.", "Глубину я топтал вдоль и поперёк. Спрашивай: метро, реактор, ствол.", "Глубина — это не этаж, это другая жизнь. Про метро, реактор или ствол спрашиваешь?"},  // ask_deep_floors
-    {"Метро! Дед мой там кнопкой служил. Спрашивай, про станцию или про тех, кто там сидит.", "По станции #-1 доложу по порядку. Что именно: зал, вагоны, тоннели?", "Мрамор под землёй помнит живую толпу. О чём спрашиваешь, гость?", "Станция #-1 — законсервированный объект с устойчивой средой. Уточните тему.", "Метро — мой кормчий округ. Спрашивай: станция, вагоны, завалы.", "Метро — сухой сундук на дне стояка. Что интересует: станция, вагоны или завалы?"},  // ask_metro
+    {"Метро! Дед мой там кнопкой служил. Спрашивай, про станцию или про тех, кто там сидит.", "По станции #-1 доложу по порядку. Что именно: зал, вагоны, тоннели?", "Мрамор под землёй помнит живую толпу. О чём спрашиваешь, гость?", "На #-1 под мрамором хоть сухо и верстак живой, да в тоннелях засады. Про что рассказать?", "Метро — мой кормчий округ. Спрашивай: станция, вагоны, завалы.", "Метро — сухой сундук на дне стояка. Что интересует: станция, вагоны или завалы?"},  // ask_metro
     {"Говорят, на #-1 станция мраморная — как в городе было. Дед мой там кнопкой работал.", "Станция #-1 — режимный объект: мрамор, касса, шкаф дежурного с пропусками.", "Мрамор на #-1 помнит живую толпу. Теперь стоящие там слушают шов.", "Мраморная облицовка #-1 уцелела. Хорошая точка: сухо, верстак, касса — рабочая база.", "Мрамор на колоннах не трожь: режим там строгий, а засады в тоннелях ещё строже.", "#-1 Метро — станция с настоящим мрамором. Колонны до сих пор стоят, только вода — по колено."},  // lore_metro_marble
     {"Вагоны на #-1 кто-то бронёй обшил. Живут там, как клещи в щели.", "Вагоны-бункеры на #-1 — чужая крепость. Без нужды не стучим: пусть сидят за своей сталью.", "Вагоны на путях стали ковчегами для тех, кто боится тишины. Сталь их бережёт — до срока.", "Вагоны на #-1 переделаны под убежища: листовая сталь, бойницы. Вентилируются скудно.", "Вагоны-бункеры — жирное место, но хозяева злые. Лезут только с фонарём и без глаз за спину.", "На путях #-1 стоят вагоны-бункеры. Сталь толстая, вход один — потому там и сидят те, кто не выходит."},  // lore_metro_vagons
     {"На #-1 завалы и тут, и там: ходили на вылазку к станции, вернулись не все.", "Завалы на #-1 разбираем по порядку: сверху лом, стыки — кислотой. И смотри под ноги.", "Завал на #-1 прибрал шедших. Шов иногда возвращает — не теми.", "Обвалы тоннелей #-1 стабилизировались. Но ржавая арматура держится на честном слове.", "Завалы на #-1 пробиваю кислотой и ломом — за ними ремцех, а в ремцехе хабар.", "Тоннели #-1 обвалило в паре мест. Разбирают ломом и кислотой — ржавый стык сгнивает за минуту."},  // lore_metro_zavaly
-    {"Про реактор и говорить страшно. Но спрашивай, чего уж тут.", "По #-2 докладываю по форме: щит, ров, фон. Выбирай.", "Реактор — та рана, через которую вошёл Шов. О чём спрашиваешь?", "#-2 — объект повышенной опасности. Уточните: БЩУ, кислотный ров или радиация.", "Реактор — место, где либо с деньгами, либо никак. Спрашивай.", "Реактор — сердце погребённое, а не мёртвое. Спрашивай: щит, ров или дозиметрию."},  // ask_reactor
+    {"Про реактор и говорить страшно. Но спрашивай, чего уж тут.", "По #-2 докладываю по форме: щит, ров, фон. Выбирай.", "Реактор — та рана, через которую вошёл Шов. О чём спрашиваешь?", "На #-2 счётчик захлёбывается ещё у лифта. Про БЩУ, кислотный ров или фон спрашиваешь?", "Реактор — место, где либо с деньгами, либо никак. Спрашивай.", "Реактор — сердце погребённое, а не мёртвое. Спрашивай: щит, ров или дозиметрию."},  // ask_reactor
     {"На #-2 за стеклом — все ручки и лампочки. Дед говорил: БЩУ, сердце станции.", "Галерея БЩУ на #-2 — узловая точка. В сейфе чертежи, у окошка дозиметр. Работаем вдвоём.", "За панелями БЩУ дремлет сила, что строила Шов. Тот, кто её будит, пусть молится тихо.", "БЩУ #-2 сохранила рабочие журналы и чертежи в сейфе. Уникальные данные, стоит риска.", "В сейфе на БЩУ #-2 чертежи — Базар за них даст столько, сколько весь годовой хабар.", "БЩУ на #-2 — панельная галерея, откуда всем реактором рулили. Сейф там до сих пор под замком."},  // lore_reactor_bshu
     {"Вокруг реактора ров с кислотой. Слышно, как он кипит — жить рядом нельзя.", "Кислотный ров на #-2 переходим только по мосткам. Оступился — до брони не дотронешься.", "Ров кислоты — как сторожевой пёс Шва. Он не пускает праздных.", "Концентрация кислоты во рту #-2 держится годами. Пары съедают фильтр вдвое быстрее.", "Ров кислоты на #-2 — для промысла подарок: столкнёшь в него тварь, и готово. Себя береги.", "Вокруг зала #-2 — кольцевой ров с кислотой. Мостки местами целые, но под ноги смотри каждым шагом."},  // lore_reactor_moat
     {"На #-2 дозиметры трещат, как балалайка на свадьбе. Мы туда и носа не кажем.", "Фон на #-2 сверх нормы. Дозиметр на груди, ИП-4 на лице, броня на теле — иначе не идём.", "Щелчок счётчика — голос глубины. Он предупреждает тех, кто умеет слушать.", "Мощность дозы на #-2 растёт ближе к БЩУ. Лимит пребывания — минуты, а не часы.", "На #-2 счётчик трещит — значит, и поживы рядом. Кто без дозиметра, тот уже на той стороне.", "На #-2 счётчик трещит уже на мостках. Кто без ИП-4 и брони — тому туда хода нет, и не геройство."},  // lore_reactor_dose
-    {"Наверх, к торговым колодцам, нам хода нет, но слухи доходят. Кого тебе рассказать?", "По верхним ярусам сведения скупые, но есть. Выбирай направление.", "Наверху шумно и людно, а шов тонок. О чём хочешь услышать?", "Верхние ярусы закрывают снабжение и производство. Уточните, какой интересует.", "Наверху я шерстил все карманы. Спрашивай: санчасть, подстанция, базар, скотобойня.", "Верхние ярусы — другая жизнь: наверху торг, власть и мясо. О ком спрашиваешь?"},  // ask_upper_floors
-    {"В санчасть нас кладут, когда совсем прижмёт. Спрашивай, только тихо — там карантин.", "По #12 доложу по пунктам: боксы, автоклавная, склад. Выбирай.", "Белые палаты пахнут спиртом и страхом. О чём спрашиваешь, гость?", "Санчасть — карантинная зона со строгим режимом. Уточните интересующий блок.", "На #12 лекарств — хоть коридором осыпайся, если знаешь, где стена тонка. Спрашивай.", "#12 Санчасть — белый этаж с карантином. Что интересует: изоляторы, автоклавная или склад?"},  // ask_infirmary
+    {"Наверх, к торговым колодцам, нам хода нет, но слухи доходят. Кого тебе рассказать?", "По верхним ярусам сведения скупые, но есть. Выбирай направление.", "Наверху шумно и людно, а шов тонок. О чём хочешь услышать?", "Наверху и спирт, и медь, и кровь в желобах — кому чего не хватает. Про какой ярус?", "Наверху я шерстил все карманы. Спрашивай: санчасть, подстанция, базар, скотобойня.", "Верхние ярусы — другая жизнь: наверху торг, власть и мясо. О ком спрашиваешь?"},  // ask_upper_floors
+    {"В санчасть нас кладут, когда совсем прижмёт. Спрашивай, только тихо — там карантин.", "По #12 доложу по пунктам: боксы, автоклавная, склад. Выбирай.", "Белые палаты пахнут спиртом и страхом. О чём спрашиваешь, гость?", "В двенадцатой белые стены, спирт и запертый второй бокс. Про что именно хочешь знать?", "На #12 лекарств — хоть коридором осыпайся, если знаешь, где стена тонка. Спрашивай.", "#12 Санчасть — белый этаж с карантином. Что интересует: изоляторы, автоклавная или склад?"},  // ask_infirmary
     {"В боксах заражённые сидят. Второй бокс так и стоит запертый — чего там ждали, уж не знаю.", "Изоляторы #12 на карантине. Бокс №2 закрыт изнутри — приёмный журнал к нему ведёт, не мы.", "Во втором боксе сидит тот, кто слышал шов целиком. Стекло хранит его слова.", "Бокс №2 #12 заперт изнутри по журналу приёма. Образцы оттуда — высшей чистоты, но подход только в ИП-4.", "Из второго бокса #12 гляделки вырезали. Хочешь журнал — он у сестры под подушкой, только не шуми.", "Карантинные изоляторы #12 — стеклянные боксы. Бокс номер два заперт с той стороны, и держат его не только болезнью."},  // lore_infirmary_quarantine
     {"В автоклавной спиртом воняет на весь пролёт. Ну и хорошо — значит, оружие там чистят.", "Автоклавная держит спирт и пар. Инструмент после неё как из магазина.", "Спирт в автоклавной гоняют и телу, и клинку. Чистота — та же молитва.", "Автоклавная работает на регламенте: спирт, пар, температура. Нарушать цикл нельзя.", "Автоклавную сторожат строже, чем сейф: за спирт там и в морг попадёшь. Знай меру.", "Спиртовая автоклавная — единственное место на ярусе, где кипяток и спирт по расписанию. Пахнет на весь марш."},  // lore_infirmary_autoclave
     {"Медсклад за ржавой дверью. Мужик один лил кислоту на петли — открыл и унёс больше, чем спине унести.", "Склад #12 заклинило давно: ржавчина по петлям. Порядок вскрытия — кислота в стык, и в сторону от створки.", "За ржавой дверью #12 лежит спасение. Кислота откроет тому, кто не боится испачкать руки.", "Медсклад #12 разгерметизирован: петли в ржавчине. АИ-2 и морфин там, но проверяйте пломбы.", "За ржавчиной на #12 — фармшкаф. Лей кислоту в дверь и держи лом наготове: шум соберёт соседей.", "Медсклад #12 за слоем ржавчины — дверь прихватило намертво. Кислота по ржавчине открывает за минуту."},  // lore_infirmary_storage
-    {"На подстанции нам делать нечего — убьёт. Но послушать про неё можно. О чём?", "По #13 — по регламенту: ванны, кабельное подполье, ржавый стык. Выбирай.", "Зал #13 гудит, как колокол. О чём хочешь услышать, гость?", "Подстанция #13 — высоковольтный объект. Уточните: масло, кабели или ремонт панелей.", "На #13 масло и медяки — рай и смерть в одном зале. Спрашивай.", "#13 Подстанция — масляное сердце стояка. Что интересует: ванны, подполье или ржавый стык?"},  // ask_substation
+    {"На подстанции нам делать нечего — убьёт. Но послушать про неё можно. О чём?", "По #13 — по регламенту: ванны, кабельное подполье, ржавый стык. Выбирай.", "Зал #13 гудит, как колокол. О чём хочешь услышать, гость?", "На тринадцатой шины 6 кВ гудят так, что пломбы ноют. Масло, подполье или ржавый стык?", "На #13 масло и медяки — рай и смерть в одном зале. Спрашивай.", "#13 Подстанция — масляное сердце стояка. Что интересует: ванны, подполье или ржавый стык?"},  // ask_substation
     {"Масло в трансформаторах, как похлёбка. Хватит одной искры — и весь зал в огне.", "Масляные ванны #13 горят без пощады. Огня в зал — никакого, лампу и ту берут взрывобезопасную.", "Масло #13 — чёрная купель. Оно помнит каждую дугу, что в нём тонула.", "Трансформаторное масло #13 держит дугу и жар. Сливайте при работах — иначе пожар.", "Масло из ванн #13 — валюта: им и огонь гасят, и костёр растопят. Только набирай тихо.", "Масляные ванны #13 — трансформаторы стоят в масле. Искра там — и горит весь зал, если рядом бочка топлива."},  // lore_substation_oil
     {"Под залом #13 кабельная дыра на весь квартал. Электрики туда спускались и не все выходили.", "Кабельное подполье #13 — метан и изоляция. Без замера воздуха спуск запрещён.", "Под полом #13 провода сплетаются, как жилы. Шов слышен там лучше всего.", "Кабельный уровень #13 накапливает метан. Прибор на газ — обязательный, без него не спускаемся.", "В подполье #13 кабели рвём и медь тащим. Только спичку там не держи — сгоришь с потрохами.", "Кабельное подполье тянется от зала #13 вглубь стояка. Свод низкий, изоляция старая — в метане там не чиркать."},  // lore_substation_cables
     {"У бочки кислоты на #13 ржавая жесть. Пролил — и панель раскрывается, как жестянка.", "Ржавый стык на #13 проедаем кислотой. Под жестью — оловянный шов, он держится дольше, но тоже уходит.", "Ржавчина #13 держится словом, кислота его смывает. За жестью — медный Якорь.", "Панель #13: слой ржавчины, под ним олово. Кислота растворяет ржавчину и открывает нишу за минуту.", "Хочешь в шкаф на #13? Лей кислоту на ржавчину — жесть осыпется, олово подденешь ломом.", "На панели #13 ржавая жесть с оловом под ней. Кислота проедает ржавчину — стык расходится, и панель открывается."},  // lore_substation_rust_tin
-    {"На базар мы только за солью ходим. Спрашивай, что тебе надо — народ там всякий.", "По #14 доложу скупо: режимный торг, свои порядки. Что именно нужно?", "Базар шумит, как улей перед грозой. О чём хочешь услышать?", "Базар — узел снабжения всего стояка. Уточните направление.", "Базар — мой второй дом и первая обида. Спрашивай, тут я мастер.", "#14 Базар — колодец, где всё продаётся, кроме совести. Что интересует: ярусы, лавки, токаря или контрабанду?"},  // ask_bazaar
+    {"На #14 Базаре есть токарка, верстак и касса, но к чужим ларям с ломом не лезь — пристрелят на месте.", "На #14 Базаре охрана за кражу бьёт без окрика. Ярусы, лавки, токарь, контрабанда — что нужно?", "Шумный колодец #14 Базара. За свежей штукатуркой у доски объявлений прячут сейф. О чём спросишь?", "На #14 Базаре выгодно сбывать чертежи весом в двадцать граммов и пробы с верхних этажей. Что ищешь?", "Базар — мой второй дом. Ищи штукатурку у доски объявлений — за ней ларь. Спрашивай, тут я свой.", "#14 Базар — пять ярусов шанхая. Обрывок схемы и бирка там дороже ствола, а за свежей штукатуркой прячут сейф."},  // ask_bazaar
     {"На базаре пять этажей лавок, и все похожие. Без метки на стене выйдешь к той же кассе, да без денег.", "Шанхай #14 — пять ярусов. Патруль ходит по внешнему кольцу, внутри — сам чёрт ногу сломал.", "Колодец #14 складывает ярусы, как ладони. Кто спешит — ходит кругами до самой тишины.", "Ярусы #14 повторяются в планировке, без метки блуждаешь по одинаковым залам. Отмечайте путь мелом.", "Пять ярусов шанхая — и в каждом свой закон. Внизу торгуют жратвой, наверху — тем, что с трупов.", "Базар — пять ярусов шанхая: ярус на ярусе, лавка на лавке. Мели кресты у лавок, шашкой меть проход — без метки ходишь кругами."},  // lore_bazaar_shanghai
     {"В оружейной лавке патроны дают не каждому, а химы вообще цапаются. Обращайся вежливо.", "Лавки #14 проверены: ствол и патроны — по предъявлению, кислота — по счёту. Наряд смотрит за этим строже.", "В химовой лавке #14 кислота стоит, как свеча. Смотри, чтоб она не жгла тебе карман.", "Оружейная лавка #14 ведёт учёт патронов, химовая — кислот и реактивов. Цены меняются с волной.", "Лавочник на #14 просит вдвое, если видит, что ты зелен. Торги веди спокойно, ствол в зачёт не свети.", "Оружейная и химовая лавки #14 работают без лишних глаз. Патроны — из-под полы, кислота — по предъявлению дела."},  // lore_bazaar_lavki
     {"Токарь на #14 — золотые руки. Он нам щиток подлатал, пока соседи в очереди стояли.", "Ремонт у токаря #14 — по прейскуранту. Инструмент после его рук держит дольше заводского.", "Токарь #14 снимает с железа дурь. После его стружки клинок поёт чисто.", "Токарка #14 восстанавливает детали по образцу. Несите изношенное целым комплектом.", "Токарь чинит всё, кроме репутации. За честную железяку — возьмёт мало, за палёную — не возьмёт вовсе.", "У токаря #14 точат и чинят всё — от ключа до спуска. Работа в срок, но за хлам доплатишь."},  // lore_bazaar_lathe
     {"Всё, что сверху украдено, у нас и оседает. Только глаза не задирай — сядешь по уши.", "Контрабанда через #14 — статья. То, что спустили с #12 и #15, мы изымаем. Но знать маршруты надо.", "Товар с верхних ярусов приходит через чужие руки. Часть цены оседает у порога — у нашего.", "Дефицит с #12 Санчасти и спирт с #15 идут контрабандой через #14. Спрос на оба — стабильный.", "С верхних ярусов тащат лекарство и патроны — у нас это товар. Кто несёт — с тем я в долю, кто спрашивает — тот покупает.", "Контрабанда с верхних ярусов идёт через #14 сплошняком. Что с #15 и #12 не унесли сторожа, то всплывает на базаре."},  // lore_bazaar_smuggle
-    {"Скотобойню мы называем тихо — а то приманю. Спрашивай, только без упоминаний.", "По #15 доложу по уставу: желоба, химия, вода. Выбирай.", "Скотобойня — тот край, где плоть ещё честнее духа. О чём хочешь услышать?", "Скотобойня #15 — опасная химическая среда. Уточните интересующий вопрос.", "На #15 я падал в желоб и вылезал с добычей. Спрашивай, кто лучше расскажет?", "#15 Скотобойня — верхний ярус, где кровь течёт по желобам. Что интересует: желоба, химию или воду?"},  // ask_slaughterhouse
+    {"Скотобойню мы называем тихо — а то приманю. Спрашивай, только без упоминаний.", "По #15 доложу по уставу: желоба, химия, вода. Выбирай.", "Скотобойня — тот край, где плоть ещё честнее духа. О чём хочешь услышать?", "На пятнадцатой кислота с кровью жжёт лёгкие за вдох. Про желоба, химию или бочки с водой?", "На #15 я падал в желоб и вылезал с добычей. Спрашивай, кто лучше расскажет?", "#15 Скотобойня — верхний ярус, где кровь течёт по желобам. Что интересует: желоба, химию или воду?"},  // ask_slaughterhouse
     {"На #15 кровь по желобам — по колено. После неё сапоги не отмываются, а память — тем паче.", "Желоба #15 — открытый след. Обход по ним выдаёт тебя каждой твари на ярусе. Держись перекрытий.", "Кровь в желобах #15 поёт. Кто идёт вдоль — вступает в разговор не в свою очередь.", "Желоба #15 держат постоянную влажность и запах. Биологическая среда — благоприятная для спор.", "Желоб на #15 — как тропа для зверя: по нему и ходишь, и след оставляешь. Хочешь жизни — держись выше.", "Желоба крови #15 тянутся через весь неф. Идти вдоль них — значит оставить след, который прочитает каждый."},  // lore_slaughter_drains
     {"Лей кислоту в кровь — газ такой, что глаза слезятся через две двери. Не смей, слышишь?", "Кислота по крови на #15 — удушающий газ на весь неф. Только по приказу и в ИП-4.", "Кровь и кислота рожают дыхание Шва. Дыши молча — или не дыши вовсе.", "Смешение крови с кислотой на #15 даёт токсичный газ. Вода осаждает его обратно в жидкость.", "Прольёшь кислоту в желоб на #15 — газ всех выкосит, кто без маски. В том и промысел, и беда.", "Кровь с кислотой на #15 даёт удушливый газ. Стоит пролить кислоту в желоб — весь неф накроет облаком."},  // lore_slaughter_blood_acid
     {"Воду на #15 не разливай — она там дороже патронов. Ею газ и тушат, и жизнь гонят.", "Водные бочки #15 — штатное средство против газа. Плеснуть в облако — оно осядет. Не стрелять по ним!", "Вода на #15 усмиряет дыхание Шва. Бочка целая — живой и ярус целый.", "Вода связывает токсичный газ #15 в безвредную жижу. Держите бочки целыми — это ваш фильтр.", "Бочки с водой на #15 — жизнь для своих и ловушка для дураков. Прострелишь — сам же и задохнёшься.", "Бочки с водой на #15 — спасение: плесни в газовое облако, и оно осядет. Разбивать их — брать грех на душу."},  // lore_slaughter_water
@@ -815,8 +813,10 @@ inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = 
     {"Бетонник — это ж сразу беги. А бетоноед пол точит — где он прошёл, там и провалится.", "Бетонник — тяжёлая цель, скульптура маскируется под памятник, бетоноед рушит перекрытия. Огнём и кислотой, не в лоб.", "Бетонник — гнев стояка, скульптура — его память, бетоноед — его голод. Не стой на их пути.", "Три формы: бетонник штурмует, скульптура стоит неподвижно до сближения, бетоноед разрушает основание. Держитесь перекрытий.", "Скульптуру я раз принял за памятник — насилу ноги унёс. Бетоноеда по свежему провалу ищи, бетонника — по грохоту.", "Каменных тварей берегись трёх: бетонник рушит стены, скульптура оживает вплотную, бетоноед точит пол — где прошёл, там провал."},  // lore_stone_threats
     {"Ой, сердце выпрыгивает... Сядь, дыши ртом, руки в стороны. Ревун отгремит — выйдем, куда ж денемся.", "Контур держит, фаза активная. Никаких движений к створке, тишина в отсеке — приказ.", "Сбор ходит снаружи и ищет, кто откликнется. Сиди тихо — глухой он не станет, но и ты молчи.", "Активная фаза за контуром. Сохраняем неподвижность и дозиметрию — волну пережидаем.", "Сидим и молчим, как мыши в подполье. Кто сунется к створке — тот сам себе могилу копает.", "Волна в отражённую фазу, а ты за сталью — это жизнь. Дышим ртом, не стучим, засов не трогаем, сколько бы ни ломились."},  // hermetic_panic
     {"Нет уж, посидим. Дядя Фёдор в прошлый раз открыл пораньше — и всё, больше его не видели.", "Открытие засова до зелёного табло — самовольство. Табло погаснет — тогда и открываем, по одному.", "Стук бывает и зовёт, и выманивает. Открой створку — впустишь гостя, который не уйдёт.", "Данные однозначны: тишина после волны обманчива, отбой фиксирует табло. Держим контур.", "Хочешь открыть — открывай. Только я в этот раз твой порыв делить не буду, стой в стороне.", "Откроешь засов в разгар волны — впустишь то, от чего сидим. Тишина снаружи бывает приманкой; ждём зелёного табло."},  // hermetic_debate
-    {"Ну, счастливчик, гуляй! Только банкомёт теперь запомнит твоё лицо.", "Партия за тобой. Учёт веду честно — но рекорды свои не афишируй.", "Кости запомнили твою руку. Второй раз подряд они такого не прощают.", "Серия удачных исходов. Статистически подозрительно — но стол терпит.", "Забирай, везунчик. Но второй раз кряду у меня не бывает — учти.", "Вот это партия! Кости тебя запомнили — не дразни их второй раз подряд."},  // d_win2
-    {"Ишь, расправился! Ладно, сходи водички попей — а как остынешь, так и доиграем.", "Не повезло — бывает. Привал до следующего кона, ставку не возвращаю.", "Ты дал больше, чем взял стол. Шов видит щедрых — придёт день, и вернётся.", "Отрицательный исход зафиксирован. Рекомендую перерыв — серия затянулась.", "Сегодня не твой день, брат. Иди отдышись — стол никуда не уйдёт.", "Кости не любят жадных. Отдохни, постучи — и приходи ровным."},  // d_lose2
+    {"На #20 Криосводе дыхание в лёд схватывает на лету! Сын соседа туда за хабаром поехал — вернули только фонарь.", "#20 Криосвод — законсервированный хладокомбинат. Четыре бака, мостики над провалом и запертые сейфы ГУСЛ. Не мёрзни на месте.", "В #20 Криосводе Шов спит под синим инеем. Лёд хранит старые тела целыми — не буди их лишним выстрелом.", "#20 Криосвод держит глубокий минус на четырёх резервуарах. В верхних гермосекторах лежат нетронутые папки Т3 и редкие пробы.", "В #20 Криосводе зубы стучат, зато в дальнем криосейфе лежит самый жирный куш во всём стояке — бери ключ и тёплый спирт!", "#20 Криосвод — три яруса мёртвого холода и четыре крио-резервуара. Внизу дренаж, наверху мостики, в сейфах — чертежи Т3."},  // lore_cryo_vault
+    {"На #19 Столовую ходим за крупой, на #18 Прачечной бельё хлоркой жгут, а к #16 Виварию и #17 Вентбашне близко не подходим!", "#16 Виварий — стеклянные камеры, #17 Вентбашня — главная тяга, #18 Прачечная — дезкамеры, #19 Столовая — пищеблок. Везде свои затворы.", "Ветер гудит в #17 Вентбашне, хлорка моет #18 Прачечную, #19 Столовая кормит, а в #16 Виварии за стеклом не спят.", "#16 Виварий — закрытый корпус с камерами содержания; на #17 стоят клапаны тяги, на #18 дезцех, а пищеблок теперь на #19.", "На #19 Столовой бери консервы, на #18 Прачечной — химию и тряпки, в #17 Вентбашне и #16 Виварии — чистый спецхабар и стволы.", "Выше бойни — #16 Виварий НИИ, #17 Вентбашня, #18 Фабра-прачечная и #19 Столовая. Столовую давно перевели с десятого на девятнадцатый!"},  // lore_upper_new
+    {"Свят-свят, убери эту штуку из-под куртки! У меня от одного вида твоей железки из Шва зубы сводит!", "Неуставной артефакт Шва! ОВБ за такое списывает без рапорта — но в Самосборе, врать не буду, эта дрянь спасает.", "Ты носишь на себе Дар Шва... Он даёт мощь, но забирает сон, шаг или покой за гермой. Не забудь, кто кому служит.", "Чёрт, да на тебе живой артефакт Шва! Мой прибор только что сдох! Дай хоть запишу — как ты терпишь его обратный эффект?", "Ну ты и отморозок — нацепил Дар Шва прямо на себя! Барыги за него полсклада отвалят, если сам раньше не загнёшься.", "На тебе Дар Шва — Зажим, Глазница или Медный Якорь! Сила в нём дикая, но цену с тела он дерёт без жалости."},  // lore_seam_gifts
+    {"Ой, не маши топором у двери! Хотя с таким железом хоть не страшно ночью к лифту спускаться.", "Аварийный топор ГУСЛ — вещь безотказная: патронов не просит, дверь рубит, а по панцирю бьёт как кувалда.", "Тяжёлое лезвие режет и доску, и плоть. Но помни: удар железа слышит весь марш.", "Отличный инструмент прорыва: с длинным рычагом топор пробивает перегородки там, где нож бесполезен.", "Вот это аргумент! С таким топором на Базаре и в коллекторе с тобой сразу вежливо разговаривают.", "Добротный топор в руках: и доску с гипсом снесёт, и тварь на замахе осадит. Только плечо не рви в узком проходе."},  // lore_axes
 };
 
 inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswers = {{
@@ -828,7 +828,7 @@ inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswe
     DialogueAnswer{{3, 4}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 17},  // meeting
     DialogueAnswer{{29, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 31},  // meeting
     DialogueAnswer{{36, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 67},  // meeting
-    DialogueAnswer{{81, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 250},  // meeting
+    DialogueAnswer{{81, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 248},  // meeting
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, kNoDialogue},  // meeting
     DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::Silent), ConvDoor::None, kNoProgram, 0, 3},  // quest
     DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::NoNeed), ConvDoor::None, kNoProgram, 0, 4},  // quest
@@ -861,10 +861,8 @@ inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswe
     DialogueAnswer{{kNoCond, kNoCond}, 1, ConvDoor::None, kNoProgram, 0, 27},  // d_hold
     DialogueAnswer{{kNoCond, kNoCond}, 2, ConvDoor::None, kNoProgram, 0, 28},  // d_hold
     DialogueAnswer{{3, 4}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 17},  // d_win
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 252},  // d_win
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 0},  // d_win
     DialogueAnswer{{3, 4}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 17},  // d_lose
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 253},  // d_lose
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 0},  // d_lose
     DialogueAnswer{{kNoCond, kNoCond}, 0, ConvDoor::None, kNoProgram, 0, 30},  // d_leave
     DialogueAnswer{{kNoCond, kNoCond}, 0, ConvDoor::None, kNoProgram, 0, 34},  // dice31
@@ -927,9 +925,9 @@ inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswe
     DialogueAnswer{{70, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 174},  // ask_survival
     DialogueAnswer{{81, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 184},  // ask_survival
     DialogueAnswer{{82, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 181},  // ask_survival
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 245},  // ask_survival
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 246},  // ask_survival
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 247},  // ask_survival
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 248},  // ask_survival
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 249},  // ask_survival
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 44},  // ask_survival
     DialogueAnswer{{25, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 69},  // unmasked_fork
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 70},  // unmasked_fork
@@ -951,7 +949,7 @@ inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswe
     DialogueAnswer{{74, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 177},  // ask_deep
     DialogueAnswer{{80, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 178},  // ask_deep
     DialogueAnswer{{108, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 195},  // ask_deep
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 220},  // ask_deep
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 206},  // ask_deep
     DialogueAnswer{{67, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 200},  // ask_deep
     DialogueAnswer{{68, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 85},  // ask_deep
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 44},  // ask_deep
@@ -994,7 +992,7 @@ inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswe
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 155},  // ask_routes
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 156},  // ask_routes
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 185},  // ask_routes
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 229},  // ask_routes
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 227},  // ask_routes
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 56},  // ask_routes
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 52},  // ask_routes
     DialogueAnswer{{45, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 126},  // hazard_gasfire_fork
@@ -1027,7 +1025,7 @@ inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswe
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 163},  // ask_standing
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 169},  // ask_standing
     DialogueAnswer{{91, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 168},  // ask_standing
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 214},  // ask_standing
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 213},  // ask_standing
     DialogueAnswer{{109, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 159},  // ask_standing
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 44},  // ask_standing
     DialogueAnswer{{85, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 159},  // relation_fork
@@ -1051,7 +1049,7 @@ inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswe
     DialogueAnswer{{19, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 43},  // ask_status
     DialogueAnswer{{25, 27}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 68},  // ask_status
     DialogueAnswer{{40, 41}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 71},  // ask_status
-    DialogueAnswer{{47, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 213},  // ask_status
+    DialogueAnswer{{47, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 212},  // ask_status
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 0},  // ask_status
     DialogueAnswer{{37, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 74},  // ask_gear_tips
     DialogueAnswer{{51, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 199},  // ask_gear_tips
@@ -1060,10 +1058,13 @@ inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswe
     DialogueAnswer{{54, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 201},  // ask_gear_tips
     DialogueAnswer{{55, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 202},  // ask_gear_tips
     DialogueAnswer{{14, 16}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 78},  // ask_gear_tips
+    DialogueAnswer{{110, 111}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 253},  // ask_gear_tips
+    DialogueAnswer{{112, 113}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 252},  // ask_gear_tips
+    DialogueAnswer{{114, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 252},  // ask_gear_tips
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 44},  // ask_gear_tips
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 53},  // ask_floors_living
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 54},  // ask_floors_living
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 207},  // ask_floors_living
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 236},  // ask_floors_living
     DialogueAnswer{{99, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 186},  // ask_floors_living
     DialogueAnswer{{107, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 194},  // ask_floors_living
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 52},  // ask_floors_living
@@ -1073,66 +1074,62 @@ inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswe
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 52},  // ask_floors_industrial
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 111},  // ask_floors_upper
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 138},  // ask_floors_upper
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 207},  // ask_floors_upper
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 208},  // ask_floors_upper
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 209},  // ask_floors_upper
     DialogueAnswer{{104, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 191},  // ask_floors_upper
     DialogueAnswer{{105, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 192},  // ask_floors_upper
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 251},  // ask_floors_upper
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 52},  // ask_floors_upper
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 55},  // ask_floors_deep
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 145},  // ask_floors_deep
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 209},  // ask_floors_deep
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 210},  // ask_floors_deep
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 211},  // ask_floors_deep
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 212},  // ask_floors_deep
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 219},  // ask_floors_deep
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 223},  // ask_floors_deep
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 250},  // ask_floors_deep
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 52},  // ask_floors_deep
-    DialogueAnswer{{62, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 215},  // partner_faction_fork
-    DialogueAnswer{{63, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 216},  // partner_faction_fork
-    DialogueAnswer{{64, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 217},  // partner_faction_fork
-    DialogueAnswer{{65, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 218},  // partner_faction_fork
-    DialogueAnswer{{83, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 219},  // partner_faction_fork
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 215},  // partner_faction_fork
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 221},  // ask_deep_floors
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 225},  // ask_deep_floors
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 145},  // ask_deep_floors
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 81},  // ask_deep_floors
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 222},  // ask_metro
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 223},  // ask_metro
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 224},  // ask_metro
+    DialogueAnswer{{62, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 214},  // partner_faction_fork
+    DialogueAnswer{{63, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 215},  // partner_faction_fork
+    DialogueAnswer{{64, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 216},  // partner_faction_fork
+    DialogueAnswer{{65, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 217},  // partner_faction_fork
+    DialogueAnswer{{83, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 218},  // partner_faction_fork
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 214},  // partner_faction_fork
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 220},  // ask_metro
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 221},  // ask_metro
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 222},  // ask_metro
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 206},  // ask_metro
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 224},  // ask_reactor
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 225},  // ask_reactor
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 226},  // ask_reactor
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 227},  // ask_reactor
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 228},  // ask_reactor
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 220},  // ask_reactor
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 230},  // ask_upper_floors
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 234},  // ask_upper_floors
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 238},  // ask_upper_floors
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 243},  // ask_upper_floors
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 206},  // ask_reactor
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 228},  // ask_upper_floors
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 232},  // ask_upper_floors
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 236},  // ask_upper_floors
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 241},  // ask_upper_floors
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 118},  // ask_upper_floors
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 231},  // ask_infirmary
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 232},  // ask_infirmary
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 233},  // ask_infirmary
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 229},  // ask_infirmary
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 230},  // ask_infirmary
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 231},  // ask_infirmary
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 227},  // ask_infirmary
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 233},  // ask_substation
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 234},  // ask_substation
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 235},  // ask_substation
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 236},  // ask_substation
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 237},  // ask_substation
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 229},  // ask_substation
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 227},  // ask_substation
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 237},  // ask_bazaar
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 238},  // ask_bazaar
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 239},  // ask_bazaar
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 240},  // ask_bazaar
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 241},  // ask_bazaar
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 242},  // ask_bazaar
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 229},  // ask_bazaar
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 227},  // ask_bazaar
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 242},  // ask_slaughterhouse
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 243},  // ask_slaughterhouse
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 244},  // ask_slaughterhouse
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 245},  // ask_slaughterhouse
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 246},  // ask_slaughterhouse
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 229},  // ask_slaughterhouse
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 251},  // hermetic_panic
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 227},  // ask_slaughterhouse
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 249},  // hermetic_panic
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 184},  // hermetic_panic
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 0},  // hermetic_panic
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 184},  // hermetic_debate
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 250},  // hermetic_debate
-    DialogueAnswer{{3, 4}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 17},  // d_win2
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 0},  // d_win2
-    DialogueAnswer{{3, 4}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 17},  // d_lose2
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 0},  // d_lose2
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 248},  // hermetic_debate
 }};
 
 inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerText = {{
@@ -1177,10 +1174,8 @@ inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerTe
     "",
     "",
     "СЫГРАТЬ ЕЩЁ",
-    "ЧТО БАНКИР СКАЖЕТ?",
     "ХВАТИТ",
     "СЫГРАТЬ ЕЩЁ",
-    "ЧТО СКАЖЕШЬ?",
     "ХВАТИТ",
     "",
     "",
@@ -1213,8 +1208,8 @@ inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerTe
     "НАЗАД",
     "ЖИЛЫЕ И БАЗАР (#4/#6/#14)",
     "ПРОМЗОНА (#2/#3/#7)",
-    "ВЕРХНИЕ (#8/#9/#12/#13)",
-    "ГЛУБИНЫ (#5/#1/#-1/#-2/#15)",
+    "ВЕРХНИЕ (#8/#9/#12/#13/#16..#19)",
+    "ГЛУБИНЫ И КРИОСВОД (#5/#1/#-1/#-2/#15/#20)",
     "ПРО ЛИФТЫ",
     "ПРО ВЕРХНИЕ БАЛКИ",
     "ПРО ПРЫЖКИ В ШАХТАХ",
@@ -1376,6 +1371,9 @@ inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerTe
     "ПРО РЯСУ КУЛЬТИСТА",
     "ПРО ТЯЖЁЛУЮ БРОНЮ",
     "ПРО СНАРЯГУ И ХОД",
+    "ПРО ТОПОР В РУКАХ",
+    "ПРО ДАР ШВА (ЗАЖИМ/ГЛАЗНИЦА)",
+    "ПРО МЕДНЫЙ ЯКОРЬ ШВА",
     "НАЗАД",
     "ПРО ПАДИК (#4)",
     "ПРО ХРУЩИ (#6)",
@@ -1393,12 +1391,16 @@ inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerTe
     "ПРО ПОДСТАНЦИЮ (#13)",
     "ПОКАЗАТЬ ЛИСТОК #12 САНЧАСТИ",
     "ПОКАЗАТЬ ЖУРНАЛ #13 ПОДСТАНЦИИ",
+    "ПРО ЦЕХА И СТОЛОВУЮ (#16..#19)",
     "НАЗАД",
     "ПРО БЛЕЙМ (#5)",
     "ПРО ГЛУБИННЫЙ СТВОЛ (#1)",
     "ПРО МЕТРО (#-1)",
     "ПРО РЕАКТОР (#-2)",
     "ПРО СКОТОБОЙНЮ (#15)",
+    "ПРО МЕТРО (#-1): СТАНЦИЯ И ВАГОНЫ",
+    "ПРО РЕАКТОР (#-2): БЩУ И РОВ",
+    "ПРО КРИОСВОД (#20)",
     "НАЗАД",
     "",
     "",
@@ -1406,10 +1408,6 @@ inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerTe
     "",
     "",
     "",
-    "ПРО МЕТРО (#-1)",
-    "ПРО РЕАКТОР (#-2)",
-    "ПРО СТВОЛ (#1)",
-    "НАЗАД",
     "ПРО СТАНЦИЮ",
     "ПРО ВАГОНЫ-БУНКЕРЫ",
     "ПРО ЗАВАЛЫ",
@@ -1445,10 +1443,6 @@ inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerTe
     "НАЗАД",
     "ПЕРЕЖДЁМ В ТИШИНЕ",
     "НАЗАД",
-    "СЫГРАТЬ ЕЩЁ",
-    "ХВАТИТ",
-    "СЫГРАТЬ ЕЩЁ",
-    "ХВАТИТ",
 }};
 
 inline constexpr std::array<DialogueEntry, kDialogueEntryCount> kDialogueEntries = {{
