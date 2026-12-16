@@ -144,7 +144,7 @@ inline constexpr ClinicRect kLabS2Cands[3] = {
     {110, 110, 122, 122},
 };
 
-}  // namespace
+}
 
 ClinicRect clinic_lab_s2(int number, std::uint32_t seed) {
     const std::uint32_t ix =
@@ -201,15 +201,7 @@ void lab_stamp_base(MacroGrid& g, SubField<CellType>& sm, int number,
             const bool collector = lab_in_collector_zone(x, y) &&
                                    !((x % 8) == 0 && (y % 8) == 0);
             const bool hatch = lab_is_hatch(x, y);
-            if (collector && !hatch) {
-                if (((x * 13 + y * 7) % 9) == 0) {
-                    for (int sz = 0; sz <= 1; ++sz)
-                        put_bits(g, sm, x, y, 1, sz, kLabAllBits, m.blood);
-                } else if (((x * 7 + y * 13) % 11) == 0) {
-                    for (int sz = 0; sz <= 1; ++sz)
-                        put_bits(g, sm, x, y, 1, sz, kLabAllBits, m.acid);
-                }
-            } else {
+            if (!(collector && !hatch)) {
                 put_cell(g, sm, x, y, 1, m.dirty_concrete);
             }
 
@@ -326,17 +318,25 @@ void lab_stamp_ramp(MacroGrid& g, SubField<CellType>& sm, const LabMats& m,
         for (int lane = 0; lane < 2; ++lane) {
             const int x = x0 + dx * i + ((dy != 0) ? lane : 0);
             const int y = y0 + dy * i + ((dx != 0) ? lane : 0);
-            for (int sx = 0; sx < kSubDim; ++sx) {
-                const int s = i * kSubDim + sx;
+            for (int step = 0; step < kSubDim; ++step) {
+                const int s = i * kSubDim + step;
                 const int h = baseTop + ((s + 1) * rise) / total;
                 const int z = h >> 3;
                 const int wz = h & 7;
+                std::uint64_t slice = 0ull;
+                if (dx != 0) {
+                    const int pos = dx > 0 ? step : (kSubDim - 1 - step);
+                    slice = lab_rect_mask(pos, pos, 0, kSubDim - 1);
+                } else {
+                    const int pos = dy > 0 ? step : (kSubDim - 1 - step);
+                    slice = lab_rect_mask(0, kSubDim - 1, pos, pos);
+                }
                 for (int zz = (baseTop >> 3) + 1; zz < z; ++zz)
-                    put_cell(g, sm, x, y, zz, m.concrete);
+                    for (int w = 0; w < kSubDim; ++w)
+                        put_bits(g, sm, x, y, zz, w, slice, m.concrete);
                 for (int w2 = 0; w2 < wz; ++w2)
-                    put_bits(g, sm, x, y, z, w2, kLabAllBits, m.concrete);
-                put_bits(g, sm, x, y, z, wz, lab_rect_mask(sx, sx, 0, 7),
-                         m.tread);
+                    put_bits(g, sm, x, y, z, w2, slice, m.concrete);
+                put_bits(g, sm, x, y, z, wz, slice, m.tread);
             }
         }
     }
@@ -359,7 +359,7 @@ void lab_stamp_ramps(MacroGrid& g, SubField<CellType>& sm) {
 
     for (int i = 0; i < 4; ++i) {
         const ClinicCamera& c = kClinicCameras[i];
-        const int rx = (i < 2) ? (c.cx - 2) : (c.cx - 2);
+        const int rx = c.cx - 2;
         lab_stamp_ramp(g, sm, m, rx, c.cy + kClinicCameraHalf + 1, 1, 0, 8,
                        groundTop, trayTop - groundTop);
     }
@@ -470,6 +470,22 @@ void clinic_lab_apply_rules(World& world, int number, const FloorSpec&,
             for (int sy = 2; sy < 6; ++sy)
                 put_atom(world, c.cx + dx, py, 13, 3, sy, 0,
                          (i & 1) == 0 ? m.acid : m.alcohol);
+        }
+    }
+
+    const MacroGrid& g = world.grid();
+    for (int y = 24; y <= 103; ++y) {
+        for (int x = 24; x <= 103; ++x) {
+            if (((x % 8) == 0 && (y % 8) == 0) || lab_is_hatch(x, y)) continue;
+            if (!g.mask(x, y, 1).empty()) continue;
+            CellType fluid = kCellAir;
+            if (((x * 13 + y * 7) % 9) == 0) fluid = m.blood;
+            else if (((x * 7 + y * 13) % 11) == 0) fluid = m.acid;
+            if (fluid == kCellAir) continue;
+            for (int sz = 0; sz <= 1; ++sz)
+                for (int sy = 1; sy < kSubDim; sy += 2)
+                    for (int sx = 1; sx < kSubDim; sx += 2)
+                        put_atom(world, x, y, 1, sx, sy, sz, fluid);
         }
     }
 }
@@ -594,9 +610,9 @@ std::uint32_t clinic_lab_rooms(int number, std::uint32_t seed, FloorRooms& out,
     vFoyer[kVerbDrink] = 6;
 
     decl(30, 30, 3, 68, 8, 6, 0u, vVivarium);
-    decl(30, 90, 3, 68, 8, 6, 0u, vVivarium);
+    decl(30, 90, 3, 56, 8, 6, 0u, vVivarium);
     decl(30, 38, 3, 8, 52, 6, 0u, vVivarium);
-    decl(90, 38, 3, 8, 52, 6, 0u, vVivarium);
+    decl(90, 38, 3, 8, 44, 6, 0u, vVivarium);
     decl(51, 51, 3, 26, 26, 6, 0u, vVivarium);
 
     for (const ClinicCamera& c : kClinicCameras)
@@ -612,7 +628,7 @@ std::uint32_t clinic_lab_rooms(int number, std::uint32_t seed, FloorRooms& out,
     decl(6, 36, 3, 15, 13, 5, 0u, vLab);
     decl(107, 75, 3, 15, 13, 5, 0u, vLab);
     decl(55, 8, 3, 18, 12, 5, 0u, vOper);
-    decl(8, 8, 3, 6, 6, 4, kRoomTagHermetic, vSanlock);
+    decl(8, 8, 3, 5, 5, 4, kRoomTagHermetic, vSanlock);
     decl(8, 110, 3, 12, 10, 5, 0u, vPost);
 
     decl(28, 40, kClinicLabGalleryZ, 11, 8, 3, 0u, vArchive);

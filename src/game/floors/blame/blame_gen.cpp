@@ -1439,8 +1439,6 @@ std::uint32_t blame_rooms(int number, std::uint32_t seed, FloorRooms& out,
         if (room_declare(out, &box, 1, tags, owner, verbs) != kNoRoom) ++n;
     };
 
-    // Мезо-роли (GH2-0043) не заводят отдельных комнат — контракт этажа:
-    // ровно kLatticeDim^2*16 гермозон с shelter 10; роль = добавочный глагол.
     static constexpr int kBastionCount = 4;
     static constexpr int kPostCount = 4;
     static constexpr int kCraneCount = 4;
@@ -1498,7 +1496,6 @@ std::uint32_t blame_rooms(int number, std::uint32_t seed, FloorRooms& out,
                                   5, 5, 2};
                 std::int16_t zoneVerbs[kVerbCount] = {};
                 zoneVerbs[kVerbShelter] = 10;
-                // Бастионы/посты/краны/реле усиляют гермозону своим глаголом.
                 spans(bastionBoxes, kBastionCount, kVerbPatrol, box, zoneVerbs);
                 spans(postBoxes, kPostCount, kVerbPatrol, box, zoneVerbs);
                 spans(craneBoxes, kCraneCount, kVerbWork, box, zoneVerbs);

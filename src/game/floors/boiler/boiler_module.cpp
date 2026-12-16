@@ -333,14 +333,42 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                   0.177f, 0.18f, kBoCrateNone, ctx.number,
                                   lh) != entt::null)
             ++placed;
+        if (bo_place_wall_fixture(reg, world, layer, cx, cy + 1, 4,
+                                  anchor_face_pack(1, +1), PropId::NoticeBoard,
+                                  0.080f, 0.26f, kBoCrateNone, ctx.number,
+                                  lh ^ 0xD111u) != entt::null)
+            ++placed;
+        if (bo_place_wall_fixture(reg, world, layer, cx + 5, cy - 5, 4,
+                                  anchor_face_pack(0, -1),
+                                  PropId::SignDanger6000v, 0.040f, 0.28f,
+                                  kBoCrateNone, ctx.number,
+                                  lh ^ 0xD112u) != entt::null)
+            ++placed;
+        if (bo_place_wall_fixture(reg, world, layer, cx - 5, cy + 5, 4,
+                                  anchor_face_pack(0, +1),
+                                  PropId::SignLiftShaft, 0.040f, 0.28f,
+                                  kBoCrateNone, ctx.number,
+                                  lh ^ 0xD113u) != entt::null)
+            ++placed;
+        if (bo_try_hang_light(reg, world, layer, occupied, lights, cx + 5,
+                              cy + 5, 22, anchor_face_pack(0, -1),
+                              PropId::FloodLamp,
+                              light_row("welding_floodlight"), 0.20f, 0.0f))
+            ++placed;
+        if (bo_try_hang_light(reg, world, layer, occupied, lights, cx - 5,
+                              cy - 5, 22, anchor_face_pack(0, +1),
+                              PropId::FloodLamp,
+                              light_row("sodium_depot_lamp"), 0.20f, 0.0f))
+            ++placed;
         if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
-                              lh ^ 0xD110u, cx - 1, cy - 1, 2, upFace,
-                              anchor_face_pack(0, -1), PropId::SupplyCrate,
+                              lh ^ 0xD110u, cx - 3, cy - 3, 2, upFace,
+                              anchor_face_pack(0, +1), PropId::SupplyCrate,
                               kNoInteract, kNoLight, kBoCrateBoilerBox) !=
             entt::null)
             ++placed;
 
-        const int dyHerm = cy + bo_dispatch_sign(cy) * 11;
+        const int dSign = bo_dispatch_sign(cy);
+        const int dyHerm = cy + dSign * 11;
         if (bo_try_hang_light(reg, world, layer, occupied, lights, cx, dyHerm, 6,
                               downFace, PropId::FloodLamp,
                               light_row("drl_fluorescent"), 0.14f, 0.0f))
@@ -369,39 +397,56 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
             ++placed;
 
         {
-            const int dtx = cx - 3;
-            const int dty = dyHerm + 1;
-            const BoFurnSpec dispatchFurn[5] = {
-                {PropId::KitchenTable, interact_row("kitchen_table")},
-                {PropId::MetalChair, kNoInteract},
-                {PropId::MetalChair, kNoInteract},
-                {PropId::Radiator, kNoInteract},
-                {PropId::Radiator, kNoInteract},
-            };
-            for (int fi = 0; fi < 5; ++fi) {
-                const int ox = (fi & 1) != 0 ? 1 : -1;
-                const int oy = fi < 2 ? -1 : (fi < 4 ? 1 : 0);
-                if (bo_try_stand_prop(reg, world, layer, occupied, lights,
-                                      ctx.number,
-                                      lh ^ static_cast<std::uint32_t>(0xD120 + fi),
-                                      dtx + ox, dty + oy, 2, upFace,
-                                      anchor_face_pack(0, -1),
-                                      dispatchFurn[fi].prop,
-                                      dispatchFurn[fi].interact, kNoLight,
-                                      kBoCrateNone) != entt::null)
-                    ++placed;
-            }
-            if (bo_place_wall_fixture(reg, world, layer, dtx, dty + 2, 4,
-                                      anchor_face_pack(1, -1),
+            const int backY = dyHerm + dSign * 2;
+            const std::uint8_t backFace = anchor_face_pack(1, -dSign);
+            if (bo_try_stand_prop(reg, world, layer, occupied, lights,
+                                  ctx.number, lh ^ 0xD120u, cx, dyHerm, 2,
+                                  upFace, backFace, PropId::KitchenTable,
+                                  interact_row("kitchen_table"), kNoLight,
+                                  kBoCrateNone) != entt::null)
+                ++placed;
+            if (bo_try_stand_prop(reg, world, layer, occupied, lights,
+                                  ctx.number, lh ^ 0xD121u, cx - 1, dyHerm, 2,
+                                  upFace, anchor_face_pack(0, +1),
+                                  PropId::MetalChair, kNoInteract, kNoLight,
+                                  kBoCrateNone) != entt::null)
+                ++placed;
+            if (bo_try_stand_prop(reg, world, layer, occupied, lights,
+                                  ctx.number, lh ^ 0xD122u, cx + 1, dyHerm, 2,
+                                  upFace, anchor_face_pack(0, -1),
+                                  PropId::MetalChair, kNoInteract, kNoLight,
+                                  kBoCrateNone) != entt::null)
+                ++placed;
+            if (bo_try_stand_prop(reg, world, layer, occupied, lights,
+                                  ctx.number, lh ^ 0xD123u, cx - 2, backY, 2,
+                                  upFace, backFace, PropId::Radiator,
+                                  kNoInteract, kNoLight, kBoCrateNone) !=
+                entt::null)
+                ++placed;
+            if (bo_try_stand_prop(reg, world, layer, occupied, lights,
+                                  ctx.number, lh ^ 0xD124u, cx + 2, backY, 2,
+                                  upFace, backFace, PropId::Radiator,
+                                  kNoInteract, kNoLight, kBoCrateNone) !=
+                entt::null)
+                ++placed;
+            if (bo_place_wall_fixture(reg, world, layer, cx - 4, dyHerm, 4,
+                                      anchor_face_pack(0, +1),
                                       PropId::NoticeBoard, 0.080f, 0.26f,
                                       kBoCrateNone, ctx.number,
                                       lh ^ 0xD125u) != entt::null)
                 ++placed;
-            if (bo_place_wall_fixture(reg, world, layer, dtx, dty - 2, 4,
-                                      anchor_face_pack(1, +1),
+            if (bo_place_wall_fixture(reg, world, layer, cx,
+                                      dyHerm + dSign * 3, 4, backFace,
                                       PropId::SignBoilerSteam, 0.040f, 0.28f,
                                       kBoCrateNone, ctx.number,
                                       lh ^ 0xD126u) != entt::null)
+                ++placed;
+            if (bo_place_wall_fixture(reg, world, layer, cx + 4,
+                                      dyHerm + dSign, 4,
+                                      anchor_face_pack(0, -1),
+                                      PropId::WaterValve, 0.177f, 0.18f,
+                                      kBoCrateNone, ctx.number,
+                                      lh ^ 0xD127u) != entt::null)
                 ++placed;
         }
     }
@@ -505,15 +550,16 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                         PropId::WaterBarrel,
                                         PropId::GasCylinder};
             for (int gi = 0; gi < 4; ++gi) {
-                const int gx = sc.first + (gi - 1) * 2 * s;
-                const int gy = sc.second + (gi & 1 ? 2 : -2) * s;
+                const int gx = sc.first + 8 * s;
+                const int gy = sc.second + (gi - 2) * 2 + 1;
                 if (bo_try_stand_prop(reg, world, layer, occupied, lights,
                                       ctx.number,
                                       salt ^ static_cast<std::uint32_t>(
                                                  0x6300 + gi),
-                                      gx, gy, 30, upFace,
-                                      anchor_face_pack(0, s), galProps[gi],
-                                      kNoInteract, kNoLight, galCk) !=
+                                      gx, gy, kBoModTierWalkZ[2] - 1, upFace,
+                                      anchor_face_pack(0, -s), galProps[gi],
+                                      kNoInteract, kNoLight,
+                                      gi == 0 ? galCk : kBoCrateNone) !=
                     entt::null)
                     ++placed;
             }
@@ -664,6 +710,11 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                           interact_row("terminal"), light_row("terminal"),
                           kBoCrateNone) != entt::null)
         ++placed;
+    if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                          salt ^ 0x8006u, 82, 106, 2, upFace,
+                          anchor_face_pack(0, -1), PropId::MetalChair,
+                          kNoInteract, kNoLight, kBoCrateNone) != entt::null)
+        ++placed;
 
     std::uint8_t dhx = 0u, dhy = 0u;
     fast_hub_cell(dioramaHub, dhx, dhy);
@@ -717,23 +768,24 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
             {PropId::ToiletPan, interact_row("toilet_pan")},
             {PropId::Sink, interact_row("sink")},
             {PropId::Radiator, kNoInteract},
-            {PropId::Bench, kNoInteract},
-            {PropId::Bench, kNoInteract},
+            {PropId::Bench, interact_row("bench")},
+            {PropId::MetalChair, kNoInteract},
+        };
+        static constexpr int kSanPos[5][2] = {
+            {69, 11}, {71, 11}, {73, 12}, {69, 14}, {72, 14},
         };
         for (int fi = 0; fi < 5; ++fi) {
-            const int ox = fi < 2 ? fi - 1 : (fi == 2 ? 0 : 1);
-            const int oy = fi < 2 ? 0 : fi - 2;
             if (bo_try_stand_prop(reg, world, layer, occupied, lights,
                                   ctx.number,
                                   salt ^ static_cast<std::uint32_t>(0x5300 + fi),
-                                  s1cx + 3 + ox, s1cy + 3 + oy, 2, upFace,
-                                  anchor_face_pack(0, -1), sanFurn[fi].prop,
+                                  kSanPos[fi][0], kSanPos[fi][1], 2, upFace,
+                                  anchor_face_pack(0, +1), sanFurn[fi].prop,
                                   sanFurn[fi].interact, kNoLight,
                                   kBoCrateNone) != entt::null)
                 ++placed;
         }
-        if (bo_place_wall_fixture(reg, world, layer, s1cx + 3, s1cy + 3, 4,
-                                  anchor_face_pack(0, -1),
+        if (bo_place_wall_fixture(reg, world, layer, 67, 13, 4,
+                                  anchor_face_pack(0, +1),
                                   PropId::MedicineCabinet, 0.159f, 0.24f,
                                   kBoCrateMed, ctx.number,
                                   salt ^ 0x5306u) != entt::null)
@@ -751,22 +803,6 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                   0.14f, 0.0f))
                 ++placed;
         }
-        if (bo_place_wall_fixture(reg, world, layer, st[0], st[1] - 1, 6,
-                                  anchor_face_pack(1, -1),
-                                  PropId::SignDanger6000v, 0.040f, 0.28f,
-                                  kBoCrateNone, ctx.number,
-                                  salt ^ static_cast<std::uint32_t>(
-                                             0x5400 + st[0] / 32)) !=
-            entt::null)
-            ++placed;
-        if (bo_place_wall_fixture(reg, world, layer, st[0], st[1] + 1, 6,
-                                  anchor_face_pack(1, +1),
-                                  PropId::SignLiftShaft, 0.040f, 0.28f,
-                                  kBoCrateNone, ctx.number,
-                                  salt ^ static_cast<std::uint32_t>(
-                                             0x5410 + st[0] / 32)) !=
-            entt::null)
-            ++placed;
     }
 
     if (s2Idx == 2) {

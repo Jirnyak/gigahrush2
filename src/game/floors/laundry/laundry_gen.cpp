@@ -42,6 +42,11 @@ inline constexpr std::uint64_t ld_rect_mask(int x0, int x1, int y0, int y1) {
 }
 
 inline constexpr std::uint64_t kLdLeafX = ld_rect_mask(3, 4, 0, 7);
+inline constexpr std::uint64_t kLdLeafY = ld_rect_mask(0, 7, 3, 4);
+inline constexpr std::uint64_t kLdEdgeX0 = ld_rect_mask(0, 0, 0, 7);
+inline constexpr std::uint64_t kLdEdgeX7 = ld_rect_mask(7, 7, 0, 7);
+inline constexpr std::uint64_t kLdEdgeY0 = ld_rect_mask(0, 7, 0, 0);
+inline constexpr std::uint64_t kLdEdgeY7 = ld_rect_mask(0, 7, 7, 7);
 
 struct LdMats {
     CellType concrete;
@@ -275,7 +280,7 @@ void ld_stamp_decks(MacroGrid& g, SubField<CellType>& sm, int number,
         for (int x = 0; x < kLdDim; ++x) {
             if (ld_in_lift_shaft(x, y) || ld_in_tower(x, y)) continue;
             bool slab = ld_in_deck_band(x, y);
-            bool railed = false;
+            std::uint64_t railMask = 0ull;
             if (!slab) {
                 for (int hi = 0; hi < 4; ++hi) {
                     if (hi == collapsed) continue;
@@ -283,17 +288,19 @@ void ld_stamp_decks(MacroGrid& g, SubField<CellType>& sm, int number,
                     if (!ld_in_hall_ring(x, y, r)) continue;
                     if (ld_in_deck_gap(x, y, number, seed, r)) continue;
                     slab = true;
-                    railed = (y == r.y0 + 2) || (y == r.y1 - 2) ||
-                             (x == r.x0 + 2) || (x == r.x1 - 2);
+                    if (y == r.y0 + 2) railMask |= kLdEdgeY0;
+                    if (y == r.y1 - 2) railMask |= kLdEdgeY7;
+                    if (x == r.x0 + 2) railMask |= kLdEdgeX0;
+                    if (x == r.x1 - 2) railMask |= kLdEdgeX7;
                     break;
                 }
                 if (!slab) continue;
             }
             put_bits(g, sm, x, y, kLdDeckSlabZ, 6, kLdAllBits, m.rust);
             put_bits(g, sm, x, y, kLdDeckSlabZ, 7, kLdAllBits, m.tread);
-            if (railed) {
+            if (railMask != 0ull) {
                 for (int rz = 0; rz < 4; ++rz)
-                    put_bits(g, sm, x, y, kLdDeckZ, rz, kLdAllBits,
+                    put_bits(g, sm, x, y, kLdDeckZ, rz, railMask,
                              rz == 3 ? m.pipe_metal : m.rust);
             }
         }
@@ -314,14 +321,22 @@ void ld_stamp_loft(MacroGrid& g, SubField<CellType>& sm) {
             put_bits(g, sm, x, y, kLdLoftSlabZ, 7, kLdAllBits,
                      steamFloor ? m.white_tile : m.tread);
             if (band && !steamFloor) {
-                const bool railed = (x == 60) || (x == 67) || (y == 60) ||
-                                    ((y == 27 || y == 29) && x >= 52) ||
-                                    ((y == 91 || y == 93) && x >= 52) ||
-                                    ((y == 57 || y == 59 || y == 68 ||
-                                      y == 70) && x >= 52 && x <= 59);
-                if (railed) {
+                std::uint64_t railMask = 0ull;
+                if (x == 60 && (y < 60 || y > 67)) railMask |= kLdEdgeX0;
+                if (x == 67 && (y < 60 || y > 67)) railMask |= kLdEdgeX7;
+                if (y == 60 && (x < 60 || x > 67)) railMask |= kLdEdgeY0;
+                if (y == 67 && (x < 60 || x > 67)) railMask |= kLdEdgeY7;
+                if ((y == 27 || y == 91) && x >= 52 && (x < 60 || x > 67))
+                    railMask |= kLdEdgeY0;
+                if ((y == 29 || y == 93) && x >= 52 && (x < 60 || x > 67))
+                    railMask |= kLdEdgeY7;
+                if ((y == 57 || y == 68) && x >= 52 && x <= 59)
+                    railMask |= kLdEdgeY0;
+                if ((y == 59 || y == 70) && x >= 52 && x <= 59)
+                    railMask |= kLdEdgeY7;
+                if (railMask != 0ull) {
                     for (int rz = 0; rz < 4; ++rz)
-                        put_bits(g, sm, x, y, kLdLoftZ, rz, kLdAllBits,
+                        put_bits(g, sm, x, y, kLdLoftZ, rz, railMask,
                                  rz == 3 ? m.pipe_metal : m.rust);
                 }
             }
@@ -415,7 +430,7 @@ void ld_stamp_showers(MacroGrid& g, SubField<CellType>& sm) {
 
 void ld_stamp_service_rooms(MacroGrid& g, SubField<CellType>& sm) {
     const LdMats& m = ld_mats();
-    const LdRect rooms[2] = {{20, 20, 27, 27}, {69, 69, 77, 77}};
+    const LdRect rooms[2] = {{12, 24, 19, 31}, {69, 69, 77, 77}};
     for (int ri = 0; ri < 2; ++ri) {
         const LdRect& r = rooms[ri];
         for (int y = r.y0; y <= r.y1; ++y) {
@@ -424,7 +439,8 @@ void ld_stamp_service_rooms(MacroGrid& g, SubField<CellType>& sm) {
                     (x == r.x0 || x == r.x1 || y == r.y0 || y == r.y1);
                 if (!border) continue;
                 const bool gap =
-                    (x == r.x0 && (y == 23 || y == 24 || y == 73 || y == 74));
+                    (ri == 0 && x == r.x1 && (y == 27 || y == 28)) ||
+                    (ri == 1 && x == r.x0 && (y == 73 || y == 74));
                 for (int z = kLdGroundZ; z <= 7; ++z) {
                     if (gap && z <= kLdGroundZ + 1) continue;
                     put_cell(g, sm, x, y, z,
@@ -751,42 +767,46 @@ void generate_laundry_floor(World& world, int number, const FloorSpec&,
 
 std::uint32_t laundry_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
     out.clear();
-    SubMask leaf;
-    for (int wz = 0; wz < kSubDim; ++wz) leaf.words[wz] = kLdLeafX;
-    const auto push = [&](int x, int y) {
+    SubMask leafX;
+    SubMask leafY;
+    for (int wz = 0; wz < kSubDim; ++wz) {
+        leafX.words[wz] = kLdLeafX;
+        leafY.words[wz] = kLdLeafY;
+    }
+    const auto push = [&](int x, int y, int z, std::uint8_t axis) {
         Doorway d;
         d.cx = static_cast<std::uint8_t>(wrap_macro(x));
         d.cy = static_cast<std::uint8_t>(wrap_macro(y));
-        d.cz = static_cast<std::uint8_t>(kLdGroundZ);
+        d.cz = static_cast<std::uint8_t>(z);
         d.h = 2u;
-        d.axis = 0u;
-        d.leaf = leaf;
+        d.axis = axis;
+        d.leaf = (axis == 0u) ? leafX : leafY;
         out.push_back(d);
     };
 
     for (const LdRect& r : kLdHalls) {
-        push(r.x1 + 1, r.y0 + 6);
-        push(r.x0 - 1, r.y1 - 6);
-        push(r.x0 + 6, r.y1 + 1);
-        push(r.x1 - 6, r.y0 - 1);
+        push(r.x1 + 1, r.y0 + 6, kLdGroundZ, 0u);
+        push(r.x0 - 1, r.y1 - 6, kLdGroundZ, 0u);
+        push(r.x0 + 6, r.y1 + 1, kLdGroundZ, 1u);
+        push(r.x1 - 6, r.y0 - 1, kLdGroundZ, 1u);
     }
     for (const auto& h : kLdHubXY) {
-        push(h[0] - 1, h[1] - 3);
-        push(h[0], h[1] + 3);
-        push(h[0] - 3, h[1] - 1);
-        push(h[0] + 3, h[1]);
+        push(h[0] - 1, h[1] - 3, kLdGroundZ, 1u);
+        push(h[0], h[1] + 3, kLdGroundZ, 1u);
+        push(h[0] - 3, h[1] - 1, kLdGroundZ, 0u);
+        push(h[0] + 3, h[1], kLdGroundZ, 0u);
     }
     for (int si = 0; si < 2; ++si) {
         const LdRect& r = kLdSteam[si];
-        push((si == 0) ? r.x1 + 1 : r.x0 - 1, 63);
-        push((si == 0) ? r.x1 + 1 : r.x0 - 1, 64);
+        push((si == 0) ? r.x1 + 1 : r.x0 - 1, 63, kLdLoftZ, 0u);
+        push((si == 0) ? r.x1 + 1 : r.x0 - 1, 64, kLdLoftZ, 0u);
     }
-    push(61, 18);
-    push(61, 109);
-    push(20, 23);
-    push(69, 73);
-    push(36, 48);
-    push(92, 49);
+    push(61, 18, kLdGroundZ, 1u);
+    push(61, 109, kLdGroundZ, 1u);
+    push(19, 27, kLdGroundZ, 0u);
+    push(69, 73, kLdGroundZ, 0u);
+    push(36, 48, kLdGroundZ, 0u);
+    push(92, 49, kLdGroundZ, 0u);
 
     return static_cast<std::uint32_t>(out.size());
 }
@@ -865,7 +885,7 @@ std::uint32_t laundry_rooms(int number, std::uint32_t seed, FloorRooms& out,
     decl(51, 110, kLdGroundZ, 24, 6, 4, 0u, vShower);
     decl(45, 59, kLdLoftZ, 10, 10, 3, 0u, vSteam);
     decl(73, 59, kLdLoftZ, 10, 10, 3, 0u, vSteam);
-    decl(21, 21, kLdGroundZ, 6, 6, 4, kRoomTagHermetic, vSan);
+    decl(13, 25, kLdGroundZ, 6, 6, 4, kRoomTagHermetic, vSan);
     decl(70, 70, kLdGroundZ, 7, 7, 4, 0u, vPost);
     decl(38, 48, kLdGroundZ, 54, 2, 1, 0u, vCrawl);
     decl(61, 61, 1, 6, 6, 2, 0u, vDrain);

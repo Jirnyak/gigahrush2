@@ -33,7 +33,6 @@ struct PadicMats {
     CellType painted_concrete;
     CellType painted_wood;
     CellType parquet;
-    CellType pipe_metal;
     CellType plaster;
     CellType rubber_floor;
     CellType rubble;
@@ -63,7 +62,6 @@ const PadicMats& mats() {
         material_row("painted_concrete"),
         material_row("painted_wood"),
         material_row("parquet"),
-        material_row("pipe_metal"),
         material_row("plaster"),
         material_row("rubber_floor"),
         material_row("rubble"),
@@ -747,9 +745,10 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b,
         for (int i = 0; i < kLatticeDim; ++i) {
             const int c = kCorr0 + i * kLatticeSpacing;
             for (int t = 0; t < kMacroDim; ++t) {
-                if (fast_hub_near(t, c) >= 0 || is_lattice_shaft_cell(t, c)) continue;
-                put_bits(g, sm, t, c, b, 7, 0x0000000000000C0Cull, mats().pipe_metal);
-                put_bits(g, sm, c, t, b, 7, 0x0000000000000C0Cull, mats().pipe_metal);
+                if (fast_hub_near(t, c) < 0 && !is_lattice_shaft_cell(t, c))
+                    put_bits(g, sm, t, c, b, 7, 0x0000000000000C0Cull, mats().rust);
+                if (fast_hub_near(c, t) < 0 && !is_lattice_shaft_cell(c, t))
+                    put_bits(g, sm, c, t, b, 7, 0x0000000000000C0Cull, mats().rust);
             }
         }
     }

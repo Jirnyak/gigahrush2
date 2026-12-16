@@ -128,6 +128,10 @@ inline VtSeedLayout vt_layout_of(std::uint32_t seed, int number) {
 
 inline int vt_abs(int v) { return v < 0 ? -v : v; }
 
+inline int vt_dispatch_sign(int cy) {
+    return cy <= 48 ? -1 : 1;
+}
+
 inline SubMask wall_section(int axis) {
     SubMask m;
     const std::uint64_t pat = axis == 0 ? kWallX34 : kWallY34;
@@ -176,10 +180,11 @@ void stamp_base_and_shell(MacroGrid& g, SubField<CellType>& sm) {
                     continue;
                 }
                 if (m == kShaftR + 1) {
-                    put_cell(g, sm, x, y, z, shellMat);
+                    const bool inHub80 = (x >= 75 && x <= 85 && y >= 75 && y <= 85);
+                    const bool arch = z <= kBaseZ + 5 && (dx <= 2 || dy <= 2);
+                    if (!inHub80 && !arch) put_cell(g, sm, x, y, z, shellMat);
                     continue;
                 }
-                if (m <= kShaftR) g.clear_cell(x, y, z);
             }
         }
     }
@@ -226,10 +231,10 @@ void stamp_lift_vestibule(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
     }
 
     for (int d = halfW + 1; d <= halfW + 8; ++d) {
-        put_bits(g, sm, cx + d, cy, kBaseZ + 1, 7, kWallY34, pillarMat);
-        put_bits(g, sm, cx - d, cy, kBaseZ + 1, 7, kWallY34, pillarMat);
-        put_bits(g, sm, cx, cy + d, kBaseZ + 1, 7, kWallX34, pillarMat);
-        put_bits(g, sm, cx, cy - d, kBaseZ + 1, 7, kWallX34, pillarMat);
+        put_bits(g, sm, cx + d, cy, kBaseZ, 7, kWallY34, pillarMat);
+        put_bits(g, sm, cx - d, cy, kBaseZ, 7, kWallY34, pillarMat);
+        put_bits(g, sm, cx, cy + d, kBaseZ, 7, kWallX34, pillarMat);
+        put_bits(g, sm, cx, cy - d, kBaseZ, 7, kWallX34, pillarMat);
     }
 
     for (int t = 0; t < kTierCount; ++t) {
@@ -417,6 +422,38 @@ void stamp_switchback_tower(MacroGrid& g, SubField<CellType>& sm, int x0,
     }
 }
 
+void stamp_hermetic_dispatch(MacroGrid& g, SubField<CellType>& sm, int cx,
+                             int cy, int dSign) {
+    const int doorDy = -dSign * 3;
+    for (int dy = -3; dy <= 3; ++dy) {
+        for (int dx = -4; dx <= 4; ++dx) {
+            const bool isWall = (dx == -4 || dx == 4 || dy == -3 || dy == 3);
+            put_bits(g, sm, cx + dx, cy + dy, kBaseZ, 7, kAllBits,
+                     mats().terrazzo);
+            put_cell(g, sm, cx + dx, cy + dy, kBaseZ + 4, mats().concrete);
+            if (!isWall) {
+                if (dx == 0 || dy == 0)
+                    put_bits(g, sm, cx + dx, cy + dy, kBaseZ + 3, 7,
+                             dx == 0 ? kWallX34 : kWallY34, mats().pipe_metal);
+                continue;
+            }
+            for (int z = kBaseZ + 1; z <= kBaseZ + 3; ++z) {
+                if (dy == doorDy && dx == 0 && z <= kBaseZ + 2) continue;
+                const bool window = (dy == doorDy && vt_abs(dx) >= 1 &&
+                                     vt_abs(dx) <= 2 && z == kBaseZ + 2);
+                if (window) {
+                    stamp_thin_wall(g, sm, cx + dx, cy + dy, z, 1,
+                                    mats().glass);
+                } else {
+                    put_cell(g, sm, cx + dx, cy + dy, z,
+                             z == kBaseZ + 1 ? mats().brick
+                                             : mats().painted_concrete);
+                }
+            }
+        }
+    }
+}
+
 void stamp_mach_rooms(MacroGrid& g, SubField<CellType>& sm) {
     for (int mx : {kMachWestX, kMachEastX}) {
         for (int dy = -8; dy <= 8; ++dy) {
@@ -425,13 +462,13 @@ void stamp_mach_rooms(MacroGrid& g, SubField<CellType>& sm) {
                 const int px = mx + dx;
                 const int py = kMachY + dy;
                 put_bits(g, sm, px, py, kBaseZ, 7, kAllBits, mats().terrazzo);
+                put_cell(g, sm, px, py, kBaseZ + 4, mats().concrete);
                 if (!border) continue;
                 for (int z = kBaseZ + 1; z <= kBaseZ + 3; ++z) {
-                    const bool door = dy == 0 && vt_abs(dx) <= 1;
-                    if (door) {
-                        g.clear_cell(wrap_macro(px), wrap_macro(py), z);
-                        continue;
-                    }
+                    const bool door = z <= kBaseZ + 2 &&
+                        ((vt_abs(dy) <= 1 && vt_abs(dx) == 8) ||
+                         (vt_abs(dx) <= 1 && vt_abs(dy) == 8));
+                    if (door) continue;
                     put_cell(g, sm, px, py, z,
                              z == kBaseZ + 1 ? mats().brick
                                              : mats().painted_concrete);
@@ -465,7 +502,7 @@ void stamp_gas_pockets(MacroGrid& g, SubField<CellType>& sm,
 void stamp_secret_s1(MacroGrid& g, SubField<CellType>& sm,
                      const VtSeedLayout& lay) {
     const int s1x0 = lay.s1Idx == 2 ? 111 : 61;
-    const int s1y0 = lay.s1Idx == 1 ? 75 : 11;
+    const int s1y0 = lay.s1Idx == 1 ? 96 : 11;
     const int s1FrontY = lay.s1Idx == 1 ? s1y0 : (s1y0 + 6);
     const int s1VentX = s1x0 + 3;
     for (int y = s1y0; y <= s1y0 + 6; ++y) {
@@ -475,11 +512,8 @@ void stamp_secret_s1(MacroGrid& g, SubField<CellType>& sm,
             put_cell(g, sm, x, y, 6, mats().dirty_concrete);
             if (!outer) {
                 put_bits(g, sm, x, y, kBaseZ, 7, kAllBits, mats().terrazzo);
-                for (int z = kBaseZ + 1; z <= kBaseZ + 3; ++z)
-                    g.clear_cell(wrap_macro(x), wrap_macro(y), z);
             } else if (y == s1FrontY && x > s1x0 && x < s1x0 + 6) {
                 for (int z = kBaseZ + 1; z <= kBaseZ + 3; ++z) {
-                    g.clear_cell(wrap_macro(x), wrap_macro(y), z);
                     if (x == s1VentX && z == kBaseZ + 3) {
                         for (int wz = 0; wz < kSubDim; ++wz) {
                             if ((wz & 1) == 0)
@@ -650,6 +684,9 @@ void generate_vent_tower_floor(World& world, int number, const FloorSpec&,
         st->clear();
 
     sm.reserve_pages(240000);
+    for (int z = 0; z < kDim; ++z)
+        for (int y = 0; y < kDim; ++y)
+            for (int x = 0; x < kDim; ++x) g.clear_cell(x, y, z);
     stamp_base_and_shell(g, sm);
 
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
@@ -658,6 +695,8 @@ void generate_vent_tower_floor(World& world, int number, const FloorSpec&,
         const int cx = static_cast<int>(hx);
         const int cy = static_cast<int>(hy);
         stamp_lift_vestibule(g, sm, cx, cy, hub);
+        const int dSign = vt_dispatch_sign(cy);
+        stamp_hermetic_dispatch(g, sm, cx, cy + dSign * 11, dSign);
     }
 
     stamp_base_deck(g, sm);
@@ -680,7 +719,8 @@ std::uint32_t vent_tower_doorways(int, std::uint32_t, std::vector<Doorway>& out)
         fast_hub_cell(hub, hx, hy);
         const int cx = static_cast<int>(hx);
         const int cy = static_cast<int>(hy);
-        out.push_back(Doorway{w8(cx), w8(cy - 8), 3u, 2u, 1u, leafY});
+        const int dSign = vt_dispatch_sign(cy);
+        out.push_back(Doorway{w8(cx), w8(cy + dSign * 8), 3u, 2u, 1u, leafY});
         ++n;
     }
     return n;
