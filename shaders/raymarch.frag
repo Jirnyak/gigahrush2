@@ -893,6 +893,10 @@ void main() {
 
     lit += albedo * kMatEmissive[mid];
 
+    float ndv = clamp(dot(n, V), 0.0, 1.0);
+    float rimW = (1.0 - ndv) * (1.0 - ndv);
+    lit += vec3(0.010, 0.013, 0.018) * (rimW * ao);
+
     float samosborPulse = ub.timeParams.y;
     float timeSec = ub.timeParams.x;
     bool safeNoFlicker = fog_safe_no_flicker(pc.fog.w);
