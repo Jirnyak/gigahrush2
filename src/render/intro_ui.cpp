@@ -319,20 +319,21 @@ void draw_evm86_briefing(ImDrawList* dl, float w, float h, float phaseTime,
                         body + bytes);
         }
 
-        // Пульсирующий фосфорный блочный курсор в конце активной строки
+        // Курсор активной строки гаснет синусом, а не square-blink: меньше мерцания
         if (i == activeIdx) {
-            const bool blinkOn = std::fmod(clockSec, 0.85f) < 0.50f;
-            if (blinkOn) {
-                const ImVec2 bodySz =
-                    bytes > 0 ? ImGui::CalcTextSize(body, body + bytes)
-                              : ImVec2(0.0f, tagSz.y);
-                const float cx = textX + tagSz.x + bodySz.x + 3.0f;
-                const float cw = std::max(7.0f, ImGui::GetFontSize() * 0.52f);
-                const float ch = std::max(12.0f, ImGui::GetFontSize() * 0.88f);
-                dl->AddRectFilled(ImVec2(cx, curY + 1.0f),
-                                  ImVec2(cx + cw, curY + ch),
-                                  crt::kPhosphorU32);
-            }
+            const float glow =
+                0.5f + 0.5f * std::cos(clockSec * (6.2831855f / 0.85f));
+            const float a = 60.0f + 195.0f * glow;
+            const ImVec2 bodySz =
+                bytes > 0 ? ImGui::CalcTextSize(body, body + bytes)
+                          : ImVec2(0.0f, tagSz.y);
+            const float cx = textX + tagSz.x + bodySz.x + 3.0f;
+            const float cw = std::max(7.0f, ImGui::GetFontSize() * 0.52f);
+            const float ch = std::max(12.0f, ImGui::GetFontSize() * 0.88f);
+            dl->AddRectFilled(ImVec2(cx, curY + 1.0f),
+                              ImVec2(cx + cw, curY + ch),
+                              with_alpha(crt::kPhosphorU32,
+                                         static_cast<std::uint8_t>(a)));
         }
         curY += lineH;
     }
