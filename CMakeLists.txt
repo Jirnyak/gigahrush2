@@ -152,6 +152,16 @@ FetchContent_Declare(EnTT
     GIT_REPOSITORY https://github.com/skypjack/entt.git
     GIT_TAG v3.14.0 GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(EnTT)
+# Сторонние заголовки EnTT подключаем как SYSTEM (-isystem), чтобы GCC 13/14/15
+# не падал на -Werror=ignored-qualifiers в entt/entity/sparse_set.hpp при
+# сохранении 100% -Werror / /WX на собственном коде (P1 RFC-2).
+if(TARGET EnTT)
+    get_target_property(_giga_entt_inc EnTT INTERFACE_INCLUDE_DIRECTORIES)
+    if(_giga_entt_inc)
+        set_target_properties(EnTT PROPERTIES
+            INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${_giga_entt_inc}")
+    endif()
+endif()
 
 FetchContent_Declare(imgui
     GIT_REPOSITORY https://github.com/ocornut/imgui.git
@@ -865,7 +875,7 @@ if(GIGA_BUILD_TESTS)
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_csv_columns.cmake)
     set_tests_properties(csv_columns PROPERTIES
         PASS_REGULAR_EXPRESSION
-        "GIGA_CSV_COLUMNS=PASS covered=26/38 columns=254 live=203 gen=41 writeonly=2 dead=8")
+        "GIGA_CSV_COLUMNS=PASS covered=30/42 columns=284 live=229 gen=45 writeonly=2 dead=8")
 
     # ПОЛНОТА КОНТУРА СТРОКИ МИРА. Разделение труда: ЗАКОН формы типа судит
     # компилятор (`GIGA_ROW@src/core/row_law.h` — vector/string/map/unique_ptr/
