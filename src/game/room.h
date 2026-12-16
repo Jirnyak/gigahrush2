@@ -217,7 +217,9 @@ inline bool room_offers(const FloorRooms& fr, RoomId id, VerbId v) noexcept {
 GIGA_ROW_BYTES(giga::game::RoomBox, 6);
 GIGA_ROW_BYTES(giga::game::RoomFeature, 16);
 GIGA_ROW_BYTES(giga::game::RoomRecord, 8);
-GIGA_ROW_BYTES(giga::game::Room, 144);
+// Б28 этап 1: kVerbCount 21→24 — declared[24] i16 (48 Б) + supply[24] i32 (96 Б)
+// + шапка 16 Б = 160; строка живёт в оперативных FloorRooms и не сериализуется.
+GIGA_ROW_BYTES(giga::game::Room, 160);
 
 GIGA_PO2(giga::game::kRoomBinDim);
 GIGA_PO2(giga::game::kRoomBinCount);

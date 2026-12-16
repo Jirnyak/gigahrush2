@@ -22,6 +22,38 @@ namespace giga::game {
 // Ordinal into every verb-indexed vector (demand, offer, declared, price).
 using VerbId = std::uint8_t;
 
+// Б28 ЭТАП 1 (§1): род цели глагола — «что ищет» (решение владельца:
+// намерение = строка verbs.csv + что ищет).
+enum class VerbTarget : std::uint8_t {
+    None,
+    Zone,
+    Interact,
+    Npc,
+    Cell,
+};
+
+// Класс исполнения — как тело ведёт себя, исполняя глагол (план §1;
+// замена switch по IntentId в ai_step/ai_patrol_step/ai_fight_step).
+enum class VerbSteer : std::uint8_t {
+    None,
+    ToZone,
+    ToInteract,
+    ToNpc,
+    Away,
+    Pursue,
+    Hold,
+};
+
+// Группа речи для speech_situation (план §1; none = речевой ситуации нет).
+enum class VerbSpeechGroup : std::uint8_t {
+    None,
+    Fear,
+    Care,
+    Work,
+    Alarm,
+    Smalltalk,
+};
+
 inline constexpr VerbId kVerbSleep = 0;  // канон S13.5
 inline constexpr VerbId kVerbEat = 1;  // канон S13.5
 inline constexpr VerbId kVerbDrink = 2;  // реф npc_utility: жажда чуть острее голода
@@ -43,8 +75,11 @@ inline constexpr VerbId kVerbKill = 17;  // деяние S19; rel = прежни
 inline constexpr VerbId kVerbRob = 18;  // деяние S19; rel = kill/2; продюсер — сделка без согласия (S14.2 при посадке)
 inline constexpr VerbId kVerbCraft = 19;  // интеракция-навес (2026-11-07): предоставляют станки/терминал; станция — сам навес с этим глаголом, рецепт называет его id; плановое дело — терпение как у work
 inline constexpr VerbId kVerbFulfil = 20;  // деяние: желание заказчика исполнено; цена опыта — строка quests.csv (как у убийства моба — его строка); patience не читается — деяние не хотят
+inline constexpr VerbId kVerbSafety = 21;  // модуляция Б28: глагол со строки CSV, весовая формула — код (план §2); пеленг не ищет
+inline constexpr VerbId kVerbCombat = 22;  // модуляция Б28; факты памяти о враге (бывш. MemFoe) — 900 с
+inline constexpr VerbId kVerbFlee = 23;  // модуляция Б28: градиент поля опасности; речь — fear (бывш. IntentFlee/IntentSafety)
 
-inline constexpr std::size_t kVerbCount = 21;
+inline constexpr std::size_t kVerbCount = 24;
 
 // Patience x1000 (S13.5), CSV column patience_e3.
 inline constexpr std::uint16_t kVerbPatienceE3[kVerbCount] = {
@@ -69,6 +104,9 @@ inline constexpr std::uint16_t kVerbPatienceE3[kVerbCount] = {
     1000,  // rob
     900,  // craft
     1000,  // fulfil
+    0,  // safety
+    0,  // combat
+    0,  // flee
 };
 
 // СПРОС ОТ НУЖД (У1.9): какая нужда, вес и пол питают глагол в data/verbs.csv.
@@ -101,6 +139,9 @@ inline constexpr std::uint8_t kVerbNeedMask[kVerbCount] = {
     0x00u,  // rob (none)
     0x00u,  // craft (none)
     0x00u,  // fulfil (none)
+    0x00u,  // safety (none)
+    0x00u,  // combat (none)
+    0x00u,  // flee (none)
 };
 
 inline constexpr std::uint16_t kVerbDemandWeightE3[kVerbCount] = {
@@ -125,6 +166,9 @@ inline constexpr std::uint16_t kVerbDemandWeightE3[kVerbCount] = {
     0,  // rob
     0,  // craft
     0,  // fulfil
+    0,  // safety
+    0,  // combat
+    0,  // flee
 };
 
 inline constexpr std::int16_t kVerbDemandFloorE3[kVerbCount] = {
@@ -149,6 +193,9 @@ inline constexpr std::int16_t kVerbDemandFloorE3[kVerbCount] = {
     0,  // rob
     0,  // craft
     0,  // fulfil
+    0,  // safety
+    0,  // combat
+    0,  // flee
 };
 
 // ЦЕНЫ ДЕЯНИЙ (CANON S19.2) — колонки CSV, кодоген как materials.csv:
@@ -179,6 +226,9 @@ inline constexpr std::int8_t kVerbRelDelta[kVerbCount] = {
     -5,  // rob
     0,  // craft
     0,  // fulfil
+    0,  // safety
+    0,  // combat
+    0,  // flee
 };
 
 inline constexpr std::int16_t kVerbRepDelta[kVerbCount] = {
@@ -203,6 +253,9 @@ inline constexpr std::int16_t kVerbRepDelta[kVerbCount] = {
     -12,  // rob
     0,  // craft
     0,  // fulfil
+    0,  // safety
+    0,  // combat
+    0,  // flee
 };
 
 inline constexpr std::uint16_t kVerbTurfMultE3[kVerbCount] = {
@@ -227,6 +280,9 @@ inline constexpr std::uint16_t kVerbTurfMultE3[kVerbCount] = {
     1500,  // rob
     1000,  // craft
     1000,  // fulfil
+    1000,  // safety
+    1000,  // combat
+    1000,  // flee
 };
 
 inline constexpr std::uint16_t kVerbVictimMultE3[kVerbCount] = {
@@ -251,6 +307,9 @@ inline constexpr std::uint16_t kVerbVictimMultE3[kVerbCount] = {
     1500,  // rob
     1000,  // craft
     1000,  // fulfil
+    1000,  // safety
+    1000,  // combat
+    1000,  // flee
 };
 
 // ЗВУК ДЕЯНИЯ — колонка sound: строка sounds.csv по имени; Count — деяние беззвучно.
@@ -276,6 +335,9 @@ inline constexpr SoundRow kVerbSound[kVerbCount] = {
     SoundRow::CorpseSearch,  // rob
     SoundRow::Count,  // craft
     SoundRow::Count,  // fulfil
+    SoundRow::Count,  // safety
+    SoundRow::Count,  // combat
+    SoundRow::Count,  // flee
 };
 
 // ЦЕНА ОПЫТА деяния (markoaudit/plans/verbs-xp.md О1) — колонка xp. База до
@@ -303,7 +365,210 @@ inline constexpr std::uint16_t kVerbXp[kVerbCount] = {
     0,  // rob
     0,  // craft
     0,  // fulfil
+    0,  // safety
+    0,  // combat
+    0,  // flee
 };
+
+// Б28 ЭТАП 1 (§1): словарь исполнения глагола — род цели («что ищет»),
+// класс исполнения (как ведёт себя тело), веса режима, TTL факта памяти,
+// группа речи. Веса — ЦЕЛЫЕ литералы весовой функции score_intents как в
+// коде (план §1 «- urgent*30, - threat*42 ... по строкам»); суффикс _e3 —
+// из плана, деления на 1000 при чтении НЕТ. Отрицательный threat_w_e3
+// (patrol) означает, что угроза питает глагол, а не гасит его.
+inline constexpr VerbTarget kVerbTarget[kVerbCount] = {
+    VerbTarget::Cell,  // sleep
+    VerbTarget::Cell,  // eat
+    VerbTarget::Cell,  // drink
+    VerbTarget::Cell,  // toilet
+    VerbTarget::None,  // work
+    VerbTarget::None,  // heal
+    VerbTarget::None,  // trade
+    VerbTarget::None,  // store
+    VerbTarget::Npc,  // social
+    VerbTarget::None,  // shelter
+    VerbTarget::None,  // patrol
+    VerbTarget::None,  // wander
+    VerbTarget::None,  // nest
+    VerbTarget::Npc,  // hunt
+    VerbTarget::None,  // haul
+    VerbTarget::None,  // profit
+    VerbTarget::Npc,  // strike
+    VerbTarget::Npc,  // kill
+    VerbTarget::Npc,  // rob
+    VerbTarget::None,  // craft
+    VerbTarget::Npc,  // fulfil
+    VerbTarget::None,  // safety
+    VerbTarget::Npc,  // combat
+    VerbTarget::None,  // flee
+};
+
+inline constexpr VerbSteer kVerbSteer[kVerbCount] = {
+    VerbSteer::None,  // sleep
+    VerbSteer::None,  // eat
+    VerbSteer::None,  // drink
+    VerbSteer::None,  // toilet
+    VerbSteer::None,  // work
+    VerbSteer::None,  // heal
+    VerbSteer::None,  // trade
+    VerbSteer::None,  // store
+    VerbSteer::None,  // social
+    VerbSteer::None,  // shelter
+    VerbSteer::ToZone,  // patrol
+    VerbSteer::None,  // wander
+    VerbSteer::None,  // nest
+    VerbSteer::None,  // hunt
+    VerbSteer::None,  // haul
+    VerbSteer::None,  // profit
+    VerbSteer::None,  // strike
+    VerbSteer::None,  // kill
+    VerbSteer::None,  // rob
+    VerbSteer::None,  // craft
+    VerbSteer::None,  // fulfil
+    VerbSteer::None,  // safety
+    VerbSteer::Pursue,  // combat
+    VerbSteer::Away,  // flee
+};
+
+inline constexpr std::int16_t kVerbBaseW[kVerbCount] = {
+    76,  // sleep
+    86,  // eat
+    88,  // drink
+    92,  // toilet
+    34,  // work
+    105,  // heal
+    0,  // trade
+    0,  // store
+    29,  // social
+    0,  // shelter
+    36,  // patrol
+    9,  // wander
+    0,  // nest
+    0,  // hunt
+    0,  // haul
+    0,  // profit
+    0,  // strike
+    0,  // kill
+    0,  // rob
+    0,  // craft
+    0,  // fulfil
+    0,  // safety
+    0,  // combat
+    0,  // flee
+};
+
+inline constexpr std::int16_t kVerbUrgentW[kVerbCount] = {
+    0,  // sleep
+    0,  // eat
+    0,  // drink
+    0,  // toilet
+    30,  // work
+    0,  // heal
+    0,  // trade
+    0,  // store
+    15,  // social
+    0,  // shelter
+    18,  // patrol
+    12,  // wander
+    0,  // nest
+    0,  // hunt
+    0,  // haul
+    0,  // profit
+    0,  // strike
+    0,  // kill
+    0,  // rob
+    0,  // craft
+    0,  // fulfil
+    0,  // safety
+    0,  // combat
+    0,  // flee
+};
+
+inline constexpr std::int16_t kVerbThreatW[kVerbCount] = {
+    30,  // sleep
+    16,  // eat
+    16,  // drink
+    18,  // toilet
+    42,  // work
+    10,  // heal
+    0,  // trade
+    0,  // store
+    34,  // social
+    0,  // shelter
+    -10,  // patrol
+    22,  // wander
+    0,  // nest
+    0,  // hunt
+    0,  // haul
+    0,  // profit
+    0,  // strike
+    0,  // kill
+    0,  // rob
+    0,  // craft
+    0,  // fulfil
+    0,  // safety
+    0,  // combat
+    0,  // flee
+};
+
+// TTL факта памяти этого глагола, секунд (0 = глагол памяти не заводит).
+inline constexpr std::uint16_t kVerbMemTtlS[kVerbCount] = {
+    720,  // sleep
+    720,  // eat
+    720,  // drink
+    720,  // toilet
+    0,  // work
+    0,  // heal
+    0,  // trade
+    0,  // store
+    720,  // social
+    0,  // shelter
+    0,  // patrol
+    0,  // wander
+    0,  // nest
+    0,  // hunt
+    0,  // haul
+    0,  // profit
+    0,  // strike
+    0,  // kill
+    0,  // rob
+    0,  // craft
+    0,  // fulfil
+    0,  // safety
+    900,  // combat
+    0,  // flee
+};
+
+inline constexpr VerbSpeechGroup kVerbSpeechGroup[kVerbCount] = {
+    VerbSpeechGroup::None,  // sleep
+    VerbSpeechGroup::None,  // eat
+    VerbSpeechGroup::None,  // drink
+    VerbSpeechGroup::None,  // toilet
+    VerbSpeechGroup::Work,  // work
+    VerbSpeechGroup::Care,  // heal
+    VerbSpeechGroup::None,  // trade
+    VerbSpeechGroup::None,  // store
+    VerbSpeechGroup::Smalltalk,  // social
+    VerbSpeechGroup::None,  // shelter
+    VerbSpeechGroup::Work,  // patrol
+    VerbSpeechGroup::None,  // wander
+    VerbSpeechGroup::None,  // nest
+    VerbSpeechGroup::None,  // hunt
+    VerbSpeechGroup::None,  // haul
+    VerbSpeechGroup::None,  // profit
+    VerbSpeechGroup::None,  // strike
+    VerbSpeechGroup::None,  // kill
+    VerbSpeechGroup::None,  // rob
+    VerbSpeechGroup::None,  // craft
+    VerbSpeechGroup::None,  // fulfil
+    VerbSpeechGroup::Fear,  // safety
+    VerbSpeechGroup::Alarm,  // combat
+    VerbSpeechGroup::Fear,  // flee
+};
+
+// «Нет назначенного глагола» — 0xFF-стиль прежнего kIntentNone (решение
+// владельца §5.6: тип не сужается).
+inline constexpr VerbId kVerbNone = 255;
 
 // CSV tokens — for sibling generators' column names and debug output.
 inline constexpr const char* kVerbIds[kVerbCount] = {
@@ -328,6 +593,9 @@ inline constexpr const char* kVerbIds[kVerbCount] = {
     "rob",
     "craft",
     "fulfil",
+    "safety",
+    "combat",
+    "flee",
 };
 
 // Display names — text for the player, never a lookup key (S13.9).
@@ -353,6 +621,39 @@ inline constexpr const char* kVerbNames[kVerbCount] = {
     "обобрать",
     "мастерить",
     "исполнить желание",
+    "безопасность",
+    "бой",
+    "бежать",
+};
+
+// Каналы дрожжа скоринга (бывш. kIntentScoreChannel): "score:" + id.
+// Решение владельца §5.5: имена НЕ фиксируются — внутренние, переименование
+// глагола не ломает сейвы.
+inline constexpr const char* kVerbScoreChannel[kVerbCount] = {
+    "score:sleep",
+    "score:eat",
+    "score:drink",
+    "score:toilet",
+    "score:work",
+    "score:heal",
+    "score:trade",
+    "score:store",
+    "score:social",
+    "score:shelter",
+    "score:patrol",
+    "score:wander",
+    "score:nest",
+    "score:hunt",
+    "score:haul",
+    "score:profit",
+    "score:strike",
+    "score:kill",
+    "score:rob",
+    "score:craft",
+    "score:fulfil",
+    "score:safety",
+    "score:combat",
+    "score:flee",
 };
 
 } // namespace giga::game
