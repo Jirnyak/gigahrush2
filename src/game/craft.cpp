@@ -4,6 +4,7 @@
 
 #include "core/rng.h"
 #include "game/item_charge.h"
+#include "game/noise.h"
 #include "game/weapon_table.h"
 
 namespace giga::game {
@@ -28,6 +29,20 @@ AxisShare axis_share(ItemId id, const CraftRecipe& r, std::uint32_t sum, std::si
     const std::int32_t v = item_def(id).value;
     return {static_cast<std::uint64_t>(v > 0 ? v : 0) * r.comp[i],
             static_cast<std::uint64_t>(sum) * kCraftAxisPrice[i]};
+}
+
+void craft_publish_sound(InteractId at, NoiseField* noise, LayerId layer,
+                         const vec3& pos, std::uint32_t actor) {
+    if (noise == nullptr) return;
+    SoundRow row = SoundRow::WorkbenchCraft;
+    if (interact_valid(at)) {
+        const InteractKind k = interact_def(at).kind;
+        if (k == InteractKind::Lathe)
+            row = SoundRow::LatheCraft;
+        else if (k == InteractKind::Terminal)
+            row = SoundRow::TerminalKey;
+    }
+    noise_publish(*noise, layer, pos, sound_noise(row), actor);
 }
 
 } // namespace
@@ -127,7 +142,8 @@ CraftFail craft_check(const CraftingState& st, const Inventory& inv, ItemId id,
 }
 
 CraftResult craft_item(CraftingState& st, Inventory& inv, ItemId id,
-                       InteractId at) {
+                       InteractId at, NoiseField* noise, LayerId layer,
+                       vec3 pos, std::uint32_t actor) {
     CraftResult out{};
     out.fail = craft_check(st, inv, id, at);
     if (out.fail != CraftFail::None) return out;
@@ -141,11 +157,14 @@ CraftResult craft_item(CraftingState& st, Inventory& inv, ItemId id,
         out.spent += cost[i];
     }
     out.item = id;
+    craft_publish_sound(at, noise, layer, pos, actor);
     return out;
 }
 
 DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
-                                    InteractId at, std::uint32_t rollKey) {
+                                    InteractId at, std::uint32_t rollKey,
+                                    NoiseField* noise, LayerId layer,
+                                    vec3 pos, std::uint32_t actor) {
     DisassembleResult out{};
     if (slot < 0 || slot >= kInvSlots) { out.fail = CraftFail::EmptySlot; return out; }
     if (!interact_disassembles(at)) {
@@ -183,6 +202,7 @@ DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
     }
     out.fail = CraftFail::None;
     out.item = id;
+    craft_publish_sound(at, noise, layer, pos, actor);
     return out;
 }
 
@@ -283,7 +303,9 @@ bool craft_read(const std::uint8_t* in, std::size_t n, CraftingState& st) {
 }
 
 RepairResult craft_repair_item(CraftingState& st, Inventory& inv, int slot,
-                               InteractId at) {
+                               InteractId at, NoiseField* noise,
+                               LayerId layer, vec3 pos,
+                               std::uint32_t actor) {
     RepairResult out{};
     if (slot < 0 || slot >= kInvSlots) {
         out.fail = CraftFail::EmptySlot;
@@ -330,6 +352,7 @@ RepairResult craft_repair_item(CraftingState& st, Inventory& inv, int slot,
     }
     s.charge = out.chargeMax;
     out.ok = true;
+    craft_publish_sound(at, noise, layer, pos, actor);
     return out;
 }
 

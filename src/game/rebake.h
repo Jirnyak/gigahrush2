@@ -68,7 +68,10 @@ public:
                      const NetworkTopology* network = nullptr);
 
     bool set_network_node_enabled(std::uint16_t nodeId, bool enabled,
-                                  std::uint64_t simTick = 0u);
+                                  std::uint64_t simTick = 0u,
+                                  NoiseField* noise = nullptr,
+                                  LayerId layer = 0u,
+                                  std::uint32_t actor = 0u);
 
     void cancel();
 

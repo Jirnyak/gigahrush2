@@ -7,12 +7,16 @@
 #include <cstdint>
 #include <type_traits>
 
+#include "core/math.h"
 #include "game/deed.h"
 #include "game/interact_table.h"
 #include "game/inventory.h"
 #include "game/item_table.h"
+#include "world/level_stack.h"
 
 namespace giga::game {
+
+struct NoiseField;
 
 // ось — строка data/craft_axes.csv; генератор отказывает таблице не из 8 строк
 inline constexpr std::size_t kCraftMaterials = 8;
@@ -106,7 +110,9 @@ struct RepairResult {
     std::uint32_t costTotal = 0;  // units debited across all axes
 };
 RepairResult craft_repair_item(CraftingState& st, Inventory& inv, int slot,
-                               InteractId at);
+                               InteractId at, NoiseField* noise = nullptr,
+                               LayerId layer = 0u, vec3 pos = {},
+                               std::uint32_t actor = 0u);
 
 // A fresh run: empty bank, kCraftKnownByDefault recipes known.
 void craft_init(CraftingState& st);
@@ -128,7 +134,9 @@ struct CraftResult {
     ItemId item = kInvalidItem;   // what was built
     std::uint32_t spent = 0;      // total material units debited
 };
-CraftResult craft_item(CraftingState& st, Inventory& inv, ItemId id, InteractId at);
+CraftResult craft_item(CraftingState& st, Inventory& inv, ItemId id, InteractId at,
+                       NoiseField* noise = nullptr, LayerId layer = 0u,
+                       vec3 pos = {}, std::uint32_t actor = 0u);
 
 // Разбор по оси i — половина стоимости той же пропорцией, дробный остаток — жребием
 struct DisassembleResult {
@@ -138,7 +146,10 @@ struct DisassembleResult {
     std::uint32_t total = 0;
 };
 DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
-                                    InteractId at, std::uint32_t rollKey);
+                                    InteractId at, std::uint32_t rollKey,
+                                    NoiseField* noise = nullptr,
+                                    LayerId layer = 0u, vec3 pos = {},
+                                    std::uint32_t actor = 0u);
 
 // Learn one recipe. Returns false when it was already known or is not
 // discoverable.

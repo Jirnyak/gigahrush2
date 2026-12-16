@@ -8,7 +8,7 @@
 
 namespace giga::game {
 
-inline constexpr std::uint8_t kSoundCount = 42u;
+inline constexpr std::uint8_t kSoundCount = 62u;
 inline constexpr std::uint8_t kSoundPartialMax = 8u;
 inline constexpr std::uint8_t kSoundTakeMax = 12u;
 
@@ -55,6 +55,26 @@ enum class SoundRow : std::uint8_t {
     PsiWhisper,
     CanClatter,
     WaterSplash,
+    StepFlesh,
+    Drink,
+    GasCough,
+    BreakerSwitch,
+    LatheCraft,
+    MeleeConcrete,
+    MeleeMetal,
+    RadioStatic,
+    SteamVent,
+    SteelDoorCreak,
+    TerminalKey,
+    WaterDrip,
+    WoodBreak,
+    WorkbenchCraft,
+    Eat,
+    MedBandage,
+    GeigerClick,
+    HermeticSlam,
+    Casing,
+    PumpRack,
     Count
 };
 
@@ -168,6 +188,46 @@ inline constexpr SoundDef kSoundDefs[kSoundCount] = {
     {"can_clatter", 76.0f, 1600u, 9u, 3u, {"sfx/can_clatter_01.wav", "sfx/can_clatter_02.wav", "sfx/can_clatter_03.wav"}, 1950.0f, 0.98f, 0.09f, 90.0f, 720u, 0.06f, 2.0f, 5.0f, 3u, {{1.0f, 0.22f, 65.0f}, {2.38f, 0.18f, 45.0f}, {3.9f, 0.12f, 30.0f}}},
     // body: тяжёлый всплеск падения тела или бочки в затопленный канал (#3 Коллектор, #2): 84 дБА на 1 м, ref_j = 690 Дж (70 кг с 1 м, как body_fall)
     {"water_splash", 84.0f, 1800u, 6u, 3u, {"sfx/water_splash_01.wav", "sfx/water_splash_02.wav", "sfx/water_splash_03.wav"}, 150.0f, 0.75f, 0.28f, 320.0f, 950u, 0.05f, 1.8f, 690.0f, 2u, {{1.0f, 0.32f, 140.0f}, {2.2f, 0.14f, 80.0f}}},
+    // footstep: шаг по биомассе/плоти Самосбора: 60 дБА на 1 м, влажный хлюп 150–1200 Гц (6 чистых CC0-дублей)
+    {"step_flesh", 60.0f, 400u, 3u, 6u, {"steps/flesh_01.wav", "steps/flesh_02.wav", "steps/flesh_03.wav", "steps/flesh_04.wav", "steps/flesh_05.wav", "steps/flesh_06.wav"}, 140.0f, 0.92f, 0.04f, 18.0f, 180u, 0.05f, 1.6f, 0.0f, 2u, {{1.0f, 0.14f, 20.0f}, {2.1f, 0.08f, 12.0f}}},
+    // body: глотки воды из фляги/бутылки: 52 дБА на 1 м (~13 м в тишине), чистый CC0
+    {"drink", 52.0f, 750u, 6u, 2u, {"body/drink_01.wav", "body/drink_02.wav"}, 300.0f, 0.88f, 0.03f, 40.0f, 720u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.12f, 80.0f}, {1.8f, 0.06f, 50.0f}}},
+    // body: надрывный кашель в облаке хлора/дыма без противогаза: 78 дБА на 1 м (выдаёт позицию в стелсе), DC-offset вычищен
+    {"gas_cough", 78.0f, 1200u, 6u, 3u, {"body/gas_cough_01.wav", "body/gas_cough_02.wav", "body/gas_cough_03.wav"}, 210.0f, 0.85f, 0.14f, 140.0f, 900u, 0.05f, 1.8f, 0.0f, 3u, {{1.0f, 0.22f, 90.0f}, {2.3f, 0.14f, 60.0f}, {3.7f, 0.08f, 40.0f}}},
+    // door: переключение рубильника электрощитка (Р10): 70 дБА на 1 м (~3.2 м до порога тревоги 60 дБ), резкий пружинный щелчок 1–5 кГц
+    {"breaker_switch", 70.0f, 600u, 4u, 3u, {"sfx/breaker_switch_01.wav", "sfx/breaker_switch_02.wav", "sfx/breaker_switch_03.wav"}, 820.0f, 0.95f, 0.06f, 15.0f, 520u, 0.04f, 1.5f, 0.0f, 2u, {{1.0f, 0.18f, 18.0f}, {2.9f, 0.12f, 10.0f}}},
+    // melee: проход резца токарного станка по стали: 82 дБА на 1 м (~12.6 м тревоги), слышен по цеху при крафте
+    {"lathe_craft", 82.0f, 1600u, 2u, 3u, {"sfx/lathe_craft_01.wav", "sfx/lathe_craft_02.wav", "sfx/lathe_craft_03.wav"}, 220.0f, 1.0f, 0.18f, 400.0f, 1500u, 0.03f, 1.5f, 0.0f, 3u, {{1.0f, 0.24f, 320.0f}, {2.02f, 0.16f, 260.0f}, {4.1f, 0.1f, 180.0f}}},
+    // melee: удар ломом/кувалдой по бетону: 84 дБА на 1 м (~15.8 м тревоги, тактический 14–20 м), ref_j = 50 Дж, DC-offset вычищен
+    {"melee_concrete", 84.0f, 1000u, 2u, 3u, {"sfx/melee_concrete_01.wav", "sfx/melee_concrete_02.wav", "sfx/melee_concrete_03.wav"}, 125.0f, 0.82f, 0.16f, 60.0f, 950u, 0.05f, 1.8f, 50.0f, 2u, {{1.0f, 0.32f, 45.0f}, {2.4f, 0.16f, 25.0f}}},
+    // melee: удар стального инструмента по трубе/переборке: 86 дБА на 1 м (~20 м тревоги, тактический 14–20 м), звонкий резонанс, ref_j = 50 Дж
+    {"melee_metal", 86.0f, 1000u, 2u, 3u, {"sfx/melee_metal_01.wav", "sfx/melee_metal_02.wav", "sfx/melee_metal_03.wav"}, 680.0f, 0.98f, 0.08f, 35.0f, 900u, 0.05f, 1.8f, 50.0f, 3u, {{1.0f, 0.28f, 180.0f}, {2.76f, 0.18f, 110.0f}, {5.4f, 0.1f, 60.0f}}},
+    // decoy: всплеск КВ-помех Хрущнета/пеленгатора: 66 дБА на 1 м (~2 м тревоги; все 3 дубля чистые CC0, 03 восстановлен без 562 Гц писка)
+    {"radio_static", 66.0f, 900u, 9u, 3u, {"sfx/radio_static_01.wav", "sfx/radio_static_02.wav", "sfx/radio_static_03.wav"}, 1800.0f, 1.0f, 0.26f, 350.0f, 700u, 0.05f, 1.5f, 0.0f, 1u, {{1.0f, 0.06f, 120.0f}}},
+    // decoy: стравливание пара из котельного клапана (#7/#18): 80 дБА на 1 м (~10 м тревоги), широкая струя 1–8 кГц
+    {"steam_vent", 80.0f, 2100u, 9u, 3u, {"sfx/steam_vent_01.wav", "sfx/steam_vent_02.wav", "sfx/steam_vent_03.wav"}, 920.0f, 1.0f, 0.3f, 1100.0f, 2000u, 0.04f, 1.5f, 0.0f, 1u, {{1.0f, 0.08f, 400.0f}}},
+    // door: скрип ржавых петель стальной двери/затвора: 72 дБА на 1 м (~4 м тревоги)
+    {"steel_door_creak", 72.0f, 1400u, 4u, 3u, {"sfx/steel_door_creak_01.wav", "sfx/steel_door_creak_02.wav", "sfx/steel_door_creak_03.wav"}, 460.0f, 0.92f, 0.06f, 160.0f, 1100u, 0.05f, 1.8f, 0.0f, 3u, {{1.0f, 0.22f, 280.0f}, {2.15f, 0.16f, 220.0f}, {3.8f, 0.1f, 150.0f}}},
+    // container: щелчок механической клавиши терминала ЕС-ЭВМ/Блокнета: 52 дБА на 1 м (камерный <60 дБ не срывает патруль)
+    {"terminal_key", 52.0f, 220u, 5u, 4u, {"sfx/terminal_key_01.wav", "sfx/terminal_key_02.wav", "sfx/terminal_key_03.wav", "sfx/terminal_key_04.wav"}, 1650.0f, 0.96f, 0.04f, 8.0f, 180u, 0.05f, 1.5f, 0.0f, 2u, {{1.0f, 0.14f, 12.0f}, {2.8f, 0.08f, 6.0f}}},
+    // decoy: капель в бетонном колодце и коллекторе: 48 дБА на 1 м (~8 м в тишине)
+    {"water_drip", 48.0f, 900u, 9u, 4u, {"sfx/water_drip_01.wav", "sfx/water_drip_02.wav", "sfx/water_drip_03.wav", "sfx/water_drip_04.wav"}, 1100.0f, 1.25f, 0.01f, 12.0f, 650u, 0.06f, 2.0f, 0.0f, 2u, {{1.0f, 0.18f, 35.0f}, {1.9f, 0.08f, 18.0f}}},
+    // melee: разлом деревянного ящика/перегородки: 84 дБА на 1 м (~15.8 м тревоги, тактический 14–20 м), ref_j = 80 Дж
+    {"wood_break", 84.0f, 1100u, 2u, 3u, {"sfx/wood_break_01.wav", "sfx/wood_break_02.wav", "sfx/wood_break_03.wav"}, 190.0f, 0.88f, 0.22f, 120.0f, 900u, 0.05f, 1.8f, 80.0f, 3u, {{1.0f, 0.26f, 70.0f}, {2.6f, 0.16f, 40.0f}, {4.3f, 0.09f, 20.0f}}},
+    // melee: молоток и напильник на слесарном верстаке: 72 дБА на 1 м (~4 м тревоги — камерный крафт)
+    {"workbench_craft", 72.0f, 1300u, 2u, 3u, {"sfx/workbench_craft_01.wav", "sfx/workbench_craft_02.wav", "sfx/workbench_craft_03.wav"}, 360.0f, 0.94f, 0.12f, 95.0f, 1150u, 0.05f, 1.8f, 0.0f, 2u, {{1.0f, 0.2f, 85.0f}, {2.4f, 0.14f, 55.0f}}},
+    // body: жевание сухого пайка/сухаря: 50 дБА на 1 м (~10 м в тишине), чистый CC0 (eat-1..4.ogg)
+    {"eat", 50.0f, 650u, 6u, 2u, {"body/eat_01.wav", "body/eat_02.wav"}, 340.0f, 0.92f, 0.08f, 60.0f, 580u, 0.05f, 1.4f, 0.0f, 2u, {{1.0f, 0.1f, 35.0f}, {2.4f, 0.06f, 22.0f}}},
+    // body: разматывание и намотка марлевого бинта при перевязке: 46 дБА на 1 м, чистый CC0 foley
+    {"med_bandage", 46.0f, 1100u, 6u, 3u, {"body/med_bandage_01.wav", "body/med_bandage_02.wav", "body/med_bandage_03.wav"}, 520.0f, 1.0f, 0.16f, 320.0f, 1050u, 0.05f, 1.5f, 0.0f, 1u, {{1.0f, 0.04f, 60.0f}}},
+    // decoy: щелчок дозиметра ДП-5В в зоне радиации: 56 дБА на 1 м, короткий сухой импульс 55–120 мс
+    {"geiger_click", 56.0f, 160u, 9u, 4u, {"sfx/geiger_click_01.wav", "sfx/geiger_click_02.wav", "sfx/geiger_click_03.wav", "sfx/geiger_click_04.wav"}, 2400.0f, 0.98f, 0.05f, 8.0f, 80u, 0.08f, 2.0f, 0.0f, 2u, {{1.0f, 0.16f, 6.0f}, {2.1f, 0.1f, 4.0f}}},
+    // door: тяжёлое захлопывание стальной гермодвери: 88 дБА на 1 м (~25 м тревоги, тяжёлый индустриальный 18–25 м), ref_j = 120 Дж
+    {"hermetic_slam", 88.0f, 1000u, 4u, 3u, {"sfx/hermetic_slam_01.wav", "sfx/hermetic_slam_02.wav", "sfx/hermetic_slam_03.wav"}, 95.0f, 0.86f, 0.18f, 90.0f, 950u, 0.04f, 1.6f, 120.0f, 3u, {{1.0f, 0.34f, 110.0f}, {2.3f, 0.2f, 70.0f}, {4.6f, 0.12f, 40.0f}}},
+    // container: звон латунной/стальной гильзы о бетонный пол: 62 дБА на 1 м (~1.3 м тревоги), 4 уникальных CC0-дубля
+    {"casing", 62.0f, 280u, 5u, 4u, {"weapons/casing_concrete_01.wav", "weapons/casing_concrete_02.wav", "weapons/casing_concrete_03.wav", "weapons/casing_concrete_04.wav"}, 3100.0f, 1.0f, 0.02f, 10.0f, 215u, 0.06f, 1.8f, 0.0f, 3u, {{1.0f, 0.18f, 18.0f}, {1.72f, 0.14f, 14.0f}, {2.85f, 0.08f, 10.0f}}},
+    // container: перезарядка помпового цевья дробовика (два такта): 74 дБА на 1 м (~5 м тревоги), чистый CC0
+    {"pump_rack", 74.0f, 720u, 5u, 3u, {"weapons/pump_rack_01.wav", "weapons/pump_rack_02.wav", "weapons/pump_rack_03.wav"}, 740.0f, 0.96f, 0.1f, 45.0f, 660u, 0.04f, 1.5f, 0.0f, 3u, {{1.0f, 0.2f, 28.0f}, {2.6f, 0.14f, 18.0f}, {4.9f, 0.08f, 12.0f}}},
 };
 
 inline const SoundDef& sound_def(SoundRow r) {
@@ -216,9 +276,9 @@ inline constexpr SoundRow kMaterialStep[kMaterialStepCount] = {
     SoundRow::Count,  // methane
     SoundRow::Count,  // alcohol
     SoundRow::Count,  // napalm
-    SoundRow::StepParquet,  // flesh
+    SoundRow::StepFlesh,  // flesh
     SoundRow::StepLino,  // rubber
-    SoundRow::StepParquet,  // skin
+    SoundRow::StepFlesh,  // skin
     SoundRow::StepConcrete,  // brick
     SoundRow::StepConcrete,  // terrazzo
     SoundRow::StepConcrete,  // dirty_concrete
@@ -254,9 +314,9 @@ inline constexpr SoundRow kMaterialStep[kMaterialStepCount] = {
     SoundRow::StepRubble,  // rubble_ceramic
     SoundRow::StepRubble,  // rubble_plastic
     SoundRow::StepRubble,  // rubble_tin
-    SoundRow::StepRubble,  // rubble_flesh
+    SoundRow::StepFlesh,  // rubble_flesh
     SoundRow::StepRubble,  // rubble_rubber
-    SoundRow::StepRubble,  // rubble_skin
+    SoundRow::StepFlesh,  // rubble_skin
     SoundRow::StepRubble,  // rubble_brick
     SoundRow::StepRubble,  // rubble_terrazzo
     SoundRow::StepRubble,  // rubble_dirty_concrete

@@ -1,11 +1,16 @@
 #include <ctime>
 
 #include "core/tick.h"
+#include "game/craft.h"
 #include "game/impact.h"
 #include "game/investigate.h"
 #include "game/look.h"
+#include "game/network.h"
 #include "game/noise.h"
 #include "game/perceive.h"
+#include "game/serve.h"
+#include "game/session.h"
+#include "game/sound_cue.h"
 
 // sound flies at 343 m/s: 200 ms carries it 68 m, past every listener of these stands
 inline constexpr std::uint32_t kFlightMs = 200;
@@ -1431,6 +1436,236 @@ static void test_noise_decoy_throw_distracts() {
     CHECK(reg.try_get<Steer>(mob) != nullptr);
 }
 
+static void test_sound_pack_wiring() {
+    auto has_sound = [](const NoiseField& nf, SoundRow want) {
+        for (const Noise& n : nf.slot)
+            if (n.id != 0u && n.sound == static_cast<std::uint8_t>(want))
+                return true;
+        return false;
+    };
+
+    Registry reg;
+    NpcPool pool;
+    pool.init();
+    NoiseField nf;
+    FloorRooms fr;
+    rooms_reset(fr);
+    EventBus bus;
+    bus.init();
+
+    const vec3 actorPos{21.0f, 21.0f, 3.0f};
+    const NpcId pid = pool.spawn();
+    pool.height_mm(pid) = 1750;
+    pool.hp(pid) = 20;
+    pool.needs(pid).seeded = 1;
+    pool.needs(pid).food = 10.0f;
+    pool.needs(pid).water = 10.0f;
+    const Entity actor = embody_as_player(reg, pool, pid, 0);
+    reg.get<Transform>(actor).pos = actorPos;
+    reg.emplace_or_replace<Look>(actor, Look{vec3{1.0f, 0.0f, 0.0f}});
+
+    Inventory& inv = pool.inventory(pid);
+    const ItemId bread = item_by_string("bread");
+    const ItemId water = item_by_string("filtered_water");
+    const ItemId bandage = item_by_string("bandage");
+    inv.slots[0] = ItemSlot{bread, 1};
+    inv.slots[1] = ItemSlot{water, 1};
+    inv.slots[2] = ItemSlot{bandage, 1};
+
+    ServeTick st{};
+    const ServeCtx sc1{reg, pool, fr, &bus, 10u, nullptr, nullptr};
+    CHECK(serve_start(sc1, actor, pid, actorPos, kVerbEat, bread, st) ==
+          ServeRefusal::None);
+    (void)sound_cue_step(reg, 0, 11u, nf);
+    CHECK(has_sound(nf, SoundRow::Eat));
+
+    reg.remove<Acting>(actor);
+    noise_clear(nf);
+    const ServeCtx sc2{reg, pool, fr, &bus, 20u, nullptr, nullptr};
+    CHECK(serve_start(sc2, actor, pid, actorPos, kVerbDrink, water, st) ==
+          ServeRefusal::None);
+    (void)sound_cue_step(reg, 0, 21u, nf);
+    CHECK(has_sound(nf, SoundRow::Drink));
+
+    reg.remove<Acting>(actor);
+    noise_clear(nf);
+    const ServeCtx sc3{reg, pool, fr, &bus, 30u, nullptr, nullptr};
+    CHECK(serve_start(sc3, actor, pid, actorPos, kVerbHeal, bandage, st) ==
+          ServeRefusal::None);
+    (void)sound_cue_step(reg, 0, 31u, nf);
+    CHECK(has_sound(nf, SoundRow::MedBandage));
+    reg.remove<Acting>(actor);
+
+    noise_clear(nf);
+    pool.hp(pid) = 100;
+    LevelStack gasStack;
+    gasStack.push_layer();
+    gasStack.layer(0).grid().set_cell(10, 10, 1, material_row("toxic_gas"));
+    medium_recount(gasStack.layer(0), macro_index(10, 10, 1), nullptr);
+    (void)material_damage_step(reg, pool, gasStack, 0, 0.25f, nullptr, &nf);
+    CHECK(has_sound(nf, SoundRow::GasCough));
+
+    noise_clear(nf);
+    for (int i = 0; i < 4; ++i)
+        (void)material_damage_step(reg, pool, gasStack, 0, 0.25f, nullptr, &nf);
+    CHECK(!has_sound(nf, SoundRow::GasCough));
+
+    for (int i = 0; i < 8; ++i)
+        (void)material_damage_step(reg, pool, gasStack, 0, 0.25f, nullptr, &nf);
+    CHECK(has_sound(nf, SoundRow::GasCough));
+
+    {
+        Registry crowdReg;
+        NpcPool crowdPool;
+        crowdPool.init();
+        NoiseField crowdNf;
+        for (int i = 0; i < 20; ++i) {
+            const NpcId cid = crowdPool.spawn();
+            crowdPool.height_mm(cid) = 1750;
+            crowdPool.hp(cid) = 100;
+            const Entity ce = embody(crowdReg, crowdPool, cid, 0);
+            crowdReg.get<Transform>(ce).pos = actorPos;
+        }
+        (void)material_damage_step(crowdReg, crowdPool, gasStack, 0, 0.25f,
+                                   nullptr, &crowdNf);
+        std::uint32_t gasCoughs = 0u;
+        for (const Noise& n : crowdNf.slot)
+            if (n.id != 0u && n.sound == static_cast<std::uint8_t>(SoundRow::GasCough))
+                ++gasCoughs;
+        CHECK(gasCoughs > 0u && gasCoughs <= 2u);
+    }
+
+    CraftingState cs{};
+    craft_init(cs);
+    for (std::size_t i = 0; i < kCraftMaterials; ++i) cs.mat[i] = 500000u;
+    ItemId handItem = kInvalidItem;
+    ItemId latheItem = kInvalidItem;
+    for (const ItemId id : item_rows()) {
+        const CraftRecipe& r = craft_recipe(id);
+        if (handItem == kInvalidItem && r.station == kNoInteract &&
+            craft_known(cs, id))
+            handItem = id;
+        if (latheItem == kInvalidItem && r.station == interact_row("lathe") &&
+            (r.flags & (kCraftKnownByDefault | kCraftDiscoverable)) != 0u)
+            latheItem = id;
+    }
+    if (latheItem != kInvalidItem) (void)craft_learn(cs, latheItem);
+    Inventory craftBag{};
+    noise_clear(nf);
+    (void)craft_item(cs, craftBag, handItem, interact_row("workbench"), &nf, 0u,
+                     actorPos, 1u);
+    CHECK(has_sound(nf, SoundRow::WorkbenchCraft));
+
+    noise_clear(nf);
+    (void)craft_item(cs, craftBag, latheItem, interact_row("lathe"), &nf, 0u,
+                     actorPos, 1u);
+    CHECK(has_sound(nf, SoundRow::LatheCraft));
+
+    noise_clear(nf);
+    (void)craft_item(cs, craftBag, handItem, interact_row("terminal"), &nf, 0u,
+                     actorPos, 1u);
+    CHECK(has_sound(nf, SoundRow::TerminalKey));
+
+    World doorW;
+    Doors doors;
+    SubMask leaf;
+    for (int sz = 0; sz < kSubDim; ++sz)
+        for (int sy = 0; sy < kSubDim; ++sy) leaf.set(sub_bit(3, sy, sz));
+    MaskGroup dg;
+    dg.props = kMaskDoor;
+    dg.mat = material_row("door_hermetic");
+    dg.cells.push_back(
+        MaskCell{static_cast<std::uint32_t>(macro_index(5, 5, 1)), leaf});
+    dg.centre = vec3{11.0f, 11.0f, 3.0f};
+    doors.list.push_back(dg);
+    std::vector<std::uint32_t> dirty;
+    noise_clear(nf);
+    (void)door_toggle_at(doorW, doors, 0u, reg, 0u, dirty, nullptr, 0u, &nf, 1u);
+    CHECK(has_sound(nf, SoundRow::HermeticSlam));
+
+    noise_clear(nf);
+    (void)door_toggle_at(doorW, doors, 0u, reg, 0u, dirty, nullptr, 0u, &nf, 1u);
+    CHECK(has_sound(nf, SoundRow::SteelDoorCreak));
+
+    NetworkTopology topo;
+    (void)network_add_source(topo, NetworkDomain::Power, 6, 6, 1, 255u, true);
+    const std::uint16_t swId =
+        network_add_switch(topo, NetworkDomain::Power, 7, 6, 1, true);
+    NetworkField netField;
+    bake_network_field(topo, doorW.grid(), netField);
+    noise_clear(nf);
+    (void)network_set_node_enabled(netField, swId, false, 1u, &nf, 0u, 1u);
+    CHECK(has_sound(nf, SoundRow::BreakerSwitch));
+
+    const NpcId oppId = pool.spawn();
+    pool.height_mm(oppId) = 1750;
+    const ItemId rub = money_unit();
+    if (rub != kInvalidItem) {
+        (void)inventory_give(pool.inventory(pid), rub, 200u);
+        (void)inventory_give(pool.inventory(oppId), rub, 200u);
+    }
+    const Entity opp = embody(reg, pool, oppId, 0);
+    reg.get<Transform>(opp).pos = vec3{23.0f, 21.0f, 3.0f};
+    const SessionSeat seats[2] = {
+        {actor, SeatControl::External}, {opp, SeatControl::Ai}};
+    const SessionStart ss = session_open(
+        reg, pool, static_cast<ProgramId>(2), seats,
+        kProgramSeatCount[2], 123u, 1u, 0u, 0u);
+    noise_clear(nf);
+    (void)session_act(reg, pool, ss.session, 0u, 1u, 2u, &nf);
+    CHECK(has_sound(nf, SoundRow::TerminalKey));
+    session_end(reg, ss.session);
+    reg.destroy(opp);
+
+    MacroGrid strikeGrid;
+    CarveProposalQueue carves;
+    strikeGrid.fill_cell(11, 10, 1, material_row("concrete"));
+    noise_clear(nf);
+    hand_trigger(reg, actor, 200u, 1u);
+    (void)swing_step(reg, pool, nullptr, 0u, 200u, &strikeGrid, &carves,
+                     nullptr, nullptr, nullptr, nullptr, nullptr, &nf, nullptr);
+    CHECK(has_sound(nf, SoundRow::MeleeConcrete));
+
+    strikeGrid.fill_cell(11, 10, 1, material_row("tread"));
+    noise_clear(nf);
+    carves.clear();
+    hand_trigger(reg, actor, 400u, 1u);
+    (void)swing_step(reg, pool, nullptr, 0u, 400u, &strikeGrid, &carves,
+                     nullptr, nullptr, nullptr, nullptr, nullptr, &nf, nullptr);
+    CHECK(has_sound(nf, SoundRow::MeleeMetal));
+
+    strikeGrid.fill_cell(11, 10, 1, material_row("wood"));
+    noise_clear(nf);
+    carves.clear();
+    hand_trigger(reg, actor, 600u, 1u);
+    (void)swing_step(reg, pool, nullptr, 0u, 600u, &strikeGrid, &carves,
+                     nullptr, nullptr, nullptr, nullptr, nullptr, &nf, nullptr);
+    CHECK(has_sound(nf, SoundRow::WoodBreak));
+
+    const ItemId pump = item_by_string("chizh3_shotgun");
+    const RangedDef* pdef = ranged_for_item(pump);
+    inv.slots[3] = ItemSlot{
+        pump, 1, static_cast<std::uint16_t>(pdef != nullptr ? pdef->magazine : 4u)};
+    if (pdef != nullptr) inv.slots[4] = ItemSlot{pdef->ammo, 12};
+    equip_item(inv, reg.get<Equipped>(actor), 3);
+    reg.emplace_or_replace<PlayerRanged>(
+        actor, PlayerRanged{{GunHand{pump}, GunHand{}}, 0, 0});
+    noise_clear(nf);
+    hand_trigger(reg, actor, 800u, 1u);
+    (void)ranged_step(reg, pool, 0u, giga::kSimDt, 800u);
+    for (std::uint64_t t = 801u; t <= 890u; ++t)
+        (void)sound_cue_step(reg, 0u, t, nf);
+    CHECK(has_sound(nf, SoundRow::ShotShell));
+    CHECK(has_sound(nf, SoundRow::PumpRack));
+    CHECK(has_sound(nf, SoundRow::Casing));
+
+    static_assert(kSoundCount == 62u);
+    static_assert(kMaterialStep[material_row("flesh")] == SoundRow::StepFlesh);
+    const SoundDef& fleshDef = sound_def(kMaterialStep[material_row("flesh")]);
+    CHECK(fleshDef.takeCount == 6u);
+    CHECK(std::strcmp(fleshDef.id, "step_flesh") == 0);
+}
+
 static void test_noise_all() {
     test_noise_field_bounds();
     test_noise_fades();
@@ -1446,4 +1681,5 @@ static void test_noise_all() {
     test_noise_moves_a_monster_that_cannot_see_you();
     test_sound_hooks();
     test_noise_decoy_throw_distracts();
+    test_sound_pack_wiring();
 }

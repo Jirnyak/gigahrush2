@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "core/wrap.h"
+#include "game/noise.h"
 
 namespace giga::game {
 
@@ -555,13 +556,25 @@ void network_sync_nodes(NetworkField& field, const NetworkTopology& topo) {
 }
 
 bool network_set_node_enabled(NetworkField& field, std::uint16_t nodeId,
-                              bool enabled, std::uint64_t simTick) {
+                              bool enabled, std::uint64_t simTick,
+                              NoiseField* noise, LayerId layer,
+                              std::uint32_t actor) {
     if (!field.built() || nodeId >= field.nodes.size()) return false;
     NetworkNode& nd = field.nodes[nodeId];
     const std::uint8_t next = enabled ? 1u : 0u;
     if (nd.enabled == next) return false;
     nd.enabled = next;
     rebuild_domain_bfs(field, nd.domain, true, simTick);
+    if (noise != nullptr) {
+        int ncx = 0, ncy = 0, ncz = 0;
+        network_cell_coords(nd.ci, ncx, ncy, ncz);
+        const vec3 pos{
+            (static_cast<float>(ncx) + 0.5f) * kCellSize,
+            (static_cast<float>(ncy) + 0.5f) * kCellSize,
+            (static_cast<float>(ncz) + 0.5f) * kCellSize};
+        noise_publish(*noise, layer, pos, sound_noise(SoundRow::BreakerSwitch),
+                      actor);
+    }
     return true;
 }
 

@@ -47,6 +47,7 @@
 #include "world/destruct.h"
 #include "world/los.h"
 #include "world/stain.h"
+#include "world/subfield.h"
 #include "world/world.h"
 #include "world/types.h"
 
@@ -93,6 +94,19 @@ vec3 muzzle_point(const vec3& from, const vec3& unitDir, const vec3& sourcePos) 
 inline GravityRegime resolve_regime(const GravityField& gf) {
     return gf.regime == GravityRegime::Custom ? regime_from_vector(gf.global)
                                               : gf.regime;
+}
+
+SoundRow surface_strike_sound(CellType mat) {
+    const SoundRow step =
+        mat < kMaterialStepCount ? kMaterialStep[mat] : SoundRow::Count;
+    if (step == SoundRow::StepTread ||
+        (mat < kMatCount && kMatDensity[mat] >= 2800.0f))
+        return SoundRow::MeleeMetal;
+    if (step == SoundRow::StepGlass) return SoundRow::GlassShatter;
+    if (step == SoundRow::StepWood || step == SoundRow::StepParquet)
+        return SoundRow::WoodBreak;
+    if (step == SoundRow::StepFlesh) return SoundRow::Strike;
+    return SoundRow::MeleeConcrete;
 }
 
 } // namespace
@@ -1244,6 +1258,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         if (h.other != entt::null && reg.valid(h.other)) {
             if (const PropOf* po = reg.try_get<PropOf>(h.other);
                 po && prop_valid(po->id) && !reg.any_of<MobRef, NpcRef>(h.other)) {
+                const std::uint8_t pmat = prop_def(po->id).matId;
                 // Черепки — против гравитации слоя, не по своей оси ([AGENTS.md]:
                 // never assume −Z); сосуд не тело — крови нет.
                 destroy_prop(reg, &stack.layer(layer), h.other,
@@ -1252,6 +1267,22 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                              static_cast<std::uint32_t>(tick) ^
                                  static_cast<std::uint32_t>(
                                      entt::to_integral(h.proj)));
+                if (noise != nullptr && pmat < kMaterialStepCount) {
+                    const SoundRow st = kMaterialStep[pmat];
+                    if (st == SoundRow::StepWood || st == SoundRow::StepParquet) {
+                        noise_publish(
+                            *noise, layer, h.impactPos,
+                            sound_noise(SoundRow::WoodBreak),
+                            noise_actor_token(static_cast<std::uint32_t>(
+                                entt::to_integral(h.source))));
+                    } else if (st == SoundRow::StepGlass) {
+                        noise_publish(
+                            *noise, layer, h.impactPos,
+                            sound_noise(SoundRow::GlassShatter),
+                            noise_actor_token(static_cast<std::uint32_t>(
+                                entt::to_integral(h.source))));
+                    }
+                }
                 landed = true;
             } else {
                 const Landing l = act_land(reg, pool, h.action, h.other, h.dmg, h.source, land);
@@ -1620,7 +1651,7 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                          ParticleBurstQueue* particles,
                          const GravityField* gravity, BoiTally* boi,
                          const StainSink* stain, SwingLog* log,
-                         NoiseField* noise) {
+                         NoiseField* noise, const SubField<CellType>* subMat) {
     const GravityFrame gf = steer_frame_of(gravity);
     (void)reg.storage<Acting>();
     (void)reg.storage<Dead>();
@@ -1766,12 +1797,31 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
             }
 
             if (best == entt::null) {
-                carves->push(
+                const vec3 hitPos{
                     (static_cast<float>(wall.cx * kSubDim + wall.sx) + 0.5f) * kVoxelSize,
                     (static_cast<float>(wall.cy * kSubDim + wall.sy) + 0.5f) * kVoxelSize,
-                    (static_cast<float>(wall.cz * kSubDim + wall.sz) + 0.5f) * kVoxelSize,
-                    kMeleeCarveRadius, carve_power_from_dmg(swingDmg),
-                    static_cast<std::uint32_t>(tick));
+                    (static_cast<float>(wall.cz * kSubDim + wall.sz) + 0.5f) * kVoxelSize};
+                carves->push(hitPos.x, hitPos.y, hitPos.z,
+                             kMeleeCarveRadius, carve_power_from_dmg(swingDmg),
+                             static_cast<std::uint32_t>(tick));
+                if (noise != nullptr) {
+                    const std::size_t ci = macro_index(
+                        wrap_macro(wall.cx), wrap_macro(wall.cy), wrap_macro(wall.cz));
+                    const CellType* pg = subMat != nullptr ? subMat->page(ci) : nullptr;
+                    const CellType mat = pg != nullptr
+                                             ? pg[sub_bit(wall.sx, wall.sy, wall.sz)]
+                                             : grid->types()[ci];
+                    const SoundRow row = surface_strike_sound(mat);
+                    const float joules =
+                        std::max(5.0f, static_cast<float>(swingDmg) * 2.5f);
+                    const NoiseProfile np = sound_def(row).refJ > 0.0f
+                                                ? sound_noise_energy(row, joules)
+                                                : sound_noise(row);
+                    noise_publish(
+                        *noise, layer, hitPos, np,
+                        noise_actor_token(
+                            static_cast<std::uint32_t>(entt::to_integral(self))));
+                }
                 continue;
             }
 
@@ -1835,6 +1885,7 @@ std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
 
     struct BodyHit {
         Entity e;
+        vec3 pos;
         float dose;
         std::uint8_t ch;
         bool gas;
@@ -1857,7 +1908,7 @@ std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
         bool gas = false;
         if (harm != nullptr) body_cells_harm(harm, level, tr.pos, half, dose, ch, gas);
         if (dose > 0.0f && ch < kDamageChannels)
-            hits.push_back(BodyHit{e, dose, ch, gas});
+            hits.push_back(BodyHit{e, tr.pos, dose, ch, gas});
         else if (reg.all_of<MatterExposure>(e))
             clearList.push_back(e);
     };
@@ -1869,11 +1920,15 @@ std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
 
     // броня — в дробном долге до округления: целый mitigate на импульсе 2 HP резист < 50% не режет вовсе
     constexpr float kPulseDt = 0.25f;
+    constexpr float kGasCoughCdS = 2.5f;
+    constexpr std::uint32_t kMaxCoughsPerTick = 2u;
     std::uint32_t hurt = 0;
+    std::uint32_t coughsThisTick = 0;
     for (const BodyHit& h : hits) {
         if (!reg.valid(h.e) || reg.all_of<Dead>(h.e)) continue;
         MatterExposure& exp = reg.get_or_emplace<MatterExposure>(h.e);
         const DamageChannel ch = static_cast<DamageChannel>(h.ch);
+        if (exp.coughCd > 0.0f) exp.coughCd = std::max(0.0f, exp.coughCd - dt);
         exp.debt += h.dose * dt *
                     armour_keep(reg, h.e, ch, &pool,
                                 h.gas ? FormRole::Sense : FormRole::Count);
@@ -1891,7 +1946,25 @@ std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
         const DamageResult r = apply_damage(
             reg, pool, h.e, dmg, ch, kWorldActor, &w.grid(), particles,
             &w.gravity(), kDmgPremitigated, nullptr, kNoTick, noise);
-        if (r.applied > 0) ++hurt;
+        if (r.applied > 0) {
+            ++hurt;
+            if (!r.lethal && noise != nullptr &&
+                ch == DamageChannel::Chemistry && h.gas &&
+                exp.coughCd <= 0.0f && reg.all_of<NpcRef>(h.e)) {
+                const std::uint32_t tok = static_cast<std::uint32_t>(
+                    entt::to_integral(h.e));
+                if (coughsThisTick < kMaxCoughsPerTick) {
+                    noise_publish(*noise, layer, h.pos,
+                                  sound_noise(SoundRow::GasCough),
+                                  noise_actor_token(tok));
+                    exp.coughCd = kGasCoughCdS;
+                    ++coughsThisTick;
+                } else {
+                    exp.coughCd = 0.35f + 0.15f * static_cast<float>(
+                                                      hash_u32(tok) % 7u);
+                }
+            }
+        }
     }
     return hurt;
 }

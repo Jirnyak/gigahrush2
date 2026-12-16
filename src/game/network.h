@@ -10,10 +10,13 @@
 #include "core/math.h"
 #include "core/calendar.h"
 #include "game/network_table.h"
+#include "world/level_stack.h"
 #include "world/macro_grid.h"
 #include "world/types.h"
 
 namespace giga::game {
+
+struct NoiseField;
 
 inline constexpr int kLightPhases = 4;
 inline constexpr std::uint64_t kLightPhaseTicks = kCycleTicks / kLightPhases;
@@ -181,7 +184,9 @@ std::uint64_t network_patch_cells(NetworkField& field, const MacroGrid& grid,
 void network_sync_nodes(NetworkField& field, const NetworkTopology& topo);
 
 bool network_set_node_enabled(NetworkField& field, std::uint16_t nodeId,
-                              bool enabled, std::uint64_t simTick = 0u);
+                              bool enabled, std::uint64_t simTick = 0u,
+                              NoiseField* noise = nullptr, LayerId layer = 0u,
+                              std::uint32_t actor = 0u);
 
 std::uint8_t network_source_level(const NetworkField& field,
                                   std::uint16_t sourceSlot,
