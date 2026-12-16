@@ -41,6 +41,15 @@
 - **Нашли:** `console.cpp:815–862` (`cmd_cut_link`: ближайший линк в радиусе 5 м, будит обе стороны `rigid_wake_body` до разруба, затем `destroy` линка), `prop_system.cpp:414` (`severedLinks`), `antourage.h:90` (FallClock, «severed THIS frame»).
 - **Результат:** PASS — расчленение действительно `destroy` JointLink одной дверью `cut_link`; JointLink — отдельная сущность-стык (`sim/rigid`), в `sim/anchor.h` его нет (якорь — моторное крепление к узлу носителя); в подвесном режиме `b = entt::null`, линк и есть подвес. Решение S28 подтверждено в коде.
 
+## 2026-12-16 — Б28 этап 1: IntentId → глаголы (ветка feat/b28-stage1-verbs)
+
+- **HEAD ветки:** `1c3a6e8` (после ребейза на `b2dff99` — коммит миграции `ec4421e`).
+- **Что:** verbs.csv + 7 колонок (target, steer, base/urgent/threat веса, mem_ttl_s, speech_group), глаголы-модуляции safety/combat/flee, modules.csv (мозг NPC — uint8-ключ таблицы черт, фракция чертами не занимается); score_intents → score_verbs по таблице; MemoryTrace kind 5 битов со сжатым strength; снос IntentId (speech, HUD, тесты).
+- **Паритет:** дамп скоринга 42 блока байт-в-байт равен базе до сноса (md5 b9791508), после сноса — равен по именам глаголов; AI-шим 9589 CHECK / 0 FAIL.
+- **Полный game_test (g++, -O0):** 11 предсуществующих FAIL (noise ×7 decoy, sborka, antourage, saveload 2238/2265), оба прогона обрываются на одной entt-ассерте «Set does not contain entity» — наборы ветки и чистой базы `2a48413` совпали бит-в-бит.
+- **Фикс по ходу:** brain-байт в writer'е пула (npc_pool.cpp) без синхронной копии констант в save.cpp (валидатор/remap: 623/111 vs факт 624/112) — 18 ложных FAIL saveload; константы синхронизированы, миграция v51→v53 дописывает нулевой мозг.
+- **Гейты:** `GIGA_SOURCE_RULES=PASS files_scanned=563`; `GIGA_TABLES_FRESH=PASS generators=32 files_compared=526` (после чистки комментариев по канону и регенерации таблиц).
+
 ## 2026-12-16 — S33: ацикличность графа ступеней (ladder.md §6, блок ladder-acyclic)
 
 - **HEAD:** 25f1fab.
@@ -62,7 +71,7 @@
 | Пин CHECK 84167 | CMakeLists.txt, сведён арифметически при 12 слияниях | при первой сборке сверить фактическое число CHECK; расхождение — отдельный коммит-поправка |
 | Полная сборка + game_test | после 12 слияний (a83991f) | первый прогон на хосте с Vulkan/SDL3/glslc |
 | Формат сейва v51, needs 16 Б, u16-фикспоинт 0..100% | ветка feat/npcpool-hot-arena-demand (в работе) | прогнать suite_npcpool/suite_saveload после мёржа |
-| Паритет скоринга IntentId → verbs.csv | ветка feat/b28-stage1-verbs (в работе) | сверка до сноса IntentId по плану Б28 |
+| Паритет скоринга IntentId → verbs.csv | ветка feat/b28-stage1-verbs (в работе) | ✅ ЗАКРЫТ 16.12: дамп байт-в-байт равен базе (md5 b9791508) до сноса; после сноса — 42/42 блока по именам; запись выше |
 | Греп «мёртвого дыхания» легаси-заселения | ветка refactor/b14-legacy-settle-purge (в работе) | финальный шаг сноса Б14/З11 |
 | Триггерный каркас: сирены на навесах, самосбор от floorSeed | ветка feat/b27-trigger-framework (в работе) | suite-прогоны после мёржа |
 | Я4б: живой прогон кадра/якоря | решения пачки 7 «Обвязка» (S28, Б25) | нужен хост с Vulkan/SDL3/glslc; к пину CHECK 84167 и первой полной сборке game_test |

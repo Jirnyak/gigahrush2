@@ -1,6 +1,7 @@
 #include <ctime>
 
 #include "core/tick.h"
+#include "game/impact.h"
 #include "game/investigate.h"
 #include "game/look.h"
 #include "game/noise.h"

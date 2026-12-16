@@ -77,7 +77,9 @@ inline std::uint32_t digest_memory(const AiMemory& mem, NpcId id,
 inline Perception calm_citizen(std::uint32_t npcId, Faction f = Faction::Citizens) {
     Perception p;
     p.idSeed = identity_seed(npcId);
-    p.faction = static_cast<std::uint16_t>(f);
+    // Мозг — профиль спавна; в тесте — та же строка, что у фракции
+    // (порядок modules.csv зеркалит kFactionTraits).
+    p.brainId = static_cast<std::uint8_t>(f);
     p.hp = 100.0f;
     p.maxHp = 100.0f;
     return p;
@@ -130,77 +132,77 @@ static void test_utilai_all() {
 
         Perception p;
         p.idSeed = identity_seed(7u);
-        p.faction = static_cast<std::uint16_t>(Faction::Citizens);
+        p.brainId = static_cast<std::uint8_t>(Faction::Citizens);
         p.hp = 100.0f;
         p.maxHp = 100.0f;
         p.danger = 0.0f;
 
-        float a[kIntentCount];
-        float b[kIntentCount];
-        score_intents(p, fresh, a);
-        score_intents(p, fresh, b);
+        float a[kVerbCount];
+        float b[kVerbCount];
+        score_verbs(p, fresh, a);
+        score_verbs(p, fresh, b);
         // Purity: same inputs, same output, bit for bit. No stored RNG, no clock.
-        for (int i = 0; i < kIntentCount; ++i) CHECK(a[i] == b[i]);
+        for (int i = 0; i < kVerbCount; ++i) CHECK(a[i] == b[i]);
 
         // Every score is inside the band the reference clamps to.
-        for (int i = 0; i < kIntentCount; ++i) {
+        for (int i = 0; i < kVerbCount; ++i) {
             CHECK(a[i] >= 0.0f);
             CHECK(a[i] <= 100.0f);
         }
 
-        const std::uint8_t calm = select_intent_raw(a);
-        CHECK(calm != IntentFlee);
-        CHECK(calm != IntentSafety);
-        CHECK(calm != IntentHeal);   // hp == maxHp -> healthPressure 0
+        const std::uint8_t calm = select_verb_raw(a);
+        CHECK(calm != kVerbFlee);
+        CHECK(calm != kVerbSafety);
+        CHECK(calm != kVerbHeal);   // hp == maxHp -> healthPressure 0
 
         // Turn the one live threat channel up and flee must overtake it. Nothing
         // else changed, so this isolates the diffusion field's contribution.
         p.danger = 100.0f;
-        float hot[kIntentCount];
-        score_intents(p, fresh, hot);
-        CHECK(hot[IntentFlee] > a[IntentFlee]);
-        CHECK(select_intent_raw(hot) == IntentFlee);
+        float hot[kVerbCount];
+        score_verbs(p, fresh, hot);
+        CHECK(hot[kVerbFlee] > a[kVerbFlee]);
+        CHECK(select_verb_raw(hot) == kVerbFlee);
 
         Needs unseeded{};
         CHECK(unseeded.seeded == 0);
-        float starving[kIntentCount];
+        float starving[kVerbCount];
         p.danger = 0.0f;
-        score_intents(p, unseeded, starving);
-        const std::uint8_t crisis = select_intent_raw(starving);
-        CHECK(crisis == IntentDrink || crisis == IntentEat);
-        CHECK(starving[IntentDrink] > a[IntentDrink]);
+        score_verbs(p, unseeded, starving);
+        const std::uint8_t crisis = select_verb_raw(starving);
+        CHECK(crisis == kVerbDrink || crisis == kVerbEat);
+        CHECK(starving[kVerbDrink] > a[kVerbDrink]);
     }
 
     {
-        float s[kIntentCount];
-        for (int i = 0; i < kIntentCount; ++i) s[i] = 0.0f;
+        float s[kVerbCount];
+        for (int i = 0; i < kVerbCount; ++i) s[i] = 0.0f;
 
         // No valid incumbent -> raw argmax.
-        s[IntentWork] = 30.0f;
-        CHECK(select_intent(s, kIntentNone) == IntentWork);
+        s[kVerbWork] = 30.0f;
+        CHECK(select_verb(s, kVerbNone) == kVerbWork);
 
         // A challenger inside the margin does NOT take over.
-        s[IntentSocial] = 30.0f + kSwitchMargin - 0.5f;
-        CHECK(select_intent(s, IntentWork) == IntentWork);
+        s[kVerbSocial] = 30.0f + kSwitchMargin - 0.5f;
+        CHECK(select_verb(s, kVerbWork) == kVerbWork);
         // Strictly past the margin, it does.
-        s[IntentSocial] = 30.0f + kSwitchMargin + 0.5f;
-        CHECK(select_intent(s, IntentWork) == IntentSocial);
+        s[kVerbSocial] = 30.0f + kSwitchMargin + 0.5f;
+        CHECK(select_verb(s, kVerbWork) == kVerbSocial);
 
-        for (int i = 0; i < kIntentCount; ++i) s[i] = 0.0f;
-        s[IntentWork] = 55.0f;
-        s[IntentFlee] = 57.0f;                       // выше, но внутри порога
-        CHECK(s[IntentFlee] > s[IntentWork]);
-        CHECK(s[IntentFlee] <= s[IntentWork] + kSwitchMargin);
-        CHECK(select_intent(s, IntentWork) == IntentWork);
+        for (int i = 0; i < kVerbCount; ++i) s[i] = 0.0f;
+        s[kVerbWork] = 55.0f;
+        s[kVerbFlee] = 57.0f;                       // выше, но внутри порога
+        CHECK(s[kVerbFlee] > s[kVerbWork]);
+        CHECK(s[kVerbFlee] <= s[kVerbWork] + kSwitchMargin);
+        CHECK(select_verb(s, kVerbWork) == kVerbWork);
         // За порогом — перебивает, и БЕЗ всякой принадлежности к классу: тот
         // же ответ даёт мирное «общаться» с тем же счётом.
-        s[IntentFlee] = 55.0f + kSwitchMargin + 0.5f;
-        CHECK(select_intent(s, IntentWork) == IntentFlee);
-        for (int i = 0; i < kIntentCount; ++i) s[i] = 0.0f;
-        s[IntentWork] = 55.0f;
-        s[IntentSocial] = 55.0f + kSwitchMargin + 0.5f;
-        CHECK(select_intent(s, IntentSocial) == IntentSocial);
-        CHECK(select_intent(s, IntentWork) == IntentSocial);
+        s[kVerbFlee] = 55.0f + kSwitchMargin + 0.5f;
+        CHECK(select_verb(s, kVerbWork) == kVerbFlee);
+        for (int i = 0; i < kVerbCount; ++i) s[i] = 0.0f;
+        s[kVerbWork] = 55.0f;
+        s[kVerbSocial] = 55.0f + kSwitchMargin + 0.5f;
+        CHECK(select_verb(s, kVerbSocial) == kVerbSocial);
+        CHECK(select_verb(s, kVerbWork) == kVerbSocial);
 
         {
             Perception calm = calm_citizen(4242u);
@@ -209,21 +211,21 @@ static void test_utilai_all() {
             full.water = kNeedMax;
             full.sleep = kNeedMax;
             full.seeded = 1;
-            float quiet[kIntentCount];
-            score_intents(calm, full, quiet);
+            float quiet[kVerbCount];
+            score_verbs(calm, full, quiet);
             Perception scared = calm;
             scared.danger = 1.0f;          // поле опасности на капе
             scared.visibleHostiles = 2;
-            float alarmed[kIntentCount];
-            score_intents(scared, full, alarmed);
-            CHECK(alarmed[IntentFlee] - alarmed[IntentWork] >
-                  quiet[IntentFlee] - quiet[IntentWork] + 10.0f * kSwitchMargin);
-            CHECK(select_intent(alarmed, IntentWork) == IntentFlee);
+            float alarmed[kVerbCount];
+            score_verbs(scared, full, alarmed);
+            CHECK(alarmed[kVerbFlee] - alarmed[kVerbWork] >
+                  quiet[kVerbFlee] - quiet[kVerbWork] + 10.0f * kSwitchMargin);
+            CHECK(select_verb(alarmed, kVerbWork) == kVerbFlee);
         }
 
         // Ties favour the lower index, which is why the enum order is frozen.
-        for (int i = 0; i < kIntentCount; ++i) s[i] = 42.0f;
-        CHECK(select_intent_raw(s) == 0);
+        for (int i = 0; i < kVerbCount; ++i) s[i] = 42.0f;
+        CHECK(select_verb_raw(s) == 0);
 
         // The stickiness curve's stated band.
         CHECK(stickiness_amount(0.0f) == kStickBase);
@@ -578,7 +580,7 @@ static void test_utilai_all() {
         // Nothing steered, nothing decided, и ЗАЯВКИ НЕ ПОЯВИЛОСЬ ВОВСЕ.
         CHECK(is_sentinel(reg.get<Velocity>(e)));
         const AiBrain& b = reg.get<AiBrain>(e);
-        CHECK(b.currentIntent == kIntentNone);
+        CHECK(b.currentVerb == kVerbNone);
         CHECK(b.decisions == 0);
         CHECK(!reg.all_of<Steer>(e));
 
@@ -611,7 +613,7 @@ static void test_utilai_all() {
         double now = 0.0;
         ai_step(reg, pool, &danger, grid, kLayer, now, kSimDt, cfg, nullptr,
                 nullptr, nullptr, nullptr, 1);
-        CHECK(reg.get<AiBrain>(e).currentIntent == IntentFlee);
+        CHECK(reg.get<AiBrain>(e).currentVerb == kVerbFlee);
         CHECK(claim_rank(reg, e, 1) == SteerRank::Flee);
 
         danger.fill(90.0f);
@@ -619,7 +621,7 @@ static void test_utilai_all() {
         reg.get<Velocity>(e).v = vec3{kSentX, kSentY, 0.0f};
         const AiTick t2 = ai_step(reg, pool, &danger, grid, kLayer, now, kSimDt,
                                   cfg, nullptr, nullptr, nullptr, nullptr, 2);
-        CHECK(reg.get<AiBrain>(e).currentIntent == IntentFlee);
+        CHECK(reg.get<AiBrain>(e).currentVerb == kVerbFlee);
         CHECK(claim_rank(reg, e, 2) == SteerRank::None);
         CHECK(t2.wanderOwned == 1);
         CHECK(t2.aiOwned == 0);
@@ -710,7 +712,7 @@ static void test_utilai_all() {
             std::uint32_t steered = 0;
             for (Entity e : bodies) {
                 const AiBrain& b = reg.get<AiBrain>(e);
-                intents[run].push_back(b.currentIntent);
+                intents[run].push_back(b.currentVerb);
                 decisions[run].push_back(b.decisions);
                 const float x = reg.get<Velocity>(e).v.x;
                 if (x != 0.0f) ++steered;
@@ -738,14 +740,14 @@ static void test_utilai_all() {
         }
         CHECK(mem_pack_cell(127, 127, 127) == kMemPayloadMask); // 21 bits, all set
 
-        const MemoryTrace probe = mem_trace(MemDanger, mem_pack_cell(3, 4, 5), 0.5f, 12.0f);
-        CHECK(probe.kind() == MemDanger);
+        const MemoryTrace probe = mem_trace(FactThreat, mem_pack_cell(3, 4, 5), 0.5f, 12.0f);
+        CHECK(probe.kind() == FactThreat);
         CHECK(probe.payload() == mem_pack_cell(3, 4, 5));
-        CHECK(std::fabs(probe.strength() - 0.5f) < 1.0f / 127.0f);
-        CHECK(mem_trace(MemDanger, 0u, 0.0f, 0.0f).strength() == 0.0f);
-        CHECK(mem_trace(MemDanger, 0u, 1.0f, 0.0f).strength() == 1.0f);
-        CHECK(mem_trace(MemDanger, 0u, 9.0f, 0.0f).strength() == 1.0f);  // clamped
-        CHECK(mem_trace(MemDanger, 0u, -9.0f, 0.0f).strength() == 0.0f); // clamped
+        CHECK(std::fabs(probe.strength() - 0.5f) < 1.0f / static_cast<float>(kMemStrengthMax));
+        CHECK(mem_trace(FactThreat, 0u, 0.0f, 0.0f).strength() == 0.0f);
+        CHECK(mem_trace(FactThreat, 0u, 1.0f, 0.0f).strength() == 1.0f);
+        CHECK(mem_trace(FactThreat, 0u, 9.0f, 0.0f).strength() == 1.0f);  // clamped
+        CHECK(mem_trace(FactThreat, 0u, -9.0f, 0.0f).strength() == 0.0f); // clamped
         CHECK(probe.seenAt == 12.0f);
         CHECK(!probe.empty());
         CHECK(MemoryTrace{}.empty());   // a zeroed slot is EMPTY, not a fact about cell 0
@@ -756,7 +758,7 @@ static void test_utilai_all() {
         CHECK(mem.live_traces(7u, 0.0) == 0u);      // legal on an unallocated id
         CHECK(mem.row(999999u).slot[0].empty());    // ...and returns the blank row
 
-        CHECK(ai_remember_cell(mem, 7u, MemDanger, 40, 40, 1, 1.0f, 0.0));
+        CHECK(ai_remember_cell(mem, 7u, FactThreat, 40, 40, 1, 1.0f, 0.0));
         CHECK(mem.rows() == kMemChunk);             // one chunk, not 2^20
         CHECK(mem.resident_bytes() >= kMemChunk * sizeof(MemoryRow));
         CHECK(mem.live_traces(7u, 0.0) == 1u);
@@ -775,7 +777,7 @@ static void test_utilai_all() {
                          static_cast<double>(sizeof(MemoryRow)) / 1048576.0);
 
         for (int t = 1; t < 200; ++t)
-            CHECK(ai_remember_cell(mem, 7u, MemDanger, 40, 40, 1, 1.0f,
+            CHECK(ai_remember_cell(mem, 7u, FactThreat, 40, 40, 1, 1.0f,
                                    static_cast<double>(t) * 0.1));
         CHECK(mem.live_traces(7u, 20.0) == 1u);   // still ONE trace, not eight
         CHECK(mem.writes() == 1u);
@@ -791,7 +793,7 @@ static void test_utilai_all() {
         AiMemory ring;
         for (int i = 0; i < kMemSlots; ++i) {
             // Descending strength: slot i holds 1.0 - 0.1*i, so slot 7 is weakest.
-            CHECK(ai_remember_cell(ring, 3u, MemFood, 50 + i, 60, 1,
+            CHECK(ai_remember_cell(ring, 3u, fact_of_verb(kVerbEat), 50 + i, 60, 1,
                                    1.0f - 0.1f * static_cast<float>(i), 0.0));
         }
         CHECK(ring.live_traces(3u, 0.0) == static_cast<std::uint32_t>(kMemSlots));
@@ -799,25 +801,25 @@ static void test_utilai_all() {
         CHECK(ring.evictions() == 0u);
         const std::uint32_t keptSlot1 = ring.row(3u).slot[1].packed;
         // The ninth fact must displace the WEAKEST (slot 7), not the oldest.
-        CHECK(ai_remember_cell(ring, 3u, MemFood, 99, 99, 1, 1.0f, 0.0));
+        CHECK(ai_remember_cell(ring, 3u, fact_of_verb(kVerbEat), 99, 99, 1, 1.0f, 0.0));
         CHECK(ring.live_traces(3u, 0.0) == static_cast<std::uint32_t>(kMemSlots));
         CHECK(ring.evictions() == 1u);
         CHECK(ring.row(3u).slot[kMemSlots - 1].payload() == mem_pack_cell(99, 99, 1));
         CHECK(ring.row(3u).slot[1].packed == keptSlot1); // an innocent slot survived
 
-        CHECK(mem_ttl_sec(MemDanger) == 900.0f);
-        CHECK(mem_ttl_sec(MemFood) == 720.0f);
-        CHECK(mem_ttl_sec(MemNone) == 0.0f);
+        CHECK(mem_ttl_sec(FactThreat) == 900.0f);
+        CHECK(mem_ttl_sec(fact_of_verb(kVerbEat)) == 720.0f);
+        CHECK(mem_ttl_sec(FactNone) == 0.0f);
         AiMemory aging;
-        CHECK(ai_remember_cell(aging, 5u, MemDanger, 10, 10, 1, 1.0f, 0.0));
+        CHECK(ai_remember_cell(aging, 5u, FactThreat, 10, 10, 1, 1.0f, 0.0));
         CHECK(aging.live_traces(5u, 899.0) == 1u);
         CHECK(aging.live_traces(5u, 900.0) == 0u); // exactly at the TTL: gone
         // ...and the dead slot is REUSED rather than a ninth allocated.
-        CHECK(ai_remember_cell(aging, 5u, MemFood, 11, 11, 1, 1.0f, 901.0));
+        CHECK(ai_remember_cell(aging, 5u, fact_of_verb(kVerbEat), 11, 11, 1, 1.0f, 901.0));
         CHECK(aging.live_traces(5u, 901.0) == 1u);
         CHECK(aging.writes() == 2u);
         CHECK(aging.evictions() == 0u);
-        CHECK(aging.row(5u).slot[0].kind() == MemFood); // slot 0, the expired one
+        CHECK(aging.row(5u).slot[0].kind() == fact_of_verb(kVerbEat)); // slot 0, the expired one
 
         // The freshness curve is the reference's: 30 at t=0, 0 at exactly 900 s.
         CHECK(mem_freshness(0.0f) == kMemFreshnessMax);
@@ -827,15 +829,15 @@ static void test_utilai_all() {
         CHECK(mem_freshness(5000.0f) == 0.0f);
 
         AiMemory guard;
-        CHECK(!ai_remember_cell(guard, 1u, MemFoe, 1, 2, 3, 1.0f, 0.0));
-        CHECK(!guard.remember(1u, MemNone, 0u, 1.0f, 0.0));
+        CHECK(!ai_remember_cell(guard, 1u, fact_of_verb(kVerbCombat), 1, 2, 3, 1.0f, 0.0));
+        CHECK(!guard.remember(1u, FactNone, 0u, 1.0f, 0.0));
         CHECK(guard.rows() == 0u);   // every refusal allocated nothing
-        CHECK(guard.remember(1u, MemFoe, 1234u, 1.0f, 0.0));
+        CHECK(guard.remember(1u, fact_of_verb(kVerbCombat), 1234u, 1.0f, 0.0));
         CHECK(ai_recall(guard, 1u, 0, 0, 0, 0.0).foe == 1234u);
 
         // forget() clears a row without shrinking the column.
         AiMemory forgetful;
-        CHECK(ai_remember_cell(forgetful, 2u, MemDanger, 1, 1, 1, 1.0f, 0.0));
+        CHECK(ai_remember_cell(forgetful, 2u, FactThreat, 1, 1, 1, 1.0f, 0.0));
         forgetful.forget(2u);
         CHECK(forgetful.live_traces(2u, 0.0) == 0u);
         CHECK(forgetful.rows() == kMemChunk);
@@ -847,13 +849,13 @@ static void test_utilai_all() {
     {
         const Needs needs = needs_roll(0xBEEFu);
         Perception cold = calm_citizen(11u);
-        float scoresCold[kIntentCount];
-        score_intents(cold, needs, scoresCold);
-        const std::uint8_t pickCold = select_intent_raw(scoresCold);
-        fleeCold = scoresCold[IntentFlee];
+        float scoresCold[kVerbCount];
+        score_verbs(cold, needs, scoresCold);
+        const std::uint8_t pickCold = select_verb_raw(scoresCold);
+        fleeCold = scoresCold[kVerbFlee];
 
         AiMemory mem;
-        CHECK(ai_remember_cell(mem, 11u, MemDanger, 64, 64, 1, 1.0f, 0.0));
+        CHECK(ai_remember_cell(mem, 11u, FactThreat, 64, 64, 1, 1.0f, 0.0));
         // Recall AT the remembered cell, one instant later: proximity 1, freshness
         // 1, strength 1 -> rememberedThreat 1.0 -> threat pressure kMemThreatWeight.
         const MemoryRecall r = ai_recall(mem, 11u, 64, 64, 1, 0.0);
@@ -862,28 +864,28 @@ static void test_utilai_all() {
         CHECK(!r.haveAway);   // the mark is on the body's OWN cell: no bearing
 
         Perception warm = calm_citizen(11u);
-        apply_recall(r, warm.faction, warm);
+        apply_recall(r, warm.brainId, warm);
         CHECK(std::fabs(warm.rememberedThreat - 1.0f) < 1e-6f);
-        float scoresWarm[kIntentCount];
-        score_intents(warm, needs, scoresWarm);
-        const std::uint8_t pickWarm = select_intent_raw(scoresWarm);
-        fleeRemembered = scoresWarm[IntentFlee];
+        float scoresWarm[kVerbCount];
+        score_verbs(warm, needs, scoresWarm);
+        const std::uint8_t pickWarm = select_verb_raw(scoresWarm);
+        fleeRemembered = scoresWarm[kVerbFlee];
 
         CHECK(cold.danger == 0.0f);
         CHECK(warm.danger == 0.0f);
-        CHECK(pickCold == IntentWork);
-        CHECK(pickWarm == IntentFlee);
+        CHECK(pickCold == kVerbWork);
+        CHECK(pickWarm == kVerbFlee);
         CHECK(pickCold != pickWarm);
         CHECK(std::fabs((fleeRemembered - fleeCold) - kMemThreatWeight * 42.0f) < 0.01f);
         // ...and work is suppressed by the same threat pressure it raised flee by.
-        CHECK(scoresWarm[IntentWork] < scoresCold[IntentWork]);
+        CHECK(scoresWarm[kVerbWork] < scoresCold[kVerbWork]);
 
         std::fprintf(stdout,
                      "[utilai] MEMORY CHANGES THE DECISION (live danger field == 0 "
                      "in BOTH arms): forgets -> '%s' (flee %.1f); remembers one "
                      "danger mark -> '%s' (flee %.1f), delta +%.1f\n",
-                     kIntentName[pickCold], static_cast<double>(fleeCold),
-                     kIntentName[pickWarm], static_cast<double>(fleeRemembered),
+                     kVerbIds[pickCold], static_cast<double>(fleeCold),
+                     kVerbIds[pickWarm], static_cast<double>(fleeRemembered),
                      static_cast<double>(fleeRemembered - fleeCold));
 
         const MemoryRecall far = ai_recall(mem, 11u, 64 + kMemRecallCells, 64, 1, 0.0);
@@ -895,7 +897,7 @@ static void test_utilai_all() {
                       "the seam test needs the long way round to be out of recall "
                       "range, or it proves nothing about toroidal distance");
         AiMemory seamMem;
-        CHECK(ai_remember_cell(seamMem, 12u, MemDanger, 1, 40, 1, 1.0f, 0.0));
+        CHECK(ai_remember_cell(seamMem, 12u, FactThreat, 1, 40, 1, 1.0f, 0.0));
         const MemoryRecall seam = ai_recall(seamMem, 12u, kMacroDim - 1, 40, 1, 0.0);
         CHECK(seam.live == 1u);
         CHECK(seam.threat > 0.0f);
@@ -948,7 +950,7 @@ static void test_utilai_all() {
                 now += static_cast<double>(kSimDt);
             }
             for (Entity e : bodies)
-                CHECK(reg.get<AiBrain>(e).currentIntent == IntentFlee);
+                CHECK(reg.get<AiBrain>(e).currentVerb == kVerbFlee);
 
             if (arm == 2) {
                 CHECK(store.writes() == static_cast<std::uint32_t>(kBodies));
@@ -967,7 +969,7 @@ static void test_utilai_all() {
                 now += static_cast<double>(kSimDt);
             }
             for (int i = 0; i < kBodies; ++i) {
-                if (reg.get<AiBrain>(bodies[i]).currentIntent == IntentFlee)
+                if (reg.get<AiBrain>(bodies[i]).currentVerb == kVerbFlee)
                     ++fleeing[arm];
                 traces[arm] += store.live_traces(ids[static_cast<std::size_t>(i)], now);
             }
@@ -1012,34 +1014,34 @@ static void test_utilai_all() {
         for (int s = 0; s < 2; ++s) {
             for (std::uint32_t id = 1; id <= kIds; ++id) {
                 Perception cold = arena(id, sides[s]);
-                float a[kIntentCount];
-                score_intents(cold, needs, a);
-                const std::uint8_t pc = select_intent_raw(a);
-                if (pc == IntentCombat) ++combatCold[s];
-                if (pc == IntentFlee) ++fleeCold2[s];
+                float a[kVerbCount];
+                score_verbs(cold, needs, a);
+                const std::uint8_t pc = select_verb_raw(a);
+                if (pc == kVerbCombat) ++combatCold[s];
+                if (pc == kVerbFlee) ++fleeCold2[s];
 
                 // The same body, having been hurt by somebody it can still name.
                 mem.forget(id);
-                CHECK(mem.remember(id, MemFoe, (id + 100000u) & kNpcIdMask, 1.0f, 0.0));
+                CHECK(mem.remember(id, fact_of_verb(kVerbCombat), (id + 100000u) & kNpcIdMask, 1.0f, 0.0));
                 const MemoryRecall r = ai_recall(mem, id, 0, 0, 0, 0.0);
                 CHECK(r.foe == id + 100000u);
                 CHECK(std::fabs(r.grudge - 1.0f) < 1e-6f);
                 CHECK(r.threat == 0.0f);   // a grudge is not a place
 
                 Perception warm = arena(id, sides[s]);
-                apply_recall(r, warm.faction, warm);
+                apply_recall(r, warm.brainId, warm);
                 // The signed split, asserted directly on the coefficients so the
                 // distribution below has a mechanism behind it and not a guess.
-                const FactionTraits& tr = faction_traits(warm.faction);
-                CHECK(std::fabs(warm.localScore[IntentCombat] -
+                const BrainTraits& tr = brain_traits(warm.brainId);
+                CHECK(std::fabs(warm.localScore[kVerbCombat] -
                                 kMemAffordanceCap * tr.risk) < 1e-4f);
-                CHECK(std::fabs(warm.localScore[IntentFlee] -
+                CHECK(std::fabs(warm.localScore[kVerbFlee] -
                                 kMemAffordanceCap * (1.0f - tr.risk)) < 1e-4f);
-                float b[kIntentCount];
-                score_intents(warm, needs, b);
-                const std::uint8_t pw = select_intent_raw(b);
-                if (pw == IntentCombat) ++combatWarm[s];
-                if (pw == IntentFlee) ++fleeWarm[s];
+                float b[kVerbCount];
+                score_verbs(warm, needs, b);
+                const std::uint8_t pw = select_verb_raw(b);
+                if (pw == kVerbCombat) ++combatWarm[s];
+                if (pw == kVerbFlee) ++fleeWarm[s];
             }
         }
 
@@ -1088,7 +1090,7 @@ static void test_utilai_all() {
             groupC.push_back(make_body(reg, pool, 20 + i, 44, 1, Faction::Citizens, c));
             // Group C remembers something 8 cells to the +x — inside the 12-cell
             // recall radius, so it both scares them and gives them a bearing.
-            CHECK(ai_remember_cell(mem, c, MemDanger, 28 + i, 44, 1, 1.0f, 0.0));
+            CHECK(ai_remember_cell(mem, c, FactThreat, 28 + i, 44, 1, 1.0f, 0.0));
         }
         for (Entity e : groupA) all.push_back(e);
         for (Entity e : groupB) all.push_back(e);
@@ -1257,15 +1259,15 @@ static void test_utilai_all() {
     {
         const Needs needs = needs_roll(0xFADEu);
         AiMemory mem;
-        CHECK(ai_remember_cell(mem, 21u, MemDanger, 33, 33, 1, 1.0f, 0.0));
+        CHECK(ai_remember_cell(mem, 21u, FactThreat, 33, 33, 1, 1.0f, 0.0));
 
         auto picks_flee = [&](double at) {
             const MemoryRecall r = ai_recall(mem, 21u, 33, 33, 1, at);
             Perception p = calm_citizen(21u);
-            apply_recall(r, p.faction, p);
-            float s[kIntentCount];
-            score_intents(p, needs, s);
-            return select_intent_raw(s) == IntentFlee;
+            apply_recall(r, p.brainId, p);
+            float s[kVerbCount];
+            score_verbs(p, needs, s);
+            return select_verb_raw(s) == kVerbFlee;
         };
 
         CHECK(picks_flee(0.0));      // just seen: flee by >12 points
@@ -1289,7 +1291,7 @@ static void test_utilai_all() {
                      "[utilai] freshness: a remembered danger mark stops changing "
                      "the decision at age %d s and expires entirely at %.0f s "
                      "(live traces %u -> %u)\n",
-                     revertAt, static_cast<double>(mem_ttl_sec(MemDanger)),
+                     revertAt, static_cast<double>(mem_ttl_sec(FactThreat)),
                      mem.live_traces(21u, 0.0), mem.live_traces(21u, 900.0));
     }
 
@@ -1346,13 +1348,13 @@ static void test_utilai_all() {
             std::uint32_t steered = 0;
             for (std::size_t i = 0; i < bodies.size(); ++i) {
                 const AiBrain& b = reg.get<AiBrain>(bodies[i]);
-                intents[run].push_back(b.currentIntent);
+                intents[run].push_back(b.currentVerb);
                 const float x = reg.get<Velocity>(bodies[i]).v.x;
                 if (x != 0.0f) ++steered;
                 vx[run].push_back(x);
                 traces[run].push_back(mem.live_traces(ids[i], now));
                 h = digest_memory(mem, ids[i], h);
-                fold_u32(h, b.currentIntent);
+                fold_u32(h, b.currentVerb);
                 fold_u32(h, b.decisions);
             }
             digest[run] = h;
@@ -1395,13 +1397,13 @@ static void test_utilai_all() {
         AiMemory mem;
         NpcId id = 0;
         Entity e = make_body(reg, pool, 55, 55, 1, Faction::Citizens, id);
-        CHECK(ai_remember_cell(mem, id, MemDanger, 55, 55, 1, 1.0f, 0.0));
+        CHECK(ai_remember_cell(mem, id, FactThreat, 55, 55, 1, 1.0f, 0.0));
         CHECK(ai_init(reg, kLayer) == 1u);
 
         AiConfig cfg;
         cfg.enabled = true;
         ai_step(reg, pool, &danger, grid, kLayer, 0.0, kSimDt, cfg, &mem);
-        CHECK(reg.get<AiBrain>(e).currentIntent == IntentFlee);
+        CHECK(reg.get<AiBrain>(e).currentVerb == kVerbFlee);
         const std::uint32_t before = digest_memory(mem, id);
         const std::uint16_t decisionsBefore = reg.get<AiBrain>(e).decisions;
         CHECK(decisionsBefore > 0u);
@@ -1414,20 +1416,20 @@ static void test_utilai_all() {
                                         1.5f * kCellSize};
         CHECK(ai_init(reg, kLayer) == 1u);          // a brand-new brain...
         CHECK(reg.get<AiBrain>(e).decisions == 0u); // ...with no history
-        CHECK(reg.get<AiBrain>(e).currentIntent == kIntentNone);
+        CHECK(reg.get<AiBrain>(e).currentVerb == kVerbNone);
         CHECK(digest_memory(mem, id) == before);    // ...but the memory is intact
 
         // And it still decides the same way on the other side of the ride.
         const AiTick after = ai_step(reg, pool, &danger, grid, kLayer,
                                      static_cast<double>(kSimDt), kSimDt, cfg, &mem);
         CHECK(after.recalled == 1u);
-        CHECK(reg.get<AiBrain>(e).currentIntent == IntentFlee);
+        CHECK(reg.get<AiBrain>(e).currentVerb == kVerbFlee);
         std::fprintf(stdout,
                      "[utilai] body destroyed and rebuilt (the elevator path): brain "
                      "decisions %u -> 0, memory digest 0x%08x -> 0x%08x, intent "
                      "still '%s'\n",
                      decisionsBefore, before, digest_memory(mem, id),
-                     kIntentName[reg.get<AiBrain>(e).currentIntent]);
+                     kVerbIds[reg.get<AiBrain>(e).currentVerb]);
     }
 
     {
@@ -1438,7 +1440,7 @@ static void test_utilai_all() {
         Entity e = make_body(reg, pool, 32, 32, 1, Faction::Citizens, id);
         CHECK(ai_init(reg, kLayer) == 1u);
         AiBrain& brain = reg.get<AiBrain>(e);
-        brain.currentIntent = IntentPatrol;
+        brain.currentVerb = kVerbPatrol;
 
         ZoneNav zn;
         zn.part.zones = 2;
@@ -1562,7 +1564,7 @@ static void test_utilai_all() {
         CHECK(claim_rank(reg, e, 8) == SteerRank::None); // заявки нет — ведёт прогулка
 
         reg.emplace<Controller>(e, Controller{});
-        brain.currentIntent = IntentPatrol;
+        brain.currentVerb = kVerbPatrol;
         vel.v = vec3{0.0f, 7.0f, 0.0f};
         const PatrolTick t8 = ai_patrol_step(reg, zn, kLayer, nullptr, 9);
         CHECK(vel.v.y == 7.0f);      // ввод человека не тронут
@@ -1587,7 +1589,7 @@ static void test_utilai_all() {
         MacroGrid grid;
         Field<float> danger(0.0f);
 
-        // 16a: Armed Liquidator sees a hostile Wild -> IntentCombat.
+        // 16a: Armed Liquidator sees a hostile Wild -> kVerbCombat.
         {
             Registry reg;
             NpcPool pool;
@@ -1606,10 +1608,10 @@ static void test_utilai_all() {
             cfg.rethinkSpreadSec = 0.0f;
             ai_step(reg, pool, &danger, grid, kLayer, 0.0, kSimDt, cfg, nullptr,
                     nullptr, nullptr, nullptr, 1);
-            CHECK(reg.get<AiBrain>(liq).currentIntent == IntentCombat);
+            CHECK(reg.get<AiBrain>(liq).currentVerb == kVerbCombat);
         }
 
-        // 16b: Unarmed Citizen with hostile Wild nearby stays unarmed and flees (not IntentCombat).
+        // 16b: Unarmed Citizen with hostile Wild nearby stays unarmed and flees (not kVerbCombat).
         {
             Registry reg;
             NpcPool pool;
@@ -1626,11 +1628,11 @@ static void test_utilai_all() {
             cfg.rethinkSpreadSec = 0.0f;
             ai_step(reg, pool, &danger, grid, kLayer, 0.0, kSimDt, cfg, nullptr,
                     nullptr, nullptr, nullptr, 1);
-            CHECK(reg.get<AiBrain>(cit).currentIntent == IntentFlee);
-            CHECK(reg.get<AiBrain>(cit).currentIntent != IntentCombat);
+            CHECK(reg.get<AiBrain>(cit).currentVerb == kVerbFlee);
+            CHECK(reg.get<AiBrain>(cit).currentVerb != kVerbCombat);
         }
 
-        // 16c: Strict Equipped decision: gun in bag but empty Equipped -> armed == false -> not IntentCombat.
+        // 16c: Strict Equipped decision: gun in bag but empty Equipped -> armed == false -> not kVerbCombat.
         {
             Registry reg;
             NpcPool pool;
@@ -1650,15 +1652,15 @@ static void test_utilai_all() {
             cfg.rethinkSpreadSec = 0.0f;
             ai_step(reg, pool, &danger, grid, kLayer, 0.0, kSimDt, cfg, nullptr,
                     nullptr, nullptr, nullptr, 1);
-            CHECK(reg.get<AiBrain>(liq).currentIntent != IntentCombat);
+            CHECK(reg.get<AiBrain>(liq).currentVerb != kVerbCombat);
 
-            // Equipping the melee weapon in handL flips p.armed -> IntentCombat.
+            // Equipping the melee weapon in handL flips p.armed -> kVerbCombat.
             Equipped& eq = reg.get<Equipped>(liq);
             pool.inventory(liqId).slots[1] = ItemSlot{anyMelee, 1};
             CHECK(equip_item(pool.inventory(liqId), eq, 1));
             ai_step(reg, pool, &danger, grid, kLayer, 1.0, kSimDt, cfg, nullptr,
                     nullptr, nullptr, nullptr, 2);
-            CHECK(reg.get<AiBrain>(liq).currentIntent == IntentCombat);
+            CHECK(reg.get<AiBrain>(liq).currentVerb == kVerbCombat);
         }
 
         // 16d: решение «бой» без ствола — замах дверью любого тела; тело при деле не дерётся
@@ -1687,8 +1689,8 @@ static void test_utilai_all() {
                 return hits;
             };
 
-            reg.get<AiBrain>(liq).currentIntent = IntentWork;
-            reg.get<AiBrain>(wld).currentIntent = IntentWork;
+            reg.get<AiBrain>(liq).currentVerb = kVerbWork;
+            reg.get<AiBrain>(wld).currentVerb = kVerbWork;
             CHECK(brawl(1u, 200u) == 0u);
             CHECK(pool.hp(wldId) == 100);
 
@@ -1698,7 +1700,7 @@ static void test_utilai_all() {
             cfg.rethinkSpreadSec = 0.0f;
             ai_step(reg, pool, &danger, grid, kLayer, 0.0, kSimDt, cfg, nullptr,
                     nullptr, nullptr, nullptr, 300u);
-            CHECK(reg.get<AiBrain>(liq).currentIntent == IntentCombat);
+            CHECK(reg.get<AiBrain>(liq).currentVerb == kVerbCombat);
             CHECK(brawl(300u, 400u) > 0u);
             CHECK(pool.hp(wldId) < 100);
         }
@@ -1719,8 +1721,8 @@ static void test_utilai_all() {
 
         MacroGrid grid;
         Field<float> danger(0.0f);
-        // 17a: Unarmed Liquidator vs unarmed Wild at 4 m -> IntentPatrol (equal odds).
-        // Arming Wild flips hostilePower > allyPower * 1.25f -> strongerHostile -> IntentFlee.
+        // 17a: Unarmed Liquidator vs unarmed Wild at 4 m -> kVerbPatrol (equal odds).
+        // Arming Wild flips hostilePower > allyPower * 1.25f -> strongerHostile -> kVerbFlee.
         {
             Registry reg;
             NpcPool pool;
@@ -1739,22 +1741,22 @@ static void test_utilai_all() {
 
             ai_step(reg, pool, &danger, grid, kLayer, 0.0, kSimDt, cfg, nullptr,
                     nullptr, nullptr, nullptr, 1);
-            CHECK(reg.get<AiBrain>(liq).currentIntent == IntentPatrol);
+            CHECK(reg.get<AiBrain>(liq).currentVerb == kVerbPatrol);
 
-            // Armed foe against unarmed self -> strongerHostile -> IntentFlee.
+            // Armed foe against unarmed self -> strongerHostile -> kVerbFlee.
             pool.inventory(wldId).slots[0] = ItemSlot{anyGun, 1};
             pool.inventory(wldId).slots[1] = ItemSlot{ranged_for_item(anyGun)->ammo, 5};
             ai_step(reg, pool, &danger, grid, kLayer, 1.0, kSimDt, cfg, nullptr,
                     nullptr, nullptr, nullptr, 2);
-            CHECK(reg.get<AiBrain>(liq).currentIntent == IntentFlee);
+            CHECK(reg.get<AiBrain>(liq).currentVerb == kVerbFlee);
 
-            // Wounded melee self vs healthy gun foe -> strongerHostile -> IntentFlee.
+            // Wounded melee self vs healthy gun foe -> strongerHostile -> kVerbFlee.
             pool.hp(liqId) = 60;
             pool.inventory(liqId).slots[0] = ItemSlot{anyMelee, 1};
             reg.get<Senses>(liq) = Senses{wld, 4.0f, 1u, 0u, 2u};
             ai_step(reg, pool, &danger, grid, kLayer, 2.0, kSimDt, cfg, nullptr,
                     nullptr, nullptr, nullptr, 3);
-            CHECK(reg.get<AiBrain>(liq).currentIntent == IntentFlee);
+            CHECK(reg.get<AiBrain>(liq).currentVerb == kVerbFlee);
 
             // Dead Senses::foe is ignored safely without treating corpse as stronger hostile.
             reg.emplace<Dead>(wld, Dead{liq, 0});
@@ -1763,7 +1765,7 @@ static void test_utilai_all() {
             reg.get<Senses>(liq).foeDist = -1.0f;
             ai_step(reg, pool, &danger, grid, kLayer, 3.0, kSimDt, cfg, nullptr,
                     nullptr, nullptr, nullptr, 4);
-            CHECK(reg.get<AiBrain>(liq).currentIntent == IntentPatrol);
+            CHECK(reg.get<AiBrain>(liq).currentVerb == kVerbPatrol);
         }
 
         // 17c: Senses::heardDb -> Perception::gunfire (a loud noise alone).
@@ -1785,7 +1787,7 @@ static void test_utilai_all() {
             CHECK(ai_init(reg, kLayer) == 2u);
 
             // Loud gunshot heard alone (no visible foe, flat danger=0) triggers
-            // IntentFlee via Perception::gunfire -> threat_max_pressure(0.75 * 1.0).
+            // kVerbFlee via Perception::gunfire -> threat_max_pressure(0.75 * 1.0).
             reg.emplace<Senses>(cit, Senses{entt::null, -1.0f, 0u, static_cast<std::uint8_t>(kPainDb), 1u});
             AiConfig cfg;
             cfg.enabled = true;
@@ -1795,7 +1797,7 @@ static void test_utilai_all() {
             cfg.rethinkSpreadSec = 0.0f;
             ai_step(reg, pool, &danger, grid, kLayer, 0.0, kSimDt, cfg, nullptr,
                     nullptr, nullptr, nullptr, 1);
-            CHECK(reg.get<AiBrain>(cit).currentIntent == IntentFlee);
+            CHECK(reg.get<AiBrain>(cit).currentVerb == kVerbFlee);
 
         }
     }

@@ -131,8 +131,8 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 483u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // wearing_veretar_lens: на теле Глазница Веретара — Дар Шва
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 484u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // wearing_copper_anchor_belt: на теле Медный Якорь Ликвидатора — Дар Шва
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 247u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_contraband_manifest: в сумке есть ведомость утечки НИИ для контрабандной доставки
-    CondDef{{CondAtom{CondAtomKind::ChronicleFloor, CondRole::Self, false, 21, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // samosbor_recent: факт самосбора в плавающем окне летописи ЭТОГО этажа (Б27 В2): сирена-навес воет
-    CondDef{{CondAtom{CondAtomKind::ChronicleFloor, CondRole::Self, false, 21, 1, ObjectRef{}}, CondAtom{CondAtomKind::ChronicleFloor, CondRole::Self, true, 22, 1, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // siren_howling: сирена-навес (Б27 В2): «самосбор начался» свеж и «отгулял» ещё нет
+    CondDef{{CondAtom{CondAtomKind::ChronicleFloor, CondRole::Self, false, 24, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // samosbor_recent: факт самосбора в плавающем окне летописи ЭТОГО этажа (Б27 В2): сирена-навес воет
+    CondDef{{CondAtom{CondAtomKind::ChronicleFloor, CondRole::Self, false, 24, 1, ObjectRef{}}, CondAtom{CondAtomKind::ChronicleFloor, CondRole::Self, true, 25, 1, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // siren_howling: сирена-навес (Б27 В2): «самосбор начался» свеж и «отгулял» ещё нет
 }};
 
 inline constexpr std::array<const char*, kCondCount> kCondIds = {{

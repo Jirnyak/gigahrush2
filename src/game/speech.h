@@ -11,6 +11,7 @@
 #include "ecs/registry.h"
 #include "game/faction.h"
 #include "game/npc_pool.h"
+#include "game/verb_table.h"
 #include "world/level_stack.h"
 
 namespace giga::game {
@@ -78,7 +79,8 @@ std::uint16_t speech_line_index(NpcId speaker, SpeechSituation s,
 const char* speech_text(std::uint16_t index);
 
 struct SpeechContext {
-    std::uint8_t intent = 0xFFu;
+    // Глагол вместо IntentId; kVerbNone — «назначенного нет».
+    std::uint8_t verb = kVerbNone;
     // `SamosborPhase`. 0 == Idle, which is what a caller with no clock should pass.
     std::uint8_t samosborPhase = 0;
     std::int16_t hp = 1;

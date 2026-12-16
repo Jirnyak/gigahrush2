@@ -20,7 +20,7 @@ enum class QuestSource : std::uint8_t {
 };
 
 struct QuestDef {
-    CondId success;      // u16 с marko/core-u16-ids: строка была 10 Б, стала 12
+    CondId success;
     QuestSource source;
     std::uint16_t fulfilXp;
     std::uint16_t bonusValue;

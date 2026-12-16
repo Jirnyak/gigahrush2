@@ -11,6 +11,7 @@
 #include "game/mob_spawn.h"
 #include "game/faction.h"
 #include "game/guide.h"
+#include "game/brain_table.h"
 #include "game/npc_pool.h"
 #include "game/zone_nav.h"
 #include "world/level_stack.h"
@@ -26,47 +27,23 @@ class World;
 
 namespace giga::game {
 
-enum IntentId : std::uint8_t {
-    IntentSafety = 0,
-    IntentCombat,
-    IntentFlee,
-    IntentToilet,
-    IntentDrink,
-    IntentEat,
-    IntentSleep,
-    IntentWork,
-    IntentHeal,
-    IntentSocial,
-    IntentPatrol,
-    IntentFactionAssault,
-    IntentWander,
-    kIntentCount
-};
+// Решения ключуются VerbId (data/verbs.csv) — дорожка одна.
 
-// "no committed intent yet" sentinel for AiBrain::currentIntent.
-inline constexpr std::uint8_t kIntentNone = 0xFFu;
-
-inline constexpr const char* kIntentName[kIntentCount] = {
-    "safety", "combat", "flee",   "toilet", "drink",  "eat",   "sleep",
-    "work",   "heal",   "social", "patrol", "assault", "wander",
+// Решающий словарь score_verbs: деяния и плановые дела мозгу не подчиняются — их ведут взаимодействия и квесты.
+inline constexpr VerbId kDecisionVerbs[] = {
+    kVerbSafety, kVerbCombat, kVerbFlee, kVerbToilet, kVerbDrink, kVerbEat,
+    kVerbSleep,  kVerbWork,   kVerbHeal,  kVerbSocial, kVerbPatrol, kVerbWander,
 };
-// The reference keys its jitter channels by the runtime string "score:"+name.
-// Pre-built literals so the hot path folds a fixed string with no concatenation.
-inline constexpr const char* kIntentScoreChannel[kIntentCount] = {
-    "score:safety", "score:combat", "score:flee",   "score:toilet",
-    "score:drink",  "score:eat",    "score:sleep",  "score:work",
-    "score:heal",   "score:social", "score:patrol", "score:faction_assault",
-    "score:wander",
-};
+inline constexpr std::size_t kDecisionVerbCount = sizeof(kDecisionVerbs);
 
 struct AiBrain {
-    std::uint8_t currentIntent = kIntentNone;
+    std::uint8_t currentVerb = kVerbNone;
     // байт 1 — дыра выравнивания за u8: следующее узкое поле класть сюда, хвост раздует 16 Б
     std::uint16_t decisions = 0; // re-plan count
-    std::uint16_t switches = 0;  // times currentIntent actually CHANGED
+    std::uint16_t switches = 0;  // times currentVerb actually CHANGED
     // тип как у NpcPool::hp; ноль не сентинел: первый визит читает hp > 0 как лечение и лишь запоминает
     std::int16_t lastHp = 0;
-    float stateTimer = 0.0f;     // seconds committed to currentIntent
+    float stateTimer = 0.0f;     // seconds committed to currentVerb
     float nextDecisionAt = 0.0f; // absolute sim time of the next re-plan
 };
 static_assert(sizeof(AiBrain) == 16, "the whole brain is 16 bytes per body");
@@ -113,62 +90,39 @@ inline float jitter_signed(std::uint32_t channelSeed, float amp) {
     return (rand01(channelSeed) * 2.0f - 1.0f) * amp;
 }
 
-inline constexpr std::size_t kAiTraitRows = kFactionCount;
-struct FactionTraits {
-    float duty;
-    float sociability;
-    float risk;
-    float panic;
-    float patrolDrive;
-    float workDrive;
+// Черты мозга — в data/modules.csv (brain_table.h, brain_traits): фракция чертами не занимается, только матрицы отношений.
+
+// ФАКТ ПАМЯТИ: kind = угроза ИЛИ глагол. MemDanger и MemHurt слиты в один FactThreat —
+// одно «здесь опасно, мне вредили»; сайты keyed на глагол, который они afford'ят.
+enum FactKind : std::uint8_t {
+    FactNone = 0,      // empty slot
+    FactThreat,        // the danger field was hot here AND/OR I lost HP here
+    FactVerbFirst = 2, // FactVerbFirst + v — факт глагола v (сайт или лицо)
 };
-inline constexpr FactionTraits kFactionTraits[kAiTraitRows] = {
-    /* Citizens    */ {0.55f, 0.48f, 0.32f, 0.50f, 0.08f, 0.50f},
-    /* Liquidators */ {0.82f, 0.48f, 0.74f, 0.22f, 0.82f, 0.50f},
-    /* Cultists    */ {0.62f, 0.32f, 0.60f, 0.35f, 0.58f, 0.50f},
-    /* Scientists  */ {0.74f, 0.48f, 0.32f, 0.50f, 0.08f, 0.50f},
-    /* Wild        */ {0.55f, 0.25f, 0.60f, 0.35f, 0.42f, 0.50f},
-    /* Own (Свои)  */ {0.55f, 0.48f, 0.32f, 0.50f, 0.08f, 0.50f},
-};
-// Clamp rather than modulo: folding an out-of-range faction onto Citizens would
-// repeat the `faction & 3` bug that silently made Wild behave like a citizen.
-inline const FactionTraits& faction_traits(std::uint16_t faction) {
-    const std::size_t i = static_cast<std::size_t>(faction);
-    return kFactionTraits[i < kAiTraitRows ? i : kAiTraitRows - 1];
+inline constexpr std::uint8_t fact_of_verb(VerbId v) {
+    return static_cast<std::uint8_t>(FactVerbFirst + v);
+}
+// Глагол факта; kVerbNone для FactNone/FactThreat.
+inline constexpr VerbId fact_verb(std::uint8_t kind) {
+    return kind >= FactVerbFirst
+               ? static_cast<VerbId>(kind - FactVerbFirst)
+               : kVerbNone;
+}
+inline constexpr std::size_t kFactKindCount = FactVerbFirst + kVerbCount;
+
+// Лицо — факт о ЧЕЛОВЕКЕ (payload = NpcId), не о клетке: решает колонка target
+// глагола (social/combat ищут npc).
+inline constexpr bool fact_is_actor(std::uint8_t kind) {
+    const VerbId v = fact_verb(kind);
+    return v < kVerbCount && kVerbTarget[v] == VerbTarget::Npc;
 }
 
-enum MemoryKind : std::uint8_t {
-    MemNone = 0,  // empty slot
-    MemDanger,    // the danger field was hot at this cell
-    MemHurt,      // I lost HP at this cell
-    MemFoe,       // this PERSON hurt me (payload = NpcId)
-    MemFood,      // there was food at this cell
-    MemWater,     // there was water at this cell
-    MemRest,      // this cell was safe enough to sleep in
-    MemToilet,    // this cell will do for relief
-    MemAlly,      // this PERSON is worth talking to (payload = NpcId)
-    kMemKindCount
-};
-static_assert(kMemKindCount <= 16,
-              "MemoryKind is stored in 4 bits of MemoryTrace::packed");
-
-inline constexpr bool mem_kind_is_actor(std::uint8_t kind) {
-    return kind == MemFoe || kind == MemAlly;
-}
-
-inline constexpr float kMemTtlSec[kMemKindCount] = {
-    /* MemNone   */ 0.0f,
-    /* MemDanger */ 900.0f,
-    /* MemHurt   */ 900.0f,
-    /* MemFoe    */ 900.0f,
-    /* MemFood   */ 720.0f,
-    /* MemWater  */ 720.0f,
-    /* MemRest   */ 720.0f,
-    /* MemToilet */ 720.0f,
-    /* MemAlly   */ 720.0f,
-};
+// TTL факта: угроза — 900 с, у глагольных — колонка mem_ttl_s глагола (verbs.csv).
+inline constexpr float kFactThreatTtlSec = 900.0f;
 inline constexpr float mem_ttl_sec(std::uint8_t kind) {
-    return kind < kMemKindCount ? kMemTtlSec[kind] : 0.0f;
+    if (kind == FactThreat) return kFactThreatTtlSec;
+    const VerbId v = fact_verb(kind);
+    return v < kVerbCount ? static_cast<float>(kVerbMemTtlS[v]) : 0.0f;
 }
 
 // 30 − ⌊возраст / 30 с⌋ гаснет ровно на 900 с — самом длинном TTL выше; держать согласованными
@@ -185,14 +139,18 @@ inline constexpr float mem_freshness(float ageSec) {
 inline constexpr std::uint32_t kMemPayloadBits = 21;
 inline constexpr std::uint32_t kMemPayloadMask = (1u << kMemPayloadBits) - 1u;
 inline constexpr std::uint32_t kMemKindShift = kMemPayloadBits;      // 21
-inline constexpr std::uint32_t kMemStrengthShift = kMemKindShift + 4; // 25
-inline constexpr std::uint32_t kMemStrengthMax = 127;                 // 7 bits
+// kind 5 битов: FactVerbFirst + 24 глагола помещается в 32; strength ужимается до 6 битов,
+// трейс остаётся 8 байт (бюджет 64 Б/житель держится).
+inline constexpr std::uint32_t kMemStrengthShift = kMemKindShift + 5; // 26
+inline constexpr std::uint32_t kMemStrengthMax = 63;                  // 6 bits
 
 inline constexpr std::uint32_t kMemCellBits = 7; // kMacroDim == 128 -> 7 bits/axis
 static_assert(kMemCellBits * 3 <= kMemPayloadBits,
               "a macro cell must fit the packed payload");
 static_assert(kNpcPoolBits <= kMemPayloadBits,
               "an NpcId must fit the packed payload");
+static_assert(kFactKindCount <= 32,
+              "FactKind is stored in 5 bits of MemoryTrace::packed");
 
 inline constexpr std::uint32_t mem_pack_cell(int cx, int cy, int cz) {
     return (static_cast<std::uint32_t>(cx) & 0x7Fu) |
@@ -215,7 +173,7 @@ struct MemoryTrace {
     float seenAt = 0.0f;       // absolute sim seconds
 
     std::uint8_t kind() const {
-        return static_cast<std::uint8_t>((packed >> kMemKindShift) & 0xFu);
+        return static_cast<std::uint8_t>((packed >> kMemKindShift) & 0x1Fu);
     }
     std::uint32_t payload() const { return packed & kMemPayloadMask; }
     // 0..1, the observed magnitude at record time.
@@ -223,7 +181,7 @@ struct MemoryTrace {
         return static_cast<float>((packed >> kMemStrengthShift) & kMemStrengthMax) /
                static_cast<float>(kMemStrengthMax);
     }
-    bool empty() const { return kind() == MemNone; }
+    bool empty() const { return kind() == FactNone; }
 };
 static_assert(sizeof(MemoryTrace) == 8, "a trace is 8 bytes; the row width depends on it");
 static_assert(alignof(MemoryTrace) == 4);
@@ -235,7 +193,7 @@ inline MemoryTrace mem_trace(std::uint8_t kind, std::uint32_t payload,
         s * static_cast<float>(kMemStrengthMax) + 0.5f);
     MemoryTrace t;
     t.packed = (payload & kMemPayloadMask) |
-               (static_cast<std::uint32_t>(kind & 0xFu) << kMemKindShift) |
+               (static_cast<std::uint32_t>(kind & 0x1Fu) << kMemKindShift) |
                ((q > kMemStrengthMax ? kMemStrengthMax : q) << kMemStrengthShift);
     t.seenAt = seenAt;
     return t;
@@ -326,10 +284,10 @@ struct MemoryRecall {
     float awayX = 0.0f;
     float awayY = 0.0f;
     bool haveAway = false;
-    // Nearest live site of each kind: its strength 0..1 and its distance in
-    // cells. `siteStrength[k] == 0` means "no live trace of kind k".
-    float siteStrength[kMemKindCount] = {};
-    float siteDistCells[kMemKindCount] = {};
+    // Nearest live site of each kind: its strength 0..1 and its distance in cells.
+    // `siteStrength[v] == 0` means "no live fact for verb v" (индекс — VerbId).
+    float siteStrength[kVerbCount] = {};
+    float siteDistCells[kVerbCount] = {};
     std::uint32_t live = 0; // non-expired traces seen
 };
 
@@ -339,13 +297,13 @@ MemoryRecall ai_recall(const AiMemory& mem, NpcId id, int cx, int cy, int cz,
 struct Perception {
     // -- live today --
     std::uint32_t idSeed = 0;  // identity_seed(NpcId)
-    std::uint16_t faction = 0; // -> faction_traits()
+    std::uint8_t brainId = 0; // -> brain_traits()
     float hp = 0.0f;
     float maxHp = 0.0f;
     float danger = 0.0f; // the diffusion "danger" field at the body's cell
 
     // -- per-body state from AiBrain, set by the driver --
-    std::uint8_t currentIntent = kIntentNone;
+    std::uint8_t currentVerb = kVerbNone;
     float stickinessAmount = 0.0f; // 0 when hysteresis is disabled
 
     float visibleHostiles = 0.0f;
@@ -360,12 +318,12 @@ struct Perception {
     float rememberedThreat = 0.0f; // 0..1
     float grudge = 0.0f;
 
-    float localScore[kIntentCount] = {};
-    float targetPenalty[kIntentCount] = {};
+    float localScore[kVerbCount] = {};
+    float targetPenalty[kVerbCount] = {};
 
 };
 
-void apply_recall(const MemoryRecall& r, std::uint16_t faction, Perception& p);
+void apply_recall(const MemoryRecall& r, std::uint8_t brainId, Perception& p);
 
 // 7 — отгружаемый порог FSM эталона, не дефолт 8: на 8 выбор расходится на границе гистерезиса
 inline constexpr float kSwitchMargin = 7.0f;
@@ -393,11 +351,11 @@ inline float stickiness_amount(float stateTimer) {
     return kStickBase + (grown < kStickCap ? grown : kStickCap);
 }
 
-void score_intents(const Perception& p, const Needs& needs, float out[kIntentCount]);
+void score_verbs(const Perception& p, const Needs& needs, float out[kVerbCount]);
 
-std::uint8_t select_intent_raw(const float scores[kIntentCount]);
+std::uint8_t select_verb_raw(const float scores[kVerbCount]);
 
-std::uint8_t select_intent(const float scores[kIntentCount], std::uint8_t current);
+std::uint8_t select_verb(const float scores[kVerbCount], std::uint8_t current);
 
 struct AiConfig {
     bool enabled = false;
@@ -419,7 +377,7 @@ struct AiTick {
     std::uint32_t recalled = 0;   // bodies whose memory row was read this tick
     std::uint32_t remembered = 0; // traces filed this tick
     std::uint32_t memoryFled = 0; // bodies steered by a REMEMBERED danger cell
-    std::uint32_t byIntent[kIntentCount] = {};
+    std::uint32_t byVerb[kVerbCount] = {};
 };
 
 std::uint32_t ai_init(Registry& reg, LayerId layer);
