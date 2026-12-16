@@ -28,6 +28,9 @@ struct MarchUbo {
 };
 // mat4 64 Б + timeParams 16 Б = 80 Б.
 static_assert(sizeof(MarchUbo) == 80, "MarchUbo must match the shader block");
+static_assert(offsetof(MarchUbo, invViewProj) == 0 &&
+              offsetof(MarchUbo, timeParams) == 64,
+              "MarchUbo field offsets must match MarchUbo in raymarch.frag");
 
 VkDeviceSize align_up(VkDeviceSize v, VkDeviceSize align) {
     if (align <= 1) return v;

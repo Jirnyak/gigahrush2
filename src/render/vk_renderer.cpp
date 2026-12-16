@@ -30,6 +30,9 @@ struct PostPush {
 };
 static_assert(sizeof(PostPush) == 80 && sizeof(PostPush) <= 128,
               "PostPush layout must match post_pass.frag and Vulkan 1.0 128B limit");
+static_assert(offsetof(PostPush, params0) == 0 &&
+              offsetof(PostPush, style1) == 64,
+              "PostPush field offsets must match the Push block in post_pass.frag");
 
 bool read_spv(const std::string& path, std::vector<char>& out) {
     std::FILE* f = fopen_utf8(path, "rb");
