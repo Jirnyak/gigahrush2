@@ -145,6 +145,9 @@ inline constexpr SubRect kSubSecretS3Branch{54, 24, 58, 45};
 inline constexpr SubRect kSubSecretS3Room{58, 44, 63, 52};
 inline constexpr SubRect kSubSecretS3North{54, 8, 58, 24};
 inline constexpr SubRect kSubSecretS3South{44, 51, 48, 84};
+inline constexpr int kSubWingPostsDecl[4][2] = {
+    {38, 14}, {56, 14}, {38, 80}, {56, 80},
+};
 inline constexpr SubRect kSubS1Vault{42, 26, 45, 29};
 inline constexpr SubRect kSubSecretS2Cands[3] = {
     {96, 96, 106, 106},
@@ -843,6 +846,20 @@ std::uint32_t substation_rooms(int number, std::uint32_t seed, FloorRooms& out,
     vRelay[kVerbToilet] = 14;
     vRelay[kVerbSleep] = 6;
 
+    std::array<std::int16_t, kVerbCount> vWorkshop{};
+    vWorkshop[kVerbWork] = 30;
+    vWorkshop[kVerbStore] = 20;
+
+    std::array<std::int16_t, kVerbCount> vPost{};
+    vPost[kVerbPatrol] = 12;
+    vPost[kVerbShelter] = 10;
+    vPost[kVerbSocial] = 6;
+
+    std::array<std::int16_t, kVerbCount> vSan{};
+    vSan[kVerbToilet] = 20;
+    vSan[kVerbDrink] = 10;
+    vSan[kVerbSleep] = 6;
+
     for (const SubHubInfo& h : kSubHubs) {
         decl(h.shelter.x0 + 1, h.shelter.y0 + 1, 3,
              h.shelter.x1 - h.shelter.x0 - 1,
@@ -862,6 +879,10 @@ std::uint32_t substation_rooms(int number, std::uint32_t seed, FloorRooms& out,
     decl(97, 9, 3, 20, 12, 5, 0u, vRelay);
     decl(5, 97, 3, 16, 20, 5, 0u, vRelay);
     decl(75, 97, 3, 14, 20, 5, 0u, vRelay);
+    decl(101, 13, 3, 11, 5, 4, 0u, vWorkshop);
+    decl(11, 105, 3, 7, 7, 4, 0u, vSan);
+    for (const auto& wp : kSubWingPostsDecl)
+        decl(wp[0] - 2, wp[1] - 2, 3, 5, 5, 4, 0u, vPost);
 
     decl(41, 26, kSubCatwalkZ1, 15, 4, 4, 0u, vRelay);
     decl(35, 47, 1, 22, 3, 1, 0u, vHall);
