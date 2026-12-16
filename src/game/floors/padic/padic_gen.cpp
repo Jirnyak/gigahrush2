@@ -139,6 +139,12 @@ struct AtriumCollapse {
     int bHi;
 };
 
+struct StashDoor {
+    std::size_t roomIdx;
+    int doorX;
+    int doorY;
+};
+
 struct SecretChamber {
     std::size_t roomIdx;
     int b;
@@ -154,6 +160,7 @@ struct Plan {
     std::vector<PlanRoom> rooms;
     std::vector<AtriumCollapse> atriums;
     std::vector<SecretChamber> secrets;
+    std::vector<StashDoor> stashDoors;
     std::vector<CellType> floorMat;
     std::vector<std::uint8_t> cellKind;
     std::vector<std::uint16_t> cellRoom;
@@ -258,6 +265,18 @@ void furnish_apartment(Plan& p, std::uint32_t& rng, const Rect& apt,
         p.rooms.push_back({r, kLeafDwelling});
         mark_room(p, r, 1, static_cast<std::uint16_t>(p.rooms.size()));
     }
+    std::size_t stashRoom = 0;
+    for (const Rect& r : rooms) {
+        for (std::size_t i = p.rooms.size(); i > 0; --i) {
+            if (p.rooms[i - 1].leaf == kLeafDwelling &&
+                p.rooms[i - 1].r.x0 == r.x0 && p.rooms[i - 1].r.x1 == r.x1 &&
+                p.rooms[i - 1].r.y0 == r.y0 && p.rooms[i - 1].r.y1 == r.y1) {
+                stashRoom = i - 1;
+                break;
+            }
+        }
+        if (stashRoom != 0) break;
+    }
     struct Edge { int axis, c, lo, hi; };
     Edge cand[4];
     int n = 0;
@@ -268,8 +287,13 @@ void furnish_apartment(Plan& p, std::uint32_t& rng, const Rect& apt,
     if (n == 0) cand[n++] = {0, apt.x0, apt.y0, apt.y1};
     const Edge e = cand[lcg(rng) % static_cast<std::uint32_t>(n)];
     const int at = rnd(rng, e.lo + 1, e.hi - 1);
-    if (e.axis == 0) add_door(p, e.c, at, 0);
-    else add_door(p, at, e.c, 1);
+    if (e.axis == 0) {
+        add_door(p, e.c, at, 0);
+        if (stashRoom != 0) p.stashDoors.push_back({stashRoom, e.c, at});
+    } else {
+        add_door(p, at, e.c, 1);
+        if (stashRoom != 0) p.stashDoors.push_back({stashRoom, at, e.c});
+    }
 }
 
 bool is_room_excluded_at(const Plan& p, std::size_t ridx, int b) {
@@ -576,6 +600,7 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b,
 
             bool sealSecretS1 = false;
             bool sealSecretS3 = false;
+            bool sealStash = false;
             if (gap) {
                 for (const SecretChamber& sc : p.secrets) {
                     if (sc.b == b && wrap_macro(sc.doorX) == wrap_macro(x) &&
@@ -585,6 +610,26 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b,
                         break;
                     }
                 }
+                if (!sealSecretS1 && !sealSecretS3) {
+                    for (const StashDoor& sd : p.stashDoors) {
+                        if (b % 12 == 6 && wrap_macro(sd.doorX) == wrap_macro(x) &&
+                            wrap_macro(sd.doorY) == wrap_macro(y)) {
+                            sealStash = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (sealStash) {
+                const std::uint64_t thin = w.axis == 0 ? kWallX3 : kWallY3;
+                for (int wz = 0; wz < 8; ++wz) {
+                    put_bits(g, sm, x, y, b, wz, thin,
+                             wz < 2 ? mats().wood : mats().plaster);
+                    put_bits(g, sm, x, y, b + 1, wz, thin,
+                             wz < 2 ? mats().wood : mats().plaster);
+                }
+                continue;
             }
 
             if (sealSecretS1) {

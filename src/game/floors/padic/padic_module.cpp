@@ -916,6 +916,36 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
             ++count;
     }
 
+    std::uint32_t wingStashes = 0;
+    for (std::size_t i = 0; i < ctx.rooms.size(); ++i) {
+        const RoomId id = static_cast<RoomId>(i + 1);
+        const auto decl = ctx.rooms.room_declared(id);
+        if (decl[kVerbSleep] != 30) continue;
+        const auto rboxes = ctx.rooms.room_boxes(id);
+        if (rboxes.empty()) continue;
+        const RoomBox& bx = rboxes[0];
+        const std::uint32_t sh = hash_u32(
+            ctx.seed ^ 0x57414C4Cu ^ (static_cast<std::uint32_t>(id) * 0x9E3779B9u));
+        if ((sh & 3u) != 0u) continue;
+        const int px = bx.x + bx.sx / 2;
+        const int py = bx.y + bx.sy / 2;
+        const int floorZ = static_cast<int>(bx.z) - 1;
+        if (grid.mask(px, py, bx.z).empty() &&
+            surface_face_at(grid, px, py, floorZ, upFace).columns >= 56) {
+            if (const Entity es = place_prop_standing(
+                    reg, world, layer, px, py, floorZ, upFace,
+                    anchor_face_pack(1, +1), PropId::SupplyCrate);
+                es != entt::null) {
+                attach_crate(reg, es,
+                             (sh & 4u) != 0u ? container_row("safe")
+                                             : container_row("room_stash"),
+                             ctx.number, hash_u32(sh ^ 0x53544153u));
+                ++count;
+                ++wingStashes;
+            }
+        }
+    }
+
     const std::uint32_t salt = ctx.seed ^ 0x70616469u;
     StandSpot spots[kMaxStandSpots];
     std::uint32_t crates = 0;
@@ -1067,9 +1097,9 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
     }
     std::printf("[padic] мебель: %u вещей из %u заказанных, зон %zu, из них "
                 "без места %u; ламп комнат %u (перегорело %u), коридоров %u; "
-                "фонтанчиков у лестниц %u; ящиков %u\n",
+                "фонтанчиков у лестниц %u; ящиков %u; тайников крыл %u\n",
                 furnished, wanted, ctx.rooms.size(), noSpot, roomLamps, burntLamps,
-                corridorLamps, mouthFountains, crates);
+                corridorLamps, mouthFountains, crates, wingStashes);
     padic_build_networks(ctx);
     return count;
 }
