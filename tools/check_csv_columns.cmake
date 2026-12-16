@@ -173,6 +173,7 @@ set(GIGA_CSV_COVERED
     "anomalies.csv"
     "networks.csv"
     "poses.csv"
+    "detection_profiles.csv"
 )
 set(GIGA_CSV_UNCOVERED
     "craft_recipes.csv"
@@ -532,6 +533,19 @@ set(GIGA_CSV_COLUMNS
     "networks.csv:max_hops:LIVE:.maxHops"
     "networks.csv:name_ru:LIVE:kNetworkNamesRu"
     "networks.csv:note:GEN:вывод параметров домена — комментарий строки в заголовке"
+    "detection_profiles.csv:id:GEN:ключ профиля сенсорики — перечислитель DetectionProfileId и kDetectionProfileIds"
+    "detection_profiles.csv:vision_range_lit_m:LIVE:.visionRangeLitM"
+    "detection_profiles.csv:vision_range_dark_m:LIVE:.visionRangeDarkM"
+    "detection_profiles.csv:vision_fov_deg:LIVE:.fovCos"
+    "detection_profiles.csv:hearing_mult:LIVE:.hearingMult"
+    "detection_profiles.csv:suspicion_rise_s:LIVE:.suspicionRiseS"
+    "detection_profiles.csv:alert_rise_s:LIVE:.alertRiseS"
+    "detection_profiles.csv:search_time_s:LIVE:.searchTimeS"
+    "detection_profiles.csv:cool_down_s:LIVE:.coolDownS"
+    "detection_profiles.csv:crouch_stealth_mult:LIVE:.crouchStealthMult"
+    "detection_profiles.csv:flashlight_beacon_mult:LIVE:.flashlightBeaconMult"
+    "detection_profiles.csv:pack_alert_radius_m:LIVE:.packAlertRadiusM"
+    "detection_profiles.csv:note:GEN:вывод параметров профиля сенсорики — комментарий строки в заголовке"
 )
 
 # Разбиение строк, переживающее `;` И `[ ]`. Перенесено из check_source_rules.cmake,
