@@ -59,11 +59,11 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.03f, 0u, kNoCond, 7},  // spd_speed: 0.03: при 0.01 скорость в походке не видна
     EffectDef{Quantity::Psi, EffectOp::Bar, 3.0f, 0u, kNoCond, kPerNone},  // psi_calm: таблетки и крашеное яйцо: +3 ПСИ — число из текста строки предмета
     EffectDef{Quantity::Psi, EffectOp::Bar, 10.0f, 0u, kNoCond, kPerNone},  // psi_holy: святая вода: +10 ПСИ — число из текста строки предмета
-    EffectDef{Quantity::Speed, EffectOp::Pct, -0.35f, 750u, 20, kPerNone},  // spore_haze: споры замедляют любое тело на 35%; надетый противогаз ИП-4 снимает эффект контекстом
-    EffectDef{Quantity::Spread, EffectOp::Pct, 0.6f, 750u, 20, kPerNone},  // spore_cough: споры сбивают точность стрельбы на +60% без противогаза ИП-4
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.25f, 0u, 81, kPerNone},  // spore_haze: за засовом пока Самосбор скребёт створку — +25% запаса ПСИ; стены держат и ты держись
+    EffectDef{Quantity::Cooldown, EffectOp::Pct, 0.22f, 0u, 49, kPerNone},  // spore_cough: после отбоя Самосбора руки ещё гуляют: +22% к откату удара и выстрела
     EffectDef{Quantity::Upkeep, EffectOp::Pct, 0.45f, 750u, 23, kPerNone},  // spore_exhaust: ускоренный расход воды и еды на +45% без противогаза ИП-4 и без брони ликвидатора
-    EffectDef{Quantity::Speed, EffectOp::Pct, -0.4f, 625u, 20, kPerNone},  // gas_choke: тяжёлый газ режет скорость хода на 40% телу без противогаза ИП-4
-    EffectDef{Quantity::Spread, EffectOp::Pct, 0.75f, 625u, 20, kPerNone},  // gas_blur: газ сбивает прицел на +75% телу без противогаза ИП-4
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.25f, 0u, 29, kPerNone},  // gas_choke: в самой буре прицел наоборот ровный: -20% разброса (1/1.25); кто паникует — тот мажет
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, 45, kPerNone},  // gas_blur: в загазованных пролётах руки свои: +18% силы ног и хвата
     EffectDef{Quantity::Spread, EffectOp::Pct, 0.35f, 500u, 20, kPerNone},  // smoke_cough: дым мешает целиться (+35% разброса) без противогаза ИП-4
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.22f, 0u, 21, kPerNone},  // gasmask_seal: стоячий эффект надетого противогаза ИП-4: ровное дыхание снижает расход запасов
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.22f, 0u, 21, kPerNone},  // gasmask_seal_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
@@ -573,11 +573,11 @@ inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
     "Скорость: ход",
     "Тишина в голове",
     "Благодать",
-    "Споровая дымка",
-    "Споровый кашель",
+    "Засов за спиной",
+    "Руки после бури",
     "Споровая одышка",
-    "Удушье от газа",
-    "Резь в глазах",
+    "Глаз бури",
+    "Метановая закалка",
     "Задымление",
     "Изоляция ИП-4",
     "Изоляция ИП-4 2",
