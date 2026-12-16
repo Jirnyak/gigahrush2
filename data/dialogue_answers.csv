@@ -164,6 +164,19 @@ ask_deep,ПРО РАЦИЮ И ЭФИР,has_radio,,,,lore_radio_band,прослу
 ask_deep,ПРО ГРАФИК ТРЕВОГ,has_samosbor_schedule,,,,lore_alarm_schedule,сверка учебных и боевых сигналов ГО
 ask_deep,ПРО ПЕСОК ВЕРЕТАРА,has_veretar_sand,,,,lore_veretar_probe,обращение с герметичной пробой Веретара
 ask_deep,ПОКАЗАТЬ ШИФРОВКУ #5 БЛЕЙМА,has_note_blame,,,,react_note_blame,WR-08 реакция на шифровку #5 Блейма
+ask_deep,ПРО ГЛУБИННЫЕ ЯРУСЫ,,,,,ask_deep_floors,подменю про #-1 Метро #-2 Реактор и Ствол
+ask_deep_floors,ПРО МЕТРО (#-1),,,,,ask_metro,мраморная станция вагоны завалы
+ask_deep_floors,ПРО РЕАКТОР (#-2),,,,,ask_reactor,БЩУ ров кислоты дозиметрия
+ask_deep_floors,ПРО СТВОЛ (#1),,,,,ask_conduit,глубинный ствол №1
+ask_deep_floors,НАЗАД,,,,,ask_deep,вернуться к глубинным расспросам
+ask_metro,ПРО СТАНЦИЮ,,,,,lore_metro_marble,мраморный зал и касса
+ask_metro,ПРО ВАГОНЫ-БУНКЕРЫ,,,,,lore_metro_vagons,стальные убежища на путях
+ask_metro,ПРО ЗАВАЛЫ,,,,,lore_metro_zavaly,обвалы тоннелей и проходы
+ask_metro,НАЗАД,,,,,ask_deep_floors,вернуться к глубинным ярусам
+ask_reactor,ПРО БЩУ,,,,,lore_reactor_bshu,панельная галерея и сейф
+ask_reactor,ПРО КИСЛОТНЫЙ РОВ,,,,,lore_reactor_moat,кольцевой ров вокруг зала
+ask_reactor,ПРО ДОЗИМЕТРИЮ,,,,,lore_reactor_dose,фон и счётчики
+ask_reactor,НАЗАД,,,,,ask_deep_floors,вернуться к глубинным ярусам
 ask_deep,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
 ask_boiler,ПРО КОТЛЫ И ПАР,,,,,lore_boiler_steam,три яруса котлов и давление пара
 ask_boiler,ПРО МАГИСТРАЛИ,,,,,lore_boiler_mains,четыре домена сетей котельной
