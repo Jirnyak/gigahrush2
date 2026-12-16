@@ -480,6 +480,18 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                       kNoLight) != entt::null)
                     ++placed;
             }
+            const int nwx = alongX ? deckX : deckX - 1;
+            const int nwy = alongX ? deckY - 1 : deckY;
+            const Entity shield = co_place_wall_fixture(
+                reg, world, layer, nwx, nwy, 4,
+                alongX ? anchor_face_pack(1, -1) : anchor_face_pack(0, -1),
+                PropId::ElectricalShield, 0.279f, 0.22f);
+            if (shield != entt::null) ++placed;
+            const Entity liftSign = co_place_wall_fixture(
+                reg, world, layer, nwx, nwy, 4,
+                alongX ? anchor_face_pack(1, +1) : anchor_face_pack(0, +1),
+                PropId::SignLiftShaft, 0.04f, 0.28f);
+            if (liftSign != entt::null) ++placed;
         }
         if (kind == 3) {
             const PropId cover[4] = {PropId::WoodBox, PropId::CableDrum,
@@ -851,9 +863,9 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             }
         }
         const int dir = line > (alongY ? vy : vx) ? 1 : -1;
-        const PropId spurProps[3] = {PropId::AcidBarrel, PropId::GasCylinder,
-                                     PropId::WoodBox};
-        for (int pj = 0; pj < 3; ++pj) {
+        const PropId spurProps[4] = {PropId::AcidBarrel, PropId::GasCylinder,
+                                     PropId::WoodBox, PropId::WaterValve};
+        for (int pj = 0; pj < 4; ++pj) {
             const int t0 = (alongY ? vy : vx) + dir * (4 + pj * 2);
             for (int off = -1; off <= 1; ++off) {
                 const int fx = alongY ? vx + (pj & 1) : t0 + off * dir;
