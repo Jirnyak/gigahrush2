@@ -918,19 +918,55 @@ std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out,
     Plan p;
     build_plan(p, seed, number);
 
-    std::int16_t declared[4][kVerbCount] = {};
-    declared[kLeafDwelling][kVerbSleep] = 30;
-    declared[kLeafToilet][kVerbToilet] = 20;
-    declared[kLeafKitchen][kVerbEat] = 12;
-    declared[kLeafStrip][kVerbStore] = 15;
-    declared[kLeafKitchen][kVerbDrink] = 14;
-    declared[kLeafToilet][kVerbDrink] = 10;
-    const std::uint16_t tags[4] = {0, 0, 0, 0};
+    enum : std::uint8_t {
+        kRoleDwelling = 0,
+        kRoleToilet = 1,
+        kRoleKitchen = 2,
+        kRoleStrip = 3,
+        kRoleBasementCollector = 4,
+        kRoleBasementShaft = 5,
+        kRoleCommunalKitchen = 6,
+        kRoleBath = 7,
+        kRoleLiqPost = 8,
+        kRoleAtticLoft = 9,
+        kRoleAtticWell = 10,
+        kRoleAirlock = 11,
+        kRoleStairLanding = 12,
+        kRoleStash = 13,
+        kRoleCount,
+    };
+    std::int16_t declared[kRoleCount][kVerbCount] = {};
+    declared[kRoleDwelling][kVerbSleep] = 30;
+    declared[kRoleToilet][kVerbToilet] = 20;
+    declared[kRoleKitchen][kVerbEat] = 12;
+    declared[kRoleStrip][kVerbStore] = 15;
+    declared[kRoleKitchen][kVerbDrink] = 14;
+    declared[kRoleToilet][kVerbDrink] = 10;
+    declared[kRoleBasementCollector][kVerbStore] = 8;
+    declared[kRoleBasementCollector][kVerbWork] = 6;
+    declared[kRoleBasementShaft][kVerbWander] = 4;
+    declared[kRoleCommunalKitchen][kVerbEat] = 24;
+    declared[kRoleCommunalKitchen][kVerbDrink] = 20;
+    declared[kRoleCommunalKitchen][kVerbSocial] = 10;
+    declared[kRoleBath][kVerbToilet] = 14;
+    declared[kRoleBath][kVerbDrink] = 8;
+    declared[kRoleLiqPost][kVerbPatrol] = 12;
+    declared[kRoleLiqPost][kVerbShelter] = 8;
+    declared[kRoleAtticLoft][kVerbSleep] = 8;
+    declared[kRoleAtticLoft][kVerbWander] = 6;
+    declared[kRoleAtticWell][kVerbWander] = 8;
+    declared[kRoleAirlock][kVerbShelter] = 10;
+    declared[kRoleStairLanding][kVerbSocial] = 2;
+    declared[kRoleStash][kVerbStore] = 10;
+
+    const std::uint16_t tags[kRoleCount] = {};
 
     std::int16_t declStair[kVerbCount] = {};
     declStair[kVerbSocial] = 2;
     std::uint32_t n = 0;
     for (int b = 0; b <= kLastBase; b += kStorey) {
+        const bool basement = b <= kBasementTopZ;
+        const bool attic = b > kHiveTopZ;
         for (const PlanStair& st : p.stairs) {
             const RoomBox landing{
                 w8(static_cast<int>(st.x) - 2),
@@ -941,6 +977,38 @@ std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out,
                 floor_room_owner(spec, seed, number, n, 0u);
             if (room_declare(out, &landing, 1, 0u, owner, declStair) != kNoRoom)
                 ++n;
+        }
+        if (basement) {
+            for (int bj = 0; bj < kLatticeDim; ++bj) {
+                for (int bi = 0; bi < kLatticeDim; ++bi) {
+                    const int bx = kCorr0 + bi * kLatticeSpacing + 2;
+                    const int by = kCorr0 + bj * kLatticeSpacing + 2;
+                    const RoomBox collector{
+                        w8(bx + 17), w8(by - 2), static_cast<std::uint8_t>(b),
+                        13u, 2u, static_cast<std::uint8_t>(kStorey)};
+                    const std::uint16_t owner =
+                        floor_room_owner(spec, seed, number, n, 0u);
+                    if (room_declare(out, &collector, 1, 0u, owner,
+                                     declared[kRoleBasementCollector]) != kNoRoom)
+                        ++n;
+                }
+            }
+        }
+        if (attic) {
+            for (int bj = 0; bj < kLatticeDim; ++bj) {
+                for (int bi = 0; bi < kLatticeDim; ++bi) {
+                    const int bx = kCorr0 + bi * kLatticeSpacing + 2;
+                    const int by = kCorr0 + bj * kLatticeSpacing + 2;
+                    const RoomBox well{
+                        w8(bx + 17), w8(by - 2), static_cast<std::uint8_t>(b),
+                        13u, 2u, static_cast<std::uint8_t>(kStorey)};
+                    const std::uint16_t owner =
+                        floor_room_owner(spec, seed, number, n, 0u);
+                    if (room_declare(out, &well, 1, 0u, owner,
+                                     declared[kRoleAtticWell]) != kNoRoom)
+                        ++n;
+                }
+            }
         }
         for (std::size_t ri = 0u; ri < p.rooms.size(); ++ri) {
             if (is_room_excluded_at(p, ri, b)) continue;
@@ -953,11 +1021,23 @@ std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out,
                               static_cast<std::uint8_t>(sx),
                               static_cast<std::uint8_t>(sy),
                               static_cast<std::uint8_t>(kStorey)};
-            const std::uint16_t tag = tags[pr.leaf];
+            std::uint8_t role = pr.leaf;
+            if (basement) {
+                role = pr.leaf == kLeafDwelling ? kRoleBasementShaft : kRoleStrip;
+            } else if (attic) {
+                role = kRoleAtticLoft;
+            } else if (pr.leaf == kLeafKitchen &&
+                       (pr.r.x1 - pr.r.x0) >= 8 && (pr.r.y1 - pr.r.y0) >= 8) {
+                role = kRoleCommunalKitchen;
+            } else if (pr.leaf == kLeafToilet &&
+                       (pr.r.x1 - pr.r.x0) >= 7 && (pr.r.y1 - pr.r.y0) >= 7) {
+                role = kRoleBath;
+            }
+            const std::uint16_t tag = tags[role];
             const std::uint16_t owner =
                 floor_room_owner(spec, seed, number, n, tag);
             if (room_declare(out, &box, 1, tag, owner,
-                             declared[pr.leaf]) != kNoRoom)
+                             declared[role]) != kNoRoom)
                 ++n;
         }
     }

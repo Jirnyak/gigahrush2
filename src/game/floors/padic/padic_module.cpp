@@ -812,6 +812,38 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
     }
 
     std::uint32_t corridorLamps = 0;
+    const std::uint32_t liqHash =
+        hash_u32(ctx.seed ^ 0x70616469u ^ 0x4C495155u);
+    const int liqStorey = 1 + static_cast<int>((liqHash >> 4) % 11u);
+    const int liqB = liqStorey * kStorey;
+    {
+        std::uint8_t hx0 = 0u, hy0 = 0u;
+        fast_hub_cell(0, hx0, hy0);
+        const int px = static_cast<int>(hx0) + 4;
+        const int py = static_cast<int>(hy0) + 1;
+        const int floorZ = liqB - 1;
+        if (grid.mask(px, py, liqB).empty() &&
+            surface_face_at(grid, px, py, floorZ, upFace).columns >= 56) {
+            if (const Entity el = place_prop_standing(
+                    reg, world, layer, px, py, floorZ, upFace,
+                    anchor_face_pack(1, -1), PropId::SupplyCrate);
+                el != entt::null) {
+                attach_crate(reg, el, container_row("guard_locker"), ctx.number,
+                             hash_u32(liqHash ^ 0x47555244u));
+                ++count;
+            }
+        }
+        if (hang_lamp(px, wrap_macro(py + 1), liqB + 2, PropId::FloodLamp, 0.2f,
+                      light_row("bunker_cage_lamp")))
+            ++count;
+        const int bx2 = wrap_macro(px + 1);
+        if (grid.mask(bx2, py, liqB).empty() &&
+            surface_face_at(grid, bx2, py, floorZ, upFace).columns >= 56 &&
+            place_prop_standing(reg, world, layer, bx2, py, floorZ, upFace,
+                                anchor_face_pack(1, -1),
+                                PropId::MetalChair) != entt::null)
+            ++count;
+    }
     for (int b = 0; b <= kLastBase; b += kStorey) {
         const int storeyIdx = b / kStorey;
         if ((storeyIdx % 4) != 1 && b != 3) continue;
