@@ -56,6 +56,7 @@
 #include "game/programs/relay_logic.h"
 #include "game/programs/signal_tuner.h"
 #include "game/programs/tape_decrypt.h"
+#include "game/programs/valve_balance.h"
 #include "game/prop_system.h"
 #include "game/rebake.h"
 #include "game/room.h"
@@ -1883,10 +1884,108 @@ void draw_tuner_board(GameUiDispatchCtx& ctx) {
     ImGui::End();
 }
 
+void draw_valve_gauge(const char* label, std::int32_t value, std::int32_t lo,
+                      std::int32_t hi, float w, float h) {
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 p0 = ImGui::GetCursorScreenPos();
+    const float barX = p0.x + ImGui::CalcTextSize(label).x + 8.0f;
+    const float barW = w - (barX - p0.x) - 34.0f;
+    const float barH = h;
+    dl->AddRectFilled(ImVec2(barX, p0.y), ImVec2(barX + barW, p0.y + barH),
+                      crt::kCellBgU32);
+    const float loF = std::clamp(static_cast<float>(lo), 0.0f, 100.0f);
+    const float hiF = std::clamp(static_cast<float>(hi), 0.0f, 100.0f);
+    const float zy0 = p0.y + barH * (1.0f - hiF / 100.0f);
+    const float zy1 = p0.y + barH * (1.0f - loF / 100.0f);
+    for (float zx = barX; zx < barX + barW; zx += 6.0f) {
+        dl->AddLine(ImVec2(zx, zy1), ImVec2(std::min(zx + 3.0f, barX + barW), zy0),
+                    crt::kPhosphorDimU32, 2.0f);
+    }
+    for (int m = 0; m <= 100; m += 25) {
+        const float my = p0.y + barH * (1.0f - static_cast<float>(m) / 100.0f);
+        dl->AddLine(ImVec2(barX + barW, my), ImVec2(barX + barW + 4.0f, my),
+                    crt::kCellEdgeU32, 1.0f);
+    }
+    const float vy = p0.y + barH * (1.0f - std::clamp(static_cast<float>(value), 0.0f,
+                                                      100.0f) / 100.0f);
+    const bool inNorm = value >= lo && value <= hi;
+    dl->AddLine(ImVec2(barX, vy), ImVec2(barX + barW, vy),
+                inNorm ? crt::kPhosphorU32 : crt::kDangerU32, 3.0f);
+    char txt[16] = {};
+    std::snprintf(txt, sizeof txt, "%d", value);
+    dl->AddText(ImVec2(barX + barW + 8.0f, p0.y + barH * 0.5f - 8.0f),
+                inNorm ? crt::kPhosphorU32 : crt::kDangerU32, txt);
+    ImGui::Dummy(ImVec2(w, h));
+    ImGui::SameLine();
+    ImGui::BeginGroup();
+    ImGui::TextUnformatted(label);
+    ImGui::EndGroup();
+}
+
+void draw_valve_board(GameUiDispatchCtx& ctx) {
+    const Entity session = program_board_session(ctx, 4u);
+    if (session == entt::null) return;
+    const std::uint8_t seat = program_board_seat(ctx, session);
+    if (seat == game::kNoSeat) return;
+    const auto slotv = [&](game::ValveBalanceSlot s) {
+        return game::valve_balance_slot(ctx.reg, session, seat,
+                                        static_cast<std::uint8_t>(s));
+    };
+    const std::int32_t lo = slotv(game::ValveBalanceSlot::ValveNormLo);
+    const std::int32_t hi = slotv(game::ValveBalanceSlot::ValveNormHi);
+    const std::int32_t moves = slotv(game::ValveBalanceSlot::ValveMoves);
+    const std::int32_t stake = slotv(game::ValveBalanceSlot::ValveWager);
+    const std::int32_t paid = slotv(game::ValveBalanceSlot::ValvePayout);
+    const bool myTurn = program_board_turn(ctx, session, seat);
+    if (begin_program_window("КОНТУР ДАВЛЕНИЯ // БАЛАНСИР###valve_board",
+                             460.0f, 420.0f)) {
+        ImGui::Text("ХОДЫ: %d  СТАВКА: %d", moves, stake);
+        draw_program_verdict(ctx, session, seat, paid);
+        ImGui::Spacing();
+        const float gw = ImGui::GetContentRegionAvail().x / 4.0f;
+        for (std::uint8_t i = 0; i < 4; ++i) {
+            if (i != 0) ImGui::SameLine();
+            const std::int32_t bar = slotv(static_cast<game::ValveBalanceSlot>(
+                static_cast<std::uint8_t>(game::ValveBalanceSlot::ValveBar0) + i));
+            char lbl[8] = {};
+            std::snprintf(lbl, sizeof lbl, "М-%d", i + 1);
+            draw_valve_gauge(lbl, bar, lo, hi, gw, 180.0f);
+        }
+        ImGui::Spacing();
+        ImGui::BeginDisabled(!myTurn || moves <= 0);
+        for (std::uint8_t i = 0; i < 4; ++i) {
+            if (i != 0) ImGui::SameLine();
+            ImGui::BeginGroup();
+            ImGui::PushID(static_cast<int>(i));
+            if (ImGui::Button("+", ImVec2(48.0f, 40.0f)))
+                game::session_move(
+                    ctx.reg, ctx.pool, session, seat,
+                    static_cast<std::uint8_t>(game::valve_pump_base + i));
+            ImGui::SameLine();
+            if (ImGui::Button("-", ImVec2(48.0f, 40.0f)))
+                game::session_move(
+                    ctx.reg, ctx.pool, session, seat,
+                    static_cast<std::uint8_t>(game::valve_drain_base + i));
+            ImGui::SameLine();
+            if (ImGui::Button("=", ImVec2(48.0f, 40.0f)))
+                game::session_move(
+                    ctx.reg, ctx.pool, session, seat,
+                    static_cast<std::uint8_t>(game::valve_link_base + i));
+            ImGui::PopID();
+            ImGui::EndGroup();
+        }
+        ImGui::EndDisabled();
+        ImGui::Spacing();
+        ImGui::TextDisabled("+ НАКАЧАТЬ  - СБРОС  = ПЕРЕПУСК");
+    }
+    ImGui::End();
+}
+
 void draw_program_boards(GameUiDispatchCtx& ctx) {
     draw_tape_board(ctx);
     draw_relay_board(ctx);
     draw_tuner_board(ctx);
+    draw_valve_board(ctx);
 }
 
 void draw_conversation_modal(GameUiDispatchCtx& ctx) {
