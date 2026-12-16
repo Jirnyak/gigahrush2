@@ -36,6 +36,25 @@
 
 ---
 
+## RFC-01 · BLOCKER: samosbor.cpp не собирается GCC (uint64_t vs 4ull в std::min)
+
+- **Где:** `src/game/samosbor.cpp:328` — `const std::uint64_t s1 = std::min(cur.slot, s0 + 4ull);`
+- **Корень (портабельность):** на Linux/GCC 14 `uint64_t` = `unsigned long`, а литерал
+  `4ull` = `unsigned long long` — разные типы, вывод шаблона `std::min` не удаётся;
+  на MSVC `uint64_t` = `unsigned long long`, поэтому Windows-сборка проходит.
+  Коммит-источник: `9153703` («мотор, Б25 Я3»).
+- **Repro:** `cmake -S . -B build -DCMAKE_CXX_FLAGS="-Wno-ignored-qualifiers" && cmake --build build`
+  на Debian 13 / GCC 14.2 →
+  `samosbor.cpp:328:38: error: no matching function for call to 'min(const uint64_t&, long long unsigned int)'`.
+  Это **единственная** ошибка дерева: `ninja -k 0` падает только здесь (EnTT-ворнинг
+  `-Wignored-qualifiers` из FetchContent-зависимости снят флагом конфигурации —
+  это не ошибка исходников репо).
+- **Фикс (одна строка, для линии ядра):**
+  `std::min<std::uint64_t>(cur.slot, s0 + 4ull)` либо `s0 + std::uint64_t{4}`.
+  READ-ONLY-слот src/ не правит.
+- **Влияние:** снова нет бинарника → runtime-фаза Q3 (скриншоты 1440×900/1280×800)
+  заблокирована. Статические вердикты выше остаются в силе.
+
 ## ТИКЕТЫ
 
 ### GH2-0946 · UI: Главное меню + Загрузка
