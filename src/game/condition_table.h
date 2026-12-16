@@ -12,7 +12,7 @@ namespace giga::game {
 
 using CondId = std::uint8_t;
 inline constexpr CondId kNoCond = 0xFF;
-inline constexpr std::size_t kCondCount = 110;
+inline constexpr std::size_t kCondCount = 115;
 
 inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::CtxItem, 0, 0, 0u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // own_item: предмет этого навеса (ключ своего замка) в сумке у открывающего
@@ -125,6 +125,11 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 480u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_padic: в сумке есть меловая памятка #4 Падика
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 481u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_blame: в сумке есть шифровка реле #5 Блейма
     CondDef{{CondAtom{CondAtomKind::Relation, CondRole::Partner, false, 0, 70, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // high_reputation_ally: собеседник своих принимает по высшему разряду (отношение не ниже 70) — редкий слух и скидка в герме
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 38u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_axe: в руках пожарный топор
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 215u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_liquidator_axe: в руках тяжёлый топор аварийной группы
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 482u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // wearing_seam_heart_clamp: на теле Сердечный Зажим Шва — Дар Шва
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 483u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // wearing_veretar_lens: на теле Глазница Веретара — Дар Шва
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 484u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // wearing_copper_anchor_belt: на теле Медный Якорь Ликвидатора — Дар Шва
 }};
 
 inline constexpr std::array<const char*, kCondCount> kCondIds = {{
@@ -238,6 +243,11 @@ inline constexpr std::array<const char*, kCondCount> kCondIds = {{
     "has_note_padic",
     "has_note_blame",
     "high_reputation_ally",
+    "holding_axe",
+    "holding_liquidator_axe",
+    "wearing_seam_heart_clamp",
+    "wearing_veretar_lens",
+    "wearing_copper_anchor_belt",
 }};
 
 } // namespace giga::game
