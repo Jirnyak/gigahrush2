@@ -288,6 +288,19 @@ bool BodyAtlas::init(VulkanDevice& dev, const std::string& path) {
                      path.c_str(), tex->vkFormat, tex->numLevels, tex->numLayers);
         good = false;
     }
+    // Потолок слоёв проверяем ДО vkCreateImage: иначе VK_TRY внутри create_image
+    // ронял весь MaterialTextures, а не заменял атлас заглушкой 1x1
+    if (good && (tex->numLayers > kMaxAtlasLayers ||
+                 (dev.props.limits.maxImageArrayLayers > 0u &&
+                  tex->numLayers > dev.props.limits.maxImageArrayLayers))) {
+        std::fprintf(stderr,
+                     "[body-atlas] %s: слоёв %u > потолка %u (лимит устройства "
+                     "%u) — тела рисуются цветом Renderable, перегенерируй "
+                     "tools/gen_mesh_pack.py\n",
+                     path.c_str(), tex->numLayers, kMaxAtlasLayers,
+                     dev.props.limits.maxImageArrayLayers);
+        good = false;
+    }
     std::uint32_t w = 1, h = 1, layers = 1;
     std::vector<std::uint8_t> dummy(kTexelBytes, 0);
     const std::uint8_t* pixels = dummy.data();

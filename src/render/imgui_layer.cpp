@@ -35,6 +35,42 @@ int g_colorblindMode = 0;
 int g_appliedColorblindMode = -1;
 bool g_isDeckRes = false;
 
+constexpr float kFontBodyPx = 16.0f;
+constexpr float kFontHeadingPx = 21.0f;
+constexpr float kFontSmallPx = 13.0f;
+// 44 px — тап-цель геймпада/тача Steam Deck (Valve HIG), не сходит и на мыши
+constexpr float kMinTapTargetPx = 44.0f;
+float g_fontAtlasScale = 0.0f; // 0 — атлас не собран из нашего TTF, живёт FontGlobalScale
+bool g_backendReady = false;
+
+bool rebuild_fonts_at_scale(float scale) {
+    ImGuiIO& io = ImGui::GetIO();
+    ImFontConfig cfg{};
+    cfg.OversampleH = 2;
+    cfg.OversampleV = 2;
+    cfg.PixelSnapH = true;
+    cfg.FontDataOwnedByAtlas = false;
+    io.Fonts->Clear();
+    g_fontBody = io.Fonts->AddFontFromMemoryTTF(
+        g_fontBytes.data(), static_cast<int>(g_fontBytes.size()),
+        kFontBodyPx * scale, &cfg, g_glyphRanges.data());
+    if (!g_fontBody) {
+        g_fontBytes.clear();
+        io.Fonts->AddFontDefault();
+        g_fontAtlasScale = 0.0f;
+        return false;
+    }
+    g_fontHeading = io.Fonts->AddFontFromMemoryTTF(
+        g_fontBytes.data(), static_cast<int>(g_fontBytes.size()),
+        kFontHeadingPx * scale, &cfg, g_glyphRanges.data());
+    g_fontSmall = io.Fonts->AddFontFromMemoryTTF(
+        g_fontBytes.data(), static_cast<int>(g_fontBytes.size()),
+        kFontSmallPx * scale, &cfg, g_glyphRanges.data());
+    io.FontDefault = g_fontBody;
+    g_fontAtlasScale = scale;
+    return true;
+}
+
 void apply_crt_palette(ImGuiStyle& st, int cbMode) {
     ImVec4* c = st.Colors;
     ImVec4 text = crt::kText;
@@ -254,18 +290,8 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
         ImVector<ImWchar> builtRanges;
         builder.BuildRanges(&builtRanges);
         g_glyphRanges.assign(builtRanges.Data, builtRanges.Data + builtRanges.Size);
-        auto make_crt_font_cfg = []() {
-            ImFontConfig cfg{};
-            cfg.OversampleH = 2;
-            cfg.OversampleV = 2;
-            cfg.PixelSnapH = true;
-            return cfg;
-        };
         bool fontLoaded = false;
         g_fontBytes.clear();
-        g_fontBody = nullptr;
-        g_fontHeading = nullptr;
-        g_fontSmall = nullptr;
         auto load_font_trio_utf8 = [&](const std::string& utf8Path) -> bool {
             std::FILE* fp = fopen_utf8(utf8Path, "rb");
             if (!fp) return false;
@@ -287,23 +313,8 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
                 g_fontBytes.clear();
                 return false;
             }
-            ImFontConfig cfg = make_crt_font_cfg();
-            cfg.FontDataOwnedByAtlas = false;
-            g_fontBody = io.Fonts->AddFontFromMemoryTTF(
-                g_fontBytes.data(), static_cast<int>(g_fontBytes.size()),
-                16.0f, &cfg, g_glyphRanges.data());
-            if (!g_fontBody) {
-                g_fontBytes.clear();
-                return false;
-            }
-            g_fontHeading = io.Fonts->AddFontFromMemoryTTF(
-                g_fontBytes.data(), static_cast<int>(g_fontBytes.size()),
-                21.0f, &cfg, g_glyphRanges.data());
-            g_fontSmall = io.Fonts->AddFontFromMemoryTTF(
-                g_fontBytes.data(), static_cast<int>(g_fontBytes.size()),
-                13.0f, &cfg, g_glyphRanges.data());
-            io.FontDefault = g_fontBody;
-            return true;
+            rebuild_fonts_at_scale(1.0f);
+            return g_fontBody != nullptr;
         };
         if (const char* base = SDL_GetBasePath(); base && *base != '\0') {
             std::string root(base);
@@ -404,6 +415,7 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
     g_hasBaseStyle = true;
     g_appliedScale = 1.0f;
     g_appliedColorblindMode = g_colorblindMode;
+    g_backendReady = true;
     ready_ = true;
     return true;
 }
@@ -419,7 +431,13 @@ void ImGuiLayer::begin_frame() {
     ImGui_ImplSDL3_NewFrame();
     ImGuiIO& io = ImGui::GetIO();
     const float scale = compute_ui_scale(g_window, io);
-    io.FontGlobalScale = scale;
+    // Резкость: атлас пересобирается в нативном пиксельном размере, FontGlobalScale
+    // остаётся для битмап-скейла только когда своего TTF нет вовсе
+    if (g_backendReady && std::fabs(scale - g_fontAtlasScale) > 0.01f &&
+        !g_fontBytes.empty() && rebuild_fonts_at_scale(scale)) {
+        ImGui_ImplVulkan_CreateFontsTexture();
+    }
+    io.FontGlobalScale = g_fontAtlasScale > 0.0f ? 1.0f : scale;
     const bool paletteChanged = (g_colorblindMode != g_appliedColorblindMode);
     if (g_hasBaseStyle && (std::abs(scale - g_appliedScale) > 0.01f || paletteChanged)) {
         if (paletteChanged) {
@@ -428,6 +446,11 @@ void ImGuiLayer::begin_frame() {
         }
         ImGui::GetStyle() = g_baseStyle;
         if (std::abs(scale - 1.0f) > 0.01f) ImGui::GetStyle().ScaleAllSizes(scale);
+        if (g_isDeckRes) {
+            ImGuiStyle& st = ImGui::GetStyle();
+            const float padY = (kMinTapTargetPx - kFontBodyPx * scale) * 0.5f;
+            if (padY > st.FramePadding.y) st.FramePadding.y = padY;
+        }
         g_appliedScale = scale;
     }
     ImGui::NewFrame();
@@ -463,6 +486,8 @@ void ImGuiLayer::destroy() {
     g_hasBaseStyle = false;
     g_appliedScale = 1.0f;
     g_appliedColorblindMode = -1;
+    g_fontAtlasScale = 0.0f;
+    g_backendReady = false;
     dev_ = nullptr;
 }
 

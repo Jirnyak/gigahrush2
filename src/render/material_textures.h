@@ -23,6 +23,12 @@ struct CubePush {
 static_assert(sizeof(CubePush) == 112,
               "CubePush must not exceed the 128-byte guaranteed push-constant "
               "size; move new parameters to a uniform buffer instead");
+static_assert(offsetof(CubePush, viewProj) == 0 &&
+              offsetof(CubePush, camPos) == 64 &&
+              offsetof(CubePush, fog) == 80 &&
+              offsetof(CubePush, torus) == 96,
+              "CubePush field offsets must match the Push block in "
+              "raymarch.frag and the push-constant block in prop.frag");
 
 class MaterialTextures {
 public:
