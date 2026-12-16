@@ -1120,32 +1120,6 @@ std::uint32_t slaughterhouse_rooms(int number, std::uint32_t seed,
     const SlaPlan plan = sla_build_plan(seed, number);
     std::int16_t decl[kVerbCount] = {};
     std::uint32_t n = 0u;
-
-    for (int ay : kSlaLiftY) {
-        for (int ax : kSlaSpineX) {
-            for (int t = 0; t < kSlaTierCount; ++t) {
-                sla_fill_declared(kSlaRoleVetAirlock, decl);
-                const std::uint16_t tag = kRoomTagHermetic;
-                const std::uint16_t owner =
-                    floor_room_owner(spec, seed, number, n, tag);
-                const std::uint8_t z0 =
-                    static_cast<std::uint8_t>(kSlaTierWalkZ[t]);
-                const RoomBox ring[4] = {
-                    RoomBox{sla_w8(ax - 4), sla_w8(ay - 4), z0, 9u, 3u,
-                            kSlaRoomH},
-                    RoomBox{sla_w8(ax - 4), sla_w8(ay + 2), z0, 9u, 3u,
-                            kSlaRoomH},
-                    RoomBox{sla_w8(ax - 4), sla_w8(ay - 1), z0, 3u, 3u,
-                            kSlaRoomH},
-                    RoomBox{sla_w8(ax + 2), sla_w8(ay - 1), z0, 3u, 3u,
-                            kSlaRoomH},
-                };
-                if (room_declare(out, ring, 4, tag, owner, decl) != kNoRoom)
-                    ++n;
-            }
-        }
-    }
-
     for (const SlaSideChamber& sc : kSlaChambers) {
         for (int t = 0; t < kSlaTierCount; ++t) {
             const std::uint8_t role = t == 0 ? sc.roleLow : sc.roleHigh;

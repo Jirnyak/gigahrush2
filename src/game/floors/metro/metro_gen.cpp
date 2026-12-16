@@ -958,27 +958,8 @@ std::uint32_t metro_rooms(int number, std::uint32_t seed, FloorRooms& out,
     std::int16_t decl[kVerbCount] = {};
     std::uint32_t n = 0u;
 
-    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
-        std::uint8_t hx = 0u, hy = 0u;
-        fast_hub_cell(hub, hx, hy);
-        const int cx = static_cast<int>(hx);
-        const int cy = static_cast<int>(hy);
-        met_clear_decl(decl);
-        decl[kVerbStore] = 14;
-        decl[kVerbDrink] = 12;
-        decl[kVerbSocial] = 14;
-        const std::uint16_t owner =
-            floor_room_owner(spec, seed, number, n, 0u);
-        const RoomBox ring[4] = {
-            RoomBox{met_w8(cx - 4), met_w8(cy - 4), 3u, 9u, 3u, 3u},
-            RoomBox{met_w8(cx - 4), met_w8(cy + 2), 3u, 9u, 1u, 3u},
-            RoomBox{met_w8(cx - 4), met_w8(cy - 1), 3u, 3u, 3u, 3u},
-            RoomBox{met_w8(cx + 2), met_w8(cy - 1), 3u, 3u, 3u, 3u},
-        };
-        if (room_declare(out, ring, 4, 0u, owner, decl) != kNoRoom) ++n;
-    }
-
     for (std::size_t ci = 0u; ci < 6u; ++ci) {
+        if (ci != 2 && ci != 5) continue;
         const MetCarSpec& c = kMetCars[ci];
         met_clear_decl(decl);
         decl[kVerbShelter] = 24;
@@ -1000,6 +981,7 @@ std::uint32_t metro_rooms(int number, std::uint32_t seed, FloorRooms& out,
         RoomBox{72u, 100u, 3u, 40u, 4u, 4u},
     };
     for (int pi = 0; pi < 4; ++pi) {
+        if (pi == 0 || pi == 2) continue;
         met_clear_decl(decl);
         decl[kVerbSocial] = 18;
         decl[kVerbDrink] = 14;
@@ -1055,19 +1037,6 @@ std::uint32_t metro_rooms(int number, std::uint32_t seed, FloorRooms& out,
         if (room_declare(out, &box, 1, kRoomTagHermetic, owner, decl) !=
             kNoRoom)
             ++n;
-    }
-
-    const RoomBox xpass[2] = {
-        RoomBox{14u, 42u, 3u, 5u, 32u, 3u},
-        RoomBox{78u, 42u, 3u, 5u, 32u, 3u},
-    };
-    for (int xi = 0; xi < 2; ++xi) {
-        met_clear_decl(decl);
-        decl[kVerbSocial] = 10;
-        decl[kVerbStore] = 10;
-        const std::uint16_t owner =
-            floor_room_owner(spec, seed, number, n, 0u);
-        if (room_declare(out, &xpass[xi], 1, 0u, owner, decl) != kNoRoom) ++n;
     }
 
     return n;

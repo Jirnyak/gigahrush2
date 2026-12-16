@@ -24,7 +24,7 @@ inline constexpr FloorSpec kSlaughterhouseRules{
     FloorKind::Slaughterhouse, "Slaughterhouse", 58, {1, 3, 2, 2, 3}, 0.46f, 20, 64
 };
 
-inline constexpr std::uint32_t kSlaughterhouseGenVersion = 4;
+inline constexpr std::uint32_t kSlaughterhouseGenVersion = 5;
 
 void slaughterhouse_declare_rules(World& world, int number, const FloorSpec& spec,
                                   std::uint32_t seed);
