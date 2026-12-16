@@ -188,3 +188,30 @@
    чистого HEAD).
 3. Визуальные DoD (`--shot`, `overflow == 0`, `--prof` 0 урона) требуют
    бинаря с рантаймом: компиляция зелёная, замеры вынесены интегратору.
+
+## Полный ctest после фикса RFC-01 (a7826d0)
+
+`cmake --build /tmp/gh2build -j` — 0 ошибок (единственная поблажка:
+`-Wno-ignored-qualifiers` для стороннего entt, п.1). ctest:
+**5/11 PASS, 6 FAIL — все 6 вне моего скоупа или средовые:**
+
+| Тест | Итог | Причина |
+|---|---|---|
+| world_test | PASS 18s | — |
+| medium_test | FAIL | `dev.init_headless(false)` — стенда нет Vulkan-драйвера (`VK_ERROR_INCOMPATIBLE_DRIVER (-9)`, `vkCreateInstance (headless)`); сами проверки 87/88 зелёные |
+| verlet_test | FAIL | тот же init_headless; 125/125 проверок зелёные до него |
+| game_test | FAIL | 82112 проверок, 21 падение — известный GCC-базлайн (заметка Q2; эталон Clang: 84066/0). Видимое: `suite_floor_modules.inl:296` |
+| source_rules | FAIL | 4 нарушения в `src/game/floors/boiler/**` — ЧУЖОЙ скоуп (пришло с ребейзом соседних слотов); на дереве F7-тикетов гейт PASS (прогон выше, files_scanned=559) |
+| wired | PASS 285s | медленная ФС песочницы |
+| tables_fresh | FAIL | 7 закоммиченных файлов отстали от генераторов: `src/ecs/mesh_catalog.h`, `src/game/body_mesh_table.h`, `src/game/prop_table.cpp`, `src/render/mesh_pack_data.cpp`, `shaders/body_look.glsl`, `shaders/material_surface.glsl`, `data/textures/body_atlas.ktx2` — все вне `floors/{metro,reactor,slaughterhouse}` |
+| csv_columns | FAIL | гейт напечатал `PASS covered=30/42 columns=284 live=229 gen=45` — логика зелёная; упал PIN в `CMakeLists.txt` (`covered=26/38 columns=254 live=203 gen=41`): контент обновлён без пина, вне моего скоупа |
+| row_law | PASS 0.03s | — |
+| ladder | PASS 3.3s | — |
+| core_lock | PASS 0.68s | — |
+
+Ни один FAIL не порождён коммитами F7 (`bf4ce93`, `8bfbdfe`, `eeac1fc`,
+`9a31cec`): мои пути — `floors/{metro,reactor,slaughterhouse}/**` +
+этот отчёт; таблицы, шейдеры, CSV и boiler не тронуты.
+RFC интегратору: пины csv_columns (CMakeLists:~863) и 7 файлов
+tables_fresh обновить владельцам соответствующих зон.
+
