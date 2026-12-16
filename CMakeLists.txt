@@ -919,6 +919,17 @@ if(GIGA_BUILD_TESTS)
         PASS_REGULAR_EXPRESSION
         "GIGA_LADDER=PASS files=[0-9][0-9][0-9]+ modules=[0-9][0-9]+ wall=0 up=[0-9]+ cycle=[0-9]+ faction=[0-9]+ hcycle=0 scycle=0 ${_giga_board_pin}")
 
+    # ГРАФ СТУПЕНЕЙ — вторая дверь S33: род `cycle` выше судит циклы модулей,
+    # эта — сам граф ступеней, машиночитаемый блок `ladder-acyclic` в
+    # markoaudit/plans/ladder.md. Прибор — python3, стандартная библиотека;
+    # вызов в CI (.github/workflows/source-rules.yml) совпадает дословно, чтобы
+    # локальный прогон и CI-определение не разъехались.
+    add_test(NAME ladder_acyclic
+        COMMAND ${Python3_EXECUTABLE} tools/check_ladder_acyclic.py
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(ladder_acyclic PROPERTIES
+        PASS_REGULAR_EXPRESSION "GIGA_LADDER_ACYCLIC=PASS rungs=[0-9]+ edges=[0-9]+")
+
     # Класс каждого файла, отпечатки запертых файлов ядра и шапок таблиц, потолки против HEAD.
     # Числа пинятся диапазоном: точный счёт краснел бы на каждом новом файле и замке;
     # регексп сторожит, что прибор не ослеп (файлов сотни, замков не ноль, git на месте).

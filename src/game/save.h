@@ -12,6 +12,7 @@
 #include "game/faction_relations.h"
 #include "game/chronicle.h"
 #include "game/equip.h"
+#include "game/trigger.h"
 #include "game/interact_table.h"
 #include "game/inventory.h"
 #include "game/light_table.h"
@@ -39,7 +40,7 @@ class EventBus; // spawn_prop_records публикует PropDetached (зако�
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 52u; // Б28: пул +1 байт module_
+inline constexpr std::uint32_t kSaveVersion = 53u; // журнал триггеров (Б27) + байт мозга в пуле (Б28) — форматы v52 разъехались
 
 std::size_t item_dict_wire_bytes();
 
@@ -89,10 +90,11 @@ struct SaveHeader {
     std::uint32_t macroBytes = 0;         // 60
     std::uint32_t instanceCount = 0;      // 64
     std::uint32_t desireCount = 0;        // 68
+    std::uint32_t journalCount = 0;       // 72 — строк журнала повторов триггеров
 };
 
 // Проводные ширины, а не sizeof: поля пишутся поштучно LE, паддинг хоста в файл не едет
-inline constexpr std::size_t kSaveHeaderWire = 72;
+inline constexpr std::size_t kSaveHeaderWire = 76;
 inline constexpr std::size_t kLedgerWire = 5;
 inline constexpr std::size_t kNeedsWire = 25;        // 6 floats + seeded
 // item u32 + count u16 + charge u16 = 8 B per slot
@@ -108,8 +110,8 @@ inline constexpr std::size_t kCombatSaveWire =
 static_assert(kCombatSaveWire == 75);
 inline constexpr std::size_t kEffectWire = kEffectCount * 8; // until u64 на строку
 inline constexpr std::size_t kSamosborWire =
-    4 + 4 + 4 + 2 + 1 + 1 + 1;  // phaseMs, phaseTotalMs, activeMs, count, phase, variant, sealed
-static_assert(kSamosborWire == 17);
+    8 + 4 + 4 + 4 + 4 + 2 + 1 + 1 + 1;  // lastBeatTick, beatTotalMs, phaseMs, phaseTotalMs, activeMs, count, phase, variant, sealed
+static_assert(kSamosborWire == 29);
 inline constexpr std::size_t kFastTravelWire = 32;
 inline constexpr std::size_t kCorpseRecWire = 2 + 36 + 2 + 7 + kInventoryWire; // 559
 // 2 (floor) + 3 * 12 (pos/half/colour) + 3 * 4 (масса и контакт) + 1 (сфера) = 51
@@ -118,12 +120,12 @@ inline constexpr std::size_t kClockWire = 8; // simTick u64
 inline constexpr std::size_t kSaveFixedWire =
     kClockWire + kLedgerWire + kPlayerWire + kCraftingWire +
     kCombatSaveWire + kEffectWire + kSamosborWire + kFastTravelWire;
-static_assert(kSaveFixedWire == 718 + kCraftingWire + kEffectWire,
+static_assert(kSaveFixedWire == 730 + kCraftingWire + kEffectWire,
               "kSaveFixedWire поехал — сверь слагаемые выше и бампни "
               "kSaveVersion в той же правке");
 
 inline constexpr std::uint32_t kMaxFloorRecords = 65536u;
-// 2^20 строк × 640 Б (kPoolRowWire 592 + имена 48) = 640 МиБ: 704 МиБ — с запасом
+// 2^20 строк × 672 Б (kPoolRowWire 624 + имена 48) = 672 МиБ: 704 МиБ — с запасом
 inline constexpr std::uint32_t kMaxPoolBytes = 704u * 1024u * 1024u;
 inline constexpr std::uint32_t kMaxMacroBytes = 64u * 1024u * 1024u;
 // The faction matrix rides fixed-size: 36 signed bytes ([faction_relations.h]).
@@ -141,10 +143,11 @@ inline std::size_t save_bytes_for(std::size_t poolBytes = 0,
                                   std::size_t factCount = 0,
                                   std::size_t instanceCount = 0,
                                   std::size_t desireCount = 0,
-                                  std::size_t itemDictBytes = item_dict_wire_bytes()) {
+                                  std::size_t itemDictBytes = item_dict_wire_bytes(),
+                                  std::size_t journalCount = 0) {
     return kSaveHeaderWire + kSaveFixedWire + kFactionWire + poolBytes +
            macroBytes + factCount * kFactWire + instanceCount * kItemInstanceWire +
-           desireCount * kDesireWire + itemDictBytes;
+           desireCount * kDesireWire + itemDictBytes + journalCount * (4 + 8);
 }
 
 struct DebrisRecord {
@@ -273,6 +276,7 @@ struct SaveState {
     std::vector<Fact> facts;
     std::vector<ItemInstance> instances;
     std::vector<Desire> desires;
+    std::vector<TriggerJournalEntry> triggerJournal;
 };
 
 std::size_t snapshot_floor(const World& w, int floorNumber,

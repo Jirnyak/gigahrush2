@@ -196,6 +196,7 @@ void visit_header(Ar& ar, H& h) {
     ar.u32(h.macroBytes);
     ar.u32(h.instanceCount);
     ar.u32(h.desireCount);
+    ar.u32(h.journalCount);
 }
 
 template <class Ar, class L>
@@ -266,6 +267,8 @@ void visit_effects(Ar& ar, S& s) {
 
 template <class Ar, class S>
 void visit_samosbor(Ar& ar, S& s) {
+    ar.u64(s.lastBeatTick);
+    ar.u32(s.beatTotalMs);
     ar.u32(s.phaseMs);
     ar.u32(s.phaseTotalMs);
     ar.u32(s.activeMs);
@@ -668,7 +671,7 @@ static_assert(kInventoryWire == 64 * 8);
 static_assert(kRangedWire == 16);
 static_assert(kCombatSaveWire == 75); // + kActingWire 54 (три окна по 18 Б)
 static_assert(kActingWire == 54);
-static_assert(kSamosborWire == 17);
+static_assert(kSamosborWire == 29);
 static_assert(kFastTravelWire == 32);
 // The wire size and the runtime footprint of the unlock set must not drift apart:
 // widening kFloorSlots changes the struct and would silently change the format.
@@ -679,7 +682,7 @@ static_assert(kSaveFixedWire ==
                   kFastTravelWire);
 static_assert(kFactionWire == 36);
 static_assert(kSaveHeaderWire + kSaveFixedWire + kFactionWire ==
-              826 + kCraftingWire + kEffectWire);
+              842 + kCraftingWire + kEffectWire);
 
 static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 
@@ -687,7 +690,8 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     std::vector<std::uint8_t> body;
     body.reserve(save_bytes_for(st.poolBlob.size(), st.macroBlob.size(),
                                 st.facts.size(), st.instances.size(),
-                                st.desires.size()) -
+                                st.desires.size(), item_dict_wire_bytes(),
+                                st.triggerJournal.size()) -
                  kSaveHeaderWire);
     Writer bw(body);
     bw.u64(st.simTick);
@@ -728,6 +732,12 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
         bw.u32(d.debt);
     }
     write_item_dict(bw);
+    // Журнал повторов триггеров — последняя секция payload: читается с конца,
+    // ничто в середине layout не съезжает (В1: вторая правда в сейве).
+    for (const TriggerJournalEntry& e : st.triggerJournal) {
+        bw.u32(e.rowId);
+        bw.u64(e.lastTick);
+    }
 
     SaveHeader h{};
     h.magic = kSaveMagic;
@@ -744,6 +754,7 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     h.macroBytes = static_cast<std::uint32_t>(st.macroBlob.size());
     h.instanceCount = static_cast<std::uint32_t>(st.instances.size());
     h.desireCount = static_cast<std::uint32_t>(st.desires.size());
+    h.journalCount = static_cast<std::uint32_t>(st.triggerJournal.size());
     h.ledgerBytes = static_cast<std::uint16_t>(sizeof(RunLedger));
     h.needsBytes = static_cast<std::uint16_t>(sizeof(Needs));
     h.invBytes = static_cast<std::uint16_t>(sizeof(Inventory));
@@ -795,11 +806,14 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     if (h.factCount > Chronicle::kCapacity) return fail(SaveError::SizeMismatch);
     if (h.instanceCount > kItemInstanceCap) return fail(SaveError::SizeMismatch);
     if (h.desireCount > kDesireCap) return fail(SaveError::SizeMismatch);
+    if (h.journalCount > kTriggerJournalMax) return fail(SaveError::SizeMismatch);
 
     const std::size_t savedCraftKnownWords =
         (static_cast<std::size_t>(h.itemCount) + 63u) / 64u;
     const std::size_t savedCraftWire =
         savedCraftKnownWords * 8u + kCraftMaterials * 4u;
+    const std::size_t journalWire =
+        static_cast<std::size_t>(h.journalCount) * (4 + 8);
     const std::size_t baseFixed =
         (kSaveFixedWire - kCraftingWire) + savedCraftWire + kFactionWire +
         static_cast<std::size_t>(h.poolBytes) +
@@ -807,7 +821,8 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
         static_cast<std::size_t>(h.factCount) * kFactWire +
         static_cast<std::size_t>(h.instanceCount) * kItemInstanceWire +
         static_cast<std::size_t>(h.desireCount) * kDesireWire;
-    if (static_cast<std::size_t>(h.payloadBytes) < baseFixed)
+    if (static_cast<std::size_t>(h.payloadBytes) <
+        baseFixed + journalWire)
         return fail(SaveError::SizeMismatch);
     if (n - kSaveHeaderWire < static_cast<std::size_t>(h.payloadBytes))
         return fail(SaveError::TooShort);
@@ -821,13 +836,31 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     {
         SaveError dictErr = SaveError::None;
         if (!read_item_dict(bytes + kSaveHeaderWire + baseFixed,
-                            static_cast<std::size_t>(h.payloadBytes) - baseFixed,
+                            static_cast<std::size_t>(h.payloadBytes) -
+                                baseFixed - journalWire,
                             h.itemCount, h.itemFingerprint, itemRemap,
                             needRemap, dictErr))
             return fail(dictErr);
     }
 
     SaveState tmp;
+    // Журнал — с конца payload (последняя секция при записи)
+    tmp.triggerJournal.resize(h.journalCount);
+    {
+        const std::uint8_t* jp = bytes + kSaveHeaderWire +
+                                 static_cast<std::size_t>(h.payloadBytes) -
+                                 journalWire;
+        for (std::uint32_t j = 0; j < h.journalCount; ++j) {
+            tmp.triggerJournal[j].rowId = static_cast<std::uint32_t>(
+                jp[0] | (jp[1] << 8) | (jp[2] << 16) | (static_cast<std::uint32_t>(jp[3]) << 24));
+            std::uint64_t tick = 0;
+            for (int k = 7; k >= 0; --k)
+                tick = (tick << 8) | jp[4 + k];
+            tmp.triggerJournal[j].lastTick = tick;
+            tmp.triggerJournal[j].pad_ = 0;
+            jp += 4 + 8;
+        }
+    }
     Reader r(bytes + kSaveHeaderWire, baseFixed);
     r.u64(tmp.simTick);
     visit_ledger(r, tmp.ledger);

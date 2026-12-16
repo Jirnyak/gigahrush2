@@ -14,9 +14,11 @@ constexpr int remembered_kind_count() {
         if (fact_kind_remembered(v)) ++n;
     return n;
 }
-static_assert(remembered_kind_count() == 5,
+static_assert(remembered_kind_count() == 7,
               "роды летописи = строки verbs.csv с ненулевой ценой деяния "
-              "(toilet, heal, strike, kill, rob). Число поехало — значит "
+              "(toilet, heal, strike, kill, rob; samosbor, samosbor_end — "
+              "Б27: факты самосбора для сирены-навеса, rep-дельта — цена "
+              "окна, свидетелем не потребляется). Число поехало — значит "
               "поехал словарь: сверь rel_delta/rep_delta и скажи вслух, что "
               "именно мир начал (или перестал) помнить");
 
@@ -167,6 +169,26 @@ std::uint32_t chronicle_near_kind(const Chronicle& ch, std::int16_t floor,
         if ((now - f->tick) >= w) break;
         if (f->kind != kind) continue;
         if (f->room != room || f->floor != floor) continue;
+        if (newest && *newest == nullptr) *newest = f;
+        ++n;
+    }
+    return n;
+}
+
+std::uint32_t chronicle_floor_recent(const Chronicle& ch, std::int16_t floor,
+                                     VerbId kind, std::uint64_t now,
+                                     const Fact** newest) {
+    if (newest) *newest = nullptr;
+    const std::uint64_t w = fact_window_ticks(kind);
+    if (w == 0) return 0;
+    std::uint32_t n = 0;
+    const std::uint32_t live = ch.live();
+    for (std::uint32_t i = live; i-- > 0;) {
+        const Fact* f = ch.nth(i);
+        if (f == nullptr) break;
+        if (now < f->tick) continue;
+        if ((now - f->tick) >= w) break;
+        if (f->kind != kind || f->floor != floor) continue;
         if (newest && *newest == nullptr) *newest = f;
         ++n;
     }

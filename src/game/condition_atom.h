@@ -25,6 +25,8 @@ enum class CondAtomKind : std::uint8_t {
     BodyRungEnd,
     Relation,
     Deed,
+    // плавающее окно летописи ЭТАЖА (Б27): факт рода arg помнят на этаже контекста
+    ChronicleFloor,
     Count
 };
 

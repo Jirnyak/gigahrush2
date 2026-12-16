@@ -152,6 +152,8 @@ static void test_samosbor_all() {
         constexpr std::uint32_t kDt = 16;
         constexpr std::uint64_t kStepTicks = kDt / static_cast<std::uint32_t>(kSimStepMs);
         const int floorZ = -50;
+        TriggerWalk walk;
+        walk.birth(floorZ, kSeed, 0ull);
         samosbor_sync_floor(st, kSeed, floorZ, 0ull);
         std::uint32_t dwell[static_cast<std::size_t>(SamosborPhase::Count)] = {};
         int warnings = 0, actives = 0, seals = 0, ends = 0, cycles = 0;
@@ -166,7 +168,7 @@ static void test_samosbor_all() {
         for (int i = 0; i < 400000 && cycles < 1; ++i) {
             const std::uint8_t before = st.phase;
             const SamosborTransition tr =
-                samosbor_step_floor(st, kSeed, floorZ, tick, tick + kStepTicks);
+                walk.frame(st, kSeed, floorZ, tick, tick + kStepTicks);
             tick += kStepTicks;
             dwell[before] += kDt;
             if (tr.from != before) fromMatched = false;
@@ -238,22 +240,26 @@ static void test_samosbor_all() {
         // phase01 fills 0 -> 1 and never overshoots.
         CHECK(samosbor_phase01(st) >= 0.0f && samosbor_phase01(st) <= 1.0f);
 
-        // A single huge dt is bounded, does not spin, and does not silently run
-        // several samosbors. Four crossings is one cycle.
+        // A single huge dt is bounded and does not silently run several
+        // samosbors: скачок обрабатывает дрен — строки по порядку границ.
         SamosborState oneSlot;
         samosbor_sync_floor(oneSlot, kSeed, 50, 0ull);
+        TriggerWalk jumpWalk;
+        jumpWalk.birth(50, kSeed, 0ull);
         const SamosborTransition slotJump =
-            samosbor_step_floor(oneSlot, kSeed, 50, 0ull, kSamosborSlotTicks);
-        CHECK(slotJump.steps <= 4);
+            jumpWalk.frame(oneSlot, kSeed, 50,
+                           kSamosborSlotTicks, kSamosborSlotTicks);
+        CHECK(slotJump.steps <= 5);
         CHECK(oneSlot.count <= 1);
         CHECK(oneSlot.phase < static_cast<std::uint8_t>(SamosborPhase::Count));
 
         SamosborState big;
         samosbor_sync_floor(big, kSeed, 50, 0ull);
-        const SamosborTransition jump = samosbor_step_floor(
-            big, kSeed, 50, 0ull,
+        const SamosborTransition jump = jumpWalk.frame(
+            big, kSeed, 50,
+            24ull * 60ull * 60ull * static_cast<std::uint64_t>(kSimHz),
             24ull * 60ull * 60ull * static_cast<std::uint64_t>(kSimHz));
-        CHECK(jump.steps <= 20);
+        CHECK(jump.steps <= 25);
         CHECK(big.count <= 5);
         CHECK(big.phase < static_cast<std::uint8_t>(SamosborPhase::Count));
 
@@ -285,8 +291,10 @@ static void test_samosbor_all() {
                     (0xC0FFEEu ^ static_cast<std::uint32_t>(c.z * 131071)) + s * 977u;
                 SamosborState st;
                 samosbor_sync_floor(st, seed, c.z, 0ull);
+                TriggerWalk walk;
+                walk.birth(c.z, seed, 0ull);
                 for (std::uint64_t t = 0; t < kDayTicks; t += kStepTicks) {
-                    (void)samosbor_step_floor(st, seed, c.z, t, t + kStepTicks);
+                    (void)walk.frame(st, seed, c.z, t, t + kStepTicks);
                     if (samosbor_active(st)) ++activeTicks;
                     ++totalSteps;
                 }
@@ -509,8 +517,11 @@ static void test_samosbor_all() {
         CHECK(st.phaseMs + 250u * static_cast<std::uint32_t>(kSimStepMs) ==
               remBeforeLeave);
 
+        // Б27: границу печати пересекает дрен строк — машина её только применяет
+        TriggerWalk sealWalk;
+        sealWalk.birth(kFloorA, kSeedA, tMid);
         const SamosborTransition trCrossSeal =
-            samosbor_step_floor(st, kSeedA, kFloorA, tReturn, waveA.sealTick);
+            sealWalk.frame(st, kSeedA, kFloorA, waveA.sealTick, waveA.sealTick);
         CHECK(trCrossSeal.sealed);
         CHECK(st.sealed);
 
@@ -518,7 +529,7 @@ static void test_samosbor_all() {
         samosbor_sync_floor(stLate, kSeedA, kFloorA, waveA.sealTick + 10ull);
         CHECK(stLate.phase == static_cast<std::uint8_t>(SamosborPhase::Active));
         CHECK(stLate.sealed);
-        const SamosborTransition trNoReseal = samosbor_step_floor(
+        const SamosborTransition trNoReseal = sealWalk.frame(
             stLate, kSeedA, kFloorA, waveA.sealTick + 10ull,
             waveA.activeEndTick - 1ull);
         CHECK(!trNoReseal.sealed);
@@ -528,8 +539,10 @@ static void test_samosbor_all() {
         CHECK(farWave.hasWave);
         SamosborState stJump;
         samosbor_sync_floor(stJump, kSeedA, kFloorA, 0ull);
-        (void)samosbor_step_floor(stJump, kSeedA, kFloorA, 0ull,
-                                  farWave.sealTick + 5ull);
+        TriggerWalk farWalk;
+        farWalk.birth(kFloorA, kSeedA, 0ull);
+        (void)farWalk.frame(stJump, kSeedA, kFloorA, farWave.sealTick + 5ull,
+                            farWave.sealTick + 5ull);
         CHECK(stJump.phase == static_cast<std::uint8_t>(SamosborPhase::Active));
         CHECK(stJump.sealed);
 
