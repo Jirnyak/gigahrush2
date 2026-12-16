@@ -919,6 +919,55 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                                 PropId::MetalChair) != entt::null)
             ++count;
     }
+    {
+        std::uint8_t hx4 = 0u, hy4 = 0u;
+        fast_hub_cell(3, hx4, hy4);
+        const int attB = 123;
+        const int attFloor = attB - 1;
+        const int tpx = static_cast<int>(hx4) + 6;
+        const int tpy = static_cast<int>(hy4) + 1;
+        if (grid.mask(tpx, tpy, attB).empty() &&
+            surface_face_at(grid, tpx, tpy, attFloor, upFace).columns >= 56 &&
+            place_prop_standing(reg, world, layer, tpx, tpy, attFloor, upFace,
+                                anchor_face_pack(1, -1),
+                                PropId::PowerTransformer) != entt::null)
+            ++count;
+        const int shx = static_cast<int>(hx4) + 8;
+        if (grid.mask(shx, tpy, attB).empty() &&
+            surface_face_at(grid, shx, tpy, attFloor, upFace).columns >= 56 &&
+            place_prop_standing(reg, world, layer, shx, tpy, attFloor, upFace,
+                                anchor_face_pack(1, -1),
+                                PropId::ElectricalShield) != entt::null)
+            ++count;
+        const int wbx = static_cast<int>(hx4) + 6;
+        const int wby = static_cast<int>(hy4) + 3;
+        if (grid.mask(wbx, wby, attB).empty() &&
+            surface_face_at(grid, wbx, wby, attFloor, upFace).columns >= 56) {
+            const Entity wb = place_prop_standing(
+                reg, world, layer, wbx, wby, attFloor, upFace,
+                anchor_face_pack(1, -1), PropId::Workbench);
+            if (wb != entt::null) {
+                attach_prop_interact(reg, wb, interact_row("workbench"));
+                ++count;
+            }
+        }
+        const int bbx = static_cast<int>(hx4) + 8;
+        const int bby = static_cast<int>(hy4) + 3;
+        if (grid.mask(bbx, bby, attB).empty() &&
+            surface_face_at(grid, bbx, bby, attFloor, upFace).columns >= 56) {
+            const Entity bb = place_prop_standing(
+                reg, world, layer, bbx, bby, attFloor, upFace,
+                anchor_face_pack(1, -1), PropId::WoodBox);
+            if (bb != entt::null) {
+                attach_crate(reg, bb, container_row("switchboard_box"),
+                             ctx.number, hash_u32(liqHash ^ 0x41545449u));
+                ++count;
+            }
+        }
+        if (hang_lamp(tpx, tpy, attB + 2, PropId::FloodLamp, 0.2f,
+                      light_row("drl_fluorescent")))
+            ++count;
+    }
     for (int b = 0; b <= kLastBase; b += kStorey) {
         const int storeyIdx = b / kStorey;
         if ((storeyIdx % 4) != 1 && b != 3) continue;
