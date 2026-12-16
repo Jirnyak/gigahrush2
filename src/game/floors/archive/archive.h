@@ -24,7 +24,7 @@ inline constexpr FloorSpec kArchiveRules{
     FloorKind::Archive, "Archive", 64, {2, 3, 2, 2, 1}, 0.12f, 18, 60
 };
 
-inline constexpr std::uint32_t kArchiveGenVersion = 6;
+inline constexpr std::uint32_t kArchiveGenVersion = 7;
 
 void archive_declare_rules(World& world, int number, const FloorSpec& spec,
                            std::uint32_t seed);

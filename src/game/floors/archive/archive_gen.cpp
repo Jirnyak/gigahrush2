@@ -37,6 +37,12 @@ inline constexpr std::uint64_t ar_rect_mask(int x0, int x1, int y0, int y1) {
     return m;
 }
 
+inline constexpr std::uint64_t kArCableBox =
+    ar_rect_mask(1, 1, 1, 6) | ar_rect_mask(6, 6, 1, 6);
+inline constexpr std::uint64_t kArBookNiche =
+    ar_rect_mask(1, 1, 2, 5) | ar_rect_mask(6, 6, 2, 5);
+inline constexpr std::uint64_t kArAisleLane = ar_rect_mask(2, 5, 0, 7);
+
 inline constexpr std::uint64_t kArPost4x4 = ar_rect_mask(2, 5, 2, 5);
 inline constexpr std::uint64_t kArPost2x2 = ar_rect_mask(3, 4, 3, 4);
 inline constexpr std::uint64_t kArWallW2 = ar_rect_mask(0, 1, 0, 7);
@@ -86,6 +92,7 @@ struct ArMats {
     CellType asphalt;
     CellType rust;
     CellType rubble;
+    CellType rubble_wood;
     CellType water;
 };
 
@@ -111,6 +118,7 @@ const ArMats& ar_mats() {
         material_row("asphalt"),
         material_row("rust"),
         material_row("rubble"),
+        material_row("rubble_wood"),
         material_row("water"),
     };
     return m;
@@ -142,6 +150,17 @@ inline constexpr ArRect kArSecretS3WestTray{28, 22, 44, 26};
 inline constexpr ArRect kArSecretS3WestRoom{45, 20, 49, 28};
 inline constexpr ArRect kArSecretS3EastTray{92, 86, 108, 90};
 inline constexpr ArRect kArSecretS3EastRoom{109, 84, 113, 92};
+
+inline constexpr ArRect kArCryoYards[4] = {
+    {62, 62, 66, 66}, {100, 100, 104, 104},
+    {20, 60, 24, 64}, {92, 20, 96, 24},
+};
+
+inline bool ar_in_cryo_yard(int x, int y) {
+    for (const ArRect& r : kArCryoYards)
+        if (ar_in_rect(x, y, r)) return true;
+    return false;
+}
 
 struct ArStairTower {
     int x0;
@@ -227,6 +246,18 @@ inline bool ar_is_main_aisle(int x, int y) {
     if (x == 122 || x == 123 || y == 110 || y == 111) return true;
     return false;
 }
+
+struct ArBarricade {
+    int x;
+    int y;
+    int len;
+    bool alongX;
+};
+
+inline constexpr ArBarricade kArBarricades[2][3] = {
+    {{{30, 50, 6, true}, {70, 84, 5, false}, {100, 60, 6, true}},
+     {{30, 50, 6, true}, {44, 96, 5, true}, {100, 60, 6, true}}},
+};
 
 void ar_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm) {
     const ArMats& m = ar_mats();
@@ -502,6 +533,8 @@ void ar_stamp_secret_s1(MacroGrid& g, SubField<CellType>& sm,
                     for (int wz = 0; wz < kSubDim; ++wz) {
                         if (z == 4 && (wz == 5 || wz == 6)) {
                             put_bits(g, sm, x, y, z, wz, kArVentMask, m.tread);
+                        } else if (z == 4 && wz == 3) {
+                            put_bits(g, sm, x, y, z, wz, kArGlassX, m.glass);
                         } else {
                             put_bits(g, sm, x, y, z, wz, kArWallW1,
                                      m.wallpaper);
@@ -603,6 +636,63 @@ void ar_stamp_diagonals_and_detail(MacroGrid& g, SubField<CellType>& sm,
     }
 }
 
+void ar_stamp_mainframe_cable_trays(MacroGrid& g, SubField<CellType>& sm) {
+    const ArMats& m = ar_mats();
+    static constexpr int kHubX[4] = {16, 80, 16, 80};
+    static constexpr int kHubY[4] = {16, 16, 80, 80};
+    static constexpr int kMidX = 58;
+    static constexpr int kMidY = 80;
+    for (int h = 0; h < 4; ++h) {
+        const int hx = kHubX[h];
+        const int hy = kHubY[h];
+        const int dx = (hx < kMidX) - (hx > kMidX);
+        const int dy = (hy < kMidY) - (hy > kMidY);
+        for (int t = 0; t <= 8; ++t) {
+            const int x = hx + dx * t;
+            const int y = hy + dy * t;
+            if (x == hx && y == hy) continue;
+            put_bits(g, sm, x, y, 2, 6, kArAisleLane,
+                     ((h & 1u) == 0u) ? m.pipe_metal : m.rust);
+            put_bits(g, sm, x, y, 2, 7, kArAisleLane,
+                     ((h & 1u) == 0u) ? m.rubber : m.tin);
+        }
+    }
+}
+
+void ar_stamp_barricades(MacroGrid& g, SubField<CellType>& sm, int number,
+                         std::uint32_t seed) {
+    const ArMats& m = ar_mats();
+    const std::uint32_t variant =
+        hash3(static_cast<std::uint32_t>(number), seed, 0xA871u) & 1u;
+    for (const ArBarricade& b : kArBarricades[variant]) {
+        for (int t = 0; t < b.len; ++t) {
+            const int x = b.alongX ? b.x + t : b.x;
+            const int y = b.alongX ? b.y : b.y + t;
+            if (ar_is_main_aisle(x, y) || ar_in_stair_footprint(x, y) ||
+                ar_in_any_lift_shaft(x, y))
+                continue;
+            for (int wz = 0; wz < 4; ++wz)
+                put_bits(g, sm, x, y, 3, wz, ar_rect_mask(1, 6, 1, 6),
+                         wz == 3 ? m.rubble_wood : m.wood);
+            put_bits(g, sm, x, y, 4, 0, ar_rect_mask(2, 5, 2, 5),
+                     m.rubble_wood);
+        }
+    }
+}
+
+void ar_stamp_subfloor_cable_ducts(MacroGrid& g, SubField<CellType>& sm) {
+    const ArMats& m = ar_mats();
+    const ArRect trays[2] = {kArSecretS3WestTray, kArSecretS3EastTray};
+    for (int ti = 0; ti < 2; ++ti) {
+        const ArRect& t = trays[ti];
+        for (int x = t.x0; x <= t.x1; ++x) {
+            for (int wz = 0; wz < 2; ++wz)
+                put_bits(g, sm, x, t.y0, 1, wz, kArCableBox, m.pipe_metal);
+            put_bits(g, sm, x, t.y1, 1, 0, kArCableBox, m.pipe_metal);
+        }
+    }
+}
+
 void ar_stamp_combustible_shelf_cell(MacroGrid& g, SubField<CellType>& sm,
                                      int x, int y, int baseZ, bool alongX,
                                      std::uint32_t h) {
@@ -624,6 +714,9 @@ void ar_stamp_combustible_shelf_cell(MacroGrid& g, SubField<CellType>& sm,
                              ((wz & 1) == 0) ? m.wallpaper : m.wood);
                 }
             }
+            if (z == baseZ)
+                put_bits(g, sm, x, y, z, wz, kArBookNiche,
+                         ((wz & 1) == 0) ? m.wallpaper : m.wood);
         }
     }
 }
@@ -643,6 +736,7 @@ void ar_stamp_shelving_labyrinth(MacroGrid& g, SubField<CellType>& sm,
                 if (ti == 0) {
                     if (ar_in_any_hub_foyer(x, y)) continue;
                     if (ar_in_any_shelter(x, y)) continue;
+                    if (ar_in_cryo_yard(x, y)) continue;
                     if (x >= 64 && x <= 74 && y >= 30 && y <= 40) continue;
                     if (x >= 32 && x <= 42 && y >= 62 && y <= 72) continue;
                     if (x >= s1.x0 - 2 && x <= s1.x1 + 2 &&
@@ -753,6 +847,17 @@ void archive_apply_rules(World& world, int, const FloorSpec&, std::uint32_t) {
                         put_atom(world, x, ty, 3, sx, sy, sz, water);
         }
     }
+    const ArRect s3Trays[2] = {kArSecretS3WestTray, kArSecretS3EastTray};
+    for (const ArRect& t : s3Trays) {
+        const int midY = (t.y0 + t.y1) / 2;
+        for (int x = t.x0 + 1; x <= t.x1 - 1; ++x) {
+            if (ar_is_s3_hatch(x, midY)) continue;
+            for (int sz = 0; sz < 2; ++sz)
+                for (int sy = 2; sy <= 5; ++sy)
+                    for (int sx = 2; sx <= 5; ++sx)
+                        put_atom(world, x, midY, 1, sx, sy, sz, water);
+        }
+    }
 }
 
 void generate_archive_floor(World& world, int number, const FloorSpec&,
@@ -778,6 +883,9 @@ void generate_archive_floor(World& world, int number, const FloorSpec&,
     ar_stamp_secret_s1(g, sm, s1);
     ar_stamp_shelving_labyrinth(g, sm, s1, seed);
     ar_stamp_diagonals_and_detail(g, sm, number, seed);
+    ar_stamp_barricades(g, sm, number, seed);
+    ar_stamp_subfloor_cable_ducts(g, sm);
+    ar_stamp_mainframe_cable_trays(g, sm);
     ar_stamp_stair_towers(g, sm);
 }
 
@@ -887,6 +995,10 @@ std::uint32_t archive_rooms(int number, std::uint32_t seed, FloorRooms& out,
     vReading[kVerbDrink] = 10;
     vReading[kVerbSleep] = 6;
 
+    std::array<std::int16_t, kVerbCount> vCryo{};
+    vCryo[kVerbStore] = 18;
+    vCryo[kVerbDrink] = 8;
+
     for (const ArHubInfo& h : kArHubs) {
         decl(h.shelter.x0 + 1, h.shelter.y0 + 1, 3,
              h.shelter.x1 - h.shelter.x0 - 1,
@@ -919,6 +1031,9 @@ std::uint32_t archive_rooms(int number, std::uint32_t seed, FloorRooms& out,
     decl(93, 86, 1, 20, 5, 1, 0u, vStack);
     decl(11, 11, 19, 4, 10, 4, 0u, vFoyer);
     decl(75, 75, 19, 4, 10, 4, 0u, vFoyer);
+
+    for (const ArRect& cy : kArCryoYards)
+        decl(cy.x0, cy.y0, 3, 5, 5, 3, 0u, vCryo);
 
     return count;
 }
