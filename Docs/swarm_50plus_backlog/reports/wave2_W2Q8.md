@@ -143,3 +143,34 @@ clean-room, VRAM, GPU-база) на HEAD отчётов не имеют — б�
 - `Docs/swarm_50plus_backlog/reports/00_QA_SUMMARY.md` — релизный дашборд
 
 `src/` и `data/` не тронуты (`git status` чист по коду).
+
+---
+
+## D4b · GH2-0968 снят — жидкости уже без step/impact (ALREADY_DONE `2a0ec68`)
+
+VERDICT: **ALREADY_DONE (`2a0ec68`, 2026-12-16 01:25, `data/materials.csv`)**. Правки данных не требовалось.
+
+Тикет D4b ставился по этому отчёту как «коммит `66029ad` вернул step/impact жидкостям». Замер на HEAD
+`504ddd9`: регрессия уже снята коммитом `2a0ec68` «fix(swarm/W2D6): GH2-0707..0709 — жидкости без
+step/impact по закону gen_sound_table» — он прямой потомок `66029ad` (00:35 → 01:25 того же дня) и
+правит ровно эти строки. `git diff 2a0ec68 HEAD -- data/materials.csv` пуст: таблица на HEAD бит-в-бит
+эталону W2D6. По правилу «нет воды и фантомов» (§4.6 онбординга) пустой коммит данных не делается.
+
+Доказательства (прогон на HEAD `504ddd9`, `python3` 3.x):
+
+- Все 7 жидкостей соответствуют закону `tools/gen_sound_table.py:265-273` (`phase != solid` → пустые
+  `step` и `impact`): water, urine, acid, blood, alcohol, napalm — `step='' impact=''`;
+  fuel — `step='' impact='' blast_sound='blast'` (blast сохранён, `blast_g_per_kg = 0.94`).
+- `python3 tools/gen_sound_table.py` дважды: `src/game/sound_table.h` побайтно идентичен
+  (`sha256 0e333b7e…` в обоих прогонах), `git status` чист — дрейфа звука на HEAD нет.
+- `tables_fresh` после снятия дефекта данных краснеет уже ДРУГИМ, существовавшим до D4b дрейфом
+  (упал и до моих прогонов): 7 файлов меш/атлас-цепочки — `src/ecs/mesh_catalog.h`,
+  `src/game/body_mesh_table.h`, `src/game/prop_table.cpp`, `src/render/mesh_pack_data.cpp`,
+  `shaders/body_look.glsl`, `shaders/material_surface.glsl`, `data/textures/body_atlas.ktx2`
+  (последние коммиты по ним: `79106ea`, `3f52e60`, `e973077`, `d52a78e`). Это вне скоупа D4b
+  (данные `data/materials.csv`) — прогон `tools/gen_mesh_pack.py` на Linux даёт расходящийся
+  атлас (165 слоёв против закоммиченного) и 5 МБ бинарного дрейфа; перегенерация и коммит —
+  хозяину меш-цепочки на закреплённой машине ( Zero-Conflict Sharding §4.2: gen-цепочка — один слот).
+  Диффы моих прогонов отброшены (`git restore`), дерево чистое.
+
+`src/` и `data/` этим шагом не тронуты.
