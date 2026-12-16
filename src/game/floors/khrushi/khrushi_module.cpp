@@ -1385,6 +1385,23 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                         ++count;
                     }
                 }
+                const int stx = wrap_macro(rc - kFastLobbyR);
+                const int sty = wrap_macro(cc - kFastLobbyR + 1);
+                const std::uint32_t stci = kh_ci(stx, sty, kKhrushiGroundCoord);
+                if (!court_busy(stci) &&
+                    grid.mask(stx, sty, kKhrushiGroundCoord).empty() &&
+                    grid.mask(stx, sty, kKhrushiGroundCoord + 1).empty() &&
+                    surface_face_at(grid, stx, sty, kKhrushiSlabZ, upFace).columns >= 56) {
+                    if (const Entity ste = place_prop_standing(
+                            reg, world, layer, stx, sty, kKhrushiSlabZ, upFace,
+                            anchor_face_pack(1, -1), PropId::SupplyCrate);
+                        ste != entt::null) {
+                        attach_crate(reg, ste, container_row("room_stash"),
+                                     ctx.number, hubHash ^ 0xA303u);
+                        courtUsed.push_back(stci);
+                        ++count;
+                    }
+                }
                 const int cdx = wrap_macro(rc - kFastLobbyR + 1);
                 const int cdy = wrap_macro(cc - kFastLobbyR);
                 const std::uint32_t cdci = kh_ci(cdx, cdy, kKhrushiGroundCoord);
@@ -1421,6 +1438,29 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                                            PropId::SignLiftShaft, layer,
                                            -kKhHalfPi) != entt::null) {
                         courtUsed.push_back(spci);
+                        ++count;
+                    }
+                }
+                const int sd = kFastLobbyR + 8;
+                const int lampOff[4][2] = {{sd, 1}, {-sd, -1}, {-1, sd}, {1, -sd}};
+                for (int li = 0; li < 4; ++li) {
+                    const int gx = wrap_macro(rc + lampOff[li][0]);
+                    const int gy = wrap_macro(cc + lampOff[li][1]);
+                    const std::uint32_t gci = kh_ci(gx, gy, kKhrushiGroundCoord);
+                    if (court_busy(gci) ||
+                        !grid.mask(gx, gy, kKhrushiGroundCoord).empty() ||
+                        !grid.mask(gx, gy, kKhrushiGroundCoord + 1).empty() ||
+                        surface_face_at(grid, gx, gy, kKhrushiSlabZ, upFace)
+                                .columns < 56)
+                        continue;
+                    if (const Entity le = place_prop_standing(
+                            reg, world, layer, gx, gy, kKhrushiSlabZ, upFace,
+                            anchor_face_pack(1, -1), PropId::StreetLamp);
+                        le != entt::null) {
+                        attach_prop_light(reg, le,
+                                          li < 2 ? hubPrimary[hubIdx & 3]
+                                                 : hubSecondary[hubIdx & 3]);
+                        courtUsed.push_back(gci);
                         ++count;
                     }
                 }
