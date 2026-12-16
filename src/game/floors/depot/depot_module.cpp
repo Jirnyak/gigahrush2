@@ -613,6 +613,25 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                       kNoInteract, kNoLight) != entt::null)
                     ++placed;
             }
+            if (dp_try_stand_prop(reg, world, layer, occupied, ax + 3, ay + 3, 2,
+                                  upFace, anchor_face_pack(0, -1),
+                                  PropId::FuelBarrel, kNoInteract,
+                                  kNoLight) != entt::null)
+                ++placed;
+            if (dp_try_stand_prop(reg, world, layer, occupied, ax - 3, ay - 3, 2,
+                                  upFace, anchor_face_pack(0, +1),
+                                  PropId::WaterBarrel, kNoInteract,
+                                  kNoLight) != entt::null)
+                ++placed;
+            if (dp_try_stand_prop(reg, world, layer, occupied, ax - 3, ay + 3, 2,
+                                  upFace, anchor_face_pack(1, -1),
+                                  PropId::Bench, interact_row("bench"),
+                                  kNoLight) != entt::null)
+                ++placed;
+            const Entity dsign = dp_place_wall_fixture(
+                reg, world, layer, ax + 4, ay + 4, 4, anchor_face_pack(0, -1),
+                PropId::SignDanger6000v, 0.04f, 0.28f);
+            if (dsign != entt::null) ++placed;
         }
     }
 
@@ -652,6 +671,89 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                  PropId::FloodLamp,
                                  light_row("bunker_cage_lamp"), 0.16f, 0.0f))
                 ++placed;
+        }
+    }
+
+    for (int ti = 0; ti < 6; ++ti) {
+        const int ty = kDpTrackY[ti];
+        for (int ci = 0; ci < 2; ++ci) {
+            const int x = ci == 0 ? 32 : 96;
+            const Entity cart = dp_try_stand_prop(
+                reg, world, layer, occupied, x, ty, 2, upFace,
+                anchor_face_pack(1, +1), PropId::MineCart, kNoInteract,
+                kNoLight);
+            if (cart == entt::null) continue;
+            ++placed;
+            if (((ti + ci) & 1) == 0)
+                (void)attach_crate(
+                    reg, cart, container_row("depot_freight_car"), ctx.number,
+                    spatial_hash(x, ty, 2, salt ^ 0xD2091u));
+            if (dp_try_stand_prop(reg, world, layer, occupied, x + 1, ty, 2,
+                                  upFace, anchor_face_pack(1, +1),
+                                  (ti & 1) == 0 ? PropId::FuelBarrel
+                                                : PropId::WaterBarrel,
+                                  kNoInteract, kNoLight) != entt::null)
+                ++placed;
+        }
+    }
+
+    for (int ti = 0; ti < 6; ++ti) {
+        const int ty = kDpTrackY[ti];
+        const int gx = 40 + (ti & 1) * 64;
+        const int gy = ty - 2;
+        const PropId baySeq[4] = {PropId::Workbench, PropId::CableDrum,
+                                  PropId::FuelCanister, PropId::WoodBox};
+        for (int qi = 0; qi < 4; ++qi) {
+            const Entity pe = dp_try_stand_prop(
+                reg, world, layer, occupied, gx + qi, gy, 2, upFace,
+                anchor_face_pack(1, +1), baySeq[qi],
+                baySeq[qi] == PropId::Workbench ? interact_row("workbench")
+                                                : kNoInteract,
+                kNoLight);
+            if (pe == entt::null) continue;
+            ++placed;
+            if (baySeq[qi] == PropId::WoodBox)
+                (void)attach_crate(reg, pe, container_row("depot_tool_bay"),
+                                   ctx.number,
+                                   spatial_hash(gx + qi, gy, 2, salt ^ 0xD2094u));
+        }
+        const Entity vv = dp_place_wall_fixture(
+            reg, world, layer, gx + 4, ty - 1, 2, anchor_face_pack(1, +1),
+            PropId::WaterValve, 0.177f, 0.16f);
+        if (vv != entt::null) ++placed;
+        const Entity sh = dp_place_wall_fixture(
+            reg, world, layer, gx + 5, ty - 1, 2, anchor_face_pack(1, +1),
+            PropId::ElectricalShield, 0.279f, 0.22f);
+        if (sh != entt::null) ++placed;
+    }
+
+    for (int ny : kDpNaveCenterY) {
+        for (int x = 16; x < kMacroDim; x += 32) {
+            const PropId crownPid =
+                (x & 64) != 0 ? PropId::CableDrum : PropId::GasCylinder;
+            if (dp_try_stand_prop(reg, world, layer, occupied, x, ny, 19,
+                                  upFace, anchor_face_pack(0, +1), crownPid,
+                                  kNoInteract, kNoLight) != entt::null)
+                ++placed;
+            const Entity cbox = dp_try_stand_prop(
+                reg, world, layer, occupied, x, ny + 1, 19, upFace,
+                anchor_face_pack(0, +1), PropId::WoodBox, kNoInteract,
+                kNoLight);
+            if (cbox != entt::null) {
+                (void)attach_crate(
+                    reg, cbox, container_row("depot_tool_bay"), ctx.number,
+                    spatial_hash(x, ny + 1, 19, salt ^ 0xD2097u));
+                ++placed;
+            }
+        }
+        for (int ci = 0; ci < 4; ++ci) {
+            const Entity sgn = dp_place_wall_fixture(
+                reg, world, layer, kDpCraneX[ci] + 9, ny - 12, 12,
+                anchor_face_pack(0, -1),
+                (ci & 1) == 0 ? PropId::SignDanger6000v
+                              : PropId::SignHighVoltage,
+                0.04f, 0.28f);
+            if (sgn != entt::null) ++placed;
         }
     }
 
