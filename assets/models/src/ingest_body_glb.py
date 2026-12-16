@@ -401,15 +401,15 @@ def run_blender_geom(args):
             p_el = cube_pos(f"joint-{side}-elbow")
             p_ha = cube_pos(f"joint-{side}-hand")
 
-            splay = 9.0 if is_female else 6.5
-            u_tgt = np.array([sgn * math.sin(math.radians(splay)), 0.02, -math.cos(math.radians(splay))])
+            splay = 0.0
+            u_tgt = np.array([sgn * math.sin(math.radians(splay)), 0.0, -math.cos(math.radians(splay))])
             R_upper = rot_between(p_el - p_sh, u_tgt)
             R_loc[f"upperarm_{side}"] = R_upper
 
             l_cur_after = R_upper @ (p_ha - p_el)
-            l_tgt = np.array([sgn * 0.05, -0.14, -0.988])
+            l_tgt = np.array([0.0, 0.0, -1.0])
             R_lower = rot_between(l_cur_after, l_tgt)
-            R_loc[f"lowerarm_{side}"] = rot_axis(l_tgt, sgn * 18.0) @ R_lower
+            R_loc[f"lowerarm_{side}"] = R_lower
 
             # Curl fingers into a natural relaxed semi-fist so hands read solidly at low-poly & grip weapons cleanly.
             for fin in ("index", "middle", "ring", "pinky"):
