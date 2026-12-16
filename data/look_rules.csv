@@ -46,3 +46,22 @@ outfit,resident_m,m_labcoat,Scientists,16,255,,8,заляпанный лабор
 outfit,resident_m,m_shroud,Cultists,16,255,,9,лоскутная вощёная ряса Шва
 outfit,resident_f,f_shroud,Cultists,16,255,,9,длинная вощёная ряса культистки Шва
 outfit,resident_m,m_telnyashka,Wild,16,255,,7,драная тельняшка и заплатанная роба дикого
+outfit,resident_m,m_electrician,Scientists,16,255,,2,электрик — диэлектрическая роба с сигнальной полосой
+outfit,resident_m,m_electrician,Own,16,255,,2,электрик — диэлектрическая роба с сигнальной полосой
+outfit,resident_m,m_butcher,Wild,16,255,,3,мясник — прорезиненный фартук убойного цеха с пятнами
+outfit,resident_m,m_butcher,Cultists,16,255,,3,мясник — прорезиненный фартук убойного цеха с пятнами
+outfit,resident_m,m_orderly,Scientists,16,255,,3,санитар — мужской медхалат с красным крестом
+outfit,resident_m,m_orderly,Own,16,255,,2,санитар — мужской медхалат с красным крестом
+outfit,resident_m,m_stalker,Own,16,255,,3,сталкер — потёртая куртка из кожзама с подсумками
+outfit,resident_m,m_stalker,Wild,16,255,,3,сталкер — потёртая куртка из кожзама с подсумками
+outfit,resident_m,m_weaver,Cultists,16,255,,4,культ-ткач — вощёный балахон Шва с медными пластинками
+outfit,resident_m,m_stoker,Own,16,255,,3,кочегар — огнеупорная брезентовая куртка с копотью
+outfit,resident_m,m_stoker,Wild,16,255,,3,кочегар — огнеупорная брезентовая куртка с копотью
+outfit,resident_f,f_archivist,Scientists,16,255,,3,архивистка — тёмно-синий сатиновый халат с нарукавниками
+outfit,resident_f,f_archivist,Own,16,255,,3,архивистка — тёмно-синий сатиновый халат с нарукавниками
+outfit,resident_f,f_surgeon,Scientists,16,255,,4,хирург санчасти — бирюзовый хирургический костюм
+outfit,resident_f,f_bazaar,Own,16,255,,3,торговка базара — стёганая жилетка и фартук
+outfit,resident_f,f_bazaar,Wild,16,255,,3,торговка базара — стёганая жилетка и фартук
+outfit,resident_f,f_lift,Own,16,255,,2,дежурная лифта — служебный пиджак с красной повязкой
+outfit,resident_f,f_lift,Scientists,16,255,,2,дежурная лифта — служебный пиджак с красной повязкой
+outfit,resident_f,f_rags,Wild,16,255,,4,дикая — лоскутная куртка и обмотки

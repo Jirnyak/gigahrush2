@@ -28,7 +28,7 @@ struct LookRuleDef {
     float ruleWeight;
 };
 
-inline constexpr std::uint16_t kLookRuleCount = 47u;
+inline constexpr std::uint16_t kLookRuleCount = 66u;
 inline constexpr LookRuleDef kLookRules[kLookRuleCount] = {
     {LookKind::Outfit, 0, "m_tank", 1, 0, 255, "", 0.5f},  // майка — у ликвидатора редкость
     {LookKind::Outfit, 0, "m_tank", kLookAnyFaction, 0, 255, "", 4.0f},  // майка
@@ -77,6 +77,25 @@ inline constexpr LookRuleDef kLookRules[kLookRuleCount] = {
     {LookKind::Outfit, 0, "m_shroud", 2, 16, 255, "", 9.0f},  // лоскутная вощёная ряса Шва
     {LookKind::Outfit, 1, "f_shroud", 2, 16, 255, "", 9.0f},  // длинная вощёная ряса культистки Шва
     {LookKind::Outfit, 0, "m_telnyashka", 4, 16, 255, "", 7.0f},  // драная тельняшка и заплатанная роба дикого
+    {LookKind::Outfit, 0, "m_electrician", 3, 16, 255, "", 2.0f},  // электрик — диэлектрическая роба с сигнальной полосой
+    {LookKind::Outfit, 0, "m_electrician", 5, 16, 255, "", 2.0f},  // электрик — диэлектрическая роба с сигнальной полосой
+    {LookKind::Outfit, 0, "m_butcher", 4, 16, 255, "", 3.0f},  // мясник — прорезиненный фартук убойного цеха с пятнами
+    {LookKind::Outfit, 0, "m_butcher", 2, 16, 255, "", 3.0f},  // мясник — прорезиненный фартук убойного цеха с пятнами
+    {LookKind::Outfit, 0, "m_orderly", 3, 16, 255, "", 3.0f},  // санитар — мужской медхалат с красным крестом
+    {LookKind::Outfit, 0, "m_orderly", 5, 16, 255, "", 2.0f},  // санитар — мужской медхалат с красным крестом
+    {LookKind::Outfit, 0, "m_stalker", 5, 16, 255, "", 3.0f},  // сталкер — потёртая куртка из кожзама с подсумками
+    {LookKind::Outfit, 0, "m_stalker", 4, 16, 255, "", 3.0f},  // сталкер — потёртая куртка из кожзама с подсумками
+    {LookKind::Outfit, 0, "m_weaver", 2, 16, 255, "", 4.0f},  // культ-ткач — вощёный балахон Шва с медными пластинками
+    {LookKind::Outfit, 0, "m_stoker", 5, 16, 255, "", 3.0f},  // кочегар — огнеупорная брезентовая куртка с копотью
+    {LookKind::Outfit, 0, "m_stoker", 4, 16, 255, "", 3.0f},  // кочегар — огнеупорная брезентовая куртка с копотью
+    {LookKind::Outfit, 1, "f_archivist", 3, 16, 255, "", 3.0f},  // архивистка — тёмно-синий сатиновый халат с нарукавниками
+    {LookKind::Outfit, 1, "f_archivist", 5, 16, 255, "", 3.0f},  // архивистка — тёмно-синий сатиновый халат с нарукавниками
+    {LookKind::Outfit, 1, "f_surgeon", 3, 16, 255, "", 4.0f},  // хирург санчасти — бирюзовый хирургический костюм
+    {LookKind::Outfit, 1, "f_bazaar", 5, 16, 255, "", 3.0f},  // торговка базара — стёганая жилетка и фартук
+    {LookKind::Outfit, 1, "f_bazaar", 4, 16, 255, "", 3.0f},  // торговка базара — стёганая жилетка и фартук
+    {LookKind::Outfit, 1, "f_lift", 5, 16, 255, "", 2.0f},  // дежурная лифта — служебный пиджак с красной повязкой
+    {LookKind::Outfit, 1, "f_lift", 3, 16, 255, "", 2.0f},  // дежурная лифта — служебный пиджак с красной повязкой
+    {LookKind::Outfit, 1, "f_rags", 4, 16, 255, "", 4.0f},  // дикая — лоскутная куртка и обмотки
 };
 
 } // namespace giga::game
