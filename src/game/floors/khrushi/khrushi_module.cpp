@@ -1312,8 +1312,8 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 kit[k]);
             if (pe == entt::null) return;
             if (k == crateIdx)
-                attach_crate(reg, pe, container_row("public_box"), ctx.number,
-                             csalt);
+                attach_crate(reg, pe, container_row("khrushi_courtyard_cache"),
+                             ctx.number, csalt);
             courtUsed.push_back(pci);
             ++count;
             cx0 += sx;
@@ -1339,7 +1339,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                     ce != entt::null) {
                     attach_crate(reg, ce,
                                  isLiftHub ? container_row("shelter_reserve")
-                                           : container_row("public_box"),
+                                           : container_row("khrushi_courtyard_cache"),
                                  ctx.number, hubHash ^ 0xA101u);
                     courtUsed.push_back(c1);
                     ++count;
@@ -1423,7 +1423,8 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                             reg, world, layer, stx, sty, kKhrushiSlabZ, upFace,
                             anchor_face_pack(1, -1), PropId::SupplyCrate);
                         ste != entt::null) {
-                        attach_crate(reg, ste, container_row("room_stash"),
+                        attach_crate(reg, ste,
+                                     container_row("khrushi_courtyard_cache"),
                                      ctx.number, hubHash ^ 0xA303u);
                         courtUsed.push_back(stci);
                         ++count;
@@ -1468,27 +1469,61 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                         ++count;
                     }
                 }
-                const int sd = kFastLobbyR + 8;
-                const int hubIdxL = (nj / 2) * 2 + (ni / 2);
-                const int lampOff[4][2] = {{sd, 1}, {-sd, -1}, {-1, sd}, {1, -sd}};
-                for (int li = 0; li < 4; ++li) {
-                    const int gx = wrap_macro(rc + lampOff[li][0]);
-                    const int gy = wrap_macro(cc + lampOff[li][1]);
-                    const std::uint32_t gci = kh_ci(gx, gy, kKhrushiGroundCoord);
-                    if (court_busy(gci) ||
-                        !grid.mask(gx, gy, kKhrushiGroundCoord).empty() ||
-                        !grid.mask(gx, gy, kKhrushiGroundCoord + 1).empty() ||
-                        surface_face_at(grid, gx, gy, kKhrushiSlabZ, upFace)
-                                .columns < 56)
-                        continue;
-                    if (const Entity le = place_prop_standing(
-                            reg, world, layer, gx, gy, kKhrushiSlabZ, upFace,
-                            anchor_face_pack(1, -1), PropId::StreetLamp);
-                        le != entt::null) {
-                        attach_prop_light(reg, le,
-                                          li < 2 ? hubPrimary[hubIdxL & 3]
-                                                 : hubSecondary[hubIdxL & 3]);
-                        courtUsed.push_back(gci);
+                const int bnx = wrap_macro(rc + kFastLobbyR - 1);
+                const int bny = wrap_macro(cc + kFastLobbyR);
+                const std::uint32_t bnci = kh_ci(bnx, bny, kKhrushiGroundCoord);
+                if (!court_busy(bnci) &&
+                    grid.mask(bnx, bny, kKhrushiGroundCoord).empty() &&
+                    grid.mask(bnx, bny, kKhrushiGroundCoord + 1).empty() &&
+                    surface_face_at(grid, bnx, bny, kKhrushiSlabZ, upFace).columns >= 56) {
+                    if (const Entity bne = place_prop_standing(
+                            reg, world, layer, bnx, bny, kKhrushiSlabZ, upFace,
+                            anchor_face_pack(1, -1), PropId::Bench);
+                        bne != entt::null) {
+                        attach_prop_interact(reg, bne, interact_row("bench"));
+                        courtUsed.push_back(bnci);
+                        ++count;
+                    }
+                }
+                const int fnx = wrap_macro(rc - kFastLobbyR);
+                const int fny = wrap_macro(cc);
+                const std::uint32_t fnci = kh_ci(fnx, fny, kKhrushiGroundCoord);
+                if (!court_busy(fnci) &&
+                    grid.mask(fnx, fny, kKhrushiGroundCoord).empty() &&
+                    grid.mask(fnx, fny, kKhrushiGroundCoord + 1).empty() &&
+                    surface_face_at(grid, fnx, fny, kKhrushiSlabZ, upFace).columns >= 56) {
+                    if (const Entity fne = place_prop_standing(
+                            reg, world, layer, fnx, fny, kKhrushiSlabZ, upFace,
+                            anchor_face_pack(0, +1), PropId::DrinkingFountain);
+                        fne != entt::null) {
+                        attach_prop_interact(reg, fne,
+                                             interact_row("drinking_fountain"));
+                        courtUsed.push_back(fnci);
+                        ++count;
+                    }
+                }
+                const int nbx = wrap_macro(rc - kFastLobbyR);
+                const int nby = wrap_macro(cc - kFastLobbyR);
+                const int nax = wrap_macro(nbx + 1);
+                const std::uint32_t nbci = kh_ci(nax, nby, kKhrushiGroundCoord);
+                const SurfaceFace nbfw = surface_face_at(
+                    grid, nbx, nby, kKhrushiGroundCoord, anchor_face_pack(0, +1));
+                if (!court_busy(nbci) &&
+                    grid.mask(nax, nby, kKhrushiGroundCoord).empty() &&
+                    nbfw.columns >= 32) {
+                    const float rec =
+                        static_cast<float>(kSubDim - 1 - nbfw.layer) * kVoxelSize;
+                    const float slide = 0.5f * kCellSize - (0.04f + 0.02f);
+                    const vec3 nbpos{
+                        (static_cast<float>(nax) + 0.5f) * kCellSize - (slide + rec),
+                        (static_cast<float>(nby) + 0.5f) * kCellSize,
+                        (static_cast<float>(kKhrushiGroundCoord) + 0.5f) * kCellSize + 0.24f,
+                    };
+                    if (spawn_prop_from_id(reg, world, nbpos,
+                                           anchor_from_surface(nbfw),
+                                           PropId::NoticeBoard, layer,
+                                           kKhHalfPi) != entt::null) {
+                        courtUsed.push_back(nbci);
                         ++count;
                     }
                 }
@@ -1509,8 +1544,8 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                     anchor_face_pack(0, +1), PropId::SupplyCrate);
                 ce != entt::null) {
                 attach_crate(reg, ce,
-                             (si & 1u) == 0u ? container_row("contraband_stash")
-                                             : container_row("room_stash"),
+                             (si & 1u) == 0u ? container_row("khrushi_courtyard_cache")
+                                             : container_row("contraband_stash"),
                              ctx.number,
                              hash_u32(salt ^ 0x51510000u ^ static_cast<std::uint32_t>(si)));
                 ++count;
@@ -1533,7 +1568,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                     reg, world, layer, tx, ty, kKhrushiSlabZ, upFace,
                     anchor_face_pack(0, +1), PropId::WoodBox);
                 te != entt::null) {
-                attach_crate(reg, te, container_row("workshop_cabinet"),
+                attach_crate(reg, te, container_row("khrushi_basement_stash"),
                              ctx.number,
                              hash_u32(salt ^ 0x51517000u ^ static_cast<std::uint32_t>(si)));
                 courtUsed.push_back(tci);
@@ -1590,7 +1625,8 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                     reg, world, layer, dxBox, dyFuel, kKhrushiSlabZ, upFace,
                     anchor_face_pack(1, -1), PropId::WoodBox);
                 be != entt::null) {
-                attach_crate(reg, be, container_row("public_box"), ctx.number,
+                attach_crate(reg, be, container_row("khrushi_basement_stash"),
+                             ctx.number,
                              hash_u32(salt ^ 0x51519000u ^ static_cast<std::uint32_t>(si)));
                 courtUsed.push_back(bci);
                 ++count;
@@ -1715,14 +1751,6 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
             }
         }
 
-        if (const Entity pl = place_prop_hanging(
-                reg, world, layer, e.x, e.y, kKhrushiGroundCoord + 1, downFace,
-                PropId::BareBulb, 0.35f);
-            pl != entt::null) {
-            attach_prop_light(reg, pl, light_row("emergency_red_plafon"));
-            ++count;
-        }
-
         const int bwX = wrap_macro(static_cast<int>(e.x) + 2 * fdx);
         const int bwY = wrap_macro(static_cast<int>(e.y) + 2 * fdy);
         const int baX = wrap_macro(bwX + e.dx);
@@ -1778,12 +1806,18 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                         wallFace, upid);
                     ue != entt::null) {
                     if (upid == PropId::SupplyCrate) {
-                        attach_crate(reg, ue, container_row("public_box"),
+                        attach_crate(reg, ue,
+                                     (di & 2u) == 0u
+                                         ? container_row("khrushi_courtyard_cache")
+                                         : container_row("public_box"),
                                      ctx.number,
                                      hash_u32(salt ^ 0x43525400u ^
                                               static_cast<std::uint32_t>(di)));
                     } else if (upid == PropId::WoodBox) {
-                        attach_crate(reg, ue, container_row("technical_closet"),
+                        attach_crate(reg, ue,
+                                     (di & 2u) == 0u
+                                         ? container_row("khrushi_basement_stash")
+                                         : container_row("technical_closet"),
                                      ctx.number,
                                      hash_u32(salt ^ 0x574F4F44u ^
                                               static_cast<std::uint32_t>(di)));
@@ -1880,7 +1914,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
         return entt::null;
     };
 
-    constexpr std::uint32_t kKhMaxRoomLamps = 175u;
+    constexpr std::uint32_t kKhMaxRoomLamps = 80u;
     for (std::size_t i = 0; i < ctx.rooms.size(); ++i) {
         const RoomId id = static_cast<RoomId>(i + 1);
         const auto declared = ctx.rooms.room_declared(id);
@@ -1972,7 +2006,10 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                                          ctx.number, cseed);
                             break;
                         case 2u:
-                            attach_crate(reg, pe, container_row("room_stash"),
+                            attach_crate(reg, pe,
+                                         rboxes[0].z <= kKhrushiGroundCoord
+                                             ? container_row("khrushi_basement_stash")
+                                             : container_row("room_stash"),
                                          ctx.number, cseed);
                             break;
                         case 3u:

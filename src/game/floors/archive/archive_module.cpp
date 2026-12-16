@@ -18,7 +18,7 @@ namespace {
 
 inline constexpr int kArTierCount = 4;
 inline constexpr int kArTierWalkZ[kArTierCount] = {3, 11, 19, 27};
-inline constexpr std::uint32_t kArMaxLights = 264u;
+inline constexpr std::uint32_t kArMaxLights = 165u;
 
 inline constexpr std::uint8_t kFacePosZ = 4u;
 inline constexpr std::uint8_t kFaceNegZ = 5u;
@@ -132,7 +132,7 @@ void ar_place_lift_beacons_and_foyers(const FloorPlaceCtx& ctx,
             ++placed;
         }
 
-        if (ar_place_wall_sign(ctx, hx, hy - 1, 4, 2u, PropId::SignLiftShaft) !=
+        if (ar_place_wall_sign(ctx, hx, hy - 1, 4, 3u, PropId::SignLiftShaft) !=
             entt::null)
             ++placed;
 
@@ -184,17 +184,23 @@ void ar_place_lift_beacons_and_foyers(const FloorPlaceCtx& ctx,
 
         switch (hub) {
         case 0:
-            if (ar_place_stand(ctx, hx - 5, hy - 2, 2, 1u, PropId::Sofa) !=
-                entt::null)
+            if (const Entity sf =
+                    ar_place_stand(ctx, hx - 5, hy - 2, 2, 1u, PropId::Sofa);
+                sf != entt::null) {
+                attach_prop_interact(ctx.reg, sf, interact_row("sofa"));
                 ++placed;
+            }
             if (ar_place_stand(ctx, hx - 5, hy + 3, 2, 1u, PropId::Bucket) !=
                 entt::null)
                 ++placed;
             break;
         case 1:
-            if (ar_place_stand(ctx, hx + 6, hy - 2, 2, 0u, PropId::LabBench) !=
-                entt::null)
+            if (const Entity lb =
+                    ar_place_stand(ctx, hx + 6, hy - 2, 2, 0u, PropId::LabBench);
+                lb != entt::null) {
+                attach_prop_interact(ctx.reg, lb, interact_row("lab_bench"));
                 ++placed;
+            }
             if (ar_place_stand(ctx, hx + 6, hy + 3, 2, 0u,
                                PropId::VacuumCleaner) != entt::null)
                 ++placed;
@@ -208,12 +214,18 @@ void ar_place_lift_beacons_and_foyers(const FloorPlaceCtx& ctx,
                 ++placed;
             break;
         case 3:
-            if (ar_place_stand(ctx, hx + 6, hy - 2, 2, 0u, PropId::BedCot) !=
-                entt::null)
+            if (const Entity bd =
+                    ar_place_stand(ctx, hx + 6, hy - 2, 2, 0u, PropId::BedCot);
+                bd != entt::null) {
+                attach_prop_interact(ctx.reg, bd, interact_row("bed_cot"));
                 ++placed;
-            if (ar_place_stand(ctx, hx + 6, hy + 3, 2, 0u, PropId::Bench) !=
-                entt::null)
+            }
+            if (const Entity bn2 =
+                    ar_place_stand(ctx, hx + 6, hy + 3, 2, 0u, PropId::Bench);
+                bn2 != entt::null) {
+                attach_prop_interact(ctx.reg, bn2, iBench);
                 ++placed;
+            }
             break;
         }
     }
@@ -223,7 +235,7 @@ void ar_place_mainframe_aquariums(const FloorPlaceCtx& ctx,
                                   ArLightBudget& budget,
                                   std::uint32_t& placed) {
     const LightId lTerm = light_row("terminal");
-    const LightId lDuty = light_row("duty_lantern");
+    const LightId lDrl = light_row("drl_fluorescent");
     const InteractId iTerm = interact_row("terminal");
     const InteractId iLab = interact_row("lab_bench");
     const InteractId iWb = interact_row("workbench");
@@ -255,10 +267,10 @@ void ar_place_mainframe_aquariums(const FloorPlaceCtx& ctx,
         for (int gx = 0; gx < 3; ++gx) {
             const int lx = ox + 6 + gx * 9;
             if (ar_place_light(ctx, budget, lx, oy + 4, 18, kFaceNegZ,
-                               PropId::BareBulb, lDuty, 0.65f) != entt::null)
+                               PropId::FloodLamp, lDrl, 0.65f) != entt::null)
                 ++placed;
             if (ar_place_light(ctx, budget, lx, oy + 28, 18, kFaceNegZ,
-                               PropId::BareBulb, lDuty, 0.65f) != entt::null)
+                               PropId::FloodLamp, lDrl, 0.65f) != entt::null)
                 ++placed;
         }
 
@@ -276,12 +288,12 @@ void ar_place_mainframe_aquariums(const FloorPlaceCtx& ctx,
         }
 
         if (ar_place_crate(ctx, ox + 4, oy + 24, 2, 1u, PropId::SupplyCrate,
-                           container_row("nii_locker"),
+                           container_row("archive_tape_rack"),
                            310u + static_cast<std::uint32_t>(a)) !=
             entt::null)
             ++placed;
         if (ar_place_crate(ctx, ox + 26, oy + 10, 2, 0u, PropId::WoodBox,
-                           container_row("switchboard_box"),
+                           container_row("archive_sysop_desk"),
                            320u + static_cast<std::uint32_t>(a)) !=
             entt::null)
             ++placed;
@@ -322,7 +334,7 @@ void ar_place_mainframe_aquariums(const FloorPlaceCtx& ctx,
             ++placed;
         }
         if (ar_place_crate(ctx, ox + 1, oy + 20, 10, 1u, PropId::WoodBox,
-                           container_row("nii_locker"),
+                           container_row("archive_tape_rack"),
                            330u + static_cast<std::uint32_t>(a)) != entt::null)
             ++placed;
         if (ar_place_crate(ctx, ox + 29, oy + 20, 10, 0u, PropId::SupplyCrate,
@@ -414,7 +426,7 @@ void ar_place_canyon_lights_and_props(const FloorPlaceCtx& ctx,
                                                   : 36;
         for (int iy = 0; iy < 6; ++iy) {
             for (int ix = 0; ix < 6; ++ix) {
-                if (((ix + iy + ti) & 1) != 0) continue;
+                if (((ix + iy + ti) % 3) != 0) continue;
                 const int lx = kLanternGridX[ix];
                 const int ly = kLanternGridY[iy];
                 if (fast_hub_near(lx, ly) >= 0) continue;
@@ -520,11 +532,11 @@ void ar_place_canyon_lights_and_props(const FloorPlaceCtx& ctx,
             entt::null)
             ++placed;
         if (ar_place_crate(ctx, rx + 3, ry - 3, 2, 2u, PropId::SupplyCrate,
-                           container_row("nii_locker"),
+                           container_row("archive_sysop_desk"),
                            580u + static_cast<std::uint32_t>(ri)) != entt::null)
             ++placed;
         if (ar_place_crate(ctx, rx + 4, ry, 2, 0u, PropId::WoodBox,
-                           container_row("public_box"),
+                           container_row("archive_tape_rack"),
                            590u + static_cast<std::uint32_t>(ri)) != entt::null)
             ++placed;
         if (ar_place_light(ctx, budget, rx, ry, 10, kFaceNegZ, PropId::BareBulb,
@@ -672,10 +684,12 @@ void ar_place_upper_gallery_and_subfloor(const FloorPlaceCtx& ctx,
     }
 }
 
-void ar_place_cryo_yards(const FloorPlaceCtx& ctx, std::uint32_t& placed) {
+void ar_place_cryo_yards(const FloorPlaceCtx& ctx, ArLightBudget& budget,
+                         std::uint32_t& placed) {
     const InteractId iWb = interact_row("workbench");
     const InteractId iLab = interact_row("lab_bench");
-    static constexpr int kCryoXY[4][2] = {{62, 62}, {100, 100}, {20, 60},
+    const LightId lUv = light_row("quartz_uv_lamp");
+    static constexpr int kCryoXY[4][2] = {{62, 62}, {100, 106}, {20, 60},
                                           {92, 20}};
     for (int ci = 0; ci < 4; ++ci) {
         const int cx = kCryoXY[ci][0];
@@ -699,11 +713,14 @@ void ar_place_cryo_yards(const FloorPlaceCtx& ctx, std::uint32_t& placed) {
                                 : PropId::SignHighVoltage) != entt::null)
             ++placed;
         if (ar_place_crate(ctx, cx + 1, cy + 2, 2, 3u, PropId::WoodBox,
-                           container_row("technical_closet"),
+                           container_row("archive_cryo_case"),
                            620u + static_cast<std::uint32_t>(ci)) != entt::null)
             ++placed;
         if (ar_place_stand(ctx, cx - 1, cy, 2, 0u, PropId::Radiator) !=
             entt::null)
+            ++placed;
+        if (ar_place_light(ctx, budget, cx + 2, cy + 2, 10, kFaceNegZ,
+                           PropId::BareBulb, lUv, 0.35f) != entt::null)
             ++placed;
     }
 }
@@ -711,12 +728,14 @@ void ar_place_cryo_yards(const FloorPlaceCtx& ctx, std::uint32_t& placed) {
 void ar_place_chief_office(const FloorPlaceCtx& ctx, ArLightBudget& budget,
                            std::uint32_t& placed) {
     const InteractId iTerm = interact_row("terminal");
+    const InteractId iTable = interact_row("kitchen_table");
+    const InteractId iSofa = interact_row("sofa");
     const LightId lTerm = light_row("terminal");
 
-    if (ar_place_crate(ctx, 61, 30, 2, 1u, PropId::SupplyCrate,
-                       container_row("nii_locker"), 910u) != entt::null)
+    if (ar_place_crate(ctx, 58, 30, 2, 1u, PropId::SupplyCrate,
+                       container_row("archive_sysop_desk"), 910u) != entt::null)
         ++placed;
-    const Entity term = ar_place_stand(ctx, 63, 30, 2, 1u, PropId::Terminal);
+    const Entity term = ar_place_stand(ctx, 60, 30, 2, 1u, PropId::Terminal);
     if (term != entt::null) {
         attach_prop_interact(ctx.reg, term, iTerm);
         if (budget.used < budget.cap && lTerm != kNoLight) {
@@ -725,17 +744,23 @@ void ar_place_chief_office(const FloorPlaceCtx& ctx, ArLightBudget& budget,
         }
         ++placed;
     }
-    if (ar_place_stand(ctx, 61, 32, 2, 3u, PropId::KitchenTable) != entt::null)
+    if (const Entity ct = ar_place_stand(ctx, 58, 32, 2, 3u, PropId::KitchenTable);
+        ct != entt::null) {
+        attach_prop_interact(ctx.reg, ct, iTable);
         ++placed;
-    if (ar_place_stand(ctx, 62, 33, 2, 3u, PropId::MetalChair) != entt::null)
+    }
+    if (ar_place_stand(ctx, 59, 33, 2, 3u, PropId::MetalChair) != entt::null)
         ++placed;
-    if (ar_place_stand(ctx, 63, 32, 2, 0u, PropId::Sofa) != entt::null)
+    if (const Entity cs = ar_place_stand(ctx, 61, 32, 2, 0u, PropId::Sofa);
+        cs != entt::null) {
+        attach_prop_interact(ctx.reg, cs, iSofa);
         ++placed;
-    if (ar_place_stand(ctx, 60, 33, 2, 2u, PropId::Radiator) != entt::null)
+    }
+    if (ar_place_stand(ctx, 57, 33, 2, 2u, PropId::Radiator) != entt::null)
         ++placed;
-    if (ar_place_stand(ctx, 64, 33, 2, 2u, PropId::NoticeBoard) != entt::null)
+    if (ar_place_stand(ctx, 62, 33, 2, 2u, PropId::NoticeBoard) != entt::null)
         ++placed;
-    if (ar_place_light(ctx, budget, 62, 31, 10, kFaceNegZ, PropId::BareBulb,
+    if (ar_place_light(ctx, budget, 59, 31, 10, kFaceNegZ, PropId::BareBulb,
                        light_row("flat_bulb"), 0.3f) != entt::null)
         ++placed;
 }
@@ -746,7 +771,7 @@ void ar_place_secrets(const FloorPlaceCtx& ctx, ArLightBudget& budget,
     const LightId lDuty = light_row("duty_lantern");
 
     static constexpr int kS1Origins[3][2] = {
-        {62, 54}, {100, 46}, {30, 106},
+        {62, 54}, {100, 46}, {22, 106},
     };
     const std::uint32_t s1Ix =
         hash3(static_cast<std::uint32_t>(ctx.number), ctx.seed, 0xA851u) % 3u;
@@ -757,17 +782,17 @@ void ar_place_secrets(const FloorPlaceCtx& ctx, ArLightBudget& budget,
         entt::null)
         ++placed;
     if (ar_place_crate(ctx, sx - 2, sy + 1, 2, 0u, PropId::WoodBox,
-                       container_row("room_stash"), 9000u) != entt::null)
+                       container_row("archive_sysop_desk"), 9000u) != entt::null)
         ++placed;
     if (ar_place_crate(ctx, 10, 17, 2, 1u, PropId::SupplyCrate,
                        container_row("public_box"), 8999u) != entt::null)
         ++placed;
 
     if (ar_place_crate(ctx, sx + 2, sy + 2, 2, 0u, PropId::SupplyCrate,
-                       container_row("safe"), 9001u) != entt::null)
+                       container_row("archive_vault"), 9001u) != entt::null)
         ++placed;
     if (ar_place_crate(ctx, sx + 3, sy + 2, 2, 0u, PropId::WoodBox,
-                       container_row("shelter_reserve"), 9002u) != entt::null)
+                       container_row("archive_cryo_case"), 9002u) != entt::null)
         ++placed;
     if (ar_place_light(ctx, budget, sx + 1, sy + 2, 7, kFaceNegZ,
                        PropId::BareBulb, lRed, 0.35f) != entt::null)
@@ -780,7 +805,7 @@ void ar_place_secrets(const FloorPlaceCtx& ctx, ArLightBudget& budget,
             entt::null)
             ++placed;
         if (ar_place_crate(ctx, x + 1, 25, 0, 3u, PropId::WoodBox,
-                           ((x & 4) == 0) ? container_row("technical_closet")
+                           ((x & 4) == 0) ? container_row("archive_tape_rack")
                                           : container_row("switchboard_box"),
                            9030u + static_cast<std::uint32_t>(x)) != entt::null)
             ++placed;
@@ -791,7 +816,7 @@ void ar_place_secrets(const FloorPlaceCtx& ctx, ArLightBudget& budget,
                                           : PropId::WaterValve) != entt::null)
             ++placed;
         if (ar_place_crate(ctx, x + 1, 89, 0, 3u, PropId::WoodBox,
-                           ((x & 4) == 0) ? container_row("technical_closet")
+                           ((x & 4) == 0) ? container_row("archive_tape_rack")
                                           : container_row("switchboard_box"),
                            9060u + static_cast<std::uint32_t>(x)) != entt::null)
             ++placed;
@@ -802,20 +827,20 @@ void ar_place_secrets(const FloorPlaceCtx& ctx, ArLightBudget& budget,
         ++placed;
 
     if (ar_place_crate(ctx, 47, 24, 0, 0u, PropId::SupplyCrate,
-                       container_row("switchboard_box"), 9011u) != entt::null)
+                       container_row("archive_vault"), 9011u) != entt::null)
         ++placed;
     if (ar_place_crate(ctx, 47, 25, 0, 0u, PropId::WoodBox,
-                       container_row("nii_locker"), 9012u) != entt::null)
+                       container_row("archive_tape_rack"), 9012u) != entt::null)
         ++placed;
     if (ar_place_light(ctx, budget, 46, 24, 2, kFaceNegZ, PropId::BareBulb,
                        lDuty, 0.15f) != entt::null)
         ++placed;
 
     if (ar_place_crate(ctx, 111, 88, 0, 0u, PropId::SupplyCrate,
-                       container_row("switchboard_box"), 9021u) != entt::null)
+                       container_row("archive_vault"), 9021u) != entt::null)
         ++placed;
     if (ar_place_crate(ctx, 111, 89, 0, 0u, PropId::WoodBox,
-                       container_row("nii_locker"), 9022u) != entt::null)
+                       container_row("archive_tape_rack"), 9022u) != entt::null)
         ++placed;
     if (ar_place_light(ctx, budget, 110, 88, 2, kFaceNegZ, PropId::BareBulb,
                        lDuty, 0.15f) != entt::null)
@@ -832,7 +857,7 @@ std::uint32_t archive_place(const FloorPlaceCtx& ctx) {
     ar_place_mainframe_aquariums(ctx, budget, placed);
     ar_place_canyon_lights_and_props(ctx, budget, placed);
     ar_place_upper_gallery_and_subfloor(ctx, budget, placed);
-    ar_place_cryo_yards(ctx, placed);
+    ar_place_cryo_yards(ctx, budget, placed);
     ar_place_chief_office(ctx, budget, placed);
     ar_place_secrets(ctx, budget, placed);
     return placed;

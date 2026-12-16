@@ -610,12 +610,12 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b) {
                     put_hlayer(g, sm, x, y, H, band & win, mats().glass);
                 } else if (hs == 2 && (band & win) != 0u) {
                     put_hlayer(g, sm, x, y, H, band, faceMat);
-                    put_hlayer(g, sm, x + (b.axis ? 0 : (side ? 1 : -1)),
-                               y + (b.axis ? (side ? 1 : -1) : 0), H,
-                               b.axis ? (side ? 0x000000000000007Eull
-                                              : 0x7E00000000000000ull)
-                                      : (side ? 0x0000010101010100ull
-                                              : 0x0000808080808080ull),
+                    put_hlayer(g, sm, x + (b.axis ? (side ? 1 : -1) : 0),
+                               y + (b.axis ? 0 : (side ? 1 : -1)), H,
+                               b.axis ? (side ? 0x0001010101010100ull
+                                              : 0x0080808080808000ull)
+                                      : (side ? 0x000000000000007Eull
+                                              : 0x7E00000000000000ull),
                                mats().dirty_concrete);
                 } else {
                     put_hlayer(g, sm, x, y, H, band, faceMat);
@@ -638,10 +638,10 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b) {
                 for (int H = topH; H < topH + 2; ++H)
                     put_hlayer(g, sm, x, y, H, band,
                                H == topH ? mats().brick : mats().asbestos_slate);
-                put_hlayer(g, sm, x + (b.axis ? 0 : (side ? 1 : -1)),
-                           y + (b.axis ? (side ? 1 : -1) : 0), topH,
-                           b.axis ? (side ? kEdgeY0 : kEdgeY7)
-                                  : (side ? kEdgeX0 : kEdgeX7),
+                put_hlayer(g, sm, x + (b.axis ? (side ? 1 : -1) : 0),
+                           y + (b.axis ? 0 : (side ? 1 : -1)), topH,
+                           b.axis ? (side ? kEdgeX0 : kEdgeX7)
+                                  : (side ? kEdgeY0 : kEdgeY7),
                            mats().dirty_concrete);
             }
             if (entrance) {
@@ -683,10 +683,10 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b) {
                 for (int H = topH; H < topH + 2; ++H)
                     put_hlayer(g, sm, x, y, H, band,
                                H == topH ? mats().brick : mats().asbestos_slate);
-                put_hlayer(g, sm, x + (b.axis ? (end ? 1 : -1) : 0),
-                           y + (b.axis ? 0 : (end ? 1 : -1)), topH,
-                           b.axis ? (end ? kEdgeX0 : kEdgeX7)
-                                  : (end ? kEdgeY0 : kEdgeY7),
+                put_hlayer(g, sm, x + (b.axis ? 0 : (end ? 1 : -1)),
+                           y + (b.axis ? (end ? 1 : -1) : 0), topH,
+                           b.axis ? (end ? kEdgeY0 : kEdgeY7)
+                                  : (end ? kEdgeX0 : kEdgeX7),
                            mats().dirty_concrete);
             }
         }

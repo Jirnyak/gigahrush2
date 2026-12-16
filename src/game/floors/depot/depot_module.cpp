@@ -39,10 +39,10 @@ inline constexpr DpS1Candidate kDpS1Candidates[4] = {
 };
 
 inline constexpr int kDpS2Candidates[4][2] = {
-    {64, 16},
-    { 0, 80},
-    {64, 80},
-    { 0, 16},
+    { 63, 16},
+    {127, 80},
+    { 63, 80},
+    {127, 16},
 };
 
 inline std::uint32_t dp_ci(int x, int y, int z) {
@@ -286,7 +286,7 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             const PropId sanSeq[3] = {PropId::ToiletPan, PropId::Sink,
                                       PropId::Radiator};
             const InteractId sanIid[3] = {interact_row("toilet_pan"),
-                                          kNoInteract, kNoInteract};
+                                          interact_row("sink"), kNoInteract};
             for (int qi = 0; qi < 3 && used < nSpots; ++qi) {
                 const StandSpot& sp = spots[used];
                 if (dp_try_stand_prop(reg, world, layer, occupied, sp.cx,
@@ -501,8 +501,8 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                  downFace, PropId::FloodLamp,
                                  light_row("welding_floodlight"), 0.18f, 0.0f))
                 ++placed;
-            if (dp_try_hang_prop(reg, world, layer, occupied, cx, ny - 14, 16,
-                                 downFace, PropId::BareBulb,
+            if (dp_try_hang_prop(reg, world, layer, occupied, cx - 1, ny - 14,
+                                 16, downFace, PropId::BareBulb,
                                  light_row("emergency_red_plafon"), 0.14f, 0.0f))
                 ++placed;
         }
@@ -663,19 +663,6 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
 
     for (int ti = 0; ti < 6; ++ti) {
         const int ty = kDpTrackY[ti];
-        for (int x = 8; x < kMacroDim; x += 48) {
-            const bool rightSide = ((x / 48) & 1) != 0;
-            if (dp_try_hang_prop(reg, world, layer, occupied, x,
-                                 rightSide ? ty + 1 : ty - 1, 3,
-                                 anchor_face_pack(1, rightSide ? -1 : +1),
-                                 PropId::FloodLamp,
-                                 light_row("bunker_cage_lamp"), 0.16f, 0.0f))
-                ++placed;
-        }
-    }
-
-    for (int ti = 0; ti < 6; ++ti) {
-        const int ty = kDpTrackY[ti];
         for (int ci = 0; ci < 2; ++ci) {
             const int x = ci == 0 ? 32 : 96;
             const Entity cart = dp_try_stand_prop(
@@ -717,12 +704,13 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                    ctx.number,
                                    spatial_hash(gx + qi, gy, 2, salt ^ 0xD2094u));
         }
+        const int pilX = 48 + (ti & 1) * 64;
         const Entity vv = dp_place_wall_fixture(
-            reg, world, layer, gx + 4, ty - 1, 2, anchor_face_pack(1, +1),
+            reg, world, layer, pilX, ty - 2, 4, anchor_face_pack(1, +1),
             PropId::WaterValve, 0.177f, 0.16f);
         if (vv != entt::null) ++placed;
         const Entity sh = dp_place_wall_fixture(
-            reg, world, layer, gx + 5, ty - 1, 2, anchor_face_pack(1, +1),
+            reg, world, layer, pilX, ty + 2, 4, anchor_face_pack(1, -1),
             PropId::ElectricalShield, 0.279f, 0.22f);
         if (sh != entt::null) ++placed;
     }
@@ -802,7 +790,7 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             anchor_face_pack(0, +1), PropId::WoodBox, kNoInteract, kNoLight);
         if (ce != entt::null) {
             (void)attach_crate(
-                reg, ce, container_row("workshop_cabinet"), ctx.number,
+                reg, ce, container_row("depot_fuel_crib"), ctx.number,
                 spatial_hash(cx, cy, 2, salt ^ 0xD2052u));
             ++placed;
         }
@@ -810,6 +798,15 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                               upFace, anchor_face_pack(0, -1),
                               PropId::FuelBarrel, kNoInteract,
                               kNoLight) != entt::null)
+            ++placed;
+        if (dp_try_stand_prop(reg, world, layer, occupied, cx, cy + 5, 2,
+                              upFace, anchor_face_pack(1, -1),
+                              PropId::AcidCanister, kNoInteract,
+                              kNoLight) != entt::null)
+            ++placed;
+        if (dp_try_hang_prop(reg, world, layer, occupied, cx, cy, 7, downFace,
+                             PropId::BareBulb,
+                             light_row("emergency_red_plafon"), 0.14f, 0.0f))
             ++placed;
     }
 

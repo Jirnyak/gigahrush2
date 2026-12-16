@@ -251,12 +251,20 @@ void cn_stamp_drain_ramps(MacroGrid& g, SubField<CellType>& sm) {
         }
     }
     for (int x = kCnDrainTrenchWest.x0; x <= kCnDrainTrenchWest.x1; ++x) {
-        put_bits(g, sm, x, kCnDrainAdit.y0 - 1, 3, 7, kCnAllBits, m.tread);
-        put_bits(g, sm, x, kCnDrainAdit.y1 + 1, 3, 7, kCnAllBits, m.tread);
+        for (int rz = 0; rz < 3; ++rz) {
+            put_bits(g, sm, x, kCnDrainAdit.y0 - 1, 3, rz, kCnRailN,
+                     rz == 2 ? m.pipe_metal : m.rust);
+            put_bits(g, sm, x, kCnDrainAdit.y1 + 1, 3, rz, kCnRailS,
+                     rz == 2 ? m.pipe_metal : m.rust);
+        }
     }
     for (int x = kCnDrainTrenchEast.x0; x <= kCnDrainTrenchEast.x1; ++x) {
-        put_bits(g, sm, x, kCnDrainAdit.y0 - 1, 3, 7, kCnAllBits, m.tread);
-        put_bits(g, sm, x, kCnDrainAdit.y1 + 1, 3, 7, kCnAllBits, m.tread);
+        for (int rz = 0; rz < 3; ++rz) {
+            put_bits(g, sm, x, kCnDrainAdit.y0 - 1, 3, rz, kCnRailN,
+                     rz == 2 ? m.pipe_metal : m.rust);
+            put_bits(g, sm, x, kCnDrainAdit.y1 + 1, 3, rz, kCnRailS,
+                     rz == 2 ? m.pipe_metal : m.rust);
+        }
     }
 }
 
@@ -490,6 +498,16 @@ void cn_stamp_hub_shelters_and_secret_s2(MacroGrid& g,
             for (int x = h.shelter.x0 + 1; x <= h.shelter.x1 - 1; ++x)
                 if (((y - h.shelter.y0) & 1) == 0)
                     put_bits(g, sm, x, y, 6, 7, kCnAllBits, m.pipe_metal);
+        for (int dy = -2; dy <= 2; ++dy) {
+            put_bits(g, sm, h.cx + 4, h.cy + dy, 7, 6, kCnPost4x4, m.rust);
+            put_bits(g, sm, h.cx + 4, h.cy + dy, 7, 7, kCnAllBits, m.pipe_metal);
+        }
+        for (int z = 3; z <= 6; ++z) {
+            for (int wz = 0; wz < kSubDim; ++wz) {
+                put_bits(g, sm, h.cx + 4, h.cy - 2, z, wz, kCnPost4x4, m.concrete);
+                put_bits(g, sm, h.cx + 4, h.cy + 2, z, wz, kCnPost4x4, m.concrete);
+            }
+        }
     }
 
     const int midX = (s.x0 + s.x1) / 2;
@@ -522,14 +540,26 @@ void cn_stamp_hub_shelters_and_secret_s2(MacroGrid& g,
 
 void cn_stamp_plaster_stash(MacroGrid& g, SubField<CellType>& sm) {
     const CnMats& m = cn_mats();
+    const int midX = (kCnPlasterStash.x0 + kCnPlasterStash.x1) / 2;
     for (int y = kCnPlasterStash.y0; y <= kCnPlasterStash.y1; ++y) {
         for (int x = kCnPlasterStash.x0; x <= kCnPlasterStash.x1; ++x) {
             const bool border =
                 (x == kCnPlasterStash.x0 || x == kCnPlasterStash.x1 ||
                  y == kCnPlasterStash.y0 || y == kCnPlasterStash.y1);
             if (border) {
-                for (int z = 3; z <= 6; ++z)
-                    put_cell(g, sm, x, y, z, m.plaster);
+                const bool peek = (y == kCnPlasterStash.y0 && x == midX);
+                for (int z = 3; z <= 6; ++z) {
+                    if (peek && z == 4) {
+                        for (int wz = 0; wz < kSubDim; ++wz) {
+                            const bool slit = (wz == 2 || wz == 3);
+                            put_bits(g, sm, x, y, z, wz,
+                                     slit ? kCnGlassY : kCnAllBits,
+                                     slit ? m.glass : m.plaster);
+                        }
+                    } else {
+                        put_cell(g, sm, x, y, z, m.plaster);
+                    }
+                }
             }
             put_cell(g, sm, x, y, 7, m.plaster);
         }
@@ -584,10 +614,6 @@ void cn_stamp_pipe_labyrinth(MacroGrid& g, SubField<CellType>& sm,
                     for (int wz = 0; wz < kSubDim; ++wz)
                         put_bits(g, sm, x, py, z, wz, kCnPost4x4, m.concrete);
                 }
-            }
-            if (lowDuck) {
-                for (int wz = 5; wz < kSubDim; ++wz)
-                    put_bits(g, sm, x, py, 1, wz, kCnPipeSingleX, m.dirty_concrete);
             }
         }
     }
@@ -789,6 +815,16 @@ void cn_stamp_diagonals_and_detail(MacroGrid& g, SubField<CellType>& sm,
                          wz == 3 ? m.pipe_metal : m.concrete);
             }
         }
+        for (int dy = -3; dy <= 3; ++dy) {
+            put_bits(g, sm, px, py + dy, 7, 6, kCnPost4x4, m.rust);
+            put_bits(g, sm, px, py + dy, 7, 7, kCnAllBits, m.pipe_metal);
+        }
+        for (int z = 3; z <= 6; ++z) {
+            for (int wz = 0; wz < kSubDim; ++wz) {
+                put_bits(g, sm, px, py - 3, z, wz, kCnPost4x4, m.concrete);
+                put_bits(g, sm, px, py + 3, z, wz, kCnPost4x4, m.concrete);
+            }
+        }
     }
 }
 
@@ -945,9 +981,12 @@ std::uint32_t conduit_rooms(int number, std::uint32_t seed, FloorRooms& out,
         decl(h.shelter.x0 + 1, h.shelter.y0 + 1, 3,
              h.shelter.x1 - h.shelter.x0 - 1,
              h.shelter.y1 - h.shelter.y0 - 1, 3, kRoomTagHermetic, vShelter);
-        decl(h.cx - 5, h.cy - 5, 3, 3, 10, 4, 0u, vCaisson);
-        decl(h.cx + 3, h.cy - 5, 3, 3, 10, 4, 0u, vCaisson);
     }
+
+    decl(112, 34, 3, 12, 12, 5, 0u, vCaisson);
+    decl(44, 52, 3, 10, 10, 5, 0u, vCaisson);
+    decl(112, 52, 3, 12, 10, 5, 0u, vCaisson);
+    decl(44, 112, 3, 10, 9, 5, 0u, vCaisson);
 
     decl(25, 23, 3, 19, 4, 4, 0u, vAirlock);
     decl(89, 23, 3, 19, 4, 4, 0u, vAirlock);
