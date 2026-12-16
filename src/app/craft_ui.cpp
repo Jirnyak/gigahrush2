@@ -388,7 +388,7 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                     if (ImGui::SmallButton(lbl)) uiState.scope = sc;
                     if (active) ImGui::PopStyleColor(2);
                 };
-                char readyLbl[40], hereLbl[40], allLbl[32];
+                char readyLbl[64], hereLbl[64], allLbl[48];
                 std::snprintf(readyLbl, sizeof readyLbl, "Можно сейчас (%d)", countReady);
                 std::snprintf(hereLbl, sizeof hereLbl, "Этот станок (%d)", countHere);
                 std::snprintf(allLbl, sizeof allLbl, "Все (%d)", countAll);
@@ -537,7 +537,7 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                     ImGui::SetCursorPos(afterSel);
 
                     ImGui::TableSetColumnIndex(1);
-                    char stateBuf[24];
+                    char stateBuf[48];
                     ImVec4 stateCol = crt::kPhosphorDim;
                     if (!isKnown) {
                         std::snprintf(stateBuf, sizeof stateBuf, "СКРЫТ");
@@ -689,7 +689,7 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                     uiState.craftQty = std::min(5, maxBatch);
                 ImGui::EndDisabled();
                 ImGui::SameLine();
-                char maxLbl[32];
+                char maxLbl[48];
                 std::snprintf(maxLbl, sizeof maxLbl, "Все (%d)", std::max(1, maxBatch));
                 ImGui::BeginDisabled(maxBatch <= 0);
                 if (ImGui::SmallButton(maxLbl) && maxBatch > 0) uiState.craftQty = maxBatch;
@@ -716,7 +716,7 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                 const bool canCraft = (batchResult == game::CraftFail::None);
                 if (!canCraft) ImGui::BeginDisabled();
 
-                char craftLbl[32];
+                char craftLbl[48];
                 std::snprintf(craftLbl, sizeof craftLbl,
                               qty > 1 ? "Собрать ×%d" : "Собрать", qty);
                 const bool keyActivate =
@@ -741,7 +741,7 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                     ImGui::TextColored(crt::kDanger, "%s", craft_fail_ru(batchResult));
                     ImGui::PopTextWrapPos();
                 } else if (maxBatch > 1 && qty == 1) {
-                    char allNowLbl[40];
+                    char allNowLbl[64];
                     std::snprintf(allNowLbl, sizeof allNowLbl, "Собрать все (×%d)", maxBatch);
                     const float allNowW =
                         ImGui::CalcTextSize(allNowLbl).x +
@@ -818,7 +818,7 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                     ImGui::TableSetColumnIndex(3); ImGui::Text("%d ₽", game::item_def(s.item).value);
                     ImGui::TableSetColumnIndex(4);
 
-                    char btnId[32];
+                    char btnId[48];
                     std::snprintf(btnId, sizeof(btnId), "Разобрать##%d", slot);
 
                     const bool protectedItem = disassemble_needs_confirm(s.item);

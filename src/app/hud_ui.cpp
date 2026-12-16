@@ -236,7 +236,7 @@ void step_and_draw_hp_flash(const HudContext& c) {
     }
 
     if (g_hpFlash.delta != 0) {
-        char dTxt[24];
+        char dTxt[32];
         std::snprintf(dTxt, sizeof dTxt, "%+d ОЗ", g_hpFlash.delta);
         const ImVec2 tsz = ImGui::CalcTextSize(dTxt);
         const ImU32 txtCol = g_hpFlash.isHeal
@@ -292,7 +292,7 @@ void draw_crosshair(const HudContext& c) {
         dl->PathArcTo(center, kReloadRadius, -kHalfPi,
                       -kHalfPi + 6.28318530717958647692f * reloadFrac, 24);
         dl->PathStroke(crt::kAmberU32, 0, 2.5f);
-        char rTxt[32];
+        char rTxt[48];
         std::snprintf(rTxt, sizeof rTxt, "[ЗАРЯЖАНИЕ %.1fс]",
                       static_cast<double>(reloadRemS));
         const ImVec2 rsz = ImGui::CalcTextSize(rTxt);
@@ -306,7 +306,7 @@ void draw_crosshair(const HudContext& c) {
     }
 
     if (c.freeCursorHint) {
-        char banner[128];
+        char banner[160];
         const char* mk = (c.keyMouselook && c.keyMouselook[0]) ? c.keyMouselook : "Tab";
         std::snprintf(banner, sizeof banner,
                       "[%s] Курсор свободен: нажмите %s, чтобы вернуть обзор", mk, mk);
@@ -380,7 +380,7 @@ void draw_compass(const HudContext& c) {
         const float rawX = cx - rel * pxPerRad;
         const float clampX = std::clamp(rawX, p0.x + 28.0f, p1.x - 28.0f);
         const char* arrow = rawX < p0.x + 18.0f ? "◀" : (rawX > p1.x - 18.0f ? "▶" : "▲");
-        char lbuf[32];
+        char lbuf[48];
         std::snprintf(lbuf, sizeof lbuf, "%s Л%.0fм", arrow,
                       static_cast<double>(std::max(0.0f, c.liftDistM)));
         const ImVec2 lsz = ImGui::CalcTextSize(lbuf);
@@ -1035,7 +1035,7 @@ void draw_hints(const HudContext& c) {
 
 HudElement g_elements[] = {
     {"crosshair", "Прицел",             HudSlot::Center,       true, draw_crosshair},
-    {"compass",   "Компас тора",        HudSlot::TopCenter,    true, draw_compass, compass_live},
+    {"compass",   "Компас",             HudSlot::TopCenter,    true, draw_compass, compass_live},
     {"speech",    "Речь рядом",         HudSlot::SpeechFeed,   true, draw_speech, speech_live},
     {"health",    "Здоровье",           HudSlot::BottomLeft,   true, draw_health},
     {"needs",     "Потребности",        HudSlot::BottomLeft,   true, draw_needs, needs_live},

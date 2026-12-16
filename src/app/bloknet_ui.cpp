@@ -176,7 +176,7 @@ const char* board_code(BloknetBoard b) {
 
 const char* board_name(BloknetBoard b) {
     switch (b) {
-    case BloknetBoard::Bred:       return "БРЕД";
+    case BloknetBoard::Bred:       return "КУРИЛКА";
     case BloknetBoard::Samosbor:   return "САМОСБОР";
     case BloknetBoard::Liquidator: return "ЛИКВИДАТОРЫ";
     case BloknetBoard::Trade:      return "БАРАХОЛКА";
@@ -1086,7 +1086,7 @@ void render_ref_token(std::uint32_t refId,
             ImGui::TextWrapped("%s", target->body.c_str());
             if (target->parentId == 0u && target->id != state.selectedThreadId) {
                 ImGui::Separator();
-                ImGui::TextColored(crt::kPhosphorDim, "Нажмите, чтобы открыть тред");
+                ImGui::TextColored(crt::kPhosphorDim, "Нажмите, чтобы открыть ветку");
             }
             ImGui::PopTextWrapPos();
             ImGui::EndTooltip();
@@ -1183,11 +1183,11 @@ void render_post_card(const BloknetPost& post, bool isOp,
         ImGui::TextColored(snap.samosborActive && post.board == BloknetBoard::Samosbor
                                ? crt::kDanger
                                : crt::kAmber,
-                           "[ЗАКРЕП]");
+                           "[ВАЖНОЕ]");
     }
     if (post.userAuthored) {
         ImGui::SameLine();
-        ImGui::TextColored(crt::kAmber, "[ВАШ ПОСТ]");
+        ImGui::TextColored(crt::kAmber, "[ВАША ЗАПИСЬ]");
     }
     char qBtn[32];
     std::snprintf(qBtn, sizeof qBtn, ">>%u##q", static_cast<unsigned>(post.id));
@@ -1414,7 +1414,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
     const float hdrAvailW = ImGui::GetContentRegionAvail().x;
     const float hdrSp = ImGui::GetStyle().ItemSpacing.x;
     if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
-    ImGui::TextColored(crt::kPhosphor, "ХРУЩНЕТ :: ЛОКАЛЬНЫЙ ИНТРАНЕТ БЛОКА");
+    ImGui::TextColored(crt::kPhosphor, "ХРУЩНЕТ :: ДОМОВАЯ СЕТЬ БЛОКА");
     if (gpu::imgui_font_heading()) ImGui::PopFont();
     float hdrX = ImGui::GetItemRectSize().x;
     auto hdr_chip = [&](const ImVec4& col, const char* txt) {
@@ -1428,7 +1428,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
         ImGui::TextColored(col, "%s", txt);
     };
     {
-        char nodeBuf[96];
+        char nodeBuf[128];
         const char* fn = floor_name_short(snap.floor);
         if (fn)
             std::snprintf(nodeBuf, sizeof nodeBuf, "| УЗЕЛ %s (%s) | ЗАПИСЕЙ: %zu",
@@ -1439,7 +1439,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
         hdr_chip(crt::kPhosphorDim, nodeBuf);
     }
     if (snap.psi01 < 0.30f) {
-        hdr_chip(crt::kDanger, "| СИНХРО-СДВИГ ЭФИРА");
+        hdr_chip(crt::kDanger, "| СБОЙ СВЯЗИ УЗЛА");
     } else if (snap.psi01 < 0.50f) {
         hdr_chip(crt::kAmber, "| ПОМЕХИ УЗЛА");
     }
@@ -1448,7 +1448,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
     } else if (snap.samosborWarning) {
         hdr_chip(crt::kAmber, "| [!] СИРЕНА");
     } else if (snap.powerOutages > 0u || snap.waterBreaches > 0u) {
-        char avBuf[64];
+        char avBuf[80];
         std::snprintf(avBuf, sizeof avBuf, "| АВАРИИ: ЭЛ %u / ВОДА %u",
                       static_cast<std::uint32_t>(snap.powerOutages),
                       static_cast<std::uint32_t>(snap.waterBreaches));
@@ -1482,7 +1482,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
         const std::size_t cnt = (b == BloknetBoard::All)
                                     ? allThreads
                                     : boardThreads[static_cast<std::size_t>(b)];
-        char label[48];
+        char label[80];
         format_board_tab(b, cnt, label, sizeof label);
         const float btnW = ImGui::CalcTextSize(label).x + style.FramePadding.x * 2.0f;
         if (i > 0 && rowTabX + style.ItemSpacing.x + btnW <= availTabW) {
@@ -1520,7 +1520,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                 state.scopeFilter = target;
             }
         };
-        char flBtn[64], clueBtn[64];
+        char flBtn[96], clueBtn[96];
         std::snprintf(flBtn, sizeof flBtn, "[ ЭТОТ ЭТАЖ %s · %zu ]",
                       flTagBuf, thisFloorThreads);
         std::snprintf(clueBtn, sizeof clueBtn, "[ НАВОДКИ И ТАЙНИКИ · %zu ]",
@@ -1567,8 +1567,8 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
         if (liveRebuilt) {
             ImGui::SetScrollY(std::min(s_threadsScrollY, ImGui::GetScrollMaxY()));
         }
-        if (crt_button(state.composeNewThread ? "[ ОТМЕНА НОВОГО ТРЕДА ]"
-                                              : "[ + НОВЫЙ ТРЕД ]",
+        if (crt_button(state.composeNewThread ? "[ ОТМЕНА НОВОЙ ТЕМЫ ]"
+                                              : "[ + НОВАЯ ТЕМА ]",
                        state.composeNewThread ? crt::kAmber : crt::kPhosphor,
                        ImVec2(-1.0f, 0.0f))) {
             state.composeNewThread = !state.composeNewThread;
@@ -1736,10 +1736,10 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                     tagText = "[СВОДКА]";
                     tagCol = crt::kAmber;
                 } else if (op->pinned) {
-                    tagText = "[ЗАКРЕП]";
+                    tagText = "[ВАЖНОЕ]";
                     tagCol = crt::kAmber;
                 } else if (op->userAuthored) {
-                    tagText = "[ВАШ]";
+                    tagText = "[ВАША]";
                     tagCol = crt::kAmber;
                 }
 
@@ -1761,7 +1761,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                         curX += tagW;
                     }
                 }
-                char mentionBuf[48];
+                char mentionBuf[80];
                 mentionBuf[0] = '\0';
                 if (state.scopeFilter == BloknetScopeFilter::CurrentFloor &&
                     thread_floor_match(*op, snap.floor) == FloorMatch::ByMention) {
@@ -1830,7 +1830,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
             }
             if (!selectedOp) {
                 ImGui::TextColored(crt::kPhosphorDim,
-                                   "Выберите тред слева или создайте новый.");
+                                   "Выберите ветку слева или заведите новую.");
             } else {
                 render_post_card(*selectedOp, true, snap, state, s_allPosts);
                 if (s_view.cachedRepliesFor != selectedOp->id) {
@@ -1863,13 +1863,13 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                     : (selectedOp ? selectedOp->board : BloknetBoard::Bred);
 
             if (showTitleInput) {
-                ImGui::TextColored(crt::kAmber, "НОВЫЙ ТРЕД В %s (АНОНИМНО)",
+                ImGui::TextColored(crt::kAmber, "НОВАЯ ТЕМА В %s (АНОНИМНО)",
                                    board_code(targetBoard));
                 ImGui::SetNextItemWidth(-1.0f);
                 ImGui::InputTextWithHint("##bn_title", "Заголовок темы...",
                                          state.titleInput, sizeof state.titleInput);
             } else {
-                ImGui::TextColored(crt::kPhosphor, "ОТВЕТ В ТРЕД %u [%s]",
+                ImGui::TextColored(crt::kPhosphor, "ОТВЕТ В ВЕТКУ %u [%s]",
                                    static_cast<unsigned>(selectedOp->id),
                                    board_code(selectedOp->board));
             }
@@ -1881,7 +1881,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
             }
             ImGui::InputTextWithHint(
                 "##bn_body",
-                showTitleInput ? "Текст сообщения..." : "Написать ответ в тред...",
+                showTitleInput ? "Текст сообщения..." : "Написать ответ в ветку...",
                 state.bodyInput, sizeof state.bodyInput);
 
             if (crt_button("ОТПРАВИТЬ АНОНИМНО", crt::kPhosphor)) {
@@ -1945,7 +1945,7 @@ void draw_bloknet_ui(bool* p_open, BloknetUiState& state,
     ImGui::SetNextWindowSizeConstraints(ImVec2(std::min(280.0f, maxW), std::min(240.0f, maxH)),
                                         ImVec2(maxW, maxH));
 
-    if (ImGui::Begin("ХРУЩНЕТ :: БЛОК-БОРДА###bloknet_win", p_open,
+    if (ImGui::Begin("ХРУЩНЕТ :: ДОСКА БЛОКА###bloknet_win", p_open,
                      ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar |
                          ImGuiWindowFlags_NoScrollWithMouse)) {
         const ImVec2 curPos = ImGui::GetWindowPos();
