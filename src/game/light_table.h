@@ -54,11 +54,11 @@ inline constexpr std::array<LightDef, kLightCount> kLightTable = {{
     // [7] drl_fluorescent
     LightDef{ 16000, 2500, 680, 1000, 860, 0, 1 },
     // [8] emergency_red_plafon
-    LightDef{ 11000, 2100, 1000, 150, 90, 0, 3 },
+    LightDef{ 11000, 2100, 1000, 210, 150, 0, 3 },
     // [9] duty_lantern
     LightDef{ 11000, 1750, 1000, 590, 210, 0, 1 },
     // [10] quartz_uv_lamp
-    LightDef{ 14000, 2600, 360, 620, 1000, 0, 2 },
+    LightDef{ 14000, 2600, 440, 680, 1000, 0, 2 },
     // [11] welding_floodlight
     LightDef{ 38000, 5400, 820, 940, 1000, 34, 2 },
     // [12] sodium_depot_lamp
