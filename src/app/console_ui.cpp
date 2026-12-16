@@ -83,6 +83,7 @@ int ConsoleInputCallback(ImGuiInputTextCallbackData* data) {
         }
         data->DeleteChars(ws, data->BufTextLen - ws);
         data->InsertChars(ws, lcp);
+        data->CursorPos = data->BufTextLen;
         if (count == 1 && lcp[0] != '\0') {
             data->InsertChars(data->BufTextLen, " ");
             data->CursorPos = data->BufTextLen;
@@ -233,7 +234,8 @@ void draw_console_ui(bool* p_open,
                     push_capped(log, std::string(helpLine, hl), kMaxConsoleLog);
                 }
             }
-            push_capped(history, inputBuf, kMaxConsoleHistory);
+            const bool histDup = !history.empty() && history.back() == inputBuf;
+            if (!histDup) push_capped(history, inputBuf, kMaxConsoleHistory);
             histPos = -1;
             inputBuf[0] = '\0';
         }

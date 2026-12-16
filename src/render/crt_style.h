@@ -74,7 +74,7 @@ inline constexpr ImVec4 kPhosphor{0.349f, 0.949f, 0.400f, 1.00f};
 inline constexpr ImVec4 kPhosphorDim{0.349f, 0.949f, 0.400f, 0.80f};
 inline constexpr ImVec4 kAmber{0.949f, 0.780f, 0.251f, 1.00f};
 inline constexpr ImVec4 kDanger{0.902f, 0.310f, 0.361f, 1.00f};
-inline constexpr ImVec4 kMuted{0.20f, 0.45f, 0.22f, 1.00f};
+inline constexpr ImVec4 kMuted{0.29f, 0.58f, 0.31f, 1.00f};
 inline constexpr ImVec4 kText{0.75f, 1.00f, 0.78f, 1.00f};
 inline constexpr ImVec4 kTableRowAlt{0.05f, 0.10f, 0.05f, 0.40f};
 inline constexpr ImVec4 kTextSelectedBg{0.20f, 0.55f, 0.22f, 0.55f};
@@ -84,7 +84,7 @@ inline constexpr ImVec4 kTransparent{0.0f, 0.0f, 0.0f, 0.0f};
 
 inline constexpr ImU32 kPhosphorU32 = IM_COL32(89, 242, 102, 255);
 inline constexpr ImU32 kPhosphorHintU32 = IM_COL32(89, 242, 102, 220);
-inline constexpr ImU32 kPhosphorDimU32 = IM_COL32(60, 140, 66, 255);
+inline constexpr ImU32 kPhosphorDimU32 = IM_COL32(66, 152, 72, 255);
 inline constexpr ImU32 kAmberU32 = IM_COL32(242, 199, 64, 255);
 inline constexpr ImU32 kDangerU32 = IM_COL32(230, 79, 92, 255);
 inline constexpr ImU32 kCellBgU32 = IM_COL32(8, 20, 10, 200);
