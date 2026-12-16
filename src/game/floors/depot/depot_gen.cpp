@@ -190,10 +190,10 @@ inline constexpr SecretNiche kS1Candidates[4] = {
 };
 
 inline constexpr int kS2Candidates[4][2] = {
-    {64, 16},
-    { 0, 80},
-    {64, 80},
-    { 0, 16},
+    { 63, 16},
+    {127, 80},
+    { 63, 80},
+    {127, 16},
 };
 
 struct DepotPlan {
@@ -530,6 +530,12 @@ void stamp_lift_bunkers(MacroGrid& g, SubField<CellType>& sm) {
                 put_bits(g, sm, ax, ay + d, 2, 7, kWallX34, accent);
                 put_bits(g, sm, ax, ay - d, 2, 7, kWallX34, accent);
             }
+            for (int ny : kNaveCenterY) {
+                for (int dyA = -4; dyA <= 4; ++dyA) {
+                    put_cell(g, sm, ax - 5, ny + dyA, kVaultTopZ - 2, accent);
+                    put_cell(g, sm, ax + 5, ny + dyA, kVaultTopZ - 2, accent);
+                }
+            }
             for (int dy = -2; dy <= 2; ++dy) {
                 for (int dx = -2; dx <= 2; ++dx) {
                     if (dx >= -kFastShaftR && dx <= kFastShaftR &&
@@ -542,8 +548,14 @@ void stamp_lift_bunkers(MacroGrid& g, SubField<CellType>& sm) {
     }
 }
 
-void stamp_repair_docks(MacroGrid& g, SubField<CellType>& sm) {
+void stamp_repair_docks(MacroGrid& g, SubField<CellType>& sm,
+                        const DepotPlan& plan) {
     for (const RepairDock& rd : kRepairDocks) {
+        bool breach = false;
+        for (int vi = 0; vi < 2; ++vi) {
+            const int* sv = kS2Candidates[plan.s2Pick[vi]];
+            if (sv[1] == rd.cy && sv[0] == rd.cx + 7) breach = true;
+        }
         for (int t = 0; t < kTierCount; ++t) {
             const int wz0 = kTierWalkZ[t];
             const int fz = wz0 - 1;
@@ -563,25 +575,73 @@ void stamp_repair_docks(MacroGrid& g, SubField<CellType>& sm) {
             }
             for (int z = wz0; z <= ceilZ; ++z) {
                 for (int d = -3; d <= 3; ++d) {
-                    auto side = [&](int wx, int wy, int axis, bool doorSide) {
+                    auto side = [&](int wx, int wy, int axis, bool doorSide,
+                                    bool breachWall) {
                         if (doorSide && d == 0 && (z == wz0 || z == wz0 + 1))
                             return;
                         const CellType mat = z == ceilZ
                             ? mats().concrete
-                            : (doorSide && d == 0 && z == wz0 + 2
-                                   ? (herm ? mats().door_hermetic
-                                           : mats().shop_shutter)
-                                   : (z == wz0 + 1 && (d == -2 || d == 2)
-                                          ? mats().glass
-                                          : mats().brick));
+                            : (breachWall
+                                   ? mats().rust
+                                   : (doorSide && d == 0 && z == wz0 + 2
+                                          ? (herm ? mats().door_hermetic
+                                                  : mats().shop_shutter)
+                                          : (z == wz0 + 1 && (d == -2 || d == 2)
+                                                 ? mats().glass
+                                                 : mats().brick)));
                         stamp_thin_wall(g, sm, wx, wy, z, axis, mat);
                     };
-                    side(rd.cx + 4, rd.cy + d, 0, false);
-                    side(rd.cx - 4, rd.cy + d, 0, false);
-                    side(rd.cx + d, rd.cy + 4, 1, rd.doorDirY > 0);
-                    side(rd.cx + d, rd.cy - 4, 1, rd.doorDirY < 0);
+                    side(rd.cx + 4, rd.cy + d, 0, false,
+                         breach && d >= -2 && d <= 2 && z <= 6);
+                    side(rd.cx - 4, rd.cy + d, 0, false, false);
+                    side(rd.cx + d, rd.cy + 4, 1, rd.doorDirY > 0, false);
+                    side(rd.cx + d, rd.cy - 4, 1, rd.doorDirY < 0, false);
                 }
             }
+        }
+    }
+}
+
+void stamp_switchback(MacroGrid& g, SubField<CellType>& sm, int x0, int y0,
+                      int walkLo, int flights, int deckZ, int deckX0,
+                      CellType landMat) {
+    for (int f = 0; f < flights; ++f) {
+        const int wz = walkLo + 2 * f;
+        const bool goPosX = (f & 1) == 0;
+        const int landX = goPosX ? x0 : (x0 + 6);
+        for (int dy = 0; dy < 3; ++dy) {
+            for (int dx = 0; dx < 2; ++dx) {
+                put_bits(g, sm, landX + dx, y0 + dy, wz - 1, 6, kAllBits,
+                         landMat);
+                put_bits(g, sm, landX + dx, y0 + dy, wz - 1, 7, kAllBits,
+                         mats().tread);
+            }
+        }
+        const int laneY = goPosX ? y0 : (y0 + 2);
+        for (int t = 0; t < 32; ++t) {
+            const int topH = wz * kSubDim + kStepH[t];
+            if (topH >= kCrownWalkZ * kSubDim) continue;
+            const int cs = t >> 3;
+            const int inC = t & 7;
+            const int fx = goPosX ? (x0 + 2 + cs) : (x0 + 5 - cs);
+            const int sx = goPosX ? inC : (7 - inC);
+            std::uint64_t colMask = 0ull;
+            for (int sy = 0; sy < kSubDim; ++sy)
+                colMask |= std::uint64_t{1} << (sy * kSubDim + sx);
+            for (int th = topH - 2; th <= topH; ++th) {
+                if (th < 2 * kSubDim) continue;
+                put_bits(g, sm, fx, laneY, wrap_macro(th >> 3), th & 7,
+                         colMask,
+                         th == topH ? mats().tread : mats().rust);
+            }
+        }
+    }
+    for (int dy = 0; dy < 3; ++dy) {
+        for (int dx = 0; dx < 2; ++dx) {
+            put_bits(g, sm, deckX0 + dx, y0 + dy, deckZ, 6, kAllBits,
+                     mats().rust);
+            put_bits(g, sm, deckX0 + dx, y0 + dy, deckZ, 7, kAllBits,
+                     mats().tread);
         }
     }
 }
@@ -601,7 +661,10 @@ void stamp_overhead_cranes_and_shafts(MacroGrid& g, SubField<CellType>& sm,
             stamp_gantry_cell(g, sm, cx - 1, y, wz1, (y & 3) == 0);
             stamp_gantry_cell(g, sm, cx, y, wz1, true);
             stamp_gantry_cell(g, sm, cx + 1, y, wz1, (y & 3) == 0);
-            if ((y & 7) != 0) {
+            int syw = 0;
+            const int dyNave = min_dist_to_pair(y, kNaveCenterY, syw);
+            const bool walkGap = (dyNave >= 9) && (dyNave <= 11);
+            if ((y & 7) != 0 && !walkGap) {
                 stamp_rail(g, sm, cx - 1, y, wz1, kEdgeX0, kRailPostsX0);
                 stamp_rail(g, sm, cx + 1, y, wz1, kEdgeX7, kRailPostsX7);
             }
@@ -656,6 +719,10 @@ void stamp_overhead_cranes_and_shafts(MacroGrid& g, SubField<CellType>& sm,
     }
 
     for (int ny : kNaveCenterY) {
+        for (int wy : {ny - 10, ny + 10}) {
+            for (int x = 0; x < kDim; ++x)
+                stamp_gantry_cell(g, sm, x, wy, wz1, (x & 7) == 0);
+        }
         for (int x = 0; x < kDim; ++x) {
             const bool hatch = ((x & 15) == 8);
             if (hatch) {
@@ -676,6 +743,14 @@ void stamp_overhead_cranes_and_shafts(MacroGrid& g, SubField<CellType>& sm,
             if ((x & 15) == 4) {
                 stamp_pendant(g, sm, x, ny, 8, 12);
             }
+        }
+    }
+
+    for (int ny : kNaveCenterY) {
+        for (int ci = 0; ci < 4; ++ci) {
+            stamp_switchback(g, sm, kCraneX[ci] + 3, ny - 13, kTierWalkZ[0], 5,
+                             kTierWalkZ[1] - 1, kCraneX[ci] + 9,
+                             mats().dirty_concrete);
         }
     }
 
@@ -711,87 +786,11 @@ void stamp_overhead_cranes_and_shafts(MacroGrid& g, SubField<CellType>& sm,
 void stamp_vertical_stairs(MacroGrid& g, SubField<CellType>& sm) {
     for (int ay : kSpineY) {
         for (int ax : kLiftX) {
-            const int x0 = ax + 6;
-            const int y0 = ay - 1;
-            for (int f = 0; f < 5; ++f) {
-                const int wz = kTierWalkZ[0] + 2 * f;
-                const bool goPosX = (f & 1) == 0;
-                const int landX = goPosX ? x0 : (x0 + 6);
-                for (int dy = 0; dy < 3; ++dy) {
-                    for (int dx = 0; dx < 2; ++dx) {
-                        put_bits(g, sm, landX + dx, y0 + dy, wz - 1, 6, kAllBits,
-                                 mats().dirty_concrete);
-                        put_bits(g, sm, landX + dx, y0 + dy, wz - 1, 7, kAllBits,
-                                 mats().tread);
-                    }
-                }
-                const int laneY = goPosX ? y0 : (y0 + 2);
-                for (int t = 0; t < 32; ++t) {
-                    const int topH = wz * kSubDim + kStepH[t];
-                    const int cs = t >> 3;
-                    const int inC = t & 7;
-                    const int fx = goPosX ? (x0 + 2 + cs) : (x0 + 5 - cs);
-                    const int sx = goPosX ? inC : (7 - inC);
-                    std::uint64_t colMask = 0ull;
-                    for (int sy = 0; sy < kSubDim; ++sy)
-                        colMask |= std::uint64_t{1} << (sy * kSubDim + sx);
-                    for (int th = topH - 2; th <= topH; ++th) {
-                        if (th < 2 * kSubDim) continue;
-                        put_bits(g, sm, fx, laneY, wrap_macro(th >> 3), th & 7,
-                                 colMask,
-                                 th == topH ? mats().tread : mats().rust);
-                    }
-                }
-            }
-            for (int dy = 0; dy < 3; ++dy) {
-                for (int dx = 0; dx < 2; ++dx) {
-                    put_bits(g, sm, x0 + 6 + dx, y0 + dy, kTierWalkZ[1] - 1, 6,
-                             kAllBits, mats().rust);
-                    put_bits(g, sm, x0 + 6 + dx, y0 + dy, kTierWalkZ[1] - 1, 7,
-                             kAllBits, mats().tread);
-                }
-            }
-
-            const int ux0 = ax - 12;
-            const int uy0 = ay - 1;
-            for (int f = 0; f < 4; ++f) {
-                const int wz = kTierWalkZ[1] + 2 * f;
-                const bool goPosX = (f & 1) == 0;
-                const int landX = goPosX ? ux0 : (ux0 + 6);
-                for (int dy = 0; dy < 3; ++dy) {
-                    for (int dx = 0; dx < 2; ++dx) {
-                        put_bits(g, sm, landX + dx, uy0 + dy, wz - 1, 6,
-                                 kAllBits, mats().rust);
-                        put_bits(g, sm, landX + dx, uy0 + dy, wz - 1, 7,
-                                 kAllBits, mats().tread);
-                    }
-                }
-                const int laneY = goPosX ? uy0 : (uy0 + 2);
-                for (int t = 0; t < 32; ++t) {
-                    const int topH = wz * kSubDim + kStepH[t];
-                    if (topH >= kCrownWalkZ * kSubDim) continue;
-                    const int cs = t >> 3;
-                    const int inC = t & 7;
-                    const int fx = goPosX ? (ux0 + 2 + cs) : (ux0 + 5 - cs);
-                    const int sx = goPosX ? inC : (7 - inC);
-                    std::uint64_t colMask = 0ull;
-                    for (int sy = 0; sy < kSubDim; ++sy)
-                        colMask |= std::uint64_t{1} << (sy * kSubDim + sx);
-                    for (int th = topH - 2; th <= topH; ++th) {
-                        put_bits(g, sm, fx, laneY, wrap_macro(th >> 3), th & 7,
-                                 colMask,
-                                 th == topH ? mats().tread : mats().rust);
-                    }
-                }
-            }
-            for (int dy = 0; dy < 3; ++dy) {
-                for (int dx = 0; dx < 2; ++dx) {
-                    put_bits(g, sm, ux0 + dx, uy0 + dy, kCrownWalkZ - 1, 6,
-                             kAllBits, mats().rust);
-                    put_bits(g, sm, ux0 + dx, uy0 + dy, kCrownWalkZ - 1, 7,
-                             kAllBits, mats().tread);
-                }
-            }
+            stamp_switchback(g, sm, ax + 6, ay - 1, kTierWalkZ[0], 5,
+                             kTierWalkZ[1] - 1, ax + 12,
+                             mats().dirty_concrete);
+            stamp_switchback(g, sm, ax - 12, ay - 1, kTierWalkZ[1], 4,
+                             kCrownWalkZ - 1, ax - 12, mats().rust);
         }
     }
 }
@@ -872,7 +871,9 @@ void stamp_secrets(MacroGrid& g, SubField<CellType>& sm,
                     const bool ventBar = (z == 5 && dx == 0 && wz >= 6);
                     const CellType mat = (eyeSlit || ventGlass)
                         ? mats().glass
-                        : (ventBar ? mats().tread : mats().plaster);
+                        : (ventBar ? mats().tread
+                                   : (dx == 0 ? mats().plaster
+                                              : mats().brick));
                     put_bits(g, sm, sn.cx + dx, frontY, z, wz, faceBits, mat);
                 }
             }
@@ -986,7 +987,7 @@ void generate_depot_floor(World& world, int number, const FloorSpec&,
     sm.reserve_pages(240000);
     stamp_solid_shell(g, sm, plan);
     stamp_lift_bunkers(g, sm);
-    stamp_repair_docks(g, sm);
+    stamp_repair_docks(g, sm, plan);
     stamp_overhead_cranes_and_shafts(g, sm, plan);
     stamp_vertical_stairs(g, sm);
     stamp_railcars(g, sm, plan);

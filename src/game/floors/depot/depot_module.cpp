@@ -482,6 +482,25 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                  downFace, PropId::BareBulb,
                                  light_row("duty_lantern"), 0.14f, 0.0f))
                 ++placed;
+            if (ay < 64) {
+                if (dp_try_hang_prop(reg, world, layer, occupied, ax - 3, 29, 22,
+                                     downFace, PropId::BareBulb,
+                                     dpHubPrim[qid & 3], 0.14f, 0.0f))
+                    ++placed;
+                if (dp_try_hang_prop(reg, world, layer, occupied, ax + 3, 29, 22,
+                                     downFace, PropId::BareBulb,
+                                     dpHubSec[qid & 3], 0.14f, 0.0f))
+                    ++placed;
+            } else {
+                if (dp_try_hang_prop(reg, world, layer, occupied, ax - 5, ay, 23,
+                                     downFace, PropId::BareBulb,
+                                     dpHubPrim[qid & 3], 0.14f, 0.0f))
+                    ++placed;
+                if (dp_try_hang_prop(reg, world, layer, occupied, ax + 5, ay, 23,
+                                     downFace, PropId::BareBulb,
+                                     dpHubSec[qid & 3], 0.14f, 0.0f))
+                    ++placed;
+            }
             if (theme == 0) {
                 const Entity stand = dp_try_stand_prop(
                     reg, world, layer, occupied, ax + 5, ay - 1, 2, upFace,
@@ -559,7 +578,7 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             anchor_face_pack(0, +1), PropId::WoodBox, kNoInteract, kNoLight);
         if (ce != entt::null) {
             (void)attach_crate(
-                reg, ce, container_row("depot_fuel_crib"), ctx.number,
+                reg, ce, container_row("workshop_cabinet"), ctx.number,
                 spatial_hash(cx, cy, 2, salt ^ 0xD2052u));
             ++placed;
         }
