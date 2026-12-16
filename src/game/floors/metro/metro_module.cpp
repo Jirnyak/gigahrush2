@@ -566,6 +566,17 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                 ++placed;
         }
 
+        for (int px : {stX0 + 10, stX0 + 30}) {
+            if (met_try_hang_light(reg, world, layer, occupied, px,
+                                   yBase + 7, 16, downFace, PropId::FloodLamp,
+                                   light_row("drl_fluorescent"), 0.16f, 0.0f))
+                ++placed;
+            if (met_try_hang_light(reg, world, layer, occupied, px + 6,
+                                   yBase + 7, 16, downFace, PropId::FloodLamp,
+                                   light_row("duty_lantern"), 0.16f, 0.0f))
+                ++placed;
+        }
+
         if (met_place_wall_fixture(reg, world, layer, stX0, yBase - 1, 4,
                                    anchor_face_pack(0, +1),
                                    PropId::SignDanger6000v, 0.040f, 0.28f,
@@ -797,6 +808,18 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                            anchor_face_pack(1, -1), PropId::SupplyCrate,
                            kNoInteract, kNoLight, kMetCrateMilitaryLocker))
         ++placed;
+
+    const int kioskXY[4][2] = {{3, 21}, {52, 21}, {67, 85}, {116, 85}};
+    for (int ki = 0; ki < 4; ++ki) {
+        if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                               salt ^ (0xD1E0u +
+                                       static_cast<std::uint32_t>(ki)),
+                               kioskXY[ki][0], kioskXY[ki][1], 2, upFace,
+                               anchor_face_pack(1, +1), PropId::KitchenTable,
+                               interact_row("kitchen_table"), kNoLight,
+                               kMetCrateNone))
+            ++placed;
+    }
 
     for (std::size_t ri = 0u; ri < ctx.rooms.size(); ++ri) {
         const RoomId id = static_cast<RoomId>(ri + 1u);
