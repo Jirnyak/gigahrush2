@@ -350,13 +350,16 @@ bool text_mentions_floor(std::string_view text, int floor) {
     return false;
 }
 
-bool thread_matches_floor(const BloknetPost& op, int floor) {
+enum class FloorMatch : std::uint8_t { None = 0, ByTag, ByMention };
+
+FloorMatch thread_floor_match(const BloknetPost& op, int floor) {
     int opFloor = 0;
     if (parse_floor_tag(op.floorTag, opFloor)) {
-        return opFloor == floor || text_mentions_floor(op.title, floor);
+        return opFloor == floor ? FloorMatch::ByTag : FloorMatch::None;
     }
-    return text_mentions_floor(op.title, floor) ||
-           text_mentions_floor(op.body, floor);
+    if (text_mentions_floor(op.title, floor)) return FloorMatch::ByMention;
+    return text_mentions_floor(op.body, floor) ? FloorMatch::ByMention
+                                               : FloorMatch::None;
 }
 
 bool read_file_utf8(const std::string& utf8Path, std::string& out) {
@@ -1162,7 +1165,8 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
         if (p->parentId != 0u) continue;
         if (state.activeBoard != BloknetBoard::All && p->board != state.activeBoard)
             continue;
-        if (state.filterCurrentFloor && !thread_matches_floor(*p, snap.floor))
+        if (state.filterCurrentFloor &&
+            thread_floor_match(*p, snap.floor) == FloorMatch::None)
             continue;
         s_ops.push_back(p);
     }
@@ -1295,6 +1299,19 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                     ImGui::SetCursorPos(ImVec2(curX, metaY));
                     ImGui::TextColored(tagCol, "%s", tagText);
                     curX += ImGui::CalcTextSize(tagText).x;
+                }
+                char mentionBuf[48];
+                mentionBuf[0] = '\0';
+                if (state.filterCurrentFloor &&
+                    thread_floor_match(*op, snap.floor) == FloorMatch::ByMention) {
+                    std::snprintf(mentionBuf, sizeof mentionBuf, "[УПОМИНАЕТ %s]",
+                                  flTagBuf);
+                }
+                if (mentionBuf[0] != '\0') {
+                    curX += 8.0f;
+                    ImGui::SetCursorPos(ImVec2(curX, metaY));
+                    ImGui::TextColored(crt::kPhosphorDim, "%s", mentionBuf);
+                    curX += ImGui::CalcTextSize(mentionBuf).x;
                 }
 
                 char repBuf[32];
