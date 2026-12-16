@@ -9,6 +9,7 @@
 #include "game/action_table.h"
 #include "game/item_charge.h"
 #include "game/mob_ref.h"
+#include "game/noise.h"
 #include "game/npc_ref.h"
 #include "world/materials.h"
 #include "world/stain.h"
@@ -72,7 +73,8 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                           std::int16_t raw, DamageChannel ch, Entity source,
                           const MacroGrid* grid, ParticleBurstQueue* particles,
                           const GravityField* gravity, std::uint8_t flags,
-                          const StainSink* stain, std::uint64_t tick) {
+                          const StainSink* stain, std::uint64_t tick,
+                          NoiseField* noise) {
     DamageResult out;
     if (!reg.valid(target) || raw <= 0) return out;
     if (reg.any_of<Dead, Corpse, GodMode>(target)) return out;
@@ -155,6 +157,20 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
         }
     }
     out.lethal = (after == 0 && before > 0);
+
+    if (noise != nullptr && ch != DamageChannel::Psi) {
+        if (const Transform* tt = reg.try_get<const Transform>(target);
+            tt != nullptr && vec3_finite(tt->pos)) {
+            const std::uint32_t actor = noise_actor_token(
+                static_cast<std::uint32_t>(entt::to_integral(target)));
+            if (out.blocked > 0)
+                noise_publish(*noise, tt->layer, tt->pos,
+                              sound_noise(SoundRow::ArmorHit), actor);
+            if (out.applied > 0 && !out.lethal)
+                noise_publish(*noise, tt->layer, tt->pos,
+                              sound_noise(SoundRow::PlayerHurt), actor);
+        }
+    }
 
     if (tick != kNoTick && out.applied > 0 && source != target && reg.valid(source) &&
         reg.any_of<NpcRef, MobRef>(source))

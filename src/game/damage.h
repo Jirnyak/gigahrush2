@@ -21,6 +21,8 @@ class World;
 
 namespace giga::game {
 
+struct NoiseField;
+
 struct Armour {
     std::int8_t resist[kDamageChannels] = {};
 };
@@ -81,7 +83,8 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                           const GravityField* gravity = nullptr,
                           std::uint8_t flags = 0u,
                           const StainSink* stain = nullptr,
-                          std::uint64_t tick = kNoTick);
+                          std::uint64_t tick = kNoTick,
+                          NoiseField* noise = nullptr);
 
 std::int16_t apply_heal(Registry& reg, NpcPool& pool, Entity target, std::int16_t amount);
 

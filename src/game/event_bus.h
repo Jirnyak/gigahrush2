@@ -17,10 +17,11 @@ enum class EventType : std::uint16_t {
     ContainerSupply,
     InteractSupply,
     Deed,
+    SamosborPhase,
 };
 
-inline constexpr std::size_t kEventTypeCount = 8;
-static_assert(static_cast<std::size_t>(EventType::Deed) + 1 ==
+inline constexpr std::size_t kEventTypeCount = 9;
+static_assert(static_cast<std::size_t>(EventType::SamosborPhase) + 1 ==
                   kEventTypeCount,
               "kEventTypeCount must cover every EventType value");
 

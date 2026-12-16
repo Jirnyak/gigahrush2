@@ -137,7 +137,7 @@ Landing act_land(Registry& reg, NpcPool& pool, ActionId action, Entity target,
     const DamageChannel ch = kActionChannel[action];
     if (ch >= DamageChannel::Count) return out;
     out.dmg = apply_damage(reg, pool, target, raw, ch, source, c.grid, c.particles, c.gravity,
-                           0u, c.stain, c.tick);
+                           0u, c.stain, c.tick, c.noise);
     if (!out.dmg.hit) return out;
     const bool flight = kActionDelivery[action] != ActDelivery::Contact;
     if (c.boi != nullptr) {
@@ -364,7 +364,8 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                              LayerId layer, std::uint64_t tick,
                              ParticleBurstQueue* particles,
                              const GravityField* gravity,
-                             const StainSink* stain, BoiTally* boi) {
+                             const StainSink* stain, BoiTally* boi,
+                             NoiseField* noise) {
     struct Swing {
         Entity mob;
         Entity target;
@@ -489,7 +490,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         // без break на смертельном: в очереди удары по разным целям, мёртвую цель apply_damage отвергнет сам
         const DamageResult r =
             act_land(reg, pool, s.act, s.target, s.raw, s.mob,
-                     LandCtx{&grid, particles, gravity, stain, tick, boi, &bus, s.to})
+                     LandCtx{&grid, particles, gravity, stain, tick, boi, &bus, s.to, noise})
                 .dmg;
         if (r.hit) {
             ++swings;
@@ -1238,7 +1239,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         bool landed = false;
         const bool web = static_cast<ProjType>(h.projType) == ProjType::Web;
         const LandCtx land{&grid, particles, &stack.layer(layer).gravity(), stainOf, tick, boi,
-                           &bus, h.impactPos};
+                           &bus, h.impactPos, noise};
 
         if (h.other != entt::null && reg.valid(h.other)) {
             if (const PropOf* po = reg.try_get<PropOf>(h.other);
@@ -1368,7 +1369,8 @@ ItemId loaded_gun(const Inventory& inv, const Equipped* eq) {
 
 std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                           float dt, std::uint64_t tick,
-                          const GravityField* gravity, BoiTally* boi) {
+                          const GravityField* gravity, BoiTally* boi,
+                          NoiseField* noise) {
     const GravityFrame gf = steer_frame_of(gravity);
     struct Shot {
         Entity shooter;
@@ -1440,10 +1442,22 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
             if (acting_busy(act, hs, tick)) continue;
 
             if (charge_of(gs) == 0) {
-                (void)act_start(act, kActReload,
-                                ActCarrier{.windupMs = def->reloadMs, .item = gun,
-                                           .right = hIdx == 1},
-                                tick, purse);
+                if (!act_start(act, kActReload,
+                               ActCarrier{.windupMs = def->reloadMs, .item = gun,
+                                          .right = hIdx == 1},
+                               tick, purse) &&
+                    noise != nullptr) {
+                    const HandTrigger* ht = reg.try_get<const HandTrigger>(shooter);
+                    const std::uint8_t bit = static_cast<std::uint8_t>(1u << hIdx);
+                    if (ht != nullptr &&
+                        ht->tick == static_cast<std::uint32_t>(tick) &&
+                        (ht->sockets & bit) != 0u && (ht->held & bit) == 0u) {
+                        noise_publish(*noise, layer, tr.pos,
+                                      sound_noise(SoundRow::DryFire),
+                                      noise_actor_token(static_cast<std::uint32_t>(
+                                          entt::to_integral(shooter))));
+                    }
+                }
                 continue;
             }
 
@@ -1605,7 +1619,8 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                          CarveProposalQueue* carves,
                          ParticleBurstQueue* particles,
                          const GravityField* gravity, BoiTally* boi,
-                         const StainSink* stain, SwingLog* log) {
+                         const StainSink* stain, SwingLog* log,
+                         NoiseField* noise) {
     const GravityFrame gf = steer_frame_of(gravity);
     (void)reg.storage<Acting>();
     (void)reg.storage<Dead>();
@@ -1762,7 +1777,7 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
 
             const DamageResult r =
                 act_land(reg, pool, wp->action, best, swingDmg, self,
-                         LandCtx{grid, particles, gravity, stain, tick, boi, bus, bestPos})
+                         LandCtx{grid, particles, gravity, stain, tick, boi, bus, bestPos, noise})
                     .dmg;
             if (note != nullptr) {
                 note->dmg = r.applied;
@@ -1808,7 +1823,8 @@ void body_cells_harm(const std::uint32_t* harm, const std::uint32_t* level,
 
 std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
                                    const LevelStack& stack, LayerId layer,
-                                   float dt, ParticleBurstQueue* particles) {
+                                   float dt, ParticleBurstQueue* particles,
+                                   NoiseField* noise) {
     if (dt <= 0.0f || layer >= stack.size()) return 0;
 
     const World& w = stack.layer(layer);
@@ -1874,7 +1890,7 @@ std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
 
         const DamageResult r = apply_damage(
             reg, pool, h.e, dmg, ch, kWorldActor, &w.grid(), particles,
-            &w.gravity(), kDmgPremitigated);
+            &w.gravity(), kDmgPremitigated, nullptr, kNoTick, noise);
         if (r.applied > 0) ++hurt;
     }
     return hurt;
