@@ -1428,11 +1428,8 @@ static void test_mob_table() {
         CHECK_LOOP(badMob, m.speedMmps <= 17000);  // м/с × 1000, таблица в СИ
         CHECK_LOOP(badMob, m.attackCdMs >= 240 && m.attackCdMs <= 3800);
         CHECK_LOOP(badMob, m.meleeReachMm >= 2100 && m.meleeReachMm <= 3100);  // м × 1000
-        CHECK_LOOP(badMob, m.spawnWeightX10 <= 850);
         CHECK_LOOP(badMob, m.packMin >= 1 && m.packMax >= m.packMin && m.packMax <= 16);
         CHECK_LOOP(badMob, m.packSpread <= 10);
-
-        CHECK_LOOP(badMob, m.floorMask != 0);
 
         // Derived flags must agree with the fields they were derived from.
         CHECK_LOOP(badMob, has_flag(m.aiFlags, AiFlag::Immobile) == (m.speedMmps == 0));
@@ -1451,40 +1448,14 @@ static void test_mob_table() {
     CHECK(sborka.hp == 8 && sborka.dmg == 3 && sborka.speedMmps == 5700);
 }
 
-static void test_mob_budget_v_shape() {
-    // Head-count depends on |floor|, so the two arms are mirror images.
-    for (int z = 1; z <= 50; z += 7)
-        CHECK(mob_count_for_floor(z, 3) == mob_count_for_floor(-z, 3));
-
-    // ...and it RISES away from the hub in both directions.
-    const int hub = mob_count_for_floor(0, 3);
-    CHECK(hub < mob_count_for_floor(20, 3));
-    CHECK(mob_count_for_floor(20, 3) < mob_count_for_floor(50, 3));
-    CHECK(hub < mob_count_for_floor(-20, 3));
-    CHECK(mob_count_for_floor(-20, 3) < mob_count_for_floor(-50, 3));
-
-    // The curve saturates at |z| = 50; past the ends nothing changes or overflows.
-    CHECK(mob_count_for_floor(50, 3) == mob_count_for_floor(127, 3));
-    CHECK(mob_count_for_floor(-50, 3) == mob_count_for_floor(-127, 3));
-    CHECK(mob_count_for_floor(127, 5) <= kMobBudgetCap);
-
-    // Danger trims it too, monotonically.
-    CHECK(mob_count_for_floor(30, 1) < mob_count_for_floor(30, 5));
-
-    // LEVEL = f(|floor|) + danger, clamped 1..12, and never below the authored
-    // danger — a danger-5 floor near the hub is small but not soft.
-    for (int z = -60; z <= 60; z += 5) {
-        for (std::uint8_t d = 1; d <= 5; ++d) {
-            std::uint8_t lv = mob_level_for_floor(z, d);
-            CHECK(lv >= 1 && lv <= 12);
-            CHECK(lv >= d);
-            CHECK(mob_level_for_floor(z, d) == mob_level_for_floor(-z, d));
-        }
-    }
-    CHECK(mob_level_for_floor(0, 1) < mob_level_for_floor(50, 1));
-
-    CHECK(mob_level_for_floor(50, 5) == 11);
-    CHECK(mob_level_for_floor(-50, 5) == 11);
+static void test_mob_depth_and_hp() {
+    // Depth drives the samosbor schedule now (the spawn V-budget went with the
+    // legacy spawner); the curve itself keeps its shape and saturation.
+    CHECK(mob_depth01(0) == 0.0f);
+    CHECK(mob_depth01(25) == 0.5f);
+    CHECK(mob_depth01(50) == 1.0f);
+    CHECK(mob_depth01(127) == 1.0f);   // saturated past kFloorZSpan
+    CHECK(mob_depth01(-50) == mob_depth01(50));  // mirror floors, one curve
 
     // A level-1 instance sits at exactly its authored base HP — that is why the
     // samosbor HP curve was chosen over the design-floor one.
@@ -1555,162 +1526,105 @@ static void test_pickup_respects_stack_max() {
     CHECK(!reg.valid(drop));
 }
 
-static void test_mob_spawn() {
+// Легаси-переборный спавн снесён (Б14/З11): SUT умерли с кодом.
+// Мостик макропоп ⇄ активный этаж — фог: воплощение из пула (В1а).
+static void test_fog_arrives_from_the_pool() {
+    // Local fixtures: the tick must run on a wave-shaped Active state, and the
+    // usual mid-phase transition is "nothing crossed".
+    const auto make_active = [] {
+        SamosborState st{};
+        st.phase = static_cast<std::uint8_t>(SamosborPhase::Active);
+        st.variant = static_cast<std::uint8_t>(SamosborVariant::Classic);
+        st.activeMs = 60u * 1000u;
+        st.phaseMs = 45u * 1000u;
+        st.phaseTotalMs = 60u * 1000u;
+        st.sealed = false;
+        return st;
+    };
+    const auto quiet_tr = [] { return SamosborTransition{}; };
+
     World w;
     const FloorSpec& spec = floor_spec(FloorKind::Padic);
-    generate_floor(w, 4, spec, 11u);
+    generate_floor(w, -50, spec, 11u);
 
     Registry reg;
-    // Комнаты геометрии (4, Derelict, 11u) в ctx — спавн селит паки по
-    // объявленным зонам (rooms-object E).
-    rooms_declare(reg.ctx().emplace<FloorRooms>(), 4, spec, 11u);
+    NpcPool pool;
+    pool.init();
+    seed_floor_population(pool, /*floor=*/-50, /*n=*/40, /*seed=*/9u);
+    CHECK(pool.count() >= 40u);
+
+    FloorRooms& fr = reg.ctx().emplace<FloorRooms>();
+    rooms_declare(fr, -50, spec, 11u);
+
+    const vec3 anchor{(64.0f + 0.5f) * kCellSize, (64.0f + 0.5f) * kCellSize,
+                      3.5f * kCellSize};
     const std::uint8_t danger = danger_for_hostility(spec.hostility);
-    CHECK(danger == 5);                        // 1.00 hostility (padic) -> danger 5
+    const SamosborState act = make_active();
+    const std::uint64_t t0 = kFogSpawnPeriodTicks;
 
-    const std::uint32_t budget = static_cast<std::uint32_t>(
-        mob_count_for_floor(4, danger));
-    CHECK(budget > 0);
+    // Inactive and off-cadence states are no-ops (the 249-of-250 branch).
+    SamosborState idle{};
+    const FogTickReport off = samosbor_fog_tick_at(
+        reg, pool, w, fr, idle, quiet_tr(), 0, anchor, -50, danger, t0);
+    CHECK(!off.censused && off.arrived == 0u && off.folded == 0u);
+    const FogTickReport skipped = samosbor_fog_tick_at(
+        reg, pool, w, fr, act, quiet_tr(), 0, anchor, -50, danger, t0 + 1u);
+    CHECK(!skipped.censused && skipped.arrived == 0u);
 
-    const std::uint32_t n =
-        spawn_floor_mobs(reg, w, 4, danger, /*layer=*/0, /*seed=*/77u,
-                         /*tick=*/0);
-    CHECK(n > 0);
-    CHECK(n <= budget);                        // never exceeds the budget
-    CHECK(count_layer_mobs(reg, 0) == n);
-    CHECK(count_layer_mobs(reg, 1) == 0);      // layer-scoped
+    // On cadence: arrivals come FROM THE POOL, not from a table roster.
+    const FogTickReport fog = samosbor_fog_tick_at(
+        reg, pool, w, fr, act, quiet_tr(), 0, anchor, -50, danger, t0);
+    CHECK(fog.censused);
+    CHECK(fog.arrived > 0u);
+    CHECK(fog.arrived <= fog.target);
+    CHECK(count_layer_fog_records(reg, 0) == fog.arrived);
+    std::uint32_t totalArrived = fog.arrived;
 
-    // Every spawned mob must be a legal inhabitant of this floor and a legal row.
-    const std::uint8_t level = mob_level_for_floor(4, danger);
-    auto view = reg.view<const MobRef, const Transform, const AABB>();
-    int badSpawn = 0;
-    for (auto e : view) {
-        const MobRef& m = view.get<const MobRef>(e);
-        CHECK_LOOP(badSpawn, m.kind < kMobKindCount);
-        CHECK_LOOP(badSpawn, m.level == level);
-        CHECK_LOOP(badSpawn, m.hp > 0 && m.hp == m.maxHp);
-        CHECK_LOOP(badSpawn, m.hp == static_cast<std::int16_t>(
-                                 mob_hp_at_level(kMobTable[m.kind].hp, level)));
-
-        // Spawned into air, not inside a wall — the whole point of the placement
-        // rejection loop.
-        const Transform& tr = view.get<const Transform>(e);
-        int cx = static_cast<int>(tr.pos.x / kCellSize);
-        int cy = static_cast<int>(tr.pos.y / kCellSize);
-        int cz = static_cast<int>(tr.pos.z / kCellSize);
-        // ANY storey — spawn draws the height over the whole axis; what is
-        // pinned is that every head stands on a real floor.
-        CHECK_LOOP(badSpawn, floor_standable(w, cx, cy, cz));
-
-        // No mob may spawn inside the lift-hub safe exclusion radius.
-        const GravityFrame gf = regime_frame(w.gravity().regime);
-        const int mobCell[3] = {cx, cy, cz};
-        const int ca = wrap_macro(mobCell[gf.tanA]);
-        const int cb = wrap_macro(mobCell[gf.tanB]);
-        constexpr int kHubR2 = kMobHubSafeRadiusCells * kMobHubSafeRadiusCells;
-        for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
-            std::uint8_t ha = 0, hb = 0;
-            fast_hub_cell(hub, ha, hb);
-            const int da = wrap_delta(static_cast<int>(ha), ca, kMacroDim);
-            const int db = wrap_delta(static_cast<int>(hb), cb, kMacroDim);
-            CHECK_LOOP(badSpawn, da * da + db * db >= kHubR2);
-        }
-
-        // Immobile kinds are architecture, not bodies: no gravity component.
-        const bool immobile = has_flag(kMobTable[m.kind].aiFlags, AiFlag::Immobile);
-        CHECK_LOOP(badSpawn, reg.all_of<GravityAffected>(e) == !immobile);
+    // Every arrival is a pool body (NpcRef), standing in the annulus, tagged.
+    int badArrival = 0;
+    for (auto e : reg.view<const FogSpawn, const Transform>()) {
+        const NpcRef& ref = reg.get<const NpcRef>(e);
+        CHECK_LOOP(badArrival, npc_ref_current(pool, ref));
+        CHECK_LOOP(badArrival, pool.embodied(ref.id));
+        CHECK_LOOP(badArrival, pool.floor(ref.id) == -50);
+        const vec3& p = reg.get<const Transform>(e).pos;
+        const float d = wrap_dist2(anchor, p, kWorldExtent);
+        CHECK_LOOP(badArrival, d <= kThreatOuterRadiusM * kThreatOuterRadiusM);
     }
+    CHECK(badArrival == 0);
 
-    // Spawn exclusion around lift hubs and live bodies (Reactor + synthetic rooms).
-    {
-        World rw;
-        const FloorSpec& rspec = floor_spec(FloorKind::Reactor);
-        generate_floor(rw, -2, rspec, 7u);
-        Registry rreg;
-        rooms_declare(rreg.ctx().emplace<FloorRooms>(), -2, rspec, 7u);
-        const GravityFrame rgf = regime_frame(rw.gravity().regime);
-        const std::uint32_t rn =
-            spawn_floor_mobs(rreg, rw, -2, danger_for_hostility(rspec.hostility), 0, 19u, 0);
-        CHECK_LOOP(badSpawn, rn > 0);
-        constexpr int kHubR2 = kMobHubSafeRadiusCells * kMobHubSafeRadiusCells;
-        for (auto e : rreg.view<const MobRef, const Transform>()) {
-            const vec3& p = rreg.get<const Transform>(e).pos;
-            const int mc[3] = {cell_of_metres(p.x), cell_of_metres(p.y), cell_of_metres(p.z)};
-            const int ca = wrap_macro(mc[rgf.tanA]);
-            const int cb = wrap_macro(mc[rgf.tanB]);
-            for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
-                std::uint8_t ha = 0, hb = 0;
-                fast_hub_cell(hub, ha, hb);
-                const int da = wrap_delta(static_cast<int>(ha), ca, kMacroDim);
-                const int db = wrap_delta(static_cast<int>(hb), cb, kMacroDim);
-                CHECK_LOOP(badSpawn, da * da + db * db >= kHubR2);
-            }
+    // The pressure converges on the target; a tick past it spawns nobody.
+    for (std::uint32_t k = 2; k <= 12; ++k) {
+        const FogTickReport rep = samosbor_fog_tick_at(
+            reg, pool, w, fr, act, quiet_tr(), 0, anchor, -50, danger,
+            kFogSpawnPeriodTicks * k);
+        CHECK(rep.census.withinOuter <= fog.target);
+        totalArrived += rep.arrived;
+        if (rep.census.withinOuter == fog.target) {
+            const FogTickReport quiet = samosbor_fog_tick_at(
+                reg, pool, w, fr, act, quiet_tr(), 0, anchor, -50, danger,
+                kFogSpawnPeriodTicks * (k + 1u));
+            CHECK(quiet.wanted == 0 && quiet.arrived == 0u);
+            break;
         }
     }
-    {
-        World sw;
-        sw.gravity().regime = GravityRegime::NegZ;
-        std::uint8_t h0x = 0, h0y = 0;
-        fast_hub_cell(0, h0x, h0y);
-        const CellType concrete = material_row("concrete");
-        for (int dy = -4; dy <= 4; ++dy)
-            for (int dx = -4; dx <= 4; ++dx)
-                sw.grid().fill_cell(wrap_macro(static_cast<int>(h0x) + dx),
-                                    wrap_macro(static_cast<int>(h0y) + dy), 2, concrete);
-        Registry hubReg;
-        FloorRooms& hfr = hubReg.ctx().emplace<FloorRooms>();
-        rooms_reset(hfr);
-        const RoomBox hubBox{
-            static_cast<std::uint8_t>(wrap_macro(static_cast<int>(h0x) - 3)),
-            static_cast<std::uint8_t>(wrap_macro(static_cast<int>(h0y) - 3)),
-            3u, 7u, 7u, 1u};
-        room_declare(hfr, &hubBox, 1, 0u, 0u);
-        const std::uint32_t hubN = spawn_floor_mobs(hubReg, sw, 4, 5, 0, 101u, 0, 16u);
-        CHECK_LOOP(badSpawn, hubN == 0u);
 
-        for (int dy = 45; dy <= 52; ++dy)
-            for (int dx = 45; dx <= 52; ++dx)
-                sw.grid().fill_cell(dx, dy, 2, concrete);
-        Registry bodyReg;
-        FloorRooms& bfr = bodyReg.ctx().emplace<FloorRooms>();
-        rooms_reset(bfr);
-        const RoomBox farBox{46u, 46u, 3u, 5u, 5u, 1u};
-        room_declare(bfr, &farBox, 1, 0u, 0u);
-        NpcPool pool;
-        pool.init();
-        const NpcId nid = pool.spawn();
-        const Entity liveBody = embody(bodyReg, pool, nid, 0);
-        bodyReg.get<Transform>(liveBody).pos = vec3{48.5f * kCellSize, 48.5f * kCellSize,
-                                                    3.5f * kCellSize};
-        CHECK_LOOP(badSpawn, spawn_floor_mobs(bodyReg, sw, 4, 5, 0, 102u, 0, 12u) == 0u);
-
-        bodyReg.get<Transform>(liveBody).layer = 1;
-        CHECK_LOOP(badSpawn, spawn_floor_mobs(bodyReg, sw, 4, 5, 0, 102u, 0, 12u) > 0u);
-        despawn_layer_mobs(bodyReg, 0);
-
-        bodyReg.get<Transform>(liveBody).layer = 0;
-        bodyReg.emplace<Dead>(liveBody);
-        CHECK_LOOP(badSpawn, spawn_floor_mobs(bodyReg, sw, 4, 5, 0, 102u, 0, 12u) > 0u);
-    }
-    CHECK(badSpawn == 0);
-
-    // The cap bounds the spawn regardless of budget — this is what keeps a deep
-    // floor from adding thousands of entities in one frame.
-    Registry capped;
-    rooms_declare(capped.ctx().emplace<FloorRooms>(), 4, spec, 11u);
-    std::uint32_t c = spawn_floor_mobs(capped, w, 4, danger, 0, 77u, /*tick=*/0,
-                                       /*cap=*/5);
-    CHECK(c <= 5);
-
-    // Determinism: same (floor, seed) must reproduce the same roster in the same
-    // places, or unloading and reloading a floor visibly rearranges it.
-    Registry again;
-    rooms_declare(again.ctx().emplace<FloorRooms>(), 4, spec, 11u);
-    std::uint32_t n2 = spawn_floor_mobs(again, w, 4, danger, 0, 77u, /*tick=*/0);
-    CHECK(n2 == n);
-
-    // Despawn is total and layer-scoped.
-    CHECK(despawn_layer_mobs(reg, 0) == n);
-    CHECK(count_layer_mobs(reg, 0) == 0);
+    // A phase edge is the A-life exit: tagged records fold back into the pool.
+    SamosborTransition ended;
+    ended.changed = true;
+    ended.steps = 1;
+    ended.activeEnded = true;
+    const std::uint32_t before = pool.count();
+    const FogTickReport cleared = samosbor_fog_tick_at(
+        reg, pool, w, fr, act, ended, 0, anchor, -50, danger,
+        kFogSpawnPeriodTicks * 13u);
+    CHECK(cleared.folded == totalArrived);
+    CHECK(cleared.arrived == 0u);
+    CHECK(count_layer_fog_records(reg, 0) == 0u);
+    CHECK(pool.count() == before);   // records survive the fold, nothing died
+    for (std::uint32_t id = 0; id < pool.count(); ++id)
+        if (pool.alive(static_cast<NpcId>(id)))
+            CHECK(!pool.embodied(static_cast<NpcId>(id)));
 }
 
 static void test_wander_moves_the_crowd() {
@@ -1831,11 +1745,18 @@ static void test_wander_moves_the_crowd() {
     CHECK(zn.graph.nbr == nbrBefore);
 
     // Immobile mobs are never given a target: a spore carpet must not walk.
+    // The legacy spawner is gone (Б14/З11); point spawns survive (console/modules).
     Registry mobReg;
-    rooms_declare(mobReg.ctx().emplace<FloorRooms>(), 0, spec, 21u);
-    spawn_floor_mobs(mobReg, w, 0, danger_for_hostility(spec.hostility),
-                     layer, 3u, /*tick=*/400);
+    const std::uint8_t mobLv = 3;
+    Entity immobileMob = spawn_mob_at(mobReg, layer, MobKind::BloodPlant,
+                                      mobLv, 64, 64, 3, /*salt=*/7u, /*tick=*/400);
+    CHECK(immobileMob != entt::null);
+    Entity walker = spawn_mob_at(mobReg, layer, MobKind::Sborka,
+                                 mobLv, 68, 64, 3, /*salt=*/8u, /*tick=*/400);
+    CHECK(walker != entt::null);
     wander_init(mobReg, layer);
+    CHECK(mobReg.all_of<WanderTarget>(walker));
+    CHECK(!mobReg.all_of<WanderTarget>(immobileMob));
     int badImmobile = 0;
     for (auto e : mobReg.view<const MobRef>()) {
         const MobRef& m = mobReg.get<const MobRef>(e);
@@ -4612,8 +4533,8 @@ int main() {
     test_elevator_cabin_all();
     test_nav_realfloor();
     test_mob_table();
-    test_mob_budget_v_shape();
-    test_mob_spawn();
+    test_mob_depth_and_hp();
+    test_fog_arrives_from_the_pool();
     test_spawn_door_gives_legs();
     test_pickup_respects_stack_max();
     test_wander_moves_the_crowd();

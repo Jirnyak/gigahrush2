@@ -68,11 +68,11 @@ inline bool speakable(const char* s, std::size_t cap) {
 struct DriveResult {
     std::uint32_t cycles = 0;          // cycleEnded transitions seen
     std::uint32_t seals = 0;           // sealed transitions seen; must equal cycles
-    std::uint32_t peakFog = 0;         // most FogSpawn heads live at once
-    std::uint32_t endFog[2] = {0, 0};  // fog heads still alive at each cycleEnded
-    std::uint32_t totalSpawned = 0;
-    std::uint32_t totalDespawned = 0;
-    std::uint32_t authoredAtEnd = 0;   // non-fog heads left on the layer
+    std::uint32_t peakFog = 0;         // most FogSpawn records live at once
+    std::uint32_t endFog[2] = {0, 0};  // fog records still live at each cycleEnded
+    std::uint32_t totalArrived = 0;    // cold pool records embodied over the drive
+    std::uint32_t totalFolded = 0;     // tagged records folded back over the drive
+    std::uint32_t authoredAtEnd = 0;   // pool records alive at the end
     std::uint64_t ticks = 0;
 };
 
@@ -85,17 +85,17 @@ inline DriveResult drive_two_cycles(const giga::World& w, int floorZ,
 
     DriveResult out;
     Registry reg;
+    NpcPool pool;
+    pool.init();
+    const std::uint32_t floorSeed = 0x5A303B0Du;
+    seed_floor_population(pool, static_cast<std::int16_t>(floorZ), 40u, floorSeed);
+    FloorRooms rooms;
+    rooms_declare(rooms, floorZ, floor_spec(FloorKind::Padic), floorSeed);
     const LayerId layer = 0;
-
-    for (std::uint32_t i = 0; i < authored; ++i) {
-        Entity e = reg.create();
-        Transform tr;
-        tr.pos = vec3{anchorA.x + static_cast<float>(i) * 0.5f, anchorA.y + 90.0f,
-                      anchorA.z};
-        tr.layer = layer;
-        reg.emplace<Transform>(e, tr);
-        reg.emplace<MobRef>(e, MobRef{0, 1, 10, 10});
-    }
+    // The authored baseline is now pool embodiment, not table mobs: `authored`
+    // heads stay live on the layer through the whole drive, untouched by fog.
+    for (std::uint32_t i = 0; i < authored; ++i)
+        if (embody(reg, pool, static_cast<NpcId>(i), layer) == entt::null) break;
 
     constexpr std::uint32_t kSeed = 0x5A303B0Du;
     SamosborState st;
@@ -109,27 +109,36 @@ inline DriveResult drive_two_cycles(const giga::World& w, int floorZ,
 
         FogTickReport rep;
         if (!guardCallOnActive || samosbor_active(st))
-            rep = samosbor_fog_tick_at(reg, w, st, tr, layer, anchor, floorZ, danger, t);
-        out.totalSpawned += rep.spawned;
-        out.totalDespawned += rep.despawned;
+            rep = samosbor_fog_tick_at(reg, pool, w, rooms, st, tr, layer, anchor,
+                                       floorZ, danger, t);
+        out.totalArrived += rep.arrived;
+        out.totalFolded += rep.folded;
 
-        // The count can only move on a tick that spawned or despawned, so sampling here
+        // The count can only move on a tick that arrived or folded, so sampling here
         // is exact AND avoids an O(n) sweep on the other 99.9% of ticks.
-        if (rep.spawned != 0u || rep.despawned != 0u) {
-            const std::uint32_t live = count_layer_fog_mobs(reg, layer);
+        if (rep.arrived != 0u || rep.folded != 0u) {
+            const std::uint32_t live = count_layer_fog_records(reg, layer);
             if (live > out.peakFog) out.peakFog = live;
         }
 
         if (tr.cycleEnded) {
             out.endFog[out.cycles < 2u ? out.cycles : 1u] =
-                count_layer_fog_mobs(reg, layer);
+                count_layer_fog_records(reg, layer);
             ++out.cycles;
             anchor = anchorB;   // the player walked
         }
         out.ticks = t + 1u;
     }
 
-    out.authoredAtEnd = count_layer_mobs(reg, layer) - count_layer_fog_mobs(reg, layer);
+    // Fold whatever the drive left behind, then count the non-fog bodies left on
+    // the layer: a clean exit returns exactly the authored baseline, untouched.
+    fold_layer_fog_records(reg, pool, layer);
+    std::uint32_t bodies = 0;
+    for (auto e : reg.view<const NpcRef, const Transform>())
+        if (reg.get<const Transform>(e).layer == layer &&
+            !reg.all_of<FogSpawn>(e))
+            ++bodies;
+    out.authoredAtEnd = bodies;
     return out;
 }
 
@@ -399,22 +408,21 @@ static void test_samosborhud_all() {
         CHECK(bad.seals == 2u);
         CHECK(good.ticks == bad.ticks);
 
-        CHECK(good.totalSpawned > 0u);
+        CHECK(good.totalArrived > 0u);
         CHECK(good.peakFog > 0u);
         CHECK(good.peakFog <= static_cast<std::uint32_t>(kThreatSpikeMax));
         CHECK(good.peakFog >= 1u);
 
         CHECK(good.endFog[0] == 0u);
         CHECK(good.endFog[1] == 0u);
-        CHECK(good.totalDespawned == good.totalSpawned);
+        CHECK(good.totalFolded == good.totalArrived);
         CHECK(good.authoredAtEnd == kAuthored);
 
-        CHECK(bad.totalDespawned == 0u);
+        CHECK(bad.totalFolded == 0u);
         CHECK(bad.endFog[0] > 0u);
         CHECK(bad.endFog[1] > bad.endFog[0]);
         CHECK(bad.peakFog > good.peakFog);
-        // The authored population is untouched either way: despawn_layer_fog_mobs takes
-        // the tagged heads and only those.
+        // The pool is untouched either way: folding returns records, none die.
         CHECK(bad.authoredAtEnd == kAuthored);
 
         CHECK(bad.endFog[1] >= static_cast<std::uint32_t>(kThreatPressureMin) * 2u);

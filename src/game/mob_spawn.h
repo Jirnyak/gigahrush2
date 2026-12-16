@@ -19,29 +19,21 @@ class World;
 
 namespace giga::game {
 
+struct FloorRooms;
+class NpcPool;
+
 // id стаи — байт по кругу: совпадение безвредно, общий id даёт лишь общую цель прогулки
 inline constexpr std::uint32_t kPackIdSpan = 255;
 
-// 9 клеток (18 м): холл лифта 6 м + запас за пределами ближней атаки (3.1 м) и мгновенного агра
-inline constexpr int kMobHubSafeRadiusCells = 9;
-// 8 клеток (16 м): дистанция защиты вокруг уже стоящих живых тел слоя
-inline constexpr int kMobBodySafeRadiusCells = 8;
+// Легаси-заселение снесено (Б14/З11): exclusion-радиусы, FloorBit, V-бюджет ушли.
+// Жителей выдаёт макропоп (embody_crowd), фог — мостик из пула (В1а).
 
-// FloorSpec stores hostility as 0..1; the budgets want danger 1..5.
+// FloorSpec stores hostility as 0..1; the pressure gates want danger 1..5.
 std::uint8_t danger_for_hostility(float hostility);
-
-std::uint32_t spawn_floor_mobs(Registry& reg, const World& world,
-                               int floorNumber, std::uint8_t danger,
-                               LayerId layer, std::uint32_t seed,
-                               std::uint64_t tick, std::uint32_t cap = 0);
 
 Entity spawn_mob_at(Registry& reg, LayerId layer, MobKind kind,
                     std::uint8_t level, int cx, int cy, int cz,
                     std::uint32_t salt, std::uint64_t tick);
-
-// Destroy every mob on `layer`. Called when a floor is unloaded — mobs do not
-// fold back into anything, they simply cease to exist ([monsters.md]).
-std::uint32_t despawn_layer_mobs(Registry& reg, LayerId layer);
 
 // How many mobs are currently live on a layer (HUD / tests).
 std::uint32_t count_layer_mobs(const Registry& reg, LayerId layer);
@@ -57,48 +49,38 @@ static_assert(kFogSpawnPeriodTicks * static_cast<std::uint64_t>(kSimStepMs) == 2
 
 inline constexpr std::uint8_t kFogHighRiskDanger = 4;
 
-struct FogRoster {
-    std::uint8_t kind[kMobKindCount] = {};        // MobKind ids, in table order
-    std::uint32_t cumWeight[kMobKindCount] = {};  // running spawnWeightX10, parallel to kind
-    std::uint32_t n = 0;                          // rows used
-    std::uint32_t total = 0;                      // cumWeight[n-1]; 0 when n == 0
-};
-
-FogRoster samosbor_fog_roster(int floorNumber);
-
 // What one fog tick did. Every field is an observation, so a HUD or a test can see
-// why nothing spawned without re-deriving the decision.
+// why nothing arrived without re-deriving the decision.
 struct FogTickReport {
     ThreatCensus census{};        // the sweep around the anchor; withLos is still 0
-    std::uint32_t spawned = 0;    // heads added
-    std::uint32_t despawned = 0;  // tagged heads removed (activeEnded / warningBegan)
+    std::uint32_t arrived = 0;    // cold records embodied from the pool
+    std::uint32_t folded = 0;     // tagged records folded back (activeEnded / warningBegan)
     std::uint8_t target = 0;      // samosbor_threat_target for this floor + variant
     std::uint8_t headroom = 0;    // samosbor_threat_headroom at entry
     std::uint8_t wanted = 0;      // min(target - withinOuter, headroom)
-    std::uint8_t rosterN = 0;     // kinds available on this floor
     bool censused = false;        // the O(n) sweep ran (i.e. this tick was on cadence)
 };
 
-FogTickReport samosbor_fog_tick(Registry& reg, const World& world,
-                                const SamosborState& st,
+FogTickReport samosbor_fog_tick(Registry& reg, NpcPool& pool, const World& world,
+                                const FloorRooms& rooms, const SamosborState& st,
                                 const SamosborTransition& tr, LayerId layer,
                                 Entity anchor, int floorNumber,
                                 std::uint8_t danger, std::uint64_t simTick);
 
 // Same, with the pressure anchor given as a world position instead of an entity.
 // This is the form the tests drive; the entity form is a Transform lookup on top.
-FogTickReport samosbor_fog_tick_at(Registry& reg, const World& world,
-                                   const SamosborState& st,
+FogTickReport samosbor_fog_tick_at(Registry& reg, NpcPool& pool, const World& world,
+                                   const FloorRooms& rooms, const SamosborState& st,
                                    const SamosborTransition& tr, LayerId layer,
                                    vec3 around, int floorNumber,
                                    std::uint8_t danger, std::uint64_t simTick);
 
-// Destroy every FOG-spawned mob on `layer`, leaving the floor's authored population
-// alone. Returns how many went.
-std::uint32_t despawn_layer_fog_mobs(Registry& reg, LayerId layer);
+// Fold every fog-embodied record on `layer` back into the cold pool (A-life exit:
+// the module's residents leave the active floor). Returns how many went.
+std::uint32_t fold_layer_fog_records(Registry& reg, NpcPool& pool, LayerId layer);
 
-// How many fog-spawned mobs are live on a layer (HUD / tests).
-std::uint32_t count_layer_fog_mobs(const Registry& reg, LayerId layer);
+// How many fog-embodied records are live on a layer (HUD / tests).
+std::uint32_t count_layer_fog_records(const Registry& reg, LayerId layer);
 
 ThreatCensus samosbor_census(const Registry& reg, LayerId layer, vec3 around,
                              const MacroGrid* grid = nullptr);

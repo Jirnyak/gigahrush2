@@ -40,9 +40,9 @@ TIER = {
 PACK = {"loner": "Loner", "crowd": "Crowd", "territorial": "Territorial",
         "roamer": "Roamer"}
 PROJ = {"": "Bullet", "WEB": "Web"}
-FLOOR = {"-50": "ZMinus50", "-36": "ZMinus36", "-26": "ZMinus26",
-         "0": "Z0", "14": "ZPlus14", "30": "ZPlus30"}
 
+# Легаси-заселение снесено (Б14/З11): FLOOR-маска, spawn_weight и floors_z
+# ушли из таблицы вместе с переборным спавном — жителей выдаёт макропоп.
 
 def die(msg):
     sys.stderr.write("gen_mob_table: %s\n" % msg)
@@ -155,11 +155,10 @@ def main():
         out.append("""    // [{idx}] {rid}
     MobDef{{ {flags},
              {hp}, {dmg}, {spd}, {cd}, {reach},
-             {pspd}, {sw},
+             {pspd},
              {shot}, {minr}, {wind},
              u8(MobKind::{kind}), u8(MobTier::{tier}),
              u8(ProjType::{proj}),
-             static_cast<std::uint8_t>({floors}),
              u8(MobPackMode::{pack}), {pmin}, {pmax}, {pspread},
              {xp}, {massx10}, {loot},
              {{{acts}}} }},"""
@@ -173,13 +172,11 @@ def main():
                 reach=fixed(r["melee_reach_m"], 1000, "melee_reach_m", i),
                 # дм/с — единица proj_speed.h, общая со стволами (ranged_table.h)
                 pspd=fixed(r["proj_speed_mps"], 10, "proj_speed_mps", i),
-                sw=fixed_nonzero(r["spawn_weight"], 10, "spawn_weight", i),
                 shot=fixed(r["shot_range_m"], 1000, "shot_range_m", i),
                 minr=fixed(r["min_range_m"], 1000, "min_range_m", i),
                 wind=fixed(r["windup_s"], 1000, "windup_s", i),
                 kind=kinds[i],
                 tier=TIER[tier], proj=PROJ[proj],
-                floors=mask(r["floors_z"], FLOOR, "FloorBit", "floors_z", i),
                 pack=PACK[pack],
                 pmin=fixed(r["pack_min"], 1, "pack_min", i, 0, 8),
                 pmax=fixed(r["pack_max"], 1, "pack_max", i, 0, 16),
@@ -327,50 +324,19 @@ constexpr std::uint8_t u8(MobKind v) { return static_cast<std::uint8_t>(v); }
 constexpr std::uint8_t u8(MobTier v) { return static_cast<std::uint8_t>(v); }
 constexpr std::uint8_t u8(ProjType v) { return static_cast<std::uint8_t>(v); }
 constexpr std::uint8_t u8(MobPackMode v) { return static_cast<std::uint8_t>(v); }
-constexpr std::uint8_t u8(FloorBit v) { return static_cast<std::uint8_t>(v); }
 constexpr std::uint32_t f(AiFlag v) { return static_cast<std::uint32_t>(v); }
 } // namespace
 
 """
 
-FOOTER = """// --- Per-floor budgets: the V-shape --------------------------------------
-// These are the reference's shipped formulas (population_profiles.ts:285-306,
-// design_floor_population.ts:2067-2071), not a reinvention.
+FOOTER = """// --- Depth curve: the samosbor schedule's one depth input ---------------
+// (The legacy spawn budgets that once shared this block went with the
+// per-breed spawner — Б14/З11: жителей выдаёт макропоп, не таблица.)
 
 float mob_depth01(int floorZ) {
     int a = floorZ < 0 ? -floorZ : floorZ;
     if (a >= kFloorZSpan) return 1.0f;
     return static_cast<float>(a) / static_cast<float>(kFloorZSpan);
-}
-
-int mob_count_for_floor(int floorZ, std::uint8_t danger) {
-    const float d = mob_depth01(floorZ);
-    // Head-count is driven by |floor| alone; danger only trims it. The theme
-    // multiplier (Living 0.80 .. Void 1.36, keyed by floor KIND) was cut
-    // 2026-11-29 with the kinds: the three modules all read Ministry = 1.00.
-    const float base = 100.0f + (static_cast<float>(kMobBudgetCap) - 100.0f) *
-                                    (1.0f - std::exp(-3.1f * std::pow(d, 2.35f)));
-    float share = (base < 100.0f ? 100.0f : base) /
-                  static_cast<float>(kMobBudgetCap);
-    if (share > 0.96f) share = 0.96f;
-
-    const std::uint8_t dg = danger < 1 ? 1 : (danger > 5 ? 5 : danger);
-    const float dangerMult = 0.92f + static_cast<float>(dg) * 0.045f;
-
-    const float n = static_cast<float>(kMobBudgetCap) * share * dangerMult;
-    const int r = static_cast<int>(n + 0.5f);
-    return r < 0 ? 0 : (r > kMobBudgetCap ? kMobBudgetCap : r);
-}
-
-std::uint8_t mob_level_for_floor(int floorZ, std::uint8_t danger) {
-    const std::uint8_t dg = danger < 1 ? 1 : (danger > 5 ? 5 : danger);
-    const float lv = 1.0f + mob_depth01(floorZ) * 8.0f +
-                     (static_cast<float>(dg) - 1.0f) * 0.55f;
-    int base = static_cast<int>(lv + 0.5f);
-    if (base < 1) base = 1;
-    if (base > 12) base = 12;
-    // A high-danger shallow floor is never weaker than its authored danger.
-    return static_cast<std::uint8_t>(base < dg ? dg : base);
 }
 
 std::uint16_t mob_hp_at_level(std::uint16_t baseHp, std::uint8_t level) {

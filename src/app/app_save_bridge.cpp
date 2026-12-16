@@ -273,24 +273,24 @@ LayerId arrive_head(SaveBridgeCtx& ctx, game::RideResult ride, int landHub) {
     return ctx.activeLayer;
 }
 
-void arrive_refresh(SaveBridgeCtx& ctx, LiftRideState& lift, LayerId nl) {
-    const auto tR0 = std::chrono::steady_clock::now();
+// Б14/З11 шаг 1: одна копия прибытия вместо четырёх. Заселение уже случилось
+// при загрузке модуля — прибытие телам их записи оставляет, респавна нет.
+void arrive_settle(SaveBridgeCtx& ctx, LiftRideState& lift, LayerId nl,
+                   std::uint64_t tick) {
     game::rooms_declare(
         ctx.floorRooms, ctx.currentFloor, *spec_for_floor(ctx.currentFloor),
         ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor));
     game::rooms_bake_anchors(ctx.floorRooms, ctx.stack.layer(nl));
+    lift.arrivedRestored = floor_entity_half(ctx, nl, ctx.currentFloor, tick);
+}
+
+void arrive_refresh(SaveBridgeCtx& ctx, LiftRideState& lift, LayerId nl) {
+    const auto tR0 = std::chrono::steady_clock::now();
+    arrive_settle(ctx, lift, nl, ctx.simTick);
     const auto tR1 = std::chrono::steady_clock::now();
-    refresh_floor_mobs(ctx.reg, ctx.stack.layer(nl), ctx.currentFloor, nl,
-                       ctx.simTick);
-    const auto tR2 = std::chrono::steady_clock::now();
-    lift.arrivedRestored =
-        floor_entity_half(ctx, nl, ctx.currentFloor, ctx.simTick);
-    const auto tR3 = std::chrono::steady_clock::now();
     std::fprintf(stderr,
-                 "[entry] refresh: rooms %.0f | mobs %.0f | "
-                 "entities+light %.0f ms\n",
-                 elapsed_ms(tR0, tR1), elapsed_ms(tR1, tR2),
-                 elapsed_ms(tR2, tR3));
+                 "[entry] refresh: rooms+entities %.0f ms\n",
+                 elapsed_ms(tR0, tR1));
 }
 
 void arrive_doors_nav(SaveBridgeCtx& ctx, const LiftRideState& lift, LayerId nl,
@@ -508,13 +508,7 @@ void load_floor_initial(SaveBridgeCtx& ctx, LiftRideState& lift, int floorNo,
             cam.pitch = ctx.customPitch;
         }
         const LayerId l0 = ctx.reg.get<Transform>(ctx.player).layer;
-        game::rooms_declare(
-            ctx.floorRooms, ctx.currentFloor, *spec_for_floor(ctx.currentFloor),
-            ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor));
-        game::rooms_bake_anchors(ctx.floorRooms, ctx.stack.layer(l0));
-        refresh_floor_mobs(ctx.reg, ctx.stack.layer(l0), ctx.currentFloor, l0,
-                           0);
-        lift.arrivedRestored = floor_entity_half(ctx, l0, ctx.currentFloor, 0);
+        arrive_settle(ctx, lift, l0, 0);
         game::rooms_supply_rebuild(ctx.floorRooms, ctx.reg, l0);
         report_floor_places(ctx.reg, ctx.floorRooms, l0, ctx.currentFloor);
         game::floor_declare_doors(
@@ -1110,14 +1104,7 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     }
     game::noise_clear(ctx.noiseField);
     stop_spatial_audio(ctx);
-    game::rooms_declare(
-        ctx.floorRooms, ctx.currentFloor, *spec_for_floor(ctx.currentFloor),
-        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor));
-    game::rooms_bake_anchors(ctx.floorRooms, ctx.stack.layer(nl));
-    refresh_floor_mobs(ctx.reg, ctx.stack.layer(nl), ctx.currentFloor, nl,
-                       ctx.simTick);
-    lift.arrivedRestored =
-        floor_entity_half(ctx, nl, ctx.currentFloor, ctx.simTick);
+    arrive_settle(ctx, lift, nl, ctx.simTick);
     diffusion_driver_on_floor_built(ctx.diffusionDriver, ctx.stack.layer(nl),
                                     nl);
     game::rooms_supply_rebuild(ctx.floorRooms, ctx.reg, nl);
