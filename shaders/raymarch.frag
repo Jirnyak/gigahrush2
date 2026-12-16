@@ -374,7 +374,7 @@ Hit march(vec3 ro, vec3 rd, float tCap) {
             if (t > tCap) break;
             bvec3 hitA = bvec3(bxMin, byMin, !bxMin && !byMin);
             ivec3 maxS = mix(c - (bc << 3), (bc << 3) + 7 - c, posStp);
-            ivec3 advS = clamp(ivec3(floor((vec3(t) - tMax) / tDelta)) + 1, ivec3(0), maxS);
+            ivec3 advS = clamp(ivec3(floor((vec3(t) - tMax) * (abs(rd) * kInvCell))) + 1, ivec3(0), maxS);
             ivec3 nonAxisS = mix(ivec3(0), advS, greaterThanEqual(vec3(t), tMax));
             c += stp * mix(nonAxisS, rem, hitA);
             tMax = mix(tMax + vec3(nonAxisS) * tDelta, bMax + tDelta, hitA);
@@ -537,7 +537,7 @@ float giga_shadow(vec3 p, vec3 dirToLight, float dist) {
             if (t > dist) return 1.0;
             bvec3 hitA = bvec3(bxMin, byMin, !bxMin && !byMin);
             ivec3 maxS = mix(c - (bc << 3), (bc << 3) + 7 - c, posStp);
-            ivec3 advS = clamp(ivec3(floor((vec3(t) - tMax) / tDelta)) + 1, ivec3(0), maxS);
+            ivec3 advS = clamp(ivec3(floor((vec3(t) - tMax) * (abs(rd) * kInvCell))) + 1, ivec3(0), maxS);
             ivec3 nonAxisS = mix(ivec3(0), advS, greaterThanEqual(vec3(t), tMax));
             c += stp * mix(nonAxisS, rem, hitA);
             tMax = mix(tMax + vec3(nonAxisS) * tDelta, bMax + tDelta, hitA);
@@ -893,9 +893,11 @@ void main() {
 
     lit += albedo * kMatEmissive[mid];
 
-    float ndv = clamp(dot(n, V), 0.0, 1.0);
-    float rimW = (1.0 - ndv) * (1.0 - ndv);
-    lit += vec3(0.016, 0.020, 0.026) * (rimW * ao);
+    if ((skip & kSkipRmLit) == 0u) {
+        float ndv = clamp(dot(n, V), 0.0, 1.0);
+        float rimW = (1.0 - ndv) * (1.0 - ndv);
+        lit += vec3(0.016, 0.020, 0.026) * fog_biome_tint(pc.fog.w) * (rimW * ao);
+    }
 
     float samosborPulse = ub.timeParams.y;
     float timeSec = ub.timeParams.x;

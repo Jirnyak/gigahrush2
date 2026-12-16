@@ -52,6 +52,7 @@
 #include "render/gpu_cull_pass.h"
 #include "render/gpu_light_grid.h"
 #include "render/gpu_timer.h"
+#include "render/mem_tally.h"
 #include "render/prop_pass.h"
 #include "render/verlet_pass.h"
 #include "render/vk_device.h"
@@ -122,19 +123,55 @@ void draw_debug_overlay(const DebugOverlayCtx& ctx) {
                     ui.texMipSkip, ui.hasTexMipSkip ? "" : " (cfg default)");
         if (ctx.renderer.dev) {
             const gpu::VramBudgetInfo vb = ctx.renderer.dev->query_vram_budget();
-            ImGui::Text("vram: %.1f / %.1f MiB%s",
-                        static_cast<double>(vb.usageBytes) / (1024.0 * 1024.0),
-                        static_cast<double>(vb.budgetBytes) / (1024.0 * 1024.0),
-                        vb.hasExtBudget ? "" : " (no ext budget query)");
+            gpu::MemTallyEntry none[1];
+            VkDeviceSize ownBytes = 0;
+            gpu::mem_tally_snapshot(none, 0, &ownBytes);
+            const double usedMiB = static_cast<double>(vb.usageBytes) / (1024.0 * 1024.0);
+            const double budgMiB = static_cast<double>(vb.budgetBytes) / (1024.0 * 1024.0);
+            const double ownMiB = static_cast<double>(ownBytes) / (1024.0 * 1024.0);
+            const double pct = vb.budgetBytes > 0 ? (usedMiB * 100.0 / budgMiB) : 0.0;
+            if (pct >= 95.0)
+                ImGui::TextColored(crt::kDanger,
+                                   "vram: %.1f / %.1f MiB (%.0f%% | own %.1f MiB)%s",
+                                   usedMiB, budgMiB, pct, ownMiB,
+                                   vb.hasExtBudget ? "" : " (no ext)");
+            else if (pct >= 85.0)
+                ImGui::TextColored(crt::kAmber,
+                                   "vram: %.1f / %.1f MiB (%.0f%% | own %.1f MiB)%s",
+                                   usedMiB, budgMiB, pct, ownMiB,
+                                   vb.hasExtBudget ? "" : " (no ext)");
+            else
+                ImGui::Text("vram: %.1f / %.1f MiB (%.0f%% | own %.1f MiB)%s",
+                            usedMiB, budgMiB, pct, ownMiB,
+                            vb.hasExtBudget ? "" : " (no ext)");
         }
     }
-    if (ctx.lightGrid)
-        ImGui::Text("light-grid: %u lights | cell overflow %u | dropped %u",
-                    ctx.lightGrid->active_light_count(),
-                    ctx.lightGrid->cell_overflow(),
-                    ctx.lightGrid->overflow_dropped());
-    else
+    if (ctx.lightGrid) {
+        const std::uint32_t totalL = ctx.lightGrid->active_light_count();
+        const std::uint32_t statL = ctx.lightGrid->static_count();
+        const std::uint32_t dynL = totalL >= statL ? (totalL - statL) : 0u;
+        const std::uint32_t ov = ctx.lightGrid->cell_overflow();
+        const std::uint32_t ovPeak = ctx.lightGrid->cell_overflow_peak();
+        const std::uint32_t drop = ctx.lightGrid->overflow_dropped();
+        const std::uint32_t bPeak = ctx.lightGrid->dyn_bucket_peak_occupancy();
+        const std::uint32_t shBud = ctx.lightGrid->adaptive_shadow_budget();
+        const bool warn = ov > 0u || drop > 0u || bPeak >= gpu::kDynBucketSlots;
+        if (warn)
+            ImGui::TextColored(
+                drop > 0u ? crt::kDanger : crt::kAmber,
+                "light-grid: %u (%u+%u dyn) | ov %u (peak %u, %u f) | drop %u | bkt %u/%u | sh %u | skip %u",
+                totalL, statL, dynL, ov, ovPeak, ctx.lightGrid->overflow_frames(),
+                drop, bPeak, gpu::kDynBucketSlots, shBud,
+                ctx.lightGrid->dispatches_skipped());
+        else
+            ImGui::Text(
+                "light-grid: %u (%u+%u dyn) | ov %u (peak %u, %u f) | drop %u | bkt %u/%u | sh %u | skip %u",
+                totalL, statL, dynL, ov, ovPeak, ctx.lightGrid->overflow_frames(),
+                drop, bPeak, gpu::kDynBucketSlots, shBud,
+                ctx.lightGrid->dispatches_skipped());
+    } else {
         ImGui::TextUnformatted("light-grid: - (not wired)");
+    }
     ImGui::Text("mirror: dirty %u | up %u cells %.1f KiB | pages %u%s",
                 ctx.voxelMirror.dirty_backlog(),
                 ctx.voxelMirror.last_flush_cells(),
@@ -336,6 +373,7 @@ void draw_debug_overlay(const DebugOverlayCtx& ctx) {
                         open, ctx.containerTake);
         }
         if (ctx.saveLine && ctx.saveLine[0] &&
+            ctx.simTick >= ctx.saveLineAt &&
             ctx.simTick - ctx.saveLineAt < 6u * kSimHz)
             ImGui::TextUnformatted(ctx.saveLine);
         ImGui::Text("loot %d rub (%d/%d slots) | band E%u", carried, slots,
@@ -541,6 +579,7 @@ void draw_debug_overlay(const DebugOverlayCtx& ctx) {
                     game::samosbor_duty01(ctx.currentFloor) * 100.0f,
                     ctx.samosborCycles, fogScale, ctx.samosborDamage);
         if (ctx.elevDiagLine && ctx.elevDiagLine[0] &&
+            ctx.simTick >= ctx.elevDiagAt &&
             ctx.simTick - ctx.elevDiagAt < 8u * kSimHz)
             ImGui::TextColored(crt::kPhosphor, "%s", ctx.elevDiagLine);
         if (ctx.reg.valid(ctx.player) && ctx.activeLayer != kInvalidLayer) {

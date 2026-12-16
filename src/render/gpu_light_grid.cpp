@@ -726,7 +726,9 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
             const float dSq = dx * dx + dy * dy + dz * dz;
             const float r2 = r * r;
             if (dSq > r2) return 1e30f;
-            return (dSq / r2) / std::max(lt.colorIntensity.w, 0.05f);
+            float score = ((dSq / r2) + 0.04f) / std::max(lt.colorIntensity.w, 0.05f);
+            if (lt.dirCone.w > -1.5f) score *= 0.25f;
+            return score;
         };
         uint32_t overflowed = 0;
         for (uint32_t i = staticCount_; i < uploadCount; ++i) {

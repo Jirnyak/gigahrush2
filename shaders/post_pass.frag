@@ -40,7 +40,7 @@ float ign_grain(vec2 p) {
 }
 
 float filmic_scurve(float v) {
-    float t = v * (v + 0.026) / (v + 0.040) * 1.12;
+    float t = v * (v + 0.032) / (v + 0.040) * 1.10;
     return t / (1.0 + max(t - 0.72, 0.0) * 0.42);
 }
 
@@ -237,5 +237,10 @@ void main() {
         col = max(col + vec3((n1 - n2) * grainAmp * grainWeight) * edgeMask, vec3(0.0));
     }
 
-    outColor = vec4(clamp(soft_shoulder(sanitize_color(col)), 0.0, 1.0), 1.0);
+    vec3 outRgb = clamp(soft_shoulder(sanitize_color(col)), 0.0, 1.0);
+    float dMask = step(1e-5, max(outRgb.r, max(outRgb.g, outRgb.b)));
+    float d0 = ign_grain(gl_FragCoord.xy);
+    float d1 = ign_grain(gl_FragCoord.xy + vec2(17.0, 31.0));
+    outRgb = clamp(outRgb + vec3((d0 - d1) * (1.0 / 255.0) * dMask), 0.0, 1.0);
+    outColor = vec4(outRgb, 1.0);
 }
