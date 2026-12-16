@@ -22,6 +22,11 @@ namespace giga::game {
 // id стаи — байт по кругу: совпадение безвредно, общий id даёт лишь общую цель прогулки
 inline constexpr std::uint32_t kPackIdSpan = 255;
 
+// 9 клеток (18 м): холл лифта 6 м + запас за пределами ближней атаки (3.1 м) и мгновенного агра
+inline constexpr int kMobHubSafeRadiusCells = 9;
+// 8 клеток (16 м): дистанция защиты вокруг уже стоящих живых тел слоя
+inline constexpr int kMobBodySafeRadiusCells = 8;
+
 // FloorSpec stores hostility as 0..1; the budgets want danger 1..5.
 std::uint8_t danger_for_hostility(float hostility);
 
