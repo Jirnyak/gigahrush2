@@ -227,6 +227,7 @@ ask_routes,АРХИВ И ГИДРОПОНИКА,,,,,route_archive_hydro,связ
 ask_routes,ГИДРОПОНИКА И ХРУЩИ,,,,,route_hydro_khrushi,доставка пайков с Гидропоники #9 в Хрущи #6
 ask_routes,СВОДКА ПО ВАШЕЙ СЛУЖБЕ,,,,,brief_faction,как фракция собеседника держит этажи
 ask_routes,ПРО ВЕРХНИЕ ЯРУСЫ,,,,,ask_upper_floors,подменю #12 #13 #14 #15
+ask_routes,ПРО ЦВЕТА И ЗВУК СТОЯКОВ,,,,,lore_lifts,памятка BS-04: цвета лифтовых стояков и звуковой компас
 ask_upper_floors,ПРО САНЧАСТЬ (#12),,,,,ask_infirmary,карантин автоклавная медсклад
 ask_upper_floors,ПРО ПОДСТАНЦИЮ (#13),,,,,ask_substation,масло подполье ржавый стык
 ask_upper_floors,ПРО БАЗАР (#14),,,,,ask_bazaar,шанхай лавки токарь контрабанда
