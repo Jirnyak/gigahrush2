@@ -165,6 +165,41 @@ void ar_place_lift_beacons_and_foyers(const FloorPlaceCtx& ctx,
                            PropId::BareBulb, light_row("emergency_red_plafon"),
                            0.25f) != entt::null)
             ++placed;
+
+        switch (hub) {
+        case 0:
+            if (ar_place_stand(ctx, hx - 5, hy - 2, 2, 1u, PropId::Sofa) !=
+                entt::null)
+                ++placed;
+            if (ar_place_stand(ctx, hx - 5, hy + 3, 2, 1u, PropId::Bucket) !=
+                entt::null)
+                ++placed;
+            break;
+        case 1:
+            if (ar_place_stand(ctx, hx + 6, hy - 2, 2, 0u, PropId::LabBench) !=
+                entt::null)
+                ++placed;
+            if (ar_place_stand(ctx, hx + 6, hy + 3, 2, 0u,
+                               PropId::VacuumCleaner) != entt::null)
+                ++placed;
+            break;
+        case 2:
+            if (ar_place_stand(ctx, hx - 5, hy - 2, 2, 1u,
+                               PropId::BoilerUnit) != entt::null)
+                ++placed;
+            if (ar_place_stand(ctx, hx - 5, hy + 3, 2, 1u,
+                               PropId::WaterBarrel) != entt::null)
+                ++placed;
+            break;
+        case 3:
+            if (ar_place_stand(ctx, hx + 6, hy - 2, 2, 0u, PropId::BedCot) !=
+                entt::null)
+                ++placed;
+            if (ar_place_stand(ctx, hx + 6, hy + 3, 2, 0u, PropId::Bench) !=
+                entt::null)
+                ++placed;
+            break;
+        }
     }
 }
 
@@ -657,6 +692,38 @@ void ar_place_cryo_yards(const FloorPlaceCtx& ctx, std::uint32_t& placed) {
     }
 }
 
+void ar_place_chief_office(const FloorPlaceCtx& ctx, ArLightBudget& budget,
+                           std::uint32_t& placed) {
+    const InteractId iTerm = interact_row("terminal");
+    const LightId lTerm = light_row("terminal");
+
+    if (ar_place_crate(ctx, 61, 30, 2, 1u, PropId::SupplyCrate,
+                       container_row("nii_locker"), 910u) != entt::null)
+        ++placed;
+    const Entity term = ar_place_stand(ctx, 63, 30, 2, 1u, PropId::Terminal);
+    if (term != entt::null) {
+        attach_prop_interact(ctx.reg, term, iTerm);
+        if (budget.used < budget.cap && lTerm != kNoLight) {
+            attach_prop_light(ctx.reg, term, lTerm);
+            ++budget.used;
+        }
+        ++placed;
+    }
+    if (ar_place_stand(ctx, 61, 32, 2, 3u, PropId::KitchenTable) != entt::null)
+        ++placed;
+    if (ar_place_stand(ctx, 62, 33, 2, 3u, PropId::MetalChair) != entt::null)
+        ++placed;
+    if (ar_place_stand(ctx, 63, 32, 2, 0u, PropId::Sofa) != entt::null)
+        ++placed;
+    if (ar_place_stand(ctx, 60, 33, 2, 2u, PropId::Radiator) != entt::null)
+        ++placed;
+    if (ar_place_stand(ctx, 64, 33, 2, 2u, PropId::NoticeBoard) != entt::null)
+        ++placed;
+    if (ar_place_light(ctx, budget, 62, 31, 10, kFaceNegZ, PropId::BareBulb,
+                       light_row("flat_bulb"), 0.3f) != entt::null)
+        ++placed;
+}
+
 void ar_place_secrets(const FloorPlaceCtx& ctx, ArLightBudget& budget,
                       std::uint32_t& placed) {
     const LightId lRed = light_row("emergency_red_plafon");
@@ -750,6 +817,7 @@ std::uint32_t archive_place(const FloorPlaceCtx& ctx) {
     ar_place_canyon_lights_and_props(ctx, budget, placed);
     ar_place_upper_gallery_and_subfloor(ctx, budget, placed);
     ar_place_cryo_yards(ctx, placed);
+    ar_place_chief_office(ctx, budget, placed);
     ar_place_secrets(ctx, budget, placed);
     return placed;
 }
