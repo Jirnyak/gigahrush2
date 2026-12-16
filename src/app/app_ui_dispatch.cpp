@@ -1738,6 +1738,35 @@ void draw_screens(GameUiDispatchCtx& ctx) {
             ImGui::TextColored(crt::kPhosphor, "НОВАЯ ВАХТА // СЛОТ");
             if (gpu::imgui_font_heading()) ImGui::PopFont();
             ImGui::Separator();
+            {
+                const bool wm = ui_runtime_config().watchMode;
+                ImGui::TextColored(crt::kPhosphorDim, "РЕЖИМ ЗАПИСИ:");
+                ImGui::SameLine();
+                if (ImGui::Button(wm ? "[ ВАХТА ]" : "  ВАХТА  ")) {
+                    if (!wm) {
+                        ui_runtime_config_mut().watchMode = true;
+                        (void)ui_cfg_save(app_paths().ui_config_file().c_str(),
+                                          ui_runtime_config());
+                    }
+                }
+                ImGui::SameLine();
+                if (ImGui::Button(!wm ? "[ СВОБОДНАЯ ]" : "  СВОБОДНАЯ  ")) {
+                    if (wm) {
+                        ui_runtime_config_mut().watchMode = false;
+                        (void)ui_cfg_save(app_paths().ui_config_file().c_str(),
+                                          ui_runtime_config());
+                    }
+                }
+                ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 340.0f);
+                if (wm)
+                    ImGui::TextDisabled(
+                        "Запись — за гермодверью, в лифте и в опорных блоках (#6/#14/#-1).");
+                else
+                    ImGui::TextDisabled(
+                        "Свободная запись: F5 срабатывает в любом месте этажа.");
+                ImGui::PopTextWrapPos();
+                ImGui::Spacing();
+            }
             if (pendingOverwriteSlot > 0) {
                 ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 280.0f);
                 ImGui::TextColored(

@@ -116,6 +116,17 @@ void tab_controls(SettingsCtx& c, SettingsRequest& req) {
     const float ctrlW = std::min(220.0f, std::max(120.0f, availW * 0.48f));
     const float listW = std::min(580.0f, availW);
 
+    ImGui::TextColored(crt::kPhosphor, "ЗАПИСЬ И ВАХТА");
+    if (ImGui::Checkbox("Режим Вахты (запись только в укрытиях)", &g_runtimeCfg.watchMode)) {
+        req.uiChanged = true;
+    }
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::min(520.0f, availW));
+    ImGui::TextDisabled(
+        "Вахта: F5 работает за гермодверью, в лифте и в опорных блоках. "
+        "Снимите галочку — и F5 сработает где угодно. Задать можно и на экране «Новая вахта».");
+    ImGui::PopTextWrapPos();
+    ImGui::Separator();
+
     ImGui::TextColored(crt::kPhosphor, "МЫШЬ И ГЕЙМПАД");
     ImGui::PushItemWidth(ctrlW);
     {
@@ -732,6 +743,9 @@ bool ui_cfg_load(const char* uiCfgPath, UiConfig& out, bool applyHud) {
         } else if (match_key(p, "gamepad_sens", rest) && parse_float_finite(rest, fv)) {
             out.gamepadSensitivity = std::clamp(fv, 0.30f, 3.00f);
             out.hasExtended = true;
+        } else if (match_key(p, "watch_mode", rest) && parse_bool_flag(rest, bv)) {
+            out.watchMode = bv;
+            out.hasExtended = true;
         }
     }
     const bool readErr = std::ferror(f) != 0;
@@ -774,6 +788,7 @@ bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg) {
         merged.pauseOnFocusLost = g_runtimeCfg.pauseOnFocusLost;
         merged.gamepadDeadzone = g_runtimeCfg.gamepadDeadzone;
         merged.gamepadSensitivity = g_runtimeCfg.gamepadSensitivity;
+        merged.watchMode = g_runtimeCfg.watchMode;
         merged.hasExtended = true;
     }
     g_runtimeCfg = merged;
@@ -831,7 +846,7 @@ bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg) {
                    "safe_no_flicker %d\ncrt_scanlines_on %d\ncrt_grain %.4f\n"
                    "crt_aberration %.5f\ncrt_vignette_on %d\ncolorblind_mode %d\n"
                    "fps_cap %d\npause_on_focus_lost %d\ngamepad_deadzone %.3f\n"
-                   "gamepad_sens %.3f\n",
+                   "gamepad_sens %.3f\nwatch_mode %d\n",
                    static_cast<double>(std::clamp(merged.mouseSensitivity, kSensMin, kSensMax)),
                    merged.invertY ? 1 : 0,
                    static_cast<double>(std::clamp(merged.uiScale, 0.75f, 1.75f)),
@@ -845,7 +860,8 @@ bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg) {
                    std::clamp(merged.fpsCap, 0, 240),
                    merged.pauseOnFocusLost ? 1 : 0,
                    static_cast<double>(std::clamp(merged.gamepadDeadzone, 0.05f, 0.40f)),
-                   static_cast<double>(std::clamp(merged.gamepadSensitivity, 0.30f, 3.00f))) >= 0);
+                   static_cast<double>(std::clamp(merged.gamepadSensitivity, 0.30f, 3.00f)),
+                   merged.watchMode ? 1 : 0) >= 0);
     if (std::fflush(f) != 0) writeOk = false;
     if (std::ferror(f) != 0) writeOk = false;
     if (std::fclose(f) != 0) writeOk = false;

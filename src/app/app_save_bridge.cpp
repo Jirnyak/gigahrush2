@@ -19,6 +19,7 @@
 #include "app/app_particle_bridge.h"
 #include "app/app_paths.h"
 #include "app/app_prof_stats.h"
+#include "app/settings_ui.h"
 #include "app/crash_log.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
@@ -562,16 +563,24 @@ void sync_seam(SaveBridgeCtx& ctx, LayerId layer, bool keep) {
 }
 
 bool watch_mode_enabled() {
-    static const bool enabled = [] {
-        if (const char* freeSave = std::getenv("GIGA_FREE_SAVE")) {
-            if (std::atol(freeSave) != 0) return false;
-        }
-        if (const char* wm = std::getenv("GIGA_WATCH_MODE")) {
-            return std::atol(wm) != 0;
-        }
-        return true;
+    // ENV сильнее настроек; без ENV режим живёт в UiConfig и меняется на ходу.
+    static const bool envSet = [] {
+        return std::getenv("GIGA_FREE_SAVE") != nullptr ||
+               std::getenv("GIGA_WATCH_MODE") != nullptr;
     }();
-    return enabled;
+    if (envSet) {
+        static const bool enabled = [] {
+            if (const char* freeSave = std::getenv("GIGA_FREE_SAVE")) {
+                if (std::atol(freeSave) != 0) return false;
+            }
+            if (const char* wm = std::getenv("GIGA_WATCH_MODE")) {
+                return std::atol(wm) != 0;
+            }
+            return true;
+        }();
+        return enabled;
+    }
+    return ui_runtime_config().watchMode;
 }
 
 bool save_run_now(SaveBridgeCtx& ctx, LiftRideState& lift,
