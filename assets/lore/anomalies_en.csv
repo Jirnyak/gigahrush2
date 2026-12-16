@@ -1,0 +1,8 @@
+id,mode,weight,duration_pct,spawn_pct,seal_shift_s,name_en,effect_en,note_en
+classic,called,60,100,100,0,Standard (GOST-S),"violet fog burns the lungs, creatures crawl through every gap","common wave: thick violet fog from the first second and standard shelter window"
+wet,called,20,108,105,2,Heavy Damp,"cold condensation coats the floor, every footstep carries far","wet surge: runs longer (108%), blast doors slam 2s earlier, and footsteps ring farther across wet concrete"
+electric,called,16,95,100,4,Ozone Surge,"lamps pop and shatter, hair stands on end, blast doors trip early","air goes bone dry and smells of welding, ceiling lamps blow out, and overheated relays slam the seal 4s early"
+meat,called,14,115,118,0,Red Biological,"walls turn warm and slick, far more creatures pour in","concrete warms to the touch, brown damp pools in the corners, wave lasts longer (115%) and spawn pressure rises (118%)"
+maronary,called,4,82,78,-2,Maronary,"your own belongings stop feeling like yours","rare ownership shift: familiar tools in your hands feel foreign, wave ends sooner (82%), seals drop 2s later"
+istotit,called,3,92,52,3,Istotit,"fewer shelters than people crowding the locked doors","rare shelter squeeze: fewer creatures (52%), yet blast doors slam 3s early and stragglers get shut in the hall"
+veretar,called,4,96,78,-1,Veretar,"something vanishes and leaves dry white sand behind","rare shift: leaves warm dry white sand where a person or mug just stood, even with doors bolted from inside"
