@@ -551,6 +551,18 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
         }
     }
 
+    if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                           salt ^ 0xB201u, kReaModCoreX + 19, kReaModCoreY + 5,
+                           2, upFace, anchor_face_pack(0, +1), PropId::Lathe,
+                           interact_row("lathe"), kNoLight, kReaCrateNone))
+        ++placed;
+    if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                           salt ^ 0xB202u, kReaModCoreX + 19, kReaModCoreY - 5,
+                           2, upFace, anchor_face_pack(0, -1),
+                           PropId::Workbench, interact_row("workbench"),
+                           kNoLight, kReaCrateNone))
+        ++placed;
+
     for (int t = 0; t < 2; ++t) {
         const int ceilZ = t == 0 ? 8 : 19;
         for (int c : {16, 80}) {
@@ -684,6 +696,31 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                                0.040f, 0.28f, kReaCrateNone, ctx.number,
                                salt ^ 0xA0Cu) != entt::null)
         ++placed;
+    if (rea_place_wall_fixture(reg, world, layer, 96, 112, 4,
+                               anchor_face_pack(0, +1), PropId::SignQuarantine,
+                               0.040f, 0.28f, kReaCrateNone, ctx.number,
+                               salt ^ 0xA0Du) != entt::null)
+        ++placed;
+    if (rea_place_wall_fixture(reg, world, layer, 96, 120, 4,
+                               anchor_face_pack(0, +1), PropId::SignBiohazard,
+                               0.040f, 0.28f, kReaCrateNone, ctx.number,
+                               salt ^ 0xA0Eu) != entt::null)
+        ++placed;
+    if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                           salt ^ 0xA0Fu, 108, 118, 2, upFace,
+                           anchor_face_pack(0, -1), PropId::ToiletPan,
+                           interact_row("toilet_pan"), kNoLight, kReaCrateNone))
+        ++placed;
+    if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                           salt ^ 0xA10u, 108, 116, 2, upFace,
+                           anchor_face_pack(0, -1), PropId::Sink,
+                           interact_row("sink"), kNoLight, kReaCrateNone))
+        ++placed;
+    if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                           salt ^ 0xA11u, 106, 121, 2, upFace,
+                           anchor_face_pack(0, +1), PropId::MedicineCabinet,
+                           kNoInteract, kNoLight, kReaCrateMedCabinet))
+        ++placed;
     if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
                            salt ^ 0xA04u, 118, 118, 2, upFace,
                            anchor_face_pack(0, -1), PropId::Autoclave,
@@ -699,6 +736,48 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                            anchor_face_pack(1, -1), PropId::SupplyCrate,
                            kNoInteract, kNoLight, kReaCrateNiiLocker))
         ++placed;
+
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t hx = 0u, hy = 0u;
+        fast_hub_cell(hub, hx, hy);
+        const int cx = static_cast<int>(hx);
+        const int cy = static_cast<int>(hy);
+        const int dxs = (kReaModCoreX > cx) - (kReaModCoreX < cx);
+        const int ax = cx + dxs * 8;
+        const int bx = cx + dxs * 7;
+        const std::uint32_t th =
+            hash_u32(salt ^ (0x7EC00u + static_cast<std::uint32_t>(hub)));
+        if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number, th, ax,
+                               cy, 2, upFace, anchor_face_pack(0, -dxs),
+                               PropId::PowerTransformer, kNoInteract, kNoLight,
+                               kReaCrateNone))
+            ++placed;
+        if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number, th ^ 1u,
+                               ax, cy - 1, 2, upFace, anchor_face_pack(0, -dxs),
+                               PropId::GasCylinder, kNoInteract, kNoLight,
+                               kReaCrateNone))
+            ++placed;
+        if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number, th ^ 2u,
+                               ax, cy + 1, 2, upFace, anchor_face_pack(0, -dxs),
+                               PropId::CableDrum, kNoInteract, kNoLight,
+                               kReaCrateNone))
+            ++placed;
+        if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number, th ^ 3u,
+                               bx, cy - 1, 2, upFace, anchor_face_pack(0, -dxs),
+                               PropId::WaterBarrel, kNoInteract, kNoLight,
+                               kReaCrateNone))
+            ++placed;
+        if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number, th ^ 4u,
+                               bx, cy, 2, upFace, anchor_face_pack(0, -dxs),
+                               PropId::WaterValve, kNoInteract, kNoLight,
+                               kReaCrateNone))
+            ++placed;
+        if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number, th ^ 5u,
+                               bx, cy + 1, 2, upFace, anchor_face_pack(0, -dxs),
+                               PropId::SupplyCrate, kNoInteract, kNoLight,
+                               kReaCrateTechCloset))
+            ++placed;
+    }
 
     const int s1cx = s1Idx == 0 ? 23 : (s1Idx == 1 ? 73 : (s1Idx == 2 ? 38 : 58));
     const int s1cy = s1Idx == 0 ? 38 : (s1Idx == 1 ? 58 : (s1Idx == 2 ? 23 : 73));
