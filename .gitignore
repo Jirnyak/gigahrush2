@@ -1,6 +1,7 @@
 # Build output
 /build/
 /build-win/
+/build-synt/
 /out/
 
 # CMake FetchContent caches live under build/, but guard the source tree too.
