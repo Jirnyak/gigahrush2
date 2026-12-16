@@ -213,6 +213,7 @@ void hp_place_domes(const FloorPlaceCtx& ctx, HpLightBudget& budget,
     const InteractId iTable = interact_row("kitchen_table");
     const InteractId iBench = interact_row("bench");
     const InteractId iTerm = interact_row("terminal");
+    const InteractId iFountain = interact_row("drinking_fountain");
 
     struct DomeDef {
         int x0, y0, x1, y1, midX, midY, sumpX, sumpY;
@@ -370,6 +371,13 @@ void hp_place_domes(const FloorPlaceCtx& ctx, HpLightBudget& budget,
         if (hp_place_stand(ctx, d.x0 + 2, d.midY - 3, 2, 1u,
                            PropId::NoticeBoard) != entt::null)
             ++placed;
+        const Entity domeFnt =
+            hp_place_stand(ctx, d.x0 + 2, d.midY, 2, 1u,
+                           PropId::DrinkingFountain);
+        if (domeFnt != entt::null) {
+            attach_prop_interact(ctx.reg, domeFnt, iFountain);
+            ++placed;
+        }
         if (hp_place_stand(ctx, d.x0 + 2, d.midY + 3, 2, 1u,
                            PropId::ElectricalShield) != entt::null)
             ++placed;
@@ -451,6 +459,14 @@ void hp_place_domes(const FloorPlaceCtx& ctx, HpLightBudget& budget,
             if (hp_place_stand(ctx, cx - 1, cy, 10, 1u,
                                (ci & 1) == 0 ? PropId::MetalChair
                                              : PropId::WaterValve) != entt::null)
+                ++placed;
+            if (hp_place_crate(ctx, cx - 2, cy, 10, 1u, PropId::WoodBox,
+                               container_row("public_box"),
+                               630u + static_cast<std::uint32_t>(i * 8 + ci)) !=
+                entt::null)
+                ++placed;
+            if (hp_place_stand(ctx, cx + 2, cy, 10, 0u, PropId::Bucket) !=
+                entt::null)
                 ++placed;
         }
 
