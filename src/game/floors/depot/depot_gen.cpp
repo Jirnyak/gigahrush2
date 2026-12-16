@@ -707,13 +707,9 @@ void stamp_overhead_cranes_and_shafts(MacroGrid& g, SubField<CellType>& sm,
                 }
                 continue;
             }
-            for (int z = 10; z <= 11; ++z) {
+            for (int z = 9; z <= 10; ++z) {
                 for (int wz = 0; wz < kSubDim; ++wz)
                     put_bits(g, sm, cx, ty, z, wz, kThinBracket, mats().rust);
-            }
-            for (int wz = 1; wz <= 6; ++wz) {
-                put_bits(g, sm, cx, ty, 9, wz, kCargoBlock,
-                         (ty & 1) == 0 ? mats().tin : mats().rust);
             }
         }
     }

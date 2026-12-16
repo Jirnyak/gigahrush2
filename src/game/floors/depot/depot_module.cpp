@@ -265,7 +265,8 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             const int my = static_cast<int>(b0.y) + static_cast<int>(b0.sy) / 2;
             const LightId mainLid = herm
                 ? light_row("sodium_depot_lamp")
-                : light_row("drl_fluorescent");
+                : (decl[kVerbSocial] > 0 ? light_row("drl_fluorescent")
+                                         : light_row("welding_floodlight"));
             if (dp_try_hang_prop(reg, world, layer, occupied, mx, my, ceilZ,
                                  downFace, PropId::FloodLamp, mainLid, 0.16f,
                                  static_cast<float>(rh & 1u) * kHalfPi))
@@ -419,8 +420,8 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         for (int ti = 0; ti < 6; ++ti) {
             const int ty = kDpTrackY[ti];
             const PropId loadPid =
-                (ti & 1) == 0 ? PropId::FuelBarrel : PropId::SteelBall;
-            if (dp_try_hang_prop(reg, world, layer, occupied, cx, ty, 9,
+                (ti & 1) == 0 ? PropId::FuelBarrel : PropId::WaterBarrel;
+            if (dp_try_hang_prop(reg, world, layer, occupied, cx, ty, 12,
                                  downFace, loadPid, kNoLight, 0.25f, 0.0f))
                 ++placed;
         }
@@ -552,6 +553,19 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         }
     }
 
+    for (int ti = 0; ti < 6; ++ti) {
+        const int ty = kDpTrackY[ti];
+        for (int x = 8; x < kMacroDim; x += 48) {
+            const bool rightSide = ((x / 48) & 1) != 0;
+            if (dp_try_hang_prop(reg, world, layer, occupied, x,
+                                 rightSide ? ty + 1 : ty - 1, 3,
+                                 anchor_face_pack(1, rightSide ? -1 : +1),
+                                 PropId::FloodLamp,
+                                 light_row("bunker_cage_lamp"), 0.16f, 0.0f))
+                ++placed;
+        }
+    }
+
     for (int si = 0; si < 2; ++si) {
         const DpS1Candidate& sc = kDpS1Candidates[s1Pick[si]];
         const Entity ce = dp_try_stand_prop(
@@ -568,6 +582,20 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                               upFace, anchor_face_pack(1, sc.openDirY),
                               PropId::CableDrum, kNoInteract,
                               kNoLight) != entt::null)
+            ++placed;
+        const Entity de = dp_try_stand_prop(
+            reg, world, layer, occupied, sc.cx + 1, sc.hintY, 2, upFace,
+            anchor_face_pack(1, sc.openDirY), PropId::WoodBox, kNoInteract,
+            kNoLight);
+        if (de != entt::null) {
+            (void)attach_crate(
+                reg, de, container_row("depot_freight_car"), ctx.number,
+                spatial_hash(sc.cx + 1, sc.hintY, 2, salt ^ 0xD2053u));
+            ++placed;
+        }
+        if (dp_try_hang_prop(reg, world, layer, occupied, sc.cx + 1, sc.hintY,
+                             6, downFace, PropId::BareBulb,
+                             light_row("emergency_red_plafon"), 0.12f, 0.0f))
             ++placed;
         if (dp_try_hang_prop(reg, world, layer, occupied, sc.cx, sc.cy, 6,
                              downFace, PropId::BareBulb,
