@@ -698,6 +698,39 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                                         PropId::Radiator) != entt::null)
                     ++count;
             }
+            if (b == 3) {
+                const int nx = wrap_macro(cx - 2);
+                const int ny2 = wrap_macro(cy - 1);
+                if (grid.mask(nx, ny2, b).empty()) {
+                    const SurfaceFace snf = surface_face_at(
+                        grid, nx, ny2, b, anchor_face_pack(1, -1));
+                    if (snf.columns >= 32) {
+                        const float rec =
+                            static_cast<float>(snf.layer) * kVoxelSize;
+                        const float slide =
+                            0.5f * kCellSize - (0.5f * 0.080f + 0.02f);
+                        const vec3 npos{
+                            (static_cast<float>(nx) + 0.5f) * kCellSize,
+                            (static_cast<float>(ny2) + 0.5f) * kCellSize -
+                                (slide + rec),
+                            (static_cast<float>(b) + 0.5f) * kCellSize + 0.24f,
+                        };
+                        if (spawn_prop_from_id(reg, world, npos,
+                                               anchor_from_surface(snf),
+                                               PropId::NoticeBoard, layer,
+                                               0.0f) != entt::null)
+                            ++count;
+                    }
+                }
+                const int ex = wrap_macro(cx + 1);
+                const int ey2 = wrap_macro(cy - 2);
+                if (grid.mask(ex, ey2, b).empty() &&
+                    surface_face_at(grid, ex, ey2, b - 1, upFace).columns >= 56 &&
+                    place_prop_standing(reg, world, layer, ex, ey2, b - 1,
+                                        upFace, anchor_face_pack(1, -1),
+                                        PropId::ElectricalShield) != entt::null)
+                    ++count;
+            }
         }
     }
 
