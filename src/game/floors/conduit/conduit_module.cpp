@@ -88,6 +88,7 @@ void cn_place_hubs_and_aquariums(const FloorPlaceCtx& ctx,
     const InteractId iTerm = interact_row("terminal");
     const InteractId iFountain = interact_row("drinking_fountain");
     const InteractId iBench = interact_row("bench");
+    const InteractId iLab = interact_row("lab_bench");
 
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t hx8 = 0u, hy8 = 0u;
@@ -233,6 +234,22 @@ void cn_place_hubs_and_aquariums(const FloorPlaceCtx& ctx,
         if (cn_place_crate(ctx, ox + 5, oy + 15, 2, 2u, PropId::MedicineCabinet,
                            container_row("med_cabinet"),
                            220u + static_cast<std::uint32_t>(i)) != entt::null)
+            ++placed;
+        if (cn_place_crate(ctx, ox + 3, oy + 15, 2, 2u, PropId::SupplyCrate,
+                           container_row("nii_locker"),
+                           230u + static_cast<std::uint32_t>(i)) != entt::null)
+            ++placed;
+        const Entity lab =
+            cn_place_stand(ctx, ox + 6, oy + 15, 2, 2u, PropId::LabBench);
+        if (lab != entt::null) {
+            attach_prop_interact(ctx.reg, lab, iLab);
+            ++placed;
+        }
+        if (cn_place_stand(ctx, ox + 8, oy + 15, 2, 2u, PropId::MetalChair) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, ox + 10, oy + 15, 2, 2u, PropId::Autoclave) !=
+            entt::null)
             ++placed;
     }
 }
@@ -473,6 +490,12 @@ void cn_place_labyrinth_and_secret_s2(const FloorPlaceCtx& ctx,
         if (cn_place_stand(ctx, sx0 - 2, sy0, 2, 1u, PropId::WaterValve) !=
             entt::null)
             ++placed;
+        if (cn_place_stand(ctx, sx0 + 6, sy0, 2, 0u, PropId::WaterBarrel) !=
+            entt::null)
+            ++placed;
+        if (cn_place_stand(ctx, sx0 + 6, sy0 + 2, 2, 2u,
+                           PropId::SignQuarantine) != entt::null)
+            ++placed;
     }
 
     static constexpr int kDeckSpots[8][2] = {
@@ -490,6 +513,16 @@ void cn_place_labyrinth_and_secret_s2(const FloorPlaceCtx& ctx,
                                             : PropId::GasCylinder) !=
                 entt::null)
                 ++placed;
+            if ((i & 3) == 0) {
+                if (cn_place_stand(ctx, dx + 1, dy - 1, fz, 2u,
+                                   PropId::AcidBarrel) != entt::null)
+                    ++placed;
+            }
+            if (i == 0) {
+                if (cn_place_stand(ctx, dx - 1, dy, fz, 2u,
+                                   PropId::SignBiohazard) != entt::null)
+                    ++placed;
+            }
             if (cn_place_stand(ctx, dx + 2, dy, fz, 0u,
                                (di == 0) ? PropId::CableDrum
                                          : PropId::WaterValve) != entt::null)
