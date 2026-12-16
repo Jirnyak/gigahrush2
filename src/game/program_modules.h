@@ -9,7 +9,6 @@
 #include "game/npc_pool.h"
 #include "game/program_table.h"
 #include "game/programs/dice.h"
-#include "game/programs/tape_decrypt.h"
 
 namespace giga::game {
 
@@ -21,7 +20,6 @@ struct ProgramModule {
 
 inline constexpr std::array<ProgramModule, kProgramModuleCount> kProgramModules = {{
     ProgramModule{&dice_start, &dice_move, &dice_slot},
-    ProgramModule{&tape_decrypt_start, &tape_decrypt_move, &tape_decrypt_slot},
 }};
 
 } // namespace giga::game
