@@ -1221,7 +1221,7 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
                 watchBlocked = true;
                 const char* msg =
                     "ВАХТА: запись под Самосбором запрещена — укройтесь за "
-                    "гермодверью или в лифте";
+                    "гермодверью или в лифте. Ослабить режим: Настройки — Управление";
                 if (ctx.saveLine && ctx.saveLineCap > 0)
                     std::snprintf(ctx.saveLine, ctx.saveLineCap, "%s", msg);
                 if (ctx.deedNote && ctx.deedNoteCap > 0)
@@ -1237,7 +1237,8 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
                 watchBlocked = true;
                 const char* msg =
                     "ВАХТА: запись только за гермодверью, в лифте или в "
-                    "опорном блоке (#6/#14/#-1)";
+                    "опорном блоке (#6/#14/#-1). Ослабить режим: Настройки — "
+                    "Управление";
                 if (ctx.saveLine && ctx.saveLineCap > 0)
                     std::snprintf(ctx.saveLine, ctx.saveLineCap, "%s", msg);
                 if (ctx.deedNote && ctx.deedNoteCap > 0)

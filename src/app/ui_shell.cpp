@@ -134,6 +134,10 @@ DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
         ImGui::EndDisabled();
         if (!d.hasSavedRun) {
             ImGui::TextDisabled("Нет сохранённой точки возврата");
+        } else if (d.savedRunHint[0] != '\0') {
+            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + contentW);
+            ImGui::TextDisabled("Откат: %s", d.savedRunHint);
+            ImGui::PopTextWrapPos();
         }
         if (ImGui::Button("НОВЫЙ ЗАБЕГ", btn)) {
             picked = DeathScreenAction::NewRun;

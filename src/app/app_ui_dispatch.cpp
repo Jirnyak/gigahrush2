@@ -264,14 +264,30 @@ void format_slot_meta(int slot, char* out, std::size_t cap) {
     out[0] = '\0';
     SlotMetaInfo meta{};
     if (slot_read_meta(slot, meta) && meta.valid) {
-        std::snprintf(out, cap, " — Эт.%d · %d/%d ЗДР · %d ₽",
-                      meta.floor, meta.hp, meta.maxHp,
-                      static_cast<int>(meta.accountRub));
+        if (meta.samosborCycles > 0u) {
+            std::snprintf(out, cap, " — Эт.%d · %d/%d ЗДР · %d ₽ · Самосборов: %u",
+                          meta.floor, meta.hp, meta.maxHp,
+                          static_cast<int>(meta.accountRub),
+                          static_cast<unsigned>(meta.samosborCycles));
+        } else {
+            std::snprintf(out, cap, " — Эт.%d · %d/%d ЗДР · %d ₽",
+                          meta.floor, meta.hp, meta.maxHp,
+                          static_cast<int>(meta.accountRub));
+        }
         return;
     }
     if (slot_occupied(slot)) {
         std::snprintf(out, cap, " (занят)");
     }
+}
+
+const char* save_reason_label_ru(const char* tag) {
+    if (std::strcmp(tag, "manual") == 0) return "F5";
+    if (std::strcmp(tag, "run_start") == 0) return "начало вахты";
+    if (std::strcmp(tag, "samosbor_end") == 0) return "после Самосбора";
+    if (std::strcmp(tag, "clean_exit") == 0) return "выход из игры";
+    if (std::strcmp(tag, "lift_arrival") == 0) return "прибытие лифта";
+    return tag;
 }
 
 const char* floor_title_ru(game::FloorKind kind) {
@@ -1920,6 +1936,22 @@ void draw_screens(GameUiDispatchCtx& ctx) {
 
     if (ctx.shell.screen == AppScreen::RunOver) {
         ctx.shell.death.hasSavedRun = slot_occupied(ctx.saveSlot);
+        if (ctx.shell.death.hasSavedRun) {
+            SlotMetaInfo sm{};
+            if (slot_read_meta(ctx.saveSlot, sm) && sm.valid) {
+                std::snprintf(
+                    ctx.shell.death.savedRunHint,
+                    sizeof ctx.shell.death.savedRunHint,
+                    "Эт.%d · %d/%d ЗДР · %d ₽ · запись: %s",
+                    sm.floor, sm.hp, sm.maxHp,
+                    static_cast<int>(sm.accountRub),
+                    save_reason_label_ru(sm.reason));
+            } else {
+                ctx.shell.death.savedRunHint[0] = '\0';
+            }
+        } else {
+            ctx.shell.death.savedRunHint[0] = '\0';
+        }
         const DeathScreenAction da =
             draw_death_screen_ui(ctx.shell, ctx.saveLine);
         if (da == DeathScreenAction::ContinueFromSave) {

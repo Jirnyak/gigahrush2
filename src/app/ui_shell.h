@@ -57,6 +57,8 @@ struct DeathSummary {
     std::int32_t containerTake = 0;
     std::uint64_t survivedTicks = 0;
     bool hasSavedRun = false;
+    // Человеку под кнопкой отката: этаж, здоровье и повод записи снимка.
+    char savedRunHint[128] = {};
 };
 
 enum class DeathScreenAction : std::uint8_t {
