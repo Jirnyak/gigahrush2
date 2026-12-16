@@ -847,6 +847,31 @@ void stamp_yard_collector(MacroGrid& g, SubField<CellType>& sm,
     }
 }
 
+void stamp_yard_rubble(const CityPlan& plan, MacroGrid& g,
+                       SubField<CellType>& sm, std::uint32_t seed,
+                       int number) {
+    const std::uint32_t salt = hash_u32(
+        seed ^ (static_cast<std::uint32_t>(number) * 0x9E3779B9u) ^ 0x7A1Du);
+    for (std::size_t di = 0; di < plan.doors.size(); ++di) {
+        const std::uint32_t h =
+            hash_u32(salt ^ static_cast<std::uint32_t>(di) * 0x9E3779B9u);
+        if ((h & 7u) != 0u) continue;
+        const Entrance& e = plan.doors[di];
+        const int ax = static_cast<int>(e.x) + 3 * static_cast<int>(e.dx);
+        const int ay = static_cast<int>(e.y) + 3 * static_cast<int>(e.dy);
+        const std::uint8_t s = plan.surf[p2(ax, ay)];
+        if (s != kSurfYard && s != kSurfPath) continue;
+        const std::uint64_t col = e.dy != 0
+            ? (((h >> 4) & 1u) != 0u ? 0x0F0F0F0F0F0F0F0Full
+                                     : 0xF0F0F0F0F0F0F0F0ull)
+            : (((h >> 4) & 1u) != 0u ? 0x00000000FFFFFFFFull
+                                     : 0xFFFFFFFF00000000ull);
+        for (int wz = 0; wz < 2; ++wz)
+            put_bits(g, sm, ax, ay, kKhrushiGroundCoord, wz, col,
+                     (wz & 1) == 0 ? mats().rubble_concrete : mats().rubble);
+    }
+}
+
 void stamp_secret_penal(MacroGrid& g, SubField<CellType>& sm,
                         const KhrushiSecretBox& sb) {
     const int x0 = static_cast<int>(sb.x0);
@@ -1109,6 +1134,7 @@ void generate_khrushi_floor(World& world, int number, const FloorSpec&,
     for (const Building& b : plan.bldgs) stamp_building(g, sm, b);
     for (const SkyBridge& br : plan.bridges) stamp_sky_bridge(g, sm, br);
     for (const KhrushiSecretBox& sb : plan.secrets) stamp_secret_penal(g, sm, sb);
+    stamp_yard_rubble(plan, g, sm, seed, number);
 
     std::vector<KhrushiPole> poles;
     khrushi_poles(seed, number, poles);
@@ -1147,6 +1173,14 @@ void generate_khrushi_floor(World& world, int number, const FloorSpec&,
                              0x1818181818181818ull, accent);
                     put_bits(g, sm, cx, cy - d, kKhrushiSlabZ, kSubDim - 1,
                              0x1818181818181818ull, accent);
+                    put_bits(g, sm, cx + d, cy, kKhrushiGroundCoord, 0,
+                             0x000000FFFF000000ull, mats().pipe_metal);
+                    put_bits(g, sm, cx - d, cy, kKhrushiGroundCoord, 0,
+                             0x000000FFFF000000ull, mats().pipe_metal);
+                    put_bits(g, sm, cx, cy + d, kKhrushiGroundCoord, 0,
+                             0x1818181818181818ull, mats().pipe_metal);
+                    put_bits(g, sm, cx, cy - d, kKhrushiGroundCoord, 0,
+                             0x1818181818181818ull, mats().pipe_metal);
                 }
             }
         }
