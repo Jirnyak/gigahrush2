@@ -639,10 +639,10 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
     };
 
     const LightId hubPrimary[4] = {
-        light_row("lift_beacon_cyan"),
-        light_row("sodium_depot_lamp"),
-        light_row("quartz_uv_lamp"),
         light_row("lift_beacon_red"),
+        light_row("lift_beacon_cyan"),
+        light_row("padic_stair_bulb"),
+        light_row("sodium_depot_lamp"),
     };
     const LightId hubSecondary[4] = {
         light_row("drl_fluorescent"),
@@ -661,6 +661,12 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
         if (hang_lamp(cx, cy + 2, 5, PropId::BareBulb, 0.25f,
                       hubSecondary[hub & 3]))
             ++count;
+        for (int b = 0; b <= kLastBase; b += kStorey) {
+            const int bz = b + 1;
+            if (hang_lamp(cx + 1, cy + 1, bz, PropId::PadicStairBulb, 0.3f,
+                          hubPrimary[hub & 3]))
+                ++count;
+        }
         for (int b : {3, 12, 24, 36}) {
             const int wx = wrap_macro(cx + 2);
             const int wy = wrap_macro(cy + 2);
@@ -722,6 +728,9 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                             ++count;
                     }
                 }
+                if (b == 3 && try_spawn_bulb(sx, sy, airZ,
+                                             light_row("padic_stair_bulb")))
+                    ++count;
 
                 if ((storeyIdx % 2) == 0 && b >= kStorey) {
                     const int cx = wrap_macro(sx - 1);
