@@ -528,6 +528,17 @@ void stamp_collapsed_bridge(MacroGrid& g, SubField<CellType>& sm,
     }
 }
 
+void stamp_acid_bypass_screen(MacroGrid& g, SubField<CellType>& sm) {
+    const AcidDeadEnd& ad = kAcidDeadEnds[0];
+    for (int dy = -2; dy <= 2; ++dy) {
+        if (dy == 0) continue;
+        for (int z = 3; z <= 5; ++z)
+            for (int wz = 0; wz < kSubDim; ++wz)
+                put_bits(g, sm, ad.cx + 3, ad.cy + dy, z, wz,
+                         0x0808080808080808ull, mats().rust);
+    }
+}
+
 void stamp_canal_exit_ramps_and_cover(MacroGrid& g, SubField<CellType>& sm) {
     for (int ay : kMainAxis) {
         for (int rx : {20, 84}) {
@@ -1203,6 +1214,7 @@ void generate_collector_floor(World& world, int number, const FloorSpec&,
     stamp_s2_shortcuts(g, sm, plan);
     stamp_rotunda_lift_marking(g, sm);
     stamp_rotunda_arches_gutters_streaks(g, sm);
+    stamp_acid_bypass_screen(g, sm);
 }
 
 std::uint32_t collector_doorways(int, std::uint32_t,
