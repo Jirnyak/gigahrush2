@@ -53,11 +53,15 @@
 #include "game/loot.h"
 #include "game/network.h"
 #include "game/npc_ref.h"
+#include "game/programs/relay_logic.h"
+#include "game/programs/signal_tuner.h"
+#include "game/programs/tape_decrypt.h"
 #include "game/prop_system.h"
 #include "game/rebake.h"
 #include "game/room.h"
 #include "game/rpg.h"
 #include "game/samosbor.h"
+#include "game/session.h"
 #include "input/input.h"
 #include "render/crt_style.h"
 #include "render/gpu_timer.h"
@@ -1592,6 +1596,299 @@ void draw_teller_modal(GameUiDispatchCtx& ctx) {
     }
 }
 
+Entity program_board_session(const GameUiDispatchCtx& ctx, std::uint8_t module) {
+    if (!ctx.reg.valid(ctx.convState.session)) return entt::null;
+    const game::Session* s =
+        ctx.reg.try_get<const game::Session>(ctx.convState.session);
+    if (s == nullptr || s->program >= game::kProgramCount) return entt::null;
+    return game::kProgramModule[s->program] == module ? ctx.convState.session
+                                                      : entt::null;
+}
+
+std::uint8_t program_board_seat(const GameUiDispatchCtx& ctx, Entity session) {
+    const std::uint8_t seat = game::session_seat_of(ctx.reg, session, ctx.player);
+    return seat < game::kProgramSeats ? seat : game::kNoSeat;
+}
+
+bool program_board_turn(const GameUiDispatchCtx& ctx, Entity session,
+                        std::uint8_t seat) {
+    return seat < game::kProgramSeats && game::session_live(ctx.reg, session) &&
+           game::session_active_seat(ctx.reg, session) == seat;
+}
+
+bool begin_program_window(const char* title, float w, float h) {
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    const float winW = std::clamp(w, 240.0f, std::max(240.0f, vp->WorkSize.x - 16.0f));
+    const float winH = std::clamp(h, 180.0f, std::max(180.0f, vp->WorkSize.y - 16.0f));
+    ImGui::SetNextWindowPos(
+        ImVec2(vp->WorkPos.x + vp->WorkSize.x - winW - 8.0f, vp->WorkPos.y + 8.0f),
+        ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(winW, winH), ImGuiCond_Always);
+    return ImGui::Begin(title, nullptr,
+                        ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar |
+                            ImGuiWindowFlags_NoScrollWithMouse);
+}
+
+void draw_tape_bits(const char* label, std::int32_t mask, std::int32_t ref,
+                    std::int32_t bits, float cell) {
+    const ImU32 on = ImGui::GetColorU32(crt::kPhosphor);
+    const ImU32 off = ImGui::GetColorU32(crt::kMuted);
+    const ImU32 bad = ImGui::GetColorU32(crt::kDanger);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    ImGui::TextUnformatted(label);
+    const float x0 = ImGui::GetCursorScreenPos().x;
+    for (std::int32_t b = bits - 1; b >= 0; --b) {
+        if (b != bits - 1) ImGui::SameLine(x0 + static_cast<float>(bits - 1 - b) * cell);
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        dl->AddRectFilled(p, ImVec2(p.x + cell, p.y + cell), crt::kCellBgU32);
+        const bool bit = ((mask >> b) & 1) != 0;
+        const bool same = (((mask ^ ref) >> b) & 1) == 0;
+        ImGui::PushStyleColor(
+            ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(bit ? (same ? on : bad) : off));
+        ImGui::Button(bit ? "\xE2\x96\x88" : "\xE2\x96\x91", ImVec2(cell, cell));
+        ImGui::PopStyleColor();
+    }
+}
+
+void draw_program_verdict(const GameUiDispatchCtx& ctx, Entity session,
+                          std::uint8_t seat, std::int32_t paid) {
+    if (game::session_live(ctx.reg, session)) return;
+    const std::uint8_t winner = game::session_winner(ctx.reg, session);
+    if (winner == seat) {
+        ImGui::TextColored(crt::kPhosphor, "ЗАЧТЕНО. ВЫПЛАТА: %d", paid);
+    } else if (winner < game::kProgramSeats) {
+        ImGui::TextColored(crt::kDanger, "ПРОВАЛ. ВЫПЛАТА: %d", paid);
+    } else {
+        ImGui::TextDisabled("СЕАНС ПРЕРВАН");
+    }
+}
+
+void draw_tape_board(GameUiDispatchCtx& ctx) {
+    const Entity session = program_board_session(ctx, 1u);
+    if (session == entt::null) return;
+    const std::uint8_t seat = program_board_seat(ctx, session);
+    if (seat == game::kNoSeat) return;
+    const auto slotv = [&](game::TapeDecryptSlot s) {
+        return game::tape_decrypt_slot(ctx.reg, session, seat,
+                                       static_cast<std::uint8_t>(s));
+    };
+    const std::int32_t bits = slotv(game::TapeDecryptSlot::TapeBits);
+    const std::int32_t target = slotv(game::TapeDecryptSlot::TapeTarget);
+    const std::int32_t cur = slotv(game::TapeDecryptSlot::TapeCurrent);
+    const std::int32_t moves = slotv(game::TapeDecryptSlot::TapeMoves);
+    const std::int32_t matched = slotv(game::TapeDecryptSlot::TapeMatched);
+    const std::int32_t stake = slotv(game::TapeDecryptSlot::TapeWager);
+    const std::int32_t paid = slotv(game::TapeDecryptSlot::TapePayout);
+    const bool myTurn = program_board_turn(ctx, session, seat);
+    if (begin_program_window("ЕС-1045 // ДЕШИФРАТОР ЛЕНТ###tape_board", 420.0f,
+                             300.0f)) {
+        const float cell = (ImGui::GetContentRegionAvail().x - 120.0f) /
+                           static_cast<float>(bits > 0 ? bits : 1);
+        draw_tape_bits("ЭТАЛОН", target, target, bits, cell);
+        draw_tape_bits("ЛЕНТА", cur, target, bits, cell);
+        ImGui::Text("ХОДЫ: %d", moves);
+        ImGui::Text("СОВПАЛО БИТ: %d", matched);
+        ImGui::Text("СТАВКА: %d", stake);
+        draw_program_verdict(ctx, session, seat, paid);
+        ImGui::Spacing();
+        ImGui::BeginDisabled(!myTurn || moves <= 0);
+        if (ImGui::Button("<<", ImVec2(72.0f, 48.0f)))
+            game::session_move(ctx.reg, ctx.pool, session, seat,
+                               static_cast<std::uint8_t>(game::TapeDecryptMove::ShiftL));
+        ImGui::SameLine();
+        if (ImGui::Button(">>", ImVec2(72.0f, 48.0f)))
+            game::session_move(ctx.reg, ctx.pool, session, seat,
+                               static_cast<std::uint8_t>(game::TapeDecryptMove::ShiftR));
+        ImGui::SameLine();
+        if (ImGui::Button("ИНВ", ImVec2(72.0f, 48.0f)))
+            game::session_move(ctx.reg, ctx.pool, session, seat,
+                               static_cast<std::uint8_t>(game::TapeDecryptMove::Invert));
+        ImGui::SameLine();
+        if (ImGui::Button("ВВОД", ImVec2(72.0f, 48.0f)))
+            game::session_move(ctx.reg, ctx.pool, session, seat,
+                               static_cast<std::uint8_t>(game::TapeDecryptMove::Commit));
+        ImGui::EndDisabled();
+    }
+    ImGui::End();
+}
+
+void draw_relay_board(GameUiDispatchCtx& ctx) {
+    const Entity session = program_board_session(ctx, 2u);
+    if (session == entt::null) return;
+    const std::uint8_t seat = program_board_seat(ctx, session);
+    if (seat == game::kNoSeat) return;
+    const auto slotv = [&](game::RelayLogicSlot s) {
+        return game::relay_logic_slot(ctx.reg, session, seat,
+                                      static_cast<std::uint8_t>(s));
+    };
+    const std::int32_t side = slotv(game::RelayLogicSlot::RelaySide);
+    const std::int32_t grid = slotv(game::RelayLogicSlot::RelayGrid);
+    const std::int32_t goal = slotv(game::RelayLogicSlot::RelayGoal);
+    const std::int32_t moves = slotv(game::RelayLogicSlot::RelayMoves);
+    const std::int32_t closed = slotv(game::RelayLogicSlot::RelayClosed);
+    const std::int32_t stake = slotv(game::RelayLogicSlot::RelayWager);
+    const std::int32_t paid = slotv(game::RelayLogicSlot::RelayPayout);
+    const bool myTurn = program_board_turn(ctx, session, seat);
+    if (begin_program_window("ЩИТОК 6 кВ // РЕЛЕЙНЫЙ КОММУТАТОР###relay_board",
+                             420.0f, 400.0f)) {
+        static std::int32_t sel = 0;
+        const std::int32_t n = side * side;
+        if (sel >= n || sel < 0) sel = 0;
+        ImGui::TextColored(crt::kPhosphor, "ЦЕЛЬ: %s",
+                           goal == 0 ? "РАЗОМКНУТЬ ВСЕ ШИНЫ" : "ЗАМКНУТЬ ВСЕ ШИНЫ");
+        ImGui::Text("ЗАМКНУТО: %d  ХОДЫ: %d  СТАВКА: %d", closed, moves, stake);
+        draw_program_verdict(ctx, session, seat, paid);
+        ImGui::Spacing();
+        const float cell = std::min(64.0f, ImGui::GetContentRegionAvail().x /
+                                               static_cast<float>(side) - 6.0f);
+        for (std::int32_t i = 0; i < n; ++i) {
+            const std::int32_t col = i % side;
+            if (col != 0) ImGui::SameLine();
+            const bool on = ((grid >> i) & 1) != 0;
+            ImGui::PushStyleColor(
+                ImGuiCol_Button,
+                on ? ImGui::ColorConvertU32ToFloat4(crt::kPhosphorU32)
+                   : ImGui::ColorConvertU32ToFloat4(crt::kCellBgU32));
+            ImGui::PushStyleColor(
+                ImGuiCol_Text,
+                on ? ImVec4(0.02f, 0.04f, 0.02f, 1.0f)
+                   : ImGui::ColorConvertU32ToFloat4(ImGui::GetColorU32(crt::kMuted)));
+            ImGui::PushID(i);
+            if (ImGui::Button(on ? "\xE2\x96\x88" : "\xE2\x96\x91",
+                              ImVec2(cell, cell)) &&
+                myTurn)
+                game::session_move(
+                    ctx.reg, ctx.pool, session, seat,
+                    static_cast<std::uint8_t>(game::relay_toggle_base + i));
+            ImGui::PopID();
+            ImGui::PopStyleColor(2);
+            if (sel == i) {
+                ImGui::GetWindowDrawList()->AddRect(
+                    ImVec2(ImGui::GetItemRectMin().x - 3.0f,
+                           ImGui::GetItemRectMin().y - 3.0f),
+                    ImVec2(ImGui::GetItemRectMax().x + 3.0f,
+                           ImGui::GetItemRectMax().y + 3.0f),
+                    crt::kAmberU32, 0.0f, 0, 2.0f);
+            }
+        }
+        if (side > 0) {
+            std::int32_t col = sel % side;
+            std::int32_t row = sel / side;
+            if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow, true))
+                col = (col + side - 1) % side;
+            if (ImGui::IsKeyPressed(ImGuiKey_RightArrow, true))
+                col = (col + 1) % side;
+            if (ImGui::IsKeyPressed(ImGuiKey_UpArrow, true))
+                row = (row + side - 1) % side;
+            if (ImGui::IsKeyPressed(ImGuiKey_DownArrow, true))
+                row = (row + 1) % side;
+            sel = row * side + col;
+            if (ImGui::IsKeyPressed(ImGuiKey_Space, false) && myTurn)
+                game::session_move(
+                    ctx.reg, ctx.pool, session, seat,
+                    static_cast<std::uint8_t>(game::relay_toggle_base + sel));
+        }
+    }
+    ImGui::End();
+}
+
+void draw_tuner_board(GameUiDispatchCtx& ctx) {
+    const Entity session = program_board_session(ctx, 3u);
+    if (session == entt::null) return;
+    const std::uint8_t seat = program_board_seat(ctx, session);
+    if (seat == game::kNoSeat) return;
+    const auto slotv = [&](game::SignalTunerSlot s) {
+        return game::signal_tuner_slot(ctx.reg, session, seat,
+                                       static_cast<std::uint8_t>(s));
+    };
+    const std::int32_t freq[3] = {slotv(game::SignalTunerSlot::TunerFreq0),
+                                  slotv(game::SignalTunerSlot::TunerFreq1),
+                                  slotv(game::SignalTunerSlot::TunerFreq2)};
+    const std::int32_t snr = slotv(game::SignalTunerSlot::TunerSnr);
+    const std::int32_t moves = slotv(game::SignalTunerSlot::TunerMoves);
+    const std::int32_t range = slotv(game::SignalTunerSlot::TunerRange);
+    const std::int32_t stake = slotv(game::SignalTunerSlot::TunerWager);
+    const std::int32_t paid = slotv(game::SignalTunerSlot::TunerPayout);
+    const bool myTurn = program_board_turn(ctx, session, seat);
+    if (begin_program_window("КВ-ПЕЛЕНГАТОР // ОСЦИЛЛОГРАФ###tuner_board",
+                             460.0f, 420.0f)) {
+        ImGui::Text("ХОДЫ: %d  СТАВКА: %d", moves, stake);
+        draw_program_verdict(ctx, session, seat, paid);
+        if (ImGui::BeginChild("##tuner_scope", ImVec2(0.0f, 140.0f), true)) {
+            ImDrawList* dl = ImGui::GetWindowDrawList();
+            const ImVec2 p0 = ImGui::GetWindowPos();
+            const ImVec2 sz = ImGui::GetWindowSize();
+            dl->AddRectFilled(p0, ImVec2(p0.x + sz.x, p0.y + sz.y),
+                              crt::kCellBgU32);
+            const float db = snr > 0 ? 20.0f * std::log10f(
+                                            std::clamp(static_cast<float>(snr) / 100.0f,
+                                                       0.001f, 1.0f))
+                                     : -60.0f;
+            const float dbLevel = std::clamp((db + 40.0f) / 40.0f, 0.0f, 1.0f);
+            const char* dbMarks[5] = {"0 дБ", "-10 дБ", "-20 дБ", "-30 дБ", "-40 дБ"};
+            for (int i = 0; i < 5; ++i) {
+                const float ly = p0.y + sz.y * static_cast<float>(i) / 4.0f;
+                dl->AddLine(ImVec2(p0.x + 44.0f, ly), ImVec2(p0.x + sz.x, ly),
+                            crt::kCellEdgeU32, 1.0f);
+                dl->AddText(ImVec2(p0.x + 4.0f, ly - 8.0f), crt::kPhosphorDimU32,
+                            dbMarks[i]);
+            }
+            const float levelY = p0.y + sz.y * (1.0f - dbLevel);
+            dl->AddLine(ImVec2(p0.x + 44.0f, levelY), ImVec2(p0.x + sz.x, levelY),
+                        snr >= 95 ? crt::kPhosphorU32 : crt::kAmberU32, 2.0f);
+            constexpr int kScopePts = 128;
+            ImVec2 pts[kScopePts];
+            const float amp = sz.y * 0.32f * (static_cast<float>(snr) / 100.0f);
+            const float fsum = static_cast<float>(freq[0] + freq[1] + freq[2] + 1);
+            for (int i = 0; i < kScopePts; ++i) {
+                const float t = static_cast<float>(i) / static_cast<float>(kScopePts - 1);
+                const float phase =
+                    static_cast<float>(ctx.simTick) * 0.35f + t * fsum * 3.0f;
+                pts[i] = ImVec2(p0.x + 44.0f + (sz.x - 48.0f) * t,
+                                p0.y + sz.y * 0.5f - amp * std::sinf(phase));
+            }
+            dl->AddPolyline(pts, kScopePts, crt::kPhosphorU32, 0, 2.0f);
+        }
+        ImGui::EndChild();
+        ImGui::Text("УРОВЕНЬ: %d %%   ДИАПАЗОН: 0..%d", snr, range > 0 ? range - 1 : 0);
+        ImGui::BeginDisabled(!myTurn || moves <= 0);
+        for (int ch = 0; ch < 3; ++ch) {
+            if (ch != 0) ImGui::SameLine();
+            ImGui::PushID(ch);
+            ImGui::Text("КАН-%d: %d", ch + 1, freq[ch]);
+            if (ImGui::Button("-", ImVec2(56.0f, 40.0f)))
+                game::session_move(
+                    ctx.reg, ctx.pool, session, seat,
+                    static_cast<std::uint8_t>(game::tuner_down_base + ch * 2u));
+            ImGui::SameLine();
+            if (ImGui::Button("+", ImVec2(56.0f, 40.0f)))
+                game::session_move(
+                    ctx.reg, ctx.pool, session, seat,
+                    static_cast<std::uint8_t>(game::tuner_up_base + ch * 2u));
+            ImGui::SameLine();
+            if (ImGui::Button("+3", ImVec2(56.0f, 40.0f)))
+                game::session_move(
+                    ctx.reg, ctx.pool, session, seat,
+                    static_cast<std::uint8_t>(game::tuner_coarse_base + ch));
+            ImGui::PopID();
+        }
+        ImGui::EndDisabled();
+        ImGui::Spacing();
+        ImGui::BeginDisabled(!myTurn);
+        if (ImGui::Button("ЗАХВАТ", ImVec2(96.0f, 40.0f)))
+            game::session_move(ctx.reg, ctx.pool, session, seat,
+                               static_cast<std::uint8_t>(game::SignalTunerMove::Commit));
+        ImGui::EndDisabled();
+    }
+    ImGui::End();
+}
+
+void draw_program_boards(GameUiDispatchCtx& ctx) {
+    draw_tape_board(ctx);
+    draw_relay_board(ctx);
+    draw_tuner_board(ctx);
+}
+
 void draw_conversation_modal(GameUiDispatchCtx& ctx) {
     if (ctx.shell.window != UiWindow::Conversation) return;
     bool convValid = ctx.reg.valid(ctx.convEntity) &&
@@ -1622,6 +1919,7 @@ void draw_conversation_modal(GameUiDispatchCtx& ctx) {
     const ConvUiRequest cr = conversation_ui_draw(
         ctx.convUi, header,
         (ctx.convLine && ctx.convLine[0]) ? ctx.convLine : nullptr, opts, nOpts);
+    draw_program_boards(ctx);
     if (cr.option >= 0) ctx.convAnswerWanted = cr.option;
     if (cr.wantClose) {
         ctx.shell.close_window();
