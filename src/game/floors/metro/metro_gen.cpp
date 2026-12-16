@@ -92,6 +92,8 @@ inline constexpr std::uint64_t kMetSleepersX = 0x6666666666666666ull;
 inline constexpr std::uint64_t kMetChandelierX = 0x000000FFFF000000ull;
 inline constexpr std::uint64_t kMetConduit2x2 = 0x0000001818000000ull;
 inline constexpr std::uint64_t kMetTubingRibY = 0x000000FFFF000000ull;
+inline constexpr std::uint64_t kMetSkirtX0 = 0x0101010101010101ull;
+inline constexpr std::uint64_t kMetSkirtX7 = 0x8080808080808080ull;
 
 struct MetCarSpec {
     int x0;
@@ -138,6 +140,7 @@ struct MetSeedLayout {
     int floodShift;
     int quadRot;
     int rubbleX;
+    int carSeal;
 };
 
 inline MetSeedLayout met_layout_of(std::uint32_t seed, int number) {
@@ -149,6 +152,7 @@ inline MetSeedLayout met_layout_of(std::uint32_t seed, int number) {
         static_cast<int>((s >> 3) & 3u),
         static_cast<int>((s >> 5) & 3u),
         ((s >> 7) & 1u) == 0u ? 16 : 80,
+        static_cast<int>((s >> 9) & 0x3Fu),
     };
 }
 
@@ -264,6 +268,14 @@ inline bool met_is_excavated(int x, int y, int z, const MetSeedLayout& lay) {
             return z < ceilZ;
         }
         if (met_in_safety_niche(x, y) && z >= 3 && z <= 5) return true;
+    }
+
+    for (int line = 0; line < 2; ++line) {
+        const int bx = kMetStations[line].x0 + 36;
+        const bool inDeckX = x >= bx - 1 && x <= bx + 1;
+        const bool inDeckY = y >= kMetStations[line].yPlatS0 + 2 &&
+                             y <= kMetStations[line].yPlatN1 - 2;
+        if (inDeckX && inDeckY && z >= 9 && z <= 10) return true;
     }
 
     if (met_in_vestibule(x, y) && z >= 3 && z <= 8) return true;
@@ -463,6 +475,19 @@ void met_stamp_tubing_and_tracks(MacroGrid& g, SubField<CellType>& sm) {
                         put_cell(g, sm, x, st.yPlatS0 + 1, z, pm);
                         put_cell(g, sm, x, st.yPlatN1 - 1, z, pm);
                     }
+                    const CellType skirt = met_mats().terrazzo;
+                    const int pyS = st.yPlatS0 + 1;
+                    const int pyN = st.yPlatN1 - 1;
+                    for (int wz = 6; wz <= 7; ++wz) {
+                        put_bits(g, sm, x - 1, pyS, 3, wz, kMetSkirtX7, skirt);
+                        put_bits(g, sm, x + 1, pyS, 3, wz, kMetSkirtX0, skirt);
+                        put_bits(g, sm, x, pyS - 1, 3, wz, kMetEdgeY0, skirt);
+                        put_bits(g, sm, x, pyS + 1, 3, wz, kMetEdgeY7, skirt);
+                        put_bits(g, sm, x - 1, pyN, 3, wz, kMetSkirtX7, skirt);
+                        put_bits(g, sm, x + 1, pyN, 3, wz, kMetSkirtX0, skirt);
+                        put_bits(g, sm, x, pyN - 1, 3, wz, kMetEdgeY0, skirt);
+                        put_bits(g, sm, x, pyN + 1, 3, wz, kMetEdgeY7, skirt);
+                    }
                     put_bits(g, sm, x, st.yPlatS0 + 2, 6, 6, kMetEdgeY0, tin);
                     put_bits(g, sm, x, st.yPlatS0 + 2, 6, 7, kMetEdgeY0, pipe);
                     put_bits(g, sm, x, st.yPlatN1 - 2, 6, 6, kMetEdgeY7, tin);
@@ -480,7 +505,52 @@ void met_stamp_tubing_and_tracks(MacroGrid& g, SubField<CellType>& sm) {
     }
 }
 
-void met_stamp_subway_cars(MacroGrid& g, SubField<CellType>& sm) {
+void met_stamp_track_stairs(MacroGrid& g, SubField<CellType>& sm) {
+    const CellType tread = met_mats().tread;
+    for (int line = 0; line < 2; ++line) {
+        const int yStep = line == 0 ? 25 : 89;
+        for (int xs : {8, 40, 72, 104}) {
+            put_bits(g, sm, xs, yStep, 2, 4, kMetAllBits, tread);
+            put_bits(g, sm, xs, yStep, 2, 5, kMetAllBits, tread);
+        }
+    }
+}
+
+void met_stamp_platform_gallery(MacroGrid& g, SubField<CellType>& sm) {
+    const CellType tread = met_mats().tread;
+    const CellType pipe = met_mats().pipe_metal;
+    for (int line = 0; line < 2; ++line) {
+        const MetStationSpec& st = kMetStations[line];
+        const int yS = st.yPlatS0 + 2;
+        const int yN = st.yPlatN1 - 2;
+        const int bx = st.x0 + 36;
+        for (int side = 0; side < 2; ++side) {
+            const int yRow = side == 0 ? yS : yN;
+            for (int i = 0; i < 31; ++i) {
+                const int h = 2 * (i + 1) < 56 ? 2 * (i + 1) : 56;
+                for (int rem = h, zz = 3; rem > 0; zz += 1) {
+                    const int take = rem < 8 ? rem : 8;
+                    for (int wz = 0; wz < take; ++wz)
+                        put_bits(g, sm, bx - 32 + i, yRow, zz, wz,
+                                 kMetAllBits, tread);
+                    rem -= take;
+                }
+            }
+        }
+        for (int y = yS; y <= yN; ++y)
+            for (int dx = -1; dx <= 1; ++dx)
+                put_cell(g, sm, bx + dx, y, 9, tread);
+        for (int dx = -1; dx <= 1; ++dx) {
+            for (int wz = 5; wz < 7; ++wz) {
+                put_bits(g, sm, bx + dx, yS, 10, wz, kMetAllBits, pipe);
+                put_bits(g, sm, bx + dx, yN, 10, wz, kMetAllBits, pipe);
+            }
+        }
+    }
+}
+
+void met_stamp_subway_cars(MacroGrid& g, SubField<CellType>& sm,
+                           const MetSeedLayout& lay) {
     const CellType steel = met_mats().door_steel;
     const CellType herm = met_mats().door_hermetic;
     const CellType glass = met_mats().glass;
@@ -512,9 +582,15 @@ void met_stamp_subway_cars(MacroGrid& g, SubField<CellType>& sm) {
                     met_stamp_thin_wall(g, sm, x, y, 3, 0, bodyMat);
                     met_stamp_thin_wall(g, sm, x, y, 4, 0, bodyMat);
                 } else if (sideS) {
+                    const bool sealFar =
+                        (dx == 6) && ((lay.carSeal >> ci) & 1u) != 0u;
                     if (!doorSlot) {
                         met_stamp_thin_wall(g, sm, x, y, 3, 1, bodyMat);
                         met_stamp_window_wall(g, sm, x, y, 4, 1, tin);
+                    } else if (sealFar) {
+                        met_stamp_thin_wall(g, sm, x, y, 3, 1, bodyMat);
+                        met_stamp_thin_wall(g, sm, x, y, 4, 1, bodyMat);
+                        met_stamp_thin_wall(g, sm, x, y, 5, 1, bodyMat);
                     } else {
                         met_stamp_thin_wall(g, sm, x, y, 5, 1, bodyMat);
                     }
@@ -842,23 +918,29 @@ void generate_metro_floor(World& world, int number, const FloorSpec&,
     sm.reserve_pages(240000);
     met_stamp_rock_and_vault(g, sm, lay);
     met_stamp_tubing_and_tracks(g, sm);
-    met_stamp_subway_cars(g, sm);
+    met_stamp_subway_cars(g, sm, lay);
     met_stamp_kiosks_and_workshop(g, sm);
     met_stamp_secrets(g, sm, lay);
+    met_stamp_track_stairs(g, sm);
+    met_stamp_platform_gallery(g, sm);
 }
 
-std::uint32_t metro_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
+std::uint32_t metro_doorways(int number, std::uint32_t seed,
+                             std::vector<Doorway>& out) {
     const SubMask leafX = met_wall_section(0);
     const SubMask leafY = met_wall_section(1);
+    const MetSeedLayout lay = met_layout_of(seed, number);
     std::uint32_t n = 0u;
 
     for (std::size_t ci = 0u; ci < 6u; ++ci) {
         const MetCarSpec& c = kMetCars[ci];
+        const bool sealFar = ((lay.carSeal >> ci) & 1u) != 0u;
         out.push_back(Doorway{met_w8(c.x0 + 2), met_w8(c.yWallS), 3u, 2u, 1u, leafY});
-        out.push_back(Doorway{met_w8(c.x0 + 6), met_w8(c.yWallS), 3u, 2u, 1u, leafY});
+        if (!sealFar)
+            out.push_back(Doorway{met_w8(c.x0 + 6), met_w8(c.yWallS), 3u, 2u, 1u, leafY});
         out.push_back(Doorway{met_w8(c.x0), met_w8(c.yWallS + 1), 3u, 2u, 0u, leafX});
         out.push_back(Doorway{met_w8(c.x0 + 8), met_w8(c.yWallS + 1), 3u, 2u, 0u, leafX});
-        n += 4u;
+        n += sealFar ? 3u : 4u;
     }
 
     out.push_back(Doorway{met_w8(6), met_w8(21), 3u, 2u, 0u, leafX});
