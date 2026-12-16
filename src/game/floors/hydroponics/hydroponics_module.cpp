@@ -487,6 +487,24 @@ void hp_place_domes(const FloorPlaceCtx& ctx, HpLightBudget& budget,
                            container_row("hydro_nii_bench"),
                            330u + static_cast<std::uint32_t>(i)) != entt::null)
             ++placed;
+
+        const int pumpX = d.sumpX + 3;
+        const int pumpY = d.sumpY + 3;
+        if (hp_place_stand(ctx, pumpX, pumpY, 2, 2u, PropId::WaterValve) !=
+            entt::null)
+            ++placed;
+        if (hp_place_stand(ctx, pumpX + 1, pumpY, 2, 2u,
+                           PropId::WaterBarrel) != entt::null)
+            ++placed;
+        if (hp_place_stand(ctx, pumpX + 2, pumpY, 2, 2u,
+                           PropId::ReagentSack) != entt::null)
+            ++placed;
+        if (hp_place_stand(ctx, pumpX + 3, pumpY, 2, 2u,
+                           PropId::ElectricalShield) != entt::null)
+            ++placed;
+        if (hp_place_stand(ctx, pumpX + 1, pumpY + 1, 2, 3u,
+                           PropId::SignBiohazard) != entt::null)
+            ++placed;
     }
 }
 
@@ -548,6 +566,7 @@ void hp_place_service_and_secret_s1(const FloorPlaceCtx& ctx,
     const InteractId iTable = interact_row("kitchen_table");
     const InteractId iSofa = interact_row("sofa");
     const InteractId iFountain = interact_row("drinking_fountain");
+    const InteractId iTerm = interact_row("terminal");
 
     for (int i = 16; i < kMacroDim; i += 24) {
         if (hp_place_light(ctx, budget, 16, i, 10, kFaceNegZ, PropId::BareBulb,
@@ -629,6 +648,12 @@ void hp_place_service_and_secret_s1(const FloorPlaceCtx& ctx,
         if (hp_place_stand(ctx, bx + 2, by + 2, 2, 3u, PropId::NoticeBoard) !=
             entt::null)
             ++placed;
+        const Entity brTerm =
+            hp_place_stand(ctx, bx + 5, by, 2, 2u, PropId::Terminal);
+        if (brTerm != entt::null) {
+            attach_prop_interact(ctx.reg, brTerm, iTerm);
+            ++placed;
+        }
         if (hp_place_crate(ctx, bx + 4, by + 2, 2, 3u, PropId::SupplyCrate,
                            bi == 0 ? container_row("nii_locker")
                                    : container_row("kitchen_cupboard"),
