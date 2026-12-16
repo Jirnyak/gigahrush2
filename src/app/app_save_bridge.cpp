@@ -238,6 +238,14 @@ bool fill_run_state(SaveBridgeCtx& ctx) {
     ctx.macroSim.save_state(ctx.runState.macroBlob);
     ctx.runState.factions = ctx.factionRel;
     ctx.chron.save_facts(ctx.runState.facts);
+    // Журнал повторов триггеров — вторая правда сейва (В1)
+    {
+        std::size_t journalCount = 0;
+        ctx.runState.triggerJournal.resize(kTriggerJournalMax);
+        ctx.triggers.save_journal(ctx.runState.triggerJournal.data(),
+                                  kTriggerJournalMax, journalCount);
+        ctx.runState.triggerJournal.resize(journalCount);
+    }
     ctx.runState.instances = ctx.itemInstances.rows;
     game::desire_sweep(ctx.desires, ctx.pool, ctx.simTick);
     ctx.runState.desires = ctx.desires.rows;
@@ -261,6 +269,11 @@ LayerId arrive_head(SaveBridgeCtx& ctx, game::RideResult ride, int landHub) {
         ctx.samosbor,
         ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor),
         ctx.currentFloor, ctx.simTick);
+    // Загрузка этажа рождает дефолтные самосборные строки от floorSeed (В4)
+    ctx.triggers.set_floor(
+        static_cast<std::int16_t>(ctx.currentFloor),
+        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor),
+        ctx.simTick);
     const LayerId pl = ctx.reg.get<Transform>(ctx.player).layer;
     diffusion_driver_on_floor_built(ctx.diffusionDriver, ctx.stack.layer(pl),
                                     pl);
@@ -851,6 +864,11 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
         ctx.samosbor,
         ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor),
         ctx.currentFloor, ctx.simTick);
+    ctx.triggers.init();
+    ctx.triggers.set_floor(
+        static_cast<std::int16_t>(ctx.currentFloor),
+        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor),
+        ctx.simTick);
     ctx.samosborCycles = 0;
     ctx.samosborDamage = 0;
     ctx.fastTravel = game::FastTravelState{};
@@ -1094,6 +1112,15 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     }
     ctx.samosbor = ctx.runState.samosbor;
     ctx.fastTravel = ctx.runState.fastTravel;
+    // Журнал повторов — вторая правда сейва (В1): восстановить до рождения
+    // строк этажа, чтобы прожитые once-строки не выстрелили заново
+    if (!ctx.triggers.load_journal(ctx.runState.triggerJournal.data(),
+                                   ctx.runState.triggerJournal.size())) {
+        std::fprintf(stderr,
+                     "[load] журнал триггеров отвергнут (%zu строк) — строки "
+                     "помнят заново\n",
+                     ctx.runState.triggerJournal.size());
+    }
     if (!ctx.chron.load_facts(ctx.runState.facts.data(),
                               ctx.runState.facts.size())) {
         std::fprintf(stderr,
@@ -1104,6 +1131,16 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     }
     game::noise_clear(ctx.noiseField);
     stop_spatial_audio(ctx);
+    // Строки этажа рождаются и здесь: сейв вернул журнал повторов, дефолтные
+    // самосборные строки от floorSeed отмечают прожитые границы в журнале
+    ctx.triggers.set_floor(
+        static_cast<std::int16_t>(ctx.currentFloor),
+        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor),
+        ctx.simTick);
+    game::rooms_declare(
+        ctx.floorRooms, ctx.currentFloor, *spec_for_floor(ctx.currentFloor),
+        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor));
+    game::rooms_bake_anchors(ctx.floorRooms, ctx.stack.layer(nl));
     arrive_settle(ctx, lift, nl, ctx.simTick);
     diffusion_driver_on_floor_built(ctx.diffusionDriver, ctx.stack.layer(nl),
                                     nl);

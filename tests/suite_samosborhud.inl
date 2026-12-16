@@ -100,11 +100,13 @@ inline DriveResult drive_two_cycles(const giga::World& w, int floorZ,
     constexpr std::uint32_t kSeed = 0x5A303B0Du;
     SamosborState st;
     samosbor_sync_floor(st, kSeed, floorZ, 0ull);
+    TriggerWalk walk;
+    walk.birth(floorZ, kSeed, 0ull);
     vec3 anchor = anchorA;
 
     for (std::uint64_t t = 0; t < 600000u && out.cycles < 2u; ++t) {
         const SamosborTransition tr =
-            samosbor_step_floor(st, kSeed, floorZ, t, t + 1ull);
+            walk.frame(st, kSeed, floorZ, t, t + 1ull);
         if (tr.sealed) ++out.seals;
 
         FogTickReport rep;
@@ -154,6 +156,8 @@ static void test_samosborhud_all() {
             slot0.waveStartTick - ms_to_ticks(kSamosborMinIdleMs);
         SamosborState st;
         samosbor_sync_floor(st, kSeed, 0, startTick);
+        TriggerWalk walk;
+        walk.birth(0, kSeed, startTick);
         CHECK(st.phase == static_cast<std::uint8_t>(SamosborPhase::Idle));
         CHECK(st.phaseMs == kSamosborMinIdleMs);
         CHECK(st.phaseMs == 3000u);
@@ -169,7 +173,7 @@ static void test_samosborhud_all() {
         for (std::uint64_t i = 0; i < 200000ull && cycles == 0; ++i) {
             const std::uint64_t t = startTick + i;
             const SamosborTransition tr =
-                samosbor_step_floor(st, kSeed, 0, t, t + 1ull);
+                walk.frame(st, kSeed, 0, t, t + 1ull);
             if (tr.sealed) ++seals;
             if (tr.activeBegan) activeTotalMs = st.phaseTotalMs;
             if (tr.cycleEnded) ++cycles;

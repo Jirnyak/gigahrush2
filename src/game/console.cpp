@@ -1836,7 +1836,10 @@ bool cmd_npc(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
         put(out, cap, "npc: пул записей полон");
         return false;
     }
-    if (f == kFactionOwn) pool.faction(id) = kFactionOwn;
+    if (f == kFactionOwn) {
+        pool.faction(id) = kFactionOwn;
+        pool.brain(id) = kModuleOwn; // мозг «Своих» — профиль спавна
+    }
 
     Registry& reg = *ctx.ecs;
     const Transform& me = reg.get<Transform>(ctx.player);

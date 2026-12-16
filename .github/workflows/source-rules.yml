@@ -48,3 +48,10 @@ jobs:
       # stopped being a text check and the reason belongs in the diff.
       - name: Check source rules
         run: cmake -DGIGA_ROOT=$GITHUB_WORKSPACE -P tools/check_source_rules.cmake
+
+      # S33 «Лестница — ациклический граф ступеней»: машиночитаемый блок
+      # ladder-acyclic в markoaudit/plans/ladder.md обязан быть ацикличным.
+      # Стандартная библиотека, чертёж лежит в репо — зависимостей не нужно.
+      # Вызов дословно совпадает с ctest `ladder_acyclic` в CMakeLists.txt.
+      - name: Check ladder rung acyclicity
+        run: python3 tools/check_ladder_acyclic.py

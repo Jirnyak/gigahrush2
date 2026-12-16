@@ -175,7 +175,7 @@ void claimants_drop_the_stalled_goal() {
         pool.init();
         const Entity e = resident(reg, pool, centre(20, 20, 11), 0.0f);
         AiBrain brain;
-        brain.currentIntent = IntentPatrol;
+        brain.currentVerb = kVerbPatrol;
         reg.emplace<AiBrain>(e, brain);
         PatrolPlan plan;
         plan.zoneTo = 3u;

@@ -7,6 +7,7 @@
 #include <type_traits>
 
 #include "core/math.h"
+#include "core/rng.h"
 #include "ecs/registry.h"
 #include "game/anomaly_table.h"
 #include "game/mob_table.h"
@@ -58,6 +59,32 @@ struct SamosborRng {
     std::uint32_t state = 0x9e3779b9u;
 };
 
+// Хеш-ГНЦ расписания. Генератор дефолтных строк — в trigger.cpp, но жребий
+// варианта и длительности остаётся частью словаря вариантов — потому здесь.
+inline std::uint32_t samosbor_rand(SamosborRng& rng) {
+    rng.state += 0x9e3779b9u;
+    return giga::hash_u32(rng.state);
+}
+
+inline float samosbor_rand01(SamosborRng& rng) {
+    // Старшие 24 бита мантиссы float — лучшее распределение хеша
+    return static_cast<float>(samosbor_rand(rng) >> 8) * (1.0f / 16777216.0f);
+}
+
+// Равномерно на [1−j, 1+j], E = 1: разброс не сдвигает средние
+inline float samosbor_jitter_mult(SamosborRng& rng) {
+    return 1.0f - kSamosborJitter + samosbor_rand01(rng) * (2.0f * kSamosborJitter);
+}
+
+// Насыщение снизу полом kSamosborDurationFloorMs: перемноженный ms не падает
+inline std::uint32_t samosbor_scale_ms(std::uint32_t base, float mult,
+                                       std::uint32_t floorMs) {
+    const double v = static_cast<double>(base) * static_cast<double>(mult);
+    if (!(v > 0.0)) return floorMs;
+    const std::uint32_t r = static_cast<std::uint32_t>(v + 0.5);
+    return r < floorMs ? floorMs : r;
+}
+
 inline const SamosborVariantDef& samosbor_variant_def(SamosborVariant v) {
     const std::size_t i = static_cast<std::size_t>(v);
     return kSamosborVariants[i < kSamosborVariantCount ? i : 0u];
@@ -90,6 +117,8 @@ enum class SamosborPhase : std::uint8_t { Idle = 0, Warning, Active, Aftermath, 
 const char* samosbor_phase_name(SamosborPhase p);
 
 struct SamosborState {
+    std::uint64_t lastBeatTick = 0; // тик последнего удара двери samosbor_phase
+    std::uint32_t beatTotalMs = 0;  // полная длина текущей фазы (0 — Idle)
     std::uint32_t phaseMs = 0;
     std::uint32_t phaseTotalMs = 0;
     std::uint32_t activeMs = 0;
@@ -138,14 +167,6 @@ void samosbor_project(SamosborState& st, const SamosborScheduleSample& s,
 void samosbor_sync_floor(SamosborState& st, std::uint32_t floorSeed, int floorZ,
                          std::uint64_t simTick);
 
-SamosborTransition samosbor_step_floor(SamosborState& st, std::uint32_t floorSeed,
-                                       int floorZ, std::uint64_t prevTick,
-                                       std::uint64_t simTick,
-                                       EventBus* bus = nullptr,
-                                       NoiseField* noise = nullptr,
-                                       LayerId layer = kInvalidLayer,
-                                       const vec3* emitterPos = nullptr);
-
 inline bool samosbor_active(const SamosborState& st) {
     return st.phase == static_cast<std::uint8_t>(SamosborPhase::Active);
 }
@@ -158,6 +179,7 @@ enum class SamosborBeat : std::uint8_t {
     Impact,
     Seal,
     Clear,
+    CycleEnd,
     Count
 };
 
@@ -180,6 +202,23 @@ inline constexpr std::size_t kSamosborBeatTextCap = 160;
 SamosborBeat samosbor_beat(const SamosborState& st);
 bool samosbor_beat_text(const SamosborState& st, char* out, std::size_t cap);
 float samosbor_beat_pulse01(const SamosborState& st);
+
+// Дверь samosbor_phase: строки триггеров форсируют удар фазы; машина
+// состояния меняется ТОЛЬКО этой дверью и тик-проекцией step_floor.
+SamosborTransition samosbor_force_phase(SamosborState& st, SamosborBeat beat,
+                                        SamosborVariant variant,
+                                        std::uint32_t warnMs,
+                                        std::uint32_t activeMs,
+                                        std::uint32_t afterMs,
+                                        std::uint64_t nowTick);
+
+// Тик-проекция: phaseMs тикает вниз от последнего удара двери; Idle
+// проецируется с живого расписания. Переходы дрена приходят через forced.
+SamosborTransition samosbor_step_floor(SamosborState& st, std::uint32_t floorSeed,
+                                       int floorZ, std::uint64_t prevTick,
+                                       std::uint64_t simTick,
+                                       const SamosborTransition* forced = nullptr,
+                                       EventBus* bus = nullptr);
 
 struct SamosborAlarm {
     char text[kSamosborBeatTextCap] = {};

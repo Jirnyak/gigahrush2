@@ -462,9 +462,10 @@ static void test_samosbor2_all() {
         std::int32_t billed = 0;
         const std::uint64_t steps = static_cast<std::uint64_t>(40 * 60) *
                                     static_cast<std::uint64_t>(kSimHz);
+        TriggerWalk walk;
+        walk.birth(-50, kSeed, 0ull);
         for (std::uint64_t t = 0; t < steps; ++t) {
-            const SamosborTransition tr =
-                samosbor_step_floor(st, kSeed, -50, t, t + 1ull);
+            const SamosborTransition tr = walk.frame(st, kSeed, -50, t, t + 1ull);
             if (tr.sealed) {
                 ++seals;
                 billed += samosbor_unsheltered_pressure(
@@ -518,11 +519,14 @@ static void test_samosbor2_all() {
         const std::uint64_t tStart =
             waveSample.waveStartTick > 10ull ? waveSample.waveStartTick - 10ull : 0ull;
         samosbor_sync_floor(stA, kSeed, kFloorZ, tStart);
-        const SamosborTransition trWarn = samosbor_step_floor(
-            stA, kSeed, kFloorZ, tStart, waveSample.waveStartTick);
+        // Б27: границы пересекает дрен строк; машина применяет переходы
+        TriggerWalk walk;
+        walk.birth(kFloorZ, kSeed, tStart);
+        const SamosborTransition trWarn = walk.frame(
+            stA, kSeed, kFloorZ, waveSample.waveStartTick, waveSample.waveStartTick);
         CHECK(trWarn.warningBegan);
-        const SamosborTransition trSeal = samosbor_step_floor(
-            stA, kSeed, kFloorZ, waveSample.waveStartTick, waveSample.sealTick);
+        const SamosborTransition trSeal = walk.frame(
+            stA, kSeed, kFloorZ, waveSample.sealTick, waveSample.sealTick);
         CHECK(trSeal.activeBegan);
         CHECK(trSeal.sealed);
         CHECK(stA.sealed);
@@ -533,8 +537,8 @@ static void test_samosbor2_all() {
         CHECK(stSync.variant == stA.variant);
         CHECK(stSync.sealed == stA.sealed);
 
-        const SamosborTransition trEnd = samosbor_step_floor(
-            stA, kSeed, kFloorZ, waveSample.sealTick, waveSample.cycleEndTick);
+        const SamosborTransition trEnd = walk.frame(
+            stA, kSeed, kFloorZ, waveSample.cycleEndTick, waveSample.cycleEndTick);
         CHECK(trEnd.activeEnded);
         CHECK(trEnd.cycleEnded);
         CHECK(stA.count == 1u);
