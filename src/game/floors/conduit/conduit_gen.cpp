@@ -561,6 +561,14 @@ void cn_stamp_pipe_labyrinth(MacroGrid& g, SubField<CellType>& sm,
                 for (int wz = 2; wz <= 6; ++wz)
                     put_bits(g, sm, x, py, 3, wz, kCnPipeCoreX, pmat);
             }
+            if (lowDuck && !doorwayGap) {
+                put_bits(g, sm, x, py, 3, 5, kCnPipeSingleX, m.pipe_metal);
+                put_bits(g, sm, x, py, 3, 6, kCnPipeSingleX, m.pipe_metal);
+                if ((x & 7) == 0) {
+                    put_bits(g, sm, x, py, 3, 7, kCnPipeSingleX, m.pipe_metal);
+                    put_bits(g, sm, x, py, 4, 0, kCnPipeSingleX, m.pipe_metal);
+                }
+            }
             for (int wz = 2; wz <= 6; ++wz)
                 put_bits(g, sm, x, py, 5, wz, kCnPipeSingleX, pmat);
             for (int wz = 1; wz <= 5; ++wz)
@@ -576,6 +584,10 @@ void cn_stamp_pipe_labyrinth(MacroGrid& g, SubField<CellType>& sm,
                     for (int wz = 0; wz < kSubDim; ++wz)
                         put_bits(g, sm, x, py, z, wz, kCnPost4x4, m.concrete);
                 }
+            }
+            if (lowDuck) {
+                for (int wz = 5; wz < kSubDim; ++wz)
+                    put_bits(g, sm, x, py, 1, wz, kCnPipeSingleX, m.dirty_concrete);
             }
         }
     }
