@@ -1421,70 +1421,70 @@ const uint kTrFirst[89] = uint[89](
     23u ,  // 22 urine
     27u ,  // 23 acid
     42u ,  // 24 smoke
-    45u ,  // 25 blood
-    49u ,  // 26 fire
-    55u ,  // 27 fuel
-    58u ,  // 28 tnt
-    59u ,  // 29 wood
-    61u ,  // 30 fabric
-    63u ,  // 31 ceramic
-    65u ,  // 32 plastic
-    66u ,  // 33 tin
-    67u ,  // 34 methane
-    69u ,  // 35 alcohol
-    73u ,  // 36 napalm
-    77u ,  // 37 flesh
-    79u ,  // 38 rubber
-    80u ,  // 39 skin
-    82u ,  // 40 brick
-    83u ,  // 41 terrazzo
-    84u ,  // 42 dirty_concrete
-    85u ,  // 43 ceramic_tile
-    86u ,  // 44 burlap
-    88u ,  // 45 painted_concrete
-    89u ,  // 46 painted_wood
-    91u ,  // 47 rubber_floor
-    93u ,  // 48 asbestos_slate
-    94u ,  // 49 white_ceramic_tile
-    95u ,  // 50 wallpaper
-    97u ,  // 51 rubble_concrete
-    99u ,  // 52 rubble_soil
-    101u,  // 53 rubble_slab_tan
-    103u,  // 54 rubble_door
-    105u,  // 55 rubble_hub_pad
-    107u,  // 56 rubble_plaster
-    109u,  // 57 rubble_parquet
-    112u,  // 58 rubble_shop_shutter
-    114u,  // 59 rubble_lino
-    116u,  // 60 rubble_factory_wall
-    118u,  // 61 rubble_tread
-    120u,  // 62 rubble_rust
-    122u,  // 63 rubble_pipe_metal
-    124u,  // 64 rubble_neon_tube
-    125u,  // 65 rubble_glass
-    126u,  // 66 rubble_asphalt
-    130u,  // 67 rubble_door_steel
-    132u,  // 68 rubble_door_hermetic
-    134u,  // 69 rubble_tnt
-    136u,  // 70 rubble_wood
-    139u,  // 71 rubble_fabric
-    142u,  // 72 rubble_ceramic
-    144u,  // 73 rubble_plastic
-    146u,  // 74 rubble_tin
-    148u,  // 75 rubble_flesh
-    151u,  // 76 rubble_rubber
-    153u,  // 77 rubble_skin
-    156u,  // 78 rubble_brick
-    158u,  // 79 rubble_terrazzo
-    160u,  // 80 rubble_dirty_concrete
-    162u,  // 81 rubble_ceramic_tile
-    164u,  // 82 rubble_burlap
-    167u,  // 83 rubble_painted_concrete
-    169u,  // 84 rubble_painted_wood
-    172u,  // 85 rubble_rubber_floor
-    175u,  // 86 rubble_asbestos_slate
-    177u,  // 87 rubble_white_ceramic_tile
-    179u   // 88 rubble_wallpaper
+    44u ,  // 25 blood
+    48u ,  // 26 fire
+    54u ,  // 27 fuel
+    57u ,  // 28 tnt
+    58u ,  // 29 wood
+    60u ,  // 30 fabric
+    62u ,  // 31 ceramic
+    64u ,  // 32 plastic
+    65u ,  // 33 tin
+    66u ,  // 34 methane
+    68u ,  // 35 alcohol
+    72u ,  // 36 napalm
+    76u ,  // 37 flesh
+    78u ,  // 38 rubber
+    79u ,  // 39 skin
+    81u ,  // 40 brick
+    82u ,  // 41 terrazzo
+    83u ,  // 42 dirty_concrete
+    84u ,  // 43 ceramic_tile
+    85u ,  // 44 burlap
+    87u ,  // 45 painted_concrete
+    88u ,  // 46 painted_wood
+    90u ,  // 47 rubber_floor
+    92u ,  // 48 asbestos_slate
+    93u ,  // 49 white_ceramic_tile
+    94u ,  // 50 wallpaper
+    96u ,  // 51 rubble_concrete
+    98u ,  // 52 rubble_soil
+    100u,  // 53 rubble_slab_tan
+    102u,  // 54 rubble_door
+    104u,  // 55 rubble_hub_pad
+    106u,  // 56 rubble_plaster
+    108u,  // 57 rubble_parquet
+    111u,  // 58 rubble_shop_shutter
+    113u,  // 59 rubble_lino
+    115u,  // 60 rubble_factory_wall
+    117u,  // 61 rubble_tread
+    119u,  // 62 rubble_rust
+    121u,  // 63 rubble_pipe_metal
+    123u,  // 64 rubble_neon_tube
+    124u,  // 65 rubble_glass
+    125u,  // 66 rubble_asphalt
+    129u,  // 67 rubble_door_steel
+    131u,  // 68 rubble_door_hermetic
+    133u,  // 69 rubble_tnt
+    135u,  // 70 rubble_wood
+    138u,  // 71 rubble_fabric
+    141u,  // 72 rubble_ceramic
+    143u,  // 73 rubble_plastic
+    145u,  // 74 rubble_tin
+    147u,  // 75 rubble_flesh
+    150u,  // 76 rubble_rubber
+    152u,  // 77 rubble_skin
+    155u,  // 78 rubble_brick
+    157u,  // 79 rubble_terrazzo
+    159u,  // 80 rubble_dirty_concrete
+    161u,  // 81 rubble_ceramic_tile
+    163u,  // 82 rubble_burlap
+    166u,  // 83 rubble_painted_concrete
+    168u,  // 84 rubble_painted_wood
+    171u,  // 85 rubble_rubber_floor
+    174u,  // 86 rubble_asbestos_slate
+    176u,  // 87 rubble_white_ceramic_tile
+    178u   // 88 rubble_wallpaper
 );
 
 const uint kTrCount[89] = uint[89](
@@ -1512,7 +1512,7 @@ const uint kTrCount[89] = uint[89](
     1u ,  // 21 door_hermetic
     4u ,  // 22 urine
     15u,  // 23 acid
-    3u ,  // 24 smoke
+    2u ,  // 24 smoke
     4u ,  // 25 blood
     6u ,  // 26 fire
     3u ,  // 27 fuel
@@ -1605,7 +1605,7 @@ const uint kMatRestless[89] = uint[89](
     0u,  // 21 door_hermetic
     0u,  // 22 urine
     0u,  // 23 acid
-    1u,  // 24 smoke
+    0u,  // 24 smoke
     0u,  // 25 blood
     1u,  // 26 fire
     0u,  // 27 fuel
@@ -1672,7 +1672,7 @@ const uint kMatRestless[89] = uint[89](
     0u   // 88 rubble_wallpaper
 );
 
-const uint kTrKind[182] = uint[182](
+const uint kTrKind[181] = uint[181](
     2u,  //  0 concrete>rubble_concrete touch acid
     2u,  //  1 soil>rubble_soil touch acid
     0u,  //  2 water>air lone
@@ -1716,148 +1716,147 @@ const uint kTrKind[182] = uint[182](
     2u,  // 40 acid>smoke touch rubble_rust
     0u,  // 41 acid>air lone
     2u,  // 42 smoke>air touch water
-    1u,  // 43 smoke>air always
-    0u,  // 44 smoke>air lone
-    2u,  // 45 blood>smoke touch fire
-    2u,  // 46 blood>toxic_gas touch acid
-    2u,  // 47 blood>water touch water
-    0u,  // 48 blood>air lone
-    1u,  // 49 fire>smoke always
-    2u,  // 50 fire>smoke touch water
-    2u,  // 51 fire>smoke touch urine
-    2u,  // 52 fire>smoke touch blood
-    2u,  // 53 fire>smoke touch acid
-    0u,  // 54 fire>air lone
-    2u,  // 55 fuel>fire touch fire
-    2u,  // 56 fuel>smoke touch acid
-    0u,  // 57 fuel>air lone
-    2u,  // 58 tnt>fire touch fire
-    2u,  // 59 wood>fire touch fire
-    2u,  // 60 wood>rubble_wood touch acid
-    2u,  // 61 fabric>fire touch fire
-    2u,  // 62 fabric>air touch acid
-    2u,  // 63 ceramic>rubble_ceramic touch fire
-    2u,  // 64 ceramic>rubble_ceramic touch acid
-    2u,  // 65 plastic>smoke touch fire
-    2u,  // 66 tin>rubble_rust touch acid
-    2u,  // 67 methane>fire touch fire
-    0u,  // 68 methane>air lone
-    2u,  // 69 alcohol>fire touch fire
-    2u,  // 70 alcohol>water touch water
-    2u,  // 71 alcohol>smoke touch acid
-    0u,  // 72 alcohol>air lone
-    2u,  // 73 napalm>fire touch fire
-    2u,  // 74 napalm>smoke touch water
-    2u,  // 75 napalm>toxic_gas touch acid
-    0u,  // 76 napalm>air lone
-    2u,  // 77 flesh>toxic_gas touch acid
-    2u,  // 78 flesh>smoke touch fire
-    2u,  // 79 rubber>smoke touch fire
-    2u,  // 80 skin>smoke touch fire
-    2u,  // 81 skin>toxic_gas touch acid
-    2u,  // 82 brick>rubble_brick touch acid
-    2u,  // 83 terrazzo>rubble_terrazzo touch acid
-    2u,  // 84 dirty_concrete>rubble_dirty_concrete touch acid
-    2u,  // 85 ceramic_tile>rubble_ceramic_tile touch acid
-    2u,  // 86 burlap>fire touch fire
-    2u,  // 87 burlap>air touch acid
-    2u,  // 88 painted_concrete>rubble_painted_concrete touch acid
-    2u,  // 89 painted_wood>fire touch fire
-    2u,  // 90 painted_wood>rubble_painted_wood touch acid
-    2u,  // 91 rubber_floor>smoke touch fire
-    2u,  // 92 rubber_floor>rubble_rubber_floor touch acid
-    2u,  // 93 asbestos_slate>rubble_asbestos_slate touch acid
-    2u,  // 94 white_ceramic_tile>rubble_white_ceramic_tile touch acid
-    2u,  // 95 wallpaper>fire touch fire
-    2u,  // 96 wallpaper>air touch acid
-    2u,  // 97 rubble_concrete>air touch acid
-    0u,  // 98 rubble_concrete>air lone
-    2u,  // 99 rubble_soil>air touch acid
-    0u,  // 100 rubble_soil>air lone
-    2u,  // 101 rubble_slab_tan>air touch acid
-    0u,  // 102 rubble_slab_tan>air lone
-    2u,  // 103 rubble_door>rubble_rust touch acid
-    0u,  // 104 rubble_door>air lone
-    2u,  // 105 rubble_hub_pad>air touch acid
-    0u,  // 106 rubble_hub_pad>air lone
-    2u,  // 107 rubble_plaster>air touch acid
-    0u,  // 108 rubble_plaster>air lone
-    2u,  // 109 rubble_parquet>fire touch fire
-    2u,  // 110 rubble_parquet>air touch acid
-    0u,  // 111 rubble_parquet>air lone
-    2u,  // 112 rubble_shop_shutter>rubble_rust touch acid
-    0u,  // 113 rubble_shop_shutter>air lone
-    2u,  // 114 rubble_lino>smoke touch fire
-    0u,  // 115 rubble_lino>air lone
-    2u,  // 116 rubble_factory_wall>rubble_rust touch acid
-    0u,  // 117 rubble_factory_wall>air lone
-    2u,  // 118 rubble_tread>rubble_rust touch acid
-    0u,  // 119 rubble_tread>air lone
-    2u,  // 120 rubble_rust>air touch acid
-    0u,  // 121 rubble_rust>air lone
-    2u,  // 122 rubble_pipe_metal>rubble_rust touch acid
-    0u,  // 123 rubble_pipe_metal>air lone
-    0u,  // 124 rubble_neon_tube>air lone
-    0u,  // 125 rubble_glass>air lone
-    2u,  // 126 rubble_asphalt>smoke touch fire
-    2u,  // 127 rubble_asphalt>smoke touch acid
-    2u,  // 128 rubble_asphalt>smoke touch napalm
-    0u,  // 129 rubble_asphalt>air lone
-    2u,  // 130 rubble_door_steel>rubble_rust touch acid
-    0u,  // 131 rubble_door_steel>air lone
-    2u,  // 132 rubble_door_hermetic>rubble_rust touch acid
-    0u,  // 133 rubble_door_hermetic>air lone
-    2u,  // 134 rubble_tnt>fire touch fire
-    0u,  // 135 rubble_tnt>air lone
-    2u,  // 136 rubble_wood>fire touch fire
-    2u,  // 137 rubble_wood>air touch acid
-    0u,  // 138 rubble_wood>air lone
-    2u,  // 139 rubble_fabric>fire touch fire
-    2u,  // 140 rubble_fabric>air touch acid
-    0u,  // 141 rubble_fabric>air lone
-    2u,  // 142 rubble_ceramic>air touch acid
-    0u,  // 143 rubble_ceramic>air lone
-    2u,  // 144 rubble_plastic>smoke touch fire
-    0u,  // 145 rubble_plastic>air lone
-    2u,  // 146 rubble_tin>rubble_rust touch acid
-    0u,  // 147 rubble_tin>air lone
-    2u,  // 148 rubble_flesh>toxic_gas touch acid
-    2u,  // 149 rubble_flesh>smoke touch fire
-    0u,  // 150 rubble_flesh>air lone
-    2u,  // 151 rubble_rubber>smoke touch fire
-    0u,  // 152 rubble_rubber>air lone
-    2u,  // 153 rubble_skin>smoke touch fire
-    2u,  // 154 rubble_skin>toxic_gas touch acid
-    0u,  // 155 rubble_skin>air lone
-    2u,  // 156 rubble_brick>air touch acid
-    0u,  // 157 rubble_brick>air lone
-    2u,  // 158 rubble_terrazzo>air touch acid
-    0u,  // 159 rubble_terrazzo>air lone
-    2u,  // 160 rubble_dirty_concrete>air touch acid
-    0u,  // 161 rubble_dirty_concrete>air lone
-    2u,  // 162 rubble_ceramic_tile>air touch acid
-    0u,  // 163 rubble_ceramic_tile>air lone
-    2u,  // 164 rubble_burlap>fire touch fire
-    2u,  // 165 rubble_burlap>air touch acid
-    0u,  // 166 rubble_burlap>air lone
-    2u,  // 167 rubble_painted_concrete>air touch acid
-    0u,  // 168 rubble_painted_concrete>air lone
-    2u,  // 169 rubble_painted_wood>fire touch fire
-    2u,  // 170 rubble_painted_wood>air touch acid
-    0u,  // 171 rubble_painted_wood>air lone
-    2u,  // 172 rubble_rubber_floor>smoke touch fire
-    2u,  // 173 rubble_rubber_floor>air touch acid
-    0u,  // 174 rubble_rubber_floor>air lone
-    2u,  // 175 rubble_asbestos_slate>air touch acid
-    0u,  // 176 rubble_asbestos_slate>air lone
-    2u,  // 177 rubble_white_ceramic_tile>air touch acid
-    0u,  // 178 rubble_white_ceramic_tile>air lone
-    2u,  // 179 rubble_wallpaper>fire touch fire
-    2u,  // 180 rubble_wallpaper>air touch acid
-    0u   // 181 rubble_wallpaper>air lone
+    0u,  // 43 smoke>air lone
+    2u,  // 44 blood>smoke touch fire
+    2u,  // 45 blood>toxic_gas touch acid
+    2u,  // 46 blood>water touch water
+    0u,  // 47 blood>air lone
+    1u,  // 48 fire>smoke always
+    2u,  // 49 fire>smoke touch water
+    2u,  // 50 fire>smoke touch urine
+    2u,  // 51 fire>smoke touch blood
+    2u,  // 52 fire>smoke touch acid
+    0u,  // 53 fire>air lone
+    2u,  // 54 fuel>fire touch fire
+    2u,  // 55 fuel>smoke touch acid
+    0u,  // 56 fuel>air lone
+    2u,  // 57 tnt>fire touch fire
+    2u,  // 58 wood>fire touch fire
+    2u,  // 59 wood>rubble_wood touch acid
+    2u,  // 60 fabric>fire touch fire
+    2u,  // 61 fabric>air touch acid
+    2u,  // 62 ceramic>rubble_ceramic touch fire
+    2u,  // 63 ceramic>rubble_ceramic touch acid
+    2u,  // 64 plastic>smoke touch fire
+    2u,  // 65 tin>rubble_rust touch acid
+    2u,  // 66 methane>fire touch fire
+    0u,  // 67 methane>air lone
+    2u,  // 68 alcohol>fire touch fire
+    2u,  // 69 alcohol>water touch water
+    2u,  // 70 alcohol>smoke touch acid
+    0u,  // 71 alcohol>air lone
+    2u,  // 72 napalm>fire touch fire
+    2u,  // 73 napalm>smoke touch water
+    2u,  // 74 napalm>toxic_gas touch acid
+    0u,  // 75 napalm>air lone
+    2u,  // 76 flesh>toxic_gas touch acid
+    2u,  // 77 flesh>smoke touch fire
+    2u,  // 78 rubber>smoke touch fire
+    2u,  // 79 skin>smoke touch fire
+    2u,  // 80 skin>toxic_gas touch acid
+    2u,  // 81 brick>rubble_brick touch acid
+    2u,  // 82 terrazzo>rubble_terrazzo touch acid
+    2u,  // 83 dirty_concrete>rubble_dirty_concrete touch acid
+    2u,  // 84 ceramic_tile>rubble_ceramic_tile touch acid
+    2u,  // 85 burlap>fire touch fire
+    2u,  // 86 burlap>air touch acid
+    2u,  // 87 painted_concrete>rubble_painted_concrete touch acid
+    2u,  // 88 painted_wood>fire touch fire
+    2u,  // 89 painted_wood>rubble_painted_wood touch acid
+    2u,  // 90 rubber_floor>smoke touch fire
+    2u,  // 91 rubber_floor>rubble_rubber_floor touch acid
+    2u,  // 92 asbestos_slate>rubble_asbestos_slate touch acid
+    2u,  // 93 white_ceramic_tile>rubble_white_ceramic_tile touch acid
+    2u,  // 94 wallpaper>fire touch fire
+    2u,  // 95 wallpaper>air touch acid
+    2u,  // 96 rubble_concrete>air touch acid
+    0u,  // 97 rubble_concrete>air lone
+    2u,  // 98 rubble_soil>air touch acid
+    0u,  // 99 rubble_soil>air lone
+    2u,  // 100 rubble_slab_tan>air touch acid
+    0u,  // 101 rubble_slab_tan>air lone
+    2u,  // 102 rubble_door>rubble_rust touch acid
+    0u,  // 103 rubble_door>air lone
+    2u,  // 104 rubble_hub_pad>air touch acid
+    0u,  // 105 rubble_hub_pad>air lone
+    2u,  // 106 rubble_plaster>air touch acid
+    0u,  // 107 rubble_plaster>air lone
+    2u,  // 108 rubble_parquet>fire touch fire
+    2u,  // 109 rubble_parquet>air touch acid
+    0u,  // 110 rubble_parquet>air lone
+    2u,  // 111 rubble_shop_shutter>rubble_rust touch acid
+    0u,  // 112 rubble_shop_shutter>air lone
+    2u,  // 113 rubble_lino>smoke touch fire
+    0u,  // 114 rubble_lino>air lone
+    2u,  // 115 rubble_factory_wall>rubble_rust touch acid
+    0u,  // 116 rubble_factory_wall>air lone
+    2u,  // 117 rubble_tread>rubble_rust touch acid
+    0u,  // 118 rubble_tread>air lone
+    2u,  // 119 rubble_rust>air touch acid
+    0u,  // 120 rubble_rust>air lone
+    2u,  // 121 rubble_pipe_metal>rubble_rust touch acid
+    0u,  // 122 rubble_pipe_metal>air lone
+    0u,  // 123 rubble_neon_tube>air lone
+    0u,  // 124 rubble_glass>air lone
+    2u,  // 125 rubble_asphalt>smoke touch fire
+    2u,  // 126 rubble_asphalt>smoke touch acid
+    2u,  // 127 rubble_asphalt>smoke touch napalm
+    0u,  // 128 rubble_asphalt>air lone
+    2u,  // 129 rubble_door_steel>rubble_rust touch acid
+    0u,  // 130 rubble_door_steel>air lone
+    2u,  // 131 rubble_door_hermetic>rubble_rust touch acid
+    0u,  // 132 rubble_door_hermetic>air lone
+    2u,  // 133 rubble_tnt>fire touch fire
+    0u,  // 134 rubble_tnt>air lone
+    2u,  // 135 rubble_wood>fire touch fire
+    2u,  // 136 rubble_wood>air touch acid
+    0u,  // 137 rubble_wood>air lone
+    2u,  // 138 rubble_fabric>fire touch fire
+    2u,  // 139 rubble_fabric>air touch acid
+    0u,  // 140 rubble_fabric>air lone
+    2u,  // 141 rubble_ceramic>air touch acid
+    0u,  // 142 rubble_ceramic>air lone
+    2u,  // 143 rubble_plastic>smoke touch fire
+    0u,  // 144 rubble_plastic>air lone
+    2u,  // 145 rubble_tin>rubble_rust touch acid
+    0u,  // 146 rubble_tin>air lone
+    2u,  // 147 rubble_flesh>toxic_gas touch acid
+    2u,  // 148 rubble_flesh>smoke touch fire
+    0u,  // 149 rubble_flesh>air lone
+    2u,  // 150 rubble_rubber>smoke touch fire
+    0u,  // 151 rubble_rubber>air lone
+    2u,  // 152 rubble_skin>smoke touch fire
+    2u,  // 153 rubble_skin>toxic_gas touch acid
+    0u,  // 154 rubble_skin>air lone
+    2u,  // 155 rubble_brick>air touch acid
+    0u,  // 156 rubble_brick>air lone
+    2u,  // 157 rubble_terrazzo>air touch acid
+    0u,  // 158 rubble_terrazzo>air lone
+    2u,  // 159 rubble_dirty_concrete>air touch acid
+    0u,  // 160 rubble_dirty_concrete>air lone
+    2u,  // 161 rubble_ceramic_tile>air touch acid
+    0u,  // 162 rubble_ceramic_tile>air lone
+    2u,  // 163 rubble_burlap>fire touch fire
+    2u,  // 164 rubble_burlap>air touch acid
+    0u,  // 165 rubble_burlap>air lone
+    2u,  // 166 rubble_painted_concrete>air touch acid
+    0u,  // 167 rubble_painted_concrete>air lone
+    2u,  // 168 rubble_painted_wood>fire touch fire
+    2u,  // 169 rubble_painted_wood>air touch acid
+    0u,  // 170 rubble_painted_wood>air lone
+    2u,  // 171 rubble_rubber_floor>smoke touch fire
+    2u,  // 172 rubble_rubber_floor>air touch acid
+    0u,  // 173 rubble_rubber_floor>air lone
+    2u,  // 174 rubble_asbestos_slate>air touch acid
+    0u,  // 175 rubble_asbestos_slate>air lone
+    2u,  // 176 rubble_white_ceramic_tile>air touch acid
+    0u,  // 177 rubble_white_ceramic_tile>air lone
+    2u,  // 178 rubble_wallpaper>fire touch fire
+    2u,  // 179 rubble_wallpaper>air touch acid
+    0u   // 180 rubble_wallpaper>air lone
 );
 
-const uint kTrTo[182] = uint[182](
+const uint kTrTo[181] = uint[181](
     51u,  //  0 concrete>rubble_concrete touch acid
     52u,  //  1 soil>rubble_soil touch acid
     0u ,  //  2 water>air lone
@@ -1901,148 +1900,147 @@ const uint kTrTo[182] = uint[182](
     24u,  // 40 acid>smoke touch rubble_rust
     0u ,  // 41 acid>air lone
     0u ,  // 42 smoke>air touch water
-    0u ,  // 43 smoke>air always
-    0u ,  // 44 smoke>air lone
-    24u,  // 45 blood>smoke touch fire
-    18u,  // 46 blood>toxic_gas touch acid
-    3u ,  // 47 blood>water touch water
-    0u ,  // 48 blood>air lone
-    24u,  // 49 fire>smoke always
-    24u,  // 50 fire>smoke touch water
-    24u,  // 51 fire>smoke touch urine
-    24u,  // 52 fire>smoke touch blood
-    24u,  // 53 fire>smoke touch acid
-    0u ,  // 54 fire>air lone
-    26u,  // 55 fuel>fire touch fire
-    24u,  // 56 fuel>smoke touch acid
-    0u ,  // 57 fuel>air lone
-    26u,  // 58 tnt>fire touch fire
-    26u,  // 59 wood>fire touch fire
-    70u,  // 60 wood>rubble_wood touch acid
-    26u,  // 61 fabric>fire touch fire
-    0u ,  // 62 fabric>air touch acid
-    72u,  // 63 ceramic>rubble_ceramic touch fire
-    72u,  // 64 ceramic>rubble_ceramic touch acid
-    24u,  // 65 plastic>smoke touch fire
-    62u,  // 66 tin>rubble_rust touch acid
-    26u,  // 67 methane>fire touch fire
-    0u ,  // 68 methane>air lone
-    26u,  // 69 alcohol>fire touch fire
-    3u ,  // 70 alcohol>water touch water
-    24u,  // 71 alcohol>smoke touch acid
-    0u ,  // 72 alcohol>air lone
-    26u,  // 73 napalm>fire touch fire
-    24u,  // 74 napalm>smoke touch water
-    18u,  // 75 napalm>toxic_gas touch acid
-    0u ,  // 76 napalm>air lone
-    18u,  // 77 flesh>toxic_gas touch acid
-    24u,  // 78 flesh>smoke touch fire
-    24u,  // 79 rubber>smoke touch fire
-    24u,  // 80 skin>smoke touch fire
-    18u,  // 81 skin>toxic_gas touch acid
-    78u,  // 82 brick>rubble_brick touch acid
-    79u,  // 83 terrazzo>rubble_terrazzo touch acid
-    80u,  // 84 dirty_concrete>rubble_dirty_concrete touch acid
-    81u,  // 85 ceramic_tile>rubble_ceramic_tile touch acid
-    26u,  // 86 burlap>fire touch fire
-    0u ,  // 87 burlap>air touch acid
-    83u,  // 88 painted_concrete>rubble_painted_concrete touch acid
-    26u,  // 89 painted_wood>fire touch fire
-    84u,  // 90 painted_wood>rubble_painted_wood touch acid
-    24u,  // 91 rubber_floor>smoke touch fire
-    85u,  // 92 rubber_floor>rubble_rubber_floor touch acid
-    86u,  // 93 asbestos_slate>rubble_asbestos_slate touch acid
-    87u,  // 94 white_ceramic_tile>rubble_white_ceramic_tile touch acid
-    26u,  // 95 wallpaper>fire touch fire
-    0u ,  // 96 wallpaper>air touch acid
-    0u ,  // 97 rubble_concrete>air touch acid
-    0u ,  // 98 rubble_concrete>air lone
-    0u ,  // 99 rubble_soil>air touch acid
-    0u ,  // 100 rubble_soil>air lone
-    0u ,  // 101 rubble_slab_tan>air touch acid
-    0u ,  // 102 rubble_slab_tan>air lone
-    62u,  // 103 rubble_door>rubble_rust touch acid
-    0u ,  // 104 rubble_door>air lone
-    0u ,  // 105 rubble_hub_pad>air touch acid
-    0u ,  // 106 rubble_hub_pad>air lone
-    0u ,  // 107 rubble_plaster>air touch acid
-    0u ,  // 108 rubble_plaster>air lone
-    26u,  // 109 rubble_parquet>fire touch fire
-    0u ,  // 110 rubble_parquet>air touch acid
-    0u ,  // 111 rubble_parquet>air lone
-    62u,  // 112 rubble_shop_shutter>rubble_rust touch acid
-    0u ,  // 113 rubble_shop_shutter>air lone
-    24u,  // 114 rubble_lino>smoke touch fire
-    0u ,  // 115 rubble_lino>air lone
-    62u,  // 116 rubble_factory_wall>rubble_rust touch acid
-    0u ,  // 117 rubble_factory_wall>air lone
-    62u,  // 118 rubble_tread>rubble_rust touch acid
-    0u ,  // 119 rubble_tread>air lone
-    0u ,  // 120 rubble_rust>air touch acid
-    0u ,  // 121 rubble_rust>air lone
-    62u,  // 122 rubble_pipe_metal>rubble_rust touch acid
-    0u ,  // 123 rubble_pipe_metal>air lone
-    0u ,  // 124 rubble_neon_tube>air lone
-    0u ,  // 125 rubble_glass>air lone
-    24u,  // 126 rubble_asphalt>smoke touch fire
-    24u,  // 127 rubble_asphalt>smoke touch acid
-    24u,  // 128 rubble_asphalt>smoke touch napalm
-    0u ,  // 129 rubble_asphalt>air lone
-    62u,  // 130 rubble_door_steel>rubble_rust touch acid
-    0u ,  // 131 rubble_door_steel>air lone
-    62u,  // 132 rubble_door_hermetic>rubble_rust touch acid
-    0u ,  // 133 rubble_door_hermetic>air lone
-    26u,  // 134 rubble_tnt>fire touch fire
-    0u ,  // 135 rubble_tnt>air lone
-    26u,  // 136 rubble_wood>fire touch fire
-    0u ,  // 137 rubble_wood>air touch acid
-    0u ,  // 138 rubble_wood>air lone
-    26u,  // 139 rubble_fabric>fire touch fire
-    0u ,  // 140 rubble_fabric>air touch acid
-    0u ,  // 141 rubble_fabric>air lone
-    0u ,  // 142 rubble_ceramic>air touch acid
-    0u ,  // 143 rubble_ceramic>air lone
-    24u,  // 144 rubble_plastic>smoke touch fire
-    0u ,  // 145 rubble_plastic>air lone
-    62u,  // 146 rubble_tin>rubble_rust touch acid
-    0u ,  // 147 rubble_tin>air lone
-    18u,  // 148 rubble_flesh>toxic_gas touch acid
-    24u,  // 149 rubble_flesh>smoke touch fire
-    0u ,  // 150 rubble_flesh>air lone
-    24u,  // 151 rubble_rubber>smoke touch fire
-    0u ,  // 152 rubble_rubber>air lone
-    24u,  // 153 rubble_skin>smoke touch fire
-    18u,  // 154 rubble_skin>toxic_gas touch acid
-    0u ,  // 155 rubble_skin>air lone
-    0u ,  // 156 rubble_brick>air touch acid
-    0u ,  // 157 rubble_brick>air lone
-    0u ,  // 158 rubble_terrazzo>air touch acid
-    0u ,  // 159 rubble_terrazzo>air lone
-    0u ,  // 160 rubble_dirty_concrete>air touch acid
-    0u ,  // 161 rubble_dirty_concrete>air lone
-    0u ,  // 162 rubble_ceramic_tile>air touch acid
-    0u ,  // 163 rubble_ceramic_tile>air lone
-    26u,  // 164 rubble_burlap>fire touch fire
-    0u ,  // 165 rubble_burlap>air touch acid
-    0u ,  // 166 rubble_burlap>air lone
-    0u ,  // 167 rubble_painted_concrete>air touch acid
-    0u ,  // 168 rubble_painted_concrete>air lone
-    26u,  // 169 rubble_painted_wood>fire touch fire
-    0u ,  // 170 rubble_painted_wood>air touch acid
-    0u ,  // 171 rubble_painted_wood>air lone
-    24u,  // 172 rubble_rubber_floor>smoke touch fire
-    0u ,  // 173 rubble_rubber_floor>air touch acid
-    0u ,  // 174 rubble_rubber_floor>air lone
-    0u ,  // 175 rubble_asbestos_slate>air touch acid
-    0u ,  // 176 rubble_asbestos_slate>air lone
-    0u ,  // 177 rubble_white_ceramic_tile>air touch acid
-    0u ,  // 178 rubble_white_ceramic_tile>air lone
-    26u,  // 179 rubble_wallpaper>fire touch fire
-    0u ,  // 180 rubble_wallpaper>air touch acid
-    0u    // 181 rubble_wallpaper>air lone
+    0u ,  // 43 smoke>air lone
+    24u,  // 44 blood>smoke touch fire
+    18u,  // 45 blood>toxic_gas touch acid
+    3u ,  // 46 blood>water touch water
+    0u ,  // 47 blood>air lone
+    24u,  // 48 fire>smoke always
+    24u,  // 49 fire>smoke touch water
+    24u,  // 50 fire>smoke touch urine
+    24u,  // 51 fire>smoke touch blood
+    24u,  // 52 fire>smoke touch acid
+    0u ,  // 53 fire>air lone
+    26u,  // 54 fuel>fire touch fire
+    24u,  // 55 fuel>smoke touch acid
+    0u ,  // 56 fuel>air lone
+    26u,  // 57 tnt>fire touch fire
+    26u,  // 58 wood>fire touch fire
+    70u,  // 59 wood>rubble_wood touch acid
+    26u,  // 60 fabric>fire touch fire
+    0u ,  // 61 fabric>air touch acid
+    72u,  // 62 ceramic>rubble_ceramic touch fire
+    72u,  // 63 ceramic>rubble_ceramic touch acid
+    24u,  // 64 plastic>smoke touch fire
+    62u,  // 65 tin>rubble_rust touch acid
+    26u,  // 66 methane>fire touch fire
+    0u ,  // 67 methane>air lone
+    26u,  // 68 alcohol>fire touch fire
+    3u ,  // 69 alcohol>water touch water
+    24u,  // 70 alcohol>smoke touch acid
+    0u ,  // 71 alcohol>air lone
+    26u,  // 72 napalm>fire touch fire
+    24u,  // 73 napalm>smoke touch water
+    18u,  // 74 napalm>toxic_gas touch acid
+    0u ,  // 75 napalm>air lone
+    18u,  // 76 flesh>toxic_gas touch acid
+    24u,  // 77 flesh>smoke touch fire
+    24u,  // 78 rubber>smoke touch fire
+    24u,  // 79 skin>smoke touch fire
+    18u,  // 80 skin>toxic_gas touch acid
+    78u,  // 81 brick>rubble_brick touch acid
+    79u,  // 82 terrazzo>rubble_terrazzo touch acid
+    80u,  // 83 dirty_concrete>rubble_dirty_concrete touch acid
+    81u,  // 84 ceramic_tile>rubble_ceramic_tile touch acid
+    26u,  // 85 burlap>fire touch fire
+    0u ,  // 86 burlap>air touch acid
+    83u,  // 87 painted_concrete>rubble_painted_concrete touch acid
+    26u,  // 88 painted_wood>fire touch fire
+    84u,  // 89 painted_wood>rubble_painted_wood touch acid
+    24u,  // 90 rubber_floor>smoke touch fire
+    85u,  // 91 rubber_floor>rubble_rubber_floor touch acid
+    86u,  // 92 asbestos_slate>rubble_asbestos_slate touch acid
+    87u,  // 93 white_ceramic_tile>rubble_white_ceramic_tile touch acid
+    26u,  // 94 wallpaper>fire touch fire
+    0u ,  // 95 wallpaper>air touch acid
+    0u ,  // 96 rubble_concrete>air touch acid
+    0u ,  // 97 rubble_concrete>air lone
+    0u ,  // 98 rubble_soil>air touch acid
+    0u ,  // 99 rubble_soil>air lone
+    0u ,  // 100 rubble_slab_tan>air touch acid
+    0u ,  // 101 rubble_slab_tan>air lone
+    62u,  // 102 rubble_door>rubble_rust touch acid
+    0u ,  // 103 rubble_door>air lone
+    0u ,  // 104 rubble_hub_pad>air touch acid
+    0u ,  // 105 rubble_hub_pad>air lone
+    0u ,  // 106 rubble_plaster>air touch acid
+    0u ,  // 107 rubble_plaster>air lone
+    26u,  // 108 rubble_parquet>fire touch fire
+    0u ,  // 109 rubble_parquet>air touch acid
+    0u ,  // 110 rubble_parquet>air lone
+    62u,  // 111 rubble_shop_shutter>rubble_rust touch acid
+    0u ,  // 112 rubble_shop_shutter>air lone
+    24u,  // 113 rubble_lino>smoke touch fire
+    0u ,  // 114 rubble_lino>air lone
+    62u,  // 115 rubble_factory_wall>rubble_rust touch acid
+    0u ,  // 116 rubble_factory_wall>air lone
+    62u,  // 117 rubble_tread>rubble_rust touch acid
+    0u ,  // 118 rubble_tread>air lone
+    0u ,  // 119 rubble_rust>air touch acid
+    0u ,  // 120 rubble_rust>air lone
+    62u,  // 121 rubble_pipe_metal>rubble_rust touch acid
+    0u ,  // 122 rubble_pipe_metal>air lone
+    0u ,  // 123 rubble_neon_tube>air lone
+    0u ,  // 124 rubble_glass>air lone
+    24u,  // 125 rubble_asphalt>smoke touch fire
+    24u,  // 126 rubble_asphalt>smoke touch acid
+    24u,  // 127 rubble_asphalt>smoke touch napalm
+    0u ,  // 128 rubble_asphalt>air lone
+    62u,  // 129 rubble_door_steel>rubble_rust touch acid
+    0u ,  // 130 rubble_door_steel>air lone
+    62u,  // 131 rubble_door_hermetic>rubble_rust touch acid
+    0u ,  // 132 rubble_door_hermetic>air lone
+    26u,  // 133 rubble_tnt>fire touch fire
+    0u ,  // 134 rubble_tnt>air lone
+    26u,  // 135 rubble_wood>fire touch fire
+    0u ,  // 136 rubble_wood>air touch acid
+    0u ,  // 137 rubble_wood>air lone
+    26u,  // 138 rubble_fabric>fire touch fire
+    0u ,  // 139 rubble_fabric>air touch acid
+    0u ,  // 140 rubble_fabric>air lone
+    0u ,  // 141 rubble_ceramic>air touch acid
+    0u ,  // 142 rubble_ceramic>air lone
+    24u,  // 143 rubble_plastic>smoke touch fire
+    0u ,  // 144 rubble_plastic>air lone
+    62u,  // 145 rubble_tin>rubble_rust touch acid
+    0u ,  // 146 rubble_tin>air lone
+    18u,  // 147 rubble_flesh>toxic_gas touch acid
+    24u,  // 148 rubble_flesh>smoke touch fire
+    0u ,  // 149 rubble_flesh>air lone
+    24u,  // 150 rubble_rubber>smoke touch fire
+    0u ,  // 151 rubble_rubber>air lone
+    24u,  // 152 rubble_skin>smoke touch fire
+    18u,  // 153 rubble_skin>toxic_gas touch acid
+    0u ,  // 154 rubble_skin>air lone
+    0u ,  // 155 rubble_brick>air touch acid
+    0u ,  // 156 rubble_brick>air lone
+    0u ,  // 157 rubble_terrazzo>air touch acid
+    0u ,  // 158 rubble_terrazzo>air lone
+    0u ,  // 159 rubble_dirty_concrete>air touch acid
+    0u ,  // 160 rubble_dirty_concrete>air lone
+    0u ,  // 161 rubble_ceramic_tile>air touch acid
+    0u ,  // 162 rubble_ceramic_tile>air lone
+    26u,  // 163 rubble_burlap>fire touch fire
+    0u ,  // 164 rubble_burlap>air touch acid
+    0u ,  // 165 rubble_burlap>air lone
+    0u ,  // 166 rubble_painted_concrete>air touch acid
+    0u ,  // 167 rubble_painted_concrete>air lone
+    26u,  // 168 rubble_painted_wood>fire touch fire
+    0u ,  // 169 rubble_painted_wood>air touch acid
+    0u ,  // 170 rubble_painted_wood>air lone
+    24u,  // 171 rubble_rubber_floor>smoke touch fire
+    0u ,  // 172 rubble_rubber_floor>air touch acid
+    0u ,  // 173 rubble_rubber_floor>air lone
+    0u ,  // 174 rubble_asbestos_slate>air touch acid
+    0u ,  // 175 rubble_asbestos_slate>air lone
+    0u ,  // 176 rubble_white_ceramic_tile>air touch acid
+    0u ,  // 177 rubble_white_ceramic_tile>air lone
+    26u,  // 178 rubble_wallpaper>fire touch fire
+    0u ,  // 179 rubble_wallpaper>air touch acid
+    0u    // 180 rubble_wallpaper>air lone
 );
 
-const uint kTrBy[182] = uint[182](
+const uint kTrBy[181] = uint[181](
     23u   ,  //  0 concrete>rubble_concrete touch acid
     23u   ,  //  1 soil>rubble_soil touch acid
     65535u,  //  2 water>air lone
@@ -2086,148 +2084,147 @@ const uint kTrBy[182] = uint[182](
     62u   ,  // 40 acid>smoke touch rubble_rust
     65535u,  // 41 acid>air lone
     3u    ,  // 42 smoke>air touch water
-    65535u,  // 43 smoke>air always
-    65535u,  // 44 smoke>air lone
-    26u   ,  // 45 blood>smoke touch fire
-    23u   ,  // 46 blood>toxic_gas touch acid
-    3u    ,  // 47 blood>water touch water
-    65535u,  // 48 blood>air lone
-    65535u,  // 49 fire>smoke always
-    3u    ,  // 50 fire>smoke touch water
-    22u   ,  // 51 fire>smoke touch urine
-    25u   ,  // 52 fire>smoke touch blood
-    23u   ,  // 53 fire>smoke touch acid
-    65535u,  // 54 fire>air lone
-    26u   ,  // 55 fuel>fire touch fire
-    23u   ,  // 56 fuel>smoke touch acid
-    65535u,  // 57 fuel>air lone
-    26u   ,  // 58 tnt>fire touch fire
-    26u   ,  // 59 wood>fire touch fire
-    23u   ,  // 60 wood>rubble_wood touch acid
-    26u   ,  // 61 fabric>fire touch fire
-    23u   ,  // 62 fabric>air touch acid
-    26u   ,  // 63 ceramic>rubble_ceramic touch fire
-    23u   ,  // 64 ceramic>rubble_ceramic touch acid
-    26u   ,  // 65 plastic>smoke touch fire
-    23u   ,  // 66 tin>rubble_rust touch acid
-    26u   ,  // 67 methane>fire touch fire
-    65535u,  // 68 methane>air lone
-    26u   ,  // 69 alcohol>fire touch fire
-    3u    ,  // 70 alcohol>water touch water
-    23u   ,  // 71 alcohol>smoke touch acid
-    65535u,  // 72 alcohol>air lone
-    26u   ,  // 73 napalm>fire touch fire
-    3u    ,  // 74 napalm>smoke touch water
-    23u   ,  // 75 napalm>toxic_gas touch acid
-    65535u,  // 76 napalm>air lone
-    23u   ,  // 77 flesh>toxic_gas touch acid
-    26u   ,  // 78 flesh>smoke touch fire
-    26u   ,  // 79 rubber>smoke touch fire
-    26u   ,  // 80 skin>smoke touch fire
-    23u   ,  // 81 skin>toxic_gas touch acid
-    23u   ,  // 82 brick>rubble_brick touch acid
-    23u   ,  // 83 terrazzo>rubble_terrazzo touch acid
-    23u   ,  // 84 dirty_concrete>rubble_dirty_concrete touch acid
-    23u   ,  // 85 ceramic_tile>rubble_ceramic_tile touch acid
-    26u   ,  // 86 burlap>fire touch fire
-    23u   ,  // 87 burlap>air touch acid
-    23u   ,  // 88 painted_concrete>rubble_painted_concrete touch acid
-    26u   ,  // 89 painted_wood>fire touch fire
-    23u   ,  // 90 painted_wood>rubble_painted_wood touch acid
-    26u   ,  // 91 rubber_floor>smoke touch fire
-    23u   ,  // 92 rubber_floor>rubble_rubber_floor touch acid
-    23u   ,  // 93 asbestos_slate>rubble_asbestos_slate touch acid
-    23u   ,  // 94 white_ceramic_tile>rubble_white_ceramic_tile touch acid
-    26u   ,  // 95 wallpaper>fire touch fire
-    23u   ,  // 96 wallpaper>air touch acid
-    23u   ,  // 97 rubble_concrete>air touch acid
-    65535u,  // 98 rubble_concrete>air lone
-    23u   ,  // 99 rubble_soil>air touch acid
-    65535u,  // 100 rubble_soil>air lone
-    23u   ,  // 101 rubble_slab_tan>air touch acid
-    65535u,  // 102 rubble_slab_tan>air lone
-    23u   ,  // 103 rubble_door>rubble_rust touch acid
-    65535u,  // 104 rubble_door>air lone
-    23u   ,  // 105 rubble_hub_pad>air touch acid
-    65535u,  // 106 rubble_hub_pad>air lone
-    23u   ,  // 107 rubble_plaster>air touch acid
-    65535u,  // 108 rubble_plaster>air lone
-    26u   ,  // 109 rubble_parquet>fire touch fire
-    23u   ,  // 110 rubble_parquet>air touch acid
-    65535u,  // 111 rubble_parquet>air lone
-    23u   ,  // 112 rubble_shop_shutter>rubble_rust touch acid
-    65535u,  // 113 rubble_shop_shutter>air lone
-    26u   ,  // 114 rubble_lino>smoke touch fire
-    65535u,  // 115 rubble_lino>air lone
-    23u   ,  // 116 rubble_factory_wall>rubble_rust touch acid
-    65535u,  // 117 rubble_factory_wall>air lone
-    23u   ,  // 118 rubble_tread>rubble_rust touch acid
-    65535u,  // 119 rubble_tread>air lone
-    23u   ,  // 120 rubble_rust>air touch acid
-    65535u,  // 121 rubble_rust>air lone
-    23u   ,  // 122 rubble_pipe_metal>rubble_rust touch acid
-    65535u,  // 123 rubble_pipe_metal>air lone
-    65535u,  // 124 rubble_neon_tube>air lone
-    65535u,  // 125 rubble_glass>air lone
-    26u   ,  // 126 rubble_asphalt>smoke touch fire
-    23u   ,  // 127 rubble_asphalt>smoke touch acid
-    36u   ,  // 128 rubble_asphalt>smoke touch napalm
-    65535u,  // 129 rubble_asphalt>air lone
-    23u   ,  // 130 rubble_door_steel>rubble_rust touch acid
-    65535u,  // 131 rubble_door_steel>air lone
-    23u   ,  // 132 rubble_door_hermetic>rubble_rust touch acid
-    65535u,  // 133 rubble_door_hermetic>air lone
-    26u   ,  // 134 rubble_tnt>fire touch fire
-    65535u,  // 135 rubble_tnt>air lone
-    26u   ,  // 136 rubble_wood>fire touch fire
-    23u   ,  // 137 rubble_wood>air touch acid
-    65535u,  // 138 rubble_wood>air lone
-    26u   ,  // 139 rubble_fabric>fire touch fire
-    23u   ,  // 140 rubble_fabric>air touch acid
-    65535u,  // 141 rubble_fabric>air lone
-    23u   ,  // 142 rubble_ceramic>air touch acid
-    65535u,  // 143 rubble_ceramic>air lone
-    26u   ,  // 144 rubble_plastic>smoke touch fire
-    65535u,  // 145 rubble_plastic>air lone
-    23u   ,  // 146 rubble_tin>rubble_rust touch acid
-    65535u,  // 147 rubble_tin>air lone
-    23u   ,  // 148 rubble_flesh>toxic_gas touch acid
-    26u   ,  // 149 rubble_flesh>smoke touch fire
-    65535u,  // 150 rubble_flesh>air lone
-    26u   ,  // 151 rubble_rubber>smoke touch fire
-    65535u,  // 152 rubble_rubber>air lone
-    26u   ,  // 153 rubble_skin>smoke touch fire
-    23u   ,  // 154 rubble_skin>toxic_gas touch acid
-    65535u,  // 155 rubble_skin>air lone
-    23u   ,  // 156 rubble_brick>air touch acid
-    65535u,  // 157 rubble_brick>air lone
-    23u   ,  // 158 rubble_terrazzo>air touch acid
-    65535u,  // 159 rubble_terrazzo>air lone
-    23u   ,  // 160 rubble_dirty_concrete>air touch acid
-    65535u,  // 161 rubble_dirty_concrete>air lone
-    23u   ,  // 162 rubble_ceramic_tile>air touch acid
-    65535u,  // 163 rubble_ceramic_tile>air lone
-    26u   ,  // 164 rubble_burlap>fire touch fire
-    23u   ,  // 165 rubble_burlap>air touch acid
-    65535u,  // 166 rubble_burlap>air lone
-    23u   ,  // 167 rubble_painted_concrete>air touch acid
-    65535u,  // 168 rubble_painted_concrete>air lone
-    26u   ,  // 169 rubble_painted_wood>fire touch fire
-    23u   ,  // 170 rubble_painted_wood>air touch acid
-    65535u,  // 171 rubble_painted_wood>air lone
-    26u   ,  // 172 rubble_rubber_floor>smoke touch fire
-    23u   ,  // 173 rubble_rubber_floor>air touch acid
-    65535u,  // 174 rubble_rubber_floor>air lone
-    23u   ,  // 175 rubble_asbestos_slate>air touch acid
-    65535u,  // 176 rubble_asbestos_slate>air lone
-    23u   ,  // 177 rubble_white_ceramic_tile>air touch acid
-    65535u,  // 178 rubble_white_ceramic_tile>air lone
-    26u   ,  // 179 rubble_wallpaper>fire touch fire
-    23u   ,  // 180 rubble_wallpaper>air touch acid
-    65535u   // 181 rubble_wallpaper>air lone
+    65535u,  // 43 smoke>air lone
+    26u   ,  // 44 blood>smoke touch fire
+    23u   ,  // 45 blood>toxic_gas touch acid
+    3u    ,  // 46 blood>water touch water
+    65535u,  // 47 blood>air lone
+    65535u,  // 48 fire>smoke always
+    3u    ,  // 49 fire>smoke touch water
+    22u   ,  // 50 fire>smoke touch urine
+    25u   ,  // 51 fire>smoke touch blood
+    23u   ,  // 52 fire>smoke touch acid
+    65535u,  // 53 fire>air lone
+    26u   ,  // 54 fuel>fire touch fire
+    23u   ,  // 55 fuel>smoke touch acid
+    65535u,  // 56 fuel>air lone
+    26u   ,  // 57 tnt>fire touch fire
+    26u   ,  // 58 wood>fire touch fire
+    23u   ,  // 59 wood>rubble_wood touch acid
+    26u   ,  // 60 fabric>fire touch fire
+    23u   ,  // 61 fabric>air touch acid
+    26u   ,  // 62 ceramic>rubble_ceramic touch fire
+    23u   ,  // 63 ceramic>rubble_ceramic touch acid
+    26u   ,  // 64 plastic>smoke touch fire
+    23u   ,  // 65 tin>rubble_rust touch acid
+    26u   ,  // 66 methane>fire touch fire
+    65535u,  // 67 methane>air lone
+    26u   ,  // 68 alcohol>fire touch fire
+    3u    ,  // 69 alcohol>water touch water
+    23u   ,  // 70 alcohol>smoke touch acid
+    65535u,  // 71 alcohol>air lone
+    26u   ,  // 72 napalm>fire touch fire
+    3u    ,  // 73 napalm>smoke touch water
+    23u   ,  // 74 napalm>toxic_gas touch acid
+    65535u,  // 75 napalm>air lone
+    23u   ,  // 76 flesh>toxic_gas touch acid
+    26u   ,  // 77 flesh>smoke touch fire
+    26u   ,  // 78 rubber>smoke touch fire
+    26u   ,  // 79 skin>smoke touch fire
+    23u   ,  // 80 skin>toxic_gas touch acid
+    23u   ,  // 81 brick>rubble_brick touch acid
+    23u   ,  // 82 terrazzo>rubble_terrazzo touch acid
+    23u   ,  // 83 dirty_concrete>rubble_dirty_concrete touch acid
+    23u   ,  // 84 ceramic_tile>rubble_ceramic_tile touch acid
+    26u   ,  // 85 burlap>fire touch fire
+    23u   ,  // 86 burlap>air touch acid
+    23u   ,  // 87 painted_concrete>rubble_painted_concrete touch acid
+    26u   ,  // 88 painted_wood>fire touch fire
+    23u   ,  // 89 painted_wood>rubble_painted_wood touch acid
+    26u   ,  // 90 rubber_floor>smoke touch fire
+    23u   ,  // 91 rubber_floor>rubble_rubber_floor touch acid
+    23u   ,  // 92 asbestos_slate>rubble_asbestos_slate touch acid
+    23u   ,  // 93 white_ceramic_tile>rubble_white_ceramic_tile touch acid
+    26u   ,  // 94 wallpaper>fire touch fire
+    23u   ,  // 95 wallpaper>air touch acid
+    23u   ,  // 96 rubble_concrete>air touch acid
+    65535u,  // 97 rubble_concrete>air lone
+    23u   ,  // 98 rubble_soil>air touch acid
+    65535u,  // 99 rubble_soil>air lone
+    23u   ,  // 100 rubble_slab_tan>air touch acid
+    65535u,  // 101 rubble_slab_tan>air lone
+    23u   ,  // 102 rubble_door>rubble_rust touch acid
+    65535u,  // 103 rubble_door>air lone
+    23u   ,  // 104 rubble_hub_pad>air touch acid
+    65535u,  // 105 rubble_hub_pad>air lone
+    23u   ,  // 106 rubble_plaster>air touch acid
+    65535u,  // 107 rubble_plaster>air lone
+    26u   ,  // 108 rubble_parquet>fire touch fire
+    23u   ,  // 109 rubble_parquet>air touch acid
+    65535u,  // 110 rubble_parquet>air lone
+    23u   ,  // 111 rubble_shop_shutter>rubble_rust touch acid
+    65535u,  // 112 rubble_shop_shutter>air lone
+    26u   ,  // 113 rubble_lino>smoke touch fire
+    65535u,  // 114 rubble_lino>air lone
+    23u   ,  // 115 rubble_factory_wall>rubble_rust touch acid
+    65535u,  // 116 rubble_factory_wall>air lone
+    23u   ,  // 117 rubble_tread>rubble_rust touch acid
+    65535u,  // 118 rubble_tread>air lone
+    23u   ,  // 119 rubble_rust>air touch acid
+    65535u,  // 120 rubble_rust>air lone
+    23u   ,  // 121 rubble_pipe_metal>rubble_rust touch acid
+    65535u,  // 122 rubble_pipe_metal>air lone
+    65535u,  // 123 rubble_neon_tube>air lone
+    65535u,  // 124 rubble_glass>air lone
+    26u   ,  // 125 rubble_asphalt>smoke touch fire
+    23u   ,  // 126 rubble_asphalt>smoke touch acid
+    36u   ,  // 127 rubble_asphalt>smoke touch napalm
+    65535u,  // 128 rubble_asphalt>air lone
+    23u   ,  // 129 rubble_door_steel>rubble_rust touch acid
+    65535u,  // 130 rubble_door_steel>air lone
+    23u   ,  // 131 rubble_door_hermetic>rubble_rust touch acid
+    65535u,  // 132 rubble_door_hermetic>air lone
+    26u   ,  // 133 rubble_tnt>fire touch fire
+    65535u,  // 134 rubble_tnt>air lone
+    26u   ,  // 135 rubble_wood>fire touch fire
+    23u   ,  // 136 rubble_wood>air touch acid
+    65535u,  // 137 rubble_wood>air lone
+    26u   ,  // 138 rubble_fabric>fire touch fire
+    23u   ,  // 139 rubble_fabric>air touch acid
+    65535u,  // 140 rubble_fabric>air lone
+    23u   ,  // 141 rubble_ceramic>air touch acid
+    65535u,  // 142 rubble_ceramic>air lone
+    26u   ,  // 143 rubble_plastic>smoke touch fire
+    65535u,  // 144 rubble_plastic>air lone
+    23u   ,  // 145 rubble_tin>rubble_rust touch acid
+    65535u,  // 146 rubble_tin>air lone
+    23u   ,  // 147 rubble_flesh>toxic_gas touch acid
+    26u   ,  // 148 rubble_flesh>smoke touch fire
+    65535u,  // 149 rubble_flesh>air lone
+    26u   ,  // 150 rubble_rubber>smoke touch fire
+    65535u,  // 151 rubble_rubber>air lone
+    26u   ,  // 152 rubble_skin>smoke touch fire
+    23u   ,  // 153 rubble_skin>toxic_gas touch acid
+    65535u,  // 154 rubble_skin>air lone
+    23u   ,  // 155 rubble_brick>air touch acid
+    65535u,  // 156 rubble_brick>air lone
+    23u   ,  // 157 rubble_terrazzo>air touch acid
+    65535u,  // 158 rubble_terrazzo>air lone
+    23u   ,  // 159 rubble_dirty_concrete>air touch acid
+    65535u,  // 160 rubble_dirty_concrete>air lone
+    23u   ,  // 161 rubble_ceramic_tile>air touch acid
+    65535u,  // 162 rubble_ceramic_tile>air lone
+    26u   ,  // 163 rubble_burlap>fire touch fire
+    23u   ,  // 164 rubble_burlap>air touch acid
+    65535u,  // 165 rubble_burlap>air lone
+    23u   ,  // 166 rubble_painted_concrete>air touch acid
+    65535u,  // 167 rubble_painted_concrete>air lone
+    26u   ,  // 168 rubble_painted_wood>fire touch fire
+    23u   ,  // 169 rubble_painted_wood>air touch acid
+    65535u,  // 170 rubble_painted_wood>air lone
+    26u   ,  // 171 rubble_rubber_floor>smoke touch fire
+    23u   ,  // 172 rubble_rubber_floor>air touch acid
+    65535u,  // 173 rubble_rubber_floor>air lone
+    23u   ,  // 174 rubble_asbestos_slate>air touch acid
+    65535u,  // 175 rubble_asbestos_slate>air lone
+    23u   ,  // 176 rubble_white_ceramic_tile>air touch acid
+    65535u,  // 177 rubble_white_ceramic_tile>air lone
+    26u   ,  // 178 rubble_wallpaper>fire touch fire
+    23u   ,  // 179 rubble_wallpaper>air touch acid
+    65535u   // 180 rubble_wallpaper>air lone
 );
 
-const float kTrChance[182] = float[182](
+const float kTrChance[181] = float[181](
     0.00637956362 ,  //  0 concrete>rubble_concrete touch acid
     0.0127184284  ,  //  1 soil>rubble_soil touch acid
     0.000960      ,  //  2 water>air lone
@@ -2271,145 +2268,144 @@ const float kTrChance[182] = float[182](
     0.00375762826 ,  // 40 acid>smoke touch rubble_rust
     0.000750      ,  // 41 acid>air lone
     0.0176206854  ,  // 42 smoke>air touch water
-    0.00114220433 ,  // 43 smoke>air always
-    0.031250      ,  // 44 smoke>air lone
-    0.0349308822  ,  // 45 blood>smoke touch fire
-    0.0446851297  ,  // 46 blood>toxic_gas touch acid
-    0.0106099795  ,  // 47 blood>water touch water
-    0.000906      ,  // 48 blood>air lone
-    0.0392105608  ,  // 49 fire>smoke always
-    0.472707576   ,  // 50 fire>smoke touch water
-    0.41335378    ,  // 51 fire>smoke touch urine
-    0.299215989   ,  // 52 fire>smoke touch blood
-    0.234071662   ,  // 53 fire>smoke touch acid
-    0.031250      ,  // 54 fire>air lone
-    0.101174769   ,  // 55 fuel>fire touch fire
-    0.00796808516 ,  // 56 fuel>smoke touch acid
-    0.001200      ,  // 57 fuel>air lone
-    0.472707576   ,  // 58 tnt>fire touch fire
-    0.0127184284  ,  // 59 wood>fire touch fire
-    0.00910118831 ,  // 60 wood>rubble_wood touch acid
-    0.0349308822  ,  // 61 fabric>fire touch fire
-    0.0392105608  ,  // 62 fabric>air touch acid
-    0.0045609955  ,  // 63 ceramic>rubble_ceramic touch fire
-    0.00336275429 ,  // 64 ceramic>rubble_ceramic touch acid
-    0.0198013267  ,  // 65 plastic>smoke touch fire
-    0.0106099795  ,  // 66 tin>rubble_rust touch acid
-    0.655846213   ,  // 67 methane>fire touch fire
-    0.031250      ,  // 68 methane>air lone
-    0.273850963   ,  // 69 alcohol>fire touch fire
-    0.0211073874  ,  // 70 alcohol>water touch water
-    0.0263142506  ,  // 71 alcohol>smoke touch acid
-    0.001217      ,  // 72 alcohol>air lone
-    0.0176206854  ,  // 73 napalm>fire touch fire
-    0.0127184284  ,  // 74 napalm>smoke touch water
-    0.0144401805  ,  // 75 napalm>toxic_gas touch acid
-    0.001091      ,  // 76 napalm>air lone
-    0.0263142506  ,  // 77 flesh>toxic_gas touch acid
-    0.0176206854  ,  // 78 flesh>smoke touch fire
-    0.0132448382  ,  // 79 rubber>smoke touch fire
-    0.0198013267  ,  // 80 skin>smoke touch fire
-    0.0314934179  ,  // 81 skin>toxic_gas touch acid
-    0.00550204936 ,  // 82 brick>rubble_brick touch acid
-    0.00590840226 ,  // 83 terrazzo>rubble_terrazzo touch acid
-    0.00741423838 ,  // 84 dirty_concrete>rubble_dirty_concrete touch acid
-    0.0045609955  ,  // 85 ceramic_tile>rubble_ceramic_tile touch acid
-    0.0286718421  ,  // 86 burlap>fire touch fire
-    0.0331232141  ,  // 87 burlap>air touch acid
-    0.00569799024 ,  // 88 painted_concrete>rubble_painted_concrete touch acid
-    0.0144401805  ,  // 89 painted_wood>fire touch fire
-    0.00838569489 ,  // 90 painted_wood>rubble_painted_wood touch acid
-    0.0138167044  ,  // 91 rubber_floor>smoke touch fire
-    0.00491097844 ,  // 92 rubber_floor>rubble_rubber_floor touch acid
-    0.00995016625 ,  // 93 asbestos_slate>rubble_asbestos_slate touch acid
-    0.0045609955  ,  // 94 white_ceramic_tile>rubble_white_ceramic_tile touch acid
-    0.0263142506  ,  // 95 wallpaper>fire touch fire
-    0.0286718421  ,  // 96 wallpaper>air touch acid
-    0.000761614586,  // 97 rubble_concrete>air touch acid
-    0.000533      ,  // 98 rubble_concrete>air lone
-    0.0127184284  ,  // 99 rubble_soil>air touch acid
-    0.000800      ,  // 100 rubble_soil>air lone
-    0.00637956362 ,  // 101 rubble_slab_tan>air touch acid
-    0.000582      ,  // 102 rubble_slab_tan>air lone
-    0.00266311427 ,  // 103 rubble_door>rubble_rust touch acid
-    0.000164      ,  // 104 rubble_door>air lone
-    0.00399201066 ,  // 105 rubble_hub_pad>air touch acid
-    0.000533      ,  // 106 rubble_hub_pad>air lone
-    0.0211073874  ,  // 107 rubble_plaster>air touch acid
-    0.001600      ,  // 108 rubble_plaster>air lone
-    0.00910118831 ,  // 109 rubble_parquet>fire touch fire
-    0.00759009625 ,  // 110 rubble_parquet>air touch acid
-    0.001829      ,  // 111 rubble_parquet>air lone
-    0.0113635134  ,  // 112 rubble_shop_shutter>rubble_rust touch acid
-    0.000164      ,  // 113 rubble_shop_shutter>air lone
-    0.0144401805  ,  // 114 rubble_lino>smoke touch fire
-    0.001067      ,  // 115 rubble_lino>air lone
-    0.00531913636 ,  // 116 rubble_factory_wall>rubble_rust touch acid
-    0.000164      ,  // 117 rubble_factory_wall>air lone
-    0.00425757738 ,  // 118 rubble_tread>rubble_rust touch acid
-    0.000164      ,  // 119 rubble_tread>air lone
-    0.0176206854  ,  // 120 rubble_rust>air touch acid
-    0.000246      ,  // 121 rubble_rust>air lone
-    0.00708588699 ,  // 122 rubble_pipe_metal>rubble_rust touch acid
-    0.000164      ,  // 123 rubble_pipe_metal>air lone
-    0.000914      ,  // 124 rubble_neon_tube>air lone
-    0.000512      ,  // 125 rubble_glass>air lone
-    0.00708588699 ,  // 126 rubble_asphalt>smoke touch fire
-    0.0029048636  ,  // 127 rubble_asphalt>smoke touch acid
-    0.0127184284  ,  // 128 rubble_asphalt>smoke touch napalm
-    0.000557      ,  // 129 rubble_asphalt>air lone
-    0.00354924205 ,  // 130 rubble_door_steel>rubble_rust touch acid
-    0.000441      ,  // 131 rubble_door_steel>air lone
-    0.0021310594  ,  // 132 rubble_door_hermetic>rubble_rust touch acid
-    0.000164      ,  // 133 rubble_door_hermetic>air lone
-    0.472707576   ,  // 134 rubble_tnt>fire touch fire
-    0.000800      ,  // 135 rubble_tnt>air lone
-    0.0127184284  ,  // 136 rubble_wood>fire touch fire
-    0.00910118831 ,  // 137 rubble_wood>air touch acid
-    0.002327      ,  // 138 rubble_wood>air lone
-    0.0349308822  ,  // 139 rubble_fabric>fire touch fire
-    0.0392105608  ,  // 140 rubble_fabric>air touch acid
-    0.004267      ,  // 141 rubble_fabric>air lone
-    0.0029048636  ,  // 142 rubble_ceramic>air touch acid
-    0.000545      ,  // 143 rubble_ceramic>air lone
-    0.0198013267  ,  // 144 rubble_plastic>smoke touch fire
-    0.001113      ,  // 145 rubble_plastic>air lone
-    0.0106099795  ,  // 146 rubble_tin>rubble_rust touch acid
-    0.000163      ,  // 147 rubble_tin>air lone
-    0.0263142506  ,  // 148 rubble_flesh>toxic_gas touch acid
-    0.0176206854  ,  // 149 rubble_flesh>smoke touch fire
-    0.001219      ,  // 150 rubble_flesh>air lone
-    0.0132448382  ,  // 151 rubble_rubber>smoke touch fire
-    0.001024      ,  // 152 rubble_rubber>air lone
-    0.0198013267  ,  // 153 rubble_skin>smoke touch fire
-    0.0314934179  ,  // 154 rubble_skin>toxic_gas touch acid
-    0.001219      ,  // 155 rubble_skin>air lone
-    0.00491097844 ,  // 156 rubble_brick>air touch acid
-    0.000711      ,  // 157 rubble_brick>air lone
-    0.00514799375 ,  // 158 rubble_terrazzo>air touch acid
-    0.000545      ,  // 159 rubble_terrazzo>air lone
-    0.00613495002 ,  // 160 rubble_dirty_concrete>air touch acid
-    0.000557      ,  // 161 rubble_dirty_concrete>air lone
-    0.00375762826 ,  // 162 rubble_ceramic_tile>air touch acid
-    0.000582      ,  // 163 rubble_ceramic_tile>air lone
-    0.0286718421  ,  // 164 rubble_burlap>fire touch fire
-    0.0331232141  ,  // 165 rubble_burlap>air touch acid
-    0.002844      ,  // 166 rubble_burlap>air lone
-    0.00491097844 ,  // 167 rubble_painted_concrete>air touch acid
-    0.000533      ,  // 168 rubble_painted_concrete>air lone
-    0.0144401805  ,  // 169 rubble_painted_wood>fire touch fire
-    0.00838569489 ,  // 170 rubble_painted_wood>air touch acid
-    0.002133      ,  // 171 rubble_painted_wood>air lone
-    0.0138167044  ,  // 172 rubble_rubber_floor>smoke touch fire
-    0.00491097844 ,  // 173 rubble_rubber_floor>air touch acid
-    0.001067      ,  // 174 rubble_rubber_floor>air lone
-    0.00796808516 ,  // 175 rubble_asbestos_slate>air touch acid
-    0.000674      ,  // 176 rubble_asbestos_slate>air lone
-    0.00375762826 ,  // 177 rubble_white_ceramic_tile>air touch acid
-    0.000582      ,  // 178 rubble_white_ceramic_tile>air lone
-    0.0263142506  ,  // 179 rubble_wallpaper>fire touch fire
-    0.0286718421  ,  // 180 rubble_wallpaper>air touch acid
-    0.001506         // 181 rubble_wallpaper>air lone
+    0.031250      ,  // 43 smoke>air lone
+    0.0349308822  ,  // 44 blood>smoke touch fire
+    0.0446851297  ,  // 45 blood>toxic_gas touch acid
+    0.0106099795  ,  // 46 blood>water touch water
+    0.000906      ,  // 47 blood>air lone
+    0.0392105608  ,  // 48 fire>smoke always
+    0.472707576   ,  // 49 fire>smoke touch water
+    0.41335378    ,  // 50 fire>smoke touch urine
+    0.299215989   ,  // 51 fire>smoke touch blood
+    0.234071662   ,  // 52 fire>smoke touch acid
+    0.031250      ,  // 53 fire>air lone
+    0.101174769   ,  // 54 fuel>fire touch fire
+    0.00796808516 ,  // 55 fuel>smoke touch acid
+    0.001200      ,  // 56 fuel>air lone
+    0.472707576   ,  // 57 tnt>fire touch fire
+    0.0127184284  ,  // 58 wood>fire touch fire
+    0.00910118831 ,  // 59 wood>rubble_wood touch acid
+    0.0349308822  ,  // 60 fabric>fire touch fire
+    0.0392105608  ,  // 61 fabric>air touch acid
+    0.0045609955  ,  // 62 ceramic>rubble_ceramic touch fire
+    0.00336275429 ,  // 63 ceramic>rubble_ceramic touch acid
+    0.0198013267  ,  // 64 plastic>smoke touch fire
+    0.0106099795  ,  // 65 tin>rubble_rust touch acid
+    0.655846213   ,  // 66 methane>fire touch fire
+    0.031250      ,  // 67 methane>air lone
+    0.273850963   ,  // 68 alcohol>fire touch fire
+    0.0211073874  ,  // 69 alcohol>water touch water
+    0.0263142506  ,  // 70 alcohol>smoke touch acid
+    0.001217      ,  // 71 alcohol>air lone
+    0.0176206854  ,  // 72 napalm>fire touch fire
+    0.0127184284  ,  // 73 napalm>smoke touch water
+    0.0144401805  ,  // 74 napalm>toxic_gas touch acid
+    0.001091      ,  // 75 napalm>air lone
+    0.0263142506  ,  // 76 flesh>toxic_gas touch acid
+    0.0176206854  ,  // 77 flesh>smoke touch fire
+    0.0132448382  ,  // 78 rubber>smoke touch fire
+    0.0198013267  ,  // 79 skin>smoke touch fire
+    0.0314934179  ,  // 80 skin>toxic_gas touch acid
+    0.00550204936 ,  // 81 brick>rubble_brick touch acid
+    0.00590840226 ,  // 82 terrazzo>rubble_terrazzo touch acid
+    0.00741423838 ,  // 83 dirty_concrete>rubble_dirty_concrete touch acid
+    0.0045609955  ,  // 84 ceramic_tile>rubble_ceramic_tile touch acid
+    0.0286718421  ,  // 85 burlap>fire touch fire
+    0.0331232141  ,  // 86 burlap>air touch acid
+    0.00569799024 ,  // 87 painted_concrete>rubble_painted_concrete touch acid
+    0.0144401805  ,  // 88 painted_wood>fire touch fire
+    0.00838569489 ,  // 89 painted_wood>rubble_painted_wood touch acid
+    0.0138167044  ,  // 90 rubber_floor>smoke touch fire
+    0.00491097844 ,  // 91 rubber_floor>rubble_rubber_floor touch acid
+    0.00995016625 ,  // 92 asbestos_slate>rubble_asbestos_slate touch acid
+    0.0045609955  ,  // 93 white_ceramic_tile>rubble_white_ceramic_tile touch acid
+    0.0263142506  ,  // 94 wallpaper>fire touch fire
+    0.0286718421  ,  // 95 wallpaper>air touch acid
+    0.000761614586,  // 96 rubble_concrete>air touch acid
+    0.000533      ,  // 97 rubble_concrete>air lone
+    0.0127184284  ,  // 98 rubble_soil>air touch acid
+    0.000800      ,  // 99 rubble_soil>air lone
+    0.00637956362 ,  // 100 rubble_slab_tan>air touch acid
+    0.000582      ,  // 101 rubble_slab_tan>air lone
+    0.00266311427 ,  // 102 rubble_door>rubble_rust touch acid
+    0.000164      ,  // 103 rubble_door>air lone
+    0.00399201066 ,  // 104 rubble_hub_pad>air touch acid
+    0.000533      ,  // 105 rubble_hub_pad>air lone
+    0.0211073874  ,  // 106 rubble_plaster>air touch acid
+    0.001600      ,  // 107 rubble_plaster>air lone
+    0.00910118831 ,  // 108 rubble_parquet>fire touch fire
+    0.00759009625 ,  // 109 rubble_parquet>air touch acid
+    0.001829      ,  // 110 rubble_parquet>air lone
+    0.0113635134  ,  // 111 rubble_shop_shutter>rubble_rust touch acid
+    0.000164      ,  // 112 rubble_shop_shutter>air lone
+    0.0144401805  ,  // 113 rubble_lino>smoke touch fire
+    0.001067      ,  // 114 rubble_lino>air lone
+    0.00531913636 ,  // 115 rubble_factory_wall>rubble_rust touch acid
+    0.000164      ,  // 116 rubble_factory_wall>air lone
+    0.00425757738 ,  // 117 rubble_tread>rubble_rust touch acid
+    0.000164      ,  // 118 rubble_tread>air lone
+    0.0176206854  ,  // 119 rubble_rust>air touch acid
+    0.000246      ,  // 120 rubble_rust>air lone
+    0.00708588699 ,  // 121 rubble_pipe_metal>rubble_rust touch acid
+    0.000164      ,  // 122 rubble_pipe_metal>air lone
+    0.000914      ,  // 123 rubble_neon_tube>air lone
+    0.000512      ,  // 124 rubble_glass>air lone
+    0.00708588699 ,  // 125 rubble_asphalt>smoke touch fire
+    0.0029048636  ,  // 126 rubble_asphalt>smoke touch acid
+    0.0127184284  ,  // 127 rubble_asphalt>smoke touch napalm
+    0.000557      ,  // 128 rubble_asphalt>air lone
+    0.00354924205 ,  // 129 rubble_door_steel>rubble_rust touch acid
+    0.000441      ,  // 130 rubble_door_steel>air lone
+    0.0021310594  ,  // 131 rubble_door_hermetic>rubble_rust touch acid
+    0.000164      ,  // 132 rubble_door_hermetic>air lone
+    0.472707576   ,  // 133 rubble_tnt>fire touch fire
+    0.000800      ,  // 134 rubble_tnt>air lone
+    0.0127184284  ,  // 135 rubble_wood>fire touch fire
+    0.00910118831 ,  // 136 rubble_wood>air touch acid
+    0.002327      ,  // 137 rubble_wood>air lone
+    0.0349308822  ,  // 138 rubble_fabric>fire touch fire
+    0.0392105608  ,  // 139 rubble_fabric>air touch acid
+    0.004267      ,  // 140 rubble_fabric>air lone
+    0.0029048636  ,  // 141 rubble_ceramic>air touch acid
+    0.000545      ,  // 142 rubble_ceramic>air lone
+    0.0198013267  ,  // 143 rubble_plastic>smoke touch fire
+    0.001113      ,  // 144 rubble_plastic>air lone
+    0.0106099795  ,  // 145 rubble_tin>rubble_rust touch acid
+    0.000163      ,  // 146 rubble_tin>air lone
+    0.0263142506  ,  // 147 rubble_flesh>toxic_gas touch acid
+    0.0176206854  ,  // 148 rubble_flesh>smoke touch fire
+    0.001219      ,  // 149 rubble_flesh>air lone
+    0.0132448382  ,  // 150 rubble_rubber>smoke touch fire
+    0.001024      ,  // 151 rubble_rubber>air lone
+    0.0198013267  ,  // 152 rubble_skin>smoke touch fire
+    0.0314934179  ,  // 153 rubble_skin>toxic_gas touch acid
+    0.001219      ,  // 154 rubble_skin>air lone
+    0.00491097844 ,  // 155 rubble_brick>air touch acid
+    0.000711      ,  // 156 rubble_brick>air lone
+    0.00514799375 ,  // 157 rubble_terrazzo>air touch acid
+    0.000545      ,  // 158 rubble_terrazzo>air lone
+    0.00613495002 ,  // 159 rubble_dirty_concrete>air touch acid
+    0.000557      ,  // 160 rubble_dirty_concrete>air lone
+    0.00375762826 ,  // 161 rubble_ceramic_tile>air touch acid
+    0.000582      ,  // 162 rubble_ceramic_tile>air lone
+    0.0286718421  ,  // 163 rubble_burlap>fire touch fire
+    0.0331232141  ,  // 164 rubble_burlap>air touch acid
+    0.002844      ,  // 165 rubble_burlap>air lone
+    0.00491097844 ,  // 166 rubble_painted_concrete>air touch acid
+    0.000533      ,  // 167 rubble_painted_concrete>air lone
+    0.0144401805  ,  // 168 rubble_painted_wood>fire touch fire
+    0.00838569489 ,  // 169 rubble_painted_wood>air touch acid
+    0.002133      ,  // 170 rubble_painted_wood>air lone
+    0.0138167044  ,  // 171 rubble_rubber_floor>smoke touch fire
+    0.00491097844 ,  // 172 rubble_rubber_floor>air touch acid
+    0.001067      ,  // 173 rubble_rubber_floor>air lone
+    0.00796808516 ,  // 174 rubble_asbestos_slate>air touch acid
+    0.000674      ,  // 175 rubble_asbestos_slate>air lone
+    0.00375762826 ,  // 176 rubble_white_ceramic_tile>air touch acid
+    0.000582      ,  // 177 rubble_white_ceramic_tile>air lone
+    0.0263142506  ,  // 178 rubble_wallpaper>fire touch fire
+    0.0286718421  ,  // 179 rubble_wallpaper>air touch acid
+    0.001506         // 180 rubble_wallpaper>air lone
 );
 
 const uint kMatPhase[89] = uint[89](
