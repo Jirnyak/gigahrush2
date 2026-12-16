@@ -87,3 +87,11 @@
 6. **Среда**: EnTT/GCC15 — апдейт субмодуля; GPU-тесты — машина с Vulkan.
 
 *Все статусы сверены с git-историей (`857b633`, `a7826d0`, `fe3028a`, `99679c2`, `3f52e60`, `b51bc83`, `2a0ec68`) и точечными проверками кода на HEAD `ec3305f` в этом роллапе.*
+
+## Корректировка статусов (оркестратор, 2026-12-16 01:42, сверка с HEAD)
+
+Три сборочных RFC из ранних отчётов устарели — их сняли хотфиксы этой ночи, а часть слотов начитала старые снимки main:
+- RFC-15 / маркеры program_table (Q7, 7c58da9) — СНЯТ `857b633`: 0 маркеров в program_table.h и program_modules.h на HEAD (проверено grep).
+- RFC-01 / samosbor.cpp:328 std::min — СНЯТ `a7826d0` (std::min<std::uint64_t>).
+- RFC-16 / settings_ui.h дубль watchMode — СНЯТ `ce1a4f5`: на HEAD ровно 1 член (строка 62).
+Живые P0 из Q7 остаются: 21 падение game_test (antourage padic_gen.cpp:751-752, perceive Borshchevik Immobile <- gen_mob_table.py:141 + 6955dae, saveload roundtrip, пин cat.claimed(10)), app_debug_overlay.cpp VramBudgetInfo на GCC 14.
