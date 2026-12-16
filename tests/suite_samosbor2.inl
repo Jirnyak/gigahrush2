@@ -670,5 +670,37 @@ static void test_samosbor2_all() {
         door_open(w, liftDoor, dirty);
         CHECK(!body_is_sheltered(w, rooms, liftDoors, liftPortals, &door_closed,
                                  liftLow));
+
+        const RoomBox liftHermBox{
+            50u, 20u, static_cast<std::uint8_t>(kTestGroundZ), 4u, 4u, 1u};
+        const RoomId liftHermId =
+            room_declare(rooms, &liftHermBox, 1, kRoomTagHermetic, 0u);
+        CHECK(liftHermId != kNoRoom);
+        const std::uint32_t roomLiftCi =
+            static_cast<std::uint32_t>(macro_index(49, 22, kTestGroundZ));
+        MaskGroup roomLiftDoor;
+        roomLiftDoor.props = kMaskDoor | kMaskHermetic;
+        roomLiftDoor.mat = material_row("door_hermetic");
+        roomLiftDoor.mechanism = 1u;
+        roomLiftDoor.cells = {MaskCell{roomLiftCi, full}};
+        const std::span<const MaskGroup> roomLiftSpan(&roomLiftDoor, 1);
+        const vec3 insideLiftHerm = ground_pos(52, 22);
+        CHECK(!room_hermetic_sealed(w, rooms, roomLiftSpan, &door_closed,
+                                    liftHermId));
+        CHECK(!body_is_sheltered(w, rooms, roomLiftSpan, {}, &door_closed,
+                                 insideLiftHerm));
+        CHECK(door_close(w, roomLiftDoor, reg, layer, dirty));
+        CHECK(room_hermetic_sealed(w, rooms, roomLiftSpan, &door_closed,
+                                   liftHermId));
+        CHECK(body_is_sheltered(w, rooms, roomLiftSpan, {}, &door_closed,
+                                insideLiftHerm));
+        w.grid().mask(49, 22, kTestGroundZ).clear(sub_bit(0, 0, 0));
+        if (CellType* lpg = materialize_sub_page(w, roomLiftCi))
+            lpg[sub_bit(0, 0, 0)] = kCellAir;
+        CHECK(!door_closed(w, roomLiftDoor));
+        CHECK(!room_hermetic_sealed(w, rooms, roomLiftSpan, &door_closed,
+                                    liftHermId));
+        CHECK(!body_is_sheltered(w, rooms, roomLiftSpan, {}, &door_closed,
+                                 insideLiftHerm));
     }
 }

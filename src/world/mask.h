@@ -14,6 +14,7 @@ namespace giga {
 // щитом (неразрушимая гермоворота) без второй записи.
 inline constexpr std::uint8_t kMaskShield = 1u << 0;
 inline constexpr std::uint8_t kMaskDoor = 1u << 1;
+inline constexpr std::uint8_t kMaskHermetic = 1u << 2;
 
 // «Эти субвоксели мои» — форма маски в клетке. Полная клетка = full-маска.
 struct MaskCell {

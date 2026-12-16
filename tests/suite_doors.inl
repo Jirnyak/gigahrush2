@@ -8,6 +8,7 @@
 #include "game/floor_spec.h"
 #include "game/save.h"
 #include "sim/physics.h"
+#include "world/medium.h"
 #include "world/stain.h"
 #include "world/world.h"
 
@@ -538,6 +539,95 @@ void door_close_respects_layers_and_nonfinite_bodies() {
     CHECK(door_close(w, g, reg, 0, dirty));
 }
 
+void hermetic_orthogonal_to_shield_and_medium() {
+    World w;
+    SubMask plate;
+    for (int sz = 0; sz < kSubDim; ++sz)
+        for (int sy = 0; sy < kSubDim; ++sy)
+            plate.set(sub_bit(3, sy, sz));
+    const std::uint32_t ci =
+        static_cast<std::uint32_t>(macro_index(18, 18, 10));
+
+    MaskGroup shieldOnly;
+    shieldOnly.props = kMaskShield;
+    shieldOnly.cells = {MaskCell{ci, plate}};
+    w.masks().groups = {shieldOnly};
+    w.masks().rebuild_shield_cache();
+
+    MaskGroup steelInShield;
+    steelInShield.props = kMaskDoor;
+    steelInShield.mat = material_row("door_steel");
+    steelInShield.cells = {MaskCell{ci, plate}};
+    steelInShield.centre = vec3{18.5f * kCellSize, 18.5f * kCellSize, 10.5f * kCellSize};
+
+    MaskGroup hermNoShield;
+    hermNoShield.props = kMaskDoor | kMaskHermetic;
+    hermNoShield.mat = material_row("door_hermetic");
+    hermNoShield.cells = {MaskCell{ci, plate}};
+    hermNoShield.centre = steelInShield.centre;
+
+    MaskGroup matHerm;
+    matHerm.props = kMaskDoor;
+    matHerm.mat = material_row("door_hermetic");
+    matHerm.cells = {MaskCell{ci, plate}};
+
+    CHECK(!door_in_hermetic_zone(w, steelInShield));
+    CHECK(door_in_hermetic_zone(w, hermNoShield));
+    CHECK(door_in_hermetic_zone(w, matHerm));
+
+    FloorRooms fr;
+    rooms_reset(fr);
+    const RoomBox hbox{30, 30, 10, 2, 2, 2};
+    (void)room_declare(fr, &hbox, 1, kRoomTagHermetic, 0u);
+    std::vector<Doorway> ways;
+    ways.push_back(Doorway{5, 10, 10, 1, 0, plate});
+    ways.push_back(Doorway{32, 30, 10, 1, 0, plate});
+    LiftEntrances noLifts;
+    for (auto& le : noLifts) le = LiftEntrance{0, -1};
+    Doors d;
+    door_declare(d, ways, noLifts, material_row("door_steel"), &fr);
+    CHECK(!door_in_hermetic_zone(w, d.list[0]));
+    CHECK(door_in_hermetic_zone(w, d.list[1]));
+
+    CellType* pg = materialize_sub_page(w, ci);
+    for (int sz = 0; sz < kSubDim; ++sz)
+        for (int sy = 0; sy < kSubDim; ++sy)
+            pg[sub_bit(3, sy, sz)] = material_row("toxic_gas");
+    medium_recount(w, ci, pg);
+
+    Registry reg;
+    std::vector<std::uint32_t> dirty;
+    CHECK(door_close(w, hermNoShield, reg, 0, dirty));
+    CHECK(door_closed(w, hermNoShield));
+    CHECK(gas_frac_at(w, ci) == 0.0f);
+    CHECK(sub_material_at(w, 18, 18, 10, 3, 2, 2) == material_row("door_hermetic"));
+
+    w.grid().mask(18, 18, 10).clear(sub_bit(3, 2, 2));
+    pg[sub_bit(3, 2, 2)] = kCellAir;
+    CHECK(!door_closed(w, hermNoShield));
+
+    door_open(w, hermNoShield, dirty);
+    CHECK(!door_closed(w, hermNoShield));
+    CHECK(w.grid().masks()[ci].empty());
+
+    NetworkField unbuiltNet;
+    CHECK(door_powered(w, nullptr, hermNoShield, 0u));
+    CHECK(door_powered(w, &unbuiltNet, hermNoShield, 0u));
+
+    w.grid().fill_cell(17, 18, 10, material_row("concrete"));
+    NetworkTopology topo;
+    network_add_route_cell(topo, NetworkDomain::Power, 17, 18, 10);
+    const std::uint16_t srcId =
+        network_add_source(topo, NetworkDomain::Power, 17, 18, 10);
+    NetworkField net;
+    bake_network_field(topo, w.grid(), net);
+    (void)network_set_node_enabled(net, srcId, false, 0u);
+    CHECK(!door_powered(w, &net, hermNoShield, 0u));
+    CHECK(door_powered(w, &net, steelInShield, 0u));
+    (void)network_set_node_enabled(net, srcId, true, 0u);
+    CHECK(door_powered(w, &net, hermNoShield, 0u));
+}
+
 } // namespace doors_test
 
 static void test_doors_all() {
@@ -551,5 +641,6 @@ static void test_doors_all() {
     doors_test::invalid_ids_nonfinite_and_torus_query();
     doors_test::stamp_preserves_foreign_matter_and_clears_stains();
     doors_test::door_close_respects_layers_and_nonfinite_bodies();
+    doors_test::hermetic_orthogonal_to_shield_and_medium();
     std::printf("doors suite done (материя, не состояние)\n");
 }

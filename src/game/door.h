@@ -38,7 +38,8 @@ struct DoorRef {
 };
 
 void door_declare(Doors& doors, const std::vector<Doorway>& ways,
-                  const LiftEntrances& lifts, CellType leafMat);
+                  const LiftEntrances& lifts, CellType leafMat,
+                  const FloorRooms* rooms = nullptr);
 
 // «Закрыта» — вопрос к миру (закон 2): в allow-битах группы есть
 // субвоксели её материала.
