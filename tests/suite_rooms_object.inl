@@ -363,7 +363,7 @@ static void test_rooms_supply_follows_every_transfer() {
     // (4) СПИЛЛ СУМКИ УМЕРШЕГО В ТРУП.
     const NpcId dead = pool.spawn();
     pool.hp(dead) = 0;
-    pool.max_hp(dead) = 100;
+    pool.rpg(dead) = RpgStats{};
     pool.inventory(dead).slots[0] = ItemSlot{bread, 2};
     const Entity body = reg.create();
     reg.emplace<Transform>(body, Transform{inRoom, layer});
@@ -667,7 +667,7 @@ static void test_rooms_supply_movable_holders() {
 
     const NpcId npc = pool.spawn();
     pool.hp(npc) = 0;
-    pool.max_hp(npc) = 100;
+    pool.rpg(npc) = RpgStats{};
     pool.inventory(npc).slots[0] = ItemSlot{bread, 3};
     const Entity corpse = reg.create();
     reg.emplace<Transform>(corpse, posA1, layer);
@@ -699,7 +699,7 @@ static void test_rooms_supply_movable_holders() {
 
     const NpcId taker = pool.spawn();
     pool.hp(taker) = 100;
-    pool.max_hp(taker) = 100;
+    pool.rpg(taker) = RpgStats{};
     const Entity drop1 = spawn_pickup(reg, layer, posA1, bread, 2, 255);
     CHECK(drop1 != entt::null);
     rooms_supply_step(fr, bus);

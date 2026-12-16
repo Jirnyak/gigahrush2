@@ -425,9 +425,9 @@ void test_pool_entry() {
     pool.faction(a) = static_cast<std::uint16_t>(Faction::Liquidators);
     pool.faction(b) = static_cast<std::uint16_t>(Faction::Wild);
     pool.hp(a) = 100;
-    pool.max_hp(a) = 100;
+    pool.rpg(a) = RpgStats{};
     pool.hp(b) = 10;
-    pool.max_hp(b) = 100;
+    pool.rpg(b) = RpgStats{};
 
     SpeechMemory mem;
     SpeechContext ca;

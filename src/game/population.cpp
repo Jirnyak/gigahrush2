@@ -180,9 +180,8 @@ NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
 void give_sheet(NpcPool& pool, NpcId id, const RpgStats& sheet) {
     if (!pool.valid(id)) return;
     pool.rpg(id) = sheet;
-    const std::int16_t hp = static_cast<std::int16_t>(max_hp(sheet));
-    pool.max_hp(id) = hp;
-    pool.hp(id) = hp;
+    // Полный HP от листа: максимум вычисляется на чтении ([npcs.md])
+    pool.hp(id) = static_cast<std::int16_t>(max_hp(sheet));
 }
 
 NpcId seed_floor_population(NpcPool& pool, int floor, std::uint32_t n,

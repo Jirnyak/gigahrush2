@@ -25,7 +25,7 @@ static Entity make_body(Registry& reg, NpcPool& pool, const vec3& pos,
                         NpcId& idOut) {
     const NpcId id = pool.spawn();
     pool.hp(id) = 100;
-    pool.max_hp(id) = 100;
+    pool.rpg(id) = RpgStats{};
     const Entity e = embody(reg, pool, id, kLayer);
     reg.get<Transform>(e).pos = pos;
     Needs& n = pool.needs(id);
@@ -433,8 +433,10 @@ static void test_serve_prefers_free_food_over_risky() {
     CHECK(reg.get<Container>(box).inv.slots[1].item == kInvalidItem);
     CHECK(reg.get<Container>(box).inv.slots[0].item == risky);
     CHECK(pool.hp(id) == hpBefore);
-    CHECK(pool.needs(id).food == 1.0f + static_cast<float>(
-                                            item_verbs(clean)[kVerbEat]));
+    // Целый бар ([npcs.md]): допуск одного кванта упаковки u16.
+    CHECK(std::fabs(pool.needs(id).food -
+                    (1.0f + static_cast<float>(item_verbs(clean)[kVerbEat]))) <
+          0.01f);
 }
 
 static std::uint32_t run_crowd(bool provisioned, std::uint32_t& servedOut) {
@@ -507,7 +509,7 @@ static Entity make_human(Registry& reg, NpcPool& pool, const vec3& pos,
                          NpcId& idOut) {
     const NpcId id = pool.spawn();
     pool.hp(id) = 100;
-    pool.max_hp(id) = 100;
+    pool.rpg(id) = RpgStats{};
     const Entity e = embody_as_player(reg, pool, id, kLayer);
     reg.get<Transform>(e).pos = pos;
     Needs& n = pool.needs(id);
@@ -863,7 +865,8 @@ static void test_serve_unpaid_contact_is_still_open() {
     ServeTick after{};
     serve_step(ServeCtx{reg, pool, fr, nullptr, late2}, kLayer, after);
     CHECK(after.applied == 0);
-    CHECK(pool.needs(id).water == 10.0f);
+    // Целый бар ([npcs.md]): один квант упаковки u16 — меньше проценты полосы.
+    CHECK(std::fabs(pool.needs(id).water - 10.0f) < 0.01f);
 }
 
 static void test_serve_urine_rolls_per_tick() {

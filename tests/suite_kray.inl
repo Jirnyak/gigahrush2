@@ -147,7 +147,7 @@ struct Walk {
         pool.init();
         const NpcId id = pool.spawn();
         pool.hp(id) = 100;
-        pool.max_hp(id) = 100;
+        pool.rpg(id) = RpgStats{};
         e = reg.create();
         const vec3 half{kBodyHalfWidth, kBodyHalfWidth, body_half_height(1750)};
         Transform tr;

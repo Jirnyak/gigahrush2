@@ -172,12 +172,13 @@ SpeechSituation speech_situation(const SpeechContext& c) {
     if (c.needs.seeded != 0) {
         float best = 0.0f;
         SpeechSituation pick = SpeechSituation::Ambient;
+        const NeedsFloat ndf = needs_unpack(c.needs);
         const float sev[4] = {
-            reserve_severity(c.needs.food, kFoodWarnAt),
-            reserve_severity(c.needs.water, kWaterWarnAt),
-            reserve_severity(c.needs.sleep, kSleepWarnAt),
-            std::max(pressure_severity(c.needs.pee, kPeeWarnAt),
-                       pressure_severity(c.needs.poo, kPooWarnAt)),
+            reserve_severity(ndf.food, kFoodWarnAt),
+            reserve_severity(ndf.water, kWaterWarnAt),
+            reserve_severity(ndf.sleep, kSleepWarnAt),
+            std::max(pressure_severity(ndf.pee, kPeeWarnAt),
+                       pressure_severity(ndf.poo, kPooWarnAt)),
         };
         const SpeechSituation kMap[4] = {
             SpeechSituation::Hunger, SpeechSituation::Thirst,

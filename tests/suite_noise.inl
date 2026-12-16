@@ -1,6 +1,7 @@
 #include <ctime>
 
 #include "core/tick.h"
+#include "game/impact.h" // impact_damage_step в test_noise_decoy_throw_distracts
 #include "game/investigate.h"
 #include "game/look.h"
 #include "game/noise.h"
@@ -1271,7 +1272,7 @@ static void test_sound_hooks() {
 
     const NpcId sid = pool.spawn();
     pool.hp(sid) = 100;
-    pool.max_hp(sid) = 100;
+    pool.rpg(sid) = RpgStats{};
     const Entity shooter = embody_as_player(reg, pool, sid, 0u);
     ItemId gun = kInvalidItem;
     for (const ItemId id : item_rows()) {
@@ -1346,7 +1347,7 @@ static void test_noise_decoy_throw_distracts() {
     pool.init();
     const NpcId pid = pool.spawn();
     pool.hp(pid) = 100;
-    pool.max_hp(pid) = 100;
+    pool.rpg(pid) = RpgStats{};
     const Entity player = embody_as_player(reg, pool, pid, layer);
     reg.get<Transform>(player).pos = vec3{37.0f, 41.0f, 40.9f};
     Controller& cam = reg.get<Controller>(player);

@@ -25,7 +25,6 @@ Entity make_body(Registry& reg, NpcPool& pool, Faction f, const vec3& pos,
     const NpcId id = pool.spawn();
     pool.faction(id) = static_cast<std::uint16_t>(f);
     pool.hp(id) = hp;
-    pool.max_hp(id) = hp;
     Entity e = embody(reg, pool, id, kLayer);
     reg.get<Transform>(e).pos = pos;
     outId = id;
@@ -94,7 +93,7 @@ static void test_faction2_all() {
         // Герой новой игры — «Свои» (Ш3): его деяния гнут строку «Своих».
         pool.faction(pid) = static_cast<std::uint16_t>(Faction::Own);
         pool.hp(pid) = 100;
-        pool.max_hp(pid) = 100;
+        pool.rpg(pid) = RpgStats{};
         Entity player = embody_as_player(reg, pool, pid, kLayer);
         reg.get<Transform>(player).pos = home;
 
@@ -500,7 +499,7 @@ static void test_faction2_all() {
             CHECK(item_valid(vest));
             const NpcId nid = pool.spawn();
             pool.hp(nid) = 100;
-            pool.max_hp(nid) = 100;
+            pool.rpg(nid) = RpgStats{};
             const Entity body = embody(reg, pool, nid, dropLayer);
             reg.get<Transform>(body).pos = vec3{20.0f, 20.0f, 10.0f};
             Inventory& inv = pool.inventory(nid);

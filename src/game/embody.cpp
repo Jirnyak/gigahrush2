@@ -1,6 +1,7 @@
 #include "game/embody.h"
 
 #include <cmath>
+#include <cstdio>
 
 #include "game/appearance.h"
 #include "game/body_const.h"
@@ -93,6 +94,17 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
         e, Interactable{Interactable::Kind::Npc, true});
 
     pool.set_embodied(id, true);
+    // Горячая арена — канонический носитель DEMAND-строк воплощённого тела
+    // ([npcs.md]); исчерпание её бюджета — явный отказ воплощения, не аллокация
+    if (!pool.arena_bind(id)) {
+        std::fprintf(stderr,
+                     "[embody] WARN: hot arena exhausted (cap %u) — тело %u "
+                     "остаётся холодным\n",
+                     kHotSlots, id);
+        pool.set_embodied(id, false);
+        reg.destroy(e);
+        return entt::null;
+    }
     return e;
 }
 
@@ -134,9 +146,10 @@ void fold_back(Registry& reg, NpcPool& pool, const NpcRef& ref, Entity e) {
         }
         if (const RpgStats* rs = reg.try_get<const RpgStats>(e)) {
             pool.rpg(id) = *rs;
-            pool.max_hp(id) = static_cast<std::int16_t>(max_hp(*rs));
             if (pool.hp(id) > pool.max_hp(id)) pool.hp(id) = pool.max_hp(id);
         }
+        // Горячие DEMAND-строки возвращаются в холодный чанк, слот арены свободен
+        pool.arena_fold_back(id);
         pool.set_embodied(id, false);
         pool.set_player(id, false);
     }

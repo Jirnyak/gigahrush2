@@ -410,10 +410,10 @@ void telemetry_frame_step(TelemetryState& st, const FrameTelemetryCtx& ctx) {
         if (ctx.reg.valid(ctx.player)) {
             if (const auto* nrs = ctx.reg.try_get<game::NpcRef>(ctx.player)) {
                 if (ctx.pool.valid(nrs->id)) {
-                    const game::Needs& nd = ctx.pool.needs(nrs->id);
-                    pFood = nd.food;
-                    pWater = nd.water;
-                    pSleep = nd.sleep;
+                    const game::NeedsFloat ndf = game::needs_unpack(ctx.pool.needs(nrs->id));
+                    pFood = ndf.food;
+                    pWater = ndf.water;
+                    pSleep = ndf.sleep;
                     pHp = ctx.pool.hp(nrs->id);
                 }
             }

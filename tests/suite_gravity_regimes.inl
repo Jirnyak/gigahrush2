@@ -122,7 +122,7 @@ static void test_knockback_all_gravity_regimes() {
 
         const giga::game::NpcId id = pool.spawn();
         pool.hp(id) = 100;
-        pool.max_hp(id) = 100;
+        pool.rpg(id) = RpgStats{};
         reg.emplace<giga::game::NpcRef>(tgt, id);
 
         // Apply physical damage with gravity field

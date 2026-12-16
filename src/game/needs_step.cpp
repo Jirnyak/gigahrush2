@@ -35,7 +35,7 @@ NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
         needs_advance(n, dt,
                       NeedsFlow{upkeep, ex != nullptr ? ex->run : 0.0f,
                                 ex != nullptr ? ex->overload : 0.0f},
-                      &voided);
+                      &voided, tick);
         if (bus != nullptr && (voided.pee > 0.0f || voided.poo > 0.0f))
             deed_publish(*bus, kVerbToilet, e, kInvalidHandle, tr.pos, tick);
         if (voided.pee > 0.0f && world != nullptr && excreted != nullptr)
@@ -51,11 +51,14 @@ NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
             out.secondsToDamage = needs_seconds_to_damage(n, upkeep);
         }
 
-        if (n.hpDebt < 1.0f) continue;
+        // hpDebt — доля 0..100% ([npcs.md]): целочисленный бар, целое очко
+        // урона снимается ровно при переполнении 100%
+        NeedsFloat v = needs_unpack(n);
+        if (v.hpDebt < 1.0f) continue;
 
-        float whole = std::floor(n.hpDebt);
-        n.hpDebt -= whole;
-        if (whole > 32767.0f) whole = 32767.0f;
+        const float whole = std::floor(v.hpDebt);
+        v.hpDebt -= whole;
+        needs_pack(n, v);
 
         const DamageResult r = apply_damage(reg, pool, e,
                                             static_cast<std::int16_t>(whole),

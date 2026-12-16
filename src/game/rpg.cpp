@@ -41,16 +41,15 @@ std::uint32_t scale_kill_xp(std::uint32_t base, std::uint8_t level) {
     return r > 4294967040.0f ? 4294967040u : static_cast<std::uint32_t>(r);
 }
 
-// прирост листа, а не «потолок := лист»: потолок тела несёт ещё и эффекты места, их сводит визит тела
-void credit_max_hp_gain(const RpgStats& r, std::uint16_t sheetBefore, std::int16_t* hp,
-                        std::int16_t* maxHp) {
-    if (maxHp == nullptr) return;
-    const int gain = static_cast<int>(max_hp(r)) - static_cast<int>(sheetBefore);
-    const int raisedMax = static_cast<int>(*maxHp) + gain;
-    *maxHp = static_cast<std::int16_t>(raisedMax > 32767 ? 32767 : (raisedMax < 1 ? 1 : raisedMax));
+// прирост листа поднимает и текущий HP до нового листового потолка: колонки-
+// носителя максимума больше нет ([npcs.md]) — максимум всегда вычисляется из rpg_
+void credit_max_hp_gain(const RpgStats& r, std::uint16_t sheetBefore, std::int16_t* hp) {
     if (hp == nullptr) return;
-    const int raised = static_cast<int>(*hp) + (gain > 0 ? gain : 0);
-    *hp = static_cast<std::int16_t>(raised > *maxHp ? *maxHp : raised);
+    const int gain = static_cast<int>(max_hp(r)) - static_cast<int>(sheetBefore);
+    if (gain <= 0) return;
+    const int cap = static_cast<int>(max_hp(r));
+    const int raised = static_cast<int>(*hp) + gain;
+    *hp = static_cast<std::int16_t>(raised > cap ? cap : raised);
 }
 
 } // namespace
@@ -236,11 +235,10 @@ PerkId pick_perk(const RpgStats& r, std::uint32_t seed, const PerkMask& allowed)
     return kNoPerk;
 }
 
-void npc_spend_attrs(RpgStats& r, std::uint32_t seed, std::int16_t* hp,
-                     std::int16_t* maxHp) {
+void npc_spend_attrs(RpgStats& r, std::uint32_t seed, std::int16_t* hp) {
     for (std::uint32_t i = 0; r.attrPoints > 0; ++i) {
         const Attr a = static_cast<Attr>(hash2(seed, i) & (kAttrCount - 1u));
-        if (!spend_attr_point(r, a, hp, maxHp)) break;
+        if (!spend_attr_point(r, a, hp)) break;
     }
 }
 
@@ -283,18 +281,18 @@ std::uint32_t xp_for_npc_kill(std::uint8_t npcLevel) {
 }
 
 XpAward award_xp(RpgStats& r, std::uint32_t amount,
-                 std::int16_t* hp, std::int16_t* maxHp) {
+                 std::int16_t* hp) {
     const std::uint64_t adjusted =
         (static_cast<std::uint64_t>(amount) *
          static_cast<std::uint64_t>(sheet_e3(r, Quantity::Xp)) + 500ull) / 1000ull;
     return award_granted(r,
                          adjusted > 0xFFFFFFFFull ? 0xFFFFFFFFu
                                                   : static_cast<std::uint32_t>(adjusted),
-                         hp, maxHp);
+                         hp);
 }
 
 XpAward award_granted(RpgStats& r, std::uint32_t granted,
-                      std::int16_t* hp, std::int16_t* maxHp) {
+                      std::int16_t* hp) {
     XpAward out;
     r.level = clamp_rpg_level(r.level);
 
@@ -326,7 +324,7 @@ XpAward award_granted(RpgStats& r, std::uint32_t granted,
         ++r.level;
         if (r.attrPoints < 255) ++r.attrPoints;
         r.psi = max_psi(r);   // full PSI on level up
-        credit_max_hp_gain(r, hpBefore, hp, maxHp);
+        credit_max_hp_gain(r, hpBefore, hp);
         ++out.levelsGained;
     }
 
@@ -338,7 +336,7 @@ XpAward award_granted(RpgStats& r, std::uint32_t granted,
     return out;
 }
 
-bool spend_attr_point(RpgStats& r, Attr a, std::int16_t* hp, std::int16_t* maxHp) {
+bool spend_attr_point(RpgStats& r, Attr a, std::int16_t* hp) {
     if (a >= Attr::Count) return false;
     if (r.attrPoints == 0) return false;
     const std::size_t slot = static_cast<std::size_t>(a);
@@ -349,7 +347,7 @@ bool spend_attr_point(RpgStats& r, Attr a, std::int16_t* hp, std::int16_t* maxHp
     --r.attrPoints;
     ++r.attr[slot];
 
-    if (a == Attr::Vit) credit_max_hp_gain(r, oldHpMax, hp, maxHp);
+    if (a == Attr::Vit) credit_max_hp_gain(r, oldHpMax, hp);
     if (a == Attr::Wil) {
         const std::uint16_t newMax = max_psi(r);
         const int gain = static_cast<int>(newMax) - static_cast<int>(oldPsiMax);

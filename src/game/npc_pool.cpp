@@ -1,7 +1,9 @@
 #include "game/npc_pool.h"
 
 #include "game/floor_registry.h"
+#include "game/npc_pool_wire.h"
 
+#include <bit>
 #include <cstring>
 
 namespace giga::game {
@@ -35,22 +37,37 @@ void NpcPool::init() {
     flags_.assign(kNpcPoolSize, 0);
     faction_.assign(kNpcPoolSize, 0);
     hp_.assign(kNpcPoolSize, 0);
-    maxHp_.assign(kNpcPoolSize, 0);
     floor_.assign(kNpcPoolSize, 0);
     cx_.assign(kNpcPoolSize, 0);
     cy_.assign(kNpcPoolSize, 0);
     cz_.assign(kNpcPoolSize, 0);
     heightMm_.assign(kNpcPoolSize, 0);
-    inv_.assign(kNpcPoolSize, Inventory{});
-    needs_.assign(kNpcPoolSize, Needs{});
 
     drop_column(age_);
     drop_column(sex_);
     drop_column(rpg_);
     drop_column(account_);
-    drop_column(name_);
-    drop_column(surname_);
-    drop_column(rel_);
+
+    // DEMAND-чанки: «никогда не освобождать, кроме init()» — здесь единственная
+    // точка массового освобождения (лоад сейва идёт через init())
+    name_.clear();
+    surname_.clear();
+    rel_.clear();
+    inv_.clear();
+    needs_.clear();
+
+    // Горячая арена — ОДИН платёж при загрузке игры, дальше только переписывание
+    arenaInv_.assign(kHotSlots, Inventory{});
+    arenaNeeds_.assign(kHotSlots, Needs{});
+    arenaRel_.assign(kHotSlots, std::array<Relationship, kRelSlots>{});
+    arenaName_.assign(kHotSlots, std::array<char, kNameLen>{});
+    arenaSurname_.assign(kHotSlots, std::array<char, kNameLen>{});
+    slotId_.assign(kHotSlots, kInvalidNpc);
+    idSlot_.assign(kNpcPoolSize, kInvalidHotSlot);
+    arenaFree_.clear();
+    arenaFree_.reserve(kHotSlots);
+    for (std::uint32_t s = kHotSlots; s-- > 0;) arenaFree_.push_back(s);
+    arenaUsed_ = 0;
 
     drop_column(gen_);
     drop_column(nextFree_);
@@ -73,10 +90,60 @@ void NpcPool::grow_live_columns(std::uint32_t rows) {
     grow_column(rpg_, rows);
     grow_column(account_, rows);
     grow_column(gen_, rows);
-    if (!name_.empty()) grow_column(name_, rows);
-    if (!surname_.empty()) grow_column(surname_, rows);
-    if (!rel_.empty()) grow_column(rel_, rows);
     if (!nextFree_.empty()) grow_column(nextFree_, rows);
+}
+
+// ---- Горячая арена: шов воплощения ([npcs.md]) ----
+
+void NpcPool::arena_fold_back(NpcId id) {
+    if (!valid(id)) return;
+    const std::uint32_t s = idSlot_[id];
+    if (s == kInvalidHotSlot) return; // уже холодный — тихий no-op
+    // Переписывание в живой чанк, не аллокация: arena_bind гарантирует,
+    // что чанки связанной строки живы к моменту fold_back
+    inv_.at(id) = arenaInv_[s];
+    needs_.at(id) = arenaNeeds_[s];
+    rel_.at(id) = arenaRel_[s];
+    name_.at(id) = arenaName_[s];
+    surname_.at(id) = arenaSurname_[s];
+    slotId_[s] = kInvalidNpc;
+    idSlot_[id] = kInvalidHotSlot;
+    arenaFree_.push_back(s);
+    --arenaUsed_;
+}
+
+void NpcPool::arena_fold_all() {
+    for (std::uint32_t s = 0; s < kHotSlots; ++s)
+        if (slotId_[s] != kInvalidNpc) arena_fold_back(slotId_[s]);
+}
+
+bool NpcPool::arena_bind(NpcId id) {
+    if (!valid(id)) return false;
+    if (idSlot_[id] != kInvalidHotSlot) return true; // уже связан
+    if (arenaFree_.empty()) return false; // бюджет воплощения исчерпан — отказ, не аллокация
+    // Подстраховка: чанки строки живы к fold_back (первое касание — при связывании)
+    inv_.at(id);
+    needs_.at(id);
+    rel_.at(id);
+    name_.at(id);
+    surname_.at(id);
+    const std::uint32_t s = arenaFree_.back();
+    arenaFree_.pop_back();
+    // Холодная строка → арена: у отсутствующего чанка строка честно равна T{}
+    if (const Inventory* row = inv_.peek(id)) arenaInv_[s] = *row;
+    else arenaInv_[s] = Inventory{};
+    if (const Needs* row = needs_.peek(id)) arenaNeeds_[s] = *row;
+    else arenaNeeds_[s] = Needs{};
+    if (const auto* row = rel_.peek(id)) arenaRel_[s] = *row;
+    else arenaRel_[s] = {};
+    if (const auto* row = name_.peek(id)) arenaName_[s] = *row;
+    else arenaName_[s] = {};
+    if (const auto* row = surname_.peek(id)) arenaSurname_[s] = *row;
+    else arenaSurname_[s] = {};
+    slotId_[s] = id;
+    idSlot_[id] = s;
+    ++arenaUsed_;
+    return true;
 }
 
 void NpcPool::set_recycling(bool on) {
@@ -129,26 +196,35 @@ void NpcPool::reset_row(NpcId id) {
     if (floor_[id] != kNoFloorLabel) set_floor(id, kNoFloorLabel);
     slotInBucket_[id] = 0u;
 
+    // Переработка стирает строку: горячий слот освобождается БЕЗ write-back
+    const std::uint32_t hs = idSlot_[id];
+    if (hs != kInvalidHotSlot) {
+        slotId_[hs] = kInvalidNpc;
+        idSlot_[id] = kInvalidHotSlot;
+        arenaFree_.push_back(hs);
+        --arenaUsed_;
+    }
+
     flags_[id] = 0;
     faction_[id] = 0;
     hp_[id] = 0;
-    maxHp_[id] = 0;
     cx_[id] = 0;
     cy_[id] = 0;
     cz_[id] = 0;
     heightMm_[id] = 0;
-    inv_[id] = Inventory{};
-    needs_[id] = Needs{};
+    inv_.at(id) = Inventory{};
+    needs_.at(id) = Needs{};
 
     if (id < age_.size()) age_[id] = 0;
     if (id < sex_.size()) sex_[id] = SexUnset;
     if (id < rpg_.size()) rpg_[id] = RpgStats{};
     if (id < account_.size()) account_[id] = 0;
 
-    if (id < name_.size()) name_[id].fill('\0');
-    if (id < surname_.size()) surname_[id].fill('\0');
-    if (id < rel_.size()) {
-        for (Relationship& r : rel_[id]) r = Relationship{};
+    // Чистим только живые чанки: reset не касается строк, которых никто не трогал
+    if (auto* row = name_.peek(id)) row->fill('\0');
+    if (auto* row = surname_.peek(id)) row->fill('\0');
+    if (auto* row = rel_.peek(id)) {
+        for (Relationship& r : *row) r = Relationship{};
     }
 }
 
@@ -229,14 +305,15 @@ const std::vector<NpcId>& NpcPool::floor_bucket(std::int16_t label) const {
 }
 
 std::array<Relationship, kRelSlots>& NpcPool::relations(NpcId id) {
-    grow_column(rel_, count_ ? count_ : 1u);
-    return rel_[id];
+    const std::uint32_t s = idSlot_[id];
+    return s != kInvalidHotSlot ? arenaRel_[s] : rel_.at(id);
 }
 
 const std::array<Relationship, kRelSlots>* NpcPool::relations_if_present(
     NpcId id) const {
-    if (id >= rel_.size()) return nullptr;
-    return &rel_[id];
+    const std::uint32_t s = idSlot_[id];
+    if (s != kInvalidHotSlot) return &arenaRel_[s];
+    return rel_.peek(id);
 }
 
 bool NpcPool::set_relation(NpcId a, NpcId b, std::int16_t affinity,
@@ -298,9 +375,7 @@ std::uint32_t NpcPool::count_relations(NpcId id, RelKind kind,
 
 void NpcPool::set_name(NpcId id, const char* first, const char* last) {
     if (!valid(id)) return;
-    // valid(id) means id < count_, so growing to count_ always covers the row.
-    grow_column(name_, count_);
-    grow_column(surname_, count_);
+    const std::uint32_t s = idSlot_[id];
     constexpr std::size_t cap = static_cast<std::size_t>(kNameLen);
     auto copy = [](std::array<char, kNameLen>& dst, const char* src) {
         std::size_t n = 0;
@@ -309,18 +384,51 @@ void NpcPool::set_name(NpcId id, const char* first, const char* last) {
         }
         for (std::size_t i = n; i < cap; ++i) dst[i] = '\0';
     };
-    copy(name_[id], first);
-    copy(surname_[id], last);
+    if (s != kInvalidHotSlot) {
+        copy(arenaName_[s], first);
+        copy(arenaSurname_[s], last);
+        return;
+    }
+    copy(name_.at(id), first);
+    copy(surname_.at(id), last);
+}
+
+const std::array<char, kNameLen>& NpcPool::name(NpcId id) const {
+    const std::uint32_t s = idSlot_[id];
+    if (s != kInvalidHotSlot) return arenaName_[s];
+    const auto* row = name_.peek(id);
+    return row != nullptr ? *row : kBlankName;
+}
+
+const std::array<char, kNameLen>& NpcPool::surname(NpcId id) const {
+    const std::uint32_t s = idSlot_[id];
+    if (s != kInvalidHotSlot) return arenaSurname_[s];
+    const auto* row = surname_.peek(id);
+    return row != nullptr ? *row : kBlankName;
 }
 
 std::size_t NpcPool::resident_bytes() const {
+    // Малые EAGER-колонки + LIVE + чанки + арена + таблицы соответствия;
+    // slotInBucket_ и корзины этажей считаются честно (аудит §3.6)
+    std::size_t buckets = 0;
+    for (const std::vector<NpcId>& b : floorBuckets_)
+        buckets += b.capacity() * sizeof(NpcId);
     return column_bytes(flags_) + column_bytes(faction_) + column_bytes(hp_) +
-           column_bytes(maxHp_) + column_bytes(floor_) + column_bytes(cx_) +
+           column_bytes(floor_) + column_bytes(cx_) +
            column_bytes(cy_) + column_bytes(cz_) + column_bytes(heightMm_) +
-           column_bytes(inv_) + column_bytes(needs_) + column_bytes(age_) +
-           column_bytes(sex_) + column_bytes(rpg_) + column_bytes(account_) +
-           column_bytes(name_) + column_bytes(surname_) + column_bytes(rel_) +
-           column_bytes(gen_) + column_bytes(nextFree_);
+           column_bytes(age_) + column_bytes(sex_) + column_bytes(rpg_) +
+           column_bytes(account_) + column_bytes(gen_) +
+           column_bytes(nextFree_) + column_bytes(slotInBucket_) + buckets +
+           name_.resident_bytes() + surname_.resident_bytes() +
+           rel_.resident_bytes() + inv_.resident_bytes() +
+           needs_.resident_bytes() +
+           arenaInv_.capacity() * sizeof(Inventory) +
+           arenaNeeds_.capacity() * sizeof(Needs) +
+           arenaRel_.capacity() * sizeof(std::array<Relationship, kRelSlots>) +
+           (arenaName_.capacity() + arenaSurname_.capacity()) * kNameLen +
+           slotId_.capacity() * sizeof(NpcId) +
+           idSlot_.capacity() * sizeof(std::uint32_t) +
+           arenaFree_.capacity() * sizeof(std::uint32_t);
 }
 
 namespace {
@@ -337,11 +445,6 @@ void put_u32(std::vector<std::uint8_t>& o, std::uint32_t v) {
 }
 void put_i16(std::vector<std::uint8_t>& o, std::int16_t v) {
     put_u16(o, static_cast<std::uint16_t>(v));
-}
-void put_f32(std::vector<std::uint8_t>& o, float v) {
-    std::uint32_t b = 0;
-    std::memcpy(&b, &v, sizeof b);
-    put_u32(o, b);
 }
 
 struct ByteReader {
@@ -371,29 +474,55 @@ struct ByteReader {
     }
 };
 
-inline constexpr std::size_t kRpgRowWire = 4 + 2 + 1 + 1 + kAttrCount + kPerkWords * 4;
-static_assert(kRpgRowWire == 64);
-inline constexpr std::size_t kPoolRowWire = (18 + kRpgRowWire + 4) + (6 * 4 + 1) + kInvSlots * (4 + 2 + 2);
-inline constexpr std::size_t kPoolHeadWire = 4 + 4 + 1 + 1;
-
 } // namespace
+
+// ---- Сейв v52 ([npcs.md]): needs — u16-фикспоинт (kNeedsWire = 15), maxHp со
+// провода снесён (вычисляется на чтении из rpg_), rel_ едет presence-битмапом.
+// Сейв читает через те же аксессоры, что и игра: связанная (горячая) строка —
+// из арены, холодная — из чанка.
 
 void NpcPool::save_rows(std::vector<std::uint8_t>& out) const {
     out.clear();
-    const bool names = !name_.empty();
-    out.reserve(kPoolHeadWire +
+    const bool names = has_names();
+    auto row_has_rel = [&](NpcId id) {
+        return idSlot_[id] != kInvalidHotSlot || rel_.peek(id) != nullptr;
+    };
+    bool relations = false;
+    for (NpcId id = 0; id < count_ && !relations; ++id)
+        relations = row_has_rel(id);
+    const std::size_t bitmapBytes =
+        relations ? (static_cast<std::size_t>(count_) + 7) / 8 : 0;
+    std::size_t relBlocks = 0;
+    for (NpcId id = 0; relations && id < count_; ++id)
+        if (row_has_rel(id)) ++relBlocks;
+
+    out.reserve(kPoolHeadWire + bitmapBytes +
                 static_cast<std::size_t>(count_) *
-                    (kPoolRowWire + (names ? 2 * kNameLen : 0)));
+                    (kPoolRowWire + (names ? kPoolNamesTailWire : 0)) +
+                relBlocks * kRelRowBlockWire);
     put_u32(out, count_);
     put_u32(out, recycled_);
     put_u8(out, recycle_ ? 1 : 0);
-    put_u8(out, names ? 1 : 0);
+    std::uint8_t colFlags = 0;
+    if (names) colFlags |= kPoolFlagNames;
+    if (relations) colFlags |= kPoolFlagRelations;
+    put_u8(out, colFlags);
+    if (relations) {
+        for (std::size_t b = 0; b < bitmapBytes; ++b) {
+            std::uint8_t byte = 0;
+            for (int bit = 0; bit < 8; ++bit) {
+                const NpcId i = static_cast<NpcId>(b * 8 + bit);
+                if (i < count_ && row_has_rel(i))
+                    byte |= static_cast<std::uint8_t>(1u << bit);
+            }
+            put_u8(out, byte);
+        }
+    }
     for (NpcId id = 0; id < count_; ++id) {
         // Embodiment is a property of a BODY, and bodies never survive a save.
         put_u8(out, flags_[id] & static_cast<std::uint8_t>(~NpcEmbodied));
         put_u16(out, faction_[id]);
         put_i16(out, hp_[id]);
-        put_i16(out, maxHp_[id]);
         put_i16(out, floor_[id]);
         put_u8(out, cx_[id]);
         put_u8(out, cy_[id]);
@@ -410,25 +539,33 @@ void NpcPool::save_rows(std::vector<std::uint8_t>& out) const {
         for (const std::uint32_t w : rs.perks) put_u32(out, w);
         put_u16(out, id < gen_.size() ? gen_[id] : 0);
         put_u32(out, static_cast<std::uint32_t>(id < account_.size() ? account_[id] : 0));
-        const Needs& nd = needs_[id];
-        put_f32(out, nd.food);
-        put_f32(out, nd.water);
-        put_f32(out, nd.sleep);
-        put_f32(out, nd.pee);
-        put_f32(out, nd.poo);
-        put_f32(out, nd.hpDebt);
+        const Needs& nd = hot_or_cold_needs(id);
+        put_u16(out, nd.food.raw);
+        put_u16(out, nd.water.raw);
+        put_u16(out, nd.sleep.raw);
+        put_u16(out, nd.pee.raw);
+        put_u16(out, nd.poo.raw);
+        put_u16(out, nd.hpDebt.raw);
         put_u8(out, nd.seeded);
-        const Inventory& inv = inv_[id];
+        put_u8(out, 0); // запасной: до kNeedsWire = 15
+        put_u8(out, 0);
+        const Inventory& inv = hot_or_cold_inv(id);
         for (int s = 0; s < kInvSlots; ++s) {
             put_u32(out, item_bits(inv.slots[s].item));
             put_u16(out, inv.slots[s].count);
             put_u16(out, inv.slots[s].charge);
         }
         if (names) {
-            for (char c : name_[id])
-                put_u8(out, static_cast<std::uint8_t>(c));
-            for (char c : surname_[id])
-                put_u8(out, static_cast<std::uint8_t>(c));
+            for (char c : name(id)) put_u8(out, static_cast<std::uint8_t>(c));
+            for (char c : surname(id)) put_u8(out, static_cast<std::uint8_t>(c));
+        }
+        if (relations && row_has_rel(id)) {
+            const auto* rel = relations_if_present(id);
+            for (const Relationship& edge : *rel) {
+                put_u32(out, edge.target);
+                put_i16(out, edge.affinity);
+                put_u8(out, static_cast<std::uint8_t>(edge.kind));
+            }
         }
     }
 }
@@ -441,19 +578,27 @@ bool NpcPool::load_rows(const std::uint8_t* bytes, std::size_t n) {
     const std::uint32_t count = r.u32();
     const std::uint32_t recycled = r.u32();
     const bool recycle = r.u8() != 0;
-    const bool names = r.u8() != 0;
+    const std::uint8_t colFlags = r.u8();
+    const bool names = (colFlags & kPoolFlagNames) != 0;
+    const bool hasRel = (colFlags & kPoolFlagRelations) != 0;
     if (count > kNpcPoolSize) return false;
-    const std::size_t want =
-        kPoolHeadWire + static_cast<std::size_t>(count) *
-                            (kPoolRowWire + (names ? 2 * kNameLen : 0));
+    const std::size_t bitmapBytes =
+        hasRel ? (static_cast<std::size_t>(count) + 7) / 8 : 0;
+    // Точный размер сверяется ДО чтения тел: битмап уже лежит за шапкой
+    std::size_t relBlocks = 0;
+    for (std::size_t b = 0; b < bitmapBytes; ++b)
+        relBlocks += static_cast<std::size_t>(
+            std::popcount(bytes[kPoolHeadWire + b]));
+    const std::size_t want = kPoolHeadWire + bitmapBytes +
+                             static_cast<std::size_t>(count) *
+                                 (kPoolRowWire +
+                                  (names ? kPoolNamesTailWire : 0)) +
+                             relBlocks * kRelRowBlockWire;
     if (n != want) return false;
+    for (std::size_t b = 0; b < bitmapBytes; ++b) r.u8(); // битмап — тоже провод
 
     count_ = count;
     grow_live_columns(count_);
-    if (names) {
-        grow_column(name_, count_);
-        grow_column(surname_, count_);
-    }
     alive_ = 0;
     recycled_ = recycled;
     for (NpcId id = 0; id < count_; ++id) {
@@ -465,7 +610,6 @@ bool NpcPool::load_rows(const std::uint8_t* bytes, std::size_t n) {
         flags_[id] = fl;
         faction_[id] = r.u16();
         hp_[id] = r.i16();
-        maxHp_[id] = r.i16();
         const std::int16_t label = r.i16();
         cx_[id] = r.u8();
         cy_[id] = r.u8();
@@ -482,25 +626,36 @@ bool NpcPool::load_rows(const std::uint8_t* bytes, std::size_t n) {
         for (std::uint32_t& w : rs.perks) w = r.u32();
         gen_[id] = r.u16();
         account_[id] = static_cast<std::int32_t>(r.u32());
-        Needs& nd = needs_[id];
-        nd.food = r.f32();
-        nd.water = r.f32();
-        nd.sleep = r.f32();
-        nd.pee = r.f32();
-        nd.poo = r.f32();
-        nd.hpDebt = r.f32();
+        Needs& nd = needs(id); // лоад холодный: чанк выделяется касанием
+        nd.food.raw = r.u16();
+        nd.water.raw = r.u16();
+        nd.sleep.raw = r.u16();
+        nd.pee.raw = r.u16();
+        nd.poo.raw = r.u16();
+        nd.hpDebt.raw = r.u16();
         nd.seeded = r.u8();
-        Inventory& inv = inv_[id];
+        r.u8(); // запасные байты v52
+        r.u8();
+        Inventory& inv = inventory(id);
         for (int s = 0; s < kInvSlots; ++s) {
             inv.slots[s].item = static_cast<ItemId>(r.u32());
             inv.slots[s].count = r.u16();
             inv.slots[s].charge = r.u16();
         }
         if (names) {
-            for (char& c : name_[id]) c = static_cast<char>(r.u8());
-            for (char& c : surname_[id]) c = static_cast<char>(r.u8());
-            name_[id][kNameLen - 1] = '\0';
-            surname_[id][kNameLen - 1] = '\0';
+            for (char& c : name_.at(id)) c = static_cast<char>(r.u8());
+            for (char& c : surname_.at(id)) c = static_cast<char>(r.u8());
+            name_.at(id)[kNameLen - 1] = '\0';
+            surname_.at(id)[kNameLen - 1] = '\0';
+        }
+        if (hasRel && ((bytes[kPoolHeadWire + (id >> 3)] >> (id & 7)) & 1u)) {
+            std::array<Relationship, kRelSlots>& rel = relations(id);
+            for (Relationship& edge : rel) {
+                edge.target = r.u32();
+                edge.affinity = r.i16();
+                edge.kind = static_cast<RelKind>(r.u8());
+                edge.pad = 0;
+            }
         }
         if (fl & NpcAlive) {
             ++alive_;

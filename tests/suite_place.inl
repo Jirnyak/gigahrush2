@@ -48,7 +48,7 @@ inline Entity make_body(Registry& reg, NpcPool& pool, int cx, int cy, int cz,
                         NpcId& outId) {
     const NpcId id = pool.spawn();
     pool.hp(id) = 100;
-    pool.max_hp(id) = 100;
+    pool.rpg(id) = RpgStats{};
     const Entity e = embody(reg, pool, id, kLayer);
     reg.get<Transform>(e).pos = vec3{cell_centre(cx), cell_centre(cy), cell_centre(cz)};
     reg.get<Velocity>(e).v = vec3{kSentX, kSentY, 0.0f};

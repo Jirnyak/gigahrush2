@@ -16,6 +16,7 @@
 #include "game/inventory.h"
 #include "game/light_table.h"
 #include "game/npc_pool.h"
+#include "game/npc_pool_wire.h"
 #include "game/craft.h"
 #include "game/economy.h"
 #include "game/combat.h"
@@ -39,7 +40,7 @@ class EventBus; // spawn_prop_records публикует PropDetached (зако�
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 51u;
+inline constexpr std::uint32_t kSaveVersion = 52u;
 
 std::size_t item_dict_wire_bytes();
 
@@ -94,10 +95,9 @@ struct SaveHeader {
 // Проводные ширины, а не sizeof: поля пишутся поштучно LE, паддинг хоста в файл не едет
 inline constexpr std::size_t kSaveHeaderWire = 72;
 inline constexpr std::size_t kLedgerWire = 5;
-inline constexpr std::size_t kNeedsWire = 25;        // 6 floats + seeded
-// item u32 + count u16 + charge u16 = 8 B per slot
-inline constexpr std::size_t kItemSlotWire = 4 + 2 + 2;
-inline constexpr std::size_t kInventoryWire = static_cast<std::size_t>(kInvSlots) * kItemSlotWire;
+// Проводные ширины пула NPC — в ОДНОМ общем заголовке (решение владельца,
+// вилка №6): kNeedsWire = 15 (6×u16 фикспоинт + seeded + 2 запасных)
+inline constexpr std::size_t kInventoryWire = kInvRowWire;
 inline constexpr std::size_t kPlayerWire =
     kNeedsWire + kInventoryWire + 4 + 4 + 4 + 2 * 12 + sizeof(Equipped);
 inline constexpr std::size_t kRangedWire =
@@ -118,13 +118,14 @@ inline constexpr std::size_t kClockWire = 8; // simTick u64
 inline constexpr std::size_t kSaveFixedWire =
     kClockWire + kLedgerWire + kPlayerWire + kCraftingWire +
     kCombatSaveWire + kEffectWire + kSamosborWire + kFastTravelWire;
-static_assert(kSaveFixedWire == 718 + kCraftingWire + kEffectWire,
+static_assert(kSaveFixedWire == 708 + kCraftingWire + kEffectWire,
               "kSaveFixedWire поехал — сверь слагаемые выше и бампни "
               "kSaveVersion в той же правке");
 
 inline constexpr std::uint32_t kMaxFloorRecords = 65536u;
-// 2^20 строк × 639 Б (kPoolRowWire 591 + имена 48) = 639 МиБ: 704 МиБ — с запасом
-inline constexpr std::uint32_t kMaxPoolBytes = 704u * 1024u * 1024u;
+// 2^20 строк × 659 Б (kPoolRowWire 611 + имена 48) + битмап отношений +
+// худший случай блоков отношений (112 Б на строку) ≈ 771 МиБ: 896 — с запасом
+inline constexpr std::uint32_t kMaxPoolBytes = 896u * 1024u * 1024u;
 inline constexpr std::uint32_t kMaxMacroBytes = 64u * 1024u * 1024u;
 // The faction matrix rides fixed-size: 36 signed bytes ([faction_relations.h]).
 inline constexpr std::size_t kFactionWire =

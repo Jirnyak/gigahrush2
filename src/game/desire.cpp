@@ -163,7 +163,7 @@ NeedAsk desire_need(const NpcPool& pool, NpcId id, std::uint32_t seed) {
     }
     const std::int16_t hp = pool.hp(id);
     const std::int16_t maxHp = pool.max_hp(id);
-    const Needs& n = pool.needs(id);
+    const NeedsFloat nf = needs_unpack(pool.needs(id));
     const std::int16_t floor = pool.floor(id);
     const auto ask = [](Urgent need, ItemId target, std::uint16_t amount) {
         return item_valid(target) && amount > 0 ? NeedAsk{need, target, amount} : NeedAsk{};
@@ -171,9 +171,9 @@ NeedAsk desire_need(const NpcPool& pool, NpcId id, std::uint32_t seed) {
     NeedAsk a;
     if (maxHp > 0 && hp > 0 && hp * 2 <= maxHp && !heal)
         a = ask(Urgent::Wounded, pick_anywhere(heals, floor, seed), 1);
-    if (a.need == Urgent::None && n.seeded != 0 && n.water <= kWaterWarnAt && !drink)
+    if (a.need == Urgent::None && nf.seeded != 0 && nf.water <= kWaterWarnAt && !drink)
         a = ask(Urgent::Thirsty, pick_anywhere(hydrates, floor, seed), 1);
-    if (a.need == Urgent::None && n.seeded != 0 && n.food <= kFoodWarnAt && !food)
+    if (a.need == Urgent::None && nf.seeded != 0 && nf.food <= kFoodWarnAt && !food)
         a = ask(Urgent::Hungry, pick_anywhere(feeds, floor, seed), 1);
     if (a.need == Urgent::None && dryGun != nullptr)
         a = ask(Urgent::NoAmmo, dryGun->ammo, dryGun->magazine);

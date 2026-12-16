@@ -605,20 +605,21 @@ void draw_debug_overlay(const DebugOverlayCtx& ctx) {
             }
         }
         const game::Needs& nd = *ndPtr;
+        const game::NeedsFloat ndf = game::needs_unpack(nd);
         const float toDmg = ctx.needs.secondsToDamage;
         const bool warn = ctx.needs.warned != 0 || ctx.needs.failed != 0;
         if (warn)
             ImGui::TextColored(crt::kDanger,
                                "NEEDS food %.0f water %.0f sleep %.0f"
                                "  | %.1f min to damage%s",
-                               nd.food, nd.water, nd.sleep, toDmg / 60.0f,
+                               ndf.food, ndf.water, ndf.sleep, toDmg / 60.0f,
                                ctx.needs.failed ? "  BLEEDING" : "");
         else
             ImGui::Text("needs food %.0f water %.0f sleep %.0f"
                         "  | %.1f min to damage",
-                        nd.food, nd.water, nd.sleep, toDmg / 60.0f);
+                        ndf.food, ndf.water, ndf.sleep, toDmg / 60.0f);
         ImGui::Text("pressure pee %.0f poo %.0f | speed x%.2f | starved %d hp",
-                    nd.pee, nd.poo, ctx.needs.speedScale, ctx.needsHpLost);
+                    ndf.pee, ndf.poo, ctx.needs.speedScale, ctx.needsHpLost);
     }
 
     if (ctx.speechLine != nullptr)

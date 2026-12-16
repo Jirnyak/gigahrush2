@@ -159,7 +159,7 @@ void same_run(const SaveState& a, const SaveState& b) {
     CHECK(a.ledger.deepestBand == b.ledger.deepestBand);
 
     // Padding-free structs, so a raw byte compare is exact rather than optimistic.
-    static_assert(sizeof(Needs) == 6 * 4 + 1 + 3, "Needs has no implicit padding");
+    static_assert(sizeof(Needs) == 6 * 2 + 1 + 3, "Needs: 6 u16 fixed-point bars + seeded + pad ([needs.h], v52)");
     static_assert(sizeof(Inventory) == 64 * 8,
                   "Inventory: 8 B cells, u32 ItemId; the pad byte is\n"
                   "explicit ([inventory.h]), so a raw compare is still exact");
@@ -341,7 +341,6 @@ void macro_world_round_trips() {
         CHECK(id == i);
         pool.faction(id) = static_cast<std::uint16_t>(i % kFactionCount);
         pool.hp(id) = static_cast<std::int16_t>(40 + i);
-        pool.max_hp(id) = static_cast<std::int16_t>(100 + i);
         pool.set_floor(id, (i % 2) ? -8 : 0);
         pool.cx(id) = static_cast<std::uint8_t>(10 + i);
         pool.cy(id) = static_cast<std::uint8_t>(20 + i);
@@ -1317,7 +1316,7 @@ void snapshot_restores_the_row_not_the_body() {
     pool.init();
     const NpcId id = pool.spawn();
     pool.height_mm(id) = 1750;
-    pool.max_hp(id) = 100;
+    pool.rpg(id) = RpgStats{};
     pool.hp(id) = 100;
     pool.cx(id) = 11;
     pool.cy(id) = 22;
@@ -1335,13 +1334,16 @@ void snapshot_restores_the_row_not_the_body() {
     snap.pos = vec3{181.0f, 183.0f, 7.0f};
 
     apply_player_snapshot(pool, id, snap);
-    CHECK(pool.needs(id).food == 12.5f);
-    CHECK(pool.needs(id).hpDebt == 0.25f);   // sub-1-HP attrition is not forgiven
+    // Целые бары ([npcs.md]): допуск одного кванта упаковки u16.
+    CHECK(std::fabs(pool.needs(id).food - 12.5f) < 0.01f);
+    CHECK(std::fabs(pool.needs(id).hpDebt - 0.25f) < 0.01f);   // sub-1-HP attrition is not forgiven
     CHECK(pool.needs(id).seeded == 1);
     CHECK(pool.inventory(id).slots[3].item == static_cast<ItemId>(42));
     CHECK(pool.inventory(id).slots[3].count == 7);
     CHECK(pool.hp(id) == 61);
-    CHECK(pool.max_hp(id) == 140);           // main.cpp's inline restore dropped this
+    // Максимум — вычисляемый из RPG-листа строки ([npcs.md]): снапшотное
+    // maxHp пережиток и игнорируется; у строки игрока чистый лист → 100.
+    CHECK(pool.max_hp(id) == 100);
     // The cell is NOT written here: placement moves the BODY, and `fold_back` re-derives
     // the row from that transform. Writing both would give two answers to one question.
     CHECK(pool.cx(id) == 11);
@@ -1355,7 +1357,7 @@ void snapshot_restores_the_row_not_the_body() {
     blank.hp = 55;
     apply_player_snapshot(pool, id, blank);
     CHECK(pool.hp(id) == 55);
-    CHECK(pool.max_hp(id) == 140);
+    CHECK(pool.max_hp(id) == 100);
 
     // The wire is int32 and the row is int16, so the narrowing is clamped, not wrapped:
     // 65636 must not arrive as 100.
@@ -1364,7 +1366,7 @@ void snapshot_restores_the_row_not_the_body() {
     forged.maxHp = 70000;
     apply_player_snapshot(pool, id, forged);
     CHECK(pool.hp(id) == 32767);
-    CHECK(pool.max_hp(id) == 32767);
+    CHECK(pool.max_hp(id) == 100); // потолок не клампится — он вычисляемый
 
     // An invalid row is a no-op, not a write past the end of a column.
     apply_player_snapshot(pool, pool.count() + 5u, snap);
@@ -1442,7 +1444,8 @@ void candidate_slot_recycled() {
         // The blank row a bare id would have handed the camera. hp lives in the record,
         // not on the entity, so these ARE the numbers the player would have played with.
         CHECK(pool.hp(newborn) == 0);
-        CHECK(pool.max_hp(newborn) == 0);
+        // Максимум вычисляемый: чистый лист даёт 100, а не ноль ([npcs.md]).
+        CHECK(pool.max_hp(newborn) == 100);
         CHECK(pool.age(newborn) == 0);
 
         NpcId playerId = kInvalidNpc;
@@ -1906,7 +1909,6 @@ static void corpse_keeps_its_height_across_a_revisit() {
     bus.init();
     const giga::game::NpcId id = pool.spawn();
     pool.hp(id) = 10;
-    pool.max_hp(id) = 10;
     const giga::Entity body = giga::game::embody(reg, pool, id, 0);
     const giga::vec3 living = reg.get<giga::AABB>(body).half;
     giga::game::apply_damage(reg, pool, body, 50,
