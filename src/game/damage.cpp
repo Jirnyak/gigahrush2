@@ -42,12 +42,30 @@ std::int16_t mitigate(std::int16_t raw, std::int8_t resistPct) {
 
 } // namespace
 
-float armour_keep(const Registry& reg, Entity target, DamageChannel ch) {
+float armour_keep(const Registry& reg, Entity target, DamageChannel ch,
+                  const NpcPool* pool, FormRole extraRole) {
     if (!reg.valid(target)) return 1.0f;
-    const Armour* a = reg.try_get<Armour>(target);
     const std::size_t i = static_cast<std::size_t>(ch);
-    if (a == nullptr || i >= kDamageChannels) return 1.0f;
-    return static_cast<float>(100 - clamp_resist(a->resist[i])) * 0.01f;
+    if (i >= kDamageChannels) return 1.0f;
+    const Armour* a = reg.try_get<const Armour>(target);
+    int resist = a != nullptr ? static_cast<int>(a->resist[i]) : 0;
+    if (pool != nullptr && extraRole != FormRole::Count && i < kItemResistChannels) {
+        const EquipSlot extraSlot = role_slot(extraRole);
+        const NpcRef* n = reg.try_get<const NpcRef>(target);
+        const Equipped* eq = reg.try_get<const Equipped>(target);
+        if (n != nullptr && eq != nullptr && npc_ref_current(*pool, *n) &&
+            pool->alive(n->id)) {
+            const Inventory& inv = pool->inventory(n->id);
+            const int idx = equipped_intact_index(inv, *eq, extraSlot);
+            if (idx >= 0) {
+                const ItemSlot& s = inv.slots[idx];
+                const int sr = static_cast<int>(wear_resist_scale(
+                    item_def(s.item).resist[i], wear255(s.item, s.charge)));
+                if (sr > resist) resist = sr;
+            }
+        }
+    }
+    return static_cast<float>(100 - clamp_resist(static_cast<std::int8_t>(resist))) * 0.01f;
 }
 
 DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
@@ -77,7 +95,7 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
     std::int16_t dmg = raw;
 
     if ((flags & kDmgPremitigated) == 0u)
-        if (const Armour* a = reg.try_get<Armour>(target)) {
+        if (const Armour* a = reg.try_get<const Armour>(target)) {
             std::size_t i = static_cast<std::size_t>(ch);
             if (i < kDamageChannels) dmg = mitigate(dmg, a->resist[i]);
         }
@@ -85,7 +103,7 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
     out.blocked = static_cast<std::int16_t>(raw - dmg);
 
     if (out.blocked > 0 && aliveNpc != kInvalidNpc)
-        if (const Equipped* teq = reg.try_get<Equipped>(target)) {
+        if (const Equipped* teq = reg.try_get<const Equipped>(target)) {
             if (wear_equipped(pool.inventory(aliveNpc), *teq, kTorsoSlot))
                 sync_armour(reg, pool, target);
         }
@@ -102,8 +120,8 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
 
     if (out.applied > 0 && reg.all_of<Velocity, Transform>(target)) {
         if (reg.valid(source) && reg.all_of<Transform>(source)) {
-            const Transform& srcTr = reg.get<Transform>(source);
-            const Transform& tgtTr = reg.get<Transform>(target);
+            const Transform& srcTr = reg.get<const Transform>(source);
+            const Transform& tgtTr = reg.get<const Transform>(target);
             const vec3& srcPos = srcTr.pos;
             const vec3& tgtPos = tgtTr.pos;
             if (srcTr.layer == tgtTr.layer && vec3_finite(srcPos) && vec3_finite(tgtPos)) {
@@ -123,7 +141,7 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                 }
                 const float lenSq = dot(d, d);
                 if (std::isfinite(lenSq) && lenSq > 0.001f) {
-                    const Mass* km = reg.try_get<Mass>(target);
+                    const Mass* km = reg.try_get<const Mass>(target);
                     const float kmass =
                         km != nullptr && std::isfinite(km->kg) && km->kg > 1.0f
                             ? km->kg
@@ -140,13 +158,13 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
 
     if (tick != kNoTick && out.applied > 0 && source != target && reg.valid(source) &&
         reg.any_of<NpcRef, MobRef>(source))
-        if (const Transform* st = reg.try_get<Transform>(source);
+        if (const Transform* st = reg.try_get<const Transform>(source);
             st != nullptr && vec3_finite(st->pos))
             reg.emplace_or_replace<Offence>(target, Offence{source, st->pos, tick});
 
     const bool bleeds = stain != nullptr && stain->world != nullptr && stain->dirty != nullptr;
     if ((particles || bleeds) && out.applied > 0 && ch != DamageChannel::Psi) {
-        if (const Transform* tt = reg.try_get<Transform>(target);
+        if (const Transform* tt = reg.try_get<const Transform>(target);
             tt != nullptr && vec3_finite(tt->pos)) {
             vec3 up{0.0f, 0.0f, 1.0f};
             if (gravity) {
@@ -156,7 +174,7 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
             }
             vec3 dir = up * 0.45f;
             if (reg.valid(source)) {
-                if (const Transform* st = reg.try_get<Transform>(source);
+                if (const Transform* st = reg.try_get<const Transform>(source);
                     st != nullptr && vec3_finite(st->pos)) {
                     vec3 away{wrap_delta_f(st->pos.x, tt->pos.x, kWorldExtent),
                               wrap_delta_f(st->pos.y, tt->pos.y, kWorldExtent),
@@ -234,10 +252,10 @@ ItemId equipped_armour(const Inventory& inv, const Equipped* eq) {
 
 void sync_armour(Registry& reg, const NpcPool& pool, Entity e) {
     if (!reg.valid(e)) return;
-    const NpcRef* n = reg.try_get<NpcRef>(e);
+    const NpcRef* n = reg.try_get<const NpcRef>(e);
     if (!n || !npc_ref_current(pool, *n) || !pool.alive(n->id)) return;
 
-    const Equipped* eq = reg.try_get<Equipped>(e);
+    const Equipped* eq = reg.try_get<const Equipped>(e);
     const Inventory& inv = pool.inventory(n->id);
     const ItemId worn = equipped_armour(inv, eq);
     if (worn == kInvalidItem) {

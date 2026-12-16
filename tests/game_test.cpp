@@ -4420,6 +4420,11 @@ static void test_wave3a_regressions() {
         CHECK(liqArmor != kInvalidItem);
         CHECK(item_def(liqArmor).resist[static_cast<std::size_t>(
                   DamageChannel::Chemistry)] == 75);
+        const ItemId gasmask = item_by_string("ip4_gasmask");
+        CHECK(gasmask != kInvalidItem);
+        CHECK(item_def(gasmask).equipRole == FormRole::Sense);
+        CHECK(item_def(gasmask).resist[static_cast<std::size_t>(
+                  DamageChannel::Chemistry)] == 85);
 
         auto body = [&](float x, float y, float z) {
             const NpcId id = pool.spawn();
@@ -4436,15 +4441,28 @@ static void test_wave3a_regressions() {
         const auto [wetId, wet] = body(25.0f, 13.0f, 9.0f);
         const auto [gasId, gas] = body(49.0f, 13.0f, 9.0f);
         const auto [gasArmId, gasArm] = body(49.0f, 13.0f, 9.0f);
+        const auto [gasMaskId, gasMask] = body(49.0f, 13.0f, 9.0f);
+        const auto [gasMaskOffId, gasMaskOff] = body(49.0f, 13.0f, 9.0f);
+        const auto [gasMaskRuinedId, gasMaskRuined] = body(49.0f, 13.0f, 9.0f);
+        const auto [acidMaskId, acidMask] = body(13.0f, 13.0f, 9.0f);
         const auto [atomId, atom] = body(61.0f, 13.0f, 9.0f);
         const auto [ankleId, ankle] = body(73.0f, 13.0f, 9.0f);
         // Ноги в кислотной клетке (z 8..10), голова — в чистой над ней.
         const auto [feetId, feet] = body(13.0f, 13.0f, 10.4f);
-        (void)bare; (void)wet; (void)gas; (void)atom; (void)ankle; (void)feet;
+        (void)bare; (void)wet; (void)gas; (void)gasMaskOff; (void)atom; (void)ankle; (void)feet;
         pool.inventory(armId).slots[0] = ItemSlot{liqArmor, 1};
         sync_armour(ecs, pool, arm);
         pool.inventory(gasArmId).slots[0] = ItemSlot{liqArmor, 1};
         sync_armour(ecs, pool, gasArm);
+        pool.inventory(gasMaskId).slots[0] = ItemSlot{gasmask, 1};
+        CHECK(equip_item(pool.inventory(gasMaskId), ecs.emplace<Equipped>(gasMask), 0u));
+        CHECK(equipped_item(pool.inventory(gasMaskId), ecs.get<Equipped>(gasMask), kSenseSlot) == gasmask);
+        pool.inventory(gasMaskOffId).slots[0] = ItemSlot{gasmask, 1};
+        ecs.emplace<Equipped>(gasMaskOff);
+        pool.inventory(gasMaskRuinedId).slots[0] = ItemSlot{gasmask, 1, 0u};
+        CHECK(equip_item(pool.inventory(gasMaskRuinedId), ecs.emplace<Equipped>(gasMaskRuined), 0u));
+        pool.inventory(acidMaskId).slots[0] = ItemSlot{gasmask, 1};
+        CHECK(equip_item(pool.inventory(acidMaskId), ecs.emplace<Equipped>(acidMask), 0u));
 
         const std::uint8_t borsh = static_cast<std::uint8_t>(MobKind::Borshchevik);
         const std::int16_t borshHp = static_cast<std::int16_t>(mob_def(MobKind::Borshchevik).hp);
@@ -4484,6 +4502,11 @@ static void test_wave3a_regressions() {
         CHECK(loss(gasId) >= static_cast<int>(tox * (T - 0.26f)) - 1);
         CHECK(loss(gasArmId) <= static_cast<int>(tox * T * 0.25f));
         CHECK(loss(gasArmId) >= static_cast<int>(tox * (T - 0.26f) * 0.25f) - 1);
+        CHECK(loss(gasMaskId) <= static_cast<int>(tox * T * 0.16f));
+        CHECK(loss(gasMaskId) < loss(gasId) / 3);
+        CHECK(loss(gasMaskOffId) == loss(gasId));
+        CHECK(loss(gasMaskRuinedId) == loss(gasId));
+        CHECK(loss(acidMaskId) == loss(bareId));
         CHECK(loss(wetId) == 0);                       // вода безвредна
         CHECK(loss(atomId) == 0);   // ОДИН атом — 1/512 дозы: «субвоксель тела не читают»
         // По щиколотку (слой 1/8): восьмая доля дозы.

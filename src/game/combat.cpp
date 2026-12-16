@@ -1779,22 +1779,27 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
 
 namespace {
 
-void body_cells_harm(const std::uint32_t* harm, const vec3& pos,
-                     const vec3& half, float& outDose, std::uint8_t& outCh) {
+void body_cells_harm(const std::uint32_t* harm, const std::uint32_t* level,
+                     const vec3& pos, const vec3& half, float& outDose,
+                     std::uint8_t& outCh, bool& outGas) {
     outDose = 0.0f;
     outCh = kNoMatDamageChannel;
+    outGas = false;
     const int cx0 = cell_coord(pos.x - half.x), cx1 = cell_coord(pos.x + half.x);
     const int cy0 = cell_coord(pos.y - half.y), cy1 = cell_coord(pos.y + half.y);
     const int cz0 = cell_coord(pos.z - half.z), cz1 = cell_coord(pos.z + half.z);
     for (int cz = cz0; cz <= cz1 && cz <= cz0 + 1; ++cz)
         for (int cy = cy0; cy <= cy1 && cy <= cy0 + 1; ++cy)
             for (int cx = cx0; cx <= cx1 && cx <= cx0 + 1; ++cx) {
-                const std::uint32_t h = harm[macro_index(
-                    wrap_macro(cx), wrap_macro(cy), wrap_macro(cz))];
+                const std::size_t ci =
+                    macro_index(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz));
+                const std::uint32_t h = harm[ci];
                 const float dose = medium_harm_dose(h);
                 if (dose > outDose) {
                     outDose = dose;
                     outCh = medium_harm_channel(h);
+                    outGas = level != nullptr &&
+                             (level[ci] >> 16) > (level[ci] & 0xFFFFu);
                 }
             }
 }
@@ -1810,11 +1815,13 @@ std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
     // Поле рождает подъём этажа и обратный шов ([world/medium.h]); нет поля —
     // нет и материи, ни одна клетка не жжёт.
     const std::uint32_t* harm = medium_harm_data(w);
+    const std::uint32_t* level = medium_level_data(w);
 
     struct BodyHit {
         Entity e;
         float dose;
         std::uint8_t ch;
+        bool gas;
     };
     static thread_local std::vector<BodyHit> hits;
     static thread_local std::vector<Entity> clearList;
@@ -1827,13 +1834,14 @@ std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
         if (reg.any_of<Dead, GodMode, Corpse>(e)) return;
         const Transform& tr = reg.get<const Transform>(e);
         if (tr.layer != layer) return;
-        const AABB* box = reg.try_get<AABB>(e);
+        const AABB* box = reg.try_get<const AABB>(e);
         const vec3 half = box ? box->half : vec3{0.4f, 0.4f, 0.9f};
         float dose = 0.0f;
         std::uint8_t ch = kNoMatDamageChannel;
-        if (harm != nullptr) body_cells_harm(harm, tr.pos, half, dose, ch);
+        bool gas = false;
+        if (harm != nullptr) body_cells_harm(harm, level, tr.pos, half, dose, ch, gas);
         if (dose > 0.0f && ch < kDamageChannels)
-            hits.push_back(BodyHit{e, dose, ch});
+            hits.push_back(BodyHit{e, dose, ch, gas});
         else if (reg.all_of<MatterExposure>(e))
             clearList.push_back(e);
     };
@@ -1850,7 +1858,9 @@ std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
         if (!reg.valid(h.e) || reg.all_of<Dead>(h.e)) continue;
         MatterExposure& exp = reg.get_or_emplace<MatterExposure>(h.e);
         const DamageChannel ch = static_cast<DamageChannel>(h.ch);
-        exp.debt += h.dose * dt * armour_keep(reg, h.e, ch);
+        exp.debt += h.dose * dt *
+                    armour_keep(reg, h.e, ch, &pool,
+                                h.gas ? FormRole::Sense : FormRole::Count);
         exp.elapsed += dt;
         if (exp.debt < 1.0f || (exp.elapsed < kPulseDt && dt < kPulseDt))
             continue;

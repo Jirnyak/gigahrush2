@@ -801,8 +801,8 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              17, {0, 0, 0, 0, 0, 0}, 0, PropId(76) },
     // [195] id 196  ip4_gasmask  (900 g)
     ItemDef{ 520, 900, 80, 1, 90, 65535,
-             u8(ItemCategory::Tool), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(83) },
+             u8(ItemCategory::Tool), FormRole::Sense,
+             kActionCount, {0, 0, 0, 0, 0, 85}, 0, PropId(83) },
     // [196] id 197  istotit_candle  (120 g)
     ItemDef{ 45, 120, 160, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
@@ -4597,7 +4597,7 @@ const std::array<PoseId, kItemCount> kItemCarry = {{
     PoseId::Count,  // inspection_mirror
     PoseId::BottleHold,  // instant_coffee
     PoseId::MedHold,  // iodine
-    PoseId::ToolHold,  // ip4_gasmask
+    PoseId::Count,  // ip4_gasmask
     PoseId::MedHold,  // istotit_candle
     PoseId::ToolHold,  // jackhammer
     PoseId::Count,  // junior_tech_case

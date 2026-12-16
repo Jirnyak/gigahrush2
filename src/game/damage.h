@@ -85,6 +85,8 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
 
 std::int16_t apply_heal(Registry& reg, NpcPool& pool, Entity target, std::int16_t amount);
 
-float armour_keep(const Registry& reg, Entity target, DamageChannel ch);
+float armour_keep(const Registry& reg, Entity target, DamageChannel ch,
+                  const NpcPool* pool = nullptr,
+                  FormRole extraRole = FormRole::Count);
 
 }
