@@ -569,6 +569,28 @@ void cryo_stamp_bulkheads_and_halls(MacroGrid& g, SubField<CellType>& sm) {
         }
     }
 
+    for (int px : {46, 51}) {
+        put_cell(g, sm, px, 105, 3, m.tin);
+        put_cell(g, sm, px, 105, 4, m.glass);
+        put_cell(g, sm, px, 105, 5, m.glass);
+        for (int wz = 0; wz < kSubDim; ++wz) {
+            put_bits(g, sm, px, 105, 4, wz, kCryoConduit2x2, m.neon_tube);
+            put_bits(g, sm, px, 105, 5, wz, kCryoConduit2x2, m.neon_tube);
+        }
+        put_cell(g, sm, px, 105, 6, m.tin);
+        for (int wz = 0; wz < kSubDim; ++wz)
+            put_bits(g, sm, px, 105, 7, wz, kCryoConduit2x2, m.pipe_metal);
+        for (int wy = 104; wy <= 105; ++wy) {
+            put_bits(g, sm, px, wy, 7, 5, kCryoWallX34, m.pipe_metal);
+            put_bits(g, sm, px, wy, 7, 6, kCryoWallX34, m.pipe_metal);
+        }
+    }
+    for (int x = 42; x <= 55; ++x) {
+        put_bits(g, sm, x, 104, 6, 4, kCryoEdgeY0, m.pipe_metal);
+        put_bits(g, sm, x, 104, 6, 5, kCryoEdgeY0, m.tin);
+        put_bits(g, sm, x, 104, 5, 3, kCryoEdgeY0, m.neon_tube);
+    }
+
     stamp_box_walls(kCryoPlantRooms[0], m.painted_concrete, 3, 7,
                     [](int x, int y) { return x == 110 && y == 105; });
     stamp_box_walls(kCryoPlantRooms[1], m.painted_concrete, 3, 7,

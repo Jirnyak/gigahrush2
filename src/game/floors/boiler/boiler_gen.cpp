@@ -1075,6 +1075,90 @@ void stamp_workshop_and_pump(MacroGrid& g, SubField<CellType>& sm) {
     }
 }
 
+void stamp_upper_east_collector(MacroGrid& g, SubField<CellType>& sm) {
+    const int wz = kTierWalkZ[2];
+    const int fz = wz - 1;
+    for (int x = 71; x <= 93; ++x) {
+        for (int y = 32; y <= 38; ++y) {
+            put_cell(g, sm, x, y, fz, mats().dirty_concrete);
+            const CellType topMat = (y == 35) ? mats().tread : mats().slab_tan;
+            put_bits(g, sm, x, y, fz, 7, kAllBits, topMat);
+        }
+        stamp_rail_bits(g, sm, x, 32, wz, kEdgeY0);
+        stamp_rail_bits(g, sm, x, 38, wz, kEdgeY7);
+    }
+
+    for (int x = 71; x <= 93; ++x) {
+        const bool pillar = (x == 73 || x == 77 || x == 81 || x == 85 ||
+                             x == 89 || x == 93);
+        for (int z = 23; z <= 36; ++z) {
+            const bool windowGap =
+                !pillar && (z == 28 || z == 29) && ((x & 1) == 0);
+            if (!windowGap) {
+                const CellType wm =
+                    (z == 26 || z == 31) ? mats().pipe_metal
+                                         : (z <= 28 ? mats().brick
+                                                    : mats().dirty_concrete);
+                put_cell(g, sm, x, 30, z, wm);
+            } else {
+                stamp_thin_wall(g, sm, x, 30, z, 1, mats().glass);
+            }
+            if (pillar) {
+                put_cell(g, sm, x, 31, z,
+                         (z & 3) == 0 ? mats().pipe_metal : mats().brick);
+                put_cell(g, sm, x, 39, z,
+                         (z & 3) == 0 ? mats().pipe_metal : mats().brick);
+            }
+        }
+        if (pillar) {
+            for (int y = 31; y <= 39; ++y) {
+                put_cell(g, sm, x, y, 32, mats().dirty_concrete);
+                put_bits(g, sm, x, y, 32, 0, kAllBits, mats().pipe_metal);
+            }
+        }
+        for (int wzPipe = 2; wzPipe <= 5; ++wzPipe) {
+            put_bits(g, sm, x, 31, 30, wzPipe, kWallY34, mats().pipe_metal);
+            put_bits(g, sm, x, 39, 30, wzPipe, kWallY34, mats().pipe_metal);
+        }
+    }
+
+    for (int y = 29; y <= 41; ++y) {
+        for (int z = 23; z <= 36; ++z) {
+            const bool ductPass = (y >= 34 && y <= 36 && z >= 27 && z <= 29);
+            if (ductPass) continue;
+            const CellType bm =
+                (z == 26 || z == 30 || z == 34) ? mats().pipe_metal
+                                                : ((y & 3) == 0 ? mats().brick
+                                                                : mats().concrete);
+            put_cell(g, sm, 93, y, z, bm);
+        }
+    }
+
+    for (int z = 24; z <= 35; ++z) {
+        for (int y = 33; y <= 37; ++y) {
+            for (int x = 83; x <= 88; ++x) {
+                const bool edge = (x == 83 || x == 88 || y == 33 || y == 37);
+                const bool sight = (x == 83 && y == 35 && z == 28);
+                if (sight) {
+                    stamp_thin_wall(g, sm, x, y, z, 0, mats().glass);
+                    continue;
+                }
+                if (!edge && z >= 27 && z <= 33) continue;
+                const CellType cm =
+                    (z == 27 || z == 31 || z == 35) ? mats().pipe_metal
+                                                    : ((x + z) & 1 ? mats().rust
+                                                                   : mats().tin);
+                put_cell(g, sm, x, y, z, cm);
+            }
+        }
+    }
+    for (int y = 31; y <= 39; ++y) {
+        for (int x = 71; x <= 93; ++x) {
+            put_cell(g, sm, x, y, 36, mats().concrete);
+        }
+    }
+}
+
 }
 
 void boiler_declare_rules(World& world, int, const FloorSpec&, std::uint32_t) {
@@ -1230,6 +1314,7 @@ void generate_boiler_floor(World& world, int number, const FloorSpec&,
     stamp_switchback_tower(g, sm, 92, 78);
 
     stamp_workshop_and_pump(g, sm);
+    stamp_upper_east_collector(g, sm);
     stamp_secrets(g, sm, lay);
     stamp_tactical_cover_and_dioramas(g, sm, lay);
 }

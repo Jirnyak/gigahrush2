@@ -575,6 +575,99 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                           kNoInteract, kNoLight, kBoCrateNone) != entt::null)
         ++placed;
 
+    {
+        const int ufz = kBoModTierWalkZ[2] - 1;
+        if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                              salt ^ 0x7A01u, 74, 34, ufz, upFace,
+                              anchor_face_pack(0, -1), PropId::BoilerUnit,
+                              kNoInteract, kNoLight, kBoCrateNone) !=
+            entt::null)
+            ++placed;
+        if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                              salt ^ 0x7A02u, 73, 37, ufz, upFace,
+                              anchor_face_pack(1, -1), PropId::SupplyCrate,
+                              kNoInteract, kNoLight, kBoCrateBoilerBox) !=
+            entt::null)
+            ++placed;
+        if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                              salt ^ 0x7A03u, 75, 37, ufz, upFace,
+                              anchor_face_pack(1, -1), PropId::GasCylinder,
+                              kNoInteract, kNoLight, kBoCrateNone) !=
+            entt::null)
+            ++placed;
+        if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                              salt ^ 0x7A04u, 77, 37, ufz, upFace,
+                              anchor_face_pack(1, -1), PropId::FuelBarrel,
+                              kNoInteract, kNoLight, kBoCrateNone) !=
+            entt::null)
+            ++placed;
+        if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                              salt ^ 0x7A05u, 76, 33, ufz, upFace,
+                              anchor_face_pack(1, +1), PropId::WaterBarrel,
+                              kNoInteract, kNoLight, kBoCrateNone) !=
+            entt::null)
+            ++placed;
+        if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                              salt ^ 0x7A06u, 79, 36, ufz, upFace,
+                              anchor_face_pack(0, -1), PropId::PowerTransformer,
+                              kNoInteract, kNoLight, kBoCrateNone) !=
+            entt::null)
+            ++placed;
+        if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                              salt ^ 0x7A07u, 80, 33, ufz, upFace,
+                              anchor_face_pack(1, +1), PropId::WoodBox,
+                              kNoInteract, kNoLight, kBoCrateSwitchboard) !=
+            entt::null)
+            ++placed;
+        if (bo_place_wall_fixture(reg, world, layer, 77, 31, 28,
+                                  anchor_face_pack(0, -1),
+                                  PropId::SignBoilerSteam, 0.040f, 0.28f,
+                                  kBoCrateNone, ctx.number,
+                                  salt ^ 0x7A08u) != entt::null)
+            ++placed;
+        if (bo_place_wall_fixture(reg, world, layer, 73, 31, 28,
+                                  anchor_face_pack(0, -1),
+                                  PropId::ElectricalShield, 0.279f, 0.20f,
+                                  kBoCrateNone, ctx.number,
+                                  salt ^ 0x7A09u) != entt::null)
+            ++placed;
+        if (bo_place_wall_fixture(reg, world, layer, 77, 39, 28,
+                                  anchor_face_pack(0, -1), PropId::WaterValve,
+                                  0.177f, 0.18f, kBoCrateNone, ctx.number,
+                                  salt ^ 0x7A0Au) != entt::null)
+            ++placed;
+        if (bo_place_wall_fixture(reg, world, layer, 83, 34, 28,
+                                  anchor_face_pack(0, -1),
+                                  PropId::SignDanger6000v, 0.040f, 0.28f,
+                                  kBoCrateNone, ctx.number,
+                                  salt ^ 0x7A0Bu) != entt::null)
+            ++placed;
+        if (bo_try_hang_light(reg, world, layer, occupied, lights, 73, 35, 32,
+                              downFace, PropId::FloodLamp,
+                              light_row("sodium_depot_lamp"), 0.18f, 0.0f))
+            ++placed;
+        if (bo_try_hang_light(reg, world, layer, occupied, lights, 77, 33, 32,
+                              downFace, PropId::BareBulb,
+                              light_row("emergency_red_plafon"), 0.16f, 0.0f))
+            ++placed;
+        if (bo_try_hang_light(reg, world, layer, occupied, lights, 77, 37, 32,
+                              downFace, PropId::FloodLamp,
+                              light_row("drl_fluorescent"), 0.18f, 0.0f))
+            ++placed;
+        if (bo_try_hang_light(reg, world, layer, occupied, lights, 81, 35, 32,
+                              downFace, PropId::FloodLamp,
+                              light_row("sodium_depot_lamp"), 0.18f, 0.0f))
+            ++placed;
+        if (bo_try_hang_light(reg, world, layer, occupied, lights, 85, 38, 32,
+                              downFace, PropId::FloodLamp,
+                              light_row("welding_floodlight"), 0.18f, 0.0f))
+            ++placed;
+        if (bo_try_hang_light(reg, world, layer, occupied, lights, 89, 35, 32,
+                              downFace, PropId::FloodLamp,
+                              light_row("sodium_depot_lamp"), 0.18f, 0.0f))
+            ++placed;
+    }
+
     static constexpr int kVaultLights[8][2] = {
         {-8, -8}, { 8, -8}, { 8,  8}, {-8,  8},
         {-10, 0}, {10,  0}, { 0, -10}, { 0, 10},

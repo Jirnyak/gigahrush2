@@ -193,7 +193,7 @@ inline bool ld_in_trench(int x, int y) {
 
 int ld_pick_collapsed(int number, std::uint32_t seed) {
     return static_cast<int>(
-        hash3(static_cast<std::uint32_t>(number), seed, 0x1A11u) % 4u);
+        hash3(static_cast<std::uint32_t>(number), seed, 0x1A11u) % 3u);
 }
 
 LdRect ld_pick_s1(int number, std::uint32_t seed) {
@@ -674,15 +674,35 @@ void ld_stamp_towers(MacroGrid& g, SubField<CellType>& sm) {
 void ld_stamp_collapsed_hall(MacroGrid& g, SubField<CellType>& sm, int hall) {
     const LdMats& m = ld_mats();
     const LdRect& r = kLdHalls[hall];
-    for (int y = r.y0; y <= r.y1; ++y) {
-        for (int x = r.x0; x <= r.x1; ++x) {
+    for (int y = r.y0 + 1; y <= r.y0 + 6; ++y) {
+        for (int x = r.x0 + 1; x <= r.x0 + 6; ++x) {
+            const int d = (x - r.x0) + (y - r.y0);
+            if (d > 8) continue;
             put_bits(g, sm, x, y, kLdGroundZ, 0, kLdAllBits, m.rubble);
-            put_bits(g, sm, x, y, kLdGroundZ, 1, kLdAllBits, m.rubble);
-            const bool mound = ((x + y) & 3) < 2 && x > r.x0 + 2 &&
-                               x < r.x1 - 2 && y > r.y0 + 2 && y < r.y1 - 2;
-            if (mound) {
-                put_bits(g, sm, x, y, kLdGroundZ, 2, kLdAllBits, m.rubble);
-                put_bits(g, sm, x, y, kLdGroundZ, 3, kLdAllBits, m.rubble);
+            if (d <= 5) put_bits(g, sm, x, y, kLdGroundZ, 1, kLdAllBits, m.rubble);
+        }
+    }
+
+    const LdRect& hero = kLdHalls[3];
+    for (int x = hero.x0; x <= hero.x1; ++x) {
+        put_bits(g, sm, x, 92, 2, 7, kLdAllBits, m.tread);
+        const bool rib = (x == 93 || x == 96 || x == 99 || x == 102);
+        if (rib) {
+            for (int y = hero.y0; y <= hero.y1; ++y) {
+                put_bits(g, sm, x, y, 7, 6, kLdAllBits, m.pipe_metal);
+                put_bits(g, sm, x, y, 7, 7, kLdAllBits, m.concrete);
+            }
+        }
+        put_bits(g, sm, x, hero.y0, 6, 4, ld_rect_mask(0, 7, 0, 2), m.pipe_metal);
+        put_bits(g, sm, x, hero.y0, 6, 5, ld_rect_mask(0, 7, 0, 2), m.pipe_metal);
+        put_bits(g, sm, x, hero.y1, 6, 4, ld_rect_mask(0, 7, 5, 7), m.pipe_metal);
+        put_bits(g, sm, x, hero.y1, 6, 5, ld_rect_mask(0, 7, 5, 7), m.pipe_metal);
+    }
+    for (int y : {89, 92, 95, 98}) {
+        for (int z = kLdGroundZ; z <= 7; ++z) {
+            for (int wz = 0; wz < kSubDim; ++wz) {
+                put_bits(g, sm, hero.x1, y, z, wz, ld_rect_mask(6, 7, 2, 5),
+                         m.pipe_metal);
             }
         }
     }

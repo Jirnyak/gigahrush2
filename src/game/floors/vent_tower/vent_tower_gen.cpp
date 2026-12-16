@@ -151,7 +151,7 @@ void stamp_catwalk_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y,
     const std::uint64_t topBits = solidDeck ? kAllBits : kGrateBars;
     const std::uint64_t subBits = solidDeck
         ? kAllBits
-        : (kGrateBars & (kEdgeY0 | kEdgeY7 | kWallY34));
+        : (kEdgeY0 | kEdgeY7 | kWallY34);
     put_bits(g, sm, x, y, fz, 6, subBits, mats().dirty_concrete);
     put_bits(g, sm, x, y, fz, 7, topBits, mats().tread);
 }
@@ -469,6 +469,26 @@ void stamp_tier_catwalks(MacroGrid& g, SubField<CellType>& sm,
                 put_bits(g, sm, rubX + dx, rubY + dy, kBaseZ + 1, wz,
                          kGrateCross,
                          wz == h - 1 ? mats().rust : mats().rubble);
+        }
+    }
+
+    const int topWalkZ = kTierWalkZ[kTierCount - 1];
+    for (int x = 68; x <= 77; ++x) {
+        stamp_catwalk_cell(g, sm, x, 52, topWalkZ, true);
+        stamp_catwalk_cell(g, sm, x, 53, topWalkZ, true);
+        stamp_rail_bits(g, sm, x, 52, topWalkZ, kEdgeY0);
+        stamp_rail_bits(g, sm, x, 53, topWalkZ, kEdgeY7);
+    }
+    for (int ax : {73, 77}) {
+        for (int z = topWalkZ; z <= topWalkZ + 3; ++z) {
+            for (int wz = 0; wz < kSubDim; ++wz) {
+                put_bits(g, sm, ax, 51, z, wz, kFixture4x4, mats().pipe_metal);
+                put_bits(g, sm, ax, 54, z, wz, kFixture4x4, mats().pipe_metal);
+            }
+        }
+        for (int y = 51; y <= 54; ++y) {
+            put_cell(g, sm, ax, y, topWalkZ + 3, mats().dirty_concrete);
+            put_bits(g, sm, ax, y, topWalkZ + 3, 0, kAllBits, mats().pipe_metal);
         }
     }
 }

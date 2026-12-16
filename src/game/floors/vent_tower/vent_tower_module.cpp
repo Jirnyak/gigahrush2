@@ -286,7 +286,7 @@ std::uint32_t vent_tower_rooms(int number, std::uint32_t seed, FloorRooms& out,
                     kVtRoomH},
             RoomBox{w8(kVtShaftCz - 12), w8(kVtShaftCz + 8), tz, 9u, 5u,
                     kVtRoomH},
-            RoomBox{w8(kVtShaftCz + 4), w8(kVtShaftCz + 8), tz, 9u, 5u,
+            RoomBox{w8(kVtShaftCz + 4), w8(kVtShaftCz + 8), tz, 8u, 4u,
                     kVtRoomH},
         };
         for (const RoomBox& tb : tierBoxes) {
@@ -654,6 +654,64 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                   0.14f, 0.0f))
                 ++placed;
         }
+    }
+
+    {
+        const int topFloorZ = kVtTierWalkZ[kVtTierCount - 1] - 1;
+        const int topBeamZ = kVtTierWalkZ[kVtTierCount - 1] + 3;
+        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                              salt ^ 0xF101u, 72, 53, topFloorZ, upFace,
+                              anchor_face_pack(1, -1), PropId::SupplyCrate,
+                              kNoInteract, kNoLight, kVtCrateSwitchboard) !=
+            entt::null)
+            ++placed;
+        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                              salt ^ 0xF102u, 74, 53, topFloorZ, upFace,
+                              anchor_face_pack(1, -1), PropId::GasCylinder,
+                              kNoInteract, kNoLight, kVtCrateNone) !=
+            entt::null)
+            ++placed;
+        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                              salt ^ 0xF103u, 76, 53, topFloorZ, upFace,
+                              anchor_face_pack(1, -1), PropId::CableDrum,
+                              kNoInteract, kNoLight, kVtCrateNone) !=
+            entt::null)
+            ++placed;
+        if (vt_place_wall_fixture(reg, world, layer, 79, 52, 40,
+                                  anchor_face_pack(0, -1),
+                                  PropId::ElectricalShield, 0.279f, 0.22f,
+                                  kVtCrateSwitchboard, ctx.number,
+                                  salt ^ 0xF104u) != entt::null)
+            ++placed;
+        if (vt_place_wall_fixture(reg, world, layer, 79, 53, 40,
+                                  anchor_face_pack(0, -1),
+                                  PropId::SignDanger6000v, 0.040f, 0.28f,
+                                  kVtCrateNone, ctx.number,
+                                  salt ^ 0xF105u) != entt::null)
+            ++placed;
+        if (vt_place_wall_fixture(reg, world, layer, 79, 54, 40,
+                                  anchor_face_pack(0, -1), PropId::WaterValve,
+                                  0.177f, 0.18f, kVtCrateNone, ctx.number,
+                                  salt ^ 0xF106u) != entt::null)
+            ++placed;
+        if (vt_place_wall_fixture(reg, world, layer, 79, 51, 40,
+                                  anchor_face_pack(0, -1),
+                                  PropId::SignHighVoltage, 0.040f, 0.28f,
+                                  kVtCrateNone, ctx.number,
+                                  salt ^ 0xF107u) != entt::null)
+            ++placed;
+        if (vt_try_hang_light(reg, world, layer, occupied, lights, 73, 52,
+                              topBeamZ, downFace, PropId::FloodLamp,
+                              light_row("sodium_depot_lamp"), 0.16f, 0.0f))
+            ++placed;
+        if (vt_try_hang_light(reg, world, layer, occupied, lights, 77, 52,
+                              topBeamZ, downFace, PropId::BareBulb,
+                              light_row("emergency_red_plafon"), 0.16f, 0.0f))
+            ++placed;
+        if (vt_try_hang_light(reg, world, layer, occupied, lights, 79, 53, 42,
+                              anchor_face_pack(0, -1), PropId::FloodLamp,
+                              light_row("welding_floodlight"), 0.18f, 0.0f))
+            ++placed;
     }
 
     for (std::size_t ri = 0u; ri < ctx.rooms.size(); ++ri) {

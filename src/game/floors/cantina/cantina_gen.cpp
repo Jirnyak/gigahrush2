@@ -195,6 +195,34 @@ void ca_stamp_base_and_cellar(MacroGrid& g, SubField<CellType>& sm) {
                          mats().dirty_concrete);
         }
     }
+
+    for (int x = 26; x <= 54; ++x) {
+        const bool rib = ((x - 26) & 3) == 0;
+        for (int y = 74; y <= 81; ++y) {
+            const CellType tile =
+                ((x + y) & 1) == 0 ? mats().terrazzo : mats().ceramic_tile;
+            put_bits(g, sm, x, y, 0, 7, kAllBits, tile);
+            put_cell(g, sm, x, y, 5, mats().concrete);
+            if (rib) put_bits(g, sm, x, y, 4, 7, kAllBits, mats().painted_concrete);
+        }
+        for (int z = 1; z <= 4; ++z) {
+            put_cell(g, sm, x, 73, z,
+                     rib ? mats().brick
+                         : (z <= 2 ? mats().white_ceramic_tile : mats().plaster));
+        }
+        if (x >= 36 && x <= 45) {
+            for (int wz = 0; wz < 4; ++wz)
+                put_bits(g, sm, x, 79, 1, wz, kAllBits,
+                         wz == 3 ? mats().tin : mats().white_ceramic_tile);
+        }
+    }
+    for (int y = 74; y <= 81; ++y) {
+        for (int z = 1; z <= 4; ++z) {
+            if (y >= 75 && y <= 77 && z <= 2) continue;
+            put_cell(g, sm, 54, y, z,
+                     z <= 2 ? mats().white_ceramic_tile : mats().brick);
+        }
+    }
 }
 
 void ca_stamp_hall_walls(MacroGrid& g, SubField<CellType>& sm) {

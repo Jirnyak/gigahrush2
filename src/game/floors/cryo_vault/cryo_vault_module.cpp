@@ -688,6 +688,42 @@ void cryo_place_wings_and_halls(CryoPlaceState& st) {
                                       kCryoCrateNone, bs + 9u);
     }
 
+    {
+        const LightId lCherenkov = light_row("cherenkov_blue");
+        (void)cryo_try_hang_light(st, 44, 105, 8, PropId::FloodLamp, lCherenkov,
+                                  0.18f);
+        (void)cryo_try_hang_light(st, 49, 105, 8, PropId::FloodLamp, lQuartz,
+                                  0.18f);
+        (void)cryo_try_hang_light(st, 46, 104, 8, PropId::BareBulb, lDuty,
+                                  0.16f);
+        (void)cryo_try_hang_light(st, 54, 105, 8, PropId::BareBulb, lEmerg,
+                                  0.16f);
+        (void)cryo_try_stand_prop(st, 44, 106, 2, fNegY, PropId::LabBench, iLab,
+                                  kNoLight, kCryoCrateNone, 391u);
+        (void)cryo_try_stand_prop(st, 48, 106, 2, fNegY, PropId::Terminal,
+                                  iTerm, lTerm, kCryoCrateNone, 392u);
+        (void)cryo_try_stand_prop(st, 48, 107, 2, fNegY, PropId::MetalChair,
+                                  kNoInteract, kNoLight, kCryoCrateNone, 393u);
+        (void)cryo_try_stand_prop(st, 44, 104, 2, fPosY, PropId::SupplyCrate,
+                                  kNoInteract, kNoLight, kCryoCrateColdLocker,
+                                  394u);
+        (void)cryo_try_stand_prop(st, 49, 104, 2, fPosY, PropId::Autoclave,
+                                  kNoInteract, kNoLight, kCryoCrateNone, 395u);
+        (void)cryo_try_stand_prop(st, 53, 106, 2, fNegX, PropId::HospitalGurney,
+                                  kNoInteract, kNoLight, kCryoCrateNone, 396u);
+        (void)cryo_place_wall_fixture(st, 44, 103, 4, fPosY,
+                                      PropId::SignQuarantine, 0.040f, 0.28f,
+                                      kCryoCrateNone, 397u);
+        (void)cryo_place_wall_fixture(st, 47, 103, 4, fPosY,
+                                      PropId::ElectricalShield, 0.279f, 0.20f,
+                                      kCryoCrateNone, 398u);
+        (void)cryo_place_wall_fixture(st, 50, 103, 4, fPosY, PropId::WaterValve,
+                                      0.177f, 0.18f, kCryoCrateNone, 399u);
+        (void)cryo_place_wall_fixture(st, 53, 103, 4, fPosY,
+                                      PropId::SignBiohazard, 0.040f, 0.28f,
+                                      kCryoCrateNone, 400u);
+    }
+
     (void)cryo_try_hang_light(st, 104, 104, 8, PropId::FloodLamp, lSodium,
                               0.18f);
     (void)cryo_try_hang_light(st, 108, 108, 8, PropId::BareBulb, lDuty, 0.16f);

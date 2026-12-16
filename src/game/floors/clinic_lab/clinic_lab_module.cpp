@@ -581,6 +581,91 @@ void lab_place_gallery_and_secrets(const FloorPlaceCtx& ctx, LabLightState& st,
                         container_row("public_box"), 311u) != entt::null)
         ++placed;
 
+    {
+        const InteractId iLab = interact_row("lab_bench");
+        const InteractId iSink = interact_row("sink");
+        const LightId lTerm = light_row("terminal");
+        if (const Entity lb1 = lab_place_stand(ctx, st, 51, 103, 8, 3u,
+                                               PropId::LabBench);
+            lb1 != entt::null) {
+            attach_prop_interact(ctx.reg, lb1, iLab);
+            ++placed;
+        }
+        if (lab_place_stand(ctx, st, 53, 103, 8, 3u, PropId::Autoclave) !=
+            entt::null)
+            ++placed;
+        if (const Entity tr = lab_place_stand(ctx, st, 55, 103, 8, 3u,
+                                              PropId::Terminal);
+            tr != entt::null) {
+            attach_prop_interact(ctx.reg, tr, iTerm);
+            if (st.used < kLabMaxLights && lTerm != kNoLight) {
+                attach_prop_light(ctx.reg, tr, lTerm);
+                ++st.used;
+            }
+            ++placed;
+        }
+        if (lab_place_crate(ctx, st, 57, 103, 8, 3u, PropId::MedicineCabinet,
+                            container_row("med_cabinet"), 313u) != entt::null)
+            ++placed;
+        if (const Entity sk = lab_place_stand(ctx, st, 59, 103, 8, 3u,
+                                              PropId::Sink);
+            sk != entt::null) {
+            attach_prop_interact(ctx.reg, sk, iSink);
+            ++placed;
+        }
+        if (lab_place_stand(ctx, st, 52, 100, 8, 2u, PropId::HospitalGurney) !=
+            entt::null)
+            ++placed;
+        if (lab_place_crate(ctx, st, 56, 100, 8, 2u, PropId::SupplyCrate,
+                            container_row("nii_locker"), 314u) != entt::null)
+            ++placed;
+        if (lab_place_stand(ctx, st, 54, 101, 8, 2u, PropId::MetalChair) !=
+            entt::null)
+            ++placed;
+        if (lab_place_stand(ctx, st, 60, 100, 8, 2u, PropId::WaterBarrel) !=
+            entt::null)
+            ++placed;
+        if (lab_place_stand(ctx, st, 54, 96, 8, 2u, PropId::HospitalGurney) !=
+            entt::null)
+            ++placed;
+        if (const Entity lb2 = lab_place_stand(ctx, st, 58, 95, 8, 2u,
+                                               PropId::LabBench);
+            lb2 != entt::null) {
+            attach_prop_interact(ctx.reg, lb2, iLab);
+            ++placed;
+        }
+        if (lab_place_stand(ctx, st, 62, 96, 8, 1u, PropId::Autoclave) !=
+            entt::null)
+            ++placed;
+        if (lab_place_wall_prop(ctx, 51, 104, 10, 3u,
+                                PropId::SignInfirmaryQuarantine) != entt::null)
+            ++placed;
+        if (lab_place_wall_prop(ctx, 55, 104, 10, 3u, PropId::NoticeBoard) !=
+            entt::null)
+            ++placed;
+        if (lab_place_wall_prop(ctx, 59, 104, 10, 3u, PropId::SignBiohazard) !=
+            entt::null)
+            ++placed;
+        if (lab_place_wall_prop(ctx, 63, 104, 10, 3u, PropId::WaterValve) !=
+            entt::null)
+            ++placed;
+        if (lab_place_light(ctx, st, 51, 102, 12, kFaceNegZ, PropId::FloodLamp,
+                            lUv, 0.25f) != entt::null)
+            ++placed;
+        if (lab_place_light(ctx, st, 55, 101, 12, kFaceNegZ, PropId::BareBulb,
+                            lDuty, 0.22f) != entt::null)
+            ++placed;
+        if (lab_place_light(ctx, st, 59, 102, 12, kFaceNegZ, PropId::FloodLamp,
+                            lDrl, 0.25f) != entt::null)
+            ++placed;
+        if (lab_place_light(ctx, st, 53, 96, 12, kFaceNegZ, PropId::FloodLamp,
+                            lUv, 0.25f) != entt::null)
+            ++placed;
+        if (lab_place_light(ctx, st, 60, 96, 12, kFaceNegZ, PropId::BareBulb,
+                            lEmerg, 0.22f) != entt::null)
+            ++placed;
+    }
+
     const Entity aTerm =
         lab_place_stand(ctx, st, 34, 43, 8, 0u, PropId::Terminal);
     if (aTerm != entt::null) {

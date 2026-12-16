@@ -787,7 +787,7 @@ inline int rea_sleeve_of(const ReaSeedLayout& lay) {
 void rea_stamp_sleeve_collapse(MacroGrid& g, SubField<CellType>& sm,
                                const ReaSeedLayout& lay) {
     static constexpr int kSeg[4][4] = {
-        {30, 34, 15, 17},
+        {54, 58, 15, 17},
         {93, 97, 15, 17},
         {93, 97, 79, 81},
         {30, 34, 79, 81},
@@ -804,6 +804,31 @@ void rea_stamp_sleeve_collapse(MacroGrid& g, SubField<CellType>& sm,
                     const CellType m = wz < 5 ? rea_mats().rubble_concrete
                                               : rea_mats().tin;
                     put_bits(g, sm, x, y, z, wz, kReaAllBits, m);
+                }
+            }
+        }
+    }
+
+    for (int x = 28; x <= 45; ++x) {
+        put_bits(g, sm, x, 16, 2, 7, kReaAllBits, rea_mats().tread);
+        put_bits(g, sm, x, 15, 2, 7, kReaAllBits, rea_mats().white_ceramic_tile);
+        put_bits(g, sm, x, 17, 2, 7, kReaAllBits, rea_mats().white_ceramic_tile);
+        for (int wz = 2; wz <= 5; ++wz) {
+            put_bits(g, sm, x, 14, 6, wz, kReaEdgeY0, rea_mats().pipe_metal);
+            put_bits(g, sm, x, 18, 6, wz, kReaEdgeY7, rea_mats().pipe_metal);
+        }
+        put_bits(g, sm, x, 14, 4, 6, kReaEdgeY0, rea_mats().neon_tube);
+        put_bits(g, sm, x, 18, 4, 6, kReaEdgeY7, rea_mats().neon_tube);
+        const bool rib = (x == 31 || x == 35 || x == 39 || x == 43);
+        if (rib) {
+            for (int y = 14; y <= 18; ++y) {
+                put_bits(g, sm, x, y, 7, 6, kReaAllBits, rea_mats().tin);
+                put_bits(g, sm, x, y, 7, 7, kReaAllBits, rea_mats().painted_concrete);
+            }
+            for (int z = 5; z <= 6; ++z) {
+                for (int wz = 0; wz < kSubDim; ++wz) {
+                    put_bits(g, sm, x, 14, z, wz, kReaEdgeY0, rea_mats().tin);
+                    put_bits(g, sm, x, 18, z, wz, kReaEdgeY7, rea_mats().tin);
                 }
             }
         }

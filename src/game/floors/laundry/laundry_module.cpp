@@ -203,7 +203,7 @@ LdRectM ld_pick_s1_m(int number, std::uint32_t seed) {
 
 int ld_pick_collapsed_m(int number, std::uint32_t seed) {
     return static_cast<int>(
-        hash3(static_cast<std::uint32_t>(number), seed, 0x1A11u) % 4u);
+        hash3(static_cast<std::uint32_t>(number), seed, 0x1A11u) % 3u);
 }
 
 void ld_place_hubs(const FloorPlaceCtx& ctx, LdLightBudget& budget,
@@ -405,6 +405,67 @@ void ld_place_halls(const FloorPlaceCtx& ctx, LdLightBudget& budget,
             ++placed;
         if (ld_place_light(ctx, budget, r.x0 + 7, r.y1 - 7, 8, kLdFaceNegZ,
                            PropId::BareBulb, lEmerg, 0.3f) != entt::null)
+            ++placed;
+    }
+
+    {
+        const LightId lSodium = light_row("sodium_depot_lamp");
+        if (ld_place_stand(ctx, budget, 96, 90, 2, 2u, PropId::BoilerUnit) !=
+            entt::null)
+            ++placed;
+        if (ld_place_stand(ctx, budget, 99, 90, 2, 2u, PropId::BoilerUnit) !=
+            entt::null)
+            ++placed;
+        if (ld_place_stand(ctx, budget, 102, 91, 2, 1u, PropId::Autoclave) !=
+            entt::null)
+            ++placed;
+        if (ld_place_stand(ctx, budget, 96, 94, 2, 3u, PropId::Autoclave) !=
+            entt::null)
+            ++placed;
+        if (ld_place_stand(ctx, budget, 99, 94, 2, 3u, PropId::BoilerUnit) !=
+            entt::null)
+            ++placed;
+        if (ld_place_stand(ctx, budget, 95, 91, 2, 0u, PropId::Bucket) !=
+            entt::null)
+            ++placed;
+        if (ld_place_stand(ctx, budget, 95, 95, 2, 3u, PropId::WaterBarrel) !=
+            entt::null)
+            ++placed;
+        if (const Entity stbl = ld_place_stand(ctx, budget, 98, 92, 2, 1u,
+                                               PropId::KitchenTable);
+            stbl != entt::null) {
+            attach_prop_interact(ctx.reg, stbl, iTable);
+            ++placed;
+        }
+        if (ld_place_crate(ctx, budget, 97, 95, 2, 3u, PropId::SupplyCrate,
+                           container_row("tenant_pantry"), 241u) != entt::null)
+            ++placed;
+        if (ld_place_crate(ctx, budget, 101, 90, 2, 2u, PropId::WoodBox,
+                           container_row("public_box"), 242u) != entt::null)
+            ++placed;
+        if (ld_place_wall_prop(ctx, 104, 92, 4, 1u, PropId::SignBoilerSteam) !=
+            entt::null)
+            ++placed;
+        if (ld_place_wall_prop(ctx, 104, 90, 4, 1u, PropId::ElectricalShield) !=
+            entt::null)
+            ++placed;
+        if (ld_place_wall_prop(ctx, 104, 94, 4, 1u, PropId::WaterValve) !=
+            entt::null)
+            ++placed;
+        if (ld_place_wall_prop(ctx, 97, 87, 4, 2u, PropId::NoticeBoard) !=
+            entt::null)
+            ++placed;
+        if (ld_place_light(ctx, budget, 95, 92, 8, kLdFaceNegZ,
+                           PropId::FloodLamp, lDrl, 0.28f) != entt::null)
+            ++placed;
+        if (ld_place_light(ctx, budget, 98, 90, 8, kLdFaceNegZ,
+                           PropId::FloodLamp, lSodium, 0.28f) != entt::null)
+            ++placed;
+        if (ld_place_light(ctx, budget, 101, 92, 8, kLdFaceNegZ,
+                           PropId::FloodLamp, lDrl, 0.28f) != entt::null)
+            ++placed;
+        if (ld_place_light(ctx, budget, 102, 95, 8, kLdFaceNegZ,
+                           PropId::BareBulb, lEmerg, 0.25f) != entt::null)
             ++placed;
     }
 

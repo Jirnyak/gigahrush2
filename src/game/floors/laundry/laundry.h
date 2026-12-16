@@ -24,7 +24,7 @@ inline constexpr FloorSpec kLaundryRules{
     FloorKind::Laundry, "Laundry", 62, {3, 4, 1, 1, 2}, 0.38f, 18, 64
 };
 
-inline constexpr std::uint32_t kLaundryGenVersion = 3;
+inline constexpr std::uint32_t kLaundryGenVersion = 4;
 
 void laundry_declare_rules(World& world, int number, const FloorSpec& spec,
                            std::uint32_t seed);

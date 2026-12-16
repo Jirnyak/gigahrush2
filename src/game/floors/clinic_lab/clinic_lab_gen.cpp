@@ -531,6 +531,59 @@ void lab_stamp_gallery_rails(MacroGrid& g, SubField<CellType>& sm) {
         put_bits(g, sm, x, 27, kClinicLabGalleryZ, 4, kLabLeafY, m.tin);
         put_bits(g, sm, x, 100, kClinicLabGalleryZ, 4, kLabLeafY, m.tin);
     }
+
+    for (int x = 46; x <= 68; ++x) {
+        for (int y = 100; y <= 103; ++y) {
+            const CellType fm = (y == 102) ? m.terrazzo : m.white_tile;
+            put_bits(g, sm, x, y, 8, 7, kLabAllBits, fm);
+        }
+        const bool rib = ((x - 46) & 3) == 0;
+        for (int z = 9; z <= 11; ++z) {
+            put_cell(g, sm, x, 104, z,
+                     rib ? m.painted_concrete
+                         : (z == 9 ? m.white_tile : m.plaster));
+        }
+        if (rib) {
+            for (int y = 100; y <= 103; ++y) {
+                put_bits(g, sm, x, y, 11, 6, kLabAllBits, m.tin);
+                put_bits(g, sm, x, y, 11, 7, kLabAllBits, m.painted_concrete);
+            }
+        } else {
+            put_bits(g, sm, x, 100, 11, 6, lab_rect_mask(0, 7, 0, 2), m.tin);
+            put_bits(g, sm, x, 100, 11, 7, lab_rect_mask(0, 7, 0, 2), m.tin);
+            put_bits(g, sm, x, 103, 11, 6, lab_rect_mask(0, 7, 5, 7), m.tin);
+            put_bits(g, sm, x, 103, 11, 7, lab_rect_mask(0, 7, 5, 7), m.tin);
+        }
+    }
+
+    for (int x = 49; x <= 68; ++x) {
+        const bool mullion = ((x - 49) % 3) == 0;
+        for (int wz = 0; wz < 4; ++wz)
+            put_bits(g, sm, x, 99, 9, wz, lab_rect_mask(0, 7, 6, 7),
+                     wz == 3 ? m.tin : m.white_tile);
+        for (int wz = 4; wz < kSubDim; ++wz)
+            put_bits(g, sm, x, 99, 9, wz, lab_rect_mask(0, 7, 6, 7),
+                     mullion ? m.tin : m.glass);
+        for (int z = 10; z <= 11; ++z) {
+            for (int wz = 0; wz < kSubDim; ++wz)
+                put_bits(g, sm, x, 99, z, wz, lab_rect_mask(0, 7, 6, 7),
+                         mullion ? m.tin : m.glass);
+        }
+        for (int y = 94; y <= 98; ++y) {
+            put_bits(g, sm, x, y, 8, 6, kLabAllBits, m.concrete);
+            put_bits(g, sm, x, y, 8, 7, kLabAllBits, m.white_tile);
+            put_cell(g, sm, x, y, 12, m.concrete);
+        }
+        for (int z = 9; z <= 11; ++z) {
+            put_cell(g, sm, x, 93, z,
+                     mullion ? m.painted_concrete : m.white_tile);
+        }
+    }
+    for (int z = 9; z <= 11; ++z) {
+        for (int y = 94; y <= 99; ++y) {
+            put_cell(g, sm, 68, y, z, m.white_tile);
+        }
+    }
 }
 
 }

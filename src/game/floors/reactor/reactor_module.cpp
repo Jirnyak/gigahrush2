@@ -193,7 +193,7 @@ Entity rea_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
     return e;
 }
 
-inline constexpr std::uint32_t kReaMaxLights = 152u;
+inline constexpr std::uint32_t kReaMaxLights = 168u;
 
 bool rea_try_hang_light(Registry& reg, const World& world, LayerId layer,
                         std::vector<std::uint64_t>& occupied,
@@ -656,6 +656,97 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                     ++placed;
             }
         }
+    }
+
+    {
+        if (rea_try_hang_light(reg, world, layer, occupied, lightsUsed, 33, 16,
+                               8, downFace, PropId::FloodLamp,
+                               light_row("cherenkov_blue"), 0.16f, 0.0f))
+            ++placed;
+        if (rea_try_hang_light(reg, world, layer, occupied, lightsUsed, 37, 16,
+                               8, downFace, PropId::FloodLamp,
+                               light_row("sodium_depot_lamp"), 0.16f, 0.0f))
+            ++placed;
+        if (rea_try_hang_light(reg, world, layer, occupied, lightsUsed, 41, 16,
+                               8, downFace, PropId::BareBulb,
+                               light_row("emergency_red_plafon"), 0.14f, 0.0f))
+            ++placed;
+        if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                               salt ^ 0x2811u, 32, 14, 2, upFace,
+                               anchor_face_pack(1, +1), PropId::Terminal,
+                               interact_row("terminal"), light_row("terminal"),
+                               kReaCrateNone))
+            ++placed;
+        if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                               salt ^ 0x2812u, 32, 15, 2, upFace,
+                               anchor_face_pack(1, +1), PropId::MetalChair,
+                               kNoInteract, kNoLight, kReaCrateNone))
+            ++placed;
+        if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                               salt ^ 0x2813u, 34, 18, 2, upFace,
+                               anchor_face_pack(1, -1), PropId::PowerTransformer,
+                               kNoInteract, kNoLight, kReaCrateNone))
+            ++placed;
+        if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                               salt ^ 0x2814u, 36, 14, 2, upFace,
+                               anchor_face_pack(1, +1), PropId::SupplyCrate,
+                               kNoInteract, kNoLight, kReaCrateDeconCase))
+            ++placed;
+        if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                               salt ^ 0x2815u, 38, 18, 2, upFace,
+                               anchor_face_pack(1, -1), PropId::LabBench,
+                               interact_row("lab_bench"), kNoLight,
+                               kReaCrateNone))
+            ++placed;
+        if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                               salt ^ 0x2816u, 40, 14, 2, upFace,
+                               anchor_face_pack(1, +1), PropId::GasCylinder,
+                               kNoInteract, kNoLight, kReaCrateNone))
+            ++placed;
+        if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                               salt ^ 0x2817u, 41, 14, 2, upFace,
+                               anchor_face_pack(1, +1), PropId::WaterBarrel,
+                               kNoInteract, kNoLight, kReaCrateNone))
+            ++placed;
+        if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                               salt ^ 0x2818u, 42, 18, 2, upFace,
+                               anchor_face_pack(1, -1), PropId::WoodBox,
+                               kNoInteract, kNoLight, kReaCrateSwitchboard))
+            ++placed;
+        if (rea_place_wall_fixture(reg, world, layer, 33, 13, 4,
+                                   anchor_face_pack(1, +1),
+                                   PropId::SignDanger6000v, 0.040f, 0.28f,
+                                   kReaCrateNone, ctx.number,
+                                   salt ^ 0x2821u) != entt::null)
+            ++placed;
+        if (rea_place_wall_fixture(reg, world, layer, 37, 13, 4,
+                                   anchor_face_pack(1, +1),
+                                   PropId::ElectricalShield, 0.279f, 0.20f,
+                                   kReaCrateNone, ctx.number,
+                                   salt ^ 0x2822u) != entt::null)
+            ++placed;
+        if (rea_place_wall_fixture(reg, world, layer, 35, 19, 4,
+                                   anchor_face_pack(1, -1),
+                                   PropId::SignHighVoltage, 0.040f, 0.28f,
+                                   kReaCrateNone, ctx.number,
+                                   salt ^ 0x2823u) != entt::null)
+            ++placed;
+        if (rea_place_wall_fixture(reg, world, layer, 41, 19, 4,
+                                   anchor_face_pack(1, -1), PropId::WaterValve,
+                                   0.177f, 0.18f, kReaCrateNone, ctx.number,
+                                   salt ^ 0x2824u) != entt::null)
+            ++placed;
+        if (rea_place_wall_fixture(reg, world, layer, 31, 19, 4,
+                                   anchor_face_pack(1, -1), PropId::NoticeBoard,
+                                   0.080f, 0.24f, kReaCrateNone, ctx.number,
+                                   salt ^ 0x2825u) != entt::null)
+            ++placed;
+        if (rea_place_wall_fixture(reg, world, layer, 43, 13, 4,
+                                   anchor_face_pack(1, +1),
+                                   PropId::SignBiohazard, 0.040f, 0.28f,
+                                   kReaCrateNone, ctx.number,
+                                   salt ^ 0x2826u) != entt::null)
+            ++placed;
     }
 
     if (rea_try_hang_light(reg, world, layer, occupied, lightsUsed, 9, 27, 19,
