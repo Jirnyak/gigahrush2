@@ -85,6 +85,7 @@ enum ReaCratePreset : std::uint8_t {
     kReaCrateRoomStash = 10,
     kReaCratePublicBox = 11,
     kReaCrateCoreSafe = 12,
+    kReaCrateMilitaryLocker = 13,
 };
 
 void rea_attach_preset_crate(Registry& reg, Entity e, ReaCratePreset preset,
@@ -136,6 +137,10 @@ void rea_attach_preset_crate(Registry& reg, Entity e, ReaCratePreset preset,
             break;
         case kReaCrateCoreSafe:
             (void)attach_crate(reg, e, container_row("reactor_core_safe"),
+                               floorNumber, seed);
+            break;
+        case kReaCrateMilitaryLocker:
+            (void)attach_crate(reg, e, container_row("military_locker"),
                                floorNumber, seed);
             break;
         default:
@@ -350,6 +355,14 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                                    t == 0 ? kReaCrateShelterReserve
                                           : kReaCrateNiiLocker))
                 ++placed;
+            if ((hub & 1) == 0 &&
+                rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                                   lh ^ static_cast<std::uint32_t>(t * 17 + 6),
+                                   cx - 3, cy - 3, fz, upFace,
+                                   anchor_face_pack(1, +1), PropId::SupplyCrate,
+                                   kNoInteract, kNoLight,
+                                   kReaCrateMilitaryLocker))
+                ++placed;
         }
         if (rea_place_wall_fixture(reg, world, layer, cx + 6, cy + 4, 4,
                                    anchor_face_pack(0, -1),
@@ -376,6 +389,36 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                                    PropId::SignLiftShaft, 0.040f, 0.28f,
                                    kReaCrateNone, ctx.number, lh) != entt::null)
             ++placed;
+    }
+
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t hx = 0u, hy = 0u;
+        fast_hub_cell(hub, hx, hy);
+        const int cx = static_cast<int>(hx);
+        const int cy = static_cast<int>(hy);
+        const int dxs = (kReaModCoreX > cx) - (kReaModCoreX < cx);
+        const int dys = (kReaModCoreY > cy) - (kReaModCoreY < cy);
+        for (int t = 0; t < 2; ++t) {
+            const int wz = t == 0 ? 8 : 19;
+            if (rea_try_hang_light(reg, world, layer, occupied, cx + dxs * 12,
+                                   cy, wz, downFace, PropId::BareBulb,
+                                   hubPrimary[hub & 3], 0.14f, 0.0f))
+                ++placed;
+            if (rea_try_hang_light(reg, world, layer, occupied, cx + dxs * 20,
+                                   cy, wz, downFace, PropId::BareBulb,
+                                   hubPrimary[hub & 3], 0.14f, 0.0f))
+                ++placed;
+            if (rea_try_hang_light(reg, world, layer, occupied, cx,
+                                   cy + dys * 12, wz, downFace,
+                                   PropId::BareBulb, hubPrimary[hub & 3],
+                                   0.14f, 0.0f))
+                ++placed;
+            if (rea_try_hang_light(reg, world, layer, occupied, cx,
+                                   cy + dys * 20, wz, downFace,
+                                   PropId::BareBulb, hubPrimary[hub & 3],
+                                   0.14f, 0.0f))
+                ++placed;
+        }
     }
 
     static constexpr int kCoreFaceLights[4][3] = {
@@ -485,6 +528,27 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                                    salt ^ static_cast<std::uint32_t>(wi * 17)) !=
             entt::null)
             ++placed;
+    }
+
+    static constexpr int kBridgeBarrels[2][3][2] = {
+        {{ 10, -1}, {10, 0}, {10,  1}},
+        {{ -1, 10}, { 0, 10}, { 1, 10}},
+    };
+    static constexpr PropId kBridgeProp[3] = {
+        PropId::AcidBarrel, PropId::ToxicCanister, PropId::WaterBarrel,
+    };
+    for (int c = 0; c < 2; ++c) {
+        for (int p = 0; p < 3; ++p) {
+            if (rea_try_stand_prop(
+                    reg, world, layer, occupied, ctx.number,
+                    hash_u32(salt ^ static_cast<std::uint32_t>(0xB12A0u +
+                                                               c * 3 + p)),
+                    kReaModCoreX + kBridgeBarrels[c][p][0],
+                    kReaModCoreY + kBridgeBarrels[c][p][1], 13, upFace,
+                    anchor_face_pack(0, +1), kBridgeProp[p], kNoInteract,
+                    kNoLight, kReaCrateNone))
+                ++placed;
+        }
     }
 
     for (int t = 0; t < 2; ++t) {
