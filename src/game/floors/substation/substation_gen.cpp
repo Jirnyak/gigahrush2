@@ -55,6 +55,10 @@ inline constexpr std::uint64_t kSubCableY =
     sub_rect_mask(2, 2, 0, 7) | sub_rect_mask(5, 5, 0, 7);
 inline constexpr std::uint64_t kSubLeafX = sub_rect_mask(3, 4, 0, 7);
 inline constexpr std::uint64_t kSubLeafY = sub_rect_mask(0, 7, 3, 4);
+inline constexpr std::uint64_t kSubLipW = sub_rect_mask(0, 1, 0, 7);
+inline constexpr std::uint64_t kSubLipE = sub_rect_mask(6, 7, 0, 7);
+inline constexpr std::uint64_t kSubLipS = sub_rect_mask(0, 7, 0, 1);
+inline constexpr std::uint64_t kSubLipN = sub_rect_mask(0, 7, 6, 7);
 
 inline constexpr std::uint8_t kSubStepH[32] = {
     0,  0,  1,  1,  2,  2,  3,  3,  4,  4,  5,  5,  6,  6,  7,  7,
@@ -173,6 +177,15 @@ inline bool sub_in_any_oil_bath(int x, int y) {
     return false;
 }
 
+inline bool sub_on_oil_bath_lip(int x, int y) {
+    for (const SubTransformerBank& b : kSubBanks) {
+        if (x >= b.cx - 4 && x <= b.cx + 4 && y >= b.cy - 3 && y <= b.cy + 3)
+            return (x == b.cx - 4) || (x == b.cx + 4) ||
+                   (y == b.cy - 3) || (y == b.cy + 3);
+    }
+    return false;
+}
+
 inline bool sub_in_any_transformer_core(int x, int y) {
     for (const SubTransformerBank& b : kSubBanks) {
         if (x >= b.cx - 2 && x <= b.cx + 2 && y >= b.cy - 1 && y <= b.cy + 1)
@@ -273,6 +286,8 @@ void sub_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm, int number,
             if (sub_in_any_oil_bath(x, y) && !sub_in_any_transformer_core(x, y)) {
                 for (int wz = 0; wz < 4; ++wz)
                     put_bits(g, sm, x, y, 2, wz, kSubAllBits, m.asphalt);
+                if (sub_on_oil_bath_lip(x, y))
+                    put_bits(g, sm, x, y, 2, 7, kSubAllBits, m.concrete);
                 continue;
             }
 
@@ -288,6 +303,15 @@ void sub_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm, int number,
                 surf = m.dirty_concrete;
             }
             put_bits(g, sm, x, y, 2, 7, kSubAllBits, surf);
+
+            if (sub_is_rubber_walkway(x, y)) {
+                std::uint64_t curb = 0ull;
+                if (sub_in_any_oil_bath(x, y - 1)) curb |= kSubLipS;
+                if (sub_in_any_oil_bath(x, y + 1)) curb |= kSubLipN;
+                if (sub_in_any_oil_bath(x - 1, y)) curb |= kSubLipW;
+                if (sub_in_any_oil_bath(x + 1, y)) curb |= kSubLipE;
+                if (curb != 0ull) put_bits(g, sm, x, y, 2, 7, curb, m.rubber);
+            }
         }
     }
 }
