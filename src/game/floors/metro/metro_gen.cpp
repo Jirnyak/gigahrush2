@@ -92,6 +92,8 @@ inline constexpr std::uint64_t kMetSleepersX = 0x6666666666666666ull;
 inline constexpr std::uint64_t kMetChandelierX = 0x000000FFFF000000ull;
 inline constexpr std::uint64_t kMetConduit2x2 = 0x0000001818000000ull;
 inline constexpr std::uint64_t kMetTubingRibY = 0x000000FFFF000000ull;
+inline constexpr std::uint64_t kMetSkirtX0 = 0x0101010101010101ull;
+inline constexpr std::uint64_t kMetSkirtX7 = 0x8080808080808080ull;
 
 struct MetCarSpec {
     int x0;
@@ -472,6 +474,19 @@ void met_stamp_tubing_and_tracks(MacroGrid& g, SubField<CellType>& sm) {
                                                    : met_mats().white_ceramic_tile);
                         put_cell(g, sm, x, st.yPlatS0 + 1, z, pm);
                         put_cell(g, sm, x, st.yPlatN1 - 1, z, pm);
+                    }
+                    const CellType skirt = met_mats().terrazzo;
+                    const int pyS = st.yPlatS0 + 1;
+                    const int pyN = st.yPlatN1 - 1;
+                    for (int wz = 6; wz <= 7; ++wz) {
+                        put_bits(g, sm, x - 1, pyS, 3, wz, kMetSkirtX7, skirt);
+                        put_bits(g, sm, x + 1, pyS, 3, wz, kMetSkirtX0, skirt);
+                        put_bits(g, sm, x, pyS - 1, 3, wz, kMetEdgeY0, skirt);
+                        put_bits(g, sm, x, pyS + 1, 3, wz, kMetEdgeY7, skirt);
+                        put_bits(g, sm, x - 1, pyN, 3, wz, kMetSkirtX7, skirt);
+                        put_bits(g, sm, x + 1, pyN, 3, wz, kMetSkirtX0, skirt);
+                        put_bits(g, sm, x, pyN - 1, 3, wz, kMetEdgeY0, skirt);
+                        put_bits(g, sm, x, pyN + 1, 3, wz, kMetEdgeY7, skirt);
                     }
                     put_bits(g, sm, x, st.yPlatS0 + 2, 6, 6, kMetEdgeY0, tin);
                     put_bits(g, sm, x, st.yPlatS0 + 2, 6, 7, kMetEdgeY0, pipe);
