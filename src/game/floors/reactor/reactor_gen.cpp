@@ -99,6 +99,8 @@ inline constexpr std::uint64_t kReaRailPostsX7 = 0x8000008080000080ull;
 inline constexpr std::uint64_t kReaConduit2x2 = 0x0000001818000000ull;
 inline constexpr std::uint64_t kReaFixture4x4 = 0x00003C3C3C3C0000ull;
 inline constexpr std::uint64_t kReaVentX = 0x1800180018001800ull;
+inline constexpr std::uint64_t kReaLeadX = 0x0808080808080808ull;
+inline constexpr std::uint64_t kReaLeadY = 0x000000FF00000000ull;
 
 inline constexpr int kReaStepH2[32] = {
     0, 0, 1, 1, 2, 2, 3, 3,
@@ -275,6 +277,14 @@ void rea_stamp_rail(MacroGrid& g, SubField<CellType>& sm, int x, int y,
     put_bits(g, sm, x, y, walkZ, 1, postBits, rea_mats().rust);
     put_bits(g, sm, x, y, walkZ, 2, postBits, rea_mats().rust);
     put_bits(g, sm, x, y, walkZ, 3, edgeBits, rea_mats().tin);
+}
+
+void rea_stamp_lead_bulkhead(MacroGrid& g, SubField<CellType>& sm, int x,
+                             int y, int z, int axis) {
+    const std::uint64_t pat = axis == 0 ? kReaLeadX : kReaLeadY;
+    for (int wz = 0; wz < kSubDim; ++wz)
+        put_bits(g, sm, x, y, z, wz, pat,
+                 wz < 6 ? rea_mats().dirty_concrete : rea_mats().pipe_metal);
 }
 
 void rea_stamp_shell_and_floors(MacroGrid& g, SubField<CellType>& sm,
@@ -470,6 +480,7 @@ void rea_stamp_bshu_ring_and_bridges(MacroGrid& g, SubField<CellType>& sm) {
                         put_bits(g, sm, x, y, wz0, wz, pat, glass);
                     rea_stamp_thin_wall(g, sm, x, y, wz0 + 1, axis, glass);
                     rea_stamp_thin_wall(g, sm, x, y, wz0 + 2, axis, tin);
+                    rea_stamp_lead_bulkhead(g, sm, x, y, wz0 + 3, axis);
                 }
             }
             if (innerRim && cardinalPortal) {
@@ -787,6 +798,22 @@ void rea_stamp_sleeve_collapse(MacroGrid& g, SubField<CellType>& sm,
     }
 }
 
+void rea_stamp_s2_passage(MacroGrid& g, SubField<CellType>& sm) {
+    const CellType rust = rea_mats().rust;
+    for (int y = 76; y <= 90; ++y) {
+        for (int x : {109, 115}) {
+            for (int wz = 0; wz < 4; ++wz)
+                put_bits(g, sm, x, y, 3, wz, kReaAllBits, rust);
+        }
+    }
+    for (int y : {76, 90}) {
+        for (int x : {110, 111, 113, 114}) {
+            for (int wz = 0; wz < 4; ++wz)
+                put_bits(g, sm, x, y, 3, wz, kReaAllBits, rust);
+        }
+    }
+}
+
 void rea_pour_acid_and_traps(World& world, const ReaSeedLayout& lay) {
     const CellType cAcid = rea_mats().acid;
     const CellType cWater = rea_mats().water;
@@ -866,6 +893,20 @@ void rea_pour_acid_and_traps(World& world, const ReaSeedLayout& lay) {
             }
         }
     }
+
+    for (int y = 78; y <= 88; ++y) {
+        for (int x = 111; x <= 113; ++x) {
+            for (int sz = 0; sz < 2; ++sz) {
+                for (int sy = 0; sy < kSubDim; ++sy) {
+                    for (int sx = 0; sx < kSubDim; ++sx) {
+                        if (world.grid().mask(x, y, 3).test((sz << 6) | (sy << 3) | sx))
+                            continue;
+                        put_atom(world, x, y, 3, sx, sy, sz, cAcid);
+                    }
+                }
+            }
+        }
+    }
 }
 
 void rea_paint_stains(World& world, std::uint32_t salt) {
@@ -929,6 +970,7 @@ void generate_reactor_floor(World& world, int number, const FloorSpec&,
     rea_stamp_bshu_ring_and_bridges(g, sm);
     rea_stamp_stairs_and_traps(g, sm, lay);
     rea_stamp_sleeve_collapse(g, sm, lay);
+    rea_stamp_s2_passage(g, sm);
 }
 
 std::uint32_t reactor_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
