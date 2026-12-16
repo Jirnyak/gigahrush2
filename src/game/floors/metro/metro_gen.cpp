@@ -1039,6 +1039,21 @@ std::uint32_t metro_rooms(int number, std::uint32_t seed, FloorRooms& out,
             ++n;
     }
 
+    const RoomBox tunnels[3] = {
+        RoomBox{48u, 27u, 3u, 12u, 6u, 3u},
+        RoomBox{112u, 27u, 3u, 7u, 6u, 3u},
+        RoomBox{8u, 91u, 3u, 20u, 6u, 3u},
+    };
+    for (int ti = 0; ti < 3; ++ti) {
+        met_clear_decl(decl);
+        decl[kVerbSocial] = 10;
+        decl[kVerbStore] = 10;
+        const std::uint16_t owner =
+            floor_room_owner(spec, seed, number, n, 0u);
+        if (room_declare(out, &tunnels[ti], 1, 0u, owner, decl) != kNoRoom)
+            ++n;
+    }
+
     return n;
 }
 
