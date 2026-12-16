@@ -449,48 +449,6 @@ static void test_samosbor_all() {
         static_assert(kThreatNearRadiusM == 24.0f);
         static_assert(kThreatOuterRadiusM == 40.0f);
         static_assert(kSamosborFogRadiusM == 8.0f);
-
-        MobDef early{};
-        early.minSamosbor = 0;
-        MobDef third{};
-        third.minSamosbor = 3;
-        MobDef never{};
-        never.minSamosbor = 99;
-
-        CHECK(samosbor_allows_kind(early, 0));
-        CHECK(!samosbor_allows_kind(third, 0));
-        CHECK(!samosbor_allows_kind(third, 2));
-        CHECK(samosbor_allows_kind(third, 3));
-        CHECK(samosbor_allows_kind(third, 40));
-        CHECK(!samosbor_allows_kind(never, 50));
-        CHECK(!samosbor_allows_kind(never, 98));
-
-        int fromStart = 0, gated = 0, sentinel = 0;
-        int lowestGate = 99;
-        for (std::size_t i = 0; i < kMobKindCount; ++i) {
-            const MobDef& d = kMobTable[i];
-            if (d.minSamosbor == 99) { ++sentinel; continue; }
-            lowestGate = std::min(lowestGate, static_cast<int>(d.minSamosbor));
-            if (samosbor_allows_kind(d, 0)) ++fromStart;
-            else ++gated;
-        }
-        CHECK(lowestGate < 99);
-        CHECK(gated > 0);
-        CHECK(sentinel >= 1);
-        CHECK(fromStart + gated + sentinel == static_cast<int>(kMobKindCount));
-
-        int atOne = 0;
-        for (std::size_t i = 0; i < kMobKindCount; ++i)
-            if (kMobTable[i].minSamosbor != 99 && samosbor_allows_kind(kMobTable[i], 1))
-                ++atOne;
-        CHECK(atOne > fromStart && atOne < fromStart + gated);
-
-        // Every kind except the 99 sentinel is reachable eventually, so no row is
-        // dead content.
-        int everReachable = 0;
-        for (std::size_t i = 0; i < kMobKindCount; ++i)
-            if (samosbor_allows_kind(kMobTable[i], 98)) ++everReachable;
-        CHECK(everReachable == fromStart + gated);
     }
 
     { // ---- test_samosbor_unsheltered_pressure ----

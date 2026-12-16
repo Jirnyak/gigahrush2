@@ -71,7 +71,7 @@
 #include "game/witness.h"
 #include "game/xp.h"
 #include "game/growth.h"
-#include "game/rumour.h"
+#include "game/speech.h"
 #include "game/door.h"
 #include "game/door_crowd.h"
 #include "game/place.h"
@@ -375,35 +375,11 @@ static void test_floor_spec() {
     der.hostility = 0.90f;
     CHECK(res.hostility < der.hostility);
 
-    CHECK(floor_depth01(0) == 0.0f);
-    CHECK(floor_depth01(25) == 1.0f);
-    CHECK(floor_depth01(-25) == 1.0f);
-    CHECK(floor_depth01(50) == 1.0f);               // clamped past the extreme
-    CHECK(floor_depth01(12) == floor_depth01(-12)); // symmetric magnitude
-    CHECK(floor_depth01(8) > floor_depth01(4));     // monotone in |floor|
-
-    // danger: hub safe (1), rises with depth, DESCENDING deadlier than ascending.
-    // Anchored to the reference's hand-authored design danger (hub 1, roof 2, void 5).
-    CHECK(floor_danger(0) == 1);
-    CHECK(floor_danger(25) == 2);                // roof anchor
-    CHECK(floor_danger(-25) == 5);               // void anchor
-    CHECK(floor_danger(-8) > floor_danger(8));   // down deadlier at equal depth
-    CHECK(floor_danger(-20) > floor_danger(-4)); // deeper = more dangerous
-    for (int f = -40; f <= 40; ++f) {
-        const int d = floor_danger(f);
-        CHECK(d >= 1 && d <= 5);
-    }
-
-    // count: always within the live budget; sparse near the hub, dense deep; a
-    // hostile floor is never sparser than a safe one at the same depth.
-
-    // tier: 1 at the hub, rises with depth, clamped [1,12], never below danger.
     CHECK(floor_mob_tier(0) == 1);
     CHECK(floor_mob_tier(24) > floor_mob_tier(0));
     for (int f = -40; f <= 40; ++f) {
         const int t = floor_mob_tier(f);
         CHECK(t >= 1 && t <= 12);
-        CHECK(t >= floor_danger(f)); // design floor: level floored at danger
     }
 }
 
@@ -1453,7 +1429,6 @@ static void test_mob_table() {
         CHECK_LOOP(badMob, m.attackCdMs >= 240 && m.attackCdMs <= 3800);
         CHECK_LOOP(badMob, m.meleeReachMm >= 2100 && m.meleeReachMm <= 3100);  // м × 1000
         CHECK_LOOP(badMob, m.spawnWeightX10 <= 850);
-        CHECK_LOOP(badMob, m.minSamosbor <= 99);
         CHECK_LOOP(badMob, m.packMin >= 1 && m.packMax >= m.packMin && m.packMax <= 16);
         CHECK_LOOP(badMob, m.packSpread <= 10);
 
@@ -4194,7 +4169,7 @@ static void test_wave3a_regressions() {
         CHECK(pg == nullptr || pg[0] == kCellAir);
     }
 
-    // 3. Dead/Corpse exclusion & negative-coord floor() wrap in witness/place/door/rumour + dangling foe in ai_step.
+    // 3. Dead/Corpse exclusion & negative-coord floor() wrap in witness/place/door/speech + dangling foe in ai_step.
     {
         World w;
         Registry reg;

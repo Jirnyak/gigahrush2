@@ -49,7 +49,6 @@ struct LineFade {
 };
 
 LineFade g_speechFade{};
-LineFade g_rumourFade{};
 
 // 0.5 с плавного затухания строки после исчезновения источника
 constexpr std::uint64_t kFadeTicks = static_cast<std::uint64_t>(kSimHz) / 2u;
@@ -876,24 +875,6 @@ void draw_alerts(const HudContext& c) {
     ImGui::PopTextWrapPos();
 }
 
-bool rumour_live(const HudContext& c) {
-    if (has_non_ws(c.rumourLine)) return true;
-    float a = 0.0f;
-    return !c.safeNoFlicker && line_fade_visible(g_rumourFade, c, a);
-}
-
-void draw_rumour(const HudContext& c) {
-    float alpha = 0.0f;
-    line_fade_step(g_rumourFade, c.rumourLine, c, alpha);
-    if (alpha <= 0.0f) return;
-    const float wrapW = hud_corner_wrap_w();
-    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrapW);
-    ImVec4 col = crt::kAmber;
-    col.w *= alpha;
-    ImGui::TextColored(col, "\"%s\"", g_rumourFade.text);
-    ImGui::PopTextWrapPos();
-}
-
 bool speech_live(const HudContext& c) {
     if (has_non_ws(c.speechLine)) return true;
     float a = 0.0f;
@@ -953,7 +934,6 @@ void draw_hints(const HudContext& c) {
 HudElement g_elements[] = {
     {"crosshair", "Прицел",             HudSlot::Center,       true, draw_crosshair},
     {"compass",   "Компас тора",        HudSlot::TopCenter,    true, draw_compass, compass_live},
-    {"rumour",    "Слухи",              HudSlot::SpeechFeed,   true, draw_rumour, rumour_live},
     {"speech",    "Речь рядом",         HudSlot::SpeechFeed,   true, draw_speech, speech_live},
     {"health",    "Здоровье",           HudSlot::BottomLeft,   true, draw_health},
     {"needs",     "Потребности",        HudSlot::BottomLeft,   true, draw_needs},

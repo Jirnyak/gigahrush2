@@ -576,8 +576,6 @@ void draw_playing_hud(const GameUiDispatchCtx& ctx) {
     if (ctx.deedNote && ctx.deedNote[0] != '\0' &&
         ctx.simTick - ctx.deedNoteAt < static_cast<std::uint64_t>(2 * kSimHz))
         hctx.deedNote = ctx.deedNote;
-    if (ctx.rumourLine && ctx.rumourLine[0] != '\0')
-        hctx.rumourLine = ctx.rumourLine;
     if (ctx.speechLine != nullptr && ctx.speechLine[0] != '\0') {
         hctx.speechLine = ctx.speechLine;
     }
@@ -2651,7 +2649,6 @@ void draw_game_ui_dispatch(GameUiDispatchCtx& ctx) {
             .aiTick = ctx.aiTick,
             .placeTick = ctx.placeTick,
             .noiseField = ctx.noiseField,
-            .rumourLine = ctx.rumourLine,
             .speechLine = ctx.speechLine,
             .speechSit = ctx.speechSit,
             .saveLine = ctx.saveLine,

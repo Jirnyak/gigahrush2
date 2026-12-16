@@ -3,7 +3,6 @@
 #include "game/ai.h"
 #include "game/embody.h"
 #include "game/needs.h"
-#include "game/rumour.h"
 #include "game/samosbor.h"
 
 namespace speech_t {
@@ -83,7 +82,7 @@ void test_bytes() {
     CHECK(empty == 0);
     CHECK(tooLong == 0);
     CHECK(control == 0);
-    CHECK(withDigit == 0);   // the rumour/speech firewall
+    CHECK(withDigit == 0);   // speech lines stay free of raw digits
     CHECK(pinnedHits == 1);  // one exact byte match, no duplicate
 
     bool reachable = false;
@@ -503,8 +502,6 @@ void test_pool_entry() {
 
     static_assert(kSpeechCooldownTicks == 3u * static_cast<std::uint32_t>(kSimHz),
                   "the speech cooldown must stay derived from kSimHz");
-    static_assert(kSpeechCooldownTicks != kOverhearCooldownTicks,
-                  "speech and rumour must not turn over on the same clock");
 }
 
 } // namespace speech_t

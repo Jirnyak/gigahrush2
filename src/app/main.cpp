@@ -88,7 +88,6 @@
 #include "game/needs.h"
 #include "game/needs_step.h"
 #include "game/network.h"
-#include "game/rumour.h"
 #include "game/speech.h"
 #include "game/samosbor.h"
 #include "game/barter.h"
@@ -608,8 +607,6 @@ int main(int argc, char** argv) {
     std::uint32_t samosborCycles = 0;
     std::int16_t samosborDamage = 0;
     game::SaveState runState;
-    char rumourLine[160] = {};
-    std::uint64_t rumourAt = 0;
     const char* speechLine = nullptr;
     game::SpeechSituation speechSit = game::SpeechSituation::Ambient;
     game::SpeechMemory speechMem;
@@ -811,9 +808,6 @@ int main(int argc, char** argv) {
         .pauseMenuReturnWanted = pauseMenuReturnWanted,
         .pendingTeleport = pendingTeleport,
         .pendingLandHub = pendingLandHub,
-        .rumourLine = rumourLine,
-        .rumourLineCap = sizeof rumourLine,
-        .rumourAt = rumourAt,
         .speechLine = speechLine,
         .speechAt = speechAt,
         .saveLine = saveLine,
@@ -2218,18 +2212,6 @@ int main(int argc, char** argv) {
                             speechAt = simTick;
                         }
                     }
-                    if (simTick - rumourAt >= game::kOverhearCooldownTicks) {
-                        const game::NpcId sp = game::nearest_speaker(
-                            reg, activeLayer, earTr->pos, player);
-                        if (sp != game::kInvalidNpc) {
-                            const game::Rumour ru = game::rumour_for(
-                                reg, pool, sp, activeLayer, currentFloor,
-                                samosbor);
-                            if (game::rumour_text(ru, rumourLine,
-                                                  sizeof(rumourLine)))
-                                rumourAt = simTick;
-                        }
-                    }
                 }
                 const auto profNeedsT0 = prof_now();
                 encumbrance = game::encumbrance_step(reg, pool, activeLayer, kSimDt,
@@ -2535,7 +2517,6 @@ int main(int argc, char** argv) {
                 .tellerEntity = tellerEntity,
                 .deedNote = deedNote,
                 .deedNoteAt = deedNoteAt,
-                .rumourLine = rumourLine,
                 .speechLine = speechLine,
                 .speechSit = speechSit,
                 .saveLine = saveLine,

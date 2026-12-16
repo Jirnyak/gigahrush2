@@ -264,8 +264,6 @@ LayerId arrive_head(SaveBridgeCtx& ctx, game::RideResult ride, int landHub) {
     const LayerId pl = ctx.reg.get<Transform>(ctx.player).layer;
     diffusion_driver_on_floor_built(ctx.diffusionDriver, ctx.stack.layer(pl),
                                     pl);
-    if (ctx.rumourLine && ctx.rumourLineCap > 0) ctx.rumourLine[0] = '\0';
-    ctx.rumourAt = 0;
     game::noise_clear(ctx.noiseField);
     stop_spatial_audio(ctx);
     ctx.currentSpec = spec_for_floor(ctx.currentFloor);
@@ -878,8 +876,6 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
     ctx.scrapped = 0;
     ctx.recipesLearned = 0;
     ctx.needsHpLost = 0;
-    if (ctx.rumourLine && ctx.rumourLineCap > 0) ctx.rumourLine[0] = '\0';
-    ctx.rumourAt = 0;
     if (ctx.saveLine && ctx.saveLineCap > 0) ctx.saveLine[0] = '\0';
     ctx.saveLineAt = 0;
     clear_transient_ui_and_world(ctx, lift);
@@ -1110,8 +1106,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
                      ctx.runState.facts.size());
         ctx.chron.init();
     }
-    if (ctx.rumourLine && ctx.rumourLineCap > 0) ctx.rumourLine[0] = '\0';
-    ctx.rumourAt = 0;
     game::noise_clear(ctx.noiseField);
     stop_spatial_audio(ctx);
     game::rooms_declare(

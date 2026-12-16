@@ -91,7 +91,6 @@ struct DebugOverlayCtx {
     const game::PlaceTick& placeTick;
     const game::NoiseField& noiseField;
 
-    const char* rumourLine = nullptr;
     const char* speechLine = nullptr;
     game::SpeechSituation speechSit = game::SpeechSituation::Ambient;
     const char* saveLine = nullptr;

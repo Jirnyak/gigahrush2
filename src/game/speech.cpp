@@ -2,10 +2,14 @@
 #include <algorithm>
 
 #include "core/rng.h"
+#include "core/wrap.h"
+#include "ecs/components.h"
 #include "game/ai.h"
+#include "game/combat.h"
 #include "game/embody.h"
 #include "game/needs.h"
 #include "game/samosbor.h"
+#include "world/types.h"
 
 namespace giga::game {
 
@@ -116,8 +120,6 @@ SpeechContext speech_context(const Registry& reg, const NpcPool& pool, NpcId spe
     SpeechContext c;
     c.samosborPhase = samosborPhase;
 
-    // Same `const_cast` as below and as `dominant_faction` in rumour.cpp: NpcPool
-    // exposes its SoA columns only through non-const references.
     NpcPool& p = const_cast<NpcPool&>(pool);
     if (p.valid(speaker)) {
         c.hp = p.hp(speaker);
@@ -136,8 +138,6 @@ SpeechContext speech_context(const Registry& reg, const NpcPool& pool, NpcId spe
 }
 
 SpeechSituation speech_situation(const SpeechContext& c) {
-    // 1. The siren outranks everyone. [rumour.h] makes the same call for `Imminent`:
-    //    a body standing in a corridor with the siren going does not gossip.
     if (c.samosborPhase == static_cast<std::uint8_t>(SamosborPhase::Warning))
         return SpeechSituation::Hide;
     if (c.samosborPhase == static_cast<std::uint8_t>(SamosborPhase::Active))
@@ -225,6 +225,28 @@ const char* speech_say(SpeechMemory& mem, NpcId speaker, SpeechSituation s,
     mem.last[slot] = idx;
     if (outIndex != nullptr) *outIndex = idx;
     return speech_text(idx);
+}
+
+NpcId nearest_speaker(const Registry& reg, LayerId layer, const vec3& earPos,
+                      Entity self) {
+    NpcId best = kInvalidNpc;
+    float bestD2 = kSpeechRange * kSpeechRange;
+    for (auto e : reg.view<const NpcRef, const Transform>()) {
+        if (e == self) continue;
+        if (reg.any_of<Dead, Corpse>(e)) continue;
+        const Transform& t = reg.get<const Transform>(e);
+        if (t.layer != layer) continue;
+        const float dx = wrap_delta_f(earPos.x, t.pos.x, kWorldExtent);
+        const float dy = wrap_delta_f(earPos.y, t.pos.y, kWorldExtent);
+        const float dz = wrap_delta_f(earPos.z, t.pos.z, kWorldExtent);
+        const float d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 >= bestD2) continue;
+        const NpcId id = reg.get<const NpcRef>(e).id;
+        if (id == kInvalidNpc) continue;
+        bestD2 = d2;
+        best = id;
+    }
+    return best;
 }
 
 const char* speech_say(SpeechMemory& mem, const NpcPool& pool, NpcId speaker,

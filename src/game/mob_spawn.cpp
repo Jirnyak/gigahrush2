@@ -381,32 +381,15 @@ std::uint32_t fog_phase_cleanup(Registry& reg, const SamosborTransition& tr,
 
 } // namespace
 
-FogRoster samosbor_fog_roster(int floorNumber, std::uint16_t samosborCount) {
+FogRoster samosbor_fog_roster(int floorNumber) {
     const std::uint8_t floorBit =
         static_cast<std::uint8_t>(anchor_for_floor(floorNumber));
 
-    std::uint16_t lowest = 0xFFFFu;
-    std::uint32_t habitatN = 0;
-    for (std::size_t i = 0; i < kMobKindCount; ++i) {
-        const MobDef& m = kMobTable[i];
-        if ((m.floorMask & floorBit) == 0) continue;
-        if (m.spawnWeightX10 == 0) continue;
-        ++habitatN;
-        const std::uint16_t need = static_cast<std::uint16_t>(m.minSamosbor);
-        if (need < lowest) lowest = need;
-    }
-
     FogRoster out;
-    if (habitatN == 0) return out;  // no kind is authored for this anchor at all
-
-    out.effCount = samosborCount >= lowest ? samosborCount : lowest;
-    out.relaxed = out.effCount != samosborCount;
-
     for (std::size_t i = 0; i < kMobKindCount; ++i) {
         const MobDef& m = kMobTable[i];
         if ((m.floorMask & floorBit) == 0) continue;
         if (m.spawnWeightX10 == 0) continue;
-        if (!samosbor_allows_kind(m, out.effCount)) continue;
         out.total += m.spawnWeightX10;
         out.kind[out.n] = static_cast<std::uint8_t>(i);
         out.cumWeight[out.n] = out.total;
@@ -466,10 +449,8 @@ FogTickReport samosbor_fog_tick_at(Registry& reg, const World& world,
     out.target = samosbor_threat_target(floorNumber, variant, highRisk);
     out.headroom = samosbor_threat_headroom(out.census, highRisk);
 
-    const FogRoster roster = samosbor_fog_roster(floorNumber, st.count);
+    const FogRoster roster = samosbor_fog_roster(floorNumber);
     out.rosterN = static_cast<std::uint8_t>(roster.n);
-    out.effCount = roster.effCount;
-    out.relaxed = roster.relaxed;
 
     const std::uint8_t demand =
         out.census.withinOuter < out.target

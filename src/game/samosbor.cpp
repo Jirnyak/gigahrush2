@@ -671,8 +671,4 @@ ThreatCensus samosbor_census_points(std::span<const vec3> targets, vec3 around,
     return out;
 }
 
-bool samosbor_allows_kind(const MobDef& def, std::uint16_t samosborCount) {
-    return samosborCount >= static_cast<std::uint16_t>(def.minSamosbor);
-}
-
 } // namespace giga::game

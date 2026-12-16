@@ -275,6 +275,4 @@ void samosbor_census_add(ThreatCensus& out, vec3 around, vec3 target,
 ThreatCensus samosbor_census_points(std::span<const vec3> targets, vec3 around,
                                     const MacroGrid* grid = nullptr);
 
-bool samosbor_allows_kind(const MobDef& def, std::uint16_t samosborCount);
-
 } // namespace giga::game
