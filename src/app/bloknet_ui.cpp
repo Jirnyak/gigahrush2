@@ -1,6 +1,7 @@
 #include "app/bloknet_ui.h"
 
 #include "app/app_paths.h"
+#include "game/floor_kind.h"
 #include "render/crt_style.h"
 #include "render/imgui_layer.h"
 
@@ -24,8 +25,20 @@ namespace giga {
 namespace {
 
 constexpr std::size_t kMaxTsvBytes = 4u * 1024u * 1024u;
-constexpr int kThreadFloorLo = -2;
-constexpr int kThreadFloorHi = 15;
+constexpr int thread_floor_lo() noexcept {
+    int lo = game::kFloorClaims[0].number;
+    for (const game::FloorClaimRow& r : game::kFloorClaims)
+        if (r.number < lo) lo = r.number;
+    return lo;
+}
+constexpr int thread_floor_hi() noexcept {
+    int hi = game::kFloorClaims[0].number;
+    for (const game::FloorClaimRow& r : game::kFloorClaims)
+        if (r.number > hi) hi = r.number;
+    return hi;
+}
+constexpr int kThreadFloorLo = thread_floor_lo();
+constexpr int kThreadFloorHi = thread_floor_hi();
 constexpr int kThreadFloorNone = kThreadFloorHi + 1;
 constexpr const char* kLoreRelDir = "assets/lore";
 constexpr const char* kBoardTsvFile = "bloknet_board.tsv";

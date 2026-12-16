@@ -316,6 +316,7 @@ const char* floor_title_ru(game::FloorKind kind) {
         case game::FloorKind::Laundry:        return "Прачечная";
         case game::FloorKind::Cantina:        return "Столовая";
         case game::FloorKind::Clinic_lab:     return "Закрытый корпус";
+        case game::FloorKind::Cryo_vault:     return "Криосвод";
         case game::FloorKind::Count:          break;
     }
     return "Сектор";
@@ -1282,6 +1283,10 @@ FloorRaidDossier floor_raid_dossier(game::FloorKind kind) {
             return {"КАРАНТИННЫЙ ИЗОЛЯТОР: биоотходы коллектора и шлюзы дезинфекции.",
                     "Противогаз ИП-4, халат или химзащита, дезраствор, бинты.",
                     "Терминал Хрущнета, Лаборатория, боксы содержания.", true};
+        case game::FloorKind::Cryo_vault:
+            return {"ГЕРМЕТИЧНЫЕ КРИО-БАКИ с ядовитым газом и кислотой, кислотные желоба дренажа и 3 яруса Атриума.",
+                    "Противогаз ИП-4, химзащита, лом для штукатурки; не пробивать стекло баков!",
+                    "Терминал Хрущнета, Лаборатория, Токарка, Верстак, Койки, шкафы ГО.", true};
         case game::FloorKind::Count:
             break;
     }
