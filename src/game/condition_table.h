@@ -10,8 +10,8 @@
 
 namespace giga::game {
 
-using CondId = std::uint8_t;
-inline constexpr CondId kNoCond = 0xFF;
+using CondId = std::uint16_t;
+inline constexpr CondId kNoCond = 0xFFFFu;
 inline constexpr std::size_t kCondCount = 115;
 
 inline constexpr std::array<CondDef, kCondCount> kCondTable = {{

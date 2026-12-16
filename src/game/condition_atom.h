@@ -42,11 +42,11 @@ struct CondAtom {
     CondAtomKind kind = CondAtomKind::None;
     CondRole role = CondRole::Self;
     bool negate = false;
-    std::uint8_t arg = 0;
+    std::uint16_t arg = 0;
     std::int32_t n = 0;
     ObjectRef obj{};
 };
-static_assert(sizeof(CondAtom) == 16);
+static_assert(sizeof(CondAtom) == 20);
 
 inline constexpr std::size_t kCondAtomsMax = 4;
 

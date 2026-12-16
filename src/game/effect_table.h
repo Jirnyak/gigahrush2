@@ -11,8 +11,8 @@
 
 namespace giga::game {
 
-using EffectId = std::uint8_t;
-inline constexpr EffectId kNoEffect = 0xFF;
+using EffectId = std::uint16_t;
+inline constexpr EffectId kNoEffect = 0xFFFFu;
 inline constexpr std::uint8_t kPerNone = 0xFF;
 inline constexpr std::size_t kEffectCount = 254;
 
