@@ -307,6 +307,10 @@ const char* floor_title_ru(game::FloorKind kind) {
         case game::FloorKind::Slaughterhouse: return "Скотобойня";
         case game::FloorKind::Metro:          return "Станция метро";
         case game::FloorKind::Reactor:        return "Реакторный блок";
+        case game::FloorKind::Vent_tower:     return "Вентбашня";
+        case game::FloorKind::Laundry:        return "Прачечная";
+        case game::FloorKind::Cantina:        return "Столовая";
+        case game::FloorKind::Clinic_lab:     return "Закрытый корпус";
         case game::FloorKind::Count:          break;
     }
     return "Сектор";
@@ -1232,7 +1236,7 @@ FloorRaidDossier floor_raid_dossier(game::FloorKind kind) {
         case game::FloorKind::Conduit:
             return {"СТЕКЛЯННЫЕ ГАЗОВЫЕ КАМЕРЫ, вертикальные шахты, высокое давление.",
                     "Противогаз ИП-4, химзащита, плотный боекомплект.",
-                    "Терминал Хрущнета, Токарка, Верстак, Койки, спецсхроны.", true};
+                    "Терминал Хрущнета, Лаборатория, Токарка, Верстак, Койки, спецсхроны.", true};
         case game::FloorKind::Infirmary:
             return {"Заражённые палаты, разлит спирт у боксов, утечки дезгаза и ПСИ-эхо.",
                     "Противогаз ИП-4, аптечки АИ-2, ПСИ-препараты; без искр!",
@@ -1257,6 +1261,22 @@ FloorRaidDossier floor_raid_dossier(game::FloorKind kind) {
             return {"ЧЕРЕНКОВСКАЯ ЗОНА РБМК: смертельный фон, ПСИ-резонанс, баки кислоты.",
                     "Полная химзащита + ИП-4, ПСИ-стабилизаторы, Дары Шва.",
                     "Терминал Хрущнета, Лаборатория, Токарка, Верстак, сейф БЩУ.", true};
+        case game::FloorKind::Vent_tower:
+            return {"Ярусы венткамер с обратными клапанами: сквозняки рвут пламя, конденсатные желоба скользкие.",
+                    "Фонарь, тёплая роба, лом; не курить у клапанов.",
+                    "Терминал Хрущнета, Токарка, Верстак.", false};
+        case game::FloorKind::Laundry:
+            return {"ПАРОВЫЕ КОТЛЫ НА АНТРЕСОЛИ и дезкамеры: кипяток и едкий пар в желобах.",
+                    "Водостойкая роба, противогаз ИП-4 от пара дезкамер, перчатки.",
+                    "Терминал Хрущнета, прачечные котлы и дренажный крест.", true};
+        case game::FloorKind::Cantina:
+            return {"Толпа в часы приёма пищи, ледяные камеры и кипящий цех раздатки.",
+                    "Свободный вес под продукты, лом для заклинивших дверей камер.",
+                    "Терминал Хрущнета, Касса, кухонный цех и камеры.", false};
+        case game::FloorKind::Clinic_lab:
+            return {"КАРАНТИННЫЙ ИЗОЛЯТОР: биоотходы коллектора и шлюзы дезинфекции.",
+                    "Противогаз ИП-4, халат или химзащита, дезраствор, бинты.",
+                    "Терминал Хрущнета, Лаборатория, боксы содержания.", true};
         case game::FloorKind::Count:
             break;
     }
@@ -1716,6 +1736,9 @@ void draw_screens(GameUiDispatchCtx& ctx) {
             if (gpu::imgui_font_heading()) ImGui::PopFont();
             ImGui::Separator();
             if (pendingDeleteSlot > 0) {
+                if (!ImGui::IsAnyItemActive() &&
+                    ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+                    pendingDeleteSlot = 0;
                 ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 280.0f);
                 ImGui::TextColored(
                     crt::kDanger,
@@ -1799,6 +1822,9 @@ void draw_screens(GameUiDispatchCtx& ctx) {
                 ImGui::Spacing();
             }
             if (pendingOverwriteSlot > 0) {
+                if (!ImGui::IsAnyItemActive() &&
+                    ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+                    pendingOverwriteSlot = 0;
                 ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 280.0f);
                 ImGui::TextColored(
                     crt::kAmber,
@@ -1946,6 +1972,9 @@ void draw_screens(GameUiDispatchCtx& ctx) {
             ImGui::Separator();
             if (ctx.refreshConsoleCtx) ctx.refreshConsoleCtx(ctx.cbUser);
             if (pendingPauseLoad) {
+                if (!ImGui::IsAnyItemActive() &&
+                    ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+                    pendingPauseLoad = false;
                 ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 260.0f);
                 ImGui::TextColored(
                     crt::kAmber,
