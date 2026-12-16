@@ -31,8 +31,69 @@ namespace {
 const game::NpcRef* live_ref(const HudContext& c) {
     if (!c.reg || !c.pool || c.player == entt::null || !c.reg->valid(c.player))
         return nullptr;
-    const auto* nr = c.reg->try_get<game::NpcRef>(c.player);
+    const auto* nr = c.reg->try_get<const game::NpcRef>(c.player);
     return (nr && c.pool->valid(nr->id)) ? nr : nullptr;
+}
+
+std::size_t utf8_prefix_by_chars(const char* s, std::size_t maxChars,
+                                 std::size_t maxBytes) {
+    if (!s || maxChars == 0u || maxBytes == 0u) return 0u;
+    std::size_t chars = 0u;
+    std::size_t bytes = 0u;
+    while (s[bytes] != '\0' && chars < maxChars) {
+        const unsigned char b = static_cast<unsigned char>(s[bytes]);
+        std::size_t step = 1u;
+        if ((b & 0x80u) == 0u) step = 1u;
+        else if ((b & 0xE0u) == 0xC0u) step = 2u;
+        else if ((b & 0xF0u) == 0xE0u) step = 3u;
+        else if ((b & 0xF8u) == 0xF0u) step = 4u;
+        if (bytes + step > maxBytes) break;
+        bool intact = true;
+        for (std::size_t k = 1u; k < step; ++k) {
+            if ((static_cast<unsigned char>(s[bytes + k]) & 0xC0u) != 0x80u) {
+                intact = false;
+                break;
+            }
+        }
+        if (!intact) break;
+        bytes += step;
+        ++chars;
+    }
+    return bytes;
+}
+
+void format_short_item_name(const char* name, std::size_t maxChars, char* out,
+                            std::size_t cap) {
+    if (!out || cap == 0u) return;
+    if (!name || !name[0]) {
+        out[0] = '\0';
+        return;
+    }
+    const std::size_t fullBytes = std::strlen(name);
+    const std::size_t prefixBytes =
+        utf8_prefix_by_chars(name, maxChars, cap - 1u);
+    if (prefixBytes >= fullBytes) {
+        std::memcpy(out, name, prefixBytes);
+        out[prefixBytes] = '\0';
+        return;
+    }
+    constexpr char kEllipsis[] = "…";
+    constexpr std::size_t kEllipsisBytes = sizeof(kEllipsis) - 1u;
+    const std::size_t cutChars = maxChars > 1u ? maxChars - 1u : 1u;
+    const std::size_t room =
+        cap > kEllipsisBytes + 1u ? cap - kEllipsisBytes - 1u : 0u;
+    const std::size_t cutBytes = utf8_prefix_by_chars(name, cutChars, room);
+    if (cutBytes > 0u) std::memcpy(out, name, cutBytes);
+    if (cutBytes + kEllipsisBytes < cap) {
+        std::memcpy(out + cutBytes, kEllipsis, kEllipsisBytes);
+        out[cutBytes + kEllipsisBytes] = '\0';
+    } else {
+        out[cutBytes] = '\0';
+    }
+}
+
+const char* hud_inv_key(const HudContext& c) {
+    return (c.keyInventory && c.keyInventory[0]) ? c.keyInventory : "I";
 }
 
 bool has_non_ws(const char* s) {
@@ -110,7 +171,7 @@ HpFlashState g_hpFlash{};
 
 float hud_psi01(const HudContext& c) {
     if (!c.reg || c.player == entt::null || !c.reg->valid(c.player)) return 1.0f;
-    const auto* rs = c.reg->try_get<game::RpgStats>(c.player);
+    const auto* rs = c.reg->try_get<const game::RpgStats>(c.player);
     if (!rs) return 1.0f;
     const std::uint16_t maxPsi = game::body_max_psi(*c.reg, c.player, c.tick);
     if (maxPsi == 0u) return 1.0f;
@@ -146,8 +207,8 @@ bool reload_progress(const HudContext& c, float& frac, float& remS) {
     const game::NpcRef* nr = live_ref(c);
     if (!nr || !c.reg) return false;
     const game::Inventory& inv = c.pool->inventory(nr->id);
-    const auto* eq = c.reg->try_get<game::Equipped>(c.player);
-    const auto* act = c.reg->try_get<game::Acting>(c.player);
+    const auto* eq = c.reg->try_get<const game::Equipped>(c.player);
+    const auto* act = c.reg->try_get<const game::Acting>(c.player);
     if (!eq || !act) return false;
     for (int h = 0; h < 2; ++h) {
         const game::ItemId hi = game::equipped_hand(inv, *eq, h == 1);
@@ -258,7 +319,7 @@ void draw_crosshair(const HudContext& c) {
     bool anyEmptyMag = false;
     if (const game::NpcRef* nr = live_ref(c)) {
         const game::Inventory& inv = c.pool->inventory(nr->id);
-        if (const auto* eq = c.reg->try_get<game::Equipped>(c.player)) {
+        if (const auto* eq = c.reg->try_get<const game::Equipped>(c.player)) {
             for (int h = 0; h < 2; ++h) {
                 const game::ItemId hi = game::equipped_hand(inv, *eq, h == 1);
                 const game::RangedDef* rd = game::ranged_for_item(hi);
@@ -300,7 +361,7 @@ void draw_crosshair(const HudContext& c) {
         tagY += rsz.y + 2.0f;
     }
     if (anyEmptyMag) {
-        const char* tag = "[МАГАЗИН ПУСТ]";
+        const char* tag = "[МАГАЗИН ПУСТ · R]";
         const ImVec2 sz = ImGui::CalcTextSize(tag);
         dl->AddText(ImVec2(center.x - sz.x * 0.5f, tagY), crt::kAmberU32, tag);
     }
@@ -411,7 +472,7 @@ void draw_hotbar(const HudContext& c) {
     const game::NpcRef* nr = live_ref(c);
     if (!nr) return;
     const game::Inventory& inv = c.pool->inventory(nr->id);
-    const auto* eq = c.reg->try_get<game::Equipped>(c.player);
+    const auto* eq = c.reg->try_get<const game::Equipped>(c.player);
     ImFont* sm = gpu::imgui_font_small();
     if (sm) ImGui::PushFont(sm);
     for (std::size_t i = 0; i < c.hotbarSlots.size(); ++i) {
@@ -424,22 +485,24 @@ void draw_hotbar(const HudContext& c) {
         if (valid) {
             const game::ItemSlot& sl = inv.slots[s];
             const game::RangedDef* rd = game::ranged_for_item(sl.item);
+            char shortName[64];
             if (rd && !game::ranged_is_thrown(sl.item)) {
+                format_short_item_name(game::item_name(sl.item), 10u, shortName, sizeof shortName);
                 const std::uint32_t mag = game::charge_of(sl);
                 ImGui::TextColored(mag == 0u ? crt::kDanger
                                              : (equipped ? crt::kAmber : crt::kPhosphor),
-                                   "[%zu] %.10s %u/%u", i + 1u,
-                                   game::item_name(sl.item),
+                                   "[%zu] %s %u/%u", i + 1u, shortName,
                                    static_cast<unsigned>(mag),
                                    static_cast<unsigned>(rd->magazine));
             } else if (sl.count > 1u) {
+                format_short_item_name(game::item_name(sl.item), 10u, shortName, sizeof shortName);
                 ImGui::TextColored(equipped ? crt::kAmber : crt::kPhosphor,
-                                   "[%zu] %.10s ×%u", i + 1u,
-                                   game::item_name(sl.item),
+                                   "[%zu] %s ×%u", i + 1u, shortName,
                                    static_cast<unsigned>(sl.count));
             } else {
+                format_short_item_name(game::item_name(sl.item), 12u, shortName, sizeof shortName);
                 ImGui::TextColored(equipped ? crt::kAmber : crt::kPhosphor,
-                                   "[%zu] %.12s", i + 1u, game::item_name(sl.item));
+                                   "[%zu] %s", i + 1u, shortName);
             }
         } else {
             ImGui::TextColored(crt::kMuted, "[%zu] —", i + 1u);
@@ -475,7 +538,7 @@ void draw_health(const HudContext& c) {
         ImGui::TextColored((frac <= 0.25f || fakeHp) ? crt::kAmber : crt::kPhosphor, "ЗДР %d/%d",
                            hp, mx);
     if (c.reg && c.player != entt::null && c.reg->valid(c.player)) {
-        if (const auto* rs = c.reg->try_get<game::RpgStats>(c.player)) {
+        if (const auto* rs = c.reg->try_get<const game::RpgStats>(c.player)) {
             const std::uint32_t pts =
                 static_cast<std::uint32_t>(rs->attrPoints) + game::perk_points(*rs);
             if (pts > 0u) {
@@ -545,7 +608,7 @@ bool psi_live(const HudContext& c) {
 
 void draw_psi(const HudContext& c) {
     if (!c.reg || c.player == entt::null || !c.reg->valid(c.player)) return;
-    const auto* rs = c.reg->try_get<game::RpgStats>(c.player);
+    const auto* rs = c.reg->try_get<const game::RpgStats>(c.player);
     if (!rs) return;
     const std::uint16_t maxPsi = game::body_max_psi(*c.reg, c.player, c.tick);
     const float p01 = maxPsi > 0u
@@ -564,7 +627,7 @@ void draw_psi(const HudContext& c) {
 bool hands_live(const HudContext& c) {
     const game::NpcRef* nr = live_ref(c);
     if (!nr) return false;
-    const auto* eq = c.reg->try_get<game::Equipped>(c.player);
+    const auto* eq = c.reg->try_get<const game::Equipped>(c.player);
     if (!eq) return false;
     const game::Inventory& inv = c.pool->inventory(nr->id);
     return game::equipped_hand(inv, *eq, false) != game::kInvalidItem ||
@@ -575,7 +638,7 @@ void draw_hands(const HudContext& c) {
     const game::NpcRef* nr = live_ref(c);
     if (!nr) return;
     const game::Inventory& inv = c.pool->inventory(nr->id);
-    const auto* eq = c.reg->try_get<game::Equipped>(c.player);
+    const auto* eq = c.reg->try_get<const game::Equipped>(c.player);
     if (!eq) return;
     const float wrapW = hud_corner_wrap_w();
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrapW);
@@ -589,7 +652,7 @@ void draw_hands(const HudContext& c) {
             const int at = game::equipped_index(inv, *eq, game::hand_slot(h == 1));
             const game::ActSlot hs =
                 h == 1 ? game::ActSlot::HandR : game::ActSlot::HandL;
-            const auto* act = c.reg->try_get<game::Acting>(c.player);
+            const auto* act = c.reg->try_get<const game::Acting>(c.player);
             const bool reloading =
                 act && game::acting_what(*act, hs, c.tick) == game::kActReload;
             if (reloading) {
@@ -769,14 +832,15 @@ void draw_status(const HudContext& c) {
         c.safeNoFlicker
             ? 1.0f
             : (0.78f + 0.22f * std::sin(static_cast<float>(c.tick) * 0.02f));
+    const char* invKey = hud_inv_key(c);
 
     if (player_critically_wounded(c)) {
         ImVec4 wc = crt::kDanger;
         wc.w = slowPulse;
-        ImGui::TextColored(wc, "[ТЯЖЁЛАЯ РАНА: ПРИМЕНИТЕ АПТЕЧКУ]");
+        ImGui::TextColored(wc, "[РАНА: АПТЕЧКА ИЛИ БИНТ · %s / 1-5]", invKey);
     }
     if (c.carryFrac > 1.0f) {
-        ImGui::TextColored(crt::kDanger, "[ПЕРЕГРУЗ: ШАГ ТЯЖЕЛЕЕ И ГРОМЧЕ]");
+        ImGui::TextColored(crt::kDanger, "[ПЕРЕГРУЗ: СБРОСЬТЕ ЛИШНЕЕ · %s]", invKey);
     } else if (c.carryFrac > 0.90f) {
         ImGui::TextColored(crt::kAmber, "[ТЯЖЁЛЫЙ ГРУЗ]");
     }
@@ -787,7 +851,8 @@ void draw_status(const HudContext& c) {
             if (wornPct <= 0) {
                 ImVec4 bc = crt::kDanger;
                 bc.w = slowPulse;
-                ImGui::TextColored(bc, "[СЛОМАНО: %s]", game::item_name(wornIt));
+                ImGui::TextColored(bc, "[СЛОМАНО: %s · ЗАМЕНИТЕ %s]",
+                                   game::item_name(wornIt), invKey);
             } else {
                 ImGui::TextColored(crt::kAmber, "[ИЗНОС: %s %d%%]",
                                    game::item_name(wornIt), wornPct);
@@ -798,14 +863,20 @@ void draw_status(const HudContext& c) {
         if (c.gas.gas > 0) {
             const bool mask = headIntact && game::item_valid(headItem);
             if (mask && chemResist >= 50) {
-                ImGui::TextColored(crt::kPhosphor, "[ГАЗ · ФИЛЬТР ДЕРЖИТ: %s · ХИМ %d%%]",
+                ImGui::TextColored(crt::kPhosphor, "[ГАЗ · ИП-4 ДЕРЖИТ: %s · %d%%]",
                                    game::item_name(headItem), chemResist);
             } else if (mask) {
-                ImGui::TextColored(crt::kAmber, "[ГАЗ · ЗАЩИТА СЛАБА: ХИМ %d%%]", chemResist);
+                ImGui::TextColored(crt::kAmber,
+                                   "[ГАЗ · СЛАБЫЙ ФИЛЬТР (%d%%) · СМЕНИТЕ %s]",
+                                   chemResist, invKey);
+            } else if (game::item_valid(headItem) && !headIntact) {
+                ImVec4 gc = crt::kDanger;
+                gc.w = slowPulse;
+                ImGui::TextColored(gc, "[ГАЗ · ПРОТИВОГАЗ СЛОМАН · %s]", invKey);
             } else {
                 ImVec4 gc = crt::kDanger;
                 gc.w = slowPulse;
-                ImGui::TextColored(gc, "[ОПАСНЫЙ ГАЗ · НЕТ ЗАЩИТЫ ИП-4!]");
+                ImGui::TextColored(gc, "[ГАЗ · НАДЕНЬТЕ ИП-4 · %s / 1-5]", invKey);
             }
         }
         if (c.gas.water >= kWaterWarnSubs) {
@@ -843,7 +914,7 @@ void draw_interact(const HudContext& c) {
 const game::ActWindow* deed_window(const HudContext& c) {
     if (!c.reg || c.player == entt::null || !c.reg->valid(c.player))
         return nullptr;
-    const auto* act = c.reg->try_get<game::Acting>(c.player);
+    const auto* act = c.reg->try_get<const game::Acting>(c.player);
     if (!act) return nullptr;
     const game::ActWindow& w = game::act_slot(*act, game::ActSlot::Body);
     if (!game::act_busy(w, c.tick) || w.action >= game::kActionCount ||
@@ -973,7 +1044,8 @@ void draw_alerts(const HudContext& c) {
         }
     }
     if (c.needsTick && c.needsTick->failed != 0)
-        ImGui::TextColored(crt::kDanger, "ИСТОЩЕНИЕ: ТЕРЯЕТЕ ЗДОРОВЬЕ");
+        ImGui::TextColored(crt::kDanger, "ИСТОЩЕНИЕ: ЕШЬТЕ ИЛИ ПЕЙТЕ [%s]",
+                           hud_inv_key(c));
     ImGui::PopTextWrapPos();
 }
 

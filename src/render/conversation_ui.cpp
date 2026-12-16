@@ -39,17 +39,20 @@ bool crt_button(const char* label, const ImVec4& accent,
 
 void draw_speaker_header(const char* header) {
     if (!header || !header[0]) return;
-    const char* sep = std::strstr(header, " · ");
+    constexpr char kSep[] = " · ";
+    constexpr std::size_t kSepBytes = sizeof(kSep) - 1u;
+    const char* sep = std::strstr(header, kSep);
     if (!sep) {
         ImGui::TextColored(crt::kAmber, "%s", header);
         return;
     }
     const std::size_t nameBytes = static_cast<std::size_t>(sep - header);
-    char nameBuf[128];
-    const std::size_t take = std::min(nameBytes, sizeof(nameBuf) - 1u);
+    char nameBuf[256];
+    const std::size_t take =
+        utf8_clamp_len(header, std::min(nameBytes, sizeof(nameBuf) - 1u));
     std::memcpy(nameBuf, header, take);
     nameBuf[take] = '\0';
-    const char* faction = sep + 3;
+    const char* faction = sep + kSepBytes;
     ImGui::TextColored(crt::kAmber, "%s", nameBuf);
     if (faction[0]) {
         const float avail = ImGui::GetContentRegionAvail().x;
@@ -62,7 +65,46 @@ void draw_speaker_header(const char* header) {
         }
     }
 }
-} // namespace
+
+const char* door_badge(const game::ConvOption& opt) {
+    if (opt.door == game::ConvDoor::Desire)
+        return opt.marked ? " [СДАТЬ]" : " [ДЕЛО]";
+    if (opt.door == game::ConvDoor::Barter) return " [ТОРГ]";
+    if (opt.door == game::ConvDoor::Program) return " [ИГРА]";
+    return opt.marked ? " [!]" : "";
+}
+
+void format_option_line(std::size_t idx, const game::ConvOption& opt, char* out,
+                        std::size_t cap) {
+    if (!out || cap == 0u) return;
+    const char* optText = opt.label ? opt.label : "";
+    const char* badge = door_badge(opt);
+    const std::size_t badgeLen = std::strlen(badge);
+    int prefixLen = 0;
+    if (idx < 9u) {
+        prefixLen = std::snprintf(out, cap, "[%zu] ", idx + 1u);
+    } else if (idx == 9u) {
+        prefixLen = std::snprintf(out, cap, "[0] ");
+    } else {
+        prefixLen = std::snprintf(out, cap, "%zu. ", idx + 1u);
+    }
+    const std::size_t prefixBytes =
+        prefixLen > 0 ? std::min<std::size_t>(static_cast<std::size_t>(prefixLen),
+                                              cap - 1u)
+                      : 0u;
+    const std::size_t reserve = badgeLen + 1u;
+    const std::size_t availBytes =
+        cap > prefixBytes + reserve ? cap - prefixBytes - reserve : 0u;
+    const std::size_t take = utf8_clamp_len(optText, availBytes);
+    if (take > 0u) std::memcpy(out + prefixBytes, optText, take);
+    std::size_t endPos = prefixBytes + take;
+    if (badgeLen > 0u && endPos + badgeLen < cap) {
+        std::memcpy(out + endPos, badge, badgeLen);
+        endPos += badgeLen;
+    }
+    out[endPos] = '\0';
+}
+}
 
 ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
                                    const char* line,
@@ -99,10 +141,11 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
     const bool hasLine = line && line[0];
     const char* spoken = hasLine ? line : "(молчит)";
     const float lineWrapW =
-        std::max(140.0f, ImGui::GetContentRegionAvail().x - 20.0f);
+        std::max(140.0f, ImGui::GetContentRegionAvail().x - 24.0f);
     const float spokenH =
         ImGui::CalcTextSize(spoken, nullptr, false, lineWrapW).y;
-    const float boxH = std::min(180.0f, spokenH + 16.0f);
+    const float maxLineBoxH = std::clamp(vp->WorkSize.y * 0.28f, 120.0f, 220.0f);
+    const float boxH = std::min(maxLineBoxH, spokenH + 20.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, crt::kChildBorder);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 8.0f));
     ImGui::PushStyleColor(ImGuiCol_Border, crt::kEdge);
@@ -116,17 +159,20 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
     ImGui::PopStyleVar(2);
     ImGui::Spacing();
 
-    const bool navAllowed = !ImGui::GetIO().WantTextInput;
+    const ImGuiIO& io = ImGui::GetIO();
+    const bool navAllowed = !io.WantTextInput;
+    const bool mouseMoved =
+        (io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f);
     bool navMoved = false;
-    if (navAllowed && ((ImGui::IsKeyPressed(ImGuiKey_UpArrow) ||
-                        ImGui::IsKeyPressed(ImGuiKey_W)) ||
+    if (navAllowed && (ImGui::IsKeyPressed(ImGuiKey_UpArrow) ||
+                       ImGui::IsKeyPressed(ImGuiKey_W) ||
                        ImGui::IsKeyPressed(ImGuiKey_GamepadDpadUp))) {
         if (st.sel > 0) --st.sel;
         else st.sel = static_cast<int>(n - 1u);
         navMoved = true;
     }
-    if (navAllowed && ((ImGui::IsKeyPressed(ImGuiKey_DownArrow) ||
-                        ImGui::IsKeyPressed(ImGuiKey_S)) ||
+    if (navAllowed && (ImGui::IsKeyPressed(ImGuiKey_DownArrow) ||
+                       ImGui::IsKeyPressed(ImGuiKey_S) ||
                        ImGui::IsKeyPressed(ImGuiKey_GamepadDpadDown))) {
         if (st.sel + 1 < static_cast<int>(n)) ++st.sel;
         else st.sel = 0;
@@ -162,57 +208,65 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
             break;
         }
     }
+    if (req.option < 0 && navAllowed && n >= 10u &&
+        (ImGui::IsKeyPressed(ImGuiKey_0, false) ||
+         ImGui::IsKeyPressed(ImGuiKey_Keypad0, false))) {
+        st.sel = 9;
+        req.option = 9;
+    }
+
+    const float baseWrapW =
+        std::max(120.0f, ImGui::GetContentRegionAvail().x - 16.0f);
+    const float maxOptsH =
+        std::clamp(vp->WorkSize.y * 0.44f, 160.0f, 340.0f);
+    float totalOptsH = 0.0f;
+    const float itemGap = ImGui::GetStyle().ItemSpacing.y;
+    const float lineMinH = ImGui::GetTextLineHeight();
+    for (std::size_t i = 0; i < n; ++i) {
+        char optBuf[1024];
+        format_option_line(i, options[i], optBuf, sizeof optBuf);
+        const float textH =
+            ImGui::CalcTextSize(optBuf, nullptr, false, baseWrapW).y;
+        totalOptsH += std::max(lineMinH, textH) + 6.0f + itemGap;
+    }
+    const bool useScrollBox = (totalOptsH > maxOptsH);
 
     ImGui::PushStyleColor(ImGuiCol_Header, crt::kFrameActive);
     ImGui::PushStyleColor(ImGuiCol_HeaderHovered, crt::kEdge);
     ImGui::PushStyleColor(ImGuiCol_HeaderActive, crt::kControlActive);
-    const bool useScrollBox = (n > 8u);
-    const float scrollH = std::min(320.0f, std::max(160.0f, vp->WorkSize.y * 0.42f));
     if (useScrollBox) {
-        ImGui::BeginChild("##conv_opts_scroll", ImVec2(0.0f, scrollH), true);
+        ImGui::BeginChild("##conv_opts_scroll", ImVec2(0.0f, maxOptsH), true);
     }
     const float wrapW =
-        std::max(120.0f, ImGui::GetContentRegionAvail().x - 10.0f);
+        std::max(120.0f, ImGui::GetContentRegionAvail().x - 12.0f);
     ImDrawList* dl = ImGui::GetWindowDrawList();
     for (std::size_t i = 0; i < n; ++i) {
         const bool selected = static_cast<int>(i) == st.sel;
-        const char* optText = options[i].label ? options[i].label : "";
         char optBuf[1024];
-        const int prefixLen =
-            std::snprintf(optBuf, sizeof optBuf, "[%zu] ", i + 1u);
-        const std::size_t prefixBytes =
-            prefixLen > 0 ? static_cast<std::size_t>(prefixLen) : 0u;
+        format_option_line(i, options[i], optBuf, sizeof optBuf);
         const bool isAmber = options[i].marked ||
                              options[i].door == game::ConvDoor::Barter;
-        const std::size_t reserve = options[i].marked ? 3u : 1u;
-        const std::size_t availBytes =
-            sizeof(optBuf) > prefixBytes + reserve
-                ? sizeof(optBuf) - prefixBytes - reserve
-                : 0u;
-        const std::size_t take = utf8_clamp_len(optText, availBytes);
-        std::memcpy(optBuf + prefixBytes, optText, take);
-        std::size_t endPos = prefixBytes + take;
-        if (options[i].marked && endPos + 2u < sizeof(optBuf)) {
-            optBuf[endPos++] = ' ';
-            optBuf[endPos++] = '!';
-        }
-        optBuf[endPos] = '\0';
+        const bool isProgram = options[i].door == game::ConvDoor::Program;
 
         const float textH =
             ImGui::CalcTextSize(optBuf, nullptr, false, wrapW).y;
-        const float rowH = std::max(ImGui::GetTextLineHeight(), textH) + 6.0f;
+        const float rowH = std::max(lineMinH, textH) + 6.0f;
         const ImVec2 rowStart = ImGui::GetCursorPos();
         const ImVec2 rowScreen = ImGui::GetCursorScreenPos();
         char selId[24];
         std::snprintf(selId, sizeof selId, "##answer%zu", i);
-        const ImVec4 textCol = isAmber
-                                   ? crt::kAmber
-                                   : (selected ? crt::kText : crt::kPhosphor);
+        const ImVec4 textCol = isAmber     ? crt::kAmber
+                             : isProgram   ? crt::kText
+                             : selected    ? crt::kText
+                                           : crt::kPhosphor;
         ImGui::PushStyleColor(ImGuiCol_Text, textCol);
         if (ImGui::Selectable(selId, selected, ImGuiSelectableFlags_AllowOverlap,
                               ImVec2(0.0f, rowH))) {
             st.sel = static_cast<int>(i);
             req.option = static_cast<int>(i);
+        }
+        if (mouseMoved && ImGui::IsItemHovered()) {
+            st.sel = static_cast<int>(i);
         }
         if (selected && navMoved && useScrollBox) {
             ImGui::SetScrollHereY(0.5f);
@@ -235,28 +289,37 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
     }
     ImGui::PopStyleColor(3);
 
-    if (navAllowed && (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
-                       ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false) ||
-                       ImGui::IsKeyPressed(ImGuiKey_E, false)))
+    if (req.option < 0 && navAllowed &&
+        (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
+         ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false) ||
+         ImGui::IsKeyPressed(ImGuiKey_Space, false) ||
+         ImGui::IsKeyPressed(ImGuiKey_E, false) ||
+         ImGui::IsKeyPressed(ImGuiKey_GamepadFaceDown, false))) {
         req.option = st.sel;
-    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) req.wantClose = true;
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+        ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
+        req.wantClose = true;
+    }
 
     ImGui::Separator();
-    if (n > 9u) {
-        ImGui::TextColored(crt::kPhosphorDim,
-                           "[1-9] быстрый выбор | W/S / Стрелки / Крестовина (%d/%zu) | PgUp PgDn Home End | Enter/E | Esc уйти",
-                           st.sel + 1, n);
+    if (n >= 10u) {
+        ImGui::TextColored(
+            crt::kPhosphorDim,
+            "[1-9, 0] быстрый ответ · W/S или стрелки (%d/%zu) · Enter/E · Esc уйти",
+            st.sel + 1, n);
     } else {
-        ImGui::TextColored(crt::kPhosphorDim,
-                           "[1-%zu] ответ | W/S / Стрелки / Крестовина + Enter/E | ЛКМ | Esc уйти",
-                           keyCap);
+        ImGui::TextColored(
+            crt::kPhosphorDim,
+            "[1-%zu] ответ · W/S или стрелки · Enter/E · ЛКМ · Esc уйти",
+            keyCap);
     }
     const bool anyMarked =
         std::any_of(options, options + n,
                     [](const game::ConvOption& o) { return o.marked; });
     if (anyMarked) {
         ImGui::TextColored(crt::kAmber,
-                           "«!» — у этого жильца готовое к сдаче дело");
+                           "[СДАТЬ] — можно закрыть поручение прямо сейчас");
     }
     ImGui::PopTextWrapPos();
     ImGui::End();
@@ -282,12 +345,14 @@ TellerUiRequest teller_ui_draw(std::int64_t banked, std::int64_t cash,
                      ImGuiWindowFlags_AlwaysAutoResize |
                      ImGuiWindowFlags_NoTitleBar);
     ImGui::PushTextWrapPos(0.0f);
-    ImGui::TextColored(crt::kAmber, "КАССА | %s", header ? header : "");
+    ImGui::TextColored(crt::kAmber, "КАССА · %s", header ? header : "");
     ImGui::Separator();
     ImGui::TextColored(crt::kPhosphor, "СЧЁТ:    %lld ₽",
                        static_cast<long long>(banked));
     ImGui::TextColored(crt::kPhosphor, "НАЛИЧКА: %lld ₽",
                        static_cast<long long>(cash));
+    ImGui::TextColored(crt::kPhosphorDim, "ВСЕГО:   %lld ₽",
+                       static_cast<long long>(banked + cash));
     ImGui::PopTextWrapPos();
     ImGui::Separator();
 
@@ -309,24 +374,31 @@ TellerUiRequest teller_ui_draw(std::int64_t banked, std::int64_t cash,
 
     ImGui::Spacing();
     ImGui::TextColored(crt::kPhosphorDim, "Снять наличкой:");
-    ImGui::BeginDisabled(banked <= 0);
     struct Preset {
         const char* label;
         std::int32_t amount;
+        bool isAll;
     };
     const std::int32_t allAmount =
         banked <= 0 ? 0
         : (banked > 2147483647LL ? 2147483647
                                  : static_cast<std::int32_t>(banked));
+    const std::int32_t quickT =
+        banked <= 0 ? 0 : static_cast<std::int32_t>(std::min<std::int64_t>(banked, 1000));
+    char allLbl[64];
+    std::snprintf(allLbl, sizeof allLbl, "[4] Всё (%lld ₽)",
+                  static_cast<long long>(banked > 0 ? banked : 0));
     const Preset kPresets[] = {
-        {"100 ₽", 100},
-        {"500 ₽", 500},
-        {"1000 ₽ [T]", 1000},
-        {"Всё", allAmount},
+        {"[1] 100 ₽", 100, false},
+        {"[2] 500 ₽", 500, false},
+        {"[3] 1000 ₽ [T]", 1000, false},
+        {allLbl, allAmount, true},
     };
     bool rowHasBtn = false;
     for (std::size_t i = 0; i < sizeof(kPresets) / sizeof(kPresets[0]); ++i) {
-        char btnId[32];
+        const bool canTake =
+            kPresets[i].isAll ? (banked > 0) : (banked >= kPresets[i].amount);
+        char btnId[96];
         std::snprintf(btnId, sizeof btnId, "%s##wd_%zu", kPresets[i].label, i);
         const float btnW = ImGui::CalcTextSize(btnId, nullptr, true).x +
                            ImGui::GetStyle().FramePadding.x * 2.0f;
@@ -336,28 +408,52 @@ TellerUiRequest teller_ui_draw(std::int64_t banked, std::int64_t cash,
                 rowRight)
             ImGui::SameLine();
         rowHasBtn = true;
+        ImGui::BeginDisabled(!canTake);
         if (crt_button(btnId, crt::kAmber)) {
             req.withdraw = true;
             req.withdrawAmount = kPresets[i].amount;
         }
+        ImGui::EndDisabled();
     }
-    ImGui::EndDisabled();
 
     ImGui::Separator();
     ImGui::PushTextWrapPos(0.0f);
     ImGui::TextColored(crt::kPhosphorDim,
-                       "Enter внести всё | T снять 1000 ₽ | Esc уйти");
+                       "Enter внести всё · [1-4] или T снять · Esc уйти");
     ImGui::PopTextWrapPos();
-    if (cash > 0 && (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
-                     ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false)))
+    const bool navAllowed = !ImGui::GetIO().WantTextInput;
+    if (navAllowed && cash > 0 &&
+        (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
+         ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false) ||
+         ImGui::IsKeyPressed(ImGuiKey_GamepadFaceDown, false))) {
         req.depositAll = true;
-    if (banked > 0 && ImGui::IsKeyPressed(ImGuiKey_T, false)) {
-        req.withdraw = true;
-        req.withdrawAmount = 1000;
     }
-    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) req.close = true;
+    if (navAllowed && banked > 0) {
+        for (std::size_t i = 0; i < sizeof(kPresets) / sizeof(kPresets[0]); ++i) {
+            const bool canTake =
+                kPresets[i].isAll ? (banked > 0) : (banked >= kPresets[i].amount);
+            if (!canTake) continue;
+            const ImGuiKey nk =
+                static_cast<ImGuiKey>(ImGuiKey_1 + static_cast<int>(i));
+            const ImGuiKey pk =
+                static_cast<ImGuiKey>(ImGuiKey_Keypad1 + static_cast<int>(i));
+            if (ImGui::IsKeyPressed(nk, false) || ImGui::IsKeyPressed(pk, false)) {
+                req.withdraw = true;
+                req.withdrawAmount = kPresets[i].amount;
+                break;
+            }
+        }
+        if (!req.withdraw && ImGui::IsKeyPressed(ImGuiKey_T, false)) {
+            req.withdraw = true;
+            req.withdrawAmount = quickT;
+        }
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+        ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
+        req.close = true;
+    }
     ImGui::End();
     return req;
 }
 
-} // namespace giga
+}

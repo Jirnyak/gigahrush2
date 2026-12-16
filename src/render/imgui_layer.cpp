@@ -34,6 +34,7 @@ float g_userScale = 1.0f;
 int g_colorblindMode = 0;
 int g_appliedColorblindMode = -1;
 bool g_isDeckRes = false;
+bool g_appliedDeckRes = false;
 
 constexpr float kFontBodyPx = 16.0f;
 constexpr float kFontHeadingPx = 21.0f;
@@ -77,41 +78,42 @@ void apply_crt_palette(ImGuiStyle& st, int cbMode) {
     ImVec4 muted{0.34f, 0.58f, 0.36f, 1.00f};
     ImVec4 phosphor = crt::kPhosphor;
     ImVec4 amber = crt::kAmber;
-    ImVec4 danger = crt::kDanger;
     ImVec4 edge = crt::kEdge;
     ImVec4 active = crt::kControlActive;
     ImVec4 frameAct = crt::kFrameActive;
+    ImVec4 selBg = crt::kTextSelectedBg;
+    ImVec4 rowAlt = crt::kTableRowAlt;
 
     if (cbMode == 1) {
-        // Протанопия: высококонтрастный сине-жёлтый спектр
         text = ImVec4(0.86f, 0.94f, 1.00f, 1.00f);
         muted = ImVec4(0.46f, 0.60f, 0.78f, 1.00f);
         phosphor = ImVec4(0.35f, 0.78f, 1.00f, 1.00f);
         amber = ImVec4(1.00f, 0.86f, 0.28f, 1.00f);
-        danger = ImVec4(1.00f, 0.55f, 0.22f, 1.00f);
         edge = ImVec4(0.16f, 0.34f, 0.52f, 1.00f);
         frameAct = ImVec4(0.18f, 0.40f, 0.62f, 1.00f);
         active = ImVec4(0.22f, 0.48f, 0.72f, 1.00f);
+        selBg = ImVec4(0.18f, 0.42f, 0.66f, 0.58f);
+        rowAlt = ImVec4(0.05f, 0.10f, 0.16f, 0.42f);
     } else if (cbMode == 2) {
-        // Дейтеранопия: бирюзово-золотой спектр
         text = ImVec4(0.84f, 0.97f, 0.96f, 1.00f);
         muted = ImVec4(0.42f, 0.64f, 0.64f, 1.00f);
         phosphor = ImVec4(0.26f, 0.90f, 0.86f, 1.00f);
         amber = ImVec4(1.00f, 0.82f, 0.24f, 1.00f);
-        danger = ImVec4(0.96f, 0.45f, 0.65f, 1.00f);
         edge = ImVec4(0.12f, 0.36f, 0.38f, 1.00f);
         frameAct = ImVec4(0.14f, 0.44f, 0.46f, 1.00f);
         active = ImVec4(0.18f, 0.52f, 0.55f, 1.00f);
+        selBg = ImVec4(0.14f, 0.46f, 0.48f, 0.58f);
+        rowAlt = ImVec4(0.04f, 0.11f, 0.12f, 0.42f);
     } else if (cbMode == 3) {
-        // Тританопия: бирюзово-коралловый спектр
         text = ImVec4(0.88f, 0.98f, 0.96f, 1.00f);
         muted = ImVec4(0.46f, 0.64f, 0.66f, 1.00f);
         phosphor = ImVec4(0.30f, 0.92f, 0.84f, 1.00f);
         amber = ImVec4(1.00f, 0.62f, 0.52f, 1.00f);
-        danger = ImVec4(1.00f, 0.32f, 0.42f, 1.00f);
         edge = ImVec4(0.14f, 0.36f, 0.36f, 1.00f);
         frameAct = ImVec4(0.16f, 0.42f, 0.42f, 1.00f);
         active = ImVec4(0.20f, 0.50f, 0.50f, 1.00f);
+        selBg = ImVec4(0.16f, 0.46f, 0.44f, 0.58f);
+        rowAlt = ImVec4(0.04f, 0.11f, 0.11f, 0.42f);
     }
 
     c[ImGuiCol_Text] = text;
@@ -160,14 +162,13 @@ void apply_crt_palette(ImGuiStyle& st, int cbMode) {
     c[ImGuiCol_TableBorderStrong] = edge;
     c[ImGuiCol_TableBorderLight] = muted;
     c[ImGuiCol_TableRowBg] = crt::kTransparent;
-    c[ImGuiCol_TableRowBgAlt] = crt::kTableRowAlt;
-    c[ImGuiCol_TextSelectedBg] = crt::kTextSelectedBg;
+    c[ImGuiCol_TableRowBgAlt] = rowAlt;
+    c[ImGuiCol_TextSelectedBg] = selBg;
     c[ImGuiCol_DragDropTarget] = amber;
     c[ImGuiCol_NavHighlight] = phosphor;
     c[ImGuiCol_NavWindowingHighlight] = phosphor;
     c[ImGuiCol_NavWindowingDimBg] = crt::kDimOverlay;
     c[ImGuiCol_ModalWindowDimBg] = crt::kModalDimBg;
-    (void)danger;
 }
 
 float compute_ui_scale(SDL_Window* window, const ImGuiIO& io) {
@@ -415,6 +416,7 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
     g_hasBaseStyle = true;
     g_appliedScale = 1.0f;
     g_appliedColorblindMode = g_colorblindMode;
+    g_appliedDeckRes = false;
     g_backendReady = true;
     ready_ = true;
     return true;
@@ -431,15 +433,17 @@ void ImGuiLayer::begin_frame() {
     ImGui_ImplSDL3_NewFrame();
     ImGuiIO& io = ImGui::GetIO();
     const float scale = compute_ui_scale(g_window, io);
-    // Резкость: атлас пересобирается в нативном пиксельном размере, FontGlobalScale
-    // остаётся для битмап-скейла только когда своего TTF нет вовсе
-    if (g_backendReady && std::fabs(scale - g_fontAtlasScale) > 0.01f &&
-        !g_fontBytes.empty() && rebuild_fonts_at_scale(scale)) {
-        ImGui_ImplVulkan_CreateFontsTexture();
+    // Ждём GPU до пересборки атласа: предыдущий кадр может ещё читать старую VkImageView шрифта
+    if (g_backendReady && std::fabs(scale - g_fontAtlasScale) > 0.02f &&
+        !g_fontBytes.empty()) {
+        if (dev_ && dev_->device != VK_NULL_HANDLE) vkDeviceWaitIdle(dev_->device);
+        if (rebuild_fonts_at_scale(scale)) ImGui_ImplVulkan_CreateFontsTexture();
     }
     io.FontGlobalScale = g_fontAtlasScale > 0.0f ? 1.0f : scale;
     const bool paletteChanged = (g_colorblindMode != g_appliedColorblindMode);
-    if (g_hasBaseStyle && (std::abs(scale - g_appliedScale) > 0.01f || paletteChanged)) {
+    const bool deckChanged = (g_isDeckRes != g_appliedDeckRes);
+    if (g_hasBaseStyle &&
+        (std::abs(scale - g_appliedScale) > 0.01f || paletteChanged || deckChanged)) {
         if (paletteChanged) {
             apply_crt_palette(g_baseStyle, g_colorblindMode);
             g_appliedColorblindMode = g_colorblindMode;
@@ -452,6 +456,7 @@ void ImGuiLayer::begin_frame() {
             if (padY > st.FramePadding.y) st.FramePadding.y = padY;
         }
         g_appliedScale = scale;
+        g_appliedDeckRes = g_isDeckRes;
     }
     ImGui::NewFrame();
 }
@@ -486,6 +491,7 @@ void ImGuiLayer::destroy() {
     g_hasBaseStyle = false;
     g_appliedScale = 1.0f;
     g_appliedColorblindMode = -1;
+    g_appliedDeckRes = false;
     g_fontAtlasScale = 0.0f;
     g_backendReady = false;
     dev_ = nullptr;

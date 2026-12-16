@@ -172,31 +172,33 @@ void draw_crt_frame_and_scan(ImDrawList* dl, float w, float h, float clockSec,
     dl->AddLine(ImVec2(x1, y1), ImVec2(x1 - corner, y1), accentCol, 2.0f);
     dl->AddLine(ImVec2(x1, y1), ImVec2(x1, y1 - corner), accentCol, 2.0f);
 
-    // Верхняя служебная строка терминала
     const bool narrow = w < 640.0f;
     const char* leftHdr =
         titleMode
-            ? (narrow ? "ЭВМ-86 // ТЕРМИНАЛ ГИГАХРУЩА"
-                      : "ЭВМ-86 // ТЕРМИНАЛ ГИГАХРУЩА · ДОПУСК СМЕНЫ")
-            : (narrow ? "ЭВМ-86 // ГИГАХРУЩ-2 · СЕКТОР №6"
-                      : "ЭВМ-86 // ГОСКОМБЛОК · ГИГАХРУЩ-2 · УЗЕЛ СЕКТОРА №6");
+            ? (narrow ? "ЭВМ-86 · ТЕРМИНАЛ ГИГАХРУЩА"
+                      : "ЭВМ-86 · ТЕРМИНАЛ ГИГАХРУЩА · ДОПУСК СМЕНЫ")
+            : (narrow ? "ЭВМ-86 · ГИГАХРУЩ-2 · 6-Й ЭТАЖ"
+                      : "ЭВМ-86 · ГОСКОМБЛОК · ГИГАХРУЩ-2 · ОПОРНЫЙ 6-Й ЭТАЖ");
     const float hdrY = pad + 8.0f;
+    const ImVec2 ls = ImGui::CalcTextSize(leftHdr);
     dl->AddText(ImVec2(pad + 14.0f, hdrY),
                 with_alpha(crt::kPhosphorU32, titleMode ? 185u : 230u), leftHdr);
     if (!narrow) {
         const float pulse = 0.5f + 0.5f * std::sin(clockSec * 5.2f);
-        const char* rightHdr = titleMode ? "ВЕРТИКАЛЬ #15 .. #-2"
+        const char* rightHdr = titleMode ? "ВЕРТИКАЛЬ: ЭТАЖИ ОТ -2 ДО 20"
                                          : "КАНАЛ УСТОЙЧИВ · 50 ГЦ";
         const ImVec2 rs = ImGui::CalcTextSize(rightHdr);
         const float rx = w - pad - 14.0f - rs.x;
-        const float dotR = 3.5f;
-        const ImU32 dotCol =
-            with_alpha(crt::kPhosphorU32,
-                       static_cast<std::uint8_t>(110.0f + 145.0f * pulse));
-        dl->AddCircleFilled(ImVec2(rx - 12.0f, hdrY + rs.y * 0.5f), dotR, dotCol);
-        dl->AddText(ImVec2(rx, hdrY),
-                    with_alpha(crt::kPhosphorDimU32, titleMode ? 175u : 225u),
-                    rightHdr);
+        if (pad + 14.0f + ls.x + 28.0f < rx) {
+            const float dotR = 3.5f;
+            const ImU32 dotCol =
+                with_alpha(crt::kPhosphorU32,
+                           static_cast<std::uint8_t>(110.0f + 145.0f * pulse));
+            dl->AddCircleFilled(ImVec2(rx - 12.0f, hdrY + rs.y * 0.5f), dotR, dotCol);
+            dl->AddText(ImVec2(rx, hdrY),
+                        with_alpha(crt::kPhosphorDimU32, titleMode ? 175u : 225u),
+                        rightHdr);
+        }
     }
     const float lineH = ImGui::GetTextLineHeight();
     dl->AddLine(ImVec2(pad + 8.0f, hdrY + lineH + 6.0f),
@@ -207,15 +209,17 @@ void draw_crt_frame_and_scan(ImDrawList* dl, float w, float h, float clockSec,
 void draw_evm86_briefing(ImDrawList* dl, float w, float h, float phaseTime,
                          float clockSec, bool assembled) {
     const bool narrow = w < 680.0f;
+    const float pad = std::clamp(std::min(w, h) * 0.022f, 10.0f, 22.0f);
     const float boxW =
         std::clamp(w * 0.72f, std::min(340.0f, std::max(220.0f, w - 24.0f)), 780.0f);
     const float lineH = std::max(16.0f, ImGui::GetTextLineHeightWithSpacing());
-    const float boxH = std::clamp(lineH * 6.4f + 34.0f, 132.0f,
-                                  std::max(132.0f, h * 0.23f));
+    const float barH = lineH + 6.0f;
+    const float minNeedH = barH + 28.0f + lineH * 4.0f + 8.0f;
+    const float boxH = std::clamp(minNeedH, 132.0f, std::max(132.0f, h * 0.30f));
     const float boxX = (w - boxW) * 0.5f;
-    // Оставляем нижний запас до y = 0.68 * h для подписи и подсказки экрана интро
+    // Оставляем зазор до y = 0.68 * h для подписи интро из app_ui_dispatch.cpp
     const float maxBottom = h * 0.655f;
-    const float boxY = std::min(h * 0.435f, std::max(h * 0.36f, maxBottom - boxH));
+    const float boxY = std::min(h * 0.435f, std::max(h * 0.32f, maxBottom - boxH));
 
     const ImVec2 p0(boxX, boxY);
     const ImVec2 p1(boxX + boxW, boxY + boxH);
@@ -225,15 +229,14 @@ void draw_evm86_briefing(ImDrawList* dl, float w, float h, float phaseTime,
                 ImVec2(p1.x - 3.0f, p1.y - 3.0f),
                 with_alpha(crt::kCellEdgeU32, 120u), 0.0f, 0, 1.0f);
 
-    const float barH = lineH + 6.0f;
     dl->AddRectFilled(ImVec2(p0.x + 1.0f, p0.y + 1.0f),
                       ImVec2(p1.x - 1.0f, p0.y + barH),
                       IM_COL32(12, 34, 15, 220));
     dl->AddLine(ImVec2(p0.x, p0.y + barH), ImVec2(p1.x, p0.y + barH),
                 crt::kCellEdgeU32, 1.0f);
 
-    const char* title = narrow ? "ВВОД В СМЕНУ // ЭВМ-86"
-                               : "ПРОТОКОЛ ВВОДА В СМЕНУ // БЛОК-ТЕРМИНАЛ ЭВМ-86";
+    const char* title = narrow ? "ВВОД В СМЕНУ · ЭВМ-86"
+                               : "ВВОД В СМЕНУ · БЛОК-ТЕРМИНАЛ ЭВМ-86";
     dl->AddText(ImVec2(p0.x + 12.0f, p0.y + 4.0f), crt::kPhosphorU32, title);
 
     // Индикатор прогресса инициализации секторов справа в шапке панели
@@ -275,17 +278,17 @@ void draw_evm86_briefing(ImDrawList* dl, float w, float h, float phaseTime,
     };
     static constexpr BootLine kLines[] = {
         {0.25f, 52.0f, crt::kPhosphorU32, "[OK] ",
-         "КОНТУР БАШНИ: ЭТАЖИ #6 (ХРУЩИ) .. #-2 (РЕАКТОР)",
-         "КОНТУР: ЭТАЖИ #6 .. #-2"},
+         "КОНТУР БАШНИ: 20 ЭТАЖЕЙ (ОТ РЕАКТОРА -2 ДО КРИОСВОДА 20)",
+         "КОНТУР: ЭТАЖИ ОТ -2 ДО 20"},
         {0.90f, 52.0f, crt::kPhosphorU32, "[OK] ",
-         "ГЕРМОЗАТВОРЫ И ЛИФТОВЫЕ ШАХТЫ ОПОРНОГО БЛОКА #6 ГОТОВЫ",
-         "ГЕРМОЗАТВОРЫ И ЛИФТЫ #6 ГОТОВЫ"},
+         "ГЕРМОЗАТВОРЫ И ЛИФТЫ 6-ГО ЭТАЖА (ХРУЩИ) В РАБОТЕ",
+         "ГЕРМОЗАТВОРЫ И ЛИФТЫ ГОТОВЫ"},
         {1.55f, 50.0f, crt::kAmberU32, "[!!] ",
          "САМОСБОР: ПО СИРЕНЕ УКРОЙТЕСЬ ЗА ГЕРМОДВЕРЬЮ ИЛИ В ЛИФТЕ",
          "САМОСБОР: ЗАДРАЙТЕ ГЕРМОДВЕРЬ!"},
         {2.25f, 44.0f, crt::kPhosphorU32, "> ",
-         "ВАХТА ПРИНЯТА. БЕРЕГИТЕ ФИЛЬТРЫ, ПАТРОНЫ И СХРОН НА #6.",
-         "ВАХТА ПРИНЯТА. БЕРЕГИТЕ СХРОН."},
+         "ВАХТА ПРИНЯТА. В ГАЗЕ ДЕРЖИТ ИП-4, БЕРЕГИТЕ ПАТРОНЫ И СХРОН.",
+         "ВАХТА ПРИНЯТА. БЕРЕГИТЕ ИП-4 И СХРОН."},
     };
 
     dl->PushClipRect(ImVec2(p0.x + 8.0f, progY + 10.0f),
@@ -340,7 +343,6 @@ void draw_evm86_briefing(ImDrawList* dl, float w, float h, float phaseTime,
 
     dl->PopClipRect();
 
-    // Подсказка мгновенного пропуска ещё до окончания сборки частиц
     if (!assembled) {
         const char* skipHint =
             narrow ? "[ ЛЮБАЯ КЛАВИША / КЛИК — ПРОПУСТИТЬ ]"
@@ -348,7 +350,8 @@ void draw_evm86_briefing(ImDrawList* dl, float w, float h, float phaseTime,
         const ImVec2 hs = ImGui::CalcTextSize(skipHint);
         const float pulse = 0.55f + 0.45f * std::sin(clockSec * 3.8f);
         const std::uint8_t a = static_cast<std::uint8_t>(110.0f + 115.0f * pulse);
-        const float hy = std::max(p1.y + 18.0f, h - 46.0f);
+        const float hy =
+            std::min(h - pad - hs.y - 6.0f, std::max(p1.y + 14.0f, h - 46.0f));
         dl->AddText(ImVec2((w - hs.x) * 0.5f, hy),
                     with_alpha(crt::kPhosphorDimU32, a), skipHint);
     }
