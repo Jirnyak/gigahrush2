@@ -1539,6 +1539,20 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 ++count;
             }
         }
+        const int tlx = wrap_macro(static_cast<int>(sb.x0) + 5);
+        const std::uint32_t tlci = kh_ci(tlx, dyFuel, pz);
+        if (!court_busy(tlci) && grid.mask(tlx, dyFuel, pz).empty() &&
+            grid.mask(tlx, dyFuel, pz + 1).empty() &&
+            surface_face_at(grid, tlx, dyFuel, kKhrushiSlabZ, upFace).columns >= 56) {
+            const PropId toolId =
+                (si & 1u) == 0u ? PropId::Crowbar : PropId::Hammer;
+            if (place_prop_standing(reg, world, layer, tlx, dyFuel,
+                                    kKhrushiSlabZ, upFace, anchor_face_pack(0, +1),
+                                    toolId) != entt::null) {
+                courtUsed.push_back(tlci);
+                ++count;
+            }
+        }
         const int dxBox = wrap_macro(static_cast<int>(sb.x0) + 6);
         const std::uint32_t bci = kh_ci(dxBox, dyFuel, pz);
         if (!court_busy(bci) && grid.mask(dxBox, dyFuel, pz).empty() &&
@@ -1650,6 +1664,24 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 be != entt::null) {
                 attach_prop_interact(reg, be, interact_row("bench"));
                 courtUsed.push_back(bci);
+                ++count;
+            }
+        }
+
+        const int rwX = wrap_macro(static_cast<int>(e.x) - 3 * fdx);
+        const int rwY = wrap_macro(static_cast<int>(e.y) - 3 * fdy);
+        const int raX = wrap_macro(rwX + e.dx);
+        const int raY = wrap_macro(rwY + e.dy);
+        const std::uint32_t raci = kh_ci(raX, raY, wz);
+        if ((di & 1u) != 0u && !court_busy(raci) &&
+            grid.mask(raX, raY, wz).empty() &&
+            grid.mask(raX, raY, wz + 1).empty() &&
+            surface_face_at(grid, raX, raY, kKhrushiSlabZ, upFace).columns >= 56 &&
+            surface_face_at(grid, rwX, rwY, wz, wallFace).columns >= 32) {
+            if (place_prop_standing(reg, world, layer, raX, raY, kKhrushiSlabZ,
+                                    upFace, wallFace, PropId::Radiator) !=
+                entt::null) {
+                courtUsed.push_back(raci);
                 ++count;
             }
         }
@@ -1898,6 +1930,29 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
             count += cp;
             furnished += cp;
             if (cp == 0u) ++noSpot;
+            if (hasFloorInfo && declared[kVerbToilet] > 0) {
+                const std::uint32_t mh = hash_u32(
+                    salt ^ 0x4D454431u ^
+                    (static_cast<std::uint32_t>(id) * 0x9E3779B9u));
+                if (const Entity mc = try_place_room_item(
+                        id, rboxes[0], floorCz, sff, hFloor, pl, mh,
+                        PropId::MedicineCabinet, 0.600f, 0.180f, 0.480f);
+                    mc != entt::null) {
+                    attach_crate(reg, mc, container_row("med_cabinet"),
+                                 ctx.number, hash_u32(mh ^ 0xC2B2AE35u));
+                    ++count;
+                    ++crates;
+                }
+                const std::uint32_t rh = hash_u32(
+                    salt ^ 0x52414432u ^
+                    (static_cast<std::uint32_t>(id) * 0x85EBCA6Bu));
+                if (try_place_room_item(id, rboxes[0], floorCz, sff, hFloor, pl,
+                                        rh, PropId::Radiator, 0.860f, 0.180f,
+                                        0.620f) != entt::null) {
+                    ++count;
+                    ++furnished;
+                }
+            }
             if (hasFloorInfo && declared[kVerbEat] > 0) {
                 const std::uint32_t kh = hash_u32(
                     salt ^ 0x4B495443u ^ (static_cast<std::uint32_t>(id) * 0x9E3779B9u));
@@ -2007,6 +2062,17 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
             if (try_place_room_item(id, rboxes[0], floorCz, sff, hFloor, pl,
                                     rh, PropId::Radiator,
                                     0.860f, 0.180f, 0.620f) != entt::null) {
+                ++count;
+                ++furnished;
+            }
+        }
+        if (declared[kVerbSleep] > 0) {
+            const std::uint32_t rh2 = hash_u32(
+                salt ^ 0x4241544152u ^
+                (static_cast<std::uint32_t>(id) * 0x27220A95u));
+            if (try_place_room_item(id, rboxes[0], floorCz, sff, hFloor, pl,
+                                    rh2, PropId::Radiator, 0.860f, 0.180f,
+                                    0.620f) != entt::null) {
                 ++count;
                 ++furnished;
             }
