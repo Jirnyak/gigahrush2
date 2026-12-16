@@ -337,6 +337,12 @@ void met_stamp_rock_and_vault(MacroGrid& g, SubField<CellType>& sm,
                 put_bits(g, sm, x, y, 2, 7, kMetAllBits, rub);
                 continue;
             }
+            if (met_in_secret_s2(x, y, lay)) {
+                for (int wz = 0; wz < 7; ++wz)
+                    put_bits(g, sm, x, y, 2, wz, kMetAllBits, asphalt);
+                put_bits(g, sm, x, y, 2, 7, kMetAllBits, met_mats().rubber);
+                continue;
+            }
             for (int wz = 0; wz < 7; ++wz)
                 put_bits(g, sm, x, y, 2, wz, kMetAllBits, conc);
             const bool platEdge =
@@ -759,8 +765,9 @@ void met_stamp_secrets(MacroGrid& g, SubField<CellType>& sm,
     const int s2x0 = lay.s2North != 0 ? 58 : 45;
     const int s2yBar = lay.s2North != 0 ? 78 : 43;
     for (int x = s2x0; x <= s2x0 + 3; ++x) {
+        const bool jamb = (x == s2x0 || x == s2x0 + 3);
         for (int z = 3; z <= 5; ++z) {
-            const CellType m = ((x + z) & 1) == 0 ? rust : tin;
+            const CellType m = jamb ? pipe : (((x + z) & 1) == 0 ? rust : tin);
             for (int wz = 0; wz < kSubDim; ++wz) {
                 const bool eyeSlit =
                     (z == 4 && x == s2x0 + 1 && (wz == 2 || wz == 3));
@@ -804,6 +811,9 @@ void met_stamp_secrets(MacroGrid& g, SubField<CellType>& sm,
                      wz < 3 ? kMetAllBits : 0x003C7E7E3C000000ull,
                      (wz & 1) == 0 ? rubble : rust);
     }
+    for (int z = 3; z <= 4; ++z) {
+        met_stamp_thin_wall(g, sm, blockX, 28, z, 0, plaster);
+    }
 
     for (int line = 0; line < 2; ++line) {
         const MetStationSpec& st = kMetStations[line];
@@ -824,6 +834,10 @@ void met_stamp_secrets(MacroGrid& g, SubField<CellType>& sm,
                 put_bits(g, sm, x + 4, st.yPlatN1 - 3, 3, wz, kMetWallX34,
                          wz == 3 ? tread : brick);
             }
+            for (int wz = 0; wz < 3; ++wz) {
+                put_bits(g, sm, x + 1, st.yPlatS0 + 3, 3, wz, kMetEdgeY0, rust);
+                put_bits(g, sm, x + 3, st.yPlatN1 - 3, 3, wz, kMetEdgeY7, rust);
+            }
             put_bits(g, sm, x + 2, st.yPlatS0 + 2, 3, 0, 0x0024420000244200ull,
                      glass);
         }
@@ -834,6 +848,9 @@ void met_stamp_secrets(MacroGrid& g, SubField<CellType>& sm,
             put_bits(g, sm, lay.rubbleX, y, 3, wz, kMetWallY34,
                      wz == 3 ? rust : rubble);
         put_bits(g, sm, lay.rubbleX + 1, y, 3, 0, 0x0042240000422400ull, glass);
+    }
+    for (int z = 3; z <= 4; ++z) {
+        met_stamp_thin_wall(g, sm, lay.rubbleX, 59, z, 1, plaster);
     }
     for (int y = 40; y <= 80; y += 6) {
         put_bits(g, sm, 16, y, 7, 7, kMetWallY34, pipe);

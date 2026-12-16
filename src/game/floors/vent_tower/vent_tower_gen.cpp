@@ -182,7 +182,10 @@ void stamp_base_and_shell(MacroGrid& g, SubField<CellType>& sm) {
                 if (m == kShaftR + 1) {
                     const bool inHub80 = (x >= 75 && x <= 85 && y >= 75 && y <= 85);
                     const bool arch = z <= kBaseZ + 5 && (dx <= 2 || dy <= 2);
-                    if (inHub80 || arch) continue;
+                    const bool s2Portal = (x == kShaftCz - kShaftR - 1) &&
+                                          (y == kShaftCz + 9 || y == kShaftCz + 10) &&
+                                          (z >= kBaseZ + 1 && z <= kBaseZ + 3);
+                    if (inHub80 || arch || s2Portal) continue;
                     bool obsWin = false;
                     for (int t = 0; t < kTierCount; ++t) {
                         const int wz = kTierWalkZ[t];
@@ -638,23 +641,72 @@ void stamp_mach_rooms(MacroGrid& g, SubField<CellType>& sm) {
 
 void stamp_gas_pockets(MacroGrid& g, SubField<CellType>& sm,
                        const VtSeedLayout& lay) {
-    for (int q = 0; q < 4; ++q) {
-        if (((lay.gasBits >> q) & 1u) == 0u) continue;
-        const int sx = (q & 1) == 0 ? -1 : 1;
-        const int sy = q < 2 ? -1 : 1;
-        const int capZ = kTierWalkZ[q] + 6;
-        for (int dy = -6; dy <= 6; ++dy) {
-            for (int dx = -6; dx <= 6; ++dx) {
-                const int r2 = dx * dx + dy * dy;
-                if (r2 > 36) continue;
-                const int px = kShaftCz + sx * 8 + dx;
-                const int py = kShaftCz + sy * 8 + dy;
-                put_cell(g, sm, px, py, capZ, mats().concrete);
-                if (r2 >= 25) put_cell(g, sm, px, py, capZ - 1,
-                                       mats().asbestos_slate);
+    auto stamp_toxic_basin_and_bypass = [&](int bx0, int by0, int walkZ) {
+        const int fz = walkZ - 1;
+        for (int dy = 0; dy <= 3; ++dy) {
+            for (int dx = 0; dx <= 4; ++dx) {
+                const int px = bx0 + dx;
+                const int py = by0 + dy;
+                put_cell(g, sm, px, py, fz, mats().dirty_concrete);
+                put_bits(g, sm, px, py, fz, 7, kAllBits, mats().asphalt);
+                const bool rim = (dx == 0 || dx == 4 || dy == 0 || dy == 3);
+                if (rim) {
+                    for (int wz = 0; wz < 3; ++wz)
+                        put_bits(g, sm, px, py, walkZ, wz, kAllBits,
+                                 wz == 2 ? mats().tread : mats().asbestos_slate);
+                }
             }
         }
+        const int bypassZ = walkZ + 2;
+        for (int dx = 0; dx <= 4; ++dx) {
+            stamp_catwalk_cell(g, sm, bx0 + dx, by0 + 1, bypassZ, true);
+            stamp_catwalk_cell(g, sm, bx0 + dx, by0 + 2, bypassZ, true);
+            stamp_rail_bits(g, sm, bx0 + dx, by0 + 1, bypassZ, kEdgeY0);
+            stamp_rail_bits(g, sm, bx0 + dx, by0 + 2, bypassZ, kEdgeY7);
+        }
+        for (int side : {-1, 1}) {
+            const int sxBase = side < 0 ? (bx0 - 2) : (bx0 + 5);
+            for (int step = 0; step < 16; ++step) {
+                const int topH = walkZ * kSubDim + (side < 0 ? step : (15 - step));
+                const int cx = sxBase + (step >> 3);
+                const int sx = step & 7;
+                std::uint64_t col = 0ull;
+                for (int sy = 0; sy < kSubDim; ++sy)
+                    col |= std::uint64_t{1} << (sy * kSubDim + sx);
+                for (int row = 1; row <= 2; ++row) {
+                    for (int th = topH - 1; th <= topH; ++th) {
+                        put_bits(g, sm, cx, by0 + row, wrap_macro(th >> 3),
+                                 th & 7, col,
+                                 th == topH ? mats().tread : mats().dirty_concrete);
+                    }
+                }
+            }
+        }
+    };
+
+    for (int q = 0; q < 4; ++q) {
+        if (((lay.gasBits >> q) & 1u) == 0u) continue;
+        if ((q & 1) == 0) {
+            const int sx = -1;
+            const int sy = q < 2 ? -1 : 1;
+            const int capZ = kTierWalkZ[q] + 6;
+            for (int dy = -5; dy <= 5; ++dy) {
+                for (int dx = -5; dx <= 5; ++dx) {
+                    const int r2 = dx * dx + dy * dy;
+                    if (r2 > 25) continue;
+                    const int px = kShaftCz + sx * 8 + dx;
+                    const int py = kShaftCz + sy * 8 + dy;
+                    put_cell(g, sm, px, py, capZ, mats().concrete);
+                    if (r2 >= 16)
+                        put_cell(g, sm, px, py, capZ - 1, mats().asbestos_slate);
+                }
+            }
+        } else {
+            const int by0 = q == 1 ? 58 : 67;
+            stamp_toxic_basin_and_bypass(69, by0, kTierWalkZ[q]);
+        }
     }
+    stamp_toxic_basin_and_bypass(54, 66, kTierWalkZ[0]);
 }
 
 void stamp_secret_s1(MacroGrid& g, SubField<CellType>& sm,
@@ -727,20 +779,25 @@ void stamp_secret_s2_sluice(MacroGrid& g, SubField<CellType>& sm) {
     const int x0 = kShaftCz - kShaftR - 5;
     const int y0 = kShaftCz + 8;
     for (int dy = 0; dy <= 3; ++dy) {
-        for (int dx = 0; dx <= 3; ++dx) {
+        for (int dx = 0; dx <= 6; ++dx) {
             const int x = x0 + dx;
             const int y = y0 + dy;
             put_bits(g, sm, x, y, kBaseZ, 7, kAllBits, mats().asphalt);
-            put_cell(g, sm, x, y, kBaseZ + 4, mats().concrete);
-            const bool wall = (dx == 0 || dy == 0 || dy == 3);
+            if (dx <= 4) put_cell(g, sm, x, y, kBaseZ + 4, mats().concrete);
+            const bool wall = (dx == 0 || (dx <= 4 && (dy == 0 || dy == 3)));
             if (wall) {
                 for (int z = kBaseZ + 1; z <= kBaseZ + 3; ++z)
                     put_cell(g, sm, x, y, z, mats().dirty_concrete);
-            } else if (dx == 3 && (dy == 1 || dy == 2)) {
+            } else if (dx == 4 && (dy == 1 || dy == 2)) {
                 for (int z = kBaseZ + 1; z <= kBaseZ + 3; ++z) {
                     const CellType grateMat =
                         ((z + dy) & 1) == 0 ? mats().rust : mats().tin;
-                    stamp_thin_wall(g, sm, x, y, z, 0, grateMat);
+                    for (int wz = 0; wz < kSubDim; ++wz) {
+                        const bool eyeSlit =
+                            (dy == 1 && z == kBaseZ + 2 && (wz == 2 || wz == 3));
+                        put_bits(g, sm, x, y, z, wz, kWallX34,
+                                 eyeSlit ? mats().glass : grateMat);
+                    }
                 }
             }
         }
@@ -836,14 +893,14 @@ void vent_tower_apply_rules(World& world, int number, const FloorSpec&,
     const CellType toxicMat = mats().toxic_gas;
     const CellType waterMat = mats().water;
 
-    auto pour_gas_cell = [&](int x, int y, int z, CellType mat) {
+    auto pour_layer = [&](int x, int y, int z, int szLo, int szHi, CellType mat) {
         const int wx = wrap_macro(x);
         const int wy = wrap_macro(y);
         const int wz = wrap_macro(z);
         if (!g.mask(wx, wy, wz).empty()) return;
-        for (int sz = 0; sz < kSubDim; sz += 2) {
-            for (int sy = 0; sy < kSubDim; sy += 2) {
-                for (int sx = 0; sx < kSubDim; sx += 2) {
+        for (int sz = szLo; sz <= szHi; ++sz) {
+            for (int sy = 0; sy < kSubDim; ++sy) {
+                for (int sx = 0; sx < kSubDim; ++sx) {
                     put_atom(world, wx, wy, wz, sx, sy, sz, mat);
                 }
             }
@@ -852,25 +909,35 @@ void vent_tower_apply_rules(World& world, int number, const FloorSpec&,
 
     for (int q = 0; q < 4; ++q) {
         if (((lay.gasBits >> q) & 1u) == 0u) continue;
-        const int sx = (q & 1) == 0 ? -1 : 1;
-        const int sy = q < 2 ? -1 : 1;
-        const CellType gasMat = (q & 1) == 0 ? methaneMat : toxicMat;
-        const int capZ = kTierWalkZ[q] + 6;
-        for (int dy = -4; dy <= 4; ++dy) {
-            for (int dx = -4; dx <= 4; ++dx) {
-                const int r2 = dx * dx + dy * dy;
-                if (r2 > 16) continue;
-                pour_gas_cell(kShaftCz + sx * 8 + dx, kShaftCz + sy * 8 + dy,
-                              capZ - 1, gasMat);
+        if ((q & 1) == 0) {
+            const int sx = -1;
+            const int sy = q < 2 ? -1 : 1;
+            const int capZ = kTierWalkZ[q] + 6;
+            for (int dy = -3; dy <= 3; ++dy) {
+                for (int dx = -3; dx <= 3; ++dx) {
+                    if (dx * dx + dy * dy > 10) continue;
+                    pour_layer(kShaftCz + sx * 8 + dx, kShaftCz + sy * 8 + dy,
+                               capZ - 1, 5, 7, methaneMat);
+                }
+            }
+        } else {
+            const int by0 = q == 1 ? 58 : 67;
+            for (int dy = 1; dy <= 2; ++dy) {
+                for (int dx = 1; dx <= 3; ++dx)
+                    pour_layer(69 + dx, by0 + dy, kTierWalkZ[q], 0, 1, toxicMat);
             }
         }
     }
+    for (int dy = 1; dy <= 2; ++dy) {
+        for (int dx = 1; dx <= 3; ++dx)
+            pour_layer(54 + dx, 66 + dy, kTierWalkZ[0], 0, 1, toxicMat);
+    }
 
-    for (int dy = -5; dy <= 5; ++dy) {
-        for (int dx = -5; dx <= 5; ++dx) {
-            const int r2 = dx * dx + dy * dy;
-            if (r2 > 25 || ((dx + dy) & 1) != 0) continue;
-            pour_gas_cell(kShaftCz + dx, kShaftCz + dy, kBaseZ + 1, waterMat);
+    for (int dy = -4; dy <= 4; ++dy) {
+        for (int dx = -4; dx <= 4; ++dx) {
+            if (vt_abs(dx) <= 1 && vt_abs(dy) <= 1) continue;
+            if (dx * dx + dy * dy > 16) continue;
+            pour_layer(kShaftCz + dx, kShaftCz + dy, kBaseZ + 1, 0, 0, waterMat);
         }
     }
 }

@@ -82,6 +82,11 @@ enum BoCrateKind : std::uint8_t {
     kBoCrateGuard = 8,
     kBoCratePublic = 9,
     kBoCrateMilitary = 10,
+    kBoCrateTurbine = 11,
+    kBoCrateFuelLocker = 12,
+    kBoCrateSteamChest = 13,
+    kBoCrateDepotTool = 14,
+    kBoCrateDepotFuel = 15,
 };
 
 void bo_attach_crate_kind(Registry& reg, Entity e, BoCrateKind kind, int number,
@@ -122,6 +127,26 @@ void bo_attach_crate_kind(Registry& reg, Entity e, BoCrateKind kind, int number,
             break;
         case kBoCrateMilitary:
             (void)attach_crate(reg, e, container_row("military_locker"), number,
+                               seed);
+            break;
+        case kBoCrateTurbine:
+            (void)attach_crate(reg, e, container_row("boiler_turbine"), number,
+                               seed);
+            break;
+        case kBoCrateFuelLocker:
+            (void)attach_crate(reg, e, container_row("boiler_fuel_locker"),
+                               number, seed);
+            break;
+        case kBoCrateSteamChest:
+            (void)attach_crate(reg, e, container_row("boiler_steam_chest"),
+                               number, seed);
+            break;
+        case kBoCrateDepotTool:
+            (void)attach_crate(reg, e, container_row("depot_tool_bay"), number,
+                               seed);
+            break;
+        case kBoCrateDepotFuel:
+            (void)attach_crate(reg, e, container_row("depot_fuel_crib"), number,
                                seed);
             break;
         default:
@@ -354,19 +379,21 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                   quadAccent, 0.18f, 0.0f))
                 ++placed;
 
-            if (bo_try_stand_prop(reg, world, layer, occupied, lights,
+            if (t == 0 &&
+                bo_try_stand_prop(reg, world, layer, occupied, lights,
                                   ctx.number, lh ^ static_cast<std::uint32_t>(t * 13 + 1),
                                   cx + 3, cy + 3, fz, upFace,
                                   anchor_face_pack(0, -1), PropId::GasCylinder,
                                   kNoInteract, kNoLight, kBoCrateNone) !=
-                entt::null)
+                    entt::null)
                 ++placed;
-            if (bo_try_stand_prop(reg, world, layer, occupied, lights,
+            if (t == 0 &&
+                bo_try_stand_prop(reg, world, layer, occupied, lights,
                                   ctx.number, lh ^ static_cast<std::uint32_t>(t * 13 + 2),
                                   cx - 3, cy + 3, fz, upFace,
                                   anchor_face_pack(0, +1), PropId::WaterBarrel,
                                   kNoInteract, kNoLight, kBoCrateNone) !=
-                entt::null)
+                    entt::null)
                 ++placed;
         }
 
@@ -628,9 +655,29 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
         if (bo_place_wall_fixture(reg, world, layer, 73, 31, 28,
                                   anchor_face_pack(0, -1),
                                   PropId::ElectricalShield, 0.279f, 0.20f,
-                                  kBoCrateNone, ctx.number,
+                                  kBoCrateSwitchboard, ctx.number,
                                   salt ^ 0x7A09u) != entt::null)
             ++placed;
+        if (Entity e = bo_try_stand_prop(reg, world, layer, occupied, lights,
+                                         ctx.number, salt ^ 0x7A11u, 82, 35,
+                                         ufz, upFace, anchor_face_pack(0, -1),
+                                         PropId::SupplyCrate, kNoInteract,
+                                         kNoLight, kBoCrateNone);
+            e != entt::null) {
+            (void)attach_crate(reg, e, container_row("boiler_steam_chest"),
+                               ctx.number, salt ^ 0x7A11u);
+            ++placed;
+        }
+        if (Entity e = bo_try_stand_prop(reg, world, layer, occupied, lights,
+                                         ctx.number, salt ^ 0x7A12u, 90, 36,
+                                         ufz, upFace, anchor_face_pack(0, -1),
+                                         PropId::SupplyCrate, kNoInteract,
+                                         kNoLight, kBoCrateNone);
+            e != entt::null) {
+            (void)attach_crate(reg, e, container_row("boiler_fuel_locker"),
+                               ctx.number, salt ^ 0x7A12u);
+            ++placed;
+        }
         if (bo_place_wall_fixture(reg, world, layer, 77, 39, 28,
                                   anchor_face_pack(0, -1), PropId::WaterValve,
                                   0.177f, 0.18f, kBoCrateNone, ctx.number,
@@ -785,7 +832,7 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
     for (int t = 1; t < kBoModTierCount; ++t) {
         const int deckZ = kBoModTierWalkZ[t] - 1;
         for (int line : {16, 80}) {
-            for (int d : {34, 50, 66, 98, 114}) {
+            for (int d : {34, 66, 98}) {
                 if (bo_try_stand_prop(reg, world, layer, occupied, lights,
                                       ctx.number,
                                       salt ^ static_cast<std::uint32_t>(
@@ -830,11 +877,131 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                           anchor_face_pack(0, +1), PropId::WaterBarrel,
                           kNoInteract, kNoLight, kBoCrateNone) != entt::null)
         ++placed;
+    if (Entity e = bo_try_stand_prop(reg, world, layer, occupied, lights,
+                                     ctx.number, salt ^ 0x7003u, 98, 116, 2,
+                                     upFace, anchor_face_pack(0, +1),
+                                     PropId::SupplyCrate, kNoInteract, kNoLight,
+                                     kBoCrateNone);
+        e != entt::null) {
+        (void)attach_crate(reg, e, container_row("boiler_turbine"), ctx.number,
+                           salt ^ 0x7003u);
+        ++placed;
+    }
+    if (Entity e = bo_try_stand_prop(reg, world, layer, occupied, lights,
+                                     ctx.number, salt ^ 0x7004u, 112, 102, 14,
+                                     upFace, anchor_face_pack(1, +1),
+                                     PropId::SupplyCrate, kNoInteract, kNoLight,
+                                     kBoCrateNone);
+        e != entt::null) {
+        (void)attach_crate(reg, e, container_row("boiler_turbine"), ctx.number,
+                           salt ^ 0x7004u);
+        ++placed;
+    }
+    if (Entity e = bo_try_stand_prop(reg, world, layer, occupied, lights,
+                                     ctx.number, salt ^ 0x7005u, 112, 66, 14,
+                                     upFace, anchor_face_pack(0, -1),
+                                     PropId::SupplyCrate, kNoInteract, kNoLight,
+                                     kBoCrateNone);
+        e != entt::null) {
+        (void)attach_crate(reg, e, container_row("boiler_steam_chest"),
+                           ctx.number, salt ^ 0x7005u);
+        ++placed;
+    }
+    if (Entity e = bo_try_stand_prop(reg, world, layer, occupied, lights,
+                                     ctx.number, salt ^ 0x7006u, 121, 110, 2,
+                                     upFace, anchor_face_pack(0, -1),
+                                     PropId::SupplyCrate, kNoInteract, kNoLight,
+                                     kBoCrateNone);
+        e != entt::null) {
+        (void)attach_crate(reg, e, container_row("boiler_steam_chest"),
+                           ctx.number, salt ^ 0x7006u);
+        ++placed;
+    }
+    if (Entity e = bo_try_stand_prop(reg, world, layer, occupied, lights,
+                                     ctx.number, salt ^ 0x7007u, 90, 106, 2,
+                                     upFace, anchor_face_pack(0, +1),
+                                     PropId::SupplyCrate, kNoInteract, kNoLight,
+                                     kBoCrateNone);
+        e != entt::null) {
+        (void)attach_crate(reg, e, container_row("depot_tool_bay"), ctx.number,
+                           salt ^ 0x7007u);
+        ++placed;
+    }
     if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
-                          salt ^ 0x7003u, 98, 116, 2, upFace,
-                          anchor_face_pack(0, +1), PropId::SupplyCrate,
-                          kNoInteract, kNoLight, kBoCrateBoilerBox) !=
+                          salt ^ 0x7008u, 92, 108, 2, upFace,
+                          anchor_face_pack(0, -1), PropId::Workbench,
+                          interact_row("workbench"), kNoLight, kBoCrateNone) !=
         entt::null)
+        ++placed;
+    if (Entity e = bo_try_stand_prop(reg, world, layer, occupied, lights,
+                                     ctx.number, salt ^ 0x7009u, 73, 38, 2,
+                                     upFace, anchor_face_pack(0, -1),
+                                     PropId::SupplyCrate, kNoInteract, kNoLight,
+                                     kBoCrateNone);
+        e != entt::null) {
+        (void)attach_crate(reg, e, container_row("boiler_fuel_locker"),
+                           ctx.number, salt ^ 0x7009u);
+        ++placed;
+    }
+    if (Entity e = bo_try_stand_prop(reg, world, layer, occupied, lights,
+                                     ctx.number, salt ^ 0x700Au, 73, 41, 2,
+                                     upFace, anchor_face_pack(0, -1),
+                                     PropId::SupplyCrate, kNoInteract, kNoLight,
+                                     kBoCrateNone);
+        e != entt::null) {
+        (void)attach_crate(reg, e, container_row("depot_fuel_crib"), ctx.number,
+                           salt ^ 0x700Au);
+        ++placed;
+    }
+    if (Entity e = bo_try_stand_prop(reg, world, layer, occupied, lights,
+                                     ctx.number, salt ^ 0x700Bu, 36, 36, 2,
+                                     upFace, anchor_face_pack(0, +1),
+                                     PropId::SupplyCrate, kNoInteract, kNoLight,
+                                     kBoCrateNone);
+        e != entt::null) {
+        (void)attach_crate(reg, e, container_row("switchboard_box"), ctx.number,
+                           salt ^ 0x700Bu);
+        ++placed;
+    }
+    if (Entity e = bo_try_stand_prop(reg, world, layer, occupied, lights,
+                                     ctx.number, salt ^ 0x700Cu, 29, 73, 2,
+                                     upFace, anchor_face_pack(1, -1),
+                                     PropId::SupplyCrate, kNoInteract, kNoLight,
+                                     kBoCrateNone);
+        e != entt::null) {
+        (void)attach_crate(reg, e, container_row("guard_locker"), ctx.number,
+                           salt ^ 0x700Cu);
+        ++placed;
+    }
+    if (Entity e = bo_try_stand_prop(reg, world, layer, occupied, lights,
+                                     ctx.number, salt ^ 0x700Du, 41, 6, 2,
+                                     upFace, anchor_face_pack(1, +1),
+                                     PropId::SupplyCrate, kNoInteract, kNoLight,
+                                     kBoCrateNone);
+        e != entt::null) {
+        (void)attach_crate(reg, e, container_row("plumber_closet"), ctx.number,
+                           salt ^ 0x700Du);
+        ++placed;
+    }
+    if (Entity e = bo_try_stand_prop(reg, world, layer, occupied, lights,
+                                     ctx.number, salt ^ 0x700Eu, 32, 6, 2,
+                                     upFace, anchor_face_pack(1, +1),
+                                     PropId::MedicineCabinet, kNoInteract,
+                                     kNoLight, kBoCrateNone);
+        e != entt::null) {
+        (void)attach_crate(reg, e, container_row("med_cabinet"), ctx.number,
+                           salt ^ 0x700Eu);
+        ++placed;
+    }
+    if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                          salt ^ 0x700Fu, 28, 74, 2, upFace,
+                          anchor_face_pack(1, -1), PropId::Terminal,
+                          interact_row("terminal"), light_row("terminal"),
+                          kBoCrateNone) != entt::null)
+        ++placed;
+    if (bo_try_hang_light(reg, world, layer, occupied, lights, 112, 80, 14,
+                          downFace, PropId::BareBulb,
+                          light_row("sodium_depot_lamp"), 0.14f, 0.0f))
         ++placed;
 
     if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
@@ -904,13 +1071,19 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
     if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
                           salt ^ 0x5101u, s1cx - 1, s1cy - 1, 2, upFace,
                           anchor_face_pack(0, +1), PropId::SupplyCrate,
-                          kNoInteract, kNoLight, kBoCrateWorkshop) !=
+                          kNoInteract, kNoLight, kBoCrateTurbine) !=
         entt::null)
         ++placed;
     if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
                           salt ^ 0x5102u, s1cx + 1, s1cy - 1, 2, upFace,
-                          anchor_face_pack(0, -1), PropId::WoodBox,
-                          kNoInteract, kNoLight, kBoCrateShelter) != entt::null)
+                          anchor_face_pack(0, -1), PropId::SupplyCrate,
+                          kNoInteract, kNoLight, kBoCrateWeapon) != entt::null)
+        ++placed;
+    if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                          salt ^ 0x5104u, s1cx - 1, s1cy + 1, 2, upFace,
+                          anchor_face_pack(0, +1), PropId::SupplyCrate,
+                          kNoInteract, kNoLight, kBoCrateSteamChest) !=
+        entt::null)
         ++placed;
     if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
                           salt ^ 0x5103u, s1cx + 1, s1cy + 1, 2, upFace,
@@ -968,7 +1141,7 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
             ++placed;
         if (bo_try_hang_light(reg, world, layer, occupied, lights, 52, 16, 6,
                               downFace, PropId::BareBulb,
-                              light_row("bunker_cage_lamp"), 0.14f, 0.0f))
+                              light_row("emergency_red_plafon"), 0.14f, 0.0f))
             ++placed;
         if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
                               salt ^ 0x5201u, 44, 15, 2, upFace,
@@ -983,7 +1156,13 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
         if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
                               salt ^ 0x5203u, 50, 16, 2, upFace,
                               anchor_face_pack(0, -1), PropId::SupplyCrate,
-                              kNoInteract, kNoLight, kBoCrateBoilerBox) !=
+                              kNoInteract, kNoLight, kBoCrateFuelLocker) !=
+            entt::null)
+            ++placed;
+        if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                              salt ^ 0x5205u, 51, 15, 2, upFace,
+                              anchor_face_pack(0, -1), PropId::SupplyCrate,
+                              kNoInteract, kNoLight, kBoCrateMilitary) !=
             entt::null)
             ++placed;
     } else {
@@ -994,7 +1173,7 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
             ++placed;
         if (bo_try_hang_light(reg, world, layer, occupied, lights, s2cx, 52, 6,
                               downFace, PropId::BareBulb,
-                              light_row("bunker_cage_lamp"), 0.14f, 0.0f))
+                              light_row("emergency_red_plafon"), 0.14f, 0.0f))
             ++placed;
         if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
                               salt ^ 0x5201u, s2cx - 1, 44, 2, upFace,
@@ -1009,7 +1188,13 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
         if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
                               salt ^ 0x5203u, s2cx, 50, 2, upFace,
                               anchor_face_pack(1, -1), PropId::SupplyCrate,
-                              kNoInteract, kNoLight, kBoCrateBoilerBox) !=
+                              kNoInteract, kNoLight, kBoCrateFuelLocker) !=
+            entt::null)
+            ++placed;
+        if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                              salt ^ 0x5205u, s2cx - 1, 51, 2, upFace,
+                              anchor_face_pack(1, -1), PropId::SupplyCrate,
+                              kNoInteract, kNoLight, kBoCrateMilitary) !=
             entt::null)
             ++placed;
         if (bo_place_wall_fixture(reg, world, layer, s2cx - 3, 45, 4,

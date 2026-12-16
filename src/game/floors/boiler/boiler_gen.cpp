@@ -669,6 +669,18 @@ void stamp_tactical_cover_and_dioramas(MacroGrid& g, SubField<CellType>& sm,
         }
     }
 
+    static constexpr int kDiagShields[4][2] = {
+        { 9,  9}, {-9,  9}, { 9, -9}, {-9, -9},
+    };
+    for (const auto& ds : kDiagShields) {
+        const int sx = kMainBoilerX + ds[0];
+        const int sy = kMainBoilerY + ds[1];
+        for (int wz = 0; wz < 4; ++wz) {
+            const CellType smat = wz == 3 ? mats().pipe_metal : mats().brick;
+            put_bits(g, sm, sx, sy, 3, wz, kWallX34 | kWallY34, smat);
+        }
+    }
+
     std::uint8_t dhx = 0u, dhy = 0u;
     fast_hub_cell(lay.dioramaHub, dhx, dhy);
     const int dcx = static_cast<int>(dhx);
@@ -878,6 +890,23 @@ void stamp_turbine_pit_and_coal(MacroGrid& g, SubField<CellType>& sm) {
             }
         }
     }
+
+    for (int y = 57; y <= 104; ++y) {
+        const bool breach = (y >= 72 && y <= 76);
+        for (int x = 111; x <= 113; ++x) {
+            stamp_catwalk_cell(g, sm, x, y, kTierWalkZ[1], !breach, breach);
+        }
+        if (y != 80 && y != 81) {
+            stamp_rail_bits(g, sm, 111, y, kTierWalkZ[1], kEdgeX0);
+        }
+        stamp_rail_bits(g, sm, 113, y, kTierWalkZ[1], kEdgeX7);
+    }
+    for (int x = 99; x <= 110; ++x) {
+        stamp_catwalk_cell(g, sm, x, 80, kTierWalkZ[1], true, false);
+        stamp_catwalk_cell(g, sm, x, 81, kTierWalkZ[1], true, false);
+        stamp_rail_bits(g, sm, x, 80, kTierWalkZ[1], kEdgeY0);
+        stamp_rail_bits(g, sm, x, 81, kTierWalkZ[1], kEdgeY7);
+    }
 }
 
 void stamp_methane_traps(MacroGrid& g, SubField<CellType>& sm) {
@@ -1023,12 +1052,17 @@ void stamp_secrets(MacroGrid& g, SubField<CellType>& sm,
                         put_cell(g, sm, x, y, z, mats().asphalt);
                     continue;
                 }
-                put_bits(g, sm, x, y, 2, 7, kAllBits, mats().tread);
+                put_bits(g, sm, x, y, 2, 7, kAllBits, mats().asphalt);
                 for (int z = 3; z <= 5; ++z) {
                     if (x == 48 && y >= 14 && y <= 18) {
                         const CellType acidWall = ((y + z) & 1) == 0 ? mats().rust
                                                                      : mats().tin;
-                        stamp_thin_wall(g, sm, x, y, z, 0, acidWall);
+                        for (int wz = 0; wz < kSubDim; ++wz) {
+                            const bool eyeSlit =
+                                (y == 16 && z == 4 && (wz == 2 || wz == 3));
+                            put_bits(g, sm, x, y, z, wz, kWallX34,
+                                     eyeSlit ? mats().glass : acidWall);
+                        }
                     }
                 }
             }
@@ -1044,12 +1078,17 @@ void stamp_secrets(MacroGrid& g, SubField<CellType>& sm,
                         put_cell(g, sm, x, y, z, mats().asphalt);
                     continue;
                 }
-                put_bits(g, sm, x, y, 2, 7, kAllBits, mats().tread);
+                put_bits(g, sm, x, y, 2, 7, kAllBits, mats().asphalt);
                 for (int z = 3; z <= 5; ++z) {
                     if (y == 48 && x > s2x0 && x < s2x0 + 6) {
                         const CellType acidWall = ((x + z) & 1) == 0 ? mats().rust
                                                                      : mats().tin;
-                        stamp_thin_wall(g, sm, x, y, z, 1, acidWall);
+                        for (int wz = 0; wz < kSubDim; ++wz) {
+                            const bool eyeSlit =
+                                (x == s2x0 + 3 && z == 4 && (wz == 2 || wz == 3));
+                            put_bits(g, sm, x, y, z, wz, kWallY34,
+                                     eyeSlit ? mats().glass : acidWall);
+                        }
                     }
                 }
             }

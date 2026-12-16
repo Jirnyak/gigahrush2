@@ -42,6 +42,7 @@ struct ReaMats {
     CellType rubber_floor;
     CellType rust;
     CellType tin;
+    CellType toxic_gas;
     CellType tread;
     CellType water;
     CellType white_ceramic_tile;
@@ -70,6 +71,7 @@ const ReaMats& rea_mats() {
         material_row("rubber_floor"),
         material_row("rust"),
         material_row("tin"),
+        material_row("toxic_gas"),
         material_row("tread"),
         material_row("water"),
         material_row("white_ceramic_tile")};
@@ -226,6 +228,7 @@ inline bool rea_in_radial_corridor(int x, int y, int z) {
     if (tier0 && (dx112 <= 2 || dy112 <= 2)) return true;
 
     if (tier1 && x >= 4 && x <= 14 && y >= 22 && y <= 34) return true;
+    if (tier0 && x >= 116 && x <= 121 && y >= 81 && y <= 85) return true;
     return false;
 }
 
@@ -316,7 +319,7 @@ void rea_stamp_shell_and_floors(MacroGrid& g, SubField<CellType>& sm,
                 rea_in_acid_moat(dx + 1, dy) || rea_in_acid_moat(dx - 1, dy) ||
                 rea_in_acid_moat(dx, dy + 1) || rea_in_acid_moat(dx, dy - 1);
             const bool inS2Acid =
-                (x >= 110 && x <= 114 && y >= 76 && y <= 90);
+                (x >= 109 && x <= 121 && y >= 76 && y <= 90);
             const bool inTrapPad =
                 (rea_abs(dx) <= 2 && rea_abs(rea_abs(dy) - 18) <= 2) ||
                 (rea_abs(dy) <= 2 && rea_abs(rea_abs(dx) - 18) <= 2);
@@ -693,7 +696,55 @@ void rea_stamp_stairs_and_traps(MacroGrid& g, SubField<CellType>& sm,
                 put_bits(g, sm, kReaCoreX + dg[0] * 14 + s,
                          kReaCoreY + dg[1] * 12, 3, wz, kReaWallY34,
                          wz == 3 ? tin : dconc);
+                put_bits(g, sm, kReaCoreX + dg[0] * 14 + s,
+                         kReaCoreY + dg[1] * 13, 14, wz, kReaWallY34,
+                         wz == 3 ? tin : dconc);
             }
+        }
+    }
+
+    for (int d = -12; d <= 12; ++d) {
+        if (rea_abs(d) <= 1) continue;
+        put_bits(g, sm, kReaAuxX + d, kReaAuxY - 11, 13, 6, kReaAllBits, rust);
+        put_bits(g, sm, kReaAuxX + d, kReaAuxY - 11, 13, 7, kReaAllBits, tread);
+        put_bits(g, sm, kReaAuxX + d, kReaAuxY + 11, 13, 6, kReaAllBits, rust);
+        put_bits(g, sm, kReaAuxX + d, kReaAuxY + 11, 13, 7, kReaAllBits, tread);
+        put_bits(g, sm, kReaAuxX - 11, kReaAuxY + d, 13, 6, kReaAllBits, rust);
+        put_bits(g, sm, kReaAuxX - 11, kReaAuxY + d, 13, 7, kReaAllBits, tread);
+        put_bits(g, sm, kReaAuxX + 11, kReaAuxY + d, 13, 6, kReaAllBits, rust);
+        put_bits(g, sm, kReaAuxX + 11, kReaAuxY + d, 13, 7, kReaAllBits, tread);
+        rea_stamp_rail(g, sm, kReaAuxX + d, kReaAuxY - 11, 14, kReaEdgeY7,
+                       kReaRailPostsY7);
+        rea_stamp_rail(g, sm, kReaAuxX + d, kReaAuxY + 11, 14, kReaEdgeY0,
+                       kReaRailPostsY0);
+        rea_stamp_rail(g, sm, kReaAuxX - 11, kReaAuxY + d, 14, kReaEdgeX7,
+                       kReaRailPostsX7);
+        rea_stamp_rail(g, sm, kReaAuxX + 11, kReaAuxY + d, 14, kReaEdgeX0,
+                       kReaRailPostsX0);
+    }
+    for (int side : {-1, 1}) {
+        const int sx0 = kReaAuxX + side * 6;
+        for (int dy = -3; dy <= 3; ++dy) {
+            for (int z = 3; z <= 5; ++z) {
+                const CellType tm = z == 5 ? tin : (dy == 0 ? pipe : dconc);
+                put_cell(g, sm, sx0, kReaAuxY + dy, z, tm);
+            }
+            put_bits(g, sm, sx0 + side, kReaAuxY + dy, 3, 7, kReaAllBits, neon);
+        }
+    }
+    for (int step = 0; step < 88; ++step) {
+        const int topH = 3 * kSubDim + step;
+        const int cs = step >> 3;
+        const int inC = step & 7;
+        const int cx = kReaAuxX - 10 + cs;
+        std::uint64_t col = 0ull;
+        for (int sy = 0; sy < kSubDim; ++sy)
+            col |= std::uint64_t{1} << (sy * kSubDim + inC);
+        for (int th = topH - 1; th <= topH; ++th) {
+            put_bits(g, sm, cx, kReaAuxY - 12, wrap_macro(th >> 3), th & 7, col,
+                     th == topH ? tread : dconc);
+            put_bits(g, sm, cx, kReaAuxY + 12, wrap_macro(th >> 3), th & 7, col,
+                     th == topH ? tread : dconc);
         }
     }
 
@@ -837,8 +888,13 @@ void rea_stamp_sleeve_collapse(MacroGrid& g, SubField<CellType>& sm,
 
 void rea_stamp_s2_passage(MacroGrid& g, SubField<CellType>& sm) {
     const CellType curb = rea_mats().asphalt;
+    const CellType rust = rea_mats().rust;
+    const CellType tin = rea_mats().tin;
+    const CellType glass = rea_mats().glass;
+    const CellType pipe = rea_mats().pipe_metal;
     for (int y = 76; y <= 90; ++y) {
         for (int x : {109, 115}) {
+            if (x == 115 && y >= 81 && y <= 85) continue;
             for (int wz = 0; wz < 4; ++wz)
                 put_bits(g, sm, x, y, 3, wz, kReaAllBits, curb);
         }
@@ -849,11 +905,33 @@ void rea_stamp_s2_passage(MacroGrid& g, SubField<CellType>& sm) {
                 put_bits(g, sm, x, y, 3, wz, kReaAllBits, curb);
         }
     }
+    for (int y = 81; y <= 85; ++y) {
+        const bool jamb = (y == 81 || y == 85);
+        for (int z = 3; z <= 5; ++z) {
+            const CellType m = jamb ? pipe : (((y + z) & 1) == 0 ? rust : tin);
+            for (int wz = 0; wz < kSubDim; ++wz) {
+                const bool eyeSlit =
+                    (z == 4 && y == 83 && (wz == 2 || wz == 3));
+                put_bits(g, sm, 115, y, z, wz, kReaWallX34,
+                         eyeSlit ? glass : m);
+            }
+        }
+    }
+    for (int dy = -2; dy <= 2; ++dy) {
+        for (int dx = -2; dx <= 2; ++dx) {
+            const bool rim = (dx == -2 || dx == 2 || dy == -2 || dy == 2);
+            if (!rim) continue;
+            for (int wz = 0; wz < 3; ++wz)
+                put_bits(g, sm, kReaAuxX + dx, kReaAuxY + dy, 3, wz,
+                         kReaAllBits, wz == 2 ? tin : curb);
+        }
+    }
 }
 
 void rea_pour_acid_and_traps(World& world, const ReaSeedLayout& lay) {
     const CellType cAcid = rea_mats().acid;
     const CellType cWater = rea_mats().water;
+    const CellType cToxic = rea_mats().toxic_gas;
 
     for (int dy = -13; dy <= 13; ++dy) {
         for (int dx = -13; dx <= 13; ++dx) {
@@ -935,6 +1013,21 @@ void rea_pour_acid_and_traps(World& world, const ReaSeedLayout& lay) {
                         if (world.grid().mask(x, y, 3).test((sz << 6) | (sy << 3) | sx))
                             continue;
                         put_atom(world, x, y, 3, sx, sy, sz, cAcid);
+                    }
+                }
+            }
+        }
+    }
+
+    for (int dy = -1; dy <= 1; ++dy) {
+        for (int dx = -1; dx <= 1; ++dx) {
+            const int px = kReaAuxX + dx;
+            const int py = kReaAuxY + dy;
+            if (!world.grid().mask(px, py, 3).empty()) continue;
+            for (int sz = 0; sz < 2; ++sz) {
+                for (int sy = 0; sy < kSubDim; ++sy) {
+                    for (int sx = 0; sx < kSubDim; ++sx) {
+                        put_atom(world, px, py, 3, sx, sy, sz, cToxic);
                     }
                 }
             }
