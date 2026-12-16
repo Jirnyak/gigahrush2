@@ -45,6 +45,7 @@ struct DepotMats {
     CellType tin;
     CellType tread;
     CellType water;
+    CellType wood;
 };
 
 const DepotMats& mats() {
@@ -71,7 +72,8 @@ const DepotMats& mats() {
         material_row("terrazzo"),
         material_row("tin"),
         material_row("tread"),
-        material_row("water")};
+        material_row("water"),
+        material_row("wood")};
     return m;
 }
 
@@ -202,6 +204,7 @@ struct DepotPlan {
     std::uint8_t acidPitMask = 0;
     std::uint16_t tiltFlipMask = 0;
     int droppedLoadMask = 0;
+    std::uint32_t railVar = 0;
 };
 
 DepotPlan build_depot_plan(std::uint32_t seed, int number) {
@@ -222,6 +225,7 @@ DepotPlan build_depot_plan(std::uint32_t seed, int number) {
     p.acidPitMask = static_cast<std::uint8_t>((p.salt >> 8) & 0x3Fu);
     p.tiltFlipMask = static_cast<std::uint16_t>((p.salt >> 14) & 0x0FFFu);
     p.droppedLoadMask = static_cast<int>((p.salt >> 26) & 0x3Fu);
+    p.railVar = hash_u32(p.salt ^ 0x5A17C93Bu);
     return p;
 }
 
@@ -420,6 +424,20 @@ void stamp_solid_shell(MacroGrid& g, SubField<CellType>& sm,
             if ((x & 3) == 2 && is_track_pit(x, ty)) {
                 put_bits(g, sm, x, ty, 2, 6, kWallX34, mats().rust);
             }
+            if ((x & 3) == 0) {
+                for (int sy = -1; sy <= 1; ++sy)
+                    put_bits(g, sm, x, ty + sy, 2, 0, kAllBits, mats().wood);
+            }
+            if ((x & 7) == 5) {
+                put_bits(g, sm, x, ty - 1, 3, 0, kEdgeY0, mats().dirty_concrete);
+                put_bits(g, sm, x, ty + 1, 3, 0, kEdgeY7, mats().dirty_concrete);
+            }
+            if ((x & 31) == 16) {
+                for (int z = 3; z <= 4; ++z) {
+                    stamp_thin_wall(g, sm, x, ty - 2, z, 1, mats().brick);
+                    stamp_thin_wall(g, sm, x, ty + 2, z, 1, mats().brick);
+                }
+            }
             if ((x & 31) == 12) {
                 for (int wz = 0; wz < 4; ++wz) {
                     put_bits(g, sm, x, ty - 3, 3, wz, kEdgeY7, mats().dirty_concrete);
@@ -427,7 +445,7 @@ void stamp_solid_shell(MacroGrid& g, SubField<CellType>& sm,
                 }
             }
         }
-        for (int rx : {18, 82}) {
+        for (int rx : {18, 26, 82, 90}) {
             for (int c = 0; c < 2; ++c) {
                 const int x = rx + c;
                 for (int sx = 0; sx < kSubDim; ++sx) {
@@ -780,17 +798,29 @@ void stamp_vertical_stairs(MacroGrid& g, SubField<CellType>& sm) {
 
 void stamp_railcars(MacroGrid& g, SubField<CellType>& sm,
                     const DepotPlan& plan) {
+    int skipped = 0;
     for (int ri = 0; ri < 12; ++ri) {
         const RailcarSpec& rc = kRailcars[ri];
+        if (skipped < 4 &&
+            (hash_u32(plan.railVar ^
+                      (0x51u * static_cast<std::uint32_t>(ri))) & 1u) != 0u) {
+            ++skipped;
+            continue;
+        }
+        const int lenShift =
+            static_cast<int>(hash_u32(plan.railVar ^
+                                      (0x9Du * static_cast<std::uint32_t>(ri))) %
+                             3u) - 1;
+        const int len = rc.len + 2 * lenShift;
         const bool isTilted =
             rc.tilted ^ (((plan.tiltFlipMask >> ri) & 1u) != 0u);
         const int y0 = rc.trackY - 1;
         const int y1 = rc.trackY + 1;
-        for (int du = 0; du < rc.len; ++du) {
+        for (int du = 0; du < len; ++du) {
             const int x = rc.x0 + du;
-            const bool endWall = (du == 0 || du == rc.len - 1);
-            const bool sideDoor = (du == rc.len / 2 || du == rc.len / 2 - 1);
-            const int tiltShift = (isTilted && du >= rc.len / 2) ? 1 : 0;
+            const bool endWall = (du == 0 || du == len - 1);
+            const bool sideDoor = (du == len / 2 || du == len / 2 - 1);
+            const int tiltShift = (isTilted && du >= len / 2) ? 1 : 0;
 
             for (int y = y0; y <= y1; ++y) {
                 put_bits(g, sm, x, y, 3, 2 + tiltShift, kAllBits, mats().rust);
