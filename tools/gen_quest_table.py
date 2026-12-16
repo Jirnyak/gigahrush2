@@ -28,7 +28,11 @@ CSV_PATH = os.path.join(REPO, "data", "quests.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "quest_table.h")
 
 EXPECTED_COLS = ["id", "source", "success", "xp", "bonus", "note"]
-SOURCES = {"need": "kQuestFromNeed"}
+SOURCES = {
+    "need": "QuestSource::Need",
+    "stock": "QuestSource::Stock",
+}
+SINGLETON_SOURCES = {"need": "kQuestFromNeed"}
 NO_QUEST = 0xFF
 
 
@@ -65,14 +69,32 @@ def main():
         if src not in SOURCES:
             die("%s: source %r not in %s — a row nobody fills is born by nobody"
                 % (qid, src, ", ".join(sorted(SOURCES))))
-        if src in by_source:
-            die("%s: second row with source %r (first: %s) — a selector column with "
-                "its reader comes first" % (qid, src, rows[by_source[src]]["id"]))
-        by_source[src] = i
+        if src in SINGLETON_SOURCES:
+            if src in by_source:
+                die("%s: second row with source %r (first: %s) — singleton source "
+                    "takes one row" % (qid, src, rows[by_source[src]]["id"]))
+            by_source[src] = i
         ok = (r["success"] or "").strip()
         why = cond_rows.check(conds, ok, cond_rows.HAND_OVER)
         if why:
             die("%s: success %s" % (qid, why))
+        c = conds[ok]
+        stock_item, stock_amount = 0, 0
+        if src == "stock":
+            if c.item or c.amount:
+                die("%s: source 'stock' cannot use @item/@n in success %r" % (qid, ok))
+            bag_atoms = [a for a in c.atoms
+                         if a.kind == "Bag" and a.role == "Self" and not a.neg and a.n is not None]
+            if len(bag_atoms) != 1:
+                die("%s: source 'stock' needs exactly one positive bag:self:<item>:<n> "
+                    "atom in %r (got %d)" % (qid, ok, len(bag_atoms)))
+            m = re.fullmatch(r"ObjectRef\{ObjectKind::Item, 0, 0, (\d+)u\}", bag_atoms[0].ref)
+            if not m:
+                die("%s: source 'stock' bag atom in %r must name a concrete item" % (qid, ok))
+            stock_item = int(m.group(1))
+            stock_amount = bag_atoms[0].n
+            if not (1 <= stock_item <= 0xFFFF and 1 <= stock_amount <= 0xFFFF):
+                die("%s: stock target (%d, %d) out of u16" % (qid, stock_item, stock_amount))
         try:
             xp = int((r["xp"] or "").strip())
         except ValueError:
@@ -86,10 +108,11 @@ def main():
         if not (0 <= bonus <= 0xFFFF):
             die("%s: bonus %d out of u16" % (qid, bonus))
         note = (r["note"] or "").strip()
-        defs.append("    QuestDef{%d, %du, %du},  // %s%s"
-                    % (conds[ok].index, xp, bonus, qid, (": " + note) if note else ""))
+        defs.append("    QuestDef{%d, %s, %du, %du, %du, %du},  // %s%s"
+                    % (c.index, SOURCES[src], xp, bonus, stock_item, stock_amount,
+                       qid, (": " + note) if note else ""))
         ids.append('    "%s",' % qid)
-    for src, sym in SOURCES.items():
+    for src, sym in SINGLETON_SOURCES.items():
         if src not in by_source:
             die("no row with source %r — %s has nothing to name" % (src, sym))
 
@@ -111,11 +134,20 @@ def main():
             "inline constexpr QuestId kNoQuest = 0x%X;\n"
             "inline constexpr std::size_t kQuestCount = %d;\n"
             "\n"
+            "enum class QuestSource : std::uint8_t {\n"
+            "    Need = 0,\n"
+            "    Stock = 1,\n"
+            "};\n"
+            "\n"
             "struct QuestDef {\n"
             "    CondId success;\n"
+            "    QuestSource source;\n"
             "    std::uint16_t fulfilXp;\n"
             "    std::uint16_t bonusValue;\n"
+            "    std::uint16_t stockItemRow;\n"
+            "    std::uint16_t stockAmount;\n"
             "};\n"
+            "static_assert(sizeof(QuestDef) == 10);\n"
             "\n"
             "inline constexpr std::array<QuestDef, kQuestCount> kQuestTable = {{\n"
             % (NO_QUEST, len(rows)))
@@ -124,7 +156,7 @@ def main():
         fh.write("inline constexpr std::array<const char*, kQuestCount> kQuestIds = {{\n")
         fh.write("\n".join(ids))
         fh.write("\n}};\n\n")
-        for src, sym in SOURCES.items():
+        for src, sym in SINGLETON_SOURCES.items():
             fh.write("inline constexpr QuestId %s = %d;\n" % (sym, by_source[src]))
         fh.write("\n} // namespace giga::game\n")
 

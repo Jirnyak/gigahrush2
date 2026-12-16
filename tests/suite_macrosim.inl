@@ -831,6 +831,93 @@ static void test_macrosim_all() {
         bus.init();
         Desires desires;
         SpeechMemory speech{};
+        std::uint64_t tick = 3000u;
+
+        const NpcId pid = pool.spawn();
+        pool.hp(pid) = 100;
+        pool.max_hp(pid) = 100;
+        const Entity pBody = embody_as_player(reg, pool, pid, 0);
+
+        const NpcId cid = pool.spawn();
+        pool.hp(cid) = 100;
+        pool.max_hp(cid) = 100;
+        pool.set_floor(cid, 0);
+        const Entity cBody = embody(reg, pool, cid, 0);
+
+        CondView cv{};
+        cv.body.reg = &reg;
+        cv.body.pool = &pool;
+        cv.body.tick = &tick;
+
+        static_assert(kQuestCount >= 6u);
+        CHECK(desire_need(pool, cid, 77u).need == Urgent::None);
+
+        DesireCtx dc{&cv, &reg, &pool, &desires, &bus, pBody, cid, tick};
+        CHECK(desire_marked(dc));
+        const DesireTalk tAsk = desire_talk(dc);
+        const QuestId q1 = desires.rows.empty() ? kNoQuest : desires.rows[0].quest;
+        CHECK(tAsk.outcome == DesireOutcome::Asked && tAsk.need == Urgent::None &&
+              q1 != kQuestFromNeed && q1 < kQuestCount &&
+              kQuestTable[q1].source == QuestSource::Stock &&
+              tAsk.target == item_of_row(kQuestTable[q1].stockItemRow) &&
+              tAsk.amount == kQuestTable[q1].stockAmount &&
+              tAsk.xp == kQuestTable[q1].fulfilXp);
+
+        const DesireTalk tWait = desire_talk(dc);
+        CHECK(tWait.outcome == DesireOutcome::Waiting);
+
+        (void)inventory_give(pool.inventory(pid), tAsk.target, tAsk.amount);
+        const std::int64_t unitVal =
+            item_def(tAsk.target).value > 0 ? item_def(tAsk.target).value : 0;
+        const std::uint32_t expectDebt = static_cast<std::uint32_t>(
+            unitVal * static_cast<std::int64_t>(tAsk.amount) +
+            static_cast<std::int64_t>(kQuestTable[q1].bonusValue));
+        const DesireTalk tDone = desire_talk(dc);
+        CHECK(tDone.outcome == DesireOutcome::Done && tDone.xp == kQuestTable[q1].fulfilXp &&
+              tDone.debt == expectDebt &&
+              inventory_count(pool.inventory(cid), tAsk.target) >= tAsk.amount);
+
+        desire_settle(desires, pool.handle(cid), pool.handle(pid),
+                      static_cast<std::int64_t>(tDone.debt));
+        dc.tick = tick + kDesireRestTicks;
+        const DesireTalk tNext = desire_talk(dc);
+        const QuestId q2 = desires.rows.empty() ? kNoQuest : desires.rows[0].quest;
+        CHECK(tNext.outcome == DesireOutcome::Asked && q2 != q1 && q2 < kQuestCount &&
+              kQuestTable[q2].source == QuestSource::Stock);
+
+        desires.rows.clear();
+        char line[256] = {};
+        ConvContext cc{&cv, &reg, &pool, pBody, cBody, cid, &speech, 7u, &desires, &bus,
+                       dc.tick, line, sizeof(line)};
+        ConvState st{};
+        CHECK(conv_enter(cc, kVerbSocial, st));
+        ConvOption opts[kConvMaxOptions]{};
+        const std::size_t nOpts = conv_options(cc, st, opts, kConvMaxOptions);
+        std::size_t desIdx = kConvMaxOptions;
+        for (std::size_t i = 0; i < nOpts; ++i)
+            if (opts[i].door == ConvDoor::Desire) {
+                desIdx = i;
+                break;
+            }
+        const ConvStep ds = desIdx < nOpts ? conv_choose(cc, st, desIdx) : ConvStep{};
+        CHECK(desIdx < nOpts && ds.chosen && item_valid(st.item) && st.n > 0u && line[0] != '\0');
+
+        desires.rows.clear();
+        for (std::size_t i = 0; i < kQuestCount; ++i)
+            if (kQuestTable[i].source == QuestSource::Stock)
+                (void)inventory_give(pool.inventory(cid), item_of_row(kQuestTable[i].stockItemRow),
+                                     kQuestTable[i].stockAmount);
+        CHECK(!desire_marked(dc) && desire_talk(dc).outcome == DesireOutcome::NoNeed);
+    }
+
+    {
+        Registry reg;
+        NpcPool pool;
+        pool.init();
+        EventBus bus;
+        bus.init();
+        Desires desires;
+        SpeechMemory speech{};
         std::uint64_t tick = 2000u;
 
         const NpcId pid = pool.spawn();

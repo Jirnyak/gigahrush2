@@ -177,7 +177,8 @@ DesireSaid desire_said(const DesireTalk& t) {
         case DesireOutcome::Resting:  return DesireSaid::Resting;
         case DesireOutcome::NotGiven: return DesireSaid::NotGiven;
         case DesireOutcome::Asked:
-            if (t.need == Urgent::None) return DesireSaid::NoNeed;
+            if (t.need == Urgent::None)
+                return item_valid(t.target) ? DesireSaid::AskedBroken : DesireSaid::NoNeed;
             return static_cast<DesireSaid>(static_cast<std::uint8_t>(DesireSaid::AskedWounded) +
                                            static_cast<std::uint8_t>(t.need) -
                                            static_cast<std::uint8_t>(Urgent::Wounded));
