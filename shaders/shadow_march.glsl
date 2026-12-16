@@ -80,7 +80,7 @@ uint sm_sub_mat(uint ci, ivec3 s) {
 void sm_cell_medium(inout EyeMedium m, uint ci, vec3 ro, vec3 rd, vec3 rinv,
                     ivec3 stp, vec3 cellLo, float t0, float t1, bool matter) {
     uint pg = sPageIdx[ci];
-    vec3 e = ro + rd * (t0 + 1e-5);
+    vec3 e = ro + rd * (t0 + max(1e-5, t0 * 2e-6));
     ivec3 s = clamp(ivec3(floor((e - cellLo) * kSmInvVoxel)), ivec3(0), ivec3(7));
     vec3 bound = cellLo + (vec3(s) + max(vec3(stp), vec3(0.0))) * kSmVoxel;
     vec3 sMax = (bound - ro) * rinv;
@@ -130,7 +130,7 @@ bool sm_cell_blocked(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp,
             return false;
         hasLightPass = false;
     }
-    vec3 e = ro + rd * (t0 + 1e-5);
+    vec3 e = ro + rd * (t0 + max(1e-5, t0 * 2e-6));
     ivec3 s = clamp(ivec3(floor((e - cellLo) * kSmInvVoxel)), ivec3(0), ivec3(7));
     vec3 bound = cellLo + (vec3(s) + max(vec3(stp), vec3(0.0))) * kSmVoxel;
     vec3 sMax = (bound - ro) * rinv;

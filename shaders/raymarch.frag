@@ -227,7 +227,7 @@ vec3 dda_face_normal(int axis, ivec3 stp, vec3 rd) {
 
 bool march_cell_solid(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp,
                       vec3 cellLo, float t0, float t1, int axisIn, out Hit h) {
-    vec3 e = ro + rd * (t0 + 1e-5);
+    vec3 e = ro + rd * (t0 + max(1e-5, t0 * 2e-6));
     ivec3 s = clamp(ivec3(floor((e - cellLo) * kInvVoxel)), ivec3(0), ivec3(7));
     vec3 bound = cellLo + (vec3(s) + max(vec3(stp), vec3(0.0))) * kVoxel;
     vec3 sMax = (bound - ro) * rinv;
@@ -262,7 +262,7 @@ bool march_cell(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp, vec3 cellLo,
                 float t0, float t1, int axisIn, bool matter, bool hasLightPass,
                 bool skipMed, out Hit h) {
     uint pg = uPageIdx[ci];
-    vec3 e = ro + rd * (t0 + 1e-5);
+    vec3 e = ro + rd * (t0 + max(1e-5, t0 * 2e-6));
     ivec3 s = clamp(ivec3(floor((e - cellLo) * kInvVoxel)), ivec3(0), ivec3(7));
     vec3 bound = cellLo + (vec3(s) + max(vec3(stp), vec3(0.0))) * kVoxel;
     vec3 sMax = (bound - ro) * rinv;
@@ -486,7 +486,7 @@ bool shadow_cell_occluded(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp,
             return false;
         hasLightPass = false;
     }
-    vec3 e = ro + rd * (t0 + 1e-5);
+    vec3 e = ro + rd * (t0 + max(1e-5, t0 * 2e-6));
     ivec3 s = clamp(ivec3(floor((e - cellLo) * kInvVoxel)), ivec3(0), ivec3(7));
     vec3 bound = cellLo + (vec3(s) + max(vec3(stp), vec3(0.0))) * kVoxel;
     vec3 sMax = (bound - ro) * rinv;
@@ -892,6 +892,10 @@ void main() {
     }
 
     lit += albedo * kMatEmissive[mid];
+
+    float ndv = clamp(dot(n, V), 0.0, 1.0);
+    float rimW = (1.0 - ndv) * (1.0 - ndv);
+    lit += vec3(0.010, 0.013, 0.018) * (rimW * ao);
 
     float samosborPulse = ub.timeParams.y;
     float timeSec = ub.timeParams.x;
