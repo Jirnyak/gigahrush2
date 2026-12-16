@@ -4,7 +4,7 @@
 //
 // 484 recipes, one per item id, carrying 5838 authored composition units in total.
 //
-// 145 knowledge sources teaching 1050 recipes between them.
+// 157 knowledge sources teaching 1088 recipes between them.
 //
 // This file carries Cyrillic string literals (the source flavour text), which is
 // what makes /utf-8 load-bearing on MSVC rather than merely defensive — the same
@@ -1937,6 +1937,42 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     // [144] graphited_gun_grease  kind Item  teaches 8
     CraftSource{ {ItemId{120u}, ItemId{183u}, ItemId{339u}, ItemId{226u}, ItemId{412u}, ItemId{243u}, ItemId{4u}, ItemId{409u}, kInvalidItem},
                  ItemId{459u}, 8, 1 },
+    // [145] field_aseptic_notes  kind Item  teaches 4
+    CraftSource{ {ItemId{393u}, ItemId{195u}, ItemId{5u}, ItemId{404u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{254u}, 4, 0 },
+    // [146] water_filter_leaflet  kind Item  teaches 3
+    CraftSource{ {ItemId{139u}, ItemId{56u}, ItemId{468u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{137u}, 3, 1 },
+    // [147] sanpost_hygiene_card  kind Item  teaches 3
+    CraftSource{ {ItemId{211u}, ItemId{401u}, ItemId{162u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{90u}, 3, 0 },
+    // [148] battle_chem_notes  kind Item  teaches 3
+    CraftSource{ {ItemId{7u}, ItemId{8u}, ItemId{67u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{276u}, 3, 1 },
+    // [149] bullet_casting_order  kind Item  teaches 3
+    CraftSource{ {ItemId{9u}, ItemId{10u}, ItemId{186u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{415u}, 3, 0 },
+    // [150] incendiary_reload_note  kind Item  teaches 2
+    CraftSource{ {ItemId{8u}, ItemId{7u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{259u}, 2, 0 },
+    // [151] depot_forge_notes  kind Item  teaches 5
+    CraftSource{ {ItemId{110u}, ItemId{366u}, ItemId{446u}, ItemId{326u}, ItemId{447u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{232u}, 5, 1 },
+    // [152] door_repair_scrapbook  kind Item  teaches 4
+    CraftSource{ {ItemId{120u}, ItemId{48u}, ItemId{340u}, ItemId{353u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{73u}, 4, 1 },
+    // [153] istotit_psalter_scrap  kind Item  teaches 3
+    CraftSource{ {ItemId{197u}, ItemId{185u}, ItemId{301u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{225u}, 3, 0 },
+    // [154] nerves_brew_recipe  kind Item  teaches 3
+    CraftSource{ {ItemId{68u}, ItemId{26u}, ItemId{367u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{88u}, 3, 0 },
+    // [155] grenade_warrant_reuse  kind Item  teaches 3
+    CraftSource{ {ItemId{172u}, ItemId{97u}, ItemId{63u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{264u}, 3, 0 },
+    // [156] trap_wire_notes  kind Item  teaches 2
+    CraftSource{ {ItemId{252u}, ItemId{387u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{75u}, 2, 1 },
 }};
 
 const std::array<const char*, kCraftSourceCount> kCraftSourceIds = {{
@@ -2085,13 +2121,25 @@ const std::array<const char*, kCraftSourceCount> kCraftSourceIds = {{
     "insulated_switchgear_card",
     "plumbing_tow_chart",
     "graphited_gun_grease",
+    "field_aseptic_notes",
+    "water_filter_leaflet",
+    "sanpost_hygiene_card",
+    "battle_chem_notes",
+    "bullet_casting_order",
+    "incendiary_reload_note",
+    "depot_forge_notes",
+    "door_repair_scrapbook",
+    "istotit_psalter_scrap",
+    "nerves_brew_recipe",
+    "grenade_warrant_reuse",
+    "trap_wire_notes",
 }};
 
 const std::array<const char*, kCraftSourceCount> kCraftSourceText = {{
     "Базовые приёмы выживания: паёк, вода, бинт, мокрая повязка, нож, мел, патрон 9мм и дверной клин.",
     "Папка Т1 (верстак): изолента, пробка, ремкомплект, фонарь, чистка, фильтр ИП-4, спирт и гермолента.",
     "Папка Т2 (химстол и приборы): платы, детекторы тумана/нелюдей, фильтр воды, противоожоговый гель, ингалятор и перевязка.",
-    "Папка Т3 (глубокий контур): ПСИ-стабилизатор, энергоячейки, гарнитура, гравипушка, ИП-4 и три дара Шва. Терминал, верстак, токарка и химстол.",
+    "Папка Т3 (глубокий контур): ПСИ-стабилизатор, энергоячейки, гравипушка, ИП-4, дары Шва. Верстак, токарка, химстол; гравипушка — терминал.",
     "Оружейная схема Т2 (токарка и химстол): Чиж-3, заряд пролома, все спецпатроны 12к (хим/зажиг/пуля/дробь) и гранаты.",
     "Инструкция по кустарным патронам: самокрут 9мм, самопал, пуля и зажигательный 12к. Пуля — на токарке, зажигательный — на химстоле.",
     "Обрывок депо: сигнальная лампа, рельсовые костыли, лом и трубный ключ. Лом и ключ — с токарки, лампа — с терминала.",
@@ -2233,6 +2281,18 @@ const std::array<const char*, kCraftSourceCount> kCraftSourceText = {{
     "Диэлектрические перчатки: щитовой допуск, индикатор фазы, пробки, пускатели и пайка.",
     "Моток пакли: подмотка резьбы, трубный ключ, графитка, манометры и арматура стояков.",
     "Графитная смазка: тихий ход петель гермы, дверные клинья и уход за стволами.",
+    "Памятка асептики с санпоста: стерильный бинт, йод, спирт и техспирт. Стол химический, спирт — с верстака.",
+    "Листок очистки воды: фильтрованный слой, уголь, кипяток. Без фильтра — через тряпку и дважды.",
+    "Оборот сансправки: чем травить вшей, как стерилизовать шприц и ампулу. Всё на верстаке.",
+    "Химтара с подписью «боевое»: химпатрон 12к, зажигательная дробь, ожоговый гель. Только химстол.",
+    "Приказ без подписи: сдать свинец. Кто не сдал — лей пули сам: 12к, 7.62 и самокрут 9мм, всё на токарке.",
+    "Кадр со вспышкой, на обороте рецепт: зажигательная и химическая дробь 12к. Замешивать на химстоле.",
+    "Кузня депо: лист металла на усиление. Лом, кувалда, ключ, арматура и заточенный напильник — с токарки.",
+    "Картонные вырезки про ремонт: дверной и блочный комплект, резина, герметик. Всё на верстаке.",
+    "Перехваченное письмо в Истотита: свеча на трёх химикатах, святая вода и стабилизатор. Химстол, и не спрашивай.",
+    "На обороте пачки — отвар на нервы: успокоительный, антидепрессант, снотворное. Варить, а не курить.",
+    "Партбилет взрывчатку не заменяет, но учит: граната, бетонобой и заряд пролома. Токарка.",
+    "Цепь на растяжку: шумовая банка и дымовая шашка на привязи. Верстак.",
 }};
 
 } // namespace giga::game
