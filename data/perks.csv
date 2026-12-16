@@ -18,7 +18,7 @@ heavy_stride_3,Таранный корпус,heavy_stride_2,build_juggernaut_hp|
 ballistics_1,Расчёт упреждения 1,,steady_aim|field_study,6,,поправка на дальность и падение пули (разброс -20% и +15% опыта)
 ballistics_2,Расчёт упреждения 2,ballistics_1,steady_aim_2|field_study_2,4,smart_4,второй ранг баллистики очередей (разброс -20% и +15% опыта): требует интеллект 4
 ballistics_3,Расчёт упреждения 3,ballistics_2,steady_aim_3|field_study_3,2,smart_6,третий ранг расчёта траектории (разброс -20% и +15% опыта): требует интеллект 6
-route_sense_1,Знаток стыков 1,,fleet|field_study,6,,выбор короткого пути между блоками (скорость +18% и +15% опыта)
+route_sense_1,Знаток стыков 1,,fleet|field_study|smuggler_stride,4,,планы пролётов в голове (+34% скорости хода и +15% опыта за деяния): доступен при рождении
 route_sense_2,Знаток стыков 2,route_sense_1,fleet_2|field_study_2,3,smart_4,второй ранг обхода узких проёмов (скорость +18% и +15% опыта): требует интеллект 4
 storm_trooper_1,Беглая отсечка,,build_rapid_burst|build_berserk_cost,5,str_agi_2,беглая штурмовая отсечка (-24% отката действий; цена: +28% разброса стрельбы): требует силу 2 и ловкость 2
 storm_trooper_2,Штурмовой рывок,storm_trooper_1,build_rapid_burst|fleet_2|build_mule_cost,2,str_agi_4,штурмовой натиск (-24% отката действий и +18% скорости хода; цена: +24% расхода пайка): требует силу 4 и ловкость 4
@@ -59,7 +59,7 @@ suppression_line_1,Часовой гермы,,build_sniper_brace|guard_cadence|b
 suppression_line_2,Огневой вал,suppression_line_1,build_rapid_burst|steady_aim_2|build_mule_cost,2,smart_4,плотный огневой вал (-24% отката действий и -20% разброса; цена: +24% расхода пайка): требует интеллект 4
 breach_point_1,Первый у гермы 1,,hermetic_fortitude_2|hermetic_breach_force,3,str_int_3,вход в гермопроём первым номером (+18% здоровья и +22% силы хвата в гермозоне): требует силу 3 и интеллект 3
 breach_point_2,Первый у гермы 2,breach_point_1,fleet_2|steady_aim_2|hermetic_breach_force_2,2,strong_6,второй ранг прорыва гермоотсека (скорость +18%; разброс -20%; +22% силы в гермозоне): требует силу 6
-chem_walker_1,Дыхание через клапан 1,,gasmask_seal,7,,привычка к резине ИП-4: ровный вдох в противогазе снижает расход воды и еды
+chem_walker_1,Дыхание через клапан 1,,gasmask_seal|chem_suit_brace|gas_endurance,5,,резина — вторая кожа (в ИП-4 и броне траты ниже, упор химкостюма +15%, в газе запасы тянуться)
 chem_walker_2,Дыхание через клапан 2,chem_walker_1,gasmask_seal_2,4,smart_2,второй ранг работы в противогазе ИП-4 (экономия запасов в споровых пролётах): требует интеллект 2
 chem_walker_3,Дыхание через клапан 3,chem_walker_2,gasmask_seal_3|fleet,2,smart_4,третий ранг — быстрый ход в ИП-4 без одышки (экономия в маске и скорость +18%): требует интеллект 4
 chem_liquidator_1,Выправка ликвидатора 1,,chem_suit_brace,6,strong_2,привычка носить тяжёлый бронекомбинезон ГУСЛ (+20% к силе ног и хвата в химброне): требует силу 2
@@ -87,7 +87,7 @@ iron_nerve_2,Холодный пульс 2,iron_nerve_1,steady_aim_2|gasmask_sea
 iron_nerve_3,Холодный пульс 3,iron_nerve_2,steady_aim_3|fleet,2,smart_6,стальной расчёт в безнадёжном коридоре (разброс -20% и скорость +18%): требует интеллект 6
 shaft_digger_1,Шахтный обходчик 1,,swim|fleet,4,agile,проход по затопленным приямкам и шахтам (в воде +25% и скорость +18%): требует ловкость 2
 shaft_digger_2,Шахтный обходчик 2,shaft_digger_1,swim_2|fleet_2|gasmask_seal,2,str_agi_4,глубокий рейд по мокрым коллекторам в ИП-4 (вода +25%; скорость +18%; экономия в маске): требует силу 4 и ловкость 4
-duty_electrician_1,Дежурный электрик 1,,workshop_knack,5,,привычка к щиткам и паяльнику (+20% к опыту в комнате мастерской)
+duty_electrician_1,Дежурный электрик 1,,workshop_knack|solder_precision|workshop_focus,4,,щиток, паяльник, матюг — и работает (+20% опыта в мастерской, пайка ровнее 1/1.20 и +20% ПСИ у верстака)
 duty_electrician_2,Дежурный электрик 2,duty_electrician_1,lantern_step|quick_hands,3,agi_int_2,быстрый обход щитовых с фонариком и сноровка в пальцах (+16% скорости с фонарём и ускорение отката действий): требует ловкость 2 и интеллект 2
 duty_electrician_3,Дежурный электрик 3,duty_electrician_2,workshop_knack_2|cold_mind,2,smart_4,старший электромонтёр секции (+20% к опыту в мастерской и +18% к запасу ПСИ): требует интеллект 4
 pipefitter_1,Слесарь аварийки 1,,build_berserk_edge|wrench_tempo|build_berserk_cost,4,strong_2,ключ наизготовку (+35% ближнего урона и оборот ключа 1/1.22; цена: +28% разброса стрельбы): требует силу 2
@@ -126,10 +126,10 @@ block_bruiser_3,Кулак вышибалы,block_bruiser_2,build_berserk_edge|s
 crowbar_master_1,Мастер лома 1,,build_heavy_crush|crowbar_leverage|build_mule_cost,4,strong_2,лом на рычаге, а не с наскока (-31% отката тяжёлого удара и +22% урона с ломом; цена: +24% расхода пайка): требует силу 2
 crowbar_master_2,Мастер лома 2,crowbar_master_1,crowbar_tempo|crowbar_brace,3,strong_4,упор ломом в завал и быстрый возврат (откат тяжести и +22% силы хвата с ломом): требует силу 4
 crowbar_master_3,Мастер лома 3,crowbar_master_2,crowbar_leverage_2|crowbar_tempo_2,2,str_agi_4,проходчик заваренных секций (урон и темп работы ломом в руках): требует силу 4 и ловкость 4
-wrench_rigger_1,Слесарь-монтажник 1,,wrench_swing|wrench_snap,5,strong_2,точный и быстрый удар трубным ключом (+22% урона и ускорение отката действий с ключом): требует силу 2
+wrench_rigger_1,Слесарь-монтажник 1,,wrench_swing|wrench_torque|wrench_snap,4,strong_2,ключ доведён до ума (с ключом в руках: урон +22%, хват +22%, перехват 1/1.18): требует силу 2
 wrench_rigger_2,Слесарь-монтажник 2,wrench_rigger_1,wrench_tempo|wrench_torque,3,str_agi_2,перехват задвижки и быстрый замах ключом (темп тяжести и +22% хвата с ключом): требует силу 2 и ловкость 2
 wrench_rigger_3,Слесарь-монтажник 3,wrench_rigger_2,wrench_swing_2|wrench_torque_2,2,strong_4,бригадир котельной (урон и сила хвата с гаечным ключом): требует силу 4
-armory_tuner_1,Оружейник секции 1,,workshop_knack|bench_belt,5,smart_2,подгонка затворов и обвязка узлов у станка (+20% опыта и +20% ноши в мастерской): требует интеллект 2
+armory_tuner_1,Оружейник секции 1,,workshop_knack|quick_hands|steady_aim,4,smart_2,затворы гоняет как заводские (+20% опыта у станка, руки быстрее 1/1.15 и разброс -20%): требует интеллект 2
 armory_tuner_2,Оружейник секции 2,armory_tuner_1,quick_hands|steady_aim,3,agi_int_2,пристрелка и быстрая смена магазина (ускоренный откат и разброс -20%): требует ловкость 2 и интеллект 2
 armory_tuner_3,Оружейник секции 3,armory_tuner_2,workshop_knack_2|quick_hands_2|steady_aim_2,2,agi_int_4,мастер оружейного верстака (опыт в цехе; темп и точность огня): требует ловкость 4 и интеллект 4
 supply_porter_1,Кладовщик-снабженец 1,,pack_mule|storage_pack_haul|ration_discipline,4,,завскладом по жизни (+18% ноши везде, +22% в кладовых, паёк по описи): доступен при рождении
@@ -171,7 +171,7 @@ sump_wader_3,Водолаз коллектора 3,sump_wader_2,water_wade_brace
 gas_scavenger_1,Противогазный разведчик 1,,gas_nerve,5,willful_2,холодный ум в жёлтом тумане (+22% ПСИ в удушливом газе): требует волю 2
 gas_scavenger_2,Противогазный разведчик 2,gas_scavenger_1,gas_breakout|gas_endurance,3,enduring_2,выход из газового кармана без одышки (+22% скорости и экономия в газе): требует выносливость 2
 gas_scavenger_3,Противогазный разведчик 3,gas_scavenger_2,gas_endurance_2|gasmask_seal,2,enduring_4,матёрый сталкер газовых швов (экономия в газе и в противогазе): требует выносливость 4
-archive_scholar_1,Книжник пролётов 1,,field_study,5,,привычка сверять бирки и схемы (+15% опыта за деяния)
+archive_scholar_1,Книжник пролётов 1,,field_study|smuggler_pack|ration_discipline,4,,бирки, схемы, наценка (опыт за деяния +15%, потайной вьюк +20% и бережёный паёк)
 archive_scholar_2,Книжник пролётов 2,archive_scholar_1,field_study_2|cold_mind,3,smart_4,выверенные заметки и трезвая память (+15% опыта и +18% к запасу ПСИ): требует интеллект 4
 archive_scholar_3,Книжник пролётов 3,archive_scholar_2,field_study_3|cold_mind_2,2,smart_6,хранитель архива секции (+15% опыта и +18% ПСИ): требует интеллект 6
 heavy_breaker_1,Кувалдный мах,,build_heavy_crush|build_mule_cost,5,strong_2,кувалдный мах (-31% отката тяжёлого оружия; цена: +24% расхода еды и воды): требует силу 2
@@ -207,7 +207,7 @@ grid_lineman_3,Кабельный обходчик 3,grid_lineman_2,workshop_thr
 shaft_smuggler_1,Бегун чёрных лестниц,,build_glass_sprint|build_ascetic_cost,5,,быстрый челнок чёрных ходов (+30% скорости хода; цена: -15% силы ног и хвата): доступен при рождении
 shaft_smuggler_2,Рейдер стояка,shaft_smuggler_1,build_mule_haul|build_ascetic_fast|build_glass_cost,3,agile,глубокий заплечный рейд (+40% переносимого веса и -29% трат пайка; цена: -16% здоровья): требует ловкость 2
 shaft_smuggler_3,Неуловимый возчик,shaft_smuggler_2,build_glass_sprint|build_mule_haul|build_mule_cost,2,agi_int_4,неуловимый перевозчик (+30% скорости хода и +40% переносимого веса; цена: +24% трат пайка): требует ловкость 4 и интеллект 4
-black_courier_1,Теневой курьер 1,,smoke_snap,5,agile,быстрый выстрел и уход через дымовую завесу (ускорение отката действий в дыму): требует ловкость 2
+black_courier_1,Теневой курьер 1,,smoke_snap|smuggler_stride|smuggler_pack,4,agile,ход лёгкий, товар не пахнет (в дыму перехват 1/1.18, шаг +16% и потайной вьюк): требует ловкость 2
 black_courier_2,Теневой курьер 2,black_courier_1,siren_thrift|siren_grab,3,agi_int_2,сборы и экономия сил на первых гудках тревоги (экономия и +22% ноши по сирене): требует ловкость 2 и интеллект 2
 black_courier_3,Теневой курьер 3,black_courier_2,smoke_snap_2|smoke_crouch,2,agile_4,ночной ходок дымовых шахт (темп боя и +20% скорости в дыму): требует ловкость 4
 hazard_trooper_1,Штурмовик ОВБ 1,,suit_mobility,5,strong_2,уверенный бег в тяжёлом комплекте ГУСЛ (+18% скорости в броне ликвидатора): требует силу 2
@@ -216,7 +216,7 @@ hazard_trooper_3,Штурмовик ОВБ 3,hazard_trooper_2,suit_mobility_2|ha
 decon_vanguard_1,Авангард зачистки 1,,gas_aim|gas_breakout|build_mule_cost,4,enduring_2,прицел в хлоре и рывок из газового кармана (разброс 1/1.22 и +22% хода в газе; цена: +24% расхода пайка — фильтр жрёт): требует выносливость 2
 decon_vanguard_2,Авангард зачистки 2,decon_vanguard_1,samosbor_grit|gas_breakout,3,vital_2,стойкость в активном тумане и выход из газового кармана (+20% здоровья в самосборе и +22% скорости в газе): требует живучесть 2
 decon_vanguard_3,Авангард зачистки 3,decon_vanguard_2,gas_aim_2|siren_reflex,2,enduring_4,передовой боец очага (точность в газе и ускорение темпа боя в самосборе): требует выносливость 4
-ledger_clerk_1,Хранитель описей 1,,hermetic_study,5,smart_2,разбор ведомостей и журналов за гермостворкой (+22% опыта в гермозоне): требует интеллект 2
+ledger_clerk_1,Хранитель описей 1,,hermetic_study|hermetic_ration|hermetic_pack,4,smart_2,ведомости не врут (+22% опыта в гермозоне; паёк и вьюк — по описи): требует интеллект 2
 ledger_clerk_2,Хранитель описей 2,ledger_clerk_1,lantern_study|cold_mind,3,smart_4,выверенный учёт под лучом фонаря (+20% опыта с фонарём и +18% запаса ПСИ): требует интеллект 4
 ledger_clerk_3,Хранитель описей 3,ledger_clerk_2,hermetic_study_2|field_study,2,smart_6,старший архивариус блока (+22% опыта в гермозоне и +15% опыта за любые деяния): требует интеллект 6
 protocol_reader_1,Чтец протоколов 1,,siren_mind|hermetic_ration|hermetic_pack,4,willful_2,по тревоге — за створку, с описью (+22% ПСИ по сирене; в гермозоне паёк тянется 1/1.20 и вьюк +20%): требует волю 2
@@ -243,10 +243,10 @@ boiler_stoker_3,Кочегар теплоузла 3,boiler_stoker_2,pipe_wrench_
 acid_diver_1,Дренажный водолаз 1,,acid_boot_stride,5,,привычка быстро проходить кислотные лотки нижнего коллектора (+18% скорости в кислоте): доступен при рождении
 acid_diver_2,Дренажный водолаз 2,acid_diver_1,acid_channel_grit|fos_lantern_stride,3,end_vit_3,стойкость в испарениях коллектора и шаг под лучом ФОС (+22% здоровья в кислоте и +18% скорости с фонарём ФОС): требует выносливость 3 и живучесть 3
 acid_diver_3,Дренажный водолаз 3,acid_diver_2,acid_boot_stride_2|acid_channel_grit_2|fos_lantern_aim,2,enduring_4,старший обходчик шлюзов коллектора (+18% скорости и +22% здоровья в кислоте; точность с ФОС): требует выносливость 4
-archive_sysop_1,Оператор ЭВМ 1,,archive_terminal_xp,5,smart_2,работа за машзальными стойками и терминалами (+22% к опыту в рабочих комнатах): требует интеллект 2
+archive_sysop_1,Оператор ЭВМ 1,,archive_terminal_xp|archive_terminal_psi|workshop_thrift,4,smart_2,машзал гудит — он нет (+22% опыта и +22% ПСИ у терминалов, паёк у стойки тянется): требует интеллект 2
 archive_sysop_2,Оператор ЭВМ 2,archive_sysop_1,archive_terminal_psi|solder_precision,3,int_wil_3,спокойный расчёт под гул магнитных лент и пайка плат (+22% ПСИ в рабочей комнате и темп с паяльником): требует интеллект 3 и волю 3
 archive_sysop_3,Оператор ЭВМ 3,archive_sysop_2,archive_terminal_xp_2|archive_terminal_psi_2|storage_pack_haul,2,smart_6,хранитель спецархива восьмого этажа (+22% опыта и +22% ПСИ у терминалов; +22% ноши в хранилищах): требует интеллект 6
-aftermath_looter_1,Мародёр отбоя 1,,aftermath_sweep,5,,выход из гермы в первую секунду зелёного табло (+22% скорости в фазе отбоя самосбора): доступен при рождении
+aftermath_looter_1,Мародёр отбоя 1,,aftermath_sweep|aftermath_salvage_carry|aftermath_salvage_xp,4,,табло зеленеет — он уже в пролёте (в отбой: +22% хода, +22% ноши и +24% опыта): доступен при рождении
 aftermath_looter_2,Мародёр отбоя 2,aftermath_looter_1,aftermath_salvage_carry|aftermath_salvage_xp,3,agi_int_2,быстрый сбор трофеев и опись пролётов сразу после волны (+22% ноши и +24% опыта при отбое): требует ловкость 2 и интеллект 2
 aftermath_looter_3,Мародёр отбоя 3,aftermath_looter_2,aftermath_sweep_2|bolt_cutter_breach,2,str_agi_4,первый на вскрытых складах после волны (+22% скорости при отбое и +24% урона болторезом): требует силу 4 и ловкость 4
 sector_warden_1,Хранитель рубежа 1,,heavy_plate_brace|cult_robe_psi,4,willful_2,выучка под тяжёлую броню или вощёную рясу (+24% силы в тяжёлой броне и +24% ПСИ в рясе культиста): требует волю 2
