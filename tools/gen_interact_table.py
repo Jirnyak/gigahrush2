@@ -13,6 +13,7 @@ import csv
 import os
 import sys
 
+import action_rows
 import cond_rows
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -21,8 +22,12 @@ VERBS_CSV = os.path.join(REPO, "data", "verbs.csv")
 OUT_H = os.path.join(REPO, "src", "game", "interact_table.h")
 OUT_CPP = os.path.join(REPO, "src", "game", "interact_table.cpp")
 ITEMS_CSV = os.path.join(REPO, "data", "items.csv")
-EXPECTED_COLS = ["id", "kind", "prompt", "verbs", "disassemble",
+EXPECTED_COLS = ["id", "kind", "prompt", "verbs", "actions", "disassemble",
                  "pose_node", "requires", "need_item", "note"]
+
+# Названных деяний у строки не больше, чем глаголов-кандидатов: сегодня максимум
+# два (сон+общение у дивана). Лишняя строка — красный отказ генератора.
+INTERACT_ACTS_MAX = 2
 
 INTERACT_KINDS = (
     "Terminal",
@@ -75,6 +80,54 @@ def parse_verbs(sid, text, verbs):
     return vec
 
 
+def parse_actions(sid, text, verb_vec, verbs, action_index):
+    """Колонка `actions`: носитель называет деяние ПО ИМЕНИ (Б6/Р5).
+
+    Имя — id строки data/actions.csv, номер выводит генератор (одни разбор и
+    проверки на всех носителей — tools/action_rows.py, словарь один). Две
+    стороны закона строки: названное деяние держит глагол, который строка
+    предлагает (колонка verbs), и каждый глагол строки, у которого деяние
+    есть в actions.csv, обязан быть названным — навес без имени молчал бы
+    ровно там, где окно деяния уже открыто.
+    """
+    text = (text or "").strip()
+    names = [t.strip() for t in text.split("|")] if text else []
+    if len(names) > INTERACT_ACTS_MAX:
+        die("%r: строк действий %d > %d" % (sid, len(names), INTERACT_ACTS_MAX))
+    verb2act = {}
+    for aid, (_, r) in action_index.items():
+        vtok = (r["verb"] or "").strip()
+        if not vtok:
+            continue
+        if vtok in verb2act and verb2act[vtok] != aid:
+            die("actions.csv: два деяния на глаголе %r (%s, %s) — развилка без правила"
+                % (vtok, verb2act[vtok], aid))
+        verb2act[vtok] = aid
+    named = {}
+    cells = []
+    for t in names:
+        i, err = action_rows.check(action_index, t, slot="body")
+        if err:
+            die("%r: %s" % (sid, err))
+        vtok = (action_index[t][1]["verb"] or "").strip()
+        if not vtok or vtok not in verbs or verb_vec[verbs[vtok]] <= 0:
+            die("%r: action %r держит глагол %r, а строка его не предлагает "
+                "(колонка verbs)" % (sid, t, vtok or "пусто"))
+        if vtok in named:
+            die("%r: два действия на одном глаголе %r (%s, %s)"
+                % (sid, vtok, named[vtok], t))
+        named[vtok] = t
+        cells.append(str(i))
+    missing = sorted(v for v in verb2act
+                     if verb2act[v] not in names
+                     and v in verbs and verb_vec[verbs[v]] > 0)
+    if missing:
+        die("%r: глагол(ы) %s имеют деяние в actions.csv, но строка не называет "
+            "его в actions — навес называет действия по имени (Б6/Р5)"
+            % (sid, ", ".join(missing)))
+    return cells + ["kNoInteractAct"] * (INTERACT_ACTS_MAX - len(cells))
+
+
 def esc(s):
     return s.replace("\\", "\\\\").replace('"', '\\"')
 
@@ -95,6 +148,7 @@ def main():
         item_row = {(r["id"] or "").strip(): i + 1
                     for i, r in enumerate(csv.DictReader(fh))}
     verbs = load_verbs()
+    action_index = action_rows.load()
     craft_k = verbs.get("craft")
     if craft_k is None:
         die("verbs.csv lost the craft verb — the craft hang has no language")
@@ -102,6 +156,7 @@ def main():
     sids = []
     defs = []
     verb_vecs = []
+    act_rows_list = []
     kind_default_row = [len(rows)] * len(INTERACT_KINDS)
 
     seen_ids = set()
@@ -120,6 +175,7 @@ def main():
                 % (sid, kind, ", ".join(INTERACT_KINDS)))
 
         vec = parse_verbs(sid, r.get("verbs"), verbs)
+        act_cells = parse_actions(sid, r.get("actions"), vec, verbs, action_index)
         dis_tok = (r.get("disassemble") or "").strip()
         if dis_tok not in ("", "1"):
             die("%r: disassemble %r — want 1 or empty" % (sid, dis_tok))
@@ -157,6 +213,7 @@ def main():
 
         sids.append(sid)
         verb_vecs.append(vec)
+        act_rows_list.append(act_cells)
         defs.append((sid, prompt, pose_node, kind, disassemble, need, need_item))
 
     for k, row_idx in zip(INTERACT_KINDS, kind_default_row):
@@ -176,6 +233,7 @@ def main():
 #include <cstddef>
 #include <cstdint>
 
+#include "game/action_table.h"  // ActionId — носитель называет деяние по имени
 #include "game/condition_table.h"
 #include "game/verb_table.h"  // kVerbCount
 
@@ -213,6 +271,13 @@ struct InteractDef {
 extern const std::array<InteractDef, kInteractCount> kInteractTable;
 %sextern const std::array<std::array<std::int16_t, kVerbCount>, kInteractCount>
     kInteractVerbs;
+
+// Названные деяния строки (Б6/Р5): имена строк data/actions.csv, номер —
+// порядок строки CSV; хвост и пустые строки — kNoInteractAct.
+inline constexpr std::size_t kInteractActsMax = %du;
+inline constexpr ActionId kNoInteractAct = static_cast<ActionId>(kActionCount);
+extern const std::array<std::array<ActionId, kInteractActsMax>, kInteractCount>
+    kInteractActs;
 extern const std::array<std::uint16_t, kInteractKindCount> kInteractKindDefaultRow;
 
 inline bool interact_valid(InteractId id) {
@@ -260,7 +325,7 @@ consteval InteractId interact_row(const char* id) {
 }
 
 } // namespace giga::game
-""" % (count, ids_block))
+""" % (count, ids_block, INTERACT_ACTS_MAX))
 
     with open(OUT_CPP, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("""// GENERATED by tools/gen_interact_table.py from data/interactables.csv — do
@@ -280,6 +345,10 @@ const std::array<InteractDef, kInteractCount> kInteractTable = {{
                  "kInteractCount> kInteractVerbs = {{\n")
         for sid, vec in zip(sids, verb_vecs):
             fh.write("    {{%s}},  // %s\n" % (", ".join(str(v) for v in vec), sid))
+        fh.write("}};\n\nconst std::array<std::array<ActionId, kInteractActsMax>, "
+                 "kInteractCount> kInteractActs = {{\n")
+        for sid, cells in zip(sids, act_rows_list):
+            fh.write("    {{%s}},  // %s\n" % (", ".join(cells), sid))
         fh.write("}};\n\nconst std::array<std::uint16_t, kInteractKindCount> "
                  "kInteractKindDefaultRow = {{\n")
         for k, row_idx in zip(INTERACT_KINDS, kind_default_row):

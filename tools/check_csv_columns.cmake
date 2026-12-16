@@ -201,6 +201,14 @@ set(GIGA_CSV_UNCOVERED
     "faction_gamut.csv"
     "weapons_melee.csv"
     "weapons_ranged.csv"
+    # `prop_net.csv` (Б24/Р10, PR #23), `triggers.csv` (Б27, PR #25) и
+    # `modules.csv` (Б28 эт. 1, PR #31) слились без разбора ритуалом — на
+    # 2026-12-16 гейт на main красный именно на них (заметка ветки Б6).
+    # Объявлены непокрытыми: полный разбор столбцов — дело своих систем
+    # (сеть, триггеры, модули), не носителей действий.
+    "prop_net.csv"
+    "triggers.csv"
+    "modules.csv"
 )
 
 # ---------------------------------------------------------------------------
@@ -491,11 +499,12 @@ set(GIGA_CSV_COLUMNS
     "lights.csv:cone_deg:LIVE:.coneDeg"
     "lights.csv:flicker:LIVE:.flicker"
     "lights.csv:note:GEN:комментарий у строки таблицы lights.csv"
-    # --- data/interactables.csv: 9 столбцов (CANON S32 П4б, S34 Б10, Б20) ----
+    # --- data/interactables.csv: 10 столбцов (CANON S32 П4б, S34 Б10, Б20, Б6/Р5) ----
     "interactables.csv:id:GEN:ключ строки смысла interactables.csv"
     "interactables.csv:kind:GEN:вид поведения из закрытого словаря InteractKind"
     "interactables.csv:prompt:LIVE:.prompt"
     "interactables.csv:verbs:LIVE:kInteractVerbs"
+    "interactables.csv:actions:LIVE:kInteractActs"
     "interactables.csv:disassemble:LIVE:interact_disassembles"
     "interactables.csv:pose_node:WRITEONLY:.poseNode"
     "interactables.csv:requires:LIVE:container_lock"

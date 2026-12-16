@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "game/action_table.h"  // ActionId — носитель называет деяние по имени
 #include "game/condition_table.h"
 #include "game/verb_table.h"  // kVerbCount
 
@@ -79,6 +80,13 @@ inline constexpr std::array<const char*, kInteractCount> kInteractIds = {{
 }};
 extern const std::array<std::array<std::int16_t, kVerbCount>, kInteractCount>
     kInteractVerbs;
+
+// Названные деяния строки (Б6/Р5): имена строк data/actions.csv, номер —
+// порядок строки CSV; хвост и пустые строки — kNoInteractAct.
+inline constexpr std::size_t kInteractActsMax = 2u;
+inline constexpr ActionId kNoInteractAct = static_cast<ActionId>(kActionCount);
+extern const std::array<std::array<ActionId, kInteractActsMax>, kInteractCount>
+    kInteractActs;
 extern const std::array<std::uint16_t, kInteractKindCount> kInteractKindDefaultRow;
 
 inline bool interact_valid(InteractId id) {

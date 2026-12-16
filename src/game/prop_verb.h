@@ -9,6 +9,16 @@
 
 namespace giga::game {
 
+// Названное деяние навеса (Б6/Р5): колонка `actions` → kInteractActs; без
+// имени — прежняя дверь словаря kVerbAction. Отказ — kActionCount, не тишина.
+inline ActionId serve_interact_act(InteractId id, VerbId v) {
+    if (!interact_valid(id) || v >= kVerbCount)
+        return static_cast<ActionId>(kActionCount);
+    for (const ActionId a : kInteractActs[static_cast<std::size_t>(id)])
+        if (a < kActionCount && kActionVerb[a] == v) return a;
+    return kVerbAction[v];
+}
+
 inline VerbId serve_interact_verb(InteractId id) {
     VerbId best = static_cast<VerbId>(kVerbCount);
     if (!interact_valid(id)) return best;
