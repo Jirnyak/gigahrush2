@@ -43,6 +43,7 @@ imgui.ini
 !assets/models/*/*_atlas.png
 !assets/models/*/*_mask.png
 !Docs/staged/props_weapons/*_atlas.png
+!Docs/staged/2d_signs/*.png
 *.blend1
 /assets/models/showcase.blend
 
