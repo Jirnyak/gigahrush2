@@ -17,17 +17,18 @@ import sys
 from collections import Counter
 
 TARGETS = [
-    ("data/speech_lines.csv", ",", 2, True, False),
-    ("data/dialogue_nodes.csv", ",", 4, False, False),
-    ("data/dialogue_answers.csv", ",", 1, False, False),
-    ("data/items.csv", ",", 36, False, False),
-    ("data/quests.csv", ",", 5, False, False),
-    ("assets/lore/bloknet_board.tsv", "\t", 6, False, False),
-    ("assets/lore/bloknet_feed.tsv", "\t", 8, False, False),
+    ("data/speech_lines.csv", ",", 2, True, False, False),
+    ("data/dialogue_nodes.csv", ",", 4, False, False, False),
+    ("data/dialogue_answers.csv", ",", 1, False, False, False),
+    ("data/items.csv", ",", 36, False, False, True),
+    ("data/quests.csv", ",", 5, False, False, True),
+    ("data/perks.csv", ",", 6, False, False, True),
+    ("assets/lore/bloknet_board.tsv", "\t", 6, False, False, False),
+    ("assets/lore/bloknet_feed.tsv", "\t", 8, False, False, False),
 ]
 
 META_JARGON_RE = re.compile(
-    r"(?:#-?\d+\b|\b[ТT][123]\b|\bS[123]\b|\bE[0-4]\b|\bлут\w*|\bспавн\w*|\bбафф\w*|\bдебафф\w*|\bквест\w*|\bкрафт\w*|\bнпс\b|\bмоб\w*|\bпроскок\w*)",
+    r"(?:#-?\d+\b|\b[ТT][123]\b|\bS[123]\b|\bE[0-4]\b|\bлут\w*|\bспавн\w*|\bбафф\w*|\bдебафф\w*|\bквест\w*|\bкрафт\w*|\bнпс\b|\bмоб(?:а|у|ом|е|ы|ов|ам|ами|ах)?\b|\bпроскок\w*)",
     re.IGNORECASE,
 )
 
@@ -56,6 +57,39 @@ AI_LEXICON_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Ilyakhov & Sarycheva ("Pishi, sokraschay 2025") expository prose detectors
+VERBAL_NOUN_LINK_RE = re.compile(
+    r"\b(?:осуществля\w+|производ\w+|обеспечива\w+|реализу\w+|провод\w+|оказыва\w+)\s+[а-яё]{4,}(?:ие|ия|ию|ку|ок|ацию|ение|ность)\b",
+    re.IGNORECASE,
+)
+BUREAUCRACY_RE = re.compile(
+    r"\b(?:в\s+целях|в\s+рамках|в\s+соответствии\s+с|во\s+избежание|посредством|ввиду|вышесказанн\w+|ниженазванн\w+|надлежащ\w+|при\s+наличии|по\s+истечении|установленн\w+\s+поряд\w+|факт\s+неисполнения|истребова\w+|за\s+неимением|настоящим|проведена\s+работа|принять\s+меры|давать\s+указание|иметь\s+место|уведомительн\w+|удостоверя\w+|таков\w+)\b",
+    re.IGNORECASE,
+)
+ZAUM_RE = re.compile(
+    r"\b(?:деструктивн\w+|паттерн\w*|аутентичн\w+|эскалац\w+|эскалир\w+|монитор\w+|минимизирова\w+|нивелирова\w+|легитимн\w+|стагнац\w+|консюмер\w+|инсинуац\w+|приоритизац\w+|гештальт\w*|абьюзив\w+|нарцисс\w*|фрустрац\w+|триггери\w+|тектоническ\w+|титаническ\w+|феноменальн\w+|эпохальн\w+|драматическ\w+\s+(?:рост|спад|снижен))\b",
+    re.IGNORECASE,
+)
+AMPLIFIER_RE = re.compile(
+    r"\b(?:очень|максимально|абсолютно|совершенно|крайне|невероятно|по-настоящему|исключительно|беспрецедентно|потрясающ\w*|эталонн\w*)\s+[а-яё\-]+",
+    re.IGNORECASE,
+)
+TIME_PARASITE_RE = re.compile(
+    r"^(?:в\s+наши\s+дни|в\s+современном\s+мире|в\s+последнее\s+время)\b",
+    re.IGNORECASE,
+)
+VAGUE_RE = re.compile(
+    r"(?:\b(?:более|около|примерно|не\s+менее|чуть\s+более)\s+\d+|\b(?:некий|некая|некое|некие|какой-то|какая-то|кое-что|кое-какие|различн\w+)\b)",
+    re.IGNORECASE,
+)
+INTRO_PARASITE_RE = re.compile(
+    r"\b(?:кстати|в\s+принципе|на\s+самом\s+деле|как\s+известно|очевидно,\s*что|на\s+сегодняшний\s+день|между\s+прочим|на\s+минуточку|мягко\s+говоря|с\s+полной\s+уверенностью|в\s+свою\s+очередь)\b",
+    re.IGNORECASE,
+)
+SENT_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
+INLINE_CODE_RE = re.compile(r"`[^`]*`")
+MID_BOLD_RE = re.compile(r"^[^#\-*|>0-9].{6,}?\*\*[А-Яа-яЁёA-Za-z0-9]")
+
 SMELL_PAIR_RE = re.compile(
     r"(?:пахнет|тянет|несёт)\s+[а-яё\-]+(?:\s+[а-яё\-]+){0,2}\s+и\s+[а-яё\-]+",
     re.IGNORECASE,
@@ -79,18 +113,34 @@ CRUTCH_WORDS = [
 
 def detect_spec(path: str):
     norm = path.replace("\\", "/")
-    for rel, sep, col, no_digits, is_md in TARGETS:
+    for rel, sep, col, no_digits, is_md, is_expository in TARGETS:
         if norm.endswith(rel):
-            return sep, col, no_digits, is_md
+            return sep, col, no_digits, is_md, is_expository
     if norm.endswith(".md") or norm.endswith(".txt"):
-        return None, -1, False, True
+        return None, -1, False, True, True
     if norm.endswith(".tsv"):
-        return "\t", -1, False, False
-    return ",", -1, False, False
+        return "\t", -1, False, False, False
+    return ",", -1, False, False, False
+
+
+def has_choppy_streak(text: str, streak_len: int = 4, max_words: int = 6) -> bool:
+    sents = [s.strip() for s in SENT_SPLIT_RE.split(text) if s.strip()]
+    if len(sents) < streak_len:
+        return False
+    run = 0
+    for s in sents:
+        words = re.findall(r"[А-Яа-яЁёA-Za-z0-9\-]+", s)
+        if 1 <= len(words) <= max_words:
+            run += 1
+            if run >= streak_len:
+                return True
+        else:
+            run = 0
+    return False
 
 
 def load_rows(path: str):
-    sep, col, no_digits, is_md = detect_spec(path)
+    sep, col, no_digits, is_md, is_expository = detect_spec(path)
     rows = []
     if is_md:
         in_code = False
@@ -104,13 +154,13 @@ def load_rows(path: str):
                     continue
                 if re.search(r"[А-Яа-яЁё]{3,}", s):
                     rows.append((line_no, s))
-        return rows, False, True
+        return rows, False, True, True
 
     with open(path, "r", encoding="utf-8", newline="") as f:
         reader = csv.reader(f, delimiter=sep)
         header = next(reader, None)
         if header is None:
-            return [], no_digits, False
+            return [], no_digits, False, is_expository
         if col < 0:
             for cand in ("desc_ru", "text_ru", "ru", "body_ru", "body", "note", "text"):
                 if cand in header:
@@ -123,14 +173,14 @@ def load_rows(path: str):
                 text = row[col].strip()
                 if text and not text.startswith("{"):
                     rows.append((line_no, text))
-    return rows, no_digits, False
+    return rows, no_digits, False, is_expository
 
 
 def lint_file(path: str, strict: bool = False) -> int:
     if not os.path.exists(path):
         print(f"[SKIP] missing: {path}")
         return 0
-    rows, no_digits, is_md = load_rows(path)
+    rows, no_digits, is_md, is_expository = load_rows(path)
     n = len(rows)
     if n == 0:
         print(f"=== {path}: 0 text rows ===")
@@ -145,13 +195,23 @@ def lint_file(path: str, strict: bool = False) -> int:
     crutch_rows = 0
     qmark = 0
     ellipsis = 0
+    choppy_rows = 0
+    mid_bold_rows = 0
     meta_hits = []
     banned_hits = []
     ai_lex_hits = []
     digit_hits = []
+    verbal_hits = []
+    bureau_hits = []
+    zaum_hits = []
+    amp_hits = []
+    vague_hits = []
+    intro_hits = []
     crutch_counts = Counter()
 
-    for line_no, text in rows:
+    for line_no, raw_text in rows:
+        # Ignore code spans in Markdown so quoted terms/banned examples don't false-positive.
+        text = INLINE_CODE_RE.sub("", raw_text) if is_md else raw_text
         low = text.lower()
         if "—" in text:
             em_dash += 1
@@ -193,6 +253,24 @@ def lint_file(path: str, strict: bool = False) -> int:
         if no_digits and re.search(r"[0-9]", text):
             digit_hits.append((line_no, text[:90]))
 
+        if is_expository:
+            for rx, bucket in (
+                (VERBAL_NOUN_LINK_RE, verbal_hits),
+                (BUREAUCRACY_RE, bureau_hits),
+                (ZAUM_RE, zaum_hits),
+                (AMPLIFIER_RE, amp_hits),
+                (VAGUE_RE, vague_hits),
+                (INTRO_PARASITE_RE, intro_hits),
+            ):
+                for m_e in rx.finditer(text):
+                    bucket.append((line_no, m_e.group(0), text[:90]))
+            if TIME_PARASITE_RE.search(text):
+                intro_hits.append((line_no, "time-parasite", text[:90]))
+            if has_choppy_streak(text):
+                choppy_rows += 1
+            if is_md and MID_BOLD_RE.match(raw_text):
+                mid_bold_rows += 1
+
     p_dash = 100.0 * em_dash / n
     p_haiku = 100.0 * haiku / n
     p_nea = 100.0 * ne_a / n
@@ -208,6 +286,12 @@ def lint_file(path: str, strict: bool = False) -> int:
         + len(meta_hits) * 3.0
         + len(banned_hits) * 4.0
         + len(ai_lex_hits) * 2.5
+        + len(verbal_hits) * 1.5
+        + len(bureau_hits) * 1.5
+        + len(zaum_hits) * 1.2
+        + len(amp_hits) * 0.8
+        + len(intro_hits) * 0.8
+        + choppy_rows * 2.0
         + max(0.0, p_smell - 1.0) * 3.0
         + max(0.0, p_crutch - 8.0) * 1.5
     )
@@ -222,12 +306,22 @@ def lint_file(path: str, strict: bool = False) -> int:
         f"  ai_lexicon: {len(ai_lex_hits)} | smell_pair: {smell_pair} ({p_smell:.1f}%) | "
         f"crutch_props: {crutch_rows} ({p_crutch:.1f}%) | ?={p_q:.1f}% ...={p_ell:.1f}%"
     )
+    if is_expository:
+        print(
+            f"  ILYAKHOV_2025: verbal_links={len(verbal_hits)} | bureaucracy={len(bureau_hits)} | "
+            f"zaum={len(zaum_hits)} | amplifiers={len(amp_hits)} | intro_fillers={len(intro_hits)} | "
+            f"vague={len(vague_hits)} | choppy_4+={choppy_rows} | mid_bold_md={mid_bold_rows}"
+        )
     print(
         f"  HARD_ERRORS: meta_jargon={len(meta_hits)} | banned_phrases={len(banned_hits)} | digits={len(digit_hits)}"
     )
     if ai_lex_hits:
         print("  sample ai_lexicon:")
         for ln, tok, snip in ai_lex_hits[:5]:
+            print(f"    L{ln} [{tok}]: {snip}")
+    if verbal_hits or bureau_hits or zaum_hits:
+        print("  sample ilyakhov_2025:")
+        for ln, tok, snip in (verbal_hits + bureau_hits + zaum_hits)[:5]:
             print(f"    L{ln} [{tok}]: {snip}")
     if meta_hits:
         print("  sample meta_jargon:")
@@ -238,7 +332,16 @@ def lint_file(path: str, strict: bool = False) -> int:
         for ln, lbl, snip in banned_hits[:4]:
             print(f"    L{ln} [{lbl}]: {snip}")
 
-    if strict and (meta_hits or banned_hits or ai_lex_hits or digit_hits or p_dash > 15.0 or p_haiku > 6.0):
+    if strict and (
+        meta_hits
+        or banned_hits
+        or ai_lex_hits
+        or digit_hits
+        or verbal_hits
+        or bureau_hits
+        or p_dash > 15.0
+        or p_haiku > 6.0
+    ):
         return 1
     return 0
 
