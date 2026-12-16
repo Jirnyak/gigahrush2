@@ -37,6 +37,7 @@ struct ReaMats {
     CellType pipe_metal;
     CellType plaster;
     CellType rubble;
+    CellType rubble_concrete;
     CellType rubber;
     CellType rubber_floor;
     CellType rust;
@@ -64,6 +65,7 @@ const ReaMats& rea_mats() {
         material_row("pipe_metal"),
         material_row("plaster"),
         material_row("rubble"),
+        material_row("rubble_concrete"),
         material_row("rubber"),
         material_row("rubber_floor"),
         material_row("rust"),
@@ -755,6 +757,36 @@ void rea_stamp_stairs_and_traps(MacroGrid& g, SubField<CellType>& sm,
     }
 }
 
+inline int rea_sleeve_of(const ReaSeedLayout& lay) {
+    return (lay.crackedTrap ^ (lay.rubbleBridge << 1)) & 3;
+}
+
+void rea_stamp_sleeve_collapse(MacroGrid& g, SubField<CellType>& sm,
+                               const ReaSeedLayout& lay) {
+    static constexpr int kSeg[4][4] = {
+        {30, 34, 15, 17},
+        {93, 97, 15, 17},
+        {93, 97, 79, 81},
+        {30, 34, 79, 81},
+    };
+    const int seg = rea_sleeve_of(lay);
+    const int x0 = kSeg[seg][0];
+    const int x1 = kSeg[seg][1];
+    const int y0 = kSeg[seg][2];
+    const int y1 = kSeg[seg][3];
+    for (int z : {3, 14}) {
+        for (int y = y0; y <= y1; ++y) {
+            for (int x = x0; x <= x1; ++x) {
+                for (int wz = 0; wz < kSubDim; ++wz) {
+                    const CellType m = wz < 5 ? rea_mats().rubble_concrete
+                                              : rea_mats().tin;
+                    put_bits(g, sm, x, y, z, wz, kReaAllBits, m);
+                }
+            }
+        }
+    }
+}
+
 void rea_pour_acid_and_traps(World& world, const ReaSeedLayout& lay) {
     const CellType cAcid = rea_mats().acid;
     const CellType cWater = rea_mats().water;
@@ -819,6 +851,21 @@ void rea_pour_acid_and_traps(World& world, const ReaSeedLayout& lay) {
             for (int sx = 0; sx < kSubDim; ++sx)
                 put_atom(world, x, y, 3, sx, sy, 0, cWater);
     }
+
+    static constexpr int kSpillOff[4][2] = {
+        {14, 9}, {-9, 14}, {-14, -9}, {9, -14},
+    };
+    const int spx = kReaCoreX + kSpillOff[lay.quadRot][0];
+    const int spy = kReaCoreY + kSpillOff[lay.quadRot][1];
+    for (int dy = -1; dy <= 1; ++dy) {
+        for (int dx = -1; dx <= 1; ++dx) {
+            for (int sz = 0; sz < 2; ++sz) {
+                if (world.grid().mask(spx + dx, spy + dy, 3).test(sz))
+                    continue;
+                put_atom(world, spx + dx, spy + dy, 3, 1, 1, sz, cAcid);
+            }
+        }
+    }
 }
 
 void rea_paint_stains(World& world, std::uint32_t salt) {
@@ -881,6 +928,7 @@ void generate_reactor_floor(World& world, int number, const FloorSpec&,
     rea_stamp_active_core(g, sm);
     rea_stamp_bshu_ring_and_bridges(g, sm);
     rea_stamp_stairs_and_traps(g, sm, lay);
+    rea_stamp_sleeve_collapse(g, sm, lay);
 }
 
 std::uint32_t reactor_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
@@ -907,31 +955,6 @@ std::uint32_t reactor_rooms(int number, std::uint32_t seed, FloorRooms& out,
                             const FloorSpec* spec) {
     std::int16_t decl[kVerbCount] = {};
     std::uint32_t n = 0u;
-
-    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
-        std::uint8_t hx = 0u, hy = 0u;
-        fast_hub_cell(hub, hx, hy);
-        const int cx = static_cast<int>(hx);
-        const int cy = static_cast<int>(hy);
-        for (int t = 0; t < 2; ++t) {
-            rea_clear_decl(decl);
-            decl[kVerbShelter] = 22;
-            decl[kVerbStore] = 16;
-            decl[kVerbDrink] = 12;
-            const std::uint16_t owner =
-                floor_room_owner(spec, seed, number, n, kRoomTagHermetic);
-            const std::uint8_t z0 = static_cast<std::uint8_t>(kReaTierWalkZ[t]);
-            const RoomBox ring[4] = {
-                RoomBox{rea_w8(cx - 4), rea_w8(cy - 4), z0, 9u, 3u, 3u},
-                RoomBox{rea_w8(cx - 4), rea_w8(cy + 2), z0, 9u, 3u, 3u},
-                RoomBox{rea_w8(cx - 4), rea_w8(cy - 1), z0, 3u, 3u, 3u},
-                RoomBox{rea_w8(cx + 2), rea_w8(cy - 1), z0, 3u, 3u, 3u},
-            };
-            if (room_declare(out, ring, 4, kRoomTagHermetic, owner, decl) !=
-                kNoRoom)
-                ++n;
-        }
-    }
 
     for (int t = 0; t < 2; ++t) {
         const std::uint8_t z0 = static_cast<std::uint8_t>(kReaTierWalkZ[t]);
@@ -982,31 +1005,31 @@ std::uint32_t reactor_rooms(int number, std::uint32_t seed, FloorRooms& out,
         rea_clear_decl(decl);
         decl[kVerbStore] = 16;
         decl[kVerbSocial] = 10;
-        const RoomBox nwUpper{5u, 23u, 14u, 9u, 11u, 3u};
+        const RoomBox nwUpper{5u, 25u, 14u, 9u, 11u, 3u};
         const std::uint16_t owner =
             floor_room_owner(spec, seed, number, n, 0u);
         if (room_declare(out, &nwUpper, 1, 0u, owner, decl) != kNoRoom) ++n;
     }
 
     const RoomBox techCorridors[18] = {
-        RoomBox{15u, 22u, 3u, 3u, 25u, 3u},
-        RoomBox{15u, 48u, 3u, 3u, 26u, 3u},
-        RoomBox{15u, 86u, 3u, 3u, 22u, 3u},
-        RoomBox{79u, 22u, 3u, 3u, 25u, 3u},
-        RoomBox{79u, 48u, 3u, 3u, 26u, 3u},
-        RoomBox{79u, 86u, 3u, 3u, 22u, 3u},
-        RoomBox{22u, 15u, 3u, 24u, 3u, 3u},
-        RoomBox{51u, 15u, 3u, 23u, 3u, 3u},
-        RoomBox{86u, 15u, 3u, 22u, 3u, 3u},
-        RoomBox{22u, 79u, 3u, 24u, 3u, 3u},
-        RoomBox{51u, 79u, 3u, 23u, 3u, 3u},
-        RoomBox{86u, 79u, 3u, 22u, 3u, 3u},
-        RoomBox{111u, 22u, 3u, 3u, 52u, 3u},
-        RoomBox{22u, 111u, 3u, 52u, 3u, 3u},
-        RoomBox{79u, 22u, 14u, 3u, 52u, 3u},
-        RoomBox{22u, 15u, 14u, 52u, 3u, 3u},
-        RoomBox{22u, 79u, 14u, 52u, 3u, 3u},
-        RoomBox{15u, 48u, 14u, 3u, 26u, 3u},
+        RoomBox{15u, 25u, 3u, 3u, 22u, 3u},
+        RoomBox{15u, 48u, 3u, 3u, 24u, 3u},
+        RoomBox{15u, 89u, 3u, 3u, 19u, 3u},
+        RoomBox{79u, 25u, 3u, 3u, 22u, 3u},
+        RoomBox{79u, 48u, 3u, 3u, 24u, 3u},
+        RoomBox{79u, 89u, 3u, 3u, 19u, 3u},
+        RoomBox{25u, 15u, 3u, 21u, 3u, 3u},
+        RoomBox{51u, 15u, 3u, 21u, 3u, 3u},
+        RoomBox{89u, 15u, 3u, 19u, 3u, 3u},
+        RoomBox{25u, 79u, 3u, 21u, 3u, 3u},
+        RoomBox{51u, 79u, 3u, 21u, 3u, 3u},
+        RoomBox{89u, 79u, 3u, 19u, 3u, 3u},
+        RoomBox{111u, 25u, 3u, 3u, 47u, 3u},
+        RoomBox{25u, 111u, 3u, 47u, 3u, 3u},
+        RoomBox{79u, 25u, 14u, 3u, 47u, 3u},
+        RoomBox{25u, 15u, 14u, 47u, 3u, 3u},
+        RoomBox{25u, 79u, 14u, 47u, 3u, 3u},
+        RoomBox{15u, 48u, 14u, 3u, 24u, 3u},
     };
     rea_clear_decl(decl);
     decl[kVerbStore] = 8;
