@@ -30,6 +30,7 @@ struct SamosborState;
 }
 namespace gpu {
 class GpuCullPass;
+class GpuLightGrid;
 class PropPass;
 class VerletPass;
 class VoxelMirror;
@@ -97,6 +98,7 @@ struct DebugOverlayCtx {
     std::uint64_t saveLineAt = 0;
     const char* elevDiagLine = nullptr;
     std::uint64_t elevDiagAt = 0;
+    const gpu::GpuLightGrid* lightGrid = nullptr;
 };
 
 void draw_debug_overlay(const DebugOverlayCtx& ctx);

@@ -9,6 +9,7 @@
 
 #include "app/app_floor_setup.h"
 #include "app/app_fmt.h"
+#include "app/settings_ui.h"
 #include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
@@ -49,9 +50,11 @@
 #include "game/weapon_table.h"
 #include "render/crt_style.h"
 #include "render/gpu_cull_pass.h"
+#include "render/gpu_light_grid.h"
 #include "render/gpu_timer.h"
 #include "render/prop_pass.h"
 #include "render/verlet_pass.h"
+#include "render/vk_device.h"
 #include "render/vk_renderer.h"
 #include "render/voxel_mirror.h"
 #include "sim/controller.h"
@@ -106,6 +109,32 @@ void draw_debug_overlay(const DebugOverlayCtx& ctx) {
 #endif
     ImGui::Text("cpu record: cube %.2f ms | body %.2f ms", ctx.cubeMs,
                 ctx.bodyMs);
+    {
+        const UiConfig& ui = ui_runtime_config();
+        ImGui::Text("fps cap: %d%s | tex quality: %s | mipSkip cfg %d%s",
+                    ui.fpsCap, ui.fpsCap > 0 ? "" : " (off)",
+                    ui.texQuality == kTexQualityAuto
+                        ? "auto"
+                        : (ui.texQuality == kTexQualityHigh
+                               ? "high"
+                               : (ui.texQuality == kTexQualityMedium ? "medium"
+                                                                     : "low")),
+                    ui.texMipSkip, ui.hasTexMipSkip ? "" : " (cfg default)");
+        if (ctx.renderer.dev) {
+            const VramBudgetInfo vb = ctx.renderer.dev->query_vram_budget();
+            ImGui::Text("vram: %.1f / %.1f MiB%s",
+                        static_cast<double>(vb.usageBytes) / (1024.0 * 1024.0),
+                        static_cast<double>(vb.budgetBytes) / (1024.0 * 1024.0),
+                        vb.hasExtBudget ? "" : " (no ext budget query)");
+        }
+    }
+    if (ctx.lightGrid)
+        ImGui::Text("light-grid: %u lights | cell overflow %u | dropped %u",
+                    ctx.lightGrid->active_light_count(),
+                    ctx.lightGrid->cell_overflow(),
+                    ctx.lightGrid->overflow_dropped());
+    else
+        ImGui::TextUnformatted("light-grid: - (not wired)");
     ImGui::Text("mirror: dirty %u | up %u cells %.1f KiB | pages %u%s",
                 ctx.voxelMirror.dirty_backlog(),
                 ctx.voxelMirror.last_flush_cells(),
@@ -569,9 +598,10 @@ void draw_debug_overlay(const DebugOverlayCtx& ctx) {
                 ctx.propPass.dynamic_count(),
                 ctx.propPass.culled_count(gpu::MeshSet::Dynamic),
                 ctx.pool.alive(), ctx.pool.count(), ctx.pool.capacity());
-    ImGui::Text("floor %d: %s (target pop %u)", ctx.currentFloor,
+    ImGui::Text("floor %d: %s (target pop %u, seed %u)", ctx.currentFloor,
                 ctx.currentSpec ? ctx.currentSpec->name : "?",
-                ctx.currentSpec ? ctx.currentSpec->population : 64u);
+                ctx.currentSpec ? ctx.currentSpec->population : 64u,
+                ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor));
     if (ctx.macroSim.tick() == 0u) {
         ImGui::Text("society: warming up (first macro tick at %.1f s)",
                     static_cast<float>(game::kMacroPeriodTicks) * kSimDt);
