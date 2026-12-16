@@ -77,6 +77,7 @@ struct SubMats {
     CellType asphalt;
     CellType rubble;
     CellType fuel;
+    CellType plaster;
 };
 
 const SubMats& sub_mats() {
@@ -96,6 +97,7 @@ const SubMats& sub_mats() {
         material_row("asphalt"),
         material_row("rubble"),
         material_row("fuel"),
+        material_row("plaster"),
     };
     return m;
 }
@@ -147,6 +149,7 @@ inline constexpr SubStairTower kSubStairs[6] = {
 inline constexpr SubRect kSubSecretS3Tray{34, 46, 57, 50};
 inline constexpr SubRect kSubSecretS3Branch{54, 24, 58, 45};
 inline constexpr SubRect kSubSecretS3Room{58, 44, 63, 52};
+inline constexpr SubRect kSubS1Vault{42, 26, 45, 29};
 inline constexpr SubRect kSubSecretS2Cands[3] = {
     {96, 96, 106, 106},
     {96, 108, 106, 118},
@@ -184,9 +187,26 @@ inline bool sub_in_s3_subfloor(int x, int y) {
            sub_in_rect(x, y, kSubSecretS3Room);
 }
 
+inline bool sub_in_s1_vault_wall(int x, int y) {
+    return x == kSubS1Vault.x0 || x == kSubS1Vault.x1 ||
+           y == kSubS1Vault.y0 || y == kSubS1Vault.y1;
+}
+
 inline bool sub_is_s3_hatch(int x, int y) {
     return (x == 35 && y == 48) || (x == 62 && y == 45) ||
            (x == 56 && y == 26);
+}
+
+inline bool sub_is_s3_hatch_open(int x, int y, int number,
+                                 std::uint32_t seed) {
+    if (!sub_is_s3_hatch(x, y)) return false;
+    const std::uint32_t h =
+        hash3(static_cast<std::uint32_t>(number), seed, 0x5C48u);
+    const int ix = (x == 35 && y == 48) ? 0 : ((x == 62 && y == 45) ? 1 : 2);
+    const int first = static_cast<int>(h % 3u);
+    if (ix == first) return true;
+    const bool second = ((h >> 4) & 1u) != 0u;
+    return second && ix == ((first + 1) % 3);
 }
 
 inline bool sub_in_any_lift_shaft(int x, int y) {
@@ -214,7 +234,8 @@ inline bool sub_is_rubber_walkway(int x, int y) {
     return false;
 }
 
-void sub_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm) {
+void sub_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm, int number,
+                           std::uint32_t seed) {
     const SubMats& m = sub_mats();
     for (int y = 0; y < kSubDimG; ++y) {
         for (int x = 0; x < kSubDimG; ++x) {
@@ -243,7 +264,8 @@ void sub_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm) {
                 }
             }
 
-            if (sub_is_s3_hatch(x, y)) {
+            if (sub_is_s3_hatch(x, y) &&
+                !sub_is_s3_hatch_open(x, y, number, seed)) {
                 put_bits(g, sm, x, y, 2, 7, kSubAllBits, m.rubber_floor);
                 continue;
             }
@@ -465,6 +487,17 @@ void sub_stamp_secret_s2_and_relay_wings(MacroGrid& g, SubField<CellType>& sm,
                                          const SubRect& s) {
     const SubMats& m = sub_mats();
     const int midY = (s.y0 + s.y1) / 2;
+
+    for (int y = kSubS1Vault.y0; y <= kSubS1Vault.y1; ++y) {
+        for (int x = kSubS1Vault.x0; x <= kSubS1Vault.x1; ++x) {
+            const bool wall = sub_in_s1_vault_wall(x, y);
+            for (int z = 3; z <= 8; ++z)
+                put_cell(g, sm, x, y, z, wall ? m.plaster : m.concrete);
+            if (!wall) continue;
+            for (int wz = 0; wz < kSubDim; ++wz)
+                put_bits(g, sm, x, y, 9, wz, kSubAllBits, m.plaster);
+        }
+    }
 
     for (int y = s.y0; y <= s.y1; ++y) {
         for (int x = s.x0; x <= s.x1; ++x) {
@@ -711,7 +744,7 @@ void generate_substation_floor(World& world, int number, const FloorSpec&,
 
     const SubRect s2 = sub_pick_s2(number, seed);
     sm.reserve_pages(240000);
-    sub_stamp_base_strata(g, sm);
+    sub_stamp_base_strata(g, sm, number, seed);
     sub_stamp_cathedral_vault(g, sm);
     sub_stamp_transformer_banks_and_cables(g, sm);
     sub_stamp_catwalks(g, sm);
