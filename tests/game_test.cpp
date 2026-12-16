@@ -1601,9 +1601,95 @@ static void test_mob_spawn() {
         // pinned is that every head stands on a real floor.
         CHECK_LOOP(badSpawn, floor_standable(w, cx, cy, cz));
 
+        // No mob may spawn inside the lift-hub safe exclusion radius.
+        const GravityFrame gf = regime_frame(w.gravity().regime);
+        const int mobCell[3] = {cx, cy, cz};
+        const int ca = wrap_macro(mobCell[gf.tanA]);
+        const int cb = wrap_macro(mobCell[gf.tanB]);
+        constexpr int kHubR2 = kMobHubSafeRadiusCells * kMobHubSafeRadiusCells;
+        for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+            std::uint8_t ha = 0, hb = 0;
+            fast_hub_cell(hub, ha, hb);
+            const int da = wrap_delta(static_cast<int>(ha), ca, kMacroDim);
+            const int db = wrap_delta(static_cast<int>(hb), cb, kMacroDim);
+            CHECK_LOOP(badSpawn, da * da + db * db >= kHubR2);
+        }
+
         // Immobile kinds are architecture, not bodies: no gravity component.
         const bool immobile = has_flag(kMobTable[m.kind].aiFlags, AiFlag::Immobile);
         CHECK_LOOP(badSpawn, reg.all_of<GravityAffected>(e) == !immobile);
+    }
+
+    // Spawn exclusion around lift hubs and live bodies (Reactor + synthetic rooms).
+    {
+        World rw;
+        const FloorSpec& rspec = floor_spec(FloorKind::Reactor);
+        generate_floor(rw, -2, rspec, 7u);
+        Registry rreg;
+        rooms_declare(rreg.ctx().emplace<FloorRooms>(), -2, rspec, 7u);
+        const GravityFrame rgf = regime_frame(rw.gravity().regime);
+        const std::uint32_t rn =
+            spawn_floor_mobs(rreg, rw, -2, danger_for_hostility(rspec.hostility), 0, 19u, 0);
+        CHECK_LOOP(badSpawn, rn > 0);
+        constexpr int kHubR2 = kMobHubSafeRadiusCells * kMobHubSafeRadiusCells;
+        for (auto e : rreg.view<const MobRef, const Transform>()) {
+            const vec3& p = rreg.get<const Transform>(e).pos;
+            const int mc[3] = {cell_of_metres(p.x), cell_of_metres(p.y), cell_of_metres(p.z)};
+            const int ca = wrap_macro(mc[rgf.tanA]);
+            const int cb = wrap_macro(mc[rgf.tanB]);
+            for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+                std::uint8_t ha = 0, hb = 0;
+                fast_hub_cell(hub, ha, hb);
+                const int da = wrap_delta(static_cast<int>(ha), ca, kMacroDim);
+                const int db = wrap_delta(static_cast<int>(hb), cb, kMacroDim);
+                CHECK_LOOP(badSpawn, da * da + db * db >= kHubR2);
+            }
+        }
+    }
+    {
+        World sw;
+        sw.gravity().regime = GravityRegime::NegZ;
+        std::uint8_t h0x = 0, h0y = 0;
+        fast_hub_cell(0, h0x, h0y);
+        const CellType concrete = material_row("concrete");
+        for (int dy = -4; dy <= 4; ++dy)
+            for (int dx = -4; dx <= 4; ++dx)
+                sw.grid().fill_cell(wrap_macro(static_cast<int>(h0x) + dx),
+                                    wrap_macro(static_cast<int>(h0y) + dy), 2, concrete);
+        Registry hubReg;
+        FloorRooms& hfr = hubReg.ctx().emplace<FloorRooms>();
+        rooms_reset(hfr);
+        const RoomBox hubBox{
+            static_cast<std::uint8_t>(wrap_macro(static_cast<int>(h0x) - 3)),
+            static_cast<std::uint8_t>(wrap_macro(static_cast<int>(h0y) - 3)),
+            3u, 7u, 7u, 1u};
+        room_declare(hfr, &hubBox, 1, 0u, 0u);
+        const std::uint32_t hubN = spawn_floor_mobs(hubReg, sw, 4, 5, 0, 101u, 0, 16u);
+        CHECK_LOOP(badSpawn, hubN == 0u);
+
+        for (int dy = 45; dy <= 52; ++dy)
+            for (int dx = 45; dx <= 52; ++dx)
+                sw.grid().fill_cell(dx, dy, 2, concrete);
+        Registry bodyReg;
+        FloorRooms& bfr = bodyReg.ctx().emplace<FloorRooms>();
+        rooms_reset(bfr);
+        const RoomBox farBox{46u, 46u, 3u, 5u, 5u, 1u};
+        room_declare(bfr, &farBox, 1, 0u, 0u);
+        NpcPool pool;
+        pool.init();
+        const NpcId nid = pool.spawn();
+        const Entity liveBody = embody(bodyReg, pool, nid, 0);
+        bodyReg.get<Transform>(liveBody).pos = vec3{48.5f * kCellSize, 48.5f * kCellSize,
+                                                    3.5f * kCellSize};
+        CHECK_LOOP(badSpawn, spawn_floor_mobs(bodyReg, sw, 4, 5, 0, 102u, 0, 12u) == 0u);
+
+        bodyReg.get<Transform>(liveBody).layer = 1;
+        CHECK_LOOP(badSpawn, spawn_floor_mobs(bodyReg, sw, 4, 5, 0, 102u, 0, 12u) > 0u);
+        despawn_layer_mobs(bodyReg, 0);
+
+        bodyReg.get<Transform>(liveBody).layer = 0;
+        bodyReg.emplace<Dead>(liveBody);
+        CHECK_LOOP(badSpawn, spawn_floor_mobs(bodyReg, sw, 4, 5, 0, 102u, 0, 12u) > 0u);
     }
     CHECK(badSpawn == 0);
 
