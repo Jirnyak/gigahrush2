@@ -124,6 +124,31 @@ inline BazRect baz_pick_s1(int number, std::uint32_t seed) {
         hash3(static_cast<std::uint32_t>(number), seed, 0xB451u) % 3u;
     return kBazSecretS1Cands[ix];
 }
+
+inline bool baz_in_ramp_gap(int x, int y, const BazWell& w, int side) {
+    if (side == 0)
+        return x >= w.pit.x0 && x <= w.pit.x0 + 9 && y >= w.pit.y0 - 2 &&
+               y <= w.pit.y0 - 1;
+    if (side == 1)
+        return x >= w.pit.x1 + 1 && x <= w.pit.x1 + 2 && y >= w.pit.y0 &&
+               y <= w.pit.y0 + 9;
+    if (side == 2)
+        return x >= w.pit.x1 - 9 && x <= w.pit.x1 && y >= w.pit.y1 + 1 &&
+               y <= w.pit.y1 + 2;
+    return x >= w.pit.x0 - 2 && x <= w.pit.x0 - 1 && y >= w.pit.y1 - 9 &&
+           y <= w.pit.y1;
+}
+
+inline void baz_pick_ramp_sides(int wi, std::uint32_t seed, int out[5]) {
+    out[0] = 0;
+    for (int ti = 1; ti < kBazTierCount; ++ti) {
+        const std::uint32_t rh =
+            hash3(static_cast<std::uint32_t>(wi * 131 + ti * 17), seed, 0xB4F6u);
+        const int step = 1 + static_cast<int>((rh >> (ti * 2)) % 3u);
+        out[ti] = (out[ti - 1] + step) % 4;
+    }
+}
+
 inline constexpr BazRect kBazWorkshopA{64, 74, 74, 84};
 inline constexpr BazRect kBazWorkshopB{96, 18, 108, 30};
 
@@ -302,6 +327,8 @@ void baz_stamp_shanghai_wells(MacroGrid& g, SubField<CellType>& sm,
 
     for (int wi = 0; wi < 2; ++wi) {
         const BazWell& w = kBazWells[wi];
+        int rampSide[kBazTierCount] = {0, 0, 0, 0, 0};
+        baz_pick_ramp_sides(wi, seed, rampSide);
 
         for (int ti = 1; ti < kBazTierCount; ++ti) {
             const int walkZ = kBazTierWalkZ[ti];
@@ -319,14 +346,7 @@ void baz_stamp_shanghai_wells(MacroGrid& g, SubField<CellType>& sm,
                         continue;
 
                     const bool isRampGap =
-                        (ti == 1 && y >= w.pit.y0 - 2 && y <= w.pit.y0 - 1 &&
-                         x >= w.pit.x0 && x <= w.pit.x0 + 9) ||
-                        (ti == 2 && x >= w.pit.x1 + 1 && x <= w.pit.x1 + 2 &&
-                         y >= w.pit.y0 && y <= w.pit.y0 + 9) ||
-                        (ti == 3 && y >= w.pit.y1 + 1 && y <= w.pit.y1 + 2 &&
-                         x >= w.pit.x1 - 9 && x <= w.pit.x1) ||
-                        (ti == 4 && x >= w.pit.x0 - 2 && x <= w.pit.x0 - 1 &&
-                         y >= w.pit.y1 - 9 && y <= w.pit.y1);
+                        baz_in_ramp_gap(x, y, w, rampSide[ti]);
                     if (isRampGap) continue;
 
                     const bool fragileEdge =
@@ -357,10 +377,29 @@ void baz_stamp_shanghai_wells(MacroGrid& g, SubField<CellType>& sm,
             }
         }
 
-        baz_stamp_ramp_run(g, sm, w.pit.x0, w.pit.y0 - 2, +1, 0, 3, 10, m.wood);
-        baz_stamp_ramp_run(g, sm, w.pit.x1 + 1, w.pit.y0, 0, +1, 8, 10, m.wood);
-        baz_stamp_ramp_run(g, sm, w.pit.x1, w.pit.y1 + 1, -1, 0, 13, 10, m.wood);
-        baz_stamp_ramp_run(g, sm, w.pit.x0 - 2, w.pit.y1, 0, -1, 18, 10, m.wood);
+        for (int ti = 1; ti < kBazTierCount; ++ti) {
+            const int side = rampSide[ti];
+            const int baseZ = kBazTierWalkZ[ti - 1];
+            int rx = 0, ry = 0, dx = 0, dy = 0;
+            if (side == 0) {
+                rx = w.pit.x0;
+                ry = w.pit.y0 - 2;
+                dx = +1;
+            } else if (side == 1) {
+                rx = w.pit.x1 + 1;
+                ry = w.pit.y0;
+                dy = +1;
+            } else if (side == 2) {
+                rx = w.pit.x1;
+                ry = w.pit.y1 + 1;
+                dx = -1;
+            } else {
+                rx = w.pit.x0 - 2;
+                ry = w.pit.y1;
+                dy = -1;
+            }
+            baz_stamp_ramp_run(g, sm, rx, ry, dx, dy, baseZ, 10, m.wood);
+        }
 
         baz_stamp_ramp_run(g, sm, w.outer.x0 + 2, w.outer.y1 - 3, +1, 0, 3, 10,
                            m.tread);
@@ -524,6 +563,61 @@ void baz_stamp_shanghai_wells(MacroGrid& g, SubField<CellType>& sm,
     }
 }
 
+void baz_stamp_sky_bridges(MacroGrid& g, SubField<CellType>& sm) {
+    const BazMats& m = baz_mats();
+    const BazWell& a = kBazWells[0];
+    const BazWell& b = kBazWells[1];
+    const int walkZs[2] = {kBazTierWalkZ[2], kBazTierWalkZ[4]};
+    const int yLegA = a.outer.y1 - 8;
+    const int yLegB = b.outer.y0 + 4;
+    const int xMid0 = b.outer.x0 - 8;
+    for (int bi = 0; bi < 2; ++bi) {
+        const int wz = walkZs[bi];
+        const int dz = wz - 1;
+        for (int x = a.outer.x1 - 2; x <= xMid0 + 1; ++x) {
+            for (int y = yLegA; y <= yLegA + 1; ++y) {
+                put_bits(g, sm, x, y, dz, 6, kBazAllBits, m.painted_wood);
+                put_bits(g, sm, x, y, dz, 7, kBazAllBits,
+                         ((x + y) & 1) == 0 ? m.wood : m.tread);
+                const std::uint64_t rm =
+                    (y == yLegA) ? kBazWallS1 : kBazWallN1;
+                put_bits(g, sm, x, y, wz, 0, rm, m.painted_wood);
+                put_bits(g, sm, x, y, wz, 1, rm, m.painted_wood);
+            }
+        }
+        for (int y = yLegA; y <= yLegB + 1; ++y) {
+            for (int x = xMid0; x <= xMid0 + 1; ++x) {
+                put_bits(g, sm, x, y, dz, 6, kBazAllBits, m.painted_wood);
+                put_bits(g, sm, x, y, dz, 7, kBazAllBits,
+                         ((x + y) & 1) == 0 ? m.wood : m.tread);
+                const std::uint64_t rm =
+                    (x == xMid0) ? kBazWallW1 : kBazWallE1;
+                put_bits(g, sm, x, y, wz, 0, rm, m.painted_wood);
+                put_bits(g, sm, x, y, wz, 1, rm, m.painted_wood);
+            }
+        }
+        for (int x = xMid0 + 2; x <= b.outer.x0 + 4; ++x) {
+            for (int y = yLegB; y <= yLegB + 1; ++y) {
+                put_bits(g, sm, x, y, dz, 6, kBazAllBits, m.painted_wood);
+                put_bits(g, sm, x, y, dz, 7, kBazAllBits,
+                         ((x + y) & 1) == 0 ? m.wood : m.tread);
+                const std::uint64_t rm =
+                    (y == yLegB) ? kBazWallS1 : kBazWallN1;
+                put_bits(g, sm, x, y, wz, 0, rm, m.painted_wood);
+                put_bits(g, sm, x, y, wz, 1, rm, m.painted_wood);
+            }
+        }
+        const int posts[3][2] = {{xMid0, yLegA},
+                                 {xMid0, (yLegA + yLegB) / 2},
+                                 {xMid0 + 4, yLegB}};
+        for (const auto& p : posts) {
+            for (int z = 3; z < wz; ++z)
+                for (int wzs = 0; wzs < kSubDim; ++wzs)
+                    put_bits(g, sm, p[0], p[1], z, wzs, kBazPost2x2, m.wood);
+        }
+    }
+}
+
 void baz_stamp_street_stalls_workshops_and_s1(MacroGrid& g,
                                               SubField<CellType>& sm,
                                               const BazRect& s1, int number,
@@ -599,6 +693,18 @@ void baz_stamp_street_stalls_workshops_and_s1(MacroGrid& g,
             }
         }
     }
+    const int s2WallY = s1MidY + 1;
+    for (int x = s1.x0 + 1; x <= s1.x1 - 1; ++x) {
+        const bool melted = (x == s1.x0 + 3) || (x == s1.x0 + 4);
+        for (int z = 3; z <= 5; ++z) {
+            if (melted && z == 3) continue;
+            put_cell(g, sm, x, s2WallY, z,
+                     ((x & 3) == 0 || (z & 1) == 1) ? m.rust : m.tin);
+        }
+    }
+    for (int x = s1.x0 + 3; x <= s1.x0 + 4; ++x)
+        for (int y = s1MidY; y <= s2WallY + 1; ++y)
+            put_bits(g, sm, x, y, 2, 7, kBazAllBits, m.rust);
     for (int y = s1.y0; y <= s1.y1; ++y)
         for (int x = s1.x0; x <= s1.x1; ++x)
             put_cell(g, sm, x, y, 6, m.wood);
@@ -719,6 +825,7 @@ void generate_bazaar_floor(World& world, int number, const FloorSpec&,
     baz_stamp_base_strata(g, sm);
     baz_stamp_vault_roof(g, sm);
     baz_stamp_shanghai_wells(g, sm, seed);
+    baz_stamp_sky_bridges(g, sm);
     baz_stamp_street_stalls_workshops_and_s1(g, sm, s1, number, seed);
 }
 
