@@ -213,8 +213,8 @@ void draw_crosshair(const HudContext& c) {
         dl->AddText(ImVec2(center.x - sz.x * 0.5f, tagY), crt::kAmberU32, tag);
         tagY += sz.y + 2.0f;
     }
-    if (c.carryFrac > 0.95f) {
-        const char* tag = c.carryFrac > 1.0f ? "[ПЕРЕГРУЗ!]" : "[ПЕРЕГРУЗ >95%]";
+    if (c.carryFrac > 0.88f) {
+        const char* tag = c.carryFrac > 1.0f ? "[ПЕРЕГРУЗ — ШАГ ТЯЖЁЛ]" : "[ТЯЖЁЛЫЙ ГРУЗ]";
         const ImVec2 sz = ImGui::CalcTextSize(tag);
         dl->AddText(ImVec2(center.x - sz.x * 0.5f, tagY),
                     c.carryFrac > 1.0f ? crt::kDangerU32 : crt::kAmberU32, tag);
@@ -435,8 +435,18 @@ void draw_psi(const HudContext& c) {
     if (!c.reg || c.player == entt::null || !c.reg->valid(c.player)) return;
     const auto* rs = c.reg->try_get<game::RpgStats>(c.player);
     if (!rs) return;
-    ImGui::TextColored(crt::kPhosphorDim, "ПСИ %u/%u", rs->psi,
-                       game::body_max_psi(*c.reg, c.player, c.tick));
+    const std::uint16_t maxPsi = game::body_max_psi(*c.reg, c.player, c.tick);
+    const float p01 = maxPsi > 0u
+                          ? std::clamp(static_cast<float>(rs->psi) / static_cast<float>(maxPsi),
+                                       0.0f, 1.0f)
+                          : 1.0f;
+    if (p01 < 0.30f) {
+        ImGui::TextColored(crt::kDanger, "ПСИ %u/%u [ПОМЕХИ]", rs->psi, maxPsi);
+    } else if (p01 < 0.55f) {
+        ImGui::TextColored(crt::kAmber, "ПСИ %u/%u [СДВИГ]", rs->psi, maxPsi);
+    } else {
+        ImGui::TextColored(crt::kPhosphorDim, "ПСИ %u/%u", rs->psi, maxPsi);
+    }
 }
 
 void draw_hands(const HudContext& c) {
@@ -474,11 +484,7 @@ void draw_hands(const HudContext& c) {
                     (at >= 0 && at < game::kInvSlots) ? game::charge_of(inv.slots[at]) : 0u;
                 const bool psiGlitch = psi_ammo_glitch_active(c);
                 if (psiGlitch) {
-                    if (!c.safeNoFlicker) {
-                        const float jx = ((c.tick & 1u) != 0u) ? 1.5f : -1.5f;
-                        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + jx);
-                    }
-                    ImGui::TextColored(crt::kAmber, "%s: %s  \?\?/%u", tag,
+                    ImGui::TextColored(crt::kAmber, "%s: %s  \?\?/%u [СБОЙ]", tag,
                                        game::item_name(hi), rd->magazine);
                 } else {
                     ImGui::TextColored(mag == 0u ? crt::kDanger : crt::kPhosphor,
@@ -533,7 +539,7 @@ bool player_critically_wounded(const HudContext& c) {
 }
 
 bool status_live(const HudContext& c) {
-    if (player_critically_wounded(c)) return true;
+    if (player_critically_wounded(c) || c.carryFrac > 1.0f) return true;
     if (const game::EffectSlots* fx = hud_effects(c);
         fx != nullptr && game::effects_any(*fx, c.tick))
         return true;
@@ -555,12 +561,19 @@ void draw_status(const HudContext& c) {
          game::equipped_intact_index(c.pool->inventory(nr->id), *eq,
                                      game::role_slot(game::FormRole::Sense)) >= 0);
 
+    // Плавное дыхание ~0.4 Гц без стробоскопа 3.5 Гц (и статика при safeNoFlicker)
+    const float slowPulse =
+        c.safeNoFlicker
+            ? 1.0f
+            : (0.78f + 0.22f * std::sin(static_cast<float>(c.tick) * 0.02f));
+
     if (player_critically_wounded(c)) {
-        const float pulse =
-            c.safeNoFlicker ? 1.0f : (0.65f + 0.35f * static_cast<float>((c.tick / 20ull) % 2ull));
         ImVec4 wc = crt::kDanger;
-        wc.w = pulse;
+        wc.w = slowPulse;
         ImGui::TextColored(wc, "[ТЯЖЁЛОЕ РАНЕНИЕ — ПРИМЕНИТЕ АПТЕЧКУ]");
+    }
+    if (c.carryFrac > 1.0f) {
+        ImGui::TextColored(crt::kAmber, "[ПЕРЕГРУЗ — ШУМ ШАГОВ]");
     }
     if (c.gas.valid) {
         if (c.gas.gas > 0) {
@@ -568,10 +581,8 @@ void draw_status(const HudContext& c) {
                 ImGui::TextColored(crt::kPhosphor, "[ГАЗ — ЗАЩИТА ДЕРЖИТ: %s]",
                                    game::item_name(headItem));
             } else {
-                const float pulse =
-                    c.safeNoFlicker ? 1.0f : (0.65f + 0.35f * static_cast<float>((c.tick / 16ull) % 2ull));
                 ImVec4 gc = crt::kDanger;
-                gc.w = pulse;
+                gc.w = slowPulse;
                 ImGui::TextColored(gc, "[ОПАСНЫЙ ГАЗ — НЕТ ЗАЩИТЫ ИП-4!]");
             }
         }

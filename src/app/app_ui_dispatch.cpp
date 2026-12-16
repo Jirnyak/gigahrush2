@@ -262,13 +262,16 @@ void sort_and_merge_inventory(game::Inventory& inv, game::Equipped& eq,
 void format_slot_meta(int slot, char* out, std::size_t cap) {
     if (!out || cap == 0u) return;
     out[0] = '\0';
-    const std::string runFile = app_paths().run_save(slot);
-    std::error_code ec;
-    const std::filesystem::path p = fs_path_from_utf8(runFile);
-    if (!std::filesystem::exists(p, ec) || ec) return;
-    const std::uintmax_t sz = std::filesystem::file_size(p, ec);
-    if (ec) return;
-    std::snprintf(out, cap, " (%.1f КБ)", static_cast<double>(sz) / 1024.0);
+    SlotMetaInfo meta{};
+    if (slot_read_meta(slot, meta) && meta.valid) {
+        std::snprintf(out, cap, " — Эт.%d · %d/%d ЗДР · %d ₽",
+                      meta.floor, meta.hp, meta.maxHp,
+                      static_cast<int>(meta.accountRub));
+        return;
+    }
+    if (slot_occupied(slot)) {
+        std::snprintf(out, cap, " (занят)");
+    }
 }
 
 const char* floor_title_ru(game::FloorKind kind) {
@@ -1159,64 +1162,64 @@ FloorRaidDossier floor_raid_dossier(game::FloorKind kind) {
     switch (kind) {
         case game::FloorKind::Padic:
             return {"Тесные пролёты, бытовые стычки и засады в тамбурах.",
-                    "Ближний бой / дробовик, фонарь.",
-                    "Жилые ячейки, схроны, кладовые.", false};
+                    "Ближний бой / дробовик, фонарь, мел.",
+                    "Терминал Хрущнета, Лаборатория, Верстак, Касса, Койки.", false};
         case game::FloorKind::Blame:
             return {"БЕЗДНА и открытые обрывы — падение смертельно; стрелки на мостах.",
                     "Дальний бой, лёгкий груз (без перегруза!).",
-                    "Высотные переходы, релейные будки, тайники.", false};
+                    "Терминал Хрущнета, Лаборатория, Токарка, Верстак, Касса.", false};
         case game::FloorKind::Khrushi:
             return {"Плотное население, уличный криминал, обесточки и протечки.",
-                    "Базовый комплект, наличные рубли, лом.",
-                    "Терминал Хрущнета, Верстак, Медпост, Касса.", false};
+                    "Базовый комплект, наличные рубли, лом для штукатурки.",
+                    "Терминал Хрущнета, Токарка, Верстак, Касса, Койки.", false};
         case game::FloorKind::Boiler:
             return {"МЕТАН под сводами (взрывается от огня!), открытые топки, угар.",
                     "Противогаз ИП-4, огнестойкость; не стрелять в газе!",
-                    "Токарка / слесарные верстаки, котлы, щитки.", true};
+                    "Терминал Хрущнета, Токарка, Верстак, котлы и щитки.", true};
         case game::FloorKind::Collector:
             return {"КИСЛОТНЫЕ КАНАЛЫ, едкий пар и затопленные коллекторные шлюзы.",
                     "Противогаз ИП-4, химброня ликвидатора, запас бинтов.",
-                    "Дренажные шлюзы, насосные, химсхроны.", true};
+                    "Терминал Хрущнета, Лаборатория, Токарка, Верстак, Касса.", true};
         case game::FloorKind::Archive:
             return {"Тьма, горючие стеллажи с перфолентой, ПСИ-шум и криоутечки.",
                     "Фонарь ФОС, ПСИ-стабилизатор, аккуратность с огнём.",
-                    "Терминал Хрущнета, машзал ЭВМ, редкие чертежи.", false};
+                    "Терминал Хрущнета, Лаборатория, Токарка, Верстак, машзал ЭВМ.", false};
         case game::FloorKind::Depot:
-            return {"Глубокие смотровые канавы, стаи в темноте, мазут и решётки.",
+            return {"Глубокие смотровые канавы с соляркой на воде, стаи в темноте.",
                     "Фонарь, дробовик/автомат, лом для вскрытия.",
-                    "Токарка / Ремзона, грузовые контейнеры, ЗИП.", false};
+                    "Терминал Хрущнета, Токарка, Верстак, Касса, контейнеры ЗИП.", false};
         case game::FloorKind::Hydroponics:
             return {"СПОРЫ ПЛЕСЕНИ (режут шаг и сбивают прицел!), ядовитая влага.",
-                    "Противогаз ИП-4, ингалятор от спор, мачете/лом.",
-                    "Лаборатория, фито-боксы, биореактивы.", true};
+                    "Противогаз ИП-4, ингалятор от спор, уголь, лом.",
+                    "Терминал Хрущнета, Лаборатория, Верстак, фито-боксы.", true};
         case game::FloorKind::Conduit:
             return {"СТЕКЛЯННЫЕ ГАЗОВЫЕ КАМЕРЫ, вертикальные шахты, высокое давление.",
                     "Противогаз ИП-4, химзащита, плотный боекомплект.",
-                    "Магистральные узлы, щитки, спецсхроны.", true};
+                    "Терминал Хрущнета, Токарка, Верстак, Койки, спецсхроны.", true};
         case game::FloorKind::Infirmary:
-            return {"Заражённые палаты, утечки дезгаза, ПСИ-эхо закрытого изолятора.",
-                    "Противогаз ИП-4, аптечки АИ-2, ПСИ-препараты.",
-                    "Медпост, Лаборатория, шкафы медикаментов.", true};
+            return {"Заражённые палаты, разлит спирт у боксов, утечки дезгаза и ПСИ-эхо.",
+                    "Противогаз ИП-4, аптечки АИ-2, ПСИ-препараты; без искр!",
+                    "Терминал Хрущнета, Лаборатория, Верстак, Койки, фармшкафы.", true};
         case game::FloorKind::Substation:
-            return {"Высоковольтные шины, электродуги, обесточенные гермы во тьме.",
-                    "Фонарь ФОС, диэлектрика/химкостюм, болторез.",
-                    "Электрощитки, Ремонтный стенд, редкие платы.", false};
+            return {"Высоковольтные шины, горящие масляные приямки и ржавые стыки.",
+                    "Фонарь ФОС, диэлектрика/химкостюм, кислота/болторез.",
+                    "Терминал Хрущнета, Токарка, Верстак, релейные стойки.", false};
         case game::FloorKind::Bazaar:
             return {"Вооружённые торговцы — кража поднимет на уши весь сектор.",
-                    "Наличные рубли, обменный хабар, свободный вес.",
-                    "Торговые ряды, Терминал, Касса, Верстак.", false};
+                    "Наличные рубли, бумажные схемы и улики, свободный вес.",
+                    "Токарка, Верстак, Касса, торговые ряды (терминала нет).", false};
         case game::FloorKind::Slaughterhouse:
             return {"КРОВЬ + КИСЛОТА = ХЛОР! Тяжёлые твари и скользкие желоба.",
                     "Противогаз ИП-4, тяжёлая броня, мощный ствол, бинты.",
-                    "Разделочные цеха, биообразцы, сейфы убойного.", true};
+                    "Терминал Хрущнета, Лаборатория, Верстак, сейфы убойного.", true};
         case game::FloorKind::Metro:
             return {"Длинные тёмные тоннели, обвалы и плотные засады на путях.",
-                    "Фонарь, дальнобойное оружие, запас воды и пайка.",
-                    "Тоннельные депо, блокпосты, армейские ящики.", false};
+                    "Фонарь, дальнобойное оружие, лом, запас воды и пайка.",
+                    "Терминал Хрущнета, Токарка, Верстак, Касса, шкаф дежурного.", false};
         case game::FloorKind::Reactor:
-            return {"ЧЕРЕНКОВСКАЯ ЗОНА РБМК: смертельный фон, ПСИ-резонанс, сбои герм.",
+            return {"ЧЕРЕНКОВСКАЯ ЗОНА РБМК: смертельный фон, ПСИ-резонанс, баки кислоты.",
                     "Полная химзащита + ИП-4, ПСИ-стабилизаторы, Дары Шва.",
-                    "Реакторный зал, Спецлаборатория, сейф БЩУ.", true};
+                    "Терминал Хрущнета, Лаборатория, Токарка, Верстак, сейф БЩУ.", true};
         case game::FloorKind::Count:
             break;
     }
@@ -1686,14 +1689,16 @@ void draw_screens(GameUiDispatchCtx& ctx) {
                 ImGui::PopStyleColor();
             } else {
                 bool any = false;
+                const float slotBtnW =
+                    std::min(380.0f, std::max(btn.x - 56.0f, io.DisplaySize.x - 112.0f));
                 for (int s = 1; s <= kMaxSaveSlots; ++s) {
                     if (!slot_occupied(s)) continue;
                     any = true;
-                    char meta[32] = {};
+                    char meta[96] = {};
                     format_slot_meta(s, meta, sizeof meta);
-                    char label[64];
+                    char label[144];
                     std::snprintf(label, sizeof label, "Слот %d%s##load_%d", s, meta, s);
-                    if (ImGui::Button(label, ImVec2(std::max(140.0f, btn.x - 56.0f), 0.0f))) {
+                    if (ImGui::Button(label, ImVec2(slotBtnW, 0.0f))) {
                         ctx.saveSlot = s;
                         ctx.loadWanted = true;
                     }
@@ -1739,11 +1744,14 @@ void draw_screens(GameUiDispatchCtx& ctx) {
                 }
                 ImGui::PopStyleColor();
             } else {
+                const float newBtnW =
+                    std::min(380.0f, std::max(btn.x, io.DisplaySize.x - 64.0f));
                 for (int s = 1; s <= kMaxSaveSlots; ++s) {
-                    char label[64];
-                    std::snprintf(label, sizeof label, "Слот %d%s", s,
-                                  slot_occupied(s) ? "  (занят)" : "");
-                    if (ImGui::Button(label, btn)) {
+                    char meta[96] = {};
+                    if (slot_occupied(s)) format_slot_meta(s, meta, sizeof meta);
+                    char label[144];
+                    std::snprintf(label, sizeof label, "Слот %d%s##new_%d", s, meta, s);
+                    if (ImGui::Button(label, ImVec2(newBtnW, 0.0f))) {
                         if (slot_occupied(s)) {
                             pendingOverwriteSlot = s;
                         } else {
@@ -1825,8 +1833,8 @@ void draw_screens(GameUiDispatchCtx& ctx) {
                 hint_row(moveBuf, "Движение и прыжок");
                 hint_row(lookBuf, "Обзор / освободить курсор");
                 hint_row(actBuf,
-                         "Взаимодействие (двери, ящики, жильцы, верстак, терминал, лифт)");
-                hint_row(invBuf, "Рюкзак и навыки / журнал / облегчение");
+                         "Взаимодействие (двери, ящики, жильцы, станки сборки/разбора, терминал Хрущнета, лифт)");
+                hint_row(invBuf, "Рюкзак (клик — экипировка) и навыки / журнал / облегчение");
                 hint_row("Самосбор",
                          "При сирене укройтесь в кабине лифта (закройте створку) или в гермоотсеке");
                 hint_row(saveBuf, "Быстрое сохранение / загрузка / пауза");

@@ -16,6 +16,18 @@ const char* station_name(game::InteractId st) {
     return st == game::kNoInteract ? "Голыми руками" : game::interact_def(st).prompt;
 }
 
+const char* station_floors_hint(game::InteractId st) {
+    if (st == game::interact_row("workbench"))
+        return "#6 Хрущи, #4 Падик, #7 Котельная, #14 Базар и др.";
+    if (st == game::interact_row("lathe"))
+        return "#6 Хрущи, #2 Депо, #7 Котельная, #14 Базар, #-1 Метро";
+    if (st == game::interact_row("lab_bench"))
+        return "#4 Падик, #8 Архив, #9 Гидропоника, #12 Санчасть";
+    if (st == game::interact_row("terminal"))
+        return "#6 Хрущи, #4 Падик, #8 Архив, #12 Санчасть, #13 Подстанция";
+    return nullptr;
+}
+
 const char* craft_fail_ru(game::CraftFail f) {
     switch (f) {
         case game::CraftFail::None:                  return "";
@@ -153,11 +165,15 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                     ImGui::TableSetColumnIndex(1);
                     const char* stateLabel =
                         !isKnown ? "СКРЫТ"
-                                 : (fail == game::CraftFail::None ? "ГОТОВО" : "ИЗУЧЕН");
+                                 : (fail == game::CraftFail::None
+                                        ? "ГОТОВО"
+                                        : (fail == game::CraftFail::StationMismatch ? "СТАНОК" : "УЗЛЫ"));
                     const ImVec4 stateCol =
                         !isKnown ? crt::kMuted
-                                 : (fail == game::CraftFail::None ? crt::kPhosphor
-                                                                  : crt::kPhosphorDim);
+                                 : (fail == game::CraftFail::None
+                                        ? crt::kPhosphor
+                                        : (fail == game::CraftFail::StationMismatch ? crt::kAmber
+                                                                                    : crt::kPhosphorDim));
                     ImGui::TextColored(stateCol, "%s", stateLabel);
                     ++shown;
                 }
@@ -195,6 +211,9 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                     ImGui::TextColored(crt::kPhosphor, "Станция: %s [ПОДХОДИТ]", station_name(rec.station));
                 } else {
                     ImGui::TextColored(crt::kDanger, "Станция: %s [НУЖЕН ДРУГОЙ СТАНОК]", station_name(rec.station));
+                    if (const char* hint = station_floors_hint(rec.station)) {
+                        ImGui::TextColored(crt::kAmber, "Где найти: %s", hint);
+                    }
                 }
                 ImGui::TextColored(known ? crt::kPhosphorDim : crt::kDanger,
                                    "Схема: %s", known ? "Изучена" : "Не изучена");
@@ -268,9 +287,10 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                             static_cast<std::uint64_t>(cost[i]) * static_cast<std::uint64_t>(qty);
                         const std::uint64_t have = static_cast<std::uint64_t>(crafting.mat[i]);
                         const std::uint64_t miss = need > have ? need - have : 0u;
+                        const ImVec4 rowCol = miss > 0u ? crt::kDanger : crt::kText;
                         ImGui::TableNextRow();
-                        ImGui::TableSetColumnIndex(0); ImGui::Text("%s", game::kCraftAxisNames[i]);
-                        ImGui::TableSetColumnIndex(1); ImGui::Text("%" PRIu64, need);
+                        ImGui::TableSetColumnIndex(0); ImGui::TextColored(rowCol, "%s", game::kCraftAxisNames[i]);
+                        ImGui::TableSetColumnIndex(1); ImGui::TextColored(rowCol, "%" PRIu64, need);
                         ImGui::TableSetColumnIndex(2); ImGui::Text("%u", crafting.mat[i]);
                         ImGui::TableSetColumnIndex(3);
                         if (miss > 0u) {
@@ -347,9 +367,10 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
         }
 
         if (ImGui::BeginTabItem("Разбор")) {
-            ImGui::TextWrapped("Разбор предметов из сумки на базовые узлы.");
+            ImGui::TextWrapped("Разбор предметов из сумки на базовые узлы (возврат ~50% стоимости по осям).");
             if (!game::interact_disassembles(currentStation)) {
-                ImGui::TextColored(crt::kDanger, "ОТКАЗ: эта станция не разбирает");
+                ImGui::TextColored(crt::kDanger,
+                                   "На этом месте разбор невозможен — подойдите к верстаку, токарке, лабстолу или терминалу.");
             }
             ImGui::Separator();
 
@@ -406,6 +427,23 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                     }
 
                     if (!canDis) ImGui::EndDisabled();
+                    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled) &&
+                        game::craft_cost_total(s.item) > 0u) {
+                        std::uint32_t dCost[game::kCraftMaterials] = {};
+                        game::craft_cost(s.item, dCost);
+                        ImGui::BeginTooltip();
+                        ImGui::TextColored(crt::kAmber, "Выход при разборе (~50%%):");
+                        for (std::size_t i = 0; i < game::kCraftMaterials; ++i) {
+                            if (dCost[i] == 0u) continue;
+                            const std::uint32_t lo = dCost[i] / 2u;
+                            const std::uint32_t hi = (dCost[i] + 1u) / 2u;
+                            if (lo == hi)
+                                ImGui::Text("%s: +%u", game::kCraftAxisNames[i], lo);
+                            else
+                                ImGui::Text("%s: +%u..%u", game::kCraftAxisNames[i], lo, hi);
+                        }
+                        ImGui::EndTooltip();
+                    }
                 }
                 ImGui::EndTable();
             }

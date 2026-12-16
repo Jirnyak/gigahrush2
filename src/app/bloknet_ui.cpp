@@ -299,8 +299,22 @@ void format_floor_tag(int floor, char* buf, std::size_t cap) {
         std::snprintf(buf, cap, "ЭТ-%02d", floor);
 }
 
-bool floor_tag_matches(std::string_view tag, int floor) {
+bool parse_floor_tag(std::string_view tag, int& outFloor) {
     if (tag.empty()) return false;
+    struct Alias { const char* name; int floor; };
+    static constexpr Alias kAliases[] = {
+        {"КОТЛ",  7},
+        {"КОЛЛ",  3},
+        {"ХРУЩИ", 6},
+        {"ПАДИК", 4},
+        {"БЛЕЙМ", 5},
+    };
+    for (const Alias& a : kAliases) {
+        if (tag == a.name) {
+            outFloor = a.floor;
+            return true;
+        }
+    }
     std::size_t i = tag.size();
     while (i > 0u && (tag[i - 1u] < '0' || tag[i - 1u] > '9')) --i;
     if (i == 0u) return false;
@@ -316,7 +330,8 @@ bool floor_tag_matches(std::string_view tag, int floor) {
         if (val > 100000) return false;
         val = val * 10 + static_cast<int>(tag[k] - '0');
     }
-    return (neg ? -val : val) == floor;
+    outFloor = neg ? -val : val;
+    return true;
 }
 
 bool text_mentions_floor(std::string_view text, int floor) {
@@ -335,20 +350,13 @@ bool text_mentions_floor(std::string_view text, int floor) {
     return false;
 }
 
-bool thread_matches_floor(const BloknetPost& op,
-                          const std::vector<const BloknetPost*>& allPosts,
-                          int floor) {
-    if (floor_tag_matches(op.floorTag, floor) ||
-        text_mentions_floor(op.title, floor) ||
-        text_mentions_floor(op.body, floor))
-        return true;
-    for (const BloknetPost* p : allPosts) {
-        if (p->parentId != op.id) continue;
-        if (floor_tag_matches(p->floorTag, floor) ||
-            text_mentions_floor(p->body, floor))
-            return true;
+bool thread_matches_floor(const BloknetPost& op, int floor) {
+    int opFloor = 0;
+    if (parse_floor_tag(op.floorTag, opFloor)) {
+        return opFloor == floor || text_mentions_floor(op.title, floor);
     }
-    return false;
+    return text_mentions_floor(op.title, floor) ||
+           text_mentions_floor(op.body, floor);
 }
 
 bool read_file_utf8(const std::string& utf8Path, std::string& out) {
@@ -729,6 +737,18 @@ void build_live_posts(const BloknetLiveSnap& snap, const FeedArchiveCache& cache
         ghost2.liveSynth = true;
         ghost2.userAuthored = true;
         out.push_back(std::move(ghost2));
+
+        BloknetPost ghost3{};
+        ghost3.id = 99003u;
+        ghost3.parentId = 99001u;
+        ghost3.board = BloknetBoard::Samosbor;
+        ghost3.floorTag = flTagBuf;
+        ghost3.authorTag = "Анон [Терминал]";
+        ghost3.body = ">>99001\nЯ же сказал — не смотри в табло. Счётчик врёт, створка уже приоткрыта.";
+        ghost3.pinned = false;
+        ghost3.liveSynth = true;
+        ghost3.userAuthored = true;
+        out.push_back(std::move(ghost3));
     }
 
     if (cache.liveTemplates.empty()) return;
@@ -866,10 +886,10 @@ void seed_minimal_isolated_fallback(BloknetUiState& state) {
     p.id = 8001u;
     p.parentId = 0u;
     p.board = BloknetBoard::Samosbor;
-    p.floorTag = "NODE";
-    p.authorTag = "SYS";
-    p.title = "[OFFLINE]";
-    p.body = kFeedTsvFile;
+    p.floorTag = "УЗЕЛ";
+    p.authorTag = "Дежурный узла";
+    p.title = "[НЕТ СВЯЗИ С АРХИВОМ]";
+    p.body = "Магистральный архив блока недоступен.\nРаботает локальный буфер терминала в пределах текущей смены.";
     state.archivePosts.push_back(std::move(p));
     if (state.nextLocalId <= 8001u) state.nextLocalId = 8002u;
 }
@@ -1061,7 +1081,10 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
     ImGui::SameLine();
     ImGui::TextColored(crt::kPhosphorDim, "| УЗЕЛ %s | ПОСТОВ: %zu",
                        flTagBuf, s_allPosts.size());
-    if (snap.psi01 < 0.50f) {
+    if (snap.psi01 < 0.30f) {
+        ImGui::SameLine();
+        ImGui::TextColored(crt::kDanger, "| СИНХРО-СДВИГ ЭФИРА");
+    } else if (snap.psi01 < 0.50f) {
         ImGui::SameLine();
         ImGui::TextColored(crt::kAmber, "| ПОМЕХИ УЗЛА");
     }
@@ -1079,7 +1102,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
     }
     if (!state.loadedFromDisk) {
         ImGui::TextColored(crt::kAmber,
-                           "АРХИВ УЗЛА НЕ НАЙДЕН — РЕЖИМ ЛОКАЛЬНОГО КЭША");
+                           "АРХИВ УЗЛА НЕДОСТУПЕН — РЕЖИМ ЛОКАЛЬНОГО БУФЕРА");
     }
     ImGui::PopTextWrapPos();
     ImGui::Separator();
@@ -1139,7 +1162,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
         if (p->parentId != 0u) continue;
         if (state.activeBoard != BloknetBoard::All && p->board != state.activeBoard)
             continue;
-        if (state.filterCurrentFloor && !thread_matches_floor(*p, s_allPosts, snap.floor))
+        if (state.filterCurrentFloor && !thread_matches_floor(*p, snap.floor))
             continue;
         s_ops.push_back(p);
     }
@@ -1389,7 +1412,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                     state.titleInput[0] = '\0';
                     state.bodyInput[0] = '\0';
                     char msg[96];
-                    std::snprintf(msg, sizeof msg, "Пост #%u отправлен и сохранён в локальном узле.",
+                    std::snprintf(msg, sizeof msg, "Запись #%u принята и сохранена в локальном узле.",
                                   static_cast<unsigned>(newId));
                     state.statusMsg = msg;
                 }

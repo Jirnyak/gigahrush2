@@ -17,6 +17,7 @@ ask_status,ДЫМ,in_smoke,,,,smoke_warn,говорящий стоит в дым
 ask_status,ПОТОП,in_water,,,,flood_warn,говорящий стоит по пояс в воде
 ask_status,БЕЗ ПРОТИВОГАЗА,in_toxic_gas_unmasked|in_smoke_unmasked,,,,unmasked_fork,говорящий в газе или дыму без надетого ИП-4
 ask_status,МЕСТНЫЙ ПОСТ,in_workshop|in_medbay,,,,station_fork,разговор идёт у верстака или на медпосту
+ask_status,ПИЩЕБЛОК,in_kitchen,,,,kitchen_talk,разговор на общей кухне или в пищеблоке
 ask_status,НАЗАД,,,,,meeting,вернуться в корень разговора
 quest,,,silent,,,q_silent,
 quest,,,no_need,,,q_idle,
@@ -70,31 +71,54 @@ ask_block,ПРО ПРОБЫ НИИ,smart_2,,,,lore_samples,пробы слизи
 ask_block,ПРО ОБМЕН,,,,,lore_smuggle,контрабанда спирта и патронов
 ask_block,ПРО ГЕРМУ,strong_2,,,,lore_hermetic,проверка гермошлюзов и уплотнителей
 ask_block,ПРО ЛАЗЫ,agile,,,,lore_shortcuts,обходные проходы по трубам и приямкам
-ask_block,ПРО ДРУГИЕ ЭТАЖИ,,,,,ask_floors,расспросы про Падик Хрущи и Блейм
+ask_block,ПРО ЭТАЖИ СТОЯКА,,,,,ask_floors,расспросы про все 15 этажей стояка
 ask_block,ПРО КОММУНИКАЦИИ,,,,,ask_infra,расспросы про щитки котельную и воду
 ask_block,ПРО ВЫЖИВАНИЕ,,,,,ask_survival,расспросы про медицину бартер и крафт
-ask_block,ПРО ФОНАРЬ И ТЬМУ,holding_flashlight,,,,lore_flashlight,приметы про свет в тёмном коридоре
-ask_block,ПРО ИНСТРУМЕНТ,holding_wrench|holding_crowbar,,,,tools_fork,разговор про слесарный ключ или тяжёлый лом в руках
-ask_block,ПРО СНАРЯГУ И ХОД,str_agi_2|agi_int_2,,,,rig_fork,про снаряжение на вылазке и разведку пролётов
+ask_block,ПРО СНАРЯГУ И ИНСТРУМЕНТ,,,,,ask_gear_tips,подменю про инструмент броню и фонарь
 ask_block,ПРО ГЛУБИНУ И ПСИ,willful_2|enduring_2,,,,ask_deep,подменю про выдержку волю и дальние ярусы
 ask_block,ПРО РЕПУТАЦИЮ И ОПЫТ,,,,,ask_standing,подменю про отношение летопись и уровень
 ask_block,НАЗАД,,,,,meeting,вернуться в корень разговора
-ask_floors,ПРО ПАДИК,,,,,lore_padic,устройство ярусов Падика
-ask_floors,ПРО ХРУЩИ,,,,,lore_khrushi,открытый микрорайон Хрущи
-ask_floors,ПРО БЛЕЙМ,,,,,lore_blame,мегаструктура Блейм
+ask_gear_tips,ПРО ФОНАРЬ И ТЬМУ,holding_flashlight,,,,lore_flashlight,приметы про свет в тёмном коридоре
+ask_gear_tips,ПРО ФОНАРЬ ФОС,holding_bunker_lantern,,,,lore_bunker_lantern,реакция на аккумуляторный фонарь ФОС
+ask_gear_tips,ПРО ИНСТРУМЕНТ,holding_wrench|holding_crowbar,,,,tools_fork,разговор про слесарный ключ или тяжёлый лом в руках
+ask_gear_tips,ПРО ПАЯЛЬНИК ЭПСН-40,holding_soldering_iron,,,,lore_soldering_iron,реакция на паяльник в руках
+ask_gear_tips,ПРО РЯСУ КУЛЬТИСТА,wearing_cultist_robe,,,,lore_cultist_robe,реакция на надетую рясу культиста
+ask_gear_tips,ПРО ТЯЖЁЛУЮ БРОНЮ,wearing_heavy_armor,,,,lore_heavy_armor,реакция на тяжёлый бронекомплект
+ask_gear_tips,ПРО СНАРЯГУ И ХОД,str_agi_2|agi_int_2,,,,rig_fork,про снаряжение на вылазке и разведку пролётов
+ask_gear_tips,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
+ask_floors,ЖИЛЫЕ И БАЗАР (#4/#6/#14),,,,,ask_floors_living,Падик Хрущи и Базар
+ask_floors,ПРОМЗОНА (#2/#3/#7),,,,,ask_floors_industrial,Депо Коллектор и Котельная
+ask_floors,ВЕРХНИЕ (#8/#9/#12/#13),,,,,ask_floors_upper,Архив Гидропоника Санчасть и Подстанция
+ask_floors,ГЛУБИНЫ (#5/#1/#-1/#-2/#15),,,,,ask_floors_deep,Блейм Ствол Метро Реактор и Скотобойня
 ask_floors,ПРО ЛИФТЫ,smart_2,,,,lore_lifts,лифтовые шахты и лишние кнопки
 ask_floors,ПРО ВЕРХНИЕ БАЛКИ,agile_4,,,,lore_upper_beams,переходы по узким балкам и перилам
 ask_floors,ПРО ПРЫЖКИ В ШАХТАХ,agile_6,,,,lore_shaft_jumps,рискованные прыжки через провалы и колодцы
 ask_floors,ПРО ПРОРЫВ ЗАВАЛОВ,strong_4|str_agi_4,,,,breach_fork,разбор тяжёлых завалов и выбивание дверей
-ask_floors,ПРО КОТЕЛЬНУЮ,,,,,ask_boiler,расспросы про этаж Котельная №7
-ask_floors,ПРО КОЛЛЕКТОР,,,,,ask_collector,расспросы про этаж Затопленный Коллектор №3
-ask_floors,ПРО СПЕЦАРХИВ,,,,,ask_archive,расспросы про этаж Машзал ЭВМ и Спецархив №8
-ask_floors,ПРО ДЕПО,,,,,ask_depot,расспросы про этаж Подземное Депо №2
-ask_floors,ПРО ГИДРОПОНИКУ,,,,,ask_hydroponics,расспросы про этаж Био-оранжерея №9
-ask_floors,ПРО ГЛУБИННЫЙ СТВОЛ,,,,,ask_conduit,расспросы про этаж Глубинный Ствол №1
 ask_floors,ПРО СВЯЗЬ ЭТАЖЕЙ,,,,,ask_routes,межэтажная связка и обмен всех этажей
-ask_floors,ПОКАЗАТЬ ЗАПИСКУ ИЗ #6 ХРУЩЕЙ,has_note_khrushi,,,,react_note_khrushi,WR-08 реакция на записку #6 Хрущей
 ask_floors,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
+ask_floors_living,ПРО ПАДИК (#4),,,,,lore_padic,устройство ярусов Падика
+ask_floors_living,ПРО ХРУЩИ (#6),,,,,lore_khrushi,открытый микрорайон Хрущи
+ask_floors_living,ПРО БАЗАР (#14),,,,,lore_bazaar,торговые колодцы и цена бумажных схем
+ask_floors_living,ПОКАЗАТЬ ЗАПИСКУ #6 ХРУЩЕЙ,has_note_khrushi,,,,react_note_khrushi,WR-08 реакция на записку #6 Хрущей
+ask_floors_living,ПОКАЗАТЬ ПАМЯТКУ #4 ПАДИКА,has_note_padic,,,,react_note_padic,WR-08 реакция на памятку #4 Падика
+ask_floors_living,НАЗАД,,,,,ask_floors,вернуться к выбору групп этажей
+ask_floors_industrial,ПРО ДЕПО (#2),,,,,ask_depot,расспросы про этаж Подземное Депо №2
+ask_floors_industrial,ПРО КОЛЛЕКТОР (#3),,,,,ask_collector,расспросы про этаж Затопленный Коллектор №3
+ask_floors_industrial,ПРО КОТЕЛЬНУЮ (#7),,,,,ask_boiler,расспросы про этаж Котельная №7
+ask_floors_industrial,НАЗАД,,,,,ask_floors,вернуться к выбору групп этажей
+ask_floors_upper,ПРО СПЕЦАРХИВ (#8),,,,,ask_archive,расспросы про этаж Машзал ЭВМ и Спецархив №8
+ask_floors_upper,ПРО ГИДРОПОНИКУ (#9),,,,,ask_hydroponics,расспросы про этаж Био-оранжерея №9
+ask_floors_upper,ПРО САНЧАСТЬ (#12),,,,,lore_infirmary,карантинные боксы спирт и фармшкафы #12
+ask_floors_upper,ПРО ПОДСТАНЦИЮ (#13),,,,,lore_substation,трансформаторный зал масло и ржавый стык #13
+ask_floors_upper,ПОКАЗАТЬ ЛИСТОК #12 САНЧАСТИ,has_note_infirmary,,,,react_note_infirmary,WR-08 реакция на листок #12 Санчасти
+ask_floors_upper,ПОКАЗАТЬ ЖУРНАЛ #13 ПОДСТАНЦИИ,has_note_substation,,,,react_note_substation,WR-08 реакция на журнал #13 Подстанции
+ask_floors_upper,НАЗАД,,,,,ask_floors,вернуться к выбору групп этажей
+ask_floors_deep,ПРО БЛЕЙМ (#5),,,,,lore_blame,мегаструктура Блейм
+ask_floors_deep,ПРО ГЛУБИННЫЙ СТВОЛ (#1),,,,,ask_conduit,расспросы про этаж Глубинный Ствол №1
+ask_floors_deep,ПРО МЕТРО (#-1),,,,,lore_metro,станция метро тайники и ржавая створка #-1
+ask_floors_deep,ПРО РЕАКТОР (#-2),,,,,lore_reactor,кольцевая галерея БЩУ баки кислоты и фон #-2
+ask_floors_deep,ПРО СКОТОБОЙНЮ (#15),,,,,lore_slaughterhouse,кровь с кислотой хлорный туман и вода #15
+ask_floors_deep,НАЗАД,,,,,ask_floors,вернуться к выбору групп этажей
 ask_infra,ПРО ЩИТКИ И СВЕТ,,,,,lore_power,электросеть и блэкауты
 ask_infra,ПРО СТОЯКИ И ВОДУ,,,,,lore_pipes,котельная и прорывы труб
 ask_infra,ПРО ВЕНТИЛЯЦИЮ,str_int_3,,,,lore_vent,работа ФВУ и тяга
@@ -104,7 +128,6 @@ ask_infra,ПРО МЕТАН И ОГОНЬ,in_methane|in_fire,,,,hazard_gasfire_f
 ask_infra,ПРО ОТБОЙ ПОСЛЕ ВОЛНЫ,samosbor_aftermath,,,,lore_aftermath_check,правила поведения сразу после отбоя самосбора
 ask_infra,ПРО ЭПОКСИДКУ ЭДП,has_epoxy_kit,,,,lore_epoxy_seal,ремонт узлов и брони эпоксидкой ЭДП
 ask_infra,ПРО ПУСКАТЕЛЬ ПМЕ-211,has_starter_coil,,,,lore_starter_coil,ремонт щитовых и подстанций пускателем
-ask_infra,ПОКАЗАТЬ ЖУРНАЛ #13 ПОДСТАНЦИИ,has_note_substation,,,,react_note_substation,WR-08 реакция на журнал #13 Подстанции
 ask_infra,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
 ask_survival,ПРО САНПОСТ,,,,,lore_medpost,усталость врачей и нехватка бинтов
 ask_survival,ПРО БАРТЕР,,,,,lore_barter_prices,жалобы на обмен и цены
@@ -118,8 +141,6 @@ ask_survival,ПРО АПТЕЧКУ АИ-2,has_ai2_medkit,,,,lore_ai2_kit,укл�
 ask_survival,ПРО НАШАТЫРЬ,has_ammonia,,,,lore_ammonia_field,применение нашатыря на вылазке
 ask_survival,ШЛЮЗ ПРИ СБОРЕ,in_hermetic_samosbor,,,,lore_hs,разговор внутри гермозоны во время активного самосбора
 ask_survival,ЛОГОВО ТВАРЕЙ,in_nest_room,,,,lore_nest_warn,разговор в комнате с логовом тварей
-ask_survival,ПОКАЗАТЬ ЛИСТОК #12 САНЧАСТИ,has_note_infirmary,,,,react_note_infirmary,WR-08 реакция на листок #12 Санчасти
-ask_survival,ПОКАЗАТЬ ПАМЯТКУ #4 ПАДИКА,has_note_padic,,,,react_note_padic,WR-08 реакция на памятку #4 Падика
 ask_survival,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
 unmasked_fork,,in_toxic_gas_unmasked,,,,gas_unmasked_warn,удушливый газ без ИП-4
 unmasked_fork,,,,,,smoke_unmasked_warn,дым без ИП-4
@@ -150,7 +171,7 @@ ask_boiler,ПРО ЗАДВИЖКУ И ПРИБОР,has_valve_tag|has_manometer,,
 ask_boiler,ПРО РАБОТУ В КОТЕЛЬНОЙ,holding_pipe_wrench|in_work_room,,,,lore_boiler_shift,слесарная смена в теплоузле
 ask_boiler,ПРО КОЧЕГАРСКУЮ ЗАКАЛКУ,perk_boiler_stoker,,,,lore_boiler_stoker_ack,разговор кочегара теплоузла
 ask_boiler,ПОКАЗАТЬ РАПОРТ #7 КОТЕЛЬНОЙ,has_note_boiler,,,,react_note_boiler,WR-08 реакция на рапорт #7 Котельной
-ask_boiler,НАЗАД,,,,,ask_floors,вернуться к выбору этажей
+ask_boiler,НАЗАД,,,,,ask_floors_industrial,вернуться к этажам промзоны
 boiler_gear_fork,,has_valve_tag,,,,lore_boiler_valve,в сумке бирка вентиля теплотрассы
 boiler_gear_fork,,,,,,lore_boiler_manometer,в сумке манометр давления
 ask_collector,ПРО КАНАЛЫ И КИСЛОТУ,,,,,lore_collector_acid,затопленные каналы и подвесные шлюзы
@@ -158,7 +179,7 @@ ask_collector,ПРО ВОДОЛАЗОВ И ШЛЮЗЫ,,,,,lore_collector_divers,
 ask_collector,ПРО БИРКУ И НАСОС,has_diver_tag|has_pump_impeller,,,,collector_gear_fork,разговор про бирку водолаза или крыльчатку насоса
 ask_collector,ПРО КИСЛОТУ ПОД НОГАМИ,in_acid|in_acid_unprotected,,,,lore_collector_acid_warn,тело стоит в кислотном канале
 ask_collector,ПОКАЗАТЬ БИРКУ #3 КОЛЛЕКТОРА,has_note_collector,,,,react_note_collector,WR-08 реакция на заметку #3 Коллектора
-ask_collector,НАЗАД,,,,,ask_floors,вернуться к выбору этажей
+ask_collector,НАЗАД,,,,,ask_floors_industrial,вернуться к этажам промзоны
 collector_gear_fork,,has_diver_tag,,,,lore_collector_diver_tag,в сумке бирка водолазного маршрута
 collector_gear_fork,,,,,,lore_collector_impeller,в сумке крыльчатка насоса
 ask_archive,ПРО МАШЗАЛ И ЛЕНТЫ,,,,,lore_archive_evm,советские ЭВМ магнитные ленты и перфокарты
@@ -167,7 +188,7 @@ ask_archive,ПРО ДОПУСК И ПЛАТЫ,has_archive_permit|has_circuit_boa
 ask_archive,ПРО СПЕЦХРАНИЛИЩЕ,smart_4|in_storage,,,,lore_archive_vault,сейфовые стеллажи и закрытые дела
 ask_archive,ПРО СЛУЖБУ У ЭВМ,perk_archive_sysop,,,,lore_archive_sysop_ack,разговор оператора ЭВМ
 ask_archive,ПОКАЗАТЬ ОПИСЬ #8 АРХИВА,has_note_archive,,,,react_note_archive,WR-08 реакция на опись #8 Архива
-ask_archive,НАЗАД,,,,,ask_floors,вернуться к выбору этажей
+ask_archive,НАЗАД,,,,,ask_floors_upper,вернуться к верхним этажам
 archive_gear_fork,,has_archive_permit,,,,lore_archive_permit,в сумке допуск в спецархив
 archive_gear_fork,,,,,,lore_archive_board,в сумке микросхема с реле
 ask_routes,ХРУЩИ И КОТЕЛЬНАЯ,,,,,route_khrushi_boiler,обмен между Хрущами и Котельной
@@ -189,7 +210,7 @@ ask_depot,ПРО КРАНЫ И ЦИСТЕРНЫ,,,,,lore_depot_cranes,мосто
 ask_depot,ПРО ПРОПУСК И СТРЕЛКУ,has_rail_pass|has_rail_switch,,,,depot_gear_fork,пропуск в депо или рукоять стрелки в сумке
 ask_depot,ПРО БОЛТОРЕЗ И РЕМОНТ,holding_bolt_cutter|has_epoxy_kit,,,,lore_depot_welding,ремонтный инструмент и смола в депо
 ask_depot,ПОКАЗАТЬ НАКЛАДНУЮ #2 ДЕПО,has_note_depot,,,,react_note_depot,WR-08 реакция на накладную #2 Депо
-ask_depot,НАЗАД,,,,,ask_floors,вернуться к выбору этажей
+ask_depot,НАЗАД,,,,,ask_floors_industrial,вернуться к этажам промзоны
 depot_gear_fork,,has_rail_pass,,,,lore_depot_pass,в сумке пропуск в путевое депо
 depot_gear_fork,,,,,,lore_depot_switch,в сумке рукоять стрелочного перевода
 ask_hydroponics,ПРО ГАЛЕРЕИ И ГРЯДКИ,,,,,lore_hydro_galleries,стеклянные галереи фито-боксов и орошение
@@ -197,14 +218,14 @@ ask_hydroponics,ПРО БЕЛЫЕ САНШЛЮЗЫ,,,,,lore_hydro_sanlock,сан
 ask_hydroponics,ПРО СПОРЫ И СУБСТРАТ,has_spore_print|has_substrate,,,,hydro_gear_fork,споровый отпечаток или мешок субстрата в сумке
 ask_hydroponics,ПРО ЛАБОРАТОРИИ НИИ,smart_2|perk_field_paramedic,,,,lore_hydro_lab,лаборатории антиспоровых смесей оранжереи
 ask_hydroponics,ПОКАЗАТЬ ПРИКАЗ #9 ГИДРОПОНИКИ,has_note_hydro,,,,react_note_hydro,WR-08 реакция на приказ #9 Гидропоники
-ask_hydroponics,НАЗАД,,,,,ask_floors,вернуться к выбору этажей
+ask_hydroponics,НАЗАД,,,,,ask_floors_upper,вернуться к верхним этажам
 hydro_gear_fork,,has_spore_print,,,,lore_hydro_spore,в сумке споровый отпечаток
 hydro_gear_fork,,,,,,lore_hydro_substrate,в сумке мешок субстрата
 ask_conduit,ПРО КЕССОНЫ И ШЛЮЗЫ,,,,,lore_conduit_caissons,каскадные гермошлюзы и бетонные кессоны
 ask_conduit,ПРО КАРМАНЫ ЗА СТЕКЛОМ,,,,,lore_conduit_pockets,газовые и метановые карманы за смотровым стеклом
 ask_conduit,ПРО ОБХОДНЫЕ МОСТКИ,,,,,lore_conduit_catwalks,верхние ремонтные мостки над газом
 ask_conduit,ГОТОВ ЛИ Я К СПУСКУ,,,,,conduit_vet_fork,оценка готовности по перкам к Стволу №1
-ask_conduit,НАЗАД,,,,,ask_floors,вернуться к выбору этажей
+ask_conduit,НАЗАД,,,,,ask_floors_deep,вернуться к глубоким этажам
 conduit_vet_fork,,perk_samosbor_vet,,,,lore_conduit_vet,взят перк Ветеран Самосбора 1
 conduit_vet_fork,,perk_acid_diver,,,,lore_conduit_diver,взят перк Дренажный водолаз 1
 conduit_vet_fork,,,,,,lore_conduit_rookie,нет профильных перков для глубинного ствола
@@ -212,7 +233,14 @@ ask_standing,КАК КО МНЕ ОТНОСИШЬСЯ,,,,,relation_fork,пров�
 ask_standing,ЧТО ОБО МНЕ ПОМНЯТ,,,,,deed_fork,проверка поступков в летописи
 ask_standing,КТО Я ПО ВЫСЛУГЕ,,,,,rank_fork,проверка уровня говорящего
 ask_standing,ЧИСТАЯ СОВЕСТЬ,deed_clean_hands,,,,lore_deed_clean,чистая летопись без убийств и грабежа
+ask_standing,КТО ВЫ ТАКИЕ?,,,,,partner_faction_fork,рассказ о фракции собеседника
 ask_standing,НАЗАД,,,,,ask_block,вернуться к расспросам о блоке
+partner_faction_fork,,partner_citizen,,,,lore_who_citizens,собеседник из жильцов
+partner_faction_fork,,partner_liquidator,,,,lore_who_liquidators,собеседник из ликвидаторов
+partner_faction_fork,,partner_cultist,,,,lore_who_cultists,собеседник из культистов
+partner_faction_fork,,partner_scientist,,,,lore_who_scientists,собеседник из научных
+partner_faction_fork,,partner_wild,,,,lore_who_wild,собеседник из диких
+partner_faction_fork,,,,,,lore_who_citizens,запасной выход развилки фракций
 relation_fork,,partner_trusted,,,,lore_rel_trusted,отношение не ниже 50
 relation_fork,,partner_friendly,,,,lore_rel_friendly,отношение не ниже 20
 relation_fork,,partner_hostile,,,,lore_rel_hostile,отношение ниже -10
