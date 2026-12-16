@@ -230,3 +230,22 @@ NOTES: ALREADY_DONE как аудит (дефектов не найдено; с�
    «0 мерцаний ламп при safeNoFlicker=1». Починка — гнать timeSec=const (или
    флаг в collect_scene_lights) при noFlicker из app_render_frame.cpp:604
    (shell, вне скоупа S3 — слоту S1/S2 или интегратору).
+
+## ИСПРАВЛЕНО ПОСЛЕ ОТЧЁТА (хвост дефекта (2), вне эксклюзивного скоупа S3)
+
+- Дефект (2) [src/app/app_light_bridge.cpp:207,227,263] — ПОЧИНЕН коммитом
+  `99679c2` «fix(swarm/FX): gate flicker_factor by safeNoFlicker (GH2-0836
+  tail)»: все 3 вызова `flicker_factor` в
+  `LightBridgeState::collect_scene_lights` (снаряды, лампы пропов, ручные
+  фонари) гейтятся флагом — при включённом Safe Mode возвращается нейтральная
+  1.0 (профиль `None`), модуляции Mains/Arc/Pulse нет; DoD GH2-0836
+  «0 мерцаний ламп при safeNoFlicker=1» закрыт и на CPU-стороне.
+- Флаг читается канонически: `ui_runtime_config().safeNoFlicker`
+  (app/settings_ui.h), как в app_ui_dispatch.cpp:372/439; pacer читает
+  `ui_runtime_config().fpsCap` тем же способом (app_render_frame.cpp:89).
+  Из двух вариантов починки из этого отчёта взят флаг в
+  collect_scene_lights: timeSec нужен ещё light_reaches_view-логике и бейку,
+  гейт по месту — точнее и дешевле.
+- Скоуп: только src/app/app_light_bridge.cpp (shell по core_boundary);
+  shaders/, core/, data/ не тронуты. Проверка: g++ -fsyntax-only -Wall
+  -Wextra -std=c++20 src/app/app_light_bridge.cpp — EXIT 0, 0 предупреждений.
