@@ -1,0 +1,627 @@
+#include "game/floors/vent_tower/vent_tower.h"
+
+#include "core/rng.h"
+#include "core/wrap.h"
+#include "ecs/components.h"
+#include "world/anchor.h"
+#include "world/gravity.h"
+#include "world/lattice.h"
+#include "world/surface.h"
+#include "world/types.h"
+#include "world/world.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <utility>
+#include <vector>
+
+namespace giga::game {
+
+namespace {
+
+inline constexpr int kVtTierCount = 4;
+inline constexpr int kVtTierWalkZ[kVtTierCount] = {3, 15, 27, 39};
+inline constexpr int kVtRoomH = 3;
+inline constexpr int kVtShaftCz = 64;
+inline constexpr int kVtShaftR = 14;
+inline constexpr int kVtMachEastX = 112;
+inline constexpr int kVtMachEastY = 64;
+inline constexpr int kVtMachWestX = 16;
+inline constexpr int kVtMachWestY = 64;
+inline constexpr int kVtBaseZ = 2;
+inline constexpr std::uint32_t kVtMaxLights = 300u;
+
+inline std::uint8_t w8(int c) {
+    return static_cast<std::uint8_t>(wrap_macro(c));
+}
+
+inline std::uint32_t vt_ci(int x, int y, int z) {
+    return static_cast<std::uint32_t>(
+        macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z)));
+}
+
+inline bool vt_bit_get(const std::vector<std::uint64_t>& bits, std::uint32_t ci) {
+    const std::size_t w = static_cast<std::size_t>(ci) >> 6;
+    return w < bits.size() && ((bits[w] >> (ci & 63u)) & 1ull) != 0ull;
+}
+
+inline void vt_bit_set(std::vector<std::uint64_t>& bits, std::uint32_t ci) {
+    const std::size_t w = static_cast<std::size_t>(ci) >> 6;
+    if (w < bits.size()) bits[w] |= 1ull << (ci & 63u);
+}
+
+inline bool vt_cell_empty(const MacroGrid& grid, std::uint32_t ci) {
+    return grid.types()[ci] == kCellAir || grid.masks()[ci].empty();
+}
+
+bool vt_headroom_clear(const MacroGrid& grid, int x, int y, int z) {
+    const SubMask& up = grid.mask(wrap_macro(x), wrap_macro(y), wrap_macro(z + 1));
+    return (up.words[0] | up.words[1] | up.words[2] | up.words[3]) == 0ull;
+}
+
+bool vt_cell_near_doorway(const MacroGrid& grid, int cx, int cy, int cz) {
+    if (!grid.mask(cx + 1, cy, cz).empty() &&
+        !grid.mask(cx - 1, cy, cz).empty())
+        return true;
+    if (!grid.mask(cx, cy + 1, cz).empty() &&
+        !grid.mask(cx, cy - 1, cz).empty())
+        return true;
+    return false;
+}
+
+enum VtCrateKind : std::uint8_t {
+    kVtCrateNone = 0,
+    kVtCrateTechnical = 1,
+    kVtCrateSwitchboard = 2,
+    kVtCrateGuard = 3,
+    kVtCrateWorkshop = 4,
+    kVtCrateMed = 5,
+    kVtCratePublic = 6,
+};
+
+void vt_attach_crate_kind(Registry& reg, Entity e, VtCrateKind kind, int number,
+                          std::uint32_t seed) {
+    if (kind == kVtCrateNone || e == entt::null) return;
+    switch (kind) {
+        case kVtCrateTechnical:
+            (void)attach_crate(reg, e, container_row("technical_closet"), number,
+                               seed);
+            break;
+        case kVtCrateSwitchboard:
+            (void)attach_crate(reg, e, container_row("switchboard_box"), number,
+                               seed);
+            break;
+        case kVtCrateGuard:
+            (void)attach_crate(reg, e, container_row("guard_locker"), number,
+                               seed);
+            break;
+        case kVtCrateWorkshop:
+            (void)attach_crate(reg, e, container_row("workshop_cabinet"), number,
+                               seed);
+            break;
+        case kVtCrateMed:
+            (void)attach_crate(reg, e, container_row("med_cabinet"), number, seed);
+            break;
+        case kVtCratePublic:
+            (void)attach_crate(reg, e, container_row("public_box"), number, seed);
+            break;
+        default:
+            break;
+    }
+}
+
+Entity vt_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
+                             int wx, int wy, int wz, std::uint8_t wallFace,
+                             PropId pid, float depthM, float heightShiftM,
+                             VtCrateKind crateKind, int number,
+                             std::uint32_t seed) {
+    const MacroGrid& grid = world.grid();
+    if (vt_cell_empty(grid, vt_ci(wx, wy, wz))) return entt::null;
+    const SurfaceFace sf = surface_face_at(grid, wx, wy, wz, wallFace);
+    if (sf.columns < 32) return entt::null;
+    const int ax = anchor_face_axis(wallFace);
+    const int dir = anchor_face_dir(wallFace);
+    const int rx = wrap_macro(wx + (ax == 0 ? dir : 0));
+    const int ry = wrap_macro(wy + (ax == 1 ? dir : 0));
+    const int rz = wrap_macro(wz + (ax == 2 ? dir : 0));
+    if (!vt_cell_empty(grid, vt_ci(rx, ry, rz))) return entt::null;
+    const float recess =
+        static_cast<float>(dir > 0 ? kSubDim - 1 - sf.layer : sf.layer) *
+        kVoxelSize;
+    const float slide = 0.5f * kCellSize - (0.5f * depthM + 0.02f);
+    vec3 pos{
+        (static_cast<float>(rx) + 0.5f) * kCellSize,
+        (static_cast<float>(ry) + 0.5f) * kCellSize,
+        (static_cast<float>(rz) + 0.5f) * kCellSize + heightShiftM,
+    };
+    if (ax == 0) pos.x += static_cast<float>(-dir) * (slide + recess);
+    else if (ax == 1) pos.y += static_cast<float>(-dir) * (slide + recess);
+    else pos.z += static_cast<float>(-dir) * (slide + recess);
+    constexpr float kHalfPi = 1.5707963267948966f;
+    constexpr float kPi = 3.1415926535897932f;
+    const float yaw = ax == 0 ? (dir > 0 ? kHalfPi : -kHalfPi)
+                              : (dir > 0 ? 0.0f : kPi);
+    const Entity e = spawn_prop_from_id(reg, world, pos, anchor_from_surface(sf),
+                                        pid, layer, yaw);
+    vt_attach_crate_kind(reg, e, crateKind, number, seed);
+    return e;
+}
+
+bool vt_try_hang_light(Registry& reg, const World& world, LayerId layer,
+                       std::vector<std::uint64_t>& occupied,
+                       std::uint32_t& lightCount,
+                       int supX, int supY, int supZ, std::uint8_t hangFace,
+                       PropId pid, LightId lid, float dropM, float yaw) {
+    if (lightCount >= kVtMaxLights) return false;
+    const int ax = anchor_face_axis(hangFace);
+    const int dir = anchor_face_dir(hangFace);
+    const int wx = wrap_macro(supX);
+    const int wy = wrap_macro(supY);
+    const int wz = wrap_macro(supZ);
+    const MacroGrid& grid = world.grid();
+    if (vt_cell_empty(grid, vt_ci(wx, wy, wz))) return false;
+    const int airX = wrap_macro(wx + (ax == 0 ? dir : 0));
+    const int airY = wrap_macro(wy + (ax == 1 ? dir : 0));
+    const int airZ = wrap_macro(wz + (ax == 2 ? dir : 0));
+    const std::uint32_t ci = vt_ci(airX, airY, airZ);
+    if (vt_bit_get(occupied, ci)) return false;
+    if (!vt_cell_empty(grid, ci)) return false;
+    const SurfaceFace sf = surface_face_at(grid, wx, wy, wz, hangFace);
+    if (sf.columns < 12) return false;
+    const Entity e = place_prop_hanging(reg, world, layer, wx, wy, wz, hangFace,
+                                        pid, dropM, yaw);
+    if (e == entt::null) return false;
+    attach_prop_light(reg, e, lid);
+    vt_bit_set(occupied, ci);
+    ++lightCount;
+    return true;
+}
+
+Entity vt_try_stand_prop(Registry& reg, const World& world, LayerId layer,
+                         std::vector<std::uint64_t>& occupied,
+                         std::uint32_t& lightCount, int number,
+                         std::uint32_t seed, int floorX, int floorY, int floorZ,
+                         std::uint8_t floorFace, std::uint8_t backFace,
+                         PropId pid, InteractId iid, LightId lid,
+                         VtCrateKind crateKind) {
+    if (lid != kNoLight && lightCount >= kVtMaxLights) lid = kNoLight;
+    const int ax = anchor_face_axis(floorFace);
+    const int dir = anchor_face_dir(floorFace);
+    const int airX = wrap_macro(floorX + (ax == 0 ? dir : 0));
+    const int airY = wrap_macro(floorY + (ax == 1 ? dir : 0));
+    const int airZ = wrap_macro(floorZ + (ax == 2 ? dir : 0));
+    const std::uint32_t ci = vt_ci(airX, airY, airZ);
+    if (vt_bit_get(occupied, ci)) return entt::null;
+    const MacroGrid& grid = world.grid();
+    if (!vt_cell_empty(grid, ci)) return entt::null;
+    if (vt_cell_empty(grid, vt_ci(floorX, floorY, floorZ))) return entt::null;
+    const SurfaceFace sff =
+        surface_face_at(grid, floorX, floorY, floorZ, floorFace);
+    if (sff.columns < 40 || sff.layer != kSubDim - 1) return entt::null;
+    if (!vt_headroom_clear(grid, airX, airY, airZ)) return entt::null;
+    if (vt_cell_near_doorway(grid, airX, airY, airZ)) return entt::null;
+    const Entity e = place_prop_standing(reg, world, layer, floorX, floorY,
+                                         floorZ, floorFace, backFace, pid);
+    if (e == entt::null) return entt::null;
+    if (iid != kNoInteract) attach_prop_interact(reg, e, iid);
+    if (lid != kNoLight) {
+        attach_prop_light(reg, e, lid);
+        ++lightCount;
+    }
+    vt_attach_crate_kind(reg, e, crateKind, number, seed);
+    vt_bit_set(occupied, ci);
+    return e;
+}
+
+struct VtFurnSpec {
+    PropId prop;
+    InteractId interact;
+};
+
+constexpr VtFurnSpec kVtVerbFurn[] = {
+    {PropId::Bench, interact_row("bench")},
+    {PropId::ToiletPan, interact_row("toilet_pan")},
+    {PropId::Sink, interact_row("sink")},
+    {PropId::DrinkingFountain, interact_row("drinking_fountain")},
+};
+
+}
+
+std::uint32_t vent_tower_rooms(int number, std::uint32_t seed, FloorRooms& out,
+                               const FloorSpec* spec) {
+    std::uint32_t n = 0u;
+
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t hx = 0u, hy = 0u;
+        fast_hub_cell(hub, hx, hy);
+        const int cx = static_cast<int>(hx);
+        const int cy = static_cast<int>(hy);
+
+        for (int t = 0; t < kVtTierCount; ++t) {
+            std::int16_t declLift[kVerbCount] = {};
+            declLift[kVerbStore] = 10;
+            declLift[kVerbSocial] = 6;
+            const std::uint8_t z0 = static_cast<std::uint8_t>(kVtTierWalkZ[t]);
+            const RoomBox ring[4] = {
+                RoomBox{w8(cx - 4), w8(cy - 4), z0, 9u, 3u, kVtRoomH},
+                RoomBox{w8(cx - 4), w8(cy + 2), z0, 9u, 3u, kVtRoomH},
+                RoomBox{w8(cx - 4), w8(cy - 1), z0, 3u, 3u, kVtRoomH},
+                RoomBox{w8(cx + 2), w8(cy - 1), z0, 3u, 3u, kVtRoomH},
+            };
+            const std::uint16_t owner =
+                floor_room_owner(spec, seed, number, n, 0u);
+            if (room_declare(out, ring, 4, 0u, owner, declLift) != kNoRoom) ++n;
+        }
+
+        std::int16_t declHerm[kVerbCount] = {};
+        declHerm[kVerbShelter] = 16;
+        declHerm[kVerbSocial] = 10;
+        declHerm[kVerbStore] = 10;
+        const RoomBox hermBox{w8(cx - 3), w8(cy - 13), 3u, 7u, 5u, kVtRoomH};
+        const std::uint16_t hOwner =
+            floor_room_owner(spec, seed, number, n, kRoomTagHermetic);
+        if (room_declare(out, &hermBox, 1, kRoomTagHermetic, hOwner, declHerm) !=
+            kNoRoom)
+            ++n;
+    }
+
+    std::int16_t declTier[kVerbCount] = {};
+    declTier[kVerbStore] = 12;
+    declTier[kVerbSocial] = 8;
+    for (int t = 0; t < kVtTierCount; ++t) {
+        const std::uint8_t tz = static_cast<std::uint8_t>(kVtTierWalkZ[t]);
+        const RoomBox tierBoxes[4] = {
+            RoomBox{w8(kVtShaftCz - 12), w8(kVtShaftCz - 12), tz, 9u, 5u,
+                    kVtRoomH},
+            RoomBox{w8(kVtShaftCz + 4), w8(kVtShaftCz - 12), tz, 9u, 5u,
+                    kVtRoomH},
+            RoomBox{w8(kVtShaftCz - 12), w8(kVtShaftCz + 8), tz, 9u, 5u,
+                    kVtRoomH},
+            RoomBox{w8(kVtShaftCz + 4), w8(kVtShaftCz + 8), tz, 9u, 5u,
+                    kVtRoomH},
+        };
+        for (const RoomBox& tb : tierBoxes) {
+            const std::uint16_t owner =
+                floor_room_owner(spec, seed, number, n, 0u);
+            if (room_declare(out, &tb, 1, 0u, owner, declTier) != kNoRoom) ++n;
+        }
+    }
+
+    std::int16_t declMach[kVerbCount] = {};
+    declMach[kVerbStore] = 20;
+    declMach[kVerbDrink] = 10;
+    for (int mx : {kVtMachWestX, kVtMachEastX}) {
+        const RoomBox machBox{w8(mx - 7), w8(kVtMachEastY - 7), 3u, 15u, 15u,
+                              kVtRoomH};
+        if (room_declare(out, &machBox, 1, 0u,
+                         floor_room_owner(spec, seed, number, n, 0u),
+                         declMach) != kNoRoom)
+            ++n;
+    }
+
+    std::int16_t declShop[kVerbCount] = {};
+    declShop[kVerbStore] = 20;
+    const RoomBox shopBox{74u, 100u, 3u, 13u, 13u, kVtRoomH};
+    if (room_declare(out, &shopBox, 1, 0u,
+                     floor_room_owner(spec, seed, number, n, 0u),
+                     declShop) != kNoRoom)
+        ++n;
+
+    std::int16_t declPump[kVerbCount] = {};
+    declPump[kVerbDrink] = 14;
+    declPump[kVerbToilet] = 18;
+    const RoomBox pumpBox{28u, 3u, 3u, 9u, 7u, kVtRoomH};
+    if (room_declare(out, &pumpBox, 1, 0u,
+                     floor_room_owner(spec, seed, number, n, 0u),
+                     declPump) != kNoRoom)
+        ++n;
+
+    return n;
+}
+
+std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
+    if (ctx.rooms.size() < 8u) return 0u;
+    Registry& reg = ctx.reg;
+    const World& world = ctx.world;
+    const LayerId layer = ctx.layer;
+    const std::uint32_t salt =
+        hash_u32(ctx.seed ^ (static_cast<std::uint32_t>(ctx.number) * 0x9E3779B9u) ^
+                 0x7E17D5u);
+    std::uint32_t laySalt =
+        hash_u32(ctx.seed ^ (static_cast<std::uint32_t>(ctx.number) * 0x9E3779B9u) ^
+                 0x7E17D0Du);
+    if (laySalt == 0u) laySalt = 0x7E17D0Du;
+    const int quadRot = static_cast<int>(laySalt & 3u);
+    const int s1Idx = static_cast<int>((laySalt >> 2) % 3u);
+    const int dioramaHub = static_cast<int>((laySalt >> 12) & 3u);
+
+    const GravityFrame gf = steer_frame_of(&world.gravity());
+    const std::uint8_t upFace = anchor_face_pack(gf.axis, gf.upSign);
+    const std::uint8_t downFace = anchor_face_pack(gf.axis, -gf.upSign);
+
+    std::vector<std::uint64_t> occupied(kMacroCells / 64u, 0ull);
+    constexpr float kHalfPi = 1.5707963267948966f;
+    std::uint32_t placed = 0u;
+    std::uint32_t lights = 0u;
+
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t hx = 0u, hy = 0u;
+        fast_hub_cell(hub, hx, hy);
+        const int cx = static_cast<int>(hx);
+        const int cy = static_cast<int>(hy);
+        const std::uint32_t lh =
+            spatial_hash(cx, cy, ctx.number, salt ^ 0x7E1Fu);
+
+        const LightId hubAxisLight[4] = {
+            light_row("lift_beacon_cyan"),
+            light_row("sodium_depot_lamp"),
+            light_row("quartz_uv_lamp"),
+            light_row("lift_beacon_red"),
+        };
+        const int qStyle = (hub + quadRot) & 3;
+        const LightId quadAccent = qStyle == 0 ? light_row("sodium_depot_lamp")
+            : (qStyle == 1 ? light_row("welding_floodlight")
+                           : (qStyle == 2 ? light_row("drl_fluorescent")
+                                          : light_row("bunker_cage_lamp")));
+        for (int t = 0; t < kVtTierCount; ++t) {
+            const int wz = kVtTierWalkZ[t];
+            const int fz = wz - 1;
+            const LightId liftLid = t == 0 ? hubAxisLight[hub & 3]
+                                           : quadAccent;
+            if (vt_try_hang_light(reg, world, layer, occupied, lights,
+                                  cx + 1, cy + 1, wz + 2,
+                                  anchor_face_pack(0, +1), PropId::BareBulb,
+                                  liftLid, 0.16f, 0.0f))
+                ++placed;
+            if (vt_try_hang_light(reg, world, layer, occupied, lights,
+                                  cx - 1, cy - 1, wz + 2,
+                                  anchor_face_pack(0, -1), PropId::FloodLamp,
+                                  quadAccent, 0.18f, 0.0f))
+                ++placed;
+
+            if (vt_try_stand_prop(reg, world, layer, occupied, lights,
+                                  ctx.number,
+                                  lh ^ static_cast<std::uint32_t>(t * 13 + 1),
+                                  cx + 3, cy + 3, fz, upFace,
+                                  anchor_face_pack(0, -1), PropId::GasCylinder,
+                                  kNoInteract, kNoLight, kVtCrateNone) !=
+                entt::null)
+                ++placed;
+            if (vt_try_stand_prop(reg, world, layer, occupied, lights,
+                                  ctx.number,
+                                  lh ^ static_cast<std::uint32_t>(t * 13 + 2),
+                                  cx - 3, cy + 3, fz, upFace,
+                                  anchor_face_pack(0, +1), PropId::WaterBarrel,
+                                  kNoInteract, kNoLight, kVtCrateNone) !=
+                entt::null)
+                ++placed;
+        }
+
+        if (vt_place_wall_fixture(reg, world, layer, cx + 1, cy, 4,
+                                  anchor_face_pack(0, +1),
+                                  PropId::SignLiftShaft, 0.040f, 0.28f,
+                                  kVtCrateNone, ctx.number, lh) != entt::null)
+            ++placed;
+        if (vt_place_wall_fixture(reg, world, layer, cx - 1, cy, 4,
+                                  anchor_face_pack(0, -1), PropId::WaterValve,
+                                  0.177f, 0.18f, kVtCrateNone, ctx.number,
+                                  lh) != entt::null)
+            ++placed;
+
+        const int dyHerm = cy - 11;
+        if (vt_try_hang_light(reg, world, layer, occupied, lights, cx, dyHerm, 6,
+                              downFace, PropId::FloodLamp,
+                              light_row("drl_fluorescent"), 0.14f, 0.0f))
+            ++placed;
+        if (vt_try_hang_light(reg, world, layer, occupied, lights, cx - 2,
+                              dyHerm - 1, 6, downFace, PropId::BareBulb,
+                              light_row("emergency_red_plafon"), 0.14f, 0.0f))
+            ++placed;
+        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                              lh ^ 0xE101u, cx - 2, dyHerm - 1, 2, upFace,
+                              anchor_face_pack(1, +1), PropId::Terminal,
+                              interact_row("terminal"), light_row("terminal"),
+                              kVtCrateNone) != entt::null)
+            ++placed;
+        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                              lh ^ 0xE102u, cx + 2, dyHerm - 1, 2, upFace,
+                              anchor_face_pack(1, +1), PropId::SupplyCrate,
+                              kNoInteract, kNoLight, kVtCrateGuard) !=
+            entt::null)
+            ++placed;
+        if (vt_place_wall_fixture(reg, world, layer, cx + 4, dyHerm, 4,
+                                  anchor_face_pack(0, -1),
+                                  PropId::MedicineCabinet, 0.159f, 0.24f,
+                                  kVtCrateMed, ctx.number, lh ^ 0xE103u) !=
+            entt::null)
+            ++placed;
+    }
+
+    static constexpr int kShaftLights[4][2] = {
+        { 9,  0}, {-9,  0}, { 0,  9}, { 0, -9},
+    };
+    for (int t = 0; t < kVtTierCount; ++t) {
+        for (int si = 0; si < 4; ++si) {
+            const LightId lid = (t + si) % 2 == 0
+                ? light_row("welding_floodlight")
+                : light_row("bunker_cage_lamp");
+            if (vt_try_hang_light(reg, world, layer, occupied, lights,
+                                  kVtShaftCz + kShaftLights[si][0],
+                                  kVtShaftCz + kShaftLights[si][1],
+                                  kVtTierWalkZ[t] + 2, downFace,
+                                  PropId::FloodLamp, lid, 0.20f, 0.0f))
+                ++placed;
+        }
+    }
+
+    static constexpr int kMachProps[8][3] = {
+        { 4,  4, 0}, {-4,  4, 1}, { 4, -4, 2}, {-4, -4, 3},
+        { 0,  6, 4}, { 6,  0, 5}, {-6,  0, 6}, { 0, -6, 7},
+    };
+    for (int mx : {kVtMachWestX, kVtMachEastX}) {
+        for (const auto& mp : kMachProps) {
+            PropId pid = PropId::PowerTransformer;
+            InteractId iid = kNoInteract;
+            VtCrateKind ck = kVtCrateNone;
+            switch (mp[2]) {
+                case 0: pid = PropId::PowerTransformer; break;
+                case 1: pid = PropId::ElectricalShield; break;
+                case 2: pid = PropId::CableDrum; break;
+                case 3: pid = PropId::GasCylinder; break;
+                case 4: pid = PropId::WaterValve; break;
+                case 5: pid = PropId::Workbench;
+                        iid = interact_row("workbench"); break;
+                case 6: pid = PropId::Lathe;
+                        iid = interact_row("lathe"); break;
+                default: pid = PropId::SupplyCrate;
+                         ck = kVtCrateSwitchboard; break;
+            }
+            if (vt_try_stand_prop(reg, world, layer, occupied, lights,
+                                  ctx.number,
+                                  salt ^ static_cast<std::uint32_t>(
+                                             (mx * 31 + mp[2] * 7) & 0xFFFFu),
+                                  mx + mp[0], kVtMachEastY + mp[1], 2, upFace,
+                                  anchor_face_pack(0, +1), pid, iid, kNoLight,
+                                  ck) != entt::null)
+                ++placed;
+        }
+        if (vt_place_wall_fixture(reg, world, layer, mx + 7, kVtMachEastY - 3, 4,
+                                  anchor_face_pack(0, -1),
+                                  PropId::SignDanger6000v, 0.040f, 0.28f,
+                                  kVtCrateNone, ctx.number,
+                                  salt ^ 0xE201u) != entt::null)
+            ++placed;
+        if (vt_place_wall_fixture(reg, world, layer, mx + 7, kVtMachEastY + 3, 4,
+                                  anchor_face_pack(0, -1),
+                                  PropId::SignHighVoltage, 0.040f, 0.28f,
+                                  kVtCrateNone, ctx.number,
+                                  salt ^ 0xE202u) != entt::null)
+            ++placed;
+        if (vt_try_hang_light(reg, world, layer, occupied, lights, mx,
+                              kVtMachEastY, 6, downFace, PropId::FloodLamp,
+                              light_row("welding_floodlight"), 0.20f, 0.0f))
+            ++placed;
+    }
+
+    for (int t = 0; t < kVtTierCount; ++t) {
+        const int deckZ = kVtTierWalkZ[t] - 1;
+        for (int d = -12; d <= 12; d += 8) {
+            const LightId lid = ((d + t) & 1) == 0
+                ? light_row("bunker_cage_lamp")
+                : light_row("emergency_red_plafon");
+            if (vt_try_hang_light(reg, world, layer, occupied, lights,
+                                  kVtShaftCz + d, kVtShaftCz - 9, deckZ,
+                                  downFace, PropId::BareBulb, lid, 0.16f,
+                                  0.0f))
+                ++placed;
+            if (vt_try_hang_light(reg, world, layer, occupied, lights,
+                                  kVtShaftCz - 9, kVtShaftCz + d, deckZ,
+                                  downFace, PropId::BareBulb, lid, 0.16f,
+                                  kHalfPi))
+                ++placed;
+        }
+    }
+
+    std::uint8_t dhx = 0u, dhy = 0u;
+    fast_hub_cell(dioramaHub, dhx, dhy);
+    const int dcx = static_cast<int>(dhx);
+    const int dcy = static_cast<int>(dhy) - 6;
+    if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                          salt ^ 0xE301u, dcx - 1, dcy, 2, upFace,
+                          anchor_face_pack(1, +1), PropId::WoodBox,
+                          kNoInteract, kNoLight, kVtCratePublic) != entt::null)
+        ++placed;
+    if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                          salt ^ 0xE302u, dcx + 1, dcy, 2, upFace,
+                          anchor_face_pack(1, +1), PropId::FuelBarrel,
+                          kNoInteract, kNoLight, kVtCrateNone) != entt::null)
+        ++placed;
+
+    const int s1cx = s1Idx == 2 ? 114 : 64;
+    const int s1cy = s1Idx == 1 ? 78 : 14;
+    const int s1LeadY = s1Idx == 1 ? 73 : 19;
+    if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                          salt ^ 0xE401u, s1cx - 1, s1LeadY, 2, upFace,
+                          anchor_face_pack(1, +1), PropId::WoodBox,
+                          kNoInteract, kNoLight, kVtCrateTechnical) !=
+        entt::null)
+        ++placed;
+    if (vt_try_hang_light(reg, world, layer, occupied, lights, s1cx, s1cy, 6,
+                          downFace, PropId::BareBulb,
+                          light_row("emergency_red_plafon"), 0.14f, 0.0f))
+        ++placed;
+    if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                          salt ^ 0xE402u, s1cx - 1, s1cy - 1, 2, upFace,
+                          anchor_face_pack(0, +1), PropId::SupplyCrate,
+                          kNoInteract, kNoLight, kVtCrateTechnical) !=
+        entt::null)
+        ++placed;
+    if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                          salt ^ 0xE403u, s1cx + 1, s1cy - 1, 2, upFace,
+                          anchor_face_pack(0, -1), PropId::Crowbar,
+                          kNoInteract, kNoLight, kVtCrateNone) != entt::null)
+        ++placed;
+
+    static constexpr int kMachTiers[2][2] = {{16, 64}, {112, 64}};
+    for (const auto& mt : kMachTiers) {
+        for (int sz : {6, 14, 22}) {
+            if (vt_try_hang_light(reg, world, layer, occupied, lights,
+                                  mt[0], mt[1], sz, anchor_face_pack(0, +1),
+                                  PropId::BareBulb, light_row("duty_lantern"),
+                                  0.14f, 0.0f))
+                ++placed;
+        }
+    }
+
+    for (std::size_t ri = 0u; ri < ctx.rooms.size(); ++ri) {
+        const RoomId id = static_cast<RoomId>(ri + 1u);
+        const auto rboxes = ctx.rooms.room_boxes(id);
+        if (rboxes.empty() || rboxes.size() >= 4u) continue;
+        const auto decl = ctx.rooms.room_declared(id);
+        const bool herm = (ctx.rooms.room_tags(id) & kRoomTagHermetic) != 0u;
+        const std::uint32_t rh =
+            hash_u32(salt ^ (static_cast<std::uint32_t>(id) * 0x85EBCA6Bu));
+
+        StandSpot spots[kMaxStandSpots];
+        const int nSpots = room_stand_spots(world, ctx.rooms, id,
+                                            rh ^ 0x51ED270Bu, spots,
+                                            kMaxStandSpots);
+        int used = 0;
+        for (const VtFurnSpec& fs : kVtVerbFurn) {
+            if (used >= nSpots) break;
+            if (!interact_fits_room(fs.interact, decl)) continue;
+            for (int si = used; si < nSpots; ++si) {
+                const StandSpot& sp = spots[si];
+                if (vt_try_stand_prop(reg, world, layer, occupied, lights,
+                                      ctx.number, rh, sp.cx, sp.cy, sp.cz,
+                                      sp.floorFace, sp.backFace, fs.prop,
+                                      fs.interact, kNoLight, kVtCrateNone) !=
+                    entt::null) {
+                    std::swap(spots[used], spots[si]);
+                    ++used;
+                    ++placed;
+                    break;
+                }
+            }
+        }
+        if (used < nSpots) {
+            const StandSpot& sp = spots[used];
+            const VtCrateKind ck = herm
+                ? kVtCrateGuard
+                : (decl[kVerbToilet] > 0 ? kVtCrateMed : kVtCrateWorkshop);
+            if (vt_try_stand_prop(reg, world, layer, occupied, lights,
+                                  ctx.number, rh ^ 0xB00999u, sp.cx, sp.cy,
+                                  sp.cz, sp.floorFace, sp.backFace,
+                                  PropId::SupplyCrate, kNoInteract, kNoLight,
+                                  ck) != entt::null) {
+                ++used;
+                ++placed;
+            }
+        }
+    }
+
+    return placed;
+}
+
+}
