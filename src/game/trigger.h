@@ -49,7 +49,6 @@ struct TriggerCtx {
     LayerId layer = kInvalidLayer;
     std::int16_t floor = 0;
     std::uint64_t simTick = 0;
-    Entity self = entt::null;
 };
 
 // Итог дрена: какие переходы самосбора случились (главному циклу — автосейв,
@@ -109,6 +108,7 @@ private:
     std::int16_t floorZ_ = 0;
     std::uint32_t floorSeed_ = 0;
     std::uint64_t scheduledThrough_ = 0; // старт слота, до которого строки рождены
+    std::uint64_t lastDrainTick_ = 0;
 };
 
 inline constexpr std::size_t kProgramRecordMax = 64u;

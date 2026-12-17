@@ -128,6 +128,12 @@ def load():
             if role not in roles:
                 raise CondError("%s: role %r not in CondRole (%s)"
                                 % (cid, role, ", ".join(sorted(roles))))
+            if (role == "world") != (kind in WORLD_KINDS):
+                raise CondError(
+                    "%s: %s is asked of %s — role %s; the world answers only %s"
+                    % (cid, kind, "the floor" if kind in WORLD_KINDS else "a body",
+                       "world" if kind in WORLD_KINDS else "self|partner",
+                       ", ".join(sorted(WORLD_KINDS))))
             a = Atom()
             a.kind, a.role, a.neg, a.obj = kinds[kind][0], roles[role], neg, obj
             a.body = kinds[kind][1]
@@ -205,6 +211,8 @@ def load():
     return out, order, max_atoms
 
 
+WORLD_KINDS = frozenset({"chroniclefloor"})
+
 NAMED = {
     "level": lambda it, pk, vb, rm, fa, rt, ph, mt: (None, 1, 255, ""),
     "perk": lambda it, pk, vb, rm, fa, rt, ph, mt: (pk, 1, 1, "an id in data/perks.csv"),
@@ -238,6 +246,7 @@ LOCK = Reader("a lock", item=True)
 DIALOGUE = Reader("dialogue", roles=("Self", "Partner"))
 HAND_OVER = Reader("the hand-over", item=True, amount=True)
 EFFECT = Reader("an effect", body=True, tick=True)
+TRIGGER = Reader("a trigger", roles=())
 
 
 def check(conds, cid, reader):
@@ -245,7 +254,7 @@ def check(conds, cid, reader):
     c = conds.get(cid)
     if c is None:
         return "%r is not an id in data/conditions.csv" % cid
-    extra = sorted(c.roles - reader.roles)
+    extra = sorted(c.roles - reader.roles - {"World"})
     if extra:
         return ("%r asks the role %s — %s has no such body, the condition would never "
                 "hold" % (cid, "/".join(r.lower() for r in extra), reader.name))

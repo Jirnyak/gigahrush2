@@ -16,6 +16,7 @@ Entity role_body(const CondCtx& c, CondRole role) {
     switch (role) {
         case CondRole::Self:    return c.self;
         case CondRole::Partner: return c.partner;
+        case CondRole::World:
         case CondRole::Count:   break;
     }
     return entt::null;

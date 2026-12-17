@@ -2747,9 +2747,11 @@ static void test_player_shoots() {
     const std::uint16_t stepMs = static_cast<std::uint16_t>(dt * 1000.0f + 0.5f);
     const int clearAt = (def.reloadMs + stepMs - 1) / stepMs;
     const std::uint16_t magBefore = def.magazine;
+    int firedInReload = 0;
     for (int i = 1; i < clearAt; ++i)
-        CHECK(fire_hands(reg, pool, layer, true, false, dt,
-                                 static_cast<std::uint64_t>(i)) == 0);
+        CHECK_LOOP(firedInReload, fire_hands(reg, pool, layer, true, false, dt,
+                                             static_cast<std::uint64_t>(i)) == 0);
+    CHECK(firedInReload == 0);
     CHECK(acting_what(reg.get<Acting>(shooter), ActSlot::HandL,
                       static_cast<std::uint64_t>(clearAt - 1)) == kActReload);
     CHECK(act_slot(reg.get<Acting>(shooter), ActSlot::HandL).durTicks ==

@@ -10,11 +10,13 @@
 Колонки data/triggers.csv:
   id        — имя строки; ключ журнала повторов — FNV-1a32 байтов имени
               (та же формула, что trigger_row_id в src/game/trigger.h)
-  source    — bus:<EventType> | poll:<N> | at:<tick>; источника macro: НЕТ
+  source    — bus:<EventType> | poll:<N> | at:<tick>; poll: стреляет на переходе
+              границы периода между двумя дренами; источника macro: НЕТ
               (решение владельца В3 — макролетопись в триггерах этажа не участвует)
   filter    — для bus: `a=V,b=V,c=V` — предикат payload события (числа);
               для poll:/at: — пусто
-  cond      — имя data/conditions.csv (пусто — безусловный)
+  cond      — имя data/conditions.csv (пусто — безусловный); субъект строки —
+              мир: условие говорит только ролью world, тела у строки нет
   where     — пусто (весь активный этаж) | floor:<n> | noise:<клетки>
               шум опрашивается по локальности клеточного тора (В6)
   target    — пусто | item:<id>|room:<id>|ctxitem:<id>|zone:<id>|spawn:<id>|interactor:<id>
@@ -36,13 +38,14 @@ import os
 import re
 import sys
 
+import cond_rows
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "triggers.csv")
 EVENT_BUS_H = os.path.join(REPO, "src", "game", "event_bus.h")
 SOUND_TABLE_H = os.path.join(REPO, "src", "game", "sound_table.h")
 NOISE_H = os.path.join(REPO, "src", "game", "noise.h")
 SAMOSBOR_H = os.path.join(REPO, "src", "game", "samosbor.h")
-CONDITIONS_CSV = os.path.join(REPO, "data", "conditions.csv")
 VERBS_CSV = os.path.join(REPO, "data", "verbs.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "trigger_table.h")
 
@@ -103,8 +106,10 @@ def main():
               encoding="utf-8", newline="") as fh:
         variant_id = {r["id"].strip(): i
                       for i, r in enumerate(csv.DictReader(fh))}
-    with open(CONDITIONS_CSV, encoding="utf-8", newline="") as fh:
-        cond_id = {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
+    try:
+        conds, _, _ = cond_rows.load()
+    except cond_rows.CondError as e:
+        die("conditions.csv: %s" % e)
     with open(VERBS_CSV, encoding="utf-8", newline="") as fh:
         verb_id = {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
     doors = {snake(m): m for m in enum_members_from_door_dict()}
@@ -163,9 +168,10 @@ def main():
                 "event of the type" % rid)
 
         cond_text = (row["cond"] or "").strip()
-        if cond_text and cond_text not in cond_id:
-            die("%s: cond %r is not an id in data/conditions.csv" % (rid, cond_text))
-        cond_index = cond_id.get(cond_text, 0xFFFF)
+        why = cond_rows.check(conds, cond_text, cond_rows.TRIGGER) if cond_text else None
+        if why:
+            die("%s: cond %s" % (rid, why))
+        cond_index = conds[cond_text].index if cond_text else 0xFFFF
 
         where_text = (row["where"] or "").strip()
         where, floor_n, radius = "None", 0, 0

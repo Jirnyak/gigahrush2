@@ -37,6 +37,7 @@ constexpr bool cond_atom_on_body_rung(CondAtomKind k) {
 enum class CondRole : std::uint8_t {
     Self = 0,
     Partner,
+    World,
     Count
 };
 

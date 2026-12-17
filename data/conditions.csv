@@ -115,8 +115,8 @@ wearing_seam_heart_clamp,worn:self:seam_heart_clamp:1,на теле Сердеч
 wearing_veretar_lens,worn:self:veretar_lens:1,на теле Глазница Веретара — Дар Шва
 wearing_copper_anchor_belt,worn:self:copper_anchor_belt:1,на теле Медный Якорь Ликвидатора — Дар Шва
 has_contraband_manifest,bag:self:nii_contraband_manifest:1,в сумке есть ведомость утечки НИИ для контрабандной доставки
-samosbor_recent,chroniclefloor:self:samosbor:1,факт самосбора в плавающем окне летописи ЭТОГО этажа (Б27 В2): сирена-навес воет, пока окно свежо
-siren_howling,chroniclefloor:self:samosbor:1|!chroniclefloor:self:samosbor_end:1,сирена-навес (Б27 В2): «самосбор начался» свеж и «отгулял» ещё нет
+samosbor_recent,chroniclefloor:world:samosbor:1,факт самосбора в плавающем окне летописи ЭТОГО этажа (Б27 В2): сирена-навес воет, пока окно свежо
+siren_howling,chroniclefloor:world:samosbor:1|!chroniclefloor:world:samosbor_end:1,сирена-навес (Б27 В2): «самосбор начался» свеж и «отгулял» ещё нет
 cha_4,attr:self:cha:4,харизма не ниже 4: закрытые контрабандные сделки и выкуп долгов
 cha_6,attr:self:cha:6,харизма не ниже 6: перехват фракционных ордеров и мирный отвод патруля
 fast_2,attr:self:spd:2,скорость не ниже 2: рывок в закрывающийся шлюз и уход из засады

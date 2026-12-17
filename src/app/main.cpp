@@ -1358,7 +1358,6 @@ int main(int argc, char** argv) {
             tctx.layer = activeLayer;
             tctx.floor = static_cast<std::int16_t>(currentFloor);
             tctx.simTick = simTick;
-            tctx.self = player;
             game::TriggerDrainReport triggerReport{};
             triggers.drain(tctx, triggerReport);
             triggerSamosborDrain = triggerReport.samosbor;
