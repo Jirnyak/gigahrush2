@@ -111,7 +111,7 @@ def run_vc(args: argparse.Namespace) -> int:
 
     set_low_impact_cpu(0.20, 4)
     if torch.cuda.is_available():
-        torch.cuda.set_per_process_memory_fraction(0.92)
+        torch.cuda.set_per_process_memory_fraction(0.88)
 
     cast = load_cast()
     all_vd_voices = [r["voice_id"] for r in cast if r.get("source_type") != "user_seed_disguised"]
