@@ -75,7 +75,7 @@ bool rebuild_fonts_at_scale(float scale) {
 void apply_crt_palette(ImGuiStyle& st, int cbMode) {
     ImVec4* c = st.Colors;
     ImVec4 text = crt::kText;
-    ImVec4 muted{0.34f, 0.58f, 0.36f, 1.00f};
+    ImVec4 muted{0.42f, 0.68f, 0.44f, 1.00f};
     ImVec4 phosphor = crt::kPhosphor;
     ImVec4 amber = crt::kAmber;
     ImVec4 edge = crt::kEdge;
@@ -169,6 +169,7 @@ void apply_crt_palette(ImGuiStyle& st, int cbMode) {
     c[ImGuiCol_NavWindowingHighlight] = phosphor;
     c[ImGuiCol_NavWindowingDimBg] = crt::kDimOverlay;
     c[ImGuiCol_ModalWindowDimBg] = crt::kModalDimBg;
+    st.DisabledAlpha = 0.52f;
 }
 
 float compute_ui_scale(SDL_Window* window, const ImGuiIO& io) {
