@@ -15,16 +15,43 @@ FRAME_MS, HOP_MS, ORDER = 25, 6.25, 22
 OUT_GAIN_DB = 0.0
 
 
-def to_whisper(x: np.ndarray, sr: int, seed: int = 0, hf_tilt: float = 0.45) -> np.ndarray:
+def to_whisper(
+    x: np.ndarray,
+    sr: int,
+    seed: int = 0,
+    hf_tilt: float = 0.22,
+    hp_hz: float = 280.0,
+    whisper_amount: float = 0.65,
+) -> np.ndarray:
+    """
+    V2 LPC whisper conversion (removes the 150-450 Hz "Darth Vader" vocoder boom on male voices):
+      1. High-pass LPC synthesis above hp_hz (280 Hz, 4th-order Butterworth) + soft de-emphasis (0.90)
+         and low-pass at 6.5 kHz so neither sub-300 Hz chest boom nor 8+ kHz hiss dominates.
+      2. Pole-bandwidth expansion (gamma=0.97) to keep vowel formants crisp without harsh whistling.
+      3. Configurable soft blend `whisper_amount` in [0, 1] (0.65 HIDE, 0.38 FEAR, 1.0 pure whisper)
+         on top of gentle HP-cleaned speech for natural, intelligible breathy whisper.
+    """
     import librosa
-    from scipy.signal import lfilter
+    from scipy.signal import butter, lfilter, sosfiltfilt
+
     rng = np.random.default_rng(seed)
+    x64 = x.astype(np.float64)
+    amt = float(np.clip(whisper_amount, 0.0, 1.0))
+    if amt <= 1e-4:
+        return np.clip(x64, -1.0, 1.0).astype(np.float32)
+
     n = int(sr * FRAME_MS / 1000)
     hop = int(sr * HOP_MS / 1000)
     win = np.hanning(n).astype(np.float64)
-    xp = np.concatenate([np.zeros(n), x.astype(np.float64), np.zeros(n)])
-    # pre-emphasis for analysis (flatten tilt so LPC models formants), de-emphasise after synthesis
+    xp = np.concatenate([np.zeros(n), x64, np.zeros(n)])
+
+    nyq = 0.5 * sr
+    sos_hp = butter(4, hp_hz / nyq, btype="highpass", output="sos") if (20.0 < hp_hz < nyq * 0.9) else None
+    sos_lp = butter(4, min(6500.0, nyq * 0.85) / nyq, btype="lowpass", output="sos") if nyq > 7500.0 else None
+
+    # Pre-emphasis flattens spectral tilt so LPC models oral formants cleanly
     pre = np.append(xp[0], xp[1:] - 0.95 * xp[:-1])
+    bw_vec = (0.97 ** np.arange(ORDER + 1, dtype=np.float64))
     y = np.zeros_like(xp)
     norm = np.zeros_like(xp)
     for s in range(0, len(xp) - n, hop):
@@ -34,24 +61,45 @@ def to_whisper(x: np.ndarray, sr: int, seed: int = 0, hf_tilt: float = 0.45) -> 
             norm[s:s + n] += win
             continue
         try:
-            a = librosa.lpc(seg + 1e-9 * rng.standard_normal(n), order=ORDER)
+            a = librosa.lpc(seg + 1e-9 * rng.standard_normal(n), order=ORDER) * bw_vec
         except Exception:
             norm[s:s + n] += win
             continue
         noise = rng.standard_normal(n)
-        syn = lfilter([1.0], a, noise)
-        syn = syn * win
+        syn = lfilter([1.0], a, noise) * win
         e_syn = np.sqrt(np.mean(syn ** 2) + 1e-12)
         y[s:s + n] += syn * (e_in / e_syn)
         norm[s:s + n] += win
+
     y = y / np.maximum(norm, 1e-6)
-    # de-emphasis, then a small high-frequency lift (real whispers are airy)
-    y = lfilter([1.0], [1.0, -0.95], y)
+    # De-emphasis restores natural formant balance, then HP 280Hz strips male boom & LP 6.5kHz tames hiss
+    y = lfilter([1.0], [1.0, -0.92], y)
+    if sos_hp is not None:
+        y = sosfiltfilt(sos_hp, y)
+    if sos_lp is not None:
+        y = sosfiltfilt(sos_lp, y)
     y = y + hf_tilt * np.append(y[0], np.diff(y))
-    y = y[n:n + len(x)]
-    y *= np.sqrt(np.mean(x.astype(np.float64) ** 2) + 1e-12) / np.sqrt(np.mean(y ** 2) + 1e-12)
-    y *= 10 ** (OUT_GAIN_DB / 20)
-    return np.clip(y, -1, 1).astype(np.float32)
+    y = y[n:n + len(x64)]
+
+    # RMS-match whisper layer to input before blending
+    rms_in = np.sqrt(np.mean(x64 ** 2) + 1e-12)
+    rms_w = np.sqrt(np.mean(y ** 2) + 1e-12)
+    y = y * (rms_in / rms_w)
+
+    if amt < 0.999:
+        if sos_hp is not None:
+            sos_dry = butter(2, min(200.0, hp_hz * 0.72) / nyq, btype="highpass", output="sos")
+            dry = sosfiltfilt(sos_dry, x64)
+        else:
+            dry = x64
+        out = amt * y + (1.0 - amt) * dry
+        rms_out = np.sqrt(np.mean(out ** 2) + 1e-12)
+        out = out * (rms_in / rms_out)
+    else:
+        out = y
+
+    out *= 10 ** (OUT_GAIN_DB / 20)
+    return np.clip(out, -1.0, 1.0).astype(np.float32)
 
 
 def _stats(x, sr):
