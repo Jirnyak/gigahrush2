@@ -100,7 +100,6 @@ bool cond_holds(const TriggerCtx& ctx, const TriggerRow& r) {
     if (ctx.view == nullptr) return false;
     CondCtx c;
     c.view = ctx.view;
-    c.self = ctx.self;
     c.floor = ctx.floor;
     return cond_eval(c, r.condId);
 }
@@ -170,12 +169,14 @@ void TriggerSystem::init() {
     floorZ_ = 0;
     floorSeed_ = 0;
     scheduledThrough_ = 0;
+    lastDrainTick_ = 0;
 }
 
 void TriggerSystem::set_floor(std::int16_t floorZ, std::uint32_t floorSeed,
                               std::uint64_t simTick) {
     floorZ_ = floorZ;
     floorSeed_ = floorSeed;
+    lastDrainTick_ = simTick;
     rowsCount_ = 0;
     // Общие строки ядра — первыми; модульные догружаются в хвост (порядок
     for (const TriggerRow& core : kTriggerTable) {
@@ -255,6 +256,7 @@ void TriggerSystem::drain(const TriggerCtx& ctx, TriggerDrainReport& rep) {
         for (std::size_t i = 0; i < n; ++i) dispatch_bus(ctx, evs[i], rep);
     }
     dispatch_cold(ctx, rep);
+    lastDrainTick_ = ctx.simTick;
 }
 
 void TriggerSystem::dispatch_bus(const TriggerCtx& ctx, const Event& e,
@@ -283,7 +285,10 @@ void TriggerSystem::dispatch_cold(const TriggerCtx& ctx, TriggerDrainReport& rep
             if (!cond_holds(ctx, r)) continue;
             fire(ctx, r, rep);
         } else if (r.source == static_cast<std::uint8_t>(TriggerSource::Poll)) {
-            if (r.pollPeriod == 0u || ctx.simTick % r.pollPeriod != 0u) continue;
+            // кадр шагает несколько тиков: равенство тика кратному теряло периоды
+            if (r.pollPeriod == 0u ||
+                ctx.simTick / r.pollPeriod == lastDrainTick_ / r.pollPeriod)
+                continue;
             if (!where_holds(ctx, r)) continue;
             if (!repeat_opens(r, ctx.simTick)) continue;
             if (!cond_holds(ctx, r)) continue;
