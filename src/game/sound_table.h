@@ -8,7 +8,7 @@
 
 namespace giga::game {
 
-inline constexpr std::uint8_t kSoundCount = 42u;
+inline constexpr std::uint8_t kSoundCount = 49u;
 inline constexpr std::uint8_t kSoundPartialMax = 8u;
 inline constexpr std::uint8_t kSoundTakeMax = 12u;
 
@@ -19,6 +19,9 @@ enum class SoundRow : std::uint8_t {
     ShotShell,
     ShotDoublebarrel,
     Blast,
+    BlastFuel,
+    BlastGas,
+    BlastDebris,
     StepConcrete,
     StepAsphalt,
     StepParquet,
@@ -29,6 +32,10 @@ enum class SoundRow : std::uint8_t {
     StepRubble,
     StepGlass,
     StepWater,
+    StepCeramic,
+    StepFabric,
+    StepFlesh,
+    StepSlabTan,
     Door,
     CrateOpen,
     BodyFall,
@@ -95,7 +102,13 @@ inline constexpr SoundDef kSoundDefs[kSoundCount] = {
     // weapon_fire: залп двух стволов 12/70 разом (в файле два удара): два заряда по 2.0 г дают 125 + 10·lg(4.0/0.25) = 137 дБ
     {"shot_doublebarrel", 137.0f, 2800u, 1u, 2u, {"shots/shell_double_01.wav", "shots/shell_double_02.wav"}, 90.0f, 1.0f, 0.174f, 40.0f, 180u, 0.03f, 1.0f, 0.0f, 2u, {{1.0f, 0.24f, 80.0f}, {2.0f, 0.36f, 3.0f}}},
     // explosion: РГД-5 (110 г ТНТ): 174 дБ пика на 5 м по Кинни и Грэму, пересчёт энергии за 100 мс к 1 м по 1/r; ref_j равен энергии 110 г ТНТ (460240 Дж); разброс ±4%/±1.2 дБ
-    {"blast", 158.0f, 4000u, 8u, 3u, {"sfx/blast_01.wav", "sfx/blast_02.wav", "sfx/blast_03.wav"}, 80.0f, 0.44f, 0.35f, 180.0f, 550u, 0.04f, 1.2f, 460240.0f, 1u, {{1.0f, 0.7f, 250.0f}}},
+    {"blast", 158.0f, 4000u, 8u, 4u, {"sfx/blast_01.wav", "sfx/blast_02.wav", "sfx/blast_03.wav", "sfx/blast_04.wav"}, 80.0f, 0.44f, 0.35f, 180.0f, 550u, 0.04f, 1.2f, 460240.0f, 1u, {{1.0f, 0.7f, 250.0f}}},
+    // explosion: взрыв и вспышка горючего (бочки, канистры fuel, трансформатор): 4 дубля в data/sounds/sfx/, громкость масштабируется по ref_j
+    {"blast_fuel", 158.0f, 4000u, 8u, 4u, {"sfx/blast_fuel_01.wav", "sfx/blast_fuel_02.wav", "sfx/blast_fuel_03.wav", "sfx/blast_fuel_04.wav"}, 70.0f, 0.44f, 0.35f, 200.0f, 600u, 0.04f, 1.2f, 460240.0f, 1u, {{1.0f, 0.7f, 260.0f}}},
+    // explosion: взрыв газового баллона и скоплений метана (methane): 4 дубля в data/sounds/sfx/, громкость масштабируется по ref_j
+    {"blast_gas", 158.0f, 4000u, 8u, 4u, {"sfx/blast_gas_01.wav", "sfx/blast_gas_02.wav", "sfx/blast_gas_03.wav", "sfx/blast_gas_04.wav"}, 95.0f, 0.48f, 0.32f, 160.0f, 520u, 0.04f, 1.2f, 460240.0f, 1u, {{1.0f, 0.65f, 220.0f}}},
+    // explosion: осыпь осколков и бетонной крошки поверх взрыва (4 дубля в data/sounds/sfx/, ждёт вызова в combat.cpp)
+    {"blast_debris", 96.0f, 2600u, 8u, 4u, {"sfx/blast_debris_01.wav", "sfx/blast_debris_02.wav", "sfx/blast_debris_03.wav", "sfx/blast_debris_04.wav"}, 180.0f, 0.9f, 0.28f, 350.0f, 900u, 0.08f, 2.0f, 0.0f, 1u, {{1.0f, 0.25f, 90.0f}}},
     // footstep: шаг в обуви по гладкому бетону: базовая оценка 58 дБА на 1 м (~25 м в свободном поле до порога 30 дБ); груз тела растит давление множителем
     {"step_concrete", 58.0f, 400u, 3u, 12u, {"steps/concrete_01.wav", "steps/concrete_02.wav", "steps/concrete_03.wav", "steps/concrete_04.wav", "steps/concrete_05.wav", "steps/concrete_06.wav", "steps/concrete_07.wav", "steps/concrete_08.wav", "steps/concrete_09.wav", "steps/concrete_10.wav", "steps/concrete_11.wav", "steps/concrete_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 0.0f, 1u, {{1.0f, 0.1f, 8.0f}}},
     // footstep: шаг в обуви по шероховатому асфальту с каменной крошкой: 60 дБА на 1 м (~32 м в свободном поле), чуть громче гладкого бетона
@@ -116,6 +129,14 @@ inline constexpr SoundDef kSoundDefs[kSoundCount] = {
     {"step_glass", 73.0f, 500u, 3u, 12u, {"steps/glass_01.wav", "steps/glass_02.wav", "steps/glass_03.wav", "steps/glass_04.wav", "steps/glass_05.wav", "steps/glass_06.wav", "steps/glass_07.wav", "steps/glass_08.wav", "steps/glass_09.wav", "steps/glass_10.wav", "steps/glass_11.wav", "steps/glass_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.06f, 2.0f, 0.0f, 1u, {{1.0f, 0.1f, 8.0f}}},
     // footstep: шаг по воде и затопленным лужам: 64 дБА на 1 м (~50 м), громкое хлюпанье и всплеск; жидкость ждёт привязки в materials.csv
     {"step_water", 64.0f, 450u, 3u, 12u, {"steps/water_01.wav", "steps/water_02.wav", "steps/water_03.wav", "steps/water_04.wav", "steps/water_05.wav", "steps/water_06.wav", "steps/water_07.wav", "steps/water_08.wav", "steps/water_09.wav", "steps/water_10.wav", "steps/water_11.wav", "steps/water_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.05f, 1.8f, 0.0f, 1u, {{1.0f, 0.1f, 8.0f}}},
+    // footstep: шаг по кафельной плитке и керамике: 60 дБА на 1 м (~32 м), твёрдый звонкий цокот подошвы; 12 дублей в data/sounds/steps/
+    {"step_ceramic", 60.0f, 400u, 3u, 12u, {"steps/ceramic_01.wav", "steps/ceramic_02.wav", "steps/ceramic_03.wav", "steps/ceramic_04.wav", "steps/ceramic_05.wav", "steps/ceramic_06.wav", "steps/ceramic_07.wav", "steps/ceramic_08.wav", "steps/ceramic_09.wav", "steps/ceramic_10.wav", "steps/ceramic_11.wav", "steps/ceramic_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.05f, 1.6f, 0.0f, 1u, {{1.0f, 0.1f, 8.0f}}},
+    // footstep: шаг по ватному матрасу, ткани и мешковине: 48 дБА на 1 м (~8 м), глухое мягкое приземление; 12 дублей в data/sounds/steps/
+    {"step_fabric", 48.0f, 380u, 3u, 12u, {"steps/fabric_01.wav", "steps/fabric_02.wav", "steps/fabric_03.wav", "steps/fabric_04.wav", "steps/fabric_05.wav", "steps/fabric_06.wav", "steps/fabric_07.wav", "steps/fabric_08.wav", "steps/fabric_09.wav", "steps/fabric_10.wav", "steps/fabric_11.wav", "steps/fabric_12.wav"}, 100.0f, 1.0f, 0.03f, 12.0f, 45u, 0.04f, 1.5f, 0.0f, 1u, {{1.0f, 0.08f, 8.0f}}},
+    // footstep: шаг по плоти и биомассе Самосбора: 55 дБА на 1 м (~18 м), вязкий хлюпающий контакт; 12 дублей в data/sounds/steps/
+    {"step_flesh", 55.0f, 400u, 3u, 12u, {"steps/flesh_01.wav", "steps/flesh_02.wav", "steps/flesh_03.wav", "steps/flesh_04.wav", "steps/flesh_05.wav", "steps/flesh_06.wav", "steps/flesh_07.wav", "steps/flesh_08.wav", "steps/flesh_09.wav", "steps/flesh_10.wav", "steps/flesh_11.wav", "steps/flesh_12.wav"}, 110.0f, 1.0f, 0.034f, 12.0f, 45u, 0.05f, 1.6f, 0.0f, 1u, {{1.0f, 0.1f, 8.0f}}},
+    // footstep: шаг по шершавой бетонной плите slab_tan: 58 дБА на 1 м (~25 м); 12 дублей в data/sounds/steps/
+    {"step_slab_tan", 58.0f, 400u, 3u, 12u, {"steps/slab_tan_01.wav", "steps/slab_tan_02.wav", "steps/slab_tan_03.wav", "steps/slab_tan_04.wav", "steps/slab_tan_05.wav", "steps/slab_tan_06.wav", "steps/slab_tan_07.wav", "steps/slab_tan_08.wav", "steps/slab_tan_09.wav", "steps/slab_tan_10.wav", "steps/slab_tan_11.wav", "steps/slab_tan_12.wav"}, 120.0f, 1.0f, 0.034f, 12.0f, 45u, 0.04f, 1.5f, 0.0f, 1u, {{1.0f, 0.1f, 8.0f}}},
     // door: дверь квартиры закрыли рукой: оценка 77 дБА на 1 м (открыть ~60, хлопнуть ~90); разброс ±5%/±2 дБ
     {"door", 77.0f, 1200u, 4u, 3u, {"sfx/door_01.wav", "sfx/door_02.wav", "sfx/door_03.wav"}, 780.0f, 1.0f, 0.088f, 150.0f, 280u, 0.05f, 2.0f, 0.0f, 1u, {{1.0f, 0.168f, 8.0f}}},
     // container: крышку ящика открыли: оценка 65 дБА на 1 м (уронить металлическую ~75); разброс ±5%/±1.8 дБ
@@ -145,9 +166,9 @@ inline constexpr SoundDef kSoundDefs[kSoundCount] = {
     // melee: взрыв армированного стекла (витрины, карантинные боксы и баки): 98 дБА на 1 м (разбитая витрина 95–102 дБ), яркий рассыпной звон 1.5–10 кГц
     {"glass_shatter", 98.0f, 2200u, 2u, 4u, {"sfx/glass_shatter_01.wav", "sfx/glass_shatter_02.wav", "sfx/glass_shatter_03.wav", "sfx/glass_shatter_04.wav"}, 1850.0f, 0.94f, 0.26f, 180.0f, 950u, 0.05f, 1.8f, 0.0f, 4u, {{1.0f, 0.24f, 90.0f}, {1.73f, 0.22f, 70.0f}, {2.9f, 0.18f, 55.0f}, {4.3f, 0.12f, 40.0f}}},
     // melee: глухой удар пули или удара по кевлару и стальной бронепластине: 92 дБА на 1 м, плотный НЧ-толчок и задемпфированный звон пластины
-    {"armor_hit", 92.0f, 900u, 2u, 3u, {"body/armor_hit_01.wav", "body/armor_hit_02.wav", "body/armor_hit_03.wav"}, 220.0f, 0.88f, 0.14f, 35.0f, 240u, 0.05f, 1.5f, 0.0f, 3u, {{1.0f, 0.34f, 45.0f}, {2.6f, 0.18f, 22.0f}, {5.1f, 0.1f, 12.0f}}},
+    {"armor_hit", 92.0f, 900u, 2u, 4u, {"body/armor_hit_01.wav", "body/armor_hit_02.wav", "body/armor_hit_03.wav", "body/armor_hit_04.wav"}, 220.0f, 0.88f, 0.14f, 35.0f, 240u, 0.05f, 1.5f, 0.0f, 3u, {{1.0f, 0.34f, 45.0f}, {2.6f, 0.18f, 22.0f}, {5.1f, 0.1f, 12.0f}}},
     // body: попадание по плоти и сдавленный выдох боли: 84 дБА на 1 м (тише предсмертного крика 105 дБ), быстрый телесный отклик ранения
-    {"player_hurt", 84.0f, 1000u, 6u, 3u, {"body/player_hurt_01.wav", "body/player_hurt_02.wav", "body/player_hurt_03.wav"}, 190.0f, 0.78f, 0.11f, 45.0f, 320u, 0.05f, 1.5f, 0.0f, 2u, {{1.0f, 0.28f, 65.0f}, {2.1f, 0.16f, 45.0f}}},
+    {"player_hurt", 84.0f, 1000u, 6u, 4u, {"body/player_hurt_01.wav", "body/player_hurt_02.wav", "body/player_hurt_03.wav", "body/player_hurt_04.wav"}, 190.0f, 0.78f, 0.11f, 45.0f, 320u, 0.05f, 1.5f, 0.0f, 2u, {{1.0f, 0.28f, 65.0f}, {2.1f, 0.16f, 45.0f}}},
     // melee: треск 6 кВ электрической дуги и короткого замыкания (Подстанция, озоновый Самосбор): 96 дБА на 1 м, 50/100 Гц пульсация + ВЧ-искры 2–8 кГц
     {"electric_arc", 96.0f, 1400u, 2u, 3u, {"sfx/electric_arc_01.wav", "sfx/electric_arc_02.wav", "sfx/electric_arc_03.wav"}, 100.0f, 1.0f, 0.32f, 220.0f, 680u, 0.06f, 2.0f, 0.0f, 3u, {{1.0f, 0.28f, 180.0f}, {3.0f, 0.16f, 120.0f}, {12.0f, 0.14f, 40.0f}}},
     // decoy: шипение пробитой газовой или едкой магистрали под давлением (Котельная, Кондуит): 78 дБА на 1 м, турбулентная струя 1.5–9 кГц
@@ -183,7 +204,7 @@ inline constexpr SoundRow kMaterialStep[kMaterialStepCount] = {
     SoundRow::StepConcrete,  // concrete
     SoundRow::StepSoil,  // soil
     SoundRow::Count,  // water
-    SoundRow::StepConcrete,  // slab_tan
+    SoundRow::StepSlabTan,  // slab_tan
     SoundRow::StepWood,  // door
     SoundRow::StepConcrete,  // hub_pad
     SoundRow::StepConcrete,  // plaster
@@ -209,26 +230,26 @@ inline constexpr SoundRow kMaterialStep[kMaterialStepCount] = {
     SoundRow::Count,  // fuel
     SoundRow::StepConcrete,  // tnt
     SoundRow::StepWood,  // wood
-    SoundRow::StepParquet,  // fabric
-    SoundRow::StepConcrete,  // ceramic
+    SoundRow::StepFabric,  // fabric
+    SoundRow::StepCeramic,  // ceramic
     SoundRow::StepConcrete,  // plastic
     SoundRow::StepTread,  // tin
     SoundRow::Count,  // methane
     SoundRow::Count,  // alcohol
     SoundRow::Count,  // napalm
-    SoundRow::StepParquet,  // flesh
+    SoundRow::StepFlesh,  // flesh
     SoundRow::StepLino,  // rubber
-    SoundRow::StepParquet,  // skin
+    SoundRow::StepFlesh,  // skin
     SoundRow::StepConcrete,  // brick
     SoundRow::StepConcrete,  // terrazzo
     SoundRow::StepConcrete,  // dirty_concrete
-    SoundRow::StepConcrete,  // ceramic_tile
-    SoundRow::StepParquet,  // burlap
+    SoundRow::StepCeramic,  // ceramic_tile
+    SoundRow::StepFabric,  // burlap
     SoundRow::StepConcrete,  // painted_concrete
     SoundRow::StepWood,  // painted_wood
     SoundRow::StepLino,  // rubber_floor
     SoundRow::StepConcrete,  // asbestos_slate
-    SoundRow::StepConcrete,  // white_ceramic_tile
+    SoundRow::StepCeramic,  // white_ceramic_tile
     SoundRow::StepConcrete,  // wallpaper
     SoundRow::StepRubble,  // rubble_concrete
     SoundRow::StepSoil,  // rubble_soil
@@ -390,14 +411,14 @@ inline constexpr SoundRow kMaterialBlast[kMaterialStepCount] = {
     SoundRow::Count,  // smoke
     SoundRow::Count,  // blood
     SoundRow::Count,  // fire
-    SoundRow::Blast,  // fuel
+    SoundRow::BlastFuel,  // fuel
     SoundRow::Blast,  // tnt
     SoundRow::Count,  // wood
     SoundRow::Count,  // fabric
     SoundRow::Count,  // ceramic
     SoundRow::Count,  // plastic
     SoundRow::Count,  // tin
-    SoundRow::Blast,  // methane
+    SoundRow::BlastGas,  // methane
     SoundRow::Count,  // alcohol
     SoundRow::Count,  // napalm
     SoundRow::Count,  // flesh
