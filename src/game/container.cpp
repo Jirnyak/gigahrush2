@@ -1,5 +1,8 @@
 #include "game/container.h"
 
+#include <cmath>
+
+#include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/event_bus.h"
 #include "game/noise.h"
@@ -114,6 +117,50 @@ CondId container_lock(const Registry& reg, Entity e) {
     const Interactable* ia = reg.try_get<Interactable>(e);
     return ia != nullptr && interact_valid(ia->row) ? interact_def(ia->row).need
                                                     : kNoCond;
+}
+
+Entity container_unlock_near(Registry& reg, LayerId layer, const vec3& pos,
+                             Entity preferred, EventBus* bus) {
+    Entity box = (preferred != entt::null && container_lock(reg, preferred) != kNoCond)
+                     ? preferred
+                     : entt::null;
+    if (box == entt::null && std::isfinite(pos.x) && std::isfinite(pos.y) &&
+        std::isfinite(pos.z)) {
+        const vec3 wp = wrap_pos(pos, kWorldExtent);
+        float bestNear = 256.0f;
+        Entity bestNearEnt = entt::null;
+        float bestAny = 0.0f;
+        Entity bestAnyEnt = entt::null;
+        for (auto [e, c, t] : reg.view<const Container, const Transform>().each()) {
+            (void)c;
+            if (t.layer != layer || container_lock(reg, e) == kNoCond) continue;
+            const float d2 = wrap_dist2(wp, wrap_pos(t.pos, kWorldExtent), kWorldExtent);
+            if (d2 <= bestNear) {
+                bestNear = d2;
+                bestNearEnt = e;
+            }
+            if (bestAnyEnt == entt::null || d2 < bestAny) {
+                bestAny = d2;
+                bestAnyEnt = e;
+            }
+        }
+        box = bestNearEnt != entt::null ? bestNearEnt : bestAnyEnt;
+    }
+    if (box == entt::null || !reg.valid(box)) return entt::null;
+    Interactable* ia = reg.try_get<Interactable>(box);
+    const InteractId unlockedRow = interact_id_by_kind(InteractKind::Crate);
+    if (ia == nullptr || !interact_valid(unlockedRow) ||
+        interact_def(unlockedRow).need != kNoCond)
+        return entt::null;
+    ia->row = unlockedRow;
+    ia->kind = InteractKind::Crate;
+    if (const Container* c = reg.try_get<const Container>(box)) {
+        for (const ItemSlot& s : c->inv.slots) {
+            if (item_valid(s.item) && s.count > 0)
+                publish_item_supply(reg, box, s.item, static_cast<std::int32_t>(s.count), bus);
+        }
+    }
+    return box;
 }
 
 std::uint16_t container_take_slot(Registry& reg, Entity box, Inventory& to,

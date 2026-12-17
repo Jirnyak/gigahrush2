@@ -54,7 +54,7 @@ std::uint8_t draw_bits(Session& s, std::uint8_t bits) {
 }
 
 void settle_tape(Session& s, SessionBoard& b, TapeDecryptState& d, NpcPool& pool,
-                 std::uint8_t winner) {
+                 std::uint8_t winner, std::uint8_t bits, bool solved) {
     if (d.settled != 0) {
         s.phase = SessionPhase::Over;
         b.activeSeat = kNoSeat;
@@ -62,6 +62,13 @@ void settle_tape(Session& s, SessionBoard& b, TapeDecryptState& d, NpcPool& pool
     }
     d.settled = 1;
     d.winner = winner;
+    const std::uint8_t matched = tape_matched(d.cur, d.target, bits);
+    const std::int32_t missed = bits > matched ? static_cast<std::int32_t>(bits - matched) : 0;
+    const std::uint8_t quality =
+        solved ? static_cast<std::uint8_t>(clamp_i32(60 + d.moves_left * 10, 60, 100)) : 0u;
+    const std::uint8_t severity =
+        solved ? 0u : static_cast<std::uint8_t>(clamp_i32(40 + missed * 8, 40, 100));
+    session_record_outcome(b, ProgramEffectKind::TapeAccess, quality, severity);
     d.paid = session_settle(s, b, pool, d.stake, winner);
 }
 
@@ -156,9 +163,9 @@ std::uint8_t tape_decrypt_move(Registry& reg, NpcPool& pool, Entity session, Ses
             const bool lastMove = d.moves_left <= 0;
             bool failed = false;
             if (matched) {
-                if (lastMove) settle_tape(s, b, d, pool, seat);
+                if (lastMove) settle_tape(s, b, d, pool, seat, bits, true);
             } else if (lastMove) {
-                settle_tape(s, b, d, pool, other_seat(seat));
+                settle_tape(s, b, d, pool, other_seat(seat), bits, false);
                 failed = true;
             } else {
                 b.activeSeat = other_seat(seat);
@@ -177,13 +184,13 @@ std::uint8_t tape_decrypt_move(Registry& reg, NpcPool& pool, Entity session, Ses
         case TapeDecryptMove::Commit:
             if (seat != b.activeSeat) return kProgramNoSaid;
             if (d.cur == d.target) {
-                settle_tape(s, b, d, pool, seat);
+                settle_tape(s, b, d, pool, seat, bits, true);
                 return static_cast<std::uint8_t>(TapeDecryptCommitSaid::Win);
             }
-            settle_tape(s, b, d, pool, other_seat(seat));
+            settle_tape(s, b, d, pool, other_seat(seat), bits, false);
             return static_cast<std::uint8_t>(TapeDecryptCommitSaid::Lose);
         case TapeDecryptMove::Leave:
-            settle_tape(s, b, d, pool, other_seat(seat));
+            settle_tape(s, b, d, pool, other_seat(seat), bits, false);
             return static_cast<std::uint8_t>(TapeDecryptLeaveSaid::Lost);
         case TapeDecryptMove::Start:
         case TapeDecryptMove::Count: break;
