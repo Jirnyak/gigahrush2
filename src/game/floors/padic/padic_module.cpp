@@ -1033,18 +1033,24 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
     }
     for (int b = 0; b <= kLastBase; b += kStorey) {
         const int storeyIdx = b / kStorey;
-        if ((storeyIdx % 4) != 1 && b != 3) continue;
-        const LightId cLid = b <= 35
-            ? light_row("bunker_cage_lamp")
+        if ((storeyIdx % 4) != 1 && b != 3 && b != 21 && b != 45 && b != 69)
+            continue;
+        const LightId cLidA = b <= 35
+            ? (b == 21 ? light_row("padic_stair_bulb")
+                       : light_row("bunker_cage_lamp"))
             : (b >= 90 ? light_row("drl_fluorescent")
                        : light_row("duty_lantern"));
+        const LightId cLidB = b == 21
+            ? light_row("drl_fluorescent")
+            : cLidA;
         for (int i = 0; i < kLatticeDim; ++i) {
             const int band = kLatticeHalf + i * kLatticeSpacing;
             for (int t = 8; t < kMacroDim; t += 32) {
                 const int row = band + ((t >> 5) & 1);
-                if (hang_lamp(row, t, b + 2, PropId::FloodLamp, 0.2f, cLid))
+                const LightId tLid = ((t >> 5) & 1) == 0 ? cLidA : cLidB;
+                if (hang_lamp(row, t, b + 2, PropId::FloodLamp, 0.2f, tLid))
                     ++corridorLamps;
-                if (hang_lamp(t, row, b + 2, PropId::FloodLamp, 0.2f, cLid))
+                if (hang_lamp(t, row, b + 2, PropId::FloodLamp, 0.2f, tLid))
                     ++corridorLamps;
             }
         }
@@ -1272,6 +1278,59 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                           (k & 1) == 0 ? light_row("emergency_red_plafon")
                                        : light_row("duty_lantern")))
                 ++count;
+        }
+        static constexpr int kSkirmishLevels[4] = {21, 33, 45, 57};
+        static constexpr int kSkirmishXY[4][2] = {
+            {38, 17}, {62, 17}, {38, 81}, {102, 81},
+        };
+        for (int li = 0; li < 4; ++li) {
+            const int sb = kSkirmishLevels[li];
+            const int floorZ = sb - 1;
+            for (int si = 0; si < 4; ++si) {
+                const int hx = kSkirmishXY[si][0];
+                const int hy = kSkirmishXY[si][1];
+                if (grid.mask(hx, hy, sb).empty() &&
+                    surface_face_at(grid, hx, hy, floorZ, upFace).columns >= 56) {
+                    const PropId hazProp =
+                        ((li + si) & 1) == 0 ? PropId::FuelBarrel
+                                             : PropId::GasCylinder;
+                    if (place_prop_standing(reg, world, layer, hx, hy, floorZ,
+                                            upFace, anchor_face_pack(1, -1),
+                                            hazProp) != entt::null)
+                        ++count;
+                }
+                const int cx = wrap_macro(hx + 1);
+                if (grid.mask(cx, hy, sb).empty() &&
+                    surface_face_at(grid, cx, hy, floorZ, upFace).columns >= 56) {
+                    if (const Entity ec = place_prop_standing(
+                            reg, world, layer, cx, hy, floorZ, upFace,
+                            anchor_face_pack(1, -1), PropId::SupplyCrate);
+                        ec != entt::null) {
+                        attach_crate(
+                            reg, ec,
+                            ((li + si) & 1) == 0
+                                ? container_row("guard_locker")
+                                : container_row("contraband_stash"),
+                            ctx.number,
+                            hash_u32(barrHash ^
+                                     (0x534B0000u +
+                                      static_cast<std::uint32_t>(li * 8 + si))));
+                        ++count;
+                    }
+                }
+                const int dx = wrap_macro(hx + 2);
+                if (grid.mask(dx, hy, sb).empty() &&
+                    surface_face_at(grid, dx, hy, floorZ, upFace).columns >= 56 &&
+                    place_prop_standing(reg, world, layer, dx, hy, floorZ,
+                                        upFace, anchor_face_pack(1, -1),
+                                        PropId::CableDrum) != entt::null)
+                    ++count;
+                if (hang_lamp(hx, hy, sb + 2, PropId::BareBulb, 0.25f,
+                              ((li + si) & 1) == 0
+                                  ? light_row("emergency_red_plafon")
+                                  : light_row("padic_stair_bulb")))
+                    ++count;
+            }
         }
     }
     for (std::size_t i = 0; i < ctx.rooms.size(); ++i) {

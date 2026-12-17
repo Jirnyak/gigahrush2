@@ -24,6 +24,7 @@ namespace {
 struct PadicMats {
     CellType alcohol;
     CellType asbestos_slate;
+    CellType asphalt;
     CellType blood;
     CellType brick;
     CellType ceramic_tile;
@@ -33,6 +34,7 @@ struct PadicMats {
     CellType fuel;
     CellType glass;
     CellType lino;
+    CellType neon_tube;
     CellType painted_concrete;
     CellType painted_wood;
     CellType parquet;
@@ -58,6 +60,7 @@ const PadicMats& mats() {
     static const PadicMats m{
         material_row("alcohol"),
         material_row("asbestos_slate"),
+        material_row("asphalt"),
         material_row("blood"),
         material_row("brick"),
         material_row("ceramic_tile"),
@@ -67,6 +70,7 @@ const PadicMats& mats() {
         material_row("fuel"),
         material_row("glass"),
         material_row("lino"),
+        material_row("neon_tube"),
         material_row("painted_concrete"),
         material_row("painted_wood"),
         material_row("parquet"),
@@ -660,7 +664,8 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b,
                         put_bits(g, sm, x, y, b + 1, wz, thin, mats().plaster);
                     }
                 }
-                for (int wz = 0; wz < 6; ++wz)
+                put_bits(g, sm, x, y, b + 2, 0, thin, mats().neon_tube);
+                for (int wz = 1; wz < 6; ++wz)
                     put_bits(g, sm, x, y, b + 2, wz, pat, mats().painted_concrete);
                 put_bits(g, sm, x, wrap_macro(y - 1), b, 0,
                          0x0000000000001818ull, mats().rubble);
@@ -677,9 +682,9 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b,
                 const std::uint64_t thin = w.axis == 0 ? kWallX3 : kWallY3;
                 if (b >= kStorey) {
                     put_bits(g, sm, x, y, b - 1, kFloorW, kAllBits,
-                             mats().rubber_floor);
+                             mats().asphalt);
                     put_bits(g, sm, x, wrap_macro(y - 1), b - 1, kFloorW,
-                             kAllBits, mats().rubber_floor);
+                             kAllBits, mats().asphalt);
                 }
                 for (int wz = 0; wz < 8; ++wz) {
                     put_bits(g, sm, x, y, b, wz, thin, mats().rust);
@@ -691,7 +696,8 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b,
                         put_bits(g, sm, x, y, b + 1, wz, thin, mats().rust);
                     }
                 }
-                for (int wz = 0; wz < 6; ++wz)
+                put_bits(g, sm, x, y, b + 2, 0, thin, mats().neon_tube);
+                for (int wz = 1; wz < 6; ++wz)
                     put_bits(g, sm, x, y, b + 2, wz, pat, mats().dirty_concrete);
                 put_bits(g, sm, x, wrap_macro(y - 1), b, 0,
                          0x0000000000001818ull, mats().rust);
@@ -804,6 +810,23 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b,
                 put_bits(g, sm, gx, gy, b, 0, 0x0042240000244200ull,
                          mats().rubble_glass);
             }
+        }
+    }
+
+    if (b == 3 || b == 21 || b == 39 || b == 57) {
+        for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+            std::uint8_t hx = 0u, hy = 0u;
+            fast_hub_cell(hub, hx, hy);
+            const int cx = static_cast<int>(hx);
+            const int cy = static_cast<int>(hy);
+            put_bits(g, sm, wrap_macro(cx + 4), cy, b + 2, 5, kWallX3,
+                     mats().neon_tube);
+            put_bits(g, sm, wrap_macro(cx - 4), cy, b + 2, 5, kWallX3,
+                     mats().neon_tube);
+            put_bits(g, sm, cx, wrap_macro(cy + 4), b + 2, 5, kWallY3,
+                     mats().neon_tube);
+            put_bits(g, sm, cx, wrap_macro(cy - 4), b + 2, 5, kWallY3,
+                     mats().neon_tube);
         }
     }
 }
@@ -963,6 +986,31 @@ void padic_apply_rules(World& world, int number, const FloorSpec&,
             if (((nx + ny) & 1) != 0) continue;
             smear_floor(cx + 1, cy, 3, mats().fuel);
             smear_floor(cx, cy + 1, 3, mats().fuel);
+        }
+    }
+
+    static constexpr int kBaitLevels[4] = {3, 15, 27, 39};
+    for (int k = 0; k < 4; ++k) {
+        std::uint8_t hbx = 0u, hby = 0u;
+        fast_hub_cell(k & 3, hbx, hby);
+        const int bx = wrap_macro(static_cast<int>(hbx) + 10);
+        const int by = wrap_macro(static_cast<int>(hby) + 1);
+        const CellType spill = (k & 1) == 0 ? mats().fuel : mats().alcohol;
+        smear_floor(bx, by, kBaitLevels[k], spill);
+        smear_floor(bx + 1, by, kBaitLevels[k], spill);
+    }
+
+    static constexpr int kSkirmishLevels[4] = {21, 33, 45, 57};
+    static constexpr int kSkirmishXY[4][2] = {
+        {37, 17}, {61, 17}, {37, 81}, {101, 81},
+    };
+    for (int li = 0; li < 4; ++li) {
+        const int sb = kSkirmishLevels[li];
+        for (int si = 0; si < 4; ++si) {
+            const CellType spill =
+                ((li + si) & 1) == 0 ? mats().fuel : mats().alcohol;
+            smear_floor(kSkirmishXY[si][0], kSkirmishXY[si][1], sb, spill);
+            smear_floor(kSkirmishXY[si][0] + 1, kSkirmishXY[si][1], sb, spill);
         }
     }
 }
