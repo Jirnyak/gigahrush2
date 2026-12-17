@@ -37,6 +37,7 @@ inline Entity make_body(Registry& reg, NpcPool& pool, int cx, int cy, int cz,
                         Faction f, NpcId& outId) {
     const NpcId id = pool.spawn();
     pool.faction(id) = static_cast<std::uint16_t>(f);
+    pool.brain(id) = static_cast<std::uint8_t>(f);
     pool.hp(id) = 100;
     pool.rpg(id) = RpgStats{};
     const Entity e = embody(reg, pool, id, kLayer);
@@ -145,9 +146,10 @@ static void test_utilai_all() {
         for (int i = 0; i < kVerbCount; ++i) CHECK(a[i] == b[i]);
 
         // Every score is inside the band the reference clamps to.
-        for (int i = 0; i < kVerbCount; ++i) {
-            CHECK(a[i] >= 0.0f);
-            CHECK(a[i] <= 100.0f);
+        for (std::size_t d = 0; d < kDecisionVerbCount; ++d) {
+            const VerbId v = kDecisionVerbs[d];
+            CHECK(a[v] >= 0.0f);
+            CHECK(a[v] <= 100.0f);
         }
 
         const std::uint8_t calm = select_verb_raw(a);

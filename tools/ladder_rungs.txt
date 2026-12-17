@@ -180,6 +180,7 @@ prop_net_table      T    # кодоген gen_prop_net_table: сетевая з�
 perk_table          T    # кодоген gen_perk_table: строки perks.csv (S34 Б8)
 quest_table         T    # кодоген gen_quest_table: строки quests.csv (S34 Б11)
 brain_table         T    # кодоген gen_brain_table: черты мозгов из modules.csv (Б28)
+trigger_row         T    # словарь и строка TriggerRow (Б27, лист для trigger_table и trigger)
 trigger_table       T    # кодоген gen_trigger_table: строки triggers.csv (Б27)
 prop_verb           T    # глагол вещи: аргмакс строки пропа по глаголам деяния
 quantity            T    # словарь величин тела и операций эффекта (S34 Б4)
@@ -204,6 +205,7 @@ rpg                 K
 
 # --- P МАКРОПОП ------------------------------------------------------------------
 npc_pool            P
+npc_pool_wire       P    # проводные ширины блоба NpcPool (сейв и пул — одна правда)
 npc_ref             P    # мост запись ↔ тело: номер записи и поколение слота у тела
 macro_sim           P
 population          P

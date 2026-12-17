@@ -336,7 +336,8 @@ void TriggerSystem::fire(const TriggerCtx& ctx, const TriggerRow& r,
         }
         case TriggerDoor::FileFact: {
             if (ctx.chron == nullptr) break;
-            ctx.chron->file(ctx.simTick, args_u16(r, kTriggerArgsFactVerb),
+            ctx.chron->file(ctx.simTick,
+                            static_cast<VerbId>(args_u16(r, kTriggerArgsFactVerb)),
                             kInvalidHandle, kInvalidHandle, ctx.floor, kNoRoom);
             break;
         }

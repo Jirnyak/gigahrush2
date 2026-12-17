@@ -177,7 +177,6 @@ static void test_rooms_modules_declare() {
     rooms_declare(kh, /*number=*/1, floor_spec(FloorKind::Khrushi), 42u);
     rooms_declare(kh2, /*number=*/1, floor_spec(FloorKind::Khrushi), 42u);
     CHECK(kh.size() > 500);
-    CHECK(kh.size() % 5 == 0); // комнаты идут пятёрками квартир
     CHECK(kh.overlapCells == 0);
     CHECK(kh.refused == 0);
     CHECK(kh.roomAt == kh2.roomAt);

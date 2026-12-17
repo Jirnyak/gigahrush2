@@ -4,42 +4,18 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "core/row_law.h"
 #include "core/math.h"
 #include "game/anomaly_table.h"
 #include "game/condition.h"
 #include "game/event_bus.h"
-#include "game/object_ref.h"
 #include "game/samosbor.h"
+#include "game/trigger_row.h"
 #include "world/level_stack.h"
 
 namespace giga::game {
 
 class Chronicle;
 struct NoiseField;
-
-// Словарь дверей: enum в коде — двери API, не контент; имя в CSV —
-// перечислитель. Словарь растёт вместе с проводкой: не заведённая — не зовётся.
-enum class TriggerDoor : std::uint8_t {
-    SamosborPhase = 0, // форс фазы самосбора (samosbor_force_phase)
-    SoundNow,          // «звук сейчас» — noise_publish профилем таблицы звуков
-    FileFact,          // запись факта в летопись (Chronicle::file)
-    Count
-};
-
-// Откуда триггер узнаёт. macro: НЕ ЗАВЕДЕН (решение владельца В3).
-enum class TriggerSource : std::uint8_t { Bus = 0, Poll, At };
-
-// Повтор. Журнал нужен Once и Cooldown; Every не пишет в журнал.
-enum class TriggerRepeat : std::uint8_t { Every = 0, Once, Cooldown };
-
-// Где. Для Bus-строк место берётся из payload события (этаж уже в событии,
-// row law event_bus.h); Poll/At место объявляет строка.
-enum class TriggerWhere : std::uint8_t {
-    None = 0, // без места (шина)
-    Floor,    // весь этаж строки
-    Noise,    // в радиусе radiusCells от якоря контекста живёт шум
-};
 
 // Журнал срабатываний: rowId → тик последнего выстрела. Ключ — id строки:
 // hash имени общих строк или hash параметров дефолтных — стабилен между запусками.
@@ -49,43 +25,6 @@ struct TriggerJournalEntry {
     std::uint64_t lastTick = 0;
 };
 static_assert(sizeof(TriggerJournalEntry) == 16);
-
-// Строка триггера: тяжёлое (atTick, args, фильтр) рядом с горячим, не внутри.
-// Дефолтные самосборные строки рождаются при загрузке этажа (trigger_samosbor_rows).
-inline constexpr std::size_t kTriggerArgsBytes = 16;
-
-struct TriggerRow {
-    std::uint64_t atTick = 0;              // At: окно срабатывания
-    std::uint32_t id = 0;                  // FNV-1a32 имени (ключ журнала)
-    std::uint32_t pollPeriod = 0;          // Poll: раз в N тиков
-    ObjectRef anchor{};                    // Radius/Noise: якорь; floor — этаж
-    std::uint32_t cooldownTicks = 0;       // Cooldown
-    std::uint16_t condId = 0;              // kNoCond — безусловный
-    std::uint16_t radiusCells = 0;         // Noise: радиус в клетках
-    std::uint8_t source = 0;               // TriggerSource
-    std::uint8_t eventType = 0;            // Bus: EventType
-    std::uint8_t filterMask = 0;           // Bus: бит i — поле i события задано
-    std::uint8_t where = 0;                // TriggerWhere
-    std::uint8_t door = 0;                 // TriggerDoor
-    std::uint8_t repeat = 0;               // TriggerRepeat
-    std::uint8_t enabled = 0;
-    std::uint8_t pad_ = 0;
-    std::uint32_t filterA = 0;             // Bus: предикат payload a
-    std::uint32_t filterB = 0;             // Bus: предикат payload b
-    std::uint32_t filterC = 0;             // Bus: предикат payload c
-    std::array<std::uint8_t, kTriggerArgsBytes> args = {};
-};
-GIGA_ROW_BYTES(TriggerRow, 72);
-
-// Плейсхолдеры args дверей (раскладка аргументов — часть словаря дверей).
-inline constexpr std::size_t kTriggerArgsSamosborBeat = 0;
-inline constexpr std::size_t kTriggerArgsSamosborVariant = 1;
-inline constexpr std::size_t kTriggerArgsSamosborWarnMs = 4;    // u32
-inline constexpr std::size_t kTriggerArgsSamosborActiveMs = 8;  // u32
-inline constexpr std::size_t kTriggerArgsSamosborAfterMs = 12;  // u32
-inline constexpr std::size_t kTriggerArgsSoundRow = 0;          // u8 SoundRow
-inline constexpr std::size_t kTriggerArgsSoundSource = 1;       // u8 NoiseSource
-inline constexpr std::size_t kTriggerArgsFactVerb = 0;          // u16 VerbId
 
 // Контекст дрена: всё, что строке можно читать, и куда дверь может писать.
 struct TriggerCtx {
@@ -112,16 +51,6 @@ struct TriggerDrainReport {
 // Расписание самосбора живёт в samosbor.h (SamosborWave); здесь — только
 // генерация строк из волны.
 
-// Стабильный id строки из имени (общие CSV-строки; совпадает с генератором).
-constexpr std::uint32_t trigger_row_id(const char* name) {
-    std::uint32_t h = 0x811c9dc5u;
-    while (*name != '\0') {
-        h ^= static_cast<std::uint8_t>(*name++);
-        h *= 0x01000193u;
-    }
-    return h;
-}
-
 // Дефолтные самосборные строки ОДНОГО слота (до 5 границ волны). Рождаются
 // при загрузке этажа внутри триггерной системы, а не хардкодом аномалий.
 std::size_t trigger_samosbor_rows(std::uint32_t floorSeed, int floorZ,
@@ -130,7 +59,6 @@ std::size_t trigger_samosbor_rows(std::uint32_t floorSeed, int floorZ,
 
 // Вся память преаллоцирована при init — после него ни одной аллокации
 // (закон горячего этажа). Дрен — один вызов в кадре до bus.clear().
-inline constexpr std::size_t kTriggerRowsMax = 512;
 inline constexpr std::size_t kTriggerJournalMax = 512;
 
 class TriggerSystem {

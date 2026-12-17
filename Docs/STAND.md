@@ -96,17 +96,45 @@
 - **Чисто (0 упоминаний в коде/данных):** `spawn_floor_mobs`, `refresh_floor_mobs`, `despawn_layer_mobs`, `anchor_for_floor`, `FloorBit`, `floorMask`, `spawnWeightX10` (код), `mob_count_for_floor`, `mob_level_for_floor`, `samosbor_fog_roster`, `min_samosbor` (код + данные), `samosbor_allows_kind`, `effCount`, `desire_on_death`, exclusion-радиусы 9/8. Летописные упоминания — только надгробные комментарии `mob_spawn.h:28`, `mob_spawn.cpp:24-25`, `mob_table.h:38-39`, `app_floor_setup.cpp:102` («снесено Б14/З11»), это не код.
 - **Результат:** шаг 6 Б14 — PASS; два живых остатка ожидаемы (`count_layer_mobs` — потребитель, `economy_band` — В4), труп-комментарий один.
 
+## 2026-12-16 — Windows SDK Release сборка, Лестница S33, 4 бинарных ctest и живой RTX 3060 стенд (`NEON-46`, ветка `marko/core-ladder-and-sdk-green` от `5a90985b`)
+
+- **Стенд:** Windows 11 x64, MSVC 19.44.35228.0 (`cl.exe /O2 /Ob2 /DNDEBUG`), Ninja, Vulkan SDK 1.4.350, NVIDIA GeForce RTX 3060 Laptop GPU (6 GiB VRAM).
+- **HEAD базы:** `5a90985b` (все 11 веток `marko/core-*`, PR #23–#39: `Б24/Б27/Б28/З11/NPC-пул/Б6/Б14`, `NEON-39/40/43`).
+- **Починено в ветке для зелёной сборки, Лестницы S33 и 0 failures:**
+  - Лестница S33 (6 нарушений → 0, `tools/ladder_ledger.txt` не рос): вынесен лист `src/game/trigger_row.h` (`T`, глубина 1), `tools/gen_trigger_table.py` → `src/game/trigger_table.h` (`T`, глубина 13 → 2), убран обратный `#include "game/needs.h"` из `src/game/demand.cpp`, зарегистрированы `npc_pool_wire` (`P`) и `trigger_row` (`T`) в `tools/ladder_rungs.txt`.
+  - Компиляция и предупреждения (`src/` → 0 warnings MSVC `/W4`): `src/game/samosbor.cpp:47` (`samosbor_wave` выведен из анонимного `namespace`, `C2668`), `src/app/main.cpp:1732` (восстановлена скобка `{` блока самосбора Б27), `src/app/app_save_bridge.cpp:244` (`#include "game/trigger.h"` + `game::kTriggerJournalMax`), 11 × `C4244` (`antourage.cpp` ×9, `npc_pool.h:92`, `trigger.cpp:339`).
+  - Пойманные и закрытые баги ядра в `game_test`: `src/game/npc_pool.h:130` (`kNpcChunkCount = 20 - 12 = 8` → `1u << 8 = 256` + `static_assert`, чинит краш OOB `0xC0000005` на `macrosim` 40k), `src/game/needs.cpp:318` (`needs_satisfy(kVerbToilet)` затирал `relieve_needs` старым `v`), `src/game/xp.cpp:48` (синхронизация `pool.rpg(ref->id) = *sheet` после удаления `maxHp_`), `src/game/antourage/antourage.cpp:276` (масштаб `outlets` от `budget` для zero-g), 7 устаревших проверок в `tests/suite_*.inl` после Б27/Б28/PR#39/NEON-43; пины в `CMakeLists.txt`: `game_test` `84167 → 83802` (`0 failures`), `csv_columns` `30/42 columns=284 live=229 → 30/45 columns=285 live=230`.
+- **4 бинарных ctest (последовательно, 0 failures):**
+  - `world_test`: **PASS** (`16310/16310 checks passed`)
+  - `verlet_test`: **PASS** (`125/125 checks passed`)
+  - `medium_test`: **PASS** (`4352/4352 checks passed`, `BUG-04` закрыт)
+  - `game_test`: **PASS** (`83802 checks, 0 failures`, `BUG-05`/`BUG-06` закрыты)
+- **Структурные гейты и прибор:**
+  - `GIGA_LADDER=PASS files=500 modules=228 wall=0 up=0 cycle=6 faction=0 hcycle=0 scycle=0 board=off writers=218/221`
+  - `GIGA_LADDER_ACYCLIC=PASS rungs=15 edges=21`
+  - `GIGA_ROW_LAW=PASS structs=41 contours=42`
+  - `GIGA_CSV_COLUMNS=PASS covered=30/45 columns=285 live=230 gen=45 writeonly=2 dead=8`
+  - `GIGA_TABLES_FRESH=PASS generators=33 files_compared=531 headers=51` (`BUG-01` закрыт)
+  - `GIGA_SOURCE_RULES=PASS files_scanned=569`
+  - `code_map --numbers`: `GIGA_BOARD link=off-nm writers=218`
+  - `core_lock`: красен только по строке писателя `marko1olo` для файлов класса `core` (норма для ветки `marko/core-*` на ревью ведущему).
+- **Живой прогон RTX 3060 (`--frames 150 --prof --shot`, 9 этажей + `#20 --lift 6`):**
+  - Все 9 этажей (`#6, #7, #16, #17, #18, #19, #20, #5, #-2`) и `#20 → #6` завершились с `exit=0`, `0` переполнений `rb window > 8192` (`BUG-02` закрыт), `0` отбросов `dyn bucket capped` (было `646` на `#-2`, `61` на `#16`), `0` `lightvis overflow`, `0` дропов GPU-таймера.
+  - `#16 Клиника-Лаб`: CPU median `70.49 ms → 4.484 ms`, GPU frame `18.95 ms → 3.315 ms`, источников `1261 → 89`, ящиков `0 → 25`, интеракторов `1 → 54`.
+  - `#18`/`#19` на кадре 150: `104/104 HP` (урон на спавне `−56`/`−30 HP` ушёл, `BUG-07` по урону закрыт).
+  - Визуальная приёмка 9 PNG слепым критиком (`Docs/design_audits/NEON46_SDK_VERIFICATION_AND_LADDER_FIX.md`): `#5` `GO (8/10)`, `#6/#17/#20/#-2` `WARN`, `#7/#16/#18/#19` `NO-GO` (остался void на `#7`, пустые стартовые ракурсы `#16/#18/#19/#-2`, потолочные чёрные нити проводов на `#16/#18`, ступенчатый пол `#18`, кромки и дизеринг на `#17`).
+
 ## ⏳ Открытые проверки (ждут хоста с SDK)
 
 | Проверка | Контекст | Примечание |
 |---|---|---|
-| Пин CHECK 84167 | CMakeLists.txt, сведён арифметически при 12 слияниях | при первой сборке сверить фактическое число CHECK; ПЕРЕГОН после слияний #37/#39 |
-| Полная сборка + game_test | после 12 слияний (a83991f) | первый прогон на хосте с Vulkan/SDL3/glslc |
-| Формат сейва v51, needs 16 Б, u16-фикспоинт 0..100% | ветка feat/npcpool-hot-arena-demand (в работе) | прогнать suite_npcpool/suite_saveload после мёржа |
+| Пин CHECK 84167 | CMakeLists.txt, сведён арифметически при 12 слияниях | ✅ ЗАКРЫТ 16.12 (`NEON-46`, ветка `marko/core-ladder-and-sdk-green`): фактический прогон `game_test` = `83802 checks, 0 failures`; пин обновлён |
+| Полная сборка + game_test | после 12 слияний (a83991f) и #23–#39 | ✅ ЗАКРЫТ 16.12 (`NEON-46`): Release MSVC + Vulkan 1.4.350 + SDL3; `world_test` 16310/16310, `verlet_test` 125/125, `medium_test` 4352/4352, `game_test` 83802/83802 (0 failures) |
+| Формат сейва v51, needs 16 Б, u16-фикспоинт 0..100% | ветка feat/npcpool-hot-arena-demand (#39) | ✅ ЗАКРЫТ 16.12 (`NEON-46`): `suite_npcpool` и `suite_saveload` зелёные после фикса `kNpcChunkCount` (`8 → 256`) и `needs_satisfy(kVerbToilet)` |
 | Паритет скоринга IntentId → verbs.csv | ветка feat/b28-stage1-verbs (в работе) | ✅ ЗАКРЫТ 16.12: дамп байт-в-байт равен базе (md5 b9791508) до сноса; после сноса — 42/42 блока по именам; запись выше |
 | Греп «мёртвого дыхания» легаси-заселения | ветка refactor/b14-legacy-settle-purge (в работе) | ✅ ЗАКРЫТ 16.12: PR #38 слит (`e6b897a`), греп на свежем main чист — запись выше |
-| Триггерный каркас: сирены на навесах, самосбор от floorSeed | ветка feat/b27-trigger-framework (в работе) | suite-прогоны после мёржа |
-| Я4б: живой прогон кадра/якоря | решения пачки 7 «Обвязка» (S28, Б25) | нужен хост с Vulkan/SDL3/glslc; к пину CHECK 84167 и первой полной сборке game_test |
+| Триггерный каркас: сирены на навесах, самосбор от floorSeed | ветка feat/b27-trigger-framework (#25) | ✅ ЗАКРЫТ 16.12 (`NEON-46`): сборка + `suite_samosbor*` и `suite_chronicle` зелёные после фикса `samosbor_wave`, скобки в `main.cpp`, `trigger_row.h` |
+| Я4б: живой прогон кадра/якоря | решения пачки 7 «Обвязка» (S28, Б25) | ✅ ЗАКРЫТ 16.12 (`NEON-46`): живой RTX 3060 прогон 9 этажей (`--frames 150 --shot`) + `#20 → #6`, 0 крашей, все тела с якорями стоят на полу |
 
 ---
 

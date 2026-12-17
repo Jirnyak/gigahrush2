@@ -1,6 +1,6 @@
 #include "game/demand.h"
 
-#include "game/needs.h"
+#include "game/item_table.h"
 
 #include <cmath>
 
@@ -12,7 +12,11 @@ void demand_from_needs_table(const Needs& n, std::size_t verbCount,
                              const std::int16_t* floorE3,
                              const VerbId* patienceSource, DemandE3* out) {
     if (out == nullptr || verbCount == 0) return;
-    const NeedsFloat nd = needs_unpack(n);
+    const float nFood = static_cast<float>(n.food);
+    const float nWater = static_cast<float>(n.water);
+    const float nSleep = static_cast<float>(n.sleep);
+    const float nPee = static_cast<float>(n.pee);
+    const float nPoo = static_cast<float>(n.poo);
     for (std::size_t v = 0; v < verbCount; ++v) {
         const std::uint8_t mask = needMask != nullptr ? needMask[v] : 0u;
         float p = 0.0f;
@@ -21,23 +25,23 @@ void demand_from_needs_table(const Needs& n, std::size_t verbCount,
                                     ? patienceSource[v]
                                     : static_cast<VerbId>(v);
             if (mask & kVerbNeedFood) {
-                const float f = needs_low_pressure(pvid, nd.food);
+                const float f = needs_low_pressure(pvid, nFood);
                 if (f > p) p = f;
             }
             if (mask & kVerbNeedWater) {
-                const float w = needs_low_pressure(pvid, nd.water);
+                const float w = needs_low_pressure(pvid, nWater);
                 if (w > p) p = w;
             }
             if (mask & kVerbNeedSleep) {
-                const float s = needs_low_pressure(pvid, nd.sleep);
+                const float s = needs_low_pressure(pvid, nSleep);
                 if (s > p) p = s;
             }
             if (mask & kVerbNeedPee) {
-                const float u = needs_high_pressure(pvid, nd.pee);
+                const float u = needs_high_pressure(pvid, nPee);
                 if (u > p) p = u;
             }
             if (mask & kVerbNeedPoo) {
-                const float o = needs_high_pressure(pvid, nd.poo);
+                const float o = needs_high_pressure(pvid, nPoo);
                 if (o > p) p = o;
             }
         }

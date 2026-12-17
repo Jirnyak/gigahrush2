@@ -11,12 +11,14 @@ static void test_chronicle_kinds_are_data() {
     int remembered = 0;
     for (VerbId v = 0; v < kVerbCount; ++v)
         if (fact_kind_remembered(v)) ++remembered;
-    CHECK(remembered == 5);
+    CHECK(remembered == 7);
     CHECK(fact_kind_remembered(kVerbToilet));
     CHECK(fact_kind_remembered(kVerbHeal));
     CHECK(fact_kind_remembered(kVerbStrike));
     CHECK(fact_kind_remembered(kVerbKill));
     CHECK(fact_kind_remembered(kVerbRob));
+    CHECK(fact_kind_remembered(kVerbSamosbor));
+    CHECK(fact_kind_remembered(kVerbSamosborEnd));
     // Пятнадцать нулей: «мир этого не помнит» — и это ОТКАЗ, а не молчание.
     Chronicle ch;
     ch.init();
