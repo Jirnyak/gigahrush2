@@ -1,29 +1,29 @@
 row_idx,id,en
-0,meeting,Talk
-1,meeting,Any work?
-2,meeting,Trade
-3,meeting,Ask around
-4,meeting,Check the situation
-5,meeting,Play dice
-6,meeting,The Samosbor is here
-7,meeting,The siren is wailing
-8,meeting,We're sealed in during the Surge
-9,hermetic_panic,What if we open the bolt?
-10,hermetic_panic,Wait it out quietly
-11,hermetic_panic,Back
-12,hermetic_debate,Keep it bolted and wait
-13,hermetic_debate,Back
-14,meeting,Leave
-15,ask_status,What's going on here?
-16,ask_status,About my gas mask
-17,ask_status,About this Liquidator armor
-18,ask_status,Inside the airlock
-19,ask_status,This gas in the hall
-20,ask_status,This smoke
-21,ask_status,All this floodwater
-22,ask_status,No mask in here
-23,ask_status,The bench and medpost
-24,ask_status,The mess kitchen
+0,meeting,Shoot the breeze
+1,meeting,Got any work?
+2,meeting,Let's trade
+3,meeting,Ask around the block
+4,meeting,How's it looking here?
+5,meeting,Roll some dice?
+6,meeting,Samosbor is rolling in!
+7,meeting,Hear the siren wailing?
+8,meeting,Sealed in from the Surge...
+9,hermetic_panic,What if we crack the bolt?
+10,hermetic_panic,"Stay put, keep quiet"
+11,hermetic_panic,Back to business
+12,hermetic_debate,"Hold the bolt, wait it out"
+13,hermetic_debate,"Wait, go back"
+14,meeting,See you
+15,ask_status,What's going on around here?
+16,ask_status,Think this gas mask holds?
+17,ask_status,Hold up in Liquidator gear?
+18,ask_status,Safe behind this seal?
+19,ask_status,Smell gas in the hall?
+20,ask_status,Where's all this smoke from?
+21,ask_status,Why's water up to our knees?
+22,ask_status,Neither of us has a mask...
+23,ask_status,Bench and aid post holding up?
+24,ask_status,Anything warm left on the stove?
 25,ask_status,Back
 26,quest,
 27,quest,
@@ -39,9 +39,9 @@ row_idx,id,en
 37,quest,
 38,q_idle,
 39,q_idle,
-40,play,Dice to 21
-41,play,High Table to 31
-42,play,Back
+40,play,Dice to twenty-one
+41,play,High stakes to thirty-one
+42,play,Skip the dice
 43,dice,
 44,dice,
 45,dice,
@@ -50,8 +50,8 @@ row_idx,id,en
 48,d_roll,
 49,d_roll,
 50,d_rolled,Roll again
-51,d_rolled,Hold
-52,d_rolled,Fold
+51,d_rolled,"Hold, I'm good"
+52,d_rolled,"Fold, take it"
 53,d_hold,
 54,d_hold,
 55,d_hold,
@@ -64,104 +64,104 @@ row_idx,id,en
 62,d31_roll,
 63,d31_roll,
 64,d31_rolled,Roll again
-65,d31_rolled,Hold
-66,d31_rolled,Fold
+65,d31_rolled,"Hold, show them"
+66,d31_rolled,"Fold, it's yours"
 67,d31_hold,
 68,d31_hold,
 69,d31_hold,
 70,d31_leave,
-71,ask_block,About this level
-72,ask_block,About mask filters
-73,ask_block,About the missing shift
-74,ask_block,About Institute samples
-75,ask_block,About local barter
-76,ask_block,About the blast doors
-77,ask_block,About crawlways and shortcuts
-78,ask_block,About other levels
-79,ask_block,About utilities and power
-80,ask_block,About staying alive
-81,ask_block,About gear and tools
-82,ask_block,About endurance and the deep
-83,ask_block,About reputation and standing
+71,ask_block,What's happening on this floor?
+72,ask_block,Where do I score clean filters?
+73,ask_block,Who went missing last shift?
+74,ask_block,What about Institute samples?
+75,ask_block,What moves fast in trade?
+76,ask_block,Which blast doors actually hold?
+77,ask_block,Any quiet pipe crawlways?
+78,ask_block,Tell me about other levels
+79,ask_block,How are power and pipes holding?
+80,ask_block,How do you stay alive down here?
+81,ask_block,Any word on tools and armor?
+82,ask_block,What's down deep without losing it?
+83,ask_block,How do folks size people up here?
 84,ask_block,Back
-85,ask_gear_tips,About my flashlight
-86,ask_gear_tips,About this heavy lantern
-87,ask_gear_tips,About this tool in my hand
-88,ask_gear_tips,About this soldering iron
-89,ask_gear_tips,About this Cultist robe
-90,ask_gear_tips,About this heavy armor
-91,ask_gear_tips,About raid loadouts
-92,ask_gear_tips,About this axe
-93,ask_gear_tips,About the Seam Clamp and Lens
-94,ask_gear_tips,About the Copper Anchor belt
+85,ask_gear_tips,Word on carrying a flashlight?
+86,ask_gear_tips,Is an FOS lantern worth hauling?
+87,ask_gear_tips,Take a look at this tool
+88,ask_gear_tips,Got use for an EPSN-40 iron?
+89,ask_gear_tips,Do these quiet robes spook folks?
+90,ask_gear_tips,Worth dragging heavy armor?
+91,ask_gear_tips,How should I pack for a run?
+92,ask_gear_tips,Trust an axe more than a gun?
+93,ask_gear_tips,What are this Clamp and Socket?
+94,ask_gear_tips,Is this Copper Anchor worth it?
 95,ask_gear_tips,Back
-96,ask_floors,Residential levels and the Market
+96,ask_floors,"Flats, Old Dorms, and Market"
 97,ask_floors,"Industry: Depot, Drains, Boilers"
-98,ask_floors,Upper labs and workshops
-99,ask_floors,The deep levels and Cold Vault
-100,ask_floors,About the elevators
-101,ask_floors,About walking the upper beams
-102,ask_floors,About jumping the shafts
-103,ask_floors,About forcing rubble and doors
-104,ask_floors,About routes between levels
+98,ask_floors,"Upper labs, shops, and Canteen"
+99,ask_floors,"Deep levels, Abattoir, Cold Vault"
+100,ask_floors,How not to get burned by lifts?
+101,ask_floors,Tips for walking upper beams?
+102,ask_floors,Can you actually clear shaft gaps?
+103,ask_floors,Best way to crack jammed doors?
+104,ask_floors,How do the levels connect up?
 105,ask_floors,Back
-106,ask_floors_living,About the Stairwell
-107,ask_floors_living,About the Flats
-108,ask_floors_living,About the Market
-109,ask_floors_living,Show the note from the Flats
-110,ask_floors_living,Show the memo from the Stairwell
+106,ask_floors_living,What goes on in Old Dorms?
+107,ask_floors_living,How are things in the Flats?
+108,ask_floors_living,What's the word on the Market?
+109,ask_floors_living,Look at this note from the Flats
+110,ask_floors_living,Read this memo from Old Dorms
 111,ask_floors_living,Back
-112,ask_floors_industrial,About the Underground Depot
-113,ask_floors_industrial,About the Flooded Collector
-114,ask_floors_industrial,About the Boiler Room
+112,ask_floors_industrial,What's down in the Depot?
+113,ask_floors_industrial,How's the Flooded Collector?
+114,ask_floors_industrial,What's cooking in the Boiler Room?
 115,ask_floors_industrial,Back
-116,ask_floors_upper,About the Special Archive
-117,ask_floors_upper,About Hydroponics
-118,ask_floors_upper,About the Infirmary
-119,ask_floors_upper,About the Substation
-120,ask_floors_upper,Show the Infirmary slip
-121,ask_floors_upper,Show the Substation log
-122,ask_floors_upper,About the upper halls and Canteen
-123,ask_floors_upper,"Vivarium: chambers and contract"
-124,ask_floors_upper,"Vent Tower: shafts and relays"
-125,ask_floors_upper,"Washhouse: chemicals and seal"
-126,ask_floors_upper,"The Canteen: rations and barter"
+116,ask_floors_upper,Anything left in the Archive?
+117,ask_floors_upper,Hydroponics still running?
+118,ask_floors_upper,How's the Infirmary holding?
+119,ask_floors_upper,Substation still got juice?
+120,ask_floors_upper,Look at this Infirmary slip
+121,ask_floors_upper,Got a log from the Substation
+122,ask_floors_upper,Word on the upper plants and Canteen?
+123,ask_floors_upper,Vivarium: glass bays and work
+124,ask_floors_upper,Vent Tower: draft and relays
+125,ask_floors_upper,Washhouse: lye and seals
+126,ask_floors_upper,Canteen: grub and barter
 127,ask_floors_upper,Back
-128,ask_floors_deep,About the Empty Halls
-129,ask_floors_deep,About the Deep Conduit
-130,ask_floors_deep,About the Forgotten Metro
-131,ask_floors_deep,About the Deep Turbines
-132,ask_floors_deep,About the Abattoir
-133,ask_floors_deep,"Metro: platform and sealed cars"
-134,ask_floors_deep,"Reactor: control room and acid moat"
-135,ask_floors_deep,About the Cold Vault
-136,ask_floors_deep,"Cold Vault: cryo tanks and safes"
+128,ask_floors_deep,What's out in the Empty Halls?
+129,ask_floors_deep,How bad is the Deep Shaft?
+130,ask_floors_deep,What's on the Forgotten Metro?
+131,ask_floors_deep,How's it down by the Reactor?
+132,ask_floors_deep,Abattoir as bad as they say?
+133,ask_floors_deep,Metro: platform and steel cars
+134,ask_floors_deep,Reactor: gallery and acid moat
+135,ask_floors_deep,What's up in the Cold Vault?
+136,ask_floors_deep,Cold Vault: tanks and safes
 137,ask_floors_deep,Back
-138,ask_infra,About breaker boxes and lights
-139,ask_infra,About pipes and water
-140,ask_infra,About the air scrubbers
-141,ask_infra,About the shelter rules
-142,ask_infra,About jammed blast doors
-143,ask_infra,About methane and open flames
-144,ask_infra,After the all-clear sounds
-145,ask_infra,About epoxy resin repair
-146,ask_infra,About this starter relay
+138,ask_infra,What's up with lights and panels?
+139,ask_infra,Why do pipes keep blowing?
+140,ask_infra,Scrubbers still pulling air?
+141,ask_infra,What are the blast-door rules?
+142,ask_infra,What if a blast leaf jams?
+143,ask_infra,Careful with gas and fire here?
+144,ask_infra,Safe to step out after all-clear?
+145,ask_infra,Epoxy kit good for field repairs?
+146,ask_infra,Who needs a PME-211 starter?
 147,ask_infra,Back
-148,ask_survival,About the medpost
-149,ask_survival,About barter rates
-150,ask_survival,About workbenches
-151,ask_survival,Signs of an incoming Samosbor
-152,ask_survival,Going out without a gas mask
-153,ask_survival,Surviving without chem gear
-154,ask_survival,About acid burns
-155,ask_survival,Haggling at the posts
-156,ask_survival,About this orange medkit
-157,ask_survival,About smelling salts
-158,ask_survival,Inside a seal during the Surge
-159,ask_survival,About a creature nest
-160,ask_survival,About mimic elevators
-161,ask_survival,Different kinds of Samosbor
-162,ask_survival,About the concrete beasts
+148,ask_survival,Medpost still taking patients?
+149,ask_survival,What are fair rates right now?
+150,ask_survival,Where are live workbenches?
+151,ask_survival,How do you spot a Surge early?
+152,ask_survival,What happens without a gas mask?
+153,ask_survival,How to survive without chem gear?
+154,ask_survival,How do you treat acid burns?
+155,ask_survival,How do you talk prices down?
+156,ask_survival,What's inside an orange AI-2?
+157,ask_survival,Why bother carrying ammonia?
+158,ask_survival,Keep bolted while the wave hits?
+159,ask_survival,Is there a nest in this room?
+160,ask_survival,How do you spot a mimic lift?
+161,ask_survival,Is every Samosbor wave the same?
+162,ask_survival,What are those concrete beasts?
 163,ask_survival,Back
 164,unmasked_fork,
 165,unmasked_fork,
@@ -173,133 +173,133 @@ row_idx,id,en
 171,rig_fork,
 172,breach_fork,
 173,breach_fork,
-174,ask_deep,About the Seam and its voices
-175,ask_deep,About stray radio signals
-176,ask_deep,About Empty Hall layouts
-177,ask_deep,About long marches
-178,ask_deep,About old wounds
-179,ask_deep,Holding out in the Fog
-180,ask_deep,About sharp instincts
-181,ask_deep,About the fog detector
-182,ask_deep,About the radio bands
-183,ask_deep,About the siren schedule
-184,ask_deep,About Veretar sand samples
-185,ask_deep,Show the cipher from the Empty Halls
-186,ask_deep,About the deep levels
-187,ask_metro,About the station hall
-188,ask_metro,About the bunker railcars
-189,ask_metro,About the tunnel cave-ins
+174,ask_deep,What are those voices by the Seam?
+175,ask_deep,What's cutting across radio bands?
+176,ask_deep,Where do Blame layouts go?
+177,ask_deep,How do you survive long hauls?
+178,ask_deep,How do you handle deep wounds?
+179,ask_deep,How to last inside thick Fog?
+180,ask_deep,How do you read ambushes early?
+181,ask_deep,Does the fog detector actually work?
+182,ask_deep,Who's talking on the radio?
+183,ask_deep,Can you trust the siren schedule?
+184,ask_deep,Who takes Veretar sand samples?
+185,ask_deep,Read this cipher from Blame
+186,ask_deep,Ask about the deep levels
+187,ask_metro,What's at the station platform?
+188,ask_metro,Anyone still in those railcars?
+189,ask_metro,Can you skirt the tunnel cave-ins?
 190,ask_metro,Back
-191,ask_reactor,About the main control gallery
-192,ask_reactor,About the acid moat
-193,ask_reactor,About radiation and counters
+191,ask_reactor,What's in the Reactor control hall?
+192,ask_reactor,How do you cross the acid moat?
+193,ask_reactor,How bad does the Geiger click there?
 194,ask_reactor,Back
-195,ask_deep,About nerve and patience
-196,ask_deep,About staying tough
-197,ask_deep,Silence behind the Seam
-198,ask_deep,Iron lungs
-199,ask_deep,Hard as concrete
+195,ask_deep,Does steady nerve really save you?
+196,ask_deep,How far does raw grit take you?
+197,ask_deep,Seam Gifts messing with your head?
+198,ask_deep,Where do iron lungs pay off?
+199,ask_deep,Walk straight out of lethal contagion?
 200,ask_deep,Back
-201,ask_boiler,About the boilers and steam
-202,ask_boiler,About the main lines
-203,ask_boiler,About this valve tag and gauge
-204,ask_boiler,About working the Boiler Room
-205,ask_boiler,Stoker's grit
-206,ask_boiler,Show the Boiler Room report
+201,ask_boiler,Boilers still holding steam?
+202,ask_boiler,Where do the main lines run?
+203,ask_boiler,Check this valve tag and gauge
+204,ask_boiler,Rough pulling a boiler shift?
+205,ask_boiler,Look like a seasoned stoker
+206,ask_boiler,Look at this Boiler Room report
 207,ask_boiler,Back
 208,boiler_gear_fork,
 209,boiler_gear_fork,
-210,ask_collector,About the acid channels
-211,ask_collector,About divers and dry locks
-212,ask_collector,About this diver tag and impeller
-213,ask_collector,About standing in acid
-214,ask_collector,Show the Collector tag
+210,ask_collector,Acid still chewing the drains?
+211,ask_collector,Divers still walking the catwalks?
+212,ask_collector,Found this diver tag and impeller
+213,ask_collector,"Standing in acid, where's dry ground?"
+214,ask_collector,Check this tag from the Collector
 215,ask_collector,Back
 216,collector_gear_fork,
 217,collector_gear_fork,
-218,ask_archive,About the mainframes and tapes
-219,ask_archive,About the cryo cooling loop
-220,ask_archive,About this permit and circuit board
-221,ask_archive,About the restricted vault
-222,ask_archive,About running the mainframes
-223,ask_archive,Show the Archive inventory sheet
+218,ask_archive,Mainframes and tape reels still alive?
+219,ask_archive,Why's there a cryo loop in the Archive?
+220,ask_archive,Take a look at this pass and board
+221,ask_archive,What's behind the restricted vault?
+222,ask_archive,What's it like babysitting mainframes?
+223,ask_archive,Got an inventory sheet from the Archive
 224,ask_archive,Back
 225,archive_gear_fork,
 226,archive_gear_fork,
-227,ask_routes,The Flats to the Boiler Room
-228,ask_routes,Boiler Room to the Collector
-229,ask_routes,Collector to the Stairwell
-230,ask_routes,Stairwell to the Empty Halls
-231,ask_routes,Empty Halls to the Archive
-232,ask_routes,Archive to the Flats
-233,ask_routes,Collector to the Depot
-234,ask_routes,Depot to the Deep Conduit
-235,ask_routes,Archive to Hydroponics
-236,ask_routes,Hydroponics to the Flats
-237,ask_routes,How your people hold the Block
-238,ask_routes,About the upper levels
-239,ask_routes,Shaft colors and sound compass
-240,ask_routes,Vivarium to the Cold Vault
-241,ask_routes,Vent Tower to the Boiler Room
-242,ask_routes,Washhouse to the Collector
-243,ask_routes,"Canteen, Market, and Abattoir"
-244,ask_upper_floors,About the Infirmary
-245,ask_upper_floors,About the Substation
-246,ask_upper_floors,About the Market
-247,ask_upper_floors,About the Abattoir
-248,ask_bazaar,About the upper stalls
-249,ask_bazaar,About the gun and chem stalls
-250,ask_bazaar,About the machinist
-251,ask_bazaar,About contraband
-252,ask_bazaar,Closed Market contract
-253,ask_bazaar,Pass without inspection
+227,ask_routes,Flats to Boiler Room traffic holding?
+228,ask_routes,Boiler Room still linked to the Collector?
+229,ask_routes,Divers hauling up into Old Dorms?
+230,ask_routes,Path from Old Dorms to Blame clear?
+231,ask_routes,Blame boards still going to the Archive?
+232,ask_routes,Archive sheets reaching the Flats?
+233,ask_routes,Passage from Collector to Depot open?
+234,ask_routes,Crews dropping from Depot to Deep Shaft?
+235,ask_routes,Archive and Hydroponics still trading?
+236,ask_routes,Greenhouse food reaching the Flats?
+237,ask_routes,Which floors do your people hold?
+238,ask_routes,Word from the upper decks?
+239,ask_routes,How do shaft colors and sound cues work?
+240,ask_routes,Vivarium shipping up to Cold Vault?
+241,ask_routes,Vent Tower relays reaching the boilers?
+242,ask_routes,Washhouse sending lye down to drains?
+243,ask_routes,Canteen feeding Market and top squads?
+244,ask_upper_floors,What's happening at the Infirmary?
+245,ask_upper_floors,How's the Substation looking?
+246,ask_upper_floors,How does the Market run?
+247,ask_upper_floors,What's going on at the Abattoir?
+248,ask_bazaar,Five tiers of stalls really running?
+249,ask_bazaar,Which stalls carry guns and chems?
+250,ask_bazaar,Machinist still fixing everything?
+251,ask_bazaar,What contraband moves from upstairs?
+252,ask_bazaar,Got a back-room Market contract?
+253,ask_bazaar,Let slips pass without inspection?
 254,ask_bazaar,Back
-255,ask_slaughterhouse,About the blood troughs
-256,ask_slaughterhouse,About blood mixed with acid
-257,ask_slaughterhouse,About the water barrels
+255,ask_slaughterhouse,Why's blood flooding the troughs?
+256,ask_slaughterhouse,What happens when blood hits acid?
+257,ask_slaughterhouse,Do water drums actually settle that gas?
 258,ask_slaughterhouse,Back
 259,ask_upper_floors,Back
-260,ask_infirmary,About the quarantine boxes
-261,ask_infirmary,About the autoclave room
-262,ask_infirmary,About the locked med storage
+260,ask_infirmary,Quarantine bays still locked tight?
+261,ask_infirmary,Alcohol really spilled by autoclave?
+262,ask_infirmary,Med storage behind rust still intact?
 263,ask_infirmary,Back
-264,ask_substation,About the oil baths
-265,ask_substation,About the cable underfloor
-266,ask_substation,About the rusted seam
+264,ask_substation,Oil sumps still flaring under load?
+265,ask_substation,Worth crawling into the cable pit?
+266,ask_substation,Can acid chew through that rusted seam?
 267,ask_substation,Back
 268,ask_routes,Back
 269,hazard_gasfire_fork,
 270,hazard_gasfire_fork,
-271,ask_depot,About the tunnels and tracks
-272,ask_depot,About the cranes and cisterns
-273,ask_depot,About this rail pass and switch handle
-274,ask_depot,About bolt cutters and repairs
-275,ask_depot,Show the Depot waybill
+271,ask_depot,Depot tunnels clear of cave-ins?
+272,ask_depot,Overhead cranes and tanks still holding?
+273,ask_depot,Found a rail pass and switch handle
+274,ask_depot,Got use for bolt cutters and epoxy?
+275,ask_depot,Check this Depot waybill
 276,ask_depot,Back
 277,depot_gear_fork,
 278,depot_gear_fork,
-279,ask_hydroponics,About the glass galleries and beds
-280,ask_hydroponics,About the white decon locks
-281,ask_hydroponics,About this spore print and substrate
-282,ask_hydroponics,About the anti-spore labs
-283,ask_hydroponics,Show the Hydroponics order
+279,ask_hydroponics,Glass dome galleries holding together?
+280,ask_hydroponics,Filters left inside the white locks?
+281,ask_hydroponics,Look at this spore print and peat
+282,ask_hydroponics,How do your labs cook anti-spore kits?
+283,ask_hydroponics,Got an order from Hydroponics
 284,ask_hydroponics,Back
 285,hydro_gear_fork,
 286,hydro_gear_fork,
-287,ask_conduit,About the caissons and locks
-288,ask_conduit,About gas pockets behind glass
-289,ask_conduit,About the upper catwalks
-290,ask_conduit,Am I ready to go down there?
+287,ask_conduit,Caissons holding down in the Shaft?
+288,ask_conduit,Real chlorine and methane behind glass?
+289,ask_conduit,Can you cross dry on upper catwalks?
+290,ask_conduit,Think I'm geared for the Deep Shaft?
 291,ask_conduit,Back
 292,conduit_vet_fork,
 293,conduit_vet_fork,
 294,conduit_vet_fork,
-295,ask_standing,How do you feel about me?
-296,ask_standing,What do people remember about me?
-297,ask_standing,Who do they think I am here?
-298,ask_standing,Clean hands
-299,ask_standing,Who are you people?
-300,ask_standing,Any tip for one of your own?
+295,ask_standing,Where do I stand with you?
+296,ask_standing,What do people say about me?
+297,ask_standing,Who do folks take me for here?
+298,ask_standing,Never hurt anybody without cause
+299,ask_standing,Who are you lot and what's your angle?
+300,ask_standing,Got a real tip for one of your own?
 301,ask_standing,Back
 302,partner_faction_fork,
 303,partner_faction_fork,
@@ -319,28 +319,28 @@ row_idx,id,en
 317,rank_fork,
 318,rank_fork,
 319,rank_fork,
-320,d_win,Play again
-321,d_win,Enough
-322,d_lose,Play again
-323,d_lose,Enough
-324,ask_clinic_lab,About the glass chambers
-325,ask_clinic_lab,About the rusted seam and stash
-326,ask_clinic_lab,About the Cold Loop contract
+320,d_win,Roll another?
+321,d_win,I'm done
+322,d_lose,Run it back?
+323,d_lose,Enough for today
+324,ask_clinic_lab,What's sealed inside the glass bays?
+325,ask_clinic_lab,Can acid pop that rusted wing?
+326,ask_clinic_lab,What's that Cold Loop run to Cold Vault?
 327,ask_clinic_lab,Back
-328,ask_vent_tower,About the dampers and draft
-329,ask_vent_tower,Fast bypass around the locks
-330,ask_vent_tower,About the starter relays and breach
+328,ask_vent_tower,Tower dampers and draft holding true?
+329,ask_vent_tower,Fastest runner bypass past the locks?
+330,ask_vent_tower,Where are starter relays and soft plaster?
 331,ask_vent_tower,Back
-332,ask_laundry,About the decon halls and washers
-333,ask_laundry,About lye for the Collector
-334,ask_laundry,Quick sprint across the mezzanine
+332,ask_laundry,Decon bays and washers still running?
+333,ask_laundry,Enough lye left to neutralize the drains?
+334,ask_laundry,Quick way across the steam mezzanine?
 335,ask_laundry,Back
-336,ask_cantina,About the kitchen and storerooms
-337,ask_cantina,Trading rations at the Market
-338,ask_cantina,About the jammed freezers
+336,ask_cantina,Any grub left in the mess and cellar?
+337,ask_cantina,Good price flipping rations at the Market?
+338,ask_cantina,Got the muscle to pry a jammed freezer?
 339,ask_cantina,Back
-340,ask_cryo_vault,About the four cryo tanks
-341,ask_cryo_vault,About filters and the slime core
-342,ask_cryo_vault,About the locked safes and Seam Gifts
-343,ask_cryo_vault,Fast run across the catwalks
+340,ask_cryo_vault,Four Atrium cryo tanks actually sealed?
+341,ask_cryo_vault,Filters and slime core worth the freeze?
+342,ask_cryo_vault,What sits behind those safes and Seam Gifts?
+343,ask_cryo_vault,Can I sprint the catwalks straight out?
 344,ask_cryo_vault,Back

@@ -2066,9 +2066,10 @@ void draw_tuner_board(GameUiDispatchCtx& ctx) {
                 dl->AddText(ImVec2(p0.x + 4.0f, ly - 8.0f), crt::kPhosphorDimU32,
                             dbMarks[i]);
             }
+            const int lockPct = range > 16 ? 99 : 96;
             const float levelY = p0.y + sz.y * (1.0f - dbLevel);
             dl->AddLine(ImVec2(p0.x + 44.0f, levelY), ImVec2(p0.x + sz.x, levelY),
-                        snr >= 95 ? crt::kPhosphorU32 : crt::kAmberU32, 2.0f);
+                        snr >= lockPct ? crt::kPhosphorU32 : crt::kAmberU32, 2.0f);
             constexpr int kScopePts = 128;
             ImVec2 pts[kScopePts];
             const float amp = sz.y * 0.32f * (static_cast<float>(snr) / 100.0f);
@@ -2083,11 +2084,16 @@ void draw_tuner_board(GameUiDispatchCtx& ctx) {
             dl->AddPolyline(pts, kScopePts, crt::kPhosphorU32, 0, 2.0f);
         }
         ImGui::EndChild();
-        ImGui::Text("УРОВЕНЬ: %d %%   ДИАПАЗОН: 0..%d", snr, range > 0 ? range - 1 : 0);
+        const int lockPctUi = range > 16 ? 99 : 96;
+        const int coarseStep = std::max(1, range / 4);
+        ImGui::Text("УРОВЕНЬ: %d %% (захват %d %%)   ДИАПАЗОН: 0..%d",
+                    snr, lockPctUi, range > 0 ? range - 1 : 0);
         ImGui::BeginDisabled(!myTurn || moves <= 0);
         if (ImGui::BeginTable("##tuner_ch", 3, ImGuiTableFlags_SizingStretchSame)) {
             ImGui::TableNextRow();
             const float sp = ImGui::GetStyle().ItemSpacing.x;
+            char coarseLbl[16];
+            std::snprintf(coarseLbl, sizeof coarseLbl, "+%d", coarseStep);
             for (int ch = 0; ch < 3; ++ch) {
                 ImGui::TableSetColumnIndex(ch);
                 ImGui::PushID(ch);
@@ -2104,7 +2110,7 @@ void draw_tuner_board(GameUiDispatchCtx& ctx) {
                         ctx.reg, ctx.pool, session, seat,
                         static_cast<std::uint8_t>(game::tuner_up_base + ch * 2u));
                 ImGui::SameLine();
-                if (ImGui::Button("+3", ImVec2(bw, 38.0f)))
+                if (ImGui::Button(coarseLbl, ImVec2(bw, 38.0f)))
                     game::session_move(
                         ctx.reg, ctx.pool, session, seat,
                         static_cast<std::uint8_t>(game::tuner_coarse_base + ch));
