@@ -205,7 +205,7 @@ bool cmd_help(ConsoleContext&, int, const char* const*, char* out,
 bool cmd_spawn(ConsoleContext& ctx, int argc, const char* const* argv,
                char* out, std::size_t cap) {
     if (argc < 2) {
-        put(out, cap, "usage: spawn <mob> [count] — Tab lists mob tokens");
+        put(out, cap, "usage: spawn <mob> [count] [level] — Tab lists mob tokens");
         return false;
     }
     if (!ctx.ecs || ctx.player == entt::null || !ctx.ecs->valid(ctx.player)) {
@@ -229,8 +229,10 @@ bool cmd_spawn(ConsoleContext& ctx, int argc, const char* const* argv,
     const int at[3] = {static_cast<int>(tr.pos.x / kCellSize),
                        static_cast<int>(tr.pos.y / kCellSize),
                        static_cast<int>(tr.pos.z / kCellSize)};
-    const std::uint8_t level =
-        static_cast<std::uint8_t>(floor_mob_tier(ctx.currentFloor));
+    long levelArg = argc >= 4 ? std::strtol(argv[3], nullptr, 10) : 1;
+    if (levelArg < 1) levelArg = 1;
+    if (levelArg > 255) levelArg = 255;
+    const std::uint8_t level = static_cast<std::uint8_t>(levelArg);
     std::uint32_t spawned = 0;
     for (long i = 0; i < count; ++i) {
         // Ring the player at 2..3 cells so a crowd does not stack in one column.
@@ -2201,7 +2203,7 @@ bool cmd_materials(ConsoleContext&, int argc, const char* const* argv,
 bool console_register_defaults(Console& con) {
     bool ok = true;
     ok &= con.add({"help", "help", "list every command", cmd_help, nullptr});
-    ok &= con.add({"spawn", "spawn <mob> [count]",
+    ok &= con.add({"spawn", "spawn <mob> [count] [level]",
                    "spawn monsters from the mob table beside the player",
                    cmd_spawn, complete_spawn});
     ok &= con.add({"god", "god", "toggle player invulnerability", cmd_god,

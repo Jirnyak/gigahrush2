@@ -123,10 +123,6 @@ DetectionProfileId resolve_profile(const Registry& reg, const NpcPool& pool,
 
 bool body_is_crouching(const Registry& reg, const NpcPool& pool, Entity e,
                        const NpcRef* nr) noexcept {
-    if (const Controller* ctl = reg.try_get<const Controller>(e);
-        ctl != nullptr && ctl->crouch) {
-        return true;
-    }
     if (nr != nullptr && npc_ref_current(pool, *nr)) {
         const float nomH = static_cast<float>(pool.height_mm(nr->id)) * 0.001f;
         if (nomH > 0.5f) {

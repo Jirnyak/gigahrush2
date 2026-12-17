@@ -362,19 +362,6 @@ NpcId NpcPool::find_relation(NpcId id, RelKind kind, bool requireAlive) const {
     return kInvalidNpc;
 }
 
-std::uint32_t NpcPool::count_relations(NpcId id, RelKind kind,
-                                       bool requireAlive) const {
-    const auto* row = relations_if_present(id);
-    if (!row) return 0u;
-    std::uint32_t n = 0;
-    for (const Relationship& r : *row) {
-        if (r.target == kInvalidNpc || r.kind != kind) continue;
-        if (requireAlive && !alive(r.target)) continue;
-        ++n;
-    }
-    return n;
-}
-
 void NpcPool::set_name(NpcId id, const char* first, const char* last) {
     if (!valid(id)) return;
     const std::uint32_t s = idSlot_[id];

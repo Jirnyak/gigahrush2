@@ -101,10 +101,6 @@ std::uint64_t rooms_supply_print(const FloorRooms& fr, std::uint32_t& rooms) {
     return h;
 }
 
-FloorRooms* rooms_in_ctx(Registry& reg) {
-    return reg.ctx().find<FloorRooms>();
-}
-
 std::uint32_t rooms_supply_drift(const FloorRooms& fr, const Registry& reg,
                                  LayerId layer) {
     FloorRooms truth = fr;

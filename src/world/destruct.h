@@ -179,8 +179,6 @@ std::int32_t detach_judge_cells(World& w, const std::uint32_t* cells,
 void collect_mobile_support_cells(const World& w,
                                   std::vector<std::uint32_t>& out);
 
-std::uint64_t support_gen();
-
 // A: положить дело (клетка-очаг). Дедуп по клетке; оправданный при
 // текущем поколении очаг не кладётся повторно (кэш оправданий).
 void big_judge_enqueue(std::uint32_t cell);

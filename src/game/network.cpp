@@ -631,19 +631,6 @@ bool network_cell_powered(const NetworkField& field, NetworkDomain domain,
     return network_cell_level(field, domain, cx, cy, cz, simTick) > 0u;
 }
 
-std::uint8_t network_node_level(const NetworkField& field, std::uint16_t nodeId,
-                                std::uint64_t simTick) {
-    if (!field.built() || nodeId >= field.nodes.size()) return 0u;
-    const NetworkNode& nd = field.nodes[nodeId];
-    if (nd.enabled == 0u) return 0u;
-    const auto dom = static_cast<NetworkDomain>(nd.domain);
-    if (!field.has_domain(dom)) return 0u;
-    const std::uint8_t tag = field.cellSource[nd.domain][nd.ci];
-    if (tag == kNoNetworkSource) return 0u;
-    return network_source_level(field, static_cast<std::uint16_t>(tag - 1u),
-                                simTick);
-}
-
 std::uint16_t network_find_switch_near(const NetworkField& field,
                                        const vec3& pos, float maxDistM,
                                        NetworkDomain domain) {
@@ -679,15 +666,6 @@ std::uint16_t network_find_switch_near(const NetworkField& field,
         }
     }
     return bestId;
-}
-
-const char* network_domain_name_ru(NetworkDomain domain) {
-    const std::size_t idx = static_cast<std::size_t>(domain);
-    return idx < kNetworkCount ? kNetworkNamesRu[idx] : "";
-}
-
-CellType network_domain_route_mat(NetworkDomain domain) {
-    return network_def(domain).routeMat;
 }
 
 std::size_t network_take_breaches(NetworkField& field, NetworkBreach* out,

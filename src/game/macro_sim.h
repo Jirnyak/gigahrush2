@@ -174,7 +174,6 @@ public:
 
     const MacroEvent* last_events() const { return stepEvents_; }
     std::uint32_t last_event_count() const { return stepEventCount_; }
-    const MacroEvent* recent_event_at(std::uint32_t i) const;
 
     std::uint64_t cum_births() const { return cumBirths_; }
     std::uint64_t cum_deaths() const { return cumDeaths_; }
@@ -235,9 +234,6 @@ private:
 
     MacroEvent stepEvents_[kMacroEventCap] = {};
     std::uint32_t stepEventCount_ = 0;
-    MacroEvent recentEvents_[kMacroEventCap] = {};
-    std::uint32_t recentHead_ = 0;
-    std::uint32_t recentCount_ = 0;
 
     MacroStats stats_;
 };
@@ -254,4 +250,3 @@ void macro_probe_print(const NpcPool& pool, const MacroSim& sim);
 
 GIGA_PO2(giga::game::kMacroPeriodTicks);
 GIGA_PO2(giga::game::kMacroAgeUnitsPerYear);
-GIGA_PO2(giga::game::kMacroEventCap);

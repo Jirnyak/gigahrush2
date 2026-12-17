@@ -419,13 +419,6 @@ static void test_floor_spec() {
     FloorSpec der = floor_spec(FloorKind::Padic);
     der.hostility = 0.90f;
     CHECK(res.hostility < der.hostility);
-
-    CHECK(floor_mob_tier(0) == 1);
-    CHECK(floor_mob_tier(24) > floor_mob_tier(0));
-    for (int f = -40; f <= 40; ++f) {
-        const int t = floor_mob_tier(f);
-        CHECK(t >= 1 && t <= 12);
-    }
 }
 
 static void test_seed_from_spec() {

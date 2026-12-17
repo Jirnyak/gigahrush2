@@ -1373,8 +1373,6 @@ bool big_open_case(const World& w, const SubField<CellType>* mats) {
 
 } // namespace
 
-std::uint64_t support_gen() { return g_supportGen; }
-
 BigJudgeCounters big_judge_counters() { return g_bigCounters; }
 
 std::uint32_t big_judge_flood_budget() { return g_bigFloodBudget; }

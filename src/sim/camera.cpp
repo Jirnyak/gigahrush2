@@ -96,11 +96,6 @@ Entity camera_seat(Registry& reg, Entity to, std::uint8_t node) {
     return cam;
 }
 
-void camera_release(Registry& reg) {
-    const Entity cam = camera_entity(reg);
-    if (cam != entt::null) anchor_release(reg, cam);
-}
-
 CameraMatrices compute_camera(const Registry& reg, float aspect) {
     const Entity cam = camera_entity(reg);
     if (cam == entt::null) return CameraMatrices{};

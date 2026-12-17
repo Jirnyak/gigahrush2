@@ -205,15 +205,9 @@ float network_pos_level_01(const NetworkField& field, NetworkDomain domain,
 bool network_cell_powered(const NetworkField& field, NetworkDomain domain,
                           int cx, int cy, int cz, std::uint64_t simTick = 0u);
 
-std::uint8_t network_node_level(const NetworkField& field, std::uint16_t nodeId,
-                                std::uint64_t simTick = 0u);
-
 std::uint16_t network_find_switch_near(const NetworkField& field,
                                        const vec3& pos, float maxDistM,
                                        NetworkDomain domain = NetworkDomain::Power);
-
-const char* network_domain_name_ru(NetworkDomain domain);
-CellType network_domain_route_mat(NetworkDomain domain);
 
 std::size_t network_take_breaches(NetworkField& field, NetworkBreach* out,
                                   std::size_t cap);

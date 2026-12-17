@@ -24,8 +24,6 @@ void rooms_supply_rebuild(FloorRooms& fr, Registry& reg, LayerId layer);
 
 std::uint64_t rooms_supply_print(const FloorRooms& fr, std::uint32_t& rooms);
 
-FloorRooms* rooms_in_ctx(Registry& reg);
-
 std::uint32_t rooms_supply_drift(const FloorRooms& fr, const Registry& reg,
                                  LayerId layer);
 

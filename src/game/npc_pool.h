@@ -341,8 +341,6 @@ public:
     bool set_relation(NpcId a, NpcId b, std::int16_t affinity,
                       RelKind kind = RelKind::None);
     NpcId find_relation(NpcId id, RelKind kind, bool requireAlive = true) const;
-    std::uint32_t count_relations(NpcId id, RelKind kind,
-                                  bool requireAlive = true) const;
     const std::array<char, kNameLen>& name(NpcId id) const;
     const std::array<char, kNameLen>& surname(NpcId id) const;
 

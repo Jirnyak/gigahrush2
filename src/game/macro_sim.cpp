@@ -187,8 +187,6 @@ void MacroSim::init() {
     cumLevelUps_ = 0;
     cumArrivals_ = 0;
     stepEventCount_ = 0;
-    recentHead_ = 0;
-    recentCount_ = 0;
     stats_ = MacroStats{};
 }
 
@@ -208,16 +206,6 @@ void MacroSim::ensure_rows(std::uint32_t rows) {
 
 void MacroSim::emit_event(const MacroEvent& e) {
     if (stepEventCount_ < kMacroEventCap) stepEvents_[stepEventCount_++] = e;
-    recentEvents_[recentHead_] = e;
-    recentHead_ = (recentHead_ + 1u) & (kMacroEventCap - 1u);
-    if (recentCount_ < kMacroEventCap) ++recentCount_;
-}
-
-const MacroEvent* MacroSim::recent_event_at(std::uint32_t i) const {
-    if (i >= recentCount_) return nullptr;
-    const std::uint32_t start =
-        (recentHead_ + kMacroEventCap - recentCount_) & (kMacroEventCap - 1u);
-    return &recentEvents_[(start + i) & (kMacroEventCap - 1u)];
 }
 
 void MacroSim::set_floors(const std::int16_t* labels, std::uint32_t count) {
@@ -926,8 +914,6 @@ bool MacroSim::load_state(const std::uint8_t* bytes, std::size_t n) {
     traveling_ = std::move(traveling);
     journeys_ = std::move(journeys);
     stepEventCount_ = 0;
-    recentHead_ = 0;
-    recentCount_ = 0;
     stats_ = MacroStats{};
     stats_.tick = tick_;
     stats_.worldTick = worldTick_;

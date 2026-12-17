@@ -35,7 +35,6 @@ floor_room_owner             # khrushi,padic
 # --- game/floor_spec.h
 FloorKind                    # blame,khrushi,padic
 FloorSpec                    # blame,khrushi,padic
-floor_mob_tier               # khrushi
 
 # --- game/interact_table.h
 interact_row                 # blame,khrushi,padic

@@ -24,6 +24,4 @@ struct FloorSpec {
 
 const FloorSpec& floor_spec(FloorKind kind);
 
-int floor_mob_tier(int floor);
-
 } // namespace giga::game

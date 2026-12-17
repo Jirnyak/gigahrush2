@@ -82,7 +82,6 @@ struct Controller {
     bool run = false;
     float yaw = 0.0f;    // radians, around the gravity frame's up
     float pitch = 0.0f;  // radians, clamped to +/- ~89 deg
-    bool crouch = false;
 };
 
 struct SelfIntegrating {};

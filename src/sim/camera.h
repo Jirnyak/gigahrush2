@@ -24,7 +24,6 @@ struct CameraBasis {
 
 Entity camera_entity(const Registry& reg);
 Entity camera_seat(Registry& reg, Entity to, std::uint8_t node);
-void camera_release(Registry& reg);
 
 CameraMatrices compute_camera(const Registry& reg, float aspect);
 

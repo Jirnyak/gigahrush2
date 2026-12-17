@@ -52,6 +52,8 @@ constexpr MobKind kKhrushiRoofMobs[] = {
     MobKind::Rzhavnik,
 };
 
+constexpr std::uint8_t kKhrushiRoofMobLevel = 3;
+
 constexpr float kKhHalfPi = 1.5707963267948966f;
 constexpr float kKhPi = 3.1415926535897932f;
 constexpr float kKhPropPadM = 0.15f;
@@ -2416,8 +2418,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
     }
     std::vector<KhrushiRoof> roofs;
     khrushi_roofs(ctx.seed, ctx.number, roofs);
-    const std::uint8_t lvl =
-        static_cast<std::uint8_t>(floor_mob_tier(ctx.number));
+    const std::uint8_t lvl = kKhrushiRoofMobLevel;
     std::uint32_t onRoof = 0;
     for (std::size_t i = 0; i < roofs.size(); ++i) {
         const KhrushiRoof& rf = roofs[i];
