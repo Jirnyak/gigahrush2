@@ -4,7 +4,7 @@
 //
 // 484 recipes, one per item id, carrying 5838 authored composition units in total.
 //
-// 179 knowledge sources teaching 1308 recipes between them.
+// 185 knowledge sources teaching 1357 recipes between them.
 //
 // This file carries Cyrillic string literals (the source flavour text), which is
 // what makes /utf-8 load-bearing on MSVC rather than merely defensive — the same
@@ -457,7 +457,7 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
     // [136] id 137  filter_layer  total 3
     CraftRecipe{ {0, 0, 3, 0, 0, 0, 0, 0}, interact_row("workbench"),
-                 static_cast<std::uint8_t>(kCraftDiscoverable) },
+                 static_cast<std::uint8_t>(kCraftDiscoverable | kCraftKnownByDefault) },
     // [137] id 138  filter_receipt  total 3
     CraftRecipe{ {0, 0, 3, 0, 0, 0, 0, 0}, interact_row("workbench"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
@@ -1502,9 +1502,9 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
 }};
 
 const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
-    // [0] default_survival_basics  kind Default  teaches 8
-    CraftSource{ {ItemId{64u}, ItemId{424u}, ItemId{40u}, ItemId{433u}, ItemId{205u}, ItemId{77u}, ItemId{12u}, ItemId{339u}, kInvalidItem},
-                 kInvalidItem, 8, 0 },
+    // [0] default_survival_basics  kind Default  teaches 9
+    CraftSource{ {ItemId{64u}, ItemId{424u}, ItemId{40u}, ItemId{433u}, ItemId{205u}, ItemId{77u}, ItemId{12u}, ItemId{339u}, ItemId{137u}},
+                 kInvalidItem, 9, 0 },
     // [1] item_blueprint_t1_folder  kind Item  teaches 8
     CraftSource{ {ItemId{121u}, ItemId{156u}, ItemId{120u}, ItemId{142u}, ItemId{91u}, ItemId{159u}, ItemId{5u}, ItemId{182u}, kInvalidItem},
                  ItemId{51u}, 8, 1 },
@@ -2039,6 +2039,24 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     // [178] endgame_blame_field_tactics  kind Item  teaches 9
     CraftSource{ {ItemId{252u}, ItemId{63u}, ItemId{120u}, ItemId{48u}, ItemId{183u}, ItemId{448u}, ItemId{130u}, ItemId{240u}, ItemId{337u}},
                  ItemId{339u}, 9, 1 },
+    // [179] field_rag_improvisation  kind Item  teaches 8
+    CraftSource{ {ItemId{408u}, ItemId{393u}, ItemId{139u}, ItemId{56u}, ItemId{416u}, ItemId{159u}, ItemId{252u}, ItemId{387u}, kInvalidItem},
+                 ItemId{433u}, 8, 0 },
+    // [180] field_scrap_shiv_notes  kind Item  teaches 8
+    CraftSource{ {ItemId{447u}, ItemId{326u}, ItemId{62u}, ItemId{338u}, ItemId{110u}, ItemId{252u}, ItemId{59u}, ItemId{213u}, kInvalidItem},
+                 ItemId{163u}, 8, 1 },
+    // [181] field_lighter_survival  kind Item  teaches 8
+    CraftSource{ {ItemId{56u}, ItemId{139u}, ItemId{387u}, ItemId{142u}, ItemId{197u}, ItemId{403u}, ItemId{206u}, ItemId{390u}, kInvalidItem},
+                 ItemId{213u}, 8, 0 },
+    // [182] field_bottle_cache  kind Item  teaches 8
+    CraftSource{ {ItemId{139u}, ItemId{56u}, ItemId{252u}, ItemId{5u}, ItemId{1u}, ItemId{387u}, ItemId{245u}, ItemId{403u}, kInvalidItem},
+                 ItemId{59u}, 8, 1 },
+    // [183] field_rubber_lockpick_rig  kind Item  teaches 8
+    CraftSource{ {ItemId{339u}, ItemId{202u}, ItemId{58u}, ItemId{121u}, ItemId{182u}, ItemId{260u}, ItemId{408u}, ItemId{137u}, kInvalidItem},
+                 ItemId{340u}, 8, 1 },
+    // [184] field_forage_cooking  kind Item  teaches 8
+    CraftSource{ {ItemId{439u}, ItemId{438u}, ItemId{56u}, ItemId{390u}, ItemId{201u}, ItemId{269u}, ItemId{173u}, ItemId{462u}, kInvalidItem},
+                 ItemId{440u}, 8, 0 },
 }};
 
 const std::array<const char*, kCraftSourceCount> kCraftSourceIds = {{
@@ -2221,10 +2239,16 @@ const std::array<const char*, kCraftSourceCount> kCraftSourceIds = {{
     "endgame_cryo_ordnance_kit",
     "endgame_reactor_meta_rig",
     "endgame_blame_field_tactics",
+    "field_rag_improvisation",
+    "field_scrap_shiv_notes",
+    "field_lighter_survival",
+    "field_bottle_cache",
+    "field_rubber_lockpick_rig",
+    "field_forage_cooking",
 }};
 
 const std::array<const char*, kCraftSourceCount> kCraftSourceText = {{
-    "Базовые приёмы выживания: паёк, вода, бинт, мокрая повязка, нож, мел, патрон 9мм и дверной клин.",
+    "Базовые приёмы выживания: паёк, вода, бинт, мокрая повязка, нож, мел, патрон 9мм, дверной клин и вкладыш фильтра.",
     "Базовая папка чертежей (верстак): изолента, пробка, ремкомплект, фонарь, чистка, фильтр ИП-4, спирт и гермолента.",
     "Мастерская папка чертежей (верстак, токарка и химстол): платы, детекторы тумана и нелюдей, фильтр воды, противоожоговый гель, ингалятор и перевязка.",
     "Закрытая папка глубинного контура: ПСИ-стабилизатор, энергоячейки, гравипушка, ИП-4 и дары Шва; сложные узлы собираются на терминале.",
@@ -2403,6 +2427,12 @@ const std::array<const char*, kCraftSourceCount> kCraftSourceText = {{
     "Штурмовая раскладка Криосвода и Блейма: приманка-банка, пена 6П10, заряд пролома, спецпатроны 12к и 7.62.",
     "Глубинная схема Реактора: энергоячейки, ПСИ-стабилизатор, Дары Шва, плазма, гаусс и УФ-прожектор.",
     "Тактика прорыва Блейма: шумовая приманка, пролом и герметизация, болторез, автоматы и РПЛ-23.",
+    "Полевая намотка тряпок: жгут, стерильная перевязка, кипячёная и фильтрованная вода, вкладыш в маску и дым.",
+    "Осколок на скорую руку: заточка, арматура, кастет, дубинка, лом, шумовая банка и зажигалка из хлама.",
+    "Карманная зажигалка: кипяток, фильтрованная вода, чай, компот, суп, дымовая шашка, свеча и фонарик.",
+    "Стеклянная тара в деле: очистка воды, шумовая приманка, спирт, кислота, напалм и дымовая шашка.",
+    "Полоса резины из коридора: дверной клин, дубликаты ключей, изолента, гермолента, заплата ОЗК и жгут.",
+    "Голодный паёк на коленке: сушка и варка желемыша, кипяток, каша, перловка, концентрат и армейские галеты.",
 }};
 
 } // namespace giga::game
