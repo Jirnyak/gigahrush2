@@ -121,6 +121,7 @@ void main() {
 
     vec3 color;
     float abAmp = sanitize_param(pc.style1.y, 0.0, 2.0);
+    float impactPulse = (safeNoFlicker || shotClean) ? 0.0 : sanitize_param(pc.style1.w, 0.0, 1.0);
     float caStrength = (crtOn && !shotClean) ? sanitize_param(pc.params0.w, 0.0, 0.25) : 0.0;
     vec2 toCenter = uv - vec2(0.5);
     float centerDist2 = dot(toCenter, toCenter);
@@ -128,7 +129,8 @@ void main() {
     float psiWave = 0.65 + 0.35 * sin(tSec * 2.2);
     float psiCa = psiStress * (0.008 + 0.012 * psiSevere) * psiWave
                 * smoothstep(0.12, 0.55, centerDist2);
-    float caOffset = caStrength * centerDist2 + (samCa + psiCa) * min(abAmp, 1.5);
+    float impactCa = impactPulse * 0.010 * smoothstep(0.10, 0.52, centerDist2);
+    float caOffset = caStrength * centerDist2 + (samCa + psiCa) * min(abAmp, 1.5) + impactCa;
     if (caOffset > 1e-6) {
         vec2 uvR = clamp(uv + toCenter * caOffset, vec2(0.001), vec2(0.999));
         vec2 uvB = clamp(uv - toCenter * caOffset, vec2(0.001), vec2(0.999));
@@ -209,6 +211,11 @@ void main() {
             float vig = 1.0 - vigStrength * vigLumGuard * smoothstep(0.28, 1.22, r2);
             col *= vig;
         }
+    }
+
+    if (impactPulse > 0.001) {
+        float impactEdge = smoothstep(0.32, 1.18, r2);
+        col *= 1.0 - 0.12 * impactPulse * impactEdge;
     }
 
     if (psiStress > 0.001) {

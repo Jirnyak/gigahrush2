@@ -21,7 +21,9 @@ const float kParticleNearFade = 0.35; // м — плавный спад альф
 
 void main() {
     float r = length(vUv);
-    float disc = 1.0 - smoothstep(0.55, 1.0, r);
+    float isHot = step(0.25, vMisc.x);
+    float edgeLo = mix(0.45, 0.15, isHot);
+    float disc = 1.0 - smoothstep(edgeLo, 1.0, r);
     float alpha = vMisc.y * disc;
     vec3 toCam = wrap_nearest(vWorldPos - pc.camPos.xyz, pc.torus.x);
     alpha *= smoothstep(0.0, kParticleNearFade, length(toCam));
@@ -31,7 +33,10 @@ void main() {
     vec3 irr, bounce;
     dressing_light_with_bounce(vWorldPos, vec3(0.0), 0.0, albedo, pc.torus.x,
                                pc.fog.w, irr, bounce);
-    vec3 lit = albedo * (bounce + irr * kSphereAvg + vMisc.x);
+    float hotCore = isHot * (1.0 - smoothstep(0.0, 0.55, r));
+    vec3 hotTint = mix(albedo, vec3(1.0, 0.94, 0.80), hotCore * 0.72);
+    vec3 lit = albedo * (bounce + irr * kSphereAvg)
+             + hotTint * (vMisc.x * (1.0 + 1.15 * hotCore));
     lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y, gl_FragCoord.xy,
                        pc.torus.z, pc.torus.x, pc.fog.w);
     outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y,

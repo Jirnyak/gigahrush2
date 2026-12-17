@@ -75,10 +75,17 @@ void emit_geom_changed(RenderFrameCtx& ctx, game::GeomWriter who, LayerId layer,
 
 struct CombatPulseState {
     std::uint64_t lastShootStart[2] = {UINT64_MAX, UINT64_MAX};
+    std::uint64_t lastHurlStart[2] = {UINT64_MAX, UINT64_MAX};
     std::uint64_t lastSwingStart = UINT64_MAX;
     float muzzleFlashSec = 0.0f;
+    float muzzleFlashDur = 0.060f;
+    float muzzleRadiusM = 8.0f;
+    float muzzlePower = 2.8f;
+    vec3 muzzleColor{1.0f, 0.72f, 0.30f};
     float recoilKick = 0.0f;
     float recoilRoll = 0.0f;
+    float impactPulse = 0.0f;
+    std::uint32_t recoilSignFlip = 0u;
 };
 
 CombatPulseState g_combatPulse{};
@@ -300,10 +307,13 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
             g_combatPulse.muzzleFlashSec =
                 std::max(0.0f, g_combatPulse.muzzleFlashSec - dt);
             const float decay = std::exp(-dt * 19.0f);
+            const float impactDecay = std::exp(-dt * 14.0f);
             g_combatPulse.recoilKick *= decay;
             g_combatPulse.recoilRoll *= decay;
+            g_combatPulse.impactPulse *= impactDecay;
             if (g_combatPulse.recoilKick < 1e-5f) g_combatPulse.recoilKick = 0.0f;
             if (std::fabs(g_combatPulse.recoilRoll) < 1e-5f) g_combatPulse.recoilRoll = 0.0f;
+            if (g_combatPulse.impactPulse < 1e-4f) g_combatPulse.impactPulse = 0.0f;
             if (const auto* act = ctx.reg.try_get<const game::Acting>(ctx.player)) {
                 for (int h = 0; h < 2; ++h) {
                     const game::ActSlot hs =
@@ -314,10 +324,29 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                         w.startTick != g_combatPulse.lastShootStart[h] &&
                         game::act_elapsed(w, ctx.simTick) <= 6u) {
                         g_combatPulse.lastShootStart[h] = w.startTick;
-                        g_combatPulse.muzzleFlashSec = 0.060f;
+                        g_combatPulse.muzzleFlashSec = 0.068f;
+                        g_combatPulse.muzzleFlashDur = 0.068f;
+                        g_combatPulse.muzzleRadiusM = 9.0f;
+                        g_combatPulse.muzzlePower = 3.1f;
+                        g_combatPulse.muzzleColor = vec3{1.0f, 0.72f, 0.30f};
                         g_combatPulse.recoilKick =
-                            std::min(g_combatPulse.recoilKick + 0.022f, 0.042f);
-                        g_combatPulse.recoilRoll = (h == 0 ? -0.009f : 0.009f);
+                            std::min(g_combatPulse.recoilKick + 0.024f, 0.045f);
+                        const float sideSign = (h == 0 ? -1.0f : 1.0f);
+                        const float jitter =
+                            ((++g_combatPulse.recoilSignFlip & 1u) != 0u) ? 1.0f : 0.72f;
+                        g_combatPulse.recoilRoll = sideSign * 0.010f * jitter;
+                        g_combatPulse.impactPulse =
+                            std::min(1.0f, g_combatPulse.impactPulse + 0.52f);
+                    } else if (game::act_busy(w, ctx.simTick) &&
+                               w.action == game::kActHurl &&
+                               w.startTick != g_combatPulse.lastHurlStart[h] &&
+                               game::act_elapsed(w, ctx.simTick) <= 6u) {
+                        g_combatPulse.lastHurlStart[h] = w.startTick;
+                        g_combatPulse.recoilKick =
+                            std::min(g_combatPulse.recoilKick + 0.011f, 0.028f);
+                        g_combatPulse.recoilRoll = (h == 0 ? -0.008f : 0.008f);
+                        g_combatPulse.impactPulse =
+                            std::min(1.0f, g_combatPulse.impactPulse + 0.24f);
                     }
                 }
                 const game::ActWindow& bw =
@@ -327,22 +356,50 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                     bw.startTick != g_combatPulse.lastSwingStart &&
                     game::act_elapsed(bw, ctx.simTick) >= bw.applyTicks) {
                     g_combatPulse.lastSwingStart = bw.startTick;
+                    const float swSign =
+                        ((++g_combatPulse.recoilSignFlip & 1u) != 0u) ? 1.0f : -1.0f;
                     g_combatPulse.recoilKick =
-                        std::min(g_combatPulse.recoilKick + 0.012f, 0.030f);
-                    g_combatPulse.recoilRoll = 0.011f;
+                        std::min(g_combatPulse.recoilKick + 0.015f, 0.034f);
+                    g_combatPulse.recoilRoll = swSign * 0.014f;
+                    g_combatPulse.impactPulse =
+                        std::min(1.0f, g_combatPulse.impactPulse + 0.36f);
                 }
             }
-            if (g_combatPulse.muzzleFlashSec > 0.0f) {
-                const float f = g_combatPulse.muzzleFlashSec / 0.060f;
+            if (ctx.prof.carveT.carved && ctx.prof.carveT.cells > 0u) {
+                const float breach =
+                    std::clamp(static_cast<float>(ctx.prof.carveT.cells) / 28.0f, 0.22f, 1.0f);
+                const float brSign =
+                    ((++g_combatPulse.recoilSignFlip & 1u) != 0u) ? 1.0f : -1.0f;
+                g_combatPulse.recoilKick =
+                    std::min(g_combatPulse.recoilKick + 0.026f * breach, 0.048f);
+                g_combatPulse.recoilRoll = brSign * 0.016f * breach;
+                g_combatPulse.impactPulse =
+                    std::min(1.0f, g_combatPulse.impactPulse + 0.72f * breach);
+                if (breach >= 0.45f) {
+                    g_combatPulse.muzzleFlashSec =
+                        std::max(g_combatPulse.muzzleFlashSec, 0.085f);
+                    g_combatPulse.muzzleFlashDur = 0.085f;
+                    g_combatPulse.muzzleRadiusM = 12.0f;
+                    g_combatPulse.muzzlePower = 3.4f * breach;
+                    g_combatPulse.muzzleColor = vec3{1.0f, 0.56f, 0.18f};
+                }
+            }
+            if (g_combatPulse.muzzleFlashSec > 0.0f &&
+                g_combatPulse.muzzleFlashDur > 0.0f) {
+                const float f = std::clamp(
+                    g_combatPulse.muzzleFlashSec / g_combatPulse.muzzleFlashDur,
+                    0.0f, 1.0f);
                 const vec3 muzzlePos = wrap_pos(
                     ctx.camMat.eye + ctx.camMat.forward * 0.65f, kWorldExtent);
-                ctx.lightGrid.add_light(muzzlePos, 8.0f,
-                                        vec3{1.0f, 0.72f, 0.30f}, 2.8f * f * f);
+                ctx.lightGrid.add_light(muzzlePos, g_combatPulse.muzzleRadiusM,
+                                        g_combatPulse.muzzleColor,
+                                        g_combatPulse.muzzlePower * f * f);
             }
         } else {
             g_combatPulse.muzzleFlashSec = 0.0f;
             g_combatPulse.recoilKick = 0.0f;
             g_combatPulse.recoilRoll = 0.0f;
+            g_combatPulse.impactPulse = 0.0f;
         }
         {
             static const bool kPresenceDbg =
@@ -613,6 +670,8 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     ctx.renderer.samosborPulse = samosborPulse;
     ctx.renderer.shotCleanMode = isShot;
     ctx.renderer.psi01 = psi01;
+    ctx.renderer.impactPulse =
+        (isShot || noFlicker) ? 0.0f : g_combatPulse.impactPulse;
     ctx.renderer.scanlineAmp = isShot ? 0.0f : (ctx.style.scanlineAmp * uiScanline);
     ctx.renderer.grainAmp = ctx.style.grainAmp * uiGrain;
     ctx.renderer.aberrationAmp = ctx.style.aberrationAmp * uiAberration;

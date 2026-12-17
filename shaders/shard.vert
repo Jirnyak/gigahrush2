@@ -25,6 +25,7 @@ layout(push_constant) uniform Push {
 
 layout(location = 1) out vec3 vWorldPos;
 layout(location = 2) out vec3 vColor;
+layout(location = 3) out vec3 vNormal;
 
 vec3 nearest_image(vec3 p, vec3 cam, float per) {
     vec3 d = p - cam;
@@ -42,6 +43,7 @@ void main() {
         gl_Position = vec4(1e9, 1e9, 1e9, 1.0);
         vWorldPos = vec3(0.0);
         vColor = vec3(0.0);
+        vNormal = vec3(0.0, 0.0, 1.0);
         return;
     }
 
@@ -57,8 +59,10 @@ void main() {
     vec3 viewDir = normalize(mid - pc.camPos.xyz + vec3(1e-5));
     vec3 axis = w1 - w0;
     float axisLen = max(length(axis), 1e-5);
+    vec3 axisDir = axis * (1.0 / axisLen);
+    vec3 sideDir = normalize(cross(axisDir, viewDir));
     // Толщина черепка выведена от его длины (пропорция обломка ~0.35).
-    vec3 side = normalize(cross(axis / axisLen, viewDir)) * (elem.x * 0.35);
+    vec3 side = sideDir * (elem.x * 0.35);
 
     vec3 world = corner == 0u || corner == 3u ? w0 - side
                  : corner == 1u              ? w0 + side
@@ -67,6 +71,8 @@ void main() {
 
     gl_Position = pc.viewProj * vec4(world, 1.0);
     vWorldPos = world;
+    float edgeSign = (corner == 1u || corner == 2u || corner == 4u) ? 0.35 : -0.35;
+    vNormal = normalize(-viewDir + sideDir * edgeSign);
     // Материальный цвет пропа, упакованный спавном в elem.y (8:8:8).
     uint rgb = floatBitsToUint(elem.y);
     vColor = vec3(float(rgb & 0xFFu), float((rgb >> 8u) & 0xFFu),

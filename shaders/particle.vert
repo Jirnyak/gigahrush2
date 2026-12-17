@@ -50,8 +50,11 @@ void main() {
     }
 
     vec4 colorSize = ax.a[id * 3u + 0u];
-    vec3 centre = nearest_image(pb.p[i].cur.xyz, pc.camPos.xyz, pc.torus.x);
+    vec3 curPos = pb.p[i].cur.xyz;
+    vec3 prevPos = pb.p[i].prev.xyz;
+    vec3 centre = nearest_image(curPos, pc.camPos.xyz, pc.torus.x);
     float halfEdge = colorSize.w * 0.5;
+    float em = emissive_of_byte(ax.a[id * 3u + 1u].w);
 
     vec3 viewDir = normalize(centre - pc.camPos.xyz + vec3(1e-5));
     vec3 upRef = abs(viewDir.z) > 0.99 ? vec3(1.0, 0.0, 0.0)
@@ -65,6 +68,17 @@ void main() {
              : corner == 5u              ? vec2(-1.0, 1.0)
                                          : vec2(1.0, 1.0);
     vec3 world = centre + right * c.x + up * c.y;
+    if (em > 0.25) {
+        vec3 stepVel = wrap_nearest(curPos - prevPos, pc.torus.x);
+        vec3 projVel = stepVel - viewDir * dot(stepVel, viewDir);
+        float pLen = length(projVel);
+        if (pLen > 1e-4) {
+            vec3 streakDir = projVel * (1.0 / pLen);
+            vec3 streakSide = normalize(cross(viewDir, streakDir)) * (halfEdge * 0.65);
+            float streakLen = clamp(pLen * 3.8, halfEdge, halfEdge * 7.5);
+            world = centre + streakSide * c.x + streakDir * (c.y * streakLen);
+        }
+    }
 
     gl_Position = pc.viewProj * vec4(world, 1.0);
 
@@ -73,7 +87,7 @@ void main() {
     float alpha = clamp(life / (lifeTotal * 0.33), 0.0, 1.0);
 
     vColor = colorSize.rgb;
-    vMisc = vec2(emissive_of_byte(ax.a[id * 3u + 1u].w), alpha);
+    vMisc = vec2(em, alpha);
     vUv = c;
     vWorldPos = world;
 }
