@@ -195,6 +195,18 @@ try:
                 best_ok = True
                 break
 
+        wb = float(j.get("whisper_blend", 0.0) or 0.0)
+        if wb > 0.0 and raw_wav.exists():
+            try:
+                from whisper_convert import to_whisper
+                _wx, _wsr = sf.read(str(raw_wav), dtype="float32")
+                if _wx.ndim > 1:
+                    _wx = _wx.mean(axis=1)
+                _wy = to_whisper(_wx, _wsr, seed=int(j["seed"]) & 0xFFFF, hp_hz=280.0, whisper_amount=wb)
+                sf.write(str(raw_wav), _wy, _wsr, subtype="PCM_16")
+            except Exception as _we:
+                print(f"  [F5 WHISPER WARN] {j['id']}: {_we}", flush=True)
+
         enc_ok, dur = encode_opus_48k(raw_wav, ogg_out, energy=j["energy"], dsp="dry", trim_silence=True)
         # Optional PA DSP preview render
         pa_dsp = j.get("pa_dsp_preview", "")
@@ -369,6 +381,18 @@ try:
             if ok:
                 best_ok = True
                 break
+
+        wb = float(j.get("whisper_blend", 0.0) or 0.0)
+        if wb > 0.0 and raw_wav.exists():
+            try:
+                from whisper_convert import to_whisper
+                _wx, _wsr = sf.read(str(raw_wav), dtype="float32")
+                if _wx.ndim > 1:
+                    _wx = _wx.mean(axis=1)
+                _wy = to_whisper(_wx, _wsr, seed=int(j["seed"]) & 0xFFFF, hp_hz=280.0, whisper_amount=wb)
+                sf.write(str(raw_wav), _wy, _wsr, subtype="PCM_16")
+            except Exception as _we:
+                print(f"  [CB WHISPER WARN] {j['id']}: {_we}", flush=True)
 
         enc_ok, dur = encode_opus_48k(raw_wav, ogg_out, energy=j["energy"], dsp="dry", trim_silence=True)
         pa_dsp = j.get("pa_dsp_preview", "")
@@ -663,10 +687,124 @@ def collect_manifest(
     return items
 
 
-def cache_key_for(it: dict, engine: str, lang: str) -> str:
-    return hashlib.sha256(
-        f"{CACHE_SCHEMA_VER}|{engine}|{lang}|{it['voice_id']}|{it['situation']}|{it['speed']}|{it['text']}".encode("utf-8")
-    ).hexdigest()[:16]
+DEFAULT_EMOTION_BANK = TTS_ROOT / "user_emotion_refs" / "bank_manifest.json"
+CACHE_SCHEMA_EMO_VER = "v4_emo"
+
+_SITUATION_TO_EMOTION = {
+    "COMBAT": "shout",
+    "FOG": "panic",
+    "FEAR": "fear",
+    "WOUNDED": "pain",
+    "AFTER": "aftermath",
+    "HIDE": "whisper",
+    "AMBIENT": "neutral",
+    "SOCIAL": "neutral",
+    "HUNGER": "hunger",
+    "THIRST": "thirst",
+    "SLEEP": "sleepy",
+    "RELIEF": "relief",
+    "WORK": "work",
+    "PA": "pa",
+}
+
+_THREAT_KEYWORDS = (
+    "положи", "вали", "убирай", "сумк", "ботинк", "предупредил", "товар показ", "отдай",
+    "шаг ближе", "разговор законч", "на пол", "проход закрыт", "не лезь", "хуже будет",
+    "put the bag", "walk away", "get lost", "warned", "step closer", "show your", "hand over",
+    "nice boots", "talking is over", "try me", "back off",
+)
+
+
+def load_emotion_bank(bank_path: Path | None) -> dict | None:
+    if not bank_path:
+        return None
+    p = Path(bank_path)
+    if not p.exists():
+        raise FileNotFoundError(f"Emotion bank manifest not found: {p}")
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def classify_emotion_key(it: dict) -> str:
+    """
+    Map (situation, faction, voice_id, text) -> one of 17 acted emotion keys:
+      neutral, shout, panic, fear, pain, sleepy, question, aftermath, hunger,
+      thirst, relief, work, pa, hypnotic, whisper, threat, command.
+    """
+    sit = (it.get("situation") or "AMBIENT").upper()
+    fac = (it.get("faction") or "ANY").upper()
+    vid = (it.get("voice_id") or "").lower()
+    txt = (it.get("text") or "").strip()
+    tl = txt.lower()
+
+    # 1) PA announcers always use broadcast delivery unless whispered
+    if sit == "PA" or vid.startswith("pa_"):
+        if sit == "HIDE":
+            return "whisper"
+        return "pa"
+
+    # 2) Explicit questions override calm/social/ambient/work/thirst/hunger/fear/relief
+    #    (fixes flat Russian question cadence without overriding combat shouts or panic!)
+    if txt.endswith("?") and sit not in ("COMBAT", "FOG", "WOUNDED", "HIDE", "PA"):
+        return "question"
+
+    # 3) Military command staccato for squad leaders in combat/fog
+    if sit in ("COMBAT", "FOG") and vid in ("liq_m_cmd", "liq_f_sgt"):
+        return "command"
+
+    # 4) Cultist ritual cadence on calm/social lines
+    if fac == "CULTISTS" and sit in ("AMBIENT", "SOCIAL"):
+        return "hypnotic"
+
+    # 5) Threat cadence for Wild/Liquidators menacing barks & social intimidation
+    if fac in ("WILD", "LIQUIDATORS") and sit in ("SOCIAL", "AMBIENT"):
+        if any(k in tl for k in _THREAT_KEYWORDS):
+            return "threat"
+
+    return _SITUATION_TO_EMOTION.get(sit, "neutral")
+
+
+def resolve_emotion_ref(
+    it: dict,
+    engine: str,
+    lang: str,
+    emotion_bank: dict | None,
+    fallback_ref_index: dict[str, dict],
+) -> tuple[str, str, str, str, bool]:
+    """
+    Resolve (emotion_key, ref_wav, ref_text, ref_id, from_bank) for a clip.
+    Rotates deterministically across all 3 owner-acted takes via fnv1a64(clip_id) % len(takes).
+    Uses f5_trimmed (<=9.3s) for F5-TTS and full uncropped takes for Chatterbox/Qwen3.
+    """
+    vid = it["voice_id"]
+    emo = classify_emotion_key(it)
+    if emotion_bank:
+        v_entry = (emotion_bank.get("voices") or {}).get(vid)
+        if v_entry:
+            langs_map = v_entry.get("langs") or {}
+            emo_map = langs_map.get(lang) or langs_map.get("ru") or langs_map.get("en") or {}
+            takes = emo_map.get(emo) or emo_map.get("neutral")
+            if takes:
+                pick_idx = fnv1a64(it["id"]) % len(takes)
+                t = takes[pick_idx]
+                use_f5 = engine.lower().startswith("f5")
+                ref_wav = t["f5_wav"] if use_f5 else t["full_wav"]
+                ref_text = t["f5_text"] if use_f5 else t["full_text"]
+                if Path(ref_wav).exists() and (ref_text or "").strip():
+                    ref_id = f"{vid}|{emo}|t{t['take']}"
+                    return emo, ref_wav, ref_text, ref_id, True
+
+    fb = fallback_ref_index.get(vid)
+    if not fb:
+        return emo, "", "", "", False
+    return emo, fb["ref_wav"], fb["ref_text"], f"fb|{vid}", False
+
+
+def cache_key_for(it: dict, engine: str, lang: str, ref_id: str | None = None) -> str:
+    if ref_id:
+        raw = f"{CACHE_SCHEMA_EMO_VER}|{engine}|{lang}|{it['voice_id']}|{it['situation']}|{it['speed']}|{ref_id}|{it['text']}"
+    else:
+        raw = f"{CACHE_SCHEMA_VER}|{engine}|{lang}|{it['voice_id']}|{it['situation']}|{it['speed']}|{it['text']}"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
 def write_flagged_html(flagged: list[dict], engine: str, lang: str) -> None:
@@ -753,6 +891,10 @@ def run_render_chunked(
     max_retries: int = 3,
     checkpoint_every_chunks: int = 4,
     progress_cb=None,
+    emotion_bank: dict | None = None,
+    whisper_post: bool = False,
+    whisper_hide_blend: float = 0.65,
+    whisper_fear_blend: float = 0.38,
 ) -> list[dict]:
     ref_index = load_ref_index(cast)
     todo_jobs = []
@@ -760,13 +902,33 @@ def run_render_chunked(
 
     work_items = manifest[:limit] if limit > 0 else manifest
     for it in work_items:
-        key_hash = cache_key_for(it, engine, lang)
+        ref_id = None
+        emo_key = "neutral"
+        ref_wav = ""
+        ref_text = ""
+        if emotion_bank is not None:
+            emo_key, ref_wav, ref_text, ref_id, _ = resolve_emotion_ref(it, engine, lang, emotion_bank, ref_index)
+            if not ref_wav:
+                print(f"[SKIP NO REF] {it['voice_id']}")
+                continue
+        else:
+            ref_info = ref_index.get(it["voice_id"])
+            if not ref_info:
+                print(f"[SKIP NO REF] {it['voice_id']}")
+                continue
+            ref_wav = ref_info["ref_wav"]
+            ref_text = ref_info["ref_text"]
+
+        key_hash = cache_key_for(it, engine, lang, ref_id=ref_id)
         ogg_path = CACHE_DIR / lang / engine / f"{it['id']}_{key_hash}.ogg"
         raw_wav = CACHE_DIR / lang / engine / "_raw" / f"{it['id']}_{key_hash}.wav"
         rec = dict(it)
         rec["sha16"] = key_hash
         rec["ogg_path"] = str(ogg_path)
         rec["raw_wav"] = str(raw_wav)
+        if ref_id:
+            rec["emotion_key"] = emo_key
+            rec["ref_id"] = ref_id
 
         if ogg_path.exists() and ogg_path.stat().st_size > 512:
             try:
@@ -777,15 +939,16 @@ def run_render_chunked(
             cached_records.append(rec)
             continue
 
-        ref_info = ref_index.get(it["voice_id"])
-        if not ref_info:
-            print(f"[SKIP NO REF] {it['voice_id']}")
-            continue
-
         seed = int(hashlib.blake2b(f"{it['id']}|{key_hash}".encode("utf-8"), digest_size=4).hexdigest(), 16) % (2**31 - 1)
-        rec["ref_wav"] = ref_info["ref_wav"]
-        rec["ref_text"] = ref_info["ref_text"]
+        rec["ref_wav"] = ref_wav
+        rec["ref_text"] = ref_text
         rec["seed"] = seed
+        if whisper_post:
+            sit_u = (it.get("situation") or "").upper()
+            if sit_u == "HIDE":
+                rec["whisper_blend"] = float(whisper_hide_blend)
+            elif sit_u == "FEAR":
+                rec["whisper_blend"] = float(whisper_fear_blend)
         todo_jobs.append(rec)
 
     if engine.startswith("f5") and lang == "ru":
@@ -988,9 +1151,21 @@ def main() -> int:
     ap.add_argument("--max-retries", type=int, default=3)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--pack-only", action="store_true")
+    ap.add_argument(
+        "--emotion-bank",
+        type=Path,
+        default=None,
+        help="Path to bank_manifest.json (v4_emo). Off by default to keep flat v3_t31 cache untouched.",
+    )
+    ap.add_argument(
+        "--whisper-post",
+        action="store_true",
+        help="Apply v2 LPC whisper post-blend (hp=280Hz) on HIDE (0.65) and FEAR (0.38) clips.",
+    )
     args = ap.parse_args()
 
     cast = load_cast(args.cast_csv)
+    emotion_bank = load_emotion_bank(args.emotion_bank)
     manifest = collect_manifest(args.lang, args.source, cast, repo_root=args.repo_root)
     est_sec = sum(max(1.2, len(m["text"]) / 15.0) for m in manifest)
     g_counts = {"m": 0, "f": 0, "any": 0}
@@ -1004,14 +1179,42 @@ def main() -> int:
         f"cast_used={voices_used}/{len(cast)} gender_guard={g_counts} "
         f"est_audio={est_sec/60:.1f} min est_opus_28k={est_sec*3.5/1024:.1f} MB"
     )
-    print(f"[EMOTIONS] {dict(sorted(sit_counts.items()))}")
+    print(f"[SITUATIONS] {dict(sorted(sit_counts.items()))}")
+    if emotion_bank is not None:
+        ref_index = load_ref_index(cast)
+        emo_counts: dict[str, int] = {}
+        take_counts = {1: 0, 2: 0, 3: 0}
+        bank_hits = 0
+        missing_refs = 0
+        empty_ref_text = 0
+        for m in manifest:
+            ek, rw, rt, rid, from_b = resolve_emotion_ref(m, args.engine, args.lang, emotion_bank, ref_index)
+            emo_counts[ek] = emo_counts.get(ek, 0) + 1
+            if from_b:
+                bank_hits += 1
+                tk = int(rid.rsplit("|t", 1)[-1])
+                take_counts[tk] = take_counts.get(tk, 0) + 1
+            if not rw or not Path(rw).exists():
+                missing_refs += 1
+            if not (rt or "").strip():
+                empty_ref_text += 1
+        print(
+            f"[EMOTION BANK] schema={emotion_bank.get('schema')} voices_in_bank={len(emotion_bank.get('voices',{}))} "
+            f"bank_hits={bank_hits}/{len(manifest)} missing_refs={missing_refs} empty_ref_text={empty_ref_text} "
+            f"take_rotation={take_counts}"
+        )
+        print(f"[EMOTION KEYS ({len(emo_counts)})] {dict(sorted(emo_counts.items()))}")
     if args.dry_run:
         return 0
 
     if args.pack_only:
+        ref_index = load_ref_index(cast)
         records = []
         for it in manifest:
-            key_hash = cache_key_for(it, args.engine, args.lang)
+            ref_id = None
+            if emotion_bank is not None:
+                _, _, _, ref_id, _ = resolve_emotion_ref(it, args.engine, args.lang, emotion_bank, ref_index)
+            key_hash = cache_key_for(it, args.engine, args.lang, ref_id=ref_id)
             ogg_path = CACHE_DIR / args.lang / args.engine / f"{it['id']}_{key_hash}.ogg"
             if ogg_path.exists():
                 import soundfile as sf
@@ -1024,6 +1227,7 @@ def main() -> int:
         records = run_render_chunked(
             manifest, args.engine, args.lang, cast,
             chunk_size=args.chunk_size, limit=args.limit, max_retries=args.max_retries,
+            emotion_bank=emotion_bank, whisper_post=args.whisper_post,
         )
 
     n_packed, mb = save_vpk_and_manifest(args.lang, args.engine, records, expected_total=len(manifest) if args.limit <= 0 else min(args.limit, len(manifest)))
