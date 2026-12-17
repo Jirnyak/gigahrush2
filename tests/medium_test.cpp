@@ -3543,7 +3543,6 @@ void test_live_matter_writer() {
     w.grid().fill_cell(30, 30, 30, material_row("concrete"));
     const auto ciShield = static_cast<std::uint32_t>(macro_index(30, 30, 30));
     MaskGroup mg;
-    mg.props = kMaskShield;
     SubMask fullMask;
     fullMask.set_all();
     mg.cells.push_back(MaskCell{ciShield, fullMask});

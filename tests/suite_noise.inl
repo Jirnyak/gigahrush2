@@ -58,7 +58,6 @@ inline void build_two_room_scene(TwoRoomScene& s) {
             leaf.set(sub_bit(3, sy, sz));
             leaf.set(sub_bit(4, sy, sz));
         }
-    s.door.props = kMaskDoor;
     s.door.mat = material_row("door_steel");
     s.door.cells.push_back(
         MaskCell{static_cast<std::uint32_t>(macro_index(25, 23, 10)), leaf});
@@ -1574,12 +1573,13 @@ static void test_sound_pack_wiring() {
     for (int sz = 0; sz < kSubDim; ++sz)
         for (int sy = 0; sy < kSubDim; ++sy) leaf.set(sub_bit(3, sy, sz));
     MaskGroup dg;
-    dg.props = kMaskDoor;
     dg.mat = material_row("door_hermetic");
     dg.cells.push_back(
         MaskCell{static_cast<std::uint32_t>(macro_index(5, 5, 1)), leaf});
     dg.centre = vec3{11.0f, 11.0f, 3.0f};
     doors.list.push_back(dg);
+    doorW.masks().groups.push_back(dg);
+    doorW.masks().rebuild_shield_cache();
     std::vector<std::uint32_t> dirty;
     noise_clear(nf);
     (void)door_toggle_at(doorW, doors, 0u, reg, 0u, dirty, nullptr, 0u, &nf, 1u);

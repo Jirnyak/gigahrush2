@@ -546,7 +546,6 @@ static void test_carve_shield_honesty() {
     w.grid().fill_cell(70, 70, 70, material_row("concrete"));
     const std::size_t ci = macro_index(70, 70, 70);
     MaskGroup g;
-    g.props = kMaskShield;
     MaskCell mc;
     mc.ci = static_cast<std::uint32_t>(ci);
     for (std::size_t i = 0; i < kSubMaskWords; ++i)
@@ -611,7 +610,6 @@ static void test_judge_shield_is_ground() {
     const std::uint32_t cell32 =
         static_cast<std::uint32_t>(macro_index(80, 80, 80));
     MaskGroup g;
-    g.props = kMaskShield;
     MaskCell mc;
     mc.ci = cell32;
     for (std::size_t i = 0; i < kSubMaskWords; ++i)

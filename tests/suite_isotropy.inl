@@ -284,7 +284,6 @@ static void test_isotropy_guarded_matter_write_and_settle() {
     {
         const std::size_t sci = macro_index(20, 20, 20);
         MaskGroup mg;
-        mg.props = kMaskShield;
         SubMask halfShield{};
         halfShield.words[0] = 0x00000000FFFFFFFFull;
         mg.cells.push_back(MaskCell{static_cast<std::uint32_t>(sci), halfShield});

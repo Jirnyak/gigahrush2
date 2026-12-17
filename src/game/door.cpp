@@ -95,40 +95,16 @@ void for_each_door_candidate(const Doors& doors, const vec3& pos, Fn&& fn) {
     for (std::uint32_t i = 0; i < doors.list.size(); ++i) fn(i);
 }
 
-bool door_has_hermetic_trait(const MaskGroup& g) {
-    return (g.props & kMaskHermetic) != 0u ||
-           g.mat == material_row("door_hermetic");
-}
-
 void cell_coords(std::uint32_t ci, int& x, int& y, int& z) {
     x = static_cast<int>(ci % kMacroDim);
     y = static_cast<int>((ci / kMacroDim) % kMacroDim);
     z = static_cast<int>(ci / (kMacroDim * kMacroDim));
 }
 
-bool group_touches_hermetic_room(const FloorRooms& rooms, const MaskGroup& g) {
-    static constexpr int kDirs[7][3] = {
-        {0, 0, 0},  {1, 0, 0},  {-1, 0, 0}, {0, 1, 0},
-        {0, -1, 0}, {0, 0, 1},  {0, 0, -1},
-    };
-    for (const MaskCell& mc : g.cells) {
-        if (mc.ci >= kMacroCells) continue;
-        int cx = 0, cy = 0, cz = 0;
-        cell_coords(mc.ci, cx, cy, cz);
-        for (const auto& d : kDirs) {
-            const RoomId rid = room_at(rooms, cx + d[0], cy + d[1], cz + d[2]);
-            if ((rooms.room_tags(rid) & kRoomTagHermetic) != 0u) return true;
-        }
-    }
-    return false;
-}
-
 MaskGroup column_group(std::uint8_t cx, std::uint8_t cy, std::uint8_t cz,
                        std::uint8_t h, CellType mat, std::uint8_t mechanism,
-                       const SubMask& leaf, const FloorRooms* rooms = nullptr) {
+                       const SubMask& leaf) {
     MaskGroup g;
-    g.props = kMaskDoor;
-    if (mat == material_row("door_hermetic")) g.props |= kMaskHermetic;
     g.mat = mat;
     g.mechanism = mechanism;
     const int wx = wrap_macro(cx);
@@ -140,8 +116,6 @@ MaskGroup column_group(std::uint8_t cx, std::uint8_t cy, std::uint8_t cz,
             static_cast<std::uint32_t>(
                 macro_index(wx, wy, wrap_macro(z))),
             leaf});
-    if (rooms != nullptr && group_touches_hermetic_room(*rooms, g))
-        g.props |= kMaskHermetic;
     g.centre = wrap_pos(
         vec3{(static_cast<float>(wx) + 0.5f) * kCellSize,
              (static_cast<float>(wy) + 0.5f) * kCellSize,
@@ -219,8 +193,7 @@ bool cell_or_neighbor_powered(const NetworkField& network,
 } // namespace
 
 void door_declare(Doors& doors, const std::vector<Doorway>& ways,
-                  const LiftEntrances& lifts, CellType leafMat,
-                  const FloorRooms* rooms) {
+                  const LiftEntrances& lifts, CellType leafMat) {
     doors.list.clear();
     for (auto& l : doors.lift) l = kNoPortal;
     if (leafMat >= kMatCount) {
@@ -238,7 +211,7 @@ void door_declare(Doors& doors, const std::vector<Doorway>& ways,
             continue;
         }
         doors.list.push_back(column_group(w.cx, w.cy, w.cz, w.h, leafMat,
-                                          /*mechanism=*/0, w.leaf, rooms));
+                                          /*mechanism=*/0, w.leaf));
     }
     if (shapeless != 0)
         std::fprintf(stderr,
@@ -273,7 +246,7 @@ void door_declare(Doors& doors, const std::vector<Doorway>& ways,
             static_cast<std::uint8_t>(wrap_macro(hcx + dx)),
             static_cast<std::uint8_t>(wrap_macro(hcy + dy)),
             static_cast<std::uint8_t>(wrap_macro(e.h)), /*h=*/1, leafMat,
-            /*mechanism=*/1, shaftWall, rooms));
+            /*mechanism=*/1, shaftWall));
     }
     rebuild_door_bins(doors);
 }
@@ -281,7 +254,7 @@ void door_declare(Doors& doors, const std::vector<Doorway>& ways,
 bool door_closed(const World& w, const MaskGroup& g) {
     const SubField<CellType>* f =
         w.subfields().find<CellType>(kSubMaterialName);
-    const bool hermetic = door_has_hermetic_trait(g);
+    const bool hermetic = door_in_hermetic_zone(w, g);
     bool hasLeaf = false;
     for (const MaskCell& mc : g.cells) {
         if (mc.ci >= kMacroCells) continue;
@@ -318,7 +291,7 @@ namespace {
 // чужая материя (косяки, вода) не трогается, полотно обтекает её честно.
 bool stamp_group(World& w, const MaskGroup& g,
                  std::vector<std::uint32_t>& dirty) {
-    const bool hermetic = door_has_hermetic_trait(g);
+    const bool hermetic = door_in_hermetic_zone(w, g);
     bool anyWrote = false;
     for (const MaskCell& mc : g.cells) {
         if (mc.ci >= kMacroCells) continue;
@@ -396,8 +369,7 @@ void door_publish_sound(const World& w, const MaskGroup& g, bool closing,
                         LayerId layer, NoiseField* noise,
                         std::uint32_t actor) {
     if (noise == nullptr) return;
-    const bool hermetic = door_in_hermetic_zone(w, g) ||
-                          (g.mat < kMatCount && kMatHardness[g.mat] == 65535u);
+    const bool hermetic = door_in_hermetic_zone(w, g);
     const bool heavyMetal =
         g.mat < kMatCount && kMatDensity[g.mat] >= 2500.0f;
     SoundRow row = SoundRow::Door;
@@ -442,8 +414,11 @@ std::uint32_t door_query_near_closed(const World& w, const Doors& doors,
 }
 
 bool door_in_hermetic_zone(const World& w, const MaskGroup& g) {
-    (void)w;
-    return door_has_hermetic_trait(g);
+    const FloorMasks& fm = w.masks();
+    for (const MaskCell& mc : g.cells)
+        if (mc.ci < kMacroCells && fm.shield_overlap(mc.ci, mc.allow.words))
+            return true;
+    return false;
 }
 
 bool door_powered(const World& w, const NetworkField* network, const MaskGroup& g,

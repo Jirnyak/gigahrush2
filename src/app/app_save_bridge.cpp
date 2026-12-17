@@ -384,8 +384,7 @@ void arrive_doors_nav(SaveBridgeCtx& ctx, const LiftRideState& lift, LayerId nl,
     const auto tD1 = std::chrono::steady_clock::now();
     game::floor_declare_doors(
         ctx.doors, ctx.currentFloor, *spec_for_floor(ctx.currentFloor),
-        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor),
-        &ctx.floorRooms);
+        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor));
     const auto tD2 = std::chrono::steady_clock::now();
     if (!lift.arrivedRestored) dress_lift_portals(ctx, nl);
     const auto tD3 = std::chrono::steady_clock::now();
@@ -597,8 +596,7 @@ void load_floor_initial(SaveBridgeCtx& ctx, LiftRideState& lift, int floorNo,
         report_floor_places(ctx.reg, ctx.floorRooms, l0, ctx.currentFloor);
         game::floor_declare_doors(
             ctx.doors, ctx.currentFloor, *spec_for_floor(ctx.currentFloor),
-            ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor),
-            &ctx.floorRooms);
+            ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor));
         if (!lift.arrivedRestored) dress_lift_portals(ctx, l0);
         begin_floor_nav(ctx.stack.layer(l0), ctx.currentFloor, ctx.nav,
                         ctx.lightBridge, ctx.prof.frameMark, &ctx.floorRooms,
@@ -1262,8 +1260,7 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     report_floor_places(ctx.reg, ctx.floorRooms, nl, ctx.currentFloor);
     game::floor_declare_doors(
         ctx.doors, ctx.currentFloor, *spec_for_floor(ctx.currentFloor),
-        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor),
-        &ctx.floorRooms);
+        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor));
     if (!lift.arrivedRestored) dress_lift_portals(ctx, nl);
     draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand,
                        "ЗАГРУЗКА СОХРАНЕНИЯ: НАВИГАЦИЯ И СВЕТ...", 0.60f);

@@ -54,7 +54,7 @@ int floor_ground_z();
 
 struct Doors;
 void floor_declare_doors(Doors& doors, int number, const FloorSpec& spec,
-                         unsigned seed, const FloorRooms* rooms = nullptr);
+                         unsigned seed);
 void floor_dress_lift_portals(Registry& reg, World& w, const Doors& doors,
                               int number, const FloorSpec& spec, unsigned seed,
                               LayerId layer, std::vector<std::uint32_t>& dirty);

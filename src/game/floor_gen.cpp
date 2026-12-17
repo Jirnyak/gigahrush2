@@ -75,11 +75,11 @@ static std::uint32_t floor_doorways(int number, const FloorSpec& spec, unsigned 
                                     std::vector<Doorway>& out);
 
 void floor_declare_doors(Doors& doors, int number, const FloorSpec& spec,
-                         unsigned seed, const FloorRooms* rooms) {
+                         unsigned seed) {
     std::vector<Doorway> ways;
     floor_doorways(number, spec, seed, ways);
     door_declare(doors, ways, floor_lift_entrances(spec.kind, number, seed),
-                 kFloorModules[kind_row(spec)].doorMaterial, rooms);
+                 kFloorModules[kind_row(spec)].doorMaterial);
 }
 
 void floor_dress_lift_portals(Registry& reg, World& w, const Doors& doors,
@@ -163,7 +163,6 @@ void shield_lift_shafts(World& world) {
         std::uint8_t ca8 = 0, cb8 = 0;
         fast_hub_cell(node, ca8, cb8);
         MaskGroup g;
-        g.props = kMaskShield;
         g.cells.reserve(static_cast<std::size_t>(kMacroDim) * 9u);
         float ctr[3]{0.0f, 0.0f, 0.0f};
         ctr[frame.tanA] = (static_cast<float>(ca8) + 0.5f) * kCellSize;
@@ -226,7 +225,6 @@ void shield_hermetic_zones(World& world, const FloorRooms& rooms,
         };
 
         MaskGroup g;
-        g.props = kMaskShield;
         const RoomBox& b0 = rboxes[0];
         float sumX = 0.0f, sumY = 0.0f, sumZ = 0.0f, vol = 0.0f;
         std::size_t shellEst = 0u;
@@ -302,7 +300,6 @@ void shield_hermetic_zones(World& world, const FloorRooms& rooms,
                           hermetic_side(sideB[0], sideB[1], sideB[2]);
         if (!herm) continue;
         MaskGroup g;
-        g.props = kMaskShield;
         g.cells.reserve(static_cast<std::size_t>(w.h));
         const int rawBase[3] = {w.cx, w.cy, w.cz};
         const int base[3] = {wrap_macro(w.cx), wrap_macro(w.cy), wrap_macro(w.cz)};

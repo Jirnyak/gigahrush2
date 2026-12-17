@@ -189,7 +189,6 @@ void arbitrary_shape_door() {
     World w;
     Doors d;
     MaskGroup g;
-    g.props = kMaskDoor;
     g.mat = material_row("door_steel");
     SubMask plate; // стенка sx==0: 8×8 = 64 атома, толщина 0.25 м
     for (int sz = 0; sz < kSubDim; ++sz)
@@ -456,7 +455,6 @@ void invalid_ids_nonfinite_and_torus_query() {
 void stamp_preserves_foreign_matter_and_clears_stains() {
     World w;
     MaskGroup g;
-    g.props = kMaskDoor;
     g.mat = material_row("door_steel");
     SubMask plate;
     for (int sz = 0; sz < kSubDim; ++sz)
@@ -503,7 +501,6 @@ void stamp_preserves_foreign_matter_and_clears_stains() {
 void door_close_respects_layers_and_nonfinite_bodies() {
     World w;
     MaskGroup g;
-    g.props = kMaskDoor;
     g.mat = material_row("door_steel");
     SubMask plate;
     for (int sz = 0; sz < kSubDim; ++sz)
@@ -539,7 +536,7 @@ void door_close_respects_layers_and_nonfinite_bodies() {
     CHECK(door_close(w, g, reg, 0, dirty));
 }
 
-void hermetic_orthogonal_to_shield_and_medium() {
+void hermetic_door_is_portal_under_shield() {
     World w;
     SubMask plate;
     for (int sz = 0; sz < kSubDim; ++sz)
@@ -548,46 +545,42 @@ void hermetic_orthogonal_to_shield_and_medium() {
     const std::uint32_t ci =
         static_cast<std::uint32_t>(macro_index(18, 18, 10));
 
-    MaskGroup shieldOnly;
-    shieldOnly.props = kMaskShield;
-    shieldOnly.cells = {MaskCell{ci, plate}};
-    w.masks().groups = {shieldOnly};
+    MaskGroup shield;
+    shield.cells = {MaskCell{ci, plate}};
+    w.masks().groups = {shield};
     w.masks().rebuild_shield_cache();
 
-    MaskGroup steelInShield;
-    steelInShield.props = kMaskDoor;
-    steelInShield.mat = material_row("door_steel");
-    steelInShield.cells = {MaskCell{ci, plate}};
-    steelInShield.centre = vec3{18.5f * kCellSize, 18.5f * kCellSize, 10.5f * kCellSize};
+    MaskGroup herm;
+    herm.mat = material_row("door_steel");
+    herm.cells = {MaskCell{ci, plate}};
+    herm.centre = vec3{18.5f * kCellSize, 18.5f * kCellSize, 10.5f * kCellSize};
 
-    MaskGroup hermNoShield;
-    hermNoShield.props = kMaskDoor | kMaskHermetic;
-    hermNoShield.mat = material_row("door_hermetic");
-    hermNoShield.cells = {MaskCell{ci, plate}};
-    hermNoShield.centre = steelInShield.centre;
+    MaskGroup plain;
+    plain.mat = material_row("door_hermetic");
+    plain.cells = {MaskCell{
+        static_cast<std::uint32_t>(macro_index(24, 18, 10)), plate}};
+    plain.centre = vec3{24.5f * kCellSize, 18.5f * kCellSize, 10.5f * kCellSize};
 
-    MaskGroup matHerm;
-    matHerm.props = kMaskDoor;
-    matHerm.mat = material_row("door_hermetic");
-    matHerm.cells = {MaskCell{ci, plate}};
+    CHECK(door_in_hermetic_zone(w, herm));
+    CHECK(!door_in_hermetic_zone(w, plain));
 
-    CHECK(!door_in_hermetic_zone(w, steelInShield));
-    CHECK(door_in_hermetic_zone(w, hermNoShield));
-    CHECK(door_in_hermetic_zone(w, matHerm));
-
-    FloorRooms fr;
-    rooms_reset(fr);
-    const RoomBox hbox{30, 30, 10, 2, 2, 2};
-    (void)room_declare(fr, &hbox, 1, kRoomTagHermetic, 0u);
-    std::vector<Doorway> ways;
-    ways.push_back(Doorway{5, 10, 10, 1, 0, plate});
-    ways.push_back(Doorway{32, 30, 10, 1, 0, plate});
-    LiftEntrances noLifts;
-    for (auto& le : noLifts) le = LiftEntrance{0, -1};
-    Doors d;
-    door_declare(d, ways, noLifts, material_row("door_steel"), &fr);
-    CHECK(!door_in_hermetic_zone(w, d.list[0]));
-    CHECK(door_in_hermetic_zone(w, d.list[1]));
+    {
+        World wz;
+        FloorRooms fr;
+        rooms_reset(fr);
+        const RoomBox hbox{30, 30, 10, 2, 2, 2};
+        (void)room_declare(fr, &hbox, 1, kRoomTagHermetic, 0u);
+        std::vector<Doorway> ways;
+        ways.push_back(Doorway{5, 10, 10, 1, 0, plate});
+        ways.push_back(Doorway{32, 30, 10, 1, 0, plate});
+        stamp_protection(wz, fr, ways);
+        LiftEntrances noLifts;
+        for (auto& le : noLifts) le = LiftEntrance{0, -1};
+        Doors d;
+        door_declare(d, ways, noLifts, material_row("door_steel"));
+        CHECK(!door_in_hermetic_zone(wz, d.list[0]));
+        CHECK(door_in_hermetic_zone(wz, d.list[1]));
+    }
 
     CellType* pg = materialize_sub_page(w, ci);
     for (int sz = 0; sz < kSubDim; ++sz)
@@ -597,22 +590,22 @@ void hermetic_orthogonal_to_shield_and_medium() {
 
     Registry reg;
     std::vector<std::uint32_t> dirty;
-    CHECK(door_close(w, hermNoShield, reg, 0, dirty));
-    CHECK(door_closed(w, hermNoShield));
+    CHECK(door_close(w, herm, reg, 0, dirty));
+    CHECK(door_closed(w, herm));
     CHECK(gas_frac_at(w, ci) == 0.0f);
-    CHECK(sub_material_at(w, 18, 18, 10, 3, 2, 2) == material_row("door_hermetic"));
+    CHECK(sub_material_at(w, 18, 18, 10, 3, 2, 2) == material_row("door_steel"));
 
     w.grid().mask(18, 18, 10).clear(sub_bit(3, 2, 2));
     pg[sub_bit(3, 2, 2)] = kCellAir;
-    CHECK(!door_closed(w, hermNoShield));
+    CHECK(!door_closed(w, herm));
 
-    door_open(w, hermNoShield, dirty);
-    CHECK(!door_closed(w, hermNoShield));
+    door_open(w, herm, dirty);
+    CHECK(!door_closed(w, herm));
     CHECK(w.grid().masks()[ci].empty());
 
     NetworkField unbuiltNet;
-    CHECK(door_powered(w, nullptr, hermNoShield, 0u));
-    CHECK(door_powered(w, &unbuiltNet, hermNoShield, 0u));
+    CHECK(door_powered(w, nullptr, herm, 0u));
+    CHECK(door_powered(w, &unbuiltNet, herm, 0u));
 
     w.grid().fill_cell(17, 18, 10, material_row("concrete"));
     NetworkTopology topo;
@@ -622,10 +615,10 @@ void hermetic_orthogonal_to_shield_and_medium() {
     NetworkField net;
     bake_network_field(topo, w.grid(), net);
     (void)network_set_node_enabled(net, srcId, false, 0u);
-    CHECK(!door_powered(w, &net, hermNoShield, 0u));
-    CHECK(door_powered(w, &net, steelInShield, 0u));
+    CHECK(!door_powered(w, &net, herm, 0u));
+    CHECK(door_powered(w, &net, plain, 0u));
     (void)network_set_node_enabled(net, srcId, true, 0u);
-    CHECK(door_powered(w, &net, hermNoShield, 0u));
+    CHECK(door_powered(w, &net, herm, 0u));
 }
 
 } // namespace doors_test
@@ -641,6 +634,6 @@ static void test_doors_all() {
     doors_test::invalid_ids_nonfinite_and_torus_query();
     doors_test::stamp_preserves_foreign_matter_and_clears_stains();
     doors_test::door_close_respects_layers_and_nonfinite_bodies();
-    doors_test::hermetic_orthogonal_to_shield_and_medium();
+    doors_test::hermetic_door_is_portal_under_shield();
     std::printf("doors suite done (материя, не состояние)\n");
 }

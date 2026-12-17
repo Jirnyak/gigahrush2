@@ -156,7 +156,6 @@ void build_shield_from_masks(const FloorMasks& masks,
 
     merged.clear();
     for (const MaskGroup& g : masks.groups) {
-        if ((g.props & kMaskShield) == 0u) continue;
         for (const MaskCell& mc : g.cells) {
             if (mc.ci >= kMacroCells || mc.allow.empty()) continue;
             merged.push_back(mc);

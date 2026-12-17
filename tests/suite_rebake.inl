@@ -602,7 +602,6 @@ void network_system_end_to_end() {
 
     Doors testDoors;
     MaskGroup hermDoor;
-    hermDoor.props = kMaskDoor | kMaskHermetic;
     hermDoor.mat = material_row("door_steel");
     hermDoor.mechanism = 0u;
     SubMask leaf{};
@@ -612,7 +611,6 @@ void network_system_end_to_end() {
     hermDoor.centre = vec3{14.5f * kCellSize, 10.5f * kCellSize, 5.5f * kCellSize};
     testDoors.list.push_back(hermDoor);
     MaskGroup hermZone;
-    hermZone.props = kMaskShield;
     hermZone.cells.push_back(
         MaskCell{static_cast<std::uint32_t>(macro_index(14, 10, 5)), leaf});
     w.masks().groups.push_back(hermZone);

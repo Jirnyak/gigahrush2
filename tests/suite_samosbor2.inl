@@ -564,7 +564,6 @@ static void test_samosbor2_all() {
         SubMask full;
         for (int b = 0; b < kSubVoxels; ++b) full.set(b);
         MaskGroup door;
-        door.props = kMaskDoor;
         door.mat = material_row("door_steel");
         door.mechanism = 0u;
         door.cells.push_back(MaskCell{
@@ -667,7 +666,6 @@ static void test_samosbor2_all() {
         CHECK(reg.get<MobRef>(mobE).hp < 100);
 
         MaskGroup shieldVol;
-        shieldVol.props = kMaskShield;
         shieldVol.cells.push_back(MaskCell{
             static_cast<std::uint32_t>(macro_index(40, 22, kTestGroundZ)),
             full});
@@ -684,7 +682,6 @@ static void test_samosbor2_all() {
         std::uint8_t hcy = 0;
         fast_hub_cell(0, hcx, hcy);
         MaskGroup liftDoor;
-        liftDoor.props = kMaskDoor;
         liftDoor.mat = material_row("door_steel");
         liftDoor.mechanism = 1u;
         liftDoor.cells.push_back(MaskCell{
@@ -722,10 +719,11 @@ static void test_samosbor2_all() {
         const std::uint32_t roomLiftCi =
             static_cast<std::uint32_t>(macro_index(49, 22, kTestGroundZ));
         MaskGroup roomLiftDoor;
-        roomLiftDoor.props = kMaskDoor | kMaskHermetic;
         roomLiftDoor.mat = material_row("door_hermetic");
         roomLiftDoor.mechanism = 1u;
         roomLiftDoor.cells = {MaskCell{roomLiftCi, full}};
+        w.masks().groups.push_back(roomLiftDoor);
+        w.masks().rebuild_shield_cache();
         const std::span<const MaskGroup> roomLiftSpan(&roomLiftDoor, 1);
         const vec3 insideLiftHerm = ground_pos(52, 22);
         CHECK(!room_hermetic_sealed(w, rooms, roomLiftSpan, &door_closed,

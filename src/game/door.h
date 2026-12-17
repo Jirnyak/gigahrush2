@@ -27,7 +27,7 @@ inline constexpr std::size_t kDoorBinCount =
     static_cast<std::size_t>(kDoorBinDim) * kDoorBinDim * kDoorBinDim;
 
 struct Doors {
-    std::vector<MaskGroup> list; // props=kMaskDoor; ГДЕ (cells) и ЧЕМ (mat)
+    std::vector<MaskGroup> list;
     // Лифтовые створки по хабам [0, kFastHubsPerFloor) — индексы в list.
     std::uint32_t lift[4] = {kNoPortal, kNoPortal, kNoPortal, kNoPortal};
     std::vector<std::uint32_t> binOffsets; // kDoorBinCount + 1, пуст до door_declare
@@ -40,8 +40,7 @@ struct DoorRef {
 };
 
 void door_declare(Doors& doors, const std::vector<Doorway>& ways,
-                  const LiftEntrances& lifts, CellType leafMat,
-                  const FloorRooms* rooms = nullptr);
+                  const LiftEntrances& lifts, CellType leafMat);
 
 // «Закрыта» — вопрос к миру (закон 2): в allow-битах группы есть
 // субвоксели её материала.

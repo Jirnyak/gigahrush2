@@ -927,7 +927,6 @@ static void test_fast_travel() {
             for (int b = 0; b < kSubVoxels; ++b)
                 if ((b / (kSubDim * kSubDim)) < kSubDim / 2) lowHalf.set(b);
             MaskGroup pg2;
-            pg2.props = kMaskShield;
             pg2.cells.push_back(MaskCell{
                 static_cast<std::uint32_t>(macro_index(hx2, hy2, hz2)),
                 lowHalf});
@@ -4267,7 +4266,6 @@ static void test_wave3a_regressions() {
         w.grid().set_cell(127, 127, 3, material_row("door_steel"));
         Doors fd;
         MaskGroup dg{};
-        dg.props = kMaskDoor;
         dg.mat = material_row("door_steel");
         dg.centre = vec3{255.0f, 255.0f, 7.0f};
         SubMask dm{};

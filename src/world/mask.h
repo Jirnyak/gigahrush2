@@ -10,12 +10,6 @@
 
 namespace giga {
 
-// Свойства группы — битовые флаги: одна группа вправе быть и дверью, и
-// щитом (неразрушимая гермоворота) без второй записи.
-inline constexpr std::uint8_t kMaskShield = 1u << 0;
-inline constexpr std::uint8_t kMaskDoor = 1u << 1;
-inline constexpr std::uint8_t kMaskHermetic = 1u << 2;
-
 // «Эти субвоксели мои» — форма маски в клетке. Полная клетка = full-маска.
 struct MaskCell {
     std::uint32_t ci = 0; // macro_index клетки
@@ -23,7 +17,6 @@ struct MaskCell {
 };
 
 struct MaskGroup {
-    std::uint8_t props = 0;     // kMaskShield | kMaskDoor
     CellType mat = 0;           // ЧЕМ (двери); 0 у чистого щита
     std::uint8_t mechanism = 0;
     // Представитель объёма для прицела и дистанций — ВЫВЕДЕН при
@@ -47,7 +40,6 @@ struct FloorMasks {
         shieldCellBits_.assign(kMacroCells / 64, 0ull);
         shieldSub_.clear();
         for (const MaskGroup& g : groups) {
-            if (!(g.props & kMaskShield)) continue;
             for (const MaskCell& mc : g.cells) {
                 shieldCellBits_[mc.ci >> 6] |= 1ull << (mc.ci & 63u);
                 shieldSub_.push_back({mc.ci, mc.allow});
