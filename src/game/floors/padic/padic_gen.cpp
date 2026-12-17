@@ -887,15 +887,13 @@ void stamp_stair(MacroGrid& g, SubField<CellType>& sm, const PlanStair& st,
 
 }
 
-void padic_declare_rules(World& world, int, const FloorSpec&,
-                         std::uint32_t) {
+void padic_declare_rules(World& world, int, std::uint32_t) {
     world.subfields().get_or_create<CellType>(kSubMaterialName);
     world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
     world.gravity().regime = kPadicGravity;
 }
 
-void padic_apply_rules(World& world, int number, const FloorSpec&,
-                       std::uint32_t seed) {
+void padic_apply_rules(World& world, int number, std::uint32_t seed) {
     Plan p;
     build_plan(p, seed, number);
 
@@ -1015,8 +1013,7 @@ void padic_apply_rules(World& world, int number, const FloorSpec&,
     }
 }
 
-void generate_padic_floor(World& world, int number, const FloorSpec&,
-                          std::uint32_t seed) {
+void generate_padic_floor(World& world, int number, std::uint32_t seed) {
     MacroGrid& g = world.grid();
     SubField<CellType>& sm =
         world.subfields().get_or_create<CellType>(kSubMaterialName);
@@ -1106,8 +1103,7 @@ std::uint32_t padic_secrets(int number, std::uint32_t seed,
     return static_cast<std::uint32_t>(p.secrets.size());
 }
 
-std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out,
-                          const FloorSpec* spec) {
+std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out) {
     Plan p;
     build_plan(p, seed, number);
 
@@ -1167,7 +1163,7 @@ std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out,
                 static_cast<std::uint8_t>(b),
                 6u, 2u, static_cast<std::uint8_t>(kStorey)};
             const std::uint16_t owner =
-                floor_room_owner(spec, seed, number, n, 0u);
+                floor_room_owner(seed, number, n, 0u);
             if (room_declare(out, &landing, 1, 0u, owner, declStair) != kNoRoom)
                 ++n;
         }
@@ -1180,7 +1176,7 @@ std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out,
                         w8(bx + 17), w8(by - 2), static_cast<std::uint8_t>(b),
                         13u, 2u, static_cast<std::uint8_t>(kStorey)};
                     const std::uint16_t owner =
-                        floor_room_owner(spec, seed, number, n, 0u);
+                        floor_room_owner(seed, number, n, 0u);
                     if (room_declare(out, &collector, 1, 0u, owner,
                                      declared[kRoleBasementCollector]) != kNoRoom)
                         ++n;
@@ -1196,7 +1192,7 @@ std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out,
                         w8(bx + 17), w8(by - 2), static_cast<std::uint8_t>(b),
                         13u, 2u, static_cast<std::uint8_t>(kStorey)};
                     const std::uint16_t owner =
-                        floor_room_owner(spec, seed, number, n, 0u);
+                        floor_room_owner(seed, number, n, 0u);
                     if (room_declare(out, &well, 1, 0u, owner,
                                      declared[kRoleAtticWell]) != kNoRoom)
                         ++n;
@@ -1228,7 +1224,7 @@ std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out,
             }
             const std::uint16_t tag = tags[role];
             const std::uint16_t owner =
-                floor_room_owner(spec, seed, number, n, tag);
+                floor_room_owner(seed, number, n, tag);
             if (room_declare(out, &box, 1, tag, owner,
                              declared[role]) != kNoRoom)
                 ++n;

@@ -743,13 +743,13 @@ CantinaRect cantina_s2_rect(int number, std::uint32_t seed) {
     return kS2Rects[ca_layout_of(seed, number).s2Idx];
 }
 
-void cantina_declare_rules(World& world, int, const FloorSpec&, std::uint32_t) {
+void cantina_declare_rules(World& world, int, std::uint32_t) {
     world.subfields().get_or_create<CellType>(kSubMaterialName);
     world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
     world.gravity().regime = kCantinaGravity;
 }
 
-void cantina_apply_rules(World& world, int, const FloorSpec&, std::uint32_t) {
+void cantina_apply_rules(World& world, int, std::uint32_t) {
     const MacroGrid& g = world.grid();
     const CellType waterMat = mats().water;
     const CellType fuelMat = mats().fuel;
@@ -783,8 +783,7 @@ void cantina_apply_rules(World& world, int, const FloorSpec&, std::uint32_t) {
     }
 }
 
-void generate_cantina_floor(World& world, int number, const FloorSpec&,
-                            std::uint32_t seed) {
+void generate_cantina_floor(World& world, int number, std::uint32_t seed) {
     const CaSeedLayout lay = ca_layout_of(seed, number);
     MacroGrid& g = world.grid();
     SubField<CellType>& sm =
@@ -847,8 +846,7 @@ std::uint32_t cantina_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
     return static_cast<std::uint32_t>(out.size());
 }
 
-std::uint32_t cantina_rooms(int number, std::uint32_t seed, FloorRooms& out,
-                            const FloorSpec* spec) {
+std::uint32_t cantina_rooms(int number, std::uint32_t seed, FloorRooms& out) {
     std::uint32_t n = 0u;
     std::uint32_t idx = 0u;
     auto decl = [&](int x, int y, int z, int sx, int sy, int sz,
@@ -858,7 +856,7 @@ std::uint32_t cantina_rooms(int number, std::uint32_t seed, FloorRooms& out,
                           static_cast<std::uint8_t>(sy),
                           static_cast<std::uint8_t>(sz)};
         const std::uint16_t owner =
-            floor_room_owner(spec, seed, number, idx++, tags);
+            floor_room_owner(seed, number, idx++, tags);
         if (room_declare(out, &box, 1, tags, owner, v) != kNoRoom) ++n;
     };
 

@@ -57,11 +57,11 @@ static std::size_t kind_row(FloorKind kind) {
 
 static std::size_t kind_row(const FloorSpec& spec) { return kind_row(spec.kind); }
 
-const FloorSpec& floor_spec(FloorKind kind) { return *kFloorModules[kind_row(kind)].rules; }
+const FloorSpec& floor_spec(FloorKind kind) { return kFloorModules[kind_row(kind)].rules; }
 
 void floor_declare_rules(World& world, int number, const FloorSpec& spec,
                          unsigned seed) {
-    kFloorModules[kind_row(spec)].declareRules(world, number, spec, seed);
+    kFloorModules[kind_row(spec)].declareRules(world, number, seed);
 }
 
 static LiftEntrances floor_lift_entrances(FloorKind kind, int number, unsigned seed) {
@@ -100,7 +100,7 @@ std::uint32_t module_gen_version(FloorKind kind) {
 
 void generate_floor(World& world, int number, const FloorSpec& spec,
                     unsigned seed) {
-    kFloorModules[kind_row(spec)].generate(world, number, spec, seed);
+    kFloorModules[kind_row(spec)].generate(world, number, seed);
     // Лифтовые столбы — поверх любого модуля (вывод у stamp_lift_pillars).
     stamp_lift_pillars(world, number, spec, seed);
 }
@@ -109,14 +109,14 @@ void generate_floor(World& world, int number, const FloorSpec& spec,
 void rooms_build(FloorRooms& rooms, int number, const FloorSpec& spec,
                  unsigned seed) {
     rooms_reset(rooms);
-    (void)kFloorModules[kind_row(spec)].rooms(number, seed, rooms, &spec);
+    (void)kFloorModules[kind_row(spec)].rooms(number, seed, rooms);
 }
 
 void rooms_declare(FloorRooms& rooms, int number, const FloorSpec& spec,
                    unsigned seed) {
     rooms_reset(rooms);
     const std::uint32_t n =
-        kFloorModules[kind_row(spec)].rooms(number, seed, rooms, &spec);
+        kFloorModules[kind_row(spec)].rooms(number, seed, rooms);
     std::size_t cells = 0;
     for (const RoomFeature& f : rooms.features) cells += f.cells;
     std::printf("[rooms] %s floor %d: %u rooms, %zu cells\n", spec.name, number,
@@ -408,17 +408,17 @@ void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,
 
 void floor_apply_rules(World& world, int number, const FloorSpec& spec,
                        unsigned seed) {
-    kFloorModules[kind_row(spec)].applyRules(world, number, spec, seed);
+    kFloorModules[kind_row(spec)].applyRules(world, number, seed);
 }
 
 std::uint32_t floor_place_content(const FloorPlaceCtx& ctx) {
     const auto t0 = std::chrono::steady_clock::now();
-    const std::uint32_t n = kFloorModules[kind_row(ctx.spec)].place(ctx);
+    const std::uint32_t n = kFloorModules[kind_row(ctx.kind)].place(ctx);
     const float ms = std::chrono::duration<float, std::milli>(
                          std::chrono::steady_clock::now() - t0)
                          .count();
     std::printf("[content] %s floor %d: %u вещей поставил модуль, %.0f ms\n",
-                ctx.spec.name, ctx.number, n, ms);
+                floor_spec(ctx.kind).name, ctx.number, n, ms);
     return n;
 }
 

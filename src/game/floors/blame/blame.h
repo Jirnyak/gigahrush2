@@ -20,28 +20,21 @@ inline constexpr GravityRegime kBlameGravity = GravityRegime::NegZ;
 
 inline constexpr int kBlameGroundCoord = 3;
 
-inline constexpr FloorSpec kBlameRules{
-    FloorKind::Blame, "Blame", 24, {1, 1, 2, 1, 5}, 0.80f, 16, 70
-};
 
 inline constexpr std::uint32_t kBlameGenVersion = 15;
 
-void blame_declare_rules(World& world, int number, const FloorSpec& spec,
-                         std::uint32_t seed);
+void blame_declare_rules(World& world, int number, std::uint32_t seed);
 
-void blame_apply_rules(World& world, int number, const FloorSpec& spec,
-                       std::uint32_t seed);
+void blame_apply_rules(World& world, int number, std::uint32_t seed);
 
-void generate_blame_floor(World& world, int number, const FloorSpec& spec,
-                          std::uint32_t seed);
+void generate_blame_floor(World& world, int number, std::uint32_t seed);
 
 struct Doorway;
 std::uint32_t blame_doorways(int number, std::uint32_t seed,
                              std::vector<Doorway>& out);
 
 struct FloorRooms;
-std::uint32_t blame_rooms(int number, std::uint32_t seed, FloorRooms& out,
-                          const FloorSpec* spec = nullptr);
+std::uint32_t blame_rooms(int number, std::uint32_t seed, FloorRooms& out);
 
 std::uint32_t blame_place(const FloorPlaceCtx& ctx);
 

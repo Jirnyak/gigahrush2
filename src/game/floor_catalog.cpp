@@ -4,7 +4,6 @@
 
 namespace giga::game {
 
-static_assert(sizeof(FloorClaimRow) == 8, "FloorClaimRow ABI: 8 bytes");
 static_assert(kFloorClaims.size() == kFloorClaimCount,
               "kFloorClaims size must match kFloorClaimCount");
 static_assert(kFloorRideMs.size() == kFloorClaimCount,

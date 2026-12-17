@@ -21,27 +21,20 @@ inline constexpr GravityRegime kPadicGravity = GravityRegime::NegZ;
 
 inline constexpr int kPadicGroundCoord = 3;
 
-inline constexpr FloorSpec kPadicRules{
-    FloorKind::Padic, "Padic", 10, {0, 0, 1, 0, 9}, 1.00f, 20, 80
-};
 
 inline constexpr std::uint32_t kPadicGenVersion = 13;
 
-void padic_declare_rules(World& world, int number, const FloorSpec& spec,
-                         std::uint32_t seed);
+void padic_declare_rules(World& world, int number, std::uint32_t seed);
 
-void padic_apply_rules(World& world, int number, const FloorSpec& spec,
-                       std::uint32_t seed);
+void padic_apply_rules(World& world, int number, std::uint32_t seed);
 
-void generate_padic_floor(World& world, int number, const FloorSpec& spec,
-                          std::uint32_t seed);
+void generate_padic_floor(World& world, int number, std::uint32_t seed);
 
 struct Doorway;
 std::uint32_t padic_doorways(int number, std::uint32_t seed, std::vector<Doorway>& out);
 
 struct FloorRooms;
-std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out,
-                          const FloorSpec* spec = nullptr);
+std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out);
 
 struct PadicSecretSpot {
     std::uint8_t x, y, z;

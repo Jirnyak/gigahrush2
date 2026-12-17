@@ -167,13 +167,13 @@ orthogonal pieces, so identity, content, and residency stay decoupled:
   number, kind, seed)` registers a module's identity + how to (re)build it,
   without loading it; `ensure_loaded(number)` materializes it on demand;
   `travel(...)` rides the elevator load-first. See **Streaming** below.
-- **`FloorSpec`** ([src/game/floor_spec.h](src/game/floor_spec.h)) is a module's
-  rule-set row (population, faction mix, hostility, age window, device bands,
-  crate mix) — the "local modifiers" of the boundary above. **Each row lives in
-  its module's manifest** (`kPadicRules`, `kBlameRules`, `kKhrushiRules`);
-  `floor_gen.cpp` (`kFloorRules`) hands it out as `floor_spec(kind)`, while
-  `floor_spec.cpp` holds the V-shape depth math (`floor_depth01` /
-  `floor_danger` / `floor_mob_count` / `floor_mob_tier`). `FloorKind` names
+- **`FloorSpec`** ([src/game/floor_spec.h](src/game/floor_spec.h)) — начальные
+  условия этажа: население, доли фракций, опасность, окно возраста. Числа —
+  столбцы `population`, `mix`, `danger`, `age_lo`, `age_hi` строки
+  `data/floors.csv`; `tools/gen_floor_table.py` кладёт их в строку
+  `kFloorModules`, шов отдаёт её как `floor_spec(kind)`. В манифестах модулей
+  своих чисел этажа нет. `FloorSpec` идёт к сносу: начальные условия станут
+  столбом этажей макропопа ([BASIS.md](BASIS.md) §8 п.3). `FloorKind` names
   MODULES only — one value per folder (`Padic`, `Blame`, `Khrushi`), held
   one-to-one by `source_rules` (owner, 2026-11-29: the four folderless
   archetypes Residential/Commercial/Industrial/Derelict, all drawn by padic under

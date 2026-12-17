@@ -329,8 +329,7 @@ constexpr VtFurnSpec kVtVerbFurn[] = {
 
 }
 
-std::uint32_t vent_tower_rooms(int number, std::uint32_t seed, FloorRooms& out,
-                               const FloorSpec* spec) {
+std::uint32_t vent_tower_rooms(int number, std::uint32_t seed, FloorRooms& out) {
     std::uint32_t n = 0u;
 
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
@@ -351,7 +350,7 @@ std::uint32_t vent_tower_rooms(int number, std::uint32_t seed, FloorRooms& out,
                 RoomBox{w8(cx + 2), w8(cy - 1), z0, 3u, 3u, kVtRoomH},
             };
             const std::uint16_t owner =
-                floor_room_owner(spec, seed, number, n, 0u);
+                floor_room_owner(seed, number, n, 0u);
             if (room_declare(out, ring, 4, 0u, owner, declLift) != kNoRoom) ++n;
         }
 
@@ -363,7 +362,7 @@ std::uint32_t vent_tower_rooms(int number, std::uint32_t seed, FloorRooms& out,
         const RoomBox hermBox{w8(cx - 3), w8(cy + dSign * 11 - 2), 3u, 7u, 5u,
                               kVtRoomH};
         const std::uint16_t hOwner =
-            floor_room_owner(spec, seed, number, n, kRoomTagHermetic);
+            floor_room_owner(seed, number, n, kRoomTagHermetic);
         if (room_declare(out, &hermBox, 1, kRoomTagHermetic, hOwner, declHerm) !=
             kNoRoom)
             ++n;
@@ -386,7 +385,7 @@ std::uint32_t vent_tower_rooms(int number, std::uint32_t seed, FloorRooms& out,
         };
         for (const RoomBox& tb : tierBoxes) {
             const std::uint16_t owner =
-                floor_room_owner(spec, seed, number, n, 0u);
+                floor_room_owner(seed, number, n, 0u);
             if (room_declare(out, &tb, 1, 0u, owner, declTier) != kNoRoom) ++n;
         }
     }
@@ -398,7 +397,7 @@ std::uint32_t vent_tower_rooms(int number, std::uint32_t seed, FloorRooms& out,
         const RoomBox machBox{w8(mx - 7), w8(kVtMachEastY - 7), 3u, 15u, 15u,
                               kVtRoomH};
         if (room_declare(out, &machBox, 1, 0u,
-                         floor_room_owner(spec, seed, number, n, 0u),
+                         floor_room_owner(seed, number, n, 0u),
                          declMach) != kNoRoom)
             ++n;
     }
@@ -407,7 +406,7 @@ std::uint32_t vent_tower_rooms(int number, std::uint32_t seed, FloorRooms& out,
     declShop[kVerbStore] = 20;
     const RoomBox shopBox{74u, 100u, 3u, 13u, 13u, kVtRoomH};
     if (room_declare(out, &shopBox, 1, 0u,
-                     floor_room_owner(spec, seed, number, n, 0u),
+                     floor_room_owner(seed, number, n, 0u),
                      declShop) != kNoRoom)
         ++n;
 
@@ -416,7 +415,7 @@ std::uint32_t vent_tower_rooms(int number, std::uint32_t seed, FloorRooms& out,
     declPump[kVerbToilet] = 18;
     const RoomBox pumpBox{28u, 3u, 3u, 9u, 7u, kVtRoomH};
     if (room_declare(out, &pumpBox, 1, 0u,
-                     floor_room_owner(spec, seed, number, n, 0u),
+                     floor_room_owner(seed, number, n, 0u),
                      declPump) != kNoRoom)
         ++n;
 

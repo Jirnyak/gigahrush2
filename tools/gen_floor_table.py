@@ -3,17 +3,22 @@
 
 РЕЕСТР ЭТАЖЕЙ (core-closure §00, шаг Э1; CANON S35 п.2 — строка реестра вместо правок ядра).
 
-data/floors.csv — строка «этаж N → модуль M»: `number`, `module`, `start`, `ride_ms`, `door`, `shaft`, `note`.
+data/floors.csv — строка «этаж N → модуль M»: `number`, `module`, `start`, `ride_ms`, `door`, `shaft`,
+`population`, `mix`, `danger`, `age_lo`, `age_hi`, `note`.
   `door` — материал дверей этажа (полотна проёмов и створок лифта) по имени строки
   data/materials.csv: ядро не называет строк контента (core-closure Р14).
   `shaft` — материал стен шахты лифта и перекрытий кабины, неподвижное твёрдое.
   `module` — папка src/game/floors/<module>/ с манифестом <module>.h; `ride_ms` — время перегона
   лифта по шахте этого этажа в мс (физический вывод в `note`). `start` = 1 ровно у одной строки — этаж старта новой игры.
+  Начальные условия этажа (BASIS.md системы 28 и 30): `population` — сколько записей жителей раскатать
+  на этаж; `mix` — доли контроля фракций `Имя:вес|Имя:вес` по именам `Faction` (src/game/faction.h,
+  до `Own`), они же веса хозяев комнат; `danger` — опасность этажа 0..1; `age_lo`..`age_hi` — окно
+  возраста раскатки.
 
 Перечисление FloorKind — модули в порядке первого упоминания (дописывать строки в конец:
 номер вида едет в ключ файла этажа). Манифест обязан объявить
   generate_<m>_floor, <m>_declare_rules, <m>_apply_rules, <m>_rooms, <m>_doorways,
-  <m>_place, k<M>Gravity, k<M>GroundCoord, k<M>GenVersion, k<M>Rules;
+  <m>_place, k<M>Gravity, k<M>GroundCoord, k<M>GenVersion;
 <m>_bake_antourage — по желанию.
 
 Отказы: номер дважды; не ровно один старт; модуль без папки или манифеста; манифест без
@@ -32,8 +37,11 @@ FLOORS_CSV = os.path.join(REPO, "data", "floors.csv")
 FLOORS_DIR = os.path.join(REPO, "src", "game", "floors")
 KIND_H = os.path.join(REPO, "src", "game", "floor_kind.h")
 MODULES_H = os.path.join(REPO, "src", "game", "floor_modules.h")
-EXPECTED_COLS = ["number", "module", "start", "ride_ms", "door", "shaft", "note"]
+EXPECTED_COLS = ["number", "module", "start", "ride_ms", "door", "shaft",
+                 "population", "mix", "danger", "age_lo", "age_hi", "note"]
 MATERIALS_CSV = os.path.join(REPO, "data", "materials.csv")
+FACTION_H = os.path.join(REPO, "src", "game", "faction.h")
+POOL_CAP = 1 << 20
 
 
 def die(msg):
@@ -49,7 +57,28 @@ def required(m):
     M = cap(m)
     return ["generate_%s_floor" % m, "%s_declare_rules" % m, "%s_apply_rules" % m,
             "%s_rooms" % m, "%s_doorways" % m, "%s_place" % m,
-            "k%sGravity" % M, "k%sGroundCoord" % M, "k%sGenVersion" % M, "k%sRules" % M]
+            "k%sGravity" % M, "k%sGroundCoord" % M, "k%sGenVersion" % M]
+
+
+def societies():
+    text = open(FACTION_H, encoding="utf-8").read()
+    body = re.search(r"enum class Faction\s*:\s*std::uint8_t\s*\{(.*?)\};", text, re.S)
+    if not body:
+        die("src/game/faction.h: нет enum class Faction")
+    names = re.findall(r"^\s*([A-Z][A-Za-z]*)\b", body.group(1), re.M)
+    if "Own" not in names:
+        die("src/game/faction.h: в Faction нет Own — граница обществ")
+    return names[:names.index("Own")]
+
+
+def int_col(i, r, col, lo, hi):
+    try:
+        v = int(r[col].strip())
+    except ValueError:
+        die("строка %d: %s %r не целое" % (i, col, r[col]))
+    if v < lo or v > hi:
+        die("строка %d: %s %d вне %d..%d" % (i, col, v, lo, hi))
+    return v
 
 
 def main():
@@ -67,7 +96,9 @@ def main():
     fixed = {r["name"] for r in mats
              if float(r["flow"]) == 0.0 and float(r["diffusion"]) == 0.0}
 
+    socs = societies()
     numbers, modules, starts, claims, doors, shafts = set(), [], [], [], {}, {}
+    specs = {}
     for i, r in enumerate(rows, start=2):
         try:
             n = int(r["number"])
@@ -101,6 +132,36 @@ def main():
             die("строка %d: shaft %r — нет неподвижной твёрдой строки с таким именем в "
                 "data/materials.csv (шахта из осыпи рухнет)" % (i, shaft))
         shafts[m] = shaft
+        pop = int_col(i, r, "population", 0, POOL_CAP)
+        weights = [0] * len(socs)
+        for part in r["mix"].strip().split("|") if r["mix"].strip() else []:
+            name, _, w = part.partition(":")
+            if name not in socs:
+                die("строка %d: mix %r — нет общества %r в Faction (%s)"
+                    % (i, r["mix"], name, ", ".join(socs)))
+            k = socs.index(name)
+            if weights[k]:
+                die("строка %d: mix %r — общество %s дважды" % (i, r["mix"], name))
+            try:
+                weights[k] = int(w)
+            except ValueError:
+                die("строка %d: mix %r — вес %r не целое" % (i, r["mix"], w))
+            if weights[k] < 1 or weights[k] > 255:
+                die("строка %d: mix %r — вес %d вне 1..255" % (i, r["mix"], weights[k]))
+        if pop > 0 and not any(weights):
+            die("строка %d: population %d при пустом mix — у раскатки нет фракций" % (i, pop))
+        danger = r["danger"].strip()
+        try:
+            dv = float(danger)
+        except ValueError:
+            die("строка %d: danger %r не число" % (i, danger))
+        if not re.fullmatch(r"[01]\.[0-9]+", danger) or dv < 0.0 or dv > 1.0:
+            die("строка %d: danger %r — десятичная дробь 0..1 вида 0.25" % (i, danger))
+        age_lo = int_col(i, r, "age_lo", 0, 255)
+        age_hi = int_col(i, r, "age_hi", 0, 255)
+        if age_lo > age_hi:
+            die("строка %d: age_lo %d > age_hi %d" % (i, age_lo, age_hi))
+        specs[m] = (pop, weights, danger, age_lo, age_hi)
         if not r["note"].strip():
             die("строка %d: пустой note — запиши физический вывод ride_ms и описание этажа" % i)
         if m in modules:
@@ -134,17 +195,23 @@ def main():
 
     kinds = "".join("    %s,\n" % cap(m) for m in modules)
     names = "".join('    "%s",\n' % m for m in modules)
-    claim_rows = "".join('    FloorClaimRow{%d, FloorKind::%s},\n' % (n, cap(m))
+    claim_rows = "".join('    FloorClaimRow{%d, %du, %sf, FloorKind::%s, %d, %d, {%s}},\n'
+                         % (n, specs[m][0], specs[m][2], cap(m), specs[m][3], specs[m][4],
+                            ", ".join(str(w) for w in specs[m][1]))
                          for n, m, _ in claims)
     ride_rows = "".join('    %du,\n' % rms for _, _, rms in claims)
     kind_h = (hdr + "#pragma once\n\n#include <array>\n#include <cstddef>\n#include <cstdint>\n\n"
+              "#include \"game/faction.h\"\n\n"
               "namespace giga::game {\n\n"
               "enum class FloorKind : std::uint8_t {\n" + kinds + "    Count,\n};\n\n"
               "inline constexpr std::size_t kFloorKindCount = %d;\n" % len(modules) +
               "inline constexpr std::array<const char*, kFloorKindCount> kFloorKindNames = {{\n"
               + names + "}};\n\n"
-              "struct FloorClaimRow {\n    int number;\n    FloorKind kind;\n};\n"
-              "static_assert(sizeof(FloorClaimRow) == 8, \"FloorClaimRow ABI: 8 bytes\");\n\n"
+              "struct FloorClaimRow {\n    int number;\n    std::uint32_t population;\n"
+              "    float danger;\n    FloorKind kind;\n    std::uint8_t ageLo;\n    std::uint8_t ageHi;\n"
+              "    std::uint8_t mix[kSocietyCount];\n};\n"
+              "static_assert(kSocietyCount == %d, \"mix columns follow Faction up to Own\");\n" % len(socs) +
+              "static_assert(sizeof(FloorClaimRow) == 20, \"FloorClaimRow: 20 bytes\");\n\n"
               "inline constexpr std::size_t kFloorClaimCount = %d;\n" % len(claims) +
               "inline constexpr std::array<FloorClaimRow, kFloorClaimCount> kFloorClaims = {{\n"
               + claim_rows + "}};\n\n"
@@ -160,10 +227,12 @@ def main():
         mrows += ("    FloorModuleRow{FloorKind::%s, generate_%s_floor, %s_declare_rules,\n"
                   "                   %s_apply_rules, %s_rooms, %s_doorways, %s_place,\n"
                   "                   %s, k%sGravity, k%sGenVersion, k%sGroundCoord,\n"
-                  "                   &k%sRules, material_row(\"%s\"), material_row(\"%s\")},\n"
+                  "                   FloorSpec{FloorKind::%s, \"%s\", %d, {%s}, %sf, %d, %d},\n"
+                  "                   material_row(\"%s\"), material_row(\"%s\")},\n"
                   % (M, m, m, m, m, m, m,
-                     ("%s_bake_antourage" % m) if antourage[m] else "nullptr", M, M, M, M,
-                     doors[m], shafts[m]))
+                     ("%s_bake_antourage" % m) if antourage[m] else "nullptr", M, M, M,
+                     M, m, specs[m][0], ", ".join(str(w) for w in specs[m][1]), specs[m][2],
+                     specs[m][3], specs[m][4], doors[m], shafts[m]))
     modules_h = (hdr + "#pragma once\n\n"
                  "#if !defined(GIGA_FLOOR_SEAM)\n"
                  "#error \"floor_modules.h — шов регистрации модулей этажей, его включает только шов\"\n"
@@ -172,8 +241,8 @@ def main():
                  "#include \"core/table_guard.h\"\n#include \"game/floor_kind.h\"\n"
                  "#include \"world/materials.h\"\n" + incs +
                  "\nnamespace giga::game {\n" +
-                 "\nusing FloorGeneratorFunc = void (*)(World&, int, const FloorSpec&, std::uint32_t);\n"
-                 "using FloorRoomsFunc = std::uint32_t (*)(int, std::uint32_t, FloorRooms&, const FloorSpec*);\n"
+                 "\nusing FloorGeneratorFunc = void (*)(World&, int, std::uint32_t);\n"
+                 "using FloorRoomsFunc = std::uint32_t (*)(int, std::uint32_t, FloorRooms&);\n"
                  "using FloorDoorwaysFunc = std::uint32_t (*)(int, std::uint32_t, std::vector<Doorway>&);\n"
                  "using AntourageExtraFunc = void (*)(const World&, int, std::uint32_t, AntourageBake&);\n"
                  "using FloorPlaceFunc = std::uint32_t (*)(const FloorPlaceCtx&);\n\n"
@@ -189,7 +258,7 @@ def main():
                  "    GravityRegime gravity;\n"
                  "    std::uint32_t genVersion;\n"
                  "    int groundCoord;\n"
-                 "    const FloorSpec* rules;\n"
+                 "    FloorSpec rules;\n"
                  "    CellType doorMaterial;\n"
                  "    CellType shaftMaterial;\n"
                  "};\n\n"

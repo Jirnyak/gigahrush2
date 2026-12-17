@@ -1008,15 +1008,13 @@ void cryo_clear_decl(std::int16_t (&decl)[kVerbCount]) {
 
 }
 
-void cryo_vault_declare_rules(World& world, int, const FloorSpec&,
-                              std::uint32_t) {
+void cryo_vault_declare_rules(World& world, int, std::uint32_t) {
     world.subfields().get_or_create<CellType>(kSubMaterialName);
     world.gravity().regime = kCryo_vaultGravity;
     world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
 }
 
-void cryo_vault_apply_rules(World& world, int number, const FloorSpec&,
-                            std::uint32_t seed) {
+void cryo_vault_apply_rules(World& world, int number, std::uint32_t seed) {
     const CryoMats& m = cryo_mats();
 
     for (int i = 0; i < 4; ++i) {
@@ -1090,8 +1088,7 @@ void cryo_vault_apply_rules(World& world, int number, const FloorSpec&,
     cryo_paint_stains(world, salt);
 }
 
-void generate_cryo_vault_floor(World& world, int, const FloorSpec&,
-                               std::uint32_t) {
+void generate_cryo_vault_floor(World& world, int, std::uint32_t) {
     MacroGrid& g = world.grid();
     SubField<CellType>& sm =
         world.subfields().get_or_create<CellType>(kSubMaterialName);
@@ -1146,8 +1143,7 @@ std::uint32_t cryo_vault_doorways(int, std::uint32_t,
     return static_cast<std::uint32_t>(out.size());
 }
 
-std::uint32_t cryo_vault_rooms(int number, std::uint32_t seed, FloorRooms& out,
-                               const FloorSpec* spec) {
+std::uint32_t cryo_vault_rooms(int number, std::uint32_t seed, FloorRooms& out) {
     std::int16_t decl[kVerbCount] = {};
     std::uint32_t count = 0u;
     std::uint32_t idx = 0u;
@@ -1163,7 +1159,7 @@ std::uint32_t cryo_vault_rooms(int number, std::uint32_t seed, FloorRooms& out,
             static_cast<std::uint8_t>(sz),
         };
         const std::uint16_t owner =
-            floor_room_owner(spec, seed, number, idx++, tags);
+            floor_room_owner(seed, number, idx++, tags);
         if (room_declare(out, &b, 1, tags, owner, decl) != kNoRoom) ++count;
     };
 

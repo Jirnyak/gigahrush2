@@ -6,6 +6,8 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "game/faction.h"
+
 namespace giga::game {
 
 enum class FloorKind : std::uint8_t {
@@ -58,32 +60,38 @@ inline constexpr std::array<const char*, kFloorKindCount> kFloorKindNames = {{
 
 struct FloorClaimRow {
     int number;
+    std::uint32_t population;
+    float danger;
     FloorKind kind;
+    std::uint8_t ageLo;
+    std::uint8_t ageHi;
+    std::uint8_t mix[kSocietyCount];
 };
-static_assert(sizeof(FloorClaimRow) == 8, "FloorClaimRow ABI: 8 bytes");
+static_assert(kSocietyCount == 5, "mix columns follow Faction up to Own");
+static_assert(sizeof(FloorClaimRow) == 20, "FloorClaimRow: 20 bytes");
 
 inline constexpr std::size_t kFloorClaimCount = 20;
 inline constexpr std::array<FloorClaimRow, kFloorClaimCount> kFloorClaims = {{
-    FloorClaimRow{4, FloorKind::Padic},
-    FloorClaimRow{5, FloorKind::Blame},
-    FloorClaimRow{6, FloorKind::Khrushi},
-    FloorClaimRow{7, FloorKind::Boiler},
-    FloorClaimRow{3, FloorKind::Collector},
-    FloorClaimRow{8, FloorKind::Archive},
-    FloorClaimRow{2, FloorKind::Depot},
-    FloorClaimRow{9, FloorKind::Hydroponics},
-    FloorClaimRow{1, FloorKind::Conduit},
-    FloorClaimRow{12, FloorKind::Infirmary},
-    FloorClaimRow{13, FloorKind::Substation},
-    FloorClaimRow{14, FloorKind::Bazaar},
-    FloorClaimRow{15, FloorKind::Slaughterhouse},
-    FloorClaimRow{-1, FloorKind::Metro},
-    FloorClaimRow{-2, FloorKind::Reactor},
-    FloorClaimRow{17, FloorKind::Vent_tower},
-    FloorClaimRow{18, FloorKind::Laundry},
-    FloorClaimRow{19, FloorKind::Cantina},
-    FloorClaimRow{16, FloorKind::Clinic_lab},
-    FloorClaimRow{20, FloorKind::Cryo_vault},
+    FloorClaimRow{4, 10u, 1.00f, FloorKind::Padic, 20, 80, {0, 0, 1, 0, 9}},
+    FloorClaimRow{5, 24u, 0.80f, FloorKind::Blame, 16, 70, {1, 1, 2, 1, 5}},
+    FloorClaimRow{6, 380u, 0.10f, FloorKind::Khrushi, 1, 90, {7, 1, 1, 0, 1}},
+    FloorClaimRow{7, 96u, 0.45f, FloorKind::Boiler, 20, 65, {3, 4, 1, 1, 1}},
+    FloorClaimRow{3, 48u, 0.55f, FloorKind::Collector, 18, 60, {2, 4, 1, 1, 3}},
+    FloorClaimRow{8, 64u, 0.12f, FloorKind::Archive, 18, 60, {2, 3, 2, 2, 1}},
+    FloorClaimRow{2, 80u, 0.48f, FloorKind::Depot, 20, 62, {3, 4, 1, 1, 2}},
+    FloorClaimRow{9, 84u, 0.28f, FloorKind::Hydroponics, 18, 64, {3, 2, 1, 4, 1}},
+    FloorClaimRow{1, 56u, 0.68f, FloorKind::Conduit, 22, 60, {1, 5, 2, 1, 2}},
+    FloorClaimRow{12, 78u, 0.34f, FloorKind::Infirmary, 18, 66, {3, 2, 1, 4, 1}},
+    FloorClaimRow{13, 66u, 0.44f, FloorKind::Substation, 22, 60, {2, 5, 1, 2, 1}},
+    FloorClaimRow{14, 92u, 0.22f, FloorKind::Bazaar, 18, 72, {6, 1, 2, 1, 1}},
+    FloorClaimRow{15, 58u, 0.46f, FloorKind::Slaughterhouse, 20, 64, {1, 3, 2, 2, 3}},
+    FloorClaimRow{-1, 82u, 0.36f, FloorKind::Metro, 18, 66, {4, 3, 1, 1, 2}},
+    FloorClaimRow{-2, 52u, 0.48f, FloorKind::Reactor, 24, 64, {1, 3, 1, 5, 1}},
+    FloorClaimRow{17, 96u, 0.50f, FloorKind::Vent_tower, 20, 65, {3, 4, 1, 1, 1}},
+    FloorClaimRow{18, 62u, 0.38f, FloorKind::Laundry, 18, 64, {3, 4, 1, 1, 2}},
+    FloorClaimRow{19, 110u, 0.30f, FloorKind::Cantina, 18, 70, {6, 3, 1, 1, 1}},
+    FloorClaimRow{16, 44u, 0.38f, FloorKind::Clinic_lab, 22, 60, {1, 2, 1, 5, 2}},
+    FloorClaimRow{20, 36u, 0.45f, FloorKind::Cryo_vault, 24, 58, {1, 3, 1, 4, 2}},
 }};
 
 inline constexpr std::array<std::uint32_t, kFloorClaimCount> kFloorRideMs = {{

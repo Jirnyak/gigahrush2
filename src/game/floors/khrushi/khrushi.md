@@ -54,8 +54,8 @@
 
 ## Швы наружу (всё, что модуль трогает вне папки)
 
-- `floor_spec.h` / `khrushi.h` — `FloorKind::Khrushi` + манифестная строка
-  `kKhrushiRules` (pop 380, отдаваемая через `floor_gen.cpp` `kFloorRules[]`).
+- `floor_spec.h` / `khrushi.h` — `FloorKind::Khrushi`; население, доли фракций и опасность этажа —
+  строка `data/floors.csv` (pop 380), шов отдаёт её через `floor_spec(kind)`.
 - `floor_gen.cpp` — 10 таблиц диспетча по `FloorKind` (включая `kContentPlacers` →
   `khrushi_place`, `kAntourageExtras` → `khrushi_bake_antourage`,
   `kFloorRules` → `kKhrushiRules`).

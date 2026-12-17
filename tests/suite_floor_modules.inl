@@ -267,8 +267,6 @@ static void test_floor_determinism_and_slot_scrub() {
 }
 
 static void test_registry_and_catalog_hardening() {
-    static_assert(sizeof(FloorClaimRow) == 8, "FloorClaimRow ABI: 8 bytes");
-
     FloorCatalog cat;
     CHECK(build_default_floor_catalog(cat));
     CHECK(cat.conflicts() == 0);

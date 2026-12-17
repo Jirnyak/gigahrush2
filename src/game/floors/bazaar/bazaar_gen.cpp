@@ -877,12 +877,12 @@ void baz_stamp_street_stalls_workshops_and_s1(MacroGrid& g,
 
 }
 
-void bazaar_declare_rules(World& world, int, const FloorSpec&, std::uint32_t) {
+void bazaar_declare_rules(World& world, int, std::uint32_t) {
     world.gravity().regime = kBazaarGravity;
     world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
 }
 
-void bazaar_apply_rules(World& world, int, const FloorSpec&, std::uint32_t) {
+void bazaar_apply_rules(World& world, int, std::uint32_t) {
     const CellType water = baz_mats().water;
     for (const BazWell& w : kBazWells) {
         for (int y = w.pit.y0; y <= w.pit.y1; ++y) {
@@ -896,8 +896,7 @@ void bazaar_apply_rules(World& world, int, const FloorSpec&, std::uint32_t) {
     }
 }
 
-void generate_bazaar_floor(World& world, int number, const FloorSpec&,
-                           std::uint32_t seed) {
+void generate_bazaar_floor(World& world, int number, std::uint32_t seed) {
     MacroGrid& g = world.grid();
     SubField<CellType>& sm =
         world.subfields().get_or_create<CellType>(kSubMaterialName);
@@ -950,8 +949,7 @@ std::uint32_t bazaar_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
     return static_cast<std::uint32_t>(out.size());
 }
 
-std::uint32_t bazaar_rooms(int number, std::uint32_t seed, FloorRooms& out,
-                           const FloorSpec* spec) {
+std::uint32_t bazaar_rooms(int number, std::uint32_t seed, FloorRooms& out) {
     std::uint32_t count = 0u;
     std::uint32_t idx = 0u;
 
@@ -966,7 +964,7 @@ std::uint32_t bazaar_rooms(int number, std::uint32_t seed, FloorRooms& out,
         b.sy = static_cast<std::uint8_t>(sy);
         b.sz = static_cast<std::uint8_t>(sz);
         const std::uint16_t owner =
-            floor_room_owner(spec, seed, number, idx++, tags);
+            floor_room_owner(seed, number, idx++, tags);
         if (room_declare(out, &b, 1, tags, owner, v.data()) != kNoRoom)
             ++count;
     };

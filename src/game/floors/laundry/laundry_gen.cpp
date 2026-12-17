@@ -810,14 +810,12 @@ LaundryRect laundry_s2_rect(int number, std::uint32_t seed) {
     return ld_pick_s2(number, seed);
 }
 
-void laundry_declare_rules(World& world, int, const FloorSpec&,
-                           std::uint32_t) {
+void laundry_declare_rules(World& world, int, std::uint32_t) {
     world.gravity().regime = kLaundryGravity;
     world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
 }
 
-void laundry_apply_rules(World& world, int number, const FloorSpec&,
-                         std::uint32_t seed) {
+void laundry_apply_rules(World& world, int number, std::uint32_t seed) {
     const LdMats& m = ld_mats();
     const MacroGrid& g = world.grid();
     const std::uint32_t h =
@@ -875,8 +873,7 @@ void laundry_apply_rules(World& world, int number, const FloorSpec&,
     }
 }
 
-void generate_laundry_floor(World& world, int number, const FloorSpec&,
-                            std::uint32_t seed) {
+void generate_laundry_floor(World& world, int number, std::uint32_t seed) {
     MacroGrid& g = world.grid();
     SubField<CellType>& sm =
         world.subfields().get_or_create<CellType>(kSubMaterialName);
@@ -955,8 +952,7 @@ std::uint32_t laundry_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
     return static_cast<std::uint32_t>(out.size());
 }
 
-std::uint32_t laundry_rooms(int number, std::uint32_t seed, FloorRooms& out,
-                            const FloorSpec* spec) {
+std::uint32_t laundry_rooms(int number, std::uint32_t seed, FloorRooms& out) {
     std::uint32_t count = 0u;
     std::uint32_t idx = 0u;
 
@@ -971,7 +967,7 @@ std::uint32_t laundry_rooms(int number, std::uint32_t seed, FloorRooms& out,
         b.sy = static_cast<std::uint8_t>(sy);
         b.sz = static_cast<std::uint8_t>(sz);
         const std::uint16_t owner =
-            floor_room_owner(spec, seed, number, idx++, tags);
+            floor_room_owner(seed, number, idx++, tags);
         if (room_declare(out, &b, 1, tags, owner, v.data()) != kNoRoom)
             ++count;
     };

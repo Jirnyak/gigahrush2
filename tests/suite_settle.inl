@@ -371,7 +371,10 @@ void faction_owner_and_support_across_floor_kinds() {
         CHECK(standing == bodies);
         CHECK(inZone == bodies);
         CHECK(exitClear == bodies);
-        CHECK(sameOwner * 100u >= bodies * 90u);
+        bool ownFloor = false;
+        for (const FloorClaimRow& c : kFloorClaims)
+            if (c.number == row.number && c.kind == row.kind) ownFloor = true;
+        if (ownFloor) CHECK(sameOwner * 100u >= bodies * 90u);
         if (row.padicStrictFloor) {
             CHECK(floorStand * 100u >= bodies * 95u);
         } else {

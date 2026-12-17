@@ -1219,15 +1219,13 @@ bool role_is_hermetic(std::uint8_t role) {
 
 }
 
-void collector_declare_rules(World& world, int, const FloorSpec&,
-                             std::uint32_t) {
+void collector_declare_rules(World& world, int, std::uint32_t) {
     world.subfields().get_or_create<CellType>(kSubMaterialName);
     world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
     world.gravity().regime = kCollectorGravity;
 }
 
-void collector_apply_rules(World& world, int number, const FloorSpec&,
-                           std::uint32_t seed) {
+void collector_apply_rules(World& world, int number, std::uint32_t seed) {
     const CollectorPlan plan = build_collector_plan(seed, number);
     const CellType cWater = mats().water;
     const CellType cAcid = mats().acid;
@@ -1288,8 +1286,7 @@ void collector_apply_rules(World& world, int number, const FloorSpec&,
     }
 }
 
-void generate_collector_floor(World& world, int number, const FloorSpec&,
-                              std::uint32_t seed) {
+void generate_collector_floor(World& world, int number, std::uint32_t seed) {
     MacroGrid& g = world.grid();
     SubField<CellType>& sm =
         world.subfields().get_or_create<CellType>(kSubMaterialName);
@@ -1354,8 +1351,7 @@ std::uint32_t collector_doorways(int, std::uint32_t,
     return n;
 }
 
-std::uint32_t collector_rooms(int number, std::uint32_t seed, FloorRooms& out,
-                              const FloorSpec* spec) {
+std::uint32_t collector_rooms(int number, std::uint32_t seed, FloorRooms& out) {
     std::int16_t decl[kVerbCount] = {};
     std::uint32_t n = 0u;
 
@@ -1365,7 +1361,7 @@ std::uint32_t collector_rooms(int number, std::uint32_t seed, FloorRooms& out,
                 fill_declared_for_role(kRoleLiftCaisson, decl);
                 const std::uint16_t tag = kRoomTagHermetic;
                 const std::uint16_t owner =
-                    floor_room_owner(spec, seed, number, n, tag);
+                    floor_room_owner(seed, number, n, tag);
                 const std::uint8_t z0 =
                     static_cast<std::uint8_t>(kTierWalkZ[t]);
                 const RoomBox ring[4] = {
@@ -1386,7 +1382,7 @@ std::uint32_t collector_rooms(int number, std::uint32_t seed, FloorRooms& out,
             const std::uint16_t tag =
                 role_is_hermetic(sc.role) ? kRoomTagHermetic : 0u;
             const std::uint16_t owner =
-                floor_room_owner(spec, seed, number, n, tag);
+                floor_room_owner(seed, number, n, tag);
             const std::uint8_t z0 = static_cast<std::uint8_t>(kTierWalkZ[t]);
             const RoomBox box{w8(sc.cx - 2), w8(sc.cy - 2), z0, 5u, 5u, kRoomH};
             if (room_declare(out, &box, 1, tag, owner, decl) != kNoRoom)
@@ -1400,7 +1396,7 @@ std::uint32_t collector_rooms(int number, std::uint32_t seed, FloorRooms& out,
     std::int16_t rotDecl[kVerbCount] = {};
     rotDecl[kVerbSocial] = 20;
     rotDecl[kVerbStore] = 8;
-    const std::uint16_t rotOwner = floor_room_owner(spec, seed, number, n, 0u);
+    const std::uint16_t rotOwner = floor_room_owner(seed, number, n, 0u);
     const RoomBox rotundaBox{w8(ix - 4), w8(iy - 4), 3, 12u, 12u, 6u};
     if (room_declare(out, &rotundaBox, 1, 0u, rotOwner, rotDecl) != kNoRoom)
         ++n;
@@ -1416,7 +1412,7 @@ std::uint32_t collector_rooms(int number, std::uint32_t seed, FloorRooms& out,
         {w8(ix + 13), w8(iy - 3), 3, 6u, 8u, kRoomH},
     };
     for (const RoomBox& nb : nodeBoxes) {
-        const std::uint16_t owner = floor_room_owner(spec, seed, number, n, 0u);
+        const std::uint16_t owner = floor_room_owner(seed, number, n, 0u);
         if (room_declare(out, &nb, 1, 0u, owner, nodeDecl) != kNoRoom) ++n;
     }
 
@@ -1428,7 +1424,7 @@ std::uint32_t collector_rooms(int number, std::uint32_t seed, FloorRooms& out,
         {w8(ix - 28), w8(iy + 6), 3, 13u, 3u, kRoomH},
     };
     for (const RoomBox& bb : bankBoxes) {
-        const std::uint16_t owner = floor_room_owner(spec, seed, number, n, 0u);
+        const std::uint16_t owner = floor_room_owner(seed, number, n, 0u);
         if (room_declare(out, &bb, 1, 0u, owner, bankDecl) != kNoRoom) ++n;
     }
 
@@ -1445,7 +1441,7 @@ std::uint32_t collector_rooms(int number, std::uint32_t seed, FloorRooms& out,
          kRoomH},
     };
     for (const RoomBox& sb : sumpBoxes) {
-        const std::uint16_t owner = floor_room_owner(spec, seed, number, n, 0u);
+        const std::uint16_t owner = floor_room_owner(seed, number, n, 0u);
         if (room_declare(out, &sb, 1, 0u, owner, sumpDecl) != kNoRoom) ++n;
     }
 
@@ -1453,7 +1449,7 @@ std::uint32_t collector_rooms(int number, std::uint32_t seed, FloorRooms& out,
     for (int si = 0; si < 2; ++si) {
         const S1Alcove& al = kS1Alcoves[plan.s1Pick[si]];
         const RoomBox box{w8(al.cx - 2), w8(al.cy - 1), 3u, 4u, 3u, kRoomH};
-        const std::uint16_t owner = floor_room_owner(spec, seed, number, n, 0u);
+        const std::uint16_t owner = floor_room_owner(seed, number, n, 0u);
         if (room_declare(out, &box, 1, 0u, owner, sumpDecl) != kNoRoom) ++n;
     }
     return n;

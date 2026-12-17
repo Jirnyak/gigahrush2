@@ -20,9 +20,6 @@ inline constexpr GravityRegime kClinic_labGravity = GravityRegime::NegZ;
 
 inline constexpr int kClinic_labGroundCoord = 3;
 
-inline constexpr FloorSpec kClinic_labRules{
-    FloorKind::Clinic_lab, "ClinicLab", 44, {1, 2, 1, 5, 2}, 0.38f, 22, 60
-};
 
 inline constexpr std::uint32_t kClinic_labGenVersion = 7;
 
@@ -58,21 +55,17 @@ std::uint32_t clinic_lab_doorways(int number, std::uint32_t seed,
                                   std::vector<Doorway>& out);
 
 struct FloorRooms;
-std::uint32_t clinic_lab_rooms(int number, std::uint32_t seed, FloorRooms& out,
-                               const FloorSpec* spec = nullptr);
+std::uint32_t clinic_lab_rooms(int number, std::uint32_t seed, FloorRooms& out);
 
 int clinic_lab_breach_camera(int number, std::uint32_t seed);
 
 ClinicRect clinic_lab_s2(int number, std::uint32_t seed);
 
-void clinic_lab_declare_rules(World& world, int number, const FloorSpec& spec,
-                              std::uint32_t seed);
+void clinic_lab_declare_rules(World& world, int number, std::uint32_t seed);
 
-void clinic_lab_apply_rules(World& world, int number, const FloorSpec& spec,
-                            std::uint32_t seed);
+void clinic_lab_apply_rules(World& world, int number, std::uint32_t seed);
 
-void generate_clinic_lab_floor(World& world, int number, const FloorSpec& spec,
-                               std::uint32_t seed);
+void generate_clinic_lab_floor(World& world, int number, std::uint32_t seed);
 
 std::uint32_t clinic_lab_place(const FloorPlaceCtx& ctx);
 

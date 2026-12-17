@@ -5,7 +5,7 @@
 не хардкодится — он выдаётся ОДНОЙ функцией по стоимости (`loot_roll`,
 [game/loot_roll.h]) из единой таблицы предметов, а контекст выдачи — строка
 профиля этой таблицы. Ключ профиля — ФРАКЦИЯ × МОДУЛЬ ЭТАЖА: строка с пустым
-`module` — умолчание фракции, строка с именем модуля (`FloorSpec::name`)
+`module` — умолчание фракции, строка с именем модуля (`module` строки data/floors.csv)
 переопределяет её на своём этаже. Модуль назван ДАННЫМИ, не кодом: стена
 модулей ([floors.md]) не пробита.
 
@@ -18,7 +18,7 @@
     id           — имя строки, ASCII snake_case, уникально (по нему ссылаются);
     faction      — имя `Faction` или ПУСТО: строку не выбирают по фракции, а
                    называют по `id` (моб, ящик); тогда и `module` пуст; (Citizens/Liquidators/Cultists/Scientists/Wild);
-    module       — пусто или `FloorSpec::name` модуля;
+    module       — пусто или имя модуля этажа: значение `module` строки data/floors.csv;
     budget_pct   — бюджет выдачи в процентах капа денежной полосы этажа;
     items_min    — сколько предметов выдача кладёт не меньше (если бюджет
                    позволяет; босс и сейф не пустеют), <= items_max;
@@ -45,6 +45,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "loot_profiles.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "loot_profile_table.h")
 ITEMS_CSV = os.path.join(REPO, "data", "items.csv")
+FLOORS_CSV = os.path.join(REPO, "data", "floors.csv")
 
 FACTIONS = ["Citizens", "Liquidators", "Cultists", "Scientists", "Wild"]
 # Порядок — `ItemCategory` в [game/item_table.h]; гейт ниже сверяет длину.
@@ -87,6 +88,8 @@ def main():
     with open(ITEMS_CSV, encoding="utf-8", newline="") as fh:
         item_row = {(r["id"] or "").strip(): i + 1
                     for i, r in enumerate(csv.DictReader(fh))}
+    with open(FLOORS_CSV, encoding="utf-8", newline="") as fh:
+        floor_modules = {(r["module"] or "").strip() for r in csv.DictReader(fh)}
     out = []
     ids = set()
     for r in rows:
@@ -111,6 +114,8 @@ def main():
             if key in seen:
                 die("duplicate row %s/%s" % key)
             seen.add(key)
+        if m and m not in floor_modules:
+            die("row %s: module %r — нет строки data/floors.csv с таким module" % (rid, m))
         if len(m) > 15:
             die("module name %r longer than 15 bytes" % m)
         w = [num(r, "w_" + c, 0, 10000) for c in CATS]

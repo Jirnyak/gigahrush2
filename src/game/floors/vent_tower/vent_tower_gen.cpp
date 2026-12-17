@@ -886,15 +886,13 @@ void stamp_cable_trunks(MacroGrid& g, SubField<CellType>& sm) {
 
 }
 
-void vent_tower_declare_rules(World& world, int, const FloorSpec&,
-                              std::uint32_t) {
+void vent_tower_declare_rules(World& world, int, std::uint32_t) {
     world.subfields().get_or_create<CellType>(kSubMaterialName);
     world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
     world.gravity().regime = kVent_towerGravity;
 }
 
-void vent_tower_apply_rules(World& world, int number, const FloorSpec&,
-                            std::uint32_t seed) {
+void vent_tower_apply_rules(World& world, int number, std::uint32_t seed) {
     const VtSeedLayout lay = vt_layout_of(seed, number);
     const MacroGrid& g = world.grid();
     const CellType methaneMat = mats().methane;
@@ -950,8 +948,7 @@ void vent_tower_apply_rules(World& world, int number, const FloorSpec&,
     }
 }
 
-void generate_vent_tower_floor(World& world, int number, const FloorSpec&,
-                               std::uint32_t seed) {
+void generate_vent_tower_floor(World& world, int number, std::uint32_t seed) {
     const VtSeedLayout lay = vt_layout_of(seed, number);
     MacroGrid& g = world.grid();
     SubField<CellType>& sm =

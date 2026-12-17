@@ -1113,15 +1113,13 @@ bool sla_role_hermetic(std::uint8_t role) {
 
 }
 
-void slaughterhouse_declare_rules(World& world, int, const FloorSpec&,
-                                  std::uint32_t) {
+void slaughterhouse_declare_rules(World& world, int, std::uint32_t) {
     world.subfields().get_or_create<CellType>(kSubMaterialName);
     world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
     world.gravity().regime = kSlaughterhouseGravity;
 }
 
-void slaughterhouse_apply_rules(World& world, int number, const FloorSpec&,
-                                std::uint32_t seed) {
+void slaughterhouse_apply_rules(World& world, int number, std::uint32_t seed) {
     const SlaPlan plan = sla_build_plan(seed, number);
     const CellType cBlood = sla_mats().blood;
     const CellType cAcid = sla_mats().acid;
@@ -1189,8 +1187,7 @@ void slaughterhouse_apply_rules(World& world, int number, const FloorSpec&,
     }
 }
 
-void generate_slaughterhouse_floor(World& world, int number, const FloorSpec&,
-                                   std::uint32_t seed) {
+void generate_slaughterhouse_floor(World& world, int number, std::uint32_t seed) {
     MacroGrid& g = world.grid();
     SubField<CellType>& sm =
         world.subfields().get_or_create<CellType>(kSubMaterialName);
@@ -1253,7 +1250,7 @@ std::uint32_t slaughterhouse_doorways(int, std::uint32_t,
 }
 
 std::uint32_t slaughterhouse_rooms(int number, std::uint32_t seed,
-                                   FloorRooms& out, const FloorSpec* spec) {
+                                   FloorRooms& out) {
     const SlaPlan plan = sla_build_plan(seed, number);
     std::int16_t decl[kVerbCount] = {};
     std::uint32_t n = 0u;
@@ -1264,7 +1261,7 @@ std::uint32_t slaughterhouse_rooms(int number, std::uint32_t seed,
             const std::uint16_t tag =
                 sla_role_hermetic(role) ? kRoomTagHermetic : 0u;
             const std::uint16_t owner =
-                floor_room_owner(spec, seed, number, n, tag);
+                floor_room_owner(seed, number, n, tag);
             const std::uint8_t z0 = static_cast<std::uint8_t>(kSlaTierWalkZ[t]);
             const RoomBox box{sla_w8(sc.cx - 3), sla_w8(sc.cy - 3), z0, 7u, 7u,
                               kSlaRoomH};
@@ -1279,14 +1276,14 @@ std::uint32_t slaughterhouse_rooms(int number, std::uint32_t seed,
             const RoomBox box{sla_w8(nx - 6), sla_w8(y0), 3u, 13u, 56u,
                               kSlaRoomH};
             const std::uint16_t owner =
-                floor_room_owner(spec, seed, number, n, 0u);
+                floor_room_owner(seed, number, n, 0u);
             if (room_declare(out, &box, 1, 0u, owner, decl) != kNoRoom) ++n;
         }
         sla_fill_declared(kSlaRoleGuardPost, decl);
         const RoomBox hbox{sla_w8(nx - 1), sla_w8(8), kSlaHighWalkZ, 3u, 112u,
                            kSlaRoomH};
         const std::uint16_t ownerH =
-            floor_room_owner(spec, seed, number, n, 0u);
+            floor_room_owner(seed, number, n, 0u);
         if (room_declare(out, &hbox, 1, 0u, ownerH, decl) != kNoRoom) ++n;
     }
 
@@ -1296,7 +1293,7 @@ std::uint32_t slaughterhouse_rooms(int number, std::uint32_t seed,
         sla_fill_declared(kSlaRoleVetLab, decl);
         const int x0 = ss.openDirX > 0 ? ss.cx - 1 : ss.cx - 4;
         const RoomBox box{sla_w8(x0), sla_w8(ss.cy - 1), 3u, 6u, 3u, kSlaRoomH};
-        const std::uint16_t owner = floor_room_owner(spec, seed, number, n, 0u);
+        const std::uint16_t owner = floor_room_owner(seed, number, n, 0u);
         if (room_declare(out, &box, 1, 0u, owner, decl) != kNoRoom) ++n;
     }
     return n;

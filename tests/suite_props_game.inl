@@ -65,13 +65,12 @@ static void test_padic_props_seed_tags_layer() {
     const int number = 4;
     const unsigned seed = 0x0BAD1Cu;
 
-    FloorSpec spec{};
-    generate_padic_floor(world, number, spec, seed);
+    generate_padic_floor(world, number, seed);
 
     game::FloorRooms noRooms;
     game::rooms_reset(noRooms);
     const std::uint32_t n = game::padic_place(game::FloorPlaceCtx{
-        reg, world, noRooms, spec, layer, number, seed, /*tick=*/0});
+        reg, world, noRooms, FloorKind::Padic, layer, number, seed, /*tick=*/0});
     CHECK(n > 0u);
 
     auto view = reg.view<const game::PropLight, const Transform,

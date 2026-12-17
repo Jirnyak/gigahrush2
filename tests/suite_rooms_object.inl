@@ -391,7 +391,7 @@ static void test_room_owners_from_spec() {
 
     const FloorSpec& resSpec = floor_spec(FloorKind::Padic);
     FloorRooms res;
-    rooms_build(res, /*number=*/0, resSpec, /*seed=*/1337u);
+    rooms_build(res, /*number=*/4, resSpec, /*seed=*/1337u);
     bool resValidRange = true;
     bool resOnlyMix = true;
     std::uint32_t resOwnedCount = 0;
@@ -414,16 +414,14 @@ static void test_room_owners_from_spec() {
           (resMask & (1u << static_cast<unsigned>(Faction::Scientists))) == 0u);
 
     FloorRooms resAgain;
-    rooms_build(resAgain, /*number=*/0, resSpec, /*seed=*/1337u);
+    rooms_build(resAgain, /*number=*/4, resSpec, /*seed=*/1337u);
     bool resSameOwners = res.size() == resAgain.size();
     for (std::size_t i = 0; i < res.size() && resSameOwners; ++i)
         resSameOwners = res.records[i].owner == resAgain.records[i].owner;
     CHECK(resSameOwners);
 
-    FloorSpec zeroMix = resSpec;
-    for (std::size_t f = 0; f < kFactionCount; ++f) zeroMix.factionMix[f] = 0;
     FloorRooms zeroRooms;
-    rooms_build(zeroRooms, /*number=*/0, zeroMix, /*seed=*/1337u);
+    rooms_build(zeroRooms, /*number=*/0, resSpec, /*seed=*/1337u);
     bool allZeroOwner = true;
     for (const auto& rec : zeroRooms.records)
         if (rec.owner != 0) allZeroOwner = false;
@@ -456,10 +454,10 @@ static void test_room_owners_from_spec() {
     FloorRooms khCompat;
     rooms_reset(khCompat);
     khrushi_rooms(/*number=*/6, /*seed=*/42u, khCompat);
-    bool khCompatAllZero = true;
-    for (const auto& rec : khCompat.records)
-        if (rec.owner != 0) khCompatAllZero = false;
-    CHECK(khCompat.size() == kh.size() && khCompatAllZero);
+    bool khCompatSame = khCompat.size() == kh.size();
+    for (std::size_t i = 0; i < kh.size() && khCompatSame; ++i)
+        khCompatSame = khCompat.records[i].owner == kh.records[i].owner;
+    CHECK(khCompatSame);
 
     FloorRooms bl;
     rooms_build(bl, /*number=*/-26, floor_spec(FloorKind::Blame), /*seed=*/42u);
@@ -485,7 +483,7 @@ static void test_room_owners_from_spec() {
         }
     }
     CHECK(!pd.empty() && pdOwnedCount > 0u && pdOnlyMix);
-    CHECK(floor_room_owner(&pdSpec, 99u, 4, 0u, kRoomTagHermetic) == 0u);
+    CHECK(floor_room_owner(99u, 4, 0u, kRoomTagHermetic) == 0u);
 }
 
 static void test_rooms_supply_event_bus() {
