@@ -1,6 +1,7 @@
-"""Validate owner recordings in C:\AI_Models\TTS\user_emotion_refs\raw (read-only; prints PASS/WARN/FAIL per file).
+r"""Validate owner recordings in C:\AI_Models\TTS\user_emotion_refs\raw (read-only; prints PASS/WARN/FAIL per file).
 Run with venv_f5 python:  python check_recordings.py [dir]
-Naming: <emotion>_<lang>_<n>.wav ; transcripts.json maps filename -> spoken text."""
+Naming: <emotion>_<ru|en>_<phrase 1-3>_t<take>.wav  (e.g. shout_ru_2_t1.wav). The expected text comes from
+recording_phrases.json; transcripts.json (filename -> spoken text) overrides it when you said something different."""
 import json
 import re
 import sys
@@ -10,7 +11,9 @@ import numpy as np
 import soundfile as sf
 
 D = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(r"C:\AI_Models\TTS\user_emotion_refs\raw")
-EMOS = {"neutral", "shout", "fear", "pain", "sleepy", "question", "whisper"}
+PH = json.loads((Path(__file__).parent / "recording_phrases.json").read_text(encoding="utf-8"))
+EMOS = set(PH)
+NAME = re.compile(r"([a-z]+)_(ru|en)_([1-3])_t(\d+)\.wav")
 tr_path = D / "transcripts.json"
 tr = json.loads(tr_path.read_text(encoding="utf-8")) if tr_path.exists() else {}
 files = sorted(D.glob("*.wav"))
@@ -20,9 +23,9 @@ if not files:
 ok_n = 0
 for f in files:
     probs, warns = [], []
-    m = re.fullmatch(r"([a-z]+)_(ru|en)_(\d+)\.wav", f.name)
+    m = NAME.fullmatch(f.name)
     if not m or m.group(1) not in EMOS:
-        probs.append("bad name (<emotion>_<ru|en>_<n>.wav; emotions: " + ",".join(sorted(EMOS)) + ")")
+        probs.append("bad name (<emotion>_<ru|en>_<1-3>_t<take>.wav; emotions: " + ",".join(sorted(EMOS)) + ")")
     x, sr = sf.read(str(f), dtype="float32", always_2d=True)
     if x.shape[1] > 1:
         warns.append(f"{x.shape[1]} channels, will be down-mixed")
@@ -63,13 +66,22 @@ for f in files:
         warns.append(f"tail silence {tail:.2f}s (want ~0.5s)")
     if dc > 0.01:
         warns.append(f"DC offset {dc:.3f}")
-    if f.name not in tr or not str(tr[f.name]).strip():
+    if m and m.group(1) in EMOS:
+        expected = PH[m.group(1)][m.group(2)][int(m.group(3)) - 1]
+        spoken = str(tr.get(f.name, expected)).strip()
+        if not spoken:
+            probs.append("empty transcript")
+        elif f.name not in tr:
+            warns.append("assuming the text from recording_phrases.json was read exactly")
+    elif f.name not in tr:
         probs.append("no transcript in transcripts.json")
     status = "FAIL" if probs else ("WARN" if warns else "PASS")
     ok_n += status != "FAIL"
     print(f"[{status}] {f.name:24s} sr={sr} dur={dur:5.1f}s speech={speech:4.1f}s peak={peak_db:6.1f}dB floor={floor_db:6.1f}dB"
           + ("".join("\n        ! " + p for p in probs)) + ("".join("\n        ~ " + w for w in warns)))
-have = {(re.fullmatch(r"([a-z]+)_(ru|en)_\d+\.wav", f.name).groups()) for f in files if re.fullmatch(r"([a-z]+)_(ru|en)_\d+\.wav", f.name)}
-need = {(e, l) for e in ("neutral", "shout", "fear", "pain", "sleepy", "question") for l in ("ru", "en")}
+have = {(NAME.fullmatch(f.name).group(1), NAME.fullmatch(f.name).group(2), NAME.fullmatch(f.name).group(3)) for f in files if NAME.fullmatch(f.name)}
+for tier, label, nums in ((1, "tier 1 (minimum: phrases 1-2)", ("1", "2")), (2, "tier 2 (phrases 1-2)", ("1", "2"))):
+    need = {(e, l, n) for e, v in PH.items() if v["tier"] == tier for l in ("ru", "en") for n in nums}
+    miss = sorted(need - have)
+    print(f"{label}: {len(need) - len(miss)}/{len(need)} covered", ("" if not miss else "| missing: " + ", ".join(f"{e}_{l}_{n}" for e, l, n in miss[:12]) + (" ..." if len(miss) > 12 else "")))
 print(f"\nusable files: {ok_n}/{len(files)}")
-print("missing emotion/lang pairs:", sorted(need - have) or "none")
