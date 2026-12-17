@@ -1,3 +1,13 @@
 silhouette,form,sex,note
 resident_m,humanoid,m,житель-мужчина: assets/models/resident_m — 7 частей и голова head_round
 resident_f,humanoid,f,житель-женщина: assets/models/resident_f — таз-юбка свойство модели; голова head_bun
+mob_sborka,crawler,,A1 3D mob silhouette for SBORKA
+mob_zombie,hunched,,A1 3D mob silhouette for ZOMBIE
+mob_tvar,stalker,,A1 3D mob silhouette for TVAR
+mob_green_dog,quadruped,,A1 3D mob silhouette for GREEN_DOG
+mob_eye,eye,,A1 3D mob silhouette for EYE
+mob_lampovy,hunched,,A1 3D mob silhouette for LAMPOVY
+mob_robot,automaton,,A1 3D mob silhouette for ROBOT
+mob_pechateed,hunched,,A1 3D mob silhouette for PECHATEED
+mob_pomoyny_roy,hunched,,A1 3D mob silhouette for POMOYNY_ROY
+mob_betonnik,hulk,,A1 3D mob silhouette for BETONNIK

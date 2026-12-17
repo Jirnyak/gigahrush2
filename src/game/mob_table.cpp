@@ -21,7 +21,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Sborka), u8(MobTier::Trash),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Crowd), 8, 16, 5,
+             u8(MobPackMode::Crowd), 8, 16, 5, 2u,
              10, 12000, 5,
              {4, kNoMobAct, kNoMobAct} },
     // [1] TVAR
@@ -31,7 +31,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Tvar), u8(MobTier::Medium),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, 4u,
              50, 85000, 7,
              {4, kNoMobAct, kNoMobAct} },
     // [2] POLZUN
@@ -41,7 +41,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Polzun), u8(MobTier::Elite),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              205, 400000, 9,
              {4, kNoMobAct, kNoMobAct} },
     // [3] BETONNIK
@@ -51,7 +51,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Betonnik), u8(MobTier::Boss),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, 11u,
              240, 900000, 10,
              {4, kNoMobAct, kNoMobAct} },
     // [4] ZOMBIE
@@ -61,7 +61,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Zombie), u8(MobTier::Medium),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Crowd), 5, 10, 6,
+             u8(MobPackMode::Crowd), 5, 10, 6, 3u,
              38, 85000, 7,
              {4, kNoMobAct, kNoMobAct} },
     // [5] EYE
@@ -71,7 +71,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              30000, 2500, 850,
              u8(MobKind::Eye), u8(MobTier::Light),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, 6u,
              38, 40000, 6,
              {4, 5, kNoMobAct} },
     // [6] NIGHTMARE
@@ -81,7 +81,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Nightmare), u8(MobTier::Elite),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              310, 400000, 9,
              {4, kNoMobAct, kNoMobAct} },
     // [7] SHADOW
@@ -91,7 +91,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Shadow), u8(MobTier::Medium),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              78, 85000, 52,
              {4, kNoMobAct, kNoMobAct} },
     // [8] REBAR
@@ -101,7 +101,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Rebar), u8(MobTier::Elite),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              235, 400000, 51,
              {4, kNoMobAct, kNoMobAct} },
     // [9] MATKA
@@ -111,7 +111,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Matka), u8(MobTier::Boss),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              430, 900000, 10,
              {4, kNoMobAct, kNoMobAct} },
     // [10] IDOL
@@ -121,7 +121,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              34000, 2200, 950,
              u8(MobKind::Idol), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              140, 220000, 53,
              {4, 5, kNoMobAct} },
     // [11] JIRNYAK
@@ -131,7 +131,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              30000, 2600, 1000,
              u8(MobKind::Jirnyak), u8(MobTier::Boss),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              400, 900000, 10,
              {4, 5, kNoMobAct} },
     // [12] HERALD
@@ -141,7 +141,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              34000, 2500, 850,
              u8(MobKind::Herald), u8(MobTier::Boss),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              390, 900000, 54,
              {4, 5, kNoMobAct} },
     // [13] CREATOR
@@ -151,7 +151,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              38000, 2800, 1150,
              u8(MobKind::Creator), u8(MobTier::Boss),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              10000, 900000, 54,
              {4, 5, kNoMobAct} },
     // [14] SPIRIT
@@ -161,7 +161,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Spirit), u8(MobTier::Medium),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              90, 85000, 52,
              {4, kNoMobAct, kNoMobAct} },
     // [15] ROBOT
@@ -171,7 +171,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              32000, 2400, 600,
              u8(MobKind::Robot), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, 8u,
              88, 220000, 50,
              {4, 5, kNoMobAct} },
     // [16] SHOVNIK
@@ -181,7 +181,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Shovnik), u8(MobTier::Medium),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              66, 85000, 49,
              {4, kNoMobAct, kNoMobAct} },
     // [17] LAMPOVY
@@ -191,7 +191,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Lampovy), u8(MobTier::Medium),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, 7u,
              60, 85000, 49,
              {4, kNoMobAct, kNoMobAct} },
     // [18] PECHATEED
@@ -201,7 +201,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Pechateed), u8(MobTier::Medium),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, 9u,
              78, 85000, 38,
              {4, kNoMobAct, kNoMobAct} },
     // [19] PARAGRAPH
@@ -211,7 +211,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              30000, 2400, 750,
              u8(MobKind::Paragraph), u8(MobTier::Medium),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              82, 85000, 38,
              {15, 12, kNoMobAct} },
     // [20] NELYUD
@@ -221,7 +221,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Nelyud), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Crowd), 5, 10, 6,
+             u8(MobPackMode::Crowd), 5, 10, 6, kMobNoSilhouette,
              110, 220000, 8,
              {4, kNoMobAct, kNoMobAct} },
     // [21] KRYSNOZHKA
@@ -231,7 +231,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Krysnozhka), u8(MobTier::Light),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Crowd), 8, 16, 5,
+             u8(MobPackMode::Crowd), 8, 16, 5, kMobNoSilhouette,
              24, 40000, 6,
              {4, kNoMobAct, kNoMobAct} },
     // [22] KOSTOREZ
@@ -241,7 +241,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Kostorez), u8(MobTier::Elite),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              210, 400000, 51,
              {4, kNoMobAct, kNoMobAct} },
     // [23] SAFEGUARD
@@ -251,7 +251,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Safeguard), u8(MobTier::Elite),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              260, 400000, 41,
              {4, kNoMobAct, kNoMobAct} },
     // [24] BLACK_LIQUIDATOR
@@ -261,7 +261,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::BlackLiquidator), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Roamer), 2, 3, 8,
+             u8(MobPackMode::Roamer), 2, 3, 8, kMobNoSilhouette,
              145, 220000, 40,
              {4, kNoMobAct, kNoMobAct} },
     // [25] KHOROVAYA_MATKA
@@ -271,7 +271,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::KhorovayaMatka), u8(MobTier::Boss),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Crowd), 8, 16, 5,
+             u8(MobPackMode::Crowd), 8, 16, 5, kMobNoSilhouette,
              490, 900000, 10,
              {4, kNoMobAct, kNoMobAct} },
     // [26] SLIMEVIK
@@ -281,7 +281,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Slimevik), u8(MobTier::Light),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              22, 40000, 42,
              {4, kNoMobAct, kNoMobAct} },
     // [27] SOBRANNYY
@@ -291,7 +291,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Sobrannyy), u8(MobTier::Elite),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Crowd), 5, 10, 6,
+             u8(MobPackMode::Crowd), 5, 10, 6, kMobNoSilhouette,
              315, 400000, 9,
              {4, kNoMobAct, kNoMobAct} },
     // [28] ZHORNAYA_TVAR
@@ -301,7 +301,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::ZhornayaTvar), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Territorial), 2, 4, 4,
+             u8(MobPackMode::Territorial), 2, 4, 4, kMobNoSilhouette,
              98, 220000, 45,
              {4, kNoMobAct, kNoMobAct} },
     // [29] BEZEKHIY
@@ -311,7 +311,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Bezekhiy), u8(MobTier::Medium),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              64, 85000, 52,
              {4, kNoMobAct, kNoMobAct} },
     // [30] PSEUDOLIFT
@@ -321,7 +321,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Pseudolift), u8(MobTier::Elite),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              210, 400000, 41,
              {4, kNoMobAct, kNoMobAct} },
     // [31] SLEPOGLAZ
@@ -331,7 +331,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Slepoglaz), u8(MobTier::Medium),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              74, 85000, 7,
              {4, kNoMobAct, kNoMobAct} },
     // [32] OLGOY
@@ -341,7 +341,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Olgoy), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              175, 220000, 45,
              {4, kNoMobAct, kNoMobAct} },
     // [33] VODYANOY_KOSHMAR
@@ -351,7 +351,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::VodyanoyKoshmar), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              110, 220000, 44,
              {4, kNoMobAct, kNoMobAct} },
     // [34] LAMPOGLAZ
@@ -361,7 +361,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              34000, 1800, 850,
              u8(MobKind::Lampoglaz), u8(MobTier::Medium),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              68, 85000, 49,
              {4, 5, kNoMobAct} },
     // [35] TUMANNIK
@@ -371,7 +371,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Tumannik), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              98, 220000, 44,
              {4, kNoMobAct, kNoMobAct} },
     // [36] CHERNOSLIZ
@@ -381,7 +381,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              30000, 1500, 500,
              u8(MobKind::Chernosliz), u8(MobTier::Light),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              34, 40000, 42,
              {14, 11, kNoMobAct} },
     // [37] RZHAVNIK
@@ -391,7 +391,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Rzhavnik), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              90, 220000, 50,
              {4, kNoMobAct, kNoMobAct} },
     // [38] BETONOED
@@ -401,7 +401,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Betonoed), u8(MobTier::Boss),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              440, 900000, 10,
              {4, kNoMobAct, kNoMobAct} },
     // [39] PANELNIK
@@ -411,7 +411,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Panelnik), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              10, 220000, 50,
              {4, kNoMobAct, kNoMobAct} },
     // [40] PAUPSINA
@@ -421,7 +421,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              26000, 2500, 420,
              u8(MobKind::Paupsina), u8(MobTier::Medium),
              u8(ProjType::Web),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              10, 85000, 7,
              {10, kNoMobAct, kNoMobAct} },
     // [41] BORSHCHEVIK
@@ -431,7 +431,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Borshchevik), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              82, 220000, 45,
              {4, kNoMobAct, kNoMobAct} },
     // [42] OBZHIVALSHCHIK
@@ -441,7 +441,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Obzhivalshchik), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              108, 220000, 47,
              {4, kNoMobAct, kNoMobAct} },
     // [43] HEAD_SLUG
@@ -451,7 +451,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::HeadSlug), u8(MobTier::Medium),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              68, 85000, 43,
              {4, kNoMobAct, kNoMobAct} },
     // [44] PROTOKOLNIK
@@ -461,7 +461,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Protokolnik), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              130, 220000, 39,
              {4, kNoMobAct, kNoMobAct} },
     // [45] DIKIY_MERTVYAK
@@ -471,7 +471,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::DikiyMertvyak), u8(MobTier::Light),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Crowd), 5, 10, 6,
+             u8(MobPackMode::Crowd), 5, 10, 6, kMobNoSilhouette,
              26, 40000, 6,
              {4, kNoMobAct, kNoMobAct} },
     // [46] KONTORSHCHIK
@@ -481,7 +481,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Kontorshchik), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              84, 220000, 47,
              {4, kNoMobAct, kNoMobAct} },
     // [47] TONKAYA_TEN
@@ -491,7 +491,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::TonkayaTen), u8(MobTier::Medium),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              62, 85000, 52,
              {4, kNoMobAct, kNoMobAct} },
     // [48] KANTSELYARSKIY_IDOL
@@ -501,7 +501,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              32000, 2200, 900,
              u8(MobKind::KantselyarskiyIdol), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              110, 220000, 39,
              {16, 13, kNoMobAct} },
     // [49] LOZHNYY_DUKH
@@ -511,7 +511,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::LozhnyyDukh), u8(MobTier::Medium),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              98, 85000, 52,
              {4, kNoMobAct, kNoMobAct} },
     // [50] CHERVIE_AVATAR
@@ -521,7 +521,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              32000, 2400, 650,
              u8(MobKind::ChervieAvatar), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              165, 220000, 53,
              {4, 5, kNoMobAct} },
     // [51] POMOYNY_ROY
@@ -531,7 +531,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::PomoynyRoy), u8(MobTier::Medium),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Crowd), 8, 16, 5,
+             u8(MobPackMode::Crowd), 8, 16, 5, 10u,
              28, 85000, 46,
              {4, kNoMobAct, kNoMobAct} },
     // [52] SCULPTURE
@@ -541,7 +541,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Sculpture), u8(MobTier::Elite),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              350, 400000, 9,
              {4, kNoMobAct, kNoMobAct} },
     // [53] TRUBNYY_AVTOMAT
@@ -551,7 +551,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              38000, 2400, 800,
              u8(MobKind::TrubnyyAvtomat), u8(MobTier::Elite),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              200, 400000, 41,
              {4, 5, kNoMobAct} },
     // [54] LOTOCHNIK
@@ -561,7 +561,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Lotochnik), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              88, 220000, 47,
              {4, kNoMobAct, kNoMobAct} },
     // [55] TRESKOTNIK
@@ -571,7 +571,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Treskotnik), u8(MobTier::Light),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              32, 40000, 6,
              {4, kNoMobAct, kNoMobAct} },
     // [56] ZAKALENNAYA_ARMATURA
@@ -581,7 +581,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::ZakalennayaArmatura), u8(MobTier::Elite),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              290, 400000, 51,
              {4, kNoMobAct, kNoMobAct} },
     // [57] GLUBINNAYA_TEN
@@ -591,7 +591,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::GlubinnayaTen), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              140, 220000, 44,
              {4, kNoMobAct, kNoMobAct} },
     // [58] GREEN_DOG
@@ -601,7 +601,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::GreenDog), u8(MobTier::Medium),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Crowd), 3, 6, 6,
+             u8(MobPackMode::Crowd), 3, 6, 6, 5u,
              45, 85000, 46,
              {4, kNoMobAct, kNoMobAct} },
     // [59] SLIME_WOMAN
@@ -611,7 +611,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::SlimeWoman), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              145, 220000, 44,
              {4, kNoMobAct, kNoMobAct} },
     // [60] GNILUSHKA
@@ -621,7 +621,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Gnilushka), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              115, 220000, 44,
              {4, kNoMobAct, kNoMobAct} },
     // [61] MUKHOZHUK_HOST
@@ -631,7 +631,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::MukhozhukHost), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              125, 220000, 44,
              {4, kNoMobAct, kNoMobAct} },
     // [62] FOG_SHARK
@@ -641,7 +641,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::FogShark), u8(MobTier::Light),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Roamer), 2, 4, 10,
+             u8(MobPackMode::Roamer), 2, 4, 10, kMobNoSilhouette,
              32, 40000, 6,
              {4, kNoMobAct, kNoMobAct} },
     // [63] BLOOD_PLANT
@@ -651,7 +651,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::BloodPlant), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Territorial), 1, 3, 3,
+             u8(MobPackMode::Territorial), 1, 3, 3, kMobNoSilhouette,
              135, 220000, 45,
              {4, kNoMobAct, kNoMobAct} },
     // [64] SWARM
@@ -661,7 +661,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Swarm), u8(MobTier::Trash),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Crowd), 8, 16, 5,
+             u8(MobPackMode::Crowd), 8, 16, 5, kMobNoSilhouette,
              10, 12000, 5,
              {4, kNoMobAct, kNoMobAct} },
     // [65] SPORE_CARPET
@@ -671,7 +671,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::SporeCarpet), u8(MobTier::Light),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              26, 40000, 42,
              {4, kNoMobAct, kNoMobAct} },
     // [66] LISHENNYY
@@ -681,7 +681,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Lishennyy), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Loner), 1, 1, 0,
+             u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              115, 220000, 53,
              {4, kNoMobAct, kNoMobAct} },
     // [67] GNOME
@@ -691,7 +691,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 0, 0,
              u8(MobKind::Gnome), u8(MobTier::Light),
              u8(ProjType::Bullet),
-             u8(MobPackMode::Crowd), 3, 6, 6,
+             u8(MobPackMode::Crowd), 3, 6, 6, kMobNoSilhouette,
              30, 40000, 48,
              {4, kNoMobAct, kNoMobAct} },
 }};

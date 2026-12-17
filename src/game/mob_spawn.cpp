@@ -6,6 +6,7 @@
 #include "core/rng.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
+#include "game/body_mesh_table.h"
 #include "game/body_pose.h"
 #include "game/combat.h"
 #include "game/embody.h"
@@ -125,7 +126,23 @@ Entity emplace_mob(Registry& reg, const World* world, LayerId layer,
         reg.emplace<WanderTarget>(e, WanderTarget{kNoRoom, 0, packId});
     }
     reg.emplace<Renderable>(e, Renderable{tier_color(tier, headHash)});
-    reg.emplace<BodyPlan>(e, BodyPlan{FormId::Humanoid});
+    if (def.silhouette < kSilhouetteCount) {
+        const SilhouetteDef& sd = kSilhouettes[def.silhouette];
+        reg.emplace<BodyPlan>(e, BodyPlan{sd.planForm});
+        std::uint16_t mobLayer = 0;
+        for (std::uint16_t i = 0; i < kBodyAtlasLayers; ++i) {
+            if (kLookRows[i].silhouette == def.silhouette &&
+                kLookRows[i].layer != 0) {
+                mobLayer = kLookRows[i].layer;
+                break;
+            }
+        }
+        reg.emplace<Appearance>(
+            e, Appearance{def.silhouette, 0u, 0u, 0u, headHash, mobLayer,
+                          mobLayer, kMeshNone});
+    } else {
+        reg.emplace<BodyPlan>(e, BodyPlan{FormId::Humanoid});
+    }
 
     // Universal mass ([ecs/components.h]): the table's authored kilograms.
     reg.emplace<Mass>(e, Mass{static_cast<float>(def.massG) * 0.001f});
