@@ -136,6 +136,9 @@ else:
     vocab = Path(r"C:\AI_Models\TTS\f5-tts-russian-emotional\vocab.txt")
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
+# Hard 88% VRAM cap (~5.28 GB on 6 GB RTX 3060) prevents silent Windows WDDM spillover to system RAM (6x slowdown).
+if torch.cuda.is_available():
+    torch.cuda.set_per_process_memory_fraction(float(cfg.get("vram_frac", 0.88)))
 print(f"[{engine}] Loading DiT on {device} ({len(jobs)} jobs)...", flush=True)
 vocoder = load_vocoder(vocoder_name="vocos", device=device)
 model_cfg = dict(dim=1024, depth=22, heads=16, ff_mult=2, text_dim=512, conv_layers=4)
@@ -213,7 +216,7 @@ try:
         pa_prev_out = j.get("pa_preview_path", "")
         if enc_ok and pa_dsp and pa_prev_out:
             encode_opus_48k(raw_wav, Path(pa_prev_out), energy=j["energy"], dsp=pa_dsp, trim_silence=True)
-        if enc_ok and raw_wav.exists():
+        if raw_wav.exists():
             try:
                 raw_wav.unlink()
             except OSError:
@@ -227,6 +230,10 @@ try:
             "reasons": best_reasons if not best_ok else ([] if enc_ok else ["ffmpeg_fail"]),
             "metrics": best_metrics, "duration": round(dur, 3), "render_sec": round(dt, 2),
         })
+        if (idx + 1) % 25 == 0:
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
         if (idx + 1) % 10 == 0 or idx == len(jobs) - 1:
             res_path.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
             print(f"  [F5 {idx+1}/{len(jobs)}] {j['id']} ({j['voice_id']}) dur={dur:.2f}s cps={best_metrics.get('cps',0):.1f} qa={'OK' if best_ok else best_reasons} ({dt:.2f}s)", flush=True)
@@ -294,9 +301,10 @@ def _clear_align_hooks():
     for _li in _ALIGN_LAYERS:
         model.t3.tfmr.layers[_li].self_attn._forward_hooks.clear()
 
-# Keep the caching allocator inside dedicated VRAM (WDDM otherwise silently spills to shared sysmem = slow).
+# Keep the caching allocator strictly inside dedicated VRAM (0.88 ~= 5.28 GB on 6 GB RTX 3060):
+# WDDM otherwise silently spills to shared system RAM over PCIe -> 6x slowdown (20s/clip instead of 3-4s).
 if torch.cuda.is_available():
-    torch.cuda.set_per_process_memory_fraction(float(cfg.get("vram_frac", 0.97)))
+    torch.cuda.set_per_process_memory_fraction(float(cfg.get("vram_frac", 0.88)))
 
 # MEM FIX (2026-12-18): the 6 GB card OOM'd mid-chunk ("5.79 GiB allocated by PyTorch", rc=1) and the pipeline silently packed a
 # partial voice_en.vpk. The S3 speech tokenizer, CAMPPlus speaker encoder and VoiceEncoder are used ONLY inside
@@ -402,7 +410,7 @@ try:
         pa_prev_out = j.get("pa_preview_path", "")
         if enc_ok and pa_dsp and pa_prev_out:
             encode_opus_48k(raw_wav, Path(pa_prev_out), energy=j["energy"], dsp=pa_dsp, trim_silence=True)
-        if enc_ok and raw_wav.exists():
+        if raw_wav.exists():
             try:
                 raw_wav.unlink()
             except OSError:
@@ -416,7 +424,7 @@ try:
             "reasons": best_reasons if not best_ok else ([] if enc_ok else ["ffmpeg_fail"]),
             "metrics": best_metrics, "duration": round(dur, 3), "render_sec": round(dt, 2),
         })
-        if (idx + 1) % 20 == 0:
+        if (idx + 1) % 25 == 0:
             gc.collect()
             torch.cuda.empty_cache()
         if (idx + 1) % 10 == 0 or idx == len(jobs) - 1:
@@ -498,7 +506,7 @@ try:
                 best_ok = True
                 break
         enc_ok, dur = encode_opus_48k(raw_wav, ogg_out, energy=j["energy"], dsp="dry", trim_silence=True)
-        if enc_ok and raw_wav.exists():
+        if raw_wav.exists():
             try:
                 raw_wav.unlink()
             except OSError:
