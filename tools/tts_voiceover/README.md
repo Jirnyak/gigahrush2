@@ -45,3 +45,5 @@ The running pipeline still executes from `C:\AI_Models\TTS`; this folder is the 
 - [PLAN_INTONATION_AND_PIPELINE.md](PLAN_INTONATION_AND_PIPELINE.md): findings, decisions, proposals P0-P8
 - [RECORDING_BRIEF_FOR_OWNER.md](RECORDING_BRIEF_FOR_OWNER.md): recording spec for the emotional takes (RU, for the owner), validate with `check_recordings.py`
 - `whisper_convert.py`: LPC noise-excitation whisper post-process prototype (decided approach for whisper, see plan P4)
+- [HANDOFF_FOR_GEMINI.md](HANDOFF_FOR_GEMINI.md): handoff for Gemini (gotchas, pipeline bugs, 34 owner recordings locations & next steps)
+- [RECORDING_PHRASES_FULL.md](RECORDING_PHRASES_FULL.md) / `recording_phrases.json` / `split_recordings.py`: 17 emotions x 3 phrases x RU/EN + splitter
