@@ -167,7 +167,10 @@ BodySignals sample_body_signals(const HudContext& c) {
             out.exposed = true;
             out.exposedChannel = exp->channel;
             out.exposedGas = exp->gas;
-            const auto* inv = c.reg->try_get<const game::Inventory>(c.player);
+            const game::NpcRef* nr = live_ref(c);
+            const game::Inventory* inv =
+                nr != nullptr ? &static_cast<const game::NpcPool*>(c.pool)->inventory(nr->id)
+                              : nullptr;
             const auto* eq = c.reg->try_get<const game::Equipped>(c.player);
             if (inv && eq) {
                 const int idx = game::equipped_index(*inv, *eq, game::kSenseSlot);

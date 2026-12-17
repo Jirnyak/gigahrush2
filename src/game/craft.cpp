@@ -25,9 +25,8 @@ struct AxisShare {
 };
 
 // стоимость · comp_i доходит до 500 000 · 255 — шире u32
-AxisShare axis_share(ItemId id, const CraftRecipe& r, std::uint32_t sum, std::size_t i) {
-    const std::int32_t v = item_def(id).value;
-    return {static_cast<std::uint64_t>(v > 0 ? v : 0) * r.comp[i],
+AxisShare axis_share(std::int64_t value, const CraftRecipe& r, std::uint32_t sum, std::size_t i) {
+    return {static_cast<std::uint64_t>(value > 0 ? value : 0) * r.comp[i],
             static_cast<std::uint64_t>(sum) * kCraftAxisPrice[i]};
 }
 
@@ -72,9 +71,10 @@ void craft_cost(ItemId id, std::uint32_t* out) {
     const CraftRecipe& r = craft_recipe(id);
     const std::uint32_t sum = comp_sum(r);
     if (sum == 0) return;
+    const std::int64_t faceValue = item_def(id).value;
     for (std::size_t i = 0; i < kCraftMaterials; ++i) {
         if (r.comp[i] == 0) continue;
-        const AxisShare a = axis_share(id, r, sum, i);
+        const AxisShare a = axis_share(faceValue, r, sum, i);
         if (a.den == 0) continue;
         const std::uint64_t c = (a.num + a.den - 1) / a.den;
         out[i] = c < 1 ? 1u : static_cast<std::uint32_t>(c);
@@ -175,6 +175,7 @@ DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
     if (!item_valid(s.item) || s.count == 0) { out.fail = CraftFail::EmptySlot; return out; }
 
     const ItemId id = s.item;
+    const std::uint16_t rawCharge = s.charge;
     const CraftRecipe& r = craft_recipe(id);
     const std::uint32_t sum = comp_sum(r);
     if (sum == 0) { out.fail = CraftFail::NoComposition; return out; }
@@ -183,9 +184,10 @@ DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
     live.count = static_cast<std::uint16_t>(live.count - 1);
     if (live.count == 0) live = ItemSlot{};
 
+    const std::int64_t effValue = worn_value(id, rawCharge, item_def(id).value);
     for (std::size_t i = 0; i < kCraftMaterials; ++i) {
         if (r.comp[i] == 0) continue;
-        const AxisShare a = axis_share(id, r, sum, i);
+        const AxisShare a = axis_share(effValue, r, sum, i);
         if (a.den == 0) continue;
         const std::uint64_t den = 2u * a.den;
         std::uint64_t y = a.num / den;
