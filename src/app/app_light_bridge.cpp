@@ -344,46 +344,45 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
                 continue;
             }
 
+            if (reg.all_of<game::StaticPropTag>(e) &&
+                pl.slot < lampTable.level.size()) {
+                const float baseLevel = lampTable.level[pl.slot];
+                float intensity = baseLevel;
+                const auto prof = static_cast<game::FlickerProfile>(pl.flicker);
+                if (!safeNoFlicker && baseLevel > gpu::kTombstoneIntensity &&
+                    prof != game::FlickerProfile::None &&
+                    prof != game::FlickerProfile::Crt) {
+                    const vec3 pos = game::lamp_point(reg, e, tr.pos, pl);
+                    float d2 = 0.0f;
+                    if (light_reaches_view(pos, pl.radiusM, d2)) {
+                        intensity =
+                            baseLevel * game::flicker_factor(prof, pos, timeSec);
+                    }
+                }
+                grid.set_static_intensity(pl.slot, intensity);
+                ++dbgLit;
+                continue;
+            }
+
             const vec3 pos = game::lamp_point(reg, e, tr.pos, pl);
+            float d2 = 0.0f;
+            if (!light_reaches_view(pos, pl.radiusM, d2)) {
+                ++dbgCulled;
+                continue;
+            }
             const float flicker =
                 safeNoFlicker
                     ? 1.0f
                     : game::flicker_factor(
                           static_cast<game::FlickerProfile>(pl.flicker), pos,
                           timeSec);
-
-            if (reg.all_of<game::StaticPropTag>(e)) {
-                if (pl.slot < lampTable.level.size()) {
-                    grid.set_static_intensity(pl.slot,
-                                              lampTable.level[pl.slot] * flicker);
-                } else {
-                    float d2 = 0.0f;
-                    if (!light_reaches_view(pos, pl.radiusM, d2)) {
-                        ++dbgCulled;
-                        continue;
-                    }
-                    const std::uint8_t tier =
-                        is_priority_beacon(pl.lightId) ? 1u : 2u;
-                    const std::uint64_t key =
-                        (static_cast<std::uint64_t>(tier) << 56u) |
-                        static_cast<std::uint64_t>(entt::to_integral(e));
-                    push_dyn(tier, key, pos, pl.radiusM, pl.color,
-                             pl.intensity * flicker, d2);
-                }
-            } else {
-                float d2 = 0.0f;
-                if (!light_reaches_view(pos, pl.radiusM, d2)) {
-                    ++dbgCulled;
-                    continue;
-                }
-                const std::uint8_t tier =
-                    is_priority_beacon(pl.lightId) ? 1u : 2u;
-                const std::uint64_t key =
-                    (static_cast<std::uint64_t>(tier) << 56u) |
-                    static_cast<std::uint64_t>(entt::to_integral(e));
-                push_dyn(tier, key, pos, pl.radiusM, pl.color,
-                         pl.intensity * flicker, d2);
-            }
+            const std::uint8_t tier =
+                is_priority_beacon(pl.lightId) ? 1u : 2u;
+            const std::uint64_t key =
+                (static_cast<std::uint64_t>(tier) << 56u) |
+                static_cast<std::uint64_t>(entt::to_integral(e));
+            push_dyn(tier, key, pos, pl.radiusM, pl.color,
+                     pl.intensity * flicker, d2);
             ++dbgLit;
         }
     }

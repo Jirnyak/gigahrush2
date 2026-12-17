@@ -189,14 +189,13 @@ private:
     VkPipeline computePipeline_ = VK_NULL_HANDLE;
 
     std::vector<GpuPointLight> stagingLights_;
+    std::vector<float> uploadedStaticIntensity_;
     std::vector<uint64_t> staticAliveBits_;
     std::vector<GpuPointLight> uploadedDynLights_;
     static constexpr uint32_t kTouchedBucketCap = 512u;
     std::vector<uint32_t> touchedDynBuckets_;
     uint32_t staticCount_ = 0;
     uint32_t dynamicCount_ = 0;
-    uint32_t dirtyStaticLo_ = UINT32_MAX;
-    uint32_t dirtyStaticHi_ = 0;
     uint32_t lastUploadedStatic_ = 0;
     uint32_t lastUploadedDynamic_ = 0;
     uint32_t lastRayOverride_ = UINT32_MAX;
@@ -214,7 +213,6 @@ private:
     uint32_t bakedGen_ = 0;
     bool bakedUploadPending_ = false;
     bool staticTableDirty_ = true;
-    bool staticIntensityDirty_ = true;
     bool bakedDirtyForDispatch_ = false;
     bool gridEverDispatched_ = false;
     bool gridDispatchedLastFrame_ = false;
