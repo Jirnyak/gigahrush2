@@ -99,9 +99,11 @@ void pace_frame_to_cap() noexcept {
     }
     const double remain = nextDeadline - now;
     if (remain > 0.0) {
-        const std::uint64_t sleepNs =
-            static_cast<std::uint64_t>((remain - 0.0005) * 1e9);
-        if (sleepNs > 0) SDL_DelayNS(sleepNs);
+        if (remain > 0.0005) {
+            const std::uint64_t sleepNs =
+                static_cast<std::uint64_t>((remain - 0.0005) * 1e9);
+            if (sleepNs > 0u) SDL_DelayNS(sleepNs);
+        }
         while (static_cast<double>(SDL_GetPerformanceCounter()) / freq <
                nextDeadline) {
         }
@@ -194,6 +196,8 @@ void render_frame_prep_physics(RenderFrameState& st, RenderFrameCtx& ctx) {
                     st.wireFallLayer = ctx.activeLayer;
                     ctx.wireClockReset = false;
                 }
+                st.wirePinsFrame.reserve(ab->wires.size());
+                st.wireAliveFrame.reserve(ab->wires.size());
                 for (std::size_t wi = 0; wi < ab->wires.size(); ++wi) {
                     const std::uint8_t m = game::wire_live_pins(wg, ab->wires[wi]);
                     st.wirePinsFrame.push_back(m);
@@ -210,6 +214,8 @@ void render_frame_prep_physics(RenderFrameState& st, RenderFrameCtx& ctx) {
                     st.clothFallLayer = ctx.activeLayer;
                     ctx.clothClockReset = false;
                 }
+                st.clothPinsFrame.reserve(ab->cloths.size());
+                st.clothAliveFrame.reserve(ab->cloths.size());
                 for (std::size_t si = 0; si < ab->cloths.size(); ++si) {
                     const std::uint32_t m =
                         game::cloth_live_pins(wg, ab->cloths[si]);
@@ -417,6 +423,8 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
 
     {
         st.pushBodies.clear();
+        if (st.pushBodies.capacity() < gpu::kMaxPushBodies)
+            st.pushBodies.reserve(gpu::kMaxPushBodies);
         for (auto e :
              ctx.reg.view<const Transform, const AABB, const Renderable>()) {
             if (ctx.reg.all_of<StaticPropTag>(e)) continue;
@@ -724,8 +732,8 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     ctx.renderer.timer.pass_end(cmd, gpu::GpuPass::DrawPhysics);
 
     const std::uint64_t t2 = SDL_GetPerformanceCounter();
-    ctx.cubeMs = static_cast<float>((t1 - t0) / ctx.perfFreq * 1000.0);
-    ctx.bodyMs = static_cast<float>((t2 - t1) / ctx.perfFreq * 1000.0);
+    ctx.cubeMs = static_cast<float>(static_cast<double>(t1 - t0) / ctx.perfFreq * 1000.0);
+    ctx.bodyMs = static_cast<float>(static_cast<double>(t2 - t1) / ctx.perfFreq * 1000.0);
 
     ctx.renderer.begin_post_pass();
     ctx.renderer.timer.pass_end(cmd, gpu::GpuPass::Raster);
@@ -872,8 +880,8 @@ void shot_handle_early_player_death(ShotCaptureState& shot,
                                     const char* shotPath, int& shotFrames,
                                     std::uint64_t simTick, int currentFloor,
                                     Registry& reg,
-                                    const LevelStack& stack,
-                                    LayerId activeLayer, SDL_Window* window,
+                                    const LevelStack&,
+                                    LayerId, SDL_Window* window,
                                     CameraMatrices& lastCamMat) {
     if (!shotPath) return;
     if (!lastCamMat.valid && window != nullptr) {
