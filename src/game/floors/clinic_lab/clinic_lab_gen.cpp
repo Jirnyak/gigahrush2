@@ -797,14 +797,12 @@ void lab_stamp_gallery_rails(MacroGrid& g, SubField<CellType>& sm) {
 
 }
 
-void clinic_lab_declare_rules(World& world, int, const FloorSpec&,
-                              std::uint32_t) {
+void clinic_lab_declare_rules(World& world, int, std::uint32_t) {
     world.gravity().regime = kClinic_labGravity;
     world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
 }
 
-void clinic_lab_apply_rules(World& world, int number, const FloorSpec&,
-                            std::uint32_t seed) {
+void clinic_lab_apply_rules(World& world, int number, std::uint32_t seed) {
     const LabMats& m = lab_mats();
     const int breach = clinic_lab_breach_camera(number, seed);
     const ClinicCamera& bc = kClinicCameras[breach];
@@ -873,8 +871,7 @@ void clinic_lab_apply_rules(World& world, int number, const FloorSpec&,
     }
 }
 
-void generate_clinic_lab_floor(World& world, int number, const FloorSpec&,
-                               std::uint32_t seed) {
+void generate_clinic_lab_floor(World& world, int number, std::uint32_t seed) {
     MacroGrid& g = world.grid();
     SubField<CellType>& sm =
         world.subfields().get_or_create<CellType>(kSubMaterialName);
@@ -929,8 +926,7 @@ std::uint32_t clinic_lab_doorways(int number, std::uint32_t seed,
     return static_cast<std::uint32_t>(out.size());
 }
 
-std::uint32_t clinic_lab_rooms(int number, std::uint32_t seed, FloorRooms& out,
-                               const FloorSpec* spec) {
+std::uint32_t clinic_lab_rooms(int number, std::uint32_t seed, FloorRooms& out) {
     std::uint32_t count = 0u;
     std::uint32_t idx = 0u;
 
@@ -945,7 +941,7 @@ std::uint32_t clinic_lab_rooms(int number, std::uint32_t seed, FloorRooms& out,
         b.sy = static_cast<std::uint8_t>(sy);
         b.sz = static_cast<std::uint8_t>(sz);
         const std::uint16_t owner =
-            floor_room_owner(spec, seed, number, idx++, tags);
+            floor_room_owner(seed, number, idx++, tags);
         if (room_declare(out, &b, 1, tags, owner, v.data()) != kNoRoom) ++count;
     };
 

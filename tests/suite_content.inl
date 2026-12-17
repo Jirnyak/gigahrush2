@@ -327,7 +327,7 @@ static void test_module_furnishes_by_declared_verb() {
 
     const FloorSpec& spec = floor_spec(FloorKind::Khrushi);
     const std::uint32_t n = khrushi_place(FloorPlaceCtx{
-        reg, world, fr, spec, /*layer=*/7, /*number=*/6, /*seed=*/0x5EEDu,
+        reg, world, fr, spec.kind, /*layer=*/7, /*number=*/6, /*seed=*/0x5EEDu,
         /*tick=*/0});
     CHECK(n > 0u);
 
@@ -382,7 +382,7 @@ static void test_dispatch_is_a_row() {
         CHECK_LOOP(badKind, sp.kind == static_cast<FloorKind>(k)); // строка каталога своя
         const LayerId lay = static_cast<LayerId>(20 + k);
         const std::uint32_t n = floor_place_content(
-            FloorPlaceCtx{reg, world, fr, sp, lay, 6, 7u, 0});
+            FloorPlaceCtx{reg, world, fr, sp.kind, lay, 6, 7u, 0});
         CHECK_LOOP(badKind, n == static_cast<std::uint32_t>(layer_props(reg, lay)) +
                                 count_layer_mobs(reg, lay));
     }
@@ -392,12 +392,12 @@ static void test_dispatch_is_a_row() {
     // отвечает нулём ИЗ СВОЕГО ФАЙЛА, хрущи обставляют.
     const FloorSpec& blameSpec = floor_spec(FloorKind::Blame);
     CHECK(floor_place_content(
-              FloorPlaceCtx{reg, world, fr, blameSpec, 8, -26, 7u, 0}) == 0u);
+              FloorPlaceCtx{reg, world, fr, blameSpec.kind, 8, -26, 7u, 0}) == 0u);
     CHECK(layer_props(reg, 8) == 0);
 
     const FloorSpec& khSpec = floor_spec(FloorKind::Khrushi);
     CHECK(floor_place_content(
-              FloorPlaceCtx{reg, world, fr, khSpec, 9, 6, 7u, 0}) > 0u);
+              FloorPlaceCtx{reg, world, fr, khSpec.kind, 9, 6, 7u, 0}) > 0u);
     CHECK(layer_props(reg, 9) > 0);
 }
 
@@ -409,7 +409,7 @@ static void test_module_places_mobs_with_live_tick() {
     const FloorSpec& spec = floor_spec(FloorKind::Khrushi);
     const unsigned seed = 0x4242u;
     const int number = kStartFloorNumber;
-    generate_khrushi_floor(world, number, spec, seed);
+    generate_khrushi_floor(world, number, seed);
     khrushi_rooms(number, seed, fr);
 
     std::vector<KhrushiRoof> roofs;
@@ -419,7 +419,7 @@ static void test_module_places_mobs_with_live_tick() {
 
     const LayerId layer = 11;
     const std::uint64_t tick = 777u;
-    khrushi_place(FloorPlaceCtx{reg, world, fr, spec, layer, number, seed,
+    khrushi_place(FloorPlaceCtx{reg, world, fr, spec.kind, layer, number, seed,
                                 tick});
 
     // По мобу на крышу — ровно столько, сколько крыш у плана.

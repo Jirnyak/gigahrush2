@@ -1069,14 +1069,13 @@ void rea_clear_decl(std::int16_t (&decl)[kVerbCount]) {
 
 }
 
-void reactor_declare_rules(World& world, int, const FloorSpec&, std::uint32_t) {
+void reactor_declare_rules(World& world, int, std::uint32_t) {
     world.subfields().get_or_create<CellType>(kSubMaterialName);
     world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
     world.gravity().regime = kReactorGravity;
 }
 
-void reactor_apply_rules(World& world, int number, const FloorSpec&,
-                         std::uint32_t seed) {
+void reactor_apply_rules(World& world, int number, std::uint32_t seed) {
     const ReaSeedLayout lay = rea_layout_of(seed, number);
     const std::uint32_t salt =
         hash_u32(seed ^ (static_cast<std::uint32_t>(number) * 0x9E3779B9u) ^
@@ -1085,8 +1084,7 @@ void reactor_apply_rules(World& world, int number, const FloorSpec&,
     rea_paint_stains(world, salt);
 }
 
-void generate_reactor_floor(World& world, int number, const FloorSpec&,
-                            std::uint32_t seed) {
+void generate_reactor_floor(World& world, int number, std::uint32_t seed) {
     const ReaSeedLayout lay = rea_layout_of(seed, number);
     MacroGrid& g = world.grid();
     SubField<CellType>& sm =
@@ -1128,8 +1126,7 @@ std::uint32_t reactor_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
     return n;
 }
 
-std::uint32_t reactor_rooms(int number, std::uint32_t seed, FloorRooms& out,
-                            const FloorSpec* spec) {
+std::uint32_t reactor_rooms(int number, std::uint32_t seed, FloorRooms& out) {
     std::int16_t decl[kVerbCount] = {};
     std::uint32_t n = 0u;
 
@@ -1149,7 +1146,7 @@ std::uint32_t reactor_rooms(int number, std::uint32_t seed, FloorRooms& out,
             decl[kVerbSocial] = 12;
             decl[kVerbDrink] = 12;
             const std::uint16_t owner =
-                floor_room_owner(spec, seed, number, n, tag);
+                floor_room_owner(seed, number, n, tag);
             if (room_declare(out, &sectors[si], 1, tag, owner, decl) != kNoRoom)
                 ++n;
         }
@@ -1173,7 +1170,7 @@ std::uint32_t reactor_rooms(int number, std::uint32_t seed, FloorRooms& out,
             decl[kVerbSocial] = 10;
         }
         const std::uint16_t owner =
-            floor_room_owner(spec, seed, number, n, tag);
+            floor_room_owner(seed, number, n, tag);
         if (room_declare(out, &auxBoxes[ai], 1, tag, owner, decl) != kNoRoom)
             ++n;
     }
@@ -1184,7 +1181,7 @@ std::uint32_t reactor_rooms(int number, std::uint32_t seed, FloorRooms& out,
         decl[kVerbSocial] = 10;
         const RoomBox nwUpper{5u, 25u, 14u, 9u, 11u, 3u};
         const std::uint16_t owner =
-            floor_room_owner(spec, seed, number, n, 0u);
+            floor_room_owner(seed, number, n, 0u);
         if (room_declare(out, &nwUpper, 1, 0u, owner, decl) != kNoRoom) ++n;
     }
 

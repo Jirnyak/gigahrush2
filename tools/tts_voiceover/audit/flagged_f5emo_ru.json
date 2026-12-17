@@ -1,0 +1,1313 @@
+[
+  {
+    "id": "sp_ambient_cultists_0096",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Подойди ближе к косяку... здесь мел ещё держит старую доброту",
+    "gen_text_used": "Подойд+и бл+иже к косяк+у... здесь м+ел ещё д+ержит ст+арую доброт+у",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\sp_ambient_cultists_0096_1da59776a33d6baa.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(13.26s)",
+      "too_slow(4.2cps)"
+    ],
+    "metrics": {
+      "dur": 13.259,
+      "active_dur": 11.6,
+      "cps": 4.22,
+      "rms_db": -27.1,
+      "tail_db": -59.5,
+      "peak": 0.4435,
+      "clip_pct": 0.0,
+      "spec_flat": 0.003
+    },
+    "duration": 11.682,
+    "render_sec": 16.45
+  },
+  {
+    "id": "sp_ambient_cultists_0099",
+    "voice_id": "cul_m_hush",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Имя свое вслух не повторяй зря, стены и без того всех помнят",
+    "gen_text_used": "+Имя своё всл+ух не повтор+яй зр+я, ст+ены и без тог+о всех п+омнят",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\sp_ambient_cultists_0099_17e20fffdb6d2717.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_slow(5.6cps)"
+    ],
+    "metrics": {
+      "dur": 9.045,
+      "active_dur": 8.52,
+      "cps": 5.63,
+      "rms_db": -15.5,
+      "tail_db": -61.4,
+      "peak": 1.0,
+      "clip_pct": 0.012,
+      "spec_flat": 0.0
+    },
+    "duration": 8.609,
+    "render_sec": 11.99
+  },
+  {
+    "id": "sp_ambient_cultists_0101",
+    "voice_id": "cul_m_hush",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Труба в углу запела ровно... сегодня этаж нас жалеет",
+    "gen_text_used": "Труб+а в угл+у зап+ела р+овно... сег+одня эт+аж нас жал+еет",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\sp_ambient_cultists_0101_45b5e92eb20bce3f.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_slow(5.6cps)"
+    ],
+    "metrics": {
+      "dur": 7.712,
+      "active_dur": 7.3,
+      "cps": 5.62,
+      "rms_db": -14.8,
+      "tail_db": -68.0,
+      "peak": 0.967,
+      "clip_pct": 0.0,
+      "spec_flat": 0.0
+    },
+    "duration": 7.579,
+    "render_sec": 15.5
+  },
+  {
+    "id": "sp_ambient_cultists_0103",
+    "voice_id": "cul_m_hush",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Кто чужой знак с порога счистит, тот сам себе дорогу домой забудет",
+    "gen_text_used": "Кт+о чуж+ой знак с пор+ога сч+истит, т+от с+ам себ+е дор+огу дом+ой заб+удет",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\sp_ambient_cultists_0103_e88756e034024dae.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_slow(5.5cps)"
+    ],
+    "metrics": {
+      "dur": 10.229,
+      "active_dur": 9.82,
+      "cps": 5.5,
+      "rms_db": -14.0,
+      "tail_db": -54.4,
+      "peak": 1.0,
+      "clip_pct": 0.004,
+      "spec_flat": 0.001
+    },
+    "duration": 9.893,
+    "render_sec": 13.5
+  },
+  {
+    "id": "sp_ambient_cultists_0110",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Если кабина приехала сама и тянет озоном, отойди к стенке и закрой глаза",
+    "gen_text_used": "+Если каб+ина при+ехала сам+а и т+янет оз+оном, отойд+и к ст+енке и закр+ой глаз+а",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\sp_ambient_cultists_0110_9013f2f058b8ce38.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(16.33s)",
+      "too_slow(4.0cps)"
+    ],
+    "metrics": {
+      "dur": 16.331,
+      "active_dur": 14.62,
+      "cps": 4.04,
+      "rms_db": -28.2,
+      "tail_db": -67.3,
+      "peak": 0.3961,
+      "clip_pct": 0.0,
+      "spec_flat": 0.004
+    },
+    "duration": 14.691,
+    "render_sec": 17.93
+  },
+  {
+    "id": "sp_ambient_cultists_0113",
+    "voice_id": "cul_m_hush",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Подержи ладонь на переборке, чувствуешь мелкую дрожь? Просыпается кормилец",
+    "gen_text_used": "Подерж+и лад+онь на переб+орке, ч+увствуешь м+елкую др+ожь? Просып+ается корм+илец",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\sp_ambient_cultists_0113_a6467a36db4cf583.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(11.46s)"
+    ],
+    "metrics": {
+      "dur": 11.456,
+      "active_dur": 10.38,
+      "cps": 6.17,
+      "rms_db": -16.4,
+      "tail_db": -67.6,
+      "peak": 1.0,
+      "clip_pct": 0.001,
+      "spec_flat": 0.0
+    },
+    "duration": 10.441,
+    "render_sec": 13.2
+  },
+  {
+    "id": "sp_ambient_cultists_0115",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Мы с плитой не воюем, потому она нас и не трогает в дурную минуту",
+    "gen_text_used": "Мы с плит+ой не во+юем, потом+у она н+ас и не тр+огает в дурн+ую мин+уту",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\sp_ambient_cultists_0115_ecd6984630c56477.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(13.98s)",
+      "too_slow(4.7cps)"
+    ],
+    "metrics": {
+      "dur": 13.984,
+      "active_dur": 10.8,
+      "cps": 4.72,
+      "rms_db": -27.5,
+      "tail_db": -64.0,
+      "peak": 0.323,
+      "clip_pct": 0.0,
+      "spec_flat": 0.001
+    },
+    "duration": 10.926,
+    "render_sec": 15.7
+  },
+  {
+    "id": "sp_ambient_cultists_0119",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Кто последний уходил из молельной, зачем оставил ботинки у порога?",
+    "gen_text_used": "Кт+о посл+едний уход+ил из мол+ельной, зач+ем ост+авил бот+инки у пор+ога?",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\sp_ambient_cultists_0119_33a517a1b7c1d97e.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(14.74s)",
+      "too_slow(4.5cps)"
+    ],
+    "metrics": {
+      "dur": 14.741,
+      "active_dur": 12.2,
+      "cps": 4.51,
+      "rms_db": -26.6,
+      "tail_db": -61.6,
+      "peak": 0.3831,
+      "clip_pct": 0.0,
+      "spec_flat": 0.001
+    },
+    "duration": 12.295,
+    "render_sec": 16.44
+  },
+  {
+    "id": "sp_ambient_cultists_0123",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Мокрая тряпка на лице и тихий шаг — вот вся наша наука на сегодня",
+    "gen_text_used": "М+окрая тр+япка на лиц+е и т+ихий ш+аг,  в+от вся н+аша на+ука на сег+одня",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\sp_ambient_cultists_0123_6db37d54d709f0c9.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(14.36s)",
+      "too_slow(4.2cps)"
+    ],
+    "metrics": {
+      "dur": 14.357,
+      "active_dur": 12.22,
+      "cps": 4.17,
+      "rms_db": -26.0,
+      "tail_db": -73.7,
+      "peak": 0.4162,
+      "clip_pct": 0.0,
+      "spec_flat": 0.002
+    },
+    "duration": 12.385,
+    "render_sec": 16.06
+  },
+  {
+    "id": "sp_ambient_cultists_0128",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Порог подмели, солью посыпали — можно и чай на кипятильнике греть",
+    "gen_text_used": "Пор+ог подмел+и, с+олью пос+ыпали,  м+ожно и ч+ай на кипят+ильнике гр+еть",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\sp_ambient_cultists_0128_1ff2c634f0a87522.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(14.06s)",
+      "too_slow(4.4cps)"
+    ],
+    "metrics": {
+      "dur": 14.059,
+      "active_dur": 12.18,
+      "cps": 4.35,
+      "rms_db": -26.8,
+      "tail_db": -61.9,
+      "peak": 0.4401,
+      "clip_pct": 0.0,
+      "spec_flat": 0.003
+    },
+    "duration": 12.258,
+    "render_sec": 16.26
+  },
+  {
+    "id": "sp_ambient_cultists_0129",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Чья это кружка стоит на подоконнике с прошлой недели? Не трогайте её",
+    "gen_text_used": "Чь+я +это кр+ужка сто+ит на подок+оннике с пр+ошлой нед+ели? Не тр+огайте её",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\sp_ambient_cultists_0129_ceb1b46904d02768.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(15.29s)",
+      "too_slow(4.2cps)"
+    ],
+    "metrics": {
+      "dur": 15.285,
+      "active_dur": 13.38,
+      "cps": 4.19,
+      "rms_db": -28.7,
+      "tail_db": -60.6,
+      "peak": 0.4004,
+      "clip_pct": 0.0,
+      "spec_flat": 0.004
+    },
+    "duration": 13.447,
+    "render_sec": 17.03
+  },
+  {
+    "id": "sp_ambient_cultists_0130",
+    "voice_id": "cul_m_hush",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Стеклянная банка в углу всё ещё тёплая, хотя никто к ней не подходил",
+    "gen_text_used": "Стекл+янная б+анка в угл+у всё ещё тёплая, хот+я никт+о к ней не подход+ил",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\sp_ambient_cultists_0130_62ded922d5ffd28e.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_slow(5.8cps)"
+    ],
+    "metrics": {
+      "dur": 10.144,
+      "active_dur": 9.56,
+      "cps": 5.75,
+      "rms_db": -15.5,
+      "tail_db": -44.8,
+      "peak": 1.0,
+      "clip_pct": 0.003,
+      "spec_flat": 0.0
+    },
+    "duration": 9.96,
+    "render_sec": 12.93
+  },
+  {
+    "id": "sp_ambient_cultists_0132",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Прачечный пар отмывает робу, а с души только сон в тишине снимает",
+    "gen_text_used": "Пр+ачечный п+ар отмыв+ает р+обу, а с душ+и т+олько с+он в тишин+е сним+ает",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\sp_ambient_cultists_0132_a028806890ba90ed.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(14.71s)",
+      "too_slow(4.2cps)"
+    ],
+    "metrics": {
+      "dur": 14.709,
+      "active_dur": 12.54,
+      "cps": 4.23,
+      "rms_db": -30.0,
+      "tail_db": -61.0,
+      "peak": 0.3407,
+      "clip_pct": 0.0,
+      "spec_flat": 0.002
+    },
+    "duration": 12.611,
+    "render_sec": 17.17
+  },
+  {
+    "id": "sp_ambient_cultists_0135",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Не торопись мимо тупиковой ниши, вдруг там кто-то тихонько ждёт слова",
+    "gen_text_used": "Не тороп+ись м+имо тупик+овой н+иши, вдр+уг там кт+о-то тих+онько ждёт сл+ова",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\sp_ambient_cultists_0135_f8200f11b9a72212.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(15.52s)",
+      "too_slow(4.4cps)"
+    ],
+    "metrics": {
+      "dur": 15.52,
+      "active_dur": 12.84,
+      "cps": 4.44,
+      "rms_db": -28.5,
+      "tail_db": -70.5,
+      "peak": 0.2907,
+      "clip_pct": 0.0,
+      "spec_flat": 0.002
+    },
+    "duration": 12.901,
+    "render_sec": 17.42
+  },
+  {
+    "id": "sp_ambient_any_0240",
+    "voice_id": "cul_m_hush",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Штукатурка осыпалась за ночь, а под ней старая красная стрелка нарисована",
+    "gen_text_used": "Штукат+урка ос+ыпалась за н+очь, а под ней ст+арая кр+асная стр+елка нарис+ована",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\sp_ambient_any_0240_bb6bca392af27235.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(11.17s)"
+    ],
+    "metrics": {
+      "dur": 11.168,
+      "active_dur": 9.64,
+      "cps": 6.43,
+      "rms_db": -16.2,
+      "tail_db": -51.2,
+      "peak": 1.0,
+      "clip_pct": 0.005,
+      "spec_flat": 0.002
+    },
+    "duration": 10.089,
+    "render_sec": 13.21
+  },
+  {
+    "id": "sp_ambient_any_0242",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Почту сюда лет десять не носят, зато листовки переклеивают каждую неделю",
+    "gen_text_used": "П+очту сюд+а лёт д+есять не н+осят, зат+о лист+овки перекл+еивают к+аждую нед+елю",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\sp_ambient_any_0242_0afd91a8c661f643.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(16.23s)",
+      "too_slow(5.6cps)"
+    ],
+    "metrics": {
+      "dur": 16.235,
+      "active_dur": 10.92,
+      "cps": 5.59,
+      "rms_db": -28.5,
+      "tail_db": -57.7,
+      "peak": 0.3833,
+      "clip_pct": 0.0,
+      "spec_flat": 0.003
+    },
+    "duration": 11.01,
+    "render_sec": 17.75
+  },
+  {
+    "id": "sp_ambient_any_0283",
+    "voice_id": "cul_m_hush",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Тот шкаф завалили досками неспроста — либо пусто внутри, либо держит кого",
+    "gen_text_used": "Тот шк+аф завал+или д+осками неспрост+а,  либо п+усто внутр+и, либо д+ержит ког+о",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\sp_ambient_any_0283_0bd29bd8e7bdbddb.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(11.01s)",
+      "too_slow(5.7cps)"
+    ],
+    "metrics": {
+      "dur": 11.008,
+      "active_dur": 10.52,
+      "cps": 5.7,
+      "rms_db": -15.4,
+      "tail_db": -24.6,
+      "peak": 1.0,
+      "clip_pct": 0.002,
+      "spec_flat": 0.001
+    },
+    "duration": 10.562,
+    "render_sec": 14.28
+  },
+  {
+    "id": "sp_ambient_any_0294",
+    "voice_id": "cul_m_hush",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Замок на этой двери уже третий раз меняют — всё равно до утра не доживает",
+    "gen_text_used": "Зам+ок на +этой двер+и уж+е тр+етий р+аз мен+яют,  всё равн+о до утр+а не дожив+ает",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\sp_ambient_any_0294_ac525bb4f48cd91d.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_slow(5.6cps)"
+    ],
+    "metrics": {
+      "dur": 10.987,
+      "active_dur": 10.38,
+      "cps": 5.59,
+      "rms_db": -14.7,
+      "tail_db": -59.1,
+      "peak": 1.0,
+      "clip_pct": 0.014,
+      "spec_flat": 0.0
+    },
+    "duration": 10.765,
+    "render_sec": 13.31
+  },
+  {
+    "id": "sp_thirst_cultists_0460",
+    "voice_id": "cul_m_elder",
+    "situation": "THIRST",
+    "energy": "calm",
+    "text": "Капля со шва прозрачная и сладковатая, только не вздумай её языком слизывать",
+    "gen_text_used": "К+апля со шв+а прозр+ачная и сладков+атая, т+олько не взд+умай её язык+ом сл+изывать",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\sp_thirst_cultists_0460_adb3cf8286e4c70f.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(17.14s)"
+    ],
+    "metrics": {
+      "dur": 17.141,
+      "active_dur": 15.52,
+      "cps": 4.12,
+      "rms_db": -27.7,
+      "tail_db": -43.2,
+      "peak": 0.4297,
+      "clip_pct": 0.0,
+      "spec_flat": 0.012
+    },
+    "duration": 15.567,
+    "render_sec": 18.21
+  },
+  {
+    "id": "sp_fear_liquidators_0956",
+    "voice_id": "liq_m_cmd",
+    "situation": "FEAR",
+    "energy": "whisper",
+    "text": "От этого гула в полу даже казённые ботинки вибрируют, не к добру...",
+    "gen_text_used": "От +этого г+ула в пол+у д+аже казённые бот+инки вибр+ируют, не к добр+у...",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\sp_fear_liquidators_0956_24a97b1c4cc1e730.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "tail_cutoff(-14.8dB)"
+    ],
+    "metrics": {
+      "dur": 4.747,
+      "active_dur": 4.0,
+      "cps": 13.0,
+      "rms_db": -15.5,
+      "tail_db": -14.8,
+      "peak": 0.954,
+      "clip_pct": 0.0,
+      "spec_flat": 0.0
+    },
+    "duration": 4.046,
+    "render_sec": 9.46
+  },
+  {
+    "id": "sp_fog_any_1500",
+    "voice_id": "wld_m_raspy",
+    "situation": "FOG",
+    "energy": "shout",
+    "text": "В шлюз! Скорее!",
+    "gen_text_used": "В шл+юз! Скор+ее!",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\sp_fog_any_1500_5ba89346876e6461.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "tail_cutoff(-17.9dB)"
+    ],
+    "metrics": {
+      "dur": 0.981,
+      "active_dur": 0.9,
+      "cps": 12.22,
+      "rms_db": -13.3,
+      "tail_db": -17.9,
+      "peak": 1.0,
+      "clip_pct": 0.042,
+      "spec_flat": 0.001
+    },
+    "duration": 0.938,
+    "render_sec": 6.61
+  },
+  {
+    "id": "sp_work_scientists_1873",
+    "voice_id": "sci_m_nervous",
+    "situation": "WORK",
+    "energy": "calm",
+    "text": "Заносим пробы в опись, без строгого учёта завтра опять траванёмся",
+    "gen_text_used": "Зан+осим пр+обы в +опись, без стр+огого учёта з+автра оп+ять траванёмся",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\sp_work_scientists_1873_e9450a21069a6c7e.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "tail_cutoff(-17.8dB)"
+    ],
+    "metrics": {
+      "dur": 4.117,
+      "active_dur": 3.76,
+      "cps": 14.63,
+      "rms_db": -16.5,
+      "tail_db": -17.8,
+      "peak": 0.8955,
+      "clip_pct": 0.0,
+      "spec_flat": 0.0
+    },
+    "duration": 4.117,
+    "render_sec": 9.42
+  },
+  {
+    "id": "dlg_q_nowork_cultists_0013",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Плита нынче спокойная, просить не о чем. Если пусто в сумке, посмотри, что на обмен лежит.",
+    "gen_text_used": "Плит+а н+ынче спок+ойная, прос+ить не о чём. +Если п+усто в с+умке, посмотр+и, что на обм+ен леж+ит.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_q_nowork_cultists_0013_4bc7691052141b26.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(19.56s)"
+    ],
+    "metrics": {
+      "dur": 19.563,
+      "active_dur": 17.84,
+      "cps": 3.92,
+      "rms_db": -28.4,
+      "tail_db": -58.2,
+      "peak": 0.4198,
+      "clip_pct": 0.0,
+      "spec_flat": 0.004
+    },
+    "duration": 18.037,
+    "render_sec": 21.59
+  },
+  {
+    "id": "dlg_lore_floor_cultists_0213",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Вода в стене стучит неровно, лампы подмаргивают. Дом сам перебирает жилы, не мешай ему.",
+    "gen_text_used": "Вод+а в стен+е стуч+ит нер+овно, л+ампы подм+аргивают. Дом с+ам перебир+ает ж+илы, не меш+ай ем+у.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_lore_floor_cultists_0213_83d8d9f32fc136a5.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(19.10s)"
+    ],
+    "metrics": {
+      "dur": 19.104,
+      "active_dur": 16.88,
+      "cps": 4.15,
+      "rms_db": -25.5,
+      "tail_db": -67.7,
+      "peak": 0.4273,
+      "clip_pct": 0.0,
+      "spec_flat": 0.001
+    },
+    "duration": 17.014,
+    "render_sec": 20.43
+  },
+  {
+    "id": "dlg_lore_barter_prices_any_0324",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Рубль берут, но товар вернее. Спирт, сгущёнка, коробки к маске и девятка всегда в цене.",
+    "gen_text_used": "Р+убль бер+ут, но тов+ар верн+ее. Сп+ирт, сгущёнка, кор+обки к м+аске и дев+ятка всегд+а в цен+е.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_lore_barter_prices_any_0324_c9a8f5672a69b269.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(19.11s)"
+    ],
+    "metrics": {
+      "dur": 19.115,
+      "active_dur": 17.4,
+      "cps": 3.91,
+      "rms_db": -28.4,
+      "tail_db": -68.0,
+      "peak": 0.3251,
+      "clip_pct": 0.0,
+      "spec_flat": 0.001
+    },
+    "duration": 17.47,
+    "render_sec": 20.29
+  },
+  {
+    "id": "dlg_lore_archive_evm_cultists_0580",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Магнитные ленты шелестят как старый шёпот. Иногда самописец выбивает номер квартиры, которой нет.",
+    "gen_text_used": "Магн+итные л+енты шелест+ят как ст+арый шёпот. Иногд+а самоп+исец выбив+ает н+омер кварт+иры, кот+орой н+ет.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_lore_archive_evm_cultists_0580_40ec95326e2b9b33.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(21.63s)"
+    ],
+    "metrics": {
+      "dur": 21.632,
+      "active_dur": 19.22,
+      "cps": 4.27,
+      "rms_db": -27.4,
+      "tail_db": -62.1,
+      "peak": 0.4814,
+      "clip_pct": 0.0,
+      "spec_flat": 0.003
+    },
+    "duration": 19.358,
+    "render_sec": 32.98
+  },
+  {
+    "id": "dlg_route_collector_padic_cultists_0629",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Сырость третьего уходит в кручёные лестницы Падика. Там легко укрыться от лишних глаз.",
+    "gen_text_used": "С+ырость тр+етьего ух+одит в кручёные л+естницы П+адика. Т+ам легк+о укр+ыться от л+ишних гл+аз.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_route_collector_padic_cultists_0629_f7541a78be70f4d2.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(19.47s)"
+    ],
+    "metrics": {
+      "dur": 19.467,
+      "active_dur": 18.14,
+      "cps": 3.97,
+      "rms_db": -30.4,
+      "tail_db": -43.2,
+      "peak": 0.3914,
+      "clip_pct": 0.0,
+      "spec_flat": 0.009
+    },
+    "duration": 18.193,
+    "render_sec": 27.58
+  },
+  {
+    "id": "dlg_route_padic_blame_cultists_0635",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Путаница Падика учит помнить шаг, чтобы на пустых мостах Блейма не потерять дорогу назад.",
+    "gen_text_used": "П+утаница П+адика +учит п+омнить ш+аг, чт+обы на пуст+ых мост+ах Бл+ейма не потер+ять дор+огу наз+ад.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_route_padic_blame_cultists_0635_f4e45bc7ddec9906.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(19.99s)"
+    ],
+    "metrics": {
+      "dur": 19.989,
+      "active_dur": 17.36,
+      "cps": 4.26,
+      "rms_db": -29.4,
+      "tail_db": -59.6,
+      "peak": 0.38,
+      "clip_pct": 0.0,
+      "spec_flat": 0.003
+    },
+    "duration": 17.459,
+    "render_sec": 28.14
+  },
+  {
+    "id": "dlg_react_note_hydro_cultists_1008",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Оранжерея спит под жёлтой пыльцой. Уголь бережёт грудь, а семена ждут своего часа.",
+    "gen_text_used": "Оранжер+ея сп+ит под жёлтой пыльц+ой. +Уголь бережёт гр+удь, а семен+а жд+ут своег+о ч+аса.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_react_note_hydro_cultists_1008_1305fa2240f0f253.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(18.30s)"
+    ],
+    "metrics": {
+      "dur": 18.304,
+      "active_dur": 16.24,
+      "cps": 4.13,
+      "rms_db": -27.4,
+      "tail_db": -66.5,
+      "peak": 0.4017,
+      "clip_pct": 0.0,
+      "spec_flat": 0.003
+    },
+    "duration": 16.316,
+    "render_sec": 19.91
+  },
+  {
+    "id": "dlg_react_note_blame_any_1035",
+    "voice_id": "cul_m_elder",
+    "situation": "SOCIAL",
+    "energy": "calm",
+    "text": "Перфолента с Блейма: реле гудит без питания, а ниже Базара, на Скотобойне, связь пропала совсем.",
+    "gen_text_used": "Перфол+ента с Бл+ейма: рел+е гуд+ит без пит+ания, а н+иже Баз+ара, на Скотоб+ойне, связь проп+ала совс+ем.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_react_note_blame_any_1035_0ad22fb1f8ecffd1.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(20.32s)"
+    ],
+    "metrics": {
+      "dur": 20.32,
+      "active_dur": 18.46,
+      "cps": 4.17,
+      "rms_db": -26.6,
+      "tail_db": -61.6,
+      "peak": 0.4314,
+      "clip_pct": 0.0,
+      "spec_flat": 0.003
+    },
+    "duration": 18.541,
+    "render_sec": 22.14
+  },
+  {
+    "id": "dlg_status_calm_cultists_1050",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Ненастоящий лифт приходит сам, и от него тянет грозой. А за свежей замазкой люди часто прячут своё добро.",
+    "gen_text_used": "Ненасто+ящий л+ифт прих+одит с+ам, и от нег+о т+янет гроз+ой. А за св+ежей зам+азкой л+юди ч+асто пр+ячут своё добр+о.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_status_calm_cultists_1050_53a84ab7c6f0773b.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(22.62s)"
+    ],
+    "metrics": {
+      "dur": 22.623,
+      "active_dur": 20.92,
+      "cps": 4.06,
+      "rms_db": -26.9,
+      "tail_db": -63.8,
+      "peak": 0.4257,
+      "clip_pct": 0.0,
+      "spec_flat": 0.009
+    },
+    "duration": 21.009,
+    "render_sec": 27.13
+  },
+  {
+    "id": "dlg_lore_heavy_armor_cultists_1080",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Тяжёлое железо громко бьёт по плитам. Внизу тебя услышат задолго до встречи.",
+    "gen_text_used": "Тяжёлое жел+езо гр+омко бьёт по пл+итам. Вниз+у теб+я усл+ышат зад+олго до встр+ечи.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_lore_heavy_armor_cultists_1080_579e0b4ba3229e85.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(17.02s)"
+    ],
+    "metrics": {
+      "dur": 17.024,
+      "active_dur": 15.48,
+      "cps": 4.07,
+      "rms_db": -25.9,
+      "tail_db": -63.7,
+      "peak": 0.4366,
+      "clip_pct": 0.0,
+      "spec_flat": 0.002
+    },
+    "duration": 15.558,
+    "render_sec": 18.71
+  },
+  {
+    "id": "dlg_lore_metro_zavaly_cultists_1170",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Обвал забрал тех, кто спешил. Шов иногда возвращает их обратно, но уже не теми.",
+    "gen_text_used": "Обв+ал забр+ал тех, кт+о спеш+ил. Ш+ов иногд+а возвращ+ает +их обр+атно, но уж+е не т+еми.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_lore_metro_zavaly_cultists_1170_0b527a844ece960c.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(17.18s)"
+    ],
+    "metrics": {
+      "dur": 17.184,
+      "active_dur": 14.98,
+      "cps": 4.14,
+      "rms_db": -27.2,
+      "tail_db": -63.8,
+      "peak": 0.3528,
+      "clip_pct": 0.0,
+      "spec_flat": 0.003
+    },
+    "duration": 15.078,
+    "render_sec": 19.43
+  },
+  {
+    "id": "dlg_lore_reactor_dose_cultists_1194",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Частый щелчок прибора это голос самой глубины. Он предупреждает тех, кто слышит.",
+    "gen_text_used": "Ч+астый щелч+ок приб+ора +это г+олос с+амой глубин+ы. +Он предупрежд+ает т+ех, кто сл+ышит.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_lore_reactor_dose_cultists_1194_d87e00559ad04f8e.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(18.19s)"
+    ],
+    "metrics": {
+      "dur": 18.187,
+      "active_dur": 16.5,
+      "cps": 4.0,
+      "rms_db": -29.0,
+      "tail_db": -63.6,
+      "peak": 0.2622,
+      "clip_pct": 0.0,
+      "spec_flat": 0.002
+    },
+    "duration": 16.937,
+    "render_sec": 20.75
+  },
+  {
+    "id": "dlg_lore_infirmary_storage_cultists_1224",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "За рыжей дверью лежит спасение. Кислота уступит тому, кто не боится обжечь рукав.",
+    "gen_text_used": "За р+ыжей дв+ерью леж+ит спас+ение. Кислот+а уст+упит том+у, кто не бо+ится обж+ечь рук+ав.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_lore_infirmary_storage_cultists_1224_2c74db0a4f4baa50.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(18.19s)"
+    ],
+    "metrics": {
+      "dur": 18.187,
+      "active_dur": 16.4,
+      "cps": 4.02,
+      "rms_db": -28.1,
+      "tail_db": -53.1,
+      "peak": 0.4032,
+      "clip_pct": 0.0,
+      "spec_flat": 0.008
+    },
+    "duration": 16.47,
+    "render_sec": 20.06
+  },
+  {
+    "id": "dlg_lore_bazaar_lathe_cultists_1272",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Мастер снимает с железа лишнюю заусеницу, после его станка лезвие поёт чисто.",
+    "gen_text_used": "М+астер сним+ает с жел+еза л+ишнюю заус+еницу, п+осле ег+о станк+а л+езвие поёт ч+исто.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_lore_bazaar_lathe_cultists_1272_88891c1e068402c0.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(17.23s)"
+    ],
+    "metrics": {
+      "dur": 17.227,
+      "active_dur": 14.44,
+      "cps": 4.43,
+      "rms_db": -25.9,
+      "tail_db": -64.7,
+      "peak": 0.365,
+      "clip_pct": 0.0,
+      "spec_flat": 0.039
+    },
+    "duration": 14.649,
+    "render_sec": 18.95
+  },
+  {
+    "id": "dlg_lore_bazaar_smuggle_any_1275",
+    "voice_id": "cul_m_hush",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Контрабанда с верхних цехов вся стекает на Базар. Что сторожа не вынесли со Скотобойни и Санчасти, всплывает на лотках.",
+    "gen_text_used": "Контраб+анда с в+ерхних цех+ов вс+я стек+ает на Баз+ар. Что сторож+а не в+ынесли со Скотоб+ойни и Санч+асти, всплыв+ает на лотк+ах.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_lore_bazaar_smuggle_any_1275_68e5cb306bc57a77.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(18.03s)"
+    ],
+    "metrics": {
+      "dur": 18.027,
+      "active_dur": 17.26,
+      "cps": 5.68,
+      "rms_db": -15.4,
+      "tail_db": -54.5,
+      "peak": 1.0,
+      "clip_pct": 0.013,
+      "spec_flat": 0.0
+    },
+    "duration": 17.596,
+    "render_sec": 19.3
+  },
+  {
+    "id": "dlg_lore_samosbor_kinds_cultists_1314",
+    "voice_id": "cul_m_elder",
+    "situation": "FOG",
+    "energy": "shout",
+    "text": "Волна приходит и воем, и сладкой тишиной. Держи засов до знака, а не до того, как страх отпустит.",
+    "gen_text_used": "Волн+а прих+одит и в+оем, и сл+адкой тишин+ой. Держ+и зас+ов до зн+ака, а не до тог+о, как стр+ах отп+устит.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_lore_samosbor_kinds_cultists_1314_8259c04df53e20c8.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(18.82s)"
+    ],
+    "metrics": {
+      "dur": 18.816,
+      "active_dur": 16.8,
+      "cps": 4.46,
+      "rms_db": -27.8,
+      "tail_db": -59.4,
+      "peak": 0.4658,
+      "clip_pct": 0.0,
+      "spec_flat": 0.002
+    },
+    "duration": 17.011,
+    "render_sec": 20.29
+  },
+  {
+    "id": "dlg_hermetic_debate_cultists_1332",
+    "voice_id": "cul_m_elder",
+    "situation": "HIDE",
+    "energy": "whisper",
+    "text": "Тишина за дверью зовёт ласковее всякого голоса. Открой сейчас, и она войдёт в дом.",
+    "gen_text_used": "Тишин+а за дв+ерью зовёт л+асковее вс+якого г+олоса. Откр+ой сейч+ас, и он+а войдёт в д+ом.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_hermetic_debate_cultists_1332_ed8ab141a348a1f5.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(18.19s)"
+    ],
+    "metrics": {
+      "dur": 18.187,
+      "active_dur": 16.28,
+      "cps": 4.05,
+      "rms_db": -26.5,
+      "tail_db": -65.3,
+      "peak": 0.4285,
+      "clip_pct": 0.0,
+      "spec_flat": 0.001
+    },
+    "duration": 16.467,
+    "render_sec": 27.04
+  },
+  {
+    "id": "dlg_lore_cryo_vault_cultists_1338",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "В Криосводе Шов спит под синим инеем. Лёд держит старые тела целыми, не буди их выстрелом.",
+    "gen_text_used": "В Криосв+оде Ш+ов сп+ит под с+иним +инеем. Лёд д+ержит ст+арые тел+а ц+елыми, не буд+и их в+ыстрелом.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_lore_cryo_vault_cultists_1338_66ca6d5590c9172a.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(20.04s)"
+    ],
+    "metrics": {
+      "dur": 20.043,
+      "active_dur": 17.2,
+      "cps": 4.19,
+      "rms_db": -27.5,
+      "tail_db": -63.8,
+      "peak": 0.4736,
+      "clip_pct": 0.0,
+      "spec_flat": 0.003
+    },
+    "duration": 17.326,
+    "render_sec": 23.36
+  },
+  {
+    "id": "dlg_lore_clinic_chambers_cultists_1368",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Стёкла Вивария хранят чужое дыхание. Иди по верхнему кругу и по перегородкам не стучи.",
+    "gen_text_used": "Стёкла Вив+ария хран+ят чуж+ое дых+ание. Ид+и по в+ерхнему кр+угу и по перегор+одкам не стуч+и.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_lore_clinic_chambers_cultists_1368_c27436f6eb83f50b.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(19.23s)"
+    ],
+    "metrics": {
+      "dur": 19.232,
+      "active_dur": 17.42,
+      "cps": 4.08,
+      "rms_db": -27.5,
+      "tail_db": -67.3,
+      "peak": 0.4086,
+      "clip_pct": 0.0,
+      "spec_flat": 0.003
+    },
+    "duration": 17.501,
+    "render_sec": 21.19
+  },
+  {
+    "id": "dlg_lore_vent_speed_route_cultists_1398",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Лёгкий шаг обгоняет железную створку. Не оглядывайся на свист сзади, выйдешь чистым.",
+    "gen_text_used": "Лёгкий ш+аг обгон+яет жел+езную ств+орку. Не огл+ядывайся на св+ист сз+ади, в+ыйдешь ч+истым.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_lore_vent_speed_route_cultists_1398_84b4c0b1f24da0f2.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(18.57s)"
+    ],
+    "metrics": {
+      "dur": 18.571,
+      "active_dur": 16.7,
+      "cps": 4.19,
+      "rms_db": -27.4,
+      "tail_db": -66.3,
+      "peak": 0.3462,
+      "clip_pct": 0.0,
+      "spec_flat": 0.002
+    },
+    "duration": 16.762,
+    "render_sec": 19.9
+  },
+  {
+    "id": "dlg_lore_laundry_decon_cultists_1416",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "В белом пару не видно чужих, но слышно, как капает с труб. Бери ткань и уходи.",
+    "gen_text_used": "В б+елом п+ару не в+идно чуж+их, но сл+ышно, как к+апает с тр+уб. Бер+и тк+ань и уход+и.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_lore_laundry_decon_cultists_1416_9494ddd74cde01ab.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(17.02s)"
+    ],
+    "metrics": {
+      "dur": 17.024,
+      "active_dur": 15.12,
+      "cps": 3.9,
+      "rms_db": -29.3,
+      "tail_db": -62.1,
+      "peak": 0.3875,
+      "clip_pct": 0.0,
+      "spec_flat": 0.002
+    },
+    "duration": 15.206,
+    "render_sec": 18.3
+  },
+  {
+    "id": "dlg_lore_laundry_stash_s1_cultists_1428",
+    "voice_id": "cul_m_elder",
+    "situation": "HIDE",
+    "energy": "whisper",
+    "text": "Пар выдыхает раз в пять ударов сердца. Шагни в тишину между ними, и возьмёшь тайник за гипсом.",
+    "gen_text_used": "Пар выдых+ает р+аз в п+ять уд+аров с+ердца. Шагн+и в тишин+у между н+ими, и возьмёшь тайн+ик за г+ипсом.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_lore_laundry_stash_s1_cultists_1428_8e9a29b12ffe902a.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(20.74s)"
+    ],
+    "metrics": {
+      "dur": 20.736,
+      "active_dur": 18.48,
+      "cps": 4.06,
+      "rms_db": -26.8,
+      "tail_db": -59.1,
+      "peak": 0.4453,
+      "clip_pct": 0.0,
+      "spec_flat": 0.001
+    },
+    "duration": 18.615,
+    "render_sec": 24.49
+  },
+  {
+    "id": "dlg_lore_cantina_barter_deal_cultists_1446",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Сытное слово на Базаре тяжелее свинца. Принеси паёк и спирт, вернёшься с патронами.",
+    "gen_text_used": "С+ытное сл+ово на Баз+аре тяжел+ее свинц+а. Принес+и паёк и сп+ирт, вернёшься с патр+онами.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_lore_cantina_barter_deal_cultists_1446_791c4d83d2f4b3ad.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(18.18s)"
+    ],
+    "metrics": {
+      "dur": 18.176,
+      "active_dur": 16.12,
+      "cps": 4.22,
+      "rms_db": -27.4,
+      "tail_db": -65.1,
+      "peak": 0.4729,
+      "clip_pct": 0.0,
+      "spec_flat": 0.004
+    },
+    "duration": 16.195,
+    "render_sec": 19.68
+  },
+  {
+    "id": "dlg_lore_cryo_tanks_cultists_1464",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Между четырёх баков бродит морозное эхо. Стрельнешь напрасно, разбудишь весь зал.",
+    "gen_text_used": "Между четырёх б+аков бр+одит мор+озное +эхо. Стрельн+ешь напр+асно, разб+удишь весь з+ал.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_lore_cryo_tanks_cultists_1464_eae07c4462c0aa74.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(18.19s)"
+    ],
+    "metrics": {
+      "dur": 18.187,
+      "active_dur": 16.72,
+      "cps": 4.07,
+      "rms_db": -27.1,
+      "tail_db": -62.4,
+      "peak": 0.4163,
+      "clip_pct": 0.0,
+      "spec_flat": 0.001
+    },
+    "duration": 16.805,
+    "render_sec": 19.89
+  },
+  {
+    "id": "dlg_lore_bazaar_cha4_any_1485",
+    "voice_id": "cul_m_hush",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "С таким языком на Базаре берут без лишних слов: нам нужны чёрные сухпаи, реагенты Вивария и пускатели по тройной цене.",
+    "gen_text_used": "С так+им язык+ом на Баз+аре бер+ут без л+ишних сл+ов: нам нужн+ы чёрные сухп+аи, реаг+енты Вив+ария и пуск+атели по тройн+ой цен+е.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_lore_bazaar_cha4_any_1485_ab8faa4db275ce25.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(17.61s)"
+    ],
+    "metrics": {
+      "dur": 17.611,
+      "active_dur": 16.76,
+      "cps": 5.73,
+      "rms_db": -15.5,
+      "tail_db": -57.2,
+      "peak": 1.0,
+      "clip_pct": 0.009,
+      "spec_flat": 0.0
+    },
+    "duration": 17.281,
+    "render_sec": 19.07
+  },
+  {
+    "id": "dlg_route_laundry_collector_cultists_1530",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Пар Прачечной смывает чёрную грязь со стоков третьего. Без щёлочи и ткани туда не лезь.",
+    "gen_text_used": "П+ар Пр+ачечной смыв+ает чёрную гр+язь со ст+оков тр+етьего. Без щёлочи и тк+ани туд+а не л+езь.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_route_laundry_collector_cultists_1530_a131349b13c1dad9.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(19.35s)"
+    ],
+    "metrics": {
+      "dur": 19.349,
+      "active_dur": 17.54,
+      "cps": 4.05,
+      "rms_db": -26.8,
+      "tail_db": -62.9,
+      "peak": 0.3687,
+      "clip_pct": 0.0,
+      "spec_flat": 0.002
+    },
+    "duration": 17.613,
+    "render_sec": 20.59
+  },
+  {
+    "id": "dlg_react_no_filter_cultists_1549",
+    "voice_id": "cul_m_elder",
+    "situation": "AMBIENT",
+    "energy": "calm",
+    "text": "Твой уголь на выдохе уже горчит. Оставь сухой кусок в кармане до того, как запахнет йодом.",
+    "gen_text_used": "Твой +уголь на в+ыдохе уж+е горч+ит. Ост+авь сух+ой кус+ок в карм+ане до тог+о, как зап+ахнет й+одом.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_react_no_filter_cultists_1549_b5d9a2aedf720a46.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(20.04s)"
+    ],
+    "metrics": {
+      "dur": 20.043,
+      "active_dur": 17.6,
+      "cps": 4.09,
+      "rms_db": -28.8,
+      "tail_db": -65.6,
+      "peak": 0.4565,
+      "clip_pct": 0.0,
+      "spec_flat": 0.002
+    },
+    "duration": 17.669,
+    "render_sec": 65.27
+  },
+  {
+    "id": "dlg_lore_first_gun_cultists_1579",
+    "voice_id": "cul_m_hush",
+    "situation": "HIDE",
+    "energy": "whisper",
+    "text": "Железо без пороха молчит тихо, а выстрел сзывает всех голодных с лестницы. Найдёшь пистолет, носи в кобуре до последнего.",
+    "gen_text_used": "Жел+езо без п+ороха молч+ит т+ихо, а в+ыстрел сзыв+ает вс+ех гол+одных с л+естницы. Найдёшь пистол+ет, нос+и в кобур+е до посл+еднего.",
+    "ogg_path": "C:\\AI_Models\\TTS\\render_cache\\ru\\f5emo\\dlg_lore_first_gun_cultists_1579_3b2325423730667b.ogg",
+    "ok": false,
+    "attempts": 3,
+    "reasons": [
+      "too_long(18.34s)"
+    ],
+    "metrics": {
+      "dur": 18.336,
+      "active_dur": 18.1,
+      "cps": 5.47,
+      "rms_db": -17.2,
+      "tail_db": -50.8,
+      "peak": 0.9377,
+      "clip_pct": 0.0,
+      "spec_flat": 0.002
+    },
+    "duration": 18.213,
+    "render_sec": 25.82
+  }
+]

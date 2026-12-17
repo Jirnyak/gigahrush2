@@ -1257,14 +1257,14 @@ std::uint32_t khrushi_doorways(int number, std::uint32_t seed,
 }
 
 void khrushi_declare_rules(World& world, int,
-                           const FloorSpec&, std::uint32_t) {
+                           std::uint32_t) {
     world.subfields().get_or_create<CellType>(kSubMaterialName);
     world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
     world.gravity().regime = kKhrushiGravity;
 }
 
 void khrushi_apply_rules(World& world, int number,
-                         const FloorSpec&, std::uint32_t seed) {
+                         std::uint32_t seed) {
     CityPlan plan;
     build_city_plan(plan, seed, number);
     const CellType cWater = mats().water;
@@ -1338,8 +1338,7 @@ void khrushi_apply_rules(World& world, int number,
     }
 }
 
-void generate_khrushi_floor(World& world, int number, const FloorSpec&,
-                            std::uint32_t seed) {
+void generate_khrushi_floor(World& world, int number, std::uint32_t seed) {
     MacroGrid& g = world.grid();
     SubField<CellType>& sm =
         world.subfields().get_or_create<CellType>(kSubMaterialName);
@@ -1440,8 +1439,7 @@ void generate_khrushi_floor(World& world, int number, const FloorSpec&,
     stamp_avenue_checkpoints(plan, g, sm);
 }
 
-std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out,
-                            const FloorSpec* spec) {
+std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out) {
     CityPlan plan;
     build_city_plan(plan, seed, number);
 
@@ -1518,7 +1516,7 @@ std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out,
                         const std::uint16_t tags =
                             isShelter ? kRoomTagHermetic : 0u;
                         const std::uint16_t owner =
-                            floor_room_owner(spec, seed, number, n, tags);
+                            floor_room_owner(seed, number, n, tags);
                         if (room_declare(out, &box, 1, tags, owner,
                                          isShelter ? declShelter
                                                    : declared[fr.role]) !=
@@ -1542,7 +1540,7 @@ std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out,
                 static_cast<std::uint8_t>(kKhrushiGroundCoord),
                 24u, 4u, 2u};
             const std::uint16_t ownerX =
-                floor_room_owner(spec, seed, number, n, 0u);
+                floor_room_owner(seed, number, n, 0u);
             if (room_declare(out, &aveX, 1, 0u, ownerX, declAve) != kNoRoom)
                 ++n;
         }
@@ -1557,7 +1555,7 @@ std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out,
                 static_cast<std::uint8_t>(kKhrushiGroundCoord),
                 4u, 24u, 2u};
             const std::uint16_t ownerY =
-                floor_room_owner(spec, seed, number, n, 0u);
+                floor_room_owner(seed, number, n, 0u);
             if (room_declare(out, &aveY, 1, 0u, ownerY, declAve) != kNoRoom)
                 ++n;
         }
@@ -1602,7 +1600,7 @@ std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out,
                 declWorkshop, declCommKitchen, declOuthouse, declYard, declHut};
             for (int r = 0; r < 5; ++r) {
                 const std::uint16_t owner =
-                    floor_room_owner(spec, seed, number, n, 0u);
+                    floor_room_owner(seed, number, n, 0u);
                 if (room_declare(out, &svc[r], 1, 0u, owner, svcDecl[r]) !=
                     kNoRoom)
                     ++n;

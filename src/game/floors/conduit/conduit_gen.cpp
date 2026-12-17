@@ -754,8 +754,7 @@ void cn_stamp_stair_towers(MacroGrid& g, SubField<CellType>& sm) {
 
 }
 
-void conduit_declare_rules(World& world, int, const FloorSpec&,
-                           std::uint32_t) {
+void conduit_declare_rules(World& world, int, std::uint32_t) {
     world.gravity().regime = kConduitGravity;
     world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
 }
@@ -866,8 +865,7 @@ void cn_stamp_diagonals_and_detail(MacroGrid& g, SubField<CellType>& sm,
     }
 }
 
-void conduit_apply_rules(World& world, int number, const FloorSpec&,
-                         std::uint32_t seed) {
+void conduit_apply_rules(World& world, int number, std::uint32_t seed) {
     const CellType toxic = cn_mats().toxic_gas;
     const CellType meth = cn_mats().methane;
     const std::uint32_t mix =
@@ -906,8 +904,7 @@ void conduit_apply_rules(World& world, int number, const FloorSpec&,
     }
 }
 
-void generate_conduit_floor(World& world, int number, const FloorSpec&,
-                            std::uint32_t seed) {
+void generate_conduit_floor(World& world, int number, std::uint32_t seed) {
     MacroGrid& g = world.grid();
     SubField<CellType>& sm =
         world.subfields().get_or_create<CellType>(kSubMaterialName);
@@ -974,8 +971,7 @@ std::uint32_t conduit_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
     return static_cast<std::uint32_t>(out.size());
 }
 
-std::uint32_t conduit_rooms(int number, std::uint32_t seed, FloorRooms& out,
-                            const FloorSpec* spec) {
+std::uint32_t conduit_rooms(int number, std::uint32_t seed, FloorRooms& out) {
     std::uint32_t count = 0u;
     std::uint32_t idx = 0u;
 
@@ -990,7 +986,7 @@ std::uint32_t conduit_rooms(int number, std::uint32_t seed, FloorRooms& out,
         b.sy = static_cast<std::uint8_t>(sy);
         b.sz = static_cast<std::uint8_t>(sz);
         const std::uint16_t owner =
-            floor_room_owner(spec, seed, number, idx++, tags);
+            floor_room_owner(seed, number, idx++, tags);
         if (room_declare(out, &b, 1, tags, owner, v.data()) != kNoRoom)
             ++count;
     };

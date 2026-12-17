@@ -942,14 +942,13 @@ void met_clear_decl(std::int16_t (&decl)[kVerbCount]) {
 
 }
 
-void metro_declare_rules(World& world, int, const FloorSpec&, std::uint32_t) {
+void metro_declare_rules(World& world, int, std::uint32_t) {
     world.subfields().get_or_create<CellType>(kSubMaterialName);
     world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
     world.gravity().regime = kMetroGravity;
 }
 
-void metro_apply_rules(World& world, int number, const FloorSpec&,
-                       std::uint32_t seed) {
+void metro_apply_rules(World& world, int number, std::uint32_t seed) {
     const MetSeedLayout lay = met_layout_of(seed, number);
     const std::uint32_t salt =
         hash_u32(seed ^ (static_cast<std::uint32_t>(number) * 0x9E3779B9u) ^
@@ -958,8 +957,7 @@ void metro_apply_rules(World& world, int number, const FloorSpec&,
     met_paint_stains(world, salt);
 }
 
-void generate_metro_floor(World& world, int number, const FloorSpec&,
-                          std::uint32_t seed) {
+void generate_metro_floor(World& world, int number, std::uint32_t seed) {
     const MetSeedLayout lay = met_layout_of(seed, number);
     MacroGrid& g = world.grid();
     SubField<CellType>& sm =
@@ -1010,8 +1008,7 @@ std::uint32_t metro_doorways(int number, std::uint32_t seed,
     return n;
 }
 
-std::uint32_t metro_rooms(int number, std::uint32_t seed, FloorRooms& out,
-                          const FloorSpec* spec) {
+std::uint32_t metro_rooms(int number, std::uint32_t seed, FloorRooms& out) {
     std::int16_t decl[kVerbCount] = {};
     std::uint32_t n = 0u;
 
@@ -1023,7 +1020,7 @@ std::uint32_t metro_rooms(int number, std::uint32_t seed, FloorRooms& out,
         decl[kVerbStore] = 16;
         decl[kVerbSocial] = 12;
         const std::uint16_t owner =
-            floor_room_owner(spec, seed, number, n, kRoomTagHermetic);
+            floor_room_owner(seed, number, n, kRoomTagHermetic);
         const RoomBox box{met_w8(c.x0 + 1), met_w8(c.yWallS + 1), 3u, 7u, 2u,
                           2u};
         if (room_declare(out, &box, 1, kRoomTagHermetic, owner, decl) !=
@@ -1044,7 +1041,7 @@ std::uint32_t metro_rooms(int number, std::uint32_t seed, FloorRooms& out,
         decl[kVerbDrink] = 14;
         decl[kVerbStore] = 14;
         const std::uint16_t owner =
-            floor_room_owner(spec, seed, number, n, 0u);
+            floor_room_owner(seed, number, n, 0u);
         if (room_declare(out, &plats[pi], 1, 0u, owner, decl) != kNoRoom) ++n;
     }
 
@@ -1059,7 +1056,7 @@ std::uint32_t metro_rooms(int number, std::uint32_t seed, FloorRooms& out,
         decl[kVerbShelter] = 22;
         decl[kVerbStore] = 18;
         const std::uint16_t owner =
-            floor_room_owner(spec, seed, number, n, kRoomTagHermetic);
+            floor_room_owner(seed, number, n, kRoomTagHermetic);
         if (room_declare(out, &kiosks[ki], 1, kRoomTagHermetic, owner, decl) !=
             kNoRoom)
             ++n;
@@ -1071,7 +1068,7 @@ std::uint32_t metro_rooms(int number, std::uint32_t seed, FloorRooms& out,
         decl[kVerbDrink] = 12;
         const RoomBox box{44u, 51u, 3u, 10u, 10u, 4u};
         const std::uint16_t owner =
-            floor_room_owner(spec, seed, number, n, 0u);
+            floor_room_owner(seed, number, n, 0u);
         if (room_declare(out, &box, 1, 0u, owner, decl) != kNoRoom) ++n;
     }
     {
@@ -1080,7 +1077,7 @@ std::uint32_t metro_rooms(int number, std::uint32_t seed, FloorRooms& out,
         decl[kVerbToilet] = 20;
         const RoomBox box{56u, 51u, 3u, 7u, 10u, 3u};
         const std::uint16_t owner =
-            floor_room_owner(spec, seed, number, n, 0u);
+            floor_room_owner(seed, number, n, 0u);
         if (room_declare(out, &box, 1, 0u, owner, decl) != kNoRoom) ++n;
     }
     {
@@ -1090,7 +1087,7 @@ std::uint32_t metro_rooms(int number, std::uint32_t seed, FloorRooms& out,
         decl[kVerbSocial] = 12;
         const RoomBox box{44u, 63u, 3u, 18u, 6u, 3u};
         const std::uint16_t owner =
-            floor_room_owner(spec, seed, number, n, kRoomTagHermetic);
+            floor_room_owner(seed, number, n, kRoomTagHermetic);
         if (room_declare(out, &box, 1, kRoomTagHermetic, owner, decl) !=
             kNoRoom)
             ++n;
@@ -1106,7 +1103,7 @@ std::uint32_t metro_rooms(int number, std::uint32_t seed, FloorRooms& out,
         decl[kVerbSocial] = 10;
         decl[kVerbStore] = 10;
         const std::uint16_t owner =
-            floor_room_owner(spec, seed, number, n, 0u);
+            floor_room_owner(seed, number, n, 0u);
         if (room_declare(out, &tunnels[ti], 1, 0u, owner, decl) != kNoRoom)
             ++n;
     }

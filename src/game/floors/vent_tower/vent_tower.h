@@ -20,28 +20,21 @@ inline constexpr GravityRegime kVent_towerGravity = GravityRegime::NegZ;
 
 inline constexpr int kVent_towerGroundCoord = 3;
 
-inline constexpr FloorSpec kVent_towerRules{
-    FloorKind::Vent_tower, "VentTower", 96, {3, 4, 1, 1, 1}, 0.5f, 20, 65
-};
 
 inline constexpr std::uint32_t kVent_towerGenVersion = 6;
 
-void vent_tower_declare_rules(World& world, int number, const FloorSpec& spec,
-                              std::uint32_t seed);
+void vent_tower_declare_rules(World& world, int number, std::uint32_t seed);
 
-void vent_tower_apply_rules(World& world, int number, const FloorSpec& spec,
-                            std::uint32_t seed);
+void vent_tower_apply_rules(World& world, int number, std::uint32_t seed);
 
-void generate_vent_tower_floor(World& world, int number, const FloorSpec& spec,
-                               std::uint32_t seed);
+void generate_vent_tower_floor(World& world, int number, std::uint32_t seed);
 
 struct Doorway;
 std::uint32_t vent_tower_doorways(int number, std::uint32_t seed,
                                   std::vector<Doorway>& out);
 
 struct FloorRooms;
-std::uint32_t vent_tower_rooms(int number, std::uint32_t seed, FloorRooms& out,
-                               const FloorSpec* spec = nullptr);
+std::uint32_t vent_tower_rooms(int number, std::uint32_t seed, FloorRooms& out);
 
 std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx);
 

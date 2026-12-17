@@ -22,30 +22,23 @@ inline constexpr GravityRegime kKhrushiGravity = GravityRegime::NegZ;
 
 inline constexpr int kKhrushiGroundCoord = 3;
 
-inline constexpr FloorSpec kKhrushiRules{
-    FloorKind::Khrushi, "Khrushi", 380, {7, 1, 1, 0, 1}, 0.10f, 1, 90
-};
 
 inline constexpr std::uint32_t kKhrushiGenVersion = 16;
 
 inline constexpr int kKhrushiSlabZ = 2;
 
-void khrushi_declare_rules(World& world, int number, const FloorSpec& spec,
-                           std::uint32_t seed);
+void khrushi_declare_rules(World& world, int number, std::uint32_t seed);
 
-void khrushi_apply_rules(World& world, int number, const FloorSpec& spec,
-                         std::uint32_t seed);
+void khrushi_apply_rules(World& world, int number, std::uint32_t seed);
 
-void generate_khrushi_floor(World& world, int number, const FloorSpec& spec,
-                            std::uint32_t seed);
+void generate_khrushi_floor(World& world, int number, std::uint32_t seed);
 
 struct Doorway;
 std::uint32_t khrushi_doorways(int number, std::uint32_t seed,
                                std::vector<Doorway>& out);
 
 struct FloorRooms;
-std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out,
-                            const FloorSpec* spec = nullptr);
+std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out);
 
 struct KhrushiPole {
     std::uint8_t x, y;

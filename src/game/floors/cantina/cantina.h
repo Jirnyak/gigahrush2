@@ -20,9 +20,6 @@ inline constexpr GravityRegime kCantinaGravity = GravityRegime::NegZ;
 
 inline constexpr int kCantinaGroundCoord = 3;
 
-inline constexpr FloorSpec kCantinaRules{
-    FloorKind::Cantina, "Cantina", 110, {6, 3, 1, 1, 1}, 0.30f, 18, 70
-};
 
 inline constexpr std::uint32_t kCantinaGenVersion = 6;
 
@@ -37,22 +34,18 @@ int cantina_s2_index(int number, std::uint32_t seed);
 CantinaRect cantina_s1_rect(int number, std::uint32_t seed);
 CantinaRect cantina_s2_rect(int number, std::uint32_t seed);
 
-void cantina_declare_rules(World& world, int number, const FloorSpec& spec,
-                           std::uint32_t seed);
+void cantina_declare_rules(World& world, int number, std::uint32_t seed);
 
-void cantina_apply_rules(World& world, int number, const FloorSpec& spec,
-                         std::uint32_t seed);
+void cantina_apply_rules(World& world, int number, std::uint32_t seed);
 
-void generate_cantina_floor(World& world, int number, const FloorSpec& spec,
-                            std::uint32_t seed);
+void generate_cantina_floor(World& world, int number, std::uint32_t seed);
 
 struct Doorway;
 std::uint32_t cantina_doorways(int number, std::uint32_t seed,
                                std::vector<Doorway>& out);
 
 struct FloorRooms;
-std::uint32_t cantina_rooms(int number, std::uint32_t seed, FloorRooms& out,
-                            const FloorSpec* spec = nullptr);
+std::uint32_t cantina_rooms(int number, std::uint32_t seed, FloorRooms& out);
 
 std::uint32_t cantina_place(const FloorPlaceCtx& ctx);
 

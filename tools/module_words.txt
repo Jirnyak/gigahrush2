@@ -32,10 +32,6 @@ attach_crate                 # padic
 FloorPlaceCtx                # blame,khrushi,padic
 floor_room_owner             # khrushi,padic
 
-# --- game/floor_spec.h
-FloorKind                    # blame,khrushi,padic
-FloorSpec                    # blame,khrushi,padic
-
 # --- game/interact_table.h
 interact_row                 # blame,khrushi,padic
 InteractId                   # все модули: носитель значения interact_row

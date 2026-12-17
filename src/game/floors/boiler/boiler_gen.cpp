@@ -1234,14 +1234,13 @@ void stamp_upper_east_collector(MacroGrid& g, SubField<CellType>& sm) {
 
 }
 
-void boiler_declare_rules(World& world, int, const FloorSpec&, std::uint32_t) {
+void boiler_declare_rules(World& world, int, std::uint32_t) {
     world.subfields().get_or_create<CellType>(kSubMaterialName);
     world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
     world.gravity().regime = kBoilerGravity;
 }
 
-void boiler_apply_rules(World& world, int number, const FloorSpec&,
-                        std::uint32_t seed) {
+void boiler_apply_rules(World& world, int number, std::uint32_t seed) {
     const BoSeedLayout lay = bo_layout_of(seed, number);
     const MacroGrid& g = world.grid();
     const CellType fireMat = mats().fire;
@@ -1369,8 +1368,7 @@ void boiler_apply_rules(World& world, int number, const FloorSpec&,
     pour_slick(79, 32, kTierWalkZ[2], mats().alcohol);
 }
 
-void generate_boiler_floor(World& world, int number, const FloorSpec&,
-                           std::uint32_t seed) {
+void generate_boiler_floor(World& world, int number, std::uint32_t seed) {
     const BoSeedLayout lay = bo_layout_of(seed, number);
     MacroGrid& g = world.grid();
     SubField<CellType>& sm =
@@ -1438,8 +1436,7 @@ std::uint32_t boiler_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
     return n;
 }
 
-std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
-                           const FloorSpec* spec) {
+std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out) {
     std::uint32_t n = 0u;
 
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
@@ -1460,7 +1457,7 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
                 RoomBox{w8(cx + 2), w8(cy - 1), z0, 3u, 3u, kRoomH},
             };
             const std::uint16_t owner =
-                floor_room_owner(spec, seed, number, n, 0u);
+                floor_room_owner(seed, number, n, 0u);
             if (room_declare(out, ring, 4, 0u, owner, declLift) != kNoRoom) ++n;
         }
 
@@ -1472,7 +1469,7 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
         const RoomBox hermBox{w8(cx - 3), w8(cy + dSign * 11 - 2), 3u, 7u, 5u,
                               kRoomH};
         const std::uint16_t hOwner =
-            floor_room_owner(spec, seed, number, n, kRoomTagHermetic);
+            floor_room_owner(seed, number, n, kRoomTagHermetic);
         if (room_declare(out, &hermBox, 1, kRoomTagHermetic, hOwner, declHerm) !=
             kNoRoom)
             ++n;
@@ -1491,7 +1488,7 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
         };
         for (const RoomBox& gb : mainGalleries) {
             const std::uint16_t owner =
-                floor_room_owner(spec, seed, number, n, 0u);
+                floor_room_owner(seed, number, n, 0u);
             if (room_declare(out, &gb, 1, 0u, owner, declHall) != kNoRoom) ++n;
         }
     }
@@ -1501,7 +1498,7 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
         RoomBox{38u, 96u, 3u, 21u, 9u, kRoomH},
     };
     for (const RoomBox& sb : satBoxes) {
-        const std::uint16_t owner = floor_room_owner(spec, seed, number, n, 0u);
+        const std::uint16_t owner = floor_room_owner(seed, number, n, 0u);
         if (room_declare(out, &sb, 1, 0u, owner, declHall) != kNoRoom) ++n;
     }
 
@@ -1509,7 +1506,7 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
     declShop[kVerbStore] = 20;
     const RoomBox shopBox{74u, 100u, 3u, 13u, 13u, kRoomH};
     if (room_declare(out, &shopBox, 1, 0u,
-                     floor_room_owner(spec, seed, number, n, 0u),
+                     floor_room_owner(seed, number, n, 0u),
                      declShop) != kNoRoom)
         ++n;
 
@@ -1518,7 +1515,7 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
     declTurb[kVerbDrink] = 10;
     const RoomBox turbBox{96u, 108u, 3u, 8u, 13u, kRoomH};
     if (room_declare(out, &turbBox, 1, 0u,
-                     floor_room_owner(spec, seed, number, n, 0u),
+                     floor_room_owner(seed, number, n, 0u),
                      declTurb) != kNoRoom)
         ++n;
 
@@ -1527,7 +1524,7 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
     declPump[kVerbToilet] = 18;
     const RoomBox pumpBox{28u, 3u, 3u, 9u, 7u, kRoomH};
     if (room_declare(out, &pumpBox, 1, 0u,
-                     floor_room_owner(spec, seed, number, n, 0u),
+                     floor_room_owner(seed, number, n, 0u),
                      declPump) != kNoRoom)
         ++n;
 
@@ -1538,13 +1535,13 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
 
     const RoomBox machBox{34u, 34u, 3u, 6u, 6u, kRoomH};
     if (room_declare(out, &machBox, 1, 0u,
-                     floor_room_owner(spec, seed, number, n, 0u),
+                     floor_room_owner(seed, number, n, 0u),
                      declZone) != kNoRoom)
         ++n;
 
     const RoomBox satThird{119u, 106u, 3u, 7u, 13u, kRoomH};
     if (room_declare(out, &satThird, 1, 0u,
-                     floor_room_owner(spec, seed, number, n, 0u),
+                     floor_room_owner(seed, number, n, 0u),
                      declZone) != kNoRoom)
         ++n;
 
@@ -1554,25 +1551,25 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
     declDisp[kVerbEat] = 8;
     const RoomBox dispBox{26u, 71u, 3u, 8u, 6u, kRoomH};
     if (room_declare(out, &dispBox, 1, 0u,
-                     floor_room_owner(spec, seed, number, n, 0u),
+                     floor_room_owner(seed, number, n, 0u),
                      declDisp) != kNoRoom)
         ++n;
 
     const RoomBox pumpHall{38u, 3u, 3u, 8u, 7u, kRoomH};
     if (room_declare(out, &pumpHall, 1, 0u,
-                     floor_room_owner(spec, seed, number, n, 0u),
+                     floor_room_owner(seed, number, n, 0u),
                      declZone) != kNoRoom)
         ++n;
 
     const RoomBox fuelStore{71u, 34u, 3u, 5u, 10u, kRoomH};
     if (room_declare(out, &fuelStore, 1, 0u,
-                     floor_room_owner(spec, seed, number, n, 0u),
+                     floor_room_owner(seed, number, n, 0u),
                      declZone) != kNoRoom)
         ++n;
 
     const RoomBox locksmith{88u, 104u, 3u, 7u, 7u, kRoomH};
     if (room_declare(out, &locksmith, 1, 0u,
-                     floor_room_owner(spec, seed, number, n, 0u),
+                     floor_room_owner(seed, number, n, 0u),
                      declZone) != kNoRoom)
         ++n;
 
@@ -1581,7 +1578,7 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
     declSan[kVerbDrink] = 8;
     const RoomBox sanBlock{68u, 10u, 3u, 6u, 6u, kRoomH};
     if (room_declare(out, &sanBlock, 1, 0u,
-                     floor_room_owner(spec, seed, number, n, 0u),
+                     floor_room_owner(seed, number, n, 0u),
                      declSan) != kNoRoom)
         ++n;
 
@@ -1591,7 +1588,7 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
     for (const auto& al : kAirlockCorners) {
         const RoomBox airlock{w8(al[0]), w8(al[1]), 3u, 5u, 4u, kRoomH};
         if (room_declare(out, &airlock, 1, 0u,
-                         floor_room_owner(spec, seed, number, n, 0u),
+                         floor_room_owner(seed, number, n, 0u),
                          declZone) != kNoRoom)
             ++n;
     }
@@ -1603,7 +1600,7 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out,
     const int s1y0 = lay.s1Idx == 1 ? 75 : 11;
     const RoomBox s1Box{w8(s1x0 + 1), w8(s1y0 + 1), 3u, 5u, 5u, kRoomH};
     if (room_declare(out, &s1Box, 1, 0u,
-                     floor_room_owner(spec, seed, number, n, 0u),
+                     floor_room_owner(seed, number, n, 0u),
                      declS1) != kNoRoom)
         ++n;
 

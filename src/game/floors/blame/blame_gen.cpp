@@ -1655,22 +1655,20 @@ std::uint32_t blame_doorways(int, std::uint32_t, std::vector<Doorway>&) {
     return 0u;
 }
 
-void blame_declare_rules(World& world, int, const FloorSpec&, std::uint32_t) {
+void blame_declare_rules(World& world, int, std::uint32_t) {
     world.subfields().get_or_create<CellType>(kSubMaterialName);
     world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
     world.gravity().regime = kBlameGravity;
 }
 
-void blame_apply_rules(World& world, int number, const FloorSpec&,
-                       std::uint32_t seed) {
+void blame_apply_rules(World& world, int number, std::uint32_t seed) {
     Plan p;
     build_plan(p, seed, number);
     pour_hanging_acid_and_gas(world, p);
     stamp_acid_bypass_bulkhead(world, p, seed);
 }
 
-void generate_blame_floor(World& world, int number, const FloorSpec&,
-                          std::uint32_t seed) {
+void generate_blame_floor(World& world, int number, std::uint32_t seed) {
     MacroGrid& g = world.grid();
     SubField<CellType>& sm =
         world.subfields().get_or_create<CellType>(kSubMaterialName);
@@ -1728,8 +1726,7 @@ void generate_blame_floor(World& world, int number, const FloorSpec&,
     stamp_pylon_slits_and_grates(world, g, sm, nodes);
 }
 
-std::uint32_t blame_rooms(int number, std::uint32_t seed, FloorRooms& out,
-                          const FloorSpec* spec) {
+std::uint32_t blame_rooms(int number, std::uint32_t seed, FloorRooms& out) {
     Plan p;
     build_plan(p, seed, number);
     const int r = p.rot;
@@ -1738,7 +1735,7 @@ std::uint32_t blame_rooms(int number, std::uint32_t seed, FloorRooms& out,
     auto declare_zone = [&](const RoomBox& box, std::uint16_t tags,
                             const std::int16_t* verbs) {
         const std::uint16_t owner =
-            floor_room_owner(spec, seed, number, idx++, tags);
+            floor_room_owner(seed, number, idx++, tags);
         if (room_declare(out, &box, 1, tags, owner, verbs) != kNoRoom) ++n;
     };
 
