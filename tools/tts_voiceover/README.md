@@ -18,8 +18,10 @@ The running pipeline still executes from `C:\AI_Models\TTS`; this folder is the 
 2. **CPU placement** (`tts_common.set_low_impact_cpu`): workers now NORMAL priority, pinned to the 12 P-core logical CPUs
    (BELOW_NORMAL threads were steered to E-cores on the i7-12700H).
 3. Audit tooling: `asr_*` (Whisper, only useful for intelligibility), `prosody_audit.py` + `analyze_prosody.py`
-   (F0 / dynamics / pauses / loudness per clip), `prosody_shape.py` (PSOLA contour shaper, experimental),
-   `emo_pilot_*` (emotion-reference pilot, unfinished).
+   (F0 / dynamics / pauses / loudness per clip), `emo_pilot_*` (emotion-reference pilot, unfinished).
+   A PSOLA pitch-contour shaper was tried and **rejected** (no audible change); see the plan doc.
+
+**Detailed findings, decisions and the full plan: [PLAN_INTONATION_AND_PIPELINE.md](PLAN_INTONATION_AND_PIPELINE.md).**
 
 ## Audit findings (see `audit/prosody_*.csv`; 3461 RU + ~1450 EN clips)
 - Delivery does **not** follow the intended situation. Within-voice Spearman between situation arousal rank and
