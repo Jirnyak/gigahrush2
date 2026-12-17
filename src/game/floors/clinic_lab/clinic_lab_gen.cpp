@@ -56,6 +56,7 @@ struct LabMats {
     CellType white_tile;
     CellType asphalt;
     CellType rubber;
+    CellType rubble_glass;
 };
 
 const LabMats& lab_mats() {
@@ -78,6 +79,7 @@ const LabMats& lab_mats() {
         material_row("white_ceramic_tile"),
         material_row("asphalt"),
         material_row("rubber"),
+        material_row("rubble_glass"),
     };
     return m;
 }
@@ -234,6 +236,9 @@ void lab_stamp_base(MacroGrid& g, SubField<CellType>& sm, int number,
 
             const bool s2AcidPad = (x >= s2.x0 - 5 && x <= s2.x0 - 2 &&
                                     y >= s2MidY - 1 && y <= s2MidY + 2);
+            const bool wingAcidPad =
+                (x >= 6 && x <= 20 && y >= 36 && y <= 38) ||
+                (x >= 107 && x <= 121 && y >= 75 && y <= 77);
             bool inFoyer = false;
             bool foyerAxis = false;
             for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
@@ -249,12 +254,12 @@ void lab_stamp_base(MacroGrid& g, SubField<CellType>& sm, int number,
             }
             CellType floor0 =
                 lab_in_hall(x, y) ? m.terrazzo : m.dirty_concrete;
-            if (s2AcidPad) floor0 = m.rubber;
+            if (s2AcidPad || wingAcidPad) floor0 = m.rubber;
             else if (inFoyer) floor0 = foyerAxis ? m.terrazzo : m.white_tile;
 
             for (int wz = 0; wz < 7; ++wz)
                 put_bits(g, sm, x, y, 2, wz, kLabAllBits,
-                         s2AcidPad ? m.asphalt : m.concrete);
+                         (s2AcidPad || wingAcidPad) ? m.asphalt : m.concrete);
             put_bits(g, sm, x, y, 2, 7, kLabAllBits, floor0);
         }
     }
@@ -284,6 +289,16 @@ void lab_stamp_base(MacroGrid& g, SubField<CellType>& sm, int number,
                     if (flankGap && (z == 3 || z == 4)) {
                         for (int wz = 0; wz < kSubDim; ++wz)
                             put_bits(g, sm, x, y, z, wz, kLabThinX, m.glass);
+                        continue;
+                    }
+                    if ((cam == 1 || cam == 3) && cam != breach &&
+                        dy == -kClinicCameraHalf && dx >= 1 && dx <= 2 &&
+                        (z == 3 || z == 4 || z == 5)) {
+                        for (int wz = 0; wz < kSubDim; ++wz) {
+                            const bool trans = (z == 5 && (wz == 2 || wz == 3));
+                            put_bits(g, sm, x, y, z, wz, kLabThinY,
+                                     trans ? m.glass : m.plaster);
+                        }
                         continue;
                     }
                     if (breachWall && (z <= 5)) {
@@ -317,6 +332,44 @@ void lab_stamp_base(MacroGrid& g, SubField<CellType>& sm, int number,
                          lab_rect_mask(7, 7, 0, 7), m.rubber);
                 put_bits(g, sm, c.cx + 2, c.cy + d, 3, 0,
                          lab_rect_mask(0, 0, 0, 7), m.rubber);
+            }
+            for (int dx = -4; dx <= 0; ++dx)
+                put_bits(g, sm, c.cx + dx, c.cy - kClinicCameraHalf - 1, 2, 7,
+                         kLabAllBits, m.rubble_glass);
+        }
+        for (int dx = -2; dx <= 1; ++dx) {
+            put_bits(g, sm, c.cx + dx, c.cy + kClinicCameraHalf + 1, 2, 7,
+                     kLabAllBits, m.rubble_glass);
+            if ((dx & 1) == 0)
+                put_bits(g, sm, c.cx + dx, c.cy + kClinicCameraHalf + 2, 2, 7,
+                         lab_rect_mask(1, 6, 1, 6), m.rubble_glass);
+        }
+        for (int dy = -2; dy <= 1; ++dy)
+            put_bits(g, sm, c.cx + kClinicCameraHalf + 1, c.cy + dy, 2, 7,
+                     lab_rect_mask(1, 6, 1, 6), m.rubble_glass);
+    }
+
+    const int rackOrigins[2][2] = {{8, 36}, {109, 75}};
+    const std::uint64_t rackPost =
+        lab_rect_mask(0, 0, 0, 0) | lab_rect_mask(7, 7, 0, 0) |
+        lab_rect_mask(0, 0, 3, 3) | lab_rect_mask(7, 7, 3, 3);
+    const std::uint64_t rackShelf = lab_rect_mask(0, 7, 0, 3);
+    for (int ri = 0; ri < 2; ++ri) {
+        const int rx0 = rackOrigins[ri][0];
+        const int ry = rackOrigins[ri][1];
+        for (int step = 0; step < 3; ++step) {
+            const int rx = rx0 + step * 4;
+            for (int x = rx; x <= rx + 1; ++x) {
+                for (int z = 3; z <= 4; ++z) {
+                    for (int wz = 0; wz < kSubDim; ++wz) {
+                        const bool shelf =
+                            (z == 3 && (wz == 2 || wz == 6)) ||
+                            (z == 4 && wz == 2);
+                        put_bits(g, sm, x, ry, z, wz,
+                                 shelf ? rackShelf : rackPost,
+                                 shelf ? m.glass : m.tin);
+                    }
+                }
             }
         }
     }

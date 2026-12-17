@@ -18,7 +18,7 @@ namespace giga::game {
 
 namespace {
 
-inline constexpr std::uint32_t kSubMaxLights = 196u;
+inline constexpr std::uint32_t kSubMaxLights = 216u;
 inline constexpr std::uint8_t kFacePosZ = 4u;
 inline constexpr std::uint8_t kFaceNegZ = 5u;
 
@@ -881,10 +881,53 @@ void sub_place_guard_post_and_s3_room(const FloorPlaceCtx& ctx,
         ++placed;
     if (sub_place_stand(ctx, st, 43, 25, 2, 3u, PropId::Crowbar) != entt::null)
         ++placed;
+    if (sub_place_wall_prop(ctx, 42, 26, 4, 3u, PropId::SignDanger6000v) !=
+        entt::null)
+        ++placed;
+    if (sub_place_stand(ctx, st, 45, 25, 2, 3u, PropId::ElectricalShield) !=
+        entt::null)
+        ++placed;
     if (sub_place_light(ctx, st, 43, 27, 8, kFaceNegZ, PropId::BareBulb,
                         light_row("emergency_red_plafon"), 0.25f, 2u) !=
         entt::null)
         ++placed;
+
+    static constexpr int kWaterZones[4][4] = {
+        {19, 43, 23, 45},
+        {35, 51, 39, 53},
+        {83, 43, 87, 45},
+        {95, 51, 99, 53},
+    };
+    const LightId lHazardRed = light_row("emergency_red_plafon");
+    for (int wi = 0; wi < 4; ++wi) {
+        const int x0 = kWaterZones[wi][0];
+        const int y0 = kWaterZones[wi][1];
+        const int x1 = kWaterZones[wi][2];
+        const int midY = (y0 + kWaterZones[wi][3]) / 2;
+        const int dryY = (y0 < 48) ? (y0 - 1) : (kWaterZones[wi][3] + 1);
+        if (sub_place_light(ctx, st, x0 + 2, midY, 6, kFaceNegZ,
+                            PropId::BareBulb,
+                            (wi & 1) == 0 ? lUv : lHazardRed, 0.20f,
+                            static_cast<std::uint8_t>(wi & 3)) != entt::null)
+            ++placed;
+        if (sub_place_stand(ctx, st, x0 - 1, midY, 2, 0u,
+                            PropId::ElectricalShield) != entt::null)
+            ++placed;
+        if (sub_place_stand(ctx, st, x1 + 1, midY, 2, 1u,
+                            (wi & 1) == 0 ? PropId::SignDanger6000v
+                                          : PropId::SignHighVoltage) !=
+            entt::null)
+            ++placed;
+        if (sub_place_crate(ctx, st, x1 + 1, dryY, 2, 1u,
+                            (wi & 1) == 0 ? PropId::WoodBox
+                                          : PropId::SupplyCrate,
+                            (wi & 1) == 0
+                                ? container_row("switchboard_box")
+                                : container_row("substation_hv_locker"),
+                            9600u + static_cast<std::uint32_t>(wi)) !=
+            entt::null)
+            ++placed;
+    }
 }
 
 }

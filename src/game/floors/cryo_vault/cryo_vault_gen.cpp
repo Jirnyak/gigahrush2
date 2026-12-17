@@ -224,7 +224,9 @@ inline bool cryo_in_s1_interior(int x, int y, int z) {
 
 inline bool cryo_in_s1_bypass(int x, int y, int z) {
     if (z < kCryoTier2WalkZ || z > 11) return false;
-    return cryo_in_rect(x, y, kCryoS1Bypass);
+    return cryo_in_rect(x, y, kCryoS1Bypass) ||
+           cryo_in_rect(x, y, kCryoWestGallery) ||
+           cryo_in_rect(x, y, kCryoEastGallery);
 }
 
 inline bool cryo_in_s2_interior(int x, int y, int z) {
@@ -348,9 +350,15 @@ void cryo_stamp_shell_and_floors(MacroGrid& g, SubField<CellType>& sm) {
             } else if (cryo_in_rect(x, y, kCryoAtrium)) {
                 const bool centerPath =
                     ((x >= 47 && x <= 49) || (y >= 47 && y <= 49));
+                const bool guideStrip =
+                    ((x == 48 && (y <= 45 || y >= 51)) ||
+                     (y == 48 && (x <= 45 || x >= 51))) &&
+                    ((x + y) & 1) == 0;
                 const bool grid = ((x & 7) == 0) || ((y & 7) == 0);
-                topMat = centerPath ? m.tread
-                                    : (grid ? m.white_tile : m.rubber_floor);
+                topMat = guideStrip
+                    ? m.neon_tube
+                    : (centerPath ? m.tread
+                                  : (grid ? m.white_tile : m.rubber_floor));
             } else if (cryo_in_lift_vestibule(x, y, 3)) {
                 topMat = m.terrazzo;
             } else if (cryo_in_deep_hall_interior(x, y, 3) ||
@@ -571,6 +579,25 @@ void cryo_stamp_tanks(MacroGrid& g, SubField<CellType>& sm) {
             }
         }
     }
+
+    auto stamp_cover_bar = [&](int x0, int y0, int x1, int y1) {
+        for (int y = y0; y <= y1; ++y) {
+            for (int x = x0; x <= x1; ++x) {
+                for (int wz = 0; wz <= 3; ++wz)
+                    put_bits(g, sm, x, y, 3, wz, kCryoAllBits,
+                             wz == 3 ? m.tin : m.painted_concrete);
+                put_bits(g, sm, x, y, 3, 4, kCryoConduit2x2, m.neon_tube);
+            }
+        }
+    };
+    stamp_cover_bar(44, 41, 45, 41);
+    stamp_cover_bar(51, 41, 52, 41);
+    stamp_cover_bar(44, 55, 45, 55);
+    stamp_cover_bar(51, 55, 52, 55);
+    stamp_cover_bar(41, 44, 41, 45);
+    stamp_cover_bar(41, 51, 41, 52);
+    stamp_cover_bar(55, 44, 55, 45);
+    stamp_cover_bar(55, 51, 55, 52);
 }
 
 void cryo_stamp_bulkheads_and_halls(MacroGrid& g, SubField<CellType>& sm) {
@@ -1148,6 +1175,8 @@ std::uint32_t cryo_vault_rooms(int number, std::uint32_t seed, FloorRooms& out,
     decl[kVerbStore] = 18;
     decl[kVerbPatrol] = 10;
     push(20, 25, kCryoTier2WalkZ, 13, 2, 3, 0u);
+    push(19, 58, kCryoTier2WalkZ, 11, 2, 3, 0u);
+    push(67, 58, kCryoTier2WalkZ, 11, 2, 3, 0u);
 
     cryo_clear_decl(decl);
     decl[kVerbPatrol] = 14;

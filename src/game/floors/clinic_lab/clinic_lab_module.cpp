@@ -56,6 +56,7 @@ constexpr float lab_prop_half_h(PropId id) {
         case PropId::Sink: return 0.425f;
         case PropId::AcidBarrel: return 0.440f;
         case PropId::AcidCanister: return 0.198f;
+        case PropId::ToxicCanister: return 0.320f;
         case PropId::Crowbar: return 0.083f;
         case PropId::BloodBlob: return 0.225f;
         case PropId::WaterBarrel: return 0.434f;
@@ -320,6 +321,22 @@ void lab_place_cameras(const FloorPlaceCtx& ctx, LabLightState& st,
                                 154u + static_cast<std::uint32_t>(cam)) !=
                 entt::null)
                 ++placed;
+            if (cam == 1 || cam == 3) {
+                if (lab_place_crate(ctx, st, c.cx + 1, c.cy - 4, 2, 2u,
+                                    PropId::MedicineCabinet,
+                                    container_row("infirmary_pharma_safe"),
+                                    158u + static_cast<std::uint32_t>(cam)) !=
+                    entt::null)
+                    ++placed;
+                if (lab_place_light(ctx, st, c.cx + 1, c.cy - 4, 9, kFaceNegZ,
+                                    PropId::BareBulb, lRed, 0.30f) !=
+                    entt::null)
+                    ++placed;
+                if (lab_place_wall_prop(ctx, c.cx + 3, c.cy - kClinicCameraHalf,
+                                        4, 3u, PropId::SignBiohazard) !=
+                    entt::null)
+                    ++placed;
+            }
         }
     }
 
@@ -454,6 +471,18 @@ void lab_place_labs_and_wings(const FloorPlaceCtx& ctx, LabLightState& st,
             ++placed;
         if (lab_place_stand(ctx, st, lx + 4, ly + 6, 2, 2u,
                             PropId::ReagentSack) != entt::null)
+            ++placed;
+        if (lab_place_stand(ctx, st, lx + 4, ly + 1, 2, 2u,
+                            PropId::AcidCanister) != entt::null)
+            ++placed;
+        if (lab_place_stand(ctx, st, lx + 8, ly + 1, 2, 2u,
+                            PropId::ToxicCanister) != entt::null)
+            ++placed;
+        if (lab_place_crate(ctx, st, lx + 12, ly + 1, 2, 2u,
+                            PropId::MedicineCabinet,
+                            container_row("infirmary_triage_tray"),
+                            216u + static_cast<std::uint32_t>(li)) !=
+            entt::null)
             ++placed;
         if (lab_place_stand(ctx, st, lx + 8, ly + 6, 2, 0u,
                             PropId::WaterBarrel) != entt::null)
@@ -727,6 +756,12 @@ void lab_place_gallery_and_secrets(const FloorPlaceCtx& ctx, LabLightState& st,
 
     if (lab_place_stand(ctx, st, kClinicS1Safe.x0 - 2, kClinicS1Safe.y0 + 3, 8,
                         0u, PropId::Crowbar) != entt::null)
+        ++placed;
+    if (lab_place_wall_prop(ctx, kClinicS1Safe.x0 - 1, kClinicS1Safe.y0, 10, 1u,
+                            PropId::SignBiohazard) != entt::null)
+        ++placed;
+    if (lab_place_wall_prop(ctx, kClinicS1Safe.x0 - 1, kClinicS1Safe.y1, 10, 1u,
+                            PropId::SignQuarantine) != entt::null)
         ++placed;
     if (lab_place_crate(ctx, st, 107, 61, 8, 0u, PropId::SupplyCrate,
                         container_row("safe"), 320u) != entt::null)
