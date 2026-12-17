@@ -58,7 +58,7 @@ enum class BloknetProcBoard : std::uint8_t {
 
 inline constexpr std::int16_t kBloknetAnyFloor = 32767;
 inline constexpr std::size_t kBloknetSlotCount = 13;
-inline constexpr std::size_t kBloknetGrammarCount = 709;
+inline constexpr std::size_t kBloknetGrammarCount = 719;
 
 struct BloknetGrammarRow {
     BloknetSlot slot;

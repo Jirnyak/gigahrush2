@@ -10,14 +10,14 @@ const std::array<std::uint16_t, kBloknetSlotCount> kBloknetSlotOffset = {{
     40u, // FloorLoc
     60u, // FloorGen
     80u, // Author
-    120u, // EventPrefix
-    136u, // Title
-    225u, // OpLead
-    306u, // OpDetail
-    411u, // OpClose
-    471u, // ReplyMain
-    625u, // ReplyQuip
-    685u, // MadGlitch
+    121u, // EventPrefix
+    137u, // Title
+    227u, // OpLead
+    309u, // OpDetail
+    416u, // OpClose
+    476u, // ReplyMain
+    634u, // ReplyQuip
+    695u, // MadGlitch
 }};
 
 const std::array<std::uint16_t, kBloknetSlotCount> kBloknetSlotSize = {{
@@ -25,14 +25,14 @@ const std::array<std::uint16_t, kBloknetSlotCount> kBloknetSlotSize = {{
     20u, // FloorNom
     20u, // FloorLoc
     20u, // FloorGen
-    40u, // Author
+    41u, // Author
     16u, // EventPrefix
-    89u, // Title
-    81u, // OpLead
-    105u, // OpDetail
+    90u, // Title
+    82u, // OpLead
+    107u, // OpDetail
     60u, // OpClose
-    154u, // ReplyMain
-    60u, // ReplyQuip
+    158u, // ReplyMain
+    61u, // ReplyQuip
     24u, // MadGlitch
 }};
 
@@ -125,6 +125,7 @@ const std::array<BloknetGrammarRow, kBloknetGrammarCount> kBloknetGrammarRows = 
     {BloknetSlot::Author, BloknetTopic::Any, BloknetArchetype::Liquidator, BloknetProcBoard::Any, kBloknetAnyFloor, 100u, "Штурмовик [ИП-4]"},
     {BloknetSlot::Author, BloknetTopic::Any, BloknetArchetype::Liquidator, BloknetProcBoard::Any, kBloknetAnyFloor, 100u, "Сапёр пролёта"},
     {BloknetSlot::Author, BloknetTopic::Any, BloknetArchetype::Liquidator, BloknetProcBoard::Any, kBloknetAnyFloor, 100u, "Дежурный наряда"},
+    {BloknetSlot::Author, BloknetTopic::Any, BloknetArchetype::Liquidator, BloknetProcBoard::Any, kBloknetAnyFloor, 100u, "Политинструктор ГУСЛ"},
     {BloknetSlot::Author, BloknetTopic::Any, BloknetArchetype::Resident, BloknetProcBoard::Any, kBloknetAnyFloor, 100u, "Анон [Подъезд]"},
     {BloknetSlot::Author, BloknetTopic::Any, BloknetArchetype::Resident, BloknetProcBoard::Any, kBloknetAnyFloor, 100u, "Жилец ячейки"},
     {BloknetSlot::Author, BloknetTopic::Any, BloknetArchetype::Resident, BloknetProcBoard::Any, kBloknetAnyFloor, 100u, "Дежурный по кухне"},
@@ -197,6 +198,7 @@ const std::array<BloknetGrammarRow, kBloknetGrammarCount> kBloknetGrammarRows = 
     {BloknetSlot::Title, BloknetTopic::Samosbor, BloknetArchetype::Any, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Радиоточка {floor_loc} сбилась на обратный отсчёт перед волной"},
     {BloknetSlot::Title, BloknetTopic::Samosbor, BloknetArchetype::Any, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "{floor_nom}: за переборкой скребутся с той стороны шлюза"},
     {BloknetSlot::Title, BloknetTopic::Samosbor, BloknetArchetype::Any, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Сводка ГУСЛ: пролёт №{cell} {floor_loc} не прошёл проветривание"},
+    {BloknetSlot::Title, BloknetTopic::Samosbor, BloknetArchetype::Any, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 110u, "Внеплановый Самосбор {floor_loc}: все гермозатворы задраить по приказу Партии!"},
     {BloknetSlot::Title, BloknetTopic::Combat, BloknetArchetype::Any, BloknetProcBoard::Liquidator, kBloknetAnyFloor, 100u, "Стрельба {floor_loc} у лифтового холла — кто кого жмёт?"},
     {BloknetSlot::Title, BloknetTopic::Combat, BloknetArchetype::Any, BloknetProcBoard::Liquidator, kBloknetAnyFloor, 100u, "{floor_nom}: кто-то устроил бойню в пролёте №{cell}"},
     {BloknetSlot::Title, BloknetTopic::Combat, BloknetArchetype::Any, BloknetProcBoard::Liquidator, kBloknetAnyFloor, 100u, "Радиоперехват {floor_gen}: наряд ОВБ запрашивает патроны и жгуты"},
@@ -213,11 +215,11 @@ const std::array<BloknetGrammarRow, kBloknetGrammarCount> kBloknetGrammarRows = 
     {BloknetSlot::Title, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "{floor_nom}: выбило щиток в пролёте №{cell}, сидим в кромешной темноте"},
     {BloknetSlot::Title, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Прорыв магистрали {floor_loc}: ржавая вода прёт прямо в кабельный лоток"},
     {BloknetSlot::Title, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "{floor_nom}: лопнула труба пара, видимость ноль на тридцать метров"},
-    {BloknetSlot::Title, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Аварийный наряд ЖЭК {floor_loc}: кислотный подтёк ест арматуру"},
+    {BloknetSlot::Title, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Аварийный наряд участка {floor_loc}: кислотный подтёк ест арматуру"},
     {BloknetSlot::Title, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Кто опять повесил жучок на рубильник {floor_loc}?! Лампы трещат"},
     {BloknetSlot::Title, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "{floor_nom}: треснул подвесной бак — без ИП-4 в нижний проход не суйтесь"},
     {BloknetSlot::Title, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Срочно слесаря {floor_loc}: заклинило задвижку, давление скачет"},
-    {BloknetSlot::Title, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "ЖЭК спит, а {floor_loc} уже по щиколотку мазута и хлорки"},
+    {BloknetSlot::Title, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Диспетчерская молчит, а {floor_loc} уже по щиколотку в мазуте и воде"},
     {BloknetSlot::Title, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "{floor_nom}: с потолка сыплется бетонная крошка, балка просела"},
     {BloknetSlot::Title, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Обрыв силового кабеля {floor_loc} — лужа у лифта под напряжением!"},
     {BloknetSlot::Title, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Диспетчерская: {floor_loc} переведены на резервную батарею до пересменки"},
@@ -230,7 +232,7 @@ const std::array<BloknetGrammarRow, kBloknetGrammarCount> kBloknetGrammarRows = 
     {BloknetSlot::Title, BloknetTopic::Trade, BloknetArchetype::Any, BloknetProcBoard::Trade, kBloknetAnyFloor, 100u, "Обмен у кассы {floor_loc}: есть титан от 6Б2 и свежая АИ-2"},
     {BloknetSlot::Title, BloknetTopic::Trade, BloknetArchetype::Any, BloknetProcBoard::Trade, kBloknetAnyFloor, 100u, "{floor_nom}: барыги задрали цену на тушёнку втрое после пересменки"},
     {BloknetSlot::Title, BloknetTopic::Trade, BloknetArchetype::Any, BloknetProcBoard::Trade, kBloknetAnyFloor, 100u, "Ищу лом и канистру щёлочи — поднимусь {floor_gen} через смену"},
-    {BloknetSlot::Title, BloknetTopic::Trade, BloknetArchetype::Any, BloknetProcBoard::Trade, kBloknetAnyFloor, 100u, "Пропала укладка со склада {floor_loc}: кто видел мешок с клеймом ЖЭК?"},
+    {BloknetSlot::Title, BloknetTopic::Trade, BloknetArchetype::Any, BloknetProcBoard::Trade, kBloknetAnyFloor, 100u, "Пропала укладка со склада {floor_loc}: кто видел мешок с казённым клеймом?"},
     {BloknetSlot::Title, BloknetTopic::Trade, BloknetArchetype::Any, BloknetProcBoard::Trade, kBloknetAnyFloor, 100u, "{floor_nom}: отдаю ящик консервов за исправный ПСИ-стабилизатор"},
     {BloknetSlot::Title, BloknetTopic::Trade, BloknetArchetype::Any, BloknetProcBoard::Trade, kBloknetAnyFloor, 100u, "Слух с прилавков: {floor_loc} вскрыли старую нишу за штукатуркой"},
     {BloknetSlot::Title, BloknetTopic::Trade, BloknetArchetype::Any, BloknetProcBoard::Trade, kBloknetAnyFloor, 100u, "Токарь берёт заказы {floor_loc}: правка затворов, пружины, клапаны"},
@@ -260,7 +262,7 @@ const std::array<BloknetGrammarRow, kBloknetGrammarCount> kBloknetGrammarRows = 
     {BloknetSlot::Title, BloknetTopic::Floor, BloknetArchetype::Any, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "{floor_nom}: медпункт работает на полставки, бинты несите свои"},
     {BloknetSlot::Title, BloknetTopic::Floor, BloknetArchetype::Any, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "Вести смены {floor_gen}: тихо, только насосы гудят на пределе"},
     {BloknetSlot::Title, BloknetTopic::Floor, BloknetArchetype::Any, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "Житейский вопрос {floor_loc}: где сегодня раздобыть горячий кипяток?"},
-    {BloknetSlot::Title, BloknetTopic::Floor, BloknetArchetype::Any, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "{floor_nom}: у северного лифта опять сняли табличку с номером яруса"},
+    {BloknetSlot::Title, BloknetTopic::Floor, BloknetArchetype::Any, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "Сводка о пропавшей смене у линии Гигабура — запрос по второму допуску"},
     {BloknetSlot::Title, BloknetTopic::Floor, BloknetArchetype::Any, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "Сводка по проходу {floor_loc}: ржавая переборка держится на честном слове"},
     {BloknetSlot::OpLead, BloknetTopic::Any, BloknetArchetype::Madness, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "Я не открывал этот терминал {floor_loc}, но клавиши ещё тёплые, и курсор мигает в такт шагам за стеной."},
     {BloknetSlot::OpLead, BloknetTopic::Any, BloknetArchetype::Madness, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "На частоте {freq} кГц никто не кричит — там просто считают гермодвери {floor_loc}, и моей двери в списке нет."},
@@ -285,6 +287,7 @@ const std::array<BloknetGrammarRow, kBloknetGrammarCount> kBloknetGrammarRows = 
     {BloknetSlot::OpLead, BloknetTopic::Samosbor, BloknetArchetype::Any, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Пересчитали людей в жилом кессоне ({floor_nom}): двоих с вечернего обхода так и не дождались."},
     {BloknetSlot::OpLead, BloknetTopic::Samosbor, BloknetArchetype::Any, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Репродуктор {floor_loc} трижды щёлкнул реле и сорвался в глухой вой — верная примета скорого захода."},
     {BloknetSlot::OpLead, BloknetTopic::Samosbor, BloknetArchetype::Any, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Сквозь закрытый затвор пролёта №{cell} {floor_loc} тянет мелкой фиолетовой пылью — фильтр садится на глазах."},
+    {BloknetSlot::OpLead, BloknetTopic::Samosbor, BloknetArchetype::Any, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 110u, "Радиоузел {floor_gen} зачитал директиву Партии о внеплановом Самосборе: шлюзы запираются без ожидания опоздавших."},
     {BloknetSlot::OpLead, BloknetTopic::Combat, BloknetArchetype::Any, BloknetProcBoard::Liquidator, kBloknetAnyFloor, 100u, "У лифтового холла {floor_loc} только что отгремела короткая очередь, после чего погас дежурный фонарь."},
     {BloknetSlot::OpLead, BloknetTopic::Combat, BloknetArchetype::Any, BloknetProcBoard::Liquidator, kBloknetAnyFloor, 100u, "Проходил мимо пролёта №{cell} {floor_loc} — вся плитка в свежих гильзах, а в углу валяется пробитый шлем."},
     {BloknetSlot::OpLead, BloknetTopic::Combat, BloknetArchetype::Any, BloknetProcBoard::Liquidator, kBloknetAnyFloor, 100u, "Наряд ОВБ {floor_loc} ввязался в жёсткую перестрелку с неизвестным, который прорвался со стороны шахты."},
@@ -342,7 +345,7 @@ const std::array<BloknetGrammarRow, kBloknetGrammarCount> kBloknetGrammarRows = 
     {BloknetSlot::OpLead, BloknetTopic::Floor, BloknetArchetype::Any, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "В коридоре {floor_loc} наконец-то подкрутили мигающую лампу, но с водой всё равно перебои."},
     {BloknetSlot::OpLead, BloknetTopic::Floor, BloknetArchetype::Any, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "Принёс вести {floor_gen}: проход по цветным трубам чистый, если не сворачивать в тёмный тупик."},
     {BloknetSlot::OpLead, BloknetTopic::Floor, BloknetArchetype::Any, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "На верстаке {floor_loc} сегодня свободно — станок работает, свет ровный, можно спокойно перебрать снарягу."},
-    {BloknetSlot::OpLead, BloknetTopic::Floor, BloknetArchetype::Any, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "Соседи по ячейке №{cell} {floor_loc} съехали в нижний сектор, оставив записку и полбанки сухарей."},
+    {BloknetSlot::OpLead, BloknetTopic::Floor, BloknetArchetype::Any, BloknetProcBoard::Bred, kBloknetAnyFloor, 105u, "Утром сводная колонна спустилась по приказу к выработкам Гигабура ({floor_nom}), и с тех пор связь обрублена."},
     {BloknetSlot::OpDetail, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, -2, 150u, "В кольцевой галерее БЩУ гудят турбины, а над лучевыми мостами активной зоны до сих пор висят стеклянные баки кислоты."},
     {BloknetSlot::OpDetail, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, -1, 150u, "Под мраморным сводом платформы гуляет сквозняк из тоннелей, а в старых вагонах-убежищах мигает тусклый янтарь."},
     {BloknetSlot::OpDetail, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, 1, 150u, "В бетонных кессонах ствола за смотровым стеклом стоит хлор и метан — любая шальная пуля накроет весь шлюз."},
@@ -385,6 +388,7 @@ const std::array<BloknetGrammarRow, kBloknetGrammarCount> kBloknetGrammarRows = 
     {BloknetSlot::OpDetail, BloknetTopic::Samosbor, BloknetArchetype::Any, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Кот у лифтовой за три минуты до этого шерсть дыбом поднял и бросился под железную лавку."},
     {BloknetSlot::OpDetail, BloknetTopic::Samosbor, BloknetArchetype::Any, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "На полу перед шлюзом осталась свежая полоса слизи — от сапог она не оттирается, только щёлочью."},
     {BloknetSlot::OpDetail, BloknetTopic::Samosbor, BloknetArchetype::Any, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Рация на {freq} кГц захлёбывается белым шумом, сквозь который пробиваются только обрывки команд."},
+    {BloknetSlot::OpDetail, BloknetTopic::Samosbor, BloknetArchetype::Any, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 110u, "Слово внеплановый в сводке прозвучало ровным голосом диктора — от этого леденеет спина сильнее сирены."},
     {BloknetSlot::OpDetail, BloknetTopic::Combat, BloknetArchetype::Any, BloknetProcBoard::Liquidator, kBloknetAnyFloor, 100u, "Судя по звуку, работали из автомата и дробовика — эхо гуляло по бетонной трубе минуты две."},
     {BloknetSlot::OpDetail, BloknetTopic::Combat, BloknetArchetype::Any, BloknetProcBoard::Liquidator, kBloknetAnyFloor, 100u, "Стены в коридоре посечены рикошетом, один из светильников висит на оголённом проводе и искрит."},
     {BloknetSlot::OpDetail, BloknetTopic::Combat, BloknetArchetype::Any, BloknetProcBoard::Liquidator, kBloknetAnyFloor, 100u, "Напарник успел перетянуть плечо жгутом, но бинтов и перекиси в карманной аптечке почти не осталось."},
@@ -405,7 +409,7 @@ const std::array<BloknetGrammarRow, kBloknetGrammarCount> kBloknetGrammarRows = 
     {BloknetSlot::OpDetail, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Холодный сквозняк из аварийного люка задувает спички на счёт раз, батареи уже еле тёплые."},
     {BloknetSlot::OpDetail, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Искры от оголённого ввода сыплются прямо на промасленную ветошь возле шкафа — один шаг до пожара."},
     {BloknetSlot::OpDetail, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Слышно, как в трубе гуляет воздух и бьёт гидроудар — того и гляди сорвёт соседний фланец."},
-    {BloknetSlot::OpDetail, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Слесарь ЖЭК сказал, что наряд расписан до вечера, так что держим прокладку клиньями своими силами."},
+    {BloknetSlot::OpDetail, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Слесарь участка сказал, что наряд расписан до вечера, так что держим прокладку клиньями своими силами."},
     {BloknetSlot::OpDetail, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Если хлор попрёт в общий пролёт, придётся бить ближайшую водопроводную трубу — вода осаждает газ."},
     {BloknetSlot::OpDetail, BloknetTopic::Trade, BloknetArchetype::Any, BloknetProcBoard::Trade, 14, 160u, "На пяти ярусах #14 Базара сегодня дефицит фильтров ИП-4 и чистых бинтов — за свежую коробку дают в полтора раза выше обычного."},
     {BloknetSlot::OpDetail, BloknetTopic::Trade, BloknetArchetype::Any, BloknetProcBoard::Trade, 14, 160u, "Скупщики на #14 Базаре выгрузили партию дешёвых сухарей и спичек, но за архивные схемы с #8 платят золотом без торга."},
@@ -448,6 +452,7 @@ const std::array<BloknetGrammarRow, kBloknetGrammarCount> kBloknetGrammarRows = 
     {BloknetSlot::OpDetail, BloknetTopic::Floor, BloknetArchetype::Any, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "Дежурный по этажу просил не хлопать гермодверями без нужды — доводчики давно разболтались."},
     {BloknetSlot::OpDetail, BloknetTopic::Floor, BloknetArchetype::Any, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "Если пойдёте в дальнее крыло, проверьте запас фильтров и не светите в пустые смотровые окна."},
     {BloknetSlot::OpDetail, BloknetTopic::Floor, BloknetArchetype::Any, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "На стене у ячейки №{cell} свежая метка мелом — значит, ходоки здесь проходили меньше смены назад."},
+    {BloknetSlot::OpDetail, BloknetTopic::Floor, BloknetArchetype::Any, BloknetProcBoard::Bred, kBloknetAnyFloor, 105u, "Архивариус убрал папки за прошлый месяц под пломбу второго допуска и сослался на приказ сверху."},
     {BloknetSlot::OpClose, BloknetTopic::Any, BloknetArchetype::Madness, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "Не отвечай в этот тред — я уже стою по ту сторону твоей гермодвери."},
     {BloknetSlot::OpClose, BloknetTopic::Any, BloknetArchetype::Madness, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Проверь задвижку. Ещё раз. Нет, она была закрыта в другую сторону."},
     {BloknetSlot::OpClose, BloknetTopic::Any, BloknetArchetype::Madness, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "Отбой передавали вчера, а ты всё ещё сидишь в пролёте №{cell}."},
@@ -478,7 +483,7 @@ const std::array<BloknetGrammarRow, kBloknetGrammarCount> kBloknetGrammarRows = 
     {BloknetSlot::OpClose, BloknetTopic::Combat, BloknetArchetype::Any, BloknetProcBoard::Liquidator, kBloknetAnyFloor, 100u, "Кому дорога шкура — сидите за гермой, пока не стихнут выстрелы и не пройдёт патруль."},
     {BloknetSlot::OpClose, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Не трогайте щитки мокрыми руками и не суйтесь к лужам без резиновых бот!"},
     {BloknetSlot::OpClose, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Кто идёт мимо склада — притащите хомут, паклю и пару предохранителей на пятнадцать ампер."},
-    {BloknetSlot::OpClose, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "ЖЭК, хватит спать — пришлите бригаду с ключами, пока не затопило весь стояк!"},
+    {BloknetSlot::OpClose, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Комендатура, хватит тянуть — пришлите бригаду с ключами, пока не затопило весь стояк!"},
     {BloknetSlot::OpClose, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Обходите аварийный участок по верхним мосткам и не курите у вентиляционных решёток."},
     {BloknetSlot::OpClose, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Если свет на вашем ярусе тоже мигнул — отпишитесь, надо понять, где коротнуло шину."},
     {BloknetSlot::OpClose, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Перекройте ближайший вентиль, кто рядом, иначе к утру останемся без воды и тепла."},
@@ -514,16 +519,18 @@ const std::array<BloknetGrammarRow, kBloknetGrammarCount> kBloknetGrammarRows = 
     {BloknetSlot::ReplyMain, BloknetTopic::Samosbor, BloknetArchetype::Liquidator, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Повторяю для особо смелых: после отбоя в коридор без фонаря и напарника не соваться. Газовые карманы стоят ещё минут двадцать."},
     {BloknetSlot::ReplyMain, BloknetTopic::Samosbor, BloknetArchetype::Liquidator, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Слышал стук со стороны шахты — не открывайте никому, пока дежурный не даст пароль по проводу. Это старая ловушка волны."},
     {BloknetSlot::ReplyMain, BloknetTopic::Samosbor, BloknetArchetype::Liquidator, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Кто застрял на глубине (#-2, #15, #20) — не тащите лишние килограммы, сбрасывайте хлам и бегите к ближайшей герме на зелёном маяке."},
+    {BloknetSlot::ReplyMain, BloknetTopic::Samosbor, BloknetArchetype::Liquidator, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 110u, "Товарищи, держать строй у затвора {floor_loc}! Приказ Вождя и штаба: никому не выходить до голосового отбоя."},
     {BloknetSlot::ReplyMain, BloknetTopic::Samosbor, BloknetArchetype::Resident, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Господи, у нас в соседнем подъезде резина крошится прямо в руках! Подпёрли дверь шкафом и сидим втроём при одной свечке."},
     {BloknetSlot::ReplyMain, BloknetTopic::Samosbor, BloknetArchetype::Resident, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "А сирена вообще живая {floor_loc}?! У нас радиоточка захрипела и заткнулась, только по запаху крови поняли, что пошла волна!"},
     {BloknetSlot::ReplyMain, BloknetTopic::Samosbor, BloknetArchetype::Resident, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Мой сосед побежал за бидоном воды за минуту до тревоги и не вернулся. Если кто пустил парня в бушлате — отпишитесь, ради бога."},
     {BloknetSlot::ReplyMain, BloknetTopic::Samosbor, BloknetArchetype::Resident, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Через нижнюю щель потянуло фиолетовым дымком, глаза щиплет невыносимо. Мыло с тряпкой реально держит или нам крышка?"},
-    {BloknetSlot::ReplyMain, BloknetTopic::Samosbor, BloknetArchetype::Resident, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Третью смену подряд нас накрывает, а талоны на фильтры ЖЭК так и не выдал! Как простым жильцам тут выживать?"},
+    {BloknetSlot::ReplyMain, BloknetTopic::Samosbor, BloknetArchetype::Resident, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Третью смену подряд нас накрывает, а сменные фильтры контора так и не выдала! Как простым жильцам тут выживать?"},
     {BloknetSlot::ReplyMain, BloknetTopic::Samosbor, BloknetArchetype::Scientist, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Фиксирую падение давления на двенадцать миллиметров ртутного столба и всплеск на {freq} кГц — пик волны пройдёт {floor_loc} через пару минут."},
     {BloknetSlot::ReplyMain, BloknetTopic::Samosbor, BloknetArchetype::Scientist, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "По замерам радиоузла, аэрозоль сейчас плотнее обычного. После проветривания обязательно промойте носоглотку содовым раствором."},
     {BloknetSlot::ReplyMain, BloknetTopic::Samosbor, BloknetArchetype::Scientist, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Калибровочная лента на аварийном пульте сработала за четыре минуты до сирены — телеметрия гермозатворов ещё жива."},
     {BloknetSlot::ReplyMain, BloknetTopic::Samosbor, BloknetArchetype::Scientist, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Обратите внимание на конденсат на стекле: если капли бурые и пахнут медью, значит волна несёт споровую примесь."},
     {BloknetSlot::ReplyMain, BloknetTopic::Samosbor, BloknetArchetype::Scientist, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Если кто соберёт окаменевший скол слизи в чистую банку после отбоя — лаборатория НИИ примет по повышенной ставке."},
+    {BloknetSlot::ReplyMain, BloknetTopic::Samosbor, BloknetArchetype::Scientist, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 105u, "Телеметрия {floor_gen} зафиксировала внеплановый сброс давления: без особого допуска причины не раскрываются."},
     {BloknetSlot::ReplyMain, BloknetTopic::Samosbor, BloknetArchetype::Trader, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Кто пересидел волну без фильтра — после отбоя несу к лифту три свежие коробки ИП-4 и моток резины. Дорого, но жить дороже."},
     {BloknetSlot::ReplyMain, BloknetTopic::Samosbor, BloknetArchetype::Trader, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Сразу после зелёного сигнала открою обмен у верстака: есть ПСИ-стабилизаторы, чистые бинты и канистра щёлочи."},
     {BloknetSlot::ReplyMain, BloknetTopic::Samosbor, BloknetArchetype::Trader, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Вот поэтому я вчера и говорил брать старые зелёные коробки с клеймом, пока были дёшево. Сейчас ценник взлетит вдвое."},
@@ -539,6 +546,7 @@ const std::array<BloknetGrammarRow, kBloknetGrammarCount> kBloknetGrammarRows = 
     {BloknetSlot::ReplyMain, BloknetTopic::Combat, BloknetArchetype::Liquidator, BloknetProcBoard::Liquidator, kBloknetAnyFloor, 100u, "Бронепластины проверяйте перед выходом: вчера стажёра спасла только титановая вставка 6Б2, иначе бы не донесли."},
     {BloknetSlot::ReplyMain, BloknetTopic::Combat, BloknetArchetype::Liquidator, BloknetProcBoard::Liquidator, kBloknetAnyFloor, 100u, "Одиночку без нашивок брать живым не обязательно, но в сторону газовых баков не стрелять — положите весь пролёт."},
     {BloknetSlot::ReplyMain, BloknetTopic::Combat, BloknetArchetype::Liquidator, BloknetProcBoard::Liquidator, kBloknetAnyFloor, 100u, "Гильзы и сорванный шлем не трогайте до описи старшего смены. Возможно, это тот же тип, что обнёс склад на прошлой вахте."},
+    {BloknetSlot::ReplyMain, BloknetTopic::Combat, BloknetArchetype::Liquidator, BloknetProcBoard::Liquidator, kBloknetAnyFloor, 110u, "Во имя Союза и Партии отсекаем прорыв {floor_loc}! Товарищи бойцы, держите перекрёстный огонь по проёму!"},
     {BloknetSlot::ReplyMain, BloknetTopic::Combat, BloknetArchetype::Resident, BloknetProcBoard::Liquidator, kBloknetAnyFloor, 100u, "Опять стрельба под самыми дверями! У нас от рикошета стекло в коридоре осыпалось, сидим на полу у батареи."},
     {BloknetSlot::ReplyMain, BloknetTopic::Combat, BloknetArchetype::Resident, BloknetProcBoard::Liquidator, kBloknetAnyFloor, 100u, "Когда ОВБ наконец наведёт порядок {floor_loc}?! За кипятком выйти страшно — того и гляди шальную пулю поймаешь."},
     {BloknetSlot::ReplyMain, BloknetTopic::Combat, BloknetArchetype::Resident, BloknetProcBoard::Liquidator, kBloknetAnyFloor, 100u, "Видел в глазок, как двое тащили раненого к северной шахте. Кровищи натекло до самой решётки вентиляции."},
@@ -559,12 +567,12 @@ const std::array<BloknetGrammarRow, kBloknetGrammarCount> kBloknetGrammarRows = 
     {BloknetSlot::ReplyMain, BloknetTopic::Combat, BloknetArchetype::Madness, BloknetProcBoard::Liquidator, kBloknetAnyFloor, 100u, "Патруль {floor_loc} давно не отвечает, потому что говорит твоим голосом. Посчитай патроны в магазине — одного не хватает."},
     {BloknetSlot::ReplyMain, BloknetTopic::Combat, BloknetArchetype::Madness, BloknetProcBoard::Liquidator, kBloknetAnyFloor, 100u, "На шум выстрелов пришёл не бегун. Пришла та самая тишина, которая ходит в пустом бушлате без лица."},
     {BloknetSlot::ReplyMain, BloknetTopic::Combat, BloknetArchetype::Madness, BloknetProcBoard::Liquidator, kBloknetAnyFloor, 100u, "Стрелок не уходил на лифте. Он всё ещё стоит за твоей дверью и ровно пересчитывает твои вдохи."},
-    {BloknetSlot::ReplyMain, BloknetTopic::Hazard, BloknetArchetype::Liquidator, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Оцепили аварийный участок {floor_loc}, пока ЖЭК чешется. Всем идти в обход по сухому настилу, к щиткам не приближаться!"},
+    {BloknetSlot::ReplyMain, BloknetTopic::Hazard, BloknetArchetype::Liquidator, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Оцепили аварийный участок {floor_loc}, пока дежурная смена едет. Всем идти в обход по сухому настилу, к щиткам не приближаться!"},
     {BloknetSlot::ReplyMain, BloknetTopic::Hazard, BloknetArchetype::Liquidator, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Если кислоту пролило рядом с ржавой переборкой — будьте начеку: проест дыру за секунды, и оттуда попрёт газ или твари."},
     {BloknetSlot::ReplyMain, BloknetTopic::Hazard, BloknetArchetype::Liquidator, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Наряд несёт два ведра песка и бидон щёлочи с поста. Только не чиркайте спичками, если под потолком тянет метаном."},
     {BloknetSlot::ReplyMain, BloknetTopic::Hazard, BloknetArchetype::Liquidator, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Снова кто-то дёрнул рубильник ради тёмного дела! Поймаем диверсанта — пойдёт чистить коллектор без сапог ОЗК."},
     {BloknetSlot::ReplyMain, BloknetTopic::Hazard, BloknetArchetype::Liquidator, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Если хлор пошёл по полу — рубите ближайшую водяную трубу: водяная завеса осаждает облако и спасает звено."},
-    {BloknetSlot::ReplyMain, BloknetTopic::Hazard, BloknetArchetype::Resident, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Вся вода с коридора уже под койки затекла, холодильник потёк, чайник холодный! За что мы пайковые взносы ЖЭКу сдаём?!"},
+    {BloknetSlot::ReplyMain, BloknetTopic::Hazard, BloknetArchetype::Resident, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Вся вода с коридора уже под койки затекла, холодильник потёк, чайник холодный! За что мы пайковые отчисления участку сдаём?!"},
     {BloknetSlot::ReplyMain, BloknetTopic::Hazard, BloknetArchetype::Resident, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "На нашем ярусе лампы тоже мигнули в полнакала и погасли. Сидим впотьмах, а до лифта по мокрой плитке идти страшно."},
     {BloknetSlot::ReplyMain, BloknetTopic::Hazard, BloknetArchetype::Resident, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "У нас с потолка капает прямо на распределительную коробку, искрит как сварка! Перекройте стояк, пока блок не сгорел!"},
     {BloknetSlot::ReplyMain, BloknetTopic::Hazard, BloknetArchetype::Resident, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Подставили два ведра и заткнули щель старым бушлатом, но напор только растёт. Слесари вообще живые там?!"},
@@ -575,10 +583,10 @@ const std::array<BloknetGrammarRow, kBloknetGrammarCount> kBloknetGrammarRows = 
     {BloknetSlot::ReplyMain, BloknetTopic::Hazard, BloknetArchetype::Scientist, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "При такой концентрации пара электроника узла Хрущнета отключится через час, если не открыть вытяжной клапан."},
     {BloknetSlot::ReplyMain, BloknetTopic::Hazard, BloknetArchetype::Scientist, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Осторожнее с гидроударом: при резком перекрытии главной задвижки может разорвать тонкий байпас в пролёте №{cell}."},
     {BloknetSlot::ReplyMain, BloknetTopic::Hazard, BloknetArchetype::Scientist, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Напоминаю по химии: кислота ест ржавую жесть и открывает проходы, а водяная струя из пробитой трубы мгновенно осаждает хлор."},
-    {BloknetSlot::ReplyMain, BloknetTopic::Hazard, BloknetArchetype::Trader, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Есть три предохранителя на пятнадцать ампер, пачка пакли и трубный ключ на двадцать четыре. Отдам ЖЭКу или жильцам за тушёнку."},
+    {BloknetSlot::ReplyMain, BloknetTopic::Hazard, BloknetArchetype::Trader, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Есть три предохранителя на пятнадцать ампер, пачка пакли и трубный ключ на двадцать четыре. Отдам участку или жильцам за тушёнку."},
     {BloknetSlot::ReplyMain, BloknetTopic::Hazard, BloknetArchetype::Trader, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Кому нужны сухие диэлектрические боты и рабочий фонарь ФОС — подходите к перекрёстку, без них по луже идти самоубийство."},
     {BloknetSlot::ReplyMain, BloknetTopic::Hazard, BloknetArchetype::Trader, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Пока свет лежит, на базаре мигом разобрали свечи и батарейки. Кто успеет принести медную жилу — заплачу щедро."},
-    {BloknetSlot::ReplyMain, BloknetTopic::Hazard, BloknetArchetype::Trader, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Продам канистру щёлочи и пару прокладок из толстой резины — спасёт вашу трубу раньше, чем ЖЭК подпишет наряд."},
+    {BloknetSlot::ReplyMain, BloknetTopic::Hazard, BloknetArchetype::Trader, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Продам канистру щёлочи и пару прокладок из толстой резины — спасёт вашу трубу раньше, чем штаб подпишет наряд."},
     {BloknetSlot::ReplyMain, BloknetTopic::Hazard, BloknetArchetype::Trader, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Кстати, когда кислота разъест ту ржавую жесть {floor_loc}, за ней часто прячутся старые ящики ЗИП. Делитесь хабаром, если вскроете!"},
     {BloknetSlot::ReplyMain, BloknetTopic::Hazard, BloknetArchetype::Madness, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Не перекрывай вентиль. Вода в трубе тёплая не от котла — в ней бьётся пульс того, кто замурован над потолком."},
     {BloknetSlot::ReplyMain, BloknetTopic::Hazard, BloknetArchetype::Madness, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Щиток никто не вырубал. Провода сами втянулись обратно в бетон, чтобы в темноте ты лучше слышал шаг за стеной."},
@@ -628,7 +636,7 @@ const std::array<BloknetGrammarRow, kBloknetGrammarCount> kBloknetGrammarRows = 
     {BloknetSlot::ReplyMain, BloknetTopic::Anomaly, BloknetArchetype::Scientist, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "Если обломок притягивает гвозди с полуметра — это остаточное поле гравижёрнова. Держите его подальше от реле и терминалов."},
     {BloknetSlot::ReplyMain, BloknetTopic::Anomaly, BloknetArchetype::Trader, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "Жуть жутью, а за целую перфокарту со сбоем или осколок жёрнова скупщики дают двойной тариф. Главное — донести в жести."},
     {BloknetSlot::ReplyMain, BloknetTopic::Anomaly, BloknetArchetype::Trader, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "Меняю кусок хорошего белого мела и надёжный компас на пару батареек — без них в том крыле ({floor_nom}) закружит мигом."},
-    {BloknetSlot::ReplyMain, BloknetTopic::Anomaly, BloknetArchetype::Trader, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "Сталкеры рассказывают, что рядом с такими сдвигами часто открываются старые замурованные ниши. Рисково, зато хабар жирный."},
+    {BloknetSlot::ReplyMain, BloknetTopic::Anomaly, BloknetArchetype::Trader, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "Старые разведчики рассказывают, что рядом с такими сдвигами часто открываются старые замурованные ниши. Рисково, зато вещи ценные."},
     {BloknetSlot::ReplyMain, BloknetTopic::Anomaly, BloknetArchetype::Trader, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "Народ, хватит пугать покупателей — у меня на прилавке и так тихо, будто все в Псевдолифт уехали."},
     {BloknetSlot::ReplyMain, BloknetTopic::Anomaly, BloknetArchetype::Trader, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "После таких новостей ПСИ-стабилизаторы разлетятся к вечеру. У меня осталось три ампулы — кто боится голосов, подходите к кассе."},
     {BloknetSlot::ReplyMain, BloknetTopic::Anomaly, BloknetArchetype::Madness, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "Компас не сломан. Он честно показывает на ту дверь за штукатуркой, из которой ты вчера так и не вышел."},
@@ -646,6 +654,7 @@ const std::array<BloknetGrammarRow, kBloknetGrammarCount> kBloknetGrammarRows = 
     {BloknetSlot::ReplyMain, BloknetTopic::Floor, BloknetArchetype::Resident, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "Новым жильцам в ячейке №{cell} советую сразу смазать петли солидолом и забить деревянный клин под замок на ночь."},
     {BloknetSlot::ReplyMain, BloknetTopic::Floor, BloknetArchetype::Resident, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "В медпункте сегодня дежурит нормальный фельдшер — без лишней волокиты выдал бинт и перекись, респект ему."},
     {BloknetSlot::ReplyMain, BloknetTopic::Floor, BloknetArchetype::Resident, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "Хорошо, когда смена проходит тихо и Хрущнет работает без обрывов. Берегите себя, соседи по стояку."},
+    {BloknetSlot::ReplyMain, BloknetTopic::Floor, BloknetArchetype::Resident, BloknetProcBoard::Bred, kBloknetAnyFloor, 105u, "Всю жизнь тянем нормы Союза и ждём вестей сверху, а даже старики ни разу не видели живого министра или самого Вождя."},
     {BloknetSlot::ReplyMain, BloknetTopic::Floor, BloknetArchetype::Scientist, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "По телеметрии стояка давление и фон {floor_loc} в пределах нормы — безопасное окно для перехода и работ на верстаке."},
     {BloknetSlot::ReplyMain, BloknetTopic::Floor, BloknetArchetype::Scientist, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "Кстати, ржавую жестяную переборку {floor_loc} легко растворить кислотой из ближайшей бочки — только отойдите на три метра от паров."},
     {BloknetSlot::ReplyMain, BloknetTopic::Floor, BloknetArchetype::Scientist, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "На реле шахты зафиксировали пару мелких скачков — проверяйте номер на табло кабины, прежде чем заходить в лифт."},
@@ -664,6 +673,7 @@ const std::array<BloknetGrammarRow, kBloknetGrammarCount> kBloknetGrammarRows = 
     {BloknetSlot::ReplyMain, BloknetTopic::Floor, BloknetArchetype::Madness, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "Спокойная смена бывает только тогда, когда календарь застрял между двумя ударами сирены."},
     {BloknetSlot::ReplyQuip, BloknetTopic::Samosbor, BloknetArchetype::Liquidator, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "И ещё: держите оружие на предохранителе внутри отсека — в тесноте от нервов больше своих кладут, чем от тумана."},
     {BloknetSlot::ReplyQuip, BloknetTopic::Samosbor, BloknetArchetype::Liquidator, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Старший смены подтвердил: проветривание займёт не меньше десяти минут, раньше не дёргаться."},
+    {BloknetSlot::ReplyQuip, BloknetTopic::Samosbor, BloknetArchetype::Liquidator, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 105u, "Успехи смены доложим в отчёт Партии, а потери перепишем после отбоя."},
     {BloknetSlot::ReplyQuip, BloknetTopic::Samosbor, BloknetArchetype::Resident, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Хоть бы свет не вырубили, в темноте с этим воем совсем крыша едет."},
     {BloknetSlot::ReplyQuip, BloknetTopic::Samosbor, BloknetArchetype::Resident, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Главное — чтобы задвижка выдержала, остальное как-нибудь переживём."},
     {BloknetSlot::ReplyQuip, BloknetTopic::Samosbor, BloknetArchetype::Scientist, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "Показания датчика выровнялись — фронт волны уходит по вертикальной шахте."},
@@ -683,7 +693,7 @@ const std::array<BloknetGrammarRow, kBloknetGrammarCount> kBloknetGrammarRows = 
     {BloknetSlot::ReplyQuip, BloknetTopic::Combat, BloknetArchetype::Madness, BloknetProcBoard::Liquidator, kBloknetAnyFloor, 100u, "На гильзах выбита завтрашняя дата — проверь сам, если не боишься."},
     {BloknetSlot::ReplyQuip, BloknetTopic::Combat, BloknetArchetype::Madness, BloknetProcBoard::Liquidator, kBloknetAnyFloor, 100u, "Стреляли трое, а эхо ответило четыре раза."},
     {BloknetSlot::ReplyQuip, BloknetTopic::Hazard, BloknetArchetype::Liquidator, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Знак опасности выставили, ленту натянули — кто полезет под ток, сам виноват."},
-    {BloknetSlot::ReplyQuip, BloknetTopic::Hazard, BloknetArchetype::Liquidator, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Бригада ЖЭК обещала дойти за двадцать минут, прикроем их от тварей на пролёте."},
+    {BloknetSlot::ReplyQuip, BloknetTopic::Hazard, BloknetArchetype::Liquidator, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Ремонтная бригада обещала дойти за двадцать минут, прикроем их от тварей на пролёте."},
     {BloknetSlot::ReplyQuip, BloknetTopic::Hazard, BloknetArchetype::Resident, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Опять полсмены с тряпкой и ведром бегать вместо нормального отдыха."},
     {BloknetSlot::ReplyQuip, BloknetTopic::Hazard, BloknetArchetype::Resident, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "Хоть бы лифтовые замки на резерве не отвалились, а то вообще в ловушке окажемся."},
     {BloknetSlot::ReplyQuip, BloknetTopic::Hazard, BloknetArchetype::Scientist, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "После просушки обязательно прозвоните изоляцию мегаомметром, а не на глаз."},

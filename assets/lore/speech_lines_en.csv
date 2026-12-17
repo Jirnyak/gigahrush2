@@ -1956,3 +1956,203 @@ row_idx,situation,faction,text_en
 1954,SOCIAL,CITIZENS,"Pulling quotas for Union all our lives, yet nobody saw a Leader photo."
 1955,HIDE,CITIZENS,Unscheduled again! Drop tools and run for the vestibule before horn!
 1956,FEAR,SCIENTISTS,Gigadrill files pulled without receipt... breach ran way deeper.
+1957,AMBIENT,ANY,Relief shift heads downstairs silent; nobody wants to draw the far beat.
+1958,AMBIENT,ANY,Another red mark on the commandant board... whose span lost rations?
+1959,AMBIENT,ANY,"Wall speaker gives nothing but dry static, yet logs claim clear signal."
+1960,AMBIENT,ANY,A sealed packet came down with no return stamp; everybody stays quiet.
+1961,AMBIENT,ANY,Whoever gets the cot closest to the door hears the latch rattle first.
+1962,AMBIENT,ANY,Nobody in the whole sector remembers what month it is outside anymore.
+1963,SOCIAL,ANY,Don't argue with the guard by the grate; brass sent orders unedited.
+1964,SOCIAL,ANY,Whoever walked rounds yesterday unbadged doesn't even get logged lost.
+1965,SOCIAL,ANY,Loose talk by the payout booth costs your spot on the warm-bunk list.
+1966,SOCIAL,ANY,"They issued the new clearance slip on signature, though nothing's inside."
+1967,WORK,ANY,Hold pump pressure till shift change or the lower tier drowns in silt.
+1968,WORK,ANY,Output quota raised by node decree; cut smoke breaks straight in half.
+1969,WORK,ANY,Anybody leaving the bench before shift horn gets drain-trough scrub duty.
+1970,WORK,ANY,Check the toolbox lead seal twice; missing wrenches draw harsh charges.
+1971,HUNGER,ANY,"Issued dry ration bricks instead of evening porridge, zero hot water..."
+1972,HUNGER,ANY,"Rations barely last halfway through watch, and the mess sits three spans off."
+1973,HUNGER,ANY,Cut the groat ration again; word is the freight cage jammed in the shaft.
+1974,THIRST,ANY,Drink fountain by the lift has hissed empty air since morning bell.
+1975,THIRST,ANY,Scheduled water stays shut till nightfall; nurse the sip in your flask.
+1976,THIRST,ANY,This rusty faucet sludge leaves your mouth tasting like chewed iron nails.
+1977,SLEEP,ANY,Third straight night bunking by the warm duct; dust stings our eyes.
+1978,SLEEP,ANY,Pre-dawn horn tore sleep in half; whole shift walks like dead weight.
+1979,RELIEF,ANY,Lamp glow finally leveled out; my shoulders dropped all on their own...
+1980,RELIEF,ANY,Made a dry room with an intact bolt; time to catch one honest breath.
+1981,WOUNDED,ANY,Somebody bind this leg; blood's soaked clean down to my boot sole!
+1982,WOUNDED,ANY,Shoulder burns like hot coals from shrapnel... won't reach med post solo.
+1983,FEAR,ANY,"Quiet! Unscheduled surge rolled in silent, every wall gauge is lying!"
+1984,FEAR,ANY,Why did every voice in the next span cut off in the same heartbeat?!
+1985,FEAR,ANY,Lights blinked three times and the horn stays silent... bolt for steel!
+1986,HIDE,ANY,Attention! Unscheduled Samosbor! Dog every bulkhead shut at once!
+1987,HIDE,ANY,Drop cargo in the hall; seconds left before auto-latches slam shut!
+1988,FOG,ANY,"By commandant order, unlock no door leaf under any excuse whatever!"
+1989,FOG,ANY,Stay back from observation panes; the wave is pounding the frame!
+1990,AFTER,ANY,All watches inspect rubber seals and call losses in to dispatch!
+1991,COMBAT,ANY,Keep that thing off the door wedge; fire point-blank!
+1992,AMBIENT,CITIZENS,Put the kids down closer to the warm pipe where the hall draft misses.
+1993,AMBIENT,CITIZENS,Upstairs neighbor rode to Eighth for a permit and left his keys behind...
+1994,AMBIENT,CITIZENS,"Nobody here ever saw a living minister, just a framed print on the wall."
+1995,AMBIENT,CITIZENS,Kitchen women portion out the last salt by spoonfuls to stretch a week.
+1996,AMBIENT,CITIZENS,"If the warden trims rations again for low output, how do we make Sunday?"
+1997,SOCIAL,CITIZENS,"Neighbor, didn't pull the landing bulb, did you? Pitch dark out again."
+1998,SOCIAL,CITIZENS,Heard the Archive wants neat-handed volunteers for a block roll count?
+1999,SOCIAL,CITIZENS,"Heading to the Market, ask round for dry oakum and a bar of lye soap."
+2000,SOCIAL,CITIZENS,Easy to crack jokes with a warm bunk... we pull door watch all night again.
+2001,WORK,CITIZENS,Sorted the whole tin of buttons and scraps; patching kids coats for frost.
+2002,WORK,CITIZENS,Scrubbing the hall with lye after the wave so boots quit sticking flat.
+2003,WORK,CITIZENS,Rub soap and axle oil into the door groove so the wedge won't bind.
+2004,HUNGER,CITIZENS,One onion split three ways since dawn plus boiled water with crumbs...
+2005,HUNGER,CITIZENS,Wish the kitchen would issue one tin of sweet milk for the skinny kids.
+2006,HUNGER,CITIZENS,Forgot the last time we ate hot soup that didn't taste of diesel fumes.
+2007,THIRST,CITIZENS,"Half a cup left in the canteen for our whole room, saving it for night."
+2008,THIRST,CITIZENS,Nothing but scale crust left in the kettle; my throat's dry as chalk.
+2009,SLEEP,CITIZENS,Catch an hour of sleep; I'll watch the door seam and eye the panel.
+2010,SLEEP,CITIZENS,"Stopped dreaming altogether, just pump thuds inside concrete all night."
+2011,RELIEF,CITIZENS,"Green lamp lit up! Folks, we can ease the deadbolt back nice and slow!"
+2012,RELIEF,CITIZENS,Thank god the door held solid and left nobody from ours out in the span.
+2013,WOUNDED,CITIZENS,Kid cut himself on glass shards; give us clean gauze for pity's sake!
+2014,WOUNDED,CITIZENS,Blew my back hauling that heavy locker to the door... can't straighten up!
+2015,FEAR,CITIZENS,"Unscheduled!! Rolled out ahead of schedule again, where do we run?!"
+2016,FEAR,CITIZENS,"Someone's crying inside the empty lift cab, and not a soul lives here!"
+2017,FEAR,CITIZENS,"Neighbor's door sits sealed shut, yet steps pace behind it all night!"
+2018,HIDE,CITIZENS,Shut the children in the back closet and kill the lamp by the sill!
+2019,HIDE,CITIZENS,"Move, the blast leaf is dropping! Let go of that crate, drop it!"
+2020,FOG,CITIZENS,Soak rags if you've got water; sweet stink's seeping past the jamb!
+2021,FOG,CITIZENS,"Whoever knocks in your brother's voice, stay mute; his watch never came back!"
+2022,AFTER,CITIZENS,Step out slow; brown slime and shattered glass cover the deck...
+2023,AFTER,CITIZENS,Nobody answers from cell six; fetch a shielded squad over here...
+2024,COMBAT,CITIZENS,"Help, all we have is a crowbar and knife and it's smashing the door!"
+2025,COMBAT,CITIZENS,"Crack that beast over the skull with a pipe, keep it off our bunks!"
+2026,AMBIENT,CITIZENS,Hauling unlabeled crates again... Union running another transfer?
+2027,AMBIENT,LIQUIDATORS,"Troopers, check canister threads now; too late once haze hits the span."
+2028,AMBIENT,LIQUIDATORS,The Leader's order stays blunt and hard: hold your post till relief arrives.
+2029,AMBIENT,LIQUIDATORS,Two marched with the Gigadrill column yesterday... only an empty flask returned.
+2030,AMBIENT,LIQUIDATORS,Party HQ spelled it clear: yielding one span means losing the whole floor.
+2031,SOCIAL,LIQUIDATORS,"Cadet, tighten your helmet strap; low crawlspace pipes catch loose gear."
+2032,SOCIAL,LIQUIDATORS,"After watch, log spent brass into inventory and show your pouches."
+2033,SOCIAL,LIQUIDATORS,"Trained to serve the Union without backtalk: order drops, we carry it."
+2034,WORK,LIQUIDATORS,Coat the blast-door spindle in graphite so it never seizes mid-alarm.
+2035,WORK,LIQUIDATORS,Staged signal lamps down the span and tapped a bypass toward the spare wing.
+2036,WORK,LIQUIDATORS,Scrubbing brown film off mask gaskets while the post holds quiet.
+2037,HUNGER,LIQUIDATORS,No hot chow on patrol; chew hardtack and keep eyes down the hall.
+2038,HUNGER,LIQUIDATORS,Double rations issue only before dropping into deep workings.
+2039,THIRST,LIQUIDATORS,One sip per squad; rest of the water stays for flushing chlorine eyes.
+2040,THIRST,LIQUIDATORS,Throat turns to sandpaper inside a gas mask; hold out till a clean lock.
+2041,SLEEP,LIQUIDATORS,Sleep with your rifle across your chest; relief shakes you in two hours.
+2042,SLEEP,LIQUIDATORS,"After three straight sweeps my eyelids weigh like lead, barely stay open..."
+2043,RELIEF,LIQUIDATORS,Airlock holds steady pressure and zero squad losses; alive and kicking!
+2044,RELIEF,LIQUIDATORS,Sweep cleared cleanly without blown seals; handing post to relief watch.
+2045,WOUNDED,LIQUIDATORS,"Trooper down! Cover the left corner, dragging him behind steel!"
+2046,WOUNDED,LIQUIDATORS,Tourniquet above the knee and press gauze tight! Never break rank!
+2047,WOUNDED,LIQUIDATORS,Mask lens cracked and acid bit my face... hand over a fresh filter!
+2048,FEAR,LIQUIDATORS,HQ radio died... did an unscheduled wave seal off the whole upper belt?!
+2049,FEAR,LIQUIDATORS,Even the veteran backed away from that shaft; something bigger woke below!
+2050,HIDE,LIQUIDATORS,All hands! By Party directive we seal this span; leave outsiders clear!
+2051,HIDE,LIQUIDATORS,Drive the wedge under that lower hinge! Auto-latches fail under surge today!
+2052,FOG,LIQUIDATORS,"Round chambered, muzzles on the door seam! Nobody blinks right now!"
+2053,FOG,LIQUIDATORS,Behind steel the Union stands firm! Hold fast and never pop that latch!
+2054,AFTER,LIQUIDATORS,"Squad in line, lanterns forward! Sweep every alcove after the wave!"
+2055,AFTER,LIQUIDATORS,Enter missing names into the Party ledger without wasted chatter.
+2056,COMBAT,LIQUIDATORS,"Short bursts, squad! Hold for the Leader and the belt, keep them off lifts!"
+2057,COMBAT,LIQUIDATORS,"Frag out, drop behind the pillar! Cover my reload!"
+2058,COMBAT,LIQUIDATORS,Hold fire off the overhead acid tanks! Aim straight at center mass!
+2059,COMBAT,LIQUIDATORS,"Thing crawled up from deep shafts! Don't spare rounds, pin it down!"
+2060,COMBAT,LIQUIDATORS,Families and relief sit behind us in the lock! Zero steps off this crossing!
+2061,AMBIENT,LIQUIDATORS,PolBureau pinned orders on the board: deserting post counts as treason.
+2062,AMBIENT,SCIENTISTS,Don't even crack the lower-node tape cabinet without tier-three clearance.
+2063,AMBIENT,SCIENTISTS,My frequency curves break clean one minute before every unscheduled wave.
+2064,AMBIENT,SCIENTISTS,Ministry order arrived as a blank sheet bearing one red stamp alone.
+2065,SOCIAL,SCIENTISTS,"Colleague, compare your barograph with mine; my needle dropped flat to zero."
+2066,SOCIAL,SCIENTISTS,Word is brass pulled every Gigadrill core sample upstairs overnight.
+2067,SOCIAL,SCIENTISTS,Careful at the terminal; old index sectors stay locked without a passkey.
+2068,WORK,SCIENTISTS,Logging psi drift in a clean ledger; paper punch tape keeps tearing.
+2069,WORK,SCIENTISTS,Rinsing glass flasks in distilled water; stray dust ruins the assay.
+2070,WORK,SCIENTISTS,Recalculating pressure offset off the clearance chart; error keeps climbing.
+2071,HUNGER,SCIENTISTS,Four hours over test tubes without a single crumb; my hands are shaking...
+2072,HUNGER,SCIENTISTS,Missed stamping my mess card before close; stuck chewing stale hardtack.
+2073,THIRST,SCIENTISTS,"Drinking cooling-tower feed is strictly forbidden, and clean water's gone."
+2074,THIRST,SCIENTISTS,Dry quarantine air scrapes my throat raw till words snag coming out.
+2075,SLEEP,SCIENTISTS,Twenty-four hours at the mainframe; digits blur straight into one line.
+2076,SLEEP,SCIENTISTS,Taking the hard bench for half an hour; wake me on any voltage spike.
+2077,RELIEF,SCIENTISTS,Pressure loop stabilized! Every sample inside the safe survived intact.
+2078,RELIEF,SCIENTISTS,Thank solid gauges we shut exhaust louvers right before peak density.
+2079,WOUNDED,SCIENTISTS,Glass splinter punched my palm with that sludge!! Flush it right now!
+2080,WOUNDED,SCIENTISTS,"Acid burn up my forearm! Baking soda or burn gel from the kit, fast!"
+2081,FEAR,SCIENTISTS,"Chart pen isn't tracing a sine wave, it looks like letters... sensor fault?!"
+2082,FEAR,SCIENTISTS,Heat outside the blast door halved past baseline in three flat seconds!
+2083,HIDE,SCIENTISTS,"Drop the reagents, into the decon lock! Surge hit three minutes early!"
+2084,HIDE,SCIENTISTS,Leave vents shut! Grab the observation log and get behind steel!
+2085,FOG,SCIENTISTS,Optical density outside the pane is climbing; count seconds manually!
+2086,FOG,SCIENTISTS,Hall stays dead quiet while gauges pick up footsteps right by the door...
+2087,AFTER,SCIENTISTS,Scrape a sample off the jamb before Liquidators torch all the slime!
+2088,AFTER,SCIENTISTS,Logging residual psi field post-wave; readings refuse to match baseline.
+2089,COMBAT,SCIENTISTS,"It breached quarantine! Shoot the specimen, keep fire off glass tanks!"
+2090,COMBAT,SCIENTISTS,Cover our pull back to the archive airlock; I'm saving the data reel!
+2091,COMBAT,SCIENTISTS,"Keep it clear of the instruments! Hit center mass, I've only got a sidearm!"
+2092,AMBIENT,SCIENTISTS,Lower-tier metrics stay sealed by Party order; we only see cut scraps.
+2093,WORK,SCIENTISTS,Swapping charcoal in the analyzer; old bed turned pitch-black yesterday.
+2094,AMBIENT,CULTISTS,Listen close: inside thick concrete old rebar sings unlike human throats.
+2095,AMBIENT,CULTISTS,"When the unscheduled hour came, lamps dimmed themselves out of respect."
+2096,AMBIENT,CULTISTS,Folks build the Union upward while roots of the Block sank past Gigadrill.
+2097,SOCIAL,CULTISTS,Share a candle with your quiet neighbor; loud talkers never see dawn.
+2098,SOCIAL,CULTISTS,Leave chalk marks on the old jamb; ours use them to find warm corners.
+2099,SOCIAL,CULTISTS,Clearance paper stays blank while the vent voice gets every name right.
+2100,WORK,CULTISTS,Tracing fresh salt by the threshold so stray footsteps pass us right by.
+2101,WORK,CULTISTS,Smoothing wet lime over the wall crack; concrete asks for quiet.
+2102,WORK,CULTISTS,Gathering candle stubs in a tin; clean flame stays saved for night vigil.
+2103,HUNGER,CULTISTS,Fasting before the haze sharpens your ears; full bellies miss the wall hum.
+2104,HUNGER,CULTISTS,Dry crust with salt keeps the body upright; more than that weighs us down.
+2105,THIRST,CULTISTS,Wait for drops off the cold vault; cleaner than rust-red pipe water.
+2106,THIRST,CULTISTS,Hold your thirst till watch ends; fever fades once pipe rumble dies.
+2107,SLEEP,CULTISTS,Sleeping on bare concrete opens doors missing from paper blueprints.
+2108,SLEEP,CULTISTS,"Shut your eyes, yet keep your palm resting on the bolt until dawn."
+2109,RELIEF,CULTISTS,Breathing beyond the bulkhead faded; our corner found mercy tonight.
+2110,RELIEF,CULTISTS,Concrete cooled into quiet warmth; candle flame burns steady without smoke.
+2111,WOUNDED,CULTISTS,Keep blood off clean concrete seams; press the rag tight and bear it mute.
+2112,WOUNDED,CULTISTS,Pain calls out to shapes pacing the dark... press that wound shut!
+2113,FEAR,CULTISTS,"Walls are shifting off the clock! Stay out of that door, it turned strange!"
+2114,FEAR,CULTISTS,"Voice in the pipe calls nonstop... that isn't our kin, get back inside!"
+2115,HIDE,CULTISTS,Snuff every wick! The unscheduled hour demands total dark and silence!
+2116,HIDE,CULTISTS,Latch the old door and sit along the inner wall without a rustle!
+2117,FOG,CULTISTS,Hear purple smoke humming through the keyhole... zero sound back!
+2118,FOG,CULTISTS,Nobody looks out into the hall while rooms are trading names!
+2119,AFTER,CULTISTS,Threshold chalk turned black... step across slow and never look back.
+2120,AFTER,CULTISTS,Whoever opened the leaf too soon stayed behind with the walls.
+2121,COMBAT,CULTISTS,Profane hands reach for our shrine! Drive the outsider back with iron!
+2122,COMBAT,CULTISTS,Strike hard; concrete shields our backs against cursed lead!
+2123,COMBAT,CULTISTS,For our quiet corner and clean chalk! Never yield this alcove alive!
+2124,AMBIENT,CULTISTS,The Party counts concrete spans while concrete quietly counts the living.
+2125,FEAR,CULTISTS,Keyhole breathes raw meat and ozone... clamp your hands over your ears!
+2126,AMBIENT,WILD,Let the Party paste notices in every stairwell; down here we keep our own law.
+2127,AMBIENT,WILD,Anyone stepping into our span uninvited leaves both boots and pack behind.
+2128,AMBIENT,WILD,Pulled a spirits flask and lower bypass map off a stiff courier yesterday.
+2129,SOCIAL,WILD,Rounds stay dry? Then keep talk short; split the haul straight down the middle.
+2130,SOCIAL,WILD,Quit flashing a clean rifle round the booth before somebody cracks your skull.
+2131,SOCIAL,WILD,Old Depot fence promised double rate for an archive clearance slip.
+2132,WORK,WILD,Filing teeth down on the crowbar; old locks have gotten stubborn lately.
+2133,WORK,WILD,Stripping clean copper off a burnt coil; Market stalls snap it right up.
+2134,WORK,WILD,Pouring dry buckshot into a tin can; paper wraps soak damp in hours.
+2135,HUNGER,WILD,"Last ration tin soured; nothing left to chew, might trap a pipe rat!"
+2136,HUNGER,WILD,Belly's cramping since yesterday while fat Market dealers jack prices up!
+2137,THIRST,WILD,"Murky dregs sitting in that old jerrycan... screw it, dying of thirst!"
+2138,THIRST,WILD,Mouth's glued shut from thirst; time we hit the depot locker for bottles.
+2139,SLEEP,WILD,Watch the barrel an hour; my head keeps dropping straight onto the crate.
+2140,SLEEP,WILD,Sleep one eye cracked with a blade under your rag or your own rob you.
+2141,RELIEF,WILD,"Cleared us clean, boys! Fog blew past the duct, time to crack crates!"
+2142,RELIEF,WILD,Made it out breathing with our haul intact; smart wedging that steel bar!
+2143,WOUNDED,WILD,"Clipped my side, damn it!! Cover me while I stuff cloth in the tear!"
+2144,WOUNDED,WILD,"Twisted my ankle on rusted sheet! Drag me to the stairs, leaving me here?!"
+2145,FEAR,WILD,"Unscheduled!! Ditch that heavy safe, the filth is right outside the gap!"
+2146,FEAR,WILD,An armored squad just got wiped past that bulkhead; run like hell!
+2147,HIDE,WILD,Kill the lights and duck behind drums! Hear that blast latch dropping?!
+2148,HIDE,WILD,Don't pick a fight with guards now; ride out the siren behind crates!
+2149,FOG,WILD,Purple haze is climbing up our noses!! Pull a rag tight and shut up!
+2150,FOG,WILD,Anybody touches that door handle gets a blade straight across the knuckles!
+2151,AFTER,WILD,Siren died down; strip dropped sacks fast before Liquidators show up!
+2152,AFTER,WILD,Watch your boots; leftover sludge in that puddle is still twitching!
+2153,COMBAT,WILD,"Drop the piece and dump your sack on concrete, or you stay here cold!"
+2154,COMBAT,WILD,Flank behind the rack! Pin this runner down and take his rounds and mask!
+2155,COMBAT,WILD,Aim straight at his mask lens; that chest rig eats lead!
+2156,COMBAT,WILD,"Quit charging straight in, they got heavy iron! Toss a petrol bottle!"
