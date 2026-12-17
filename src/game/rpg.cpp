@@ -213,7 +213,7 @@ bool take_perk(RpgStats& r, PerkId p, const PerkMask& allowed) {
     return true;
 }
 
-PerkId pick_perk(const RpgStats& r, std::uint32_t seed, const PerkMask& allowed) {
+static PerkId pick_perk(const RpgStats& r, std::uint32_t seed, const PerkMask& allowed) {
     std::uint32_t total = 0;
     for (PerkId p = 0; p < kPerkCount; ++p) {
         const PerkId prev = kPerkTable[p].prev;

@@ -74,7 +74,6 @@ PerkMask perk_free_mask();
 std::uint32_t perks_taken(const RpgStats& r);
 std::uint32_t perk_points(const RpgStats& r);
 bool take_perk(RpgStats& r, PerkId p, const PerkMask& allowed);
-PerkId pick_perk(const RpgStats& r, std::uint32_t seed, const PerkMask& allowed);
 void npc_spend_attrs(RpgStats& r, std::uint32_t seed, std::int16_t* hp = nullptr);
 void npc_spend_perks(RpgStats& r, std::uint32_t seed, const PerkMask& allowed);
 static_assert(std::is_trivially_copyable_v<RpgStats>);

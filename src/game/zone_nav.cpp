@@ -1282,7 +1282,7 @@ void bake_zone_nav(const FloorRooms& fr, ZoneNav& out, int threads,
     }
 }
 
-bool zone_body_cell(const ZoneNav& zn, int& x, int& y, int& z) {
+static bool zone_body_cell(const ZoneNav& zn, int& x, int& y, int& z) {
     x = wrap_macro(x);
     y = wrap_macro(y);
     z = wrap_macro(z);

@@ -27,8 +27,6 @@ struct CondCtx {
     std::int16_t floor = 0;
 };
 
-bool cond_ask(const CondCtx& ctx, const CondAtom& a, std::int32_t& out);
-
 bool cond_eval(const CondCtx& ctx, CondId id);
 
 }

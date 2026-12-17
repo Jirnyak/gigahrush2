@@ -96,7 +96,7 @@ bool wear_equipped(Inventory& inv, const Equipped& eq, EquipSlot slot) {
     return true;
 }
 
-bool slot_is_ruined(const ItemSlot& s) {
+static bool slot_is_ruined(const ItemSlot& s) {
     if (!item_valid(s.item) || s.count == 0) return true;
     if (item_durability(s.item) == 0 || item_charge_capacity(s.item)) return false;
     return charge_of(s) == 0;

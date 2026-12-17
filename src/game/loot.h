@@ -16,12 +16,6 @@ namespace giga::game {
 std::uint32_t loot_dead_mobs(Registry& reg, LayerId layer, int floorNumber,
                              std::uint32_t seed);
 
-// Трофей ОДНОГО моба вида `mobKind` в контейнер `into` — чистая функция без
-// сущностей (стенд, прибор `[лут]`). Профиль — `kMobTable[mobKind].lootProfile`.
-LootOut mob_trophy(std::uint8_t mobKind, int floorNumber, std::uint32_t seed,
-                   Inventory& into);
-
-
 struct PickupTakeResult {
     std::int32_t gained = 0;    // рубли ценности подобранного (HUD)
     std::uint16_t placed = 0;   // сколько единиц легло в инвентарь

@@ -210,7 +210,7 @@ int place_target_cell(const FloorRooms& fr, RoomId id, int cx, int cy, int cz,
     return best;
 }
 
-int place_target_cell(const FloorRooms& fr, const Room& r, int cx, int cy, int cz,
+static int place_target_cell(const FloorRooms& fr, const Room& r, int cx, int cy, int cz,
                       int& tx, int& ty, int& tz) {
     if (r.boxCount == 0) return -1;
     const bool useAnchors =
@@ -258,7 +258,7 @@ std::int32_t place_crowd_cost(const FloorRooms& fr, RoomId id,
     return static_cast<std::int32_t>(excess) * kRoomCrowdCostPerExtra;
 }
 
-std::int32_t place_crowd_cost(const FloorRooms& fr, const Room& r,
+static std::int32_t place_crowd_cost(const FloorRooms& fr, const Room& r,
                               int cx, int cy, int cz) {
     // Фасад Room передан по значению — найти RoomId из указателя нельзя,
     // поиск живого переполнения всегда идёт через overload по RoomId.

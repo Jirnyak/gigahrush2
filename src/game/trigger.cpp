@@ -137,9 +137,6 @@ TriggerRow schedule_row(std::uint32_t floorSeed, int floorZ, std::uint64_t slot,
     return r;
 }
 
-} // namespace
-
-
 std::size_t trigger_samosbor_rows(std::uint32_t floorSeed, int floorZ,
                                   std::uint64_t slot, TriggerRow* out,
                                   std::size_t cap) {
@@ -164,6 +161,8 @@ std::size_t trigger_samosbor_rows(std::uint32_t floorSeed, int floorZ,
                                 w.cycleEndTick);
     return n;
 }
+
+} // namespace
 
 void TriggerSystem::init() {
     rowsCount_ = 0;

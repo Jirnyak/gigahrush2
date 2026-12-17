@@ -137,6 +137,8 @@ struct SoundSpreadCache {
     }
 };
 
+static std::uint16_t sound_field_node_at(const SoundField& sf, const vec3& pos);
+
 namespace {
 
 inline vec3 wrap_vec3(const vec3& p) noexcept {
@@ -1721,7 +1723,7 @@ std::size_t sound_field_patch_cells(SoundField& sf, const MacroGrid& grid,
     return changed;
 }
 
-std::uint16_t sound_field_node_at(const SoundField& sf, const vec3& pos) {
+static std::uint16_t sound_field_node_at(const SoundField& sf, const vec3& pos) {
     if (!sf.built() || !std::isfinite(pos.x) || !std::isfinite(pos.y) ||
         !std::isfinite(pos.z))
         return kNoSoundNode;

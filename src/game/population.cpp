@@ -74,8 +74,6 @@ static_assert(sizeof(kFirstNamesFemale) / sizeof(kFirstNamesFemale[0]) == kFirst
 static_assert(sizeof(kSurnamesMale) / sizeof(kSurnamesMale[0]) == kSurnameCount);
 static_assert(sizeof(kSurnamesFemale) / sizeof(kSurnamesFemale[0]) == kSurnameCount);
 
-} // namespace
-
 std::int32_t pocket_fill(std::uint16_t faction, int floor, const char* module,
                          std::uint32_t r, Inventory& inv) {
     const LootProfile* lo =
@@ -85,6 +83,8 @@ std::int32_t pocket_fill(std::uint16_t faction, int floor, const char* module,
     q.budget = record_wealth(q.budget, r);
     return loot_roll(q, r, inv).bank;
 }
+
+} // namespace
 
 void seed_pocket(NpcPool& pool, NpcId id, int floor, const FloorSpec& spec,
                  std::uint32_t r) {

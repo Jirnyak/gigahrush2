@@ -123,6 +123,8 @@ Entity find_live_host_entity(const Registry& reg, const NpcPool& pool,
 
 }
 
+static void take_pult(Registry& reg, NpcPool& pool, Entity e, NpcId id);
+
 Entity embody_as_player(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     Entity e = embody(reg, pool, id, layer);
     if (e == entt::null) return e;
@@ -133,7 +135,7 @@ Entity embody_as_player(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     return e;
 }
 
-void take_pult(Registry& reg, NpcPool& pool, Entity e, NpcId id) {
+static void take_pult(Registry& reg, NpcPool& pool, Entity e, NpcId id) {
     reg.emplace_or_replace<Controller>(e,
                                        Controller{kWalkSpeedMps, {0, 0, 0}, false});
     (void)reg.get_or_emplace<PlayerMelee>(e);

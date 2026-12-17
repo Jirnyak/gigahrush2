@@ -96,7 +96,6 @@ HandVerb hand_verb(ItemId id);
 
 bool wear_equipped(Inventory& inv, const Equipped& eq, EquipSlot slot);
 
-bool slot_is_ruined(const ItemSlot& s);
 int equipped_intact_index(const Inventory& inv, const Equipped& eq, EquipSlot slot);
 
 inline std::int16_t wear_damage_scale(std::int16_t dmg, std::uint8_t cond) {

@@ -220,7 +220,6 @@ std::uint8_t zone_walk_dir(const ZoneNav& zn, RoomId myZone, RoomId target,
                            CellStep* stepCell = nullptr);
 
 // Центр тела бывает клеткой выше ступни: клетка вне разбивки берёт соседа, вниз по гравитации — первым
-bool zone_body_cell(const ZoneNav& zn, int& x, int& y, int& z);
 RoomId zone_of_body(const ZoneNav& zn, int cx, int cy, int cz);
 
 RoomId zone_pick_near(const ZoneNav& zn, RoomId from, std::uint32_t salt,

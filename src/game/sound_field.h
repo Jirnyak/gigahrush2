@@ -190,8 +190,6 @@ std::size_t sound_field_patch_cells(SoundField& sf, const MacroGrid& grid,
                                     std::size_t doorCount = 0,
                                     const SubField<CellType>* subMat = nullptr);
 
-std::uint16_t sound_field_node_at(const SoundField& sf, const vec3& pos);
-
 SoundEval sound_eval_noise(const SoundField& sf, const MacroGrid& grid,
                            const SubField<CellType>* subMat,
                            const NoiseField& field, std::size_t slot,

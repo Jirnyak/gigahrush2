@@ -66,18 +66,18 @@ EncumbranceEffect encumbrance_of(std::uint32_t carriedG, std::uint32_t capacityG
     return out;
 }
 
-float body_pace(const Needs& needs, const EncumbranceEffect& load, float walkScale) {
+static float body_pace(const Needs& needs, const EncumbranceEffect& load, float walkScale) {
     const float hunger = needs.seeded != 0 ? needs_speed_scale(needs) : 1.0f;
     return hunger * load.speedScale * walkScale;
 }
 
-float body_run_share(const Needs& needs) {
+static float body_run_share(const Needs& needs) {
     if (needs.seeded == 0) return 1.0f;
     const float w = needs.water / kNeedMax;
     return w < 0.0f ? 0.0f : (w > 1.0f ? 1.0f : w);
 }
 
-float run_load(float speed, float pace) {
+static float run_load(float speed, float pace) {
     if (pace <= 0.0f || speed <= 0.0f) return 0.0f;
     const float x = (speed / pace - kWalkSpeedMps) / (kRunSpeedMps - kWalkSpeedMps);
     return x < 0.0f ? 0.0f : (x > 1.0f ? 1.0f : x);

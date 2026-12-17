@@ -270,7 +270,7 @@ SamosborScheduleSample samosbor_sample_at(std::uint32_t floorSeed, int floorZ,
     return out;
 }
 
-void samosbor_project(SamosborState& st, const SamosborScheduleSample& s,
+static void samosbor_project(SamosborState& st, const SamosborScheduleSample& s,
                       std::uint64_t simTick) {
     st.phase = static_cast<std::uint8_t>(s.phase);
     st.variant = static_cast<std::uint8_t>(s.variant);

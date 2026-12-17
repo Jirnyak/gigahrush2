@@ -190,7 +190,7 @@ bool entity_health(const Registry& reg, const NpcPool& pool, Entity e,
     return false;
 }
 
-Landing act_land(Registry& reg, NpcPool& pool, ActionId action, Entity target,
+static Landing act_land(Registry& reg, NpcPool& pool, ActionId action, Entity target,
                  std::int16_t raw, Entity source, const LandCtx& c) {
     Landing out;
     if (action >= kActionCount) return out;
@@ -782,6 +782,12 @@ CarveApplied apply_carve_proposal(World& w, const CarveProposal& pr,
     return out;
 }
 
+static bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
+                     const vec3& at, std::int16_t dmg, float radiusM, Entity source,
+                     DamageChannel channel, std::uint64_t tick,
+                     std::uint32_t seedSalt, CarveProposalQueue* carves,
+                     ParticleBurstQueue* particles);
+
 // Фитили. Сбор — потом взрыв: detonate() зовёт apply_damage, а тот
 // emplace'ит Dead и может переаллоцировать пулы под view.
 std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
@@ -869,7 +875,7 @@ std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
 }
 
 
-bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
+static bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
               const vec3& at, std::int16_t dmg, float radiusM, Entity source,
               DamageChannel channel, std::uint64_t tick,
               std::uint32_t seedSalt, CarveProposalQueue* carves,

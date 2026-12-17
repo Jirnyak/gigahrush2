@@ -580,13 +580,6 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
                     foeEnt = sen->foe;
                     if (reg.all_of<MobRef>(foeEnt))
                         p.monster = 1.0f;
-                } else if (sen->alertState == AlertState::Searching ||
-                           sen->alertState == AlertState::Suspicious) {
-                    const float stealthThreat =
-                        giga::clamp01(sen->suspicion) *
-                        (sen->alertState == AlertState::Searching ? 0.45f : 0.25f);
-                    if (stealthThreat > p.rememberedThreat)
-                        p.rememberedThreat = stealthThreat;
                 }
             }
             if (foeEnt != entt::null) {

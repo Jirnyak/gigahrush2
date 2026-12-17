@@ -18,8 +18,6 @@ bool finite_frame(const Frame& f) {
            std::isfinite(f.q.w);
 }
 
-}
-
 Frame anchor_node_frame(const Registry& reg, Entity to, std::uint8_t node) {
     if (node != 0u)
         if (const BodyParts* bp = reg.try_get<const BodyParts>(to);
@@ -27,6 +25,8 @@ Frame anchor_node_frame(const Registry& reg, Entity to, std::uint8_t node) {
             return Frame{bp->part[node].pos, bp->part[node].q};
     const Transform& tr = reg.get<const Transform>(to);
     return Frame{tr.pos, tr.q};
+}
+
 }
 
 void anchor_attach(Registry& reg, Entity e, Entity to, std::uint8_t node, const Frame& local,

@@ -162,9 +162,6 @@ struct SamosborScheduleSample {
 SamosborScheduleSample samosbor_sample_at(std::uint32_t floorSeed, int floorZ,
                                           std::uint64_t simTick);
 
-void samosbor_project(SamosborState& st, const SamosborScheduleSample& s,
-                      std::uint64_t simTick);
-
 void samosbor_sync_floor(SamosborState& st, std::uint32_t floorSeed, int floorZ,
                          std::uint64_t simTick);
 

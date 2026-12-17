@@ -9,6 +9,9 @@
 
 namespace giga::game {
 
+static std::uint8_t network_source_level(const NetworkField& field, std::uint16_t sourceSlot,
+                                         std::uint64_t simTick);
+
 namespace {
 
 static_assert(std::is_same_v<CellType, std::uint16_t>);
@@ -578,7 +581,7 @@ bool network_set_node_enabled(NetworkField& field, std::uint16_t nodeId,
     return true;
 }
 
-std::uint8_t network_source_level(const NetworkField& field,
+static std::uint8_t network_source_level(const NetworkField& field,
                                   std::uint16_t sourceSlot,
                                   std::uint64_t simTick) {
     if (sourceSlot >= field.sourceCount) return 0u;

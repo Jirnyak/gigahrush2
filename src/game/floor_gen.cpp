@@ -50,12 +50,12 @@ static_assert(all_frames_lift_compatible(),
               "покраску стен, туман pos.xy и yaw антуража в main.cpp. "
               "Закрой весь перечень до смены фрейма.");
 
-std::size_t kind_row(FloorKind kind) {
+static std::size_t kind_row(FloorKind kind) {
     const std::size_t k = static_cast<std::size_t>(kind);
     return k >= static_cast<std::size_t>(FloorKind::Count) ? 0 : k;
 }
 
-std::size_t kind_row(const FloorSpec& spec) { return kind_row(spec.kind); }
+static std::size_t kind_row(const FloorSpec& spec) { return kind_row(spec.kind); }
 
 const FloorSpec& floor_spec(FloorKind kind) { return *kFloorModules[kind_row(kind)].rules; }
 
@@ -64,12 +64,15 @@ void floor_declare_rules(World& world, int number, const FloorSpec& spec,
     kFloorModules[kind_row(spec)].declareRules(world, number, spec, seed);
 }
 
-LiftEntrances floor_lift_entrances(FloorKind kind, int number, unsigned seed) {
+static LiftEntrances floor_lift_entrances(FloorKind kind, int number, unsigned seed) {
     LiftEntrances out{};
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub)
         out[static_cast<std::size_t>(hub)] = lift_entrance(kind, number, hub, seed);
     return out;
 }
+
+static std::uint32_t floor_doorways(int number, const FloorSpec& spec, unsigned seed,
+                                    std::vector<Doorway>& out);
 
 void floor_declare_doors(Doors& doors, int number, const FloorSpec& spec,
                          unsigned seed, const FloorRooms* rooms) {
@@ -86,7 +89,7 @@ void floor_dress_lift_portals(Registry& reg, World& w, const Doors& doors,
                        layer, dirty);
 }
 
-std::uint32_t floor_doorways(int number, const FloorSpec& spec, unsigned seed,
+static std::uint32_t floor_doorways(int number, const FloorSpec& spec, unsigned seed,
                              std::vector<Doorway>& out) {
     return kFloorModules[kind_row(spec)].doorways(number, seed, out);
 }

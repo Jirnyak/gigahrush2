@@ -487,7 +487,7 @@ static quat socket_basis(vec3 toJoint) {
     return quat_from_basis(fwd, cross(up, fwd), up);
 }
 
-Frame form_socket_frame(FormId form, BodyScale s, std::uint16_t seg) {
+static Frame form_socket_frame(FormId form, BodyScale s, std::uint16_t seg) {
     const vec3 toJoint = form_part_joint(form, s, seg).inPart;
     return Frame{toJoint * -1.0f, socket_basis(toJoint)};
 }

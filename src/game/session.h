@@ -51,9 +51,6 @@ SessionActResult session_act(Registry& reg, NpcPool& pool, Entity session, std::
 std::uint8_t session_move(Registry& reg, NpcPool& pool, Entity session, std::uint8_t seat,
                           std::uint8_t move, NoiseField* noise = nullptr);
 
-std::uint8_t session_ai_pick(const Registry& reg, const NpcPool& pool, Entity session,
-                             std::uint8_t seat);
-
 SessionActResult session_ai_turn(Registry& reg, NpcPool& pool, Entity session,
                                  std::uint64_t nowTick = 0);
 

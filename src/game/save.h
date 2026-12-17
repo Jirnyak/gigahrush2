@@ -48,7 +48,6 @@ std::size_t item_dict_wire_bytes();
 std::uint32_t item_table_fingerprint();
 std::uint32_t mob_table_fingerprint();
 std::uint32_t row_table_fingerprint();
-std::uint32_t floor_table_fingerprint();
 
 enum class SaveError : std::uint8_t {
     None = 0,

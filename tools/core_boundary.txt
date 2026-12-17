@@ -38,5 +38,3 @@ data/particles.csv          core
 data/craft_axes.csv         core
 data/poses.csv              core
 assets/                     open
-
-writer marko1olo open shell gen

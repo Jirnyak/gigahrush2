@@ -155,9 +155,6 @@ struct Landing {
     bool effects = false;
 };
 
-Landing act_land(Registry& reg, NpcPool& pool, ActionId action, Entity target,
-                 std::int16_t raw, Entity source, const LandCtx& c);
-
 void boi_channel_print(const BoiTally& b, std::uint64_t tick, int floor);
 
 std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
@@ -291,12 +288,6 @@ inline std::uint16_t carve_power_from_dmg(std::int16_t dmg) {
 // does not open a door-sized hole. Melee uses a larger chip.
 inline constexpr float kBulletCarveRadius = 0.35f;
 inline constexpr float kMeleeCarveRadius = 0.55f;
-
-bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
-              const vec3& at, std::int16_t dmg, float radiusM, Entity source,
-              DamageChannel channel, std::uint64_t tick,
-              std::uint32_t seedSalt, CarveProposalQueue* carves = nullptr,
-              ParticleBurstQueue* particles = nullptr);
 
 std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
                           LayerId layer, std::uint64_t tick,

@@ -127,6 +127,9 @@ float serve_flow_total(Registry& reg, const FloorRooms& fr, RoomId room,
     return pts > 0 ? static_cast<float>(pts) : 0.0f;
 }
 
+static ServePick serve_pick_offer(const std::int32_t offerVec[kVerbCount],
+                                  const DemandE3 demand[kVerbCount]);
+
 ServePick serve_pick(const Room& r, const DemandE3 demand[kVerbCount]) {
     std::int32_t offer[kVerbCount];
     for (std::size_t v = 0; v < kVerbCount; ++v)
@@ -134,7 +137,7 @@ ServePick serve_pick(const Room& r, const DemandE3 demand[kVerbCount]) {
     return serve_pick_offer(offer, demand);
 }
 
-ServePick serve_pick_offer(const std::int32_t offerVec[kVerbCount],
+static ServePick serve_pick_offer(const std::int32_t offerVec[kVerbCount],
                            const DemandE3 demand[kVerbCount]) {
     ServePick out;
     for (std::size_t v = 0; v < kVerbCount; ++v) {

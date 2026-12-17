@@ -192,7 +192,7 @@ SessionActResult session_act(Registry& reg, NpcPool& pool, Entity session, std::
     return reject_result(reg, session);
 }
 
-std::uint8_t session_ai_pick(const Registry& reg, const NpcPool& pool, Entity session,
+static std::uint8_t session_ai_pick(const Registry& reg, const NpcPool& pool, Entity session,
                              std::uint8_t seat) {
     if (!session_live(reg, session)) return kNoMove;
     const Session& s = reg.get<const Session>(session);

@@ -31,13 +31,6 @@ EncumbranceEffect encumbrance_of(std::uint32_t carriedG, std::uint32_t capacityG
 
 float body_carry_force(const Registry& reg, Entity e, std::uint64_t tick);
 
-// незасеянная строка нужд — темп 1: иначе её нули читались бы голодом, жаждой и изнеможением сразу
-float body_pace(const Needs& needs, const EncumbranceEffect& load, float walkScale);
-
-float body_run_share(const Needs& needs);
-
-float run_load(float speed, float pace);
-
 struct PaceCensus {
     std::uint32_t bodies = 0;
     std::uint32_t slower = 0;   // темп < 1

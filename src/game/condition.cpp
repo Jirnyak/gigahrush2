@@ -8,6 +8,8 @@
 
 namespace giga::game {
 
+static bool cond_ask(const CondCtx& c, const CondAtom& a, std::int32_t& out);
+
 namespace {
 
 Entity role_body(const CondCtx& c, CondRole role) {
@@ -70,7 +72,7 @@ bool atom_eval(const CondCtx& c, const CondAtom& a) {
 
 }
 
-bool cond_ask(const CondCtx& c, const CondAtom& a, std::int32_t& out) {
+static bool cond_ask(const CondCtx& c, const CondAtom& a, std::int32_t& out) {
     out = 0;
     if (c.view == nullptr) return false;
     const Entity who = role_body(c, a.role);

@@ -666,7 +666,7 @@ std::uint32_t row_table_fingerprint() {
     return h;
 }
 
-std::uint32_t floor_table_fingerprint() {
+static std::uint32_t floor_table_fingerprint() {
     std::uint32_t h = 0x811C9DC5u;
     for (std::size_t i = 0; i < kMatCount; ++i) h = fnv1a_cstr(h, kMatNames[i]);
     for (std::size_t i = 0; i < kPropCount; ++i) h = fnv1a_cstr(h, kPropIds[i]);

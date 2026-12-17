@@ -112,7 +112,7 @@ bool elevator_cabin_powered(const NetworkField* network, const CabinCell& cabin,
     return false;
 }
 
-quat cabin_frame_rotation(const GravityFrame& fromFrame,
+static quat cabin_frame_rotation(const GravityFrame& fromFrame,
                           const GravityFrame& dstFrame) {
     if (same_gravity_frame(fromFrame, dstFrame)) return quat{};
     const quat qFrom = frame_basis_quat(fromFrame);

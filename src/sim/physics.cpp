@@ -24,11 +24,13 @@ int floor_div(float v, float s) {
 
 } // namespace
 
+static bool aabb_overlaps_solid(const MacroGrid& grid, vec3 pos, vec3 half);
+
 bool aabb_overlaps_solid(const World& world, vec3 pos, vec3 half) {
     return aabb_overlaps_solid(world.grid(), pos, half);
 }
 
-bool aabb_overlaps_solid(const MacroGrid& grid, vec3 pos, vec3 half) {
+static bool aabb_overlaps_solid(const MacroGrid& grid, vec3 pos, vec3 half) {
     if (!std::isfinite(pos.x) || !std::isfinite(pos.y) || !std::isfinite(pos.z) ||
         !std::isfinite(half.x) || !std::isfinite(half.y) || !std::isfinite(half.z))
         return false;

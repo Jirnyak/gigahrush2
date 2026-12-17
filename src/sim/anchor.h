@@ -9,8 +9,6 @@
 
 namespace giga {
 
-Frame anchor_node_frame(const Registry& reg, Entity to, std::uint8_t node);
-
 // Рука ведёт ношу не быстрее, чем бросает её
 inline constexpr float kMotorSpeedMps = 6.0f;
 

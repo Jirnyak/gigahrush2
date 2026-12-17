@@ -142,7 +142,7 @@ std::uint32_t drop_dead_hands(Registry& reg, NpcPool& pool, const LevelStack& st
     return static_cast<std::uint32_t>(fallen.size());
 }
 
-LootOut mob_trophy(std::uint8_t mobKind, int floorNumber, std::uint32_t seed,
+static LootOut mob_trophy(std::uint8_t mobKind, int floorNumber, std::uint32_t seed,
                    Inventory& into) {
     if (static_cast<std::size_t>(mobKind) >= kMobKindCount) return {};
     return loot_by_profile(kMobTable[mobKind].lootProfile, floorNumber, seed, into);

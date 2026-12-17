@@ -52,11 +52,7 @@ void stamp_protection(World& world, const FloorRooms& rooms, int number,
 
 int floor_ground_z();
 
-std::uint32_t floor_doorways(int number, const FloorSpec& spec, unsigned seed,
-                             std::vector<Doorway>& out);
-
 struct Doors;
-LiftEntrances floor_lift_entrances(FloorKind kind, int number, unsigned seed);
 void floor_declare_doors(Doors& doors, int number, const FloorSpec& spec,
                          unsigned seed, const FloorRooms* rooms = nullptr);
 void floor_dress_lift_portals(Registry& reg, World& w, const Doors& doors,

@@ -29,15 +29,8 @@ bool cell_has_exit_clearance(const MacroGrid& grid, GravityRegime regime,
 bool cell_standable_on_grid(const MacroGrid& grid, GravityRegime regime,
                             int cx, int cy, int cz);
 
-int cell_stand_slot_eval(const World& world, vec3 half, int cx, int cy, int cz,
-                         SubVoxelAnchor& anchorOut, vec3& centreOut);
-
 // Запечь `fr.boxAnchors` по фактической геометрии `world` при входе на этаж.
 void rooms_bake_anchors(FloorRooms& fr, const World& world);
-
-// Перевычислить опорный якорь одного бокса (при бейке или после карва опоры).
-bool room_box_pick_anchor(const FloorRooms& fr, const World& world, RoomId id,
-                          std::size_t boxIndex, RoomTargetAnchor& out);
 
 inline constexpr std::uint16_t kNoFaction = 0xFFFFu;
 

@@ -196,7 +196,7 @@ bool cell_standable_on_grid(const MacroGrid& grid, GravityRegime regime,
     return false;
 }
 
-int cell_stand_slot_eval(const World& world, vec3 half, int cx, int cy, int cz,
+static int cell_stand_slot_eval(const World& world, vec3 half, int cx, int cy, int cz,
                          SubVoxelAnchor& anchorOut, vec3& centreOut) {
     const int wx = wrap_macro(cx), wy = wrap_macro(cy), wz = wrap_macro(cz);
     if (!stand_point_in_cell(world, half, wx, wy, wz, centreOut)) return 0;
@@ -252,7 +252,7 @@ int cell_stand_slot_eval(const World& world, vec3 half, int cx, int cy, int cz,
     return 1;
 }
 
-bool room_box_pick_anchor(const FloorRooms& fr, const World& world, RoomId id,
+static bool room_box_pick_anchor(const FloorRooms& fr, const World& world, RoomId id,
                           std::size_t boxIndex, RoomTargetAnchor& out) {
     out = RoomTargetAnchor{};
     if (boxIndex >= fr.boxes.size() || id == kNoRoom) return false;

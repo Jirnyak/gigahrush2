@@ -136,8 +136,6 @@ void destroy_body_segments(Registry& reg, const std::vector<Entity>& roots);
 BodyFrame carrier_frame(const Registry& reg, Entity carrier,
                         const GravityFrame& gf);
 
-Frame form_socket_frame(FormId form, BodyScale s, std::uint16_t seg);
-
 bool body_slot_frame(const Registry& reg, Entity e, const GravityFrame& gf, EquipSlot slot,
                      Frame& out);
 

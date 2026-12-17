@@ -25,7 +25,7 @@ void rooms_reset(FloorRooms& fr) {
     for (std::size_t v = 0; v < kVerbCount; ++v) fr.maxOffer[v] = 0;
 }
 
-void rooms_bin_ceil_raise(FloorRooms& fr, const RoomFeature& feat) {
+static void rooms_bin_ceil_raise(FloorRooms& fr, const RoomFeature& feat) {
     if (fr.binCeil.empty() || feat.boxCount == 0) return;
     const std::uint32_t end = feat.boxFirst + feat.boxCount;
     if (end > fr.boxes.size()) return;

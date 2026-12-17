@@ -58,14 +58,6 @@ struct TriggerDrainReport {
     SamosborTransition samosbor;
     std::uint32_t fired = 0;
 };
-// Расписание самосбора живёт в samosbor.h (SamosborWave); здесь — только
-// генерация строк из волны.
-
-// Дефолтные самосборные строки ОДНОГО слота (до 5 границ волны). Рождаются
-// при загрузке этажа внутри триггерной системы, а не хардкодом аномалий.
-std::size_t trigger_samosbor_rows(std::uint32_t floorSeed, int floorZ,
-                                  std::uint64_t slot, TriggerRow* out,
-                                  std::size_t cap);
 
 // Вся память преаллоцирована при init — после него ни одной аллокации
 // (закон горячего этажа). Дрен — один вызов в кадре до bus.clear().

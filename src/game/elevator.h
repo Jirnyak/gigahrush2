@@ -34,8 +34,6 @@ std::uint32_t elevator_ride_ticks(int fromFloor, int toFloor);
 bool in_cabin(const vec3& pos, const CabinCell& cabin);
 bool elevator_cabin_powered(const NetworkField* network, const CabinCell& cabin,
                             std::uint64_t simTick = 0u);
-quat cabin_frame_rotation(const GravityFrame& fromFrame,
-                          const GravityFrame& dstFrame);
 
 struct CabinCargo {
     std::vector<Entity> e;

@@ -30,8 +30,6 @@ std::int32_t place_interest(const FloorRooms& fr, RoomId id,
                             const DemandE3 demand[kVerbCount],
                             VerbId* topVerb = nullptr);
 
-int place_target_cell(const FloorRooms& fr, const Room& r, int cx, int cy, int cz,
-                      int& tx, int& ty, int& tz);
 int place_target_cell(const FloorRooms& fr, RoomId id, int cx, int cy, int cz,
                       int& tx, int& ty, int& tz);
 
@@ -43,8 +41,6 @@ inline constexpr std::int32_t kRoomCrowdCostPerExtra = kRoomBinEdge;
 
 // Издержка переполнения комнаты `r` с точки `(cx, cy, cz)`. Если тело уже стоит
 // внутри этой комнаты, само себя в числе лишних тел оно не считает (`occ - 1`).
-std::int32_t place_crowd_cost(const FloorRooms& fr, const Room& r,
-                              int cx, int cy, int cz);
 std::int32_t place_crowd_cost(const FloorRooms& fr, RoomId id,
                               int cx, int cy, int cz);
 

@@ -188,10 +188,6 @@ bool network_set_node_enabled(NetworkField& field, std::uint16_t nodeId,
                               NoiseField* noise = nullptr, LayerId layer = 0u,
                               std::uint32_t actor = 0u);
 
-std::uint8_t network_source_level(const NetworkField& field,
-                                  std::uint16_t sourceSlot,
-                                  std::uint64_t simTick = 0u);
-
 std::uint8_t network_cell_level(const NetworkField& field, NetworkDomain domain,
                                 int cx, int cy, int cz,
                                 std::uint64_t simTick = 0u);
