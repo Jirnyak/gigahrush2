@@ -128,12 +128,12 @@ def main() -> int:
             checkpoint_every_chunks=2,
             progress_cb=ru_progress,
         )
-        n_ru, mb_ru = save_vpk_and_manifest("ru", "f5emo", ru_records)
+        n_ru, mb_ru = save_vpk_and_manifest("ru", "f5emo", ru_records, expected_total=len(ru_manifest))
         state["ru"]["done"] = n_ru
         state["ru"]["vpk_clips"] = n_ru
         state["ru"]["vpk_mb"] = round(mb_ru, 2)
         write_status(state)
-        log(f"[STAGE 2/3] DONE RU: voice_ru.vpk = {n_ru} clips, {mb_ru:.2f} MB in {(time.time()-t_ru)/60:.1f} min")
+        log(f"[STAGE 2/3] DONE RU: voice_ru.vpk = {n_ru}/{len(ru_manifest)} clips, {mb_ru:.2f} MB in {(time.time()-t_ru)/60:.1f} min")
 
         # STAGE 3: Full English Voiceover via Chatterbox Multilingual V3 (MIT)
         state["stage"] = "stage3_en_chatterbox"
@@ -155,22 +155,31 @@ def main() -> int:
             engine="chatterbox",
             lang="en",
             cast=cast,
-            chunk_size=250,
+            chunk_size=60,
             max_retries=3,
-            checkpoint_every_chunks=2,
+            checkpoint_every_chunks=4,
             progress_cb=en_progress,
         )
-        n_en, mb_en = save_vpk_and_manifest("en", "chatterbox", en_records)
+        n_en, mb_en = save_vpk_and_manifest("en", "chatterbox", en_records, expected_total=len(en_manifest))
         state["en"]["done"] = n_en
         state["en"]["vpk_clips"] = n_en
         state["en"]["vpk_mb"] = round(mb_en, 2)
-        state["stage"] = "done"
-        state["overall"] = "done"
+        ru_ok = n_ru >= len(ru_manifest)
+        en_ok = n_en >= len(en_manifest)
+        if ru_ok and en_ok:
+            state["stage"] = "done"
+            state["overall"] = "done"
+            state["finished_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+            write_status(state)
+            log(f"[STAGE 3/3] DONE EN: voice_en.vpk = {n_en}/{len(en_manifest)} clips, {mb_en:.2f} MB in {(time.time()-t_en)/60:.1f} min")
+            log("=== ALL GIGAHRUSH 2 VOICEOVER PACKS COMPLETE ===")
+            return 0
+        state["stage"] = "incomplete"
+        state["overall"] = f"incomplete:ru={n_ru}/{len(ru_manifest)},en={n_en}/{len(en_manifest)}"
         state["finished_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
         write_status(state)
-        log(f"[STAGE 3/3] DONE EN: voice_en.vpk = {n_en} clips, {mb_en:.2f} MB in {(time.time()-t_en)/60:.1f} min")
-        log("=== ALL GIGAHRUSH 2 VOICEOVER PACKS COMPLETE ===")
-        return 0
+        log(f"[INCOMPLETE] RU={n_ru}/{len(ru_manifest)} EN={n_en}/{len(en_manifest)} — NOT marking done!")
+        return 2
     except Exception as e:
         state["overall"] = f"error:{e}"
         write_status(state)
