@@ -24,7 +24,18 @@ inline constexpr FloorSpec kCantinaRules{
     FloorKind::Cantina, "Cantina", 110, {6, 3, 1, 1, 1}, 0.30f, 18, 70
 };
 
-inline constexpr std::uint32_t kCantinaGenVersion = 4;
+inline constexpr std::uint32_t kCantinaGenVersion = 5;
+
+struct CantinaRect {
+    int x0, y0, x1, y1;
+};
+
+inline constexpr CantinaRect kCantinaS1b{94, 57, 99, 62};
+
+int cantina_s1_index(int number, std::uint32_t seed);
+int cantina_s2_index(int number, std::uint32_t seed);
+CantinaRect cantina_s1_rect(int number, std::uint32_t seed);
+CantinaRect cantina_s2_rect(int number, std::uint32_t seed);
 
 void cantina_declare_rules(World& world, int number, const FloorSpec& spec,
                            std::uint32_t seed);

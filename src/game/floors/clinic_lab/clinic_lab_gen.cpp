@@ -34,6 +34,8 @@ inline constexpr std::uint64_t lab_rect_mask(int x0, int x1, int y0, int y1) {
 
 inline constexpr std::uint64_t kLabLeafX = lab_rect_mask(0, 0, 0, 7);
 inline constexpr std::uint64_t kLabLeafY = lab_rect_mask(0, 7, 0, 0);
+inline constexpr std::uint64_t kLabThinX = lab_rect_mask(3, 4, 0, 7);
+inline constexpr std::uint64_t kLabThinY = lab_rect_mask(0, 7, 3, 4);
 
 struct LabMats {
     CellType concrete;
@@ -135,6 +137,13 @@ inline bool lab_camera_door_gap(int cam, int x, int y) {
     const int dx = wrap_delta(c.cx, x, kMacroDim);
     const int dy = wrap_delta(c.cy, y, kMacroDim);
     return (dy == kClinicCameraHalf) && (dx >= -1) && (dx <= 0);
+}
+
+inline bool lab_camera_flank_gap(int cam, int x, int y) {
+    const ClinicCamera& c = kClinicCameras[cam];
+    const int dx = wrap_delta(c.cx, x, kMacroDim);
+    const int dy = wrap_delta(c.cy, y, kMacroDim);
+    return (dx == kClinicCameraHalf) && (dy >= -1) && (dy <= 0);
 }
 
 inline bool lab_tray_door_gap(const ClinicCamera& c, int x, int y) {
@@ -261,11 +270,22 @@ void lab_stamp_base(MacroGrid& g, SubField<CellType>& sm, int number,
                      dy == -kClinicCameraHalf || dy == kClinicCameraHalf);
                 if (!border) continue;
                 const bool gap = lab_camera_door_gap(cam, x, y);
+                const bool flankGap = lab_camera_flank_gap(cam, x, y);
                 const bool breachWall =
                     (cam == breach) && (dy == -kClinicCameraHalf) &&
                     (dx >= -3) && (dx <= -1);
+                const bool isCorner =
+                    (dx == -kClinicCameraHalf || dx == kClinicCameraHalf) &&
+                    (dy == -kClinicCameraHalf || dy == kClinicCameraHalf);
+                const bool onXWall =
+                    (dx == -kClinicCameraHalf || dx == kClinicCameraHalf);
                 for (int z = 3; z <= 8; ++z) {
                     if (gap && (z == 3 || z == 4)) continue;
+                    if (flankGap && (z == 3 || z == 4)) {
+                        for (int wz = 0; wz < kSubDim; ++wz)
+                            put_bits(g, sm, x, y, z, wz, kLabThinX, m.glass);
+                        continue;
+                    }
                     if (breachWall && (z <= 5)) {
                         const std::uint64_t shard =
                             (z <= 4) ? lab_rect_mask(0, 7, 0, 7)
@@ -273,7 +293,14 @@ void lab_stamp_base(MacroGrid& g, SubField<CellType>& sm, int number,
                         put_bits(g, sm, x, y, z, 0, shard, m.rubble);
                         continue;
                     }
-                    put_cell(g, sm, x, y, z, m.glass);
+                    if (isCorner) {
+                        put_cell(g, sm, x, y, z, m.tin);
+                        continue;
+                    }
+                    const std::uint64_t pane = onXWall ? kLabThinX : kLabThinY;
+                    for (int wz = 0; wz < kSubDim; ++wz)
+                        put_bits(g, sm, x, y, z, wz, pane,
+                                 (z == 3 && wz < 2) ? m.white_tile : m.glass);
                 }
             }
         }
@@ -291,6 +318,20 @@ void lab_stamp_base(MacroGrid& g, SubField<CellType>& sm, int number,
                 put_bits(g, sm, c.cx + 2, c.cy + d, 3, 0,
                          lab_rect_mask(0, 0, 0, 7), m.rubber);
             }
+        }
+    }
+
+    for (int d = -4; d <= 4; ++d) {
+        if (d >= -1 && d <= 1) continue;
+        for (int wz = 0; wz < 4; ++wz) {
+            put_bits(g, sm, 63 + d, 56, 3, wz, kLabAllBits,
+                     wz == 3 ? m.tin : m.white_tile);
+            put_bits(g, sm, 63 + d, 70, 3, wz, kLabAllBits,
+                     wz == 3 ? m.tin : m.white_tile);
+            put_bits(g, sm, 56, 63 + d, 3, wz, kLabAllBits,
+                     wz == 3 ? m.tin : m.white_tile);
+            put_bits(g, sm, 70, 63 + d, 3, wz, kLabAllBits,
+                     wz == 3 ? m.tin : m.white_tile);
         }
     }
 }
@@ -458,7 +499,21 @@ void lab_stamp_s1_and_s2(MacroGrid& g, SubField<CellType>& sm, int number,
     for (int y = shell.y0; y <= shell.y1; ++y) {
         for (int x = shell.x0; x <= shell.x1; ++x) {
             if (lab_in_s1_interior(x, y)) continue;
-            for (int z = 9; z <= 12; ++z) put_cell(g, sm, x, y, z, m.plaster);
+            const bool frontWest = (x == shell.x0 && y >= kClinicS1Safe.y0 + 1 &&
+                                    y <= kClinicS1Safe.y1 - 1);
+            for (int z = 9; z <= 12; ++z) {
+                if (frontWest && z <= 10) {
+                    for (int wz = 0; wz < kSubDim; ++wz)
+                        put_bits(g, sm, x, y, z, wz, kLabThinX, m.plaster);
+                    continue;
+                }
+                if (frontWest && z == 11) {
+                    for (int wz = 0; wz < kSubDim; ++wz)
+                        put_bits(g, sm, x, y, z, wz, kLabThinX, m.glass);
+                    continue;
+                }
+                put_cell(g, sm, x, y, z, m.plaster);
+            }
         }
     }
     for (int y = shell.y0; y <= shell.y1; ++y)
@@ -471,10 +526,19 @@ void lab_stamp_s1_and_s2(MacroGrid& g, SubField<CellType>& sm, int number,
     for (int y = shell2.y0; y <= shell2.y1; ++y) {
         for (int x = shell2.x0; x <= shell2.x1; ++x) {
             if (lab_in_rect(x, y, s2)) continue;
-            const bool acidDoor =
-                (x == s2.x0 - 1) && (y >= midY) && (y <= midY + 1);
+            const bool rustFace =
+                (x == s2.x0 - 1) && (y >= midY - 1) && (y <= midY + 1);
             for (int z = 3; z <= 7; ++z) {
-                if (acidDoor && (z == 3 || z == 4)) continue;
+                if (rustFace && (z == 3 || z == 4)) {
+                    for (int wz = 0; wz < kSubDim; ++wz)
+                        put_bits(g, sm, x, y, z, wz, kLabThinX, m.rust);
+                    continue;
+                }
+                if (rustFace && z == 5) {
+                    for (int wz = 0; wz < kSubDim; ++wz)
+                        put_bits(g, sm, x, y, z, wz, kLabThinX, m.glass);
+                    continue;
+                }
                 put_cell(g, sm, x, y, z, (z == 7) ? m.tin : m.rust);
             }
         }
@@ -701,8 +765,8 @@ std::uint32_t clinic_lab_doorways(int number, std::uint32_t seed,
                                w.doorX == w.inner.x1 + 1)
                                   ? 0u
                                   : 1u);
-    const ClinicRect s2 = clinic_lab_s2(number, seed);
-    add(s2.x0 - 1, (s2.y0 + s2.y1) / 2, 0u);
+    (void)number;
+    (void)seed;
     return static_cast<std::uint32_t>(out.size());
 }
 

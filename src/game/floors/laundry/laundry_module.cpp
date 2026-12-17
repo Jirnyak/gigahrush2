@@ -392,8 +392,19 @@ void ld_place_halls(const FloorPlaceCtx& ctx, LdLightBudget& budget,
             ++placed;
         if (ld_place_crate(ctx, budget, westSide ? (r.x0 + 2) : (r.x1 - 2),
                            r.y1, 2, 3u, PropId::SupplyCrate,
-                           container_row("tenant_pantry"),
+                           container_row("laundry_decon_chest"),
                            210u + static_cast<std::uint32_t>(hi)) !=
+            entt::null)
+            ++placed;
+        if (ld_place_crate(ctx, budget, midX + (westSide ? 4 : -4), r.y0 + 2, 2,
+                           2u, PropId::SupplyCrate,
+                           container_row("laundry_decon_chest"),
+                           225u + static_cast<std::uint32_t>(hi)) != entt::null)
+            ++placed;
+        if (ld_place_wall_crate(ctx, westSide ? (r.x0 - 1) : (r.x1 + 1),
+                                r.y0 + 11, 4, wb, PropId::MedicineCabinet,
+                                container_row("med_cabinet"),
+                                230u + static_cast<std::uint32_t>(hi)) !=
             entt::null)
             ++placed;
 
@@ -438,10 +449,11 @@ void ld_place_halls(const FloorPlaceCtx& ctx, LdLightBudget& budget,
             ++placed;
         }
         if (ld_place_crate(ctx, budget, 97, 95, 2, 3u, PropId::SupplyCrate,
-                           container_row("tenant_pantry"), 241u) != entt::null)
+                           container_row("laundry_decon_chest"), 241u) !=
+            entt::null)
             ++placed;
         if (ld_place_crate(ctx, budget, 101, 90, 2, 2u, PropId::WoodBox,
-                           container_row("public_box"), 242u) != entt::null)
+                           container_row("boiler_box"), 242u) != entt::null)
             ++placed;
         if (ld_place_wall_prop(ctx, 104, 92, 4, 1u, PropId::SignBoilerSteam) !=
             entt::null)
@@ -523,6 +535,11 @@ void ld_place_showers(const FloorPlaceCtx& ctx, LdLightBudget& budget,
                                 container_row("med_cabinet"),
                                 300u + static_cast<std::uint32_t>(wi)) !=
             entt::null)
+            ++placed;
+        if (ld_place_crate(ctx, budget, 74, propY, 2, backFace,
+                           PropId::SupplyCrate,
+                           container_row("laundry_decon_chest"),
+                           305u + static_cast<std::uint32_t>(wi)) != entt::null)
             ++placed;
         if (ld_place_wall_prop(ctx, 68, wallY, 4, backFace,
                                PropId::NoticeBoard) != entt::null)
@@ -630,8 +647,14 @@ void ld_place_deck(const FloorPlaceCtx& ctx, LdLightBudget& budget,
             ++placed;
         }
         if (ld_place_crate(ctx, budget, r.x0 + 4, r.y0 + 3, kLdDeckSlabZ, 2u,
-                           PropId::WoodBox, container_row("public_box"),
+                           PropId::WoodBox,
+                           container_row("laundry_decon_chest"),
                            400u + static_cast<std::uint32_t>(hi)) !=
+            entt::null)
+            ++placed;
+        if (ld_place_crate(ctx, budget, r.x1 - 3, r.y1 - 3, kLdDeckSlabZ, 3u,
+                           PropId::SupplyCrate, container_row("boiler_box"),
+                           405u + static_cast<std::uint32_t>(hi)) !=
             entt::null)
             ++placed;
         if (ld_place_stand(ctx, budget, r.x0 + 3, r.y0 + 3, kLdDeckSlabZ, 0u,
@@ -673,11 +696,26 @@ void ld_place_loft(const FloorPlaceCtx& ctx, LdLightBudget& budget,
         if (ld_place_stand(ctx, budget, bx, 65, kLdLoftSlabZ, wb,
                            PropId::GasCylinder) != entt::null)
             ++placed;
+        if (ld_place_crate(ctx, budget, (si == 0) ? 47 : 80, 60, kLdLoftSlabZ,
+                           2u, PropId::SupplyCrate,
+                           container_row("laundry_decon_chest"),
+                           415u + static_cast<std::uint32_t>(si)) != entt::null)
+            ++placed;
+        if (ld_place_crate(ctx, budget, (si == 0) ? 47 : 80, 68, kLdLoftSlabZ,
+                           3u, PropId::WoodBox,
+                           container_row("collector_acid_locker"),
+                           417u + static_cast<std::uint32_t>(si)) != entt::null)
+            ++placed;
         if (ld_place_wall_prop(ctx, (si == 0) ? 48 : 76, 57, 23, 2u,
                                PropId::SignBoilerSteam) != entt::null)
             ++placed;
         if (ld_place_light(ctx, budget, (si == 0) ? 50 : 78, 64, 25,
                            kLdFaceNegZ, PropId::BareBulb, lCage, 0.3f) !=
+            entt::null)
+            ++placed;
+        if (ld_place_light(ctx, budget, (si == 0) ? 46 : 82, 60, 25,
+                           kLdFaceNegZ, PropId::BareBulb,
+                           light_row("emergency_red_plafon"), 0.25f) !=
             entt::null)
             ++placed;
     }
@@ -731,14 +769,54 @@ void ld_place_crawl_and_s1(const FloorPlaceCtx& ctx, LdLightBudget& budget,
                        PropId::Crowbar) != entt::null)
         ++placed;
     if (ld_place_crate(ctx, budget, s1.x0, s1.y0 + 3, 2, 0u,
-                       PropId::SupplyCrate, container_row("room_stash"),
-                       440u) != entt::null)
+                       PropId::SupplyCrate,
+                       container_row("laundry_decon_chest"), 440u) !=
+        entt::null)
         ++placed;
     if (ld_place_crate(ctx, budget, s1.x1, s1.y1 - 1, 2, 3u, PropId::WoodBox,
-                       container_row("room_stash"), 441u) != entt::null)
+                       container_row("safe"), 441u) != entt::null)
         ++placed;
     if (ld_place_light(ctx, budget, s1.x0 + 3, s1.y0 + 3, 8, kLdFaceNegZ,
                        PropId::BareBulb, lEmerg, 0.25f) != entt::null)
+        ++placed;
+
+    const LaundryRect s2 = laundry_s2_rect(ctx.number, ctx.seed);
+    const int s2MidY = (s2.y0 + s2.y1) / 2;
+    if (ld_place_stand(ctx, budget, s2.x0 - 3, s2MidY, 2, 0u,
+                       PropId::AcidBarrel) != entt::null)
+        ++placed;
+    if (ld_place_stand(ctx, budget, s2.x0 - 3, s2MidY + 1, 2, 0u,
+                       PropId::AcidCanister) != entt::null)
+        ++placed;
+    if (ld_place_crate(ctx, budget, s2.x0 + 1, s2.y0 + 1, 2, 0u,
+                       PropId::SupplyCrate,
+                       container_row("collector_acid_locker"), 450u) !=
+        entt::null)
+        ++placed;
+    if (ld_place_crate(ctx, budget, s2.x1 - 1, s2MidY, 2, 1u,
+                       PropId::SupplyCrate, container_row("safe"), 451u) !=
+        entt::null)
+        ++placed;
+    if (ld_place_crate(ctx, budget, s2.x0 + 2, s2.y1 - 1, 2, 3u,
+                       PropId::WoodBox, container_row("laundry_decon_chest"),
+                       452u) != entt::null)
+        ++placed;
+    if (ld_place_light(ctx, budget, s2.x0 + 3, s2MidY, 8, kLdFaceNegZ,
+                       PropId::BareBulb, light_row("quartz_uv_lamp"), 0.25f) !=
+        entt::null)
+        ++placed;
+
+    if (ld_place_light(ctx, budget, 63, 34, 8, kLdFaceNegZ, PropId::BareBulb,
+                       light_row("sodium_depot_lamp"), 0.25f) != entt::null)
+        ++placed;
+    if (ld_place_light(ctx, budget, 63, 92, 8, kLdFaceNegZ, PropId::BareBulb,
+                       light_row("sodium_depot_lamp"), 0.25f) != entt::null)
+        ++placed;
+    if (ld_place_light(ctx, budget, 34, 63, 8, kLdFaceNegZ, PropId::BareBulb,
+                       light_row("sodium_depot_lamp"), 0.25f) != entt::null)
+        ++placed;
+    if (ld_place_light(ctx, budget, 92, 63, 8, kLdFaceNegZ, PropId::BareBulb,
+                       light_row("sodium_depot_lamp"), 0.25f) != entt::null)
         ++placed;
 }
 
