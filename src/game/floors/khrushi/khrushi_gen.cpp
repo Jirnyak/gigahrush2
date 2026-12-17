@@ -34,6 +34,7 @@ struct KhrushiMats {
     CellType glass;
     CellType hub_pad;
     CellType lino;
+    CellType neon_tube;
     CellType painted_concrete;
     CellType painted_wood;
     CellType parquet;
@@ -70,6 +71,7 @@ const KhrushiMats& mats() {
         material_row("glass"),
         material_row("hub_pad"),
         material_row("lino"),
+        material_row("neon_tube"),
         material_row("painted_concrete"),
         material_row("painted_wood"),
         material_row("parquet"),
@@ -1028,16 +1030,25 @@ void stamp_hub_kiosk(MacroGrid& g, SubField<CellType>& sm, int cx, int cy) {
                     if (dy == 0) {
                         const bool sideWin =
                             (z == z0 + 1) && (dx == 1) && (wz >= 1 && wz <= 3);
+                        const bool sideNeon =
+                            (z == z0 + 1) && (dx == 1) && (wz == 4);
                         put_bits(g, sm, x, y, z, wz, kBandYLo,
-                                 sideWin ? mats().glass : mats().brick);
+                                 sideWin ? mats().glass
+                                         : (sideNeon ? mats().neon_tube
+                                                     : mats().brick));
                     }
                     if (dx == 0) {
                         const bool eyeSlit =
                             (z == z0 + 1) && (wz == 0 || wz == 1 || wz == 2);
+                        const bool neonSign =
+                            (z == z0 + 1) && (wz == 6);
                         const bool ventBar =
                             (z == z0 + 1) && (dy == 0) && (wz == 5);
                         if (eyeSlit) {
                             put_bits(g, sm, x, y, z, wz, kEdgeX0, mats().glass);
+                        } else if (neonSign) {
+                            put_bits(g, sm, x, y, z, wz, kEdgeX0,
+                                     mats().neon_tube);
                         } else if (ventBar) {
                             put_bits(g, sm, x, y, z, wz, kEdgeX0, mats().tread);
                         } else {
@@ -1053,6 +1064,32 @@ void stamp_hub_kiosk(MacroGrid& g, SubField<CellType>& sm, int cx, int cy) {
              0x00000000C0C00000ull, mats().rubble);
     put_bits(g, sm, wrap_macro(cx + 4), wrap_macro(cy + 2), z0, 0,
              0x0024420000422400ull, mats().rubble_glass);
+}
+
+void stamp_avenue_checkpoints(const CityPlan& plan, MacroGrid& g,
+                              SubField<CellType>& sm) {
+    for (int nj = 0; nj < kLatticeDim; ++nj) {
+        for (int ni = 0; ni < kLatticeDim; ++ni) {
+            if (((ni + nj) & 1) == 0) continue;
+            const int cx = lattice_coord(ni);
+            const int cy = lattice_coord(nj);
+            for (int dy = -1; dy <= 0; ++dy) {
+                const int bx = wrap_macro(cx + 3);
+                const int by = wrap_macro(cy + dy);
+                const std::uint8_t s = plan.surf[p2(bx, by)];
+                if (s != kSurfWalk && s != kSurfRoad) continue;
+                for (int wz = 0; wz < 4; ++wz) {
+                    put_bits(g, sm, bx, by, kKhrushiGroundCoord, wz,
+                             kBandXLo,
+                             wz < 2 ? mats().brick : mats().rubble_concrete);
+                }
+            }
+            const int sx = wrap_macro(cx + kFastLobbyR);
+            const int sy = wrap_macro(cy - kFastLobbyR);
+            put_bits(g, sm, sx, sy, kKhrushiGroundCoord, 5, ~std::uint64_t{0},
+                     mats().neon_tube);
+        }
+    }
 }
 
 }
@@ -1287,6 +1324,18 @@ void khrushi_apply_rules(World& world, int number,
         pour_ground_smear(bx, by, mats().blood);
         pour_ground_smear(bx + 1, by, mats().alcohol);
     }
+
+    for (int nj = 0; nj < kLatticeDim; ++nj) {
+        for (int ni = 0; ni < kLatticeDim; ++ni) {
+            if (((ni + nj) & 1) == 0) continue;
+            const int cx = lattice_coord(ni);
+            const int cy = lattice_coord(nj);
+            const CellType spill =
+                ((ni & 1) == 0) ? mats().fuel : mats().alcohol;
+            pour_ground_smear(cx + 2, cy - 1, spill);
+            pour_ground_smear(cx + 2, cy, spill);
+        }
+    }
 }
 
 void generate_khrushi_floor(World& world, int number, const FloorSpec&,
@@ -1388,6 +1437,7 @@ void generate_khrushi_floor(World& world, int number, const FloorSpec&,
                 stamp_hub_kiosk(g, sm, cx, cy);
             }
         }
+    stamp_avenue_checkpoints(plan, g, sm);
 }
 
 std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out,

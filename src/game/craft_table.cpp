@@ -4,7 +4,7 @@
 //
 // 484 recipes, one per item id, carrying 5838 authored composition units in total.
 //
-// 185 knowledge sources teaching 1357 recipes between them.
+// 185 knowledge sources teaching 1358 recipes between them.
 //
 // This file carries Cyrillic string literals (the source flavour text), which is
 // what makes /utf-8 load-bearing on MSVC rather than merely defensive — the same
@@ -2000,9 +2000,9 @@ const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     // [165] note_infirmary_craft  kind Item  teaches 7
     CraftSource{ {ItemId{465u}, ItemId{239u}, ItemId{393u}, ItemId{466u}, ItemId{25u}, ItemId{482u}, ItemId{301u}, kInvalidItem, kInvalidItem},
                  ItemId{477u}, 7, 0 },
-    // [166] note_substation_craft  kind Item  teaches 7
-    CraftSource{ {ItemId{454u}, ItemId{457u}, ItemId{456u}, ItemId{455u}, ItemId{361u}, ItemId{453u}, ItemId{63u}, kInvalidItem, kInvalidItem},
-                 ItemId{478u}, 7, 0 },
+    // [166] note_substation_craft  kind Item  teaches 8
+    CraftSource{ {ItemId{454u}, ItemId{457u}, ItemId{456u}, ItemId{455u}, ItemId{361u}, ItemId{453u}, ItemId{63u}, ItemId{16u}, kInvalidItem},
+                 ItemId{478u}, 8, 0 },
     // [167] endgame_clinic_chem_protocol  kind Item  teaches 8
     CraftSource{ {ItemId{301u}, ItemId{24u}, ItemId{67u}, ItemId{465u}, ItemId{26u}, ItemId{115u}, ItemId{159u}, ItemId{196u}, kInvalidItem},
                  ItemId{158u}, 8, 1 },
@@ -2414,7 +2414,7 @@ const std::array<const char*, kCraftSourceCount> kCraftSourceText = {{
     "Накладная Депо: болторез, электроды, лом, дробь и пуля 12к, заряд пролома, ППШ и винтовка Москвина.",
     "Приказ карантина Гидропоники: противоспоровый ингалятор, мазь, фильтры ИП-4, чистая вода и саннабор.",
     "Журнал приёма Санчасти: аптечка АИ-2, морфин, стерильный бинт, нашатырь, антибиотик и Сердечный Зажим Шва.",
-    "Журнал дуги Подстанции: диэлектрические перчатки, пускатель ПМЕ-211, пробки, медь, шокер, фонарь ФОС и заряд пролома.",
+    "Журнал дуги Подстанции: диэлектрические перчатки, пускатель ПМЕ-211, пробки, медь, шокер, фонарь ФОС, заряд пролома и энергоячейка.",
     "Сводка Вивария: химзащита ИП-4, фильтры, ПСИ-стабилизатор, ингалятор от спор, гель и дезраствор.",
     "Стерильная укладка Вивария и Санчасти: морфин, антибиотик, нашатырь, стерильный бинт, жгут, мазь и саннабор.",
     "Схема приборов Вентбашни: газоанализаторы, связь, приманка-банка, дымовая шашка и фонарь ФОС.",

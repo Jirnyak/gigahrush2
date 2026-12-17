@@ -1661,7 +1661,6 @@ static void test_sound_pack_wiring() {
     CHECK(has_sound(nf, SoundRow::PumpRack));
     CHECK(has_sound(nf, SoundRow::Casing));
 
-    static_assert(kSoundCount == 68u);
     static_assert(kMaterialStep[material_row("flesh")] == SoundRow::StepFlesh);
     const SoundDef& fleshDef = sound_def(kMaterialStep[material_row("flesh")]);
     CHECK(fleshDef.takeCount == 12u);

@@ -18,7 +18,7 @@ namespace {
 
 inline constexpr int kArTierCount = 4;
 inline constexpr int kArTierWalkZ[kArTierCount] = {3, 11, 19, 27};
-inline constexpr std::uint32_t kArMaxLights = 210u;
+inline constexpr std::uint32_t kArMaxLights = 264u;
 
 inline constexpr std::uint8_t kFacePosZ = 4u;
 inline constexpr std::uint8_t kFaceNegZ = 5u;
@@ -508,6 +508,30 @@ void ar_place_mainframe_aquariums(const FloorPlaceCtx& ctx,
                            (a == 0) ? PropId::FuelCanister
                                     : PropId::AcidCanister) != entt::null)
             ++placed;
+
+        static constexpr int kAcidLightOff[2][2] = {{12, 11}, {20, 19}};
+        for (int ci = 0; ci < 2; ++ci) {
+            if (ar_place_light(ctx, budget, ox + kAcidLightOff[ci][0],
+                               oy + kAcidLightOff[ci][1], 18, kFaceNegZ,
+                               PropId::FloodLamp, light_row("cherenkov_blue"),
+                               0.70f) != entt::null)
+                ++placed;
+        }
+        static constexpr int kAquaAmbush[4][2] = {
+            {2, 14}, {28, 18}, {13, 2}, {17, 30},
+        };
+        for (int ai = 0; ai < 4; ++ai) {
+            const PropId hp =
+                ((a + ai) & 1) == 0 ? PropId::FuelBarrel : PropId::GasCylinder;
+            if (ar_place_stand(ctx, budget, ox + kAquaAmbush[ai][0],
+                               oy + kAquaAmbush[ai][1], 2, 1u, hp) !=
+                entt::null)
+                ++placed;
+        }
+        if (ar_place_crate(ctx, budget, ox + 1, oy + 14, 10, 1u,
+                           PropId::SupplyCrate, container_row("weapon_crate"),
+                           350u + static_cast<std::uint32_t>(a)) != entt::null)
+            ++placed;
     }
 }
 
@@ -515,6 +539,7 @@ void ar_place_canyon_lights_and_props(const FloorPlaceCtx& ctx,
                                       ArLightBudget& budget,
                                       std::uint32_t& placed) {
     const LightId lDuty = light_row("duty_lantern");
+    const LightId lSodium = light_row("sodium_depot_lamp");
     const LightId lRed = light_row("emergency_red_plafon");
     const LightId lFlat = light_row("flat_bulb");
     const LightId lTerm = light_row("terminal");
@@ -540,8 +565,11 @@ void ar_place_canyon_lights_and_props(const FloorPlaceCtx& ctx,
                 const int lx = kLanternGridX[ix];
                 const int ly = kLanternGridY[iy];
                 if (fast_hub_near(lx, ly) >= 0) continue;
+                const LightId canyonLid =
+                    ((ix + iy) & 1) == 0 ? lSodium : lDuty;
                 if (ar_place_light(ctx, budget, lx, ly, ceilZ, kFaceNegZ,
-                                   PropId::BareBulb, lDuty, 0.35f) != entt::null)
+                                   PropId::BareBulb, canyonLid, 0.35f) !=
+                    entt::null)
                     ++placed;
             }
         }
@@ -882,6 +910,9 @@ void ar_place_chief_office(const FloorPlaceCtx& ctx, ArLightBudget& budget,
     if (ar_place_crate(ctx, budget, 62, 33, 2, 0u, PropId::WoodBox,
                        container_row("archive_sysop_desk"), 911u) != entt::null)
         ++placed;
+    if (ar_place_crate(ctx, budget, 60, 31, 2, 1u, PropId::SupplyCrate,
+                       container_row("military_locker"), 912u) != entt::null)
+        ++placed;
     if (const Entity cs = ar_place_stand(ctx, budget, 61, 34, 2, 3u, PropId::Sofa);
         cs != entt::null) {
         attach_prop_interact(ctx.reg, cs, iSofa);
@@ -942,6 +973,9 @@ void ar_place_secrets(const FloorPlaceCtx& ctx, ArLightBudget& budget,
         ++placed;
     if (ar_place_crate(ctx, budget, s2x + 3, s2y + 2, 2, 0u, PropId::WoodBox,
                        container_row("archive_cryo_case"), 9006u) != entt::null)
+        ++placed;
+    if (ar_place_crate(ctx, budget, s2x + 2, s2y + 3, 2, 0u, PropId::SupplyCrate,
+                       container_row("military_locker"), 9007u) != entt::null)
         ++placed;
     if (ar_place_light(ctx, budget, s2x + 1, s2y + 2, 7, kFaceNegZ,
                        PropId::BareBulb, light_row("quartz_uv_lamp"),

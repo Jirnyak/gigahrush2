@@ -94,6 +94,8 @@ struct ArMats {
     CellType rubble;
     CellType rubble_wood;
     CellType water;
+    CellType acid;
+    CellType neon_tube;
 };
 
 const ArMats& ar_mats() {
@@ -120,6 +122,8 @@ const ArMats& ar_mats() {
         material_row("rubble"),
         material_row("rubble_wood"),
         material_row("water"),
+        material_row("acid"),
+        material_row("neon_tube"),
     };
     return m;
 }
@@ -434,8 +438,12 @@ void ar_stamp_aquarium(MacroGrid& g, SubField<CellType>& sm, const ArRect& r) {
             if (!railEdge) continue;
             const std::uint64_t rm =
                 (x == r.x0 + 2 || x == r.x1 - 2) ? kArGlassX : kArGlassY;
-            for (int wz = 0; wz < 4; ++wz)
-                put_bits(g, sm, x, y, 11, wz, rm, wz == 3 ? m.tin : m.glass);
+            for (int wz = 0; wz < 4; ++wz) {
+                const bool neonRail = (wz == 2) && (((x + y) & 3) == 0);
+                put_bits(g, sm, x, y, 11, wz, rm,
+                         wz == 3 ? m.tin
+                                 : (neonRail ? m.neon_tube : m.glass));
+            }
         }
     }
 
@@ -457,6 +465,8 @@ void ar_stamp_aquarium(MacroGrid& g, SubField<CellType>& sm, const ArRect& r) {
                             else if (z == 8) mat = m.pipe_metal;
                             put_cell(g, sm, cx, cy, z, mat);
                         }
+                        put_bits(g, sm, cx, cy, 6, 4,
+                                 dy == 0 ? kArWallS2 : kArWallN2, m.neon_tube);
                         for (int z = 9; z <= 16; ++z) {
                             if (dx == 1 && dy == 0) {
                                 for (int wz = 0; wz < kSubDim; ++wz)
@@ -468,6 +478,51 @@ void ar_stamp_aquarium(MacroGrid& g, SubField<CellType>& sm, const ArRect& r) {
                 }
             }
         }
+    }
+
+    static constexpr int kAcidCellOff[2][2] = {{12, 11}, {20, 19}};
+    for (int ci = 0; ci < 2; ++ci) {
+        const int ax = r.x0 + kAcidCellOff[ci][0];
+        const int ay = r.y0 + kAcidCellOff[ci][1];
+        for (int dy = -2; dy <= 2; ++dy) {
+            for (int dx = -2; dx <= 2; ++dx) {
+                put_bits(g, sm, ax + dx, ay + dy, 2, 7, kArAllBits, m.asphalt);
+            }
+        }
+        for (int dy = -1; dy <= 1; ++dy) {
+            for (int dx = -1; dx <= 1; ++dx) {
+                put_cell(g, sm, ax + dx, ay + dy, 2, m.asphalt);
+            }
+        }
+        const int rim[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+        const std::uint64_t rimMask[4] = {kArWallE2, kArWallW2, kArWallN2,
+                                          kArWallS2};
+        for (int ri = 0; ri < 4; ++ri) {
+            const int rx = ax + rim[ri][0];
+            const int ry = ay + rim[ri][1];
+            put_bits(g, sm, rx, ry, 3, 0, rimMask[ri], m.rubber);
+            for (int wz = 1; wz < kSubDim; ++wz)
+                put_bits(g, sm, rx, ry, 3, wz, rimMask[ri], m.glass);
+            for (int wz = 0; wz < 7; ++wz)
+                put_bits(g, sm, rx, ry, 4, wz, rimMask[ri], m.glass);
+            put_bits(g, sm, rx, ry, 4, 7, rimMask[ri], m.rubber);
+            put_bits(g, sm, rx, ry, 5, 0, rimMask[ri], m.rubber);
+            put_bits(g, sm, rx, ry, 5, 1, rimMask[ri], m.neon_tube);
+        }
+        for (int sy : {-1, 1}) {
+            for (int sx : {-1, 1}) {
+                for (int z = 3; z <= 5; ++z) {
+                    for (int wz = 0; wz < kSubDim; ++wz) {
+                        if (z == 5 && wz > 1) break;
+                        put_bits(g, sm, ax + sx, ay + sy, z, wz, kArPost2x2,
+                                 m.rubber);
+                    }
+                }
+            }
+        }
+        put_bits(g, sm, ax, ay, 5, 0, kArAllBits, m.glass);
+        put_bits(g, sm, ax, ay, 5, 1,
+                 kArWallW2 | kArWallE2 | kArWallS2 | kArWallN2, m.rubber);
     }
 
     const int troughY = r.y0 + 5;
@@ -495,8 +550,11 @@ void ar_stamp_hub_foyers_and_shelters(MacroGrid& g, SubField<CellType>& sm) {
             for (int p = 0; p < 4; ++p) {
                 const int px = (p & 1) == 0 ? x0 : x1;
                 const int py = (p & 2) == 0 ? y0 : y1;
-                for (int wz = 0; wz < kSubDim; ++wz)
-                    put_bits(g, sm, px, py, z, wz, kArPost4x4, m.concrete);
+                for (int wz = 0; wz < kSubDim; ++wz) {
+                    const bool neonBand = (z == 6) && (wz == 3 || wz == 4);
+                    put_bits(g, sm, px, py, z, wz, kArPost4x4,
+                             neonBand ? m.neon_tube : m.concrete);
+                }
             }
         }
 
@@ -941,7 +999,9 @@ void archive_declare_rules(World& world, int, const FloorSpec&,
 
 void archive_apply_rules(World& world, int, const FloorSpec&, std::uint32_t) {
     const CellType water = ar_mats().water;
+    const CellType acid = ar_mats().acid;
     const ArRect aquas[2] = {kArAquaWest, kArAquaEast};
+    static constexpr int kAcidCellOff[2][2] = {{12, 11}, {20, 19}};
     for (const ArRect& r : aquas) {
         const int ty = r.y0 + 5;
         for (int x = r.x0 + 10; x <= r.x0 + 20; ++x) {
@@ -949,6 +1009,18 @@ void archive_apply_rules(World& world, int, const FloorSpec&, std::uint32_t) {
                 for (int sy = 0; sy < kSubDim; ++sy)
                     for (int sx = 0; sx < kSubDim; ++sx)
                         put_atom(world, x, ty, 3, sx, sy, sz, water);
+        }
+        for (int ci = 0; ci < 2; ++ci) {
+            const int ax = r.x0 + kAcidCellOff[ci][0];
+            const int ay = r.y0 + kAcidCellOff[ci][1];
+            for (int sz = 0; sz < kSubDim; ++sz)
+                for (int sy = 0; sy < kSubDim; ++sy)
+                    for (int sx = 0; sx < kSubDim; ++sx)
+                        put_atom(world, ax, ay, 3, sx, sy, sz, acid);
+            for (int sz = 0; sz < 7; ++sz)
+                for (int sy = 0; sy < kSubDim; ++sy)
+                    for (int sx = 0; sx < kSubDim; ++sx)
+                        put_atom(world, ax, ay, 4, sx, sy, sz, acid);
         }
     }
     const ArRect s3Trays[2] = {kArSecretS3WestTray, kArSecretS3EastTray};

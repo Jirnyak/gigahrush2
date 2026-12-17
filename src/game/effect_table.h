@@ -14,7 +14,7 @@ namespace giga::game {
 using EffectId = std::uint16_t;
 inline constexpr EffectId kNoEffect = 0xFFFFu;
 inline constexpr std::uint8_t kPerNone = 0xFF;
-inline constexpr std::size_t kEffectCount = 254;
+inline constexpr std::size_t kEffectCount = 260;
 
 struct EffectDef {
     Quantity quantity;
@@ -280,6 +280,12 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Force, EffectOp::Pct, -0.15f, 0u, kNoCond, kPerNone},  // build_ascetic_cost: цена билд-перка: -15% силы ног и хвата
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.34f, 0u, 29, kPerNone},  // build_storm_hunter: билд-перк: +34% скорости в активном Самосборе (в связке с Сердечным Зажимом)
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.35f, 0u, 28, kPerNone},  // build_hermetic_calm: билд-перк: +35% запаса ПСИ внутри гермозоны (гасит цену Сердечного Зажима)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 137, kPerNone},  // makarov_aim: перк: -23% разброса стрельбы с ПМ
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 137, kPerNone},  // makarov_snap: перк: -20% отката выстрела с ПМ
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 139, kPerNone},  // ak47_burst: перк: -23% разброса очереди с АК
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 141, kPerNone},  // chizh_pump: перк: -20% отката помпы ЧИЖ
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.35f, 0u, 152, kPerNone},  // plasma_focus: перк: -26% разброса магнитоплазмы
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 153, kPerNone},  // gauss_cap: перк: -20% отката выстрела рельсотрона
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
@@ -537,6 +543,12 @@ inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
     "build_ascetic_cost",
     "build_storm_hunter",
     "build_hermetic_calm",
+    "makarov_aim",
+    "makarov_snap",
+    "ak47_burst",
+    "chizh_pump",
+    "plasma_focus",
+    "gauss_cap",
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
@@ -794,6 +806,12 @@ inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
     "Сухие руки",
     "Хищник Самосбора",
     "Холод гермозоны",
+    "Выдержка ПМ",
+    "Короткий спуск ПМ",
+    "Отсечка Калашникова",
+    "Ход цевья",
+    "Магнитный фокус",
+    "Быстрый накопитель",
 }};
 
 } // namespace giga::game

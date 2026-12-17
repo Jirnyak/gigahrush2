@@ -12,7 +12,7 @@ namespace giga::game {
 
 using CondId = std::uint16_t;
 inline constexpr CondId kNoCond = 0xFFFFu;
-inline constexpr std::size_t kCondCount = 152;
+inline constexpr std::size_t kCondCount = 154;
 
 inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::CtxItem, 0, 0, 0u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // own_item: предмет этого навеса (ключ своего замка) в сумке у открывающего
@@ -167,6 +167,8 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 51u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_blueprint_t1: в сумке есть папка чертежей базового ремонта
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 14u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_ammo_coupon_9mm: в сумке есть патронный корешок на девять миллиметров
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 187u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_homemade_ammo_manual: в сумке есть инструкция кустарных патронов
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 275u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_plasma: в слоте хвата держится магнитоплазменный излучатель
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 160u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_gauss: в слоте хвата держится рельсотрон Гаусса
 }};
 
 inline constexpr std::array<const char*, kCondCount> kCondIds = {{
@@ -322,6 +324,8 @@ inline constexpr std::array<const char*, kCondCount> kCondIds = {{
     "has_blueprint_t1",
     "has_ammo_coupon_9mm",
     "has_homemade_ammo_manual",
+    "holding_plasma",
+    "holding_gauss",
 }};
 
 } // namespace giga::game
