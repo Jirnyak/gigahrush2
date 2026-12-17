@@ -148,7 +148,7 @@ const std::array<PropDef, kPropCount> kPropTable = {{
     // [70] ration_pack
     PropDef{ 350, 0, 0, 1, 44, 0, 60, 100, 140, 93, 0 },
     // [71] bread_loaf
-    PropDef{ 400, 0, 0, 1, 44, 0, 154, 159, 84, 26, 0 },
+    PropDef{ 400, 0, 0, 1, 44, 0, 112, 159, 84, 26, 0 },
     // [72] glass_bottle
     PropDef{ 600, 0, 0, 1, 17, 0, 70, 70, 281, 55, 0 },
     // [73] thermos
@@ -176,13 +176,13 @@ const std::array<PropDef, kPropCount> kPropTable = {{
     // [84] bolt_rifle
     PropDef{ 4100, 0, 0, 1, 15, 0, 1123, 47, 164, 21, 0 },
     // [85] oil_tin
-    PropDef{ 1200, 0, 0, 1, 33, 0, 160, 118, 214, 85, 0 },
+    PropDef{ 1200, 0, 0, 1, 33, 0, 155, 118, 208, 85, 0 },
     // [86] hand_tool
     PropDef{ 200, 0, 0, 1, 15, 0, 240, 31, 31, 58, 0 },
     // [87] vintage_lighter
-    PropDef{ 60, 0, 0, 1, 33, 0, 23, 58, 81, 123, 0 },
+    PropDef{ 60, 0, 0, 1, 33, 0, 18, 58, 78, 123, 0 },
     // [88] reagent_sack
-    PropDef{ 300, 0, 0, 1, 44, 0, 340, 225, 87, 94, 0 },
+    PropDef{ 300, 0, 0, 1, 44, 0, 340, 225, 104, 94, 0 },
     // [89] trophy_cup
     PropDef{ 800, 0, 0, 1, 15, 0, 138, 138, 250, 120, 0 },
     // [90] armor_vest_6b2
