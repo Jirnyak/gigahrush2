@@ -15,20 +15,20 @@ namespace {
 const char* death_tip_ru(DeathScreenCause cause) {
     switch (cause) {
     case DeathScreenCause::Samosbor:
-        return "ИНСТРУКТАЖ: при первом вое сирены укройтесь в кабине лифта (закройте створку) или в гермоотсеке.";
+        return "СОВЕТ: услышали сирену — бегите в кабину лифта (закройте створку) или за гермодверь.";
     case DeathScreenCause::Attrition:
-        return "ИНСТРУКТАЖ: следите за сытостью, жаждой и бодростью — пополняйте паёк в ящиках и у фонтанчиков.";
+        return "СОВЕТ: следите за едой, водой и сном — берите пайки в ящиках и пейте у фонтанчиков.";
     case DeathScreenCause::World:
-        return "ИНСТРУКТАЖ: обходите газ, кислоту и обрывы; противогаз ИП-4 и защитный костюм снижают урон среды.";
+        return "СОВЕТ: обходите газ, кислоту и обрывы; противогаз ИП-4 и химзащита спасают от отравления.";
     case DeathScreenCause::Monster:
-        return "ИНСТРУКТАЖ: избегайте стай в тёмных пролётах, вооружайтесь и держите дистанцию.";
+        return "СОВЕТ: не лезьте без фонаря в тёмные пролёты, держите дистанцию и проверяйте магазин заранее.";
     case DeathScreenCause::Human:
     case DeathScreenCause::Resident:
-        return "ИНСТРУКТАЖ: не провоцируйте вооружённых жильцов и ликвидаторов — торгуйте и берите поручения.";
+        return "СОВЕТ: не поднимайте ствол на жильцов и ликвидаторов — торгуйте и берите у них поручения.";
     case DeathScreenCause::Unknown:
         break;
     }
-    return "ИНСТРУКТАЖ: осмотрите ближайшие ящики, загляните в Хрущнет на терминале и слушайте сирену.";
+    return "СОВЕТ: обыщите ближайшие ящики, проверьте наводки в Хрущнете и держите путь к герме.";
 }
 
 }
@@ -60,7 +60,7 @@ DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + contentW);
         ImFont* hf = gpu::imgui_font_heading();
         if (hf) ImGui::PushFont(hf);
-        ImGui::TextColored(crt::kDanger, "ЭВМ-86 // НОСИТЕЛЬ УТРАЧЕН");
+        ImGui::TextColored(crt::kDanger, "ЭВМ-86 · НОСИТЕЛЬ УТРАЧЕН");
         if (hf) ImGui::PopFont();
         ImGui::TextColored(crt::kAmber, "ПРИЧИНА: %s", death_cause_label_ru(d.cause));
         ImGui::PopTextWrapPos();
@@ -129,22 +129,33 @@ DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
         ImGui::Separator();
         const ImVec2 btn(std::min(280.0f, contentW), 0.0f);
         ImGui::BeginDisabled(!d.hasSavedRun);
-        if (ImGui::Button("ПРОДОЛЖИТЬ С СОХРАНЕНИЯ", btn)) {
+        if (ImGui::Button("ПРОДОЛЖИТЬ С СОХРАНЕНИЯ [Enter]", btn)) {
             picked = DeathScreenAction::ContinueFromSave;
         }
         ImGui::EndDisabled();
         if (!d.hasSavedRun) {
-            ImGui::TextDisabled("Нет сохранённой точки возврата");
+            ImGui::TextDisabled("Сохранённой точки возврата нет");
         } else if (d.savedRunHint[0] != '\0') {
             ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + contentW);
             ImGui::TextDisabled("Откат: %s", d.savedRunHint);
             ImGui::PopTextWrapPos();
         }
-        if (ImGui::Button("НОВЫЙ ЗАБЕГ", btn)) {
+        if (ImGui::Button(d.hasSavedRun ? "НОВАЯ ВАХТА" : "НОВАЯ ВАХТА [Enter]", btn)) {
             picked = DeathScreenAction::NewRun;
         }
-        if (ImGui::Button("В ГЛАВНОЕ МЕНЮ", btn)) {
+        if (ImGui::Button("В ГЛАВНОЕ МЕНЮ [Esc]", btn)) {
             picked = DeathScreenAction::MainMenu;
+        }
+        if (!io.WantTextInput && !ImGui::IsAnyItemActive()) {
+            if (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
+                ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false) ||
+                ImGui::IsKeyPressed(ImGuiKey_GamepadFaceDown, false)) {
+                picked = d.hasSavedRun ? DeathScreenAction::ContinueFromSave
+                                       : DeathScreenAction::NewRun;
+            } else if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+                       ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
+                picked = DeathScreenAction::MainMenu;
+            }
         }
     }
     ImGui::End();

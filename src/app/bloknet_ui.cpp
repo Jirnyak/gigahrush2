@@ -192,8 +192,7 @@ void format_board_tab(BloknetBoard b, std::size_t threads, char* buf,
     if (b == BloknetBoard::All)
         std::snprintf(buf, cap, "[ ВСЕ · %zu ]", threads);
     else
-        std::snprintf(buf, cap, "[ %s %s · %zu ]", board_code(b), board_name(b),
-                      threads);
+        std::snprintf(buf, cap, "[ %s · %zu ]", board_name(b), threads);
 }
 
 bool parse_board_strict(std::string_view code, BloknetBoard& out) {
@@ -238,6 +237,53 @@ bool parse_condition_tag(std::string_view tag, FeedEntryKind& out) {
         }
     }
     return false;
+}
+
+std::size_t utf8_clamp_bytes(const char* s, std::size_t maxBytes) noexcept {
+    if (!s || maxBytes == 0u) return 0u;
+    std::size_t pos = 0u;
+    while (s[pos] != '\0') {
+        const unsigned char b = static_cast<unsigned char>(s[pos]);
+        std::size_t step = 1u;
+        if ((b & 0x80u) == 0u) step = 1u;
+        else if ((b & 0xE0u) == 0xC0u) step = 2u;
+        else if ((b & 0xF0u) == 0xE0u) step = 3u;
+        else if ((b & 0xF8u) == 0xF0u) step = 4u;
+        if (pos + step > maxBytes) break;
+        bool intact = true;
+        for (std::size_t k = 1u; k < step; ++k) {
+            if ((static_cast<unsigned char>(s[pos + k]) & 0xC0u) != 0x80u) {
+                intact = false;
+                break;
+            }
+        }
+        if (!intact) break;
+        pos += step;
+    }
+    return pos;
+}
+
+std::size_t utf8_codepoint_count(std::string_view sv) noexcept {
+    std::size_t n = 0u;
+    for (char ch : sv) {
+        if ((static_cast<unsigned char>(ch) & 0xC0u) != 0x80u) ++n;
+    }
+    return n;
+}
+
+std::size_t utf8_prefix_bytes_n(std::string_view sv, std::size_t maxCodepoints) noexcept {
+    if (maxCodepoints == 0u) return 0u;
+    std::size_t cp = 0u;
+    std::size_t i = 0u;
+    while (i < sv.size()) {
+        const unsigned char b = static_cast<unsigned char>(sv[i]);
+        if ((b & 0xC0u) != 0x80u) {
+            if (cp == maxCodepoints) break;
+            ++cp;
+        }
+        ++i;
+    }
+    return i;
 }
 
 bool is_valid_utf8(std::string_view sv) {
@@ -1011,12 +1057,12 @@ bool update_live_cache(LiveSnapCache& cache, const BloknetLiveSnap& snap,
     for (std::size_t i = 0; i < nSum; ++i) {
         const std::string line = trim_copy(snap.chronicleLines[i]);
         if (line.empty()) continue;
-        if (!firstSum) cache.summaryText += "  ///  ";
+        if (!firstSum) cache.summaryText += "  ·  ";
         cache.summaryText += line;
         firstSum = false;
     }
     if (snap.samosborCount > 0u) {
-        if (!firstSum) cache.summaryText += "  ///  ";
+        if (!firstSum) cache.summaryText += "  ·  ";
         cache.summaryText += "Пережили самосборов за смену: ";
         append_u32_text(cache.summaryText, snap.samosborCount);
     }
@@ -1075,7 +1121,7 @@ void render_ref_token(std::uint32_t refId,
         if (ImGui::IsItemHovered()) {
             ImGui::BeginTooltip();
             ImGui::PushTextWrapPos(ImGui::GetFontSize() * 30.0f);
-            ImGui::TextColored(crt::kAmber, "#%u · %s [%s]",
+            ImGui::TextColored(crt::kAmber, "№%u · %s [%s]",
                                static_cast<std::uint32_t>(target->id),
                                target->authorTag.c_str(),
                                target->floorTag.c_str());
@@ -1168,9 +1214,9 @@ void render_post_card(const BloknetPost& post, bool isOp,
             : (post.liveSynth ? crt::kAmber : crt::kPhosphor);
 
     ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(idColor, "#%u", static_cast<unsigned>(post.id));
+    ImGui::TextColored(idColor, "№%u", static_cast<unsigned>(post.id));
     ImGui::SameLine();
-    ImGui::TextColored(crt::kPhosphorDim, "[%s]", board_code(post.board));
+    ImGui::TextColored(crt::kPhosphorDim, "[%s]", board_name(post.board));
     ImGui::SameLine();
     ImGui::TextColored(post.userAuthored ? crt::kAmber : crt::kPhosphor, "%s",
                        post.authorTag.c_str());
@@ -1247,22 +1293,24 @@ void draw_sector_summary(const std::string& text, bool safeNoFlicker) {
         s_revealStart = ImGui::GetTime();
     }
 
+    const std::size_t totalCp = utf8_codepoint_count(text);
     const double fullTime =
-        static_cast<double>(text.size()) / kTeletypeCharsPerSec;
+        static_cast<double>(totalCp) / kTeletypeCharsPerSec;
     const double elapsed = safeNoFlicker
                                ? fullTime
                                : (ImGui::GetTime() - s_revealStart);
-    const std::size_t shown =
+    const std::size_t shownCp =
         (elapsed >= fullTime)
-            ? text.size()
+            ? totalCp
             : static_cast<std::size_t>(elapsed * kTeletypeCharsPerSec);
-    if (shown == 0u) return;
+    const std::size_t shownBytes = utf8_prefix_bytes_n(text, shownCp);
+    if (shownBytes == 0u) return;
 
     const float lineH = ImGui::GetTextLineHeightWithSpacing();
     if (ImGui::BeginChild("##bloknet_summary", ImVec2(0.0f, lineH * 2.0f),
                           false, ImGuiWindowFlags_NoScrollbar)) {
         ImGui::PushStyleColor(ImGuiCol_Text, crt::kAmber);
-        ImGui::TextWrapped("%.*s", static_cast<int>(shown), text.c_str());
+        ImGui::TextWrapped("%.*s", static_cast<int>(shownBytes), text.c_str());
         ImGui::PopStyleColor();
     }
     ImGui::EndChild();
@@ -1470,6 +1518,16 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
         BloknetBoard::Zhek,
         BloknetBoard::All,
     };
+    if (!ImGui::GetIO().WantTextInput && !ImGui::IsAnyItemActive()) {
+        for (std::size_t k = 0; k < sizeof(kTabOrder) / sizeof(kTabOrder[0]); ++k) {
+            const ImGuiKey nk = static_cast<ImGuiKey>(ImGuiKey_1 + static_cast<int>(k));
+            const ImGuiKey pk = static_cast<ImGuiKey>(ImGuiKey_Keypad1 + static_cast<int>(k));
+            if (ImGui::IsKeyPressed(nk, false) || ImGui::IsKeyPressed(pk, false)) {
+                state.activeBoard = kTabOrder[k];
+                break;
+            }
+        }
+    }
     const auto& boardThreads = s_view.boardThreads;
     const std::size_t allThreads = s_view.allThreads;
     const std::size_t thisFloorThreads = s_view.thisFloorThreads;
@@ -1482,7 +1540,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
         const std::size_t cnt = (b == BloknetBoard::All)
                                     ? allThreads
                                     : boardThreads[static_cast<std::size_t>(b)];
-        char label[80];
+        char label[128];
         format_board_tab(b, cnt, label, sizeof label);
         const float btnW = ImGui::CalcTextSize(label).x + style.FramePadding.x * 2.0f;
         if (i > 0 && rowTabX + style.ItemSpacing.x + btnW <= availTabW) {
@@ -1717,14 +1775,17 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                 ImGui::PopStyleColor();
 
                 const float metaY = cardStart.y + kCardPadY + titleSz.y + kMetaGapY;
-                char leftMeta[96];
+                char leftMeta[160];
                 if (!op->floorTag.empty()) {
-                    std::snprintf(leftMeta, sizeof leftMeta, "[ %s ]  [%s]",
-                                  board_code(op->board), op->floorTag.c_str());
+                    std::snprintf(leftMeta, sizeof leftMeta, "[%s]  [%s]",
+                                  board_name(op->board), op->floorTag.c_str());
                 } else {
-                    std::snprintf(leftMeta, sizeof leftMeta, "[ %s ]",
-                                  board_code(op->board));
+                    std::snprintf(leftMeta, sizeof leftMeta, "[%s]",
+                                  board_name(op->board));
                 }
+                const std::size_t safeLeft =
+                    utf8_clamp_bytes(leftMeta, sizeof(leftMeta) - 1u);
+                leftMeta[safeLeft] = '\0';
 
                 const char* tagText = nullptr;
                 ImVec4 tagCol = crt::kAmber;
@@ -1863,15 +1924,15 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                     : (selectedOp ? selectedOp->board : BloknetBoard::Bred);
 
             if (showTitleInput) {
-                ImGui::TextColored(crt::kAmber, "НОВАЯ ТЕМА В %s (АНОНИМНО)",
-                                   board_code(targetBoard));
+                ImGui::TextColored(crt::kAmber, "НОВАЯ ТЕМА · %s (АНОНИМНО)",
+                                   board_name(targetBoard));
                 ImGui::SetNextItemWidth(-1.0f);
                 ImGui::InputTextWithHint("##bn_title", "Заголовок темы...",
                                          state.titleInput, sizeof state.titleInput);
             } else {
-                ImGui::TextColored(crt::kPhosphor, "ОТВЕТ В ВЕТКУ %u [%s]",
+                ImGui::TextColored(crt::kPhosphor, "ОТВЕТ В ВЕТКУ №%u · %s",
                                    static_cast<unsigned>(selectedOp->id),
-                                   board_code(selectedOp->board));
+                                   board_name(selectedOp->board));
             }
 
             ImGui::SetNextItemWidth(-1.0f);
@@ -1879,12 +1940,13 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                 ImGui::SetKeyboardFocusHere();
                 s_focusBodyPending = false;
             }
-            ImGui::InputTextWithHint(
+            const bool enterSubmit = ImGui::InputTextWithHint(
                 "##bn_body",
                 showTitleInput ? "Текст сообщения..." : "Написать ответ в ветку...",
-                state.bodyInput, sizeof state.bodyInput);
+                state.bodyInput, sizeof state.bodyInput,
+                ImGuiInputTextFlags_EnterReturnsTrue);
 
-            if (crt_button("ОТПРАВИТЬ АНОНИМНО", crt::kPhosphor)) {
+            if (crt_button("ОТПРАВИТЬ АНОНИМНО", crt::kPhosphor) || enterSubmit) {
                 const std::string body = trim_copy(state.bodyInput);
                 const std::string title = trim_copy(state.titleInput);
                 const bool makeThread = state.composeNewThread || !selectedOp;
@@ -1910,8 +1972,8 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                     state.composeNewThread = false;
                     state.titleInput[0] = '\0';
                     state.bodyInput[0] = '\0';
-                    char msg[96];
-                    std::snprintf(msg, sizeof msg, "Запись %u ушла в память узла.",
+                    char msg[128];
+                    std::snprintf(msg, sizeof msg, "Запись №%u ушла в память узла.",
                                   static_cast<unsigned>(newId));
                     state.statusMsg = msg;
                 }
@@ -1920,6 +1982,9 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                 ImGui::PushStyleColor(ImGuiCol_Text, crt::kAmber);
                 ImGui::TextWrapped("%s", state.statusMsg.c_str());
                 ImGui::PopStyleColor();
+            } else {
+                ImGui::TextColored(crt::kPhosphorDim,
+                                   "[1-6] разделы · W/S ветки · Enter писать · Esc закрыть");
             }
         }
         ImGui::EndChild();

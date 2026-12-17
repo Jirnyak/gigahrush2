@@ -62,18 +62,18 @@ constexpr BindLabelRow kBindLabels[] = {
     {"menu",            "Меню / Пауза",       false},
     {"console",         "Консоль",            true},
     {"hud",             "Служебная панель",   true},
-    {"inventory",       "Инвентарь",          false},
-    {"journal",         "Журнал желаний",     false},
+    {"inventory",       "Рюкзак",             false},
+    {"journal",         "Книжка ликвидатора", false},
     {"mouselook",       "Захват мыши",        false},
     {"fly",             "Полёт сквозь стены", true},
-    {"interact",        "Взаимодействие",     false},
-    {"relief",          "Облегчение",         false},
+    {"interact",        "Действие / Разговор", false},
+    {"relief",          "Нужда",              false},
     {"save",            "Быстрое сохранение", false},
     {"load",            "Быстрая загрузка",   false},
-    {"move_fwd",        "Движение: вперёд",   false},
-    {"move_back",       "Движение: назад",    false},
-    {"move_left",       "Движение: влево",    false},
-    {"move_right",      "Движение: вправо",   false},
+    {"move_fwd",        "Шаг вперёд",         false},
+    {"move_back",       "Шаг назад",          false},
+    {"move_left",       "Шаг влево",          false},
+    {"move_right",      "Шаг вправо",         false},
     {"fly_ascend",      "Полёт: вверх",       true},
     {"fly_descend",     "Полёт: вниз",        true},
     {"fly_descend_alt", "Полёт: вниз (доп.)", true},
@@ -122,17 +122,6 @@ void tab_controls(SettingsCtx& c, SettingsRequest& req) {
     const float availW = std::max(240.0f, ImGui::GetContentRegionAvail().x);
     const float ctrlW = std::min(220.0f, std::max(120.0f, availW * 0.48f));
     const float listW = std::min(580.0f, availW);
-
-    ImGui::TextColored(crt::kPhosphor, "ЗАПИСЬ И ВАХТА");
-    if (ImGui::Checkbox("Режим Вахты (запись только в укрытиях)", &g_runtimeCfg.watchMode)) {
-        req.uiChanged = true;
-    }
-    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::min(520.0f, availW));
-    ImGui::TextDisabled(
-        "Вахта: F5 работает за гермодверью, в лифте и в опорных блоках. "
-        "Снимите галочку — и F5 сработает где угодно. Задать можно и на экране «Новая вахта».");
-    ImGui::PopTextWrapPos();
-    ImGui::Separator();
 
     ImGui::TextColored(crt::kPhosphor, "МЫШЬ И ГЕЙМПАД");
     ImGui::PushItemWidth(ctrlW);
@@ -251,7 +240,9 @@ void tab_accessibility(SettingsCtx&, SettingsRequest& req) {
             req.uiChanged = true;
         }
         if (gpu::imgui_is_deck_resolution()) {
-            ImGui::TextColored(crt::kAmber, "Обнаружен режим 1280×800 (Steam Deck): активна авто-коррекция масштаба.");
+            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
+            ImGui::TextColored(crt::kAmber, "Режим 1280×800 (Steam Deck): масштаб и кнопки подстроены под экран.");
+            ImGui::PopTextWrapPos();
         }
 
         static constexpr const char* kCbLabels[] = {
@@ -280,7 +271,7 @@ void tab_accessibility(SettingsCtx&, SettingsRequest& req) {
         req.uiChanged = true;
     }
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
-    ImGui::TextDisabled("Отключает строб тумана Самосбора, мерцание ламп, резкие ПСИ-вспышки и смягчает вспышку урона.");
+    ImGui::TextDisabled("Убирает строб Самосбора, мерцание ламп, резкие ПСИ-вспышки и приглушает вспышку урона.");
     ImGui::PopTextWrapPos();
 
     if (ImGui::Checkbox("Авто-пауза при сворачивании (Alt-Tab)", &g_runtimeCfg.pauseOnFocusLost)) {
@@ -354,9 +345,12 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
     }
     const float availW = std::max(240.0f, ImGui::GetContentRegionAvail().x);
     const float hintWrap = std::min(560.0f, availW);
-    const float maxLblW = std::max(
+    const float maxLblW = std::max({
         ImGui::CalcTextSize("Качество поверхностей").x,
-        ImGui::CalcTextSize("Ограничение кадров").x);
+        ImGui::CalcTextSize("Ограничение кадров").x,
+        ImGui::CalcTextSize("Хроматическая аберрация").x,
+        ImGui::CalcTextSize("Расстояние между зрачками").x,
+    });
     const float ctrlW = std::clamp(
         availW - maxLblW - ImGui::GetStyle().ItemInnerSpacing.x - 16.0f,
         150.0f, 260.0f);
@@ -382,12 +376,12 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
             ImGui::PopItemWidth();
             ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
             if (c.vramLiveReload) {
-                ImGui::TextDisabled("Применяется сразу. В режиме «Авто» подбирается по свободной памяти.");
+                ImGui::TextDisabled("Меняется сразу. «Авто» подбирает чёткость под свободную видеопамять.");
             } else if (q != kTexQualityAuto && c.activeTexMipSkip >= 0 &&
                        c.activeTexMipSkip != (q - 1)) {
-                ImGui::TextColored(crt::kAmber, "Изменение применится после перезапуска.");
+                ImGui::TextColored(crt::kAmber, "Новое качество включится после перезапуска.");
             } else {
-                ImGui::TextDisabled("Снижение уменьшает нагрузку на видеопамять.");
+                ImGui::TextDisabled("Ниже качество — меньше расход видеопамяти.");
             }
             ImGui::PopTextWrapPos();
         } else if (c.texMipSkip) {
@@ -406,9 +400,9 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
             ImGui::PopItemWidth();
             ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
             if (c.activeTexMipSkip >= 0 && c.activeTexMipSkip != q) {
-                ImGui::TextColored(crt::kAmber, "Изменение применится после перезапуска.");
+                ImGui::TextColored(crt::kAmber, "Новое качество включится после перезапуска.");
             } else {
-                ImGui::TextDisabled("Применяется при перезапуске. Снижение уменьшает нагрузку на видеопамять.");
+                ImGui::TextDisabled("Включится после перезапуска. Ниже качество — меньше расход видеопамяти.");
             }
             ImGui::PopTextWrapPos();
         }
@@ -605,14 +599,12 @@ void tab_game(SettingsCtx&, SettingsRequest& req) {
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
     ImGui::TextDisabled(
         g_runtimeCfg.watchMode
-            ? "По уставу: F5 пишет журнал только за гермодверью, в лифте или "
-              "в опорном блоке. Под Самосбором запись запрещена."
-            : "Свободная запись: F5 сработает где угодно — смену можно "
-              "потерять вместе с этажом.");
+            ? "По уставу: F5 сохраняет только за гермодверью, в лифте или в опорном блоке. Во время Самосбора сохранить нельзя."
+            : "Свободная запись: F5 сработает в любом месте, даже посреди боя.");
     ImGui::PopTextWrapPos();
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
     ImGui::TextDisabled(
-        "Экстренная запись при чистом выходе и автоматика это не отменяют.");
+        "Автосохранение и запись при выходе работают в обоих режимах.");
     ImGui::PopTextWrapPos();
 }
 
@@ -985,6 +977,7 @@ float settings_min_content_width() {
     const float maxCtrlLbl = std::max({
         ImGui::CalcTextSize("Качество поверхностей").x,
         ImGui::CalcTextSize("Ограничение кадров").x,
+        ImGui::CalcTextSize("Хроматическая аберрация").x,
         ImGui::CalcTextSize("Палитра и дальтонизм").x,
         ImGui::CalcTextSize("Расстояние между зрачками").x,
     });
@@ -1028,9 +1021,11 @@ SettingsRequest settings_ui_draw(SettingsCtx& ctx, const char* selectTab) {
         ImGui::OpenPopup("Сбросить настройки?###reset_gfx_confirm");
     if (ImGui::BeginPopupModal("Сбросить настройки?###reset_gfx_confirm", nullptr,
                                ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 360.0f);
         ImGui::TextUnformatted(
             "Экран, интерфейс и доступность вернутся к заводским. "
             "Клавиши и звук не тронем.");
+        ImGui::PopTextWrapPos();
         ImGui::Spacing();
         if (ImGui::Button("Сбросить", ImVec2(120.0f, 0.0f))) {
             reset_gfx_defaults(ctx, req);
