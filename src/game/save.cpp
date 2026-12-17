@@ -186,7 +186,7 @@ void visit_header(Ar& ar, H& h) {
     ar.u32(h.mobFingerprint);
     ar.u32(h.containerCount);
     ar.u16(h.ledgerBytes);
-    ar.u16(h.reserved34_);
+    ar.u16(h.runMeta);
     ar.u16(h.needsBytes);
     ar.u16(h.invBytes);
     ar.u32(h.payloadBytes);
@@ -791,6 +791,7 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     h.desireCount = static_cast<std::uint32_t>(st.desires.size());
     h.journalCount = static_cast<std::uint32_t>(st.triggerJournal.size());
     h.ledgerBytes = static_cast<std::uint16_t>(sizeof(RunLedger));
+    h.runMeta = pack_run_meta_u16(st.ledger);
     h.needsBytes = static_cast<std::uint16_t>(sizeof(Needs));
     h.invBytes = static_cast<std::uint16_t>(sizeof(Inventory));
     h.payloadBytes = static_cast<std::uint32_t>(body.size());
@@ -899,6 +900,8 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     Reader r(bytes + kSaveHeaderWire, baseFixed);
     r.u64(tmp.simTick);
     visit_ledger(r, tmp.ledger);
+    if (!unpack_run_meta_u16(tmp.ledger, h.runMeta))
+        return fail(SaveError::LayoutMismatch);
     visit_player(r, tmp.player);
     if (!needRemap && savedCraftKnownWords == kCraftKnownWords) {
         const std::size_t pos = r.at();

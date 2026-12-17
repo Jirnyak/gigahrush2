@@ -343,4 +343,27 @@ std::size_t macro_event_line(const MacroEvent& e, const NpcPool& pool,
                                              : cap - 1u;
 }
 
+bool chronicle_record_host_death(Chronicle& ch, std::uint64_t tick,
+                                 NpcHandle victim, NpcHandle killer,
+                                 std::int16_t floor, RoomId room) {
+    if (victim == kInvalidHandle) return false;
+    bool alreadyFiled = false;
+    const std::uint32_t n = ch.live();
+    for (std::uint32_t i = n; i-- > 0u;) {
+        const Fact* f = ch.nth(i);
+        if (f == nullptr || f->tick < tick) break;
+        if (f->tick == tick && f->kind == kVerbKill && f->object == victim) {
+            alreadyFiled = true;
+            break;
+        }
+    }
+    const bool filed = alreadyFiled
+                           ? true
+                           : ch.file(tick, kVerbKill, killer, victim, floor, room);
+    (void)ch.record_macro_event(MacroEvent{
+        tick, victim, killer, floor, kNoFloorLabel, 0u,
+        MacroEventKind::DeathAccident, 0u});
+    return filed;
+}
+
 } // namespace giga::game

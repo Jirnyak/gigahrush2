@@ -1,6 +1,7 @@
 #include "app/ui_shell.h"
 
 #include "core/tick.h"
+#include "game/faction.h"
 #include "render/crt_style.h"
 #include "render/imgui_layer.h"
 
@@ -60,7 +61,14 @@ DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + contentW);
         ImFont* hf = gpu::imgui_font_heading();
         if (hf) ImGui::PushFont(hf);
-        ImGui::TextColored(crt::kDanger, "ЭВМ-86 // НОСИТЕЛЬ УТРАЧЕН");
+        const char* heading = "ЭВМ-86 // НОСИТЕЛЬ УТРАЧЕН";
+        if (d.houseExtinct)
+            heading = "ЭВМ-86 // В ДОМЕ НИКОГО НЕ ОСТАЛОСЬ";
+        else if (d.mode == game::DeathMode::IronMan || d.runDead)
+            heading = "ЭВМ-86 // ЗАБЕГ ОКОНЧЕН (ОДНА ЖИЗНЬ)";
+        else if (d.mode == game::DeathMode::Reincarnate)
+            heading = "ЭВМ-86 // НОСИТЕЛЬ УТРАЧЕН · ПЕРЕСЕЛЕНИЕ";
+        ImGui::TextColored(crt::kDanger, "%s", heading);
         if (hf) ImGui::PopFont();
         ImGui::TextColored(crt::kAmber, "ПРИЧИНА: %s", death_cause_label_ru(d.cause));
         ImGui::PopTextWrapPos();
@@ -78,7 +86,10 @@ DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
                 ImGui::TableSetColumnIndex(1);
                 ImGui::TextColored(col, "%s", v);
             };
-            char val[64];
+            char val[96];
+            if (d.prevName[0] != '\0')
+                row("Погибший носитель", d.prevName, crt::kAmber);
+            row("Режим забега", death_mode_label_ru(d.mode), crt::kPhosphor);
             row("Причина гибели", death_cause_label_ru(d.cause), crt::kAmber);
             std::snprintf(val, sizeof val, "этаж %d", d.floor);
             row("Этаж гибели", val, crt::kPhosphor);
@@ -111,6 +122,8 @@ DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
             row("Счёт", val, crt::kPhosphor);
             std::snprintf(val, sizeof val, "%u", d.kills);
             row("Устранено угроз", val, crt::kPhosphor);
+            std::snprintf(val, sizeof val, "%u", d.playerDeaths);
+            row("Потеряно тел", val, crt::kPhosphor);
             ImGui::EndTable();
         }
 
@@ -127,18 +140,54 @@ DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
         }
 
         ImGui::Separator();
-        const ImVec2 btn(std::min(280.0f, contentW), 0.0f);
-        ImGui::BeginDisabled(!d.hasSavedRun);
-        if (ImGui::Button("ПРОДОЛЖИТЬ С СОХРАНЕНИЯ", btn)) {
-            picked = DeathScreenAction::ContinueFromSave;
-        }
-        ImGui::EndDisabled();
-        if (!d.hasSavedRun) {
-            ImGui::TextDisabled("Нет сохранённой точки возврата");
-        } else if (d.savedRunHint[0] != '\0') {
+        const ImVec2 btn(std::min(320.0f, contentW), 0.0f);
+        if (d.mode == game::DeathMode::Reincarnate && d.canReincarnate &&
+            !d.runDead) {
+            ImGui::PushStyleColor(ImGuiCol_Text, crt::kPhosphor);
+            if (ImGui::Button("ВСЕЛИТЬСЯ В СОСЕДА", btn)) {
+                picked = DeathScreenAction::Reincarnate;
+            }
+            ImGui::PopStyleColor();
+            const char* hostFac =
+                d.nextHostFaction < game::kFactionCount
+                    ? game::faction_name(static_cast<game::Faction>(d.nextHostFaction))
+                    : "?";
             ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + contentW);
-            ImGui::TextDisabled("Откат: %s", d.savedRunHint);
+            ImGui::TextColored(
+                crt::kPhosphorDim,
+                "Новый жилец: %s (%s, этаж %d)%s",
+                d.nextHostName[0] != '\0' ? d.nextHostName : "Жилец Дома",
+                hostFac, d.nextHostFloor,
+                d.nextHostNeedsFloorSwitch ? " · другой этаж" : "");
+            ImGui::TextDisabled(
+                "Прошлое тело и вещи лежат на этаже %d.", d.floor);
             ImGui::PopTextWrapPos();
+        } else if (d.mode == game::DeathMode::IronMan || d.houseExtinct ||
+                   d.runDead) {
+            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + contentW);
+            if (d.houseExtinct) {
+                ImGui::TextColored(
+                    crt::kDanger,
+                    "В Доме не осталось живых жильцов. Переселяться больше не в кого.");
+            } else {
+                ImGui::TextColored(
+                    crt::kDanger,
+                    "Режим «Одна жизнь»: забег закрыт, откат к сохранению заблокирован.");
+            }
+            ImGui::PopTextWrapPos();
+        } else {
+            ImGui::BeginDisabled(!d.hasSavedRun);
+            if (ImGui::Button("ПРОДОЛЖИТЬ С СОХРАНЕНИЯ", btn)) {
+                picked = DeathScreenAction::ContinueFromSave;
+            }
+            ImGui::EndDisabled();
+            if (!d.hasSavedRun) {
+                ImGui::TextDisabled("Нет сохранённой точки возврата");
+            } else if (d.savedRunHint[0] != '\0') {
+                ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + contentW);
+                ImGui::TextDisabled("Откат: %s", d.savedRunHint);
+                ImGui::PopTextWrapPos();
+            }
         }
         if (ImGui::Button("НОВЫЙ ЗАБЕГ", btn)) {
             picked = DeathScreenAction::NewRun;

@@ -200,6 +200,7 @@ struct GameUiDispatchCtx {
     bool& newRunWipeSlot;
     bool& newRunEnterPlaying;
     bool& newRunRetargetIntro;
+    bool& reincarnateWanted;
     bool& pauseMenuReturnWanted;
     std::uint32_t& introBlink;
 

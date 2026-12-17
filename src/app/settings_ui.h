@@ -60,6 +60,7 @@ struct UiConfig {
     float gamepadSensitivity = 1.0f;
     // Вахта: ручная запись только в укрытиях и опорных блоках (ENV GIGA_FREE_SAVE/GIGA_WATCH_MODE сильнее).
     bool watchMode = true;
+    int deathMode = 1;
     bool hasExtended = false;
 };
 

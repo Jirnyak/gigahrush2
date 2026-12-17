@@ -63,6 +63,7 @@
 #include "render/prop_pass.h"
 #include "render/verlet_pass.h"
 #include "render/voxel_mirror.h"
+#include "sim/anchor.h"
 #include "sim/controller.h"
 #include "sim/diffusion.h"
 #include "world/destruct.h"
@@ -110,8 +111,74 @@ SlotMetaInfo build_slot_meta(const SaveBridgeCtx& ctx,
     std::snprintf(meta.reason, sizeof meta.reason, "%s",
                   (reasonTag && reasonTag[0] != '\0') ? reasonTag : "run");
     meta.watchMode = watch_mode_enabled();
+    meta.deathMode = static_cast<std::uint8_t>(game::death_mode(snap.ledger));
+    meta.runDead = game::run_dead(snap.ledger);
+    meta.deathCount = snap.ledger.deathCount;
     meta.valid = true;
     return meta;
+}
+
+void format_npc_full_name(const game::NpcPool& pool, game::NpcId id, char* out,
+                          std::size_t cap) {
+    if (!out || cap == 0u) return;
+    out[0] = '\0';
+    if (!pool.valid(id)) return;
+    const auto& fn = pool.name(id);
+    const auto& sn = pool.surname(id);
+    char fbuf[game::kNameLen + 1] = {};
+    char sbuf[game::kNameLen + 1] = {};
+    std::memcpy(fbuf, fn.data(), game::kNameLen);
+    std::memcpy(sbuf, sn.data(), game::kNameLen);
+    if (fbuf[0] != '\0' && sbuf[0] != '\0') {
+        std::snprintf(out, cap, "%s %s", fbuf, sbuf);
+    } else if (fbuf[0] != '\0') {
+        std::snprintf(out, cap, "%s", fbuf);
+    } else if (sbuf[0] != '\0') {
+        std::snprintf(out, cap, "%s", sbuf);
+    }
+}
+
+void mark_run_dead_on_disk(SaveBridgeCtx& ctx, LiftRideState& lift) {
+    game::set_run_dead(ctx.ledger, true);
+    lift.rideAutosaveArmed = false;
+    (void)ctx.floorIo.flush_floor_write();
+    const int slot = ctx.floorIo.saveSlot;
+    if (slot_occupied(slot)) {
+        char runPath[1024];
+        ctx.floorIo.run_save_path(runPath, sizeof runPath);
+        game::SaveState deadSnap{};
+        game::SaveError err = game::SaveError::None;
+        if (FloorIoState::read_run(deadSnap, runPath, err)) {
+            game::set_death_mode(deadSnap.ledger, game::death_mode(ctx.ledger));
+            game::set_run_dead(deadSnap.ledger, true);
+            deadSnap.ledger.deathCount = ctx.ledger.deathCount;
+            (void)ctx.floorIo.commit_run(deadSnap);
+            std::vector<std::uint8_t> deadBytes;
+            game::save_write(deadSnap, deadBytes);
+            (void)slot_backup_quicksave(slot, deadBytes);
+            (void)slot_write_clean_exit(slot, deadBytes);
+        }
+    }
+    SlotMetaInfo meta{};
+    if (!slot_read_meta(slot, meta) || !meta.valid) {
+        meta.floor = ctx.currentFloor;
+        meta.hp = 0;
+        meta.maxHp = 0;
+        meta.accountRub = 0;
+        meta.samosborCycles = ctx.samosborCycles;
+        meta.simTick = ctx.simTick;
+        meta.timestampSec = static_cast<std::int64_t>(std::time(nullptr));
+        meta.watchMode = watch_mode_enabled();
+        meta.valid = true;
+    }
+    meta.hp = 0;
+    meta.simTick = ctx.simTick;
+    std::snprintf(meta.reason, sizeof meta.reason, "%s", "ironman_dead");
+    meta.deathMode = static_cast<std::uint8_t>(game::death_mode(ctx.ledger));
+    meta.runDead = true;
+    meta.deathCount = ctx.ledger.deathCount;
+    (void)slot_write_meta(slot, meta);
+    crash_log_breadcrumb("run", "ironman_slot_closed");
 }
 
 void menu_start_playing(SaveBridgeCtx& ctx) {
@@ -422,6 +489,7 @@ game::RideResult lift_swap(SaveBridgeCtx& ctx, LiftRideState& lift, int dst,
 void clear_transient_ui_and_world(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.shell.close_window();
     ctx.showConsole = false;
+    ctx.showBloknet = false;
     ctx.tellerEntity = entt::null;
     game::session_end(ctx.reg, ctx.convState.session);
     ctx.lootEntity = entt::null;
@@ -856,6 +924,10 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
 
     ctx.currentFloor = ctx.startFloor;
     ctx.runState = game::SaveState{};
+    game::set_death_mode(ctx.ledger,
+                         game::death_mode_from_int(ui_runtime_config().deathMode));
+    game::set_run_dead(ctx.ledger, false);
+    ctx.ledger.deathCount = 0u;
     game::record_floor(ctx.ledger, ctx.currentFloor);
     ctx.simTick = 0;
     ctx.simAccum = 0.0f;
@@ -878,6 +950,7 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
     ctx.deaths = 0;
     ctx.playerDeaths = 0;
     ctx.lastPlayerDeathCause = DeathScreenCause::Unknown;
+    ctx.reincarnateWanted = false;
     ctx.runStartAutosaveWanted = false;
     ctx.samosborAutosaveWanted = false;
     ctx.pauseMenuReturnWanted = false;
@@ -925,6 +998,21 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     (void)ctx.floorIo.flush_floor_write();
     ctx.floorIo.flush_light_vis_store();
     ctx.loadWanted = false;
+    if ((ctx.shell.screen == AppScreen::Playing ||
+         ctx.shell.screen == AppScreen::Pause ||
+         ctx.shell.screen == AppScreen::RunOver) &&
+        game::death_mode(ctx.ledger) == game::DeathMode::IronMan) {
+        if (ctx.saveLine && ctx.saveLineCap > 0)
+            std::snprintf(ctx.saveLine, ctx.saveLineCap,
+                          "откат запрещён в режиме «Одна жизнь»");
+        if (ctx.deedNote && ctx.deedNoteCap > 0)
+            std::snprintf(ctx.deedNote, ctx.deedNoteCap,
+                          "Откат запрещён в режиме «Одна жизнь»");
+        ctx.saveLineAt = ctx.simTick;
+        ctx.deedNoteAt = ctx.simTick;
+        std::fprintf(stderr, "[load] %s\n", ctx.saveLine ? ctx.saveLine : "");
+        return;
+    }
     if (!slot_recover(ctx.floorIo.saveSlot)) {
         if (ctx.saveLine && ctx.saveLineCap > 0)
             std::snprintf(ctx.saveLine, ctx.saveLineCap,
@@ -932,6 +1020,19 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
         ctx.saveLineAt = ctx.simTick;
         std::fprintf(stderr, "[load] %s\n", ctx.saveLine ? ctx.saveLine : "");
         return;
+    }
+
+    {
+        SlotMetaInfo preMeta{};
+        if (slot_read_meta(ctx.floorIo.saveSlot, preMeta) && preMeta.valid &&
+            preMeta.runDead) {
+            if (ctx.saveLine && ctx.saveLineCap > 0)
+                std::snprintf(ctx.saveLine, ctx.saveLineCap,
+                              "загрузка отклонена: забег закрыт (режим «Одна жизнь»)");
+            ctx.saveLineAt = ctx.simTick;
+            std::fprintf(stderr, "[load] %s\n", ctx.saveLine ? ctx.saveLine : "");
+            return;
+        }
     }
 
     char runPath[1024];
@@ -980,6 +1081,14 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
                               "загрузка отклонена: %s",
                               game::save_error_text(err));
         }
+        ctx.saveLineAt = ctx.simTick;
+        std::fprintf(stderr, "[load] %s\n", ctx.saveLine ? ctx.saveLine : "");
+        return;
+    }
+    if (game::run_dead(in.ledger)) {
+        if (ctx.saveLine && ctx.saveLineCap > 0)
+            std::snprintf(ctx.saveLine, ctx.saveLineCap,
+                          "загрузка отклонена: забег закрыт (режим «Одна жизнь»)");
         ctx.saveLineAt = ctx.simTick;
         std::fprintf(stderr, "[load] %s\n", ctx.saveLine ? ctx.saveLine : "");
         return;
@@ -1069,7 +1178,7 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.samosborCycles = 0;
     ctx.samosborDamage = 0;
     ctx.deaths = 0;
-    ctx.playerDeaths = 0;
+    ctx.playerDeaths = ctx.ledger.deathCount;
     ctx.lastPlayerDeathCause = DeathScreenCause::Unknown;
     ctx.containerTake = 0;
     ctx.meleeHits = 0;
@@ -1222,7 +1331,234 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     if (ctx.shell.screen != AppScreen::Playing) menu_start_playing(ctx);
 }
 
+void handle_player_death(SaveBridgeCtx& ctx, LiftRideState& lift,
+                         const PlayerDeathInfo& info) {
+    (void)game::chronicle_record_host_death(
+        ctx.chron, ctx.simTick, info.prevNpcHandle, info.killerHandle,
+        static_cast<std::int16_t>(ctx.currentFloor), info.deathRoom);
+    game::record_host_death(ctx.ledger);
+    ctx.playerDeaths = ctx.ledger.deathCount;
+    ctx.reincarnateWanted = false;
+
+    ctx.nav.cancel();
+    if (lift.phase != LiftRide::Idle) {
+        while (ctx.nav.baking()) {
+            ctx.nav.step(ctx.simTick);
+            SDL_Delay(2);
+        }
+        (void)ctx.nav.take_prebuilt();
+        ctx.streamer.prebuild_cancel();
+        lift.phase = LiftRide::Idle;
+        lift.swapLayer = kInvalidLayer;
+        ctx.floorIo.clear_pending_restore();
+    }
+    ctx.samosborAutosaveWanted = false;
+    ctx.runStartAutosaveWanted = false;
+    clear_transient_ui_and_world(ctx, lift);
+
+    const game::DeathMode mode = game::death_mode(ctx.ledger);
+    DeathSummary ds{};
+    ds.mode = mode;
+    ds.cause = ctx.lastPlayerDeathCause;
+    ds.floor = ctx.currentFloor;
+    ds.deepestFloor = ctx.ledger.deepestFloor;
+    ds.deepestBand = ctx.ledger.deepestBand;
+    ds.accountRub = info.accountRub;
+    ds.kills = ctx.kills;
+    ds.playerDeaths = ctx.ledger.deathCount;
+    ds.containerTake = ctx.containerTake;
+    ds.survivedTicks = ctx.simTick;
+    ds.prevNpcId = info.prevNpcId;
+    std::snprintf(ds.prevName, sizeof ds.prevName, "%s", info.prevName);
+
+    if (mode == game::DeathMode::Reincarnate) {
+        const std::uint32_t runSeed =
+            ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor) ^
+            static_cast<std::uint32_t>(ctx.simTick);
+        const World* activeW =
+            (ctx.activeLayer != kInvalidLayer && ctx.stack.valid(ctx.activeLayer))
+                ? &ctx.stack.layer(ctx.activeLayer)
+                : nullptr;
+        const game::ReincarnatePick pick = game::reincarnate_pick_host(
+            ctx.pool, ctx.currentFloor, info.prevNpcId, runSeed,
+            ctx.ledger.deathCount, &ctx.registry, &ctx.reg, activeW);
+        if (!pick.houseExtinct && pick.hostId != game::kInvalidNpc) {
+            ds.canReincarnate = true;
+            ds.nextHostId = pick.hostId;
+            ds.nextHostFloor = pick.targetFloor;
+            ds.nextHostNeedsFloorSwitch = pick.needFloorSwitch;
+            ds.nextHostFaction = ctx.pool.faction(pick.hostId);
+            format_npc_full_name(ctx.pool, pick.hostId, ds.nextHostName,
+                                 sizeof ds.nextHostName);
+            std::fprintf(stderr,
+                         "[jg1] reincarnate candidate: npc=%u floor=%d "
+                         "switch=%d faction=%u\n",
+                         static_cast<unsigned>(pick.hostId),
+                         static_cast<int>(pick.targetFloor),
+                         pick.needFloorSwitch ? 1 : 0,
+                         static_cast<unsigned>(ds.nextHostFaction));
+        } else {
+            ds.houseExtinct = true;
+            ds.runDead = true;
+            ds.canReincarnate = false;
+            mark_run_dead_on_disk(ctx, lift);
+            std::fprintf(stderr,
+                         "[jg1] house extinct: 0 living adult hosts in NpcPool "
+                         "-> fallback IronMan GameOver\n");
+        }
+    } else if (mode == game::DeathMode::IronMan) {
+        ds.runDead = true;
+        ds.canReincarnate = false;
+        ds.hasSavedRun = false;
+        mark_run_dead_on_disk(ctx, lift);
+        std::fprintf(stderr, "[jg1] IronMan death: slot %d closed\n",
+                     ctx.floorIo.saveSlot);
+    } else {
+        ds.hasSavedRun = slot_occupied(ctx.floorIo.saveSlot);
+    }
+
+    ctx.shell.enter_death_screen(ds);
+    ctx.input.set_mouselook(false);
+    if (ctx.window) SDL_SetWindowRelativeMouseMode(ctx.window, false);
+    crash_log_set_context(ctx.currentFloor, ctx.simTick, ctx.floorIo.saveSlot,
+                          "run_over");
+}
+
+bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
+    if (ctx.shell.screen != AppScreen::RunOver || game::run_dead(ctx.ledger))
+        return false;
+    if (ctx.activeLayer == kInvalidLayer || !ctx.stack.valid(ctx.activeLayer))
+        return false;
+
+    const game::NpcId prevNpc = ctx.shell.death.prevNpcId;
+    const game::NpcId forcedHost = ctx.shell.death.nextHostId;
+    const std::uint32_t runSeed =
+        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor) ^
+        static_cast<std::uint32_t>(ctx.simTick);
+
+    clear_transient_ui_and_world(ctx, lift);
+
+    const game::ReincarnateResult res = game::reincarnate_transfer(
+        ctx.reg, ctx.pool, ctx.stack.layer(ctx.activeLayer), ctx.activeLayer,
+        ctx.currentFloor, prevNpc, runSeed, ctx.ledger.deathCount,
+        &ctx.registry, forcedHost);
+
+    if (res.houseExtinct || !res.ok || res.hostId == game::kInvalidNpc) {
+        ctx.shell.death.houseExtinct = true;
+        ctx.shell.death.runDead = true;
+        ctx.shell.death.canReincarnate = false;
+        mark_run_dead_on_disk(ctx, lift);
+        if (ctx.saveLine && ctx.saveLineCap > 0)
+            std::snprintf(ctx.saveLine, ctx.saveLineCap,
+                          "В Доме больше некому проснуться.");
+        ctx.saveLineAt = ctx.simTick;
+        return false;
+    }
+
+    if (res.needFloorSwitch) {
+        const int dstFloor = static_cast<int>(res.targetFloor);
+        draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand,
+                           "ПЕРЕСЕЛЕНИЕ НА ДРУГОЙ ЭТАЖ...", 0.35f);
+        leave_current_floor(ctx, lift, ctx.activeLayer);
+        (void)ctx.floorIo.flush_floor_write();
+        ctx.streamer.unload(ctx.stack, ctx.registry, ctx.reg, ctx.pool,
+                            ctx.currentFloor);
+
+        game::NpcId hostId = res.hostId;
+        const game::LoadResult lr = ctx.streamer.ensure_loaded(
+            ctx.stack, ctx.registry, ctx.reg, ctx.pool, dstFloor, hostId);
+        if (lr.layer == kInvalidLayer) {
+            ctx.shell.death.canReincarnate = false;
+            return false;
+        }
+        const LayerId nl = lr.layer;
+        ctx.currentFloor = dstFloor;
+        ctx.currentSpec = spec_for_floor(dstFloor);
+        ctx.activeLayer = nl;
+        ctx.fastTravel.unlock(dstFloor);
+        game::record_floor(ctx.ledger, dstFloor);
+        game::samosbor_sync_floor(
+            ctx.samosbor,
+            ctx.streamer.floor_seed_of(ctx.registry, dstFloor),
+            dstFloor, ctx.simTick);
+        ctx.triggers.set_floor(
+            static_cast<std::int16_t>(dstFloor),
+            ctx.streamer.floor_seed_of(ctx.registry, dstFloor),
+            ctx.simTick);
+        game::noise_clear(ctx.noiseField);
+        stop_spatial_audio(ctx);
+
+        const game::ReincarnateResult landed = game::reincarnate_transfer(
+            ctx.reg, ctx.pool, ctx.stack.layer(nl), nl, dstFloor, prevNpc,
+            runSeed, ctx.ledger.deathCount, &ctx.registry, res.hostId);
+        if (!landed.ok || landed.newPlayer == entt::null) {
+            ctx.shell.death.canReincarnate = false;
+            return false;
+        }
+        ctx.player = landed.newPlayer;
+        if (landed.freshlyEmbodied)
+            ctx.streamer.add_body(ctx.registry, dstFloor, ctx.player);
+
+        arrive_settle(ctx, lift, nl, ctx.simTick);
+        diffusion_driver_on_floor_built(ctx.diffusionDriver,
+                                        ctx.stack.layer(nl), nl);
+        arrive_doors_nav(ctx, lift, nl, false);
+        game::ai_init(ctx.reg, nl);
+        arrive_upload(ctx, lift, nl, false);
+        game::place_body_safely(ctx.reg, ctx.stack.layer(nl), ctx.player);
+        camera_seat(ctx.reg, ctx.player, game::body_sense_node(ctx.reg, ctx.player));
+        anchor_step(ctx.reg);
+    } else {
+        ctx.player = res.newPlayer;
+        if (res.freshlyEmbodied) {
+            ctx.streamer.add_body(ctx.registry, ctx.currentFloor, ctx.player);
+            game::place_body_safely(ctx.reg, ctx.stack.layer(ctx.activeLayer),
+                                    ctx.player);
+        }
+        anchor_step(ctx.reg);
+    }
+
+    char hostName[64] = {};
+    format_npc_full_name(ctx.pool, res.hostId, hostName, sizeof hostName);
+    const std::uint16_t fac = ctx.pool.faction(res.hostId);
+    const char* facName =
+        fac < game::kFactionCount
+            ? game::faction_name(static_cast<game::Faction>(fac))
+            : "?";
+    if (ctx.deedNote && ctx.deedNoteCap > 0) {
+        std::snprintf(ctx.deedNote, ctx.deedNoteCap,
+                      "Пробуждение: %s (%s, этаж %d)",
+                      hostName[0] != '\0' ? hostName : "Жилец Дома",
+                      facName, ctx.currentFloor);
+        ctx.deedNoteAt = ctx.simTick;
+    }
+    if (ctx.saveLine && ctx.saveLineCap > 0) {
+        std::snprintf(ctx.saveLine, ctx.saveLineCap,
+                      "Переселение #%u: %s (этаж %d)",
+                      static_cast<unsigned>(ctx.ledger.deathCount),
+                      hostName[0] != '\0' ? hostName : "Жилец Дома",
+                      ctx.currentFloor);
+        ctx.saveLineAt = ctx.simTick;
+    }
+    std::fprintf(stderr,
+                 "[jg1] reincarnated into npc=%u (%s, faction=%u, floor=%d, "
+                 "deaths=%u)\n",
+                 static_cast<unsigned>(res.hostId), hostName,
+                 static_cast<unsigned>(fac), ctx.currentFloor,
+                 static_cast<unsigned>(ctx.ledger.deathCount));
+
+    ctx.lastPlayerDeathCause = DeathScreenCause::Unknown;
+    menu_start_playing(ctx);
+    if (!ctx.autoStand && !ctx.shotPath)
+        (void)save_run_now(ctx, lift, AutosaveReason::RunStart);
+    return true;
+}
+
 void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
+    if (ctx.reincarnateWanted) {
+        ctx.reincarnateWanted = false;
+        (void)perform_reincarnate(ctx, lift);
+    }
     if (ctx.newRunWanted) {
         const bool wipe = ctx.newRunWipeSlot;
         const bool enter = ctx.newRunEnterPlaying;

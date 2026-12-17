@@ -634,6 +634,7 @@ int main(int argc, char** argv) {
     bool newRunWipeSlot = false;
     bool newRunEnterPlaying = false;
     bool newRunRetargetIntro = false;
+    bool reincarnateWanted = false;
     bool wireClockReset = false;
     bool clothClockReset = false;
     std::uint32_t playerDeaths = 0;
@@ -686,6 +687,7 @@ int main(int argc, char** argv) {
     game::craft_init(crafting);
     std::uint32_t crafted = 0, scrapped = 0, recipesLearned = 0;
     bool showConsole = false;
+    bool showBloknet = false;
     bool consoleFocus = false;
     InvUiState invUi;
     Entity lootEntity = entt::null;
@@ -792,6 +794,7 @@ int main(int argc, char** argv) {
         .wireClockReset = wireClockReset,
         .clothClockReset = clothClockReset,
         .showConsole = showConsole,
+        .showBloknet = showBloknet,
         .tellerEntity = tellerEntity,
         .convState = convState,
         .lootEntity = lootEntity,
@@ -816,6 +819,7 @@ int main(int argc, char** argv) {
         .newRunWipeSlot = newRunWipeSlot,
         .newRunEnterPlaying = newRunEnterPlaying,
         .newRunRetargetIntro = newRunRetargetIntro,
+        .reincarnateWanted = reincarnateWanted,
         .runStartAutosaveWanted = runStartAutosaveWanted,
         .samosborAutosaveWanted = samosborAutosaveWanted,
         .pauseMenuReturnWanted = pauseMenuReturnWanted,
@@ -906,7 +910,6 @@ int main(int argc, char** argv) {
     game::Console console;
     giga::app::register_shell_commands(console, consoleState);
     BloknetUiState bloknetUi{};
-    bool showBloknet = false;
     int terminalTab = 0;
     audio::AudioSystem audioSys;
     const bool soundOn = cliSoundSet ? cliSound : !autoStand;
@@ -1000,6 +1003,7 @@ int main(int argc, char** argv) {
             SDL_SetWindowFullscreen(window, true);
         }
     }
+    game::set_death_mode(ledger, game::death_mode_from_int(uiCfg.deathMode));
     auto draw_settings_page = [&]() {
         SettingsCtx sctx;
         sctx.binds = &binds;
@@ -1837,7 +1841,6 @@ int main(int argc, char** argv) {
                         samosborDamage = static_cast<std::int16_t>(
                             samosborDamage + sctx.observedDmg);
                     }
-                }
                 if (reg.valid(player)) {
                     if (auto* ctl_ = reg.try_get<Controller>(player)) {
                         const float sm =
@@ -2349,9 +2352,51 @@ int main(int argc, char** argv) {
                 g_prof.handDrops += game::drop_dead_hands(reg, pool, stack, activeLayer);
                 // ONE death point per tick, after everything that can deal damage
                 // (combat.h). Nothing else in the tree destroys a damaged entity.
+                giga::app::PlayerDeathInfo playerDeathInfo{};
                 if (reg.valid(player) && reg.all_of<game::Dead>(player)) {
-                    const game::DeathCause dc = game::death_cause(
-                        reg, player, reg.get<const game::Dead>(player));
+                    const game::Dead& deadComp = reg.get<const game::Dead>(player);
+                    if (const game::NpcRef* pnr = reg.try_get<const game::NpcRef>(player);
+                        pnr != nullptr && pool.valid(pnr->id)) {
+                        playerDeathInfo.prevNpcId = pnr->id;
+                        playerDeathInfo.prevNpcHandle =
+                            game::npc_handle(pnr->id, pnr->gen);
+                        playerDeathInfo.accountRub = pool.account(pnr->id);
+                        playerDeathInfo.prevFaction = pool.faction(pnr->id);
+                        const auto& fn = pool.name(pnr->id);
+                        const auto& sn = pool.surname(pnr->id);
+                        char fbuf[game::kNameLen + 1] = {};
+                        char sbuf[game::kNameLen + 1] = {};
+                        std::memcpy(fbuf, fn.data(), game::kNameLen);
+                        std::memcpy(sbuf, sn.data(), game::kNameLen);
+                        if (fbuf[0] != '\0' && sbuf[0] != '\0')
+                            std::snprintf(playerDeathInfo.prevName,
+                                          sizeof playerDeathInfo.prevName,
+                                          "%s %s", fbuf, sbuf);
+                        else if (fbuf[0] != '\0')
+                            std::snprintf(playerDeathInfo.prevName,
+                                          sizeof playerDeathInfo.prevName,
+                                          "%s", fbuf);
+                    }
+                    if (reg.valid(deadComp.killer)) {
+                        if (const game::NpcRef* knr =
+                                reg.try_get<const game::NpcRef>(deadComp.killer);
+                            knr != nullptr && pool.valid(knr->id)) {
+                            playerDeathInfo.killerHandle =
+                                game::npc_handle(knr->id, knr->gen);
+                        }
+                    }
+                    if (const Transform* ptr = reg.try_get<const Transform>(player)) {
+                        const int dcx = wrap_macro(static_cast<int>(
+                            std::floor(ptr->pos.x / kCellSize)));
+                        const int dcy = wrap_macro(static_cast<int>(
+                            std::floor(ptr->pos.y / kCellSize)));
+                        const int dcz = wrap_macro(static_cast<int>(
+                            std::floor(ptr->pos.z / kCellSize)));
+                        playerDeathInfo.deathRoom =
+                            game::room_at(floorRooms, dcx, dcy, dcz);
+                    }
+                    const game::DeathCause dc =
+                        game::death_cause(reg, player, deadComp);
                     if (dc == game::DeathCause::World &&
                         game::samosbor_active(samosbor)) {
                         lastPlayerDeathCause = DeathScreenCause::Samosbor;
@@ -2387,8 +2432,8 @@ int main(int argc, char** argv) {
                         activeLayer, currentFloor, simTick);
                 }
                 if (!reg.valid(player) || !reg.all_of<Controller>(player)) {
-                    ++playerDeaths;
                     if (shotPath) {
+                        ++playerDeaths;
                         giga::app::shot_handle_early_player_death(
                             shotState, shotPath, shotFrames, simTick,
                             currentFloor, reg, stack, activeLayer, window,
@@ -2401,39 +2446,8 @@ int main(int argc, char** argv) {
                              static_cast<unsigned>(activeLayer),
                              shotPath ? "съёмка финального кадра" : "экран RunOver");
                     if (!shotPath) {
-                        nav.cancel();
-                        if (liftRide.phase != giga::app::LiftRide::Idle) {
-                            while (nav.baking()) {
-                                nav.step(simTick);
-                                SDL_Delay(2);
-                            }
-                            (void)nav.take_prebuilt();
-                            streamer.prebuild_cancel();
-                            liftRide.phase = giga::app::LiftRide::Idle;
-                            liftRide.swapLayer = kInvalidLayer;
-                            floorIo.clear_pending_restore();
-                        }
-                        samosborAutosaveWanted = false;
-                        runStartAutosaveWanted = false;
-                        DeathSummary ds{};
-                        ds.cause = lastPlayerDeathCause;
-                        ds.floor = currentFloor;
-                        ds.deepestFloor = ledger.deepestFloor;
-                        ds.deepestBand = ledger.deepestBand;
-                        ds.accountRub = giga::app::camera_account(reg, pool, player);
-                        ds.kills = kills;
-                        ds.playerDeaths = playerDeaths;
-                        ds.containerTake = containerTake;
-                        ds.survivedTicks = simTick;
-                        ds.hasSavedRun = slot_occupied(floorIo.saveSlot);
-                        shell.enter_death_screen(ds);
-                        showConsole = false;
-                        attackHeld = false;
-                        rmbHeld = false;
-                        input.set_mouselook(false);
-                        SDL_SetWindowRelativeMouseMode(window, false);
-                        giga::app::crash_log_set_context(
-                            currentFloor, simTick, floorIo.saveSlot, "run_over");
+                        giga::app::handle_player_death(saveCtx, liftRide,
+                                                       playerDeathInfo);
                     }
                     break;
                 }
@@ -2622,6 +2636,7 @@ int main(int argc, char** argv) {
                 .newRunWipeSlot = newRunWipeSlot,
                 .newRunEnterPlaying = newRunEnterPlaying,
                 .newRunRetargetIntro = newRunRetargetIntro,
+                .reincarnateWanted = reincarnateWanted,
                 .pauseMenuReturnWanted = pauseMenuReturnWanted,
                 .introBlink = introBlink,
                 .cbUser = &uiCb,

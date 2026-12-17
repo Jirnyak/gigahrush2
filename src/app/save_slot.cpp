@@ -352,13 +352,19 @@ bool slot_write_meta(int slot, const SlotMetaInfo& meta) {
         "sim_tick=%llu\n"
         "timestamp=%lld\n"
         "reason=%s\n"
-        "watch_mode=%d\n",
+        "watch_mode=%d\n"
+        "death_mode=%u\n"
+        "run_dead=%d\n"
+        "death_count=%u\n",
         slot, meta.floor, meta.hp, meta.maxHp,
         static_cast<int>(meta.accountRub),
         static_cast<unsigned>(meta.samosborCycles),
         static_cast<unsigned long long>(meta.simTick),
         static_cast<long long>(meta.timestampSec),
-        reason, meta.watchMode ? 1 : 0);
+        reason, meta.watchMode ? 1 : 0,
+        static_cast<unsigned>(meta.deathMode),
+        meta.runDead ? 1 : 0,
+        static_cast<unsigned>(meta.deathCount));
     if (n <= 0) return false;
     const std::size_t len =
         static_cast<std::size_t>(n) < sizeof buf ? static_cast<std::size_t>(n)
@@ -409,6 +415,14 @@ bool slot_read_meta(int slot, SlotMetaInfo& out) {
                 std::snprintf(out.reason, sizeof out.reason, "%s", val.c_str());
             } else if (key == "watch_mode") {
                 out.watchMode = (std::strtol(val.c_str(), nullptr, 10) != 0);
+            } else if (key == "death_mode") {
+                const long m = std::strtol(val.c_str(), nullptr, 10);
+                out.deathMode = (m >= 0 && m <= 2) ? static_cast<std::uint8_t>(m) : 0u;
+            } else if (key == "run_dead") {
+                out.runDead = (std::strtol(val.c_str(), nullptr, 10) != 0);
+            } else if (key == "death_count") {
+                const unsigned long dc = std::strtoul(val.c_str(), nullptr, 10);
+                out.deathCount = static_cast<std::uint16_t>(dc > 4095ul ? 4095ul : dc);
             }
         }
         pos = eol + 1;

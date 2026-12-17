@@ -180,6 +180,7 @@ struct SaveBridgeCtx {
     bool& wireClockReset;
     bool& clothClockReset;
     bool& showConsole;
+    bool& showBloknet;
     Entity& tellerEntity;
     game::ConvState& convState;
     Entity& lootEntity;
@@ -204,6 +205,7 @@ struct SaveBridgeCtx {
     bool& newRunWipeSlot;
     bool& newRunEnterPlaying;
     bool& newRunRetargetIntro;
+    bool& reincarnateWanted;
     bool& runStartAutosaveWanted;
     bool& samosborAutosaveWanted;
     bool& pauseMenuReturnWanted;
@@ -259,6 +261,21 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
                       bool enterPlaying);
 
 void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift);
+
+struct PlayerDeathInfo {
+    game::NpcId prevNpcId = game::kInvalidNpc;
+    game::NpcHandle prevNpcHandle = game::kInvalidHandle;
+    game::NpcHandle killerHandle = game::kInvalidHandle;
+    std::int32_t accountRub = 0;
+    std::uint16_t prevFaction = 0;
+    game::RoomId deathRoom = game::kNoRoom;
+    char prevName[64] = {};
+};
+
+void handle_player_death(SaveBridgeCtx& ctx, LiftRideState& lift,
+                         const PlayerDeathInfo& info);
+
+bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift);
 
 void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift);
 
