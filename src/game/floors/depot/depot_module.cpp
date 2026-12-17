@@ -896,6 +896,35 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             ++placed;
     }
 
+    static constexpr int kTrapXY[2][2] = {{22, 34}, {86, 98}};
+    for (int ti = 0; ti < 2; ++ti) {
+        const int tx = kTrapXY[ti][0];
+        const int ty = kTrapXY[ti][1];
+        const Entity tc = dp_try_stand_prop(
+            reg, world, layer, occupied, tx, ty, 2, upFace,
+            anchor_face_pack(1, +1), PropId::SupplyCrate, kNoInteract,
+            kNoLight);
+        if (tc != entt::null) {
+            (void)attach_crate(
+                reg, tc, container_row("contraband_stash"), ctx.number,
+                spatial_hash(tx, ty, 2, salt ^ 0xD27A9u));
+            ++placed;
+        }
+        if (dp_try_stand_prop(reg, world, layer, occupied, tx + 1, ty, 2, upFace,
+                              anchor_face_pack(1, +1), PropId::FuelCanister,
+                              kNoInteract, kNoLight) != entt::null)
+            ++placed;
+    }
+
+    static constexpr int kDockRearX[8] = {38, 56, 102, 120, 38, 56, 102, 120};
+    static constexpr int kDockRearY[8] = {13, 19, 13, 19, 77, 83, 77, 83};
+    for (int di = 0; di < 8; ++di) {
+        if (dp_try_hang_prop(reg, world, layer, occupied, kDockRearX[di],
+                             kDockRearY[di], 6, downFace, PropId::BareBulb,
+                             light_row("duty_lantern"), 0.14f, 0.0f))
+            ++placed;
+    }
+
     return placed;
 }
 

@@ -12,7 +12,7 @@ namespace giga::game {
 
 using CondId = std::uint16_t;
 inline constexpr CondId kNoCond = 0xFFFFu;
-inline constexpr std::size_t kCondCount = 137;
+inline constexpr std::size_t kCondCount = 146;
 
 inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::CtxItem, 0, 0, 0u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // own_item: предмет этого навеса (ключ своего замка) в сумке у открывающего
@@ -152,6 +152,15 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 159u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_gasmask_filter: в сумке есть сухой сменный фильтр противогаза ИП-4
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 158u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_gas_sample_ampoule: в сумке есть запаянная ампула газовой пробы из Блейма или Вивария
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 53u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_blueprint_t3: в сумке есть закрытая папка глубинных чертежей из Криосвода или Реактора
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 226u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // armed_firearm_pistol: в слоте хвата держится пистолет ПМ или револьвер
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 362u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // armed_firearm_shotgun: в слоте хвата держится обрез или дробовик
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 4u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // armed_firearm_rifle: в слоте хвата держится нарезной автомат
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 200u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // armed_firearm_karkaroff: в слоте хвата держится пистолет Каркарова
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 87u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // armed_firearm_chizh: в слоте хвата держится помповый дробовик ЧИЖ-3
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 130u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // armed_firearm_eralash: в слоте хвата держится автомат Ералашникова
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, true, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 159u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // no_spare_filter: в сумке нет запасного сухого фильтра для ИП-4
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 424u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_water_bottle: в сумке есть бутылка чистой воды
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, true, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 424u}}, CondAtom{CondAtomKind::Bag, CondRole::Self, true, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 139u}}, CondAtom{}, CondAtom{}}},  // no_water_bottle: в сумке нет ни обычной ни фильтрованной воды
 }};
 
 inline constexpr std::array<const char*, kCondCount> kCondIds = {{
@@ -292,6 +301,15 @@ inline constexpr std::array<const char*, kCondCount> kCondIds = {{
     "has_gasmask_filter",
     "has_gas_sample_ampoule",
     "has_blueprint_t3",
+    "armed_firearm_pistol",
+    "armed_firearm_shotgun",
+    "armed_firearm_rifle",
+    "armed_firearm_karkaroff",
+    "armed_firearm_chizh",
+    "armed_firearm_eralash",
+    "no_spare_filter",
+    "has_water_bottle",
+    "no_water_bottle",
 }};
 
 } // namespace giga::game

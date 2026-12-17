@@ -17,9 +17,9 @@ namespace giga::game {
 
 using DialogueId = std::uint16_t;
 inline constexpr DialogueId kNoDialogue = 0xFFFFu;
-inline constexpr std::size_t kDialogueCount = 284;
-inline constexpr std::size_t kDialogueNodeRows = 1539;
-inline constexpr std::size_t kDialogueAnswerCount = 345;
+inline constexpr std::size_t kDialogueCount = 289;
+inline constexpr std::size_t kDialogueNodeRows = 1564;
+inline constexpr std::size_t kDialogueAnswerCount = 355;
 inline constexpr std::size_t kDialogueEntryCount = 1;
 inline constexpr std::size_t kDialogueAnyOf = 2;
 
@@ -49,290 +49,295 @@ struct DialogueEntry {
 };
 
 inline constexpr std::array<DialogueNode, kDialogueCount> kDialogueNodes = {{
-    DialogueNode{0, 10, DialogueShow::Text},  // meeting
-    DialogueNode{0, 10, DialogueShow::Text},  // chat
-    DialogueNode{10, 12, DialogueShow::Fork},  // quest
-    DialogueNode{0, 10, DialogueShow::Text},  // q_silent
-    DialogueNode{22, 2, DialogueShow::Fork},  // q_idle
-    DialogueNode{0, 10, DialogueShow::Text},  // q_nowork
-    DialogueNode{0, 10, DialogueShow::Text},  // q_broke
-    DialogueNode{0, 10, DialogueShow::Text},  // q_ask_heal
-    DialogueNode{0, 10, DialogueShow::Text},  // q_ask_water
-    DialogueNode{0, 10, DialogueShow::Text},  // q_ask_food
-    DialogueNode{0, 10, DialogueShow::Text},  // q_ask_ammo
-    DialogueNode{0, 10, DialogueShow::Text},  // q_ask_gear
-    DialogueNode{0, 10, DialogueShow::Text},  // q_wait
-    DialogueNode{0, 10, DialogueShow::Text},  // q_done
-    DialogueNode{0, 10, DialogueShow::Text},  // q_owed
-    DialogueNode{0, 10, DialogueShow::Text},  // q_rest
-    DialogueNode{0, 10, DialogueShow::Text},  // q_notgiven
-    DialogueNode{24, 3, DialogueShow::Text},  // play
-    DialogueNode{27, 3, DialogueShow::Fork},  // dice
-    DialogueNode{24, 3, DialogueShow::Text},  // d_partner
-    DialogueNode{24, 3, DialogueShow::Text},  // d_self
-    DialogueNode{30, 2, DialogueShow::Text},  // d_turn
-    DialogueNode{32, 2, DialogueShow::Fork},  // d_roll
-    DialogueNode{34, 3, DialogueShow::Text},  // d_rolled
-    DialogueNode{24, 3, DialogueShow::Text},  // d_bust
-    DialogueNode{37, 3, DialogueShow::Fork},  // d_hold
-    DialogueNode{40, 2, DialogueShow::Text},  // d_win
-    DialogueNode{42, 2, DialogueShow::Text},  // d_lose
-    DialogueNode{24, 3, DialogueShow::Text},  // d_draw
-    DialogueNode{44, 1, DialogueShow::Fork},  // d_leave
-    DialogueNode{24, 3, DialogueShow::Text},  // d_lost
-    DialogueNode{0, 10, DialogueShow::Text},  // samosbor_warn
-    DialogueNode{227, 11, DialogueShow::Text},  // gasmask_ack
-    DialogueNode{45, 3, DialogueShow::Fork},  // dice31
-    DialogueNode{48, 2, DialogueShow::Text},  // d31_turn
-    DialogueNode{50, 2, DialogueShow::Fork},  // d31_roll
-    DialogueNode{52, 3, DialogueShow::Text},  // d31_rolled
-    DialogueNode{55, 3, DialogueShow::Fork},  // d31_hold
-    DialogueNode{58, 1, DialogueShow::Fork},  // d31_leave
-    DialogueNode{227, 11, DialogueShow::Text},  // liq_armor_ack
-    DialogueNode{227, 11, DialogueShow::Text},  // hermetic_talk
-    DialogueNode{227, 11, DialogueShow::Text},  // gas_warn
-    DialogueNode{227, 11, DialogueShow::Text},  // smoke_warn
-    DialogueNode{227, 11, DialogueShow::Text},  // flood_warn
-    DialogueNode{59, 14, DialogueShow::Text},  // ask_block
-    DialogueNode{59, 14, DialogueShow::Text},  // lore_floor
-    DialogueNode{59, 14, DialogueShow::Text},  // lore_filters
-    DialogueNode{59, 14, DialogueShow::Text},  // lore_missing
-    DialogueNode{59, 14, DialogueShow::Text},  // lore_samples
-    DialogueNode{59, 14, DialogueShow::Text},  // lore_smuggle
-    DialogueNode{59, 14, DialogueShow::Text},  // lore_hermetic
-    DialogueNode{59, 14, DialogueShow::Text},  // lore_shortcuts
-    DialogueNode{73, 10, DialogueShow::Text},  // ask_floors
-    DialogueNode{249, 6, DialogueShow::Text},  // lore_padic
-    DialogueNode{249, 6, DialogueShow::Text},  // lore_khrushi
-    DialogueNode{271, 10, DialogueShow::Text},  // lore_blame
-    DialogueNode{73, 10, DialogueShow::Text},  // lore_lifts
-    DialogueNode{83, 10, DialogueShow::Text},  // ask_infra
-    DialogueNode{83, 10, DialogueShow::Text},  // lore_power
-    DialogueNode{83, 10, DialogueShow::Text},  // lore_pipes
-    DialogueNode{83, 10, DialogueShow::Text},  // lore_vent
-    DialogueNode{83, 10, DialogueShow::Text},  // lore_bunker
-    DialogueNode{93, 16, DialogueShow::Text},  // ask_survival
-    DialogueNode{93, 16, DialogueShow::Text},  // lore_medpost
-    DialogueNode{93, 16, DialogueShow::Text},  // lore_barter_prices
-    DialogueNode{93, 16, DialogueShow::Text},  // lore_craft_benches
-    DialogueNode{93, 16, DialogueShow::Text},  // lore_samosbor_signs
-    DialogueNode{0, 10, DialogueShow::Text},  // samosbor_warn_talk
-    DialogueNode{109, 2, DialogueShow::Fork},  // unmasked_fork
-    DialogueNode{227, 11, DialogueShow::Text},  // gas_unmasked_warn
-    DialogueNode{227, 11, DialogueShow::Text},  // smoke_unmasked_warn
-    DialogueNode{111, 2, DialogueShow::Fork},  // station_fork
-    DialogueNode{227, 11, DialogueShow::Text},  // workshop_talk
-    DialogueNode{227, 11, DialogueShow::Text},  // medbay_talk
-    DialogueNode{238, 11, DialogueShow::Text},  // lore_flashlight
-    DialogueNode{113, 2, DialogueShow::Fork},  // tools_fork
-    DialogueNode{238, 11, DialogueShow::Text},  // lore_wrench
-    DialogueNode{238, 11, DialogueShow::Text},  // lore_crowbar
-    DialogueNode{115, 2, DialogueShow::Fork},  // rig_fork
-    DialogueNode{238, 11, DialogueShow::Text},  // lore_scout_rig
-    DialogueNode{238, 11, DialogueShow::Text},  // lore_heavy_rig
-    DialogueNode{117, 19, DialogueShow::Text},  // ask_deep
-    DialogueNode{117, 19, DialogueShow::Text},  // lore_will_seam
-    DialogueNode{117, 19, DialogueShow::Text},  // lore_signals
-    DialogueNode{117, 19, DialogueShow::Text},  // lore_blame_core
-    DialogueNode{117, 19, DialogueShow::Text},  // lore_endurance
-    DialogueNode{117, 19, DialogueShow::Text},  // lore_vitality
-    DialogueNode{117, 19, DialogueShow::Text},  // lore_survivor
-    DialogueNode{117, 19, DialogueShow::Text},  // lore_instinct
-    DialogueNode{73, 10, DialogueShow::Text},  // lore_upper_beams
-    DialogueNode{73, 10, DialogueShow::Text},  // lore_shaft_jumps
-    DialogueNode{136, 2, DialogueShow::Fork},  // breach_fork
-    DialogueNode{73, 10, DialogueShow::Text},  // lore_breach_agility
-    DialogueNode{73, 10, DialogueShow::Text},  // lore_breach_force
-    DialogueNode{83, 10, DialogueShow::Text},  // lore_heavy_seal
-    DialogueNode{93, 16, DialogueShow::Text},  // lore_no_gasmask
-    DialogueNode{93, 16, DialogueShow::Text},  // lore_no_chem_gear
-    DialogueNode{138, 7, DialogueShow::Text},  // ask_boiler
-    DialogueNode{138, 7, DialogueShow::Text},  // lore_boiler_steam
-    DialogueNode{138, 7, DialogueShow::Text},  // lore_boiler_mains
-    DialogueNode{145, 2, DialogueShow::Fork},  // boiler_gear_fork
-    DialogueNode{138, 7, DialogueShow::Text},  // lore_boiler_valve
-    DialogueNode{138, 7, DialogueShow::Text},  // lore_boiler_manometer
-    DialogueNode{138, 7, DialogueShow::Text},  // lore_boiler_shift
-    DialogueNode{147, 6, DialogueShow::Text},  // ask_collector
-    DialogueNode{147, 6, DialogueShow::Text},  // lore_collector_acid
-    DialogueNode{147, 6, DialogueShow::Text},  // lore_collector_divers
-    DialogueNode{153, 2, DialogueShow::Fork},  // collector_gear_fork
-    DialogueNode{147, 6, DialogueShow::Text},  // lore_collector_diver_tag
-    DialogueNode{147, 6, DialogueShow::Text},  // lore_collector_impeller
-    DialogueNode{147, 6, DialogueShow::Text},  // lore_collector_acid_warn
-    DialogueNode{155, 7, DialogueShow::Text},  // ask_archive
-    DialogueNode{155, 7, DialogueShow::Text},  // lore_archive_evm
-    DialogueNode{155, 7, DialogueShow::Text},  // lore_archive_cryo
-    DialogueNode{162, 2, DialogueShow::Fork},  // archive_gear_fork
-    DialogueNode{155, 7, DialogueShow::Text},  // lore_archive_permit
-    DialogueNode{155, 7, DialogueShow::Text},  // lore_archive_board
-    DialogueNode{155, 7, DialogueShow::Text},  // lore_archive_vault
-    DialogueNode{164, 18, DialogueShow::Text},  // ask_routes
-    DialogueNode{164, 18, DialogueShow::Text},  // route_khrushi_boiler
-    DialogueNode{164, 18, DialogueShow::Text},  // route_boiler_collector
-    DialogueNode{164, 18, DialogueShow::Text},  // route_collector_padic
-    DialogueNode{164, 18, DialogueShow::Text},  // route_padic_blame
-    DialogueNode{164, 18, DialogueShow::Text},  // route_blame_archive
-    DialogueNode{164, 18, DialogueShow::Text},  // route_archive_khrushi
-    DialogueNode{182, 2, DialogueShow::Fork},  // hazard_gasfire_fork
-    DialogueNode{83, 10, DialogueShow::Text},  // lore_methane_warn
-    DialogueNode{83, 10, DialogueShow::Text},  // lore_fire_warn
-    DialogueNode{83, 10, DialogueShow::Text},  // lore_aftermath_check
-    DialogueNode{93, 16, DialogueShow::Text},  // lore_acid_survival
-    DialogueNode{93, 16, DialogueShow::Text},  // lore_charisma_barter
-    DialogueNode{184, 6, DialogueShow::Text},  // ask_depot
-    DialogueNode{184, 6, DialogueShow::Text},  // lore_depot_tunnels
-    DialogueNode{184, 6, DialogueShow::Text},  // lore_depot_cranes
-    DialogueNode{190, 2, DialogueShow::Fork},  // depot_gear_fork
-    DialogueNode{184, 6, DialogueShow::Text},  // lore_depot_pass
-    DialogueNode{184, 6, DialogueShow::Text},  // lore_depot_switch
-    DialogueNode{184, 6, DialogueShow::Text},  // lore_depot_welding
-    DialogueNode{192, 6, DialogueShow::Text},  // ask_hydroponics
-    DialogueNode{192, 6, DialogueShow::Text},  // lore_hydro_galleries
-    DialogueNode{192, 6, DialogueShow::Text},  // lore_hydro_sanlock
-    DialogueNode{198, 2, DialogueShow::Fork},  // hydro_gear_fork
-    DialogueNode{192, 6, DialogueShow::Text},  // lore_hydro_spore
-    DialogueNode{192, 6, DialogueShow::Text},  // lore_hydro_substrate
-    DialogueNode{192, 6, DialogueShow::Text},  // lore_hydro_lab
-    DialogueNode{200, 5, DialogueShow::Text},  // ask_conduit
-    DialogueNode{200, 5, DialogueShow::Text},  // lore_conduit_caissons
-    DialogueNode{200, 5, DialogueShow::Text},  // lore_conduit_pockets
-    DialogueNode{200, 5, DialogueShow::Text},  // lore_conduit_catwalks
-    DialogueNode{205, 3, DialogueShow::Fork},  // conduit_vet_fork
-    DialogueNode{200, 5, DialogueShow::Text},  // lore_conduit_vet
-    DialogueNode{200, 5, DialogueShow::Text},  // lore_conduit_diver
-    DialogueNode{200, 5, DialogueShow::Text},  // lore_conduit_rookie
-    DialogueNode{164, 18, DialogueShow::Text},  // route_collector_depot
-    DialogueNode{164, 18, DialogueShow::Text},  // route_depot_conduit
-    DialogueNode{164, 18, DialogueShow::Text},  // route_archive_hydro
-    DialogueNode{164, 18, DialogueShow::Text},  // route_hydro_khrushi
-    DialogueNode{208, 7, DialogueShow::Text},  // ask_standing
-    DialogueNode{215, 4, DialogueShow::Fork},  // relation_fork
-    DialogueNode{208, 7, DialogueShow::Text},  // lore_rel_trusted
-    DialogueNode{208, 7, DialogueShow::Text},  // lore_rel_friendly
-    DialogueNode{208, 7, DialogueShow::Text},  // lore_rel_hostile
-    DialogueNode{208, 7, DialogueShow::Text},  // lore_rel_neutral
-    DialogueNode{219, 5, DialogueShow::Fork},  // deed_fork
-    DialogueNode{208, 7, DialogueShow::Text},  // lore_deed_healer
-    DialogueNode{208, 7, DialogueShow::Text},  // lore_deed_killer
-    DialogueNode{208, 7, DialogueShow::Text},  // lore_deed_robber
-    DialogueNode{208, 7, DialogueShow::Text},  // lore_deed_brawler
-    DialogueNode{208, 7, DialogueShow::Text},  // lore_deed_clean
-    DialogueNode{224, 3, DialogueShow::Fork},  // rank_fork
-    DialogueNode{208, 7, DialogueShow::Text},  // lore_rank_elder
-    DialogueNode{208, 7, DialogueShow::Text},  // lore_rank_seasoned
-    DialogueNode{208, 7, DialogueShow::Text},  // lore_rank_green
-    DialogueNode{93, 16, DialogueShow::Text},  // lore_ai2_kit
-    DialogueNode{93, 16, DialogueShow::Text},  // lore_ammonia_field
-    DialogueNode{117, 19, DialogueShow::Text},  // lore_fog_detector
-    DialogueNode{117, 19, DialogueShow::Text},  // lore_radio_band
-    DialogueNode{117, 19, DialogueShow::Text},  // lore_alarm_schedule
-    DialogueNode{117, 19, DialogueShow::Text},  // lore_veretar_probe
-    DialogueNode{83, 10, DialogueShow::Text},  // lore_epoxy_seal
-    DialogueNode{83, 10, DialogueShow::Text},  // lore_starter_coil
-    DialogueNode{0, 10, DialogueShow::Text},  // lore_nest_warn
-    DialogueNode{138, 7, DialogueShow::Text},  // lore_boiler_stoker_ack
-    DialogueNode{155, 7, DialogueShow::Text},  // lore_archive_sysop_ack
-    DialogueNode{0, 10, DialogueShow::Text},  // lore_hs
-    DialogueNode{164, 18, DialogueShow::Text},  // brief_faction
-    DialogueNode{249, 6, DialogueShow::Text},  // react_note_khrushi
-    DialogueNode{138, 7, DialogueShow::Text},  // react_note_boiler
-    DialogueNode{155, 7, DialogueShow::Text},  // react_note_archive
-    DialogueNode{147, 6, DialogueShow::Text},  // react_note_collector
-    DialogueNode{192, 6, DialogueShow::Text},  // react_note_hydro
-    DialogueNode{259, 12, DialogueShow::Text},  // react_note_infirmary
-    DialogueNode{259, 12, DialogueShow::Text},  // react_note_substation
-    DialogueNode{184, 6, DialogueShow::Text},  // react_note_depot
-    DialogueNode{249, 6, DialogueShow::Text},  // react_note_padic
-    DialogueNode{117, 19, DialogueShow::Text},  // react_note_blame
-    DialogueNode{227, 11, DialogueShow::Text},  // ask_status
-    DialogueNode{227, 11, DialogueShow::Text},  // status_calm
-    DialogueNode{238, 11, DialogueShow::Text},  // ask_gear_tips
-    DialogueNode{238, 11, DialogueShow::Text},  // lore_bunker_lantern
-    DialogueNode{238, 11, DialogueShow::Text},  // lore_soldering_iron
-    DialogueNode{238, 11, DialogueShow::Text},  // lore_cultist_robe
-    DialogueNode{238, 11, DialogueShow::Text},  // lore_heavy_armor
-    DialogueNode{249, 6, DialogueShow::Text},  // ask_floors_living
-    DialogueNode{255, 4, DialogueShow::Text},  // ask_floors_industrial
-    DialogueNode{259, 12, DialogueShow::Text},  // ask_floors_upper
-    DialogueNode{271, 10, DialogueShow::Text},  // ask_floors_deep
-    DialogueNode{259, 12, DialogueShow::Text},  // lore_infirmary
-    DialogueNode{259, 12, DialogueShow::Text},  // lore_substation
-    DialogueNode{271, 10, DialogueShow::Text},  // lore_metro
-    DialogueNode{271, 10, DialogueShow::Text},  // lore_reactor
-    DialogueNode{271, 10, DialogueShow::Text},  // lore_slaughterhouse
-    DialogueNode{227, 11, DialogueShow::Text},  // kitchen_talk
-    DialogueNode{281, 6, DialogueShow::Fork},  // partner_faction_fork
-    DialogueNode{208, 7, DialogueShow::Text},  // lore_who_citizens
-    DialogueNode{208, 7, DialogueShow::Text},  // lore_who_liquidators
-    DialogueNode{208, 7, DialogueShow::Text},  // lore_who_cultists
-    DialogueNode{208, 7, DialogueShow::Text},  // lore_who_scientists
-    DialogueNode{208, 7, DialogueShow::Text},  // lore_who_wild
-    DialogueNode{287, 4, DialogueShow::Text},  // ask_metro
-    DialogueNode{287, 4, DialogueShow::Text},  // lore_metro_marble
-    DialogueNode{287, 4, DialogueShow::Text},  // lore_metro_vagons
-    DialogueNode{287, 4, DialogueShow::Text},  // lore_metro_zavaly
-    DialogueNode{291, 4, DialogueShow::Text},  // ask_reactor
-    DialogueNode{291, 4, DialogueShow::Text},  // lore_reactor_bshu
-    DialogueNode{291, 4, DialogueShow::Text},  // lore_reactor_moat
-    DialogueNode{291, 4, DialogueShow::Text},  // lore_reactor_dose
-    DialogueNode{295, 5, DialogueShow::Text},  // ask_upper_floors
-    DialogueNode{300, 4, DialogueShow::Text},  // ask_infirmary
-    DialogueNode{300, 4, DialogueShow::Text},  // lore_infirmary_quarantine
-    DialogueNode{300, 4, DialogueShow::Text},  // lore_infirmary_autoclave
-    DialogueNode{300, 4, DialogueShow::Text},  // lore_infirmary_storage
-    DialogueNode{304, 4, DialogueShow::Text},  // ask_substation
-    DialogueNode{304, 4, DialogueShow::Text},  // lore_substation_oil
-    DialogueNode{304, 4, DialogueShow::Text},  // lore_substation_cables
-    DialogueNode{304, 4, DialogueShow::Text},  // lore_substation_rust_tin
-    DialogueNode{308, 7, DialogueShow::Text},  // ask_bazaar
-    DialogueNode{308, 7, DialogueShow::Text},  // lore_bazaar_shanghai
-    DialogueNode{308, 7, DialogueShow::Text},  // lore_bazaar_lavki
-    DialogueNode{308, 7, DialogueShow::Text},  // lore_bazaar_lathe
-    DialogueNode{308, 7, DialogueShow::Text},  // lore_bazaar_smuggle
-    DialogueNode{315, 4, DialogueShow::Text},  // ask_slaughterhouse
-    DialogueNode{315, 4, DialogueShow::Text},  // lore_slaughter_drains
-    DialogueNode{315, 4, DialogueShow::Text},  // lore_slaughter_blood_acid
-    DialogueNode{315, 4, DialogueShow::Text},  // lore_slaughter_water
-    DialogueNode{93, 16, DialogueShow::Text},  // lore_pseudolift
-    DialogueNode{93, 16, DialogueShow::Text},  // lore_samosbor_kinds
-    DialogueNode{93, 16, DialogueShow::Text},  // lore_stone_threats
-    DialogueNode{319, 3, DialogueShow::Text},  // hermetic_panic
-    DialogueNode{322, 2, DialogueShow::Text},  // hermetic_debate
-    DialogueNode{271, 10, DialogueShow::Text},  // lore_cryo_vault
-    DialogueNode{259, 12, DialogueShow::Text},  // lore_upper_new
-    DialogueNode{238, 11, DialogueShow::Text},  // lore_seam_gifts
-    DialogueNode{238, 11, DialogueShow::Text},  // lore_axes
-    DialogueNode{324, 4, DialogueShow::Text},  // ask_clinic_lab
-    DialogueNode{324, 4, DialogueShow::Text},  // lore_clinic_chambers
-    DialogueNode{324, 4, DialogueShow::Text},  // lore_clinic_acid_s2
-    DialogueNode{324, 4, DialogueShow::Text},  // lore_clinic_contract
-    DialogueNode{328, 4, DialogueShow::Text},  // ask_vent_tower
-    DialogueNode{328, 4, DialogueShow::Text},  // lore_vent_shafts
-    DialogueNode{328, 4, DialogueShow::Text},  // lore_vent_speed_route
-    DialogueNode{328, 4, DialogueShow::Text},  // lore_vent_relay_secret
-    DialogueNode{332, 4, DialogueShow::Text},  // ask_laundry
-    DialogueNode{332, 4, DialogueShow::Text},  // lore_laundry_decon
-    DialogueNode{332, 4, DialogueShow::Text},  // lore_laundry_acid_chem
-    DialogueNode{332, 4, DialogueShow::Text},  // lore_laundry_stash_s1
-    DialogueNode{336, 4, DialogueShow::Text},  // ask_cantina
-    DialogueNode{336, 4, DialogueShow::Text},  // lore_cantina_hall
-    DialogueNode{336, 4, DialogueShow::Text},  // lore_cantina_barter_deal
-    DialogueNode{336, 4, DialogueShow::Text},  // lore_cantina_cold_stash
-    DialogueNode{340, 5, DialogueShow::Text},  // ask_cryo_vault
-    DialogueNode{340, 5, DialogueShow::Text},  // lore_cryo_tanks
-    DialogueNode{340, 5, DialogueShow::Text},  // lore_cryo_filters
-    DialogueNode{340, 5, DialogueShow::Text},  // lore_cryo_t3_secret
-    DialogueNode{340, 5, DialogueShow::Text},  // lore_cryo_rush
-    DialogueNode{308, 7, DialogueShow::Text},  // lore_bazaar_cha4
-    DialogueNode{308, 7, DialogueShow::Text},  // lore_bazaar_cha6
-    DialogueNode{117, 19, DialogueShow::Text},  // lore_deep_will6
-    DialogueNode{117, 19, DialogueShow::Text},  // lore_deep_end6
-    DialogueNode{117, 19, DialogueShow::Text},  // lore_deep_vit6
-    DialogueNode{164, 18, DialogueShow::Text},  // route_clinic_cryo
-    DialogueNode{164, 18, DialogueShow::Text},  // route_vent_boiler
-    DialogueNode{164, 18, DialogueShow::Text},  // route_laundry_collector
-    DialogueNode{164, 18, DialogueShow::Text},  // route_cantina_bazaar
+    DialogueNode{0, 16, DialogueShow::Text},  // meeting
+    DialogueNode{0, 16, DialogueShow::Text},  // chat
+    DialogueNode{16, 12, DialogueShow::Fork},  // quest
+    DialogueNode{0, 16, DialogueShow::Text},  // q_silent
+    DialogueNode{28, 2, DialogueShow::Fork},  // q_idle
+    DialogueNode{0, 16, DialogueShow::Text},  // q_nowork
+    DialogueNode{0, 16, DialogueShow::Text},  // q_broke
+    DialogueNode{0, 16, DialogueShow::Text},  // q_ask_heal
+    DialogueNode{0, 16, DialogueShow::Text},  // q_ask_water
+    DialogueNode{0, 16, DialogueShow::Text},  // q_ask_food
+    DialogueNode{0, 16, DialogueShow::Text},  // q_ask_ammo
+    DialogueNode{0, 16, DialogueShow::Text},  // q_ask_gear
+    DialogueNode{0, 16, DialogueShow::Text},  // q_wait
+    DialogueNode{0, 16, DialogueShow::Text},  // q_done
+    DialogueNode{0, 16, DialogueShow::Text},  // q_owed
+    DialogueNode{0, 16, DialogueShow::Text},  // q_rest
+    DialogueNode{0, 16, DialogueShow::Text},  // q_notgiven
+    DialogueNode{30, 3, DialogueShow::Text},  // play
+    DialogueNode{33, 3, DialogueShow::Fork},  // dice
+    DialogueNode{30, 3, DialogueShow::Text},  // d_partner
+    DialogueNode{30, 3, DialogueShow::Text},  // d_self
+    DialogueNode{36, 2, DialogueShow::Text},  // d_turn
+    DialogueNode{38, 2, DialogueShow::Fork},  // d_roll
+    DialogueNode{40, 3, DialogueShow::Text},  // d_rolled
+    DialogueNode{30, 3, DialogueShow::Text},  // d_bust
+    DialogueNode{43, 3, DialogueShow::Fork},  // d_hold
+    DialogueNode{46, 2, DialogueShow::Text},  // d_win
+    DialogueNode{48, 2, DialogueShow::Text},  // d_lose
+    DialogueNode{30, 3, DialogueShow::Text},  // d_draw
+    DialogueNode{50, 1, DialogueShow::Fork},  // d_leave
+    DialogueNode{30, 3, DialogueShow::Text},  // d_lost
+    DialogueNode{0, 16, DialogueShow::Text},  // samosbor_warn
+    DialogueNode{233, 13, DialogueShow::Text},  // gasmask_ack
+    DialogueNode{51, 3, DialogueShow::Fork},  // dice31
+    DialogueNode{54, 2, DialogueShow::Text},  // d31_turn
+    DialogueNode{56, 2, DialogueShow::Fork},  // d31_roll
+    DialogueNode{58, 3, DialogueShow::Text},  // d31_rolled
+    DialogueNode{61, 3, DialogueShow::Fork},  // d31_hold
+    DialogueNode{64, 1, DialogueShow::Fork},  // d31_leave
+    DialogueNode{233, 13, DialogueShow::Text},  // liq_armor_ack
+    DialogueNode{233, 13, DialogueShow::Text},  // hermetic_talk
+    DialogueNode{233, 13, DialogueShow::Text},  // gas_warn
+    DialogueNode{233, 13, DialogueShow::Text},  // smoke_warn
+    DialogueNode{233, 13, DialogueShow::Text},  // flood_warn
+    DialogueNode{65, 14, DialogueShow::Text},  // ask_block
+    DialogueNode{65, 14, DialogueShow::Text},  // lore_floor
+    DialogueNode{65, 14, DialogueShow::Text},  // lore_filters
+    DialogueNode{65, 14, DialogueShow::Text},  // lore_missing
+    DialogueNode{65, 14, DialogueShow::Text},  // lore_samples
+    DialogueNode{65, 14, DialogueShow::Text},  // lore_smuggle
+    DialogueNode{65, 14, DialogueShow::Text},  // lore_hermetic
+    DialogueNode{65, 14, DialogueShow::Text},  // lore_shortcuts
+    DialogueNode{79, 10, DialogueShow::Text},  // ask_floors
+    DialogueNode{257, 6, DialogueShow::Text},  // lore_padic
+    DialogueNode{257, 6, DialogueShow::Text},  // lore_khrushi
+    DialogueNode{279, 10, DialogueShow::Text},  // lore_blame
+    DialogueNode{79, 10, DialogueShow::Text},  // lore_lifts
+    DialogueNode{89, 10, DialogueShow::Text},  // ask_infra
+    DialogueNode{89, 10, DialogueShow::Text},  // lore_power
+    DialogueNode{89, 10, DialogueShow::Text},  // lore_pipes
+    DialogueNode{89, 10, DialogueShow::Text},  // lore_vent
+    DialogueNode{89, 10, DialogueShow::Text},  // lore_bunker
+    DialogueNode{99, 16, DialogueShow::Text},  // ask_survival
+    DialogueNode{99, 16, DialogueShow::Text},  // lore_medpost
+    DialogueNode{99, 16, DialogueShow::Text},  // lore_barter_prices
+    DialogueNode{99, 16, DialogueShow::Text},  // lore_craft_benches
+    DialogueNode{99, 16, DialogueShow::Text},  // lore_samosbor_signs
+    DialogueNode{0, 16, DialogueShow::Text},  // samosbor_warn_talk
+    DialogueNode{115, 2, DialogueShow::Fork},  // unmasked_fork
+    DialogueNode{233, 13, DialogueShow::Text},  // gas_unmasked_warn
+    DialogueNode{233, 13, DialogueShow::Text},  // smoke_unmasked_warn
+    DialogueNode{117, 2, DialogueShow::Fork},  // station_fork
+    DialogueNode{233, 13, DialogueShow::Text},  // workshop_talk
+    DialogueNode{233, 13, DialogueShow::Text},  // medbay_talk
+    DialogueNode{246, 11, DialogueShow::Text},  // lore_flashlight
+    DialogueNode{119, 2, DialogueShow::Fork},  // tools_fork
+    DialogueNode{246, 11, DialogueShow::Text},  // lore_wrench
+    DialogueNode{246, 11, DialogueShow::Text},  // lore_crowbar
+    DialogueNode{121, 2, DialogueShow::Fork},  // rig_fork
+    DialogueNode{246, 11, DialogueShow::Text},  // lore_scout_rig
+    DialogueNode{246, 11, DialogueShow::Text},  // lore_heavy_rig
+    DialogueNode{123, 19, DialogueShow::Text},  // ask_deep
+    DialogueNode{123, 19, DialogueShow::Text},  // lore_will_seam
+    DialogueNode{123, 19, DialogueShow::Text},  // lore_signals
+    DialogueNode{123, 19, DialogueShow::Text},  // lore_blame_core
+    DialogueNode{123, 19, DialogueShow::Text},  // lore_endurance
+    DialogueNode{123, 19, DialogueShow::Text},  // lore_vitality
+    DialogueNode{123, 19, DialogueShow::Text},  // lore_survivor
+    DialogueNode{123, 19, DialogueShow::Text},  // lore_instinct
+    DialogueNode{79, 10, DialogueShow::Text},  // lore_upper_beams
+    DialogueNode{79, 10, DialogueShow::Text},  // lore_shaft_jumps
+    DialogueNode{142, 2, DialogueShow::Fork},  // breach_fork
+    DialogueNode{79, 10, DialogueShow::Text},  // lore_breach_agility
+    DialogueNode{79, 10, DialogueShow::Text},  // lore_breach_force
+    DialogueNode{89, 10, DialogueShow::Text},  // lore_heavy_seal
+    DialogueNode{99, 16, DialogueShow::Text},  // lore_no_gasmask
+    DialogueNode{99, 16, DialogueShow::Text},  // lore_no_chem_gear
+    DialogueNode{144, 7, DialogueShow::Text},  // ask_boiler
+    DialogueNode{144, 7, DialogueShow::Text},  // lore_boiler_steam
+    DialogueNode{144, 7, DialogueShow::Text},  // lore_boiler_mains
+    DialogueNode{151, 2, DialogueShow::Fork},  // boiler_gear_fork
+    DialogueNode{144, 7, DialogueShow::Text},  // lore_boiler_valve
+    DialogueNode{144, 7, DialogueShow::Text},  // lore_boiler_manometer
+    DialogueNode{144, 7, DialogueShow::Text},  // lore_boiler_shift
+    DialogueNode{153, 6, DialogueShow::Text},  // ask_collector
+    DialogueNode{153, 6, DialogueShow::Text},  // lore_collector_acid
+    DialogueNode{153, 6, DialogueShow::Text},  // lore_collector_divers
+    DialogueNode{159, 2, DialogueShow::Fork},  // collector_gear_fork
+    DialogueNode{153, 6, DialogueShow::Text},  // lore_collector_diver_tag
+    DialogueNode{153, 6, DialogueShow::Text},  // lore_collector_impeller
+    DialogueNode{153, 6, DialogueShow::Text},  // lore_collector_acid_warn
+    DialogueNode{161, 7, DialogueShow::Text},  // ask_archive
+    DialogueNode{161, 7, DialogueShow::Text},  // lore_archive_evm
+    DialogueNode{161, 7, DialogueShow::Text},  // lore_archive_cryo
+    DialogueNode{168, 2, DialogueShow::Fork},  // archive_gear_fork
+    DialogueNode{161, 7, DialogueShow::Text},  // lore_archive_permit
+    DialogueNode{161, 7, DialogueShow::Text},  // lore_archive_board
+    DialogueNode{161, 7, DialogueShow::Text},  // lore_archive_vault
+    DialogueNode{170, 18, DialogueShow::Text},  // ask_routes
+    DialogueNode{170, 18, DialogueShow::Text},  // route_khrushi_boiler
+    DialogueNode{170, 18, DialogueShow::Text},  // route_boiler_collector
+    DialogueNode{170, 18, DialogueShow::Text},  // route_collector_padic
+    DialogueNode{170, 18, DialogueShow::Text},  // route_padic_blame
+    DialogueNode{170, 18, DialogueShow::Text},  // route_blame_archive
+    DialogueNode{170, 18, DialogueShow::Text},  // route_archive_khrushi
+    DialogueNode{188, 2, DialogueShow::Fork},  // hazard_gasfire_fork
+    DialogueNode{89, 10, DialogueShow::Text},  // lore_methane_warn
+    DialogueNode{89, 10, DialogueShow::Text},  // lore_fire_warn
+    DialogueNode{89, 10, DialogueShow::Text},  // lore_aftermath_check
+    DialogueNode{99, 16, DialogueShow::Text},  // lore_acid_survival
+    DialogueNode{99, 16, DialogueShow::Text},  // lore_charisma_barter
+    DialogueNode{190, 6, DialogueShow::Text},  // ask_depot
+    DialogueNode{190, 6, DialogueShow::Text},  // lore_depot_tunnels
+    DialogueNode{190, 6, DialogueShow::Text},  // lore_depot_cranes
+    DialogueNode{196, 2, DialogueShow::Fork},  // depot_gear_fork
+    DialogueNode{190, 6, DialogueShow::Text},  // lore_depot_pass
+    DialogueNode{190, 6, DialogueShow::Text},  // lore_depot_switch
+    DialogueNode{190, 6, DialogueShow::Text},  // lore_depot_welding
+    DialogueNode{198, 6, DialogueShow::Text},  // ask_hydroponics
+    DialogueNode{198, 6, DialogueShow::Text},  // lore_hydro_galleries
+    DialogueNode{198, 6, DialogueShow::Text},  // lore_hydro_sanlock
+    DialogueNode{204, 2, DialogueShow::Fork},  // hydro_gear_fork
+    DialogueNode{198, 6, DialogueShow::Text},  // lore_hydro_spore
+    DialogueNode{198, 6, DialogueShow::Text},  // lore_hydro_substrate
+    DialogueNode{198, 6, DialogueShow::Text},  // lore_hydro_lab
+    DialogueNode{206, 5, DialogueShow::Text},  // ask_conduit
+    DialogueNode{206, 5, DialogueShow::Text},  // lore_conduit_caissons
+    DialogueNode{206, 5, DialogueShow::Text},  // lore_conduit_pockets
+    DialogueNode{206, 5, DialogueShow::Text},  // lore_conduit_catwalks
+    DialogueNode{211, 3, DialogueShow::Fork},  // conduit_vet_fork
+    DialogueNode{206, 5, DialogueShow::Text},  // lore_conduit_vet
+    DialogueNode{206, 5, DialogueShow::Text},  // lore_conduit_diver
+    DialogueNode{206, 5, DialogueShow::Text},  // lore_conduit_rookie
+    DialogueNode{170, 18, DialogueShow::Text},  // route_collector_depot
+    DialogueNode{170, 18, DialogueShow::Text},  // route_depot_conduit
+    DialogueNode{170, 18, DialogueShow::Text},  // route_archive_hydro
+    DialogueNode{170, 18, DialogueShow::Text},  // route_hydro_khrushi
+    DialogueNode{214, 7, DialogueShow::Text},  // ask_standing
+    DialogueNode{221, 4, DialogueShow::Fork},  // relation_fork
+    DialogueNode{214, 7, DialogueShow::Text},  // lore_rel_trusted
+    DialogueNode{214, 7, DialogueShow::Text},  // lore_rel_friendly
+    DialogueNode{214, 7, DialogueShow::Text},  // lore_rel_hostile
+    DialogueNode{214, 7, DialogueShow::Text},  // lore_rel_neutral
+    DialogueNode{225, 5, DialogueShow::Fork},  // deed_fork
+    DialogueNode{214, 7, DialogueShow::Text},  // lore_deed_healer
+    DialogueNode{214, 7, DialogueShow::Text},  // lore_deed_killer
+    DialogueNode{214, 7, DialogueShow::Text},  // lore_deed_robber
+    DialogueNode{214, 7, DialogueShow::Text},  // lore_deed_brawler
+    DialogueNode{214, 7, DialogueShow::Text},  // lore_deed_clean
+    DialogueNode{230, 3, DialogueShow::Fork},  // rank_fork
+    DialogueNode{214, 7, DialogueShow::Text},  // lore_rank_elder
+    DialogueNode{214, 7, DialogueShow::Text},  // lore_rank_seasoned
+    DialogueNode{214, 7, DialogueShow::Text},  // lore_rank_green
+    DialogueNode{99, 16, DialogueShow::Text},  // lore_ai2_kit
+    DialogueNode{99, 16, DialogueShow::Text},  // lore_ammonia_field
+    DialogueNode{123, 19, DialogueShow::Text},  // lore_fog_detector
+    DialogueNode{123, 19, DialogueShow::Text},  // lore_radio_band
+    DialogueNode{123, 19, DialogueShow::Text},  // lore_alarm_schedule
+    DialogueNode{123, 19, DialogueShow::Text},  // lore_veretar_probe
+    DialogueNode{89, 10, DialogueShow::Text},  // lore_epoxy_seal
+    DialogueNode{89, 10, DialogueShow::Text},  // lore_starter_coil
+    DialogueNode{0, 16, DialogueShow::Text},  // lore_nest_warn
+    DialogueNode{144, 7, DialogueShow::Text},  // lore_boiler_stoker_ack
+    DialogueNode{161, 7, DialogueShow::Text},  // lore_archive_sysop_ack
+    DialogueNode{0, 16, DialogueShow::Text},  // lore_hs
+    DialogueNode{170, 18, DialogueShow::Text},  // brief_faction
+    DialogueNode{257, 6, DialogueShow::Text},  // react_note_khrushi
+    DialogueNode{144, 7, DialogueShow::Text},  // react_note_boiler
+    DialogueNode{161, 7, DialogueShow::Text},  // react_note_archive
+    DialogueNode{153, 6, DialogueShow::Text},  // react_note_collector
+    DialogueNode{198, 6, DialogueShow::Text},  // react_note_hydro
+    DialogueNode{267, 12, DialogueShow::Text},  // react_note_infirmary
+    DialogueNode{267, 12, DialogueShow::Text},  // react_note_substation
+    DialogueNode{190, 6, DialogueShow::Text},  // react_note_depot
+    DialogueNode{257, 6, DialogueShow::Text},  // react_note_padic
+    DialogueNode{123, 19, DialogueShow::Text},  // react_note_blame
+    DialogueNode{233, 13, DialogueShow::Text},  // ask_status
+    DialogueNode{233, 13, DialogueShow::Text},  // status_calm
+    DialogueNode{246, 11, DialogueShow::Text},  // ask_gear_tips
+    DialogueNode{246, 11, DialogueShow::Text},  // lore_bunker_lantern
+    DialogueNode{246, 11, DialogueShow::Text},  // lore_soldering_iron
+    DialogueNode{246, 11, DialogueShow::Text},  // lore_cultist_robe
+    DialogueNode{246, 11, DialogueShow::Text},  // lore_heavy_armor
+    DialogueNode{257, 6, DialogueShow::Text},  // ask_floors_living
+    DialogueNode{263, 4, DialogueShow::Text},  // ask_floors_industrial
+    DialogueNode{267, 12, DialogueShow::Text},  // ask_floors_upper
+    DialogueNode{279, 10, DialogueShow::Text},  // ask_floors_deep
+    DialogueNode{267, 12, DialogueShow::Text},  // lore_infirmary
+    DialogueNode{267, 12, DialogueShow::Text},  // lore_substation
+    DialogueNode{279, 10, DialogueShow::Text},  // lore_metro
+    DialogueNode{279, 10, DialogueShow::Text},  // lore_reactor
+    DialogueNode{279, 10, DialogueShow::Text},  // lore_slaughterhouse
+    DialogueNode{233, 13, DialogueShow::Text},  // kitchen_talk
+    DialogueNode{289, 6, DialogueShow::Fork},  // partner_faction_fork
+    DialogueNode{214, 7, DialogueShow::Text},  // lore_who_citizens
+    DialogueNode{214, 7, DialogueShow::Text},  // lore_who_liquidators
+    DialogueNode{214, 7, DialogueShow::Text},  // lore_who_cultists
+    DialogueNode{214, 7, DialogueShow::Text},  // lore_who_scientists
+    DialogueNode{214, 7, DialogueShow::Text},  // lore_who_wild
+    DialogueNode{295, 4, DialogueShow::Text},  // ask_metro
+    DialogueNode{295, 4, DialogueShow::Text},  // lore_metro_marble
+    DialogueNode{295, 4, DialogueShow::Text},  // lore_metro_vagons
+    DialogueNode{295, 4, DialogueShow::Text},  // lore_metro_zavaly
+    DialogueNode{299, 4, DialogueShow::Text},  // ask_reactor
+    DialogueNode{299, 4, DialogueShow::Text},  // lore_reactor_bshu
+    DialogueNode{299, 4, DialogueShow::Text},  // lore_reactor_moat
+    DialogueNode{299, 4, DialogueShow::Text},  // lore_reactor_dose
+    DialogueNode{303, 5, DialogueShow::Text},  // ask_upper_floors
+    DialogueNode{308, 4, DialogueShow::Text},  // ask_infirmary
+    DialogueNode{308, 4, DialogueShow::Text},  // lore_infirmary_quarantine
+    DialogueNode{308, 4, DialogueShow::Text},  // lore_infirmary_autoclave
+    DialogueNode{308, 4, DialogueShow::Text},  // lore_infirmary_storage
+    DialogueNode{312, 4, DialogueShow::Text},  // ask_substation
+    DialogueNode{312, 4, DialogueShow::Text},  // lore_substation_oil
+    DialogueNode{312, 4, DialogueShow::Text},  // lore_substation_cables
+    DialogueNode{312, 4, DialogueShow::Text},  // lore_substation_rust_tin
+    DialogueNode{316, 7, DialogueShow::Text},  // ask_bazaar
+    DialogueNode{316, 7, DialogueShow::Text},  // lore_bazaar_shanghai
+    DialogueNode{316, 7, DialogueShow::Text},  // lore_bazaar_lavki
+    DialogueNode{316, 7, DialogueShow::Text},  // lore_bazaar_lathe
+    DialogueNode{316, 7, DialogueShow::Text},  // lore_bazaar_smuggle
+    DialogueNode{323, 4, DialogueShow::Text},  // ask_slaughterhouse
+    DialogueNode{323, 4, DialogueShow::Text},  // lore_slaughter_drains
+    DialogueNode{323, 4, DialogueShow::Text},  // lore_slaughter_blood_acid
+    DialogueNode{323, 4, DialogueShow::Text},  // lore_slaughter_water
+    DialogueNode{99, 16, DialogueShow::Text},  // lore_pseudolift
+    DialogueNode{99, 16, DialogueShow::Text},  // lore_samosbor_kinds
+    DialogueNode{99, 16, DialogueShow::Text},  // lore_stone_threats
+    DialogueNode{327, 3, DialogueShow::Text},  // hermetic_panic
+    DialogueNode{330, 2, DialogueShow::Text},  // hermetic_debate
+    DialogueNode{279, 10, DialogueShow::Text},  // lore_cryo_vault
+    DialogueNode{267, 12, DialogueShow::Text},  // lore_upper_new
+    DialogueNode{246, 11, DialogueShow::Text},  // lore_seam_gifts
+    DialogueNode{246, 11, DialogueShow::Text},  // lore_axes
+    DialogueNode{332, 4, DialogueShow::Text},  // ask_clinic_lab
+    DialogueNode{332, 4, DialogueShow::Text},  // lore_clinic_chambers
+    DialogueNode{332, 4, DialogueShow::Text},  // lore_clinic_acid_s2
+    DialogueNode{332, 4, DialogueShow::Text},  // lore_clinic_contract
+    DialogueNode{336, 4, DialogueShow::Text},  // ask_vent_tower
+    DialogueNode{336, 4, DialogueShow::Text},  // lore_vent_shafts
+    DialogueNode{336, 4, DialogueShow::Text},  // lore_vent_speed_route
+    DialogueNode{336, 4, DialogueShow::Text},  // lore_vent_relay_secret
+    DialogueNode{340, 4, DialogueShow::Text},  // ask_laundry
+    DialogueNode{340, 4, DialogueShow::Text},  // lore_laundry_decon
+    DialogueNode{340, 4, DialogueShow::Text},  // lore_laundry_acid_chem
+    DialogueNode{340, 4, DialogueShow::Text},  // lore_laundry_stash_s1
+    DialogueNode{344, 4, DialogueShow::Text},  // ask_cantina
+    DialogueNode{344, 4, DialogueShow::Text},  // lore_cantina_hall
+    DialogueNode{344, 4, DialogueShow::Text},  // lore_cantina_barter_deal
+    DialogueNode{344, 4, DialogueShow::Text},  // lore_cantina_cold_stash
+    DialogueNode{348, 5, DialogueShow::Text},  // ask_cryo_vault
+    DialogueNode{348, 5, DialogueShow::Text},  // lore_cryo_tanks
+    DialogueNode{348, 5, DialogueShow::Text},  // lore_cryo_filters
+    DialogueNode{348, 5, DialogueShow::Text},  // lore_cryo_t3_secret
+    DialogueNode{348, 5, DialogueShow::Text},  // lore_cryo_rush
+    DialogueNode{316, 7, DialogueShow::Text},  // lore_bazaar_cha4
+    DialogueNode{316, 7, DialogueShow::Text},  // lore_bazaar_cha6
+    DialogueNode{123, 19, DialogueShow::Text},  // lore_deep_will6
+    DialogueNode{123, 19, DialogueShow::Text},  // lore_deep_end6
+    DialogueNode{123, 19, DialogueShow::Text},  // lore_deep_vit6
+    DialogueNode{170, 18, DialogueShow::Text},  // route_clinic_cryo
+    DialogueNode{170, 18, DialogueShow::Text},  // route_vent_boiler
+    DialogueNode{170, 18, DialogueShow::Text},  // route_laundry_collector
+    DialogueNode{170, 18, DialogueShow::Text},  // route_cantina_bazaar
+    DialogueNode{0, 16, DialogueShow::Text},  // react_firearm
+    DialogueNode{353, 2, DialogueShow::Fork},  // supply_fork
+    DialogueNode{0, 16, DialogueShow::Text},  // react_no_filter
+    DialogueNode{0, 16, DialogueShow::Text},  // react_no_water
+    DialogueNode{0, 16, DialogueShow::Text},  // react_blood_trail
 }};
 
 inline constexpr std::array<const char*, kDialogueCount> kDialogueIds = {{
@@ -620,6 +625,11 @@ inline constexpr std::array<const char*, kDialogueCount> kDialogueIds = {{
     "route_vent_boiler",
     "route_laundry_collector",
     "route_cantina_bazaar",
+    "react_firearm",
+    "supply_fork",
+    "react_no_filter",
+    "react_no_water",
+    "react_blood_trail",
 }};
 
 inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = {
@@ -907,6 +917,11 @@ inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = 
     {"Без пускателей с Вентбашни и Подстанции у кочегаров сразу падает пар. Они ждут их каждую смену.", "Контур тяги простой: реле и детали с башни и Блейма тащим в Котельную и Спецархив.", "Ветер семнадцатого кормит огонь седьмого. Сдохнет реле, и оба яруса задохнутся в гари.", "Рабочий контур: пускатели с Вентбашни и Подстанции плюс схемы реле жизненно нужны для подпора Котельной.", "Обчистил щиты на башне и Подстанции, отнёс детали в Котельную и Архив. Берут не торгуясь!", "Тяга в шахте: пускатели ПМЕ-211 и схемы реле с Вентбашни и Подстанции держат гермы в Котельной."},  // route_vent_boiler
     {"Вылез из грязного Коллектора, беги в Прачечную за щёлочью, сухой тряпкой и чистой водой.", "Санитарный круг: химия и заплаты ОЗК из Прачечной закрывают все потери в Коллекторе и на Бойне.", "Пар Прачечной смывает чёрную грязь со стоков третьего. Без щёлочи и ткани туда не лезь.", "Щёлочь, известь и дезсредство с восемнадцатого главный противовес кислотной слизи внизу и на Бойне.", "Набил сумку щёлочью и раствором в Прачечной, и после прорыва в Коллекторе продаёшь всё вдвое дороже!", "Дезактивация смены: щёлочь, известь и дезраствор из Прачечной гасят слизь в Коллекторе и кислоту на Скотобойне."},  // route_laundry_collector
     {"Кто таскает тушёнку, сгущёнку и паёк из Столовой на Базар, тот всегда при деньгах и патронах.", "Путь снабжения: еда из Столовой кормит охрану на Базаре, а взамен идут боеприпасы на штурм Бойни и Блейма.", "Хлеб Столовой питает шумный Базар, а Базар куёт свинец тем, кто уходит на Блейм.", "Понятный обмен: калории и спирт из Столовой на Базаре тут же превращаются в патроны и схемы.", "Верная схема: вынес подвал в Столовой, сбыл на Базаре за семь-шесть-два, и вперёд брать Скотобойню!", "Срыв пайка: чёрные сухпаи, сгущёнка и спирт из Столовой меняются на Базаре на патроны для Бойни и Блейма."},  // route_cantina_bazaar
+    {"Убери пушку с прохода, ради бога! В соседней комнате дети спят, ещё сдёрнешь палец!", "Оружие вниз на предохранитель. Дёрнешь затвор на посту, ответим первым выстрелом.", "Засунь холодное железо под полу, оно звенит громче твоего шага.", "Опустите оружие к полу! Искра возле баллонов и пробирок закроет нам всю смену.", "Пальцем с курка слезь, земляк. Ты мне дулом в ребро не тычь, говори спокойно.", "Ствол в пол опусти. У нас тут каждый шорох и без свинца на нервах держит."},  // react_firearm
+    {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // supply_fork
+    {"Ты без сменного фильтра ИП-4 ходишь?! У нас старуха вчера в коридоре без угля задохнулась, хоть тряпку намочи.", "Патрон к ИП-4 на исходе, запаса нет. При первой тревоге с таким выдохом до гермы не дотянешь.", "Твой уголь на выдохе уже горчит. Оставь сухой кусок в кармане до того, как запахнет йодом.", "Резервного патрона для ИП-4 у вас нет. В спорах и хлоре без сменного угля наступает отёк бронхов.", "Пустой подсумок без сухого фильтра? Перед сиреной тебя на первом же углу без сапог оставят.", "Без запасного сухого фильтра в кармане далеко не уйдёшь: первая гарь потянет, и ляжешь."},  // react_no_filter
+    {"Совсем без фляги идёшь? У нас в кранах ржавчина одна, хоть с кухни кипяток в банку набери.", "Фляга пустая на марше — прямая ошибка. Дойдёшь до поста или колонки, набей две бутылки сразу.", "Сухой язык плохо слышит трубу. Не уходи в низкие пролёты, не прихватив чистой воды.", "Без гидратации и пробивать коридор бессмысленно: обезвоживание режет координацию раньше усталости.", "Без воды далеко не убежишь, браток. На первом пролёте скрутит так, что сам рюкзак скинешь.", "В сумке ни капли воды? С сухим ртом бег валится вдвое, а таблетки АИ-2 только сердце рвут."},  // react_no_water
+    {"Люди шепчутся про твои дела... Не поднимай тут руку, мы просто пытаемся дожить до утра.", "На тебе свежая кровь по сводкам висит. Шаг в сторону от постов, и закроем разговор иначе.", "Горячий след на подошве не смыть тряпкой. Сядь тихо и не буди соседей.", "Кровь в летописи и на рукавах... Держите дистанцию от шкафа с пробами, прошу.", "С тобой лучше спиной к стене стоять, это точно. По делу выкладывай, и разошлись.", "За тобой тянется кровь, а на стенах глаза есть. Придержи руку на виду."},  // react_blood_trail
 };
 
 inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswers = {{
@@ -915,6 +930,12 @@ inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswe
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::Barter, kNoProgram, 0, kNoDialogue},  // meeting
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 44},  // meeting
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 196},  // meeting
+    DialogueAnswer{{137, 138}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 284},  // meeting
+    DialogueAnswer{{139, 140}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 284},  // meeting
+    DialogueAnswer{{141, 142}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 284},  // meeting
+    DialogueAnswer{{143, 145}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 285},  // meeting
+    DialogueAnswer{{88, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 288},  // meeting
+    DialogueAnswer{{44, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 127},  // meeting
     DialogueAnswer{{3, 4}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 17},  // meeting
     DialogueAnswer{{29, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 31},  // meeting
     DialogueAnswer{{36, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 67},  // meeting
@@ -1147,6 +1168,8 @@ inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswe
     DialogueAnswer{{25, 27}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 68},  // ask_status
     DialogueAnswer{{40, 41}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 71},  // ask_status
     DialogueAnswer{{47, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 212},  // ask_status
+    DialogueAnswer{{143, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 286},  // ask_status
+    DialogueAnswer{{145, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 287},  // ask_status
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 0},  // ask_status
     DialogueAnswer{{37, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 74},  // ask_gear_tips
     DialogueAnswer{{51, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 199},  // ask_gear_tips
@@ -1255,6 +1278,8 @@ inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswe
     DialogueAnswer{{119, 13}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 273},  // ask_cryo_vault
     DialogueAnswer{{122, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 274},  // ask_cryo_vault
     DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 206},  // ask_cryo_vault
+    DialogueAnswer{{143, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 286},  // supply_fork
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 287},  // supply_fork
 }};
 
 inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerText = {{
@@ -1263,6 +1288,12 @@ inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerTe
     "Давай меняться",
     "Расспросить про дела",
     "Что вокруг творится?",
+    "Убери руку с курка? Я мирно.",
+    "Ты чего на меня ствол поднял?!",
+    "Ствол убери — я свой.",
+    "Оба без фильтров или воды стоим...",
+    "Кровью весь пролёт зальёшь...",
+    "Вокруг огонь — уходим?",
     "Раскинем в кости?",
     "Самосбор пошёл!",
     "Слышишь, сирена воет?",
@@ -1495,6 +1526,8 @@ inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerTe
     "Оба без масок стоим...",
     "Как тут у вас станки и койки?",
     "На кухне хоть тёплое есть?",
+    "Почему фильтр на выдохе сладкий?",
+    "Фляга пустая гремит?",
     "Назад к делам",
     "Что про обычный фонарь говорят?",
     "Тяжёлый фонарь ФОС выручает?",
@@ -1603,6 +1636,8 @@ inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerTe
     "Что лежит за сейфами и в Дарах Шва?",
     "На бегу по мостикам проскочу к выходу?",
     "Назад",
+    "",
+    "",
 }};
 
 inline constexpr std::array<DialogueEntry, kDialogueEntryCount> kDialogueEntries = {{

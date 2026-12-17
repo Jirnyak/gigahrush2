@@ -136,3 +136,12 @@ has_technical_spirit_2,bag:self:technical_spirit:2,в сумке не меньш
 has_gasmask_filter,bag:self:gasmask_filter:1,в сумке есть сухой сменный фильтр противогаза ИП-4
 has_gas_sample_ampoule,bag:self:gas_sample_ampoule:1,в сумке есть запаянная ампула газовой пробы из Блейма или Вивария
 has_blueprint_t3,bag:self:blueprint_t3_folder:1,в сумке есть закрытая папка глубинных чертежей из Криосвода или Реактора
+armed_firearm_pistol,worn:self:makarov:1,в слоте хвата держится пистолет ПМ или револьвер
+armed_firearm_shotgun,worn:self:shotgun:1,в слоте хвата держится обрез или дробовик
+armed_firearm_rifle,worn:self:ak47:1,в слоте хвата держится нарезной автомат
+armed_firearm_karkaroff,worn:self:karkarov_pistol:1,в слоте хвата держится пистолет Каркарова
+armed_firearm_chizh,worn:self:chizh3_shotgun:1,в слоте хвата держится помповый дробовик ЧИЖ-3
+armed_firearm_eralash,worn:self:eralashnikov_auto:1,в слоте хвата держится автомат Ералашникова
+no_spare_filter,!bag:self:gasmask_filter:1,в сумке нет запасного сухого фильтра для ИП-4
+has_water_bottle,bag:self:water:1,в сумке есть бутылка чистой воды
+no_water_bottle,!bag:self:water:1|!bag:self:filtered_water:1,в сумке нет ни обычной ни фильтрованной воды

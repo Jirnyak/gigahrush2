@@ -4,6 +4,12 @@ meeting,Есть какая работёнка?,,,desire,,quest,выдать и�
 meeting,Давай меняться,,,barter,,,стол бартера; разговор закрыт
 meeting,Расспросить про дела,,,,,ask_block,расспросить про этажи и дела
 meeting,Что вокруг творится?,,,,,ask_status,оценка среды снаряги и местных постов
+meeting,Убери руку с курка? Я мирно.,armed_firearm_pistol|armed_firearm_shotgun,,,,react_firearm,реакция на огнестрел в руках говорящего
+meeting,Ты чего на меня ствол поднял?!,armed_firearm_rifle|armed_firearm_karkaroff,,,,react_firearm,реакция на автомат или служебный ствол в руках
+meeting,Ствол убери — я свой.,armed_firearm_chizh|armed_firearm_eralash,,,,react_firearm,реакция на дробовик или автомат Ералашникова
+meeting,Оба без фильтров или воды стоим...,no_spare_filter|no_water_bottle,,,,supply_fork,нехватка сухого фильтра ИП-4 или питьевой воды
+meeting,Кровью весь пролёт зальёшь...,deed_killer,,,,react_blood_trail,реакция на кровавый след в летописи
+meeting,Вокруг огонь — уходим?,in_fire,,,,lore_fire_warn,реакция в корне на открытый огонь рядом
 meeting,Раскинем в кости?,has_dice|partner_has_dice,,,,play,раздел мини-игр; условие — объединение условий игр раздела
 meeting,Самосбор пошёл!,samosbor_active,,,,samosbor_warn,активная фаза Самосбора на этаже
 meeting,"Слышишь, сирена воет?",samosbor_warning,,,,samosbor_warn_talk,на этаже воет ревун перед Самосбором
@@ -24,6 +30,8 @@ ask_status,Откуда воды по колено?,in_water,,,,flood_warn,го�
 ask_status,Оба без масок стоим...,in_toxic_gas_unmasked|in_smoke_unmasked,,,,unmasked_fork,говорящий в газе или дыму без надетого ИП-4
 ask_status,Как тут у вас станки и койки?,in_workshop|in_medbay,,,,station_fork,разговор идёт у верстака или на медпосту
 ask_status,На кухне хоть тёплое есть?,in_kitchen,,,,kitchen_talk,разговор на общей кухне или в пищеблоке
+ask_status,Почему фильтр на выдохе сладкий?,no_spare_filter,,,,react_no_filter,предупреждение о пустом кармане без запасного фильтра ИП-4
+ask_status,Фляга пустая гремит?,no_water_bottle,,,,react_no_water,предупреждение об отсутствии чистой воды в сумке
 ask_status,Назад к делам,,,,,meeting,вернуться в корень разговора
 quest,,,silent,,,q_silent,
 quest,,,no_need,,,q_idle,
@@ -165,6 +173,8 @@ ask_survival,Что за каменные твари в пролётах?,,,,,lo
 ask_survival,Назад,,,,,ask_block,вернуться к расспросам о делах
 unmasked_fork,,in_toxic_gas_unmasked,,,,gas_unmasked_warn,удушливый газ без ИП-4
 unmasked_fork,,,,,,smoke_unmasked_warn,дым без ИП-4
+supply_fork,,no_spare_filter,,,,react_no_filter,в сумке нет сменного фильтра ИП-4
+supply_fork,,,,,,react_no_water,в сумке нет питьевой воды
 station_fork,,in_workshop,,,,workshop_talk,комната с верстаком или мастерской
 station_fork,,,,,,medbay_talk,комната медпоста или санитарного пункта
 tools_fork,,holding_wrench,,,,lore_wrench,в руках гаечный ключ слесаря

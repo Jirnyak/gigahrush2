@@ -211,6 +211,9 @@ void cn_place_hubs_and_aquariums(const FloorPlaceCtx& ctx, CnPlaceState& budget,
                            PropId::FloodLamp, (hub & 1) == 0 ? lRed : lCyan,
                            0.35f) != entt::null)
             ++placed;
+        if (cn_place_light(ctx, budget, hx + 9, hy, 7, kFaceNegZ,
+                           PropId::BareBulb, lCage, 0.30f) != entt::null)
+            ++placed;
 
         const Entity term =
             cn_place_stand(ctx, budget, hx + 4, hy - 3, 2, 3u, PropId::Terminal);
@@ -313,6 +316,11 @@ void cn_place_hubs_and_aquariums(const FloorPlaceCtx& ctx, CnPlaceState& budget,
             ++placed;
         if (cn_place_stand(ctx, budget, ox + 6, oy + 13, 2, 2u,
                            PropId::FuelBarrel) != entt::null)
+            ++placed;
+        if (cn_place_crate(ctx, budget, ox + 5, oy + 13, 2, 2u,
+                           PropId::SupplyCrate,
+                           container_row("conduit_liquidator_drop"),
+                           215u + static_cast<std::uint32_t>(i)) != entt::null)
             ++placed;
         if (cn_place_stand(ctx, budget, ox + 8, oy + 13, 2, 2u,
                            PropId::SignQuarantine) != entt::null)
@@ -691,6 +699,16 @@ void cn_place_labyrinth_and_secret_s2(const FloorPlaceCtx& ctx,
         entt::null)
         ++placed;
     if (cn_place_stand(ctx, budget, 60, 17, 2, 2u, PropId::SignQuarantine) !=
+        entt::null)
+        ++placed;
+    if (cn_place_crate(ctx, budget, 61, 84, 2, 0u, PropId::SupplyCrate,
+                       container_row("conduit_caisson_stash"), 913u) !=
+        entt::null)
+        ++placed;
+    if (cn_place_light(ctx, budget, 61, 84, 7, kFaceNegZ, PropId::BareBulb,
+                       lDuty, 0.30f) != entt::null)
+        ++placed;
+    if (cn_place_stand(ctx, budget, 61, 87, 2, 3u, PropId::Crowbar) !=
         entt::null)
         ++placed;
 

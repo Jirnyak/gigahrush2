@@ -24,7 +24,7 @@ inline constexpr FloorSpec kMetroRules{
     FloorKind::Metro, "Metro", 82, {4, 3, 1, 1, 2}, 0.36f, 18, 66
 };
 
-inline constexpr std::uint32_t kMetroGenVersion = 8;
+inline constexpr std::uint32_t kMetroGenVersion = 9;
 
 void metro_declare_rules(World& world, int number, const FloorSpec& spec,
                          std::uint32_t seed);

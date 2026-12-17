@@ -118,6 +118,7 @@ inline constexpr CnRect kCnDrainAdit{12, 63, 115, 65};
 inline constexpr CnRect kCnDrainTrenchWest{12, 63, 19, 64};
 inline constexpr CnRect kCnDrainTrenchEast{108, 63, 115, 64};
 inline constexpr CnRect kCnPlasterStash{59, 18, 63, 22};
+inline constexpr CnRect kCnPlasterStashNorth{59, 82, 63, 86};
 
 inline constexpr CnRect kCnSecretS2Cands[3] = {
     {56, 52, 68, 64},
@@ -452,11 +453,23 @@ void cn_stamp_cascading_airlocks(MacroGrid& g, SubField<CellType>& sm) {
             for (int dy = -1; dy <= 4; ++dy) {
                 const int y = cy0 + dy;
                 const bool opening = (dy == 1 || dy == 2);
+                const bool quietFlank = (dy == -1) && (ax == 24 || ax == 88);
                 for (int z = 3; z <= 7; ++z) {
                     if (opening && (z == 3 || z == 4)) continue;
-                    put_cell(g, sm, ax, y, z,
-                             (dy == 0 || dy == 3) ? m.door_hermetic
-                                                  : m.concrete);
+                    if (quietFlank && (z == 3 || z == 4)) {
+                        for (int wz = 0; wz < kSubDim; ++wz) {
+                            const bool ventLip = (z == 4 && (wz == 5 || wz == 6));
+                            const bool slit = (z == 4 && (wz == 2 || wz == 3));
+                            put_bits(g, sm, ax, y, z, wz,
+                                     slit ? kCnGlassX : kCnPipeSingleX,
+                                     slit ? m.glass
+                                          : (ventLip ? m.tread : m.plaster));
+                        }
+                    } else {
+                        put_cell(g, sm, ax, y, z,
+                                 (dy == 0 || dy == 3) ? m.door_hermetic
+                                                      : m.concrete);
+                    }
                 }
             }
         }
@@ -523,6 +536,12 @@ void cn_stamp_hub_shelters_and_secret_s2(MacroGrid& g,
                 put_bits(g, sm, h.cx + 4, h.cy + 2, z, wz, kCnPost4x4, m.concrete);
             }
         }
+        for (int lx = 4; lx <= 11; ++lx) {
+            put_bits(g, sm, h.cx + lx, h.cy, 2, 7, kCnPipeSingleX, m.tread);
+            for (int wz = 5; wz <= 7; ++wz)
+                put_bits(g, sm, h.cx + lx, h.cy, 6, wz, kCnPipeSingleX,
+                         (lx & 3) == 0 ? m.rust : m.pipe_metal);
+        }
     }
 
     const int midX = (s.x0 + s.x1) / 2;
@@ -555,28 +574,32 @@ void cn_stamp_hub_shelters_and_secret_s2(MacroGrid& g,
 
 void cn_stamp_plaster_stash(MacroGrid& g, SubField<CellType>& sm) {
     const CnMats& m = cn_mats();
-    const int midX = (kCnPlasterStash.x0 + kCnPlasterStash.x1) / 2;
-    for (int y = kCnPlasterStash.y0; y <= kCnPlasterStash.y1; ++y) {
-        for (int x = kCnPlasterStash.x0; x <= kCnPlasterStash.x1; ++x) {
-            const bool border =
-                (x == kCnPlasterStash.x0 || x == kCnPlasterStash.x1 ||
-                 y == kCnPlasterStash.y0 || y == kCnPlasterStash.y1);
-            if (border) {
-                const bool peek = (y == kCnPlasterStash.y0 && x == midX);
-                for (int z = 3; z <= 6; ++z) {
-                    if (peek && z == 4) {
-                        for (int wz = 0; wz < kSubDim; ++wz) {
-                            const bool slit = (wz == 2 || wz == 3);
-                            put_bits(g, sm, x, y, z, wz,
-                                     slit ? kCnGlassY : kCnAllBits,
-                                     slit ? m.glass : m.plaster);
+    const CnRect alcoves[2] = {kCnPlasterStash, kCnPlasterStashNorth};
+    for (int ai = 0; ai < 2; ++ai) {
+        const CnRect& al = alcoves[ai];
+        const int midX = (al.x0 + al.x1) / 2;
+        const int peekY = ai == 0 ? al.y0 : al.y1;
+        for (int y = al.y0; y <= al.y1; ++y) {
+            for (int x = al.x0; x <= al.x1; ++x) {
+                const bool border =
+                    (x == al.x0 || x == al.x1 || y == al.y0 || y == al.y1);
+                if (border) {
+                    const bool peek = (y == peekY && x == midX);
+                    for (int z = 3; z <= 6; ++z) {
+                        if (peek && z == 4) {
+                            for (int wz = 0; wz < kSubDim; ++wz) {
+                                const bool slit = (wz == 2 || wz == 3);
+                                put_bits(g, sm, x, y, z, wz,
+                                         slit ? kCnGlassY : kCnAllBits,
+                                         slit ? m.glass : m.plaster);
+                            }
+                        } else {
+                            put_cell(g, sm, x, y, z, m.plaster);
                         }
-                    } else {
-                        put_cell(g, sm, x, y, z, m.plaster);
                     }
                 }
+                put_cell(g, sm, x, y, 7, m.plaster);
             }
-            put_cell(g, sm, x, y, 7, m.plaster);
         }
     }
 }

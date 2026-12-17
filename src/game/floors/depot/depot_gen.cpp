@@ -541,7 +541,7 @@ void stamp_lift_bunkers(MacroGrid& g, SubField<CellType>& sm) {
                     }
                 }
             }
-            for (int d = hw + 1; d <= hw + 8; ++d) {
+            for (int d = hw + 1; d <= hw + 12; ++d) {
                 put_bits(g, sm, ax + d, ay, 2, 7, kWallY34, accent);
                 put_bits(g, sm, ax - d, ay, 2, 7, kWallY34, accent);
                 put_bits(g, sm, ax, ay + d, 2, 7, kWallX34, accent);
@@ -596,6 +596,21 @@ void stamp_repair_docks(MacroGrid& g, SubField<CellType>& sm,
                                     bool breachWall) {
                         if (doorSide && d == 0 && (z == wz0 || z == wz0 + 1))
                             return;
+                        const bool rearBypass =
+                            (!doorSide && !herm && t == 0 && !breachWall &&
+                             d == 0 && (z == wz0 || z == wz0 + 1) &&
+                             (wy == rd.cy + 4 || wy == rd.cy - 4));
+                        if (rearBypass) {
+                            const std::uint64_t pat = axis == 0 ? kWallX34 : kWallY34;
+                            for (int wz = 0; wz < kSubDim; ++wz) {
+                                const bool ventLip = (z == wz0 + 1 && wz >= 5);
+                                const bool slit = (z == wz0 + 1 && (wz == 2 || wz == 3));
+                                put_bits(g, sm, wx, wy, z, wz, pat,
+                                         slit ? mats().glass
+                                              : (ventLip ? mats().tin : mats().plaster));
+                            }
+                            return;
+                        }
                         const CellType mat = z == ceilZ
                             ? mats().concrete
                             : (breachWall
