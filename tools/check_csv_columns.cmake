@@ -173,6 +173,7 @@ set(GIGA_CSV_COVERED
     "anomalies.csv"
     "networks.csv"
     "poses.csv"
+    "speech_grammar.csv"
 )
 set(GIGA_CSV_UNCOVERED
     "craft_recipes.csv"
@@ -532,6 +533,13 @@ set(GIGA_CSV_COLUMNS
     "networks.csv:max_hops:LIVE:.maxHops"
     "networks.csv:name_ru:LIVE:kNetworkNamesRu"
     "networks.csv:note:GEN:вывод параметров домена — комментарий строки в заголовке"
+    "speech_grammar.csv:id:GEN:ASCII-ключ клаузы грамматики речи (задел локализации S27.4)"
+    "speech_grammar.csv:slot:LIVE:GrammarSlot"
+    "speech_grammar.csv:tag:LIVE:GrammarTag"
+    "speech_grammar.csv:faction:LIVE:kSpeechGrammarAnyFaction"
+    "speech_grammar.csv:psi_band:LIVE:.psiBand"
+    "speech_grammar.csv:ru:LIVE:kSpeechGrammarRu"
+    "speech_grammar.csv:note:GEN:авторское пояснение клаузы — в код не идёт"
 )
 
 # Разбиение строк, переживающее `;` И `[ ]`. Перенесено из check_source_rules.cmake,

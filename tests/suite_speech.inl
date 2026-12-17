@@ -1,4 +1,8 @@
 #include "game/speech.h"
+#include "game/speech_grammar_table.h"
+
+#include <string>
+#include <unordered_set>
 
 #include "game/ai.h"
 #include "game/embody.h"
@@ -504,6 +508,197 @@ void test_pool_entry() {
                   "the speech cooldown must stay derived from kSimHz");
 }
 
+void test_procedural_grammar() {
+    static_assert(kSpeechGrammarCount >= 500u, "speech grammar corpus must stay rich");
+
+    int badUtf8 = 0;
+    int withDigit = 0;
+    int withBrace = 0;
+    int doubleSpace = 0;
+    int badPunct = 0;
+    int emptyOut = 0;
+    int overCap = 0;
+    int generated = 0;
+
+    auto audit_line = [&](const char* s, std::size_t n, std::size_t cap) {
+        ++generated;
+        if (n == 0 || s[0] == '\0') {
+            ++emptyOut;
+            return;
+        }
+        if (n >= cap || std::strlen(s) != n) ++overCap;
+        if (utf8_lead_bytes(s) <= 0) ++badUtf8;
+        for (std::size_t i = 0; i < n; ++i) {
+            const unsigned char c = static_cast<unsigned char>(s[i]);
+            if (c >= '0' && c <= '9') ++withDigit;
+            if (c == '{' || c == '}') ++withBrace;
+            if (c < 0x20u) ++badPunct;
+            if (i + 1 < n) {
+                const unsigned char nx = static_cast<unsigned char>(s[i + 1]);
+                if (c == ' ' && nx == ' ') ++doubleSpace;
+                if (c == '.' && nx == '.') ++badPunct;
+                if ((c == '!' || c == '?') && nx == '.') ++badPunct;
+                if (c == ' ' && (nx == '.' || nx == '!' || nx == '?' || nx == ',')) ++badPunct;
+            }
+        }
+    };
+
+    const std::uint8_t kEnvCases[5] = {
+        0u, SpeechEnvGas, SpeechEnvDark, SpeechEnvBarter, SpeechEnvPostRaid,
+    };
+    const std::int16_t kFloors[3] = {6, -2, 20};
+    const std::uint16_t kPsis[4] = {100u, 50u, 25u, 10u};
+
+    for (std::uint16_t f = 0; f < static_cast<std::uint16_t>(kFactionCount); ++f) {
+        for (int e = 0; e < 5; ++e) {
+            for (int fl = 0; fl < 3; ++fl) {
+                for (int pi = 0; pi < 4; ++pi) {
+                    SpeechContext ctx;
+                    ctx.hp = 100;
+                    ctx.maxHp = 100;
+                    ctx.psi = kPsis[pi];
+                    ctx.maxPsi = 100u;
+                    ctx.floorZ = kFloors[fl];
+                    ctx.envFlags = kEnvCases[e];
+                    if (pi == 3 && e == 0) {
+                        ctx.samosborPhase = static_cast<std::uint8_t>(SamosborPhase::Active);
+                    } else if (pi == 1 && e == 1) {
+                        ctx.samosborPhase = static_cast<std::uint8_t>(SamosborPhase::Warning);
+                    }
+                    for (std::uint32_t s = 0; s < 16u; ++s) {
+                        SpeechMemory mem;
+                        char buf[kSpeechComposeCap] = {};
+                        SpeechComposeInfo info{};
+                        const std::size_t n = speech_compose(
+                            mem, 100u + s, ctx, f, 0x1000u + s * 37u + f * 7u,
+                            buf, sizeof(buf), &info);
+                        audit_line(buf, n, sizeof(buf));
+                    }
+                }
+            }
+        }
+    }
+
+    CHECK(generated == 5760);
+    CHECK(emptyOut == 0);
+    CHECK(overCap == 0);
+    CHECK(badUtf8 == 0);
+    CHECK(withDigit == 0);
+    CHECK(withBrace == 0);
+    CHECK(doubleSpace == 0);
+    CHECK(badPunct == 0);
+
+    std::unordered_set<std::string> calmUnique;
+    std::uint32_t calmRhythmMask = 0;
+    int calmBad = 0;
+    int calmShiftHits = 0;
+    int calmEchoHits = 0;
+    int calmMadnessNonZero = 0;
+    constexpr int kCalmSamples = 1200;
+
+    for (std::uint16_t f = 0; f < static_cast<std::uint16_t>(kFactionCount); ++f) {
+        for (int k = 0; k < 200; ++k) {
+            SpeechMemory mem;
+            SpeechContext ctx;
+            ctx.hp = 100;
+            ctx.maxHp = 100;
+            ctx.psi = 100;
+            ctx.maxPsi = 100;
+            ctx.floorZ = 6;
+            char buf[kSpeechComposeCap] = {};
+            SpeechComposeInfo info{};
+            const std::size_t n = speech_compose(
+                mem, static_cast<NpcId>(500 + k), ctx, f,
+                static_cast<std::uint32_t>(0xA11CEu + k * 97u + f * 13u),
+                buf, sizeof(buf), &info);
+            if (n == 0u || n >= sizeof(buf)) ++calmBad;
+            calmUnique.emplace(buf, n);
+            calmRhythmMask |= (1u << info.rhythm);
+            if (info.madness != 0u) ++calmMadnessNonZero;
+            if (info.rhythm >= 7u) ++calmShiftHits;
+            if (info.echoed) ++calmEchoHits;
+        }
+    }
+    CHECK(calmBad == 0);
+    CHECK(calmMadnessNonZero == 0);
+    CHECK(calmShiftHits == 0);
+    CHECK(calmEchoHits == 0);
+    CHECK(calmUnique.size() >= static_cast<std::size_t>(kCalmSamples * 95 / 100));
+
+    int calmRhythmsUsed = 0;
+    for (int r = 0; r < 7; ++r)
+        if ((calmRhythmMask & (1u << r)) != 0u) ++calmRhythmsUsed;
+    CHECK(calmRhythmsUsed >= 6);
+
+    int seamBad = 0;
+    int seamMad3 = 0;
+    int seamShiftHits = 0;
+    int seamEchoHits = 0;
+    for (std::uint16_t f = 0; f < static_cast<std::uint16_t>(kFactionCount); ++f) {
+        for (int k = 0; k < 100; ++k) {
+            SpeechMemory mem;
+            SpeechContext ctx;
+            ctx.hp = 80;
+            ctx.maxHp = 100;
+            ctx.psi = 10;
+            ctx.maxPsi = 100;
+            ctx.floorZ = -2;
+            ctx.samosborPhase = static_cast<std::uint8_t>(SamosborPhase::Active);
+            char buf[kSpeechComposeCap] = {};
+            SpeechComposeInfo info{};
+            const std::size_t n = speech_compose(
+                mem, static_cast<NpcId>(900 + k), ctx, f,
+                static_cast<std::uint32_t>(0xDEADu + k * 53u + f * 17u),
+                buf, sizeof(buf), &info);
+            if (n == 0u || n >= sizeof(buf) || utf8_lead_bytes(buf) <= 0 ||
+                info.situation != SpeechSituation::Fog) {
+                ++seamBad;
+            }
+            if (info.madness == 3u) ++seamMad3;
+            if (info.rhythm >= 7u) ++seamShiftHits;
+            if (info.echoed) ++seamEchoHits;
+        }
+    }
+    CHECK(seamBad == 0);
+    CHECK(seamMad3 == 600);
+    CHECK(seamShiftHits >= 480);
+    CHECK(seamEchoHits >= 120);
+
+    {
+        SpeechContext ctx;
+        ctx.hp = 100;
+        ctx.maxHp = 100;
+        ctx.psi = 90;
+        ctx.maxPsi = 100;
+        ctx.floorZ = 6;
+        SpeechMemory m1, m2;
+        char b1[kSpeechComposeCap] = {};
+        char b2[kSpeechComposeCap] = {};
+        const std::size_t n1 = speech_compose(m1, 42u, ctx, 0u, 777u, b1, sizeof(b1));
+        const std::size_t n2 = speech_compose(m2, 42u, ctx, 0u, 777u, b2, sizeof(b2));
+        CHECK(n1 == n2 && std::strcmp(b1, b2) == 0);
+
+        char b3[kSpeechComposeCap] = {};
+        const std::size_t n3 = speech_compose(m1, 42u, ctx, 0u, 777u, b3, sizeof(b3));
+        CHECK(n3 > 0u && std::strcmp(b1, b3) != 0);
+    }
+
+    const std::size_t kTinyCaps[9] = {1u, 2u, 3u, 5u, 11u, 17u, 31u, 63u, 127u};
+    int truncBad = 0;
+    for (std::size_t cap : kTinyCaps) {
+        SpeechMemory mem;
+        SpeechContext ctx;
+        ctx.psi = 15;
+        ctx.maxPsi = 100;
+        ctx.floorZ = 20;
+        char buf[128] = {};
+        const std::size_t n = speech_compose(mem, 7u, ctx, 2u, 12345u, buf, cap);
+        if (n >= cap || buf[n] != '\0' || std::strlen(buf) != n) ++truncBad;
+        if (utf8_lead_bytes(buf) < 0) ++truncBad;
+    }
+    CHECK(truncBad == 0);
+}
+
 } // namespace speech_t
 
 void test_speech_all() {
@@ -515,4 +710,5 @@ void test_speech_all() {
     speech_t::test_situation_ladder();
     speech_t::test_faction_routing();
     speech_t::test_pool_entry();
+    speech_t::test_procedural_grammar();
 }

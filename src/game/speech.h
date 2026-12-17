@@ -86,6 +86,28 @@ struct SpeechContext {
     std::int16_t hp = 1;
     std::int16_t maxHp = 1;
     Needs needs{};
+    std::uint16_t psi = 100;
+    std::uint16_t maxPsi = 100;
+    std::int16_t floorZ = 0;
+    std::uint8_t envFlags = 0;
+};
+
+enum SpeechEnvBit : std::uint8_t {
+    SpeechEnvGas      = 1u << 0,
+    SpeechEnvDark     = 1u << 1,
+    SpeechEnvBarter   = 1u << 2,
+    SpeechEnvPostRaid = 1u << 3,
+    SpeechEnvArmed    = 1u << 4,
+};
+
+inline constexpr std::size_t kSpeechComposeCap = 240;
+
+struct SpeechComposeInfo {
+    SpeechSituation situation = SpeechSituation::Ambient;
+    std::uint8_t rhythm = 0;
+    std::uint8_t madness = 0;
+    std::uint8_t clauses = 0;
+    bool echoed = false;
 };
 
 SpeechContext speech_context(const Registry& reg, const NpcPool& pool, NpcId speaker,
@@ -112,5 +134,10 @@ NpcId nearest_speaker(const Registry& reg, LayerId layer, const vec3& earPos,
 const char* speech_say(SpeechMemory& mem, const NpcPool& pool, NpcId speaker,
                        const SpeechContext& ctx, std::uint32_t seed,
                        SpeechSituation* outSituation = nullptr);
+
+std::size_t speech_compose(SpeechMemory& mem, NpcId speaker,
+                           const SpeechContext& ctx, std::uint16_t faction,
+                           std::uint32_t seed, char* out, std::size_t cap,
+                           SpeechComposeInfo* outInfo = nullptr);
 
 } // namespace giga::game

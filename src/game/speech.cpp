@@ -1,5 +1,6 @@
 #include "game/speech.h"
 #include <algorithm>
+#include <cstring>
 
 #include "core/rng.h"
 #include "core/wrap.h"
@@ -9,6 +10,7 @@
 #include "game/embody.h"
 #include "game/needs.h"
 #include "game/samosbor.h"
+#include "game/speech_grammar_table.h"
 #include "world/types.h"
 
 namespace giga::game {
@@ -118,8 +120,15 @@ SpeechContext speech_context(const Registry& reg, const NpcPool& pool, NpcId spe
     if (p.valid(speaker)) {
         c.hp = p.hp(speaker);
         c.maxHp = p.max_hp(speaker);
-        c.needs = p.needs(speaker);   // `seeded` travels with it, and gates the fallback
+        c.needs = p.needs(speaker);
+        const RpgStats& r = p.rpg(speaker);
+        c.psi = r.psi;
+        c.maxPsi = max_psi(r);
+        const std::int16_t fl = p.floor(speaker);
+        c.floorZ = (fl == kNoFloorLabel) ? 0 : fl;
     }
+    if (samosborPhase == static_cast<std::uint8_t>(SamosborPhase::Aftermath))
+        c.envFlags |= SpeechEnvPostRaid;
 
     // The committed verb lives on the embodied entity, not the record. One linear
     // pass over the embodied set, at most once per kSpeechCooldownTicks.
@@ -257,6 +266,484 @@ const char* speech_say(SpeechMemory& mem, const NpcPool& pool, NpcId speaker,
     const SpeechSituation s = speech_situation(ctx);
     if (outSituation != nullptr) *outSituation = s;
     return speech_say(mem, speaker, s, p.faction(speaker), seed);
+}
+
+namespace {
+
+static_assert(static_cast<std::size_t>(GrammarTag::Ambient) == 0 &&
+                  static_cast<std::size_t>(GrammarTag::Work) == 12,
+              "first 13 GrammarTag entries must align with SpeechSituation");
+
+constexpr std::uint16_t kNoGrammarClause = 0xFFFFu;
+constexpr std::uint8_t kGrammarRhythmCount = 9;
+constexpr std::size_t kEchoMinWordBytes = 6;
+constexpr std::size_t kEchoMaxWordBytes = 48;
+
+std::uint8_t compute_madness(const SpeechContext& ctx, std::uint16_t faction) {
+    const float psiFrac =
+        ctx.maxPsi > 0
+            ? std::clamp(static_cast<float>(ctx.psi) / static_cast<float>(ctx.maxPsi),
+                         0.0f, 1.0f)
+            : 1.0f;
+    const bool deep =
+        (ctx.floorZ != kNoFloorLabel) && (ctx.floorZ <= -2 || ctx.floorZ >= 15);
+    const bool activeFog =
+        ctx.samosborPhase == static_cast<std::uint8_t>(SamosborPhase::Active);
+    const bool warnFog =
+        ctx.samosborPhase == static_cast<std::uint8_t>(SamosborPhase::Warning);
+    const bool cult = faction == static_cast<std::uint16_t>(Faction::Cultists);
+    const bool wild = faction == static_cast<std::uint16_t>(Faction::Wild);
+
+    int m = 0;
+    if (psiFrac < 0.15f) m = 3;
+    else if (psiFrac < 0.35f) m = 2;
+    else if (psiFrac < 0.60f) m = 1;
+
+    if (activeFog) m = std::max(m, 2) + ((m >= 2 || cult || deep) ? 1 : 0);
+    else if (warnFog) m = std::max(m, 1);
+
+    if (deep && m < 2 && (psiFrac < 0.80f || cult || warnFog || activeFog)) ++m;
+    if (cult && m == 0 && (deep || warnFog || activeFog || psiFrac < 0.75f)) m = 1;
+    if (wild && m == 0 && (psiFrac < 0.55f || activeFog)) m = 1;
+    if (m > 3) m = 3;
+    return static_cast<std::uint8_t>(m);
+}
+
+GrammarTag resolve_core_tag(const SpeechContext& ctx, SpeechSituation sit,
+                            std::uint32_t roll) {
+    if (sit == SpeechSituation::Hide || sit == SpeechSituation::Fog ||
+        sit == SpeechSituation::Combat || sit == SpeechSituation::Fear ||
+        sit == SpeechSituation::Wounded) {
+        return static_cast<GrammarTag>(sit);
+    }
+    if ((ctx.envFlags & SpeechEnvGas) != 0) return GrammarTag::Gas;
+    if (sit == SpeechSituation::Hunger || sit == SpeechSituation::Thirst ||
+        sit == SpeechSituation::Sleep || sit == SpeechSituation::Relief ||
+        sit == SpeechSituation::After) {
+        return static_cast<GrammarTag>(sit);
+    }
+    if ((ctx.envFlags & SpeechEnvPostRaid) != 0) return GrammarTag::PostRaid;
+    if ((ctx.envFlags & SpeechEnvDark) != 0 && sit == SpeechSituation::Ambient)
+        return GrammarTag::Dark;
+    if ((ctx.envFlags & SpeechEnvBarter) != 0 &&
+        (sit == SpeechSituation::Ambient || sit == SpeechSituation::Social))
+        return GrammarTag::Barter;
+    const bool deep =
+        (ctx.floorZ != kNoFloorLabel) && (ctx.floorZ <= -2 || ctx.floorZ >= 15);
+    if (deep && sit == SpeechSituation::Ambient && (roll & 1u) != 0u)
+        return GrammarTag::Deep;
+    return static_cast<GrammarTag>(sit);
+}
+
+GrammarTag resolve_detail_tag(GrammarTag coreTag, const SpeechContext& ctx,
+                              std::uint32_t roll) {
+    if (coreTag == GrammarTag::Gas) return GrammarTag::Gas;
+    if (coreTag == GrammarTag::Dark) return GrammarTag::Dark;
+    if (coreTag == GrammarTag::Deep) return GrammarTag::Deep;
+    if (coreTag == GrammarTag::Combat || coreTag == GrammarTag::Fear ||
+        coreTag == GrammarTag::Hide || coreTag == GrammarTag::Fog ||
+        coreTag == GrammarTag::PostRaid) {
+        return GrammarTag::Alarm;
+    }
+    if (coreTag == GrammarTag::Hunger || coreTag == GrammarTag::Thirst ||
+        coreTag == GrammarTag::Sleep || coreTag == GrammarTag::Relief ||
+        coreTag == GrammarTag::Wounded) {
+        return (roll % 4u == 0u) ? GrammarTag::Any : GrammarTag::Need;
+    }
+    const bool deep =
+        (ctx.floorZ != kNoFloorLabel) && (ctx.floorZ <= -2 || ctx.floorZ >= 15);
+    if (deep && (roll & 1u) != 0u) return GrammarTag::Deep;
+    return GrammarTag::Any;
+}
+
+std::uint16_t pick_span_clause(const SpeechGrammarSpan& sp, std::uint8_t minBand,
+                               std::uint8_t maxBand, std::uint32_t h) {
+    if (sp.count == 0) return kNoGrammarClause;
+    std::uint32_t eligible = 0;
+    for (std::uint16_t i = 0; i < sp.count; ++i) {
+        const std::uint8_t b = kSpeechGrammarClauses[sp.first + i].psiBand;
+        if (b == 3u || (b >= minBand && b <= maxBand)) ++eligible;
+    }
+    if (eligible == 0) return kNoGrammarClause;
+    std::uint32_t target = rand_below(h, eligible);
+    for (std::uint16_t i = 0; i < sp.count; ++i) {
+        const std::uint8_t b = kSpeechGrammarClauses[sp.first + i].psiBand;
+        if (b == 3u || (b >= minBand && b <= maxBand)) {
+            if (target == 0) return static_cast<std::uint16_t>(sp.first + i);
+            --target;
+        }
+    }
+    return sp.first;
+}
+
+std::uint16_t pick_clause(GrammarSlot slot, GrammarTag tag, std::uint8_t facSlot,
+                          std::uint8_t minBand, std::uint8_t maxBand,
+                          std::uint32_t h, std::uint32_t specPct) {
+    const SpeechGrammarSpan& spFac =
+        facSlot < kSpeechGrammarAnyFaction
+            ? speech_grammar_span(slot, tag, facSlot)
+            : SpeechGrammarSpan{0, 0};
+    const SpeechGrammarSpan& spAny =
+        speech_grammar_span(slot, tag, kSpeechGrammarAnyFaction);
+
+    if (spFac.count > 0 && (spAny.count == 0 || (h % 100u) < specPct)) {
+        const std::uint16_t idx = pick_span_clause(spFac, minBand, maxBand, hash_u32(h));
+        if (idx != kNoGrammarClause) return idx;
+    }
+    if (spAny.count > 0) {
+        const std::uint16_t idx = pick_span_clause(spAny, minBand, maxBand, hash_u32(h ^ 0x517cc1b7u));
+        if (idx != kNoGrammarClause) return idx;
+    }
+    if (spFac.count > 0) {
+        return pick_span_clause(spFac, minBand, maxBand, hash_u32(h ^ 0x9e3779b9u));
+    }
+    return kNoGrammarClause;
+}
+
+std::uint8_t pick_rhythm(std::uint16_t faction, bool urgent, std::uint8_t madness,
+                         std::uint32_t roll) {
+    const std::uint32_t r = roll % 100u;
+    if (madness >= 3) {
+        if (r < 45u) return 7u;
+        if (r < 90u) return 8u;
+        return urgent ? 1u : 2u;
+    }
+    if (madness == 2) {
+        if (r < 45u) return 7u;
+        if (r < 70u) return 8u;
+        if (urgent) return (r < 85u) ? 1u : 4u;
+        return (r < 85u) ? 5u : 2u;
+    }
+    if (madness == 1) {
+        if (r < 35u) return 7u;
+    }
+
+    if (urgent) {
+        if (r < 18u) return 0u;
+        if (r < 52u) return 1u;
+        if (r < 76u) return 4u;
+        if (r < 90u) return 2u;
+        return 6u;
+    }
+
+    if (faction == static_cast<std::uint16_t>(Faction::Liquidators) ||
+        faction == static_cast<std::uint16_t>(Faction::Wild)) {
+        if (r < 34u) return 1u;
+        if (r < 64u) return 4u;
+        if (r < 80u) return 2u;
+        if (r < 92u) return 6u;
+        return 3u;
+    }
+    if (faction == static_cast<std::uint16_t>(Faction::Scientists)) {
+        if (r < 24u) return 2u;
+        if (r < 50u) return 5u;
+        if (r < 74u) return 6u;
+        if (r < 88u) return 1u;
+        return 4u;
+    }
+    if (faction == static_cast<std::uint16_t>(Faction::Cultists)) {
+        if (r < 26u) return 3u;
+        if (r < 50u) return 1u;
+        if (r < 74u) return 6u;
+        if (r < 88u) return 5u;
+        return 2u;
+    }
+    if (r < 16u) return 1u;
+    if (r < 34u) return 2u;
+    if (r < 48u) return 3u;
+    if (r < 64u) return 4u;
+    if (r < 82u) return 5u;
+    return 6u;
+}
+
+std::size_t utf8_safe_prefix(const char* s, std::size_t maxBytes) {
+    std::size_t n = 0;
+    while (n < maxBytes && s[n] != '\0') {
+        const unsigned char b = static_cast<unsigned char>(s[n]);
+        std::size_t seq = 1;
+        if (b < 0x80u) seq = 1;
+        else if ((b & 0xE0u) == 0xC0u) seq = 2;
+        else if ((b & 0xF0u) == 0xE0u) seq = 3;
+        else if ((b & 0xF8u) == 0xF0u) seq = 4;
+        else break;
+        if (n + seq > maxBytes) break;
+        bool ok = true;
+        for (std::size_t k = 1; k < seq; ++k) {
+            if ((static_cast<unsigned char>(s[n + k]) & 0xC0u) != 0x80u) {
+                ok = false;
+                break;
+            }
+        }
+        if (!ok) break;
+        n += seq;
+    }
+    return n;
+}
+
+bool append_clause(char* out, std::size_t cap, std::size_t& pos, std::uint16_t clauseIdx) {
+    if (clauseIdx >= kSpeechGrammarCount) return false;
+    const char* text = kSpeechGrammarRu[clauseIdx];
+    if (text == nullptr || text[0] == '\0') return false;
+    const std::size_t len = std::strlen(text);
+    const char* sep = kSpeechGrammarRu[kSpeechGrammarSepSpace];
+    const std::size_t sepLen = (pos > 0) ? std::strlen(sep) : 0u;
+
+    if (pos == 0) {
+        const std::size_t fit = utf8_safe_prefix(text, cap - 1u);
+        if (fit == 0) return false;
+        std::memcpy(out, text, fit);
+        pos = fit;
+        out[pos] = '\0';
+        return true;
+    }
+    if (pos + sepLen + len >= cap) return false;
+    std::memcpy(out + pos, sep, sepLen);
+    pos += sepLen;
+    std::memcpy(out + pos, text, len);
+    pos += len;
+    out[pos] = '\0';
+    return true;
+}
+
+bool is_upper_cyrillic_or_ascii(const char* s, std::size_t len) {
+    if (len == 0) return true;
+    const unsigned char b0 = static_cast<unsigned char>(s[0]);
+    if (b0 >= 'A' && b0 <= 'Z') return true;
+    if (b0 == 0xD0u && len >= 2) {
+        const unsigned char b1 = static_cast<unsigned char>(s[1]);
+        if ((b1 >= 0x90u && b1 <= 0xAFu) || b1 == 0x81u) return true;
+    }
+    return false;
+}
+
+bool append_echo(char* out, std::size_t cap, std::size_t& pos) {
+    if (pos < kEchoMinWordBytes + 2u) return false;
+    const char* ellMid = kSpeechGrammarRu[kSpeechGrammarSepEchoMid];
+    const char* ellEnd = kSpeechGrammarRu[kSpeechGrammarSepEchoEnd];
+    const std::size_t midLen = std::strlen(ellMid);
+    const std::size_t endLen = std::strlen(ellEnd);
+
+    std::size_t end = pos;
+    if (end >= endLen && std::memcmp(out + end - endLen, ellEnd, endLen) == 0) {
+        end -= endLen;
+    } else {
+        const char tail = out[end - 1u];
+        if (tail == '.' || tail == '!' || tail == '?') --end;
+    }
+
+    std::size_t start = end;
+    while (start > 0 && out[start - 1u] != ' ') --start;
+    if (start == 0) return false;
+    const std::size_t wordLen = end - start;
+    if (wordLen < kEchoMinWordBytes || wordLen > kEchoMaxWordBytes) return false;
+    if (is_upper_cyrillic_or_ascii(out + start, wordLen)) return false;
+
+    for (std::size_t i = start; i < end; ++i) {
+        const unsigned char c = static_cast<unsigned char>(out[i]);
+        if (c == ',' || c == ':' || c == ';' || c == '.' || c == '!' || c == '?')
+            return false;
+    }
+    if (end + midLen + wordLen + endLen >= cap) return false;
+
+    char wordBuf[kEchoMaxWordBytes];
+    std::memcpy(wordBuf, out + start, wordLen);
+    pos = end;
+    std::memcpy(out + pos, ellMid, midLen);
+    pos += midLen;
+    std::memcpy(out + pos, wordBuf, wordLen);
+    pos += wordLen;
+    std::memcpy(out + pos, ellEnd, endLen);
+    pos += endLen;
+    out[pos] = '\0';
+    return true;
+}
+
+} // namespace
+
+std::size_t speech_compose(SpeechMemory& mem, NpcId speaker,
+                           const SpeechContext& ctx, std::uint16_t faction,
+                           std::uint32_t seed, char* out, std::size_t cap,
+                           SpeechComposeInfo* outInfo) {
+    if (out == nullptr || cap == 0) return 0;
+    out[0] = '\0';
+    if (cap == 1) return 0;
+
+    const SpeechSituation sit = speech_situation(ctx);
+    const std::uint8_t facSlot =
+        faction < kFactionCount ? static_cast<std::uint8_t>(faction)
+                                : kSpeechGrammarAnyFaction;
+    const std::uint8_t madness = compute_madness(ctx, faction);
+
+    const std::size_t memSlot =
+        static_cast<std::size_t>(speaker) & (kSpeechMemorySlots - 1u);
+    const std::uint32_t ownerTag = static_cast<std::uint32_t>(speaker) + 1u;
+    const std::uint16_t prevSig =
+        (mem.owner[memSlot] == ownerTag) ? mem.last[memSlot] : kSpeechNoLine;
+
+    std::uint32_t workSeed = seed;
+    std::uint8_t rhythm = 0;
+    std::uint16_t openIdx = kNoGrammarClause;
+    std::uint16_t coreIdx = kNoGrammarClause;
+    std::uint16_t detailIdx = kNoGrammarClause;
+    std::uint16_t tailIdx = kNoGrammarClause;
+    std::uint16_t shiftIdx = kNoGrammarClause;
+    std::uint16_t sig = 0;
+
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        const std::uint32_t key = static_cast<std::uint32_t>(sit) |
+                                  (static_cast<std::uint32_t>(facSlot) << 8) |
+                                  (static_cast<std::uint32_t>(madness) << 16) |
+                                  (static_cast<std::uint32_t>(ctx.envFlags) << 20);
+        const std::uint32_t h0 = hash3(speaker, key, workSeed);
+        const std::uint32_t h1 = hash_u32(h0 ^ 0x6a09e667u);
+        const std::uint32_t h2 = hash_u32(h1 ^ 0xbb67ae85u);
+        const std::uint32_t h3 = hash_u32(h2 ^ 0x3c6ef372u);
+        const std::uint32_t h4 = hash_u32(h3 ^ 0xa54ff53au);
+        const std::uint32_t h5 = hash_u32(h4 ^ 0x510e527fu);
+
+        const GrammarTag coreTag = resolve_core_tag(ctx, sit, h0);
+        const bool urgent =
+            coreTag == GrammarTag::Hide || coreTag == GrammarTag::Fog ||
+            coreTag == GrammarTag::Combat || coreTag == GrammarTag::Fear ||
+            coreTag == GrammarTag::Wounded || coreTag == GrammarTag::Gas;
+        const GrammarTag detailTag = resolve_detail_tag(coreTag, ctx, h1);
+        const GrammarTag tailTag =
+            (coreTag == GrammarTag::Hide || coreTag == GrammarTag::Fog ||
+             coreTag == GrammarTag::Combat || coreTag == GrammarTag::Fear)
+                ? GrammarTag::Alarm
+                : GrammarTag::Any;
+
+        rhythm = pick_rhythm(faction, urgent, madness, h0);
+        if (rhythm >= kGrammarRhythmCount) rhythm = 1u;
+
+        openIdx = pick_clause(GrammarSlot::Open, GrammarTag::Any, facSlot, 0u, 3u, h1, 82u);
+        coreIdx = pick_clause(GrammarSlot::Core, coreTag, facSlot, 0u, 3u, h2, 28u);
+        detailIdx = pick_clause(GrammarSlot::Detail, detailTag, kSpeechGrammarAnyFaction, 0u, 3u, h3, 0u);
+        tailIdx = pick_clause(GrammarSlot::Tail, tailTag, facSlot, 0u, 3u, h4, 60u);
+
+        if (madness >= 1) {
+            const std::uint8_t minB = (madness >= 3) ? 2u : 1u;
+            const std::uint8_t maxB = (madness == 1) ? 1u : 2u;
+            shiftIdx = pick_clause(GrammarSlot::Shift, GrammarTag::Any,
+                                   kSpeechGrammarAnyFaction, minB, maxB, h5, 0u);
+        } else {
+            shiftIdx = kNoGrammarClause;
+        }
+
+        const std::uint32_t mix =
+            static_cast<std::uint32_t>(coreIdx) ^
+            (static_cast<std::uint32_t>(openIdx) << 3) ^
+            (static_cast<std::uint32_t>(tailIdx) << 5) ^
+            (static_cast<std::uint32_t>(shiftIdx) << 7);
+        sig = static_cast<std::uint16_t>((mix & 0x0FFFu) |
+                                         (static_cast<std::uint16_t>(rhythm & 0x0Fu) << 12));
+        if (sig != prevSig) break;
+        workSeed ^= kRerollSalt;
+    }
+
+    std::size_t pos = 0;
+    std::uint8_t clauses = 0;
+    auto push = [&](std::uint16_t idx) -> bool {
+        if (append_clause(out, cap, pos, idx)) {
+            ++clauses;
+            return true;
+        }
+        return false;
+    };
+    auto reset_buf = [&]() {
+        pos = 0;
+        clauses = 0;
+        out[0] = '\0';
+    };
+
+    switch (rhythm) {
+        case 0:
+            push(coreIdx);
+            break;
+        case 1:
+            push(openIdx);
+            if (!push(coreIdx)) {
+                reset_buf();
+                push(coreIdx);
+            }
+            break;
+        case 2:
+            push(coreIdx);
+            push(detailIdx);
+            break;
+        case 3:
+            push(detailIdx);
+            push(tailIdx);
+            break;
+        case 4:
+            push(coreIdx);
+            push(tailIdx);
+            break;
+        case 5:
+            push(openIdx);
+            push(detailIdx);
+            if (!push(coreIdx)) {
+                reset_buf();
+                push(openIdx);
+                push(coreIdx);
+            }
+            break;
+        case 6:
+            push(openIdx);
+            push(coreIdx);
+            push(tailIdx);
+            break;
+        case 7:
+            push(openIdx);
+            push(coreIdx);
+            if (!push(shiftIdx)) {
+                reset_buf();
+                push(coreIdx);
+                push(shiftIdx);
+            }
+            break;
+        case 8:
+            push(openIdx);
+            if (!push(shiftIdx)) {
+                reset_buf();
+                push(shiftIdx);
+            }
+            push(tailIdx);
+            break;
+        default:
+            push(coreIdx);
+            break;
+    }
+
+    if (pos == 0) {
+        const char* fb = speech_say(mem, speaker, sit, faction, seed);
+        const std::size_t fit = utf8_safe_prefix(fb, cap - 1u);
+        std::memcpy(out, fb, fit);
+        pos = fit;
+        out[pos] = '\0';
+        clauses = pos > 0 ? 1u : 0u;
+    }
+
+    bool echoed = false;
+    if (madness >= 1 && pos > 0) {
+        const std::uint32_t echoRoll =
+            hash3(speaker, static_cast<std::uint32_t>(madness) | 0xE000u, workSeed) % 100u;
+        const std::uint32_t echoChance =
+            (madness == 1) ? 15u : ((madness == 2) ? 35u : 55u);
+        if (echoRoll < echoChance) echoed = append_echo(out, cap, pos);
+    }
+
+    mem.owner[memSlot] = ownerTag;
+    mem.last[memSlot] = sig;
+
+    if (outInfo != nullptr) {
+        outInfo->situation = sit;
+        outInfo->rhythm = rhythm;
+        outInfo->madness = madness;
+        outInfo->clauses = clauses;
+        outInfo->echoed = echoed;
+    }
+    return pos;
 }
 
 } // namespace giga::game
