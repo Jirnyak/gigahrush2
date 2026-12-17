@@ -216,7 +216,9 @@ constexpr float co_prop_half_h(PropId id) {
         case PropId::FuelBarrel: return 0.440f;
         case PropId::GasCylinder: return 0.400f;
         case PropId::AcidCanister: return 0.198f;
+        case PropId::FuelCanister: return 0.198f;
         case PropId::ToxicCanister: return 0.320f;
+        case PropId::Crowbar: return 0.060f;
         case PropId::WoodBox: return 0.167f;
         case PropId::HeavyBox: return 0.250f;
         case PropId::Radiator: return 0.300f;
@@ -746,7 +748,9 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             const Entity cr = co_try_stand_prop(
                 reg, world, layer, occupied, x, ay - 5, 2, upFace,
                 anchor_face_pack(1, +1),
-                (x & 16) == 0 ? PropId::SupplyCrate : PropId::WaterBarrel,
+                (x & 16) == 0 ? PropId::SupplyCrate
+                              : ((x & 32) == 0 ? PropId::FuelBarrel
+                                               : PropId::WaterBarrel),
                 kNoInteract, kNoLight);
             if (cr != entt::null) {
                 if ((x & 16) == 0) {
@@ -777,7 +781,9 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             const Entity cr = co_try_stand_prop(
                 reg, world, layer, occupied, ax + 5, y, 2, upFace,
                 anchor_face_pack(0, -1),
-                (y & 16) == 0 ? PropId::WoodBox : PropId::AcidBarrel,
+                (y & 16) == 0 ? PropId::WoodBox
+                              : ((y & 32) == 0 ? PropId::FuelBarrel
+                                               : PropId::AcidBarrel),
                 kNoInteract, kNoLight);
             if (cr != entt::null) {
                 if ((y & 16) == 0) {
@@ -940,6 +946,11 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                               PropId::WaterValve, kNoInteract,
                               kNoLight) != entt::null)
             ++placed;
+        if (co_try_stand_prop(reg, world, layer, occupied, s1.hintX,
+                              wrap_macro(s1.cy + 1), 2, upFace,
+                              anchor_face_pack(0, +1), PropId::Crowbar,
+                              kNoInteract, kNoLight) != entt::null)
+            ++placed;
     }
 
     for (int si = 0; si < 2; ++si) {
@@ -1009,8 +1020,11 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             }
         }
         const int dir = line > (alongY ? vy : vx) ? 1 : -1;
-        const PropId spurProps[4] = {PropId::AcidBarrel, PropId::GasCylinder,
-                                     PropId::WoodBox, PropId::WaterValve};
+        const bool isAcid =
+            kCoVats[vi].isAcid ^ (((vatFlipMask >> vi) & 1u) != 0u);
+        const PropId spurProps[4] = {
+            isAcid ? PropId::AcidBarrel : PropId::FuelBarrel,
+            PropId::GasCylinder, PropId::WoodBox, PropId::WaterValve};
         for (int pj = 0; pj < 4; ++pj) {
             const int t0 = (alongY ? vy : vx) + dir * (4 + pj * 2);
             for (int off = -1; off <= 1; ++off) {

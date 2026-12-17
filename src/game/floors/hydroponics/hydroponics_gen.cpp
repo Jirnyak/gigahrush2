@@ -39,6 +39,8 @@ inline constexpr std::uint64_t hp_rect_mask(int x0, int x1, int y0, int y1) {
 inline constexpr std::uint64_t kHpPost4x4 = hp_rect_mask(2, 5, 2, 5);
 inline constexpr std::uint64_t kHpGlassX = hp_rect_mask(3, 4, 0, 7);
 inline constexpr std::uint64_t kHpGlassY = hp_rect_mask(0, 7, 3, 4);
+inline constexpr std::uint64_t kHpPaneX = hp_rect_mask(3, 3, 0, 7);
+inline constexpr std::uint64_t kHpPaneY = hp_rect_mask(0, 7, 3, 3);
 inline constexpr std::uint64_t kHpRailW = hp_rect_mask(0, 0, 0, 7);
 inline constexpr std::uint64_t kHpRailE = hp_rect_mask(7, 7, 0, 7);
 inline constexpr std::uint64_t kHpRailS = hp_rect_mask(0, 7, 0, 0);
@@ -466,29 +468,66 @@ void hp_stamp_terraces_and_catwalks(MacroGrid& g, SubField<CellType>& sm,
             }
         }
 
-        const int tx = d.midX + 6;
-        const int ty = d.midY + 6;
-        for (int dy = 0; dy <= 2; ++dy) {
-            for (int dx = 0; dx <= 2; ++dx) {
-                const bool wall = (dx == 0 || dx == 2 || dy == 0 || dy == 2);
-                const bool corner = (dx == 0 || dx == 2) && (dy == 0 || dy == 2);
-                put_bits(g, sm, tx + dx, ty + dy, 10, 7, kHpAllBits,
-                         wall ? m.plastic : m.glass);
-                if (corner) {
-                    for (int z = 11; z <= 13; ++z)
-                        put_cell(g, sm, tx + dx, ty + dy, z, m.pipe_metal);
-                } else if (wall) {
-                    for (int z = 11; z <= 13; ++z)
-                        for (int wz = 0; wz < kSubDim; ++wz)
-                            put_bits(g, sm, tx + dx, ty + dy, z, wz,
-                                     (dx == 0 || dx == 2) ? kHpGlassX
-                                                          : kHpGlassY,
-                                     m.glass);
+        for (int side : {d.outer.x0 + 2, d.outer.x1 - 3}) {
+            for (int y = d.outer.y0 + 3; y <= d.outer.y1 - 3; ++y) {
+                for (int dx = 0; dx <= 1; ++dx) {
+                    const int x = side + dx;
+                    put_bits(g, sm, x, y, kHpCatwalkZ - 1, 6, kHpAllBits,
+                             m.pipe_metal);
+                    put_bits(g, sm, x, y, kHpCatwalkZ - 1, 7, kHpAllBits,
+                             m.tread);
                 }
-                put_bits(g, sm, tx + dx, ty + dy, 14, 0, kHpAllBits,
-                         wall ? m.pipe_metal : m.glass);
-                put_bits(g, sm, tx + dx, ty + dy, 14, 1, kHpAllBits,
-                         wall ? m.pipe_metal : m.glass);
+                if ((y % 6) != 0 && (y < d.midY - 2 || y > d.midY + 2)) {
+                    const bool westSide = (side == d.outer.x0 + 2);
+                    const int rx = westSide ? (side + 1) : side;
+                    const std::uint64_t rm = westSide ? kHpRailE : kHpRailW;
+                    for (int rz = 0; rz < 4; ++rz)
+                        put_bits(g, sm, rx, y, kHpCatwalkZ, rz, rm,
+                                 rz == 3 ? m.pipe_metal : m.glass);
+                }
+            }
+        }
+        for (int sideY : {d.outer.y0 + 3, d.outer.y1 - 4}) {
+            for (int x = d.outer.x0 + 4; x <= d.outer.x1 - 4; ++x) {
+                for (int dy = 0; dy <= 1; ++dy) {
+                    const int y = sideY + dy;
+                    put_bits(g, sm, x, y, kHpCatwalkZ - 1, 6, kHpAllBits,
+                             m.pipe_metal);
+                    put_bits(g, sm, x, y, kHpCatwalkZ - 1, 7, kHpAllBits,
+                             m.tread);
+                }
+            }
+        }
+
+        const int tankPos[2][3] = {
+            {d.midX + 6, d.midY + 6, 10},
+            {d.midX - 8, d.midY + 6, 11},
+        };
+        for (int ti = 0; ti < 2; ++ti) {
+            const int tx = tankPos[ti][0];
+            const int ty = tankPos[ti][1];
+            const int floorZ = tankPos[ti][2];
+            for (int dy = 0; dy <= 2; ++dy) {
+                for (int dx = 0; dx <= 2; ++dx) {
+                    const bool wall = (dx == 0 || dx == 2 || dy == 0 || dy == 2);
+                    const bool corner =
+                        (dx == 0 || dx == 2) && (dy == 0 || dy == 2);
+                    put_bits(g, sm, tx + dx, ty + dy, floorZ, 7, kHpAllBits,
+                             wall ? m.plastic : m.glass);
+                    if (corner) {
+                        for (int z = floorZ + 1; z <= floorZ + 3; ++z)
+                            put_cell(g, sm, tx + dx, ty + dy, z, m.pipe_metal);
+                    } else if (wall) {
+                        for (int z = floorZ + 1; z <= floorZ + 3; ++z)
+                            for (int wz = 0; wz < kSubDim; ++wz)
+                                put_bits(g, sm, tx + dx, ty + dy, z, wz,
+                                         (dx == 0 || dx == 2) ? kHpPaneX
+                                                              : kHpPaneY,
+                                         m.glass);
+                    }
+                    put_bits(g, sm, tx + dx, ty + dy, floorZ + 4, 0, kHpAllBits,
+                             wall ? m.pipe_metal : m.glass);
+                }
             }
         }
 
@@ -507,14 +546,12 @@ void hp_stamp_terraces_and_catwalks(MacroGrid& g, SubField<CellType>& sm,
                     for (int z = 3; z <= 6; ++z)
                         for (int wz = 0; wz < kSubDim; ++wz)
                             put_bits(g, sm, spX + dx, spY + dy, z, wz,
-                                     (dx == 0 || dx == 2) ? kHpGlassX
-                                                          : kHpGlassY,
+                                     (dx == 0 || dx == 2) ? kHpPaneX
+                                                          : kHpPaneY,
                                      (z == 3 && wz < 2) ? m.ceramic_tile
                                                         : m.glass);
                 }
                 put_bits(g, sm, spX + dx, spY + dy, 7, 0, kHpAllBits,
-                         wall ? m.pipe_metal : m.glass);
-                put_bits(g, sm, spX + dx, spY + dy, 7, 1, kHpAllBits,
                          wall ? m.pipe_metal : m.glass);
             }
         }
@@ -862,6 +899,11 @@ void hydroponics_apply_rules(World& world, int number, const FloorSpec&,
 
         const int spX = d.midX - 7;
         const int spY = d.midY + 7;
+        for (int z = 12; z <= 13; ++z)
+            for (int sz = 0; sz < kSubDim; sz += 2)
+                for (int sy = 0; sy < kSubDim; sy += 2)
+                    for (int sx = 0; sx < kSubDim; sx += 2)
+                        put_atom(world, spX, spY, z, sx, sy, sz, m.water);
         for (int z = 5; z <= 6; ++z)
             for (int sz = 0; sz < kSubDim; sz += 2)
                 for (int sy = 0; sy < kSubDim; sy += 2)

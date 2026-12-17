@@ -604,6 +604,40 @@ void ar_stamp_secret_s2(MacroGrid& g, SubField<CellType>& sm,
     }
 }
 
+void ar_stamp_chief_office(MacroGrid& g, SubField<CellType>& sm) {
+    const ArMats& m = ar_mats();
+    for (int y = 30; y <= 35; ++y) {
+        for (int x = 60; x <= 63; ++x) {
+            put_bits(g, sm, x, y, 2, 7, kArAllBits, m.terrazzo);
+            const bool outer = (x == 60 || x == 63 || y == 30 || y == 35);
+            if (outer) {
+                const bool breach = (x == 60 && (y == 31 || y == 32));
+                for (int z = 3; z <= 6; ++z) {
+                    if (breach && (z == 3 || z == 4)) {
+                        for (int wz = 0; wz < kSubDim; ++wz) {
+                            if (z == 4 && (wz == 5 || wz == 6)) {
+                                put_bits(g, sm, x, y, z, wz, kArVentMask,
+                                         m.tread);
+                            } else if (z == 4 && wz == 3) {
+                                put_bits(g, sm, x, y, z, wz, kArGlassX,
+                                         m.glass);
+                            } else {
+                                put_bits(g, sm, x, y, z, wz, kArWallW1,
+                                         m.wallpaper);
+                                put_bits(g, sm, x, y, z, wz,
+                                         ar_rect_mask(1, 1, 0, 7), m.plaster);
+                            }
+                        }
+                    } else {
+                        put_cell(g, sm, x, y, z, m.concrete);
+                    }
+                }
+            }
+            put_cell(g, sm, x, y, 7, m.concrete);
+        }
+    }
+}
+
 void ar_stamp_diagonals_and_detail(MacroGrid& g, SubField<CellType>& sm,
                                    int number, std::uint32_t seed) {
     const ArMats& m = ar_mats();
@@ -727,6 +761,21 @@ void ar_stamp_barricades(MacroGrid& g, SubField<CellType>& sm, int number,
                          wz == 3 ? m.rubble_wood : m.wood);
             put_bits(g, sm, x, y, 4, 0, ar_rect_mask(2, 5, 2, 5),
                      m.rubble_wood);
+        }
+    }
+    static constexpr int kCoverBaffles[4][2] = {
+        {56, 44}, {61, 49}, {56, 78}, {83, 45},
+    };
+    for (const auto& cb : kCoverBaffles) {
+        for (int dx = 0; dx <= 1; ++dx) {
+            const int x = cb[0] + dx;
+            const int y = cb[1];
+            if (ar_is_main_aisle(x, y) || ar_in_stair_footprint(x, y) ||
+                ar_in_any_hub_foyer(x, y) || ar_in_any_lift_shaft(x, y))
+                continue;
+            for (int wz = 0; wz < 4; ++wz)
+                put_bits(g, sm, x, y, 3, wz, ar_rect_mask(1, 6, 2, 5),
+                         wz == 3 ? m.tin : m.wood);
         }
     }
 }
@@ -938,6 +987,7 @@ void generate_archive_floor(World& world, int number, const FloorSpec&,
     ar_stamp_hub_foyers_and_shelters(g, sm);
     ar_stamp_secret_s1(g, sm, s1);
     ar_stamp_secret_s2(g, sm, s2);
+    ar_stamp_chief_office(g, sm);
     ar_stamp_shelving_labyrinth(g, sm, s1, s2, seed);
     ar_stamp_diagonals_and_detail(g, sm, number, seed);
     ar_stamp_barricades(g, sm, number, seed);
@@ -1111,7 +1161,7 @@ std::uint32_t archive_rooms(int number, std::uint32_t seed, FloorRooms& out,
     const ArRect s2Zone = ar_pick_s2(number, seed);
     decl(s2Zone.x0, s2Zone.y0, 3, s2Zone.x1 - s2Zone.x0,
          s2Zone.y1 - s2Zone.y0, 4, kRoomTagHermetic, vStack);
-    decl(57, 30, 3, 6, 5, 4, 0u, vChief);
+    decl(61, 31, 3, 2, 4, 4, 0u, vChief);
 
     return count;
 }

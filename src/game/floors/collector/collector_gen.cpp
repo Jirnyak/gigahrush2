@@ -590,7 +590,7 @@ void stamp_acid_bypass_screen(MacroGrid& g, SubField<CellType>& sm) {
 
 void stamp_canal_exit_ramps_and_cover(MacroGrid& g, SubField<CellType>& sm) {
     for (int ay : kMainAxis) {
-        for (int rx : {20, 84}) {
+        for (int rx : {6, 20, 26, 70, 84, 90}) {
             stamp_ramp_y(g, sm, rx, ay - 2, -1);
             stamp_ramp_y(g, sm, rx + 4, ay + 2, +1);
         }
@@ -612,7 +612,7 @@ void stamp_canal_exit_ramps_and_cover(MacroGrid& g, SubField<CellType>& sm) {
         }
     }
     for (int ax : kMainAxis) {
-        for (int ry : {20, 84}) {
+        for (int ry : {6, 20, 26, 70, 84, 90}) {
             stamp_ramp_x(g, sm, ax - 2, ry, -1);
             stamp_ramp_x(g, sm, ax + 2, ry + 4, +1);
         }
@@ -929,11 +929,15 @@ bool co_on_main_axis(int c) {
     return c == kMainAxis[0] || c == kMainAxis[1];
 }
 void stamp_vat_drip_tray(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
-                         bool isAcid) {
+                         bool isAcid, bool cracked) {
     const CellType trayMat = isAcid ? mats().asphalt : mats().rust;
-    for (int dy = -2; dy <= 2; ++dy)
-        for (int dx = -2; dx <= 2; ++dx)
-            put_bits(g, sm, cx + dx, cy + dy, 11, 7, kAllBits, trayMat);
+    for (int dy = -2; dy <= 2; ++dy) {
+        for (int dx = -2; dx <= 2; ++dx) {
+            const bool edge = (dx == -2 || dx == 2 || dy == -2 || dy == 2);
+            const CellType mat = (cracked || edge) ? trayMat : mats().glass;
+            put_bits(g, sm, cx + dx, cy + dy, 11, 7, kAllBits, mat);
+        }
+    }
 }
 
 void stamp_vat_service_spur(MacroGrid& g, SubField<CellType>& sm, int cx,
@@ -1105,7 +1109,7 @@ void stamp_suspended_vats(MacroGrid& g, SubField<CellType>& sm,
                 }
             }
         }
-        stamp_vat_drip_tray(g, sm, v.cx, v.cy, isAcid);
+        stamp_vat_drip_tray(g, sm, v.cx, v.cy, isAcid, cracked);
         stamp_vat_service_spur(g, sm, v.cx, v.cy);
     }
 }
