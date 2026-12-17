@@ -86,6 +86,8 @@ inline constexpr int kColdY = 46;
 inline constexpr std::uint64_t kAllBits = ~std::uint64_t{0};
 inline constexpr std::uint64_t kWallX34 = 0x1818181818181818ull;
 inline constexpr std::uint64_t kWallY34 = 0x000000FFFF000000ull;
+inline constexpr std::uint64_t kPaneX3 = 0x0808080808080808ull;
+inline constexpr std::uint64_t kPaneY3 = 0x00000000FF000000ull;
 inline constexpr std::uint64_t kEdgeY0 = 0x00000000000000FFull;
 inline constexpr std::uint64_t kEdgeY7 = 0xFF00000000000000ull;
 inline constexpr std::uint64_t kEdgeX0 = 0x0101010101010101ull;
@@ -336,11 +338,12 @@ void ca_stamp_kitchen_block(MacroGrid& g, SubField<CellType>& sm) {
                 put_cell(g, sm, x1, y, z, mats().white_ceramic_tile);
             const bool westDoor =
                 (y >= kKitchenY - 2 && y <= kKitchenY + 2 && z <= 5);
-            const bool passOpen = (y >= 34 && y <= 42 && z <= 4);
-            const bool passGlass = (y >= 34 && y <= 42 && z == 5);
+            const bool passOpen = (y >= 34 && y <= 42 && z <= 3);
+            const bool passGlass = (y >= 34 && y <= 42 && (z == 4 || z == 5));
             if (westDoor || passOpen) continue;
             if (passGlass) {
-                stamp_thin_wall(g, sm, x0, y, 5, 0, mats().glass);
+                for (int wz = 0; wz < kSubDim; ++wz)
+                    put_bits(g, sm, x0, y, z, wz, kPaneX3, mats().glass);
                 continue;
             }
             put_cell(g, sm, x0, y, z, mats().white_ceramic_tile);
@@ -383,7 +386,10 @@ void ca_stamp_cold_store(MacroGrid& g, SubField<CellType>& sm, int x0, int y0,
                 put_cell(g, sm, x0, y, z, mats().white_ceramic_tile);
             const bool skipS2 =
                 eastS2Gap && (y >= s2Y0 && y <= s2Y1 && z >= 3 && z <= 5);
-            if (!skipS2) put_cell(g, sm, x1, y, z, mats().white_ceramic_tile);
+            const bool backBypass =
+                !eastS2Gap && (y >= y0 + half - 1 && y <= y0 + half && z <= 4);
+            if (!skipS2 && !backBypass)
+                put_cell(g, sm, x1, y, z, mats().white_ceramic_tile);
         }
     }
     for (int y = y0; y <= y1; ++y)

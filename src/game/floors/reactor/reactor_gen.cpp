@@ -703,6 +703,15 @@ void rea_stamp_stairs_and_traps(MacroGrid& g, SubField<CellType>& sm,
         }
     }
 
+    const int sx = kReaCoreX + 14;
+    for (int z = 14; z <= 16; ++z) {
+        for (int wz = 0; wz < kSubDim; ++wz) {
+            put_bits(g, sm, sx, kReaCoreY - 12, z, wz, kReaWallX34,
+                     (z == 15 && (wz == 2 || wz == 3)) ? glass : plaster);
+            put_bits(g, sm, sx, kReaCoreY + 12, z, wz, kReaWallX34,
+                     (z == 15 && (wz == 2 || wz == 3)) ? glass : plaster);
+        }
+    }
     for (int d = -12; d <= 12; ++d) {
         if (rea_abs(d) <= 1) continue;
         put_bits(g, sm, kReaAuxX + d, kReaAuxY - 11, 13, 6, kReaAllBits, rust);

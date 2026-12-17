@@ -215,6 +215,7 @@ constexpr float ca_prop_half_h(PropId id) {
         case PropId::FuelBarrel: return 0.434f;
         case PropId::AcidBarrel: return 0.440f;
         case PropId::AcidCanister: return 0.198f;
+        case PropId::FuelCanister: return 0.228f;
         case PropId::Crowbar: return 0.083f;
         case PropId::WoodBox: return 0.167f;
         case PropId::Radiator: return 0.300f;
@@ -571,6 +572,16 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
                           kNoInteract, kNoLight, kCaCrateNone) != entt::null)
         ++placed;
     if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                          salt ^ 0xCB0Bu, kCaKitchenX - 10, kCaKitchenY - 10, 2,
+                          upFace, anchor_face_pack(1, +1), PropId::FuelCanister,
+                          kNoInteract, kNoLight, kCaCrateNone) != entt::null)
+        ++placed;
+    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                          salt ^ 0xCB0Cu, kCaKitchenX + 3, kCaKitchenY - 10, 2,
+                          upFace, anchor_face_pack(1, +1), PropId::FuelCanister,
+                          kNoInteract, kNoLight, kCaCrateNone) != entt::null)
+        ++placed;
+    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
                           salt ^ 0xCB10u, kCaKitchenX - 12, kCaKitchenY + 12, 2,
                           upFace, anchor_face_pack(0, -1), PropId::WaterBarrel,
                           kNoInteract, kNoLight, kCaCrateNone) != entt::null)
@@ -823,6 +834,25 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
                           upFace, anchor_face_pack(1, -1), PropId::SupplyCrate,
                           kNoInteract, kNoLight, kCaCrateFreezer) !=
         entt::null)
+        ++placed;
+    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                          salt ^ 0xCF05u, kCaCellarX, kCaCellarY, 0, upFace,
+                          anchor_face_pack(0, +1), PropId::SupplyCrate,
+                          kNoInteract, kNoLight, kCaCrateSafe) != entt::null)
+        ++placed;
+    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                          salt ^ 0xCF06u, kCaCellarX + 2, kCaCellarY, 0, upFace,
+                          anchor_face_pack(0, -1), PropId::FuelBarrel,
+                          kNoInteract, kNoLight, kCaCrateNone) != entt::null)
+        ++placed;
+    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                          salt ^ 0xCF07u, kCaCellarX - 2, kCaCellarY, 0, upFace,
+                          anchor_face_pack(0, +1), PropId::GasCylinder,
+                          kNoInteract, kNoLight, kCaCrateNone) != entt::null)
+        ++placed;
+    if (ca_try_hang_light(reg, world, layer, occupied, lights, kCaCellarX,
+                          kCaCellarY, 2, downFace, PropId::BareBulb, lEmerg,
+                          0.14f, 0.0f))
         ++placed;
 
     {

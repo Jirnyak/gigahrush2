@@ -24,7 +24,7 @@ inline constexpr FloorSpec kCantinaRules{
     FloorKind::Cantina, "Cantina", 110, {6, 3, 1, 1, 1}, 0.30f, 18, 70
 };
 
-inline constexpr std::uint32_t kCantinaGenVersion = 5;
+inline constexpr std::uint32_t kCantinaGenVersion = 6;
 
 struct CantinaRect {
     int x0, y0, x1, y1;

@@ -80,6 +80,8 @@ inline constexpr std::uint64_t kGrateBars = 0x5555555555555555ull;
 inline constexpr std::uint64_t kGrateCross = 0xAA55AA55AA55AA55ull;
 inline constexpr std::uint64_t kWallY34 = 0x000000FFFF000000ull;
 inline constexpr std::uint64_t kWallX34 = 0x1818181818181818ull;
+inline constexpr std::uint64_t kPaneY3 = 0x00000000FF000000ull;
+inline constexpr std::uint64_t kPaneX3 = 0x0808080808080808ull;
 inline constexpr std::uint64_t kEdgeY0 = 0x00000000000000FFull;
 inline constexpr std::uint64_t kEdgeY7 = 0xFF00000000000000ull;
 inline constexpr std::uint64_t kEdgeX0 = 0x0101010101010101ull;
@@ -198,7 +200,9 @@ void stamp_base_and_shell(MacroGrid& g, SubField<CellType>& sm) {
                     }
                     if (obsWin) {
                         const int ax = dx == kShaftR + 1 ? 0 : 1;
-                        stamp_thin_wall(g, sm, x, y, z, ax, mats().glass);
+                        const std::uint64_t pane = ax == 0 ? kPaneX3 : kPaneY3;
+                        for (int wz = 1; wz < kSubDim - 1; ++wz)
+                            put_bits(g, sm, x, y, z, wz, pane, mats().glass);
                         put_bits(g, sm, x, y, z, 0,
                                  ax == 0 ? kWallX34 : kWallY34,
                                  mats().pipe_metal);
@@ -697,8 +701,12 @@ void stamp_gas_pockets(MacroGrid& g, SubField<CellType>& sm,
                     const int px = kShaftCz + sx * 8 + dx;
                     const int py = kShaftCz + sy * 8 + dy;
                     put_cell(g, sm, px, py, capZ, mats().concrete);
-                    if (r2 >= 16)
-                        put_cell(g, sm, px, py, capZ - 1, mats().asbestos_slate);
+                    if (r2 >= 16) {
+                        const bool shootSlot = (dx == 0 || dy == 0);
+                        put_cell(g, sm, px, py, capZ - 1,
+                                 shootSlot ? mats().glass
+                                           : mats().asbestos_slate);
+                    }
                 }
             }
         } else {

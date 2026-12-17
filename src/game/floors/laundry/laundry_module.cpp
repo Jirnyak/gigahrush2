@@ -83,10 +83,17 @@ Entity ld_place_light(const FloorPlaceCtx& ctx, LdLightBudget& budget, int cx,
                       int cy, int cz, std::uint8_t face, PropId prop,
                       LightId lid, float dropM) {
     if (budget.used >= kLdMaxLights || lid == kNoLight) return entt::null;
+    const int ax = anchor_face_axis(face);
+    const int dir = anchor_face_dir(face);
+    const std::uint32_t ci =
+        ld_ci(cx + (ax == 0 ? dir : 0), cy + (ax == 1 ? dir : 0),
+              cz + (ax == 2 ? dir : 0));
+    if (ld_bit_get(budget.occupied, ci)) return entt::null;
     const Entity e = place_prop_hanging(ctx.reg, ctx.world, ctx.layer, cx, cy,
                                         cz, face, prop, dropM, 0.0f);
     if (e == entt::null) return entt::null;
     attach_prop_light(ctx.reg, e, lid);
+    ld_bit_set(budget.occupied, ci);
     ++budget.used;
     return e;
 }
@@ -767,6 +774,12 @@ void ld_place_crawl_and_s1(const FloorPlaceCtx& ctx, LdLightBudget& budget,
     const LdRectM s1 = ld_pick_s1_m(ctx.number, ctx.seed);
     if (ld_place_stand(ctx, budget, s1.x0 - 2, s1.y0 + 3, 2, 1u,
                        PropId::Crowbar) != entt::null)
+        ++placed;
+    if (ld_place_stand(ctx, budget, 16, 32, 2, 2u, PropId::Crowbar) !=
+        entt::null)
+        ++placed;
+    if (ld_place_stand(ctx, budget, 73, 68, 2, 3u, PropId::AcidCanister) !=
+        entt::null)
         ++placed;
     if (ld_place_crate(ctx, budget, s1.x0, s1.y0 + 3, 2, 0u,
                        PropId::SupplyCrate,

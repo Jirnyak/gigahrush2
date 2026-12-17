@@ -43,6 +43,8 @@ inline constexpr std::uint64_t ld_rect_mask(int x0, int x1, int y0, int y1) {
 
 inline constexpr std::uint64_t kLdLeafX = ld_rect_mask(3, 4, 0, 7);
 inline constexpr std::uint64_t kLdLeafY = ld_rect_mask(0, 7, 3, 4);
+inline constexpr std::uint64_t kLdPaneX = ld_rect_mask(3, 3, 0, 7);
+inline constexpr std::uint64_t kLdPaneY = ld_rect_mask(0, 7, 3, 3);
 inline constexpr std::uint64_t kLdEdgeX0 = ld_rect_mask(0, 0, 0, 7);
 inline constexpr std::uint64_t kLdEdgeX7 = ld_rect_mask(7, 7, 0, 7);
 inline constexpr std::uint64_t kLdEdgeY0 = ld_rect_mask(0, 7, 0, 0);
@@ -348,8 +350,11 @@ void ld_stamp_loft(MacroGrid& g, SubField<CellType>& sm) {
             for (const LdRect& s : kLdSteam)
                 if (ld_in_rect(x, y, s)) steamFloor = true;
             bool tankBase = false;
-            for (const LdRect& t : kLdTanks)
-                if (ld_in_rect(x, y, t)) tankBase = true;
+            for (const LdRect& t : kLdTanks) {
+                if (x >= t.x0 - 1 && x <= t.x1 + 1 &&
+                    y >= t.y0 - 1 && y <= t.y1 + 1)
+                    tankBase = true;
+            }
             if (!band && !steamFloor) continue;
             if (tankBase) {
                 put_cell(g, sm, x, y, kLdLoftSlabZ, m.asphalt);
@@ -489,8 +494,16 @@ void ld_stamp_service_rooms(MacroGrid& g, SubField<CellType>& sm) {
                 const bool gap =
                     (ri == 0 && x == r.x1 && (y == 27 || y == 28)) ||
                     (ri == 1 && x == r.x0 && (y == 73 || y == 74));
+                const bool plasterCut =
+                    (ri == 0 && y == r.y1 && (x == 15 || x == 16)) ||
+                    (ri == 1 && y == r.y0 && (x == 73 || x == 74));
                 for (int z = kLdGroundZ; z <= 7; ++z) {
                     if (gap && z <= kLdGroundZ + 1) continue;
+                    if (plasterCut && z <= kLdGroundZ + 1) {
+                        for (int wz = 0; wz < kSubDim; ++wz)
+                            put_bits(g, sm, x, y, z, wz, kLdLeafY, m.plaster);
+                        continue;
+                    }
                     put_cell(g, sm, x, y, z,
                              z <= kLdGroundZ + 1 ? m.white_tile
                                                  : m.painted_concrete);
@@ -685,11 +698,17 @@ void ld_stamp_tanks(MacroGrid& g, SubField<CellType>& sm) {
     for (const LdRect& t : kLdTanks) {
         for (int y = t.y0; y <= t.y1; ++y) {
             for (int x = t.x0; x <= t.x1; ++x) {
-                const bool border =
-                    (x == t.x0 || x == t.x1 || y == t.y0 || y == t.y1);
-                if (border) {
+                const bool edgeX = (x == t.x0 || x == t.x1);
+                const bool edgeY = (y == t.y0 || y == t.y1);
+                const bool corner = edgeX && edgeY;
+                if (corner) {
                     for (int z = kLdLoftZ; z <= kLdLoftZ + 1; ++z)
-                        put_cell(g, sm, x, y, z, m.glass);
+                        put_cell(g, sm, x, y, z, m.asphalt);
+                } else if (edgeX || edgeY) {
+                    const std::uint64_t pm = edgeX ? kLdPaneX : kLdPaneY;
+                    for (int z = kLdLoftZ; z <= kLdLoftZ + 1; ++z)
+                        for (int wz = 0; wz < kSubDim; ++wz)
+                            put_bits(g, sm, x, y, z, wz, pm, m.glass);
                 } else {
                     put_cell(g, sm, x, y, kLdLoftZ + 1, m.glass);
                 }
@@ -1007,7 +1026,7 @@ std::uint32_t laundry_rooms(int number, std::uint32_t seed, FloorRooms& out,
     decl(45, 59, kLdLoftZ, 10, 10, 3, 0u, vSteam);
     decl(73, 59, kLdLoftZ, 10, 10, 3, 0u, vSteam);
     decl(13, 25, kLdGroundZ, 6, 6, 4, kRoomTagHermetic, vSan);
-    decl(46, 76, kLdGroundZ, 8, 8, 4, 0u, vPost);
+    decl(70, 70, kLdGroundZ, 7, 7, 4, 0u, vPost);
     decl(38, 48, kLdGroundZ, 54, 2, 1, 0u, vCrawl);
     decl(61, 61, 1, 6, 6, 2, 0u, vDrain);
 

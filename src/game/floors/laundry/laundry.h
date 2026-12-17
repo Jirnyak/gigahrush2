@@ -24,7 +24,7 @@ inline constexpr FloorSpec kLaundryRules{
     FloorKind::Laundry, "Laundry", 62, {3, 4, 1, 1, 2}, 0.38f, 18, 64
 };
 
-inline constexpr std::uint32_t kLaundryGenVersion = 5;
+inline constexpr std::uint32_t kLaundryGenVersion = 6;
 
 struct LaundryRect {
     int x0, y0, x1, y1;
