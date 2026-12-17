@@ -1,9 +1,11 @@
 #include "app/save_slot.h"
 
+#include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <limits>
 #include <system_error>
 
 #include "app/app_paths.h"
@@ -18,7 +20,6 @@
 #include <io.h>
 #include <windows.h>
 #else
-#include <cerrno>
 #include <fcntl.h>
 #include <unistd.h>
 #endif
@@ -337,9 +338,92 @@ bool slot_write_clean_exit(int slot, const std::vector<std::uint8_t>& runBytes) 
     return write_bytes_file(runBytes, path.c_str());
 }
 
+namespace {
+
+std::size_t utf8_trim_incomplete(char* s, std::size_t len) noexcept {
+    if (!s || len == 0u) return 0u;
+    const unsigned char last = static_cast<unsigned char>(s[len - 1u]);
+    if (last < 0x80u) return len;
+    std::size_t i = len - 1u;
+    while (i > 0u && (static_cast<unsigned char>(s[i]) & 0xC0u) == 0x80u) --i;
+    const unsigned char lead = static_cast<unsigned char>(s[i]);
+    std::size_t need = 0u;
+    if ((lead & 0xE0u) == 0xC0u) need = 2u;
+    else if ((lead & 0xF0u) == 0xE0u) need = 3u;
+    else if ((lead & 0xF8u) == 0xF0u) need = 4u;
+    if (need > 0u && len - i == need) return len;
+    s[i] = '\0';
+    return i;
+}
+
+bool parse_i64_strict(const std::string& s, std::int64_t& out) noexcept {
+    if (s.empty()) return false;
+    const unsigned char c0 = static_cast<unsigned char>(s[0]);
+    if (c0 != '-' && c0 != '+' && (c0 < '0' || c0 > '9')) return false;
+    errno = 0;
+    char* end = nullptr;
+    const long long v = std::strtoll(s.c_str(), &end, 10);
+    if (end == s.c_str() || !end || *end != '\0' || errno == ERANGE) return false;
+    out = static_cast<std::int64_t>(v);
+    return true;
+}
+
+bool parse_i32_strict(const std::string& s, std::int32_t& out) noexcept {
+    std::int64_t v = 0;
+    if (!parse_i64_strict(s, v)) return false;
+    if (v < std::numeric_limits<std::int32_t>::min() ||
+        v > std::numeric_limits<std::int32_t>::max())
+        return false;
+    out = static_cast<std::int32_t>(v);
+    return true;
+}
+
+bool parse_u64_strict(const std::string& s, std::uint64_t& out) noexcept {
+    if (s.empty()) return false;
+    const unsigned char c0 = static_cast<unsigned char>(s[0]);
+    if (c0 < '0' || c0 > '9') return false;
+    errno = 0;
+    char* end = nullptr;
+    const unsigned long long v = std::strtoull(s.c_str(), &end, 10);
+    if (end == s.c_str() || !end || *end != '\0' || errno == ERANGE) return false;
+    out = static_cast<std::uint64_t>(v);
+    return true;
+}
+
+bool parse_u32_strict(const std::string& s, std::uint32_t& out) noexcept {
+    std::uint64_t v = 0;
+    if (!parse_u64_strict(s, v)) return false;
+    if (v > std::numeric_limits<std::uint32_t>::max()) return false;
+    out = static_cast<std::uint32_t>(v);
+    return true;
+}
+
+void sanitize_reason(const char* src, char* dst, std::size_t cap) noexcept {
+    if (!dst || cap == 0u) return;
+    if (!src || src[0] == '\0') {
+        std::snprintf(dst, cap, "run");
+        return;
+    }
+    std::size_t outLen = 0u;
+    for (std::size_t i = 0u; src[i] != '\0' && outLen + 1u < cap; ++i) {
+        const unsigned char c = static_cast<unsigned char>(src[i]);
+        if (c == '\r' || c == '\n' || c == '=' || c < 0x20u) {
+            dst[outLen++] = '_';
+        } else {
+            dst[outLen++] = static_cast<char>(c);
+        }
+    }
+    dst[outLen] = '\0';
+    utf8_trim_incomplete(dst, outLen);
+    if (dst[0] == '\0') std::snprintf(dst, cap, "run");
+}
+
+}
+
 bool slot_write_meta(int slot, const SlotMetaInfo& meta) {
     char buf[512];
-    const char* reason = meta.reason[0] != '\0' ? meta.reason : "run";
+    char cleanReason[sizeof(meta.reason)] = {};
+    sanitize_reason(meta.reason, cleanReason, sizeof cleanReason);
     const int n = std::snprintf(
         buf, sizeof buf,
         "version=1\n"
@@ -358,7 +442,7 @@ bool slot_write_meta(int slot, const SlotMetaInfo& meta) {
         static_cast<unsigned>(meta.samosborCycles),
         static_cast<unsigned long long>(meta.simTick),
         static_cast<long long>(meta.timestampSec),
-        reason, meta.watchMode ? 1 : 0);
+        cleanReason, meta.watchMode ? 1 : 0);
     if (n <= 0) return false;
     const std::size_t len =
         static_cast<std::size_t>(n) < sizeof buf ? static_cast<std::size_t>(n)
@@ -373,7 +457,9 @@ bool slot_read_meta(int slot, SlotMetaInfo& out) {
     out = SlotMetaInfo{};
     std::vector<std::uint8_t> bytes;
     const std::string path = slot_meta_path(slot);
-    if (!read_bytes_file(bytes, path.c_str()) || bytes.empty()) return false;
+    if (!read_bytes_file(bytes, path.c_str()) || bytes.empty() ||
+        bytes.size() > 16384u)
+        return false;
     std::string text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
     bool gotFloor = false;
     std::size_t pos = 0;
@@ -386,33 +472,46 @@ bool slot_read_meta(int slot, SlotMetaInfo& out) {
         if (eq != std::string::npos && eq > 0) {
             const std::string key = line.substr(0, eq);
             const std::string val = line.substr(eq + 1);
-            if (key == "floor") {
-                out.floor = static_cast<int>(std::strtol(val.c_str(), nullptr, 10));
-                gotFloor = true;
+            if (key == "version") {
+                std::int32_t ver = 0;
+                if (!parse_i32_strict(val, ver) || ver != 1) return false;
+            } else if (key == "floor") {
+                std::int32_t fl = 0;
+                if (parse_i32_strict(val, fl)) {
+                    out.floor = static_cast<int>(fl);
+                    gotFloor = true;
+                }
             } else if (key == "hp") {
-                out.hp = static_cast<int>(std::strtol(val.c_str(), nullptr, 10));
+                std::int32_t hp = 0;
+                if (parse_i32_strict(val, hp) && hp >= 0)
+                    out.hp = static_cast<int>(hp);
             } else if (key == "max_hp") {
-                out.maxHp = static_cast<int>(std::strtol(val.c_str(), nullptr, 10));
+                std::int32_t mhp = 0;
+                if (parse_i32_strict(val, mhp) && mhp >= 0)
+                    out.maxHp = static_cast<int>(mhp);
             } else if (key == "account_rub") {
-                out.accountRub = static_cast<std::int32_t>(
-                    std::strtol(val.c_str(), nullptr, 10));
+                std::int32_t rub = 0;
+                if (parse_i32_strict(val, rub)) out.accountRub = rub;
             } else if (key == "samosbor_cycles") {
-                out.samosborCycles = static_cast<std::uint32_t>(
-                    std::strtoul(val.c_str(), nullptr, 10));
+                std::uint32_t cyc = 0;
+                if (parse_u32_strict(val, cyc)) out.samosborCycles = cyc;
             } else if (key == "sim_tick") {
-                out.simTick = static_cast<std::uint64_t>(
-                    std::strtoull(val.c_str(), nullptr, 10));
+                std::uint64_t tk = 0;
+                if (parse_u64_strict(val, tk)) out.simTick = tk;
             } else if (key == "timestamp") {
-                out.timestampSec = static_cast<std::int64_t>(
-                    std::strtoll(val.c_str(), nullptr, 10));
+                std::int64_t ts = 0;
+                if (parse_i64_strict(val, ts)) out.timestampSec = ts;
             } else if (key == "reason") {
                 std::snprintf(out.reason, sizeof out.reason, "%s", val.c_str());
+                utf8_trim_incomplete(out.reason, std::strlen(out.reason));
             } else if (key == "watch_mode") {
-                out.watchMode = (std::strtol(val.c_str(), nullptr, 10) != 0);
+                std::int32_t wm = 0;
+                if (parse_i32_strict(val, wm)) out.watchMode = (wm != 0);
             }
         }
         pos = eol + 1;
     }
+    if (out.maxHp > 0 && out.hp > out.maxHp) out.hp = out.maxHp;
     out.valid = gotFloor;
     return out.valid;
 }

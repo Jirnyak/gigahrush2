@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 
 #include "app/app_floor_setup.h"
 #include "app/app_fmt.h"
@@ -64,6 +65,26 @@
 #include "world/world.h"
 
 namespace giga::app {
+
+namespace {
+
+std::size_t utf8_trim_incomplete(char* s, std::size_t len) noexcept {
+    if (!s || len == 0u) return 0u;
+    const unsigned char last = static_cast<unsigned char>(s[len - 1u]);
+    if (last < 0x80u) return len;
+    std::size_t i = len - 1u;
+    while (i > 0u && (static_cast<unsigned char>(s[i]) & 0xC0u) == 0x80u) --i;
+    const unsigned char lead = static_cast<unsigned char>(s[i]);
+    std::size_t need = 0u;
+    if ((lead & 0xE0u) == 0xC0u) need = 2u;
+    else if ((lead & 0xF0u) == 0xE0u) need = 3u;
+    else if ((lead & 0xF8u) == 0xF0u) need = 4u;
+    if (need > 0u && len - i == need) return len;
+    s[i] = '\0';
+    return i;
+}
+
+}
 
 void draw_debug_overlay(const DebugOverlayCtx& ctx) {
     const ImGuiViewport* vp = ImGui::GetMainViewport();
@@ -274,7 +295,7 @@ void draw_debug_overlay(const DebugOverlayCtx& ctx) {
                 ImGui::Text("LVL %u  XP %u / %u", rs->level, rs->xp, need);
             else
                 ImGui::Text("LVL %u  (MAX)", rs->level);
-            char sheetRow[96] = {};
+            char sheetRow[128] = {};
             std::size_t at = 0;
             for (std::size_t a = 0; a < game::kAttrCount; ++a)
                 append_fmt(sheetRow, sizeof(sheetRow), at, "%s%s %u",
@@ -439,10 +460,12 @@ void draw_debug_overlay(const DebugOverlayCtx& ctx) {
                 game::kVerbKill, ctx.simTick);
             const std::uint32_t worldKill =
                 game::chronicle_recent(ctx.chron, game::kVerbKill, ctx.simTick);
-            char line[160] = {};
-            if (newest != nullptr)
+            char line[256] = {};
+            if (newest != nullptr) {
                 game::fact_line(*newest, ctx.pool, ctx.simTick, line,
                                 sizeof(line));
+                utf8_trim_incomplete(line, std::strlen(line));
+            }
             ImGui::Text("летопись | %u фактов / %u забыто | здесь %u "
                         "(убийств %u) | в мире %u | %s",
                         ctx.chron.live(), ctx.chron.forgotten(), near_, nearKill,
@@ -456,10 +479,12 @@ void draw_debug_overlay(const DebugOverlayCtx& ctx) {
                 const std::uint32_t myN = game::chronicle_recent(
                     ctx.chron, game::kVerbCount, ctx.simTick, &mine,
                     game::npc_handle(mref->id, mref->gen));
-                char myLine[160] = "мир не помнит о тебе ничего";
-                if (mine != nullptr)
+                char myLine[256] = "мир не помнит о тебе ничего";
+                if (mine != nullptr) {
                     game::fact_line(*mine, ctx.pool, ctx.simTick, myLine,
                                     sizeof(myLine));
+                    utf8_trim_incomplete(myLine, std::strlen(myLine));
+                }
                 ImGui::Text("летопись о тебе | %u | %s", myN, myLine);
             }
         }
