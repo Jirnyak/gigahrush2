@@ -278,7 +278,7 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.45f, 0u, kNoCond, kPerNone},  // build_heavy_crush: билд-перк: -31% отката тяжёлого оружия (1/1.45) ценой расхода сил
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.4f, 0u, kNoCond, kPerNone},  // build_ascetic_fast: билд-перк: -29% расхода еды и воды (1/1.40) ценой силы хвата
     EffectDef{Quantity::Force, EffectOp::Pct, -0.15f, 0u, kNoCond, kPerNone},  // build_ascetic_cost: цена билд-перка: -15% силы ног и хвата
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.34f, 0u, 29, kPerNone},  // build_storm_hunter: билд-перк: +34% скорости в активном Самосборе (синергия с Сердечным Зажимом)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.34f, 0u, 29, kPerNone},  // build_storm_hunter: билд-перк: +34% скорости в активном Самосборе (в связке с Сердечным Зажимом)
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.35f, 0u, 28, kPerNone},  // build_hermetic_calm: билд-перк: +35% запаса ПСИ внутри гермозоны (гасит цену Сердечного Зажима)
 }};
 
