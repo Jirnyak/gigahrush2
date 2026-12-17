@@ -245,6 +245,12 @@ const std::array<PropDef, kPropCount> kPropTable = {{
     PropDef{ 36000, 0, 4, 1, 29, 0, 500, 500, 500, 255, 0 },
     // [119] heavy_box
     PropDef{ 165000, 0, 0, 1, 29, 0, 1000, 600, 500, 255, 0 },
+    // [120] cash_register
+    PropDef{ 48000, 0, 0, 0, 33, 0, 327, 382, 380, 31, 0 },
+    // [121] military_locker_prop
+    PropDef{ 85000, 0, 0, 0, 15, 0, 850, 483, 1787, 80, 0 },
+    // [122] ecm_rack
+    PropDef{ 320000, 0, 0, 0, 33, 0, 731, 780, 1728, 42, 0 },
 }};
 
 // Display names. Cyrillic; suites assert non-empty / lead bytes.
@@ -369,6 +375,9 @@ const std::array<const char*, kPropCount> kPropNames = {{
     "Табличка СТАНЦИЯ МЕТРО",  // sign_metro_shelter
     "Деревянный шар",  // wood_ball
     "Тяжёлый короб",  // heavy_box
+    "Кассовый аппарат Ока",  // cash_register
+    "Оружейный шкаф ОВБ",  // military_locker_prop
+    "Стойка ЕС-1045",  // ecm_rack
 }};
 
 const std::array<const char*, kPropCount> kPropIds = {{
@@ -492,6 +501,9 @@ const std::array<const char*, kPropCount> kPropIds = {{
     "sign_metro_shelter",
     "wood_ball",
     "heavy_box",
+    "cash_register",
+    "military_locker_prop",
+    "ecm_rack",
 }};
 
 } // namespace giga::game

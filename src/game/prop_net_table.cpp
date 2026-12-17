@@ -128,6 +128,9 @@ const std::array<PropNet, kPropCount> kPropNetTable = {{
     PropNet{ 255, 255, 0 },  // no net record
     PropNet{ 255, 255, 0 },  // no net record
     PropNet{ 255, 255, 0 },  // no net record
+    PropNet{ 255, 255, 0 },  // no net record
+    PropNet{ 255, 255, 0 },  // no net record
+    PropNet{ 255, 255, 0 },  // no net record
 }};
 
 
