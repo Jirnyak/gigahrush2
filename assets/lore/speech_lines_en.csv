@@ -1716,7 +1716,7 @@ row_idx,situation,faction,text_en
 1714,SOCIAL,CULTISTS,Whoever shares a crust without clamor always keeps a warm spot against the wall.
 1715,SOCIAL,CULTISTS,Loud iron in your grip shouts ahead of you. Lower the barrel and go unnoticed.
 1716,SOCIAL,CULTISTS,No one enters our quiet wing with a cocked hammer. Sling that barrel behind your back.
-1717,SOCIAL,CULTISTS,"A damp filter in your pocket won't hold... pass a pinch of dry ash for the seal."
+1717,SOCIAL,CULTISTS,A damp filter in your pocket won't hold... pass a pinch of dry ash for the seal.
 1718,SOCIAL,CULTISTS,Stop wasting water past your cup. Below this landing you won't last two flights dry.
 1719,SOCIAL,CULTISTS,"Went still around dawn. When it grows too quiet, best look slowly over your shoulder."
 1720,SOCIAL,CULTISTS,"Spare a lump of white chalk, and I'll give two fresh tapers back, brother to brother."
@@ -1936,3 +1936,23 @@ row_idx,situation,faction,text_en
 1934,WORK,ANY,Going to check the relay next landing over while it's calm. Stretches the legs too.
 1935,WORK,ANY,"Nut seized dead, drip a little kerosene on it and give it five minutes."
 1936,WORK,ANY,"Smoke break's over, lads. Relief arrives in an hour and half the board's apart."
+1937,HIDE,ANY,Unscheduled Samosbor! Take shelter immediately per instructions!
+1938,HIDE,ANY,"Commandant order: on unscheduled alert, airlocks never hold a second!"
+1939,FOG,ANY,"Attention, full sealing order! Exiting into the span is prohibited!"
+1940,FOG,ANY,Sector headquarters placed this hall under isolation. Keep silence!
+1941,AFTER,ANY,Alert cleared by Party order! Do not step past the leaf without pass.
+1942,WORK,ANY,"By central decree, watch is extended. Refusing duty counts as sabotage!"
+1943,COMBAT,LIQUIDATORS,"Squad, hold formation! We keep this span until our last round!"
+1944,COMBAT,LIQUIDATORS,"Order of Leader and HQ: not one step off that blast door, suppress!"
+1945,COMBAT,LIQUIDATORS,"For the Union and the Party, cut that breach off from residential wing!"
+1946,HIDE,LIQUIDATORS,"Troopers, check door wedges! Keep order violators clear of the lock!"
+1947,FOG,LIQUIDATORS,"Stand fast behind steel, troopers! Hold your post until command!"
+1948,AMBIENT,LIQUIDATORS,"Dispatch order dropped for Gigadrill... few volunteers, conscripts go."
+1949,AMBIENT,LIQUIDATORS,"We log shift gains in the Party report, and cross losses silently."
+1950,AFTER,LIQUIDATORS,Squad to roll call! Anybody silent gets struck from the ledger.
+1951,FEAR,CITIZENS,"Keep quiet... unscheduled again, with a full day left on schedule!"
+1952,FEAR,CITIZENS,"Shift rode down toward Gigadrill, and lift hasn't pinged since dawn..."
+1953,AMBIENT,CITIZENS,Word is only the upstairs duty hand saw a living minister... lying.
+1954,SOCIAL,CITIZENS,"Pulling quotas for Union all our lives, yet nobody saw a Leader photo."
+1955,HIDE,CITIZENS,Unscheduled again! Drop tools and run for the vestibule before horn!
+1956,FEAR,SCIENTISTS,Gigadrill files pulled without receipt... breach ran way deeper.
