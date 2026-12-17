@@ -592,13 +592,17 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
                     static_cast<const char*>(lightMapped_) +
                         offsetof(GpuPointLightHeader, cellOverflow),
                     sizeof(cellOverflow_));
+        const uint32_t prevPeak = cellOverflowPeak_;
         if (cellOverflow_ > cellOverflowPeak_) cellOverflowPeak_ = cellOverflow_;
         if (cellOverflow_ != 0) {
             ++overflowFrames_;
-            std::fprintf(stderr,
-                         "[light-grid] cell overflow: %u cells saw > %u reachable "
-                         "lights (kept top-%u by contribution)\n",
-                         cellOverflow_, kGridCellSlots, kGridCellSlots);
+            if (overflowFrames_ == 1u || cellOverflow_ > prevPeak ||
+                (overflowFrames_ % 300u) == 0u) {
+                std::fprintf(stderr,
+                             "[light-grid] cell overflow: %u cells saw > %u reachable "
+                             "lights (kept top-%u by contribution)\n",
+                             cellOverflow_, kGridCellSlots, kGridCellSlots);
+            }
         }
     }
 
@@ -716,7 +720,13 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
         }
         const float bucketM = kWorldExtent / static_cast<float>(kDynBucketDim);
         const float halfBucket = 0.5f * bucketM;
-        auto bucket_score = [&](uint32_t idx, float cx, float cy, float cz) -> float {
+        auto score_of = [](float dSq, float r2, const GpuPointLight& lt) noexcept -> float {
+            float score = ((dSq / r2) + 0.04f) / std::max(lt.colorIntensity.w, 0.05f);
+            if (lt.dirCone.w > -1.5f) score *= 0.25f;
+            else if (lt.posRadius.w >= 18.0f && lt.colorIntensity.w >= 2.0f) score *= 0.55f;
+            return score;
+        };
+        auto bucket_score = [&](uint32_t idx, float cx, float cy, float cz) noexcept -> float {
             const GpuPointLight& lt = stagingLights_[idx];
             const float r = lt.posRadius.w;
             if (!(r > 0.0f)) return 1e30f;
@@ -726,9 +736,7 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
             const float dSq = dx * dx + dy * dy + dz * dz;
             const float r2 = r * r;
             if (dSq > r2) return 1e30f;
-            float score = ((dSq / r2) + 0.04f) / std::max(lt.colorIntensity.w, 0.05f);
-            if (lt.dirCone.w > -1.5f) score *= 0.25f;
-            return score;
+            return score_of(dSq, r2, lt);
         };
         uint32_t overflowed = 0;
         for (uint32_t i = staticCount_; i < uploadCount; ++i) {
@@ -766,7 +774,8 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
                         const float sx = std::max(0.0f, std::fabs(wrap_delta_f(pr.x, bcx, kWorldExtent)) - halfBucket);
                         const float sy = std::max(0.0f, std::fabs(wrap_delta_f(pr.y, bcy, kWorldExtent)) - halfBucket);
                         const float sz = std::max(0.0f, std::fabs(wrap_delta_f(pr.z, bcz, kWorldExtent)) - halfBucket);
-                        if (sx * sx + sy * sy + sz * sz > r2) continue;
+                        const float sSq = sx * sx + sy * sy + sz * sz;
+                        if (sSq > r2) continue;
                         const uint32_t bIdx =
                             bx + by * kDynBucketDim +
                             bz * kDynBucketDim * kDynBucketDim;
@@ -781,7 +790,7 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
                         if (cnt >= kDynBucketSlots) {
                             if (kDynBucketSlots > dynBucketPeak_)
                                 dynBucketPeak_ = kDynBucketSlots;
-                            const float newScore = bucket_score(i, bcx, bcy, bcz);
+                            const float newScore = score_of(sSq, r2, stagingLights_[i]);
                             uint32_t worstSlot = 0;
                             float worstScore = -1.0f;
                             for (uint32_t s = 0; s < kDynBucketSlots; ++s) {

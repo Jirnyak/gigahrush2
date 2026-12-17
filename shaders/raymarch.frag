@@ -73,8 +73,9 @@ void sample_half_light(float d, out vec3 outDiff, out vec3 outSpec) {
         if (err < bestErr) { bestErr = err; bestD = sd.rgb; bestS = sp.rgb; }
     }
     if (accW > 1e-4) {
-        outDiff = accD / accW;
-        outSpec = accS / accW;
+        float invW = 1.0 / accW;
+        outDiff = accD * invW;
+        outSpec = accS * invW;
     } else {
         outDiff = bestD;
         outSpec = bestS;
@@ -757,7 +758,7 @@ void main() {
     }
     {
         vec3 P = ro + rd * h.t;
-        vec3 n = normalize(h.n);
+        vec3 n = h.n;
         float d = max(h.t, 0.0);
         vec3 V = -rd;
         float specPow, specIntensity;
@@ -883,7 +884,11 @@ void main() {
 
     float ao = kAoFloor + (1.0 - kAoFloor) * vAo;
     float aoDirect = mix(1.0, ao, pc.torus.y);
-    vec3 lit = albedo * (amb * ao + directDiffuse * aoDirect) + directSpec * aoDirect;
+    vec3 irr = amb * ao + directDiffuse * aoDirect;
+    float irrLum = dot(irr, vec3(0.2126, 0.7152, 0.0722));
+    float irrRef = max(irrLum, max(irr.r, max(irr.g, irr.b)) * 0.72);
+    irr *= 1.0 / (1.0 + max(irrRef - 1.8, 0.0) * 0.30);
+    vec3 lit = albedo * irr + directSpec * aoDirect;
     if (shielded && (skip & kSkipRmLit) == 0u) {
         float shNdotV = clamp(dot(n, V), 0.0, 1.0);
         float shRim = (1.0 - shNdotV) * (1.0 - shNdotV) * (1.0 - shNdotV);

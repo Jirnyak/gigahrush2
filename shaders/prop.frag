@@ -167,8 +167,10 @@ void main() {
     }
 
     vec3 toCam = pc.camPos.xyz - vWorldPos;
-    float d = length(toCam);
-    vec3 V = toCam / max(d, 1e-4);
+    float dSq = dot(toCam, toCam);
+    float invD = inversesqrt(max(dSq, 1e-8));
+    float d = dSq * invD;
+    vec3 V = toCam * invD;
 
     float ndotv = clamp(dot(n_shading, V), 0.0, 1.0);
     float oneMinusV = 1.0 - ndotv;
@@ -192,11 +194,16 @@ void main() {
     float ao = kAoFloor + (1.0 - kAoFloor) * vAo;
     float aoDirect = mix(1.0, ao, pc.torus.y);
 
-    vec3 lit = albedo * (amb * ao + directDiffuse * aoDirect)
+    vec3 irr = amb * ao + directDiffuse * aoDirect;
+    float irrLum = dot(irr, vec3(0.2126, 0.7152, 0.0722));
+    float irrRef = max(irrLum, max(irr.r, max(irr.g, irr.b)) * 0.72);
+    irr *= 1.0 / (1.0 + max(irrRef - 1.8, 0.0) * 0.30);
+    float diffKeep = 1.0 - metalness * 0.55;
+    vec3 lit = albedo * (irr * diffKeep)
              + directSpec * specTint * (aoDirect * fresnelSpec);
 
     if ((skip & kSkipMeshLit) == 0u) {
-        vec3 envEnergy = amb * ao + directDiffuse * (0.45 * aoDirect);
+        vec3 envEnergy = min(amb * ao + directDiffuse * (0.45 * aoDirect), vec3(1.6));
         float rimStrength = mix(0.26, 0.10, roughness);
         vec3 rimColor = mix(albedo + vec3(0.12), vec3(1.0), 0.35 + 0.35 * metalness);
         lit += envEnergy * rimColor * (rimPow * rimStrength);

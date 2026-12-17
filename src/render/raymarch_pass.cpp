@@ -790,9 +790,12 @@ void RaymarchPass::record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
             uboStride_;
         MarchUbo* u = reinterpret_cast<MarchUbo*>(
             static_cast<char*>(uboBuf_.mapped) + uboOff);
-        u->invViewProj = mat4_inverse(pushes[e].viewProj);
-        cachedViewProj_[f][e] = pushes[e].viewProj;
-        uboValid_[f][e] = true;
+        if (!uboValid_[f][e] ||
+            std::memcmp(&cachedViewProj_[f][e], &pushes[e].viewProj, sizeof(mat4)) != 0) {
+            u->invViewProj = mat4_inverse(pushes[e].viewProj);
+            cachedViewProj_[f][e] = pushes[e].viewProj;
+            uboValid_[f][e] = true;
+        }
         u->timeParams = vec4{pushes[e].torus.w, pushes[e].torus.z,
                              static_cast<float>(skipMask), 0.0f};
 
