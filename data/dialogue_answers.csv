@@ -102,6 +102,8 @@ ask_gear_tips,Как лучше собраться на вылазку?,str_agi_
 ask_gear_tips,Топор в пролётах надёжнее ствола?,holding_axe|holding_liquidator_axe,,,,lore_axes,реакция на пожарный топор или топор аварийной группы ГУСЛ
 ask_gear_tips,Что за Зажим и Глазница на мне?,wearing_seam_heart_clamp|wearing_veretar_lens,,,,lore_seam_gifts,реакция на надетый Сердечный Зажим Шва или Глазницу Веретара
 ask_gear_tips,Медный Якорь не зря ношу?,wearing_copper_anchor_belt,,,,lore_seam_gifts,реакция на надетый Медный Якорь Ликвидатора
+ask_gear_tips,Где разжиться первым стволом и патронами?,,,,,lore_first_gun,поиск первого оружия и патронов к нему
+ask_gear_tips,Когда переходить на автомат или плазму?,,,,,lore_arms_tier,эскалация вооружения от пистолета к автомату и хай-теку
 ask_gear_tips,К остальным вопросам,,,,,ask_block,вернуться к расспросам о делах
 ask_floors,Жилые этажи и рынок,,,,,ask_floors_living,Падик Хрущи и Базар
 ask_floors,"Промзона: депо, стоки и котлы",,,,,ask_floors_industrial,Депо Коллектор и Котельная
@@ -157,7 +159,7 @@ ask_infra,Куда сбыть пускатель ПМЕ-211?,has_starter_coil,,,
 ask_infra,Назад,,,,,ask_block,вернуться к расспросам о делах
 ask_survival,Что там у врачей на санпосту?,,,,,lore_medpost,усталость врачей и нехватка бинтов
 ask_survival,По чём сейчас нормальный обмен?,,,,,lore_barter_prices,жалобы на обмен и цены
-ask_survival,Где станки живые стоят?,smart_2,,,,lore_craft_benches,ремонт и разборка хлама
+ask_survival,Где станки живые стоят?,,,,,lore_craft_benches,ремонт и разборка хлама
 ask_survival,По каким приметам волну чуют?,agile,,,,lore_samosbor_signs,признаки скорого Самосбора
 ask_survival,А если выйти совсем без маски?,no_gasmask,,,,lore_no_gasmask,чем грозит вылазка без противогаза ИП-4
 ask_survival,Как крутиться без химзащиты?,no_chem_gear,,,,lore_no_chem_gear,что делать без противогаза и химзащиты
@@ -170,6 +172,8 @@ ask_survival,"Тут у вас что, логово тварей?",in_nest_room,
 ask_survival,Как отличить лифт-обманку?,,,,,lore_pseudolift,приметы фальшивого лифта
 ask_survival,Всегда одна и та же волна идёт?,,,,,lore_samosbor_kinds,проявления и правило засова
 ask_survival,Что за каменные твари в пролётах?,,,,,lore_stone_threats,бетонник скульптура бетоноед
+ask_survival,"С чего тут начать, чтобы до завтра дожить?",,,,,lore_first_hour,совет новичку на первый час в Хрущах
+ask_survival,Как тут работают дела и обмен без рублей?,,,,,lore_desire_barter,как поручения дают долг в обмене
 ask_survival,Назад,,,,,ask_block,вернуться к расспросам о делах
 unmasked_fork,,in_toxic_gas_unmasked,,,,gas_unmasked_warn,удушливый газ без ИП-4
 unmasked_fork,,,,,,smoke_unmasked_warn,дым без ИП-4

@@ -12,7 +12,7 @@ namespace giga::game {
 
 using CondId = std::uint16_t;
 inline constexpr CondId kNoCond = 0xFFFFu;
-inline constexpr std::size_t kCondCount = 146;
+inline constexpr std::size_t kCondCount = 152;
 
 inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::CtxItem, 0, 0, 0u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // own_item: предмет этого навеса (ключ своего замка) в сумке у открывающего
@@ -161,6 +161,12 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, true, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 159u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // no_spare_filter: в сумке нет запасного сухого фильтра для ИП-4
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 424u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_water_bottle: в сумке есть бутылка чистой воды
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, true, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 424u}}, CondAtom{CondAtomKind::Bag, CondRole::Self, true, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 139u}}, CondAtom{}, CondAtom{}}},  // no_water_bottle: в сумке нет ни обычной ни фильтрованной воды
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 142u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_flashlight: в сумке есть фонарик
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 2, ObjectRef{ObjectKind::Item, 0, 0, 121u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_duct_tape_2: в сумке не меньше двух мотков изоленты
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 91u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_cleaning_kit: в сумке есть чистящий комплект
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 51u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_blueprint_t1: в сумке есть папка чертежей базового ремонта
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 14u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_ammo_coupon_9mm: в сумке есть патронный корешок на девять миллиметров
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 187u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_homemade_ammo_manual: в сумке есть инструкция кустарных патронов
 }};
 
 inline constexpr std::array<const char*, kCondCount> kCondIds = {{
@@ -310,6 +316,12 @@ inline constexpr std::array<const char*, kCondCount> kCondIds = {{
     "no_spare_filter",
     "has_water_bottle",
     "no_water_bottle",
+    "has_flashlight",
+    "has_duct_tape_2",
+    "has_cleaning_kit",
+    "has_blueprint_t1",
+    "has_ammo_coupon_9mm",
+    "has_homemade_ammo_manual",
 }};
 
 } // namespace giga::game

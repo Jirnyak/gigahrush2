@@ -1563,3 +1563,27 @@ row_idx,id,voice,en
 1561,react_blood_trail,cultists,Warm red marks on soles do not scrub clean with rags. Sit still and keep off the chalk lines.
 1562,react_blood_trail,scientists,Fresh bloodshed on your record... Stay two paces back from the sample cabinet while we talk.
 1563,react_blood_trail,wild,Smart move talking to you with my back against steel. Spit out your trade and keep moving.
+1564,lore_first_hour,,"Grab a crowbar in the courtyard, note the blast door by the lift and the painted pipes. Never push into deep shafts without light, bandages, water, and a dry filter."
+1565,lore_first_hour,citizens,"Check the courtyard and basement crates, then ask neighbors what they are short on. You will piece together a kit quick enough."
+1566,lore_first_hour,liquidators,"Draw a heavy tool, check your seals, and read the noticeboard by the lift before stepping out. Stay clear of gunfire while you have no armor."
+1567,lore_first_hour,cultists,"Listen to the concrete before you step and keep iron in hand. Fresh plaster hides old stashes, while haste brings trouble."
+1568,lore_first_hour,scientists,"Clear the living-tier closets, mark the nearest blast door, and pack two dressings. Unplanned sorties rarely end well here."
+1569,lore_first_hour,wild,"Crowbar in hand, eyes on fresh plaster patches. Crack two hidden niches, flip what you don't need, and you will afford real iron soon enough."
+1570,lore_desire_barter,,"Help someone out with water, a bandage, or a spare part and they put credit on their tab. Next minute you pull real gear off their shelf without cash."
+1571,lore_desire_barter,citizens,Paper money barely buys salt here. Bring a neighbor what they asked for and they pay over the odds from their private stash.
+1572,lore_desire_barter,liquidators,Fill a supply request and the quartermaster opens the locker up to what he owes you. Nothing leaves stores for a pretty smile.
+1573,lore_desire_barter,cultists,A favor repaid holds truer than coin. Fill another's need first and their pack opens without haggling.
+1574,lore_desire_barter,scientists,Barter runs on a strict ledger: deliver the requested part or reagent and draw the balance from our cabinet in tools.
+1575,lore_desire_barter,wild,"Skip the small talk. See what a guy is hurting for, haul it back, and clean out his ammo and medkit slot against the debt."
+1576,lore_first_gun,,"Start with a crowbar or axe so you don't wake the whole hall. Makarovs and 9mm boxes turn up most often in the Depot, Metro, and security lockers."
+1577,lore_first_gun,citizens,Hardly anyone keeps a pistol on the living floors. Folks head down to the Depot or save ammo slips to trade.
+1578,lore_first_gun,liquidators,"No armory opens without an ammo slip, though Depot and Metro posts sit abandoned. Check there for a pistol or pump gun, and mind your noise."
+1579,lore_first_gun,cultists,Cold iron keeps silent while a gunshot calls every hungry thing on the stairs. Find a sidearm and keep it holstered until you have no choice.
+1580,lore_first_gun,scientists,"Recover a manual on homemade ammunition and you can press rounds yourself on a lathe. Early on, a sidearm and heavy crowbar cover most threats."
+1581,lore_first_gun,wild,"Chasing a rifle on shift one gets you killed. Grab a nine-mil with an issue slip, spin shells on a lathe, or trade for a shotgun at the Market."
+1582,lore_arms_tier,,"Nines and buckshot handle the Market fine. Bring a Kalashnikov against armor, while plasma cells wait at the Substation and Reactor."
+1583,lore_arms_tier,citizens,"Ordinary folks don't touch hardware like that, the kick alone breaks your shoulder. Only patrol regulars and deep-tier scavengers run them."
+1584,lore_arms_tier,liquidators,Take a shotgun or Kalashnikov for concrete patrols. Plasma burns scarce energy cells from Substation relays and the turbine safe.
+1585,lore_arms_tier,cultists,Heavy fire sears glass and flesh alike. Carry that power down only where honest lead bounces off.
+1586,lore_arms_tier,scientists,"On upper threats step up to a rifled automatic, and ration plasma strictly to deep-tier energy cells."
+1587,lore_arms_tier,wild,"Stack blueprints, grab a Kalashnikov at the Market, and etch steel at the Substation. Their lockers hold energy cells and gauss rigs."

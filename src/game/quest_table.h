@@ -12,7 +12,7 @@ namespace giga::game {
 
 using QuestId = std::uint8_t;
 inline constexpr QuestId kNoQuest = 0xFF;
-inline constexpr std::size_t kQuestCount = 20;
+inline constexpr std::size_t kQuestCount = 26;
 
 enum class QuestSource : std::uint8_t {
     Need = 0,
@@ -50,6 +50,12 @@ inline constexpr std::array<QuestDef, kQuestCount> kQuestTable = {{
     QuestDef{134, QuestSource::Stock, 105u, 215u, 159u, 1u},  // cryo_gasmask_filter: люди у главного ствола и под турбинами сидят в старых масках, где уголь уже крошится на зубах; нужен сухой нетронутый фильтр ИП-4 из криохранилища или вентбашни, в сырости коробка быстро гибнет
     QuestDef{135, QuestSource::Stock, 115u, 225u, 158u, 1u},  // blame_gas_telemetry: датчик в поющих бетонных залах без окон врёт и кажет ноль, пока в ушах звенит; биолог просит донести запаянную стеклянную ампулу до архива или машзала внизу, а расколешь в драке — вернёшься с осколками без платы
     QuestDef{136, QuestSource::Stock, 320u, 1200u, 53u, 1u},  // reactor_tier3_dossier: в бронированных сейфах криокамер и глубоко под турбинными переборками заперта папка с редкими заводскими чертежами; за ней уже вышли чужие люди, а сбыть её можно и учёным в спецархив, и перекупщикам на рынке
+    QuestDef{147, QuestSource::Stock, 35u, 45u, 121u, 2u},  // khrushi_duct_patch: в прихожей оторвало уплотнитель от рамы, а скрутка на времянке искрит; выручат два мотка синей изоленты с полок или из кладовой
+    QuestDef{148, QuestSource::Stock, 45u, 75u, 91u, 1u},  // khrushi_caustic_clean: после ночной протечки на пороге въелась липкая дрянь и сажа; нужен целый чистящий комплект со щёткой и содой
+    QuestDef{146, QuestSource::Stock, 50u, 90u, 142u, 1u},  // khrushi_stair_light: сосед уронил свой фонарь в тёмную шахту и боится спускаться за водой; отдаст по долгу за целый рабочий фонарик
+    QuestDef{149, QuestSource::Stock, 55u, 95u, 51u, 1u},  // khrushi_bench_schemes: слесарь во дворе собирает замок на тамбур и путает допуски; ему нужна папка бытовых чертежей из шкафов жилого этажа или архива
+    QuestDef{150, QuestSource::Stock, 60u, 110u, 14u, 1u},  // depot_ammo_coupon: у сторожевого поста лежит пустой Макаров без боезапаса; с казённым патронным листком на девятку сменщик сможет взять коробку со склада
+    QuestDef{151, QuestSource::Stock, 75u, 140u, 187u, 1u},  // bazaar_ammo_manual: мастер у токарного станка готов давить патроны для обходов, но забыл навеску пороха; нужна книжка с кустарными схемами
 }};
 
 inline constexpr std::array<const char*, kQuestCount> kQuestIds = {{
@@ -73,6 +79,12 @@ inline constexpr std::array<const char*, kQuestCount> kQuestIds = {{
     "cryo_gasmask_filter",
     "blame_gas_telemetry",
     "reactor_tier3_dossier",
+    "khrushi_duct_patch",
+    "khrushi_caustic_clean",
+    "khrushi_stair_light",
+    "khrushi_bench_schemes",
+    "depot_ammo_coupon",
+    "bazaar_ammo_manual",
 }};
 
 inline constexpr QuestId kQuestFromNeed = 0;

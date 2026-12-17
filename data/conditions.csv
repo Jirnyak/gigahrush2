@@ -145,3 +145,9 @@ armed_firearm_eralash,worn:self:eralashnikov_auto:1,в слоте хвата д�
 no_spare_filter,!bag:self:gasmask_filter:1,в сумке нет запасного сухого фильтра для ИП-4
 has_water_bottle,bag:self:water:1,в сумке есть бутылка чистой воды
 no_water_bottle,!bag:self:water:1|!bag:self:filtered_water:1,в сумке нет ни обычной ни фильтрованной воды
+has_flashlight,bag:self:flashlight:1,в сумке есть фонарик
+has_duct_tape_2,bag:self:duct_tape:2,в сумке не меньше двух мотков изоленты
+has_cleaning_kit,bag:self:cleaning_kit:1,в сумке есть чистящий комплект
+has_blueprint_t1,bag:self:blueprint_t1_folder:1,в сумке есть папка чертежей базового ремонта
+has_ammo_coupon_9mm,bag:self:ammo_coupon_9mm:1,в сумке есть патронный корешок на девять миллиметров
+has_homemade_ammo_manual,bag:self:homemade_ammo_instruction:1,в сумке есть инструкция кустарных патронов
