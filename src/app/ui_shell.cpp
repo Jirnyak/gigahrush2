@@ -55,7 +55,8 @@ DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
                          ImGuiWindowFlags_NoTitleBar |
                          ImGuiWindowFlags_NoSavedSettings)) {
         const DeathSummary& d = shell.death;
-        const float colW = std::min(210.0f, std::max(110.0f, (maxWinW - 36.0f) * 0.5f));
+        const float targetColW = std::max(210.0f, ImGui::GetFontSize() * 14.0f);
+        const float colW = std::min(targetColW, std::max(110.0f, (maxWinW - 36.0f) * 0.5f));
         const float contentW = colW * 2.0f;
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + contentW);
         ImFont* hf = gpu::imgui_font_heading();
@@ -76,14 +77,29 @@ DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
                 ImGui::TableSetColumnIndex(0);
                 ImGui::TextWrapped("%s", k);
                 ImGui::TableSetColumnIndex(1);
+                ImGui::PushTextWrapPos(0.0f);
                 ImGui::TextColored(col, "%s", v);
+                ImGui::PopTextWrapPos();
             };
-            char val[64];
-            row("Причина гибели", death_cause_label_ru(d.cause), crt::kAmber);
+            char val[96];
             std::snprintf(val, sizeof val, "этаж %d", d.floor);
             row("Этаж гибели", val, crt::kPhosphor);
-            std::snprintf(val, sizeof val, "этаж %d", d.deepestFloor);
-            row("Макс. глубина", val, crt::kPhosphor);
+            const auto abs_floor = [](std::int32_t f) -> long long {
+                const long long v = static_cast<long long>(f);
+                return v < 0 ? -v : v;
+            };
+            const long long depthDelta = abs_floor(d.deepestFloor) - abs_floor(d.floor);
+            if (d.floor == d.deepestFloor) {
+                std::snprintf(val, sizeof val, "этаж %d (предел этого спуска)",
+                              d.deepestFloor);
+            } else if (depthDelta > 0) {
+                std::snprintf(val, sizeof val, "этаж %d (дальше на %lld)",
+                              d.deepestFloor, depthDelta);
+            } else {
+                std::snprintf(val, sizeof val, "этаж %d", d.deepestFloor);
+            }
+            row("Рекорд глубины", val,
+                d.floor == d.deepestFloor ? crt::kAmber : crt::kPhosphor);
             const std::uint64_t totalSec =
                 (d.survivedTicks * static_cast<std::uint64_t>(kSimStepMs)) /
                 1000ull;
@@ -109,8 +125,16 @@ DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
             row("Время вахты", val, crt::kPhosphor);
             std::snprintf(val, sizeof val, "%d ₽", d.accountRub);
             row("Счёт", val, crt::kPhosphor);
+            if (d.containerTake > 0) {
+                std::snprintf(val, sizeof val, "%d ₽", d.containerTake);
+                row("Вынесено из ящиков", val, crt::kPhosphor);
+            }
             std::snprintf(val, sizeof val, "%u", d.kills);
-            row("Устранено угроз", val, crt::kPhosphor);
+            row("Побеждено в бою", val, crt::kPhosphor);
+            if (d.playerDeaths > 1u) {
+                std::snprintf(val, sizeof val, "%u", d.playerDeaths);
+                row("Гибелей за вахту", val, crt::kAmber);
+            }
             ImGui::EndTable();
         }
 
@@ -127,23 +151,39 @@ DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
         }
 
         ImGui::Separator();
-        const ImVec2 btn(std::min(280.0f, contentW), 0.0f);
+        const char* contLabel = d.hasSavedRun
+                                    ? "ПРОДОЛЖИТЬ [Enter]"
+                                    : "ПРОДОЛЖИТЬ (нет записи)";
+        const char* newRunLabel = d.hasSavedRun
+                                      ? "НОВАЯ ВАХТА [N]"
+                                      : "НОВАЯ ВАХТА [Enter]";
+        const char* menuLabel = "В ГЛАВНОЕ МЕНЮ [Esc]";
+        const float padBtn = ImGui::GetStyle().FramePadding.x * 2.0f + 24.0f;
+        const float maxBtnTextW = std::max({
+            ImGui::CalcTextSize(contLabel).x,
+            ImGui::CalcTextSize(newRunLabel).x,
+            ImGui::CalcTextSize(menuLabel).x,
+        });
+        const float btnW = std::min(contentW, std::max(240.0f, maxBtnTextW + padBtn));
+        const ImVec2 btn(btnW, 0.0f);
         ImGui::BeginDisabled(!d.hasSavedRun);
-        if (ImGui::Button("ПРОДОЛЖИТЬ С СОХРАНЕНИЯ [Enter]", btn)) {
+        if (ImGui::Button(contLabel, btn)) {
             picked = DeathScreenAction::ContinueFromSave;
         }
         ImGui::EndDisabled();
         if (!d.hasSavedRun) {
-            ImGui::TextDisabled("Сохранённой точки возврата нет");
+            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + contentW);
+            ImGui::TextDisabled("Сохранения для отката нет");
+            ImGui::PopTextWrapPos();
         } else if (d.savedRunHint[0] != '\0') {
             ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + contentW);
             ImGui::TextDisabled("Откат: %s", d.savedRunHint);
             ImGui::PopTextWrapPos();
         }
-        if (ImGui::Button(d.hasSavedRun ? "НОВАЯ ВАХТА" : "НОВАЯ ВАХТА [Enter]", btn)) {
+        if (ImGui::Button(newRunLabel, btn)) {
             picked = DeathScreenAction::NewRun;
         }
-        if (ImGui::Button("В ГЛАВНОЕ МЕНЮ [Esc]", btn)) {
+        if (ImGui::Button(menuLabel, btn)) {
             picked = DeathScreenAction::MainMenu;
         }
         if (!io.WantTextInput && !ImGui::IsAnyItemActive()) {
@@ -152,6 +192,9 @@ DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
                 ImGui::IsKeyPressed(ImGuiKey_GamepadFaceDown, false)) {
                 picked = d.hasSavedRun ? DeathScreenAction::ContinueFromSave
                                        : DeathScreenAction::NewRun;
+            } else if (ImGui::IsKeyPressed(ImGuiKey_N, false) ||
+                       ImGui::IsKeyPressed(ImGuiKey_GamepadFaceUp, false)) {
+                picked = DeathScreenAction::NewRun;
             } else if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
                        ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
                 picked = DeathScreenAction::MainMenu;
