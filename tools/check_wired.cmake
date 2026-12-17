@@ -152,7 +152,7 @@ macro(_giga_record_line _line_var _c_file _fenced)
         # always indented, because it lives inside a function body. That is the whole
         # discriminator, and it holds because this tree writes definitions unindented.
         if(_def_file_${_fn} STREQUAL "")
-            if(${_line_var} MATCHES "^[A-Za-z_][^ \t]*.*[ \t*&]${_fn}[ \t]*\\(" OR
+            if(${_line_var} MATCHES "^[A-Za-z_][^ \t]*.*[ \t*&:]${_fn}[ \t]*\\(" OR
                ${_line_var} MATCHES "^${_fn}[ \t]*\\(")
                 set(_def_file_${_fn} "${_c_file}")
             endif()
