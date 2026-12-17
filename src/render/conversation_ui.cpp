@@ -104,6 +104,25 @@ void format_option_line(std::size_t idx, const game::ConvOption& opt, char* out,
     }
     out[endPos] = '\0';
 }
+std::uint64_t hash_conv_node(const char* line, const game::ConvOption* options,
+                             std::size_t n) noexcept {
+    std::uint64_t h = 1469598103934665603ull;
+    auto mix_str = [&](const char* s) noexcept {
+        if (!s) return;
+        for (const char* p = s; *p != '\0'; ++p) {
+            h ^= static_cast<unsigned char>(*p);
+            h *= 1099511628211ull;
+        }
+    };
+    h ^= static_cast<std::uint64_t>(n);
+    h *= 1099511628211ull;
+    mix_str(line);
+    if (options && n > 0u) {
+        mix_str(options[0].label);
+        mix_str(options[n - 1u].label);
+    }
+    return h;
+}
 }
 
 ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
@@ -118,16 +137,63 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
     if (st.sel < 0) st.sel = 0;
     if (static_cast<std::size_t>(st.sel) >= n) st.sel = static_cast<int>(n - 1);
 
+    static std::uint64_t s_lastNodeHash = 0u;
+    const std::uint64_t nodeHash = hash_conv_node(line, options, n);
+    const bool nodeChanged = (nodeHash != s_lastNodeHash);
+    s_lastNodeHash = nodeHash;
+
     const ImGuiViewport* vp = ImGui::GetMainViewport();
     const float winW =
-        std::min(560.0f, std::max(320.0f, vp->WorkSize.x - 32.0f));
-    ImGui::SetNextWindowPos(ImVec2(vp->WorkPos.x + vp->WorkSize.x * 0.5f,
-                                   vp->WorkPos.y + vp->WorkSize.y * 0.6f),
-                            ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+        std::min(580.0f, std::max(320.0f, vp->WorkSize.x - 32.0f));
+    const float maxWinH = std::max(240.0f, vp->WorkSize.y - 32.0f);
+    const ImGuiStyle& cSt = ImGui::GetStyle();
+    const float lineMinH = ImGui::GetTextLineHeight();
+    const float itemGap = cSt.ItemSpacing.y;
+    const bool hasLine = line && line[0];
+    const char* spoken = hasLine ? line : "(молчит)";
+    const float estInnerW = std::max(140.0f, winW - cSt.WindowPadding.x * 2.0f);
+    const float estLineWrapW = std::max(140.0f, estInnerW - 24.0f);
+    const float spokenH =
+        ImGui::CalcTextSize(spoken, nullptr, false, estLineWrapW).y;
+    const float maxLineBoxH = std::clamp(maxWinH * 0.28f, 96.0f, 200.0f);
+    const float boxH = std::min(maxLineBoxH, spokenH + 20.0f);
+    const bool anyMarked =
+        std::any_of(options, options + n,
+                    [](const game::ConvOption& o) { return o.marked; });
+    const float chromeH =
+        cSt.WindowPadding.y * 2.0f + lineMinH * (anyMarked ? 4.8f : 3.6f) +
+        itemGap * 8.0f + 24.0f;
+    const float maxOptsH =
+        std::clamp(maxWinH - boxH - chromeH, 120.0f, 340.0f);
+
+    const float estOptsWrapW = std::max(120.0f, estInnerW - 28.0f);
+    float totalOptsH = 0.0f;
+    for (std::size_t i = 0; i < n; ++i) {
+        char optBuf[1024];
+        format_option_line(i, options[i], optBuf, sizeof optBuf);
+        const float textH =
+            ImGui::CalcTextSize(optBuf, nullptr, false, estOptsWrapW).y;
+        totalOptsH += std::max(lineMinH, textH) + 6.0f + itemGap;
+    }
+    const bool useScrollBox = (totalOptsH > maxOptsH);
+    const float estWinH = std::min(
+        maxWinH, boxH + chromeH + (useScrollBox ? maxOptsH : totalOptsH));
+    const float minCenterY = vp->WorkPos.y + 16.0f + estWinH * 0.5f;
+    const float maxCenterY =
+        vp->WorkPos.y + vp->WorkSize.y - 16.0f - estWinH * 0.5f;
+    const float desiredCenterY = vp->WorkPos.y + vp->WorkSize.y * 0.58f;
+    const float centerY =
+        minCenterY <= maxCenterY
+            ? std::clamp(desiredCenterY, minCenterY, maxCenterY)
+            : (vp->WorkPos.y + vp->WorkSize.y * 0.5f);
+
+    ImGui::SetNextWindowPos(
+        ImVec2(vp->WorkPos.x + vp->WorkSize.x * 0.5f, centerY),
+        ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(winW, 0.0f), ImGuiCond_Always);
     ImGui::SetNextWindowSizeConstraints(
         ImVec2(winW, 0.0f),
-        ImVec2(winW, std::max(240.0f, vp->WorkSize.y - 32.0f)));
+        ImVec2(winW, maxWinH));
     ImGui::Begin("##conversation", nullptr,
                  ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                      ImGuiWindowFlags_NoCollapse |
@@ -138,14 +204,6 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
     draw_speaker_header(header);
     ImGui::Separator();
 
-    const bool hasLine = line && line[0];
-    const char* spoken = hasLine ? line : "(молчит)";
-    const float lineWrapW =
-        std::max(140.0f, ImGui::GetContentRegionAvail().x - 24.0f);
-    const float spokenH =
-        ImGui::CalcTextSize(spoken, nullptr, false, lineWrapW).y;
-    const float maxLineBoxH = std::clamp(vp->WorkSize.y * 0.28f, 120.0f, 220.0f);
-    const float boxH = std::min(maxLineBoxH, spokenH + 20.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, crt::kChildBorder);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 8.0f));
     ImGui::PushStyleColor(ImGuiCol_Border, crt::kEdge);
@@ -215,27 +273,15 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
         req.option = 9;
     }
 
-    const float baseWrapW =
-        std::max(120.0f, ImGui::GetContentRegionAvail().x - 16.0f);
-    const float maxOptsH =
-        std::clamp(vp->WorkSize.y * 0.44f, 160.0f, 340.0f);
-    float totalOptsH = 0.0f;
-    const float itemGap = ImGui::GetStyle().ItemSpacing.y;
-    const float lineMinH = ImGui::GetTextLineHeight();
-    for (std::size_t i = 0; i < n; ++i) {
-        char optBuf[1024];
-        format_option_line(i, options[i], optBuf, sizeof optBuf);
-        const float textH =
-            ImGui::CalcTextSize(optBuf, nullptr, false, baseWrapW).y;
-        totalOptsH += std::max(lineMinH, textH) + 6.0f + itemGap;
-    }
-    const bool useScrollBox = (totalOptsH > maxOptsH);
-
+    bool moreAbove = false;
+    bool moreBelow = false;
     ImGui::PushStyleColor(ImGuiCol_Header, crt::kFrameActive);
     ImGui::PushStyleColor(ImGuiCol_HeaderHovered, crt::kEdge);
     ImGui::PushStyleColor(ImGuiCol_HeaderActive, crt::kControlActive);
     if (useScrollBox) {
-        ImGui::BeginChild("##conv_opts_scroll", ImVec2(0.0f, maxOptsH), true);
+        ImGui::BeginChild("##conv_opts_scroll", ImVec2(0.0f, maxOptsH), true,
+                          ImGuiWindowFlags_AlwaysVerticalScrollbar);
+        if (nodeChanged) ImGui::SetScrollY(0.0f);
     }
     const float wrapW =
         std::max(120.0f, ImGui::GetContentRegionAvail().x - 12.0f);
@@ -285,6 +331,8 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
         ImGui::SetCursorPos(afterSel);
     }
     if (useScrollBox) {
+        moreAbove = ImGui::GetScrollY() > 2.0f;
+        moreBelow = ImGui::GetScrollY() + 2.0f < ImGui::GetScrollMaxY();
         ImGui::EndChild();
     }
     ImGui::PopStyleColor(3);
@@ -303,20 +351,26 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
     }
 
     ImGui::Separator();
+    if (useScrollBox) {
+        const char* scrollHint =
+            (moreAbove && moreBelow) ? "▲▼ колесо / PgUp-PgDn"
+            : moreBelow              ? "▼ ещё ответы ниже (колесо / W-S)"
+            : moreAbove              ? "▲ ещё ответы выше (колесо / W-S)"
+                                     : "колесо / W-S";
+        ImGui::TextColored(
+            crt::kAmber,
+            "Ответ %d из %zu · %s", st.sel + 1, n, scrollHint);
+    }
     if (n >= 10u) {
         ImGui::TextColored(
             crt::kPhosphorDim,
-            "[1-9, 0] быстрый ответ · W/S или стрелки (%d/%zu) · Enter/E · Esc уйти",
-            st.sel + 1, n);
+            "[1-9, 0] быстрый ответ · W/S или стрелки · Enter/E · Esc уйти");
     } else {
         ImGui::TextColored(
             crt::kPhosphorDim,
             "[1-%zu] ответ · W/S или стрелки · Enter/E · ЛКМ · Esc уйти",
             keyCap);
     }
-    const bool anyMarked =
-        std::any_of(options, options + n,
-                    [](const game::ConvOption& o) { return o.marked; });
     if (anyMarked) {
         ImGui::TextColored(crt::kAmber,
                            "[СДАТЬ] — можно закрыть поручение прямо сейчас");

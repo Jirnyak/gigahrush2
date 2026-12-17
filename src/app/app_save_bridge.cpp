@@ -262,16 +262,19 @@ bool floor_entity_half(SaveBridgeCtx& ctx, LayerId nl, int floorNo,
 }
 
 bool fill_run_state(SaveBridgeCtx& ctx) {
-    const game::NpcRef* nr = ctx.reg.valid(ctx.player)
-                                 ? ctx.reg.try_get<game::NpcRef>(ctx.player)
-                                 : nullptr;
+    const game::NpcRef* nr =
+        ctx.reg.valid(ctx.player)
+            ? ctx.reg.try_get<const game::NpcRef>(ctx.player)
+            : nullptr;
     if (!nr || !ctx.pool.valid(nr->id)) return false;
-    const vec3& sp = ctx.reg.get<Transform>(ctx.player).pos;
+    const Transform* trS = ctx.reg.try_get<const Transform>(ctx.player);
+    if (!trS) return false;
+    const vec3& sp = trS->pos;
     ctx.runState.player.clock = ctx.pool.needs(nr->id);
     ctx.runState.player.inv = ctx.pool.inventory(nr->id);
     ctx.runState.player.hp = ctx.pool.hp(nr->id);
     ctx.runState.player.maxHp = ctx.pool.max_hp(nr->id);
-    if (const auto* peqS = ctx.reg.try_get<game::Equipped>(ctx.player))
+    if (const auto* peqS = ctx.reg.try_get<const game::Equipped>(ctx.player))
         ctx.runState.player.eq = *peqS;
     else
         ctx.runState.player.eq = game::Equipped{};
@@ -281,7 +284,7 @@ bool fill_run_state(SaveBridgeCtx& ctx) {
     ctx.runState.player.look = sl != nullptr ? sl->dir : vec3{};
     ctx.runState.craft = ctx.crafting;
     if (const game::PlayerRanged* pr =
-            ctx.reg.try_get<game::PlayerRanged>(ctx.player)) {
+            ctx.reg.try_get<const game::PlayerRanged>(ctx.player)) {
         ctx.runState.hasRanged = 1;
         ctx.runState.ranged = *pr;
     } else {
@@ -290,11 +293,11 @@ bool fill_run_state(SaveBridgeCtx& ctx) {
     }
     ctx.runState.kills = ctx.kills;
     ctx.runState.simTick = ctx.simTick;
-    if (const auto* act = ctx.reg.try_get<game::Acting>(ctx.player))
+    if (const auto* act = ctx.reg.try_get<const game::Acting>(ctx.player))
         ctx.runState.acting = *act;
     else
         ctx.runState.acting = game::Acting{};
-    if (const auto* fx = ctx.reg.try_get<game::EffectSlots>(ctx.player))
+    if (const auto* fx = ctx.reg.try_get<const game::EffectSlots>(ctx.player))
         ctx.runState.effects = *fx;
     else
         ctx.runState.effects = game::EffectSlots{};
@@ -341,7 +344,7 @@ LayerId arrive_head(SaveBridgeCtx& ctx, game::RideResult ride, int landHub) {
         static_cast<std::int16_t>(ctx.currentFloor),
         ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor),
         ctx.simTick);
-    const LayerId pl = ctx.reg.get<Transform>(ctx.player).layer;
+    const LayerId pl = ctx.reg.get<const Transform>(ctx.player).layer;
     diffusion_driver_on_floor_built(ctx.diffusionDriver, ctx.stack.layer(pl),
                                     pl);
     game::noise_clear(ctx.noiseField);
@@ -579,7 +582,7 @@ void load_floor_initial(SaveBridgeCtx& ctx, LiftRideState& lift, int floorNo,
         game::pult_from_look(
             ctx.reg, ctx.player,
             steer_frame_of(
-                &ctx.stack.layer(ctx.reg.get<Transform>(ctx.player).layer)
+                &ctx.stack.layer(ctx.reg.get<const Transform>(ctx.player).layer)
                      .gravity()));
         if (applyCliPose && ctx.hasCustomPos)
             ctx.reg.get<Transform>(ctx.player).pos = ctx.customPos;
@@ -588,7 +591,7 @@ void load_floor_initial(SaveBridgeCtx& ctx, LiftRideState& lift, int floorNo,
             cam.yaw = ctx.customYaw;
             cam.pitch = ctx.customPitch;
         }
-        const LayerId l0 = ctx.reg.get<Transform>(ctx.player).layer;
+        const LayerId l0 = ctx.reg.get<const Transform>(ctx.player).layer;
         arrive_settle(ctx, lift, l0, 0);
         game::rooms_supply_rebuild(ctx.floorRooms, ctx.reg, l0);
         report_floor_places(ctx.reg, ctx.floorRooms, l0, ctx.currentFloor);
@@ -664,7 +667,7 @@ bool save_run_now(SaveBridgeCtx& ctx, LiftRideState& lift,
     lift.rideAutosaveArmed = false;
     const auto tFill0 = std::chrono::steady_clock::now();
     if (!fill_run_state(ctx)) return false;
-    const LayerId pl = ctx.reg.get<Transform>(ctx.player).layer;
+    const LayerId pl = ctx.reg.get<const Transform>(ctx.player).layer;
     sync_seam(ctx, pl, true);
     const auto tFill1 = std::chrono::steady_clock::now();
 
@@ -775,7 +778,7 @@ bool arrive_after_ride(SaveBridgeCtx& ctx, LiftRideState& lift,
     const auto t3 = std::chrono::steady_clock::now();
     arrive_upload(ctx, lift, nl);
     if (ctx.reg.valid(ctx.player) && lift.phase == LiftRide::Idle) {
-        const Transform& at = ctx.reg.get<Transform>(ctx.player);
+        const Transform& at = ctx.reg.get<const Transform>(ctx.player);
         const int hub = game::fast_hub_at(
             wrap_macro(static_cast<int>(at.pos.x / kCellSize)),
             wrap_macro(static_cast<int>(at.pos.y / kCellSize)));
@@ -806,9 +809,11 @@ bool do_ride(SaveBridgeCtx& ctx, LiftRideState& lift, int target, int landHub) {
     std::snprintf(loadMsg, sizeof loadMsg, "ПЕРЕХОД НА ЭТАЖ %d...", target);
     draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand,
                        loadMsg, 0.45f);
-    game::NpcId pid = ctx.reg.valid(ctx.player)
-                          ? ctx.reg.get<game::NpcRef>(ctx.player).id
-                          : game::kInvalidNpc;
+    const game::NpcRef* doNr =
+        ctx.reg.valid(ctx.player)
+            ? ctx.reg.try_get<const game::NpcRef>(ctx.player)
+            : nullptr;
+    game::NpcId pid = doNr ? doNr->id : game::kInvalidNpc;
     ctx.streamer.ensure_loaded(ctx.stack, ctx.registry, ctx.reg, ctx.pool,
                                target, pid);
     const game::RideResult ride = lift_swap(ctx, lift, target, landHub);
@@ -970,7 +975,7 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
 
     load_floor_initial(ctx, lift, ctx.startFloor, false);
     if (ctx.reg.valid(ctx.player)) {
-        ctx.activeLayer = ctx.reg.get<Transform>(ctx.player).layer;
+        ctx.activeLayer = ctx.reg.get<const Transform>(ctx.player).layer;
         diffusion_driver_on_floor_built(
             ctx.diffusionDriver, ctx.stack.layer(ctx.activeLayer),
             ctx.activeLayer);
@@ -1288,7 +1293,7 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
         ctx.reg.emplace_or_replace<Look>(ctx.player, Look{savedLook});
         game::pult_from_look(ctx.reg, ctx.player,
                              steer_frame_of(&ctx.stack.layer(nl).gravity()));
-        const vec3& lp = ctx.reg.get<Transform>(ctx.player).pos;
+        const vec3& lp = ctx.reg.get<const Transform>(ctx.player).pos;
         const Controller& lc = ctx.reg.get<const Controller>(ctx.player);
         std::fprintf(
             stderr, "[load] тело @%.2f,%.2f,%.2f, взгляд yaw %.3f pitch %.3f\n",
@@ -1604,7 +1609,7 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
                 watchBlocked = true;
                 const char* msg =
                     "ВАХТА: запись только за гермодверью, в лифте или в "
-                    "опорном блоке (#6/#14/#-1). Снять Вахту: Настройки → Игра";
+                    "опорном блоке (Хрущи, Рынок, Метро). Снять Вахту: Настройки → Игра";
                 if (ctx.saveLine && ctx.saveLineCap > 0)
                     std::snprintf(ctx.saveLine, ctx.saveLineCap, "%s", msg);
                 if (ctx.deedNote && ctx.deedNoteCap > 0)
@@ -1709,9 +1714,11 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
 void step_lift_ride_machine(SaveBridgeCtx& ctx, LiftRideState& lift) {
     if (lift.phase == LiftRide::Prebuilding && ctx.nav.take_prebuilt()) {
         const auto tP0 = std::chrono::steady_clock::now();
-        game::NpcId pid = ctx.reg.valid(ctx.player)
-                              ? ctx.reg.get<game::NpcRef>(ctx.player).id
-                              : game::kInvalidNpc;
+        const game::NpcRef* pnr =
+            ctx.reg.valid(ctx.player)
+                ? ctx.reg.try_get<const game::NpcRef>(ctx.player)
+                : nullptr;
+        game::NpcId pid = pnr ? pnr->id : game::kInvalidNpc;
         ctx.streamer.prebuild_finish(ctx.stack, ctx.registry, ctx.reg, ctx.pool,
                                      pid);
         lift.swapLayer = ctx.registry.layer_at(lift.dstFloor);

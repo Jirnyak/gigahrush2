@@ -755,6 +755,16 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                           kNoInteract, kNoLight, kVtCrateTechnical) !=
         entt::null)
         ++placed;
+    if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                          salt ^ 0xE405u, s1cx + 1, s1LeadY, 2, upFace,
+                          anchor_face_pack(1, +1), PropId::Crowbar,
+                          kNoInteract, kNoLight, kVtCrateNone) != entt::null)
+        ++placed;
+    if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                          salt ^ 0xE406u, s1cx, s1LeadY, 2, upFace,
+                          anchor_face_pack(1, +1), PropId::FuelCanister,
+                          kNoInteract, kNoLight, kVtCrateNone) != entt::null)
+        ++placed;
     if (vt_try_hang_light(reg, world, layer, occupied, lights, s1cx, s1cy, 6,
                           downFace, PropId::BareBulb,
                           light_row("emergency_red_plafon"), 0.14f, 0.0f))

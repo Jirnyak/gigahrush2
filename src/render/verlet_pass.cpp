@@ -795,8 +795,14 @@ void VerletPass::spawn_particles(const GpuParticle* items,
     particleSpawned_ += count;
     for (std::uint32_t k = 0; k < count; ++k) {
         const GpuParticle& s = items[k];
-        if (s.posLife.w > 0.0f && std::isfinite(s.posLife.w))
-            particleMaxLife_ = std::max(particleMaxLife_, s.posLife.w + 0.25f);
+        if (!std::isfinite(s.posLife.x) || !std::isfinite(s.posLife.y) ||
+            !std::isfinite(s.posLife.z) || !std::isfinite(s.velTotal.x) ||
+            !std::isfinite(s.velTotal.y) || !std::isfinite(s.velTotal.z))
+            continue;
+        const float life =
+            (std::isfinite(s.posLife.w) && s.posLife.w > 0.0f) ? s.posLife.w : 0.0f;
+        if (life > 0.0f)
+            particleMaxLife_ = std::max(particleMaxLife_, life + 0.25f);
         const std::uint32_t slot = particleCursor_;
         particleCursor_ = (particleCursor_ + 1u) % kRootParticles;
         const std::uint32_t i = kParticlePointBase + slot;
@@ -804,12 +810,18 @@ void VerletPass::spawn_particles(const GpuParticle* items,
         pts[i].cur = vec4{s.posLife.x, s.posLife.y, s.posLife.z, 1.0f};
         pts[i].prev = vec4{s.posLife.x - s.velTotal.x * dtRef,
                            s.posLife.y - s.velTotal.y * dtRef,
-                           s.posLife.z - s.velTotal.z * dtRef, s.posLife.w};
+                           s.posLife.z - s.velTotal.z * dtRef, life};
         VerletParticleAux& a = aux[slot];
         a.colorSize = s.colorSize;
-        const float drag = s.phys.y > 0.0f ? s.phys.y : 1.0f;
-        a.phys = vec4{s.phys.x, -std::log(drag) * 60.0f, s.phys.z, s.phys.w};
-        a.meta = vec4{s.velTotal.w, 0.0f, 0.0f, 0.0f};
+        const float drag = (std::isfinite(s.phys.y) && s.phys.y > 0.0f)
+                               ? std::clamp(s.phys.y, 1e-4f, 1.0f)
+                               : 1.0f;
+        a.phys = vec4{std::isfinite(s.phys.x) ? s.phys.x : 0.0f,
+                      -std::log(drag) * 60.0f,
+                      std::isfinite(s.phys.z) ? s.phys.z : 0.0f,
+                      std::isfinite(s.phys.w) ? s.phys.w : 0.0f};
+        a.meta = vec4{std::isfinite(s.velTotal.w) ? s.velTotal.w : 0.0f,
+                      0.0f, 0.0f, 0.0f};
     }
 }
 
@@ -821,8 +833,14 @@ void VerletPass::spawn_shards(const GpuParticle* items, std::uint32_t count,
     auto* els = static_cast<VerletElem*>(elems_.mapped);
     for (std::uint32_t k = 0; k < count; ++k) {
         const GpuParticle& s = items[k];
-        if (s.posLife.w > 0.0f && std::isfinite(s.posLife.w))
-            shardMaxLife_ = std::max(shardMaxLife_, s.posLife.w + 0.25f);
+        if (!std::isfinite(s.posLife.x) || !std::isfinite(s.posLife.y) ||
+            !std::isfinite(s.posLife.z) || !std::isfinite(s.velTotal.x) ||
+            !std::isfinite(s.velTotal.y) || !std::isfinite(s.velTotal.z))
+            continue;
+        const float life =
+            (std::isfinite(s.posLife.w) && s.posLife.w > 0.0f) ? s.posLife.w : 0.0f;
+        if (life > 0.0f)
+            shardMaxLife_ = std::max(shardMaxLife_, life + 0.25f);
         const std::uint32_t slot = shardCursor_;
         shardCursor_ = (shardCursor_ + 1u) % kRootShards;
         const std::uint32_t base = kShardPointBase + slot * kShardPoints;
@@ -833,7 +851,10 @@ void VerletPass::spawn_shards(const GpuParticle* items, std::uint32_t count,
             static_cast<float>((h >> 16) & 0xFFFFu) * 4.79369e-5f;
         const vec3 axis{std::cos(a1) * std::sin(a2),
                         std::sin(a1) * std::sin(a2), std::cos(a2)};
-        const float len = s.colorSize.w;
+        const float len =
+            (std::isfinite(s.colorSize.w) && s.colorSize.w > 0.0f)
+                ? s.colorSize.w
+                : 0.0f;
         const float dtRef = 1.0f / 60.0f;
         const vec3 spin{axis.y * s.velTotal.z - axis.z * s.velTotal.y,
                         axis.z * s.velTotal.x - axis.x * s.velTotal.z,
@@ -848,7 +869,7 @@ void VerletPass::spawn_shards(const GpuParticle* items, std::uint32_t count,
                          s.velTotal.z + spin.z * sgn};
             pts[base + e2].cur = vec4{cp.x, cp.y, cp.z, 1.0f};
             pts[base + e2].prev = vec4{cp.x - v.x * dtRef, cp.y - v.y * dtRef,
-                                       cp.z - v.z * dtRef, s.posLife.w};
+                                       cp.z - v.z * dtRef, life};
         }
         const auto pack_u8 = [](float c) -> std::uint32_t {
             const float cl = std::isfinite(c) ? std::clamp(c, 0.0f, 1.0f) : 0.0f;
@@ -859,9 +880,12 @@ void VerletPass::spawn_shards(const GpuParticle* items, std::uint32_t count,
                                   (pack_u8(s.colorSize.z) << 16);
         float colorBits;
         std::memcpy(&colorBits, &rgb, sizeof colorBits);
-        const float drag = s.phys.y > 0.0f ? s.phys.y : 1.0f;
+        const float drag = (std::isfinite(s.phys.y) && s.phys.y > 0.0f)
+                               ? std::clamp(s.phys.y, 1e-4f, 1.0f)
+                               : 1.0f;
         els[kShardElemBase + slot].v =
-            vec4{len, colorBits, s.velTotal.w, -std::log(drag) * 60.0f};
+            vec4{len, colorBits, std::isfinite(s.velTotal.w) ? s.velTotal.w : 0.0f,
+                 -std::log(drag) * 60.0f};
     }
 }
 
@@ -1021,8 +1045,15 @@ void VerletPass::destroy() {
     wireCount_ = 0;
     clothCount_ = 0;
     bodyCount_ = 0;
+    particleCursor_ = 0;
+    shardCursor_ = 0;
+    particleSpawned_ = 0;
+    particleSims_ = 0;
     particleMaxLife_ = 0.0f;
     shardMaxLife_ = 0.0f;
+    particlePinDumped_ = false;
+    wirePin_ = {};
+    clothPin_ = {};
     wireStage_.clear();
     clothStage_.clear();
     dev_ = nullptr;

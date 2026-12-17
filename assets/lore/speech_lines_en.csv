@@ -179,8 +179,8 @@ row_idx,situation,faction,text_en
 177,AMBIENT,SCIENTISTS,"Loud outside, dead silent inside the pressure chamber. Makes your ears pop."
 178,AMBIENT,SCIENTISTS,"Glasses fogged over again, blast it. Cannot read a tick mark or spot a door."
 179,AMBIENT,SCIENTISTS,We do not need to understand what this stuff is. Just give me a predictable cycle.
-180,AMBIENT,SCIENTISTS,"If I last till dawn, first thing I do is rewrite the field manual for rookies."
-181,AMBIENT,SCIENTISTS,A crack wide as a finger in this pane. Who assembled this isolator?
+180,AMBIENT,SCIENTISTS,"If alcohol splashed past the infirmary funnel, do not even flip a wall switch!"
+181,AMBIENT,SCIENTISTS,Do not shoot across spilled spirit by the isolation ward. The glass shatters before the lock gives.
 182,AMBIENT,WILD,Don't open your sack near strangers. They'll swarm like flies on roadkill.
 183,AMBIENT,WILD,Quit shining lights into other folks' cracks. Somebody's watching from that corner too.
 184,AMBIENT,WILD,Wiped the barrel clean at dawn. That's my whole meal ticket tonight.
@@ -1715,9 +1715,9 @@ row_idx,situation,faction,text_en
 1713,SOCIAL,CULTISTS,"Upper and lower tiers share one old pipe. Help out there, and it answers here."
 1714,SOCIAL,CULTISTS,Whoever shares a crust without clamor always keeps a warm spot against the wall.
 1715,SOCIAL,CULTISTS,Loud iron in your grip shouts ahead of you. Lower the barrel and go unnoticed.
-1716,SOCIAL,CULTISTS,No one enters our quiet wing cocked and ready. Leave anger outside the door.
-1717,SOCIAL,CULTISTS,"Peace to this sill. Let me pass, I come gently and in no hurry."
-1718,SOCIAL,CULTISTS,Did you feel that low hum underfoot today? I did. Means the house is still breathing.
+1716,SOCIAL,CULTISTS,No one enters our quiet wing with a cocked hammer. Sling that barrel behind your back.
+1717,SOCIAL,CULTISTS,"A damp filter in your pocket won't hold... pass a pinch of dry ash for the seal."
+1718,SOCIAL,CULTISTS,Stop wasting water past your cup. Below this landing you won't last two flights dry.
 1719,SOCIAL,CULTISTS,"Went still around dawn. When it grows too quiet, best look slowly over your shoulder."
 1720,SOCIAL,CULTISTS,"Spare a lump of white chalk, and I'll give two fresh tapers back, brother to brother."
 1721,SOCIAL,CULTISTS,Hear the concrete cooling before dark settles? Good. Your ears haven't closed yet.
@@ -1783,9 +1783,9 @@ row_idx,situation,faction,text_en
 1781,SOCIAL,ANY,"People talk up your help over at the main depot, not just muttering in corners."
 1782,SOCIAL,ANY,"You can be trusted at least as far as the next bulkhead, which beats most here."
 1783,SOCIAL,ANY,Easy talking with you out under the lamps instead of ducking into lockers.
-1784,SOCIAL,ANY,"Don't know your face, and that's plenty reason not to drop my guard."
-1785,SOCIAL,ANY,"Keep both hands where they're plain to see, makes our talk a whole lot shorter."
-1786,SOCIAL,ANY,"Folks wag all sorts of tales about you, though I'll stick to my own two eyes."
+1784,SOCIAL,ANY,"Don't know your face, so keep that gun pointed down and both hands in light."
+1785,SOCIAL,ANY,"Don't step off this landing with an empty flask and damp filter, the shaft finishes what thirst starts."
+1786,SOCIAL,ANY,"If the lift siren starts wailing, beat everyone behind the blast door and ignore knocking."
 1787,SOCIAL,ANY,A sharp fitter outranks any commander in the Block. Pipes never forgive mistakes.
 1788,SOCIAL,ANY,"With a real tradesman, folks winter in peace. Without one, everybody freezes."
 1789,SOCIAL,ANY,"Good tools don't go out on credit. Square deposit for the shift, nothing less."

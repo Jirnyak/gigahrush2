@@ -461,8 +461,19 @@ void inf_stamp_reception_partitions_and_surgical(MacroGrid& g,
             const bool door =
                 ((onS || onN) && x >= 40 && x <= 44) ||
                 ((onW || onE) && y >= 101 && y <= 105);
+            const bool quietBypass = (onW && (y == 95 || y == 96));
             for (int z = 3; z <= 14; ++z) {
                 if (door && (z == 3 || z == 4 || z == 11 || z == 12)) continue;
+                if (quietBypass && (z == 3 || z == 4)) {
+                    for (int wz = 0; wz < kSubDim; ++wz) {
+                        const bool slit = (z == 4 && wz == 2);
+                        const bool ventLip = (z == 4 && (wz == 5 || wz == 6));
+                        put_bits(g, sm, x, y, z, wz, kInfGlassX,
+                                 slit ? m.glass
+                                      : (ventLip ? m.tread : m.plaster));
+                    }
+                    continue;
+                }
                 const std::uint64_t gm =
                     (onW || onE) ? kInfGlassX : kInfGlassY;
                 for (int wz = 0; wz < kSubDim; ++wz) {
@@ -769,9 +780,16 @@ void inf_stamp_diagonals_and_acoustics(MacroGrid& g, SubField<CellType>& sm,
 
     for (int y = 92; y <= 115; ++y) {
         const bool doorGap = (y >= 96 && y <= 98) || (y >= 108 && y <= 110);
+        const bool wardBypass = (y == 112 || y == 113);
         for (int z = 3; z <= 6; ++z) {
             if (doorGap && (z == 3 || z == 4)) continue;
-            if (z == 4 && y >= 93 && y <= 101) {
+            if (wardBypass && (z == 3 || z == 4)) {
+                for (int wz = 0; wz < kSubDim; ++wz) {
+                    const bool ventLip = (z == 4 && (wz == 5 || wz == 6));
+                    put_bits(g, sm, 99, y, z, wz, kInfGlassX,
+                             ventLip ? m.tread : m.plaster);
+                }
+            } else if (z == 4 && y >= 93 && y <= 101) {
                 for (int wz = 0; wz < kSubDim; ++wz)
                     put_bits(g, sm, 99, y, z, wz, kInfGlassX, m.glass);
             } else {

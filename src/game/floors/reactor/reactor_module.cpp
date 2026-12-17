@@ -194,6 +194,8 @@ constexpr float rea_prop_half_h(PropId id) {
         case PropId::AcidBarrel: return 0.440f;
         case PropId::GasCylinder: return 0.400f;
         case PropId::AcidCanister: return 0.198f;
+        case PropId::FuelCanister: return 0.228f;
+        case PropId::Crowbar: return 0.083f;
         case PropId::ToxicCanister: return 0.325f;
         case PropId::WaterBarrel: return 0.434f;
         case PropId::WoodBox: return 0.167f;
@@ -1274,6 +1276,27 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                            salt ^ 0xD201u, s1OutX, s1OutY, 2, upFace,
                            anchor_face_pack(0, +1), PropId::WoodBox,
                            kNoInteract, kNoLight, kReaCrateNiiLocker))
+        ++placed;
+    if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                           salt ^ 0xD202u, s1OutX, wrap_macro(s1OutY + 1), 2,
+                           upFace, anchor_face_pack(0, +1), PropId::Crowbar,
+                           kNoInteract, kNoLight, kReaCrateNone))
+        ++placed;
+    if (rea_try_hang_light(reg, world, layer, occupied, lightsUsed,
+                           kReaModCoreX + 14, kReaModCoreY - 12, 17, downFace,
+                           PropId::BareBulb, light_row("emergency_red_plafon"),
+                           0.14f, 0.0f))
+        ++placed;
+    if (rea_try_hang_light(reg, world, layer, occupied, lightsUsed,
+                           kReaModCoreX + 14, kReaModCoreY + 12, 17, downFace,
+                           PropId::BareBulb, light_row("cherenkov_blue"), 0.14f,
+                           0.0f))
+        ++placed;
+    if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                           salt ^ 0xD203u, kReaModCoreX + 15,
+                           kReaModCoreY - 12, 13, upFace,
+                           anchor_face_pack(0, -1), PropId::FuelCanister,
+                           kNoInteract, kNoLight, kReaCrateNone))
         ++placed;
 
     for (std::size_t ri = 0u; ri < ctx.rooms.size(); ++ri) {

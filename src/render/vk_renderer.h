@@ -110,6 +110,7 @@ struct VulkanRenderer {
     float vignetteAmp = 1.0f;
     float gammaLift = 1.0f;
     float psi01 = 1.0f;
+    float impactPulse = 0.0f;
     bool safeNoFlicker = false;
     bool shotCleanMode = false;
 

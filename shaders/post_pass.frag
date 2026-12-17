@@ -25,7 +25,7 @@ const mat3 kRgbFromLms = mat3(0.08110903, -0.01030395, -0.00049679,
                               -0.19622756, -0.00860404, 0.94272768);
 
 float sanitize_param(float v, float lo, float hi) {
-    return (isnan(v) || isinf(v)) ? 0.0 : clamp(v, lo, hi);
+    return (isnan(v) || isinf(v)) ? clamp(0.0, lo, hi) : clamp(v, lo, hi);
 }
 
 vec3 sanitize_color(vec3 c) {
@@ -39,16 +39,17 @@ float ign_grain(vec2 p) {
     return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
 }
 
-float filmic_scurve(float v) {
-    float t = v * (v + 0.032) / (v + 0.040) * 1.10;
-    return t / (1.0 + max(t - 0.72, 0.0) * 0.42);
+vec3 filmic_scurve3(vec3 v) {
+    vec3 t = v * (v + vec3(0.032)) / (v + vec3(0.040)) * 1.10;
+    return t / (vec3(1.0) + max(t - vec3(0.72), vec3(0.0)) * 0.42);
 }
 
 vec3 filmic_grade(vec3 disp, float psiSevere) {
     vec3 lin = disp * disp;
     float lum = dot(lin, kRec709);
-    float scale = (lum > 1e-6) ? (filmic_scurve(lum) / lum) : 0.0;
-    vec3 perCh = vec3(filmic_scurve(lin.r), filmic_scurve(lin.g), filmic_scurve(lin.b));
+    float u = (lum + 0.032) / (lum + 0.040) * 1.10;
+    float scale = u / (1.0 + max(lum * u - 0.72, 0.0) * 0.42);
+    vec3 perCh = filmic_scurve3(lin);
     vec3 graded = mix(perCh, lin * scale, 0.75);
 
     float shW = clamp(1.0 - lum * 8.333333, 0.0, 1.0);
@@ -120,14 +121,16 @@ void main() {
 
     vec3 color;
     float abAmp = sanitize_param(pc.style1.y, 0.0, 2.0);
+    float impactPulse = (safeNoFlicker || shotClean) ? 0.0 : sanitize_param(pc.style1.w, 0.0, 1.0);
     float caStrength = (crtOn && !shotClean) ? sanitize_param(pc.params0.w, 0.0, 0.25) : 0.0;
     vec2 toCenter = uv - vec2(0.5);
     float centerDist2 = dot(toCenter, toCenter);
-    float samCa = (safeNoFlicker ? 0.0 : samosbor * 0.012) * smoothstep(0.16, 0.50, centerDist2);
+    float samCa = (safeNoFlicker || shotClean) ? 0.0 : (samosbor * 0.012) * smoothstep(0.16, 0.50, centerDist2);
     float psiWave = 0.65 + 0.35 * sin(tSec * 2.2);
     float psiCa = psiStress * (0.008 + 0.012 * psiSevere) * psiWave
                 * smoothstep(0.12, 0.55, centerDist2);
-    float caOffset = caStrength * centerDist2 + (samCa + psiCa) * (abAmp > 0.0 ? min(abAmp, 1.5) : 1.0);
+    float impactCa = impactPulse * 0.010 * smoothstep(0.10, 0.52, centerDist2);
+    float caOffset = caStrength * centerDist2 + (samCa + psiCa) * min(abAmp, 1.5) + impactCa;
     if (caOffset > 1e-6) {
         vec2 uvR = clamp(uv + toCenter * caOffset, vec2(0.001), vec2(0.999));
         vec2 uvB = clamp(uv - toCenter * caOffset, vec2(0.001), vec2(0.999));
@@ -158,7 +161,7 @@ void main() {
     }
 
     vec3 col = filmic_grade(color, psiSevere);
-    float gammaLift = sanitize_param(pc.style0.y, 0.70, 1.45);
+    float gammaLift = (isnan(pc.style0.y) || isinf(pc.style0.y)) ? 1.0 : clamp(pc.style0.y, 0.70, 1.45);
     if (abs(gammaLift - 1.0) > 1e-3)
         col = pow(max(col, vec3(0.0)), vec3(1.0 / gammaLift));
 
@@ -208,6 +211,11 @@ void main() {
             float vig = 1.0 - vigStrength * vigLumGuard * smoothstep(0.28, 1.22, r2);
             col *= vig;
         }
+    }
+
+    if (impactPulse > 0.001) {
+        float impactEdge = smoothstep(0.32, 1.18, r2);
+        col *= 1.0 - 0.12 * impactPulse * impactEdge;
     }
 
     if (psiStress > 0.001) {

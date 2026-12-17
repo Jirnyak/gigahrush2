@@ -46,6 +46,8 @@ inline constexpr std::uint64_t kCnPipeSingleX = cn_rect_mask(0, 7, 2, 5);
 inline constexpr std::uint64_t kCnPipeSingleY = cn_rect_mask(2, 5, 0, 7);
 inline constexpr std::uint64_t kCnGlassX = cn_rect_mask(3, 4, 0, 7);
 inline constexpr std::uint64_t kCnGlassY = cn_rect_mask(0, 7, 3, 4);
+inline constexpr std::uint64_t kCnPaneX = cn_rect_mask(3, 3, 0, 7);
+inline constexpr std::uint64_t kCnPaneY = cn_rect_mask(0, 7, 3, 3);
 inline constexpr std::uint64_t kCnRailS = cn_rect_mask(0, 7, 0, 0);
 inline constexpr std::uint64_t kCnRailN = cn_rect_mask(0, 7, 7, 7);
 
@@ -116,6 +118,7 @@ inline constexpr CnRect kCnDrainAdit{12, 63, 115, 65};
 inline constexpr CnRect kCnDrainTrenchWest{12, 63, 19, 64};
 inline constexpr CnRect kCnDrainTrenchEast{108, 63, 115, 64};
 inline constexpr CnRect kCnPlasterStash{59, 18, 63, 22};
+inline constexpr CnRect kCnPlasterStashNorth{59, 82, 63, 86};
 
 inline constexpr CnRect kCnSecretS2Cands[3] = {
     {56, 52, 68, 64},
@@ -298,17 +301,23 @@ void cn_stamp_ceiling_and_decks(MacroGrid& g, SubField<CellType>& sm) {
                 const bool walkwayX =
                     (y >= 23 && y <= 26) || (y >= 87 && y <= 90) ||
                     (y >= 49 && y <= 51) || (y >= 113 && y <= 115);
+                const bool aquaFlank =
+                    (dz == kCnMidZ) &&
+                    ((y >= 7 && y <= 9) || (y >= 71 && y <= 73)) &&
+                    ((x >= 16 && x <= 47) || (x >= 80 && x <= 111));
                 const bool walkwayY =
                     (x >= 45 && x <= 47) || (x >= 109 && x <= 111) ||
                     (x >= 13 && x <= 15) || (x >= 77 && x <= 79);
                 const bool stairDeck = cn_in_any_stair_pad(x, y);
-                if (!walkwayX && !walkwayY && !stairDeck) continue;
+                if (!walkwayX && !aquaFlank && !walkwayY && !stairDeck) continue;
 
                 put_bits(g, sm, x, y, slabZ, 6, kCnAllBits, m.rust);
                 put_bits(g, sm, x, y, slabZ, 7, kCnAllBits, m.tread);
 
-                if (walkwayX && !walkwayY && !stairDeck && (x % 5) != 0) {
-                    if (y == 23 || y == 87 || y == 49 || y == 113) {
+                if ((walkwayX || aquaFlank) && !walkwayY && !stairDeck &&
+                    (x % 5) != 0) {
+                    if (y == 23 || y == 87 || y == 49 || y == 113 || y == 7 ||
+                        y == 71) {
                         for (int rz = 0; rz < 4; ++rz)
                             put_bits(g, sm, x, y, dz, rz, kCnRailS,
                                      rz == 3 ? m.pipe_metal : m.rust);
@@ -355,7 +364,9 @@ void cn_stamp_gas_aquariums(MacroGrid& g, SubField<CellType>& sm) {
                     if (tierRing) {
                         put_bits(g, sm, x, y, 10, 3, kCnAllBits, m.tread);
                         put_bits(g, sm, x, y, 10, 4, kCnAllBits, m.tread);
-                    } else if (!tierHatch) {
+                    } else if (tierHatch) {
+                        put_bits(g, sm, x, y, 10, 3, kCnAllBits, m.glass);
+                    } else {
                         put_bits(g, sm, x, y, 10, 3, kCnAllBits,
                                  viewPort ? m.glass : m.concrete);
                         put_bits(g, sm, x, y, 10, 4, kCnAllBits,
@@ -363,7 +374,9 @@ void cn_stamp_gas_aquariums(MacroGrid& g, SubField<CellType>& sm) {
                     }
                     const bool roofHatch =
                         (y == cy) && (x == cx - 3 || x == cx + 2);
-                    if (!roofHatch) {
+                    if (roofHatch) {
+                        put_bits(g, sm, x, y, 18, 7, kCnAllBits, m.glass);
+                    } else {
                         put_bits(g, sm, x, y, 18, 6, kCnAllBits, m.concrete);
                         put_bits(g, sm, x, y, 18, 7, kCnAllBits, m.tread);
                         if ((y - a.y0) % 4 == 0) {
@@ -385,12 +398,15 @@ void cn_stamp_gas_aquariums(MacroGrid& g, SubField<CellType>& sm) {
                     } else if (z == 10) {
                         put_cell(g, sm, x, y, z, m.concrete);
                     } else {
-                        const std::uint64_t gMask =
+                        const std::uint64_t sMask =
                             (onW || onE) ? kCnGlassX : kCnGlassY;
+                        const std::uint64_t pMask =
+                            (onW || onE) ? kCnPaneX : kCnPaneY;
                         for (int wz = 0; wz < kSubDim; ++wz) {
                             const bool sill =
                                 (z == 3 && wz < 2) || (z == 11 && wz < 2);
-                            put_bits(g, sm, x, y, z, wz, gMask,
+                            put_bits(g, sm, x, y, z, wz,
+                                     sill ? sMask : pMask,
                                      sill ? m.concrete : m.glass);
                         }
                     }
@@ -437,11 +453,23 @@ void cn_stamp_cascading_airlocks(MacroGrid& g, SubField<CellType>& sm) {
             for (int dy = -1; dy <= 4; ++dy) {
                 const int y = cy0 + dy;
                 const bool opening = (dy == 1 || dy == 2);
+                const bool quietFlank = (dy == -1) && (ax == 24 || ax == 88);
                 for (int z = 3; z <= 7; ++z) {
                     if (opening && (z == 3 || z == 4)) continue;
-                    put_cell(g, sm, ax, y, z,
-                             (dy == 0 || dy == 3) ? m.door_hermetic
-                                                  : m.concrete);
+                    if (quietFlank && (z == 3 || z == 4)) {
+                        for (int wz = 0; wz < kSubDim; ++wz) {
+                            const bool ventLip = (z == 4 && (wz == 5 || wz == 6));
+                            const bool slit = (z == 4 && (wz == 2 || wz == 3));
+                            put_bits(g, sm, ax, y, z, wz,
+                                     slit ? kCnGlassX : kCnPipeSingleX,
+                                     slit ? m.glass
+                                          : (ventLip ? m.tread : m.plaster));
+                        }
+                    } else {
+                        put_cell(g, sm, ax, y, z,
+                                 (dy == 0 || dy == 3) ? m.door_hermetic
+                                                      : m.concrete);
+                    }
                 }
             }
         }
@@ -508,6 +536,12 @@ void cn_stamp_hub_shelters_and_secret_s2(MacroGrid& g,
                 put_bits(g, sm, h.cx + 4, h.cy + 2, z, wz, kCnPost4x4, m.concrete);
             }
         }
+        for (int lx = 4; lx <= 11; ++lx) {
+            put_bits(g, sm, h.cx + lx, h.cy, 2, 7, kCnPipeSingleX, m.tread);
+            for (int wz = 5; wz <= 7; ++wz)
+                put_bits(g, sm, h.cx + lx, h.cy, 6, wz, kCnPipeSingleX,
+                         (lx & 3) == 0 ? m.rust : m.pipe_metal);
+        }
     }
 
     const int midX = (s.x0 + s.x1) / 2;
@@ -540,28 +574,32 @@ void cn_stamp_hub_shelters_and_secret_s2(MacroGrid& g,
 
 void cn_stamp_plaster_stash(MacroGrid& g, SubField<CellType>& sm) {
     const CnMats& m = cn_mats();
-    const int midX = (kCnPlasterStash.x0 + kCnPlasterStash.x1) / 2;
-    for (int y = kCnPlasterStash.y0; y <= kCnPlasterStash.y1; ++y) {
-        for (int x = kCnPlasterStash.x0; x <= kCnPlasterStash.x1; ++x) {
-            const bool border =
-                (x == kCnPlasterStash.x0 || x == kCnPlasterStash.x1 ||
-                 y == kCnPlasterStash.y0 || y == kCnPlasterStash.y1);
-            if (border) {
-                const bool peek = (y == kCnPlasterStash.y0 && x == midX);
-                for (int z = 3; z <= 6; ++z) {
-                    if (peek && z == 4) {
-                        for (int wz = 0; wz < kSubDim; ++wz) {
-                            const bool slit = (wz == 2 || wz == 3);
-                            put_bits(g, sm, x, y, z, wz,
-                                     slit ? kCnGlassY : kCnAllBits,
-                                     slit ? m.glass : m.plaster);
+    const CnRect alcoves[2] = {kCnPlasterStash, kCnPlasterStashNorth};
+    for (int ai = 0; ai < 2; ++ai) {
+        const CnRect& al = alcoves[ai];
+        const int midX = (al.x0 + al.x1) / 2;
+        const int peekY = ai == 0 ? al.y0 : al.y1;
+        for (int y = al.y0; y <= al.y1; ++y) {
+            for (int x = al.x0; x <= al.x1; ++x) {
+                const bool border =
+                    (x == al.x0 || x == al.x1 || y == al.y0 || y == al.y1);
+                if (border) {
+                    const bool peek = (y == peekY && x == midX);
+                    for (int z = 3; z <= 6; ++z) {
+                        if (peek && z == 4) {
+                            for (int wz = 0; wz < kSubDim; ++wz) {
+                                const bool slit = (wz == 2 || wz == 3);
+                                put_bits(g, sm, x, y, z, wz,
+                                         slit ? kCnGlassY : kCnAllBits,
+                                         slit ? m.glass : m.plaster);
+                            }
+                        } else {
+                            put_cell(g, sm, x, y, z, m.plaster);
                         }
-                    } else {
-                        put_cell(g, sm, x, y, z, m.plaster);
                     }
                 }
+                put_cell(g, sm, x, y, 7, m.plaster);
             }
-            put_cell(g, sm, x, y, 7, m.plaster);
         }
     }
 }
@@ -745,7 +783,7 @@ void cn_stamp_diagonals_and_detail(MacroGrid& g, SubField<CellType>& sm,
             put_bits(g, sm, cx, cy, 18, wz, kCnPost4x4, m.pipe_metal);
     }
 
-    for (int x = 28; x <= 42; x += 4) {
+    for (int x : {30, 38}) {
         for (int wz = 0; wz < 4; ++wz) {
             put_bits(g, sm, x, 25, 3, wz, cn_rect_mask(1, 6, 2, 5),
                      wz == 3 ? m.pipe_metal : m.concrete);

@@ -1538,3 +1538,28 @@ row_idx,id,voice,en
 1536,route_cantina_bazaar,cultists,"Bread of the Canteen feeds the noisy Market, and the Market forges lead for those bound for Deep Turbines."
 1537,route_cantina_bazaar,scientists,Straightforward trade: calories and spirit from the Canteen convert directly into ammo and schematics at the Market.
 1538,route_cantina_bazaar,wild,"Sure-fire circuit: clean out the Canteen cellar, swap at the Market for seven-six-two, then go hit the Abattoir!"
+1539,react_firearm,,Drop that barrel toward the concrete. Every nerve in this landing is frayed tight enough without lead.
+1540,react_firearm,citizens,"Put that gun away, for God's sake! Kids are sleeping behind that thin partition, quit twitching your finger!"
+1541,react_firearm,liquidators,"Muzzle down, safety on. Rack a round at my post and we open fire first."
+1542,react_firearm,cultists,Tuck cold iron under your coat. Metal clatters louder than your boots.
+1543,react_firearm,scientists,Point that weapon at the floor! One stray spark near gas cylinders and reagent racks ends the whole shift.
+1544,react_firearm,wild,"Finger off the trigger, pal. Quit poking a barrel near my ribs and talk level."
+1545,supply_fork,,
+1546,react_no_filter,,Running without a spare dry IP-4 filter is asking for it. First drift of smoke drops you flat.
+1547,react_no_filter,citizens,Walking out with zero spare filters?! Old neighbor choked down the hall yesterday for lack of dry charcoal.
+1548,react_no_filter,liquidators,"No backup canister in your pouch? Once that siren trips, stale charcoal won't carry you to a blast door."
+1549,react_no_filter,cultists,Your mask breath already tastes thin. Keep dry charcoal hidden before iodine creeps under the sill.
+1550,react_no_filter,scientists,You carry no spare IP-4 cartridge. Spores and chlorine shred exhausted charcoal in under sixty seconds.
+1551,react_no_filter,wild,"No spare dry filter on you? Soon as the horn blows, scavs will peel your boots off before you crawl two bays."
+1552,react_no_water,,Not a drop of water in your pack? Dry mouth cuts sprint speed in half and AI-2 tabs just rattle your chest.
+1553,react_no_water,citizens,"Heading down with zero canteen?! Pipes run pure rust here, fill a jar of boiled water from a kitchen stove first."
+1554,react_no_water,liquidators,Marching on a dry flask is a rookie slip. Top two bottles off at the next post fountain before moving out.
+1555,react_no_water,cultists,A parched throat goes deaf to the pipe hum. Never drop into lower spans without clean water on your hip.
+1556,react_no_water,scientists,Running corridors dehydrated makes zero sense. Lack of water wrecks aim and footing well before exhaustion.
+1557,react_no_water,wild,"No water in that pack, friend? First long stairwell cramps you up hard enough to ditch your own gear."
+1558,react_blood_trail,,You haul a red trail behind you and these walls keep tallies. Keep your hands where everyone sees them.
+1559,react_blood_trail,citizens,"Folks whisper about what you left behind... Keep the peace here, we are just trying to survive until morning."
+1560,react_blood_trail,liquidators,Sector log flags fresh blood on your name. One step toward the post armory and we settle this with buckshot.
+1561,react_blood_trail,cultists,Warm red marks on soles do not scrub clean with rags. Sit still and keep off the chalk lines.
+1562,react_blood_trail,scientists,Fresh bloodshed on your record... Stay two paces back from the sample cabinet while we talk.
+1563,react_blood_trail,wild,Smart move talking to you with my back against steel. Spit out your trade and keep moving.

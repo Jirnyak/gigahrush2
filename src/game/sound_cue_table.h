@@ -12,7 +12,7 @@
 
 namespace giga::game {
 
-inline constexpr std::size_t kSoundCueCount = 38u;
+inline constexpr std::size_t kSoundCueCount = 42u;
 
 enum class CueFrom : std::uint8_t { Start, End };
 
@@ -26,21 +26,29 @@ struct SoundCue {
 inline constexpr std::size_t kSoundCueActions = 18u;
 static_assert(kSoundCueActions <= kActionCount, "sound_cue_table.h is stale against actions.csv");
 
-inline constexpr std::array<std::uint16_t, kSoundCueActions + 1> kSoundCueBegin = {0u, 27u, 35u, 35u, 35u, 35u, 35u, 35u, 36u, 37u, 37u, 37u, 37u, 37u, 37u, 37u, 37u, 37u, 38u};
+inline constexpr std::array<std::uint16_t, kSoundCueActions + 1> kSoundCueBegin = {0u, 31u, 39u, 39u, 39u, 39u, 39u, 39u, 40u, 41u, 41u, 41u, 41u, 41u, 41u, 41u, 41u, 41u, 42u};
 
 inline constexpr std::array<SoundCue, kSoundCueCount> kSoundCues = {{
-    // shoot *: выстрел — первый тик окна спуска; ствол без своих строк звучит ПМ
+    // shoot *: выстрел в первый тик спуска: ствол без своих строк звучит как ПМ
     {0u, 0u, SoundRow::Shot, CueFrom::Start},
-    // shoot ak47: патрон 7.62×39
+    // shoot ak47: автоматный патрон 7.62×39
     {4u, 0u, SoundRow::Shot762x39, CueFrom::Start},
-    // shoot eralashnikov_auto: патрон 7.62×39
+    // shoot eralashnikov_auto: автоматный патрон 7.62×39
     {130u, 0u, SoundRow::Shot762x39, CueFrom::Start},
-    // shoot nosin_rifle: патрон 7.62×54R
+    // shoot machinegun: пулемёт ПКМ под винтовочный патрон 7.62×54R
+    {223u, 0u, SoundRow::Shot762x54r, CueFrom::Start},
+    // shoot rpl23_lmg: ручной пулемёт РПЛ-23 под промежуточный патрон 7.62×39
+    {337u, 0u, SoundRow::Shot762x39, CueFrom::Start},
+    // shoot p41_heavy_mg: станковый пулемёт 6П41 под винтовочный патрон 7.62×54R
+    {262u, 0u, SoundRow::Shot762x54r, CueFrom::Start},
+    // shoot nosin_rifle: винтовочный патрон 7.62×54R
     {253u, 0u, SoundRow::Shot762x54r, CueFrom::Start},
-    // shoot moskvin_rifle: патрон 7.62×54R
+    // shoot moskvin_rifle: винтовочный патрон 7.62×54R
     {240u, 0u, SoundRow::Shot762x54r, CueFrom::Start},
-    // shoot tanev_svt40: патрон 7.62×54R
+    // shoot tanev_svt40: винтовочный патрон 7.62×54R
     {402u, 0u, SoundRow::Shot762x54r, CueFrom::Start},
+    // shoot ptrs_liquidator: тяжёлое противотанковое ружьё с мощным дульным выстрелом
+    {306u, 0u, SoundRow::Shot762x54r, CueFrom::Start},
     // shoot shotgun: дробь 12/70
     {362u, 0u, SoundRow::ShotShell, CueFrom::Start},
     // shoot toz_shotgun: дробь 12/70
@@ -53,11 +61,11 @@ inline constexpr std::array<SoundCue, kSoundCueCount> kSoundCues = {{
     {169u, 0u, SoundRow::ShotShell, CueFrom::Start},
     // shoot pushkin_shotgun: дробь 12/70
     {309u, 0u, SoundRow::ShotShell, CueFrom::Start},
-    // shoot conscripts_doublebarrel: двустволка — залп 137 дБ (два заряда 12/70, RFC-12)
+    // shoot conscripts_doublebarrel: двустволка: залп 137 дБ из двух зарядов 12/70
     {100u, 0u, SoundRow::ShotDoublebarrel, CueFrom::Start},
     // shoot nosin_rifle: болтовая винтовка: стебель затвора назад после выстрела
     {253u, 450u, SoundRow::Bolt, CueFrom::Start},
-    // shoot nosin_rifle: и вперёд — патрон дослан
+    // shoot nosin_rifle: болтовая винтовка: затвор вперёд, патрон дослан
     {253u, 700u, SoundRow::Bolt, CueFrom::Start},
     // shoot chizh3_shotgun: передёргивание помпового цевья ЧИЖ-3 после выстрела
     {87u, 220u, SoundRow::PumpRack, CueFrom::Start},
@@ -85,15 +93,15 @@ inline constexpr std::array<SoundCue, kSoundCueCount> kSoundCues = {{
     {412u, 0u, SoundRow::Casing, CueFrom::End},
     // reload *: любой ствол без своих строк: магазин вынут
     {0u, 150u, SoundRow::MagOut, CueFrom::Start},
-    // reload *: магазин вставлен — до контакта, который его набивает
+    // reload *: магазин вставлен до контакта, который его набивает
     {0u, 300u, SoundRow::MagIn, CueFrom::End},
-    // reload *: затвор дослан — тик контакта окна
+    // reload *: затвор дослан в тик контакта окна
     {0u, 0u, SoundRow::Bolt, CueFrom::End},
-    // reload nosin_rifle: болтовая: затвор открыт под обойму
+    // reload nosin_rifle: болтовая винтовка: затвор открыт под обойму
     {253u, 100u, SoundRow::Bolt, CueFrom::Start},
-    // reload nosin_rifle: патроны вдавлены из обоймы
+    // reload nosin_rifle: болтовая винтовка: патроны вдавлены из обоймы
     {253u, 350u, SoundRow::MagIn, CueFrom::End},
-    // reload nosin_rifle: затвор закрыт — тик контакта окна
+    // reload nosin_rifle: болтовая винтовка: затвор закрыт в тик контакта окна
     {253u, 0u, SoundRow::Bolt, CueFrom::End},
     // reload chizh3_shotgun: досылание патронов в трубчатый магазин помпы
     {87u, 350u, SoundRow::MagIn, CueFrom::Start},

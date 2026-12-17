@@ -24,23 +24,23 @@ const std::array<InteractDef, kInteractCount> kInteractTable = {{
     // [8] workbench
     InteractDef{"workbench", "ВЕРСТАК", "", InteractKind::Workbench, 1u, kNoCond, 0u},
     // [9] lathe
-    InteractDef{"lathe", "СТАНОК", "", InteractKind::Lathe, 0u, kNoCond, 0u},
+    InteractDef{"lathe", "ТОКАРНЫЙ СТАНОК", "", InteractKind::Lathe, 0u, kNoCond, 0u},
     // [10] lab_bench
-    InteractDef{"lab_bench", "ЛАБСТОЛ", "", InteractKind::LabBench, 0u, kNoCond, 0u},
+    InteractDef{"lab_bench", "ХИМСТОЛ", "", InteractKind::LabBench, 0u, kNoCond, 0u},
     // [11] serve
     InteractDef{"serve", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
     // [12] kitchen_stove
-    InteractDef{"kitchen_stove", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
+    InteractDef{"kitchen_stove", "ПРИГОТОВИТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
     // [13] kitchen_table
-    InteractDef{"kitchen_table", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
+    InteractDef{"kitchen_table", "ПОЕСТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
     // [14] toilet_pan
-    InteractDef{"toilet_pan", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
+    InteractDef{"toilet_pan", "УБОРНАЯ", "", InteractKind::Serve, 0u, kNoCond, 0u},
     // [15] bed_cot
-    InteractDef{"bed_cot", "ИСПОЛЬЗОВАТЬ", "bed", InteractKind::Serve, 0u, kNoCond, 0u},
+    InteractDef{"bed_cot", "ОТДОХНУТЬ", "bed", InteractKind::Serve, 0u, kNoCond, 0u},
     // [16] sofa
-    InteractDef{"sofa", "ИСПОЛЬЗОВАТЬ", "seat", InteractKind::Serve, 0u, kNoCond, 0u},
+    InteractDef{"sofa", "ПРИЛЕЧЬ", "seat", InteractKind::Serve, 0u, kNoCond, 0u},
     // [17] sink
-    InteractDef{"sink", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
+    InteractDef{"sink", "УМЫТЬСЯ И ПОПИТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
     // [18] safe
     InteractDef{"safe", "ОТКРЫТЬ СЕЙФ", "", InteractKind::Crate, 0u, 0, 202u},
     // [19] cash_desk
@@ -48,7 +48,7 @@ const std::array<InteractDef, kInteractCount> kInteractTable = {{
     // [20] drinking_fountain
     InteractDef{"drinking_fountain", "ПОПИТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
     // [21] bench
-    InteractDef{"bench", "ИСПОЛЬЗОВАТЬ", "seat", InteractKind::Serve, 0u, kNoCond, 0u},
+    InteractDef{"bench", "ПРИСЕСТЬ", "seat", InteractKind::Serve, 0u, kNoCond, 0u},
     // [22] medicine_cabinet
     InteractDef{"medicine_cabinet", "ОТКРЫТЬ АПТЕЧКУ", "", InteractKind::Crate, 0u, kNoCond, 0u},
     // [23] locked_locker

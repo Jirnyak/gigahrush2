@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <vector>
 
 #include "app/app_light_bridge.h"
@@ -82,9 +83,33 @@ game::FloorKind kind_for_floor(int number) {
     return def->kind;
 }
 
+namespace {
+
+std::size_t utf8_trim_incomplete(char* s, std::size_t len) noexcept {
+    if (!s || len == 0u) return 0u;
+    const unsigned char last = static_cast<unsigned char>(s[len - 1u]);
+    if (last < 0x80u) return len;
+    std::size_t i = len - 1u;
+    while (i > 0u && (static_cast<unsigned char>(s[i]) & 0xC0u) == 0x80u) --i;
+    const unsigned char lead = static_cast<unsigned char>(s[i]);
+    std::size_t need = 0u;
+    if ((lead & 0xE0u) == 0xC0u) need = 2u;
+    else if ((lead & 0xF0u) == 0xE0u) need = 3u;
+    else if ((lead & 0xF8u) == 0xF0u) need = 4u;
+    if (need > 0u && len - i == need) return len;
+    s[i] = '\0';
+    return i;
+}
+
+}
+
 void npc_title(const game::NpcPool& pool, game::NpcId id, char* out,
                std::size_t cap) {
     if (!out || cap == 0) return;
+    if (!pool.valid(id)) {
+        out[0] = '\0';
+        return;
+    }
     const char* fac = game::faction_name(
         static_cast<game::Faction>(pool.faction(id) % game::kFactionCount));
     const char* first = pool.name(id).data();
@@ -97,6 +122,7 @@ void npc_title(const game::NpcPool& pool, game::NpcId id, char* out,
         std::snprintf(out, cap, "%s · %s", hasFirst ? first : last, fac);
     else
         std::snprintf(out, cap, "%s", fac);
+    utf8_trim_incomplete(out, std::strlen(out));
 }
 
 // Легаси-заселение снесено (Б14/З11): refresh_floor_mobs удалён. Жителей воплощает
@@ -139,10 +165,20 @@ void report_floor_places(const Registry& reg, const game::FloorRooms& rooms,
         if (reg.get<const Transform>(e).layer == layer) ++crates;
     char line[1024];
     int at = std::snprintf(line, sizeof line, "[место] этаж %d по строкам:", floorNumber);
-    for (std::size_t r = 0; r < game::kInteractCount; ++r)
-        if (byRow[r] > 0u && at > 0 && static_cast<std::size_t>(at) < sizeof line)
-            at += std::snprintf(line + at, sizeof line - static_cast<std::size_t>(at),
-                                " %s %u", game::kInteractIds[r], byRow[r]);
+    for (std::size_t r = 0; r < game::kInteractCount; ++r) {
+        if (byRow[r] > 0u && at > 0 && static_cast<std::size_t>(at) < sizeof line) {
+            const int w = std::snprintf(
+                line + at, sizeof line - static_cast<std::size_t>(at),
+                " %s %u", game::kInteractIds[r], byRow[r]);
+            if (w <= 0) break;
+            if (static_cast<std::size_t>(w) >= sizeof line - static_cast<std::size_t>(at)) {
+                at = static_cast<int>(sizeof line - 1u);
+                break;
+            }
+            at += w;
+        }
+    }
+    utf8_trim_incomplete(line, std::strlen(line));
     std::fprintf(stderr, "%s; ящиков %u\n", line, crates);
 }
 

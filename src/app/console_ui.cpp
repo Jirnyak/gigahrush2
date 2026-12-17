@@ -71,7 +71,7 @@ int ConsoleInputCallback(ImGuiInputTextCallbackData* data) {
         int ws = data->BufTextLen;
         while (ws > 0 && data->Buf[ws - 1] != ' ' && data->Buf[ws - 1] != '\t')
             --ws;
-        char lcp[128];
+        char lcp[256];
         std::snprintf(lcp, sizeof lcp, "%s", cands[0]);
         std::size_t lcpLen = utf8_trim_incomplete(lcp, std::strlen(lcp));
         for (std::uint32_t i = 1; i < count; ++i) {
@@ -222,7 +222,12 @@ void draw_console_ui(bool* p_open,
             push_capped(log, std::string(cmdEcho, echoLen), kMaxConsoleLog);
             char outMsg[1024] = {};
             con.exec(ctx, inputBuf, outMsg, sizeof outMsg);
-            if (outMsg[0]) push_capped(log, outMsg, kMaxConsoleLog);
+            if (outMsg[0]) {
+                const std::size_t outLen =
+                    utf8_trim_incomplete(outMsg, std::strlen(outMsg));
+                if (outLen > 0u)
+                    push_capped(log, std::string(outMsg, outLen), kMaxConsoleLog);
+            }
             if (is_help_line(inputBuf)) {
                 for (std::size_t i = 0; i < con.count(); ++i) {
                     const game::ConsoleCommand& c = con.at(i);
@@ -240,6 +245,10 @@ void draw_console_ui(bool* p_open,
             inputBuf[0] = '\0';
         }
         if (p_focus) *p_focus = true;
+    }
+    if (!ImGui::IsItemActive() &&
+        ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+        *p_open = false;
     }
     ImGui::End();
 }

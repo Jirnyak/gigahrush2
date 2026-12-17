@@ -20,12 +20,15 @@ namespace {
 
 struct BlameMats {
     CellType acid;
+    CellType alcohol;
     CellType asbestos_slate;
+    CellType blood;
     CellType brick;
     CellType ceramic_tile;
     CellType concrete;
     CellType dirty_concrete;
     CellType door_steel;
+    CellType fuel;
     CellType glass;
     CellType lino;
     CellType methane;
@@ -35,6 +38,7 @@ struct BlameMats {
     CellType rubber_floor;
     CellType rubble;
     CellType rubble_concrete;
+    CellType rubble_glass;
     CellType rust;
     CellType shop_shutter;
     CellType slab_tan;
@@ -45,12 +49,15 @@ struct BlameMats {
 const BlameMats& mats() {
     static const BlameMats m{
         material_row("acid"),
+        material_row("alcohol"),
         material_row("asbestos_slate"),
+        material_row("blood"),
         material_row("brick"),
         material_row("ceramic_tile"),
         material_row("concrete"),
         material_row("dirty_concrete"),
         material_row("door_steel"),
+        material_row("fuel"),
         material_row("glass"),
         material_row("lino"),
         material_row("methane"),
@@ -60,6 +67,7 @@ const BlameMats& mats() {
         material_row("rubber_floor"),
         material_row("rubble"),
         material_row("rubble_concrete"),
+        material_row("rubble_glass"),
         material_row("rust"),
         material_row("shop_shutter"),
         material_row("slab_tan"),
@@ -749,6 +757,15 @@ void stamp_bridges(MacroGrid& g, SubField<CellType>& sm, Sculpt& s,
                                      wz == 3 ? mats().pipe_metal : mats().rust);
                     }
                 }
+                const int mouthA = wrap_macro(r + sp.x0 + 1);
+                const int mouthB = wrap_macro(r + sp.x1 - 2);
+                for (int mx : {mouthA, mouthB}) {
+                    if (!in_any_lattice_footprint(mx, sp.y) &&
+                        g.mask(mx, sp.y, z).empty()) {
+                        put_bits(g, sm, mx, sp.y, z, 0,
+                                 0x0042240000244200ull, mats().rubble_glass);
+                    }
+                }
             }
             continue;
         }
@@ -1092,7 +1109,17 @@ void stamp_secret_barriers(MacroGrid& g, SubField<CellType>& sm, const Plan& p) 
     }
 
     put_bits(g, sm, r + p.tA, p.secretS1Y + 1, 3, 0, 0x0024420000244200ull,
-             mats().glass);
+             mats().rubble_glass);
+    if (!in_any_lattice_footprint(wrap_macro(r + p.tA + 1),
+                                  wrap_macro(p.secretS1Y + 2))) {
+        put_bits(g, sm, r + p.tA + 1, p.secretS1Y + 2, 3, 0,
+                 0x00000000000000FFull, mats().pipe_metal);
+    }
+    if (!in_any_lattice_footprint(wrap_macro(r + p.tA + p.gap),
+                                  wrap_macro(p.secretS2Y + 1))) {
+        put_bits(g, sm, r + p.tA + p.gap, p.secretS2Y + 1, 3, 0,
+                 0x0042240000244200ull, mats().rubble_glass);
+    }
 
     static constexpr int kCraneZ[4] = {16, 40, 68, 96};
     for (int ci = 0; ci < 4; ++ci) {
@@ -1519,6 +1546,32 @@ void pour_hanging_acid_and_gas(World& world, const Plan& p) {
                 }
             }
         }
+    }
+
+    auto pour_trail = [&](int tx, int ty, int tz, CellType liquid) {
+        const int wx = wrap_macro(tx);
+        const int wy = wrap_macro(ty);
+        if (tz < 1 || tz >= kDim) return;
+        if (in_any_lattice_footprint(wx, wy)) return;
+        if (!g.mask(wx, wy, tz).empty() || g.mask(wx, wy, tz - 1).empty())
+            return;
+        for (int sy = 2; sy <= 5; ++sy) {
+            for (int sx = 2; sx <= 5; ++sx) {
+                if (((sx + sy) & 1) != 0) continue;
+                put_atom(world, wx, wy, tz, sx, sy, 0, liquid);
+            }
+        }
+    };
+
+    pour_trail(r + p.tA, p.secretS1Y + 1, 3, mats().alcohol);
+    pour_trail(r + p.tA + 1, p.secretS1Y + 1, 3, mats().alcohol);
+    pour_trail(r + p.tA + p.gap, p.secretS2Y, 3, mats().blood);
+    pour_trail(r + p.tA + p.gap, p.secretS2Y + 1, 3, mats().blood);
+
+    for (int k = 0; k < 3; ++k) {
+        const int fx = wrap_macro(r + p.pPlat0 + 4 + 6 * k);
+        const int fy = wrap_macro(p.yc1 + 10 + 18 * k);
+        pour_trail(fx, fy, p.zPlat, mats().fuel);
     }
 }
 

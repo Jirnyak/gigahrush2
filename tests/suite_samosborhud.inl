@@ -344,22 +344,16 @@ static void test_samosborhud_all() {
 
     { // ---- test_samosborhud_variant_prose_is_paired --------------------------
         CHECK(std::strcmp(samosbor_variant_effect_ru(SamosborVariant::Maronary),
-                          "\xd0\xb2\xd0\xb5\xd1\x89\xd0\xb8 \xd1\x81\xd1\x82\xd0\xb0"
-                          "\xd0\xbd\xd1\x83\xd1\x82 \xd0\xbd\xd0\xb5 \xd1\x81\xd0\xb2"
-                          "\xd0\xbe\xd0\xb8\xd0\xbc\xd0\xb8") == 0);
+                          "знакомые вещи в руках кажутся чужими, волна проходит короче") == 0);
         CHECK(std::strcmp(samosbor_variant_effect_ru(SamosborVariant::Veretar),
-                          "\xd1\x87\xd1\x82\xd0\xbe-\xd1\x82\xd0\xbe \xd0\xb8\xd1\x81"
-                          "\xd1\x87\xd0\xb5\xd0\xb7\xd0\xbd\xd0\xb5\xd1\x82 \xd0\xb8 "
-                          "\xd0\xbe\xd1\x81\xd1\x82\xd0\xb0\xd0\xb2\xd0\xb8\xd1\x82 "
-                          "\xd0\xb1\xd0\xb5\xd0\xbb\xd1\x8b\xd0\xb9 \xd0\xbf\xd0\xb5"
-                          "\xd1\x81\xd0\xbe\xd0\xba") == 0);
+                          "вещи и люди исчезают без следа, оставляя тёплый белый песок") == 0);
         CHECK(std::strcmp(samosbor_variant_name_ru(SamosborVariant::Meat),
                           "\xd0\x9a\xd1\x80\xd0\xb0\xd1\x81\xd0\xbd\xd1\x8b\xd0\xb9 "
                           "\xd0\xb1\xd0\xb8\xd0\xbe\xd0\xbb\xd0\xbe\xd0\xb3\xd0\xb8"
                           "\xd1\x87\xd0\xb5\xd1\x81\xd0\xba\xd0\xb8\xd0\xb9") == 0);
         // The two byte figures samosbor.h sizes its cap against.
         CHECK(std::strlen(samosbor_variant_name_ru(SamosborVariant::Meat)) == 41u);
-        CHECK(std::strlen(samosbor_variant_effect_ru(SamosborVariant::Veretar)) == 68u);
+        CHECK(std::strlen(samosbor_variant_effect_ru(SamosborVariant::Veretar)) == 108u);
 
         // Every row present, well-formed, and distinct from every other. A duplicated
         // clause is the other way a shifted row hides.

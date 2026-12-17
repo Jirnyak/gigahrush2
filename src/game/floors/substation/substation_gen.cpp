@@ -81,6 +81,7 @@ struct SubMats {
     CellType asphalt;
     CellType rubble;
     CellType fuel;
+    CellType water;
     CellType plaster;
 };
 
@@ -101,6 +102,7 @@ const SubMats& sub_mats() {
         material_row("asphalt"),
         material_row("rubble"),
         material_row("fuel"),
+        material_row("water"),
         material_row("plaster"),
     };
     return m;
@@ -149,6 +151,12 @@ inline constexpr int kSubWingPostsDecl[4][2] = {
     {38, 14}, {56, 14}, {38, 80}, {56, 80},
 };
 inline constexpr SubRect kSubS1Vault{42, 26, 45, 29};
+inline constexpr SubRect kSubWaterZones[4] = {
+    {19, 43, 23, 45},
+    {35, 51, 39, 53},
+    {83, 43, 87, 45},
+    {95, 51, 99, 53},
+};
 inline constexpr SubRect kSubSecretS2Cands[3] = {
     {96, 96, 106, 106},
     {96, 108, 106, 118},
@@ -200,6 +208,21 @@ inline bool sub_in_s3_subfloor(int x, int y) {
 inline bool sub_in_s1_vault_wall(int x, int y) {
     return x == kSubS1Vault.x0 || x == kSubS1Vault.x1 ||
            y == kSubS1Vault.y0 || y == kSubS1Vault.y1;
+}
+
+inline bool sub_in_water_basin(int x, int y) {
+    for (const SubRect& r : kSubWaterZones) {
+        if (x >= r.x0 + 1 && x <= r.x1 - 1 && y >= r.y0 && y <= r.y1)
+            return true;
+    }
+    return false;
+}
+
+inline bool sub_on_water_curb(int x, int y) {
+    for (const SubRect& r : kSubWaterZones) {
+        if (sub_in_rect(x, y, r) && (x == r.x0 || x == r.x1)) return true;
+    }
+    return false;
 }
 
 inline bool sub_is_s3_hatch(int x, int y) {
@@ -294,11 +317,17 @@ void sub_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm, int number,
                 continue;
             }
 
+            if (sub_in_water_basin(x, y)) {
+                for (int wz = 0; wz < 6; ++wz)
+                    put_bits(g, sm, x, y, 2, wz, kSubAllBits, m.asphalt);
+                continue;
+            }
+
             for (int wz = 0; wz < 7; ++wz)
                 put_bits(g, sm, x, y, 2, wz, kSubAllBits, m.concrete);
 
             CellType surf = m.concrete;
-            if (sub_is_rubber_walkway(x, y)) {
+            if (sub_on_water_curb(x, y) || sub_is_rubber_walkway(x, y)) {
                 surf = m.rubber_floor;
             } else if (sub_in_ew_hall(y) || sub_in_ns_hall(x)) {
                 surf = ((x + y) & 3) == 0 ? m.dirty_concrete : m.concrete;
@@ -363,7 +392,9 @@ void sub_stamp_transformer_banks_and_cables(MacroGrid& g,
                 const bool lip =
                     (dx == -5 || dx == 5 || dy == -4 || dy == 4);
                 if (!lip) continue;
-                const bool stepGap = (dy == 0 && (dx == -5 || dx == 5));
+                const bool stepGap =
+                    (dy == 0 && (dx == -5 || dx == 5)) ||
+                    (dx == 0 && dy == (b.cy == 38 ? 4 : -4));
                 if (stepGap) continue;
                 for (int wz = 0; wz < 3; ++wz)
                     put_bits(g, sm, b.cx + dx, b.cy + dy, 3, wz, kSubAllBits,
@@ -481,6 +512,31 @@ void sub_stamp_catwalks(MacroGrid& g, SubField<CellType>& sm) {
                 }
             }
         }
+        if (wzLevel == kSubCatwalkZ1) {
+            const int flankXs[2] = {0, 96};
+            for (int y = 28; y <= 68; ++y) {
+                for (int baseX : flankXs) {
+                    for (int dx = -1; dx <= 1; ++dx) {
+                        const int x = wrap_macro(baseX + dx);
+                        if (sub_in_any_lift_shaft(x, y) ||
+                            sub_in_stair_well(x, y))
+                            continue;
+                        put_bits(g, sm, x, y, slabZ, 6, kSubAllBits, m.rust);
+                        put_bits(g, sm, x, y, slabZ, 7, kSubAllBits, m.tread);
+                        if (dx == -1 && (y % 6) != 0) {
+                            for (int rz = 0; rz < 4; ++rz)
+                                put_bits(g, sm, x, y, wzLevel, rz, kSubRailW,
+                                         rz == 3 ? m.pipe_metal : m.rust);
+                        }
+                        if (dx == 1 && (y % 6) != 0) {
+                            for (int rz = 0; rz < 4; ++rz)
+                                put_bits(g, sm, x, y, wzLevel, rz, kSubRailE,
+                                         rz == 3 ? m.pipe_metal : m.rust);
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -528,10 +584,11 @@ void sub_stamp_secret_s2_and_relay_wings(MacroGrid& g, SubField<CellType>& sm,
                 for (int z = 3; z <= 7; ++z) {
                     if (breach && (z == 3 || z == 4)) {
                         for (int wz = 0; wz < kSubDim; ++wz) {
-                            const bool slit = (z == 4 && wz == 6);
+                            const bool slit =
+                                (z == 4 && (wz == 5 || wz == 6));
                             put_bits(g, sm, x, y, z, wz,
                                      sub_rect_mask(0, 7, 0, 1),
-                                     slit ? m.tread : m.plaster);
+                                     slit ? m.glass : m.plaster);
                         }
                     } else {
                         put_cell(g, sm, x, y, z, m.concrete);
@@ -699,6 +756,18 @@ void substation_apply_rules(World& world, int number, const FloorSpec&,
             for (int sx = 1; sx < kSubDim - 1; sx += 2)
                 put_atom(world, bb.cx + dx, bb.cy + 4, 3, sx, sy, 0, fuel);
     }
+
+    const CellType water = sub_mats().water;
+    for (const SubRect& r : kSubWaterZones) {
+        for (int y = r.y0; y <= r.y1; ++y) {
+            for (int x = r.x0 + 1; x <= r.x1 - 1; ++x) {
+                for (int sz = 6; sz <= 7; ++sz)
+                    for (int sy = 0; sy < kSubDim; ++sy)
+                        for (int sx = 0; sx < kSubDim; ++sx)
+                            put_atom(world, x, y, 2, sx, sy, sz, water);
+            }
+        }
+    }
 }
 
 void sub_stamp_diagonals_and_detail(MacroGrid& g, SubField<CellType>& sm,
@@ -750,6 +819,30 @@ void sub_stamp_diagonals_and_detail(MacroGrid& g, SubField<CellType>& sm,
                      m.pipe_metal);
         }
     }
+
+    for (int wi = 0; wi < 4; ++wi) {
+        const SubRect& r = kSubWaterZones[wi];
+        const int dryY = (r.y0 < 48) ? (r.y0 - 1) : (r.y1 + 1);
+        for (int x = r.x0; x <= r.x1; ++x) {
+            put_bits(g, sm, x, dryY, 3, 0, kSubAllBits, m.rubber_floor);
+            put_bits(g, sm, x, dryY, 3, 1,
+                     (r.y0 < 48) ? kSubRailN : kSubRailS, m.tread);
+        }
+        const int postX = r.x0;
+        const int midY = (r.y0 + r.y1) / 2;
+        for (int z = 3; z <= 6; ++z)
+            for (int wz = 0; wz < kSubDim; ++wz)
+                put_bits(g, sm, postX, r.y0, z, wz, kSubPost2x2, m.pipe_metal);
+        for (int x = r.x0; x <= r.x0 + 2; ++x) {
+            put_bits(g, sm, x, midY, 6, 6, kSubAllBits, m.rust);
+            put_bits(g, sm, x, midY, 6, 7, kSubAllBits, m.tin);
+        }
+        put_bits(g, sm, r.x0, midY, 3, 0, kSubLipE, m.rubber);
+        put_bits(g, sm, r.x1, midY, 3, 0, kSubLipW, m.rubber);
+    }
+
+    put_bits(g, sm, 44, 25, 3, 0, kSubPost4x4, m.rubble);
+    put_bits(g, sm, 42, 25, 3, 0, kSubPost2x2, m.rubber);
 
     for (int y = 25; y <= 30; ++y) {
         for (int x = 40; x <= 56; ++x) {

@@ -19,6 +19,7 @@ namespace giga::game {
 namespace {
 
 struct CantinaMats {
+    CellType asphalt;
     CellType brick;
     CellType ceramic_tile;
     CellType concrete;
@@ -33,6 +34,7 @@ struct CantinaMats {
     CellType rubble;
     CellType rust;
     CellType slab_tan;
+    CellType smoke;
     CellType terrazzo;
     CellType tin;
     CellType tread;
@@ -42,6 +44,7 @@ struct CantinaMats {
 
 const CantinaMats& mats() {
     static const CantinaMats m{
+        material_row("asphalt"),
         material_row("brick"),
         material_row("ceramic_tile"),
         material_row("concrete"),
@@ -56,6 +59,7 @@ const CantinaMats& mats() {
         material_row("rubble"),
         material_row("rust"),
         material_row("slab_tan"),
+        material_row("smoke"),
         material_row("terrazzo"),
         material_row("tin"),
         material_row("tread"),
@@ -80,9 +84,9 @@ inline constexpr int kColdX = 114;
 inline constexpr int kColdY = 46;
 
 inline constexpr std::uint64_t kAllBits = ~std::uint64_t{0};
-inline constexpr std::uint64_t kGrateBars = 0x5555555555555555ull;
 inline constexpr std::uint64_t kWallX34 = 0x1818181818181818ull;
 inline constexpr std::uint64_t kWallY34 = 0x000000FFFF000000ull;
+inline constexpr std::uint64_t kPaneX3 = 0x0808080808080808ull;
 inline constexpr std::uint64_t kEdgeY0 = 0x00000000000000FFull;
 inline constexpr std::uint64_t kEdgeY7 = 0xFF00000000000000ull;
 inline constexpr std::uint64_t kEdgeX0 = 0x0101010101010101ull;
@@ -90,6 +94,18 @@ inline constexpr std::uint64_t kEdgeX7 = 0x8080808080808080ull;
 inline constexpr std::uint64_t kVatRing = 0xFF818181818181FFull;
 
 inline constexpr int kWingHeap[4][2] = {{48, 16}, {16, 48}, {48, 80}, {80, 48}};
+
+inline constexpr CantinaRect kS1Rects[3] = {
+    {33, 63, 37, 67},
+    {33, 13, 37, 17},
+    {13, 33, 17, 37},
+};
+
+inline constexpr CantinaRect kS2Rects[3] = {
+    {121, 43, 125, 49},
+    {105, 8, 109, 14},
+    {120, 62, 124, 68},
+};
 
 inline std::uint8_t w8(int c) {
     return static_cast<std::uint8_t>(wrap_macro(c));
@@ -225,7 +241,8 @@ void ca_stamp_base_and_cellar(MacroGrid& g, SubField<CellType>& sm) {
     }
 }
 
-void ca_stamp_hall_walls(MacroGrid& g, SubField<CellType>& sm) {
+void ca_stamp_hall_walls(MacroGrid& g, SubField<CellType>& sm,
+                         const CaSeedLayout& lay) {
     const int x0 = kMainHallX - kMainHallHalf;
     const int x1 = kMainHallX + kMainHallHalf;
     const int y0 = kMainHallY - kMainHallHalf;
@@ -236,19 +253,63 @@ void ca_stamp_hall_walls(MacroGrid& g, SubField<CellType>& sm) {
             const bool galPass =
                 (x >= kMainHallX - 1 && x <= kMainHallX + 1 && z >= 8 && z <= 10);
             if (door || galPass) continue;
-            put_cell(g, sm, x, y0, z, mats().brick);
-            put_cell(g, sm, x, y1, z, mats().brick);
+            const bool skipSouthS1 =
+                (lay.s1Idx == 1 && x >= 34 && x <= 36 && z >= 3 && z <= 5);
+            const bool skipNorthS1 =
+                (lay.s1Idx == 0 && x >= 34 && x <= 36 && z >= 3 && z <= 5);
+            if (!skipSouthS1)
+                put_cell(g, sm, x, y0, z,
+                         z == 3 ? mats().white_ceramic_tile : mats().brick);
+            if (!skipNorthS1)
+                put_cell(g, sm, x, y1, z,
+                         z == 3 ? mats().white_ceramic_tile : mats().brick);
         }
     }
     for (int y = y0; y <= y1; ++y) {
         for (int z = 3; z <= 12; ++z) {
-            if (y == kMainHallY && z <= 4) continue;
-            put_cell(g, sm, x0, y, z, mats().brick);
-            put_cell(g, sm, x1, y, z, mats().brick);
+            const bool centerDoor = (y == kMainHallY && z <= 4);
+            const bool westFlank =
+                ((y >= 26 && y <= 27) || (y >= 53 && y <= 54)) && z <= 4;
+            const bool eastFlank =
+                ((y >= 31 && y <= 32) || (y >= 48 && y <= 49)) && z <= 4;
+            const bool skipWestS1 =
+                (lay.s1Idx == 2 && y >= 34 && y <= 36 && z >= 3 && z <= 5);
+            if (!centerDoor && !westFlank && !skipWestS1)
+                put_cell(g, sm, x0, y, z,
+                         z == 3 ? mats().white_ceramic_tile : mats().brick);
+            if (!centerDoor && !eastFlank)
+                put_cell(g, sm, x1, y, z,
+                         z == 3 ? mats().white_ceramic_tile : mats().brick);
         }
     }
     for (int y = y0; y <= y1; ++y)
         for (int x = x0; x <= x1; ++x) put_cell(g, sm, x, y, 13, mats().concrete);
+
+    static constexpr int kHallCols[4][2] = {{30, 30}, {50, 30}, {30, 50}, {50, 50}};
+    for (const auto& col : kHallCols) {
+        for (int z = 3; z <= 12; ++z)
+            put_cell(g, sm, col[0], col[1], z,
+                     z <= 4 ? mats().white_ceramic_tile : mats().brick);
+    }
+
+    for (int y = 28; y <= 35; ++y) {
+        for (int wz = 0; wz < 4; ++wz)
+            put_bits(g, sm, 56, y, 3, wz, kAllBits,
+                     wz == 3 ? mats().tin : mats().white_ceramic_tile);
+    }
+    for (int y = 45; y <= 52; ++y) {
+        for (int wz = 0; wz < 4; ++wz)
+            put_bits(g, sm, 56, y, 3, wz, kAllBits,
+                     wz == 3 ? mats().tin : mats().white_ceramic_tile);
+    }
+    for (int x = 24; x <= 28; ++x) {
+        for (int wz = 0; wz < 4; ++wz) {
+            put_bits(g, sm, x, 35, 3, wz, kAllBits,
+                     wz == 3 ? mats().tin : mats().brick);
+            put_bits(g, sm, x, 45, 3, wz, kAllBits,
+                     wz == 3 ? mats().tin : mats().brick);
+        }
+    }
 }
 
 void ca_stamp_kitchen_block(MacroGrid& g, SubField<CellType>& sm) {
@@ -258,22 +319,30 @@ void ca_stamp_kitchen_block(MacroGrid& g, SubField<CellType>& sm) {
     const int y1 = kKitchenY + kKitchenHalf;
     for (int x = x0; x <= x1; ++x) {
         for (int z = 3; z <= 7; ++z) {
-            put_cell(g, sm, x, y0, z, mats().white_ceramic_tile);
+            const bool southPass = (x >= 98 && x <= 99 && z <= 4);
+            if (!southPass)
+                put_cell(g, sm, x, y0, z, mats().white_ceramic_tile);
             const bool northDoor =
                 (x >= kKitchenX - 2 && x <= kKitchenX + 2 && z <= 5);
-            if (!northDoor) put_cell(g, sm, x, y1, z, mats().white_ceramic_tile);
+            const bool skipS1b =
+                (x >= 95 && x <= 98 && z >= 3 && z <= 5);
+            if (!northDoor && !skipS1b)
+                put_cell(g, sm, x, y1, z, mats().white_ceramic_tile);
         }
     }
     for (int y = y0; y <= y1; ++y) {
         for (int z = 3; z <= 7; ++z) {
-            put_cell(g, sm, x1, y, z, mats().white_ceramic_tile);
+            const bool eastServiceDoor = (y >= 45 && y <= 46 && z <= 4);
+            if (!eastServiceDoor)
+                put_cell(g, sm, x1, y, z, mats().white_ceramic_tile);
             const bool westDoor =
                 (y >= kKitchenY - 2 && y <= kKitchenY + 2 && z <= 5);
-            const bool passOpen = (y >= 34 && y <= 42 && z <= 4);
-            const bool passGlass = (y >= 34 && y <= 42 && z == 5);
+            const bool passOpen = (y >= 34 && y <= 42 && z <= 3);
+            const bool passGlass = (y >= 34 && y <= 42 && (z == 4 || z == 5));
             if (westDoor || passOpen) continue;
             if (passGlass) {
-                stamp_thin_wall(g, sm, x0, y, 5, 0, mats().glass);
+                for (int wz = 0; wz < kSubDim; ++wz)
+                    put_bits(g, sm, x0, y, z, wz, kPaneX3, mats().glass);
                 continue;
             }
             put_cell(g, sm, x0, y, z, mats().white_ceramic_tile);
@@ -281,23 +350,45 @@ void ca_stamp_kitchen_block(MacroGrid& g, SubField<CellType>& sm) {
     }
     for (int y = y0; y <= y1; ++y)
         for (int x = x0; x <= x1; ++x) put_cell(g, sm, x, y, 8, mats().concrete);
+
+    for (int x = kKitchenX - 12; x <= kKitchenX + 6; x += 6) {
+        for (int wz = 0; wz < kSubDim; ++wz) {
+            put_bits(g, sm, x, kKitchenY - 12, 6, wz, kVatRing, mats().tin);
+            put_bits(g, sm, x, kKitchenY - 12, 7, wz, kVatRing, mats().tin);
+        }
+    }
+
+    for (int x = kKitchenX - 8; x <= kKitchenX + 8; ++x) {
+        if (x >= kKitchenX - 2 && x <= kKitchenX + 2) continue;
+        for (int wz = 0; wz < 4; ++wz)
+            put_bits(g, sm, x, kKitchenY + 2, 3, wz, kAllBits,
+                     wz == 3 ? mats().tin : mats().white_ceramic_tile);
+    }
 }
 
 void ca_stamp_cold_store(MacroGrid& g, SubField<CellType>& sm, int x0, int y0,
-                         int half) {
+                         int half, bool northEntry, bool eastS2Gap,
+                         int s2Y0, int s2Y1) {
     const int x1 = x0 + 2 * half;
     const int y1 = y0 + 2 * half;
     for (int x = x0; x <= x1; ++x) {
         for (int z = 3; z <= 6; ++z) {
             put_cell(g, sm, x, y0, z, mats().white_ceramic_tile);
-            put_cell(g, sm, x, y1, z, mats().white_ceramic_tile);
+            const bool nDoor =
+                northEntry && (x >= x0 + half - 1 && x <= x0 + half && z <= 4);
+            if (!nDoor) put_cell(g, sm, x, y1, z, mats().white_ceramic_tile);
         }
     }
     for (int y = y0; y <= y1; ++y) {
         for (int z = 3; z <= 6; ++z) {
             if (!(y == y0 + half && z <= 5))
                 put_cell(g, sm, x0, y, z, mats().white_ceramic_tile);
-            put_cell(g, sm, x1, y, z, mats().white_ceramic_tile);
+            const bool skipS2 =
+                eastS2Gap && (y >= s2Y0 && y <= s2Y1 && z >= 3 && z <= 5);
+            const bool backBypass =
+                !eastS2Gap && (y >= y0 + half - 1 && y <= y0 + half && z <= 4);
+            if (!skipS2 && !backBypass)
+                put_cell(g, sm, x1, y, z, mats().white_ceramic_tile);
         }
     }
     for (int y = y0; y <= y1; ++y)
@@ -306,6 +397,69 @@ void ca_stamp_cold_store(MacroGrid& g, SubField<CellType>& sm, int x0, int y0,
         for (int x = x0 + 2; x <= x1 - 2; x += 3)
             put_bits(g, sm, x, y, 6, 0, kAllBits, mats().glass);
     }
+}
+
+void ca_stamp_aux_rooms(MacroGrid& g, SubField<CellType>& sm,
+                        const CaSeedLayout& lay) {
+    for (int x = 107; x <= 119; ++x) {
+        for (int z = 3; z <= 6; ++z) {
+            const bool northDoor = (x >= 113 && x <= 114 && z <= 4);
+            if (!northDoor) put_cell(g, sm, x, 59, z, mats().brick);
+            put_cell(g, sm, x, 71, z, mats().brick);
+        }
+    }
+    for (int y = 59; y <= 71; ++y) {
+        for (int z = 3; z <= 6; ++z) {
+            const bool westDoor = (y >= 64 && y <= 65 && z <= 4);
+            if (!westDoor) put_cell(g, sm, 107, y, z, mats().brick);
+            const bool skipS2 =
+                (lay.s2Idx == 2 && y >= 64 && y <= 66 && z >= 3 && z <= 5);
+            if (!skipS2) put_cell(g, sm, 119, y, z, mats().brick);
+        }
+    }
+    for (int y = 59; y <= 71; ++y)
+        for (int x = 107; x <= 119; ++x)
+            put_cell(g, sm, x, y, 7, mats().concrete);
+
+    for (int x = 63; x <= 75; ++x) {
+        for (int z = 3; z <= 6; ++z) {
+            const bool southDoor = (x >= 68 && x <= 69 && z <= 4);
+            if (!southDoor)
+                put_cell(g, sm, x, 99, z,
+                         z == 3 ? mats().brick : mats().painted_concrete);
+            put_cell(g, sm, x, 111, z,
+                     z == 3 ? mats().brick : mats().painted_concrete);
+        }
+    }
+    for (int y = 99; y <= 111; ++y) {
+        for (int z = 3; z <= 6; ++z) {
+            put_cell(g, sm, 63, y, z,
+                     z == 3 ? mats().brick : mats().painted_concrete);
+            const bool eastDoor = (y >= 104 && y <= 105 && z <= 4);
+            if (!eastDoor)
+                put_cell(g, sm, 75, y, z,
+                         z == 3 ? mats().brick : mats().painted_concrete);
+        }
+    }
+    for (int y = 99; y <= 111; ++y)
+        for (int x = 63; x <= 75; ++x) put_cell(g, sm, x, y, 7, mats().concrete);
+
+    for (int x = 0; x <= 9; ++x) {
+        for (int z = 3; z <= 6; ++z) {
+            put_cell(g, sm, x, 55, z, mats().white_ceramic_tile);
+            put_cell(g, sm, x, 65, z, mats().white_ceramic_tile);
+        }
+    }
+    for (int y = 55; y <= 65; ++y) {
+        for (int z = 3; z <= 6; ++z) {
+            put_cell(g, sm, 0, y, z, mats().white_ceramic_tile);
+            const bool eastDoor = (y >= 59 && y <= 60 && z <= 4);
+            if (!eastDoor)
+                put_cell(g, sm, 9, y, z, mats().white_ceramic_tile);
+        }
+    }
+    for (int y = 55; y <= 65; ++y)
+        for (int x = 0; x <= 9; ++x) put_cell(g, sm, x, y, 7, mats().concrete);
 }
 
 void ca_stamp_vat_row(MacroGrid& g, SubField<CellType>& sm, int y) {
@@ -417,6 +571,19 @@ void ca_stamp_lift_vestibules(MacroGrid& g, SubField<CellType>& sm,
                 const CellType top =
                     (dx == 0 || dy == 0) ? mats().tread : mats().terrazzo;
                 put_bits(g, sm, cx + dx, cy + dy, 2, 7, kAllBits, top);
+                if (ca_abs(dx) == 4 || ca_abs(dy) == 4)
+                    put_cell(g, sm, cx + dx, cy + dy, 7,
+                             (ca_abs(dx) == 4 && ca_abs(dy) == 4)
+                                 ? mats().brick
+                                 : mats().painted_concrete);
+            }
+        }
+
+        for (int sdy : {-4, 4}) {
+            for (int sdx : {-4, 4}) {
+                for (int z = 3; z <= 6; ++z)
+                    put_cell(g, sm, cx + sdx, cy + sdy, z,
+                             z <= 4 ? mats().white_ceramic_tile : mats().brick);
             }
         }
 
@@ -468,51 +635,112 @@ void ca_stamp_wing_fall(MacroGrid& g, SubField<CellType>& sm, int wing) {
 
 void ca_stamp_secrets(MacroGrid& g, SubField<CellType>& sm,
                       const CaSeedLayout& lay) {
-    static constexpr int kS1Cand[3][2] = {{64, 4}, {4, 100}, {108, 108}};
-    const int s1x0 = kS1Cand[lay.s1Idx][0];
-    const int s1y0 = kS1Cand[lay.s1Idx][1];
-    for (int y = s1y0; y <= s1y0 + 6; ++y) {
-        for (int x = s1x0; x <= s1x0 + 6; ++x) {
-            const bool outer =
-                (x == s1x0 || x == s1x0 + 6 || y == s1y0 || y == s1y0 + 6);
+    const CantinaRect s1 = kS1Rects[lay.s1Idx];
+    for (int y = s1.y0 - 1; y <= s1.y1 + 1; ++y) {
+        for (int x = s1.x0 - 1; x <= s1.x1 + 1; ++x) {
+            const bool inside =
+                (x >= s1.x0 && x <= s1.x1 && y >= s1.y0 && y <= s1.y1);
             put_cell(g, sm, x, y, 6, mats().dirty_concrete);
-            if (!outer) {
+            if (inside) {
                 put_bits(g, sm, x, y, 2, 7, kAllBits, mats().lino);
                 continue;
             }
-            const bool front = (y == s1y0 && x > s1x0 && x < s1x0 + 6);
-            for (int z = 3; z <= 5; ++z) {
-                if (front) {
-                    stamp_thin_wall(g, sm, x, y, z, 1, mats().plaster);
-                } else {
-                    put_cell(g, sm, x, y, z,
-                             z == 3 ? mats().brick : mats().painted_concrete);
-                }
+            const bool frontN =
+                (lay.s1Idx == 0 && y == s1.y0 - 1 && x >= 34 && x <= 36);
+            const bool frontS =
+                (lay.s1Idx == 1 && y == s1.y1 + 1 && x >= 34 && x <= 36);
+            const bool frontW =
+                (lay.s1Idx == 2 && x == s1.x1 + 1 && y >= 34 && y <= 36);
+            if (frontN || frontS) {
+                stamp_thin_wall(g, sm, x, y, 3, 1, mats().plaster);
+                stamp_thin_wall(g, sm, x, y, 4, 1, mats().plaster);
+                stamp_thin_wall(g, sm, x, y, 5, 1, mats().glass);
+                continue;
             }
+            if (frontW) {
+                stamp_thin_wall(g, sm, x, y, 3, 0, mats().plaster);
+                stamp_thin_wall(g, sm, x, y, 4, 0, mats().plaster);
+                stamp_thin_wall(g, sm, x, y, 5, 0, mats().glass);
+                continue;
+            }
+            const bool sharedHallWall =
+                (lay.s1Idx == 0 && y == s1.y0 - 1) ||
+                (lay.s1Idx == 1 && y == s1.y1 + 1) ||
+                (lay.s1Idx == 2 && x == s1.x1 + 1);
+            if (sharedHallWall) continue;
+            for (int z = 3; z <= 5; ++z)
+                put_cell(g, sm, x, y, z,
+                         z == 3 ? mats().brick : mats().painted_concrete);
         }
     }
 
-    static constexpr int kS2Cand[3][2] = {{34, 82}, {44, 94}, {30, 96}};
-    const int s2x = kS2Cand[lay.s2Idx][0];
-    const int s2y = kS2Cand[lay.s2Idx][1];
-    for (int dy = -1; dy <= 1; ++dy) {
-        for (int dx = -1; dx <= 1; ++dx) {
-            for (int wz = 0; wz <= 2; ++wz)
-                put_bits(g, sm, s2x + dx, s2y + dy, 1, wz, kAllBits, mats().rust);
+    for (int y = kCantinaS1b.y0 - 1; y <= kCantinaS1b.y1 + 1; ++y) {
+        for (int x = kCantinaS1b.x0 - 1; x <= kCantinaS1b.x1 + 1; ++x) {
+            const bool inside =
+                (x >= kCantinaS1b.x0 && x <= kCantinaS1b.x1 &&
+                 y >= kCantinaS1b.y0 && y <= kCantinaS1b.y1);
+            put_cell(g, sm, x, y, 6, mats().dirty_concrete);
+            if (inside) {
+                put_bits(g, sm, x, y, 2, 7, kAllBits, mats().lino);
+                continue;
+            }
+            if (y == kCantinaS1b.y0 - 1) {
+                if (x >= 95 && x <= 98) {
+                    stamp_thin_wall(g, sm, x, y, 3, 1, mats().plaster);
+                    stamp_thin_wall(g, sm, x, y, 4, 1, mats().plaster);
+                    stamp_thin_wall(g, sm, x, y, 5, 1, mats().glass);
+                }
+                continue;
+            }
+            for (int z = 3; z <= 5; ++z)
+                put_cell(g, sm, x, y, z,
+                         z == 3 ? mats().white_ceramic_tile : mats().brick);
         }
     }
-    put_bits(g, sm, s2x, s2y, 1, 3, kGrateBars, mats().rust);
 
-    for (int dy = -1; dy <= 1; ++dy) {
-        for (int dx = -1; dx <= 1; ++dx) {
-            const int h = (dx == 0 && dy == 0) ? 3 : 1;
-            for (int wz = 0; wz < h; ++wz)
-                put_bits(g, sm, s2x + dx + 4, s2y + dy, 1, wz, kGrateBars,
-                         mats().rubble);
+    const CantinaRect s2 = kS2Rects[lay.s2Idx];
+    const int s2MidY = (s2.y0 + s2.y1) / 2;
+    for (int y = s2.y0; y <= s2.y1; ++y) {
+        for (int x = s2.x0 - 4; x <= s2.x1; ++x)
+            put_cell(g, sm, x, y, 2, mats().asphalt);
+    }
+    for (int y = s2.y0 - 1; y <= s2.y1 + 1; ++y) {
+        for (int x = s2.x0 - 1; x <= s2.x1 + 1; ++x) {
+            const bool inside =
+                (x >= s2.x0 && x <= s2.x1 && y >= s2.y0 && y <= s2.y1);
+            put_cell(g, sm, x, y, 7, mats().concrete);
+            if (inside) continue;
+            if (x == s2.x0 - 1) {
+                if (y >= s2MidY - 1 && y <= s2MidY + 1) {
+                    stamp_thin_wall(g, sm, x, y, 3, 0, mats().rust);
+                    stamp_thin_wall(g, sm, x, y, 4, 0, mats().rust);
+                    stamp_thin_wall(g, sm, x, y, 5, 0, mats().glass);
+                }
+                continue;
+            }
+            for (int z = 3; z <= 6; ++z)
+                put_cell(g, sm, x, y, z,
+                         z <= 4 ? mats().white_ceramic_tile : mats().concrete);
         }
     }
 }
 
+}
+
+int cantina_s1_index(int number, std::uint32_t seed) {
+    return ca_layout_of(seed, number).s1Idx;
+}
+
+int cantina_s2_index(int number, std::uint32_t seed) {
+    return ca_layout_of(seed, number).s2Idx;
+}
+
+CantinaRect cantina_s1_rect(int number, std::uint32_t seed) {
+    return kS1Rects[ca_layout_of(seed, number).s1Idx];
+}
+
+CantinaRect cantina_s2_rect(int number, std::uint32_t seed) {
+    return kS2Rects[ca_layout_of(seed, number).s2Idx];
 }
 
 void cantina_declare_rules(World& world, int, const FloorSpec&, std::uint32_t) {
@@ -525,6 +753,7 @@ void cantina_apply_rules(World& world, int, const FloorSpec&, std::uint32_t) {
     const MacroGrid& g = world.grid();
     const CellType waterMat = mats().water;
     const CellType fuelMat = mats().fuel;
+    const CellType smokeMat = mats().smoke;
 
     for (int y = kKitchenY - 10; y <= kKitchenY + 8; y += 18) {
         for (int x = kKitchenX - 12; x <= kKitchenX + 12; x += 6) {
@@ -534,6 +763,13 @@ void cantina_apply_rules(World& world, int, const FloorSpec&, std::uint32_t) {
                     for (int sx = 1; sx <= 6; ++sx)
                         put_atom(world, x, y, 3, sx, sy, sz, liquid);
         }
+    }
+
+    for (int x = kKitchenX - 12; x <= kKitchenX + 6; x += 6) {
+        for (int sz = 4; sz < kSubDim; ++sz)
+            for (int sy = 1; sy <= 6; ++sy)
+                for (int sx = 1; sx <= 6; ++sx)
+                    put_atom(world, x, kKitchenY - 12, 7, sx, sy, sz, smokeMat);
     }
 
     for (int y = kCellarY - 5; y <= kCellarY + 5; ++y) {
@@ -563,10 +799,12 @@ void generate_cantina_floor(World& world, int number, const FloorSpec&,
         for (int y = 0; y < kDim; ++y)
             for (int x = 0; x < kDim; ++x) g.clear_cell(x, y, z);
     ca_stamp_base_and_cellar(g, sm);
-    ca_stamp_hall_walls(g, sm);
+    ca_stamp_hall_walls(g, sm, lay);
     ca_stamp_kitchen_block(g, sm);
-    ca_stamp_cold_store(g, sm, kColdX - 6, kColdY - 6, 6);
-    ca_stamp_cold_store(g, sm, 94, 6, 5);
+    ca_stamp_cold_store(g, sm, kColdX - 6, kColdY - 6, 6, false,
+                        lay.s2Idx == 0, 45, 47);
+    ca_stamp_cold_store(g, sm, 94, 6, 5, true, lay.s2Idx == 1, 10, 12);
+    ca_stamp_aux_rooms(g, sm, lay);
     for (int y = kKitchenY - 10; y <= kKitchenY + 8; y += 18)
         ca_stamp_vat_row(g, sm, y);
     ca_stamp_galleries(g, sm);
@@ -601,6 +839,11 @@ std::uint32_t cantina_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
                           2u, 0u, leafX});
     out.push_back(Doorway{w8(kMainHallX + kMainHallHalf), w8(kMainHallY), 3u,
                           2u, 0u, leafX});
+    out.push_back(Doorway{w8(kKitchenX + kKitchenHalf), w8(45), 3u, 2u, 0u,
+                          leafX});
+    out.push_back(Doorway{w8(107), w8(64), 3u, 2u, 0u, leafX});
+    out.push_back(Doorway{w8(68), w8(99), 3u, 2u, 1u, leafY});
+    out.push_back(Doorway{w8(9), w8(59), 3u, 2u, 0u, leafX});
     return static_cast<std::uint32_t>(out.size());
 }
 
@@ -661,7 +904,7 @@ std::uint32_t cantina_rooms(int number, std::uint32_t seed, FloorRooms& out,
     decl(64, 34, 3, 7, 9, 3, 0u, vServe);
 
     std::int16_t vPantry[kVerbCount] = {};
-    vPantry[kVerbStore] = 20;
+    vPantry[kVerbStore] = 24;
     decl(kColdX - 6, 60, 3, 11, 11, 3, 0u, vPantry);
 
     std::int16_t vOffice[kVerbCount] = {};
@@ -672,7 +915,7 @@ std::uint32_t cantina_rooms(int number, std::uint32_t seed, FloorRooms& out,
     std::int16_t vSan[kVerbCount] = {};
     vSan[kVerbToilet] = 18;
     vSan[kVerbDrink] = 8;
-    decl(0, 56, 3, 9, 9, 3, 0u, vSan);
+    decl(1, 56, 3, 8, 9, 3, 0u, vSan);
 
     std::int16_t vCellar[kVerbCount] = {};
     vCellar[kVerbStore] = 12;
@@ -685,6 +928,16 @@ std::uint32_t cantina_rooms(int number, std::uint32_t seed, FloorRooms& out,
     vHerm[kVerbSocial] = 6;
     decl(0, 0, 3, 8, 6, 3, kRoomTagHermetic, vHerm);
     decl(76, 90, 3, 9, 6, 3, kRoomTagHermetic, vHerm);
+
+    std::int16_t vSecret[kVerbCount] = {};
+    vSecret[kVerbStore] = 28;
+    const CantinaRect s1 = cantina_s1_rect(number, seed);
+    decl(s1.x0, s1.y0, 3, s1.x1 - s1.x0 + 1, s1.y1 - s1.y0 + 1, 3, 0u, vSecret);
+    decl(kCantinaS1b.x0, kCantinaS1b.y0, 3,
+         kCantinaS1b.x1 - kCantinaS1b.x0 + 1,
+         kCantinaS1b.y1 - kCantinaS1b.y0 + 1, 3, 0u, vSecret);
+    const CantinaRect s2 = cantina_s2_rect(number, seed);
+    decl(s2.x0, s2.y0, 3, s2.x1 - s2.x0 + 1, s2.y1 - s2.y0 + 1, 3, 0u, vSecret);
 
     return n;
 }

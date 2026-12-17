@@ -37,9 +37,11 @@ struct CollectorMats {
     CellType neon_tube;
     CellType painted_concrete;
     CellType pipe_metal;
+    CellType plaster;
     CellType plastic;
     CellType rubber;
     CellType rubber_floor;
+    CellType rubble;
     CellType rust;
     CellType slab_tan;
     CellType terrazzo;
@@ -65,9 +67,11 @@ const CollectorMats& mats() {
         material_row("neon_tube"),
         material_row("painted_concrete"),
         material_row("pipe_metal"),
+        material_row("plaster"),
         material_row("plastic"),
         material_row("rubber"),
         material_row("rubber_floor"),
+        material_row("rubble"),
         material_row("rust"),
         material_row("slab_tan"),
         material_row("terrazzo"),
@@ -151,6 +155,19 @@ inline constexpr AcidDeadEnd kAcidDeadEnds[4] = {
     {122, 122},
 };
 
+struct S1Alcove {
+    int cx;
+    int cy;
+    int openDirX;
+};
+
+inline constexpr S1Alcove kS1Alcoves[4] = {
+    {22, 28, -1},
+    {86, 92, -1},
+    {22, 92, -1},
+    {86, 28, -1},
+};
+
 struct S2Shortcut {
     int cx;
     int cy;
@@ -208,6 +225,7 @@ inline constexpr SideChamber kSideChambers[8] = {
 struct CollectorPlan {
     std::uint32_t salt = 0;
     int qTheme[4] = {0, 1, 2, 3};
+    int s1Pick[2] = {0, 1};
     int s2Pick[2] = {0, 1};
     int crackedVat = 0;
     std::uint8_t vatFlipMask = 0;
@@ -234,6 +252,8 @@ CollectorPlan build_collector_plan(std::uint32_t seed, int number) {
     const int p1 = (p0 + 1 + static_cast<int>((p.salt >> 2) % 3u)) & 3;
     p.s2Pick[0] = p0;
     p.s2Pick[1] = p1;
+    p.s1Pick[0] = static_cast<int>((p.salt >> 4) & 3u);
+    p.s1Pick[1] = (p.s1Pick[0] + 1 + static_cast<int>((p.salt >> 6) % 3u)) & 3;
     p.crackedVat = static_cast<int>((p.salt >> 5) & 7u);
     p.vatFlipMask = static_cast<std::uint8_t>((p.salt >> 8) & 0xFFu);
     p.sumpFuelMask = static_cast<std::uint8_t>((p.salt >> 16) & 0x0Fu);
@@ -346,13 +366,25 @@ bool is_bridge_over_canal(int x, int y) {
     return false;
 }
 
-bool in_collector_void(int x, int y, int z) {
+bool in_s1_alcove(const CollectorPlan& plan, int x, int y, int z) {
+    if (z < 3 || z > 5) return false;
+    for (int si = 0; si < 2; ++si) {
+        const S1Alcove& al = kS1Alcoves[plan.s1Pick[si]];
+        const int dx = wrap_delta(al.cx, x, kDim);
+        const int dy = wrap_delta(al.cy, y, kDim);
+        if (dx >= -3 && dx <= 1 && dy >= -1 && dy <= 1) return true;
+    }
+    return false;
+}
+
+bool in_collector_void(const CollectorPlan& plan, int x, int y, int z) {
     if (z <= 0 || z >= kVaultTopZ - 1) return false;
 
     if (in_lift_caisson(x, y, z)) return true;
     if (in_lift_gallery(x, y, z)) return true;
     if (in_side_chamber_box(x, y, z)) return true;
     if (in_acid_dead_end(x, y, z)) return true;
+    if (in_s1_alcove(plan, x, y, z)) return true;
 
     int smx = 0, smy = 0;
     const int dmx = min_dist_to_axes(x, kMainAxis, smx);
@@ -408,7 +440,7 @@ void stamp_solid_shell(MacroGrid& g, SubField<CellType>& sm,
     for (int z = 0; z < kVaultTopZ; ++z) {
         for (int y = 0; y < kDim; ++y) {
             for (int x = 0; x < kDim; ++x) {
-                if (in_collector_void(x, y, z)) continue;
+                if (in_collector_void(plan, x, y, z)) continue;
                 const int qid = ((x >= 64) ? 1 : 0) + ((y >= 64) ? 2 : 0);
                 const int theme = plan.qTheme[qid];
                 CellType mat = mats().concrete;
@@ -435,7 +467,7 @@ void stamp_solid_shell(MacroGrid& g, SubField<CellType>& sm,
                     }
                 }
                 put_cell(g, sm, x, y, z, mat);
-                if (z == 2 && in_collector_void(x, y, 3)) {
+                if (z == 2 && in_collector_void(plan, x, y, 3)) {
                     int smx = 0, smy = 0;
                     const int dmx = min_dist_to_axes(x, kMainAxis, smx);
                     const int dmy = min_dist_to_axes(y, kMainAxis, smy);
@@ -558,7 +590,7 @@ void stamp_acid_bypass_screen(MacroGrid& g, SubField<CellType>& sm) {
 
 void stamp_canal_exit_ramps_and_cover(MacroGrid& g, SubField<CellType>& sm) {
     for (int ay : kMainAxis) {
-        for (int rx : {20, 84}) {
+        for (int rx : {6, 20, 26, 70, 84, 90}) {
             stamp_ramp_y(g, sm, rx, ay - 2, -1);
             stamp_ramp_y(g, sm, rx + 4, ay + 2, +1);
         }
@@ -580,7 +612,7 @@ void stamp_canal_exit_ramps_and_cover(MacroGrid& g, SubField<CellType>& sm) {
         }
     }
     for (int ax : kMainAxis) {
-        for (int ry : {20, 84}) {
+        for (int ry : {6, 20, 26, 70, 84, 90}) {
             stamp_ramp_x(g, sm, ax - 2, ry, -1);
             stamp_ramp_x(g, sm, ax + 2, ry + 4, +1);
         }
@@ -897,11 +929,15 @@ bool co_on_main_axis(int c) {
     return c == kMainAxis[0] || c == kMainAxis[1];
 }
 void stamp_vat_drip_tray(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
-                         bool isAcid) {
+                         bool isAcid, bool cracked) {
     const CellType trayMat = isAcid ? mats().asphalt : mats().rust;
-    for (int dy = -2; dy <= 2; ++dy)
-        for (int dx = -2; dx <= 2; ++dx)
-            put_bits(g, sm, cx + dx, cy + dy, 11, 7, kAllBits, trayMat);
+    for (int dy = -2; dy <= 2; ++dy) {
+        for (int dx = -2; dx <= 2; ++dx) {
+            const bool edge = (dx == -2 || dx == 2 || dy == -2 || dy == 2);
+            const CellType mat = (cracked || edge) ? trayMat : mats().glass;
+            put_bits(g, sm, cx + dx, cy + dy, 11, 7, kAllBits, mat);
+        }
+    }
 }
 
 void stamp_vat_service_spur(MacroGrid& g, SubField<CellType>& sm, int cx,
@@ -970,7 +1006,8 @@ void stamp_rotunda_lift_marking(MacroGrid& g, SubField<CellType>& sm) {
     }
 }
 
-void stamp_rotunda_arches_gutters_streaks(MacroGrid& g, SubField<CellType>& sm) {
+void stamp_rotunda_arches_gutters_streaks(MacroGrid& g, SubField<CellType>& sm,
+                                          const CollectorPlan& plan) {
     const int ix = kMainAxis[0];
     const int iy = kMainAxis[0];
     for (int arm = 0; arm < 4; ++arm) {
@@ -998,7 +1035,7 @@ void stamp_rotunda_arches_gutters_streaks(MacroGrid& g, SubField<CellType>& sm) 
             for (int side : {-4, 4}) {
                 const int b = ay + side;
                 const int face = side < 0 ? b + 1 : b - 1;
-                if (in_collector_void(c, b, 1) ||
+                if (in_collector_void(plan, c, b, 1) ||
                     !in_canal_channel(c, face) ||
                     is_bridge_over_canal(c, face))
                     continue;
@@ -1039,7 +1076,11 @@ void stamp_suspended_vats(MacroGrid& g, SubField<CellType>& sm,
                 if (edge) {
                     put_cell(g, sm, x, y, 12, frameMat);
                 } else {
-                    if (!(cracked && du == 0 && dv == 0)) {
+                    if (du == 0 && dv == 0) {
+                        if (!cracked)
+                            put_bits(g, sm, x, y, 12, 6, kAllBits,
+                                     mats().glass);
+                    } else {
                         put_bits(g, sm, x, y, 12, 6, kAllBits, mats().glass);
                         put_bits(g, sm, x, y, 12, 7, kAllBits,
                                  isAcid ? mats().plastic : mats().glass);
@@ -1068,8 +1109,32 @@ void stamp_suspended_vats(MacroGrid& g, SubField<CellType>& sm,
                 }
             }
         }
-        stamp_vat_drip_tray(g, sm, v.cx, v.cy, isAcid);
+        stamp_vat_drip_tray(g, sm, v.cx, v.cy, isAcid, cracked);
         stamp_vat_service_spur(g, sm, v.cx, v.cy);
+    }
+}
+
+void stamp_s1_alcoves(MacroGrid& g, SubField<CellType>& sm,
+                      const CollectorPlan& plan) {
+    for (int si = 0; si < 2; ++si) {
+        const S1Alcove& al = kS1Alcoves[plan.s1Pick[si]];
+        const int frontX = al.cx - 3;
+        for (int dy = -1; dy <= 1; ++dy) {
+            for (int z = 3; z <= 5; ++z) {
+                for (int wz = 0; wz < kSubDim; ++wz) {
+                    const bool slit = (z == 4 && dy == 0 && (wz == 3 || wz == 4));
+                    const bool vent = (z == 5 && dy == 0 && (wz == 2 || wz == 3));
+                    put_bits(g, sm, frontX, al.cy + dy, z, wz, kWallX34,
+                             vent ? mats().tread
+                                  : (slit ? mats().glass : mats().plaster));
+                }
+            }
+        }
+        put_bits(g, sm, frontX - 1, al.cy - 1, 3, 0, kConduit2x2,
+                 mats().rubble);
+        for (int wz = 0; wz < 4; ++wz)
+            put_bits(g, sm, frontX - 1, al.cy + 1, 3, wz, kPipeBandLo,
+                     mats().pipe_metal);
     }
 }
 
@@ -1077,6 +1142,14 @@ void stamp_s2_shortcuts(MacroGrid& g, SubField<CellType>& sm,
                         const CollectorPlan& plan) {
     for (int pi = 0; pi < 2; ++pi) {
         const S2Shortcut& s2 = kS2Candidates[plan.s2Pick[pi]];
+        for (int off = -2; off <= 2; ++off) {
+            for (int d = -2; d <= 2; ++d) {
+                const int fx = s2.axis == 0 ? (s2.cx + off) : (s2.cx + d);
+                const int fy = s2.axis == 0 ? (s2.cy + d) : (s2.cy + off);
+                for (int wz = 0; wz < kSubDim; ++wz)
+                    put_bits(g, sm, fx, fy, 2, wz, kAllBits, mats().asphalt);
+            }
+        }
         for (int z = 3; z <= 11; ++z) {
             for (int d = -2; d <= 2; ++d) {
                 const int x = s2.axis == 0 ? s2.cx : (s2.cx + d);
@@ -1240,9 +1313,10 @@ void generate_collector_floor(World& world, int number, const FloorSpec&,
     stamp_diagonal_rotunda_bridges_and_struts(g, sm, plan);
     stamp_stairs_to_upper(g, sm);
     stamp_suspended_vats(g, sm, plan);
+    stamp_s1_alcoves(g, sm, plan);
     stamp_s2_shortcuts(g, sm, plan);
     stamp_rotunda_lift_marking(g, sm);
-    stamp_rotunda_arches_gutters_streaks(g, sm);
+    stamp_rotunda_arches_gutters_streaks(g, sm, plan);
     stamp_acid_bypass_screen(g, sm);
 }
 
@@ -1373,6 +1447,14 @@ std::uint32_t collector_rooms(int number, std::uint32_t seed, FloorRooms& out,
     for (const RoomBox& sb : sumpBoxes) {
         const std::uint16_t owner = floor_room_owner(spec, seed, number, n, 0u);
         if (room_declare(out, &sb, 1, 0u, owner, sumpDecl) != kNoRoom) ++n;
+    }
+
+    const CollectorPlan plan = build_collector_plan(seed, number);
+    for (int si = 0; si < 2; ++si) {
+        const S1Alcove& al = kS1Alcoves[plan.s1Pick[si]];
+        const RoomBox box{w8(al.cx - 2), w8(al.cy - 1), 3u, 4u, 3u, kRoomH};
+        const std::uint16_t owner = floor_room_owner(spec, seed, number, n, 0u);
+        if (room_declare(out, &box, 1, 0u, owner, sumpDecl) != kNoRoom) ++n;
     }
     return n;
 }

@@ -516,9 +516,13 @@ void met_stamp_track_stairs(MacroGrid& g, SubField<CellType>& sm) {
     const CellType tread = met_mats().tread;
     for (int line = 0; line < 2; ++line) {
         const int yStep = line == 0 ? 25 : 89;
-        for (int xs : {8, 40, 72, 104}) {
+        for (int xs : {8, 40, 53, 72, 80, 104}) {
             put_bits(g, sm, xs, yStep, 2, 4, kMetAllBits, tread);
             put_bits(g, sm, xs, yStep, 2, 5, kMetAllBits, tread);
+        }
+        for (int xs : {53, 80}) {
+            put_bits(g, sm, xs, yStep + 9, 2, 4, kMetAllBits, tread);
+            put_bits(g, sm, xs, yStep + 9, 2, 5, kMetAllBits, tread);
         }
     }
 }
@@ -697,6 +701,14 @@ void met_stamp_kiosks_and_workshop(MacroGrid& g, SubField<CellType>& sm) {
                 const bool doorMid = (z == 3 || z == 4);
                 for (int y = 51; y <= 61; ++y) {
                     if (y == 55 && doorMid) continue;
+                    if (y == 59 && (z == 3 || z == 4)) {
+                        for (int wz = 0; wz < kSubDim; ++wz) {
+                            const bool slit = (z == 4 && (wz == 2 || wz == 3));
+                            put_bits(g, sm, 55, y, z, wz, kMetWallX34,
+                                     slit ? met_mats().glass : met_mats().plaster);
+                        }
+                        continue;
+                    }
                     met_stamp_thin_wall(g, sm, 55, y, z, 0,
                                         (y == 55 && z == 5) ? herm : tin);
                 }
@@ -852,6 +864,19 @@ void met_stamp_secrets(MacroGrid& g, SubField<CellType>& sm,
     for (int z = 3; z <= 4; ++z) {
         met_stamp_thin_wall(g, sm, lay.rubbleX, 59, z, 1, plaster);
     }
+    for (int dx = -3; dx <= 0; ++dx) {
+        for (int wz = 0; wz < 6; ++wz)
+            put_bits(g, sm, lay.rubbleX + dx, 56, 3, wz, kMetWallY34,
+                     wz >= 4 ? rust : rubble);
+    }
+    for (int dx = 1; dx <= 2; ++dx) {
+        for (int z = 3; z <= 4; ++z)
+            met_stamp_thin_wall(g, sm, lay.rubbleX + dx, 56, z, 1, plaster);
+    }
+    for (int wz = 0; wz < 4; ++wz)
+        put_bits(g, sm, lay.rubbleX + 3, 56, 5, wz, kMetWallY34, pipe);
+    put_bits(g, sm, lay.rubbleX + 3, 56, 2, 7, kMetAllBits,
+             met_mats().rubber_floor);
     for (int y = 40; y <= 80; y += 6) {
         put_bits(g, sm, 16, y, 7, 7, kMetWallY34, pipe);
         put_bits(g, sm, 80, y, 7, 7, kMetWallY34, pipe);

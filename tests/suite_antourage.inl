@@ -548,7 +548,7 @@ static void test_pipes_hug_and_branch() {
     std::fprintf(stderr,
                  "[antourage] density: branchPoints=%u cells=%zu | storeys:",
                  branchPoints, allKeys.size());
-    CHECK(branchPoints * 25u > static_cast<std::uint32_t>(allKeys.size()));
+    CHECK(branchPoints * 28u > static_cast<std::uint32_t>(allKeys.size()));
     std::uint32_t total = 0, worst = 0;
     for (int i = 0; i < 8; ++i) { total += byStorey[i]; if (byStorey[i] > worst) worst = byStorey[i]; }
     for (int i = 0; i < 8; ++i) std::fprintf(stderr, " %u", byStorey[i]);

@@ -27,6 +27,16 @@ namespace {
 // Мёртвый слот отдаётся новой лампе лишь после свапа бейка видимости, иначе светит в чужие клетки
 constexpr std::uint32_t kSlotAlive = 0xFFFFFFFFu;
 
+bool is_priority_beacon(std::uint16_t lightId) noexcept {
+    static const std::uint16_t kLiftRed =
+        static_cast<std::uint16_t>(game::light_row("lift_beacon_red"));
+    static const std::uint16_t kLiftCyan =
+        static_cast<std::uint16_t>(game::light_row("lift_beacon_cyan"));
+    static const std::uint16_t kEmergRed =
+        static_cast<std::uint16_t>(game::light_row("emergency_red_plafon"));
+    return lightId == kLiftRed || lightId == kLiftCyan || lightId == kEmergRed;
+}
+
 static_assert(gpu::kGridDimX == game::kLightVisDim &&
                   gpu::kGridDimY == game::kLightVisDim &&
                   gpu::kGridDimZ == game::kLightVisDim,
@@ -101,15 +111,19 @@ void LightBridgeState::rebuild_static_light_table(
         return slot;
     };
     auto lampView = reg.view<const Transform, game::PropLight>();
-    for (auto e : lampView) {
-        const Transform& tr = lampView.get<const Transform>(e);
-        game::PropLight& pl = lampView.get<game::PropLight>(e);
-        if (tr.layer != layer || !reg.all_of<game::StaticPropTag>(e)) {
-            pl.slot = game::kNoLightSlot;
-            continue;
+    for (int pass = 0; pass < 2; ++pass) {
+        for (auto e : lampView) {
+            const Transform& tr = lampView.get<const Transform>(e);
+            game::PropLight& pl = lampView.get<game::PropLight>(e);
+            if (tr.layer != layer || !reg.all_of<game::StaticPropTag>(e)) {
+                if (pass == 0) pl.slot = game::kNoLightSlot;
+                continue;
+            }
+            const bool beacon = is_priority_beacon(pl.lightId);
+            if ((pass == 0) != beacon) continue;
+            pl.slot = put_lamp(pl.slot, game::lamp_point(reg, e, tr.pos, pl),
+                               pl.radiusM, pl.color, 0.0f);
         }
-        pl.slot = put_lamp(pl.slot, game::lamp_point(reg, e, tr.pos, pl),
-                           pl.radiusM, pl.color, 0.0f);
     }
     byIdScratch_.clear();
     byIdScratch_.swap(bakedSlotById_);
@@ -339,19 +353,35 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
                           timeSec);
 
             if (reg.all_of<game::StaticPropTag>(e)) {
-                if (pl.slot < lampTable.level.size())
+                if (pl.slot < lampTable.level.size()) {
                     grid.set_static_intensity(pl.slot,
                                               lampTable.level[pl.slot] * flicker);
+                } else {
+                    float d2 = 0.0f;
+                    if (!light_reaches_view(pos, pl.radiusM, d2)) {
+                        ++dbgCulled;
+                        continue;
+                    }
+                    const std::uint8_t tier =
+                        is_priority_beacon(pl.lightId) ? 1u : 2u;
+                    const std::uint64_t key =
+                        (static_cast<std::uint64_t>(tier) << 56u) |
+                        static_cast<std::uint64_t>(entt::to_integral(e));
+                    push_dyn(tier, key, pos, pl.radiusM, pl.color,
+                             pl.intensity * flicker, d2);
+                }
             } else {
                 float d2 = 0.0f;
                 if (!light_reaches_view(pos, pl.radiusM, d2)) {
                     ++dbgCulled;
                     continue;
                 }
+                const std::uint8_t tier =
+                    is_priority_beacon(pl.lightId) ? 1u : 2u;
                 const std::uint64_t key =
-                    (2ull << 56u) |
+                    (static_cast<std::uint64_t>(tier) << 56u) |
                     static_cast<std::uint64_t>(entt::to_integral(e));
-                push_dyn(2u, key, pos, pl.radiusM, pl.color,
+                push_dyn(tier, key, pos, pl.radiusM, pl.color,
                          pl.intensity * flicker, d2);
             }
             ++dbgLit;

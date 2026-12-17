@@ -722,6 +722,39 @@ bool player_critically_wounded(const HudContext& c) {
     return hp > 0 && mx > 0 && static_cast<int>(hp) * 4 <= static_cast<int>(mx);
 }
 
+bool hud_effect_drains_hp(std::size_t idx) {
+    if (idx >= game::kEffectCount) return false;
+    const game::EffectDef& ef = game::kEffectTable[idx];
+    return ef.op == game::EffectOp::Bar && ef.quantity == game::Quantity::Hp &&
+           ef.value < 0.0f;
+}
+
+bool player_has_hp_drain_effect(const HudContext& c) {
+    const game::EffectSlots* fx = hud_effects(c);
+    if (!fx) return false;
+    for (std::size_t i = 0; i < game::kEffectCount; ++i) {
+        if (c.tick < fx->until[i] && hud_effect_drains_hp(i)) return true;
+    }
+    return false;
+}
+
+bool head_gear_wear_pct(const HudContext& c, int& outPct) {
+    outPct = 100;
+    const game::NpcRef* nr = live_ref(c);
+    if (!nr || !c.reg) return false;
+    const auto* eq = c.reg->try_get<const game::Equipped>(c.player);
+    if (!eq) return false;
+    const game::Inventory& inv = c.pool->inventory(nr->id);
+    const int idx = game::equipped_index(inv, *eq, game::role_slot(game::FormRole::Sense));
+    if (idx < 0 || idx >= game::kInvSlots) return false;
+    const game::ItemSlot& sl = inv.slots[idx];
+    if (!game::item_valid(sl.item) || sl.count == 0u) return false;
+    if (game::item_charge_max(sl.item) == 0u || game::item_charge_capacity(sl.item))
+        return false;
+    outPct = static_cast<int>(game::wear255(sl.item, sl.charge)) * 100 / 255;
+    return true;
+}
+
 bool find_worn_equipped_item(const HudContext& c, game::ItemId& outItem,
                              int& outPct) {
     const game::NpcRef* nr = live_ref(c);
@@ -787,8 +820,13 @@ void draw_hazard_edge_vignette(const HudContext& c) {
     bool headOk = false;
     const bool toxicUnprotected =
         player_gas_unprotected(c, chemRes, headIt, headOk);
-    const bool critWound = player_critically_wounded(c);
-    if (!toxicUnprotected && !critWound) return;
+    int headWearPct = 100;
+    const bool headHasWear = head_gear_wear_pct(c, headWearPct);
+    const bool filterNearEmpty =
+        c.gas.valid && c.gas.gas > 0 && headOk && headHasWear && headWearPct <= 15;
+    const bool critWound =
+        player_critically_wounded(c) || player_has_hp_drain_effect(c);
+    if (!toxicUnprotected && !filterNearEmpty && !critWound) return;
 
     const ImVec2 ds = ImGui::GetIO().DisplaySize;
     if (ds.x <= 0.0f || ds.y <= 0.0f) return;
@@ -796,12 +834,13 @@ void draw_hazard_edge_vignette(const HudContext& c) {
         c.safeNoFlicker
             ? 0.55f
             : (0.45f + 0.55f * (0.5f + 0.5f * std::sin(static_cast<float>(c.tick) * 0.025f)));
+    const bool gasWarn = toxicUnprotected || filterNearEmpty;
     const int alpha = static_cast<int>(
-        std::clamp(wave * (toxicUnprotected ? 92.0f : 76.0f), 18.0f, 110.0f));
-    const ImU32 colEdge = toxicUnprotected ? IM_COL32(196, 178, 32, alpha)
-                                           : IM_COL32(195, 26, 34, alpha);
-    const ImU32 colClear = toxicUnprotected ? IM_COL32(196, 178, 32, 0)
-                                            : IM_COL32(195, 26, 34, 0);
+        std::clamp(wave * (gasWarn ? 92.0f : 76.0f), 18.0f, 110.0f));
+    const ImU32 colEdge = gasWarn ? IM_COL32(196, 178, 32, alpha)
+                                  : IM_COL32(195, 26, 34, alpha);
+    const ImU32 colClear = gasWarn ? IM_COL32(196, 178, 32, 0)
+                                   : IM_COL32(195, 26, 34, 0);
     const float bandX = std::clamp(ds.x * 0.06f, 20.0f, 76.0f);
     const float bandY = std::clamp(ds.y * 0.07f, 20.0f, 76.0f);
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
@@ -840,9 +879,12 @@ void draw_status(const HudContext& c) {
         ImGui::TextColored(wc, "[РАНА: АПТЕЧКА ИЛИ БИНТ · %s / 1-5]", invKey);
     }
     if (c.carryFrac > 1.0f) {
-        ImGui::TextColored(crt::kDanger, "[ПЕРЕГРУЗ: СБРОСЬТЕ ЛИШНЕЕ · %s]", invKey);
+        const int carryPct = static_cast<int>(std::lround(c.carryFrac * 100.0f));
+        ImGui::TextColored(crt::kDanger, "[ПЕРЕГРУЗ %d%% · СБРОСЬТЕ ЛИШНЕЕ · %s]",
+                           carryPct, invKey);
     } else if (c.carryFrac > 0.90f) {
-        ImGui::TextColored(crt::kAmber, "[ТЯЖЁЛЫЙ ГРУЗ]");
+        const int carryPct = static_cast<int>(std::lround(c.carryFrac * 100.0f));
+        ImGui::TextColored(crt::kAmber, "[ГРУЗ %d%% · ПОЧТИ ПРЕДЕЛ]", carryPct);
     }
     {
         game::ItemId wornIt = game::kInvalidItem;
@@ -862,9 +904,27 @@ void draw_status(const HudContext& c) {
     if (c.gas.valid) {
         if (c.gas.gas > 0) {
             const bool mask = headIntact && game::item_valid(headItem);
+            int headWearPct = 100;
+            const bool headHasWear = head_gear_wear_pct(c, headWearPct);
             if (mask && chemResist >= 50) {
-                ImGui::TextColored(crt::kPhosphor, "[ГАЗ · ИП-4 ДЕРЖИТ: %s · %d%%]",
-                                   game::item_name(headItem), chemResist);
+                if (headHasWear && headWearPct <= 10) {
+                    ImVec4 gc = crt::kDanger;
+                    gc.w = slowPulse;
+                    ImGui::TextColored(
+                        gc, "[ГАЗ · ФИЛЬТР %d%% · СРОЧНО СМЕНИТЕ %s / 1-5]",
+                        headWearPct, invKey);
+                } else if (headHasWear && headWearPct <= 25) {
+                    ImGui::TextColored(
+                        crt::kAmber, "[ГАЗ · %s НА ИСХОДЕ (%d%%) · ЗАПАС %s]",
+                        game::item_name(headItem), headWearPct, invKey);
+                } else if (headHasWear) {
+                    ImGui::TextColored(
+                        crt::kPhosphor, "[ГАЗ · %s (%d%%) · ХИМ %d%%]",
+                        game::item_name(headItem), headWearPct, chemResist);
+                } else {
+                    ImGui::TextColored(crt::kPhosphor, "[ГАЗ · %s · ХИМ %d%%]",
+                                       game::item_name(headItem), chemResist);
+                }
             } else if (mask) {
                 ImGui::TextColored(crt::kAmber,
                                    "[ГАЗ · СЛАБЫЙ ФИЛЬТР (%d%%) · СМЕНИТЕ %s]",
@@ -892,9 +952,17 @@ void draw_status(const HudContext& c) {
             const std::uint64_t rem = fx->until[i] - c.tick;
             const std::uint64_t sec = rem / kHz + (rem % kHz != 0u ? 1u : 0u);
             const bool pen = hud_effect_is_penalty(i);
-            ImGui::TextColored(pen ? crt::kDanger : crt::kPhosphor, "%s %s %lluс",
-                               pen ? "[-]" : "[+]", game::kEffectNames[i],
-                               static_cast<unsigned long long>(sec));
+            if (hud_effect_drains_hp(i)) {
+                ImVec4 dc = crt::kDanger;
+                dc.w = slowPulse;
+                ImGui::TextColored(dc, "[!] %s %lluс · ЛЕЧИТЬ [%s / 1-5]",
+                                   game::kEffectNames[i],
+                                   static_cast<unsigned long long>(sec), invKey);
+            } else {
+                ImGui::TextColored(pen ? crt::kDanger : crt::kPhosphor, "%s %s %lluс",
+                                   pen ? "[-]" : "[+]", game::kEffectNames[i],
+                                   static_cast<unsigned long long>(sec));
+            }
         }
     }
 }
@@ -970,7 +1038,8 @@ bool alerts_live(const HudContext& c) {
 void draw_samosbor_shelter_badge(bool sheltered, float pulseEff, bool safeNoFlicker) {
     ImFont* hf = gpu::imgui_font_heading();
     if (hf) ImGui::PushFont(hf);
-    const char* txt = sheltered ? "В УКРЫТИИ (ГЕРМА)" : "СНАРУЖИ: БЕГИ В ГЕРМУ!";
+    const char* txt = sheltered ? "В УКРЫТИИ (ГЕРМА)"
+                                : "СНАРУЖИ · УКРОЙТЕСЬ В ЛИФТЕ ИЛИ ЗА ГЕРМОЙ!";
     const ImVec2 ds = ImGui::GetIO().DisplaySize;
     const ImVec2 tsz = ImGui::CalcTextSize(txt);
     const float px = ds.x * 0.5f - tsz.x * 0.5f;
@@ -1096,7 +1165,7 @@ void draw_hints(const HudContext& c) {
                             : hud_corner_wrap_w();
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrapW);
     ImGui::TextColored(crt::kPhosphorDim,
-                       "[%s] Действие  [%s] Рюкзак  [%s] Журнал  [%s] Нужда  [%s] Меню",
+                       "[%s] Действие  [%s] Рюкзак  [%s] Книжка  [%s] Нужда  [%s] Меню",
                        c.keyInteract ? c.keyInteract : "F",
                        c.keyInventory ? c.keyInventory : "I",
                        c.keyJournal ? c.keyJournal : "J",
@@ -1113,12 +1182,12 @@ HudElement g_elements[] = {
     {"needs",     "Потребности",        HudSlot::BottomLeft,   true, draw_needs, needs_live},
     {"psi",       "ПСИ",                HudSlot::BottomLeft,   true, draw_psi, psi_live},
     {"hotbar",    "Быстрый пояс (1-5)", HudSlot::BottomCenter, true, draw_hotbar, hotbar_live},
-    {"objective", "Трекер цели",        HudSlot::TopRight,     true, draw_objective, objective_live},
+    {"objective", "Текущая цель",       HudSlot::TopRight,     true, draw_objective, objective_live},
     {"hands",     "Руки",               HudSlot::BottomRight,  true, draw_hands, hands_live},
     {"hints",     "Подсказки клавиш",   HudSlot::BottomRight,  true, draw_hints, hints_live},
     {"status",    "Состояние",          HudSlot::TopLeft,      true, draw_status, status_live},
     {"interact",  "Подсказка действия", HudSlot::Center,       true, draw_interact, interact_live},
-    {"deed",      "Деяние",             HudSlot::Center,       true, draw_deed, deed_live},
+    {"deed",      "Полоса действия",    HudSlot::Center,       true, draw_deed, deed_live},
     {"alerts",    "Тревоги",            HudSlot::Center,       true, draw_alerts, alerts_live},
 };
 

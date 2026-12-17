@@ -20,8 +20,10 @@ namespace giga::game {
 namespace {
 
 struct KhrushiMats {
+    CellType alcohol;
     CellType asbestos_slate;
     CellType asphalt;
+    CellType blood;
     CellType brick;
     CellType ceramic_tile;
     CellType concrete;
@@ -40,6 +42,7 @@ struct KhrushiMats {
     CellType rubber;
     CellType rubble;
     CellType rubble_concrete;
+    CellType rubble_glass;
     CellType rust;
     CellType shop_shutter;
     CellType slab_tan;
@@ -53,8 +56,10 @@ struct KhrushiMats {
 
 const KhrushiMats& mats() {
     static const KhrushiMats m{
+        material_row("alcohol"),
         material_row("asbestos_slate"),
         material_row("asphalt"),
+        material_row("blood"),
         material_row("brick"),
         material_row("ceramic_tile"),
         material_row("concrete"),
@@ -73,6 +78,7 @@ const KhrushiMats& mats() {
         material_row("rubber"),
         material_row("rubble"),
         material_row("rubble_concrete"),
+        material_row("rubble_glass"),
         material_row("rust"),
         material_row("shop_shutter"),
         material_row("slab_tan"),
@@ -765,6 +771,12 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b,
                      wz < 2 ? ~std::uint64_t{0} : 0x003C7E7E3C000000ull,
                      (wz & 1) == 0 ? mats().rubble_concrete : mats().rubble);
         }
+        const int gx = wrap_macro(b.axis ? debX : debX + 1);
+        const int gy = wrap_macro(b.axis ? debY + 1 : debY);
+        if (g.mask(gx, gy, kKhrushiGroundCoord).empty()) {
+            put_bits(g, sm, gx, gy, kKhrushiGroundCoord, 0,
+                     0x0042240000244200ull, mats().rubble_glass);
+        }
     }
 
     for (int sec = 0; sec < sections; ++sec) {
@@ -977,10 +989,14 @@ void stamp_secret_penal(MacroGrid& g, SubField<CellType>& sm,
         }
     }
     put_bits(g, sm, x0 + 3, y0, z0, 0, 0x0000000000070700ull, mats().rubble);
+    put_bits(g, sm, x0 + 3, y0, z0, 0, 0x0042240000000000ull,
+             mats().rubble_glass);
     for (int wz = 0; wz < 4; ++wz) {
         put_bits(g, sm, x0 + 3, y0, z0, wz, 0x0000000000000003ull,
                  mats().pipe_metal);
     }
+    put_bits(g, sm, x0 + 4, y0, z0, 0, 0x00000000000000FFull,
+             mats().pipe_metal);
     for (int dy = 0; dy < 2; ++dy) {
         for (int wz = 0; wz < 4; ++wz) {
             put_bits(g, sm, x0 - 1, y0 + dy, z0, wz, kEdgeX7,
@@ -1035,6 +1051,8 @@ void stamp_hub_kiosk(MacroGrid& g, SubField<CellType>& sm, int cx, int cy) {
     }
     put_bits(g, sm, wrap_macro(cx + 4), wrap_macro(cy + 3), z0, 0,
              0x00000000C0C00000ull, mats().rubble);
+    put_bits(g, sm, wrap_macro(cx + 4), wrap_macro(cy + 2), z0, 0,
+             0x0024420000422400ull, mats().rubble_glass);
 }
 
 }
@@ -1134,6 +1152,22 @@ std::uint32_t khrushi_secrets(std::uint32_t seed, int number,
     return static_cast<std::uint32_t>(p.secrets.size());
 }
 
+std::uint32_t khrushi_bridges(std::uint32_t seed, int number,
+                              std::vector<KhrushiBridgeSpot>& out) {
+    CityPlan p;
+    build_city_plan(p, seed, number);
+    for (const SkyBridge& br : p.bridges) {
+        const int baseH = static_cast<int>(br.storey) * kStoreyRise;
+        const int cz = kKhrushiGroundCoord + (baseH >> 3);
+        const int midY = (static_cast<int>(br.y0) + static_cast<int>(br.y1)) / 2;
+        out.push_back(KhrushiBridgeSpot{
+            br.x,
+            static_cast<std::uint8_t>(wrap_macro(midY)),
+            static_cast<std::uint8_t>(cz)});
+    }
+    return static_cast<std::uint32_t>(p.bridges.size());
+}
+
 std::uint32_t khrushi_poles(std::uint32_t, int,
                             std::vector<KhrushiPole>& out) {
     std::uint32_t n = 0;
@@ -1211,7 +1245,7 @@ void khrushi_apply_rules(World& world, int number,
                     }
                 }
             }
-            if (c.hasFuel && dx == 2) {
+            if (c.hasFuel && (dx == 2 || dx == 3)) {
                 for (int sy = 0; sy < kSubDim; ++sy) {
                     for (int sx = 0; sx < kSubDim; ++sx) {
                         if (m.test(sub_bit(sx, sy, 5))) continue;
@@ -1220,6 +1254,38 @@ void khrushi_apply_rules(World& world, int number,
                 }
             }
         }
+    }
+
+    auto pour_ground_smear = [&](int tx, int ty, CellType liquid) {
+        const int wx = wrap_macro(tx);
+        const int wy = wrap_macro(ty);
+        if (world.grid().mask(wx, wy, kKhrushiSlabZ).empty()) return;
+        const SubMask& m = world.grid().mask(wx, wy, kKhrushiGroundCoord);
+        for (int sy = 2; sy <= 5; ++sy) {
+            for (int sx = 2; sx <= 5; ++sx) {
+                if (((sx + sy) & 1) != 0) continue;
+                if (m.test(sub_bit(sx, sy, 0))) continue;
+                put_atom(world, wx, wy, kKhrushiGroundCoord, sx, sy, 0, liquid);
+            }
+        }
+    };
+
+    for (const KhrushiSecretBox& sb : plan.secrets) {
+        pour_ground_smear(static_cast<int>(sb.x0) + 3, static_cast<int>(sb.y0),
+                          mats().alcohol);
+        pour_ground_smear(static_cast<int>(sb.x0) + 4, static_cast<int>(sb.y0),
+                          mats().blood);
+    }
+
+    for (const Building& b : plan.bldgs) {
+        if (b.broken == 0u) continue;
+        const int La = b.axis ? b.lenY : b.lenX;
+        const int rx = wrap_macro(bcellx(b, La - 1, 0));
+        const int ry = wrap_macro(bcelly(b, La - 1, 0));
+        const int bx = wrap_macro(b.axis ? rx : rx + 2);
+        const int by = wrap_macro(b.axis ? ry + 2 : ry);
+        pour_ground_smear(bx, by, mats().blood);
+        pour_ground_smear(bx + 1, by, mats().alcohol);
     }
 }
 

@@ -146,6 +146,11 @@ inline ArRect ar_pick_s1(int number, std::uint32_t seed) {
         hash3(static_cast<std::uint32_t>(number), seed, 0xA851u) % 3u;
     return kArSecretS1Cands[ix];
 }
+inline ArRect ar_pick_s2(int number, std::uint32_t seed) {
+    const std::uint32_t ix =
+        hash3(static_cast<std::uint32_t>(number), seed, 0xA851u) % 3u;
+    return kArSecretS1Cands[(ix + 1u) % 3u];
+}
 inline constexpr ArRect kArSecretS3WestTray{28, 22, 44, 26};
 inline constexpr ArRect kArSecretS3WestRoom{45, 20, 49, 28};
 inline constexpr ArRect kArSecretS3EastTray{92, 86, 108, 90};
@@ -561,6 +566,78 @@ void ar_stamp_secret_s1(MacroGrid& g, SubField<CellType>& sm,
     }
 }
 
+void ar_stamp_secret_s2(MacroGrid& g, SubField<CellType>& sm,
+                        const ArRect& s) {
+    const ArMats& m = ar_mats();
+
+    for (int y = s.y0 - 1; y <= s.y1 + 1; ++y) {
+        for (int x = s.x0 - 3; x <= s.x1 + 1; ++x) {
+            for (int wz = 0; wz < kSubDim; ++wz)
+                put_bits(g, sm, x, y, 2, wz, kArAllBits, m.asphalt);
+        }
+    }
+    for (int y = s.y0 - 1; y <= s.y1 + 1; ++y) {
+        for (int x = s.x0 - 1; x <= s.x1 + 1; ++x) {
+            const bool outer =
+                (x == s.x0 - 1 || x == s.x1 + 1 || y == s.y0 - 1 ||
+                 y == s.y1 + 1);
+            if (!outer) continue;
+            const bool acidGate =
+                (x == s.x0 - 1 && (y == s.y0 + 1 || y == s.y0 + 2));
+            for (int z = 3; z <= 6; ++z) {
+                if (acidGate && (z == 3 || z == 4)) {
+                    for (int wz = 0; wz < kSubDim; ++wz) {
+                        const bool slit =
+                            (z == 4 && y == s.y0 + 1 && (wz == 3 || wz == 4));
+                        put_bits(g, sm, x, y, z, wz, kArGlassX,
+                                 slit ? m.glass : m.rust);
+                    }
+                } else {
+                    put_cell(g, sm, x, y, z, z == 6 ? m.tin : m.asphalt);
+                }
+            }
+        }
+    }
+    for (int y = s.y0 - 1; y <= s.y1 + 1; ++y) {
+        for (int x = s.x0 - 1; x <= s.x1 + 1; ++x)
+            put_cell(g, sm, x, y, 7, m.asphalt);
+    }
+}
+
+void ar_stamp_chief_office(MacroGrid& g, SubField<CellType>& sm) {
+    const ArMats& m = ar_mats();
+    for (int y = 30; y <= 35; ++y) {
+        for (int x = 60; x <= 63; ++x) {
+            put_bits(g, sm, x, y, 2, 7, kArAllBits, m.terrazzo);
+            const bool outer = (x == 60 || x == 63 || y == 30 || y == 35);
+            if (outer) {
+                const bool breach = (x == 60 && (y == 31 || y == 32));
+                for (int z = 3; z <= 6; ++z) {
+                    if (breach && (z == 3 || z == 4)) {
+                        for (int wz = 0; wz < kSubDim; ++wz) {
+                            if (z == 4 && (wz == 5 || wz == 6)) {
+                                put_bits(g, sm, x, y, z, wz, kArVentMask,
+                                         m.tread);
+                            } else if (z == 4 && wz == 3) {
+                                put_bits(g, sm, x, y, z, wz, kArGlassX,
+                                         m.glass);
+                            } else {
+                                put_bits(g, sm, x, y, z, wz, kArWallW1,
+                                         m.wallpaper);
+                                put_bits(g, sm, x, y, z, wz,
+                                         ar_rect_mask(1, 1, 0, 7), m.plaster);
+                            }
+                        }
+                    } else {
+                        put_cell(g, sm, x, y, z, m.concrete);
+                    }
+                }
+            }
+            put_cell(g, sm, x, y, 7, m.concrete);
+        }
+    }
+}
+
 void ar_stamp_diagonals_and_detail(MacroGrid& g, SubField<CellType>& sm,
                                    int number, std::uint32_t seed) {
     const ArMats& m = ar_mats();
@@ -686,6 +763,21 @@ void ar_stamp_barricades(MacroGrid& g, SubField<CellType>& sm, int number,
                      m.rubble_wood);
         }
     }
+    static constexpr int kCoverBaffles[4][2] = {
+        {56, 44}, {61, 49}, {56, 78}, {83, 45},
+    };
+    for (const auto& cb : kCoverBaffles) {
+        for (int dx = 0; dx <= 1; ++dx) {
+            const int x = cb[0] + dx;
+            const int y = cb[1];
+            if (ar_is_main_aisle(x, y) || ar_in_stair_footprint(x, y) ||
+                ar_in_any_hub_foyer(x, y) || ar_in_any_lift_shaft(x, y))
+                continue;
+            for (int wz = 0; wz < 4; ++wz)
+                put_bits(g, sm, x, y, 3, wz, ar_rect_mask(1, 6, 2, 5),
+                         wz == 3 ? m.tin : m.wood);
+        }
+    }
 }
 
 void ar_stamp_subfloor_cable_ducts(MacroGrid& g, SubField<CellType>& sm) {
@@ -730,7 +822,8 @@ void ar_stamp_combustible_shelf_cell(MacroGrid& g, SubField<CellType>& sm,
 }
 
 void ar_stamp_shelving_labyrinth(MacroGrid& g, SubField<CellType>& sm,
-                                 const ArRect& s1, std::uint32_t seed) {
+                                 const ArRect& s1, const ArRect& s2,
+                                 std::uint32_t seed) {
     for (int ti = 0; ti < kArTierCount; ++ti) {
         const int baseZ = kArTierWalkZ[ti];
         const bool alongX = ((ti & 1) == 0);
@@ -747,8 +840,11 @@ void ar_stamp_shelving_labyrinth(MacroGrid& g, SubField<CellType>& sm,
                     if (ar_in_cryo_yard(x, y)) continue;
                     if (x >= 56 && x <= 74 && y >= 29 && y <= 40) continue;
                     if (x >= 32 && x <= 42 && y >= 62 && y <= 72) continue;
-                    if (x >= s1.x0 - 2 && x <= s1.x1 + 2 &&
+                    if (x >= s1.x0 - 3 && x <= s1.x1 + 2 &&
                         y >= s1.y0 - 2 && y <= s1.y1 + 2)
+                        continue;
+                    if (x >= s2.x0 - 3 && x <= s2.x1 + 2 &&
+                        y >= s2.y0 - 2 && y <= s2.y1 + 2)
                         continue;
                 }
                 if (ti <= 1) {
@@ -882,6 +978,7 @@ void generate_archive_floor(World& world, int number, const FloorSpec&,
             for (int x = 0; x < kArDim; ++x) g.clear_cell(x, y, z);
 
     const ArRect s1 = ar_pick_s1(number, seed);
+    const ArRect s2 = ar_pick_s2(number, seed);
     sm.reserve_pages(240000);
     ar_stamp_base_strata(g, sm);
     ar_stamp_upper_slabs_and_vault(g, sm);
@@ -889,7 +986,9 @@ void generate_archive_floor(World& world, int number, const FloorSpec&,
     ar_stamp_aquarium(g, sm, kArAquaEast);
     ar_stamp_hub_foyers_and_shelters(g, sm);
     ar_stamp_secret_s1(g, sm, s1);
-    ar_stamp_shelving_labyrinth(g, sm, s1, seed);
+    ar_stamp_secret_s2(g, sm, s2);
+    ar_stamp_chief_office(g, sm);
+    ar_stamp_shelving_labyrinth(g, sm, s1, s2, seed);
     ar_stamp_diagonals_and_detail(g, sm, number, seed);
     ar_stamp_barricades(g, sm, number, seed);
     ar_stamp_subfloor_cable_ducts(g, sm);
@@ -1059,7 +1158,10 @@ std::uint32_t archive_rooms(int number, std::uint32_t seed, FloorRooms& out,
     const ArRect s1Zone = ar_pick_s1(number, seed);
     decl(s1Zone.x0, s1Zone.y0, 3, s1Zone.x1 - s1Zone.x0,
          s1Zone.y1 - s1Zone.y0, 4, kRoomTagHermetic, vStack);
-    decl(57, 30, 3, 6, 5, 4, 0u, vChief);
+    const ArRect s2Zone = ar_pick_s2(number, seed);
+    decl(s2Zone.x0, s2Zone.y0, 3, s2Zone.x1 - s2Zone.x0,
+         s2Zone.y1 - s2Zone.y0, 4, kRoomTagHermetic, vStack);
+    decl(61, 31, 3, 2, 4, 4, 0u, vChief);
 
     return count;
 }

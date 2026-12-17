@@ -167,8 +167,10 @@ void main() {
     }
 
     vec3 toCam = pc.camPos.xyz - vWorldPos;
-    float d = length(toCam);
-    vec3 V = toCam / max(d, 1e-4);
+    float dSq = dot(toCam, toCam);
+    float invD = inversesqrt(max(dSq, 1e-8));
+    float d = dSq * invD;
+    vec3 V = toCam * invD;
 
     float ndotv = clamp(dot(n_shading, V), 0.0, 1.0);
     float oneMinusV = 1.0 - ndotv;
@@ -191,15 +193,24 @@ void main() {
 
     float ao = kAoFloor + (1.0 - kAoFloor) * vAo;
     float aoDirect = mix(1.0, ao, pc.torus.y);
+    float upFactor = clamp(n_shading.z * 0.5 + 0.5, 0.0, 1.0);
+    float hemi = 0.78 + 0.22 * upFactor;
+    vec3 ambHemi = amb * (ao * hemi);
 
-    vec3 lit = albedo * (amb * ao + directDiffuse * aoDirect)
+    vec3 irr = ambHemi + directDiffuse * aoDirect;
+    float irrLum = dot(irr, vec3(0.2126, 0.7152, 0.0722));
+    float irrRef = max(irrLum, max(irr.r, max(irr.g, irr.b)) * 0.72);
+    irr *= 1.0 / (1.0 + max(irrRef - 1.8, 0.0) * 0.30);
+    float diffKeep = 1.0 - metalness * 0.55;
+    vec3 lit = albedo * (irr * diffKeep)
              + directSpec * specTint * (aoDirect * fresnelSpec);
 
     if ((skip & kSkipMeshLit) == 0u) {
-        vec3 envEnergy = amb * ao + directDiffuse * (0.45 * aoDirect);
+        vec3 envEnergy = min(ambHemi + directDiffuse * (0.45 * aoDirect), vec3(1.6));
         float rimStrength = mix(0.26, 0.10, roughness);
         vec3 rimColor = mix(albedo + vec3(0.12), vec3(1.0), 0.35 + 0.35 * metalness);
-        lit += envEnergy * rimColor * (rimPow * rimStrength);
+        float envGloss = (1.0 - roughness * 0.72) * (0.20 + 0.45 * metalness);
+        lit += envEnergy * (rimColor * (rimPow * rimStrength) + specTint * (fresnel5 * envGloss));
         if (hasAtlas && lookSlot == 1u)
             lit += min(directDiffuse, vec3(1.2)) * (vec3(0.14, 0.045, 0.025) * aoDirect * (0.35 + 0.65 * oneMinusV));
         {
@@ -208,8 +219,9 @@ void main() {
             float distFade = mix(1.0, 0.35, smoothstep(12.0, 36.0, d));
             vec3 bodyRimTint = mix(vec3(0.14, 0.17, 0.19) * fog_biome_tint(pc.fog.w),
                                    albedo * 0.55 + vec3(0.08), 0.42);
-            float rimK = (pc.fog.z > 0.5) ? 0.11 : 0.065;
-            lit += bodyRimTint * (rimPow * darkNeed * distFade * ao * rimK);
+            float rimK = (pc.fog.z > 0.5) ? 0.125 : 0.078;
+            float rimUp = 0.58 + 0.42 * upFactor;
+            lit += bodyRimTint * (rimPow * darkNeed * distFade * ao * rimK * rimUp);
         }
     }
 

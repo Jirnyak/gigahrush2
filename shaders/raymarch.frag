@@ -62,22 +62,31 @@ void sample_half_light(float d, out vec3 outDiff, out vec3 outSpec) {
         ivec2 o = ivec2(i & 1, i >> 1);
         ivec2 c = clamp(base + o, ivec2(0), sz - 1);
         vec4 sd = texelFetch(uHalfDiffuse, c, 0);
-        if (sd.a < 0.0) continue; // полутексель промахнулся (пустота/даль)
+        if (sd.a < 0.0 || isnan(sd.a)) continue; // полутексель промахнулся (пустота/даль)
         vec4 sp = texelFetch(uHalfSpec, c, 0);
+        vec3 dCol = max(mix(sd.rgb, vec3(0.0), isnan(sd.rgb)), vec3(0.0));
+        vec3 sCol = max(mix(sp.rgb, vec3(0.0), isnan(sp.rgb)), vec3(0.0));
         float bw = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
         float err = abs(sd.a - d) * invDenom;
         float w = bw / (1.0 + 32.0 * err);
-        accD += sd.rgb * w;
-        accS += sp.rgb * w;
+        accD += dCol * w;
+        accS += sCol * w;
         accW += w;
-        if (err < bestErr) { bestErr = err; bestD = sd.rgb; bestS = sp.rgb; }
+        if (err < bestErr) { bestErr = err; bestD = dCol; bestS = sCol; }
     }
-    if (accW > 1e-4) {
-        outDiff = accD / accW;
-        outSpec = accS / accW;
+    if (bestErr < 1e20) {
+        float depthTrust = 1.0 / (1.0 + 3.5 * bestErr * bestErr);
+        if (accW > 1e-4) {
+            float invW = depthTrust / accW;
+            outDiff = accD * invW;
+            outSpec = accS * invW;
+        } else {
+            outDiff = bestD * depthTrust;
+            outSpec = bestS * depthTrust;
+        }
     } else {
-        outDiff = bestD;
-        outSpec = bestS;
+        outDiff = vec3(0.0);
+        outSpec = vec3(0.0);
     }
 }
 #endif
@@ -757,7 +766,7 @@ void main() {
     }
     {
         vec3 P = ro + rd * h.t;
-        vec3 n = normalize(h.n);
+        vec3 n = h.n;
         float d = max(h.t, 0.0);
         vec3 V = -rd;
         float specPow, specIntensity;
@@ -765,6 +774,8 @@ void main() {
         vec3 dd, ss;
         surface_light(P, n, V, specPow, specIntensity, pc.torus.x, d, pc.fog.x,
                       dd, ss);
+        dd = clamp(mix(dd, vec3(0.0), isnan(dd)), vec3(0.0), vec3(65000.0));
+        ss = clamp(mix(ss, vec3(0.0), isnan(ss)), vec3(0.0), vec3(65000.0));
         outLightDiffuse = vec4(dd, h.t);
         outLightSpec = vec4(ss, 0.0);
     }
@@ -868,8 +879,9 @@ void main() {
         if ((skip & kSkipHalfLight) == 0u) {
             vec3 tailD, tailS;
             sample_half_light(d, tailD, tailS);
+            float tailSpecK = clamp(1.45 - surfRough * 1.15, 0.20, 1.25);
             directDiffuse += tailD;
-            directSpec += tailS;
+            directSpec += tailS * tailSpecK;
         }
 #else
         surface_light(vWorldPos, n, V, specPow, specIntensity, pc.torus.x,
@@ -883,7 +895,11 @@ void main() {
 
     float ao = kAoFloor + (1.0 - kAoFloor) * vAo;
     float aoDirect = mix(1.0, ao, pc.torus.y);
-    vec3 lit = albedo * (amb * ao + directDiffuse * aoDirect) + directSpec * aoDirect;
+    vec3 irr = amb * ao + directDiffuse * aoDirect;
+    float irrLum = dot(irr, vec3(0.2126, 0.7152, 0.0722));
+    float irrRef = max(irrLum, max(irr.r, max(irr.g, irr.b)) * 0.72);
+    irr *= 1.0 / (1.0 + max(irrRef - 1.8, 0.0) * 0.30);
+    vec3 lit = albedo * irr + directSpec * aoDirect;
     if (shielded && (skip & kSkipRmLit) == 0u) {
         float shNdotV = clamp(dot(n, V), 0.0, 1.0);
         float shRim = (1.0 - shNdotV) * (1.0 - shNdotV) * (1.0 - shNdotV);

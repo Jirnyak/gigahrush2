@@ -556,12 +556,21 @@ void sla_stamp_side_chambers(MacroGrid& g, SubField<CellType>& sm) {
                     if (t == 1)
                         put_cell(g, sm, sc.cx + dx, sc.cy + dy, fz,
                                  sla_mats().concrete);
+                    const bool coldFloorSafe =
+                        (t == 0 && role == kSlaRoleColdVault);
+                    if (coldFloorSafe) {
+                        for (int wz = 0; wz < 7; ++wz)
+                            put_bits(g, sm, sc.cx + dx, sc.cy + dy, fz, wz,
+                                     kSlaAllBits, sla_mats().asphalt);
+                    }
+                    const CellType topMat = role == kSlaRoleColdVault
+                        ? (coldFloorSafe ? sla_mats().rubber_floor
+                                         : sla_mats().tread)
+                        : (role == kSlaRoleGuardPost
+                               ? sla_mats().rubber_floor
+                               : sla_mats().terrazzo);
                     put_bits(g, sm, sc.cx + dx, sc.cy + dy, fz, 7, kSlaAllBits,
-                             role == kSlaRoleColdVault
-                                 ? sla_mats().tread
-                                 : (role == kSlaRoleGuardPost
-                                        ? sla_mats().rubber_floor
-                                        : sla_mats().terrazzo));
+                             topMat);
                     put_cell(g, sm, sc.cx + dx, sc.cy + dy, ceilZ,
                              sla_mats().concrete);
                 }
@@ -683,6 +692,15 @@ void sla_stamp_hooks_catwalks_and_chutes(MacroGrid& g, SubField<CellType>& sm,
                     put_bits(g, sm, mx, y, 6, wz, kSlaCarcass, sla_mats().flesh);
                 for (int wz = 4; wz < kSubDim; ++wz)
                     put_bits(g, sm, mx, y, 5, wz, kSlaCarcass, sla_mats().flesh);
+                if ((y & 15) == 12 && (mx == 30 || mx == 66 || mx == 94 || mx == 2)) {
+                    for (int wz = 0; wz < 4; ++wz)
+                        put_bits(g, sm, mx, y, 5, wz, kSlaCarcass,
+                                 sla_mats().flesh);
+                    for (int wz = 1; wz < kSubDim; ++wz)
+                        put_bits(g, sm, mx, y, 4, wz, kSlaCarcass,
+                                 sla_mats().flesh);
+                    put_bits(g, sm, mx, y, 3, 7, kSlaHook2x2, sla_mats().flesh);
+                }
 
                 if ((y & 15) == 4) {
                     for (int wz = 0; wz < 6; ++wz)
@@ -1041,6 +1059,11 @@ void sla_stamp_nave_detail(MacroGrid& g, SubField<CellType>& sm) {
                 put_bits(g, sm, nx + ox, y, 3, 3, kSlaFixture4x4,
                          sla_mats().tin);
             }
+            for (int mx : {-18, 18}) {
+                put_bits(g, sm, wrap_macro(nx + mx), wrap_macro(y + 8), 3, 0,
+                         kSlaEdgeX0 | kSlaEdgeX7 | kSlaEdgeY0 | kSlaEdgeY7,
+                         sla_mats().rubber_floor);
+            }
         }
     }
 }
@@ -1110,6 +1133,27 @@ void slaughterhouse_apply_rules(World& world, int number, const FloorSpec&,
                                ? 6
                                : 7;
             sla_fill_liquid_layers(world, tx, y, 2, 6, hi, cBlood);
+        }
+    }
+
+    for (int nx : kSlaNaveCenterX) {
+        for (int y = 12; y < kSlaDim; y += 16) {
+            for (int mx : {-18, 18}) {
+                const int px = wrap_macro(nx + mx);
+                for (int sy = 1; sy < 7; ++sy)
+                    for (int sx = 1; sx < 7; ++sx)
+                        put_atom(world, px, y, 3, sx, sy, 0, cBlood);
+            }
+        }
+    }
+
+    for (const SlaSideChamber& sc : kSlaChambers) {
+        if (sc.roleLow != kSlaRoleColdVault) continue;
+        const int slickX = sc.cx + sc.doorDirX * 2;
+        for (int dy = -1; dy <= 1; ++dy) {
+            for (int sy = 1; sy < 7; sy += 2)
+                for (int sx = 1; sx < 7; sx += 2)
+                    put_atom(world, slickX, sc.cy + dy, 3, sx, sy, 0, cBlood);
         }
     }
 

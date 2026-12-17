@@ -76,7 +76,7 @@ has_fog_detector,worn:self:fog_detector:1,в руках детектор тум�
 has_samosbor_schedule,bag:self:samosbor_alarm_schedule:1,в сумке есть график тревог ГО
 has_rail_pass,bag:self:rail_depot_pass:1,в сумке есть пропуск в путевое депо
 has_rail_switch,bag:self:rail_switch_handle:1,в сумке есть рукоять стрелочного перевода
-has_spore_print,bag:self:spore_print:1,в сумке есть споровый отпечаток
+has_spore_print,bag:self:spore_print:1,в сумке есть споровый слепок
 has_substrate,bag:self:substrate_sack:1,в сумке есть мешок субстрата
 has_starter_coil,bag:self:magnetic_starter_coil:1,в сумке есть пускатель ПМЕ-211
 has_veretar_sand,bag:self:sealed_veretar_sand:1,в сумке есть герметичный белый песок Веретара
@@ -98,16 +98,16 @@ perk_acid_diver,perk:self:acid_diver_1:1,у тела взят перк Дрен�
 perk_archive_sysop,perk:self:archive_sysop_1:1,у тела взят перк Оператор ЭВМ 1
 perk_boiler_stoker,perk:self:boiler_stoker_1:1,у тела взят перк Кочегар теплоузла 1
 perk_field_paramedic,perk:self:field_paramedic_1:1,у тела взят перк Врач-фельдшер 1
-has_note_khrushi,bag:self:note_khrushi_stair_stash:1,в сумке есть записка жильца #6 Хрущей
-has_note_boiler,bag:self:note_boiler_valve_sabotage:1,в сумке есть рапорт смены #7 Котельной
-has_note_archive,bag:self:note_archive_missing_shift:1,в сумке есть опись потерь #8 Архива
-has_note_collector,bag:self:note_collector_acid_bypass:1,в сумке есть заметка обходчика #3 Коллектора
-has_note_hydro,bag:self:note_hydro_quarantine_order:1,в сумке есть приказ карантина #9 Гидропоники
-has_note_infirmary,bag:self:note_infirmary_box2:1,в сумке есть журнал приёма #12 Санчасти
-has_note_substation,bag:self:note_substation_arc_log:1,в сумке есть журнал дуги #13 Подстанции
-has_note_depot,bag:self:note_depot_dead_drop:1,в сумке есть накладная #2 Депо
-has_note_padic,bag:self:note_padic_cult_chalk:1,в сумке есть меловая памятка #4 Падика
-has_note_blame,bag:self:note_blame_relay_cipher:1,в сумке есть шифровка реле #5 Блейма
+has_note_khrushi,bag:self:note_khrushi_stair_stash:1,в сумке есть записка жильца Хрущей
+has_note_boiler,bag:self:note_boiler_valve_sabotage:1,в сумке есть рапорт смены Котельной
+has_note_archive,bag:self:note_archive_missing_shift:1,в сумке есть опись потерь Архива
+has_note_collector,bag:self:note_collector_acid_bypass:1,в сумке есть заметка обходчика Коллектора
+has_note_hydro,bag:self:note_hydro_quarantine_order:1,в сумке есть приказ карантина Гидропоники
+has_note_infirmary,bag:self:note_infirmary_box2:1,в сумке есть журнал приёма Санчасти
+has_note_substation,bag:self:note_substation_arc_log:1,в сумке есть журнал дуги Подстанции
+has_note_depot,bag:self:note_depot_dead_drop:1,в сумке есть накладная Депо
+has_note_padic,bag:self:note_padic_cult_chalk:1,в сумке есть меловая памятка Падика
+has_note_blame,bag:self:note_blame_relay_cipher:1,в сумке есть шифровка реле Блейма
 high_reputation_ally,relation:partner::70,собеседник своих принимает по высшему разряду (отношение не ниже 70) — редкий слух и скидка в герме
 holding_axe,worn:self:axe:1,в руках пожарный топор
 holding_liquidator_axe,worn:self:liquidator_axe:1,в руках тяжёлый топор аварийной группы
@@ -125,14 +125,23 @@ fast_6,attr:self:spd:6,скорость не ниже 6: рекордный пр
 willful_6,attr:self:wil:6,воля не ниже 6: полная выдержка у старых швов и при ношении Даров Шва
 enduring_6,attr:self:end:6,выносливость не ниже 6: марш сквозь газ кислоту и глубокий минус без срыва
 vital_6,attr:self:vit:6,живучесть не ниже 6: устойчивость организма в очагах биозаражения вивария
-has_frozen_slime_core,bag:self:frozen_slime_core:1,в сумке есть замороженное ядро слизи из #20 Криосвода
+has_frozen_slime_core,bag:self:frozen_slime_core:1,в сумке есть замороженное ядро слизи из Криосвода
 has_psi_stabilizer,bag:self:psi_stabilizer:1,в сумке есть ПСИ-стабилизатор НИИ для вывода из срыва
 has_anti_spore_inhaler_2,bag:self:anti_spore_inhaler:2,в сумке не меньше двух противоспоровых ингаляторов
-has_relay_diagram,bag:self:relay_diagram:1,в сумке есть схема реле перепада давления с #17 или #5
+has_relay_diagram,bag:self:relay_diagram:1,в сумке есть схема реле перепада давления с Вентбашни или из Блейма
 has_decon_fluid_2,bag:self:decon_fluid:2,в сумке не меньше двух канистр обеззараживающей жидкости
-has_alkali_powder_3,bag:self:alkali_powder:3,в сумке не меньше трёх пакетов щёлочной присыпки из #18
-has_liquidator_ration_3,bag:self:liquidator_ration:3,в сумке не меньше трёх чёрных сухпаев ликвидатора из #19
+has_alkali_powder_3,bag:self:alkali_powder:3,в сумке не меньше трёх пакетов щёлочной присыпки из Прачечной
+has_liquidator_ration_3,bag:self:liquidator_ration:3,в сумке не меньше трёх чёрных сухпаев ликвидатора из Столовой
 has_technical_spirit_2,bag:self:technical_spirit:2,в сумке не меньше двух бутылей технического спирта
 has_gasmask_filter,bag:self:gasmask_filter:1,в сумке есть сухой сменный фильтр противогаза ИП-4
-has_gas_sample_ampoule,bag:self:gas_sample_ampoule:1,в сумке есть запаянная ампула газовой пробы из #5 или #16
-has_blueprint_t3,bag:self:blueprint_t3_folder:1,в сумке есть закрытая папка чертежей Т3 из #20 или #-2
+has_gas_sample_ampoule,bag:self:gas_sample_ampoule:1,в сумке есть запаянная ампула газовой пробы из Блейма или Вивария
+has_blueprint_t3,bag:self:blueprint_t3_folder:1,в сумке есть закрытая папка глубинных чертежей из Криосвода или Реактора
+armed_firearm_pistol,worn:self:makarov:1,в слоте хвата держится пистолет ПМ или револьвер
+armed_firearm_shotgun,worn:self:shotgun:1,в слоте хвата держится обрез или дробовик
+armed_firearm_rifle,worn:self:ak47:1,в слоте хвата держится нарезной автомат
+armed_firearm_karkaroff,worn:self:karkarov_pistol:1,в слоте хвата держится пистолет Каркарова
+armed_firearm_chizh,worn:self:chizh3_shotgun:1,в слоте хвата держится помповый дробовик ЧИЖ-3
+armed_firearm_eralash,worn:self:eralashnikov_auto:1,в слоте хвата держится автомат Ералашникова
+no_spare_filter,!bag:self:gasmask_filter:1,в сумке нет запасного сухого фильтра для ИП-4
+has_water_bottle,bag:self:water:1,в сумке есть бутылка чистой воды
+no_water_bottle,!bag:self:water:1|!bag:self:filtered_water:1,в сумке нет ни обычной ни фильтрованной воды

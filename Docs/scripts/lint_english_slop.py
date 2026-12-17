@@ -57,6 +57,85 @@ TARGETS = {
     },
 }
 
+EXTRA_SPECS = {
+    "assets/lore/perks_en.csv": {
+        "ru_path": "data/perks.csv",
+        "expected_cols": ["id", "name_en", "prev", "effects", "weight", "requires", "note_en"],
+        "ru_text_cols": ["name", "note"],
+        "en_text_cols": ["name_en", "note_en"],
+        "key_map": [
+            ("id", "id"),
+            ("prev", "prev"),
+            ("effects", "effects"),
+            ("weight", "weight"),
+            ("requires", "requires"),
+        ],
+        "max_bytes": 240,
+        "no_digits": False,
+        "no_dupes": False,
+        "no_double_quotes": False,
+        "check_speech_internal": False,
+    },
+    "assets/lore/bloknet_feed_en.tsv": {
+        "ru_path": "assets/lore/bloknet_feed.tsv",
+        "delimiter": "\t",
+        "expected_cols": [
+            "id",
+            "parent_id",
+            "category",
+            "condition_tag",
+            "min_severity",
+            "floor_tag",
+            "author",
+            "title_en",
+            "body_en",
+        ],
+        "ru_text_cols": ["title_ru", "body_ru"],
+        "en_text_cols": ["title_en", "body_en"],
+        "slot_cols_ru": ["floor_tag", "author", "title_ru", "body_ru"],
+        "slot_cols_en": ["floor_tag", "author", "title_en", "body_en"],
+        "key_map": [
+            ("id", "id"),
+            ("parent_id", "parent_id"),
+            ("category", "category"),
+            ("condition_tag", "condition_tag"),
+            ("min_severity", "min_severity"),
+        ],
+        "max_bytes": 1024,
+        "no_digits": False,
+        "no_dupes": False,
+        "no_double_quotes": False,
+        "check_speech_internal": False,
+        "check_cyrillic_all_cols": True,
+    },
+    "assets/lore/bloknet_board_en.tsv": {
+        "ru_path": "assets/lore/bloknet_board.tsv",
+        "delimiter": "\t",
+        "expected_cols": [
+            "board",
+            "thread_id",
+            "parent_id",
+            "floor_tag",
+            "author_tag",
+            "title",
+            "body",
+        ],
+        "ru_text_cols": ["title", "body"],
+        "en_text_cols": ["title", "body"],
+        "key_map": [
+            ("board", "board"),
+            ("thread_id", "thread_id"),
+            ("parent_id", "parent_id"),
+        ],
+        "max_bytes": 1024,
+        "no_digits": False,
+        "no_dupes": False,
+        "no_double_quotes": False,
+        "check_speech_internal": False,
+        "check_cyrillic_all_cols": True,
+    },
+}
+
 AI_SLOP_WORDS_RE = re.compile(
     r"\b(?:"
     r"delve|delves|delved|delving|tapestry|tapestries|testament|underscore|underscores|underscored|underscoring|"
@@ -155,21 +234,40 @@ def normalize_rel(path: str) -> str:
 
 def resolve_spec(path: str):
     rel = normalize_rel(path)
-    for k, spec in TARGETS.items():
-        if rel == k or rel.endswith("/" + k):
-            return rel, spec
+    is_tsv = rel.lower().endswith(".tsv")
+    for table in (TARGETS, EXTRA_SPECS):
+        for k, spec in table.items():
+            if rel == k or rel.endswith("/" + k):
+                return rel, spec
     return rel, {
         "ru_path": None,
+        "delimiter": "\t" if is_tsv else ",",
         "expected_cols": None,
         "ru_text_col": None,
         "en_text_col": None,
         "key_map": [],
-        "max_bytes": 240,
+        "max_bytes": 1024 if is_tsv else 240,
         "no_digits": False,
         "no_dupes": False,
         "no_double_quotes": False,
         "check_speech_internal": False,
+        "check_cyrillic_all_cols": is_tsv,
     }
+
+
+def _open_table_reader(f, is_tsv: bool, delimiter: str):
+    if is_tsv or delimiter == "\t":
+        return csv.reader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
+    return csv.reader(f, delimiter=delimiter)
+
+
+def _read_dict_rows(path: str, is_tsv: bool):
+    with open(path, "r", encoding="utf-8", newline="") as rf:
+        reader = _open_table_reader(rf, is_tsv, "\t" if is_tsv else ",")
+        hdr = next(reader, None)
+        if not hdr:
+            return []
+        return [dict(zip(hdr, row)) for row in reader if len(row) == len(hdr)]
 
 
 def lint_file(path: str, strict: bool = False) -> int:
@@ -178,13 +276,14 @@ def lint_file(path: str, strict: bool = False) -> int:
         return 1
 
     rel, spec = resolve_spec(path)
+    is_tsv = rel.lower().endswith(".tsv") or spec.get("delimiter") == "\t"
+    delimiter = spec.get("delimiter", "\t" if is_tsv else ",")
 
     ru_rows = None
     if spec["ru_path"]:
         ru_abs = os.path.join(REPO_ROOT, spec["ru_path"])
         if os.path.exists(ru_abs):
-            with open(ru_abs, "r", encoding="utf-8", newline="") as rf:
-                ru_rows = list(csv.DictReader(rf))
+            ru_rows = _read_dict_rows(ru_abs, ru_abs.lower().endswith(".tsv"))
 
     struct_hits = []
     slot_hits = []
@@ -210,15 +309,23 @@ def lint_file(path: str, strict: bool = False) -> int:
     seen_norm = {}
 
     with open(path, "r", encoding="utf-8", newline="") as ef:
-        reader = csv.reader(ef)
+        reader = _open_table_reader(ef, is_tsv, delimiter)
         header = next(reader, None)
         if header is None:
-            print(f"[ERROR] {rel}: empty CSV")
+            print(f"[ERROR] {rel}: empty table")
             return 1
         expected_cols = spec["expected_cols"]
         if expected_cols and header != expected_cols:
             struct_hits.append((1, f"header {header!r} != expected {expected_cols!r}"))
-        en_col_idx = header.index(spec["en_text_col"]) if spec["en_text_col"] in header else len(header) - 1
+        en_text_cols = spec.get("en_text_cols")
+        if en_text_cols:
+            text_col_indices = [header.index(c) for c in en_text_cols if c in header]
+            if not text_col_indices:
+                text_col_indices = [len(header) - 1]
+        else:
+            en_col = spec.get("en_text_col")
+            en_col_idx = header.index(en_col) if en_col in header else len(header) - 1
+            text_col_indices = [en_col_idx]
         expected_len = len(expected_cols) if expected_cols else len(header)
 
         en_rows = []
@@ -228,47 +335,73 @@ def lint_file(path: str, strict: bool = False) -> int:
                 continue
             for cell in raw_row:
                 if "\n" in cell or "\r" in cell:
-                    struct_hits.append((line_no, "embedded newline in CSV field"))
+                    struct_hits.append((line_no, "embedded newline in field"))
             row_dict = dict(zip(header, raw_row))
-            en_rows.append((line_no, row_dict, raw_row[en_col_idx]))
+            cell_texts = [raw_row[i] for i in text_col_indices]
+            en_rows.append((line_no, row_dict, cell_texts))
 
     if ru_rows is not None and len(en_rows) != len(ru_rows):
         struct_hits.append((0, f"row count {len(en_rows)} != RU count {len(ru_rows)}"))
 
-    for idx, (line_no, row_dict, raw_text) in enumerate(en_rows):
-        text = raw_text.strip()
+    ru_text_cols = spec.get("ru_text_cols") or ([spec["ru_text_col"]] if spec.get("ru_text_col") else [])
+    en_text_col_names = spec.get("en_text_cols") or ([spec["en_text_col"]] if spec.get("en_text_col") else [])
+    slot_cols_ru = spec.get("slot_cols_ru") or ru_text_cols
+    slot_cols_en = spec.get("slot_cols_en") or en_text_col_names
+
+    for idx, (line_no, row_dict, cell_texts) in enumerate(en_rows):
+        stripped_cells = [c.strip() for c in cell_texts]
+        text = " ".join(c for c in stripped_cells if c)
         if "row_idx" in row_dict:
             if row_dict["row_idx"].strip() != str(idx):
                 struct_hits.append((line_no, f"row_idx {row_dict['row_idx']!r} != {idx}"))
 
-        ru_text = ""
-        if ru_rows is not None and idx < len(ru_rows):
-            ru_row = ru_rows[idx]
-            ru_text = (ru_row.get(spec["ru_text_col"]) or "").strip()
+        ru_row = ru_rows[idx] if (ru_rows is not None and idx < len(ru_rows)) else None
+        if ru_row is not None:
             for en_k, ru_k in spec["key_map"]:
                 ev = (row_dict.get(en_k) or "").strip()
                 rv = (ru_row.get(ru_k) or "").strip()
                 if ev != rv:
                     struct_hits.append((line_no, f"key {en_k}={ev!r} != RU {ru_k}={rv!r}"))
-            if bool(ru_text) != bool(text):
-                struct_hits.append((line_no, f"empty mismatch: RU empty={not ru_text}, EN empty={not text}"))
+            if len(ru_text_cols) == len(stripped_cells):
+                for rc_name, en_val in zip(ru_text_cols, stripped_cells):
+                    ru_val = (ru_row.get(rc_name) or "").strip()
+                    if bool(ru_val) != bool(en_val):
+                        struct_hits.append(
+                            (line_no, f"empty mismatch ({rc_name}): RU empty={not ru_val}, EN empty={not en_val}")
+                        )
+            elif ru_text_cols:
+                ru_joined = " ".join((ru_row.get(c) or "").strip() for c in ru_text_cols).strip()
+                if bool(ru_joined) != bool(text):
+                    struct_hits.append((line_no, f"empty mismatch: RU empty={not ru_joined}, EN empty={not text}"))
+
+        if spec.get("check_cyrillic_all_cols"):
+            full_row_text = " ".join(row_dict.values())
+            if CYRILLIC_RE.search(full_row_text):
+                cyrillic_hits.append((line_no, full_row_text[:90]))
 
         if not text:
             continue
         non_empty += 1
 
-        # Byte limit
-        nbytes = len(text.encode("utf-8"))
-        if nbytes > spec["max_bytes"]:
-            byte_hits.append((line_no, nbytes, text[:90]))
+        # Byte limit per checked text cell
+        for cell_val in stripped_cells:
+            if not cell_val:
+                continue
+            nbytes = len(cell_val.encode("utf-8"))
+            if nbytes > spec["max_bytes"]:
+                byte_hits.append((line_no, nbytes, cell_val[:90]))
 
         # Slots 1:1 parity
-        en_slots = Counter(SLOT_RE.findall(text))
-        if ru_rows is not None and idx < len(ru_rows):
-            ru_slots = Counter(SLOT_RE.findall(ru_text))
+        en_slot_src = (
+            " ".join((row_dict.get(c) or "") for c in slot_cols_en) if slot_cols_en else text
+        )
+        en_slots = Counter(SLOT_RE.findall(en_slot_src))
+        if ru_row is not None and slot_cols_ru:
+            ru_slot_src = " ".join((ru_row.get(c) or "") for c in slot_cols_ru)
+            ru_slots = Counter(SLOT_RE.findall(ru_slot_src))
             if en_slots != ru_slots:
                 slot_hits.append((line_no, f"EN slots {dict(en_slots)} != RU slots {dict(ru_slots)}", text[:80]))
-        if re.search(r"[{}]", SLOT_RE.sub("", text)):
+        if re.search(r"[{}]", SLOT_RE.sub("", en_slot_src)):
             slot_hits.append((line_no, "stray brace", text[:80]))
 
         # Digits & quotes & duplicates
@@ -284,7 +417,7 @@ def lint_file(path: str, strict: bool = False) -> int:
                 seen_norm[norm] = line_no
 
         # Cyrillic leakage
-        if CYRILLIC_RE.search(text):
+        if not spec.get("check_cyrillic_all_cols") and CYRILLIC_RE.search(text):
             cyrillic_hits.append((line_no, text[:90]))
 
         # Rhythm stats

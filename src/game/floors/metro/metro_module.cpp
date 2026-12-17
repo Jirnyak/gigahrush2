@@ -1194,6 +1194,38 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
         }
     }
 
+    if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, 80, 22, 9,
+                           downFace, PropId::BareBulb,
+                           light_row("duty_lantern"), 0.14f, 0.0f))
+        ++placed;
+    if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, 80, 86, 9,
+                           downFace, PropId::BareBulb,
+                           light_row("duty_lantern"), 0.14f, 0.0f))
+        ++placed;
+    static constexpr int kMetTrapXY[2][2] = {{44, 24}, {108, 88}};
+    for (int ti = 0; ti < 2; ++ti) {
+        const int tx = kMetTrapXY[ti][0];
+        const int ty = kMetTrapXY[ti][1];
+        if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                               salt ^ static_cast<std::uint32_t>(0xE10u + ti),
+                               tx, ty, 2, upFace, anchor_face_pack(1, -1),
+                               PropId::SupplyCrate, kNoInteract, kNoLight,
+                               kMetCrateContraband))
+            ++placed;
+        if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                               salt ^ static_cast<std::uint32_t>(0xE20u + ti),
+                               tx - 1, ty, 2, upFace, anchor_face_pack(1, -1),
+                               PropId::FuelBarrel, kNoInteract, kNoLight,
+                               kMetCrateNone))
+            ++placed;
+        if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                               salt ^ static_cast<std::uint32_t>(0xE30u + ti),
+                               tx + 1, ty, 2, upFace, anchor_face_pack(1, -1),
+                               PropId::AcidCanister, kNoInteract, kNoLight,
+                               kMetCrateNone))
+            ++placed;
+    }
+
     return placed;
 }
 

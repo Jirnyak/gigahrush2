@@ -969,6 +969,19 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             ++placed;
         }
         if (bl_try_stand_prop(reg, world, layer, occupied,
+                              wrap_macro(rot + tA),
+                              wrap_macro(secretS1Y + 1), 2, upFace,
+                              anchor_face_pack(0, +1), PropId::Crowbar,
+                              kNoInteract, kNoLight) != entt::null)
+            ++placed;
+        if (bl_try_hang_light(reg, world, layer, occupied, lightBudget,
+                              wrap_macro(rot + tA + gap),
+                              wrap_macro(boreY[bypassBore] + 1),
+                              wrap_macro(boreZ[bypassBore] + 1), downFace,
+                              PropId::BareBulb,
+                              light_row("emergency_red_plafon"), 0.16f, 0.0f))
+            ++placed;
+        if (bl_try_stand_prop(reg, world, layer, occupied,
                               wrap_macro(rot + tA + gap),
                               wrap_macro(boreY[bypassBore] + 1),
                               wrap_macro(boreZ[bypassBore] - 1), upFace,
@@ -1031,6 +1044,13 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                       ? light_row("lift_beacon_red")
                                       : light_row("cherenkov_blue"),
                                   0.18f, 0.0f))
+                ++placed;
+            if (bl_try_stand_prop(reg, world, layer, occupied,
+                                  wrap_macro(perchX + 1), endY, fz, upFace,
+                                  anchor_face_pack(0, +1),
+                                  (pi & 1) == 0 ? PropId::FuelBarrel
+                                                : PropId::GasCylinder,
+                                  kNoInteract, kNoLight) != entt::null)
                 ++placed;
         }
 

@@ -43,6 +43,8 @@ inline constexpr std::uint64_t ld_rect_mask(int x0, int x1, int y0, int y1) {
 
 inline constexpr std::uint64_t kLdLeafX = ld_rect_mask(3, 4, 0, 7);
 inline constexpr std::uint64_t kLdLeafY = ld_rect_mask(0, 7, 3, 4);
+inline constexpr std::uint64_t kLdPaneX = ld_rect_mask(3, 3, 0, 7);
+inline constexpr std::uint64_t kLdPaneY = ld_rect_mask(0, 7, 3, 3);
 inline constexpr std::uint64_t kLdEdgeX0 = ld_rect_mask(0, 0, 0, 7);
 inline constexpr std::uint64_t kLdEdgeX7 = ld_rect_mask(7, 7, 0, 7);
 inline constexpr std::uint64_t kLdEdgeY0 = ld_rect_mask(0, 7, 0, 0);
@@ -120,6 +122,12 @@ inline constexpr LdRect kLdS1Cands[3] = {
     {108, 44, 113, 51},
 };
 
+inline constexpr LaundryRect kLdS2Cands[3] = {
+    {110, 54, 116, 58},
+    {10, 69, 16, 73},
+    {70, 80, 76, 84},
+};
+
 inline constexpr LdRect kLdTanks[2] = {
     {60, 60, 63, 63},
     {64, 64, 67, 67},
@@ -180,6 +188,10 @@ inline bool ld_in_shower(int x, int y) {
     return false;
 }
 
+inline bool ld_in_s2_pad(int x, int y, const LaundryRect& s2) {
+    return x >= s2.x0 - 4 && x <= s2.x1 && y >= s2.y0 - 1 && y <= s2.y1 + 1;
+}
+
 inline int ld_trench_y(const LdRect& r) {
     return (r.y0 == 10) ? r.y0 + 3 : r.y1 - 3;
 }
@@ -202,13 +214,20 @@ LdRect ld_pick_s1(int number, std::uint32_t seed) {
     return kLdS1Cands[ix];
 }
 
+LaundryRect ld_pick_s2(int number, std::uint32_t seed) {
+    const std::uint32_t ix =
+        hash3(static_cast<std::uint32_t>(number), seed, 0x1A52u) % 3u;
+    return kLdS2Cands[ix];
+}
+
 void ld_column(MacroGrid& g, SubField<CellType>& sm, int x, int y, int topH,
                CellType mat) {
     for (int h = 8; h < topH; ++h)
         put_bits(g, sm, x, y, h >> 3, h & 7, kLdAllBits, mat);
 }
 
-void ld_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm) {
+void ld_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm,
+                          const LaundryRect& s2) {
     const LdMats& m = ld_mats();
     for (int y = 0; y < kLdDim; ++y) {
         for (int x = 0; x < kLdDim; ++x) {
@@ -226,6 +245,10 @@ void ld_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm) {
             if (ld_in_trench(x, y)) {
                 for (int wz = 0; wz < 6; ++wz)
                     put_bits(g, sm, x, y, 2, wz, kLdAllBits, m.white_tile);
+                continue;
+            }
+            if (ld_in_s2_pad(x, y, s2)) {
+                put_cell(g, sm, x, y, 2, m.asphalt);
                 continue;
             }
             put_cell(g, sm, x, y, 2, m.concrete);
@@ -327,8 +350,11 @@ void ld_stamp_loft(MacroGrid& g, SubField<CellType>& sm) {
             for (const LdRect& s : kLdSteam)
                 if (ld_in_rect(x, y, s)) steamFloor = true;
             bool tankBase = false;
-            for (const LdRect& t : kLdTanks)
-                if (ld_in_rect(x, y, t)) tankBase = true;
+            for (const LdRect& t : kLdTanks) {
+                if (x >= t.x0 - 1 && x <= t.x1 + 1 &&
+                    y >= t.y0 - 1 && y <= t.y1 + 1)
+                    tankBase = true;
+            }
             if (!band && !steamFloor) continue;
             if (tankBase) {
                 put_cell(g, sm, x, y, kLdLoftSlabZ, m.asphalt);
@@ -412,6 +438,16 @@ void ld_stamp_halls(MacroGrid& g, SubField<CellType>& sm) {
                 }
             }
         }
+        const int midY = (r.y0 + r.y1) / 2;
+        for (int dx = 4; dx <= 11; ++dx) {
+            if (dx == 7 || dx == 8) continue;
+            for (int wz = 0; wz < 4; ++wz) {
+                put_bits(g, sm, r.x0 + dx, midY - 3, kLdGroundZ, wz, kLdAllBits,
+                         wz == 3 ? m.pipe_metal : m.white_tile);
+                put_bits(g, sm, r.x0 + dx, midY + 4, kLdGroundZ, wz, kLdAllBits,
+                         wz == 3 ? m.pipe_metal : m.white_tile);
+            }
+        }
     }
 }
 
@@ -458,8 +494,16 @@ void ld_stamp_service_rooms(MacroGrid& g, SubField<CellType>& sm) {
                 const bool gap =
                     (ri == 0 && x == r.x1 && (y == 27 || y == 28)) ||
                     (ri == 1 && x == r.x0 && (y == 73 || y == 74));
+                const bool plasterCut =
+                    (ri == 0 && y == r.y1 && (x == 15 || x == 16)) ||
+                    (ri == 1 && y == r.y0 && (x == 73 || x == 74));
                 for (int z = kLdGroundZ; z <= 7; ++z) {
                     if (gap && z <= kLdGroundZ + 1) continue;
+                    if (plasterCut && z <= kLdGroundZ + 1) {
+                        for (int wz = 0; wz < kSubDim; ++wz)
+                            put_bits(g, sm, x, y, z, wz, kLdLeafY, m.plaster);
+                        continue;
+                    }
                     put_cell(g, sm, x, y, z,
                              z <= kLdGroundZ + 1 ? m.white_tile
                                                  : m.painted_concrete);
@@ -489,16 +533,22 @@ void ld_stamp_channel_exits(MacroGrid& g, SubField<CellType>& sm) {
             }
         }
     }
-    static constexpr int kBridges[4][4] = {
+    static constexpr int kBridges[8][4] = {
         {60, 15, 67, 15},
         {60, 112, 67, 112},
         {15, 60, 15, 67},
         {112, 60, 112, 67},
+        {60, 34, 67, 35},
+        {60, 92, 67, 93},
+        {34, 60, 35, 67},
+        {92, 60, 93, 67},
     };
     for (const auto& b : kBridges) {
         for (int y = b[1]; y <= b[3]; ++y)
-            for (int x = b[0]; x <= b[2]; ++x)
+            for (int x = b[0]; x <= b[2]; ++x) {
+                put_bits(g, sm, x, y, 2, 6, kLdAllBits, m.rust);
                 put_bits(g, sm, x, y, 2, 7, kLdAllBits, m.tread);
+            }
     }
 }
 
@@ -570,8 +620,48 @@ void ld_stamp_s1(MacroGrid& g, SubField<CellType>& sm, const LdRect& s1) {
             const bool border = (x == s1.x0 - 1 || x == s1.x1 + 1 ||
                                  y == s1.y0 - 1 || y == s1.y1 + 1);
             if (!border) continue;
-            for (int z = kLdGroundZ; z <= 7; ++z)
+            const bool frontWest = (x == s1.x0 - 1 && y >= s1.y0 + 1 && y <= s1.y1 - 1);
+            for (int z = kLdGroundZ; z <= 7; ++z) {
+                if (frontWest && z == kLdGroundZ + 2) {
+                    for (int wz = 0; wz < kSubDim; ++wz)
+                        put_bits(g, sm, x, y, z, wz, kLdLeafX, m.glass);
+                    continue;
+                }
+                if (frontWest && z <= kLdGroundZ + 1) {
+                    for (int wz = 0; wz < kSubDim; ++wz)
+                        put_bits(g, sm, x, y, z, wz, kLdLeafX, m.plaster);
+                    continue;
+                }
                 put_cell(g, sm, x, y, z, m.plaster);
+            }
+        }
+    }
+}
+
+void ld_stamp_s2(MacroGrid& g, SubField<CellType>& sm, const LaundryRect& s2) {
+    const LdMats& m = ld_mats();
+    const int midY = (s2.y0 + s2.y1) / 2;
+    for (int y = s2.y0 - 1; y <= s2.y1 + 1; ++y) {
+        for (int x = s2.x0 - 1; x <= s2.x1 + 1; ++x) {
+            const bool border = (x == s2.x0 - 1 || x == s2.x1 + 1 ||
+                                 y == s2.y0 - 1 || y == s2.y1 + 1);
+            if (!border) continue;
+            const bool rustFace =
+                (x == s2.x0 - 1 && y >= midY - 1 && y <= midY + 1);
+            for (int z = kLdGroundZ; z <= 7; ++z) {
+                if (rustFace && z <= kLdGroundZ + 1) {
+                    for (int wz = 0; wz < kSubDim; ++wz)
+                        put_bits(g, sm, x, y, z, wz, kLdLeafX, m.rust);
+                    continue;
+                }
+                if (rustFace && z == kLdGroundZ + 2) {
+                    for (int wz = 0; wz < kSubDim; ++wz)
+                        put_bits(g, sm, x, y, z, wz, kLdLeafX, m.glass);
+                    continue;
+                }
+                put_cell(g, sm, x, y, z,
+                         z <= kLdGroundZ + 1 ? m.asphalt : m.concrete);
+            }
         }
     }
 }
@@ -608,11 +698,17 @@ void ld_stamp_tanks(MacroGrid& g, SubField<CellType>& sm) {
     for (const LdRect& t : kLdTanks) {
         for (int y = t.y0; y <= t.y1; ++y) {
             for (int x = t.x0; x <= t.x1; ++x) {
-                const bool border =
-                    (x == t.x0 || x == t.x1 || y == t.y0 || y == t.y1);
-                if (border) {
+                const bool edgeX = (x == t.x0 || x == t.x1);
+                const bool edgeY = (y == t.y0 || y == t.y1);
+                const bool corner = edgeX && edgeY;
+                if (corner) {
                     for (int z = kLdLoftZ; z <= kLdLoftZ + 1; ++z)
-                        put_cell(g, sm, x, y, z, m.glass);
+                        put_cell(g, sm, x, y, z, m.asphalt);
+                } else if (edgeX || edgeY) {
+                    const std::uint64_t pm = edgeX ? kLdPaneX : kLdPaneY;
+                    for (int z = kLdLoftZ; z <= kLdLoftZ + 1; ++z)
+                        for (int wz = 0; wz < kSubDim; ++wz)
+                            put_bits(g, sm, x, y, z, wz, pm, m.glass);
                 } else {
                     put_cell(g, sm, x, y, kLdLoftZ + 1, m.glass);
                 }
@@ -710,6 +806,10 @@ void ld_stamp_collapsed_hall(MacroGrid& g, SubField<CellType>& sm, int hall) {
 
 }
 
+LaundryRect laundry_s2_rect(int number, std::uint32_t seed) {
+    return ld_pick_s2(number, seed);
+}
+
 void laundry_declare_rules(World& world, int, const FloorSpec&,
                            std::uint32_t) {
     world.gravity().regime = kLaundryGravity;
@@ -789,8 +889,9 @@ void generate_laundry_floor(World& world, int number, const FloorSpec&,
             for (int x = 0; x < kLdDim; ++x) g.clear_cell(x, y, z);
 
     const LdRect s1 = ld_pick_s1(number, seed);
+    const LaundryRect s2 = ld_pick_s2(number, seed);
     sm.reserve_pages(240000);
-    ld_stamp_base_strata(g, sm);
+    ld_stamp_base_strata(g, sm, s2);
     ld_stamp_ceiling(g, sm);
     ld_stamp_halls(g, sm);
     ld_stamp_showers(g, sm);
@@ -799,6 +900,7 @@ void generate_laundry_floor(World& world, int number, const FloorSpec&,
     ld_stamp_hubs(g, sm);
     ld_stamp_crawl(g, sm);
     ld_stamp_s1(g, sm, s1);
+    ld_stamp_s2(g, sm, s2);
     ld_stamp_steam_chambers(g, sm);
     ld_stamp_tanks(g, sm);
     ld_stamp_decks(g, sm, number, seed);
@@ -924,12 +1026,15 @@ std::uint32_t laundry_rooms(int number, std::uint32_t seed, FloorRooms& out,
     decl(45, 59, kLdLoftZ, 10, 10, 3, 0u, vSteam);
     decl(73, 59, kLdLoftZ, 10, 10, 3, 0u, vSteam);
     decl(13, 25, kLdGroundZ, 6, 6, 4, kRoomTagHermetic, vSan);
-    decl(46, 76, kLdGroundZ, 8, 8, 4, 0u, vPost);
+    decl(70, 70, kLdGroundZ, 7, 7, 4, 0u, vPost);
     decl(38, 48, kLdGroundZ, 54, 2, 1, 0u, vCrawl);
     decl(61, 61, 1, 6, 6, 2, 0u, vDrain);
 
     const LdRect s1 = ld_pick_s1(number, seed);
     decl(s1.x0, s1.y0, kLdGroundZ, s1.x1 - s1.x0 + 1, s1.y1 - s1.y0 + 1, 4, 0u,
+         vStash);
+    const LaundryRect s2 = ld_pick_s2(number, seed);
+    decl(s2.x0, s2.y0, kLdGroundZ, s2.x1 - s2.x0 + 1, s2.y1 - s2.y0 + 1, 4, 0u,
          vStash);
 
     return count;

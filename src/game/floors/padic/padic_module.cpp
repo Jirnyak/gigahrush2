@@ -170,8 +170,6 @@ struct PadicNetBuilder {
             return false;
         if (!padic_bit_get(routed, ci)) {
             padic_bit_set(routed, ci);
-            // Форма Б24/Р10: маршрут — маска атомов клетки на момент прокладки;
-            // карв любого её атома снимает бит и рвёт маршрут.
             network_add_route_mask(topo, dom, wx, wy, wz, grid.masks()[ci]);
         }
         return true;
@@ -539,8 +537,6 @@ void padic_build_networks(const FloorPlaceCtx& ctx) {
     };
 
     lay_padic_trunk(NetworkDomain::Power, 2, 2, 1, true);
-    // Лампа — consumer-навес (форма Б24/Р10): узел рождает строка пропа
-    // в data/prop_net.csv (домен/род/ёмкость), не слово модуля.
     auto lightView = ctx.reg.view<const Transform, const PropLight>();
     for (auto e : lightView) {
         const Transform& tr = lightView.get<const Transform>(e);
@@ -552,8 +548,6 @@ void padic_build_networks(const FloorPlaceCtx& ctx) {
             net.kind != static_cast<std::uint8_t>(NetworkNodeKind::Consumer))
             continue;
         const auto dom = static_cast<NetworkDomain>(net.domain);
-        // Смещение ствола домена — как в wire_room_domain: power (2,2),
-        // water (3,2), gas (2,3); у vent ствола нет — наводка пустая.
         int offA = 2, offB = 2;
         if (net.domain == 1u) { offA = 3; offB = 2; }
         else if (net.domain == 2u) { offA = 2; offB = 3; }
@@ -1122,17 +1116,39 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 ++count;
             }
         }
-        if (ss.kind == 2u) {
+        if (ss.kind == 1u) {
             const int ay = wrap_macro(static_cast<int>(ss.y) - 2);
-            for (int off : {0, 1, -1, 2}) {
+            const PropId breachTool =
+                (si & 1u) == 0u ? PropId::Crowbar : PropId::Hammer;
+            for (int off : {0, 1, -1}) {
                 const int ax = wrap_macro(static_cast<int>(ss.x) + off);
                 if (grid.mask(ax, ay, ss.z).empty() &&
                     surface_face_at(grid, ax, ay, floorZ, upFace).columns >= 56) {
                     if (place_prop_standing(reg, world, layer, ax, ay, floorZ,
                                             upFace, anchor_face_pack(1, -1),
-                                            PropId::AcidBarrel) != entt::null) {
+                                            breachTool) != entt::null) {
                         ++count;
                         break;
+                    }
+                }
+            }
+        }
+        if (ss.kind == 2u) {
+            const int ay = wrap_macro(static_cast<int>(ss.y) - 2);
+            int placedAcid = 0;
+            for (int off : {0, 1, -1, 2}) {
+                const int ax = wrap_macro(static_cast<int>(ss.x) + off);
+                if (grid.mask(ax, ay, ss.z).empty() &&
+                    surface_face_at(grid, ax, ay, floorZ, upFace).columns >= 56) {
+                    const PropId acidProp = placedAcid == 0
+                        ? PropId::AcidBarrel
+                        : PropId::AcidCanister;
+                    if (place_prop_standing(reg, world, layer, ax, ay, floorZ,
+                                            upFace, anchor_face_pack(1, -1),
+                                            acidProp) != entt::null) {
+                        ++count;
+                        ++placedAcid;
+                        if (placedAcid >= 2) break;
                     }
                 }
             }
@@ -1215,6 +1231,47 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                     }
                 }
             }
+        }
+    }
+    {
+        static constexpr int kBaitLevels[4] = {3, 15, 27, 39};
+        for (int k = 0; k < 4; ++k) {
+            std::uint8_t hbx = 0u, hby = 0u;
+            fast_hub_cell(k & 3, hbx, hby);
+            const int bb = kBaitLevels[k];
+            const int floorZ = bb - 1;
+            const int bx = wrap_macro(static_cast<int>(hbx) + 10);
+            const int by = wrap_macro(static_cast<int>(hby) + 1);
+            if (grid.mask(bx, by, bb).empty() &&
+                surface_face_at(grid, bx, by, floorZ, upFace).columns >= 56) {
+                if (const Entity ec = place_prop_standing(
+                        reg, world, layer, bx, by, floorZ, upFace,
+                        anchor_face_pack(1, -1), PropId::SupplyCrate);
+                    ec != entt::null) {
+                    attach_crate(
+                        reg, ec,
+                        (k & 1) == 0 ? container_row("contraband_stash")
+                                     : container_row("weapon_crate"),
+                        ctx.number,
+                        hash_u32(barrHash ^
+                                 (0xB4170000u + static_cast<std::uint32_t>(k))));
+                    ++count;
+                }
+            }
+            const int hxHaz = wrap_macro(bx + 1);
+            if (grid.mask(hxHaz, by, bb).empty() &&
+                surface_face_at(grid, hxHaz, by, floorZ, upFace).columns >= 56) {
+                const PropId hazProp = (k & 1) == 0 ? PropId::FuelBarrel
+                                                    : PropId::GasCylinder;
+                if (place_prop_standing(reg, world, layer, hxHaz, by, floorZ,
+                                        upFace, anchor_face_pack(1, -1),
+                                        hazProp) != entt::null)
+                    ++count;
+            }
+            if (hang_lamp(bx, by, bb + 2, PropId::BareBulb, 0.25f,
+                          (k & 1) == 0 ? light_row("emergency_red_plafon")
+                                       : light_row("duty_lantern")))
+                ++count;
         }
     }
     for (std::size_t i = 0; i < ctx.rooms.size(); ++i) {

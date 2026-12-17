@@ -876,7 +876,9 @@ void VulkanRenderer::begin_post_pass() {
     push.style1[0] = (crtActive && effScanAmp > 0.01f) ? 1.0f : 0.0f;
     push.style1[1] = effAberAmp;
     push.style1[2] = 0.0f;
-    push.style1[3] = 0.0f;
+    push.style1[3] = (shotCleanMode || safeNoFlicker)
+                         ? 0.0f
+                         : std::clamp(impactPulse, 0.0f, 1.0f);
     vkCmdPushConstants(c, postLayout_, VK_SHADER_STAGE_FRAGMENT_BIT, 0,
                        sizeof(PostPush), &push);
     vkCmdDraw(c, 3, 1, 0, 0);

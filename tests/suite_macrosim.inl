@@ -998,10 +998,14 @@ static void test_macrosim_all() {
             if (opts[i].door == ConvDoor::Program) progIdx = i;
         for (std::size_t s = 0; progIdx == kConvMaxOptions && s < nSubs; ++s) {
             (void)conv_choose(cc, st, subs[s]);
+            if (st.node == kNoDialogue) break;
             nBack = conv_options(cc, st, opts, kConvMaxOptions);
             for (std::size_t i = 0; i < nBack; ++i)
                 if (opts[i].door == ConvDoor::Program) progIdx = i;
-            if (progIdx == kConvMaxOptions && nBack > 0u) {
+            if (progIdx == kConvMaxOptions && st.node < kDialogueCount &&
+                kDialogueNodes[st.node].firstAnswer !=
+                    kDialogueNodes[startNode].firstAnswer &&
+                nBack > 0u) {
                 (void)conv_choose(cc, st, nBack - 1u);
                 nBack = conv_options(cc, st, opts, kConvMaxOptions);
             }

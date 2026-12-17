@@ -998,7 +998,7 @@ std::uint32_t bazaar_rooms(int number, std::uint32_t seed, FloorRooms& out,
     }
 
     decl(26, 70, 3, 36, 5, 5, 0u, vMarket);
-    decl(68, 30, 3, 24, 34, 5, 0u, vMarket);
+    decl(68, 30, 3, 18, 34, 5, 0u, vMarket);
 
     for (const BazWell& w : kBazWells) {
         const int sideSy = (w.outer.y1 - 8) - (w.outer.y0 + 8) + 1;

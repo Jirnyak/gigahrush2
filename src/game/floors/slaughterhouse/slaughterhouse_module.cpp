@@ -125,7 +125,7 @@ Entity sla_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
                               layer, yaw);
 }
 
-inline constexpr std::uint32_t kSlaMaxLights = 220u;
+inline constexpr std::uint32_t kSlaMaxLights = 240u;
 
 constexpr float sla_prop_half_h(PropId id) {
     switch (id) {
@@ -549,6 +549,36 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     ++placed;
                 }
             }
+            const int rcx = static_cast<int>(b0.x) + 3;
+            const int rcy = static_cast<int>(b0.y) + 3;
+            const int dDir = (rcx == 16) ? +1 : -1;
+            const int doorWallX = rcx + dDir * 4;
+            const std::uint8_t outFace = anchor_face_pack(0, dDir);
+            const std::uint8_t inFace = anchor_face_pack(0, -dDir);
+            if (sla_try_hang_light(reg, world, layer, occupied, lightsUsed,
+                                   rcx + dDir * 2, rcy + 2, ceilZ, downFace,
+                                   PropId::BareBulb,
+                                   light_row("emergency_red_plafon"), 0.14f,
+                                   0.0f))
+                ++placed;
+            if (sla_try_stand_prop(reg, world, layer, occupied,
+                                   rcx + dDir * 2, rcy + 2, 2, upFace, inFace,
+                                   PropId::AcidBarrel, kNoInteract,
+                                   kNoLight) != entt::null)
+                ++placed;
+            if (sla_try_stand_prop(reg, world, layer, occupied,
+                                   rcx + dDir * 2, rcy - 2, 2, upFace, inFace,
+                                   PropId::ToxicCanister, kNoInteract,
+                                   kNoLight) != entt::null)
+                ++placed;
+            if (sla_place_wall_fixture(reg, world, layer, doorWallX, rcy - 1, 4,
+                                       outFace, PropId::SignBiohazard, 0.040f,
+                                       0.30f) != entt::null)
+                ++placed;
+            if (sla_place_wall_fixture(reg, world, layer, doorWallX, rcy + 1, 4,
+                                       outFace, PropId::SignDanger6000v, 0.040f,
+                                       0.28f) != entt::null)
+                ++placed;
         }
 
         if (isGuardPost && lowTier) {

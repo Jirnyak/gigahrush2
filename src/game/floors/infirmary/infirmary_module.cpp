@@ -401,6 +401,13 @@ void inf_place_vertical_atriums_and_boxes(const FloorPlaceCtx& ctx,
             if (inf_place_stand(ctx, 32, 31, 2, 1u, PropId::FuelCanister) !=
                 entt::null)
                 ++placed;
+            if (inf_place_crate(ctx, 32, 32, 2, 1u, PropId::MedicineCabinet,
+                                container_row("infirmary_pharma_safe"),
+                                602u) != entt::null)
+                ++placed;
+            if (inf_place_light(ctx, budget, 32, 32, 10, kFaceNegZ,
+                                PropId::BareBulb, lEmerg, 0.30f) != entt::null)
+                ++placed;
             if (inf_place_wall_prop(ctx, 29, 36, 4, 0u,
                                     PropId::SignInfirmaryQuarantine) !=
                 entt::null)
@@ -411,6 +418,10 @@ void inf_place_vertical_atriums_and_boxes(const FloorPlaceCtx& ctx,
                 ++placed;
             if (inf_place_stand(ctx, 95, 31, 2, 1u, PropId::AcidCanister) !=
                 entt::null)
+                ++placed;
+            if (inf_place_crate(ctx, 95, 32, 2, 1u, PropId::MedicineCabinet,
+                                container_row("infirmary_pharma_safe"),
+                                603u) != entt::null)
                 ++placed;
         }
 
@@ -596,6 +607,13 @@ void inf_place_surgical_and_secrets(const FloorPlaceCtx& ctx,
     if (inf_place_stand(ctx, 54, 102, 2, 0u, PropId::NoticeBoard) != entt::null)
         ++placed;
     if (inf_place_stand(ctx, 32, 92, 2, 2u, PropId::AcidCanister) != entt::null)
+        ++placed;
+    if (inf_place_crate(ctx, 36, 99, 2, 0u, PropId::SupplyCrate,
+                        container_row("infirmary_quarantine_bin"), 504u) !=
+        entt::null)
+        ++placed;
+    if (inf_place_light(ctx, budget, 23, 95, 10, kFaceNegZ, PropId::BareBulb,
+                        lDrl, 0.30f) != entt::null)
         ++placed;
     if (inf_place_crate(ctx, 34, 112, 2, 3u, PropId::MedicineCabinet,
                         container_row("med_cabinet"), 505u) != entt::null)

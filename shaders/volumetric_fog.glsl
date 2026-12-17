@@ -321,8 +321,9 @@ float march_volumetric_fog_jittered(
 ) {
     if (maxDist <= 0.0) return 1.0;
     const int kNumSteps = 12;
+    const float kInvNumSteps = 1.0 / float(kNumSteps);
     const float kFogOpaqueDepth = 4.6051702; // -ln(0.01): порог пропускания < 1%
-    float stepSize = maxDist / float(kNumSteps);
+    float stepSize = maxDist * kInvNumSteps;
     float kAbsorption = 0.035 * (1.0 + clamp(samosborPulse, 0.0, 1.0) * 3.5);
     float scale = kFogBaseDensity * kAbsorption * stepSize;
     float rawCap = kFogOpaqueDepth / max(scale, 1e-6);
@@ -402,7 +403,7 @@ vec3 eye_transmit(vec3 lit, vec3 P, vec3 camPos, float fogEnd, vec2 fragCoord,
     vec3 rd = v * invD;
     float jitter = ign_jitter(fragCoord);
     float tr = march_volumetric_fog_jittered(camPos, rd, d, jitter, samosborPulse);
-    vec3 insc = volumetric_inscatter(camPos, rd, d, jitter,
+    vec3 insc = volumetric_inscatter(camPos, rd, d, fract(jitter + 0.61803399),
                                      samosborPulse, wrapPeriod, fogFlags);
     return lit * tr + insc;
 }

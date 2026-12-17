@@ -222,7 +222,8 @@ void ParticleBridgeState::upload_wires(gpu::VerletPass& verletPass,
     }
     verletPass.upload_wires(wiresScratch_.data(),
                             static_cast<std::uint32_t>(wiresScratch_.size()));
-    if (std::getenv("GIGA_WIRE_DBG") != nullptr)
+    static const bool kWireDbg = std::getenv("GIGA_WIRE_DBG") != nullptr;
+    if (kWireDbg)
         for (std::size_t i = 0; i < wiresScratch_.size() && i < 20u; ++i)
             std::fprintf(stderr, "[wire] %zu mid (%.1f %.1f %.1f)\n", i,
                          wiresScratch_[i].cur[4].x, wiresScratch_[i].cur[4].y,
@@ -253,7 +254,8 @@ void ParticleBridgeState::upload_cloths(gpu::VerletPass& verletPass,
     verletPass.upload_cloths(
         clothsScratch_.data(),
         static_cast<std::uint32_t>(clothsScratch_.size()));
-    if (std::getenv("GIGA_WIRE_DBG") != nullptr)
+    static const bool kClothDbg = std::getenv("GIGA_WIRE_DBG") != nullptr;
+    if (kClothDbg)
         for (std::size_t i = 0; i < clothsScratch_.size() && i < 20u; ++i)
             std::fprintf(stderr, "[cloth] %zu top (%.1f %.1f %.1f)\n", i,
                          clothsScratch_[i].cur[3].x, clothsScratch_[i].cur[3].y,

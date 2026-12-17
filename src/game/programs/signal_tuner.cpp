@@ -147,6 +147,9 @@ std::uint8_t signal_tuner_start(Registry& reg, NpcPool& pool, Entity session, Se
         d.freq[i] = d.target[i];
     }
     const std::int32_t span = clamp_i32(maxMoves / 2 + 2, 2, d.range - 1);
+    const std::uint8_t wantParity = draw_u8(s, 2u);
+    std::uint8_t fallbackCand[3] = {};
+    bool hasFallback = false;
     bool picked = false;
     for (std::uint8_t tries = 0; tries < 64; ++tries) {
         std::uint8_t cand[3];
@@ -161,10 +164,20 @@ std::uint8_t signal_tuner_start(Registry& reg, NpcPool& pool, Entity session, Se
         const std::int32_t snr = tuner_snr_of(cand, d.target, d.range);
         const std::int32_t mm = tuner_min_moves(cand, d.target, d.range);
         if (snr < r.lock_pct && mm >= loMoves && mm <= hiMoves) {
-            for (std::uint8_t i = 0; i < 3; ++i) d.freq[i] = cand[i];
-            picked = true;
-            break;
+            if (!hasFallback) {
+                for (std::uint8_t i = 0; i < 3; ++i) fallbackCand[i] = cand[i];
+                hasFallback = true;
+            }
+            if ((mm & 1) == static_cast<std::int32_t>(wantParity)) {
+                for (std::uint8_t i = 0; i < 3; ++i) d.freq[i] = cand[i];
+                picked = true;
+                break;
+            }
         }
+    }
+    if (!picked && hasFallback) {
+        for (std::uint8_t i = 0; i < 3; ++i) d.freq[i] = fallbackCand[i];
+        picked = true;
     }
     if (!picked) {
         std::int32_t steps = loMoves;
@@ -198,7 +211,9 @@ std::uint8_t signal_tuner_start(Registry& reg, NpcPool& pool, Entity session, Se
 
 std::uint8_t signal_tuner_move(Registry& reg, NpcPool& pool, Entity session, Session& s,
                                SessionBoard& b, std::uint8_t seat, std::uint8_t move) {
-    SignalTunerState& d = reg.get<SignalTunerState>(session);
+    SignalTunerState* dp = reg.try_get<SignalTunerState>(session);
+    if (dp == nullptr) return kProgramNoSaid;
+    SignalTunerState& d = *dp;
     const ProgramSignalTunerRow& r = row_of(s);
     if (s.phase != SessionPhase::Live || seat >= s.seats || d.settled != 0) return kProgramNoSaid;
     const Turn kind = turn_kind(move);
@@ -217,7 +232,11 @@ std::uint8_t signal_tuner_move(Registry& reg, NpcPool& pool, Entity session, Ses
         return static_cast<std::uint8_t>(SignalTunerCommitSaid::Lose);
     }
     if (d.moves_left <= 0) return kProgramNoSaid;
+    const std::uint8_t prev0 = d.freq[0];
+    const std::uint8_t prev1 = d.freq[1];
+    const std::uint8_t prev2 = d.freq[2];
     tuner_apply(d, move);
+    if (d.freq[0] == prev0 && d.freq[1] == prev1 && d.freq[2] == prev2) return kProgramNoSaid;
     d.snr = tuner_snr_of(d.freq, d.target, d.range);
     --d.moves_left;
     const bool locked = d.snr >= r.lock_pct;
@@ -239,9 +258,11 @@ std::uint8_t signal_tuner_ai_move(const Registry& reg, const NpcPool& pool, Enti
     const SessionBoard* b = reg.try_get<const SessionBoard>(session);
     const SignalTunerState* d = reg.try_get<const SignalTunerState>(session);
     if (s == nullptr || b == nullptr || d == nullptr) return kNoMove;
-    if (s->phase != SessionPhase::Live || seat >= s->seats || seat != b->activeSeat) return kNoMove;
+    if (s->phase != SessionPhase::Live || seat >= s->seats || seat != b->activeSeat || d->settled != 0)
+        return kNoMove;
     const ProgramSignalTunerRow& r = row_of(*s);
     if (d->snr >= r.lock_pct) return static_cast<std::uint8_t>(SignalTunerMove::Commit);
+    if (d->moves_left <= 0) return static_cast<std::uint8_t>(SignalTunerMove::Commit);
     const std::uint8_t trial[9] = {
         static_cast<std::uint8_t>(SignalTunerMove::Up0),
         static_cast<std::uint8_t>(SignalTunerMove::Down0),
