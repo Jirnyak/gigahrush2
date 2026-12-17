@@ -39,6 +39,8 @@ from table_count import write_count_header
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "speech_lines.csv")
+COND_CSV_PATH = os.path.join(REPO, "data", "conditions.csv")
+VERB_CSV_PATH = os.path.join(REPO, "data", "verbs.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "speech_table.cpp")
 
 # Число реплик — производное строк (CANON S34, З1): генератор пишет его в
@@ -90,7 +92,19 @@ def cpp_string(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+def load_id_map(path):
+    out = {}
+    with open(path, encoding="utf-8", newline="") as fh:
+        for idx, r in enumerate(csv.DictReader(fh)):
+            key = (r.get("id") or "").strip()
+            if key:
+                out[key] = idx
+    return out
+
+
 def main():
+    cond_ids = load_id_map(COND_CSV_PATH)
+    verb_ids = load_id_map(VERB_CSV_PATH)
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh))
 
@@ -139,20 +153,68 @@ def main():
                 % (line_no, seen_text[text]))
         seen_text[text] = line_no
 
+        when_name = (r.get("when") or "").strip()
+        verb_name = (r.get("on_verb") or "").strip()
+        after_name = (r.get("after_verb") or "").strip()
+        prio_raw = (r.get("prio") or "").strip()
+        flags_raw = (r.get("flags") or "").strip()
+
+        if when_name:
+            if when_name not in cond_ids:
+                die("line %d: unknown condition %r (not in data/conditions.csv)"
+                    % (line_no, when_name))
+            when_id = cond_ids[when_name]
+        else:
+            when_id = 0xFFFF
+
+        if verb_name:
+            if verb_name not in verb_ids:
+                die("line %d: unknown on_verb %r (not in data/verbs.csv)"
+                    % (line_no, verb_name))
+            verb_id = verb_ids[verb_name]
+        else:
+            verb_id = 0xFF
+
+        if after_name:
+            if after_name not in verb_ids:
+                die("line %d: unknown after_verb %r (not in data/verbs.csv)"
+                    % (line_no, after_name))
+            after_id = verb_ids[after_name]
+        else:
+            after_id = 0xFF
+
+        if prio_raw:
+            if not prio_raw.isdigit() or int(prio_raw) > 3:
+                die("line %d: invalid prio %r (expected 0..3)"
+                    % (line_no, prio_raw))
+            prio = int(prio_raw)
+        else:
+            prio = 0
+
+        if flags_raw:
+            if not flags_raw.isdigit() or int(flags_raw) > 255:
+                die("line %d: invalid flags %r (expected 0..255)"
+                    % (line_no, flags_raw))
+            flags = int(flags_raw)
+        else:
+            flags = 0
+
+        is_cond = 0 if (when_id != 0xFFFF or verb_id != 0xFF) else 1
         slot = ANY_SLOT if fac == "ANY" else FACTIONS.index(fac)
-        parsed.append((SITUATIONS.index(sit), slot, text, sit, fac))
+        parsed.append((SITUATIONS.index(sit), slot, is_cond, -prio, text, sit,
+                       fac, when_id, verb_id, after_id, prio, flags))
 
-    # Stable sort by (situation, faction slot): the CSV's authored order survives
-    # inside a bucket, so a content author controls which line a given seed hits.
-    parsed.sort(key=lambda t: (t[0], t[1]))
+    parsed.sort(key=lambda t: (t[0], t[1], t[2], t[3]))
 
-    # Bake the buckets. row-major [situation][slot].
     buckets = {}
-    for idx, (si, slot, _text, _sit, _fac) in enumerate(parsed):
+    cond_counts = {}
+    for idx, (si, slot, is_cond, _negp, _text, _sit, _fac, _wi, _vi, _ai, _pr, _fl) in enumerate(parsed):
         b = buckets.setdefault((si, slot), [idx, 0])
         b[1] += 1
         if idx < b[0]:
             b[0] = idx
+        if is_cond == 0:
+            cond_counts[(si, slot)] = cond_counts.get((si, slot), 0) + 1
 
     # The gate that makes "no speaker is ever mute" a property of the data.
     for si, sit in enumerate(SITUATIONS):
@@ -168,21 +230,29 @@ def main():
                     "speech_say cannot honour 'never the same line twice in a row'."
                     % (sit, fac, total))
 
-    # --- emit ---------------------------------------------------------------
     text_rows = []
-    for si, slot, text, sit, fac in parsed:
+    meta_rows = []
+    for si, slot, _is_cond, _negp, text, sit, fac, wi, vi, ai, pr, fl in parsed:
         text_rows.append("    /* %-7s %-11s */ %s," % (sit, fac, cpp_string(text)))
+        w_tok = "kNoCond" if wi == 0xFFFF else ("%uu" % wi)
+        v_tok = "kVerbNone" if vi == 0xFF else ("%uu" % vi)
+        a_tok = "kVerbNone" if ai == 0xFF else ("%uu" % ai)
+        meta_rows.append("    {%s, %s, %s, %uu, %uu, 0u}," % (w_tok, v_tok, a_tok, pr, fl))
 
     bucket_rows = []
+    cond_count_rows = []
     for si, sit in enumerate(SITUATIONS):
         cells = []
+        ccells = []
         for slot in range(ANY_SLOT + 1):
             first, count = buckets.get((si, slot), [0, 0])
             cells.append("{%3d,%3d}" % (first, count))
+            ccells.append("%3du" % cond_counts.get((si, slot), 0))
         bucket_rows.append("    // %-7s   %s\n    %s,"
                            % (sit,
                               "  ".join("%-9s" % f for f in FACTIONS + ["ANY"]),
                               ", ".join(cells)))
+        cond_count_rows.append("    %s," % ", ".join(ccells))
 
     name_rows = []
     for sit in SITUATIONS:
@@ -195,9 +265,16 @@ def main():
         fh.write("const std::array<const char*, kSpeechLineCount> kSpeechText = {{\n")
         fh.write("\n".join(text_rows))
         fh.write("\n}};\n\n")
+        fh.write("const std::array<SpeechMeta, kSpeechLineCount> kSpeechMeta = {{\n")
+        fh.write("\n".join(meta_rows))
+        fh.write("\n}};\n\n")
         fh.write("const std::array<SpeechBucket, kSpeechSituationCount * "
                  "kSpeechFactionSlots>\n    kSpeechBuckets = {{\n")
         fh.write("\n".join(bucket_rows))
+        fh.write("\n}};\n\n")
+        fh.write("const std::array<std::uint16_t, kSpeechSituationCount * "
+                 "kSpeechFactionSlots>\n    kSpeechCondCount = {{\n")
+        fh.write("\n".join(cond_count_rows))
         fh.write("\n}};\n\n")
         fh.write("namespace {\n"
                  "// ASCII, parallel to SpeechSituation — HUD labels and test messages.\n"

@@ -9,12 +9,15 @@
 #include "core/math.h"
 #include "core/tick.h"
 #include "ecs/registry.h"
+#include "game/condition_table.h"
 #include "game/faction.h"
 #include "game/npc_pool.h"
 #include "game/verb_table.h"
 #include "world/level_stack.h"
 
 namespace giga::game {
+
+struct CondCtx;
 
 // Порядок обязан совпадать с SITUATIONS в tools/gen_speech_table.py: старший индекс корзин
 enum class SpeechSituation : std::uint8_t {
@@ -56,9 +59,22 @@ struct SpeechBucket {
 };
 static_assert(sizeof(SpeechBucket) == 4, "bucket row must stay 4 bytes");
 
+struct SpeechMeta {
+    CondId when = kNoCond;
+    std::uint8_t onVerb = kVerbNone;
+    std::uint8_t afterVerb = kVerbNone;
+    std::uint8_t prio = 0;
+    std::uint8_t flags = 0;
+    std::uint16_t pad_ = 0;
+};
+static_assert(sizeof(SpeechMeta) == 8, "speech meta row must stay 8 bytes");
+
 extern const std::array<const char*, kSpeechLineCount> kSpeechText;
+extern const std::array<SpeechMeta, kSpeechLineCount> kSpeechMeta;
 extern const std::array<SpeechBucket, kSpeechSituationCount * kSpeechFactionSlots>
     kSpeechBuckets;
+extern const std::array<std::uint16_t, kSpeechSituationCount * kSpeechFactionSlots>
+    kSpeechCondCount;
 
 // Row-major: [situation][factionSlot]. Bounds-tolerant, mirroring `item_def`.
 const SpeechBucket& speech_bucket(SpeechSituation s, std::uint8_t factionSlot);
@@ -122,6 +138,7 @@ static_assert((kSpeechMemorySlots & (kSpeechMemorySlots - 1)) == 0,
 struct SpeechMemory {
     std::uint32_t owner[kSpeechMemorySlots] = {};  // NpcId + 1; 0 == empty
     std::uint16_t last[kSpeechMemorySlots] = {};   // last index this owner spoke
+    std::uint16_t recent[kSpeechMemorySlots][3] = {};
 };
 
 const char* speech_say(SpeechMemory& mem, NpcId speaker, SpeechSituation s,
@@ -133,7 +150,10 @@ NpcId nearest_speaker(const Registry& reg, LayerId layer, const vec3& earPos,
 
 const char* speech_say(SpeechMemory& mem, const NpcPool& pool, NpcId speaker,
                        const SpeechContext& ctx, std::uint32_t seed,
-                       SpeechSituation* outSituation = nullptr);
+                       SpeechSituation* outSituation = nullptr,
+                       const CondCtx* cond = nullptr,
+                       std::uint8_t triggerVerb = kVerbNone,
+                       std::uint16_t* outIndex = nullptr);
 
 std::size_t speech_compose(SpeechMemory& mem, NpcId speaker,
                            const SpeechContext& ctx, std::uint16_t faction,

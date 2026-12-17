@@ -1622,6 +1622,9 @@ int main(int argc, char** argv) {
                 prof_add(kProfDiffusion, profDiffT0);
                 danger = activeWorld.fields().find<float>("danger");
                 const auto profPerceiveT0 = prof_now();
+                game::equip_lamps_step(reg, pool, activeLayer,
+                                       steer_frame_of(&activeWorld.gravity()),
+                                       g_lampTable.hands);
                 perceiveTick = game::perceive_step(
                     reg, activeGrid, noiseField, pool, game::foe_masks(factionRel), activeLayer,
                     simTick, &activeWorld.gravity(), &nav.zones(),
@@ -2295,11 +2298,24 @@ int main(int argc, char** argv) {
                         if (talker != game::kInvalidNpc) {
                             const game::SpeechContext sc = game::speech_context(
                                 reg, pool, talker, samosbor.phase);
+                            Entity talkerEnt = entt::null;
+                            for (auto e : reg.view<const game::NpcRef>()) {
+                                if (reg.get<const game::NpcRef>(e).id == talker) {
+                                    talkerEnt = e;
+                                    break;
+                                }
+                            }
+                            game::CondCtx speechCond{
+                                &condView, talkerEnt, player,
+                                game::kInvalidItem, 0,
+                                static_cast<std::int16_t>(currentFloor)};
+                            std::uint16_t lineIdx = game::kSpeechNoLine;
                             speechLine = game::speech_say(
                                 speechMem, pool, talker, sc,
                                 static_cast<std::uint32_t>(
                                     simTick / game::kSpeechCooldownTicks),
-                                &speechSit);
+                                &speechSit, &speechCond, game::kVerbNone,
+                                &lineIdx);
                             speechAt = simTick;
                         }
                     }
