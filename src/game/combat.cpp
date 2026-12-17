@@ -2019,6 +2019,8 @@ std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
     for (const BodyHit& h : hits) {
         if (!reg.valid(h.e) || reg.all_of<Dead>(h.e)) continue;
         MatterExposure& exp = reg.get_or_emplace<MatterExposure>(h.e);
+        exp.channel = h.ch;
+        exp.gas = h.gas;
         const DamageChannel ch = static_cast<DamageChannel>(h.ch);
         if (exp.coughCd > 0.0f) exp.coughCd = std::max(0.0f, exp.coughCd - dt);
         exp.debt += h.dose * dt *

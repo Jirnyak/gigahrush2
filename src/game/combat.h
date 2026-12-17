@@ -352,6 +352,8 @@ struct MatterExposure {
     float debt = 0.0f;      // HP после брони, ещё не нанесённые
     float elapsed = 0.25f;
     float coughCd = 0.0f;
+    std::uint8_t channel = 0xFFu;
+    bool gas = false;
 };
 
 std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,

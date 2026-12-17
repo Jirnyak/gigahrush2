@@ -7,8 +7,15 @@
 #include <imgui.h>
 
 #include "core/tick.h"
+#include "ecs/components.h"
 #include "game/action.h"
+#include "game/combat.h"
+#include "game/damage_channel.h"
+#include "game/effect.h"
 #include "game/embody.h"
+#include "game/equip.h"
+#include "game/inventory.h"
+#include "game/item_charge.h"
 #include "game/needs.h"
 #include "game/npc_pool.h"
 #include "render/crt_style.h"
@@ -125,53 +132,153 @@ void draw_health(const HudContext& c) {
         ImGui::TextColored(frac <= 0.25f ? crt::kAmber : crt::kPhosphor, "ЗДР %d/%d", hp, mx);
 }
 
+struct BodySignals {
+    bool exposed = false;
+    bool chemMaskSpent = false;
+    bool exposedGas = false;
+    std::uint8_t exposedChannel = 0xFFu;
+    bool rooted = false;
+    bool slowed = false;
+    bool tremor = false;
+    float overload = 0.0f;
+    bool any() const {
+        return exposed || rooted || slowed || tremor || overload > 0.0f;
+    }
+};
+
+const char* exposure_label(const BodySignals& sig) {
+    if (sig.exposedChannel == static_cast<std::uint8_t>(game::DamageChannel::Fire))
+        return "ОЖОГ";
+    if (sig.exposedChannel == static_cast<std::uint8_t>(game::DamageChannel::Chemistry)) {
+        if (sig.exposedGas)
+            return sig.chemMaskSpent ? "ГАЗ · ИП-4 ПУСТ" : "ГАЗ";
+        return "КИСЛОТА";
+    }
+    if (sig.exposedChannel == static_cast<std::uint8_t>(game::DamageChannel::Psi))
+        return "ПСИ-СРЕДА";
+    return sig.chemMaskSpent ? "СРЕДА · ФИЛЬТР 0%" : "СРЕДА";
+}
+
+BodySignals sample_body_signals(const HudContext& c) {
+    BodySignals out{};
+    if (!c.reg || c.player == entt::null || !c.reg->valid(c.player)) return out;
+    if (const auto* exp = c.reg->try_get<const game::MatterExposure>(c.player)) {
+        if (exp->debt > 0.0f || exp->elapsed < 0.25f) {
+            out.exposed = true;
+            out.exposedChannel = exp->channel;
+            out.exposedGas = exp->gas;
+            const auto* inv = c.reg->try_get<const game::Inventory>(c.player);
+            const auto* eq = c.reg->try_get<const game::Equipped>(c.player);
+            if (inv && eq) {
+                const int idx = game::equipped_index(*inv, *eq, game::kSenseSlot);
+                if (idx >= 0) {
+                    const game::ItemSlot& s = inv->slots[static_cast<std::size_t>(idx)];
+                    const std::size_t chemCh =
+                        static_cast<std::size_t>(game::DamageChannel::Chemistry);
+                    if (game::item_valid(s.item) &&
+                        game::item_def(s.item).resist[chemCh] > 0 &&
+                        game::item_charge_max(s.item) > 0 &&
+                        game::wear255(s.item, s.charge) == 0) {
+                        out.chemMaskSpent = true;
+                    }
+                }
+            }
+        }
+    }
+    if (const auto* ex = c.reg->try_get<const game::Exertion>(c.player)) {
+        if (ex->overload > 0.0f) out.overload = ex->overload;
+    }
+    out.rooted = locked_now<MoveLock>(*c.reg, c.player, c.tick);
+    if (const auto* fx = c.reg->try_get<const game::EffectSlots>(c.player)) {
+        for (std::size_t i = 0; i < game::kEffectCount; ++i) {
+            if (fx->until[i] <= c.tick) continue;
+            const game::EffectDef& d = game::kEffectTable[i];
+            if (d.durTicks == 0u) continue;
+            if (d.op == game::EffectOp::Root) {
+                out.rooted = true;
+            } else if (d.quantity == game::Quantity::Speed &&
+                       d.op == game::EffectOp::Pct && d.value < 0.0f) {
+                out.slowed = true;
+            } else if (d.quantity == game::Quantity::Spread &&
+                       d.op == game::EffectOp::Pct && d.value > 0.0f) {
+                out.tremor = true;
+            }
+        }
+    }
+    return out;
+}
+
 bool needs_live(const HudContext& c) {
     const game::NpcRef* nr = live_ref(c);
     if (!nr) return false;
     const game::Needs& nd = c.pool->needs(nr->id);
-    if (nd.seeded == 0) return false;
-    return nd.food <= game::kFoodWarnAt || nd.water <= game::kWaterWarnAt ||
-           nd.sleep <= game::kSleepWarnAt || nd.pee >= game::kPeeWarnAt ||
-           nd.poo >= game::kPooWarnAt;
+    if (nd.seeded != 0 &&
+        (nd.food <= game::kFoodWarnAt || nd.water <= game::kWaterWarnAt ||
+         nd.sleep <= game::kSleepWarnAt || nd.pee >= game::kPeeWarnAt ||
+         nd.poo >= game::kPooWarnAt)) {
+        return true;
+    }
+    return sample_body_signals(c).any();
 }
 
 void draw_needs(const HudContext& c) {
     const game::NpcRef* nr = live_ref(c);
     if (!nr) return;
     const game::Needs& nd = c.pool->needs(nr->id);
-    if (nd.seeded == 0) return;
-    auto reserveCol = [&](float v, float warnAt) -> ImVec4 {
-        if (v <= 0.0f) return crt::kDanger;
-        if (v <= warnAt) return crt::kAmber;
-        return crt::kPhosphorDim;
-    };
-    const bool narrow = ImGui::GetIO().DisplaySize.x < 680.0f;
-    const float barW = std::max(narrow ? 42.0f : 52.0f,
-                                ImGui::CalcTextSize("100%").x + 12.0f);
-    bool drawnAny = false;
-    auto draw_need_bar = [&](const char* tag, float val, float warnAt) {
-        if (val > warnAt) return;
-        if (drawnAny) ImGui::SameLine();
-        drawnAny = true;
-        const float pct01 = std::clamp(val / game::kNeedMax, 0.0f, 1.0f);
-        const int pct = static_cast<int>(std::lround(pct01 * 100.0f));
-        const ImVec4 col = reserveCol(val, warnAt);
-        char overlay[16];
-        std::snprintf(overlay, sizeof overlay, "%d%%", pct);
-        ImGui::TextColored(col, "%s", tag);
-        ImGui::SameLine(0.0f, 4.0f);
-        ImGui::PushStyleColor(ImGuiCol_PlotHistogram, col);
-        ImGui::ProgressBar(pct01, ImVec2(barW, std::max(17.0f, ImGui::GetFontSize() + 2.0f)), overlay);
-        ImGui::PopStyleColor();
-    };
-    draw_need_bar("ЕДА", nd.food, game::kFoodWarnAt);
-    draw_need_bar("ВОДА", nd.water, game::kWaterWarnAt);
-    draw_need_bar("СОН", nd.sleep, game::kSleepWarnAt);
-    if (nd.pee >= game::kPeeWarnAt || nd.poo >= game::kPooWarnAt) {
-        const bool full = nd.pee >= game::kNeedMax || nd.poo >= game::kNeedMax;
-        if (drawnAny) ImGui::SameLine();
-        ImGui::TextColored(full ? crt::kDanger : crt::kAmber, "ТУАЛЕТ");
+    if (nd.seeded != 0) {
+        auto reserveCol = [&](float v, float warnAt) -> ImVec4 {
+            if (v <= 0.0f) return crt::kDanger;
+            if (v <= warnAt) return crt::kAmber;
+            return crt::kPhosphorDim;
+        };
+        const bool narrow = ImGui::GetIO().DisplaySize.x < 680.0f;
+        const float barW = std::max(narrow ? 42.0f : 52.0f,
+                                    ImGui::CalcTextSize("100%").x + 12.0f);
+        bool drawnAny = false;
+        auto draw_need_bar = [&](const char* tag, float val, float warnAt) {
+            if (val > warnAt) return;
+            if (drawnAny) ImGui::SameLine();
+            drawnAny = true;
+            const float pct01 = std::clamp(val / game::kNeedMax, 0.0f, 1.0f);
+            const int pct = static_cast<int>(std::lround(pct01 * 100.0f));
+            const ImVec4 col = reserveCol(val, warnAt);
+            char overlay[16];
+            std::snprintf(overlay, sizeof overlay, "%d%%", pct);
+            ImGui::TextColored(col, "%s", tag);
+            ImGui::SameLine(0.0f, 4.0f);
+            ImGui::PushStyleColor(ImGuiCol_PlotHistogram, col);
+            ImGui::ProgressBar(pct01, ImVec2(barW, std::max(17.0f, ImGui::GetFontSize() + 2.0f)), overlay);
+            ImGui::PopStyleColor();
+        };
+        draw_need_bar("ЕДА", nd.food, game::kFoodWarnAt);
+        draw_need_bar("ВОДА", nd.water, game::kWaterWarnAt);
+        draw_need_bar("СОН", nd.sleep, game::kSleepWarnAt);
+        if (nd.pee >= game::kPeeWarnAt || nd.poo >= game::kPooWarnAt) {
+            const bool full = nd.pee >= game::kNeedMax || nd.poo >= game::kNeedMax;
+            if (drawnAny) ImGui::SameLine();
+            ImGui::TextColored(full ? crt::kDanger : crt::kAmber, "ТУАЛЕТ");
+        }
     }
+    const BodySignals sig = sample_body_signals(c);
+    if (!sig.any()) return;
+    bool tagDrawn = false;
+    auto put_tag = [&](const ImVec4& col, const char* text) {
+        if (tagDrawn) ImGui::SameLine(0.0f, 8.0f);
+        tagDrawn = true;
+        ImGui::TextColored(col, "%s", text);
+    };
+    if (sig.exposed) {
+        put_tag(crt::kDanger, exposure_label(sig));
+    }
+    if (sig.overload > 0.0f) {
+        char buf[32];
+        const int pct = std::max(1, static_cast<int>(std::lround(sig.overload * 100.0f)));
+        std::snprintf(buf, sizeof buf, "ГРУЗ +%d%%", pct);
+        put_tag(sig.overload >= 0.5f ? crt::kDanger : crt::kAmber, buf);
+    }
+    if (sig.rooted) put_tag(crt::kDanger, "СКОВАН");
+    if (sig.slowed) put_tag(crt::kAmber, "ЗАМЕДЛЕН");
+    if (sig.tremor) put_tag(crt::kAmber, "ТРЕМОР");
 }
 
 bool interact_live(const HudContext& c) {
@@ -191,11 +298,17 @@ const game::ActWindow* deed_window(const HudContext& c) {
         return nullptr;
     const auto* act = c.reg->try_get<const game::Acting>(c.player);
     if (!act) return nullptr;
-    const game::ActWindow& w = game::act_slot(*act, game::ActSlot::Body);
-    if (!game::act_busy(w, c.tick) || w.action >= game::kActionCount ||
-        game::kActionVerb[w.action] >= game::kVerbCount)
-        return nullptr;
-    return &w;
+    const game::ActWindow& body = game::act_slot(*act, game::ActSlot::Body);
+    if (game::act_busy(body, c.tick) && body.action < game::kActionCount &&
+        game::kActionVerb[body.action] < game::kVerbCount)
+        return &body;
+    constexpr game::ActSlot kHands[] = {game::ActSlot::HandR, game::ActSlot::HandL};
+    for (game::ActSlot slot : kHands) {
+        const game::ActWindow& hw = game::act_slot(*act, slot);
+        if (game::act_busy(hw, c.tick) && hw.action == game::kActReload)
+            return &hw;
+    }
+    return nullptr;
 }
 
 bool deed_live(const HudContext& c) {

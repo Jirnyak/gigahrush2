@@ -133,13 +133,54 @@ macro(_giga_read_lines _path _out)
     set(${_out} "${_giga_raw}")
 endmacro()
 
+# Разбор одной строки `.cpp`, уже прошедшей быстрый отбор по суффиксу имени:
+# достаём совпадения regex'ом один раз и сверяем с O(1)-таблицей `_is_active_*`,
+# вместо вложенного цикла по всем точкам входа.
+macro(_giga_record_line _line_var _c_file _fenced)
+    string(STRIP "${${_line_var}}" _stripped)
+    set(_is_comment FALSE)
+    if(_stripped MATCHES "^//")
+        set(_is_comment TRUE)
+    endif()
+    string(REGEX MATCHALL "[A-Za-z0-9_]+_(step|tick|tick_at|advance|sim)[ \t]*\\(" _hits "${${_line_var}}")
+    foreach(_h IN LISTS _hits)
+        string(REGEX REPLACE "[ \t]*\\($" "" _fn "${_h}")
+        if(NOT DEFINED _is_active_${_fn})
+            continue()
+        endif()
+        # A DEFINITION starts at column 0 (a return type, or `namespace::name`); a CALL is
+        # always indented, because it lives inside a function body. That is the whole
+        # discriminator, and it holds because this tree writes definitions unindented.
+        if(_def_file_${_fn} STREQUAL "")
+            if(${_line_var} MATCHES "^[A-Za-z_][^ \t]*.*[ \t*&]${_fn}[ \t]*\\(" OR
+               ${_line_var} MATCHES "^${_fn}[ \t]*\\(")
+                set(_def_file_${_fn} "${_c_file}")
+            endif()
+        endif()
+        # Вызов под `getenv` не считается связностью (§82.7), как и вызов в файле
+        # определения (проверяется ниже при сверке с `_def_file_${_fn}`).
+        if(NOT _is_comment AND NOT ${_fenced} EQUAL 1)
+            list(LENGTH _call_files_${_fn} _ncalls)
+            if(_ncalls LESS 2)
+                list(FIND _call_files_${_fn} "${_c_file}" _cf_idx)
+                if(_cf_idx LESS 0)
+                    list(APPEND _call_files_${_fn} "${_c_file}")
+                endif()
+            endif()
+        endif()
+    endforeach()
+endmacro()
+
 # --- 1. every `*_step` / `*_tick` declared in a header ------------------------
 file(GLOB_RECURSE header_files "${GIGA_ROOT}/src/*.h")
 set(functions_to_check "")
 
 foreach(h_file IN LISTS header_files)
-    _giga_read_lines("${h_file}" lines)
-    foreach(line IN LISTS lines)
+    file(STRINGS "${h_file}" _h_hits REGEX "_(step|tick|tick_at|advance|sim)[ \t]*\\(" ENCODING UTF-8)
+    if(NOT _h_hits)
+        continue()
+    endif()
+    foreach(line IN LISTS _h_hits)
         string(STRIP "${line}" stripped)
         # Skip comment lines: a `// ... foo_step(` mention is prose, not a declaration.
         if(stripped MATCHES "^//" OR stripped MATCHES "^\\*")
@@ -182,83 +223,23 @@ foreach(deferred_item IN LISTS GIGA_DEFERRED_ENTRY_POINTS)
     endif()
 endforeach()
 
-# --- 1c. ВЫЗОВ ПОД `getenv` — НЕ СВЯЗНОСТЬ ------------------------------------
+# --- 1c / 2. ВЫЗОВ ПОД `getenv` — НЕ СВЯЗНОСТЬ; ОСТАЛЬНЫЕ — БЫСТРЫМ ПРОХОДОМ --
 #
-# Для каждого .cpp считаем маску строк, лежащих внутри блока, открытого условием
-# по переменной окружения. Двумя проходами по уже прочитанному списку строк
-# (без повторного чтения файла с диска):
+# Для `.cpp` без `getenv` достаточно отбора `file(STRINGS ... REGEX)` (C++-скорость
+# внутри CMake). Для `.cpp` с `getenv` считаем забор за ОДИН линейный проход без
+# O(N^2) `list(GET _mask)` и без `REGEX MATCHALL` на каждой строке:
 #
 #   A. имена, чьё значение пришло из `getenv` — `... имя = ... getenv(...)`;
 #   B. строка `if (...)`, упоминающая такое имя (или сам `getenv`), открывает
 #      забор; его протяжённость — по счёту фигурных скобок от этой строки, пока
-#      глубина не вернётся к исходной. `if` без скобок закрывает забор на
-#      следующей же строке.
+#      глубина не вернётся к исходной. `if` без `{` держит забор до конца
+#      однострочника или на одну следующую строку (или переходит в скобочный,
+#      если следующая строка открывает `{`).
 #
 # Скобки в строковых литералах и комментариях счёт сбивают — и это сознательно
 # безопасная сторона: лишняя длина забора обнуляет ЗАКОННЫЙ вызов и роняет гейт
 # ГРОМКО, тогда как противоположная ошибка вернула бы ровно ту тихую дыру, ради
 # которой правило и написано.
-#
-# Заполняет `_out` — список из ";"-разделённых 0/1 по строкам `_lines_var`.
-macro(_giga_env_fence_lines _lines_var _out)
-    set(_env_names "")
-    foreach(_l IN LISTS ${_lines_var})
-        if(_l MATCHES "([A-Za-z_][A-Za-z0-9_]*)[ \t]*=[^=]*getenv[ \t]*\\(")
-            list(APPEND _env_names "${CMAKE_MATCH_1}")
-        endif()
-    endforeach()
-    set(${_out} "")
-    set(_depth 0)
-    set(_fence_at -1)      # глубина, на которой забор закрывается; -1 = нет забора
-    set(_fence_bare FALSE) # `if` без `{` — забор ровно на одну следующую строку
-    foreach(_l IN LISTS ${_lines_var})
-        string(STRIP "${_l}" _ls)
-        set(_inside 0)
-        if(NOT _fence_at EQUAL -1)
-            set(_inside 1)
-        endif()
-        # Открытие забора смотрим ДО учёта скобок этой строки.
-        if(_fence_at EQUAL -1 AND NOT _ls MATCHES "^//" AND _ls MATCHES "if[ \t]*\\(")
-            set(_is_env FALSE)
-            if(_ls MATCHES "getenv[ \t]*\\(")
-                set(_is_env TRUE)
-            endif()
-            foreach(_n IN LISTS _env_names)
-                if(_ls MATCHES "[^A-Za-z0-9_]${_n}[^A-Za-z0-9_]" OR
-                   _ls MATCHES "\\(${_n}\\)")
-                    set(_is_env TRUE)
-                endif()
-            endforeach()
-            if(_is_env)
-                set(_fence_at ${_depth})
-                set(_inside 1)
-                if(NOT _ls MATCHES "{")
-                    set(_fence_bare TRUE)
-                endif()
-            endif()
-        endif()
-        list(APPEND ${_out} ${_inside})
-        string(REGEX MATCHALL "{" _ob "${_l}")
-        string(REGEX MATCHALL "}" _cb "${_l}")
-        list(LENGTH _ob _nob)
-        list(LENGTH _cb _ncb)
-        math(EXPR _depth "${_depth} + ${_nob} - ${_ncb}")
-        if(NOT _fence_at EQUAL -1)
-            if(_fence_bare)
-                if(_nob GREATER 0)
-                    set(_fence_bare FALSE)   # тело всё-таки в скобках
-                else()
-                    set(_fence_at -1)        # одна строка — и забор кончился
-                endif()
-            endif()
-            if(NOT _fence_at EQUAL -1 AND _depth LESS_EQUAL ${_fence_at} AND _ncb GREATER 0)
-                set(_fence_at -1)
-            endif()
-        endif()
-    endforeach()
-endmacro()
-
-# --- 2. each must be CALLED from a file other than the one defining it --------
 file(GLOB_RECURSE cpp_files "${GIGA_ROOT}/src/*.cpp")
 set(failures 0)
 
@@ -273,53 +254,119 @@ foreach(func IN LISTS functions_to_check)
     endforeach()
     if(NOT is_deferred)
         list(APPEND active_funcs "${func}")
+        set(_is_active_${func} 1)
         set(_def_file_${func} "")
         set(_call_files_${func} "")
     endif()
 endforeach()
 
-# Каждый .cpp читается ОДИН раз: забор и разбор определений/вызовов работают по
-# одному и тому же снимку строк в памяти, без гонки повторного чтения и без
-# смещения индексов на пустых файлах.
 foreach(c_file IN LISTS cpp_files)
+    file(STRINGS "${c_file}" _hit_lines REGEX "_(step|tick|tick_at|advance|sim)[ \t]*\\(" ENCODING UTF-8)
+    if(NOT _hit_lines)
+        continue()
+    endif()
+    file(STRINGS "${c_file}" _getenv_lines REGEX "getenv[ \t]*\\(" ENCODING UTF-8)
+    if(NOT _getenv_lines)
+        foreach(line IN LISTS _hit_lines)
+            _giga_record_line(line "${c_file}" 0)
+        endforeach()
+        continue()
+    endif()
+
+    set(_env_names "")
+    foreach(_gl IN LISTS _getenv_lines)
+        if(_gl MATCHES "([A-Za-z_][A-Za-z0-9_]*)[ \t]*=[^=]*getenv[ \t]*\\(")
+            list(APPEND _env_names "${CMAKE_MATCH_1}")
+        endif()
+    endforeach()
+    list(REMOVE_DUPLICATES _env_names)
+
     _giga_read_lines("${c_file}" _lines)
-    _giga_env_fence_lines(_lines _mask)
-    set(_li 0)
+    set(_depth 0)
+    set(_fence_at -1)      # глубина, на которой забор закрывается; -1 = нет забора
+    set(_fence_bare FALSE) # `if` без `{` — забор ровно на тело этой/следующей строки
     foreach(line IN LISTS _lines)
-        list(GET _mask ${_li} _fenced)
-        math(EXPR _li "${_li} + 1")
-        if(NOT line MATCHES "_(step|tick|tick_at|advance|sim)[ \t]*\\(")
-            continue()
+        set(_inside 0)
+        set(_fence_opened_here FALSE)
+        if(NOT _fence_at EQUAL -1)
+            set(_inside 1)
         endif()
-        string(STRIP "${line}" stripped)
-        set(_is_comment FALSE)
-        if(stripped MATCHES "^//")
-            set(_is_comment TRUE)
-        endif()
-        foreach(func IN LISTS active_funcs)
-            # A DEFINITION starts at column 0 (a return type, or `namespace::name`); a CALL is
-            # always indented, because it lives inside a function body. That is the whole
-            # discriminator, and it holds because this tree writes definitions unindented.
-            if(_def_file_${func} STREQUAL "")
-                if(line MATCHES "^[A-Za-z_][^ \t]*.*[ \t*&]${func}[ \t]*\\(" OR
-                   line MATCHES "^${func}[ \t]*\\(")
-                    set(_def_file_${func} "${c_file}")
-                endif()
-            endif()
-            # Вызов под `getenv` не считается связностью (§82.7), как и вызов в файле
-            # определения (проверяется ниже при сверке с `_def_file_${func}`).
-            if(NOT _is_comment AND NOT _fenced EQUAL 1)
-                if(stripped MATCHES "${func}[ \t]*\\(")
-                    list(LENGTH _call_files_${func} _ncalls)
-                    if(_ncalls LESS 2)
-                        list(FIND _call_files_${func} "${c_file}" _cf_idx)
-                        if(_cf_idx LESS 0)
-                            list(APPEND _call_files_${func} "${c_file}")
+        # Открытие забора смотрим ДО учёта скобок этой строки.
+        if(_fence_at EQUAL -1)
+            string(FIND "${line}" "if" _pif)
+            if(NOT _pif EQUAL -1)
+                string(STRIP "${line}" _ls)
+                if(NOT _ls MATCHES "^//" AND _ls MATCHES "if[ \t]*\\(")
+                    set(_is_env FALSE)
+                    if(_ls MATCHES "getenv[ \t]*\\(")
+                        set(_is_env TRUE)
+                    endif()
+                    if(NOT _is_env)
+                        foreach(_n IN LISTS _env_names)
+                            string(FIND "${_ls}" "${_n}" _pn)
+                            if(NOT _pn EQUAL -1)
+                                if(_ls MATCHES "[^A-Za-z0-9_]${_n}[^A-Za-z0-9_]" OR
+                                   _ls MATCHES "\\(${_n}\\)")
+                                    set(_is_env TRUE)
+                                    break()
+                                endif()
+                            endif()
+                        endforeach()
+                    endif()
+                    if(_is_env)
+                        set(_fence_at ${_depth})
+                        set(_inside 1)
+                        set(_fence_opened_here TRUE)
+                        string(FIND "${_ls}" "{" _pbrace)
+                        if(_pbrace EQUAL -1)
+                            set(_fence_bare TRUE)
                         endif()
                     endif()
                 endif()
             endif()
-        endforeach()
+        endif()
+
+        if(line MATCHES "_(step|tick|tick_at|advance|sim)[ \t]*\\(")
+            _giga_record_line(line "${c_file}" ${_inside})
+        endif()
+
+        set(_nob 0)
+        string(FIND "${line}" "{" _pob)
+        if(NOT _pob EQUAL -1)
+            string(LENGTH "${line}" _l0)
+            string(REPLACE "{" "" _t "${line}")
+            string(LENGTH "${_t}" _l1)
+            math(EXPR _nob "${_l0} - ${_l1}")
+        endif()
+        set(_ncb 0)
+        string(FIND "${line}" "}" _pcb)
+        if(NOT _pcb EQUAL -1)
+            string(LENGTH "${line}" _l0)
+            string(REPLACE "}" "" _t "${line}")
+            string(LENGTH "${_t}" _l1)
+            math(EXPR _ncb "${_l0} - ${_l1}")
+        endif()
+        if(NOT _nob EQUAL 0 OR NOT _ncb EQUAL 0)
+            math(EXPR _depth "${_depth} + ${_nob} - ${_ncb}")
+        endif()
+        if(NOT _fence_at EQUAL -1)
+            if(_fence_bare)
+                if(_fence_opened_here)
+                    if(_ls MATCHES "@GIGA_SEMI@$")
+                        set(_fence_bare FALSE)
+                        set(_fence_at -1)
+                    endif()
+                elseif(_nob GREATER 0)
+                    set(_fence_bare FALSE)   # тело всё-таки в скобках
+                else()
+                    set(_fence_bare FALSE)
+                    set(_fence_at -1)        # одна строка тела — и забор кончился
+                endif()
+            endif()
+            if(NOT _fence_at EQUAL -1 AND _depth LESS_EQUAL ${_fence_at} AND _ncb GREATER 0)
+                set(_fence_at -1)
+            endif()
+        endif()
     endforeach()
 endforeach()
 
