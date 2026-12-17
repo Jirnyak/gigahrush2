@@ -4,6 +4,7 @@
 
 #include "core/rng.h"
 #include "core/wrap.h"
+#include "game/brain_table.h"
 #include "game/combat.h"
 #include "game/embody.h"
 #include "game/faction.h"
@@ -23,14 +24,13 @@
 #include "world/gravity.h"
 #include "world/los.h"
 #include "world/macro_grid.h"
+#include "world/material_props.h"
 #include "world/materials.h"
 #include "world/types.h"
 
 namespace perceive_detail {
 
-inline const SenseRow& sense_row(SenseClass c) {
-    return kSenseRows[static_cast<std::size_t>(c)];
-}
+inline constexpr float kTestGazeCos = 0.7071068f;
 
 inline bool near_eq(float a, float b, float eps = 1e-3f) {
     return std::fabs(a - b) <= eps;
@@ -221,34 +221,52 @@ static void test_perceive_all() {
     MacroGrid grid;
 
     {
-        std::size_t blindRows = 0;
-        for (std::size_t i = 0; i < kSenseClassCount; ++i) {
-            const SenseRow& row = kSenseRows[i];
-            CHECK(row.cls == static_cast<SenseClass>(i));
-            CHECK(row.name != nullptr);
-            CHECK(row.sightM > 0.0f);
-            CHECK(row.hearingMult > 0.0f);
-            if (row.fovCos > 1.0f) ++blindRows;
+        bool brainsOk = true;
+        for (std::size_t i = 0; i < kBrainCount; ++i) {
+            const BrainTraits& bt = kBrainTraits[i];
+            if (!(bt.sightM > 0.0f) || !(bt.fovCos < 1.0f) ||
+                !(bt.hearing > 0.0f) || !(bt.vis > 0.0f))
+                brainsOk = false;
         }
+        bool mobsOk = true;
+        std::size_t blindRows = 0;
+        for (std::size_t i = 0; i < kMobKindCount; ++i) {
+            const MobDef& md = kMobTable[i];
+            if (md.fovDeg > 180u || md.hearingE3 == 0u || md.visE3 == 0u)
+                mobsOk = false;
+            if (md.sightM == 0u || md.fovDeg == 0u) ++blindRows;
+        }
+        CHECK(brainsOk);
+        CHECK(mobsOk);
+        CHECK(blindRows > 0u);
         // Та же проверка у таблицы РАНГОВ: имя ранга ищется индексом, и
         // переставленная строка переименовала бы заявку в печати (и в приборе).
         for (std::size_t i = 0; i < kSteerRankCount; ++i)
             CHECK(kSteerRankRows[i].rank == static_cast<SteerRank>(i));
 
-        const SenseRow& mon = kSenseRows[static_cast<std::size_t>(SenseClass::Monster)];
-        const SenseRow& res = kSenseRows[static_cast<std::size_t>(SenseClass::Resident)];
-        const SenseRow& hum = kSenseRows[static_cast<std::size_t>(SenseClass::Human)];
-        CHECK(mon.sightM == kAggroRadius);
-        CHECK(res.sightM == kHumanSightM);
-        CHECK(hum.sightM == kHumanSightM);
-        CHECK(mon.fovCos == kGazeCosHalfAngle);
-        CHECK(res.fovCos == kGazeCosHalfAngle);
-        CHECK(hum.fovCos == kGazeCosHalfAngle);
-        CHECK(mon.hearingMult == kInvestigateHearing);
-        CHECK(res.hearingMult == kInvestigateHearing);
-        CHECK(hum.hearingMult == kInvestigateHearing);
-        static_assert(kGazeCosHalfAngle > 0.0f && kGazeCosHalfAngle < 1.0f,
-                      "конус обязан быть конусом, а не полусферой и не лучом");
+        const BrainTraits& cit = brain_traits(kModuleCitizens);
+        const MobDef& zom = mob_def(MobKind::Zombie);
+        const MobDef& slep = mob_def(MobKind::Slepoglaz);
+        const MobDef& eyeDef = mob_def(MobKind::Eye);
+        const MobDef& idolDef = mob_def(MobKind::Idol);
+        CHECK(cit.sightM == 25.0f);
+        CHECK(cit.fovCos > 0.70f && cit.fovCos < 0.715f);
+        CHECK(cit.hearing == 1.0f);
+        CHECK(cit.vis == 1.0f);
+        CHECK(zom.sightM == 18u);
+        CHECK(zom.fovDeg == 40u);
+        CHECK(zom.hearingE3 == 850u);
+        CHECK(zom.visE3 == 1500u);
+        CHECK(slep.sightM == 0u);
+        CHECK(slep.fovDeg == 0u);
+        CHECK(slep.hearingE3 == 3200u);
+        CHECK(eyeDef.sightM == 36u);
+        CHECK(eyeDef.fovDeg == 180u);
+        CHECK(idolDef.sightM == 36u);
+        CHECK(idolDef.fovDeg == 180u);
+        CHECK(material_sight_att_e3(material_row("air")) == 0u);
+        CHECK(material_sight_att_e3(material_row("glass")) == 0u);
+        CHECK(material_sight_att_e3(material_row("smoke")) == 320u);
 
         static_assert(SteerRank::Noise < SteerRank::Chase,
                       "слух обязан быть СЛАБЕЕ зрения: это и есть арбитраж");
@@ -262,20 +280,17 @@ static void test_perceive_all() {
                       "период восприятия обязан совпадать с периодом прогулки");
 
 
-        std::printf("[восприятие] таблица: %zu строк, слепых по строке "
-                    "(fovCos > 1) сегодня %zu; зрение монстра %.1f м, жителя "
-                    "%.1f м, конус 2x%.0f градусов\n",
-                    kSenseClassCount, blindRows,
-                    static_cast<double>(mon.sightM),
-                    static_cast<double>(res.sightM),
-                    static_cast<double>(std::acos(kGazeCosHalfAngle) * 180.0 /
-                                        3.14159265358979));
+        std::printf("[восприятие] таблицы: %zu профилей, %zu тварей, слепых "
+                    "по строке %zu; зрение зомби %u м, жителя %.1f м\n",
+                    kBrainCount, kMobKindCount, blindRows,
+                    static_cast<unsigned>(zom.sightM),
+                    static_cast<double>(cit.sightM));
     }
 
     {
         const vec3 fwd{1.0f, 0.0f, 0.0f};
-        CHECK(looking_at(fwd, 10.0f, 0.0f, 0.0f, kGazeCosHalfAngle));
-        CHECK(!looking_at(fwd, -10.0f, 0.0f, 0.0f, kGazeCosHalfAngle));
+        CHECK(looking_at(fwd, 10.0f, 0.0f, 0.0f, kTestGazeCos));
+        CHECK(!looking_at(fwd, -10.0f, 0.0f, 0.0f, kTestGazeCos));
 
         // ...И ТОТ ЖЕ ВОПРОС ПРОХОДУ. Два тела, чистая линия, враг СТРОГО
         // ВПЕРЕДИ по направлению взгляда.
@@ -316,7 +331,7 @@ static void test_perceive_all() {
         st.aim(obs, vec3{1.0f, 0.0f, 0.0f});     // смотрит ПРЯМО на цель
         // Предпосылки, без которых блок прошёл бы вакуумно.
         CHECK(mob_hostile_to(st.pool, st.reg.get<const NpcRef>(foe).id));
-        CHECK(want < perceive_detail::sense_row(SenseClass::Monster).sightM);
+        CHECK(want < static_cast<float>(mob_def(MobKind::Zombie).sightM));
         CHECK(st.reg.try_get<Look>(foe) == nullptr);
 
         std::uint64_t t0 = 1;
@@ -407,7 +422,7 @@ static void test_perceive_all() {
         CHECK(st.reg.try_get<Controller>(obs) == nullptr);  // НЕ носитель камеры
         CHECK(st.reg.try_get<Look>(foe) == nullptr);       // враг не смотрит
         const float gap = obsAt.x - behindAt.x;
-        CHECK(gap < perceive_detail::sense_row(SenseClass::Resident).sightM);
+        CHECK(gap < brain_traits(kModuleCitizens).sightM);
 
         std::uint64_t t0 = 1;
 
@@ -435,25 +450,25 @@ static void test_perceive_all() {
         CHECK(front.rank == SteerRank::Chase);
         CHECK(near_eq(front.target.speed, kWalkSpeedMps));
 
-        const float half = std::acos(kGazeCosHalfAngle);
+        const float half = std::acos(kTestGazeCos);
         const vec3 fwd{1.0f, 0.0f, 0.0f};
         CHECK(looking_at(fwd, std::cos(half) * 10.0f, std::sin(half) * 10.0f,
-                         0.0f, kGazeCosHalfAngle));
+                         0.0f, kTestGazeCos));
         CHECK(!looking_at(fwd, std::cos(half + 0.02f) * 10.0f,
                           std::sin(half + 0.02f) * 10.0f, 0.0f,
-                          kGazeCosHalfAngle));
+                          kTestGazeCos));
         CHECK(looking_at(fwd, std::cos(half) * 10.0f, 0.0f,
-                         std::sin(half) * 10.0f, kGazeCosHalfAngle));
+                         std::sin(half) * 10.0f, kTestGazeCos));
         CHECK(looking_at(fwd, std::cos(half) * 10.0f, 0.0f,
-                         -std::sin(half) * 10.0f, kGazeCosHalfAngle));
+                         -std::sin(half) * 10.0f, kTestGazeCos));
         // Длина пеленга НЕ входит в ответ (это угол, а не дальность): та же
         // сторона на 100 м и на 1 см отвечается одинаково.
-        CHECK(looking_at(fwd, 100.0f, 0.0f, 0.0f, kGazeCosHalfAngle));
-        CHECK(looking_at(fwd, 0.01f, 0.0f, 0.0f, kGazeCosHalfAngle));
+        CHECK(looking_at(fwd, 100.0f, 0.0f, 0.0f, kTestGazeCos));
+        CHECK(looking_at(fwd, 0.01f, 0.0f, 0.0f, kTestGazeCos));
         // Взгляда нет — не смотрит. Мутация: убрать отказ по `f2 < 1e-6` —
         // нулевой взгляд дал бы деление на ноль и «вижу всё» при `cosHalf <= 0`.
         CHECK(!looking_at(vec3{0.0f, 0.0f, 0.0f}, 1.0f, 0.0f, 0.0f,
-                          kGazeCosHalfAngle));
+                          kTestGazeCos));
         std::printf("[восприятие] конус на теле БЕЗ камеры: за спиной — "
                     "pairsNear %u / pairsCone %u, после поворота — %u / %u\n",
                     static_cast<unsigned>(back.sum.pairsNear),
@@ -542,7 +557,8 @@ static void test_perceive_all() {
         st.aim(obs, vec3{1.0f, 0.0f, 0.0f});
         CHECK(st.publish(noiseAt, rifle_noise()) != 0u);
         // Предпосылки: наблюдатель идёт на шум, цель его слышит тише порога похода.
-        const float mult = perceive_detail::sense_row(SenseClass::Monster).hearingMult;
+        const float mult =
+            static_cast<float>(mob_def(MobKind::Zombie).hearingE3) * 0.001f;
         SoundEval heardAt{};
         CHECK(sound_loudest_heard(nullptr, grid, nullptr, st.noise, st.layer, obsAt,
                                   mult, kAnon, &heardAt) != nullptr);
@@ -550,7 +566,7 @@ static void test_perceive_all() {
         CHECK(heardAt.pathM > kInvestigateArriveRadius);
         SoundEval foeHeard{};
         sound_loudest_heard(nullptr, grid, nullptr, st.noise, st.layer, foeAt,
-                            perceive_detail::sense_row(SenseClass::Resident).hearingMult,
+                            brain_traits(kModuleCitizens).hearing,
                             kAnon, &foeHeard);
         CHECK(!(foeHeard.heardDb > kInvestigateDb));
 
@@ -675,7 +691,7 @@ static void test_perceive_all() {
         CHECK(gone.sen.foeDist < 0.0f);
         CHECK(gone.sen.tick > two.sen.tick);
         // ...а дальность — именно ДАЛЬНОСТЬ СТРОКИ: 100 м мимо, 12 м внутри.
-        CHECK(100.0f > perceive_detail::sense_row(SenseClass::Monster).sightM);
+        CHECK(100.0f > static_cast<float>(mob_def(MobKind::Zombie).sightM));
         std::printf("[восприятие] каналы: враг в %.0f м за спиной проигрывает "
                     "врагу в %.0f м в лицо; visible 1 → 2 → 0\n",
                     static_cast<double>(obsAt.x - nearBehind.x),
@@ -897,7 +913,7 @@ static void test_perceive_all() {
         const GravityFrame sgf = steer_frame_of(&side);
         const vec3 atAngleZero = steer_tangent(sgf, 1.0f, 0.0f, 0.0f);
         CHECK(len3(atAngleZero) == 0.0f);
-        CHECK(!looking_at(atAngleZero, 0.0f, 1.0f, 0.0f, kGazeCosHalfAngle));
+        CHECK(!looking_at(atAngleZero, 0.0f, 1.0f, 0.0f, kTestGazeCos));
         float minLen = 2.0f;
         std::size_t inZ = 0, blindSeeds = 0;
         for (std::uint32_t seed = 0; seed < 256u; ++seed) {
@@ -1073,13 +1089,13 @@ static void test_perceive_all() {
         const float y = 200.125f;
         Stand st;
         const vec3 obsAt{30.1f, y, kStandZ};
-        const Entity obs = st.mob(MobKind::Borshchevik, obsAt);
+        const Entity obs = st.mob(MobKind::Idol, obsAt);
         const Entity foe = st.resident(Faction::Citizens,
                                        vec3{obsAt.x + 5.0f, y, kStandZ});
         st.aim(obs, vec3{1.0f, 0.0f, 0.0f});
-        CHECK(has_flag(mob_def(MobKind::Borshchevik).aiFlags, AiFlag::Immobile));
+        CHECK(has_flag(mob_def(MobKind::Idol).aiFlags, AiFlag::Immobile));
         // Предпосылка: 5 м внутри дальности строки, иначе блок прошёл бы «потому что не увидел».
-        CHECK(perceive_detail::sense_row(SenseClass::Monster).sightM > 5.0f);
+        CHECK(static_cast<float>(mob_def(MobKind::Idol).sightM) > 5.0f);
         constexpr float kSentinel = 97.0f;
         st.reg.get<Velocity>(obs).v = vec3{kSentinel, -kSentinel, 0.0f};
 

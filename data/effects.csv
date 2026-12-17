@@ -100,7 +100,7 @@ heavy_blow_rhythm_2,Ритм тяжёлого удара 2,heavycooldown,inv,0.2
 heavy_blow_rhythm_3,Ритм тяжёлого удара 3,heavycooldown,inv,0.20,,,,ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
 crowbar_tempo,Размах ломом,heavycooldown,inv,0.30,,holding_crowbar,,перк: -23% отката тяжёлого замаха с тяжёлым ломом
 crowbar_tempo_2,Размах ломом 2,heavycooldown,inv,0.30,,holding_crowbar,,перк: -23% отката тяжёлого замаха с тяжёлым ломом
-wrench_tempo,Оборот ключа,heavycooldown,inv,0.30,,holding_wrench,,перк: -23% отката тяжёлого замаха с гаечным ключом
+wrench_tempo,Оборот ключа,cooldown,inv,0.30,,holding_wrench,,перк: -23% отката удара с гаечным ключом
 quick_hands_3,Ловкие руки 3,cooldown,inv,0.15,,,,ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
 flashlight_snap,Реакция по лучу,cooldown,inv,0.24,,holding_flashlight,,перк: -19% отката удара и выстрела с фонариком
 flashlight_snap_2,Реакция по лучу 2,cooldown,inv,0.24,,holding_flashlight,,перк: -19% отката удара и выстрела с фонариком
@@ -259,3 +259,7 @@ ak47_burst,Отсечка Калашникова,spread,inv,0.30,,armed_firearm_
 chizh_pump,Ход цевья,cooldown,inv,0.25,,armed_firearm_chizh,,перк: -20% отката помпы ЧИЖ
 plasma_focus,Магнитный фокус,spread,inv,0.35,,holding_plasma,,перк: -26% разброса магнитоплазмы
 gauss_cap,Быстрый накопитель,cooldown,inv,0.25,,holding_gauss,,перк: -20% отката выстрела рельсотрона
+agi_noise,Ловкость: тишина шага,noise,inv,0.04,,,agi,1/(1+0.04*agi)
+agi_vis,Ловкость: незаметность,visibility,inv,0.03,,,agi,1/(1+0.03*agi)
+int_sight,Интеллект: дальность зрения,sightrange,pct,0.02,,,int,1+0.02*int
+wil_hearing,Воля: острота слуха,hearing,pct,0.03,,,wil,1+0.03*wil

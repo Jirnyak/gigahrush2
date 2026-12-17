@@ -599,7 +599,7 @@ void surface_env_and_spec(vec3 P, vec3 N, vec3 V, float specPow,
         float ndotl = dot(N, L);
         if (ndotl <= -0.25) continue;
         float a = max(1.0 - d / radius, 0.0);
-        float cone = spot_factor(lt.dirCone, -L);
+        float cone = spot_factor(lt.dirCone, -L, d);
         float ang = ndotl >= 0.0 ? (0.20 + 0.80 * ndotl) : 0.20 * clamp(1.0 + ndotl * 4.0, 0.0, 1.0);
         vec3 rad = lt.colorIntensity.rgb * (lt.colorIntensity.w * a * a);
         envSum += rad * (mix(spot_flux_fraction(lt.dirCone), cone, 0.45) * ang);
@@ -701,7 +701,7 @@ vec3 gas_volume_light(vec3 P, vec3 rd, float wrapPeriod, float fogFlags) {
         float d = dSq * invD;
         vec3 L = toL * invD;
         float a = max(1.0 - d / radius, 0.0);
-        float cone = spot_factor(lt.dirCone, -L);
+        float cone = spot_factor(lt.dirCone, -L, d);
         if (cone <= 1e-4) continue;
         float fwd = 0.58 + 0.42 * max(dot(rd, L), 0.0);
         sum += lt.colorIntensity.rgb * (lt.colorIntensity.w * a * a * cone * fwd);

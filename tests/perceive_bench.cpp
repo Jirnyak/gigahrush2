@@ -20,7 +20,7 @@
 #include "game/mob_table.h"
 #include "game/noise.h"
 #include "game/npc_pool.h"
-#include "game/perceive.h"
+#include "game/brain_table.h"
 #include "game/perceive.h"
 #include "world/gravity.h"
 #include "world/level_stack.h"
@@ -153,7 +153,8 @@ Run measure(const World& world, const std::vector<Spot>& spots, int n,
 
     // ЦЕНА МАРША — отдельный таймер по выборке пар в радиусе зрения жителя.
     std::vector<std::pair<vec3, vec3>> sample;
-    const float r2 = kHumanSightM * kHumanSightM;
+    const float citSightM = brain_traits(kModuleCitizens).sightM;
+    const float r2 = citSightM * citSightM;
     for (std::size_t i = 0; i < eyes.size() && sample.size() < 20000; ++i)
         for (std::size_t j = i + 1; j < eyes.size() && sample.size() < 20000; ++j) {
             if (wrap_dist2(eyes[i], eyes[j], kWorldExtent) > r2) continue;

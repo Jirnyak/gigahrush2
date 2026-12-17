@@ -7,6 +7,8 @@
 namespace giga {
 
 class MacroGrid;
+template <class T>
+class SubField;
 
 
 
@@ -24,5 +26,9 @@ bool sub_march(const MacroGrid& grid, const vec3& a, const vec3& b,
                SubRayHit& out, RaySees sees = RaySees::Solid);
 
 int sub_thickness_cells(const MacroGrid& grid, const vec3& a, const vec3& b);
+
+float sight_transmittance(const MacroGrid& grid,
+                          const SubField<std::uint16_t>* subMat,
+                          const vec3& a, const vec3& b);
 
 } // namespace giga

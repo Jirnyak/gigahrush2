@@ -15,6 +15,7 @@ the CSV row count against kBrainCount.
 """
 
 import csv
+import math
 import os
 import re
 import sys
@@ -24,7 +25,8 @@ MODULES_CSV = os.path.join(REPO, "data", "modules.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "brain_table.h")
 
 EXPECTED_COLS = ["id", "name", "duty_e3", "sociability_e3", "risk_e3",
-                 "panic_e3", "drive_patrol_e3", "drive_work_e3", "note"]
+                 "panic_e3", "drive_patrol_e3", "drive_work_e3",
+                 "sight_m", "fov_deg", "hearing_e3", "vis_e3", "note"]
 
 # Поля BrainTraits и их колонки — порядок структурный, имена C++ — camelCase.
 TRAIT_COLS = ["duty_e3", "sociability_e3", "risk_e3", "panic_e3",
@@ -68,6 +70,14 @@ def main():
                 die("%r: %s %r is not an integer" % (mid, col, row[col]))
             if not (0 <= v <= 1000):
                 die("%r: %s %d out of [0, 1000]" % (mid, col, v))
+        for col, hi in (("sight_m", 255), ("fov_deg", 180),
+                        ("hearing_e3", 65535), ("vis_e3", 65535)):
+            try:
+                v = int(row[col])
+            except ValueError:
+                die("%r: %s %r is not an integer" % (mid, col, row[col]))
+            if not (0 <= v <= hi):
+                die("%r: %s %d out of [0, %d]" % (mid, col, v, hi))
 
     lines = []
     w = lines.append
@@ -101,12 +111,23 @@ def main():
     w("struct BrainTraits {")
     for col, member in zip(TRAIT_COLS, TRAIT_MEMBERS):
         w("    float %s;" % member)
+    w("    float sightM;")
+    w("    float fovCos;")
+    w("    float hearing;")
+    w("    float vis;")
     w("};")
     w("")
     w("inline constexpr BrainTraits kBrainTraits[kBrainCount] = {")
     for row in rows:
-        fields = ", ".join("%s.0f / 1000.0f" % row[col].strip() for col in TRAIT_COLS)
-        w("    /* %s */ {%s}," % (row["id"].strip(), fields))
+        fields = [("%s.0f / 1000.0f" % row[col].strip()) for col in TRAIT_COLS]
+        sm = int(row["sight_m"])
+        fd = int(row["fov_deg"])
+        fc = "2.0f" if fd == 0 else ("-1.0f" if fd >= 180 else ("%.7ff" % math.cos(math.radians(fd))))
+        fields.append("%d.0f" % sm)
+        fields.append(fc)
+        fields.append("%d.0f / 1000.0f" % int(row["hearing_e3"]))
+        fields.append("%d.0f / 1000.0f" % int(row["vis_e3"]))
+        w("    /* %s */ {%s}," % (row["id"].strip(), ", ".join(fields)))
     w("};")
     w("")
     w("// Clamp rather than modulo: folding an out-of-range module onto row 0")

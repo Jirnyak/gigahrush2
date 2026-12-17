@@ -174,7 +174,8 @@ def main():
              u8(ProjType::{proj}),
              u8(MobPackMode::{pack}), {pmin}, {pmax}, {pspread}, {sil},
              {xp}, {massx10}, {loot},
-             {{{acts}}} }},"""
+             {{{acts}}},
+             {sight_m}, {fov_deg}, {hearing_e3}, {vis_e3}, 0u }},"""
             .format(
                 idx=i, rid=r["id"],
                 flags=" | ".join(flags) if flags else "0u",
@@ -214,7 +215,11 @@ def main():
                 # (`?? 10`) стоит в каждой строке явно.
                 xp=fixed(r.get("xp") or "", 1, "xp", i, 1, 65535),
                 loot=loot_profile(r, i, profile_index),
-                acts=mob_actions(r, i, action_index)))
+                acts=mob_actions(r, i, action_index),
+                sight_m=fixed(r.get("sight_m") or "", 1, "sight_m", i, 0, 255),
+                fov_deg=fixed(r.get("fov_deg") or "", 1, "fov_deg", i, 0, 180),
+                hearing_e3=fixed(r.get("hearing_e3") or "", 1, "hearing_e3", i, 0, 65535),
+                vis_e3=fixed(r.get("vis_e3") or "", 1, "vis_e3", i, 0, 65535)))
         names.append("    %s," % cpp_string(r["name_ru"]))
         # Latin console token: the CSV id lowercased. ASCII by construction (the
         # id column doubles as the enumerator map key), so a console can match it

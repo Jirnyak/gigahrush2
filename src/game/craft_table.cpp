@@ -36,14 +36,14 @@ const std::array<const char*, kCraftMaterials> kCraftAxisNames = {{
 }};
 
 const std::array<std::uint32_t, kCraftMaterials> kCraftAxisPrice = {{
-    390u,  // mechanics
-    1026u,  // electronics
-    19u,  // consumables
-    267u,  // bio
-    329u,  // chemical
-    513u,  // metal
-    522u,  // psimatter
-    875u,  // metamatter
+    8u,  // mechanics
+    20u,  // electronics
+    2u,  // consumables
+    5u,  // bio
+    7u,  // chemical
+    10u,  // metal
+    11u,  // psimatter
+    18u,  // metamatter
 }};
 
 const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{

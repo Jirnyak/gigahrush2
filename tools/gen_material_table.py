@@ -218,6 +218,7 @@ def main():
             "sound_mps": fnum(r, "sound_mps", i, 100.0, 10000.0),
             "loss_e3": int(fnum(r, "loss_e3", i, 0, 1000)),
             "absorb_e3": int(fnum(r, "absorb_e3", i, 0, 1000)),
+            "sight_att_e3": int(fnum(r, "sight_att_e3", i, 0, 65535)),
             "note": r["note"],
         })
         # η — затухание изгибной волны стены; у газа и жидкости изгиба нет
@@ -268,6 +269,8 @@ def main():
                 % (i, r["name"], m["phase"]))
         if i == 0 and m["phase"] != "gas":
             die("row 0 (air) must be phase=gas — it IS the default medium")
+        if i == 0 and m["sight_att_e3"] != 0:
+            die("row 0 (air) must have sight_att_e3=0")
         if m["phase"] == "liquid" and m["flow"] <= 0.0:
             die("row %d (%s): a liquid that cannot flow — label/params disagree"
                 % (i, r["name"]))
@@ -614,12 +617,22 @@ inline constexpr float kMatLossFactor[kMatCount] = {
 inline constexpr float kMatAbsorb[kMatCount] = {
 %(absorb)s};
 
+inline constexpr std::uint16_t kSightOpaqueAtt = 65535u;
+
+inline constexpr std::uint16_t kMatSightAttE3[kMatCount] = {
+%(sight_att_e3)s};
+
+inline std::uint16_t material_sight_att_e3(CellType t) {
+    return t < kMatCount ? kMatSightAttE3[t] : kSightOpaqueAtt;
+}
+
 } // namespace giga
 """ % {
             "sound_mps": elements(mats, ["%.1ff" % m["sound_mps"] for m in mats], names),
             "sound_mps_max": "%.1ff" % max(m["sound_mps"] for m in mats),
             "loss_factor": elements(mats, ["%.4ff" % (m["loss_e3"] / 1000.0) for m in mats], names),
             "absorb": elements(mats, ["%.3ff" % (m["absorb_e3"] / 1000.0) for m in mats], names),
+            "sight_att_e3": elements(mats, ["%d" % m["sight_att_e3"] for m in mats], names),
             "phase": elements(mats, ["%d" % PHASE[m["phase"]] for m in mats], names),
             "flow": elements(mats, ["%.3ff" % m["flow"] for m in mats], names),
             "diffusion": elements(mats, ["%.3ff" % m["diffusion"] for m in mats], names),

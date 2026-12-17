@@ -6,6 +6,7 @@
 #include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
+#include "game/brain_table.h"
 #include "game/combat.h"
 #include "game/effect.h"
 #include "game/noise.h"
@@ -159,7 +160,8 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
             bool perceived = false;
             if (baseHearM > 0.0f) {
                 const float witHear =
-                    std::max(0.0f, body_quantity(reg, w, Quantity::Hearing, tick));
+                    std::max(0.0f, brain_traits(pool.brain(wid)).hearing *
+                                       body_quantity(reg, w, Quantity::Hearing, tick));
                 const float hearM = baseHearM * witHear;
                 if (hearM > 0.0f && dist2 <= hearM * hearM)
                     perceived = sound_eval_point(sound, world.grid(), subMat,
@@ -170,7 +172,7 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
             if (!perceived) {
                 perceived = perceive_sees(reg, world.grid(), w, actor, deedPos,
                                           deedPos, &world.gravity(), tick,
-                                          lightVis, lamps);
+                                          lightVis, lamps, subMat, &pool);
             }
             if (!perceived) continue;
             anyWitness = true;

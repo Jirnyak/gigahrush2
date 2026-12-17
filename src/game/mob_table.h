@@ -62,8 +62,13 @@ struct MobDef {
     std::uint32_t massG;           // 32
     std::uint8_t lootProfile;      // 36
     ActionId acts[kMobActsMax];    // 37  строки actions.csv по имени, хвост — kNoMobAct
+    std::uint8_t sightM;
+    std::uint8_t fovDeg;
+    std::uint16_t hearingE3;
+    std::uint16_t visE3;
+    std::uint16_t padSense_;
 };
-static_assert(sizeof(MobDef) == 40, "MobDef must stay a tight 40-byte row");
+static_assert(sizeof(MobDef) == 48, "MobDef must stay a tight 48-byte row");
 static_assert(offsetof(MobDef, massG) == 32 && offsetof(MobDef, lootProfile) == 36,
               "смещения в комментариях — правда");
 static_assert(alignof(MobDef) == 4);

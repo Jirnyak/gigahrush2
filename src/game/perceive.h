@@ -27,9 +27,6 @@ struct SoundField;
 struct LightVisBake;
 struct LampTable;
 
-inline constexpr float kMonsterSightM = 20.0f;
-inline constexpr float kHumanSightM = 25.0f;
-inline constexpr float kGazeCosHalfAngle = 0.7071068f;
 inline constexpr float kLightDarkFloor = 0.12f;
 inline constexpr float kLightHalfSat = 0.30f;
 
@@ -44,25 +41,9 @@ bool perceive_sees(const Registry& reg, const MacroGrid& grid,
                    Entity observer, Entity target, const vec3& targetPos,
                    const vec3& targetEye, const GravityField* gravity,
                    std::uint64_t tick, const LightVisBake* lightVis = nullptr,
-                   const LampTable* lamps = nullptr);
-
-enum class SenseClass : std::uint8_t { Monster = 0, Resident, Human, Count };
-constexpr std::size_t kSenseClassCount =
-    static_cast<std::size_t>(SenseClass::Count);
-
-struct SenseRow {
-    SenseClass cls;
-    const char* name;
-    float sightM;      // дальность зрения, метры
-    float fovCos;      // косинус ПОЛОВИНЫ угла обзора; > 1 == слепой
-    float hearingMult; // множитель радиуса слышимого шума
-};
-
-inline constexpr SenseRow kSenseRows[kSenseClassCount] = {
-    {SenseClass::Monster, "монстр", kMonsterSightM, kGazeCosHalfAngle, 1.0f},
-    {SenseClass::Resident, "житель", kHumanSightM, kGazeCosHalfAngle, 1.0f},
-    {SenseClass::Human, "человек", kHumanSightM, kGazeCosHalfAngle, 1.0f},
-};
+                   const LampTable* lamps = nullptr,
+                   const SubField<std::uint16_t>* subMat = nullptr,
+                   const NpcPool* pool = nullptr);
 
 struct Senses {
     Entity foe = entt::null;     // ближайший ВОСПРИНЯТЫЙ враг (не ближайший вообще)

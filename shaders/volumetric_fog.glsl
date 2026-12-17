@@ -93,14 +93,20 @@ float light_attenuation(float dist, float radius) {
 
 const float kAoFloor = 0.32;
 
-float spot_factor(vec4 dirCone, vec3 toPoint) {
+float spot_factor(vec4 dirCone, vec3 toPoint, float dist) {
     if (dirCone.w <= -1.5) return 1.0;
     float cosA = dot(dirCone.xyz, toPoint);
     float cosOuter = dirCone.w;
     float span = 0.4 * (1.0 - cosOuter);
-    if (span <= 1e-6) return cosA >= cosOuter ? 1.0 : 0.0;
-    float u = clamp((cosA - cosOuter) / span, 0.0, 1.0);
-    return u * u * (3.0 - 2.0 * u);
+    float spot;
+    if (span <= 1e-6) {
+        spot = cosA >= cosOuter ? 1.0 : 0.0;
+    } else {
+        float u = clamp((cosA - cosOuter) / span, 0.0, 1.0);
+        spot = u * u * (3.0 - 2.0 * u);
+    }
+    float su = max(1.0 - dist * (1.0 / 1.5), 0.0);
+    return max(spot, 0.45 * su * su);
 }
 
 #ifdef GIGA_VOLUMETRIC_GRID_BINDINGS
@@ -154,7 +160,7 @@ void surface_light(vec3 P, vec3 N, vec3 viewDir, float specPow,
         float ndotl = min(ndotlRaw * invD, 1.0);
 
         float a = max(1.0 - d / radius, 0.0);
-        float cone = spot_factor(lt.dirCone, -L);
+        float cone = spot_factor(lt.dirCone, -L, d);
         float nearRoll = (lt.dirCone.w > -1.5) ? mix(0.58, 1.0, smoothstep(0.35, 2.4, d)) : 1.0;
         float power = lt.colorIntensity.w * a * a * cone * nearRoll;
         if (power <= 0.0) continue;
@@ -211,7 +217,7 @@ vec3 bounce_light(vec3 P, vec3 N, vec3 albedo, float wrapPeriod, float fogFlags)
                                         : (0.18 * clamp(1.0 + ndotl * 2.85, 0.0, 1.0)))
                         : 0.72;
         float coneB = mix(spot_flux_fraction(lt.dirCone),
-                          spot_factor(lt.dirCone, -L), 0.20);
+                          spot_factor(lt.dirCone, -L, d), 0.20);
         float att = a * a * coneB * ang;
 #ifdef GIGA_BOUNCE_OCCLUDER
         if (occBudget > 0u && att * lt.colorIntensity.w > 1e-3) {
@@ -245,7 +251,7 @@ vec3 dressing_light(vec3 P, vec3 N, float nWeight, float wrapPeriod) {
         float d = dSq * invD;
         vec3 L = toL * invD;
         float a = max(1.0 - d / radius, 0.0);
-        float att = a * a * spot_factor(lt.dirCone, -L);
+        float att = a * a * spot_factor(lt.dirCone, -L, d);
         float shape = mix(1.0, abs(dot(N, L)), nWeight);
         sum += lt.colorIntensity.rgb * (lt.colorIntensity.w * att * shape);
     }
@@ -273,7 +279,7 @@ void dressing_light_with_bounce(vec3 P, vec3 N, float nWeight, vec3 albedo,
         float a = max(1.0 - d / radius, 0.0);
         vec3 rad = lt.colorIntensity.rgb * (lt.colorIntensity.w * a * a);
         float shape = mix(1.0, abs(dot(N, L)), nWeight);
-        irrSum += rad * (spot_factor(lt.dirCone, -L) * shape);
+        irrSum += rad * (spot_factor(lt.dirCone, -L, d) * shape);
         bounceSum += rad * spot_flux_fraction(lt.dirCone);
     }
     outIrr = irrSum;
@@ -378,10 +384,10 @@ vec3 volumetric_inscatter(vec3 rayOrigin, vec3 rayDir, float maxDist,
             float dSq = dot(toL, toL);
             if (r <= 0.0 || dSq >= r * r) continue;
             float invD = inversesqrt(max(dSq, 1e-4));
-            vec3 L = toL * invD;
-            float cone = spot_factor(lt.dirCone, -L);
-            if (cone <= 1e-4) continue;
             float dist = dSq * invD;
+            vec3 L = toL * invD;
+            float cone = spot_factor(lt.dirCone, -L, dist);
+            if (cone <= 1e-4) continue;
             float a = max(1.0 - dist / r, 0.0);
             float cosT = max(dot(rayDir, L), 0.0);
             float phase = 0.72 + 0.58 * (cosT * cosT);

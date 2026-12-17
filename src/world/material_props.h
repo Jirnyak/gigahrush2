@@ -1982,4 +1982,102 @@ inline constexpr float kMatAbsorb[kMatCount] = {
     0.500f   // 88 rubble_wallpaper
 };
 
+inline constexpr std::uint16_t kSightOpaqueAtt = 65535u;
+
+inline constexpr std::uint16_t kMatSightAttE3[kMatCount] = {
+    0    ,  //  0 air
+    65535,  //  1 concrete
+    65535,  //  2 soil
+    180  ,  //  3 water
+    65535,  //  4 slab_tan
+    65535,  //  5 door
+    65535,  //  6 hub_pad
+    65535,  //  7 plaster
+    65535,  //  8 parquet
+    65535,  //  9 shop_shutter
+    65535,  // 10 lino
+    65535,  // 11 factory_wall
+    65535,  // 12 tread
+    65535,  // 13 rust
+    65535,  // 14 rubble
+    65535,  // 15 pipe_metal
+    65535,  // 16 neon_tube
+    0    ,  // 17 glass
+    160  ,  // 18 toxic_gas
+    65535,  // 19 asphalt
+    65535,  // 20 door_steel
+    65535,  // 21 door_hermetic
+    180  ,  // 22 urine
+    180  ,  // 23 acid
+    320  ,  // 24 smoke
+    400  ,  // 25 blood
+    200  ,  // 26 fire
+    300  ,  // 27 fuel
+    65535,  // 28 tnt
+    65535,  // 29 wood
+    65535,  // 30 fabric
+    65535,  // 31 ceramic
+    65535,  // 32 plastic
+    65535,  // 33 tin
+    30   ,  // 34 methane
+    120  ,  // 35 alcohol
+    450  ,  // 36 napalm
+    65535,  // 37 flesh
+    65535,  // 38 rubber
+    65535,  // 39 skin
+    65535,  // 40 brick
+    65535,  // 41 terrazzo
+    65535,  // 42 dirty_concrete
+    65535,  // 43 ceramic_tile
+    65535,  // 44 burlap
+    65535,  // 45 painted_concrete
+    65535,  // 46 painted_wood
+    65535,  // 47 rubber_floor
+    65535,  // 48 asbestos_slate
+    65535,  // 49 white_ceramic_tile
+    65535,  // 50 wallpaper
+    65535,  // 51 rubble_concrete
+    65535,  // 52 rubble_soil
+    65535,  // 53 rubble_slab_tan
+    65535,  // 54 rubble_door
+    65535,  // 55 rubble_hub_pad
+    65535,  // 56 rubble_plaster
+    65535,  // 57 rubble_parquet
+    65535,  // 58 rubble_shop_shutter
+    65535,  // 59 rubble_lino
+    65535,  // 60 rubble_factory_wall
+    65535,  // 61 rubble_tread
+    65535,  // 62 rubble_rust
+    65535,  // 63 rubble_pipe_metal
+    65535,  // 64 rubble_neon_tube
+    65535,  // 65 rubble_glass
+    65535,  // 66 rubble_asphalt
+    65535,  // 67 rubble_door_steel
+    65535,  // 68 rubble_door_hermetic
+    65535,  // 69 rubble_tnt
+    65535,  // 70 rubble_wood
+    65535,  // 71 rubble_fabric
+    65535,  // 72 rubble_ceramic
+    65535,  // 73 rubble_plastic
+    65535,  // 74 rubble_tin
+    65535,  // 75 rubble_flesh
+    65535,  // 76 rubble_rubber
+    65535,  // 77 rubble_skin
+    65535,  // 78 rubble_brick
+    65535,  // 79 rubble_terrazzo
+    65535,  // 80 rubble_dirty_concrete
+    65535,  // 81 rubble_ceramic_tile
+    65535,  // 82 rubble_burlap
+    65535,  // 83 rubble_painted_concrete
+    65535,  // 84 rubble_painted_wood
+    65535,  // 85 rubble_rubber_floor
+    65535,  // 86 rubble_asbestos_slate
+    65535,  // 87 rubble_white_ceramic_tile
+    65535   // 88 rubble_wallpaper
+};
+
+inline std::uint16_t material_sight_att_e3(CellType t) {
+    return t < kMatCount ? kMatSightAttE3[t] : kSightOpaqueAtt;
+}
+
 } // namespace giga

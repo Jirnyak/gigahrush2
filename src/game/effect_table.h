@@ -14,7 +14,7 @@ namespace giga::game {
 using EffectId = std::uint16_t;
 inline constexpr EffectId kNoEffect = 0xFFFFu;
 inline constexpr std::uint8_t kPerNone = 0xFF;
-inline constexpr std::size_t kEffectCount = 260;
+inline constexpr std::size_t kEffectCount = 264;
 
 struct EffectDef {
     Quantity quantity;
@@ -127,7 +127,7 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // heavy_blow_rhythm_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
     EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.3f, 0u, 39, kPerNone},  // crowbar_tempo: перк: -23% отката тяжёлого замаха с тяжёлым ломом
     EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.3f, 0u, 39, kPerNone},  // crowbar_tempo_2: перк: -23% отката тяжёлого замаха с тяжёлым ломом
-    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.3f, 0u, 38, kPerNone},  // wrench_tempo: перк: -23% отката тяжёлого замаха с гаечным ключом
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.3f, 0u, 38, kPerNone},  // wrench_tempo: перк: -23% отката удара с гаечным ключом
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // quick_hands_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 37, kPerNone},  // flashlight_snap: перк: -19% отката удара и выстрела с фонариком
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 37, kPerNone},  // flashlight_snap_2: перк: -19% отката удара и выстрела с фонариком
@@ -286,6 +286,10 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 141, kPerNone},  // chizh_pump: перк: -20% отката помпы ЧИЖ
     EffectDef{Quantity::Spread, EffectOp::Inv, 0.35f, 0u, 152, kPerNone},  // plasma_focus: перк: -26% разброса магнитоплазмы
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 153, kPerNone},  // gauss_cap: перк: -20% отката выстрела рельсотрона
+    EffectDef{Quantity::Noise, EffectOp::Inv, 0.04f, 0u, kNoCond, 1},  // agi_noise: 1/(1+0.04*agi)
+    EffectDef{Quantity::Visibility, EffectOp::Inv, 0.03f, 0u, kNoCond, 1},  // agi_vis: 1/(1+0.03*agi)
+    EffectDef{Quantity::SightRange, EffectOp::Pct, 0.02f, 0u, kNoCond, 2},  // int_sight: 1+0.02*int
+    EffectDef{Quantity::Hearing, EffectOp::Pct, 0.03f, 0u, kNoCond, 4},  // wil_hearing: 1+0.03*wil
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
@@ -549,6 +553,10 @@ inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
     "chizh_pump",
     "plasma_focus",
     "gauss_cap",
+    "agi_noise",
+    "agi_vis",
+    "int_sight",
+    "wil_hearing",
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
@@ -812,6 +820,10 @@ inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
     "Ход цевья",
     "Магнитный фокус",
     "Быстрый накопитель",
+    "Ловкость: тишина шага",
+    "Ловкость: незаметность",
+    "Интеллект: дальность зрения",
+    "Воля: острота слуха",
 }};
 
 } // namespace giga::game
