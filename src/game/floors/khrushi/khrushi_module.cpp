@@ -1730,6 +1730,93 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
             }
         }
     }
+    std::vector<KhrushiBridgeSpot> bridges;
+    khrushi_bridges(ctx.seed, ctx.number, bridges);
+    for (std::size_t bi = 0u; bi < bridges.size(); ++bi) {
+        const KhrushiBridgeSpot& br = bridges[bi];
+        const int bx = static_cast<int>(br.x);
+        const int by = static_cast<int>(br.y);
+        const int bz = static_cast<int>(br.z);
+        const int floorZ = bz - 1;
+        if (bz >= kKhrushiGroundCoord + 2 && bz + 2 < kMacroDim) {
+            if (grid.mask(bx, by, bz).empty() &&
+                surface_face_at(grid, bx, by, floorZ, upFace).columns >= 40) {
+                if (const Entity bc = place_prop_standing(
+                        reg, world, layer, bx, by, floorZ, upFace,
+                        anchor_face_pack(0, +1), PropId::SupplyCrate);
+                    bc != entt::null) {
+                    attach_crate(
+                        reg, bc,
+                        (bi & 1u) == 0u ? container_row("contraband_stash")
+                                        : container_row("weapon_crate"),
+                        ctx.number,
+                        hash_u32(salt ^ 0xB81D0000u ^
+                                 static_cast<std::uint32_t>(bi)));
+                    ++count;
+                }
+            }
+            const int byHaz = wrap_macro(by + 1);
+            if (grid.mask(bx, byHaz, bz).empty() &&
+                surface_face_at(grid, bx, byHaz, floorZ, upFace).columns >= 40) {
+                const PropId hazProp = (bi & 1u) == 0u ? PropId::GasCylinder
+                                                       : PropId::FuelBarrel;
+                if (place_prop_standing(reg, world, layer, bx, byHaz, floorZ,
+                                        upFace, anchor_face_pack(0, -1),
+                                        hazProp) != entt::null)
+                    ++count;
+            }
+            if (const Entity bl = place_prop_hanging(
+                    reg, world, layer, bx, by, bz + 1, downFace,
+                    PropId::BareBulb, 0.16f);
+                bl != entt::null) {
+                attach_prop_light(
+                    reg, bl,
+                    (bi & 1u) == 0u ? light_row("emergency_red_plafon")
+                                    : light_row("duty_lantern"));
+                ++count;
+            }
+        }
+    }
+    for (int hub = 1; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t hbx = 0u, hby = 0u;
+        fast_hub_cell(hub, hbx, hby);
+        const int cx = wrap_macro(static_cast<int>(hbx) - 5);
+        const int cy = wrap_macro(static_cast<int>(hby) + 4);
+        const int wz = kKhrushiGroundCoord;
+        const std::uint32_t cci = kh_ci(cx, cy, wz);
+        if (!court_busy(cci) && grid.mask(cx, cy, wz).empty() &&
+            grid.mask(cx, cy, wz + 1).empty() &&
+            surface_face_at(grid, cx, cy, kKhrushiSlabZ, upFace).columns >= 56) {
+            if (const Entity ec = place_prop_standing(
+                    reg, world, layer, cx, cy, kKhrushiSlabZ, upFace,
+                    anchor_face_pack(0, +1), PropId::SupplyCrate);
+                ec != entt::null) {
+                attach_crate(
+                    reg, ec,
+                    (hub & 1) == 0 ? container_row("khrushi_courtyard_cache")
+                                   : container_row("weapon_crate"),
+                    ctx.number,
+                    hash_u32(salt ^
+                             (0xC0080000u + static_cast<std::uint32_t>(hub))));
+                courtUsed.push_back(cci);
+                ++count;
+            }
+        }
+        const int hx = wrap_macro(cx - 1);
+        const std::uint32_t hci = kh_ci(hx, cy, wz);
+        if (!court_busy(hci) && grid.mask(hx, cy, wz).empty() &&
+            grid.mask(hx, cy, wz + 1).empty() &&
+            surface_face_at(grid, hx, cy, kKhrushiSlabZ, upFace).columns >= 56) {
+            const PropId hp =
+                (hub & 1) == 0 ? PropId::FuelBarrel : PropId::GasCylinder;
+            if (place_prop_standing(reg, world, layer, hx, cy, kKhrushiSlabZ,
+                                    upFace, anchor_face_pack(0, +1),
+                                    hp) != entt::null) {
+                courtUsed.push_back(hci);
+                ++count;
+            }
+        }
+    }
     for (std::size_t di = 0u; di < doors.size(); ++di) {
         const KhrushiEntrance& e = doors[di];
         const int axis = e.dx != 0 ? 0 : 1;

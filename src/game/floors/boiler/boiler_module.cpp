@@ -1063,6 +1063,11 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                           kNoInteract, kNoLight, kBoCrateBoilerBox) !=
         entt::null)
         ++placed;
+    if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                          salt ^ 0xD202u, s1cx + 1, s1LeadY, 2, upFace,
+                          anchor_face_pack(1, +1), PropId::Crowbar,
+                          kNoInteract, kNoLight, kBoCrateNone) != entt::null)
+        ++placed;
 
     if (bo_try_hang_light(reg, world, layer, occupied, lights, s1cx, s1cy, 6,
                           downFace, PropId::BareBulb,
@@ -1149,6 +1154,11 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                               kNoInteract, kNoLight, kBoCrateNone) != entt::null)
             ++placed;
         if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                              salt ^ 0x5206u, 45, 17, 2, upFace,
+                              anchor_face_pack(1, +1), PropId::AcidCanister,
+                              kNoInteract, kNoLight, kBoCrateNone) != entt::null)
+            ++placed;
+        if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
                               salt ^ 0x5202u, 52, 17, 2, upFace,
                               anchor_face_pack(1, -1), PropId::AcidBarrel,
                               kNoInteract, kNoLight, kBoCrateNone) != entt::null)
@@ -1181,6 +1191,11 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                               kNoInteract, kNoLight, kBoCrateNone) != entt::null)
             ++placed;
         if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+                              salt ^ 0x5206u, s2cx + 1, 45, 2, upFace,
+                              anchor_face_pack(0, +1), PropId::AcidCanister,
+                              kNoInteract, kNoLight, kBoCrateNone) != entt::null)
+            ++placed;
+        if (bo_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
                               salt ^ 0x5202u, s2cx + 1, 52, 2, upFace,
                               anchor_face_pack(0, -1), PropId::AcidBarrel,
                               kNoInteract, kNoLight, kBoCrateNone) != entt::null)
@@ -1202,6 +1217,44 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                   0.040f, 0.28f, kBoCrateNone, ctx.number,
                                   salt ^ 0x5204u) != entt::null)
             ++placed;
+    }
+
+    {
+        struct BoDramaSpot {
+            int cx, cy, fz;
+            int hx, hy;
+            PropId haz;
+            BoCrateKind crate;
+        };
+        static constexpr BoDramaSpot kDramaSpots[4] = {
+            {112, 108, 2, 113, 108, PropId::GasCylinder, kBoCrateSteamChest},
+            {97, 103, 2, 98, 103, PropId::FuelBarrel, kBoCrateFuelLocker},
+            {79, 34, 26, 80, 34, PropId::GasCylinder, kBoCrateWeapon},
+            {108, 80, 14, 107, 80, PropId::FuelBarrel, kBoCrateMilitary},
+        };
+        for (int di = 0; di < 4; ++di) {
+            const BoDramaSpot& ds = kDramaSpots[di];
+            if (bo_try_stand_prop(
+                    reg, world, layer, occupied, lights, ctx.number,
+                    salt ^ (0xD400u + static_cast<std::uint32_t>(di)), ds.cx,
+                    ds.cy, ds.fz, upFace, anchor_face_pack(0, +1),
+                    PropId::SupplyCrate, kNoInteract, kNoLight, ds.crate) !=
+                entt::null)
+                ++placed;
+            if (bo_try_stand_prop(
+                    reg, world, layer, occupied, lights, ctx.number,
+                    salt ^ (0xD410u + static_cast<std::uint32_t>(di)), ds.hx,
+                    ds.hy, ds.fz, upFace, anchor_face_pack(0, +1), ds.haz,
+                    kNoInteract, kNoLight, kBoCrateNone) != entt::null)
+                ++placed;
+            if (bo_try_hang_light(reg, world, layer, occupied, lights, ds.cx,
+                                  ds.cy, ds.fz + 3, downFace, PropId::BareBulb,
+                                  (di & 1) == 0
+                                      ? light_row("emergency_red_plafon")
+                                      : light_row("duty_lantern"),
+                                  0.16f, 0.0f))
+                ++placed;
+        }
     }
 
     for (std::size_t ri = 0u; ri < ctx.rooms.size(); ++ri) {

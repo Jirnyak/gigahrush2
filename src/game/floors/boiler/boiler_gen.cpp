@@ -21,6 +21,7 @@ namespace giga::game {
 namespace {
 
 struct BoilerMats {
+    CellType alcohol;
     CellType asbestos_slate;
     CellType asphalt;
     CellType blood;
@@ -30,6 +31,7 @@ struct BoilerMats {
     CellType dirty_concrete;
     CellType door_steel;
     CellType fire;
+    CellType fuel;
     CellType glass;
     CellType lino;
     CellType methane;
@@ -38,6 +40,7 @@ struct BoilerMats {
     CellType plaster;
     CellType rubble;
     CellType rubble_concrete;
+    CellType rubble_glass;
     CellType rubber_floor;
     CellType rust;
     CellType slab_tan;
@@ -49,6 +52,7 @@ struct BoilerMats {
 
 const BoilerMats& mats() {
     static const BoilerMats m{
+        material_row("alcohol"),
         material_row("asbestos_slate"),
         material_row("asphalt"),
         material_row("blood"),
@@ -58,6 +62,7 @@ const BoilerMats& mats() {
         material_row("dirty_concrete"),
         material_row("door_steel"),
         material_row("fire"),
+        material_row("fuel"),
         material_row("glass"),
         material_row("lino"),
         material_row("methane"),
@@ -66,6 +71,7 @@ const BoilerMats& mats() {
         material_row("plaster"),
         material_row("rubble"),
         material_row("rubble_concrete"),
+        material_row("rubble_glass"),
         material_row("rubber_floor"),
         material_row("rust"),
         material_row("slab_tan"),
@@ -1067,6 +1073,10 @@ void stamp_secrets(MacroGrid& g, SubField<CellType>& sm,
                 }
             }
         }
+        put_bits(g, sm, 45, 16, 3, 0, 0x0042240000244200ull,
+                 mats().rubble_glass);
+        put_bits(g, sm, 44, 16, 3, 0, 0x00000000000000FFull,
+                 mats().pipe_metal);
     } else {
         const int s2x0 = lay.s2Idx == 1 ? 77 : 13;
         for (int y = 42; y <= 54; ++y) {
@@ -1092,6 +1102,19 @@ void stamp_secrets(MacroGrid& g, SubField<CellType>& sm,
                     }
                 }
             }
+        }
+        put_bits(g, sm, s2x0 + 3, 45, 3, 0, 0x0042240000244200ull,
+                 mats().rubble_glass);
+        put_bits(g, sm, s2x0 + 3, 44, 3, 0, 0x0101010101010101ull,
+                 mats().pipe_metal);
+    }
+    static constexpr int kGlassChoke[4][2] = {
+        {48, 22}, {48, 74}, {22, 48}, {74, 48},
+    };
+    for (const auto& gc : kGlassChoke) {
+        if (g.mask(gc[0], gc[1], 3).empty()) {
+            put_bits(g, sm, gc[0], gc[1], 3, 0, 0x0042240000244200ull,
+                     mats().rubble_glass);
         }
     }
 }
@@ -1131,9 +1154,20 @@ void stamp_upper_east_collector(MacroGrid& g, SubField<CellType>& sm) {
         const bool pillar = (x == 73 || x == 77 || x == 81 || x == 85 ||
                              x == 89 || x == 93);
         for (int z = 23; z <= 36; ++z) {
+            const bool breachPanel =
+                (x == 79 || x == 80) && (z >= 27 && z <= 29);
             const bool windowGap =
-                !pillar && (z == 28 || z == 29) && ((x & 1) == 0);
-            if (!windowGap) {
+                !pillar && !breachPanel && (z == 28 || z == 29) && ((x & 1) == 0);
+            if (breachPanel) {
+                if (x == 79 && z == 28) {
+                    for (int wzs = 0; wzs < kSubDim; ++wzs)
+                        put_bits(g, sm, x, 30, z, wzs, kWallY34,
+                                 (wzs == 2 || wzs == 3) ? mats().glass
+                                                        : mats().plaster);
+                } else {
+                    stamp_thin_wall(g, sm, x, 30, z, 1, mats().plaster);
+                }
+            } else if (!windowGap) {
                 const CellType wm =
                     (z == 26 || z == 31) ? mats().pipe_metal
                                          : (z <= 28 ? mats().brick
@@ -1302,6 +1336,37 @@ void boiler_apply_rules(World& world, int number, const FloorSpec&,
         put_atom(world, s1cx, s1LeadY, 3, 3, sy, 0, bloodMat);
         put_atom(world, s1cx, s1LeadY + s1LeadDir, 3, 4, sy, 0, bloodMat);
     }
+
+    auto pour_slick = [&](int tx, int ty, int tz, CellType liquid) {
+        const int wx = wrap_macro(tx);
+        const int wy = wrap_macro(ty);
+        if (g.mask(wx, wy, tz - 1).empty()) return;
+        const SubMask& m = g.mask(wx, wy, tz);
+        for (int sy = 2; sy <= 5; ++sy) {
+            for (int sx = 2; sx <= 5; ++sx) {
+                if (((sx + sy) & 1) != 0) continue;
+                const int b = (sy << 3) | sx;
+                if (m.test(b)) continue;
+                put_atom(world, wx, wy, tz, sx, sy, 0, liquid);
+            }
+        }
+    };
+
+    for (int fy = 36; fy <= 38; ++fy)
+        for (int fx = 72; fx <= 74; ++fx)
+            pour_slick(fx, fy, 3, mats().fuel);
+    pour_slick(kSatEastX - 10, kSatEastY, 3, mats().fuel);
+    pour_slick(kSatNorthX, kSatNorthY - 10, 3, mats().fuel);
+
+    if (lay.s2Idx == 2) {
+        pour_slick(45, 16, 3, mats().blood);
+        pour_slick(46, 16, 3, mats().alcohol);
+    } else {
+        const int s2cx = lay.s2Idx == 1 ? 80 : 16;
+        pour_slick(s2cx, 45, 3, mats().blood);
+        pour_slick(s2cx, 46, 3, mats().alcohol);
+    }
+    pour_slick(79, 32, kTierWalkZ[2], mats().alcohol);
 }
 
 void generate_boiler_floor(World& world, int number, const FloorSpec&,

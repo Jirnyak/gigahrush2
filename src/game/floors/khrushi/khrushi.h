@@ -26,7 +26,7 @@ inline constexpr FloorSpec kKhrushiRules{
     FloorKind::Khrushi, "Khrushi", 380, {7, 1, 1, 0, 1}, 0.10f, 1, 90
 };
 
-inline constexpr std::uint32_t kKhrushiGenVersion = 14;
+inline constexpr std::uint32_t kKhrushiGenVersion = 15;
 
 inline constexpr int kKhrushiSlabZ = 2;
 
@@ -79,6 +79,12 @@ struct KhrushiSecretBox {
 };
 std::uint32_t khrushi_secrets(std::uint32_t seed, int number,
                               std::vector<KhrushiSecretBox>& out);
+
+struct KhrushiBridgeSpot {
+    std::uint8_t x, y, z;
+};
+std::uint32_t khrushi_bridges(std::uint32_t seed, int number,
+                              std::vector<KhrushiBridgeSpot>& out);
 
 struct AntourageBake;
 void khrushi_bake_antourage(const World& world, int number, std::uint32_t seed,
