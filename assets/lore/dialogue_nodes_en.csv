@@ -1028,18 +1028,18 @@ row_idx,id,voice,en
 1026,react_note_depot,cultists,An iron railcar in the Depot halted at the Conduit's threshold. Both wrench and rounds lie locked inside.
 1027,react_note_depot,scientists,"Per the waybill, tools and airlock grease were loaded into the dead-end car just ahead of the Conduit."
 1028,react_note_depot,wild,A Depot freight car packed with ammo and a wrench! Grab that crate before the dealers clean it out.
-1029,react_note_padic,,"Stairwell notice: cultist chalk marks the landing, and a spare filter sits behind the burnt breaker box before the Deep Turbines."
+1029,react_note_padic,,"Stairwell notice: cultist chalk marks the landing, and a spare filter sits behind the burnt breaker box before Empty Halls."
 1030,react_note_padic,citizens,"Can't even walk through the Stairwell for all their chalk crosses, though at least someone tucked a spare bundle behind the fuse box."
-1031,react_note_padic,liquidators,Stairwell marker: chalk layout by the landing and a spare filter behind the burnt breaker panel ahead of Deep Turbines.
-1032,react_note_padic,cultists,Chalk in the Stairwell guides only those who keep their flame lit before stepping onto the bridges of Deep Turbines.
-1033,react_note_padic,scientists,Note from the Stairwell: a spare filter is stashed behind the charred breaker box. You will need it before entering Deep Turbines.
-1034,react_note_padic,wild,A filter and matches behind the Stairwell fuse box look like scraps till you step into Deep Turbines without them.
-1035,react_note_blame,,"Punch tape from Deep Turbines: the relay hums without power, and past the Market down in the Abattoir, all comms are dead."
+1031,react_note_padic,liquidators,Stairwell marker: chalk layout by the landing and a spare filter behind the burnt breaker panel ahead of Empty Halls.
+1032,react_note_padic,cultists,Chalk in the Stairwell guides only those who keep their flame lit before stepping onto the bridges of Fifth Span.
+1033,react_note_padic,scientists,Note from the Stairwell: a spare filter is stashed behind the charred breaker box. You will need it on Empty Halls.
+1034,react_note_padic,wild,A filter and matches behind the Stairwell fuse box look like scraps till you enter Empty Halls without them.
+1035,react_note_blame,,"Punch tape from Empty Halls: the relay hums without power, and past the Market down in the Abattoir, all comms are dead."
 1036,react_note_blame,citizens,"Below the Market in the Abattoir, even the old shifts have gone quiet... Don't go down there unarmed."
-1037,react_note_blame,liquidators,Dispatch from Deep Turbines: relay interference and lost posts in the Abattoir. Go in full combat kit.
-1038,react_note_blame,cultists,"The tape from Deep Turbines sings without current, and past the Market, deep in the Abattoir, silence has already settled."
-1039,react_note_blame,scientists,"Relay oscillations in Deep Turbines require measurement, while all contact with the Abattoir has been severed."
-1040,react_note_blame,wild,"Rare boards sit inside the Deep Turbines relays, and anyone who pushes past the Market into the Abattoir walks out rich."
+1037,react_note_blame,liquidators,Dispatch from Empty Halls: relay interference and lost posts in the Abattoir. Go in full combat kit.
+1038,react_note_blame,cultists,"The tape from Empty Halls sings without current, and past the Market, deep in the Abattoir, silence has already settled."
+1039,react_note_blame,scientists,"Relay oscillations in Empty Halls require measurement, while all contact with the Abattoir has been severed."
+1040,react_note_blame,wild,"Rare boards sit inside Empty Halls relays, and anyone who pushes past the Market into the Abattoir walks out rich."
 1041,ask_status,,"Listen to the floor, watch the lamps, and know where the nearest blast door sits."
 1042,ask_status,citizens,"Looks quiet enough, but the lights could die or a pipe could burst any minute. What did you spot?"
 1043,ask_status,liquidators,"Post is manned, perimeter's clear for now. What's troubling you, air quality or a passage?"
@@ -1100,7 +1100,7 @@ row_idx,id,voice,en
 1098,ask_floors_upper,cultists,"Cabinets hum upstairs, arcs sing, and spores sleep in the warmth. Where are you drawn?"
 1099,ask_floors_upper,scientists,"That is where science and supply live: Archive, Hydroponics, medics, Vent Tower, Washhouse, Canteen. Which sector?"
 1100,ask_floors_upper,wild,"Expensive boards, medkits, and starters sit upstairs. Which floor are you hitting?"
-1101,ask_floors_deep,,"The far tiers: Deep Turbines, Conduit, Old Metro, Reactor, Abattoir, and Cold Vault. Emptiness, chlorine, radiation, dead ice."
+1101,ask_floors_deep,,"Deep levels: Empty Halls, Deep Shaft, Metro, Reactor, Abattoir, and Cold Vault. Open drops, chlorine, fields, and dead ice."
 1102,ask_floors_deep,citizens,Folks speak of those tiers in whispers... Half the ones who went down never made it back to the lift.
 1103,ask_floors_deep,liquidators,"Restricted depths and Cold Vault. Without an IP-4, armor, and a heater you drop in a minute. Where are you headed?"
 1104,ask_floors_deep,cultists,"The slabs grow thin down there, and the Seam breathes straight onto your neck. Which edge do you ask about?"
@@ -1402,7 +1402,7 @@ row_idx,id,voice,en
 1400,lore_vent_speed_route,wild,"Fast, aren't you! Sprint the top catwalk while the damper's wide; not a soul between there and the Market!"
 1401,lore_vent_relay_secret,,Shaft draft: switchboards in the Vent Tower and Substation hold PME-211 starters and relay schematics. Haul them to the Boiler Room.
 1402,lore_vent_relay_secret,citizens,"Without a starter from the Vent Tower, blast doors freeze up in the Boiler Room. Mechanics pay clinking coin for those."
-1403,lore_vent_relay_secret,liquidators,Starters and relay schematics from Vent Tower and Deep Turbines are needed at the boilers and Archive. Spares sit behind thin plaster by the panel.
+1403,lore_vent_relay_secret,liquidators,Starters and relay schematics from Vent Tower and Empty Halls are needed at the boilers and Archive. Spares sit behind thin plaster by the panel.
 1404,lore_vent_relay_secret,cultists,Draft schematics rest inside the iron cabinet. Knock away thin plaster beside the riser to uncover the key.
 1405,lore_vent_relay_secret,scientists,Relay schematics and a PME-211 starter restore pressure in the Boiler Room. Turn them in per requisition promptly.
 1406,lore_vent_relay_secret,wild,"Crack the plaster patch beside the tower panel! Batteries, springs, and a starter sit inside; Boiler Room snaps them right up."
@@ -1446,7 +1446,7 @@ row_idx,id,voice,en
 1444,lore_cantina_barter_deal,citizens,You sure know how to talk folks round! At the Market they'll swap bullets for three black rations and still toss in change.
 1445,lore_cantina_barter_deal,liquidators,Solid trade: Market sentries and shock squads snap up black rations for ammo every time.
 1446,lore_cantina_barter_deal,cultists,"A filling word at the Market weighs heavier than lead. Bring rations and spirit, and return with cartridges."
-1447,lore_cantina_barter_deal,scientists,Clean circuit: Canteen provisions trade readily at the Market for Deep Turbines and Abattoir ammunition.
+1447,lore_cantina_barter_deal,scientists,Clean circuit: Canteen provisions trade readily at the Market for Empty Halls and Abattoir ammunition.
 1448,lore_cantina_barter_deal,wild,Sharp hustle! Haul rations and mash to the Market; dealers pour out seven-six-two and buckshot without arguing.
 1449,lore_cantina_cold_stash,,"With hands like yours you can pry the frozen door on the far cold locker: a crate of spirit, knives, and untouched shift rations inside."
 1450,lore_cantina_cold_stash,citizens,Three of us pulled on that frozen door and it wouldn't budge an inch! You've got real iron in those arms.
@@ -1488,7 +1488,7 @@ row_idx,id,voice,en
 1486,lore_bazaar_cha4,citizens,"Easy talking with you! Tip from me: Market traders are hunting black rations and Washhouse lye, paying top coin."
 1487,lore_bazaar_cha4,liquidators,You know how to deal. Closed tills are posting orders for Cold Vault filters and Vent Tower starters.
 1488,lore_bazaar_cha4,cultists,Your voice unlocks latched chests. Bring Canteen spirit and Vivarium samples here; you will reach terms.
-1489,lore_bazaar_cha4,scientists,"You handle trade well. Quietly now, Market buyers are taking gas samples from Deep Turbines and Vivarium, plus relay schematics."
+1489,lore_bazaar_cha4,scientists,"You handle trade well. Quietly now, Market buyers are taking gas samples from Empty Halls and Vivarium, plus relay schematics."
 1490,lore_bazaar_cha4,wild,"One of ours! Listen up: Market stalls are paying crazy rates for rations, Vault filters, and decon wash right now!"
 1491,lore_bazaar_cha6,,"With your clout at the Market, a single word waves off inspection and moves classified folders with zero cut."
 1492,lore_bazaar_cha6,citizens,Even the Market Boss knows you by name now! Any sentry waves you straight through without peeking in your bag.
@@ -1496,11 +1496,11 @@ row_idx,id,voice,en
 1494,lore_bazaar_cha6,cultists,Barrels dip before your word even along the upper rows. Take what is yours by right.
 1495,lore_bazaar_cha6,scientists,With your name at the Market you can buy out restricted reserves and turn in top folders at peak tariff.
 1496,lore_bazaar_cha6,wild,King of the crush! Say one word and patrols stare at their boots while you offload Reactor and Cold Vault hauls!
-1497,lore_deep_will6,,"With iron nerve like yours, Seam Gifts won't crack your skull, not even deep inside Deep Turbines or the Reactor."
+1497,lore_deep_will6,,"With iron nerve like yours, Seam Gifts won't crack your skull, not even deep inside Empty Halls or the Reactor."
 1498,lore_deep_will6,citizens,"Look at those eyes, steady as stone... No whisper out of a pipe is getting inside a head like that."
 1499,lore_deep_will6,liquidators,With nerves like yours you can march straight to the Reactor console hauling a Seam Gift and keep your head intact.
 1500,lore_deep_will6,cultists,"You hear the Seam whole without flinching. Clamp, Lens, and Anchor alike obey you without a tremor."
-1501,lore_deep_will6,scientists,"Of everyone I saw near Deep Turbines, only a handful bear the strain so levelly. That calm is priceless in the Cold Vault."
+1501,lore_deep_will6,scientists,"Of everyone I saw near Empty Halls, only a handful bear the strain so levelly. That calm is priceless in the Cold Vault."
 1502,lore_deep_will6,wild,Skull like granite! Hang Veretar's Lens or the Seam Clamp on your belt and not even the bottom tiers shake you!
 1503,lore_deep_end6,,"Lungs like forge bellows: you'll pull through Deep Conduit gas, Reactor acid, and Cold Vault frost without dropping."
 1504,lore_deep_end6,citizens,"Must be cast iron inside! Anybody else boils dead in the Boiler Room, while you keep walking without a wheeze."
@@ -1522,7 +1522,7 @@ row_idx,id,voice,en
 1520,route_clinic_cryo,wild,"Golden loop! Grab ampoules in the Vivarium, sprint the Cold Vault for an ice core and safe folder, and your pockets bulge."
 1521,route_vent_boiler,,Shaft draft: PME-211 starters and relay schematics from Vent Tower and Substation keep Boiler Room blast doors running.
 1522,route_vent_boiler,citizens,"Without starters from the Vent Tower and Substation, stokers lose steam pressure fast. They wait on parts every shift."
-1523,route_vent_boiler,liquidators,Draft loop is simple: haul relays and parts from the tower and Deep Turbines down to the Boiler Room and Special Archive.
+1523,route_vent_boiler,liquidators,Draft loop is simple: haul relays and parts from the tower and Empty Halls down to the Boiler Room and Special Archive.
 1524,route_vent_boiler,cultists,Wind above feeds the fire below. Let a relay fail and both tiers choke in soot.
 1525,route_vent_boiler,scientists,Active loop: Vent Tower and Substation starters plus relay schematics are vital for Boiler Room pressure.
 1526,route_vent_boiler,wild,"Strip panels in the tower and Substation, haul the parts to the Boiler Room and Archive. They buy without haggling!"
@@ -1532,10 +1532,10 @@ row_idx,id,voice,en
 1530,route_laundry_collector,cultists,Washhouse steam scrubs black filth from the lower drains. Never descend without lye and cloth.
 1531,route_laundry_collector,scientists,"Lye, lime, and disinfectant from the Washhouse are the primary counter to acidic slime below and in the Abattoir."
 1532,route_laundry_collector,wild,"Stuff a bag with lye and wash at the Washhouse, and after a Collector breach you sell it all for double!"
-1533,route_cantina_bazaar,,"Ration run: black field rations, condensed milk, and spirit from the Canteen trade at the Market for Abattoir and Deep Turbines ammo."
+1533,route_cantina_bazaar,,"Ration run: black field rations, condensed milk, and spirit from the Canteen trade at the Market for Abattoir and Empty Halls ammo."
 1534,route_cantina_bazaar,citizens,"Anyone hauling tinned meat, condensed milk, and rations from the Canteen to the Market stays flush with cash and shells."
-1535,route_cantina_bazaar,liquidators,"Supply line: Canteen food feeds Market guards, and ammo flows back out for assaults on the Abattoir and Deep Turbines."
-1536,route_cantina_bazaar,cultists,"Bread of the Canteen feeds the noisy Market, and the Market forges lead for those bound for Deep Turbines."
+1535,route_cantina_bazaar,liquidators,"Supply line: Canteen food feeds Market guards, and ammo flows back out for assaults on the Abattoir and Empty Halls."
+1536,route_cantina_bazaar,cultists,"Bread of the Canteen feeds the noisy Market, and the Market forges lead for those bound for Empty Halls."
 1537,route_cantina_bazaar,scientists,Straightforward trade: calories and spirit from the Canteen convert directly into ammo and schematics at the Market.
 1538,route_cantina_bazaar,wild,"Sure-fire circuit: clean out the Canteen cellar, swap at the Market for seven-six-two, then go hit the Abattoir!"
 1539,react_firearm,,Drop that barrel toward the concrete. Every nerve in this landing is frayed tight enough without lead.

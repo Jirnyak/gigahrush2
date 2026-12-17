@@ -189,7 +189,7 @@ row_idx,id,en
 187,breach_fork,
 188,ask_deep,What are those voices by the Seam?
 189,ask_deep,What's cutting across radio bands?
-190,ask_deep,Where do Blame layouts go?
+190,ask_deep,Where do the Empty Halls bridges go?
 191,ask_deep,How do you survive long hauls?
 192,ask_deep,How do you handle deep wounds?
 193,ask_deep,How to last inside thick Fog?
@@ -198,7 +198,7 @@ row_idx,id,en
 196,ask_deep,Who's talking on the radio?
 197,ask_deep,Can you trust the siren schedule?
 198,ask_deep,Who takes Veretar sand samples?
-199,ask_deep,Read this cipher from Blame
+199,ask_deep,Read this Empty Halls cipher
 200,ask_deep,Ask about the deep levels
 201,ask_metro,What's at the station platform?
 202,ask_metro,Anyone still in those railcars?
@@ -243,8 +243,8 @@ row_idx,id,en
 241,ask_routes,Flats to Boiler Room traffic holding?
 242,ask_routes,Boiler Room still linked to the Collector?
 243,ask_routes,Divers hauling up into Old Dorms?
-244,ask_routes,Path from Old Dorms to Blame clear?
-245,ask_routes,Blame boards still going to the Archive?
+244,ask_routes,Path from Old Dorms to Empty Halls clear?
+245,ask_routes,Empty Halls boards still going to the Archive?
 246,ask_routes,Archive sheets reaching the Flats?
 247,ask_routes,Passage from Collector to Depot open?
 248,ask_routes,Crews dropping from Depot to Deep Shaft?

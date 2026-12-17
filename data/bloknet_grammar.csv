@@ -25,7 +25,7 @@ fnom_01,FloorNom,Any,Any,Any,1,100,#1 Глубинный ствол,именит
 fnom_02,FloorNom,Any,Any,Any,2,100,#2 Депо,именительный падеж 2
 fnom_03,FloorNom,Any,Any,Any,3,100,#3 Коллектор,именительный падеж 3
 fnom_04,FloorNom,Any,Any,Any,4,100,#4 Падик,именительный падеж 4
-fnom_05,FloorNom,Any,Any,Any,5,100,#5 Блейм,именительный падеж 5
+fnom_05,FloorNom,Any,Any,Any,5,100,#5 Переход,именительный падеж 5
 fnom_06,FloorNom,Any,Any,Any,6,100,#6 Хрущи,именительный падеж 6
 fnom_07,FloorNom,Any,Any,Any,7,100,#7 Котельная,именительный падеж 7
 fnom_08,FloorNom,Any,Any,Any,8,100,#8 Спецархив ЭВМ,именительный падеж 8
@@ -45,7 +45,7 @@ floc_01,FloorLoc,Any,Any,Any,1,100,в #1 Глубинном стволе,пре�
 floc_02,FloorLoc,Any,Any,Any,2,100,в #2 Депо,предложный падеж 2
 floc_03,FloorLoc,Any,Any,Any,3,100,в #3 Коллекторе,предложный падеж 3
 floc_04,FloorLoc,Any,Any,Any,4,100,в #4 Падике,предложный падеж 4
-floc_05,FloorLoc,Any,Any,Any,5,100,на #5 Блейме,предложный падеж 5
+floc_05,FloorLoc,Any,Any,Any,5,100,на #5 Переходе,предложный падеж 5
 floc_06,FloorLoc,Any,Any,Any,6,100,на #6 Хрущах,предложный падеж 6
 floc_07,FloorLoc,Any,Any,Any,7,100,в #7 Котельной,предложный падеж 7
 floc_08,FloorLoc,Any,Any,Any,8,100,в #8 Спецархиве ЭВМ,предложный падеж 8
@@ -65,7 +65,7 @@ fgen_01,FloorGen,Any,Any,Any,1,100,из #1 Глубинного ствола,р�
 fgen_02,FloorGen,Any,Any,Any,2,100,из #2 Депо,родительный падеж 2
 fgen_03,FloorGen,Any,Any,Any,3,100,из #3 Коллектора,родительный падеж 3
 fgen_04,FloorGen,Any,Any,Any,4,100,из #4 Падика,родительный падеж 4
-fgen_05,FloorGen,Any,Any,Any,5,100,с #5 Блейма,родительный падеж 5
+fgen_05,FloorGen,Any,Any,Any,5,100,с #5 Перехода,родительный падеж 5
 fgen_06,FloorGen,Any,Any,Any,6,100,с #6 Хрущей,родительный падеж 6
 fgen_07,FloorGen,Any,Any,Any,7,100,из #7 Котельной,родительный падеж 7
 fgen_08,FloorGen,Any,Any,Any,8,100,из #8 Спецархива ЭВМ,родительный падеж 8
