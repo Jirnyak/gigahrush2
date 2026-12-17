@@ -59,6 +59,8 @@ cmake_minimum_required(VERSION 3.20)
 
 if(NOT DEFINED GIGA_ROOT)
     get_filename_component(GIGA_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
+else()
+    get_filename_component(GIGA_ROOT "${GIGA_ROOT}" ABSOLUTE)
 endif()
 
 set(GIGA_FAILURES "")
@@ -104,8 +106,8 @@ set(GIGA_TOKEN_RHS "[^A-Za-z0-9_]")
 #
 # The brackets are put back line by line in _giga_scan, so every rule still matches
 # against the exact source text and a future rule may contain a literal bracket.
-macro(_giga_read_lines _path _out)
-    file(READ "${_path}" _giga_raw)
+macro(_giga_split_lines _raw_var _out)
+    set(_giga_raw "${${_raw_var}}")
     string(REPLACE ";" "@GIGA_SEMI@" _giga_raw "${_giga_raw}")
     string(REPLACE "[" "@GIGA_LB@" _giga_raw "${_giga_raw}")
     string(REPLACE "]" "@GIGA_RB@" _giga_raw "${_giga_raw}")
@@ -119,6 +121,11 @@ macro(_giga_read_lines _path _out)
     # produces one empty tail element, which is dropped, so no phantom final line.
     string(REPLACE "\n" "@GIGA_EOL@;" _giga_raw "${_giga_raw}")
     set(${_out} "${_giga_raw}")
+endmacro()
+
+macro(_giga_read_lines _path _out)
+    file(READ "${_path}" _giga_file_raw)
+    _giga_split_lines(_giga_file_raw ${_out})
 endmacro()
 
 # Undo _giga_read_lines' neutralisation for one line, in place. Split first, restore
@@ -138,7 +145,7 @@ macro(_giga_scan _list_var _regex _message)
         if(NOT " ${_preRaw} " MATCHES "${_regex}")
             continue()
         endif()
-        _giga_read_lines("${_file}" _lines)
+        _giga_split_lines(_preRaw _lines)
         set(_lineno 0)
         foreach(_raw IN LISTS _lines)
             math(EXPR _lineno "${_lineno} + 1")
@@ -327,32 +334,194 @@ _giga_cxx_candidates(GIGA_GAME_CANDIDATES src/game)
 _giga_require_covered(GIGA_GAME_CANDIDATES GIGA_GAME_FILES "GIGA_GAME_FILES"
     "the giga_game headless rule")
 
+# Единый быстрый индекс кандидатов по GIGA_ALL_FILES (один file(READ) на файл
+# + C++ string(FIND)), чтобы тяжёлые генерируемые файлы вроде mesh_pack_data.cpp
+# не проходили через _giga_read_lines и десятки regex'ов впустую.
+set(_cand_throw "")
+set(_cand_catch "")
+set(_cand_try "")
+set(_cand_dyncast "")
+set(_cand_typeid "")
+set(_cand_glm "")
+set(_cand_eigen "")
+set(_cand_core_plat "")
+set(_cand_game_plat "")
+set(_cand_floor_macro "")
+set(_cand_dead_room "")
+set(_cand_dead_nav "")
+set(_cand_dead_perk "")
+set(_cand_wrap_delta "")
+set(_cand_mobkind "")
+set(_cand_actions "")
+set(_cand_satiate "")
+set(_cand_act_window "")
+set(_cand_bubble "")
+
+string(LENGTH "${GIGA_ROOT}/" _giga_root_pfx_len)
+foreach(_f IN LISTS GIGA_ALL_FILES)
+    file(READ "${_f}" _raw)
+    string(SUBSTRING "${_f}" ${_giga_root_pfx_len} -1 _frel)
+
+    string(FIND "${_raw}" "throw" _p)
+    if(_p GREATER_EQUAL 0)
+        list(APPEND _cand_throw "${_f}")
+    endif()
+    string(FIND "${_raw}" "catch" _p)
+    if(_p GREATER_EQUAL 0)
+        list(APPEND _cand_catch "${_f}")
+    endif()
+    string(FIND "${_raw}" "try" _p)
+    if(_p GREATER_EQUAL 0 AND " ${_raw} " MATCHES "${GIGA_TOKEN_LHS}try${GIGA_TOKEN_RHS}")
+        list(APPEND _cand_try "${_f}")
+    endif()
+    string(FIND "${_raw}" "dynamic_cast" _p)
+    if(_p GREATER_EQUAL 0)
+        list(APPEND _cand_dyncast "${_f}")
+    endif()
+    string(FIND "${_raw}" "typeid" _p)
+    if(_p GREATER_EQUAL 0)
+        list(APPEND _cand_typeid "${_f}")
+    endif()
+    string(FIND "${_raw}" "glm/" _p)
+    if(_p GREATER_EQUAL 0)
+        list(APPEND _cand_glm "${_f}")
+    endif()
+    string(FIND "${_raw}" "Eigen/" _p)
+    if(_p GREATER_EQUAL 0)
+        list(APPEND _cand_eigen "${_f}")
+    endif()
+    string(FIND "${_raw}" "GIGA_FLOOR_" _p)
+    if(_p GREATER_EQUAL 0)
+        list(APPEND _cand_floor_macro "${_f}")
+    endif()
+
+    string(FIND "${_raw}" "floor_room_" _p1)
+    string(FIND "${_raw}" "RoomBit" _p2)
+    string(FIND "${_raw}" "bake_room_zones" _p3)
+    if(_p1 GREATER_EQUAL 0 OR _p2 GREATER_EQUAL 0 OR _p3 GREATER_EQUAL 0)
+        list(APPEND _cand_dead_room "${_f}")
+    endif()
+
+    string(FIND "${_raw}" "CoarseGraph" _p1)
+    string(FIND "${_raw}" "FineNav" _p2)
+    string(FIND "${_raw}" "bake_coarse" _p3)
+    string(FIND "${_raw}" "bake_fine" _p4)
+    string(FIND "${_raw}" "bake_nearest" _p5)
+    string(FIND "${_raw}" "route_step" _p6)
+    string(FIND "${_raw}" "coarse_next" _p7)
+    if(_p1 GREATER_EQUAL 0 OR _p2 GREATER_EQUAL 0 OR _p3 GREATER_EQUAL 0 OR
+       _p4 GREATER_EQUAL 0 OR _p5 GREATER_EQUAL 0 OR _p6 GREATER_EQUAL 0 OR
+       _p7 GREATER_EQUAL 0)
+        list(APPEND _cand_dead_nav "${_f}")
+    endif()
+
+    string(FIND "${_raw}" "kAttrSlots" _p1)
+    string(FIND "${_raw}" "attrs" _p2)
+    string(FIND "${_raw}" "attr_" _p3)
+    if(_p1 GREATER_EQUAL 0 OR _p2 GREATER_EQUAL 0 OR _p3 GREATER_EQUAL 0)
+        if(_raw MATCHES "(^|[^A-Za-z0-9_`])(kAttrSlots([^A-Za-z0-9_`]|$)|attrs[ \t]*\\(|attr_([^A-Za-z0-9_`]|$))")
+            list(APPEND _cand_dead_perk "${_f}")
+        endif()
+    endif()
+
+    if(_frel MATCHES "^src/")
+        string(FIND "${_raw}" "wrap_delta" _p)
+        if(_p GREATER_EQUAL 0)
+            list(APPEND _cand_wrap_delta "${_f}")
+        endif()
+        string(FIND "${_raw}" "MobKind::" _p)
+        if(_p GREATER_EQUAL 0)
+            list(APPEND _cand_mobkind "${_f}")
+        endif()
+        string(FIND "${_raw}" "shotAction" _p1)
+        string(FIND "${_raw}" "\"--action\"" _p2)
+        if(_p1 GREATER_EQUAL 0 OR _p2 GREATER_EQUAL 0)
+            list(APPEND _cand_actions "${_f}")
+        endif()
+
+        if(_frel MATCHES "^src/(app|render)/.*\\.(cpp|h)$")
+            string(FIND "${_raw}" "relieve_needs" _p1)
+            string(FIND "${_raw}" "effect_land" _p2)
+            string(FIND "${_raw}" "needs_satisfy" _p3)
+            if(_p1 GREATER_EQUAL 0 OR _p2 GREATER_EQUAL 0 OR _p3 GREATER_EQUAL 0)
+                list(APPEND _cand_satiate "${_frel}")
+            endif()
+        endif()
+
+        if(NOT _frel STREQUAL "src/game/action.h" AND _frel MATCHES "\\.(cpp|h)$")
+            string(FIND "${_raw}" "startTick" _p1)
+            string(FIND "${_raw}" "durTicks" _p2)
+            string(FIND "${_raw}" "applyTicks" _p3)
+            string(FIND "${_raw}" "ActWindow" _p4)
+            if(_p1 GREATER_EQUAL 0 OR _p2 GREATER_EQUAL 0 OR _p3 GREATER_EQUAL 0 OR _p4 GREATER_EQUAL 0)
+                list(APPEND _cand_act_window "${_frel}")
+            endif()
+        endif()
+
+        if(_frel MATCHES "^src/(sim|game)/" AND
+           NOT _frel STREQUAL "src/sim/presence.h" AND
+           NOT _frel STREQUAL "src/sim/presence.cpp")
+            string(FIND "${_raw}" "Player" _p1)
+            string(FIND "${_raw}" "player" _p2)
+            string(FIND "${_raw}" "Radius" _p3)
+            string(FIND "${_raw}" "radius" _p4)
+            string(FIND "${_raw}" "camPos" _p5)
+            string(FIND "${_raw}" "cam_pos" _p6)
+            if(_p1 GREATER_EQUAL 0 OR _p2 GREATER_EQUAL 0 OR _p3 GREATER_EQUAL 0 OR
+               _p4 GREATER_EQUAL 0 OR _p5 GREATER_EQUAL 0 OR _p6 GREATER_EQUAL 0)
+                list(APPEND _cand_bubble "${_f}")
+            endif()
+        endif()
+
+        set(_is_core FALSE)
+        set(_is_game FALSE)
+        if(_frel MATCHES "^src/(world|sim|ecs|core)/")
+            set(_is_core TRUE)
+        elseif(_frel MATCHES "^src/game/")
+            set(_is_game TRUE)
+        endif()
+        if(_is_core OR _is_game)
+            string(FIND "${_raw}" "SDL" _p1)
+            string(FIND "${_raw}" "vulkan/" _p2)
+            string(FIND "${_raw}" "imgui" _p3)
+            string(FIND "${_raw}" "GLFW/" _p4)
+            if(_p1 GREATER_EQUAL 0 OR _p2 GREATER_EQUAL 0 OR _p3 GREATER_EQUAL 0 OR _p4 GREATER_EQUAL 0)
+                if(_is_core)
+                    list(APPEND _cand_core_plat "${_f}")
+                else()
+                    list(APPEND _cand_game_plat "${_f}")
+                endif()
+            endif()
+        endif()
+    endif()
+endforeach()
+
 # ---- Rule 1: no exceptions (the one MSVC cannot enforce) --------------------
-_giga_scan(GIGA_ALL_FILES "${GIGA_TOKEN_LHS}throw${GIGA_TOKEN_RHS}"
+_giga_scan(_cand_throw "${GIGA_TOKEN_LHS}throw${GIGA_TOKEN_RHS}"
     "`throw` is banned (AGENTS.md: No exceptions). MSVC compiles /EHsc and will NOT catch this — the macOS build would. Return a status or assert instead.")
-_giga_scan(GIGA_ALL_FILES "${GIGA_TOKEN_LHS}catch${GIGA_TOKEN_RHS}"
+_giga_scan(_cand_catch "${GIGA_TOKEN_LHS}catch${GIGA_TOKEN_RHS}"
     "`catch` is banned (AGENTS.md: No exceptions). The tree is built -fno-exceptions on Clang/GCC.")
-_giga_scan(GIGA_ALL_FILES "${GIGA_TOKEN_LHS}try${GIGA_TOKEN_RHS}"
+_giga_scan(_cand_try "${GIGA_TOKEN_LHS}try${GIGA_TOKEN_RHS}"
     "`try` block is banned (AGENTS.md: No exceptions). Note `try_emplace`/`try_lock` are fine and do not match this rule.")
 
 # ---- Rule 2: no RTTI -------------------------------------------------------
-_giga_scan(GIGA_ALL_FILES "${GIGA_TOKEN_LHS}dynamic_cast${GIGA_TOKEN_RHS}"
+_giga_scan(_cand_dyncast "${GIGA_TOKEN_LHS}dynamic_cast${GIGA_TOKEN_RHS}"
     "`dynamic_cast` is banned (AGENTS.md: No RTTI). Use the type_tag<T>() pattern in src/world/field.h.")
-_giga_scan(GIGA_ALL_FILES "${GIGA_TOKEN_LHS}typeid${GIGA_TOKEN_RHS}"
+_giga_scan(_cand_typeid "${GIGA_TOKEN_LHS}typeid${GIGA_TOKEN_RHS}"
     "`typeid` is banned (AGENTS.md: No RTTI). Use the type_tag<T>() pattern in src/world/field.h.")
 
 # ---- Rule 3: core ships its own math --------------------------------------
-_giga_scan(GIGA_ALL_FILES "include[ \t]*[<\"]glm/"
+_giga_scan(_cand_glm "include[ \t]*[<\"]glm/"
     "GLM is banned. giga_core ships its own math in src/core/math.h (AGENTS.md: Core stays dependency-free).")
-_giga_scan(GIGA_ALL_FILES "include[ \t]*[<\"]Eigen/"
+_giga_scan(_cand_eigen "include[ \t]*[<\"]Eigen/"
     "Eigen is banned. giga_core ships its own math in src/core/math.h (AGENTS.md: Core stays dependency-free).")
 
 # ---- Rule 4: giga_core must not see the platform --------------------------
-_giga_scan(GIGA_CORE_FILES "include[ \t]*[<\"](SDL3?/|vulkan/|imgui|GLFW/)"
+_giga_scan(_cand_core_plat "include[ \t]*[<\"](SDL3?/|vulkan/|imgui|GLFW/)"
     "giga_core (src/world, src/sim, src/ecs, src/core) must not include SDL, Vulkan, ImGui or GLFW — that is what keeps the sim headless-testable and embeddable (AGENTS.md: Core stays dependency-free).")
 
 # ---- Rule 5: giga_game must stay headless --------------------------------
-_giga_scan(GIGA_GAME_FILES "include[ \t]*[<\"](SDL3?/|vulkan/|imgui|GLFW/)"
+_giga_scan(_cand_game_plat "include[ \t]*[<\"](SDL3?/|vulkan/|imgui|GLFW/)"
     "src/game (giga_game) must not include platform headers — the society sim has to run without a GPU via game_test (AGENTS.md: Gameplay macro-systems live in giga_game).")
 
 # ---- Rule 6: no UTF-8 BOM --------------------------------------------------
@@ -647,8 +816,13 @@ _giga_csv_vs_header("data/dialogue_entries.csv" "src/game/dialogue_table.h"
 # решётке, RoomBit и flow-поля по виду не воскресают ни под каким именем.
 # Проверять код, не комментарии-эпитафии: только строки с вызовом/типом.
 foreach(_dead_sym floor_room_mask floor_room_stride RoomBit bake_room_zones)
-    foreach(_f IN LISTS GIGA_ALL_FILES)
-        _giga_read_lines("${_f}" _dead_lines)
+    foreach(_f IN LISTS _cand_dead_room)
+        file(READ "${_f}" _dead_raw)
+        string(FIND "${_dead_raw}" "${_dead_sym}" _dp)
+        if(_dp LESS 0)
+            continue()
+        endif()
+        _giga_split_lines(_dead_raw _dead_lines)
         set(_ln 0)
         foreach(_l IN LISTS _dead_lines)
             math(EXPR _ln "${_ln} + 1")
@@ -681,8 +855,13 @@ endforeach()
 # кавычках — текст о покойнике, и краснеть на нём значило бы запретить
 # надгробия.
 foreach(_dead_nav CoarseGraph FineNav bake_coarse bake_fine bake_nearest route_step coarse_next)
-    foreach(_f IN LISTS GIGA_ALL_FILES)
-        _giga_read_lines("${_f}" _dead_nav_lines)
+    foreach(_f IN LISTS _cand_dead_nav)
+        file(READ "${_f}" _dead_nav_raw)
+        string(FIND "${_dead_nav_raw}" "${_dead_nav}" _dp)
+        if(_dp LESS 0)
+            continue()
+        endif()
+        _giga_split_lines(_dead_nav_raw _dead_nav_lines)
         set(_ln 0)
         foreach(_l IN LISTS _dead_nav_lines)
             math(EXPR _ln "${_ln} + 1")
@@ -724,7 +903,7 @@ endforeach()
 #     после подчёркивания букву и отсекаются этим же условием.
 #
 # Символ в бэктиках исключён явно (`[^A-Za-z0-9_`]` слева): текст о сносе не краснеет.
-foreach(_f IN LISTS GIGA_ALL_FILES)
+foreach(_f IN LISTS _cand_dead_perk)
     _giga_read_lines("${_f}" _dead_perk_lines)
     set(_ln 0)
     foreach(_l IN LISTS _dead_perk_lines)
@@ -832,8 +1011,12 @@ set(GIGA_BUBBLE_RE "(^|@GIGA_NB@)(distToPlayer|dist_to_player|playerDist|player_
 # чтобы класс символов стоял в правиле ОДИН раз: две копии разъехались бы, и
 # граница слова начала бы работать с одной стороны.
 string(REPLACE "@GIGA_NB@" "[^A-Za-z0-9_`]" GIGA_BUBBLE_RE "${GIGA_BUBBLE_RE}")
-foreach(_bf IN LISTS GIGA_BUBBLE_FILES)
-    _giga_read_lines("${_bf}" _bubble_lines)
+foreach(_bf IN LISTS _cand_bubble)
+    file(READ "${_bf}" _bubble_raw)
+    if(NOT _bubble_raw MATCHES "${GIGA_BUBBLE_RE}")
+        continue()
+    endif()
+    _giga_split_lines(_bubble_raw _bubble_lines)
     set(_ln 0)
     foreach(_l IN LISTS _bubble_lines)
         math(EXPR _ln "${_ln} + 1")
@@ -859,10 +1042,7 @@ endforeach()
 # закон текстом: в оболочке (src/app, src/render) их ВЫЗОВА нет — оболочка
 # зовёт только дверь `serve_*` ([game/serve.h]). Строки-комментарии не судятся
 # (регекс отбрасывает строки, начинающиеся с `//`): история в прозе законна.
-file(GLOB_RECURSE _giga_shell_src RELATIVE "${GIGA_ROOT}"
-     "${GIGA_ROOT}/src/app/*.cpp" "${GIGA_ROOT}/src/app/*.h"
-     "${GIGA_ROOT}/src/render/*.cpp" "${GIGA_ROOT}/src/render/*.h")
-foreach(_giga_shell IN LISTS _giga_shell_src)
+foreach(_giga_shell IN LISTS _cand_satiate)
     file(STRINGS "${GIGA_ROOT}/${_giga_shell}" _giga_satiate ENCODING UTF-8
          REGEX "^[ \t]*([^/ \t]|/[^/]).*(relieve_needs|effect_land|needs_satisfy)\\(")
     foreach(_giga_line IN LISTS _giga_satiate)
@@ -875,10 +1055,7 @@ endforeach()
 # ---- Rule: ОКНО ДЕЙСТВИЯ ОТКРЫВАЕТ ОДНА ДВЕРЬ `act_start` (CANON S29.3 п.7, Д1) --
 # Другой функции открытия нет — её не позовёшь. Текст ловит обход руками вне `action.h`:
 # запись времени окна через член (`.durTicks =`, `->startTick +=`, `++`) и сборку `ActWindow{`.
-file(GLOB_RECURSE _giga_act_src RELATIVE "${GIGA_ROOT}"
-     "${GIGA_ROOT}/src/*.cpp" "${GIGA_ROOT}/src/*.h")
-list(REMOVE_ITEM _giga_act_src "src/game/action.h")
-foreach(_giga_act IN LISTS _giga_act_src)
+foreach(_giga_act IN LISTS _cand_act_window)
     file(STRINGS "${GIGA_ROOT}/${_giga_act}" _giga_act_hits ENCODING UTF-8
          REGEX "^[ \t]*([^/ \t]|/[^/]).*([.>](startTick|durTicks|applyTicks)[ \t]*([-+]?=[^=]|\\+\\+|--)|ActWindow[ \t]*\\{)")
     foreach(_giga_line IN LISTS _giga_act_hits)
@@ -1186,24 +1363,22 @@ foreach(_mw_h IN LISTS _mw_hdrs)
 endforeach()
 list(REMOVE_DUPLICATES _mw_decl)
 list(REMOVE_ITEM _mw_decl return if for while switch sizeof static_assert operator)
-set(_mw_tokens "")
 foreach(_fm IN LISTS _floor_module_files)
     file(READ "${_fm}" _mw_text)
-    string(REGEX REPLACE "//[^\n]*" "" _mw_text "${_mw_text}")
-    string(REPLACE ";" "," _mw_text "${_mw_text}")
-    string(REPLACE "[" "(" _mw_text "${_mw_text}")
-    string(REPLACE "]" ")" _mw_text "${_mw_text}")
-    string(REGEX MATCHALL "(^|[^A-Za-z0-9_.>])[A-Za-z_][A-Za-z0-9_]*" _mw_found "${_mw_text}")
-    foreach(_t IN LISTS _mw_found)
-        string(REGEX REPLACE "^[^A-Za-z_]" "" _t "${_t}")
-        list(APPEND _mw_tokens "${_t}")
-    endforeach()
+    string(REGEX REPLACE "//[^\n]*" " " _mw_text "${_mw_text}")
+    string(REGEX REPLACE "[^A-Za-z0-9_.>]+" " " _mw_text " ${_mw_text} ")
+    string(REGEX MATCHALL " [A-Za-z_][A-Za-z0-9_]*" _mw_found "${_mw_text}")
+    if(_mw_found)
+        list(REMOVE_DUPLICATES _mw_found)
+        foreach(_t IN LISTS _mw_found)
+            string(SUBSTRING "${_t}" 1 -1 _t)
+            set(_mw_seen_${_t} 1)
+        endforeach()
+    endif()
 endforeach()
-list(REMOVE_DUPLICATES _mw_tokens)
 set(_mw_used "")
 foreach(_w IN LISTS _mw_decl)
-    list(FIND _mw_tokens "${_w}" _mw_at)
-    if(_mw_at GREATER -1)
+    if(DEFINED _mw_seen_${_w})
         list(APPEND _mw_used "${_w}")
         list(FIND _mw_want "${_w}" _mw_at)
         if(_mw_at LESS 0)
@@ -1273,7 +1448,7 @@ foreach(_fname IN LISTS _fk_folders)
     endif()
 endforeach()
 
-_giga_scan(GIGA_ALL_FILES "#[ \t]*(define|undef)[ \t]+GIGA_FLOOR_(SELF_|SEAM)"
+_giga_scan(_cand_floor_macro "#[ \t]*(define|undef)[ \t]+GIGA_FLOOR_(SELF_|SEAM)"
     "пропуск через стену модулей этажей выдаёт только CMakeLists.txt: GIGA_FLOOR_SELF_<имя> — папке модуля, GIGA_FLOOR_SEAM — шву и тестам. Нужен модулю чужой код — скопируй его в свою папку, а нужен общему коду модуль — иди через таблицы шва floor_gen.cpp/floor_catalog.cpp.")
 
 # (б) в CMakeLists.txt: строки с пропуском закреплены дословно.
@@ -1305,24 +1480,49 @@ if(NOT _floor_cm_seen EQUAL _floor_cm_need)
 endif()
 
 # (г) заголовок модуля из общего кода обязан иметь потребителя в общем коде.
+# Однократный проход по _inc_files одновременно собирает _floor_engine_incs
+# и проверяет форму каждого #include (правило Г5 ниже), чтобы не читать
+# 200k-строчный mesh_pack_data.cpp через file(STRINGS) дважды.
+set(_inc_dirs "core|world|ecs|sim|game|app|render|input|audio")
+file(GLOB_RECURSE _inc_files
+    "${GIGA_ROOT}/src/*.cpp" "${GIGA_ROOT}/src/*.h" "${GIGA_ROOT}/src/*.inl"
+    "${GIGA_ROOT}/tests/*.cpp" "${GIGA_ROOT}/tests/*.h" "${GIGA_ROOT}/tests/*.inl"
+    "${GIGA_ROOT}/tools/*.cpp")
 set(_floor_engine_incs "")
-foreach(_ef IN LISTS GIGA_ALL_FILES)
-    if(_ef MATCHES "/src/game/floors/" OR _ef MATCHES "/tests/")
-        continue()
+set(_inc_seen 0)
+set(_inc_form_failures "")
+foreach(_file IN LISTS _inc_files)
+    string(SUBSTRING "${_file}" ${_giga_root_pfx_len} -1 _rel)
+    set(_is_engine FALSE)
+    if(_rel MATCHES "^src/" AND NOT _rel MATCHES "^src/game/floors/")
+        set(_is_engine TRUE)
+        get_filename_component(_ef_stem "${_file}" NAME_WE)
     endif()
-    get_filename_component(_ef_stem "${_ef}" NAME_WE)
-    file(STRINGS "${_ef}" _ef_incs ENCODING UTF-8
-         REGEX "^[ \t]*#[ \t]*include[ \t]*\"[^\"]+\"")
-    foreach(_ei IN LISTS _ef_incs)
-        # `;` в хвостовом комментарии рассыпает строку file(STRINGS) на куски:
-        # судим только элемент, который сам есть include.
-        if(NOT _ei MATCHES "^[ \t]*#[ \t]*include[ \t]*\"([^\"]+)\"")
-            continue()
+    file(STRINGS "${_file}" _incs REGEX "^[ \t]*#[ \t]*include" ENCODING UTF-8)
+    foreach(_l IN LISTS _incs)
+        math(EXPR _inc_seen "${_inc_seen} + 1")
+        if(_is_engine AND _l MATCHES "^[ \t]*#[ \t]*include[ \t]*\"([^\"]+)\"")
+            set(_ei "${CMAKE_MATCH_1}")
+            get_filename_component(_ei_stem "${_ei}" NAME_WE)
+            if(NOT _ei_stem STREQUAL _ef_stem)
+                list(APPEND _floor_engine_incs "${_ei}")
+            endif()
         endif()
-        set(_ei "${CMAKE_MATCH_1}")
-        get_filename_component(_ei_stem "${_ei}" NAME_WE)
-        if(NOT _ei_stem STREQUAL _ef_stem)
-            list(APPEND _floor_engine_incs "${_ei}")
+        set(_bad "")
+        if(_l MATCHES "\\.\\.")
+            set(_bad "«..» в пути включения")
+        elseif(_l MATCHES "^[ \t]*#[ \t]*include[ \t]*<(${_inc_dirs})/")
+            set(_bad "проектный каталог в угловых скобках — пиши \"<каталог>/…\"")
+        elseif(_l MATCHES "^[ \t]*#[ \t]*include[ \t]*\"")
+            if(NOT _l MATCHES "^[ \t]*#[ \t]*include[ \t]*\"(${_inc_dirs})/[A-Za-z0-9_/]+\\.(h|inl)\"")
+                if(NOT (_rel MATCHES "^tests/" AND _l MATCHES "^[ \t]*#[ \t]*include[ \t]*\"[A-Za-z0-9_]+\\.inl\""))
+                    set(_bad "кавычки — только проект в форме \"<каталог>/…\", чужое — в угловых скобках")
+                endif()
+            endif()
+        endif()
+        if(NOT _bad STREQUAL "")
+            string(STRIP "${_l}" _ls)
+            list(APPEND _inc_form_failures "${_rel}: ${_bad}: ${_ls}")
         endif()
     endforeach()
 endforeach()
@@ -1364,35 +1564,9 @@ endforeach()
 # не вправе назвать проектный каталог; «..» запрещено. Иначе `<game/x.h>`, `"../game/x.h"`
 # и голое `"x.h"` пробивают и лестницу, и окна модулей: их гейты читают каталог из пути.
 # В tests/ кавычками законно и имя соседнего `.inl` — сюита собирается включением.
-set(_inc_dirs "core|world|ecs|sim|game|app|render|input|audio")
-file(GLOB_RECURSE _inc_files
-    "${GIGA_ROOT}/src/*.cpp" "${GIGA_ROOT}/src/*.h" "${GIGA_ROOT}/src/*.inl"
-    "${GIGA_ROOT}/tests/*.cpp" "${GIGA_ROOT}/tests/*.h" "${GIGA_ROOT}/tests/*.inl"
-    "${GIGA_ROOT}/tools/*.cpp")
-set(_inc_seen 0)
-foreach(_file IN LISTS _inc_files)
-    file(RELATIVE_PATH _rel "${GIGA_ROOT}" "${_file}")
-    file(STRINGS "${_file}" _incs REGEX "^[ \t]*#[ \t]*include" ENCODING UTF-8)
-    foreach(_l IN LISTS _incs)
-        math(EXPR _inc_seen "${_inc_seen} + 1")
-        set(_bad "")
-        if(_l MATCHES "\\.\\.")
-            set(_bad "«..» в пути включения")
-        elseif(_l MATCHES "^[ \t]*#[ \t]*include[ \t]*<(${_inc_dirs})/")
-            set(_bad "проектный каталог в угловых скобках — пиши \"<каталог>/…\"")
-        elseif(_l MATCHES "^[ \t]*#[ \t]*include[ \t]*\"")
-            if(NOT _l MATCHES "^[ \t]*#[ \t]*include[ \t]*\"(${_inc_dirs})/[A-Za-z0-9_/]+\\.(h|inl)\"")
-                if(NOT (_rel MATCHES "^tests/" AND _l MATCHES "^[ \t]*#[ \t]*include[ \t]*\"[A-Za-z0-9_]+\\.inl\""))
-                    set(_bad "кавычки — только проект в форме \"<каталог>/…\", чужое — в угловых скобках")
-                endif()
-            endif()
-        endif()
-        if(NOT _bad STREQUAL "")
-            string(STRIP "${_l}" _ls)
-            list(APPEND GIGA_FAILURES "${_rel}: ${_bad}: ${_ls}")
-        endif()
-    endforeach()
-endforeach()
+if(_inc_form_failures)
+    list(APPEND GIGA_FAILURES ${_inc_form_failures})
+endif()
 if(_inc_seen LESS 500)
     list(APPEND GIGA_FAILURES "правило формы включения: строк #include ${_inc_seen} — разбор ослеп")
 endif()
@@ -1438,7 +1612,7 @@ set(GIGA_TRIPLE_HITS "")   # "<sig>@@@<relpath>:<line>" — sig plus the exact s
 set(GIGA_TRIPLE_SIGS "")   # "<relpath>|wrapped=..|raw=.." — one entry per finding
 set(GIGA_TRIPLE_WINDOWS 0)
 
-foreach(_file IN LISTS GIGA_TRIPLE_FILES)
+foreach(_file IN LISTS _cand_wrap_delta)
     _giga_read_lines("${_file}" _lines)
     # Candidate lines first, so the windowing below touches only the ~150
     # wrap_delta sites instead of every line of every file.
@@ -1857,9 +2031,7 @@ else()
 endif()
 set(_giga_cl_seen "")
 set(_giga_cl_hits 0)
-file(GLOB_RECURSE _giga_cl_files
-    "${GIGA_ROOT}/src/*.cpp" "${GIGA_ROOT}/src/*.h" "${GIGA_ROOT}/src/*.inl")
-foreach(_f IN LISTS _giga_cl_files)
+foreach(_f IN LISTS _cand_mobkind)
     file(RELATIVE_PATH _rel "${GIGA_ROOT}" "${_f}")
     if(_rel MATCHES "^src/game/floors/" OR _rel MATCHES "_table\\.cpp$")
         continue()
@@ -1868,7 +2040,7 @@ foreach(_f IN LISTS _giga_cl_files)
     if(NOT _giga_cl_raw MATCHES "MobKind::[A-Z]")
         continue()
     endif()
-    _giga_read_lines("${_f}" _giga_cl_lines)
+    _giga_split_lines(_giga_cl_raw _giga_cl_lines)
     set(_ln 0)
     foreach(_l IN LISTS _giga_cl_lines)
         math(EXPR _ln "${_ln} + 1")
@@ -1999,11 +2171,12 @@ set(_gc_tails 0)
 set(_gc_judged 0)
 set(_gc_gen_n 0)
 foreach(_f IN LISTS _gc_files)
-    file(READ "${GIGA_ROOT}/${_f}" _b)
-    if(_b MATCHES "^// GENERATED by tools/gen_[a-z_]+\\.py")
+    file(READ "${GIGA_ROOT}/${_f}" _head LIMIT 64)
+    if(_head MATCHES "^// GENERATED by tools/gen_[a-z_]+\\.py")
         math(EXPR _gc_gen_n "${_gc_gen_n} + 1")
         continue()
     endif()
+    file(READ "${GIGA_ROOT}/${_f}" _b)
     math(EXPR _gc_judged "${_gc_judged} + 1")
     string(REPLACE ";" "," _b "\n${_b}")
     string(REGEX REPLACE "\n[ \t]*//[ \t]*giga-check:[^\n]*" "\n" _b "${_b}")
@@ -2049,8 +2222,7 @@ message("GIGA_COMMENTS files=${_gc_judged} generated=${_gc_gen_n} lines=${_gc_li
 # Сценарий стенда — слова консоли в --exec, не ветка в оболочке; счёт равен потолку, на нуле — стена.
 set(GIGA_ACTIONS_CEILING 0)
 set(_ga_n 0)
-file(GLOB_RECURSE _ga_files "${GIGA_ROOT}/src/*.h" "${GIGA_ROOT}/src/*.cpp" "${GIGA_ROOT}/src/*.inl")
-foreach(_f IN LISTS _ga_files)
+foreach(_f IN LISTS _cand_actions)
     file(READ "${_f}" _b)
     string(REPLACE ";" "," _b "${_b}")
     string(REGEX MATCHALL "shotAction|\"--action\"" _m "${_b}")

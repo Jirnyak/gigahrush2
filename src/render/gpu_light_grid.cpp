@@ -88,6 +88,7 @@ bool GpuLightGrid::init(VulkanDevice* dev, const char* shaderDir) {
 
     stagingLights_.resize(kRootLights);
     staticAliveBits_.clear();
+    uploadedStaticIntensity_.clear();
     uploadedDynLights_.clear();
     uploadedDynLights_.reserve(256u);
     touchedDynBuckets_.clear();
@@ -96,11 +97,8 @@ bool GpuLightGrid::init(VulkanDevice* dev, const char* shaderDir) {
     bakedRegions_.reserve(kPatchMaxCells);
     lastUploadedStatic_ = 0;
     lastUploadedDynamic_ = 0;
-    dirtyStaticLo_ = UINT32_MAX;
-    dirtyStaticHi_ = 0;
     lastRayOverride_ = UINT32_MAX;
     staticTableDirty_ = true;
-    staticIntensityDirty_ = true;
     cellOverflow_ = 0;
     cellOverflowPeak_ = 0;
     overflowFrames_ = 0;
@@ -319,20 +317,13 @@ void GpuLightGrid::set_static_table(const GpuPointLight* base, uint32_t n) noexc
     staticCount_ = n;
     dynamicCount_ = 0;
     staticTableDirty_ = true;
-    staticIntensityDirty_ = true;
-    dirtyStaticLo_ = 0u;
-    dirtyStaticHi_ = n;
+    uploadedStaticIntensity_.assign(n, -1.0f);
 }
 
 void GpuLightGrid::set_static_intensity(uint32_t slot, float intensity) noexcept {
     if (slot >= staticCount_ || slot >= stagingLights_.size()) return; // kNoLightSlot и чужой слой падают сюда
     if (!std::isfinite(intensity) || intensity <= 0.0f) intensity = 0.0f;
-    if (stagingLights_[slot].colorIntensity.w != intensity) {
-        stagingLights_[slot].colorIntensity.w = intensity;
-        staticIntensityDirty_ = true;
-        if (slot < dirtyStaticLo_) dirtyStaticLo_ = slot;
-        if (slot + 1u > dirtyStaticHi_) dirtyStaticHi_ = slot + 1u;
-    }
+    stagingLights_[slot].colorIntensity.w = intensity;
 }
 
 float GpuLightGrid::staged_intensity(uint32_t slot) const noexcept {
@@ -345,13 +336,7 @@ void GpuLightGrid::clear_lights() noexcept {
     const uint32_t n = static_cast<uint32_t>(
         std::min<std::size_t>(staticCount_, stagingLights_.size()));
     for (uint32_t i = 0; i < n; ++i) {
-        float& w = stagingLights_[i].colorIntensity.w;
-        if (w != 0.0f) {
-            w = 0.0f;
-            staticIntensityDirty_ = true;
-            if (i < dirtyStaticLo_) dirtyStaticLo_ = i;
-            if (i + 1u > dirtyStaticHi_) dirtyStaticHi_ = i + 1u;
-        }
+        stagingLights_[i].colorIntensity.w = 0.0f;
     }
     dynamicCount_ = 0;
     overflowDropped_ = 0;
@@ -629,11 +614,34 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
     if (staticCount_ > 0) {
         // Интенсивности статичных ламп живут в светобуфере и читаются шейдером
         // мимо сетки: копируем их только при реальном изменении, не каждый кадр
-        const bool fullStaticCopy = staticTableDirty_ || staticCountChanged;
-        const bool staticIntensityChanged = staticIntensityDirty_ || fullStaticCopy;
-        uint32_t copyLo = fullStaticCopy ? 0u : std::min(dirtyStaticLo_, staticCount_);
-        uint32_t copyHi = fullStaticCopy ? staticCount_ : std::min(dirtyStaticHi_, staticCount_);
-        if (staticIntensityChanged) {
+        const bool fullStaticCopy =
+            staticTableDirty_ || staticCountChanged ||
+            uploadedStaticIntensity_.size() != staticCount_;
+        if (fullStaticCopy) {
+            const std::size_t bytes =
+                static_cast<std::size_t>(staticCount_) * sizeof(GpuPointLight);
+            std::memcpy(lightDst, stagingLights_.data(), bytes);
+            uploadedStaticIntensity_.resize(staticCount_);
+            for (uint32_t i = 0; i < staticCount_; ++i) {
+                uploadedStaticIntensity_[i] = stagingLights_[i].colorIntensity.w;
+            }
+        } else {
+            uint32_t copyLo = UINT32_MAX;
+            uint32_t copyHi = 0u;
+            for (uint32_t i = 0; i < staticCount_; ++i) {
+                const float w = stagingLights_[i].colorIntensity.w;
+                if (w != uploadedStaticIntensity_[i]) {
+                    uploadedStaticIntensity_[i] = w;
+                    if (i < copyLo) copyLo = i;
+                    copyHi = i + 1u;
+                    if (!staticGridDirty) {
+                        const bool alive = w > kTombstoneIntensity;
+                        const bool wasAlive =
+                            ((staticAliveBits_[i >> 6u] >> (i & 63u)) & 1ull) != 0ull;
+                        if (alive != wasAlive) staticGridDirty = true;
+                    }
+                }
+            }
             if (copyLo < copyHi) {
                 const std::size_t off =
                     static_cast<std::size_t>(copyLo) * sizeof(GpuPointLight);
@@ -641,26 +649,9 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
                     static_cast<std::size_t>(copyHi - copyLo) * sizeof(GpuPointLight);
                 std::memcpy(lightDst + off, stagingLights_.data() + copyLo, bytes);
             }
-            staticIntensityDirty_ = false;
-            dirtyStaticLo_ = UINT32_MAX;
-            dirtyStaticHi_ = 0u;
-        }
-        if (!staticGridDirty && staticIntensityChanged && copyLo < copyHi) {
-            for (uint32_t i = copyLo; i < copyHi; ++i) {
-                const bool alive =
-                    stagingLights_[i].colorIntensity.w > kTombstoneIntensity;
-                const bool wasAlive =
-                    ((staticAliveBits_[i >> 6u] >> (i & 63u)) & 1ull) != 0ull;
-                if (alive != wasAlive) {
-                    staticGridDirty = true;
-                    break;
-                }
-            }
         }
     } else {
-        staticIntensityDirty_ = false;
-        dirtyStaticLo_ = UINT32_MAX;
-        dirtyStaticHi_ = 0u;
+        uploadedStaticIntensity_.clear();
     }
 
     bool dynGeomChanged =
@@ -938,14 +929,14 @@ void GpuLightGrid::destroy() noexcept {
     stagingLights_.shrink_to_fit();
     staticAliveBits_.clear();
     staticAliveBits_.shrink_to_fit();
+    uploadedStaticIntensity_.clear();
+    uploadedStaticIntensity_.shrink_to_fit();
     uploadedDynLights_.clear();
     uploadedDynLights_.shrink_to_fit();
     touchedDynBuckets_.clear();
     touchedDynBuckets_.shrink_to_fit();
     staticCount_ = 0;
     dynamicCount_ = 0;
-    dirtyStaticLo_ = UINT32_MAX;
-    dirtyStaticHi_ = 0;
     lastUploadedStatic_ = 0;
     lastUploadedDynamic_ = 0;
     lastRayOverride_ = UINT32_MAX;
@@ -958,7 +949,6 @@ void GpuLightGrid::destroy() noexcept {
     bakedGen_ = 0;
     dynBucketOverflowFrames_ = 0;
     staticTableDirty_ = true;
-    staticIntensityDirty_ = true;
     bakedDirtyForDispatch_ = false;
     gridEverDispatched_ = false;
     gridDispatchedLastFrame_ = false;
