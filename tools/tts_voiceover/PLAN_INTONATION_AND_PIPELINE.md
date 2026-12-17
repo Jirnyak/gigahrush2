@@ -19,6 +19,13 @@ Restart recipe (detached, survives IDE restarts):
 `Invoke-CimMethod Win32_Process Create 'pythonw.exe -u C:\AI_Models\TTS\run_full_voiceover_pipeline.py'`.
 Never kill workers with a `CommandLine -match` that also matches your own shell command line (it kills the shell; it happened twice).
 
+## 0a. Owner decisions (2026-12-18 00:02)
+1. EN render: **option A**, let the flat EN finish; intonation work is for later (P3, after the render).
+2. Recording: the owner will record emotional takes for the seed voices; written brief:
+   [RECORDING_BRIEF_FOR_OWNER.md](RECORDING_BRIEF_FOR_OWNER.md), validator `check_recordings.py`.
+3. Whisper: **post-processing** (P4), not recorded/generated whisper refs. Prototype `whisper_convert.py` already built, see P4.
+4. Flagged-clip speed-up (open question 3 below) was not answered yet.
+
 ---------------------------------------------------------------------------------------------------
 
 ## 1. Findings (measured, not heard)
@@ -141,10 +148,19 @@ Numbers are targets chosen from the baseline spread, not literature values; adju
 3.4 Render impact: cache key must include the ref id → full re-render. Measured costs: RU F5 mean 5.3 s/clip
 (median 4 s, 1857-clip sample) → ≈ 5 h; EN Chatterbox ≈ 5–8 s/clip → ≈ 5–8 h. Pilot on 4 voices first, ~100 lines, listen, then commit to the full run.
 
-### P4. Real whisper by LPC noise excitation (post-process, ~1 day of work)
-For `whisper` clips: LPC/Praat source-filter analysis, replace the glottal excitation with noise, keep formants and envelope,
-then loudnorm to the whisper target. This changes the thing a listener actually hears (voicing), unlike F0 scaling.
-Acceptance: median HNR ≤ 5 dB on HIDE, ASR CER does not degrade by more than +5 pts, owner listening test. Fallback: P3 whisper refs.
+### P4. Real whisper by LPC noise excitation (post-process) — DECIDED, prototype built
+For `whisper` clips (HIDE; FEAR as a partial blend): LPC source-filter analysis (order 22, 25 ms Hann frames, 6.25 ms hop),
+replace the glottal excitation by noise filtered through the same LPC envelope with the frame energy preserved, de-emphasis + slight
+high-frequency lift, then loudnorm to the whisper target. This changes what a listener actually hears (voicing), unlike F0 scaling (section 2).
+
+**Prototype result** (`whisper_convert.py`, 8 RU `HIDE` clips, one per voice, signal measurements only):
+voiced-frame fraction median 0.58 → 0.01, HNR median 13.2 dB → −0.8 dB (a real whisper sits near 0–5 dB),
+faster-whisper-small CER 0.00 → 0.18 (individual clips 0.04–0.80). Part of the CER loss is the ASR model itself being poor on whispered speech,
+part may be real intelligibility loss from the synthesis; **not yet judged by ear** — listening page: `C:\AI_Models\TTS\audition\whisper_ab\index.html`
+(per-clip metrics are printed under each pair). The owner must confirm: (a) it sounds like a whisper, (b) words stay understandable.
+Next steps if (a)+(b) pass: tune order/tilt on the worst-CER clips, add a `whisper_amount` blend (0.5 for FEAR), apply as a pack-stage
+post-pass on cached OGGs (decode → convert → re-encode Opus; one extra lossy generation at 28 kbps) or inside `encode_opus_48k` before the next re-render.
+Acceptance: median HNR ≤ 5 dB on HIDE/whisper, CER (ASR large-v3-class, not small) degradation ≤ +10 pts vs the normal take, owner listening test.
 
 ### P5. Chatterbox parameter sweep (after the render, GPU needed)
 8 lines × 6 emotion classes × grid `exaggeration` {0.35, 0.6, 0.85, 1.1} × `cfg_weight` {0.2, 0.35, 0.5} × `temperature`
@@ -176,7 +192,7 @@ leaderboards (WER) say nothing about acting or Russian stress, so they are not a
 ---------------------------------------------------------------------------------------------------
 
 ## 4. Open decisions for the owner
-1. P0: option A (finish flat EN) or B (stop EN, refs first)?
-2. P3 source 1: will the owner record emotional takes for the 5 seed voices?
-3. May `flagged` clips be re-rendered with +10…14 % speed (P1), or must the slow drawl stay for cultists?
-4. Whisper: LPC post-process (P4) vs only emotional refs (P3)?
+1. ~~P0: A or B~~ → A chosen.
+2. ~~Recording~~ → yes, brief written. Pending: the recordings themselves.
+3. May `flagged` clips be re-rendered with +10…14 % speed (P1), or must the slow drawl stay for cultists? (open)
+4. ~~Whisper~~ → post-processing; pending the owner's ear check of the prototype.

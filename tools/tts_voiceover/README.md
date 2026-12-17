@@ -40,3 +40,8 @@ The running pipeline still executes from `C:\AI_Models\TTS`; this folder is the 
   gate (Chatterbox VoiceEncoder cosine) → re-render RU+EN.
 - Re-render the 49 flagged RU clips faster; stop packing flagged clips.
 - Regression check: same seed/text old-vs-fixed Chatterbox must match (run when GPU is free).
+
+## Owner documents
+- [PLAN_INTONATION_AND_PIPELINE.md](PLAN_INTONATION_AND_PIPELINE.md): findings, decisions, proposals P0-P8
+- [RECORDING_BRIEF_FOR_OWNER.md](RECORDING_BRIEF_FOR_OWNER.md): recording spec for the emotional takes (RU, for the owner), validate with `check_recordings.py`
+- `whisper_convert.py`: LPC noise-excitation whisper post-process prototype (decided approach for whisper, see plan P4)
