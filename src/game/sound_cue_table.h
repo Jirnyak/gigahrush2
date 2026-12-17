@@ -12,7 +12,7 @@
 
 namespace giga::game {
 
-inline constexpr std::size_t kSoundCueCount = 42u;
+inline constexpr std::size_t kSoundCueCount = 57u;
 
 enum class CueFrom : std::uint8_t { Start, End };
 
@@ -26,7 +26,7 @@ struct SoundCue {
 inline constexpr std::size_t kSoundCueActions = 18u;
 static_assert(kSoundCueActions <= kActionCount, "sound_cue_table.h is stale against actions.csv");
 
-inline constexpr std::array<std::uint16_t, kSoundCueActions + 1> kSoundCueBegin = {0u, 31u, 39u, 39u, 39u, 39u, 39u, 39u, 40u, 41u, 41u, 41u, 41u, 41u, 41u, 41u, 41u, 41u, 42u};
+inline constexpr std::array<std::uint16_t, kSoundCueActions + 1> kSoundCueBegin = {0u, 42u, 54u, 54u, 54u, 54u, 54u, 54u, 55u, 56u, 56u, 56u, 56u, 56u, 56u, 56u, 56u, 56u, 57u};
 
 inline constexpr std::array<SoundCue, kSoundCueCount> kSoundCues = {{
     // shoot *: выстрел в первый тик спуска: ствол без своих строк звучит как ПМ
@@ -91,6 +91,28 @@ inline constexpr std::array<SoundCue, kSoundCueCount> kSoundCues = {{
     {412u, 0u, SoundRow::Shot, CueFrom::Start},
     // shoot tt_pistol: звон стреляной гильзы 7.62×25 о бетон
     {412u, 0u, SoundRow::Casing, CueFrom::End},
+    // shoot plasma: магнитоплазменный разряд
+    {275u, 0u, SoundRow::ShotPlasma, CueFrom::Start},
+    // shoot gauss: гиперзвуковой выстрел рельсотрона
+    {160u, 0u, SoundRow::ShotGauss, CueFrom::Start},
+    // shoot ato41_atomic_flamer: термический импульс АТО-41
+    {37u, 0u, SoundRow::ShotEnergyHeavy, CueFrom::Start},
+    // shoot bau69: тяжёлый сгусток БАУ-69
+    {44u, 0u, SoundRow::ShotEnergyHeavy, CueFrom::Start},
+    // shoot grn420_gravizhernov: гравиимпульс ГРН-420
+    {174u, 0u, SoundRow::ShotEnergyHeavy, CueFrom::Start},
+    // shoot gravity_beam_emitter: сверхскоростной гравилуч
+    {170u, 0u, SoundRow::ShotEnergyHeavy, CueFrom::Start},
+    // shoot losyash_rifle: тяжёлый полимерный болт
+    {222u, 0u, SoundRow::Shot762x54r, CueFrom::Start},
+    // shoot ppsh: очередь ППШ-41
+    {280u, 0u, SoundRow::ShotSmg, CueFrom::Start},
+    // shoot slyoznev_pps41: очередь ППС-41
+    {386u, 0u, SoundRow::ShotSmg, CueFrom::Start},
+    // shoot zatychkin_pistol: автоматический пистолет 9х18
+    {436u, 0u, SoundRow::ShotSmg, CueFrom::Start},
+    // shoot nagant: тугой выстрел нагана
+    {243u, 0u, SoundRow::ShotSmg, CueFrom::Start},
     // reload *: любой ствол без своих строк: магазин вынут
     {0u, 150u, SoundRow::MagOut, CueFrom::Start},
     // reload *: магазин вставлен до контакта, который его набивает
@@ -107,6 +129,14 @@ inline constexpr std::array<SoundCue, kSoundCueCount> kSoundCues = {{
     {87u, 350u, SoundRow::MagIn, CueFrom::Start},
     // reload chizh3_shotgun: передёргивание цевья по завершении перезарядки помпы
     {87u, 0u, SoundRow::PumpRack, CueFrom::End},
+    // reload plasma: плазмаган: сброс и подзарядка конденсаторного блока
+    {275u, 180u, SoundRow::ElectricArc, CueFrom::Start},
+    // reload plasma: плазмаган: защёлка энергоячейки
+    {275u, 0u, SoundRow::MagIn, CueFrom::End},
+    // reload gauss: рельсотрон: высоковольтный заряд шины
+    {160u, 200u, SoundRow::ElectricArc, CueFrom::Start},
+    // reload gauss: рельсотрон: фиксация кассеты энергоячеек
+    {160u, 0u, SoundRow::Bolt, CueFrom::End},
     // meal *: жевание еды при начале трапезы (любой паёк или место)
     {0u, 0u, SoundRow::Eat, CueFrom::Start},
     // sip *: глотки воды при начале питья (фляга или раковина)

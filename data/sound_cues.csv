@@ -41,3 +41,18 @@ shoot,makarov,shot,start,0,выстрел ПМ 9×18
 shoot,makarov,casing,end,0,звон стреляной гильзы 9×18 о бетон
 shoot,tt_pistol,shot,start,0,выстрел ТТ-33 7.62×25
 shoot,tt_pistol,casing,end,0,звон стреляной гильзы 7.62×25 о бетон
+shoot,plasma,shot_plasma,start,0,магнитоплазменный разряд
+shoot,gauss,shot_gauss,start,0,гиперзвуковой выстрел рельсотрона
+shoot,ato41_atomic_flamer,shot_energy_heavy,start,0,термический импульс АТО-41
+shoot,bau69,shot_energy_heavy,start,0,тяжёлый сгусток БАУ-69
+shoot,grn420_gravizhernov,shot_energy_heavy,start,0,гравиимпульс ГРН-420
+shoot,gravity_beam_emitter,shot_energy_heavy,start,0,сверхскоростной гравилуч
+shoot,losyash_rifle,shot_762x54r,start,0,тяжёлый полимерный болт
+shoot,ppsh,shot_smg,start,0,очередь ППШ-41
+shoot,slyoznev_pps41,shot_smg,start,0,очередь ППС-41
+shoot,zatychkin_pistol,shot_smg,start,0,автоматический пистолет 9х18
+shoot,nagant,shot_smg,start,0,тугой выстрел нагана
+reload,plasma,electric_arc,start,180,плазмаган: сброс и подзарядка конденсаторного блока
+reload,plasma,mag_in,end,0,плазмаган: защёлка энергоячейки
+reload,gauss,electric_arc,start,200,рельсотрон: высоковольтный заряд шины
+reload,gauss,bolt,end,0,рельсотрон: фиксация кассеты энергоячеек

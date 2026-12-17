@@ -8,7 +8,7 @@
 
 namespace giga::game {
 
-inline constexpr std::uint8_t kSoundCount = 68u;
+inline constexpr std::uint8_t kSoundCount = 72u;
 inline constexpr std::uint8_t kSoundPartialMax = 8u;
 inline constexpr std::uint8_t kSoundTakeMax = 12u;
 
@@ -81,6 +81,10 @@ enum class SoundRow : std::uint8_t {
     HermeticSlam,
     Casing,
     PumpRack,
+    ShotSmg,
+    ShotPlasma,
+    ShotGauss,
+    ShotEnergyHeavy,
     Count
 };
 
@@ -246,6 +250,14 @@ inline constexpr SoundDef kSoundDefs[kSoundCount] = {
     {"casing", 62.0f, 280u, 5u, 4u, {"weapons/casing_concrete_01.wav", "weapons/casing_concrete_02.wav", "weapons/casing_concrete_03.wav", "weapons/casing_concrete_04.wav"}, 3100.0f, 1.0f, 0.02f, 10.0f, 215u, 0.06f, 1.8f, 0.0f, 3u, {{1.0f, 0.18f, 18.0f}, {1.72f, 0.14f, 14.0f}, {2.85f, 0.08f, 10.0f}}},
     // container: перезарядка помпового цевья дробовика (два такта): 74 дБА на 1 м (~5 м тревоги), чистый CC0
     {"pump_rack", 74.0f, 720u, 5u, 3u, {"weapons/pump_rack_01.wav", "weapons/pump_rack_02.wav", "weapons/pump_rack_03.wav"}, 740.0f, 0.96f, 0.1f, 45.0f, 660u, 0.04f, 1.5f, 0.0f, 3u, {{1.0f, 0.2f, 28.0f}, {2.6f, 0.14f, 18.0f}, {4.9f, 0.08f, 12.0f}}},
+    // weapon_fire: сухая быстрая очередь ПП и длинноствольного пистолета: 128 дБ на 1 м
+    {"shot_smg", 128.0f, 2600u, 1u, 4u, {"shots/9x18_01.wav", "shots/9x18_02.wav", "shots/9x18_03.wav", "shots/9x18_04.wav"}, 135.0f, 1.0f, 0.19f, 32.0f, 145u, 0.04f, 1.0f, 0.0f, 2u, {{1.0f, 0.26f, 65.0f}, {2.2f, 0.32f, 5.0f}}},
+    // weapon_fire: разряд магнитоплазмы (синтез): резкий высокочастотный схлоп дуги с нисходящим свистом и хрипом плазменного канала, 139 дБ на 1 м
+    {"shot_plasma", 139.0f, 3000u, 1u, 0u, {}, 1200.0f, 0.28f, 0.22f, 65.0f, 260u, 0.04f, 1.0f, 0.0f, 4u, {{1.0f, 0.42f, 95.0f}, {1.5f, 0.32f, 70.0f}, {2.25f, 0.22f, 45.0f}, {4.1f, 0.14f, 25.0f}}},
+    // weapon_fire: выстрел рельсотрона (синтез): гиперзвуковой щелчок снаряда и короткий конденсаторный удар, 144 дБ на 1 м
+    {"shot_gauss", 144.0f, 3400u, 1u, 0u, {}, 2100.0f, 0.45f, 0.34f, 42.0f, 290u, 0.03f, 1.0f, 0.0f, 4u, {{0.08f, 0.46f, 110.0f}, {1.0f, 0.38f, 45.0f}, {2.4f, 0.26f, 25.0f}, {5.2f, 0.18f, 14.0f}}},
+    // weapon_fire: импульс тяжёлых опытных установок (синтез): низкий басовый провал и плазменный сброс, 146 дБ на 1 м
+    {"shot_energy_heavy", 146.0f, 3600u, 1u, 0u, {}, 680.0f, 0.32f, 0.28f, 95.0f, 360u, 0.03f, 1.2f, 0.0f, 4u, {{0.25f, 0.48f, 180.0f}, {1.0f, 0.36f, 110.0f}, {2.1f, 0.24f, 65.0f}, {4.4f, 0.16f, 30.0f}}},
 };
 
 inline const SoundDef& sound_def(SoundRow r) {

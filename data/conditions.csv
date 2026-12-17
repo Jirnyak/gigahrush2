@@ -151,3 +151,5 @@ has_cleaning_kit,bag:self:cleaning_kit:1,в сумке есть чистящий
 has_blueprint_t1,bag:self:blueprint_t1_folder:1,в сумке есть папка чертежей базового ремонта
 has_ammo_coupon_9mm,bag:self:ammo_coupon_9mm:1,в сумке есть патронный корешок на девять миллиметров
 has_homemade_ammo_manual,bag:self:homemade_ammo_instruction:1,в сумке есть инструкция кустарных патронов
+holding_plasma,worn:self:plasma:1,в слоте хвата держится магнитоплазменный излучатель
+holding_gauss,worn:self:gauss:1,в слоте хвата держится рельсотрон Гаусса

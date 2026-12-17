@@ -253,3 +253,9 @@ build_ascetic_fast,Голодный пост,upkeep,inv,0.40,,,,билд-пер�
 build_ascetic_cost,Сухие руки,force,pct,-0.15,,,,цена билд-перка: -15% силы ног и хвата
 build_storm_hunter,Хищник Самосбора,speed,pct,0.34,,samosbor_active,,билд-перк: +34% скорости в активном Самосборе (в связке с Сердечным Зажимом)
 build_hermetic_calm,Холод гермозоны,psimax,pct,0.35,,in_hermetic,,билд-перк: +35% запаса ПСИ внутри гермозоны (гасит цену Сердечного Зажима)
+makarov_aim,Выдержка ПМ,spread,inv,0.30,,armed_firearm_pistol,,перк: -23% разброса стрельбы с ПМ
+makarov_snap,Короткий спуск ПМ,cooldown,inv,0.25,,armed_firearm_pistol,,перк: -20% отката выстрела с ПМ
+ak47_burst,Отсечка Калашникова,spread,inv,0.30,,armed_firearm_rifle,,перк: -23% разброса очереди с АК
+chizh_pump,Ход цевья,cooldown,inv,0.25,,armed_firearm_chizh,,перк: -20% отката помпы ЧИЖ
+plasma_focus,Магнитный фокус,spread,inv,0.35,,holding_plasma,,перк: -26% разброса магнитоплазмы
+gauss_cap,Быстрый накопитель,cooldown,inv,0.25,,holding_gauss,,перк: -20% отката выстрела рельсотрона

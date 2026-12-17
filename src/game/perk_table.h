@@ -13,7 +13,7 @@ namespace giga::game {
 
 using PerkId = std::uint16_t;
 inline constexpr PerkId kNoPerk = 0xFFFFu;
-inline constexpr std::size_t kPerkCount = 253;
+inline constexpr std::size_t kPerkCount = 259;
 inline constexpr std::size_t kPerkEffectsMax = 3;
 static_assert(kPerkCount <= kNoPerk, "PerkId loops p < kPerkCount never end past kNoPerk");
 
@@ -278,6 +278,12 @@ inline constexpr std::array<PerkDef, kPerkCount> kPerkTable = {{
     PerkDef{{218, 216, kNoEffect}, kNoPerk, 4u, 34},  // sector_warden_1: [ПСИ-Шов] мешаешь тяжёлые пластины с одеждой тихих без потери опоры: +32% силы ног и хвата в тяжёлой броне, +24% ПСИ в рясе тихих; нужна воля 2+
     PerkDef{{219, 205, kNoEffect}, 250, 3u, 18},  // sector_warden_2: [ПСИ-Шов] подогнал ремни стальной брони и прицел под луч ФОС: +30% переносимого веса в тяжёлой броне, -23% разброса с фонарём ФОС; нужны сила и интеллект 3+
     PerkDef{{217, 220, kNoEffect}, 251, 2u, 67},  // sector_warden_3: [ПСИ-Шов] перекусываешь цепи внизу и держишь тихий гул в узде: +24% запаса ПСИ в рясе тихих, +34% ближнего урона с болторезом; нужны интеллект и воля 3+
+    PerkDef{{254, 67, kNoEffect}, kNoPerk, 4u, kNoCond},  // pistol_sidearm_1: [Штурмовик] ровная хватка короткого ствола: -23% разброса с ПМ и +18% силы ног и хвата
+    PerkDef{{255, 186, kNoEffect}, 253, 3u, 6},  // pistol_sidearm_2: [Штурмовик] выхватываешь ПМ и бьёшь без паузы: -20% отката с ПМ и -14% общего отката; нужна ловкость 4+
+    PerkDef{{256, 257, kNoEffect}, kNoPerk, 4u, 14},  // assault_ak_1: [Штурмовик] уверенный ход с автоматом и помпой: -23% разброса с Калашниковым и -20% отката с ЧИЖом; нужны сила и ловкость 2+
+    PerkDef{{62, 50, kNoEffect}, 255, 2u, 9},  // assault_ak_2: [Штурмовик] держишь порог очередью в плотном контакте: -19% отката в гермозоне и +15% здоровья; нужна сила 4+
+    PerkDef{{258, 53, kNoEffect}, kNoPerk, 2u, 12},  // hightech_emitter_1: [Слесарь] держишь катушки излучателя без расплыва: -26% разброса плазмы и +18% запаса ПСИ; нужен интеллект 4+
+    PerkDef{{259, 208, kNoEffect}, 257, 1u, 13},  // hightech_emitter_2: [Слесарь] сбрасываешь остаточный заряд рельсы на ходу: -20% отката рельсотрона и +30% ПСИ у терминала; нужен интеллект 6+
 }};
 
 inline constexpr std::array<const char*, kPerkCount> kPerkIds = {{
@@ -534,6 +540,12 @@ inline constexpr std::array<const char*, kPerkCount> kPerkIds = {{
     "sector_warden_1",
     "sector_warden_2",
     "sector_warden_3",
+    "pistol_sidearm_1",
+    "pistol_sidearm_2",
+    "assault_ak_1",
+    "assault_ak_2",
+    "hightech_emitter_1",
+    "hightech_emitter_2",
 }};
 
 inline constexpr std::array<const char*, kPerkCount> kPerkNames = {{
@@ -790,6 +802,12 @@ inline constexpr std::array<const char*, kPerkCount> kPerkNames = {{
     "Боец перешейка",
     "Разгрузка пластин",
     "Страж глубинных швов",
+    "Табельный ПМ",
+    "Быстрый добор",
+    "Проходной калибр",
+    "Прорыв в броне",
+    "Магнитный фокус",
+    "Разгон шины",
 }};
 
 } // namespace giga::game
