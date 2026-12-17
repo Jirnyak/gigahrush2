@@ -177,18 +177,20 @@ def run_vc(args: argparse.Namespace) -> int:
                 need_f5 = args.force or not (f5_out.exists() and f5_out.stat().st_size > 4096)
 
                 if need_full:
-                    with torch.inference_mode():
+                    with torch.no_grad(), torch.inference_mode():
                         wav = vc.generate(audio=item["raw_wav"])
                     sf.write(str(tmp_wav), wav.squeeze().cpu().numpy(), vc.sr, subtype="PCM_16")
+                    del wav
                     full_dur = normalize_24k(tmp_wav, full_out, emo)
                 else:
                     full_dur = round(float(sf.info(str(full_out)).duration), 3)
 
                 if item["pause_trimmed"]:
                     if need_f5:
-                        with torch.inference_mode():
+                        with torch.no_grad(), torch.inference_mode():
                             wav_f5 = vc.generate(audio=item["f5_wav"])
                         sf.write(str(tmp_wav), wav_f5.squeeze().cpu().numpy(), vc.sr, subtype="PCM_16")
+                        del wav_f5
                         f5_dur = normalize_24k(tmp_wav, f5_out, emo)
                     else:
                         f5_dur = round(float(sf.info(str(f5_out)).duration), 3)
@@ -247,7 +249,13 @@ def run_vc(args: argparse.Namespace) -> int:
             # Checkpoint manifest & audit after every voice
             manifest["updated_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
             manifest["total_voices_in_bank"] = len(manifest["voices"])
-            BANK_MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+            _m_tmp = BANK_MANIFEST.with_suffix(".tmp")
+            _m_tmp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+            _m_tmp.replace(BANK_MANIFEST)
+            if args.out_manifest and args.out_manifest.resolve() != BANK_MANIFEST.resolve():
+                _o_tmp = args.out_manifest.with_suffix(".tmp")
+                _o_tmp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+                _o_tmp.replace(args.out_manifest)
             VC_AUDIT_PATH.write_text(json.dumps(audit, ensure_ascii=False, indent=2), encoding="utf-8")
             if (REPO_TTS / "audit").exists():
                 (REPO_TTS / "audit" / "emotion_bank_manifest.json").write_text(
@@ -270,6 +278,12 @@ def main() -> int:
     ap.add_argument("--voices", type=str, default="", help="Comma-separated subset of voice_ids")
     ap.add_argument("--force", action="store_true", help="Overwrite existing converted takes")
     ap.add_argument("--dry-run", action="store_true", help="Validate targets and counts without loading GPU models")
+    ap.add_argument(
+        "--out-manifest",
+        type=Path,
+        default=REF_ROOT / "emotion_bank_full_28.json",
+        help="Additional mirror manifest path (default: user_emotion_refs/emotion_bank_full_28.json)",
+    )
     args = ap.parse_args()
     return run_vc(args)
 
