@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 
 #include "core/table_guard.h"
@@ -23,11 +24,27 @@ struct FoeMasks;
 struct MobRef;
 struct ZoneNav;
 struct SoundField;
+struct LightVisBake;
+struct LampTable;
 
-inline constexpr float kWitnessSightM = 25.0f;
-inline constexpr float kGazeCosHalfAngle = 0.7071068f;  // cos 45°
+inline constexpr float kMonsterSightM = 20.0f;
+inline constexpr float kHumanSightM = 25.0f;
+inline constexpr float kGazeCosHalfAngle = 0.7071068f;
+inline constexpr float kLightDarkFloor = 0.12f;
+inline constexpr float kLightHalfSat = 0.30f;
+
+inline float perceive_light_factor(float light) {
+    if (!std::isfinite(light) || !(light > 0.0f)) return kLightDarkFloor;
+    return kLightDarkFloor + (1.0f - kLightDarkFloor) * (light / (light + kLightHalfSat));
+}
 
 bool sight_blocked(const MacroGrid& grid, const vec3& eye, const vec3& at);
+
+bool perceive_sees(const Registry& reg, const MacroGrid& grid,
+                   Entity observer, Entity target, const vec3& targetPos,
+                   const vec3& targetEye, const GravityField* gravity,
+                   std::uint64_t tick, const LightVisBake* lightVis = nullptr,
+                   const LampTable* lamps = nullptr);
 
 enum class SenseClass : std::uint8_t { Monster = 0, Resident, Human, Count };
 constexpr std::size_t kSenseClassCount =
@@ -41,7 +58,11 @@ struct SenseRow {
     float hearingMult; // множитель радиуса слышимого шума
 };
 
-extern const SenseRow kSenseRows[kSenseClassCount];
+inline constexpr SenseRow kSenseRows[kSenseClassCount] = {
+    {SenseClass::Monster, "монстр", kMonsterSightM, kGazeCosHalfAngle, 1.0f},
+    {SenseClass::Resident, "житель", kHumanSightM, kGazeCosHalfAngle, 1.0f},
+    {SenseClass::Human, "человек", kHumanSightM, kGazeCosHalfAngle, 1.0f},
+};
 
 struct Senses {
     Entity foe = entt::null;     // ближайший ВОСПРИНЯТЫЙ враг (не ближайший вообще)
@@ -76,7 +97,9 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                            std::uint64_t tick, const GravityField* gravity,
                            const ZoneNav* zones = nullptr,
                            const SoundField* sound = nullptr,
-                           const SubField<std::uint16_t>* subMat = nullptr);
+                           const SubField<std::uint16_t>* subMat = nullptr,
+                           const LightVisBake* lightVis = nullptr,
+                           const LampTable* lamps = nullptr);
 
 } // namespace game
 } // namespace giga

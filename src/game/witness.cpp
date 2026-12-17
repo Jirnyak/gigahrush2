@@ -1,16 +1,16 @@
 #include "game/witness.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/combat.h"
-#include "game/embody.h"
+#include "game/effect.h"
 #include "game/noise.h"
 #include "game/npc_ref.h"
 #include "game/sound_field.h"
-#include "world/los.h"
 #include "world/types.h"
 #include "world/world.h"
 
@@ -38,10 +38,10 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
                          EventBus& bus, FloorRooms& rooms, Chronicle& chron,
                          const World& world, LayerId layer, std::int16_t floor,
                          std::uint64_t tick, const SoundField* sound,
-                         const SubField<CellType>* subMat) {
+                         const SubField<CellType>* subMat,
+                         const LightVisBake* lightVis,
+                         const LampTable* lamps) {
     WitnessTick out;
-    // «Верх» глаза свидетеля — кадр гравитации слоя (Ш2б: глаз один).
-    const GravityFrame gf = steer_frame_of(&world.gravity());
 
     if (tick % static_cast<std::uint64_t>(kSimHz) == 0) {
         for (RoomRecord& rec : rooms.records) {
@@ -131,9 +131,14 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         bool anyWitness = false;
         const SoundRow deedSound = kVerbSound[verb];
         const float deedDb = deedSound < SoundRow::Count ? sound_def(deedSound).levelDb : 0.0f;
-        const float hearM = sound_free_range_m(deedDb);
-        const float hearR2 = hearM * hearM;
-        const float sightR2 = kWitnessSightM * kWitnessSightM;
+        const float actorNoise =
+            std::max(0.0f, body_quantity(reg, actor, Quantity::Noise, tick));
+        const float effDeedDb =
+            (deedDb > 0.0f && actorNoise > 0.0f)
+                ? (deedDb + 20.0f * std::log10(actorNoise))
+                : 0.0f;
+        const float baseHearM =
+            effDeedDb > 0.0f ? sound_free_range_m(effDeedDb) : 0.0f;
         auto view = reg.view<const NpcRef, const Transform>();
         for (auto w : view) {
             if (w == actor) continue;
@@ -146,32 +151,26 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
 
             const std::uint8_t rowW = rel_row(pool, wid);
             if (rowW >= kRelFactionCount) continue;
-            // Режем лишь при anyWitness: деяние при одних своих всё равно замечено — репутация места
             if (anyWitness && (rowW == rowA || rowSeen[rowW])) continue;
 
             const float dist2 = wrap_dist2(tr.pos, deedPos, kWorldExtent);
-            if (!std::isfinite(dist2) || (dist2 > hearR2 && dist2 > sightR2)) continue;
+            if (!std::isfinite(dist2)) continue;
 
             bool perceived = false;
-            if (hearM > 0.0f && dist2 <= hearR2)
-                perceived = sound_eval_point(sound, world.grid(), subMat, deedPos,
-                                             tr.pos, deedDb, 1.0f, kBodyBandHz)
-                                .audible;
-            if (!perceived && dist2 <= sightR2) {
-                // Глаз свидетеля — один на движок (`body_eye`, Ш2б).
-                const AABB* box = reg.try_get<const AABB>(w);
-                const vec3 eye = (box != nullptr && finite3(box->half))
-                                     ? body_eye(tr.pos, box->half, gf)
-                                     : tr.pos;
-                if (finite3(eye)) {
-                    const vec3 delta = wrap_delta3(eye, deedPos, kWorldExtent);
-                    const vec3 target{eye.x + delta.x, eye.y + delta.y,
-                                      eye.z + delta.z};
-                    if (finite3(target)) {
-                        SubRayHit hit;
-                        perceived = !sub_march(world.grid(), eye, target, hit);
-                    }
-                }
+            if (baseHearM > 0.0f) {
+                const float witHear =
+                    std::max(0.0f, body_quantity(reg, w, Quantity::Hearing, tick));
+                const float hearM = baseHearM * witHear;
+                if (hearM > 0.0f && dist2 <= hearM * hearM)
+                    perceived = sound_eval_point(sound, world.grid(), subMat,
+                                                 deedPos, tr.pos, effDeedDb,
+                                                 witHear, kBodyBandHz)
+                                    .audible;
+            }
+            if (!perceived) {
+                perceived = perceive_sees(reg, world.grid(), w, actor, deedPos,
+                                          deedPos, &world.gravity(), tick,
+                                          lightVis, lamps);
             }
             if (!perceived) continue;
             anyWitness = true;

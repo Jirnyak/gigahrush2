@@ -1,16 +1,19 @@
 #include "game/perceive.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <vector>
 
 #include "core/rng.h"
 #include "core/wrap.h"
 #include "game/combat.h"
+#include "game/effect.h"
 #include "game/embody.h"
 #include "game/prey.h"
 #include "game/guide.h"
 #include "game/investigate.h"
+#include "game/light_vis_bake.h"
 #include "game/look.h"
 #include "game/mob_spawn.h"
 #include "game/mob_table.h"
@@ -29,16 +32,115 @@ bool sight_blocked(const MacroGrid& grid, const vec3& eye, const vec3& at) {
     return sub_march(grid, eye, at, hit);
 }
 
-const SenseRow kSenseRows[kSenseClassCount] = {
-    {SenseClass::Monster, "монстр", kAggroRadius, kGazeCosHalfAngle,
-     kInvestigateHearing},
-    {SenseClass::Resident, "житель", kWitnessSightM, kGazeCosHalfAngle,
-     kInvestigateHearing},
-    {SenseClass::Human, "человек", kWitnessSightM, kGazeCosHalfAngle,
-     kInvestigateHearing},
-};
+static_assert(kMonsterSightM == kAggroRadius,
+              "дальность монстра равна kAggroRadius");
+static_assert(kSenseRows[0].hearingMult == kInvestigateHearing,
+              "слух по умолчанию равен kInvestigateHearing");
 
 namespace {
+
+bool finite3(const vec3& v) {
+    return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+}
+
+float effective_fov_cos(float baseFovCos, float fovMult) {
+    if (baseFovCos > 1.0f || !(fovMult > 0.0f) || !std::isfinite(fovMult))
+        return 2.0f;
+    if (std::fabs(fovMult - 1.0f) <= 1e-5f) return baseFovCos;
+    constexpr float kPi = 3.14159265f;
+    const float halfRad =
+        std::clamp(std::acos(std::clamp(baseFovCos, -1.0f, 1.0f)) * fovMult,
+                   0.0f, kPi);
+    return std::cos(halfRad);
+}
+
+std::uint64_t hash_mix_u32(std::uint64_t h, std::uint32_t v) {
+    h ^= static_cast<std::uint64_t>(v);
+    return h * 1099511628211ull;
+}
+
+std::uint64_t lamps_fingerprint(const LampTable& lamps) {
+    std::uint64_t h = 14695981039346656037ull;
+    h = hash_mix_u32(h, static_cast<std::uint32_t>(lamps.level.size()));
+    h = hash_mix_u32(h, static_cast<std::uint32_t>(lamps.hands.size()));
+    for (float lv : lamps.level)
+        h = hash_mix_u32(h, std::bit_cast<std::uint32_t>(lv));
+    for (const HandLamp& hl : lamps.hands) {
+        h = hash_mix_u32(h, std::bit_cast<std::uint32_t>(hl.pos.x));
+        h = hash_mix_u32(h, std::bit_cast<std::uint32_t>(hl.pos.y));
+        h = hash_mix_u32(h, std::bit_cast<std::uint32_t>(hl.pos.z));
+        h = hash_mix_u32(h, std::bit_cast<std::uint32_t>(hl.dir.x));
+        h = hash_mix_u32(h, std::bit_cast<std::uint32_t>(hl.dir.y));
+        h = hash_mix_u32(h, std::bit_cast<std::uint32_t>(hl.dir.z));
+        h = hash_mix_u32(h, std::bit_cast<std::uint32_t>(hl.level));
+        h = hash_mix_u32(h, std::bit_cast<std::uint32_t>(hl.radiusM));
+        h = hash_mix_u32(h, std::bit_cast<std::uint32_t>(hl.cosOuter));
+    }
+    return h;
+}
+
+struct LightCacheSlot {
+    const void* regPtr = nullptr;
+    const void* visPtr = nullptr;
+    const void* gridPtr = nullptr;
+    std::uint64_t period = ~0ull;
+    std::uint64_t lampsHash = 0;
+    std::uint32_t entity = ~0u;
+    std::int16_t qx = 0;
+    std::int16_t qy = 0;
+    std::int16_t qz = 0;
+    float factor = 1.0f;
+};
+
+constexpr std::size_t kLightCacheSize = 4096u;
+constexpr std::size_t kLightCacheMask = kLightCacheSize - 1u;
+
+float target_light_factor(const void* regPtr, const MacroGrid& grid,
+                          const LightVisBake& lightVis, const LampTable& lamps,
+                          std::uint64_t lampsHash, std::uint64_t period,
+                          Entity target, const vec3& pos, const vec3& eye) {
+    static thread_local LightCacheSlot cache[kLightCacheSize];
+    const std::uint32_t eid = static_cast<std::uint32_t>(entt::to_integral(target));
+    const std::int16_t qx = static_cast<std::int16_t>(std::lround(pos.x * 4.0f));
+    const std::int16_t qy = static_cast<std::int16_t>(std::lround(pos.y * 4.0f));
+    const std::int16_t qz = static_cast<std::int16_t>(std::lround(pos.z * 4.0f));
+    LightCacheSlot& slot = cache[hash_u32(eid) & kLightCacheMask];
+    if (slot.regPtr == regPtr && slot.visPtr == &lightVis && slot.gridPtr == &grid &&
+        slot.period == period && slot.lampsHash == lampsHash && slot.entity == eid &&
+        slot.qx == qx && slot.qy == qy && slot.qz == qz)
+        return slot.factor;
+    const float lPos = light_at(lightVis, lamps, grid, pos);
+    const float lEye = light_at(lightVis, lamps, grid, eye);
+    const float f = perceive_light_factor(std::max(lPos, lEye));
+    slot.regPtr = regPtr;
+    slot.visPtr = &lightVis;
+    slot.gridPtr = &grid;
+    slot.period = period;
+    slot.lampsHash = lampsHash;
+    slot.entity = eid;
+    slot.qx = qx;
+    slot.qy = qy;
+    slot.qz = qz;
+    slot.factor = f;
+    return f;
+}
+
+constexpr int kBucketDim = 16;
+constexpr int kBucketMask = kBucketDim - 1;
+constexpr float kBucketM = kWorldExtent / static_cast<float>(kBucketDim);
+constexpr std::size_t kBucketCount =
+    static_cast<std::size_t>(kBucketDim * kBucketDim * kBucketDim);
+
+int bucket_coord(float v) {
+    return static_cast<int>(std::floor(wrapf(v, kWorldExtent) / kBucketM)) &
+           kBucketMask;
+}
+
+std::uint32_t bucket_index(int bx, int by, int bz) {
+    return static_cast<std::uint32_t>(((bz & kBucketMask) << 8) |
+                                      ((by & kBucketMask) << 4) |
+                                      (bx & kBucketMask));
+}
 
 bool foe_pair(const NpcPool& pool, const FoeMasks& foes,
                   bool selfIsMob, NpcId selfId, bool otherIsMob, NpcId otherId) {
@@ -57,36 +159,44 @@ struct Body {
     vec3 pos;
     const MobRef* mr;
     const NpcRef* nr;
-    vec3 eye; // глаз тела (`body_eye@game/embody.h`) — один на движок, Ш2б
+    vec3 eye;
+    float vis;
 };
 
-// Глаз из габарита тела; тело без AABB смотрит из центра.
 vec3 eye_of(const Registry& reg, Entity e, const vec3& pos,
             const GravityFrame& gf) {
     const AABB* box = reg.try_get<const AABB>(e);
-    return box != nullptr ? body_eye(pos, box->half, gf) : pos;
+    return (box != nullptr && finite3(box->half)) ? body_eye(pos, box->half, gf)
+                                                  : pos;
 }
 
-void census_bodies(Registry& reg, LayerId layer, const GravityFrame& gf,
-                   std::vector<Body>& out) {
+float census_bodies(Registry& reg, LayerId layer, const GravityFrame& gf,
+                    std::uint64_t tick, std::vector<Body>& out) {
     out.clear();
+    float maxVis = 1.0f;
     auto mobs = reg.view<const Transform, const MobRef>();
     for (auto e : mobs) {
         const Transform& tr = mobs.get<const Transform>(e);
         if (tr.layer != layer) continue;
         if (reg.any_of<Dead, Corpse>(e)) continue;
+        const float vis = std::max(0.0f, body_quantity(reg, e, Quantity::Visibility, tick));
+        if (vis > maxVis) maxVis = vis;
         out.push_back(Body{e, tr.pos, &mobs.get<const MobRef>(e),
-                           reg.try_get<const NpcRef>(e), eye_of(reg, e, tr.pos, gf)});
+                           reg.try_get<const NpcRef>(e),
+                           eye_of(reg, e, tr.pos, gf), vis});
     }
     auto npcs = reg.view<const Transform, const NpcRef>();
     for (auto e : npcs) {
-        if (reg.all_of<MobRef>(e)) continue;  // уже вписан первым видом
+        if (reg.all_of<MobRef>(e)) continue;
         const Transform& tr = npcs.get<const Transform>(e);
         if (tr.layer != layer) continue;
-        if (reg.any_of<Dead, Corpse>(e)) continue;  // довод — выше
+        if (reg.any_of<Dead, Corpse>(e)) continue;
+        const float vis = std::max(0.0f, body_quantity(reg, e, Quantity::Visibility, tick));
+        if (vis > maxVis) maxVis = vis;
         out.push_back(Body{e, tr.pos, nullptr, &npcs.get<const NpcRef>(e),
-                           eye_of(reg, e, tr.pos, gf)});
+                           eye_of(reg, e, tr.pos, gf), vis});
     }
+    return maxVis;
 }
 
 static_assert(kAimFreshTicks == kPerceivePeriod,
@@ -95,28 +205,101 @@ static_assert(kAimFreshTicks == kPerceivePeriod,
 
 } // namespace
 
+bool perceive_sees(const Registry& reg, const MacroGrid& grid,
+                   Entity observer, Entity target, const vec3& targetPos,
+                   const vec3& targetEye, const GravityField* gravity,
+                   std::uint64_t tick, const LightVisBake* lightVis,
+                   const LampTable* lamps) {
+    if (observer == entt::null || !reg.valid(observer)) return false;
+    if (!finite3(targetPos) || !finite3(targetEye)) return false;
+    const Transform* tr = reg.try_get<const Transform>(observer);
+    if (tr == nullptr || !finite3(tr->pos)) return false;
+    const Look* look = reg.try_get<const Look>(observer);
+    if (look == nullptr) return false;
+    const bool human = reg.all_of<Controller>(observer);
+    const bool isMob = reg.all_of<MobRef>(observer);
+    const SenseClass cls = human ? SenseClass::Human
+                                 : (isMob ? SenseClass::Monster
+                                          : SenseClass::Resident);
+    const SenseRow& row = kSenseRows[static_cast<std::size_t>(cls)];
+    const float sightM =
+        row.sightM *
+        std::max(0.0f, body_quantity(reg, observer, Quantity::SightRange, tick));
+    const float fovCos = effective_fov_cos(
+        row.fovCos, body_quantity(reg, observer, Quantity::SightFov, tick));
+    if (fovCos > 1.0f || !(sightM > 0.0f)) return false;
+    const float targetVis =
+        (target != entt::null && reg.valid(target))
+            ? std::max(0.0f, body_quantity(reg, target, Quantity::Visibility, tick))
+            : 1.0f;
+    const float maxSight = sightM * targetVis;
+    if (!(maxSight > 0.0f)) return false;
+    const float d2 = wrap_dist2(tr->pos, targetPos, kWorldExtent);
+    if (!std::isfinite(d2) || d2 > maxSight * maxSight) return false;
+    const GravityFrame gf = steer_frame_of(gravity);
+    const vec3 eye = eye_of(reg, observer, tr->pos, gf);
+    if (!finite3(eye)) return false;
+    const vec3 delta = wrap_delta3(eye, targetEye, kWorldExtent);
+    if (!looking_at(look->dir, delta.x, delta.y, delta.z, fovCos)) return false;
+    if (lightVis != nullptr && lamps != nullptr && lightVis->valid()) {
+        const float lPos = light_at(*lightVis, *lamps, grid, targetPos);
+        const float lEye = light_at(*lightVis, *lamps, grid, targetEye);
+        const float effSight =
+            maxSight * perceive_light_factor(std::max(lPos, lEye));
+        if (d2 > effSight * effSight) return false;
+    }
+    const vec3 at{eye.x + delta.x, eye.y + delta.y, eye.z + delta.z};
+    if (!finite3(at)) return false;
+    return !sight_blocked(grid, eye, at);
+}
+
 PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                            const NoiseField& noise, NpcPool& pool,
                            const FoeMasks& foes, LayerId layer,
                            std::uint64_t tick, const GravityField* gravity,
                            const ZoneNav* zones, const SoundField* sound,
-                           const SubField<std::uint16_t>* subMat) {
+                           const SubField<std::uint16_t>* subMat,
+                           const LightVisBake* lightVis,
+                           const LampTable* lamps) {
     PerceiveTick out{};
     const GravityFrame gf = steer_frame_of(gravity);
-    // Земля сторожа края — та же, что возьмёт писатель: дверь пеленга судит
-    // исполнимость шага к зоне цели ею же ([game/guide.h] `steer_pursue`).
     const SteerGround ground = steer_ground_of(&grid, gravity);
     const std::uint64_t phase = tick % kPerceivePeriod;
+    const std::uint64_t period = tick / kPerceivePeriod;
     const std::uint32_t stamp = static_cast<std::uint32_t>(tick);
+    const bool hasLight =
+        lightVis != nullptr && lamps != nullptr && lightVis->valid();
+    const std::uint64_t lampsHash = hasLight ? lamps_fingerprint(*lamps) : 0ull;
 
     (void)reg.storage<Senses>();
     (void)reg.storage<Offence>();
-    (void)reg.storage<Aim>(); // заявка прицела рождается внутри обхода (Ш2б)
+    (void)reg.storage<Aim>();
     steer_pool_warm(reg);
-    // Буфер переживает проходы — аллокаций в тике нет (тот же приём, что у
-    // бинов в [game/combat.cpp]).
     static thread_local std::vector<Body> bodies;
-    census_bodies(reg, layer, gf, bodies);
+    const float maxVisInLayer = census_bodies(reg, layer, gf, tick, bodies);
+
+    static thread_local std::uint32_t bucketHead[kBucketCount];
+    static thread_local bool bucketInit = false;
+    static thread_local std::vector<std::uint32_t> bucketNext;
+    static thread_local std::vector<std::uint32_t> touchedBuckets;
+    const bool useBuckets = bodies.size() > 32u;
+    if (useBuckets) {
+        if (!bucketInit) {
+            std::fill_n(bucketHead, kBucketCount, ~std::uint32_t{0});
+            bucketInit = true;
+        }
+        bucketNext.resize(bodies.size());
+        for (std::size_t i = 0; i < bodies.size(); ++i) {
+            const vec3& bp = bodies[i].pos;
+            const std::uint32_t bi =
+                bucket_index(bucket_coord(bp.x), bucket_coord(bp.y),
+                             bucket_coord(bp.z));
+            if (bucketHead[bi] == ~std::uint32_t{0}) touchedBuckets.push_back(bi);
+            bucketNext[i] = bucketHead[bi];
+            bucketHead[bi] = static_cast<std::uint32_t>(i);
+        }
+    }
+
     for (const Body& self : bodies) {
         const Entity e = self.e;
         const vec3& pos = self.pos;
@@ -133,12 +316,13 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                                : mr != nullptr ? SenseClass::Monster
                                                : SenseClass::Resident;
         const SenseRow& row = kSenseRows[static_cast<std::size_t>(cls)];
-        const float sightM = row.sightM;
-        const float sight2 = sightM * sightM;
+        const float sightM =
+            row.sightM *
+            std::max(0.0f, body_quantity(reg, e, Quantity::SightRange, tick));
+        const float fovCos = effective_fov_cos(
+            row.fovCos, body_quantity(reg, e, Quantity::SightFov, tick));
         const Look* look = reg.try_get<const Look>(e);
-        // СЛЕПОТА — СТРОКА, А НЕ ВЕТКА: `fovCos > 1` значит «конус пуст».
-        // Телу без взгляда зрение тоже невыразимо, и это тот же случай.
-        const bool blind = row.fovCos > 1.0f || look == nullptr;
+        const bool blind = fovCos > 1.0f || !(sightM > 0.0f) || look == nullptr;
         if (blind) ++out.blind;
 
         Senses& sen = reg.get_or_emplace<Senses>(e);
@@ -162,42 +346,46 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         }
 
         const vec3 eye = self.eye;
-        float bestDist2 = sight2;
+        float bestDist2 = 1e30f;
         vec3 bestBearing{0.0f, 0.0f, 0.0f};
 
         if (!blind) {
-            for (const Body& other : bodies) {
+            auto check_candidate = [&](const Body& other) {
                 const Entity t = other.e;
-                if (t == e) continue;
+                if (t == e) return;
                 ++out.scanned;
+                const float maxSight = sightM * other.vis;
+                if (!(maxSight > 0.0f)) return;
+                const float d2 = wrap_dist2(pos, other.pos, kWorldExtent);
+                if (d2 > maxSight * maxSight) return;
                 const MobRef* tmr = other.mr;
                 const NpcRef* tnr = other.nr;
-                // ОТСЕЧКА 1 — дистанция, тороидальная.
-                const float d2 = wrap_dist2(pos, other.pos, kWorldExtent);
-                if (d2 > sight2) continue;
                 if (t != offender &&
                     !foe_pair(pool, foes, mr != nullptr,
                               nr != nullptr ? nr->id : kInvalidNpc,
                               tmr != nullptr,
                               tnr != nullptr ? tnr->id : kInvalidNpc))
-                    continue;
+                    return;
                 ++out.pairsNear;
                 const float bx = wrap_delta_f(eye.x, other.eye.x, kWorldExtent);
                 const float by = wrap_delta_f(eye.y, other.eye.y, kWorldExtent);
                 const float bz = wrap_delta_f(eye.z, other.eye.z, kWorldExtent);
-                // ОТСЕЧКА 2 — КОНУС. Агностичен к тому, что в клетке: это
-                // чистая геометрия над направлением взгляда любого тела.
-                if (!looking_at(look->dir, bx, by, bz, row.fovCos)) continue;
+                if (!looking_at(look->dir, bx, by, bz, fovCos)) return;
+                if (hasLight) {
+                    const float lf = target_light_factor(
+                        &reg, grid, *lightVis, *lamps, lampsHash, period, t,
+                        other.pos, other.eye);
+                    const float effSight = maxSight * lf;
+                    if (d2 > effSight * effSight) return;
+                }
                 ++out.pairsCone;
-                // ОТСЕЧКА 3 — ЗАСЛОНЕНИЕ, одной дверью и ПОСЛЕДНЕЙ.
                 ++out.rays;
                 const vec3 at{eye.x + bx, eye.y + by, eye.z + bz};
                 if (sight_blocked(grid, eye, at)) {
                     ++out.occluded;
-                    continue;
+                    return;
                 }
                 if (sen.visible < 255) ++sen.visible;
-                // Равные дистанции разводит id, а не порядок обхода: ближайший враг — свойство мира
                 if (sen.foe == entt::null || d2 < bestDist2 ||
                     (d2 == bestDist2 && t < sen.foe)) {
                     bestDist2 = d2;
@@ -205,6 +393,26 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                     sen.foe = t;
                     sen.foeDist = std::sqrt(d2);
                 }
+            };
+
+            const float searchR = sightM * maxVisInLayer;
+            const int radCells = static_cast<int>(std::floor(searchR / kBucketM)) + 1;
+            if (useBuckets && radCells < kBucketDim / 2) {
+                const int cx = bucket_coord(pos.x);
+                const int cy = bucket_coord(pos.y);
+                const int cz = bucket_coord(pos.z);
+                for (int dz = -radCells; dz <= radCells; ++dz)
+                    for (int dy = -radCells; dy <= radCells; ++dy)
+                        for (int dx = -radCells; dx <= radCells; ++dx) {
+                            std::uint32_t idx =
+                                bucketHead[bucket_index(cx + dx, cy + dy, cz + dz)];
+                            while (idx != ~std::uint32_t{0}) {
+                                check_candidate(bodies[idx]);
+                                idx = bucketNext[idx];
+                            }
+                        }
+            } else {
+                for (const Body& other : bodies) check_candidate(other);
             }
         }
 
@@ -243,7 +451,9 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
             continue;
         }
 
-        const float hearMult = row.hearingMult;
+        const float hearMult =
+            std::max(0.0f, row.hearingMult *
+                               body_quantity(reg, e, Quantity::Hearing, tick));
         if (hearMult <= 0.0f) continue;
         const std::uint32_t listenerActor =
             noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(e)));
@@ -275,6 +485,10 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                          sp, SteerRank::Noise, heard) &&
             steer_claim(reg, e, tick, SteerRank::Noise, heard))
             ++out.claimNoise;
+    }
+    if (useBuckets) {
+        for (std::uint32_t bi : touchedBuckets) bucketHead[bi] = ~std::uint32_t{0};
+        touchedBuckets.clear();
     }
     return out;
 }

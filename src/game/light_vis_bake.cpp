@@ -388,13 +388,24 @@ float hand_lamp_light_at(const HandLamp& h, const vec3& p) {
     const float dirLenSq =
         h.dir.x * h.dir.x + h.dir.y * h.dir.y + h.dir.z * h.dir.z;
     if (!(dirLenSq > 1e-12f) || !std::isfinite(dirLenSq)) return 0.0f;
-    // spot_factor шейдера: внутренний конус на 0,4 пути от внешнего к оси, между ними smoothstep
+    constexpr float kLensSpillM = 1.5f;
+    constexpr float kLensSpillScale = 0.45f;
+    float spill = 0.0f;
+    if (d < kLensSpillM) {
+        const float u = 1.0f - d / kLensSpillM;
+        spill = kLensSpillScale * part * u * u;
+    }
     const float inv = 1.0f / (std::max(d, 1e-3f) * std::sqrt(dirLenSq));
     const float cosA = -(h.dir.x * toL.x + h.dir.y * toL.y + h.dir.z * toL.z) * inv;
     const float cosInner = h.cosOuter + 0.4f * (1.0f - h.cosOuter);
-    if (cosInner <= h.cosOuter) return cosA >= h.cosOuter ? part : 0.0f;
-    const float t = std::clamp((cosA - h.cosOuter) / (cosInner - h.cosOuter), 0.0f, 1.0f);
-    return part * t * t * (3.0f - 2.0f * t);
+    float spot = 0.0f;
+    if (cosInner <= h.cosOuter) {
+        spot = cosA >= h.cosOuter ? part : 0.0f;
+    } else {
+        const float t = std::clamp((cosA - h.cosOuter) / (cosInner - h.cosOuter), 0.0f, 1.0f);
+        spot = part * t * t * (3.0f - 2.0f * t);
+    }
+    return std::max(spot, spill);
 }
 
 float light_at(const LightVisBake& vis, const LampTable& t, const MacroGrid& grid,

@@ -1296,7 +1296,8 @@ int main(int argc, char** argv) {
                           static_cast<std::int16_t>(currentFloor), simTick,
                           &nav.sound_field(),
                           witnessWorld.subfields().find<CellType>(
-                              kSubMaterialName));
+                              kSubMaterialName),
+                          &nav.light_vis(), &g_lampTable);
             prof_add(kProfWitness, profWitnessT0);
             relTick = {};
             relTick.kills = wt.witnessed;
@@ -1625,7 +1626,8 @@ int main(int argc, char** argv) {
                     reg, activeGrid, noiseField, pool, game::foe_masks(factionRel), activeLayer,
                     simTick, &activeWorld.gravity(), &nav.zones(),
                     &nav.sound_field(),
-                    activeWorld.subfields().find<CellType>(kSubMaterialName));
+                    activeWorld.subfields().find<CellType>(kSubMaterialName),
+                    &nav.light_vis(), &g_lampTable);
                 prof_add(kProfAcoustics, profPerceiveT0);
                 heardMobs = perceiveTick.heard;
                 boiWindow.turned += perceiveTick.turned;

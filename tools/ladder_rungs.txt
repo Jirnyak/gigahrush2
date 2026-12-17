@@ -121,7 +121,6 @@ samosbor            L7   # мир-актор над телами
 serve               L7   # дверь утоления
 serve_step          L7   # проход serve_step и serve_busy (S33 п.4)
 settle              L7   # доселение (S26)
-sight_probe         L7
 sound_cue           L7   # звук по моментам окна действия: тело публикует строки sound_cues.csv в журнал шума
 speech              L7
 speech_table        L7   # кодоген, реализует объявление speech.h
