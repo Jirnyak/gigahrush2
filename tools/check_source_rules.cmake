@@ -452,6 +452,8 @@ _giga_csv_vs_header("data/speech_grammar.csv" "src/game/speech_grammar_table.h"
     "kSpeechGrammarCount[ \t]*=[ \t]*([0-9]+)" "speech grammar")
 _giga_csv_vs_header("data/bloknet_grammar.csv" "src/app/bloknet_grammar_table.h"
     "kBloknetGrammarCount[ \t]*=[ \t]*([0-9]+)" "bloknet grammar")
+_giga_csv_vs_header("data/detection_profiles.csv" "src/game/detection_table.h"
+    "kDetectionProfileCount[ \t]*=[ \t]*([0-9]+)" "detection profile")
 # Materials — tools/gen_material_table.py, ONE ROW PER CellType in
 # data/materials.csv driving four generated artifacts (materials.h,
 # material_props.h, material_table.h, material_surface.glsl). The GLSL carries
