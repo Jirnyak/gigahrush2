@@ -134,8 +134,11 @@ std::uint8_t relay_logic_start(Registry& reg, NpcPool& pool, Entity session, Ses
     const std::int32_t maxMoves = r.moves > 1 ? r.moves : 2;
     const std::int32_t lo = clamp_i32(r.scramble_lo, 2, maxMoves);
     const std::int32_t hi = clamp_i32(r.scramble_hi, lo, maxMoves);
+    const std::uint8_t wantParity = draw_u8(s, 2u);
     std::uint16_t bestGrid = d.goal;
     std::uint8_t bestW = 0;
+    std::uint16_t exactGrid = d.goal;
+    bool foundExact = false;
     for (std::uint8_t tries = 0; tries < 32; ++tries) {
         const std::uint8_t k = static_cast<std::uint8_t>(
             lo + draw_u8(s, static_cast<std::uint32_t>(hi - lo + 1)));
@@ -155,15 +158,22 @@ std::uint8_t relay_logic_start(Registry& reg, NpcPool& pool, Entity session, Ses
         const std::uint16_t sol = relay_solution(grid, d.goal, d.side);
         const std::uint8_t w = static_cast<std::uint8_t>(std::popcount(sol));
         if (w >= static_cast<std::uint8_t>(lo) && w <= static_cast<std::uint8_t>(maxMoves)) {
-            bestGrid = grid;
-            bestW = w;
-            break;
+            if (bestGrid == d.goal) {
+                bestGrid = grid;
+                bestW = w;
+            }
+            if ((w & 1u) == wantParity) {
+                exactGrid = grid;
+                foundExact = true;
+                break;
+            }
         }
-        if (w > bestW && w <= static_cast<std::uint8_t>(maxMoves)) {
+        if (bestGrid == d.goal && w > bestW && w <= static_cast<std::uint8_t>(maxMoves)) {
             bestGrid = grid;
             bestW = w;
         }
     }
+    if (foundExact) bestGrid = exactGrid;
     if (bestGrid == d.goal) {
         bestGrid = relay_press(d.goal, 0, d.side);
         if (cells > 1u) bestGrid = relay_press(bestGrid, static_cast<std::uint8_t>(cells - 1u), d.side);
@@ -182,11 +192,13 @@ std::uint8_t relay_logic_start(Registry& reg, NpcPool& pool, Entity session, Ses
 
 std::uint8_t relay_logic_move(Registry& reg, NpcPool& pool, Entity session, Session& s,
                               SessionBoard& b, std::uint8_t seat, std::uint8_t move) {
-    RelayLogicState& d = reg.get<RelayLogicState>(session);
+    RelayLogicState* dp = reg.try_get<RelayLogicState>(session);
+    if (dp == nullptr) return kProgramNoSaid;
+    RelayLogicState& d = *dp;
     if (s.phase != SessionPhase::Live || seat >= s.seats || d.settled != 0) return kProgramNoSaid;
     const std::uint8_t cells = static_cast<std::uint8_t>(d.side * d.side);
     if (move >= relay_toggle_base && move < static_cast<std::uint8_t>(relay_toggle_base + cells)) {
-        if (seat != b.activeSeat) return kProgramNoSaid;
+        if (seat != b.activeSeat || d.moves_left <= 0) return kProgramNoSaid;
         d.grid = relay_press(d.grid, static_cast<std::uint8_t>(move - relay_toggle_base), d.side);
         --d.moves_left;
         if (d.grid == d.goal) {
@@ -216,7 +228,9 @@ std::uint8_t relay_logic_ai_move(const Registry& reg, const NpcPool& pool, Entit
     const SessionBoard* b = reg.try_get<const SessionBoard>(session);
     const RelayLogicState* d = reg.try_get<const RelayLogicState>(session);
     if (s == nullptr || b == nullptr || d == nullptr) return kNoMove;
-    if (s->phase != SessionPhase::Live || seat >= s->seats || seat != b->activeSeat) return kNoMove;
+    if (s->phase != SessionPhase::Live || seat >= s->seats || seat != b->activeSeat ||
+        d->settled != 0 || d->moves_left <= 0)
+        return kNoMove;
     const std::uint8_t cells = static_cast<std::uint8_t>(d->side * d->side);
     const std::uint16_t sol = relay_solution(d->grid, d->goal, d->side);
     const std::uint8_t solW = static_cast<std::uint8_t>(std::popcount(sol));
@@ -267,7 +281,7 @@ std::int32_t relay_logic_slot(const Registry& reg, Entity session, std::uint8_t 
         case RelayLogicSlot::RelayGrid:   return d->grid;
         case RelayLogicSlot::RelayGoal:   return d->goal;
         case RelayLogicSlot::RelayMoves:  return d->moves_left;
-        case RelayLogicSlot::RelayClosed: return relay_open_count(d->grid);
+        case RelayLogicSlot::RelayClosed: return static_cast<std::int32_t>(relay_open_count(d->grid));
         case RelayLogicSlot::RelayPayout: return d->paid;
         case RelayLogicSlot::RelaySide:   return d->side;
         case RelayLogicSlot::Count: break;

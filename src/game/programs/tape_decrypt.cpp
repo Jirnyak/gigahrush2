@@ -106,12 +106,25 @@ std::uint8_t tape_decrypt_start(Registry& reg, NpcPool& pool, Entity session, Se
     const std::int32_t maxMoves = r.moves > 1 ? r.moves - 1 : 1;
     const std::int32_t hi = clamp_i32(r.scramble_hi, 1, maxMoves);
     const std::int32_t lo = clamp_i32(r.scramble_lo, 1, hi);
+    std::uint8_t availDists[8];
+    std::uint8_t availN = 0;
+    for (std::int32_t dv = lo; dv <= hi; ++dv) {
+        for (std::uint32_t m = 0; m <= mask; ++m) {
+            if (tape_dist(static_cast<std::uint8_t>(m), target, bits) ==
+                static_cast<std::uint8_t>(dv)) {
+                availDists[availN++] = static_cast<std::uint8_t>(dv);
+                break;
+            }
+        }
+    }
     std::uint8_t cands[256];
     std::uint32_t candN = 0;
-    for (std::uint32_t m = 0; m <= mask; ++m) {
-        const std::uint8_t dist = tape_dist(static_cast<std::uint8_t>(m), target, bits);
-        if (dist >= static_cast<std::uint8_t>(lo) && dist <= static_cast<std::uint8_t>(hi)) {
-            cands[candN++] = static_cast<std::uint8_t>(m);
+    if (availN > 0) {
+        const std::uint8_t wantDist = availDists[draw_u8(s, availN)];
+        for (std::uint32_t m = 0; m <= mask; ++m) {
+            if (tape_dist(static_cast<std::uint8_t>(m), target, bits) == wantDist) {
+                cands[candN++] = static_cast<std::uint8_t>(m);
+            }
         }
     }
     if (candN == 0) {
@@ -137,7 +150,9 @@ std::uint8_t tape_decrypt_start(Registry& reg, NpcPool& pool, Entity session, Se
 
 std::uint8_t tape_decrypt_move(Registry& reg, NpcPool& pool, Entity session, Session& s,
                                SessionBoard& b, std::uint8_t seat, std::uint8_t move) {
-    TapeDecryptState& d = reg.get<TapeDecryptState>(session);
+    TapeDecryptState* dp = reg.try_get<TapeDecryptState>(session);
+    if (dp == nullptr) return kProgramNoSaid;
+    TapeDecryptState& d = *dp;
     const ProgramTapeDecryptRow& r = row_of(s);
     if (s.phase != SessionPhase::Live || seat >= s.seats || d.settled != 0) return kProgramNoSaid;
     const std::uint8_t bits = static_cast<std::uint8_t>(clamp_i32(r.bits, 1, 8));
@@ -198,10 +213,11 @@ std::uint8_t tape_decrypt_ai_move(const Registry& reg, const NpcPool& pool, Enti
     const SessionBoard* b = reg.try_get<const SessionBoard>(session);
     const TapeDecryptState* d = reg.try_get<const TapeDecryptState>(session);
     if (s == nullptr || b == nullptr || d == nullptr) return kNoMove;
-    if (s->phase != SessionPhase::Live || seat >= s->seats || seat != b->activeSeat) return kNoMove;
+    if (s->phase != SessionPhase::Live || seat >= s->seats || seat != b->activeSeat || d->settled != 0)
+        return kNoMove;
     const ProgramTapeDecryptRow& r = row_of(*s);
     const std::uint8_t bits = static_cast<std::uint8_t>(clamp_i32(r.bits, 1, 8));
-    if (d->cur == d->target) return static_cast<std::uint8_t>(TapeDecryptMove::Commit);
+    if (d->cur == d->target || d->moves_left <= 0) return static_cast<std::uint8_t>(TapeDecryptMove::Commit);
     const std::uint8_t curDist = tape_dist(d->cur, d->target, bits);
     std::uint8_t bestOp = 0xFF;
     std::uint8_t bestDist = curDist;

@@ -125,9 +125,11 @@ std::uint8_t dice_start(Registry& reg, NpcPool& pool, Entity session, Session& s
 
 std::uint8_t dice_move(Registry& reg, NpcPool& pool, Entity session, Session& s, SessionBoard& b,
                        std::uint8_t seat, std::uint8_t move) {
-    DiceState& d = reg.get<DiceState>(session);
+    DiceState* dp = reg.try_get<DiceState>(session);
+    if (dp == nullptr) return kProgramNoSaid;
+    DiceState& d = *dp;
     const ProgramDiceRow& r = row_of(s);
-    if (s.phase != SessionPhase::Live || seat >= s.seats) return kProgramNoSaid;
+    if (s.phase != SessionPhase::Live || seat >= s.seats || d.settled != 0) return kProgramNoSaid;
     const std::uint8_t other = other_seat(seat);
     switch (static_cast<DiceMove>(move)) {
         case DiceMove::Roll:
@@ -170,7 +172,7 @@ std::uint8_t dice_ai_move(const Registry& reg, const NpcPool& pool, Entity sessi
     const SessionBoard* b = reg.try_get<const SessionBoard>(session);
     const DiceState* d = reg.try_get<const DiceState>(session);
     if (s == nullptr || b == nullptr || d == nullptr) return kNoMove;
-    if (s->phase != SessionPhase::Live || seat >= s->seats || seat != b->activeSeat)
+    if (s->phase != SessionPhase::Live || seat >= s->seats || seat != b->activeSeat || d->settled != 0)
         return kNoMove;
     if (d->held[seat] != 0) return kNoMove;
     const ProgramDiceRow& r = row_of(*s);

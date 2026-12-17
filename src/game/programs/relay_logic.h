@@ -76,6 +76,7 @@ static_assert(std::is_trivially_copyable_v<RelayLogicState>);
 inline constexpr std::uint8_t relay_toggle_base = static_cast<std::uint8_t>(RelayLogicMove::Toggle0);
 
 inline constexpr std::uint16_t relay_cross(std::uint8_t cell, std::uint8_t side) {
+    if (side == 0u || cell >= static_cast<std::uint8_t>(side * side)) return 0u;
     const std::uint8_t x = static_cast<std::uint8_t>(cell % side);
     const std::uint8_t y = static_cast<std::uint8_t>(cell / side);
     std::uint16_t m = 0;

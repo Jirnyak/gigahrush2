@@ -160,6 +160,9 @@ std::uint8_t valve_balance_start(Registry& reg, NpcPool& pool, Entity session, S
     const std::int32_t maxMoves = r.moves > 2 ? r.moves : 3;
     const std::int32_t loSteps = maxMoves >= 4 ? 3 : 1;
     const std::int32_t hiSteps = maxMoves - 1;
+    const std::uint8_t wantParity = draw_u8(s, 2u);
+    std::int32_t fallbackBar[4] = {};
+    bool hasFallback = false;
     bool picked = false;
     for (std::uint8_t tries = 0; tries < 48; ++tries) {
         std::int32_t signs[4] = {-1, -1, 1, 1};
@@ -182,10 +185,20 @@ std::uint8_t valve_balance_start(Registry& reg, NpcPool& pool, Entity session, S
         }
         const std::int32_t steps = valve_greedy_steps(cand, pumpStep, linkShare, hiSteps);
         if (steps >= loSteps && steps <= hiSteps) {
-            for (std::uint8_t i = 0; i < 4; ++i) d.bar[i] = cand.bar[i];
-            picked = true;
-            break;
+            if (!hasFallback) {
+                for (std::uint8_t i = 0; i < 4; ++i) fallbackBar[i] = cand.bar[i];
+                hasFallback = true;
+            }
+            if ((steps & 1) == static_cast<std::int32_t>(wantParity)) {
+                for (std::uint8_t i = 0; i < 4; ++i) d.bar[i] = cand.bar[i];
+                picked = true;
+                break;
+            }
         }
+    }
+    if (!picked && hasFallback) {
+        for (std::uint8_t i = 0; i < 4; ++i) d.bar[i] = fallbackBar[i];
+        picked = true;
     }
     if (!picked) {
         d.bar[0] = clamp_i32(d.norm_lo - pumpStep * 2, 0, 100);
@@ -206,7 +219,9 @@ std::uint8_t valve_balance_start(Registry& reg, NpcPool& pool, Entity session, S
 
 std::uint8_t valve_balance_move(Registry& reg, NpcPool& pool, Entity session, Session& s,
                                 SessionBoard& b, std::uint8_t seat, std::uint8_t move) {
-    ValveBalanceState& d = reg.get<ValveBalanceState>(session);
+    ValveBalanceState* dp = reg.try_get<ValveBalanceState>(session);
+    if (dp == nullptr) return kProgramNoSaid;
+    ValveBalanceState& d = *dp;
     const ProgramValveBalanceRow& r = row_of(s);
     if (s.phase != SessionPhase::Live || seat >= s.seats || d.settled != 0) return kProgramNoSaid;
     const ValveTurn kind = valve_turn_kind(move);
@@ -218,7 +233,13 @@ std::uint8_t valve_balance_move(Registry& reg, NpcPool& pool, Entity session, Se
     if (seat != b.activeSeat || d.moves_left <= 0) return kProgramNoSaid;
     const std::int32_t pumpStep = clamp_i32(r.pump_step, 1, 50);
     const std::int32_t linkShare = clamp_i32(r.link_share, 2, 16);
+    const std::int32_t prev0 = d.bar[0];
+    const std::int32_t prev1 = d.bar[1];
+    const std::int32_t prev2 = d.bar[2];
+    const std::int32_t prev3 = d.bar[3];
     valve_apply(d, move, pumpStep, linkShare);
+    if (d.bar[0] == prev0 && d.bar[1] == prev1 && d.bar[2] == prev2 && d.bar[3] == prev3)
+        return kProgramNoSaid;
     --d.moves_left;
     if (valve_in_norm(d)) {
         settle_valve(s, b, d, pool, seat);
@@ -238,7 +259,9 @@ std::uint8_t valve_balance_ai_move(const Registry& reg, const NpcPool& pool, Ent
     const SessionBoard* b = reg.try_get<const SessionBoard>(session);
     const ValveBalanceState* d = reg.try_get<const ValveBalanceState>(session);
     if (s == nullptr || b == nullptr || d == nullptr) return kNoMove;
-    if (s->phase != SessionPhase::Live || seat >= s->seats || seat != b->activeSeat) return kNoMove;
+    if (s->phase != SessionPhase::Live || seat >= s->seats || seat != b->activeSeat ||
+        d->settled != 0 || d->moves_left <= 0)
+        return kNoMove;
     const ProgramValveBalanceRow& r = row_of(*s);
     const std::int32_t pumpStep = clamp_i32(r.pump_step, 1, 50);
     const std::int32_t linkShare = clamp_i32(r.link_share, 2, 16);
