@@ -64,12 +64,42 @@ bool replace_file_atomic(const fs::path& src, const fs::path& dst) {
 #endif
 }
 
+bool sync_file_path(const fs::path& p) {
+#ifdef _WIN32
+    HANDLE h = CreateFileW(p.c_str(), GENERIC_WRITE,
+                           FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    const BOOL ok = FlushFileBuffers(h);
+    CloseHandle(h);
+    return ok != FALSE;
+#else
+    const int fd = ::open(p.c_str(), O_RDONLY);
+    if (fd < 0) return false;
+    bool ok = true;
+#ifdef __APPLE__
+    if (::fcntl(fd, F_FULLFSYNC) == 0) {
+        ::close(fd);
+        return true;
+    }
+#endif
+    while (::fsync(fd) < 0) {
+        if (errno == EINTR) continue;
+        if (errno == EINVAL || errno == ENOTSUP) break;
+        ok = false;
+        break;
+    }
+    ::close(fd);
+    return ok;
+#endif
+}
+
 bool backup_existing_file(const fs::path& src, const fs::path& dst) {
     if (!is_file(src)) return true;
     const fs::path tmp = fs::path(dst.native() + fs::path(".tmp").native());
     std::error_code ec;
     fs::copy_file(src, tmp, fs::copy_options::overwrite_existing, ec);
-    if (ec) {
+    if (ec || !sync_file_path(tmp)) {
         std::error_code rmEc;
         fs::remove(tmp, rmEc);
         return false;

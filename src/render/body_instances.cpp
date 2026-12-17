@@ -123,12 +123,14 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
             continue;
         }
 
+        if (!vec3_finite(aabb.half)) continue;
         inst.origin = c;
         inst.scale = aabb.half * 2.0f;
         bool isSphere = false;
         // Габарит тела без твердотела — по осям мира: поворот его коробке не положен
         if (rigidBodyPool != nullptr && rigidBodyPool->contains(e)) {
-            inst.rot = tr.q;
+            inst.rot = quat_valid(tr.q) ? quat_normalize(tr.q)
+                                        : quat{0.0f, 0.0f, 0.0f, 1.0f};
             isSphere = contactFormPool == nullptr || !contactFormPool->contains(e);
         }
         stamp_look(inst, ap, rr.layer);

@@ -442,8 +442,12 @@ void GpuLightGrid::add_light(const vec3& pos, float radius, const vec3& color, f
     pt.posRadius = vec4{pos.x, pos.y, pos.z, radius};
     pt.colorIntensity = vec4{color.x, color.y, color.z, intensity};
     const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
-    const float inv = len > 1e-6f ? 1.0f / len : 0.0f;
-    pt.dirCone = vec4{dir.x * inv, dir.y * inv, dir.z * inv, cosOuter};
+    if (len <= 1e-6f) {
+        pt.dirCone = vec4{0.0f, 0.0f, 1.0f, -2.0f};
+    } else {
+        const float inv = 1.0f / len;
+        pt.dirCone = vec4{dir.x * inv, dir.y * inv, dir.z * inv, cosOuter};
+    }
 }
 
 void GpuLightGrid::upload_baked_grid(const uint32_t* cells, std::size_t words,

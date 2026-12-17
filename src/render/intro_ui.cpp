@@ -175,12 +175,15 @@ void draw_crt_frame_and_scan(ImDrawList* dl, float w, float h, float clockSec,
     const bool narrow = w < 640.0f;
     const char* leftHdr =
         titleMode
-            ? (narrow ? "ЭВМ-86 · ТЕРМИНАЛ ГИГАХРУЩА"
+            ? (narrow ? "ЭВМ-86 · ГИГАХРУЩ 2"
                       : "ЭВМ-86 · ТЕРМИНАЛ ГИГАХРУЩА · ДОПУСК СМЕНЫ")
             : (narrow ? "ЭВМ-86 · ГИГАХРУЩ-2 · 6-Й ЭТАЖ"
                       : "ЭВМ-86 · ГОСКОМБЛОК · ГИГАХРУЩ-2 · ОПОРНЫЙ 6-Й ЭТАЖ");
     const float hdrY = pad + 8.0f;
     const ImVec2 ls = ImGui::CalcTextSize(leftHdr);
+    dl->PushClipRect(ImVec2(pad + 6.0f, pad + 2.0f),
+                     ImVec2(w - pad - 6.0f, hdrY + ImGui::GetTextLineHeight() + 8.0f),
+                     true);
     dl->AddText(ImVec2(pad + 14.0f, hdrY),
                 with_alpha(crt::kPhosphorU32, titleMode ? 185u : 230u), leftHdr);
     if (!narrow) {
@@ -200,6 +203,7 @@ void draw_crt_frame_and_scan(ImDrawList* dl, float w, float h, float clockSec,
                         rightHdr);
         }
     }
+    dl->PopClipRect();
     const float lineH = ImGui::GetTextLineHeight();
     dl->AddLine(ImVec2(pad + 8.0f, hdrY + lineH + 6.0f),
                 ImVec2(w - pad - 8.0f, hdrY + lineH + 6.0f),
@@ -538,15 +542,18 @@ void IntroFx::build_logo(float w, float h) {
     tape.clear();
     tapeSteps = 0;
 
+    const float pad = std::clamp(std::min(w, h) * 0.022f, 10.0f, 22.0f);
     const int topCells = word_cell_width(7);   // TENEVIK
     const int botCells = word_cell_width(5);   // GAMES
-    float cellPx = std::min(w * 0.56f / static_cast<float>(topCells),
-                            h * 0.21f / static_cast<float>(16 * kSuper));
-    cellPx = std::clamp(cellPx, 2.5f, 13.0f);
+    const float maxLogoW = std::max(80.0f, w - pad * 2.0f - 24.0f);
+    const float maxLogoH = std::max(40.0f, h * 0.24f);
+    float cellPx = std::min(std::min(w * 0.56f, maxLogoW) / static_cast<float>(topCells),
+                            maxLogoH / static_cast<float>(16 * kSuper));
+    cellPx = std::clamp(cellPx, 1.5f, 13.0f);
     drawPx = targetPx = cellPx;
 
     const float rowH = 7.0f * kSuper * cellPx;
-    const float topY = std::max(64.0f, h * 0.145f);
+    const float topY = std::max(pad + ImGui::GetTextLineHeight() + 20.0f, h * 0.145f);
     const float botY = topY + rowH + cellPx * 2.4f;
 
     std::vector<ImVec2> slots;
@@ -595,16 +602,21 @@ void IntroFx::build_logo(float w, float h) {
 // Пересборка: те же клетки получают слоты титула, лишние — звёзды фона,
 // недостающие досыпаются с краёв. Ни одна клетка не исчезает даром.
 void IntroFx::retarget_title(float w, float h) {
-    if (w < 1.0f || h < 1.0f) return;
+    if (!std::isfinite(w) || !std::isfinite(h) || w < 1.0f || h < 1.0f) return;
+    const float pad = std::clamp(std::min(w, h) * 0.022f, 10.0f, 22.0f);
     const int titleCells = word_cell_width(10);  // ГИГАХРУЩ 2
-    float cellPx = w * 0.66f / static_cast<float>(titleCells);
-    cellPx = std::clamp(cellPx, 2.0f, 12.0f);
+    const float maxTitleW = std::max(80.0f, w - pad * 2.0f - 24.0f);
+    const float maxTitleH = std::max(28.0f, h * 0.16f);
+    float cellPx = std::min(std::min(w * 0.66f, maxTitleW) / static_cast<float>(titleCells),
+                            maxTitleH / static_cast<float>(7 * kSuper));
+    cellPx = std::clamp(cellPx, 1.5f, 12.0f);
     targetPx = cellPx;
 
+    const float titleY = std::max(pad + ImGui::GetTextLineHeight() + 18.0f, h * 0.12f);
     std::vector<ImVec2> slots;
     slots.reserve(static_cast<std::size_t>(10 * 35 * kSuper * kSuper));
     layout_word(kTitle, 10, cellPx, w * 0.5f - titleCells * cellPx * 0.5f,
-                h * 0.13f, slots);
+                titleY, slots);
 
     const std::size_t n = slots.size();
     if (cells.size() < n) cells.reserve(n);
@@ -643,7 +655,8 @@ void IntroFx::retarget_title(float w, float h) {
 }
 
 bool IntroFx::step_draw(ImDrawList* dl, float w, float h, float dt) {
-    if (!dl || w < 1.0f || h < 1.0f) return false;
+    if (!dl || !std::isfinite(w) || !std::isfinite(h) || w < 1.0f || h < 1.0f)
+        return false;
     if (!builtLogo) build_logo(w, h);
     if (lastW > 0.0f && (std::abs(w - lastW) > 0.5f ||
                          std::abs(h - lastH) > 0.5f)) {
@@ -651,7 +664,7 @@ bool IntroFx::step_draw(ImDrawList* dl, float w, float h, float dt) {
         else build_logo(w, h);
     }
     lastW = w; lastH = h;
-    dt = std::clamp(dt, 0.0f, 0.05f);
+    dt = std::isfinite(dt) ? std::clamp(dt, 0.0f, 0.05f) : 0.0f;
     phaseTime += dt;
     crtClock += dt;
     drawPx += (targetPx - drawPx) * std::min(1.0f, dt * 4.0f);
@@ -711,10 +724,11 @@ bool IntroFx::step_draw(ImDrawList* dl, float w, float h, float dt) {
                 tapeSteps > 0 &&
                 tape.size() >= static_cast<std::size_t>(tapeSteps) * n * 2u;
             const int maxFrame = tapeSteps - 1;
+            const float tapeStepScale = dt * 60.0f;
             for (std::size_t i = 0; i < n; ++i) {
                 Cell& c = cells[i];
                 if (c.freed) continue;
-                c.cur -= kRewindRate * c.rate;
+                c.cur -= kRewindRate * c.rate * tapeStepScale;
                 if (c.cur <= 0.0f || !tapeValid) {
                     c.cur = 0.0f;
                     c.x = c.hx; c.y = c.hy;
