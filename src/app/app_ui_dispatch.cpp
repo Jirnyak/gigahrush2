@@ -118,19 +118,6 @@ std::array<std::int8_t, kHotbarCount>& shell_hotbar_slots() noexcept {
 
 namespace {
 
-bool g_seenInventory = false;
-bool g_seenJournal = false;
-int g_lastLiftFloor = -9999;
-int g_lastLiftHub = -1;
-
-float vec3_axis(const vec3& v, int axis) noexcept {
-    return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
-}
-
-int gravity_parity(const GravityFrame& f) noexcept {
-    return (f.axis == 1 ? -1 : 1) * f.upSign;
-}
-
 std::size_t utf8_trim_incomplete(char* s, std::size_t len) noexcept {
     if (!s || len == 0u) return 0u;
     const unsigned char last = static_cast<unsigned char>(s[len - 1u]);
@@ -537,135 +524,17 @@ void exec_console_cmd(GameUiDispatchCtx& ctx, const char* line) {
 }
 
 void draw_playing_hud(const GameUiDispatchCtx& ctx) {
-    if (ctx.simTick < 5u) {
-        g_seenInventory = false;
-        g_seenJournal = false;
-    }
     char interactBuf[256] = {};
-    char objBuf[256] = {};
     HudContext hctx;
     hctx.reg = &ctx.reg;
     hctx.pool = &ctx.pool;
     hctx.player = ctx.player;
-    hctx.samosbor = &ctx.samosbor;
-    hctx.needsTick = &ctx.needs;
     hctx.stereo3d = ctx.stereoFrame;
     hctx.hideCrosshair = ctx.showBloknet || ctx.showConsole ||
                          ctx.shell.window != UiWindow::None ||
                          !ctx.shell.playing();
     hctx.tick = ctx.simTick;
-    hctx.keyInteract = bind_key_name(ctx.binds, "interact");
-    hctx.keyInventory = bind_key_name(ctx.binds, "inventory");
-    hctx.keyJournal = bind_key_name(ctx.binds, "journal");
-    hctx.keyRelief = bind_key_name(ctx.binds, "relief");
-    hctx.keyMenu = bind_key_name(ctx.binds, "menu");
-    hctx.keyMouselook = bind_key_name(ctx.binds, "mouselook");
-    hctx.floorNumber = ctx.currentFloor;
-    hctx.floorName = floor_title_for_no(ctx.currentFloor);
-    hctx.hasSeenInventory = g_seenInventory;
-    hctx.hasSeenJournal = g_seenJournal;
     hctx.safeNoFlicker = ui_runtime_config().safeNoFlicker;
-    hctx.freeCursorHint = ctx.shell.playing() &&
-                          ctx.shell.window == UiWindow::None &&
-                          !ctx.showConsole && !ctx.showBloknet &&
-                          !ctx.input.mouselook();
-    hctx.hotbarSlots = shell_hotbar_slots();
-
-    if (ctx.reg.valid(ctx.player)) {
-        if (const auto* nrCarry = ctx.reg.try_get<const game::NpcRef>(ctx.player);
-            nrCarry != nullptr && ctx.pool.valid(nrCarry->id)) {
-            const std::uint32_t carriedG =
-                game::inventory_mass_g(ctx.pool.inventory(nrCarry->id));
-            const std::uint32_t capG = game::carry_capacity_g(game::body_quantity(
-                ctx.reg, ctx.player, game::Quantity::Carry, ctx.simTick));
-            if (capG > 0u) {
-                hctx.carryFrac = static_cast<float>(carriedG) / static_cast<float>(capG);
-            }
-        }
-        if (const auto* ctl = ctx.reg.try_get<const Controller>(ctx.player)) {
-            hctx.yawRad = ctl->yaw;
-            hctx.compassValid = true;
-            if (ctx.activeLayer != kInvalidLayer &&
-                ctx.reg.all_of<Transform>(ctx.player)) {
-                const vec3 pp = ctx.reg.get<const Transform>(ctx.player).pos;
-                const GravityFrame gf = steer_frame_of(
-                    &ctx.stack.layer(ctx.activeLayer).gravity());
-                const int ecx = wrap_macro(static_cast<int>(std::floor(vec3_axis(pp, gf.tanA) / kCellSize)));
-                const int ecy = wrap_macro(static_cast<int>(std::floor(vec3_axis(pp, gf.tanB) / kCellSize)));
-                if (g_lastLiftFloor != ctx.currentFloor) {
-                    g_lastLiftFloor = ctx.currentFloor;
-                    g_lastLiftHub = -1;
-                }
-                const int nearHub = game::fast_hub_near(ecx, ecy);
-                if (nearHub >= 0) g_lastLiftHub = nearHub;
-
-                int targetHub = g_lastLiftHub;
-                float bestDist2 = FLT_MAX;
-                float bestDx = 0.0f;
-                float bestDy = 0.0f;
-                auto eval_hub = [&](int h) {
-                    std::uint8_t hx = 0u, hy = 0u;
-                    game::fast_hub_cell(h, hx, hy);
-                    const float lx = (static_cast<float>(hx) + 0.5f) * kCellSize;
-                    const float ly = (static_cast<float>(hy) + 0.5f) * kCellSize;
-                    const float dx = wrap_delta_f(vec3_axis(pp, gf.tanA), lx, kWorldExtent);
-                    const float dy = wrap_delta_f(vec3_axis(pp, gf.tanB), ly, kWorldExtent);
-                    const float d2 = dx * dx + dy * dy;
-                    if (d2 < bestDist2) {
-                        bestDist2 = d2;
-                        bestDx = dx;
-                        bestDy = dy;
-                        targetHub = h;
-                    }
-                };
-                if (g_lastLiftHub >= 0 && g_lastLiftHub < game::kFastHubsPerFloor) {
-                    eval_hub(g_lastLiftHub);
-                } else {
-                    for (int h = 0; h < game::kFastHubsPerFloor; ++h) eval_hub(h);
-                }
-                if (targetHub >= 0 && bestDist2 < FLT_MAX) {
-                    const float p = static_cast<float>(gravity_parity(gf));
-                    hctx.liftBeaconValid = true;
-                    hctx.liftBearingRad = std::atan2(bestDy * p, bestDx);
-                    hctx.liftDistM = std::sqrt(bestDist2);
-                    hctx.liftHubId = targetHub;
-                }
-            }
-        }
-    }
-
-    if (const auto* nro = ctx.reg.valid(ctx.player)
-                              ? ctx.reg.try_get<const game::NpcRef>(ctx.player)
-                              : nullptr;
-        nro != nullptr && game::npc_ref_current(ctx.pool, *nro)) {
-        const game::NpcHandle me = game::npc_handle(nro->id, nro->gen);
-        for (const game::Desire& d : ctx.desires.rows) {
-            if (d.executor != me || (d.amount == 0 && d.debt == 0) ||
-                !ctx.pool.handle_valid(d.customer))
-                continue;
-            if (d.amount > 0) {
-                const game::ItemId want = game::item_of_row(d.target.id);
-                const std::int64_t have =
-                    game::inventory_count(ctx.pool.inventory(nro->id), want);
-                std::snprintf(objBuf, sizeof objBuf, "Цель: %s (%lld/%u)",
-                              game::item_name(want), static_cast<long long>(have),
-                              static_cast<unsigned>(d.amount));
-            } else {
-                std::snprintf(objBuf, sizeof objBuf,
-                              "Сдать задание: заберите %u ₽ у заказчика",
-                              static_cast<unsigned>(d.debt));
-            }
-            break;
-        }
-    }
-    if (!objBuf[0] && !(g_seenInventory && g_seenJournal)) {
-        std::snprintf(objBuf, sizeof objBuf,
-                      "Осмотрите ящики [%s], терминал Хрущнета и жильцов",
-                      bind_key_name(ctx.binds, "interact"));
-    }
-    utf8_trim_incomplete(objBuf, std::strlen(objBuf));
-    hctx.activeObjective = objBuf[0] ? objBuf : nullptr;
-
     if (ctx.shell.playing() && ctx.reg.valid(ctx.player) &&
         ctx.activeLayer != kInvalidLayer) {
         if (const char* what = game::focus_prompt(
@@ -706,22 +575,6 @@ void draw_playing_hud(const GameUiDispatchCtx& ctx) {
     if (ctx.speechLine != nullptr && ctx.speechLine[0] != '\0') {
         hctx.speechLine = ctx.speechLine;
     }
-    if (ctx.reg.valid(ctx.player) && ctx.activeLayer != kInvalidLayer) {
-        const vec3& gp = ctx.reg.get<const Transform>(ctx.player).pos;
-        hctx.shelterValid = true;
-        hctx.sheltered = game::body_is_sheltered(
-            ctx.stack.layer(ctx.activeLayer), ctx.floorRooms, ctx.doors.list,
-            ctx.doors.lift, game::door_closed, gp);
-        const std::uint32_t lvl = medium_level_at(
-            ctx.stack.layer(ctx.activeLayer),
-            macro_index(
-                wrap_macro(static_cast<int>(std::floor(gp.x / kCellSize))),
-                wrap_macro(static_cast<int>(std::floor(gp.y / kCellSize))),
-                wrap_macro(static_cast<int>(std::floor(gp.z / kCellSize)))));
-        hctx.gas.water = static_cast<std::uint16_t>(lvl & 0xFFFFu);
-        hctx.gas.gas = static_cast<std::uint16_t>(lvl >> 16);
-        hctx.gas.valid = true;
-    }
     if (!ctx.showBloknet) hud_ui_draw(hctx);
 }
 
@@ -738,7 +591,6 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
     }
     if (ctx.shell.window != UiWindow::Inventory || !ctx.reg.valid(ctx.player))
         return;
-    g_seenInventory = true;
 
     const auto* nrInv = ctx.reg.try_get<const game::NpcRef>(ctx.player);
     if (!nrInv || !ctx.pool.valid(nrInv->id)) return;
@@ -1419,7 +1271,6 @@ FloorRaidDossier floor_raid_dossier(game::FloorKind kind) {
 void draw_journal_modal(GameUiDispatchCtx& ctx) {
     if (ctx.shell.window != UiWindow::Journal || !ctx.reg.valid(ctx.player))
         return;
-    g_seenJournal = true;
     ctx.journalRows.clear();
     const auto* nrj = ctx.reg.try_get<const game::NpcRef>(ctx.player);
     if (nrj != nullptr && game::npc_ref_current(ctx.pool, *nrj)) {
