@@ -172,11 +172,11 @@ void draw_chronicle_tab(const JournalContext* ctx) {
         ImGui::Separator();
     }
     if (!ctx->chronicleLines || ctx->chronicleCount == 0u) {
-        ImGui::TextColored(crt::kPhosphorDim, "В этой смене пока тихо.");
+        ImGui::TextColored(crt::kPhosphorDim, "Записей за смену пока нет.");
         ImGui::Spacing();
         ImGui::TextWrapped(
-            "Сюда попадают события этажа: стычки, аварии, сделки и "
-            "слухи от очевидцев.");
+            "Сюда сами попадают события этажа: стычки, аварии, сделки и "
+            "слухи очевидцев.");
         return;
     }
     for (std::size_t i = 0; i < ctx->chronicleCount; ++i) {
@@ -192,7 +192,8 @@ void draw_chronicle_tab(const JournalContext* ctx) {
 void draw_floors_passport_tab(const JournalRow* rows, std::size_t rowCount,
                               const JournalContext* ctx) {
     if (!ctx || !ctx->floors || ctx->floorCount == 0u) {
-        ImGui::TextColored(crt::kPhosphorDim, "Сведения по этажам пока недоступны.");
+        ImGui::TextColored(crt::kPhosphorDim,
+                           "Сводка по этажам появится после входа в сектор.");
         return;
     }
     static int s_floorFilter = 0;
@@ -301,7 +302,11 @@ void draw_floors_passport_tab(const JournalRow* rows, std::size_t rowCount,
         ImGui::PopID();
     }
     if (!anyShown) {
-        ImGui::TextColored(crt::kPhosphorDim, "По этому фильтру этажей нет.");
+        ImGui::TextColored(
+            crt::kPhosphorDim,
+            "Под этот фильтр этажи не подходят. Сбросьте фильтр или откройте новые ярусы по шахте.");
+        ImGui::Spacing();
+        if (ImGui::SmallButton("Показать все этажи")) s_floorFilter = 0;
     }
 }
 
@@ -313,11 +318,11 @@ void draw_reference(const JournalContext* ctx) {
         ImGui::TextColored(crt::kAmber, "ПАМЯТКА ЛИКВИДАТОРА");
     }
     ImGui::Spacing();
-    ImGui::TextWrapped("• Поручения: поговорите с жильцом или ликвидатором [F] → «ЗАДАНИЕ». Готовые дела сразу подсвечены в этой книжке.");
+    ImGui::TextWrapped("• Поручения: поговорите с жильцом или ликвидатором [F] → «ЗАДАНИЕ». Готовые дела подсвечены янтарём.");
     ImGui::TextWrapped("• Тайники в стенах: вскрывайте свежую штукатурку со щелью света ломом; ржавую жесть рядом с бочкой протравит кислота.");
     ImGui::TextWrapped("• Лифты и ориентиры: цвет маяков и труб под потолком ведёт к одной из четырёх шахт. Пустое табло кабины и запах озона выдают Псевдолифт — не заходите внутрь.");
     ImGui::TextWrapped("• Самосбор: при сирене бегите в кабину лифта (закройте створку) или за гермодверь. В газе и спорах спасают исправный ИП-4 и химзащита.");
-    ImGui::TextWrapped("• Обмен и верстаки: читайте наводки на терминале ЭВМ-86, собирайте схемы и улики (весят 20 г, дорого берут на Базаре на 14-м этаже) и чините снаряжение на верстаках.");
+    ImGui::TextWrapped("• Обмен и верстаки: читайте наводки на терминале ЭВМ-86, собирайте схемы и улики (весят 20 г, дорого берут на Рынке на 14-м этаже) и чините снаряжение на верстаках.");
 }
 
 }
@@ -429,9 +434,22 @@ bool journal_ui_draw(const JournalRow* rows, std::size_t n,
                 break;
             }
         }
+        if (forceTab < 0 &&
+            (ImGui::IsKeyPressed(ImGuiKey_Q, false) ||
+             ImGui::IsKeyPressed(ImGuiKey_LeftArrow, false) ||
+             ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false))) {
+            s_wantedTab = (s_wantedTab <= 0) ? 4 : (s_wantedTab - 1);
+            forceTab = s_wantedTab;
+        } else if (forceTab < 0 &&
+                   (ImGui::IsKeyPressed(ImGuiKey_E, false) ||
+                    ImGui::IsKeyPressed(ImGuiKey_RightArrow, false) ||
+                    ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false))) {
+            s_wantedTab = (s_wantedTab < 0) ? 0 : ((s_wantedTab + 1) % 5);
+            forceTab = s_wantedTab;
+        }
     }
 
-    char tasksLbl[64], doneLbl[64], chronLbl[64], floorsLbl[64];
+    char tasksLbl[96], doneLbl[96], chronLbl[96], floorsLbl[96];
     std::snprintf(tasksLbl, sizeof tasksLbl, "[1] Поручения (%zu)###jtab_tasks", activeN);
     std::snprintf(doneLbl, sizeof doneLbl, "[2] К сдаче (%zu)###jtab_done", doneN);
     std::snprintf(chronLbl, sizeof chronLbl, "[3] Летопись (%zu)###jtab_chron",
@@ -450,7 +468,7 @@ bool journal_ui_draw(const JournalRow* rows, std::size_t n,
                     ImGui::TextColored(
                         crt::kAmber,
                         "Открытых поручений нет. Поговорите с жильцами или "
-                        "ликвидаторами [F] → «ЗАДАНИЕ».");
+                        "ликвидаторами [F] и выберите «ЗАДАНИЕ».");
                 } else {
                     draw_grouped_by_floor(rows, rowCount, ctx, row_is_active);
                 }
@@ -464,8 +482,10 @@ bool journal_ui_draw(const JournalRow* rows, std::size_t n,
             s_wantedTab = 1;
             if (ImGui::BeginChild("##j_done_scroll", ImVec2(0.0f, -footerH), false)) {
                 if (!hasRows || doneN == 0u) {
-                    ImGui::TextColored(crt::kPhosphorDim,
-                                       "Никто вам не должен.");
+                    ImGui::TextColored(
+                        crt::kPhosphorDim,
+                        "Готовых расчётов пока нет. Выполните поручение со вкладки "
+                        "«Поручения» и вернитесь к заказчику за оплатой.");
                 } else {
                     ImGui::TextColored(crt::kAmber,
                                        "К получению при обмене: %u ₽",
@@ -511,7 +531,7 @@ bool journal_ui_draw(const JournalRow* rows, std::size_t n,
     }
     ImGui::Separator();
     ImGui::TextColored(crt::kPhosphorDim,
-                       "[1-5] вкладки · Колесо прокрутка · Esc закрыть");
+                       "[1-5] или Q/E вкладки · Колесо — прокрутка · Esc — закрыть");
     if (!ImGui::IsAnyItemActive() &&
         (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
          ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))) {

@@ -187,12 +187,12 @@ const char* board_name(BloknetBoard b) {
     return "ВСЕ";
 }
 
-void format_board_tab(BloknetBoard b, std::size_t threads, char* buf,
-                      std::size_t cap) {
+void format_board_tab(std::size_t keyNum, BloknetBoard b, std::size_t threads,
+                      char* buf, std::size_t cap) {
     if (b == BloknetBoard::All)
-        std::snprintf(buf, cap, "[ ВСЕ · %zu ]", threads);
+        std::snprintf(buf, cap, "[%zu · ВСЕ · %zu]", keyNum, threads);
     else
-        std::snprintf(buf, cap, "[ %s · %zu ]", board_name(b), threads);
+        std::snprintf(buf, cap, "[%zu · %s · %zu]", keyNum, board_name(b), threads);
 }
 
 bool parse_board_strict(std::string_view code, BloknetBoard& out) {
@@ -1214,26 +1214,37 @@ void render_post_card(const BloknetPost& post, bool isOp,
             : (post.liveSynth ? crt::kAmber : crt::kPhosphor);
 
     ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(idColor, "№%u", static_cast<unsigned>(post.id));
-    ImGui::SameLine();
-    ImGui::TextColored(crt::kPhosphorDim, "[%s]", board_name(post.board));
-    ImGui::SameLine();
-    ImGui::TextColored(post.userAuthored ? crt::kAmber : crt::kPhosphor, "%s",
-                       post.authorTag.c_str());
+    const float cardSp = ImGui::GetStyle().ItemSpacing.x;
+    const float cardAvailW = ImGui::GetContentRegionAvail().x;
+    float cardRowX = 0.0f;
+    auto meta_chip = [&](const ImVec4& col, const char* txt) {
+        const float w = ImGui::CalcTextSize(txt).x;
+        if (cardRowX > 0.0f && cardRowX + cardSp + w <= cardAvailW) {
+            ImGui::SameLine();
+            cardRowX += cardSp + w;
+        } else {
+            cardRowX = w;
+        }
+        ImGui::TextColored(col, "%s", txt);
+    };
+    char idBuf[32], boardBuf[64], flBuf[64];
+    std::snprintf(idBuf, sizeof idBuf, "№%u", static_cast<unsigned>(post.id));
+    std::snprintf(boardBuf, sizeof boardBuf, "[%s]", board_name(post.board));
+    meta_chip(idColor, idBuf);
+    meta_chip(crt::kPhosphorDim, boardBuf);
+    meta_chip(post.userAuthored ? crt::kAmber : crt::kPhosphor, post.authorTag.c_str());
     if (!post.floorTag.empty()) {
-        ImGui::SameLine();
-        ImGui::TextColored(crt::kPhosphorDim, "[%s]", post.floorTag.c_str());
+        std::snprintf(flBuf, sizeof flBuf, "[%s]", post.floorTag.c_str());
+        meta_chip(crt::kPhosphorDim, flBuf);
     }
     if (post.pinned) {
-        ImGui::SameLine();
-        ImGui::TextColored(snap.samosborActive && post.board == BloknetBoard::Samosbor
-                               ? crt::kDanger
-                               : crt::kAmber,
-                           "[ВАЖНОЕ]");
+        meta_chip(snap.samosborActive && post.board == BloknetBoard::Samosbor
+                      ? crt::kDanger
+                      : crt::kAmber,
+                  "[ВАЖНОЕ]");
     }
     if (post.userAuthored) {
-        ImGui::SameLine();
-        ImGui::TextColored(crt::kAmber, "[ВАША ЗАПИСЬ]");
+        meta_chip(crt::kAmber, "[ВАША ЗАПИСЬ]");
     }
     char qBtn[32];
     std::snprintf(qBtn, sizeof qBtn, ">>%u##q", static_cast<unsigned>(post.id));
@@ -1527,6 +1538,14 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                 break;
             }
         }
+        if (ImGui::IsKeyPressed(ImGuiKey_Tab, false)) {
+            if (state.scopeFilter == BloknetScopeFilter::All)
+                state.scopeFilter = BloknetScopeFilter::CurrentFloor;
+            else if (state.scopeFilter == BloknetScopeFilter::CurrentFloor)
+                state.scopeFilter = BloknetScopeFilter::CluesOnly;
+            else
+                state.scopeFilter = BloknetScopeFilter::All;
+        }
     }
     const auto& boardThreads = s_view.boardThreads;
     const std::size_t allThreads = s_view.allThreads;
@@ -1541,7 +1560,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                                     ? allThreads
                                     : boardThreads[static_cast<std::size_t>(b)];
         char label[128];
-        format_board_tab(b, cnt, label, sizeof label);
+        format_board_tab(i + 1u, b, cnt, label, sizeof label);
         const float btnW = ImGui::CalcTextSize(label).x + style.FramePadding.x * 2.0f;
         if (i > 0 && rowTabX + style.ItemSpacing.x + btnW <= availTabW) {
             ImGui::SameLine();
@@ -1654,11 +1673,13 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
             if (!selKnown) select_thread(s_ops[0]);
             int delta = 0;
             if (ImGui::IsKeyPressed(ImGuiKey_UpArrow, true) ||
-                ImGui::IsKeyPressed(ImGuiKey_W, true)) {
+                ImGui::IsKeyPressed(ImGuiKey_W, true) ||
+                ImGui::IsKeyPressed(ImGuiKey_GamepadDpadUp, true)) {
                 delta = -1;
             }
             if (ImGui::IsKeyPressed(ImGuiKey_DownArrow, true) ||
-                ImGui::IsKeyPressed(ImGuiKey_S, true)) {
+                ImGui::IsKeyPressed(ImGuiKey_S, true) ||
+                ImGui::IsKeyPressed(ImGuiKey_GamepadDpadDown, true)) {
                 delta = 1;
             }
             if (delta < 0) {
@@ -1683,7 +1704,33 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
         }
 
         if (s_ops.empty()) {
-            ImGui::TextColored(crt::kPhosphorDim, "В этой ветке пока пусто.");
+            ImGui::PushTextWrapPos(0.0f);
+            if (state.scopeFilter == BloknetScopeFilter::CurrentFloor) {
+                ImGui::TextColored(
+                    crt::kPhosphorDim,
+                    "В разделе «%s» по этому этажу записей нет. Переключите фильтр на «Все этажи» или откройте новую тему.",
+                    board_name(state.activeBoard));
+            } else if (state.scopeFilter == BloknetScopeFilter::CluesOnly) {
+                ImGui::TextColored(
+                    crt::kPhosphorDim,
+                    "В разделе «%s» наводок по тайникам нет. Сбросьте фильтр или откройте раздел «ВСЕ» [6].",
+                    board_name(state.activeBoard));
+            } else {
+                ImGui::TextColored(
+                    crt::kPhosphorDim,
+                    "В разделе «%s» пока нет веток. Заведите первую тему или откройте «ВСЕ» [6].",
+                    board_name(state.activeBoard));
+            }
+            ImGui::PopTextWrapPos();
+            if (state.activeBoard != BloknetBoard::All ||
+                state.scopeFilter != BloknetScopeFilter::All) {
+                ImGui::Spacing();
+                if (crt_button("[ Показать все записи ]", crt::kAmber,
+                               ImVec2(-1.0f, 0.0f))) {
+                    state.activeBoard = BloknetBoard::All;
+                    state.scopeFilter = BloknetScopeFilter::All;
+                }
+            }
         } else {
             const float availW = std::max(120.0f, ImGui::GetContentRegionAvail().x);
             constexpr float kCardPadX = 8.0f;
@@ -1984,7 +2031,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                 ImGui::PopStyleColor();
             } else {
                 ImGui::TextColored(crt::kPhosphorDim,
-                                   "[1-6] разделы · W/S ветки · Enter писать · Esc закрыть");
+                                   "[1-6] разделы · Tab фильтр · W/S ветки · Enter писать · Esc закрыть");
             }
         }
         ImGui::EndChild();
@@ -2026,7 +2073,8 @@ void draw_bloknet_ui(bool* p_open, BloknetUiState& state,
         }
         draw_bloknet_panel(state, snap);
         if (!ImGui::IsAnyItemActive() && !ImGui::GetIO().WantTextInput &&
-            ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+            (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+             ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))) {
             if (state.composeNewThread) {
                 state.composeNewThread = false;
                 state.statusMsg.clear();
