@@ -230,7 +230,4 @@ std::uint8_t lift_cabin_coord(const game::FloorStreamer& streamer,
                               const game::FloorRegistry& registry, int floorNo,
                               int hub);
 
-inline constexpr std::size_t kHotbarCount = 5;
-std::array<std::int8_t, kHotbarCount>& shell_hotbar_slots() noexcept;
-
 }

@@ -111,11 +111,6 @@ std::uint8_t lift_cabin_coord(const game::FloorStreamer& streamer,
             .h);
 }
 
-std::array<std::int8_t, kHotbarCount>& shell_hotbar_slots() noexcept {
-    static std::array<std::int8_t, kHotbarCount> s_hotbar{-1, -1, -1, -1, -1};
-    return s_hotbar;
-}
-
 namespace {
 
 std::size_t utf8_trim_incomplete(char* s, std::size_t len) noexcept {
@@ -143,21 +138,7 @@ void remap_slot_index(std::uint8_t& ref, const int (&oldToNew)[game::kInvSlots])
     }
 }
 
-void remap_hotbar_indices(std::array<std::int8_t, kHotbarCount>& hb,
-                          const int (&oldToNew)[game::kInvSlots]) noexcept {
-    for (std::int8_t& s : hb) {
-        if (s >= 0 && s < game::kInvSlots) {
-            const int mapped = oldToNew[s];
-            s = (mapped >= 0 && mapped < game::kInvSlots)
-                    ? static_cast<std::int8_t>(mapped)
-                    : -1;
-        }
-    }
-}
-
-void move_or_merge_inv_slot(game::Inventory& inv, game::Equipped& eq,
-                            std::array<std::int8_t, kHotbarCount>& hb,
-                            int src, int dst) {
+void move_or_merge_inv_slot(game::Inventory& inv, game::Equipped& eq, int src, int dst) {
     if (src < 0 || src >= game::kInvSlots || dst < 0 || dst >= game::kInvSlots || src == dst)
         return;
     game::ItemSlot& a = inv.slots[src];
@@ -179,7 +160,6 @@ void move_or_merge_inv_slot(game::Inventory& inv, game::Equipped& eq,
                 a = game::ItemSlot{};
                 oldToNew[src] = dst;
                 for (std::uint8_t& c : eq.at) remap_slot_index(c, oldToNew);
-                remap_hotbar_indices(hb, oldToNew);
             }
             return;
         }
@@ -189,16 +169,14 @@ void move_or_merge_inv_slot(game::Inventory& inv, game::Equipped& eq,
     oldToNew[src] = dst;
     oldToNew[dst] = src;
     for (std::uint8_t& c : eq.at) remap_slot_index(c, oldToNew);
-    remap_hotbar_indices(hb, oldToNew);
 }
 
 void sort_and_merge_inventory(game::Inventory& inv, game::Equipped& eq,
-                              std::array<std::int8_t, kHotbarCount>& hb,
                               int& selSlot, std::uint8_t sortMode) {
     int oldToNew[game::kInvSlots];
     for (int i = 0; i < game::kInvSlots; ++i) oldToNew[i] = i;
 
-    // 1) Слияние неполных одинаковых стеков (не трогая экипированные, чтобы не потерять индекс)
+    // Слияние неполных одинаковых стеков (не трогая экипированные, чтобы не потерять индекс)
     for (int i = 0; i < game::kInvSlots; ++i) {
         game::ItemSlot& dst = inv.slots[i];
         if (!game::item_valid(dst.item) || dst.count == 0u) continue;
@@ -219,9 +197,7 @@ void sort_and_merge_inventory(game::Inventory& inv, game::Equipped& eq,
         }
     }
     for (std::uint8_t& c : eq.at) remap_slot_index(c, oldToNew);
-    remap_hotbar_indices(hb, oldToNew);
 
-    // 2) Сортировка непустых слотов с сохранением соответствия Equipped и Hotbar
     int order[game::kInvSlots];
     for (int i = 0; i < game::kInvSlots; ++i) order[i] = i;
     std::stable_sort(order, order + game::kInvSlots, [&](int ia, int ib) {
@@ -263,7 +239,6 @@ void sort_and_merge_inventory(game::Inventory& inv, game::Equipped& eq,
     }
     inv = sorted;
     for (std::uint8_t& c : eq.at) remap_slot_index(c, finalMap);
-    remap_hotbar_indices(hb, finalMap);
     if (selSlot >= 0 && selSlot < game::kInvSlots && finalMap[selSlot] >= 0) {
         selSlot = finalMap[selSlot];
     }
@@ -775,7 +750,6 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
         game::carry_capacity_g(game::body_quantity(
             ctx.reg, ctx.player, game::Quantity::Carry, ctx.simTick)),
         twoSided ? &side : nullptr);
-    shell_hotbar_slots() = ctx.invUi.hotbar;
 
     if (ctx.lootIsBarter && npcInv &&
         ctx.consoleCtx.dealVerb != game::DealVerb::None) {
@@ -902,12 +876,7 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
             const vec3 at = ctx.reg.get<const Transform>(ctx.player).pos;
             game::spawn_pickup(ctx.reg, ctx.activeLayer, at, s.item, 1,
                                s.charge);
-            if (--s.count == 0u) {
-                s = game::ItemSlot{};
-                for (std::int8_t& hb : ctx.invUi.hotbar)
-                    if (hb == static_cast<std::int8_t>(r.slot)) hb = -1;
-                shell_hotbar_slots() = ctx.invUi.hotbar;
-            }
+            if (--s.count == 0u) s = game::ItemSlot{};
             game::equip_forget_stale(pinv, peq);
             game::sync_armour(ctx.reg, ctx.pool, ctx.player);
         }
@@ -921,23 +890,18 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
             game::spawn_pickup(ctx.reg, ctx.activeLayer, at, s.item, s.count,
                                s.charge);
             s = game::ItemSlot{};
-            for (std::int8_t& hb : ctx.invUi.hotbar)
-                if (hb == static_cast<std::int8_t>(r.slot)) hb = -1;
-            shell_hotbar_slots() = ctx.invUi.hotbar;
             game::equip_forget_stale(pinv, peq);
             game::sync_armour(ctx.reg, ctx.pool, ctx.player);
         }
         break;
     }
     case InvUiRequest::Kind::MoveSlot: {
-        move_or_merge_inv_slot(pinv, peq, ctx.invUi.hotbar, r.slot, r.dstSlot);
-        shell_hotbar_slots() = ctx.invUi.hotbar;
+        move_or_merge_inv_slot(pinv, peq, r.slot, r.dstSlot);
         game::sync_armour(ctx.reg, ctx.pool, ctx.player);
         break;
     }
     case InvUiRequest::Kind::Sort: {
-        sort_and_merge_inventory(pinv, peq, ctx.invUi.hotbar, ctx.invUi.sel, r.sortMode);
-        shell_hotbar_slots() = ctx.invUi.hotbar;
+        sort_and_merge_inventory(pinv, peq, ctx.invUi.sel, r.sortMode);
         game::sync_armour(ctx.reg, ctx.pool, ctx.player);
         break;
     }

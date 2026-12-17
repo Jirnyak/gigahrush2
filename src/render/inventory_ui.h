@@ -36,7 +36,6 @@ struct InvUiState {
     int perkCategory = 0;
     char perkFilter[48] = "";
     int sortMode = 0;         // 0=Категория, 1=Вес, 2=Цена
-    std::array<std::int8_t, 5> hotbar{-1, -1, -1, -1, -1};
 };
 
 struct InvUiSide {

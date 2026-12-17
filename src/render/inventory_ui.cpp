@@ -1050,7 +1050,6 @@ void draw_cells(ImDrawList* dl, ImVec2 g0, float cell, const ItemSlot* slots,
                 int count, int* sel, bool focused, bool* clickedFocus,
                 const game::Equipped* eq, const char* idPrefix,
                 const game::Inventory& ownInv, bool isOwn,
-                const std::array<std::int8_t, 5>* hotbar,
                 const bool* heavyMask, std::uint32_t capacityG,
                 const std::uint16_t* qty, CellDrawActions& acts) {
     ImFont* smallFont = gpu::imgui_font_small();
@@ -1223,19 +1222,6 @@ void draw_cells(ImDrawList* dl, ImVec2 g0, float cell, const ItemSlot* slots,
                                                : crt::kAmberU32);
             const ImVec2 msz = ImGui::CalcTextSize(mtag);
             dl->AddText(ImVec2(b.x - msz.x - 2.0f, a.y + 1.0f), mcol, mtag);
-        }
-
-        // Номер ячейки быстрого пояса 1..5
-        if (isOwn && hotbar != nullptr) {
-            for (std::size_t hb = 0; hb < hotbar->size(); ++hb) {
-                if ((*hotbar)[hb] == i) {
-                    char hbBuf[8];
-                    std::snprintf(hbBuf, sizeof hbBuf, "[%zu]", hb + 1u);
-                    dl->AddText(ImVec2(a.x + 2.0f, b.y - ImGui::GetTextLineHeight() - 5.0f),
-                                crt::kAmberU32, hbBuf);
-                    break;
-                }
-            }
         }
 
         if (equipped) {
@@ -1848,34 +1834,6 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
         return req;
     }
 
-    // Очистка протухших слотов быстрого пояса
-    for (std::int8_t& hbSlot : st.hotbar) {
-        if (hbSlot >= 0) {
-            if (hbSlot >= kInvSlots ||
-                !game::item_valid(inv.slots[hbSlot].item) ||
-                inv.slots[hbSlot].count == 0u) {
-                hbSlot = -1;
-            }
-        }
-    }
-
-    // Привязка выбранного слота рюкзака на быстрый пояс клавишами 1..5
-    if (!st.focusOther && !ImGui::GetIO().WantTextInput &&
-        st.sel >= 0 && st.sel < kInvSlots &&
-        game::item_valid(inv.slots[st.sel].item) && inv.slots[st.sel].count > 0u) {
-        for (int hb = 0; hb < 5; ++hb) {
-            const ImGuiKey nk = static_cast<ImGuiKey>(ImGuiKey_1 + hb);
-            if (ImGui::IsKeyPressed(nk, false)) {
-                for (int k = 0; k < 5; ++k) {
-                    if (st.hotbar[static_cast<std::size_t>(k)] == st.sel)
-                        st.hotbar[static_cast<std::size_t>(k)] = -1;
-                }
-                st.hotbar[static_cast<std::size_t>(hb)] = static_cast<std::int8_t>(st.sel);
-                break;
-            }
-        }
-    }
-
     // Полоса экипировки (ЛКМ, ПКМ, ТЕЛО, ГОЛОВА, ПОЯС — клик, [E] и Drag-and-Drop)
     if (policy.allowEquip && eq != nullptr) {
         const ItemSlot* selOwn =
@@ -1976,45 +1934,6 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
             draw_equip_drop_box("ПОЯС", rootSlot, "артефакты и Дары Шва");
         }
 
-        // Отдельная строка быстрого доступа 1..5 (не сталкивается по ширине с ЭКИП)
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(crt::kAmber, "БЫСТР. 1-5:");
-        for (int hb = 0; hb < 5; ++hb) {
-            ImGui::SameLine();
-            const std::int8_t sidx = st.hotbar[static_cast<std::size_t>(hb)];
-            char hbBtn[48];
-            if (sidx >= 0 && sidx < kInvSlots && game::item_valid(inv.slots[sidx].item)) {
-                std::snprintf(hbBtn, sizeof hbBtn, "[%d] %.10s##hb%d", hb + 1,
-                              game::item_name(inv.slots[sidx].item), hb);
-            } else {
-                std::snprintf(hbBtn, sizeof hbBtn, "[%d] —##hb%d", hb + 1, hb);
-            }
-            if (ImGui::SmallButton(hbBtn)) {
-                if (sidx >= 0) {
-                    st.sel = sidx;
-                    st.focusOther = false;
-                }
-            }
-            if (ImGui::IsItemClicked(ImGuiMouseButton_Right)) {
-                st.hotbar[static_cast<std::size_t>(hb)] = -1;
-            }
-            if (ImGui::BeginDragDropTarget()) {
-                if (const ImGuiPayload* pl = ImGui::AcceptDragDropPayload(kInvDragType)) {
-                    if (pl->DataSize == sizeof(InvDragPayload)) {
-                        InvDragPayload src{};
-                        std::memcpy(&src, pl->Data, sizeof(InvDragPayload));
-                        if (src.fromOwn) {
-                            for (int k = 0; k < 5; ++k) {
-                                if (st.hotbar[static_cast<std::size_t>(k)] == static_cast<std::int8_t>(src.slot))
-                                    st.hotbar[static_cast<std::size_t>(k)] = -1;
-                            }
-                            st.hotbar[static_cast<std::size_t>(hb)] = static_cast<std::int8_t>(src.slot);
-                        }
-                    }
-                }
-                ImGui::EndDragDropTarget();
-            }
-        }
         ImGui::Separator();
     }
 
@@ -2069,7 +1988,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
                     other->title ? other->title : "");
         draw_cells(dl, ImVec2(top.x, top.y + 18.0f), cell, other->slots,
                    otherCount, &st.selOther, st.focusOther, &clickOther,
-                   nullptr, "oc", inv, false, nullptr, nullptr, capacityG,
+                   nullptr, "oc", inv, false, nullptr, capacityG,
                    policy.otherQty, otherActs);
         if (stacked) {
             const float ownLabelY = top.y + 18.0f + cell * kInvCols + 8.0f;
@@ -2085,7 +2004,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
                     st.focusOther ? crt::kPhosphorDimU32 : crt::kPhosphorU32,
                     "СВОЁ");
     draw_cells(dl, g0, cell, inv.slots, kInvSlots, &st.sel, !st.focusOther,
-               &clickOwn, eq, "cell", inv, true, &st.hotbar, heavyMask, capacityG,
+               &clickOwn, eq, "cell", inv, true, heavyMask, capacityG,
                policy.ownQty, ownActs);
     if (clickOther) st.focusOther = true;
     if (clickOwn) st.focusOther = false;
@@ -2462,7 +2381,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
         ImGui::TextColored(
             crt::kPhosphorDim,
             "[ЛКМ/E] Левая/Надеть | [ПКМ/Q] Правая | [U] Применить | [G/Shift+G] Бросить 1/стек | "
-            "[1-5] Быстр. слот | [X] Сорт | [%s/%s] Закрыть",
+            "[X] Сорт | [%s/%s] Закрыть",
             policy.keyInventory ? policy.keyInventory : "I",
             policy.keyMenu ? policy.keyMenu : "Esc");
     }

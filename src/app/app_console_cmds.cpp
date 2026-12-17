@@ -348,53 +348,6 @@ void poll_sdl_events(ConsoleShellCtx& ctx) {
                     if (!typing || allowWhileTyping) {
                         exec_shell_command(ctx, kb->command);
                     }
-                } else if (ctx.shell.playing() && !typing &&
-                           ctx.reg.valid(ctx.player) &&
-                           e.key.scancode >= SDL_SCANCODE_1 &&
-                           e.key.scancode <= SDL_SCANCODE_5) {
-                    const std::size_t hbIdx =
-                        static_cast<std::size_t>(e.key.scancode - SDL_SCANCODE_1);
-                    const std::int8_t invSlot = shell_hotbar_slots()[hbIdx];
-                    if (invSlot >= 0 && invSlot < game::kInvSlots) {
-                        const auto* nrH = ctx.reg.try_get<game::NpcRef>(ctx.player);
-                        if (nrH != nullptr && ctx.pool.valid(nrH->id)) {
-                            game::Inventory& pinv = ctx.pool.inventory(nrH->id);
-                            const game::ItemSlot& sl = pinv.slots[invSlot];
-                            if (game::item_valid(sl.item) && sl.count > 0u) {
-                                const bool canUse =
-                                    game::serve_item_verb(sl.item) < game::kVerbCount ||
-                                    game::craft_source_for_item(sl.item) != game::kCraftSourceCount;
-                                const game::FormRole role = game::item_def(sl.item).equipRole;
-                                if (canUse) {
-                                    ctx.useItemWanted = sl.item;
-                                } else if (role == game::FormRole::Grasp) {
-                                    game::Equipped& peq =
-                                        ctx.reg.get_or_emplace<game::Equipped>(ctx.player);
-                                    const bool inL =
-                                        game::equip_cell(peq, game::hand_slot(false)) == invSlot;
-                                    if (inL)
-                                        game::unequip_slot(peq, game::hand_slot(false));
-                                    else
-                                        game::equip_hand(pinv, peq,
-                                                         static_cast<std::uint8_t>(invSlot), false);
-                                    game::sync_armour(ctx.reg, ctx.pool, ctx.player);
-                                } else if (role != game::kNoEquipRole) {
-                                    game::Equipped& peq =
-                                        ctx.reg.get_or_emplace<game::Equipped>(ctx.player);
-                                    const game::EquipSlot es = game::role_slot(role);
-                                    if (game::equip_slot_valid(es) &&
-                                        game::equip_cell(peq, es) == invSlot) {
-                                        game::unequip_slot(peq, es);
-                                    } else {
-                                        game::equip_item(pinv, peq, static_cast<std::uint8_t>(invSlot));
-                                    }
-                                    game::sync_armour(ctx.reg, ctx.pool, ctx.player);
-                                }
-                            } else {
-                                shell_hotbar_slots()[hbIdx] = -1;
-                            }
-                        }
-                    }
                 }
             }
         }
