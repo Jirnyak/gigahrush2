@@ -161,7 +161,8 @@ void LightBridgeState::rebuild_static_light_table(
 void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
                                             const vec3& camPos, float timeSec,
                                             const Registry& reg,
-                                            LayerId activeLayer) {
+                                            LayerId activeLayer,
+                                            std::uint64_t simTick) {
     // Safe Mode (GH2-0836): мерцание света глушится — все профили дают нейтральную 1.0.
     const bool safeNoFlicker = ui_runtime_config().safeNoFlicker;
     if (lightTableUploadedGen_ != staticTableGen) {
@@ -263,6 +264,56 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
             (1ull << 56u) | (1ull << 48u) |
             static_cast<std::uint64_t>(entt::to_integral(e));
         push_dyn(1u, key, tr.pos, radiusM, game::light_color(ld), intensity, d2);
+    }
+
+    if (simTick > 0u) {
+        auto shootView = reg.view<const game::Acting, const Transform>(
+            entt::exclude<game::Dead, game::Corpse>);
+        for (auto e : shootView) {
+            const Transform& tr = shootView.get<const Transform>(e);
+            if (tr.layer != activeLayer) continue;
+            const game::Acting& act = shootView.get<const game::Acting>(e);
+            for (int h = 0; h < 2; ++h) {
+                const game::ActWindow& w =
+                    game::act_slot(act, h == 0 ? game::ActSlot::HandL : game::ActSlot::HandR);
+                if (!game::act_busy(w, simTick) || w.action != game::kActShoot) continue;
+                const std::uint64_t el = game::act_elapsed(w, simTick);
+                if (el > 6u) continue;
+                const float f = 1.0f - static_cast<float>(el) / 7.0f;
+                const float fade = safeNoFlicker ? (0.55f * f) : (f * f);
+                float energyScale = 1.0f;
+                if (const game::RangedDef* rd = game::ranged_for_item(w.item)) {
+                    const float eTot = static_cast<float>(rd->dmg) *
+                                       static_cast<float>(rd->pellets > 0u ? rd->pellets : 1u);
+                    energyScale = std::clamp(std::sqrt(std::max(eTot, 1.0f)) * 0.16f, 0.70f, 1.65f);
+                }
+                const Look* lk = reg.try_get<const Look>(e);
+                const vec3 fwd = (lk != nullptr && dot(lk->dir, lk->dir) > 1e-6f)
+                                     ? normalize(lk->dir)
+                                     : vec3{1.0f, 0.0f, 0.0f};
+                vec3 muzzlePos = wrap_pos(tr.pos + fwd * 0.70f, kWorldExtent);
+                if (const BodyParts* bp = reg.try_get<const BodyParts>(e);
+                    bp != nullptr && bp->count > 0u) {
+                    for (std::uint8_t i = bp->count; i > 0u; --i) {
+                        const BodyPart& part = bp->part[i - 1u];
+                        if (part.matId == 0u) continue;
+                        muzzlePos = wrap_pos(
+                            part.pos + quat_rotate(part.q, vec3{part.half.x + 0.08f, 0.0f, 0.0f}),
+                            kWorldExtent);
+                        break;
+                    }
+                }
+                const float radiusM = 6.5f + 2.5f * energyScale;
+                float d2 = 0.0f;
+                if (!light_reaches_view(muzzlePos, radiusM, d2)) continue;
+                const std::uint64_t key =
+                    (1ull << 56u) | (2ull << 48u) |
+                    (static_cast<std::uint64_t>(h) << 40u) |
+                    static_cast<std::uint64_t>(entt::to_integral(e));
+                push_dyn(1u, key, muzzlePos, radiusM, vec3{1.0f, 0.74f, 0.34f},
+                         2.6f * energyScale * fade, d2);
+            }
+        }
     }
 
     std::uint32_t dbgTotal = 0, dbgLit = 0, dbgInactive = 0, dbgCulled = 0;

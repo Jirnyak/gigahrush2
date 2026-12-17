@@ -148,7 +148,10 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                         km != nullptr && std::isfinite(km->kg) && km->kg > 1.0f
                             ? km->kg
                             : kKnockbackRefMassKg;
-                    const float impulse = 2.5f * (kKnockbackRefMassKg / kmass);
+                    const float dmgScale = std::fmax(
+                        0.45f,
+                        std::fmin(2.2f, 0.45f + static_cast<float>(out.applied) * 0.035f));
+                    const float impulse = 2.5f * dmgScale * (kKnockbackRefMassKg / kmass);
                     auto& vel = reg.get<Velocity>(target);
                     if (vec3_finite(vel.v))
                         vel.v = vel.v + d * (impulse / std::sqrt(lenSq));

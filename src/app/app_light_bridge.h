@@ -38,7 +38,7 @@ public:
 
     void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
                               float timeSec, const Registry& reg,
-                              LayerId activeLayer);
+                              LayerId activeLayer, std::uint64_t simTick = 0u);
 
     void floor_light_rebuild(Registry& reg, const World& world,
                              int floorNumber, LayerId layer);

@@ -109,6 +109,65 @@ SoundRow surface_strike_sound(CellType mat) {
     return SoundRow::MeleeConcrete;
 }
 
+void emit_wall_impact_particles(ParticleBurstQueue& particles, const vec3& pos,
+                                const vec3& normal, const vec3& inVel,
+                                CellType mat, std::int16_t dmg,
+                                const vec3& fallbackUp, std::uint32_t seed) {
+    const vec3 n = dot(normal, normal) > 0.25f ? normal : fallbackUp;
+    const float spd = length(inVel);
+    const vec3 inDir = spd > 1e-3f ? inVel * (1.0f / spd) : n * -1.0f;
+    const vec3 reflectDir = n * 0.70f - inDir * 0.45f;
+    const int scale = dmg > 0 ? (dmg / 12) : 0;
+    if (mat >= kMatCount) {
+        particles.push(pos, reflectDir, particle_row("spark"),
+                       static_cast<std::uint8_t>(std::min(10, 4 + scale)), 0u, seed);
+        return;
+    }
+    const std::uint8_t phase = kMatPhase[mat];
+    const float density = kMatDensity[mat];
+    const std::uint16_t hard = kMatHardness[mat];
+    if (phase == static_cast<std::uint8_t>(MatPhase::Liquid)) {
+        particles.push(pos, n * 0.55f + fallbackUp * 0.65f, particle_row("dust"),
+                       static_cast<std::uint8_t>(std::min(12, 5 + scale)), mat, seed);
+        particles.push(pos, n * 0.45f + fallbackUp * 0.55f, particle_row("debris"),
+                       static_cast<std::uint8_t>(std::min(8, 3 + scale)), mat, seed ^ 0x41C64E6Du);
+        return;
+    }
+    const bool isMetal = density >= 2800.0f && hard >= 100u;
+    const bool isBrittle = kMatLightPass[mat] != 0u ||
+                           (kMatSoundMps[mat] >= 4200.0f &&
+                            kMatLossFactor[mat] <= 0.02f && density < 3000.0f);
+    if (isMetal) {
+        particles.push(pos, reflectDir, particle_row("spark"),
+                       static_cast<std::uint8_t>(std::min(14, 6 + scale * 2)), mat, seed);
+        particles.push(pos, n * 0.45f, particle_row("dust"),
+                       static_cast<std::uint8_t>(std::min(5, 2 + scale)), mat, seed ^ 0x9E3779B9u);
+        return;
+    }
+    if (isBrittle) {
+        particles.push(pos, n * 0.85f - inDir * 0.20f, particle_row("shard"),
+                       static_cast<std::uint8_t>(std::min(9, 4 + scale)), mat, seed);
+        particles.push(pos, n * 0.55f, particle_row("dust"),
+                       static_cast<std::uint8_t>(std::min(8, 4 + scale)), mat, seed ^ 0x5BF03635u);
+        return;
+    }
+    if (density >= 800.0f) {
+        particles.push(pos, n * 0.55f + fallbackUp * 0.25f, particle_row("dust"),
+                       static_cast<std::uint8_t>(std::min(12, 5 + scale * 2)), mat, seed);
+        particles.push(pos, n * 0.70f + fallbackUp * 0.20f, particle_row("debris"),
+                       static_cast<std::uint8_t>(std::min(9, 3 + scale)), mat, seed ^ 0x85EBCA6Bu);
+        if (hard >= 200u && dmg >= 18)
+            particles.push(pos, reflectDir, particle_row("spark"),
+                           static_cast<std::uint8_t>(std::min(5, 2 + scale)), mat,
+                           seed ^ 0xC2B2AE35u);
+        return;
+    }
+    particles.push(pos, n * 0.65f + fallbackUp * 0.20f, particle_row("debris"),
+                   static_cast<std::uint8_t>(std::min(9, 4 + scale)), mat, seed);
+    particles.push(pos, n * 0.40f + fallbackUp * 0.15f, particle_row("dust"),
+                   static_cast<std::uint8_t>(std::min(6, 3 + scale)), mat, seed ^ 0x27D4EB2Fu);
+}
+
 } // namespace
 
 bool entity_health(const Registry& reg, const NpcPool& pool, Entity e,
@@ -965,6 +1024,8 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         ActionId action = static_cast<ActionId>(kActionCount);
         bool onWall = false;
         bool onPin = false;
+        CellType hitMat = kCellAir;
+        vec3 hitNormal{0, 0, 0};
         vec3 impactPos{0, 0, 0};
         vec3 vel{0, 0, 0};
     };
@@ -1209,6 +1270,9 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             tr.pos.z = wrapf(stopP.z, kWorldExtent);
             Hit h{e, p.dmg, p.source};
             h.onWall = true;
+            h.hitMat = mat;
+            if (sub.axis >= 0) axis(h.hitNormal, sub.axis) = sub.sign;
+            h.vel = v.v;
             h.impactPos = vec3{
                 (static_cast<float>(sub.cx * kSubDim + sub.sx) + 0.5f) *
                     kVoxelSize,
@@ -1301,17 +1365,25 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                 landed = true;
             }
             if (particles) {
-                const int n = 4 + h.dmg / 4;
                 const vec3 gg = stack.layer(layer).gravity().at(h.impactPos);
                 const float ggLen = length(gg);
-                const vec3 sparkUp = ggLen > 1e-6f ? gg * (-0.6f / ggLen)
-                                                   : vec3{0.0f, 0.0f, 0.6f};
-                particles->push(h.impactPos, sparkUp,
-                                particle_row("spark"),
-                                static_cast<std::uint8_t>(n > 12 ? 12 : n), 0,
-                                static_cast<std::uint32_t>(tick) ^
-                                    static_cast<std::uint32_t>(
-                                        entt::to_integral(h.proj)));
+                const vec3 fallbackUp = ggLen > 1e-6f ? gg * (-1.0f / ggLen)
+                                                      : vec3{0.0f, 0.0f, 1.0f};
+                emit_wall_impact_particles(
+                    *particles, h.impactPos, h.hitNormal, h.vel, h.hitMat, h.dmg,
+                    fallbackUp,
+                    static_cast<std::uint32_t>(tick) ^
+                        static_cast<std::uint32_t>(entt::to_integral(h.proj)));
+            }
+            if (noise != nullptr && h.hitMat < kMaterialStepCount &&
+                kMaterialImpact[h.hitMat] != SoundRow::Count) {
+                const float impactJ = std::fmin(static_cast<float>(h.dmg) * 8.0f, 1200.0f);
+                const NoiseProfile np =
+                    sound_noise_energy(kMaterialImpact[h.hitMat], impactJ);
+                if (np.levelDb > 25.0f)
+                    noise_publish(*noise, layer, h.impactPos, np,
+                                  noise_actor_token(static_cast<std::uint32_t>(
+                                      entt::to_integral(h.source))));
             }
         }
         if (landed) ++hits;
@@ -1804,13 +1876,13 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                 carves->push(hitPos.x, hitPos.y, hitPos.z,
                              kMeleeCarveRadius, carve_power_from_dmg(swingDmg),
                              static_cast<std::uint32_t>(tick));
+                const std::size_t ci = macro_index(
+                    wrap_macro(wall.cx), wrap_macro(wall.cy), wrap_macro(wall.cz));
+                const CellType* pg = subMat != nullptr ? subMat->page(ci) : nullptr;
+                const CellType mat = pg != nullptr
+                                         ? pg[sub_bit(wall.sx, wall.sy, wall.sz)]
+                                         : (grid != nullptr ? grid->types()[ci] : CellType{});
                 if (noise != nullptr) {
-                    const std::size_t ci = macro_index(
-                        wrap_macro(wall.cx), wrap_macro(wall.cy), wrap_macro(wall.cz));
-                    const CellType* pg = subMat != nullptr ? subMat->page(ci) : nullptr;
-                    const CellType mat = pg != nullptr
-                                             ? pg[sub_bit(wall.sx, wall.sy, wall.sz)]
-                                             : grid->types()[ci];
                     const SoundRow row = surface_strike_sound(mat);
                     const float joules =
                         std::max(5.0f, static_cast<float>(swingDmg) * 2.5f);
@@ -1821,6 +1893,20 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                         *noise, layer, hitPos, np,
                         noise_actor_token(
                             static_cast<std::uint32_t>(entt::to_integral(self))));
+                }
+                if (particles != nullptr && grid != nullptr) {
+                    vec3 hitN{0.0f, 0.0f, 0.0f};
+                    if (wall.axis >= 0) axis(hitN, wall.axis) = wall.sign;
+                    vec3 fallbackUp{0.0f, 0.0f, 1.0f};
+                    if (gravity != nullptr) {
+                        const vec3 gg = gravity->at(hitPos);
+                        const float ggLen = length(gg);
+                        if (ggLen > 1e-6f) fallbackUp = gg * (-1.0f / ggLen);
+                    }
+                    emit_wall_impact_particles(
+                        *particles, hitPos, hitN, fwd * 8.0f, mat, swingDmg, fallbackUp,
+                        static_cast<std::uint32_t>(tick) ^
+                            static_cast<std::uint32_t>(entt::to_integral(self)));
                 }
                 continue;
             }
